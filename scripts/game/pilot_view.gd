@@ -16,6 +16,12 @@ extends Node
 ## relative to the nose, as most games on a keyboard and mouse fly a
 ## helicopter. A car's or a boat's camera drifts back in behind her when the
 ## mouse is let alone and she's under way, as a driver looks where he's going.
+##
+## On the ground the camera rides the hull up and down on a spring
+## (`_ride`): a tracked hull bridges a ridge or a rut with its length rather
+## than lifting its whole weight over every crest, and a crewman's head or a
+## stabilised sight soaks up what's left, so he feels the ground go by without
+## the view being thrown about by it.
 
 const OUTSIDE := &"Outside"
 const SEAT := &"Seat"
@@ -51,6 +57,8 @@ var test_hold := {}
 var _saved := {}
 var _hull_yaw := 0.0
 var _still_t := 0.0  # since the mouse last moved (s)
+var _ride_y := NAN  # the height the camera rides the hull at (`_ride`); NAN: not yet
+var _ride_vy := 0.0  # and how fast it's moving (m/s)
 ## The controls card (the help key): every key this vehicle answers to.
 var card := false
 ## The sight's line as he sees it down this view (where his eye is, which way
@@ -92,6 +100,7 @@ func enter(vehicle: Vehicle) -> void:
 	card = false
 	_still_t = 0.0
 	test_hold = {}
+	_ride_y = NAN
 	_hull_yaw = v.rotation.y
 	var cam := world.cam.cam
 	_saved = {"cam": cam.transform, "fov": cam.fov, "near": cam.near, "mouse": Input.mouse_mode,
@@ -148,7 +157,7 @@ func _typing() -> bool:
 	return (world.hud != null and world.hud.typing) or Keys.capturing or Keys.console_open
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if v == null or not is_instance_valid(v) or not v.is_inside_tree():
 		return
 	if world.winner >= 0:
@@ -156,7 +165,7 @@ func _process(_dt: float) -> void:
 		pilot.vehicle_lost()
 		return
 	_read()
-	_place()
+	_place(dt)
 
 
 static func _axis(plus: String, minus: String) -> float:
@@ -402,9 +411,61 @@ func drawn() -> Transform3D:
 	return v.global_transform * v.draw_offset()
 
 
-func _place() -> void:
+## How long the camera takes to follow the hull up and down in each view (s):
+## the driver's head goes with his seat most, the commander standing in the
+## hatch rides it on his knees, and the gunner's sight is stabilised.
+const RIDE_LAG := {SEAT: 0.14, HATCH: 0.18, SIGHT: 0.22, OUTSIDE: 0.25}
+const RIDE_SLACK := 0.6  # the most the camera is let fall behind the hull, up or down (m)
+
+
+## The height the camera rides at this frame, `dt` on, for a hull drawn at
+## height `y`: what the ground under the hull's length would put it at,
+## followed on a critically damped spring, so a crest or a rut is a lift and a
+## settle rather than a jolt. Over even ground, up a slope or down one, it's
+## where the hull is. Aircraft and boats ride as they are (they're no jolts
+## to soak up: a boat's swell is in her model's roll).
+func _ride(y: float, dt: float) -> float:
+	if v.is_heli() or v.is_air() or v.is_boat():
+		_ride_y = NAN
+		return y
+	var want := y + bed_shift()
+	if is_nan(_ride_y) or absf(_ride_y - want) > 4.0:
+		_ride_y = want  # (just in, or she's been put somewhere else)
+		_ride_vy = 0.0
+	var next := smooth_damp(_ride_y, _ride_vy, want, float(RIDE_LAG.get(view_name(), 0.25)), dt)
+	_ride_y = clampf(next.x, want - RIDE_SLACK, want + RIDE_SLACK)
+	_ride_vy = next.y
+	return _ride_y
+
+
+## How far the ground under the hull's whole length stands above or below the
+## ground under its middle, where she's put (m): a hull rests on its tracks or
+## wheels from end to end, so over a sharp crest it sits lower than the crest,
+## in a sharp dip higher. Zero on even ground or a steady slope.
+func bed_shift() -> float:
+	var fwd := Defs.dir_of(v.rotation.y) * v._hull_size().z * 0.4
+	var mid := world.ground_y(v.position)
+	return (world.ground_y(v.position + fwd) + world.ground_y(v.position - fwd)) * 0.25 - mid * 0.5
+
+
+## One step of a critically damped spring from `at` (moving at `vel`) toward
+## `to`, settling in about `lag` seconds: the new place and speed, as
+## (x, y). Stable at any frame time.
+static func smooth_damp(at: float, vel: float, to: float, lag: float, dt: float) -> Vector2:
+	if dt <= 0.0:
+		return Vector2(at, vel)
+	var w := 2.0 / maxf(lag, 0.001)
+	var x := w * dt
+	var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var off := at - to
+	var pull := (vel + w * off) * dt
+	return Vector2(to + (off + pull) * e, (vel - w * pull) * e)
+
+
+func _place(dt := 0.0) -> void:
 	var cam := world.cam.cam
 	var at := drawn()
+	at.origin.y = _ride(at.origin.y, dt)
 	var size := v._hull_size()
 	var aim := aim_dir()
 	var eye := at.origin

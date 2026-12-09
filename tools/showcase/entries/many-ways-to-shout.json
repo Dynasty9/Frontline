@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/many-ways-to-shout.md",
+  "summary": "Barks: every shouted moment has 8-16 lines (side-specific where the sides talk differently); the medic 'aid' task on downed enemies and its mood mark are removed.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Spoken lines are speech bubbles picked at random; a still shows only one of them at a time, so the change is told in text. The unit test checks every moment has at least six distinct lines.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

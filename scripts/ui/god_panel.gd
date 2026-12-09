@@ -4,8 +4,8 @@ extends CanvasLayer
 ## right edge of the screen, clear of the order of battle and the map. The side
 ## and what kind of thing to put down, then the list to pick from (vehicles by
 ## their production page, buildings bases first, then defences); under it what
-## the pick is and which way it will face, the side's research and supply, the
-## battle held or not, and the keys. Every value is GodMode's: the panel only
+## the pick is and which way it will face, the battle's weather, the side's
+## research and supply, the battle held or not, and the keys. Every value is GodMode's: the panel only
 ## shows them and passes clicks on.
 
 const W := 280.0
@@ -24,6 +24,7 @@ var _pick: Label
 var _desc: Label
 var _heading: Label
 var _pause: Button
+var _weather: OptionButton
 var _btns := {}  # key -> its button
 var _shown := ""
 
@@ -88,6 +89,23 @@ func _ready() -> void:
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.custom_minimum_size = Vector2(W, 30)
 	vb.add_child(_desc)
+	# the battle's weather, everyone's (the host's: World.set_mood)
+	var wx_row := HBoxContainer.new()
+	wx_row.add_theme_constant_override("separation", 6)
+	var wl := UiKit.caps("Weather", 10, UiKit.FAINT, 600, 1)
+	wl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wx_row.add_child(wl)
+	_weather = OptionButton.new()
+	_weather.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_weather.custom_minimum_size = Vector2(0, 26)
+	_weather.tooltip_text = "The time of day and weather, for everyone in the battle: night shortens sight, rain damps fires (console: weather NAME)."
+	for m in SettingsPanel.weathers():
+		_weather.add_item(SettingsPanel.weather_name(m))
+	_weather.item_selected.connect(func(i: int): god.set_weather(String(SettingsPanel.weathers()[i])))
+	wx_row.add_child(_weather)
+	vb.add_child(wx_row)
+	god.world.mood_changed.connect(_sync_weather)
+	_sync_weather()
 	# the side's own: everything researched, supply in its FOBs
 	var side_row := HBoxContainer.new()
 	side_row.add_theme_constant_override("separation", 6)
@@ -150,6 +168,14 @@ func _fill() -> void:
 		_list.add_child(b)
 		_btns[k] = b
 	_scroll.scroll_vertical = 0
+
+
+## The weather list shows the battle's own (changed here, by another player, or
+## not at all).
+func _sync_weather() -> void:
+	var i := SettingsPanel.weathers().find(god.world.mood)
+	if i >= 0 and _weather.selected != i:
+		_weather.select(i)
 
 
 func _sync() -> void:

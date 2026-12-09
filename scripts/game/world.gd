@@ -6,6 +6,7 @@ extends Node3D
 
 signal game_ended(winner: int)
 signal report_updated
+signal mood_changed  # the battle's weather turned (take_mood)
 ## How far build() has got: what the loading screen says, and its share of the way.
 signal build_stage(text: String, frac: float)
 
@@ -68,6 +69,10 @@ var air_defence: AirDefence  # (server) what's flying and who is shooting at it 
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.
 var dark := false
+## The battle's time of day and weather (an Atmosphere.MOODS key). The host's:
+## picked as the battle starts (Atmosphere.pick_mood), changed only by an order
+## (god mode's weather, set_mood). Every player, and a replay, has it from the host.
+var mood := ""
 var fx: Fx
 var phys: PhysicsFx  # ragdolls, thrown chunks, tossed props (clients only)
 var cam: RtsCamera
@@ -193,7 +198,8 @@ func _ready() -> void:
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
 	view_team = local_team
 	rng.seed = int(settings.get("seed", 1))
-	dark = Atmosphere.is_night(Atmosphere.pick_mood(settings))
+	mood = Atmosphere.pick_mood(settings)
+	dark = Atmosphere.is_night(mood)
 	flares = Flares.new(self)
 	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
@@ -1853,6 +1859,8 @@ const LINE_HELD_S := 6.0
 ## or the outcome if there is one.
 func _join_finish(p: int) -> void:
 	rpc_id(p, "_rpc_join_end")
+	if mood != Atmosphere.pick_mood(settings):
+		rpc_id(p, "_rpc_mood", mood)
 	if not mission_info.is_empty():
 		rpc_id(p, "_rpc_mission", mission_info)
 	if winner >= 0:
@@ -1950,6 +1958,37 @@ func _rpc_fx(evs: Array) -> void:
 @rpc("authority", "call_remote", "unreliable_ordered", 3)
 func _rpc_team(d: Array) -> void:
 	team_info = d
+
+
+## (host) Turns the battle's weather to `m` (a mood: time of day and weather),
+## for every player at once. Night shortens sight and rain damps the fires
+## from this tick on, as if the battle had begun in it. False if it can't.
+func set_mood(m: String) -> bool:
+	if not srv or not Atmosphere.MOODS.has(m) or m == mood:
+		return false
+	take_mood(m)
+	_to_ready("_rpc_mood", m)
+	return true
+
+
+## The battle's weather is now `m` (the host's set_mood; a replay's frame).
+func take_mood(m: String) -> void:
+	if not Atmosphere.MOODS.has(m):
+		return
+	var was := mood
+	mood = m
+	dark = Atmosphere.is_night(m)
+	if fires:
+		fires.wet = Atmosphere.is_rain(m)
+	if m != was:
+		if atmo:
+			atmo.set_battle_mood(m)
+		mood_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_mood(m: String) -> void:
+	take_mood(m)
 
 
 @rpc("authority", "call_remote", "reliable")

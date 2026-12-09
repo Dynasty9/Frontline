@@ -1958,7 +1958,9 @@ func _scan() -> void:
 			best = plane
 	if best == null and vdef.cannon:
 		for st in world.structures_near(position, 55.0):
-			if st.team < 0 or st.team == team or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
+			# (an HQ can't be shot down, only overrun: a gun that shelled it
+			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
+			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
 				continue
 			if not st.visible_to_team(team):
 				continue
@@ -3056,6 +3058,11 @@ func _destroyed() -> void:
 	world.stat("vehicle_destroyed")
 	if world.battle:
 		world.battle.vehicle_destroyed(self)
+	# the squad whose man knocked it out learns from it
+	if hit_by.size() > 3 and int(hit_by[1]) != team and int(hit_by[3]) > 0:
+		var killer := world.entity(int(hit_by[3]))
+		if killer is Soldier and killer.squad != null:
+			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
 	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
 		var load := sling_cargo
 		sling_cargo = null
