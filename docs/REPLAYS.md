@@ -211,3 +211,12 @@ structures, then every soldier and vehicle each tick, as exact bits) and
 To compare two computers by hand: play the same file on each with
 `--play-orders=FILE --state-dump=DIR --quit-after=12`, then
 `python3 tools/xplat/compare.py DIR_A DIR_B`.
+
+**Without Windows.** `tools/xplat/wobble.sh [ORDERS] [SECONDS] [TICKS]` plays the
+same orders twice on Linux, once with `tools/xplat/wobble_libm.c` preloaded:
+every answer from the system's maths library (sin, cos, pow, exp, log, atan2...)
+one bit off, as another computer's library would be. Where the two dumps differ,
+the game leans on the system's maths there; `scripts/game/xmath.gd` (XMath) is
+the maths that doesn't. It finds in a minute what the Windows run finds in
+twenty, though Windows stays the judge (its compiler and physics can differ in
+other ways too).

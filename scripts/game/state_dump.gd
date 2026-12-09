@@ -36,9 +36,10 @@ func tick(world: World) -> void:
 		if e.gone:
 			continue
 		var p := e.global_position
-		var r := e.global_rotation
-		lines.append("E %d %s t=%d hp=%s pos=%s,%s,%s rot=%s,%s,%s" % [e.eid, e.get_class() if e.get_script() == null else (e.get_script() as Script).get_global_name(),
-			e.team, hex(e.hp), hex(p.x), hex(p.y), hex(p.z), hex(r.x), hex(r.y), hex(r.z)])
+		# (the basis itself: reading it back as angles would call the system's maths)
+		var b := e.global_transform.basis
+		lines.append("E %d %s t=%d hp=%s pos=%s,%s,%s x=%s,%s,%s z=%s,%s,%s" % [e.eid, (e.get_script() as Script).get_global_name(),
+			e.team, hex(e.hp), hex(p.x), hex(p.y), hex(p.z), hex(b.x.x), hex(b.x.y), hex(b.x.z), hex(b.z.x), hex(b.z.y), hex(b.z.z)])
 	_ticks.store_string("\n".join(lines) + "\n")
 	if world.battle_ticks == until:
 		_ticks.close()
@@ -66,7 +67,8 @@ func _dump_map(world: World) -> void:
 		if not is_instance_valid(b):
 			continue
 		var p := b.global_position
-		s.store_line("%s %s,%s,%s %s" % [b.skind, hex(p.x), hex(p.y), hex(p.z), hex(b.global_rotation.y)])
+		var x := b.global_transform.basis.x
+		s.store_line("%s %s,%s,%s %s,%s" % [b.skind, hex(p.x), hex(p.y), hex(p.z), hex(x.x), hex(x.z)])
 	s.close()
 
 
