@@ -24,6 +24,8 @@ env:
   TRACY_REF: v0.13.0
   # bump to rebuild with the same versions (a change to the build flags)
   BUILD_REV: "1"
+  # (no Direct3D 12 or screen-reader driver: each needs an SDK fetched first,
+  # and the game runs on Vulkan)
 
 concurrency:
   group: tracy-${{ github.ref }}
@@ -53,7 +55,7 @@ jobs:
           git clone -q --depth 1 -b "$TRACY_REF" https://github.com/wolfpld/tracy.git ~/tracy
           git clone -q --depth 1 -b "$GODOT_REF" https://github.com/godotengine/godot.git ~/godot-src
           cd ~/godot-src
-          scons platform=linuxbsd target=editor optimize=speed debug_symbols=yes \
+          scons platform=linuxbsd target=editor optimize=speed debug_symbols=yes accesskit=no \
             profiler=tracy profiler_path="$HOME/tracy" -j"$(nproc)"
           mkdir -p ~/godot-tracy
           cp bin/godot.linuxbsd.editor.x86_64 ~/godot-tracy/godot
@@ -91,7 +93,7 @@ jobs:
           git clone -q --depth 1 -b "$TRACY_REF" https://github.com/wolfpld/tracy.git ~/tracy
           git clone -q --depth 1 -b "$GODOT_REF" https://github.com/godotengine/godot.git ~/godot-src
           cd ~/godot-src
-          scons platform=windows target=editor optimize=speed debug_symbols=yes \
+          scons platform=windows target=editor optimize=speed debug_symbols=yes d3d12=no accesskit=no \
             profiler=tracy profiler_path="$(cygpath -m "$HOME/tracy")" -j"$NUMBER_OF_PROCESSORS"
           mkdir -p ~/godot-tracy
           cp bin/godot.windows.editor.x86_64.exe ~/godot-tracy/godot.exe
