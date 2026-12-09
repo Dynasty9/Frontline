@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/hosted-battle-error-spam.md",
+  "summary": "A test scene with netting, foliage and a wall on one object logged 80 'tint' warnings on main and none with the fix; vehicle model builds read 57 meshes back from the renderer before and 6 after.",
+  "medium": "measurement",
+  "stage": "Forward+ on lavapipe under xvfb: 20 objects each carrying the surface, netting and foliage shaders; tests/unit/vehicle_stock.gd model builds with read-backs counted.",
+  "rationale": "The fix removes engine warnings and renderer waits without changing how anything is meant to look, so counts before and after show it best.",
+  "source_ref": "claude/project-thread-qth708",
+  "sources": [],
+  "output": null
+}
