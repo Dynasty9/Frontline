@@ -254,6 +254,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var seat := boardable()
 			if seat != null:
 				pilot.request(seat)
+			else:
+				var tower := climbable()
+				if tower != null:
+					world.send_cmd({"t": "climb", "target": 0 if up_on(tower) else tower.eid})
 		"foot_view":
 			next_view()
 		"foot_crouch":
@@ -307,6 +311,25 @@ func boardable() -> Vehicle:
 			best_gap = gap
 			best = v
 	return best
+
+
+## The tower he can climb from where he stands (the foot of its stairs or
+## its ladder within reach) or, up one, the one he's up (Vantage).
+func climbable() -> Structure:
+	if s == null or CommanderBody.in_air(s) or s.life != Soldier.Life.ALIVE:
+		return null
+	for st: Structure in world.vantages:
+		if st.gone:
+			continue
+		if up_on(st) or Defs.flat(Vantage.foot(st) - s.position).length() < CommanderBody.REACH:
+			return st
+	return null
+
+
+## Is he up (or on the way up) tower `st`? (What any computer can see: he's
+## well off the ground over its footprint.)
+func up_on(st: Structure) -> bool:
+	return s.position.y - world.ground_y(s.position) > 2.0 and Defs.flat(s.position - st.position).length() < maxf(st.size.x, st.size.z)
 
 
 ## Where he is drawn this frame.

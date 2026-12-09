@@ -151,6 +151,7 @@ const PATTERN := {
 	"mines": "M15 / TM-62 anti-tank and M14 / PMN anti-personnel mines, marked on the friendly side",
 	"camo_net": "a camouflage net on a centre pole and four corner poles, draped to the ground", "ammo_cache": "an ammunition point: stores on pallets under a fly sheet",
 	"field_bridge": "Bailey panel bridge, launched across in one span (Coalition) / pontoon bridge on open boats (Rebels)",
+	"stone_ford": "quarry stone tipped into a ford and graded, with an apron up each bank",
 }
 
 ## The manual page for each vehicle category (see _vehicle_page).
@@ -207,7 +208,7 @@ static func create_overlay(parent: Node) -> FieldManual:
 func _ready() -> void:
 	theme = UiKit.theme()
 	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 14.0, 0.0, UiKit.TICK_ARM, 0.97))
-	_entries = _build_entries()
+	_entries = build_entries()
 	if embedded:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		add_child(_make_view())
@@ -1350,7 +1351,7 @@ void fragment() {
 
 # --- the entries -----------------------------------------------------------------------
 
-func _build_entries() -> Array:
+static func build_entries() -> Array:
 	var out := []
 	# who carries / mounts each weapon
 	var users := {}
@@ -1724,7 +1725,7 @@ static func _squad_fire(s: Dictionary) -> float:
 	return t
 
 
-func _unit_desc(k: String, u: Dictionary) -> String:
+static func _unit_desc(k: String, u: Dictionary) -> String:
 	if u.get("commander", false):
 		return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
 	if u.get("medic", false):

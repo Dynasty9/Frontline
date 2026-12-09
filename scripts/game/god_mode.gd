@@ -26,9 +26,9 @@ const SKIP_UNITS := ["bearer", "commander", "r_commander"]
 ## Vehicles that run themselves along the supply chain, and those that only
 ## come with a structure: not units to set down.
 const SKIP_BASES := ["supply"]
-## Buildings god mode can't put down whole: a trench is dug as a connected
-## line (TrenchNet), not set down as one piece.
-const SKIP_BUILDINGS := ["trench"]
+## The most pieces one line of walls, wire or trench lays (as a drag in the
+## build menu lays: PlayerInput.line_layout).
+const LINE_MOST := 24
 ## How far a click may land from the map's edge.
 const EDGE := 8.0
 ## How many entities a single remove order may take (a click takes one).
@@ -43,9 +43,25 @@ var yaw := 0.0  # the heading it's put down facing
 var panel: GodPanel = null
 var _ghost: Node3D = null
 var _ghost_mat: StandardMaterial3D = null
+## The pick itself, see-through in the side's colour, built when it's picked.
+var _model: Node3D = null
+var _model_mat: StandardMaterial3D = null
+var _model_of := ""  # the pick the model is of (cat/key/side)
 var _view_was := -1
 ## Why the building picked can't go where the cursor is ("" where it can).
 var blocked := ""
+## A line of walls, wire or trench being dragged out: where it starts (INF:
+## none), its pieces as PlayerInput.line_layout gives them with whether each
+## can go there ([middle, yaw, length, ok]), their see-through models, and
+## how many there are and fit, for the card ("" while there's no line).
+var _line_from := Vector3.INF
+var _line: Array = []
+var _line_ghosts: Array = []
+var line_note := ""
+var _bad_mat: StandardMaterial3D = null
+# (--god test shots: where the cursor stands, since a window on a desktop of its
+# own has no cursor to warp; INF reads the real one)
+var test_mouse := Vector2.INF
 
 
 # --- what can be put down ------------------------------------------------------------------
@@ -72,7 +88,7 @@ static func catalog(side: int, kind: String) -> Array:
 			# in the build menu's order (bases first, then defences)
 			if side >= 0 and side < Defs.BUILD_MENU.size():
 				for k in Defs.BUILD_MENU[side]:
-					if not k in SKIP_BUILDINGS and Defs.BUILDINGS.has(k):
+					if Defs.BUILDINGS.has(k):
 						out.append(k)
 	return out
 
@@ -147,7 +163,7 @@ static func _announce(w: World, peer: int, text: String) -> void:
 
 
 ## God mode's orders and the console's cheats (see allowed).
-const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply", "god_research", "god_weather", "god_vet"]
+const ORDERS := ["god", "god_place", "god_line", "god_remove", "god_end", "god_supply", "god_research", "god_weather", "god_vet"]
 ## The most supply one order hands out, and what it hands out if not told.
 const SUPPLY_MOST := 100000
 const SUPPLY_DEFAULT := 1000
@@ -155,7 +171,8 @@ const SUPPLY_DEFAULT := 1000
 
 ## (host) One of god mode's orders (the console's god, win, lose and supply):
 ## "god" (on / off: the fog of war lifted for this player), "god_place" (what,
-## key, pos, yaw; side, for a building), "god_remove" (ids), "god_end" (win:
+## key, pos, yaw; side, for a building), "god_line" (key, side, items: a line
+## of walls, wire or trench, [[pos, yaw, length], ...]), "god_remove" (ids), "god_end" (win:
 ## the battle won or lost there and then), "god_supply" (amount, to the
 ## player's own FOBs), "god_research" (key, or "all"; side, or the player's)
 ## or "god_weather" (mood: the battle's time of day and weather, for everyone).
@@ -175,6 +192,9 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 			w.stat("god_on" if bool(d.get("on", false)) else "god_off")
 		"god_place":
 			if place(w, peer, String(d.get("what", "")), String(d.get("key", "")), d.get("pos", Vector3.INF), float(d.get("yaw", 0.0)), int(d.get("side", -1))) != null:
+				w.stat("god_placed")
+		"god_line":
+			for i in line(w, peer, String(d.get("key", "")), d.get("items", []), int(d.get("side", -1))):
 				w.stat("god_placed")
 		"god_remove":
 			var ids: Array = d.get("ids", [])
@@ -259,16 +279,51 @@ static func place(w: World, peer: int, what: String, k: String, pos: Variant, he
 	return null
 
 
+## (host) A line of walls, wire, sandbags or trench, each piece put down
+## finished where it can go (as a drag in the build menu lays them). How many
+## went down.
+static func line(w: World, peer: int, k: String, items: Variant, asked := -1) -> int:
+	var side := side_of("building", k, asked)
+	if not items is Array or side < 0 or side > 1 or catalog(side, "building").find(k) < 0:
+		return 0
+	var owner := peer if w.team_of_peer(peer) == side else -1 - side
+	var laid := 0
+	var why := ""
+	var its: Array = items
+	for i in mini(its.size(), LINE_MOST):
+		var it: Variant = its[i]
+		if not it is Array or (it as Array).size() < 2 or not it[0] is Vector3:
+			continue
+		var p: Vector3 = it[0]
+		if absf(p.x) > MapDims.HALF - EDGE or absf(p.z) > MapDims.HALF - EDGE:
+			continue
+		# (a trench's pieces are cut to the line's zigzag, as World's build_many does)
+		var sz := Vector3.ZERO
+		if k == "trench" and (it as Array).size() > 2:
+			sz = Vector3(clampf(float(it[2]), 1.5, 8.0), 3.0, (Defs.BUILDINGS[k].size as Vector2).y)
+		var err := w.placement_error(side, k, p, float(it[1]), true)
+		if err != "":
+			why = err
+			continue
+		if _build(w, peer, side, owner, k, p, float(it[1]), sz) != null:
+			laid += 1
+	if laid == 0 and why != "":
+		_refuse(w, peer, why)
+	return laid
+
+
 ## (host) A building put down finished, as if its engineers had just packed up:
 ## no FOB in reach needed, nor supply, but the ground has to take it (not
 ## steep, not in the water, nothing already standing there).
-static func _build(w: World, peer: int, side: int, owner: int, k: String, p: Vector3, heading: float) -> Structure:
+static func _build(w: World, peer: int, side: int, owner: int, k: String, p: Vector3, heading: float, size := Vector3.ZERO) -> Structure:
 	var err := w.placement_error(side, k, p, heading, true)
 	if err != "":
 		_refuse(w, peer, err)
 		return null
 	p.y = w.terrain.landform.height(p) if w.terrain != null else 0.0
 	var props := {"skind": k, "team": side, "owner": owner, "pos": p, "yaw": heading, "built": false, "progress": 0.0}
+	if size != Vector3.ZERO:
+		props["size"] = size
 	if k == "fob":
 		props["sname"] = w.rules.next_fob_name(side)
 	var st: Structure = w.spawn("structure", props)
@@ -480,9 +535,15 @@ func exit() -> void:
 	if panel:
 		panel.queue_free()
 		panel = null
+	_end_line(false)
+	for g in _line_ghosts:
+		g.queue_free()
+	_line_ghosts.clear()
 	if _ghost:
 		_ghost.queue_free()
 		_ghost = null
+		_model = null
+		_model_of = ""
 	set_process(false)
 
 
@@ -568,19 +629,27 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if not mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_LEFT and _line_from != Vector3.INF:
+				_end_line(true, mb.position)
 			if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 				get_viewport().set_input_as_handled()
 			return
 		match mb.button_index:
 			MOUSE_BUTTON_LEFT:
-				if key != "":
+				if lays_lines():
+					# walls, wire, trenches: held and dragged out into a line, as in the build menu
+					begin_line(mb.position)
+				elif key != "":
 					place_at(mb.position)
 				else:
 					remove_at(mb.position)
 				get_viewport().set_input_as_handled()
 			MOUSE_BUTTON_RIGHT:
-				# right click: takes off what's under the cursor, or drops the pick
-				if not remove_at(mb.position) and key != "":
+				# right click: drops a line being dragged, takes off what's under
+				# the cursor, or drops the pick
+				if _line_from != Vector3.INF:
+					_end_line(false)
+				elif not remove_at(mb.position) and key != "":
 					pick(key)
 				get_viewport().set_input_as_handled()
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -593,8 +662,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if not k.pressed or k.echo:
 			return
 		if k.keycode == KEY_ESCAPE:
-			# Esc drops the pick, then leaves god mode
-			if key != "":
+			# Esc drops a line being dragged, then the pick, then leaves god mode
+			if _line_from != Vector3.INF:
+				_end_line(false)
+			elif key != "":
 				pick(key)
 			else:
 				exit()
@@ -644,6 +715,13 @@ func _make_ghost() -> void:
 	arrow.material_override = _ghost_mat
 	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.add_child(arrow)
+	_model_mat = StandardMaterial3D.new()
+	# (drawn depth first, so a model seen through is one shape, not its insides)
+	_model_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	_model_mat.cull_mode = BaseMaterial3D.CULL_BACK
+	_model_mat.roughness = 1.0
+	_model_mat.emission_enabled = true
+	_bad_mat = _model_mat.duplicate()
 	world.add_child(_ghost)
 	_refit_ghost()
 
@@ -675,7 +753,85 @@ func _refit_ghost() -> void:
 	var arrow := _ghost.get_node("Arrow") as MeshInstance3D
 	(arrow.mesh as BoxMesh).size = Vector3(0.25, 0.08, r)
 	arrow.position = Vector3(0, 0, -r * 0.5)
+	_refit_model()
 	_tint_ghost(true)
+
+
+## Builds the see-through model of the pick (anew only when the pick or the
+## side changes).
+func _refit_model() -> void:
+	var of := "%s/%s/%d" % [cat, key, team]
+	if of == _model_of:
+		return
+	_model_of = of
+	_end_line(false)
+	for g in _line_ghosts:
+		g.queue_free()
+	_line_ghosts.clear()
+	if _model:
+		_model.queue_free()
+		_model = null
+	if key == "":
+		return
+	_model = preview_model(cat, key, team)
+	if _model == null:
+		return
+	_model.name = "Model"
+	_model.position = Vector3.DOWN * 0.15  # (the ghost floats its marks a little off the ground)
+	_seethrough(_model)
+	_ghost.add_child(_model)
+
+
+## The model a click would put down, as it will stand: a man, a squad in the
+## rows it's put down in (_men), a vehicle or a finished building. Facing -Z,
+## its feet at the origin.
+static func preview_model(kind: String, k: String, side: int) -> Node3D:
+	match kind:
+		"soldier":
+			return _man(k, side, 7) if Defs.UNITS.has(k) else null
+		"squad":
+			if not Defs.SQUADS.has(k):
+				return null
+			var g := Node3D.new()
+			var members: Array = Defs.SQUADS[k].members
+			for i in members.size():
+				var m := _man(String(members[i]), side, 11 + i * 7)
+				m.position = Vector3(float(i % 3 - 1) * 1.4, 0.0, float(i / 3) * 1.4)
+				g.add_child(m)
+			return g
+		"vehicle":
+			return VehicleModels.build(k, side, 7).root if Defs.VEHICLES.has(k) else null
+		"building":
+			# (a trench is a cut in the ground, not a thing that stands: its footprint shows it)
+			return Structure.preview_model(k, side) if Defs.BUILDINGS.has(k) and k != "trench" else null
+	return null
+
+
+static func _man(ut: String, side: int, sd: int) -> Node3D:
+	var sm := SoldierModel.new()
+	sm.build(ut, side, sd)
+	for i in 6:
+		sm.pose(0.5, 0, Soldier.Post.STAND, Soldier.Act.IDLE, 0.0, false, false)
+	sm.rotation.y = 0.0
+	return sm
+
+
+## Every surface of the model in the ghost's one see-through material, no
+## shadows, and nothing of it that lights, smokes or glows.
+func _seethrough(n: Node, mat: Material = null) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D:
+			var gi := c as GeometryInstance3D
+			gi.material_override = mat if mat != null else _model_mat
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if c is GPUParticles3D or c is CPUParticles3D:
+				gi.visible = false
+		elif c is Light3D or c is Decal:
+			(c as Node3D).visible = false
+		_seethrough(c, mat)
+	var glow := n.get_node_or_null("Afterburner")
+	if glow:
+		(glow as Node3D).visible = false
 
 
 ## The side's colour where it can go; dark where a building can't (the Rebels'
@@ -683,6 +839,12 @@ func _refit_ghost() -> void:
 func _tint_ghost(ok: bool) -> void:
 	var col: Color = Defs.TEAM_COLORS[team] if ok else Color(0.08, 0.08, 0.08)
 	_ghost_mat.albedo_color = Color(col.r, col.g, col.b, (0.85 if cat != "building" else 0.45) if ok else 0.75)
+	# the model: lit, so its shape reads, and lifted out of the shadows a little
+	_model_mat.albedo_color = Color(col.r, col.g, col.b, 0.5 if ok else 0.65)
+	_model_mat.emission = col * (0.35 if ok else 0.0)
+	# (a piece of a line that can't go where it's dragged: dark, as the footprint)
+	_bad_mat.albedo_color = Color(0.08, 0.08, 0.08, 0.65)
+	_bad_mat.emission = Color.BLACK
 
 
 var _was_held := false
@@ -697,11 +859,20 @@ func _process(_dt: float) -> void:
 		return
 	var over_ui := get_viewport().gui_get_hovered_control() != null
 	_ghost.visible = key != "" and not over_ui
+	var mouse := test_mouse if test_mouse != Vector2.INF else get_viewport().get_mouse_position()
+	if panel:
+		panel.follow(mouse if _ghost.visible else Vector2.INF)
 	if not _ghost.visible:
 		return
-	var gp := world.cam.ground_point(get_viewport().get_mouse_position())
+	var gp := world.cam.ground_point(mouse)
 	_ghost.position = gp + Vector3.UP * 0.15
 	_ghost.rotation = Vector3(0, yaw, 0)
+	if _line_from != Vector3.INF:
+		_drag_line(gp)
+		if not _line.is_empty():
+			# (the one at the cursor stands in until the drag is long enough for a line)
+			_ghost.visible = false
+			return
 	if cat == "building":
 		# (what the host will say, worked out here from the same ground and buildings)
 		var err := world.placement_error(team, key, gp, yaw, true)
@@ -709,3 +880,94 @@ func _process(_dt: float) -> void:
 			blocked = err
 			_tint_ghost(err == "")
 			changed.emit()
+
+
+
+# --- lines: walls, wire, sandbags and trenches dragged out ----------------------------------------
+
+## Whether the pick is laid as a line (held and dragged), as the build menu lays it.
+func lays_lines() -> bool:
+	return cat == "building" and key in PlayerInput.LINE_KINDS
+
+
+## Starts a line where `screen` points (the button held down).
+func begin_line(screen: Vector2) -> void:
+	_line_from = TrenchNet.snap_pos(world.cam.ground_point(screen))
+
+
+## The line from where the drag began to `gp`: its pieces laid out as the
+## build menu lays them, each tried against the ground and what stands there,
+## and shown as the pick's see-through model (dark where it can't go).
+func _drag_line(gp: Vector3) -> void:
+	var lay := PlayerInput.line_layout(key, _line_from, gp, not Input.is_key_pressed(KEY_ALT))
+	_line.clear()
+	var fit := 0
+	for it in lay:
+		var ok := world.placement_error(team, key, it[0], float(it[1]), true) == ""
+		_line.append([it[0], it[1], it[2], ok])
+		if ok:
+			fit += 1
+	while _line_ghosts.size() < _line.size():
+		var g: Node3D
+		if _model != null:
+			g = _model.duplicate() as Node3D
+		else:
+			# a trench's piece: the strip of ground it cuts, as the build menu shows it
+			var cut := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(1.0, 0.25, 1.44)
+			cut.mesh = bm
+			cut.material_override = _model_mat
+			cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g = cut
+		g.set_meta("ok", true)
+		world.add_child(g)
+		_line_ghosts.append(g)
+	for i in _line_ghosts.size():
+		var g: Node3D = _line_ghosts[i]
+		g.visible = i < _line.size()
+		if not g.visible:
+			continue
+		var p: Vector3 = _line[i][0]
+		g.position = Vector3(p.x, world.ground_y(p), p.z)
+		g.rotation = Vector3(0, float(_line[i][1]), 0)
+		# (a trench's pieces are cut to its zigzag, a little longer so they join)
+		g.scale = Vector3(float(_line[i][2]) + 1.2, 1.0, 1.0) if g is MeshInstance3D else Vector3.ONE
+		if bool(g.get_meta("ok")) != bool(_line[i][3]):
+			g.set_meta("ok", _line[i][3])
+			if g is MeshInstance3D:
+				(g as MeshInstance3D).material_override = _model_mat if _line[i][3] else _bad_mat
+			else:
+				_seethrough(g, _model_mat if _line[i][3] else _bad_mat)
+	var note := "" if _line.is_empty() else ("%d PIECES" % _line.size() + ("" if fit == _line.size() else ", %d FIT" % fit))
+	var why := "" if _line.is_empty() or fit > 0 else "None of these can go here."
+	if note != line_note or (_line.size() > 0 and why != blocked):
+		line_note = note
+		if not _line.is_empty():
+			blocked = why
+		changed.emit()
+
+
+## Ends a line being dragged: lays the pieces that fit (`lay`), or, a drag too
+## short for a line, puts one down at `at` as a click does.
+func _end_line(lay: bool, at := Vector2.INF) -> void:
+	if _line_from == Vector3.INF:
+		return
+	_line_from = Vector3.INF
+	if lay:
+		if _line.is_empty():
+			if at != Vector2.INF:
+				place_at(at)
+		else:
+			var items := []
+			for it in _line:
+				if it[3]:
+					items.append([it[0], it[1], it[2]])
+			if not items.is_empty():
+				world.send_cmd({"t": "god_line", "key": key, "items": items, "side": team})
+	_line.clear()
+	for g in _line_ghosts:
+		g.visible = false
+	if line_note != "":
+		line_note = ""
+		changed.emit()

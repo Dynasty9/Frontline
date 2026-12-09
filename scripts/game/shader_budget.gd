@@ -38,35 +38,33 @@ static func samplers(code: String) -> Dictionary:
 	_init_regex()
 	var active := preprocess(code)
 	var found := {}
-	var hinted := {}
-	var lines := active.split("\n")
-	for i in lines.size():
-		var line: String = lines[i]
+	for line in active.split("\n"):
 		var m := _decl.search(line)
 		if m == null:
 			continue
 		var name := m.get_string(3)
-		var units := 1
-		if m.get_string(4) != "":
-			units = int(m.get_string(4))
-		var rest := m.get_string(5)
+		var units := int(m.get_string(4)) if m.get_string(4) != "" else 1
+		var shown := name
 		for hint in ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]:
-			if rest.contains(hint):
-				name = "<%s>" % hint
-				hinted[m.get_string(3)] = name
-		found[m.get_string(3)] = [name, units, i]
+			if m.get_string(5).contains(hint):
+				shown = "<%s>" % hint
+		found[name] = [shown, units]
 	var out := {}
-	for k: String in found:
-		var e: Array = found[k]
+	for name: String in found:
+		var e: Array = found[name]
 		# named anywhere besides its own declaration
-		if RegEx.create_from_string("\\b%s\\b" % k).search_all(active).size() > 1:
+		if RegEx.create_from_string("\\b%s\\b" % name).search_all(active).size() > 1:
 			out[e[0]] = maxi(int(out.get(e[0], 0)), int(e[1]))
 	return out
 
 
 static func count(code: String) -> int:
+	return _units(samplers(code))
+
+
+## The texture units a samplers() result takes in all.
+static func _units(s: Dictionary) -> int:
 	var n := 0
-	var s := samplers(code)
 	for k: String in s:
 		n += int(s[k])
 	return n
@@ -143,7 +141,7 @@ static func _eval(expr: String, defs: Dictionary) -> bool:
 		var changed := false
 		for m in _ident.search_all(e):
 			var id := m.get_string()
-			if id == "and" or id == "or" or id == "not":
+			if id in ["and", "or", "not"]:
 				continue
 			var v: String = str(defs.get(id, "0"))
 			if v == "":
@@ -211,14 +209,16 @@ static func audit(root: Node) -> Array:
 			mats.append(g.material_overlay)
 			var mesh: Mesh = null
 			if n is MeshInstance3D:
-				mesh = (n as MeshInstance3D).mesh
-				for i in (n as MeshInstance3D).get_surface_override_material_count():
-					mats.append((n as MeshInstance3D).get_surface_override_material(i))
+				var mi := n as MeshInstance3D
+				mesh = mi.mesh
+				for i in mi.get_surface_override_material_count():
+					mats.append(mi.get_surface_override_material(i))
 			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
 				mesh = (n as MultiMeshInstance3D).multimesh.mesh
 			elif n is GPUParticles3D:
-				for i in (n as GPUParticles3D).draw_passes:
-					var dp: Mesh = (n as GPUParticles3D).get_draw_pass_mesh(i)
+				var particles := n as GPUParticles3D
+				for i in particles.draw_passes:
+					var dp: Mesh = particles.get_draw_pass_mesh(i)
 					if dp != null:
 						for s in dp.get_surface_count():
 							mats.append(dp.surface_get_material(s))
@@ -242,10 +242,7 @@ static func audit(root: Node) -> Array:
 		if sh.get_mode() != Shader.MODE_SPATIAL:
 			continue
 		var s := samplers(sh.code)
-		var n := 0
-		for k: String in s:
-			n += int(s[k])
-		out.append([n, s, sh, shaders[sh]])
+		out.append([_units(s), s, sh, shaders[sh]])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	return out
 

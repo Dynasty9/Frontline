@@ -94,6 +94,13 @@ export function sitePages(): PageMeta[] {
       image: "/media/hero.jpg",
       listed: false,
     },
+    {
+      path: "/reports",
+      title: titled("Reports"),
+      description: "Crash and performance reports from players' games, for the developers.",
+      image: "/media/hero.jpg",
+      listed: false,
+    },
     // old addresses, sent on by the site itself
     {
       path: "/account",

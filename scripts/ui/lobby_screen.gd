@@ -51,6 +51,8 @@ var _leave_btn: Button
 var _wait_note: Label
 var _ready_btn: Button
 var _start_btn: Button
+var _count_val: Label  # the countdown to the battle, in the header (null: none)
+var _count_shown := -1  # the whole seconds it last showed
 
 
 func _ready() -> void:
@@ -182,10 +184,14 @@ func _ready() -> void:
 	_ready_btn.add_theme_stylebox_override("hover_pressed", rp)
 	_ready_btn.add_theme_color_override("font_pressed_color", UiKit.GOOD)
 	_ready_btn.add_theme_color_override("font_hover_pressed_color", UiKit.GOOD)
-	_ready_btn.toggled.connect(func(on: bool): Sfx.ui("click"); Net.set_ready.rpc_id(1, on))
+	_ready_btn.toggled.connect(func(on: bool):
+		Net.press_ready(on)
+		Sfx.ui("click"))
 	bot.add_child(_ready_btn)
 	_start_btn = UiKit.primary_button("Start battle", 240, 40, 15)
-	_start_btn.pressed.connect(func(): Sfx.ui("click"); Net.start_game())
+	_start_btn.pressed.connect(func():
+		Net.request_start()
+		Sfx.ui("click"))
 	bot.add_child(_start_btn)
 
 	Net.lobby_updated.connect(refresh)
@@ -412,6 +418,10 @@ func refresh() -> void:
 	if host and Online.hosting():
 		var ls: Array = Online.listing_status()
 		_fig("", String(ls[0]), UiKit.INTEL if bool(ls[2]) else UiKit.BAD)
+	_count_val = null
+	if Net.countdown_left() >= 0.0:
+		_count_val = _fig("Starts in", "", UiKit.WARN)
+	_count_shown = -1
 
 	# the sides
 	var on_side := [[], []]
@@ -474,39 +484,65 @@ func refresh() -> void:
 	_refresh_invite(host)
 
 	# ready, start, leave
-	var waiting: Array = []
-	var others := 0
-	for id in Net.players:
-		if int(id) == 1:
-			continue
-		others += 1
-		if not bool(Net.players[id].get("ready", false)):
-			waiting.append(String(Net.players[id].name))
 	_start_btn.visible = host
 	_ready_btn.visible = not host
-	_start_btn.text = "START MISSION" if mode == "mission" else "START BATTLE"
 	_leave_btn.text = "CLOSE LOBBY" if host else "LEAVE"
 	_leave_btn.tooltip_text = "Closes the battle for everyone in it." if host else ""
 	var mine: Dictionary = Net.players.get(me, {})
 	_ready_btn.set_pressed_no_signal(bool(mine.get("ready", false)))
 	_ready_btn.text = "READY  ✓" if _ready_btn.button_pressed else "I'M READY"
+	_tick_countdown()
+
+
+## While the battle counts down, the seconds left and who it waits for tick
+## along every frame; the rest of the lobby only changes when the host says so.
+func _process(_dt: float) -> void:
+	if Net.countdown_left() >= 0.0 and is_visible_in_tree() and not Net.in_game:
+		_tick_countdown()
+
+
+## The line along the foot: who the battle is waiting on and, once the host
+## has pressed Start, how long until it starts anyway; and what Start does.
+func _tick_countdown() -> void:
+	var left := Net.countdown_left()
+	var secs := ceili(left) if left >= 0.0 else -1
+	if secs == _count_shown and left >= 0.0:
+		return
+	_count_shown = secs
+	if _count_val:
+		_count_val.text = "0:%02d" % maxi(secs, 0)
+	var host := Net.is_host()
+	var mode := "mission" if String(Net.settings.get("mission", "")) != "" else ""
+	var waiting := Net.unready_names()
+	var others := Net.players.size() - (1 if Net.players.has(Net.host_id()) else 0)
+	var host_name := String(Net.players[Net.host_id()].name) if Net.players.has(Net.host_id()) else "the host"
+	var col := UiKit.DIM
 	if host:
+		var what := "MISSION" if mode == "mission" else "BATTLE"
+		_start_btn.text = "START NOW" if left >= 0.0 and not waiting.is_empty() else "START %s" % what
+		_start_btn.tooltip_text = "Start without waiting for the rest." if left >= 0.0 else \
+			("Not everyone is ready: they get %d seconds to get set." % int(Net.READY_COUNTDOWN_S) if not waiting.is_empty() else "")
 		if others == 0:
 			_wait_note.text = "Just you so far. Invite friends, or start now: the AI fills in."
 		elif waiting.is_empty():
 			_wait_note.text = "Everyone's ready."
-			_wait_note.add_theme_color_override("font_color", UiKit.GOOD)
+			col = UiKit.GOOD
+		elif left >= 0.0:
+			_wait_note.text = "Not ready: %s. Starting in %d s, or once they're ready." % [", ".join(waiting), secs]
+			col = UiKit.WARN
 		else:
-			_wait_note.text = "Waiting on %s (you can start anyway)." % ", ".join(waiting)
-		if others == 0 or not waiting.is_empty():
-			_wait_note.add_theme_color_override("font_color", UiKit.DIM)
+			_wait_note.text = "Not ready: %s. Start gives them %d seconds." % [", ".join(waiting), int(Net.READY_COUNTDOWN_S)]
 	else:
-		_wait_note.text = "Waiting for %s to start the battle." % host_name if _ready_btn.button_pressed else "Press Ready when you're set."
-		_wait_note.add_theme_color_override("font_color", UiKit.DIM)
+		if left >= 0.0:
+			_wait_note.text = "The battle starts in %d s." % secs if _ready_btn.button_pressed else "The battle starts in %d s: press Ready." % secs
+			col = UiKit.WARN
+		else:
+			_wait_note.text = "Waiting for %s to start the battle." % host_name if _ready_btn.button_pressed else "Press Ready when you're set."
+	_wait_note.add_theme_color_override("font_color", col)
 
 
 ## A figure in the header: its name in faint capitals, its value as a code.
-func _fig(label: String, val: String, col: Color) -> void:
+func _fig(label: String, val: String, col: Color) -> Label:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	if label != "":
@@ -517,6 +553,7 @@ func _fig(label: String, val: String, col: Color) -> void:
 	vl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(vl)
 	_figs.add_child(h)
+	return vl
 
 
 ## Which sides the AI will command once the battle starts (the host's rules
