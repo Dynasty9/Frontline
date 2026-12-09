@@ -1040,6 +1040,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   same charges and pull back, and the bridge stands until the side that rigged it gives the word (`Blow bridge` on it,
   the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
   state, sent to that side's players alone), and only it can fire it.
+  The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
+  charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
+  there in time. Both sides are told. Other soldiers walk over without finding them.
   The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
   from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
