@@ -1154,6 +1154,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   around it, deeper for bigger rounds and deeper again when hit twice. Men lie in the holes, vehicles pitch
   and roll through them, grass is blown away, roads are holed, ragdolls and debris fall in. Craters give
   light cover and slow vehicles; wrecked buildings leave rubble. Cover and pathing update live.
+- What a battle leaves lying about has a life (`leftovers.gd`). A knocked-out vehicle's wreck that keeps being hit
+  breaks up: battered (its turret torn off its ring and thrown, aerials and wheels torn away), then gutted (the
+  hull caved in, the gun bent), then blown apart (`Structure._batter_hit`, counters `wreck_battered`,
+  `wreck_obliterated`). Five minutes after it has burnt out, with nobody sheltering behind it, it settles into the
+  ground over a few seconds and is gone with its cover and routes; past 24 standing the oldest go first
+  (`wreck_recycle_start`, `wreck_recycled`). The map's own hulks stay. A wire-guided missile's wires lie about
+  14 s, ten at most at once, a minute at the outside (`GuideWire`); bodies go after five minutes, the longest dead
+  first past 120 (`body_cleared`). `--scenario=wrecks` shows every stage of a wreck side by side.
 
 **Fire** (`fires.gd`; the look in `vfx.gd`)
 - Whatever is made of wood, cloth or fuel can catch alight: trees, hedges, crates, watchtowers, log dugouts,
