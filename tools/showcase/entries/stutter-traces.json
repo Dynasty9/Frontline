@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/stutter-traces.md",
+  "summary": "A rendered cloud run of a relay-hosted battle wrote five stutter traces, each with the simulation's spans merged in; trace_top showed a 301 ms frame as process 224 ms (scenery construction 115, soldiers 16, distant soldiers 14), draw 61, flush 15, with 9 battle ticks in the simulation meanwhile.",
+  "medium": "measurement",
+  "stage": "Godot 4.7.2 rendered under xvfb, --host --relay --trace-spikes=80 on a 1024 m map; plus a headless --aivai --local-server run with --trace-spikes=25.",
+  "rationale": "A developer tool with no look of its own: what it records, shown as its own output, is the clearest evidence.",
+  "source_ref": "claude/spike-flame-traces",
+  "sources": [],
+  "output": null
+}

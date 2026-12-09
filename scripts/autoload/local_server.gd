@@ -492,6 +492,15 @@ func set_speed(value: float) -> void:
 		_write(".speed", {"speed": clampf(value, 0.0, 4.0)})
 
 
+## (the launcher) Asks the battle's simulation for its trace of those seconds
+## (microseconds since 1970), to `path`: false if there's none running apart.
+func ask_trace(since: int, until: int, path: String) -> bool:
+	if child or relay or session == "" or pid <= 0 or not OS.is_process_running(pid):
+		return false
+	_write_to(session, ".trace", {"since": since, "until": until, "path": path})
+	return true
+
+
 func reconnect() -> bool:
 	if child or pid <= 0 or _port <= 0 or not OS.is_process_running(pid) or _retries >= 5 or (relaying and (door == null or not door.is_open())):
 		return false
@@ -521,6 +530,12 @@ func _process(_dt: float) -> void:
 		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > (60000 if _waiting else 600000):
 			_debug("child exit: launcher lease expired or stopped")
 			get_tree().quit()
+		elif FileAccess.file_exists(session + ".trace"):
+			# (the game wrote a stutter's trace: our half of those seconds)
+			var ask: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".trace"))
+			DirAccess.remove_absolute(session + ".trace")
+			if ask is Dictionary:
+				PerfTrace.write_for_game(int(ask.since), int(ask.until), String(ask.path))
 		elif FileAccess.file_exists(session + ".recycle"):
 			_stand_by_again()
 		elif _waiting:

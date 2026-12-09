@@ -91,8 +91,10 @@ func _physics_process(_dt: float) -> void:
 
 
 func _physics_end() -> void:
-	_phys_acc += Time.get_ticks_usec() - _phys_t
+	var now := Time.get_ticks_usec()
+	_phys_acc += now - _phys_t
 	_steps += 1
+	PerfTrace.span_between("physics step", _phys_t, now)
 
 
 func _frame_begins(now: int) -> void:
@@ -120,6 +122,8 @@ func _pre_draw() -> void:
 
 func _post_draw() -> void:
 	_t_post = Time.get_ticks_usec()
+	if PerfTrace.on:
+		_trace()
 	if recording and _t_process > 0 and _t_process_end >= _t_process and _t_pre >= _t_process_end:
 		physics_us.append(float(_phys_acc))
 		physics_steps.append(float(_steps))
@@ -132,6 +136,21 @@ func _post_draw() -> void:
 	_phys_acc = 0
 	_steps = 0
 	_phys_t = 0
+
+
+## The frame's phases to PerfTrace, and the frame itself, which writes the
+## seconds around it out if it ran long.
+func _trace() -> void:
+	if _t_process <= 0 or _t_process_end < _t_process or _t_pre < _t_process_end or _t_frame <= 0:
+		return
+	PerfTrace.span_between("process", _t_process, _t_process_end)
+	PerfTrace.span_between("flush", _t_process_end, _t_pre)
+	PerfTrace.span_between("draw", _t_pre, _t_post)
+	PerfTrace.span_between("frame", _t_frame, _t_post)
+	var ms := (_t_post - _t_frame) / 1000.0
+	PerfTrace.count("frame ms", ms)
+	PerfTrace.count("physics steps", _steps)
+	PerfTrace.ended("frame", ms)
 
 
 func _keep_if_worst() -> void:

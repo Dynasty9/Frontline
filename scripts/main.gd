@@ -339,7 +339,10 @@ func _ready() -> void:
 		Engine.max_fps = 0
 		if DisplayServer.get_name() != "headless":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# stutters written out as traces (PerfTrace), a local server's included
+	PerfTrace.from_launch(args)
 	if args.has("managed-server"):
+		PerfTrace.as_simulation()
 		Net.game_start.connect(_on_game_start)
 		LocalServer.ahead_wanted.connect(_lay_out_ahead)
 		LocalServer.recycled.connect(_stand_by_again)
@@ -404,6 +407,8 @@ func _ready() -> void:
 		probe.detail = true
 		probe.hitch_ms = float(args.get("hitch-ms", 50.0))
 	add_child(probe)
+	if PerfTrace.on:
+		trace_frames()
 	# the last minutes of that, kept on disk for a crash report (and sent after a battle)
 	var record: Node = preload("res://scripts/ui/run_record.gd").new()
 	record.name = "RunRecord"
@@ -1481,10 +1486,7 @@ func _process(_dt: float) -> void:
 			_perf_physics.clear()
 			if world.has_view:
 				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-				if _anatomy == null:
-					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
-					_anatomy.world = world
-					add_child(_anatomy)
+				_ensure_anatomy()
 				_anatomy.clear()
 				_anatomy.recording = true
 			world.measured_ticks.clear()
@@ -2189,3 +2191,17 @@ func open_replay(source: String) -> Node:
 		Settings.apply_preset("low", false)
 	add_child(player)
 	return player
+
+
+## The frame's own phases timed for PerfTrace too (FrameAnatomy), where there
+## are frames to draw.
+func trace_frames() -> void:
+	if DisplayServer.get_name() != "headless":
+		_ensure_anatomy()
+
+
+func _ensure_anatomy() -> void:
+	if _anatomy == null:
+		_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
+		add_child(_anatomy)
+	_anatomy.world = world

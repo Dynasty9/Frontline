@@ -1550,6 +1550,9 @@ func _simulate(dt: float) -> void:
 		_reveal_t = 0.4
 		_reveal_pass()
 	tp = _p("team + reveal", tp)
+	if PerfTrace.on:
+		PerfTrace.span_between("battle tick", t0, tp)
+		PerfTrace.ended("battle tick", (tp - t0) / 1000.0)
 	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	prof["TOTAL"] = tick_ms
 	sim_usec += Time.get_ticks_usec() - t0
@@ -1581,6 +1584,7 @@ var frame_views := {}  # (measuring) this frame's view costs so far, ms: FrameAn
 
 func detail(key: String, since: int) -> int:
 	var now := Time.get_ticks_usec()
+	PerfTrace.span_between(key, since, now)
 	var elapsed := (now - since) / 1000.0
 	measured_details[key] = float(measured_details.get(key, 0.0)) + elapsed
 	measured_detail_max[key] = maxf(float(measured_detail_max.get(key, 0.0)), elapsed)
@@ -1595,6 +1599,7 @@ var _vprof_t := 0.0
 
 func vp(key: String, since: int) -> void:
 	var elapsed := Time.get_ticks_usec() - since
+	PerfTrace.span_between(key, since, since + elapsed)
 	vprof[key] = int(vprof.get(key, 0)) + elapsed
 	vp_usec += elapsed
 	if measure_ticks:
@@ -1604,6 +1609,7 @@ func vp(key: String, since: int) -> void:
 
 func _p(key: String, since: int) -> int:
 	var now := Time.get_ticks_usec()
+	PerfTrace.span_between(key, since, now)
 	var ms := (now - since) / 1000.0
 	prof[key] = lerpf(float(prof.get(key, 0.0)), ms, 0.05)
 	prof_raw[key] = float(prof_raw.get(key, 0.0)) + ms

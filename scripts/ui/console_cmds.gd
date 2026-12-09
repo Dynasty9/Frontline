@@ -17,6 +17,7 @@ const LIST := [
 	["fps", "", "Shows or hides the frame-rate counter."],
 	["top", "", "The costliest parts of the game: logic per tick and view scripts per frame, on average and at worst."],
 	["hitches", "[clear | auto | MS]", "The latest stutters and what each one was (MS: count frames over that many ms)."],
+	["trace", "[on MS | off | now [SECONDS]]", "Records every frame span by span: frames over MS ms (33 unless told) are written out with the seconds around them, as a trace to open in ui.perfetto.dev. now writes the last few seconds there and then."],
 	["render", "", "What's being drawn: draw calls for the scene, the shadows and the interface, objects, triangles, memory."],
 	["sys", "", "This computer and how the game runs on it: graphics card, driver, CPU, memory, screen, renderer, caps."],
 	["net", "", "The connection: round trip, packet loss, data in and out."],
@@ -145,6 +146,8 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["coalition", "rebels"]
 		"hitches":
 			return ["clear", "auto"]
+		"trace":
+			return ["on", "off", "now"] if args.is_empty() else []
 		"draw":
 			return DRAWS.keys()
 		"preset":
@@ -379,6 +382,33 @@ func _table(d: Dictionary, peaks: Dictionary, scale: float) -> void:
 			con.warn(line)
 		else:
 			con.out(line)
+
+
+func c_trace(a: PackedStringArray) -> void:
+	var what := a[0].to_lower() if not a.is_empty() else ""
+	match what:
+		"on":
+			var ms := a[1].to_float() if a.size() > 1 and a[1].is_valid_float() else 33.0
+			PerfTrace.start(ms)
+			if con.probe and con.probe.main:
+				con.probe.main.call("trace_frames")
+			con.good("Recording. Frames over %.0f ms are written to %s with the seconds around them." % [ms, ProjectSettings.globalize_path(PerfTrace.dir)])
+		"off":
+			PerfTrace.stop()
+			con.out("Not recording.")
+		"now":
+			if not PerfTrace.on:
+				con.bad("Not recording: trace on first, then trace now once something's happened.")
+				return
+			var secs := a[1].to_float() if a.size() > 1 and a[1].is_valid_float() else 5.0
+			var now := Time.get_ticks_usec()
+			var path := PerfTrace.write(now - int(secs * 1000000.0), now, "asked")
+			con.good("The last %.0f s: %s (open it in ui.perfetto.dev)." % [secs, ProjectSettings.globalize_path(path)])
+		_:
+			if PerfTrace.on:
+				con.out("Recording%s. Traces go to %s." % [(", frames over %.0f ms written out" % PerfTrace.spike_ms) if PerfTrace.spike_ms > 0.0 else "", ProjectSettings.globalize_path(PerfTrace.dir)])
+			else:
+				con.out("Not recording (trace on [MS] starts it).")
 
 
 func c_hitches(a: PackedStringArray) -> void:

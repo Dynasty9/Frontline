@@ -95,6 +95,17 @@ sets the render resolution; `--preset=high` is the runner's non-persistent defau
 For direct runs use `--scenario=stress --units=500 --map-size=2048 --seed=3`,
 `--perf-at=15 --perf-duration=10 --perf-json=ABSOLUTE_PATH`, and a unique `--port`.
 
+To see what happened inside a stutter, record traces: `--trace-spikes=33` (or
+`FL_TRACE_SPIKES=33`, or the console's `trace on 33`) keeps every frame's spans
+(view scripts, battle-tick systems, the engine's physics/process/flush/draw) and
+writes the seconds around any frame or tick over 33 ms to `user://traces`
+(`--trace-dir=PATH` elsewhere), noting each in the log with its biggest spans.
+Open a trace in https://ui.perfetto.dev for a timeline and flame chart; a battle
+whose simulation runs in its own process adds that process's spans below, on the
+same clock. `python tools/trace_top.py TRACE.json` prints the slowest frames as
+indented trees in a terminal. Time anything else with
+`var t := Time.get_ticks_usec()` ... `PerfTrace.span("name", t)`.
+
 Regression tests: `tests/unit/structure_index.gd`,
 `tests/unit/perception_index.gd`, `tests/unit/navigation_budget.gd`, and
 `tests/local_server_test.tscn`. The last launches a child and checks commands,
