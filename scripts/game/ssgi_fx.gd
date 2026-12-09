@@ -93,7 +93,21 @@ func _init() -> void:
 	params.resize(PARAMS)
 	snap = Snap.new()
 	snap.of = weakref(self)
-	RenderingServer.call_on_render_thread(_setup)
+	_queue_setup(self)
+
+
+## Builds the passes on the render thread, which owns the GPU objects. The
+## queued call holds only a weak reference: an effect dropped before the
+## render thread gets to it (a settings preview, a test) is skipped instead of
+## crashing on a freed object ("Bad address index").
+static func _queue_setup(fx: Object) -> void:
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
+
+
+static func _setup_if_alive(ref: WeakRef) -> void:
+	var fx: Object = ref.get_ref()
+	if fx != null:
+		fx.call(&"_setup")
 
 
 ## The world as drawn just before smoke, dust, flames and water are laid over
@@ -122,12 +136,23 @@ static func supported() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
+		var rids: Array[RID] = []
 		for k in _shaders:
-			if (_shaders[k] as RID).is_valid():
-				rd.free_rid(_shaders[k])
-		for r: RID in [_sampler, _nearest, _ubo, _cam_buf]:
+			rids.append(_shaders[k] as RID)
+		rids.append_array([_sampler, _nearest, _ubo, _cam_buf])
+		_free_rids(rd, rids)
+
+
+## Frees the effect's GPU objects on the render thread, which owns them: with
+## the renderer on a thread of its own, freeing them from the main thread is
+## refused (and they leak).
+static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
+	if RenderingServer.is_on_render_thread():
+		for r in rids:
 			if r.is_valid():
-				rd.free_rid(r)
+				device.free_rid(r)
+	else:
+		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
 func _setup() -> void:
@@ -475,9 +500,19 @@ vec3 receiver_albedo(vec3 c, vec3 wn, float sunvis, float dull, out float sunny)
 // colour read against that is right, and held up to a quarter the dark grass
 // under a squad's feet took twice its own share and lifted grey. Nor a man or
 // a vehicle: dark gear is dark, and lifted as much as the ground round it
-// read as light painted on, not reflected
-float dull_floor(vec3 wn, bool mover) {
-	return mover ? 0.0 : mix(0.25, 0.0, smoothstep(0.6, 0.85, wn.y));
+// read as light painted on, not reflected. Nor gloss black paint (its
+// roughness, `ra`: the renderer's alpha): what shades a wall or a room is
+// rough, and a dark glossy thing is dark because it is, so a black bollard on
+// sunlit paving was lifted to a tan post. Kept to a narrow band round the
+// bollards' paint (0.2): glass is smoother (its street reflected is what
+// lights it), a parked car's paint and a rain-wet wall rougher (0.28, 0.3), and
+// they keep the floor as they were.
+float gloss_paint(float ra) {
+	float rough = clamp((ra > 0.5 ? 1.0 - ra : ra) / (127.0 / 255.0), 0.0, 1.0);
+	return smoothstep(0.14, 0.165, rough) * (1.0 - smoothstep(0.235, 0.255, rough));
+}
+float dull_floor(vec3 wn, bool mover, float ra) {
+	return mover ? 0.0 : mix(0.25, 0.0, smoothstep(0.6, 0.85, wn.y)) * (1.0 - gloss_paint(ra));
 }
 
 // how much of the bounce light is laid on where all of a pixel's light is the sun's
@@ -640,7 +675,8 @@ void main() {
 			// to the light of what the rays hit, so a closed room settles
 			// instead of feeding its own light back without end)
 			float sunny;
-			vec3 ra = receiver_albedo(c, wn, sunvis, dull_floor(wn, texelFetch(normal_tex, best, 0).a > 0.5), sunny);
+			float na = texelFetch(normal_tex, best, 0).a;
+			vec3 ra = receiver_albedo(c, wn, sunvis, dull_floor(wn, na > 0.5, na), sunny);
 			c += ra * again * P.opt.x * mix(1.0, SUNLIT, sunny);
 		}
 	}
@@ -1075,7 +1111,7 @@ void main() {
 		through = mix(min(lc, lo) / max(max(lc, lo), 1e-5), 1.0, level);
 	}
 	float sunny;
-	vec3 alb = receiver_albedo(c, wn, sunvis, dull_floor(wn, nr.a > 0.5), sunny);
+	vec3 alb = receiver_albedo(c, wn, sunvis, dull_floor(wn, nr.a > 0.5, nr.a), sunny);
 	// (the gathered light already carries its strength: see gather.) In the
 	// shade it is much of what lights a surface; in the sun, a few percent at
 	// most. There the short rays overstate it: from a lawn they run into the
@@ -1112,6 +1148,13 @@ void main() {
 	float a004 = min(rr.x * rr.x, exp2(-9.28 * nv)) * rr.x + rr.y;
 	vec2 ab = vec2(-1.04, 1.04) * a004 + rr.zw;
 	vec3 sheen = e * (0.04 * ab.x + ab.y) * smoothstep(0.1, 0.3, rough) * through;
+	// (on gloss black paint (see dull_floor) half the colour: the bounce's is
+	// pushed towards the surface it came off, past what that surface shows,
+	// and with nothing of its own to set against it, a black post on buff
+	// paving came out brown)
+	float gp = 0.5 * gloss_paint(nr.a);
+	outc = c + mix(add, vec3(dot(add, vec3(0.2126, 0.7152, 0.0722))), gp);
+	sheen = mix(sheen, vec3(dot(sheen, vec3(0.2126, 0.7152, 0.0722))), gp);
 	outc += sheen;
 	if (view_mode == 1) {
 		outc = e;  // the bounce light alone

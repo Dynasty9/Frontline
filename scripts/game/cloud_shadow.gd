@@ -51,6 +51,7 @@ static var _on := false  # what the shaders were last coded for
 static var _offset := Vector2.ZERO
 static var _strength := 0.0
 static var _scale := 1.0 / (1024.0 * STRETCH)  # pattern widths a metre (set_sky)
+static var _spread := 1.0  # how much wider than STRETCH the pattern is spread (set_spread)
 
 
 ## Whether surfaces other than the ground take the shadows (Settings > Graphics).
@@ -146,9 +147,20 @@ static func refresh() -> void:
 static func set_sky(pattern: Texture2D, strength: float) -> void:
 	if pattern:
 		RenderingServer.global_shader_parameter_set("cloud_noise", pattern)
-	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH)
+	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH * _spread)
 	_offset = Vector2.ZERO
 	set_strength(strength)
+
+
+## Spreads the pattern wider (1: as it was). Seen from below as clouds with
+## depth (VolumetricClouds), clouds a few hundred metres across are a sky of
+## cotton wool: there the clouds, and so their shadows, are a kilometre or so.
+static func set_spread(spread: float) -> void:
+	if is_equal_approx(spread, _spread):
+		return
+	_spread = spread
+	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH * _spread)
+	set_strength(_strength)
 
 
 static func set_strength(strength: float) -> void:
@@ -208,16 +220,24 @@ float cloud_sun(vec3 p) {
 
 // The contact shadows' share of the sun at this pixel (ContactShadowFx), for
 // a surface at this distance from the camera: one drawn in front of what the
-// image was worked out for (glass, smoke, water) takes none of it.
+// image was worked out for (glass, smoke, water) takes none of it. They're
+// Forward+'s alone, so Compatibility doesn't declare the image: it would take
+// one of the 16 textures a shader has there (ShaderBudget).
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 global uniform sampler2D contact_shadow : filter_nearest, repeat_disable;
+#endif
 global uniform vec4 contact_shadow_on;  // whether the image is there (x)
 
 float contact_sun(vec2 uv, float dist) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return 1.0;
+#else
 	if (contact_shadow_on.x <= 0.0) {
 		return 1.0;
 	}
 	vec2 m = textureLod(contact_shadow, uv, 0.0).rg;
 	return abs(m.g - dist) < 0.02 * dist + 0.06 ? m.r : 1.0;
+#endif
 }
 """
 

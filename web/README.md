@@ -77,7 +77,8 @@ npm run dev
 
 It reads the live matchmaker by default. To use a local one, put `VITE_MATCHMAKER_URL=http://127.0.0.1:8787` in
 `.env.development.local`. The latest release (`src/release.json`) and the changelog (`src/changelog.json`) are built in:
-the release workflow rewrites both on the release's pull request, and merging that redeploys the site. Don't edit them
+the release workflow rewrites both on the release's pull request, and merging it publishes the release and deploys the
+site (Railway deploys it from the `production` branch, which only moves when a release is published). Don't edit them
 by hand; the changelog comes from `changelog/` at the top of the repo.
 
 ## Storybook
@@ -146,6 +147,8 @@ python3 .agents/skills/website-footage/scripts/record.py --render reel
 
 Pass `--render vehicles` for the silent vehicle roll call in the footage dialog, or `--render hero infantry squads armour fires sea` for the homepage loops. Add `--install` to update `web/public/media`. Each capture directory holds the original takes and their launch arguments, plus the finished videos under `build/`. Re-run `build.py reel --work DIR` to recut those exact frames. For the separate one-minute ridge film, open [the Godot scene](../tests/fixtures/ridge-duel.tscn) or use the [native movie command](../tools/showcase/README.md#record-the-two-ridge-abrams-film). The [footage guide](../.agents/skills/website-footage/SKILL.md) covers recording, editing and checking the site’s game-derived copy.
 
+To refresh every clip and still the site shows at once (and open a pull request with them), run `python3 .agents/skills/website-footage/scripts/site_media.py refresh --pr` on a machine with a GPU. The Release workflow won't start while the footage is older than the game.
+
 Run `check_intel.py` to check website copy against the game. Its `--fix` option updates counts. The [trailer comparison viewer](../tools/showcase/trailer-review/README.md) archives each reviewed cut, recipe and take manifest.
 
 ## Deploying
@@ -195,12 +198,21 @@ true when that changes.
 Each catalogue embeds one model at a time. Search, filters, figures and camera buttons are React/CSS; the iframe
 renders only the Field Manual's model stage, using its existing models, lighting and camera, and opens any entry by
 its key (vehicles, soldiers, squads, weapons, buildings and fire support; upgrades have none). The browser build
-accepts `?manual=<entry key>` and skips the menu and battlefield. `/game/viewer.json` advertises `manual: 3`; older
-or missing exports keep the text catalogue usable. Build the Web export and run `.github/scripts/viewer_manifest.py
-web/public/game` from the repository root to enable it locally. Camera messages are accepted only from the
+accepts `?manual=<entry key>` and skips the menu and battlefield. `/game/viewer.json` advertises `manual: 4`; older
+or missing exports keep the text catalogue usable. Run `python .github/scripts/viewer_build.py web/public/game` from
+the repository root (the project imported, `GODOT` set) to enable it locally. Camera messages are accepted only from the
 same-origin parent, and readiness messages only from the selected iframe. Embedded models remain still until dragged
-or rotated with the buttons. The viewer is the whole game (about 250 MB compressed on a first visit, which
-`viewer.json`'s `bytes` gives), so it waits behind **Load 3D models**, with its size, until the visitor has loaded it
-once on that device (remembered in `localStorage`).
+or rotated with the buttons. The viewer is the game without its photographs. A browser downloads a whole pack before the game starts, and
+nearly all of the game's (about 290 MB compressed) is textures no model on the stage shows: ground, town walls,
+foliage, explosion clouds, the sky, the skinned soldiers. `viewer_build.py` exports the game with those folders'
+textures as 64-pixel thumbnails, so every script still loads, and writes the real ones beside it as packs
+(`terrain.pck`, `town.pck`, `foliage.pck`, `vfx.pck`, `sky.pck`, and `infantry.zip`). The exported page fetches the
+packs its address names (`?packs=vfx`; all of them when it names none, as `/watch` and a battle need) with the game's
+own pack, and the game mounts them over the thumbnails before its first script runs (`InfantryAssets`). The model
+stage asks for the explosions alone, for its sorties: about 42 MB on a first visit (`viewer.json`'s `bytes` and
+`packs` give the sizes), which starts by itself. A build that isn't split is the whole game, and waits behind
+**Load 3D models**, with its size, until the visitor has agreed once on that device (remembered in `localStorage`).
+A texture folder added to the game that the stage never shows belongs in `viewer_build.py`'s `PACKS` and
+`InfantryAssets.WEB_PACKS`.
 
-The model viewer stays mounted across selection, empty search results and moving between catalogues. Once ready, it receives the latest selection through the same-origin message bridge and acknowledges the rendered vehicle key. The export packaging script precompresses WASM, PCK and JavaScript; nginx serves these gzip files when supported, retaining cache revalidation across deployments.
+The model viewer stays mounted across selection, empty search results and moving between catalogues. Once ready, it receives the latest selection through the same-origin message bridge and acknowledges the rendered vehicle key. The export packaging script precompresses WASM, PCK and JavaScript (and each pack that shrinks); nginx serves these gzip files when supported, retaining cache revalidation across deployments.

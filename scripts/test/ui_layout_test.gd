@@ -200,11 +200,9 @@ func _run() -> void:
 		await _reveal(last_help)
 		_check("last controls reference scrolls into view %s" % pixels, _on_screen(last_help))
 	hud.help_panel.hide()
-	hud.stats_panel = StatsPanel.new()
-	hud.manual = FieldManual.new()
 	hud.settings_panel = SettingsPanel.new()
 	hud.log_panel = PanelContainer.new()
-	for panel: Control in [hud.stats_panel, hud.manual, hud.settings_panel, hud.log_panel]:
+	for panel: Control in [hud.settings_panel, hud.log_panel]:
 		panel.hide()
 	var before := hud.menu_panel.position
 	for i in 12:
@@ -222,7 +220,7 @@ func _run() -> void:
 	_check("Resume closes the pause dialog", not hud.menu_panel.visible)
 	hud.toggle_menu()
 	_check("menu shortcut reopens the pause dialog", hud.menu_panel.visible)
-	for panel: Control in [hud.stats_panel, hud.manual, hud.settings_panel, hud.log_panel]:
+	for panel: Control in [hud.settings_panel, hud.log_panel]:
 		panel.free()
 	var stagger_box := VBoxContainer.new()
 	stage.add_child(stagger_box)
@@ -235,9 +233,152 @@ func _run() -> void:
 	await _settle()
 	await get_tree().create_timer(0.3).timeout
 	_check("delayed arrival becomes visible after its delay", stagger_row.modulate.a == 1.0)
+	# the log says a report several units make at once in one line
+	var toasts := HudToasts.new()
+	stage.add_child(toasts)
+	toasts.push("info", "Bravo 1 is moving out of the shellfire.")
+	toasts.push("info", "Charlie 1 is moving out of the shellfire.")
+	toasts.push("info", "Delta 1 is moving out of the shellfire.")
+	toasts.push("info", "Bravo 1 is moving out of the shellfire.")
+	_check("same report from three units is one log line", toasts.items.size() == 1)
+	_check("merged log line names them", String(toasts.items[0][1]) == "Bravo 1, Charlie 1 and Delta 1 are moving out of the shellfire.")
+	toasts.push("info", "Echo 1 is digging in.")
+	toasts.push("radio", "Bravo 1: Contact east!")
+	_check("different reports keep their own lines", toasts.items.size() == 3)
+	toasts.push("system", "Sam is back in the battle.")
+	toasts.push("system", "Alex is back in the battle.")
+	_check("players' comings and goings aren't merged", String(toasts.items[0][1]) == "Alex is back in the battle." and String(toasts.items[1][1]) == "Sam is back in the battle.")
+	toasts.items.clear()
+	toasts.push("info", "Bravo 1 is digging in.")
+	toasts.tick(3.0)
+	toasts.push("info", "Charlie 1 is digging in.")
+	toasts.tick(1.0)
+	toasts.push("info", "Delta 1 is digging in.")
+	_check("grouping closes four seconds after the first report", toasts.items.size() == 2)
+	toasts.tick(4.0)
+	toasts.push("info", "Delta 1 is digging in.")
+	_check("a unit's repeat is counted on its line", toasts.items.size() == 2 and int(toasts.items[0][6]) == 2)
+	toasts.push("alert", "Delta 1 is digging in.")
+	_check("same text with new urgency is a separate report", toasts.items.size() == 3)
+	toasts.items.clear()
+	toasts.push("chat", "Bravo: Hold here")
+	toasts.push("chat", "Bravo: Hold here")
+	_check("identical chat remains separate", toasts.items.size() == 2)
+	toasts.free()
+	var roster := HudOrbat.new()
+	roster.size = Vector2(320, 120)
+	roster.open = true
+	roster._pointer = Vector2(20, 60)
+	roster._rows = [[Rect2(0, 44, 320, 26), "sq", 1, true], [Rect2(0, 70, 320, 26), "veh", 9, true]]
+	_check("hover maps the visible squad", roster.hovered() == ["sq", 1])
+	# Scrolling changes the rows beneath a stationary pointer.
+	roster._rows = [[Rect2(0, 24, 320, 26), "sq", 1, true], [Rect2(0, 50, 320, 26), "veh", 9, true]]
+	_check("stationary hover follows scrolled vehicle geometry", roster.hovered() == ["veh", 9])
+	roster._pointer = Vector2(20, 110)
+	_check("blank space does not retain a unit", roster.hovered().is_empty())
+	roster.open = false
+	roster._pointer = Vector2(20, 60)
+	_check("collapsed list has no map hover", roster.hovered().is_empty())
+	roster.free()
+	# hidden panels still let a new alarm through, once, for a few seconds
+	var alarms := HudAlarms.new()
+	var seen := {}
+	var t0 := Time.get_ticks_msec()
+	alarms._note("sq:5", "PINNED", t0, seen)
+	_check("a new alarm is said", alarms.current().size() == 1 and String(alarms.current()[0][1]) == "PINNED")
+	alarms._since["sq:5"][1] = t0 - int(HudAlarms.SHOW_S * 1000.0) - 1
+	alarms._note("sq:5", "PINNED", t0, seen)
+	_check("an alarm that stays isn't said again", alarms.current().is_empty())
+	alarms._note("sq:5", "ROUTING", t0, seen)
+	_check("a worse alarm is said anew", alarms.current().size() == 1 and String(alarms.current()[0][1]) == "ROUTING")
+	for i in 6:
+		alarms._note("veh:%d" % i, "IMMOBILISED", t0, seen)
+	_check("no more than a few alarms at once", alarms.current().size() == HudAlarms.MAX_ROWS)
+	alarms.free()
+	# the log out of sight keeps only what can't wait
+	var quiet_log := HudToasts.new()
+	stage.add_child(quiet_log)
+	quiet_log.size = Vector2(420, 260)
+	quiet_log.reveal = 0.0
+	quiet_log.push("info", "Echo 1 is digging in.")
+	quiet_log.push("alert", "Strider GMG destroyed at E5.")
+	_check("hidden log keeps its lines for when it's shown", quiet_log.items.size() == 2)
+	quiet_log.free()
 	menu.free()
 	hud.free()
+	await _check_title_panels()
+	_check_battle_panels()
 	battle.free()
+
+
+func _check_title_panels() -> void:
+	var menu := preload("res://scripts/ui/menu.gd").new()
+	add_child(menu)
+	_check("title waits to build optional menu panels", menu.op_panel == null and menu.ms_panel == null
+		and menu.lobby == null and menu.browser == null and menu.host_panel == null and menu.ins_panel == null and menu.rec_panel == null and menu.account_panel == null)
+	menu._open_op(0)
+	var operation := menu.op_panel
+	_check("operation opens under the join dialog", operation.visible and operation.get_index() < menu.dialog.get_index())
+	menu._open_missions()
+	_check("missions replace the operation", menu.ms_panel.visible and not operation.visible and not menu.acct_card.visible)
+	menu._mission_coop()
+	_check("mission carries into host setup", menu.host_panel.visible and menu.host_panel._mission == menu._ms_key)
+	menu.host_panel.closed.emit()
+	_check("closing host setup restores the account card", menu.acct_card.visible)
+	menu._open_insignia()
+	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu._ins_tiles.is_empty())
+	menu._open_op(-1)
+	_check("watching reuses the operation panel", menu.op_panel == operation and operation.visible and not menu.ins_panel.visible and menu._op_side == -1)
+	menu._open_browser()
+	var browser := menu.browser
+	_check("browsing leaves the lobby unloaded", browser.visible and menu.lobby == null)
+	menu._show_lobby()
+	_check("lobby replaces the browser", menu.lobby.visible and not browser.visible)
+	menu.show_menu("")
+	menu._open_browser()
+	_check("returning to the browser reuses the screen", menu.browser == browser and browser.visible and not menu.lobby.visible)
+	await _settle()
+	menu.free()
+
+
+func _check_battle_panels() -> void:
+	var view := Hud.new()
+	view.world = battle
+	battle.settings["replay"] = true  # serve reports locally in this offline fixture
+	add_child(view)
+	view.peek_stats(false)
+	view._on_report()
+	_check("battle starts with optional panels unloaded", view.manual == null and view.stats_panel == null and view.settings_panel == null and view.help_panel.get_child_count() == 0)
+	view.open_manual("vehicles", "hunter")
+	var manual := view.manual
+	_check("direct manual link selects the requested entry", manual.visible and manual._sel == "hunter")
+	view.toggle_menu()
+	view.toggle_manual()
+	_check("manual reopens on the same entry", view.manual == manual and manual.visible and manual._sel == "hunter")
+	view.toggle_manual()
+	view.peek_stats(true)
+	var stats := view.stats_panel
+	view.peek_stats(false)
+	view.open_stats()
+	_check("pinned statistics reuse the peek panel", view.stats_panel == stats and stats.visible and not stats.peek)
+	view.close_stats()
+	var saved_key := Keys.get_bind("manual", 0)
+	Keys.set_bind("manual", 0, KEY_F12)
+	_check("rebinding before opening help keeps the reference unloaded", view.help_panel.get_child_count() == 0)
+	view.open_help()
+	_check("controls reference builds on first use", view.help_panel.visible and view.help_panel.get_child_count() == 1)
+	var labels := view.help_panel.find_children("*", "Label", true, false)
+	_check("first controls reference includes the rebound key", labels.any(func(label: Label): return label.text == "F12"))
+	Keys.set_bind("manual", 0, saved_key)
+	view.toggle_menu()
+	var settings := view.open_settings()
+	_check("settings starts with only the graphics page", settings._pages.keys() == ["graphics"])
+	for key in settings._tab_btns:
+		settings._show_tab(key)
+		_check("settings opens the %s page" % key, settings._pages[key].visible)
+	settings.closed.emit()
+	_check("settings reopens on the last tab", view.open_settings() == settings and settings._tab == "audio")
+	view.free()
 
 
 func _screenshots(folder: String) -> void:
@@ -253,6 +394,7 @@ func _screenshots(folder: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(folder.path_join("lobby.png"))
 	menu.lobby.hide()
+	menu._ensure_browser()
 	menu.browser.set_block_signals(true)
 	menu.browser.show()
 	_populate_browser(menu.browser)

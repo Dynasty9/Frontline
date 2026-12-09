@@ -230,13 +230,7 @@ static func roofed(rings: Array, key: String, crown := CROWN) -> ArrayMesh:
 		for i in r.size():
 			var j := (i + 1) % r.size()
 			VehicleProfiles._tri(vs, ns, c, r[i], r[j], pn, rn[i], rn[j], pn)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	var mesh := Res.triangles(vs, ns)
 	_roofs[cache_key] = mesh
 	return mesh
 

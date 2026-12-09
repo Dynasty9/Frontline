@@ -15,6 +15,8 @@ var manual: Control  # the Field Manual (FieldManual), built the first time it's
 var backdrop: TopoBackdrop
 var op_panel: PanelContainer
 var ms_panel: PanelContainer  # the missions
+var offer_panel: PanelContainer  # the tutorial, offered on a first launch (built then)
+var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one that's played alone)
 var _ms_key := ""
 var _ms_cards := {}
 var _ms_detail: VBoxContainer
@@ -22,7 +24,7 @@ var _music_on := false
 var _op_side := 0  # 0 Coalition, 1 Rebels, -1 observe
 var _map_size := 1024
 var _side_cards := {}  # side -> its row in the choice
-var _mood_seg: UiSeg  # the time of day and weather
+var _mood_segs: Array[UiSeg] = []  # the time of day, and the weather
 var _ai_seg: UiSeg  # how good the AI commander is (Defs.AI_LEVELS)
 var _ai_note: Label  # what that level means, supply handicap and all
 var _col: VBoxContainer
@@ -92,7 +94,10 @@ const SIDES := [
 	[1, "REBELS", "An insurgent militia. Technicals, BTRs, RPGs, FPV drones and tunnels under the town. Cheap, many and hard to pin down.", "MILITIA \u00b7 TECHNICALS \u00b7 RPGS \u00b7 DRONES \u00b7 TUNNELS"],
 	[-1, "OBSERVE", "Two AI commanders fight it out. The director camera finds the action; take the camera any time.", "AI VS AI \u00b7 DIRECTOR CAMERA"],
 ]
-const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["snow", "Snow"], ["night", "Night"]]
+## The times of day and the weathers, a row of each (MOOD_ROW to a row).
+const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["golden", "Golden"], ["dusk", "Dusk"], ["night", "Night"],
+	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"]]
+const MOOD_ROW := 6
 const ITEM_W := 520.0  # the column's entries (and the rules beside its section names)
 ## Ranks as codes (SSG III), from the names Insignia gives them in full.
 const RANK_CODES := {"Recruit": "RCT", "Private": "PVT", "Corporal": "CPL", "Sergeant": "SGT", "Staff Sergeant": "SSG",
@@ -104,6 +109,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
 	visibility_changed.connect(_on_visibility)
+	_hint_battle()
 	# the living map behind it all, darkened down the left so the menu reads
 	backdrop = TopoBackdrop.new()
 	backdrop.shade = 1.0
@@ -159,11 +165,11 @@ func _ready() -> void:
 	col.add_child(main_box)
 	main_box.add_child(_section("Command"))
 	main_box.add_child(_big("Play vs AI", "Command one side against the AI commander", func(): _open_op(0),
-		func() -> bool: return op_panel.visible and _op_side >= 0))
+		func() -> bool: return op_panel != null and op_panel.visible and _op_side >= 0))
 	main_box.add_child(_big("Missions", "Short operations with objectives, alone or in co-op", _open_missions,
-		func() -> bool: return ms_panel.visible))
+		func() -> bool: return ms_panel != null and ms_panel.visible))
 	main_box.add_child(_big("Watch AI Battle", "Two AI commanders fight; the camera finds the action", func(): _open_op(-1),
-		func() -> bool: return op_panel.visible and _op_side < 0))
+		func() -> bool: return op_panel != null and op_panel.visible and _op_side < 0))
 	main_box.add_child(_section("Multiplayer"))
 	if OS.has_feature("web"):
 		# a battle between players runs over direct connections (and hole
@@ -173,7 +179,7 @@ func _ready() -> void:
 	else:
 		main_box.add_child(_big("Server Browser", "Every battle being hosted, online and on your network", _open_browser))
 		main_box.add_child(_big("Host a Battle", "Co-op against the AI, versus, or a mission with friends", func(): _open_host({}),
-			func() -> bool: return host_panel.visible))
+			func() -> bool: return host_panel != null and host_panel.visible))
 		main_box.add_child(_big("Find Match", "Straight into the best open battle, or host one to be found", _find_match))
 	if not OS.has_feature("web"):
 		main_box.add_child(_big("Replays", "Watch a battle saved on this computer", _open_replay))
@@ -204,15 +210,10 @@ func _ready() -> void:
 	status.custom_minimum_size = Vector2(460, 0)
 	col.add_child(status)
 
-	_build_op_panel()
-	_build_mission_panel()
 	_build_multiplayer()
 	_build_account()
-	_build_insignia_panel()
 	# the join dialog stays over every panel
 	move_child(dialog, -1)
-	for p: Control in [op_panel, ms_panel, host_panel]:
-		p.visibility_changed.connect(_mark_items)
 	# the corner: the build and version in mono, faint
 	var build := ("ALPHA V%s" % Updater.version) if Updater.is_release() else "DEV BUILD"
 	var vi := Engine.get_version_info()
@@ -240,8 +241,6 @@ func _ready() -> void:
 	notices.offset_right = -32
 	notices.offset_top = 100  # under the account
 	add_child(notices)
-	for p: Control in [op_panel, ms_panel, host_panel, rec_panel, ins_panel]:
-		p.visibility_changed.connect(_side_panels_changed)
 	Updater.changed.connect(_update_notice)
 	_update_notice()
 	_on_account()
@@ -250,6 +249,10 @@ func _ready() -> void:
 	_refresh_rejoin()
 	# a Join or Find Match link from the website: the one we were started with,
 	# and any a second copy hands on while we run
+	# a first launch: the tutorial is offered, once (not over a link from the
+	# website, which is already on its way somewhere)
+	if Settings.tutorial_due() and Links.pending == "":
+		_offer_tutorial.call_deferred()
 	Links.link_opened.connect(open_link)
 	if Links.pending != "":
 		open_link.call_deferred(Links.pending)
@@ -261,11 +264,7 @@ func _ready() -> void:
 ## The Settings, over the menu: built the first time they're opened.
 func open_settings() -> void:
 	if settings_panel == null:
-		settings_panel = SettingsPanel.new()
-		settings_panel.visible = false
-		settings_panel.closed.connect(func(): settings_panel.visible = false)
-		add_child(settings_panel)
-		UiKit.fit_center(settings_panel, Vector2(700, 600))
+		settings_panel = SettingsPanel.create_overlay(self)
 		_cover_menu(settings_panel)
 	settings_panel.visible = true
 
@@ -276,20 +275,9 @@ func open_settings() -> void:
 ## compiled (which this waits for, in the first seconds after the launch).
 func open_manual(cat := "", key := "", side := -1) -> void:
 	if manual == null:
-		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).new()
-		manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		manual.offset_left = 40
-		manual.offset_right = -40
-		manual.offset_top = 36
-		manual.offset_bottom = -36
-		manual.visible = false
-		manual.closed.connect(func(): manual.visible = false)
-		add_child(manual)
+		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self)
 		_cover_menu(manual)
-	if cat != "":
-		manual.open(cat, key, side)
-	else:
-		manual.visible = true
+	manual.open(cat, key, side)
 
 
 ## The Field Manual and Settings cover the menu while they're open, account
@@ -418,16 +406,21 @@ func _build_op_panel() -> void:
 	v.add_child(_gap(26))
 	v.add_child(UiKit.header("Time and weather"))
 	v.add_child(_gap(12))
-	var names := []
-	for m in MOODS:
-		names.append(m[1])
-	_mood_seg = UiSeg.make(names, 0, 11)
-	_mood_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for i in MOODS.size():
-		var mk: String = MOODS[i][0]
-		(_mood_seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
-	_mood_seg.changed.connect(func(i: int): _pick_mood(String(MOODS[i][0])))
-	v.add_child(_mood_seg)
+	# (two rows, one choice: picking in one row clears the other)
+	for r in range(0, MOODS.size(), MOOD_ROW):
+		var names := []
+		for m in MOODS.slice(r, r + MOOD_ROW):
+			names.append(m[1])
+		var seg := UiSeg.make(names, 0 if r == 0 else -1, 11)
+		seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		for i in names.size():
+			var mk: String = MOODS[r + i][0]
+			(seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
+		seg.changed.connect(func(i: int): _pick_mood(String(MOODS[r + i][0])))
+		if r > 0:
+			v.add_child(_gap(4))
+		v.add_child(seg)
+		_mood_segs.append(seg)
 	v.add_child(_gap(26))
 	v.add_child(UiKit.header("Opponent"))
 	v.add_child(_gap(12))
@@ -451,7 +444,9 @@ func _build_op_panel() -> void:
 		var dimensions := OptionButton.new()
 		for metres in [1024, 2048, 3072]:
 			dimensions.add_item("%d x %d m" % [metres, metres], metres)
-		dimensions.item_selected.connect(func(index: int): _map_size = dimensions.get_item_id(index))
+		dimensions.item_selected.connect(func(index: int):
+			_map_size = dimensions.get_item_id(index)
+			_hint_battle())
 		v.add_child(dimensions)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -552,16 +547,20 @@ func _close_panels() -> void:
 	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel]:
 		if p:
 			p.visible = false
+	# going somewhere else in the menu is an answer to the tutorial's offer too
+	if offer_panel and offer_panel.visible:
+		offer_panel.visible = false
+		Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
 
 
 func _open_op(side: int) -> void:
 	_close_panels()
+	if op_panel == null:
+		_build_op_panel()
 	_pick_side(side)
 	_pick_mood(String(Settings.get_v("mood")))
 	_pick_ai(String(Settings.get_v("ai_difficulty")))
-	op_panel.visible = true
-	_settle(op_panel)
-	UiMotion.arrive(op_panel, Vector2(1, 0))
+	_show_setup_panel(op_panel)
 
 
 func _pick_side(side: int) -> void:
@@ -580,7 +579,8 @@ func _pick_mood(m: String) -> void:
 		m = "random"
 		i = 0
 	Settings.set_v("mood", m)
-	_mood_seg.select(i)
+	for r in _mood_segs.size():
+		_mood_segs[r].select(i - r * MOOD_ROW if i >= r * MOOD_ROW and i < (r + 1) * MOOD_ROW else -1)
 
 
 ## The AI commander's level, kept for next time (an observer watches two of them).
@@ -620,12 +620,55 @@ func _unhandled_input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# --- the tutorial, offered on a first launch ------------------------------------------------
+
+## First Command, offered where the menu's panels open: begin it, or skip it.
+## Either answer is remembered, so it's asked once; the mission stays first
+## under Missions for whoever wants it later.
+func _offer_tutorial() -> void:
+	if offer_panel == null:
+		offer_panel = _side_panel(1140, -120, 120)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		offer_panel.add_child(v)
+		var m := MissionList.find("tutorial")
+		v.add_child(UiKit.caps("New to Frontline?", 12, UiKit.ACCENT))
+		v.add_child(_gap(14))
+		v.add_child(UiKit.caps(String(m.title), 30, UiKit.TEXT, 600, 3))
+		v.add_child(_gap(10))
+		var say := UiKit.label("Take a rifle squad through its first fight, one order at a time. About ten minutes, and nothing in it can be lost.", 15, UiKit.DIM)
+		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		say.custom_minimum_size = Vector2(420, 0)
+		v.add_child(say)
+		v.add_child(_gap(22))
+		var skip := UiKit.button("Skip, I know the drill", "quiet")
+		skip.pressed.connect(func(): Sfx.ui("click"); _answer_tutorial(false))
+		var go := UiKit.primary_button("Begin", 180, 40, 15)
+		go.pressed.connect(func(): Sfx.ui("click"); _answer_tutorial(true))
+		v.add_child(_actions(skip, [go]))
+	_close_panels()
+	offer_panel.visible = true
+	_settle(offer_panel)
+	UiMotion.arrive(offer_panel, Vector2(1, 0))
+
+
+func _answer_tutorial(begin: bool) -> void:
+	Settings.set_v("tutorial", Settings.TUTORIAL_SEEN)
+	offer_panel.visible = false
+	if begin:
+		_ms_key = "tutorial"
+		_mission_solo()
+
+
 # --- missions ------------------------------------------------------------------------------
 
 ## The missions: a row for each, the chosen one's briefing, and play it
 ## alone or host it for friends.
 func _build_mission_panel() -> void:
 	ms_panel = _side_panel(1260, -320, 330)
+	# (the simulation in standby lays out the mission whose briefing is open,
+	# and the menu's battle again once it's closed)
+	ms_panel.visibility_changed.connect(_hint_battle)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ms_panel.add_child(v)
@@ -661,6 +704,7 @@ func _build_mission_panel() -> void:
 	var rest := []
 	if not OS.has_feature("web"):
 		var co := UiKit.button("Host co-op", "secondary", 150, 40)
+		_ms_coop = co
 		co.pressed.connect(func(): Sfx.ui("click"); _mission_coop())
 		co.tooltip_text = "Host this mission for friends: it's listed in the server browser, and they share your force."
 		rest.append(co)
@@ -672,21 +716,24 @@ func _build_mission_panel() -> void:
 
 func _open_missions() -> void:
 	_close_panels()
+	if ms_panel == null:
+		_build_mission_panel()
 	if _ms_key == "":
 		_ms_key = String(MissionList.playable()[0].key)
 	_pick_mission(_ms_key)
-	ms_panel.visible = true
-	_settle(ms_panel)
-	UiMotion.arrive(ms_panel, Vector2(1, 0))
+	_show_setup_panel(ms_panel)
 
 
 func _pick_mission(key: String) -> void:
 	_ms_key = key
+	_hint_battle()
 	for k in _ms_cards:
 		_set_row(_ms_cards[k], k == key)
 	for c in _ms_detail.get_children():
 		c.queue_free()
 	var m := MissionList.find(key)
+	if _ms_coop:
+		_ms_coop.visible = not bool(m.get("solo", false))  # (the tutorial is for one)
 	var bl := UiKit.label(String(m.blurb), 15, UiKit.TEXT, 500)
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ms_detail.add_child(bl)
@@ -713,7 +760,7 @@ func _mission_solo() -> void:
 	var m := MissionList.find(_ms_key)
 	ms_panel.visible = false
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"mission": _ms_key, "ai_fill": true}, int(m.side))
+		var local_err := LocalServer.launch(_mission_options(), int(m.side))
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -779,9 +826,10 @@ func _over_menu(p: Control) -> void:
 ## (`msg` says why, in the dialog where it can't be missed).
 func show_menu(msg: String) -> void:
 	visible = true
-	var was_lobby := lobby.visible
-	lobby.visible = false
-	main_box.visible = not browser.visible
+	var was_lobby := _in_lobby()
+	if lobby:
+		lobby.hide()
+	main_box.visible = (browser == null or not browser.visible)
 	if _mm_busy and msg != "":
 		# that battle wouldn't take us: Find Match tries the next
 		_mm_next.call_deferred()
@@ -801,15 +849,27 @@ func _say(msg: String, bad := false) -> void:
 	status.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.DIM)
 
 
+func _in_lobby() -> bool:
+	return lobby != null and lobby.visible
+
+
 func _show_lobby() -> void:
 	_mm_busy = false
 	_attempt += 1
 	_join_target = {}
 	dialog.close()
 	_close_panels()
-	browser.visible = false
+	if browser:
+		browser.hide()
 	main_box.visible = false
 	status.text = ""
+	if lobby == null:
+		lobby = LobbyScreen.new()
+		lobby.visible = false
+		_add_multiplayer_screen(lobby)
+		lobby.leave_requested.connect(func():
+			await Net.close_lobby()
+			show_menu(""))
 	lobby.visible = true
 	UiMotion.arrive(lobby, Vector2(0, 1))
 	lobby.reset()
@@ -818,7 +878,7 @@ func _show_lobby() -> void:
 ## The host told us who's in the lobby: that's when a join has worked (and
 ## not before - a host that wants a password, or is full, turns us away first).
 func _on_lobby_updated() -> void:
-	if LocalServer.starting or Net.in_game or not visible or lobby.visible or multiplayer.is_server():
+	if LocalServer.starting or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
 		return
 	if Net.players.has(multiplayer.get_unique_id()) and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		if _join_target.is_empty():
@@ -828,9 +888,33 @@ func _on_lobby_updated() -> void:
 		_show_lobby()
 
 
+## The options a battle against the AI is started with, as the menu stands.
+func _battle_options() -> Dictionary:
+	return {"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}
+
+
+## Tells the simulation waiting in standby which battle the menu would
+## start, so it lays that battlefield out while the player is still here.
+## (The AI's level changes nothing of the ground: left out, so picking another
+## doesn't have it laid out again.)
+func _hint_battle() -> void:
+	if ms_panel != null and ms_panel.visible and _ms_key != "":
+		# (with a mission's briefing open, that mission's ground)
+		LocalServer.hint(_mission_options())
+		return
+	var options := _battle_options()
+	options.erase("ai_difficulty")
+	LocalServer.hint(options)
+
+
+## The options the chosen mission is started with.
+func _mission_options() -> Dictionary:
+	return {"mission": _ms_key, "ai_fill": true}
+
+
 func _single_player(side := 0) -> void:
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}, side)
+		var local_err := LocalServer.launch(_battle_options(), side)
 		status.text = "Starting simulation..." if local_err == OK else "Could not start a local game (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -849,7 +933,7 @@ func _single_player(side := 0) -> void:
 
 func _observe() -> void:
 	if not OS.has_feature("web"):
-		var local_err := LocalServer.launch({"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}, -1)
+		var local_err := LocalServer.launch(_battle_options(), -1)
 		status.text = "Starting simulation..." if local_err == OK else "Could not start (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
@@ -869,33 +953,6 @@ func _observe() -> void:
 # --- multiplayer -----------------------------------------------------------------------
 
 func _build_multiplayer() -> void:
-	browser = ServerBrowser.new()
-	browser.visible = false
-	add_child(browser)
-	_screen(browser)
-	browser.closed.connect(_close_browser)
-	browser.join_requested.connect(_join_entry)
-	browser.direct_requested.connect(_join_direct)
-	browser.host_requested.connect(func(): _open_host({}))
-	lobby = LobbyScreen.new()
-	lobby.visible = false
-	add_child(lobby)
-	_screen(lobby)
-	lobby.leave_requested.connect(func():
-		await Net.close_lobby()
-		show_menu(""))
-	host_panel = HostSetup.new()
-	host_panel.visible = false
-	host_panel.anchor_top = 0.5
-	host_panel.anchor_bottom = 0.5
-	host_panel.offset_left = 640
-	host_panel.offset_right = 1260
-	host_panel.offset_top = -305
-	host_panel.offset_bottom = 315
-	host_panel.set_meta("place", [-305.0, 315.0])
-	add_child(host_panel)
-	host_panel.closed.connect(func(): host_panel.visible = false)
-	host_panel.host_requested.connect(_host_with)
 	dialog = JoinDialog.new()
 	add_child(dialog)
 	dialog.cancelled.connect(_on_dialog_cancel)
@@ -909,7 +966,8 @@ func _build_multiplayer() -> void:
 		_mm_busy = false
 		_attempt += 1
 		dialog.close()
-		browser.visible = false
+		if browser:
+			browser.hide()
 		_join_target = {})
 	multiplayer.connected_to_server.connect(func(): dialog.step("Connected: joining the lobby"))
 	Online.join_progress.connect(func(st: String): dialog.step(st))
@@ -917,6 +975,12 @@ func _build_multiplayer() -> void:
 
 ## A screen that takes the menu's place under the title: the server browser,
 ## the lobby.
+func _add_multiplayer_screen(c: Control) -> void:
+	add_child(c)
+	move_child(c, acct_card.get_index())
+	_screen(c)
+
+
 func _screen(c: Control) -> void:
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var layout := func():
@@ -932,17 +996,31 @@ func _screen(c: Control) -> void:
 	layout.call()
 
 
+func _ensure_browser() -> void:
+	if browser:
+		return
+	browser = ServerBrowser.new()
+	browser.visible = false
+	_add_multiplayer_screen(browser)
+	browser.closed.connect(_close_browser)
+	browser.join_requested.connect(_join_entry)
+	browser.direct_requested.connect(_join_direct)
+	browser.host_requested.connect(func(): _open_host({}))
+
+
 func _open_browser() -> void:
 	_close_panels()
 	main_box.visible = false
 	status.text = ""
+	_ensure_browser()
 	browser.visible = true
 	UiMotion.arrive(browser, Vector2(0, 1))
 
 
 func _close_browser() -> void:
-	browser.visible = false
-	main_box.visible = not lobby.visible
+	if browser:
+		browser.hide()
+	main_box.visible = not _in_lobby()
 
 
 ## The host setup, on the right of the menu (`preset`: a mode or mission to
@@ -950,17 +1028,21 @@ func _close_browser() -> void:
 func _open_host(preset: Dictionary) -> void:
 	_close_panels()
 	_close_browser()
+	if host_panel == null:
+		host_panel = HostSetup.new()
+		_attach_side_panel(host_panel, 1260, -305, 315)
+		host_panel.closed.connect(host_panel.hide)
+		host_panel.host_requested.connect(_host_with)
 	host_panel.open(preset)
-	host_panel.visible = true
-	_settle(host_panel)
-	UiMotion.arrive(host_panel, Vector2(1, 0))
+	_show_setup_panel(host_panel)
 
 
 ## Host a battle as the host setup describes it (an empty `opts`: a public
 ## versus battle, as Find Match hosts when there's nothing to join). The
 ## router is checked first, then the lobby opens and the battle is listed.
 func _host_with(opts: Dictionary) -> void:
-	host_panel.visible = false
+	if host_panel:
+		host_panel.hide()
 	_attempt += 1
 	var attempt := _attempt
 	if dialog.mode != JoinDialog.Mode.PROGRESS:
@@ -1068,7 +1150,7 @@ func _on_dialog_cancel() -> void:
 	_join_target = {}
 	_mm_busy = false
 	var mp := multiplayer.multiplayer_peer
-	if mp is ENetMultiplayerPeer and not lobby.visible and not Net.in_game:
+	if mp is ENetMultiplayerPeer and not _in_lobby() and not Net.in_game:
 		Net.leave()
 
 
@@ -1195,7 +1277,7 @@ func _mm_next() -> void:
 ## match, move on to the next battle).
 func _watch_connect(attempt: int, host_name: String) -> void:
 	await get_tree().create_timer(12.0, true, false, true).timeout
-	if attempt != _attempt or lobby.visible or Net.in_game:
+	if attempt != _attempt or _in_lobby() or Net.in_game:
 		return
 	var mp := multiplayer.multiplayer_peer
 	if mp is ENetMultiplayerPeer and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
@@ -1220,8 +1302,9 @@ func _watch_connect(attempt: int, host_name: String) -> void:
 # --- a newer release -------------------------------------------------------------------
 
 ## The update notice in the corner: a newer release downloading, installed
-## and waiting for a restart, or (where the game can't update itself) a link
-## to the downloads. Playing online needs the same version as everyone else,
+## and counting down to the restart into it (while the menu is idle: see
+## _free_to_restart), or (where the game can't update itself) a link to the
+## downloads. Playing online needs the same version as everyone else,
 ## so it's worth the space: one line of codes and its buttons.
 func _update_notice() -> void:
 	var old := notices.get_node_or_null("UpdateNotice")
@@ -1261,7 +1344,27 @@ func _update_notice() -> void:
 			line.text = "%s READY" % ver
 			p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
 			h.add_child(_notice_btn("What's new", whats_new))
-			var go := UiKit.primary_button("Restart", 0, 26, 12)
+			if Updater.auto_restart:
+				# restarts by itself, a few seconds after the menu is free
+				h.add_child(_notice_btn("Later", func():
+					Updater.auto_restart = false
+					_update_notice()))
+				var left := [Updater.AUTO_RESTART_S]
+				var t := Timer.new()
+				t.wait_time = 0.25
+				t.autostart = true
+				t.timeout.connect(func():
+					if not Updater.should_auto_restart(_free_to_restart()):
+						left[0] = Updater.AUTO_RESTART_S
+						line.text = "%s READY" % ver
+						return
+					left[0] -= t.wait_time
+					line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
+					if left[0] <= 0.0:
+						t.stop()
+						Updater.restart())
+				p.add_child(t)
+			var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
 			go.pressed.connect(func(): Updater.restart())
 			h.add_child(go)
 		Updater.State.FAILED:
@@ -1277,6 +1380,19 @@ func _update_notice() -> void:
 		(p.get_child(0) as VBoxContainer).add_child(why)
 	if acct_card:
 		_side_panels_changed()
+
+
+## Whether the game can restart into an update without taking anything from
+## the player: the menu is up and nothing is under way from it.
+func _free_to_restart() -> bool:
+	if not is_visible_in_tree() or Net.in_game or _in_lobby() or _mm_busy:
+		return false
+	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
+		return false
+	var mp := multiplayer.multiplayer_peer
+	if mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return false
+	return not Online.web_sign_in_waiting()
 
 
 ## A line for the top right, under the account (docs/UI.md, the corner): a
@@ -1329,7 +1445,7 @@ func open_link(url: String) -> void:
 	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
 		return  # already joining (or hosting) something
 	var mp := multiplayer.multiplayer_peer
-	if lobby.visible or (mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED):
+	if _in_lobby() or (mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED):
 		dialog.fail("Already in a lobby", "Leave this lobby first to join another battle.")
 		return
 	match String(what[0]):
@@ -1367,6 +1483,11 @@ func _join_by_id(id: String) -> void:
 func _side_panel(right: float, top: float, bottom: float) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiKit.frame_hot(26.0, 0.9))
+	_attach_side_panel(p, right, top, bottom)
+	return p
+
+
+func _attach_side_panel(p: Control, right: float, top: float, bottom: float) -> void:
 	p.anchor_top = 0.5
 	p.anchor_bottom = 0.5
 	p.offset_left = 640
@@ -1375,8 +1496,20 @@ func _side_panel(right: float, top: float, bottom: float) -> PanelContainer:
 	p.offset_bottom = bottom
 	p.set_meta("place", [top, bottom])
 	p.visible = false
+	_add_under_dialog(p)
+	p.visibility_changed.connect(_side_panels_changed)
+	p.visibility_changed.connect(_mark_items)
+
+
+func _add_under_dialog(p: Control) -> void:
 	add_child(p)
-	return p
+	move_child(p, dialog.get_index())
+
+
+func _show_setup_panel(p: Control) -> void:
+	p.visible = true
+	_settle(p)
+	UiMotion.arrive(p, Vector2(1, 0))
 
 
 ## A panel on the right that has just opened, back at its place a frame later.
@@ -1470,11 +1603,6 @@ func _build_account() -> void:
 	acct_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(acct_line)
 
-	account_panel = AccountPanel.new()
-	add_child(account_panel)
-	UiKit.fit_center(account_panel, AccountPanel.SIZE)
-	account_panel.signed_in.connect(func(): _say("Signed in as %s." % Online.callsign))
-	_build_record_panel()
 
 
 func _card_in() -> void:
@@ -1498,6 +1626,11 @@ func _side_panels_changed() -> void:
 
 func _open_account(create := false) -> void:
 	_close_panels()
+	if account_panel == null:
+		account_panel = AccountPanel.new()
+		_add_under_dialog(account_panel)
+		UiKit.fit_center(account_panel, AccountPanel.SIZE)
+		account_panel.signed_in.connect(func(): _say("Signed in as %s." % Online.callsign))
 	account_panel.open(create, name_edit.text)
 
 
@@ -1784,6 +1917,8 @@ func _open_record() -> void:
 		_open_account()
 		return
 	_close_panels()
+	if rec_panel == null:
+		_build_record_panel()
 	rec_panel.visible = true
 	_settle(rec_panel)
 	UiFx.slide_in(rec_panel, 40.0, 0.32)
@@ -2228,6 +2363,8 @@ func _ins_tile(e: Dictionary) -> Button:
 
 func _open_insignia(rename := false) -> void:
 	_close_panels()
+	if ins_panel == null:
+		_build_insignia_panel()
 	_ins_msg.text = ""
 	_refresh_insignia()
 	_refresh_callsign()

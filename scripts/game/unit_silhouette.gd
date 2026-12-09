@@ -1,0 +1,200 @@
+class_name UnitSilhouette
+extends RefCounted
+## Men and vehicles behind a building or under the trees, drawn through what
+## hides them as a faint shape in their side's colour (an RTS's occluded-unit
+## silhouette): in a town or a wood a commander loses track of his men the
+## moment they step out of sight of the camera, though they are in plain sight
+## of him on the map.
+##
+## Only what the player may see gets one: his own side's men and vehicles, and
+## the enemy he can see right now. Fog of war and concealment hide a man's
+## whole node (Soldier/Vehicle `visible`), and the shapes go with it.
+##
+## A shape is drawn where the unit is behind something, and only where that
+## something is neither the ground nor the unit itself. The depth buffer says
+## what is in front of each of its pixels; what lies close in front (closer
+## than SELF_DEPTH) is the man's own body or the tank's own turret, and what
+## lies near the ground (GROUND_CLEAR) is a fold of the ground, a crater's rim,
+## a trench's lip, the grass he lies in or a low wall: that is cover a man
+## lies in, not a building that hides him, and the ground would otherwise
+## outline every man's boots. The ground's height comes from the landform's
+## 4 m grid, as a small texture (set_ground).
+##
+## Men are drawn as one MultiMesh a pose (SoldierViewBatch: the baked distant
+## poses, close men too, since the shape needn't follow every finger), so a
+## hundred men behind a row of houses are a few draws, not a hundred models'
+## worth. Vehicles' shapes are drawn from the coarse meshes they show from
+## afar (dress). Only a man or a vehicle a building or the trees may hide gets
+## one at all (may_be_hidden).
+
+const SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_back, shadows_disabled, fog_disabled;
+
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform sampler2D ground_height : filter_linear, repeat_disable;
+// (the landform's half size, 1 / its grid step, its grid's points a side; 0 there: flat at height 0)
+uniform vec3 ground_grid = vec3(0.0);
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float self_depth = 0.6;
+uniform float ground_clear = 1.3;
+
+void fragment() {
+	float depth = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(SCREEN_UV, depth) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth);
+#endif
+	vec4 seen = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	seen.xyz /= seen.w;
+	// In plain sight, or behind no more than its own body.
+	if (seen.z - VERTEX.z < self_depth) {
+		discard;
+	}
+	vec3 occluder = (INV_VIEW_MATRIX * vec4(seen.xyz, 1.0)).xyz;
+	float ground = 0.0;
+	if (ground_grid.z > 0.0) {
+		vec2 cell = (occluder.xz + ground_grid.x) * ground_grid.y + 0.5;
+		ground = texture(ground_height, cell / ground_grid.z).r;
+	}
+	if (occluder.y - ground < ground_clear) {
+		discard;
+	}
+	// A flat wash, a little stronger at the edges where the shape turns away:
+	// enough to find the man, not a glowing figure.
+	float edge = 1.0 - abs(dot(NORMAL, VIEW));
+	ALBEDO = tint.rgb;
+	ALPHA = tint.a * (0.55 + 0.9 * edge * edge);
+}
+"""
+
+## How strong the wash is (its alpha), by side: the player's own and allied
+## men a little stronger than the enemy he can see.
+const OWN_ALPHA := 0.3
+const ENEMY_ALPHA := 0.24
+## How far in front an occluder must be to be something else (m, along the
+## view): a man's body is under half a metre through; a tank's turret stands
+## up to three in front of its own engine deck.
+const MAN_SELF_DEPTH := 0.6
+const VEHICLE_SELF_DEPTH := 3.5
+## Occluders lower than this above the ground are the ground's (m).
+const GROUND_CLEAR := 1.3
+## Vehicles longer than this (ships) aren't outlined: they hide nothing's
+## shape and their own decks stand further off than VEHICLE_SELF_DEPTH.
+const VEHICLE_MAX_LENGTH := 12.0
+
+## How far behind a building a man may be and still be hidden by it from the
+## command camera (m): a church tower's height over the camera's slope.
+const HIDDEN_REACH := 24.0
+
+## FL_DEBUG_SILHOUETTE=0: no shapes, for before/after pictures; =all: every
+## man drawn as a shape, in the open too (the worst case, for measuring).
+static var enabled := OS.get_environment("FL_DEBUG_SILHOUETTE") != "0"
+static var everyone := OS.get_environment("FL_DEBUG_SILHOUETTE") == "all"
+static var _shader: Shader
+static var _mats := {}
+static var _ground_tex: Texture2D
+static var _ground_grid := Vector3.ZERO
+static var _ground_of: Landform
+static var _ground_points := -1
+const SHAPE_NODE := "UnitShape"
+
+
+## The material for a side's men (`vehicle` false) or vehicles, as seen by
+## `view_team` (-1: an observer, who sees both sides as their own).
+static func material(team: int, view_team: int, vehicle: bool) -> ShaderMaterial:
+	var own := view_team < 0 or team == view_team
+	var key := Vector3i(team, 1 if own else 0, 1 if vehicle else 0)
+	var mat: ShaderMaterial = _mats.get(key)
+	if mat != null:
+		return mat
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER
+	mat = ShaderMaterial.new()
+	mat.shader = _shader
+	# drawn after everything else that's see-through: smoke doesn't wash it out
+	mat.render_priority = 3
+	var colour: Color = Defs.TEAM_COLORS[team] if team >= 0 and team < Defs.TEAM_COLORS.size() else Color.WHITE
+	colour.a = OWN_ALPHA if own else ENEMY_ALPHA
+	mat.set_shader_parameter("tint", colour)
+	mat.set_shader_parameter("self_depth", VEHICLE_SELF_DEPTH if vehicle else MAN_SELF_DEPTH)
+	mat.set_shader_parameter("ground_clear", GROUND_CLEAR)
+	_apply_ground(mat)
+	_mats[key] = mat
+	return mat
+
+
+## Keeps the ground's heights (the landform's grid as a texture) up to date
+## with the battle's terrain: built once a landform has its heights.
+static func set_ground(form: Landform) -> void:
+	var points := form.n if form != null and not form.heights.is_empty() else 0
+	if form == _ground_of and points == _ground_points:
+		return
+	_ground_of = form
+	_ground_points = points
+	if points == 0:
+		_ground_tex = null
+		_ground_grid = Vector3.ZERO
+	else:
+		var img := Image.create_from_data(points, points, false, Image.FORMAT_RF, form.heights.to_byte_array())
+		# half floats: filtered in a browser too (WebGL 2 doesn't filter 32-bit floats)
+		img.convert(Image.FORMAT_RH)
+		_ground_tex = ImageTexture.create_from_image(img)
+		_ground_grid = Vector3(form.half, 1.0 / Landform.STEP, points)
+	for mat: ShaderMaterial in _mats.values():
+		_apply_ground(mat)
+
+
+static func _apply_ground(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("ground_height", _ground_tex)
+	mat.set_shader_parameter("ground_grid", _ground_grid)
+
+
+## Whether a building or the trees may stand between something at `pos` and
+## the camera at `eye`: trees, a building's walls or the heavy cover along
+## them lie under it or in the cells towards the camera, as far as
+## HIDDEN_REACH. (A wall is a cell or two of `solid`, so the steps look at the
+## cover the wall gives along both its faces too, and don't step over it.) A
+## man or a vehicle in the open needs no shape, most are, and drawing one
+## costs its draws all the same.
+static func may_be_hidden(tm: TerrainMap, pos: Vector3, eye: Vector3) -> bool:
+	if everyone or tm == null or tm.solid.is_empty() or not eye.is_finite():
+		return true
+	var toward := Vector3(eye.x - pos.x, 0.0, eye.z - pos.z)
+	toward = toward.normalized() if toward.length_squared() > 0.01 else Vector3.ZERO
+	var d := 0.0
+	while d <= HIDDEN_REACH:
+		var i := tm.idx_of(pos + toward * d)
+		if tm.woods[i] > 0 or tm.solid[i] > 0 or tm.cov[i] == TerrainMap.HEAVY + 1:
+			return true
+		d += 1.5
+	return false
+
+
+## Gives a vehicle's model its shape (or with `mat` null, takes it away). A
+## tank is some 150 surfaces close up, so the shape is drawn from the coarse
+## meshes it shows from afar (Mats.attach_distance_lod: one or two surfaces a
+## moving part, the turret's turning with it), each under its part. False
+## while the model hasn't its coarse meshes yet (they're made on a worker).
+static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
+	for old: Node in model.find_children(SHAPE_NODE, "MeshInstance3D", true, false):
+		old.get_parent().remove_child(old)
+		old.queue_free()
+	if mat == null:
+		return true
+	var any := false
+	for part: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var coarse := part as MeshInstance3D
+		if coarse.visibility_range_begin <= 0.0 or coarse.mesh == null:
+			continue
+		var shape := MeshInstance3D.new()
+		shape.name = SHAPE_NODE
+		shape.mesh = coarse.mesh
+		shape.material_override = mat
+		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shape.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		coarse.add_child(shape)
+		any = true
+	return any

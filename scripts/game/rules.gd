@@ -407,8 +407,28 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		notify(peer, team, "Not enough supply at a nearby FOB for %s (%d)." % [def.name, def.cost])
 		return null
 	world.battle.spent(peer, team, int(def.cost))
-	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
 	var props := {"skind": kind, "team": team, "owner": peer, "pos": pos, "yaw": yaw, "built": false, "progress": 0.0}
+	if kind == "field_bridge":
+		# a Bailey launched across (the Coalition's) or a pontoon bridge
+		# floated across (the Rebels'), from bank to bank
+		var sp := world.field_bridge_span(pos, yaw)
+		var v := BridgeModels.BAILEY if team == 0 else BridgeModels.PONTOON
+		pos = sp[0]
+		# (launched from the bank our side holds: its near end, -z, toward our FOBs)
+		var out := Defs.dir_of(yaw) * (float(sp[1]) * 0.5)
+		var near := INF
+		var far := INF
+		for f in fobs(team, false):
+			near = minf(near, Defs.flat(f.position - (pos + out)).length())
+			far = minf(far, Defs.flat(f.position - (pos - out)).length())
+		if far < near:
+			yaw = wrapf(yaw + PI, -PI, PI)
+			props["yaw"] = yaw
+		props["skind"] = "bridge"
+		props["variant"] = v
+		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
+	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
+	props["pos"] = pos
 	if size != Vector3.ZERO:
 		props["size"] = size
 	if kind == "fob":
@@ -597,7 +617,15 @@ func route_to(f: Structure) -> PackedVector3Array:
 	if cur == null or cur.skind != "depot":
 		return out
 	for c in chain:
-		out.append_array(c.road)
+		var leg: PackedVector3Array = c.road
+		# Each FOB's road runs from just outside the one before it, and that
+		# one's own road ends at its near side: put end to end, the two were
+		# joined by a straight line through the FOB, and a lorry for a FOB
+		# further up the chain drove through the one on the way (and back),
+		# or stuck in its walls. It goes round by the way a vehicle can.
+		if not out.is_empty() and not leg.is_empty() and not world.nav.can_step(out[out.size() - 1], leg[0], true):
+			out.append_array(world.nav.find_path(out[out.size() - 1], leg[0], true))
+		out.append_array(leg)
 	return out
 
 
@@ -780,6 +808,28 @@ func capture_fob(f: Structure, new_team: int) -> void:
 	rebuild_network(old)
 	rebuild_network(new_team)
 	_check_victory()
+
+
+## A wrecked FOB shelled flat (Structure._razed): gone, as if it had been
+## taken, but nobody gets its dump. (f has already been despawned.)
+func fob_razed(f: Structure, old: int) -> void:
+	world.battle.fob_razed(f, old)
+	victory.fob_lost(old)
+	world.send_msg(old, "alert", "FOB %s has been razed to the ground! Everything in its dump is lost." % f.sname, f.position)
+	world.send_msg(1 - old, "info", "The enemy's FOB %s has been razed." % f.sname, f.position)
+	rebuild_network(old)
+	_check_victory()
+
+
+## A side's HQ overrun (Structure._hq_tick): the battle is over.
+func capture_hq(hq: Structure, taker: int) -> void:
+	world.stat("hq_captured")
+	world.battle.hq_captured(hq, taker)
+	world.send_msg(taker, "info", "We've taken the enemy HQ!", hq.position)
+	world.send_msg(hq.team, "alert", "Our HQ has fallen!", hq.position)
+	if world.mission == null:
+		victory.end_reason = "%s had their HQ overrun." % Defs.TEAM_NAMES[hq.team]
+		world.declare_winner(taker)
 
 
 ## A town or village changes hands: its flag comes down, whatever is in the
@@ -1296,6 +1346,14 @@ func add_mark(team: int, p: Vector3, r: float, linger: float) -> void:
 
 func _visibility() -> void:
 	var cells := [{}, {}]
+	# Only cells containing another side's units or buildings need eyes. A
+	# flight over empty ground can cover hundreds of cells with nobody to see.
+	for entities: Array in [world.soldiers, world.vehicles, world.drones, world.owned_structures]:
+		for entity: Entity in entities:
+			var cell := Vector2i(floori(entity.position.x / VC), floori(entity.position.z / VC))
+			for t in 2:
+				if entity.team != t and not cells[t].has(cell):
+					cells[t][cell] = []
 	var own := [[], []]  # each side's buildings (the map's own - houses, trees, walls - see nothing)
 	for st in world.owned_structures:
 		if st.team == 0 or st.team == 1:
@@ -1307,9 +1365,10 @@ func _visibility() -> void:
 				mk.remove_at(i)
 		_dims.clear()
 		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else null)
+		var footprints := {}
 		for i in obs.size():
 			var e := obs[i]
-			_add_obs(cells[t], Vector3(e.x, e.y, e.z), e.w, float(_dims[i]) if world.dark else 1.0)
+			_add_obs(cells[t], footprints, Vector3(e.x, e.y, e.z), e.w, float(_dims[i]) if world.dark else 1.0)
 	for s in world.soldiers:
 		_vis_ent(s, cells)
 	for v in world.vehicles:
@@ -1351,16 +1410,30 @@ func _debug_vision() -> void:
 
 ## An eye that sees `r` far by day, `night` as much of that in the dark (what's
 ## lit, or has just fired, it sees as far as by day).
-func _add_obs(cells: Dictionary, p: Vector3, r: float, night := 1.0) -> void:
-	var o := [p, r * r, r * r * night * night]
-	for x in range(floori((p.x - r) / VC), floori((p.x + r) / VC) + 1):
-		for z in range(floori((p.z - r) / VC), floori((p.z + r) / VC) + 1):
-			var k := Vector2i(x, z)
-			var a = cells.get(k)
-			if a == null:
-				a = []
-				cells[k] = a
-			a.append(o)
+func _add_obs(cells: Dictionary, footprints: Dictionary, p: Vector3, r: float, night := 1.0) -> void:
+	var bounds := Rect2i()
+	bounds.position = Vector2i(floori((p.x - r) / VC), floori((p.z - r) / VC))
+	bounds.end = Vector2i(floori((p.x + r) / VC) + 1, floori((p.z + r) / VC) + 1)
+	# Neighbouring eyes often cover the same grid rectangle. Share the list
+	# of buckets, but append each eye in order with its own position and reach.
+	var buckets: Array
+	if footprints.has(bounds):
+		buckets = footprints[bounds]
+	else:
+		if cells.size() < bounds.get_area():
+			for cell: Vector2i in cells:
+				if bounds.has_point(cell):
+					buckets.append(cells[cell])
+		else:
+			for x in range(bounds.position.x, bounds.end.x):
+				for z in range(bounds.position.y, bounds.end.y):
+					var key := Vector2i(x, z)
+					if cells.has(key):
+						buckets.append(cells[key])
+		footprints[bounds] = buckets
+	var eye := [p, r * r, r * r * night * night]
+	for bucket: Array in buckets:
+		bucket.append(eye)
 
 
 var _dims: Array = []  # (each eye's night share, filled by Vision.observers)
@@ -1456,7 +1529,7 @@ func team_summary() -> Array:
 						role = "support"
 				pl = s.plan.info() + [role]
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
-			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill]
+			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}
 		for s in world.squads.values():

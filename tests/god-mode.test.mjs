@@ -1,0 +1,141 @@
+// God mode (the console's god command): the orders its editor sends, as the
+// host carries them out. A player alone in a battle puts soldiers, squads and
+// vehicles of either side down, facing the way he turned them, and takes them
+// off again; an AI commander's orders of the same kind are ignored.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sharedGame, v3 } from "./lib/game.mjs";
+
+const game = sharedGame({ arena: 512 });
+const PLAYER = 1;
+
+test("a squad of either side goes down where it's put, facing the way it was turned", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const before = (await game.query("squads", { team: 1, kind: "rpg_team" })).squads.length;
+  await game.order(0, "god_place", { peer: PLAYER, what: "squad", key: "rpg_team", pos: v3(60, 60), yaw: Math.PI / 2 });
+  const { squads } = await game.query("squads", { team: 1, kind: "rpg_team" });
+  assert.equal(squads.length, before + 1, "a Rebel RPG team more");
+  const sq = squads.at(-1);
+  assert.equal(sq.men, 2, "both its men");
+  assert.equal(sq.owner, -2, "the Rebels' own commander has it");
+  const [x, z] = sq.pos;
+  assert.ok(Math.hypot(x - 60, z - 60) < 4, `it stands where it was put (${x}, ${z})`);
+  const { soldiers } = await game.query("soldiers", { team: 1, kind: "rpg" });
+  const mine = soldiers.filter((s) => s.squad === sq.id);
+  assert.ok(mine.every((s) => Math.abs(s.yaw - Math.PI / 2) < 0.05), "they face the way they were turned");
+  await game.step(2);
+  const { counters } = await game.stats();
+  assert.equal(counters.god_placed, 1);
+});
+
+test("a vehicle and a lone soldier go down, and come off again", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  await game.order(0, "god_place", { peer: PLAYER, what: "vehicle", key: "tank", pos: v3(-60, 40), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "soldier", key: "medic", pos: v3(-50, 40), yaw: 0 });
+  const { vehicles } = await game.query("vehicles", { kind: "tank" });
+  assert.equal(vehicles.length, 1, "the tank is on the field");
+  const { soldiers } = await game.query("soldiers", { kind: "medic" });
+  const medic = soldiers.find((s) => Math.hypot(s.pos[0] + 50, s.pos[1] - 40) < 3);
+  assert.ok(medic, "the medic is on the field");
+  await game.order(0, "god_remove", { peer: PLAYER, ids: [vehicles[0].id, medic.id] });
+  assert.equal((await game.query("vehicles", { kind: "tank" })).vehicles.length, 0, "the tank is gone");
+  assert.ok(!(await game.query("soldiers", { ids: [medic.id] })).soldiers.length, "the medic is gone");
+  await game.step(1);
+});
+
+test("an AI commander can't use it, nor can anything off the map or not in the tables", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const count = async () => (await game.query("soldiers")).soldiers.length;
+  const n = await count();
+  await game.order(1, "god_place", { what: "squad", key: "fighter_cell", pos: v3(0, 0), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "squad", key: "fighter_cell", pos: v3(4000, 0), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "squad", key: "no_such_squad", pos: v3(0, 0), yaw: 0 });
+  await game.order(0, "god_place", { peer: PLAYER, what: "soldier", key: "bearer", pos: v3(0, 0), yaw: 0 });
+  assert.equal(await count(), n, "nobody new");
+  const { soldiers } = await game.query("soldiers", { team: 1 });
+  await game.order(1, "god_remove", { ids: [soldiers[0].id] });
+  assert.equal(await count(), n, "and nobody gone");
+});
+
+// The console's cheats, typed as a player would: supply for your own FOBs, and
+// the battle won or lost there and then.
+test("supply typed into the console reaches your FOBs", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const before = (await game.query("world")).supply[0];
+  const out = await game.console("supply 750");
+  assert.ok(out.join(" ").includes("750"), out.join("\n"));
+  const after = (await game.query("world")).supply[0];
+  assert.equal(after - before, 750, `the Coalition's FOBs hold ${after} (from ${before})`);
+  assert.ok((await game.console("supply lots")).join(" ").includes("whole number"), "a bad amount is refused");
+});
+
+test("win and lose end the battle for your side", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  await game.console("win");
+  assert.equal((await game.query("world")).winner, 0, "the Coalition (yours) won");
+  assert.ok((await game.console("lose")).join(" ").includes("already over"), "and it stays over");
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  await game.console("lose");
+  assert.equal((await game.query("world")).winner, 1, "the Rebels won");
+});
+
+test("a building goes down finished, anywhere the ground takes it, and not on top of another", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const bunkers = async () => (await game.query("structures", { kind: "bunker" })).structures;
+  const n = (await bunkers()).length;
+  await game.order(0, "god_place", { peer: PLAYER, what: "building", key: "bunker", side: 1, pos: v3(70, -70), yaw: 0 });
+  const after = await bunkers();
+  assert.equal(after.length, n + 1, "a bunker more");
+  const b = after.at(-1);
+  assert.equal(b.team, 1, "the Rebels'");
+  assert.ok(b.built && b.progress === 1, "built, no engineers needed");
+  await game.order(0, "god_place", { peer: PLAYER, what: "building", key: "bunker", side: 1, pos: v3(70, -70), yaw: 0 });
+  assert.equal((await bunkers()).length, n + 1, "nothing goes up on top of it");
+  await game.order(0, "god_place", { peer: PLAYER, what: "building", key: "concrete_wall", side: 1, pos: v3(60, -60), yaw: 0 });
+  assert.equal((await game.query("structures", { kind: "concrete_wall", team: 1 })).structures.length, 0, "nor one the side can't build");
+  await game.step(1);
+});
+
+test("research from the console: one step with what it needs, then all of it", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true });
+  const hp = async () => (await game.query("soldiers", { team: 0, kind: "rifleman" })).soldiers[0].hp;
+  const before = await hp();
+  assert.ok((await game.console("research armor")).join(" ").includes("Body Armor"));
+  assert.ok(Math.abs((await hp()) - before * 1.2) < 0.5, "body armour on the men already in the field");
+  await game.console("research all");
+  assert.ok((await game.console("research nonsense")).join(" ").includes("No research"), "an unknown step is refused");
+  await game.console("research all rebels");
+  const { counters } = await game.stats();
+  assert.equal(counters.god_research, 3, "three orders that each researched something");
+  await game.console("research all");
+  assert.equal((await game.stats()).counters.god_research, 3, "and nothing left to research");
+});
+
+// The weather is the battle's, not a player's: god mode turns it on the host,
+// and the rules follow (sight at night, fires in the rain) for everyone.
+test("god mode turns the battle's weather, and night and rain change the rules with it", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, mood: "day" });
+  let w = await game.query("world");
+  assert.equal(w.mood, "day");
+  assert.equal(w.dark, false);
+  await game.order(0, "god_weather", { peer: PLAYER, mood: "rain_night" });
+  w = await game.query("world");
+  assert.equal(w.mood, "rain_night", "the host's weather changed");
+  assert.equal(w.dark, true, "night: men see a fraction as far");
+  assert.equal(w.wet, true, "rain: fires damped");
+  await game.order(0, "god_weather", { peer: PLAYER, mood: "no_such_weather" });
+  await game.order(1, "god_weather", { mood: "day" });
+  assert.equal((await game.query("world")).mood, "rain_night", "nor an unknown one, nor an AI commander's");
+  await game.step(1);
+  assert.equal((await game.stats()).counters.god_weather, 1);
+});
+
+test("weather typed into the console changes it for the battle", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true, play: true, mood: "day" });
+  assert.ok((await game.console("weather")).join(" ").includes("midday"), "says what it is");
+  const out = await game.console("weather snow");
+  assert.ok(out.join(" ").toLowerCase().includes("snow"), out.join("\n"));
+  assert.equal((await game.query("world")).mood, "snow");
+  assert.ok((await game.console("weather tornado")).join(" ").includes("No weather"), "an unknown one is refused");
+});

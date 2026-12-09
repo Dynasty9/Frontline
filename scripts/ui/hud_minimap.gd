@@ -47,8 +47,8 @@ var _ground: Image  # + the roads (FOBs lay new ones as the battle goes)
 var _static: ImageTexture  # + woods and buildings (they burn and fall)
 var _road_sig := -1
 var _static_sig := -1
+var _static_next_ms := 0
 var _next_sig_ms := 0
-var _checking := false
 var _static_dirty := true
 var _baking := false
 var _bake_generation := 0
@@ -326,45 +326,46 @@ func _bake_static() -> void:
 	var visited := 0
 	var img: Image = _ground.duplicate()
 	var k := N / MapDims.SIZE
+	# One walk over everything: woods and debris painted as they come (the
+	# buildings go over them), the roofs noted, and the few buildings kept for
+	# a second pass once every roof is known.
 	var roofs := {}
+	var buildings: Array = []
 	for st in structures:
 		visited += 1
 		if _static != null and visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
-		if is_instance_valid(st) and not st.gone and st.team < 0 and st.skind == "roof":
-			roofs[Vector2i(roundi(st.position.x), roundi(st.position.z))] = true
-	for pass_i in 2:
-		for st in structures:
-			visited += 1
-			if _static != null and visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
-				w.vp("minimap baking", slice)
-				await get_tree().process_frame
-				slice = Time.get_ticks_usec()
-			if not is_instance_valid(st) or st.gone or st.team >= 0:
-				continue
-			var px := int((st.position.x + MapDims.HALF) * k)
-			var pz := int((st.position.z + MapDims.HALF) * k)
-			# woods and debris first, the buildings over them
-			if pass_i == 0:
-				match st.skind:
-					"tree":
-						img.fill_rect(Rect2i(px, pz, 2, 2), C_TREE)
-					"rubble":
-						img.fill_rect(Rect2i(px, pz, 2, 2), C_RUBBLE)
-					"wreck":
-						img.fill_rect(Rect2i(px, pz, 2, 2), C_WRECK)
-					"bridge":
-						_stamp(img, st.position, st.foot, st.yaw, C_ROAD, k)
-				continue
-			match st.skind:
-				"floor":
-					var standing := roofs.has(Vector2i(roundi(st.position.x), roundi(st.position.z)))
-					_stamp(img, st.position, st.foot, st.yaw, C_ROOF if standing else C_RUIN, k)
-				"tall_wall":
-					# at least a pixel thick, so a wall shows as a line rather than vanishing
-					_stamp(img, st.position, Vector2(maxf(st.foot.x, 0.6 / k), maxf(st.foot.y, 0.6 / k)), st.yaw, C_WALL, k)
+		if not is_instance_valid(st) or st.gone or st.team >= 0:
+			continue
+		match st.skind:
+			"tree":
+				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_TREE)
+			"rubble":
+				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_RUBBLE)
+			"wreck":
+				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_WRECK)
+			"bridge":
+				_stamp(img, st.position, st.foot, st.yaw, C_ROAD, k)
+			"roof":
+				roofs[Vector2i(roundi(st.position.x), roundi(st.position.z))] = true
+			"floor", "tall_wall":
+				buildings.append(st)
+	for st in buildings:
+		visited += 1
+		if _static != null and visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
+			w.vp("minimap baking", slice)
+			await get_tree().process_frame
+			slice = Time.get_ticks_usec()
+		if not is_instance_valid(st) or st.gone:
+			continue
+		if st.skind == "floor":
+			var standing := roofs.has(Vector2i(roundi(st.position.x), roundi(st.position.z)))
+			_stamp(img, st.position, st.foot, st.yaw, C_ROOF if standing else C_RUIN, k)
+		else:
+			# at least a pixel thick, so a wall shows as a line rather than vanishing
+			_stamp(img, st.position, Vector2(maxf(st.foot.x, 0.6 / k), maxf(st.foot.y, 0.6 / k)), st.yaw, C_WALL, k)
 	img.generate_mipmaps()
 	_static = ImageTexture.create_from_image(img)
 	_static_dirty = generation != _bake_generation
@@ -409,45 +410,30 @@ func _stamp(img: Image, c: Vector3, h: Vector2, yaw: float, col: Color, k: float
 
 ## Rebakes what has changed: the roads, or the buildings. Trees knocked down,
 ## rubble and wrecks don't trigger it on their own (they catch up with the
-## next one), so a tank in a wood doesn't keep the map rebaking.
+## next one), so a tank in a wood doesn't keep the map rebaking. The world
+## counts the buildings coming and going (World.minimap_rev): walking every
+## structure on a 3 km map to count them, every two seconds, cost a slice of
+## every frame for nothing.
 func _check_bake() -> void:
 	var w := hud.world
 	if w.client_loading():
 		return  # Do not repeatedly paint partially received maps behind the loading screen.
-	if _checking or Time.get_ticks_msec() < _next_sig_ms:
-		if _static_dirty:
-			_bake_static()
-		return
-	_next_sig_ms = Time.get_ticks_msec() + 2000
-	_checking = true
-	var rs := 0
-	for t in 3:
-		rs = rs * 7919 + (w.roads[t] as Array).size()
-	if rs != _road_sig:
-		_road_sig = rs
-		_ground = null
-		rebake()
-	var drawn := 0
-	var roofs := 0
-	var slice := Time.get_ticks_usec()
-	var visited := 0
-	for st in w.structures.duplicate():
-		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= 250:
-			await get_tree().process_frame
-			slice = Time.get_ticks_usec()
-		if not is_instance_valid(st) or st.gone or st.team >= 0:
-			continue
-		match st.skind:
-			"roof":
-				roofs += 1
-			"floor", "bridge", "tall_wall":
-				drawn += 1
-	_checking = false
-	var sig := drawn * 7919 + roofs
-	if sig != _static_sig:
-		_static_sig = sig
-		rebake()
+	if Time.get_ticks_msec() >= _next_sig_ms:
+		_next_sig_ms = Time.get_ticks_msec() + 2000
+		var rs := 0
+		for t in 3:
+			rs = rs * 7919 + (w.roads[t] as Array).size()
+		if rs != _road_sig:
+			_road_sig = rs
+			_ground = null
+			rebake()
+		# (buildings falling in a battle change it every second or two: a fresh
+		# map every eight seconds at most is plenty, the baking a slice of
+		# every frame while it lasts)
+		if w.minimap_rev != _static_sig and Time.get_ticks_msec() >= _static_next_ms:
+			_static_sig = w.minimap_rev
+			_static_next_ms = Time.get_ticks_msec() + 8000
+			rebake()
 	# Keep the last complete image while destruction is painted in small slices.
 	if _static_dirty:
 		_bake_static()
@@ -788,8 +774,16 @@ func _draw_view(w: World) -> void:
 		return
 	var vs := get_viewport().get_visible_rect().size
 	var pts := PackedVector2Array()
+	# (where the screen's corners meet the level of the ground the camera
+	# looks at: at a few metres a pixel, the hills under them don't show, and
+	# the camera's own ground_point walks the terrain, four long rays a frame
+	# that were most of the minimap's cost)
+	var level := cam.focus_pos.y
 	for sp in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
-		pts.append(_pt(cam.ground_point(sp)))
+		var o := cam.cam.project_ray_origin(sp)
+		var d := cam.cam.project_ray_normal(sp)
+		d.y = minf(d.y, -RtsCamera.MIN_RAY_DIP)
+		pts.append(_pt(o + d * maxf((level - o.y) / d.y, 0.0)))
 	var eye := _pt(cam.cam.global_position)
 	_ink.draw_line(eye, pts[3], Color(1, 1, 1, 0.3), 1.0, true)
 	_ink.draw_line(eye, pts[2], Color(1, 1, 1, 0.3), 1.0, true)

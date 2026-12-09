@@ -7,7 +7,8 @@ The site's copy lives in web/src/lib/intel.ts. This compares it with the game:
 
   counts     COUNTS.vehicles (Defs.VEHICLES plus the vehicle roster's keys),
              COUNTS.support (Defs.SUPPORT less its recon flights),
-             COUNTS.missions (the missions the menu lists). --fix updates
+             COUNTS.missions (the missions the menu lists, less the tutorial,
+             which isn't an operation card on the site). --fix updates
              them; the stats, ticker and feature copy all read COUNTS.
   missions   MISSIONS against scripts/game/mission_list.gd: the same missions in
              the same order, titles and operation names exact, blurbs exact,
@@ -68,7 +69,9 @@ def game_missions() -> list[dict[str, str]]:
     text = block(read(REPO / "scripts" / "game" / "mission_list.gd"), "const LIST := [", "]")
     out = []
     for entry in re.split(r'\n\t\{(?="key")', text)[1:]:
-        if '"hidden": true' in entry:
+        # hidden test maps, and the tutorial ("safe": it can't be lost) which the site
+        # introduces separately rather than as an operation card
+        if '"hidden": true' in entry or '"safe": true' in entry:
             continue
         out.append(dict(re.findall(r'"(\w+)": ' + STR, entry)))
     return out

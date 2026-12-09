@@ -1,16 +1,16 @@
 import { CaretDoubleDownIcon, DownloadSimpleIcon, FilmStripIcon, PlayIcon } from "@phosphor-icons/react"
-import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type RefObject, useEffect, useState } from "react"
 import { Link } from "react-router"
 import { Emblem } from "@/components/emblem"
 import { HudCorners, Timecode } from "@/components/footage"
 import { RadioLog } from "@/components/radio-log"
 import { SendToComputer } from "@/components/send-to-computer"
 import { Button } from "@/components/ui/button"
+import { useBackgroundFootage } from "@/hooks/use-background-footage"
 import { useInView } from "@/hooks/use-in-view"
 import { usePageLoaded } from "@/hooks/use-page-loaded"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import type { Health } from "@/lib/matchmaker"
-import { media, saveData } from "@/lib/media"
 import { assetFor, latest, type Platform, PLATFORM_NAMES, platformList } from "@/lib/releases"
 
 type Props = {
@@ -26,44 +26,20 @@ const COMMANDS = ["squads", "armour", "gunships", "artillery", "patrol boats", "
 
 export function Hero({ health, platform, phone = false, onWatch }: Props) {
   const asset = assetFor(platform)
-  const video = useRef<HTMLVideoElement>(null)
   const [ref, inView] = useInView<HTMLElement>()
-  const reduced = useReducedMotion()
   const loaded = usePageLoaded()
-  // The still, and no footage at all, for people who prefer less motion, have
-  // Data Saver on or are on a phone (3.4 MB of video on a phone's data, for a
-  // background, isn't worth it: Watch the footage is a tap away). Elsewhere the
-  // still comes first and the footage once the page has loaded.
-  const still = reduced || saveData() || phone
-
-  // the footage runs while you can see it
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    if (inView && loaded && !still) v.play().catch(() => {})
-    else v.pause()
-  }, [inView, loaded, still])
+  const footage = useBackgroundFootage("hero", inView && loaded, { still: phone, eagerPoster: true })
 
   return (
     <section ref={ref} id="top" className="relative isolate flex min-h-[100svh] flex-col overflow-hidden">
       {/* the footage, and what's drawn over it to make the text read */}
-      <video
-        ref={video}
-        src={still ? undefined : media("hero", "mp4")}
-        poster={media("hero", "jpg")}
-        muted
-        loop
-        playsInline
-        preload="none"
-        aria-hidden="true"
-        className="absolute inset-0 -z-30 size-full object-cover"
-      />
+      <video muted {...footage} className="absolute inset-0 -z-30 size-full object-cover" />
       <div className="hero-shade absolute inset-0 -z-20" />
       <div className="scanlines absolute inset-0 -z-10 opacity-70" />
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="grain absolute" />
       </div>
-      <HeroHud video={video} />
+      <HeroHud video={footage.ref} />
 
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pt-32 pb-28 sm:px-6">
         <div className="flex items-center gap-3">

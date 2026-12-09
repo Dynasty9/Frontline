@@ -22,8 +22,8 @@ const CACHE_REACH := 7.0
 const CACHE_STOCK := 160.0
 ## Kinds with work in sim(). Include unfinished and neutral buildings in the
 ## world's index: completion and capture change their eligibility in place.
-const SIM_KINDS := ["fob", "town", "barracks", "factory", "research", "helipad", "dock",
-	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache"]
+const SIM_KINDS := ["fob", "depot", "town", "barracks", "factory", "research", "helipad", "dock",
+	"medic_tent", "mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post", "mines", "ammo_cache", "bridge"]
 
 var skind := ""
 var size := Vector3.ONE
@@ -57,6 +57,11 @@ var supply := 0.0
 var wrecked := false
 var cap_prog := 0.0
 var cap_team := -1
+## A wrecked FOB still being shelled: how far it has gone to being razed,
+## 0 to 1 (Defs.FOB_RAZE_HP of damage after it was wrecked). Engineers who
+## start repairing it clear the rubble back first. (The host's alone: its
+## side is warned by radio.)
+var raze := 0.0
 var completed_order := 0
 var supply_parent: Structure = null
 var road := PackedVector3Array()
@@ -93,6 +98,8 @@ var vk := ""  # what a wreck used to be
 var wreck_turret_yaw := INF
 var wreck_finish := {}
 var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (_blow_turret)
+var cook_left := 0  # (server, a burning wreck) rounds still to cook off in it (Fires.cook)
+var cook_big := 0.0  # (server) the chance one of them goes up whole rather than popping
 var _wreck_soot: ShaderMaterial
 var _loose_turret: Node3D
 var _turret_seat := Transform3D.IDENTITY
@@ -154,6 +161,8 @@ func is_static() -> bool:
 
 
 func display_name() -> String:
+	if skind == "bridge":
+		return BridgeModels.title(variant)
 	if skind == "fob":
 		return "FOB " + sname
 	if skind == "depot":
@@ -163,6 +172,12 @@ func display_name() -> String:
 	if Defs.BUILDINGS.has(skind):
 		return Defs.BUILDINGS[skind].name
 	return skind.capitalize()
+
+
+## How far `p` is from the footprint, on the ground (0 inside it).
+func box_dist(p: Vector3) -> float:
+	var l := Basis(Vector3.UP, -yaw) * Defs.flat(p - position)
+	return Vector2(maxf(0.0, absf(l.x) - foot.x), maxf(0.0, absf(l.z) - foot.y)).length()
 
 
 func is_player_building() -> bool:
@@ -247,6 +262,8 @@ func apply_props(d: Dictionary) -> void:
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
 	if skind == "trench" and not parts.is_empty():
 		_trench_changed(old_depth)
+	if skind == "bridge" and (d.has("built") or d.has("progress")):
+		_bridge_check()
 	if d.has("burnt"):
 		var was := burnt
 		burnt = d.burnt
@@ -257,6 +274,10 @@ func apply_props(d: Dictionary) -> void:
 		dark = d.dark
 		if dark and not was_dark and model and _lit_glass:
 			_rebuild_model()  # the same walls with the lamps out
+	if d.has("holes"):
+		holes = d.holes
+		if model:
+			_draw_holes()
 	if light:
 		_probes_changed()  # (and where it is, as it is now)
 
@@ -273,6 +294,8 @@ func get_props() -> Dictionary:
 		"variant": variant, "built": built, "progress": progress, "hp": hp, "max_hp": max_hp, "sname": sname,
 		"supply": supply, "queue": queue_items, "seen": seen_mask, "vk": vk, "tilt": tilt, "toss": toss, "door": door_shut,
 		"burnt": burnt, "dark": dark}
+	if not holes.is_empty():
+		d["holes"] = holes
 	if skind == "town":
 		d["zc"] = zone_c
 		d["zr"] = zone_r
@@ -321,7 +344,8 @@ func on_spawned() -> void:
 		foot.x += TrenchNet.HALF_W  # the hole runs on past the segment's ends
 		foot.y = maxf(foot.y, 2.0)
 	radius = foot.length() + 0.5
-	indestructible = skind in ["depot", "floor", "bridge", "town"]  # (a house's floor slab outlasts its walls)
+	# (a house's floor slab outlasts its walls; a quay is the harbour wall itself)
+	indestructible = skind in ["depot", "floor", "town"] or (skind == "bridge" and variant == BridgeModels.QUAY)
 	smashable = skind in ["low_wall", "tall_wall", "house_wall", "crates", "car", "tree", "sandbags", "concrete_wall", "wire", "rubble", "fence", "barricade"]
 	if srv:
 		if max_hp <= 0.0 or (hp == 100.0 and max_hp == 100.0):
@@ -335,6 +359,9 @@ func on_spawned() -> void:
 		if skind == "ammo_cache" and supply <= 0.0:
 			supply = CACHE_STOCK
 	_compute_cover_pts()  # every peer: the move preview shows the same spots
+	if skind == "bridge":
+		_bridge_stage = _stage_of_bridge()
+		_sync_deck()
 	if world.has_view:
 		if defer_view:
 			view_active = false
@@ -346,6 +373,11 @@ func on_spawned() -> void:
 		world.fires.ignite(self, 1.0)
 
 
+## FL_DEBUG_SLOW_BUILD=1: every piece whose model took more than 8 ms to
+## build (on the main thread, in one frame) is printed.
+static var _debug_slow := OS.has_environment("FL_DEBUG_SLOW_BUILD")
+
+
 func set_view_active(value: bool) -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self, not value)
@@ -353,14 +385,18 @@ func set_view_active(value: bool) -> void:
 	if value and not srv and (built or (skind == "trench" and trench_depth() > 0.0)) and body == null:
 		_make_body()
 	if value and model == null:
+		var stamp := Time.get_ticks_usec() if _debug_slow else 0
 		_streamed = true
 		_build_model()
 		_streamed = false
+		_draw_holes()
 		_update_visual()
 		_apply_tilt()
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
 			_start_toss()
 		_burn_view()
+		if stamp and Time.get_ticks_usec() - stamp > 8000:
+			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time])
 	if _wreck_soot and value:
 		_update_wreck_soot()
 	if model:
@@ -369,6 +405,12 @@ func set_view_active(value: bool) -> void:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
+	for wf in _window_fires:
+		if is_instance_valid(wf):
+			wf.visible = value
+	for v in _vents:
+		if is_instance_valid(v[0]):
+			v[0].visible = value
 	if is_instance_valid(_damage_fx):
 		_damage_fx.visible = value
 	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null))
@@ -383,7 +425,7 @@ func _default_hp() -> float:
 		"tall_wall", "house_wall":
 			return 600.0 * size.x / 4.0
 		"bridge":
-			return 99999.0
+			return BridgeModels.hp_of(variant)
 		"crates":
 			return 200.0
 		"car":
@@ -404,6 +446,7 @@ func _default_hp() -> float:
 
 
 func on_despawn() -> void:
+	_drop_stand_in()
 	if srv and world.nav:
 		world.nav.remove_structure(self)
 	if srv and door_shut:
@@ -412,6 +455,10 @@ func on_despawn() -> void:
 		# blown apart or burnt away: what was alight smoulders where it stood
 		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
+	for wf in _window_fires:
+		world.fx.vfx.smoulder(wf, 20.0, false)
+	_window_fires.clear()
+	_vents_out()
 
 
 # --- parts ---------------------------------------------------------------------
@@ -506,7 +553,8 @@ func _define_parts() -> void:
 				_:
 					parts = [_part(Vector3(0, 1.5, 0), Vector3(L, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
 		"floor":
-			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.45, 0.42, 0.38))]
+			# (a ruin's tiles under the ash and soot of the fire)
+			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.2, 0.195, 0.188) if variant == 1 else Color(0.45, 0.42, 0.38))]
 		"dock":
 			# the boat shed over the slipway on the left (see DockModel); the
 			# jetty runs out over the water in front
@@ -516,10 +564,36 @@ func _define_parts() -> void:
 			# (an open concrete deck); size.x wide, size.z long
 			var W := size.x
 			var Lz := size.z
-			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.FREE, false, true, C_CONCRETE)]
-			if variant == 0:
+			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
+			var foot := BridgeModels.is_foot(variant)
+			if variant != BridgeModels.QUAY and not built:
+				parts = []  # (not across yet: the far bank is still to reach)
+				return
+			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
+			# the solid sides a man can shelter behind: a concrete bridge's
+			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
+			# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
+			var side := {BridgeModels.GIRDER: [0.36, 0.9], BridgeModels.ARCH: [0.5, 1.05], BridgeModels.TRUSS: [0.4, 0.75], BridgeModels.BAILEY: [0.6, 1.15]}
+			if side.has(variant):
+				var t: float = side[variant][0]
+				var h: float = side[variant][1]
 				for sx in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * (W * 0.5 - 0.18), 0.45, 0), Vector3(0.36, 0.9, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
+					parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
+			if wrecked and variant != BridgeModels.QUAY:
+				# the middle spans down in the river: what's left is a stub out
+				# from each bank, deck and sides alike
+				var gap := Lz * BridgeModels.GAP
+				var stubs: Array = []
+				for p in parts:
+					var hl: float = p.s.z * 0.5
+					if hl <= gap + 0.3:
+						continue
+					for sz in [-1.0, 1.0]:
+						var q: Dictionary = p.duplicate()
+						q.s = Vector3(p.s.x, p.s.y, hl - gap)
+						q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
+						stubs.append(q)
+				parts = stubs
 		"roof":
 			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
 		"rubble":
@@ -955,6 +1029,8 @@ func exit_pos() -> Vector3:
 # --- damage ----------------------------------------------------------------------
 
 var hit_from := Vector3.INF  # the last blast that reached it (a tree falls away from it)
+var hole_from := Vector3.INF  # the last blast that reached it that could hole masonry
+var holes := PackedVector3Array()  # its shell holes: a house wall's along it, up it, radius; a roof's x, z, radius
 
 
 ## Excavation survives bombardment; collapsed earth reduces the usable depth.
@@ -992,11 +1068,18 @@ func take_damage(amount: float, _source = null) -> void:
 	if indestructible or gone or not srv:
 		return
 	if skind == "fob" and wrecked:
+		_raze_hit(amount, _source)
 		return
+	if skind == "bridge" and (wrecked or not built or amount < BRIDGE_SCRATCH):
+		return  # (bullets and grenades chip a bridge; shells and bombs bring it down)
 	if world.battle and team >= 0 and is_player_building():
 		world.battle.structure_hit(self, _source)
 	var old_depth := trench_depth() if skind == "trench" else 0.0
 	hp -= amount
+	if (skind == "house_wall" or skind == "roof") and hole_from != Vector3.INF:
+		if hp > 0.0 and amount >= HOLE_DMG:
+			_hole_at(hole_from, amount)
+		hole_from = Vector3.INF
 	if skind == "trench":
 		hp = maxf(1.0, hp)  # a shell can bury a section, never erase the excavation
 		_trench_changed(old_depth)
@@ -1013,6 +1096,121 @@ func take_damage(amount: float, _source = null) -> void:
 		_destroyed()
 	elif skind == "car" and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
 		world.fires.ignite(self, 0.3)  # holed and leaking: the fuel goes up
+	elif skind in SMOKE_KINDS and amount >= 20.0 and burn <= 0.0 and hp < max_hp * 0.3 and world.fires and world.rng.randf() < 0.3:
+		# a timber hut, a tent or a log bunker shot to pieces: the splintered
+		# wood and whatever's inside catch (stone and concrete only smoke)
+		if world.fires.ignite(self, 0.3):
+			world.stat("building_hit_fire")
+
+
+# --- shell holes -------------------------------------------------------------------
+#
+# A rocket, a shell or a heavy grenade that bursts on a house wall without
+# bringing it down punches a hole through it, as big as the blast was heavy:
+# brick and block hole cleanly where the charge struck, the render round it
+# spalls off, and the face is scarred and sooted further out. A mortar bomb
+# or a shell that comes down through a roof and bursts in the house blows
+# the tiles and battens out round where it came through. The holes stay as
+# the fight goes on, so a house that's been fought over shows it, and one
+# holed again near an old hole has it torn wider. (Just looks: what the wall
+# stops is its strength, as before; a man can't climb through.)
+
+const HOLE_DMG := 80.0  # (of damage in one blast)
+const MAX_HOLES := 4
+
+
+## (server) A blast at `p` that did `amount` holes this wall or roof.
+func _hole_at(p: Vector3, amount: float) -> void:
+	var l := Basis(Vector3.UP, -yaw) * (p - position)
+	var r: float
+	var at: Vector2
+	if skind == "roof":
+		# (a burst inside the house: the round came down through the roof
+		# over it; a church's slate on its great trusses takes more than that)
+		if absf(l.x) > size.x * 0.5 or absf(l.z) > size.z * 0.5 or BuildingMaterials.house(variant / 2) == "church":
+			return
+		r = clampf(0.25 + amount / 400.0, 0.4, 1.1)
+		at = Vector2(clampf(l.x, -size.x * 0.5 + r, size.x * 0.5 - r), clampf(l.z, -size.z * 0.5 + r, size.z * 0.5 - r))
+	else:
+		if absf(l.z) > 1.3 or absf(l.x) > size.x * 0.5 + 0.3:
+			return  # (it burst off its end, or against the wall at right angles to it)
+		r = clampf(0.12 + amount / 450.0, 0.22, 0.7)
+		var half := size.x * 0.5 - r - 0.1
+		if half <= 0.0:
+			return
+		at = Vector2(clampf(l.x, -half, half), clampf(l.y, r + 0.3, 3.0 - r - 0.15))
+		# (a round through the window or the door leaves no hole: it went in)
+		for g: Rect2 in _openings():
+			if g.grow(r * 0.5).has_point(at):
+				return
+	# torn wider where it's holed already
+	var near := -1
+	for i in holes.size():
+		var h := holes[i]
+		if Vector2(h.x, h.y).distance_to(at) < (h.z + r) * 0.8:
+			near = i
+			break
+	if near < 0 and holes.size() >= MAX_HOLES:
+		return
+	if near >= 0:
+		var h := holes[near]
+		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == "roof" else 0.95))
+	else:
+		holes.append(Vector3(at.x, at.y, r))
+	net_dirty = true
+	world.push_props(self, {"holes": holes})
+	world.stat("wall_holed")
+	if world.has_view and model:
+		_draw_holes()
+
+
+## (view) Its shell holes, as decals (Vfx.hole_texture): through both a
+## wall's faces, or down onto a roof's slopes (eaves to ridge; not the
+## gables and chimneys, which face aside). They mark only this wall or roof:
+## its meshes carry Res.WALL_MARK_LAYER, which the decals keep to. A ruin's
+## broken top has none above its break.
+func _draw_holes() -> void:
+	if model == null:
+		return
+	var old := model.get_node_or_null("Holes")
+	if old:
+		model.remove_child(old)
+		old.queue_free()
+	if holes.is_empty() or not world or not world.fx or not world.fx.vfx:
+		return
+	var tex: ImageTexture = world.fx.vfx.hole_texture()
+	var node := Node3D.new()
+	node.name = "Holes"
+	var rise := 0.75 * minf(size.x, size.z) * 0.5 + 0.8  # (to over the steepest ridge)
+	for h in holes:
+		if _ruined and h.y + h.z * 0.5 > RUIN_CUT:
+			continue
+		var d := Decal.new()
+		d.texture_albedo = tex
+		d.cull_mask = Res.WALL_MARK_LAYER
+		var w := h.z * 2.0 / 0.5  # (the hole is half the texture across, the scar the rest)
+		if skind == "roof":
+			d.basis = Basis(Vector3.UP, h.x * 7.0 + h.y)
+			d.position = Vector3(h.x, size.y + rise * 0.5 - 0.3, h.y)
+			d.size = Vector3(w, rise + 0.6, w)
+			d.normal_fade = 0.2
+		else:
+			# (projected along the wall's thickness: its -Y turned to face it)
+			d.basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, h.x * 7.0)
+			d.position = Vector3(h.x, h.y, 0.0)
+			d.size = Vector3(w, 1.4, w)
+		d.upper_fade = 0.0
+		d.lower_fade = 0.0
+		node.add_child(d)
+	model.add_child(node)
+	_mark_layer(model)
+
+
+static func _mark_layer(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).layers |= Res.WALL_MARK_LAYER
+	for ch in n.get_children():
+		_mark_layer(ch)
 
 
 func smash(_by) -> void:
@@ -1023,10 +1221,36 @@ func smash(_by) -> void:
 	if skind == "house_wall":
 		house_dark()
 		_bring_down_floors(true)
-		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, 0.0, 1.2)})
+		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, _rubble_of(), 1.2)})
 	if skind == "tree":
 		world.fx_event([Fx.TREE_FALL, position, Defs.yaw_of(Defs.flat(position - _by.position)), eid, variant])
 	world.despawn(self)
+
+
+## What a heap of rubble this leaves keeps of what it was built of, in its
+## size.y: a house wall's colour index one up (its material and colours
+## follow from that, as the wall's do), or 0 for anything else.
+func _rubble_of() -> float:
+	return size.y + 1.0 if skind == "house_wall" else 0.0
+
+
+## How thick the smoke that poured out of an opening (`gaps`) up the face
+## of a burned house lies at `x` just over a head at most `base` high: a
+## plume widening a little as it climbs, 0 to 1.
+static func _plume(gaps: Array, x: float, base: float) -> float:
+	var p := 0.0
+	for g: Rect2 in gaps:
+		if g.end.y <= base + 0.15:
+			var d := absf(x - g.get_center().x) / (g.size.x * 0.5 + 0.25)
+			p = maxf(p, 1.0 - smoothstep(0.55, 1.0, d))
+	return p
+
+
+## The surface a house wall's face is drawn in: its material's, but a
+## ruin's render without the cement patches (see Mats "ruin_render").
+func _face_surface(material: String) -> String:
+	var s := BuildingMaterials.surface(material)
+	return "ruin_render" if _ruined and s == "plaster" else s
 
 
 func _main_color() -> Color:
@@ -1045,6 +1269,19 @@ func _main_color() -> Color:
 ## head, a step and the doors hanging open, now and then a hood over them
 ## (BuildingOpenings). Everything but the door leaves goes into the bake, and
 ## the frames and shutters are shared meshes, so a wall stays a few parts.
+## A house wall's window or door, in its face (x along it, y up from its foot).
+func _openings() -> Array:
+	match variant:
+		1:
+			return [Rect2(-0.65, 1.0, 1.3, 1.0)]
+		2:
+			return [Rect2(-0.95, 0.0, 1.9, 2.2)]
+		3:
+			var sw := shop_window_w(size.x)
+			return [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
+	return []
+
+
 func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	var L := size.x
 	var ci := int(size.y)
@@ -1055,18 +1292,25 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		_church_wall_detail(rng, L, ci, wall)
 		return
 	var k := _kit(rng).at_point(Vector3(0, 0, 0.2))
-	var gaps: Array = []
-	if variant == 1:
-		gaps = [Rect2(-0.65, 1.0, 1.3, 1.0)]
-	elif variant == 2:
-		gaps = [Rect2(-0.95, 0.0, 1.9, 2.2)]
-	elif variant == 3:
-		var sw := shop_window_w(L)
-		gaps = [Rect2(-sw * 0.5, SHOP_SILL, sw, SHOP_HEAD - SHOP_SILL)]
-	BuildingWalls.face(k, L, 3.0, material, wall, gaps, {"band": 2.9})
+	var gaps := _openings()
+	# (a ruin's broken top, worked out first: what's drawn on the face keeps
+	# under it)
+	var crown: Array = []
+	if _ruined:
+		BuildingWalls.face(k, L, RUIN_CUT, material, wall, gaps, {})
+		crown = _ruin_profile(L, material, wall, gaps, rng)
+	else:
+		BuildingWalls.face(k, L, 3.0, material, wall, gaps, {"band": 2.9})
 	for e in 2:
 		if ends & (1 << e):
-			BuildingWalls.corner(k, L, -1.0 if e == 0 else 1.0, 3.0, material, wall, 0.34, 2.9)
+			var cside := -1.0 if e == 0 else 1.0
+			if _ruined:
+				# (a ruin's corner stands whole only as far as its body; above
+				# that its crown carries on over it, as high as its end stands)
+				BuildingWalls.corner(k, L, cside, RUIN_CUT, material, wall, 0.34)
+				crown = _ruin_corner(crown, L, cside)
+			else:
+				BuildingWalls.corner(k, L, cside, 3.0, material, wall, 0.34, 2.9)
 	# the foundation, below the ground where it's level, showing where the
 	# ground falls away under a house on a slope
 	k.box(Vector3(L, 0.5, 0.42), Vector3(0, -0.25, -0.2), "concrete", Color(0.5, 0.49, 0.46))
@@ -1083,14 +1327,14 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	var ivied := false
 	if variant == 0 and wear.randf() < (0.3 if material == "stone" else 0.12):
 		ivied = true
-		BuildingWeathering.ivy(k, wear.randf_range(-L * 0.25, L * 0.25), wear.randf_range(1.0, 1.8), 2.8, wear)
+		BuildingWeathering.ivy(k, wear.randf_range(-L * 0.25, L * 0.25), wear.randf_range(1.0, 1.8), RUIN_CUT - 0.1 if _ruined else 2.8, wear)
 	# rain run off the sill, and the war: bullet strikes, the odd shell hit,
 	# soot up from a window or door where a fire was; at the windows tape on
 	# the glass, boards across, sandbags along the sill. A stream of its own
 	# again, so nothing else about the wall changes.
 	var war := RandomNumberGenerator.new()
 	war.seed = rng.seed ^ 0x3b0a7c55
-	var surf := BuildingMaterials.surface(material)
+	var surf := _face_surface(material)
 	var tone := Callable(self, "_tone")
 	# (what a strike lays bare: fresh render, pale against the weathered
 	# face, and under a shell's blast the brick behind it; or fresh brick
@@ -1102,7 +1346,10 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		BuildingWeathering.streaks(k, 0.0, 1.0, 1.3, surf, tone, war)
 	if variant != 0 and war.randf() < 0.07:
 		var gap: Rect2 = gaps[0]
-		BuildingWeathering.soot(k, 0.0, gap.end.y, gap.size.x, 2.85, surf, tone, war, L * 0.5 - 0.05)
+		# (on a ruin, no higher than what's left of the wall over it)
+		var soot_top := _crown_low(crown, -gap.size.x * 0.5 - 0.5, gap.size.x * 0.5 + 0.5) if _ruined else 2.85
+		if not _ruined or soot_top - gap.end.y >= 0.5:
+			BuildingWeathering.soot(k, 0.0, gap.end.y, gap.size.x, soot_top, surf, tone, war, L * 0.5 - 0.05)
 	# the years' dirt: grime under the eaves, rain splashed up its foot
 	# (none on boards or sheet, whose laps stand proud of the face; a stream
 	# of its own)
@@ -1121,17 +1368,24 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 		settle.seed = rng.seed ^ 0x5e771e
 		if settle.randf() < 0.25:
 			var sx := -1.0 if settle.randf() < 0.5 else 1.0
-			if settle.randf() < 0.6:
+			if settle.randf() < 0.6 and not _ruined:
 				BuildingWeathering.crack(k, Vector2(sx * 0.73, 2.13), sx, 2.84, wall, settle)
 			else:
 				BuildingWeathering.crack(k, Vector2(sx * 0.76, 0.93), sx, 0.36, wall, settle)
+	# (on a ruin, the war's marks keep to its body, under its broken crown,
+	# as if the crown were an opening)
+	var marked: Array = gaps + [Rect2(-L, RUIN_CUT - 0.1, L * 2.0, 2.0)] if _ruined else gaps
 	if war.randf() < 0.22:
-		BuildingWeathering.pocks(k, Vector2(war.randf_range(-L * 0.35, L * 0.35), war.randf_range(1.0, 2.2)), war.randf_range(0.5, 1.1), war.randi_range(8, 20), chips, war, gaps, L * 0.5)
+		BuildingWeathering.pocks(k, Vector2(war.randf_range(-L * 0.35, L * 0.35), war.randf_range(1.0, 2.2)), war.randf_range(0.5, 1.1), war.randi_range(8, 20), chips, war, marked, L * 0.5)
 	if variant == 0 and war.randf() < 0.07:
 		var r := war.randf_range(0.32, 0.45)
 		var room_x := L * 0.5 - r * 1.9 - 0.05
 		if room_x > 0.0:
-			BuildingWeathering.scar(k, Vector2(war.randf_range(-room_x, room_x), war.randf_range(1.25, 1.9)), r, surf, tone, raw, chips, war, gaps, L * 0.5)
+			var sx := war.randf_range(-room_x, room_x)
+			var sy := war.randf_range(1.25, 1.9)
+			if _ruined:
+				sy = minf(sy, RUIN_CUT - r * 1.85)
+			BuildingWeathering.scar(k, Vector2(sx, sy), r, surf, tone, raw, chips, war, marked, L * 0.5)
 	var at_window := war.randf()
 	var lamp_side := 0.0
 	var shot_out := false
@@ -1142,7 +1396,22 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 	# (a barn is bare boards inside: no paint, pictures or radiators)
 	var barn := material == "timber"
 	if not barn:
-		BuildingFurnishings.lining(room, L, 3.0, gaps, BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()])
+		var paint: Color = BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()]
+		if _ruined:
+			_ruin_lining(room, L, gaps, paint, BuildingMaterials.value(material, "finish", "") == "stone")
+			# (what fell on the floor along its foot, a stream of its own)
+			var fell := RandomNumberGenerator.new()
+			fell.seed = rng.seed ^ 0x3a5e7d
+			var doors: Array = []
+			for g: Rect2 in gaps:
+				if g.position.y < 0.1:
+					doors.append(Vector2(-g.end.x, -g.position.x))
+			BuildingWeathering.fallen_in(_kit(fell).at_point(Vector3(0, 0, -0.2), Vector3(0, PI, 0)), L, doors, paint, fell)
+			# (and what's fixed to it the fire scorched and its smoke blackened,
+			# the higher the more; nothing hangs on it any more)
+			room.soot = 0.88
+		else:
+			BuildingFurnishings.lining(room, L, 3.0, gaps, paint, "plaster")
 		match variant:
 			0:
 				# what stands against a wall with no window or door in it (a
@@ -1153,13 +1422,13 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 				if shop:
 					# (a shop's: its shelving, a cooler, a rack of fruit)
 					BuildingInteriors.shop_wall(room, L, home)
-				elif home.randf() >= 0.8 or not BuildingInteriors.against_wall(room, L, home):
+				elif (home.randf() >= 0.8 or not BuildingInteriors.against_wall(room, L, home)) and not _ruined:
 					BuildingFurnishings.wall_things(room, L)
 			1:
 				BuildingFurnishings.radiator(room, 0.0, 1.0)
-	elif variant == 0:
+	elif variant == 0 and not _ruined:
 		# (a barn's: the tools hung up over what's stood against it, from a
-		# stream of their own)
+		# stream of their own; a burned barn's burned or fell with its frame)
 		var tools := RandomNumberGenerator.new()
 		tools.seed = rng.seed ^ 0x6a2b07
 		BuildingFarm.wall_tools(room, L, tools)
@@ -1188,8 +1457,14 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 			opts["curtain"] = BuildingFurnishings.FABRICS[life.randi() % BuildingFurnishings.FABRICS.size()]
 			# (and a house still lived in keeps its glass; its lamps are out
 			# once it's a ruin, or hit; a barn has none)
-			var lived := life.randf() < 0.35 and not barn
+			var lived := life.randf() < 0.35 and not barn and not _ruined
 			shot_out = not lived and not barn
+			if _ruined:
+				# (a burned house's: its curtains burned, its glass gone with
+				# the heat, a few shards left in the putty)
+				opts["curtains"] = ""
+				opts["glazing"] = 0.0
+				opts["cracked"] = 0.3
 			if lived:
 				if not dark:
 					opts["lit"] = true
@@ -1204,13 +1479,23 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 				opts["shutter"] = "louvred" if rng.randf() < 0.5 else "boarded"
 				var open: Array = []
 				for i in 2:
-					open.append(rng.randf_range(0.0, 0.2) if rng.randf() < 0.85 else null)
+					if _ruined:
+						# (a burned house's hang wide, blistered and scorched
+						# nearly black, or have come off their hinges)
+						open.append(rng.randf_range(0.5, 1.45) if rng.randf() < 0.55 else null)
+					else:
+						open.append(rng.randf_range(0.0, 0.2) if rng.randf() < 0.85 else null)
 				opts["open"] = open
+				if _ruined:
+					opts["shutters"] = (opts["shutters"] as Color).lerp(Color(0.08, 0.072, 0.065), 0.62)
 			# (tape on the glass of a house still lived in; boards or sandbags
 			# where the war has been)
 			if at_window < 0.3 and lived:
 				opts["tape"] = true
+			# (a burned house's frames scorched, its reveals smoked)
+			k.soot = 0.85 if _ruined else 0.0
 			BuildingOpenings.window(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), opts)
+			k.soot = 0.0
 			var bagged := at_window >= 0.38 and at_window < 0.44
 			var boarded := not opts.has("shutters") and at_window >= 0.3 and at_window < 0.38
 			if boarded:
@@ -1218,12 +1503,15 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 			elif bagged:
 				BuildingWeathering.sill_bags(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), war)
 			# (no flowers under boards or sandbags)
-			if not opts.has("shutters") and life.randf() < 0.25 and not bagged and not boarded and not barn:
+			if not opts.has("shutters") and life.randf() < 0.25 and not bagged and not boarded and not barn and not _ruined:
 				BuildingFurnishings.window_box(k, 0.0, 1.0, 1.1, [Color(0.75, 0.12, 0.12), Color(0.85, 0.45, 0.6), Color(0.9, 0.75, 0.2), Color(0.55, 0.3, 0.7)][life.randi() % 4])
 		2:
 			var w := 1.9
-			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": material, "wall": wall, "frame": trim, "hood": rng.randf() < 0.3,
+			# (a ruin's hood burned and came down with its roof, its frame smoked)
+			k.soot = 0.85 if _ruined else 0.0
+			BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(w, 2.2), {"material": material, "wall": wall, "frame": trim, "hood": rng.randf() < 0.3 and not _ruined,
 				"hood_col": Res.vary(BuildingMaterials.color("roof_tile"), 0.1, rng)})
+			k.soot = 0.0
 			if L > 2.6 and life.randf() < 0.55:
 				lamp_side = 1.0 if life.randf() < 0.5 else -1.0
 				BuildingFurnishings.lantern(k, Vector3((w * 0.5 + 0.3) * lamp_side, 2.05, 0), Color(0.12, 0.12, 0.11), not dark)
@@ -1241,16 +1529,46 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 				pv.position = Vector3(sx * (w * 0.5 - 0.09), 0, DOOR_Z)
 				pv.rotation.y = 0.0 if door_shut else a
 				model.add_child(pv)
-				BuildingOpenings.leaf(BuildingKit.nodes(pv, rng), Vector2(0.88, 2.06), "ledged" if barn else "panelled", dc, -sx)
+				# (a burned house's doors scorched nearly black)
+				var lk := BuildingKit.nodes(pv, rng)
+				lk.soot = 0.7 if _ruined else 0.0
+				BuildingOpenings.leaf(lk, Vector2(0.88, 2.06), "ledged" if barn else "panelled", dc, -sx)
 				_door_leaves.append([pv, a])
+	if _ruined and not barn:
+		# an opening's reveals, where the flames poured out of it: charred
+		# black up under its head, smoked down its sides, ash on its sill
+		for g: Rect2 in gaps:
+			var h := g.size.y
+			k.block(Vector3(g.size.x, 0.006, 0.4), Vector3(g.get_center().x, g.end.y - 0.003, -0.2), "plaster", Color(0.06, 0.055, 0.05), Vector3.ZERO, false)
+			for sx: float in [-1.0, 1.0]:
+				var jx := g.get_center().x + sx * (g.size.x * 0.5 - 0.003)
+				k.block(Vector3(0.006, h * 0.55, 0.4), Vector3(jx, g.end.y - h * 0.275, -0.2), "plaster", Color(0.08, 0.072, 0.065), Vector3.ZERO, false)
+				k.block(Vector3(0.006, h * 0.45, 0.4), Vector3(jx, g.position.y + h * 0.225, -0.2), "plaster", Color(0.2, 0.18, 0.16), Vector3.ZERO, false)
+			if g.position.y > 0.1:
+				k.block(Vector3(g.size.x, 0.006, 0.4), Vector3(g.get_center().x, g.position.y + 0.003, -0.2), "plaster", Color(0.26, 0.245, 0.23), Vector3.ZERO, false)
+			# and outside, the smoke that poured out of its top licked up the
+			# face either side of it, black at its edge, thinning away
+			var lick := minf(0.4, L * 0.5 - g.end.x - 0.02)
+			var y0 := g.position.y + g.size.y * 0.45
+			if lick > 0.12 and RUIN_CUT - y0 > 0.2:
+				for sx: float in [-1.0, 1.0]:
+					var rx := g.end.x if sx > 0.0 else g.position.x - lick
+					BuildingWeathering.stain(k, Rect2(rx, y0, lick, RUIN_CUT - y0), surf, Callable(self, "_tone"), Color(0.09, 0.085, 0.08), func(u: float, v: float) -> float:
+						var near := 1.0 - u if sx > 0.0 else u
+						return pow(near, 1.3) * pow(v, 0.7) * 1.25, 4, 4, 6 if sx > 0.0 else 5)
+	if _ruined:
+		_ruin_crown(_kit(rng), L, material, wall, crown, null if barn else BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()], rng, gaps)
 	_wall_fixtures(k, rng, L, barn, ivied, lamp_side)
 	# a ruined or shelled house sheds debris at the foot of its walls, and a
 	# shot-out window its glass on the ground under it (a stream of its own,
 	# so nothing else about the wall changes)
 	var fall := RandomNumberGenerator.new()
 	fall.seed = rng.seed ^ 0x6b1d5e
-	if dark and not barn:
-		BuildingWeathering.spill(k, L, wall, fall)
+	if dark and (_ruined or not barn):
+		# (what the wall was built of: its own brick or stone, or the common
+		# brick under a house's render, and the render off its face; a
+		# burned barn's charred boards)
+		BuildingWeathering.spill(k, L, wall, fall, finish, Mats.COMMON_BRICK if finish == "render" else wall)
 	if shot_out and fall.randf() < 0.7:
 		BuildingWeathering.shards(k, 0.0, 1.3, fall)
 
@@ -1277,12 +1595,14 @@ func _wall_fixtures(k: BuildingKit, rng: RandomNumberGenerator, L: float, barn: 
 			BuildingFittings.tap(k, Vector3(lerpf(-room, room - (0.6 if hose != null else 0.1), at), 0.55, 0), hose)
 		elif pick < 0.23 and not barn and room > 0.5:
 			var cx := lerpf(-room + 0.4, room - 0.54, at)
-			if fix.randf() < 0.55:
+			# (a ruin's wall may no longer stand as high as a unit up on it, nor
+			# a dish's arm: its unit's on a pad at its foot, its dish gone)
+			if fix.randf() < 0.55 and not _ruined:
 				BuildingFittings.wall_unit(k, Vector3(cx, fix.randf_range(1.75, 2.05), 0))
 			else:
 				k.box(Vector3(0.95, 0.08, 0.52), Vector3(cx, 0.04, 0.3), "concrete", Color(0.55, 0.54, 0.5))
 				BuildingFittings.ac_unit(k, Vector3(cx, 0.08, 0.28))
-		elif pick < 0.29 and not barn:
+		elif pick < 0.29 and not barn and not _ruined:
 			BuildingFittings.wall_dish(k, Vector3(lerpf(-room + 0.4, room - 0.4, at), fix.randf_range(1.85, 2.1), 0),
 				Vector3(fix.randf_range(0.8, 1.0), fix.randf_range(-0.6, 0.6), 0))
 	elif variant == 2 and not barn:
@@ -1851,6 +2171,9 @@ const HOUSE_TRIMS := [Color(0.77, 0.76, 0.7), Color(0.32, 0.23, 0.16), Color(0.2
 func _bridge_model(rng: RandomNumberGenerator) -> void:
 	var W := size.x
 	var L := size.z
+	if variant >= BridgeModels.ARCH:
+		BridgeModels.build(BuildingKit.nodes(model, rng), variant, W, L, rng)
+		return
 	var conc := Color(0.6, 0.58, 0.54)
 	var dark := Color(0.42, 0.41, 0.39)
 	if variant == 1:
@@ -1902,6 +2225,87 @@ func _bridge_model(rng: RandomNumberGenerator) -> void:
 			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.55, sz * (L * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
 	_lamp(Vector3(W * 0.5 - 0.2, 0.95, L * 0.5 - 1.2))
 	_lamp(Vector3(-(W * 0.5 - 0.2), 0.95, -(L * 0.5 - 1.2)))
+
+
+## (view) A bridge that isn't whole: built as if it were, then cut. Brought
+## down, its middle (BridgeModels.GAP of its length either side of the
+## centre) is gone, and the spans that held it lie broken in the river, their
+## ends still on the stubs they fell from. Going up, it's out from the near
+## bank (-z) as far as the work has got. A member that runs the bridge's
+## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
+## railing) is cut where the gap is and what's left of it kept, each piece its
+## own, drawn in to fit; a short one is kept or not by where it stands.
+func _bridge_ruin(rng: RandomNumberGenerator) -> void:
+	var L := size.z
+	var W := size.x
+	var lo: float
+	var hi: float
+	if not built:
+		lo = -L * 0.5 + 2.0 + clampf(progress, 0.0, 1.0) * (L - 2.0)
+		hi = INF
+	else:
+		lo = -L * BridgeModels.GAP
+		hi = L * BridgeModels.GAP
+	for c in model.get_children():
+		var n3 := c as Node3D
+		if n3 == null:
+			continue
+		var mi := c as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			# (a lamp and its light: kept or not by where it stands)
+			if n3.position.z > lo and n3.position.z < hi:
+				model.remove_child(n3)
+				n3.queue_free()
+			continue
+		var bb: AABB = mi.transform * mi.mesh.get_aabb()
+		var z0 := bb.position.z
+		var z1 := bb.end.z
+		if z1 <= lo or z0 >= hi:
+			continue
+		if z1 - z0 < 3.0:
+			var zc := (z0 + z1) * 0.5
+			if zc > lo and zc < hi:
+				model.remove_child(mi)
+				mi.queue_free()
+			continue
+		# the long member: drawn in to what's left of it each side
+		var right: MeshInstance3D = null
+		if z1 > hi + 0.3:
+			right = mi.duplicate() as MeshInstance3D
+			model.add_child(right)
+			var k := (z1 - hi) / (z1 - z0)
+			right.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, hi - z0 * k)) * mi.transform
+			var tint: Variant = Mats.get_inst(mi, &"tint")
+			if tint != null:
+				Mats.set_inst(right, &"tint", tint)
+		if z0 < lo - 0.3:
+			var k := (lo - z0) / (z1 - z0)
+			mi.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, z0 * (1.0 - k))) * mi.transform
+		else:
+			model.remove_child(mi)
+			mi.queue_free()
+	if not built:
+		return
+	# the fallen spans: a slab broken off each stub, its end still up on the
+	# stub and the rest down in the river, and the wreckage between
+	var col := BridgeModels.color_of(variant)
+	var kind := "wood" if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else ("metal_dark" if variant in [BridgeModels.TRUSS, BridgeModels.BAILEY, BridgeModels.FOOT] else "concrete")
+	var thick := 0.25 if BridgeModels.is_foot(variant) else 0.5
+	var drop := 2.2
+	for sz in [-1.0, 1.0]:
+		var span := hi * rng.randf_range(0.75, 0.95)
+		var pitch: float = -atan2(drop, span) * sz
+		var roll := rng.randf_range(-0.12, 0.12)
+		_mk(Res.box(Vector3(W * rng.randf_range(0.8, 0.95), thick, span)), kind, Vector3(rng.randf_range(-0.3, 0.3), -drop * 0.5 - thick * 0.5, sz * (hi - span * 0.5 + 0.3)), Vector3(pitch, 0, roll), col.darkened(0.08))
+	for i in rng.randi_range(3, 5):
+		var at := Vector3(rng.randf_range(-0.4, 0.4) * W, -LEVEL_UNDER, rng.randf_range(-0.8, 0.8) * hi)
+		var e := Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.3, 0.7), rng.randf_range(0.6, 2.2))
+		_mk(Res.box(e), kind, at, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), col.darkened(rng.randf_range(0.05, 0.25)))
+
+
+## (a fallen bridge's wreckage) How far under the deck it lies: in the river
+## (whose surface is half a metre down), only its tops showing.
+const LEVEL_UNDER := 1.0
 
 
 ## A research post's precast: a weathered concrete's warm mid grey; how
@@ -2261,8 +2665,15 @@ func _swing_leaves(kicked: bool) -> void:
 
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
-static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0) -> Node3D:
+static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0, at := Transform3D.IDENTITY) -> Node3D:
+	if kind == "field_bridge":
+		# (what it is once it's across: a side's own kind of bridge, 24 m)
+		var fv := BridgeModels.BAILEY if side == 0 else BridgeModels.PONTOON
+		return preview_model("bridge", side, fv, Vector3(BridgeModels.HALF_WIDTH[fv] * 2.0, 1.0, 24.0))
 	var st := Structure.new()
+	# (where the caller will stand it: what's laid in the world's frame, a
+	# ruin's brick bond, lines up with the wall's photograph as it will there)
+	st.transform = at
 	st.eid = id
 	st.dark = dark
 	st.shop = shop
@@ -2320,6 +2731,66 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	var kind := v & 15
 	var conifer := kind == 2 or (kind == 0 and (id * 2654435761) % 100 < 34)
 	var shape := posmod(hash(id * 92821 + 5), TREE_SHAPES)
+	var template := _tree_shape(kind, conifer, snag, shape)
+	# its own turn about the trunk, up to a sixth bigger or smaller, and its
+	# crown a little wider one way than the other (so the same shape twice in
+	# a row doesn't show)
+	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
+	var size := 0.84 + 0.32 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
+	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
+	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
+	for part: Node3D in template.get_children():
+		var copy := _copy_part(part)
+		for meta in part.get_meta_list():
+			copy.set_meta(meta, part.get_meta(meta))
+		copy.transform = pose * part.transform
+		root.add_child(copy)
+
+
+## A copy of one of a tree shape's merged meshes. Not Node.duplicate: that
+## reads every one of the shader's per-object values back from the renderer,
+## and with the renderer on its own thread each read waits for it (a stall for
+## every tree streamed into view). A shape's meshes come from Bake.commit and
+## carry nothing but these, and per-object values only through Mats.set_inst.
+static func _copy_part(part: Node3D) -> Node3D:
+	var mi := part as MeshInstance3D
+	if mi == null or mi.get_script() != null or mi.get_child_count() > 0:
+		return part.duplicate() as Node3D
+	var copy := MeshInstance3D.new()
+	copy.name = mi.name
+	copy.mesh = mi.mesh
+	copy.skin = mi.skin
+	copy.material_override = mi.material_override
+	copy.material_overlay = mi.material_overlay
+	for i in mi.get_surface_override_material_count():
+		copy.set_surface_override_material(i, mi.get_surface_override_material(i))
+	copy.cast_shadow = mi.cast_shadow
+	copy.layers = mi.layers
+	copy.gi_mode = mi.gi_mode
+	copy.visible = mi.visible
+	copy.lod_bias = mi.lod_bias
+	copy.extra_cull_margin = mi.extra_cull_margin
+	copy.custom_aabb = mi.custom_aabb
+	copy.visibility_range_begin = mi.visibility_range_begin
+	copy.visibility_range_begin_margin = mi.visibility_range_begin_margin
+	copy.visibility_range_end = mi.visibility_range_end
+	copy.visibility_range_end_margin = mi.visibility_range_end_margin
+	copy.visibility_range_fade_mode = mi.visibility_range_fade_mode
+	copy.transparency = mi.transparency
+	copy.ignore_occlusion_culling = mi.ignore_occlusion_culling
+	var own: Dictionary = mi.get_meta(&"inst_own", {})
+	for param: StringName in own:
+		copy.set_instance_shader_parameter(param, own[param])
+	return copy
+
+
+const TREE_SHAPES := 24
+static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, out of the tree
+
+
+## One of the shapes the trees of a kind come in, made the first time it's
+## wanted: every tree of that shape is a copy of it, turned and sized.
+static func _tree_shape(kind: int, conifer: bool, snag: bool, shape: int) -> Node3D:
 	var key := "%d/%s/%s/%d" % [kind, conifer, snag, shape]
 	var template: Node3D = _tree_shapes.get(key)
 	if template == null:
@@ -2335,24 +2806,37 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 		_snag = false
 		bake.commit(template)
 		_tree_shapes[key] = template
-	# its own turn about the trunk, and a tenth bigger or smaller
-	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
-	var size := 0.9 + 0.2 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
-	var pose := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(size, size, size)), Vector3.ZERO)
-	for part: Node3D in template.get_children():
-		var copy := part.duplicate() as Node3D
-		for meta in part.get_meta_list():
-			copy.set_meta(meta, part.get_meta(meta))
-		copy.transform = pose * part.transform
-		root.add_child(copy)
+	return template
 
 
-const TREE_SHAPES := 24
-static var _tree_shapes := {}  # kind/conifer/snag/shape -> the shape's parts, out of the tree
+## The kinds of living tree a map plants (tree_model: a kind, and whether it
+## came out a conifer), each in TREE_SHAPES shapes.
+const TREE_KINDS: Array[Array] = [[0, false], [0, true], [1, false], [2, true]]
+static var _trees_warmed := 0
 
 
-## The battle is over: the shapes go with it (they were never in the tree).
+## The trees' shapes made ahead, for up to `budget_us` a call (and at least
+## one), while the menu is up: a battle's opening view has a few hundred trees
+## in some eighty of the shapes, each a couple of milliseconds to make the
+## first time, a sixth of a second of every loading screen. They're kept from
+## one battle to the next. True once they're all made.
+static func warm_tree_shapes(budget_us: int) -> bool:
+	var started := Time.get_ticks_usec()
+	var kept := Mats.keep_flat
+	Mats.keep_flat = true  # (as a view's trees are built: their triangles kept for the blocks they're merged into)
+	while _trees_warmed < TREE_KINDS.size() * TREE_SHAPES:
+		var kind: Array = TREE_KINDS[_trees_warmed / TREE_SHAPES]
+		_tree_shape(kind[0], kind[1], false, _trees_warmed % TREE_SHAPES)
+		_trees_warmed += 1
+		if Time.get_ticks_usec() - started >= budget_us:
+			break
+	Mats.keep_flat = kept
+	return _trees_warmed >= TREE_KINDS.size() * TREE_SHAPES
+
+
+## The shapes let go (they were never in the tree): the tests, and the game's end.
 static func clear_tree_shapes() -> void:
+	_trees_warmed = 0
 	for template: Node3D in _tree_shapes.values():
 		template.free()
 	_tree_shapes.clear()
@@ -2374,20 +2858,114 @@ static func _scan(path: String) -> Mesh:
 	if mesh == null:
 		mesh = load(path)
 		_scans[path] = mesh
+		# its lighter versions go with it into the blocks it's merged into
+		# (Mats.LOD_LADDER); a crown's leaf cards are thinned card by card there
+		# instead, as the import's simplified leaves are torn cards
+		if not path.ends_with("leaves.res"):
+			Mats.carry_lods(mesh, _bark_chains(mesh, path, -1), BARK_LOD_BIAS)
 	return mesh
+
+
+## A tree's bark is mostly inside its crown: its lighter versions may show
+## well before they would on a bare trunk (Mats.carry_lods' bias), and its
+## boughs, all of them inside the crown, go altogether once even the lightest
+## would be under a pixel.
+const BARK_LOD_BIAS := 0.2
+
+
+static func _bark_chains(mesh: Mesh, path: String, after: int) -> Dictionary:
+	var chains := {}
+	for si in mesh.get_surface_count():
+		var chain := Mats.engine_lods(mesh, si, after)
+		if path.ends_with("branches.res") and not chain.is_empty():
+			chain.append([float(chain[-1][0]) * 2.0, PackedInt32Array()])
+		chains[si] = chain
+	return chains
+
+
+## A scanned part at one of the lighter levels of detail its import baked.
+## Merged into blocks, a tree is drawn whole at every distance (no engine LOD
+## picks for it), so the parts the leaves hide (a fir's trunk and boughs, a
+## field tree's trunk) are planted at their first reduced level: half the
+## corners, the same outline under the crown.
+static func _scan_lod(path: String, lod: int) -> Mesh:
+	var key := "%s#%d" % [path, lod]
+	var mesh: Mesh = _scans.get(key)
+	if mesh != null:
+		return mesh
+	var full := _scan(path)
+	var reduced := ArrayMesh.new()
+	for si in full.get_surface_count():
+		var arrays := full.surface_get_arrays(si)
+		var surface: Dictionary = RenderingServer.mesh_get_surface(full.get_rid(), si)
+		var lods: Array = surface.get("lods", [])
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if lod < lods.size() and not indices.is_empty():
+			var data: PackedByteArray = lods[lod]["index_data"]
+			var wide: bool = (surface["index_data"] as PackedByteArray).size() >= indices.size() * 4
+			var picked := PackedInt32Array()
+			picked.resize(data.size() / (4 if wide else 2))
+			for i in picked.size():
+				picked[i] = data.decode_u32(i * 4) if wide else data.decode_u16(i * 2)
+			arrays[Mesh.ARRAY_INDEX] = picked
+		reduced.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# (the lighter versions after this one: the same vertices)
+	Mats.carry_lods(reduced, _bark_chains(full, path, lod), BARK_LOD_BIAS)
+	_scans[key] = reduced
+	return reduced
+
+
+## The greens a field tree's leaves come in (the photographed leaf, tinted):
+## the yellow green of a young or sunlit crown, a deep summer green, an
+## olive, a blue-grey green, and one already turning. A row of trees in a real
+## field is never one colour.
+const LEAF_PALETTE: Array[Color] = [Color(0.18, 0.26, 0.12), Color(0.22, 0.29, 0.1), Color(0.14, 0.22, 0.11),
+	Color(0.2, 0.24, 0.11), Color(0.15, 0.23, 0.15), Color(0.25, 0.26, 0.1), Color(0.17, 0.28, 0.1)]
 
 
 ## Scanned branches break up the repeated forks in mature woodland trees.
 ## Orchard trees keep their compact, deliberately pruned crowns.
 static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool) -> void:
 	if not small:
-		var scale := rng.randf_range(1.4, 2.1)
-		var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale * rng.randf_range(0.85, 1.15), scale, scale))
-		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.06, rng)
-		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-trunk.res"), pose, color)
-		_bark_part(bake, _scan("res://assets/foliage/woodland/tree_small_02-0-branches.res"), pose, color)
-		if not _snag:
-			bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(Color(0.18, 0.26, 0.12), 0.05, rng))
+		# One scanned tree grown into many: no two trees in a field grow alike.
+		# Some shoot up tall and narrow where they were crowded as saplings,
+		# some spread low and broad in the open, most lean a little towards the
+		# light, and a third forked at the foot into two stems (a coppiced or
+		# storm-split tree), each crown of its own.
+		var scale := rng.randf_range(1.35, 2.15)
+		var habit := rng.randf()
+		var tall := 1.0
+		var broad := 1.0
+		if habit < 0.3:
+			tall = rng.randf_range(1.1, 1.25)
+			broad = rng.randf_range(0.78, 0.9)
+		elif habit < 0.6:
+			tall = rng.randf_range(0.78, 0.9)
+			broad = rng.randf_range(1.12, 1.3)
+		var yaw := rng.randf() * TAU
+		var lean := rng.randf_range(0.0, 0.09)
+		var leaf := Res.vary(LEAF_PALETTE[rng.randi() % LEAF_PALETTE.size()], 0.04, rng)
+		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
+		var stems: Array[Transform3D] = []
+		var lean_axis := Vector3(cos(yaw), 0, sin(yaw))
+		stems.append(Transform3D(Basis(lean_axis, lean) * Basis(Vector3.UP, yaw).scaled(Vector3(scale * broad * rng.randf_range(0.88, 1.12), scale * tall, scale * broad)), Vector3.ZERO))
+		if rng.randf() < 0.28:
+			# the second stem, smaller, leaning away from the first
+			var side := yaw + rng.randf_range(2.4, 3.9)
+			var away := Vector3(cos(side), 0, sin(side))
+			var s2 := scale * rng.randf_range(0.62, 0.8)
+			var axis := away.cross(Vector3.UP)
+			stems.append(Transform3D(Basis(axis, -rng.randf_range(0.1, 0.2)) * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2 * broad, s2 * tall, s2 * broad)),
+				away * rng.randf_range(0.35, 0.6)))
+		for i in stems.size():
+			var pose := stems[i]
+			_bark_part(bake, _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
+			# (the second stem's limbs, half hidden in the first one's crown, at
+			# their lighter level of detail)
+			var limbs := "res://assets/foliage/woodland/tree_small_02-0-branches.res"
+			_bark_part(bake, _scan(limbs) if i == 0 else _scan_lod(limbs, 0), pose, color)
+			if not _snag:
+				bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(leaf, 0.02, rng))
 		return
 	var k := 0.62 if small else 1.0
 	var bark := Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
@@ -2432,7 +3010,7 @@ static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
 	var scale := height / (14.06 if variant == 0 else 14.52)
 	var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale, scale, scale))
 	var path := "res://assets/foliage/woodland/fir_tree_01-%d-" % variant
-	_bark_part(bake, _scan(path + "trunk.res"), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
+	_bark_part(bake, _scan_lod(path + "trunk.res", 0), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
 		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
 
@@ -3137,6 +3715,9 @@ func _destroyed(quiet := false) -> void:
 				gunner.release_mount()
 		"ammo_cache":
 			_cook_off()
+		"bridge":
+			_bridge_down()
+			return
 	if skind == "tree":
 		# blown over, away from the blast
 		var away := Defs.flat(position - hit_from) if hit_from != Vector3.INF else Vector3.ZERO
@@ -3149,9 +3730,15 @@ func _destroyed(quiet := false) -> void:
 		house_dark()  # a wall down or the roof gone: the rest of the house goes dark
 	if not quiet:
 		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
-	if not quiet and size.x > 3.0 and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 0.5, 0), 0.6])
-		var rub := Vector3(size.x * 0.8, 0, 1.6 if size.z < 2.0 else size.z * 0.6)
+	# (a house's walls are built in lengths of under 3 m, each one a wall that
+	# comes down in its own heap; anything else that small isn't worth one)
+	if not quiet and (size.x > 3.0 or (skind == "house_wall" and size.x > 1.5)) and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
+		if skind != "medic_tent":
+			# (masonry doesn't go up in a flash when it falls: it comes down in
+			# a cloud of its own dust)
+			# (a house wall's size.y names its colours: it's a storey high)
+			_collapse_dust(Vector3(size.x, 3.0 if skind == "house_wall" else _vis_height(), size.z) * 0.5)
+		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
 	if team >= 0 and is_player_building():
 		world.send_msg(team, "alert", "%s destroyed at %s." % [display_name(), Defs.grid_ref(position)], position)
@@ -3164,11 +3751,28 @@ func _destroyed(quiet := false) -> void:
 ## roof that carries it, rather than leave them standing on air.
 func _bring_down_floors(rammed := false) -> void:
 	for st: Structure in world.structures_near(position, 16.0):
-		if st.gone or st.skind != "roof" or (not rammed and st.size.y <= BuildingStoreys.GROUND + 0.5):
+		if st.gone or st.skind != "roof":
 			continue
 		var half := Vector2(st.size.x * 0.5 + 0.3, st.size.z * 0.5 + 0.3)
-		if Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
+		if not Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
+			continue
+		if rammed or st.size.y > BuildingStoreys.GROUND + 0.5 or st._walls_gone(half):
 			st.call_deferred("_fall_in", rammed)
+
+
+## (server, a single storey's roof) Another of the walls under it is down:
+## with a third of them gone it has too little left to stand on, and falls in.
+var _walls_lost := 0
+var _walls_had := 0
+
+
+func _walls_gone(half: Vector2) -> bool:
+	if _walls_had == 0:
+		for w: Structure in world.structures_near(position, maxf(size.x, size.z)):
+			if w.skind == "house_wall" and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
+				_walls_had += 1
+	_walls_lost += 1
+	return _walls_lost >= maxi(3, ceili(_walls_had * 0.34))
 
 
 ## A roof (and the storey under it) falling in: the debris, and it's gone.
@@ -3179,9 +3783,17 @@ func _fall_in(rammed := false) -> void:
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, size.y * 0.5, 0), _main_color(), 18])
 	if rammed:
 		world.fx_event([Fx.SOUND, "thud", position])
-	else:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.0, 0), 0.8])
+	# the floors and the roof crash down inside the walls, and the dust of it
+	# all boils up out of the shell
+	_collapse_dust(Vector3(size.x * 0.5, size.y * 0.5, size.z * 0.5))
 	world.despawn(self)
+
+
+## The dust of it coming down (Fx.COLLAPSE), from the middle of the box
+## `half` (half extents) it filled.
+func _collapse_dust(half: Vector3) -> void:
+	world.stat("collapse_dust")
+	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y, 0), half, yaw, _main_color()])
 
 
 ## The storeys under the roof of a house that has them (its eaves above the
@@ -3214,6 +3826,8 @@ func add_work(amount: float) -> bool:
 		return false
 	if not built:
 		var t: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 10.0
+		if skind == "bridge":
+			t = Defs.BUILDINGS.field_bridge.time
 		if skind == "trench":
 			t *= maxf(0.25, size.x / 6.0)
 			if world.terrain.base[world.terrain.idx_of(position)] == TerrainMap.ROAD:
@@ -3224,16 +3838,28 @@ func add_work(amount: float) -> bool:
 		if progress >= 1.0:
 			_complete()
 		_trench_changed(old_depth)
+		if skind == "bridge":
+			_bridge_check()
 		return true
 	if burn > 0.0:
 		fuel -= amount * 4.0  # engineers beat the flames out before they patch anything up
 	if hp < max_hp:
 		var t2: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 20.0
+		if skind == "bridge":
+			t2 = BridgeModels.repair_time(variant, size.z) / 0.8
 		hp = minf(max_hp, hp + amount * max_hp / (t2 * 0.8))
 		net_dirty = true
 		_trench_changed(old_depth)
+		if skind == "bridge":
+			if wrecked and hp >= max_hp:
+				_bridge_up()
+			return true
+		if skind == "fob" and wrecked and raze > 0.0:
+			# (the rubble is cleared back as fast as the walls go up again)
+			raze = maxf(0.0, raze - amount * 2.0 / (t2 * 0.8))
 		if wrecked and hp >= max_hp * 0.5:
 			wrecked = false
+			raze = 0.0
 			world.send_msg(team, "info", "FOB %s is back in action." % sname, position)
 			world.rules.on_fob_changed(team)
 		return true
@@ -3241,6 +3867,8 @@ func add_work(amount: float) -> bool:
 
 
 func needs_work() -> bool:
+	if skind == "bridge":
+		return not built or wrecked  # (a standing bridge carries on, scarred; a fallen one is a job)
 	return not built or hp < max_hp - 1.0
 
 
@@ -3255,19 +3883,329 @@ func _complete() -> void:
 	_make_body()
 	world.push_props(self, {"built": true, "progress": 1.0})
 	world.rules.on_built(self)
+	if skind == "bridge":
+		_bridge_check()
 	if world.has_view:
 		_update_visual()
 
 
+
+# --- bridges: brought down, mended, thrown across -------------------------------------
+#
+# A bridge that takes enough shells or bombs drops its middle spans into the
+# river: a stub is left out from each bank, and the crossing is gone until
+# engineers mend it, working from the banks (any side's engineers: a bridge
+# is nobody's). A side's engineers can also throw a field bridge across a
+# river (Defs "field_bridge"), launched from one bank until it reaches the
+# other. What a man or a vehicle can cross is the deck on the water map
+# (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
+# state comes to it (_sync_deck).
+
+## Less than this in one hit (a rifle round, a grenade) only chips the stone.
+const BRIDGE_SCRATCH := 25.0
+## The bridge's stage as its deck and model show it: 0 standing, 1 down (its
+## middle in the river), 2 not across yet; -1 before it's spawned.
+var _bridge_stage := -1
+## The stage the water map's deck shows (_sync_deck).
+var _deck_stage := 0
+## (view) What the model shows (_bridge_look), so it's built again only when
+## that changes: down, mended, or a tenth further across.
+var _bridge_shown := -1
+
+
+func _bridge_look() -> int:
+	return _stage_of_bridge() * 100 + (10 if built else clampi(int(progress * 10.0), 0, 9))
+
+
+func _stage_of_bridge() -> int:
+	if variant == BridgeModels.QUAY:
+		return 0
+	return 2 if not built else (1 if wrecked else 0)
+
+
+## The deck on the water map made to match the bridge (on every peer). With
+## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
+## water, which paints every one of the map's own bridges as standing.
+func _sync_deck(force := false) -> void:
+	if skind != "bridge" or variant == BridgeModels.QUAY or world == null or world.water == null:
+		return
+	var want := _stage_of_bridge()
+	if want == _deck_stage and not force:
+		return
+	var w: WaterMap = world.water
+	if w.deck.is_empty():
+		return  # (a peer still to lay out its water: it comes back here when it has)
+	_deck_stage = want
+	var half := Vector2(size.x * 0.5, size.z * 0.5)
+	if want == 2:
+		w.set_deck(position, half, yaw, false)
+	else:
+		w.set_deck(position, half, yaw, true)
+		if want == 1:
+			w.set_deck(position, Vector2(half.x, size.z * BridgeModels.GAP), yaw, false)
+	if OS.has_environment("FL_DEBUG_BRIDGE"):
+		print("BRIDGE %s eid=%d stage=%d deck=%s t=%.1f" % ["host" if srv else "client", eid, want, deck_line(), world.time])
+
+
+## (diagnostics, tests) The deck along the bridge's middle line, a metre at a
+## time from its -z end: "#" where the water map has a deck, "." where not.
+func deck_line() -> String:
+	var out := ""
+	var b := Basis(Vector3.UP, yaw)
+	for i in int(size.z):
+		out += "#" if world.water.on_deck(position + b * Vector3(0, 0, i + 0.5 - size.z * 0.5)) else "."
+	return out
+
+
+## (every peer) Whatever about the bridge has changed since it was last looked
+## at: its parts (what's solid, what's cover), its deck, its model.
+func _bridge_check() -> void:
+	if _bridge_stage < 0:
+		return
+	var stage := _stage_of_bridge()
+	if stage != _bridge_stage:
+		_bridge_stage = stage
+		if world.nav:
+			world.nav.remove_structure(self)
+		_define_parts()
+		if world.nav:
+			world.nav.add_structure(self)
+		if body:
+			remove_child(body)
+			body.queue_free()
+			body = null
+		if built and (srv or (world.has_view and view_active)):
+			_make_body()
+		_sync_deck()
+		world.terrain.structure_changed(self, true)
+		_compute_cover_pts()
+		if srv and stage != 0:
+			_reroute()
+	if world.has_view and model != null and _bridge_look() != _bridge_shown:
+		_rebuild_model()
+
+
+## (server) Brought down: the middle spans drop into the river, and whatever
+## was on them goes in too.
+func _bridge_down() -> void:
+	wrecked = true
+	charge = 0.0
+	armed = false
+	net_dirty = true
+	hp = 0.0
+	world.stat("bridge_down")
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	var col := BridgeModels.color_of(variant)
+	for k in [-0.6, 0.0, 0.6]:
+		world.fx_event([Fx.DEBRIS, position + b * Vector3(0, 0.6, k * gap), col, 14])
+	world.fx_event([Fx.COLLAPSE, position, Vector3(size.x * 0.5, 1.5, gap), yaw, col])
+	# who was on the spans that fell: the men go into the water with them (and
+	# swim for the bank: Soldier._alive), a vehicle goes to the bottom
+	var inv := b.inverse()
+	var fell := func(p: Vector3) -> bool:
+		var l := inv * (p - position)
+		return absf(l.x) < size.x * 0.5 + 0.3 and absf(l.z) < gap + 0.5
+	for s: Soldier in world.soldiers_near(position, gap + size.x):
+		if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.DOWNED:
+			if fell.call(s.position):
+				s.take_damage(world.rng.randf_range(25.0, 60.0), null, Vector3.DOWN, "explosion")
+	for v: Vehicle in world.vehicles_near(position, gap + size.x):
+		if not v.gone and not v.is_air() and not v.is_boat() and fell.call(v.position):
+			v.into_river()
+	world.send_msg(-1, "alert", "The %s at %s is down." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+	_bridge_check()
+
+
+## (server) Engineers blowing the bridge: how far their charges are laid (0 to
+## 1), whose they are, and the seconds left on the fuse once they're all set
+## (-1: not lit).
+var charge := 0.0
+var charge_team := -1
+var fuse_t := -1.0
+## The charges are all set but held, wired to fire when the enemy comes (a
+## reserved demolition: fire_charges).
+var armed := false
+## The fuse: long enough for the men who lit it to get off the spans.
+const FUSE := 10.0
+## Held charges fired from the bank: no one's out there to get clear.
+const FIRE_DELAY := 2.0
+## (client) The bridge is rigged by our side: only the side that rigged it is
+## told (write_state).
+var _armed_seen := false
+
+
+## Is this bridge rigged to blow by side `t`, waiting for the word?
+func armed_for(t: int) -> bool:
+	if srv:
+		return armed and charge_team == t and fuse_t < 0.0
+	return _armed_seen and t == world.local_team
+
+
+## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
+func can_demolish() -> bool:
+	return skind == "bridge" and built and not wrecked and not gone and variant != BridgeModels.QUAY
+
+
+## (server) An engineer's work laying charges on the bridge. Another side's
+## half-laid charges are pulled off first (they're found, and cut away).
+## When they're all set the fuse is lit, unless they're to be held for the
+## enemy (`hold`): then they're armed, to fire on the word (fire_charges).
+## True while there's more to lay.
+func add_charge(amount: float, by_team: int, hold := false) -> bool:
+	if not can_demolish() or fuse_t >= 0.0 or (armed and charge_team == by_team):
+		return false
+	if by_team != charge_team:
+		charge = 0.0
+		armed = false
+		charge_team = by_team
+	charge = minf(1.0, charge + amount / BridgeModels.charge_time(variant))
+	if charge < 1.0:
+		return true
+	if hold:
+		armed = true
+		world.stat("bridge_rigged")
+		world.send_msg(by_team, "info", "The %s at %s is rigged to blow." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+		return false
+	fuse_t = FUSE
+	world.stat("bridge_charged")
+	world.send_msg(by_team, "info", "Charges set on the %s at %s. Firing in %d seconds." % [display_name().to_lower(), Defs.grid_ref(position), int(FUSE)], position)
+	return false
+
+
+## (server) The held charges fired: the bridge goes in a moment.
+func fire_charges(by_team: int) -> bool:
+	if not armed or charge_team != by_team or fuse_t >= 0.0 or not can_demolish():
+		return false
+	armed = false
+	fuse_t = FIRE_DELAY
+	world.stat("bridge_fired")
+	return true
+
+
+## (server) The fuse burning down, and the charges going off.
+func _fuse_tick(dt: float) -> void:
+	if fuse_t < 0.0:
+		return
+	if not can_demolish():
+		fuse_t = -1.0  # (brought down some other way first)
+		charge = 0.0
+		armed = false
+		return
+	fuse_t -= dt
+	if fuse_t > 0.0:
+		return
+	fuse_t = -1.0
+	charge = 0.0
+	world.stat("bridge_demolished")
+	_bridge_down()
+	# the charges on the piers under the middle spans: their blast and their
+	# splinters, for whoever was still out there
+	var b := Basis(Vector3.UP, yaw)
+	var gap := size.z * BridgeModels.GAP
+	for k in [-0.5, 0.5]:
+		world.combat.explode(position + b * Vector3(0, 0.3, k * gap), {"dmg": 140.0, "radius": 5.0, "size": 1.6, "team": -1})
+
+
+## Where an engineer lays his charges: on the deck over the middle spans, on
+## the side he comes from.
+func charge_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	var gap := size.z * BridgeModels.GAP
+	return position + b * Vector3(rng.randf_range(-0.3, 0.3) * size.x, 0, end * rng.randf_range(0.3, 0.8) * gap)
+
+
+## Where the men who set the charges wait for them to go: up the road from the
+## end they came from, well clear of the spans.
+func charge_cover(from: Vector3) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var end := 1.0 if (b * Vector3(0, 0, 1)).dot(from - position) > 0.0 else -1.0
+	return world.nav.nearest_walkable(position + b * Vector3(0, 0, end * (size.z * 0.5 + 14.0)))
+
+
+## (server) The bridge is shut (a span down, or not up yet): everyone whose
+## route on still runs over its middle plans another now, the way a driver
+## told the bridge is out turns off for the next one, rather than driving on
+## to the brink and sitting there till he finds out for himself. (Their
+## watchdogs would get them there in the end, a few seconds stuck later.)
+func _reroute() -> void:
+	var inv := Basis(Vector3.UP, yaw).inverse()
+	var hx := size.x * 0.5 + 1.0
+	var hz := size.z * BridgeModels.GAP + 1.0
+	var over := func(pts: PackedVector3Array, from: int) -> bool:
+		for i in range(maxi(from - 1, 0), pts.size() - 1):
+			var a := inv * (pts[i] - position)
+			var d := inv * (pts[i + 1] - position) - a
+			# (the leg against the gap's box, in the bridge's own frame)
+			var t0 := 0.0
+			var t1 := 1.0
+			for ax in [0, 2]:
+				var lo: float = -hx if ax == 0 else -hz
+				var hi: float = -lo
+				var o: float = a[ax]
+				var dd: float = d[ax]
+				if absf(dd) < 0.0001:
+					if o < lo or o > hi:
+						t0 = 2.0
+					continue
+				var u := (lo - o) / dd
+				var v := (hi - o) / dd
+				t0 = maxf(t0, minf(u, v))
+				t1 = minf(t1, maxf(u, v))
+			if t0 <= t1:
+				return true
+		return false
+	for s: Soldier in world.soldiers:
+		if s.life != Soldier.Life.ALIVE or s.path_i >= s.path.size() or not over.call(s.path, s.path_i):
+			continue
+		world.stat("bridge_reroute")
+		var g := s.path[s.path.size() - 1]
+		s.path = PackedVector3Array()
+		s.go_to(g, s.goal_kind, s.move_mode)
+	for v: Vehicle in world.vehicles:
+		if v.gone or v.is_air() or v.is_boat() or v.path_i >= v.path.size() or not over.call(v.path, v.path_i):
+			continue
+		world.stat("bridge_reroute")
+		v.reroute()
+
+
+## (server) Mended: the spans are back across.
+func _bridge_up() -> void:
+	wrecked = false
+	hp = max_hp
+	net_dirty = true
+	world.stat("bridge_repaired")
+	world.send_msg(-1, "info", "The %s at %s is open again." % [display_name().to_lower(), Defs.grid_ref(position)], position)
+	_bridge_check()
+
+
+## Where an engineer works on a bridge: on the bank at the end nearest him,
+## beside the deck (a fallen span is mended, and a new one launched, from the
+## bank).
+func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var along := b * Vector3(0, 0, 1)
+	var end := 1.0 if along.dot(from - position) > 0.0 else -1.0
+	if not built:
+		end = -1.0  # (a new bridge goes out from the bank it's launched from)
+	var p := position + b * Vector3(rng.randf_range(-0.5, 0.5) * size.x, 0, end * (size.z * 0.5 + 1.5))
+	return world.nav.nearest_walkable(p)
+
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
+	if skind == "bridge":
+		_fuse_tick(dt)
+		return
 	if (team < 0 and skind != "town") or not built:
 		return
 	_tick_t -= dt
 	match skind:
 		"fob":
 			_fob_tick()
+		"depot":
+			_hq_tick()
 		"town":
 			_town_tick(dt)
 		"barracks", "factory", "research", "helipad", "dock":
@@ -3320,6 +4258,79 @@ func _fob_tick() -> void:
 		for s in world.soldiers_near(position, Defs.FOB_RADIUS + 2.0):
 			if s.team == team and s.life == Soldier.Life.ALIVE:
 				s.resupply(0.5)
+
+
+## A side's headquarters. It can't be knocked down (it's the whole army's
+## rear: signals, stores, the staff), but it can be overrun: enemy men in its
+## yard while none of ours are left there take it, slowly (Defs.HQ_PACE, a
+## last stand's pace and slower still), and a side whose HQ falls has lost
+## the battle, however many FOBs it still holds. Any man of ours in the yard
+## holds it; the clock runs back while they're there.
+func _hq_tick() -> void:
+	if _tick_t > 0.0:
+		return
+	_tick_t = 0.5
+	if world.mission != null or world.winner >= 0:
+		return
+	var counts := [0, 0]
+	for s in world.soldiers_near(position, Defs.HQ_RADIUS):
+		if s.life == Soldier.Life.ALIVE and s.team >= 0 and s.team <= 1 and not s.is_bearer():
+			counts[s.team] += 1
+	var enemy := 1 - team
+	var old := cap_prog
+	if counts[enemy] > 0 and counts[team] == 0:
+		if cap_team != enemy:
+			cap_team = enemy
+			cap_prog = 0.0
+			world.stat("hq_capture_started")
+			world.send_msg(team, "alert", "LAST STAND: the enemy is in our HQ! Lose it and we lose the battle.", position)
+			world.send_msg(enemy, "info", "We're taking the enemy HQ: hold the yard and the battle is ours.", position)
+			world.fx_event([Fx.SUPPORT, position, 20.0])
+		cap_prog += (2.0 + minf(counts[enemy], 6)) * Defs.HQ_PACE
+		if cap_prog >= 100.0:
+			cap_prog = 100.0
+			net_dirty = true
+			world.rules.capture_hq(self, enemy)
+			return
+	elif counts[team] > 0:
+		cap_prog = maxf(0.0, cap_prog - 8.0)
+	else:
+		cap_prog = maxf(0.0, cap_prog - 3.0)
+	if cap_prog <= 0.0:
+		cap_team = -1
+	if cap_prog != old:
+		net_dirty = true
+
+
+## (server) A wrecked FOB shelled on: what's left of it is being flattened.
+## Enough of that and there's nothing left to repair or to take: it's gone,
+## so armour alone can finish a base off once it's been knocked out (men on
+## the ground can still take it instead, as long as it stands).
+func _raze_hit(amount: float, src) -> void:
+	if not built or team < 0:
+		return
+	if world.battle:
+		world.battle.structure_hit(self, src)
+	var was := raze
+	raze = minf(1.0, raze + amount / Defs.FOB_RAZE_HP)
+	net_dirty = true
+	if was <= 0.0 or world.time > _alert_t:
+		_alert_t = world.time + 25.0
+		world.send_msg(team, "alert", "The ruins of FOB %s are being razed at %s! Repair it before nothing is left." % [sname, Defs.grid_ref(position)], position)
+	if raze >= 1.0:
+		_razed()
+
+
+## (server) Razed: the ruin comes down in a heap of rubble, its dump with it,
+## and the FOB is no more - its side has lost it as surely as if it were taken.
+func _razed() -> void:
+	var old := team
+	world.stat("fob_razed")
+	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 18])
+	_collapse_dust(Vector3(size.x, _vis_height(), size.z) * 0.5)
+	world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, 0.0, size.z * 0.6)})
+	world.despawn(self)
+	world.rules.fob_razed(self, old)
 
 
 ## A town or village. Whoever has men on its ground while the other side has
@@ -3647,7 +4658,9 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(cap_team)
 	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
-	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0))
+	# (64: rigged to blow by the side this goes to, and only that side)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
 	b.put_u8(0 if private else int(clampf(queue_frac, 0.0, 1.0) * 255.0))
@@ -3683,6 +4696,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	wrecked = (f & 2) != 0
 	prod_status = "cap" if (f & 4) != 0 else ""
 	manned = (f & 32) != 0
+	_armed_seen = (f & 64) != 0
 	if door_shut and (f & 8) == 0:
 		open_door(null, (f & 16) != 0)
 	if t != team:
@@ -3695,6 +4709,8 @@ func read_state(b: StreamPeerBuffer) -> void:
 	_trench_changed(old_depth)
 	if built != was_built and world.terrain:
 		world.terrain.structure_changed(self, true)
+	if skind == "bridge":
+		_bridge_check()
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -3748,7 +4764,9 @@ var _damage_fx: Node3D
 var _dmg_state := 0
 
 
-## Damaged buildings smoke; badly damaged or wrecked ones burn.
+## Damaged buildings smoke, badly damaged or wrecked ones thickly. (Flames
+## are the fire's own: one that's actually alight burns through Fires, and
+## shows it in _burn_view.)
 func _damage_view() -> void:
 	var f := hp / maxf(1.0, max_hp)
 	var st := 0 if f > 0.55 else (1 if f > 0.3 else 2)
@@ -3762,7 +4780,7 @@ func _damage_view() -> void:
 		_damage_fx.position = Vector3(foot.x * 0.3, minf(_vis_height() * 0.8, 4.5), -foot.y * 0.2)
 		add_child(_damage_fx)
 	if _damage_fx:
-		world.fx.vfx.set_burning(_damage_fx, [0.0, 0.0, 0.7][st], [0.0, 0.45, 1.0][st])
+		world.fx.vfx.set_burning(_damage_fx, 0.0, [0.0, 0.45, 1.0][st])
 
 
 # --- fire --------------------------------------------------------------------------
@@ -3853,6 +4871,1565 @@ func house_dark() -> void:
 		world.stat("house_dark")
 
 
+## A ruin's wall: its body, as drawn, stands whole to RUIN_CUT, and its broken
+## crown (_ruin_crown) stands on that, here and there to the old top
+## (RUIN_TOP), nowhere lower than RUIN_LOW (over all that hangs or stands on
+## it, inside and out: a cupboard, a clock, the lamp by a door) nor than the
+## head over an opening. (Its cover stays the whole wall's: all of that is
+## above a standing man's eyes.) Between the two its render and its plaster
+## may have come away.
+const RUIN_CUT := 2.0
+const RUIN_LOW := 2.25
+const RUIN_TOP := 3.0
+## (and the room's plaster stands a little over its body, as high as it can
+## and still be under the room's leaf of the crown everywhere: the shader
+## takes it back off the brick in flakes below the break)
+const RUIN_LINED := 2.2
+## A wall of a ruined house (one whose floor is a ruin's, its lamps long out):
+## found when its model is built, from the floor it stands on (or, with no
+## world, a dark wall).
+var _ruined := false
+## The parts of a ruin's wall that stood above RUIN_CUT, [x0, x1, colour as
+## drawn]: its crown is each one's own masonry in its own colour, so the wall
+## carries on up from its body with no seam.
+var _crown_parts: Array = []
+
+
+func _ruin_wall() -> bool:
+	if skind != "house_wall" or not dark:
+		return false
+	if world == null:
+		return true
+	for st in world.structures_near(position, 8.0, true):
+		if (st as Structure)._covers(position, 0.45):
+			return st.variant == 1
+	return false
+
+
+## Where the brick wall's photograph (Mats "brick", and the brick the plaster
+## shows under it) lays its joints in the world: its bed joints every
+## fourteenth of a metre, their middles BRICK_BED up, and in each of its
+## fourteen courses from there up the perpends, as fractions of a metre along
+## it (read off the photograph). A ruin's broken courses end on them.
+const BRICK_BED := 0.012
+const BRICK_PERPENDS := [[0.0848, 0.2784, 0.4749, 0.6797, 0.8837], [0.1937, 0.3923, 0.5871, 0.7827, 0.9925],
+	[0.0923, 0.2864, 0.4867, 0.6933, 0.8877], [0.1905, 0.3802, 0.596, 0.7962, 0.998], [0.0678, 0.2624, 0.4676, 0.6671, 0.8614],
+	[0.1821, 0.3862, 0.5796, 0.7829, 0.9869], [0.0728, 0.278, 0.4714, 0.6848, 0.8871], [0.1512, 0.3579, 0.5531, 0.7535, 0.9573],
+	[0.0578, 0.2588, 0.4668, 0.6684, 0.8575], [0.1515, 0.3603, 0.5571, 0.7607, 0.9558], [0.0691, 0.2644, 0.4666, 0.6624, 0.868],
+	[0.1821, 0.3876, 0.5805, 0.7718, 0.97], [0.0729, 0.2592, 0.4594, 0.676, 0.8749], [0.1954, 0.3948, 0.5816, 0.7784, 0.9786]]
+
+
+## The heights a ruin's wall can break off at, from RUIN_CUT up to its old
+## top (local, its foot `foot` up in the world): its bed joints, where the
+## surface lays them in the world (brick at BRICK_BED and every fourteenth of
+## a metre; coursed stone in courses of 0.34, 0.22 and 0.3 m in turn), so a
+## course breaks off whole along its joint, as masonry does; boards at their
+## laps (BuildingWalls.boards).
+static func _ruin_courses(finish: String, foot: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([RUIN_CUT])
+	var lo := RUIN_CUT + 0.03
+	var hi := RUIN_TOP - 0.03
+	match finish:
+		"stone":
+			var n := floori((foot + lo) / 0.86)
+			while float(n) * 0.86 - foot <= hi:
+				for o: float in [0.0, 0.34, 0.56]:
+					var y := float(n) * 0.86 + o - foot
+					if y >= lo and y <= hi:
+						out.append(y)
+				n += 1
+		"boards":
+			var y := 0.34 + ceilf((lo - 0.34) / 0.24) * 0.24
+			while y <= hi:
+				out.append(y)
+				y += 0.24
+		_:
+			var n := ceili((foot + lo - BRICK_BED) * 14.0)
+			while float(n) / 14.0 + BRICK_BED - foot <= hi:
+				out.append(float(n) / 14.0 + BRICK_BED - foot)
+				n += 1
+	out.append(RUIN_TOP)
+	return out
+
+
+## A ruin's wall's broken top along its `L`, as runs [x0, x1, base, top,
+## colour, leaf]. A masonry wall is two leaves, the face's and the room's (a
+## brick thick, a stone deep), with its core between them, and each leaf
+## stands on its body (or on an opening's head, where that's higher) and
+## breaks off along its courses on its own: `leaf` says whose run it is (1
+## the face's, -1 the room's; 0 the whole wall's, as a corner is; the core is
+## drawn from the two, see _ruin_crown). It breaks a column at a time, every
+## width a brick breaks to (a quarter brick to two bricks; a stone's length),
+## and how high each stands follows how walls come down: the ends
+## (the piers, the corners) hold best, the masonry over an opening goes first
+## once its lintel has burned, and some bays took a blast harder than others.
+## Along that it's ragged, not stepped: a course or two up and down from one
+## column to the next, here a brick or two standing proud, there one knocked
+## out, now and then a drop of several courses where a crack ran down; and
+## the room's leaf breaks a few courses above or below the face's, wandering
+## along the wall.
+func _ruin_profile(L: float, material: String, wall: Color, gaps: Array, rng: RandomNumberGenerator) -> Array:
+	var crown := RandomNumberGenerator.new()
+	crown.seed = rng.seed ^ 0x4c7a91d3
+	var finish: String = BuildingMaterials.value(material, "finish", "render")
+	if finish == "boards":
+		return _ruin_burn(L, wall, gaps, crown)
+	var foot: float = global_position.y if is_inside_tree() else position.y
+	var levels := _ruin_courses(finish, foot)
+	var top_n := levels.size() - 1
+	var half := L * 0.5
+	var stone := finish == "stone"
+	# the columns, edge to edge: at the parts' and openings' edges, and
+	# between them as the masonry broke (under render, its brick)
+	var edges: Array[float] = [half]
+	for g: Rect2 in gaps:
+		edges.append_array([g.position.x, g.end.x])
+	for p: Array in _crown_parts:
+		edges.append_array([float(p[0]), float(p[1])])
+	var x := -half
+	while x < half:
+		if stone:
+			x += crown.randf_range(0.18, 0.5)
+		else:
+			x += 0.056 * float([1, 2, 2, 3, 4, 4, 6, 8][crown.randi() % 8])
+		edges.append(x)
+	edges.sort()
+	var cols: Array[Vector2] = []
+	var last := -half
+	for e in edges:
+		var c := clampf(e, -half, half)
+		if c - last >= 0.04:
+			cols.append(Vector2(last, c))
+			last = c
+	if last < half and not cols.is_empty():
+		cols[cols.size() - 1] = Vector2(cols[cols.size() - 1].x, half)
+	# (the wall's ends, bonded through, at least a brick or a stone long)
+	while cols.size() > 2 and cols[0].y - cols[0].x < 0.2:
+		cols[1] = Vector2(cols[0].x, cols[1].y)
+		cols.remove_at(0)
+	while cols.size() > 2 and cols[-1].y - cols[-1].x < 0.2:
+		cols[cols.size() - 2] = Vector2(cols[-2].x, cols[-1].y)
+		cols.remove_at(cols.size() - 1)
+	# how it stands: knots along it, the ends highest, lower between, lowest
+	# over an opening; `blast`, how hard this bay was hit
+	var blast := crown.randf()
+	var knots: Array[Vector2] = [Vector2(-half, RUIN_TOP - crown.randf() * (0.15 + 0.6 * blast))]
+	# (stone, in its few deep courses, breaks more raggedly along than brick)
+	var apart := Vector2(0.35, 0.75) if stone else Vector2(0.5, 1.1)
+	var kx := -half + crown.randf_range(0.4, 0.9)
+	while kx < half - 0.3:
+		knots.append(Vector2(kx, lerpf(RUIN_TOP, RUIN_CUT, clampf(crown.randf() * 0.75 + blast * 0.4, 0.0, 1.0))))
+		kx += crown.randf_range(apart.x, apart.y)
+	knots.append(Vector2(half, RUIN_TOP - crown.randf() * (0.15 + 0.6 * blast)))
+	for g: Rect2 in gaps:
+		var notch := Vector2(g.get_center().x + crown.randf_range(-0.2, 0.2), g.end.y + crown.randf_range(0.3, 0.55))
+		var kept: Array[Vector2] = [notch]
+		for kn in knots:
+			if absf(kn.x - notch.x) > 0.35 or absf(kn.x) >= half - 0.01:
+				kept.append(kn)
+		knots = kept
+	knots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	# each column's course: the one under where the knots put it, wandering
+	# up and down along the wall, a brick proud or knocked out here and there;
+	# and no lower than it has to stand
+	var face := PackedInt32Array()
+	var least := PackedInt32Array()
+	var lows := PackedFloat32Array()
+	var bases := PackedFloat32Array()
+	var wander := 0.0
+	for c in cols:
+		var mid := (c.x + c.y) * 0.5
+		var want := knots[-1].y
+		for i in range(1, knots.size()):
+			if mid <= knots[i].x:
+				want = lerpf(knots[i - 1].y, knots[i].y, clampf((mid - knots[i - 1].x) / maxf(knots[i].x - knots[i - 1].x, 0.01), 0.0, 1.0))
+				break
+		# what it stands on: its body, or the head over an opening; and what
+		# it has to stand to: over what hangs on it, and the head
+		var base := RUIN_CUT
+		var low := RUIN_LOW
+		for g: Rect2 in gaps:
+			if mid > g.position.x and mid < g.end.x and g.end.y > base:
+				base = g.end.y
+			if c.y > g.position.x - 0.17 and c.x < g.end.x + 0.17:
+				low = maxf(low, g.end.y + 0.3)
+		var n := 0
+		while n < top_n and levels[n + 1] <= want + 0.001:
+			n += 1
+		wander = clampf(wander * 0.82 + crown.randf_range(-0.8, 0.8), -2.5, 2.5)
+		n += roundi(wander * (0.5 if stone else 1.0))
+		var r := crown.randf()
+		if r < 0.07:
+			n += 1
+		elif r < (0.27 if stone else 0.17):
+			n -= 1 if stone else crown.randi_range(1, 2)
+		elif r < 0.2 and not stone:
+			n -= crown.randi_range(3, 6)
+		var lo := 0
+		while lo < top_n and levels[lo] < low - 0.001:
+			lo += 1
+		# (a shop's front stands whole under its fascia)
+		face.append(top_n if variant == 3 else clampi(n, lo, top_n))
+		least.append(lo)
+		lows.append(low)
+		bases.append(base)
+	# the room's leaf: a few courses above or below the face's, the
+	# difference wandering along the wall (a stone house's is common brick,
+	# so it breaks along a brick's courses)
+	var inner := _ruin_courses("brick", foot) if stone else levels
+	var room := PackedInt32Array()
+	var room_least := PackedInt32Array()
+	var off := crown.randi_range(-3, 1)
+	for i in face.size():
+		if crown.randf() < 0.18:
+			off = clampi(off + crown.randi_range(-1, 1), -4, 2)
+		var jit := crown.randi_range(-1, 1) if crown.randf() < 0.15 else 0
+		var m := 0
+		while m < inner.size() - 1 and inner[m + 1] <= levels[face[i]] + 0.001:
+			m += 1
+		var lo := 0
+		while lo < inner.size() - 1 and inner[lo] < lows[i] - 0.001:
+			lo += 1
+		room.append(inner.size() - 1 if variant == 3 else clampi(m + off + jit, lo, inner.size() - 1))
+		room_least.append(lo)
+	var runs: Array = []
+	for leaf: int in [1, -1]:
+		var at := _ruin_rack(face, least, stone, crown) if leaf == 1 else _ruin_rack(room, room_least, false, crown)
+		for i in cols.size():
+			var c := cols[i]
+			# (a corner's end is the whole wall's, bonded through, as the face's
+			# stands; where the wall runs on into its next length, it's two
+			# leaves and the core as anywhere along it)
+			var whole := ((i == 0 and (ends & 1) != 0) or (i == cols.size() - 1 and (ends & 2) != 0)) and cols.size() > 2
+			if whole and leaf < 0:
+				continue
+			var top := levels[at[i]] if leaf == 1 else inner[at[i]]
+			var base := bases[i]
+			if top <= base + 0.01:
+				continue
+			var col := _crown_color((c.x + c.y) * 0.5, wall)
+			var prev: Array = runs[-1] if not runs.is_empty() else []
+			if not whole and not prev.is_empty() and int(prev[5]) == leaf and absf(float(prev[1]) - c.x) < 0.001 and prev[2] == base and prev[3] == top and prev[4] == col:
+				prev[1] = c.y
+			else:
+				runs.append([c.x, c.y, base, top, col, 0 if whole else leaf])
+	# a brick leaf laid course by course, each course ending on its own
+	# joints (_ruin_bond): the face's (unless it's stone) and the room's
+	var fixed := PackedFloat32Array([-half, half])
+	for g: Rect2 in gaps:
+		fixed.append_array([g.position.x, g.end.x])
+	for p: Array in _crown_parts:
+		fixed.append_array([float(p[0]), float(p[1])])
+	if cols.size() > 2:
+		fixed.append_array([cols[0].y, cols[-1].x])
+	var frame := _bond_frame()
+	var laid: Array = []
+	for leaf: int in [1, -1]:
+		var own: Array = runs.filter(func(r: Array) -> bool: return int(r[5]) == leaf or int(r[5]) == 0)
+		own.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		if leaf == 1 and stone:
+			laid.append_array(own)
+		else:
+			own = _ruin_bond(own, levels if leaf == 1 else inner, foot, frame, fixed, half, wall, crown)
+			# (the ends are both leaves', laid as the face's: once)
+			laid.append_array(own if leaf == 1 else own.filter(func(r: Array) -> bool: return int(r[5]) != 0))
+	runs = laid
+	# (along the wall, so each leaf's runs come in order: see _crown_low)
+	runs.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]) or (float(a[0]) == float(b[0]) and int(a[5]) > int(b[5])))
+	return runs
+
+
+## How a ruin's wall lies against the brick photograph's joints (see
+## BRICK_PERPENDS): [where along the photograph its middle is, which way its x
+## runs along it (+1 or -1), 1 if it's square to the world's x or z (as the
+## photograph is laid) or 0 if not (then its bond is only a regular one)].
+## From where it stands in the world, or for a preview where it's placed.
+func _bond_frame() -> Vector3:
+	var xf := global_transform if is_inside_tree() else transform
+	var bx := xf.basis.x.normalized()
+	var bz := xf.basis.z.normalized()
+	# (a face turned mostly along z takes the photograph along x, else along z)
+	var along := bx.x if absf(bz.z) >= absf(bz.x) else bx.z
+	if absf(along) < 0.999:
+		return Vector3(0.0, 1.0, 0.0)
+	return Vector3(xf.origin.x if absf(bz.z) >= absf(bz.x) else xf.origin.z, signf(along), 1.0)
+
+
+## The perpend joints of the brick course whose middle is `ym` up in the
+## world, along a wall `half` each way (in its x), as it lies on the
+## photograph (`frame`, from _bond_frame).
+static func _perpends(ym: float, frame: Vector3, half: float) -> PackedFloat32Array:
+	var r := posmod(floori((ym - BRICK_BED) * 14.0), 14)
+	var us: Array = BRICK_PERPENDS[r] if frame.z > 0.5 else ([0.1, 0.3, 0.5, 0.7, 0.9] if r % 2 == 0 else [0.0, 0.2, 0.4, 0.6, 0.8])
+	var out := PackedFloat32Array()
+	var lo := frame.x - half - 1.0
+	for m in range(floori(lo), ceili(frame.x + half + 1.0) + 1):
+		for u: float in us:
+			var x := (float(m) + u - frame.x) * frame.y
+			if absf(x) < half + 0.3:
+				out.append(x)
+	out.sort()
+	return out
+
+
+## A brick leaf of a ruin's wall (`outline`, its runs in order along it as
+## _ruin_profile made them, on `levels`) laid course by course, as masonry
+## breaks: each course ends on one of its own perpend joints (now and then
+## mid-brick, a half brick), none reaching out past the course it stands on,
+## so its broken top steps a course and a half brick at a time, every edge on
+## the photograph's joints. The `fixed` ends stand where they are (the wall's
+## own ends, an opening's jambs, a part's edge). Returns the new outline.
+func _ruin_bond(outline: Array, levels: PackedFloat32Array, foot: float, frame: Vector3, fixed: PackedFloat32Array, half: float, wall: Color, crown: RandomNumberGenerator) -> Array:
+	# (a column can straddle one of them by a sliver: see _ruin_profile)
+	var is_fixed := func(x: float) -> bool:
+		for f in fixed:
+			if absf(f - x) < 0.045:
+				return true
+		return false
+	var courses: Array = []  # per course, its pieces [x0, x1]
+	for j in range(1, levels.size()):
+		var have: Array = []
+		for r: Array in outline:
+			if float(r[3]) >= levels[j] - 0.001 and float(r[2]) < levels[j] - 0.001:
+				if not have.is_empty() and absf(float(have[-1][1]) - float(r[0])) < 0.001:
+					have[-1][1] = float(r[1])
+				else:
+					have.append([float(r[0]), float(r[1])])
+		var joints := _perpends(foot + (levels[j - 1] + levels[j]) * 0.5, frame, half)
+		# (what it stands on: the course under it, or an opening's head)
+		var under: Array = []
+		if j > 1:
+			under = (courses[-1] as Array).duplicate(true)
+			for r: Array in outline:
+				if float(r[2]) >= levels[j - 1] - 0.001:
+					under.append([float(r[0]), float(r[1])])
+		var laid: Array = []
+		for piece: Array in have:
+			var ends: Array[float] = [float(piece[0]), float(piece[1])]
+			for e in 2:
+				if is_fixed.call(ends[e]):
+					continue
+				var best := ends[e]
+				var gap := INF
+				var mid := crown.randf() < 0.15
+				for i in joints.size():
+					var c := joints[i] if not mid or i == joints.size() - 1 else (joints[i] + joints[i + 1]) * 0.5
+					if absf(c - ends[e]) < gap:
+						gap = absf(c - ends[e])
+						best = c
+				# (never across an end that's fixed: a jamb, the wall's end)
+				for f in fixed:
+					if (f - ends[e]) * (f - best) < 0.0:
+						best = f
+				ends[e] = clampf(best, -half, half)
+			if ends[1] - ends[0] < 0.05:
+				continue
+			if j == 1:
+				laid.append([ends[0], ends[1]])
+				continue
+			for u: Array in under:
+				var a := maxf(ends[0], float(u[0]))
+				var b := minf(ends[1], float(u[1]))
+				if b - a >= 0.05:
+					laid.append([a, b])
+		laid.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		courses.append(laid)
+	# the new outline: at each run's own edges and every course's ends
+	var cuts: Array[float] = []
+	for r: Array in outline:
+		cuts.append_array([float(r[0]), float(r[1])])
+	for laid: Array in courses:
+		for piece: Array in laid:
+			cuts.append_array([float(piece[0]), float(piece[1])])
+	cuts.sort()
+	var out: Array = []
+	for i in cuts.size() - 1:
+		if cuts[i + 1] - cuts[i] < 0.002:
+			continue
+		var m := (cuts[i] + cuts[i + 1]) * 0.5
+		var src: Array = []
+		for r: Array in outline:
+			if m > float(r[0]) and m < float(r[1]):
+				src = r
+				break
+		if src.is_empty():
+			continue
+		var top := float(src[2])
+		for j in courses.size():
+			for piece: Array in courses[j]:
+				if m > float(piece[0]) and m < float(piece[1]):
+					top = maxf(top, levels[j + 1])
+		if top <= float(src[2]) + 0.01:
+			continue
+		var col := _crown_color(m, wall)
+		var prev: Array = out[-1] if not out.is_empty() else []
+		if not prev.is_empty() and absf(float(prev[1]) - cuts[i]) < 0.002 and prev[2] == src[2] and float(prev[3]) == top and prev[4] == col and int(prev[5]) == int(src[5]):
+			prev[1] = cuts[i + 1]
+		else:
+			out.append([cuts[i], cuts[i + 1], src[2], top, col, int(src[5])])
+	return out
+
+
+## A leaf of a ruin's wall, racked back as masonry breaks (see _ruin_profile):
+## its columns' courses `at`, none standing higher than its neighbours let it
+## (a few courses at most, unevenly, as it broke), nor alone more than a
+## course above both (a stone, as deep as a course, never: a row of them
+## would be a battlement), and none below `least`.
+static func _ruin_rack(at_in: PackedInt32Array, least: PackedInt32Array, stone: bool, crown: RandomNumberGenerator) -> PackedInt32Array:
+	var at := at_in.duplicate()
+	var rack := PackedInt32Array()
+	for i in at.size():
+		rack.append(crown.randi_range(1, 2) if stone else [1, 1, 2, 2, 3, 4][crown.randi() % 6])
+	for i in range(1, at.size()):
+		at[i] = mini(at[i], at[i - 1] + rack[i])
+	for i in range(at.size() - 2, -1, -1):
+		at[i] = mini(at[i], at[i + 1] + rack[i + 1])
+	var racked := at.duplicate()
+	for i in at.size():
+		if at.size() > 1:
+			at[i] = mini(at[i], maxi(racked[i - 1] if i > 0 else 0, racked[i + 1] if i < at.size() - 1 else 0) + (0 if stone else 1))
+		at[i] = maxi(at[i], least[i])
+	return at
+
+
+## A weatherboarded ruin's broken top, as runs (as _ruin_profile's, a tenth
+## of a metre wide): a timber frame doesn't break along its courses, it burns,
+## down to a line that wanders along the wall. It stands highest at the
+## corners (their posts are the heaviest timbers in it), lowest over an
+## opening, and some bays burned harder than others; never below what hangs
+## or stands on it (RUIN_LOW, a little over an opening's head).
+func _ruin_burn(L: float, wall: Color, gaps: Array, crown: RandomNumberGenerator) -> Array:
+	var half := L * 0.5
+	var blast := crown.randf()
+	var knots: Array[Vector2] = [Vector2(-half, RUIN_TOP - crown.randf() * (0.1 + 0.4 * blast))]
+	var kx := -half + crown.randf_range(0.5, 1.0)
+	while kx < half - 0.4:
+		knots.append(Vector2(kx, lerpf(RUIN_TOP, RUIN_CUT, clampf(crown.randf() * 0.7 + blast * 0.45, 0.0, 1.0))))
+		kx += crown.randf_range(0.6, 1.2)
+	knots.append(Vector2(half, RUIN_TOP - crown.randf() * (0.1 + 0.4 * blast)))
+	for g: Rect2 in gaps:
+		var notch := Vector2(g.get_center().x + crown.randf_range(-0.2, 0.2), g.end.y + crown.randf_range(0.3, 0.5))
+		var kept: Array[Vector2] = [notch]
+		for kn in knots:
+			if absf(kn.x - notch.x) > 0.35 or absf(kn.x) >= half - 0.01:
+				kept.append(kn)
+		knots = kept
+	knots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var n := maxi(1, ceili(L / 0.1))
+	var w := L / float(n)
+	var drift := 0.0
+	var runs: Array = []
+	for i in n:
+		var x0 := -half + float(i) * w
+		var x1 := x0 + w
+		var mid := (x0 + x1) * 0.5
+		var want := knots[-1].y
+		for j in range(1, knots.size()):
+			if mid <= knots[j].x:
+				want = lerpf(knots[j - 1].y, knots[j].y, clampf((mid - knots[j - 1].x) / maxf(knots[j].x - knots[j - 1].x, 0.01), 0.0, 1.0))
+				break
+		# (the line wanders: the fire ate further where it found dry wood or
+		# a draught)
+		drift = drift * 0.8 + crown.randf_range(-0.09, 0.09)
+		var top := want + drift + crown.randf_range(-0.04, 0.04)
+		var base := _ruin_base(gaps, mid)
+		var low := RUIN_LOW
+		for g: Rect2 in gaps:
+			if x1 > g.position.x - 0.17 and x0 < g.end.x + 0.17:
+				low = maxf(low, g.end.y + 0.3)
+		# (and where it stopped short of what must stand, it still wanders)
+		top = RUIN_TOP if variant == 3 else clampf(maxf(top, low + absf(drift) * 0.6 + crown.randf_range(0.0, 0.05)), low, RUIN_TOP)
+		if top > base + 0.01:
+			runs.append([x0, x1, base, top, _crown_color(mid, wall), 0])
+	return runs
+
+
+## What a ruin's wall's crown stands on at `x`: its body (RUIN_CUT), or the
+## head over an opening, where that's higher.
+static func _ruin_base(gaps: Array, x: float) -> float:
+	var base := RUIN_CUT
+	for g: Rect2 in gaps:
+		if x > g.position.x and x < g.end.x and g.end.y > base:
+			base = g.end.y
+	return base
+
+
+## How high a ruin's wall stands at `x` (from its runs), or `base` where
+## nothing stands.
+static func _ruin_top_at(runs: Array, x: float, base: float) -> float:
+	for r: Array in runs:
+		if x >= float(r[0]) and x < float(r[1]):
+			return float(r[3])
+	return base
+
+
+## A ruin's crown (`runs`) carried on over the corner its wall closes at its
+## `side` end (BuildingWalls.corner: a square the end wall's thickness out
+## past its length), the whole wall's depth, as high as the face's end (the
+## end's bonded through: see _ruin_profile).
+static func _ruin_corner(runs: Array, L: float, side: float) -> Array:
+	var half := L * 0.5
+	for i in runs.size():
+		var r: Array = runs[i]
+		if int(r[5]) < 0:
+			continue
+		if (side > 0.0 and float(r[1]) >= half - 0.001) or (side < 0.0 and float(r[0]) <= -half + 0.001):
+			var x0 := half if side > 0.0 else -half - 0.2
+			var c: Array = [x0, x0 + 0.2, r[2], r[3], r[4], 0]
+			if side > 0.0:
+				runs.append(c)
+			else:
+				runs.insert(0, c)
+			break
+	return runs
+
+
+## The colour a ruin's wall's part at `x` was drawn in (see _crown_parts).
+func _crown_color(x: float, fallback: Color) -> Color:
+	for p: Array in _crown_parts:
+		if x >= float(p[0]) - 0.001 and x <= float(p[1]) + 0.001:
+			return p[2]
+	return fallback
+
+
+## How high a ruin's wall stands at its lowest between `a` and `b` (its body
+## where nothing stands on it), in its `leaf` (1 the face's, -1 the room's;
+## a run of the whole wall's stands in both).
+static func _crown_low(runs: Array, a: float, b: float, leaf := 1) -> float:
+	var low := RUIN_TOP
+	var x := a
+	for r: Array in runs:
+		if float(r[1]) <= a or float(r[0]) >= b or (int(r[5]) != leaf and int(r[5]) != 0):
+			continue
+		if float(r[0]) > x + 0.01:
+			return RUIN_CUT
+		low = minf(low, float(r[3]))
+		x = float(r[1])
+	return low if x >= b - 0.01 else RUIN_CUT
+
+
+## A ruin's wall broken off along its top (its `runs`, from _ruin_profile), in
+## a kit at the wall's middle (local +z out). Each leaf is the wall's own
+## masonry carried on up from its body, square-edged and in the same surface
+## and colour, so the break is the same wall; under render it's the brick the
+## render was laid on, a little in from the face; the room's leaf is common
+## brick, the brick the room's plaster shows where it's flaked off below.
+## Between the leaves the core shows where they parted, lower than either and
+## rough: broken brick and mortar, or a stone wall's rubble. A brick or a
+## stone lies knocked askew on the break here and there and broken bits lie
+## in the core; the render has come away back from the break in a jagged
+## edge, a sheet of it peeling off; more lies fallen at the foot with a slab of
+## render, and where the wall still stands to the eaves the joists that bore
+## on it are charred stubs in their pockets (`paint` is the room's: none in a
+## barn), the brick round them sooted: the fire burned in the roof, so that's
+## where the scorch is.
+func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: Array, paint: Variant, rng: RandomNumberGenerator, gaps: Array = []) -> void:
+	var bits := RandomNumberGenerator.new()
+	bits.seed = rng.seed ^ 0x2b7e1516
+	var finish: String = BuildingMaterials.value(material, "finish", "render")
+	var rendered := finish == "render"
+	var stone := finish == "stone"
+	var surface := _face_surface(material)
+	# (the common brick behind a render, a face or a room's plaster: the brick
+	# the plaster shows where it's come off, see Mats.COMMON_BRICK)
+	var brick := Res.vary(Mats.COMMON_BRICK, 0.05, bits)
+	# (render is a couple of centimetres on its brick)
+	var th := 0.37 if rendered else 0.4
+	# (each leaf a brick deep, or a squared stone's bed)
+	var lt_face := 0.15 if stone else 0.11
+	var lt_room := 0.11
+	# (its broken brick, its beds drawn along the way the wall runs in the world)
+	var xf := global_transform if is_inside_tree() else transform
+	var bond := "ruin_brick" if absf(xf.basis.z.z) >= absf(xf.basis.z.x) else "ruin_brick_z"
+	if finish == "boards":
+		_ruin_timber(k, L, material, wall, gaps, runs, bits, th, paint is Color)
+	else:
+		# the face's leaf in the wall's own masonry (under render, common
+		# brick), the room's in common brick, the ends bonded through as the
+		# face; broken brick dusted on its beds with what the course above
+		# left (ruin_brick); a stone wall's top course its own stones
+		var levels := _ruin_courses(finish, global_position.y if is_inside_tree() else position.y)
+		# (how high each run's neighbours stand, to know which of its ends
+		# is a step down: an exposed corner, where a brick gets knocked)
+		var stands := {}
+		for r: Array in runs:
+			for e: float in [float(r[0]), float(r[1])]:
+				var key := Vector2i(roundi(e * 500.0), int(r[5]))
+				if not stands.has(key):
+					stands[key] = []
+				(stands[key] as Array).append(float(r[3]))
+		for r: Array in runs:
+			var x0: float = r[0]
+			var x1: float = r[1]
+			var base: float = r[2]
+			var top: float = r[3]
+			var leaf := float(r[5])
+			# (the face's out to the brick under a render; the room's, and an
+			# end's, back to the body's face behind the room's plaster)
+			var d := th * 0.5 + 0.2 if leaf == 0.0 else lt_face
+			var z := th * 0.5 - d * 0.5
+			var col: Color = brick if leaf < 0.0 or rendered else r[4]
+			if leaf < 0.0:
+				# (the room's leaf from the top of the room's plaster up, flush
+				# with its face: under that the plaster covers it; blackened by
+				# the smoke that filled the room, as the plaster is)
+				base = maxf(base, RUIN_LINED)
+				col = col.darkened(0.25)
+				d = lt_room + 0.006
+				z = -0.206 + d * 0.5
+				if top <= base + 0.01:
+					continue
+			if stone and leaf >= 0.0:
+				var bed := base
+				for y: float in levels:
+					if y > bed and y < top - 0.05:
+						bed = y
+				if bed > base + 0.01:
+					k.block(Vector3(x1 - x0, bed - base, d), Vector3((x0 + x1) * 0.5, (base + bed) * 0.5, z), surface, col)
+				# (its top course its own stones, weathered darker than the
+				# face; at a bonded end, a stone on each face, not one block
+				# through)
+				var sc := col.darkened(0.18)
+				if leaf == 0.0:
+					_ruin_stones(k, Vector2(x0, x1), bed, top, th * 0.5, th * 0.25, sc, bits)
+					_ruin_stones(k, Vector2(x0, x1), bed, lerpf(bed, top, bits.randf_range(0.55, 1.0)), th * 0.5, -th * 0.25, sc, bits)
+				else:
+					_ruin_stones(k, Vector2(x0, x1), bed, top, d, z, sc, bits)
+			else:
+				# (a stone house's rooms are its own rubble stone behind their
+				# plaster, not brick)
+				var kind := surface if stone else bond
+				if stone:
+					col = _crown_color((x0 + x1) * 0.5, wall).darkened(0.25)
+				elif leaf >= 0.0:
+					# (smoked over an opening, where the fire poured out of it)
+					col = col.lerp(Color(0.08, 0.072, 0.065), _plume(gaps, (x0 + x1) * 0.5, base) * 0.85)
+				# (a course end standing over a lower neighbour has as often as
+				# not had its corner knocked off: a sloping break across it)
+				var side := 0.0
+				if x1 - x0 > 0.14 and top - base > 0.08 and bits.randf() < 0.45:
+					side = -1.0 if bits.randf() < 0.5 else 1.0
+					var e := x0 if side < 0.0 else x1
+					var tops: Array = (stands.get(Vector2i(roundi(e * 500.0), int(r[5])), []) as Array).duplicate()
+					tops.erase(top)
+					var other := -1.0
+					for t: float in tops:
+						other = maxf(other, t)
+					# (only where it steps down to its neighbour, not at the
+					# wall's end, where the corner carries on round)
+					if other > top - 0.03 or absf(e) > L * 0.5 - 0.01:
+						side = 0.0
+				if side == 0.0:
+					k.block(Vector3(x1 - x0, top - base, d), Vector3((x0 + x1) * 0.5, (base + top) * 0.5, z), kind, col)
+				else:
+					var ch := bits.randf_range(0.03, 0.06)
+					var cw := bits.randf_range(0.035, 0.075)
+					k.block(Vector3(x1 - x0, top - ch - base, d), Vector3((x0 + x1) * 0.5, (base + top - ch) * 0.5, z), kind, col)
+					var ux0 := x0 + (cw if side < 0.0 else 0.0)
+					var ux1 := x1 - (cw if side > 0.0 else 0.0)
+					k.block(Vector3(ux1 - ux0, ch, d), Vector3((ux0 + ux1) * 0.5, top - ch * 0.5, z), kind, col)
+					var wedge := BuildingKit.extrusion("ruin_chip", PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5)]), 1.0)
+					var wx := x0 + cw * 0.5 if side < 0.0 else x1 - cw * 0.5
+					k.part(wedge, kind, Mats.place(Vector3(wx, top - ch * 0.5, z), Vector3(0, 0.0 if side < 0.0 else PI, 0), Vector3(cw, ch, d)), col.lightened(0.06))
+		# (the core between the ends, which are bonded through)
+		var ends := Vector2(-L * 0.5, L * 0.5)
+		for r: Array in runs:
+			if int(r[5]) == 0 and float(r[0]) <= -L * 0.5 + 0.001 and float(r[1]) < 0.0:
+				ends.x = maxf(ends.x, float(r[1]))
+			elif int(r[5]) == 0 and float(r[1]) >= L * 0.5 - 0.001 and float(r[0]) > 0.0:
+				ends.y = minf(ends.y, float(r[0]))
+		_ruin_core(k, ends, runs, gaps, Vector2(-0.2 + lt_room, th * 0.5 - lt_face), (brick if not stone else wall.darkened(0.08)).lerp(Color(0.5, 0.48, 0.44), 0.25), bits)
+	var loose := "fieldstone_cap"
+	var piece_col := func(x: float) -> Color:
+		return (brick if rendered else _crown_color(x, wall)).darkened(bits.randf_range(0.0, 0.16))
+	# render outside, come away back from the break: a sheet over its leaf up
+	# to a jagged edge, as high as the leaf under it less how far it's gone
+	# there (wandering along the wall, a bigger piece gone here and there,
+	# and never right up to the break: it lets go of a broken edge first).
+	# (Inside, the room's plaster comes off the brick in the shader's flakes:
+	# see RUIN_LINED.)
+	var faces: Array = []
+	if rendered:
+		faces.append([th * 0.5, 0.2 - th * 0.5, surface, null, 1])
+	for f: Array in faces:
+		var z0: float = f[0]
+		var dz: float = f[1]
+		var leaf: int = f[4]
+		# the points along its edge, close and uneven (two to ten centimetres
+		# apart: no straight run longer than a broken render keeps), and at
+		# each part's and opening's edge (no sheet across one)
+		var xs: Array[float] = []
+		var x := -L * 0.5
+		while x < L * 0.5 - 0.03:
+			xs.append(x)
+			x += bits.randf_range(0.02, 0.05) if bits.randf() < 0.75 else bits.randf_range(0.05, 0.08)
+		for p: Array in _crown_parts:
+			xs.append_array([float(p[0]), float(p[1])])
+		for g: Rect2 in gaps:
+			xs.append_array([g.position.x, g.end.x])
+		xs.sort()
+		var at: Array[float] = []
+		for xi in xs:
+			if xi >= -L * 0.5 - 0.001 and xi <= L * 0.5 - 0.03 and (at.is_empty() or xi - at[-1] >= 0.02):
+				at.append(xi)
+		at.append(L * 0.5)
+		# how far it's come away at each: a slow wander along the wall, and on
+		# that the break's own shape, scallop after scallop where a flake of it
+		# let go (rounded, a hand to a forearm across, shallow to deep, now and
+		# then a big bite); the points between them blunted, as a cusp that
+		# fine snaps off at a touch
+		var spall := bits.randf_range(0.08, 0.3)
+		var drift := 0.0
+		var sc_at := -INF
+		var sc := Vector2.ONE  # [width, depth]
+		var ys := PackedFloat32Array()
+		var last := at[0]
+		for xi in at:
+			# (wandering by the metre, however close the points)
+			var step := (xi - last) / 0.08
+			last = xi
+			drift = drift * pow(0.85, step) + bits.randf_range(-0.03, 0.03) * step
+			spall = clampf(spall + drift * step, 0.07, 0.5)
+			if xi >= sc_at + sc.x - 0.01:
+				sc_at = xi
+				var big := bits.randf() < 0.2
+				var sw := bits.randf_range(0.45, 0.9) if big else bits.randf_range(0.2, 0.45)
+				sc = Vector2(sw, sw * (bits.randf_range(0.15, 0.32) if big else bits.randf_range(0.12, 0.3)))
+			var t := clampf((xi - sc_at) / sc.x, 0.0, 1.0)
+			var dip := sc.y * sqrt(maxf(0.0, 1.0 - pow(2.0 * t - 1.0, 2.0)))
+			# (and its height there from the brick under it as it stands over a
+			# span, not at the point: the render doesn't follow the bricks'
+			# steps, it lets go of them)
+			# (and never broken back to the body's level top for long: what
+			# a bite takes is below that wander)
+			var over := _crown_low(runs, xi - 0.12, xi + 0.12, leaf)
+			ys.append(over - minf(spall, over - _ruin_base(gaps, xi) - 0.07) - dip + bits.randf_range(-0.004, 0.004))
+		for i in range(1, ys.size() - 1):
+			ys[i] = minf(ys[i], minf(ys[i - 1], ys[i + 1]) + 0.028)
+		var hung := false
+		var lip_ph := bits.randf() * TAU
+		var fresh: Color = (f[3] if f[3] is Color else wall).lerp(Color(0.8, 0.78, 0.73), 0.35)
+		var segs: Array = []
+		for i in at.size() - 1:
+			var a := at[i]
+			var b := at[i + 1]
+			var mid := (a + b) * 0.5
+			var pbase := _ruin_base(gaps, mid)
+			var cap := _crown_low(runs, a, b, leaf) - 0.015
+			var ya := clampf(ys[i], pbase, cap)
+			var yb := clampf(ys[i + 1], pbase, cap)
+			if maxf(ya, yb) - pbase < 0.025:
+				continue
+			var col: Color = f[3] if f[3] is Color else _crown_color(mid, wall)
+			# (its thickness shows at the edge: the fresh break, paler than
+			# the weathered face, a lip a finger deep under the face's own)
+			# (smoked over an opening, where the fire poured out of it)
+			var plume := _plume(gaps, mid, pbase) * 0.85
+			var soot := Color(0.09, 0.08, 0.075)
+			# (the lip's breadth, how thick the render was there and how it broke:
+			# wandering along the edge, a few millimetres to three centimetres)
+			var lip_w := 0.004 + 0.026 * (0.5 + 0.5 * sin(mid * 4.3 + lip_ph) * sin(mid * 1.7 + lip_ph * 2.0))
+			segs.append([a, b, pbase, ya, yb, col.lerp(soot, plume), fresh.darkened(bits.randf_range(0.0, 0.08)).lerp(soot, plume * 0.6), lip_w])
+			# (a sheet of it that has lost its key on the brick peels away
+			# from the wall below the edge, its foot out from the face; and
+			# here and there a flake still hangs on at the edge)
+			var sh := bits.randf_range(0.16, 0.3)
+			if not hung and b - a > 0.08 and minf(ya, yb) - pbase > sh + 0.05 and bits.randf() < 0.1:
+				hung = true
+				var sw := bits.randf_range(0.18, 0.34)
+				var peel := bits.randf_range(0.12, 0.32)
+				var edge := minf(ya, yb) - 0.01
+				# (standing off the face, its own shadow on the render under it)
+				k.block(Vector3(sw, sh, absf(dz)), Vector3(mid, edge - sh * 0.5 * cos(peel), z0 + absf(dz) * 1.5 + 0.012 + sh * 0.5 * sin(peel)), f[2], col.darkened(0.06),
+					Vector3(-peel, 0, bits.randf_range(-0.1, 0.1)), true)
+			elif minf(ya, yb) - pbase > 0.12 and bits.randf() < 0.05:
+				var fw := bits.randf_range(0.04, 0.12)
+				var fh := bits.randf_range(0.03, 0.08)
+				var tilt := bits.randf_range(0.15, 0.5)
+				k.block(Vector3(fw, fh, 0.008), Vector3(mid, minf(ya, yb) - fh * 0.5 - 0.005, z0 + absf(dz) + 0.004 + fh * 0.5 * sin(tilt)), f[2], col.darkened(bits.randf_range(0.0, 0.1)),
+					Vector3(-tilt, 0, bits.randf_range(-0.4, 0.4)), false)
+		_ruin_render_strip(k, segs, z0, dz, f[2])
+		# hairline cracks run down the render from the bottoms of a few of the
+		# bites (where the flake that let go pulled at what's left), each a
+		# fine dark line wandering down a hand or two, finer as it goes; never
+		# across an opening
+		var bottoms: Array[int] = []
+		for i in range(1, ys.size() - 1):
+			if ys[i] <= ys[i - 1] and ys[i] <= ys[i + 1] and ys[i - 1] - ys[i] + ys[i + 1] - ys[i] > 0.02:
+				bottoms.append(i)
+		var cracks := 0
+		var want := bits.randi_range(2, 4)
+		var cracked: Array[int] = []
+		for j in bottoms.size():
+			var i: int = bottoms[posmod(j * 7 + bits.randi_range(0, 2), bottoms.size())]
+			if cracks >= want:
+				break
+			var cx := at[i]
+			var py := ys[i] - 0.004
+			# (down the body's render as far as it runs, but not across an
+			# opening)
+			var floor_y := 0.5
+			for g: Rect2 in gaps:
+				if cx > g.position.x - 0.08 and cx < g.end.x + 0.08 and g.end.y < py:
+					floor_y = maxf(floor_y, g.end.y + 0.06)
+			if py - floor_y < 0.15 or i in cracked:
+				continue
+			cracks += 1
+			cracked.append(i)
+			var reach := minf(bits.randf_range(0.18, 0.55), py - floor_y)
+			var px := cx
+			var y_end := py - reach
+			var lean := bits.randf_range(-0.35, 0.35)
+			var wd := 0.007
+			var ink := bits.randf_range(0.55, 0.75)
+			var top_y := py
+			while py > y_end + 0.01:
+				var step := minf(bits.randf_range(0.025, 0.06), py - y_end)
+				var qx := clampf(px + (lean + bits.randf_range(-0.6, 0.6)) * step, -L * 0.5 + 0.03, L * 0.5 - 0.03)
+				var qy := py - step
+				var dl := Vector2(qx - px, qy - py)
+				# (finer and fainter as it runs out, darker where it opened most)
+				var run := clampf((top_y - py) / maxf(reach, 0.01), 0.0, 1.0)
+				k.block(Vector3(dl.length() + 0.002, wd, 0.002), Vector3((px + qx) * 0.5, (py + qy) * 0.5, z0 + dz + 0.0012 * signf(dz)), f[2], wall.darkened(ink * (1.0 - run * 0.55) * bits.randf_range(0.85, 1.0)),
+					Vector3(0, 0, dl.angle()), false)
+				px = qx
+				py = qy
+				wd = maxf(0.002, wd * 0.8)
+		# and the rain since, off the broken top: a dark streak or two run
+		# down the render from the lowest bites, fading as they go (never
+		# over an opening, nor over a crack)
+		var face_k := k.at_point(Vector3(0, 0, z0 + dz))
+		var streaked := 0
+		for j in bottoms.size():
+			var i: int = bottoms[posmod(j * 5 + 2, bottoms.size())]
+			if streaked >= 2 or i in cracked or bits.randf() < 0.4:
+				continue
+			var sx := at[i]
+			var sy := ys[i] - 0.02
+			var stop := 0.45
+			for g: Rect2 in gaps:
+				if sx > g.position.x - 0.25 and sx < g.end.x + 0.25 and g.end.y < sy:
+					stop = maxf(stop, g.end.y + 0.08)
+			var reach := minf(bits.randf_range(0.5, 1.1), sy - stop)
+			if reach < 0.25:
+				continue
+			streaked += 1
+			var sw := bits.randf_range(0.14, 0.26)
+			BuildingWeathering.stain(face_k, Rect2(sx - sw * 0.5, sy - reach, sw, reach), f[2], Callable(self, "_tone"), Color(0.6, 0.58, 0.54), func(u: float, v: float) -> float:
+				return pow(1.0 - absf(u * 2.0 - 1.0), 0.8) * pow(v, 0.7) * 0.85, 3, 5, 7, 0.003)
+	# knocked askew on its leaf here and there, below the old top: a brick,
+	# half of one, or a stone
+	for r: Array in runs:
+		var leaf := float(r[5])
+		if leaf == 0.0 or float(r[3]) > RUIN_TOP - 0.12 or float(r[1]) - float(r[0]) < 0.1 or bits.randf() > (0.16 if stone else 0.1):
+			continue
+		var stony := stone
+		var s := Vector3(bits.randf_range(0.18, 0.3), bits.randf_range(0.08, 0.13), bits.randf_range(0.12, 0.15)) if stony else Vector3(0.21 if bits.randf() < 0.6 else 0.1, 0.065, 0.1)
+		var px := clampf(bits.randf_range(float(r[0]), float(r[1])), -L * 0.5 + 0.12, L * 0.5 - 0.12)
+		# (on its leaf, a little in from the face: it was knocked askew, not
+		# off the wall)
+		var pz := (th * 0.5 - lt_face * 0.5 - 0.02) if leaf > 0.0 else (-0.206 + lt_room * 0.5 + 0.03)
+		k.block(s, Vector3(px, float(r[3]) + s.y * 0.42, pz + bits.randf_range(-0.01, 0.01)), loose, (_crown_color(px, wall) if stony else brick).darkened(bits.randf_range(0.0, 0.16)),
+			Vector3(bits.randf_range(-0.12, 0.12), bits.randf_range(-0.25, 0.25), bits.randf_range(-0.15, 0.15)))
+	var piece := func() -> Vector3:
+		if stone:
+			return Vector3(bits.randf_range(0.2, 0.36), bits.randf_range(0.1, 0.17), bits.randf_range(0.14, 0.24))
+		if finish == "boards":
+			return Vector3(bits.randf_range(0.3, 0.5), 0.022, bits.randf_range(0.12, 0.2))
+		# a brick, half of one, or two or three still mortared together
+		return Vector3(0.21 * [1.0, 0.5, 1.0, 2.0][bits.randi() % 4], 0.065 * (2.0 if bits.randf() < 0.25 else 1.0), 0.1)
+	# and fallen at its foot, either side (flat: no higher than an ankle), as
+	# many more as more of it came down; a slab of render among them; clear
+	# of a doorway
+	var fallen := L * (RUIN_TOP - RUIN_CUT)
+	for r: Array in runs:
+		if float(r[5]) >= 0.0:
+			fallen -= (float(r[1]) - float(r[0])) * (float(r[3]) - float(r[2]))
+	for i in bits.randi_range(2, 3) + clampi(int(fallen * 3.0), 0, 5):
+		var s: Vector3 = piece.call()
+		var px := bits.randf_range(-L * 0.5 + 0.3, L * 0.5 - 0.3)
+		var side := 1.0 if bits.randf() < 0.5 else -1.0
+		if variant == 2 and absf(px) < 1.15:
+			continue
+		k.block(s, Vector3(px, s.y * 0.42, side * bits.randf_range(0.3, 0.75)), "charred" if finish == "boards" else loose, piece_col.call(px),
+			Vector3(bits.randf_range(-0.2, 0.2), bits.randf() * TAU, bits.randf_range(-0.2, 0.2)))
+	if rendered and variant != 2:
+		var px := bits.randf_range(-L * 0.5 + 0.45, L * 0.5 - 0.45)
+		k.block(Vector3(bits.randf_range(0.3, 0.55), 0.022, bits.randf_range(0.2, 0.34)), Vector3(px, 0.02, bits.randf_range(0.35, 0.7)), surface,
+			_crown_color(px, wall).darkened(0.05), Vector3(bits.randf_range(-0.12, 0.12), bits.randf() * TAU, bits.randf_range(-0.12, 0.12)), false)
+	# the joists that bore on it where it stands to the eaves: charred stubs
+	# in their pockets under its top, soot up the room's leaf round them
+	if paint is Color and finish != "boards":
+		var leaf_tone := Mats.tint_for(bond, brick.darkened(0.25))
+		for r: Array in runs:
+			if int(r[5]) > 0 or float(r[3]) < RUIN_TOP - 0.01 or float(r[1]) - float(r[0]) < 0.3 or bits.randf() < 0.4:
+				continue
+			var jx := bits.randf_range(float(r[0]) + 0.12, float(r[1]) - 0.12)
+			var reach := bits.randf_range(0.08, 0.3)
+			k.block(Vector3(0.075, 0.16, reach + 0.08), Vector3(jx, RUIN_TOP - 0.2, -th * 0.5 - reach * 0.5 + 0.04), "wood_dark", Color(0.12, 0.1, 0.085),
+				Vector3(bits.randf_range(-0.1, 0.0), bits.randf_range(-0.08, 0.08), 0.0))
+			var sw := minf(0.6, float(r[1]) - float(r[0]))
+			var sx := clampf(jx, float(r[0]) + sw * 0.5, float(r[1]) - sw * 0.5)
+			var stain_kind := surface if stone else bond
+			var stain_tone := Mats.tint_for(surface, _crown_color(sx, wall).darkened(0.25)) if stone else leaf_tone
+			BuildingWeathering.stain(k.at_point(Vector3(0, 0, -0.206), Vector3(0, PI, 0)), Rect2(-sx - sw * 0.5, RUIN_LINED, sw, RUIN_TOP - 0.04 - RUIN_LINED), stain_kind,
+				func(_p: Vector2) -> Color: return stain_tone, Color(0.08, 0.075, 0.07), func(u: float, v: float) -> float:
+					var across := 1.0 - absf(u * 2.0 - 1.0)
+					return pow(across, 0.7) * pow(v, 1.4) * 1.2, 4, 4, 3, 0.003)
+
+
+## The core of a ruin's masonry wall (`runs`, from _ruin_profile) between its
+## leaves, along `span` and from `across.x` to `across.y` through it: what
+## bound the two faces together (the headers' broken ends and their mortar; a
+## stone wall's rubble and lime) parts first when a wall breaks, so it stands
+## lower than either leaf beside it, ragged, with broken bits lying on it.
+static func _ruin_core(k: BuildingKit, span: Vector2, runs: Array, gaps: Array, across: Vector2, col: Color, bits: RandomNumberGenerator) -> void:
+	var depth := across.y - across.x
+	var zc := (across.x + across.y) * 0.5
+	var x := span.x
+	while x < span.y - 0.02:
+		var w := minf(bits.randf_range(0.2, 0.55), span.y - x)
+		# (no length across an opening's edge, where what it stands on changes)
+		for g: Rect2 in gaps:
+			for e: float in [g.position.x, g.end.x]:
+				if e > x + 0.04 and e < x + w:
+					w = e - x
+		if span.y - (x + w) < 0.08:
+			w = span.y - x
+		var base := _ruin_base(gaps, x + w * 0.5)
+		var top := minf(_crown_low(runs, x, x + w, 1), _crown_low(runs, x, x + w, -1)) - bits.randf_range(0.0, 0.12)
+		if top - base > 0.02:
+			k.block(Vector3(w, top - base, depth), Vector3(x + w * 0.5, (base + top) * 0.5, zc), "ruin_core", col.darkened(bits.randf_range(0.0, 0.1)))
+			for i in bits.randi_range(1, 3) if top < RUIN_TOP - 0.1 else 0:
+				var s := Vector3(bits.randf_range(0.05, 0.14), bits.randf_range(0.03, 0.07), bits.randf_range(0.04, minf(0.11, depth)))
+				var px := bits.randf_range(x + 0.03, x + w - 0.03)
+				k.block(s, Vector3(px, top + s.y * 0.3, zc + bits.randf_range(-0.25, 0.25) * depth), "fieldstone_cap", col.lerp(Color(0.5, 0.47, 0.42), bits.randf_range(0.0, 0.2)).darkened(bits.randf_range(0.0, 0.15)),
+					Vector3(bits.randf_range(-0.3, 0.3), bits.randf() * TAU, bits.randf_range(-0.3, 0.3)), false)
+		x += w
+
+
+## The top course of a ruin's stone leaf along `span`, its bed at `bed` and
+## the course's top at `top`, `depth` deep at `z`: its own stones, each its
+## length and shade, settled a little askew on what's left of their mortar,
+## one here and there gone, or spalled shorter than its neighbours.
+static func _ruin_stones(k: BuildingKit, span: Vector2, bed: float, top: float, depth: float, z: float, col: Color, bits: RandomNumberGenerator) -> void:
+	var x := span.x
+	while x < span.y - 0.03:
+		var w := minf(bits.randf_range(0.18, 0.42), span.y - x)
+		if span.y - (x + w) < 0.12:
+			w = span.y - x
+		if bits.randf() > 0.12 or w >= span.y - span.x - 0.01:
+			var sh := (top - bed) * bits.randf_range(0.8, 1.0)
+			var sd := depth * bits.randf_range(0.86, 1.0)
+			k.block(Vector3(w - 0.014, sh, sd), Vector3(x + w * 0.5, bed + sh * 0.5 - 0.004, z + bits.randf_range(-0.015, 0.015)), "fieldstone_cap", Res.vary(col, 0.07, bits),
+				Vector3(bits.randf_range(-0.03, 0.03), bits.randf_range(-0.05, 0.05), bits.randf_range(-0.04, 0.04)))
+		x += w
+
+
+## How a painted board looks `d` below the line a fire burned down to (its
+## top, from the line above it): [its surface ("" for its own paint), its
+## colour]. Black and cracked to charcoal just under the burn; scorched near
+## black-brown below that, the paint gone, matte; then the paint blistered,
+## peeled back to grey wood in patches; then duller and smoke-browned, fading
+## a metre and a half down to paint the heat didn't reach. `smoke` darkens
+## it more (over an opening, smoke poured up the boards).
+static func _scorch(d: float, paint: Color, char_col: Color, timber: Color, smoke: float, bits: RandomNumberGenerator) -> Array:
+	d += bits.randf_range(-0.06, 0.06)
+	if d < 0.14:
+		# (charcoal, some of it furred grey with ash)
+		return ["charred", char_col.lerp(timber, bits.randf_range(0.0, 0.25)).lerp(Color(0.34, 0.32, 0.3), bits.randf_range(0.0, 0.3))]
+	# below that the paint burned off and the wood under it scorched a pale
+	# toasted brown (paler than the paint, a band that reads from afar);
+	# then the paint blistered, grey wood showing where it lifted off; then
+	# the paint dulled
+	var brown := Color(0.36, 0.24, 0.15)
+	var kind := "wood"
+	var col: Color
+	if d < 0.4:
+		col = Color(0.1, 0.075, 0.055).lerp(brown, smoothstep(0.14, 0.32, d))
+	elif d < 1.0:
+		col = brown.lerp(paint.lerp(brown, 0.3), smoothstep(0.4, 0.75, d))
+		# (here and there the paint blistered off to the grey wood under it)
+		if bits.randf() < 0.35:
+			col = col.lerp(Color(0.42, 0.38, 0.33), 0.55)
+	else:
+		kind = ""
+		col = paint.lerp(Color(0.22, 0.17, 0.13), clampf((1.6 - d) / 0.6, 0.0, 1.0) * 0.4)
+	return [kind, col.darkened(smoke * bits.randf_range(0.6, 1.0) + bits.randf_range(0.0, 0.06))]
+
+
+## How a painted board looks `d` below where the fire burned it off (as
+## _scorch, but running on smoothly, so that board after board reads as one
+## scorch): charcoal under the burn line; then the paint burned off and the
+## bare wood toasted a pale brown; then the paint blistered, grey wood
+## showing; then the paint `paint`, duller nearer; `smoke` darker over an
+## opening.
+static func _scorch_col(d: float, paint: Color, smoke: float) -> Color:
+	var toast := Color(0.46, 0.31, 0.19)
+	var blister := paint.lerp(Color(0.46, 0.42, 0.37), 0.5)
+	var col := Color(0.16, 0.145, 0.13).lerp(toast, smoothstep(0.08, 0.45, d))
+	col = col.lerp(blister, smoothstep(0.45, 0.95, d))
+	col = col.lerp(paint.lerp(Color(0.22, 0.17, 0.13), 0.25), smoothstep(0.95, 1.45, d))
+	col = col.lerp(paint, smoothstep(1.45, 2.0, d))
+	return col.darkened(smoke * (1.0 - smoothstep(0.8, 1.6, d)))
+
+
+## A scorched board from `x0` to `x1`, `y0` to `y1`, `z0` (its back) to `z1`
+## (its face; the other way, `facing` -1, z0 its face), added to `v`/`n`/`c`
+## (a mesh in `kind`, its colours in its
+## vertices): each corner as near as the fire came over it (`burn`, how high
+## the burned edge is along the wall), so the scorch runs on across it.
+static func _scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, burn: Callable, paint: Color, smoke: float, facing := 1.0, back := true) -> void:
+	var pack := func(col: Color) -> Color:
+		var t := Mats.tint_for(kind, col)
+		if not Mats.per_material:
+			t = t.srgb_to_linear()
+		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+	var b0: float = burn.call(x0)
+	var b1: float = burn.call(x1)
+	var c00: Color = pack.call(_scorch_col(b0 - y0, paint, smoke))
+	var c10: Color = pack.call(_scorch_col(b1 - y0, paint, smoke))
+	var c11: Color = pack.call(_scorch_col(b1 - y1, paint, smoke))
+	var c01: Color = pack.call(_scorch_col(b0 - y1, paint, smoke))
+	# face, back, top, bottom, ends: [corners], normal, [colours] (the back
+	# too: from the room, over a burned skin, a board's back is what shows);
+	# its face in lengths of 30 cm or less, each end its own colour, so the
+	# scorch runs smoothly along a long board rather than in blocks
+	var zb := z0 if facing > 0.0 else z1
+	var zf := z1 if facing > 0.0 else z0
+	var faces := [] if not back else [
+		[[Vector3(x0, y0, zb), Vector3(x1, y0, zb), Vector3(x1, y1, zb), Vector3(x0, y1, zb)], Vector3(0, 0, -facing), [c00, c10, c11, c01]]]
+	faces.append_array([
+		[[Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1)], Vector3(0, 1, 0), [c01, c11, c11, c01]],
+		[[Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1)], Vector3(0, -1, 0), [c00, c10, c10, c00]],
+		[[Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0)], Vector3(-1, 0, 0), [c00, c00, c01, c01]],
+		[[Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0)], Vector3(1, 0, 0), [c10, c10, c11, c11]],
+	])
+	var pieces := maxi(1, ceili((x1 - x0) / 0.3))
+	for j in pieces:
+		var xa := lerpf(x0, x1, float(j) / pieces)
+		var xb := lerpf(x0, x1, float(j + 1) / pieces)
+		var ba: float = burn.call(xa)
+		var bb: float = burn.call(xb)
+		faces.append([[Vector3(xa, y0, zf), Vector3(xb, y0, zf), Vector3(xb, y1, zf), Vector3(xa, y1, zf)], Vector3(0, 0, facing),
+			[pack.call(_scorch_col(ba - y0, paint, smoke)), pack.call(_scorch_col(bb - y0, paint, smoke)), pack.call(_scorch_col(bb - y1, paint, smoke)), pack.call(_scorch_col(ba - y1, paint, smoke))]])
+	for f: Array in faces:
+		var p: Array = f[0]
+		var nm: Vector3 = f[1]
+		var cc: Array = f[2]
+		var sn := Mats.stored_normal(nm)
+		for tri: Array in [[0, 1, 2], [0, 2, 3]]:
+			var a: Vector3 = p[tri[0]]
+			var b: Vector3 = p[tri[1]]
+			var d: Vector3 = p[tri[2]]
+			if (b - a).cross(d - a).dot(nm) > 0.0:
+				v.append_array([a, d, b])
+				c.append_array([cc[tri[0]], cc[tri[2]], cc[tri[1]]])
+			else:
+				v.append_array([a, b, d])
+				c.append_array([cc[tri[0]], cc[tri[1]], cc[tri[2]]])
+			n.append_array([sn, sn, sn])
+
+
+## The skin inside a weatherboarded ruin's frame (boards nailed to the
+## studs' backs) at `z` (its face), `pitch` a board, burned lower than the
+## line outside (`runs`) and more raggedly: the fire was in the building.
+## Charred black near its own line, scorched below. Returns its line as
+## runs, as the outside's are.
+static func _ruin_skin(k: BuildingKit, L: float, gaps: Array, runs: Array, bits: RandomNumberGenerator, z: float, pitch: float, wood: Color, char_col: Color, timber: Color) -> Array:
+	var half := L * 0.5
+	var line: Array = []
+	var drift := bits.randf_range(0.1, 0.4)
+	var x := -half
+	while x < half - 0.001:
+		var w := minf(0.1, half - x)
+		drift = clampf(drift * 0.8 + bits.randf_range(-0.12, 0.14), 0.05, 0.7)
+		var base := _ruin_base(gaps, x + w * 0.5)
+		var top := maxf(base + 0.02, _ruin_top_at(runs, x + w * 0.5, base) - drift - bits.randf_range(0.0, 0.08))
+		line.append([x, x + w, base, top, wood, 0])
+		x += w
+	var yb := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
+	while yb < RUIN_TOP - 0.02:
+		var lo := maxf(yb, RUIN_CUT)
+		var hi := minf(yb + pitch, RUIN_TOP)
+		if hi - lo >= 0.05:
+			var a := NAN
+			for i in line.size() + 1:
+				var r: Array = line[i] if i < line.size() else []
+				var ok := not r.is_empty() and float(r[3]) >= lo + (hi - lo) * 0.6 and float(r[2]) <= lo + 0.03
+				if not r.is_empty():
+					for g: Rect2 in gaps:
+						var m := (float(r[0]) + float(r[1])) * 0.5
+						if m > g.position.x and m < g.end.x and lo < g.end.y and hi > g.position.y:
+							ok = false
+				if ok and is_nan(a):
+					a = float(r[0])
+				elif not ok and not is_nan(a):
+					var b := float(line[i - 1][1])
+					# (the fire was in the room: the skin smoked dark all over)
+					var col := wood.lerp(Color(0.12, 0.08, 0.05), 0.85)
+					k.block(Vector3(b - a, hi - lo, 0.02), Vector3((a + b) * 0.5, (lo + hi) * 0.5, z + 0.01), "wood", col, Vector3.ZERO, false)
+					# (its ends charred black where they burned)
+					for e: Vector2 in [Vector2(a, 1.0), Vector2(b, -1.0)]:
+						if absf(e.x) < half - 0.01:
+							var cl := minf(bits.randf_range(0.03, 0.09), (b - a) * 0.4)
+							k.block(Vector3(cl, (hi - lo) * bits.randf_range(0.7, 1.0), 0.022), Vector3(e.x + e.y * cl * 0.5, lo + (hi - lo) * 0.45, z + 0.01), "charred", char_col.lerp(timber, bits.randf_range(0.0, 0.2)), Vector3(0, 0, bits.randf_range(-0.1, 0.1)), false)
+					a = NAN
+		yb += pitch
+	return line
+
+
+## A ruined room's plaster, in the room's face kit (+z into the room), up to
+## RUIN_LINED round the openings in `gaps`, in `paint`: a few grids whose
+## vertex colours' alpha carries (Mats, plaster_loss) where the fire and the
+## water did most to it (under the break, round the openings, into the
+## house's corners: the shader breaks more of it away there, less mid-wall)
+## and whose colour the smoke that blackened it: soot-black from about a metre and a half
+## up, where the smoke hung under the ceiling, with a grey-brown tide line at
+## the smoke's lowest and a dirtier wash below; and in plumes up from the
+## openings it poured out of. A stone house's plaster is on rubble stone.
+func _ruin_lining(k: BuildingKit, L: float, gaps: Array, paint: Color, stone := false) -> void:
+	var kind := "ruin_plaster_stone" if stone else "ruin_plaster"
+	var tint := Mats.tint_for(kind, paint)
+	# (the room's ends are the wall's the other way round)
+	var c_lo := 1.0 if ends & 2 else 0.0
+	var c_hi := 1.0 if ends & 1 else 0.0
+	var room_gaps: Array = []
+	for g: Rect2 in gaps:
+		room_gaps.append(Rect2(-g.end.x, g.position.y, g.size.x, g.size.y))
+	# (where the smoke settled: its lowest line wanders a little along the wall)
+	var tide := 1.1 + float(hash(Vector2i(roundi(L * 100.0), ends)) & 127) * 0.0016
+	var shade := func(p: Vector2) -> Color:
+		var worse := smoothstep(RUIN_LINED - 0.85, RUIN_LINED, p.y)
+		var line := tide + 0.06 * sin(p.x * 1.7 + tide * 9.0)
+		# (feathering down over a hand's span and more, never quite black:
+		# soot is a charcoal grey)
+		var smoke := smoothstep(line - 0.1, line + 0.55, p.y) * 0.6
+		smoke = maxf(smoke, 0.26 * exp(-pow((p.y - line) / 0.14, 2.0)) + 0.14 * smoothstep(0.2, line, p.y))
+		for g: Rect2 in room_gaps:
+			var d := Vector2(maxf(maxf(g.position.x - p.x, p.x - g.end.x), 0.0), maxf(maxf(g.position.y - p.y, p.y - g.end.y), 0.0)).length()
+			worse = maxf(worse, (1.0 - smoothstep(0.0, 0.5, d)) * 0.85)
+			if p.y > g.end.y - 0.05:
+				var spread := g.size.x * 0.5 + 0.1 + (p.y - g.end.y) * 0.6
+				smoke = maxf(smoke, (1.0 - smoothstep(0.55, 1.0, absf(p.x - g.get_center().x) / spread)) * 0.74)
+		worse = maxf(worse, (1.0 - smoothstep(0.0, 0.6, p.x + L * 0.5)) * c_lo)
+		worse = maxf(worse, (1.0 - smoothstep(0.0, 0.6, L * 0.5 - p.x)) * c_hi)
+		# (the paint darkened brown-black by the smoke; its alpha how sound)
+		var m := 1.0 - clampf(smoke, 0.0, 1.0)
+		var t := Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88)
+		if not Mats.per_material:
+			t = t.srgb_to_linear()
+		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, 1.0 - clampf(worse, 0.0, 1.0)))
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var facing := Mats.stored_normal(Vector3.BACK)
+	for r: Rect2 in BuildingFurnishings.panels(Rect2(-L * 0.5, 0.0, L, RUIN_LINED), room_gaps):
+		if r.size.x < 0.005 or r.size.y < 0.005:
+			continue
+		var cols := maxi(1, ceili(r.size.x / 0.36))
+		var rows := maxi(1, ceili(r.size.y / 0.2))
+		var at := PackedVector3Array()
+		var sh := PackedColorArray()
+		for j in rows + 1:
+			for i in cols + 1:
+				var p := Vector2(r.position.x + r.size.x * i / cols, r.position.y + r.size.y * j / rows)
+				at.append(Vector3(p.x, p.y, 0.006))
+				sh.append(shade.call(p))
+		for j in rows:
+			for i in cols:
+				var a0 := j * (cols + 1) + i
+				for tri: Array in [[a0, a0 + cols + 2, a0 + 1], [a0, a0 + cols + 1, a0 + cols + 2]]:
+					for q: int in tri:
+						v.append(at[q])
+						c.append(sh[q])
+						n.append(facing)
+	if not v.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		arrays[Mesh.ARRAY_NORMAL] = n
+		arrays[Mesh.ARRAY_COLOR] = c
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		Mats.keep_arrays(mesh, arrays, true)
+		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
+	# the skirting, grimed
+	for run: Vector2 in BuildingWalls.runs(-L * 0.5, L * 0.5, 0.0, 0.1, room_gaps):
+		if run.y - run.x > 0.05:
+			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78).darkened(0.62))
+
+
+## A render's broken sheet along a run of its edge (`segs`, each [x from, x
+## to, base, top at each end, the face's colour, the break's, the lip]), in
+## one mesh (its colours in its vertices): the face up to a lip under its
+## edge, and over that the fresh break, its thickness from `z0` to `z0 + dz`
+## (the face) showing along the top and at each end where it stops.
+static func _ruin_render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind: String) -> void:
+	if segs.is_empty():
+		return
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var out := signf(dz)
+	var zf := z0 + dz
+	var zl := zf - out * 0.0015
+	var zb := z0 + out * 0.0015
+	var pack := func(col: Color) -> Color:
+		var t := Mats.tint_for(kind, col)
+		if not Mats.per_material:
+			t = t.srgb_to_linear()
+		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+	var quad := func(p: Array, nm: Vector3, col: Color) -> void:
+		var sn := Mats.stored_normal(nm)
+		for tri: Array in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]:
+			var a: Vector3 = tri[0]
+			var b: Vector3 = tri[1]
+			var cc: Vector3 = tri[2]
+			if (b - a).cross(cc - a).dot(nm) > 0.0:
+				v.append_array([a, cc, b])
+			else:
+				v.append_array([a, b, cc])
+			n.append_array([sn, sn, sn])
+			c.append_array([col, col, col])
+	for i in segs.size():
+		var sg: Array = segs[i]
+		var a: float = sg[0]
+		var b: float = sg[1]
+		var base: float = sg[2]
+		var ya: float = sg[3]
+		var yb: float = sg[4]
+		var face: Color = pack.call(sg[5])
+		var brk: Color = pack.call(sg[6])
+		var lip: float = sg[7]
+		var la := maxf(ya - lip, base)
+		var lb := maxf(yb - lip, base)
+		if maxf(la, lb) > base + 0.002:
+			quad.call([Vector3(a, base, zf), Vector3(b, base, zf), Vector3(b, lb, zf), Vector3(a, la, zf)], Vector3(0, 0, out), face)
+		quad.call([Vector3(a, la, zl), Vector3(b, lb, zl), Vector3(b, yb, zl), Vector3(a, ya, zl)], Vector3(0, 0, out), brk)
+		var up := Vector3(b - a, yb - ya, 0.0).cross(Vector3(0, 0, -out)).normalized()
+		if up.y < 0.0:
+			up = -up
+		quad.call([Vector3(a, ya, zb), Vector3(b, yb, zb), Vector3(b, yb, zl), Vector3(a, ya, zl)], up, brk)
+		# (an end where the next piece doesn't carry on from it)
+		var prev: Array = segs[i - 1] if i > 0 else []
+		if prev.is_empty() or absf(float(prev[1]) - a) > 0.001 or absf(float(prev[4]) - ya) > 0.002:
+			quad.call([Vector3(a, base, zb), Vector3(a, base, zf), Vector3(a, ya, zf), Vector3(a, ya, zb)], Vector3(-1, 0, 0), brk)
+		var next: Array = segs[i + 1] if i < segs.size() - 1 else []
+		if next.is_empty() or absf(float(next[0]) - b) > 0.001 or absf(float(next[3]) - yb) > 0.002:
+			quad.call([Vector3(b, base, zb), Vector3(b, base, zf), Vector3(b, yb, zf), Vector3(b, yb, zb)], Vector3(1, 0, 0), brk)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_COLOR] = c
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(mesh, arrays, true)
+	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
+
+
+## A weatherboarded ruin's wall above its body (its `runs`, from _ruin_burn),
+## in a kit at the wall's middle (local +z out): what a timber frame looks
+## like once the fire has been through it. The studs stand charred, each to
+## its own height, some above the boards and some burned to stumps, their
+## tops gone to a point (charcoal eats in from both faces); the boards nailed
+## across them are each burned back to their own length along the line the
+## fire reached, the paint blistered dark near it, the ends charred and
+## tapering (the upper edge goes first: flames climb); here and there a board
+## that lost its nails at one end hangs off the other; where the frame stood
+## on the wall's body, or on an opening's head, its charred sole and the ash
+## and charcoal that fell into it; and the boards below that didn't burn
+## through scorched. (Charred timber is `charred`: cracked to charcoal.)
+func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps: Array, runs: Array, bits: RandomNumberGenerator, th: float, lined: bool) -> void:
+	var half := L * 0.5
+	var face := th * 0.5
+	var surface := BuildingMaterials.surface(material)
+	var pitch: float = BuildingMaterials.value(material, "boards", 0.24)
+	# (charcoal is a dark grey, not black: it catches the light in its
+	# cracks, see "charred")
+	var char_col := Color(0.15, 0.14, 0.13)
+	var timber := Color(0.16, 0.12, 0.09)
+	# (the scorched boards, in one mesh: see _scorch_board; those burned to
+	# charcoal in another)
+	var sv := PackedVector3Array()
+	var sn := PackedVector3Array()
+	var sc_c := PackedColorArray()
+	var ch_v := PackedVector3Array()
+	var ch_n := PackedVector3Array()
+	var ch_c := PackedColorArray()
+	# the wall is a frame with a skin either side (its boards outside, boards
+	# inside too), so above its body it's hollow: between the skins, where
+	# the frame stood on the body (on an opening's head, where that's higher),
+	# its charred sole along each skin and the charcoal and ash that fell
+	# into it as it burned, black, in lengths (none across an opening's
+	# edge), lying unevenly
+	var edges: Array[float] = [-half, half]
+	for g: Rect2 in gaps:
+		edges.append_array([clampf(g.position.x, -half, half), clampf(g.end.x, -half, half)])
+	edges.sort()
+	for i in edges.size() - 1:
+		var x := edges[i]
+		while x < edges[i + 1] - 0.02:
+			var w := minf(bits.randf_range(0.3, 0.8), edges[i + 1] - x)
+			if edges[i + 1] - (x + w) < 0.1:
+				w = edges[i + 1] - x
+			var base := _ruin_base(gaps, x + w * 0.5)
+			var ph := bits.randf_range(0.01, 0.035)
+			k.block(Vector3(w, ph, th - 0.05), Vector3(x + w * 0.5, base + ph * 0.5 - 0.006, 0.0), "charred", char_col.darkened(bits.randf_range(0.2, 0.5)),
+				Vector3(bits.randf_range(-0.03, 0.03), 0.0, bits.randf_range(-0.02, 0.02)), false)
+			for zs: float in [face - 0.055, -face + 0.055]:
+				k.block(Vector3(w, 0.045, 0.06), Vector3(x + w * 0.5, base + 0.02, zs), "charred", char_col.lerp(timber, bits.randf_range(0.0, 0.2)),
+					Vector3(bits.randf_range(-0.03, 0.03), 0.0, 0.0), false)
+			x += w
+	# and on it what fell into the wall as it burned: charred ends of
+	# boards, lying every way
+	for i in int(L * 0.8):
+		var bx := bits.randf_range(-half + 0.2, half - 0.2)
+		var bl := bits.randf_range(0.12, 0.3)
+		k.block(Vector3(bl, bits.randf_range(0.02, 0.035), bits.randf_range(0.05, 0.09)), Vector3(bx, _ruin_base(gaps, bx) + 0.04, bits.randf_range(-face + 0.14, face - 0.14)), "charred",
+			char_col.darkened(bits.randf_range(0.0, 0.3)), Vector3(bits.randf_range(-0.15, 0.15), bits.randf() * TAU, bits.randf_range(-0.1, 0.1)), false)
+	# the skin inside, boards nailed to the studs' backs: the fire was in the
+	# building, so it burned lower than the outside's, raggedly, and scorched
+	# the boards under it as the outside's are
+	var inside := _ruin_skin(k, L, gaps, runs, bits, -face, pitch, Color(0.34, 0.27, 0.19), char_col, timber)
+	# and the room's side of the body under it, scorched from that line down
+	# as the outside is (the fire was in the room), into the paint
+	var inner_edge := func(x: float) -> float:
+		var t := 0.0
+		for dx: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
+			t += _ruin_top_at(inside, x + dx, RUIN_CUT)
+		return t * 0.2
+	var iy := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
+	for course in 6:
+		var lo := iy - pitch * float(course)
+		var hi := minf(lo + pitch, RUIN_CUT)
+		if lo < 0.4:
+			break
+		var x := -half
+		while x < half - 0.05:
+			var w := minf(bits.randf_range(0.35, 0.9), half - x)
+			if half - (x + w) < 0.15:
+				w = half - x
+			var clear := true
+			for g: Rect2 in gaps:
+				if x < g.end.x + 0.02 and x + w > g.position.x - 0.02 and lo < g.end.y and hi > g.position.y:
+					clear = false
+			if clear and hi - lo > 0.05:
+				_scorch_board(sv, sn, sc_c, surface, x, x + w, lo, hi, -face - 0.004, -face + 0.016, inner_edge, _crown_color(x + w * 0.5, wall), 0.0, -1.0, false)
+			x += w
+	# the studs: one at each end, either side of an opening, and a stride
+	# apart between (as a carpenter sets them out, near enough)
+	var studs: Array[float] = [-half + 0.035, half - 0.035]
+	for g: Rect2 in gaps:
+		for e: float in [g.position.x - 0.03, g.end.x + 0.03]:
+			if e > -half + 0.1 and e < half - 0.1:
+				studs.append(e)
+	var sx := -half + bits.randf_range(0.45, 0.62)
+	while sx < half - 0.25:
+		var clear := true
+		for s: float in studs:
+			if absf(s - sx) < 0.22:
+				clear = false
+		if clear:
+			studs.append(sx)
+		sx += bits.randf_range(0.52, 0.64)
+	# (a stud a hand deep behind the boards; a house's wall is framed again
+	# behind the plaster of its rooms, a barn's isn't)
+	var rows: Array[float] = [face - 0.022 - 0.045]
+	if lined:
+		rows.append(-face + 0.045)
+	for s: float in studs:
+		var base := _ruin_base(gaps, s)
+		var line := _ruin_top_at(runs, s, base)
+		var corner := absf(s) > half - 0.06
+		var top := line + bits.randf_range(-0.3, 0.45) + (0.15 if corner else 0.0)
+		if not corner and bits.randf() < 0.35:
+			top = base + bits.randf_range(0.06, 0.3)  # burned to a stump
+		top = minf(top, RUIN_TOP - 0.03)
+		if top - base < 0.05:
+			continue
+		# (charcoal, cracked, and greyed with ash in places: never one flat
+		# black)
+		var sc := char_col.lerp(timber, bits.randf_range(0.05, 0.35)).lerp(Color(0.36, 0.34, 0.32), bits.randf_range(0.1, 0.45))
+		var lean := bits.randf_range(-0.035, 0.035)
+		for z: float in rows:
+			var st := top if z == rows[0] else minf(top, base + (top - base) * bits.randf_range(0.6, 1.0))
+			k.block(Vector3(0.045, st - base, 0.09), Vector3(s, (base + st) * 0.5, z), "charred", sc, Vector3(0, 0, lean), false)
+			k.block(Vector3(0.032, 0.032, 0.09), Vector3(s - sin(lean) * (st - base) * 0.5, st, z), "charred", sc, Vector3(0, 0, PI * 0.25), false)
+	# where it closes a corner (its crown runs on past its ends: see
+	# _ruin_corner), the corner post, the heaviest timber in the frame,
+	# standing charred over the corner's own charred plate
+	for r: Array in runs:
+		if float(r[0]) < half - 0.001 and float(r[1]) > -half + 0.001:
+			continue
+		var cx := (float(r[0]) + float(r[1])) * 0.5
+		var cbase: float = r[2]
+		var ctop := minf(float(r[3]) + bits.randf_range(0.05, 0.3), RUIN_TOP - 0.03)
+		var cc := char_col.lerp(timber, bits.randf_range(0.05, 0.3)).lerp(Color(0.36, 0.34, 0.32), bits.randf_range(0.1, 0.4))
+		k.block(Vector3(0.2, bits.randf_range(0.025, 0.045), th - 0.02), Vector3(cx, cbase + 0.012, -0.01), "charred", char_col.darkened(0.45), Vector3.ZERO, false)
+		k.block(Vector3(0.12, ctop - cbase, 0.12), Vector3(cx, (cbase + ctop) * 0.5, face - 0.08), "charred", cc, Vector3.ZERO, false)
+		k.block(Vector3(0.085, 0.085, 0.12), Vector3(cx, ctop, face - 0.08), "charred", cc, Vector3(0, 0, PI * 0.25), false)
+	# the boards, course by course from the body's top: present where the
+	# fire's line stays above most of the board's height (each board its own
+	# share of it), clear of an opening
+	var boards: Array = []  # the boards left: [x0, x1, y0, y1, z0, z1, paint, smoke]
+	var yb := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
+	var step := 0.05
+	while yb < RUIN_TOP - 0.02:
+		var lo := maxf(yb, RUIN_CUT)
+		var hi := minf(yb + pitch, RUIN_TOP)
+		if hi - lo < 0.05:
+			yb += pitch
+			continue
+		var need := lo + (hi - lo) * bits.randf_range(0.45, 0.85)
+		var spans: Array[Vector2] = []
+		var a := NAN
+		var x := -half
+		while x < half - 0.001:
+			var mid := x + step * 0.5
+			var ok := _ruin_top_at(runs, mid, RUIN_CUT) >= need and _ruin_base(gaps, mid) <= lo + 0.03
+			for g: Rect2 in gaps:
+				if mid > g.position.x and mid < g.end.x and lo < g.end.y and hi > g.position.y:
+					ok = false
+			if ok and is_nan(a):
+				a = x
+			elif not ok and not is_nan(a):
+				spans.append(Vector2(a, x))
+				a = NAN
+			x += step
+		if not is_nan(a):
+			spans.append(Vector2(a, half))
+		for si in spans.size():
+			# (each board burned back as far as it did, not to a line: one
+			# that caught well goes shorter than the one over it)
+			var sp: Vector2 = spans[si]
+			var moved := Vector2(sp.x + bits.randf_range(-0.12, 0.22), sp.y - bits.randf_range(-0.12, 0.22))
+			moved = Vector2(maxf(moved.x, -half), minf(moved.y, half))
+			if sp.x <= -half + 0.001:
+				moved.x = sp.x
+			if sp.y >= half - 0.001:
+				moved.y = sp.y
+			for g: Rect2 in gaps:
+				if lo < g.end.y and hi > g.position.y and moved.x < g.end.x and moved.y > g.position.x:
+					moved = sp
+			if moved.y - moved.x >= 0.08:
+				sp = moved
+			if sp.y - sp.x < 0.08:
+				continue
+			var mid := (sp.x + sp.y) * 0.5
+			# (each length of board as near as the fire came to it: see
+			# _scorch_board)
+			var col := _crown_color(mid, wall)
+			var bx0 := sp.x
+			while bx0 < sp.y - 0.02:
+				var bw := minf(bits.randf_range(0.3, 0.7), sp.y - bx0)
+				if sp.y - (bx0 + bw) < 0.12:
+					bw = sp.y - bx0
+				var smoke := 0.0
+				for g: Rect2 in gaps:
+					if bx0 < g.end.x + 0.15 and bx0 + bw > g.position.x - 0.15 and lo >= g.end.y - 0.01:
+						smoke = 0.3
+				# (drawn once the burned edge is known: see below)
+				boards.append([bx0, bx0 + bw, lo, hi, face - 0.022, face, col, smoke])
+				if absf(lo - yb) < 0.001:
+					boards.append([bx0, bx0 + bw, yb - 0.011, yb + 0.011, face, face + 0.016, col.darkened(0.12), smoke])
+				bx0 += bw
+			for e: Vector2 in [Vector2(sp.x, -1.0), Vector2(sp.y, 1.0)]:
+				# (how far it could reach on before the wall's end or an
+				# opening: there it was sawn, not burned)
+				var room := half - 0.01 - e.y * e.x
+				for g: Rect2 in gaps:
+					if lo < g.end.y and hi > g.position.y:
+						var edge := g.position.x if e.y > 0.0 else g.end.x
+						var d := (edge - e.x) * e.y
+						if d > -0.01:
+							room = minf(room, d - 0.01)
+				if room < 0.04:
+					continue
+				# the end charred and tapering: the flames climbed, so the
+				# upper edge burned back furthest and the lower reaches on
+				# past it
+				var cl := minf(bits.randf_range(0.03, 0.08), (sp.y - sp.x) * 0.3)
+				k.block(Vector3(cl, hi - lo, 0.024), Vector3(e.x - e.y * cl * 0.5, (lo + hi) * 0.5, face - 0.011), "charred", char_col, Vector3.ZERO, false)
+				var reach := minf(bits.randf_range(0.03, 0.15), room)
+				# (not every end burned to a taper: some just to a black edge)
+				if reach > 0.02 and bits.randf() < 0.65:
+					var q := bits.randi_range(1, 3)
+					var tip := PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5 + float(q) * 0.25, 0.5), Vector2(-0.5, 0.5)])
+					# (the shape reaches right: turned round for an end that reaches left)
+					k.part(BuildingKit.extrusion("char_tip|%d" % q, tip, 1.0), "charred", Mats.place(Vector3(e.x + e.y * reach * 0.5, (lo + hi) * 0.5, face - 0.011),
+						Vector3(0, 0 if e.y > 0.0 else PI, bits.randf_range(-0.06, 0.06)), Vector3(reach, hi - lo, 0.02)), char_col.lerp(timber, bits.randf_range(0.0, 0.25)), false)
+		yb += pitch
+	# how high the boards still stand along the wall (the burned edge, as the
+	# boards left it, smoothed by a board's length or so: the heat that
+	# burned them off scorched what's below, whatever length it was in)
+	# (worked out once every 5 cm along the wall)
+	var stand := PackedFloat32Array()
+	stand.resize(ceili(L / 0.05) + 1)
+	stand.fill(RUIN_CUT)
+	for b: Array in boards:
+		for q in range(maxi(0, ceili((float(b[0]) + half) / 0.05)), mini(stand.size(), ceili((float(b[1]) + half) / 0.05))):
+			stand[q] = maxf(stand[q], float(b[3]))
+	var edge := func(x: float) -> float:
+		var t := 0.0
+		for dx: float in [-0.45, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45]:
+			t += stand[clampi(roundi((x + dx + half) / 0.05), 0, stand.size() - 1)]
+		return t / 7.0
+	# (a board up at the burned edge is charcoal: in the charred surface,
+	# cracked; the rest in the wall's own, the paint)
+	for b: Array in boards:
+		var top_d: float = minf(float(edge.call(b[0])), float(edge.call(b[1]))) - float(b[3])
+		if top_d < 0.14:
+			_scorch_board(ch_v, ch_n, ch_c, "charred", b[0], b[1], b[2], b[3], b[4], b[5], edge, b[6], b[7])
+		else:
+			_scorch_board(sv, sn, sc_c, surface, b[0], b[1], b[2], b[3], b[4], b[5], edge, b[6], b[7])
+	# and below where the frame burned out, the boards that didn't burn
+	# through, each length as near as the fire came over it (_scorch): black
+	# under the burn, scorched brown, then the paint blistered and peeling
+	# for a metre and more down, duller to the sound paint below; smoke up
+	# over an opening. Each over its own lap (so the lap shadow is its own),
+	# in lengths as the boards lie, clear of an opening.
+	var by := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
+	for course in 6:
+		var lo := by - pitch * float(course)
+		var hi := minf(lo + pitch, RUIN_CUT)
+		if lo < 0.4:
+			break
+		var x := -half
+		while x < half - 0.05:
+			var w := minf(bits.randf_range(0.35, 0.9), half - x)
+			if half - (x + w) < 0.15:
+				w = half - x
+			var mid := x + w * 0.5
+			var near := minf(_ruin_top_at(runs, x + 0.02, RUIN_CUT), _ruin_top_at(runs, x + w - 0.02, RUIN_CUT)) - hi
+			var clear := true
+			var smoke := 0.0
+			for g: Rect2 in gaps:
+				if x < g.end.x + 0.02 and x + w > g.position.x - 0.02 and lo - 0.011 < g.end.y and hi > g.position.y:
+					clear = false
+				if x < g.end.x + 0.2 and x + w > g.position.x - 0.2 and lo >= g.end.y - 0.3:
+					smoke = 0.2
+			if clear and hi - lo > 0.05 and near < 2.4:
+				# (over its lap, up under the next board's, or to the body's top)
+				var b0 := lo - 0.011
+				var b1 := hi if hi >= RUIN_CUT - 0.001 else hi - 0.011
+				_scorch_board(sv, sn, sc_c, surface, x, x + w, b0, b1, face - 0.01, face + 0.018, edge, _crown_color(mid, wall), smoke, 1.0, false)
+			x += w
+	for group: Array in [[sv, sn, sc_c, surface], [ch_v, ch_n, ch_c, "charred"]]:
+		if (group[0] as PackedVector3Array).is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = group[0]
+		arrays[Mesh.ARRAY_NORMAL] = group[1]
+		arrays[Mesh.ARRAY_COLOR] = group[2]
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		Mats.keep_arrays(mesh, arrays, true)
+		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(group[3])), Transform3D.IDENTITY, Color(1, 1, 1), false)
+
+
 ## (server) This wall's or roof's lamps are out (see house_dark). Whether
 ## they were on till now.
 func go_dark() -> bool:
@@ -3878,13 +6455,14 @@ func _covers(p: Vector3, margin: float) -> bool:
 func _rebuild_model() -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self)
-	if not skind in ["tree", "car", "house_wall", "roof"]:
+	if not skind in ["tree", "car", "house_wall", "roof", "bridge"]:
 		return
 	model.queue_free()
 	_char_mats.clear()
 	_lit_glass = false
 	_build_model()
 	_apply_tilt()
+	_draw_holes()
 	model.visible = view_active
 	_char = 0.0  # (built charred black already)
 	_char_set = -1.0
@@ -3904,6 +6482,14 @@ func _fire_box() -> Array:
 		"watchtower":
 			return [Vector3(0, 3.6, 0), Vector3(1.4, 3.0, 1.4)]
 		"roof":
+			if _roof_form.has("pitch") and not _roof_form.has("flat"):
+				# (the fire that's through the roof shows along the ridge, where
+				# the hot gas under it finds its way out first; the slopes burn
+				# through in vents of their own: _vents_view)
+				# (sized as the roof, for its smoke and light; _burn_view keeps its
+				# flames to the ridge)
+				var ridge := float(_roof_form.h) + tan(deg_to_rad(float(_roof_form.pitch))) * float(_roof_form.W) * 0.5
+				return [Vector3(0, ridge - 0.3, 0), Vector3(size.x * 0.4, 0.3, size.z * 0.4)]
 			return [Vector3(0, size.y + 1.0, 0), Vector3(size.x * 0.4, 0.9, size.z * 0.4)]
 		"car":
 			return [Vector3(0, 0.9, 0.3), Vector3(0.75, 0.45, 1.5)]
@@ -3911,6 +6497,8 @@ func _fire_box() -> Array:
 			if skind == "wreck" and _wreck_engine_deck.is_finite():
 				return [model.transform * _wreck_engine_deck, Vector3(0.55, 0.45, 0.55)]
 			var ws := size if size != Vector3.ONE else Vector3(3.4, 2.0, 6.2)
+			if skind == "rubble":
+				ws.y = 0.0  # (its size.y names what it's of, see _rubble_of)
 			return [Vector3(0, ws.y * 0.6, 0), Vector3(ws.x * 0.32, ws.y * 0.35, ws.z * 0.3)]
 		"bunker":
 			return [Vector3(0, 2.7, 0), Vector3(2.4, 0.4, 2.4)]
@@ -3942,11 +6530,142 @@ func _burn_view() -> void:
 			world.fx.vfx.add_child(_fire_fx)
 			_fire_fx.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(box[0]))
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
+			if _roof_burns():
+				var rf := _roof_form
+				var run := float(rf.L) * (0.14 if rf.hipped else 0.22)
+				var strip := Vector3(run, 0.2, 0.3) if absf(float(rf.ang)) < 0.1 else Vector3(0.3, 0.2, run)
+				var fl := _fire_fx.get_node("Fire") as GeometryInstance3D
+				Vfx.pm_set(fl, &"emission_box_extents", strip)
+				# (most of the flame comes out of the vents as the fire burns
+				# through: along the ridge only a few tongues lick up, here and
+				# there, not a row of them)
+				var n := maxi(6, int(fl.get(&"amount")) / 4)
+				fl.set(&"amount", n)
+				fl.set_meta(&"amount", n)
+				_draw_over_roof(_fire_fx)
 		world.fx.vfx.set_fire(_fire_fx, burn)
+		if skind == "roof":
+			_window_fires_view()
 	elif _fire_fx and was > 0:
+		_vents_out()
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == "wreck" else (45.0 if skind in ["rubble", "car"] else 30.0))
 		_fire_fx = null
+		for wf in _window_fires:
+			world.fx.vfx.smoulder(wf, 25.0, false)
+		_window_fires.clear()
+
+
+## (view, a roof) The house under a burning roof is burning too: once it's
+## well alight, flames lick out of the tops of its windows and doorways and
+## smoke rolls up the wall over them, the way a house fire vents (the roof's
+## own flames carry the light; these add none). As the roof dies down so do
+## they.
+var _window_fires: Array = []
+var _windows_lit := false
+## (view, a burning pitched roof) Where the fire burns through the roof: one
+## vent and then another opening in the slopes as the fire under them takes
+## the battens and the tiles fall in, each a ragged black hole with its
+## charred edges glowing, flames and smoke pouring out of it, the tiles above
+## it sooted. [fire, opens at (of _char), centre (local), widest radius]
+var _vents: Array = []
+const WINDOW_FIRES := 5
+
+
+func _vents_view() -> void:
+	if _vents.is_empty():
+		var rf := _roof_form
+		if not rf.has("pitch") or rf.has("flat"):
+			return
+		var L := float(rf.L)
+		var W := float(rf.W)
+		var slope := tan(deg_to_rad(float(rf.pitch)))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = eid * 2654435761 + 17
+		var n := clampi(int(L * W / 18.0), 2, 4)
+		for i in n:
+			# spread along the roof, on either slope, between eaves and ridge
+			var along := (float(i) + 0.5) / float(n) * L * 0.8 - L * 0.4 + rng.randf_range(-0.4, 0.4)
+			var across := (1.0 if (i + int(eid)) % 2 == 0 else -1.0) * W * 0.5 * rng.randf_range(0.25, 0.6)
+			var y := float(rf.h) + slope * (W * 0.5 - absf(across))
+			if rf.hipped:
+				y = minf(y, float(rf.h) + slope * (L * 0.5 - absf(along)))
+			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
+			at.y = y
+			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
+	for v in _vents:
+		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
+		if open <= 0.0:
+			continue
+		if v[0] == null:
+			var r: float = v[3]
+			var vf: Node3D = world.fx.vfx.make_fire(Vector3(r * 0.8, 0.45, r * 0.8), Vfx.SMOKE_WOOD)
+			vf.set_meta(&"unlit", true)
+			world.fx.vfx.add_child(vf)
+			vf.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(v[2] + Vector3(0, 0.25, 0)))
+			vf.visible = view_active
+			_draw_over_roof(vf)
+			v[0] = vf
+		if is_instance_valid(v[0]):
+			world.fx.vfx.set_fire(v[0], clampf(burn * (0.3 + 0.9 * open), 0.0, 1.0))
+
+
+## (view) Where the roof has burnt through, in the world, for the char:
+## [centre, radius now] for each vent open.
+func _vent_holes() -> Array:
+	var out: Array = []
+	for v in _vents:
+		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
+		if open > 0.0:
+			var g := to_global(v[2])
+			out.append(Vector4(g.x, g.y, g.z, float(v[3]) * (0.35 + 0.65 * open)))
+	return out
+
+
+## (view) A fire on the roof is drawn after the roof's char: both are
+## see-through and write no depth, so sorted by their middles the char, nearer
+## the eye, would paint over the flames leaping out in front of it.
+static func _draw_over_roof(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).sorting_offset = 12.0
+	for ch in n.get_children():
+		_draw_over_roof(ch)
+
+
+## (view) A pitched roof: it chars as a roof does (soot through its tiles,
+## burnt through in vents), not as a timber hut does.
+func _roof_burns() -> bool:
+	return skind == "roof" and _roof_form.has("pitch") and not _roof_form.has("flat")
+
+
+func _vents_out() -> void:
+	for v in _vents:
+		if v[0] != null and is_instance_valid(v[0]):
+			world.fx.vfx.smoulder(v[0], 25.0, false)
+	_vents.clear()
+
+
+func _window_fires_view() -> void:
+	if not _windows_lit and burn > 0.45:
+		_windows_lit = true
+		var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
+		var found: Array = []
+		for st: Structure in world.structures_near(position, maxf(size.x, size.z)):
+			if st.skind == "house_wall" and not st.gone and st.variant in [1, 2, 3] \
+					and Defs.point_in_obb(Vector2(st.position.x, st.position.z), Vector2(position.x, position.z), half, yaw):
+				found.append(st)
+		# (a few of them: the fire breaks out of one window here and another there)
+		found.sort_custom(func(a, b): return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
+		for st: Structure in found.slice(0, WINDOW_FIRES):
+			var head := 1.75 if st.variant == 2 else 1.85
+			var wf: Node3D = world.fx.vfx.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)
+			wf.set_meta(&"unlit", true)
+			world.fx.vfx.add_child(wf)
+			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
+			_window_fires.append(wf)
+	for wf in _window_fires:
+		if is_instance_valid(wf):
+			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
 
 ## (view) In the snow, the heat of its own fire melting the snow off it
@@ -3969,6 +6688,8 @@ func melt_snow(melted: float) -> void:
 
 ## (view) While it burns it chars, and the char glows with embers.
 func _fire_view(dt: float) -> void:
+	if skind == "roof" and burn > 0.0 and _fire_fx != null:
+		_vents_view()
 	if burn > 0.0:
 		# A wreck (or a car the fire has already gutted) was built burnt out:
 		# rust and ash with soot along its flanks. The fire on it only
@@ -4001,13 +6722,16 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 	var k := VehicleModels.stocked(look) if look != "" else null
 	var how := "copied"
 	if k == null:
-		if (look != "" or skind != "wreck") and _streamed and world != null and world.loaded and world.structure_view != null:
+		if _streamed and world != null and world.loaded and world.structure_view != null:
 			# (one that can't be shared, a tractor or a van whose seed shapes more
 			# than its paint, is built over the frames too, under a key of its own
-			# that never goes into the stock: built in the frame, it was 40-95 ms;
-			# a wreck's hulk is told apart by more than the queue passes on)
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid)
+			# that never goes into the stock: built in the frame, it was 40-95 ms.
+			# A battle's wreck too: built in the frame, each vehicle knocked out
+			# was a frame of 75-160 ms; meanwhile the vehicle she was stands in.)
+			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid, skind == "wreck")
 			how = "queued"
+			if skind == "wreck":
+				_borrow_hulk(int(wreck_finish.get("seed", -1)))
 		else:
 			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == "wreck")
 			VehicleModels.stock(look, k)
@@ -4018,8 +6742,37 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look if look != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
 
 
+## (view) The model of the vehicle a wreck was, standing in for the wreck's
+## own while that is built over the next frames (Vehicle.model, taken from the
+## vehicle cleared away: World.gone_entity). Freed when the wreck's arrives.
+var _stand_in: Node3D
+
+
+func _borrow_hulk(vehicle_eid: int) -> void:
+	var v := world.gone_entity(vehicle_eid) as Vehicle if vehicle_eid >= 0 else null
+	if v == null or not is_instance_valid(v.model):
+		return
+	var hulk := v.model
+	var at := v.transform * hulk.transform  # (the vehicle is out of the tree, under the world as before)
+	v.model = null
+	hulk.get_parent().remove_child(hulk)
+	world.add_child(hulk)
+	hulk.transform = at
+	hulk.visible = true
+	_stand_in = hulk
+	# (should the build be given up, the stand-in still goes)
+	world.get_tree().create_timer(4.0).timeout.connect(_drop_stand_in)
+
+
+func _drop_stand_in() -> void:
+	if is_instance_valid(_stand_in):
+		_stand_in.queue_free()
+	_stand_in = null
+
+
 ## (view) The vehicle model built for it over the last frames (see _vehicle_model).
 func _vehicle_ready(k: VehicleModels) -> void:
+	_drop_stand_in()
 	_dress_vehicle(k)
 	# (charred while it waited: the char goes on what has arrived)
 	_char_mats.clear()
@@ -4086,9 +6839,15 @@ func _apply_char(glow: float) -> void:
 				mi.material_override = own
 				_char_mats.append([own, true])
 			else:
-				var ov := world.fx.vfx.char_material()
+				var ov := world.fx.vfx.roof_char_material() if _roof_burns() else world.fx.vfx.char_material()
 				mi.material_overlay = ov
 				_char_mats.append([ov, false])
+	var holes := PackedVector4Array()
+	if _roof_burns():
+		holes.resize(4)
+		var open := _vent_holes()
+		for i in mini(open.size(), 4):
+			holes[i] = open[i]
 	for cm in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
@@ -4096,7 +6855,12 @@ func _apply_char(glow: float) -> void:
 			m.set_shader_parameter("embers", glow)
 		else:
 			m.set_shader_parameter("amount", _char)
-			m.set_shader_parameter("glow", glow * _char)
+			m.set_shader_parameter("glow", glow * _char if holes.is_empty() else glow)
+			if not holes.is_empty():
+				var rf := _roof_form
+				m.set_shader_parameter("vents", holes)
+				m.set_shader_parameter("eaves", global_position.y + float(rf.h))
+				m.set_shader_parameter("ridge", global_position.y + float(rf.h) + tan(deg_to_rad(float(rf.pitch))) * float(rf.W) * 0.5)
 
 
 func _update_visual() -> void:
@@ -4124,6 +6888,8 @@ func _update_visual() -> void:
 			damage.visible = built and trench_depth() < 0.85
 			damage.position.y = -trench_depth()
 		return
+	if skind == "bridge":
+		return  # (a bridge going up shows how far across it is: _bridge_ruin)
 	if built:
 		model.position.y = 0.0
 		model.scale = Vector3.ONE
@@ -4137,6 +6903,58 @@ func _update_visual() -> void:
 		model.position.y = -(1.0 - clampf(progress, 0.0, 1.0)) * (h + 0.3)
 		if _scaffold == null and skind in SCAFFOLD_KINDS:
 			_build_scaffold(h)
+
+
+## (view) The box the cursor picks it by, in its own frame: everything drawn
+## of it (the model as it stands now, risen part way while it's being built,
+## and the scaffolding round it), never less than its footprint, so that a
+## click anywhere on the building takes it, not just on the walls cover is
+## built from. A plain box keeps the test cheap, and it is only for picking:
+## nothing collides with it. The meshes are measured once per model and
+## scaffold, so a building rising out of the ground costs nothing more.
+func pick_box() -> AABB:
+	var base := AABB(Vector3(-foot.x - 0.4, -1.0, -foot.y - 0.4), Vector3(foot.x * 2.0 + 0.8, 1.0 + _vis_height() + 0.3, foot.y * 2.0 + 0.8))
+	if model == null or not is_inside_tree():
+		return base
+	var key := hash([model.get_instance_id(), model.get_child_count(), _scaffold.get_instance_id() if _scaffold else 0, built])
+	if key != _pick_key:
+		_pick_key = key
+		_pick_model = _drawn_box(model, Transform3D.IDENTITY)
+		_pick_scaffold = _drawn_box(_scaffold, Transform3D.IDENTITY) if _scaffold else AABB()
+	var box := base
+	if _pick_model.size != Vector3.ZERO:
+		box = box.merge(model.transform * _pick_model)
+	if _pick_scaffold.size != Vector3.ZERO:
+		box = box.merge(_scaffold.transform * _pick_scaffold)
+	# (what is still below the ground can't be clicked; a trench goes a metre down)
+	var lo := maxf(box.position.y, -1.0)
+	box.size.y = box.end.y - lo
+	box.position.y = lo
+	return box
+
+
+var _pick_key := 0
+var _pick_model := AABB()
+var _pick_scaffold := AABB()
+
+
+## The bounds of the meshes shown under `n`, in the frame `xf` maps n's into:
+## decals, labels and particles don't count (a decal's box is the volume it
+## projects through, far bigger than the mark it leaves).
+static func _drawn_box(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	for c in n.get_children():
+		if not c is Node3D or not (c as Node3D).visible:
+			continue
+		var cx: Transform3D = xf * (c as Node3D).transform
+		if c is MeshInstance3D or c is MultiMeshInstance3D:
+			var a := cx * (c as VisualInstance3D).get_aabb()
+			if a.size != Vector3.ZERO:
+				out = a if out.size == Vector3.ZERO else out.merge(a)
+		var sub := _drawn_box(c, cx)
+		if sub.size != Vector3.ZERO:
+			out = sub if out.size == Vector3.ZERO else out.merge(sub)
+	return out
 
 
 ## Which local side (+-z) of a trench faces the enemy.
@@ -4158,6 +6976,8 @@ func _vis_height() -> float:
 			return 3.5
 		"helipad":
 			return 0.3
+		"rubble":
+			return 1.0  # (its size.y names what it's of, see _rubble_of)
 	return maxf(1.0, size.y)
 
 
@@ -4378,16 +7198,32 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 		_bake.part(mesh, Mats.get_mat(kind), xf, t if t != Color(1, 1, 1) else null, shadow)
 
 
+## How far off a side's own works (a FOB, a gun nest, wire) are drawn as
+## their distant mesh: one surface in flat colours, with lighter versions of
+## its own (ModelLod.distant_later), from where their sandbag weave and
+## timber grain are a few pixels.
+const FORT_LOD := 120.0
+
+
 func _build_model() -> void:
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
-	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.structure_view != null
+	# (a host's too, built before its view exists: see Mats.keep_flat)
+	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.has_view
+	# (a side's own works aren't merged into the scenery blocks and their
+	# levels of detail: they get a distant mesh of their own, made of the
+	# triangles kept here; see ModelLod.distant_later)
+	var own_lod := team >= 0 and ((world != null and world.has_view) or ModelLod.bake_now)
+	if own_lod:
+		Mats.keep_flat = true
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
 	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) or skind == "research" else null
 	_body = []
+	_ruined = _ruin_wall()
+	_crown_parts = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (look if look > 0 else eid) * 7919 + variant
 	var bags: Array = []
@@ -4420,7 +7256,26 @@ func _build_model() -> void:
 		if skind == "house_wall":
 			# (what it was tinted, for stains to fade into: see _tone)
 			var drawn := Res.mat(col).albedo_color
-			_body.append([Rect2(p.p.x - p.s.x * 0.5, p.p.y - p.s.y * 0.5, p.s.x, p.s.y), Mats.tint_for(_surf_kind(drawn, null), drawn)])
+			var pp: Vector3 = p.p
+			var ps: Vector3 = p.s
+			if _ruined:
+				# a ruin's wall stands whole only to RUIN_CUT: above it each
+				# part's masonry is its broken crown (see _ruin_crown), in the
+				# colour it was drawn in
+				var bottom: float = pp.y - ps.y * 0.5
+				if pp.y + ps.y * 0.5 > RUIN_CUT + 0.01:
+					_crown_parts.append([pp.x - ps.x * 0.5, pp.x + ps.x * 0.5, drawn])
+				if bottom >= RUIN_CUT - 0.01:
+					continue
+				ps.y = minf(ps.y, RUIN_CUT - bottom)
+				pp.y = bottom + ps.y * 0.5
+			_body.append([Rect2(pp.x - ps.x * 0.5, pp.y - ps.y * 0.5, ps.x, ps.y), Mats.tint_for(_surf_kind(drawn, null), drawn)])
+			if _ruined:
+				# (square-edged, so the crown carries on up from it with no seam)
+				_skinned(BuildingKit.plain(ps), Res.mat(col), pp, Vector3(0, p.r, 0), Vector3.ONE, true)
+			else:
+				_bx(pp, ps, col, p.r, true)
+			continue
 		_bx(p.p, p.s, col, p.r, skind != "floor")
 	var tc := _flag_color()
 	match skind:
@@ -4471,13 +7326,27 @@ func _build_model() -> void:
 		"church":
 			_church_model(rng)
 		"rubble":
-			# a heap of broken masonry over the boxes it covers with
-			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng)
+			# a heap of broken masonry over the boxes it covers with: where a
+			# house's wall came down (its colour index one up in size.y, see
+			# _rubble_of), what that wall was built of
+			var made := ""
+			var brick := Color(0.5, 0.29, 0.22)
+			var face: Variant = null
+			if size.y >= 1.0:
+				var hci := int(size.y) - 1
+				var hmat := BuildingMaterials.house(hci)
+				var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
+				made = BuildingMaterials.value(hmat, "finish", "")
+				brick = Mats.COMMON_BRICK if made == "render" else hcol
+				face = hcol if made == "render" else null
+			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
 		"floor":
 			# a rug in most houses' main room, lying flat
+			# (a ruin's charred, under what fell on it)
 			if size.x > 3.0 and size.z > 3.0 and rng.randf() < 0.65 and variant != 2 and variant != 3:
+				var fabric: Color = BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()]
 				BuildingFurnishings.rug(_kit(rng), Vector3(rng.randf_range(-0.6, 0.6), 0.06, rng.randf_range(-0.5, 0.5)),
-					Vector2(minf(size.x * 0.4, 3.0), minf(size.z * 0.4, 2.2)), BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()])
+					Vector2(minf(size.x * 0.4, 3.0), minf(size.z * 0.4, 2.2)), fabric.lerp(Color(0.1, 0.09, 0.08), 0.72) if variant == 1 else fabric)
 			# a ruin: its roof burned and fell in on the floor
 			if variant == 1 and size.x > 3.0 and size.z > 3.0:
 				BuildingWeathering.ruin(_kit(rng), size, 0.06, rng)
@@ -4502,6 +7371,9 @@ func _build_model() -> void:
 				BuildingFarm.barn(_kit(home), size, entry, home)
 		"bridge":
 			_bridge_model(rng)
+			_bridge_shown = _bridge_look()
+			if variant != BridgeModels.QUAY and (wrecked or not built):
+				_bridge_ruin(rng)
 		"dock":
 			DockModel.build(model, team, size)
 		"roof":
@@ -4871,17 +7743,21 @@ func _build_model() -> void:
 				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
 			WorksModels.tower(model, rng, bags)
 		"helipad":
-			var white := Color(0.9, 0.9, 0.85)
-			_box(Vector3(0, 0.06, 0), Vector3(size.x, 0.12, size.z), Color(0.4, 0.4, 0.38), 0.0, false)
-			_box(Vector3(-1.2, 0.13, 0), Vector3(0.5, 0.02, 3.6), white, 0.0, false)
-			_box(Vector3(1.2, 0.13, 0), Vector3(0.5, 0.02, 3.6), white, 0.0, false)
-			_box(Vector3(0, 0.13, 0), Vector3(2.4, 0.02, 0.5), white, 0.0, false)
-			for x in [-4.6, 4.6]:
-				for z in [-4.6, 4.6]:
-					Res.mi(model, Res.sphere(0.12, 6), Res.mat(Color(1, 0.6, 0.2), 0.5, 3.0, true), Vector3(x, 0.2, z), Vector3.ZERO, false)
-			Res.mi(model, Res.cyl(0.04, 0.04, 3.0, 4), Res.mat(Color(0.7, 0.7, 0.7)), Vector3(4.8, 1.5, -4.8))
-			_box(Vector3(5.3, 2.85, -4.8), Vector3(1.0, 0.35, 0.3), Color(1.0, 0.5, 0.1))
-			_flag = _box(Vector3(-4.8, 0.5, 4.8), Vector3(0.6, 0.6, 0.6), tc)
+			# a forward helipad (BuildingAirfield): the pad laid to the ground
+			# under it, its markings and edge lights, the windsock, the fuel
+			# and the fire point
+			var ground := Callable()
+			if world != null and not world.terrain.landform.heights.is_empty():
+				var site := Transform3D(Basis(Vector3.UP, yaw), position)
+				var land: Landform = world.terrain.landform
+				var foot_y := position.y
+				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
+			var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
+			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
+			# its flag hangs from the halyard as cloth, out with the wind as the
+			# windsock flies (the halyard runs 6 cm off the pole)
+			var downwind := Vector3(wind.x, 0, wind.z).normalized()
+			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
 		"tunnel":
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
 			var hang := WorksModels.tunnel_mouth(model, rng)
@@ -4891,6 +7767,7 @@ func _build_model() -> void:
 	_skin(model)
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
+	var lods: Array = []  # [node, what stays out of its distant mesh]
 	for lf in _door_leaves:
 		keep.append(lf[0])
 	if not _mg.is_empty():
@@ -4909,10 +7786,15 @@ func _build_model() -> void:
 					if child.name == "Scrape" or String(child.name).begins_with("Pile"):
 						moving.append(child)
 			Mats.merge_static(sub, moving)
+			lods.append([sub, moving])
 	if _bake:
 		_bake.commit(model)
 		_bake = null
 	Mats.merge_static(model, keep)
+	if own_lod:
+		lods.append([model, keep])
+		for e: Array in lods:
+			ModelLod.distant_later(e[0], FORT_LOD, e[1])
 	Mats.keep_flat = false
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
@@ -4967,10 +7849,9 @@ static var _bag_mesh: ArrayMesh
 
 ## A filled sandbag in a unit box (its length along x): a pillow pressed flat
 ## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under.
-static func _pillow() -> ArrayMesh:
-	var segs := 16
-	var rings := 9
+## neck at +x narrower, lower and folded under (`segs` facets round it and
+## `rings` along it: fewer for a bag that's one of many in a merged model).
+static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
 	var k := 0.4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -4996,17 +7877,26 @@ static func _pillow() -> ArrayMesh:
 				st.add_vertex(q[idx])
 	st.index()
 	st.generate_normals()
-	return st.commit()
+	# (lighter versions of its own: a FOB lays some eight hundred of them, each
+	# drawn in full in every shadow cascade wherever it stood)
+	return ModelLod.with_levels(st.commit())
 
 
 ## The bags each side fills, as [colour (against the bag cloth), share]: the
-## Coalition's tan and coyote polypropylene with some olive; the Rebels'
-## hessian, white feed sacks and whatever else was going; a mix for the rest.
+## Coalition's coyote and tan polypropylene with some olive; the Rebels'
+## hessian, faded feed sacks and surplus grey-green; a mix for the rest. All
+## of them muted and close in tone, as sacks are a season out in the sun and
+## the dust: no lot stands out of a wall brighter or redder than the earth
+## they're filled with (the first lots, nearly white feed sacks and a
+## near-orange hessian, read as candy against the scanned ground and walls).
 const BAG_COLS := [
-	[[Color(1.0, 1.0, 1.0), 0.55], [Color(0.98, 0.9, 0.84), 0.25], [Color(0.84, 0.97, 0.84), 0.2]],
-	[[Color(0.92, 0.8, 0.66), 0.45], [Color(1.36, 1.44, 1.72), 0.3], [Color(0.9, 1.02, 0.95), 0.1], [Color(1.0, 1.0, 1.0), 0.15]],
-	[[Color(1.0, 1.0, 1.0), 0.5], [Color(0.92, 0.8, 0.66), 0.3], [Color(1.36, 1.44, 1.72), 0.2]],
+	[[Color(1.0, 0.98, 1.04), 0.55], [Color(1.1, 1.1, 1.2), 0.25], [Color(0.84, 0.92, 0.95), 0.2]],
+	[[Color(0.94, 0.92, 0.98), 0.45], [Color(1.12, 1.16, 1.32), 0.3], [Color(0.86, 0.96, 1.1), 0.1], [Color(1.0, 1.0, 1.0), 0.15]],
+	[[Color(1.0, 1.0, 1.0), 0.5], [Color(0.94, 0.92, 0.98), 0.3], [Color(1.12, 1.16, 1.32), 0.2]],
 ]
+## The dust of the ground they stand on, against the bag cloth: a dull
+## grey-brown that tones every lot down toward the earth round them.
+const BAG_DUST := Color(0.84, 0.82, 0.9)
 const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "bag" surface's own colour
 ## Bags filled from a trench's own spoil and left out in it: all one hessian,
 ## caked in the same earth, so a parapet reads as part of the ground.
@@ -5099,10 +7989,16 @@ func _bag(xf: Array[Transform3D], cols: Array[Color], p: Dictionary, pb: Basis, 
 				pick = i
 				break
 	var c: Color = pal[pick][0]
-	var k := rng.randf_range(0.86, 1.06) + (0.06 if top else 0.0)
+	var k := rng.randf_range(0.9, 1.04) + (0.05 if top else 0.0)
 	if _trench_bags():
 		c = c.lerp(C_DIRT * 1.5, 0.4 if top else 0.55)
 		k = rng.randf_range(0.9, 1.0) + (0.04 if top else 0.0)
+	else:
+		# the earth they were filled from and the dust of the fighting on
+		# them: more on the lower courses, where boots and rain splash it
+		# (how much, from his tone's own draw: the generator gives the same
+		# bags in the same places as before)
+		c = c.lerp(BAG_DUST, 0.15 + 1.4 * absf(k - 0.97) + (0.0 if top else 0.15))
 	var want := Color(clampf(BAG_CLOTH.r * c.r * k, 0.0, 1.0), clampf(BAG_CLOTH.g * c.g * k, 0.0, 1.0), clampf(BAG_CLOTH.b * c.b * k, 0.0, 1.0)).srgb_to_linear()
 	var base := BAG_CLOTH.srgb_to_linear()
 	cols.append(Color(want.r / base.r, want.g / base.g, want.b / base.b))
@@ -5154,7 +8050,7 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var dark := v < 0.16
 	match skind:
 		"house_wall":
-			return BuildingMaterials.surface(BuildingMaterials.house(int(size.y)))
+			return _face_surface(BuildingMaterials.house(int(size.y)))
 		"floor":
 			return "floor_tiles" if variant < 2 else "concrete_floor"
 		"rubble":

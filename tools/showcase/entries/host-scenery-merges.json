@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/host-scenery-merges.md",
+  "summary": "A host with a view keeps batched scenery's triangles while building it (Mats.keep_flat), so StructureView merges blocks without reading meshes back from the GPU; merged meshes with levels skip the de-index loop when read back.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An invisible performance change: merged blocks look the same as unmerged pieces. Measured with a temporary probe at 60 s of aivai seed 3 (--focus-town=-300,200 --zoom=45 --pitch=-18): cumulative merge time on the main thread (house walls 68.3 s to 0.96 s, floors 6.4 s to 0.07 s, trees 4.7 s to 1.0 s), blocks still waiting (68-72 to 0), viewport draw calls (shadow ~3,300 to ~1,900, visible ~3,800 to ~3,200) and static memory (+190 MB). The machine was shared with other sessions' renders, so frame timings were not usable.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

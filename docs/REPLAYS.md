@@ -94,11 +94,11 @@ godot --headless --fixed-fps 30 --path . -- --scenario=attack --seed=3 --quit-af
 godot --path . -- --replay=build/example
 godot --path . -- --replay=https://your-matchmaker/replays/RECORDING_ID
 godot --headless --fixed-fps 30 --path . -- --replay-test --no-stun
-godot --headless --path . --export-release Web web/public/game/index.html
-python .github/scripts/viewer_manifest.py web/public/game
+python .github/scripts/viewer_build.py web/public/game
 ```
 
-Create the export directory first. Then run Vite with `VITE_MATCHMAKER_URL`
+That exports the browser build as the website serves it (the game, and its photographs in packs beside it: see
+"Battle viewer" in `web/README.md`); set `GODOT` to your Godot executable. Then run Vite with `VITE_MATCHMAKER_URL`
 pointing to the local matchmaker. The standalone iframe URL is
 `/game/index.html?replay=<URL-encoded recording API URL>`.
 `tests/replay.test.mjs` checks recording, commands, rewind, forward seek, unit

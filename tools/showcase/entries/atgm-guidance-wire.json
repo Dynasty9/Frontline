@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/atgm-guidance-wire.md",
+  "title": "Guided missiles pay out their wires",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "A wire-guided anti-tank missile now trails its two control wires back to the launcher. They settle to the ground behind it and glint where they catch the sun, and they lie across the field for a while after the missile hits.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=convoy --seed=3 by day, FL_DEBUG_ROCKETS=30 FL_DEBUG_ROCKETS_KIND=atgm FL_DEBUG_ROCKETS_AT=4 FL_DEBUG_ROCKETS_OFF=40 (a missile fired across the camera's focus at 4 s), framed 4.5 s later on the ground it flew over. Before from ae3d6234 (main), after from this branch.",
+  "rationale": "The change is a thing that wasn't there: a matched pair of the same frame shows the wire lying through the grass, its glints and the thread between them. The glints' movement as the camera moves is a nicety a still can't show, but the wire itself reads in one.",
+  "source_ref": "dines/projectiles-round8 (Godot 4.7.2, Windows). Frames from --screenshot, composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/atgm-guidance-wire/wire-before-after.jpg",
+      "sha256": "31e70e6e8255fb26b38d48a81c53e3b5bc8c0a6d21ba935693af270916b263e6",
+      "caption": "Before over after: crops x200-1000 y400-600 of the frame at 8.5 s, each scaled to 1600 wide: tools/launch.py look --scenario=convoy --seed=3 --nohud --focus=-40,0 --zoom=16 --pitch=-14."
+    }
+  ],
+  "output": null
+}

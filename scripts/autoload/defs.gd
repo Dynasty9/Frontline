@@ -15,6 +15,14 @@ const L_VEHICLE := 4
 const CAP_PER_FOB := 20
 const BASE_CAP := 6
 const FOB_RADIUS := 16.0
+## Damage a wrecked FOB takes, after it's wrecked, before it's razed to the
+## ground and gone for good (half a dozen tank shells; a long while for rifles).
+const FOB_RAZE_HP := 1000.0
+## A headquarters' yard: enemy men within this of it, with none of its own
+## side's, take it (Structure._hq_tick), at HQ_PACE of a FOB's pace - half a
+## minute for a full squad, a minute for a pair - and that wins the battle.
+const HQ_RADIUS := 22.0
+const HQ_PACE := 0.2
 const BUILD_RADIUS := 70.0
 const FOB_EXPAND_RADIUS := 130.0
 const FOB_MIN_SPACING := 45.0
@@ -145,16 +153,19 @@ var UNITS := {
 	"aa_soldier": {"name": "AA Specialist", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
 	"igla": {"name": "Igla Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "manpads": 3},
 	"bearer": {"name": "Stretcher Bearer", "team": -1, "weapon": "", "hp": 100.0, "frags": 0, "smokes": 0, "build": 0.0, "heal": 1.5, "bearer": true},
+	# the player himself on the field (Pilot): one a player, dropped by parachute; in no squad, and never recruited
+	"commander": {"name": "Commander", "team": 0, "weapon": "rifle", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
+	"r_commander": {"name": "Commander", "team": 1, "weapon": "ak", "hp": 130.0, "frags": 2, "smokes": 0, "build": 1.0, "heal": 1.0, "commander": true},
 }
 
 var SQUADS := {
 	"rifle_squad": {"name": "Rifle Squad", "team": 0, "cost": 100, "time": 12.0, "members": ["rifleman", "rifleman", "rifleman", "rifleman", "medic"], "desc": "Four riflemen and a medic."},
-	"engineer_team": {"name": "Engineers", "team": 0, "cost": 70, "time": 9.0, "members": ["engineer", "engineer", "engineer"], "desc": "Build twice as fast, repair tracks and buildings."},
+	"engineer_team": {"name": "Engineers", "team": 0, "cost": 70, "time": 9.0, "members": ["engineer", "engineer", "engineer"], "desc": "Build twice as fast, repair tracks and buildings, blow bridges."},
 	"mg_team": {"name": "MG Team", "team": 0, "cost": 80, "time": 10.0, "members": ["mg_gunner", "rifleman"], "desc": "Machine gun that pins enemies down."},
 	"at_team": {"name": "AT Team", "team": 0, "cost": 90, "time": 11.0, "members": ["at_soldier", "at_soldier"], "desc": "Rocket launchers against vehicles."},
 	"mortar_team": {"name": "Mortar Team", "team": 0, "cost": 100, "time": 12.0, "members": ["mortar_gunner", "rifleman"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
 	"fighter_cell": {"name": "Fighter Cell", "team": 1, "cost": 85, "time": 10.0, "members": ["fighter", "fighter", "fighter", "fighter", "fighter", "r_medic"], "desc": "Five fighters and a medic."},
-	"digger_team": {"name": "Diggers", "team": 1, "cost": 60, "time": 8.0, "members": ["digger", "digger", "digger"], "desc": "Build fast and dig tunnels."},
+	"digger_team": {"name": "Diggers", "team": 1, "cost": 60, "time": 8.0, "members": ["digger", "digger", "digger"], "desc": "Build fast, dig tunnels and blow bridges."},
 	"pkm_team": {"name": "PKM Team", "team": 1, "cost": 70, "time": 9.0, "members": ["pkm", "fighter"], "desc": "Machine gun that pins enemies down."},
 	"rpg_team": {"name": "RPG Team", "team": 1, "cost": 80, "time": 10.0, "members": ["rpg", "rpg"], "desc": "RPGs against vehicles."},
 	"r_mortar_team": {"name": "Mortar Team", "team": 1, "cost": 90, "time": 11.0, "members": ["r_mortar", "fighter"], "desc": "Mobile mortar. Shells enemies your side has spotted, even behind cover. F = fire mission."},
@@ -196,7 +207,7 @@ var VEHICLES := {
 	"heli": {"name": "Supply Helicopter", "team": 0, "cost": 150, "time": 20.0, "hp": 320.0, "armor": 1, "speed": 20.0, "turn": 2.5, "cannon": false, "mg": "", "cap": 0, "air": true, "auto": true, "supply": true,
 		"base": "lift_heli", "size": Vector3(2.2, 2.0, 6.0), "weight": 0, "gun_h": 1.0, "desc": "Keeps flying supply straight to your neediest FOB, ignoring roads. Can be shot down."},
 	"truck": {"name": "Supply Truck", "team": -1, "cost": 0, "time": 0.0, "hp": 240.0, "armor": 0, "speed": 9.0, "turn": 2.0, "cannon": false, "mg": "", "cap": 0, "auto": true,
-		"base": "supply", "size": Vector3(2.3, 2.6, 6.0), "weight": 1, "gun_h": 2.2, "desc": "Drives supply down the road."},
+		"base": "supply", "size": Vector3(2.4, 2.6, 6.9), "weight": 1, "gun_h": 2.2, "desc": "Drives supply down the road."},
 }
 
 ## Off-map support, called on a spot (Z). One per side, with a cooldown.
@@ -331,11 +342,22 @@ func supports_for(team: int) -> Array:
 	return out
 
 
+## How far round a helipad's pad nothing else may stand (a building's "clear":
+## World.placement_error keeps it whichever goes up first). Its windsock, flag
+## and fuel pit stand up to some 4.5 m off the pad's edges, and a landing
+## site's edge is kept free of anything a rotor's sweep or its downwash could
+## catch. The widest ring any building keeps.
+const PAD_CLEAR := 5.0
+
+
+## The ring a kind of building keeps clear round its footprint (0 for most).
+func clear_of(kind: String) -> float:
+	return float(BUILDINGS[kind].get("clear", 0.0)) if BUILDINGS.has(kind) else 0.0
 var BUILDINGS := {
 	"fob": {"name": "FOB", "cost": 250, "time": 70.0, "hp": 2500.0, "size": Vector2(14, 14), "teams": [0, 1], "desc": "Forward base: +20 unit cap, ammo, lays a supply road."},
 	"barracks": {"name": "Barracks", "cost": 150, "time": 35.0, "hp": 1500.0, "size": Vector2(9, 6), "teams": [0, 1], "desc": "Trains infantry squads.", "produces": [["rifle_squad", "engineer_team", "mg_team", "at_team", "aa_team", "mortar_team"], ["fighter_cell", "digger_team", "pkm_team", "rpg_team", "igla_team", "fpv_team", "r_mortar_team"]]},
 	"factory": {"name": "Factory", "cost": 250, "time": 45.0, "hp": 2200.0, "size": Vector2(11, 10), "teams": [0, 1], "desc": "Builds vehicles.", "produces": [["tank", "ifv", "humvee"], ["technical", "btr", "old_tank", "aa_tech"]]},
-	"helipad": {"name": "Helipad", "cost": 180, "time": 30.0, "hp": 1000.0, "size": Vector2(10, 10), "teams": [0, 1], "desc": "Builds helicopters and drones. Supply helicopters fly over cut roads straight to your FOBs.", "produces": [["heli", "gunship"], []]},
+	"helipad": {"name": "Helipad", "cost": 180, "time": 30.0, "hp": 1000.0, "size": Vector2(10, 10), "clear": PAD_CLEAR, "teams": [0, 1], "desc": "Builds helicopters and drones. Supply helicopters fly over cut roads straight to your FOBs.", "produces": [["heli", "gunship"], []]},
 	"dock": {"name": "Boat Dock", "cost": 170, "time": 32.0, "hp": 1300.0, "size": Vector2(14, 12), "teams": [0, 1], "desc": "Builds boats. On the shore of the sea or the river, facing open water, on your own half of the map.", "produces": [[], []]},
 	"medic_tent": {"name": "Medic Tent", "cost": 120, "time": 25.0, "hp": 900.0, "size": Vector2(7, 5), "teams": [0, 1], "desc": "Stretcher bearers bring back the wounded and the dead."},
 	"research": {"name": "Research Post", "cost": 200, "time": 40.0, "hp": 1200.0, "size": Vector2(7, 7), "teams": [0, 1], "desc": "Unlocks upgrades."},
@@ -355,12 +377,13 @@ var BUILDINGS := {
 	"bunker": {"name": "Bunker", "cost": 160, "time": 30.0, "hp": 2600.0, "size": Vector2(5.6, 5.6), "teams": [0, 1], "desc": "Pillbox with firing slits and a roof that stops shrapnel. Right-click it with a squad to garrison."},
 	"at_post": {"name": "AT Post", "cost": 150, "time": 24.0, "hp": 900.0, "size": Vector2(4, 4), "teams": [0, 1], "desc": "Crewed anti-tank launcher (guided missile / recoilless rifle). Kills vehicles out to 130 m."},
 	"watchtower": {"name": "Watchtower", "cost": 50, "time": 14.0, "hp": 500.0, "size": Vector2(3, 3), "teams": [0, 1], "desc": "Sees 85 m over the hedges and roofs, 115 m with a lookout up it (any idle soldier beside it climbs up). Shoots over walls."},
+	"field_bridge": {"name": "Field Bridge", "cost": 180, "time": 60.0, "hp": 2800.0, "size": Vector2(7, 30), "teams": [0, 1], "desc": "A bridge thrown across a river or a lake from bank to bank: click on the water where it's to cross (it lies square across). Coalition engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge. Up to 60 m. Anybody can cross it, and it can be brought down like any bridge (engineers of either side mend a fallen one)."},
 	"tunnel": {"name": "Tunnel Entrance", "cost": 60, "time": 18.0, "hp": 700.0, "size": Vector2(3, 3), "teams": [1], "desc": "Move squads through the tunnel network. Prisoners are interrogated here."},
 }
 
 const BUILD_MENU := [
-	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "sandbags", "hesco", "concrete_wall", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
-	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "tunnel", "sandbags", "barricade", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
+	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "sandbags", "hesco", "concrete_wall", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
+	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "tunnel", "sandbags", "barricade", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
 ]
 
 ## Research: the doctrine tree (the Research Post). Four branches - the
@@ -531,6 +554,20 @@ func obb_overlap(c1: Vector2, h1: Vector2, r1: float, c2: Vector2, h2: Vector2, 
 		if absf(d.dot(ax)) > p1 + p2:
 			return false
 	return true
+
+
+## How far two oriented rectangles overlap: the least they'd have to move
+## apart along any of their axes to come clear (0 or less: they don't touch).
+func obb_depth(c1: Vector2, h1: Vector2, r1: float, c2: Vector2, h2: Vector2, r2: float) -> float:
+	var a1 := _axes(r1)
+	var a2 := _axes(r2)
+	var d := c2 - c1
+	var least := INF
+	for ax: Vector2 in [a1[0], a1[1], a2[0], a2[1]]:
+		var p1: float = h1.x * absf(a1[0].dot(ax)) + h1.y * absf(a1[1].dot(ax))
+		var p2: float = h2.x * absf(a2[0].dot(ax)) + h2.y * absf(a2[1].dot(ax))
+		least = minf(least, p1 + p2 - absf(d.dot(ax)))
+	return least
 
 
 func point_in_obb(p: Vector2, c: Vector2, h: Vector2, r: float) -> bool:

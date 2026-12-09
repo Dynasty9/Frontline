@@ -1,0 +1,46 @@
+{
+  "entry": "changelog/unreleased/smoke-and-dust.md",
+  "summary": "Fire smoke, smoke-screen particles, collapse dust, vehicle dust and puffs are drawn from the baked fluid simulations instead of round procedural puffs; burning roofs lose their row of ridge flames.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py shot) of the new smoke scenario, seed 1, which sets every kind of smoke and dust going side by side on cue",
+  "rationale": "Two before-and-after pairs from one seeded run show the change as a player sees it: a burning house, a wall coming down and a burning wreck (smoke colour, billows, the roof's flames, the collapse dust), and a smoke grenade's screen on the Low setting (one bank instead of separate balls). The billowing is motion, but the shape and light of each cloud is what changed and stills show it.",
+  "source_ref": "this branch's working tree at the commit that adds the stills, against origin/main 0acdca0 for the before shots; Godot 4.7.2 Forward+, Low preset (software Vulkan: High was too slow to render here)",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, Low preset, 1600x900, --fixed-fps 30",
+    "house": "--scenario=smoke --seed=1 --nohud --focus=14,-20 --zoom=24 --pitch=-16 --shot-at=8",
+    "screen": "--scenario=smoke --seed=1 --nohud --focus=32,-17 --zoom=16 --pitch=-14 --shot-at=10",
+    "gallery": "--scenario=smoke --seed=1 --nohud --set=effects:2,decals:true,vol_fog:true --focus=0,-20 --zoom=44 --pitch=-16 --shot-at=6"
+  },
+  "validation": [
+    "scenarios-ground smoke row (fire_roof, collapse_dust, vehicle_destroyed, fuel_spill_fire)",
+    "Unit tests, replay and determinism tests pass",
+    "The same scene rendered under the browser's Compatibility renderer with no shader or script errors (its smoke reads darker there, as the whole scene is lit darker); with effects at full and volumetric fog on, the raymarched smoke screen is unchanged"
+  ],
+  "limitations": [
+    "Stills only: the billows rolling and thinning are motion not shown.",
+    "Rendered at the Low preset; at higher effects settings the smoke screen is the raymarched volume, which this change leaves alone."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/smoke-and-dust/gallery.jpg",
+      "sha256": "f13b830ba80c76216b0e58fd43b626b77a1589154a959bc9c96d0977e2dd117b"
+    },
+    {
+      "file": "changelog/unreleased/smoke-and-dust/house-after.jpg",
+      "sha256": "9b5ac584fa6250da60d47626830a6cf27dc0e6280141395195302ee83c73d4b3"
+    },
+    {
+      "file": "changelog/unreleased/smoke-and-dust/house-before.jpg",
+      "sha256": "b11427aeb202a953f3374049f70201909eaea1ec3ae40f0790b3ec7cae80328d"
+    },
+    {
+      "file": "changelog/unreleased/smoke-and-dust/screen-after.jpg",
+      "sha256": "081b1a58187623f1912f8337a69f6708c178ebd7255a5978005bcef0fcafd9eb"
+    },
+    {
+      "file": "changelog/unreleased/smoke-and-dust/screen-before.jpg",
+      "sha256": "ddddf5bd0632283893e1bc8aaae23eba4c678e15362de6256ff596d75ee8befe"
+    }
+  ],
+  "output": null
+}

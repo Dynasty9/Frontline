@@ -121,6 +121,17 @@ func capture() -> void:
 				if st.skind == "house_wall" and st.variant == 1 and BuildingMaterials.house(int(st.size.y)) == kerb[1] and not st.dark and out.dot(to_sun) > 0.45:
 					views.append([kerb[0], st.position, 16.0, -32.0, st.yaw])
 					break
+		# a ruined house nearest the middle: its walls' broken tops close up
+		# across its garden, and from the command camera (untyped: this script
+		# compiles before the game's autoloads, so it can't name Structure)
+		var ruin = null
+		for st in world.structures_near(center, 120.0, true):
+			if st.skind == "floor" and st.variant == 1 and (ruin == null or st.position.distance_to(center) < ruin.position.distance_to(center)):
+				ruin = st
+		if ruin != null:
+			# (from its garden: the house it stood beside is on its street side)
+			views.append(["ruin", ruin.position, 18.0, -38.0, ruin.yaw - 0.9])
+			views.append(["ruin-command", ruin.position, 50.0, -55.0, 0.7])
 		# the central crossroads close up, the square, a car park from the street
 		views.append(["crossroads", center, 24.0, -48.0, 0.7])
 		for piece: Array in world.decor:
@@ -206,6 +217,70 @@ func capture() -> void:
 				var name := "coalition" if st.team == 0 else "rebels"
 				views.append([name + "-roadside-command", st.position + frame * Vector3(3, 0, 1), 50.0, -52.0, float(st.yaw) + 0.85])
 				views.append([name + "-roadside-close", st.position + frame * Vector3(7, 0, 1.5), 22.0, -32.0, float(st.yaw) + 1.05])
+	if "--capture-set=helipad" in OS.get_cmdline_user_args():
+		# Each side's helipad where its commander might put one: on open
+		# ground a little behind its first FOB, squared to the front, built.
+		# From the battle camera as that side's commander sees it, and closer.
+		views = []
+		for pad_team in 2:
+			var fob = null
+			for st in world.structures:
+				if st.skind == "fob" and st.team == pad_team:
+					fob = st
+					break
+			assert(fob != null, "Each side starts with a FOB")
+			var back := Vector3(0, 0, 1) if pad_team == 0 else Vector3(0, 0, -1)
+			var pad_yaw: float = fob.yaw
+			var spot := Vector3.INF
+			for reach in range(30, 70, 4):
+				for i in 12:
+					var turn := ceilf(i * 0.5) * 0.3 * (1.0 if i % 2 == 0 else -1.0)
+					var at: Vector3 = fob.position + Basis(Vector3.UP, turn) * back * float(reach)
+					at.y = 0.0
+					if world.placement_error(pad_team, "helipad", at, pad_yaw) == "":
+						spot = at
+						break
+				if spot != Vector3.INF:
+					break
+			assert(spot != Vector3.INF, "A helipad fits behind the FOB")
+			var pad = world.spawn("structure", {"skind": "helipad", "team": pad_team, "pos": spot, "yaw": pad_yaw, "built": true, "progress": 1.0})
+			var side_name := "coalition" if pad_team == 0 else "rebels"
+			views.append([side_name + "-pad-command", pad.position, 55.0, -50.0, pad_yaw])
+			views.append([side_name + "-pad-close", pad.position, 20.0, -40.0, pad_yaw + 0.6])
+			print("CAPTURE helipad ", side_name, " ", pad.position)
+			if pad_team == 0:
+				# and one on the steepest ground near there it may be built on,
+				# seen from below its fall: how a pad sits on a slope
+				var steep := Vector3.INF
+				var fall := 0.0
+				for gx in range(-90, 91, 6):
+					for gz in range(-90, 91, 6):
+						var at: Vector3 = fob.position + Vector3(gx, 0, gz)
+						at.y = 0.0
+						if Vector2(gx, gz).length() < 30.0 or world.placement_error(pad_team, "helipad", at, pad_yaw) != "":
+							continue
+						var lf = world.terrain.landform
+						var rise: float = absf(lf.height(at + Vector3(5, 0, 5)) - lf.height(at - Vector3(5, 0, 5))) + absf(lf.height(at + Vector3(5, 0, -5)) - lf.height(at - Vector3(5, 0, -5)))
+						if rise > fall:
+							fall = rise
+							steep = at
+				if steep != Vector3.INF:
+					var sloped = world.spawn("structure", {"skind": "helipad", "team": pad_team, "pos": steep, "yaw": pad_yaw, "built": true, "progress": 1.0})
+					var lf2 = world.terrain.landform
+					var downhill := Vector3(lf2.height(steep + Vector3(-4, 0, 0)) - lf2.height(steep + Vector3(4, 0, 0)), 0, lf2.height(steep + Vector3(0, 0, -4)) - lf2.height(steep + Vector3(0, 0, 4)))
+					var look_yaw := atan2(downhill.x, downhill.z) if downhill.length() > 0.01 else pad_yaw
+					views.append(["coalition-pad-slope", sloped.position, 18.0, -26.0, look_yaw])
+					print("CAPTURE helipad slope ", sloped.position, " rise=", fall)
+	if "--capture-set=helipad" in OS.get_cmdline_user_args():
+		# (no birds across the pads: a crow over one is the wildlife, not the pad)
+		world.atmo.wildlife.visible = false
+		# (the grass is laid out again round the new pads, World asks for it:
+		# wait for that before the first view, or it races the rebuild)
+		var pad_grass = world.atmo.grass
+		for i in 900:
+			await process_frame
+			if i > 30 and pad_grass._rebuild_t <= 0.0 and pad_grass._task < 0:
+				break
 	# (FL_ONLY_VIEW="name,x,z,distance,pitch,yaw": just that view, to match a
 	# camera another revision chose; several separated by ";")
 	if OS.has_environment("FL_ONLY_VIEW"):
@@ -222,6 +297,93 @@ func capture() -> void:
 			["bunker", Vector3(0, 0, -58), 14.0, -32.0, -0.65],
 			["position", Vector3(0, 0, -40), 55.0, -50.0, 0.35]]
 	var eyes := {}  # name -> [eye, target]: photo views that bypass the RTS camera
+	if "--capture-set=town" in OS.get_cmdline_user_args():
+		# the square's bollards: both rows from the battle camera, one row from
+		# the closest zoom, then the post at their corner from a man's eye, from
+		# a stride off, and its foot where it's set into the paving
+		var posts: Array = []
+		var post_yaw := {}
+		for piece: Array in world.decor:
+			if piece[0] == "bollard":
+				posts.append(piece[1])
+				post_yaw[piece[1]] = float(piece[2])
+		if posts.size() >= 2:
+			# (Decor lays the two rows a post of each at a time: one along z, one along x)
+			var along_z := Vector3.ZERO
+			var along_x := Vector3.ZERO
+			var corner_post: Vector3 = posts[0]
+			var corner := Vector3(posts[0].x, posts[0].y, posts[1].z)
+			for p: Vector3 in posts:
+				if absf(p.x - posts[0].x) < 0.05:
+					along_z += p / (posts.size() / 2.0)
+				else:
+					along_x += p / (posts.size() / 2.0)
+				if p.distance_to(corner) < corner_post.distance_to(corner):
+					corner_post = p
+			views.append(["bollards", (along_z + along_x) * 0.5, 72.0, -50.0, 0.7])
+			views.append(["bollards-near", along_z, 12.0, -38.0, 2.3])
+			# out of the square across the row, and along it
+			var out := Vector3(along_z.x - along_x.x, 0, 0).normalized()
+			var side := Vector3(out.z, 0, -out.x)
+			var stand: Array = [["bollard-eye", 3.6, 2.0, 1.65, 0.55], ["bollard-close", 1.25, 0.3, 0.82, 0.5], ["bollard-foot", 0.75, 0.2, 0.42, 0.12]]
+			# (from a man's eye across the row; close up and at its foot from
+			# the post's own carriageway side, where the bumpers mark it)
+			var street: Vector3 = Basis(Vector3.UP, float(post_yaw.get(corner_post, 0.0))) * Vector3.BACK
+			var along := Vector3(street.z, 0, -street.x)
+			for s: Array in stand:
+				var eye: Vector3 = corner_post + out * float(s[1]) + side * float(s[2])
+				if s[0] != "bollard-eye":
+					eye = corner_post + street * float(s[1]) + along * float(s[2])
+				eye.y = world.ground_y(eye) + float(s[3])
+				var target := corner_post
+				target.y = world.ground_y(corner_post) + float(s[4])
+				views.append([s[0], corner_post, 5.0, -30.0, 0.7])
+				eyes[s[0]] = [eye, target]
+		# a post whose band is half peeled (the posts' generators tell which:
+		# Decor.piece_seed, BuildingFittings.bollard_band), from where the torn
+		# edge shows, the oldest such post first (those are on main too)
+		var fittings = load("res://scripts/game/building_fittings.gd")
+		var decor_script = load("res://scripts/game/decor.gd")
+		if fittings.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "bollard_band"):
+			for i in world.decor.size():
+				var piece: Array = world.decor[i]
+				if piece[0] != "bollard":
+					continue
+				var band_rng := RandomNumberGenerator.new()
+				band_rng.seed = decor_script.piece_seed(i)
+				var band: Array = fittings.bollard_band(band_rng)
+				if not band[1]:
+					continue
+				# (the torn face is the band's BOLLARD_PEEL'th, turned by its start face and the post's yaw)
+				var sides: int = fittings.BOLLARD_SIDES
+				var torn: Vector3 = Basis(Vector3.UP, float(piece[2])) * Basis(Vector3.UP, TAU / sides * int(band[0])) * fittings._facet_out(fittings.BOLLARD_PEEL)
+				var post: Vector3 = piece[1]
+				var eye: Vector3 = post + torn * 1.1
+				eye.y = world.ground_y(eye) + 1.0
+				var target := post
+				target.y = world.ground_y(post) + 0.7
+				views.append(["bollard-peeled", post, 5.0, -30.0, 0.7])
+				eyes["bollard-peeled"] = [eye, target]
+				print("CAPTURE peeled bollard ", i, " at ", post, " eye ", eye, " target ", target)
+				break
+		# the parked car nearest the middle, from a squad's height and from the
+		# pavement beside it: glossy paint in the shade of the street
+		var parked = null
+		var middle := Vector3(world.town_rect.get_center().x, 0, world.town_rect.get_center().y)
+		for st in world.structures_near(middle, 80.0):
+			if st.skind == "car" and (parked == null or st.position.distance_to(middle) < parked.position.distance_to(middle)):
+				parked = st
+		if parked != null:
+			views.append(["parked", parked.position, 12.0, -38.0, parked.yaw + 0.9])
+			var flank: Vector3 = Basis(Vector3.UP, parked.yaw) * Vector3(1, 0, 0)
+			for parked_side in [1.0, -1.0]:
+				var eye: Vector3 = parked.position + flank * 4.5 * parked_side + Basis(Vector3.UP, parked.yaw) * Vector3(0, 0, 1.5)
+				eye.y = world.ground_y(eye) + 1.6
+				var target: Vector3 = parked.position
+				target.y = world.ground_y(parked.position) + 0.7
+				var parked_view := "parked-eye" if parked_side > 0.0 else "parked-eye-far"
+				views.append([parked_view, parked.position, 5.0, -30.0, 0.7])
+				eyes[parked_view] = [eye, target]
 	if "--capture-set=trench-fittings" in OS.get_cmdline_user_args():
 		# one close view of each kind of fitting, found in the scenario's own lines
 		var fittings = load("res://scripts/game/trench_fittings.gd")

@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/fire-support-hud-refresh.md",
+  "summary": "Refreshing 14 fire support rows took 0.05 ms per update, down from 0.54 ms.",
+  "medium": "measurement",
+  "stage": "Hud._update_support in headless Godot 4.7.2",
+  "rationale": "The median batch time measures CPU work in the panel refresh. The support input test checks the visible labels, cooldown colors and shortcut.",
+  "source_ref": "perf/support-row-theme",
+  "capture": {
+    "baseline": "c3b503e",
+    "method": "Attach the support box to the scene tree with team 0 selected and seven of its 14 missions ready. Advance the clock by 1/60 s per update. Time 15 batches of 300 calls after building the rows and take the median time per call."
+  },
+  "sources": [],
+  "output": null
+}

@@ -379,3 +379,14 @@ func _check_impact_and_pivot() -> void:
 	assert(absf(tank.model.rotation.z) < 0.001 and is_equal_approx(slide.position.z, gun_rest))
 	tank.free()
 	field.free()
+
+
+func test_vehicle_recordings_load_individually_and_are_reused() -> void:
+	var mixer := preload("res://scripts/autoload/sfx.gd").new()
+	var loop_player := mixer.make_loop_player("turbine_engine")
+	check(loop_player.stream is AudioStreamWAV, "the loop player receives its recording")
+	eq(mixer.streams.keys(), ["turbine_engine"], "one vehicle sound loads only its own recording")
+	check(mixer.stream("turbine_engine") == loop_player.stream, "later requests share the same stream")
+	check(mixer.stream("unknown") == null, "missing sounds keep their silent fallback")
+	loop_player.free()
+	mixer.free()

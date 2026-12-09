@@ -19,6 +19,9 @@ var _refresh_left := 0.0
 var _refresh_view := Transform3D.IDENTITY
 var _hits: Array = []  # [Rect2, "sq"/"veh", id] for each symbol drawn: what the cursor is over
 static var _contact_mesh: ArrayMesh
+var _symbols := SymbolBatch.new()
+var _marker_squads: Array = []  # [sid, screen point, size, batched] (reused)
+var _marker_vehicles: Array = []  # [vehicle, screen point, size, batched, mine, symbol] (reused)
 
 
 func _input(event: InputEvent) -> void:
@@ -115,6 +118,7 @@ func _draw() -> void:
 		_sectors(cam, maxf(a_close, a_mid))
 	_mark("interactions")
 	if Settings.get_v("bubbles"):
+		_moods(cam, vs, maxf(a_close, a_mid))
 		_speech(cam, vs, a_close, a_mid)
 	_mark("speech")
 	if labels_on and a_close > 0.0:
@@ -164,7 +168,7 @@ func _draw() -> void:
 	for st in _team_structs:
 		if st.gone or (st.team < 0 and st.skind != "town") or not st.visible:
 			continue
-		var capturable: bool = st.skind == "fob" or st.skind == "town"
+		var capturable: bool = st.skind == "fob" or st.skind == "town" or st.skind == "depot"
 		var need: bool = (not st.built) or (capturable and st.cap_prog > 0.0) or (st.team == lt and st.hp < st.max_hp * 0.98 and st.is_player_building())
 		if not need:
 			continue
@@ -250,35 +254,53 @@ func _build_groups(inp) -> void:
 		return
 	_groups_at = now
 	_groups.clear()
+	# Who is in each squad first, then each squad's figures from its own men:
+	# a few hundred dictionary writes rather than several thousand.
+	var members := {}
 	for s in hud.world.soldiers:
 		if s.sid == 0 or not s.visible or s.life == Soldier.Life.HIDDEN:
 			continue
-		var g: Dictionary = _groups.get(s.sid, {})
-		if g.is_empty():
-			g = {"mem": [], "c": Vector3.ZERO, "n": 0, "team": s.team, "lead": null, "firing": 0, "supp": 0, "pips": []}
-			_groups[s.sid] = g
-		(g["mem"] as Array).append(s)
-		var pc := Color(0.92, 0.95, 0.9)
-		if s.life == Soldier.Life.DOWNED:
-			pc = Color(1, 0.32, 0.26)
-		elif s.life != Soldier.Life.ALIVE:
-			pc = Color(0.32, 0.32, 0.3)
-		g.pips.append(pc)
-		if s.life == Soldier.Life.ALIVE:
-			g["c"] = (g["c"] as Vector3) + s.position
-			g["n"] = int(g["n"]) + 1
-			if (s.flags & Soldier.F_SHOOTING) != 0:
-				g.firing += 1
-			if (s.flags & (Soldier.F_SUPP | Soldier.F_PINNED)) != 0:
-				g.supp += 1
-			if (s.flags & Soldier.F_LEADER) != 0:
-				g["lead"] = s
-	for sid in _groups:
-		var g: Dictionary = _groups[sid]
-		g.symbol = MapSymbols.squad_symbol(g.mem)
-		g.callsign = Squad.callsign_of(g.team, int(sid)).to_upper()
-		if int(g["n"]) > 0:
-			g["c"] = (g["c"] as Vector3) / float(g["n"])
+		var mem: Array = members.get(s.sid, [])
+		if mem.is_empty():
+			members[s.sid] = mem
+		mem.append(s)
+	for sid in members:
+		var mem: Array = members[sid]
+		var c := Vector3.ZERO
+		var n := 0
+		var firing := 0
+		var supp := 0
+		var lead: Soldier = null
+		var pips := PackedColorArray()
+		pips.resize(mem.size())
+		var i := 0
+		for s: Soldier in mem:
+			if s.life == Soldier.Life.ALIVE:
+				pips[i] = PIP_UP
+				c += s.position
+				n += 1
+				if (s.flags & Soldier.F_SHOOTING) != 0:
+					firing += 1
+				if (s.flags & (Soldier.F_SUPP | Soldier.F_PINNED)) != 0:
+					supp += 1
+				if (s.flags & Soldier.F_LEADER) != 0:
+					lead = s
+			else:
+				pips[i] = PIP_DOWN if s.life == Soldier.Life.DOWNED else PIP_LOST
+			i += 1
+		var team: int = mem[0].team
+		var call_key := (team + 1) * 1000000 + int(sid)
+		var callsign: String = _callsigns.get(call_key, "")
+		if callsign == "":
+			callsign = Squad.callsign_of(team, int(sid)).to_upper()
+			_callsigns[call_key] = callsign
+		_groups[sid] = {"mem": mem, "c": c / float(n) if n > 0 else c, "n": n, "team": team, "lead": lead, "firing": firing, "supp": supp,
+			"pips": pips, "symbol": MapSymbols.squad_symbol(mem), "callsign": callsign}
+
+const PIP_UP := Color(0.92, 0.95, 0.9)  # a squad symbol's strength pips: standing,
+const PIP_DOWN := Color(1, 0.32, 0.26)  # down,
+const PIP_LOST := Color(0.32, 0.32, 0.3)  # lost
+static var _callsigns := {}  # (team + 1) * 1e6 + sid -> its callsign in capitals
 
 func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 	var out := []
@@ -297,6 +319,8 @@ func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 	return out
 
 static func _head_h(e: Entity) -> float:
+	if e is Pet:
+		return 0.55 + 0.5 * Pet.SIZE[(e as Pet).species]
 	if not e is Soldier:
 		return 3.2
 	var s: Soldier = e
@@ -834,6 +858,65 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 				t = t.substr(0, 22).strip_edges() + "..."
 			_bubble(sp, t, kind, float(it[2]) * a_mid, 11, 170.0)
 
+## Feelings: a small round badge just over a man's head for a few seconds (a
+## tear, a start of fear, a heart...). It pops in, bobs once and fades; drawn
+## before the speech so a bubble steps up over it rather than hiding it.
+const MOOD_COLS := [Color(0.55, 0.78, 1.0), Color(1.0, 0.85, 0.3), Color(1.0, 0.78, 0.38), Color(0.78, 0.7, 0.92), Color(1.0, 0.38, 0.45)]
+
+func _moods(cam: Camera3D, vs: Vector2, a: float) -> void:
+	var w := hud.world
+	if a <= 0.0 or w.fx == null or w.fx.moods.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var shown := 0
+	for m in w.fx.moods:
+		var e: Entity = w.entity(int(m[0]))
+		if e == null or not e.visible:
+			continue
+		var p: Vector3 = e.position + Vector3(0, _head_h(e), 0)
+		if cam.is_position_behind(p) or cam.global_position.distance_to(p) > 160.0:
+			continue
+		var sp := cam.unproject_position(p) + Vector2(0, -12)
+		if sp.x < -20 or sp.y < -20 or sp.x > vs.x + 20 or sp.y > vs.y + 20:
+			continue
+		var age := (now - int(m[2])) / 1000.0
+		var f := clampf((Personality.MOOD_SECS - age) * 2.0, 0.0, 1.0) * a
+		if f <= 0.01:
+			continue
+		# a quick pop past full size and back, then a slow rise
+		var pop := minf(age * 6.0, 1.0)
+		var sc := pop * (1.0 + 0.25 * sin(pop * PI))
+		sp.y -= age * 3.0
+		_mood_badge(sp, int(m[1]), 8.0 * sc, f)
+		_place_rect(Rect2(sp - Vector2(10, 10), Vector2(20, 20)))
+		shown += 1
+		if shown >= 24:
+			break
+
+func _mood_badge(c: Vector2, kind: int, r: float, a: float) -> void:
+	if r <= 0.5:
+		return
+	var col: Color = MOOD_COLS[clampi(kind, 0, MOOD_COLS.size() - 1)]
+	col.a = a
+	draw_circle(c, r + 1.5, Color(0.04, 0.05, 0.06, 0.78 * a))
+	draw_arc(c, r + 1.5, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.55 * a), 1.0, true)
+	var k := r / 8.0
+	match kind:
+		Personality.MOOD_GRIEF:  # a tear
+			draw_circle(c + Vector2(0, 1.8) * k, 3.3 * k, col)
+			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-3.0, 1.0) * k, c + Vector2(3.0, 1.0) * k, c + Vector2(0, -5.2) * k]), col)
+		Personality.MOOD_FEAR:  # a start: !
+			draw_rect(Rect2(c + Vector2(-1.2, -5.0) * k, Vector2(2.4, 6.4) * k), col)
+			draw_circle(c + Vector2(0, 3.8) * k, 1.4 * k, col)
+		Personality.MOOD_RESOLVE:  # a chevron, up
+			draw_polyline(PackedVector2Array([c + Vector2(-4.2, 2.2) * k, c + Vector2(0, -2.4) * k, c + Vector2(4.2, 2.2) * k]), col, 2.2 * k, true)
+		Personality.MOOD_SHAKEN:  # a scribble
+			draw_polyline(PackedVector2Array([c + Vector2(-4.5, 0) * k, c + Vector2(-2.5, -2.5) * k, c + Vector2(-0.5, 2.5) * k, c + Vector2(1.5, -2.5) * k, c + Vector2(3.5, 2.5) * k, c + Vector2(4.8, 0) * k]), col, 1.5 * k, true)
+		Personality.MOOD_LOVE:  # a heart
+			draw_circle(c + Vector2(-2.0, -1.2) * k, 2.4 * k, col)
+			draw_circle(c + Vector2(2.0, -1.2) * k, 2.4 * k, col)
+			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-4.3, -0.4) * k, c + Vector2(4.3, -0.4) * k, c + Vector2(0, 4.6) * k]), col)
+
 func _command_fan(cam: Camera3D, lead: Soldier, a: float) -> void:
 	var g: Dictionary = _groups.get(lead.sid, {})
 	if g.is_empty():
@@ -973,6 +1056,15 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		return
 	var w := hud.world
 	var now := Time.get_ticks_msec()
+	var vsz := get_viewport().get_visible_rect().size
+	var subtle := not hud.tactical
+	# Two passes: first where every symbol goes (crowded ones nudged apart,
+	# each one's patch of screen noted for the cursor), and the symbols
+	# themselves in one draw call a kind (SymbolBatch); then what's drawn over
+	# and around them, squad by squad.
+	_symbols.begin(MapSymbols.atlas)
+	var squads: Array = _marker_squads
+	squads.clear()
 	for sid in _groups:
 		var g: Dictionary = _groups[sid]
 		if int(g["n"]) == 0:
@@ -981,7 +1073,6 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		if cam.is_position_behind(p):
 			continue
 		var sp := cam.unproject_position(p)
-		var vsz := get_viewport().get_visible_rect().size
 		if sp.x < -80 or sp.y < -80 or sp.x > vsz.x + 80 or sp.y > vsz.y + 80:
 			continue
 		# squads bunched together: nudge the symbols apart, with a leader line
@@ -997,12 +1088,51 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			sp += nudged
 		var tm: int = g["team"]
 		var mine := tm == lt or lt < 0
-		var mem: Array = g["mem"]
 		var sym: Array = g.symbol
 		var sel := _sel_sids.has(sid)
 		var sz := (30.0 if sel else 26.0) if hud.tactical else (26.0 if sel else 23.0)
 		var hw := sz * 0.5
 		_hits.append([Rect2(sp - Vector2(hw + 6.0, hw + 4.0), Vector2(sz + 12.0, sz + 18.0)), "sq", int(sid)])
+		var batched := _batch_symbol(sp, sz, mine, tm, sym[0], a, subtle)
+		squads.append([sid, sp, sz, batched])
+	var vehicles: Array = _marker_vehicles
+	vehicles.clear()
+	for v in w.vehicles:
+		if not v.visible or v.team < 0 or v.vkind == "truck":
+			continue
+		var p2: Vector3 = v.position + Vector3(0, 6.0, 0)
+		if cam.is_position_behind(p2):
+			continue
+		var vp := cam.unproject_position(p2)
+		if vp.x < -80 or vp.y < -80 or vp.x > vsz.x + 80 or vp.y > vsz.y + 80:
+			continue
+		var vr := Rect2(vp - Vector2(18, 14), Vector2(36, 28))
+		for off in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:
+			if not _overlaps(Rect2(vr.position + off, vr.size)):
+				if off != Vector2.ZERO:
+					draw_line(cam.unproject_position(v.position), vp + off + Vector2(0, 10), Color(1, 1, 1, 0.45 * a), 1.0, true)
+				vp += off
+				vr.position += off
+				break
+		_place_rect(vr)
+		_hits.append([vr.grow(4.0), "veh", v.eid])
+		var vs3: Array = MapSymbols.vehicle_symbol(v.vkind)
+		var vsz2 := 28.0 if hud.tactical else 24.0
+		var vmine: bool = v.team == lt or lt < 0
+		var vbatched := _batch_symbol(vp, vsz2, vmine, v.team, vs3[0], a, subtle)
+		vehicles.append([v, vp, vsz2, vbatched, vmine, vs3])
+	_symbols.draw_symbols(self)
+	for row: Array in squads:
+		var sid = row[0]
+		var sp: Vector2 = row[1]
+		var sz: float = row[2]
+		var g: Dictionary = _groups[sid]
+		var tm: int = g["team"]
+		var mine := tm == lt or lt < 0
+		var mem: Array = g["mem"]
+		var sym: Array = g.symbol
+		var sel := _sel_sids.has(sid)
+		var hw := sz * 0.5
 		var o: Array = hud.orders.get(sid, [])
 		var age := 1e9 if o.is_empty() or int(o[5]) < 0 else (now - int(o[5])) / 1000.0
 		# its order only while the hand is on it, it's selected, or just given
@@ -1013,9 +1143,17 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		var firing: int = g.firing
 		var supp: int = g.supp
 		var alive: int = g.n
-		MapSymbols.nato(self, sp, sz, mine, tm, sym[0], sym[1], a, not hud.tactical)
+		if row[3]:
+			MapSymbols.nato_tag(self, sp, sz, sym[1], a)
+		else:
+			MapSymbols.nato(self, sp, sz, mine, tm, sym[0], sym[1], a, subtle)
+		# under the hand, in the order of battle or here on the map
+		var focused := int(sid) == hud.focus_sid
 		if sel:
 			draw_arc(sp, hw + 7.0, 0.0, TAU, 28, Color(1, 1, 1, 0.55 * a), 1.5, true)
+		if focused:
+			# the accent's ticks find it, so a name in the list finds its place
+			UiKit.ticks(self, Rect2(sp - Vector2(hw + 4.0, hw + 2.0), Vector2(sz + 8.0, sz + 4.0)), UiKit.fa(UiKit.ACCENT, a), 5.0, 3.0, 1.5)
 		# Shared troops have no exclusive controller. Only mark a teammate
 		# who is actively selecting them, not the commander who recruited them.
 		var by := int(w.coop.sel_sq.get(sid, 0)) if w.coop else 0
@@ -1032,15 +1170,28 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var og: String = MapSymbols.ORDER_GLYPH.get(String(o[0]), "")
 			if og != "":
 				MapSymbols.glyph(self, og, sp + Vector2(hw + 10.0, -1.0), 7.5, MapSymbols.ORDER_COLORS.get(String(o[0]), UiKit.TEXT), a * oa)
-		# strength: a pip per man (white standing, red down, grey lost)
+		# veterancy: a gold chevron a rank, over the symbol (the squads it knows
+		# the record of: its own side's)
+		if o.size() > 9 and int(o[9]) > 0:
+			MapSymbols.vet_chevrons(self, sp.x - 7.0, sp.y - hw * 0.68 - 9.0, int(o[9]), -1.0, a, true, 1.4)
+		# strength: a pip per man (white standing, red down, grey lost), all
+		# of them in one draw call (SymbolBatch)
 		var py := sp.y + hw * 0.68 + 4.0
 		var px := sp.x - mem.size() * 2.5
-		for pc: Color in g.pips:
-			draw_rect(Rect2(px - 0.5, py - 0.5, 5, 4), Color(0, 0, 0, 0.6 * a))
-			draw_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
+		var pips: PackedColorArray = g.pips
+		# (one dark strip under them all: the same as a dark edge round each,
+		# since they sit edge to edge)
+		_symbols.add_rect(Rect2(px - 0.5, py - 0.5, 5.0 * pips.size(), 4), Color(0, 0, 0, 0.6 * a))
+		for pc: Color in pips:
+			_symbols.add_rect(Rect2(px, py, 4, 3), Color(pc.r, pc.g, pc.b, a))
 			px += 5.0
 		var ty := py + 15.0
-		if mine:
+		# its name only when it helps: picked out (selected, or under the hand
+		# here or in the list), on the tactical map, under fire, or just ordered.
+		# A field of names over every squad hides the battle they're fighting.
+		var named := sel or focused or hud.tactical or age < 6.0 \
+			or (supp * 2 >= maxi(1, alive) and alive > 0)
+		if mine and named:
 			_map_text(Vector2i(int(sid), 0), Vector2(sp.x, ty), g.callsign, UiKit.cond(600, 1), 11, UiKit.fa(UiKit.TEXT, 0.95 * a))
 			ty += 13.0
 		if oa > 0.0 and (age < Hud.ACK_SECS or int(sid) == hud.focus_sid or sel):
@@ -1048,34 +1199,31 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var ta := oa * a
 			var tcol := UiKit.ACCENT
 			_map_text(Vector2i(int(sid), 1), Vector2(sp.x, ty), tag, UiKit.mono(400), 10, Color(tcol.r, tcol.g, tcol.b, ta))
-	for v in w.vehicles:
-		if not v.visible or v.team < 0 or v.vkind == "truck":
-			continue
-		var p2: Vector3 = v.position + Vector3(0, 6.0, 0)
-		if cam.is_position_behind(p2):
-			continue
-		var vs3: Array = MapSymbols.vehicle_symbol(v.vkind)
-		var vp := cam.unproject_position(p2)
-		var vsz2 := get_viewport().get_visible_rect().size
-		if vp.x < -80 or vp.y < -80 or vp.x > vsz2.x + 80 or vp.y > vsz2.y + 80:
-			continue
-		var vr := Rect2(vp - Vector2(18, 14), Vector2(36, 28))
-		for off in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:
-			if not _overlaps(Rect2(vr.position + off, vr.size)):
-				if off != Vector2.ZERO:
-					draw_line(cam.unproject_position(v.position), vp + off + Vector2(0, 10), Color(1, 1, 1, 0.45 * a), 1.0, true)
-				vp += off
-				vr.position += off
-				break
-		_place_rect(vr)
-		_hits.append([vr.grow(4.0), "veh", v.eid])
-		MapSymbols.nato(self, vp, 28.0 if hud.tactical else 24.0, v.team == lt or lt < 0, v.team, vs3[0], vs3[1], a, not hud.tactical)
-		if v.selected:
+	_symbols.draw_rects(self)
+	for row: Array in vehicles:
+		var v: Vehicle = row[0]
+		var vp: Vector2 = row[1]
+		var vs3: Array = row[5]
+		if row[3]:
+			MapSymbols.nato_tag(self, vp, row[2], vs3[1], a)
+		else:
+			MapSymbols.nato(self, vp, row[2], row[4], v.team, vs3[0], vs3[1], a, subtle)
+		if v.selected or v.eid == hud.focus_veh:
 			UiKit.ticks(self, Rect2(vp - Vector2(17, 13), Vector2(34, 26)), UiKit.fa(UiKit.ACCENT, a), 5.0, 2.0, 1.5)
 		var vby := int(w.coop.sel_veh.get(v.eid, 0)) if w.coop else 0
 		if vby != 0:
 			draw_arc(vp, 21.0, 0.0, TAU, 28, HudCoop._a(Net.player_color(vby), 0.55 * a), 1.3, true)
 			_owner_tab(vp + Vector2(6.0, -22.5), vby, a)
+
+
+## A symbol into this refresh's batch, or false while there's no atlas to
+## draw it from (it's drawn on its own then, with MapSymbols.nato).
+func _batch_symbol(c: Vector2, w: float, mine: bool, team: int, glyph: String, a: float, subtle: bool) -> bool:
+	var cell: Array = MapSymbols.nato_cell(mine, team, glyph, subtle)
+	if (cell[1] as Rect2).size == Vector2.ZERO:
+		return false
+	_symbols.add(cell[0], cell[1], c, MapSymbols.nato_quad(w), Color(1, 1, 1, a))
+	return true
 
 ## The squad or vehicle whose symbol is under `p` (screen), as ["sq", sid] or
 ## ["veh", eid], or [] (see Hud.focus_sid).

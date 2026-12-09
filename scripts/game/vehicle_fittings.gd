@@ -58,13 +58,7 @@ static func _headlamp_ribs() -> ArrayMesh:
 				var d := Vector3(x, y0 + w, z0)
 				VehicleProfiles._tri(vs, ns, a, b, c, n, n, n, n)
 				VehicleProfiles._tri(vs, ns, a, c, d, n, n, n, n)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	_lamp_ribs = ArrayMesh.new()
-	_lamp_ribs.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(_lamp_ribs, arrays)
+	_lamp_ribs = Res.triangles(vs, ns)
 	return _lamp_ribs
 
 ## Unit dish shared by every lamp size, facing local +Y. Its rim lies under
@@ -921,13 +915,7 @@ static func _fluted(size: Vector2, depth: float, rib: float, count: int, across_
 		var nu: Vector3 = p.call(s, 0.0, 0.0)
 		VehicleProfiles._tri(vs, ns, p.call(s * hu, -hv, back), p.call(s * hu, hv, back), p.call(s * hu, hv, front), nu, nu, nu, nu)
 		VehicleProfiles._tri(vs, ns, p.call(s * hu, -hv, back), p.call(s * hu, hv, front), p.call(s * hu, -hv, front), nu, nu, nu, nu)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	var mesh := Res.triangles(vs, ns)
 	_lenses[key] = mesh
 	return mesh
 

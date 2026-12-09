@@ -65,23 +65,35 @@ static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team:
 
 
 ## Symbol and tag for a group of soldiers (one squad), from who's in it.
+## (The HUD asks this for every squad several times a second, so it walks the
+## men once with no allocation, and hands back shared read-only answers.)
 static func squad_symbol(mem: Array) -> Array:
-	var types := {}
+	var kinds := 0
 	for s in mem:
-		types[s.utype] = true
-	if types.has("mortar_gunner") or types.has("r_mortar"):
-		return ["inf", "MORT"]
-	if types.has("engineer") or types.has("digger"):
-		return ["inf", "ENG"]
-	if (types.has("at_soldier") or types.has("rpg")) and mem.size() <= 2:
-		return ["inf", "AT"]
-	if types.has("aa_soldier") or types.has("igla"):
-		return ["inf", "AA"]
-	if (types.has("mg_gunner") or types.has("pkm")) and mem.size() <= 2:
-		return ["inf", "MG"]
-	if types.has("fpv_op"):
-		return ["inf", "UAS"]
-	return ["inf", ""]
+		kinds |= int(_SQUAD_KIND_BITS.get(s.utype, 0))
+	if kinds & 1:
+		return _SYM_MORT
+	if kinds & 2:
+		return _SYM_ENG
+	if kinds & 4 and mem.size() <= 2:
+		return _SYM_AT
+	if kinds & 8:
+		return _SYM_AA
+	if kinds & 16 and mem.size() <= 2:
+		return _SYM_MG
+	if kinds & 32:
+		return _SYM_UAS
+	return _SYM_INF
+
+const _SQUAD_KIND_BITS := {"mortar_gunner": 1, "r_mortar": 1, "engineer": 2, "digger": 2, "at_soldier": 4, "rpg": 4,
+	"aa_soldier": 8, "igla": 8, "mg_gunner": 16, "pkm": 16, "fpv_op": 32}
+const _SYM_MORT := ["inf", "MORT"]
+const _SYM_ENG := ["inf", "ENG"]
+const _SYM_AT := ["inf", "AT"]
+const _SYM_AA := ["inf", "AA"]
+const _SYM_MG := ["inf", "MG"]
+const _SYM_UAS := ["inf", "UAS"]
+const _SYM_INF := ["inf", ""]
 
 
 static func vehicle_symbol(vk: String) -> Array:
@@ -226,6 +238,33 @@ static func glyph_vec(ci: CanvasItem, kind: String, c: Vector2, r: float, col: C
 			ci.draw_line(c + Vector2(-0.9, 0.45) * s, c + Vector2(0.9, 0.45) * s, k, lw, true)
 
 
+## A squad's veterancy: one gold chevron per rank, stacked, its left edge at
+## x and centred on y; with the share of the next rank earned as a thin bar
+## under them (p < 0: none). Returns how wide it drew (0 for a green squad
+## with nothing yet).
+const VET_GOLD := Color(0.95, 0.78, 0.35)
+const VET_TOP := 3  # (Veterancy.TOP: this file is loaded before the game's classes are)
+
+static func vet_chevrons(ci: CanvasItem, x: float, y: float, rank: int, p: float, a := 1.0, edge := false, k := 1.0) -> float:
+	if rank <= 0 and p <= 0.0:
+		return 0.0
+	var w := 10.0 * k
+	var col := Color(VET_GOLD, a)
+	var dim := Color(VET_GOLD, 0.25 * a)
+	for i in VET_TOP:
+		var cy := y + (3.5 - i * 3.6) * k
+		if edge and i < rank:
+			# (over the battlefield: a dark edge so it reads on sand and snow alike)
+			ci.draw_polyline(PackedVector2Array([Vector2(x - 0.6, cy + 1.6 * k + 0.4), Vector2(x + w * 0.5, cy - 1.4 * k - 0.5), Vector2(x + w + 0.6, cy + 1.6 * k + 0.4)]), Color(0, 0, 0, 0.7 * a), 1.6 * k + 1.8, true)
+		elif edge:
+			continue  # (only the ranks it has, over the battlefield)
+		ci.draw_polyline(PackedVector2Array([Vector2(x, cy + 1.6 * k), Vector2(x + w * 0.5, cy - 1.4 * k), Vector2(x + w, cy + 1.6 * k)]), col if i < rank else dim, 1.6 * k, true)
+	if p >= 0.0 and rank < VET_TOP:
+		ci.draw_rect(Rect2(x, y + 7.0, w, 1.5), dim)
+		ci.draw_rect(Rect2(x, y + 7.0, w * clampf(p, 0.0, 1.0), 1.5), col)
+	return w
+
+
 ## A filled polygon, skipped when it has collapsed to nothing on screen (points
 ## projected on top of each other, or off at infinity) so it can't fail to triangulate.
 static func poly(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
@@ -360,6 +399,25 @@ static func nato(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int
 		return
 	var sz := CELL * w / NATO_W
 	ci.draw_texture_rect_region(atlas, Rect2(c - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), r, Color(1, 1, 1, alpha))
+	if tag != "":
+		UiKit.text(ci, c + Vector2(-UiKit.text_width(tag, 9, 600) * 0.5, -w * 0.34 - 3.0), tag, 9, Color(1, 1, 1, 0.9 * alpha), 600)
+
+
+## The atlas cell of a symbol, for drawing it in a batch (SymbolBatch), and
+## its key; an empty Rect2 while there's no atlas yet (draw it with nato then).
+static func nato_cell(friendly: bool, team: int, glyph_kind: String, subtle := false) -> Array:
+	var key := _nato_key(friendly, team, glyph_kind, subtle)
+	var r = _cells.get(key) if atlas else null
+	return [key, r if r != null else Rect2()]
+
+
+## The square a symbol `w` wide fills, its cell's margin included.
+static func nato_quad(w: float) -> float:
+	return CELL * w / NATO_W
+
+
+## A symbol's tag (MORT, AT...) above it, as nato draws it.
+static func nato_tag(ci: CanvasItem, c: Vector2, w: float, tag: String, alpha: float) -> void:
 	if tag != "":
 		UiKit.text(ci, c + Vector2(-UiKit.text_width(tag, 9, 600) * 0.5, -w * 0.34 - 3.0), tag, 9, Color(1, 1, 1, 0.9 * alpha), 600)
 

@@ -252,6 +252,11 @@ export class Game {
     return this.send("order", { team, t, ...fields });
   }
 
+  /** Damage done outright to a soldier, a vehicle or a structure (all it has, unless `amount`). */
+  hurt(entity, amount) {
+    return this.send("hurt", amount === undefined ? { entity } : { entity, amount });
+  }
+
   /** What's on the field: "world", "squads", "soldiers", "vehicles" or "structures", with { team, kind, ids }. */
   query(what, filters = {}) {
     return this.send("query", { what, ...filters });

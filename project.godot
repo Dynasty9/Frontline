@@ -57,6 +57,8 @@ jolt_physics_3d/limits/world_boundary_shape_size=8192.0
 
 [rendering]
 
+driver/threads/thread_model=2
+driver/threads/thread_model.web=1
 limits/global_shader_variables/buffer_size=2097152
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
@@ -138,6 +140,18 @@ cloud_sun_disc={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
 }
+vc_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vc_dome_from={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vc_dome_wind={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 smoke_shadow={
 "type": "sampler2D",
 "value": ""
@@ -163,6 +177,14 @@ air_lights={
 "value": ""
 }
 air_light_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wet_lights={
+"type": "sampler2D",
+"value": ""
+}
+wet_light_info={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }

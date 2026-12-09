@@ -40,6 +40,11 @@ var rng: RandomNumberGenerator
 ## A side's disruptive paint over what this kit builds (Camo.painted), or -1:
 ## a field work (the bunker) is painted over, the base's buildings and the town's are not.
 var paint := -1
+## How far a fire scorched and its smoke blackened what this kit builds, 0
+## to 1: all of it, and the more the higher it stands (smoke fills a burning
+## room from its ceiling down), brown-black (a burned house's fittings,
+## frames and doors, Structure).
+var soot := 0.0
 
 static var _shapes := {}
 static var _plates := {}
@@ -80,6 +85,7 @@ func moved(xf: Transform3D) -> BuildingKit:
 	k.rng = rng
 	k.frame = frame * xf
 	k.paint = paint
+	k.soot = soot
 	return k
 
 
@@ -121,6 +127,11 @@ func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow
 	shadow = shadow or sink.cast_all
 	var tint := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
 	var placed := frame * xf
+	if soot > 0.0:
+		# (scorched and grimed all over, low or high, and the higher the
+		# blacker)
+		var m := 1.0 - soot * lerpf(0.72, 1.0, clampf((placed.origin.y - 0.2) / 1.8, 0.0, 1.0))
+		tint = Color(tint.r * m, tint.g * m * 0.93, tint.b * m * 0.84, tint.a)
 	if sink.bake != null:
 		sink.bake.part(mesh, Mats.get_mat(kind), placed, tint if tint != Color(1, 1, 1) else null, shadow, sink.at)
 		return
@@ -412,11 +423,4 @@ static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Ve
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
-	return m
+	return Res.triangles(v, n)

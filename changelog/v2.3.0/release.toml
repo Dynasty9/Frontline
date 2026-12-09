@@ -1,0 +1,4 @@
+version = "2.3.0"
+name = "Air defence in depth: missile trucks, shoulder-fired teams and flares"
+date = "2026-12-06"
+pull_requests = [273, 277, 373, 379, 381, 382, 383]

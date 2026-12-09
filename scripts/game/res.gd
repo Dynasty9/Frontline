@@ -4,6 +4,9 @@ extends RefCounted
 
 ## Ground decals must not project onto walls, vehicles or transparent effects.
 const GROUND_DECAL_LAYER := 1 << 3
+## A holed house wall's own meshes carry this too, so its shell holes mark
+## only it, not the man in cover against it or the wall round the corner.
+const WALL_MARK_LAYER := 1 << 4
 
 static var _mats := {}
 static var _meshes := {}
@@ -81,39 +84,6 @@ static func plane(s: float) -> PlaneMesh:
 	var m := PlaneMesh.new()
 	m.size = Vector2(s, s)
 	_meshes[key] = m
-	return m
-
-
-static var _ring_shader: Shader
-
-
-## Flat, anti-aliased selection ring drawn on the ground: a thin team-coloured line.
-static func ring_mat(c: Color) -> ShaderMaterial:
-	var key := "ring|" + c.to_html()
-	if _mats.has(key):
-		return _mats[key]
-	if _ring_shader == null:
-		_ring_shader = Shader.new()
-		_ring_shader.code = """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec4 col : source_color = vec4(0.4, 0.7, 1.0, 1.0);
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float w = fwidth(r) * 1.2;
-	// a crisp thin ring with a soft dark edge so it reads on any ground
-	float ring = smoothstep(0.84 - w, 0.84 + w, r) * (1.0 - smoothstep(0.92 - w, 0.92 + w, r));
-	float shade = smoothstep(0.78, 0.84, r) * (1.0 - smoothstep(0.92, 0.98, r));
-	ALBEDO = mix(vec3(0.0), col.rgb, ring);
-	ALPHA = clamp(ring * 0.95 + shade * 0.35, 0.0, 1.0) * col.a;
-}
-"""
-	var m := ShaderMaterial.new()
-	m.shader = _ring_shader
-	m.set_shader_parameter("col", c)
-	m.render_priority = 2
-	_mats[key] = m
 	return m
 
 
@@ -253,6 +223,9 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 		4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# (flat faces: broken stone shows its fracture planes, catching the light
+	# facet by facet, where smoothed normals made a pebble of every block)
+	st.set_smooth_group(-1)
 	for i in range(0, faces.size(), 3):
 		for j in [0, 2, 1]:
 			st.add_vertex(corners[faces[i + j]])
@@ -293,6 +266,21 @@ static func quad(s: Vector2) -> QuadMesh:
 	m.size = s
 	_meshes[key] = m
 	return m
+
+
+## A mesh of loose triangles built in script: every three of `vs` a triangle,
+## `ns` the normal at each corner. It keeps its arrays (Mats.keep_arrays) so
+## merging it never reads it back from the graphics card. Not cached: callers
+## that build the same piece twice keep their own cache.
+static func triangles(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	Mats.keep_arrays(mesh, arrays)
+	return mesh
 
 
 ## Creates a MeshInstance3D child of `parent`.

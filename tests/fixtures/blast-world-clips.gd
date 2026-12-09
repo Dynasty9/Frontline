@@ -266,7 +266,7 @@ func _showcase(camera: Camera3D, caption: Label) -> void:
 		if phase == 6:
 			field.time += 1.0 / capture_fps
 			field.atmo._flares_tick()
-			var charge: Node3D = field.atmo._flare_views[1][5]
+			var charge: Node3D = field.atmo.flare_views.views[1][5]
 			# Look down across the charge so the illuminated terrain stays in
 			# view behind the canopy and trail, instead of a plain black sky.
 			var offset := Vector3(9, 6, 13) if t >= 23.0 else Vector3(24, 18, 32)

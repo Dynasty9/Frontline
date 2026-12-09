@@ -65,6 +65,11 @@ var mids := {}  # pair key -> mid id
 var cl_mids: Array = []  # per cluster: Dictionary of its mid ids
 var next_id := 1
 var dirty := {}
+var _relink_q := {}  # cluster -> its entrances as listed when its links were last worked out: links to bring up to date (update)
+var _searched := 0  # pairs the last _relink costed afresh (update's work points)
+var _unfinished := false  # the last _cost_unknown left pairs for another step
+var _linked := 0  # pairs the last _relink linked (update's work points)
+var _link_at := {}  # cluster -> [i, j, ver, entrances]: where its unfinished linking stopped
 var terrain_revision := 0
 var danger_revision := [0, 0]
 var built := false
@@ -73,12 +78,25 @@ var danger: Array = [PackedFloat32Array(), PackedFloat32Array()]
 var ver := PackedInt32Array()  # per cluster: goes up whenever one of its cells really changes
 var edge_ver := PackedInt32Array()  # per cluster side (left, right, top, bottom): the same, for the cells along that edge
 var link_ver := PackedInt32Array()  # per cluster: its ver when its links were last worked out
+var cost_ver := PackedInt32Array()  # per cluster: its ver when costs[k] was last made to fit its ground
 var basis: Array = []  # per cluster: the entrance ids its costs are listed by
 var costs: Array = []  # per cluster: the costs between them, as a square table (see _relink)
 var _keys: Array = []  # while building: what each cluster's costs hang on (see _cluster_key)
 var mid_f := PackedFloat64Array()  # per side, per cluster: the danger factor its mids carry
 var danger_n := PackedInt32Array()  # per side, per cluster: goes up whenever its danger changes at all
 var border_dn := {}  # _bkey -> Vector4i: the danger_n of each side when its entrances were last weighted
+## While a whole graph is being built (build_all): its points and links, listed
+## in the order they'd have been added one by one, and handed to the graphs
+## whole at the end (_flush). A full map's three graphs are a few hundred
+## thousand points and as many links again, each in three copies: a call for
+## every one was a second and a half of a host's loading.
+var _bulk := false
+var _b_ids := PackedInt64Array()
+var _b_pos := PackedVector3Array()
+var _b_w := PackedFloat64Array()  # base weights (before danger)
+var _b_cl := PackedInt32Array()  # each point's cluster (whose danger weighs it)
+var _b_pairs := PackedInt64Array()  # links: two ids each
+var _picks: Array = []  # while building: per cluster, where the entrances go on its right and lower borders
 
 
 func _init(g: Object, is_vehicle: bool) -> void:
@@ -94,6 +112,7 @@ func _init(g: Object, is_vehicle: bool) -> void:
 	ver.resize(NCC)
 	edge_ver.resize(NCC * 4)
 	link_ver.resize(NCC)
+	cost_ver.resize(NCC)
 	mid_f.resize(2 * NCC)
 	danger_n.resize(2 * NCC)
 	basis.resize(NCC)
@@ -228,10 +247,80 @@ func build() -> void:
 ## and each graph's clusters go to the workers as tasks of their own rather
 ## than numbered across both graphs and divided back out.
 static func build_all(navs: Array) -> void:
-	# The extension bindings belong to the main thread; local-grid costing stays parallel.
+	# The extension bindings belong to the main thread; the scripts' work on
+	# each cluster's own cells is shared out among the workers.
+	# (Where each border's entrances go is read off the cells on the workers;
+	# the entrances themselves are made here, in order.)
+	var tasks := PackedInt64Array()
+	for h: HNav in navs:
+		h._picks.resize(NCC * 2)
+		tasks.append(WorkerThreadPool.add_group_task(h._cluster_picks, NCC, -1, true, "Nav: entrances"))
+	for g in tasks:
+		World.wait_group(g)
+	tasks.clear()
 	for h: HNav in navs:
 		h._prepare()
 		World.pump_now()
+	# The native search, where the game has it, costs a whole graph in one
+	# call, and remembers the clusters it has costed for the graphs after it.
+	var searched := ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS")
+	if searched:
+		var search: RefCounted = ClassDB.instantiate("ClusterCosts")
+		for h: HNav in navs:
+			if not h._cost_all(search):
+				searched = false
+				break
+			World.pump_now()
+	if not searched:
+		_cost_by_script(navs)
+	for h: HNav in navs:
+		h._keys = []
+	for h: HNav in navs:
+		h._link_all()
+		World.pump_now()
+
+
+## Every cluster's costs from the native search (ClusterCosts): Godot's own
+## search over a cluster's cells, written out there with no grid object to
+## make for each cluster nor a call and an array for each pair of entrances,
+## shared out among threads of its own, with clusters alike costed once as
+## _cost_by_script does. The same costs to the bit as _pair_costs gives
+## (tests/unit/cluster_costs.gd holds the two together), so a cluster costed
+## again in play (_relink, by the scripts) fits those costed here. Half the
+## time the scripts take over a battle's map. False if it couldn't: the
+## scripts cost the map themselves.
+func _cost_all(search: RefCounted) -> bool:
+	var counts := PackedInt32Array()
+	counts.resize(NCC)
+	var corners := PackedInt32Array()
+	corners.resize(NCC * 2)
+	var cells := PackedInt32Array()
+	var total := 0
+	for ci in NCC:
+		var nodes: Array = cl_nodes[ci]
+		basis[ci] = nodes.duplicate()
+		counts[ci] = nodes.size()
+		total += nodes.size() * nodes.size()
+		corners[ci * 2] = _corner[ci].x
+		corners[ci * 2 + 1] = _corner[ci].y
+		for id: int in nodes:
+			var c: Vector2i = node_cell[id]
+			cells.append(c.x)
+			cells.append(c.y)
+	var all: PackedFloat64Array = search.call("pair_costs", _solid, _weight, MapDims.N, C, corners, counts, cells)
+	if all.size() != total:
+		return false
+	var at := 0
+	for ci in NCC:
+		var n := counts[ci] * counts[ci]
+		costs[ci] = all.slice(at, at + n)
+		at += n
+	return true
+
+
+## Every cluster's costs by the scripts' own search, on the worker threads:
+## where the game has no native search (a Mac, a browser).
+static func _cost_by_script(navs: Array) -> void:
 	var tasks := PackedInt64Array()
 	for h: HNav in navs:
 		tasks.append(WorkerThreadPool.add_group_task(h._cluster_key, NCC, -1, true, "Nav: cluster keys"))
@@ -268,22 +357,30 @@ static func build_all(navs: Array) -> void:
 		var d := alike[q]
 		var r := alike[q + 1]
 		(navs[d / NCC] as HNav).costs[d % NCC] = (navs[r / NCC] as HNav).costs[r % NCC]
-	for h: HNav in navs:
-		h._keys = []
-	for h: HNav in navs:
-		h._link_all()
-		World.pump_now()
 
 
-## The entrances along every border.
+## (On a worker thread.) Where the entrances go on cluster ci's right and
+## lower borders (none past the map's edge), each into its own slot.
+func _cluster_picks(ci: int) -> void:
+	var o := _corner[ci]
+	if o.x + C < MapDims.N:
+		_picks[ci * 2] = _border_picks(ci, ci + 1)
+	if o.y + C < MapDims.N:
+		_picks[ci * 2 + 1] = _border_picks(ci, ci + NC)
+
+
+## The entrances along every border, where _cluster_picks put them. From here
+## to _flush the graphs' points and links are only listed (_bulk).
 func _prepare() -> void:
+	_bulk = true
 	for cz in NC:
 		for cx in NC:
 			var ci := cz * NC + cx
 			if cx < NC - 1:
-				_make_border(ci, ci + 1, _border_picks(ci, ci + 1))
+				_make_border(ci, ci + 1, _picks[ci * 2])
 			if cz < NC - 1:
-				_make_border(ci, ci + NC, _border_picks(ci, ci + NC))
+				_make_border(ci, ci + NC, _picks[ci * 2 + 1])
+	_picks = []
 	_keys.resize(NCC)
 
 
@@ -325,26 +422,99 @@ func _link_all() -> void:
 	for ci in NCC:
 		_intra(ci)
 		link_ver[ci] = ver[ci]
+		cost_ver[ci] = ver[ci]
 		for t in 2:
 			mid_f[t * NCC + ci] = 1.0 + float(danger[t][ci])
+	_flush()
 	built = true
 	dirty.clear()
 
 
+## The points and links listed since _prepare, into the three graphs: the
+## same points, weights and links as one call each would have made, in the
+## same order. The native graph takes them whole; and each side's copy of a
+## new map's graph, with no danger marked on it yet, is the plain one over
+## again, so it's copied rather than built a second and third time.
+func _flush() -> void:
+	_bulk = false
+	var g0 = graphs[PLAIN]
+	var whole: bool = g0.has_method("add_points") and g0.has_method("copy_from")
+	var fresh: bool = g0.get_point_count() == 0
+	_fill(g0, _b_w, whole)
+	for t in 2:
+		var g = g_team[t]
+		var d: PackedFloat32Array = danger[t]
+		if whole and fresh and g.get_point_count() == 0 and d.count(0.0) == d.size():
+			g.copy_from(g0)
+			continue
+		var w := _b_w.duplicate()
+		for i in w.size():
+			w[i] = _b_w[i] * (1.0 + float(d[_b_cl[i]]))
+		_fill(g, w, whole)
+	_b_ids = PackedInt64Array()
+	_b_pos = PackedVector3Array()
+	_b_w = PackedFloat64Array()
+	_b_cl = PackedInt32Array()
+	_b_pairs = PackedInt64Array()
+
+
+func _fill(g, weights: PackedFloat64Array, whole: bool) -> void:
+	if whole:
+		g.add_points(_b_ids, _b_pos, weights)
+		g.connect_pairs(_b_pairs)
+		return
+	for i in _b_ids.size():
+		g.add_point(_b_ids[i], _b_pos[i], weights[i])
+	for i in range(0, _b_pairs.size(), 2):
+		g.connect_points(_b_pairs[i], _b_pairs[i + 1])
+
+
 ## Rebuild queued clusters (a few per call, so a collapsing house never stalls a tick).
+## Repairs what changed, a step at a time: a border pass (_rebuild_cluster)
+## or one cluster's links (_relink), each step's cost counted in work points
+## (searches and graph edits) until `budget` is spent. Counted, not timed, so
+## a battle routes the same on any computer; small steps, so a road laid or a
+## village flattened (dozens of clusters at once) is spread over many ticks
+## instead of stalling one. Re-entrant: a cluster changed again before its
+## repair finishes is simply repaired from where it stands (see _relink_q).
+## Until the queue is empty, has_work says so and a search that finds no way
+## is tried again a tick later (Nav.process_paths).
+const STEP_BORDERS := 4  # a border pass's points (laying out four borders)
+const STEP_LINKS := 1  # a cluster's links: this, plus one per SEARCHES_PER_POINT searched and LINKS_PER_POINT linked
+const SEARCHES_PER_POINT := 8
+const LINKS_PER_POINT := 16
+static var LINKS_PER_STEP := 48  # a step's most links made or reweighed
+static var SEARCHES_PER_STEP := 16  # a step's most searches (one can take 50 us where fire has made the ground dear to cross)
+
+
 func update(budget := 3) -> void:
 	if not built:
 		build()
 		return
-	var n := 0
-	while not dirty.is_empty() and n < budget:
-		var ci := 0
-		for k: int in dirty:
-			ci = k  # (the one queued longest)
-			break
-		dirty.erase(ci)
-		_rebuild_cluster(ci)
-		n += 1
+	var left := budget
+	while left > 0:
+		if not _relink_q.is_empty():
+			var k := 0
+			for key: int in _relink_q:
+				k = key  # (the one queued longest)
+				break
+			var before: Array = _relink_q[k]
+			_relink_q.erase(k)
+			_searched = 0
+			_linked = 0
+			if not _relink(k, before):
+				_relink_q[k] = before  # (part done: the rest in a later step)
+			left -= STEP_LINKS + _searched / SEARCHES_PER_POINT + _linked / LINKS_PER_POINT
+		elif not dirty.is_empty():
+			var ci := 0
+			for k: int in dirty:
+				ci = k  # (the one queued longest)
+				break
+			dirty.erase(ci)
+			_rebuild_cluster(ci)
+			left -= STEP_BORDERS
+		else:
+			return
 
 
 ## The cluster's borders with its four neighbours are laid out again and the
@@ -403,9 +573,17 @@ func _rebuild_cluster(ci: int) -> void:
 		for q in range(1 - s, bn.size(), 2):
 			theirs.append(bn[q])
 	cl_nodes[ci] = own
-	_relink(ci, before[0])
+	# The five clusters' links are brought up to date in steps of their own
+	# (update). One already waiting keeps the listing it had when its links
+	# were last worked out: that's what they hang on.
+	_queue_relink(ci, before[0])
 	for i in nbs.size():
-		_relink(nbs[i], before[i + 1])
+		_queue_relink(nbs[i], before[i + 1])
+
+
+func _queue_relink(k: int, before: Array) -> void:
+	if not _relink_q.has(k):
+		_relink_q[k] = before
 
 
 ## Brings one cluster's links up to date after its entrances moved or its
@@ -416,12 +594,15 @@ func _rebuild_cluster(ci: int) -> void:
 ## round can differ by a hair). The other pairs are costed again, from what is
 ## already known where possible: costs[k] keeps every cost worked out on the
 ## cluster's ground as it stands, both ways round, indexed by basis[k].
-func _relink(k: int, before: Array) -> void:
+func _relink(k: int, before: Array) -> bool:
 	_fresh_danger(k)
 	var nodes: Array = cl_nodes[k]
 	var regrid := link_ver[k] != ver[k]
-	if not regrid and nodes == before:
-		return
+	if not regrid and nodes == before and not _link_at.has(k):
+		return true
+	# (costs worked out on today's ground in an earlier step of this repair
+	# are kept: only the links wait for them all)
+	var stale := cost_ver[k] != ver[k]
 	var n := nodes.size()
 	var at := PackedInt32Array()  # each entrance's place in `before` (-1: new, or the ground changed)
 	at.resize(n)
@@ -431,10 +612,11 @@ func _relink(k: int, before: Array) -> void:
 	var bas: Array = basis[k]
 	var cm: PackedFloat64Array = costs[k]
 	costs[k] = PackedFloat64Array()  # (so that writing to cm doesn't copy it)
-	var fresh := regrid
-	if not regrid:
+	var fresh := stale
+	if not stale:
 		for i in n:
-			at[i] = before.find(nodes[i])
+			if not regrid:
+				at[i] = before.find(nodes[i])
 			bp[i] = bas.find(nodes[i])
 			fresh = fresh or bp[i] < 0
 	if fresh:
@@ -443,7 +625,7 @@ func _relink(k: int, before: Array) -> void:
 		var nm := PackedFloat64Array()
 		nm.resize(n * n)
 		nm.fill(UNKNOWN)
-		if not regrid:
+		if not stale:
 			var nb := bas.size()
 			for i in n:
 				if bp[i] < 0:
@@ -456,14 +638,32 @@ func _relink(k: int, before: Array) -> void:
 		cm = nm
 		bas = nodes.duplicate()
 		basis[k] = bas
+	cost_ver[k] = ver[k]
 	var nbas := bas.size()
+	var search := native_costs()
+	if search != null:
+		cm = _cost_unknown(search, k, nodes, at, bp, cm, nbas)
+		if _unfinished:
+			costs[k] = cm
+			return false
 	var lg: AStarGrid2D = null  # (made only if something needs searching)
-	for i in n:
+	# A big cluster's links are made over several steps too: where the last
+	# step stopped, if the cluster's ground and entrances are as they were then
+	# (linking a pair again sets it as it already is, so starting over is safe).
+	var from_i := 0
+	var from_j := -1
+	var cursor: Array = _link_at.get(k, [])
+	_link_at.erase(k)
+	if not cursor.is_empty() and cursor[2] == ver[k] and cursor[3] == nodes:
+		from_i = cursor[0]
+		from_j = cursor[1]
+	var made := 0
+	for i in range(from_i, n):
 		var oi := at[i]
 		var row := bp[i] * nbas
 		var a: int = nodes[i]
 		var ca: Vector2i = node_cell[a]
-		for j in range(i + 1, n):
+		for j in range(from_j if i == from_i and from_j > i else i + 1, n):
 			var oj := at[j]
 			if oi >= 0 and oj > oi:
 				continue  # (linked at this cost already)
@@ -474,12 +674,79 @@ func _relink(k: int, before: Array) -> void:
 				if lg == null:
 					lg = local_grid(k)
 				c = _local_cost(lg, ca, cb)
+				_searched += 1
 				cm[row + bp[j]] = c
 			if oi >= 0 and oj >= 0 and c == cm[bp[j] * nbas + bp[i]]:
 				continue  # (turned round, but linked at this cost the other way)
+			if made >= LINKS_PER_STEP:
+				_link_at[k] = [i, j, ver[k], nodes.duplicate()]
+				costs[k] = cm
+				_linked += made
+				return false
 			_set_link(a, b, ca, cb, c, k)
+			made += 1
+	_linked += made
 	costs[k] = cm
 	link_ver[k] = ver[k]
+	return true
+
+
+## The native search (ClusterCosts), where the game has it: the same costs to
+## the bit as _local_cost (tests/unit/cluster_costs.gd), searched in one call.
+## Made on first use, on the main thread: the extension's objects belong to it.
+static var _native_costs: RefCounted = null
+static var _native_tried := false
+
+
+static func native_costs() -> RefCounted:
+	if not _native_tried and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_native_tried = true
+		if ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS"):
+			_native_costs = ClassDB.instantiate("ClusterCosts")
+	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
+
+
+## Fills in the costs the loop in _relink is about to search for, all in one
+## call to the native search, in the order the loop would search them. (A
+## cluster whose ground changed has every pair of its entrances to cost again:
+## a few hundred searches, each a trip into Godot from the scripts, was most of
+## a repair and the worst ticks' spikes.)
+func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Array, bp: PackedInt32Array, cm: PackedFloat64Array, nbas: int) -> PackedFloat64Array:
+	var n := nodes.size()
+	var cells := PackedInt32Array()
+	var where := PackedInt32Array()
+	_unfinished = false
+	for i in n:
+		var oi := at[i]
+		var row := bp[i] * nbas
+		var ca: Vector2i = node_cell[nodes[i]]
+		for j in range(i + 1, n):
+			if oi >= 0 and at[j] > oi:
+				continue
+			if cm[row + bp[j]] != UNKNOWN:
+				continue
+			if where.size() >= SEARCHES_PER_STEP:
+				_unfinished = true
+				break
+			var cb: Vector2i = node_cell[nodes[j]]
+			cells.append(ca.x)
+			cells.append(ca.y)
+			cells.append(cb.x)
+			cells.append(cb.y)
+			where.append(row + bp[j])
+		if _unfinished:
+			break
+	if where.is_empty():
+		return cm
+	_searched += where.size()
+	var o := _corner[k]
+	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells)
+	if got.size() != where.size():
+		_unfinished = false
+		return cm  # (the scripts search them themselves)
+	for q in where.size():
+		cm[where[q]] = got[q]
+	return cm
 
 
 ## Linking a pair of the cluster's entrances (a listed before b) at cost c,
@@ -527,12 +794,22 @@ func _fresh_danger(k: int) -> void:
 ## (Each team's copy weighs a node by that side's danger where it stands.)
 func _g_add(id: int, pos: Vector3, ci: int, base := 1.0) -> void:
 	node_cl[id] = ci
+	if _bulk:
+		_b_ids.append(id)
+		_b_pos.append(pos)
+		_b_w.append(base)
+		_b_cl.append(ci)
+		return
 	graphs[PLAIN].add_point(id, pos, base)
 	g_team[0].add_point(id, pos, base * (1.0 + float(danger[0][ci])))
 	g_team[1].add_point(id, pos, base * (1.0 + float(danger[1][ci])))
 
 
 func _g_connect(a: int, b: int) -> void:
+	if _bulk:
+		_b_pairs.append(a)
+		_b_pairs.append(b)
+		return
 	graphs[PLAIN].connect_points(a, b)
 	g_team[0].connect_points(a, b)
 	g_team[1].connect_points(a, b)
@@ -694,19 +971,14 @@ func _make_border(a: int, b: int, picks: PackedInt32Array) -> void:
 
 ## Links every pair of entrances inside one cluster, at the costs _pair_costs
 ## found (for a new graph: nothing is linked yet). It's _link, pair by pair,
-## with what _link looks up for each (positions, danger) worked out once: the
-## same nodes, ids and weights, added to each graph in the same order.
+## with what _link looks up for each (positions) worked out once: the same
+## nodes, ids and weights, listed for the graphs in the same order (_flush).
 func _intra(ci: int) -> void:
 	var cm: PackedFloat64Array = costs[ci]
 	var nodes: Array = cl_nodes[ci]
 	var n := nodes.size()
 	if n < 2:
 		return
-	var g0 = graphs[PLAIN]
-	var g1 = g_team[0]
-	var g2 = g_team[1]
-	var f1 := 1.0 + float(danger[0][ci])
-	var f2 := 1.0 + float(danger[1][ci])
 	var own: Dictionary = cl_mids[ci]
 	var pos := PackedVector3Array()
 	pos.resize(n)
@@ -724,25 +996,22 @@ func _intra(ci: int) -> void:
 			var pb := pos[j]
 			var l := pa.distance_to(pb)
 			if l < 0.5:
-				g0.connect_points(a, b)
-				g1.connect_points(a, b)
-				g2.connect_points(a, b)
+				_b_pairs.append(a)
+				_b_pairs.append(b)
 				continue
 			var w := clampf(2.0 * c / l - 1.0, 0.05, 60.0)
 			var m := next_id
 			next_id += 1
 			node_base[m] = w
 			node_cl[m] = ci
-			var pm := (pa + pb) * 0.5
-			g0.add_point(m, pm, w)
-			g1.add_point(m, pm, w * f1)
-			g2.add_point(m, pm, w * f2)
-			g0.connect_points(a, m)
-			g1.connect_points(a, m)
-			g2.connect_points(a, m)
-			g0.connect_points(m, b)
-			g1.connect_points(m, b)
-			g2.connect_points(m, b)
+			_b_ids.append(m)
+			_b_pos.append((pa + pb) * 0.5)
+			_b_w.append(w)
+			_b_cl.append(ci)
+			_b_pairs.append(a)
+			_b_pairs.append(m)
+			_b_pairs.append(m)
+			_b_pairs.append(b)
 			mids[mini(a, b) * 2147483648 + maxi(a, b)] = m
 			own[m] = true
 
@@ -767,10 +1036,15 @@ func _pair_costs(ci: int, lg: AStarGrid2D) -> PackedFloat64Array:
 	return out
 
 
+## (A cluster's grid holds what the mirrors hold of its cells, mark_dirty
+## keeping both in step: the cells are read from the mirrors, an array's
+## element each, not asked of the grid a call at a time. A map's build asks
+## for a few hundred thousand of these.)
 func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 	if a == b:
 		return 0.0
-	if lg.is_point_solid(a) or lg.is_point_solid(b):
+	var n := MapDims.N
+	if _solid[a.y * n + a.x] != 0 or _solid[b.y * n + b.x] != 0:
 		return -1.0
 	var p: Array[Vector2i] = lg.get_id_path(a, b)
 	if p.is_empty():
@@ -779,7 +1053,7 @@ func _local_cost(lg: AStarGrid2D, a: Vector2i, b: Vector2i) -> float:
 	var prev := p[0]
 	for k in range(1, p.size()):
 		var q := p[k]
-		c += (1.4142 if (q.x != prev.x and q.y != prev.y) else 1.0) * lg.get_point_weight_scale(q)
+		c += (1.4142 if (q.x != prev.x and q.y != prev.y) else 1.0) * _weight[q.y * n + q.x]
 		prev = q
 	return c
 
@@ -860,4 +1134,4 @@ func stats() -> String:
 
 
 func has_work() -> bool:
-	return not dirty.is_empty()
+	return not dirty.is_empty() or not _relink_q.is_empty()

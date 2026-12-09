@@ -36,7 +36,9 @@ extends RefCounted
 ## And how it leaves, after the real rounds. "len" and "dia" are the round's
 ## own (m: it is drawn that size). "eject" is how fast it comes out (m/s),
 ## "ignite" how long after that its flight motor lights (s), "ramp" how long
-## the motor takes from lighting to full thrust (s):
+## the motor takes from lighting to full thrust (s), "burn" how long it is seen
+## to burn before it's spent and the missile coasts on, dark, at the end of its
+## trail (s; 0: the whole way - only how it looks, the flight is the same):
 ##   - "" a short-range heat-seeker off a vehicle's rail (Stinger-sized, 1.5 m
 ##     by 70 mm): the motor lights on the rail and it goes;
 ##   - "ir" from the shoulder (FIM-92 Stinger, 9K38 Igla): a small launch
@@ -53,9 +55,9 @@ extends RefCounted
 ## thrown, and begins to fall.
 const MISSILES := {
 	"": {"speed": 95.0, "accel": 50.0, "turn": 4.2, "life": 6.0, "at": 620.0, "dmg": 60.0, "radius": 4.0, "air": 260.0, "size": 0.9,
-		"len": 1.52, "dia": 0.07, "eject": 30.0, "ignite": 0.0, "ramp": 0.15},
+		"len": 1.52, "dia": 0.07, "eject": 30.0, "ignite": 0.0, "ramp": 0.15, "burn": 2.4},
 	"ir": {"speed": 88.0, "accel": 55.0, "turn": 3.8, "life": 5.0, "at": 420.0, "dmg": 45.0, "radius": 3.5, "air": 200.0, "size": 0.75,
-		"len": 1.52, "dia": 0.07, "eject": 28.0, "ignite": 0.3, "ramp": 0.12},
+		"len": 1.52, "dia": 0.07, "eject": 28.0, "ignite": 0.3, "ramp": 0.12, "burn": 2.2},
 	"radar": {"speed": 150.0, "accel": 90.0, "turn": 3.2, "life": 8.0, "at": 900.0, "dmg": 90.0, "radius": 5.0, "air": 420.0, "size": 1.2,
 		"len": 3.66, "dia": 0.178, "eject": 14.0, "ignite": 0.0, "ramp": 0.35, "wings": true},
 	"radar_cold": {"speed": 150.0, "accel": 90.0, "turn": 3.2, "life": 8.0, "at": 900.0, "dmg": 90.0, "radius": 5.0, "air": 420.0, "size": 1.2,
@@ -239,7 +241,15 @@ func sortie_for(v: Vehicle) -> Entity:
 		return null
 	var best: Entity = null
 	var bd := float(v.vdef.get("sam_range", 160.0)) if v.sam_left > 0 else 105.0
-	for p in sorties:
+	var i := 0
+	while i < sorties.size():
+		# (an aircraft shot down or flown home is freed between the 0.25 s
+		# sweeps of contacts(): it goes from the list here as well)
+		if not is_instance_valid(sorties[i]):
+			sorties.remove_at(i)
+			continue
+		var p := sorties[i]
+		i += 1
 		if p.gone or p.team == v.team or p.team < 0 or p.air_hp <= 0.0:
 			continue
 		var d := Defs.flat(p.position - v.position).length()

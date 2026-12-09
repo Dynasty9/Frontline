@@ -1060,9 +1060,10 @@ func _square(c: Vector3, q: Vector3) -> void:
 	# market stalls along one side, bollards where it meets the streets
 	for i in 3:
 		_d("stall", c + Vector3(q.x * (1.8 - i * 3.0), 0, q.z * 7.6), PI if q.z > 0 else 0.0, rng.randi() % 4)
+	# (each with its carriageway side, its +z, to the street: see square_posts)
 	for i in 6:
-		_d("bollard", c + Vector3(-q.x * 9.6, 0, -8.0 + i * 3.2))
-		_d("bollard", c + Vector3(-8.0 + i * 3.2, 0, -q.z * 9.6))
+		_d("bollard", c + Vector3(-q.x * 9.6, 0, -8.0 + i * 3.2), Defs.yaw_of(Vector3(q.x, 0, 0)))
+		_d("bollard", c + Vector3(-8.0 + i * 3.2, 0, -q.z * 9.6), Defs.yaw_of(Vector3(0, 0, q.z)))
 	_d("transformer", c + Vector3(q.x * 9.0, 0, q.z * 9.0), 0.0)
 
 
@@ -1746,6 +1747,38 @@ static func _scenery_points(e: Array) -> Array:
 		var sz: Vector3 = Decor.BREAKABLE[kind][0]
 		return [[p, minf(maxf(sz.x, sz.z) * 0.5, 2.0)]]
 	return [[p, 0.6]]
+
+
+## The posts between the square's first bollards (_square stands those 3.2 m
+## apart), so its rows along the streets end up 1.6 m apart as a highway
+## authority sets them: too close for a car to get between, wide enough for a
+## pram. After the rest of the decor, so every older piece keeps its place and
+## its look, and only where nothing stands already.
+func square_posts() -> void:
+	if square == Vector3.INF:
+		return
+	for i in 5:
+		var t := -6.4 + i * 3.2
+		var row_x := square + Vector3(-square_q.x * 9.6, 0, t)
+		if _post_room(row_x):
+			_d("bollard", row_x, Defs.yaw_of(Vector3(square_q.x, 0, 0)))
+		var row_z := square + Vector3(t, 0, -square_q.z * 9.6)
+		if _post_room(row_z):
+			_d("bollard", row_z, Defs.yaw_of(Vector3(0, 0, square_q.z)))
+
+
+## (for square_posts: room for a post at `p`, clear of what's built and of the
+## scenery standing round it)
+func _post_room(p: Vector3) -> bool:
+	for st in world.structures_near(p, 8.0):
+		var half := Vector2(st.size.x, st.size.z) * 0.5 + Vector2(0.3, 0.3)
+		if Defs.point_in_obb(Vector2(p.x, p.z), Vector2(st.position.x, st.position.z), half, float(st.yaw)):
+			return false
+	for e: Array in decor:
+		for pt: Array in _scenery_points(e):
+			if Defs.flat((pt[0] as Vector3) - p).length() < float(pt[1]) + 0.3:
+				return false
+	return true
 
 
 ## A power line along each country road on the verge, pole every ~34 m.

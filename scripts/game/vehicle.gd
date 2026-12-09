@@ -10,6 +10,7 @@ const F_ELEV := 8  # gun laid up for indirect fire / launcher raised
 const F_GROUND := 16  # a helicopter sitting on the ground (rotor idling)
 const F_SPOOL := 32  # a helicopter's rotor at (or winding up to) flight speed
 const F_CRASH := 64  # a helicopter shot down, on its way to the ground
+const F_BURNING := 128  # on fire, not yet burnt out (on_fire)
 const PACK_RISE := 2.2  # (s) how long before it is ready a missile truck starts raising its pack
 
 var vkind := "tank"
@@ -30,6 +31,7 @@ var _foot_mode := -1  # foot pace on a shared travel order
 var _path_revision := 0
 var path_pending := false
 var path_destination := Vector3.INF
+var _path_care := 0.0  # (how wide the last route asked for gave known enemy fire)
 ## Driving in column (see order_column): the column's head, whose route it
 ## joins, the vehicle ahead of it in the order of march, and its own spot
 ## at the end of the move.
@@ -37,6 +39,7 @@ var col_head: Vehicle = null
 var col_ahead: Vehicle = null
 var col_dest := Vector3.INF
 var col_end := Vector3.INF  # where the column's route ends (the middle of the spots)
+var col_face := INF  # the facing its own spot was ordered with (INF: none)
 var col_route := PackedVector3Array()  # the head's route, once it has one
 var col_k := -1  # the head's route from here on is to be driven (-1: not joined yet)
 var _col_cap := INF  # the speed that keeps its interval behind the one ahead
@@ -75,14 +78,29 @@ var dest_fob: Structure = null
 var src_town: Structure = null  # a town's truck: the town it carries supply from (else it runs from HQ)
 var cargo := 0  # what it's carrying
 var returning := false
+## A lorry that had to find its own way round something on the way out: the
+## road home it came by, to go back on (see _reroute_truck).
+var _road_home := PackedVector3Array()
 var blocked_t := 0.0
 var _stuck_p := Vector3.ZERO
 var _stuck_t := 0.0
+var _prog_i := -1  # (_no_progress: the leg of the route it's on, the nearest it's been to that leg's end, and for how long not nearer)
+var _prog_d := INF
+var _prog_t := 0.0
 var _stuck_yaw := 0.0
 var _unstick_t := 0.0
 var _unstick_dir := 1.0
 var _unstick_from := Vector3.INF  # where it last backed off from
 var _unstick_way := -1.0  # backing off (-1), or pulling forward out of it (1)
+## Hung up again and again in one spot (see _note_stuck): what it last ran
+## into, and how long it may squeeze past that one thing regardless.
+var _stuck_n := 0
+var _stuck_at := Vector3.INF
+var _last_block := 0
+var _squeeze_eid := 0
+var _squeeze_t := 0.0
+var _route_retry_t := 0.0
+var _route_retries := 0
 var assault := false  # attack-move: halt to shoot whenever there's a target
 var passengers: Array = []  # soldiers riding inside
 var assault_dest := Vector3.INF
@@ -94,6 +112,19 @@ var heli_phase := 0
 var heli_t := 0.0
 var rotor: Node3D
 var flight: HelicopterFlight
+# a player at the controls (see Pilot): he drives, lays and fires; the crew's
+# own judgement stands down until he lets go
+var piloted := false  # (replicated)
+var pilot_peer := 0  # who (host; replicated as a property)
+var rider = null  # (host) his commander, aboard at her controls (untyped: may be freed)
+var pilot_in := PilotInput.new()  # what his hands are doing this tick
+var pilot_queue: Array[PilotInput] = []  # (host) his ticks as they arrive, not yet flown
+var pilot_local := false  # (the pilot's own computer) moved here ahead of the host's word
+var pilot_pitch := 0.0  # how high his sight is laid
+var pilot_lock: Entity = null  # (host) what his missile sight has hold of
+var _pilot_starve := 0.0
+var _pilot_bank := 0.0  # (host) ticks of his it may still fly: one earned a tick, a few kept in hand
+var _pred_off := Vector3.ZERO  # (pilot's computer) a correction from the host, still being eased in
 var flight_pitch := 0.0
 var flight_roll := 0.0
 var _flight_hold := Vector3.INF
@@ -208,10 +239,11 @@ var burner: Node3D
 var dust: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
 var bent_skirts := 0
 var _burn_state := -1
-var _ring_centre := Vector3.INF
-var _ring_terrain_version := -1
-var ring: MeshInstance3D
 var _vis := true
+## The shape laid over her model where buildings and trees hide her from the
+## camera (UnitSilhouette), null while there's none.
+var _shape: ShaderMaterial = null
+var _shape_t := 0.0
 # the crew's behaviour tree (see VehicleBrain)
 var bt_path := ""
 var bt_cd := {}
@@ -220,6 +252,13 @@ var brain_t := 0.0
 var brain_resume: Dictionary = {}
 var brain_hold := false  # waiting for the infantry: stop where it is
 var face_yaw := INF  # at a halt: the way to turn the hull (front armour to the threat)
+## The way the player told it to face at the end of its move (INF: none
+## given): it gets there nose first or backs in, whichever keeps the front
+## plate that way (see VehicleApproach), turns to it there, and its turret
+## watches that way meanwhile. The crew's own moves keep it.
+var order_face := INF
+var _approach_face := INF  # (the facing the route being asked for is planned against)
+var approach := ""  # VehicleApproach.FWD / REV / PIVOT for the move under way ("" without a facing)
 var brain_overruled := false  # told to fight on though badly damaged
 var _brain_order := false
 
@@ -265,6 +304,11 @@ func apply_props(d: Dictionary) -> void:
 		_ammo_told = true
 	if d.has("pax"):
 		pax = d.pax
+	if d.has("pilot"):
+		pilot_peer = int(d.pilot)
+		piloted = pilot_peer != 0
+		if world and world.pilot:
+			world.pilot.seat_changed(self)
 	if d.has("ropes"):
 		ropes = d.ropes
 		if OS.has_environment("FL_DEBUG_ROPE") and not srv:
@@ -276,6 +320,8 @@ func get_props() -> Dictionary:
 		"roe": roe, "prio": prio, "smoke": smoke_left, "pax": pax}
 	if bent_skirts:
 		d["bent_skirts"] = bent_skirts
+	if piloted:
+		d["pilot"] = pilot_peer
 	if vdef.has("aps"):
 		d["aps"] = aps_left
 	if vdef.has("cram"):
@@ -513,6 +559,10 @@ func needs_repair() -> bool:
 
 
 func repair(amount: float) -> void:
+	if on_fire:
+		# (the engineers put the fire out before they start on anything else)
+		_fire_out("put out")
+		return
 	hp = minf(max_hp, hp + amount * max_hp / 40.0)
 	if track_broken:
 		track_fix += amount
@@ -559,9 +609,17 @@ func _crew_busy() -> bool:
 	return brain_state == "withdraw" and owner_peer < 0 and not _brain_order
 
 
-func order_move(p: Vector3, foot_mode := -1) -> void:
+func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 	if _crew_busy():
 		return
+	if not _brain_order:
+		order_face = face
+		face_yaw = face
+	# (the crew's own moves - backing out of a missile's way - are driven
+	# their own way, though it still turns to the facing when it stops)
+	_approach_face = INF if _brain_order else order_face
+	approach = ""
+	_route_retries = 0
 	col_head = null  # (any other order takes it out of a column)
 	_col_cap = INF
 	assault = false
@@ -612,10 +670,11 @@ func order_move(p: Vector3, foot_mode := -1) -> void:
 ## the first there take the spots out at the edges, so the way down the
 ## middle stays clear for those still coming up. (The head is the one with
 ## no `ahead`.)
-func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3) -> void:
+func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3, face := INF) -> void:
 	order_move(end)
 	if _crew_busy():
 		return
+	col_face = face
 	col_head = head
 	col_ahead = ahead
 	col_dest = dest
@@ -642,7 +701,7 @@ func _column_tick() -> void:
 		col_head = null
 		_col_cap = INF
 		world.stat("convoy_peel")
-		order_move(d)
+		order_move(d, -1, col_face)
 		return
 	if h == self:
 		return
@@ -711,6 +770,21 @@ func seats_free() -> int:
 		if is_instance_valid(s) and not s.gone:
 			n += 1
 	return seats() - n
+
+
+## How far `p` is from her hull, along the ground (0 alongside or on her).
+func hull_gap(p: Vector3) -> float:
+	var size := _hull_size()
+	var local := Basis(Vector3.UP, -rotation.y) * Defs.flat(p - position)
+	return Vector2(maxf(absf(local.x) - size.x * 0.5, 0.0), maxf(absf(local.z) - size.z * 0.5, 0.0)).length()
+
+
+## Everyone inside her: the men in the back, and a player's commander at her
+## controls (who takes no seat of theirs).
+func _aboard() -> Array:
+	if rider != null and is_instance_valid(rider) and not rider in passengers:
+		return passengers + [rider]
+	return passengers
 
 
 ## A soldier climbs in (he's hidden inside until it dismounts him).
@@ -847,8 +921,18 @@ func order_sling(v: Vehicle) -> void:
 	world.stat("sling_order")
 
 
+## (server) Plans the way to where it's going afresh, from here: the road it
+## was on has been cut (Structure._reroute).
+func reroute() -> void:
+	if path.is_empty():
+		return
+	_request_ground_path(path[path.size() - 1], _path_care)
+
+
 func _request_ground_path(destination: Vector3, care: float) -> void:
+	_path_care = care
 	_path_revision += 1
+	_route_retry_t = 0.0
 	path_pending = true
 	path_destination = destination
 	var revision := _path_revision
@@ -860,12 +944,42 @@ func _request_ground_path(destination: Vector3, care: float) -> void:
 		path_pending = false
 		if gone or hp <= 0.0:
 			return
-		path = _fillet(points)
-		path_i = 0)
+		path = _fillet(_approach_route(points))
+		path_i = 0
+		if points.is_empty() and Defs.flat(destination - position).length() > 4.0:
+			# no way there from here just now (hemmed in by wrecks, a wall
+			# gone up, the grid still being re-linked round a crater): it
+			# doesn't give the order up, it looks again shortly
+			world.stat("veh_no_route")
+			_route_retry_t = 3.0 if _route_retries < 10 else 0.0
+			_route_retries += 1
+		else:
+			_route_retries = 0)
+
+
+## A route with a facing to end on (order_face): whether to drive it nose
+## first or back along it (VehicleApproach.choose), and for a hull that can't
+## turn on the spot, the last stretch lined up so it arrives facing that way.
+func _approach_route(points: PackedVector3Array) -> PackedVector3Array:
+	approach = ""
+	if _approach_face == INF or is_boat() or points.is_empty():
+		return points
+	var mp := motion_profile()
+	var armour := clampf(float(vdef.get("armor", 0)) / 3.0, 0.25, 1.0)
+	approach = VehicleApproach.choose(position, rotation.y, points, _approach_face, is_tracked(),
+		float(mp.hull_turn) * 0.75, float(vdef.speed), float((mp.handling as Array)[3]), armour)
+	world.stat("veh_face_" + approach)
+	if approach == VehicleApproach.PIVOT or (approach == VehicleApproach.FWD and is_tracked()):
+		return points  # (a tracked hull pivots to the facing when it gets there)
+	var tracks := is_tracked()
+	return VehicleApproach.lead_in(position, points, _approach_face, approach == VehicleApproach.REV,
+		func(a: Vector3, b: Vector3) -> bool: return world.nav.can_step(a, b, true, tracks))
 
 
 func order_attack(t: Entity) -> void:
 	_foot_mode = -1
+	order_face = INF
+	_approach_face = INF
 	col_head = null
 	_col_cap = INF
 	forced_target = t
@@ -883,11 +997,14 @@ func order_attack(t: Entity) -> void:
 
 func order_stop() -> void:
 	_foot_mode = -1
+	order_face = INF
+	_approach_face = INF
 	col_head = null
 	_col_cap = INF
 	_path_revision += 1
 	path_pending = false
 	path_destination = Vector3.INF
+	_route_retry_t = 0.0
 	world.nav.cancel_path(eid)
 	if base() == "lift_heli" and not is_auto():
 		sling_target = null
@@ -919,6 +1036,11 @@ func sim(dt: float) -> void:
 		return  # shot down: she's just falling
 	cannon_t -= dt
 	mg_t -= dt
+	_squeeze_t -= dt
+	if on_fire:
+		_engine_fire(dt)
+		if gone:
+			return
 	if vdef.has("sam_setup") and (absf(speed) > 0.3 or path_pending or path_i < path.size()):
 		halted_t = world.time  # (a launcher on the move: it sets up again when it stops)
 	if knock_v.length_squared() > 0.0025:
@@ -930,8 +1052,18 @@ func sim(dt: float) -> void:
 		knock_v = knock_v.move_toward(Vector3.ZERO, 7.0 * dt)
 	_stabilization_rate = 0.0
 	var b := base()
-	if b == "supply":
+	if piloted:
+		_pilot_tick(dt)
+	elif b == "supply":
+		var truck_yaw := rotation.y
+		var before_truck := position
 		_truck_tick(dt)
+		if before_truck != position or truck_yaw != rotation.y:
+			_settle_hull(before_truck, truck_yaw, false)
+		smash_t -= dt
+		if smash_t <= 0.0:
+			smash_t = 0.15
+			_smash()
 	elif b == "lift_heli":
 		if vdef.get("supply", false):
 			_heli_tick(dt)
@@ -961,31 +1093,8 @@ func sim(dt: float) -> void:
 		var before_drive := position
 		_drive(dt)
 		var crushes := is_tracked() and not is_light()
-		if crushes and (before_drive != position or hull_yaw != rotation.y):
-			var end_p := position
-			var end_yaw := rotation.y
-			var end_speed := speed
-			var end_turn := yaw_rate
-			if _resolve_hull(before_drive, hull_yaw) and before_drive != end_p and hull_yaw != end_yaw:
-				# Turning and moving at once, the hull caught something (the end
-				# of a bridge's parapet, a wall's corner): a driver still has the
-				# turn on the spot, or the straight move, whichever clears it.
-				# Stopping dead for the pair of them, he never got either and
-				# sat there nosed against it.
-				var held_p := position
-				var held_yaw := rotation.y
-				position = before_drive
-				rotation.y = end_yaw
-				if not _resolve_hull(before_drive, hull_yaw):
-					yaw_rate = end_turn
-				else:
-					position = end_p
-					rotation.y = hull_yaw
-					if not _resolve_hull(before_drive, hull_yaw):
-						speed = end_speed
-					else:
-						position = held_p
-						rotation.y = held_yaw
+		if before_drive != position or hull_yaw != rotation.y:
+			_settle_hull(before_drive, hull_yaw, crushes)
 		if b == "tank" and _target_ok():
 			var available := maxf(0.0, float(motion_profile().traverse) - absf(_traverse)) * dt
 			var correction := clampf(wrapf(rotation.y - hull_yaw, -PI, PI), -available, available)
@@ -1012,7 +1121,7 @@ func sim(dt: float) -> void:
 	var grounded := is_heli() and (position.y - world.ground_y(position)) < 0.6
 	var spooled := is_heli() and (_rotor_want or not grounded)
 	flags = (F_TRACK if track_broken else 0) | (F_FIRE if world.time - last_fire_t < 0.3 else 0) | (F_BLOCKED if blocked_t > 2.0 else 0) \
-		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0)
+		| (F_ELEV if laid else 0) | (F_GROUND if grounded else 0) | (F_SPOOL if spooled else 0) | (F_BURNING if on_fire else 0)
 
 
 # --- driving ----------------------------------------------------------------------------
@@ -1103,17 +1212,26 @@ func _traffic_limit(fwd: Vector3, vmax: float) -> float:
 
 
 var _avoid_cap := INF
+## (scratch for _scan, kept to spare an allocation each look round)
+var _scan_cands: Array[Entity] = []
+## What _scan found hidden, and until when it passes them over: eid -> time.
+var _scan_blocked := {}
+const SCAN_RAYS := 8
+const SCAN_BLOCKED_HOLD := 1.0
 
 
 ## The turn plan for a route (see _plan): which way round it sets off.
 func _plan_turn(pts: PackedVector3Array, i: int) -> String:
+	if approach == VehicleApproach.REV:
+		return "rev"  # backing in, front plate towards the facing it was given
 	var off := wrapf(Defs.yaw_of(_lookahead(pts, i, 6.0) - Defs.flat(position)) - rotation.y, -PI, PI)
 	if absf(off) < 1.4:
 		return "fwd"
 	# close behind (the whole route, not just the spot): back into it, as a
 	# driver would, rather than drive round in a loop. Further off, it turns
-	# round and drives there: backing a long way is slow and blind.
-	if absf(off) > 1.9 and _route_left(pts, i) <= 15.0:
+	# round and drives there: backing a long way is slow and blind. (Told
+	# which way to face, that's been weighed already: see _approach_route.)
+	if absf(off) > 1.9 and _route_left(pts, i) <= 15.0 and approach == "":
 		return "rev"
 	if is_tracked() or _sweep_clear(signf(off), absf(off)):
 		return "fwd"  # (a tracked hull pivots; a wheeled one has room to come round)
@@ -1370,7 +1488,7 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 		la = _avoid(la, Defs.dir_of(rotation.y))
 	var to := la - Defs.flat(position)
 	var err := wrapf(Defs.yaw_of(to) - rotation.y, -PI, PI)
-	if _plan == "rev" and may_reverse and _route_left(pts, i) > 15.0:
+	if _plan == "rev" and may_reverse and _route_left(pts, i) > 15.0 and approach != VehicleApproach.REV:
 		# backing out of somewhere too tight to turn: turn round as soon as
 		# there's room (looked for once a second)
 		_kt_d += dt
@@ -1434,13 +1552,23 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 ## Rolling to a stop where it is.
 func _coast(dt: float) -> void:
 	speed = move_toward(speed, 0.0, float(_handling()[1]) * dt)
-	yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
+	# (unless the hull is pivoting to a facing: _face drives the turn, and
+	# bleeding it off here first held it to a creep of a degree a second)
+	if not (face_yaw != INF and is_tracked() and not track_broken and absf(wrapf(face_yaw - rotation.y, -PI, PI)) >= 0.12):
+		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
 	_move_by(Defs.dir_of(rotation.y) * speed, dt)
 
 
 func _move_by(v: Vector3, dt: float) -> void:
 	velocity = v
 	var np := position + velocity * dt
+	if world.nav == null:
+		# (a pilot's own computer, moving her ahead of the host's word: it has
+		# no map of what's in the way, and the host says what she runs into)
+		np.y = WaterMap.LEVEL if is_boat() else world.terrain.landform.height(np)
+		if Defs.in_map(np, 4.0):
+			position = np
+		return
 	if is_boat():
 		np.y = WaterMap.LEVEL
 		_grounded = not world.nav.boat_ok(np)
@@ -1453,7 +1581,7 @@ func _move_by(v: Vector3, dt: float) -> void:
 			yaw_rate *= 0.5
 		return
 	np.y = world.terrain.landform.height(np)
-	if world.nav.can_step(position, np, true, is_tracked()):
+	if world.nav.can_step(position, np, true, is_tracked()) or _in_blocked_cell(np):
 		position = np
 	else:
 		# scrape along whatever we hit instead of stopping dead
@@ -1468,9 +1596,31 @@ func _move_by(v: Vector3, dt: float) -> void:
 		speed *= 0.6
 
 
+## Standing in a cell the vehicle grid calls blocked (shoved there by a
+## blast, a building put up round it, a wreck left beside it), every step
+## from it is into blocked cells too, and it could never move again: it
+## sat there for the rest of the battle. It may drive while it's in one,
+## as long as it stays on the map, off ground too steep for it and out of
+## deep water; the hull sweep
+## (_settle_hull) still keeps it out of the walls themselves.
+func _in_blocked_cell(np: Vector3) -> bool:
+	if world.nav.vkind_at(position, is_tracked()) != Nav.SOLID or not Defs.in_map(np, 4.0):
+		return false
+	# (ground too steep for it is still too steep: that's not shoved into)
+	var t: TerrainMap = world.terrain
+	if not t.vehicle_slopes.is_empty() and t.vehicle_slopes[t.idx_of(np)] > (Nav.TRACK_SLOPE if is_tracked() else Nav.WHEEL_SLOPE):
+		return false
+	var water: WaterMap = world.terrain.world.water
+	return water == null or not water.too_deep(np)
+
+
 func _drive(dt: float) -> void:
 	if col_head != null:
 		_column_tick()
+	if _route_retry_t > 0.0 and path.is_empty() and not path_pending and not track_broken:
+		_route_retry_t -= dt
+		if _route_retry_t <= 0.0:
+			_request_ground_path(path_destination, 0.5)
 	if track_broken or path_i >= path.size() or brain_hold:
 		_coast(dt)
 		_stuck_t = 0.0
@@ -1506,10 +1656,12 @@ func _drive(dt: float) -> void:
 			_stuck_t = 0.0
 			_stuck_p = position
 		return
-	if _stuck_t > 3.0:
+	var circling := _no_progress(path_i, path[mini(path_i, path.size() - 1)], dt)
+	if _stuck_t > 3.0 or circling:
 		# (a tank pivoting on the spot is going somewhere, if not anywhere yet)
-		if Defs.flat(position - _stuck_p).length() < 1.2 and absf(wrapf(rotation.y - _stuck_yaw, -PI, PI)) < 0.5:
+		if circling or Defs.flat(position - _stuck_p).length() < 1.2 and absf(wrapf(rotation.y - _stuck_yaw, -PI, PI)) < 0.5:
 			world.stat("veh_unstick")
+			_note_stuck()
 			_unstick_t = 1.6
 			# Backing off, the driver swings the nose round towards where the
 			# route goes on (the first leg of a three-point turn), not
@@ -1562,9 +1714,63 @@ func _face(dt: float) -> void:
 		turret_yaw -= step  # tanks stabilize across every driving manoeuvre in sim()
 
 
+## The watchdogs' last resort. A route keeps a vehicle's middle a pad's width
+## off a building, and a long hull swung across a corner can still touch it:
+## backing off and planning again finds the same way past, and it touches
+## again. The third time in one spot, it's let squeeze past the one thing it
+## keeps meeting for a few seconds, as a driver would scrape by, rather than
+## sit there for the rest of the battle.
+func _note_stuck() -> void:
+	if _stuck_at != Vector3.INF and Defs.flat(position - _stuck_at).length() < 4.0:
+		_stuck_n += 1
+	else:
+		_stuck_n = 1
+		_stuck_at = position
+	if _stuck_n >= 3 and _last_block != 0:
+		_squeeze_eid = _last_block
+		_squeeze_t = 6.0
+		_stuck_n = 0
+		world.stat("veh_squeeze")
+
+
+## After a tick's move: the whole hull, not just its middle, has to fit where
+## it went. The route keeps the middle of a vehicle a pad's width off every
+## wall (Nav.PAD_VEH), but a lorry is three times as long as that: steering
+## round a corner or nosing up to a building, the cab or the tailboard went
+## through the wall, and wedged there. Only heavy tracked hulls were swept;
+## now every ground vehicle is (`crush`: it flattens what it meets).
+func _settle_hull(before: Vector3, before_yaw: float, crush: bool) -> void:
+	var end_p := position
+	var end_yaw := rotation.y
+	var end_speed := speed
+	var end_turn := yaw_rate
+	if _resolve_hull(before, before_yaw, crush) and before != end_p and before_yaw != end_yaw:
+		# Turning and moving at once, the hull caught something (the end
+		# of a bridge's parapet, a wall's corner): a driver still has the
+		# turn on the spot, or the straight move, whichever clears it.
+		# Stopping dead for the pair of them, he never got either and
+		# sat there nosed against it.
+		var held_p := position
+		var held_yaw := rotation.y
+		position = before
+		rotation.y = end_yaw
+		if not _resolve_hull(before, before_yaw, crush):
+			yaw_rate = end_turn
+		else:
+			position = end_p
+			rotation.y = before_yaw
+			if not _resolve_hull(before, before_yaw, crush):
+				speed = end_speed
+			else:
+				position = held_p
+				rotation.y = held_yaw
+
+
 ## Sweep the corners as well as the centre. A long tick, reversing or pivoting
 ## can all put a track into a wall before the vehicle's navigation cell changes.
-func _resolve_hull(start: Vector3, start_yaw: float) -> bool:
+const HULL_GRAZE := 0.12
+
+func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
 	var size := _hull_size()
 	var half := Vector2(size.x, size.z) * 0.5
 	var travel := position.distance_to(start)
@@ -1587,19 +1793,33 @@ func _resolve_hull(start: Vector3, start_yaw: float) -> bool:
 				continue
 			var friendly := st.team == team and st.is_player_building()
 			if st.smashable and not st.indestructible and not friendly:
-				if st.skind != "rubble":
+				# (on wheels it doesn't roll over it: it shoves it down, as
+				# _smash has it, or the route takes it round)
+				if crush and st.skind != "rubble":
 					crushed.append(st)
 				continue
+			if _squeeze_t > 0.0 and st.eid == _squeeze_eid:
+				continue
 			for part in st.nav_parts():
-				if part.v != Nav.SOLID or not Defs.obb_overlap(c, half, heading, part.c, part.h, part.yaw):
+				# (a hull grazing a wall isn't stopped by it: only one that
+				# would go a hand's breadth into it)
+				if part.v != Nav.SOLID or Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= HULL_GRAZE:
 					continue
-				if not st.indestructible and not friendly and st.skind in ["barracks", "factory", "research", "medic_tent", "dock"]:
+				if crush and not st.indestructible and not friendly and st.skind in ["barracks", "factory", "research", "medic_tent", "dock"]:
 					crushed.append(st)
 					break
-				# A vehicle already intersecting a solid when placed can back out.
+				# A vehicle already into a solid (put down there, swung into it
+				# turning, a building gone up round it) may work its way out,
+				# or along it, so long as it gets no further in. (Moving its
+				# middle away from the solid's was all it was allowed, and a
+				# lorry with its tailboard in the corner of the FOB it had
+				# come to, its road running past the FOB, could do neither:
+				# it sat there.)
 				var old := Vector2(previous.x, previous.z)
-				if c.distance_squared_to(part.c) > old.distance_squared_to(part.c) and Defs.obb_overlap(old, half, previous_yaw, part.c, part.h, part.yaw):
+				var was := Defs.obb_depth(old, half, previous_yaw, part.c, part.h, part.yaw)
+				if was > HULL_GRAZE and Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= was + 0.001:
 					continue
+				_last_block = st.eid
 				position = previous
 				rotation.y = previous_yaw
 				speed = 0.0
@@ -1617,6 +1837,8 @@ func _resolve_hull(start: Vector3, start_yaw: float) -> bool:
 	return false
 
 
+const WALLS := ["tall_wall", "house_wall", "concrete_wall"]
+
 func _smash() -> void:
 	if speed < 0.5 and weight() < 2:
 		return
@@ -1629,7 +1851,7 @@ func _smash() -> void:
 		if st.team == team and st.is_player_building():
 			continue
 		if Defs.obb_overlap(c, half, rotation.y, Vector2(st.position.x, st.position.z), st.foot, st.yaw):
-			if is_light() and st.skind in ["tall_wall", "house_wall", "concrete_wall"]:
+			if is_light() and st.skind in WALLS:
 				continue
 			st.smash(self)
 			world.stat("smash")
@@ -1647,10 +1869,27 @@ func _scan() -> void:
 	var bs := -1e9
 	var eye := turret_pos()
 	var ex := get_exclude()
+	var sight := float(vdef.get("sight", 50.0))
 	var night := 1.0 if is_air() else Vision.night_share(world, team, true)
-	var night_r := float(vdef.get("sight", 50.0)) * night
-	for e in world.units_near(position, maxf(72.0, float(vdef.get("sight", 50.0)) + 20.0)):
-		if e.team == team or e.team < 0:
+	var night_r := sight * night
+	var shoots_air: bool = vdef.get("aa", false) or sam_left > 0
+	var heavy_mg: bool = Defs.WEAPONS.get(String(vdef.get("mg", "")), {}).get("ap", false)
+	var vs_vehicle := 110.0 if vdef.cannon else (70.0 if base() == "attack_heli" else 40.0)
+	# The crew score everything in sight range first, then look at them best
+	# first: the first one they can actually see is the one they'd have picked
+	# had they looked at every one in turn (the highest score, the earliest
+	# found on a tie), and the ones they'd never have chosen cost no sight
+	# line. A crew looks at a handful a time (SCAN_RAYS), as a soldier does;
+	# one that something was in the way of a moment ago they pass over until
+	# it's worth another look (SCAN_BLOCKED_HOLD), so the next look round
+	# gets to the ones further down. In a crowded fight most are hidden:
+	# they cost a ray each, at every look, every half second.
+	var found := world.units_near(position, maxf(72.0, sight + 20.0), team)
+	var cands: Array[Entity] = _scan_cands
+	var scores := PackedFloat64Array()
+	cands.clear()
+	for e: Entity in found:
+		if e.team < 0:
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
 			continue
@@ -1659,14 +1898,14 @@ func _scan() -> void:
 			continue  # at night the thermal sight finds a man only so far, unless he's lit or firing
 		var sc := 0.0
 		if e is Vehicle and e.is_air():
-			if vdef.get("aa", false) or sam_left > 0:
+			if shoots_air:
 				sc = 160.0 - d
-			elif Defs.WEAPONS.get(String(vdef.mg), {}).get("ap", false):
+			elif heavy_mg:
 				sc = 20.0 - d  # a heavy MG or a cannon will have a go at a helicopter
 			else:
 				continue
 		elif e is Vehicle:
-			sc = (110.0 if vdef.cannon else (70.0 if base() == "attack_heli" else 40.0)) - d
+			sc = vs_vehicle - d
 			if prio == Prio.ARMOUR:
 				sc += 80.0
 			elif prio == Prio.INFANTRY:
@@ -1681,12 +1920,37 @@ func _scan() -> void:
 				sc -= 30.0
 		if e == target:
 			sc += 8.0
-		if sc <= bs:
-			continue
-		if not world.combat.can_see_from(eye, e, ex):
-			continue
-		bs = sc
-		best = e
+		cands.append(e)
+		scores.append(sc)
+	var left := cands.size()
+	var rays := 0
+	var now := world.time
+	if _scan_blocked.size() > 96:
+		for k: int in _scan_blocked.keys():
+			if float(_scan_blocked[k]) <= now:
+				_scan_blocked.erase(k)
+	while left > 0 and rays < SCAN_RAYS:
+		var top := -1
+		var top_sc := -INF
+		for i in cands.size():
+			if scores[i] > top_sc:
+				top_sc = scores[i]
+				top = i
+		if top < 0 or top_sc <= bs:
+			break
+		scores[top] = -INF
+		left -= 1
+		var e: Entity = cands[top]
+		if e != target and float(_scan_blocked.get(e.eid, -1.0)) > now:
+			continue  # (looked at a moment ago, and something was in the way)
+		rays += 1
+		if world.combat.can_see_from(eye, e, ex):
+			bs = top_sc
+			best = e
+			_scan_blocked.erase(e.eid)
+			break
+		_scan_blocked[e.eid] = now + SCAN_BLOCKED_HOLD
+	cands.clear()
 	if vdef.get("aa", false) or sam_left > 0:
 		# a transport on its drop run (Paradrop): slow, low and full of men
 		var plane := Paradrop.plane_for(self, eye, ex, float(vdef.get("sam_range", 160.0)) if sam_left > 0 else 105.0)
@@ -1694,7 +1958,9 @@ func _scan() -> void:
 			best = plane
 	if best == null and vdef.cannon:
 		for st in world.structures_near(position, 55.0):
-			if st.team < 0 or st.team == team or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
+			# (an HQ can't be shot down, only overrun: a gun that shelled it
+			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
+			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
 				continue
 			if not st.visible_to_team(team):
 				continue
@@ -1748,6 +2014,8 @@ func _slew_turret(wanted: float, dt: float, returning := false) -> void:
 func _turret_tick(dt: float) -> void:
 	var has_target := _target_ok()
 	var want := Defs.yaw_of(Defs.flat(target.position - position)) - rotation.y if has_target else 0.0
+	if not has_target and order_face != INF and base() != "attack_heli":
+		want = wrapf(order_face - rotation.y, -PI, PI)  # watching the way it was told to face
 	if base() == "attack_heli":
 		want = clampf(wrapf(want, -PI, PI), -deg_to_rad(110.0), deg_to_rad(110.0))
 	_slew_turret(want, dt, not has_target)
@@ -1899,15 +2167,17 @@ func _arty_tick(dt: float) -> void:
 			if _salvo <= 0:
 				_lay_yaw = INF
 		return
-	if path_pending or path_i < path.size() or world.time < arty_t:
+	if path_pending or (path_i < path.size() and not piloted) or world.time < arty_t:
 		return
 	var tp := Vector3.INF
 	if not fire_queue.is_empty():
 		tp = fire_queue.pop_front()
-	else:
+	elif not piloted:
 		tp = world.rules.mortar_target(team, position, float(a.get("min", 40.0)), float(a.get("max", 230.0)))
 	if tp == Vector3.INF:
-		arty_t = world.time + 2.0
+		# (a crew look again in a couple of seconds; a player's trigger isn't kept waiting)
+		if not piloted:
+			arty_t = world.time + 2.0
 		return
 	_salvo_at = tp
 	_salvo = int(a.get("salvo", 3))
@@ -2489,9 +2759,25 @@ func _fire_cannon() -> void:
 		aim = Vector3(target.position.x, 0.35, target.position.z) - to * (k + 0.35)
 	var dist := from.distance_to(aim)
 	aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.4, 0.4), world.rng.randf_range(-1, 1)) * dist * 0.012
+	_cannon_round(from, aim)
+
+
+const CANNON_BODY := 0.3  # how near the shell's path a man's middle has to be for it to strike him (m; a standing man's height adds to it)
+
+## One round from the main gun at `aim`: it bursts on the first thing in its way.
+func _cannon_round(from: Vector3, aim: Vector3) -> void:
 	var dir := (aim - from).normalized()
 	var r := world.combat.ray(from, aim + dir * 3.0, get_exclude())
 	var hit_pos: Vector3 = r.position if not r.is_empty() else aim
+	# a man is no body the ray strikes, so the round flew on through him to
+	# the ground or the wall behind, bursting up to 3 m past the man it was
+	# laid on: it strikes the first enemy standing in its path instead (his
+	# body, not the sight's room for error: a near miss flies on)
+	var man: Array = world.combat.man_on_line(from, dir, from.distance_to(hit_pos) + 0.5, team, CANNON_BODY)
+	if not man.is_empty():
+		hit_pos = from + dir * float(man[0])
+		r = {}
+		world.stat("cannon_on_man")
 	if hit_pos.y < world.ground_y(hit_pos) + 0.1:
 		hit_pos.y = world.ground_y(hit_pos) + 0.1
 	world.fx_event([Fx.CANNON, from, hit_pos, eid])
@@ -2655,6 +2941,8 @@ func take_damage(amount: float, _src) -> void:
 	if OS.has_environment("FL_DEBUG_DMG"):
 		print("DMG %s hp=%.0f -%.1f from %s t=%.1f" % [vkind, hp, amount, _src.display_name() if _src else "?", world.time])
 	hp -= amount
+	if hp > 0.0 and not on_fire and amount > 0.0:
+		_maybe_catch_fire(amount)
 	if world.time > _alert_t and not is_auto() and amount > 50.0:
 		_alert_t = world.time + 20.0
 		world.send_msg(team, "alert", "%s under fire at %s!" % [display_name(), Defs.grid_ref(position)], position)
@@ -2662,10 +2950,119 @@ func take_damage(amount: float, _src) -> void:
 		_destroyed()
 
 
+# --- on fire --------------------------------------------------------------------------
+#
+# A hit that leaves a vehicle badly hurt may set it burning (fuel or hydraulic
+# fluid from a holed line, oil in the engine bay, the stowage on the hull),
+# the more likely the harder the hit and the thinner the armour: a soft-skin
+# truck or a technical goes up readily, a tank seldom. Once alight it burns
+# on: the fire eats it until it's put out or it brews up. Whoever rides in
+# the back gets out at once. The crew fights it with the hand extinguishers,
+# which sometimes works; a modern tank's or IFV's automatic system floods the
+# engine bay the moment it starts and most often has it out in a second or
+# two, but it has one charge. Engineers (or a repair truck) put it out first
+# thing. On a client the hull shows its fire through F_BURNING.
+
+## [chance a hit that leaves it under FIRE_AT catches it, by armour (0 soft
+## skin, 1 light, 2 heavy)]
+const FIRE_CATCH := [0.45, 0.25, 0.12]
+const FIRE_AT := 0.25  # (of its strength left)
+const FIRE_EATS := 0.009  # (of its whole strength a second, at the height of it: a quarter in half a minute)
+var on_fire := false  # (server; clients read F_BURNING)
+var _fire_t := 0.0  # how long it's been burning
+var _halon := true  # a modern hull's automatic extinguisher still charged
+
+
+func _maybe_catch_fire(amount: float) -> void:
+	if is_air() or is_boat() or is_auto() or base() in ["uav", "ugv"] or hp > max_hp * FIRE_AT:
+		return
+	var armour := clampi(int(vdef.get("armor", 0)), 0, 2)
+	var p := float(FIRE_CATCH[armour]) * clampf(0.5 + 3.0 * amount / maxf(max_hp, 1.0), 0.5, 1.6)
+	if world.rng.randf() < p:
+		catch_fire()
+
+
+## (server) It's alight: the alarm goes up and whoever's in the back bails out.
+func catch_fire() -> void:
+	if on_fire or gone or hp <= 0.0:
+		return
+	on_fire = true
+	_fire_t = 0.0
+	world.stat("vehicle_fire")
+	world.send_msg(team, "alert", "%s is on fire at %s!" % [display_name(), Defs.grid_ref(position)], position)
+	if not passengers.is_empty():
+		keep_aboard = false
+		dismount()
+
+
+## [chance a second, at full heat, that a fire it stands in sets it alight;
+## its paint and tyres burning, of its whole strength a second] by armour.
+## A truck or a technical in burning grass, or parked against a burning
+## house, soon catches: tyres, fuel lines, a canvas tilt, the load. Light
+## armour's rubber and stowage seldom do, and a tank drives through a grass
+## fire as through smoke.
+const SCORCH := [[0.14, 0.006], [0.025, 0.0], [0.0, 0.0]]
+
+
+## (server, once a second) It stands in a fire's heat, `heat` 0..1 (a grass
+## fire round it, a burning building beside it).
+func scorch(heat: float) -> void:
+	if gone or hp <= 0.0 or on_fire or is_air() or is_boat():
+		return
+	var row: Array = SCORCH[clampi(int(vdef.get("armor", 0)), 0, 2)]
+	if float(row[1]) > 0.0:
+		hp -= max_hp * float(row[1]) * heat
+		if hp <= 0.0:
+			world.stat("vehicle_burnt_out")
+			_destroyed()
+			return
+	if world.rng.randf() < float(row[0]) * heat:
+		world.stat("vehicle_fire_caught")
+		catch_fire()
+
+
+## A fire-suppression system: modern armour on the Coalition side and the
+## Rebels' newest (a tier-2 or better tracked or armoured hull).
+func has_halon() -> bool:
+	return int(vdef.get("armor", 0)) >= 1 and int(vdef.get("tier", 1)) >= 2
+
+
+func _engine_fire(dt: float) -> void:
+	_fire_t += dt
+	if _halon and has_halon() and _fire_t > 1.2:
+		_halon = false
+		if world.rng.randf() < 0.75:
+			_fire_out("extinguisher")
+			return
+	# the crew at it with the hand extinguishers: a chance a second, best early
+	# while it's small
+	if world.rng.randf() < dt * (0.05 if _fire_t < 10.0 else 0.015):
+		_fire_out("crew")
+		return
+	# it grows over its first seconds, then eats the hull away
+	hp -= max_hp * FIRE_EATS * clampf(_fire_t / 6.0, 0.3, 1.0) * dt
+	if hp <= 0.0:
+		world.stat("vehicle_burnt_out")
+		_destroyed()
+
+
+func _fire_out(how: String) -> void:
+	on_fire = false
+	world.stat("vehicle_fire_out_" + how.replace(" ", "_"))
+	if not is_auto():
+		world.send_msg(team, "info", "%s: fire's out." % display_name(), position)
+
+
 func _destroyed() -> void:
+	on_fire = false
 	world.stat("vehicle_destroyed")
 	if world.battle:
 		world.battle.vehicle_destroyed(self)
+	# the squad whose man knocked it out learns from it
+	if hit_by.size() > 3 and int(hit_by[1]) != team and int(hit_by[3]) > 0:
+		var killer := world.entity(int(hit_by[3]))
+		if killer is Soldier and killer.squad != null:
+			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
 	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
 		var load := sling_cargo
 		sling_cargo = null
@@ -2698,12 +3095,13 @@ func _destroyed() -> void:
 func _wreck_out(hard := 0.0) -> void:
 	var heli := is_heli()
 	var was: Array = world.battle.blame_hit(hit_by) if world.battle else []
-	for s in passengers:
+	for s in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(position + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5)))
 			s.take_damage(world.rng.randf_range(30.0, 150.0) * ((0.5 + hard) if heli else 1.0), null, Vector3.UP, "explosion")
 	passengers.clear()
+	rider = null
 	var ground := Vector3(position.x, world.ground_y(position), position.z)
 	if heli and hard > 0.0 and world.combat:
 		# she comes down on whatever's under her, and her fuel goes up
@@ -2715,6 +3113,9 @@ func _wreck_out(hard := 0.0) -> void:
 		world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.0, 0), 2.0, "fuel"])
 	if world.battle:
 		world.battle.end_blame(was)
+	if world.fires and not is_boat():
+		# her tanks split and the fuel runs out burning into the grass round her
+		world.fires.fuel_spill(ground, 1.0 + (0.6 * hard if heli else 0.25 * weight()))
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.5, 0), Color(0.15, 0.15, 0.14), 24 if heli else 16])
 	for s in world.soldiers_near(position, 7.0):
 		s.flinch_from(position, Defs.flat(s.position - position).length(), 7.0)
@@ -2861,12 +3262,13 @@ func _crash_tick(dt: float) -> void:
 func _ditch(hard: float) -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in passengers:
+	for s in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
 			s.take_damage(world.rng.randf_range(30.0, 110.0) * (0.5 + hard) if near else 999.0, null, Vector3.UP, "explosion")
 	passengers.clear()
+	rider = null
 	var sea := Vector3(position.x, 0.0, position.z)
 	world.fx_event([Fx.EXPLODE, sea + Vector3(0, 1.2, 0), 1.4, "fuel"])  # (above the water: fire, not spray)
 	world.fx_event([Fx.DEBRIS, sea + Vector3(0, 0.8, 0), Color(0.3, 0.3, 0.3), 14])
@@ -2875,22 +3277,33 @@ func _ditch(hard: float) -> void:
 	world.despawn(self)
 
 
+## (server) The span she was on dropped into the river under her: she goes
+## to the bottom with it, and whoever's aboard swims for the bank.
+func into_river() -> void:
+	if gone:
+		return
+	world.stat("bridge_vehicle_lost")
+	_sink("%s lost with the bridge at %s!")
+
+
 ## A boat going down: a blast, debris, and she founders (Vfx.sink); whoever's
 ## aboard swims for the nearest bank (if it's near enough to make).
-func _sink() -> void:
+func _sink(alert := "%s sunk at %s!") -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in passengers:
+	for s in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
 			s.take_damage(world.rng.randf_range(30.0, 110.0) if near else 999.0, null, Vector3.UP, "explosion")
 	passengers.clear()
+	rider = null
 	world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.4, 0), 1.6 if weight() >= 2 else 1.1, "fuel"])  # (above the water: fire, not spray)
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), Color(0.3, 0.3, 0.3), 12])
 	world.fx_event([Fx.SINK, eid, position])  # (she goes down on every screen that can see her)
-	world.send_msg(team, "alert", "%s sunk at %s!" % [display_name(), Defs.grid_ref(position)], position)
-	world.stat("boat_sunk")
+	world.send_msg(team, "alert", alert % [display_name(), Defs.grid_ref(position)], position)
+	if is_boat():
+		world.stat("boat_sunk")
 	world.despawn(self)
 
 
@@ -3726,7 +4139,7 @@ func _suspension(dt: float, on_ground: bool) -> void:
 		rumble = (sin(tt * 31.0 + eid) * 0.5 + sin(tt * 47.0) * 0.5) * (0.004 if heavy else 0.006) * minf(_vel_s.length() / 6.0, 1.0)
 	var hit := impact_response.step(dt, 9.0 if heavy else 12.0)
 	var sus := Transform3D(Basis.from_euler(Vector3(_sus.x + rumble + hit.x, 0.0, _sus.y + rumble * 0.6 + hit.y)), Vector3(0, _sus.z, 0))
-	var pose := (ip_offset() if srv else Transform3D.IDENTITY) * sus
+	var pose := draw_offset() * sus
 	if model.transform != pose:
 		model.transform = pose
 
@@ -3778,6 +4191,7 @@ func _gunship_tick(dt: float) -> void:
 	_fly_to(want, dt, face)
 	_turret_tick(dt)
 	_fire_tick()
+	_ripple_tick()
 	if has_t and rocket_t <= 0.0 and _aim_err() < 0.35 and may_engage(target):
 		var dist := Defs.flat(target.position - position).length()
 		var worth := target is Vehicle or target is Structure
@@ -3792,16 +4206,33 @@ func _gunship_tick(dt: float) -> void:
 			_rocket_salvo()
 
 
-func _rocket_salvo() -> void:
-	var fwd := Defs.dir_of(rotation.y)
-	var side := fwd.cross(Vector3.UP)
+## A salvo of rockets ripples off the pods, left and right in turn a tenth of a
+## second or so apart, as the pilot holds the trigger: not all at once. Where
+## each goes is settled as the salvo starts (the same draws as ever), so a
+## target that dies part way through still gets the rest of it.
+const RIPPLE := 0.12
+var _ripple: Array = []  # [when, which pod side (+1/-1), aim point] rockets still to leave
+
+
+## `at`: where a pilot laid them (the nose's line on the ground), else the target.
+func _rocket_salvo(at := Vector3.INF) -> void:
 	for i in int(vdef.get("rockets", 4)):
-		var from := position + Vector3(0, 1.2, 0) + side * (1.0 if i % 2 == 0 else -1.0) * 1.1 + fwd * 1.0
-		var aim: Vector3 = target.center_point() + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5))
-		var v := (aim - from).normalized() * 75.0
+		var aim: Vector3 = (at if at.is_finite() else target.center_point()) + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5))
+		_ripple.append([world.time + i * RIPPLE, 1.0 if i % 2 == 0 else -1.0, aim])
+	_ripple_tick()
+
+
+## (host) Fires the rockets of a salvo whose time has come.
+func _ripple_tick() -> void:
+	while not _ripple.is_empty() and world.time >= float(_ripple[0][0]) - 0.001:
+		var r: Array = _ripple.pop_front()
+		var fwd := Defs.dir_of(rotation.y)
+		var side := fwd.cross(Vector3.UP)
+		var from := position + Vector3(0, 1.2, 0) + side * float(r[1]) * 1.1 + fwd * 1.0
+		var v := ((r[2] as Vector3) - from).normalized() * 75.0
 		world.spawn("projectile", {"ptype": "rocket", "team": team, "pos": from, "vel": v, "thrower": eid})
 		world.fx_event([Fx.LAUNCH, from, v.normalized()])
-	last_fire_t = world.time
+		last_fire_t = world.time
 
 
 # --- helicopters ------------------------------------------------------------------------
@@ -3873,7 +4304,11 @@ func _truck_tick(dt: float) -> void:
 		if not returning:
 			world.rules.truck_arrived(self)
 			returning = true
-			route.reverse()
+			if _road_home.is_empty():
+				route.reverse()
+			else:
+				route = _road_home
+				_road_home = PackedVector3Array()
 			route_i = 1
 			speed = 0.0
 			return
@@ -3887,7 +4322,90 @@ func _truck_tick(dt: float) -> void:
 			world.rules.truck_blocked(self)
 		return
 	blocked_t = 0.0
+	if _unstick_t > 0.0:
+		# backing off what it's hung up on before it sets off again
+		_unstick_t -= dt
+		speed = move_toward(speed, -2.6, 8.0 * dt)
+		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
+		_move_by(Defs.dir_of(rotation.y) * speed, dt)
+		return
+	_truck_watch(dt)
 	route_i = _follow(route, route_i, dt, float(vdef.speed))
+
+
+## The lorry's watchdog. Its road was laid when the FOB went up; since then a
+## wreck may lie across it, a building may stand on it, or the driver may
+## have got himself wedged at a corner. It never looked again: it sat there
+## with its engine running, and the FOB starved. Getting nowhere for a few
+## seconds, the driver backs off and finds his own way round to where the
+## road was taking him.
+func _truck_watch(dt: float) -> void:
+	var circling := _no_progress(route_i, route[mini(route_i, route.size() - 1)], dt)
+	if not circling:
+		if Defs.flat(position - _stuck_p).length() > 1.5:
+			_stuck_p = position
+			_stuck_t = 0.0
+			return
+		_stuck_t += dt
+		if _stuck_t < 4.0:
+			return
+	_stuck_t = 0.0
+	_stuck_p = position
+	if Defs.flat(route[route.size() - 1] - position).length() < _hull_size().z * 0.5 + 2.5:
+		# pulled up against the FOB (or the depot) it was making for, the
+		# spot at the end of its road a cab's length further in: it's there
+		route_i = route.size()
+		world.stat("truck_pulled_up")
+		return
+	world.stat("truck_unstick")
+	_note_stuck()
+	_unstick_t = 1.2
+	if not _reroute_truck():
+		# no way through at all (a wreck across a lane between walls): the
+		# side hears its road is cut, and the driver keeps trying
+		world.rules.truck_blocked(self)
+
+
+## Shunting to and fro (a three-point turn that never comes out, backing off
+## and driving back into the same corner) moves it more than the watchdogs
+## look for, and they never fired: a lorry spent three minutes at a FOB's
+## Hesco wall like that. What it isn't doing is getting nearer the end of the
+## leg it's on: ten seconds of that and it's stuck, however much it moves.
+const CIRCLING_T := 10.0
+
+func _no_progress(i: int, nxt: Vector3, dt: float) -> bool:
+	var d := Defs.flat(nxt - position).length()
+	if i != _prog_i or d < _prog_d - 1.0:
+		_prog_i = i
+		_prog_d = d
+		_prog_t = 0.0
+		return false
+	# (only while it's under way: one waiting - for a gun to stow, a column
+	# to close up - is the other watchdogs' business)
+	if absf(speed) > 0.5:
+		_prog_t += dt
+	if _prog_t < CIRCLING_T:
+		return false
+	_prog_t = 0.0
+	_prog_d = d
+	world.stat("veh_circling")
+	return true
+
+
+func _reroute_truck() -> bool:
+	var goal := route[route.size() - 1]
+	var path := world.nav.find_path(position, goal, true)
+	if path.is_empty():
+		return false
+	if not returning and _road_home.is_empty():
+		_road_home = route.duplicate()
+		_road_home.reverse()
+	var fresh := PackedVector3Array([Defs.flat(position)])
+	fresh.append_array(path)
+	route = fresh
+	route_i = 1
+	world.stat("truck_reroute")
+	return true
 
 
 func _road_blocked() -> bool:
@@ -3911,6 +4429,242 @@ func _road_blocked() -> bool:
 	return false
 
 
+# --- a player at the controls ------------------------------------------------------------
+
+## Where she's drawn against where she "is": between the last two ticks on
+## whichever computer moves her (the host; her pilot's own), and there with
+## what's left of the host's last correction still being eased out.
+func draw_offset() -> Transform3D:
+	if pilot_local:
+		return ip_offset() * Transform3D(Basis.IDENTITY, basis.inverse() * _pred_off)
+	return ip_offset() if srv else Transform3D.IDENTITY
+
+
+## The way the gun points with a player laying it: the turret's bearing, at
+## the height his sight is laid (as far as the mounting lets it follow).
+func pilot_aim_dir() -> Vector3:
+	var lo := -0.16
+	var hi := 0.31
+	if is_air():
+		lo = -1.2
+		hi = 0.25
+	elif base() == "spaa" or not bool(vdef.get("cannon", false)):
+		hi = 1.1
+	var pitch := clampf(pilot_pitch, lo, hi)
+	return Basis(Vector3.UP, rotation.y + turret_yaw) * Vector3(0.0, sin(pitch), -cos(pitch))
+
+
+## One tick with a player at the controls (the host): fly the ticks of his
+## that have arrived, then whatever his triggers ask of the weapons.
+##
+## Each of his ticks is flown once, exactly as his own computer flew it, so
+## the two agree on where she is. They don't arrive one a tick: the line and
+## his frame rate bunch them. None waiting, she holds where she is for the
+## moment; several, and the host flies up to three to catch up - but never,
+## over time, more than one a tick (`_pilot_bank`), so nobody drives faster
+## by sending more. Nothing heard for half a second and the hands come off:
+## she's flown on with the controls let go.
+const PILOT_CATCH_UP := 3
+const PILOT_BANK := 20.0
+
+func _pilot_tick(dt: float) -> void:
+	rocket_t -= dt
+	target = null
+	forced_target = null
+	_pilot_bank = minf(_pilot_bank + 1.0, PILOT_BANK)
+	var flown := 0
+	while not pilot_queue.is_empty() and _pilot_bank >= 1.0 and flown < PILOT_CATCH_UP:
+		pilot_in = pilot_queue.pop_front()
+		_pilot_bank -= 1.0
+		flown += 1
+		_pilot_move(pilot_in, dt)
+	if flown > 0:
+		_pilot_starve = 0.0
+	else:
+		_pilot_starve += dt
+		if _pilot_starve > 0.5:
+			if pilot_in.buttons != PilotInput.HOVER or pilot_in.throttle != 0.0 or pilot_in.steer != 0.0 or pilot_in.strafe != 0.0 or pilot_in.lift != 0.0:
+				pilot_in = pilot_in.copy()
+				pilot_in.throttle = 0.0
+				pilot_in.steer = 0.0
+				pilot_in.strafe = 0.0
+				pilot_in.lift = 0.0
+				pilot_in.buttons = PilotInput.HOVER
+			_pilot_move(pilot_in, dt)
+	if not is_air() and not is_boat():
+		if vdef.has("art"):
+			_arty_tick(dt)
+		if vdef.has("service"):
+			_service_tick(dt)
+	_pilot_fire(pilot_in)
+	_ripple_tick()  # (a salvo she let go still ripples off the pods)
+	world.pilot.flown(self)
+
+
+## One of his ticks, flown: she moves as his hands have her, and meets what
+## only the host knows is in the way.
+func _pilot_move(inp: PilotInput, dt: float) -> void:
+	var hull_yaw := rotation.y
+	var before := position
+	PilotDrive.step(self, inp, dt)
+	if is_air():
+		_sling_tick(dt)
+	elif not is_boat():
+		var crushes := is_tracked() and not is_light()
+		if before != position or hull_yaw != rotation.y:
+			_settle_hull(before, hull_yaw, crushes)
+		if not crushes:
+			smash_t -= dt
+			if smash_t <= 0.0:
+				smash_t = 0.15
+				_smash()
+
+
+## What the sight is on: the first thing along the gun's line, out to
+## `reach` - a wall, a hull, the ground, or an enemy soldier standing in it
+## (men are no bodies a ray can strike: `Combat.man_on_line`). The gunner's
+## sight is magnified, so a man far down the line is as easy to lay on as a
+## near one. [where, what (an Entity or null)]
+const PILOT_ASSIST := 0.6
+const PILOT_SPREAD := 0.004
+
+func _pilot_sight(from: Vector3, dir: Vector3, reach: float) -> Array:
+	var end := from + dir * reach
+	var what: Entity = null
+	var r := world.combat.ray(from, end, get_exclude())
+	if not r.is_empty():
+		end = r.position
+		what = world.combat.ent_of(r.get("collider"))
+	var man: Array = world.combat.man_on_line(from, dir, from.distance_to(end), team, PILOT_ASSIST, PILOT_SPREAD)
+	if not man.is_empty():
+		what = man[1]
+		end = what.center_point()
+	return [end, what]
+
+
+## The triggers. The guns keep their own rates of fire and reloads; what a
+## player adds is the choice of when, and at what.
+func _pilot_fire(inp: PilotInput) -> void:
+	if inp.has(PilotInput.SMOKE):
+		pop_smoke()
+	var dir := pilot_aim_dir()
+	var has_cannon := bool(vdef.get("cannon", false))
+	var mg: String = vdef.get("mg", "")
+	var gunship := base() == "attack_heli"
+	if inp.has(PilotInput.FIRE):
+		if vdef.has("art"):
+			if _salvo <= 0 and world.time >= arty_t and fire_queue.is_empty():
+				fire_queue.append(pilot_fall_of_shot())
+				world.stat("pilot_arty")
+		elif has_cannon:
+			if cannon_t <= 0.0:
+				var from := barrel_tip()
+				# (the round bursts on what the sight is on, a man in the open
+				# included, rather than flying on through him)
+				_cannon_round(from, _pilot_sight(from, dir, 900.0)[0])
+				cannon_t = cannon_interval()
+				world.stat("pilot_cannon")
+		elif mg != "":
+			_pilot_mg(mg, dir)
+	if inp.has(PilotInput.FIRE2):
+		if gunship and int(vdef.get("rockets", 0)) > 0:
+			if rocket_t <= 0.0:
+				rocket_t = 9.0
+				var nose := Defs.dir_of(rotation.y)
+				var from := position + Vector3(0, 1.2, 0)
+				# (rockets go where the nose points, and fall where that line meets the ground)
+				var fall: Vector3 = _pilot_sight(from, (nose + Vector3(0, tan(flight_pitch) - 0.08, 0)).normalized(), 220.0)[0]
+				_rocket_salvo(fall)
+				world.stat("pilot_rockets")
+		elif has_cannon and mg != "":
+			_pilot_mg(mg, dir)
+	if inp.has(PilotInput.MISSILE):
+		_pilot_missile(dir)
+
+
+## A machine gun laid by hand: the gunner has put the sight on the man
+## himself, so a round goes where a crew's would if they'd laid it as well
+## (`fire_bullet`'s odds are a crew's aim as well as the gun's spread), and
+## out as far as his sight shows him men (`Vision.piloted_eyes`), the odds
+## thinning with the range.
+const PILOT_MG_ACC := 1.8
+
+func _pilot_mg(mg: String, dir: Vector3) -> void:
+	if mg_t > 0.0:
+		return
+	var w: Dictionary = Defs.WEAPONS[mg]
+	var muzzle := weapon_muzzle("mg")
+	var seen := _pilot_sight(muzzle, dir, float(w.range) * Vision.PILOT_REACH_MG)
+	var hit: Entity = seen[1]
+	if hit != null and (hit.gone or not hit.is_hostile_to(team)):
+		hit = null
+	if hit is Soldier:
+		world.stat("pilot_mg_on_man")
+	world.combat.fire_bullet(self, muzzle, seen[0], hit, w, PILOT_MG_ACC if hit is Soldier else 1.0)
+	last_fire_t = world.time
+	mg_t = float(w.interval)
+	world.stat("pilot_mg")
+
+
+## Where a self-propelled gun's round falls for the sight as it's laid: the
+## higher the sight, the longer the range (between the piece's shortest and
+## longest), on the turret's bearing.
+func pilot_fall_of_shot() -> Vector3:
+	var a: Dictionary = vdef.art
+	var near := float(a.get("min", 40.0))
+	var far := float(a.get("max", 230.0))
+	var f := clampf(inverse_lerp(-0.16, 0.31, pilot_pitch), 0.0, 1.0)
+	var p := position + Defs.dir_of(rotation.y + turret_yaw) * lerpf(near, far, f)
+	return Vector3(p.x, 0.0, p.z)
+
+
+## A guided missile needs something to guide on: the hostile vehicle (an
+## aircraft, for a SAM), bunker or post nearest the sight line, close to it
+## and in plain view.
+func _pilot_missile(dir: Vector3) -> void:
+	var from := turret_pos()
+	var best: Entity = null
+	var best_off := 0.09
+	var sam := sam_left > 0 and world.time > sam_t
+	var atgm := atgm_left > 0 and world.time > atgm_t
+	if not sam and not atgm:
+		return
+	var reach := maxf(float(vdef.get("sam_range", 160.0)) if sam else 0.0, float(vdef.get("atgm_range", 125.0)) if atgm else 0.0)
+	var marks: Array = world.units_near(position, reach)
+	marks.append_array(world.structures_near(position, reach))
+	for e: Entity in marks:
+		if e == self or e.gone or not e.is_hostile_to(team) or not e.visible_to_team(team):
+			continue
+		var air := e is Vehicle and (e as Vehicle).is_air() or e is Drone
+		var ok := false
+		if air:
+			ok = sam
+		elif atgm:
+			ok = e is Vehicle or (e is Structure and (e as Structure).skind in ["bunker", "mg_nest", "hmg_nest", "at_post", "watchtower"])
+		if not ok:
+			continue
+		var to := e.center_point() - from
+		var d := to.length()
+		if d < 22.0 or d > float(vdef.get("sam_range", 160.0) if air else vdef.get("atgm_range", 125.0)):
+			continue
+		var off := dir.angle_to(to)
+		if off < best_off:
+			best_off = off
+			best = e
+	pilot_lock = best
+	if best == null:
+		return
+	if best is Vehicle and (best as Vehicle).is_air() or best is Drone:
+		_launch("sam", best)
+		sam_left -= 1
+		sam_t = world.time + float((vdef.sam as Array)[1])
+	else:
+		_launch("atgm", best)
+		atgm_left -= 1
+		atgm_t = world.time + float((vdef.atgm as Array)[1])
+	world.stat("pilot_missile")
+
+
 # --- replication -------------------------------------------------------------------------
 
 func write_state(b: StreamPeerBuffer) -> void:
@@ -3927,6 +4681,8 @@ func write_state(b: StreamPeerBuffer) -> void:
 	# where the guns are laid, to the decimetre (what's shot at may be hidden
 	# from a client, but the turret's bearing already gives that away)
 	var aim := target.center_point() - position if _target_ok() else Vector3.INF
+	if piloted:
+		aim = pilot_aim_dir() * 200.0 + turret_pos() - position
 	if aim.is_finite() and aim.length() < 3000.0:
 		b.put_16(roundi(aim.x * 10.0))
 		b.put_16(roundi(aim.y * 10.0))
@@ -3940,7 +4696,9 @@ func write_state(b: StreamPeerBuffer) -> void:
 func read_state(b: StreamPeerBuffer) -> void:
 	net_pos = get_v3(b)
 	net_yaw = get_ang(b)
-	turret_yaw = lerp_angle(turret_yaw, get_ang(b), 0.5)
+	var laid := get_ang(b)
+	if not pilot_local:
+		turret_yaw = lerp_angle(turret_yaw, laid, 0.5)
 	hp_frac = b.get_u8() / 255.0
 	flags = b.get_u8()
 	vis_mask = b.get_u8()
@@ -3951,6 +4709,12 @@ func read_state(b: StreamPeerBuffer) -> void:
 	var ax := b.get_16()
 	var ay := b.get_16()
 	var az := b.get_16()
+	if pilot_local:
+		# (his own gun is where his own computer has laid it)
+		flight_pitch = flight.pitch if flight else flight_pitch
+		flight_roll = flight.roll if flight else flight_roll
+		aim_offset = pilot_aim_dir() * 200.0 + turret_pos() - position
+		return
 	aim_offset = Vector3(ax, ay, az) * 0.1 if ax != -32768 else Vector3.INF
 
 
@@ -3970,13 +4734,22 @@ func _process(dt: float) -> void:
 func _view_process(dt: float) -> void:
 	if not world.has_view or model == null:
 		return
-	if not srv:
+	if pilot_local:
+		_pred_off *= exp(-dt * 9.0)
+	elif not srv:
 		net_smooth(dt)
 	var v := seen_by_local()
 	if v != _vis:
 		visible = v
 		_vis = v
-	if turret:
+	_dress_shape()
+	# Off the screen (or hidden in the fog), the gun's lay, the springs, the
+	# wheels and the aerials go unseen: they're left where they were and
+	# picked up again as she comes into view. A tank is a hundred-odd pieces
+	# to move each time. (Where she is, her engine's sound, her dust and her
+	# fire carry on regardless.)
+	var shown := _vis and _on_screen()
+	if turret and shown:
 		var facing := turret.rotation
 		facing.y = turret_yaw
 		if turret.rotation != facing:
@@ -4005,7 +4778,7 @@ func _view_process(dt: float) -> void:
 				if _turret_rest == Vector3.INF:
 					_turret_rest = turret.position
 				turret.position = _turret_rest + Basis(Vector3.UP, turret_yaw) * Vector3(0, 0, _gun_kick)
-	if _vm and not _vm.mg_mounts.is_empty() and _vis:
+	if _vm and not _vm.mg_mounts.is_empty() and shown:
 		_lay_guns(dt)
 	if _vm and _vm.elev:
 		# laid for indirect fire: the barrel (or the launcher) goes up
@@ -4071,14 +4844,14 @@ func _view_process(dt: float) -> void:
 		var spd2 := Defs.flat(position - _last_pos).length() / dt
 		var want_dust := on_ground and spd2 > 2.0 and position.y <= world.ground_y(position) + 0.35
 		if want_dust != Vfx.is_emitting(dust):
-			Vfx.set_emitting(dust, want_dust)
+			Vfx.set_dust(dust, want_dust)
 	if is_boat() and model:
 		_boat_view(dt)
-	elif not rotor and not flight and model:
+	elif not rotor and not flight and model and shown:
 		_suspension(dt, on_ground)
 	if _vm and not _vm.belts.is_empty():
 		# Use the drawn hull: the host can render several frames per simulation tick.
-		var drawn := global_transform * ip_offset() if srv else global_transform
+		var drawn := global_transform * draw_offset()
 		var yaw := Defs.yaw_of(-drawn.basis.z)
 		var dyaw := wrapf(yaw - _belt_yaw, -PI, PI)
 		var delta_pos := drawn.origin - _belt_origin
@@ -4108,7 +4881,7 @@ func _view_process(dt: float) -> void:
 				Vfx.set_emitting(engine_exhaust, running)
 		_belt_yaw = yaw
 		_belt_origin = drawn.origin
-	elif on_ground and not wheels.is_empty():
+	elif on_ground and not wheels.is_empty() and shown:
 		var mv := position - _last_pos
 		var fwd := Defs.dir_of(rotation.y)
 		var spd := mv.dot(fwd)
@@ -4116,7 +4889,7 @@ func _view_process(dt: float) -> void:
 			for w in wheels:
 				w.rotation.x -= spd / 0.42
 		_steer_wheels(dt, spd)
-	if _vm and not _vm.antennas.is_empty() and dt > 0.0:
+	if _vm and not _vm.antennas.is_empty() and dt > 0.0 and shown:
 		var camera := get_viewport().get_camera_3d()
 		var near := v and camera != null and camera.global_position.distance_squared_to(global_position) < 10000.0
 		_vm.update_antennas((position - _last_pos) / dt, dt, near)
@@ -4125,7 +4898,9 @@ func _view_process(dt: float) -> void:
 	if burner:
 		var hf := health_frac()
 		var st := 0
-		if hf < 0.2:
+		# (flames only while it's on fire: a hull that's badly hurt but not
+		# burning pours smoke)
+		if (flags & F_BURNING) != 0:
 			st = 3
 		elif hf < 0.4:
 			st = 2
@@ -4136,10 +4911,30 @@ func _view_process(dt: float) -> void:
 			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
 	_sling_view()
 	_rope_view(dt)
-	if ring:
-		ring.visible = selected and (not world.cam or world.cam.mount_subject != self)
-		if ring.visible and is_heli():
-			_update_landing_ring()
+
+
+## (view) The camera's view this frame, shared by every vehicle (its planes
+## face outwards), and how far outside it a hull still counts as in view (its
+## gun and its shadow reach past its middle).
+static var _view_planes: Array[Plane] = []
+static var _view_frame := -1
+const ON_SCREEN_MARGIN := 14.0
+
+
+## (view) Whether she's in the camera's view, near enough.
+func _on_screen() -> bool:
+	var frame := Engine.get_process_frames()
+	if frame != _view_frame:
+		_view_frame = frame
+		var camera := get_viewport().get_camera_3d()
+		_view_planes.clear()
+		if camera:
+			_view_planes.assign(camera.get_frustum())
+	var at := global_position
+	for plane in _view_planes:
+		if plane.distance_to(at) > ON_SCREEN_MARGIN:
+			return false
+	return true
 
 
 ## (view) The snow it carries, in the snow weather (Mats' snow_k). A fresh fall
@@ -4222,32 +5017,6 @@ static func snow_carry(was: float, cover: float, speed: float, swing: float, dt:
 		var shake := minf(speed / 5.0, 2.0) + minf(swing, 0.5)
 		return maxf(minf(was, SNOW_KEPT), was - dt * shake / SNOW_SHED)
 	return minf(1.0, was + dt * cover / Atmosphere.SNOW_IN)
-
-
-## The far side of a helicopter's footprint can be on a different contour from
-## the landing gear. Lay the selection stripe on the ground around its rim.
-func _update_landing_ring() -> void:
-	var centre := Vector3(position.x, 0, position.z)
-	if centre.distance_squared_to(_ring_centre) < 0.04 and _ring_terrain_version == world.terrain.version:
-		return
-	_ring_centre = centre
-	_ring_terrain_version = world.terrain.version
-	ring.global_position = centre
-	var surface := ring.mesh as ImmediateMesh
-	surface.clear_surfaces()
-	surface.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	var hs := _hull_size()
-	var radius := maxf(hs.x, hs.z) * 0.61
-	for i in 49:
-		var a := TAU * (i % 48) / 48.0
-		var radial := Vector2(cos(a), sin(a))
-		for edge: float in [0.75, 1.0]:
-			var offset := Vector3(radial.x, 0, radial.y) * radius * edge
-			# Clear the concrete pad, its painted markings and low ground cover.
-			offset.y = world.ground_y(centre + offset) + 0.36
-			surface.surface_set_uv(Vector2(0.5, 0.5) + radial * edge * 0.5)
-			surface.surface_add_vertex(offset)
-	surface.surface_end()
 
 
 ## (view) A helicopter's attitude, as the host flies it, and what a pilot
@@ -4373,45 +5142,237 @@ func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> 
 	_cables.multimesh.set_instance_transform(i, Transform3D(basis, (a + b) * 0.5))
 
 
+const ROPE_THICK := 0.065  # a 40 mm fast rope, drawn a little heavy so it reads from the air
+const ROPE_TAIL := 3.0  # spare rope lying on the ground at the foot, so it never lifts clear
+const ROPE_HANG := 18  # (view) pieces the hanging rope is drawn in
+const ROPE_LIE := 16  # (view) and the rope lying on the ground
+const ROPE_SHADER := """shader_type spatial;
+// Eight-strand plaited rope: the strands cross in a diamond weave, olive with
+// a paler fleck, and the hollows between them sit darker.
+uniform vec3 strand : source_color = vec3(0.23, 0.25, 0.15);
+uniform vec3 fleck : source_color = vec3(0.42, 0.42, 0.29);
+varying float along;
+void vertex() {
+	// the pieces are stretched to length, so the weave is counted in metres
+	along = (UV.y * 2.0 - 0.5) * length(MODEL_MATRIX[1].xyz);
+}
+void fragment() {
+	float u = UV.x * 8.0;
+	float v = along * 22.0;
+	float a = abs(fract(u + v) - 0.5);
+	float b = abs(fract(u - v) - 0.5);
+	float weave = smoothstep(0.05, 0.3, min(a, b));
+	float over = step(0.5, fract((u + v) * 0.5));
+	vec3 woven = mix(strand * 0.45, mix(strand, fleck, over * 0.55), weave);
+	// too far off to pick out a strand: one even colour, not a shimmer
+	float far = clamp(fwidth(v) * 2.5, 0.0, 1.0);
+	ALBEDO = mix(woven, mix(strand, fleck, 0.2) * 0.85, far);
+	ROUGHNESS = 0.95;
+}
+"""
+
 var _rope_lines: MultiMeshInstance3D
-var _rope_len := 0.0  # (view) how much rope is paid out
+var _rope_bars: Array[MeshInstance3D] = []
+var _rope_len := 0.0  # (view) how much rope has run out of the door
+var _rope_run := 0.0  # (view) how fast it's running out
+var _rope_drop := -1.0  # (view) how far the cast-off ropes have fallen (-1: still made fast)
+var _rope_drop_v := 0.0
+var _rope_lie_t := 0.0  # (view) how long they've lain where they fell
+var _rope_tops: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  # (view) where each was made fast when it was let go
+var _rope_vt := 0.0  # (view) her own clock for the sway, so it runs as smooth as the picture
+var _rope_pts := PackedVector3Array()
+var _rope_pins := PackedVector3Array()
 
 
-## (view) The ropes hang plumb from the bars over the cabin doors to the
-## ground, however she's tilted: kicked out in a second, hauled in slower.
+## (view) The fast ropes. Each is kicked out of its door as a coil and runs out
+## under its own weight until the tail is on the ground; then it hangs from
+## the bar over the door, bowed and stirred by the downwash, pulled straight
+## through the hands and boots of the men on it and loose below the lowest of
+## them. Nobody hauls a fast rope back in: the crew chief pulls the pin, it
+## falls where it hung and lies there.
 func _rope_view(dt: float) -> void:
 	if ropes <= 0 and _rope_len <= 0.0:
-		if _rope_lines:
-			_rope_lines.visible = false
 		return
 	if _rope_lines == null:
-		var spans := MultiMesh.new()
-		spans.transform_format = MultiMesh.TRANSFORM_3D
-		spans.mesh = Res.cyl(0.5, 0.5, 1.0, 6)
-		spans.instance_count = 2
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.30, 0.31, 0.20)
-		mat.roughness = 0.95
-		_rope_lines = MultiMeshInstance3D.new()
-		_rope_lines.multimesh = spans
-		_rope_lines.material_override = mat
-		_rope_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_rope_lines)
+		_rope_build()
+	var out := ropes > 0
+	if out and _rope_drop >= 0.0:
+		# rigged again over the old ropes: start a fresh pair
+		_rope_drop = -1.0
+		_rope_len = 0.0
+		_rope_run = 0.0
 	var full := 0.0
 	for i in 2:
-		var top := to_global(_rope_top_local(i))
-		full = maxf(full, top.y - world.ground_y(top))
-	_rope_len = move_toward(_rope_len, full if ropes > 0 else 0.0, dt * (16.0 if ropes > 0 else 9.0))
-	_rope_lines.visible = _rope_len > 0.05
-	if not _rope_lines.visible:
-		return
+		if out:
+			_rope_tops[i] = to_global(_rope_top_local(i))
+		full = maxf(full, _rope_tops[i].y - world.ground_y(_rope_tops[i]) + ROPE_TAIL)
+	if out:
+		if _rope_len <= 0.0:
+			_rope_lines.global_transform = Transform3D(Basis.IDENTITY, global_position)
+			_rope_lines.scale = Vector3.ONE
+		# the coil falls away from the door: slow for the first metre, then it runs
+		_rope_run = minf(_rope_run + 14.0 * dt, 22.0)
+		_rope_len = minf(_rope_len + _rope_run * dt, full)
+	elif _rope_drop < 0.0:
+		_rope_drop = 0.0
+		_rope_drop_v = 0.0
+		_rope_lie_t = 0.0
+		_rope_len = maxf(_rope_len, 0.01)
+	else:
+		_rope_drop_v += 9.8 * dt
+		_rope_drop += _rope_drop_v * dt
+		if _rope_drop > full:
+			# down: it lies a while, then it's lost in the grass
+			_rope_lie_t += dt
+			if _rope_lie_t > 14.0:
+				_rope_len = 0.0
+				_rope_lines.visible = false
+				return
+	for bar in _rope_bars:
+		bar.visible = out
+	_rope_lines.visible = true
+	var thick := ROPE_THICK * clampf(14.0 - _rope_lie_t, 0.0, 1.0)
+	var org := _rope_lines.global_position
+	var mm := _rope_lines.multimesh
+	_rope_vt += dt
 	for i in 2:
-		var a := _rope_top_local(i)
-		var top := to_global(a)
-		var b := to_local(top + Vector3.DOWN * minf(_rope_len, top.y - world.ground_y(top)))
-		var span := b - a
-		var basis := Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(0.09, span.length(), 0.09))
-		_rope_lines.multimesh.set_instance_transform(i, Transform3D(basis, (a + b) * 0.5))
+		_rope_shape(i, _rope_vt)
+		var at := i * (ROPE_HANG + ROPE_LIE)
+		for k in ROPE_HANG + ROPE_LIE:
+			var a := _rope_pts[k]
+			var span := _rope_pts[k + 1] - a
+			var l := span.length()
+			if l < 0.004:
+				mm.set_instance_transform(at + k, Transform3D(Basis.from_scale(Vector3.ZERO), a - org))
+				continue
+			var basis := Basis(Quaternion(Vector3.UP, span / l)).scaled_local(Vector3(thick, l + 0.012, thick))
+			mm.set_instance_transform(at + k, Transform3D(basis, a + span * 0.5 - org))
+
+
+func _rope_build() -> void:
+	var spans := MultiMesh.new()
+	spans.transform_format = MultiMesh.TRANSFORM_3D
+	spans.mesh = Res.cyl(0.5, 0.5, 1.0, 8)
+	spans.instance_count = 2 * (ROPE_HANG + ROPE_LIE)
+	var sh := Shader.new()
+	sh.code = ROPE_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_rope_lines = MultiMeshInstance3D.new()
+	_rope_lines.multimesh = spans
+	_rope_lines.material_override = mat
+	# drawn in the world, not on her: a rope that's been let go stays where it
+	# fell when she flies off
+	_rope_lines.top_level = true
+	add_child(_rope_lines)
+	_rope_pts.resize(ROPE_HANG + ROPE_LIE + 1)
+	# the bar each rope is made fast to, swung out over the door
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.09, 0.1, 0.1)
+	steel.roughness = 0.6
+	steel.metallic = 0.5
+	for i in 2:
+		var tip := _rope_top_local(i)
+		var root := Vector3(tip.x * 0.55, tip.y + 0.12, tip.z)
+		var arm := tip - root
+		var bar := MeshInstance3D.new()
+		bar.mesh = Res.cyl(0.035, 0.035, 1.0, 6)
+		bar.material_override = steel
+		bar.transform = Transform3D(Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1.0, arm.length() + 0.1, 1.0)), (root + tip) * 0.5)
+		add_child(bar)
+		_rope_bars.append(bar)
+
+
+## (view) The line rope `i` takes, top to tail, into _rope_pts: ROPE_HANG
+## pieces in the air and ROPE_LIE on the ground.
+func _rope_shape(i: int, t: float) -> void:
+	var top := _rope_tops[i]
+	var gy := world.ground_y(top)
+	var side := (global_transform.basis.x * (1.0 if (i & 1) == 0 else -1.0)).slide(Vector3.UP).normalized()
+	var fore := Vector3.UP.cross(side)
+	var ph := float(i) * 2.4 + float(eid) * 0.7
+	var paid := _rope_len
+	if _rope_drop >= 0.0:
+		top.y = maxf(top.y - _rope_drop, gy + 0.03)
+	var hang := minf(paid, top.y - gy)  # rope in the air
+	var lie := paid - hang  # rope on the ground
+	var end := Vector3(top.x, top.y - hang, top.z)
+	# What holds it: the bar, the hands and boots of each man on it (highest
+	# first), and the ground under the tail.
+	_rope_pins.clear()
+	_rope_pins.append(top)
+	if _rope_drop < 0.0:
+		var men: Array = world.soldiers_near(Vector3(top.x, gy, top.z), 1.2)
+		var last_y := top.y
+		for pass_n in 2:
+			var best: Soldier = null
+			for s: Soldier in men:
+				if s.act != Soldier.Act.ROPE or s.life != Soldier.Life.ALIVE or s.global_position.y + 1.5 >= last_y - 0.2:
+					continue
+				if best == null or s.global_position.y > best.global_position.y:
+					best = s
+			if best == null:
+				break
+			var f := best.global_transform.basis.z.slide(Vector3.UP).normalized() * -1.0
+			var p := best.global_position
+			if p.y + 1.5 < end.y:
+				break
+			_rope_pins.append(p + f * 0.3 + Vector3.UP * 1.5)
+			_rope_pins.append(Vector3(p.x, maxf(p.y + 0.42, end.y), p.z) + f * 0.2)
+			last_y = p.y + 0.42
+	_rope_pins.append(end)
+	# Loose rope bows out between the things that hold it and swings in the
+	# downwash; rope with a man's weight on it only shivers. A tail still in
+	# the air has nothing to hold it and whips.
+	var grounded := lie > 0.0
+	var falling := _rope_drop >= 0.0
+	var total := 0.0
+	for k in _rope_pins.size() - 1:
+		total += _rope_pins[k].distance_to(_rope_pins[k + 1])
+	var seg := 0
+	var from := 0.0
+	var last := _rope_pins.size() - 2
+	for k in ROPE_HANG + 1:
+		var d := total * float(k) / float(ROPE_HANG)
+		while seg < last and d > from + _rope_pins[seg].distance_to(_rope_pins[seg + 1]):
+			from += _rope_pins[seg].distance_to(_rope_pins[seg + 1])
+			seg += 1
+		var a := _rope_pins[seg]
+		var b := _rope_pins[seg + 1]
+		var l := maxf(a.distance_to(b), 0.001)
+		var u := clampf((d - from) / l, 0.0, 1.0)
+		var p := a.lerp(b, u)
+		var loaded := seg < last and _rope_pins.size() > 2
+		var free := seg == last and not grounded
+		var amp := 0.012 if loaded else minf(l * 0.035, 0.42)
+		var bow := sin(u * PI)
+		var whip := 0.0
+		if free:
+			# pinned at the top only: the swing grows all the way down
+			bow = u * u * 1.6
+			whip = u * minf(l * 0.05, 0.5)
+		if falling:
+			# let go: it crumples as it comes down
+			bow = sin(u * PI * 3.0 + ph) * 0.6
+			amp = minf(l * 0.05, 0.3)
+		var sway := sin(t * 1.7 + ph) * 0.55 + sin(t * 2.9 + ph * 1.7) * 0.25
+		var cross := sin(t * 2.3 + ph * 0.6 + u * 2.6) * 0.5
+		p += side * (amp * bow * (0.55 + sway) + whip * sin(t * 4.3 + ph + u * 3.0))
+		p += fore * (amp * bow * cross * (2.0 if free else 1.0))
+		p.y = maxf(p.y, gy + 0.03)
+		_rope_pts[k] = p
+	# The tail on the ground: it lands in a loose curl out from under the door,
+	# and a rope that's been let go piles more of itself on top.
+	var turn := 0.0
+	var here := _rope_pts[ROPE_HANG]
+	var step := lie / float(ROPE_LIE)
+	var tight := 2.2 / maxf(lie, 2.0) + 0.55
+	for k in ROPE_LIE:
+		turn += step * tight * (1.0 + 0.5 * sin(float(k) * 1.9 + ph))
+		var dir := side * cos(turn + ph) + fore * sin(turn + ph)
+		here += dir * step
+		here.y = world.ground_y(here) + 0.03 + (0.02 if (k & 1) == 1 else 0.0)
+		_rope_pts[ROPE_HANG + 1 + k] = here
 
 
 var spray: GeometryInstance3D
@@ -4491,6 +5452,25 @@ func _boat_view(dt: float) -> void:
 				print("SLAM %d t=%.2f dig=%.2f k=%.2f hit=%.2f at %s" % [eid, world.time, dig, k, hit, position])
 
 
+## (view) The shape she shows through what hides her (UnitSilhouette): her
+## side's, as the player sees her, while a building or the trees may come
+## between her and the camera (looked at a couple of times a second). Not on
+## boats (water hides nothing's shape) nor ships (too long: their own decks
+## stand further off than a building would), nor in photo mode.
+func _dress_shape() -> void:
+	if world.time < _shape_t:
+		return
+	_shape_t = world.time + 0.4 + 0.1 * float(eid % 4)
+	var want: ShaderMaterial = null
+	if UnitSilhouette.enabled and visible and team >= 0 and not is_boat() and _hull_size().z <= UnitSilhouette.VEHICLE_MAX_LENGTH 			and not (world.photo != null and world.photo.active) and world.cam 			and UnitSilhouette.may_be_hidden(world.terrain, position, world.cam.cam.global_position):
+		want = UnitSilhouette.material(team, world.view_team, true)
+	if want == _shape:
+		return
+	# (none yet while her coarse meshes are still being made: tried again)
+	if UnitSilhouette.dress(model, want) or want == null:
+		_shape = want
+
+
 ## (view) She's going down: her model (and her fire) go to the effects to
 ## sink (see Vfx.sink), and the vehicle itself is left to be cleared away.
 func sink_view() -> void:
@@ -4501,6 +5481,9 @@ func sink_view() -> void:
 	if helm:
 		helm.queue_free()
 	_camera_mounts.clear()
+	if _shape != null:
+		UnitSilhouette.dress(m, null)
+		_shape = null
 	model = null
 	remove_child(m)
 	var b := burner
@@ -4591,7 +5574,6 @@ func _track_audio(dt: float, audible: bool, belt_speed: float, grade: float) -> 
 
 
 func _build_model() -> void:
-	var tc: Color = Defs.TEAM_COLORS[team] if team >= 0 else Color.WHITE
 	# (a spare built ahead if there is one: see VehicleModels.take_spare)
 	var k: VehicleModels = VehicleModels.take_spare(vkind, team) if team >= 0 and world.structure_view != null else null
 	if k == null:
@@ -4670,10 +5652,3 @@ func _build_model() -> void:
 			engine_exhaust.position = k.engine_vent
 			add_child(engine_exhaust)
 		add_child(burner)
-	var hs := _hull_size()
-	ring = Res.mi(self, Res.plane(maxf(hs.x, hs.z) * 1.22), Res.ring_mat(tc), Vector3(0, 0.06, 0), Vector3.ZERO, false)
-	if is_heli():
-		ring.top_level = true
-		ring.global_transform = Transform3D.IDENTITY
-		ring.mesh = ImmediateMesh.new()
-	ring.visible = false

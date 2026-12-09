@@ -1,0 +1,53 @@
+{
+  "entry": "changelog/unreleased/waders-and-the-swash.md",
+  "summary": "Sanderlings work along a beach at the water's edge, down the sand after each wave and up ahead of the next; the swash runs up in rounded tongues behind a thin line of froth; the tide line's weed lies in tangles.",
+  "medium": "motion",
+  "stage": "Off-screen game renders (tools/launch.py look): the naval scenario, seed 3, fixed cameras on its beach; frames saved by --screenshot --shots at fixed 30 Hz and encoded to VP9 WebM",
+  "rationale": "The birds' behaviour is movement against the moving swash, so a short clip from a fixed camera shows it; the swash's edge and the weed are how a moment looks, so each has a matched before/after still from the same seeded view and time.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "origin/main at 55626612 rendered with the same commands",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30",
+    "sanderlings": "FL_DEBUG_WILDLIFE=1 ... --scenario=naval --seed=3 --nohud --focus=373,5 --zoom=5 --pitch=-30 --shot-at=6 --shots=110 --shot-every=0.0667; crop x150-1110 y350-890 scaled to 1280x720, 15 fps (real time), 7.3 s; poster is frame 45",
+    "swash": "--scenario=naval --seed=3 --nohud --focus=371,0 --zoom=5 --pitch=-32, the frame at 8.8 s",
+    "beach": "--scenario=naval --seed=3 --nohud --focus=368,-45 --zoom=16 --pitch=-28 --mood=golden --shot-at=11; crop x0-1067 y300-900 scaled to 1600x900"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit tests: 311 of 312 pass; the one failure (cloud_shadows' presets check) reads this machine's own settings file, where cloud shadows are switched off, and is not touched by this change",
+    "New or extended tests: waterside (the weed's tangle mesh faces up and spreads, sanderlings' feathers and palette row), water_sea (the froth and the GDScript swash stand where the surface's run-up does, the run-up rises and drains)",
+    "Off-screen renders at High (look), Low (shot) and on the browser's renderer (web): the beach drawn, no shader errors"
+  ],
+  "limitations": [
+    "Frame cost was not measured: four GPU-profile runs on a shared GPU ranged from 19 to 38 ms a frame with the builds interleaved, more than any difference between them.",
+    "The clip was not played back after encoding here (no VP9 decoder on this machine); its frames were inspected before encoding.",
+    "On Low and in the browser the froth line is drawn but the thin film of water behind it is fainter than at High."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/waders-and-the-swash/sanderlings.webm",
+      "sha256": "c87fd19d70401bfca0d11570c5084804df7d8792f2c017bc61ac0fed441e6282"
+    },
+    {
+      "file": "changelog/unreleased/waders-and-the-swash/sanderlings.jpg",
+      "sha256": "e3a7158b02cae126483fe728557255923f67615849aac3656749e560a062f368"
+    },
+    {
+      "file": "changelog/unreleased/waders-and-the-swash/swash-before.jpg",
+      "sha256": "0ff1d341c2b82a11b246023e6a4eea81a5728f19a262e88d58fc447077130deb"
+    },
+    {
+      "file": "changelog/unreleased/waders-and-the-swash/swash-after.jpg",
+      "sha256": "12e87f6d0ffae82fb9369942e771c464c7cb5681b06af2cdcadbd18137953166"
+    },
+    {
+      "file": "changelog/unreleased/waders-and-the-swash/beach-before.jpg",
+      "sha256": "3ed7e92dcf1181344b827227448e0dedb1892d570abc7e41da40713d3bd6da62"
+    },
+    {
+      "file": "changelog/unreleased/waders-and-the-swash/beach-after.jpg",
+      "sha256": "1dfab6509381543972d1860cbeac0a3f86b1adf4f2ab17be9b8e262cb8abb833"
+    }
+  ],
+  "output": null
+}

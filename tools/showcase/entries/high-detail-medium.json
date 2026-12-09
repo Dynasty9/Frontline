@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/high-detail-medium.md",
+  "summary": "The High preset (and the default settings) take lod 1 (Medium: mesh LOD threshold 2, wildlife reach 1x) instead of 2 (Far).",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py look, Forward+, High) of an AI battle, seed 3, over the town",
+  "rationale": "A view-distance trade: one before-and-after pair of the same view shows how little Far adds; the cost is measured and stated in the entry.",
+  "source_ref": "this branch's working tree, rendered with --set=lod:2 (before) and --set=lod:1 (after); Godot 4.7.2",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+ (tools/launch.py look), 1920x1080, High",
+    "shot": "--aivai --seed=3 --focus-town --pan=5,2 --pitch=-12 --follow=0 --nohud --shot-at=30",
+    "measurement": "--gpu-bench in one running game, Far and Medium alternated in 60 blocks of 10 frames; fastest tenth of each",
+    "detail": "a crop of the after shot"
+  },
+  "validation": [
+    "Both renders run with no script errors"
+  ],
+  "limitations": [
+    "The two renders are separate runs, so the camera and the battle differ slightly between them."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/high-detail-medium/after.jpg",
+      "sha256": "9f2e4350ae452192d48d71df275796f10b66d14b5b0649cc1d2f8acf44344a58"
+    },
+    {
+      "file": "changelog/unreleased/high-detail-medium/before.jpg",
+      "sha256": "dd8cda0bdc9746d4fcbd3f37399e285e74471ff17d907559a84df423cb6219f1"
+    },
+    {
+      "file": "changelog/unreleased/high-detail-medium/detail.jpg",
+      "sha256": "b0a2598044d9c671fa5c9cc9363430404beaeebbb975321995c048d32a50fb1a"
+    }
+  ],
+  "output": null
+}

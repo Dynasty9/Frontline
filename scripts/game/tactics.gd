@@ -95,8 +95,8 @@ static func start_bounding(q: Squad) -> void:
 	for m in t[1]:
 		m.cmd_halt(ed)  # Bravo goes firm and covers Alpha's first bound
 	_bound_next(q)
-	SquadBrain._say(q, ["Bounding overwatch! Alpha moving, Bravo cover!", "By teams - bound! Watch your sectors!", "Alpha go, Bravo cover!", "Leapfrog it up, one team covering!"]
-		if q.team == 0 else ["Half of you cover, half move! Go!", "Move in pairs, cover each other!", "You go, we cover! Then us!"])
+	SquadBrain._say(q, ["Bounding overwatch! Alpha moving, Bravo cover!", "By teams - bound! Watch your sectors!", "Alpha go, Bravo cover!", "Leapfrog it up, one team covering!", "Alpha up, Bravo cover - go!", "Bound it! Cover to cover!", "By teams, move up!", "One moves, one covers - go!"]
+		if q.team == 0 else ["Half of you cover, half move! Go!", "Move in pairs, cover each other!", "You go, we cover! Then us!", "You move, you cover!", "Two by two, move!", "Cover them! Now move!"])
 	q.world.stat("bounding")
 
 
@@ -133,7 +133,7 @@ static func _bound_next(q: Squad) -> void:
 		mover[i].cmd_move(slots[i], 1, ed)
 	q.ow_t = q.world.time + 22.0
 	if q.world.rng.randf() < 0.5 and not mover.is_empty():
-		mover[0].say(_pick(q, ["Moving!", "Going!", "On the move!", "Bounding!"]), false)
+		mover[0].say(_pick(q, Barks.BOUND_GO), false)
 
 
 ## Bounding overwatch, every half second while it lasts.
@@ -156,7 +156,7 @@ static func overwatch_tick(q: Squad) -> void:
 		return
 	# set: the covering team bounds through
 	if not mover.is_empty() and q.world.rng.randf() < 0.45:
-		mover[0].say(_pick(q, ["Set!", "Set! Move up!", "In position, go!", "Covering!"]), false)
+		mover[0].say(_pick(q, Barks.BOUND_SET), false)
 	q.ow_team = 1 - q.ow_team
 	_bound_next(q)
 
@@ -199,8 +199,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 	gunner.cf_pos = spot + Vector3(0, 0.6, 0)
 	gunner.cf_until = q.world.time + 2.6
 	if q.world.rng.randf() < 0.6:
-		gunner.say(_pick(q, ["Recon by fire!", "Putting rounds in that treeline!", "Spraying it - see if they bite!", "Rounds into that house!"])
-			if q.team == 0 else _pick(q, ["Shoot it up, see who's there!", "Fire into it!"]), false)
+		gunner.say(_pick(q, Barks.RECON_FIRE[1 if q.team == 1 else 0]), false)
 	q.world.stat("recon_by_fire")
 
 
@@ -342,7 +341,7 @@ static func clear_call_tick(q: Squad) -> void:
 	for e in s.vis_targets:
 		if is_instance_valid(e) and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and SoldierBrain.house_at(q.world, e.position) == h:
 			return
-	s.say(_pick(q, ["Clear!", "Room clear!", "Clear! Next room!", "Building clear!"]) if q.team == 0 else _pick(q, ["Empty!", "Nobody here!", "Clear!"]), true)
+	s.say(s.line(Personality.CLEAR, Barks.CLEAR[1 if q.team == 1 else 0]), true)
 	q.cleared[h.eid] = q.world.time
 	q.clearing.erase(h.eid)
 	q.world.stat("house_cleared")
@@ -369,8 +368,8 @@ static func near_ambush(q: Squad, threat: Dictionary) -> bool:
 	if them > alive.size():
 		return false  # too many of them to go through
 	q.order_assault(q.world.nav.nearest_walkable(threat.pos), Defs.flat(threat.pos - c).normalized(), false)
-	SquadBrain._say(q, ["Near ambush! Assault through! Go, go, go!", "Ambush! Into them, move!", "Get out of the kill zone - assault!"]
-		if q.team == 0 else ["Ambush! At them!", "Charge them! Go!"])
+	SquadBrain._say(q, ["Near ambush! Assault through! Go, go, go!", "Ambush! Into them, move!", "Get out of the kill zone - assault!", "Ambush! Push through it!", "Turn into them! Fire and move!", "Kill zone! Assault right now!", "Ambush! Charge them!"]
+		if q.team == 0 else ["Ambush! At them!", "Charge them! Go!", "At them! Now!", "Into them!", "Kill them! Forward!"])
 	q.world.send_msg(q.team, "alert", "%s ambushed - assaulting through!" % q.display_name(), c)
 	q.world.stat("near_ambush_assault")
 	return true
@@ -418,10 +417,9 @@ static func straggler_tick(q: Squad) -> void:
 	s.at_cover = false
 	s.next_cover_eval = 0.0
 	s.go_to(s.hold_pos, "slot", 1)
-	s.say(_pick(q, ["I'm all that's left! I'm with you!", "They got my whole squad... I'm with you guys.", "Mind if I tag along?"]) if q.team == 0
-		else _pick(q, ["My brothers are dead! I fight with you!", "I'm with you now!"]), true)
+	s.say(_pick(q, Barks.STRAY[1 if q.team == 1 else 0]), true)
 	if lead:
-		lead.say(_pick(q, ["Get in here! Take the left.", "On me. Watch our flank.", "Good to have you."]), false)
+		lead.say(_pick(q, Barks.STRAY_WELCOME), false)
 	q.world.send_msg(q.team, "info", "The last man of %s has joined %s." % [old, best.display_name()], s.position)
 	q.world.stat("straggler_joined")
 

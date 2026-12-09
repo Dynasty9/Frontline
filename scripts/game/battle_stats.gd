@@ -318,6 +318,20 @@ func fob_captured(f: Structure, new_team: int) -> void:
 	_event(new_team, "fob", "%s captured FOB %s" % [Defs.TEAM_NAMES[new_team], f.sname])
 
 
+## A wrecked FOB shelled flat: the side that did it scores it as ground
+## taken, whoever fired the last round.
+func fob_razed(f: Structure, old: int) -> void:
+	var by := 1 - old
+	var w: Array = f.hit_by
+	add(int(w[0]) if w.size() >= 2 and int(w[1]) == by else _taker(f.position, 60.0, by), by, "captures")
+	_event(by, "fob", "%s razed FOB %s" % [Defs.TEAM_NAMES[by], f.sname])
+
+
+func hq_captured(hq: Structure, taker: int) -> void:
+	add(_taker(hq.position, Defs.HQ_RADIUS, taker), taker, "captures")
+	_event(taker, "fob", "%s took the %s HQ" % [Defs.TEAM_NAMES[taker], Defs.TEAM_NAMES[hq.team]])
+
+
 func town_captured(tn: Structure, new_team: int) -> void:
 	add(_taker(tn.zone_c, tn.zone_r, new_team), new_team, "towns")
 	_event(new_team, "town", "%s took %s" % [Defs.TEAM_NAMES[new_team], tn.sname])

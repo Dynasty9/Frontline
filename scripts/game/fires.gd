@@ -22,6 +22,9 @@ extends RefCounted
 
 ## The way the wind blows (smoke leans the same way, see Vfx).
 const WIND := Vector3(0.92, 0.0, 0.38)
+## How hard it blows, 0 a calm to 1 a gale: a light breeze (a windsock
+## half filled, BuildingAirfield.windsock).
+const BREEZE := 0.4
 
 ## What burns: [how readily it catches (0..1), seconds it burns at full blaze,
 ## what's left: "snag" (a charred tree), "shell" (a burnt-out car), "ash"
@@ -42,6 +45,22 @@ const FUEL := {
 	"camo_net": [0.9, 16.0, "ash", 1.5],  # a net of dry scrim goes up in a flash
 	"barricade": [0.3, 90.0, "stands", 4.0],  # tyres and pallets: slow to catch, they smoulder black for ages
 }
+## Firebrands: a fire well alight lofts burning embers up its column, and
+## the wind carries them on and drops them well beyond the reach of its heat
+## (spotting). That's how a fire jumps a street, a firebreak or a field: a
+## roof catches two houses down, a spot fire starts in the grass downwind of
+## a burning wood. Per kind, how readily it throws them (a roof's timbers and
+## a tall tree's crown most; low, compact fires hardly at all), and whether
+## they're tall enough to fly far.
+const BRANDS := {
+	"roof": 1.0, "church_roof": 1.3, "tree": 0.6, "watchtower": 0.7, "barracks": 0.8,
+	"wreck": 0.45, "barricade": 0.5, "log_bunker": 0.3, "medic_tent": 0.4, "camo_net": 0.3,
+}
+## A brand's chance a second, at full blaze and BRANDS 1.
+const BRAND_RATE := 0.16
+## How far downwind they come down (m): a light breeze carries most a street's
+## width or two, a few much further.
+const BRAND_REACH := Vector2(7.0, 26.0)
 const TICK := 0.25
 const CELL := 4.0  # the heat map's cells (m)
 const MAX_PATCHES := 36
@@ -63,7 +82,7 @@ func _init(w) -> void:
 	world = w
 	_hn = int(ceil(MapDims.SIZE / CELL)) + 1
 	hot.resize(_hn * _hn)
-	wet = Atmosphere.pick_mood(w.settings) == "rain"
+	wet = Atmosphere.is_rain(w.mood if w.mood != "" else Atmosphere.pick_mood(w.settings))  # (and World.take_mood, as it changes)
 
 
 ## Sets st alight, if it will burn and isn't burning already. heat: how hard
@@ -81,6 +100,8 @@ func ignite(st: Structure, heat := 0.15) -> bool:
 	st.set_burn(clampf(heat, 0.1, 1.0))
 	if st.skind == "roof":
 		st.house_dark()  # the house is on fire: its lamps go out
+	if k == "wreck":
+		_load_rounds(st)
 	burning.append([st, st.position, st.radius + 2.5])
 	_stamp(st.position, st.radius + 2.5, 1)
 	world.stat("fire_" + k)
@@ -117,13 +138,43 @@ func blast(p: Vector3, size: float, r: float) -> void:
 			world.stat("grass_fire_lit")
 
 
-## A grass fire at p, r across, burning for `life` seconds.
-func start_patch(p: Vector3, r: float, life: float, gen: int) -> void:
+## A grass fire at p, r across, burning for `life` seconds. `fuel` is how
+## much there is to burn there, 0..1 (fuel_at when not given): it sets how
+## fierce the flames look, not how the fire behaves.
+func start_patch(p: Vector3, r: float, life: float, gen: int, fuel := -1.0) -> void:
 	var at := Vector3(p.x, world.ground_y(p), p.z)
 	patches.append([at, r, life, gen])
 	_stamp(at, r + 1.0, 1)
-	world.fx_event([Fx.FIRE, at, r, life])
+	if fuel < 0.0:
+		fuel = fuel_at(at)
+	world.fx_event([Fx.FIRE, at, r, life, snappedf(fuel, 0.05)])
 	world.stat("grass_fire")
+
+
+## A vehicle brewing up at p: its tanks split and burning fuel runs out
+## round it, downhill if the ground falls away, and sets the grass going
+## there (more often the more fuel: `k` 1 a car or truck, more for a tank or a
+## helicopter that came down hard). Nothing catches on a road, in the town or
+## in the rain.
+func fuel_spill(p: Vector3, k: float) -> void:
+	if wet or patches.size() >= MAX_PATCHES:
+		return
+	if world.rng.randf() >= clampf(0.45 * k, 0.0, 0.9):
+		return
+	# (it runs off downhill: the lowest of the ground a couple of metres round)
+	var at := p
+	var low: float = world.ground_y(p)
+	for i in 6:
+		var q: Vector3 = p + Vector3(cos(i * TAU / 6.0), 0.0, sin(i * TAU / 6.0)) * 2.5
+		var h: float = world.ground_y(q)
+		if h < low - 0.05:
+			low = h
+			at = q
+	if not _grass_at(at):
+		return
+	# (grass soaked in fuel burns far fiercer than the grass alone)
+	start_patch(at, world.rng.randf_range(2.2, 3.2) * sqrt(k), world.rng.randf_range(16.0, 26.0), 0, maxf(fuel_at(at), 0.8))
+	world.stat("fuel_spill_fire")
 
 
 ## Is there a fire close enough to p to burn a man standing there?
@@ -208,6 +259,8 @@ func _burn(st: Structure, dt: float, beat: bool) -> void:
 	if st.hp <= 0.0:
 		st.hp = 0.0
 		st.set_burn(0.0)
+		if st.fire_k in ["roof", "church_roof", "watchtower", "barracks"]:
+			_fall_shower(st)
 		st.burned_down()
 		return
 	if st.fuel <= 0.0:
@@ -216,11 +269,78 @@ func _burn(st: Structure, dt: float, beat: bool) -> void:
 			st.char_out()
 		return
 	st.set_burn(b)
+	if st.cook_left > 0 and b > 0.5:
+		# (about one every three seconds while it's roaring)
+		if world.rng.randf() < dt * COOK_RATE:
+			cook(st)
 	if beat:
 		if b > 0.25:
 			_scorch(st.position, b, func(p): return box_dist(st, p), st.radius + 3.0, 1.0 + 1.2 * b, st.fire_k in ["roof", "church_roof"])
 		if b > 0.45:
 			_spread(st, b)
+		if b > 0.6:
+			_brands(st, b)
+
+
+## Ammunition cooking off in a burning hull (Structure.cook_left). A tank or
+## IFV knocked out with its magazine intact burns with its rounds going off
+## one at a time as the heat reaches them: mostly a sharp crack and a spray of
+## sparks and fragments out of the hatches, now and then a whole round going
+## up, and the first may vent as a jet of flame roaring out of the turret for
+## a couple of seconds. An ammunition truck is far worse. A light vehicle's
+## belts only crackle. (A tank whose magazine went up all at once and blew the
+## turret off has nothing left to cook.) Nobody should be near: the fragments
+## carry a few metres, and the heat keeps men off already (hot_at).
+const COOK_RATE := 0.33
+
+
+## How much is still aboard to cook off, from what the wreck used to be.
+func _load_rounds(st: Structure) -> void:
+	var vd: Dictionary = Defs.VEHICLES.get(st.vk, {})
+	if vd.is_empty() or st.turret_off:
+		return
+	if String(vd.get("service", "")) == "ammo":
+		st.cook_left = world.rng.randi_range(14, 22)
+		st.cook_big = 0.35
+	elif bool(vd.get("cannon", false)):
+		st.cook_left = world.rng.randi_range(8, 14)
+		st.cook_big = 0.18
+	elif String(vd.get("mg", "")) != "" and int(vd.get("armor", 0)) >= 1 and int(vd.get("weight", 0)) >= 1:
+		# an IFV's or APC's racks of autocannon rounds and its missiles
+		st.cook_left = world.rng.randi_range(6, 10)
+		st.cook_big = 0.08
+	elif String(vd.get("mg", "")) != "":
+		st.cook_left = world.rng.randi_range(3, 6)
+		st.cook_big = 0.0
+
+
+## One round cooks off in the burning wreck st.
+func cook(st: Structure) -> void:
+	if st.cook_left <= 0:
+		return
+	var first := st.cook_big > 0.0 and st.cook_left >= 8 and not st.has_meta(&"cooked")
+	st.set_meta(&"cooked", true)
+	st.cook_left -= 1
+	world.stat("wreck_cook_off")
+	var l := Vector3(world.rng.randf_range(-0.6, 0.6) * st.foot.x, maxf(st.size.y, 1.2) * 0.75, world.rng.randf_range(-0.5, 0.5) * st.foot.y)
+	var p := st.position + Basis(Vector3.UP, st.yaw) * l
+	p.y += world.ground_y(st.position)
+	if not first and world.rng.randf() < st.cook_big:
+		# a whole round goes up: a fireball out of the hull, and the
+		# fragments of it
+		world.stat("wreck_cook_off_big")
+		world.combat.explode(p, {"dmg": 60.0, "radius": 4.5, "fling": 5.0, "src": null, "size": 1.0, "vfx": "fuel"})
+		return
+	# a crack and a spray of sparks and bits out of the hatches; the first
+	# vents as a jet of flame up out of the turret
+	world.fx_event([Fx.COOK_OFF, p, 1.0 if first else world.rng.randf_range(0.3, 0.7), 2.6 if first else 0.0])
+	for s in world.soldiers_near(p, 3.5):
+		if s.life == Soldier.Life.DEAD or s.life == Soldier.Life.HIDDEN:
+			continue
+		var d := Defs.flat(s.position - p).length()
+		if d < 3.0 and world.rng.randf() < 0.6:
+			s.take_damage(world.rng.randf_range(8.0, 22.0) * (1.0 - d / 3.5), null, Defs.flat(s.position - p).normalized(), "explosion")
+		s.flinch_from(p, d, 3.5)
 
 
 ## Heat and sparks off a fire at full blaze: whatever will burn nearby may
@@ -237,11 +357,119 @@ func _spread(st: Structure, b: float) -> void:
 		if d > reach:
 			continue
 		var dir := Defs.flat(o.position - st.position).normalized()
-		var p := 0.1 * float(FUEL[k][0]) * b * (1.0 - d / reach) * (1.0 + 0.9 * dir.dot(WIND))
+		var rise: float = world.ground_y(o.position) - world.ground_y(st.position)
+		var p := 0.1 * float(FUEL[k][0]) * b * (1.0 - d / reach) * (1.0 + 0.9 * dir.dot(WIND)) \
+			* slope_factor(rise, Defs.flat(o.position - st.position).length())
 		if wet:
 			p *= 0.25
 		if world.rng.randf() < p:
 			ignite(o, 0.15)
+	# and a vehicle parked against it: the heat off a burning house or a wreck
+	# brewing up blisters the paint and sets the tyres going
+	for v in world.vehicles_near(st.position, reach + st.radius):
+		var vd := maxf(box_dist(st, v.position) - 1.2, 0.0)
+		if vd < reach * 0.6:
+			v.scorch(b * (1.0 - vd / (reach * 0.6)) * (0.25 if wet else 0.6))
+
+
+## Fire runs uphill: its flames lean into the slope above it and dry and
+## heat what's there before they reach it, and runs slowly down. How much
+## likelier it is to catch something `rise` metres higher over `run` metres
+## (lower: less likely): about half again up a one-in-five slope, at most
+## two and a half times, never below two fifths.
+static func slope_factor(rise: float, run: float) -> float:
+	return 1.0 + clampf(rise / maxf(run, 1.0) * 2.5, -0.6, 1.5)
+
+
+## The way uphill from p, as steep as the ground is (rise over run, on the
+## flat): zero on level ground.
+func upslope(p: Vector3) -> Vector3:
+	var e := 3.0
+	var gx: float = world.ground_y(p + Vector3(e, 0, 0)) - world.ground_y(p - Vector3(e, 0, 0))
+	var gz: float = world.ground_y(p + Vector3(0, 0, e)) - world.ground_y(p - Vector3(0, 0, e))
+	var g := Vector3(gx, 0.0, gz) / (2.0 * e)
+	return g if g.length() > 0.02 else Vector3.ZERO
+
+
+## Firebrands off a fire at full blaze, once a second: now and then one
+## comes down downwind, beyond the heat's reach, and may set alight what it
+## lands on (a roof, a tree, a crate stack) or the dry grass.
+func _brands(st: Structure, b: float) -> void:
+	var rate := float(BRANDS.get(st.fire_k, 0.0))
+	if rate <= 0.0:
+		return
+	var p := BRAND_RATE * rate * b * (0.2 if wet else 1.0)
+	if world.rng.randf() >= p:
+		return
+	var land := brand_landing(st)
+	if not Defs.in_map(land, 2.0):
+		return
+	land.y = world.ground_y(land)
+	var top := st.position + Vector3(0, maxf(st.size.y, 2.0) * 0.8, 0)
+	world.stat("firebrand")
+	world.fx_event([Fx.FIREBRAND, top, land])
+	land_brand(land, st)
+
+
+## A burning roof or tower falling in throws up a great shower of sparks
+## and burning brands, which rain down all round it, thickest downwind: the
+## moment a fire most often leaps to the next house.
+func _fall_shower(st: Structure) -> void:
+	world.stat("fire_fall_shower")
+	var top := st.position + Vector3(0, maxf(st.size.y, 2.0) * 0.8, 0)
+	for i in (2 if wet else world.rng.randi_range(3, 5)):
+		var dir: Vector3 = Basis(Vector3.UP, world.rng.randf_range(-PI, PI)) * Vector3.FORWARD
+		dir = (dir + WIND * 1.2).normalized()
+		var land: Vector3 = Defs.flat(st.position) + dir * (st.radius * 0.6 + world.rng.randf_range(3.0, 12.0))
+		if not Defs.in_map(land, 2.0):
+			continue
+		land.y = world.ground_y(land)
+		world.fx_event([Fx.FIREBRAND, top, land])
+		land_brand(land, st)
+
+
+## Where the next brand off `st` comes down (on the flat): downwind, past
+## the reach of its heat (_spread), further off a tall fire.
+func brand_landing(st: Structure) -> Vector3:
+	# (the taller the fire, the higher they go and the further they're carried)
+	var lift := 1.35 if st.fire_k in ["roof", "church_roof", "tree", "watchtower"] else 1.0
+	var reach: float = world.rng.randf_range(BRAND_REACH.x, BRAND_REACH.y) * lift * (0.6 + BREEZE)
+	# (most within a few degrees either side of the wind, some caught by an eddy)
+	var dir: Vector3 = Basis(Vector3.UP, world.rng.randf_range(-0.35, 0.35) * (1.0 + world.rng.randf())) * WIND
+	return Defs.flat(st.position) + dir * (st.radius * 0.6 + reach)
+
+
+## A burning brand comes down at p (from the fire `src`): it may set alight
+## whatever will burn there, or start the grass smouldering into a fire.
+func land_brand(p: Vector3, src: Structure = null) -> void:
+	var best: Structure = null
+	var best_k := ""
+	var best_d := 2.5
+	for o in world.structures_near(p, 8.0):
+		if o == src or o.gone or o.burn > 0.0 or o.burnt:
+			continue
+		var k: String = o.fire_kind()
+		if k == "" or float(FUEL[k][0]) <= 0.0:
+			continue
+		var d := box_dist(o, p)
+		if d < best_d:
+			best = o
+			best_k = k
+			best_d = d
+	if best != null:
+		# (dry timber and thatch take one readily; a tree in leaf seldom)
+		if world.rng.randf() < 0.4 * float(FUEL[best_k][0]) * (0.3 if wet else 1.0):
+			if ignite(best, 0.12):
+				world.stat("fire_spot")
+		return
+	if wet or patches.size() >= MAX_PATCHES or not _grass_at(p):
+		return
+	for o in patches:
+		if Defs.flat((o[0] as Vector3) - p).length() < float(o[1]) + 1.0:
+			return  # (it's burning there already)
+	if world.rng.randf() < 0.12:
+		start_patch(p, world.rng.randf_range(1.2, 1.8), world.rng.randf_range(10.0, 16.0), 1)
+		world.stat("fire_spot_grass")
 
 
 ## A grass fire, once a second: it sets alight what stands in it, burns the
@@ -258,11 +486,19 @@ func _patch_beat(pt: Array) -> void:
 		var fk: String = st.fire_kind()
 		if fk != "" and box_dist(st, c) < r + 0.8 and world.rng.randf() < 0.12 * float(FUEL[fk][0]):
 			ignite(st, 0.15)
+	for v in world.vehicles_near(c, r + 3.0):
+		var vd := Defs.flat(v.position - c).length() - r
+		if vd < 1.0:
+			v.scorch(b * clampf(1.0 - vd, 0.3, 1.0))
 	if int(pt[3]) >= 2 or patches.size() >= MAX_PATCHES or life < 5.0 or world.rng.randf() > 0.05:
 		return
 	# the grass downwind catches (a strike's fire creeps on a way, then dies out:
 	# about one more patch for each a shell starts)
-	var dir := Basis(Vector3.UP, world.rng.randf_range(-1.1, 1.1)) * WIND
+	# (and runs up a slope: the way it goes leans uphill as much as downwind
+	# where the ground's steep)
+	var up := upslope(c)
+	var lean := (WIND + up * clampf(up.length() * 4.0, 0.0, 1.5)).normalized() if up != Vector3.ZERO else WIND
+	var dir := Basis(Vector3.UP, world.rng.randf_range(-1.1, 1.1)) * lean
 	var np: Vector3 = c + dir * r * world.rng.randf_range(1.3, 1.8)
 	if not Defs.in_map(np, 6.0) or not _grass_at(np):
 		return
@@ -302,6 +538,15 @@ func _grass_at(p: Vector3) -> bool:
 	if world.water and not world.water.is_empty() and world.water.wet_at(p):
 		return false
 	return tm.base[i] == TerrainMap.GROUND or tm.base[i] == TerrainMap.WOODS
+
+
+## How much a fire on the ground at p has to burn, 0..1. Open grass is light
+## fuel: it carries a low creeping line of flame that is gone in moments,
+## mostly smoke and a glowing edge. Among trees there is undergrowth, scrub,
+## bushes and dead wood, which stand up in flames well over a man's height.
+func fuel_at(p: Vector3) -> float:
+	var trees: int = world.terrain.woods[world.terrain.idx_of(p)]
+	return 0.3 if trees <= 0 else clampf(0.55 + 0.12 * float(trees), 0.55, 1.0)
 
 
 ## Marks (d = 1) or clears (d = -1) the ground a fire makes too hot to stand
