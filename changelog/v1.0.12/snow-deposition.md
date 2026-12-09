@@ -1,5 +1,5 @@
 +++
-title = "Break up alpine snowfields"
+title = "Natural snowfields"
 summary = "Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets."
 kind = "improved"
 

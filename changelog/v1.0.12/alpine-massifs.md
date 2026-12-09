@@ -1,5 +1,5 @@
 +++
-title = "Break up mountain silhouettes"
+title = "Mountains with varied, natural shapes"
 summary = "Uneven mountain groups, lower passes and reshaped cliff shoulders replace repetitive ridges, with more varied moss-to-rock transitions."
 kind = "improved"
 

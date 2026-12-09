@@ -1,5 +1,5 @@
 +++
-title = "Captured injury motion and safer prone practice"
+title = "Wounded soldiers limp and stagger"
 summary = "The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall."
 kind = "improved"
 
