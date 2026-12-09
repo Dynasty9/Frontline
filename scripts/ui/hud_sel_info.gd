@@ -257,7 +257,10 @@ func _stepper(at: Vector2, phase: String) -> void:
 
 func _unit_detail(s: Soldier) -> void:
 	var x := UiKit.caps_at(self, Vector2(0, NAME_Y), s.sname, 17, UiKit.TEXT)
-	UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), String(s.udef.get("name", s.utype)), 11, UiKit.FAINT)
+	x += 10.0 + UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), String(s.udef.get("name", s.utype)), 11, UiKit.FAINT)
+	if s.team == hud.world.local_team:
+		# who he is (only your own men: you don't know the enemy's)
+		UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), Personality.describe(s.pers, s.team), 11, UiKit.DIM)
 	var dt := s.doing_text() if s.doing_text() != "" else "Waiting for orders"
 	UiKit.mono_at(self, Vector2(0, CODE_Y), "DIRECT COMMAND · " + dt.to_upper(), 12, Hud.CAT_COLORS.get(s.doing_cat(), UiKit.DIM))
 	UiKit.rule(self, Vector2(0, CODE_Y + 11.5), Vector2(size.x, CODE_Y + 11.5))
