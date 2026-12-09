@@ -377,7 +377,7 @@ static func code(src: String) -> String:
 ## armour_section 3; the foliage, wire mesh and netting shaders tint 0; the
 ## netting's other colours 4-6 and camo_seed 7 are pinned with instance_index,
 ## snow_k on a snow cap 2. Two shaders giving one name different slots make the
-## engine warn on every object built with both, and draw one of them wrong.
+## engine warn for every object that carries both, and draw one of them wrong.
 const INSTANCE_SLOTS := {"tint": 0, "pofs": 1, "snow_k": 2, "armour_section": 3,
 		"net_b": 4, "net_c": 5, "net_d": 6, "camo_seed": 7}
 static var _slot_hint := RegEx.create_from_string("\\s*[,:]\\s*instance_index\\(\\d+\\)")
@@ -1751,13 +1751,15 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 
 
 ## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
-## into a model never reads it back from the renderer.
+## into a model never reads it back from the renderer. (With no corners, what
+## commit() gives.)
 static func commit(st: SurfaceTool) -> ArrayMesh:
 	var arrays := st.commit_to_arrays()
+	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		return st.commit()
 	var m := ArrayMesh.new()
-	if arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_VERTEX] != null and not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		keep_arrays(m, arrays)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(m, arrays)
 	return m
 
 
