@@ -362,7 +362,8 @@ only: a battle with others in it never stops for one player).
   down finished.
 - **What a click will put down** shows at the cursor: the pick's own model (`GodMode.preview_model`: the man, the
   squad in the rows `_men` puts it down in, the vehicle, the finished building), see-through in the side's colour
-  and dark where a building can't go, and a card beside it (`GodPanel.follow`) with the Field Manual's figures for
+  and dark where a building can't go, and a card beside it (`GodPanel.follow`) with the model turning on a small
+  stage of its own and the Field Manual's figures for
   it (`FieldManual.build_entries`, cut down) and its heading, or how many pieces of a line fit.
 - **Research** (`research STEP | all [side]`, and the panel's Research all): a step and every step it needs, done
   at once through `Rules.apply_upgrade`, as the Research Post does it.

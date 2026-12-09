@@ -14,7 +14,7 @@ caption = "A trench dragged out in god mode, zigzag and all"
 
 - **See it before you place it:** soldiers, squads (in the rows they're put down in), vehicles and buildings show
   as a see-through model at the cursor, facing the way you've turned them. A building that can't go there turns dark.
-- **A card by the cursor** gives the pick's side and role, its key figures (health, armour, speed, guns, cost,
+- **A card by the cursor** shows the pick's own model, lit and turning slowly, with its side and role, its key figures (health, armour, speed, guns, cost,
   footprint) and its heading. The list's own tooltips now carry the short figures too.
 - **Lines in god mode:** sandbags, HESCO, barricades, wire, concrete walls, tank traps and trenches are held and
   dragged out into a line, as in the build menu; each piece goes down finished where it fits. Right click or Esc

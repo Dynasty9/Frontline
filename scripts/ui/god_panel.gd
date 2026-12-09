@@ -36,6 +36,13 @@ var _tip_sub: Label
 var _tip_stats: GridContainer
 var _tip_foot: Label
 var _tip_of := ""
+## The pick itself, lit and turning slowly at the top of the card (a stage of
+## its own, as the Field Manual's turntable), drawn only while the card shows.
+var _tip_view: SubViewport
+var _tip_svc: SubViewportContainer
+var _tip_turn: Node3D
+var _tip_cam: Camera3D
+const VIEW_H := 130.0
 ## The Field Manual's pages, by what god mode calls them ("squad/rifle_squad"):
 ## built once, the first time a pick needs one.
 static var _pages := {}
@@ -260,6 +267,7 @@ func _make_tip() -> void:
 	vb.custom_minimum_size = Vector2(TIP_W, 0)
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.add_child(vb)
+	_make_tip_view(vb)
 	_tip_name = UiKit.caps("", 13, UiKit.ACCENT, 600, 1)
 	vb.add_child(_tip_name)
 	_tip_side = UiKit.caps("", 10, UiKit.DIM)
@@ -310,11 +318,13 @@ func _fill_tip() -> void:
 			_tip_stats.add_child(v)
 			n += 1
 		_tip_stats.visible = n > 0
+		_show_tip_model()
 	var bad := god.cat == "building" and god.blocked != ""
 	# (a line being dragged: how many pieces, and how many of them fit)
 	var face := god.line_note if god.line_note != "" else "FACING %03d°" % wrapi(roundi(-rad_to_deg(god.yaw)), 0, 360)
 	_tip_foot.text = (god.blocked + "\n" + face) if bad else face
 	_tip_foot.add_theme_color_override("font_color", UiKit.BAD if bad else UiKit.FAINT)
+	# (it faces the way it will be put down, then turns slowly to show its sides)
 	# (it may have grown or shrunk: the size is the contents' again)
 	_tip.reset_size()
 
@@ -325,6 +335,8 @@ func follow(at: Vector2) -> void:
 		_tip.visible = false
 		return
 	_tip.visible = true
+	if _tip_svc.visible:
+		_turn_tip_model(get_process_delta_time())
 	var vp := root.get_viewport_rect().size
 	var sz := _tip.get_combined_minimum_size()
 	_tip.size = sz
@@ -334,3 +346,87 @@ func follow(at: Vector2) -> void:
 	if p.y + sz.y > vp.y - 8.0:
 		p.y = at.y - 22.0 - sz.y
 	_tip.position = p.max(Vector2(8, 8))
+
+
+
+## The card's little stage: its own world, a key and a fill light, a sky to
+## light it by, and a camera that looks down on the model from a little above.
+func _make_tip_view(vb: VBoxContainer) -> void:
+	_tip_svc = SubViewportContainer.new()
+	_tip_svc.stretch = true
+	_tip_svc.custom_minimum_size = Vector2(TIP_W, VIEW_H)
+	_tip_svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_tip_svc)
+	_tip_view = SubViewport.new()
+	_tip_view.own_world_3d = true
+	_tip_view.transparent_bg = true
+	_tip_view.msaa_3d = Viewport.MSAA_4X
+	_tip_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_tip_svc.add_child(_tip_view)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.66, 0.65, 0.62)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX  # as in the game
+	env.tonemap_exposure = 0.9
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_tip_view.add_child(we)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-38), 0)
+	key.light_energy = 1.4
+	key.light_color = Color(1.0, 0.93, 0.82)
+	_tip_view.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.rotation = Vector3(deg_to_rad(-14), deg_to_rad(150), 0)
+	fill.light_energy = 0.9
+	fill.light_color = Color(0.8, 0.87, 1.0)
+	_tip_view.add_child(fill)
+	_tip_turn = Node3D.new()
+	_tip_view.add_child(_tip_turn)
+	_tip_cam = Camera3D.new()
+	_tip_cam.fov = 28.0
+	_tip_view.add_child(_tip_cam)
+
+
+## The pick's own model on the card's stage, in its own colours, framed whole.
+func _show_tip_model() -> void:
+	for c in _tip_turn.get_children():
+		c.queue_free()
+	var m := GodMode.preview_model(god.cat, god.key, god.team)
+	_tip_svc.visible = m != null
+	if m == null:
+		return
+	_tip_turn.add_child(m)
+	_tip_turn.rotation = Vector3(0, god.yaw, 0)
+	var ab := AABB()
+	var first := true
+	for vi in _visuals(m):
+		var b: AABB = (m.global_transform.affine_inverse() * vi.global_transform) * vi.get_aabb()
+		ab = b if first else ab.merge(b)
+		first = false
+	if first:
+		ab = AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+	# fit the cylinder it turns through into the view, seen from a little above
+	var rxz := Vector2(maxf(absf(ab.position.x), absf(ab.end.x)), maxf(absf(ab.position.z), absf(ab.end.z))).length()
+	var r := maxf(Vector2(rxz, ab.size.y * 0.5).length(), 0.5)
+	var half_v := deg_to_rad(_tip_cam.fov * 0.5)
+	var dist := r / sin(minf(half_v, atan(tan(half_v) * TIP_W / VIEW_H))) * 0.62
+	var focus := Vector3(0, ab.get_center().y, 0)
+	_tip_cam.position = focus + Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -0.38) * Vector3(0, 0, dist)
+	_tip_cam.look_at(focus, Vector3.UP)
+
+
+func _turn_tip_model(dt: float) -> void:
+	if not Settings.v.reduce_motion:
+		_tip_turn.rotation.y += dt * 0.5
+
+
+static func _visuals(n: Node) -> Array[VisualInstance3D]:
+	var out: Array[VisualInstance3D] = []
+	for c in n.get_children():
+		if c is VisualInstance3D and (c as VisualInstance3D).visible and not c is Light3D:
+			out.append(c)
+		out.append_array(_visuals(c))
+	return out
