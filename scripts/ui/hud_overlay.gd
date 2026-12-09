@@ -894,7 +894,7 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 ## Feelings: a small round badge just over a man's head for a few seconds (a
 ## tear, a start of fear, a heart...). It pops in, bobs once and fades; drawn
 ## before the speech so a bubble steps up over it rather than hiding it.
-const MOOD_COLS := [Color(0.55, 0.78, 1.0), Color(1.0, 0.85, 0.3), Color(1.0, 0.78, 0.38), Color(0.78, 0.7, 0.92), Color(1.0, 0.38, 0.45)]
+const MOOD_COLS := [Color(0.55, 0.78, 1.0), Color(1.0, 0.85, 0.3), Color(1.0, 0.78, 0.38), Color(0.78, 0.7, 0.92), Color(1.0, 0.38, 0.45), Color(0.95, 0.95, 0.95)]
 
 func _moods(cam: Camera3D, vs: Vector2, a: float) -> void:
 	var w := hud.world
@@ -949,6 +949,10 @@ func _mood_badge(c: Vector2, kind: int, r: float, a: float) -> void:
 			draw_circle(c + Vector2(-2.0, -1.2) * k, 2.4 * k, col)
 			draw_circle(c + Vector2(2.0, -1.2) * k, 2.4 * k, col)
 			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-4.3, -0.4) * k, c + Vector2(4.3, -0.4) * k, c + Vector2(0, 4.6) * k]), col)
+		_:  # mercy: a small cross
+			var cr := Color(0.9, 0.2, 0.2, a)
+			draw_rect(Rect2(c + Vector2(-1.3, -4.2) * k, Vector2(2.6, 8.4) * k), cr)
+			draw_rect(Rect2(c + Vector2(-4.2, -1.3) * k, Vector2(8.4, 2.6) * k), cr)
 
 func _command_fan(cam: Camera3D, lead: Soldier, a: float) -> void:
 	var g: Dictionary = _groups.get(lead.sid, {})

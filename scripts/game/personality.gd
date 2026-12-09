@@ -464,8 +464,9 @@ static func memory_talk(m: Array, first: Soldier, second: Soldier, r: int) -> Ar
 
 ## The marks that float over a man's head (World.emote, drawn by HudOverlay):
 ## a tear for a lost friend, a start of fear, a chevron when he finds his
-## nerve, a scribble when he's shaken, and a heart between a man and an animal.
-enum {MOOD_GRIEF, MOOD_FEAR, MOOD_RESOLVE, MOOD_SHAKEN, MOOD_LOVE}
+## nerve, a scribble when he's shaken, a heart between a man and an animal,
+## a small cross when someone patches up a man who isn't his own.
+enum {MOOD_GRIEF, MOOD_FEAR, MOOD_RESOLVE, MOOD_SHAKEN, MOOD_LOVE, MOOD_MERCY}
 const MOOD_SECS := 3.5
 
 
@@ -476,3 +477,7 @@ const MOOD_SECS := 3.5
 const HESITATE_LINES := ["Wait... okay. Going.", "Hang on, hang on... going!", "Oh God. Okay. Moving.", "Wait for it... now!", "Okay... okay. Okay!"]
 ## Kneeling by a friend's body in the first quiet ({n} is the friend).
 const MOURN_LINES := ["Rest easy, {n}.", "I'm sorry, {n}. I'm so sorry.", "We'll get you home, {n}.", "...", "Save me a seat, {n}.", "You stupid... you stupid bastard. Why'd you go and do that."]
+## A medic patching up a wounded enemy once the shooting's stopped, and what
+## the man says back.
+const MERCY_LINES := ["Easy, easy. I'm a medic.", "Stay still. You're going to live.", "Hold this. Press hard.", "Doesn't matter whose side you're on now."]
+const MERCY_THANKS := ["...Thank you.", "Why are you helping me?", "Thank you. Thank you.", "...", "God bless you."]

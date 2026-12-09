@@ -2,6 +2,7 @@
   "entry": "changelog/unreleased/cinematic-no-longer-blurry.md",
   "summary": "With FSR 2 on (Ultra, Cinematic) the motion blur read the engine's 'no movement of its own' marker in the velocity buffer as a whole screen of movement a frame and smeared every still house and field; such pixels now count as still.",
   "medium": "still",
+  "rendered_on": "RTX 3090, Forward+, Cinematic preset",
   "stage": "Off-screen game renders (tools/launch.py look), --aivai --seed=3 --mood=golden, the camera held still over the town (--focus=0,0 --focus-struct=town --zoom=70 --pitch=-30), shot at 45 s, matched before/after",
   "rationale": "The fault is a smear across a still view, so a matched pair of stills from the same seeded moment shows it whole: every house smeared before, sharp after. A debug view of each pixel's blur length on --scenario=roster (Cinematic) confirmed that moving tracks, soldiers and debris still blur and nothing else does.",
   "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, Cinematic preset, 1920x1080 downscaled to 1600x900",

@@ -4,22 +4,6 @@ summary = "Men can climb the church tower, a new town clock tower, the water tow
 kind = "new"
 headline = true
 
-[[screenshots]]
-file = "clock-tower.jpg"
-caption = "A squad on the clock tower's gallery, watching past the hedges"
-
-[[screenshots]]
-file = "radar-mast.jpg"
-caption = "The radar mast on the high ground, its railing laced like an old radio mast's"
-
-[[screenshots]]
-file = "water-tower.jpg"
-caption = "A machine gunner up on the water tower's catwalk"
-
-[[screenshots]]
-file = "roof-ladder.jpg"
-caption = "A caged ladder up the back wall of a flat-roofed house"
-
 [[videos]]
 file = "climbing-the-clock-tower.webm"
 poster = "climbing-the-clock-tower.jpg"

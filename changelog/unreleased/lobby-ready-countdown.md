@@ -1,5 +1,5 @@
 +++
-title = "Ready counts, and Start gives stragglers 25 seconds"
+title = "Ready up in the lobby, with a 25-second countdown"
 summary = "Pressing Ready shows at once and tells the whole lobby. When the host starts with players not ready, everyone is told who, and the battle starts after a 25-second countdown or as soon as they're all ready."
 kind = "improved"
 +++

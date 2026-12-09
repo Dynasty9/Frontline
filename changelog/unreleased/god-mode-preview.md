@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "tank-preview.jpg"
 caption = "A Battle Tank picked in god mode: its see-through model where it will go, and its card by the cursor"
-
-[[screenshots]]
-file = "trench-line.jpg"
-caption = "A trench dragged out in god mode, jogging along the build grid"
 +++
 
 - **See it before you place it:** soldiers, squads (in the rows they're put down in), vehicles and buildings show

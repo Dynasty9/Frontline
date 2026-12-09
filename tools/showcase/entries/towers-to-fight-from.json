@@ -2,30 +2,11 @@
   "entry": "changelog/unreleased/towers-to-fight-from.md",
   "summary": "Men up the clock tower, the water tower and a flat roof, the radar mast, and a squad climbing the clock tower.",
   "medium": "motion",
+  "rendered_on": "RTX 3090, Forward+, High",
   "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop, 1600x900) on an RTX 3090. Stills through photo mode (battle held, camera set by pose): python tools/launch.py look -- --scenario=towers --seed=1 --nohud --focus=TX,TZ --photo-at=T --photo=pos:X:Y:Z,yaw:DEG,pitch:DEG,focus:M,blur:0,fov:F --photo-nopanel --photo-wait=5 --photo-shot=build/tw/NAME.png --photo-quit, JPEG quality 82. clock-tower: T=45 pos:7:19.5:8 yaw:149.74 pitch:-10.60 fov 45 (focus 0,20); radar-mast: T=40 pos:34:13:-20 yaw:-144.46 pitch:-3.33 fov 45 (focus 44,-6); water-tower: T=60 pos:40:12.5:41 yaw:42.27 pitch:-10.29 fov 45 (focus 30,30); roof-ladder: T=40 pos:0:5.5:56.5 yaw:53.13 pitch:-2.29 fov 45 (focus -14,46). Clip: python tools/launch.py look --engine=--write-movie --engine=build/tw/towers.avi --engine=--quit-after --engine=1080 -- --scenario=towers --seed=1 --nohud --focus=0,20 --zoom=38 --pitch=-1 --cam-yaw=2.4; 60 fps MJPEG frames 60-900 (1-15 s) taken every other frame, scaled to 1280x720, VP9 CRF 36 at 30 fps, no audio; poster is frame 898 at 1600x900.",
   "rationale": "The towers are places and the men up them, so stills show each one manned from close by; the climb itself is movement (in at the door, up inside the stone, out onto the gallery), so a short clip shows it.",
   "source_ref": "claude/project-thread-q1cjd8",
   "sources": [
-    {
-      "file": "changelog/unreleased/towers-to-fight-from/clock-tower.jpg",
-      "sha256": "22fbf6dcaf93037098f8b325779eadb3523d56c8de4b10334a6fb6effcfe133d",
-      "caption": "A squad on the clock tower's gallery, watching past the hedges"
-    },
-    {
-      "file": "changelog/unreleased/towers-to-fight-from/radar-mast.jpg",
-      "sha256": "aa1d2921cce1e83933c50eafa6e58703ba94b0d1bdc83236ea983558a4a89c5f",
-      "caption": "The radar mast on the high ground"
-    },
-    {
-      "file": "changelog/unreleased/towers-to-fight-from/water-tower.jpg",
-      "sha256": "80d7e04ac677199cc7fc49be4766c8779e519e5f05b1cf320cad86c7d5e7df91",
-      "caption": "A machine gunner up on the water tower's catwalk"
-    },
-    {
-      "file": "changelog/unreleased/towers-to-fight-from/roof-ladder.jpg",
-      "sha256": "7192dc658bfa7dd4a6fab85f772204313795ec9db78fe5dc642c50dbe30982dc",
-      "caption": "A lookout on a flat roof, up the caged ladder on its back wall"
-    },
     {
       "file": "changelog/unreleased/towers-to-fight-from/climbing-the-clock-tower.webm",
       "sha256": "ce60632cb1b21040897fec59b4f57bad10287860ef15908c47d62aa813ea50e0",

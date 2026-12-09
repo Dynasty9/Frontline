@@ -262,7 +262,7 @@ func _paint_grass(grass: Grass, s: Array) -> void:
 					m = maxf(m, amount(d, float(o[2]), float(o[3]), rag, floorf(minf(float(o[11]), float(o[2])))))
 			var cur := img.get_pixel(x, z)
 			if absf(cur.g - m) > 0.01:
-				img.set_pixel(x, z, Color(cur.r, m, 0.0))
+				img.set_pixel(x, z, Color(cur.r, m, cur.b, cur.a))
 	grass.scar_changed(Rect2i(Vector2i(floori(lo.x + half), floori(lo.y + half)), Vector2i(ceili(hi.x - lo.x) + 1, ceili(hi.y - lo.y) + 1)))
 
 
