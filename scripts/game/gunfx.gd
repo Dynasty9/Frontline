@@ -26,7 +26,7 @@ const MUZZLE := {
 ## for the Rebels' (green Soviet-pattern tracer read as a laser on screen),
 ## a hot orange for anyone else's. Kept below white: blown out, a streak
 ## loses its hot head and reads as a beam.
-const TRACER_COLS := [Color(1.0, 0.24, 0.05, 4.0), Color(1.0, 0.46, 0.08, 3.6)]
+const TRACER_COLS := [Color(1.0, 0.2, 0.03, 4.0), Color(1.0, 0.36, 0.04, 3.6)]
 const TRACER_HOT := Color(1.0, 0.45, 0.14, 8.5)
 const STREAK := Color(1.0, 0.92, 0.78, 0.55)  # a round without a tracer, close by
 const HOT := Color(1.0, 0.58, 0.24, 1.0)
@@ -575,11 +575,11 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 
 
 ## How much bigger than life a flash or a strike is drawn at `cam_d` metres
-## from the camera: true size within 16 m, three times at the battle
+## from the camera: true size within 20 m, three times at the battle
 ## camera's usual 50 m (four at most), or a rifle's flash and the dust of a round going
 ## in are a pixel or two and the firefight can't be seen.
 static func read_k(cam_d: float) -> float:
-	return clampf(cam_d / 16.0, 1.0, 4.0)
+	return clampf(1.0 + (cam_d - 20.0) / 15.0, 1.0, 4.0)
 
 
 ## 0 by day, 1 at night (from how much a fire lights up its surroundings).
@@ -608,7 +608,7 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		var dark := darkness()
 		# (by day a tracer is still plain to see, a hot orange-red dash going
 		# away; it's at dusk and after that it turns into a streak of light)
-		col.a *= lerpf(0.75, 1.0, dark)
+		col.a *= lerpf(0.75, 0.55, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
 		# (what the eye holds of it: the ground it covers in most of a frame, a dim
 		# fading trail behind the bright head, so it can be followed from the
@@ -1178,7 +1178,9 @@ void vertex() {
 		if (ch.w > 0.01 && ct.w > 0.01) {
 			float lpx = length((ch.xy / ch.w - ct.xy / ct.w) * VIEWPORT_SIZE * 0.5);
 			float max_px = 0.16 * VIEWPORT_SIZE.y;
-			if (lpx > max_px) {
+			// (but not in its first frame or two: there it shows whole, from
+			// close by the muzzle, so the eye sees it leave the gun)
+			if (lpx > max_px && age > 0.045) {
 				tail = head - (head - tail) * max_px / lpx;
 			}
 		}
