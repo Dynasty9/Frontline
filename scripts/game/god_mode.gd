@@ -147,7 +147,7 @@ static func _announce(w: World, peer: int, text: String) -> void:
 
 
 ## God mode's orders and the console's cheats (see allowed).
-const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply", "god_research"]
+const ORDERS := ["god", "god_place", "god_remove", "god_end", "god_supply", "god_research", "god_weather", "god_vet"]
 ## The most supply one order hands out, and what it hands out if not told.
 const SUPPLY_MOST := 100000
 const SUPPLY_DEFAULT := 1000
@@ -157,7 +157,8 @@ const SUPPLY_DEFAULT := 1000
 ## "god" (on / off: the fog of war lifted for this player), "god_place" (what,
 ## key, pos, yaw; side, for a building), "god_remove" (ids), "god_end" (win:
 ## the battle won or lost there and then), "god_supply" (amount, to the
-## player's own FOBs) or "god_research" (key, or "all"; side, or the player's).
+## player's own FOBs), "god_research" (key, or "all"; side, or the player's)
+## or "god_weather" (mood: the battle's time of day and weather, for everyone).
 static func execute(w: World, peer: int, d: Dictionary) -> void:
 	if not allowed(w, peer):
 		if peer > 0:
@@ -186,11 +187,28 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 			give_supply(w, peer, int(d.get("amount", SUPPLY_DEFAULT)), int(d.get("side", -1)))
 		"god_research":
 			research(w, peer, String(d.get("key", "all")), int(d.get("side", -1)))
+		"god_weather":
+			weather(w, peer, String(d.get("mood", "")))
+		"god_vet":
+			set_vet(w, peer, int(d.get("rank", 0)), int(d.get("side", -1)))
 	# A held battle sends nothing until it runs on (World._simulate flushes
 	# each tick): send what changed now, so the editor sees it at once.
 	if Engine.time_scale <= 0.0:
 		w._flush()
 		w._reveal_pass()
+
+
+## (host) Turns the battle's time of day and weather to `m` for every player
+## (World.set_mood): the night's short sight and the rain's damp fires with it.
+static func weather(w: World, peer: int, m: String) -> bool:
+	if not Atmosphere.MOODS.has(m):
+		_refuse(w, peer, "No such weather.")
+		return false
+	if not w.set_mood(m):
+		return false
+	_announce(w, peer, "turned the weather to %s" % SettingsPanel.weather_name(m).to_lower())
+	w.stat("god_weather")
+	return true
 
 
 ## (host) Puts a soldier, a squad or a vehicle down at `pos` facing `heading`.
@@ -319,6 +337,27 @@ static func give_supply(w: World, peer: int, amount: int, asked := -1) -> bool:
 	_announce(w, peer, "gave %s %d supply from the console" % [Defs.TEAM_NAMES[side], amount])
 	w.send_msg_to(peer, "info", "%d supply delivered to %s FOBs." % [amount, "your" if side == w.team_of_peer(peer) else Defs.TEAM_NAMES[side] + "'"])
 	return true
+
+
+## (host) Every squad of the player's side (or the side asked) made this
+## veterancy rank, 0 green to Veterancy.TOP; -1 gives each one a different
+## rank (to see them side by side). Returns how many squads changed.
+static func set_vet(w: World, peer: int, rank: int, asked := -1) -> int:
+	var side := asked if asked == 0 or asked == 1 else w.team_of_peer(peer)
+	if side < 0:
+		w.send_msg_to(peer, "alert", "You're watching: there's no side of yours.")
+		return 0
+	var n := 0
+	for q: Squad in w.squads.values():
+		if q.team != side or not q.has_alive_members():
+			continue
+		var r := clampi(rank if rank >= 0 else n % (Veterancy.TOP + 1), 0, Veterancy.TOP)
+		q.vet_xp = Veterancy.XP_AT[r]
+		q.vet = r
+		n += 1
+	w.stat("god_vet")
+	_announce(w, peer, "set %s squads' veterancy from the console" % Defs.TEAM_NAMES[side])
+	return n
 
 
 ## (host) Research done at once for a side (the player's, unless asked): one
@@ -503,6 +542,11 @@ func place_at(screen: Vector2) -> void:
 ## panel's buttons: the console's research all and supply, for either side).
 func research_all() -> void:
 	world.send_cmd({"t": "god_research", "key": "all", "side": team})
+
+
+## The battle's weather, for everyone (see weather).
+func set_weather(m: String) -> void:
+	world.send_cmd({"t": "god_weather", "mood": m})
 
 
 func supply_side(amount := SUPPLY_DEFAULT) -> void:

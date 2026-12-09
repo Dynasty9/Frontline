@@ -276,41 +276,15 @@ func _labelled(label: String, c: Control) -> HBoxContainer:
 func _toggles(items: Array) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", -1)
-	var n := _seg_box(Color(0, 0, 0, 0), UiKit.LINE)
-	var hv := _seg_box(UiKit.fa(UiKit.TEXT, 0.05), UiKit.RULE2)
-	var on := _seg_box(UiKit.ACCENT, UiKit.ACCENT)
+	var looks := UiSeg.boxes()
 	for it in items:
-		var b := Button.new()
-		b.text = String(it[0]).to_upper()
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 26)
-		b.add_theme_font_override("font", UiKit.cond(600, 1))
-		b.add_theme_font_size_override("font_size", 11)
-		b.add_theme_stylebox_override("normal", n)
-		b.add_theme_stylebox_override("hover", hv)
-		b.add_theme_stylebox_override("pressed", on)
-		b.add_theme_stylebox_override("hover_pressed", on)
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_color_override("font_color", UiKit.FAINT)
-		b.add_theme_color_override("font_hover_color", UiKit.TEXT)
-		b.add_theme_color_override("font_pressed_color", UiKit.ON_ACCENT)
-		b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
+		var b := UiSeg.button(String(it[0]), looks)
 		var set_it: Callable = it[1]
 		b.toggled.connect(func(o: bool):
 			set_it.call(o)
 			_render())
 		h.add_child(b)
 	return h
-
-
-func _seg_box(bg: Color, border: Color) -> StyleBoxFlat:
-	var sb := UiKit.box(bg, 0, border, 1, 0.0)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	return sb
 
 
 func _hrule(col: Color) -> ColorRect:
