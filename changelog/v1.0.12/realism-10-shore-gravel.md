@@ -1,5 +1,5 @@
 +++
-title = "Blend gravel into alpine shorelines"
+title = "Gravel shores in the mountains"
 summary = "Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip."
 kind = "improved"
 

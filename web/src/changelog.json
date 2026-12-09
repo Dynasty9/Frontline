@@ -289,7 +289,7 @@
         },
         {
           "slug": "battlefield-terrain-and-water-cost",
-          "title": "Less rendering work on open ground and water",
+          "title": "Open ground and water are cheaper to draw",
           "kind": "improved",
           "summary": "Level ground needs fewer texture samples, and rivers and ponds use a lighter mesh. Distant sea sections can be skipped when they are off screen.",
           "body": "On the seeded naval map, the mesh for sunlight on the shallows fell from 4,008 triangles to 264 while covering exactly the same shoreline cells. In a separate software-rendered test with three quarters of the screen showing level terrain, median terrain material rendering time fell from 35.42 ms to 32.99 ms.",
@@ -334,7 +334,7 @@
         },
         {
           "slug": "fire-support-hud-refresh",
-          "title": "Reduce redraw work in the fire support panel",
+          "title": "A lighter fire support panel",
           "kind": "improved",
           "summary": "The fire support list spends less CPU time updating during a battle. Rows update their colors when a mission becomes ready or goes back on cooldown.",
           "body": "With 14 missions split evenly between ready and cooling down, CPU time per\npanel update fell from 0.54 ms to 0.05 ms in a headless Godot 4.7.2 benchmark.",
@@ -396,7 +396,7 @@
         },
         {
           "slug": "high-shadows-no-cascade-blend",
-          "title": "Medium and High shadows hand over without blending",
+          "title": "Cheaper shadows on Medium and High",
           "kind": "improved",
           "summary": "Below Ultra the sun's shadow cascades no longer fade into one another, which saves about 0.6 ms a frame.",
           "body": "- **On Medium and High** the sun's shadows switch from one level of detail to the next at a line, instead of fading over a band where both were filtered. Ultra and Cinematic still blend.\n- **0.6 ms less a frame** on the graphics card (23.78 to 23.18 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.",
@@ -406,7 +406,7 @@
         },
         {
           "slug": "high-shadows-no-pcss",
-          "title": "Medium and High shadows cost less",
+          "title": "Cheaper soft shadows on Medium and High",
           "kind": "improved",
           "summary": "Below Ultra the sun's shadows no longer widen with distance from what casts them, which saves about 0.8 ms a frame.",
           "body": "- **Shadows on Medium and High** keep the same soft edge all along, instead of sharpening at the foot of a wall or a soldier and spreading further out. Ultra and Cinematic still spread them.\n- **0.8 ms less a frame** on the graphics card (23.00 to 22.19 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.",
@@ -476,7 +476,7 @@
         },
         {
           "slug": "load-recorded-sounds-on-demand",
-          "title": "Load recorded vehicle sounds on first use",
+          "title": "The menu opens without loading vehicle sounds",
           "kind": "improved",
           "summary": "The title menu skips loading six vehicle recordings. Each sound loads the first time it is needed and is reused for the rest of the session.",
           "body": "",
@@ -496,7 +496,7 @@
         },
         {
           "slug": "map-symbols-batched",
-          "title": "Squad and vehicle symbols drawn in fewer batches",
+          "title": "Squad and vehicle symbols are cheaper to draw",
           "kind": "improved",
           "summary": "The map symbols over squads and vehicles, and the strength pips under them, are now drawn together in a few batches instead of one at a time, which trims the interface's draw calls a little on a big battle's tactical map.",
           "body": "- Every symbol of a kind on screen goes to the graphics card in one batch, and every strength pip in another.\n- They look exactly as before. On a 480-soldier tactical map the interface's draw calls fell from 707 to 674.",
@@ -528,7 +528,7 @@
         },
         {
           "slug": "mountain-cloud-lighting-cost",
-          "title": "Mountain clouds take less time to draw",
+          "title": "Mountain clouds are cheaper to draw",
           "kind": "improved",
           "summary": "Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon.",
           "body": "In a 640×360 software-rendered view of one Ultra-quality cloud bank, median render time went from 43.64 ms to 36.72 ms on Forward+ and 25.11 ms to 17.11 ms on Compatibility. Both images matched pixel for pixel.",
@@ -560,7 +560,7 @@
         },
         {
           "slug": "render-thread",
-          "title": "Smoother frames in big battles: drawing has a thread of its own",
+          "title": "Smoother frames in big battles",
           "kind": "improved",
           "summary": "The game now draws each frame on a separate thread, alongside the battle's scripts instead of after them. In a 480-man battle at 1440p, frames came about 40% faster on an RTX 3090 and i9-11900K.",
           "body": "Until now every frame ran the game's scripts and then drew the scene, one after the other, on the same thread. Drawing took about 9 ms of a 30 ms frame in a large battle. It now runs on a thread of its own and overlaps the next frame's work. Some places that read values back from the renderer, and so made the game wait for it, now keep those values themselves. In paired runs on the same PC (480 soldiers and 20 vehicles, 2 km map, High preset, 2560x1440), the median frame fell from about 37 ms to 21 ms. The browser version keeps drawing as before.",
@@ -570,7 +570,7 @@
         },
         {
           "slug": "riverless-water-texture",
-          "title": "Lighter water rendering on maps without rivers",
+          "title": "Lighter water on maps without rivers",
           "kind": "improved",
           "summary": "On riverless maps, ponds and coastlines skip a 2 MiB river-current texture and its lookup for each water pixel.",
           "body": "",
@@ -1278,7 +1278,7 @@
         },
         {
           "slug": "battle-frame-pacing",
-          "title": "Less work per battle frame",
+          "title": "Smoother large battles, and a 60 FPS cap for new players",
           "kind": "improved",
           "summary": "The command HUD takes less time to refresh during large battles. New installations start with a 60 FPS cap, and existing installations keep their saved frame-rate setting.",
           "body": "With 500 soldiers in 100 squads and one squad selected, the median time to refresh squad orders and the command card fell from 0.291 ms to 0.076 ms. The 99th percentile fell from 0.514 ms to 0.194 ms. These timings cover those two HUD operations in Godot 4.7.2 on Linux, across three headless runs of 1,800 updates each.\n\nStarting soldiers in hosted battles now receive one animation update per frame. The GDScript contact search also skips distant map cells once they cannot contain a closer contact.",
@@ -1347,7 +1347,7 @@
         },
         {
           "slug": "far-woods-planted-in-the-background",
-          "title": "The far woods are planted while the battle loads, not in one long frame",
+          "title": "No pause while the far woods are planted",
           "kind": "improved",
           "summary": "Working out where the tens of thousands of trees beyond the map stand held the loading screen still for most of a second. It now happens in the background while the rest of the battle comes in.",
           "body": "- The woods on the hills beyond the map are tens of thousands of trees, and placing them means trying a million\n  spots against the map's seed: most of a second (0.87 s on the computer measured) in a single frame, with the\n  loading screen frozen.\n- A battle that is loading now works that out on another processor core while the ground, the town and the\n  troops come in, and the screen lifts once the woods are there. They are the same woods, tree for tree.",
@@ -1405,7 +1405,7 @@
         },
         {
           "slug": "grass-shared-vertices",
-          "title": "Grass, reeds and bushes cost the graphics card less",
+          "title": "Grass, reeds and bushes are cheaper to draw",
           "kind": "improved",
           "summary": "Each grass clump, reed bed and bush now shares the corners of its blades and leaves between their triangles, so the card places far fewer points for the same picture.",
           "body": "The grass looks exactly as before.\n\n- **A grass clump** is 150 points for the card to place instead of 270; a bush leaf 4 instead of 6. A battle draws hundreds of thousands of clumps, each in the depth pass as well as the colour pass, and the bushes again in every shadow cascade.\n- **Measured:** 0.3 ms less a frame on the graphics card (15.71 to 15.38 ms), over the town in an AI battle (seed 3) at 1920x1080 on High, on an RTX 3090. That is the fastest tenth of 60 alternating blocks of each mesh in one running game, since other work on the card only ever slows a block.",
@@ -1446,7 +1446,7 @@
         },
         {
           "slug": "loading-poses-its-men-at-once",
-          "title": "The loading screen stops waiting on the distant soldiers",
+          "title": "The loading screen no longer waits on distant soldiers",
           "kind": "improved",
           "summary": "The last stretch of a battle's loading screen was spent making the figures soldiers are drawn as far from the camera, one a frame. They're now made as fast as the computer can, and the screen lifts sooner.",
           "body": "- Far from the camera a soldier is drawn as one of fifteen ready-made figures for his kind: standing, kneeling\n  and lying, still and at each step of a walk. A battle opens with six kinds of men, ninety figures, and the\n  loading screen made one each frame: quick work, but ninety frames of it, most of them after everything else\n  had arrived.\n- Under the loading screen they're now made as many a frame as fit. On the computer measured, the last step of\n  the load took 24 frames where it took 63, and the whole loading screen three seconds less of fourteen. In play\n  it's one a frame, as before, so reinforcements of a new kind don't cost a stutter.",
@@ -1475,7 +1475,7 @@
         },
         {
           "slug": "menu-readies-trees-and-drill",
-          "title": "The menu gets a little more of the battle ready",
+          "title": "Battles start a little sooner from the menu",
           "kind": "improved",
           "summary": "While you're in the menu the game now also builds the shapes the trees come in and reads the soldiers' animations, a third of a second less of the first loading screen.",
           "body": "- **Trees.** A map's trees come in about a hundred shapes, and each battle used to build the eighty or so in its\n  opening view behind the loading screen. They're now built while the menu is up and kept from one battle to the\n  next.\n- **Drill.** The first soldier drawn in full reads over a hundred animation files. The menu now reads them in\n  the background, so the first battle doesn't wait for the disk.\n- On the computer measured that is about a sixth of a second less of every loading screen, and as much again of\n  the first. The trees and the soldiers are the ones they were.",
@@ -1522,7 +1522,7 @@
         },
         {
           "slug": "off-map-scenery-culling",
-          "title": "Skip distant terrain outside the camera view",
+          "title": "Less drawing beyond the battlefield",
           "kind": "improved",
           "summary": "The game draws the hills beyond the battlefield in patches, so looking into the map lets it skip off-screen terrain.",
           "body": "In the attack scenario at 80 m zoom, the renderer reported about 811,000\nprimitives in the sampled frame, down from 970,000. The comparison used the\nLow preset at 800 × 450 with the Compatibility renderer.",
@@ -1532,7 +1532,7 @@
         },
         {
           "slug": "on-demand-battle-panels",
-          "title": "Load multiplayer screens and battle panels on first use",
+          "title": "Menus and battle panels open when you need them",
           "kind": "improved",
           "summary": "The title menu waits until you open the server browser, lobby, host setup, or sign-in form to build that screen. Battles do the same for the Field Manual, statistics, Settings and the controls reference.",
           "body": "Opening a Field Manual entry directly builds just that model. Reopening the Field Manual takes you back to the entry you were reading. Settings builds each tab on its first visit. Holding Tab and opening statistics from the pause menu share the same panel.",
@@ -1542,7 +1542,7 @@
         },
         {
           "slug": "on-demand-menu-panels",
-          "title": "Less work before the main menu",
+          "title": "The main menu appears sooner",
           "kind": "improved",
           "summary": "The operation, mission, service record and insignia panels are built the first time you open them and reused on later visits.",
           "body": "In a headless desktop run, the opening menu built 496 UI nodes, down from 1,174.\n\nThe browser game also waits until you open a screen that needs battlefield code to compile it. That screen can take a moment to open the first time.",
@@ -1765,7 +1765,7 @@
         },
         {
           "slug": "terrain-fog-rendering",
-          "title": "Faster fog-of-war rendering",
+          "title": "Faster fog of war",
           "kind": "improved",
           "summary": "On elevated maps, refreshing fog on the battlefield and minimap takes less CPU time, especially when many units are holding position.",
           "body": "In a headless Godot 4.7.2 benchmark with 64 stationary observers covering\n13,781 visible cells, median CPU time to prepare a fog redraw fell from\n7.32 ms to 0.04 ms over 82 refreshes. The renderer now draws those cells\nwith one texture and reuses it while the terrain and sight coverage stay the same.",
@@ -1838,7 +1838,7 @@
         },
         {
           "slug": "water-shading-cost",
-          "title": "Less rendering work on rivers and coastlines",
+          "title": "Rivers and coasts are cheaper to draw",
           "kind": "improved",
           "summary": "Rivers and ponds skip the ocean swell calculation. Sunlight on the shallows takes less work to draw on High and Ultra water quality.",
           "body": "Water reflections reuse depth samples. Changing terrain reflections or switching between Medium and High water quality also keeps the existing water tiles in place.\n\nIn a 640×360 software-rendered test of the sunlight pattern alone, with half the pattern too fine to see, median render time fell from 5.30 ms to 2.48 ms. The resulting image matched pixel for pixel.",
@@ -1873,7 +1873,7 @@
         },
         {
           "slug": "link-handoff-exit",
-          "title": "Close the second game after opening a link",
+          "title": "No stray second game after opening a link",
           "kind": "fixed",
           "summary": "Opening a Frontline link with the game already running could leave a second copy stuck in the background. That copy now exits as soon as it passes the link to the open game.",
           "body": "",
@@ -2601,7 +2601,7 @@
         },
         {
           "slug": "cylinders-without-readback",
-          "title": "Posts, pipes and wheels are made without asking the graphics card",
+          "title": "Posts, pipes and wheels are made faster",
           "kind": "improved",
           "summary": "Straight cylinders in models (posts, pipes, barrels, wheels) are now worked out from one kept cylinder of their kind instead of being read back from the graphics card one by one: about half a second off loading a town battle, and less stutter as new vehicles come into view.",
           "body": "- **What was slow:** the game puts each model's pieces together into a few meshes, and for every cylinder of a new\n  size it asked the graphics card for the cylinder's points back and waited for the answer, about half a millisecond\n  each. A town battle has over a thousand sizes, and new vehicles bring more.\n- **Now:** a straight cylinder's points are those of a cylinder of size one with the same number of sides, stretched\n  to its radius and height, which comes out exactly as the graphics card would give it. That one is fetched once.",
@@ -2666,7 +2666,7 @@
         },
         {
           "slug": "trees-kept-in-memory",
-          "title": "Woods are put together without fetching each tree again",
+          "title": "Woods appear without hitches",
           "kind": "improved",
           "summary": "The scanned trees the woods are made of are now kept for the whole battle, instead of being loaded again, and read back from the graphics card, whenever a tree went up after the last one had been tidied away: about seven tenths of a second off loading a battle, and less stutter as woods come into view.",
           "body": "- **What was slow:** each tree in a wood is put together from a few scanned meshes, its trunk, branches and\n  leaves. Nothing kept hold of them between trees, so they were often tidied away and loaded again, and each time\n  the game asked the graphics card for their shape back before it could join the tree into the wood: some 250\n  times while loading a battle, eight tenths of a second.\n- **Now:** they're kept for the battle, and each is fetched once.",
@@ -2859,7 +2859,7 @@
         },
         {
           "slug": "baked-soldier-animation",
-          "title": "Soldiers animate for a fraction of the cost",
+          "title": "Nearby soldiers cost far less to animate",
           "kind": "improved",
           "summary": "The men near the camera are animated from tables of their motion-capture clips, worked out once, instead of running the animation system for every man every frame: the soldiers' share of a frame drops from about 21 ms to 4.",
           "body": "- **What was slow:** every soldier near the camera ran his clips through the animation system each time he was\n  posed, about 2 ms a man, and a battle poses a dozen men a frame. The console's `why` showed it as *soldiers*.\n- **Now:** each clip is sampled once per uniform and kept, and a man's pose is read and mixed from those tables.\n  On the Low preset, in an AI battle with the camera panning (seed 3), the soldiers went from 21 to 3.9 ms a frame,\n  and the battle from 21 to 54 frames a second.\n- Soldiers no longer each measure their clips when they first come close, which was a hitch every time a squad\n  walked up to the camera.\n- The animation is the same: the new mix follows the old one to within half a centimetre at every joint.",
@@ -3244,7 +3244,7 @@
         },
         {
           "slug": "scenery-blocks-in-smaller-pieces",
-          "title": "Woods merge for drawing without hitches",
+          "title": "Woods come into view without hitches",
           "kind": "improved",
           "summary": "The merged meshes the game draws a block of woods or houses with are now made in pieces of a bounded size, so no single step of merging a wood takes more than a few milliseconds.",
           "body": "- A block of trees was merged into one leaf mesh of some 300,000 corners, and its shadow into another, each made in a\n  single step of 20 to 40 ms. Each is now split into meshes of at most 65,536 corners, made one a frame.\n- In an AI battle on the Low preset (seed 3), panning across the town over the same stretch of play, the slowest step\n  of merging scenery went from 40.5 to 7.1 ms, the slowest 1% of frames from 41 to 23 ms, and the worst frame from 115\n  to 65 ms.",
@@ -4719,7 +4719,7 @@
         },
         {
           "slug": "supply-dump-bench-clearance",
-          "title": "Give supply-dump fence supports room",
+          "title": "Supply-dump fences have room for their supports",
           "kind": "fixed",
           "summary": "The bench beside the town's supply dump sits farther from the temporary fence, leaving room for its diagonal supports and concrete feet.",
           "body": "The other square benches keep their positions. Mission squares without a town\nsupply dump are unchanged.",
@@ -5498,7 +5498,7 @@
         },
         {
           "slug": "vehicle-construction-pass-5",
-          "title": "Lighter vehicle models",
+          "title": "Vehicles get ready faster",
           "kind": "improved",
           "summary": "Every vehicle model now has about 45% less geometry and builds about 38% faster, and looks the same.",
           "body": "- The parts every vehicle shares (tyres, bolts, hinges, lamps, shackles, smoke dischargers, lockers and dozens\n  more) were rebuilt to draw only what can be seen: hidden caps and inner faces are gone, small parts use fewer\n  segments, and bends no longer carry a ball at every joint. Side-by-side renders of every vehicle family differ\n  on at most 0.03% of pixels.\n- Measured across all 135 vehicle models on one machine (Godot 4.7.2, team 0, seed 3, two runs each): geometry\n  fell from 33.1 million to 18.5 million vertices, and building every model from cold took 16.3 seconds instead\n  of 26.4. GPU time per frame on the vehicle roster scenario barely moved (13.8 to 13.1 ms at the median, within\n  run-to-run noise), so expect smoother vehicle spawns rather than a higher frame rate on that scene.\n- Searchlights show their lens: a solid collar used to hide it.",
@@ -5652,7 +5652,7 @@
         },
         {
           "slug": "gpu-benchmark-scope",
-          "title": "Make the GPU benchmark clear about Time passes",
+          "title": "The graphics benchmark is clear about Time passes",
           "kind": "fixed",
           "summary": "The stationary GPU benchmark now marks Time passes as unmeasured instead of implying that it can price a moving sky while the battle clock is held.",
           "body": "The report still compares the other graphics settings and restores every setting without saving. Time passes is listed separately, with an explanation that its sky relighting, terrain-shadow rebakes and reflection recaptures need an advancing battle clock. This fixes the benchmark's Cinematic coverage check without claiming a zero cost or a new performance measurement.",
@@ -6032,7 +6032,7 @@
         },
         {
           "slug": "building-shared-construction",
-          "title": "Buildings built from shared parts",
+          "title": "Better-built houses, huts and defences",
           "kind": "improved",
           "summary": "Houses, huts, sheds and defences now share one set of walls, roofs, windows, doors, fittings and wire. Roofs sit on their walls, gutters and downpipes take the rain, and the town has brick and stone houses among the rendered ones.",
           "body": "- **Roofs sit on the walls.** The eave walls no longer show through the tiles, and the gable ends no longer\n  show along the verges. Pitched roofs have fascias, barge boards, a round ridge, gutters and swan-necked\n  downpipes; chimneys have an oversailing course and their pots.\n- **Brick and stone houses** stand among the rendered ones. Each house is dressed in its own material:\n  concrete sills and lintels on brick, a keystone over stone windows, darker plinths, a band under the eaves.\n- **Windows and doors:** framed windows with panes whole, cracked to shards or gone, louvred or boarded\n  shutters, door steps, the odd hood over a front door, ledged doors on the barracks, steel doors on bunkers\n  and the research post.\n- **Military buildings:** the barracks in lapped weatherboard under lapped sheeting, the factory with real\n  north lights, a roller shutter and pipes on brackets, the research post in jointed panels with ribbon glazing.\n  Masts are guyed, and the factory's flag has a pole.\n- **Common things are shared:** flat roofs have coped parapets, scuppers and downpipes. Garden walls have\n  saddleback or brick-on-edge copings. The same drums, crates and pallets turn up at FOBs, dumps, barricades,\n  caches and the dock. Tents, tarps and nets are pegged out, utility poles carry insulators, and compound\n  walls carry barbed wire.\n- None of this changes cover, collision or sight lines. House walls build in about the same time as before\n  with fewer meshes.",
@@ -6418,7 +6418,7 @@
         },
         {
           "slug": "vehicle-antennas-mirrors-barrels",
-          "title": "Shared antennas, mirrors and hollow gun barrels",
+          "title": "Swaying antennas, real mirrors and hollow gun barrels",
           "kind": "improved",
           "summary": "Vehicle radio whips gain spring mounts, mirrors gain housings and reflective faces, and major tank and artillery guns gain open muzzles and segmented thermal sleeves.",
           "body": "- The core, NATO, CSAT and independent vehicle builders share tapered radio whips with bolted bases, rubber boots and helical springs.\n- Ten vehicle families share rear-view mirror construction, including trucks, MRAPs, Humvees and technicals. Mirror glass uses its own reflective finish.\n- Nine tank and artillery families share open gun tubes. Family-specific extractors, muzzle sensors and animation pivots remain authored separately; the T-55 retains its unsleeved barrel.\n- Small attachments are most visible close up. Fixed fittings reuse the existing material batches. Each moving whip uses one pivot and one material batch, driven by one spring per vehicle; no physics bodies or mirror camera are added.\n\n- Nearby visible antennas trail travel and react to acceleration and braking, then settle when stopped. Distant/hidden antennas skip motion updates.",
@@ -6447,7 +6447,7 @@
         },
         {
           "slug": "vehicle-detail-40",
-          "title": "Better-built vehicle equipment",
+          "title": "Better-built vehicle gear",
           "kind": "improved",
           "summary": "Shared vehicle equipment gains formed container shoulders, open chassis rails, forklift-ready pallets, winch housings and more convincing attachment hardware.",
           "body": "- Forty refinements improve twenty existing shared assemblies, including seats, storage, mirrors, armour skirts, aircraft gear, rocket pods and marine fittings. Most are close-up details rather than silhouette changes.\n- Fuel cans support different body dimensions while keeping their caps, carrying bars and ribs together. Truck frames have open channel sections, and pallets have real gaps for lifting forks.\n- Tempest ammunition loads use shared pallets with clearance beneath the folded crane. The tractor shares the hollow exhaust stack while retaining its silencer and rain cap.",
@@ -6462,7 +6462,7 @@
         },
         {
           "slug": "vehicle-round-headlights",
-          "title": "Round headlights with fitted optical detail",
+          "title": "Round headlights with a real lens",
           "kind": "improved",
           "summary": "Round headlights now have a fitted rim, shallow reflector and ribbed lens detail across 19 vehicle families, while keeping their distinctive housings and guards.",
           "body": "- Extends from the Hunter to matching round lamps on trucks, light vehicles and armour, including their variants.\n- Preserves protective cages, indicators and older vehicle details such as the T-55's missing infrared lens.\n- Most visible up close. These are unlit lamps; this change does not add headlight beams. Wrecks lose the intact optical detail.",
@@ -6508,7 +6508,7 @@
         },
         {
           "slug": "vehicle-shared-assemblies",
-          "title": "Shared vehicle baskets, guards and equipment",
+          "title": "Stowage baskets, sprockets and guards on vehicles",
           "kind": "improved",
           "summary": "Vehicle equipment gains open stowage baskets, toothed sprockets, fitted panels and shared construction for aircraft, truck and marine fittings.",
           "body": "Open baskets replace solid walls, radar arrays gain framed apertures, and equipment receives formed edges and attachment hardware. Twenty-two shared construction groups now supply compatible parts across multiple vehicle designs, so later improvements can reach them together.\n\nThe pass also moves more doors, windows, grilles, bins, steps, seats and exhausts onto existing shared builders. Specialized shapes retain their own construction; vehicle silhouettes and animation ownership are preserved.",
@@ -6523,7 +6523,7 @@
         },
         {
           "slug": "vehicle-shared-equipment",
-          "title": "Shared vehicle equipment with more convincing construction",
+          "title": "Detailed cans, periscopes, hatches and lights on vehicles",
           "kind": "improved",
           "summary": "Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, lifting eyes and rectangular headlights gain shared detail across the vehicles that use them.",
           "body": "- Fuel cans gain pressed ribs, filler caps and open handles. Sealed ammunition cans gain fitted lids, latches and handles that stay attached when rotated.\n- Tow shackles and lifting eyes now have open holes, pins and mounting feet. Smoke tubes have hollow mouths while retaining each vehicle's bank layout.\n- Periscopes gain sealed glass and protective lips; closed round hatches gain gaskets, hinge pins and open handles.\n- Tail lights and rectangular headlights gain ribbed optical detail. Matching civilian round and fog lamps also use the shared round-headlight construction.\n- Vehicle-specific silhouettes, guards, mounts and special equipment are retained. These details are most visible up close; lamps remain unlit, and wrecks lose intact optical surfaces.",
@@ -6684,7 +6684,7 @@
       "entries": [
         {
           "slug": "character-playground",
-          "title": "Playable character animation playground",
+          "title": "Walk a soldier yourself in the animation playground",
           "kind": "new",
           "summary": "Walk the SWAT preview over varied terrain, work, reload and inspect every available animation.",
           "body": "The local character playground adds WASD movement, running, jump, crouch, prone, firing, reload, grenade throw, F-key work and hit/ragdoll controls. A dropdown previews gameplay actions. The full source-clip and gameplay review screen remains available with saved comments and approval decisions, plus a return button.\n\nDouble-click `Character Playground.cmd` in the checkout. This local tool requires the installed SWAT/Mixamo evaluation assets and Godot; it is not included in public game exports. Firing and work exercise animation presentation, not multiplayer combat or construction rules. Vehicle/partner actions in the dropdown are pose previews.",
@@ -6699,7 +6699,7 @@
         },
         {
           "slug": "animation-review",
-          "title": "Animation review queue",
+          "title": "Review soldier animations in a viewer",
           "kind": "improved",
           "summary": "Review every locally installed character clip and the infantry gameplay pose set, with saved approval decisions and notes.",
           "body": "The motion review scene includes slow playback, bone and mesh inspection, projectile hits, and a queue of unreviewed animations. Review feedback persists between sessions; changed animation assets need a fresh review.\n\nComments can also be saved independently, without approving or rejecting an animation.",
@@ -6755,7 +6755,7 @@
         },
         {
           "slug": "bundled-infantry",
-          "title": "Bundled infantry character and animations",
+          "title": "The SWAT soldier comes with the game",
           "kind": "improved",
           "summary": "The optional SWAT character and its animations now travel with Frontline instead of requiring local asset downloads.",
           "body": "The SWAT character, 262 animation scenes, textures and rifle are bundled as compiled runtime resources. The game and character playground load the same package. Duplicate meshes have been removed from animation clips, and character textures are limited to 2K to keep the download manageable.",
@@ -6770,7 +6770,7 @@
         },
         {
           "slug": "captured-infantry-actions",
-          "title": "Captured rifle strikes and ladder climbing",
+          "title": "Soldiers strike with the rifle and climb ladders",
           "kind": "improved",
           "summary": "SWAT rifle strikes and watchtower climbing use captured motion, with smoother activity and weapon transitions.",
           "body": "Rifle melee now uses a captured strike timed to the existing hit. Climbing follows the watchtower's ladder over four seconds, followed by a short step onto the platform. The rear railing has an opening for the climber.\n\nActivities blend from the previous pose, and the support hand returns gradually as the rifle leaves its sling.\n\nEleven additional animation clips are bundled with the optional SWAT character. The single-person carrying family and turning door kick are available in the inspector; they do not replace the game's two-person stretcher or low grenade kicks.",
@@ -6795,7 +6795,7 @@
         },
         {
           "slug": "captured-injury-motion",
-          "title": "Captured injury motion and safer prone practice",
+          "title": "Wounded soldiers limp and stagger",
           "kind": "improved",
           "summary": "The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall.",
           "body": "- With the local injured animation pack installed, wounded soldiers limp and stagger with their rifles slung, then return to an armed idle.\n- Activity animations keep progressing while the rifle moves to its sling.\n- The playground checks the space needed to go prone and takes a short backward step when a wall is too close. Movement cancels the pending adjustment.\n- Imported animation assets remain a local preview requirement.\n\nThese archived fixture recordings predate the later foot-plant correction. The separate steadier-foot-plants entry shows that correction. They demonstrate motion and recovery, not multiplayer or frame-rate performance.",
@@ -6816,7 +6816,7 @@
         },
         {
           "slug": "captured-kneel",
-          "title": "Captured kneeling and crouched grenade throws",
+          "title": "Realistic kneeling and crouched grenade throws",
           "kind": "improved",
           "summary": "The optional imported rifleman uses captured stationary stance changes and a crouched throw.",
           "body": "Locally installed rifle stand/kneel clips now supply stationary stance changes. Changes blend from the current pose, including when standing back up. Crouched grenade throws use the captured throwing section while preserving stance legs, the slung rifle and existing grenade visibility timing.\n\nThese optional source assets remain local. The recording uses the shared game controller in a controlled fixture; it does not demonstrate battlefield performance, uneven-terrain or multiplayer validation.",
@@ -6841,7 +6841,7 @@
         },
         {
           "slug": "captured-prone",
-          "title": "Captured rifle crawl and prone actions",
+          "title": "Realistic crawling and prone actions",
           "kind": "improved",
           "summary": "The optional imported rifleman uses captured crawling, stops and prone actions.",
           "body": "Locally installed Mixamo prone clips replace procedural crawling and the frozen prone idle. Crawl playback follows movement speed, backward crawl uses its captured start, stops settle into idle, and a captured recovery returns the rifleman to crouched movement. The new crouch/prone transitions supply entry and recovery. Prone hits use their stance-specific captured reaction; idle and firing keep the support hand on the rifle while it recovers.\n\nThe optional assets remain local; installations without them retain the fallback. Prone magazine timing still needs clip-specific calibration. These fixed-step recordings show a controlled animation fixture, not battlefield performance or uneven-terrain validation.",
@@ -6862,7 +6862,7 @@
         },
         {
           "slug": "foot-plants-and-rifle-hop",
-          "title": "Steadier foot plants and a restrained rifle hop",
+          "title": "Steadier feet and a calmer rifle",
           "kind": "improved",
           "summary": "The optional SWAT character keeps its planted boots steady, uses a lower rifle hop, and gains captured relaxed idles.",
           "body": "The optional skinned soldier no longer slides its boot toward a new anchor while acquiring a foot plant. Crouch and backstep contacts retain their existing terrain corrections.\n\nWith the new local Mixamo clips installed, the playground uses a lower rifle hop with a restrained leg pose, maintained grips and physical landing timing. Standing chat, laugh and arm-stretch idles use captured motion and recover to armed idle. The armed lookout keeps its rifle grips.\n\nThese recordings show controlled local fixtures. The source assets remain local evaluation files; this does not bundle them for other installations or certify paired casualty handling, vehicle interactions or every battlefield transition.",
@@ -6897,7 +6897,7 @@
         },
         {
           "slug": "infantry-animation",
-          "title": "Infantry animation and impact preview",
+          "title": "A motion-captured rifleman (preview)",
           "kind": "improved",
           "summary": "An optional skinned rifleman preview adds captured movement, grounded feet, rifle grips and physical hit reactions. Soldiers make room before going prone beside walls.",
           "body": "- Soldiers check the space needed to go prone, take a short backward step when possible, settle their feet, then lower themselves. If the rear path is blocked, they stay crouched.\n- The optional rifleman preview shares captured movement, terrain foot contacts, rifle grips, reload magazine handling, directional hit reactions and constrained skeletal ragdolls.\n- A playable controller and animation inspector support terrain, skeleton inspection and projectile impacts. Tank recoil and impact motion are included in the battle preview.\n- Imported characters and animations require separately installed local assets; they are not included in downloads. Other units keep their procedural appearance. This remains a preview, with unfinished activity animations and vehicle interactions.\n- With local activity clips installed, riflemen use captured digging and smoking poses, keep their rifle slung, and drop the shovel physically when killed while digging.\n- Recorded battles accept the new hit-reaction events, so combat recordings can load and seek correctly.\n\n- The local rifle can be baked into a binary game resource with its textures embedded, preserving weapon grips and magazine handling without loading the original rifle FBX at runtime.\n- The SWAT preview now uses a Mixamo source rig and crouch-walk cycle. Its animation viewer also discovers locally installed Rifle 8-Way Locomotion and Pro Rifle packs, plus the prone-to-kneel transition.",
@@ -7238,7 +7238,7 @@
         },
         {
           "slug": "character-motion-grips",
-          "title": "Steadier rifle grips and directional crouching",
+          "title": "Steadier rifle grips and crouching",
           "kind": "fixed",
           "summary": "Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt.",
           "body": "The imported-character preview now uses all eight matching crouch directions from the installed Rifle 8-Way Locomotion pack. Direction changes blend gait phases, and planted feet release before a reversing leg overextends. Existing installations without that pack retain the previous crouch cycle.\n\nRifle recovery keeps both hands within reach and seats the support palm after pose blending, including cook, winded, smother, kick and idle-look transitions. Getting up from prone still releases the supporting hand naturally.\n\nIn the local Character Playground, hold Alt and move the mouse to inspect the character from another angle without changing aim or movement direction. The viewing offset remains when Alt is released; Home resets it. Right-drag still turns the character. This preview requires the locally installed evaluation assets.",
@@ -7276,7 +7276,7 @@
         },
         {
           "slug": "crawl-throw-recovery",
-          "title": "Crawl, throw and crouch recovery fixes",
+          "title": "Smoother crawling, throwing and crouching",
           "kind": "fixed",
           "summary": "Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes.",
           "body": "The optional imported rifleman now reaches forward with alternating crawl arms and ground-facing palms. Crawling remains procedural; it is not a new captured animation.\n\nGrenade throws use the installed Mixamo toss with the current stance underneath it, and the grenade follows the throwing hand until release. Crouch stops settle the toes and keep knees bending forward. Getting up releases old prone foot anchors.\n\nThe video uses fixed-step capture in a controlled preview with actual character translation. It demonstrates these transitions, not full battle performance or every terrain combination.",
@@ -7301,7 +7301,7 @@
         },
         {
           "slug": "jump-landing",
-          "title": "Jump animation follows the landing",
+          "title": "Jumps land when the feet touch down",
           "kind": "fixed",
           "summary": "The character playground keeps the captured jump pose airborne until the character touches down.",
           "body": "The installed rifle jump was shorter than the physical jump. Its pose now follows vertical movement, holds through longer falls, and recovers after actual ground contact. This fixes the early return to a walking or standing pose in midair.\n\nEarly, normal and delayed landing timing and the playground controls were checked. The recording shows a level-ground playground jump, not a battlefield or multiplayer test.",
@@ -7326,7 +7326,7 @@
         },
         {
           "slug": "ladder-contacts",
-          "title": "Ladder contacts and platform exit",
+          "title": "Soldiers climb ladders hand over hand",
           "kind": "fixed",
           "summary": "SWAT climbers plant hands and boots on the tower ladder and step onto the platform before standing.",
           "body": "Climbing now uses the watchtower's rung positions for hand and boot contacts. The final step keeps the climbing pose while transferring onto the platform, then blends into walking once the character is safely inside the opening.\n\nUpper handholds support the final step, and the rifle is drawn more gradually after climbing.",
@@ -7421,7 +7421,7 @@
         },
         {
           "slug": "alpine-massifs",
-          "title": "Break up mountain silhouettes",
+          "title": "Mountains with varied, natural shapes",
           "kind": "improved",
           "summary": "Uneven mountain groups, lower passes and reshaped cliff shoulders replace repetitive ridges, with more varied moss-to-rock transitions.",
           "body": "Distant scenery uses its own seeded height field instead of an equal-height ridge pattern. Floating-point heights and wider slope sampling avoid stepped snow shading. Medium/Far detail uses a finer indexed scenery mesh; Near retains the lighter grid.\n\nReusable rock forms now have uneven shoulders and irregular drainage cuts before the existing terrain erosion and road grading. These enter the authoritative terrain used by movement, construction and replay. Material coverage also varies with photographic rock relief.\n\nThe comparisons use the same seed, lighting and camera controls. The camera follows local ground height, so changed geology can shift its absolute height. Procedural trees and some smooth rock forms still limit realism; these are native game captures, not photographic composites.\n\nApproach informed by [Wargaming's environment workflow](https://wargaming.com/en/news/making_battle_arenas_in_wows/): establish large landforms before surface detail.",
@@ -7456,7 +7456,7 @@
         },
         {
           "slug": "alpine-perspective",
-          "title": "Separate distant mountain ranges with sky haze",
+          "title": "Haze between distant mountain ranges",
           "kind": "improved",
           "summary": "Optional alpine haze takes on the sky colour and settles lightly into lower valleys.",
           "body": "Uses existing alpine_haze option and engine fog; no new volumetric pass. Disabled/flat-map paths reset both additions. Compatibility may approximate aerial perspective differently.\n\nTechnique reference: [research source](https://docs.godotengine.org/en/stable/tutorials/3d/environment_and_post_processing.html).",
@@ -7595,7 +7595,7 @@
         },
         {
           "slug": "cliff-runoff",
-          "title": "Add directional weathering to cliffs",
+          "title": "Weather stains streak down the cliffs",
           "kind": "improved",
           "summary": "Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.",
           "body": "One extra scalar noise read per terrain fragment. This is directional material weathering rather than a hydrology simulation; geometry and traversal do not change.\n\nTechnique reference: [research source](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).",
@@ -7630,7 +7630,7 @@
         },
         {
           "slug": "combat-overlay-refresh",
-          "title": "Smoother large battles",
+          "title": "Smoother orders for large formations",
           "kind": "improved",
           "summary": "Large formation orders take less work, and pointer feedback updates independently of squad counters.",
           "body": "- Selection boxes, tooltips and order previews update immediately in their own drawing layer, without rebuilding every squad counter as the pointer moves.\n- Camera shake keeps the existing status refresh rate. Panning, zooming, selection and commands still refresh the counters immediately.\n- Combat and camera shake are unchanged.\n\n- Large formation orders spend less time choosing ground while keeping the same cover choices, spacing and placement order.\n- Soldiers spend less time checking ground and trench heights in built-up areas. Distant squads draw more efficiently with the same poses.\n- Moving soldiers check visibility more efficiently, preserving the effects of smoke, doors and cover.",
@@ -7982,7 +7982,7 @@
         },
         {
           "slug": "photographic-daylight-sky",
-          "title": "Frame the alpine battlefield with a photographic daylight sky",
+          "title": "A real daytime sky over the mountains",
           "kind": "improved",
           "summary": "Natural cloud forms and a sun-aligned photographic sky replace the plain daylight backdrop.",
           "body": "Daylight uses a bundled 2K CC0 HDR panorama from Poly Haven, rotated to match the sunlight. Its static shader lets Godot cache sky lighting and reflections. Other weather and night moods retain their existing skies. No network download is needed.\n\n[Asset and authors](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | [CC0 license](https://polyhaven.com/license).",
@@ -8009,7 +8009,7 @@
         },
         {
           "slug": "progressive-minimap",
-          "title": "Steadier minimap updates",
+          "title": "A steadier minimap",
           "kind": "improved",
           "summary": "Minimap drawing is spread across frames while camera and pointer feedback stays responsive.",
           "body": "- Map details, combat markers, units and co-op markers take turns updating, reducing the work that lands on any one frame.\n- The camera wedge and pointer update every frame. Rotating or resizing the minimap keeps all its layers aligned.\n- Large-map building checks run in small slices, and soldiers share repeated smoothing calculations without changing their movement.",
@@ -8032,7 +8032,7 @@
         },
         {
           "slug": "realism-01-aerial",
-          "title": "Separate ranges with distance-based scattering",
+          "title": "Distant ranges fade into haze",
           "kind": "improved",
           "summary": "Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail.",
           "body": "Exponential extinction with sky-coloured in-scattering; a deliberately simplified approximation, not a full atmospheric solver. Uses the existing Alpine haze option.\n\nResearch: [primary reference](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-16-accurate-atmospheric-scattering).\n\nThe revision reduces the broad pale wash, delays scattering until beyond nearby terrain, and lets high ridges retain contrast. Approved layer relief and texture-scale changes are retained in this parent branch.",
@@ -8059,7 +8059,7 @@
         },
         {
           "slug": "realism-02-strata",
-          "title": "Give geological layers surface relief",
+          "title": "Rock layers stand out from the cliffs",
           "kind": "improved",
           "summary": "Rock beds catch light along their ledges instead of appearing only as painted colour bands.",
           "body": "Screen-space derivatives perturb normals from the existing tilted bedding field. No displaced collision surface or new texture reads.\n\nResearch: [primary reference](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).",
@@ -8086,7 +8086,7 @@
         },
         {
           "slug": "realism-03-rock-scales",
-          "title": "Blend rock detail across different scales",
+          "title": "Cliffs without repeating patterns",
           "kind": "improved",
           "summary": "Broad cliff fractures and smaller joint patterns break up recognisable repeated rock tiles.",
           "body": "A second triplanar colour/normal scale is blended coherently. Six extra material reads at Medium/Far detail; Near keeps the cheaper original material.\n\nResearch: [primary reference](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).",
@@ -8113,7 +8113,7 @@
         },
         {
           "slug": "realism-04-talus",
-          "title": "Distinguish loose scree from solid cliffs",
+          "title": "Loose scree at the foot of cliffs",
           "kind": "improved",
           "summary": "Sheltered lower slopes collect pale loose stone while exposed walls retain darker bedrock.",
           "body": "Uses existing slope, elevation and baked shelter to weight the existing scree photographs. A deposition-inspired material mask, not new sediment simulation.\n\nResearch: [primary reference](https://wargaming.com/en/news/making_battle_arenas_in_wows/).\n\nLoose stone collects in broken sheltered pockets, with photographic height detail breaking the deposit edge instead of a pale blanket across every lower slope.\n\nScree now forms irregular drainage fans instead of repeating yellow bands across distant mountains. Neutral stone coloration, coarse breakup and exposed bedrock interrupt the deposits.",
@@ -8140,7 +8140,7 @@
         },
         {
           "slug": "realism-05-snow-surface",
-          "title": "Break up smooth snow with wind-shaped surface detail",
+          "title": "Wind-shaped snow",
           "kind": "improved",
           "summary": "Snow shelves gain shallow wind grooves and granular highlights instead of perfectly smooth white surfaces.",
           "body": "Adds derivative-filtered snow surface relief and changes its roughness coherently. The wind-groove approximation extends the existing slope/exposure snow coverage; it does not implement the reference occlusion map.\n\nResearch: [primary reference](https://download.nvidia.com/developer/SDK/Individual_Samples/DEMOS/Direct3D9/src/SnowAccumulation/Docs/SnowAccumulation.pdf).\n\nWind grooves now bend and break at two scales, with subdued granular shading, rather than forming evenly spaced parallel stripes.\n\nSnow collects in connected sheltered shelves with irregular wind-scoured rock windows, broken edges and softer two-scale surface relief.",
@@ -8167,7 +8167,7 @@
         },
         {
           "slug": "realism-06-seepage",
-          "title": "Give damp cliff streaks a wet surface response",
+          "title": "Damp streaks down the cliffs",
           "kind": "improved",
           "summary": "Sheltered runoff channels darken and develop a restrained sheen while exposed rock remains dry.",
           "body": "Existing runoff/shelter fields drive darkening, roughness and a bounded direct-light lobe. This is persistent seepage styling, not a hydrology simulation.\n\nResearch: [primary reference](https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/).\n\nCompatibility retains damp colour and roughness but skips the extra direct-light sheen to avoid bright faceting.\n\nSeepage follows connected runoff channels with variable shelter, darkening narrow damp areas rather than tinting a whole cliff.\n\nWet cliffs now show broad connected drainage stains and smaller vertical tributaries, with a darker, cooler surface response that remains visible at normal viewing distances.",
@@ -8194,7 +8194,7 @@
         },
         {
           "slug": "realism-07-spruce-boughs",
-          "title": "Replace cone-like spruce tiers with ragged boughs",
+          "title": "Spruces with ragged branches",
           "kind": "improved",
           "summary": "Conifers have broken, asymmetric branch silhouettes that read as trees against rock and snow.",
           "body": "A shared low-polygon bough mesh replaces each solid cone tier, preserving the existing tree batching, burn state and placement.\n\nResearch: [primary reference](https://wargaming.com/en/news/creating_levels/).\n\nSpruce sprays have divided tips and irregular branch lengths, producing fuller foliage with broken edges rather than flat triangular tiers.",
@@ -8221,7 +8221,7 @@
         },
         {
           "slug": "realism-08-fractured-stones",
-          "title": "Give alpine stones angular fractured shapes",
+          "title": "Broken, angular boulders",
           "kind": "improved",
           "summary": "Stones at the mountain foot have irregular broken faces instead of flattened round primitives.",
           "body": "A small set of cached seeded faceted meshes replaces decorative pebble spheres. Placement, passability and replicated dressing data stay unchanged.\n\nResearch: [primary reference](https://wargaming.com/en/news/creating_levels/).\n\nNatural stones also use a rough granular material instead of the masonry material with mortar joints.\n\nDecorative stones use the bundled rock photograph with triplanar projection, retaining their shared fractured meshes and avoiding flat grey surfaces.\n\nAlpine dressing combines slabs, angular cobbles and smaller fragments in denser, varied clusters. Fine fragments are batched separately and culled at distance; larger stones remain visible.",
@@ -8254,7 +8254,7 @@
         },
         {
           "slug": "realism-09-meadow-mosaic",
-          "title": "Make meadow colour follow broad soil pockets",
+          "title": "Meadows in patches of dry and lush grass",
           "kind": "improved",
           "summary": "Connected dry grass and richer moss patches replace evenly green valley floors.",
           "body": "Broad moisture and exposure masks reuse existing world-space noise and shelter, with fine photographic detail retained. No extra scatter or draw calls.\n\nResearch: [primary reference](https://wargaming.com/en/news/making_battle_arenas_in_wows/).\n\nMeadow colour follows shelter and aspect more strongly, with quieter dry-grass colour that avoids broad camouflage-like brown blobs.",
@@ -8281,7 +8281,7 @@
         },
         {
           "slug": "realism-10-shore-gravel",
-          "title": "Blend gravel into alpine shorelines",
+          "title": "Gravel shores in the mountains",
           "kind": "improved",
           "summary": "Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.",
           "body": "The existing shoreline and slope masks select photographic gravel and damp roughness. Water depth, wading and boat navigation remain authoritative and unchanged.\n\nResearch: [primary reference](https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/).\n\nGravel collects in broken coves and steeper banks, preserving sandy openings instead of tracing a continuous band around the whole coast.\n\nShorelines now blend neutral gravel, darker washed margins and exposed sand through irregular deposits, with photographic breakup at their edges.",
@@ -8314,7 +8314,7 @@
         },
         {
           "slug": "rock-occlusion",
-          "title": "Give rock crevices more depth",
+          "title": "Deeper shadows in rock crevices",
           "kind": "improved",
           "summary": "Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.",
           "body": "No new texture reads. Occlusion affects ambient lighting, with the existing direct-light contribution retained. This is a material approximation, not new ray tracing.\n\nTechnique reference: [research source](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion).",
@@ -8349,7 +8349,7 @@
         },
         {
           "slug": "rock-warp",
-          "title": "Break up repeating cliff textures",
+          "title": "Cliff faces that don't repeat",
           "kind": "improved",
           "summary": "World-space texture warping breaks up repeated slab patterns without adding material samples.",
           "body": "Three additional scalar noise reads per terrain fragment; material reads stay at eighteen. Warping is fixed in world space and shared by colour and normal coordinates.\n\nTechnique reference: [research source](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).",
@@ -8384,7 +8384,7 @@
         },
         {
           "slug": "snow-deposition",
-          "title": "Break up alpine snowfields",
+          "title": "Natural snowfields",
           "kind": "improved",
           "summary": "Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.",
           "body": "No new texture reads. Fixed prevailing wind is a visual deposition heuristic, not weather simulation. Authoritative terrain and snowline settings are unchanged.\n\nTechnique reference: [research source](https://download.nvidia.com/developer/SDK/Individual_Samples/DEMOS/Direct3D9/src/SnowAccumulation/Docs/SnowAccumulation.pdf).",
@@ -8458,7 +8458,7 @@
         },
         {
           "slug": "town-ground-and-frontages",
-          "title": "Connect houses and streets with gardens, paths and grounded furniture",
+          "title": "Gardens, paths and worn streets in towns",
           "kind": "improved",
           "summary": "Scanned materials, weathered roads and leafy canopies give towns and their surrounding hills more natural detail.",
           "body": "Paving follows the terrain instead of sitting at flat-map height. Street furniture and wire endpoints carry their authoritative elevation into multiplayer and replays. House plots have maintained ground, narrow foundation aprons and routes to actual front or side doors; fences leave pedestrian and driveway gaps and break into short sections. Wild grass and shrubs stay outside maintained plots.\n\nPhotographic CC0 asphalt, paving slabs and grass/soil replace the flat procedural surfaces. Real-world texture scale, normal and roughness maps, per-slab wear and broad dry/green patches keep detail readable near houses and across the town. Urban grass clumps are shorter.\n\nRoad entrances blend through broken gravel edges; repaired asphalt patches and dark stains interrupt the carriageway. Roofs use aged tile and rough concrete scans, while timber fences have photographed grain and section-to-section weathering. Metal fences show dull paint and rust.\n\nBrick, plaster, bark and country-road gravel also use scanned detail. Concrete driveways differ from paving-slab footpaths, with broad staining across sidewalks and roofs.\n\nTrees, hedges and shrubs have open, photographed leaf and needle silhouettes. Patchy distant forests follow hills outside the battlefield using a small prebaked tree atlas: two triangles per tree, with cliffs, high peaks and coasts kept clear. Set View distance / detail to Near for the lighter view.",
@@ -8705,7 +8705,7 @@
         },
         {
           "slug": "battle-hotpaths",
-          "title": "Less work during busy battles",
+          "title": "Smoother busy battles",
           "kind": "improved",
           "summary": "Busy battles spend less time maintaining routes and rebuilding animated combat markers.",
           "body": "Pathfinding spends less time maintaining its cache, and animated combat markers reuse their geometry.\n\n- Long routes no longer scan the entire local navigation cache when replacing an old entry.\n- Combat markers keep the same pulsing, rotating shape with less work per frame.\n\nThese changes reduce specific costs; they do not establish 60 FPS support for 500-unit battles on large maps.",
@@ -8719,7 +8719,7 @@
         },
         {
           "slug": "battle-work-budget",
-          "title": "Less repeated work in large battles",
+          "title": "Large battles waste less effort",
           "kind": "improved",
           "summary": "Large battles avoid repeated scenery and visibility work while keeping the battlefield responsive.",
           "body": "Scenery follows the camera's view, and soldiers avoid repeating sight checks against unchanged walls.\n\n- Scenery loads around what the camera can see, including a margin for roofs and screen edges.\n- Large maps store navigation cells compactly, saving about 1.25 GiB across the two 3 km land grids.\n- Replay recording reuses unchanged scenery and encodes completed chunks in the background to reduce battle stalls.\n- Formation planning reuses nearby cover checks while retaining the same selected positions.\n- Native path search skips intermediate cost nodes while retaining terrain and danger costs.\n- Soldiers reuse confirmed obstruction by an unchanged wall. Opening a door or changing the blocking geometry immediately requires a fresh check; smoke remains live.\n\n- Distant soldiers outside the camera view no longer rebuild render batches.\n- Tactical symbols retain their image between 15 Hz updates while the camera and pointer are still; camera movement and input refresh them immediately.\n\nLarge-map performance is still being measured. These changes do not establish 60 FPS support for 500-unit battles.",
@@ -8854,7 +8854,7 @@
         },
         {
           "slug": "simulation-working-sets",
-          "title": "Large-battle simulation and rendering improvements",
+          "title": "Larger skirmishes run more smoothly",
           "kind": "improved",
           "summary": "Play larger skirmishes with less repeated simulation work and more efficient distant-unit drawing.",
           "body": "Desktop solo battles run simulation separately, share more AI work, and draw distant soldiers more efficiently. Skirmishes offer maps up to 3,072 metres across.\n\n- Static scenery no longer runs an empty building simulation every tick. Fire and combat still affect it.\n- Supply and unit-cap checks search the bases directly, including changes from construction, capture and destruction.\n- Performance diagnostics now distinguish sustained simulation cost from occasional slow ticks.\n- Updating nearby cover no longer rebuilds routes through ground whose movement cost has not changed.\n- Desktop solo battles and missions run their simulation separately from drawing, with pause, resume and reconnect support.\n- Skirmish setup offers 1,024, 2,048 and 3,072 metre square maps. Larger maps need more memory.\n- Squad members share threat assessments and building contacts; individual weapons, visibility and damage still work independently.\n- Distant soldiers share simpler animated poses, while close-up soldiers retain detailed movement.\n- Movement orders spread pathfinding work across ticks, including when buildings are destroyed or routes are blocked.\n- Updates include the native simulation helper as well as the game executable.\n\n- Explosions update nearby terrain textures and cosmetic ground collision instead of rebuilding the entire map.\n- Large maps load without drawing the partly built battlefield; the private simulation waits until loading finishes.\n- Static scenery replication and map placement avoid repeated whole-map searches.\n- Nearby scenery loads first; distant scenery is cached as you explore the map.\n- Cosmetic grass, bushes and stones build around the camera rather than across the whole map during play.\n- Nearby units can reuse checked movement corridors, while keeping their own destinations.\n- Short unobstructed moves respond immediately, including dashes into cover.\n- Squads retry an unvisited house when a rifleman becomes available to clear it.\n- Soldiers checking buildings search house floors directly, skipping unrelated nearby scenery.\n- Emplaced gunners choose targets their gun can reach instead of fixating on enemies outside its firing arc.\n- Soldiers evaluate the same reaction priorities with less decision-processing overhead.\n- Squad callsigns and order labels reuse their drawings while tracking the camera, reducing interface work in large battles.\n- Stationary units avoid redundant model-transform updates, and distant soldier batches avoid rebuilding string keys each frame.\n- Radio notifications reuse unchanged text drawings between their arrival flashes and fade-out.\n- Distant vehicles simplify material surfaces while retaining their moving parts; close-up vehicles keep their detailed materials.\n- Distant soldier rendering visits active pose batches instead of every cached pose each frame.\n- Squad status markers share a short overview refresh, and empty selections avoid scanning every soldier.\n- The minimap keeps distant fighting markers separate on larger maps.\n- Stationary vehicles avoid repeatedly updating unchanged hull, turret and wheel transforms.\n- The battlefield overlay reuses its drawing between status updates while the camera and pointer are still; interaction redraws immediately.\n- Visibility checks skip unrelated projectiles and reuse each soldier's observation point within a scan.\n- Capturing towns updates only changed supply roads instead of repainting the whole map; long diagonal roads check only nearby ground cells.\n- Squads checking for enemy buildings use the owned-building index instead of searching unrelated scenery.\n- The battle clock follows the simulation server, excluding loading time and stopping when the host pauses.\n- Large assault formations check only nearby squadmates when choosing cover, retaining the same positions with fewer comparisons.",
@@ -8935,7 +8935,7 @@
         },
         {
           "slug": "large-interface-layouts",
-          "title": "Keep large interfaces within reach",
+          "title": "Menus stay within reach in small windows",
           "kind": "fixed",
           "summary": "Keep menus, controls and multiplayer rosters reachable in small windows and at large interface scales.",
           "body": "Pause menus, controls, lobby rosters and the server browser stay usable at maximum interface scale and in small windows.\n\n- Pause and controls dialogs scroll when their contents cannot fit, with focused buttons brought into view.\n- Full eight-player lobby rosters scroll without pushing Join, Ready, Start or Leave out of reach.\n- Server-browser filters and direct-connect fields wrap instead of forcing the screen wider than the window.\n- Repeatedly opening a dialog no longer shifts its resting position. Resizing during its opening animation keeps it centered.",
