@@ -37,6 +37,7 @@ var flare_smoke_mat: ShaderMaterial
 var dust_smoke_mat: ShaderMaterial
 var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
+var fuel_flame_mat: ShaderMaterial  # (a burning vehicle's or spilt fuel's: tips burning off into soot)
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
 var fleck_mat: ShaderMaterial  # (burning grass lifted off a grass fire: _grass_flecks)
@@ -352,14 +353,20 @@ func _make_materials() -> void:
 	wave_mat.render_priority = WaterView.SURFACE_PRIORITY - 1
 	flame_mat = _shader_mat(FLAME_SHADER)
 	flame_mat.set_shader_parameter("noise_tex", noise_tex)
+	# (bright enough to bloom at its root, not so bright that a hedge's
+	# flames burn out to white cards)
+	flame_mat.set_shader_parameter("intensity", 1.7)
 	blast_flame_mat = flame_mat.duplicate()
 	blast_flame_mat.set_shader_parameter("intensity", 1.0)
+	fuel_flame_mat = flame_mat.duplicate()
+	fuel_flame_mat.set_shader_parameter("intensity", 1.5)
+	fuel_flame_mat.set_shader_parameter("soot_tips", 1.0)
 	# Burning grass is a thin ragged band of low flame, not tongues standing
 	# up out of a heap: squat, partly see-through, and less fierce.
 	grass_flame_mat = flame_mat.duplicate()
 	grass_flame_mat.set_shader_parameter("stretch", 1.15)
 	grass_flame_mat.set_shader_parameter("opacity", 0.78)
-	grass_flame_mat.set_shader_parameter("intensity", 1.9)
+	grass_flame_mat.set_shader_parameter("intensity", 1.45)
 	apply_lighting()
 
 
@@ -1107,7 +1114,7 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 		pm.gravity = Vector3.UP * 1.5 + WIND * 0.55
 		pm.scale_min *= 0.72
 		pm.scale_max *= 0.80
-	var fl := _sys(clampi(int(12 + area * 3.5), 12, 72), 0.68 if fuel else 1.0, pm, blast_flame_mat if fuel else flame_mat)
+	var fl := _sys(clampi(int(12 + area * 3.5), 12, 72), 0.68 if fuel else 1.0, pm, fuel_flame_mat if fuel else flame_mat)
 	fl.one_shot = false
 	fl.explosiveness = 0.0
 	fl.randomness = 0.5
@@ -1515,11 +1522,11 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		# Spilt fuel burns as a pool, not a front: all over the wet ground at
 		# once, in a few broad sheets of flame that merge and roll up
 		# together, waist to head high, leaning with the wind and feeding the
-		# black smoke (the same flame as the wreck's own: blast_flame_mat).
+		# black smoke (the same flame as the wreck's own: fuel_flame_mat).
 		# Not a ring of separate tongues, which read as birthday candles.
 		h.set_meta(&"pool", true)
 		pm_set(fl, &"emission_ring_inner_radius", 0.0)
-		Mats.set_material(fl, blast_flame_mat)
+		Mats.set_material(fl, fuel_flame_mat)
 		pm_set(fl, &"scale_min", 0.8)
 		pm_set(fl, &"scale_max", 2.1)
 		pm_set(fl, &"initial_velocity_min", 0.3)
