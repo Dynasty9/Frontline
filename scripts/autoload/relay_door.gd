@@ -47,12 +47,24 @@ func open(tunnel_port: int) -> Error:
 	if _line.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return ERR_CANT_CONNECT
 	_line.set_no_delay(true)
-	pub.peer_connected.connect(func(id: int) -> void: _frame(RelayPeer.CONNECT, id))
+	pub.peer_connected.connect(_on_connected)
 	pub.peer_disconnected.connect(func(id: int) -> void: _frame(RelayPeer.GONE, id))
 	_run = true
 	_thread = Thread.new()
 	_thread.start(_loop)
 	return OK
+
+
+## (the door's thread) Someone came in: the battle is told, and they get the
+## long timeout every host gives its players (Net._long_timeout), as laying
+## out a big battlefield can keep their game from answering for minutes. The
+## host's own game is one of them: on the ordinary 30 s it was dropped while
+## it built the battlefield's models, and came back to a battle without it.
+func _on_connected(id: int) -> void:
+	var pp := pub.get_peer(id)
+	if pp != null:
+		pp.set_timeout(64, 300000, 600000)
+	_frame(RelayPeer.CONNECT, id)
 
 
 func is_open() -> bool:
