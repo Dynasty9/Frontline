@@ -44,7 +44,7 @@ static func _split(original: Mesh) -> void:
 		else: welded[key] = i
 	for i in range(0, indices.size(), 3):
 		var a := _root(parents, indices[i])
-		for corner in [1, 2]:
+		for corner: int in [1, 2]:
 			var b := _root(parents, indices[i + corner])
 			parents[b] = a
 	var low := 0

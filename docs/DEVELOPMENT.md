@@ -321,7 +321,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|wrecks|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
                                                       solo: one squad against a stronger position;
                                                       gunnery: a tank and men frozen standing, kneeling and lying
@@ -395,6 +395,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
                                                       of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+--pilot-mark=SECONDS                                  the player marks what he's looking at then, as the mark key does (on foot or in a vehicle)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --drop-climb=SECONDS                                  he climbs the tower at his feet then (Vantage), or comes down the one he is up
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
@@ -460,6 +461,7 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
 --scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
 --scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
+--scenario=bridge_seize                               engineers rush a bridge the enemy has rigged and cut the charges away
 --scenario=stone_ford                                 a humvee wades a ford, engineers pave it with stone, and it drives back over far quicker
 --scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
 --scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
@@ -777,7 +779,8 @@ and the client when its world was laid out, built and covered (`JOIN loaded ...`
 
 The host's lobby takes `--battle-name=NAME`, `--coop` (everyone on `--team`'s side), `--max-players=N` and
 `--password=PW`; a joiner gives `--password=PW`, and `--ready` / `--say=TEXT` press Ready and chat once it's in the
-lobby. With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
+lobby. With `--players=N`, `--press-start` has the host press Start as the lobby's button does: anyone not ready gets
+the 25-second countdown (`tests/lobby-ready.test.mjs` checks it over ENet with a host and two players). With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
 a busy machine a host can take ten seconds or more to start listening: start the clients once its port is bound
 (`netstat -ano -p UDP`), or ENet gives up connecting first. `FL_DEBUG_NET=1` prints each side of the lobby handshake
 (connecting, registering, a password asked for, turned away, the battle starting).

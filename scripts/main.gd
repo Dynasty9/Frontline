@@ -322,7 +322,7 @@ func _ready() -> void:
 		get_tree().root.content_scale_factor = 1.0
 		await get_tree().process_frame
 		if OS.has_feature("web"):
-			_model_callback = JavaScriptBridge.create_callback(func(values: Array):
+			_model_callback = JavaScriptBridge.create_callback(func(values: Array) -> void:
 				if values.is_empty() or not values[0] is String:
 					return
 				if values[0] == "select" and values.size() > 1 and values[1] is String:
@@ -341,7 +341,7 @@ func _ready() -> void:
 			JavaScriptBridge.eval("window.addEventListener('message', function(e) { if (e.origin === location.origin && e.source === parent && e.data && e.data.type === 'frontline-model') window.frontlineModelControl(e.data.action, e.data.key); });")
 			JavaScriptBridge.eval("const motion = matchMedia('(prefers-reduced-motion: reduce)'); const syncMotion = () => window.frontlineModelControl(motion.matches ? 'reduce-motion' : 'allow-motion'); motion.addEventListener('change', syncMotion); syncMotion();")
 			JavaScriptBridge.eval("parent.postMessage({type: 'frontline-model-loaded'}, location.origin)")
-			field_manual.demo_finished.connect(func(): JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ended'}, location.origin)"))
+			field_manual.demo_finished.connect(func() -> void: JavaScriptBridge.eval("parent.postMessage({type: 'frontline-demo-ended'}, location.origin)"))
 		else:
 			field_manual.open("entry", String(args["web-manual"]))
 		set_process(false)
@@ -740,14 +740,20 @@ func _lobby_test_actions() -> void:
 	if args.has("say"):
 		Net.send_lobby_chat(String(args.say))
 	if args.has("ready"):
-		Net.set_ready.rpc_id(1, true)
+		Net.press_ready(true)
 
 
 func _maybe_autostart() -> void:
-	if not Net.in_game and Net.players.size() >= int(args.get("players", 2)):
+	if not Net.in_game and Net.players.size() >= int(args.get("players", 2)) and not has_meta("pressed_start"):
+		if args.has("press-start"):
+			set_meta("pressed_start", true)  # (once: pressed again, Start doesn't wait)
 		await get_tree().create_timer(1.0).timeout
 		if not Net.in_game:
-			Net.start_game()
+			# --press-start: as the lobby's Start does (a countdown for anyone not ready)
+			if args.has("press-start"):
+				Net.request_start()
+			else:
+				Net.start_game()
 
 
 func _curtain(mode: String) -> Curtain:
@@ -852,7 +858,7 @@ func _on_game_start(s: Dictionary) -> void:
 		world.settings = s
 		add_child(world)
 	if cur:
-		world.build_stage.connect(func(text: String, frac: float):
+		world.build_stage.connect(func(text: String, frac: float) -> void:
 			if is_instance_valid(cur):
 				cur.set_stage(text, frac))
 	if OS.has_feature("web"):
@@ -872,7 +878,7 @@ func _on_game_start(s: Dictionary) -> void:
 	world.game_ended.connect(_on_game_ended)
 	# a headless client says which after-action report it was sent (multiplayer tests)
 	if not world.srv and DisplayServer.get_name() == "headless":
-		world.report_updated.connect(func():
+		world.report_updated.connect(func() -> void:
 			var r: Dictionary = world.report
 			var sd: Array = r.get("sides", [{}, {}])
 			print("CLIENT report t=%.0f full=%s commanders=%d units=%d samples=%d enemy_known=%s" % [float(r.get("t", 0.0)), str(r.get("full", false)),
@@ -1874,6 +1880,15 @@ func _process(_dt: float) -> void:
 			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.cview.test_hold = hands
 		world.pilot.cview.card = args.has("pilot-card")
+	# --pilot-mark=S: at that time the player marks what he's looking at, as
+	# the mark key does (on foot or at a vehicle's controls)
+	if args.has("pilot-mark") and world.pilot and not world.has_meta("pilot_marked") and world.time > float(args["pilot-mark"]):
+		if world.pilot.cview != null and world.pilot.cview.s != null:
+			world.set_meta("pilot_marked", true)
+			world.pilot.cview.mark()
+		elif world.pilot.view != null and world.pilot.view.v != null:
+			world.set_meta("pilot_marked", true)
+			world.pilot.view.mark()
 	# --drop-board=S: at that time he climbs into the vehicle beside him, as
 	# the key does; --drop-leave=S: the player hands back what he has then (the
 	# vehicle, or with none his commander, for the map)
@@ -1885,7 +1900,7 @@ func _process(_dt: float) -> void:
 	# --drop-climb=S: at that time he climbs the tower at his feet (or comes
 	# down the one he's up), as the key does
 	if args.has("drop-climb") and world.has_meta("drop_set") and not world.has_meta("drop_climbed") and world.time > float(args["drop-climb"]) and world.pilot.cview.s != null:
-		var tower = world.pilot.cview.climbable()
+		var tower: Node3D = world.pilot.cview.climbable()
 		if tower != null:
 			world.set_meta("drop_climbed", true)
 			world.send_cmd({"t": "climb", "target": 0 if world.pilot.cview.up_on(tower) else tower.eid})
@@ -2031,7 +2046,7 @@ func _process(_dt: float) -> void:
 					world.photo.set_value("focus", from.distance_to(at))
 				elif pv.size() == 2:
 					world.photo.set_value(pv[0], pv[1])
-			world.photo.captured.connect(func(path: String, where: String):
+			world.photo.captured.connect(func(path: String, where: String) -> void:
 				print("PHOTO saved %s %s (%s)" % [path, str(world.photo.last_size), where])
 				set_meta("photo_saved", true))
 			print("PHOTO open t=%.2f held=%s pos:%.1f:%.1f:%.1f,yaw:%.1f,pitch:%.1f" % [world.time, world.photo.held, world.photo.pos.x, world.photo.pos.y,
@@ -2086,8 +2101,8 @@ func _process(_dt: float) -> void:
 		for v in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
-	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked and
-	# one put down, a second in (for a picture of the editor)
+	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked, one
+	# put down and the cursor moved on, a second in (for a picture of the editor)
 	if args.has("god") and world.get("god") != null and world.time > 1.0 and not world.client_loading() and not _god_opened:
 		_god_opened = true
 		var g: Node = world.god
@@ -2096,9 +2111,17 @@ func _process(_dt: float) -> void:
 			g.set_team(1 if g.catalog(1, pick[0]).has(pick[1]) else 0)
 			g.set_cat(pick[0])
 			g.pick(pick[1])
-			# (and one put down left of the centre, as a click there would)
+			# (and one put down left of the centre, as a click there would; a
+			# wall or a trench dragged out from there instead)
 			g.turn(PI * 0.25)
-			g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
+			if g.lays_lines():
+				# (once the camera has settled, so the line starts on the screen)
+				get_tree().create_timer(3.0).timeout.connect(func() -> void: g.begin_line(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55)))
+			else:
+				g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
+			# (and the cursor right of the centre: the next one's ghost and card there)
+			Input.warp_mouse(get_viewport().get_visible_rect().size * Vector2(0.5, 0.5))
+			g.test_mouse = get_viewport().get_visible_rect().size * Vector2(0.5, 0.5)
 	# --select-near=X,Z;X,Z...: the player's squad or vehicle nearest each spot
 	# (one of each kind within 6 m of it), once, a second in
 	if args.has("select-near") and world.input and world.time > 1.0 and not _selected_near:

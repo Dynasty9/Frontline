@@ -118,11 +118,11 @@ func _run() -> void:
 	var direct_join := _button_named(browser, "JOIN")
 	_check("direct-connect Join control exists", direct_join != null)
 	var joined: Array = []
-	browser.join_requested.connect(func(entry: Dictionary): joined.append(entry.key))
+	browser.join_requested.connect(func(entry: Dictionary) -> void: joined.append(entry.key))
 	browser._join_btn.pressed.emit()
 	_check("browser Join requests the selected battle", joined == ["layout"])
 	var direct: Array = []
-	browser.direct_requested.connect(func(address: String, port: int, password: String): direct.append([address, port, password]))
+	browser.direct_requested.connect(func(address: String, port: int, password: String) -> void: direct.append([address, port, password]))
 	browser._addr.text = "127.0.0.1"
 	if direct_join:
 		direct_join.pressed.emit()
@@ -134,14 +134,14 @@ func _run() -> void:
 	lobby.visible = true
 	Settings.v.ui_scale = 4.0
 	Settings.ui_menu = true
-	for pixels in [Vector2(1920, 1080), Vector2(1280, 720), Vector2(800, 600), Vector2(640, 360)]:
+	for pixels: Vector2 in [Vector2(1920, 1080), Vector2(1280, 720), Vector2(800, 600), Vector2(640, 360)]:
 		var factor := Settings.ui_factor_for(pixels)
 		var logical: Vector2 = pixels / factor
 		_check("4x menu scale respects window %s" % pixels, logical.x >= Settings.UI_MIN_MENU.x - 1.0 and logical.y >= Settings.UI_MIN_MENU.y - 1.0)
 		stage.size = logical
 		menu.size = logical
 		menu.resized.emit()  # a detached Control has no viewport to send this
-		for mode in ["coop", "versus"]:
+		for mode: String in ["coop", "versus"]:
 			_players(mode)
 			lobby.refresh()
 			await _settle()
@@ -185,7 +185,7 @@ func _run() -> void:
 	Settings.ui_menu = false
 	hud.menu_panel.show()
 	hud.help_panel.show()
-	for pixels in [Vector2(1920, 1080), Vector2(800, 600), Vector2(640, 360)]:
+	for pixels: Vector2 in [Vector2(1920, 1080), Vector2(800, 600), Vector2(640, 360)]:
 		stage.size = pixels / Settings.ui_factor_for(pixels)
 		await _settle()
 		_check("4x pause fits %s" % pixels, _inside(hud.menu_panel, stage.get_global_rect()))
@@ -368,7 +368,7 @@ func _check_battle_panels() -> void:
 	view.open_help()
 	_check("controls reference builds on first use", view.help_panel.visible and view.help_panel.get_child_count() == 1)
 	var labels := view.help_panel.find_children("*", "Label", true, false)
-	_check("first controls reference includes the rebound key", labels.any(func(label: Label): return label.text == "F12"))
+	_check("first controls reference includes the rebound key", labels.any(func(label: Label) -> bool: return label.text == "F12"))
 	Keys.set_bind("manual", 0, saved_key)
 	view.toggle_menu()
 	var settings := view.open_settings()

@@ -320,7 +320,7 @@ func _world_ok() -> bool:
 func _order(w: World, req: Dictionary) -> Dictionary:
 	var d: Dictionary = _decode(req)
 	var peer := int(d.get("peer", -1 - int(d.get("team", 0))))
-	for k in ["cmd", "id", "peer", "team"]:
+	for k: String in ["cmd", "id", "peer", "team"]:
 		d.erase(k)
 	# what the order reaches: enemy, neutral or unknown squads and vehicles are ignored
 	var sqs: int = w._command_squads(peer, d.get("squads", [])).size()

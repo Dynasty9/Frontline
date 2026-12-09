@@ -421,7 +421,7 @@ static func _top(d: Dictionary, scale: float) -> Array:
 	var out := []
 	for k in d:
 		out.append([k, float(d[k]) * scale])
-	out.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
+	out.sort_custom(func(a, b) -> bool: return float(a[1]) > float(b[1]))
 	return out.slice(0, 3)
 
 
@@ -478,7 +478,7 @@ func recent(secs: float) -> Dictionary:
 		list.append(ms)
 		n += 1
 	var nf := float(maxi(1, n))
-	for k in ["sim", "view", "rcpu", "gpu", "ticks"]:
+	for k: String in ["sim", "view", "rcpu", "gpu", "ticks"]:
 		r[k] = float(r[k]) / nf
 	r.frames = n
 	r.ms = tot / nf

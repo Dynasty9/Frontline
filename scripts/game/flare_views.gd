@@ -240,7 +240,7 @@ static func canopy() -> ArrayMesh:
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ring in 8:
 		for segment in 48:
-			for corner in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 				var theta := float(ring + corner.x) / 8.0 * PI * 0.5
 				var phi := float(segment + corner.y) / 48.0 * TAU
 				var seam := pow(absf(sin(phi * 6.0)), 2.0)

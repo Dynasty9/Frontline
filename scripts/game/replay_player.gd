@@ -81,17 +81,17 @@ func _ready() -> void:
 	simulated.custom_minimum_size.y = 3
 	simulated.visible = false
 	box.add_child(simulated)
-	slider.drag_started.connect(func(): seeking = true)
-	slider.drag_ended.connect(func(changed: bool):
+	slider.drag_started.connect(func() -> void: seeking = true)
+	slider.drag_ended.connect(func(changed: bool) -> void:
 		seeking = false
 		if changed: seek(slider.value))
-	slider.value_changed.connect(func(value: float):
+	slider.value_changed.connect(func(value: float) -> void:
 		if not seeking and not busy: seek(value))
 	var row := HFlowContainer.new()
 	box.add_child(row)
 	playing = Button.new()
 	playing.text = "PAUSE"
-	playing.pressed.connect(func():
+	playing.pressed.connect(func() -> void:
 		speed = 1.0 if speed == 0 else 0.0
 		if speed == 0:
 			follow_live = false
@@ -101,19 +101,19 @@ func _ready() -> void:
 	for value: float in SPEEDS:
 		rate.add_item("%s×" % value)
 	rate.select(2)
-	rate.item_selected.connect(func(i: int):
+	rate.item_selected.connect(func(i: int) -> void:
 		speed = SPEEDS[i]
 		follow_live = false
 		playing.text = "PAUSE")
 	row.add_child(rate)
 	var live := Button.new()
 	live.text = "LATEST"
-	live.pressed.connect(func(): seek(maxf(0.0, float(manifest.get("duration", 0)) - 1.0)))
-	live.pressed.connect(func(): follow_live = true)
+	live.pressed.connect(func() -> void: seek(maxf(0.0, float(manifest.get("duration", 0)) - 1.0)))
+	live.pressed.connect(func() -> void: follow_live = true)
 	row.add_child(live)
 	var follow := Button.new()
 	follow.text = "DIRECTOR"
-	follow.pressed.connect(func():
+	follow.pressed.connect(func() -> void:
 		if is_instance_valid(main.world) and main.world.director:
 			main.world.cam.user_moved = false
 			main.world.director.active = true
@@ -121,14 +121,14 @@ func _ready() -> void:
 	row.add_child(follow)
 	var viewpoint := Button.new()
 	viewpoint.text = "VIEW: BOTH"
-	viewpoint.pressed.connect(func():
+	viewpoint.pressed.connect(func() -> void:
 		if is_instance_valid(main.world) and main.world.director:
 			main.world.director.cycle_view()
 			viewpoint.text = "VIEW: " + (["COALITION", "REBELS"][main.world.view_team] if main.world.view_team >= 0 else "BOTH"))
 	row.add_child(viewpoint)
 	var exit_button := Button.new()
 	exit_button.text = "CLOSE REPLAY"
-	exit_button.pressed.connect(func():
+	exit_button.pressed.connect(func() -> void:
 		main.return_to_menu("")
 		queue_free())
 	row.add_child(exit_button)
@@ -627,7 +627,7 @@ func _valid_map(value: Dictionary) -> bool:
 		return false
 	if not water.coast.is_empty() and (not water.coast.get("x") is float or not water.coast.get("s") is float):
 		return false
-	for key in ["rivers", "ponds", "fords", "bridges"]:
+	for key: String in ["rivers", "ponds", "fords", "bridges"]:
 		if not water.get(key) is Array or water[key].size() > 10000:
 			return false
 	for river in water.rivers:

@@ -68,7 +68,7 @@ static func build(st, model: Node3D, rng: RandomNumberGenerator, bags: Array) ->
 
 # --- helpers ---------------------------------------------------------------------------
 
-static func _mk(root: Node3D, mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col = null, shadow := true) -> MeshInstance3D:
+static func _mk(root: Node3D, mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.position = p
@@ -80,14 +80,14 @@ static func _mk(root: Node3D, mesh: Mesh, kind: String, p: Vector3, rot := Vecto
 	return mi
 
 
-static func _xf(root: Node3D, mesh: Mesh, kind: String, xf: Transform3D, col = null, shadow := true) -> MeshInstance3D:
+static func _xf(root: Node3D, mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow := true) -> MeshInstance3D:
 	var mi := _mk(root, mesh, kind, Vector3.ZERO, Vector3.ZERO, col, shadow)
 	mi.transform = xf
 	return mi
 
 
 ## A rod (a pole, a picket, a leg, a rope) from a to b.
-static func _rod(root: Node3D, a: Vector3, b: Vector3, r: float, kind: String, col = null, segs := 6, shadow := true) -> MeshInstance3D:
+static func _rod(root: Node3D, a: Vector3, b: Vector3, r: float, kind: String, col: Variant = null, segs := 6, shadow := true) -> MeshInstance3D:
 	var y := b - a
 	var ln := y.length()
 	y /= ln
@@ -97,7 +97,7 @@ static func _rod(root: Node3D, a: Vector3, b: Vector3, r: float, kind: String, c
 
 
 ## A box along `ax` (its length), turned so its local x lies along `side`.
-static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vector3, kind: String, col = null) -> MeshInstance3D:
+static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vector3, kind: String, col: Variant = null) -> MeshInstance3D:
 	var up := ax.cross(side).normalized()
 	return _xf(root, Res.box(s), kind, Transform3D(Basis(side, up, ax), c), col)
 
@@ -184,7 +184,7 @@ static func trench_backed(st, local_point: Vector3, half_span := 0.0) -> bool:
 static func trench_shoring(st, parent: Node3D, rng: RandomNumberGenerator) -> void:
 	var count := maxi(1, floori(st.size.x / 1.8))
 	var basis := Basis(Vector3.UP, st.yaw)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		for i in count:
 			var x: float = -st.size.x * 0.5 + 0.7 + i * 1.8
 			if TrenchNet.has_recess(st) and side == -st._enemy_side() and absf(x) < 0.85:
@@ -240,7 +240,7 @@ static func roof_soil(variant: int) -> ArrayMesh:
 		for x in 20:
 			var points := []
 			var directions := []
-			for offset in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+			for offset: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
 				var p: Vector2 = (Vector2(x, z) + offset) * Vector2(0.30, 0.315) - Vector2(3.0, 3.15)
 				points.append(Vector3(p.x, roof_soil_height(p, variant), p.y))
 				var dx := (roof_soil_height(p + Vector2(0.04, 0), variant) - roof_soil_height(p - Vector2(0.04, 0), variant)) / 0.08
@@ -331,7 +331,7 @@ static func tower(model: Node3D, rng: RandomNumberGenerator, bags: Array) -> voi
 		_rod(model, c0, c1, 0.045, "wood", wc, 6)
 		_rod(model, b * Vector3(-l, 2.1, l + 0.06), b * Vector3(l, 2.1, l + 0.06), 0.05, "wood", wc.darkened(0.08), 6)
 	# the ladder up the back
-	for sx in [-0.24, 0.24]:
+	for sx: float in [-0.24, 0.24]:
 		_rod(model, Vector3(sx, 0.0, 1.95), Vector3(sx, 4.2, 1.42), 0.035, "wood", wc, 5)
 		_rod(model, Vector3(sx, 4.2, 1.42), Vector3(sx, 5.25, 1.42), 0.035, "wood", wc, 5)
 	for i in 13:
@@ -339,8 +339,8 @@ static func tower(model: Node3D, rng: RandomNumberGenerator, bags: Array) -> voi
 		var p := Vector3(0, t * 4.2, lerpf(1.95, 1.42, t))
 		_rod(model, p + Vector3(-0.24, 0, 0), p + Vector3(0.24, 0, 0), 0.02, "wood", wc.lightened(0.05), 4, false)
 	# the roof: corrugated tin on four posts, falling to the back
-	for x in [-1.3, 1.3]:
-		for z in [-1.3, 1.3]:
+	for x: float in [-1.3, 1.3]:
+		for z: float in [-1.3, 1.3]:
 			_rod(model, Vector3(x, 5.0, z), Vector3(x, 6.72 - z * 0.09, z), 0.05, "wood", wc, 5)
 	BuildingRoofs.mono(BuildingKit.nodes(model).at_point(Vector3(0, 6.76, 0)), 3.7, 3.75, 0.09, "roof_sheet", Color(0.46, 0.45, 0.42), Color(0.46, 0.34, 0.21), 3)
 	bags.append({"p": Vector3(0, 5.27, -1.45), "s": Vector3(3.0, 0.19, 0.38), "r": 0.0})
@@ -393,7 +393,7 @@ static func _concertina(L: float, v: int) -> ArrayMesh:
 		_wire_tube(vv, nn, pts, 0.0068)
 		_barbs(vv, nn, pts, 0.045, 0.022, rng)
 	# the strained strands along the picket rows
-	for sz in [-0.62, 0.62]:
+	for sz: float in [-0.62, 0.62]:
 		var pts2 := PackedVector3Array()
 		for i in 33:
 			var t := float(i) / 32.0
@@ -486,8 +486,8 @@ static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 			_xf(model, Res.box(Vector3(0.09, 0.09, 0.03)), kind, Transform3D(Basis(a, nrm.cross(a), nrm), pc), col.darkened(0.2))
 			continue
 		_xf(model, Res.box(Vector3(0.26, 0.26, 0.012)), kind, Transform3D(Basis(a, nrm.cross(a), nrm), pc), col)
-		for bx in [-0.08, 0.08]:
-			for by in [-0.08, 0.08]:
+		for bx: float in [-0.08, 0.08]:
+			for by: float in [-0.08, 0.08]:
 				var bp: Vector3 = pc + a * bx + nrm.cross(a) * by - nrm * 0.012
 				_xf(model, Res.cyl(0.017, 0.017, 0.025, 6), kind, Transform3D(Basis(a, nrm, a.cross(nrm)), bp), col.darkened(0.25))
 
@@ -560,7 +560,7 @@ static func _sign_mesh() -> ArrayMesh:
 	var s := 0.14
 	var t := 0.006
 	var pts := [Vector3(-s, s * 0.6, 0), Vector3(s, s * 0.6, 0), Vector3(0, -s * 1.1, 0)]
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var nz := Vector3(0, 0, side)
 		_tri(v, n, pts[0] + nz * t, pts[1] + nz * t, pts[2] + nz * t, nz, nz, nz)
 	for i in 3:
@@ -597,7 +597,7 @@ static func _twalls(model: Node3D, L: float, rng: RandomNumberGenerator) -> void
 		_mk(holder, Res.box(Vector3(ww, 2.32, 0.26)), "precast", Vector3(0, 1.45, 0), Vector3.ZERO, tone)
 		# the top of the stem, a shade narrower: the slab tapers as it rises
 		_mk(holder, Res.box(Vector3(ww, 0.05, 0.22)), "precast", Vector3(0, 2.625, 0), Vector3.ZERO, tone.darkened(0.04))
-		for sd in [-1.0, 1.0]:
+		for sd: float in [-1.0, 1.0]:
 			_mk(holder, _haunch(ww), "precast", Vector3(0, 0.3, sd * 0.13), Vector3(0, -sd * PI * 0.5, 0), tone)
 		for lx in [-ww * 0.28, ww * 0.28]:
 			_mk(holder, Res.torus(0.022, 0.06), "steel", Vector3(lx, 2.64, 0), Vector3(PI * 0.5, 0, 0), RUST, false)
@@ -888,7 +888,7 @@ static func _bar_pallets(model: Node3D, x: float, room: float, rng: RandomNumber
 ## handles, zinc cases, an open crate of RPG rounds, a blue plastic sheet. Low
 ## sandbags in front and a red flag on a stake (an ammunition point).
 static func _ammo_cache(model: Node3D, rebel: bool, rng: RandomNumberGenerator, bags: Array) -> void:
-	for px in [-0.68, 0.68]:
+	for px: float in [-0.68, 0.68]:
 		_pallet(model, Vector3(px, 0, 0.15), rng)
 	if rebel:
 		var crate := Color(0.3, 0.36, 0.22)
@@ -913,9 +913,9 @@ static func _ammo_cache(model: Node3D, rebel: bool, rng: RandomNumberGenerator, 
 				for iy in 4:
 					var cp := Vector3(-0.68 + (ix - 1) * 0.33, 0.13 + 0.095 + iy * 0.19, 0.15 + (iz - 2) * 0.165)
 					_mk(model, Res.box(Vector3(0.3, 0.18, 0.15)), "paint", cp, Vector3.ZERO, OD.darkened(rng.randf_range(0.0, 0.14)))
-		for sx in [-0.3, 0.3]:
+		for sx: float in [-0.3, 0.3]:
 			_mk(model, Res.box(Vector3(0.035, 0.012, 0.86)), "canvas", Vector3(-0.68 + sx, 0.9, 0.15), Vector3.ZERO, Color(0.66, 0.6, 0.42), false)
-			for sz in [-0.43, 0.43]:
+			for sz: float in [-0.43, 0.43]:
 				_mk(model, Res.box(Vector3(0.035, 0.77, 0.012)), "canvas", Vector3(-0.68 + sx, 0.51, 0.15 + sz), Vector3.ZERO, Color(0.66, 0.6, 0.42), false)
 		# long crates: rockets and mortar bombs, stencilled
 		for i in 3:
@@ -954,13 +954,13 @@ static func _tarp(model: Node3D, p: Vector3, col: Color) -> void:
 	var ridge := 1.62
 	var eave := 1.0
 	var half := 0.78
-	for sx in [-0.72, 0.72]:
+	for sx: float in [-0.72, 0.72]:
 		_rod(model, p + Vector3(sx, -0.1, 0), p + Vector3(sx, ridge + 0.1, 0), 0.022, "wood", null, 5)
-		for sz in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			BuildingWire.guy(BuildingKit.nodes(model), p + Vector3(sx, eave, sz * half), p + Vector3(sx * 1.2, 0.0, sz * (half + 0.55)), true, "peg")
 	var ang := atan2(ridge - eave, half)
 	var ln := Vector2(half, ridge - eave).length() + 0.04
-	for sz in [-1.0, 1.0]:
+	for sz: float in [-1.0, 1.0]:
 		_mk(model, Res.box(Vector3(1.5, 0.02, ln)), "canvas", p + Vector3(0, (ridge + eave) * 0.5, sz * half * 0.5), Vector3(sz * ang, 0, 0), col.darkened(0.06 if sz > 0.0 else 0.0))
 
 
@@ -981,8 +981,8 @@ static func _camo_net(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 	_rod(model, Vector3(0, 0, 0), Vector3(0, 2.55, 0), 0.03, pk, pc, 6)
 	# a spreader at the top so the pole doesn't punch through
 	_mk(model, Res.cyl(0.16, 0.16, 0.02, 8), "metal_dark", Vector3(0, 2.56, 0), Vector3.ZERO, null, false)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var base := Vector3(sx * 2.5, 0, sz * 2.5)
 			_rod(model, base, base + Vector3(0, 1.78, 0), 0.025, pk, pc, 5)
 			# guyed out to a peg
@@ -1149,7 +1149,7 @@ static func _at_weapon(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -
 		_mk(g, Res.box(Vector3(0.04, 0.12, 0.05)), "gunmetal_w", Vector3(0.03, 0.03, 0.3), Vector3(0.3, 0, 0))
 		# the tripod (its little wheels folded up)
 		_rod(g, Vector3(0, 0.05, 0.1), Vector3(0, -0.82, -0.75), 0.022, "paint", tc.darkened(0.1))
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			_rod(g, Vector3(sx * 0.03, 0.05, 0.12), Vector3(sx * 0.5, -0.82, 0.55), 0.022, "paint", tc.darkened(0.1))
 			_mk(g, Res.cyl(0.08, 0.08, 0.04, 10), "rubber", Vector3(sx * 0.33, -0.48, 0.38), Vector3(0, 0, PI * 0.5), null, false)
 		# PG-9 rounds in their crate
@@ -1164,14 +1164,14 @@ static func _at_weapon(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -
 	model.add_child(lg)
 	var tube := Color(0.3, 0.32, 0.23)
 	_mk(lg, Res.cyl(0.07, 0.07, 1.2, 12), "paint", Vector3(0, 0.0, 0), Vector3(PI * 0.5, 0, 0), tube)
-	for z in [-0.58, 0.58]:
+	for z: float in [-0.58, 0.58]:
 		_mk(lg, Res.cyl(0.088, 0.088, 0.09, 12), "rubber", Vector3(0, 0, z), Vector3(PI * 0.5, 0, 0), null)
 	_mk(lg, Res.box(Vector3(0.02, 0.06, 0.32)), "paint", Vector3(0, -0.075, 0.1), Vector3.ZERO, tube.darkened(0.2))
 	# the CLU: a box of electronics with its sight and handles, clamped on the left
 	_mk(lg, Res.box(Vector3(0.26, 0.24, 0.3)), "paint", Vector3(-0.16, 0.05, 0.2), Vector3.ZERO, Color(0.36, 0.36, 0.3))
 	_mk(lg, Res.cyl(0.05, 0.05, 0.12, 10), "gunmetal_w", Vector3(-0.16, 0.08, 0.4), Vector3(PI * 0.5, 0, 0))
 	_mk(lg, Res.box(Vector3(0.18, 0.1, 0.05)), "gunmetal_w", Vector3(-0.16, 0.2, 0.04))
-	for sx in [-0.28, -0.04]:
+	for sx: float in [-0.28, -0.04]:
 		_mk(lg, Res.box(Vector3(0.03, 0.12, 0.04)), "gunmetal_w", Vector3(sx, -0.02, 0.28), Vector3(0.3, 0, 0))
 	# spare rounds in their tubes, laid on the floor behind the parapet
 	for i in 2:

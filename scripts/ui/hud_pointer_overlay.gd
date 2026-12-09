@@ -60,7 +60,7 @@ func _draw() -> void:
 
 
 ## Rigging or blowing a bridge: what a click will do to the bridge under the cursor.
-func _bridge_hint(inp, mp: Vector2) -> void:
+func _bridge_hint(inp: PlayerInput, mp: Vector2) -> void:
 	var lt := hud.world.local_team
 	var br: Structure = inp.bridge_at(hud.world.cam.ground_point(mp))
 	var rigged := br != null and br.armed_for(lt)

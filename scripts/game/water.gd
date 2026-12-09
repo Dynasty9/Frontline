@@ -407,7 +407,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		r.k_shallow = TerrainMap.SHALLOW
 		r.k_road = TerrainMap.ROAD
 		bands.append(r)
-	var task := WorkerThreadPool.add_group_task(func(b: int): (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
+	var task := WorkerThreadPool.add_group_task(func(b: int) -> void: (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var changed := PackedInt32Array()
 	for r: Raster in bands:
@@ -700,7 +700,7 @@ func cell_too_deep(p: Vector3) -> bool:
 		return true
 	if not wet_at(p):
 		return false
-	for offset in [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]:
+	for offset: Vector3 in [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]:
 		if too_deep(p + offset):
 			return true
 	return false

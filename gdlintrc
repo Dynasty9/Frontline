@@ -1,0 +1,17 @@
+# gdlint (gdtoolkit) for the game's scripts, run by .github/scripts/lint_gdscript.py
+# in lint.yml. Defaults, less the rules about size and layout: the codebase has
+# long lines, big classes and many returns by design, and its own order of
+# declarations. What's left catches unused arguments, comparisons with
+# itself, a preload repeated, a pass that does nothing, mixed indents,
+# trailing whitespace and names out of the GDScript style.
+disable:
+- max-line-length
+- max-file-lines
+- max-public-methods
+- max-returns
+- function-arguments-number
+- class-definitions-order
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  node_modules: null
