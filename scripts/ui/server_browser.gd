@@ -85,7 +85,7 @@ func _ready() -> void:
 		_render())
 	fr.add_child(search)
 	var names: Array = []
-	for m in MODE_FILTERS:
+	for m: Array in MODE_FILTERS:
 		names.append(String(m[1]))
 	var mo := UiSeg.make(names, 0)
 	mo.changed.connect(func(i: int) -> void:
@@ -125,7 +125,7 @@ func _ready() -> void:
 	hm.add_theme_constant_override("margin_right", 12)
 	hm.add_child(_head_box)
 	tcol.add_child(hm)
-	for c in COLS:
+	for c: Array in COLS:
 		# a column's header: faint capitals; the one it's sorted by in the accent
 		var hb := Button.new()
 		hb.flat = true
@@ -202,7 +202,7 @@ func _ready() -> void:
 	_addr = LineEdit.new()
 	_addr.placeholder_text = "Host address (IP)"
 	_addr.custom_minimum_size = Vector2(220, 30)
-	_addr.text_submitted.connect(func(_t) -> void: _direct())
+	_addr.text_submitted.connect(func(_t: String) -> void: _direct())
 	bot.add_child(_addr)
 	var colon := UiKit.mono_label(":", 13, UiKit.FAINT)
 	colon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -212,13 +212,13 @@ func _ready() -> void:
 	_port.max_length = 5
 	_port.custom_minimum_size = Vector2(64, 30)
 	_port.tooltip_text = "The host's UDP port (7777 unless they changed it)"
-	_port.text_submitted.connect(func(_t) -> void: _direct())
+	_port.text_submitted.connect(func(_t: String) -> void: _direct())
 	bot.add_child(_port)
 	_pw = LineEdit.new()
 	_pw.placeholder_text = "Password, if any"
 	_pw.secret = true
 	_pw.custom_minimum_size = Vector2(170, 30)
-	_pw.text_submitted.connect(func(_t) -> void: _direct())
+	_pw.text_submitted.connect(func(_t: String) -> void: _direct())
 	bot.add_child(_pw)
 	var go := UiKit.button("Join", "secondary", 80, 30)
 	go.pressed.connect(_direct)
@@ -277,7 +277,7 @@ func _toggles(items: Array) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", -1)
 	var looks := UiSeg.boxes()
-	for it in items:
+	for it: Array in items:
 		var b := UiSeg.button(String(it[0]), looks)
 		var set_it: Callable = it[1]
 		b.toggled.connect(func(o: bool) -> void:
@@ -371,7 +371,7 @@ func refresh() -> void:
 func _merge() -> void:
 	var out: Array = []
 	var by_id := {}
-	for l in _online:
+	for l: Variant in _online:
 		if not (l is Dictionary):
 			continue
 		var e: Dictionary = (l as Dictionary).duplicate()
@@ -379,7 +379,7 @@ func _merge() -> void:
 		e["lan"] = false
 		out.append(e)
 		by_id[String(e.get("id", ""))] = e
-	for k in Online.lan_games:
+	for k: Variant in Online.lan_games:
 		var g: Dictionary = Online.lan_games[k]
 		var id := String(g.get("id", ""))
 		if id != "" and by_id.has(id):
@@ -444,7 +444,7 @@ static func link_of(e: Dictionary) -> Array:
 
 
 func _find(key: String) -> Dictionary:
-	for e in _entries:
+	for e: Dictionary in _entries:
 		if String(e.key) == key:
 			return e
 	return {}
@@ -513,7 +513,7 @@ func _sort_by(key: String) -> void:
 
 
 func _heads_text() -> void:
-	for c in COLS:
+	for c: Array in COLS:
 		var b: Button = _heads[c[0]]
 		b.text = String(c[1]).to_upper() + (("  ▼" if _sort_desc else "  ▲") if _sort == String(c[0]) else "")
 		b.add_theme_color_override("font_color", UiKit.ACCENT if _sort == String(c[0]) else UiKit.FAINT)
@@ -526,17 +526,17 @@ func _render() -> void:
 		c.queue_free()
 	var shown: Array = []
 	var players := 0
-	for e in _entries:
+	for e: Dictionary in _entries:
 		players += int(e.get("players", 0))
 		if _passes(e):
 			shown.append(e)
 	shown.sort_custom(_less)
 	var still := false
-	for e in shown:
+	for e: Dictionary in shown:
 		still = still or String(e.key) == _sel
 	if not still:
 		_sel = ""
-	for e in shown:
+	for e: Dictionary in shown:
 		_list.add_child(_row(e))
 	var n := _entries.size()
 	_n_battles.text = str(n)
