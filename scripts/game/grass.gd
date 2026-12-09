@@ -515,14 +515,14 @@ static func field_tracks(w, roads: Array = []) -> Array:
 	return lay_field_tracks(field_walls(w), _town_of(w), roads)
 
 
-static func _town_of(w) -> Rect2:
+static func _town_of(w: World) -> Rect2:
 	return w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
 
 
 ## The field walls out in the country, by the line they stand on (read off the
 ## scenery on the main thread: lay_field_tracks does the rest anywhere).
 ## Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
-static func field_walls(w) -> Dictionary:
+static func field_walls(w: World) -> Dictionary:
 	var walls := {}
 	var town := _town_of(w)
 	for st in w.structures:
