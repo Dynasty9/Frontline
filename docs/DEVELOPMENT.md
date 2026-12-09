@@ -764,7 +764,8 @@ and the client when its world was laid out, built and covered (`JOIN loaded ...`
 
 The host's lobby takes `--battle-name=NAME`, `--coop` (everyone on `--team`'s side), `--max-players=N` and
 `--password=PW`; a joiner gives `--password=PW`, and `--ready` / `--say=TEXT` press Ready and chat once it's in the
-lobby. With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
+lobby. With `--players=N`, `--press-start` has the host press Start as the lobby's button does: anyone not ready gets
+the 25-second countdown (`tests/lobby-ready.test.mjs` checks it over ENet with a host and two players). With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
 a busy machine a host can take ten seconds or more to start listening: start the clients once its port is bound
 (`netstat -ano -p UDP`), or ENet gives up connecting first. `FL_DEBUG_NET=1` prints each side of the lobby handshake
 (connecting, registering, a password asked for, turned away, the battle starting).
