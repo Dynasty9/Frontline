@@ -152,8 +152,8 @@ func _unfilled(ex: Array, pool: Array) -> Array:
 
 
 func test_every_feeling_has_a_mark_and_every_moment_has_lines() -> void:
-	eq(HudOverlay.MOOD_COLS.size(), Personality.MOOD_LOVE + 1, "a colour for every feeling")
-	for t in [Personality.HESITATE_LINES, Personality.MOURN_LINES, Personality.HARDEN_LINES, Personality.BREAK_LINES, Personality.FRIEND_LOST]:
+	eq(HudOverlay.MOOD_COLS.size(), Personality.MOOD_MERCY + 1, "a colour for every feeling")
+	for t in [Personality.HESITATE_LINES, Personality.MOURN_LINES, Personality.MERCY_LINES, Personality.MERCY_THANKS, Personality.HARDEN_LINES, Personality.BREAK_LINES, Personality.FRIEND_LOST]:
 		check(not (t as Array).is_empty(), "lines to say")
 	check("{n}" in String(Personality.MOURN_LINES[0]), "he says his friend's name")
 

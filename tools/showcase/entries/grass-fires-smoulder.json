@@ -2,6 +2,7 @@
   "entry": "changelog/unreleased/grass-fires-smoulder.md",
   "summary": "Open grass on fire burns as a glowing ember line with a few drifting flecks instead of a glittering ring of tiny flames and white sparks.",
   "medium": "still",
+  "rendered_on": "RTX 3090, Forward+, High",
   "stage": "Off-screen game renders on a real GPU (tools/launch.py look): the fire scenario, seed 3, dusk (and night), fixed cameras, matched before/after",
   "rationale": "The complaint was how the burning grass looks: matched stills from the same seeded moment show the sparkle against the ember line directly.",
   "source_ref": "this branch at the commit that adds the stills; Godot 4.7.2 Forward+ (Vulkan) on an NVIDIA RTX 3090, High preset (look), 1600x900",
@@ -29,23 +30,7 @@
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/field-after.jpg",
-      "sha256": "5690f4043bca4eb023a54ce3767da9c935bde1d1bbe6713a2514fa40384647c8"
-    },
-    {
-      "file": "changelog/unreleased/grass-fires-smoulder/close-before.jpg",
-      "sha256": "02776a955e88cbb22286a550d3358f2381cf6bfceda6576fdb22fa5ae562963d"
-    },
-    {
-      "file": "changelog/unreleased/grass-fires-smoulder/close-after.jpg",
-      "sha256": "3b794bd6c056dbbe5962dfafff1bab909f217888874c29339e4ce3097f50b4f5"
-    },
-    {
-      "file": "changelog/unreleased/grass-fires-smoulder/catching.jpg",
-      "sha256": "b27e843abaaa1162efd6c69fda4844a3530080a44543861ce50729f72993ae94"
-    },
-    {
-      "file": "changelog/unreleased/grass-fires-smoulder/close-night.jpg",
-      "sha256": "903a7e799010d75f4218d4051e3038edba2fae8c1587aa04ca9573184a74e6c8"
+      "sha256": "da24ed67d3d47b91129d12f4cff0372c2445d2abf6a2be9d89de1edcf8a4bd68"
     }
   ],
   "output": null

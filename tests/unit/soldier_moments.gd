@@ -1,7 +1,7 @@
 extends UnitTest
 ## The small human moments (Soldier): a nervous man's beat of hesitation
 ## under fire, a man kneeling by a friend killed beside him in the first
-## quiet.
+## quiet, a medic patching up a wounded man of the other side.
 
 
 func _world() -> World:
@@ -88,6 +88,39 @@ func test_a_man_goes_to_his_dead_friend_in_the_quiet_and_kneels() -> void:
 	mate.squad.order_n += 1
 	mate._mourn_tick(0.1)
 	eq(mate.task, "", "an order: he leaves it")
+	world.free()
+
+
+func test_a_medic_patches_up_a_wounded_enemy_who_then_holds_his_fire() -> void:
+	var world := _world()
+	var medic := _man(world, 1, 0, Vector3.ZERO, Personality.pack(Personality.SCHOOL, 0.2, 0.0, 0.5, 0.3))
+	medic.udef = {"medic": true}
+	var enemy := _man(world, 2, 1, Vector3(1, 0, 0), Personality.pack(Personality.FARM, 0.0, 0.0, 0.0, 0.0))
+	enemy.life = Soldier.Life.DOWNED
+	enemy.bleed_max = 40.0
+	enemy.bleed = 12.0
+	var tries := 0
+	while not medic._start_aid() and tries < 20:
+		tries += 1
+	eq(medic.task, "aid", "he goes over to him")
+	eq(enemy.aid_by, medic, "the wounded man sees him coming")
+	medic._aid_tick(0.1)
+	eq(medic.task_phase, 1, "beside him, working")
+	for i in 200:
+		if medic.task == "":
+			break
+		medic._aid_tick(0.1)
+	eq(medic.task, "", "done")
+	eq(enemy.bleed, enemy.bleed_max, "the bleeding's stopped")
+	check(medic._mercy_done, "once a battle")
+	eq(int(world.stats.get("mercy", 0)), 1, "counted")
+	check(not medic._start_aid(), "not twice")
+	# a man without a heart walks past
+	var cold := _man(world, 3, 0, Vector3(0, 0, 2), Personality.pack(Personality.CITY, 0.3, 0.2, -0.7, 0.0))
+	cold.udef = {"medic": true}
+	enemy.aid_by = null
+	for i in 20:
+		check(not cold._start_aid(), "a cold medic leaves him")
 	world.free()
 
 

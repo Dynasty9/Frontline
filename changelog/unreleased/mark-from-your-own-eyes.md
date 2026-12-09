@@ -7,10 +7,6 @@ kind = "new"
 before = "feet-before.jpg"
 after = "feet-after.jpg"
 caption = "Looking down in first person: the stand-in figure of your own soldier round the camera is gone, leaving your hands and rifle."
-
-[[screenshots]]
-file = "mark.jpg"
-caption = "A mark put down from first person: who placed it, what it says and how far away it is."
 +++
 
 - **Middle mouse (or T) on foot, T in a vehicle** marks whatever is under the middle of the screen: an enemy

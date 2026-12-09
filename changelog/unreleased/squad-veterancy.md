@@ -2,14 +2,6 @@
 title = "Squads earn veterancy"
 summary = "Squads now gain experience from kills, knocked-out vehicles and firefights they come through, and rank up to Blooded, Veteran and Elite, each rank making them a little steadier and sharper."
 kind = "new"
-
-[[screenshots]]
-file = "vet-on-map-close.jpg"
-caption = "Gold chevrons over each squad on the map: green (none), Blooded (one), Veteran (two) and Elite (three)."
-
-[[screenshots]]
-file = "vet-on-map.jpg"
-caption = "Echo 1 selected: Elite on its card too, beside the squad's name."
 +++
 
 - **Earned in the fight:** every enemy a squad's men put down, every vehicle they knock out and every firefight

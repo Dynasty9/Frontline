@@ -92,6 +92,12 @@ var _rejoin_path := REJOIN_PATH
 var _target := {}  # where the connection being made goes: {"ip", "port", "lobby"}
 var _rejoining := false  # that connection is a try at getting back into Net.rejoin's battle
 var _rejoin_t := 0  # (msec) when the record next says we're still in that battle
+## (a player) The lobby and its battle are ours to run, though the battle's
+## simulation is a process of its own that we joined (LocalServer.relay): its
+## settings, starting it, removing players go to it to be done (_ask_host).
+var _host_rights := false
+## The lobby controls the host's game may ask the simulation to work (_host_call).
+const HOST_CALLS := ["start_game", "request_start", "configure", "set_setting", "kick", "close_lobby", "set_password"]
 
 
 func _ready() -> void:
@@ -190,6 +196,7 @@ func leave() -> void:
 	_tokens.clear()
 	away.clear()
 	_rejoining = false
+	_host_rights = false
 	session_closed.emit()
 
 
@@ -209,9 +216,20 @@ func set_insignia(icon: String, rank: int) -> void:
 ## The host closes its lobby: everyone in it is told why before the line is
 ## cut (a bare disconnect would read as the host's game crashing).
 func close_lobby() -> void:
+	if _ask_host("close_lobby", []):
+		# (the simulation tells everyone, then it's stopped)
+		await get_tree().create_timer(0.5, true, false, true).timeout
+		leave()
+		LocalServer.stop()
+		return
+	if LocalServer.relaying:
+		# (not yet joined to it, or no longer)
+		leave()
+		LocalServer.stop()
+		return
 	if multiplayer.is_server() and not in_game and players.size() > 1:
 		_closing = true
-		_kick.rpc("%s closed the lobby." % String(players[1].name if players.has(1) else my_name))
+		_kick.rpc("%s closed the lobby." % String(players[host_id()].name if players.has(host_id()) else my_name))
 		await get_tree().create_timer(0.3, true, false, true).timeout
 		_closing = false
 	leave()
@@ -415,6 +433,10 @@ func _register(pname: String, pw: String, team := -2, icon := "", rank := -1, to
 	if version != NET_VERSION or not LocalServer.authorize(private_token, version):
 		_turn_away(id, "Incompatible game version or private session.")
 		return
+	if LocalServer.relay and private_token != "" and private_token == LocalServer.token:
+		# the host's own game: the lobby is theirs, and no password asked
+		settings["host_peer"] = id
+		pw = password
 	if LocalServer.child:
 		team = LocalServer.requested_team()
 	_arriving.erase(id)
@@ -507,7 +529,71 @@ func battle_name() -> String:
 	var n := String(settings.get("name", "")).strip_edges()
 	if n != "":
 		return n
-	return "%s's battle" % (String(players[1].name) if players.has(1) else my_name)
+	return "%s's battle" % (String(players[host_id()].name) if players.has(host_id()) else my_name)
+
+
+## The player whose lobby and battle this is: peer 1, the server, unless the
+## battle's simulation is a process of its own (LocalServer.relay), which then
+## names the host's game as it joins.
+func host_id() -> int:
+	return int(settings.get("host_peer", 1))
+
+
+## Whether this game runs the lobby: it's the server, or the host whose
+## battle's simulation runs in a process of its own.
+func is_host() -> bool:
+	return (multiplayer.multiplayer_peer != null and multiplayer.is_server()) or _host_rights
+
+
+## (a player with host rights) Has the simulation do a host's lobby control
+## instead: true when it was sent there (the caller then does nothing more).
+func _ask_host(method: String, args: Array) -> bool:
+	if not _host_rights or multiplayer.multiplayer_peer == null or multiplayer.is_server():
+		return false
+	_host_call.rpc_id(1, method, args)
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _host_call(method: String, args: Array) -> void:
+	if not multiplayer.is_server() or _sender() != host_id() or not method in HOST_CALLS:
+		return
+	callv(method, args)
+
+
+func _check_rights() -> void:
+	_host_rights = multiplayer.multiplayer_peer != null and not multiplayer.is_server() and host_id() != 1 and host_id() == multiplayer.get_unique_id()
+	if _host_rights and not LocalServer.relay_pending.is_empty():
+		# what the host chose before its game had joined the simulation
+		var p: Dictionary = LocalServer.relay_pending
+		LocalServer.relay_pending = {}
+		if p.has("password"):
+			set_password(String(p.password))
+		if p.has("lobby"):
+			configure(p.lobby)
+		if p.has("start"):
+			start_game()
+
+
+## (the host) The lobby's password ("" for none).
+func set_password(pw: String) -> void:
+	password = pw  # (the host's game lists the battle, locked or not: Online)
+	if _held("password", pw) or _ask_host("set_password", [pw]):
+		return
+
+
+## (the host's game, its battle's simulation not yet joined: LocalServer.relay)
+## A lobby choice held until it has (_check_rights). True when held.
+func _held(key: String, value) -> bool:
+	if not LocalServer.relaying or _host_rights:
+		return false
+	if key == "lobby":
+		var l: Dictionary = LocalServer.relay_pending.get("lobby", {})
+		l.merge(value, true)
+		LocalServer.relay_pending["lobby"] = l
+	else:
+		LocalServer.relay_pending[key] = value
+	return true
 
 
 ## Seats in this battle, the host's included.
@@ -624,6 +710,7 @@ func _sync_lobby(p: Dictionary, s: Dictionary, n_arriving: int, running := false
 	settings = s
 	arriving = n_arriving
 	_count_until = Time.get_ticks_msec() + int(float(s.countdown) * 1000.0) if s.has("countdown") and not running else 0
+	_check_rights()
 	if _rejoining and not running:
 		# we went back for a battle, but its host is in a lobby now: it's over
 		forget_rejoin()
@@ -675,7 +762,7 @@ func press_ready(on: bool) -> void:
 func unready() -> Array:
 	var ids: Array = []
 	for id: int in players:
-		if int(id) != 1 and not bool(players[id].get("ready", false)):
+		if int(id) != host_id() and not bool(players[id].get("ready", false)):
 			ids.append(int(id))
 	ids.sort()
 	return ids
@@ -706,6 +793,8 @@ func _stop_countdown() -> void:
 ## set, the battle starting when it runs out or as soon as they all are
 ## (_process). Pressed again while it counts down: the battle starts now.
 func request_start() -> void:
+	if _held("start", true) or _ask_host("request_start", []):
+		return
 	if not multiplayer.is_server() or _closing or in_game:
 		return
 	var waiting := unready_names()
@@ -720,7 +809,9 @@ func request_start() -> void:
 
 ## The host removes a player from the lobby.
 func kick(id: int) -> void:
-	if not multiplayer.is_server() or in_game or id == 1 or not players.has(id):
+	if _ask_host("kick", [id]):
+		return
+	if not multiplayer.is_server() or in_game or id == 1 or id == host_id() or not players.has(id):
 		return
 	var pname := String(players[id].name)
 	players.erase(id)
@@ -744,6 +835,8 @@ func _herd_to_locked_side() -> void:
 
 ## The host's choices for the lobby, all at once.
 func configure(values: Dictionary) -> void:
+	if _held("lobby", values) or _ask_host("configure", [values]):
+		return
 	if not multiplayer.is_server():
 		return
 	settings.merge(values, true)
@@ -752,6 +845,8 @@ func configure(values: Dictionary) -> void:
 
 
 func set_setting(key: String, value) -> void:
+	if _held("lobby", {key: value}) or _ask_host("set_setting", [key, value]):
+		return
 	if not multiplayer.is_server():
 		return
 	settings[key] = value
@@ -806,6 +901,8 @@ func ground_settings(s: Dictionary, any_seed: int) -> void:
 
 
 func start_game() -> void:
+	if _held("start", true) or _ask_host("start_game", []):
+		return
 	if not multiplayer.is_server() or _closing or in_game:
 		return
 	_stop_countdown()
@@ -856,6 +953,7 @@ func _start(s: Dictionary) -> void:
 	_count_until = 0
 	settings = s
 	players = s.players
+	_check_rights()
 	if not multiplayer.is_server() and not _target.is_empty():
 		# remembered, so we can get back in if we drop out
 		_rejoining = false
