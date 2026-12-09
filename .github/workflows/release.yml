@@ -25,6 +25,9 @@ name: Release
 # requests, so the workflow can't commit there itself.)
 #
 #   - The version is the newest vX.Y.Z tag plus the step you chose.
+#   - A daily scheduled run (.github/scripts/daily_release.py) presses this
+#     when entries are waiting (minor when one is a new feature, else patch),
+#     and merges and publishes it.
 #   - Running it again while the release's pull request is open rebuilds the
 #     release from main as it is then (another step, another name, or what has
 #     merged since) and updates the pull request, or replaces it with a new one
