@@ -3340,7 +3340,8 @@ var _snow_cap: MeshInstance3D
 
 
 ## A roof is hidden while anyone is inside (so you can see your men), and
-## comes back when they leave.
+## comes back when they leave. While a man is up on it (a lookout gone up a
+## roof ladder, Vantage) it stays, men inside or not: he stands on it.
 func _roof_view(dt: float) -> void:
 	_roof_t -= dt
 	if _roof_t > 0.0:
@@ -3348,10 +3349,14 @@ func _roof_view(dt: float) -> void:
 	_roof_t = 0.25
 	var inside := false
 	var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
+	var eaves := position.y + size.y - 0.5
 	for s in world.soldiers_near(position, half.length()):
-		if s.visible and s.life != Soldier.Life.HIDDEN and Defs.point_in_obb(Vector2(s.position.x, s.position.z), Vector2(position.x, position.z), half, yaw):
-			inside = true
+		if not s.visible or s.life == Soldier.Life.HIDDEN or not Defs.point_in_obb(Vector2(s.position.x, s.position.z), Vector2(position.x, position.z), half, yaw):
+			continue
+		if s.position.y >= eaves:
+			inside = false
 			break
+		inside = true
 	if model.visible == inside:
 		model.visible = not inside
 	if world.atmo and world.atmo.snow_cover > 0.0 and not _roof_form.is_empty() and not burnt and (_snow_cap == null or not is_instance_valid(_snow_cap) or _snow_cap.get_parent() != model) and SnowRoof.turn():

@@ -19,6 +19,11 @@ caption = "A machine gunner up on the water tower's catwalk"
 [[screenshots]]
 file = "roof-ladder.jpg"
 caption = "A caged ladder up the back wall of a flat-roofed house"
+
+[[videos]]
+file = "climbing-the-clock-tower.webm"
+poster = "climbing-the-clock-tower.jpg"
+caption = "A squad goes in at the clock tower's door, up the stairs inside (outlined through the stone) and out onto the gallery"
 +++
 
 - **Where:** the roof of the parish church's tower, behind its battlements; the gallery of the clock tower that now
@@ -32,5 +37,6 @@ caption = "A caged ladder up the back wall of a flat-roofed house"
   same way when you send the men somewhere else. Bring the tower down and they come down with it, hurt.
 - **Orders:** right-click a tower with a squad selected to send men up it, the machine gunner first. AI squads
   holding quiet ground beside a tower put a lookout up it of their own accord.
+- A house's roof stays drawn while a lookout is up on it, even with men inside below.
 - **On foot:** walk your commander to the foot of a tower and press the use key to climb it, and again to come down.
 - The radar mast's deck and the water tower's catwalk have the riveted lattice railing of an old radio mast.
