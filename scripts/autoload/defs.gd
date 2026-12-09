@@ -15,6 +15,14 @@ const L_VEHICLE := 4
 const CAP_PER_FOB := 20
 const BASE_CAP := 6
 const FOB_RADIUS := 16.0
+## Damage a wrecked FOB takes, after it's wrecked, before it's razed to the
+## ground and gone for good (half a dozen tank shells; a long while for rifles).
+const FOB_RAZE_HP := 1000.0
+## A headquarters' yard: enemy men within this of it, with none of its own
+## side's, take it (Structure._hq_tick), at HQ_PACE of a FOB's pace - half a
+## minute for a full squad, a minute for a pair - and that wins the battle.
+const HQ_RADIUS := 22.0
+const HQ_PACE := 0.2
 const BUILD_RADIUS := 70.0
 const FOB_EXPAND_RADIUS := 130.0
 const FOB_MIN_SPACING := 45.0

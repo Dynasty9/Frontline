@@ -301,7 +301,7 @@ func tick() -> void:
 				var foes := _known_defenders()
 				if foes > 0 and (sup.size() + asl.size()) < foes * 1.4:
 					_set_phase("fix")
-					_say("fix", sup + asl, ["Too many of them! We hold here and fix them, need support!", "They outnumber us! Go firm, keep them pinned!", "Can't take that alone. Base of fire, everyone, call it in!"])
+					_say("fix", sup + asl, ["Too many of them! We hold here and fix them, need support!", "They outnumber us! Go firm, keep them pinned!", "Can't take that alone. Base of fire, everyone, call it in!", "Way too many! Go firm and call for help!", "We can't push that! Fix them where they are!", "Outgunned! Hold, suppress, get us support!", "Not with what we've got! Base of fire, call it up!"])
 					_place(sup + asl, _centroid(sup + asl), axis, 1 if _contact() else 0, true)
 					return
 				_set_phase("move")
@@ -313,18 +313,18 @@ func tick() -> void:
 			var foes3 := _known_defenders()
 			if foes3 > 0 and (sup.size() + asl.size()) < foes3 * 1.2 and not _said.has("fix"):
 				_set_phase("fix")
-				_say("fix", sup + asl, ["Too many of them! Go firm, keep them pinned!", "Contact, too many! Base of fire, everyone!", "Can't take that alone. Hold and suppress!"])
+				_say("fix", sup + asl, ["Too many of them! Go firm, keep them pinned!", "Contact, too many! Base of fire, everyone!", "Can't take that alone. Hold and suppress!", "Outnumbered! Hold here, pour it on!", "Can't push that! Keep them busy!", "Too strong! Pin them, stay put!", "Hold! Fire on them, nobody moves!"])
 				_place(sup + asl, _centroid(sup + asl), axis, 2, true)
 				return
 			if not support_set and (_arrived(sup) or t - phase_t > 40.0):
 				support_set = true
-				_say("set", sup, ["Base of fire set!", "Guns up! Firing!", "Alpha set, engaging!", "Set! Suppressing!"])
+				_say("set", sup, ["Base of fire set!", "Guns up! Firing!", "Alpha set, engaging!", "Set! Suppressing!", "Support's set, firing!", "Guns in, putting rounds down!", "We're set! Keep your heads down, Bravo!", "Fire base up!", "Base set! Go when ready!", "Set! Rounds on target!"])
 			if support_set:
 				_suppress(sup, fire_at)
 			if support_set and (_arrived(asl) or t - phase_t > 50.0):
 				_set_phase("assault")
 				_rush_t = 0.0
-				_say("go", asl, ["Assault! Go, go, go!", "Bravo, move! Covering fire!", "On my mark... move!"])
+				_say("go", asl, ["Assault! Go, go, go!", "Bravo, move! Covering fire!", "On my mark... move!", "Assault team, move!", "Up! Into them!", "Go! While they're down!", "Move, move, move!", "Bravo, assault!", "Get in there, go!", "Now! Assault!"])
 		"assault":
 			var ac := _centroid(asl)
 			var to_obj := Defs.flat(objective - ac).length()
@@ -334,7 +334,7 @@ func tick() -> void:
 			elif to_obj > 11.0:
 				if not shifted:
 					shifted = true
-					_say("shift", sup, ["Shift fire! Shift fire!", "Shifting! Watch the friendlies!", "Lift and shift!"])
+					_say("shift", sup, ["Shift fire! Shift fire!", "Shifting! Watch the friendlies!", "Lift and shift!", "Shift! Friendlies on the objective!", "Lift fire! Shift left!", "Shifting fire, watch your lanes!", "Fire off the objective - shift!", "Cease on the objective! Shift!"])
 				_suppress(sup, objective + Defs.flat(objective - ac).normalized() * 18.0 - axis.cross(Vector3.UP) * side * 8.0)
 			# cut up or pinned: back to the assault position, fight from there
 			var supp := 0.0
@@ -344,7 +344,7 @@ func tick() -> void:
 			_pinned_t = _pinned_t + 0.5 if supp > 70.0 else 0.0
 			if asl.size() * 10 < _start_n * 4 or _pinned_t > 10.0:
 				_set_phase("fallback")
-				_say("fallback", asl, ["Fall back to the assault position!", "Too hot! Back, back!", "Pull back! Regroup!"])
+				_say("fallback", asl, ["Fall back to the assault position!", "Too hot! Back, back!", "Pull back! Regroup!", "Back to the start line!", "Get out, pull back!", "Fall back! Regroup on me!", "Too much! Back to cover!", "Retreat to the assault position, move!", "Back, back, back!"])
 				_place(asl, ap, Defs.flat(objective - ap).normalized(), 2, true)
 				return
 			if to_obj < 7.0 or (to_obj < 20.0 and _enemy_near_objective() == 0):
@@ -377,7 +377,7 @@ func tick() -> void:
 					_set_phase("assault")
 					shifted = false
 					_said.erase("shift")
-					_say("again", asl, ["Again! Move!", "Second try, go!", "They're down, go now!"])
+					_say("again", asl, ["Again! Move!", "Second try, go!", "They're down, go now!", "Go again! Now!", "One more time, go!", "Up and at them!", "Again! While they reload!", "Second push, move!", "Now's our chance! Go!"])
 				elif t - phase_t > 60.0:
 					_finish(false)
 
@@ -447,7 +447,7 @@ func _rushes(asl: Array, to_obj: float) -> void:
 				_smoked = true
 				var sp := ac_pos(asl).lerp(objective, 0.45)
 				m.cmd_throw(sp, "smoke")
-				m.say(["Smoke out!", "Popping smoke!", "Smoke! Wait for it..."][world.rng.randi() % 3], true)
+				m.say(Barks.SMOKE[world.rng.randi() % Barks.SMOKE.size()], true)
 				_rush_t = t + 3.0
 				return
 	_place(mover, mc + dir * leg, dir, 2, false)
@@ -461,7 +461,7 @@ func _rushes(asl: Array, to_obj: float) -> void:
 				m.cmd_throw(objective + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4)), "frag")
 				break
 	if world.rng.randf() < 0.4:
-		mover[0].say(["I'm up!", "Moving!", "Covering!", "Up! He sees me! Down!", "Go!"][world.rng.randi() % 5], false)
+		mover[0].say(Barks.BOUND_UP[world.rng.randi() % Barks.BOUND_UP.size()], false)
 
 
 func ac_pos(ms: Array) -> Vector3:
@@ -482,7 +482,7 @@ func _finish(won: bool) -> void:
 	for sq in sqs:
 		sq.plan = null
 	if won:
-		_say("won", _members(assault) + _members(support), ["Objective secure! Consolidate!", "Clear! Set up security, three-sixty!", "We've got it! Dig in!"])
+		_say("won", _members(assault) + _members(support), ["Objective secure! Consolidate!", "Clear! Set up security, three-sixty!", "We've got it! Dig in!", "It's ours! Dig in!", "Objective taken! Security out!", "We hold it! Reload, redistribute!", "Clear! Watch for the counterattack!", "Got it! Set up a perimeter!", "Taken! Ammo and casualty count!"])
 		var i := 0
 		var lat := axis.cross(Vector3.UP)
 		for sq in sqs:
@@ -509,7 +509,7 @@ func join(sq) -> void:
 	if phase == "fix":
 		at = _centroid(_members(support + assault)) - axis * 6.0
 	_place(ms, world.nav.nearest_walkable(at), axis, 1, true)
-	_say("join", ms, ["Moving up to support you!", "Reinforcements coming in!", "We're on our way, hold on!"])
+	_say("join", ms, ["Moving up to support you!", "Reinforcements coming in!", "We're on our way, hold on!", "Coming to help, hang on!", "On our way, keep them busy!", "Help's coming! Hold out!", "Moving to your position!", "Reinforcing, don't shoot us!", "Hold on, we're coming!"])
 	world.stat("plan_reinforced")
 
 
