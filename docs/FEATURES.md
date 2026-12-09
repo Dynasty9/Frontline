@@ -1947,7 +1947,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a blast, then rounds and grenades going off round it for a few seconds. The AI puts one ahead of its front FOB.
 - Soldiers in good cover are much harder to pin down than soldiers in the open, and only their head and shoulders are
   exposed when they pop up to fire. A fortified line beats a frontal assault by similar numbers.
-- Everything can be shot up and repaired. Any FOB can be captured by whoever walks in and holds it. Lose your last FOB and you lose, but a side's last FOB is a last stand and takes four times as long to capture, and HQ sends a free reserve squad every 75 s to a side that is down to its last few soldiers.
+- Everything can be shot up and repaired. Any FOB can be captured by whoever walks in and holds it. A FOB shot to pieces is wrecked (engineers repair it back to 50% to restore it); one shelled on after that is razed (`Defs.FOB_RAZE_HP` more damage) and gone for good, dump and all, so armour alone can finish a base. Lose your last FOB and you lose, but a side's last FOB is a last stand and takes four times as long to capture, and HQ sends a free reserve squad every 75 s to a side that is down to its last few soldiers.
+- A side's HQ can't be knocked down, but it can be overrun: enemy men within `Defs.HQ_RADIUS` (22 m) of it with none of its own side there take it at a fifth of a FOB's pace (about half a minute for a full squad), and taking it wins the battle outright. One defender in the yard holds it. The AI defends its HQ like a FOB and targets the enemy's when it is about as near as any of their bases. (Not in missions.)
 - Fog of war, drawn on the ground and the minimap, with intel pings and last-known enemy positions.
 
 **Look and feel** (`atmosphere.gd`, `cinematic_fx.gd`, `physical_sky.gd`, `cloud_shadow.gd`, `mats.gd`, `vehicle_models.gd`, `vfx.gd`, `gunfx.gd`, `grass.gd`, `wildlife.gd`, `ui/`)
