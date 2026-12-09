@@ -124,7 +124,21 @@ func _init() -> void:
 	access_resolved_color = true
 	access_resolved_depth = true
 	params.resize(PARAMS)
-	RenderingServer.call_on_render_thread(_setup)
+	_queue_setup(self)
+
+
+## Builds the passes on the render thread, which owns the GPU objects. The
+## queued call holds only a weak reference: an effect dropped before the
+## render thread gets to it (a settings preview, a test) is skipped instead of
+## crashing on a freed object ("Bad address index").
+static func _queue_setup(fx: Object) -> void:
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
+
+
+static func _setup_if_alive(ref: WeakRef) -> void:
+	var fx: Object = ref.get_ref()
+	if fx != null:
+		fx.call(&"_setup")
 
 
 ## Whether this renderer can run the passes at all (Forward+ with a device).
