@@ -985,7 +985,7 @@ const SMOKE_LOOKS: Array[Dictionary] = [
 	{"c0": Color(0.11, 0.1, 0.09), "c1": Color(0.34, 0.32, 0.3), "cool": Color(0.5, 0.5, 0.5), "peak": 0.92, "soot": 0.45,
 		"rise": 1.0, "lift": 1.0, "lean": 1.0, "grow": 1.0, "life": 8.5, "frames": Vector2(19.0, 56.0), "dens": 0.9, "count": 1.0,
 		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
-	{"c0": Color(0.033, 0.032, 0.031), "c1": Color(0.078, 0.077, 0.075), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
+	{"c0": Color(0.03, 0.031, 0.034), "c1": Color(0.075, 0.077, 0.082), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
 		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.1, "life": 9.0, "frames": Vector2(19.0, 54.0), "dens": 1.0, "count": 1.8,
 		"plume": [Color(0.09, 0.085, 0.08), Color(0.24, 0.23, 0.22), 0.7, 1.35], "shade": 0.9},
 	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.45, "soot": 0.0,
@@ -1529,8 +1529,10 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	pm_set(sm, &"emission_ring_height", 0.2)
 	pm_set(sm, &"emission_ring_radius", r * 0.4)
 	pm_set(sm, &"emission_ring_inner_radius", r * 0.3)
-	pm_set(sm, &"scale_min", 2.4 * DUST_GROW)
-	pm_set(sm, &"scale_max", 4.0 * DUST_GROW)
+	# (spilt fuel's black smoke climbs off it in a column, as the wreck's does,
+	# and is no broader than the burning pool: the wreck still shows under it)
+	pm_set(sm, &"scale_min", (1.0 if oily else 2.4) * DUST_GROW)
+	pm_set(sm, &"scale_max", (1.8 if oily else 4.0) * DUST_GROW)
 	# (small where it leaves the grass, opening out into a broad drifting
 	# haze as the wind lays it over: the puffs overlap into one veil)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))

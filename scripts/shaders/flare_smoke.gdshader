@@ -56,7 +56,9 @@ void vertex() {
 		vec3 dl = MODEL_MATRIX[3].xyz - local_at.xyz;
 		v_local = local_at.w * local_at.w / (local_at.w * local_at.w + dot(dl, dl));
 	} else {
-		v_local = pow(1.0 - clamp(age, 0.0, 1.0), 4.0);
+		// (black smoke shows the flames' glow only where it leaves them: soot
+		// soaks it up within a metre or two)
+		v_local = pow(1.0 - clamp(age, 0.0, 1.0), mix(4.0, 14.0, soot));
 	}
 	float start = mix(frame_start, 11.5, smoothstep(0.0, 0.25, grille_heat));
 	animation_frame = min(mix(start, frame_end, age) + 5.0 * fract(float(INSTANCE_ID) * 0.618034), 62.0);
@@ -126,7 +128,7 @@ void fragment() {
 	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6) * (1.0 - 0.8 * sooty));
 	// (the flames' glow on soot is light scattered back off its underside:
 	// black smoke still shows orange where it leaves the fire)
-	color += mix(tint, vec3(0.3), sooty * 0.7) * local_light * v_local;
+	color += mix(tint, vec3(0.12), sooty * 0.7) * local_light * v_local;
 	if (v_air.r + v_air.g + v_air.b > 1e-3) {
 		// a flash, a fire or a tracer close by (AirLights), through the same
 		// baked lobes as the sun's light
@@ -145,6 +147,8 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	float fade = smoothstep(0.0, soft_depth, -scene.z / scene.w + VERTEX.z);
 	ALBEDO = color;
-	float dense = mix(p.a, 1.0 - pow(1.0 - p.a, 2.0), sooty);
+	// (denser through its body, but its billows' edges still feather off:
+	// fully hardened they read as cut-out discs)
+	float dense = mix(p.a, (1.0 - pow(1.0 - p.a, 2.0)) * smoothstep(0.0, 0.35, p.a), sooty * 0.6);
 	ALPHA = dense * COLOR.a * fade * smoke_density;
 }
