@@ -141,7 +141,7 @@ func _keep_if_worst() -> void:
 	var views := {}
 	if world:
 		var keys: Array = world.frame_views.keys()
-		keys.sort_custom(func(a, b): return float(world.frame_views[a]) > float(world.frame_views[b]))
+		keys.sort_custom(func(a, b) -> bool: return float(world.frame_views[a]) > float(world.frame_views[b]))
 		for k in keys.slice(0, 10):
 			views[k] = snappedf(float(world.frame_views[k]), 0.01)
 	var entry := {"total_ms": snappedf(total, 0.01), "frame": Engine.get_process_frames(),

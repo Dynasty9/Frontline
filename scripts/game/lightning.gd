@@ -270,7 +270,7 @@ class Builder:
 			var along := lerpf(along0, along1, float(i) / (n - 1))
 			# (a branch thins and dims towards its tip)
 			var k := bright * (1.0 - 0.5 * float(i) / (n - 1) if bright < 1.0 else 1.0)
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				verts.append(pts[i])
 				dirs.append(dir)
 				uvs.append(Vector2(side, k))

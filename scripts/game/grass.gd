@@ -52,6 +52,12 @@ var _built := {}  # Vector2i -> Array of nodes
 var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
 const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan margin
+## A stone a hand or two across throws a shadow you only see from close by; a
+## patch's stones cast one only within this of the camera. Each patch of
+## stones cast into every shadow cascade it touched: some 80 shadow draws a
+## frame at the usual height for shadows too small to make out.
+const STONE_SHADOW_RANGE := 60.0
+var _stone_shadow_t := 0.0
 
 
 func _ready() -> void:
@@ -182,6 +188,11 @@ func _view_process(dt: float) -> void:
 	if not camera:
 		return
 	_stream(camera.global_position)
+	_stone_shadow_t -= dt
+	if _stone_shadow_t <= 0.0:
+		_stone_shadow_t = 0.25
+		for key: Vector2i in _built:
+			_shade_stones(key, _built[key], camera.global_position)
 	if _chunk_task >= 0 and WorkerThreadPool.is_task_completed(_chunk_task):
 		WorkerThreadPool.wait_for_task_completion(_chunk_task)
 		_chunk_task = -1
@@ -308,7 +319,7 @@ func _stream(pos: Vector3) -> void:
 			var key := Vector2i(x, z)
 			if not _built.has(key) and not _in_flight.has(key):
 				_queue.append(key)
-	_queue.sort_custom(func(a: Vector2i, b: Vector2i): return (a - center).length_squared() < (b - center).length_squared())
+	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - center).length_squared() < (b - center).length_squared())
 
 
 ## The visible ground first, nearest first; the rest of the queue preloads
@@ -515,14 +526,14 @@ static func field_tracks(w, roads: Array = []) -> Array:
 	return lay_field_tracks(field_walls(w), _town_of(w), roads)
 
 
-static func _town_of(w) -> Rect2:
+static func _town_of(w: World) -> Rect2:
 	return w.town_rect.grow(20.0) if w.town_rect.has_area() else Rect2()
 
 
 ## The field walls out in the country, by the line they stand on (read off the
 ## scenery on the main thread: lay_field_tracks does the rest anywhere).
 ## Vector2i(heading, offset across in 4 m steps) -> [[lo, hi, across], ...]
-static func field_walls(w) -> Dictionary:
+static func field_walls(w: World) -> Dictionary:
 	var walls := {}
 	var town := _town_of(w)
 	for st in w.structures:
@@ -1272,7 +1283,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 			sx.append(pose)
 			sc.append(job.stone_cd[sx.size() - 1])
 		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
-		sn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		sn.set_meta(&"stones", true)
 		nodes.append(sn)
 	if woodland and not job.wood_xf.is_empty():
 		woodland.add_nodes(self, job, nodes)
@@ -1280,7 +1291,19 @@ func _nodes_for(job: ChunkJob) -> Array:
 		clutter.add_nodes(self, job, nodes)
 	if waterside:
 		waterside.add_nodes(self, job, nodes)
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera:
+		_shade_stones(job.cell, nodes, camera.global_position)
 	return nodes
+
+
+## A patch's stones cast a shadow only near the camera (STONE_SHADOW_RANGE).
+func _shade_stones(key: Vector2i, nodes: Array, eye: Vector3) -> void:
+	var middle := Vector3((key.x + 0.5) * CHUNK, eye.y, (key.y + 0.5) * CHUNK)
+	var near := eye.distance_to(middle) - CHUNK * 0.71 < STONE_SHADOW_RANGE  # (its nearest corner)
+	for node: Variant in nodes:
+		if node is MultiMeshInstance3D and (node as Node).has_meta(&"stones"):
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)
@@ -1351,7 +1374,7 @@ func _make_clump() -> ArrayMesh:
 		var middle := base + lean * 0.25 + Vector3(0, height * 0.5, 0)
 		var points := [base - side, base + side, middle - side * 0.65, middle + side * 0.65, base + lean + Vector3(0, height, 0)]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
-		for index in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
@@ -1382,7 +1405,7 @@ func _make_reed() -> ArrayMesh:
 		var top := base + lean + Vector3(0, height + 0.25, 0)
 		var points := [base - side, base + side, middle - side * 0.8, middle + side * 0.8, top]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
-		for index in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
@@ -1393,7 +1416,7 @@ func _make_reed() -> ArrayMesh:
 			var long := Vector3(0, rng.randf_range(0.1, 0.17), 0)
 			for cross: Vector3 in [wide, Vector3(-wide.z, 0, wide.x)]:
 				var quad := [top - cross - long, top + cross - long, top + cross * 0.6, top - cross * 0.6]
-				for index in [0, 1, 2, 0, 2, 3]:
+				for index: int in [0, 1, 2, 0, 2, 3]:
 					st.set_normal(Vector3.UP)
 					st.set_uv(Vector2(1.0, 1.0))
 					st.add_vertex(quad[index])
@@ -1435,7 +1458,7 @@ func _make_bush() -> ArrayMesh:
 		var points := [center - side * width - along * length, center + side * width - along * length,
 			center + side * width + along * length, center - side * width + along * length]
 		var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		for j in [0, 2, 1, 0, 3, 2]:
+		for j: int in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(normal)
 			st.set_uv(uv[j])
 			st.add_vertex(points[j])

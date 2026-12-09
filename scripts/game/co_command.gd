@@ -978,7 +978,7 @@ func _view_quad(focus: Vector3, yaw: float, dist: float, tilt: float) -> PackedV
 	var th := tan(fov * 0.5)
 	var tw := th * 16.0 / 9.0
 	var out := PackedVector3Array()
-	for uv in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+	for uv: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var d := (basis * Vector3(uv.x * tw, uv.y * th, -1.0)).normalized()
 		d.y = minf(d.y, -RtsCamera.MIN_RAY_DIP)
 		var k := -eye.y / d.y

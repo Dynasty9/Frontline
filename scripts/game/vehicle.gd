@@ -941,7 +941,7 @@ func _request_ground_path(destination: Vector3, care: float) -> void:
 	var revision := _path_revision
 	path = PackedVector3Array()
 	path_i = 0
-	world.nav.request_path(self, destination, true, team, care, func(points: PackedVector3Array):
+	world.nav.request_path(self, destination, true, team, care, func(points: PackedVector3Array) -> void:
 		if revision != _path_revision:
 			return
 		path_pending = false
@@ -1250,7 +1250,7 @@ func _plan_turn(pts: PackedVector3Array, i: int) -> String:
 func _room_across() -> float:
 	var side := Defs.dir_of(rotation.y + PI * 0.5)
 	var room := 0.0
-	for hand in [-1.0, 1.0]:
+	for hand: float in [-1.0, 1.0]:
 		var d := 0.0
 		while d < 8.0 and world.nav.can_step(position, position + side * hand * (d + 0.5), true, is_tracked()):
 			d += 0.5
@@ -2307,7 +2307,7 @@ const LIFT_ALT := 16.0
 
 ## Somewhere to put down near p: open ground, nothing built on it.
 func _landing_spot(p: Vector3) -> Vector3:
-	for ring in [0.0, 6.0, 11.0, 16.0]:
+	for ring: float in [0.0, 6.0, 11.0, 16.0]:
 		var n := 1 if ring == 0.0 else 8
 		for i in n:
 			var q: Vector3 = Vector3(p.x, 0.0, p.z) + Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)) * ring
@@ -2800,7 +2800,8 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 
 # --- damage --------------------------------------------------------------------------
 
-func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter) -> int:
+## `spent`: the share of its punch the round still has (Ballistics.dmg_k).
+func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter, spent := 1.0) -> int:
 	if _shooter is Entity and is_instance_valid(_shooter) and _shooter.team != team:
 		fired_on_t = world.time
 	var armor := int(vdef.armor)
@@ -2821,7 +2822,7 @@ func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter) -> int:
 		mult = 0.45 if ap else 0.05
 	if w.get("aa", false) and is_air():
 		mult = 1.6
-	take_damage(float(w.dmg) * mult, _shooter)
+	take_damage(float(w.dmg) * mult * spent, _shooter)
 	return 3
 
 

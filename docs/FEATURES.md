@@ -54,7 +54,7 @@ changes any of them:
 | Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; mortars, artillery and orbiting support target an area without a direction |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
 | At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (F, M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter or drone the nose follows the mouse: W / S fly forward and back, A / D slide, Space / Ctrl climb and descend, Q / E turn, hold Alt to look round freely, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), R or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification, **F1** shows the vehicle's controls |
-| Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, V first / third person, F1 the controls. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
+| Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, **middle mouse (or T) marks what you're looking at** for your side (an enemy in sight: "enemy spotted", following him; anything else: "look here"; T does it at a vehicle's controls too, and everyone's marks stand over the ground on your glass), V first / third person, F1 the controls. In first person you see only your hands and rifle. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
 | Photo mode | **F9** opens and closes it (Esc closes it too). WASD fly the way the lens looks (Shift faster, Ctrl slower), E / Q up and down, Z / C roll (Backspace levels it), hold a mouse button and drag to look, the wheel zooms, Space takes the picture, F2 hides the panel |
 | Command view | Tab tactical map (**hold Tab**: battle statistics), O order of battle (click a unit to select it and look at it, double-click to zoom in), the buttons beside the minimap turn map layers on and off (unit symbols, orders and attack plans, intelligence, fog of war, weapon ranges, soldier labels) |
 | Other | Home cycles FOBs, Space jumps to the last alert or ping (both glide there), Enter chats (Shift+Enter: team), L message history, F1 help, F3 performance overlay, **F4 field manual**, **` (or ~) the console**, Esc menu |
@@ -539,6 +539,16 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
 - Near misses add suppression, which pins soldiers in place (no peeking, they go prone), ruins their
   accuracy and slows their fire: whoever suppresses the other side more fires more (fire superiority).
   Pinned flat in the open a man only lifts his head for the odd burst. Nearby explosions make them flinch.
+- **Ballistics** (`Ballistics`). Every flat-firing gun fires a cartridge (its weapon row's `cart`): muzzle velocity,
+  drag, sight zero, tracer burnout and reach, from the range tables. A round slows exponentially with distance,
+  drops under gravity for its time of flight, and with the sights at their zero is a little high short of the zero
+  and falls away past it. Past its full-power range (150 m for a 5.56 mm, 25 m for a 9 mm, 500 m for a .50) damage goes with the energy it
+  still carries (never under a third). A soldier past
+  100 m may misjudge the range and send rounds over or under a man (worse against a man lying down; a vehicle's
+  ranged sights much less). A player's commander's shot is traced along the real curve out to the cartridge's
+  reach, so he holds over to hit far out. Missed rounds fly on and drop; tracers fly at the round's slowing speed,
+  bend along its arc past 150 m and go dark where their compound burns out. All of it is pure arithmetic on the
+  weapon and the distance: no extra rays for the AI's shots, no random draws.
 - Ammo runs out. When low they switch to single shots, then stop. They grab ammo off bodies they pass and run back to a FOB.
 - Grenades get thrown at enemies hiding in cover (see "Grenade!" above for what the other side does about it).
 - Explosions fling bodies. Some survivors get up dazed and stumble around. Soldiers vault low walls,
@@ -1064,6 +1074,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   same charges and pull back, and the bridge stands until the side that rigged it gives the word (`Blow bridge` on it,
   the `detonate` order), when it goes two seconds later. Only that side is told it's rigged (a bit in the bridge's
   state, sent to that side's players alone), and only it can fire it.
+  The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
+  charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
+  there in time. Both sides are told. Other soldiers walk over without finding them.
   The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
   from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
@@ -1190,6 +1203,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   around it, deeper for bigger rounds and deeper again when hit twice. Men lie in the holes, vehicles pitch
   and roll through them, grass is blown away, roads are holed, ragdolls and debris fall in. Craters give
   light cover and slow vehicles; wrecked buildings leave rubble. Cover and pathing update live.
+- What a battle leaves lying about has a life (`leftovers.gd`). A knocked-out vehicle's wreck that keeps being hit
+  breaks up: battered (its turret torn off its ring and thrown, aerials and wheels torn away), then gutted (the
+  hull caved in, the gun bent), then blown apart (`Structure._batter_hit`, counters `wreck_battered`,
+  `wreck_obliterated`). Five minutes after it has burnt out, with nobody sheltering behind it, it settles into the
+  ground over a few seconds and is gone with its cover and routes; past 24 standing the oldest go first
+  (`wreck_recycle_start`, `wreck_recycled`). The map's own hulks stay. A wire-guided missile's wires lie about
+  14 s, ten at most at once, a minute at the outside (`GuideWire`); bodies go after five minutes, the longest dead
+  first past 120 (`body_cleared`). `--scenario=wrecks` shows every stage of a wreck side by side.
 
 **Fire** (`fires.gd`; the look in `vfx.gd`)
 - Whatever is made of wood, cloth or fuel can catch alight: trees, hedges, crates, watchtowers, log dugouts,
@@ -1203,8 +1224,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ragged line of flame that creeps outward over blackened ground and may spread on downwind for
   a while before it burns itself out. How high it flames follows what there is to burn (`Fires.fuel_at`, sent
-  with the fire): open grass carries a low creeping line of small flames, mostly smoke and a dull glowing edge,
-  that is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
+  with the fire): open grass (below `Vfx.GRASS_FLAME_FUEL`) draws no flames at all, only a broken band of
+  smouldering embers along the front that breathes as the air stirs, a few flecks of burning grass lifting off
+  it (not sparks) and pale smoke, and is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
   embers glowing on behind it; grass soaked in fuel from a wreck burns fierce. The ground it has burnt over is
   drawn on every setting (`Vfx._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
   glow along the front itself, its edge bulging and dipping where the grass carried the fire better or worse. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning

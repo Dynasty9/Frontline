@@ -11,7 +11,7 @@ static func _ensure_library() -> void:
 	if library != null:
 		return
 	library = AnimationLibrary.new()
-	for gait in ["walk", "run"]:
+	for gait: String in ["walk", "run"]:
 		var clip := Animation.new()
 		clip.length = 1.0
 		clip.loop_mode = Animation.LOOP_LINEAR

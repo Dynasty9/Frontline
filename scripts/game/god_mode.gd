@@ -56,7 +56,7 @@ var blocked := ""
 ## how many there are and fit, for the card ("" while there's no line).
 var _line_from := Vector3.INF
 var _line: Array = []
-var _line_ghosts: Array = []
+var _line_ghosts: Array[Node3D] = []
 var line_note := ""
 var _bad_mat: StandardMaterial3D = null
 # (--god test shots: where the cursor stands, since a window on a desktop of its
@@ -902,7 +902,7 @@ func _drag_line(gp: Vector3) -> void:
 	var lay := PlayerInput.line_layout(key, _line_from, gp, not Input.is_key_pressed(KEY_ALT))
 	_line.clear()
 	var fit := 0
-	for it in lay:
+	for it: Array in lay:
 		var ok := world.placement_error(team, key, it[0], float(it[1]), true) == ""
 		_line.append([it[0], it[1], it[2], ok])
 		if ok:
@@ -960,7 +960,7 @@ func _end_line(lay: bool, at := Vector2.INF) -> void:
 				place_at(at)
 		else:
 			var items := []
-			for it in _line:
+			for it: Array in _line:
 				if it[3]:
 					items.append([it[0], it[1], it[2]])
 			if not items.is_empty():

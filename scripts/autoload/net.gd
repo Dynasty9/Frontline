@@ -293,7 +293,7 @@ func player_name(id: int) -> String:
 ## The first colour nobody has yet.
 func _free_color() -> int:
 	var used := {}
-	for id in players:
+	for id: int in players:
 		used[int(players[id].get("col", -1))] = true
 	for i in PLAYER_COLORS.size():
 		if not used.has(i):
@@ -328,7 +328,7 @@ func _on_peer_connected(id: int) -> void:
 		_arriving[id] = true
 		if not in_game:
 			_broadcast_lobby()
-		get_tree().create_timer(30.0, true, false, true).timeout.connect(func():
+		get_tree().create_timer(30.0, true, false, true).timeout.connect(func() -> void:
 			# still hasn't said who they are: not a player of this game
 			if _arriving.erase(id) and multiplayer.is_server():
 				_drop_later(id)
@@ -674,7 +674,7 @@ func press_ready(on: bool) -> void:
 ## pressed Ready, by id.
 func unready() -> Array:
 	var ids: Array = []
-	for id in players:
+	for id: int in players:
 		if int(id) != 1 and not bool(players[id].get("ready", false)):
 			ids.append(int(id))
 	ids.sort()
@@ -683,7 +683,7 @@ func unready() -> Array:
 
 func unready_names() -> Array:
 	var names: Array = []
-	for id in unready():
+	for id: int in unready():
 		names.append(String(players[id].name))
 	return names
 
@@ -737,7 +737,7 @@ func _herd_to_locked_side() -> void:
 	var t := locked_side()
 	if t < 0:
 		return
-	for id in players:
+	for id: int in players:
 		if int(players[id].team) >= 0:
 			players[id].team = t
 
@@ -815,7 +815,7 @@ func start_game() -> void:
 		# co-op: the AI always commands the side nobody plays
 		s["ai_fill"] = true
 	var humans := [false, false]
-	for id in players:
+	for id: int in players:
 		var t := int(players[id].team)
 		if t >= 0:
 			humans[t] = true
@@ -832,7 +832,7 @@ func start_game() -> void:
 		# every player on its side
 		var md := MissionList.find(mk)
 		s["ai_teams"] = []
-		for id in players:
+		for id: int in players:
 			if int(players[id].team) >= 0:
 				players[id].team = int(md.get("side", 0))
 	s["players"] = players.duplicate(true)

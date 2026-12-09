@@ -488,7 +488,7 @@ var _at := Transform3D.IDENTITY
 ## One part with a procedural surface, optionally tinted to a colour, placed
 ## in the piece (`xf`, else at p turned by rot).
 ## cut: paving, holed where the ground under it is cratered or dug out.
-func _m(mesh: Mesh, kind: String, p: Vector3, col = null, rot := Vector3.ZERO, shadow := true, cut := false, xf: Variant = null) -> void:
+func _m(mesh: Mesh, kind: String, p: Vector3, col: Variant = null, rot := Vector3.ZERO, shadow := true, cut := false, xf: Variant = null) -> void:
 	var local: Transform3D = xf if xf is Transform3D else Mats.place(p, rot)
 	if cut and (mesh is BoxMesh or mesh is BevelMesh):
 		mesh = _paving_mesh(mesh, local)
@@ -735,7 +735,7 @@ func _leaf(r: float, p: Vector3, col: Color, shadow := true) -> void:
 
 
 ## A straight member between two local points (legs, braces, chains, rails).
-func _beam(a: Vector3, b: Vector3, t: float, kind: String, col = null, shadow := true) -> void:
+func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, shadow := true) -> void:
 	var d := b - a
 	var L := d.length()
 	if L < 0.001:
@@ -762,7 +762,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 		"road_marker":
 			_m(Res.box(Vector3(0.12, 0.95, 0.16)), "paint", Vector3(0, 0.475, 0), Color(0.73, 0.72, 0.65))
 			_m(Res.box(Vector3(0.125, 0.22, 0.165)), "metal_dark", Vector3(0, 0.73, 0), Color(0.06, 0.065, 0.06))
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				_m(Res.box(Vector3(0.01, 0.1, 0.07)), "paint", Vector3(side * 0.067, 0.73, 0), Color(0.82, 0.25, 0.06) if side > 0 else Color(0.85, 0.86, 0.78), Vector3.ZERO, false)
 		"alpine_stones":
 			var scale := float(ex)
@@ -996,10 +996,10 @@ func _make(h: Node3D, kind: String, ex) -> void:
 					if rng.randf() < 0.85:
 						_leaf(rng.randf_range(0.15, 0.24), Vector3(-g.x * 0.5 + (k + 0.5) * g.x / per, 0.13, -g.z * 0.5 + (r + 0.5) * g.z / rows), leaf, false)
 		"clothesline":
-			for x in [-2.0, 2.0]:
+			for x: float in [-2.0, 2.0]:
 				_m(Res.box(Vector3(0.07, 1.9, 0.07)), "wood", Vector3(x, 0.95, 0))
 				_m(Res.box(Vector3(0.06, 0.06, 0.9)), "wood", Vector3(x, 1.85, 0))
-			for z in [-0.35, 0.35]:
+			for z: float in [-0.35, 0.35]:
 				_sag(h.transform * Vector3(-2.0, 1.85, z), h.transform * Vector3(2.0, 1.85, z), 0.15)
 				for i in rng.randi_range(2, 3):
 					_m(Res.box(Vector3(rng.randf_range(0.4, 0.7), rng.randf_range(0.5, 0.75), 0.02)), "fabric", Vector3(-1.4 + i * 1.1 + rng.randf_range(-0.2, 0.2), 1.45, z), CANVAS[rng.randi() % CANVAS.size()].lightened(0.25), Vector3.ZERO, false)
@@ -1129,7 +1129,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 
 
 func _bench(o: Vector3) -> void:
-	for x in [-0.8, 0.8]:
+	for x: float in [-0.8, 0.8]:
 		_m(Res.box(Vector3(0.06, 0.45, 0.42)), "metal_dark", o + Vector3(x, 0.225, 0), null, Vector3.ZERO, false)
 		_m(Res.box(Vector3(0.05, 0.45, 0.05)), "metal_dark", o + Vector3(x, 0.66, 0.21), null, Vector3.ZERO, false)
 	for k in 3:
@@ -1198,7 +1198,7 @@ func _wire(a: Vector3, yaw_a: float, ex) -> void:
 	var ba := Basis(Vector3.UP, yaw_a)
 	var bb := Basis(Vector3.UP, yaw_b)
 	var flip := -1.0 if (ba * Vector3.BACK).dot(bb * Vector3.BACK) < 0.0 else 1.0
-	for z in [-0.8, 0.0, 0.8]:
+	for z: float in [-0.8, 0.0, 0.8]:
 		_sag(a + ba * Vector3(0, 7.66, z), b + bb * Vector3(0, 7.66, z * flip), 0.15 + a.distance_to(b) * 0.018)
 
 

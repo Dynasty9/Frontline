@@ -185,7 +185,7 @@ class Hull:
 ## The hull as a solid.
 ## `joins`: the panel joints' stations (z), where the hull's own every other
 ## station would fall wrongly (a nose given extra stations to round it).
-static func _hull(k: VehicleModels, p: Node3D, h: Hull, key: String, mat: String, col = null, grow := 0.0, joins: Array = []) -> Variant:
+static func _hull(k: VehicleModels, p: Node3D, h: Hull, key: String, mat: String, col: Variant = null, grow := 0.0, joins: Array = []) -> Variant:
 	var mesh := h.mesh(key, grow)
 	if h.n >= 10:
 		mesh = VehicleBody.skin(mesh, key)
@@ -213,7 +213,7 @@ static func _hull(k: VehicleModels, p: Node3D, h: Hull, key: String, mat: String
 
 
 ## A patch on the hull, on the right (sx 1), the left (-1) or both (0).
-static func _patch(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, mat: String, col = null, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
+static func _patch(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, mat: String, col: Variant = null, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
 	for s in ([1.0, -1.0] if sx == 0.0 else [sx]):
 		if mat == "glass":
 			_pane(k, p, h, key, z0, z1, t0, t1, col, grow, depth, s)
@@ -234,7 +234,7 @@ static func _patch(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float,
 ## One pane of glass laid on the hull between z0..z1 and t0..t1 on one side
 ## (sx 1 or -1), in its rubber seal: the glass part (VmPlane.cockpit clears
 ## it over a crew).
-static func _pane(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, col = null, grow := 0.012, depth := 0.03, sx := 1.0) -> Variant:
+static func _pane(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, col: Variant = null, grow := 0.012, depth := 0.03, sx := 1.0) -> Variant:
 	var pkey := "%s%s" % [key, "r" if sx > 0.0 else "l"]
 	var mesh := h.patch(pkey, z0, z1, t0, t1, grow, depth, sx)
 	# (on a round hull the pane is curved glass, its reflection sliding
@@ -401,7 +401,7 @@ static func _wipers(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, 
 ## narrows. `free` rounds off a tip with nothing on it (no endplate fin);
 ## `both` false builds only the right half (a tailplane on one side of a
 ## pylon, its root at le.x).
-static func _tailplane(k: VehicleModels, p: Node3D, le: Vector3, chord: float, tip_chord: float, span: float, depth: float, mat: String, col = null, sweep := 0.0, free := false, both := true) -> void:
+static func _tailplane(k: VehicleModels, p: Node3D, le: Vector3, chord: float, tip_chord: float, span: float, depth: float, mat: String, col: Variant = null, sweep := 0.0, free := false, both := true) -> void:
 	var tip_depth := depth * tip_chord / chord
 	var stations: Array = [[le, chord, depth], [le + Vector3(span, 0, sweep), tip_chord, tip_depth]]
 	if free:
@@ -419,7 +419,7 @@ static func _tailplane(k: VehicleModels, p: Node3D, le: Vector3, chord: float, t
 ## every service helicopter wears. Paint (no silhouette, a few triangles),
 ## in the skin's own finish so camouflage carries on under it. `x` moves the
 ## outline across (an engine's cowling beside the centreline).
-static func _cowl_top(k: VehicleModels, p: Node3D, outline: Array, y: float, inset: float, splits: Array, odd: Array, mat: String, col = null, x := 0.0) -> void:
+static func _cowl_top(k: VehicleModels, p: Node3D, outline: Array, y: float, inset: float, splits: Array, odd: Array, mat: String, col: Variant = null, x := 0.0) -> void:
 	var placed := VehicleModels._v2(outline)
 	for i in placed.size():
 		placed[i] = placed[i] + Vector2(x, 0)
@@ -470,7 +470,7 @@ static func _cowl_top(k: VehicleModels, p: Node3D, outline: Array, y: float, ins
 ## the outline overhangs the hull's narrowing flank, the skirt's foot is
 ## pulled in onto the flank, so it slopes down into the side like a cowling's
 ## lower panel instead of hanging in the air.
-static func _skirt(k: VehicleModels, p: Node3D, h: Hull, key: String, outline: Array, y0: float, drop: float, mat: String, col = null, x := 0.0) -> void:
+static func _skirt(k: VehicleModels, p: Node3D, h: Hull, key: String, outline: Array, y0: float, drop: float, mat: String, col: Variant = null, x := 0.0) -> void:
 	var flank := _flank_skin(h, 1.0)
 	var foot := PackedVector3Array()
 	var head := PackedVector3Array()
@@ -507,18 +507,18 @@ static func _rz(pts: Array, z: float) -> PackedVector3Array:
 
 
 ## A cylinder from a to b (radius ra at a, rb at b).
-static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, ra: float, mat: String, col = null, segs := 8, rb := -1.0, shadow := true) -> Variant:
+static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, ra: float, mat: String, col: Variant = null, segs := 8, rb := -1.0, shadow := true) -> Variant:
 	return VehicleFrames.tube(k, p, a, b, ra, mat, col, segs, shadow, rb)
 
 
 ## A tube along a polyline.
-static func _path(k: VehicleModels, p: Node3D, pts: Array, r: float, mat: String, col = null, segs := 8) -> void:
+static func _path(k: VehicleModels, p: Node3D, pts: Array, r: float, mat: String, col: Variant = null, segs := 8) -> void:
 	VehicleFrames.path(k, p, pts, r, mat, col, segs)
 
 
 ## A box in a rotated frame (base, about origin) without a pivot node of its
 ## own, so it merges with the rest of its parent: blades round a hub.
-static func _rbox(k: VehicleModels, p: Node3D, base: Basis, s: Vector3, lpos: Vector3, mat: String, col = null, lrot := Vector3.ZERO, shadow := true, origin := Vector3.ZERO) -> Variant:
+static func _rbox(k: VehicleModels, p: Node3D, base: Basis, s: Vector3, lpos: Vector3, mat: String, col: Variant = null, lrot := Vector3.ZERO, shadow := true, origin := Vector3.ZERO) -> Variant:
 	return k._box(p, s, origin + base * lpos, mat, col, (base * Basis.from_euler(lrot)).get_euler(), shadow)
 
 
@@ -607,7 +607,7 @@ static func _fin_paint(k: VehicleModels, p: Node3D, half: float, z: float, y: fl
 ## height y, `length` long and `width` wide at its broadest, darkening the
 ## hull's paint (mat, col) under it, `lift` off the skin (more where a
 ## painted patch already stands on it).
-static func _flank_soot(k: VehicleModels, p: Node3D, h: Hull, z: float, y: float, length: float, width: float, mat: String, col, lift := 0.004) -> void:
+static func _flank_soot(k: VehicleModels, p: Node3D, h: Hull, z: float, y: float, length: float, width: float, mat: String, col: Variant, lift := 0.004) -> void:
 	for sd: float in [1.0, -1.0]:
 		VehicleAircraft.paint(k, p, VehicleAircraft.face(Vector3(sd, y, z), Vector3(sd, 0, 0), Vector3.BACK, _flank_skin(h, sd)), VehicleAircraft.soot(length, width, mat, col), mat, 0, lift)
 
@@ -627,7 +627,7 @@ static func _number(k: VehicleModels, fixed: String, places: Array, salt := 0) -
 ## stain in the paint's own finish (not soot-black), up to `length` long.
 ## Where each runs, its length and width come from the airframe's seed, so
 ## no two of a kind weep alike (scenery and wrecks share one set).
-static func _weep(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, y: float, count: int, length: float, mat: String, col = null, lift := 0.004) -> void:
+static func _weep(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, y: float, count: int, length: float, mat: String, col: Variant = null, lift := 0.004) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([k.kit_seed, 29, roundi(z0 * 10.0)])
 	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
@@ -665,7 +665,7 @@ static func _tail_rotor(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: f
 ## A fin (side profile pairs z, y, convex, extruded x0..x1) with a round duct
 ## through it at centre c, radius rd: the fin is built as convex slices round
 ## the hole, so the duct is open.
-static func _ducted_fin(k: VehicleModels, p: Node3D, key: String, prof: Array, c: Vector2, rd: float, x0: float, x1: float, mat: String, col = null, segs := 16) -> void:
+static func _ducted_fin(k: VehicleModels, p: Node3D, key: String, prof: Array, c: Vector2, rd: float, x0: float, x1: float, mat: String, col: Variant = null, segs := 16) -> void:
 	var poly := VehicleModels._v2(prof)
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
@@ -681,7 +681,7 @@ static func _ducted_fin(k: VehicleModels, p: Node3D, key: String, prof: Array, c
 			var av := fposmod((v - c).angle() - a0, TAU)
 			if av > 0.0001 and av < a1 - a0 - 0.0001:
 				mids.append([av, v])
-		mids.sort_custom(func(m1, m2): return m1[0] < m2[0])
+		mids.sort_custom(func(m1, m2) -> bool: return m1[0] < m2[0])
 		for m in mids:
 			pts.append((m[1] as Vector2).x)
 			pts.append((m[1] as Vector2).y)
@@ -738,8 +738,8 @@ static func _fan(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 
 ## Skids: tubes at ±x from z0 to z1 (upturned at the front), on cross tubes at
 ## the zs that rise to the belly (half width bx at height by).
-static func _skids(k: VehicleModels, p: Node3D, x: float, z0: float, z1: float, cz: Array, bx: float, by: float, r := 0.045, mat := "gunmetal_w", col = null) -> void:
-	for s in [-1.0, 1.0]:
+static func _skids(k: VehicleModels, p: Node3D, x: float, z0: float, z1: float, cz: Array, bx: float, by: float, r := 0.045, mat := "gunmetal_w", col: Variant = null) -> void:
+	for s: float in [-1.0, 1.0]:
 		var y := r + 0.01
 		var shoes := []
 		for z in cz:
@@ -755,7 +755,7 @@ static func _skids(k: VehicleModels, p: Node3D, x: float, z0: float, z1: float, 
 static func _gear(k: VehicleModels, p: Node3D, top: Vector3, axle: Vector3, r: float, w: float, twin := false) -> void:
 	VehicleAircraft.gear_leg(k, p, top, axle + Vector3(0, r * 0.3, 0), 0.075, Color(0.25, 0.27, 0.24))
 	if twin:
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			k._wheel(p, axle + Vector3(s * (w * 0.5 + 0.03), 0, 0), r, w)
 		_tube(k, p, axle - Vector3(w + 0.06, 0, 0), axle + Vector3(w + 0.06, 0, 0), 0.04, "gunmetal_w", null, 6)
 	else:
@@ -834,7 +834,7 @@ static func _minigun(k: VehicleModels, p: Node3D, pos: Vector3, ln := 0.75, door
 
 
 ## A rocket pod along Z centred at pos: tubes in its face (7 or 19).
-static func _rocket_pod(k: VehicleModels, p: Node3D, pos: Vector3, r: float, ln: float, mat := "paint", col = null, tubes := 7) -> void:
+static func _rocket_pod(k: VehicleModels, p: Node3D, pos: Vector3, r: float, ln: float, mat := "paint", col: Variant = null, tubes := 7) -> void:
 	VehicleAircraft.rocket_pod(k, p, pos, r, ln, mat, col, tubes)
 
 
@@ -933,7 +933,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 	if v == 2:
 		_patch(k, m, h, "heli_lb_dwin", -0.88, -0.25, -0.1, 2.55, "glass", null, 0.012)
 		_patch(k, m, h, "heli_lb_rwin", -0.06, 0.48, 0.2, 2.3, "glass", null, 0.012)
-		for z in [-0.2, 0.55]:
+		for z: float in [-0.2, 0.55]:
 			_patch(k, m, h, "heli_lb_seam%d" % int(z * 100), z - 0.012, z + 0.012, -2.6, 2.75, "gunmetal_w", null, 0.008)
 		# a cheat line down the flank
 		var stripe: Color = Color(0.82, 0.8, 0.74) if (col as Color).v < 0.6 else Color(0.18, 0.24, 0.36)
@@ -951,7 +951,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 			_patch(k, m, h, "heli_lb_rwin", -0.06, 0.48, 0.2, 2.3, "glass", null, 0.012)
 			_patch(k, m, h, "heli_lb_seam", 0.54, 0.57, -2.4, 2.6, "gunmetal_w", null, 0.008)
 		# seat backs, seen through the openings
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			k._box(m, Vector3(0.4, 0.62, 0.08), Vector3(s * 0.33, 1.22, -0.3), "plain" if k.wreck or k.burnt else "fabric", Color(0.2, 0.2, 0.18) if k.wreck or k.burnt else Color(0.24, 0.25, 0.21))
 	# roof fairing over the mast and the engine intake behind it (a pressed
 	# cowling's top edge is rolled, so it catches the light from above)
@@ -959,7 +959,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 		[-0.17, -0.55, 0.17, -0.55, 0.24, 0.1, 0.12, 0.6, -0.12, 0.6, -0.24, 0.1], 1.9, 2.2, 0.05), mat, col, Vector3.ZERO)
 	# its top: the mast fairing's panel and the intake cover behind it
 	_cowl_top(k, m, [-0.17, -0.55, 0.17, -0.55, 0.24, 0.1, 0.12, 0.6, -0.12, 0.6, -0.24, 0.1], 2.2, 0.05, [0.12], _patchwork(k, 2, 3), mat, col)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.03, 0.14, 0.32), Vector3(s * 0.27, 2.08, 0.2), "plain", dark, Vector3(0, 0, s * 0.35), false)
 	VehicleRotors.mast(k, m, Vector3(0, 2.36, -0.25), 0.1, 0.12, 0.38, [Vector2(2.38, 0.2)])
 	# exhaust under the boom root, the boom, the tail
@@ -988,7 +988,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 	k._add(m, VehicleModels.extrude_x("heli_lb_vent", [4.42, 1.74, 4.88, 1.74, 5.0, 1.24, 4.84, 1.22], -0.03, 0.03), mat, col, Vector3.ZERO)
 	_tube(k, m, Vector3(0, 1.26, 4.92), Vector3(0, 1.12, 5.12), 0.018, "gunmetal_w", null, 6)
 	_tailplane(k, m, Vector3(0, 2.57, 4.65), 0.36, 0.34, 0.8, 0.045, mat, col, 0.01)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.extrude_x("heli_lb_endp", [4.68, 2.4, 4.98, 2.4, 5.04, 2.8, 4.84, 2.8], -0.018, 0.018), mat, col, Vector3(s * 0.8, 0, 0))
 		VmPlane.nav_light(k, m, Vector3(s * 0.8, 2.56, 5.06), Vector3(0.03, 0.05, 0.05), s)
 	_tail_rotor(k, m, Vector3(-0.1, 1.76, 4.88), 2, 0.7, 0.11, -1.0)
@@ -1000,18 +1000,18 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 	VehicleFittings.searchlight(k, m, Vector3(0, 0.6, -1.55), Vector3(0, -0.955, -0.296), 0.07, 0.04)
 	_skids(k, m, 0.98, -1.5, 1.05, [-0.85, 0.5], 0.5, 0.62, 0.042, "gunmetal_w")
 	# a step on a stub post off each skid
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFrames.step(k, m, Vector3(s * 0.98, 0.15, -0.55), Vector2(0.16, 0.3), Vector3.ZERO, "steel")
 		_tube(k, m, Vector3(s * 0.98, 0.1, -0.55), Vector3(s * 0.98, 0.14, -0.55), 0.03, "steel", null, 6)
 	if v == 0:
 		# the external personnel benches, two a side, facing out: the padded
 		# seat on its tray with a lip along the outer edge (its pad covered in
 		# nylon, like the crew seats, not the cotton duck of a truck's tilt)
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			k._box(m, Vector3(0.46, 0.05, 1.85), Vector3(s * 1.05, 0.78, -0.12), "gunmetal_w")
 			VehicleCab.bench(k, m, Vector3(s * 1.05, 0.82, -0.12), Vector3(0.42, 0.04, 1.75), Vector3(s, 0, 0), Vector3.ZERO, "fabric", Color(0.18, 0.19, 0.16))
 			k._box(m, Vector3(0.04, 0.08, 1.85), Vector3(s * 1.28, 0.8, -0.12), "gunmetal_w", null, Vector3.ZERO, false)
-			for z in [-0.85, 0.5]:
+			for z: float in [-0.85, 0.5]:
 				_tube(k, m, Vector3(s * 0.95, 0.38, z), Vector3(s * 1.1, 0.76, z), 0.025, "gunmetal_w", null, 6)
 				_tube(k, m, Vector3(s * 0.66, 0.92, z), Vector3(s * 0.85, 0.77, z), 0.025, "gunmetal_w", null, 6)
 			# a grab rail over the doorway
@@ -1020,7 +1020,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 		# the weapons cross-bar under the cabin floor: minigun inboard, pod out
 		_tube(k, m, Vector3(-1.62, 0.92, 0.0), Vector3(1.62, 0.92, 0.0), 0.05, "gunmetal_w", null, 10)
 		k._box(m, Vector3(3.0, 0.09, 0.16), Vector3(0, 0.88, 0.0), "gunmetal_w")
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			# the pylons hung under the bar, sway braces down onto the gun's
 			# housing and the pod
 			VehicleAircraft.hardpoint(k, m, Vector3(s * 1.0, 0.835, -0.1), 0.42, 0.09, null, 0.075, 0.08, "gunmetal_w", 0.0)
@@ -1105,7 +1105,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 		_patch(k, m, h, "heli_gh_eyeb", -5.25, -4.55, 1.08, 1.92, "glass", null, 0.012, 0.05, 1.0)
 	_patch(k, m, h, "heli_gh_eyep", -5.25, -4.55, 1.47, 1.53, mat, col, 0.02, 0.02, 1.0)
 	# door seams, the gunners' windows (open), the sliding cabin doors
-	for z in [-5.2, -3.7, -2.8, -0.8]:
+	for z: float in [-5.2, -3.7, -2.8, -0.8]:
 		_patch(k, m, h, "heli_gh_seam%d" % int(z * 10), z - 0.014, z + 0.014, -1.7, 0.96, "gunmetal_w", null, 0.008)
 	_patch(k, m, h, "heli_gh_seamb", -2.8, -0.8, -1.72, -1.66, "gunmetal_w", null, 0.008)
 	# (the gunners' open windows dark like the cabin behind the doors; a
@@ -1139,7 +1139,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 		[-0.42, -3.15, 0.42, -3.15, 0.6, -2.55, 0.6, 0.55, 0.32, 1.25, -0.32, 1.25, -0.6, 0.55, -0.6, -2.55], 2.45, 3.12, 0.2, 0.0, true), mat, col, Vector3.ZERO)
 	_skirt(k, m, h, "heli_gh_tskirt", [-0.75, -3.7, 0.75, -3.7, 0.98, -2.9, 0.98, 0.9, 0.6, 1.8, -0.6, 1.8, -0.98, 0.9, -0.98, -2.9], 2.45, 0.4, mat, col)
 	_cowl_top(k, m, [-0.42, -3.15, 0.42, -3.15, 0.6, -2.55, 0.6, 0.55, 0.32, 1.25, -0.32, 1.25, -0.6, 0.55, -0.6, -2.55], 3.12, 0.2, [-2.55, -1.45, 0.0], _patchwork(k, 4, 1), mat, col)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.loft("heli_gh_eng", [-0.36, -2.3, 0.36, -2.3, 0.4, 0.75, -0.4, 0.75], [-0.24, -2.1, 0.24, -2.1, 0.26, 0.6, -0.26, 0.6], 2.48, 3.08, 0.15, 0.0, true), mat, col, Vector3(s * 0.78, 0, 0))
 		_skirt(k, m, h, "heli_gh_eskirt%s" % ("r" if s > 0.0 else "l"), [-0.36, -2.3, 0.36, -2.3, 0.4, 0.75, -0.4, 0.75], 2.48, 0.45, mat, col, s * 0.78)
 		_cowl_top(k, m, [-0.24, -2.1, 0.24, -2.1, 0.26, 0.6, -0.26, 0.6], 3.08, 0.15, [-0.85], _patchwork(k, 2, 4 + int(s)), mat, col, s * 0.78)
@@ -1155,7 +1155,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	k._cyl(m, 0.13, 0.15, 0.3, Vector3(0, 3.24, 1.05), Vector3.ZERO, "gunmetal_w", null, 8)
 	VehicleAircraft.wire_cutter(k, m, Vector3(0.04, 0.42, 0.08), Vector3(0, 2.75, -4.62), Vector3(0.5, 0, 0))
 	VehicleAircraft.wire_cutter(k, m, Vector3(0.04, 0.3, 0.08), Vector3(0, 0.9, -6.2), Vector3(-0.6, 0, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.32, 1.72, -6.2), Vector3(s * 0.32, 1.7, -6.95), 0.018, "steel", null)
 		# steps, the cabin door's grab handle, the navigation lights
 		VehicleFrames.step(k, m, Vector3(s * 1.2, 0.7, -4.6), Vector2(0.12, 0.3))
@@ -1176,7 +1176,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	_tail_rotor(k, cant, Vector3.ZERO, 4, 1.68, 0.25, 1.0, 0.3)
 	k._cyl(k.tail_rotor, 0.16, 0.24, 0.12, Vector3(0.14, 0, 0), Vector3(0, 0, -PI / 2), mat, col, 8)
 	_tailplane(k, m, Vector3(0, 2.265, 7.3), 1.02, 0.6, 2.1, 0.09, mat, col, 0.4)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.extrude_x("heli_gh_endp", [7.68, 0.0, 8.32, 0.0, 8.5, 0.62, 8.08, 0.62], -0.03, 0.03), mat, col, Vector3(s * 2.1, 2.27, 0), Vector3(0, 0, -s * 0.38))
 		k._team_mark(m, team, Vector3(s * 0.4, 2.06, 4.6), Vector3(0.02, 0.24, 0.8))
 	VehicleFittings.antenna(k, m, Vector3(0, 2.4, 3.6), 0, Vector3(0, 0.32, 0.3), 0.014, "gunmetal_w", null, "whip")
@@ -1187,7 +1187,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	k._wheel(m, Vector3(0, 0.24, 6.48), 0.24, 0.16)
 	# main gear: drag beams and shock struts under faceted fairings, faceted
 	# hub covers
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var wp := k._wheel(m, Vector3(s * 1.48, 0.38, -3.95), 0.38, 0.26)
 		VehicleAircraft.trailing_gear(k, m, Vector3(s * 0.78, 0.68, -4.35), Vector3(s * 1.08, 1.3, -3.8), Vector3(s * 1.48, 0.38, -3.95), Vector2(0.38, 0.26), 0.07, 0.08, "gunmetal_w", null, Vector3(0.22, 0.62, 0.3), mat, col, wp, 0.3, 8, Vector2(0.61, 0.977))
 	# door guns: miniguns on swing-out mounts in the gunners' windows. The
@@ -1196,7 +1196,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	# the recoil; each gun feeds from inboard (the feeder turned to the
 	# cabin's side), its chute running back in through the window to the
 	# ammunition box on the floor
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var gp := Vector3(s * 1.34, 1.62, -3.05)
 		var hinge := Vector3(s * 1.1, 1.36, -3.42)
 		var socket := gp + Vector3(0, -0.215, 0)
@@ -1214,7 +1214,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 		# cabin's rear, braced to the floor, two pylons and two pods a side;
 		# each wing a thick aerofoil drooping 6 degrees, its tip rounded off
 		VehicleAirfoils.surface(k, m, [[Vector3(0.93, 2.275, -0.54), 0.88, 0.18], [Vector3(3.07, 2.06, -0.54), 0.88, 0.18], [Vector3(3.11, 2.056, -0.48), 0.76, 0.11]], mat, col)
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			k._box(m, Vector3(0.3, 0.24, 1.0), Vector3(s * 1.05, 2.3, -0.1), mat, col)
 			_tube(k, m, Vector3(s * 2.3, 2.08, -0.1), Vector3(s * 1.1, 0.95, -0.1), 0.045, "gunmetal_w", null, 6)
 			for j in 2:
@@ -1265,12 +1265,12 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	else:
 		_patch(k, m, h, "heli_hu_wind", -7.72, -6.98, 0.12, 2.88, "glass", null, 0.012, 0.05, 1.0)
 	_wipers(k, m, h, -7.72, -6.98, 0.12, 2.88)
-	for t in [1.0, 1.5, 2.0]:
+	for t: float in [1.0, 1.5, 2.0]:
 		_patch(k, m, h, "heli_hu_post%d" % int(t * 10), -7.72, -6.98, t - 0.04, t + 0.04, mat, col, 0.022, 0.02, 1.0)
 	_patch(k, m, h, "heli_hu_chin", -7.76, -7.08, -1.86, -1.14, "glass", null, 0.012, 0.05)
 	_patch(k, m, h, "heli_hu_side", -6.88, -5.86, -0.55, 0.86, "glass", null, 0.012, 0.05)
 	_patch(k, m, h, "heli_hu_sidep", -6.4, -6.33, -0.55, 0.86, mat, col, 0.022, 0.02)
-	for z in [-5.58, -4.72]:
+	for z: float in [-5.58, -4.72]:
 		_patch(k, m, h, "heli_hu_dseam%d" % int(-z * 10), z - 0.014, z + 0.014, -1.85, 0.92, "gunmetal_w", null, 0.008, 0.03, 1.0)
 	var hrng := VehicleCargo.kit(k, m, Vector3(1.3, 2.0, -5.15), 73)
 	if k.wreck or k.burnt or (hrng != null and hrng.randf() < 0.25):
@@ -1290,13 +1290,13 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	_weep(k, m, h, 3.3, 7.6, 3.05, 2, 1.2, mat, col)
 	# the ramp: hinge line, its edges under the tail, the door in the back
 	_patch(k, m, h, "heli_hu_hinge", 4.56, 4.66, 4.8, 7.2, "gunmetal_w", null, 0.012, 0.03, 1.0)
-	for t in [4.85, 6.15]:
+	for t: float in [4.85, 6.15]:
 		_patch(k, m, h, "heli_hu_redge%d" % int(t * 10), 4.6, 7.95, t - 0.04, t + 0.04, "gunmetal_w", null, 0.01, 0.03, 1.0)
 	k._box(m, Vector3(1.9, 0.05, 0.05), Vector3(0, 2.3, 7.96), "gunmetal_w", null, Vector3.ZERO, false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.05, 0.75, 0.05), Vector3(s * 0.95, 1.93, 7.96), "gunmetal_w", null, Vector3.ZERO, false)
 	# fuel sponsons down the flanks
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var base := [1.02, 0.78, 1.72, 0.82, 1.92, 1.05, 1.92, 1.42, 1.74, 1.66, 1.02, 1.7]
 		var rings := []
 		for zf in [[-4.75, 0.3], [-4.25, 0.86], [-3.8, 1.0], [3.0, 1.0], [3.75, 0.86], [4.3, 0.35]]:
@@ -1306,7 +1306,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 				pts.append(1.24 + (float(base[i + 1]) - 1.24) * float(zf[1]))
 			rings.append(_rz(pts, float(zf[0])))
 		k._add(m, VehicleModels.solid(rings, "heli_hu_spon%s" % ("r" if s > 0.0 else "l")), mat, col, Vector3.ZERO)
-		for z in [-2.0, 0.6]:
+		for z: float in [-2.0, 0.6]:
 			k._box(m, Vector3(0.03, 0.42, 0.03), Vector3(s * 1.935, 1.24, z), "gunmetal_w", null, Vector3.ZERO, false)
 		k._cyl(m, 0.07, 0.07, 0.04, Vector3(s * 1.84, 1.6, -1.0), Vector3.ZERO, "gunmetal_w", null, 8, false)
 		# the gear: two wheels forward of the sponsons, two under their tails
@@ -1319,10 +1319,10 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	k._box(m, Vector3(0.5, 0.18, 0.3), Vector3(1.3, 3.02, -5.15), "gunmetal_w", null, Vector3(0, 0, -0.5))
 	_tube(k, m, Vector3(1.55, 3.0, -5.15), Vector3(1.55, 2.6, -5.15), 0.015, "steel", null, 4)
 	# cargo hooks, the FLIR ball, pitots
-	for z in [-1.5, 0.0, 1.5]:
+	for z: float in [-1.5, 0.0, 1.5]:
 		k._box(m, Vector3(0.2, 0.12, 0.3), Vector3(0, 0.66, z), "gunmetal_w")
 	VehicleEquipment.sensor(k, m, Vector3(0, 0.7, -7.32), Vector3.ONE * 0.4, "paint", Color(0.28, 0.29, 0.28), "ball", Vector3(0.07, 0.07, 0.22))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.45, 2.3, -7.75), Vector3(s * 0.45, 2.28, -8.25), 0.02, "steel", null)
 	# forward pylon, the shaft tunnel, the tall aft pylon with its engines
 	# (their roof edges broken, as the fairings' formed panels are)
@@ -1339,7 +1339,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 		[-0.5, 5.0, 0.5, 5.0, 0.58, 5.4, 0.58, 6.9, -0.58, 6.9, -0.58, 5.4], 3.1, 5.02, 0.08), mat, col, Vector3.ZERO)
 	_cowl_top(k, m, [-0.5, 5.0, 0.5, 5.0, 0.58, 5.4, 0.58, 6.9, -0.58, 6.9, -0.58, 5.4], 5.02, 0.08, [5.55, 6.45], _patchwork(k, 3, 2), mat, col)
 	var eng := Hull.new([[3.3, 3.55, 0.32, 0.32, 0.32], [3.6, 3.55, 0.47, 0.47, 0.47], [6.25, 3.55, 0.47, 0.47, 0.47], [6.95, 3.55, 0.33, 0.33, 0.33]], 8, 2.2, PI / 8)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
 			cowling_rings.append(eng.ring(float(station[0])))
@@ -1404,7 +1404,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	VmPlane.cockpit(k, m, "heli_bf1", [[-5.2, 1.3, 0.5, 0.36, 0.02], [-4.6, 1.37, 0.58, 0.5, 0.02], [-3.6, 1.45, 0.64, 0.56, 0.02]], can1, [-4.3], PIT_GLASS, 0.4, Color(0.48, 0.49, 0.47), Color(0.4, 0.42, 0.33), false, false)
 	VmPlane.cockpit(k, m, "heli_bf2", [[-3.15, 1.52, 0.66, 0.62, 0.02], [-2.6, 1.54, 0.68, 0.74, 0.02], [-2.1, 1.55, 0.68, 0.72, 0.02]], can2, [-2.62], PIT_GLASS, 0.4, Color(0.48, 0.49, 0.47), Color(0.4, 0.42, 0.33), false, false)
 	_patch(k, m, h, "heli_bf_bow", -3.56, -3.2, 0.1, 2.9, mat, col, 0.026, 0.03, 1.0)
-	for t in [1.0, 2.0]:
+	for t: float in [1.0, 2.0]:
 		_patch(k, m, h, "heli_bf_rail%d" % int(t), -5.25, -2.05, t - 0.05, t + 0.05, mat, col, 0.022, 0.02, 1.0)
 	_patch(k, m, h, "heli_bf_nvps", -6.5, -6.0, 0.2, 2.8, "glass", null, 0.01, 0.04, 1.0)
 	# the bays, open; engine inlets; exhaust slots down the tail
@@ -1431,7 +1431,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	_ducted_fin(k, m, "heli_bf_duct", [5.05, 1.25, 5.45, 0.95, 6.6, 0.95, 6.98, 1.4, 6.98, 2.15, 6.6, 2.52, 5.45, 2.52, 5.05, 2.15],
 		Vector2(6.0, 1.72), 0.62, -0.19, 0.19, mat, col, 16)
 	_fan(k, m, Vector3(0, 1.72, 6.0), 8, 0.6, 0.13)
-	for a in [0.4, 2.2, 4.0]:
+	for a: float in [0.4, 2.2, 4.0]:
 		k._box(m, Vector3(0.03, 0.56, 0.08), Vector3(-0.1, 1.72 + sin(a) * 0.32, 6.0 + cos(a) * 0.32), "gunmetal_w", null, Vector3(-a + PI / 2, 0, 0), false)
 	k._add(m, VehicleModels.extrude_x("heli_bf_fin", [5.95, 2.45, 6.95, 2.45, 7.22, 3.35, 6.78, 3.38], -0.07, 0.07, 0.025), mat, col, Vector3.ZERO)
 	_tailplane(k, m, Vector3(0, 3.375, 6.6), 0.7, 0.45, 1.08, 0.07, mat, col, 0.25)
@@ -1439,7 +1439,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	# tailwheel under the boom
 	VehicleAircraft.tailwheel(k, m, Vector3(0, 1.34, 4.5), Vector3(0, 0.2, 4.88), Vector2(0.2, 0.12), 0.045)
 	k._wheel(m, Vector3(0, 0.2, 4.88), 0.2, 0.12)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		# main gear legs out of their stubs: trailing beams and struts,
 		# six-sided hub covers
 		k._box(m, Vector3(0.24, 0.24, 0.62), Vector3(s * 0.78, 0.8, -2.95), mat, col, Vector3(0, 0, s * 0.5))
@@ -1463,7 +1463,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	VehicleWeapons.rotary(k, k.turret, Vector3(0, -0.18, -0.4), Vector3(0, -0.18, -1.7), 3, 0.045, 0.022, [0.154, 0.938], "gunmetal_w", PI / 2)
 	k.mg_tip = k._tip(k.turret, Vector3(0, -0.18, -1.72))
 	# pitots and an antenna
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.25, 1.35, -5.8), Vector3(s * 0.25, 1.33, -6.35), 0.012, "steel", null)
 	k._box(m, Vector3(0.03, 0.16, 0.25), Vector3(0, 2.0, 1.5), "gunmetal_w")
 	# the rotor: five blades with swept tips, a faceted hub shroud
@@ -1519,12 +1519,12 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 	else:
 		_patch(k, m, h, "heli_mo_wind", -9.6, -8.55, 0.65, 5.35, "glass", null, 0.012, 0.05, 1.0)
 	_wipers(k, m, h, -9.6, -8.55, 0.65, 5.35)
-	for t in [1.6, 3.0, 4.4]:
+	for t: float in [1.6, 3.0, 4.4]:
 		_patch(k, m, h, "heli_mo_post%d" % int(t * 10), -9.6, -8.55, t - 0.05, t + 0.05, hi[0], hi[1], 0.022, 0.02, 1.0)
 	_patch(k, m, h, "heli_mo_chin", -9.55, -8.75, -2.2, -1.25, "glass", null, 0.012, 0.05)
 	_patch(k, m, h, "heli_mo_side", -8.45, -7.45, -0.35, 1.5, "glass", null, 0.012, 0.05)
 	# the cabin door (right, forward), windows down both sides
-	for z in [-6.85, -5.25]:
+	for z: float in [-6.85, -5.25]:
 		_patch(k, m, h, "heli_mo_dseam%d" % int(-z * 10), z - 0.015, z + 0.015, -2.0, 1.7, "gunmetal_w", null, 0.01, 0.03, 1.0)
 	var slid := 0.0 if k.wreck or k.burnt else 1.6
 	var mrng := VehicleCargo.kit(k, m, Vector3(1.3, 1.6, -6.0), 72)
@@ -1544,13 +1544,13 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 		_patch(k, m, h, "heli_mo_cw%d" % i, zc - 0.3, zc + 0.3, 0.15, 0.9, "glass", null, 0.012, 0.03, -1.0 if slid > 0.0 and i == 0 else 0.0)
 	# the ramp: hinge line, its edges
 	_patch(k, m, h, "heli_mo_hinge", 1.55, 1.65, 7.6, 10.4, "gunmetal_w", null, 0.012, 0.03, 1.0)
-	for t in [7.7, 10.3]:
+	for t: float in [7.7, 10.3]:
 		_patch(k, m, h, "heli_mo_redge%d" % int(t * 10), 1.6, 4.6, t - 0.05, t + 0.05, "gunmetal_w", null, 0.01, 0.03, 1.0)
 	# sponsons with the twin-wheel main gear, the twin nosewheel. Each is a
 	# moulded fairing, its section rounded over the bilge and the shoulder
 	# and shaded round: in six flat facets it read from above as a pale
 	# hexagonal drop tank hung on the flank.
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var base := [1.25, 0.66, 1.62, 0.665, 1.88, 0.7, 2.04, 0.8, 2.13, 0.96, 2.15, 1.14, 2.13, 1.3, 2.05, 1.42, 1.9, 1.52, 1.6, 1.57, 1.25, 1.58]
 		if k.wreck:
 			# (a wreck's keep their old facets)
@@ -1580,7 +1580,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 	VehicleFrames.tube(k, m, Vector3(1.62, 2.95, -6.1), Vector3(1.62, 2.61, -6.1), 0.008, "metal_dark", null, 6, false)
 	k._box(m, Vector3(0.06, 0.08, 0.045), Vector3(1.62, 2.58, -6.1), "gunmetal_w", null, Vector3.ZERO, false)
 	VehicleMounts.radome(k, m, Vector3(0, 0.88, -8.95), Vector3(1.3, 0.55, 1.3) * 0.9, lo[0], (lo[1] as Color).darkened(0.1))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.55, 2.35, -9.45), Vector3(s * 0.55, 2.32, -10.0), 0.02, "steel", null)
 	# the roof: gearbox fairing, three engines, their intakes and exhausts
 	# (the AW101's gearbox and engine cowlings are moulded, rounded over
@@ -1590,7 +1590,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 	_skirt(k, m, h, "heli_mo_rskirt", [-0.95, -5.5, 0.95, -5.5, 1.15, -4.7, 1.15, 1.2, 0.8, 2.3, -0.8, 2.3, -1.15, 1.2, -1.15, -4.7], 2.8, 0.3, hi[0], hi[1])
 	_cowl_top(k, m, [-0.6, -5.05, 0.6, -5.05, 0.82, -4.35, 0.82, 0.9, 0.5, 1.8, -0.5, 1.8, -0.82, 0.9, -0.82, -4.35], 3.6, 0.22, [-4.0, -3.1, -1.9, -0.9], _patchwork(k, 5, 1), hi[0], hi[1])
 	var eng := Hull.new([[-4.75, 3.25, 0.3, 0.3, 0.3], [-4.55, 3.25, 0.38, 0.4, 0.36], [-1.9, 3.25, 0.38, 0.4, 0.36], [-1.3, 3.25, 0.3, 0.32, 0.28]], 10, 2.4)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
 			cowling_rings.append(eng.ring(float(station[0])))
@@ -1676,7 +1676,7 @@ static func _hellcat(k: VehicleModels, team: int) -> void:
 	_patch(k, m, h, "heli_hc_post", -4.75, -3.62, 2.95, 3.05, mat, col, 0.022, 0.02, 1.0)
 	_patch(k, m, h, "heli_hc_chin", -5.1, -4.3, -2.1, -1.2, "glass", null, 0.012, 0.05)
 	_patch(k, m, h, "heli_hc_side", -3.5, -2.45, -0.35, 1.6, "glass", null, 0.012, 0.05)
-	for z in [-3.58, -2.35, -0.55]:
+	for z: float in [-3.58, -2.35, -0.55]:
 		_patch(k, m, h, "heli_hc_seam%d" % int(-z * 100), z - 0.014, z + 0.014, -2.2, 1.75, "gunmetal_w", null, 0.008)
 	_patch(k, m, h, "heli_hc_dwin", -2.05, -0.95, 0.15, 1.35, "glass", null, 0.012)
 	_door_rail(k, m, h, -2.4, 0.5, 1.75, 1.85, 0.016)
@@ -1685,13 +1685,13 @@ static func _hellcat(k: VehicleModels, team: int) -> void:
 		[-0.42, -2.9, 0.42, -2.9, 0.6, -2.2, 0.6, 0.9, 0.3, 1.8, -0.3, 1.8, -0.6, 0.9, -0.6, -2.2], 2.3, 2.95, 0.08), mat, col, Vector3.ZERO)
 	_skirt(k, m, h, "heli_hc_rskirt", [-0.72, -3.3, 0.72, -3.3, 0.9, -2.5, 0.9, 1.2, 0.5, 2.3, -0.5, 2.3, -0.9, 1.2, -0.9, -2.5], 2.3, 0.26, mat, col)
 	_cowl_top(k, m, [-0.42, -2.9, 0.42, -2.9, 0.6, -2.2, 0.6, 0.9, 0.3, 1.8, -0.3, 1.8, -0.6, 0.9, -0.6, -2.2], 2.95, 0.08, [-2.1, -1.25, -0.15, 0.9], _patchwork(k, 5, 1), mat, col)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.04, 0.3, 0.5), Vector3(s * 0.8, 2.62, -1.9), "plain", dark, Vector3(0, 0, s * 0.3), false)
 		VehicleAircraft.turbine_exhaust(k, m, Vector3(s * 0.6, 2.62, 0.75), Vector3(s * 0.98, 2.62, 1.1), 0.17, 0.15)
 	VehicleRotors.mast(k, m, Vector3(0, 3.12, -0.7), 0.14, 0.18, 0.45, [Vector2(3.02, 0.3)])
 	# the sensor turret standing on its neck on the nose, pitots, wire cutters
 	VehicleEquipment.sensor(k, m, Vector3(0, 2.28, -4.85), Vector3.ONE * 0.21 * 2.0, "paint", Color(0.3, 0.31, 0.3), "ball", Vector3(0.12, 0.15, -0.3))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.35, 1.6, -5.1), Vector3(s * 0.35, 1.58, -5.65), 0.015, "steel", null)
 	VehicleAircraft.wire_cutter(k, m, Vector3(0.04, 0.34, 0.08), Vector3(0, 2.62, -3.7), Vector3(0.5, 0, 0))
 	# the tail: pylon, tail rotor on its left, tailplane on its right
@@ -1710,12 +1710,12 @@ static func _hellcat(k: VehicleModels, team: int) -> void:
 	VehicleFittings.antenna(k, m, Vector3(0, 2.36, 3.0), 0, Vector3(0, 0.3, 0.25), 0.012, "gunmetal_w", null, "whip")
 	# skids and their steps
 	_skids(k, m, 1.15, -3.3, 0.95, [-2.55, 0.25], 0.7, 0.8, 0.05, "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFrames.step(k, m, Vector3(s * 1.15, 0.18, -3.0), Vector2(0.16, 0.34), Vector3.ZERO, "steel")
 		VmPlane.nav_light(k, m, Vector3(s * 1.0, 1.2, -4.0), Vector3(0.05, 0.06, 0.06), s)
 		k._team_mark(m, team, Vector3(s * 0.29, 2.14, 4.4), Vector3(0.02, 0.18, 0.7))
 	# weapon pylons: a minigun inboard, a rocket pod out
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.loft("heli_hc_pyl%d" % int(s), _mx([0.0, -0.45, 1.0, -0.3, 1.0, 0.15, 0.0, 0.3], s), _mx([0.0, -0.4, 1.0, -0.27, 1.0, 0.12, 0.0, 0.25], s), 0.0, 0.1),
 			mat, col, Vector3(s * 0.85, 1.05, -1.25))
 		VehicleAircraft.hardpoint(k, m, Vector3(s * 1.3, 1.05, -1.3), 0.5, 0.16, null, 0.09, 0.08, "gunmetal_w", 0.04)
@@ -1754,7 +1754,7 @@ static func _beacon(k: VehicleModels) -> Color:
 ## A faceted canopy of flat panes: a glass loft between two XZ outlines (at
 ## y0 and y1), framed with bars along its edges in the airframe's paint.
 ## Returns the glass part (VmPlane.cockpit clears it over a crew).
-static func _canopy(k: VehicleModels, p: Node3D, key: String, bottom: Array, top: Array, y0: float, y1: float, mat: String, col = null, r := 0.03) -> Variant:
+static func _canopy(k: VehicleModels, p: Node3D, key: String, bottom: Array, top: Array, y0: float, y1: float, mat: String, col: Variant = null, r := 0.03) -> Variant:
 	var glass: Variant = k._add(p, VehicleModels.loft(key, bottom, top, y0, y1), "glass", null, Vector3.ZERO)
 	var nb := bottom.size() >> 1
 	for i in nb:
@@ -1824,7 +1824,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	VmPlane.cockpit(k, m, "heli_kj2", [[-5.45, 2.3, 0.72, 0.15, 0.02], [-5.1, 2.3, 0.75, 0.75, 0.02], [-3.85, 2.3, 0.83, 0.75, 0.02]], can2, [-4.4], PIT_GLASS, 0.4, Color(0.52, 0.53, 0.5), Color(0.4, 0.42, 0.33), false, false)
 	k._add(m, VehicleModels.loft("heli_kj_spine", [-0.84, -3.8, 0.84, -3.8, 0.75, -2.9, -0.75, -2.9], [-0.5, -3.8, 0.5, -3.8, 0.45, -3.0, -0.45, -3.0], 2.5, 3.05, 0.06), mat, col, Vector3.ZERO)
 	# the cabin: split doors with a window in the upper half, side windows
-	for z in [-3.25, -1.95]:
+	for z: float in [-3.25, -1.95]:
 		_patch(k, m, h, "heli_kj_dseam%d" % int(-z * 100), z - 0.014, z + 0.014, -2.4, 1.85, "gunmetal_w", null, 0.008)
 	_patch(k, m, h, "heli_kj_dsplit", -3.25, -1.95, -0.32, -0.26, "gunmetal_w", null, 0.008)
 	_patch(k, m, h, "heli_kj_dwin", -2.95, -2.25, 0.15, 1.0, "glass", null, 0.012)
@@ -1834,14 +1834,14 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	# the nose sensors
 	VehicleEquipment.sensor(k, m, Vector3(0, 1.05, -7.85), Vector3.ONE * 0.6, "paint", Color(0.3, 0.31, 0.29), "ball")
 	k._add(m, Res.sphere(0.17, 10), "paint", Color(0.3, 0.31, 0.29), Vector3(0, 1.75, -8.05))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.3, 1.6, -7.9), Vector3(s * 0.3, 1.58, -8.55), 0.018, "steel", null)
 	# top fairing, the engines with their dust filters and exhaust deflectors
 	k._add(m, VehicleModels.loft("heli_kj_top", [-0.6, -3.0, 0.6, -3.0, 0.75, -2.3, 0.75, 0.8, 0.45, 1.4, -0.45, 1.4, -0.75, 0.8, -0.75, -2.3],
 		[-0.35, -2.6, 0.35, -2.6, 0.48, -2.0, 0.48, 0.4, 0.25, 1.0, -0.25, 1.0, -0.48, 0.4, -0.48, -2.0], 2.5, 3.32, 0.08), mat, col, Vector3.ZERO)
 	_cowl_top(k, m, [-0.35, -2.6, 0.35, -2.6, 0.48, -2.0, 0.48, 0.4, 0.25, 1.0, -0.25, 1.0, -0.48, 0.4, -0.48, -2.0], 3.32, 0.08, [-1.95, -0.85, 0.3], _patchwork(k, 4, 1), mat, col)
 	var eng := Hull.new([[-3.1, 2.95, 0.3, 0.3, 0.3], [-2.85, 2.95, 0.42, 0.42, 0.42], [0.3, 2.95, 0.42, 0.42, 0.4], [0.75, 2.95, 0.34, 0.34, 0.32]], 10, 2.2)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
 			cowling_rings.append(eng.ring(float(station[0])))
@@ -1854,7 +1854,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	# between the two rotors
 	VehicleRotors.mast(k, m, Vector3(0, 4.13, -1.4), 0.17, 0.2, 1.65, [Vector2(3.5, 0.36), Vector2(4.45, 0.3)])
 	# stub wings: anhedral, three pylons a side, flare pods at the tips
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.loft("heli_kj_wing%d" % int(s), _mx([0.0, -2.45, 2.6, -2.15, 2.6, -1.25, 0.0, -0.95], s), _mx([0.0, -2.42, 2.6, -2.12, 2.6, -1.28, 0.0, -0.98], s), -0.07, 0.07, 0.03, 0.03),
 			mat, col, Vector3(s * 0.85, 2.12, 0), Vector3(0, 0, -s * 0.1))
 		VehicleAircraft.dispenser(k, m, Vector3(s * 3.5, 1.86, -1.7), Vector3(0.22, 0.26, 1.1), Vector3.ZERO, Vector3(s, 0, 0), 2, 7, "gunmetal_w", null, Vector2(0.5, 0.16))
@@ -1883,7 +1883,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	_flank_soot(k, m, h, 1.55, 2.3, 3.0, 0.42, mat, col)
 	_weep(k, m, h, -2.8, 0.5, 2.4, 3, 1.0, mat, col)
 	_tailplane(k, m, Vector3(0, 2.42, 7.13), 0.84, 0.7, 1.65, 0.08, mat, col, 0.09)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.extrude_x("heli_kj_endp", [7.05, 1.95, 7.95, 1.95, 8.2, 2.95, 7.5, 2.95], -0.03, 0.03), mat, col, Vector3(s * 1.65, 0, 0))
 	VehicleFittings.dome_light(k, m, Vector3(0, 4.07, 8.4), 0.05, _beacon(k))
 	VehicleAircraft.tailwheel(k, m, Vector3(0, 1.95, 6.8), Vector3(0, 0.25, 7.16), Vector2(0.25, 0.16), 0.05)
@@ -1951,7 +1951,7 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 	_patch(k, m, h, "heli_or_chin", -5.05, -4.2, -2.5, -1.45, "glass", null, 0.012, 0.05)
 	_patch(k, m, h, "heli_or_side", -3.75, -2.75, -0.3, 2.2, "glass", null, 0.012, 0.05)
 	# the sliding doors and a window behind them
-	for z in [-3.8, -2.6, -0.65]:
+	for z: float in [-3.8, -2.6, -0.65]:
 		_patch(k, m, h, "heli_or_seam%d" % int(-z * 100), z - 0.014, z + 0.014, -2.6, 2.4, "gunmetal_w", null, 0.008)
 	# the transport flies with its doors slid back over the rear windows (a
 	# crew shuts one about one side in four), the dark cabin and two troop
@@ -1976,7 +1976,7 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 		[-0.3, -3.0, 0.3, -3.0, 0.56, -2.2, 0.56, 0.7, 0.28, 1.6, -0.28, 1.6, -0.56, 0.7, -0.56, -2.2], 2.08, 2.86, 0.08), mat, col, Vector3.ZERO)
 	_skirt(k, m, h, "heli_or_rskirt", [-0.62, -3.6, 0.62, -3.6, 0.85, -2.6, 0.85, 1.0, 0.5, 2.1, -0.5, 2.1, -0.85, 1.0, -0.85, -2.6], 2.08, 0.28, mat, col)
 	_cowl_top(k, m, [-0.3, -3.0, 0.3, -3.0, 0.56, -2.2, 0.56, 0.7, 0.28, 1.6, -0.28, 1.6, -0.56, 0.7, -0.56, -2.2], 2.86, 0.08, [-2.1, -1.5, -0.45, 0.6], _patchwork(k, 5, 1), mat, col)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.loft("heli_or_intk", [-0.17, 0.0, 0.17, 0.0, 0.17, 0.7, -0.17, 0.7], [-0.13, 0.08, 0.13, 0.08, 0.13, 0.7, -0.13, 0.7], 0.0, 0.32), mat, col, Vector3(s * 0.72, 2.4, -2.5))
 		# the engine's intake: a dark mouth with a rolled lip in the housing's
 		# raked face, where a black plate stood off it
@@ -1985,7 +1985,7 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 		VmPlane.nav_light(k, m, Vector3(s * 0.96, 1.3, -3.6), Vector3(0.05, 0.06, 0.06), s)
 		k._team_mark(m, team, Vector3(s * 0.27, 1.9, 4.6), Vector3(0.02, 0.18, 0.7))
 	VehicleRotors.mast(k, m, Vector3(0, 3.06, -1.0), 0.13, 0.17, 0.48, [Vector2(2.95, 0.3)])
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.28, 1.45, -5.2), Vector3(s * 0.28, 1.43, -5.75), 0.015, "steel", null)
 	VehicleFittings.dome_light(k, m, Vector3(0, 2.88, 0.9), 0.06, _beacon(k))
 	VehicleFittings.antenna(k, m, Vector3(0, 2.15, 2.6), 0, Vector3(0, 0.3, 0.25), 0.012, "gunmetal_w", null, "whip")
@@ -1993,7 +1993,7 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 	_ducted_fin(k, m, "heli_or_duct", [6.05, 1.45, 6.4, 1.15, 7.55, 1.15, 7.9, 1.5, 7.9, 2.3, 7.55, 2.65, 6.4, 2.65, 6.05, 2.35],
 		Vector2(6.98, 1.9), 0.58, -0.17, 0.17, mat, col, 16)
 	_fan(k, m, Vector3(0, 1.9, 6.98), 11, 0.56, 0.11)
-	for a in [0.6, 2.4, 4.2]:
+	for a: float in [0.6, 2.4, 4.2]:
 		k._box(m, Vector3(0.03, 0.52, 0.07), Vector3(-0.09, 1.9 + sin(a) * 0.3, 6.98 + cos(a) * 0.3), "gunmetal_w", null, Vector3(-a + PI / 2, 0, 0), false)
 	k._add(m, VehicleModels.extrude_x("heli_or_fin", [6.7, 2.6, 7.85, 2.6, 8.05, 3.6, 7.45, 3.62], -0.07, 0.07, 0.025), mat, col, Vector3.ZERO)
 	# a Ka-60's paint: stars on the fin, the bort number under the cockpit,
@@ -2005,17 +2005,17 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 	_flank_soot(k, m, h, 1.7, 2.0, 2.2, 0.32, mat, col)
 	_weep(k, m, h, -3.2, 0.5, 1.98, 3, 0.9, mat, col)
 	_tailplane(k, m, Vector3(0, 1.98, 5.16), 0.58, 0.5, 1.25, 0.065, mat, col, 0.06)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.extrude_x("heli_or_endp", [5.15, 1.75, 5.72, 1.75, 5.85, 2.3, 5.42, 2.3], -0.02, 0.02), mat, col, Vector3(s * 1.25, 0, 0))
 	# tricycle wheels: the nosewheel, mains in their fairings
 	_gear(k, m, Vector3(0, 0.7, -4.15), Vector3(0, 0.26, -4.3), 0.26, 0.16)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.loft("heli_or_spon%d" % int(s), _mx([0.75, -0.3, 1.15, -0.1, 1.15, 1.0, 0.75, 1.2], s), _mx([0.75, -0.1, 1.05, 0.0, 1.05, 0.85, 0.75, 1.0], s), 0.62, 1.08, 0.04), mat, col, Vector3.ZERO)
 		_gear(k, m, Vector3(s * 1.0, 0.7, 0.4), Vector3(s * 1.15, 0.3, 0.45), 0.3, 0.18)
 		VehicleFrames.step(k, m, Vector3(s * 1.0, 0.55, -2.0), Vector2(0.14, 0.3))
 	if armed:
 		# side pylons: a minigun on the left, a rocket pod on the right
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			k._add(m, VehicleModels.loft("heli_or_pyl%d" % int(s), _mx([0.0, -0.45, 0.85, -0.3, 0.85, 0.2, 0.0, 0.35], s), _mx([0.0, -0.4, 0.85, -0.27, 0.85, 0.17, 0.0, 0.3], s), 0.0, 0.1),
 				mat, col, Vector3(s * 0.8, 1.08, 0.0))
 			VehicleAircraft.hardpoint(k, m, Vector3(s * 1.5, 1.08, -0.05), 0.62, 0.16, null, 0.2 if s > 0.0 else 0.16, 0.08, "gunmetal_w", 0.04)
@@ -2085,14 +2085,14 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	else:
 		_patch(k, m, cab, "heli_ta_wind", -8.3, -6.55, -0.7, 7.7, "glass", null, 0.012, 0.05, 1.0)
 	_patch(k, m, cab, "heli_ta_chin", -8.2, -6.6, -2.9, -1.3, "glass", null, 0.012, 0.05)
-	for t in [1.7, 3.5, 5.3]:
+	for t: float in [1.7, 3.5, 5.3]:
 		_patch(k, m, cab, "heli_ta_post%d" % int(t * 10), -8.25, -6.55, t - 0.07, t + 0.07, mat, col, 0.022, 0.02, 1.0)
 	_patch(k, m, cab, "heli_ta_cpost", -8.2, -6.6, -2.15, -2.05, mat, col, 0.022, 0.02)
 	_patch(k, m, cab, "heli_ta_bow", -6.65, -6.5, -3.2, 10.2, mat, col, 0.026, 0.03, 1.0)
 	_patch(k, m, cab, "heli_ta_side", -6.3, -5.35, -0.6, 2.4, "glass", null, 0.012, 0.05)
 	_patch(k, m, cab, "heli_ta_dseam", -6.42, -6.38, -2.4, 2.6, "gunmetal_w", null, 0.01)
 	k._box(m, Vector3(0.9, 0.5, 0.04), Vector3(0, 2.75, -4.85), "glass", null, Vector3(0.5, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(s * 0.35, 3.0, -8.1), Vector3(s * 0.35, 2.98, -8.7), 0.018, "steel", null)
 		VehicleFrames.step(k, m, Vector3(s * 0.95, 2.28, -5.8), Vector2(0.14, 0.3))
 	# the engines and the gearbox fairing on the spine
@@ -2101,7 +2101,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	_skirt(k, m, sp, "heli_ta_rskirt", [-0.55, -4.4, 0.55, -4.4, 0.62, -3.6, 0.62, 0.8, 0.4, 1.4, -0.4, 1.4, -0.62, 0.8, -0.62, -3.6], 3.95, 0.22, mat, col)
 	_cowl_top(k, m, [-0.3, -3.9, 0.3, -3.9, 0.4, -3.2, 0.4, 0.4, 0.22, 0.95, -0.22, 0.95, -0.4, 0.4, -0.4, -3.2], 4.62, 0.07, [-3.0, -1.6, -0.4], _patchwork(k, 4, 1), mat, col)
 	var eng := Hull.new([[-3.7, 4.36, 0.26, 0.26, 0.26], [-3.45, 4.36, 0.36, 0.36, 0.36], [-0.7, 4.36, 0.36, 0.36, 0.36], [-0.2, 4.36, 0.27, 0.27, 0.27]], 10, 2.2)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
 			cowling_rings.append(eng.ring(float(station[0])))
@@ -2121,11 +2121,11 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	VehicleFittings.antenna(k, m, Vector3(0, 4.0, 3.4), 0, Vector3(0, 0.35, 0.3), 0.012, "gunmetal_w", null, "whip")
 	# the tailplane with its twin fins, a ventral fin
 	_tailplane(k, m, Vector3(0, 3.62, 7.58), 0.84, 0.74, 1.55, 0.075, mat, col, 0.06)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.extrude_x("heli_ta_fin", [7.5, 3.15, 8.4, 3.15, 8.62, 4.35, 7.95, 4.35], -0.035, 0.035), mat, col, Vector3(s * 1.55, 0, 0))
 	k._add(m, VehicleModels.extrude_x("heli_ta_vent", [7.6, 3.45, 8.45, 3.45, 8.6, 2.95, 8.1, 2.9], -0.04, 0.04), mat, col, Vector3.ZERO)
 	# the legs: long oleo struts splayed out from the spine, braced
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for lz in [[-4.25, -4.55, 2.45], [3.7, 4.3, 2.6]]:
 			var top := Vector3(s * 0.55, 3.05, float(lz[0]))
 			var axle := Vector3(s * float(lz[2]), 0.42, float(lz[1]))
@@ -2175,17 +2175,17 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	for i in 4:
 		var zc := -2.4 + i * 1.6
 		_patch(k, m, pod, "heli_ta_pw%d" % i, zc - 0.25, zc + 0.25, -0.33, -0.05, "glass", null, 0.012)
-	for z in [-0.6, 0.45]:
+	for z: float in [-0.6, 0.45]:
 		_patch(k, m, pod, "heli_ta_pdoor%d" % int(z * 10 + 10), z - 0.014, z + 0.014, -0.95, 0.75, "gunmetal_w", null, 0.008, 0.03, -1.0)
 	_patch(k, m, pod, "heli_ta_pdwin", -0.4, 0.25, -0.35, -0.08, "glass", null, 0.012, 0.03, -1.0)
 	# the rear doors: their frame, the leaf, the split between the two halves
 	k._box(m, Vector3(2.2, 1.7, 0.03), Vector3(0, 1.6, 3.21), "gunmetal_w", null, Vector3.ZERO, false)
 	VehicleDoors.leaf(k, m, Vector3(2.1, 1.6, 0.04), Vector3(0, 1.6, 3.22), mat, col)
 	k._box(m, Vector3(0.03, 1.6, 0.05), Vector3(0, 1.6, 3.25), "gunmetal_w", null, Vector3.ZERO, false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.05, 0.05, 0.4), Vector3(s * 1.27, 0.95, -0.1), "gunmetal_w", null, Vector3.ZERO, false)
 		k._box(m, Vector3(0.24, 0.04, 0.5), Vector3(s * 1.3, 0.62, -0.1), "gunmetal_w")
-		for z in [-2.6, 2.4]:
+		for z: float in [-2.6, 2.4]:
 			_tube(k, m, Vector3(s * 0.4, 2.6, z), Vector3(s * 0.3, 2.95, z), 0.05, "gunmetal_w", null, 6)
 			k._box(m, Vector3(0.3, 0.08, 0.3), Vector3(s * 0.4, 2.62, z), "gunmetal_w")
 	k.sling_eye = Vector3(0, 2.62, -0.1)
@@ -2228,7 +2228,7 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 		h = Hull.new([[-2.9, 1.26, 0.16, 0.15, 0.15], [-2.78, 1.27, 0.4, 0.37, 0.36]] + h.st.slice(5), 14, 2.1)
 	_hull(k, m, h, "heli_fa_body" if k.wreck else "heli_fa_round_body", mat, col, 0.0, [-2.45, -0.6])
 	# panel seams and access hatches (no windows: nobody aboard)
-	for z in [-2.2, -1.05, 0.25]:
+	for z: float in [-2.2, -1.05, 0.25]:
 		_patch(k, m, h, "heli_fa_seam%d" % int(z * 100 + 300), z - 0.012, z + 0.012, -3.4, 10.4, "gunmetal_w", null, 0.006, 0.03, 1.0)
 	_patch(k, m, h, "heli_fa_hatch", -0.9, -0.2, -0.6, 1.4, mat, (col as Color).darkened(0.08) if col is Color else null, 0.008)
 	_patch(k, m, h, "heli_fa_nose" if k.wreck else "heli_fa_rnose", -2.9, -2.45, -3.4, 10.4, mat, (col as Color).darkened(0.12) if col is Color else null, 0.006, 0.03, 1.0)
@@ -2237,7 +2237,7 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 		[-0.18, -0.9, 0.18, -0.9, 0.22, 0.5, 0.1, 0.9, -0.1, 0.9, -0.22, 0.5], 1.9, 2.3, 0.04), mat, col, Vector3.ZERO)
 	# the engine bay's access panels on top of the fairing
 	_cowl_top(k, m, [-0.18, -0.9, 0.18, -0.9, 0.22, 0.5, 0.1, 0.9, -0.1, 0.9, -0.22, 0.5], 2.3, 0.04, [-0.2, 0.45], _patchwork(k, 3, 3), mat, col)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.03, 0.12, 0.3), Vector3(s * 0.27, 2.1, -0.15), "plain", dark, Vector3(0, 0, s * 0.3), false)
 	VehicleAircraft.turbine_exhaust(k, m, Vector3(0, 2.12, 0.85), Vector3(0, 2.2, 1.25), 0.09, 0.08)
 	# its soot laid back along the top of the boom behind the outlet
@@ -2260,7 +2260,7 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 	# skids
 	_skids(k, m, 0.82, -1.55, 0.85, [-1.1, 0.4], 0.42, 0.8, 0.035, "gunmetal_w")
 	# stub wings with two pylons a side, a small missile on each
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.75, 0.05, 0.42), Vector3(s * 0.95, 1.12, -0.7), mat, col, Vector3(0, 0, -s * 0.05))
 		for j in 2:
 			var px: float = s * (0.82 + j * 0.36)
@@ -2359,7 +2359,7 @@ static func _darter(k: VehicleModels, team: int) -> void:
 	k._add(m, Res.sphere(0.036, 10), "plain", Color(0.15, 0.15, 0.15), Vector3(0, 0.12, -0.13))
 	k._cyl(m, 0.018, 0.018, 0.01, Vector3(0, 0.12, -0.165), Vector3(PI / 2, 0, 0), "glass", null, 10, false)
 	# skids
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_tube(k, m, Vector3(s * 0.06, 0.16, -0.06), Vector3(s * 0.12, 0.012, -0.08), 0.006, "gunmetal_w", null, 4)
 		_tube(k, m, Vector3(s * 0.06, 0.16, 0.08), Vector3(s * 0.12, 0.012, 0.1), 0.006, "gunmetal_w", null, 4)
 		VehicleAircraft.skid_runner(k, m, [Vector3(s * 0.12, 0.012, -0.16), Vector3(s * 0.12, 0.012, 0.16)], [], 0.008, "rubber")
@@ -2397,8 +2397,8 @@ static func _hexa(k: VehicleModels, team: int, demining: bool) -> void:
 		k._box(m, Vector3(0.06, 0.02, 0.06), mp + Vector3(0, -0.005, 0), mat, col)
 		_prop(k, m, mp + Vector3(0, 0.065, 0), 0.21, 2, float(i) * 0.9)
 	# skids on two legs each
-	for s in [-1.0, 1.0]:
-		for z in [-0.1, 0.1]:
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-0.1, 0.1]:
 			_tube(k, m, Vector3(s * 0.09, 0.29, z), Vector3(s * 0.22, 0.015, z * 1.6), 0.008, "plain", carbon, 6)
 		VehicleAircraft.skid_runner(k, m, [Vector3(s * 0.22, 0.015, -0.24), Vector3(s * 0.22, 0.015, 0.24)], [], 0.011, "plain", carbon)
 	if demining:
@@ -2418,7 +2418,7 @@ static func _hexa(k: VehicleModels, team: int, demining: bool) -> void:
 		# the cargo box on its release hook
 		k._box(m, Vector3(0.05, 0.06, 0.05), Vector3(0, 0.205, 0), "gunmetal_w")
 		k._box(m, Vector3(0.3, 0.17, 0.34), Vector3(0, 0.1, 0), "canvas", Color(0.36, 0.36, 0.26))
-		for x in [-0.08, 0.08]:
+		for x: float in [-0.08, 0.08]:
 			k._box(m, Vector3(0.03, 0.175, 0.345), Vector3(x, 0.1, 0), "plain", Color(0.15, 0.15, 0.13))
 		k._box(m, Vector3(0.1, 0.06, 0.005), Vector3(0, 0.12, -0.172), "plain", Color(0.8, 0.78, 0.7), Vector3.ZERO, false)
 		k._add(m, Res.sphere(0.03, 8), "plain", Color(0.15, 0.15, 0.15), Vector3(0, 0.29, -0.15))

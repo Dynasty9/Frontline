@@ -275,7 +275,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
-	for k in ["birds", "waders", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
+	for k: String in ["birds", "waders", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
 		var q := _one_of(k)
 		if q.x != INF:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
@@ -1746,7 +1746,7 @@ func _flee(r: Runner, from_p: Vector3) -> void:
 		r.hole = Vector3.INF
 		for k in 16:
 			var a := TAU * k / 16.0
-			for d in [1.5, 3.0, 5.0]:
+			for d: float in [1.5, 3.0, 5.0]:
 				var q := r.p + Vector3(cos(a), 0, sin(a)) * float(d)
 				if _solid(q) and _d2(q, from_p) > _d2(r.p, from_p) * 0.6:
 					if r.hole.x == INF or _d2(q, r.p) < _d2(r.hole, r.p):

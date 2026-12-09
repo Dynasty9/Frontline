@@ -340,11 +340,14 @@ func scorch_finish() -> ShaderMaterial:
 
 
 ## The burn creeps outwards over the half minute the fire takes hold
-## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started.
+## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started. It
+## starts wide: a vehicle that brews up is burnt black over most of her at
+## once, so nobody takes a knocked-out hull for a live one, and the rest
+## follows as the fire works through her.
 const BURN_SPREAD := 45.0
 static func spread_soot(soot: ShaderMaterial, origin: Vector3, age: float, reach := 1.0) -> void:
 	soot.set_shader_parameter("source_world", origin)
-	soot.set_shader_parameter("extent", (0.46 + 2.1 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
+	soot.set_shader_parameter("extent", (1.1 + 1.46 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
 
 
 func make_impact_plate(side: float, layers := 2) -> ImpactPlate:
@@ -984,7 +987,7 @@ static func _capsule(r: float, h: float) -> CapsuleMesh:
 ## _unshadow, _restyle for changing it afterwards): _merge_parts puts it
 ## straight into its piece's merged mesh without making a node of it (a tank
 ## is four hundred parts). Otherwise it's made as a node, and that returned.
-func _add(parent: Node3D, mesh: Mesh, kind: String, col, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE, shadow := true) -> Variant:
+func _add(parent: Node3D, mesh: Mesh, kind: String, col: Variant, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE, shadow := true) -> Variant:
 	if wreck and kind in ["canvas", "cloth", "fabric"]:
 		# burnt away (the note is still handed back, so callers can treat it as made)
 		return [mesh, null, Color(1, 1, 1), shadow, pos, rot, scl, null, null]
@@ -1266,16 +1269,16 @@ func _baked() -> void:
 	_parts.clear()
 
 
-func _box(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col = null, rot := Vector3.ZERO, shadow := true) -> Variant:
+func _box(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> Variant:
 	return _add(parent, Res.box(s), kind, col, pos, rot, Vector3.ONE, shadow)
 
 
-func _bag(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col = null, rot := Vector3.ZERO, shadow := true) -> Variant:
+func _bag(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> Variant:
 	return VehicleCloth.bag(self, parent, s, pos, kind, col, rot, shadow)
 
 ## Res.cyl's cylinder at the same size, but with one band of sides: its middle
 ## ring splits a straight side in two and adds triangles, not shape.
-func _cyl(parent: Node3D, r0: float, r1: float, h: float, pos: Vector3, rot: Vector3, kind: String, col = null, segs := 12, shadow := true) -> Variant:
+func _cyl(parent: Node3D, r0: float, r1: float, h: float, pos: Vector3, rot: Vector3, kind: String, col: Variant = null, segs := 12, shadow := true) -> Variant:
 	return _add(parent, VehicleFrames.rod_mesh(r0, r1, h, segs), kind, col, pos, rot, Vector3.ONE, shadow)
 
 
@@ -1295,7 +1298,7 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 
 
 ## Wheel with tyre and hub on a spinning pivot (axis X).
-func _wheel(parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col = null) -> Node3D:
+func _wheel(parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col: Variant = null) -> Node3D:
 	var profile := "aircraft" if surface_family == "aircraft" else ("offroad" if surface_family == "armor" and r >= 0.4 else "road")
 	return VehicleWheels.pneumatic(self, parent, pos, r, w, hub_kind, hub_col, profile)
 
@@ -1396,7 +1399,7 @@ func _tank(team: int) -> void:
 	_add(m, loft("t_up", [-1.74, -3.4, 1.74, -3.4, 1.74, 3.2, -1.74, 3.2], [-1.64, -1.85, 1.64, -1.85, 1.64, 3.15, -1.64, 3.15], 0.98, 1.52), cam, null, Vector3.ZERO)
 	# tracks: side profile extruded across x
 	var tp := [-3.45, 0.62, -3.0, 0.06, 2.85, 0.06, 3.35, 0.58, 3.1, 0.98, -3.1, 0.98]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("t_trk", tp, -0.32, 0.32), "track", null, Vector3(s * 1.43, 0, 0))
 		for i in 7:
 			_wheel(m, Vector3(s * 1.45, 0.38, -2.45 + i * 0.8), 0.33, 0.5)
@@ -1424,7 +1427,7 @@ func _tank(team: int) -> void:
 	_box(turret, Vector3(2.2, 0.05, 0.6), Vector3(0, 0.25, 2.15), "gunmetal_w")
 	_box(turret, Vector3(2.2, 0.35, 0.04), Vector3(0, 0.45, 2.45), "gunmetal_w")
 	# stowage bins along the turret sides, the commander's independent sight
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(turret, Vector3(0.3, 0.4, 1.0), Vector3(s * 1.35, 0.36, 1.0), cam, null, Vector3(0, s * -0.12, 0))
 	_box(turret, Vector3(0.3, 0.32, 0.32), Vector3(-0.25, 0.92, -0.15), cam)
 	_box(turret, Vector3(0.24, 0.16, 0.02), Vector3(-0.25, 0.95, -0.32), "glass")
@@ -1448,7 +1451,7 @@ func _tank(team: int) -> void:
 	_box(turret, Vector3(0.36, 0.3, 0.45), Vector3(-0.72, 0.88, -1.15), cam)
 	_box(turret, Vector3(0.3, 0.2, 0.02), Vector3(-0.72, 0.9, -1.38), "glass")
 	# smoke grenade launchers
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 4:
 			_cyl(turret, 0.05, 0.05, 0.25, Vector3(s * (1.12 + i * 0.02), 0.55 + (i % 2) * 0.1, -1.05 + i * 0.12), Vector3(-0.9, 0, s * 0.4), "gunmetal_w", null, 6, false)
 		_cyl(turret, 0.012, 0.012, 2.3, Vector3(s * 0.9, 1.85, 1.6), Vector3.ZERO, "gunmetal_w", null, 4, false)
@@ -1462,7 +1465,7 @@ func _old_tank(team: int) -> void:
 	_add(m, loft("o_low", [-1.08, -2.9, 1.08, -2.9, 1.08, 2.95, -1.08, 2.95], [-1.08, -3.25, 1.08, -3.25, 1.08, 3.05, -1.08, 3.05], 0.42, 0.95), cam, null, Vector3.ZERO)
 	_add(m, loft("o_up", [-1.62, -3.25, 1.62, -3.25, 1.62, 3.1, -1.62, 3.1], [-1.55, -2.15, 1.55, -2.15, 1.55, 3.05, -1.55, 3.05], 0.93, 1.38), cam, null, Vector3.ZERO)
 	var tp := [-3.35, 0.7, -2.85, 0.06, 2.75, 0.06, 3.25, 0.66, 3.0, 0.92, -3.0, 0.92]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("o_trk", tp, -0.3, 0.3), "track", null, Vector3(s * 1.38, 0, 0))
 		for i in 5:
 			_wheel(m, Vector3(s * 1.4, 0.44, -2.25 + i * 1.12), 0.42, 0.48, "paint", Color(0.42, 0.38, 0.27))
@@ -1472,7 +1475,7 @@ func _old_tank(team: int) -> void:
 		for i in 3:
 			_box(m, Vector3(0.42, 0.4, 0.6), Vector3(s * 1.42, 1.2, 0.6 + i * 0.68), "steel", Color(0.32, 0.3, 0.23))
 	# rear fuel drums and unditching log
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.28, 0.28, 0.9, Vector3(s * 0.7, 1.68, 3.15), Vector3(PI / 2, 0, 0), "steel", Color(0.3, 0.32, 0.24))
 	_cyl(m, 0.14, 0.14, 2.9, Vector3(0, 1.5, 3.45), Vector3(0, 0, PI / 2), "bark")
 	_box(m, Vector3(2.4, 0.04, 1.4), Vector3(0, 1.39, 2.0), "gunmetal_w")
@@ -1510,37 +1513,37 @@ func _technical(team: int, seed: int, aa := false) -> void:
 	_add(m, loft("pk_cab", [-0.9, -1.02, 0.9, -1.02, 0.9, 0.3, -0.9, 0.3], [-0.8, -0.42, 0.8, -0.42, 0.8, 0.22, -0.8, 0.22], 1.04, 1.78), "car_paint", paint, Vector3.ZERO)
 	# glass
 	_box(m, Vector3(1.55, 0.6, 0.03), Vector3(0, 1.45, -0.74), "glass", null, Vector3(-0.85, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.03, 0.4, 0.75), Vector3(s * 0.86, 1.5, -0.12), "glass", null, Vector3(0, 0, s * 0.12), false)
 	_box(m, Vector3(1.45, 0.38, 0.03), Vector3(0, 1.5, 0.27), "glass", null, Vector3.ZERO, false)
 	# bed
 	_box(m, Vector3(1.75, 0.06, 1.95), Vector3(0, 1.06, 1.35), "steel", paint.darkened(0.3))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.06, 0.42, 2.0), Vector3(s * 0.9, 1.28, 1.35), "car_paint", paint)
 	_box(m, Vector3(1.8, 0.42, 0.06), Vector3(0, 1.28, 2.35), "car_paint", paint)
 	# bumpers, grille, lights
 	_box(m, Vector3(1.9, 0.18, 0.16), Vector3(0, 0.75, -2.4), "steel")
 	_box(m, Vector3(1.9, 0.14, 0.14), Vector3(0, 0.72, 2.42), "steel")
 	_box(m, Vector3(1.1, 0.25, 0.03), Vector3(0, 0.98, -2.35), "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.24, 0.13, 0.03), Vector3(s * 0.68, 0.98, -2.36), "glass")
 	# wheels with arches
-	for s in [-1.0, 1.0]:
-		for z in [-1.55, 1.5]:
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-1.55, 1.5]:
 			_wheel(m, Vector3(s * 0.84, 0.4, z), 0.4, 0.28)
 	# bull bar, mirrors, a roll bar behind the cab with lights, door seams,
 	# wheel-arch flares
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.03, 0.03, 0.55, Vector3(s * 0.55, 1.0, -2.55), Vector3.ZERO, "gunmetal_w", null, 6)
 		_box(m, Vector3(0.12, 0.14, 0.03), Vector3(s * 1.02, 1.42, -0.85), "gunmetal_w")
 		_cyl(m, 0.035, 0.035, 0.75, Vector3(s * 0.75, 1.55, 0.42), Vector3.ZERO, "gunmetal_w", null, 6)
 		_box(m, Vector3(0.02, 0.4, 0.03), Vector3(s * 0.925, 1.2, -0.15), "gunmetal_w", null, Vector3.ZERO, false)
-		for z in [-1.55, 1.5]:
+		for z: float in [-1.55, 1.5]:
 			_box(m, Vector3(0.12, 0.05, 1.0), Vector3(s * 0.94, 1.02, z), "car_paint", paint.darkened(0.15))
 	_cyl(m, 0.03, 0.03, 1.15, Vector3(0, 0.82, -2.6), Vector3(0, 0, PI / 2), "gunmetal_w", null, 6)
 	_cyl(m, 0.03, 0.03, 1.1, Vector3(0, 1.27, -2.55), Vector3(0, 0, PI / 2), "gunmetal_w", null, 6)
 	_cyl(m, 0.035, 0.035, 1.55, Vector3(0, 1.93, 0.42), Vector3(0, 0, PI / 2), "gunmetal_w", null, 6)
-	for x in [-0.3, 0.3]:
+	for x: float in [-0.3, 0.3]:
 		_box(m, Vector3(0.18, 0.12, 0.1), Vector3(x, 2.0, 0.4), "gunmetal_w")
 	# spare tyre and ammo cans in the bed
 	_cyl(m, 0.36, 0.36, 0.24, Vector3(-0.42, 1.22, 0.75), Vector3(0, 0, 0), "rubber", null, 12)
@@ -1551,7 +1554,7 @@ func _technical(team: int, seed: int, aa := false) -> void:
 		turret = _pivot(m, Vector3(0, 1.15, 1.35))
 		_cyl(turret, 0.55, 0.6, 0.18, Vector3(0, 0.05, 0), Vector3.ZERO, "paint", Color(0.33, 0.35, 0.27), 14)
 		_box(turret, Vector3(0.9, 0.45, 0.9), Vector3(0, 0.4, 0.05), "paint", Color(0.33, 0.35, 0.27))
-		for sx in [-0.17, 0.17]:
+		for sx: float in [-0.17, 0.17]:
 			_cyl(turret, 0.05, 0.06, 2.3, Vector3(sx, 0.62, -1.2), Vector3(PI / 2 + 0.15, 0, 0), "gunmetal_w", null, 8)
 			_cyl(turret, 0.08, 0.08, 0.25, Vector3(sx, 0.78, -2.3), Vector3(PI / 2 + 0.15, 0, 0), "gunmetal_w", null, 8, false)
 		_box(turret, Vector3(0.5, 0.35, 0.03), Vector3(-0.45, 0.75, -0.3), "steel", Color(0.32, 0.3, 0.25))
@@ -1641,7 +1644,7 @@ func _car(v: int, col: Color) -> void:
 		var rear_face := [Vector3(hw, by, bz), Vector3(-hw, by, bz), Vector3(-hw, ry, rz), Vector3(hw, ry, rz)]
 		VehicleGlazing.quad(self, m, key + "front_glass", front_face, inside, Rect2(0.06, 0.08, 0.88, 0.84), 0.012, 0.012, "glass")
 		VehicleGlazing.quad(self, m, key + "rear_glass", rear_face, inside, Rect2(0.08, 0.12, 0.84, 0.76), 0.012, 0.012, "glass")
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			var face := [Vector3(side * hw, fy, fz), Vector3(side * hw, by, bz), Vector3(side * hw, ry, rz), Vector3(side * hw, ty, tz)]
 			var panes := 1 if v == 2 else 2
 			for pane in panes:
@@ -1661,7 +1664,7 @@ func _car(v: int, col: Color) -> void:
 	# the gaps that break a car's flank and bonnet into the pressings they are.
 	var last := minf(bz - 0.03, float(wz[1]) - 0.1) if v != 2 else bz - 0.02
 	var edges: Array = [fz + 0.02, (fz + last) * 0.5, last] if v in [0, 1, 4] else [fz + 0.02, last if v == 2 else fz + 0.92]
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		for i in edges.size():
 			var z: float = edges[i]
 			var foot := float(body[1]) + 0.07
@@ -1699,7 +1702,7 @@ func _car(v: int, col: Color) -> void:
 	var nose := _car_face(body, 0.68, true)
 	var tail := _car_face(body, 0.74, false)
 	var rake := atan(nose.y)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleFittings.rectangular_headlamp(self, m, Vector3(s * (w - 0.24), 0.68, nose.x - 0.006), Vector2(0.3, 0.1), Vector3(rake, 0, 0))
 		var lamp := _pivot(m, Vector3(s * (w - 0.2), 0.74, tail.x - 0.004))
 		lamp.rotation.x = atan(tail.y)
@@ -1721,7 +1724,7 @@ func _car(v: int, col: Color) -> void:
 	if v == 2:
 		# the bed: its sides (their top rails rolled over, as pressed sheet's
 		# are), the ribbed tailgate between them, the rubber mat
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			VmCiv._rolled(self, m, key + "bed%d" % int(s), Vector3(s * (w - 0.03), 1.2, 1.4), Vector3(0.06, 0.38, 1.95), "car_paint", col)
 		VehicleCargo.sideboard(self, m, Vector3(w * 2.0, 0.38, 0.06), Vector3(0, 1.2, 2.38), "car_paint", col, Vector3.ZERO, 2)
 		_box(m, Vector3(w * 2.0 - 0.1, 0.04, 1.9), Vector3(0, 1.03, 1.4), "rubber")
@@ -1752,23 +1755,23 @@ func _humvee(team: int) -> void:
 	_box(m, Vector3(1.1, 0.42, 0.04), Vector3(0, 0.92, -2.43), "gunmetal_w")
 	for i in 7:
 		_box(m, Vector3(0.05, 0.38, 0.03), Vector3(-0.45 + i * 0.15, 0.92, -2.455), cam, null, Vector3.ZERO, false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.24, 0.16, 0.06), Vector3(s * 0.78, 1.02, -2.43), "gunmetal_w")
 		_box(m, Vector3(0.16, 0.1, 0.02), Vector3(s * 0.78, 1.02, -2.465), "glass")
 	_box(m, Vector3(2.05, 0.2, 0.22), Vector3(0, 0.68, -2.55), "steel")
 	_box(m, Vector3(0.5, 0.18, 0.2), Vector3(0, 0.7, -2.68), "gunmetal_w")
 	# split windscreen, armoured door windows, door seams, mirrors
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.82, 0.5, 0.05), Vector3(s * 0.46, 1.62, -0.78), "glass", null, Vector3(-0.38, 0, 0), false)
 		_box(m, Vector3(0.05, 0.62, 0.06), Vector3(s * 1.0, 1.62, -0.75), cam, null, Vector3(-0.38, 0, 0), false)
-		for dz in [-0.32, 0.72]:
+		for dz: float in [-0.32, 0.72]:
 			_box(m, Vector3(0.04, 0.34, 0.52), Vector3(s * 1.07, 1.62, dz), "glass", null, Vector3(0, 0, s * 0.06), false)
-		for dz in [-0.88, 0.2, 1.28]:
+		for dz: float in [-0.88, 0.2, 1.28]:
 			_box(m, Vector3(0.02, 0.8, 0.03), Vector3(s * 1.105, 1.35, dz), "gunmetal_w", null, Vector3.ZERO, false)
 		_box(m, Vector3(0.03, 0.04, 0.12), Vector3(s * 1.11, 1.32, -0.15), "gunmetal_w", null, Vector3.ZERO, false)
 		_box(m, Vector3(0.16, 0.2, 0.04), Vector3(s * 1.25, 1.65, -0.9), "gunmetal_w")
 		# fender flares over the wheels
-		for z in [-1.62, 1.62]:
+		for z: float in [-1.62, 1.62]:
 			_box(m, Vector3(0.18, 0.06, 1.15), Vector3(s * 1.08, 1.13, z), cam)
 			_wheel(m, Vector3(s * 0.95, 0.48, z), 0.48, 0.4)
 	_box(m, Vector3(2.0, 0.42, 0.05), Vector3(0, 1.3, 2.47), cam)
@@ -1779,7 +1782,7 @@ func _humvee(team: int) -> void:
 	_cyl(turret, 0.58, 0.58, 0.12, Vector3(0, 0.06, 0), Vector3.ZERO, cam, null, 18)
 	_box(turret, Vector3(1.15, 0.6, 0.06), Vector3(0, 0.45, -0.55), cam, null, Vector3(0.1, 0, 0))
 	_box(turret, Vector3(0.4, 0.22, 0.03), Vector3(0, 0.6, -0.6), "glass", null, Vector3(0.1, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(turret, Vector3(0.06, 0.55, 0.62), Vector3(s * 0.6, 0.42, -0.28), cam, null, Vector3(0, s * 0.45, 0))
 		_box(turret, Vector3(0.03, 0.2, 0.3), Vector3(s * 0.64, 0.55, -0.3), "glass", null, Vector3(0, s * 0.45, 0), false)
 	_box(turret, Vector3(0.18, 0.2, 0.75), Vector3(0, 0.45, -0.05), "gunmetal_w")
@@ -1798,7 +1801,7 @@ func _ifv(team: int) -> void:
 	_add(m, loft("ifv_low", [-1.15, -2.9, 1.15, -2.9, 1.15, 3.1, -1.15, 3.1], [-1.15, -3.25, 1.15, -3.25, 1.15, 3.2, -1.15, 3.2], 0.38, 1.0), cam, null, Vector3.ZERO)
 	_add(m, loft("ifv_up", [-1.62, -3.25, 1.62, -3.25, 1.62, 3.2, -1.62, 3.2], [-1.5, -2.2, 1.5, -2.2, 1.55, 3.15, -1.55, 3.15], 0.98, 1.95), cam, null, Vector3.ZERO)
 	var tp := [-3.3, 0.6, -2.9, 0.06, 2.8, 0.06, 3.25, 0.55, 3.0, 0.95, -3.0, 0.95]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("ifv_trk", tp, -0.3, 0.3), "track", null, Vector3(s * 1.33, 0, 0))
 		for i in 6:
 			_wheel(m, Vector3(s * 1.35, 0.36, -2.25 + i * 0.88), 0.31, 0.46)
@@ -1813,7 +1816,7 @@ func _ifv(team: int) -> void:
 	_box(m, Vector3(0.9, 0.8, 0.05), Vector3(0, 1.4, 3.27), "gunmetal_w")
 	# trim vane folded on the glacis, the ramp's hinges, tow points
 	_box(m, Vector3(2.4, 0.05, 0.7), Vector3(0, 1.32, -2.75), cam, null, Vector3(-0.5, 0, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.06, 0.06, 0.3, Vector3(s * 0.75, 0.55, 3.25), Vector3(0, 0, PI / 2), "gunmetal_w", null, 8)
 		_box(m, Vector3(0.12, 0.14, 0.18), Vector3(s * 0.75, 0.55, -3.35), "gunmetal_w")
 	_box(m, Vector3(2.0, 0.05, 1.2), Vector3(0, 1.96, 2.2), "gunmetal_w")
@@ -1825,7 +1828,7 @@ func _ifv(team: int) -> void:
 	_box(turret, Vector3(0.36, 0.42, 1.3), Vector3(-1.08, 0.38, 0.1), cam)
 	_cyl(turret, 0.2, 0.2, 0.2, Vector3(0.45, 0.72, 0.35), Vector3.ZERO, cam, null, 10)
 	_box(turret, Vector3(0.3, 0.22, 0.35), Vector3(-0.45, 0.72, -0.4), cam)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 2:
 			_cyl(turret, 0.05, 0.05, 0.22, Vector3(s * (0.9 + i * 0.05), 0.45 + i * 0.1, -0.7), Vector3(-0.9, 0, s * 0.4), "gunmetal_w", null, 6, false)
 	_team_mark(m, team, Vector3(1.66, 1.5, 2.3), Vector3(0.04, 0.3, 0.7))
@@ -1846,23 +1849,23 @@ func _apc(team: int) -> void:
 	_add(m, loft("btr_hi", mid, hi, 1.28, 2.05), cam, null, Vector3.ZERO)
 	# trim vane on the bow, the driver's and commander's vision blocks, lights
 	_box(m, Vector3(1.8, 0.05, 0.55), Vector3(0, 1.35, -3.55), cam, null, Vector3(-0.9, 0, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.5, 0.12, 0.05), Vector3(s * 0.32, 1.92, -2.58), "glass", null, Vector3(-0.6, 0, 0), false)
 		_box(m, Vector3(0.18, 0.1, 0.1), Vector3(s * 0.7, 1.5, -3.3), "gunmetal_w")
 		_box(m, Vector3(0.14, 0.07, 0.02), Vector3(s * 0.7, 1.5, -3.36), "glass")
 		# wheels: two pairs forward, two aft
-		for z in [-2.45, -1.1, 0.75, 2.1]:
+		for z: float in [-2.45, -1.1, 0.75, 2.1]:
 			_wheel(m, Vector3(s * 1.28, 0.55, z), 0.55, 0.4)
 		# the side door between the axle pairs, firing ports along the flank
 		_box(m, Vector3(0.05, 0.62, 0.62), Vector3(s * 1.3, 1.62, -0.18), cam, null, Vector3(0, 0, s * 0.38))
-		for z in [-1.6, 1.3, 2.5]:
+		for z: float in [-1.6, 1.3, 2.5]:
 			_cyl(m, 0.06, 0.08, 0.06, Vector3(s * 1.26, 1.68, z), Vector3(0, 0, s * (PI / 2 - 0.38)), "gunmetal_w", null, 8, false)
 		# stowage boxes and a tow cable over the rear wheels
 		_box(m, Vector3(0.32, 0.22, 0.9), Vector3(s * 1.05, 2.12, 2.4), "steel", Color(0.32, 0.31, 0.24))
 		_box(m, Vector3(0.05, 0.05, 2.4), Vector3(s * 1.36, 1.3, 1.4), "gunmetal_w", null, Vector3.ZERO, false)
 	# roof hatches, engine grilles, exhaust
-	for z in [-1.7, 0.3]:
-		for s2 in [-1.0, 1.0]:
+	for z: float in [-1.7, 0.3]:
+		for s2: float in [-1.0, 1.0]:
 			_cyl(m, 0.27, 0.27, 0.06, Vector3(s2 * 0.55, 2.08, z), Vector3.ZERO, cam, null, 14)
 	_box(m, Vector3(1.6, 0.04, 1.2), Vector3(0, 2.07, 2.7), "gunmetal_w")
 	_box(m, Vector3(1.4, 0.18, 0.12), Vector3(0, 1.5, 3.75), "gunmetal_w")
@@ -1879,7 +1882,7 @@ func _apc(team: int) -> void:
 	_cyl(turret, 0.02, 0.02, 0.4, Vector3(0.14, 0.25, -0.85), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 6, false)
 	mg_tip = _tip(turret, Vector3(0, 0.3, -2.65))
 	_box(turret, Vector3(0.12, 0.14, 0.14), Vector3(-0.2, 0.55, -0.35), "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 3:
 			_cyl(turret, 0.045, 0.045, 0.2, Vector3(s * 0.55, 0.32 + i * 0.07, 0.25 - i * 0.05), Vector3(-0.7, 0, s * 0.6), "gunmetal_w", null, 6, false)
 	_team_mark(m, team, Vector3(1.3, 1.7, 2.4), Vector3(0.03, 0.22, 0.7))
@@ -1892,7 +1895,7 @@ func _truck(team: int) -> void:
 	_add(m, loft("tr_hood", [-0.9, -3.4, 0.9, -3.4, 0.9, -2.45, -0.9, -2.45], [-0.82, -3.3, 0.82, -3.3, 0.82, -2.45, -0.82, -2.45], 0.8, 1.55), "paint", cab, Vector3.ZERO)
 	_add(m, loft("tr_cab", [-1.1, -2.5, 1.1, -2.5, 1.1, -1.0, -1.1, -1.0], [-1.0, -2.2, 1.0, -2.2, 1.0, -1.05, -1.0, -1.05], 1.0, 2.45), "paint", cab, Vector3.ZERO)
 	_box(m, Vector3(1.75, 0.6, 0.03), Vector3(0, 2.02, -2.37), "glass", null, Vector3(-0.2, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.03, 0.5, 0.6), Vector3(s * 1.06, 2.0, -1.65), "glass", null, Vector3(0, 0, s * 0.05), false)
 		_box(m, Vector3(0.05, 0.3, 0.2), Vector3(s * 1.2, 2.0, -2.35), "gunmetal_w")
 	_box(m, Vector3(1.0, 0.45, 0.04), Vector3(0, 1.15, -3.42), "gunmetal_w")
@@ -1905,7 +1908,7 @@ func _truck(team: int) -> void:
 		_box(m, Vector3(2.4, 0.05, 0.08), Vector3(0, 2.42, -0.6 + i * 1.18), "canvas", cab.darkened(0.2))
 	_cyl(m, 0.28, 0.28, 1.1, Vector3(-1.12, 0.95, -0.45), Vector3(PI / 2, 0, 0), "steel", null, 10)
 	_box(m, Vector3(0.5, 0.4, 0.5), Vector3(1.12, 0.95, -0.45), "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_wheel(m, Vector3(s * 1.0, 0.5, -2.75), 0.5, 0.36)
 		_wheel(m, Vector3(s * 1.0, 0.5, 1.0), 0.5, 0.36)
 		_wheel(m, Vector3(s * 1.0, 0.5, 2.15), 0.5, 0.36)
@@ -1924,7 +1927,7 @@ func _jet(team: int) -> void:
 	_add(m, loft("jet_tail", [-0.4, 5.0, 0.4, 5.0, 2.8, 6.6, 2.8, 7.2, -2.8, 7.2, -2.8, 6.6], [-0.4, 5.05, 0.4, 5.05, 2.8, 6.62, 2.8, 7.18, -2.8, 7.18, -2.8, 6.62], -0.06, 0.06), "aircraft", paint, Vector3(0, 0.1, 0))
 	_add(m, extrude_x("jet_fin", [4.6, 0.5, 6.9, 0.5, 7.4, 3.0, 6.6, 3.0], -0.07, 0.07), "aircraft", paint, Vector3.ZERO)
 	_cyl(m, 0.55, 0.6, 0.8, Vector3(0, 0, 7.0), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 12)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.14, 0.14, 1.6, Vector3(s * 2.6, -0.45, 1.6), Vector3(PI / 2, 0, 0), "paint", Color(0.3, 0.32, 0.26), 8)
 		_cyl(m, 0.25, 0.25, 2.6, Vector3(s * 4.0, -0.5, 2.2), Vector3(PI / 2, 0, 0), "aircraft", paint.darkened(0.2), 8)
 	_team_mark(m, team, Vector3(3.6, 0.1, 3.0), Vector3(0.8, 0.03, 0.5))
@@ -1957,7 +1960,7 @@ func _a10(team: int) -> void:
 	_cyl(m, 0.17, 0.17, 0.9, Vector3(0, -0.25, -7.55), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 8)
 	# straight, thick wings with drooped tips
 	_add(m, loft("a10_wing", [-0.9, -0.9, 0.9, -0.9, 8.6, -0.3, 8.6, 1.3, -8.6, 1.3, -8.6, -0.3], [-0.9, -0.8, 0.9, -0.8, 8.6, -0.25, 8.6, 1.25, -8.6, 1.25, -8.6, -0.25], -0.12, 0.12), "aircraft", paint, Vector3(0, -0.35, 0.4))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.9, 0.06, 1.5), Vector3(s * 9.0, -0.5, 0.95), "aircraft", paint, Vector3(0, 0, s * 0.35))
 		# engine pods high on the back, on short pylons
 		_cyl(m, 0.62, 0.55, 3.0, Vector3(s * 1.45, 1.05, 3.4), Vector3(PI / 2, 0, 0), "aircraft", paint.darkened(0.08), 14)
@@ -1968,7 +1971,7 @@ func _a10(team: int) -> void:
 			_cyl(m, 0.13, 0.13, 1.9, Vector3(s * (2.6 + k * 1.8), -0.7, 0.2), Vector3(PI / 2, 0, 0), "paint", Color(0.36, 0.38, 0.33), 8)
 	# tailplane with twin fins
 	_add(m, loft("a10_tail", [-2.9, 6.2, 2.9, 6.2, 2.9, 7.6, -2.9, 7.6], [-2.9, 6.25, 2.9, 6.25, 2.9, 7.55, -2.9, 7.55], -0.07, 0.07), "aircraft", paint, Vector3(0, 0.45, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("a10_fin", [6.0, -0.6, 7.7, -0.6, 7.6, 2.1, 6.6, 2.1], -0.06, 0.06), "aircraft", paint, Vector3(s * 2.9, 0.45, 0))
 	_team_mark(m, team, Vector3(4.5, -0.22, 0.6), Vector3(0.8, 0.03, 0.8))
 	_team_mark(m, team, Vector3(-4.5, -0.22, 0.6), Vector3(0.8, 0.03, 0.8))
@@ -1987,7 +1990,7 @@ func _ac130(team: int) -> void:
 	_add(m, extrude_x("ac_fin", [11.5, 1.6, 16.4, 1.6, 16.6, 8.6, 14.6, 8.6], -0.14, 0.14), "aircraft", paint, Vector3.ZERO)
 	# high wing with four engines
 	_add(m, loft("ac_wing", [-20.0, -3.8, 20.0, -3.8, 20.0, -1.6, -20.0, -1.6], [-20.0, -3.7, 20.0, -3.7, 20.0, -1.7, -20.0, -1.7], -0.18, 0.18), "aircraft", paint, Vector3(0, 2.15, 0))
-	for x in [-10.2, -5.3, 5.3, 10.2]:
+	for x: float in [-10.2, -5.3, 5.3, 10.2]:
 		_cyl(m, 0.62, 0.55, 4.2, Vector3(x, 1.55, -3.4), Vector3(PI / 2, 0, 0), "aircraft", paint.darkened(0.08), 12)
 		var prop := _pivot(m, Vector3(x, 1.55, -5.65))
 		_cyl(prop, 0.25, 0.1, 0.5, Vector3.ZERO, Vector3(PI / 2, 0, 0), "gunmetal_w", null, 8)
@@ -2020,7 +2023,7 @@ func _heli(team: int, attack: bool) -> void:
 		_add(m, Res.sphere(0.5, 12), "glass", null, Vector3(0, 2.05, -0.75), Vector3.ZERO, Vector3(0.75, 0.8, 1.3))
 		_add(m, _capsule(0.4, 2.4), cam, null, Vector3(0, 2.15, 0.6), Vector3(PI / 2, 0, 0), Vector3(1.7, 1.0, 1.0))
 		_cyl(m, 0.42, 0.18, 4.6, Vector3(0, 1.75, 4.2), Vector3(PI / 2, 0, 0), cam, null, 12)
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			_box(m, Vector3(1.4, 0.08, 0.7), Vector3(s * 1.0, 1.45, 0.3), cam, null, Vector3(0, 0, s * -0.08))
 			for j in 2:
 				var px: float = s * (0.8 + j * 0.6)
@@ -2044,12 +2047,12 @@ func _heli(team: int, attack: bool) -> void:
 		_add(m, Res.sphere(0.95, 16), "glass", null, Vector3(0, 1.62, -1.95), Vector3.ZERO, Vector3(0.88, 0.72, 1.05))
 		_add(m, Res.sphere(0.9, 14), cam, null, Vector3(0, 1.15, -2.15), Vector3.ZERO, Vector3(0.82, 0.62, 0.95))
 		_add(m, _capsule(0.45, 2.6), cam, null, Vector3(0, 2.38, 0.35), Vector3(PI / 2, 0, 0), Vector3(1.5, 0.9, 1.0))
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			_box(m, Vector3(0.04, 0.95, 1.3), Vector3(s * 0.9, 1.45, 0.15), "paint", dark)
 			_box(m, Vector3(0.04, 0.4, 0.45), Vector3(s * 0.91, 1.75, 0.0), "glass")
 			_box(m, Vector3(0.04, 0.35, 0.4), Vector3(s * 0.88, 1.7, 1.35), "glass")
 			_cyl(m, 0.05, 0.05, 3.6, Vector3(s * 0.95, 0.08, 0.1), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 6)
-			for z in [-0.8, 1.0]:
+			for z: float in [-0.8, 1.0]:
 				_cyl(m, 0.04, 0.04, 0.6, Vector3(s * 0.85, 0.35, z), Vector3(0, 0, s * 0.35), "gunmetal_w", null, 6, false)
 		_cyl(m, 0.48, 0.24, 5.2, Vector3(0, 1.85, 4.9), Vector3(PI / 2, 0, 0), cam, null, 12)
 		_box(m, Vector3(0.12, 1.6, 0.9), Vector3(0, 2.6, 7.2), cam, null, Vector3(-0.35, 0, 0))
