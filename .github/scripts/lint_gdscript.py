@@ -70,6 +70,10 @@ def main() -> int:
 
     config = load_config()
     files = scripts()
+    # gdtoolkit builds its grammar cache (~/.cache/gdtoolkit) on first use, and
+    # workers that all find it missing race to make the folder and one fails
+    # with FileExistsError: build it here, once, before they start
+    lint_code("extends Node\n", config)
     with ProcessPoolExecutor() as pool:
         results = dict(pool.map(lint_one, [(f, config) for f in files], chunksize=8))
 
