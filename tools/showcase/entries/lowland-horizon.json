@@ -4,16 +4,10 @@
   "version": "unreleased",
   "kind": "improved",
   "summary": "Level fields no longer run out into a flat grey band: hills, ridges and tree lines rise in layers beyond the boundary, and the far land fades into the colour of the sky.",
-  "medium": "still",
+  "medium": "text",
   "stage": "Game scenario off-screen: --scenario=town --seed=3 --preset=high from a low camera looking out over the field to the boundary, at golden hour, dusk and midday; the same frames from the commit before the change.",
   "rationale": "The change is a static view of the horizon, so a matched before/after still sheet across the three lighting moods shows it directly: the layers of hills and tree lines appear, and the haze takes the sky's colour. Mountain maps change only in the haze tint, too slight to need its own sheet.",
   "source_ref": "233023d6 on dines/horizon-layers-868fb0 against f58517ec (Godot 4.7.2, Windows, RTX 3090), via tools/launch.py look; composed with PIL.",
-  "sources": [
-    {
-      "file": "changelog/unreleased/lowland-horizon/horizon-before-after.jpg",
-      "sha256": "2a69569593573de30abbf775b25b9d88d0fcb77f1d1afaef88e58d3ba3a29ee2",
-      "caption": "Before | after columns of 1600x900 frames halved: python tools/launch.py look --preset high -- --scenario=town --seed=3 --mood=golden|dusk|day --focus=-22,-30 --zoom=14 --pitch=-12 --cam-yaw=4.34 --nohud --perf=0 --shot-at=14 --quit-after=15."
-    }
-  ],
+  "sources": [],
   "output": null
 }

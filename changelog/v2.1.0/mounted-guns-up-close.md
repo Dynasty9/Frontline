@@ -2,10 +2,6 @@
 title = "Mounted guns built like the real ones"
 summary = "Forty-odd passes over every vehicle's mounted guns: each army carries its real weapons, remote stations elevate whole with their sights and ammunition, armoured glass looks a hand thick, and guns get their real muzzles, sights, stocks and feeds."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before and now: the Humvee's turret glass, a hand thick; the Abrams loader's armoured gun shield; the Hunter's remote station, sight, box and chute riding the gun; the Panther's .50 and Mk 19 on one cradle; the Ifrit's Kord station; the T-55's DShK with its ring sight."
 +++
 
 - **Each army's own guns:**

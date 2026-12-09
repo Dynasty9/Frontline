@@ -3,14 +3,6 @@ title = "Cook-off turrets and replayable wrecks"
 summary = "Cook-offs throw turrets clear of the hull and settle them on the ground; wrecks restore correctly when you rewind or reopen a recorded battle."
 kind = "improved"
 
-[[screenshots]]
-file = "burnt-out.jpg"
-caption = "The same tank, technical and helicopter, two minutes after they were knocked out, before (top) and after (bottom): the tank's ammunition went up and blew its turret off."
-
-[[screenshots]]
-file = "helicopter-crash.jpg"
-caption = "The same two shoot-downs before (top) and after (bottom): a spin-in and a heavy landing, close up and from the commander's camera."
-
 [[videos]]
 file = "cookoff-motion.webm"
 poster = "cookoff-motion.jpg"

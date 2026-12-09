@@ -10,16 +10,6 @@
   "source_ref": "dines/battle-lights-in-smoke after merging main at add28a3f (Godot 4.7.2, Windows, RTX 3090). Movie-writer MJPEG frames and FL_DEBUG_AIR_FLIP frozen frames (FL_DEBUG_STEADY_FIRE), composed with PIL; WebM: VP9 via Playwright's ffmpeg.",
   "sources": [
     {
-      "file": "changelog/unreleased/burst-glow-and-night-smoke/before-after.jpg",
-      "sha256": "920beb657b6a01ab1149f7efeeb1bcc096a400081adb741ed6781b0453246f0e",
-      "caption": "Rows, 1600x900 halved: (1, 2) frame 245 (0.1 s after the 8.07 s burst) of 1280x720 movies, --preset=high --set=mood:night / overcast --scenario=attack --seed=3 --focus=0,0 --zoom=24 --pitch=-10 --cam-yaw=1.57 --fx-demo=1.2 --fx-every=3; (3) frozen frame 100 of FL_DEBUG_AIR_FLIP=8.8 with FL_DEBUG_AIR_FLIP_LIGHTS, --preset=high --scenario=roster --seed=3 --set=mood:night --focus=-84,24 --zoom=34; (4) frozen frame 100 at 8.17 s of row 1's stage under --rendering-method gl_compatibility (force_vertex_shading), --preset=medium."
-    },
-    {
-      "file": "changelog/unreleased/burst-glow-and-night-smoke/burst-over-time.jpg",
-      "sha256": "984d4815dada0bb223f8314bdb04dcf15b600a8d166ff379abd22c45fdc36a92",
-      "caption": "Crops (x380-1280, y180-630) of the row 1 and 2 movies at frames 242, 245, 251, 272 and 331 (0, 0.1, 0.3, 1 and 3 s after the burst)."
-    },
-    {
       "file": "changelog/unreleased/burst-glow-and-night-smoke/night-bursts.webm",
       "sha256": "29ddfad58a70b0c8eedabe6328f21723628169f487159c74bcc69a65e03a7843",
       "caption": "Seconds 6-14 of two 1280x720 movies (--fixed-fps 30), halved and stacked: --preset=high --set=mood:night --scenario=attack --seed=3 --focus=0,0 --zoom=24 --pitch=-10 --cam-yaw=1.57 --fx-demo=1.2 --fx-every=1.0 --shot-demo=hmg --shot-demo-every=0.25 --shot-demo-range=90; before from origin/main, after from this branch. View-only particles differ between the runs."

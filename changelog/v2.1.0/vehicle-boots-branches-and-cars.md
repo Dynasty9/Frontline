@@ -2,10 +2,6 @@
 title = "Gun boots, no crew foliage and steel that stops shining"
 summary = "Tank guns wear canvas boots; crews no longer heap cut branches and camouflage nets on their vehicles; helicopter fairings sit down on the hull; the Merkava gets its arrowhead turret; dark steel and ID panels stop shining; truck cabs get rounded roofs; boats get moulded motors and rust that fades."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. The Ghost Hawk, the Gryphon, the Slammer, a Hunter's weapon station, the Angara, a Varsuk and a Leopard 2 without their crews' branches and nets, a Zamak, a HEMTT's tyre, a RHIB and the gun trawler."
 +++
 
 - Tank guns wear a pleated canvas boot where they leave the turret. On the Abrams and the T-55 it rises and

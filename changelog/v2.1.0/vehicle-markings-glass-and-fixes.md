@@ -2,10 +2,6 @@
 title = "Quieter markings, glass that reads as glass, and vehicle fixes"
 summary = "Side markings are faded tactical paint instead of glowing blue, truck cabs drop their orange panels, canopies, armoured glass and vision blocks read as glass, rotor discs show again, and a review of every vehicle against the morning's fixed what had come out worse."
 kind = "fixed"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views at seed 3, before this change on the left and after on the right: a pickup, an MB 4WD and an SUV, an Ifrit, a Gryphon and a Sochor from above, a HEMTT cab, an M35, a HEMTT ammunition truck, a T-55, a Centauro's roof, a drone, a Little Bird, the Xi'an and Mohawk noses, a Hunter, an Orca's door, a technical, a Zamak's grille, a Scorcher's roof, a tractor and a Panther's bags."
 +++
 
 - Each side's markings (roof and hull chevrons, wingtip bands) are a faded, matt tactical paint near the hull's

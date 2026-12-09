@@ -7,27 +7,6 @@ kind = "improved"
 file = "shore-pan-comparison.webm"
 poster = "shore-pan-poster.jpg"
 caption = "Matched shoreline pan before and after the hit-validation fix. Compatibility, High water, reduced shadows and AA off; software capture, not a GPU benchmark."
-
-[[videos]]
-file = "river-pan-compatibility.webm"
-poster = "river-pan-poster.jpg"
-caption = "Current build, higher river camera. Compatibility with the same reduced shadow and AA settings; channel depth is visible, but flow lanes are faint at this height."
-
-[[screenshots]]
-file = "river-after.jpg"
-caption = "A river now: the current's lanes run down the stream, the channel goes dark and the bridge shows in the water"
-
-[[screenshots]]
-file = "river-before.jpg"
-caption = "The same river before"
-
-[[screenshots]]
-file = "beach-after.jpg"
-caption = "Landing craft on the beach mirrored in the sea, and the far sea reflecting the sky evenly"
-
-[[screenshots]]
-file = "beach-before.jpg"
-caption = "The same beach before"
 +++
 
 - **Reflections:** on High and Ultra water quality, whatever stands above the water shows in it: the banks and

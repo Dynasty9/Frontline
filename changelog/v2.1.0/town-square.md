@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "The town square, before and after"
-
-[[screenshots]]
-file = "memorial.jpg"
-caption = "The war memorial with the market's stalls, and the park's obelisk"
 +++
 
 - **The war memorial** stands on three granite steps. Its pedestal carries a bronze plaque of names on each face, and on top a bronze soldier, larger than life, rests on his arms reversed: his rifle upside down before him, his hands folded on its butt, his head bowed under his helmet, in his greatcoat and pack. The bronze has gone green with weather.

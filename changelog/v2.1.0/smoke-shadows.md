@@ -3,27 +3,10 @@ title = "Smoke and dust cast shadows"
 summary = "A smoke screen now shades the ground, the soldiers and vehicles under it and the sunlit haze, on the side away from the sun. Dust clouds, burning houses, strike plumes and drifting palls do the same."
 kind = "improved"
 
-[[screenshots]]
-file = "golden-hour-off-on-diff.jpg"
-caption = "Golden hour, the same frozen frame with the shadow off and on, and the difference four times over (dark is shade): the screens in the town square shade the paving, the grass and the haze on their far side from the sun"
-
-[[screenshots]]
-file = "midday-off-on-diff.jpg"
-caption = "Midday, the same: with the sun high the shade lies close under the smoke"
-
-[[screenshots]]
-file = "golden-hour-top-down-diff.jpg"
-caption = "Golden hour from straight above, the screens left undrawn so the ground under them shows: the shade falls the same way as the statue's and the benches' own shadows"
-
 [[videos]]
 file = "golden-hour-drift.webm"
 poster = "golden-hour-drift.jpg"
 caption = "Smoke screens rolling out and drifting downwind in the town square at golden hour: their shade grows and moves with them, soft and steady."
-
-[[videos]]
-file = "zoom-threshold.webm"
-poster = "zoom-threshold.jpg"
-caption = "Renderer diagnostic, before and after: fixed scene and lighting while the zoom input crosses 70 m and 180 m. Map resolution now changes gradually. Inert fixture, not gameplay; no grading or amplified differences."
 +++
 
 - **Smoke screens** shade what's under them and on their far side from the sun: the ground, the soldiers and vehicles

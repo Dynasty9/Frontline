@@ -2,24 +2,6 @@
 title = "Country roads worn into the land"
 summary = "Gravel roads and supply tracks are worn into the ground itself instead of laid on it as a strip, with compacted wheel paths, loose stone and edges the meadow takes back stone by stone."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "A country road from afar and close up, the edge of town and a town street, from the same cameras before and after"
-[[videos]]
-file = "motion-comparison.webm"
-poster = "motion-comparison.jpg"
-caption = "Before 5656124 (left) and current f14770c (right), same track and command camera. Native world, simulation held; Low Compatibility on llvmpipe software."
-
-[[videos]]
-file = "rut-lighting.webm"
-poster = "rut-lighting.jpg"
-caption = "Current native material-lighting fixture: opposing grazing light with directional shadows disabled, fixed sky and exposure. Low Compatibility on llvmpipe; not combat or performance evidence."
-[[videos]]
-file = "forward-lighting.webm"
-poster = "forward-lighting.jpg"
-caption = "Current native road under opposing grazing light, with scene shadows retained. High Forward+ on Mesa llvmpipe software rendering; simulation held, not a performance measurement."
-
 +++
 
 - **Drawn by the ground itself**: gravel roads and supply tracks are part of the terrain now, lit and shaded like the meadow round them, so they sit in the land instead of on top of it.

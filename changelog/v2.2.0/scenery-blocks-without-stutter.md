@@ -2,11 +2,6 @@
 title = "No more stutter as towns and woods come into view"
 summary = "Houses, walls and trees are merged into blocks for drawing a few pieces a frame instead of a whole block at once, so panning to a town or a wood no longer freezes the picture for a fifth of a second."
 kind = "improved"
-
-[[videos]]
-file = "handoff.webm"
-poster = "handoff.jpg"
-caption = "Matched native fixture: houses, walls and trees stay visible while PR 318 builds the batch. Labels show the observed handoff; software Compatibility capture, not an FPS or hardware result."
 +++
 
 - **What was slow:** to draw a town or a wood cheaply, the game merges each 64 m block of houses, walls and trees

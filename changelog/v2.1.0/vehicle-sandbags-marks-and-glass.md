@@ -2,10 +2,6 @@
 title = "Bolted plate, painted team marks and cabs you can see into"
 summary = "Some rebel pickups bolt on plate; team marks are painted chevrons and bands; tyres stay rubber; armoured glass is dark and thick; tilts open on their benches; rotors shimmer; vans, tractors and the Blackfoot show their crews; boats fly slack flags under biminis."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. A technical, a motorboat, a patrol ship's stern, a BTR and the Varsuk's glacis, a Marid and a Buzzard from above, a HEMTT, a Tempest, a HEMTT's ammunition, a Mohawk, the Blackfoot, a van, a tractor, a technical, the Slammer's deck, an Ifrit, the T-55's gun, an M-ATV, a Kamysh and a RHIB."
 +++
 
 - Some rebel technicals and armed pickups bolt steel plate over their doors and bed walls, spares and jerrycans

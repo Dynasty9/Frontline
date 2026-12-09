@@ -2,10 +2,6 @@
 title = "A parish church on the edge of town"
 summary = "Skirmish towns now have a stone parish church in a walled churchyard where a road comes in: a place to fight over, with a west door under its tower and a south porch, windows to fire from, and a spire you can see across the map."
 kind = "new"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The church from its road; its west door and south porch, and men fighting their way in with its roofs lifted; inside, and from behind"
 +++
 
 - **The church** stands back from one of the roads into the town, its tower to the road: a nave of coursed stone with dressed quoins and buttresses, tall traceried windows with a hint of stained glass, a lower chancel, a steep slate roof, and a west tower with a clock, louvred belfry, battlements, pinnacles and a slate spire with a cross.

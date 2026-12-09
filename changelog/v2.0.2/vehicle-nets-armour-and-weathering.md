@@ -2,10 +2,6 @@
 title = "Camouflage nets, bolted armour and weather you can see"
 summary = "Crews carry camouflage nets and branches; armour gets welded edges, bolted modules, stowage baskets and gun covers; paint varies plate to plate and gathers dust and grime you can see from the battle camera; car roofs stop flashing white; helicopters get shaped tails; boats get wet waterlines and rust."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. A pickup, the T-55, a BTR, the Centauro, a HEMTT workshop, the Leopard 2, the T-100, the Mohawk, a Warrior whose crew has camouflaged it, a HEMTT's tyres and the gun trawler."
 +++
 
 - About half the tanks, carriers and trucks carry their crew's camouflage: a net bundled into a basket or

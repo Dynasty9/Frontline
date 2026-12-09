@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "A farm's bales by the barn, before and after"
-
-[[screenshots]]
-file = "bales.jpg"
-caption = "Silage in film, and stacks of straw bales"
 +++
 
 - **Straw bales** are settled a little flat, the straw wound round the roll, with a faint net wrap and the spiral of the roll on their ends.

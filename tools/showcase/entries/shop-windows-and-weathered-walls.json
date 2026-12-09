@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/shop-windows-and-weathered-walls.md",
   "summary": "Shops have display windows with stock behind the glass; house walls carry grime under the eaves, damp at the foot and gutter runs.",
-  "medium": "still",
+  "medium": "text",
   "stage": "tests/fixtures/environment-views.gd --capture-set=town (shopfront-kerb and house-kerb, eye-level views added for this) and tools/showcase/building-surfaces.tscn --building-kinds=shops; parent-revision comparison",
   "rationale": "A look change seen best at a man's eye: matched stills of a shop and a sunlit rendered wall from the street, and the studio's shop parade, side by side with the revision before.",
   "source_ref": "b054bb01 (before) + dines/town-buildings-realism-5d2b5a working tree (after)",
@@ -20,11 +20,6 @@
   "limitations": [
     "The glass is the town's opaque glass, so the stock shows where a pane is out; the studio's before parade has house windows where the after has display windows, as the town builds them."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/shop-windows-and-weathered-walls/comparison.jpg",
-      "sha256": "07079c49ea81887126f2b88e2e36eea1556a0c447da510aab0f8893dded29e89"
-    }
-  ],
+  "sources": [],
   "output": null
 }

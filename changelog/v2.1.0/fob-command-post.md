@@ -2,10 +2,6 @@
 title = "The FOB's command post is built of HESCO"
 summary = "The block at the middle of a FOB is now a command post walled in tall HESCO cells, with its way in behind a baffle of bags and a roof of sheets under a burst layer of bags."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "A FOB from the front and from the back, before and after"
 +++
 
 - **The walls** are tall HESCO cells, four to a side. One cell is left out at the back as the way in.

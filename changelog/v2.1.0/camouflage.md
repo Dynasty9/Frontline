@@ -2,18 +2,6 @@
 title = "Real camouflage on soldiers and nets"
 summary = "Uniforms are printed in proper camouflage patterns, and camouflage nets look like cut garnish on a cord mesh."
 kind = "improved"
-
-[[screenshots]]
-file = "soldiers.jpg"
-caption = "Rebel fighters before and after: surplus woodland, tiger stripe, fleck, rain, digital and desert, often mismatched"
-
-[[screenshots]]
-file = "nets.jpg"
-caption = "The FOB's net pitched over the block, and a Rebel desert net, before and after"
-[[videos]]
-file = "material-sweep.webm"
-poster = "material-sweep.jpg"
-caption = "Before (left) and after (right): native posed soldier fixture, matched camera distance and lighting. Compatibility on llvmpipe software; no combat or performance claim."
 +++
 
 - **Uniforms:** hard-edged prints at their real size that run on round sleeves and helmets: woodland, leaf,

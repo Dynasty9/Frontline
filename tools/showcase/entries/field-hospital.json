@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/field-hospital/comparison.jpg",
       "sha256": "088ca5898046cfc50dd4dec6f330c9b7a077caa2dece935f4893475b4a806b6c"
-    },
-    {
-      "file": "changelog/unreleased/field-hospital/capture.json",
-      "sha256": "b22b73d69926a27d115709fd036f27fe34a42697bc3bb4aca9bed6219825db22"
     }
   ],
   "output": null

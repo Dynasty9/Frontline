@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "The town's water tower, before and after"
-
-[[screenshots]]
-file = "tower.jpg"
-caption = "The water tower up close"
 +++
 
 - **The legs** are round columns splayed out to concrete piers, with two tiers of struts and crossed tension rods between them.

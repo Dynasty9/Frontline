@@ -10,16 +10,6 @@
   "source_ref": "dines/rocket-flight (Godot 4.7.2, Windows). Frames from --screenshot series, composed with PIL; WebM: VP9 via Playwright's ffmpeg.",
   "sources": [
     {
-      "file": "changelog/unreleased/rockets-in-flight/rocket-before-after.jpg",
-      "sha256": "c9a26695a7e5080f1c1cb14aaab92ad3f1ab2497bf51f3c26ca8d662307277a5",
-      "caption": "Before | after, 800x450 each, frame at 7.55 s (--preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --pitch=-20, FL_DEBUG_ROCKETS=3 (an RPG round across the focus at 1, 4, 7... s)): rows --mood=night --zoom=20, --mood=night --zoom=45, --mood=day --zoom=20."
-    },
-    {
-      "file": "changelog/unreleased/rockets-in-flight/rocket-close-up.jpg",
-      "sha256": "7be00919e280f0bab7fc34d21c01357de5cc122b1d566bccd031fb93df37a1e6",
-      "caption": "Crops (x300-1100, y330-530) of the zoom-20 frames at 7.55 s, night then day, before | after."
-    },
-    {
       "file": "changelog/unreleased/rockets-in-flight/rocket-night-pass.webm",
       "sha256": "c9cad91f3ad74f8ee84c0896eb3b7b2ba1a51baf0b432b4b4116a05fd47620d4",
       "caption": "Seconds 6.9-10.9 at 30 fps of two runs, halved to 960x540 and stacked (before on top): --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --pitch=-20, FL_DEBUG_ROCKETS=2 --mood=night --zoom=20. View-only particles differ between the runs."

@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/tunnel-entrance/comparison.jpg",
       "sha256": "d1d49ae04b02d21f6d8f5e03ee3c0d341d67aafb379cd08f38c3e74ed56c45cc"
-    },
-    {
-      "file": "changelog/unreleased/tunnel-entrance/capture.json",
-      "sha256": "513f90db7ccbc6df7f7e3b512f0d196d7f62fa3ced78492ca7988b5687313680"
     }
   ],
   "output": null

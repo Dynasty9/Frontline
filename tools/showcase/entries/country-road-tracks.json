@@ -1,41 +1,12 @@
 {
   "entry": "changelog/unreleased/country-road-tracks.md",
   "summary": "Gravel roads and supply tracks are drawn into the terrain itself: compacted wheel paths, loose stone and edges the meadow takes back stone by stone.",
-  "medium": "motion",
+  "medium": "text",
   "stage": "game capture, matched: --fixed-fps 30 -- --aivai --seed=3 --set=dof:false --shot-at=6, with --focus=77,-5 --cam-yaw=0 --zoom=32 --pitch=-35; --focus=74,-3 --cam-yaw=0 --zoom=10 --pitch=-30; --focus=70,0 --cam-yaw=-1.57 --zoom=6 --pitch=-15; --focus=56,-5 --cam-yaw=0 --zoom=26 --pitch=-40 (1600x900, --nohud --perf=0, off-screen window; before from origin/main)",
   "rationale": "Ground materials are an appearance change: matched before/after frames of the same track, town edge and street show the surfaces directly. Matched native camera motion and a separately labeled isolated-lighting fixture supplement the preserved still comparison.",
   "source_ref": "66fcc4044a3d9cb87afc922557776d5a7c490e64 + working tree",
   "before_ref": "66fcc4044a3d9cb87afc922557776d5a7c490e64",
-  "sources": [
-    {
-      "file": "changelog/unreleased/country-road-tracks/comparison.jpg",
-      "sha256": "c713b4275a0bf77d51f0e326d2f7493ba1fb7d68a57f07fc96dda0e3f6c8474e"
-    },
-    {
-      "file": "changelog/unreleased/country-road-tracks/motion-comparison.webm",
-      "sha256": "dec420ae7c4550133e9dcabde2383698bb5139e5e43db8fee260b952f548d45c"
-    },
-    {
-      "file": "changelog/unreleased/country-road-tracks/motion-comparison.jpg",
-      "sha256": "cde25cbe8f8f68691f1490408bcb46a1bcd3102ffbbff021769f691f5e342d98"
-    },
-    {
-      "file": "changelog/unreleased/country-road-tracks/rut-lighting.webm",
-      "sha256": "1be2c46c21c1dc1fd33b513684743081212a23979053dfd4cafec23b690af01c"
-    },
-    {
-      "file": "changelog/unreleased/country-road-tracks/rut-lighting.jpg",
-      "sha256": "bd0c40708e5f6fc6d0308a5ccf6f1747f2bd9e9f3600227770875e1377c42797"
-    },
-    {
-      "file": "changelog/unreleased/country-road-tracks/forward-lighting.webm",
-      "sha256": "090b30f2bc99c121eca06787677859a53aace7e0d403c5492a89020bba594d26"
-    },
-    {
-      "file": "changelog/unreleased/country-road-tracks/forward-lighting.jpg",
-      "sha256": "c9b3c42461ddb4be333353cd9b953372bb528907ac20bcbdb798e62388e20d63"
-    }
-  ],
+  "sources": [],
   "output": null,
   "followup_capture": {
     "before_ref": "5656124f12d631e90d319fdcf6d459f718c6b056",

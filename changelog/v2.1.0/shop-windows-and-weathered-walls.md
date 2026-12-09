@@ -2,10 +2,6 @@
 title = "Shop windows, and walls that show their years"
 summary = "Town shops have real display windows with their stock behind the glass, and house walls are dirty under the eaves and damp at the foot instead of clean, evenly coloured panels."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before (left) and after (right): a shop from the far kerb, a rendered house wall in the sun, and a parade of three shops"
 +++
 
 - **Shops** have display windows across their fronts, under the fascia: a painted stall riser and pilasters, a slim

@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "The bus stop on the square, and a town's name board, before and after"
-
-[[screenshots]]
-file = "pieces.jpg"
-caption = "The fountain, a bus shelter, planters, a litter bin and a name board"
 +++
 
 - **The square's fountain** is a basin of dressed stone with a moulded lip, with water in it and in two bowls on a pedestal and stem, weed at their foot.

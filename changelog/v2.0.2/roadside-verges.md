@@ -6,22 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "gravel.jpg"
 caption = "Country gravel up close: photographed aggregate, wheel wear, dirt shoulders and roadside markers."
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The original gravel upgrade, now at full width: matched before and after views of the road surface."
-
-[[screenshots]]
-file = "supply-track.jpg"
-caption = "Supply tracks before and after this pass: compacted earth, two wheel ruts and a broken grassy centre."
-
-[[screenshots]]
-file = "bridge.jpg"
-caption = "Bridge before and after: weathered asphalt, worn edge lines, expansion joints and gravel ending cleanly at the deck."
-
-[[screenshots]]
-file = "town-entrance.jpg"
-caption = "Loose fines trail from the gravel onto town asphalt; kerbs, drains, repairs and worn markings frame the street."
 +++
 
 - Photographed worn road and coarse gravel surfaces replace the smooth sand strip. Compacted wheel tracks contrast with loose aggregate, while narrow patches of grass survive between them.

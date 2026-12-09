@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "contact-shadows.jpg"
 caption = "The same moment with Contact shadows off and on: each tuft of grass now sits in its own shade where it grows out of the ground"
-
-[[screenshots]]
-file = "time-of-day.jpg"
-caption = "Before and after at midday, golden hour and dusk: a little brighter, with cooler shade and warmer light the lower the sun"
 +++
 
 - **Contact shadows** (Settings > Graphics, on from High): the fine, sharp shadow where something meets the ground,

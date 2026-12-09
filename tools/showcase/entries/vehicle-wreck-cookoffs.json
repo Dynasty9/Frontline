@@ -8,28 +8,12 @@
   "before_ref": "38b3d6b1d954178b6added13e28a5ec56cc23d7f",
   "sources": [
     {
-      "file": "changelog/unreleased/vehicle-wreck-cookoffs/burnt-out.jpg",
-      "sha256": "e79cd41f54a9aa5174424c351fcfc6b59c52ca02b6349746634ff2ad02ccd771"
-    },
-    {
-      "file": "changelog/unreleased/vehicle-wreck-cookoffs/helicopter-crash.jpg",
-      "sha256": "7774153c2d3d4a59da34a154e237f9907a1af540ca287242e04ab224142dda53"
-    },
-    {
-      "file": "changelog/unreleased/vehicle-wreck-cookoffs/capture.json",
-      "sha256": "867b79e8732386179582f0ef39846aa81a8476c9a0f901c7e2543b01afc43749"
-    },
-    {
       "file": "changelog/unreleased/vehicle-wreck-cookoffs/cookoff-motion.webm",
       "sha256": "aa8e34b78d0d0361de0a802a9686ef7b8d98fd0be734816cb22742043575a4ae"
     },
     {
       "file": "changelog/unreleased/vehicle-wreck-cookoffs/cookoff-motion.jpg",
       "sha256": "88a328f608a4ee2406a94c5a34c9be45c0a5ff049f1f25ce5f653af7852113af"
-    },
-    {
-      "file": "changelog/unreleased/vehicle-wreck-cookoffs/motion-capture.json",
-      "sha256": "3c13160012e95286a57ef59fd4be2314379effb6aad614a51c4fa7a69105619a"
     }
   ],
   "output": null,

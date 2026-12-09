@@ -2,10 +2,6 @@
 title = "Quoined corners, tiled ridges and shaken roofs"
 summary = "Houses have finished corners, tiled ridges and hips, chimneys flashed in lead, shutters and guards upstairs, and roofs missing the tiles the shelling shook off."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same street before (left) and after (right)"
 +++
 
 - **Corners:** house corners are closed and finished. Stone houses have dressed quoins bonded round the corner,

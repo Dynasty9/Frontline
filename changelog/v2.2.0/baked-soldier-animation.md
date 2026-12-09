@@ -1,6 +1,6 @@
 +++
-title = "Soldiers animate for a fraction of the cost"
-summary = "The men near the camera are animated from tables of their motion-capture clips, worked out once, instead of running the animation system for every man every frame: the soldiers' share of a frame drops from about 21 ms to 4."
+title = "Nearby soldiers cost far less to animate"
+summary = "Soldiers near the camera now play their motion-captured movement from prepared tables, so crowded close-up fighting runs far more smoothly and looks the same."
 kind = "improved"
 +++
 

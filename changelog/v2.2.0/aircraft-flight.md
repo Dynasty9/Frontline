@@ -2,15 +2,6 @@
 title = "Support aircraft fly like aeroplanes"
 summary = "Jets, gun runs and gunships now bank into their turns, dive to aim, and climb away. They no longer slide along rails, jump in height or appear already circling."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same three sorties, seen from beside the run: the old flight on the left, the new on the right"
-
-[[videos]]
-file = "gun-run.mp4"
-poster = "gun-run.jpg"
-caption = "An A-10 gun run, old and new. The new one pushes over into a dive to aim its gun, then pulls off in a banked climb."
 +++
 
 - **Gun runs** (A-10C, Wipeout, Buzzard, Neophron) aim the nose cannon with the whole aircraft. They push over

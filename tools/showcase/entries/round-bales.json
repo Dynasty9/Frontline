@@ -10,14 +10,6 @@
     {
       "file": "changelog/unreleased/round-bales/comparison.jpg",
       "sha256": "8dfee2ce1ac8b8c168c53dd27330007bbd0240ab629a5fe1d5f32a7891f4acb4"
-    },
-    {
-      "file": "changelog/unreleased/round-bales/bales.jpg",
-      "sha256": "43b175981d544e7d29b19e2ec6afdb6622b720bf43fef1fe37f3fb0fc78cfeed"
-    },
-    {
-      "file": "changelog/unreleased/round-bales/capture.json",
-      "sha256": "6d477df9b2184ab74dda2e9d37130574eb963eef20dbc3706a758c5839ee4f97"
     }
   ],
   "output": null

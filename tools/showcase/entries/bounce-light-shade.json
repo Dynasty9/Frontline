@@ -7,104 +7,12 @@
   "source_ref": "dines/ssgi-a648db: far strength 1.5, smooth and full-resolution-edged sun test, harness camera held in pan mode",
   "sources": [
     {
-      "file": "changelog/unreleased/bounce-light-shade/tank.jpg",
-      "sha256": "266c3c13435e308e8dd129a9001b02d51343504d42ffc5958a651ef15ec5fc0f"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/tank-light.jpg",
-      "sha256": "bb46ab5bbad2d3dbda0ab675176e2fcfb789066949c1af27f0cd537325f9b3ed"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/dust.jpg",
-      "sha256": "ee1ff7f44be9f331e09e2edd34e635434f28114c5137e898bd8074eb72b5c78e"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/golden.jpg",
-      "sha256": "3eb4b4c9d685a019667cec6875b54dfd18392b2520beedbfaae45fb5c9de914b"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/golden-light.jpg",
-      "sha256": "ee81d72e9509178597e6ad7f1582ecd65e548cb6281e7005f06f4ef3409bd31c"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/fire-night.jpg",
-      "sha256": "36e519fc3ca1b8ba0365813c12f8d59daf7fce6ac6f5d44b0947928c08da547b"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/fire-night-light.jpg",
-      "sha256": "12f392c0bdd8e30ec0fe0b2d58219172d80c6aa1ac0b18f77f104c184a341ed5"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/pan.webm",
-      "sha256": "61b014934e57bc2a222d203514de57daf19905ac5c47f89b6ead12ae12edd961"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/pan.jpg",
-      "sha256": "a5cf966a4405625ea44ddce6e095e392dec3271c0a8f2f7aac820e9dafa67b69"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/red55.jpg",
-      "sha256": "a675b409b619d0da018c4157c336b92ce70f7d43b945349a3e50ed0fae51bba0"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/red55-light.jpg",
-      "sha256": "e2bb99f0f1b26623053e147730e56ba6561d50f1007d782a94a4da6606a327f7"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/room.jpg",
-      "sha256": "f95783f9ba6f9f4ee51ff0b68d660e4c686627bf12aa5193bb7eed8f555da929"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/room-light.jpg",
-      "sha256": "462e716319079c8dcb1bc7ecff39202e321522e11e190f6feb3d35dc96c2857e"
-    },
-    {
       "file": "changelog/unreleased/bounce-light-shade/golden-pan.webm",
       "sha256": "86c9acbeb100b97eee259e53cb6ef0b69bb86032c7e0b3852d72e7de20da283b"
     },
     {
       "file": "changelog/unreleased/bounce-light-shade/golden-pan.jpg",
       "sha256": "9ad7425dd4b3b72bd2080a2b4997323747dc2a86d35fbed5b77a8f08e3d6d000"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/golden-pan-light.webm",
-      "sha256": "459779ea179746dbea48fc6ddde517c564ac7ba230309e13974b23a03aef48bf"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/golden-pan-light.jpg",
-      "sha256": "6c7ceb0f6b90d8e649a811ed26bfa18b0c2948fc3729c2ee8c8e538ae3ee54b9"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/squad.webm",
-      "sha256": "0e8dd48446991f1af8d24e7f479e1624aea5ddfb9a3bd2d6d006146cdb9039a3"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/squad.jpg",
-      "sha256": "6396b45eebe9d50ff64fad8d5821e1762806954e9b62bdb81ead53e93ff4e6f8"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/squad-light.webm",
-      "sha256": "e1a4ed8259cd6a80dde68bbd8bc34daf9580f6cc5d97947a9a86c574cd21d24a"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/squad-light.jpg",
-      "sha256": "2e98adc3c2c1547e2017dec32463e641d6e4eb108919e63c875adacf46bca582"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/surface-history.webm",
-      "sha256": "b4419c9e29eec2db34cee2946d93a13232203155cc3720761fdf3231be6c75b0"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/surface-history.jpg",
-      "sha256": "2fed8e6981eb4827e2df479073e9cd268ee09bd09ae37b6763a8efdc1e69ed89"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/squad-grass.jpg",
-      "sha256": "61382f847c846f7678a65114074147eb587a69416ce4f4a30a7c9f274dc34cc0"
-    },
-    {
-      "file": "changelog/unreleased/bounce-light-shade/squad-grass-light.jpg",
-      "sha256": "eede35a3e8272b5e967e8b2cbe6d61250bd81374884c9aa5af16d6a566c1b7df"
     }
   ],
   "output": null,

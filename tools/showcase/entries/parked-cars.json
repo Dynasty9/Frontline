@@ -8,24 +8,12 @@
   "before_ref": "f58517ecdfa8a0d0ad83666d3238d06e8463fe61",
   "sources": [
     {
-      "file": "changelog/unreleased/parked-cars/comparison.jpg",
-      "sha256": "27e6403ec9b981c8ff3a459cadd532c2d6e42910d7aed5b6e97fc8c04c328b0d"
-    },
-    {
-      "file": "changelog/unreleased/parked-cars/capture.json",
-      "sha256": "56de49d313cb2f79a1b405596671c8e6f0ffc0cdd74c2db439a91a83a77b0cbe"
-    },
-    {
       "file": "changelog/unreleased/parked-cars/parking-motion.webm",
       "sha256": "e98a51763feabc59acfbba5120782bfac5add97470b87265508d2e04f70dcfbe"
     },
     {
       "file": "changelog/unreleased/parked-cars/parking-motion.jpg",
       "sha256": "22ac20b43cbce74943be475f3e74f509bcae1b1233a88a61ed38952ebc0315b0"
-    },
-    {
-      "file": "changelog/unreleased/parked-cars/motion-capture.json",
-      "sha256": "9e889807e39d68869896dcbaa65e6cc4aa3550dad332e226fb4867ce59c968b8"
     }
   ],
   "output": null,

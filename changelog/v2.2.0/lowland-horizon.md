@@ -2,10 +2,6 @@
 title = "Hills, woods and hedgerows on a lowland horizon"
 summary = "Level fields no longer run out into a flat grey band: hills, ridges and tree lines rise in layers beyond the boundary, and the far land fades into the colour of the sky."
 kind = "improved"
-
-[[screenshots]]
-file = "horizon-before-after.jpg"
-caption = "The same view at golden hour, dusk and midday: before on the left, after on the right"
 +++
 
 - **Layered distance:** beyond a level battlefield the country rolls on in low swells, then a belt of hills, then

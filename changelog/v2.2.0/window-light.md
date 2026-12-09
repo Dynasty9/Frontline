@@ -2,14 +2,6 @@
 title = "Lamplight at night: windows, headlights and tail lights"
 summary = "By dusk and night, a lamp left on in a house lights the street outside its window in a warm pool cut to the window's shape, the nearest headlights cast shadows, and vehicles show red tail lights."
 kind = "new"
-
-[[screenshots]]
-file = "window-light.jpg"
-caption = "The same night moment with the window light off and on: the brick house's window throws its frame onto the pavement, the house by the playground lights the ground beside it, and the shop's window spills over the street"
-
-[[screenshots]]
-file = "room-lamp.jpg"
-caption = "Men inside a lamp-lit house at night, its roof lifted away: before, the room was dark behind its glowing window; now the lamp lights it, and the window throws its frame onto the grass outside"
 +++
 
 - **Light from lit windows**: a window with a lamp on behind it no longer only glows. Its light falls out into the

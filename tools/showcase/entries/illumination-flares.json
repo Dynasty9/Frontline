@@ -18,16 +18,6 @@
       "file": "changelog/unreleased/illumination-flares/flare-night.jpg",
       "sha256": "57632c701f2de84ddef2be8d4dffcba8e37422a93710cba7a542f3d44f6e6c22",
       "caption": "Poster: clip frame 150 (t=37 s)."
-    },
-    {
-      "file": "changelog/unreleased/illumination-flares/with-and-without.jpg",
-      "sha256": "3523697e88a92cfdf1137993f24ef9ccbcacbc3a4dbed9109da7194d791d870f",
-      "caption": "The same moment without and with the flare."
-    },
-    {
-      "file": "changelog/unreleased/illumination-flares/swing.jpg",
-      "sha256": "42efde547cc046e4bfcfac39be4160a0a6b70d4d090a619e72988aadb51f07e7",
-      "caption": "The charge at either end of its swing, two seconds apart."
     }
   ],
   "output": null

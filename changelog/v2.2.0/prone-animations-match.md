@@ -2,14 +2,6 @@
 title = "Soldiers move the way they lie, kneel and dive"
 summary = "A man throwing himself flat now goes down in one movement and stays down, instead of sliding along like a plank and then lying down a second time. Prone men crawl the way they move, and men rising to move off get up in step."
 kind = "fixed"
-
-[[screenshots]]
-file = "squad-dive-before-after.jpg"
-caption = "Before (left) and after (right), the same moment a third of a second apart: a squad diving behind a wall. Before, they slide flat as boards and then kneel and lie down again; now they drop straight into the prone position they keep."
-
-[[screenshots]]
-file = "crawl-to-flank.jpg"
-caption = "The pose gallery: the man on the right is crawling off to his left, so he has swung his body round to crawl that way instead of sliding sideways on his belly"
 +++
 
 - **Diving for cover:** a soldier who throws himself to the ground goes down through the real lie-down movement,

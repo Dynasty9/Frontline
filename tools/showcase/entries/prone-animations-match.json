@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/prone-animations-match.md",
   "summary": "Soldiers going prone, crawling and getting up use the animation that matches what they are doing.",
-  "medium": "still",
+  "medium": "text",
   "stage": "--scenario=attack --seed=3 battle frames (before/after columns) and the --scenario=poses --static gallery",
   "rationale": "Matched frames of the same squad dive, a third of a second apart, show the rigid sliding plank and second lie-down before and the single captured lie-down after. A gallery still shows the sideways crawler turned toward his flank. A clip would show motion better, but the matched frame columns carry the claim at a fraction of the size.",
   "source_ref": "5a8e1e89 (after) vs f66681de (before)",
@@ -20,15 +20,6 @@
   "limitations": [
     "View-only change: the headless test port does not animate soldiers, so no automated test covers it."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/prone-animations-match/squad-dive-before-after.jpg",
-      "sha256": "ca79b4ee64260db77c35e49ba34d74281fd2d3ca1f8e3b470541e50bb09479dc"
-    },
-    {
-      "file": "changelog/unreleased/prone-animations-match/crawl-to-flank.jpg",
-      "sha256": "f187bf8b4d26ee11b582b75c6127a205de88f9ddba8b41159af98d113bba0744"
-    }
-  ],
+  "sources": [],
   "output": null
 }

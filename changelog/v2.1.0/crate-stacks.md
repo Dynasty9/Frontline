@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "A crate stack and a long stack, before and after"
-
-[[screenshots]]
-file = "loads.jpg"
-caption = "No two stacks are loaded quite alike"
 +++
 
 - **Shipping crates** have their boards in a frame of battens, a diagonal brace across each long face, cleats over the lid and two steel bands round them. Their ends are stencilled with a lot number and the this-way-up arrows. Most are bare pine and about a third are painted olive drab.

@@ -1,6 +1,6 @@
 +++
 title = "Smoother panning over towns in single-player"
-summary = "In single-player, houses, walls and trees now keep the shapes they were built from, so merging them for drawing no longer waits on the graphics card for each one."
+summary = "In single-player, panning over towns no longer stalls while houses, walls and trees are prepared for drawing."
 kind = "improved"
 +++
 

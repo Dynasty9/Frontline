@@ -2,10 +2,6 @@
 title = "Houses with damp, patched render and dressed windows"
 summary = "House walls show their age: damp creeping up from the ground, render patched where it fell off, and windows and doors set in proper surrounds."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same street before (left) and after (right)"
 +++
 
 - **Damp at the foot of the walls:** a dark, blotchy tide line that wanders along each wall, pale with dried

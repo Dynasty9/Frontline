@@ -2,14 +2,6 @@
 title = "Weathered roofs, old brick and coursed stone in the towns"
 summary = "Town roofs come in weathered clay, concrete tile and slate instead of one bright terracotta, brick houses are old red-brown rather than orange, and stone houses are built of coursed rubble in pale lime mortar."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Before (left) and after (right): the town from the battle camera, a brick bungalow from the street, and four house plans"
-[[videos]]
-file = "material-review.webm"
-poster = "material-review.jpg"
-caption = "Before (left) and after (right): native town close and command views with simulation held, then a stone-component grazing-light fixture. Forward+ on llvmpipe software; no performance claim."
 +++
 
 - **Roofs:** each tiled roof is one of five weathered clays and concrete tiles or three slates and grey tiles, so a

@@ -3,14 +3,6 @@ title = "Rockets and missiles look like rockets in flight"
 summary = "RPGs, recoilless rounds, ATGMs and SAMs now fly with a small white-hot flame and a dense white smoke trail you can follow by day, glowing orange behind the motor at night and lighting the ground just under it."
 kind = "improved"
 
-[[screenshots]]
-file = "rocket-before-after.jpg"
-caption = "The same rocket pass before (left) and after (right): at night up close, at night from a normal battle view, and by day"
-
-[[screenshots]]
-file = "rocket-close-up.jpg"
-caption = "Close up at night (top) and by day (bottom), before and after: the flame at the nozzle, the smoke lit orange near the motor and greying off behind it"
-
 [[videos]]
 file = "rocket-night-pass.webm"
 poster = "rocket-night-pass-poster.jpg"

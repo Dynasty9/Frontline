@@ -1,6 +1,6 @@
 +++
 title = "Vehicles come into view with fewer slow frames"
-summary = "When a vehicle model is built as it comes into view, its far-off version is now made from the triangles the game already has in hand instead of reading them back from the graphics card, which removes most of the slow frames that came with it."
+summary = "Vehicles coming into view cause fewer slow frames, because their distant version is made from what the game already has."
 kind = "improved"
 +++
 

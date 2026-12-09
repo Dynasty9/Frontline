@@ -2,10 +2,6 @@
 title = "Canvas that drapes, kit that bulges, seats and covers"
 summary = "Truck tilts drape over their hoops with laced hems and rolled curtains; bags, rucksacks and bedrolls look packed and strapped; webbing, nylon, vinyl and rope each look their own; cockpits and cabs have real seats; helicopter doors open on troop seats; recognition panels, spare-wheel covers and fixes."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. A HEMTT from above and its side, a Zamak, an M35, a HEMTT's load, a Warrior's bedrolls, an M-ATV's kit, a technical, a quad bike, a Ghost Hawk's rotor head, a motorboat, the submersible, a Tempest, a Ghost Hawk's cabin door, an F-16's cockpit, an M-ATV's roof, an MB 4WD, a hatchback and an SUV."
 +++
 
 - Truck tilts are one canvas cover pulled over the hoops instead of rigid panels: it sags between the bows, is

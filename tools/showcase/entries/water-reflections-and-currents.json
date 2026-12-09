@@ -30,36 +30,12 @@
   ],
   "sources": [
     {
-      "file": "changelog/unreleased/water-reflections-and-currents/river-after.jpg",
-      "sha256": "62799c6273884254994d44594b6b385ce788e361f578cd320b96bae6457f750a"
-    },
-    {
-      "file": "changelog/unreleased/water-reflections-and-currents/river-before.jpg",
-      "sha256": "7a460a8e7912639c20183ae656a834d6fe548cafd6fdd214ce25a33f05f5cb87"
-    },
-    {
-      "file": "changelog/unreleased/water-reflections-and-currents/beach-after.jpg",
-      "sha256": "d28b613b564ba5fa368f7cda18643ef3181c31933de21a451c672442b86eb3d5"
-    },
-    {
-      "file": "changelog/unreleased/water-reflections-and-currents/beach-before.jpg",
-      "sha256": "848537e60b2faafbbf9b45dea5768c3689a12a3dfb9c4d0c2e56a66322045829"
-    },
-    {
       "file": "changelog/unreleased/water-reflections-and-currents/shore-pan-comparison.webm",
       "sha256": "c0bc6647c924286899ef60b21b883647e985dc93e59d341c51a180a4665b2fab"
     },
     {
       "file": "changelog/unreleased/water-reflections-and-currents/shore-pan-poster.jpg",
       "sha256": "bb3f998b5a71b2f53f1df59c00dcfe70fad1664a51edee0127b0fdc9c08c613b"
-    },
-    {
-      "file": "changelog/unreleased/water-reflections-and-currents/river-pan-compatibility.webm",
-      "sha256": "a5ca222db8c3a5c5b4c6eab315a0613eaab2cc31d11a348d6da74b62f6f496b9"
-    },
-    {
-      "file": "changelog/unreleased/water-reflections-and-currents/river-pan-poster.jpg",
-      "sha256": "1373dc958e74f71bf1528f2b2dc6e8ed04c04b0bdfaef2e228685fb82798cf5e"
     }
   ],
   "output": null,

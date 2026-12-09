@@ -1,6 +1,6 @@
 +++
 title = "Hills weather in a fraction of the time"
-summary = "On Windows and Linux the rain that cuts gullies into the hills now runs in the game's native code: \"Weathering the mountain ridges\" is about two seconds shorter on a standard map and nearly ten on the largest, and the hills come out exactly the same."
+summary = "On Windows and Linux the rain that cuts gullies into the hills is worked out much faster: \"Weathering the mountain ridges\" is about two seconds shorter on a standard map and nearly ten on the largest."
 kind = "improved"
 +++
 

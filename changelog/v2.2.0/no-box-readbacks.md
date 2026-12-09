@@ -1,6 +1,6 @@
 +++
 title = "Buildings and fences are put together faster"
-summary = "Merging a model's parts no longer reads each plain box back from the graphics card: a battle loads about five seconds sooner, and models built while you play cost less."
+summary = "A battle loads about five seconds sooner, and buildings and fences made while you play cost less."
 kind = "improved"
 +++
 

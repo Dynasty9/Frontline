@@ -2,10 +2,6 @@
 title = "Canvas over loads, dark buckles and perforated engine decks"
 summary = "Tarps over loads look like canvas pulled over boxes, kit no longer carries pale buckle tags, NATO tanks' engine decks are finely perforated plates, covered trucks are shaded inside, and the M35's wheels are painted."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. The Slammer and Panther from above, the HEMTT's ammunition and load, the Tempest's ammunition, a Zamak's loose load, the Slammer's bustle, the Prowler's seats, the HEMTT's and Zamak's tails and the M35."
 +++
 
 - Tarps over truck loads look like canvas pulled over the boxes: they dip between them, belly at the sides and

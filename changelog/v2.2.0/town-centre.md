@@ -2,15 +2,6 @@
 title = "A town centre: terraces of shops along the main streets"
 summary = "The middle of town is built up like a real high street: rows of shops with flats over them, two and three storeys, shoulder to shoulder on the back of the pavement, where there used to be scattered houses in big gardens."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Seed 3, before and after: the town from the battle camera, and down a main street"
-
-[[videos]]
-file = "town-centre-motion.webm"
-poster = "town-centre-motion.jpg"
-caption = "Current target aba2ccf3 versus town-centre 2d6f60b7: matched seed-3 neutral fixture, high view then street glide. Software llvmpipe Compatibility; no actors or simulation."
 +++
 
 - **A high street**: along both main streets, from the crossroads out to the side streets, shops and the odd house stand wall to wall on narrow plots, their fronts on the back of the pavement, with shopfronts, awnings and their wares outside. Most are two storeys, many three, now and then a single-storey shop.

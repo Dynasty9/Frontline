@@ -3,48 +3,10 @@ title = "Rooms and narrow spaces take their skylight from the world round them"
 summary = "Light probes work out how much sky every room, wall foot, wood and street can see. Rooms stay dim indoors with their roof lifted, wet floors under a roof stop mirroring the sky, woods sit in a green shade, fires glow on the ground round them, and open ground looks as before."
 kind = "new"
 
-[[screenshots]]
-file = "room-under-roof.jpg"
-caption = "Midday, a room seen through its lifted roof. Left, without and with the probes: with them the room reads as indoors, and its sunlit patch bounces warm light into the shade. Right, what the probes see (the share of sky each surface sees; dark is shut in) and the difference they make, four times over (darker where they take light, warmer where the bounce adds it)."
-
-[[screenshots]]
-file = "wet-room-rain.jpg"
-caption = "The same room in the rain. Without the probes its wet tiles mirror the grey sky over the roof; with them a reflection shows the sky only where the sky can be seen, so the floor indoors goes dark and wet."
-
-[[screenshots]]
-file = "wood-edge.jpg"
-caption = "The edge of a wood at midday, time frozen so only the light changes. Under the trees the ground, the ferns and the men sit in a dimmer, greener shade; the open meadow beside them is unchanged."
-
-[[screenshots]]
-file = "fire-glow-night.jpg"
-caption = "Fires at night: a burning hedge and a grass fire. With the probes their light reaches past their own glow, warming the ground several metres round them (about half as bright again round the grass fire); walls keep it in."
-
-[[screenshots]]
-file = "tank-shade.jpg"
-caption = "Parked vehicles on an overcast day. With the probes each sits in a soft contact shadow, darkest under its tracks and wheels and fading out a metre or so round it; the deck and roof still see the sky."
-
-[[screenshots]]
-file = "crater.jpg"
-caption = "A fresh shell crater: its bowl sees a little less of the sky than the field round it, so it reads as a hollow."
-
-[[screenshots]]
-file = "room-golden-hour.jpg"
-caption = "The same room at golden hour: the low sun across the far wall is cut back, the shaded walls and floor warm with its bounce, and the grass in the house's shade by its walls darkens a little. The difference panel, four times over around mid grey (grey is no change), shows all three."
-
 [[videos]]
 file = "room-flicker.webm"
 poster = "room-flicker.jpg"
 caption = "The same frame with the probes switched off and on every second: the room goes indoors, its shade lifted by warm bounce."
-
-[[videos]]
-file = "dusk-timelapse.webm"
-poster = "dusk-timelapse.jpg"
-caption = "With Time passes on, a room and a street from late afternoon into dusk, the clock run sixty times over: the light bounced into the room dims and reddens with the evening, smoothly, with no steps as the probes follow the sun."
-
-[[videos]]
-file = "destroyed-house.webm"
-poster = "destroyed-house.jpg"
-caption = "A house blown down, the game beside the probe term: within a second the probes are traced again, and the open floor gets its sky and sun back."
 +++
 
 - **Shade from the sky:** the foot of walls and the ground between houses see less of the sky than open ground,

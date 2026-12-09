@@ -3,14 +3,6 @@ title = "Shell bursts, fires and tracers light the smoke"
 summary = "At night a shell bursting among the smoke of the last ones lights the cloud from inside, burning wrecks and muzzle flashes light the smoke drifting past them, and tracers leave a faint glowing streak through the haze and dust."
 kind = "improved"
 
-[[screenshots]]
-file = "lights-off-on.jpg"
-caption = "Before and after, the same frozen moments: at night a shell lights the old smoke it bursts in, warm near the flash and dim further off (top); bursts lighting the smoke round them in a battle; by day, on an overcast morning, almost nothing changes; and the browser version at night"
-
-[[screenshots]]
-file = "burst-over-time.jpg"
-caption = "One burst at night, before and after, 0.07 to 3 seconds after it: the smoke catches the flash for the first fraction of a second and is dark again by 0.3 s"
-
 [[videos]]
 file = "night-battle-lights.webm"
 poster = "night-battle-lights-poster.jpg"

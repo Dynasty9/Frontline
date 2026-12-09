@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/war-debris/comparison.jpg",
       "sha256": "d84da4c6f5a49308e1fe7b5805d7c92eb028f6ac077cd0a619eb5a1ceeeaa029"
-    },
-    {
-      "file": "changelog/unreleased/war-debris/capture.json",
-      "sha256": "3c5fa1246f32d46bf3aa9db9a70da9c77aad9d9702459bea6e1f8935aeb36dea"
     }
   ],
   "output": null

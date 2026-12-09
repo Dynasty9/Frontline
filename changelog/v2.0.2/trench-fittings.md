@@ -3,14 +3,6 @@ title = "Trenches fitted out, with dugouts to shelter in"
 summary = "Finished trenches are sandbagged and revetted, with ladders and dugout entrances. Squads shelter in their dugouts under shellfire and stand to when it lifts."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same trench before and after, same seed and camera: a low sandbag parapet along the front of each fire bay, plank and corrugated-iron revetment, ladders and ammunition on the fire step."
-
-[[screenshots]]
-file = "details.jpg"
-caption = "Close up: a dugout entrance with its gas blanket, a machine-gun bay on the trench's front lip, corrugated-iron revetment, and the fire bays from above."
-
 [[videos]]
 file = "dugout.webm"
 poster = "dugout.jpg"

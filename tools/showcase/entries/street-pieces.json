@@ -10,14 +10,6 @@
     {
       "file": "changelog/unreleased/street-pieces/comparison.jpg",
       "sha256": "66362b1c3886f7041f10c8b63148752bd0fb3fc4ed3b7bc889aa79778b3ee58a"
-    },
-    {
-      "file": "changelog/unreleased/street-pieces/pieces.jpg",
-      "sha256": "faaf19818e08740caa4e14fb1e2e86eccc3fd3834fc44a3cf4a88bd20a1bd79a"
-    },
-    {
-      "file": "changelog/unreleased/street-pieces/capture.json",
-      "sha256": "77e131f5eac7019daedc638c5f0d2a62e031bcefc5ee3cbe12e5b7effd1f0cb6"
     }
   ],
   "output": null

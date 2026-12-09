@@ -3,14 +3,6 @@ title = "Shell bursts no longer fill the view with glowing haze"
 summary = "A shell burst no longer hangs a huge glowing ball of haze over the field: by day it's a blink, at night a soft glow round the smoke it lights. Dust and smoke at night now read moonlit grey instead of black, headlight beams show more in dust and mist than in clear air, and tail lights glow softly."
 kind = "fixed"
 
-[[screenshots]]
-file = "before-after.jpg"
-caption = "Before and after, matched seed and camera: a shell burst at night and on an overcast day, 0.1 s after it went off; a battle at night (moonlit smoke, softer tail lights); and the browser version at night"
-
-[[screenshots]]
-file = "burst-over-time.jpg"
-caption = "One burst, before and after, at night and by day, from the instant it goes off to 3 seconds later"
-
 [[videos]]
 file = "night-bursts.webm"
 poster = "night-bursts-poster.jpg"

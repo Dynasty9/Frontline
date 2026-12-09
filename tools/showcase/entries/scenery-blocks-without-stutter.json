@@ -1,21 +1,12 @@
 {
   "entry": "changelog/unreleased/scenery-blocks-without-stutter.md",
   "summary": "Scenery blocks (houses, walls, trees) are merged a few pieces and one mesh a frame instead of in one frame; only not-yet-built scenery is sorted on a cell change.",
-  "medium": "motion",
+  "medium": "text",
   "stage": "neutral scenery handoff fixture",
   "rationale": "A frame-time change: measured as stutter counts and frame percentiles over the same 1500 frames of an AI battle (seed 3, --fixed-fps 30, Low preset, camera panning across the town) before and after; the merged blocks are the same meshes as before, only made over more frames. Supplemental matched native motion demonstrates continuity of scenery coverage only, not those performance results.",
   "source_ref": "b51a5693108c02a434976380bb3bf325f7e3ffbc",
-  "sources": [
-    {
-      "file": "changelog/unreleased/scenery-blocks-without-stutter/handoff.webm",
-      "sha256": "ee50992c95a2d965275c71797c2cdf47e837394504eb4556b47bbe8db63b6a6d"
-    },
-    {
-      "file": "changelog/unreleased/scenery-blocks-without-stutter/handoff.jpg",
-      "sha256": "8f3a74a158a16b995da8b8b5f0c0f092bedba6b12505a1581e33a652968df646"
-    }
-  ],
-  "output": "changelog/unreleased/scenery-blocks-without-stutter/handoff.jpg",
+  "sources": [],
+  "output": null,
   "capture": {
     "baseline_ref": "2e4e7d219c814e97029197551529981de2d45d77",
     "head_ref": "b51a5693108c02a434976380bb3bf325f7e3ffbc",

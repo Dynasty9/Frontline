@@ -7,14 +7,6 @@
   "source_ref": "this branch (realistic-trench-design) on 99b8723d",
   "sources": [
     {
-      "file": "changelog/unreleased/trench-fittings/comparison.jpg",
-      "sha256": "6475526065c48e309696b7cec317d2ee4278296af7eb770825cb02e077f132d5"
-    },
-    {
-      "file": "changelog/unreleased/trench-fittings/details.jpg",
-      "sha256": "481593f918f79bdb3e99ee82ef5067f00d4eb4a4e4ffeb4af704d9501decc8ed"
-    },
-    {
       "file": "changelog/unreleased/trench-fittings/dugout.webm",
       "sha256": "78cb0f2918559382fb3f6857b373ce21e68cc262c9267623376913e3b848a61c"
     },
@@ -23,7 +15,7 @@
       "sha256": "7e9f0af9bc2446aa0d41ae36cc15bc87a46546e9ef19d38b945f76ea75ce657d"
     }
   ],
-  "output": "changelog/unreleased/trench-fittings/comparison.jpg",
+  "output": "changelog/unreleased/trench-fittings/dugout.jpg",
   "capture": {
     "before_ref": "99b8723d",
     "scenario": "trenches",

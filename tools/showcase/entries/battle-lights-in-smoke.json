@@ -10,16 +10,6 @@
   "source_ref": "the review commit after 6ceca57a on dines/battle-lights-in-smoke (Godot 4.7.2, Windows, RTX 3090). Frames from the movie writer (MJPEG), composed with PIL; WebM: VP9 via Playwright's ffmpeg.",
   "sources": [
     {
-      "file": "changelog/unreleased/battle-lights-in-smoke/lights-off-on.jpg",
-      "sha256": "d484f98b66b41ef0d2bb46b0a495cbb497a28e3078fda041efbedeff809d0794",
-      "caption": "Before | after rows of 1600x900 frames halved, each a frozen flip (FL_DEBUG_AIR_FLIP + FL_DEBUG_AIR_FLIP_LIGHTS, frames 28 on / 58 off): (1) --preset=high --scenario=attack --seed=3 --set=mood:night --focus=0,0 --zoom=24 --pitch=-10 --cam-yaw=1.57 --fx-demo=1.2 --fx-every=1.0 at 8.07 s; (2) --preset=high --scenario=roster --seed=3 --set=mood:night --focus=-84,24 --zoom=34 at 8.8 s; (3) row 1's stage with --fx-every=3, mood overcast, at 8.1 s; (4) that stage at night under --rendering-method gl_compatibility with force_vertex_shading, --preset=medium."
-    },
-    {
-      "file": "changelog/unreleased/battle-lights-in-smoke/burst-over-time.jpg",
-      "sha256": "4f3b44bc07ff75351023c0b830e4f20983a4dfb868b05a4c2ba6e8d797666a96",
-      "caption": "Crops (x300-1300, y150-650) of frozen flips of the burst at 8.0 s in row 3's stage at night, frozen at 8.07, 8.1, 8.3, 9.0 and 10.9 s; before on top."
-    },
-    {
       "file": "changelog/unreleased/battle-lights-in-smoke/night-battle-lights.webm",
       "sha256": "4bd1b344e04a89ded05a0edd6be33ad6a7b960f2d71d718531281a1ea706609c",
       "caption": "Seconds 6-14 of two 1280x720 movies (--fixed-fps 30), each halved and stacked: --preset=high --scenario=attack --seed=3 --set=mood:night --focus=0,0 --zoom=24 --pitch=-10 --cam-yaw=1.57 --fx-demo=1.2 --fx-every=1.0 --shot-demo=hmg --shot-demo-every=0.25 --shot-demo-range=90; the top run with FL_DEBUG_AIR_LIGHTS_OFF. View-only particles differ between the runs."

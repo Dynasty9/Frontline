@@ -2,10 +2,6 @@
 title = "No stray glow in the middle of the map on OpenGL"
 summary = "On computers that draw the game with OpenGL, a small white shape no longer glows on the ground in the middle of the map."
 kind = "fixed"
-
-[[screenshots]]
-file = "compatibility-origin.jpg"
-caption = "Current-build check at the map centre, with fires nearby. Stock Godot 4.7.2 Compatibility, Medium, software OpenGL, revision 217199e. The stray glow did not reproduce in the matching pre-fix capture on this renderer; this is not a before/after demonstration."
 +++
 
 - Muzzle flashes, tracers, smoke and flying debris waiting to be used could draw from leftover graphics memory as a

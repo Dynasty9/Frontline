@@ -1,16 +1,11 @@
 {
   "entry": "changelog/unreleased/worn-house-walls.md",
   "summary": "Damp, patched render, window and door surrounds and mortared verges on the town's houses.",
-  "medium": "still",
+  "medium": "text",
   "stage": "--scenario=town --seed=3 --mood=golden (look profile, High)",
   "rationale": "Appearance change: one matched sheet of the same three town frames before and after (--focus=-4,-20 --zoom=24 --pitch=-32; --focus=1,-25 --zoom=8 --pitch=-16; --focus=-11,-25 --zoom=8 --pitch=-16; --shot-at=8). The wear is drawn by the surface shader, so the studio stage's flat light shows it less well than the town.",
   "source_ref": "bf07fc0b748cb749a0ea629e83bfac1ce2a3c6d1",
   "before_ref": "f58517ec",
-  "sources": [
-    {
-      "file": "changelog/unreleased/worn-house-walls/comparison.jpg",
-      "sha256": "adbbaf9538b52765eaf639f3ea4f70de27738c4145a310f022d6820df6a29033"
-    }
-  ],
+  "sources": [],
   "output": null
 }

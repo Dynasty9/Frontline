@@ -2,10 +2,6 @@
 title = "Shops fitted out inside"
 summary = "When your men go into a shop, it looks like one: shelving down the middle and along the walls stocked with goods (or picked half empty), a cooler of drinks, a greengrocer's crates, the counter with its till and scales."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Two shops with the roof off, before and after"
 +++
 
 - **Shelving** runs back from the door in rows, stocked with tins, packets and bottles; some shops have been picked half empty.

@@ -3325,8 +3325,6 @@ After dark the distant battle's guns are seen before they're heard: a warm flash
 
 By dusk and night, a lamp left on in a house lights the street outside its window in a warm pool cut to the window's shape, the nearest headlights cast shadows, and vehicles show red tail lights.
 
-![The same night moment with the window light off and on: the brick house's window throws its frame onto the pavement, the house by the playground lights the ground beside it, and the shop's window spills over the street](changelog/v2.2.0/window-light/window-light.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -3346,8 +3344,6 @@ By dusk and night, a lamp left on in a house lights the street outside its windo
 - **Tail lights**: a vehicle driving with its headlights on shows a pair of red tail lights and a faint red glow on
   the ground behind it, so a column at night reads as white ahead and red behind.
 
-![Men inside a lamp-lit house at night, its roof lifted away: before, the room was dark behind its glowing window; now the lamp lights it, and the window throws its frame onto the grass outside](changelog/v2.2.0/window-light/room-lamp.jpg)
-
 </details>
 
 ### Improved
@@ -3355,8 +3351,6 @@ By dusk and night, a lamp left on in a house lights the street outside its windo
 #### Support aircraft fly like aeroplanes
 
 Jets, gun runs and gunships now bank into their turns, dive to aim, and climb away. They no longer slide along rails, jump in height or appear already circling.
-
-[Watch: An A-10 gun run, old and new. The new one pushes over into a dive to aim its gun, then pulls off in a banked climb.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.0) ([Direct MP4](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/aircraft-flight/gun-run.mp4))
 
 <details>
 <summary>Explore this change</summary>
@@ -3376,13 +3370,11 @@ Jets, gun runs and gunships now bank into their turns, dive to aim, and climb aw
   built so a player can take the stick later.
 - The nose rides a little above the flight path, more so in hard turns, as a wing needs to lift.
 
-![The same three sorties, seen from beside the run: the old flight on the left, the new on the right](changelog/v2.2.0/aircraft-flight/comparison.jpg)
-
 </details>
 
-#### Soldiers animate for a fraction of the cost
+#### Nearby soldiers cost far less to animate
 
-The men near the camera are animated from tables of their motion-capture clips, worked out once, instead of running the animation system for every man every frame: the soldiers' share of a frame drops from about 21 ms to 4.
+Soldiers near the camera now play their motion-captured movement from prepared tables, so crowded close-up fighting runs far more smoothly and looks the same.
 
 <details>
 <summary>Explore this change</summary>
@@ -3430,10 +3422,6 @@ At night a shell bursting among the smoke of the last ones lights the cloud from
   smoke and mist.
 - The browser version lights its smoke the same way. The tracers' streaks in the air need volumetric fog.
 
-![Before and after, the same frozen moments: at night a shell lights the old smoke it bursts in, warm near the flash and dim further off (top); bursts lighting the smoke round them in a battle; by day, on an overcast morning, almost nothing changes; and the browser version at night](changelog/v2.2.0/battle-lights-in-smoke/lights-off-on.jpg)
-
-![One burst at night, before and after, 0.07 to 3 seconds after it: the smoke catches the flash for the first fraction of a second and is dark again by 0.3 s](changelog/v2.2.0/battle-lights-in-smoke/burst-over-time.jpg)
-
 </details>
 
 #### Battles start sooner from the menu
@@ -3473,8 +3461,6 @@ Dusk no longer turns the whole field one muddy brown: the low sun burns orange o
 
 Your insignia and name top right open your account: your callsign and your insignia in one place. Renaming is done there (or on your profile on the website), and both tell you what it does before it happens.
 
-![The account page (left): your rank and record, your callsign as a setting, and the insignia to wear. Change opens the rename in its place (middle): what stays with you and what changes, and a go-ahead that names the new callsign. Renamed (right)](changelog/v2.2.0/callsign-rename/rename-in-game.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -3494,7 +3480,7 @@ Your insignia and name top right open your account: your callsign and your insig
 
 #### Smoother panning over towns in single-player
 
-In single-player, houses, walls and trees now keep the shapes they were built from, so merging them for drawing no longer waits on the graphics card for each one.
+In single-player, panning over towns no longer stalls while houses, walls and trees are prepared for drawing.
 
 <details>
 <summary>Explore this change</summary>
@@ -3511,7 +3497,7 @@ In single-player, houses, walls and trees now keep the shapes they were built fr
 
 #### Soldiers walking up to the camera cost less
 
-Building a soldier's full-detail model no longer lists the animation folders on disk each time: riflemen, medics and fighters build in about 12 ms instead of 16 as they come close to the camera.
+Riflemen, medics and fighters coming close to the camera are ready in about 12 ms instead of 16, so squads walk up without hitches.
 
 <details>
 <summary>Explore this change</summary>
@@ -3540,8 +3526,6 @@ Grass, kerbs and kit sit on the ground with a fine shadow where they touch it, s
 - **Colour grading by the time of day:** cool shade and warm light, strongest with a low sun at golden hour, dawn
   and dusk, hardly any under cloud, and a cold blue night. It keeps every pixel's brightness, works in the browser
   too, and leaves the black-and-white look alone.
-
-![Before and after at midday, golden hour and dusk: a little brighter, with cooler shade and warmer light the lower the sun](changelog/v2.2.0/contact-shadows-and-grade/time-of-day.jpg)
 
 </details>
 
@@ -3704,8 +3688,6 @@ Each side's headquarters, the church and the bases' buildings are now built whil
 
 Houses have finished corners, tiled ridges and hips, chimneys flashed in lead, shutters and guards upstairs, and roofs missing the tiles the shelling shook off.
 
-![The same street before (left) and after (right)](changelog/v2.2.0/house-corners-and-roofs/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -3729,8 +3711,6 @@ Houses have finished corners, tiled ridges and hips, chimneys flashed in lead, s
 #### Hills, woods and hedgerows on a lowland horizon
 
 Level fields no longer run out into a flat grey band: hills, ridges and tree lines rise in layers beyond the boundary, and the far land fades into the colour of the sky.
-
-![The same view at golden hour, dusk and midday: before on the left, after on the right](changelog/v2.2.0/lowland-horizon/horizon-before-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -3778,7 +3758,7 @@ Working out which parts of the map the camera can see, to stream the scenery in,
 
 #### Hills weather in a fraction of the time
 
-On Windows and Linux the rain that cuts gullies into the hills now runs in the game's native code: "Weathering the mountain ridges" is about two seconds shorter on a standard map and nearly ten on the largest, and the hills come out exactly the same.
+On Windows and Linux the rain that cuts gullies into the hills is worked out much faster: "Weathering the mountain ridges" is about two seconds shorter on a standard map and nearly ten on the largest.
 
 <details>
 <summary>Explore this change</summary>
@@ -3794,7 +3774,7 @@ On Windows and Linux the rain that cuts gullies into the hills now runs in the g
 
 #### Buildings and fences are put together faster
 
-Merging a model's parts no longer reads each plain box back from the graphics card: a battle loads about five seconds sooner, and models built while you play cost less.
+A battle loads about five seconds sooner, and buildings and fences made while you play cost less.
 
 <details>
 <summary>Explore this change</summary>
@@ -3838,8 +3818,6 @@ The town's main streets are wider, with a parking lane down each side lined with
 - **Where nobody parks**: no bay is painted in a junction's mouth, on a zebra, across a driveway, by a hydrant or at the bus stop. Both traffic lanes stay open past the parked cars, so a lorry or a tank still gets down the street.
 - **For the fighting**: riflemen take cover behind the cars, and they catch fire and burn like the cars in the drives.
 - Parking bays and street trees are in battles only. Missions' streets have their parking lanes and marked crossings but no parked cars.
-
-![The town, a main street, a kerb build-out, the crossroads, a run of bays and a crossing's tactile paving from the same cameras, before and after](changelog/v2.2.0/parked-cars/comparison.jpg)
 
 </details>
 
@@ -3890,13 +3868,9 @@ RPGs, recoilless rounds, ATGMs and SAMs now fly with a small white-hot flame and
 - The rocket itself is shaped like the round it is: a warhead, its nose cone and a thinner motor behind.
 - The browser version leaves out the light on the ground.
 
-![The same rocket pass before (left) and after (right): at night up close, at night from a normal battle view, and by day](changelog/v2.2.0/rockets-in-flight/rocket-before-after.jpg)
-
-![Close up at night (top) and by day (bottom), before and after: the flame at the nozzle, the smoke lit orange near the motor and greying off behind it](changelog/v2.2.0/rockets-in-flight/rocket-close-up.jpg)
-
 </details>
 
-#### Woods merge for drawing without hitches
+#### Woods come into view without hitches
 
 The merged meshes the game draws a block of woods or houses with are now made in pieces of a bounded size, so no single step of merging a wood takes more than a few milliseconds.
 
@@ -3914,8 +3888,6 @@ The merged meshes the game draws a block of woods or houses with are now made in
 #### No more stutter as towns and woods come into view
 
 Houses, walls and trees are merged into blocks for drawing a few pieces a frame instead of a whole block at once, so panning to a town or a wood no longer freezes the picture for a fifth of a second.
-
-[Watch: Matched native fixture: houses, walls and trees stay visible while PR 318 builds the batch. Labels show the observed handoff; software Compatibility capture, not an FPS or hardware result.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/scenery-blocks-without-stutter/handoff.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -4029,8 +4001,6 @@ Squads march in wedges and road columns that keep up with their leader, vehicles
 
 The middle of town is built up like a real high street: rows of shops with flats over them, two and three storeys, shoulder to shoulder on the back of the pavement, where there used to be scattered houses in big gardens.
 
-[Watch: Current target aba2ccf3 versus town-centre 2d6f60b7: matched seed-3 neutral fixture, high view then street glide. Software llvmpipe Compatibility; no actors or simulation.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/town-centre/town-centre-motion.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4042,8 +4012,6 @@ The middle of town is built up like a real high street: rows of shops with flats
 - **For the fighting**: the main streets near the middle are now walled in. Every shop and house has its door on the street, men fight from the windows, and the passages are the quick way through to the backs.
 
 The supplemental clip compares the current target `aba2ccf3` with `2d6f60b7`; the original still above remains the historical `37464cbb` → `0677bc22` comparison. The clip uses identical cameras and light on flat fixture ground to show shopfront continuity and the open square, not gameplay or performance. Parked-car panel stippling appears on both sides. All capture frames completed, with renderer resource-leak warnings at shutdown.
-
-![Seed 3, before and after: the town from the battle camera, and down a main street](changelog/v2.2.0/town-centre/comparison.jpg)
 
 </details>
 
@@ -4067,7 +4035,7 @@ The models of the vehicles a battle keeps sending are built ahead, a little each
 
 #### Vehicles come into view with fewer slow frames
 
-When a vehicle model is built as it comes into view, its far-off version is now made from the triangles the game already has in hand instead of reading them back from the graphics card, which removes most of the slow frames that came with it.
+Vehicles coming into view cause fewer slow frames, because their distant version is made from what the game already has.
 
 <details>
 <summary>Explore this change</summary>
@@ -4085,8 +4053,6 @@ When a vehicle model is built as it comes into view, its far-off version is now 
 #### Birds, fish and dolphins move like the real thing
 
 Flocks swirl and ripple instead of moving as one rigid block, shoals scatter and regroup, and buzzards ride the rising air in company.
-
-[Watch: The same starlings frightened off the same field, before and after. Before, the flock lifts and flies as one rigid block. After, it rises in a wave and spreads into a loose cloud that shifts as each bird keeps its own place.](https://web-production-5a4c1.up.railway.app/changelog/#v2.2.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.0/wildlife-moves-and-flocks/flock.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -4114,8 +4080,6 @@ Flocks swirl and ripple instead of moving as one rigid block, shoals scatter and
 #### Houses with damp, patched render and dressed windows
 
 House walls show their age: damp creeping up from the ground, render patched where it fell off, and windows and doors set in proper surrounds.
-
-![The same street before (left) and after (right)](changelog/v2.2.0/worn-house-walls/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -4150,10 +4114,6 @@ A shell burst no longer hangs a huge glowing ball of haze over the field: by day
   a little darker than the ground round them, as they do by day.
 - **Headlights:** beams show softly in clear night air and brightly through mist, dust and smoke.
 - **Tail lights** throw a soft red glow on the ground behind a vehicle, not hard red patches.
-
-![Before and after, matched seed and camera: a shell burst at night and on an overcast day, 0.1 s after it went off; a battle at night (moonlit smoke, softer tail lights); and the browser version at night](changelog/v2.2.0/burst-glow-and-night-smoke/before-after.jpg)
-
-![One burst, before and after, at night and by day, from the instant it goes off to 3 seconds later](changelog/v2.2.0/burst-glow-and-night-smoke/burst-over-time.jpg)
 
 </details>
 
@@ -4207,8 +4167,6 @@ In rain, overcast and snow the wet cars and streets no longer catch a hidden sun
 
 A man throwing himself flat now goes down in one movement and stays down, instead of sliding along like a plank and then lying down a second time. Prone men crawl the way they move, and men rising to move off get up in step.
 
-![Before (left) and after (right), the same moment a third of a second apart: a squad diving behind a wall. Before, they slide flat as boards and then kneel and lie down again; now they drop straight into the prone position they keep.](changelog/v2.2.0/prone-animations-match/squad-dive-before-after.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4221,8 +4179,6 @@ A man throwing himself flat now goes down in one movement and stays down, instea
   back to face the enemy when he stops, instead of sliding sideways while crawling forward.
 - **Getting up to move:** a man rising from prone to walk or run gets to his feet within a step or two instead of
   dragging the slow get-up along the ground behind him.
-
-![The pose gallery: the man on the right is crawling off to his left, so he has swung his body round to crawl that way instead of sliding sideways on his belly](changelog/v2.2.0/prone-animations-match/crawl-to-flank.jpg)
 
 </details>
 
@@ -4292,8 +4248,6 @@ Men and vehicles no longer stall at the corners of buildings, the shoulders of h
 
 Barns are fitted out inside: hay stacked in a corner, stalls with their mangers, a cart, a workbench, tools on the walls. Farmyards have a parked tractor, a water trough, a plough and a harrow, a churn stand at the gate, a hen house with its hens.
 
-![Two barns with the roof off, and a farmstead, before and after](changelog/v2.1.0/farm-life/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4302,8 +4256,6 @@ Barns are fitted out inside: hay stacked in a corner, stalls with their mangers,
 - The tractor gives cover like a parked car. The rest is scenery: tanks and blasts knock it over, and what's in the barn doesn't block your men.
 
 - Intact fitted barns no longer receive an extra random solid cover crate through their hay stacks or equipment. Ruins keep their scattered cover.
-
-![What a farm keeps round its yard](changelog/v2.1.0/farm-life/farm-kit.jpg)
 
 </details>
 
@@ -4329,17 +4281,11 @@ At night men see only a short way. Mortars now fire star shells: magnesium flare
 - The flare burns a cold, bluish white. Its light falls off as real light does, a bright pool under it fading to
   dark a hundred metres out, glows in the night haze, and the two nearest flares cast moving shadows.
 
-![The same moment without the flare (left) and with it (right): moonlight, then a hot pool of cold white light beyond the wall, bushes and men casting shadows toward the camera, and the dark again past it](changelog/v2.1.0/illumination-flares/with-and-without.jpg)
-
-![Two seconds apart, the charge at either end of its swing: the bushes' shadows lean one way, then the other](changelog/v2.1.0/illumination-flares/swing.jpg)
-
 </details>
 
 #### A parish church on the edge of town
 
 Skirmish towns now have a stone parish church in a walled churchyard where a road comes in: a place to fight over, with a west door under its tower and a south porch, windows to fire from, and a spire you can see across the map.
-
-![The church from its road; its west door and south porch, and men fighting their way in with its roofs lifted; inside, and from behind](changelog/v2.1.0/parish-church/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -4358,8 +4304,6 @@ Skirmish towns now have a stone parish church in a walled churchyard where a roa
 
 A new weather: snow falls past the camera, lies white over the battlefield and gathers on roofs, hulls and trees; every shell hole and track churns it into dark mud and slush, and fires and engines melt it back to wet earth.
 
-[Watch: A tank drives in through untouched powder, leaving its tracks, then idles: its engine's warmth clears the deck from the grilles over the engine forward, to bare, wet metal, while the rest of the hull gathers snow. When it drives off, only a small patch of slush behind the exhaust is left on the ground. Actual gameplay, Forward+ (left) and Compatibility (right), Medium: driving at 2× speed, idling at 50× time lapse.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/snow/track-engine-thaw.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4375,26 +4319,6 @@ A new weather: snow falls past the camera, lies white over the battlefield and g
 - **Heat melts it.** A fire thaws the snow round it, the ground to bare, wet earth with a rim of grey slush, the bushes to bare, wet twigs, and the streets, yards and neighbouring roofs to wet stone and tile, and it melts the snow off whatever is burning: a roof, a wreck, a tree. A vehicle that stands with its engine running clears its own engine deck, the grilles first, to bare, wet metal, the bare stretch creeping forward along the deck the longer it runs; on the ground its exhaust leaves only a small patch of slush. A gun that has fired sheds the snow off its barrel until it cools. Thawed ground stays bare after the fire is out and only whitens again slowly while the snow keeps falling.
 - Snow that starts mid-battle settles over a few minutes and thaws slowly when it stops. The deep snow muffles the wind and the distant battle.
 - It's looks only: nothing sees, moves or burns any differently in snow. It works in the browser too.
-
-![A town in falling snow. The snow lies unevenly with the land: the rises facing the wind are scoured to pale straw, the hollows and lee slopes are deep and white, and the roofs differ house by house.](changelog/v2.1.0/snow/town-in-snow.jpg)
-
-![The town square: streets ploughed with low banks along the kerbs and black slush in the wheel lines, the square trodden grey along the ways people take, dead grass showing through the thin snow on the open lot, and a warm house thawing round its chimney through slush to wet tile.](changelog/v2.1.0/snow/street-in-snow.jpg)
-
-![A house's roof under a full fall: the snow follows the tile courses in faint ribs and curls over the eaves in a rounded lip. The wall stays bare.](changelog/v2.1.0/snow/roofs-in-snow.jpg)
-
-![A tank that has been fighting carries snow only in patches on its flat tops: it has slid off the glacis and sides, the warm engine deck is bare and wet, and the shrubs round it have browned for the winter.](changelog/v2.1.0/snow/tank-in-snow.jpg)
-
-![Heat melts it: a burning wreck has thawed the ground round it to dark, wet earth, a burning hedgerow has left a band of flattened winter grass, and the tank idling beside them has cleared its own engine deck, leaving only a small patch of slush behind its exhaust.](changelog/v2.1.0/snow/melt-in-snow.jpg)
-
-![The wind (blowing left to right here) heaps the snow against a hedgerow and a stone wall: a rounded crest in the lee, tailing off a few metres beyond and meeting the ground with no edge, with a smaller bank on the windward side. The wall's faces stay bare.](changelog/v2.1.0/snow/drifts-in-snow.jpg)
-
-![The same town and the same tank battle under an overcast sky and in snow: white roofs and fields, slushy streets with white gutters, patchy snow on the tanks that have been fighting, tread marks through it and mud round the burning wreck.](changelog/v2.1.0/snow/comparison.jpg)
-
-![Dry grass, current main above and the snow branch below: the grass and shrubs retain the same appearance. Same seed, camera, time and Medium settings in Compatibility; the background fires can differ.](changelog/v2.1.0/snow/dry-grass-comparison.jpg)
-
-[Watch: Earlier close view of snow along a burning hedgerow, before the bank-edge correction below. Four seconds at normal speed, Medium settings, Compatibility renderer.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/snow/hedge-motion.webm))
-
-[Watch: Bank edge before (left) and after (right), first at gameplay zoom and then from a low camera. The raised, jagged rim now meets the terrain; the pale shading contrast remains. Matched seed, camera, timing and Medium settings, Compatibility renderer.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/snow/bank-edge-comparison.webm))
 
 </details>
 
@@ -4430,14 +4354,6 @@ A quieter battle screen: orders show as you give them and then step aside, rest 
   land, air, sea and the infantry's kit - from mechanised infantry to armour, air defence, artillery and robots,
   from army aviation to attack helicopters and drones, from riverine boats to a patrol ship. Every vehicle in the
   game is on it, and each locked vehicle says which step it needs. Click a lit step to research it.
-
-![After: the same moment, with only the battle and what needs you](changelog/v2.1.0/battlefield-command/quiet-after.jpg)
-
-![The hand on Charlie 1: its route and order come back on the ground, and its card shows strength, nerve, ammunition and the man under the cursor](changelog/v2.1.0/battlefield-command/squad-hover.jpg)
-
-![The doctrine tree: land, air, sea and the infantry's kit, with what each step costs, needs and unlocks](changelog/v2.1.0/battlefield-command/doctrine-tree.jpg)
-
-![A squad answering its order on the command net](changelog/v2.1.0/battlefield-command/command-net.jpg)
 
 </details>
 
@@ -4486,49 +4402,11 @@ The matched clip is a software-Vulkan capture at 30 fixed simulation frames per
 second. It demonstrates the in-game view, not hardware speed. Source revisions,
 camera settings and renderer setup are recorded in `bounce-light-shade/surface-history-capture.json`.
 
-![A tank on sunlit grass: its shaded side and skirts lift a little with the grass's light (off above, on below)](changelog/v2.1.0/bounce-light-shade/tank.jpg)
-
-![The same, bounce light only (four times brighter): a faint, even fill on the shaded hull side; the sunlit deck and lawn stay as they were](changelog/v2.1.0/bounce-light-shade/tank-light.jpg)
-
-![A squad on grass by a road at midday: their camouflage and the shadows under them keep their depth](changelog/v2.1.0/bounce-light-shade/squad-grass.jpg)
-
-![The same, bounce light only (four times brighter): a faint fill on the men, and nothing on the sunlit grass and road](changelog/v2.1.0/bounce-light-shade/squad-grass-light.jpg)
-
-![Dust in front of a tank: laid over the dust, the hull's bounce light showed through it; now the dust hides it as it hides the hull](changelog/v2.1.0/bounce-light-shade/dust.jpg)
-
-![From the 55 m command height: a red-brick house's shaded front and the ground at its foot take a faint red](changelog/v2.1.0/bounce-light-shade/red55.jpg)
-
-![The same, bounce light only (four times brighter)](changelog/v2.1.0/bounce-light-shade/red55-light.jpg)
-
-![A house with its roof lifted: the shaded floor along its walls, and the walls, lit by the sunlit floor](changelog/v2.1.0/bounce-light-shade/room.jpg)
-
-![The same, bounce light only (four times brighter): the sunlit floor itself stays as it was](changelog/v2.1.0/bounce-light-shade/room-light.jpg)
-
-![Golden hour, from 30 m: the shaded side of a ruin lifts with light off its sunlit walls](changelog/v2.1.0/bounce-light-shade/golden.jpg)
-
-![Golden hour, bounce light only (four times brighter)](changelog/v2.1.0/bounce-light-shade/golden-light.jpg)
-
-![Night: a burning car's light thrown onto the wall and ground beside it](changelog/v2.1.0/bounce-light-shade/fire-night.jpg)
-
-![The same, bounce light only (four times brighter)](changelog/v2.1.0/bounce-light-shade/fire-night-light.jpg)
-
-[Watch: The same pan, the bounce light alone (brightened): it stays on what it lights as the view moves, with no shimmer or crawl.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/bounce-light-shade/golden-pan-light.webm))
-
-[Watch: Golden hour, a squad crossing the field to clear a house at 60 frames a second, camera still, bounce light on.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/bounce-light-shade/squad.webm))
-
-[Watch: The same, the bounce light alone (brightened): it moves with the men and holds steady on the ground and walls round them.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/bounce-light-shade/squad-light.webm))
-
-[Watch: The bounce light alone (brightened) while the camera pans: it stays on what it lights, with no smears or trails.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/bounce-light-shade/pan.webm))
-
-[Watch: Surface-history correction, before and after: the same close and command camera motion, seed and exposure. Subtle correction; no grading. Historical 5aac3f1 versus 959238e, before later renderer changes.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/bounce-light-shade/surface-history.webm))
-
 </details>
 
 #### Real camouflage on soldiers and nets
 
 Uniforms are printed in proper camouflage patterns, and camouflage nets look like cut garnish on a cord mesh.
-
-[Watch: Before (left) and after (right): native posed soldier fixture, matched camera distance and lighting. Compatibility on llvmpipe software; no combat or performance claim.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/camouflage/material-sweep.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -4547,17 +4425,11 @@ Uniforms are printed in proper camouflage patterns, and camouflage nets look lik
 
 Digital camouflage now softens continuously as the camera pulls back. Distant patterns retain the brightness of their printed colours instead of darkening as their fine detail disappears.
 
-![Rebel fighters before and after: surplus woodland, tiger stripe, fleck, rain, digital and desert, often mismatched](changelog/v2.1.0/camouflage/soldiers.jpg)
-
-![The FOB's net pitched over the block, and a Rebel desert net, before and after](changelog/v2.1.0/camouflage/nets.jpg)
-
 </details>
 
 #### Country roads worn into the land
 
 Gravel roads and supply tracks are worn into the ground itself instead of laid on it as a strip, with compacted wheel paths, loose stone and edges the meadow takes back stone by stone.
-
-[Watch: Before 5656124 (left) and current f14770c (right), same track and command camera. Native world, simulation held; Low Compatibility on llvmpipe software.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/country-road-tracks/motion-comparison.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -4577,12 +4449,6 @@ Gravel roads and supply tracks are worn into the ground itself instead of laid o
 
 Wheel-rut lighting now follows the depressed surface: the sides shade into the rut, and the shoulders slope back into the meadow.
 
-![A country road from afar and close up, the edge of town and a town street, from the same cameras before and after](changelog/v2.1.0/country-road-tracks/comparison.jpg)
-
-[Watch: Current native material-lighting fixture: opposing grazing light with directional shadows disabled, fixed sky and exposure. Low Compatibility on llvmpipe; not combat or performance evidence.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/country-road-tracks/rut-lighting.webm))
-
-[Watch: Current native road under opposing grazing light, with scene shadows retained. High Forward+ on Mesa llvmpipe software rendering; simulation held, not a performance measurement.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/country-road-tracks/forward-lighting.webm))
-
 </details>
 
 #### Crate stacks are real stores on pallets
@@ -4598,8 +4464,6 @@ The crates soldiers take cover behind are now stacked like real stores: framed s
 - **Ammunition boxes** are olive boards with a lighter lid, hasps at the front, rope handles through cleats at the ends, and a yellow high-explosive band and lot number on the front.
 - **Each load stands on a pallet**: a low crate with two boxes on it, three layers of boxes with the top layer laid across, or a tall crate. On a long stack, a box is sometimes left lying on top of the pile.
 - The stacks give the same cover as before.
-
-![No two stacks are loaded quite alike](changelog/v2.1.0/crate-stacks/loads.jpg)
 
 </details>
 
@@ -4624,8 +4488,6 @@ The medic tent is a proper field hospital now: a frame tent with windows down it
 
 The stone walls round gardens and along the fields are random rubble now: rounded field stones of every size, pointed with darker mortar and topped with stones set on edge, instead of even blocks under a smooth lid.
 
-[Watch: Native field-wall fixture, close to distant under grazing light, the stones along its top throwing a ragged shadow. Compatibility renderer; not gameplay or a performance measurement.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/fieldstone-walls/fieldstone-sweep.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4635,15 +4497,11 @@ The stone walls round gardens and along the fields are random rubble now: rounde
 - They give the same cover as before.
 - Fieldstone uses its own material pattern so it can coexist with the playground's poured rubber surface.
 
-![Stone walls along a field, and a stone garden wall up close, before and after: field stones pointed in mortar, stones on edge along the top](changelog/v2.1.0/fieldstone-walls/comparison.jpg)
-
 </details>
 
 #### The FOB's command post is built of HESCO
 
 The block at the middle of a FOB is now a command post walled in tall HESCO cells, with its way in behind a baffle of bags and a roof of sheets under a burst layer of bags.
-
-![A FOB from the front and from the back, before and after](changelog/v2.1.0/fob-command-post/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -4673,8 +4531,6 @@ A side's HQ is a working compound: a wall facing the enemy, a yard under a camou
 - **The gate** off the road has a barrier, a sandbagged guard booth and a stop board. Inside it are the vehicle park, a water trailer and a light tower.
 - The HQ plays exactly as before. Only how it looks has changed.
 
-![The Coalition's HQ before and after: from your own lines as the battle opens, closer from the same side, and from the enemy's side; then the Rebels' from their side](changelog/v2.1.0/hq-compound/comparison.jpg)
-
 </details>
 
 #### Infantry step through their turns
@@ -4687,8 +4543,6 @@ Soldiers finish their stride when they change direction. In close-up, a stationa
 
 Town street lamps are steel columns with an outreach arm and lantern, villages' hang off wooden poles, the square has cast lantern posts, and hydrants, stop signs, mailboxes and the electricity cabinet are built in their parts.
 
-[Watch: Before and after the detail repair: STOP stays in front of the sign at an angle, and the lamp arm joins its head. Matched native component fixture, Forward+ software rendering; existing street-view stills above show context.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/kerbside/detail-motion.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4697,10 +4551,6 @@ Town street lamps are steel columns with an outreach arm and lantern, villages' 
 - **Hydrants** have their bolted flange, bonnet, and outlet caps on chains.
 - **Stop signs** keep their lettering in front of the face at oblique angles and read STOP in a white border. They stand off their posts on brackets, with bare galvanised backs.
 - **Mailboxes** sit on their posts with the flag up or down, and **the electricity cabinet** has louvres, doors and a danger plate.
-
-![A town's street lamp, a village's, the square's lantern, a hydrant, a stop sign, a mailbox and the electricity cabinet](changelog/v2.1.0/kerbside/pieces.jpg)
-
-![By the square, before and after](changelog/v2.1.0/kerbside/comparison.jpg)
 
 </details>
 
@@ -4757,63 +4607,11 @@ camera settings and renderer setup are recorded in `layered-air-and-caustics/wea
 
 The matched motion capture and its source revisions are recorded in `layered-air-and-caustics/dawn-approach-capture.json`.
 
-![Off and on: pale dawn mist lying level in the valley, the hills rising out of it](changelog/v2.1.0/layered-air-and-caustics/mist-off-on.jpg)
-
-![Off and on at dawn, looking toward the sun: the air glows close around the sun, with softer shadowed air below the ridges, while the town stays clear](changelog/v2.1.0/layered-air-and-caustics/shafts-off-on.jpg)
-
-![Off and on: a burning house at dusk, the billows nearest its flames lit dull orange](changelog/v2.1.0/layered-air-and-caustics/glow-off-on.jpg)
-
-![Off and on at night: the street lamps glow softly in the damp air over the town](changelog/v2.1.0/layered-air-and-caustics/night-off-on.jpg)
-
-![Off and on under rain at the command view: far showers hang as soft grey veils below the clouds](changelog/v2.1.0/layered-air-and-caustics/rain-off-on.jpg)
-
-![Off and on: the grey pall a barrage leaves, drifting off downwind](changelog/v2.1.0/layered-air-and-caustics/plume-off-on.jpg)
-
-![Off and on: the net of sunlight on the sand under the shallows](changelog/v2.1.0/layered-air-and-caustics/net-off-on.jpg)
-
-![Off and on: sunlight thrown up off the water onto the pier's shaded side](changelog/v2.1.0/layered-air-and-caustics/piles-off-on.jpg)
-
-![The shallows at the usual command view: the net is an even shimmer, with no pattern repeating](changelog/v2.1.0/layered-air-and-caustics/caustics-command-view.jpg)
-
-![Off and on at the usual command view: the mist stays light, so the battle stays clear](changelog/v2.1.0/layered-air-and-caustics/mist-command-view-off-on.jpg)
-
-![The browser version's simpler caustics](changelog/v2.1.0/layered-air-and-caustics/browser-shallows.jpg)
-
-[Watch: The same frozen dawn moment, mist off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/mist-flicker.webm))
-
-[Watch: The same frozen dawn moment, the layered air off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/shafts-flicker.webm))
-
-[Watch: A burning house at dusk, the fire's light in its smoke off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/glow-flicker.webm))
-
-[Watch: Shells bursting at dusk flash the smoke hanging round them.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/burst-flash.webm))
-
-[Watch: The same frozen night moment, the air off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/night-flicker.webm))
-
-[Watch: A column on a dirt road: its dust hangs along the route, drifts off downwind and settles.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/convoy-dust.webm))
-
-[Watch: The same column at night, side-on: each vehicle's pair of headlight beams in its dust and the damp air.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/headlights.webm))
-
-[Watch: Under rain at the command view, the far showers off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/rain-flicker.webm))
-
-[Watch: The same frozen moment after a barrage, plume off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/plume-flicker.webm))
-
-[Watch: The shallows, caustics off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/net-flicker.webm))
-
-[Watch: The pier's shaded side, light off the water off and on every second.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/piles-flicker.webm))
-
-[Watch: The caustic net re-forming across the sand as the ripples run (Ultra water).](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/caustics.webm))
-
-[Watch: A barrage's plume drifting off downwind and breaking up.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/barrage-drift.webm))
-
-[Watch: Coastal mist and weather-cell boundary, before and after: the actual dawn shoreline with the same camera and exposure. The weather starts near a cell boundary; the battle is frozen while the weather advances. Forward+ diagnostic: 2048-pixel shadows, AA off.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/layered-air-and-caustics/weather-boundary.webm))
-
 </details>
 
 #### Mounted guns built like the real ones
 
 Forty-odd passes over every vehicle's mounted guns: each army carries its real weapons, remote stations elevate whole with their sights and ammunition, armoured glass looks a hand thick, and guns get their real muzzles, sights, stocks and feeds.
-
-![Before and now: the Humvee's turret glass, a hand thick; the Abrams loader's armoured gun shield; the Hunter's remote station, sight, box and chute riding the gun; the Panther's .50 and Mk 19 on one cradle; the Ifrit's Kord station; the T-55's DShK with its ring sight.](changelog/v2.1.0/mounted-guns-up-close/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -4841,8 +4639,6 @@ Forty-odd passes over every vehicle's mounted guns: each army carries its real w
 #### The concrete bunker is cast like a real pillbox
 
 The Coalition's bunker looks like poured concrete now: chamfered corners, a thick roof slab with moss on it and a steel observation cupola, splayed embrasures at every slit, and its steel doors standing open at the back.
-
-![The Coalition's bunker from the front, from the door side and from the command camera, before and after](changelog/v2.1.0/pillbox/before-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -4874,8 +4670,6 @@ Playgrounds have a proper safety surface now: poured rubber crumb in red, green 
 
 Glossy hulls, glass and wet cobbles in alleys and under eaves no longer mirror a sky they can't see, and every soldier, not just the riflemen, takes the dim, tinted light of the room, alley or wood he's in instead of standing in open-sky light.
 
-[Watch: Same rain pan with probes enabled in both: v2.0.2 renderer (66fcc404, same alley fixture backported) and #263 (f885d98). The sheltered car window reflects less sky and the crew takes the shade. Both already include #253: covered floors stay dry. Matching camera, sky, seed and High settings; normal-speed Forward+ software-Vulkan capture, without grading.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/probe-reflections-and-soldiers/alley-rain-pan.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4890,12 +4684,6 @@ Glossy hulls, glass and wet cobbles in alleys and under eaves no longer mirror a
 The matched motion capture and its source revisions are recorded in `probe-reflections-and-soldiers/alley-rain-pan-capture.json`.
 The v2.0.2 comparison already includes rain shelter (#253): floors under roofs stay dry in both builds. This pass corrects specular probe occlusion and soldier lighting, not indoor floor wetness.
 
-![Rain, an alley between two houses with a car parked under the eaves, probes off over on. With them the car's roof and windscreen (close up, right) and the wet alley floor mirror the walls round them, not the bright sky: about a third darker on the car, a tenth on the open roofs.](changelog/v2.1.0/probe-reflections-and-soldiers/reflections.jpg)
-
-![Three men, probes off over on: a gunner in a room takes its dim, warm light (about half as bright), a man in the narrow alley its shade and the brick's warmth (a fifth darker), and a man out in the sun is unchanged.](changelog/v2.1.0/probe-reflections-and-soldiers/soldiers.jpg)
-
-![One wall of a house knocked down, before and after, the game and what the probes see. The probes are laid again on the frame it goes; with the roof still on, what comes in is the sun through the gap and its bounce, not the open sky.](changelog/v2.1.0/probe-reflections-and-soldiers/wall-down.jpg)
-
 </details>
 
 #### Round bales of straw and silage on the farms
@@ -4909,8 +4697,6 @@ The bright yellow cylinders by the farms are round bales now: straw with the spi
 
 - **Straw bales** are settled a little flat, the straw wound round the roll, with a faint net wrap and the spiral of the roll on their ends.
 - **About a third are silage**, sealed in black, dark green or now and then white film, the ends puckered where the film was drawn tight.
-
-![Silage in film, and stacks of straw bales](changelog/v2.1.0/round-bales/bales.jpg)
 
 </details>
 
@@ -4933,8 +4719,6 @@ At every crossroads the kerb now sweeps round the corner on a curve, with the ro
 
 When your men go into a shop, it looks like one: shelving down the middle and along the walls stocked with goods (or picked half empty), a cooler of drinks, a greengrocer's crates, the counter with its till and scales.
 
-![Two shops with the roof off, before and after](changelog/v2.1.0/shop-interiors/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -4950,8 +4734,6 @@ When your men go into a shop, it looks like one: shelving down the middle and al
 #### Shop windows, and walls that show their years
 
 Town shops have real display windows with their stock behind the glass, and house walls are dirty under the eaves and damp at the foot instead of clean, evenly coloured panels.
-
-![Before (left) and after (right): a shop from the far kerb, a rendered house wall in the sun, and a parade of three shops](changelog/v2.1.0/shop-windows-and-weathered-walls/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -4993,21 +4775,11 @@ A smoke screen now shades the ground, the soldiers and vehicles under it and the
 
 - Zooming through the shadow map’s detail boundaries now changes its resolution gradually, avoiding a sudden brightness step in stationary shade.
 
-![Golden hour, the same frozen frame with the shadow off and on, and the difference four times over (dark is shade): the screens in the town square shade the paving, the grass and the haze on their far side from the sun](changelog/v2.1.0/smoke-shadows/golden-hour-off-on-diff.jpg)
-
-![Midday, the same: with the sun high the shade lies close under the smoke](changelog/v2.1.0/smoke-shadows/midday-off-on-diff.jpg)
-
-![Golden hour from straight above, the screens left undrawn so the ground under them shows: the shade falls the same way as the statue's and the benches' own shadows](changelog/v2.1.0/smoke-shadows/golden-hour-top-down-diff.jpg)
-
-[Watch: Renderer diagnostic, before and after: fixed scene and lighting while the zoom input crosses 70 m and 180 m. Map resolution now changes gradually. Inert fixture, not gameplay; no grading or amplified differences.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/smoke-shadows/zoom-threshold.webm))
-
 </details>
 
 #### Smoke screens drift downwind and rotor dust spreads low
 
 Smoke screens billow from their source and thin downwind on high native effects settings. Helicopter downdraft spreads dust low across dry ground, and successive blasts have different silhouettes.
-
-![Left is before, right is after. Each row uses the same camera and effect timing on both builds.](changelog/v2.1.0/smoke-variation/comparison.jpg)
 
 #### Squads turn together on the move
 
@@ -5018,8 +4790,6 @@ When a long move changes direction, soldiers pick nearby places along the leader
 #### Supply dumps and FOBs stack the new crates
 
 The town supply dumps and the FOBs' stores now use the same framed crates and olive ammunition boxes as the crate stacks.
-
-![A town's supply dump and a FOB's stores, before and after](changelog/v2.1.0/stores-cargo/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5044,8 +4814,6 @@ The square's fountain has stone bowls and water, bus shelters are glazed steel w
 - **Litter bins** are slatted drums on posts.
 - **Each road into town** has a yellow name board with the town's name and its district under it.
 
-![The fountain, a bus shelter, planters, a litter bin and a name board](changelog/v2.1.0/street-pieces/pieces.jpg)
-
 </details>
 
 #### A war memorial and market stalls for the town square
@@ -5061,8 +4829,6 @@ The town square's statue is now a war memorial: a bronze soldier resting on his 
 - **Poppy wreaths** stand on the top step, leaning against the foot of the pedestal.
 - **The park's memorial** is an obelisk with its capstone and a bronze laurel wreath, on the same steps.
 - **Market stalls** have a timber frame under a pitched canopy of striped canvas, scalloped at the eaves, over a trestle of crates heaped with produce and a set of scales.
-
-![The war memorial with the market's stalls, and the park's obelisk](changelog/v2.1.0/town-square/memorial.jpg)
 
 </details>
 
@@ -5091,8 +4857,6 @@ A Rebel tunnel entrance is a shaft dug down and shored with timber, a ladder int
 
 The poles along the roads now have braced crossarms, steps, number and danger plates and an earth wire. The ones carrying a transformer show its finned tank, its platform, fuses and the cable down to the ground.
 
-[Watch: Seed 3, main versus this branch: the standalone farm transformer has no pole-to-pole line connection; the last section shows a separate real connected roadside span. Matched camera motion, with an identical detail crop for the span. Low settings, native Forward+ software rendering; simulation held.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/utility-poles/utility-motion.webm))
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5101,17 +4865,11 @@ The poles along the roads now have braced crossarms, steps, number and danger pl
 - **Transformers** have cooling fins on the tank, a platform of steel channels under it, bushings on top and a fuse for each on the crossarm. Their cable is clipped flat down the pole into the ground.
 - The wires still hang from the same insulators.
 
-![A stretch of overhead line, before and after](changelog/v2.1.0/utility-poles/comparison.jpg)
-
-![A pole carrying the street's transformer](changelog/v2.1.0/utility-poles/transformer.jpg)
-
 </details>
 
 #### Gun boots, no crew foliage and steel that stops shining
 
 Tank guns wear canvas boots; crews no longer heap cut branches and camouflage nets on their vehicles; helicopter fairings sit down on the hull; the Merkava gets its arrowhead turret; dark steel and ID panels stop shining; truck cabs get rounded roofs; boats get moulded motors and rust that fades.
-
-![Matched studio views: before on the left, after on the right. The Ghost Hawk, the Gryphon, the Slammer, a Hunter's weapon station, the Angara, a Varsuk and a Leopard 2 without their crews' branches and nets, a Zamak, a HEMTT's tyre, a RHIB and the gun trawler.](changelog/v2.1.0/vehicle-boots-branches-and-cars/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5139,8 +4897,6 @@ Tank guns wear canvas boots; crews no longer heap cut branches and camouflage ne
 
 Tarps over loads look like canvas pulled over boxes, kit no longer carries pale buckle tags, NATO tanks' engine decks are finely perforated plates, covered trucks are shaded inside, and the M35's wheels are painted.
 
-![Matched studio views: before on the left, after on the right. The Slammer and Panther from above, the HEMTT's ammunition and load, the Tempest's ammunition, a Zamak's loose load, the Slammer's bustle, the Prowler's seats, the HEMTT's and Zamak's tails and the M35.](changelog/v2.1.0/vehicle-canvas-buckles-and-decks/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5160,8 +4916,6 @@ Tarps over loads look like canvas pulled over boxes, kit no longer carries pale 
 #### Pilots in their cockpits, bellows on the guns and cabs you can see into
 
 Jets and the Kajman show their pilots under clear canopies; aircraft carry red and green position lights and red beacons; gun boots are strapped bellows; military wheels are pierced steel; bolts stop glinting and soot fades into the paint; truck cabs have interiors, frames and stacks.
-
-![Matched studio views: before on the left, after on the right. The Buzzard, the F-16, the Kajman, a Little Bird's rocket pod, the T-55's and Leopard 2's guns, the Marshall's wheels, the Leopard 2's and Centauro UP's slat cages, a BTR's roof, a HEMTT's load, the M35 and the HEMTT's cab.](changelog/v2.1.0/vehicle-cockpits-bellows-and-cabs/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5193,8 +4947,6 @@ Jets and the Kajman show their pilots under clear canopies; aircraft carry red a
 
 Helicopters show their crews through clear cockpits and a faint rotor disc in flight; 8x8s turn their wheels in proper arches; roofs and cabs carry crew kit and rolled tarps; tarps take the shape of the boxes under them; car panels are seamless; and the vehicles cost fewer vertices than before.
 
-![Matched studio views: before on the left, after on the right. The Little Bird, Ghost Hawk and Huron cockpits, a Buzzard from above, the Marshall and BTR wheel arches, a Leopard 2 and a Strider from above, a Leopard 2's slat cages, an SUV, a tractor, a technical, a HEMTT from above, a Prowler from above, a HEMTT's load, a RHIB, the Xi'an, a Marshall from above, a Prowler's seats, a pickup, a Bobcat and a Kamysh from above, a T-55, a Ghost Hawk in flight, a Tempest's load, an SUV, a Namer from above, a HEMTT's cab and a quad bike.](changelog/v2.1.0/vehicle-crews-arches-and-tarps/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5222,8 +4974,6 @@ Helicopters show their crews through clear cockpits and a faint rotor disc in fl
 #### Canvas that drapes, kit that bulges, seats and covers
 
 Truck tilts drape over their hoops with laced hems and rolled curtains; bags, rucksacks and bedrolls look packed and strapped; webbing, nylon, vinyl and rope each look their own; cockpits and cabs have real seats; helicopter doors open on troop seats; recognition panels, spare-wheel covers and fixes.
-
-![Matched studio views: before on the left, after on the right. A HEMTT from above and its side, a Zamak, an M35, a HEMTT's load, a Warrior's bedrolls, an M-ATV's kit, a technical, a quad bike, a Ghost Hawk's rotor head, a motorboat, the submersible, a Tempest, a Ghost Hawk's cabin door, an F-16's cockpit, an M-ATV's roof, an MB 4WD, a hatchback and an SUV.](changelog/v2.1.0/vehicle-fabrics-seats-and-covers/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5258,8 +5008,6 @@ Truck tilts drape over their hoops with laced hems and rolled curtains; bags, ru
 
 Some rebel pickups bolt on plate; team marks are painted chevrons and bands; tyres stay rubber; armoured glass is dark and thick; tilts open on their benches; rotors shimmer; vans, tractors and the Blackfoot show their crews; boats fly slack flags under biminis.
 
-![Matched studio views: before on the left, after on the right. A technical, a motorboat, a patrol ship's stern, a BTR and the Varsuk's glacis, a Marid and a Buzzard from above, a HEMTT, a Tempest, a HEMTT's ammunition, a Mohawk, the Blackfoot, a van, a tractor, a technical, the Slammer's deck, an Ifrit, the T-55's gun, an M-ATV, a Kamysh and a RHIB.](changelog/v2.1.0/vehicle-sandbags-marks-and-glass/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5290,8 +5038,6 @@ Some rebel pickups bolt on plate; team marks are painted chevrons and bands; tyr
 
 The factory has a brick dado under its sheeting, glazing high along its sides and back, gutters and downpipes, bollards either side of the shutter, a personnel door with a canopy, and gas bottles and drums against its walls. Its chimney is now a guyed steel boiler stack.
 
-![The factory from the front and from the back, before and after](changelog/v2.1.0/vehicle-works/comparison.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5302,8 +5048,6 @@ The factory has a brick dado under its sheeting, glazing high along its sides an
 - **Gas bottles** for the welders are chained to the back wall, and drums stand down one side.
 - **The chimney** was a brick mill stack standing on the sheet roof, straight through one of the roof lights. It is now the boiler's steel stack: it rises beside the roof lights from a kerb, guyed to the roof and under a rain cap. Its top is black with soot, and rust runs from its joints.
 - **On the roof**, the extract cowls stand on the slopes instead of lying on them. The pipes along the side come out of the wall and go back into it.
-
-![The chimney before and after: the brick stack that stood through a roof light, and the steel boiler stack on the roof](changelog/v2.1.0/vehicle-works/chimney.jpg)
 
 </details>
 
@@ -5334,10 +5078,6 @@ Cook-offs throw turrets clear of the hull and settle them on the ground; wrecks 
 The original battle tank and old tank now participate in cannon-ammunition cook-offs too. Cook-offs now lift the turret through a short arc before a low rebound and settling beside the hull. Turrets land on the dirt instead of hovering above it. Radio whips snap in the blast rather than propping up an upside-down turret. The pose follows recorded battle time, so seeking or reopening a battle restores the same stage of the motion. Wreck paint and detached-turret properties are explicitly accepted and checked by the replay reader.
 
 The comparison sheets above are retained from the original follow-up on `0f8520d3`, against the older `1c6e13a7` baseline. They show settled appearance, not this new motion or replay compatibility. The video shows the new motion against current main at a matched close camera, followed by the new behavior at gameplay distance. It uses the Compatibility renderer; it does not establish replay compatibility or hardware performance.
-
-![The same tank, technical and helicopter, two minutes after they were knocked out, before (top) and after (bottom): the tank's ammunition went up and blew its turret off.](changelog/v2.1.0/vehicle-wreck-cookoffs/burnt-out.jpg)
-
-![The same two shoot-downs before (top) and after (bottom): a spin-in and a heavy landing, close up and from the commander's camera.](changelog/v2.1.0/vehicle-wreck-cookoffs/helicopter-crash.jpg)
 
 </details>
 
@@ -5382,16 +5122,6 @@ The stills show the original reflection pass, before this hit-validation follow-
 
 The higher-camera river clip shows the current build only. The channel stays darker than the banks, but the flow lanes are faint at this viewing height; stronger claims about normal-play readability need further review.
 
-![A river now: the current's lanes run down the stream, the channel goes dark and the bridge shows in the water](changelog/v2.1.0/water-reflections-and-currents/river-after.jpg)
-
-![The same river before](changelog/v2.1.0/water-reflections-and-currents/river-before.jpg)
-
-![Landing craft on the beach mirrored in the sea, and the far sea reflecting the sky evenly](changelog/v2.1.0/water-reflections-and-currents/beach-after.jpg)
-
-![The same beach before](changelog/v2.1.0/water-reflections-and-currents/beach-before.jpg)
-
-[Watch: Current build, higher river camera. Compatibility with the same reduced shadow and AA settings; channel depth is visible, but flow lanes are faint at this height.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/water-reflections-and-currents/river-pan-compatibility.webm))
-
 </details>
 
 #### The town's water tower is built properly
@@ -5408,15 +5138,11 @@ The water tower over the town has braced legs on concrete piers, a catwalk and r
 - **The tank's plates** are in riveted bands, with rust weeping from the top seam, under a cone roof with a hatch, a vent and a finial.
 - **A ladder** climbs a leg in its safety cage to the catwalk, and another goes up the tank to the roof.
 
-![The water tower up close](changelog/v2.1.0/water-tower/tower.jpg)
-
 </details>
 
 #### Weathered roofs, old brick and coursed stone in the towns
 
 Town roofs come in weathered clay, concrete tile and slate instead of one bright terracotta, brick houses are old red-brown rather than orange, and stone houses are built of coursed rubble in pale lime mortar.
-
-[Watch: Before (left) and after (right): native town close and command views with simulation held, then a stone-component grazing-light fixture. Forward+ on llvmpipe software; no performance claim.](https://web-production-5a4c1.up.railway.app/changelog/#v2.1.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.1.0/weathered-town-materials/material-review.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -5433,8 +5159,6 @@ Town roofs come in weathered clay, concrete tile and slate instead of one bright
   all being the same pale grey.
 
 Stone pointing is narrower, with shallow recessed joints and a matte lime finish. Fine stone grain and mortar soften at a distance to keep the walls steady as the command camera moves.
-
-![Before (left) and after (right): the town from the battle camera, a brick bungalow from the street, and four house plans](changelog/v2.1.0/weathered-town-materials/comparison.jpg)
 
 </details>
 
@@ -5466,8 +5190,6 @@ Men who storm a building now call it clear once they've looked round, a clearing
 
 On computers that draw the game with OpenGL, a small white shape no longer glows on the ground in the middle of the map.
 
-![Current-build check at the map centre, with fires nearby. Stock Godot 4.7.2 Compatibility, Medium, software OpenGL, revision 217199e. The stray glow did not reproduce in the matching pre-fix capture on this renderer; this is not a before/after demonstration.](changelog/v2.1.0/opengl-stray-glow/compatibility-origin.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -5480,9 +5202,9 @@ For context, the [released impact close-up](https://github.com/Dynasty9/Frontlin
 
 </details>
 
-#### Give supply-dump fence supports room
+#### Supply-dump fences have room for their supports
 
-The bench beside the town's supply dump sits farther from the temporary fence, leaving room for its diagonal supports and concrete feet.
+The bench by the town's supply dump sits farther from the fence, so the fence's braces and feet fit.
 
 <details>
 <summary>Explore this change</summary>
@@ -5508,8 +5230,6 @@ In multiplayer, a trench being dug or shelled no longer stalls the battlefield f
 #### Quieter markings, glass that reads as glass, and vehicle fixes
 
 Side markings are faded tactical paint instead of glowing blue, truck cabs drop their orange panels, canopies, armoured glass and vision blocks read as glass, rotor discs show again, and a review of every vehicle against the morning's fixed what had come out worse.
-
-![Matched studio views at seed 3, before this change on the left and after on the right: a pickup, an MB 4WD and an SUV, an Ifrit, a Gryphon and a Sochor from above, a HEMTT cab, an M35, a HEMTT ammunition truck, a T-55, a Centauro's roof, a drone, a Little Bird, the Xi'an and Mohawk noses, a Hunter, an Orca's door, a technical, a Zamak's grille, a Scorcher's roof, a tractor and a Panther's bags.](changelog/v2.1.0/vehicle-markings-glass-and-fixes/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5569,24 +5289,6 @@ Light probes work out how much sky every room, wall foot, wood and street can se
 - **Light probes** in Settings › Graphics: **High** (from the High preset up), **Low** (only the shade from the
   sky; the Medium preset and the browser) or **Off** (the Low preset).
 
-![Midday, a room seen through its lifted roof. Left, without and with the probes: with them the room reads as indoors, and its sunlit patch bounces warm light into the shade. Right, what the probes see (the share of sky each surface sees; dark is shut in) and the difference they make, four times over (darker where they take light, warmer where the bounce adds it).](changelog/v2.0.2/light-probes/room-under-roof.jpg)
-
-![The same room in the rain. Without the probes its wet tiles mirror the grey sky over the roof; with them a reflection shows the sky only where the sky can be seen, so the floor indoors goes dark and wet.](changelog/v2.0.2/light-probes/wet-room-rain.jpg)
-
-![The edge of a wood at midday, time frozen so only the light changes. Under the trees the ground, the ferns and the men sit in a dimmer, greener shade; the open meadow beside them is unchanged.](changelog/v2.0.2/light-probes/wood-edge.jpg)
-
-![Fires at night: a burning hedge and a grass fire. With the probes their light reaches past their own glow, warming the ground several metres round them (about half as bright again round the grass fire); walls keep it in.](changelog/v2.0.2/light-probes/fire-glow-night.jpg)
-
-![Parked vehicles on an overcast day. With the probes each sits in a soft contact shadow, darkest under its tracks and wheels and fading out a metre or so round it; the deck and roof still see the sky.](changelog/v2.0.2/light-probes/tank-shade.jpg)
-
-![A fresh shell crater: its bowl sees a little less of the sky than the field round it, so it reads as a hollow.](changelog/v2.0.2/light-probes/crater.jpg)
-
-![The same room at golden hour: the low sun across the far wall is cut back, the shaded walls and floor warm with its bounce, and the grass in the house's shade by its walls darkens a little. The difference panel, four times over around mid grey (grey is no change), shows all three.](changelog/v2.0.2/light-probes/room-golden-hour.jpg)
-
-[Watch: With Time passes on, a room and a street from late afternoon into dusk, the clock run sixty times over: the light bounced into the room dims and reddens with the evening, smoothly, with no steps as the probes follow the sun.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.2/light-probes/dusk-timelapse.webm))
-
-[Watch: A house blown down, the game beside the probe term: within a second the probes are traced again, and the open floor gets its sky and sun back.](https://web-production-5a4c1.up.railway.app/changelog/#v2.0.2) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.0.2/light-probes/destroyed-house.webm))
-
 </details>
 
 ### Improved
@@ -5594,8 +5296,6 @@ Light probes work out how much sky every room, wall foot, wood and street can se
 #### Machine guns fed from open cans
 
 A mounted machine gun's ammunition can is open now, and its belt of brass rounds runs out of it and into the gun, instead of three rounds floating over a shut lid.
-
-![Before and now, close up: a technical's heavy machine gun, an Offroad's .50 and the MB 4WD's light machine gun. The can was shut with a few rounds hovering over its lid; now its lid is off and the belt lies in it, rising over the lip into the gun's side.](changelog/v2.0.2/gun-belts/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -5623,14 +5323,6 @@ Country gravel, earth supply tracks and paved bridge decks have distinct surface
 - Bridge decks use weathered asphalt and worn road paint, with expansion joints. Gravel no longer overlaps the deck in jagged wedges, and the bridge surface responds to rain.
 - Dust trails onto town paving at gravel entrances; concrete driveways are divided by fine slab joints.
 
-![The original gravel upgrade, now at full width: matched before and after views of the road surface.](changelog/v2.0.2/roadside-verges/comparison.jpg)
-
-![Supply tracks before and after this pass: compacted earth, two wheel ruts and a broken grassy centre.](changelog/v2.0.2/roadside-verges/supply-track.jpg)
-
-![Bridge before and after: weathered asphalt, worn edge lines, expansion joints and gravel ending cleanly at the deck.](changelog/v2.0.2/roadside-verges/bridge.jpg)
-
-![Loose fines trail from the gravel onto town asphalt; kerbs, drains, repairs and worn markings frame the street.](changelog/v2.0.2/roadside-verges/town-entrance.jpg)
-
 </details>
 
 #### Trenches fitted out, with dugouts to shelter in
@@ -5648,17 +5340,11 @@ Finished trenches are sandbagged and revetted, with ladders and dugout entrances
 - **Dugouts:** some rear bays lead down to a dugout through a timber door frame in the back wall, with a gas blanket rolled over the door. Shelled squads go below, leaving a sentry on the parapet, and are back on the fire step when the barrage lifts, the enemy comes within 90 m, or you give them an order. A shell that brings the section down buries the entrance, and the men dig themselves out hurt. Right-click a dugout's doorway to send a squad below yourself; it stays there until you order it out or the enemy comes on.
 - **Manning the line:** a squad told to defend a trench line spreads along the fire steps of the bays facing the enemy, and moving along a trench no longer cuts corners over the parapet.
 
-![The same trench before and after, same seed and camera: a low sandbag parapet along the front of each fire bay, plank and corrugated-iron revetment, ladders and ammunition on the fire step.](changelog/v2.0.2/trench-fittings/comparison.jpg)
-
-![Close up: a dugout entrance with its gas blanket, a machine-gun bay on the trench's front lip, corrugated-iron revetment, and the fire bays from above.](changelog/v2.0.2/trench-fittings/details.jpg)
-
 </details>
 
 #### Camouflage nets, bolted armour and weather you can see
 
 Crews carry camouflage nets and branches; armour gets welded edges, bolted modules, stowage baskets and gun covers; paint varies plate to plate and gathers dust and grime you can see from the battle camera; car roofs stop flashing white; helicopters get shaped tails; boats get wet waterlines and rust.
-
-![Matched studio views: before on the left, after on the right. A pickup, the T-55, a BTR, the Centauro, a HEMTT workshop, the Leopard 2, the T-100, the Mohawk, a Warrior whose crew has camouflaged it, a HEMTT's tyres and the gun trawler.](changelog/v2.0.2/vehicle-nets-armour-and-weathering/comparison.jpg)
 
 <details>
 <summary>Explore this change</summary>

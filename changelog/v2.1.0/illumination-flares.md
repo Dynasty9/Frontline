@@ -7,14 +7,6 @@ kind = "new"
 file = "flare-night.webm"
 poster = "flare-night.jpg"
 caption = "A flare's last ten seconds over a line of walls at night: the charge swings under its chute, the cold white light pools beyond the wall and fades to dark, and the shadows of the men and bushes swing with it until it gutters out."
-
-[[screenshots]]
-file = "with-and-without.jpg"
-caption = "The same moment without the flare (left) and with it (right): moonlight, then a hot pool of cold white light beyond the wall, bushes and men casting shadows toward the camera, and the dark again past it"
-
-[[screenshots]]
-file = "swing.jpg"
-caption = "Two seconds apart, the charge at either end of its swing: the bushes' shadows lean one way, then the other"
 +++
 
 - **Night is dark now.** In a night battle a Coalition soldier spots an enemy about 34 m off with his night sights,

@@ -15,41 +15,6 @@
   "source_ref": "dines/probe-grid-gi-0571ca: the time-of-day, vehicle and man occlusion and battle-damage pass, with rounded footprints and dusk fill, after 94966ca2.",
   "sources": [
     {
-      "file": "changelog/unreleased/light-probes/room-under-roof.jpg",
-      "caption": "Midday room, time frozen: OFF/ON, probe term and the difference x4.",
-      "sha256": "cf9a0a3c315a9f4211fe29a4d680a039798d79c06d760abb1524280b894bcfde"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/wet-room-rain.jpg",
-      "caption": "The same room in the rain, time frozen: OFF/ON (specular occlusion), probe term and the difference x4.",
-      "sha256": "7935d30d73dea755fa7e9952c23aabb149e9c608908122b6150ca2a9a3fd0ca0"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/wood-edge.jpg",
-      "caption": "Wood edge at midday, time frozen (FL_DEBUG_PROBES_FREEZE): OFF/ON of one instant, probe term and the difference x4.",
-      "sha256": "56c9c97898205bf8df25291d03f546da60e81ff5a498f15f098b75be5cb65092"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/fire-glow-night.jpg",
-      "caption": "Night fires (a hedge and a grass patch), time frozen: OFF/ON, probe term (the fire's injected glow) and the difference x4.",
-      "sha256": "ab487c15ddcfc3e5c9cd92be58d0b91af06bf54714db204520d30b9805c6c6e6"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/tank-shade.jpg",
-      "caption": "Parked vehicles on an overcast day, time frozen: OFF/ON, probe term (their rounded footprints) and the difference x4.",
-      "sha256": "1442cde762ee10455f5103c689bf28c7b80ea00fa7a367780114754c0a4b0cde"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/crater.jpg",
-      "caption": "A fresh shell crater, overcast, time frozen: OFF/ON, probe term and the difference x4.",
-      "sha256": "b0e5e6a8353ac829cf26c1641544557d1fefb9a4375dfb22fb27369396c34bd6"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/room-golden-hour.jpg",
-      "caption": "Golden-hour room, time frozen: OFF/ON, probe term and the difference x4.",
-      "sha256": "d9ab9bddde4b2b57db7b848635b90f9f5a547e024001a30fb64098e9b8275a90"
-    },
-    {
       "file": "changelog/unreleased/light-probes/room-flicker.webm",
       "caption": "Probes off/on every second on one frame of the midday room, 8 s, VP9 (from an earlier pass).",
       "sha256": "47292d3635f66d2875b6bf362a2f64c21c667b7126f22220d57c9e228a25499a"
@@ -58,56 +23,6 @@
       "file": "changelog/unreleased/light-probes/room-flicker.jpg",
       "caption": "Poster: the ON frame.",
       "sha256": "2475afa3da93061c352a6176b77099e4a381252ee27e7d54f02320ca5087c06e"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/dusk-timelapse.webm",
-      "caption": "Time passes at 60x, 16:30 to 19:25: the breach room (roof lifted) beside the street, probes on, 96 frames at 24 fps, VP9.",
-      "sha256": "09447b4eeb60bc5a4b8845042b15da51267176a761e1c2b2f8a812a12754670f"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/dusk-timelapse.jpg",
-      "caption": "Poster: about 18:00.",
-      "sha256": "83d0478645d5c0ee59ac53af2e1d032d7d5b3ca225a0c7d8b07115a11cacc86a"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/destroyed-house.webm",
-      "caption": "Game and probe term as a house is blown down, 7 s, VP9.",
-      "sha256": "156e5bd00b18a707bfc68e50f302d2e51e34cac1223bff3fa740968a51c0a26b"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/destroyed-house.jpg",
-      "caption": "Poster: after the blast.",
-      "sha256": "b5129e73d9498fbfefda68072c5761dcc7323a55ee130f86f7523d665a841f71"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/review/pr-room-bent.jpg",
-      "caption": "Review only (PR): midday room with the bent-normal panel.",
-      "sha256": "b9a47862c364eab14f3f6ffc885fdcc34d4446498e5185589bad2b9ae0ce0032"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/review/pr-golden-bent.jpg",
-      "caption": "Review only (PR): golden-hour room with the bent-normal panel.",
-      "sha256": "349bf7c44ec325122ef07b3978bef9084ca25a9433e3a6381eea70765c557507"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/review/pr-between-houses.jpg",
-      "caption": "Review only (PR): golden hour between two houses, where outdoors the probes change little.",
-      "sha256": "a81bf07a51bf556c423c74d99b29451d7d76f2a73948a5019805df09296dfff9"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/review/pr-leak.jpg",
-      "caption": "Review only (PR): the light-leak wall test off and on, sky-share view, adjacent frames, and the difference x4.",
-      "sha256": "63b1dc111abeb49923c00552c09941a9dd451ad8f735fb494b8e9fa77a90473e"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/review/pr-tank-sun.jpg",
-      "caption": "Review only (PR): the parked vehicles in sun, time frozen: the pools are fainter where the sun dominates.",
-      "sha256": "4c87661c3d524b57ed0d8b624e6832dffa531f5f4ac0f4d436a29d835f2d77b6"
-    },
-    {
-      "file": "changelog/unreleased/light-probes/review/pr-men.jpg",
-      "caption": "Review only (PR): a rifle squad standing by a wall, overcast, time frozen: a faint pool round each man.",
-      "sha256": "328f51cc94186327c7ad4f2f17819efaa51a57a28217f9aa7217e7c1f32becf2"
     }
   ],
   "output": null

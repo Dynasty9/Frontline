@@ -10,18 +10,6 @@
     {
       "file": "changelog/unreleased/town-square/comparison.jpg",
       "sha256": "547bf595bc0137d6700317e40f4dfcae8d25b9e1cb698b805d17b4d1aff4a462"
-    },
-    {
-      "file": "changelog/unreleased/town-square/memorial.jpg",
-      "sha256": "4335a175d11ac2e3e6d456e61bd439f97dd42326442fdb924c3729844155cba4"
-    },
-    {
-      "file": "changelog/unreleased/town-square/memorial-review.jpg",
-      "sha256": "de96f963454b88fa16b3e58ec6c60a10fa6be0e4fa797dd29597f9920e830480"
-    },
-    {
-      "file": "changelog/unreleased/town-square/capture.json",
-      "sha256": "bda13b4568dfffc7e9cc8675fa20d29f32f4f0d47d80b67c39aa126e09ba2833"
     }
   ],
   "output": null

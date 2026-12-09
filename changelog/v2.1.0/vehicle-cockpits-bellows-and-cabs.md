@@ -2,10 +2,6 @@
 title = "Pilots in their cockpits, bellows on the guns and cabs you can see into"
 summary = "Jets and the Kajman show their pilots under clear canopies; aircraft carry red and green position lights and red beacons; gun boots are strapped bellows; military wheels are pierced steel; bolts stop glinting and soot fades into the paint; truck cabs have interiors, frames and stacks."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "Matched studio views: before on the left, after on the right. The Buzzard, the F-16, the Kajman, a Little Bird's rocket pod, the T-55's and Leopard 2's guns, the Marshall's wheels, the Leopard 2's and Centauro UP's slat cages, a BTR's roof, a HEMTT's load, the M35 and the HEMTT's cab."
 +++
 
 - Jets and the Kajman have clear, smoked canopies with the cockpit inside: the seat and its headrest, the

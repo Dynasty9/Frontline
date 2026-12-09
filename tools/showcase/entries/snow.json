@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/snow.md",
   "summary": "A snow weather: falling flakes, a white battlefield with wind-scoured drifts and churned mud, patchy snow on roofs, trees and the flat tops of vehicles, and thaws round fires and idling engines.",
-  "medium": "motion",
+  "medium": "text",
   "stage": "Actual tank movement, engine thaw and untouched powder controls; retained bank comparison",
   "rationale": "A compact labeled sequence demonstrates genuine tread generation, 96 seconds of engine thaw, and the wet patch remaining after departure. Matched parked controls distinguish thaw from a vehicle shadow. Previous bank comparison and historical evidence are retained.",
   "source_ref": "56add8938c4407b0a110286338f1f14ad20d748c",
@@ -428,63 +428,6 @@
       ]
     }
   },
-  "sources": [
-    {
-      "file": "changelog/unreleased/snow/town-in-snow.jpg",
-      "sha256": "462f4c4588b8deb675446e78a8e9da9151d0e4781c892a211247806f6b9efbed"
-    },
-    {
-      "file": "changelog/unreleased/snow/roofs-in-snow.jpg",
-      "sha256": "55e7d49d0ec36e4833b3d23fa98fbf8604a7193cf95aece6dd83bbd3569fd799"
-    },
-    {
-      "file": "changelog/unreleased/snow/street-in-snow.jpg",
-      "sha256": "ebc029102cab191eefd0a11ea693bd036ab8a322bd027e66bd15e185bfdcc95f"
-    },
-    {
-      "file": "changelog/unreleased/snow/tank-in-snow.jpg",
-      "sha256": "9f6b1f6d5f7ddae96f9c42f8f2ca1fa6f8de64d6f69623931922a9df9414309c"
-    },
-    {
-      "file": "changelog/unreleased/snow/melt-in-snow.jpg",
-      "sha256": "e61b0ea47d77412f4e048685b0e792ddb4401b46424a9949750907552cafb13c"
-    },
-    {
-      "file": "changelog/unreleased/snow/drifts-in-snow.jpg",
-      "sha256": "f87c060b29b53934f6af03992f668be1dd1aa1f4d0cc43c74c7d5ec799b0deef"
-    },
-    {
-      "file": "changelog/unreleased/snow/comparison.jpg",
-      "sha256": "b41b4c6e7a2511e78385987333b9e5efd0ec779534d140f04bf807b98268e1d5"
-    },
-    {
-      "file": "changelog/unreleased/snow/dry-grass-comparison.jpg",
-      "sha256": "8749b219e7913e70db7221af21b775f44f812eec9bd9e62de697d4ddd31ce9de"
-    },
-    {
-      "file": "changelog/unreleased/snow/hedge-motion.webm",
-      "sha256": "57fe3d11f8534e0d0809d867677d392aff4e510f24c037dd602e18c8747b9243"
-    },
-    {
-      "file": "changelog/unreleased/snow/hedge-motion.jpg",
-      "sha256": "9c6e52f8d5f2321a3c42357e2fd8aa6b3a571805a36c5ebf5524e7bf16db52b7"
-    },
-    {
-      "file": "changelog/unreleased/snow/bank-edge-comparison.webm",
-      "sha256": "339bd63b16badeb9a192d040f7b6080b7c9d6507f93684386f69e38d4ad19a5a"
-    },
-    {
-      "file": "changelog/unreleased/snow/bank-edge-comparison.jpg",
-      "sha256": "fb7feb663c8a00db2b4e0d2094b45f8ce8f9b3702735e7859a756ff9296b7262"
-    },
-    {
-      "file": "changelog/unreleased/snow/track-engine-thaw.webm",
-      "sha256": "2b150c754c5d05c37d19580d21903294ab7f63302ccd375e0b76680976a48717"
-    },
-    {
-      "file": "changelog/unreleased/snow/track-engine-thaw.jpg",
-      "sha256": "017685c4929f43c8fe87b64a3c601954a06d1c221829c4c15df5d99e1e0a1d97"
-    }
-  ],
+  "sources": [],
   "output": null
 }

@@ -3,9 +3,6 @@ title = "A high street: parking down the main streets, street trees and marked c
 summary = "The town's main streets are wider, with a parking lane down each side lined with worn bays, oil stains and the cars left in them, street trees in kerb build-outs, and stop lines, dropped kerbs and studded tactile paving at the crossings. Every car is cover."
 kind = "improved"
 
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The town, a main street, a kerb build-out, the crossroads, a run of bays and a crossing's tactile paving from the same cameras, before and after"
 [[videos]]
 file = "parking-motion.webm"
 poster = "parking-motion.jpg"

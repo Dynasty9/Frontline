@@ -7,10 +7,6 @@ kind = "improved"
 file = "roadside-entry-motion.webm"
 poster = "roadside-entry-motion.jpg"
 caption = "The current roadside entrance in the generated battlefield: both variants at command height and close, with matching camera motion."
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The Coalition's HQ before and after: from your own lines as the battle opens, closer from the same side, and from the enemy's side; then the Rebels' from their side"
 +++
 
 - **It faces the right way.** The wall and the command post's slits face the enemy. The gate, the vehicle park, the command post's door and the flag face your own lines and the road up from the rear, so the battle opens on its working side.

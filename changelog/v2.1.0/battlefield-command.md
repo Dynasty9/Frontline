@@ -7,22 +7,6 @@ headline = true
 [[screenshots]]
 file = "quiet-before.jpg"
 caption = "Before: every squad's order drawn on the ground and written in the order of battle"
-
-[[screenshots]]
-file = "quiet-after.jpg"
-caption = "After: the same moment, with only the battle and what needs you"
-
-[[screenshots]]
-file = "squad-hover.jpg"
-caption = "The hand on Charlie 1: its route and order come back on the ground, and its card shows strength, nerve, ammunition and the man under the cursor"
-
-[[screenshots]]
-file = "doctrine-tree.jpg"
-caption = "The doctrine tree: land, air, sea and the infantry's kit, with what each step costs, needs and unlocks"
-
-[[screenshots]]
-file = "command-net.jpg"
-caption = "A squad answering its order on the command net"
 +++
 
 - **Orders step aside.** A new order shows its route for a moment as you give it, the squad answers, and then it's

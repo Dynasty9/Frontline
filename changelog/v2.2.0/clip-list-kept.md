@@ -1,6 +1,6 @@
 +++
 title = "Soldiers walking up to the camera cost less"
-summary = "Building a soldier's full-detail model no longer lists the animation folders on disk each time: riflemen, medics and fighters build in about 12 ms instead of 16 as they come close to the camera."
+summary = "Riflemen, medics and fighters coming close to the camera are ready in about 12 ms instead of 16, so squads walk up without hitches."
 kind = "improved"
 +++
 

@@ -10,10 +10,6 @@
     {
       "file": "changelog/unreleased/crate-stacks/comparison.jpg",
       "sha256": "40fd538ebd132a6658a0c5edad9f2af3bc7eae0f3cbd6908c5cf4bba248fb588"
-    },
-    {
-      "file": "changelog/unreleased/crate-stacks/loads.jpg",
-      "sha256": "20e311e095e4a63704a1401d1ee10be164ea1f9e270be0d100444a49cfc80918"
     }
   ],
   "output": null
