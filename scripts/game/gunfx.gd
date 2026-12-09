@@ -48,6 +48,7 @@ var _gr: Ring  # grit: earth, stone, sand and splinters flung out fast, smeared 
 var _ch: Ring  # clods, chips, splinters, leaves
 var _ej: Ring  # curved curtains of earth, animated entirely on the GPU
 var _br: Ring  # brass, which lies where it falls a good while
+var _mk: Ring  # the marks rounds leave: pocks in walls, holes in the earth
 var _lights: Array = []  # [light, energy]
 var _light_i := 0
 
@@ -91,6 +92,8 @@ func _ready() -> void:
 	_ej = _ring(curtain, ejecta_shader.code, int(180 * maxf(fx, 0.5)), true, 0.15)
 	(_ej.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	_br = _ring(box, "", 700, false, 0.0, box, (_ch.mi.material_override as ShaderMaterial))
+	var mark_shader: Shader = load("res://scripts/shaders/bullet_mark.gdshader")
+	_mk = _ring(quad, mark_shader.code, int(600 * maxf(fx, 0.5)), true, -0.2)
 	for m in [_fl, _pf]:
 		(m.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	copy_lighting()
@@ -583,9 +586,11 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, _cam_d: f
 	elif last_tracer:
 		var col: Color = TRACER_COLS[team] if team >= 0 and team < TRACER_COLS.size() else TRACER_HOT
 		var dark := darkness()
-		col.a *= lerpf(0.4, 1.0, dark)
+		# (by day a tracer is still plain to see, a hot orange-red dash going
+		# away; it's at dusk and after that it turns into a streak of light)
+		col.a *= lerpf(0.75, 1.0, dark)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
-		var lit := 0.011 * lerpf(0.65, 1.0, dark) * randf_range(0.85, 1.15)
+		var lit := 0.011 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
 		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
@@ -772,15 +777,25 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 	var sc := sqrt(cal)
 	var up := Vector3.UP
 	var ng := maxi(2, int(9.0 * q * sc))  # grains
+	if kind == Fx.HIT_STONE or kind == Fx.HIT_SAND or kind == Fx.HIT_WOOD:
+		# (a wall stands upright: its face looks back level the way the round came)
+		var fn := Vector3(back.x, 0.0, back.z)
+		mark(kind, p, fn if fn.length_squared() > 0.04 else Vector3.UP, cal, cam_d, delay)
 	match kind:
 		Fx.HIT_DIRT:
+			mark(kind, Vector3(p.x, gy, p.z), Vector3.UP, cal, cam_d, delay)
 			# (into the water it's a spout: Fx._shot)
 			# the crown of soil and dust thrown up out of the hole, a little back
 			# the way the round came, falling back as it spreads
 			var d := (up + back * 0.4).normalized()
 			for i in maxi(3, int(6.0 * q * sc + 0.5)):
 				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.1), Color(SOIL.r, SOIL.g, SOIL.b, 0.7), 7.0, 0.05, 1.2, 0.4, delay)
-			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.42, 0.65) * cal, randf_range(1.6, 2.4), Color(SOIL.r, SOIL.g, SOIL.b, 0.18), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
+			# the spike: a thin jet of earth straight up out of the hole, the
+			# first thing the eye catches of a round going in
+			for i in 2:
+				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sc, 0.03 * cal, randf_range(0.1, 0.16) * cal, randf_range(0.35, 0.55), Color(SOIL.r * 0.8, SOIL.g * 0.8, SOIL.b * 0.8, 0.8), 9.0, 0.0, 3.0, 0.2, delay)
+			# and the dust it leaves hanging, drifting off on the wind
+			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.12 * cal, randf_range(0.55, 0.85) * cal, randf_range(2.6, 4.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.24), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sc, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
@@ -792,7 +807,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			var d := (back + up * 0.2).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
 				puff(p + back * 0.05, (d + _jit(0.3)).normalized() * randf_range(3.0, 6.5) * sc, 0.03 * cal, randf_range(0.14, 0.24) * cal, randf_range(0.5, 0.9), Color(0.58, 0.57, 0.54, 0.58), 8.0, 0.05, 0.6, 0.4, delay)
-			puff(p + back * 0.15, back * 0.5 + _jit(0.2), 0.08 * cal, randf_range(0.38, 0.55) * cal, randf_range(1.4, 2.0), Color(0.57, 0.56, 0.54, 0.14), 2.0, 0.14, 0.0, 1.0, delay + 0.03)
+			puff(p + back * 0.15, back * 0.5 + _jit(0.2), 0.08 * cal, randf_range(0.5, 0.75) * cal, randf_range(2.2, 3.2), Color(0.57, 0.56, 0.54, 0.2), 2.0, 0.14, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.55)).normalized() * randf_range(3.5, 8.0) * sc, randf_range(0.35, 0.65), Color(0.42, 0.41, 0.39, 0.85), 0.012 * sc, 0.02, 1.8, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
@@ -807,7 +822,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			var d := (back * 0.8 + up * 0.6).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
 				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.0), Color(0.56, 0.49, 0.37, 0.6), 7.0, 0.05, 1.0, 0.4, delay)
-			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.42, 0.6) * cal, randf_range(1.5, 2.2), Color(0.55, 0.5, 0.4, 0.15), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
+			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.55, 0.8) * cal, randf_range(2.4, 3.4), Color(0.55, 0.5, 0.4, 0.22), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sc, randf_range(0.45, 0.75), Color(0.45, 0.38, 0.27, 0.85), 0.011 * sc, 0.02, 2.0, gy, delay)
 		Fx.HIT_WOOD:
@@ -845,6 +860,39 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			puff(p, back * randf_range(0.5, 1.0) + _jit(0.2), 0.02, randf_range(0.1, 0.14) * sc, randf_range(0.2, 0.3), Color(0.34, 0.04, 0.03, 0.5), 8.0, 0.0, 1.0, 0.2, delay)
 			for i in int(3.0 * q + 1.0):
 				grit(p, (-back + _jit(0.6)).normalized() * randf_range(2.0, 4.0), randf_range(0.25, 0.5), Color(0.26, 0.02, 0.015, 0.85), 0.01, 0.02, 1.0, gy, delay)
+
+
+## How long a round's mark stays on what it struck (s), and the colours of
+## the face round it: the earth it threw out, darker and damp; stone chipped
+## back to its pale insides; sand; splintered wood, bright under the weather.
+const MARK_LIFE := 120.0
+const MARK_COLS := {
+	Fx.HIT_DIRT: Color(0.11, 0.09, 0.065, 0.7),
+	Fx.HIT_STONE: Color(0.8, 0.78, 0.74, 0.75),
+	Fx.HIT_SAND: Color(0.38, 0.32, 0.22, 0.6),
+	Fx.HIT_WOOD: Color(0.78, 0.64, 0.44, 0.8),
+}
+
+
+## The mark a round leaves where it struck: laid flat on the face it hit
+## (`n`, out of it), a hand's breadth of chipped stone or thrown-out earth
+## round a dark hole, bigger the bigger the round. Only near the camera
+## (nobody sees a pock at 200 m).
+func mark(kind: int, p: Vector3, n: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
+	if cam_d > 140.0 or not MARK_COLS.has(kind):
+		return
+	var col: Color = MARK_COLS[kind]
+	if not Vfx.gl:
+		var a := col.a
+		col = col.srgb_to_linear()
+		col.a = a
+	var nn := n.normalized()
+	var t := nn.cross(Vector3.UP if absf(nn.y) < 0.9 else Vector3.RIGHT).normalized()
+	t = t.rotated(nn, randf() * TAU)
+	var b := nn.cross(t)
+	var size := (0.16 if kind == Fx.HIT_DIRT else 0.11) * sqrt(cal) * randf_range(0.8, 1.25)
+	var deep := 0.55 if kind == Fx.HIT_DIRT else 0.85
+	_mk.put(Transform3D(Basis(t * size, b * size, nn), p + nn * 0.012), col, Color(_t0() + delay, MARK_LIFE, randf(), deep))
 
 
 ## A ricochet: the round skips off in a new direction, glowing if it was a
@@ -1117,7 +1165,7 @@ void fragment() {
 	float core = exp(-x * x * 20.0);
 	float halo = exp(-x * x * 4.0);
 	float along = (1.0 - a) * (1.0 - a);
-	vec3 c = v_col.rgb * (halo * 0.16 + core) + vec3(1.0, 0.9, 0.8) * core * core * (1.0 - a) * 0.5;
+	vec3 c = v_col.rgb * (halo * 0.3 + core) + vec3(1.0, 0.9, 0.8) * core * core * (1.0 - a) * 0.6;
 	ALBEDO = c * v_col.a * v_k * mix(0.04, 1.0, along) * smoothstep(0.0, 0.03, 1.0 - a + 0.01);
 	ALPHA = 1.0;
 }
