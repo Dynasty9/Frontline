@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldier-personalities.md",
+  "summary": "Personality: each soldier gets a background and four inclinations (nerve, drive, heart, discipline) from the battle seed and his id; his temper is read off them and shapes suppression, pinning, rescues, smothering, breaching, surrender, squad morale and what he says, plus rare quiet-spell incidents.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Mostly speech and small shifts in decisions that a still can't show. The evidence is a FL_DEBUG_SAY transcript of an AI battle (who said what, with his temper and background), the behaviour counters (first_kill, quarry_shot, negligent_discharge) and paired headless stress runs showing no measurable cost.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

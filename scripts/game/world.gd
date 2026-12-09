@@ -106,6 +106,7 @@ var rng := RandomNumberGenerator.new()
 ## static outlived the battle, so the next one loaded in the same process
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
+var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
@@ -1251,8 +1252,14 @@ func fx_event(ev: Array) -> void:
 		_pend_fx.append(ev)
 
 
+static var _debug_say := OS.has_environment("FL_DEBUG_SAY")
+
+
 func say(e: Entity, text: String) -> void:
 	fx_event([Fx.SAY, e.eid, text])
+	if _debug_say and e is Soldier:
+		var s: Soldier = e
+		print("SAY t=%.1f %s [%s] %s" % [time, s.sname, Personality.describe(s.pers, s.team), text])
 
 
 # --- server tick ------------------------------------------------------------------
