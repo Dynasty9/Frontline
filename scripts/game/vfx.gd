@@ -978,20 +978,21 @@ const SMOKE_GRASS := 3
 ## rise / lift / lean scale how fast it leaves the fire, its buoyancy and how
 ## far the wind bends it; grow its puffs' size; life (s) how long a puff
 ## lasts; frames the stretch of the bake it plays; dens and peak its opacity;
+## soot how black and solid it is (SMOKE_SHADER's "soot": contrast and density);
 ## count its share of puffs. plume: the pall over it (SmokePlumes) as
 ## [shade, lit, thickness, height], shade its share of SmokeShadow's dark.
 const SMOKE_LOOKS: Array[Dictionary] = [
-	{"c0": Color(0.15, 0.13, 0.11), "c1": Color(0.4, 0.38, 0.36), "cool": Color(0.5, 0.5, 0.5), "peak": 0.88,
+	{"c0": Color(0.11, 0.1, 0.09), "c1": Color(0.34, 0.32, 0.3), "cool": Color(0.5, 0.5, 0.5), "peak": 0.92, "soot": 0.45,
 		"rise": 1.0, "lift": 1.0, "lean": 1.0, "grow": 1.0, "life": 8.5, "frames": Vector2(19.0, 56.0), "dens": 0.9, "count": 1.0,
 		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
-	{"c0": Color(0.028, 0.026, 0.025), "c1": Color(0.08, 0.078, 0.076), "cool": Color(0.32, 0.32, 0.33), "peak": 0.95,
-		"rise": 1.0, "lift": 2.4, "lean": 0.75, "grow": 1.0, "life": 6.0, "frames": Vector2(19.0, 49.0), "dens": 1.0, "count": 1.3,
-		"plume": [Color(0.07, 0.068, 0.066), Color(0.22, 0.215, 0.21), 1.35, 1.35], "shade": 1.4},
-	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.8,
+	{"c0": Color(0.06, 0.055, 0.05), "c1": Color(0.14, 0.135, 0.13), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
+		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.0, "life": 6.0, "frames": Vector2(19.0, 49.0), "dens": 1.0, "count": 1.3,
+		"plume": [Color(0.17, 0.16, 0.15), Color(0.45, 0.43, 0.41), 0.85, 1.35], "shade": 0.9},
+	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.8, "soot": 0.0,
 		"rise": 0.85, "lift": 0.8, "lean": 1.1, "grow": 1.15, "life": 9.5, "frames": Vector2(22.0, 58.0), "dens": 0.85, "count": 0.9,
 		"plume": [Color(0.5, 0.51, 0.53), Color(0.96, 0.96, 0.95), 0.9, 0.9], "shade": 0.75},
-	{"c0": Color(0.7, 0.66, 0.58), "c1": Color(0.85, 0.83, 0.8), "cool": Color(0.8, 0.8, 0.8), "peak": 0.42,
-		"rise": 0.45, "lift": 0.35, "lean": 1.7, "grow": 1.0, "life": 9.0, "frames": Vector2(DUST_F0, DUST_F1), "dens": 0.45, "count": 1.0,
+	{"c0": Color(0.8, 0.76, 0.62), "c1": Color(0.86, 0.85, 0.82), "cool": Color(0.8, 0.8, 0.8), "peak": 0.3, "soot": 0.0,
+		"rise": 0.45, "lift": 0.3, "lean": 1.9, "grow": 1.0, "life": 9.0, "frames": Vector2(DUST_F0 + 6.0, DUST_F1 + 6.0), "dens": 0.45, "count": 1.0,
 		"plume": [Color(0.48, 0.45, 0.4), Color(0.92, 0.88, 0.8), 0.5, 0.6], "shade": 0.45},
 ]
 const WIND := Fires.WIND
@@ -1222,6 +1223,7 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	# (and as the fire dies it pales: set_burning)
 	var cool: Color = look.cool
 	Mats.set_inst(smk, &"smoulder_col", Vector4(cool.r, cool.g, cool.b, 0.0))
+	Mats.set_inst(smk, &"soot", float(look.soot))
 	h.set_meta(&"smoke_kind", smoke_kind)
 	h.add_child(part(smk))
 	var l := OmniLight3D.new()
@@ -1521,8 +1523,8 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	pm_set(sm, &"emission_ring_height", 0.2)
 	pm_set(sm, &"emission_ring_radius", r * 0.4)
 	pm_set(sm, &"emission_ring_inner_radius", r * 0.3)
-	pm_set(sm, &"scale_min", 1.8 * DUST_GROW)
-	pm_set(sm, &"scale_max", 3.2 * DUST_GROW)
+	pm_set(sm, &"scale_min", 2.4 * DUST_GROW)
+	pm_set(sm, &"scale_max", 4.0 * DUST_GROW)
 	# (small where it leaves the grass, opening out into a broad drifting
 	# haze as the wind lays it over: the puffs overlap into one veil)
 	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))

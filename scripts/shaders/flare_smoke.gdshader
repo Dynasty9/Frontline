@@ -24,6 +24,11 @@ instance uniform float grille_heat = 0.0;
 // (a fire's smoke, Vfx.SMOKE_LOOKS) the colour it pales to as its fire dies
 // down and it only smoulders (rgb), and how far it has (a)
 instance uniform vec4 smoulder_col = vec4(0.0);
+// (a fire's smoke, Vfx.SMOKE_LOOKS) how sooty it is: 0 pale smoke and steam,
+// 1 the black smoke off burning fuel and tyres. Soot absorbs: its shaded side
+// goes near black and only the sunlit crests of its billows show grey, and it
+// is opaque, its billows edged crisply rather than thinning off softly.
+instance uniform float soot = 0.0;
 // which stretch of the baked simulation a puff plays over its life: the fuel
 // bake's dense billows by default; the dust bake's from a full cloud to the
 // wisps it thins into
@@ -116,8 +121,12 @@ void fragment() {
 	float lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), light_local)), light_local * light_local) / max(p.a, 0.003);
 	float sky = (dot(p.rgb, sky_positive) + dot(n.rgb, sky_negative)) / max(p.a, 0.003);
 	vec3 tint = mix(COLOR.rgb, smoulder_col.rgb, smoulder_col.a);
-	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6));
-	color += tint * local_light * v_local;
+	float sooty = soot * (1.0 - smoulder_col.a);
+	lit = mix(lit, pow(max(lit, 0.0), 2.2) * 2.2, sooty);
+	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6) * (1.0 - 0.55 * sooty));
+	// (the flames' glow on soot is light scattered back off its underside:
+	// black smoke still shows orange where it leaves the fire)
+	color += mix(tint, vec3(0.3), sooty * 0.7) * local_light * v_local;
 	if (v_air.r + v_air.g + v_air.b > 1e-3) {
 		// a flash, a fire or a tracer close by (AirLights), through the same
 		// baked lobes as the sun's light
@@ -136,5 +145,6 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	float fade = smoothstep(0.0, soft_depth, -scene.z / scene.w + VERTEX.z);
 	ALBEDO = color;
-	ALPHA = p.a * COLOR.a * fade * smoke_density;
+	float dense = mix(p.a, 1.0 - pow(1.0 - p.a, 3.0), sooty);
+	ALPHA = dense * COLOR.a * fade * smoke_density;
 }
