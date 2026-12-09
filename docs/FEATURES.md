@@ -164,7 +164,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
   forwarded or over a LAN/VPN (Tailscale, ZeroTier, Hamachi).
 - **Accounts** are optional (Supabase, through the matchmaker). Signed in, your callsign is yours: no other account can register it, and
   battles you host are listed under it with a tick. The account card top right of the main menu signs you in or
-  makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg`.
+  makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg` (sealed with this computer's id; only the player's own game reads or writes it, never the solo battle's simulation process or a copy handing a link on, since a refresh token works once).
   - **The account page** opens from the insignia or the name on the account card: the rank, the way to the next and
     the career at a glance, the service record and Sign out, the callsign as a setting, and the insignia collection
     (pointing at one names it and says how it's unlocked). **Renaming** is deliberate: signed in, the menu's
