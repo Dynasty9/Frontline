@@ -967,21 +967,21 @@ const SMOKE_GRASS := 3
 ## as the fire dies down and it smoulders (SMOKE_SHADER's "smoulder");
 ## rise / lift / lean scale how fast it leaves the fire, its buoyancy and how
 ## far the wind bends it; grow its puffs' size; life (s) how long a puff
-## lasts; frames the stretch of the fuel bake it plays; dens its opacity;
+## lasts; frames the stretch of the bake it plays; dens and peak its opacity;
 ## count its share of puffs. plume: the pall over it (SmokePlumes) as
 ## [shade, lit, thickness, height], shade its share of SmokeShadow's dark.
 const SMOKE_LOOKS: Array[Dictionary] = [
-	{"c0": Color(0.15, 0.13, 0.11), "c1": Color(0.4, 0.38, 0.36), "cool": Color(0.5, 0.5, 0.5),
+	{"c0": Color(0.15, 0.13, 0.11), "c1": Color(0.4, 0.38, 0.36), "cool": Color(0.5, 0.5, 0.5), "peak": 0.88,
 		"rise": 1.0, "lift": 1.0, "lean": 1.0, "grow": 1.0, "life": 8.5, "frames": Vector2(19.0, 56.0), "dens": 0.9, "count": 1.0,
 		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
-	{"c0": Color(0.085, 0.08, 0.075), "c1": Color(0.24, 0.235, 0.23), "cool": Color(0.42, 0.42, 0.43),
-		"rise": 1.0, "lift": 2.4, "lean": 0.75, "grow": 1.0, "life": 4.6, "frames": Vector2(19.0, 49.0), "dens": 1.0, "count": 1.0,
-		"plume": [Color(0.12, 0.115, 0.11), Color(0.36, 0.35, 0.34), 1.35, 1.35], "shade": 1.4},
-	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65),
+	{"c0": Color(0.028, 0.026, 0.025), "c1": Color(0.08, 0.078, 0.076), "cool": Color(0.32, 0.32, 0.33), "peak": 0.95,
+		"rise": 1.0, "lift": 2.4, "lean": 0.75, "grow": 1.0, "life": 6.0, "frames": Vector2(19.0, 49.0), "dens": 1.0, "count": 1.3,
+		"plume": [Color(0.07, 0.068, 0.066), Color(0.22, 0.215, 0.21), 1.35, 1.35], "shade": 1.4},
+	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.8,
 		"rise": 0.85, "lift": 0.8, "lean": 1.1, "grow": 1.15, "life": 9.5, "frames": Vector2(22.0, 58.0), "dens": 0.85, "count": 0.9,
 		"plume": [Color(0.5, 0.51, 0.53), Color(0.96, 0.96, 0.95), 0.9, 0.9], "shade": 0.75},
-	{"c0": Color(0.42, 0.39, 0.34), "c1": Color(0.62, 0.6, 0.56), "cool": Color(0.6, 0.6, 0.6),
-		"rise": 0.45, "lift": 0.35, "lean": 1.7, "grow": 1.0, "life": 9.0, "frames": Vector2(30.0, 62.0), "dens": 0.55, "count": 0.75,
+	{"c0": Color(0.7, 0.66, 0.58), "c1": Color(0.85, 0.83, 0.8), "cool": Color(0.8, 0.8, 0.8), "peak": 0.42,
+		"rise": 0.45, "lift": 0.35, "lean": 1.7, "grow": 1.0, "life": 9.0, "frames": Vector2(DUST_F0, DUST_F1), "dens": 0.45, "count": 1.0,
 		"plume": [Color(0.48, 0.45, 0.4), Color(0.92, 0.88, 0.8), 0.5, 0.6], "shade": 0.45},
 ]
 const WIND := Fires.WIND
@@ -1178,7 +1178,7 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	pm.turbulence_influence_max = 0.06
 	pm.scale_curve = _curve([Vector2(0, 0.65 if fuel else 0.35), Vector2(0.3, 0.9), Vector2(1, 1.9)])
 	var cm := c0.lerp(c1, 0.6)
-	pm.color_ramp = _ramp([0.0, 0.025 if engine_grille else 0.08, 0.55, 1.0], [Color(c0, 0.0), Color(c0, 0.88), Color(cm, 0.5), Color(c1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.025 if engine_grille else 0.08, 0.55, 1.0], [Color(c0, 0.0), Color(c0, float(look.peak)), Color(cm, float(look.peak) * 0.57), Color(c1, 0.0)])
 	pm.color_initial_ramp = _ramp([0.0, 1.0], [Color(0.85, 0.85, 0.85), Color(1.12, 1.1, 1.08)])
 	# (burning fuel and rubber put up a far thicker column than wood)
 	if not fuel:
@@ -1186,7 +1186,11 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 		pm.scale_min *= FUEL_GROW
 		pm.scale_max *= FUEL_GROW
 	var puffs := int(clampi(int(26 + area * 2.6), 26, 64) * (1.4 if fuel else 1.0) * float(look.count) / slow)
-	var smk := _sys(puffs, float(look.life), pm, flare_smoke_mat)
+	# (a grass fire's thin smoke plays the dust bake: a smooth haze thinning
+	# into wisps, where the fuel bake's dense billows came out as balls of
+	# cotton wool strung along the front)
+	var grass := smoke_kind == SMOKE_GRASS
+	var smk := _sys(puffs, float(look.life), pm, dust_smoke_mat if grass else flare_smoke_mat)
 	smk.one_shot = false
 	smk.explosiveness = 0.0
 	smk.randomness = 0.12 if fuel else 0.5
@@ -1507,11 +1511,11 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	pm_set(sm, &"emission_ring_height", 0.2)
 	pm_set(sm, &"emission_ring_radius", r * 0.4)
 	pm_set(sm, &"emission_ring_inner_radius", r * 0.3)
-	pm_set(sm, &"scale_min", 1.6 * FUEL_GROW)
-	pm_set(sm, &"scale_max", 2.8 * FUEL_GROW)
+	pm_set(sm, &"scale_min", 1.8 * DUST_GROW)
+	pm_set(sm, &"scale_max", 3.2 * DUST_GROW)
 	# (small where it leaves the grass, opening out into a broad drifting
-	# haze as the wind lays it over)
-	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 2.8)]))
+	# haze as the wind lays it over: the puffs overlap into one veil)
+	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
 	# (thin over open grass; brush and scrub, with more to burn and more of
 	# it green, put up more, and browner)
 	Mats.set_inst(sm, &"smoke_density", float(SMOKE_LOOKS[SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
