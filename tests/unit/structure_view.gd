@@ -171,3 +171,46 @@ func check_camera_residency() -> void:
 	view.free()
 	world.free()
 	viewport.free()
+
+
+## The loading screen waits for the scenery near the camera, not for what
+## stands farther off in view; that is built once the battle is under way,
+## and fades in rather than appearing between one frame and the next, its
+## block merged only once it has.
+func test_loading_waits_for_near_scenery_and_later_pieces_fade_in() -> void:
+	var world := World.new()
+	var view := StructureView.new()
+	view.world = world
+	view.focus_at(Vector3.ZERO)
+	var off := ViewStub.new()
+	off.eid = 1
+	off.position = Vector3(StructureView.LOAD_NEAR + 100.0, 0, 0)
+	off.view_active = false
+	view.add(off)
+	check(view.resident.has(1) and view.pending.has(1), "the far piece is in view, waiting to be built")
+	check(not view.warming(), "a piece beyond LOAD_NEAR doesn't hold the loading screen up")
+	var near := ViewStub.new()
+	near.eid = 2
+	near.position = Vector3(StructureView.LOAD_NEAR - 50.0, 0, 0)
+	near.view_active = false
+	view.add(near)
+	check(view.warming(), "a piece within LOAD_NEAR does")
+	view.remove(near)
+	near.free()
+	world.loaded = true
+	view._take(1)  # (as the battle's own pass takes it, to build)
+	off.model = Node3D.new()
+	off.add_child(off.model)
+	var part := MeshInstance3D.new()
+	off.model.add_child(part)
+	view._fade_in(off)
+	var cell := view._draw_cell(off)
+	check(is_equal_approx(part.transparency, 1.0), "a piece built in the battle starts unseen")
+	check(view._pending_cells.has(cell), "and its block waits for it to fade in")
+	view._fading[1][1] = Time.get_ticks_msec() - int(StructureView.FADE_MS) - 1
+	view._fade_step()
+	check(is_equal_approx(part.transparency, 0.0) and view._fading.is_empty() and not view._pending_cells.has(cell), "faded in, it is drawn whole and its block may merge")
+	view.remove(off)
+	off.free()
+	view.free()
+	world.free()

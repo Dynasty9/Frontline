@@ -281,13 +281,82 @@ func _take(id: int) -> Structure:
 		_pending_cells.erase(cell)
 	return st
 
+## The loading screen waits for the scenery within this much of the camera's
+## focus, built and merged into its blocks; what stands farther off in view
+## is built over the battle's first seconds, nearest first, as scenery that
+## comes into view always is. Some two pieces in five of a town in view stood
+## farther than this, and building them all held the loading screen up for
+## seconds over buildings a few pixels high.
+const LOAD_NEAR := 200.0
+
+
 func warming() -> bool:
-	if center == Vector2i(-999, -999) or not pending.is_empty() or not _prime.is_empty():
+	if center == Vector2i(-999, -999) or not _prime.is_empty():
 		return true
+	var focus := _load_focus()
+	for st: Structure in pending.values():
+		if is_instance_valid(st) and Vector2(st.position.x - focus.x, st.position.z - focus.y).length() < LOAD_NEAR:
+			return true
 	for cell: Variant in _draw_waiting:
-		if cell is Vector2i:
-			return true  # (a later block's stragglers may wait for company for good)
+		# (a later block's stragglers may wait for company for good)
+		if cell is Vector2i and ((Vector2(cell) + Vector2(0.5, 0.5)) * CELL - focus).length() < LOAD_NEAR + CELL * 0.71:
+			return true
 	return false
+
+
+## Scenery built once the battle is under way (what stood beyond LOAD_NEAR,
+## or comes into view as the camera moves) fades in over FADE_MS rather than
+## appearing between one frame and the next. Its block waits to be merged
+## till it has (it counts as still to be built: _pending_cells), so the
+## merged block never stands in for a piece half faded in.
+const FADE_MS := 600.0
+## FL_NO_FADE=1: pieces appear at once, as they used to (to compare).
+static var _fade_on := not OS.has_environment("FL_NO_FADE")
+var _fading := {}  # eid -> [structure, when it began (msec), its draw cell, [part, its own transparency]...]
+
+
+func _fade_in(st: Structure) -> void:
+	if not world.loaded or not _fade_on or st.model == null or _fading.has(st.eid):
+		return
+	var parts: Array = []  # [part, the transparency it has of its own]
+	var stack: Array[Node] = [st.model]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		var gi := node as GeometryInstance3D
+		if gi != null and gi.transparency < 1.0:
+			parts.append([gi, gi.transparency])
+			gi.transparency = 1.0
+	var cell := _draw_cell(st)
+	_pending_cells[cell] = int(_pending_cells.get(cell, 0)) + 1
+	_fading[st.eid] = [st, Time.get_ticks_msec(), cell, parts]
+
+
+func _fade_step() -> void:
+	var now := Time.get_ticks_msec()
+	for id: int in _fading.keys():
+		var entry: Array = _fading[id]
+		var f := clampf((now - int(entry[1])) / FADE_MS, 0.0, 1.0)
+		var done := f >= 1.0 or not is_instance_valid(entry[0]) or (entry[0] as Structure).gone or (entry[0] as Structure).model == null
+		var shown := 1.0 if done else f * f * (3.0 - 2.0 * f)
+		for part: Array in entry[3]:
+			# (a part the piece has since dropped is gone: test it before typing it)
+			if is_instance_valid(part[0]):
+				(part[0] as GeometryInstance3D).transparency = lerpf(1.0, float(part[1]), shown)
+		if done:
+			_fading.erase(id)
+			var cell: Vector2i = entry[2]
+			var waiting := int(_pending_cells.get(cell, 0)) - 1
+			if waiting > 0:
+				_pending_cells[cell] = waiting
+			else:
+				_pending_cells.erase(cell)
+
+
+## Where the camera looks as the battle loads (on the ground, x and z).
+func _load_focus() -> Vector2:
+	var at: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
+	return Vector2(at.x, at.z)
 
 
 ## (loading) The pieces still waiting, nearest the camera first: since the
@@ -540,7 +609,10 @@ func _process(_dt: float) -> void:
 						_vis_dirty = true  # the rest next frame (pending is nearest first)
 						break
 					_take(st.eid)
+					var fresh := st.model == null
 					st.set_view_active(true)
+					if fresh:
+						_fade_in(st)
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
 		_prime_next()
@@ -556,6 +628,8 @@ func _process(_dt: float) -> void:
 		if is_instance_valid(st) and not st.gone and resident.has(id):
 			var needs_model := st.model == null
 			st.set_view_active(true)
+			if needs_model:
+				_fade_in(st)
 			_queue_draw_batch(st)
 			if needs_model:
 				count += 1
@@ -573,6 +647,8 @@ func _process(_dt: float) -> void:
 	if not _draw_broken.is_empty() and Time.get_ticks_msec() >= _settle_next_ms:
 		_settle_next_ms = Time.get_ticks_msec() + 1000
 		_requeue_settled()
+	if not _fading.is_empty():
+		_fade_step()
 	var merging := Time.get_ticks_usec()
 	if World.load_prof:
 		World.lacc("scenery view: requesting+building", started)
