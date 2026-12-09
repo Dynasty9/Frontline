@@ -210,7 +210,8 @@ func _tab_rows(key: String) -> Array:
 				["option", "minimap_size", "Minimap size", Settings.LABELS.minimap_size, ""],
 				["check", "minimap_rotate", "Turn with the camera", null, "The minimap turns so that the way the camera faces is always up. Off: north is always up."],
 				["head", "", "Online"],
-				["check", "error_reports", "Send error reports", null, "When something goes wrong in the game, or it crashes, tell the developers what failed and where: the game's version, your system and graphics card. Never your name, account, files or address."],
+				["check", "error_reports", "Send error reports", null, "When something goes wrong in the game, or it crashes, tell the developers what failed and where: the game's version, your system and graphics card, and how smoothly the game ran in the minutes before. Never your name, account, files or address."],
+				["check", "perf_reports", "Send performance reports", null, "After each battle, tell the developers how smoothly it ran: frame times, stutters and what caused them, your graphics settings, screen size, processor and graphics card. Never your name, account, files or address."],
 			]
 		"audio":
 			return [

@@ -962,6 +962,15 @@ const battle = (over = {}) => ({
 }
 
 // --- error reports
+const perf = (over = {}) => ({
+	summary: { seconds: 300, frames: 15000, fps: 50, ms_p50: 19, ms_p95: 31, ms_p99: 60, ms_max: 140, hitches: 3, hitches_100: 1, hitches_250: 0, ...over },
+	settings: { quality: 'High', resolution: '2560x1440', thread_model: 'separate', units: 480, map_m: 2048 },
+	columns: ['t', 'ms', 'p95', 'sim', 'gpu'],
+	rows: Array.from({ length: 700 }, (_, i) => [i, 19, 31, 6, 16, 999]),
+	hitches: [{ t: 120.5, ms: 140, cause: 'view scripts 90 ms, most of it soldiers', sim: 4, view: 90 }],
+	errors: [{ text: 'Invalid mesh', where: 'mesh_add_surface (mesh_storage.cpp:300)', count: 2 }],
+});
+
 const nodeMissing = (n) => ({
 	kind: 'error',
 	message: `Node not found: "Squad${n}" (relative to "/root/Main").`,
@@ -1007,8 +1016,57 @@ const nodeMissing = (n) => ({
 		assert.equal((await s.call('POST', '/errors', { ...meta })).status, 400);
 		assert.equal((await s.call('POST', '/errors', { ...meta, reports: [{ kind: 'gossip', message: 'x' }] })).status, 400);
 		assert.equal((await s.call('POST', '/errors', { ...meta, reports: [{ kind: 'error' }] })).status, 400);
-		const big = { ...meta, reports: [{ kind: 'error', message: 'x'.repeat(60 * 1024) }] };
+		const big = { ...meta, reports: [{ kind: 'error', message: 'x'.repeat(200 * 1024) }] };
 		assert.equal((await s.call('POST', '/errors', big)).status, 413);
+	});
+
+	const dev = { Authorization: 'Bearer tally-token' };
+
+	test('a crash is kept whole, with the frame times before it', async () => {
+		const crash = {
+			kind: 'crash',
+			message: 'Program crashed with signal 11',
+			where: '_die (res://scripts/game/skinned_ragdoll.gd:227)',
+			backtrace: ['_die (res://scripts/game/skinned_ragdoll.gd:227)'],
+			log: ['ERROR: x'],
+			perf: perf(),
+		};
+		assert.equal((await s.call('POST', '/errors', { ...meta, reports: [crash, nodeMissing(1)] })).status, 200);
+		const list = await s.call('GET', '/reports?kind=crash', undefined, dev);
+		assert.equal(list.status, 200);
+		assert.equal(list.data.store, 'memory');
+		const [head] = list.data.reports;
+		assert.equal(head.kind, 'crash');
+		assert.equal(head.title, 'Program crashed with signal 11');
+		assert.equal(head.gpu, 'Radeon RX 7800');
+		assert.equal(head.where, '_die (res://scripts/game/skinned_ragdoll.gd:227)');
+		assert.equal(head.summary.ms_p95, 31);
+		assert.equal(head.body, undefined); // (a list carries no trails)
+		const one = await s.call('GET', `/reports/${head.id}`, undefined, dev);
+		assert.equal(one.data.report.body.perf.rows.length, 600); // the last ten minutes, no more
+		assert.deepEqual(one.data.report.body.perf.rows.at(-1), [699, 19, 31, 6, 16]); // only the columns named
+		assert.equal(one.data.report.body.perf.hitches[0].cause, 'view scripts 90 ms, most of it soldiers');
+	});
+
+	test('a battle that ran badly is marked so', async () => {
+		const ok = await s.call('POST', '/perf', { ...meta, reason: 'battle', perf: perf() });
+		assert.equal(ok.status, 200);
+		await s.call('POST', '/perf', { ...meta, reason: 'battle', perf: perf({ hitches_250: 2 }) });
+		const { reports } = (await s.call('GET', '/reports?kind=perf', undefined, dev)).data;
+		assert.deepEqual(
+			reports.slice(0, 2).map((r) => r.bad),
+			[true, false],
+		);
+		assert.equal((await s.call('POST', '/perf', { ...meta, perf: { summary: {} } })).status, 400);
+		assert.equal((await s.call('POST', '/perf', { ...meta })).status, 400);
+	});
+
+	test('only whoever holds the token reads the reports', async () => {
+		assert.equal((await s.call('GET', '/reports')).status, 401);
+		assert.equal((await s.call('GET', '/reports/00000000-0000-0000-0000-000000000000', undefined, { Authorization: 'Bearer nope' })).status, 401);
+		assert.equal((await open.call('GET', '/reports', undefined, dev)).status, 404);
+		assert.equal((await s.call('GET', '/reports/00000000-0000-0000-0000-000000000000', undefined, dev)).status, 404);
+		assert.equal((await s.call('GET', '/reports?kind=gossip', undefined, dev)).status, 400);
 	});
 
 	test('a new error is logged in full once, then as it grows', () => {

@@ -21,6 +21,14 @@ extends Node
 ## account or callsign. Players can switch it off (Settings > Interface > Send
 ## error reports).
 ##
+## A crash also comes with what the game was doing before it: the frame times,
+## game logic and GPU of its last minutes (RunRecord, scripts/ui/run_record.gd,
+## keeps them on disk as it goes) and the last lines it logged. That works even
+## when the engine's own log of the crash is gone (another copy of the game
+## started since, say). After each battle the game sends its performance
+## summary too, unless the player has switched that off (Settings > Interface
+## > Send performance reports).
+##
 ## Only exported release builds report. Command line: --report-errors makes
 ## any build report (test it against a local matchmaker with --matchmaker=URL);
 ## --test-error=SECONDS causes an engine error and a push_error that long
@@ -34,6 +42,9 @@ const MAX_SENDS := 20  # requests in one launch
 const MARK_PATH := "user://error_reports.cfg"
 ## How much of the end of a crashed run's log is read.
 const CRASH_TAIL := 256 * 1024
+## RunRecord's files (one per running copy of the game).
+const RUNS_DIR := "user://reports"
+const LOG_TAIL := 40
 
 var active := false
 var _catcher: Catcher
@@ -42,6 +53,7 @@ var _next_send := 0.0  # uptime (s) before which nothing is sent
 var _sending := false
 var _sends := 0
 var _crash_checked := false
+var _crash := {}  # the last run's crash, waiting to go: {report, version}
 var _ctx_t := 0.0
 var _test_error_at := -1.0
 var _test_crash_at := -1.0
@@ -62,6 +74,18 @@ class Catcher extends Logger:
 	var entries: Array = []
 	var _by_sig := {}
 	var _context := "menu"
+	## the latest lines logged, oldest first (a crash's own log may not survive)
+	var tail := PackedStringArray()
+
+	func _log_message(message: String, error: bool) -> void:
+		var line := message.strip_edges(false, true)
+		if line == "":
+			return
+		mutex.lock()
+		tail.append(("! " if error else "") + line.left(300))
+		if tail.size() > LOG_TAIL:
+			tail.remove_at(0)
+		mutex.unlock()
 
 	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
 		# (nothing in here may print or push an error: it would come straight back)
@@ -75,6 +99,9 @@ class Catcher extends Logger:
 		var where := "%s (%s:%d)" % [function, file, line]
 		var sig := "%d %s %s" % [error_type, where, frames[0] if not frames.is_empty() else ""]
 		mutex.lock()
+		tail.append(("ERROR: %s at %s" % [rationale if rationale != "" else code, where]).left(300))
+		if tail.size() > LOG_TAIL:
+			tail.remove_at(0)
 		var i: int = _by_sig.get(sig, -1)
 		if i >= 0:
 			entries[i].count += 1
@@ -194,34 +221,43 @@ func _process(dt: float) -> void:
 	var on: bool = Settings.get_v("error_reports")
 	if not _crash_checked:
 		_crash_checked = true
-		var crash := _last_crash()
-		if not crash.is_empty():
-			if on:
-				_send([[-1, 1, crash]])
-				return
-			_mark_crash(crash)  # (switched off: never sent, then or later)
+		_crash = _check_last_run()
+		if not _crash.is_empty() and not on:
+			_mark_crash(_crash.report)  # (switched off: never sent, then or later)
+			_crash = {}
+	if not _crash.is_empty():
+		_send([[-1, 1, _crash.report]], String(_crash.version))
+		return
 	var items := _catcher.take()
 	if items.is_empty() or not on:
 		return  # (switched off: what was caught is forgotten)
 	_send(items)
 
 
-func _send(items: Array) -> void:
+## What every report says about the machine and this launch.
+func _meta(version := "") -> Dictionary:
+	return {
+		"game_version": version if version != "" else Updater.version,
+		"os": "%s %s" % [OS.get_name(), OS.get_version()],
+		"gpu": RenderingServer.get_video_adapter_name(),
+		"driver": " ".join(PackedStringArray([RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method()])).strip_edges().replace("  ", " "),
+		"session": _session,
+	}
+
+
+func _send(items: Array, version := "") -> void:
 	_sending = true
 	_sends += 1
 	var reports := []
 	for it in items:
 		var rep := _clean(it[2])
 		rep.erase("log_file")
+		rep.erase("run_file")
+		if rep.has("perf"):
+			rep.perf = _clean_perf(rep.perf)
 		reports.append(rep)
-	var body := {
-		"game_version": Updater.version,
-		"os": "%s %s" % [OS.get_name(), OS.get_version()],
-		"gpu": RenderingServer.get_video_adapter_name(),
-		"driver": " ".join(PackedStringArray([RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method()])).strip_edges().replace("  ", " "),
-		"session": _session,
-		"reports": reports,
-	}
+	var body := _meta(version)
+	body.reports = reports
 	var r: Dictionary = await Online.api(HTTPClient.METHOD_POST, "/errors", body, PackedStringArray(), 15.0)
 	_sending = false
 	var up := Time.get_ticks_msec() / 1000.0
@@ -232,12 +268,11 @@ func _send(items: Array) -> void:
 		for it in items:
 			if int(it[0]) < 0:
 				_mark_crash(it[2])
+				_crash = {}
 	else:
 		# unreachable, or too many at once: try again later
 		var live: Array = items.filter(func(it): return int(it[0]) >= 0)
-		_catcher.give_back(live)
-		if live.size() < items.size():
-			_crash_checked = false  # (and the crash with them)
+		_catcher.give_back(live)  # (and the crash, if it was one, stays in _crash)
 		_next_send = up + RETRY_S
 
 
@@ -343,7 +378,95 @@ func _last_crash() -> Dictionary:
 
 ## That crash's log has been dealt with: never send it again.
 func _mark_crash(crash: Dictionary) -> void:
-	var mark := ConfigFile.new()
-	mark.load(MARK_PATH)
-	mark.set_value("crash", "reported", String(crash.get("log_file", "")))
-	mark.save(MARK_PATH)
+	if crash.has("log_file"):
+		var mark := ConfigFile.new()
+		mark.load(MARK_PATH)
+		mark.set_value("crash", "reported", String(crash.get("log_file", "")))
+		mark.save(MARK_PATH)
+	if crash.has("run_file"):
+		DirAccess.remove_absolute(String(crash.run_file))
+
+
+## How the last run ended, from RunRecord's file and the engine's log:
+## {report, version} for a crash ({} if it closed properly). A run that closed
+## properly in the middle of a battle sends that battle's summary instead.
+func _check_last_run() -> Dictionary:
+	var crash := _last_crash()
+	var run := {}
+	var run_file := ""
+	for f in DirAccess.get_files_at(RUNS_DIR):
+		if not (f.begins_with("run-") and f.ends_with(".json")):
+			continue
+		var path := RUNS_DIR.path_join(f)
+		var rec: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var pid := int((rec as Dictionary).get("pid", 0)) if rec is Dictionary else 0
+		# this copy's, or another copy's that's still running (a running copy
+		# rewrites its file at least every half minute; asking the system about
+		# a process this one didn't start is an error on Linux and macOS)
+		var saved := int((rec as Dictionary).get("saved", 0)) if rec is Dictionary else 0
+		if pid == OS.get_process_id() or (rec is Dictionary and not bool(rec.get("clean", false)) and Time.get_unix_time_from_system() - saved < 45.0):
+			continue
+		if not (rec is Dictionary) or bool(rec.get("clean", false)):
+			var perf: Variant = rec.get("perf") if rec is Dictionary else null
+			if perf is Dictionary and float(((perf as Dictionary).get("summary", {}) as Dictionary).get("seconds", 0.0)) >= 60.0:
+				send_perf(perf, "quit", String(rec.get("version", "")))
+			DirAccess.remove_absolute(path)
+			continue
+		if run.is_empty() or int(rec.get("saved", 0)) > int(run.get("saved", 0)):
+			if run_file != "":
+				DirAccess.remove_absolute(run_file)  # (an older one: only the latest is told)
+			run = rec
+			run_file = path
+		else:
+			DirAccess.remove_absolute(path)
+	if run.is_empty():
+		return {} if crash.is_empty() else {"report": crash, "version": ""}
+	if crash.is_empty():
+		# the game stopped without a word in its log: killed, the power went, or
+		# the engine's log of it went with another copy of the game started since
+		crash = {"kind": "crash", "message": "The game stopped without closing (no crash log)", "where": "", "backtrace": [], "count": 1}
+		crash.log = run.get("log", [])
+	elif (crash.log as PackedStringArray).size() < 8:
+		crash.log = run.get("log", [])
+	crash.context = String(run.get("context", ""))
+	crash.run_file = run_file
+	var perf: Variant = run.get("perf")
+	if perf is Dictionary and not (perf as Dictionary).is_empty():
+		crash.perf = perf
+	return {"report": crash, "version": String(run.get("version", ""))}
+
+
+## The latest lines the game logged (for RunRecord to keep on disk), with this
+## machine's particulars taken out.
+func log_tail() -> PackedStringArray:
+	if not _catcher:
+		return PackedStringArray()
+	_catcher.mutex.lock()
+	var lines := _catcher.tail.duplicate()
+	_catcher.mutex.unlock()
+	for i in lines.size():
+		lines[i] = _scrub(lines[i])
+	return lines
+
+
+## A battle's performance (RunRecord.report()), sent on its own, if the
+## player lets it. Nothing waits on it and nothing tries it again.
+func send_perf(perf: Dictionary, reason: String, version := "") -> void:
+	if not active or not Settings.get_v("perf_reports") or _sends >= MAX_SENDS:
+		return
+	_sends += 1
+	var body := _meta(version)
+	body.reason = reason
+	body.perf = _clean_perf(perf)
+	Online.api(HTTPClient.METHOD_POST, "/perf", body, PackedStringArray(), 15.0)
+
+
+## A perf record with the errors' paths and addresses taken out.
+func _clean_perf(perf: Dictionary) -> Dictionary:
+	var out := perf.duplicate()
+	var errors := []
+	for e: Variant in out.get("errors", []):
+		if e is Dictionary:
+			errors.append(_clean(e))
+	out.errors = errors
+	return out

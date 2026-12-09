@@ -399,6 +399,12 @@ func _ready() -> void:
 	probe.name = "PerfProbe"
 	probe.main = self
 	add_child(probe)
+	# the last minutes of that, kept on disk for a crash report (and sent after a battle)
+	var record: Node = preload("res://scripts/ui/run_record.gd").new()
+	record.name = "RunRecord"
+	record.probe = probe
+	record.main = self
+	add_child(record)
 	var tuner := GraphicsTuner.new()
 	tuner.name = "GraphicsTuner"
 	tuner.probe = probe
