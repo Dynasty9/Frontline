@@ -87,6 +87,11 @@ PRs conflict there. See `tools/showcase/entries/README.md` for the format. The p
 unreviewed entries. Existing release content is regenerated only when requested;
 ordinary game changes add an unreleased entry, without rewriting release metadata.
 
+Put the lead evidence in the pull request description as well, at the top, every
+time the entry gains or changes media: the poster or still as a markdown image
+linked to the clip, from commit-pinned `blob/<sha>/...?raw=true` URLs (HTML tags
+get escaped). Then open the PR page and check the image renders.
+
 Before publishing, view representative beginning/action/result frames and the
 encoded output, verify duration, audio policy and decode, run changelog validation
 and presentation audit, and exercise the website's disclosure/media controls.
