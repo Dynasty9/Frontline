@@ -59,12 +59,16 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 	s1.root.free()
 	s2.root.free()
 
-	# 3. Built a piece at a time, a frame apart, it's the model built at once.
+	# 3. Built a piece at a time, a frame apart, it's the model built at once
+	# (its parts listed in slices too: VehicleModels.Sliced), a side's battle
+	# wreck included.
 	var worst := 0
 	var pieces := 0
-	for spec: Array in [["hatchback", 11, false], ["mb4wd", 12, false], ["tank", 13, true]]:
+	for spec: Array in [["hatchback", 11, false], ["mb4wd", 12, false], ["tank", 13, true], ["tank", 14, false, 0, true], ["btr", 15, false, 1, true]]:
+		var team: int = spec[3] if spec.size() > 3 else -1
+		var is_wreck: bool = spec[4] if spec.size() > 4 else false
 		Mats._baked.clear()  # (each distant mesh made afresh: on the worker, then at once)
-		var b := VehicleModels.start(spec[0], -1, spec[1], spec[2])
+		var b := VehicleModels.start(spec[0], team, spec[1], spec[2], is_wreck)
 		var frames := 0
 		while true:
 			var t := Time.get_ticks_usec()
@@ -78,7 +82,7 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 				return fail("a piecewise %s never finishes" % spec[0])
 			await get_tree().process_frame
 		Mats._baked.clear()
-		var whole := VehicleModels.build(spec[0], -1, spec[1], spec[2])
+		var whole := VehicleModels.build(spec[0], team, spec[1], spec[2], is_wreck)
 		if signature(b.k.root) != signature(whole.root):
 			return fail("%s built in pieces isn't the model built at once" % spec[0])
 		b.k.root.free()

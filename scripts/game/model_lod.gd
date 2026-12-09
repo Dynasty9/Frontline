@@ -22,6 +22,84 @@ class_name ModelLod
 ## rendered battle and how much of it has a level of detail.
 
 
+## Make distant meshes at once rather than on a worker (the tests, which
+## check a model as soon as it's built).
+static var bake_now := false
+
+static var _jobs: Array = []  # [node, distance, originals, Mats bake job]
+static var _polling := false
+
+
+## Gives the merged meshes directly under `node` a distant stand-in from
+## `distance` out (Mats.attach_distance_lod), made on a worker: one surface in
+## its materials' own colours, simplified, with lighter versions of its own.
+## The meshes must have kept their triangles (Mats.keep_flat), which they
+## forget here. `keep`: what stays as it is near and far (a flag, a door).
+static func distant_later(node: Node3D, distance: float, keep: Array = []) -> void:
+	var lod := Mats.distance_lod_parts(node, keep)
+	# (a mesh drawn in a material with no plain colour to stand in for it, a
+	# vertex-coloured one, stays as it is near and far)
+	var plain := true
+	for group: Dictionary in (lod[0] as Dictionary).values() if not lod.is_empty() else []:
+		if (group.mat as ShaderMaterial).get_shader_parameter("col_a") == null:
+			plain = false
+	if not plain:
+		var more := keep.duplicate()
+		for o: MeshInstance3D in lod[1]:
+			for si in o.mesh.get_surface_count():
+				var m := (o.material_override if o.material_override else o.get_active_material(si)) as ShaderMaterial
+				if m == null or m.get_shader_parameter("col_a") == null:
+					more.append(o)
+					break
+		lod = Mats.distance_lod_parts(node, more)
+	Mats.drop_flat(node)
+	if lod.is_empty():
+		return
+	if bake_now:
+		Mats.attach_distance_lod(node, distance, lod[1], Mats._bake_groups(lod[0], true))
+		return
+	_jobs.append([node, distance, lod[1], Mats.bake_groups_later(lod[0], true)])
+	if not _polling:
+		_polling = true
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(_poll)
+
+
+## Puts in place the distant meshes that are made (the models they're for may
+## have been rebuilt or freed meanwhile: then the mesh is only kept for the
+## next of its kind).
+static func _poll() -> void:
+	var i := 0
+	while i < _jobs.size():
+		var job: Array = _jobs[i]
+		if not Mats.bake_done(job[3]):
+			i += 1
+			continue
+		_jobs.remove_at(i)
+		var mesh := Mats.bake_result(job[3])
+		var node: Node3D = job[0] if is_instance_valid(job[0]) else null
+		if node == null or not node.is_inside_tree():
+			continue
+		var originals: Array = []
+		for o in job[2]:
+			if is_instance_valid(o) and (o as Node).get_parent() == node:
+				originals.append(o)
+		if originals.size() == (job[2] as Array).size():
+			Mats.attach_distance_lod(node, float(job[1]), originals, mesh)
+	if _jobs.is_empty() and _polling:
+		_polling = false
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_poll)
+
+
+## The mesh with lighter versions of its own, simplified as an imported
+## mesh's are (for a small mesh drawn many times over: a sandbag in a wall).
+static func with_levels(mesh: ArrayMesh) -> ArrayMesh:
+	var importer := ImporterMesh.new()
+	for s in mesh.get_surface_count():
+		importer.add_surface(mesh.surface_get_primitive_type(s), mesh.surface_get_arrays(s), [], {}, mesh.surface_get_material(s))
+	importer.generate_lods(25.0, 60.0, [])
+	return importer.get_mesh()
+
+
 ## How a model is covered: "mesh" (lighter versions of its own, which the
 ## renderer picks by distance), "range" (a distance it stops being drawn at),
 ## "range+mesh", "distant" (it is the distant stand-in for something), or

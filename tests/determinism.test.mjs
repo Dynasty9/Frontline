@@ -42,6 +42,18 @@ describe("a seed replays the same", { concurrency: true }, () => {
       assert.notEqual(c[0], a[0], "another seed, another fight");
     }));
 
+  test("a scenario plays the same after another battle in the same game", () =>
+    // (one game fresh, one that played the bridges first: the men there chat
+    // when idle, and when a side last did once outlived its world and moved
+    // the next one's dice)
+    withGames(2, async (fresh, after) => {
+      const what = { scenario: "bridge_ai", seed: 1, map_size: 512 };
+      await after.load({ scenario: "bridges", seed: 1, map_size: 512 });
+      await after.step(40);
+      const [a, b] = await Promise.all([fingerprints(fresh, what, 60, 15), fingerprints(after, what, 60, 15)]);
+      assert.deepEqual(b, a);
+    }));
+
   test("a battle on a full map replays the same in another process", () =>
     // two games side by side: nothing may hang on which process or when
     withGames(2, async (...games) => {
