@@ -75,16 +75,22 @@ static func load_cover(k: VehicleModels, base: Vector3, size: Vector3, col := Co
 		var w := hem * (1.0 - 0.03 * pinch - 0.025 * end)
 		var h := size.y * (1.0 - 0.065 * pinch - 0.07 * end)
 		rings.append(PackedVector3Array([Vector3(-hem, 0.14, z), Vector3(-w + ripple, h * 0.72, z), Vector3(-w * 0.75, h - 0.035 + ripple, z), Vector3(0, h + ripple * 0.35, z), Vector3(w * 0.75, h - 0.035 - ripple, z), Vector3(w - ripple, h * 0.72, z), Vector3(hem, 0.14, z)]))
-	var shell := VehicleModels.solid(rings, "shared_tarp_%s_%d_%d" % [str(size), lashings[0], lashings[1]] + ("_%d" % fold if fold > 0 else ""))
-	var arrays := shell.surface_get_arrays(0)
-	var smooth := SurfaceTool.new()
-	smooth.begin(Mesh.PRIMITIVE_TRIANGLES)
-	smooth.set_smooth_group(0)
-	for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-		smooth.add_vertex(vertex)
-	smooth.index()
-	smooth.generate_normals()
-	k._add(k.root, smooth.commit(), mat, col, base)
+	var key := "shared_tarp_%s_%d_%d" % [str(size), lashings[0], lashings[1]] + ("_%d" % fold if fold > 0 else "")
+	# (smoothed once a shape and kept: reading the shell back from the
+	# graphics card held up the frame every time a truck was built)
+	var tarp: ArrayMesh = VehicleModels._cache.get(key + "_smooth")
+	if tarp == null:
+		var shell := VehicleModels.solid(rings, key)
+		var smooth := SurfaceTool.new()
+		smooth.begin(Mesh.PRIMITIVE_TRIANGLES)
+		smooth.set_smooth_group(0)
+		for vertex: Vector3 in shell.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			smooth.add_vertex(vertex)
+		smooth.index()
+		smooth.generate_normals()
+		tarp = Mats.commit(smooth)
+		VehicleModels._cache[key + "_smooth"] = tarp
+	k._add(k.root, tarp, mat, col, base)
 	for index in [0, 24]:
 		var rim: PackedVector3Array = rings[index]
 		for j in rim.size() - 1:
@@ -299,7 +305,7 @@ static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0
 			VehicleModels._tri(surface, r[0], r[i], r[i + 1], inside)
 	surface.generate_normals()
 	surface.index()
-	return surface.commit()
+	return Mats.commit(surface)
 
 
 ## A sewn cloth panel in local XY. Edges stay on the frame while the centre
@@ -342,7 +348,7 @@ static func _panel_mesh(size: Vector2) -> ArrayMesh:
 				surface.set_uv(uv)
 				surface.add_vertex(Vector3((uv.x - 0.5) * size.x, (uv.y - 0.5) * size.y, depth))
 	surface.generate_normals()
-	var mesh := surface.commit()
+	var mesh := Mats.commit(surface)
 	_panels[size] = mesh
 	return mesh
 
@@ -581,7 +587,7 @@ static func _flap_mesh(profile: Array, foot: float, laced := false) -> ArrayMesh
 					surface.add_vertex(quad[i])
 	surface.index()
 	surface.generate_normals()
-	return surface.commit()
+	return Mats.commit(surface)
 
 
 ## The section sampled from the left hem over the crown to the right about

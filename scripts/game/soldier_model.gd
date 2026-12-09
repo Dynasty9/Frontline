@@ -7,6 +7,10 @@ extends Node3D
 
 const H0 := 0.95
 
+## (the skinned man's feet find the ground with this, unless he's standing
+## higher than ALOFT over it: then they stand where he stands)
+var _ground_fn: Callable
+const ALOFT := 0.6
 var skinned: SkinnedRifleman
 ## The battle a model belongs to when no Soldier carries it (a vehicle's
 ## gunner): set before build() and it may wear the skinned character too.
@@ -312,13 +316,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	# (and where on the bolt of cloth his uniform was cut from: each man's
 	# camouflage falls differently on him)
 	var cut := Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
-	for j in [root, hips, torso, head, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, gun, pistol, tube, back_item, stretcher, medical_pack, medical_band]:
-		if j:
-			Mats.merge_static(j, [], false, false, true)
-			if not Mats.per_material:
-				for c in j.get_children():
-					if c is MeshInstance3D:
-						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
+	# (a man who'll wear the animated character keeps none of the body built
+	# here but its joints, and the kit carried over onto the character: only
+	# that kit is merged. Merging the rest only to throw it away was half of
+	# what bringing a man up close cost, a stutter of its own as each squad
+	# came near the camera.)
+	var skin_role := not is_crew and not bearer and has_gun and look != "op"
+	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
+	var will_skin := use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
+	var body_joints := [root, hips, torso, head, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, pistol, stretcher]
+	var kit_joints := [gun, tube, back_item, medical_pack, medical_band]
+	if will_skin and utype == "rifleman":
+		body_joints.append(gun)  # (he keeps the character's own carbine)
+		kit_joints.erase(gun)
+	_merge_joints(kit_joints if will_skin else body_joints + kit_joints, cut)
 	# the flat colours left (the uniform, the face, the kit not on the shared
 	# surfaces) read the light probes too: a man in a room, an alley or a wood
 	# takes its dim, tinted ambient, not the open sky's (the distant men's baked
@@ -331,10 +343,7 @@ func build(utype: String, team: int, seed: int) -> void:
 	# its back. Crews (in their vehicles' hatches and seats), stretcher
 	# bearers (no weapon to hold) and the drone operator (a pistol and a
 	# tablet) stay as they're built here.
-	var skin_role := not is_crew and not bearer and has_gun and look != "op"
-	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
-	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
-	if use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty():
+	if will_skin:
 		skinned = SkinnedRifleman.new()
 		skinned.model_asset = InfantryAssets.gameplay_model
 		add_child(skinned)
@@ -345,7 +354,8 @@ func build(utype: String, team: int, seed: int) -> void:
 		skinned.side_key = Mats.man_key(team)
 		if skinned.build(MocapCharacter.CLIPS, role_prop):
 			skinned.bind_procedural(self)
-			skinned.ground_height = skin_world.ground_y
+			_ground_fn = skin_world.ground_y
+			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
 				MixamoClips.install(skinned, true)
 				var driver := load("res://scripts/game/rifle_animation_controller.gd")
@@ -375,6 +385,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
+			_merge_joints(body_joints, cut)  # (drawn as built after all)
 	Mats.for_man = was_man
 	Mats.for_team = was_team
 
@@ -480,6 +491,18 @@ func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionar
 		k.glove_kind = "boot"
 		k.rolled = false
 	return k
+
+
+## One mesh per joint (a surface per material), each with where on the bolt
+## of cloth his uniform was cut from (`cut`).
+func _merge_joints(joints: Array, cut: Vector3) -> void:
+	for j: Node3D in joints:
+		if j:
+			Mats.merge_static(j, [], false, false, true)
+			if not Mats.per_material:
+				for c: Node in j.get_children():
+					if c is MeshInstance3D:
+						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
 
 
 ## A part of the model on one of the shared surfaces, tinted to `col`.
@@ -1511,6 +1534,12 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 	_apply(dt, k)
 	if skinned:
 		skinned.ground_y = global_position.y
+		# Up on a tower's gallery, a catwalk, a roof or an upper floor, the
+		# ground his feet look for is under him, not the earth far below: reaching
+		# for it sank him through the floor. (One ground read a frame, near men only.)
+		if _ground_fn.is_valid():
+			var aloft := global_position.y - float(_ground_fn.call(global_position)) > ALOFT
+			skinned.ground_height = Callable() if aloft else _ground_fn
 		if posture != Soldier.Post.CROUCH: skinned.kneel_weight = 0.0
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.

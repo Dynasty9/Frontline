@@ -125,7 +125,7 @@ PROFILES: dict[str, dict] = {
 		"res": "1600x900",
 		# (on Windows through ANGLE on Direct3D 11, as Chrome and Edge draw WebGL there; the
 		# native OpenGL driver draws Compatibility differently, and worse)
-		"engine": ["--fixed-fps", "30", "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility",
+		"engine": ["--fixed-fps", "30", "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility", "--render-thread", "safe",
 			*(["--rendering-driver", "opengl3_angle"] if os.name == "nt" else [])],
 		"game": ["--perf=0"],
 	},

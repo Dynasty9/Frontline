@@ -327,7 +327,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 			return {"t": w.time, "winner": w.winner, "seed": int(w.settings.get("seed", 0)), "scenario": String(w.settings.get("scenario", "")),
 				"mission": String(w.settings.get("mission", "")), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
 				"structures": w.structures.size(), "squads": w.squads.size(), "supply": [w.rules.supply_total(0), w.rules.supply_total(1)],
-				"dark": w.dark, "flares": _flares(w),
+				"dark": w.dark, "mood": w.mood, "wet": w.fires.wet if w.fires else false, "flares": _flares(w),
 				"mission_info": _plain(w.mission_info), "ai": _ai(w),
 				"key_points": w.key_points.map(func(k: Dictionary) -> Dictionary: return {"kind": k.kind, "pos": _xz(k.pos)})}
 		"squads":
@@ -335,7 +335,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 				if (team == -9 or sq.team == team) and (kind == "" or sq.kind == kind) and (ids.is_empty() or ids.has(sq.sid)):
 					var alive: Array = sq.alive_members()
 					out.append({"id": sq.sid, "kind": sq.kind, "name": sq.display_name(), "team": sq.team, "owner": sq.owner, "order": sq.order,
-						"drill": sq.drill, "intent": w.delegation.kind_of_squad(sq.sid) if w.delegation else "", "cleared_houses": sq.cleared.keys(), "morale": roundi(sq.morale), "men": sq.members.size(), "alive": alive.size(),
+						"drill": sq.drill, "intent": w.delegation.kind_of_squad(sq.sid) if w.delegation else "", "cleared_houses": sq.cleared.keys(), "morale": roundi(sq.morale), "vet": sq.vet, "vet_xp": roundi(sq.vet_xp), "men": sq.members.size(), "alive": alive.size(),
 						"pos": _xz(sq.centroid()) if not sq.members.is_empty() else null})
 		"soldiers":
 			for s in w.soldiers:

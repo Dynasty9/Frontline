@@ -256,33 +256,11 @@ func _seg(parent: Control, key: String, text: String, items: Array) -> void:
 func _lens_row() -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", -1)
-	var n := UiKit.box(Color(0, 0, 0, 0), 0, UiKit.LINE, 1, 0.0)
-	var h := UiKit.box(Color(UiKit.TEXT.r, UiKit.TEXT.g, UiKit.TEXT.b, 0.05), 0, UiKit.RULE2, 1, 0.0)
-	var on := UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 1, 0.0)
-	for sb: StyleBoxFlat in [n, h, on]:
-		sb.content_margin_left = 9
-		sb.content_margin_right = 9
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
+	var looks := UiSeg.boxes(9.0)
 	for it in LENS:
-		var b := Button.new()
-		b.text = String(it[1]).to_upper()
+		var b := UiSeg.button(String(it[1]), looks)
 		b.tooltip_text = String(it[2])
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 26)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_override("font", UiKit.cond(600, 1))
-		b.add_theme_font_size_override("font_size", 11)
-		b.add_theme_stylebox_override("normal", n)
-		b.add_theme_stylebox_override("hover", h)
-		b.add_theme_stylebox_override("pressed", on)
-		b.add_theme_stylebox_override("hover_pressed", on)
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_color_override("font_color", UiKit.FAINT)
-		b.add_theme_color_override("font_hover_color", UiKit.TEXT)
-		b.add_theme_color_override("font_pressed_color", UiKit.ON_ACCENT)
-		b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
 		var key: String = it[0]
 		b.toggled.connect(func(pressed: bool):
 			if not _syncing:

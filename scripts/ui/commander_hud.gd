@@ -74,6 +74,7 @@ func _on_draw() -> void:
 	if cv == null or cv.s == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
 		return
 	k = face.size.y / 900.0
+	FieldMarks.draw(face, face.size, cv.world, k)
 	draw_hud(face, face.size)
 	if cv.card:
 		part_card(face, face.size, cv.s.sname, controls())
@@ -134,7 +135,7 @@ func controls() -> Array:
 			["foot_crouch_hold", "crouch (hold)"], ["foot_prone", "go prone"]]],
 		["fighting", [["foot_fire", "fire"], ["foot_aim", "aim down the sights"], ["foot_reload", "reload"],
 			["foot_grenade", "grenade"], ["foot_melee", "rifle butt"]]],
-		["the rest", [["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
+		["the rest", [["foot_mark", "mark for your side (an enemy: spotted)"], ["foot_use", "get in a vehicle"], ["foot_view", "first / third person"], ["foot_map", "back to the map"],
 			["help", "this card"], ["@W A S D", "under the canopy: steer it"]]],
 	]
 
@@ -365,10 +366,16 @@ func _vignette(ci: CanvasItem, size: Vector2, col: Color, depth: float) -> void:
 ## The vehicle beside him he can climb into, and the key that does it.
 func _draw_board(ci: CanvasItem, size: Vector2) -> void:
 	var seat := cv.boardable()
-	if seat == null:
-		return
+	var text := ""
+	if seat != null:
+		text = "get in " + seat.display_name()
+	else:
+		# (or the tower at his feet, or the one he's up: Vantage)
+		var tower := cv.climbable()
+		if tower == null:
+			return
+		text = ("climb down " if cv.up_on(tower) else "climb ") + tower.display_name()
 	var key := Keys.label("foot_use")
-	var text := "get in " + seat.display_name()
 	var w := UiKit.mono_w(key, 10) + 8.0 + 6.0 + UiKit.caps_w(text, fs(12))
 	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * 0.5 + 96.0 * k)
 	var x := at.x + UiKit.key(ci, at - Vector2(0.0, 11.0), key, true) + 6.0
@@ -381,7 +388,7 @@ func _draw_keys(ci: CanvasItem, at: Vector2) -> void:
 	if CommanderBody.in_air(cv.s):
 		keys.push_front(["foot_fwd", "steer (with the movement keys)"])
 	else:
-		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"]] + keys
+		keys = [["foot_aim", "aim"], ["foot_crouch", "crouch"], ["foot_prone", "prone"], ["foot_grenade", "grenade"], ["foot_mark", "mark"]] + keys
 	var total := 0.0
 	for key: Array in keys:
 		total += UiKit.mono_w(Keys.label(String(key[0])), 10) + 8.0 + 6.0 + UiKit.caps_w(String(key[1]), 10) + 18.0

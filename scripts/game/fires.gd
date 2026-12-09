@@ -82,7 +82,7 @@ func _init(w) -> void:
 	world = w
 	_hn = int(ceil(MapDims.SIZE / CELL)) + 1
 	hot.resize(_hn * _hn)
-	wet = Atmosphere.is_rain(Atmosphere.pick_mood(w.settings))
+	wet = Atmosphere.is_rain(w.mood if w.mood != "" else Atmosphere.pick_mood(w.settings))  # (and World.take_mood, as it changes)
 
 
 ## Sets st alight, if it will burn and isn't burning already. heat: how hard

@@ -26,30 +26,11 @@ func set_items(items: Array, size := 11) -> void:
 	for b in _btns:
 		b.queue_free()
 	_btns.clear()
-	var n := UiKit.box(Color(0, 0, 0, 0), 0, UiKit.LINE, 1, 0.0)
-	_pad(n)
-	var h := UiKit.box(Color(UiKit.TEXT.r, UiKit.TEXT.g, UiKit.TEXT.b, 0.05), 0, UiKit.RULE2, 1, 0.0)
-	_pad(h)
-	var on := UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 1, 0.0)
-	_pad(on)
+	var looks := boxes()
 	for i in items.size():
-		var b := Button.new()
-		b.text = String(items[i]).to_upper()
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 26)
-		b.add_theme_font_override("font", UiKit.cond(600, 1))
-		b.add_theme_font_size_override("font_size", size)
-		b.add_theme_stylebox_override("normal", n)
-		b.add_theme_stylebox_override("hover", h)
-		b.add_theme_stylebox_override("pressed", on)
-		b.add_theme_stylebox_override("hover_pressed", on)
-		b.add_theme_stylebox_override("disabled", n)
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_color_override("font_color", UiKit.FAINT)
-		b.add_theme_color_override("font_hover_color", UiKit.TEXT)
-		b.add_theme_color_override("font_pressed_color", UiKit.ON_ACCENT)
-		b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
+		var b := button(String(items[i]), looks, size)
+		# (only a UiSeg's segments are ever greyed out)
+		b.add_theme_stylebox_override("disabled", looks[0])
 		b.add_theme_color_override("font_disabled_color", UiKit.LINE)
 		var idx := i
 		b.pressed.connect(func():
@@ -77,8 +58,39 @@ func set_tooltip(t: String) -> void:
 		b.tooltip_text = t
 
 
-static func _pad(sb: StyleBoxFlat) -> void:
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
+## The three looks of a segment, resting, hovered and on, `pad_x` either
+## side of its label. Make them once per row and hand them to every button.
+static func boxes(pad_x := 10.0) -> Array[StyleBoxFlat]:
+	var n := UiKit.box(Color(0, 0, 0, 0), 0, UiKit.LINE, 1, 0.0)
+	var h := UiKit.box(Color(UiKit.TEXT.r, UiKit.TEXT.g, UiKit.TEXT.b, 0.05), 0, UiKit.RULE2, 1, 0.0)
+	var on := UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 1, 0.0)
+	var out: Array[StyleBoxFlat] = [n, h, on]
+	for sb in out:
+		sb.content_margin_left = pad_x
+		sb.content_margin_right = pad_x
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+	return out
+
+
+## One square segment that toggles, drawn in `looks` (from boxes()). Rows of
+## switches that turn on and off each by themselves (photo mode's lenses, the
+## server browser's filters) are built from these, so they look like a UiSeg.
+static func button(text: String, looks: Array[StyleBoxFlat], size := 11) -> Button:
+	var b := Button.new()
+	b.text = text.to_upper()
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 26)
+	b.add_theme_font_override("font", UiKit.cond(600, 1))
+	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_stylebox_override("normal", looks[0])
+	b.add_theme_stylebox_override("hover", looks[1])
+	b.add_theme_stylebox_override("pressed", looks[2])
+	b.add_theme_stylebox_override("hover_pressed", looks[2])
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", UiKit.FAINT)
+	b.add_theme_color_override("font_hover_color", UiKit.TEXT)
+	b.add_theme_color_override("font_pressed_color", UiKit.ON_ACCENT)
+	b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
+	return b
