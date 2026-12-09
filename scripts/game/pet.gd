@@ -353,6 +353,7 @@ func _mourn(f: Soldier) -> void:
 		return
 	_lose_friend()
 	home = position
+	world.push_props(self, {"home": home})
 
 
 func _lose_friend() -> void:
