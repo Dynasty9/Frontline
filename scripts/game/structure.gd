@@ -104,6 +104,7 @@ var _turret_t0 := NAN  # (view) when its turret was thrown, if not when it was k
 var _rest_y := 0.0  # (view) the model's height as it lies, before it settles into the ground
 var _wreck_soot: ShaderMaterial
 var _loose_turret: Node3D
+var _turret_soot: ShaderMaterial  # (view) the thrown turret's own burn, charred all over
 var _turret_seat := Transform3D.IDENTITY
 var _turret_rest := Transform3D.IDENTITY
 const TURRET_FLIGHT := 1.6
@@ -3595,6 +3596,15 @@ func _blow_turret(wk: VehicleModels, rng: RandomNumberGenerator) -> void:
 	Mats.apply(hole, "burnt", Color(0.12, 0.11, 0.1))
 	if wk.gun_mount:
 		wk.gun_mount.rotation.x = rng.randf_range(-0.45, 0.25)  # (bent up or down where it hit)
+		if t.is_ancestor_of(wk.gun_mount):
+			# the barrel snapped where it struck the ground, the stump bent further
+			wk.gun_mount.scale.z *= rng.randf_range(0.35, 0.65)
+			wk.gun_mount.rotation.z += rng.randf_range(-0.2, 0.2)
+	# the light fittings on it (sights, boxes, the machine gun, the hatches) are
+	# blown off it in the blast: what's left is the bare, buckled casting
+	for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh and mi.mesh.get_aabb().size.length() < 0.6 and rng.randf() < 0.6:
+			mi.visible = false
 	t.get_parent().remove_child(t)
 	debris.add_child(t)
 	# thrown off to one side, a little ahead or behind
@@ -3630,6 +3640,15 @@ func _blow_turret(wk: VehicleModels, rng: RandomNumberGenerator) -> void:
 		var lie := (debris.transform * t.transform).origin  # (in the model's space, as `from` is)
 		var reach := ((lie - from) * Vector3(1.0, 0.74, 1.0)).length() + box.size.length() * 0.5
 		_wreck_reach = maxf(_wreck_reach, clampf(reach * 1.12 / 2.56, 1.0, 4.5))
+	if _wreck_soot:
+		# The ammunition went up inside it: it comes down burnt through, not in
+		# its paint. It takes a burn of its own, the whole of it charred at once.
+		_turret_soot = _wreck_soot.duplicate() as ShaderMaterial
+		for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
+			if not mi is VehicleModels.ImpactPlate:
+				mi.material_overlay = _turret_soot
+		if t is MeshInstance3D and not t is VehicleModels.ImpactPlate:
+			(t as MeshInstance3D).material_overlay = _turret_soot
 
 	_update_turret_pose()
 
@@ -3738,6 +3757,9 @@ func _update_turret_pose() -> void:
 		return
 	var t0 := _turret_t0 if not is_nan(_turret_t0) else float(wreck_finish.get("since", -100.0))
 	var age := maxf(0.0, world.time - t0)
+	if _turret_soot and _loose_turret.is_inside_tree():
+		# (its burn centred on it wherever it is, and reaching all over it)
+		VehicleModels.spread_soot(_turret_soot, _loose_turret.global_position + Vector3(0, 0.3, 0), VehicleModels.BURN_SPREAD, 2.2)
 	if age >= TURRET_FLIGHT + TURRET_SETTLE:
 		_loose_turret.transform = _turret_rest
 		return
@@ -6813,6 +6835,13 @@ func _borrow_hulk(vehicle_eid: int) -> void:
 	hulk.transform = at
 	hulk.visible = true
 	_stand_in = hulk
+	# (it went up a moment ago: blackened already, never her clean paint)
+	if world.fx and world.fx.vfx:
+		var burnt := world.fx.vfx.char_material()
+		burnt.set_shader_parameter("amount", 0.85)
+		burnt.set_shader_parameter("glow", 0.6)
+		for mi: MeshInstance3D in hulk.find_children("*", "MeshInstance3D", true, false):
+			mi.material_overlay = burnt
 	# (should the build be given up, the stand-in still goes)
 	world.get_tree().create_timer(4.0).timeout.connect(_drop_stand_in)
 
