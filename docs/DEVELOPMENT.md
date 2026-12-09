@@ -1140,23 +1140,20 @@ unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
 
-## Levels of detail by default
+## Levels of detail
 
-Every mesh put into a battle that has a view gets a level of detail, whether the code that made it asked for one or
-not: `World` starts a `ModelLod` watcher (`scripts/game/model_lod.gd`) that looks at each `GeometryInstance3D` added
-under it at the end of the frame. One without levels of its own (no visibility range, no distant stand-in, no
-`visibility_parent`) is given a distance it stops being drawn at, where it's about a pixel across on screen: its
-bounds' radius times `ModelLod.RADII`, by the graphics setting's level of detail, never under `NEAREST`. The renderer
-culls it there, shadow and all. MultiMeshes and fixed-size labels and sprites are left alone; anything that must be
-seen farther than its size (a flare, a beacon) calls `ModelLod.exempt(node)`, which covers everything under it. A new
-model needs nothing more; one that wants a better distant look still adds its own (`Mats.add_distance_lod`, the
-merged levels of `Mats.LOD_LADDER`), and the watcher then leaves it be.
+Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
+every vehicle, parked car, wreck and building kind as a battle would and fails if more than 5% of a model's triangles
+have none: no lighter versions of their own (`Mats.add_distance_lod`, the merged levels of `Mats.LOD_LADDER`, an
+imported mesh's generated LODs), no visibility range, and not a distant stand-in. The kinds that don't manage that yet
+(the player-built fortifications, which aren't merged into the scenery blocks) are listed in its `KNOWN` with the
+share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
+shared builders, which already give it levels.
 
-`--lod-audit` (with `--shot-at`) prints, for each script that owns meshes, its instances, triangles and shadow
-triangles by kind of cover (`mesh` levels, a `range`, a `distant` stand-in, `exempt`, or `none`), how many models the
-watcher covered, and which scripts run every frame. `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by
-node name, `FL_MODEL_LOD=0` turns the default off, and `FL_LOD_AB=1` measures the frame with the default distances off
-and on in turn in the same battle (scene and shadow objects, primitives and draws), then quits.
+`--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
+triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
+scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
+`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
 
 ## Generated elevation
 
