@@ -1,5 +1,5 @@
 +++
-title = "Skip distant terrain outside the camera view"
+title = "Less drawing beyond the battlefield"
 summary = "The game draws the hills beyond the battlefield in patches, so looking into the map lets it skip off-screen terrain."
 kind = "improved"
 +++
