@@ -16,6 +16,10 @@ caption = "Closer in: white sparks scattered round the burn before, a broken ban
 [[screenshots]]
 file = "catching.jpg"
 caption = "Grass fires a few seconds after catching: glowing ember lines working out over the field, with pale smoke."
+
+[[screenshots]]
+file = "close-night.jpg"
+caption = "At night: the ember front glows orange, with hotspots smouldering in the ash behind it."
 +++
 
 - **Embers, not sparkle.** Short open grass doesn't stand up in flames you can see from above: it burns along a

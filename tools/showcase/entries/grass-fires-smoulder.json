@@ -2,45 +2,50 @@
   "entry": "changelog/unreleased/grass-fires-smoulder.md",
   "summary": "Open grass on fire burns as a glowing ember line with a few drifting flecks instead of a glittering ring of tiny flames and white sparks.",
   "medium": "still",
-  "stage": "Off-screen game renders (tools/launch.py shot): the fire scenario, seed 3, dusk, fixed cameras, matched before/after",
+  "stage": "Off-screen game renders on a real GPU (tools/launch.py look): the fire scenario, seed 3, dusk (and night), fixed cameras, matched before/after",
   "rationale": "The complaint was how the burning grass looks: matched stills from the same seeded moment show the sparkle against the ember line directly.",
-  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+ (lavapipe), Low preset, 1280x720",
+  "source_ref": "this branch at the commit that adds the stills; Godot 4.7.2 Forward+ (Vulkan) on an NVIDIA RTX 3090, High preset (look), 1600x900",
   "before_ref": "main at 7860e42 rendered with the same commands",
   "capture": {
-    "renderer": "Godot 4.7.2 Forward+, Low preset (shot), 1280x720, --fixed-fps 30",
+    "renderer": "Godot 4.7.2 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look), 1600x900, --fixed-fps 30",
     "field": "--scenario=fire --seed=3 --nohud --focus=2,-24 --zoom=22 --shot-at=16",
     "close": "--scenario=fire --seed=3 --nohud --focus=3,-23 --zoom=11 --shot-at=10",
-    "catching": "--scenario=fire --seed=3 --nohud --focus=2,-24 --zoom=22 --shot-at=8 (after only)"
+    "catching": "--scenario=fire --seed=3 --nohud --focus=2,-24 --zoom=22 --shot-at=8 (after only)",
+    "night": "--scenario=fire --seed=3 --nohud --mood=night --focus=3,-23 --zoom=11 --shot-at=10 (after only)"
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
-    "Headless fire scenario run exits clean",
-    "Off-screen renders at Low show the ember line and no sparks over open grass"
+    "Headless fire scenario run exits clean; unit and ground-scenario tests pass",
+    "Renders on the RTX 3090 at High: no SCRIPT ERROR or SHADER ERROR"
   ],
   "limitations": [
-    "Stills only: the slow breathing of the embers and the drifting flecks are not shown.",
-    "Rendered at Low in a software renderer; High was not rendered."
+    "Stills only: the slow swelling of the hotspots and the drifting flecks are not shown.",
+    "The night still is after only, and the fire spread differently by then (two patches), so it has no matched before."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/grass-fires-smoulder/field-before.jpg",
-      "sha256": "6f15bd46ae9e7bd38d9014500e88912b630e7b0ecd291779d9f1345989a88236"
+      "sha256": "f3218918126ae7442622ef2dc471d0f909fb6243c741f2602b77a846fee98d97"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/field-after.jpg",
-      "sha256": "b5276d97e5d37938da69da1e2605bdb0060a869c5e7c837eab4247c5440e5517"
+      "sha256": "143cf00024b384a7cb21cf6207d95c539279e4aab1b23dc4d814a9a6b4ad2be5"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/close-before.jpg",
-      "sha256": "aae5a527e2143e976fc8a1e0b97082173ad02264c3b0b58510052820aed507cc"
+      "sha256": "02776a955e88cbb22286a550d3358f2381cf6bfceda6576fdb22fa5ae562963d"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/close-after.jpg",
-      "sha256": "6f97ee2fb57c378a95b380e9b02a8f82719e1510809351b806b106b600c2b599"
+      "sha256": "c0f7a87a900fc59ed033e4e8d02a958bba504206ed534341e2475892b0843e4b"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/catching.jpg",
-      "sha256": "6c35a13f087b73411c05c825f64ae24619288ea2f8985aab3726a8c4de47e71f"
+      "sha256": "06f954dbe3272c2af9fb914f954d36ec762e525d5c9244b25c832a55b892879b"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires-smoulder/close-night.jpg",
+      "sha256": "c232374953817258263def7f9430212a00a18c757233bfb3f85f80b4df5b33e0"
     }
   ],
   "output": null
