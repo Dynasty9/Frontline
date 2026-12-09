@@ -769,7 +769,8 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 			_fire_layer(layers.afterburn, fx, sv + 5.0)
 		if kind == "fuel" and size >= 0.9 and detail > 0.35 and not OS.has_environment("FL_NO_PLUMES"):
 			plume(p, size)
-		if Settings.get_v("decals"):
+		if Settings.get_v("decals") and not BattleScars.on_ground():
+			# (where the ground keeps its scars the burst's soot is in them: BattleScars.blast)
 			# HE exposes soil; it does not leave the broad black soot of a fuel
 			# fire. A smaller, lighter mark keeps the crater's bowl and rim legible.
 			var mark_size := 0.6 + 0.25 * size if kind == "frag" else (2.4 * size + 1.0 if kind == "fuel" else 1.5 * size + 0.5)
@@ -788,6 +789,15 @@ func _shockwave(p: Vector3, size: float) -> void:
 	w.global_position = p
 	w.scale = Vector3.ONE * 0.1
 	_waves.append([w, 0.0, size])
+
+
+## Burnt ground that stays: kept in the ground's scars where it can be
+## (BattleScars), else a scorch decal that fades.
+func ground_scorch(p: Vector3, d: float, strength := 1.0) -> void:
+	if BattleScars.on_ground() and world and world.atmo and world.atmo.grass:
+		BattleScars.scorch(world.atmo.grass, p, d, strength)
+	elif Settings.get_v("decals"):
+		scorch(p, d, strength)
 
 
 func scorch(p: Vector3, d: float, strength := 1.0) -> void:
@@ -1476,8 +1486,8 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
 	set_fire(h, 1.0)
 	var embers: Decal = null
+	ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 	if Settings.get_v("decals"):
-		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, embers])
 
@@ -1569,8 +1579,7 @@ func collapse(p: Vector3, ext: Vector3) -> void:
 		ps.global_position = p
 		set_emitting(ps, true)
 		get_tree().create_timer(6.0).timeout.connect(ps.queue_free)
-	if Settings.get_v("decals"):
-		scorch(Vector3(p.x, 0.0, p.z), 1.0 + 2.2 * maxf(ext.x, ext.z))
+	ground_scorch(Vector3(p.x, 0.0, p.z), 1.0 + 2.2 * maxf(ext.x, ext.z))
 
 
 ## How big a collapse is (0.7 a garden wall's length, 3 a whole building),

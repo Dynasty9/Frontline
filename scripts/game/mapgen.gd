@@ -1521,6 +1521,40 @@ func scenario(sname: String) -> void:
 					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
 						st.take_damage(st.hp + 1.0, null)
 						break)
+		"shelling":
+			# what a minute's shelling does to a field, to look at: a barrage
+			# walks across a meadow between a wood and a farm wall, field-gun
+			# shells with heavy shells and mortar bombs among them, more than two
+			# hundred, and a napalm drop burns the far corner. By the end the
+			# middle is turned right over, the holes running together, the edges
+			# spattered with thrown earth and the grass there buried
+			# (shell_landed in the counters; BattleScars draws it)
+			_woods(Vector3(-46, 0, -20), 10)
+			for i: int in 6:
+				_spawn("low_wall", Vector3(30, 0, -36 + i * 4.1), PI * 0.5, -1, {"size": Vector3(4, 1, 0.5)})
+			var shells := 220
+			var fired := [0]
+			var salvo := func(again: Callable) -> void:
+				if not is_instance_valid(world) or world.winner >= 0 or fired[0] >= shells:
+					return
+				for k: int in 4:
+					var t := float(fired[0]) / float(shells)
+					# (the barrage's aim walks forward as it goes, and wanders)
+					var aim := Vector3(-4.0 + 8.0 * sin(t * 5.0), 0, -34.0 + 40.0 * t)
+					var at := aim + Vector3(world.rng.randfn(0.0, 9.0), 0, world.rng.randfn(0.0, 7.0))
+					var roll := world.rng.randf()
+					var size := 2.4 if roll < 0.15 else (1.0 if roll < 0.45 else 1.5)
+					at.y = world.ground_y(at)
+					world.combat.explode(at, {"dmg": 80.0 * size, "radius": 3.0 + 2.0 * size, "size": size, "team": -1})
+					world.stat("shell_landed")
+					fired[0] += 1
+				world.get_tree().create_timer(0.8, true, true).timeout.connect(again.bind(again))
+			world.get_tree().create_timer(1.0, true, true).timeout.connect(salvo.bind(salvo))
+			world.get_tree().create_timer(20.0, true, true).timeout.connect(func():
+				if is_instance_valid(world) and world.winner < 0:
+					for at: Vector3 in [Vector3(20, 0, -26), Vector3(24, 0, -18), Vector3(17, 0, -12)]:
+						at.y = world.ground_y(at)
+						world.combat.explode(at, {"dmg": 60.0, "radius": 6.0, "size": 2.2, "vfx": "fuel", "team": -1}))
 		"smoke":
 			# every kind of smoke and dust side by side, set off on cue, to look
 			# at: from the left a hand grenade's burst, a mortar bomb's and a

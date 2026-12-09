@@ -66,8 +66,9 @@ func _ready() -> void:
 	clutter.setup()
 	waterside = Waterside.new()
 	waterside.setup()
-	# (red: blast scars and burnt grass; green: snow melted off it, SnowMelt)
-	scar_img = Image.create(MapDims.N, MapDims.N, false, Image.FORMAT_RG8)
+	# (red: blast scars and burnt grass; green: snow melted off it, SnowMelt;
+	# blue and alpha: the earth shelling has thrown over it and the soot, BattleScars)
+	scar_img = Image.create(MapDims.N, MapDims.N, false, Image.FORMAT_RGBA8)
 	scar_tiles = TerrainTexture.new(scar_img)
 	scar_tex = scar_tiles.texture
 	mat = ShaderMaterial.new()
@@ -133,7 +134,7 @@ func scar(p: Vector3, r: float, strength := 1.0) -> void:
 			var v := strength * clampf(1.2 - d / r, 0.0, 1.0)
 			var cur := scar_img.get_pixel(x, z)
 			if v > cur.r:
-				scar_img.set_pixel(x, z, Color(v, cur.g, 0.0))
+				scar_img.set_pixel(x, z, Color(v, cur.g, cur.b, cur.a))
 	scar_tiles.mark_dirty(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
 
 
@@ -1475,6 +1476,7 @@ varying float rnd;
 varying float wet;
 varying float beaten;  // round a helipad, how hard its downwash has dried and flattened it (Grass.wash_at)
 varying float burnt;
+varying float soiled;  // earth a shell threw over it (BattleScars)
 varying float drifted;  // (snow) lying deep 1, thin where the wind or the sun has thinned it 0 (SnowLie)
 varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
 #ifdef CLOUD_PATTERN
@@ -1493,9 +1495,14 @@ void vertex() {
 	cloud_v = cloud_sun(o);
 #endif
 	// shell holes and blast scars flatten and scorch the grass
-	vec2 marks = terrain_heights(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
+	vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
 	burnt = marks.r;
 	thawed = marks.g;
+	// where shelling has turned the ground over the turf is blown away and
+	// buried under the earth thrown out; at the edge of it a tussock still
+	// stands here and there, its blades caked with soil
+	soiled = marks.b;
+	VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
 	// nothing grows in a trench
 	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
 		VERTEX *= 0.0;
@@ -1553,6 +1560,8 @@ void fragment() {
 	// scorched brown at the edge of a scar, burnt to black stubble where it burnt through
 	vec3 scorched = mix(vec3(0.09, 0.075, 0.05), vec3(0.026, 0.024, 0.021), smoothstep(0.55, 1.0, burnt));
 	col = mix(col, scorched, burnt * 0.9);
+	// (spattered with the thrown earth, most of all low down)
+	col = mix(col, vec3(0.085, 0.068, 0.048) * (0.8 + 0.4 * rnd), smoothstep(0.02, 0.4, soiled) * mix(0.85, 0.35, h));
 	// Under snow the grass is winter straw, its foot buried white and only the
 	// tips standing out of it, those dusted too.
 	if (snow_cover > 0.0) {
@@ -1606,9 +1615,11 @@ varying float cloud_v;
 #endif
 void vertex() {
 	VERTEX.y += 0.65;
-	vec2 marks = terrain_heights(scar, (MODEL_MATRIX[3].xz + __MAP_HALF__) / __MAP_SIZE__);
+	vec4 marks = terrain_texel(scar, (MODEL_MATRIX[3].xz + __MAP_HALF__) / __MAP_SIZE__);
 	thawed = marks.g;
 	lies = snow_cover * (1.0 - thawed) * (1.0 - marks.r);
+	// (shelled ground turned right over keeps no bush: BattleScars)
+	VERTEX *= 1.0 - smoothstep(0.7, 0.9, marks.b);
 #ifdef CLOUD_PATTERN
 	cloud_v = cloud_sun(MODEL_MATRIX[3].xyz);
 #endif

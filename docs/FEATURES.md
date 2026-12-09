@@ -1201,6 +1201,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (`wreck_recycle_start`, `wreck_recycled`). The map's own hulks stay. A wire-guided missile's wires lie about
   14 s, ten at most at once, a minute at the outside (`GuideWire`); bodies go after five minutes, the longest dead
   first past 120 (`body_cleared`). `--scenario=wrecks` shows every stage of a wreck side by side.
+- Shelled ground builds up (`battle_scars.gd`): each burst throws a skin of earth and clods out round its hole,
+  in rays, and leaves soot (black and ashy where fuel burnt; grass fires and burnt-out buildings leave theirs too).
+  It adds up in two channels of the grass's metre-a-texel scar map, not a decal a shell, so a barrage of hundreds
+  costs what one shell does: where bursts overlap the field is turned right over to raw earth, the grass buried,
+  the holes running together and filling first in the rain; fresh earth thrown over old soot buries it. On the
+  browser's renderer soot stays a fading decal.
 
 **Fire** (`fires.gd`; the look in `vfx.gd`)
 - Whatever is made of wood, cloth or fuel can catch alight: trees, hedges, crates, watchtowers, log dugouts,

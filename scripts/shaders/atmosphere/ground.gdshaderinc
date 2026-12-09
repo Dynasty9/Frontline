@@ -793,6 +793,7 @@ void fragment() {
 				road_edge = mix(2.55, 3.15, gravelled) - road_d + ragged * 0.3;
 			}
 		}
+		float scar_churn = 0.0;
 	#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 		// Round the fields the farm's tractor has driven its headland, a few metres
 		// in from the wall or hedge (Grass.field_tracks): two wheel lines 1.8 m
@@ -880,9 +881,74 @@ void fragment() {
 				exposed *= 1.0 - strewn;
 			}
 		}
+		// What the shelling has done (BattleScars): each burst's thrown earth
+		// lies over the turf in a skin of loose soil and clods, thick at the
+		// lip and broken at its edge, the grass tips poking through it. Where
+		// bursts overlap it is all turned over, one field of raw earth with the
+		// holes running together, darker and wetter in their bottoms, stones and
+		// chalk brought up in it. Soot lies round each burst, black and ashy
+		// where fuel burnt. Rain stands in the holes first.
+		if (scars_ready && edge < __MAP_HALF__ - 1.0) {
+			vec4 scars = terrain_texel(battle_scars, (p + __MAP_HALF__) / __MAP_SIZE__);
+			if (scars.b + scars.a > 0.004) {
+				float clods = texture(detail_tex, p / 0.9 + 0.13).r;
+				float fleck = texture(detail_tex, p / 0.37 + 0.59).r;
+				float lumps = texture(detail_tex, p / 3.3 + 0.47).r;
+				// (a thin spread breaks up into scatters and clods; a thick one is solid)
+				scar_churn = smoothstep(0.03, 0.8, scars.b + ((clods - 0.5) * 0.5 + (lumps - 0.5) * 0.3) * (1.0 - scars.b * 0.7));
+				float soot = scars.a * smoothstep(0.15, 0.6, scars.a + (fleck - 0.5) * 0.45 + (lumps - 0.5) * 0.35);
+				// the close soil scan, twice over at angles and scales of its own so its
+				// metre-and-a-bit tile never shows across a shelled field
+				vec3 earth_uv = wpos / 1.3 + vec3(0.41, 0.0, 0.17);
+				vec3 earth_uv2 = vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * wpos.xz / 2.9, wpos.y / 2.9).xzy + vec3(0.73, 0.0, 0.29);
+				vec4 earth = surface_color(10.0, earth_uv, weights);
+				vec4 earth2 = surface_color(10.0, earth_uv2, weights);
+				float pick = smoothstep(0.35, 0.65, lumps);
+				earth = mix(earth, earth2, pick);
+				vec3 earth_n;
+				vec2 earth_data = surface_data(10.0, mix(earth_uv, earth_uv2, step(0.5, pick)), weights, geometric, earth_n);
+				// (the scan's mean linear luminance is about 0.1: keep its grain, not its level)
+				float earth_light = dot(earth.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.1;
+				vec3 earth_tint = earth.rgb / max(dot(earth.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.001) * 0.1;
+				// thrown earth dries paler on top; ground turned right over, and the
+				// bowls, are dark moist subsoil
+				vec3 thrown = mix(earth_tint, vec3(0.1, 0.083, 0.06), 0.4) * pow(clamp(earth_light, 0.3, 1.7), 0.7);
+				vec3 turned = mix(earth_tint, vec3(0.062, 0.048, 0.034), 0.5) * pow(clamp(earth_light, 0.3, 1.7), 0.85);
+				float deep = smoothstep(0.45, 1.0, scars.b) * (0.55 + 0.45 * clods);
+				vec3 scar_col = mix(thrown, turned, max(deep, smoothstep(-0.04, -0.4, hd)));
+				// clods: lit on top, shadowed between
+				float clod = smoothstep(0.42, 0.72, clods) * scar_churn;
+				scar_col *= 0.78 + 0.42 * clod;
+				// stones and chalk the shells brought up
+				float stone = smoothstep(0.8, 0.88, fleck) * smoothstep(0.35, 0.8, scars.b);
+				scar_col = mix(scar_col, vec3(0.15, 0.142, 0.125) * (0.75 + 0.5 * d3), stone * 0.55);
+				// deep in a hole: darker and wetter
+				float hole = smoothstep(-0.2, -0.85, hd);
+				scar_col *= 1.0 - 0.4 * hole;
+				scar_col *= 1.0 - wet * 0.35;
+				float scar_cover = height_blend(moss_sample.a, earth.a, scar_churn);
+				moss = mix(moss, scar_col, scar_cover);
+				moss_data = mix(moss_data, vec2(earth_data.x, mix(0.92, 0.78, max(deep, hole)) - wet * 0.25), scar_cover);
+				moss_n = normalize(mix(moss_n, earth_n, scar_cover * 0.9));
+				// (a clod's relief, coarser than the scan's)
+				vec2 clod_g = vec2(texture(detail_tex, (p + vec2(0.06, 0.0)) / 0.9 + 0.13).r - clods, texture(detail_tex, (p + vec2(0.0, 0.06)) / 0.9 + 0.13).r - clods) / 0.06;
+				moss_n = normalize(moss_n - vec3(clod_g.x, 0.0, clod_g.y) * 0.09 * scar_cover);
+				exposed *= 1.0 - scar_cover;
+				// the soot: black where it burnt hottest, fine grey ash on it in flecks
+				// (washed into the soil by rain)
+				vec3 soot_col = mix(vec3(0.034, 0.03, 0.026), vec3(0.011, 0.01, 0.009), smoothstep(0.45, 1.0, scars.a)) * (0.8 + 0.4 * fleck);
+				soot_col = mix(soot_col, vec3(0.085, 0.083, 0.08), smoothstep(0.82, 0.92, fleck) * smoothstep(0.6, 1.0, scars.a) * (1.0 - wet));
+				moss = mix(moss, soot_col, soot * 0.9);
+				moss_data.y = mix(moss_data.y, 0.97, soot * (1.0 - wet));
+				exposed *= 1.0 - soot;
+				// rain: the churned earth goes to mud and the holes fill
+				puddle = max(puddle, wet * smoothstep(-0.18, -0.5, hd + (d3 - 0.5) * 0.12) * scar_churn);
+			}
+		}
 	#endif
 		vec3 alpine = mix(moss, rock, exposed);
-		float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
+		// (a shell hole is drawn with the earth round it where the scars are kept)
+		float clean = (1.0 - mix(wm.g, beach, wm.b)) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0) * (1.0 - scar_churn));
 		col = mix(col, alpine, clean);
 		// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
 		float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
@@ -951,7 +1017,7 @@ void fragment() {
 			float lies = 1.0 - smoothstep(0.32, 0.95, slope + (patch - 0.5) * 0.3);
 			// (a bog shows wet only in spots, where the water stands through)
 			float boggy = mud_cover * smoothstep(0.62, 0.8, d2 * 0.5 + d1 * 0.3 + d3 * 0.2) * smoothstep(1.3, 0.6, lie);
-			float churned = smoothstep(0.25, 0.6, bowl * 1.3 + lip * 1.2 + boggy * 0.7 + (d3 - 0.5) * 0.3);
+			float churned = smoothstep(0.25, 0.6, bowl * 1.3 + lip * 1.2 + boggy * 0.7 + scar_churn * 0.8 + (d3 - 0.5) * 0.3);
 			// (dusted at the edges, not cut out; and further off, where a tussock
 			// is smaller than a pixel, a gradual thinning rather than a hard line)
 			float soft = 0.3 + clamp(length(fwidth(p)) * 0.15, 0.0, 0.6);
