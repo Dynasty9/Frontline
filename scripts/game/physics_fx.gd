@@ -26,7 +26,14 @@ var _ground_center := Vector2i(-999, -999)
 var _mat: PhysicsMaterial
 var _chunk_mat: PhysicsMaterial
 var ragdolls: Array = []
-var _chunks: Array = []  # [body, visual, prev, curr, t, life]
+var _chunks: Array = []  # [body, kind, prev, curr, t, life, shape scale, colour]
+## The chunks are drawn as one MultiMesh per shape (CHUNK_BOX, or a stone
+## variant), each instance its own size and colour: up to MAX_CHUNKS clods and
+## splinters lying about cost a handful of draw calls rather than one each, and
+## one more each per shadow cascade they fall in.
+const CHUNK_BOX := 4
+var _chunk_draw: Array[MultiMeshInstance3D] = []
+var _chunks_moved := true  # (a chunk came, went, moved or shrank: refill the instances)
 var _tosses: Array = []  # [body, model, owner, final local transform, prev, curr, t, offset, blend from, wreck flight time, launch position]
 
 
@@ -238,11 +245,8 @@ func debris(p: Vector3, col: Color, n: int) -> void:
 
 
 func _chunk(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, stone_variant := -1) -> void:
-	var e: Array
 	if _chunks.size() >= MAX_CHUNKS:
-		e = _chunks.pop_front()
-		(e[0] as RigidBody3D).queue_free()
-		(e[1] as Node3D).queue_free()
+		(_chunks.pop_front()[0] as RigidBody3D).queue_free()
 	var b := RigidBody3D.new()
 	b.mass = maxf(0.5, size.x * size.y * size.z * 1600.0)
 	b.physics_material_override = _chunk_mat
@@ -260,20 +264,78 @@ func _chunk(p: Vector3, size: Vector3, col: Color, v: Vector3, life: float, ston
 	b.global_transform = Transform3D(Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, randf() * TAU)), p)
 	b.linear_velocity = v
 	b.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12))
-	# The pivot follows the body and shrinks at the end. The stone keeps its own shape beneath it.
-	var piece := MeshInstance3D.new()
-	var vis: Node3D = piece
-	if stone_variant >= 0:
-		vis = Node3D.new()
-		vis.add_child(piece)
-		piece.mesh = Res.alpine_stone(stone_variant)
-		piece.scale = size * 0.5
-	else:
-		piece.mesh = Res.box(size)
-	piece.material_override = Res.mat(col)
-	add_child(vis)
-	vis.global_transform = b.global_transform
-	_chunks.append([b, vis, b.global_transform, b.global_transform, 0.0, life])
+	# The drawn piece follows the body and shrinks at the end: a stone keeps its
+	# own shape (a unit stone scaled to the box), a splinter is a unit box.
+	var kind := posmod(stone_variant, CHUNK_BOX) if stone_variant >= 0 else CHUNK_BOX
+	var shape_scale := size * 0.5 if stone_variant >= 0 else size
+	_chunks.append([b, kind, b.global_transform, b.global_transform, 0.0, life, shape_scale, col])
+	_chunks_moved = true
+
+
+## The mesh a chunk of this kind is drawn with.
+static func chunk_mesh(kind: int) -> Mesh:
+	if kind != CHUNK_BOX:
+		return Res.alpine_stone(kind)
+	if _unit_box == null:
+		# (cut edges about as wide, scaled to a splinter, as Res.box gave each size)
+		_unit_box = BevelMesh.make(Vector3.ONE, 0.1)
+	return _unit_box
+
+
+static var _unit_box: Mesh
+
+
+## Where a chunk is drawn this frame, its size and end-of-life shrink included.
+func chunk_transform(c: Array) -> Transform3D:
+	var xf: Transform3D = c[3] if (c[0] as RigidBody3D).freeze else (c[2] as Transform3D).interpolate_with(c[3], Engine.get_physics_interpolation_fraction())
+	var shrink := 1.0
+	if float(c[4]) > float(c[5]):
+		shrink = maxf(clampf(1.0 - (float(c[4]) - float(c[5])) / 2.0, 0.0, 1.0), 0.01)
+	return Transform3D(xf.basis.orthonormalized() * Basis.from_scale(c[6] as Vector3 * shrink), xf.origin)
+
+
+## Refills each shape's MultiMesh from the chunks lying about (only when one
+## came, went or moved), with a box around them so it's culled like the nodes were.
+func _draw_chunks() -> void:
+	if _chunk_draw.is_empty():
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true  # (each clod's colour, as Res.mat took it)
+		m.roughness = 0.9
+		for kind in CHUNK_BOX + 1:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = chunk_mesh(kind)
+			mm.instance_count = MAX_CHUNKS
+			mm.visible_instance_count = 0
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.material_override = m
+			add_child(mi)
+			_chunk_draw.append(mi)
+	if not _chunks_moved:
+		return
+	_chunks_moved = false
+	var counts: Array[int] = []
+	var boxes: Array[AABB] = []
+	counts.resize(_chunk_draw.size())
+	boxes.resize(_chunk_draw.size())
+	for c: Array in _chunks:
+		var kind: int = c[1]
+		var mm := _chunk_draw[kind].multimesh
+		var xf := chunk_transform(c)
+		mm.set_instance_transform(counts[kind], xf)
+		mm.set_instance_color(counts[kind], c[7])
+		var near := AABB(xf.origin, Vector3.ZERO).grow(1.0)
+		boxes[kind] = near if counts[kind] == 0 else boxes[kind].merge(near)
+		counts[kind] += 1
+	for kind in _chunk_draw.size():
+		var mm := _chunk_draw[kind].multimesh
+		mm.visible_instance_count = counts[kind]
+		_chunk_draw[kind].visible = counts[kind] > 0
+		if counts[kind] > 0:
+			mm.custom_aabb = boxes[kind]
 
 
 # --- tossed props -----------------------------------------------------------------------
@@ -387,21 +449,19 @@ func _process(dt: float) -> void:
 	for i in range(_chunks.size() - 1, -1, -1):
 		var c: Array = _chunks[i]
 		var b: RigidBody3D = c[0]
-		var vis: Node3D = c[1]
 		c[4] = float(c[4]) + dt
 		if not b.freeze:
-			vis.global_transform = (c[2] as Transform3D).interpolate_with(c[3], a)
+			_chunks_moved = true
 			# at rest: stop simulating it, it just lies there
 			if float(c[4]) > 1.0 and (b.sleeping or b.linear_velocity.length() < 0.05):
 				b.freeze = true
-				vis.global_transform = b.global_transform
+				c[3] = b.global_transform
 		if float(c[4]) > float(c[5]):
-			var s: float = clampf(1.0 - (float(c[4]) - float(c[5])) / 2.0, 0.0, 1.0)
-			vis.scale = Vector3.ONE * maxf(s, 0.01)
-			if s <= 0.0:
+			_chunks_moved = true
+			if float(c[4]) - float(c[5]) >= 2.0:
 				b.queue_free()
-				vis.queue_free()
 				_chunks.remove_at(i)
+	_draw_chunks()
 	for pr in _props:
 		var b4: RigidBody3D = pr[0]
 		if b4.freeze:
