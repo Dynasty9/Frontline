@@ -21,6 +21,9 @@ caption = "Grass fires a few seconds after catching: glowing ember lines working
 - **Embers, not sparkle.** Short open grass doesn't stand up in flames you can see from above: it burns along a
   thin line of glowing, smoking embers. That line is now the fire, orange where the grass is catching and deep red
   as it cools behind, breathing slowly as the air stirs over it instead of twinkling.
+- **Hotspots and coals in the burn.** The blackened ground inside the ring isn't dead at once: clumps and tussock
+  roots smoulder on as dull red hotspots with brighter hearts, and the ash between is pocked with glowing coals,
+  cooling the further the fire has moved on.
 - **No white sparks.** Grass fires threw the white-hot sparks of a burning wreck. They now lift a few small flecks
   of burning grass off the front, which glow orange, dull to red and go out a little way downwind.
 - **Flames where there's fuel.** Scrub, undergrowth and fuel-soaked grass still burn with flames standing up out
