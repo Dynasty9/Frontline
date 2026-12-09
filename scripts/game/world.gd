@@ -2899,8 +2899,12 @@ func door_in_way(p: Vector3, dir: Vector3) -> Structure:
 
 func vehicles_near(p: Vector3, r: float) -> Array:
 	var out := []
-	for v in vehicles:
-		if Defs.flat(v.position - p).length() <= r:
+	var r2 := r * r
+	for v: Vehicle in vehicles:
+		var vp := v.position
+		var dx := vp.x - p.x
+		var dz := vp.z - p.z
+		if dx * dx + dz * dz <= r2:
 			out.append(v)
 	return out
 
