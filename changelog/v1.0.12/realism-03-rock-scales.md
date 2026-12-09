@@ -1,5 +1,5 @@
 +++
-title = "Blend rock detail across different scales"
+title = "Cliffs without repeating patterns"
 summary = "Broad cliff fractures and smaller joint patterns break up recognisable repeated rock tiles."
 kind = "improved"
 

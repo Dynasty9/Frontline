@@ -7,9 +7,6 @@ kind = "new"
 file = "ping.jpg"
 caption = "Ping beside the frame rate at the top right: LOCAL in a solo battle, whose simulation runs on your computer"
 
-[[screenshots]]
-file = "not-responding.jpg"
-caption = "The notice when the battle's simulation stops answering, with how long it has been"
 +++
 
 - **Ping** (Settings > Display) shows your round trip to the host in milliseconds, with four signal bars, beside the frame rate. In a solo battle it reads LOCAL (the battle's simulation runs on your computer), and HOST when you host.

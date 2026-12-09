@@ -1,5 +1,5 @@
 +++
-title = "Less rendering work on open ground and water"
+title = "Open ground and water are cheaper to draw"
 summary = "Level ground needs fewer texture samples, and rivers and ponds use a lighter mesh. Distant sea sections can be skipped when they are off screen."
 kind = "improved"
 +++

@@ -1,5 +1,5 @@
 +++
-title = "Steadier minimap updates"
+title = "A steadier minimap"
 summary = "Minimap drawing is spread across frames while camera and pointer feedback stays responsive."
 kind = "improved"
 
