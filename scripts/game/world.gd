@@ -1421,7 +1421,7 @@ func scan_ahead(dt: float) -> void:
 		var ahead := []
 		for j in range(firsts[i], firsts[i + 1]):
 			var job: Array = _scan_jobs[j]
-			ahead.append([job[4], job[5], _scan_seen[j]])
+			ahead.append([job[4], job[5], _scan_seen[j], job[1]])
 		s._ahead = ahead
 		s._ahead_tick = sim_ticks
 		s._ahead_eye = (_scan_jobs[firsts[i]][0] if firsts[i] < firsts[i + 1] else s.scan_eye())

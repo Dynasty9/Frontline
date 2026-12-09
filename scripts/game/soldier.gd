@@ -268,7 +268,8 @@ var pace_until := -1.0
 var scan_n := 0
 ## What World.scan_ahead worked out for this tick's scan on the worker
 ## threads: the tick, the eye it looked from, and [d2, contact, seen] for each
-## of the nearest contacts (scan_candidates' order, seven at most).
+## of the nearest contacts (scan_candidates' order, seven at most), with the
+## points of him the line was cast to.
 var _ahead_tick := -1
 var _ahead_eye := Vector3.INF
 var _ahead: Array = []
@@ -1258,7 +1259,10 @@ func _scan_work() -> void:
 		var e: Entity = it[1]
 		if ahead and (e.gone or not _target_valid(e)):
 			continue  # (fallen since the tick began)
-		if bool(it[2]) if ahead else world.combat.can_see_from(eye, e, exclude, cache_sight):
+		# (the line was cast to where he showed himself when the tick began: if
+		# he has come up, gone down or moved since, it is cast again)
+		var cast: bool = ahead and e.exposed_points() == it[3]
+		if bool(it[2]) if cast else world.combat.can_see_from(eye, e, exclude, cache_sight):
 			vis_targets.append(e)
 			if squad:
 				squad.report(e)

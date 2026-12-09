@@ -368,6 +368,11 @@ func on_spawned() -> void:
 		world.fires.ignite(self, 1.0)
 
 
+## FL_DEBUG_SLOW_BUILD=1: every piece whose model took more than 8 ms to
+## build (on the main thread, in one frame) is printed.
+static var _debug_slow := OS.has_environment("FL_DEBUG_SLOW_BUILD")
+
+
 func set_view_active(value: bool) -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self, not value)
@@ -375,6 +380,7 @@ func set_view_active(value: bool) -> void:
 	if value and not srv and (built or (skind == "trench" and trench_depth() > 0.0)) and body == null:
 		_make_body()
 	if value and model == null:
+		var stamp := Time.get_ticks_usec() if _debug_slow else 0
 		_streamed = true
 		_build_model()
 		_streamed = false
@@ -384,6 +390,8 @@ func set_view_active(value: bool) -> void:
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
 			_start_toss()
 		_burn_view()
+		if stamp and Time.get_ticks_usec() - stamp > 8000:
+			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time])
 	if _wreck_soot and value:
 		_update_wreck_soot()
 	if model:

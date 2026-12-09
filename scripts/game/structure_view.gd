@@ -545,7 +545,10 @@ func _process(_dt: float) -> void:
 		_hide_some()
 	if not _stale_meshes.is_empty():
 		_see_out_meshes()
+	var merging := Time.get_ticks_usec()
 	merge_ready_blocks()
+	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
+		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), world.time])
 	world.vp("scenery construction", started)
 	_build_vehicles()
 
