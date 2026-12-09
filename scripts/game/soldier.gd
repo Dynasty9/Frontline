@@ -4642,7 +4642,7 @@ func _perch_tick(dt: float, st: Structure) -> void:
 	cover_threat = _threat_dir(_threats())
 	if not _target_valid(target):
 		_face(Vantage.facing(st, perch), dt, 3.0)
-	_weapon_tick(dt, false, "normal")
+	_weapon_tick(dt, false, FireMode.NORMAL)
 	_choose_act(false)
 
 
