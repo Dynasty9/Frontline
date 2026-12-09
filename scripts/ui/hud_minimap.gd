@@ -774,8 +774,16 @@ func _draw_view(w: World) -> void:
 		return
 	var vs := get_viewport().get_visible_rect().size
 	var pts := PackedVector2Array()
+	# (where the screen's corners meet the level of the ground the camera
+	# looks at: at a few metres a pixel, the hills under them don't show, and
+	# the camera's own ground_point walks the terrain, four long rays a frame
+	# that were most of the minimap's cost)
+	var level := cam.focus_pos.y
 	for sp in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
-		pts.append(_pt(cam.ground_point(sp)))
+		var o := cam.cam.project_ray_origin(sp)
+		var d := cam.cam.project_ray_normal(sp)
+		d.y = minf(d.y, -RtsCamera.MIN_RAY_DIP)
+		pts.append(_pt(o + d * maxf((level - o.y) / d.y, 0.0)))
 	var eye := _pt(cam.cam.global_position)
 	_ink.draw_line(eye, pts[3], Color(1, 1, 1, 0.3), 1.0, true)
 	_ink.draw_line(eye, pts[2], Color(1, 1, 1, 0.3), 1.0, true)

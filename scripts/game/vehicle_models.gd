@@ -247,7 +247,7 @@ static func stock(look_key: String, k: VehicleModels) -> void:
 ## gun, the rotor), not the wheels, skirts or plates a driven vehicle works.
 func copy() -> VehicleModels:
 	var c := VehicleModels.new()
-	c.root = root.duplicate() as Node3D
+	c.root = Mats.copy_tree(root)
 	c.burnt = burnt
 	c.wreck = wreck
 	c.surface_family = surface_family
@@ -432,6 +432,50 @@ func _merge_holder(n: Node3D, off: Vector3) -> void:
 				Mats.set_inst(child, &"armour_section", 0.0 if n == root else 1.0)
 
 
+## A model's parts listed (Build's first piece of work) a slice at a time,
+## without rewriting the many builders as coroutines: the listing runs on a
+## thread of its own, but only ever while the main thread waits for it (the
+## two hand over with semaphores, never running at once), and _add hands back
+## at the end of each slice's time. So the builders touch the shared caches
+## (Res, Mats) as they always did, one thread at a time; the nodes they make
+## are out of the tree. FL_SLICED_BUILD=0 lists in one go, as before.
+class Sliced:
+	static var enabled := OS.get_environment("FL_SLICED_BUILD") != "0" and not OS.has_feature("nothreads")
+	var k: VehicleModels
+	var thread := Thread.new()
+	var go := Semaphore.new()
+	var back := Semaphore.new()
+	var ends_at := 0
+	var finished := false
+
+	func _init(model: VehicleModels, make: Callable) -> void:
+		k = model
+		thread.start(_run.bind(make))
+
+	func _run(make: Callable) -> void:
+		go.wait()
+		make.call()
+		finished = true
+		back.post()
+
+	## (main thread) The listing carried on for about `budget_us`: true once done.
+	func slice(budget_us: int) -> bool:
+		ends_at = Time.get_ticks_usec() + budget_us
+		k._slice = self
+		go.post()
+		back.wait()
+		if finished:
+			thread.wait_to_finish()
+			k._slice = null
+		return finished
+
+	## (the listing's thread) Handed back to the main thread once the slice's time is up.
+	func check() -> void:
+		if Time.get_ticks_usec() >= ends_at:
+			back.post()
+			go.wait()
+
+
 ## A model built a piece at a time. A parked car took 100-250 ms to build, a
 ## tank wreck about 200: a hitch each time one came into view. step() does the
 ## next pieces for up to `budget_us` (at least one) and says whether the model
@@ -462,6 +506,7 @@ class Build:
 
 	func step(budget_us: int) -> bool:
 		var started := Time.get_ticks_usec()
+		_budget = budget_us
 		while not done:
 			if not _next(budget_us < 0):
 				return false  # (its distant mesh isn't ready yet)
@@ -469,10 +514,21 @@ class Build:
 				break
 		return done
 
+	var _budget := -1
+	var _sliced: Sliced
+
 	## The next piece of work: false if it has to wait.
 	func _next(now: bool) -> bool:
 		if _at < 0:
-			if _make.is_valid():
+			if _make.is_valid() and not now and _budget > 0 and Sliced.enabled:
+				# Listing a tank's four hundred parts is 25-35 ms, one piece of
+				# work: it goes in slices (Sliced), a slice a frame.
+				if _sliced == null:
+					_sliced = Sliced.new(k, _make)
+				if not _sliced.slice(_budget):
+					return false
+				_sliced = null
+			elif _make.is_valid():
 				_make.call()
 			k._merge_order(_top, _top_off, _nodes, _offs)
 			_at = 0
@@ -908,6 +964,8 @@ func _add(parent: Node3D, mesh: Mesh, kind: String, col, pos: Vector3, rot := Ve
 	if not burnt and VehicleMaterials.profile(kind, surface_family) in ["armor", "aircraft", "marine", "service"]:
 		mesh = VehicleBody.paint_mesh(mesh)
 	var pt := [mesh, Mats.get_mat(k), t, shadow, pos, rot, scl, null, null]
+	if _slice != null:
+		_slice.check()
 	if profiling:
 		_profile(mesh)
 	if not _baking:
@@ -956,6 +1014,7 @@ func _profile(mesh: Mesh) -> void:
 
 
 var _baking := false  # build(): parts are noted down for _merge_parts (see _add)
+var _slice: Sliced = null  # (being listed in slices: see Sliced)
 ## node -> its parts noted down: [mesh, material, tint, shadow, position, rotation,
 ## scale, basis (or null: from rotation and scale), material set over it (or null)]
 var _parts := {}
