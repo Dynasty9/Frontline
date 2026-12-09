@@ -11,7 +11,7 @@ const STYLES := {
 	"armored": {"sheet": 0.035, "pin": 0.019, "grip": 0.014},
 }
 
-static func closed(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, hinges: Array[Vector2], handle: Vector2, mat: String, col = null, style := "utility", divisions := 0) -> void:
+static func closed(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, hinges: Array[Vector2], handle: Vector2, mat: String, col: Variant = null, style := "utility", divisions := 0) -> void:
 	assert(STYLES.has(style))
 	var spec: Dictionary = STYLES[style]
 	var thickness: float = spec.sheet
@@ -33,7 +33,7 @@ static func _up(surface: VehicleSurface, uv: Vector2) -> Vector3:
 ## `mirror` swings the straps to the other side of the pin (the middle
 ## knuckle's onto the side the outer two had), the hinge of the opposite door
 ## of a pair; it is the same hinge as one given `axis` reversed.
-static func hinge(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3, axis: Vector3, radius := 0.014, mat := "paint", col = null, mirror := false) -> void:
+static func hinge(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3, axis: Vector3, radius := 0.014, mat := "paint", col: Variant = null, mirror := false) -> void:
 	var tangent := axis.cross(normal).normalized() * (-1.0 if mirror else 1.0)
 	var pin := at + normal * radius
 	# The pin shows only in the gaps between the knuckles: six sides, its ends
@@ -43,14 +43,16 @@ static func hinge(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3
 	for side: float in [-1.0, 1.0]:
 		var end := pin + axis * side * radius * 2.8
 		VehicleBody.rod(k, parent, end - axis * side * radius * 0.18, end + axis * side * radius * 0.18, radius * 0.76, "steel", null, 6, false, -1.0, false, true)
+	# A knuckle's end faces the next knuckle a few millimetres away across a
+	# slot the pin fills, so only the outer two knuckles' outer ends are closed.
 	for i in 3:
 		var middle := pin + axis * (i - 1) * radius * 1.7
-		VehicleBody.rod(k, parent, middle - axis * radius * 0.72, middle + axis * radius * 0.72, radius, mat, col, 8, false)
+		VehicleBody.rod(k, parent, middle - axis * radius * 0.72, middle + axis * radius * 0.72, radius, mat, col, 8, false, -1.0, i == 0, i == 2)
 		var foot := middle + tangent * radius * (2.2 if i == 1 else -2.2) - normal * radius
 		VehicleFrames.beam(k, parent, middle - normal * radius * 0.6, foot, radius * 1.3, radius * 0.65, mat, col)
 		VehicleBody.fastener(k, parent, foot, normal, radius * 0.38)
 
-static func pull(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3, along: Vector3, length := 0.14, radius := 0.012, mat := "metal_dark", col = null) -> void:
+static func pull(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3, along: Vector3, length := 0.14, radius := 0.012, mat := "metal_dark", col: Variant = null) -> void:
 	var a := at - along.normalized() * length * 0.5
 	var b := at + along.normalized() * length * 0.5
 	var rise := normal.normalized() * radius * 2.7
@@ -65,7 +67,7 @@ static func pull(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3,
 		VehicleBody.rod(k, parent, p, p + rise, radius, mat, col, 6, false, -1.0, false, true)
 	VehicleBody.rod(k, parent, a + rise, b + rise, radius, mat, col, 8, false)
 
-static func rectangle(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, mat: String, col = null, style := "utility") -> void:
+static func rectangle(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, mat: String, col: Variant = null, style := "utility") -> void:
 	var basis := Basis.from_euler(rotation)
 	var surface := VehicleSurface.plane(center - basis.x * size.x * 0.5 - basis.y * size.y * 0.5, basis.x * size.x, basis.y * size.y)
 	var hinge_x := 0.92 if basis.x.z < 0.0 else 0.08
@@ -77,7 +79,7 @@ static func rectangle(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 ## and ramp panels whose hardware differs from a passenger door. The sealed
 ## face (gasket and folded edge) looks along +axis; `facing` -1 turns it to
 ## -axis within the same slab, for the other door of a mirrored pair.
-static func leaf(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col = null, rotation := Vector3.ZERO, axis := 2, facing := 1.0) -> void:
+static func leaf(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO, axis := 2, facing := 1.0) -> void:
 	var basis := Basis.from_euler(rotation)
 	var u := Vector3.RIGHT
 	var v := Vector3.UP
@@ -108,7 +110,7 @@ static func leaf(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector
 ## An old stub handle standing out of a door becomes a lever as far out
 ## (`reach` its protrusion); an old bar lying on a door keeps its length and
 ## depth with `at` 1.75 radii in from the bar's back end and `length` the rest.
-static func lever(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3, along: Vector3, length := 0.16, reach := 0.06, radius := 0.02, mat := "gunmetal_w", col = null) -> void:
+static func lever(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3, along: Vector3, length := 0.16, reach := 0.06, radius := 0.02, mat := "gunmetal_w", col: Variant = null) -> void:
 	var z := normal.normalized()
 	var x := (along - z * along.dot(z)).normalized()
 	if x.is_zero_approx():
@@ -145,7 +147,7 @@ static func lever(k: VehicleModels, parent: Node3D, at: Vector3, normal: Vector3
 ## The knuckles stay on the line from `a` to `b`, the pin's heads stand 0.35
 ## radii past each end, and the leaves lie behind the knuckles, reaching 2.4
 ## radii either side of the line. `knuckles` 0 spaces them about 5 radii apart.
-static func piano_hinge(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, normal: Vector3, mat := "gunmetal_w", col = null, knuckles := 0) -> void:
+static func piano_hinge(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, normal: Vector3, mat := "gunmetal_w", col: Variant = null, knuckles := 0) -> void:
 	var length := a.distance_to(b)
 	if length < radius:
 		return
@@ -181,7 +183,7 @@ static func piano_hinge(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3
 ## the stations along a curved skin and the bolts' spacing), `lift` how far
 ## the flanges stand out of the skin and `depth` how far the rail is seated
 ## below it, as the old strip's. Doors and their animation stay with the family.
-static func slide_rail(k: VehicleModels, parent: Node3D, surface: VehicleSurface, length: float, lift := 0.02, depth := 0.03, mat := "gunmetal_w", col = null) -> void:
+static func slide_rail(k: VehicleModels, parent: Node3D, surface: VehicleSurface, length: float, lift := 0.02, depth := 0.03, mat := "gunmetal_w", col: Variant = null) -> void:
 	var stations := clampi(ceili(length / 0.3), 1, 16)
 	for band: Vector2 in [Vector2(0.0, 0.24), Vector2(0.76, 1.0)]:
 		k._add(parent, surface.patch(_band(stations, 0.0, 1.0, band.x, band.y), lift, lift + depth), mat, col, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)

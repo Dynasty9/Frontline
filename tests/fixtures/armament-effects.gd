@@ -127,16 +127,42 @@ func _ready() -> void:
 	var flash_index: int = field.fx.gunfx._fl.i
 	v.explode(p + Vector3.UP * 8.0, 1.4, "he")
 	check(not layers.afterburn.visible and not layers.flaming.visible, "Airbursts clear recycled ground flames")
-	check(field.fx.gunfx._fl.i == (flash_index + 1) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash in the shared batch")
+	check(field.fx.gunfx._fl.i == (flash_index + 2) % field.fx.gunfx._fl.mm.instance_count, "Airbursts immediately queue their brief flash and its glare in the shared batch")
 	check(not layers.flash.visible, "A batched flash does not double up with a delayed particle flash")
-	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
+	var air: BlastFlipbooks.Blast = v.blasts._pools.fuel[-2]
 	check(is_equal_approx(float(air.material.get_shader_parameter("fuel")), 0.0), "HE airbursts never inherit fuel emission")
+	var charge: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
+	check(float(charge.material.get_shader_parameter("burn")) > 0.0 and float(charge.material.get_shader_parameter("burn")) < 1.5, "The charge inside a burst is fire for an instant, not a fuel fire")
+	check(is_equal_approx(charge.mesh.global_position.y, p.y + 8.0), "The charge's fire and smoke stay at the airburst's altitude")
 	check(is_equal_approx(air.mesh.global_position.y, p.y + 8.0), "Airbursts stay at their altitude")
 	var puff_index: int = field.fx.gunfx._pf.i
 	field.fx.gunfx.blast_fragments(p + Vector3.UP * 8.0, 1.4, "he", false, 1.0)
 	check(field.fx.gunfx._pf.i == puff_index, "Airbursts do not emit ground dust")
 	field.fx.gunfx.blast_fragments(p, 1.4, "he", true, 1.0)
 	check(field.fx.gunfx._pf.i != puff_index, "Ground bursts emit pooled dust")
+	# an attack plane's 30 mm round: a spark and a spike of earth from the
+	# pooled layers, never a shell burst of its own
+	puff_index = field.fx.gunfx._pf.i
+	flash_index = field.fx.gunfx._fl.i
+	field.fx.gunfx.cannon_strike(p, 60.0)
+	check(field.fx.gunfx._pf.i != puff_index and field.fx.gunfx._fl.i != flash_index, "A cannon strike throws pooled earth and a spark")
+	var rigs: Array = v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	field.fx._explode(p, 0.68, "gau8")
+	check(v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == rigs, "A cannon strike in the ground raises no shell burst")
+	# an IFV's 25 mm HE: the black puff and its fragments from the pooled
+	# layers, earth only when it bursts on the ground
+	puff_index = field.fx.gunfx._pf.i
+	var spark_index: int = field.fx.gunfx._sp.i
+	field.fx.gunfx.autocannon_burst(p + Vector3.UP * 3.0, 60.0, true)
+	var air_puffs: int = posmod(field.fx.gunfx._pf.i - puff_index, field.fx.gunfx._pf.mm.instance_count)
+	check(air_puffs > 0 and field.fx.gunfx._sp.i != spark_index, "An autocannon airburst is a pooled puff and fragments")
+	puff_index = field.fx.gunfx._pf.i
+	field.fx.gunfx.autocannon_burst(p, 60.0, false)
+	check(posmod(field.fx.gunfx._pf.i - puff_index, field.fx.gunfx._pf.mm.instance_count) > air_puffs, "An autocannon round on the ground kicks up earth as well")
+	rigs = v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	var small_rigs: Array = v._rigs.s.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0)))
+	field.fx._explode(p, 0.38, "ac")
+	check(v._rigs.s.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == small_rigs and v._rigs.m.map(func(r: Node3D) -> float: return float(r.get_meta("t", 0.0))) == rigs, "An autocannon round raises no shell burst")
 	var panel := p + Vector3.UP * 0.8
 	field.fx.play(Fx.tank_knockout(panel))
 	var mounted: BlastFlipbooks.Blast = v.blasts._pools.fuel[-1]
@@ -239,20 +265,27 @@ func _ready() -> void:
 	field.atmo = atmo
 	add_child(atmo)
 	atmo.set_process(false)
-	atmo._spawn_flare(p)
-	atmo._flare_t = 999.0
-	var f: Array = atmo._flares[0]
-	f[3] = 26.0
+	field.flares = Flares.new(field)
+	field.flares.add(1, p + Vector3(0, 36, 0), field.time, 26.0, 0.0, -1)
+	atmo._flares_tick()
+	var f: Array = atmo.flare_views.views[1]
 	var start: Vector3 = (f[0] as Node3D).position
-	atmo._flares_tick(1.0)
+	var swing0: Quaternion = (f[1] as Node3D).quaternion
+	field.time += 1.0
+	atmo._flares_tick()
 	check((f[0] as Node3D).position.y < start.y, "Illumination flares descend")
 	check((f[0] as Node3D).position.x != start.x, "Illumination flares drift with the wind")
-	atmo._flares_tick(float(f[3]))
+	check(not (f[1] as Node3D).quaternion.is_equal_approx(swing0), "The charge swings under its chute")
+	check((f[2] as OmniLight3D).light_energy > 1.0, "A burning flare lights the ground")
+	field.time += 26.0
+	atmo._flares_tick()
 	check((f[0] as Node3D).position.y < field.floor_height + 2.0, "Long-burning flares keep descending near the ground")
-	for emitter: GeometryInstance3D in (f[5] as Node3D).get_children():
+	check((f[0] as Node3D).position.y >= field.floor_height, "and come to rest on it, not under it")
+	for emitter: GeometryInstance3D in (f[4] as Node3D).get_children():
 		check(not Vfx.is_emitting(emitter), "Flare emitters stop when the charge burns out")
-	atmo._flares_tick(5.0)
-	check(atmo._flares.is_empty(), "Spent flares drain their smoke and are removed")
+	field.time += 7.0
+	atmo._flares_tick()
+	check(atmo.flare_views.views.is_empty(), "Spent flares drain their smoke and are removed")
 	# A light HE scorch must stay light while fading and after a pool reuse.
 	while v._decals.size() < 70:
 		v.scorch(p, 1.0)

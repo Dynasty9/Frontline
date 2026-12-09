@@ -1,0 +1,31 @@
+{
+  "entry": "changelog/unreleased/animated-men-in-every-role.md",
+  "title": "Every soldier moves like a rifleman",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "Machine gunners, anti-tank and anti-aircraft men, engineers, medics, mortarmen and commanders on both sides now use the same fully animated soldier as the riflemen, each in his side's camouflage and holding his own weapon, with his launcher, mortar or spade on his back.",
+  "medium": "still",
+  "stage": "python tools/launch.py shot --res 1600x900 (xvfb, Low, Compatibility renderer on llvmpipe) -- --scenario=lineup --seed=1 --nohud --focus=0,2 --zoom=16 --pitch=-28 --cam-yaw=3.14159 --shot-at=3; before with the parent's soldier_model.gd.",
+  "rationale": "The change is which model each job wears, so one matched still of every kind of man side by side shows it; a fight still shows them in play.",
+  "source_ref": "claude/animated-all-roles-1796761131 (Godot 4.7.2, Linux cloud, no GPU). Line-up crop x120-1520 y240-780, scaled to 1600 wide.",
+  "limitations": [
+    "Rendered at Low graphics in the Compatibility renderer on a software rasterizer.",
+    "Stills: the motion itself is the riflemen's existing captured animation."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/animated-men-in-every-role/lineup-before.jpg",
+      "sha256": "d5d88a49dfb3968f082fe0268e9ef258601d39e0cb193e7465e6949c908d957b"
+    },
+    {
+      "file": "changelog/unreleased/animated-men-in-every-role/lineup-after.jpg",
+      "sha256": "5473054e72f85585c8a3b539d776f3eae0ca3173523bcdf9e8846af5574c3340"
+    },
+    {
+      "file": "changelog/unreleased/animated-men-in-every-role/lineup-close.jpg",
+      "sha256": "93fc2e0ca06672817fb6eeb5d7f70093259efb904f0d85fd7fdbc88678325944",
+      "caption": "Crop x220-1500 y280-540 of the after frame."
+    }
+  ],
+  "output": null
+}

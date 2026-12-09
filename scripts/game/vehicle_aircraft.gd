@@ -4,7 +4,7 @@ extends RefCounted
 
 ## Rocket pod with a rolled lip, recessed tube bores and separate mounting bands.
 ## Radius and length are independent; seven- and nineteen-tube patterns differ.
-static func rocket_pod(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, material := "paint", col = null, tubes := 7) -> void:
+static func rocket_pod(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, material := "paint", col: Variant = null, tubes := 7) -> void:
 	assert(tubes == 7 or tubes == 19)
 	var r := radius
 	var ln := length
@@ -32,12 +32,21 @@ static func rocket_pod(k: VehicleModels, parent: Node3D, center: Vector3, radius
 	for hole in holes:
 		var pos := center + Vector3(hole.x, hole.y, front + 0.003)
 		k._add(parent, tube, "steel", Color(0.23, 0.24, 0.22), pos)
+	# A loaded pod: each rocket's warhead, olive drab under its fuze, filling
+	# its tube's mouth a hand inside the lip (a Hydra's M151, an S-8's head), so
+	# the face reads as a pod of rockets and not a pepperpot of empty holes.
+	# Wrecks keep the old empty face.
+	if not k.wreck:
+		var war := [Vector2(0, -0.006), Vector2(bore * 0.24, 0.004), Vector2(bore * 0.58, 0.02), Vector2(bore * 0.72, 0.034)]
+		var head := VehicleProfiles.revolve(war, 6, 50.0)
+		for hole in holes:
+			k._add(parent, head, "paint", Color(0.3, 0.32, 0.24), center + Vector3(hole.x, hole.y, front + 0.012), Vector3.ZERO, Vector3.ONE, false)
 	k._box(parent, Vector3(r * 0.5, 0.055, ln * 0.4), center + Vector3(0, r + 0.015, 0), "metal_dark")
 
 
 ## Double-wall duct between authored loops. The rim is open; a dark engine face
 ## sits at the back, rather than painting a disc over the mouth.
-static func duct(k: VehicleModels, parent: Node3D, lip: PackedVector3Array, back: PackedVector3Array, thickness: float, material: String, col, inner_col, facing := -1.0, crease := 40.0, outer := true) -> void:
+static func duct(k: VehicleModels, parent: Node3D, lip: PackedVector3Array, back: PackedVector3Array, thickness: float, material: String, col: Variant, inner_col, facing := -1.0, crease := 40.0, outer := true) -> void:
 	assert(lip.size() == back.size() and lip.size() >= 3)
 	if outer:
 		k._add(parent, VehicleProfiles.loft([lip, back], crease, false), material, col, Vector3.ZERO)
@@ -80,7 +89,7 @@ static func inset(ring: PackedVector3Array, distance: float) -> PackedVector3Arr
 ## a material's own finish. The sway braces' hardware scales with `width`
 ## (unchanged at the default 0.09); `braces` off leaves them to a launcher
 ## that brings its own.
-static func hardpoint(k: VehicleModels, parent: Node3D, top: Vector3, length: float, height: float, col, payload_radius := 0.0, width := 0.09, mat := "aircraft", rise := 0.08, braces := true) -> Vector3:
+static func hardpoint(k: VehicleModels, parent: Node3D, top: Vector3, length: float, height: float, col: Variant, payload_radius := 0.0, width := 0.09, mat := "aircraft", rise := 0.08, braces := true) -> Vector3:
 	var profile := [-length * 0.5, rise, length * 0.5, rise, length * 0.4, -height, -length * 0.3, -height]
 	var key := "hardpoint_" + var_to_str([length, height, width] if rise == 0.08 else [length, height, width, rise])
 	k._add(parent, VehicleModels.extrude_x(key, profile, -width * 0.5, width * 0.5), mat, col, top)
@@ -134,7 +143,7 @@ static func gear_leg(k: VehicleModels, parent: Node3D, top: Vector3, axle: Vecto
 		VehicleBody.rod(k, parent, at - direction * radius * 0.18, at + direction * radius * 0.18, radius * 1.06, "steel", null, 10, false)
 
 ## Pitot boom retains its exact endpoints, with a tapered tip and mounting sleeve.
-static func pitot(k: VehicleModels, parent: Node3D, base: Vector3, tip: Vector3, radius: float, mat := "steel", col = null) -> void:
+static func pitot(k: VehicleModels, parent: Node3D, base: Vector3, tip: Vector3, radius: float, mat := "steel", col: Variant = null) -> void:
 	var neck := base.lerp(tip, 0.22)
 	VehicleBody.rod(k, parent, base, neck, radius * 1.2, mat, col, 8, false, -1.0, true, false)
 	VehicleBody.rod(k, parent, neck, tip, radius, mat, col, 8, false, radius * 0.32, false, true)
@@ -143,7 +152,7 @@ static func pitot(k: VehicleModels, parent: Node3D, base: Vector3, tip: Vector3,
 
 ## Authored nacelle stations preserve the engine silhouette. The shared builder
 ## supplies smooth skin, section seams and service fasteners at those stations.
-static func cowling(k: VehicleModels, parent: Node3D, rings: Array, center: Vector3, mat: String, col = null) -> void:
+static func cowling(k: VehicleModels, parent: Node3D, rings: Array, center: Vector3, mat: String, col: Variant = null) -> void:
 	var mount := k._pivot(parent, center)
 	k._add(mount, VehicleProfiles.loft(rings, 55.0, true), mat, col, Vector3.ZERO)
 	for index in range(1, rings.size() - 1):
@@ -160,7 +169,7 @@ static func cowling(k: VehicleModels, parent: Node3D, rings: Array, center: Vect
 	k._fold(mount)
 
 ## A bent skid runner with replaceable wear shoes at its support stations.
-static func skid_runner(k: VehicleModels, parent: Node3D, points: Array, supports: Array, radius: float, mat := "gunmetal_w", col = null) -> void:
+static func skid_runner(k: VehicleModels, parent: Node3D, points: Array, supports: Array, radius: float, mat := "gunmetal_w", col: Variant = null) -> void:
 	# VehicleFrames.path's tubes and joint balls, the tubes on one band of
 	# sides and open at the joints, whose balls close them.
 	for i in points.size() - 1:
@@ -189,7 +198,7 @@ static var _nozzles := {}
 ## to `end_radius`: an open shell (no cap over the outlet), a soot-dark liner,
 ## the turbine's tail cone and a heat-tinted rolled lip, all aimed along a-b so
 ## the outlet disc can no longer sit crooked in the pipe.
-static func turbine_exhaust(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, end_radius: float, mat := "gunmetal_w", col = null) -> void:
+static func turbine_exhaust(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, end_radius: float, mat := "gunmetal_w", col: Variant = null) -> void:
 	var length := a.distance_to(b)
 	if length < 0.01:
 		return
@@ -293,7 +302,7 @@ static func _fin_section(y: float, front: float, rear: float, thickness: float) 
 ## body; without one, the two suspension lugs the rail would grip stand on
 ## the spine. Seams mark the guidance section and the motor's joint, and the
 ## motor ends in a sooted nozzle. The seeker's glass is left off wrecks.
-static func missile(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, col = null, nose := Vector3.ZERO, surfaces: Array = [], band := Vector2.ZERO, rail := Vector3.ZERO, rail_z := 0.0, mat := "paint", nose_col = null) -> void:
+static func missile(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, col: Variant = null, nose := Vector3.ZERO, surfaces: Array = [], band := Vector2.ZERO, rail := Vector3.ZERO, rail_z := 0.0, mat := "paint", nose_col = null) -> void:
 	var m := k._pivot(parent, center)
 	var r := radius
 	var front := -length * 0.5
@@ -389,7 +398,7 @@ const POD_ECM := 3
 ## under the body at the z values in `fairings`. `fins` adds that many tail
 ## fins (a drop tank's three: one under, two above the sides). `n` is the
 ## old loft's segment count. Registers nothing.
-static func pod(k: VehicleModels, parent: Node3D, center: Vector3, stations: Array, mat: String, col, joints: Array = [], kind := POD_STORE, fins := 0, fairings: Array = [], adapter := Vector3.ZERO, n := 16) -> void:
+static func pod(k: VehicleModels, parent: Node3D, center: Vector3, stations: Array, mat: String, col: Variant, joints: Array = [], kind := POD_STORE, fins := 0, fairings: Array = [], adapter := Vector3.ZERO, n := 16) -> void:
 	var m := k._pivot(parent, center)
 	var z0 := float((stations[0] as Array)[0])
 	var z1 := float((stations[stations.size() - 1] as Array)[0])
@@ -479,7 +488,7 @@ static func tank_stations(barrel_front: float, barrel_back: float, radius: float
 
 
 ## `col` darkened by `amount` (lightened when negative); null stays null.
-static func _shade(col, amount: float) -> Variant:
+static func _shade(col: Variant, amount: float) -> Variant:
 	if not col is Color:
 		return null
 	var c: Color = col
@@ -499,7 +508,7 @@ static func _piece(stations: Array, a: float, b: float) -> Array:
 ## A targeting pod's sensor head: its stations as an eight-sided faceted
 ## loft (a flat under it) and a window framed on the facet that looks most
 ## nearly forward and down, where the sensor looks out.
-static func _sensor_head(k: VehicleModels, parent: Node3D, piece: Array, mat: String, col) -> void:
+static func _sensor_head(k: VehicleModels, parent: Node3D, piece: Array, mat: String, col: Variant) -> void:
 	var rings := []
 	for s: Array in piece:
 		var q := VmPlane._sp(s)
@@ -557,7 +566,7 @@ static var _fans := {}
 ## turboshaft's front frame). `dust` (length, base radius) puts a dust
 ## protector's cone ahead of the face in mat / col, its base on the face, so
 ## the annulus round it is the intake. Registers nothing; no glass.
-static func intake_face(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, facing: Vector3, hub: float, spinner := 0.0, blades := 0, vanes := 0, dust := Vector2.ZERO, mat := "gunmetal_w", col = null) -> void:
+static func intake_face(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, facing: Vector3, hub: float, spinner := 0.0, blades := 0, vanes := 0, dust := Vector2.ZERO, mat := "gunmetal_w", col: Variant = null) -> void:
 	var m := k._pivot(parent, center)
 	var dir := facing.normalized()
 	if not dir.is_zero_approx():
@@ -636,13 +645,7 @@ static func _fan(count: int, r0: float, r1: float, chord: float, thickness: floa
 		var tip: PackedVector3Array = rings[2]
 		VehicleProfiles._tri(vs, ns, tip[0], tip[1], tip[2], d, d, d, d)
 		VehicleProfiles._tri(vs, ns, tip[0], tip[2], tip[3], d, d, d, d)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(mesh, arr)
+	var mesh := Res.triangles(vs, ns)
 	_fans[key] = mesh
 	return mesh
 
@@ -671,7 +674,7 @@ static func _fan(count: int, r0: float, r1: float, chord: float, thickness: floa
 ## strut's clevis then sit on forged fittings that run from a few centimetres
 ## inside the skin out to them, so the gear hangs from the airframe. Registers
 ## nothing.
-static func trailing_gear(k: VehicleModels, parent: Node3D, pivot: Vector3, strut_top: Vector3, axle: Vector3, wheel: Vector2, beam_radius: float, strut_radius: float, mat := "gunmetal_w", col = null, fairing := Vector3.ZERO, fairing_mat := "paint", fairing_col = null, hub: Node3D = null, hub_radius := 0.0, hub_segments := 8, hull := Vector2.ZERO) -> void:
+static func trailing_gear(k: VehicleModels, parent: Node3D, pivot: Vector3, strut_top: Vector3, axle: Vector3, wheel: Vector2, beam_radius: float, strut_radius: float, mat := "gunmetal_w", col: Variant = null, fairing := Vector3.ZERO, fairing_mat := "paint", fairing_col = null, hub: Node3D = null, hub_radius := 0.0, hub_segments := 8, hull := Vector2.ZERO) -> void:
 	var side := signf(axle.x - pivot.x)
 	if side == 0.0:
 		side = 1.0 if axle.x >= 0.0 else -1.0
@@ -778,7 +781,7 @@ static func trailing_gear(k: VehicleModels, parent: Node3D, pivot: Vector3, stru
 ## the axle. `brace_top` (ZERO for none) is the old brace tube's upper end: a
 ## drag brace of `brace_radius` from there to the leg below its middle, in
 ## collars at both ends. Registers nothing.
-static func tailwheel(k: VehicleModels, parent: Node3D, top: Vector3, axle: Vector3, wheel: Vector2, leg_radius: float, brace_top := Vector3.ZERO, brace_radius := 0.0, mat := "gunmetal_w", col = null) -> void:
+static func tailwheel(k: VehicleModels, parent: Node3D, top: Vector3, axle: Vector3, wheel: Vector2, leg_radius: float, brace_top := Vector3.ZERO, brace_radius := 0.0, mat := "gunmetal_w", col: Variant = null) -> void:
 	var r := wheel.x
 	var lr := leg_radius
 	var arm := clampf(r * 0.09, 0.012, 0.03)
@@ -828,7 +831,7 @@ static var _cells := {}
 ## stand under 5 mm proud of its face. Every lip is one cached mesh and every
 ## cap another, so a dispenser costs four parts whatever its count.
 ## Registers nothing.
-static func dispenser(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, face: Vector3, rows: int, cols: int, mat := "gunmetal_w", col = null, field := Vector2.ZERO) -> void:
+static func dispenser(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, face: Vector3, rows: int, cols: int, mat := "gunmetal_w", col: Variant = null, field := Vector2.ZERO) -> void:
 	var m := k._pivot(parent, center)
 	m.rotation = rotation
 	var f := face.normalized()
@@ -883,19 +886,8 @@ static func _cell_meshes(rows: int, cols: int, pitch: Vector2, radius: float) ->
 				VehicleProfiles._tri(lv, ln, i0, i1, c + d1 * inner + base, wn, wn, wn, wn)
 				VehicleProfiles._tri(lv, ln, i0, c + d1 * inner + base, c + d0 * inner + base, wn, wn, wn, wn)
 				VehicleProfiles._tri(cv, cn, cc, cc + d0 * cap, cc + d1 * cap, z, z, z, z)
-	_cells[key] = [_flat_mesh(lv, ln), _flat_mesh(cv, cn)]
+	_cells[key] = [Res.triangles(lv, ln), Res.triangles(cv, cn)]
 	return _cells[key]
-
-
-static func _flat_mesh(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(mesh, arr)
-	return mesh
 
 
 ## A surface for fittings laid on the skin: metres along `along` (x) and
@@ -1017,7 +1009,7 @@ static func formation_light(k: VehicleModels, parent: Node3D, center: Vector3, s
 ## away from it (negative: behind the slipway's back end, as on the A-10's
 ## nose; 0 none), in `lead_col` (white; the F-16's low-visibility lines are
 ## dark); like other markings they are left off wrecks. `skin` lays it all on a curved skin (see _face). Registers nothing.
-static func refuel_receptacle(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, normal: Vector3, forward: Vector3, open := false, height := 0.0, lead := 0.0, mat := "aircraft", col = null, skin := Callable(), lead_col := Color(0.85, 0.85, 0.8)) -> void:
+static func refuel_receptacle(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, normal: Vector3, forward: Vector3, open := false, height := 0.0, lead := 0.0, mat := "aircraft", col: Variant = null, skin := Callable(), lead_col := Color(0.85, 0.85, 0.8)) -> void:
 	var surface := _face(center, normal, forward, skin)
 	var curved := skin.is_valid()
 	var hl := size.x * 0.5
@@ -1095,7 +1087,7 @@ const _MK84 := [Vector2(-0.5, 0.087), Vector2(-0.459, 0.42), Vector2(-0.387, 0.7
 ## 3.7 cm proud of the case. `col` paints the case and fins (olive when null);
 ## the guidance group is store grey. The seeker's glass is left off wrecks.
 ## Registers nothing.
-static func bomb(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, kit := BOMB_GP, col = null, mat := "paint") -> void:
+static func bomb(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, kit := BOMB_GP, col: Variant = null, mat := "paint") -> void:
 	var m := k._pivot(parent, center)
 	var L := length
 	var r := radius
@@ -1210,7 +1202,7 @@ static func _case_radius(st: Array, f: float) -> float:
 ## trunnions, its lid seam, latches and a feed chute across to the cradle
 ## (the 2A42's dual feed). `segments` facets the drum (8 for a faceted stealth
 ## nose). Registers nothing.
-static func chin_turret(k: VehicleModels, turret: Node3D, drum: Vector3, drum_radius: Vector2, drum_height: float, cradle: Vector3, cradle_size: Vector3, mat := "aircraft", col = null, chute := 0.0, magazines := Vector3.ZERO, ball := false, segments := 12) -> void:
+static func chin_turret(k: VehicleModels, turret: Node3D, drum: Vector3, drum_radius: Vector2, drum_height: float, cradle: Vector3, cradle_size: Vector3, mat := "aircraft", col: Variant = null, chute := 0.0, magazines := Vector3.ZERO, ball := false, segments := 12) -> void:
 	var h := drum_height
 	var rt := drum_radius.x
 	var rb := drum_radius.y
@@ -1387,7 +1379,7 @@ static func lines(polylines: Array, width: float) -> PackedVector2Array:
 ## what it lies on, camouflage pattern and all, rather than covering it. It
 ## leaves the pipe narrow and spreads as the exhaust mixes downstream; its
 ## edges wander as a real streak's do, the same every build.
-static func soot(length: float, width: float, mat: String, col = null) -> Array:
+static func soot(length: float, width: float, mat: String, col: Variant = null) -> Array:
 	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	var layers: Array = []
 	for i in 3:

@@ -4,18 +4,22 @@ extends RefCounted
 
 var meshes: Array[Mesh] = []
 var materials: Array[ShaderMaterial] = []
+var aabbs: Array[AABB] = []  # the meshes' bounds, read on Grass's worker thread (place)
 
 func setup() -> void:
 	meshes = [preload("res://assets/foliage/woodland/fern_02-0.res"), preload("res://assets/foliage/woodland/dead_tree_trunk_02-0.res"), _litter(), _fungi(), _butterfly(), preload("res://assets/foliage/woodland/fern_02-1.res"), preload("res://assets/foliage/woodland/tree_stump_01-0.res"), preload("res://assets/foliage/woodland/nettle_plant-0.res"), preload("res://assets/foliage/woodland/nettle_plant-4.res"), preload("res://assets/foliage/woodland/rock_moss_set_01-0.res"), preload("res://assets/foliage/woodland/rock_moss_set_01-2.res"), preload("res://assets/foliage/woodland/grass_medium_01-3.res"), preload("res://assets/foliage/woodland/grass_medium_01-4.res"), preload("res://assets/foliage/woodland/pine_sapling_small-0-leaves.res"), preload("res://assets/foliage/woodland/pine_sapling_small-0-trunk.res"), preload("res://assets/foliage/woodland/pine_sapling_small-1-leaves.res"), preload("res://assets/foliage/woodland/pine_sapling_small-1-trunk.res")]
 	meshes.append(preload("res://assets/foliage/woodland/shrub_02-1.res"))
-	var types := [0, 1, 2, 3, 4, 0, 1, 5, 5, 6, 6, 5, 5, 5, 1, 5, 1, 5]
+	meshes.append(_well())
+	var types := [0, 1, 2, 3, 4, 0, 1, 5, 5, 6, 6, 5, 5, 5, 1, 5, 1, 5, 7]
 	var scans := ["fern_02", "dead_tree_trunk_02", "", "", "", "fern_02", "tree_stump_01", "nettle_plant", "nettle_plant", "rock_moss_set_01", "rock_moss_set_01", "grass_medium_01", "grass_medium_01", "pine_sapling_small-twig", "pine_sapling_small-bark", "pine_sapling_small-twig", "pine_sapling_small-bark"]
 	scans.append("shrub_02")
+	scans.append("")
 	var shader := CloudShadow.make(MapDims.shader(SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
 	for i in meshes.size():
 		var material := ShaderMaterial.new()
 		material.shader = shader
 		material.set_shader_parameter("kind", types[i])
+		material.set_shader_parameter("evergreen", i in [13, 15])  # (the pine saplings' needles keep their green in winter)
 		if scans[i] != "":
 			material.set_shader_parameter("surface", load("res://assets/foliage/woodland/%s-color.png" % scans[i]))
 			material.set_shader_parameter("surface_map", load("res://assets/foliage/woodland/%s-surface.png" % scans[i]))
@@ -24,32 +28,45 @@ func setup() -> void:
 		else:
 			material.set_shader_parameter("surface", preload("res://assets/foliage/broadleaf.png"))
 		materials.append(material)
+		aabbs.append(meshes[i].get_aabb())
 
-func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
+
+## The trees whose floor reaches into a chunk (main thread: the world's index).
+static func trees_near(grass: Grass, cell: Vector2i) -> Array[Vector3]:
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var trees: Array[Vector3] = []
 	for tree in grass.atmo.world.structures_near(origin + Vector3(16, 0, 16), 32.0):
 		if tree.skind == "tree" and (int(tree.variant) & 16) == 0:
 			trees.append(tree.position)
+	return trees
+
+
+## Where the forest floor's plants go in a chunk: on Grass's worker thread, from
+## the job's own copies of the ground (Grass.ChunkJob), never the live world.
+static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
+	var cell := job.cell
+	var trees := job.trees
 	if trees.is_empty():
 		return
+	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(cell) + int(grass.atmo.world.settings.get("seed", 1)) + 81731
+	rng.seed = hash(cell) + job.seed + 81731
 	var transforms := []
 	var colors := []
-	for i in meshes.size():
+	for i in aabbs.size():
 		transforms.append([])
 		colors.append([])
-	for i in (1200 if grass.level == 2 else 400):
+	for i in (1200 if job.level == 2 else 400):
 		var p := origin + Vector3(rng.randf() * Grass.CHUNK, 0, rng.randf() * Grass.CHUNK)
-		if absf(p.x) >= grass.HALF or absf(p.z) >= grass.HALF or grass._is_blocked(p) or grass.atmo.grass_amount(p) <= 0.1:
+		if absf(p.x) >= job.half or absf(p.z) >= job.half or job.is_blocked(p):
 			continue
+		# (the trees before the ground: a far cheaper test, and drawing nothing from the generator)
 		var distance := INF
 		for tree: Vector3 in trees:
 			distance = minf(distance, Vector2(p.x - tree.x, p.z - tree.z).length())
-		if distance < 0.65 or distance > 6.0:
+		if distance < 0.65 or distance > 6.0 or job.amount(p) <= 0.1:
 			continue
-		var patch := grass._shrub_noise.get_noise_2d(p.x * 2.5, p.z * 2.5)
+		var patch := job.noise.get_noise_2d(p.x * 2.5, p.z * 2.5)
 		if rng.randf() > smoothstep(-0.4, 0.25, patch):
 			continue
 		var choice := rng.randf()
@@ -74,7 +91,7 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 			kind = 17
 		elif choice > 0.48:
 			kind = 7 if rng.randf() < 0.65 else 8
-		var damp := grass.atmo.meadow_moisture(p)
+		var damp := job.moisture(p)
 		if kind in [0, 3, 5] and damp < 0.25:
 			continue
 		var yaw := rng.randf() * TAU
@@ -88,12 +105,12 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 		elif kind == 5:
 			scale = rng.randf_range(1.2, 2.0)
 		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * rng.randf_range(0.8, 1.15), scale))
-		var bounds := meshes[kind].get_aabb()
+		var bounds := aabbs[kind]
 		var clear := true
 		# Sample the complete footprint, including the ends of four-metre fallen trunks.
 		for x in range(floori(bounds.position.x * scale), ceili(bounds.end.x * scale) + 1):
 			for z in range(floori(bounds.position.z * scale), ceili(bounds.end.z * scale) + 1):
-				if grass._is_blocked(p + Basis(Vector3.UP, yaw) * Vector3(x, 0, z)):
+				if job.is_blocked(p + Basis(Vector3.UP, yaw) * Vector3(x, 0, z)):
 					clear = false
 		if not clear:
 			continue
@@ -108,10 +125,10 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 			colors[kind + 1].append(colors[kind].back())
 	# Plants root beside solid deadwood and stones, rather than through their tops.
 	var obstacles := []
-	for kind in [1, 6, 9, 10]:
+	for kind: int in [1, 6, 9, 10]:
 		for pose: Transform3D in transforms[kind]:
-			obstacles.append([pose.affine_inverse(), meshes[kind].get_aabb()])
-	for kind in [0, 3, 5, 7, 8, 11, 12, 13, 15, 17]:
+			obstacles.append([pose.affine_inverse(), aabbs[kind]])
+	for kind: int in [0, 3, 5, 7, 8, 11, 12, 13, 15, 17]:
 		for index in range(transforms[kind].size() - 1, -1, -1):
 			var pose: Transform3D = transforms[kind][index]
 			for obstacle: Array in obstacles:
@@ -127,17 +144,31 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 				break
 	# Broad root skirts bury the seam where a tree's vertical trunk meets the soil.
 	for tree: Vector3 in trees:
-		if floori(tree.x / Grass.CHUNK) != cell.x or floori(tree.z / Grass.CHUNK) != cell.y or grass._is_blocked(tree) or grass.atmo.grass_amount(tree) <= 0.1:
+		if floori(tree.x / Grass.CHUNK) != cell.x or floori(tree.z / Grass.CHUNK) != cell.y or job.is_blocked(tree) or job.amount(tree) <= 0.1:
 			continue
 		var scale := rng.randf_range(0.55, 0.8)
 		transforms[6].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scale, 0.24, scale)), Vector3(tree.x, -0.04, tree.z)))
 		colors[6].append(Color(rng.randf(), 0, 0.5, 1))
-	for i in meshes.size():
+		# (in snow, the well round the trunk the crown kept the snow off)
+		var well := rng.randf_range(1.0, 1.7)
+		transforms[18].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(well, 1.0, well)), Vector3(tree.x, 0, tree.z)))
+		colors[18].append(Color(rng.randf(), rng.randf(), 0.5, 0))
+	job.wood_xf = transforms
+	job.wood_cd = colors
+
+
+## The forest floor's meshes for what place() worked out (main thread).
+func add_nodes(grass: Grass, job: Grass.ChunkJob, nodes: Array) -> void:
+	var transforms := job.wood_xf
+	var colors := job.wood_cd
+	for i in transforms.size():
 		if transforms[i].is_empty():
 			continue
 		# Reserve fauna placements even when hidden, so weather and Wildlife settings
 		# do not change the random sequence and rearrange plants, rocks or deadwood.
 		if i == 4 and (grass.atmo.mood not in ["day", "golden"] or int(Settings.get_v("wildlife")) == 0):
+			continue
+		if i == 18 and grass.atmo.mood != "snow":
 			continue
 		materials[i].set_shader_parameter("deform_tex", grass.mat.get_shader_parameter("deform_tex"))
 		materials[i].set_shader_parameter("trench_mask", grass.mat.get_shader_parameter("trench_mask"))
@@ -148,8 +179,27 @@ func build(grass: Grass, cell: Vector2i, nodes: Array) -> void:
 		node.extra_cull_margin = 1.5
 		nodes.append(node)
 
+## A tree's well in the snow: a disc a metre across before its scale, its
+## vertex colour red how far out from the trunk (0 at it, 1 at the rim).
+static func _well() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := [0.0, 0.35, 0.7, 1.0]
+	for r in rings.size() - 1:
+		for i in 20:
+			var a0 := TAU * i / 20.0
+			var a1 := TAU * (i + 1) / 20.0
+			var quad := [Vector3(cos(a0), 0, sin(a0)) * rings[r], Vector3(cos(a1), 0, sin(a1)) * rings[r], Vector3(cos(a1), 0, sin(a1)) * rings[r + 1], Vector3(cos(a0), 0, sin(a0)) * rings[r + 1]]
+			for index: int in [0, 2, 1, 0, 3, 2]:
+				var p: Vector3 = quad[index]
+				st.set_normal(Vector3.UP)
+				st.set_color(Color(p.length(), 0, 0))
+				st.set_uv(Vector2(p.x, p.z) * 0.5 + Vector2(0.5, 0.5))
+				st.add_vertex(p + Vector3(0, 0.012, 0))
+	return st.commit()
+
 static func _quad(st: SurfaceTool, points: Array, uv: Array, color := Color.WHITE) -> void:
-	for index in [0, 2, 1, 0, 3, 2]:
+	for index: int in [0, 2, 1, 0, 3, 2]:
 		st.set_normal(Vector3.UP)
 		st.set_color(color)
 		st.set_uv(uv[index])
@@ -206,7 +256,7 @@ static func _butterfly() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Trace the photographed wing; texture coordinates retain the real markings.
 	var outline := [Vector2(208, 327), Vector2(207, 280), Vector2(207, 213), Vector2(211, 150), Vector2(218, 94), Vector2(237, 83), Vector2(268, 111), Vector2(290, 145), Vector2(315, 174), Vector2(344, 180), Vector2(365, 197), Vector2(389, 207), Vector2(413, 215), Vector2(418, 244), Vector2(420, 273), Vector2(431, 297), Vector2(436, 324), Vector2(417, 339), Vector2(389, 352), Vector2(350, 361), Vector2(305, 360), Vector2(257, 348)]
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		for i in range(1, outline.size() - 1):
 			var triangle := [outline[0], outline[i], outline[i + 1]]
 			if side < 0.0:
@@ -229,7 +279,7 @@ static func _butterfly() -> ArrayMesh:
 				st.set_color(Color(0, 0, 0))
 				st.set_uv(Vector2.ZERO)
 				st.add_vertex(Vector3(cos(angle) * section.y, sin(angle) * section.y + 0.001, section.x))
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var base := Vector3(side * 0.001, 0.002, -0.013)
 		var tip := Vector3(side * 0.005, 0.005, -0.025)
 		_quad(st, [base - Vector3(0.00015, 0, 0), base + Vector3(0.00015, 0, 0), tip + Vector3(0.0003, 0, 0), tip - Vector3(0.0003, 0, 0)], UVS, Color(0, 0, 0))
@@ -242,15 +292,31 @@ uniform sampler2D surface : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D surface_map : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-uniform sampler2D scar : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform int kind = 0;
+uniform bool evergreen = false;
+global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 // TERRAIN_TEXTURE_HELPER
 // CLOUD_SHADOW
 varying vec3 wpos;
 varying float variation;
 varying float damp;
 varying float burnt;
+varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
+varying float rise;  // metres above its root
 varying float root_light;
+// (a hash without sin, so it holds steady at the map's far corners)
+float wood_hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+float wood_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(wood_hash(i), wood_hash(i + vec2(1.0, 0.0)), f.x), mix(wood_hash(i + vec2(0.0, 1.0)), wood_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void vertex() {
 	root_light = smoothstep(0.0, 0.35, VERTEX.y);
 	variation = INSTANCE_CUSTOM.r;
@@ -276,7 +342,17 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 uv = (wpos.xz + __MAP_HALF__) / __MAP_SIZE__;
 	float height = terrain_height(deform_tex, uv);
-	burnt = textureLod(scar, uv, 0.0).r;
+	vec2 marks = terrain_heights(scar, uv);
+	burnt = marks.r;
+	thawed = marks.g;
+	rise = VERTEX.y * scale;
+	// In snow the leaf litter, the toadstools and the root flares on the
+	// woodland floor are buried (until a fire or an engine thaws them out
+	// again; a flare is a heavy scan, and every tree has one in each shadow
+	// cascade); round each trunk is a well the crown kept the snow off,
+	// where the needles show (kind 7: only in snow).
+	if ((kind == 2 || kind == 3 || (kind == 6 && INSTANCE_CUSTOM.a > 0.5)) && snow_cover * (1.0 - thawed) > 0.3) VERTEX *= 0.0;
+	if (kind == 7 && snow_cover * (1.0 - thawed) < 0.25) VERTEX *= 0.0;
 	if (textureLod(trench_mask, uv, 0.0).r > 0.3 || height - terrain_geology(deform_tex, uv) < -0.12 || (kind == 4 && burnt > 0.1)) VERTEX *= 0.0;
 	VERTEX.y += height / scale;
 	wpos.y += height;
@@ -303,12 +379,42 @@ void fragment() {
 		cap *= 0.85 + grain * 0.15;
 		col = mix(stem, mix(vec3(0.18, 0.13, 0.075) * (0.65 + gills * 0.35), cap, top), COLOR.r);
 	}
+	if (kind == 7) {
+		// (needles and dead leaves, darker in the damp; the rim ragged)
+		float litter = wood_noise(wpos.xz * 4.1) * 0.6 + wood_noise(wpos.xz * 13.0) * 0.4;
+		col = mix(vec3(0.035, 0.026, 0.017), vec3(0.085, 0.06, 0.035), litter) * mix(1.1, 0.75, damp);
+		ALPHA = 1.0 - smoothstep(0.55, 0.85, COLOR.r + (wood_noise(wpos.xz * 2.3 + variation * 9.0) - 0.5) * 0.45);
+	}
 	if (kind == 4) {
 		vec3 wing = photograph.rgb * 0.8;
 		if (!FRONT_FACING) wing = mix(vec3(dot(wing, vec3(0.3, 0.5, 0.2))), wing, 0.25) * vec3(0.45, 0.4, 0.32);
 		col = mix(vec3(0.012, 0.009, 0.006), wing, COLOR.r);
 	}
 	col *= 1.0 - burnt * 0.85;
+	// Snow (the snow weather): ferns and nettles die back to winter brown, the
+	// saplings' needles keep their green. The stems' feet stand buried; on
+	// deadwood, stumps and mossy stones it lies on the tops with crisp edges,
+	// and the plants hold it in clumps on their upper leaves, one more than the
+	// next. Not where it has burnt or thawed.
+	float snowed = 0.0;
+	if (snow_cover > 0.0 && kind != 4 && kind != 7) {
+		float lies = snow_cover * (1.0 - thawed) * (1.0 - burnt);
+		if ((kind == 0 || kind == 5) && !evergreen) {
+			col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(1.15, 0.95, 0.68), snow_cover * 0.65);
+		}
+		vec3 up_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		float clump = wood_noise(wpos.xz * 1.9 + wpos.y * 1.3) * 0.65 + wood_noise(wpos.xz * 5.3 - wpos.y * 2.1) * 0.35;
+		float plant = wood_noise(wpos.xz * 0.37 + 5.1);
+		float buried = 1.0 - smoothstep(0.04, 0.12 + 0.08 * clump, rise);
+		float top = 0.0;
+		if (kind == 1 || kind == 6) {
+			top = smoothstep(0.0, 0.08, (up_n.y - 0.5) * 2.4 + (clump - 0.5) * 1.3 + (plant - 0.5) * 0.4 - (1.0 - lies) * 1.6);
+		} else {
+			top = smoothstep(0.0, 0.14, abs(up_n.y) * 0.8 + (clump - 0.5) * 1.6 + (plant - 0.5) * 0.8 - 0.84 - (1.0 - lies) * 1.6);
+		}
+		snowed = max(top, buried * lies);
+		col = mix(col, vec3(0.8, 0.83, 0.88) * (0.92 + 0.08 * clump), snowed);
+	}
 	if (OUTPUT_IS_SRGB) col = mix(col * 12.92, 1.055 * pow(max(col,vec3(0.0)),vec3(1.0/2.4)) - 0.055, step(vec3(0.0031308),col));
 	ALBEDO = col;
 	ROUGHNESS = 0.95;
@@ -320,8 +426,9 @@ void fragment() {
 		AO = detail.b * mix(0.75, 1.0, root_light);
 		AO_LIGHT_AFFECT = 0.5;
 	}
-	BACKLIGHT = kind == 0 || kind == 5 ? vec3(0.05,0.08,0.02) : vec3(0.0);
-	if (kind == 0 || kind == 2 || kind == 4 || kind == 5) {
+	ROUGHNESS = mix(ROUGHNESS, 0.85, snowed);
+	BACKLIGHT = kind == 0 || kind == 5 ? vec3(0.05,0.08,0.02) * (1.0 - snowed) : vec3(0.0);
+	if (kind == 0 || kind == 2 || kind == 4 || kind == 5 || kind == 7) {
 		vec3 normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		normal.y = abs(normal.y);
 		NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);

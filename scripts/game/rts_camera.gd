@@ -22,6 +22,16 @@ const PITCH_MAX := -20.0
 ## Never lower than this over the ground: close in, tilting up stops before
 ## the lens ends up in the hedges and the roofs.
 const MIN_HEIGHT := 6.5
+## MIN_HEIGHT clears the hedges, not a town: a two-storey house stands taller,
+## and low over a street, tilted up, the lens went into its attic. So it also
+## keeps ROOF_CLEAR over the buildings under it, rising over ROOF_EASE metres
+## either side of their walls so it glides up over a roof rather than jumping.
+const ROOF_CLEAR := 1.5
+const ROOF_EASE := 5.0
+## The pieces a lens could end up inside (not trees, whose leaves it may brush,
+## nor the walls and cars MIN_HEIGHT already clears).
+const ROOFED := {"house_wall": true, "tall_wall": true, "floor": true, "roof": true, "church": true,
+	"factory": true, "depot": true, "barracks": true, "research": true}
 ## Rays at or above the horizon are taken as meeting the ground this steeply
 ## (so an order given with the cursor in the sky lands far out, not behind us).
 const MIN_RAY_DIP := 0.05
@@ -39,12 +49,22 @@ var pitch_deg := NAN  # debug: a fixed pitch (model close-ups)
 var dist := 55.0
 var target_dist := 55.0
 var focus_pos := Vector3.ZERO
+## Shake is "trauma": blasts add to it, it drains away, and the camera moves
+## by its square, so a small knock barely nudges the view while a shell close by
+## throws it about, and the jolt dies off quickly rather than at a steady rate.
 var _shake := 0.0
+## Shocks still on their way: Vector2(when, how hard), in the camera's own clock.
+## The ground wave from a distant blast reaches you a moment after its flash.
+var _kicks: Array[Vector2] = []
+var _shake_clock := 0.0
+## Smooth noise to shake by: a hand-held camera rocks, it doesn't vibrate
+## (white noise each frame read as a flicker, worst at high frame rates).
+var _shake_noise: FastNoiseLite
 var edge_pan := bool(Settings.get_v("edge_pan"))
 # An embedded movie has no operator, but its pointer can sit at the viewport corner.
 var _recording := not Engine.get_write_movie_path().is_empty()
 var user_moved := false
-var _last_ms := 0
+var _last_us := 0
 var _vel := Vector2.ZERO  # eased keyboard / edge pan, -1..1 on each screen axis
 
 # the middle-mouse drag: turning the view, or holding a spot on the ground under the cursor
@@ -96,6 +116,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if mount_label == &"Periscope":
 		Sfx.cabin_listening(false)
+	if Sfx.ear_cam == cam:
+		Sfx.ear = Vector3.INF
+		Sfx.ear_cam = null
 
 
 ## Jumps straight there (the minimap, test framing).
@@ -140,8 +163,27 @@ func reset_view() -> void:
 	glide_to(focus_pos, -1.0, home_yaw, 0.0)
 
 
-func shake(amount: float) -> void:
+func shake(amount: float, delay := 0.0) -> void:
+	if delay > 0.02:
+		_kicks.append(Vector2(_shake_clock + delay, amount))
+		return
 	_shake = minf(1.2, _shake + amount)
+
+
+## The view's shake this frame: sideways, up and roll (radians), from smooth
+## noise scaled by trauma squared. Zoomed out it moves further, so a jolt reads
+## the same on screen at any height.
+func _shake_offsets() -> Vector3:
+	if _shake <= 0.0:
+		return Vector3.ZERO
+	if _shake_noise == null:
+		_shake_noise = FastNoiseLite.new()
+		_shake_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+		_shake_noise.frequency = 1.0
+		_shake_noise.fractal_type = FastNoiseLite.FRACTAL_NONE  # (one smooth layer: the finer ones jitter)
+	var k := _shake * _shake
+	var t := _shake_clock * 8.0  # (about eight rocks a second)
+	return Vector3(_shake_noise.get_noise_2d(t, 0.0), _shake_noise.get_noise_2d(0.0, t), _shake_noise.get_noise_2d(t, 91.0)) * k
 
 
 ## One notch of the wheel; toward a point on the screen when there is one.
@@ -349,11 +391,12 @@ func suspend(on: bool) -> void:
 		_mmb = false
 		_vel = Vector2.ZERO
 		_shake = 0.0
+		_kicks.clear()
 		return
 	set_process(bool(_suspended[0]))
 	set_process_unhandled_input(bool(_suspended[1]))
 	_suspended = []
-	_last_ms = 0
+	_last_us = 0
 	_apply()
 
 
@@ -374,11 +417,8 @@ func _process(_scaled_dt: float) -> void:
 		world.vp("camera", _t0)
 
 
-func _view_process(_scaled_dt: float) -> void:
-	# use real time so the camera still works while the game is paused or slowed
-	var now := Time.get_ticks_msec()
-	var dt := clampf((now - _last_ms) / 1000.0, 0.0, 0.1) if _last_ms > 0 else 0.016
-	_last_ms = now
+func _view_process(scaled_dt: float) -> void:
+	var dt := _real_dt(scaled_dt)
 	var move := Vector2.ZERO
 	var turn := 0.0
 	var lift := 0.0
@@ -475,7 +515,13 @@ func _view_process(_scaled_dt: float) -> void:
 	dist = lerpf(dist, target_dist, 1.0 - exp(-dt * 10.0))
 	if mount_label == &"Periscope":
 		cam.fov = move_toward(cam.fov, 28.0, dt * 32.0)
-	_shake = maxf(0.0, _shake - dt * 2.0)
+	_shake_clock += dt
+	if not _kicks.is_empty():
+		for i in range(_kicks.size() - 1, -1, -1):
+			if _kicks[i].x <= _shake_clock:
+				_shake = minf(1.2, _shake + _kicks[i].y)
+				_kicks.remove_at(i)
+	_shake = maxf(0.0, _shake - dt * 1.6)
 	_apply()
 	if _zoom_anchor != Vector3.INF:
 		# keep the spot that was under the cursor there while the zoom eases in
@@ -484,6 +530,24 @@ func _view_process(_scaled_dt: float) -> void:
 		_apply()
 		if absf(dist - target_dist) < 0.02:
 			_zoom_anchor = Vector3.INF
+
+
+## This frame's length in real seconds, so the camera keeps moving while the
+## game is paused or slowed. The engine's own frame time, with the game speed
+## taken back out, is smoothed and steady; whole milliseconds of wall clock are
+## not (at 144 fps a frame is 6.9 ms but reads as 6 or 7, so every pan, zoom and
+## glide stepped unevenly and the whole picture shimmered). A movie gets exactly
+## one movie frame per frame, however long it took to draw. Only while time is
+## stopped (time_scale 0) does it fall back to the wall clock, in microseconds.
+func _real_dt(scaled: float) -> float:
+	var now := Time.get_ticks_usec()
+	var dt: float
+	if Engine.time_scale > 0.0001:
+		dt = scaled / Engine.time_scale
+	else:
+		dt = (now - _last_us) / 1000000.0 if _last_us > 0 else 0.016
+	_last_us = now
+	return clampf(dt, 0.0, 0.1)
 
 
 ## The pitch in degrees: the zoom's own, plus the player's tilt.
@@ -498,6 +562,26 @@ static func pitch_for(d: float, t: float) -> float:
 	var k := clampf((d - MIN_DIST) / (MAX_DIST - MIN_DIST), 0.0, 1.0)
 	var p := clampf(lerpf(-38.0, -66.0, k) + t, PITCH_MIN, PITCH_MAX)
 	return minf(p, -rad_to_deg(asin(clampf(MIN_HEIGHT / maxf(d, 0.1), 0.0, 1.0))))
+
+
+## How far the lens at p must rise to keep ROOF_CLEAR over the buildings round
+## it (see ROOF_CLEAR): all of it over a roof, less and less out to ROOF_EASE
+## metres beyond the walls.
+func _roof_lift(p: Vector3) -> float:
+	var lift := 0.0
+	for st: Structure in world.structures_near(p, ROOF_EASE):
+		if not ROOFED.has(st.skind):
+			continue
+		var top := st.position.y + st._vis_height() + ROOF_CLEAR
+		if st.skind == "roof":
+			top += minf(st.foot.x, st.foot.y) * 0.75  # (a pitched roof's ridge stands over its eaves)
+		if top - p.y <= lift:
+			continue
+		var axes: Array = Defs._axes(st.yaw)
+		var d := Vector2(p.x - st.position.x, p.z - st.position.z)
+		var outside := Vector2(maxf(0.0, absf(d.dot(axes[0])) - st.foot.x), maxf(0.0, absf(d.dot(axes[1])) - st.foot.y)).length()
+		lift = maxf(lift, (top - p.y) * (1.0 - smoothstep(0.0, ROOF_EASE, outside)))
+	return lift
 
 
 func _mount_visible() -> bool:
@@ -524,9 +608,14 @@ func _apply() -> void:
 				if load_vehicle and load_vehicle.model and load_vehicle.is_visible_in_tree():
 					var center := load_vehicle.model.to_global(Vector3.UP * load_vehicle._hull_size().y * 0.55)
 					pose = pose.looking_at(center, pose.basis.y)
+			# (a gunner's sight rocks with the hull: a little shift, a little roll)
+			var jolt := _shake_offsets()
+			if jolt != Vector3.ZERO:
+				pose.basis = pose.basis * Basis(Vector3.BACK, jolt.z * 0.03)
 			cam.global_transform = pose
-			cam.h_offset = randf_range(-1, 1) * _shake * 0.08 if _shake > 0.0 else 0.0
-			cam.v_offset = randf_range(-1, 1) * _shake * 0.08 if _shake > 0.0 else 0.0
+			Sfx.ear = Vector3.INF  # (riding along, he hears from the seat itself)
+			cam.h_offset = jolt.x * 0.1
+			cam.v_offset = jolt.y * 0.1
 			return
 		leave_mount()
 		return
@@ -537,12 +626,16 @@ func _apply() -> void:
 	cam.position = Vector3(0, 0, dist)
 	if world != null:
 		position.y += maxf(0.0, world.ground_y(cam.global_position) + MIN_HEIGHT - cam.global_position.y)
-	if _shake > 0.0:
-		cam.h_offset = randf_range(-1, 1) * _shake * 0.4
-		cam.v_offset = randf_range(-1, 1) * _shake * 0.4
-	else:
-		cam.h_offset = 0.0
-		cam.v_offset = 0.0
+		position.y += _roof_lift(cam.global_position)
+	# the commander hears the battle from the ground he's looking at
+	Sfx.ear = Vector3(focus_pos.x, world.ground_y(focus_pos) + 1.7 if world != null else focus_pos.y, focus_pos.z)
+	Sfx.ear_cam = cam
+	var jolt := _shake_offsets()
+	# (a metre of jolt at the default height, more when zoomed out, so it shows)
+	var reach := 1.6 * clampf(dist / 55.0, 0.4, 2.5)  # (the noise swings about ±0.5)
+	cam.h_offset = jolt.x * reach
+	cam.v_offset = jolt.y * reach
+	cam.rotation.z = jolt.z * 0.05
 
 
 func _unhandled_input(ev: InputEvent) -> void:

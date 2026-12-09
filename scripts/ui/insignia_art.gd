@@ -73,11 +73,11 @@ static func _patch(spec: Dictionary) -> void:
 		var b: Array = spec.box
 		box = Rect2(float(b[0]), float(b[1]), float(b[2]), float(b[3]))
 	var centre := box.get_center() + Vector2(0, 2.0 if shape in ["shield", "pentagon", "arrowhead"] else 0.0)
+	var outline := shape_d(shape, box) if shape != "none" else ""
 	if shape != "none":
-		var outline := shape_d(shape, box)
 		_defs.append('<clipPath id="%s-c"><path d="%s"/></clipPath>' % [_id, outline])
 		_out.append('<g clip-path="url(#%s-c)">' % _id)
-		_field(spec.get("f", ["plain", "od"]), box, shape)
+		_field(spec.get("f", ["plain", "od"]), box)
 		_out.append("</g>")
 	for c in spec.get("c", []):
 		_charge(c, centre)
@@ -85,7 +85,6 @@ static func _patch(spec: Dictionary) -> void:
 		if String(t[0]) != "scroll":
 			_text_item(t, box)
 	if shape != "none":
-		var outline := shape_d(shape, box)
 		_sheen(outline)
 		_border(shape, box, String(spec.get("b", "black")), float(spec.get("bw", 6.0)))
 	# a scroll is sewn on over the edge
@@ -154,7 +153,7 @@ static func shape_d(kind: String, r: Rect2, ins := 0.0) -> String:
 
 ## The field, in full-picture coordinates (it is clipped to the outline).
 ## [kind, colour, colour, (colour)]: how the twill is divided and dyed.
-static func _field(f: Array, box: Rect2, shape: String) -> void:
+static func _field(f: Array, box: Rect2) -> void:
 	var kind := String(f[0])
 	var c1 := col(f[1])
 	var c2 := col(f[2]) if f.size() > 2 else c1
@@ -419,12 +418,9 @@ static func _xf(prims: Array, tf: String) -> Array:
 		var q := p.duplicate()
 		while q.size() < 4:
 			q.append(0.0)
-		var own := String(q[4]) if q.size() > 4 else ""
-		var t := (tf + " " + own).strip_edges()
-		if q.size() > 4:
-			q[4] = t
-		else:
-			q.append(t)
+		if q.size() < 5:
+			q.append("")
+		q[4] = (tf + " " + String(q[4])).strip_edges()
 		out.append(q)
 	return out
 
@@ -435,8 +431,8 @@ static func _stars(name: String) -> Array:
 	var n := int(name.substr(9 if ring else 5))
 	var parts := PackedStringArray()
 	for i in n:
-		var p := Vector2(50, 50)
-		var r := 14.0
+		var p: Vector2
+		var r: float
 		if ring:
 			var a := -PI * 0.5 + TAU * i / n
 			p = Vector2(50, 52) + Vector2(cos(a), sin(a)) * 30.0

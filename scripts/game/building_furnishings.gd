@@ -13,7 +13,7 @@ extends RefCounted
 ## height when they stand out from them) or lie flat on the floor.
 
 const FABRICS := [Color(0.55, 0.2, 0.16), Color(0.3, 0.42, 0.3), Color(0.75, 0.68, 0.5), Color(0.28, 0.33, 0.5),
-	Color(0.62, 0.45, 0.22), Color(0.48, 0.3, 0.42), Color(0.8, 0.78, 0.72)]
+	Color(0.62, 0.45, 0.22), Color(0.42, 0.31, 0.35), Color(0.8, 0.78, 0.72)]
 const NETS := Color(0.86, 0.85, 0.8)
 ## Inside walls: distemper and paint in the colours people chose.
 const INTERIORS := [Color(0.85, 0.8, 0.66), Color(0.72, 0.78, 0.68), Color(0.7, 0.76, 0.82), Color(0.84, 0.72, 0.66),
@@ -113,9 +113,9 @@ static func aerial(k: BuildingKit, base: Vector3, h := 1.6, yaw := 0.0) -> void:
 
 ## The inside of a wall `length` wide and `height` tall: its paint, round the
 ## openings in `gaps`, and a skirting board along its foot.
-static func lining(k: BuildingKit, length: float, height: float, gaps: Array, paint: Color) -> void:
+static func lining(k: BuildingKit, length: float, height: float, gaps: Array, paint: Color, surface := "plaster") -> void:
 	for r: Rect2 in panels(Rect2(-length * 0.5, 0.0, length, height), gaps):
-		k.plate(Vector3(r.size.x, r.size.y, 0.006), Vector3(r.get_center().x, r.get_center().y, 0.003), "plaster", paint)
+		k.plate(Vector3(r.size.x, r.size.y, 0.006), Vector3(r.get_center().x, r.get_center().y, 0.003), surface, paint)
 	for run: Vector2 in BuildingWalls.runs(-length * 0.5, length * 0.5, 0.0, 0.1, gaps):
 		if run.y - run.x > 0.05:
 			k.plate(Vector3(run.y - run.x, 0.1, 0.018), Vector3((run.x + run.y) * 0.5, 0.05, 0.012), "paint", Color(0.86, 0.84, 0.78))

@@ -3,20 +3,14 @@
 // call, and dropping only some of the men a carrier has aboard. Every order
 // goes through World.execute_cmd as a commander gives it.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game, v3 } from "./lib/game.mjs";
+import { sharedGame, v3 } from "./lib/game.mjs";
 
 const HOLD = 2;
 const PRONE = 1;
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ arena: 512 });
 
 async function team0Squads() {
   const { squads } = await game.query("squads", { team: 0 });

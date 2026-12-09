@@ -1,0 +1,185 @@
+extends UnitTest
+## Men out of the camera's sight behind buildings and trees are drawn as a
+## shape in their side's colour (UnitSilhouette, SoldierViewBatch): the
+## player's own men and the enemy he can see, never an enemy the fog of war
+## hides, nor the dead, nor a man riding in a vehicle.
+
+
+class Field extends World:
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
+
+	func ground_y(_p: Vector3) -> float:
+		return 0.0
+
+
+var field: Field
+var batch: SoldierViewBatch
+var _next_id := 1
+
+
+func before_each() -> void:
+	super()
+	field = Field.new()
+	field.has_view = true
+	field.view_team = 0
+	add_child(field)
+	field.terrain = TerrainMap.new(field)
+	batch = SoldierViewBatch.new()
+	batch.world = field
+	field.add_child(batch)
+	_next_id = 1
+
+
+func after_each() -> void:
+	field.free()
+	super()
+
+
+func _man(team: int, pos: Vector3, seen_by_enemy := true) -> Soldier:
+	var s := Soldier.new()
+	s.world = field
+	s.team = team
+	s.utype = "rifleman"
+	s.eid = _next_id
+	_next_id += 1
+	s.position = pos
+	s.vis_mask = 3 if seen_by_enemy else (1 << team)
+	field.add_child(s)
+	field.soldiers.append(s)
+	return s
+
+
+## The men drawn as shapes this frame, by side.
+func _shapes() -> Array[int]:
+	var by_team: Array[int] = [0, 0]
+	for key: Vector4i in batch.shape_groups:
+		var group: SoldierViewBatch.DrawGroup = batch.shape_groups[key]
+		if group.mm.visible_instance_count == 0:
+			continue
+		var mat := group.node.material_override as ShaderMaterial
+		var tint: Color = mat.get_shader_parameter("tint")
+		by_team[0 if tint.b > tint.r else 1] += group.mm.visible_instance_count
+	return by_team
+
+
+func _frame() -> void:
+	# Fog of war hides a man as his own view does each frame (Soldier._view_process).
+	for s: Soldier in field.soldiers:
+		s.visible = s.life != Soldier.Life.HIDDEN and s.seen_by_local()
+	# (every stance's poses made here and now, as play bakes them on workers)
+	batch._process(0.1)
+	for pose: Array in batch._warmup:
+		batch._make_pose(pose[0], pose[1], pose[2], pose[3], pose[4])
+	batch._warmup.clear()
+	batch._process(0.1)
+
+
+func test_own_men_and_the_enemy_in_sight_have_shapes_and_the_hidden_enemy_none() -> void:
+	for i in 3:
+		_man(0, Vector3(i * 2.0, 0, 0))
+	_man(1, Vector3(0, 0, -40), true)
+	_man(1, Vector3(4, 0, -40), true)
+	var hidden := _man(1, Vector3(8, 0, -40), false)
+	_frame()
+	check(not hidden.visible, "the enemy in the fog of war is drawn at all")
+	var shapes := _shapes()
+	eq(shapes[0], 3, "the player's own men drawn as shapes")
+	eq(shapes[1], 2, "the enemy drawn as shapes (two seen, one in the fog)")
+	# Seen, he gets his shape; lost to sight again, it goes with him.
+	hidden.vis_mask = 3
+	_frame()
+	eq(_shapes()[1], 3, "the enemy drawn as shapes once the third is seen")
+	hidden.vis_mask = 2
+	_frame()
+	eq(_shapes()[1], 2, "the enemy drawn as shapes once he's lost again")
+
+
+func test_the_dead_and_the_riding_have_none() -> void:
+	var dead := _man(0, Vector3.ZERO)
+	dead.life = Soldier.Life.DEAD
+	var rider := _man(0, Vector3(3, 0, 0))
+	rider.riding = Node3D.new()
+	field.add_child(rider.riding)
+	_man(0, Vector3(6, 0, 0))
+	_frame()
+	eq(_shapes()[0], 1, "own men drawn as shapes (one alive and afoot, one dead, one riding)")
+
+
+func test_an_observer_sees_both_sides_as_their_own() -> void:
+	field.view_team = -1
+	_man(0, Vector3.ZERO)
+	_man(1, Vector3(0, 0, -40), false)
+	_frame()
+	eq(_shapes(), [1, 1] as Array[int], "shapes by side for an observer")
+	var own := UnitSilhouette.material(1, -1, false).get_shader_parameter("tint") as Color
+	var enemy := UnitSilhouette.material(1, 0, false).get_shader_parameter("tint") as Color
+	check(own.a > enemy.a, "an observer sees each side's shapes as strong as its own")
+
+
+func test_none_when_turned_off() -> void:
+	_man(0, Vector3.ZERO)
+	var was := UnitSilhouette.enabled
+	UnitSilhouette.enabled = false
+	_frame()
+	UnitSilhouette.enabled = was
+	eq(_shapes()[0], 0, "shapes drawn when turned off")
+
+
+func test_only_men_a_building_or_trees_may_hide_get_shapes() -> void:
+	var tm := field.terrain
+	var eye := Vector3(0, 55, 60)  # the camera, south of them
+	var open := _man(0, Vector3(0, 0, 0))
+	var behind := _man(0, Vector3(40, 0, 0))
+	var under := _man(0, Vector3(-40, 0, 0))
+	# a house's back wall 6 m towards the camera from one (a cell thick, with
+	# the heavy cover it gives along both faces), trees over another
+	for x in range(36, 45):
+		tm.solid[tm.idx_of(Vector3(x, 0, 6.5))] = 1
+		for z: float in [5.5, 7.5]:
+			tm.cov[tm.idx_of(Vector3(x, 0, z))] = TerrainMap.HEAVY + 1
+	tm.woods[tm.idx_of(under.position)] = 3
+	check(not batch._may_be_hidden(open, Vector3(0, 55, 60)), "a man in the open is taken as hideable")
+	check(batch._may_be_hidden(behind, Vector3(40, 55, 60)), "a man behind a house isn't taken as hideable")
+	check(batch._may_be_hidden(under, Vector3(-40, 55, 60)), "a man under trees isn't taken as hideable")
+	# (looked at again a moment later, as the camera has moved round)
+	field.time += 1.0
+	check(not batch._may_be_hidden(behind, Vector3(40, 55, -60)), "the house is behind him from the north")
+	field.time += 1.0
+	check(batch._may_be_hidden(behind, eye + Vector3(40, 0, 0)), "and between him and the camera from the south again")
+
+
+func test_a_vehicle_is_shaped_by_its_coarse_meshes() -> void:
+	var k := VehicleModels.build("tank", 0, 7)
+	add_child(k.root)
+	var coarse := 0
+	var close := 0
+	for n in k.root.find_children("*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).visibility_range_begin > 0.0:
+			coarse += 1
+		elif (n as MeshInstance3D).mesh != null:
+			close += (n as MeshInstance3D).mesh.get_surface_count()
+	check(coarse > 0, "a tank has coarse meshes to draw her shape from")
+	var mat := UnitSilhouette.material(0, 0, true)
+	check(UnitSilhouette.dress(k.root, mat), "the tank dressed in her shape")
+	var shapes := k.root.find_children(UnitSilhouette.SHAPE_NODE, "MeshInstance3D", true, false)
+	eq(shapes.size(), coarse, "shapes, one a coarse mesh")
+	var drawn := 0
+	for shape: Node in shapes:
+		drawn += (shape as MeshInstance3D).mesh.get_surface_count()
+	check(drawn * 3 < close, "far fewer draws than her close-up surfaces (%d of %d)" % [drawn, close])
+	for shape: Node in shapes:
+		check((shape as MeshInstance3D).material_override == mat and (shape as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a shape drawn as a shape, casting no shadow")
+	UnitSilhouette.dress(k.root, null)
+	await get_tree().process_frame
+	eq(k.root.find_children(UnitSilhouette.SHAPE_NODE, "MeshInstance3D", true, false).size(), 0, "shapes left once taken away")
+	k.root.free()
+
+
+func test_the_shader_keeps_ground_and_own_body_out() -> void:
+	var code := UnitSilhouette.SHADER
+	check("depth_test_disabled" in code and "hint_depth_texture" in code, "the shape is tested against the depth it's drawn over")
+	check("self_depth" in code and "ground_clear" in code, "what hides it must be neither its own body nor the ground")
+	check(UnitSilhouette.MAN_SELF_DEPTH < 1.0, "a man's own body is under a metre through")
+	check(UnitSilhouette.GROUND_CLEAR < 1.8, "a man-high wall hides a man as a building does")

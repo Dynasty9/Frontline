@@ -7,13 +7,13 @@
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 98, support: 16, missions: 5 }
+export const COUNTS = { vehicles: 102, support: 20, missions: 5 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [
   [
     "Overlord",
-    "Rebels hold the village at C6 and the bridge behind it. Clear the village, then take that bridge before they blow it.",
+    "Clear the village at C6, then seize the bridge. Keep your AT team alive: enemy armour is across the river.",
   ],
   ["Fire control", "Shot, over. 155 on C6, eight rounds."],
   ["Overlord", "Feet dry. The AA guns are just inland of the harbour, G4."],
@@ -23,10 +23,10 @@ export const RADIO: [string, string][] = [
   ["Cell leader", "In position. Wait for it... let the lead car into the bend."],
   ["Overlord", "BTR heading for the bridge. Get your AT up."],
   ["Wolf 2", "Outnumbered at C6, gone firm. Need fires or reinforcements!"],
-  ["Kilo", "Two BTRs behind them! Where's that Nyx?"],
+  ["Kilo", "Two BTRs on the road! We need that Nyx now!"],
   ["Overlord", "Checkpoint down. The house is seventy metres up the street, doors barred. Breach it."],
   ["Fire control", "A-10C Thunderbolt inbound, gun run on G4. Danger close!"],
-  ["Lancer 6", "Tanks on the bridge. Good work, we have it from here."],
+  ["Lancer 6", "On your position. Bridgehead secure. We'll take it from here."],
 ]
 
 /** The first ticker: what you'll do. */

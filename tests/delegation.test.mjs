@@ -3,20 +3,14 @@
 // back. The "attack" scenario: two rifle squads and a gun team against a
 // fighter cell in a walled farmyard, loaded with play so they're yours.
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game, v3 } from "./lib/game.mjs";
+import { sharedGame, v3 } from "./lib/game.mjs";
 
 const YARD = v3(-2, -42);
 const YOU = 1;
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
+const game = sharedGame({ arena: 512 });
 
 async function mine() {
   await game.load({ scenario: "attack", seed: 3, static: true, play: true });

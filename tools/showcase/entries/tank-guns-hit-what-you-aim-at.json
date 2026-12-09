@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/tank-guns-hit-what-you-aim-at.md",
+  "summary": "Driving a tank by hand, the main gun and the machine gun now land where the crosshair is, from every view.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A hit-detection fix: what a player notices is men going down when the crosshair is on them. Measured on the new gunnery scenario (--scenario=gunnery --play --pilot=tank, hatch view, coax held on a kneeling man 25 m off): 1 of 75 rounds reached him before, 67 of 75 after.",
+  "source_ref": "main at 8cce3e3 and this change",
+  "sources": [],
+  "output": null
+}

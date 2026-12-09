@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldier-animation-budget.md",
+  "summary": "SoldierViewBatch gives posing soldiers beyond 25 m a 3 ms budget a frame, round-robin from where the last frame's budget ran out; a man held back accumulates his pose time.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time safeguard for slower computers: measured in a single-player battle following a squad (soldier views 3.3 to 2.7 ms a frame here); what it changes, a lower animation rate in the middle distance on a slow machine, can't be shown in a still or a fast machine's clip.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

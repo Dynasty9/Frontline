@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/wet-sand-behind-the-surf.md",
+  "summary": "The sand a breaker has just run back off lies dark and glossy, drying before the next.",
+  "medium": "still",
+  "stage": "Off-screen game render (tools/launch.py look), the naval scenario, seed 3, golden light, a fixed camera on the beach at 11 s, just after a run-up",
+  "rationale": "A matched still at the moment after a run-up shows the band against the same frame without it; the same view three seconds earlier (8 s) shows it gone. A clip would show it following the breakers.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+, High preset",
+  "before_ref": "The commit before it on this branch (5e6e1e25), same command.",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900 cropped, --fixed-fps 30",
+    "view": "--scenario=naval --seed=3 --nohud --mood=golden --focus=368,-45 --zoom=16 --pitch=-28 --cam-yaw=0 --shot-at=11"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Unit test water_sea (the ground's swash uses the surf's own figures) passes",
+    "Off-screen renders at High (look) and Low (shot): the band drawn at 11 s and gone at 8 s, no shader errors",
+    "The browser's renderer (web) does not link the ground shader on main either (its 16-texture limit); no new failures"
+  ],
+  "limitations": [
+    "A still: the band's coming and going with the breakers is not shown.",
+    "The gloss is slight from the usual high camera; it shows most looking low towards the sun.",
+    "Not seen in the off-screen browser render, where the ground shader already fails to link."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/wet-sand-behind-the-surf/swash-after.jpg",
+      "sha256": "dcf51a9663c3cc392f6eeab7d511373595850b77b75876d0137aa0973bcbb16b"
+    },
+    {
+      "file": "changelog/unreleased/wet-sand-behind-the-surf/swash-before.jpg",
+      "sha256": "2d05dd5d072acc2d2960bdc8aa35b47e766723c8532b831a5061836e55db435a"
+    }
+  ],
+  "output": null
+}

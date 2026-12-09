@@ -62,7 +62,7 @@ static func think(s: Soldier) -> void:
 		return
 	if can_breach(s):
 		breach(s)
-	elif not s._try_mortar() and not s._try_rocket() and not s._try_drone() and not s._try_grenade():
+	elif not s._try_mortar() and not s._try_manpads() and not s._try_rocket() and not s._try_drone() and not s._try_grenade():
 		hold(s)
 	sector(s)
 	s.bt_path = "watch his sector"
@@ -79,7 +79,7 @@ static func _pick(s: Soldier, arr: Array) -> String:
 # --- busy / duty ----------------------------------------------------------------
 
 static func busy(s: Soldier) -> bool:
-	return s.is_bearer() or s.task in ["stretcher", "limp", "tunnel", "retreat", "captor"] or (s.task == "rescue" and s.task_phase >= 1)
+	return s.is_bearer() or s.task in _TASKS_BUSY or (s.task == "rescue" and s.task_phase >= 1)
 
 
 static func scavenge(s: Soldier) -> int:
@@ -118,7 +118,7 @@ static func grenade_close(s: Soldier) -> bool:
 		if s.seen_grenades.size() > 24:
 			s.seen_grenades.clear()  # old rounds are long gone
 		s.seen_grenades[g.eid] = true
-		s.say(_pick(s, ["GRENADE!", "Grenade! Get down!", "Frag!"]), true)
+		s.say(s.line(Personality.GRENADE, Barks.GRENADE), true)
 		s.bt_g = g
 		return true
 	return false
@@ -127,7 +127,7 @@ static func grenade_close(s: Soldier) -> bool:
 ## Nobody else is already dealing with it.
 static func _free(g: Projectile) -> bool:
 	var h: Soldier = g.handler
-	return h == null or not is_instance_valid(h) or h.gone or h.life != Soldier.Life.ALIVE or not (h.task in ["smother", "gkick", "grenade_pickup"] or h.act_kind in ["kick", "pickup", "rethrow"])
+	return h == null or not is_instance_valid(h) or h.gone or h.life != Soldier.Life.ALIVE or not (h.task in _TASKS_ON_GRENADE or h.act_kind in _GRENADE_REFLEXES)
 
 
 static func _g_dist(s: Soldier) -> float:
@@ -154,11 +154,12 @@ static func can_smother(s: Soldier) -> bool:
 		if not s.world.combat.ray(from, o.center_point()).is_empty():
 			continue  # a wall between him and it
 		at_risk += 1
-		if o.life == Soldier.Life.DOWNED or o.dragged_by != null or o.task in ["rescue", "heal", "stretcher"] or o.mounted != null:
+		if o.life == Soldier.Life.DOWNED or o.dragged_by != null or o.task in _TASKS_CARING or o.mounted != null:
 			helpless += 1
 	if helpless == 0 and at_risk < 3:
 		return false
 	var p := 0.06 * at_risk + 0.22 * helpless
+	p *= clampf(1.0 + 0.6 * s.heart + 0.3 * s.drive, 0.3, 1.8)  # who'd do it is the man who cares most
 	if g.fuse > 1.8:
 		p *= 0.5  # there may still be time to get it out
 	return s.world.rng.randf() < minf(p, 0.55)
@@ -177,7 +178,8 @@ static func smother(s: Soldier) -> int:
 	s.peek_up = false
 	s.blind = false
 	s._face_now(Defs.flat(g.position - s.position))
-	s.say(_pick(s, ["GRENADE! Get back!", "Get down! I've got it!", "Get away from it!"]), true)
+	s.say(_pick(s, Barks.THROW_BACK), true)
+	s.world.remember(s.team, Personality.M_SMOTHER, s)
 	s.world.stat("smother")
 	return BT.OK
 
@@ -344,20 +346,26 @@ static func house_at(w: World, p: Vector3) -> Structure:
 	return null
 
 
-## Its doorways and windows: [wall, centre, outward normal, is a door].
+## Its doorways and windows: [wall, centre, outward normal, is a door]. A
+## stretch of its wall blown down (rubble where the wall stood) is a way in
+## as good as a door: a house whose doors have both been blown out is still
+## a house to clear.
 static func openings(w: World, house: Structure) -> Array:
 	var out := []
 	var reach := maxf(house.size.x, house.size.z) * 0.5 + 1.5
 	for st in w.structures_near(house.position, reach):
-		if st.skind != "house_wall" or st.gone or st.wrecked or not (st.variant in [1, 2]):
+		var gap: bool = st.skind == "rubble"
+		if st.gone or (not gap and (st.skind != "house_wall" or st.wrecked or not (st.variant in _WALL_VARIANTS))):
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -house.yaw) * (st.position - house.position)
 		if absf(l.x) > house.size.x * 0.5 + 0.6 or absf(l.z) > house.size.z * 0.5 + 0.6:
 			continue
+		if gap and absf(l.x) < house.size.x * 0.5 - 0.6 and absf(l.z) < house.size.z * 0.5 - 0.6:
+			continue  # (rubble lying inside: not where a wall was)
 		var n: Vector3 = Basis(Vector3.UP, st.yaw) * Vector3(0, 0, 1)
 		if n.dot(Defs.flat(st.position - house.position)) < 0.0:
 			n = -n
-		out.append([st, Defs.flat(st.position), Defs.flat(n).normalized(), st.variant == 2])
+		out.append([st, Defs.flat(st.position), Defs.flat(n).normalized(), gap or st.variant == 2])
 	return out
 
 
@@ -368,6 +376,9 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 	var along := Vector3(n.z, 0, -n.x)
 	var side := 1.0 if (s.position - c).dot(along) >= 0.0 else -1.0
 	var half := 0.95 if o[3] else 0.65
+	var st: Variant = o[0]
+	if is_instance_valid(st) and st.skind == "rubble":
+		half = st.size.x * 0.5  # beside the gap, where the wall still stands
 	return s.world.nav.nearest_walkable(c + n * 0.5 + along * side * (half + 0.6))
 
 
@@ -444,7 +455,7 @@ static func breach(s: Soldier, clear := false) -> int:
 	s.go_to(s.task_pos, "task", 2 if s._danger() else 1)
 	if clear:
 		return BT.OK
-	s.say(_pick(s, ["They're in the house! Stacking on the door!", "Enemy inside! I'll frag the room!", "Cover me, grenade through the door!", "Got one in the building! Moving to the door!"]), true)
+	s.say(s.line(Personality.STACK, Barks.STACK_SEEN), true)
 	s.world.stat("breach")
 	return BT.OK
 
@@ -454,7 +465,7 @@ static func breach(s: Soldier, clear := false) -> int:
 static func start_clearing(s: Soldier, h: Structure, o: Array, buddy: Soldier) -> void:
 	s.bt_breach = [h, o, null]
 	breach(s, true)
-	s.say(_pick(s, ["Clearing that house!", "I'll take the door - on me!", "Stack up, we clear it!", "Checking the building!"]), true)
+	s.say(s.line(Personality.STACK, Barks.STACK), true)
 	if buddy and buddy != s and buddy.can_take_orders() and buddy.task == "":
 		# his buddy stacks behind him
 		var c: Vector3 = o[1]
@@ -504,7 +515,7 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 		0:
 			# to the door, low and fast the last few metres
 			var moving := s._move_tick(dt, s._speed())
-			s._weapon_tick(dt, moving, "normal")
+			s._weapon_tick(dt, moving, Soldier.FireMode.NORMAL)
 			if Defs.flat(s.task_pos - s.position).length() < 5.0:
 				s.posture = Soldier.Post.CROUCH
 			s._choose_act(moving)
@@ -522,7 +533,8 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 			if near:
 				s.stop_moving()
 				s.task_phase = 1
-				s.bt_wait = s.world.time + s.world.rng.randf_range(0.5, 0.9)
+				# the breath before the door: a cautious man takes a longer one
+				s.bt_wait = s.world.time + s.world.rng.randf_range(0.5, 0.9) * (1.0 - 0.35 * s.drive)
 		1:
 			# stacked beside the door, back to the wall: a breath, pin out
 			s.posture = Soldier.Post.CROUCH
@@ -566,7 +578,7 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 				s.task_phase = 3
 				s.bt_wait = s.world.time + 4.5
 				s._begin_action("throw_in", 0.4, {"pos": _room_target(s, h), "kind": "frag", "fuse": fuse})
-				s.say(_pick(s, ["Frag out!", "Fire in the hole!", "Grenade in!"]), true)
+				s.say(s.line(Personality.FRAG_IN, Barks.FRAG_IN), true)
 		3:
 			# back against the wall beside the door till it goes off
 			var back := Defs.flat(s.position - s.task_pos).length()
@@ -593,9 +605,10 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 				s.go_to(s.hold_pos, "slot", 1)
 				return
 			var inside := s.world.nav.nearest_walkable(c - n * 2.2)
-			s.say(_pick(s, ["Go! Go! Go!", "Moving in!", "In! In!", "Clear the room!"]), true)
-			if s.bt_clear and s.squad:
-				s.squad.clear_call = [s, s.world.time + 2.5]
+			s.say(s.line(Personality.ENTER, Barks.ENTER), true)
+			if s.squad:
+				# (whether he went in after a man seen inside or to check it)
+				s.squad.clear_call = [s, s.world.time + 2.5, h]
 			end_breach(s)
 			s.hold_pos = inside
 			s.hold_face = -n
@@ -604,13 +617,16 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 			s.next_cover_eval = 0.0
 			s.go_to(inside, "slot", 2)
 			s.world.stat("room_entry")
+			if not s.bt_clear:
+				s.world.remember(s.team, Personality.M_CLEARED, s)
 			var buddy: Soldier = null
 			var bd := 14.0
 			if s.squad:
 				for m in s.squad.members:
 					if m == s or m.life != Soldier.Life.ALIVE or m.task != "" or m.mounted != null:
 						continue
-					var d := Defs.flat(m.position - c).length()
+					# his mate goes in behind him if he's anywhere near
+					var d := Defs.flat(m.position - c).length() - (6.0 if m.eid == s.buddy_id else 0.0)
 					if d < bd:
 						bd = d
 						buddy = m
@@ -623,4 +639,12 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 				buddy.at_cover = false
 				buddy.next_cover_eval = 0.0
 				buddy.go_to(p2, "slot", 2)
-				buddy.say(_pick(s, ["Right behind you!", "With you!", "Going in!"]), true)
+				buddy.say(buddy.line(Personality.FOLLOW, Barks.FOLLOW), true)
+
+
+# Sets the hot paths test against, built once rather than on every test.
+const _TASKS_BUSY := ["stretcher", "limp", "tunnel", "retreat", "captor"]
+const _TASKS_ON_GRENADE := ["smother", "gkick", "grenade_pickup"]
+const _GRENADE_REFLEXES := ["kick", "pickup", "rethrow"]
+const _TASKS_CARING := ["rescue", "heal", "stretcher"]
+const _WALL_VARIANTS := [1, 2, 3]

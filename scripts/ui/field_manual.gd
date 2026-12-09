@@ -67,6 +67,10 @@ const DRILLS := [
 		"Alone, it's a target", "A tank driving into a town or a wood on its own is a dead tank: it halts and shoots from where it is until its infantry catch up and deal with the rocket teams - or, after a while, pushes on regardless."],
 	["v_withdraw", "Pull back for repairs", Soldier.Post.STAND, Soldier.Act.IDLE, "tank", "Badly damaged (a third of its strength left)",
 		"Out of the fight while it's patched up", "The crew takes it back to the nearest FOB, where the mechanics patch it up (engineers and a repair truck do it faster), and it's ready for work again. A player can send it straight back in; the AI's waits until it's fixed."],
+	["v_aps", "Active protection", Soldier.Post.STAND, Soldier.Act.IDLE, "tank_aps", "A rocket or guided missile in its last metres to the hull (M2A4 Slammer UP, T-140 Angara)",
+		"A few charges, a pause between them, and a burst no man should stand beside", "Radar panels on the turret see the round coming and a charge is fired to meet it: it goes off in a flash and a spray of fragments a few metres from the armour. Each tank has only a handful of charges (the APS readout on its card) and needs a moment before the next - so the second rocket of a volley, or the one after the last charge, hits as it always did. The Slammer's covers every side and a missile diving on its roof; the Angara's fires quicker and has more charges, but only across the way its turret faces, and a diving missile comes in over it. Neither can stop a tank gun's shot, a shell or a bomb. An ammo truck reloads it. Infantry within five metres of the burst are hit by its fragments."],
+	["v_cram", "Shooting shells down", Soldier.Post.STAND, Soldier.Act.IDLE, "cram_truck", "Halted, with enemy shells, rockets, mortar bombs or missiles coming into the 60 m round it (HEMTT Praetorian, Tempest Kashtan)",
+		"A salvo comes faster than it fires; its drums run dry", "Its radar picks each round up as it comes into the dome and lays the cannon on the one that will land soonest: a burst of tracer, and more often than not an airburst where the round was. Rounds bound for somewhere else are let go. It fires a burst every second or less, so a mortar's bombs or a battery's shells mostly die in the air, while a rocket barrage - sixteen in four seconds - swamps it and half get through. Every burst comes out of its drums (the C-RAM readout on its card): empty, it's a truck, until it parks by an ammo truck. It can't fire on the move. Between rounds the same cannon is an anti-aircraft gun. Park it where its dome covers what matters: the FOB, the guns, the squads holding the line in front of them."],
 	["s_bound", "Bounding overwatch", Soldier.Post.CROUCH, Soldier.Act.RUN, "", "Moving where contact is likely (the enemy about, or seen near where it's going)",
 		"Slower: half the squad is always down", "The squad splits into its two fire teams. One goes firm - down, spread out, each man watching his sector - while the other dashes 30-odd metres to the next cover; then it goes firm and the first team bounds through, past it. Nobody is ever caught in the open without a team covering him. Out of contact it travels in its wedge instead; ordered to run (Shift) it just runs."],
 	["s_recon", "Recon by fire", Soldier.Post.CROUCH, Soldier.Act.SHOOT, "", "Bounding past where the enemy was last heard or seen",
@@ -146,9 +150,15 @@ const PATTERN := {
 	"wire": "triple-strand concertina on steel pickets (Rebels: wooden stakes)", "tank_trap": "Czech hedgehog: steel angle (Rebels: old rails)",
 	"mines": "M15 / TM-62 anti-tank and M14 / PMN anti-personnel mines, marked on the friendly side",
 	"camo_net": "a camouflage net on a centre pole and four corner poles, draped to the ground", "ammo_cache": "an ammunition point: stores on pallets under a fly sheet",
+	"field_bridge": "Bailey panel bridge, launched across in one span (Coalition) / pontoon bridge on open boats (Rebels)",
+	"stone_ford": "quarry stone tipped into a ford and graded, with an apron up each bank",
 }
 
-var _cat := "infantry"
+## The manual page for each vehicle category (see _vehicle_page).
+const VEHICLE_PAGE := {"light": "veh_light", "armour": "veh_armour", "support": "veh_support",
+	"logistics": "veh_support", "air": "veh_air", "naval": "boats"}
+
+var _cat := ""
 var _side := -1  # -1 both
 var _query := ""
 var _sel := ""
@@ -181,10 +191,24 @@ var _drag := false
 var _idle_t := 0.0
 
 
+## The full-screen manual shared by the title menu and the battle HUD.
+static func create_overlay(parent: Node) -> FieldManual:
+	var panel := FieldManual.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 40
+	panel.offset_right = -40
+	panel.offset_top = 36
+	panel.offset_bottom = -36
+	panel.hide()
+	panel.closed.connect(panel.hide)
+	parent.add_child(panel)
+	return panel
+
+
 func _ready() -> void:
 	theme = UiKit.theme()
 	add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 14.0, 0.0, UiKit.TICK_ARM, 0.97))
-	_entries = _build_entries()
+	_entries = build_entries()
 	if embedded:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		add_child(_make_view())
@@ -213,16 +237,16 @@ func _ready() -> void:
 	for s in [[-1, "Both sides"], [0, "Coalition"], [1, "Rebels"]]:
 		var b := _tab(String(s[1]))
 		var sv: int = s[0]
-		b.pressed.connect(func(): _set_side(sv))
+		b.pressed.connect(func() -> void: _show_page(_cat, sv, _sel))
 		sides.add_child(b)
 		_side_btns[sv] = b
 	var search := LineEdit.new()
 	search.placeholder_text = "Search"
 	search.custom_minimum_size = Vector2(170, 32)
-	search.text_changed.connect(func(t: String): _query = t.strip_edges().to_lower(); _fill_list())
+	search.text_changed.connect(func(t: String) -> void: _query = t.strip_edges().to_lower(); _fill_list(_sel))
 	top.add_child(search)
 	var close := UiKit.button("Close", "secondary", 84, 32)
-	close.pressed.connect(func(): closed.emit())
+	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	# body: categories | list | detail
 	var body := HBoxContainer.new()
@@ -255,7 +279,7 @@ func _ready() -> void:
 		b2.set_meta("name", cl)
 		b2.set_meta("count", cn)
 		var ck: String = c[0]
-		b2.pressed.connect(func(): _set_cat(ck))
+		b2.pressed.connect(func() -> void: _show_page(ck, _side))
 		cats.add_child(b2)
 		_cat_btns[ck] = b2
 	var lc := VBoxContainer.new()
@@ -311,19 +335,23 @@ func _ready() -> void:
 	_rel = UiKit.label("", 13, UiKit.DIM)
 	_rel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dv.add_child(_rel)
-	_set_side(-1)
-	_set_cat("infantry")
-	visibility_changed.connect(func(): set_process(is_visible_in_tree()))
+	if visible:
+		_show_page("infantry", _side)
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 	# the model view and the list take what the page can spare (a small screen,
 	# or a big interface scale, keeps room for the text)
-	resized.connect(func():
+	resized.connect(func() -> void:
 		_svc.custom_minimum_size.y = clampf(size.y * 0.5, 180.0, 420.0)
 		_list_sc.custom_minimum_size.x = clampf(size.x * 0.25, 220.0, 300.0))
 
 
 ## Opens on a page: a category, optionally an entry, optionally one side.
-func open(cat: String, key := "", side := -1) -> void:
+func open(cat := "", key := "", side := -1) -> void:
 	visible = true
+	if cat == "":
+		if not embedded and _cat == "":
+			_show_page("infantry", _side)
+		return
 	if embedded:
 		for e in _entries:
 			if e.key == key:
@@ -353,60 +381,44 @@ func open(cat: String, key := "", side := -1) -> void:
 				have = true
 		if not have:
 			_entries.append({"cat": "model", "key": key, "name": key, "team": side, "both": side < 0, "sub": "", "desc": "", "stats": [], "rel": []})
-	_set_side(side)
-	_set_cat(cat)
-	if key != "":
-		_select(key)
+	_show_page(cat, side, key)
 
 
-func _set_cat(c: String) -> void:
-	_cat = c
+func _show_page(category: String, side: int, key := "") -> void:
+	if _cat != category or _side != side:
+		_sel = ""
+	_cat = category
+	_side = side
 	for k in _cat_btns:
-		var b: Button = _cat_btns[k]
-		b.set_pressed_no_signal(k == c)
-		_paint(b)
-	_sel = ""
-	_fill_list()
-
-
-func _set_side(s: int) -> void:
-	_side = s
+		(_cat_btns[k] as Button).set_pressed_no_signal(k == category)
 	for k in _side_btns:
-		(_side_btns[k] as Button).set_pressed_no_signal(k == s)
-	_fill_list()
+		(_side_btns[k] as Button).set_pressed_no_signal(k == side)
+	_fill_list(key)
 
 
-func _visible_entries() -> Array:
-	return _entries_in(_cat)
-
-
-## A category's entries through the side filter and the search.
-func _entries_in(cat: String) -> Array:
-	var out := []
-	for e in _entries:
-		if e.cat != cat:
-			continue
-		if _side >= 0 and int(e.team) >= 0 and int(e.team) != _side and not (e.get("both", false)):
-			continue
-		if _query != "" and not (String(e.name).to_lower().contains(_query) or String(e.get("pattern", "")).to_lower().contains(_query)):
-			continue
-		out.append(e)
-	return out
-
-
-func _fill_list() -> void:
-	if _list == null:
-		return
+func _fill_list(preferred: String) -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
+	var counts := {}
+	var vis: Array[Dictionary] = []
+	var selected: Dictionary = {}
+	for e: Dictionary in _entries:
+		if _side >= 0 and int(e.team) >= 0 and int(e.team) != _side and not e.get("both", false):
+			continue
+		if _query != "" and not (String(e.name).to_lower().contains(_query) or String(e.get("pattern", "")).to_lower().contains(_query)):
+			continue
+		counts[e.cat] = int(counts.get(e.cat, 0)) + 1
+		if e.cat == _cat:
+			vis.append(e)
+			if e.key == preferred:
+				selected = e
 	for k in _cat_btns:
 		var cb: Button = _cat_btns[k]
-		var cn := _entries_in(String(k)).size()
+		var cn: int = counts.get(k, 0)
 		cb.set_meta("n", cn)
 		(cb.get_meta("count") as Label).text = "%d" % cn
 		_paint(cb)
-	var vis := _visible_entries()
 	var cname := _cat
 	for c in CATS:
 		if c[0] == _cat:
@@ -448,24 +460,21 @@ func _fill_list() -> void:
 		b.set_meta("rest", UiKit.TEXT)
 		b.set_pressed_no_signal(e.key == _sel)
 		_paint(b)
-		b.pressed.connect(func(): _select(k))
+		b.pressed.connect(_select.bind(e))
 		_list.add_child(b)
-	if _sel == "" and not vis.is_empty():
-		_select(String(vis[0].key))
+	if not vis.is_empty():
+		if selected.is_empty():
+			selected = vis[0]
+		if selected.key != _sel:
+			_select(selected)
 
 
-func _select(key: String) -> void:
-	_sel = key
+func _select(e: Dictionary) -> void:
+	_sel = String(e.key)
 	for b in _list.get_children():
 		if b is Button:
-			b.set_pressed_no_signal(String(b.get_meta("key", "")) == key)
+			b.set_pressed_no_signal(String(b.get_meta("key", "")) == _sel)
 			_paint(b)
-	var e: Dictionary = {}
-	for x in _visible_entries():
-		if x.key == key:
-			e = x
-	if e.is_empty():
-		return
 	_title.text = String(e.name)
 	for c in _chips.get_children():
 		_chips.remove_child(c)
@@ -570,7 +579,7 @@ func _tab(text: String) -> Button:
 	off.content_margin_right = 2
 	off.content_margin_top = 6
 	off.content_margin_bottom = 6
-	for st in ["normal", "hover", "disabled", "focus"]:
+	for st: String in ["normal", "hover", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, off)
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
@@ -598,7 +607,7 @@ func _row_button(h: float) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, h)
 	b.text = ""
-	for st in ["normal", "disabled"]:
+	for st: String in ["normal", "disabled"]:
 		b.add_theme_stylebox_override(st, _row_sb[0])
 	b.add_theme_stylebox_override("hover", _row_sb[1])
 	b.add_theme_stylebox_override("pressed", _row_sb[2])
@@ -847,7 +856,7 @@ func play_support(kind: String) -> bool:
 	_demo.set("settings", {"map_size": 1024, "seed": 7, "scenario": "support_preview", "mood": "day"})
 	_demo.process_mode = Node.PROCESS_MODE_DISABLED
 	_view.add_child(_demo)
-	_demo.connect("finished", func(): demo_finished.emit())
+	_demo.connect("finished", func() -> void: demo_finished.emit())
 	await _demo.prepare(kind)
 	_demo_building = false
 	return not _demo_cancelled
@@ -879,7 +888,7 @@ func _make_model(e: Dictionary) -> Node3D:
 		"infantry":
 			# armed men stand to, weapon up; the rest at ease
 			var armed: bool = String(Defs.UNITS[e.key].weapon) in ["rifle", "ak", "smg", "lmg"]
-			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0:
+			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0 or int(Defs.UNITS[e.key].get("manpads", 0)) > 0:
 				return _soldier(String(e.key), side, Soldier.Act.LAUNCH)  # launcher shouldered
 			return _soldier(String(e.key), side, Soldier.Act.SHOOT if armed else Soldier.Act.IDLE)
 		"squads":
@@ -930,9 +939,40 @@ func _make_model(e: Dictionary) -> Node3D:
 					return _on_the_ground(VehicleModels.build("ac130", 0, 3).root)
 				"mortars":
 					return Structure.preview_model("mortar_pit", 1)
+				"illum", "r_illum":
+					return _star_shell()
 				_:
 					return _shells(String(e.key))
 	return null
+
+
+## An illumination round's flare as it hangs in the air: the cloth chute, its
+## shroud lines and the magnesium charge burning white beneath, with the
+## round's empty body beside it.
+func _star_shell() -> Node3D:
+	var g := Node3D.new()
+	var chute := MeshInstance3D.new()
+	chute.mesh = FlareViews.canopy()
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.70, 0.68, 0.61)
+	cloth.roughness = 0.95
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.vertex_color_use_as_albedo = true
+	chute.material_override = cloth
+	chute.position = Vector3(0, 1.9, 0)
+	g.add_child(chute)
+	var end := Vector3(0, 0.15, 0)
+	for i in 8:
+		var a := i * TAU / 8.0
+		var rim := Vector3(cos(a) * 0.9, 1.9, sin(a) * 0.9)
+		var seg := end - rim
+		var line := Res.mi(g, Res.cyl(0.004, 0.004, seg.length(), 4), Mats.get_mat("canvas_white"), rim + seg * 0.5)
+		line.quaternion = Quaternion(Vector3.UP, seg.normalized())
+	Res.mi(g, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 6.0, true), end)
+	# the 81 mm round it came out of: a white-banded body and its tail fins
+	WeaponModels._tube(g, 0.042, -0.25, 0.22, 0.04, "paint", -1.0, 0.7, Color(0.42, 0.45, 0.3))
+	WeaponModels._tube(g, 0.042, 0.02, 0.07, 0.041, "paint", -1.0, 0.7, Color(0.92, 0.92, 0.88))
+	return g
 
 
 ## An aircraft on display: gear down if it has any, the exhaust glow off.
@@ -1161,6 +1201,10 @@ func _drill_diorama(key: String, side: int) -> Node3D:
 func _crew_diorama(what: String, side: int) -> Node3D:
 	var g := Node3D.new()
 	var vk := "humvee" if what == "humvee" else ("tank" if side != 1 else "old_tank")
+	if what == "tank_aps":
+		vk = "slammer_up" if side != 1 else "angara"
+	elif what == "cram_truck":
+		vk = "hemtt_cram" if side != 1 else "tempest_cram"
 	g.add_child(_on_the_ground(VehicleModels.build(vk, side, 7).root))
 	if what == "tank_smoke":
 		var rng := RandomNumberGenerator.new()
@@ -1208,7 +1252,7 @@ func _trench_diorama() -> Node3D:
 	var L := 6.0
 	var hw := TrenchNet.HALF_W
 	var d := -TrenchNet.FLOOR_Y
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var blk := MeshInstance3D.new()
 		blk.mesh = Res.box(Vector3(L, d, 2.0))
 		blk.position = Vector3(0, -d * 0.5, s * (hw + 1.0))
@@ -1307,7 +1351,7 @@ void fragment() {
 
 # --- the entries -----------------------------------------------------------------------
 
-func _build_entries() -> Array:
+static func build_entries() -> Array:
 	var out := []
 	# who carries / mounts each weapon
 	var users := {}
@@ -1361,9 +1405,11 @@ func _build_entries() -> Array:
 			if Defs.VEHICLES[v].get("mg", "") == k:
 				sides[int(Defs.VEHICLES[v].team)] = true
 		var wt := -1 if sides.size() != 1 else int(sides.keys()[0])
-		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or k in ["mmg", "m2"],
+		var crew_served: bool = k in ["mmg", "m2"]
+		var wrole := "crew-served" if crew_served else ("small arm" if k in ["rifle", "ak", "smg", "lmg", "pistol"] else "vehicle weapon")
+		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or crew_served,
 			"sub": "%d dmg · %d m · %d rpm" % [int(w.dmg), int(w.range), int(rpm)], "pattern": PATTERN.get(k, ""),
-			"role": "crew-served" if k in ["mmg", "m2"] else ("vehicle weapon" if not k in ["rifle", "ak", "smg", "lmg", "pistol"] else "small arm"),
+			"role": wrole,
 			"desc": ", ".join(flags).capitalize() + ("." if not flags.is_empty() else "Bursts of %d-%d rounds." % [bmin, bmax]),
 			"stats": [
 				["Damage per hit", "%d" % int(w.dmg), float(w.dmg) / wmax.dmg],
@@ -1391,27 +1437,13 @@ func _build_entries() -> Array:
 			kit.append("%d smoke" % int(u.smokes))
 		if int(u.get("rockets", 0)) > 0:
 			kit.append("%d %s" % [int(u.rockets), "RPG-7 rockets" if int(u.team) == 1 else "AT rockets"])
+		if int(u.get("manpads", 0)) > 0:
+			kit.append("%d %s" % [int(u.manpads), "Igla missiles" if int(u.team) == 1 else "Titan AA missiles"])
 		if int(u.get("mortar", 0)) > 0:
 			kit.append("%d mortar bombs" % int(u.mortar))
 		if int(u.get("drones", 0)) > 0:
 			kit.append("%d FPV drones" % int(u.drones))
-		var role := "rifleman"
-		if u.get("crew", false):
-			role = "vehicle crew"
-		elif u.get("medic", false):
-			role = "medic"
-		elif u.get("engineer", false):
-			role = "engineer"
-		elif int(u.get("rockets", 0)) > 0:
-			role = "anti-tank"
-		elif int(u.get("mortar", 0)) > 0:
-			role = "indirect fire"
-		elif int(u.get("drones", 0)) > 0:
-			role = "drone operator"
-		elif wk == "lmg":
-			role = "automatic rifleman"
-		elif u.get("bearer", false):
-			role = "casualty evacuation"
+		var role := _unit_role(u, wk)
 		var st := [
 			["Health", "%d" % int(u.hp), float(u.hp) / hmax],
 			["Weapon", (String(wd.get("name", "unarmed")) + ("  (%d dmg, %d m)" % [int(wd.dmg), int(wd.range)] if not wd.is_empty() else "")), -1.0],
@@ -1435,14 +1467,19 @@ func _build_entries() -> Array:
 		for m in s.members:
 			names.append(String(Defs.UNITS[m].name))
 		var free: bool = int(s.cost) == 0
+		# (paratroopers come with the support that drops them)
+		var dropped := ""
+		for sk in Defs.SUPPORT:
+			if String(Defs.SUPPORT[sk].get("drop", "")) == k:
+				dropped = String(Defs.SUPPORT[sk].name)
 		out.append({"cat": "squads", "key": k, "name": String(s.name), "team": int(s.team),
-			"sub": ("%d men · %d supply" % [s.members.size(), int(s.cost)]) if not free else "%d men · comes with its vehicle" % s.members.size(),
+			"sub": ("%d men · %d supply" % [s.members.size(), int(s.cost)]) if not free else ("%d men · comes by parachute" if dropped != "" else "%d men · comes with its vehicle") % s.members.size(),
 			"desc": String(s.desc), "stats": [
 				["Men", "%d" % s.members.size(), float(s.members.size()) / 6.0],
 				["Firepower", "%.0f damage / s" % _squad_fire(s), _squad_fire(s) / fmax],
 				["Cost", ("%d supply" % int(s.cost)) if not free else "-", float(s.cost) / cmax],
 				["Training time", ("%d s" % int(s.time)) if not free else "-", -1.0],
-			], "rel": ["Members: " + ", ".join(names), "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
+			], "rel": ["Members: " + ", ".join(names), ("Dropped by: the " + dropped) if dropped != "" else "Trained at: " + ("the Barracks" if not free else ("an IFV (Factory)" if int(s.team) == 0 else "a BTR (Factory)"))]})
 
 	# vehicles
 	var vhp: float = mx.call(Defs.VEHICLES, func(v): return v.hp)
@@ -1459,7 +1496,10 @@ func _build_entries() -> Array:
 		if v.has("atgm"):
 			guns.append("%d anti-tank missiles" % int(v.atgm[0]))
 		if v.has("sam"):
-			guns.append("%d anti-aircraft missiles" % int(v.sam[0]))
+			guns.append("%d %santi-aircraft missiles%s" % [int(v.sam[0]), "radar-guided " if String(v.get("sam_seeker", "")).begins_with("radar") else "",
+				", %d-%d m" % [int(v.get("sam_min", 0.0)), int(v.sam_range)] if v.has("sam_min") else ""])
+		if int(v.get("flares", 0)) > 0:
+			guns.append("%d salvoes of decoy flares" % int(v.flares))
 		if int(v.get("rockets", 0)) > 0 and String(v.get("base", "")) == "attack_heli":
 			guns.append("rocket pods")
 		if v.has("art"):
@@ -1480,18 +1520,22 @@ func _build_entries() -> Array:
 		]
 		if v.has("carry"):
 			st2.append(["Carries", "%s (%d men)" % [String(Defs.SQUADS[v.carry].name), Defs.SQUADS[v.carry].members.size()], -1.0])
+		if String(v.get("base", "")) == "lift_heli" and v.has("carry") and not v.get("auto", false):
+			st2.append(["Fast-rope", "hovers %d m up and the men slide down two ropes" % int(Vehicle.ROPE_AGL), -1.0])
 		if v.has("service"):
 			st2.append(["Service", {"repair": "repairs vehicles within 13 m", "ammo": "rearms men and vehicles within 13 m", "medical": "treats the wounded within 11 m"}.get(String(v.service), String(v.service)), -1.0])
 		if v.has("sight"):
 			st2.append(["Sees", "%d m" % int(v.sight), -1.0])
-		if int(v.get("tier", 1)) > 1:
-			var tier_r := ""
-			for uk in Defs.UPGRADES:
-				if int(Defs.UPGRADES[uk].get("tier", 0)) == int(v.tier) and int(v.team) in Defs.UPGRADES[uk].teams:
-					tier_r = String(Defs.UPGRADES[uk].name)
-			st2.append(["Unlocked by", "%s (tier %d)" % [tier_r, int(v.tier)], -1.0])
-		var vpage: String = "veh_air" if v.get("air", false) else {"light": "veh_light", "armour": "veh_armour", "support": "veh_support", "logistics": "veh_support", "air": "veh_air", "naval": "boats"}.get(
-			String(v.get("cat", "")), "veh_armour" if String(v.get("base", "")) in ["tank", "afv"] else ("veh_support" if String(v.get("base", "")) in ["spaa", "supply", "util", "arty"] else "veh_light"))
+		if v.has("aps"):
+			st2.append(["Active protection", "%d charges, one every %.1f s, %s" % [int(v.aps.n), float(v.aps.cd),
+				"all round" if float(v.aps.arc) > 3.0 else "across the turret's front; blind to a diving missile"], -1.0])
+		if v.has("cram"):
+			st2.append(["Shoots down", "shells, rockets and missiles within %d m: %d bursts, one every %.1f s" % [int(v.cram.r), int(v.cram.n), float(v.cram.cd)], -1.0])
+		var by := Defs.unlocked_by(int(v.team), k)
+		if by != "":
+			var br := String(Defs.UPGRADES[by].get("branch", "land"))
+			st2.append(["Unlocked by", "%s (%s doctrine)" % [String(Defs.UPGRADES[by].name), br], -1.0])
+		var vpage := _vehicle_page(v)
 		var rel := ["Built at " + where] if int(v.cost) > 0 else ["Drives supply from your depot to the FOBs"]
 		if v.has("faction"):
 			rel.append("%s - %s" % [String(v.faction), String(v.get("role", ""))])
@@ -1578,9 +1622,10 @@ func _build_entries() -> Array:
 			"desc": String(s2.desc), "stats": [
 				["Cost", "%d supply" % int(s2.cost), float(s2.cost) / sco],
 				["Cooldown", "%d s" % int(s2.cooldown), float(s2.cooldown) / scd],
-				["Sees" if s2.get("recon", false) else "Area", ("%d m either side" if String(s2.shape) == "sweep" else "%d m radius") % int(s2.r), minf(1.0, float(s2.r) / srr)],
+				["Sees" if s2.get("recon", false) else ("Lands within" if s2.has("drop") else "Area"), ("%d m either side" if String(s2.shape) == "sweep" else "%d m radius") % int(s2.r), minf(1.0, float(s2.r) / srr)],
 				["Aimed as", shape, -1.0],
-			], "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
+			] + ([["Drops", "%s (%d men)" % [String(Defs.SQUADS[String(s2.drop)].name), (Defs.SQUADS[String(s2.drop)].members as Array).size()], -1.0],
+				["Jumps from", "%d m, about %d s coming down" % [int(Defs.PARA.alt), int(Defs.PARA.alt / Defs.PARA.fall)], -1.0]] if s2.has("drop") else []), "rel": ["Called from the support panel or Z, from minute %s" % ["one", "two", "three", "four", "five", "six"][clampi(from_min - 1, 0, 5)]]})
 
 	# battlefield cover
 	for c in COVER:
@@ -1607,7 +1652,8 @@ func _build_entries() -> Array:
 		out.append({"cat": "drills", "key": dr[0], "name": dr[1], "team": -1, "both": true,
 			"sub": String(dr[5]), "desc": String(dr[7]), "stats": [
 				["When", String(dr[5]), -1.0], ["The risk", String(dr[6]), -1.0]],
-			"rel": ["Every squad, both sides" if String(dr[0]).begins_with("s_") else ("Every tank, IFV, APC and armed car" if String(dr[0]).begins_with("v_") else "Every soldier, both sides"), "A behaviour tree decides it (see README)"]})
+			"rel": ["Every squad, both sides" if String(dr[0]).begins_with("s_") else (("The vehicles fitted with it" if String(dr[0]) in ["v_aps", "v_cram"] else "Every tank, IFV, APC and armed car") if String(dr[0]).begins_with("v_") else "Every soldier, both sides"),
+				"It fires on its own (see docs/FEATURES.md)" if String(dr[0]) in ["v_aps", "v_cram"] else "A behaviour tree decides it (see README)"]})
 
 	# upgrades
 	for k in Defs.UPGRADES:
@@ -1618,6 +1664,47 @@ func _build_entries() -> Array:
 				["Cost", "%d supply" % int(up.cost), -1.0], ["Research time", "%d s" % int(up.time), -1.0]],
 			"rel": ["Researched at the Research Post"]})
 	return out
+
+
+## A man's job on his entry's role line: the first of these that fits him.
+static func _unit_role(u: Dictionary, wk: String) -> String:
+	if u.get("commander", false):
+		return "the player himself"
+	if u.get("crew", false):
+		return "vehicle crew"
+	if u.get("medic", false):
+		return "medic"
+	if u.get("engineer", false):
+		return "engineer"
+	if int(u.get("rockets", 0)) > 0:
+		return "anti-tank"
+	if int(u.get("manpads", 0)) > 0:
+		return "anti-aircraft"
+	if int(u.get("mortar", 0)) > 0:
+		return "indirect fire"
+	if int(u.get("drones", 0)) > 0:
+		return "drone operator"
+	if wk == "lmg":
+		return "automatic rifleman"
+	if u.get("bearer", false):
+		return "casualty evacuation"
+	return "rifleman"
+
+
+## Which manual page a vehicle goes on: aircraft always on the air page, then
+## its own category, else a guess from the kind of hull it is built on.
+static func _vehicle_page(v: Dictionary) -> String:
+	if v.get("air", false):
+		return "veh_air"
+	var cat := String(v.get("cat", ""))
+	if VEHICLE_PAGE.has(cat):
+		return String(VEHICLE_PAGE[cat])
+	var base := String(v.get("base", ""))
+	if base in ["tank", "afv"]:
+		return "veh_armour"
+	if base in ["spaa", "supply", "util", "arty"]:
+		return "veh_support"
+	return "veh_light"
 
 
 ## Damage per second over a long fight: bursts with the pauses between them,
@@ -1638,13 +1725,17 @@ static func _squad_fire(s: Dictionary) -> float:
 	return t
 
 
-func _unit_desc(k: String, u: Dictionary) -> String:
+static func _unit_desc(k: String, u: Dictionary) -> String:
+	if u.get("commander", false):
+		return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
 	if u.get("medic", false):
 		return "Patches up the wounded under fire, drags them to cover and calls the stretcher bearers."
 	if u.get("engineer", false):
 		return "Builds bases and defences, digs trenches%s and repairs tracks." % (" and tunnels" if int(u.team) == 1 else "")
 	if int(u.get("rockets", 0)) > 0:
 		return "Hunts vehicles and bunkers with rockets; pops up from cover to fire."
+	if int(u.get("manpads", 0)) > 0:
+		return "Carries a shoulder-fired heat-seeking missile: brings down helicopters and drones within 120 m, and has a go at any jet or gunship that comes that near. One shot, then a long reload; an aircraft's flares can draw it off. Never fires it at the ground."
 	if int(u.get("mortar", 0)) > 0:
 		return "Carries a light mortar and drops bombs on anything his side has spotted, behind cover too."
 	if int(u.get("drones", 0)) > 0:

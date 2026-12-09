@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from "react"
+import { useBackgroundFootage } from "@/hooks/use-background-footage"
 import { useInView } from "@/hooks/use-in-view"
-import { useReducedMotion } from "@/hooks/use-reduced-motion"
-import { media, saveData, timecode } from "@/lib/media"
+import { timecode } from "@/lib/media"
 import { cn } from "@/lib/utils"
 
 type ClipProps = {
@@ -23,27 +23,13 @@ type ClipProps = {
  */
 export function Clip({ name, label, grid, className, children }: ClipProps) {
   const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.2 })
-  const video = useRef<HTMLVideoElement>(null)
-  const reduced = useReducedMotion()
-
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    if (inView && !reduced && !saveData()) v.play().catch(() => {})
-    else v.pause()
-  }, [inView, reduced])
+  const footage = useBackgroundFootage(name, inView)
 
   return (
     <div ref={ref} className={cn("group relative isolate overflow-hidden bg-black ring-1 ring-white/10", className)}>
       <video
-        ref={video}
-        src={media(name, "mp4")}
-        poster={media(name, "jpg")}
         muted
-        loop
-        playsInline
-        preload="none"
-        aria-hidden="true"
+        {...footage}
         className="size-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.04]"
       />
       <div className="scanlines pointer-events-none absolute inset-0" />
@@ -55,7 +41,7 @@ export function Clip({ name, label, grid, className, children }: ClipProps) {
       </div>
       <div className="pointer-events-none absolute right-4 bottom-3 flex gap-3 font-mono text-[10px] tracking-[0.18em] text-cream/80 uppercase drop-shadow">
         {grid && <span>Grid {grid}</span>}
-        <Timecode video={video} />
+        <Timecode video={footage.ref} />
       </div>
       {children}
     </div>

@@ -10,16 +10,34 @@ const MOODS := {
 		"horizon": Color(0.92, 0.78, 0.62), "fog": Color(0.8, 0.74, 0.66), "fog_d": 0.0016, "ambient": 0.45, "soft": 0.8, "clouds": 0.3, "exposure": 1.05},
 	"dawn": {"elev": 12.0, "azim": 70.0, "sun": Color(1.0, 0.72, 0.58), "energy": 1.9, "zenith": Color(0.2, 0.3, 0.52),
 		"horizon": Color(0.9, 0.7, 0.62), "fog": Color(0.72, 0.68, 0.68), "fog_d": 0.0021, "ambient": 0.5, "soft": 1.0, "clouds": 0.25, "exposure": 1.15},
-	"dusk": {"elev": 9.0, "azim": -95.0, "sun": Color(1.0, 0.62, 0.42), "energy": 1.9, "zenith": Color(0.14, 0.19, 0.38),
-		"horizon": Color(0.88, 0.58, 0.45), "fog": Color(0.48, 0.42, 0.44), "fog_d": 0.002, "ambient": 0.4, "soft": 1.2, "clouds": 0.2, "exposure": 1.2},
+	# dusk: a hot low sun against the cold blue of the sky's half that has lost
+	# it, so what the sun reaches burns orange and the shade goes blue (a brown
+	# haze and a dim fill used to turn the whole field one muddy brown)
+	"dusk": {"elev": 9.0, "azim": -95.0, "sun": Color(1.0, 0.6, 0.36), "energy": 2.7, "zenith": Color(0.15, 0.23, 0.48),
+		"horizon": Color(0.86, 0.56, 0.42), "fog": Color(0.38, 0.41, 0.52), "fog_d": 0.002, "ambient": 0.55, "soft": 1.2, "clouds": 0.2, "exposure": 1.4},
 	"overcast": {"elev": 60.0, "azim": -20.0, "sun": Color(0.86, 0.89, 0.94), "energy": 0.9, "zenith": Color(0.5, 0.53, 0.58),
 		"horizon": Color(0.72, 0.74, 0.76), "fog": Color(0.66, 0.68, 0.7), "fog_d": 0.0035, "ambient": 0.85, "soft": 7.0, "clouds": 0.0, "exposure": 1.1},
-	"night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.55, 0.66, 0.98), "energy": 0.26, "zenith": Color(0.008, 0.012, 0.03),
+	"night": {"elev": 42.0, "azim": 125.0, "sun": Color(0.55, 0.66, 0.98), "energy": 0.4, "zenith": Color(0.008, 0.012, 0.03),
 		"horizon": Color(0.045, 0.06, 0.1), "fog": Color(0.05, 0.065, 0.1), "fog_d": 0.0022, "ambient": 0.2, "soft": 0.5, "clouds": 0.12, "exposure": 1.6},
 	"rain": {"elev": 58.0, "azim": 15.0, "sun": Color(0.74, 0.78, 0.84), "energy": 0.75, "zenith": Color(0.27, 0.3, 0.34),
 		"horizon": Color(0.46, 0.49, 0.52), "fog": Color(0.42, 0.45, 0.48), "fog_d": 0.0038, "ambient": 0.8, "soft": 6.0, "clouds": 0.0, "exposure": 1.2},
+	# rain at dusk: a heavy, low grey-blue lid, the sun gone behind it low in
+	# the west with only a faint warm band left along that horizon, the hills
+	# lost in the rain, soft light with no shadows in it, and the street lamps
+	# on, their light and the headlights' smeared down the wet roads
+	"rain_dusk": {"elev": 6.0, "azim": -95.0, "sun": Color(0.72, 0.63, 0.57), "energy": 0.4, "zenith": Color(0.11, 0.13, 0.17),
+		"horizon": Color(0.29, 0.3, 0.33), "fog": Color(0.24, 0.26, 0.3), "fog_d": 0.0052, "ambient": 0.55, "soft": 9.0, "clouds": 0.0, "exposure": 1.55},
+	# rain at night: no moon or stars through the cloud, only the lamps, the
+	# windows, the headlights and the fires, and every wet road doubling them
+	"rain_night": {"elev": 72.0, "azim": 125.0, "sun": Color(0.56, 0.6, 0.7), "energy": 0.14, "zenith": Color(0.03, 0.036, 0.05),
+		"horizon": Color(0.072, 0.084, 0.108), "fog": Color(0.068, 0.08, 0.104), "fog_d": 0.0042, "ambient": 0.26, "soft": 9.0, "clouds": 0.0, "exposure": 1.6},
 	"hazy": {"elev": 38.0, "azim": 25.0, "sun": Color(1.0, 0.9, 0.76), "energy": 1.7, "zenith": Color(0.42, 0.52, 0.66),
 		"horizon": Color(0.82, 0.8, 0.74), "fog": Color(0.8, 0.77, 0.7), "fog_d": 0.0042, "ambient": 0.65, "soft": 1.5, "clouds": 0.25, "exposure": 1.05},
+	# a winter's day under a lid of snow cloud: no shadows to speak of, the light
+	# coming off a pale sky and back off the snow, cold and blue-grey, and the
+	# falling snow closing the distance in
+	"snow": {"elev": 34.0, "azim": 30.0, "sun": Color(0.8, 0.85, 0.95), "energy": 0.55, "zenith": Color(0.5, 0.55, 0.63),
+		"horizon": Color(0.76, 0.79, 0.83), "fog": Color(0.7, 0.73, 0.78), "fog_d": 0.0046, "ambient": 0.95, "soft": 9.0, "clouds": 0.0, "exposure": 1.0},
 }
 
 # Atmospheric haze is scenery, not concealment. Keep its optical depth low at
@@ -28,6 +46,22 @@ const MOODS := {
 const HAZE_STRENGTH := 0.25
 const VOLUME_STRENGTH := 0.15
 const HAZE_DISTANCE := 32.0
+## How often a random battle's weather is snow (see pick_mood).
+const SNOW_CHANCE := 0.06
+## How often a random battle at dusk or by night is a wet one (see pick_mood).
+const DARK_RAIN_CHANCE := 0.3
+## The rainy moods after dark, and the time of day each is the wet one of.
+const RAINY := {"rain_dusk": "dusk", "rain_night": "night"}
+
+
+## Whether it rains in the mood: by day, at dusk or by night.
+static func is_rain(m: String) -> bool:
+	return m == "rain" or RAINY.has(m)
+
+
+## Whether the mood is a night's, dry or wet.
+static func is_night(m: String) -> bool:
+	return m == "night" or m == "rain_night"
 
 var world: World
 var mood := "golden"
@@ -43,6 +77,15 @@ static func pick_mood(settings: Dictionary) -> String:
 		# weight the prettier moods a bit higher
 		var bag := ["golden", "golden", "day", "day", "dawn", "dusk", "overcast", "hazy", "night", "rain"]
 		pick = bag[r.randi() % bag.size()]
+		# Now and then it snows instead: a second draw, so every other seed keeps
+		# the weather it always had, and never over a seed that rains (the rain
+		# damps the fires, Fires.wet, and snow changes no rules).
+		if pick != "rain" and r.randf() < SNOW_CHANCE:
+			pick = "snow"
+		# And some dusks and nights it rains: a further draw, for those only, so
+		# the rest keep theirs too.
+		elif pick in ["dusk", "night"] and r.randf() < DARK_RAIN_CHANCE:
+			pick = "rain_" + pick
 		if not MOODS.has(pick):
 			pick = MOODS.keys()[0]
 	return pick
@@ -52,7 +95,6 @@ var sun: DirectionalLight3D
 var rim: DirectionalLight3D
 var sky_mat: ShaderMaterial
 var _photo_sky: ShaderMaterial
-var ground: MeshInstance3D
 var ground_mat: ShaderMaterial
 var post_layer: CanvasLayer
 var post_rect: ColorRect
@@ -67,16 +109,19 @@ var road_mat: ShaderMaterial
 var grass: Grass
 var mountain_clouds: Node3D
 var light_probes: LightProbes  # (view) the skylight and bounce of streets and rooms
+var window_lights: WindowLights  # (view) lamplight out of lit windows by dusk and night
 var forest: DistantForest
 var wildlife: Wildlife
 var _d := {}
-var _mood_asked := ""  # the Time of day setting as the battle began: changing it mid-battle switches the mood live
 var cine: CinematicFx  # the lens and eye passes (Settings > Lighting & Look > Camera and lens), once one is on
 var ssgi: SsgiFx  # bounce light (Settings > Graphics > Bounce light), once it is on
+var contact: ContactShadowFx  # contact shadows (Settings > Graphics > Contact shadows), once they are on
 var heat := HeatHaze.new()  # what the heat haze bends the view over (only gathered while it's on)
 var _heat_t := 0.0
 var _phys_sky: ShaderMaterial
 var _phys_on := false
+var air: AirLayers  # the mist, haze and weather in the air (AirLayers)
+var weather: WeatherGrid  # (air's) what's in the air over each part of the map
 ## How much of each mood the light is now: one at 1.0 while time stands still,
 ## two sharing it while Time passes blends one into the next (by_mood).
 var weights := {}
@@ -87,12 +132,11 @@ var light_rev := 0
 
 func setup(w: World) -> void:
 	world = w
-	mood = pick_mood(w.settings)
+	mood = w.mood if MOODS.has(w.mood) else pick_mood(w.settings)
 	_d = MOODS[mood]
 	weights = {mood: 1.0}
 	_clock_start = mood
 	RenderingServer.global_shader_parameter_set("window_glow", lamplight(mood))
-	_mood_asked = String(Settings.get_v("mood"))
 	_make_noise()
 	CloudShadow.set_sky(biome_tex, float(_d.clouds))
 	_build_env()
@@ -101,6 +145,11 @@ func setup(w: World) -> void:
 	light_probes = LightProbes.new()
 	add_child(light_probes)
 	light_probes.setup(self)
+	window_lights = WindowLights.new()
+	window_lights.setup(self)
+	add_child(window_lights)
+	if OS.has_environment("FL_DEBUG_FLIP_SHOT"):
+		_debug_flip(OS.get_environment("FL_DEBUG_FLIP_SHOT"), StringName(OS.get_environment("FL_DEBUG_FLIP")))
 	_build_post()
 	mountain_clouds = preload("res://scripts/game/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
@@ -114,15 +163,18 @@ func setup(w: World) -> void:
 	wildlife.name = "Wildlife"
 	wildlife.world = world
 	add_child(wildlife)
+	air = AirLayers.new()
+	add_child(air)
+	air.setup(self)
+	weather = air.grid
 	Settings.changed.connect(apply_settings)
 	apply_settings()
 	if Sfx.enabled and world.has_view:
 		_wind = Sfx.make_ambience("wind", WIND_DB.x)
 		add_child(_wind)
-		_rumble = Sfx.make_ambience("rumble", RUMBLE_DB.x)
-		add_child(_rumble)
 		Music.play_cue("battle")
 	_setup_rain()
+	_setup_snow()
 
 
 # --- noise textures shared by the ground shader and grass placement -------------
@@ -146,7 +198,37 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	backdrop_tex = ImageTexture.create_from_image(backdrop_image(n.seed))
+	# (a scenario's level field: the land round it is lowland, not mountains)
+	var lowland := String(world.settings.get("scenario", "")) != ""
+	# The country beyond the map is most of a second to work out, and nothing
+	# is drawn of it under the loading screen: a worker makes it while the rest
+	# of the view is put together, and the texture everything already holds
+	# takes it once it's there (_take_backdrop).
+	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
+	var country_seed := n.seed
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	if OS.has_feature("nothreads"):
+		job.call()
+		_take_backdrop(true)
+	else:
+		_backdrop_task = WorkerThreadPool.add_task(job, false, "The country beyond the map")
+
+
+var _backdrop_task := -1
+var _backdrop_img: Image
+
+
+## The country beyond the map, once its worker has made it (`wait`: now,
+## since what comes next is drawn or baked from it).
+func _take_backdrop(wait: bool) -> void:
+	if _backdrop_task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_backdrop_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_backdrop_task)
+		_backdrop_task = -1
+	if _backdrop_img != null:
+		backdrop_tex.set_image(_backdrop_img)
+		_backdrop_img = null
 
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
@@ -212,8 +294,58 @@ static func backdrop_image(seed_value: int) -> Image:
 	var elevations := catchment.get_data().to_float32_array()
 	for i in elevations.size():
 		elevations[i] = pow(smoothstep(0.18, 0.88, elevations[i]), 2.2) * 440.0
+	return _with_drainage(values, elevations)
+
+
+## Lowland country round a level field (see backdrop() in BACKDROP_HEIGHT): low
+## swells past the boundary, a belt of hills behind them, a ridge against the sky,
+## each layer taller and broader than the one in front, as a lowland horizon is
+## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
+## shader reads one texel for them as it does for the mountains.
+static func lowland_image(seed_value: int) -> Image:
+	var layers: Array[FastNoiseLite] = []
+	for i in 4:
+		var noise := FastNoiseLite.new()
+		noise.seed = seed_value + 2311 + i * 97
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+		noise.frequency = [1.0 / 260.0, 1.0 / 620.0, 1.0 / 900.0, 1.0 / 1500.0][i]
+		layers.append(noise)
+	# A second octave on the ridge so its crest line breaks into tops and saddles.
+	layers[2].fractal_type = FastNoiseLite.FRACTAL_FBM
+	layers[2].fractal_octaves = 3
+	var span := MapDims.SIZE + 3600.0
+	var elevations := PackedFloat32Array()
+	elevations.resize(256 * 256)
+	for z in 256:
+		for x in 256:
+			var p := (Vector2(x, z) + Vector2.ONE * 0.5) / 256.0 * span - Vector2.ONE * (MapDims.HALF + 1800.0)
+			var edge := maxf(absf(p.x), absf(p.y)) - MapDims.HALF
+			if edge <= 0.0:
+				continue
+			var rise := smoothstep(-0.4, 0.5, layers[3].get_noise_2d(p.x, p.y))
+			var swell := (layers[0].get_noise_2d(p.x, p.y) * 0.5 + 0.5) * 9.0 * smoothstep(20.0, 260.0, edge)
+			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
+			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
+			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
+			elevations[z * 256 + x] = swell + hills + ridge
+	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
+	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+	var values := fine.get_data().to_float32_array()
+	for i in values.size():
+		values[i] /= LOWLAND_SPAN
+	return _with_drainage(values, elevations)
+
+
+## How tall the lowland's heights can run (m): its texels hold height / this.
+const LOWLAND_SPAN := 200.0
+
+
+## The scenery's map: heights (0..1) in red, and in green how much water drains
+## through each place (from `elevations`, 256 x 256 metres), so the woods can climb its gullies.
+static func _with_drainage(values: PackedFloat32Array, elevations: PackedFloat32Array) -> Image:
 	var drainage := Landform.bake_drainage(elevations, 256, 4.0)
-	catchment = Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
+	var catchment := Image.create_from_data(256, 256, false, Image.FORMAT_RF, drainage.to_byte_array())
 	catchment.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	drainage = catchment.get_data().to_float32_array()
 	var packed := PackedFloat32Array()
@@ -221,55 +353,71 @@ static func backdrop_image(seed_value: int) -> Image:
 	for i in values.size():
 		packed[i * 2] = values[i]
 		packed[i * 2 + 1] = drainage[i]
-	img = Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
+	var img := Image.create_from_data(512, 512, false, Image.FORMAT_RGF, packed.to_byte_array())
 	img.generate_mipmaps()
 	return img
 
 
 ## 0..1 biome value at a world position (same data the ground shader uses).
 func biome_at(p: Vector3) -> float:
-	var u := int(floor(p.x + MapDims.BIOME * 0.5)) % MapDims.BIOME
-	var v := int(floor(p.z + MapDims.BIOME * 0.5)) % MapDims.BIOME
-	return biome_img.get_pixel(posmod(u, biome_img.get_width()), posmod(v, biome_img.get_height())).r
+	return biome_of(biome_img, p)
+
+
+## These lookups are static and take what they read, so that Grass can place a
+## chunk's plants on a worker thread from its own copies (Grass.ChunkJob) while
+## the main thread asks the same of the live ones. Lines two threads run at once
+## keep to typed values and never divide whole numbers (AGENTS.md, Worker threads).
+static func biome_of(img: Image, p: Vector3) -> float:
+	return img.get_pixel(posmod(floori(p.x + MapDims.BIOME * 0.5), img.get_width()), posmod(floori(p.z + MapDims.BIOME * 0.5), img.get_height())).r
 
 
 func grass_amount(p: Vector3) -> float:
+	return grass_amount_of(world.terrain.landform, world.terrain.slopes, biome_img, p)
+
+
+static func grass_amount_of(landform: Landform, slopes: PackedFloat32Array, biome: Image, p: Vector3) -> float:
 	var habitat := 1.0
-	if world.terrain.landform.peak > 1.0:
-		var height := world.terrain.landform.height(p)
-		var peak := world.terrain.landform.peak
+	if landform.peak > 1.0:
+		var height := landform.height(p)
+		var peak := landform.peak
 		habitat *= 1.0 - smoothstep(peak * 0.36, peak * 0.52, height)
-		habitat *= 1.0 - smoothstep(0.25, 0.5, world.terrain.slope_at(p))
-	var b := biome_at(p)
-	return (1.0 - smoothstep(0.62, 0.74, b)) * habitat
+		# (TerrainMap.slope_at)
+		var slope := 0.0
+		if not slopes.is_empty():
+			slope = slopes[clampi(floori(p.z + TerrainMap.H), 0, TerrainMap.N - 1) * TerrainMap.N + clampi(floori(p.x + TerrainMap.H), 0, TerrainMap.N - 1)]
+		habitat *= 1.0 - smoothstep(0.25, 0.5, slope)
+	return (1.0 - smoothstep(0.62, 0.74, biome_of(biome, p))) * habitat
 
 
 ## The ground shader's meadow_moisture() on the CPU, for the grass clumps: 0 a
 ## dry crest, 1 a damp hollow or river bank. Before the surface is baked, 0.5.
 func meadow_moisture(p: Vector3) -> float:
-	if _surface_img == null or _detail_img == null:
+	return moisture_of(_surface_img, _detail_img, world.terrain.landform, _habitat, p)
+
+
+static func moisture_of(surface: Image, detail: Image, landform: Landform, toward: Vector3, p: Vector3) -> float:
+	if surface == null or detail == null:
 		return 0.5
-	var size := _surface_img.get_width()
-	var s := _bilinear(_surface_img, (p.x + MapDims.HALF) / MapDims.SIZE * size - 0.5, (p.z + MapDims.HALF) / MapDims.SIZE * size - 0.5, false)
+	var size := surface.get_width()
+	var s := _bilinear(surface, (p.x + MapDims.HALF) / MapDims.SIZE * size - 0.5, (p.z + MapDims.HALF) / MapDims.SIZE * size - 0.5, false)
 	var hollow := clampf((s.g - 0.5) * 5.0, -1.0, 1.0)
 	var damp := smoothstep(0.04, 0.5, s.a)
-	var landform: Landform = world.terrain.landform
 	var gx := (landform.height(p + Vector3.RIGHT) - landform.height(p - Vector3.RIGHT)) * 0.5
 	var gz := (landform.height(p + Vector3.BACK) - landform.height(p - Vector3.BACK)) * 0.5
 	var normal := Vector3(-gx, 1.0, -gz).normalized()
-	var toward_sun := Vector2(_habitat.x, _habitat.z)
+	var toward_sun := Vector2(toward.x, toward.z)
 	var sunward := Vector2(normal.x, normal.z).dot(toward_sun / maxf(toward_sun.length(), 0.001))
-	var warp := Vector2(_detail(p.x / 5000.0, p.z / 5000.0), _detail(p.x / 5000.0 + 0.43, p.z / 5000.0 + 0.43))
+	var warp := Vector2(_detail_of(detail, p.x / 5000.0, p.z / 5000.0), _detail_of(detail, p.x / 5000.0 + 0.43, p.z / 5000.0 + 0.43))
 	var q := Vector2(p.x, p.z) + (warp - Vector2(0.5, 0.5)) * 260.0
-	var soil := _detail(q.x / 1900.0 + 0.27, q.y / 1900.0 + 0.27) * 0.65 + _detail(q.x / 560.0 + 0.61, q.y / 560.0 + 0.61) * 0.35
+	var soil := _detail_of(detail, q.x / 1900.0 + 0.27, q.y / 1900.0 + 0.27) * 0.65 + _detail_of(detail, q.x / 560.0 + 0.61, q.y / 560.0 + 0.61) * 0.35
 	var thin := smoothstep(10.0, 55.0, landform.height(p)) * 0.35
 	return clampf(0.62 + hollow * 0.32 + damp * 0.42 - sunward * 1.5 - Vector2(gx, gz).length() * 0.2 + (soil - 0.5) * 1.3 - thin, 0.0, 1.0)
 
 
 ## The shader's repeating detail noise at a UV, filtered as a texture is.
-func _detail(u: float, v: float) -> float:
-	var w := _detail_img.get_width()
-	return _bilinear(_detail_img, u * w - 0.5, v * w - 0.5, true).r
+static func _detail_of(img: Image, u: float, v: float) -> float:
+	var w := img.get_width()
+	return _bilinear(img, u * w - 0.5, v * w - 0.5, true).r
 
 
 static func _bilinear(img: Image, x: float, y: float, wrap: bool) -> Color:
@@ -368,7 +516,11 @@ func _wet_banks(img: Image) -> void:
 ## The physical sky for this mood (Settings > Graphics > Physical sky; not in
 ## the browser, whose renderer would march it per pixel on a phone's GPU).
 func _use_phys_sky() -> bool:
-	return bool(Settings.get_v("phys_sky")) and PhysicalSky.MOODS.has(mood) and not OS.has_feature("web")
+	if not bool(Settings.get_v("phys_sky")) or OS.has_feature("web"):
+		return false
+	# (midday's photograph has its clouds painted in: under the volumetric ones
+	# the sky is scattered at midday too, as Time passes does)
+	return PhysicalSky.MOODS.has(mood) or (mood == "day" and _vclouds_wanted())
 
 
 func _apply_sky() -> void:
@@ -386,10 +538,12 @@ func _apply_sky() -> void:
 		env.sky.sky_material = _phys_sky
 		# a finer radiance map: the scattered sky is what vehicles and water reflect
 		env.sky.radiance_size = Sky.RADIANCE_SIZE_256
+		_apply_vclouds()
 		return
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
-	if mood != "day":
+	if mood != "day" or _vclouds_wanted():
 		env.sky.sky_material = sky_mat
+		_apply_vclouds()
 		return
 	if _photo_sky == null:
 		_photo_sky = ShaderMaterial.new()
@@ -399,6 +553,7 @@ func _apply_sky() -> void:
 		_photo_sky.set_shader_parameter("panorama", PANORAMA)
 	_photo_sky.set_shader_parameter("rotation", photo_rotation(float(_d.elev), float(_d.azim)))
 	env.sky.sky_material = _photo_sky
+	_apply_vclouds()  # (none in the photograph: the others' go)
 
 
 ## The photographed sky turned so that its sun stands where the light comes
@@ -419,14 +574,19 @@ func _build_env() -> void:
 	sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = with_photo(SKY_SHADER)
+	_sky_shader = sh
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("zenith", _d.zenith)
 	sky_mat.set_shader_parameter("horizon", _d.horizon)
+	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	sky_mat.set_shader_parameter("ground_col", Color(0.24, 0.23, 0.2))
 	sky_mat.set_shader_parameter("night_cloud", Color(0.06, 0.06, 0.06).linear_to_srgb())
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
+	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
@@ -436,7 +596,7 @@ func _build_env() -> void:
 	env.ambient_light_sky_contribution = 0.85
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = float(_d.exposure)
+	env.tonemap_exposure = base_exposure()
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_strength = 1.0
@@ -454,7 +614,7 @@ func _build_env() -> void:
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = _d.fog
 	env.fog_light_energy = 1.0
-	env.fog_sun_scatter = 0.12
+	env.fog_sun_scatter = FOG_SCATTER_K
 	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH
 	env.fog_sky_affect = 0.35
 	env.ssao_radius = 1.4
@@ -492,6 +652,7 @@ func _build_env() -> void:
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
 	sun.light_angular_distance = float(_d.soft)
+	sun.light_specular = _sun_specular()
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -506,13 +667,14 @@ func _build_env() -> void:
 	rim = DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
 	rim.light_color = Color(0.6, 0.72, 0.95)
-	rim.light_energy = 0.28 if mood != "overcast" else 0.12
+	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	rim.shadow_enabled = false
 	rim.light_specular = 0.3
 	rim.light_volumetric_fog_energy = 0.0
 	add_child(rim)
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
+	_apply_vclouds()
 
 
 var trench_net: TrenchNet
@@ -539,6 +701,12 @@ var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
 var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
 const GROUND_LOD := 170.0  # beyond this from the camera a chunk is drawn on a coarser grid
+## Chunks a side in a distant block of ground (see _build_ground), and how far
+## from the camera a block's middle must be for it to stand in for its chunks:
+## far enough that none of them is near enough for its fine grid (a chunk's
+## middle is at most 1.5 chunks' diagonal from its block's, some 134 m).
+const GROUND_GROUP := 4
+const GROUND_GROUP_LOD := 400.0
 
 
 const TERRAIN_MATERIALS := ["rock_face_03", "aerial_rocks_02", "aerial_grass_rock", "snow_02", "forest_leaves_02"]
@@ -548,38 +716,89 @@ const MEADOW_MATERIALS := ["grass_ground", "rocky_terrain_02", "dirt_aerial_02"]
 ## Rain-cut gullies (9) and a close 1.3 m soil scan for excavated cuts (10).
 ## The gullies are baked by tools/bake_alpine_assets.py eroded_face.
 const DETAIL_MATERIALS := ["eroded_face", "brown_mud"]
+## Then the roads: the supply tracks' trail grit (11) and the gravel roads'
+## loose aggregate (12), town scans (assets/town) with their height in alpha.
+const TRACK_MATERIALS := ["rocky_trail_02", "gravel_floor_02"]
 static var _material_arrays: Array[Texture2DArray] = []
+static var _material_images: Array[Image] = []  # the layers read so far of the set being made
 
 
 static func terrain_materials() -> Array[Texture2DArray]:
-	if _material_arrays.is_empty():
-		# One sampler per channel set leaves room for water and deformation on WebGL 2.
-		for suffix in ["color_height", "surface"]:
-			var images: Array[Image] = []
-			for name in TERRAIN_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			var gravel_path := "res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png"
-			var gravel: Texture2D = load(gravel_path)
-			var grains := gravel.get_image()
-			grains.convert(Image.FORMAT_RGBA8)
-			images.append(grains)
-			for name in MEADOW_MATERIALS + DETAIL_MATERIALS:
-				var texture: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
-				images.append(texture.get_image())
-			var array := Texture2DArray.new()
-			var error := array.create_from_images(images)
-			assert(error == OK, "Terrain material layers must share size, format and mipmaps")
-			_material_arrays.append(array)
+	while not _material_step(true):
+		pass
 	return _material_arrays
+
+
+## The ground's material layers put together while the menu is up, a
+## photograph a call and then the set of them: a fifth of a second of every
+## first battle's loading screen otherwise. Only what the menu has read
+## already (World.view_assets) is taken, so it waits for no file. True once
+## both sets are made.
+static func warm_materials() -> bool:
+	return _material_step(false)
+
+
+## One step of terrain_materials: a layer read, or a set of them made into its
+## array. With `wait`, a file not yet in memory is read here and now.
+static func _material_step(wait: bool) -> bool:
+	if _material_arrays.size() == MATERIAL_SETS.size():
+		return true
+	# One sampler per channel set leaves room for water and deformation on WebGL 2.
+	var paths := material_paths(MATERIAL_SETS[_material_arrays.size()])
+	if _material_images.size() < paths.size():
+		var path := paths[_material_images.size()]
+		if not wait and not ResourceLoader.has_cached(path):
+			return false
+		var texture: Texture2D = load(path)
+		var image := texture.get_image()
+		if image.get_format() != Image.FORMAT_RGBA8:
+			image.convert(Image.FORMAT_RGBA8)  # (the town's gravel, a photograph without height)
+		_material_images.append(image)
+		return false
+	var array := Texture2DArray.new()
+	var error := array.create_from_images(_material_images)
+	assert(error == OK, "Terrain material layers must share size, format and mipmaps")
+	_material_arrays.append(array)
+	_material_images = []
+	return _material_arrays.size() == MATERIAL_SETS.size()
+
+
+const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
+
+
+## The files one of terrain_materials' two sets is read from, a layer each in
+## the shader's order. (Twenty-six files between them, most of a second and a
+## half of the first battle's loading: World.view_assets has them read while
+## the menu is up.)
+static func material_paths(suffix: String) -> PackedStringArray:
+	var paths := PackedStringArray()
+	for name: String in TERRAIN_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	paths.append("res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png")
+	for name: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	for name: String in TRACK_MATERIALS:
+		paths.append("res://assets/town/%s_%s.png" % [name, suffix])
+	return paths
+
+
+const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
+
+
+## The ground's and the roads' shaders as CloudShadow.make is given them (and
+## ShaderBudget's test).
+static func ground_source() -> String:
+	return MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+
+
+static func road_source() -> String:
+	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
 
 
 func _build_ground() -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
-	ground = MeshInstance3D.new()
-	ground.mesh = _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	ground_mat = ShaderMaterial.new()
-	ground_mat.shader = CloudShadow.make(MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS)), CloudShadow.OWN_LIGHT | CloudShadow.PROBES)
+	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
 	ground_mat.set_shader_parameter("vertex_lit", ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading"))
 	ground_mat.set_shader_parameter("biome_tex", biome_tex)
 	ground_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -589,14 +808,10 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("material_surfaces", materials[1])
 	ground_mat.set_shader_parameter("meadow_grass", preload("res://assets/town/leafy_grass_color.jpg"))
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
-	ground_mat.set_shader_parameter("air_color", _d.fog)
-	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
+	ground_mat.set_shader_parameter("air_color", air_tint())
+	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	ground.material_override = ground_mat
-	ground.custom_aabb = AABB(Vector3(-MapDims.HALF - 1800.0, -5.0, -MapDims.HALF - 1800.0), Vector3(MapDims.SIZE + 3600.0, 1029.0, MapDims.SIZE + 3600.0))
-	ground.layers = 5 | Res.GROUND_DECAL_LAYER  # terrain capture plus ground-only decals
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ground)
+	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
 	# the battlefield itself: chunks of fine grid (culled one by one), all
 	# sharing one mesh; the shader lifts or sinks each vertex to the ground height
 	if world.terrain and world.terrain.deform_img:
@@ -610,11 +825,40 @@ func _build_ground() -> void:
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
 	var cm := _grid_mesh(cs, step)
 	# far off, a chunk is drawn on a 2 m grid (the craters there are specks)
-	var cm_far := _grid_mesh(cs, maxf(step, 4.0))
+	var far_step := maxf(step, 4.0)
+	var cm_far := _grid_mesh(cs, far_step)
+	# Further off still, GROUND_GROUP x GROUND_GROUP chunks are drawn as one
+	# mesh on the same 4 m grid, so the corners meet theirs exactly. Seen from
+	# a tilted-up camera a 3 km map is two thousand and more chunks to the
+	# horizon, each its own draw in the view and in every shadow cascade; as
+	# blocks it's a sixteenth of that. A block stands in for its chunks
+	# (visibility_parent) from GROUND_GROUP_LOD out, by when none of them
+	# would be drawing its fine grid anyway.
+	var group_meshes := {}
+	var groups := ceili(float(GROUND_CHUNKS) / GROUND_GROUP)
+	for gx in groups:
+		for gz in groups:
+			var nx := mini(GROUND_GROUP, GROUND_CHUNKS - gx * GROUND_GROUP)
+			var nz := mini(GROUND_GROUP, GROUND_CHUNKS - gz * GROUND_GROUP)
+			var shape := Vector2i(nx, nz)
+			if not group_meshes.has(shape):
+				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz))
+			var block := MeshInstance3D.new()
+			block.name = "GroundBlock_%d_%d" % [gx, gz]
+			block.mesh = group_meshes[shape]
+			block.material_override = ground_mat
+			block.layers = 5 | Res.GROUND_DECAL_LAYER
+			block.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			block.position = Vector3(-GROUND_HALF + (gx * GROUND_GROUP + nx * 0.5) * cs, 0, -GROUND_HALF + (gz * GROUND_GROUP + nz * 0.5) * cs)
+			block.set_meta(&"ground_size", Vector2(cs * nx, cs * nz))
+			block.custom_aabb = _ground_rect_bounds(block.position, cs * nx, cs * nz)
+			block.visibility_range_begin = GROUND_GROUP_LOD
+			add_child(block)
 	for cx in GROUND_CHUNKS:
 		for cz in GROUND_CHUNKS:
 			var center := Vector3(-GROUND_HALF + (cx + 0.5) * cs, 0, -GROUND_HALF + (cz + 0.5) * cs)
 			var bounds := _ground_chunk_bounds(center, cs)
+			var block_name := "GroundBlock_%d_%d" % [cx / GROUND_GROUP, cz / GROUND_GROUP]
 			for far in [false, true]:
 				var mi := MeshInstance3D.new()
 				mi.mesh = cm_far if far else cm
@@ -622,32 +866,30 @@ func _build_ground() -> void:
 				mi.layers = 5 | Res.GROUND_DECAL_LAYER
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				mi.position = center
+				mi.set_meta(&"ground_size", Vector2(cs, cs))
 				mi.custom_aabb = bounds
 				if far:
 					mi.visibility_range_begin = GROUND_LOD
 				else:
 					mi.visibility_range_end = GROUND_LOD
+				mi.visibility_parent = NodePath("../" + block_name)
 				add_child(mi)
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
 	road_mat = ShaderMaterial.new()
-	road_mat.shader = CloudShadow.make(Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS))), CloudShadow.PROBES)
+	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
 	road_mat.set_shader_parameter("paving_noise", preload("res://assets/town/aerial_asphalt_01_color.jpg"))
 	road_mat.set_shader_parameter("street_detail", preload("res://assets/town/road_damaged_clean_color.jpg"))
 	road_mat.set_shader_parameter("street_noise", Mats.noise_tex())
-	road_mat.set_shader_parameter("gravel_color", preload("res://assets/town/gravel_floor_02_color.jpg"))
-	road_mat.set_shader_parameter("roadbed_color", preload("res://assets/town/gravel_road_color.jpg"))
-	road_mat.set_shader_parameter("roadbed_surface", preload("res://assets/town/gravel_road_surface.png"))
-	road_mat.set_shader_parameter("gravel_surface", preload("res://assets/town/gravel_floor_02_surface.png"))
 	road_mat.set_shader_parameter("paving_surface", preload("res://assets/town/road_damaged_clean_surface.png"))
 	# see-through (its edges fade into the verges), so it draws with the smoke
 	# and fire: before them, or it paints over every blast on a road
 	road_mat.render_priority = -1
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
-	road_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
+	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	Mats.set_street_wet(1.0 if soaked() else 0.0)
 
 
 func _build_post() -> void:
@@ -676,7 +918,7 @@ var _flashing := false
 
 
 func _setup_rain() -> void:
-	var want := mood == "rain" and world.has_view
+	var want := is_rain(mood) and world.has_view
 	if not want:
 		if _rain:
 			_rain.queue_free()
@@ -815,163 +1057,153 @@ func _flash_light(k: float) -> void:
 
 const RAIN_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+// By day the falling rain is lit by the whole grey sky alike: a constant pale
+// grey. After dark there's no sky to light it, and a drop shows only where a
+// lamp, a headlight or a fire is behind or beside it: the glass bead throws
+// the light on forward, so the rain sparkles in the beams and round the
+// lamps and is invisible in between (window_glow: how dark it is).
+global uniform float window_glow;
+varying float thin;
+void vertex() {
+	// never narrower than a pixel and a half: a thinner streak falls between
+	// pixels and sparkles on and off, so a far one widens and fades instead
+	float d = length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+	float pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float w = max(1.0, 1.5 * pixel / 0.025);
+	VERTEX.x *= w;
+	thin = 1.0 / w;
+}
 void fragment() {
 	float x = abs(UV.x * 2.0 - 1.0);
 	float a = (1.0 - x) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.6, UV.y);
-	ALBEDO = vec3(0.7, 0.75, 0.82) * a * 0.9;
-	ALPHA = a * 0.18;
+	// A drop falling right past the lens would fill a column of the screen for a
+	// frame: the eye never catches those, so streaks fade out within a few metres.
+	a *= smoothstep(2.0, 6.0, -VERTEX.z) * thin;
+	float day = 1.0 - clamp(window_glow, 0.0, 1.0);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
+	EMISSION = vec3(0.7, 0.75, 0.82) * 0.9 * day;
+	ALPHA = a * mix(0.3, 0.18, day);
+}
+void light() {
+	// (the drop as a lens: a little light all round, far more thrown on
+	// toward an eye that looks into the light through it; kept as the
+	// surface's own glint, so the sky's ambient doesn't grey it)
+	float behind = max(dot(LIGHT, -VIEW), 0.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (0.04 + 1.6 * pow(behind, 6.0)) * (1.0 - clamp(1.0 - window_glow, 0.0, 1.0) * 0.9);
 }
 """
 
 
 const SPLASH_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform float water_level = -0.45;
+global uniform float window_glow;  // (how dark it is: as the falling rain's, the splashes show only where lit)
 // TERRAIN_TEXTURE_HELPER
 varying float visibility;
 void vertex() {
 	vec3 center = MODEL_MATRIX[3].xyz;
 	float height = terrain_height(deform_tex, (center.xz + __MAP_HALF__) / __MAP_SIZE__);
 	center.y += max(water_level, height) + 0.05;
-	visibility = (1.0 - smoothstep(40.0, 120.0, distance(CAMERA_POSITION_WORLD, center)))
+	// (and none right at the lens, where a splash would be a blot)
+	visibility = (1.0 - smoothstep(40.0, 120.0, distance(CAMERA_POSITION_WORLD, center))) * smoothstep(2.0, 5.0, distance(CAMERA_POSITION_WORLD, center))
 		* (1.0 - step(__MAP_HALF__, max(abs(center.x), abs(center.z))));
 	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
 	VERTEX *= scale;
 }
 void fragment() {
-	float radius = length(UV * 2.0 - 1.0);
-	ALBEDO = vec3(0.65, 0.72, 0.78);
-	ALPHA = (1.0 - smoothstep(0.1, 1.0, radius)) * 0.26 * visibility;
+	// a crown of spray: a low, wide fan thrown up off the surface, thinning
+	// toward its top, not a round blob
+	vec2 c = UV * 2.0 - 1.0;
+	float fan = (1.0 - smoothstep(0.0, 1.0, abs(c.x) / max(0.15, 1.0 - c.y * 0.4))) * smoothstep(-1.0, -0.2, -c.y) * (1.0 - smoothstep(0.2, 1.0, -c.y));
+	float day = 1.0 - clamp(window_glow, 0.0, 1.0);
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
+	// (by day's grey light a splash shows pale against the ground; once the
+	// lamps are on it's dark enough that only the lit ones show at all)
+	EMISSION = vec3(0.65, 0.72, 0.78) * day * (1.0 - smoothstep(0.25, 0.6, window_glow));
+	ALPHA = fan * mix(0.35, 0.26, day) * visibility;
+}
+void light() {
+	float behind = max(dot(LIGHT, -VIEW), 0.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (0.05 + 1.2 * pow(behind, 4.0)) * (1.0 - clamp(1.0 - window_glow, 0.0, 1.0) * 0.9);
 }
 """
 
 
-# --- night: illumination flares drifting down over the fighting ----------------
+# --- snow: flakes drifting down around the camera ------------------------------
 
-static var _flare_canopy_mesh: ArrayMesh
-var _flare_t := 3.0
-var _flares: Array = []  # [root, light, age, life, glow, trail, canopy]
+var _snowfall: Snowfall
 
 
-func _flares_tick(dt: float) -> void:
-	_flare_t -= dt
-	if _flare_t <= 0.0 and _flares.size() < 3 and by_mood(FLARES, 0.0) >= 0.6:
-		_flare_t = randf_range(5.0, 11.0)
-		var p := world.cam.focus_pos
-		if world.director and not world.director.hot.is_empty():
-			var now := Time.get_ticks_msec() / 1000.0
-			var recent := []
-			for h in world.director.hot:
-				if now - float(h[2]) < 25.0:
-					recent.append(h[0])
-			if not recent.is_empty():
-				p = recent[randi() % recent.size()]
-		_spawn_flare(p + Vector3(randf_range(-25, 25), 0, randf_range(-25, 25)))
-	for i in range(_flares.size() - 1, -1, -1):
-		var f: Array = _flares[i]
-		f[2] += dt
-		var root: Node3D = f[0]
-		var age: float = f[2]
-		var life: float = f[3]
-		root.position.y = maxf(world.ground_y(root.position) + 0.15, root.position.y - dt * 1.3)
-		root.position += Fires.WIND * dt * 0.6
-		# The canopy and its lines sway together about the suspended charge.
-		root.rotation.z = sin(age * 1.4) * 0.08
-		var fade := clampf((life - age) / 3.0, 0.0, 1.0) * clampf(age * 2.0, 0.0, 1.0)
-		var l: OmniLight3D = f[1]
-		l.light_energy = fade * (7.0 + 1.0 * sin(age * 23.0) + 0.6 * sin(age * 37.0))
-		(f[4] as MeshInstance3D).scale = Vector3.ONE * (0.65 + 0.06 * sin(age * 31.0)) * fade
-		if age >= life and is_instance_valid(f[5]):
-			for emitter: GeometryInstance3D in (f[5] as Node3D).get_children():
-				Vfx.set_emitting(emitter, false)
-		if age > life + 4.0:
-			root.queue_free()
-			_flares.remove_at(i)
+func _setup_snow() -> void:
+	var want := mood == "snow" and world.has_view
+	if not want:
+		if _snowfall:
+			_snowfall.queue_free()
+			_snowfall = null
+		return
+	if _snowfall == null:
+		_snowfall = Snowfall.new()
+		add_child(_snowfall)
 
 
-func _spawn_flare(p: Vector3) -> void:
-	var root := Node3D.new()
-	add_child(root)
-	root.position = Vector3(p.x, world.ground_y(p) + 36.0, p.z)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.86, 0.62)
-	l.omni_range = 70.0
-	l.omni_attenuation = 0.9
-	l.light_energy = 0.0
-	l.shadow_enabled = _flares.size() < 2 and int(Settings.get_v("shadows")) >= 2
-	l.light_volumetric_fog_energy = 2.0
-	l.add_to_group(LIGHT_GROUP)
-	root.add_child(l)
-	var glow := MeshInstance3D.new()
-	glow.mesh = world.fx.vfx.quad if world.fx and world.fx.vfx else QuadMesh.new()
-	glow.material_override = world.fx.vfx.flash_mat if world.fx and world.fx.vfx else null
-	Mats.set_inst(glow, &"rays", 0.5)
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(glow)
-	var chute := MeshInstance3D.new()
-	chute.mesh = _flare_canopy()
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color(0.70, 0.68, 0.61)
-	cloth.roughness = 0.95
-	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.vertex_color_use_as_albedo = true
-	chute.material_override = cloth
-	chute.position = Vector3(0, 2.4, 0)
-	root.add_child(chute)
-	# Suspension lines meet the cloth rim and stay attached as it sways.
-	for i in 8:
-		var a := i * TAU / 8.0
-		var seam := pow(absf(sin(a * 6.0)), 2.0)
-		var radius := 0.9 * (1.0 - 0.035 * seam)
-		var end := Vector3(cos(a) * radius, 2.4 + 0.045 * seam, sin(a) * radius)
-		var line := Res.mi(root, Res.cyl(0.003, 0.003, end.length(), 4), Mats.get_mat("canvas_white"), end * 0.5)
-		line.quaternion = Quaternion(Vector3.UP, end.normalized())
-	var tr: Node3D
-	if world.fx and world.fx.vfx:
-		tr = world.fx.vfx.make_flare_trail()
-		root.add_child(tr)
-	_flares.append([root, l, 0.0, randf_range(20.0, 26.0), glow, tr, chute])
+## The illumination flares in the air, as each player sees them (FlareViews).
+var flare_views: FlareViews
 
 
-## A sewn canopy has a rounded crown and scalloped gores, open underneath.
-## One shared mesh replaces a flattened sphere, including when seen from below.
-static func _flare_canopy() -> ArrayMesh:
-	if _flare_canopy_mesh:
-		return _flare_canopy_mesh
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring in 8:
-		for segment in 48:
-			for corner in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				var theta := float(ring + corner.x) / 8.0 * PI * 0.5
-				var phi := float(segment + corner.y) / 48.0 * TAU
-				var seam := pow(absf(sin(phi * 6.0)), 2.0)
-				var radius := 0.9 * sin(theta) * (1.0 - 0.035 * seam)
-				var y := 0.48 * cos(theta) + 0.045 * pow(sin(theta), 6.0) * seam
-				var tint := 0.92 + 0.08 * seam
-				surface.set_color(Color(tint, tint, tint))
-				surface.set_uv(Vector2(phi / TAU, theta / (PI * 0.5)))
-				surface.add_vertex(Vector3(cos(phi) * radius, y, sin(phi) * radius))
-	surface.generate_normals()
-	_flare_canopy_mesh = surface.commit()
-	return _flare_canopy_mesh
+func _flares_tick() -> void:
+	if flare_views == null:
+		flare_views = FlareViews.new(world)
+		flare_views.name = "Flares"
+		add_child(flare_views)
+	flare_views.tick()
 
 
 ## How much of the lamplight in windows shows in a mood: all of it at
 ## night, some at dusk and dawn, a little on a dark day, none in sunshine.
-const LAMPLIGHT := {"night": 1.0, "dusk": 0.55, "dawn": 0.35, "rain": 0.18, "overcast": 0.12}
+## How much of a sun's disc there is to see, by mood. Under a lid of cloud there
+## is none, only a broad bright patch of sky round where it is, so the painted
+## sky draws no disc there and the sunlight's mirror highlight goes too: a wet
+## windscreen or a chrome bumper used to catch the disc as a white-hot spot that
+## flared the lens across the frame. (The sunlight itself still lights.)
+const SUN_DISC := {"overcast": 0.0, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.0, "hazy": 0.5}
+## How much of the glow round the sun (or the moon) shows in the sky. Under
+## the rain's lid by night none: the moon is lost behind it, and the cloud is
+## one even dark grey-blue all round, not bright on the moon's side and black
+## on the other (and the wet roads, mirroring the sky, showed the split as a
+## bright film beside black puddles). At dusk a little of the sunset's side
+## still shows through.
+const SUN_GLOW := {"rain_night": 0.0, "rain_dusk": 0.5}
+## The sunlight's mirror highlight with no disc to mirror: none. Even a tenth of
+## it was still a white-hot spot on wet glass (the engine hardly widens a
+## highlight for a broad light, and a near-mirror's peak runs to thousands);
+## what a wet windscreen shows under cloud is the cloud, from the sky's reflection.
+const DISC_SPECULAR := 0.0
+## (Rain after dark lights them as the dry dusk and night do, a little sooner
+## at dusk: the cloud has taken the last of the daylight.)
+const LAMPLIGHT := {"night": 1.0, "rain_night": 1.0, "dusk": 0.55, "rain_dusk": 0.65, "dawn": 0.35, "rain": 0.18, "overcast": 0.12, "snow": 0.15}
 ## The painted sky's cloud, the volumetric haze's density, the colour
-## grading's saturation, the stars and the night's flares, by mood (what
+## grading's saturation and the stars, by mood (what
 ## isn't listed takes the default given where it's used).
-const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "day": 0.3}
-const VOLUME_FOG := {"hazy": 0.003}
-const SATURATION := {"golden": 1.05, "dusk": 1.05, "dawn": 1.05}
+const CLOUDINESS := {"overcast": 1.0, "rain": 1.0, "rain_dusk": 1.0, "rain_night": 1.0, "snow": 1.0, "day": 0.3}
+const VOLUME_FOG := {"hazy": 0.003, "snow": 0.0022}
+const SATURATION := {"golden": 1.05, "dusk": 1.1, "dawn": 1.05, "rain_dusk": 0.9, "rain_night": 0.92}
+## How far the painted sky's horizon away from the sun cools into the earth's
+## shadow: the warm glow all round used to light dusk's shade the same brown
+## as its sunlight, and the whole field went one muddy colour.
+const EARTH_SHADOW := {"dusk": 1.0}
 const STARS := {"night": 1.0}
-const FLARES := {"night": 1.0}
+## How dark the cloud is, lit from below by nothing but the town: a night's,
+## and the rain after dark's, with no stars to say so (the painted sky's
+## cloud otherwise goes toward white).
+const DARK_CLOUD := {"night": 1.0, "rain_night": 1.0, "rain_dusk": 0.6}
 
 
 static func lamplight(m: String) -> float:
@@ -989,7 +1221,20 @@ func by_mood(table: Dictionary, other: float) -> float:
 	return v
 
 
-## Switches the lighting mood live (Settings > Time of day).
+## The battle's weather changed (World.take_mood: god mode, on the host): the
+## light turns to it, and with Time passes on the clock runs on from it, at its
+## own hour. Photo mode, open meanwhile, gives this one back as it closes.
+func set_battle_mood(m: String) -> void:
+	if not MOODS.has(m):
+		return
+	_clock_start = m
+	_clock_t0 = world.time if world else 0.0
+	if world and world.photo and world.photo.active:
+		return
+	apply_mood(m)
+
+
+## Switches the lighting mood live (the battle's weather, or photo mode's).
 func apply_mood(m: String) -> void:
 	if not MOODS.has(m):
 		return
@@ -1002,17 +1247,21 @@ func apply_mood(m: String) -> void:
 	_surface_baked = false
 	sky_mat.set_shader_parameter("zenith", _d.zenith)
 	sky_mat.set_shader_parameter("horizon", _d.horizon)
+	sky_mat.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	sky_mat.set_shader_parameter("sun_col", _d.sun)
 	sky_mat.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	sky_mat.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	sky_mat.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
+	sky_mat.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	sky_mat.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	sky_mat.set_shader_parameter("photo_mix", 0.0)
 	_apply_sky()
 	env.ambient_light_energy = float(_d.ambient)
-	ground_mat.set_shader_parameter("wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_shared(road_mat, &"wet", 1.0 if mood == "rain" else 0.0)
-	Mats.set_street_wet(1.0 if mood == "rain" else 0.0)
+	# (the ground wets and dries at its own pace: _wet_tick)
+	_set_wet(maxf(rain_wet, 0.0))
 	_setup_rain()
-	env.tonemap_exposure = float(_d.exposure) * float(Settings.get_v("brightness"))
+	_setup_snow()
+	env.tonemap_exposure = base_exposure()
 	env.fog_light_color = _d.fog
 	_apply_haze(world.cam.dist if world.cam else HAZE_DISTANCE)
 	env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
@@ -1020,20 +1269,24 @@ func apply_mood(m: String) -> void:
 	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
+	sun.light_specular = _sun_specular()
 	if _phys_on:
 		PhysicalSky.set_sun(_phys_sky, sun)
 	rim.rotation_degrees = Vector3(-25.0, float(_d.azim) + 180.0, 0)
-	rim.light_energy = 0.28 if mood != "overcast" else 0.12
+	rim.light_energy = 0.12 if mood in ["overcast", "snow"] else 0.28
 	CloudShadow.set_strength(float(_d.clouds))
+	_apply_vclouds()  # (after the sun has moved: the clouds are lit from it)
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
-	ground_mat.set_shader_parameter("air_color", _d.fog)
+	ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
 	if forest:
-		forest.set_air(_d.fog, float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
+		forest.set_air(air_tint(), float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	if water_view:
 		water_view.apply_mood(_d, mood)
+	if air:
+		air.apply_mood(mood)
 	if world.fx and world.fx.vfx:
 		world.fx.vfx.apply_lighting()
 	if cine:
@@ -1050,27 +1303,17 @@ func apply_settings() -> void:
 		light_probes.apply_settings()
 	if forest:
 		forest.apply_settings()
-	# the battle's own mood stands (the host's choice, or a mission's) until
-	# the player changes the setting while it's on
-	var want := String(s.get_v("mood"))
-	if want != _mood_asked:
-		_mood_asked = want
-		if MOODS.has(want) and (want != mood or _clock_on):
-			# the clock starts afresh from the mood picked, at its own hour
-			_clock_start = want
-			_clock_t0 = world.time if world else 0.0
-			apply_mood(want)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	_update_terrain_probe()
 	env.ssao_enabled = s.get_v("ssao")
-	env.ssr_enabled = s.get_v("ssr")
+	env.ssr_enabled = s.get_v("ssr") and not OS.has_environment("FL_DEBUG_SSR_OFF")  # (off: to tell its reflections from the roads' own in a render)
 	env.ssr_max_steps = 48 if int(s.get_v("ao_q")) >= 2 else 24
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.4
 	env.tonemap_mode = [Environment.TONE_MAPPER_AGX, Environment.TONE_MAPPER_ACES, Environment.TONE_MAPPER_FILMIC, Environment.TONE_MAPPER_REINHARDT][clampi(int(s.get_v("tonemap")), 0, 3)]
-	env.tonemap_exposure = float(_d.exposure) * float(s.get_v("brightness"))
+	env.tonemap_exposure = base_exposure()
 	_apply_look()
 	if world.cam and world.cam.cam:
 		world.cam.cam.fov = clampf(float(s.get_v("fov")), 35.0, 75.0)
@@ -1081,6 +1324,10 @@ func apply_settings() -> void:
 	env.glow_enabled = s.get_v("glow")
 	var sh := int(s.get_v("shadows"))
 	sun.shadow_enabled = sh > 0
+	# Blending the cascades filters the shadow in two of them for every pixel in
+	# the band where one hands over to the next, about 0.6 ms a frame at 1080p;
+	# below Ultra that hand-over is a line instead of a fade.
+	sun.directional_shadow_blend_splits = sh >= 3
 	match sh:
 		1:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1112,6 +1359,7 @@ func apply_settings() -> void:
 		_apply_sky()
 	_apply_cinematic()
 	_apply_ssgi()
+	_apply_contact()
 	RenderingServer.environment_set_volumetric_fog_volume_size(128 if sh >= 3 else 96, 96 if sh >= 3 else 64)
 	post_layer.visible = s.get_v("post")
 	cam_attr.dof_blur_far_enabled = s.get_v("dof")
@@ -1127,7 +1375,7 @@ func apply_settings() -> void:
 
 var _clock_on := false  # the light is the clock's: Time passes on, a mood on the clock, photo mode shut
 var _clock_start := "golden"  # the mood the clock runs from ...
-var _clock_t0 := 0.0  # ... since this battle time (0, or the moment the player picked another mood)
+var _clock_t0 := 0.0  # ... since this battle time (0, or the moment the weather was changed: set_battle_mood)
 var _clock_step := -INF  # the step of battle time last lit
 var _clock := {}  # the light now (TimeOfDay.light), while the clock runs
 ## FL_DEBUG_TOD prints each step. FL_DEBUG_TOD_AT=S lights the battle as it
@@ -1186,7 +1434,7 @@ func _debug_gpu() -> void:
 		_gpu_ms[k].append(ms)
 	if k == 1 and _gpu_after_step == 4 and int(_clock_step / TimeOfDay.STEP) % 30 == 0 and _gpu_ms[0].size() > 10:
 		var out := []
-		for i in [1, 2, 0]:
+		for i: int in [1, 2, 0]:
 			var a := _gpu_ms[i].duplicate()
 			a.sort()
 			if a.is_empty():
@@ -1209,6 +1457,7 @@ func _apply_light(st: Dictionary) -> void:
 	sun.rotation_degrees = Vector3(-float(_d.elev), float(_d.azim), 0)
 	sun.light_color = _d.sun
 	sun.light_energy = float(_d.energy)
+	sun.light_specular = _sun_specular()
 	if int(Settings.get_v("shadows")) >= 1:
 		sun.light_angular_distance = _sun_soft()
 	rim.rotation_degrees = Vector3(-25.0, float(st.rim_azim), 0)
@@ -1216,16 +1465,18 @@ func _apply_light(st: Dictionary) -> void:
 	env.ambient_light_energy = float(_d.ambient)
 	env.tonemap_exposure = base_exposure()
 	env.fog_light_color = _d.fog
+	if air:
+		air.apply_mood(mood)
 	_apply_haze(world.cam.dist if world.cam else HAZE_DISTANCE)
 	env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
 	_apply_look()
 	CloudShadow.set_strength(float(_d.clouds))
 	if ground_mat:
 		ground_mat.set_shader_parameter("sun_tint", _d.tint)
-		ground_mat.set_shader_parameter("air_color", _d.fog)
+		ground_mat.set_shader_parameter("air_color", air_tint())
 	light_rev += 1
 	if forest:
-		forest.set_air(_d.fog, float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
+		forest.set_air(air_tint(), float(ground_mat.get_shader_parameter("terrain_air")) if ground_mat.get_shader_parameter("terrain_air") != null else 0.0)
 	if mountain_clouds:
 		mountain_clouds.apply_settings(self)
 	if water_view:
@@ -1247,7 +1498,7 @@ const PHYS_NIGHT := Vector2(-11.0, -4.0)
 func _apply_clock_sky() -> void:
 	_set_painted(sky_mat)
 	var sun_elev := (_clock.sun as Vector2).x
-	var photo := float(_clock.photo)
+	var photo := 0.0 if _vclouds_wanted() else float(_clock.photo)
 	var phys := bool(Settings.get_v("phys_sky")) and not OS.has_feature("web")
 	var mat: ShaderMaterial = sky_mat
 	if photo >= 0.999:
@@ -1279,6 +1530,63 @@ func _apply_clock_sky() -> void:
 		env.sky.radiance_size = size
 	if env.sky.sky_material != mat:
 		env.sky.sky_material = mat
+	_apply_vclouds()
+
+
+## Volumetric clouds (Settings > Lighting & Look; photo mode's own while it's
+## open): asked for, and a renderer that can draw them.
+func _vclouds_wanted() -> bool:
+	return bool(look_v("vol_clouds")) and VolumetricClouds.supported()
+
+
+var _vc_on := false  # whether the sky is drawing them now
+var _dome: CloudDome  # their picture of the whole sky, while it is
+var _sky_shader: Shader  # the painted sky's own shader (sky_mat's without the clouds)
+
+
+## Puts the volumetric clouds into the sky now showing, or takes them out, and
+## lights them for the light now (the flat cloud layer gives way to them).
+func _apply_vclouds() -> void:
+	var on := _vclouds_wanted()
+	_vc_on = on
+	CloudShadow.set_spread(VolumetricClouds.SPREAD if on else 1.0)
+	if on and _dome == null:
+		_dome = CloudDome.new()
+		add_child(_dome)
+	elif not on and _dome:
+		_dome.queue_free()
+		_dome = null
+	if _dome:
+		_dome.set_params(VolumetricClouds.params(self))
+	for m: ShaderMaterial in [sky_mat, _phys_sky]:
+		if m == null:
+			continue
+		var base: Shader = _sky_shader if m == sky_mat else PhysicalSky.base_shader()
+		if base == null:
+			continue
+		var want: Shader = VolumetricClouds.shader_for(base) if on else base
+		if m.shader != want:
+			m.shader = want
+		VolumetricClouds.apply(m, self, _dome)
+	if mountain_clouds:
+		mountain_clouds.apply_settings(self)  # (the banks give way to them)
+	if on:
+		_vclouds_step(0.0)
+
+
+## A frame of the volumetric clouds: where the eye is, and the next strip of
+## their picture of the sky.
+func _vclouds_step(dt: float) -> void:
+	var cam: Camera3D = world.cam.cam if world and world.cam else null
+	if cam == null or not cam.is_inside_tree():
+		_dome.step(Vector3(0.0, 60.0, 0.0), true, dt)
+		return
+	var eye := cam.global_position
+	VolumetricClouds.set_eye(eye)
+	# is any sky in view: the highest corner of the picture looks over the horizon
+	var view := cam.get_viewport().get_visible_rect().size
+	var up := maxf(cam.project_ray_normal(Vector2.ZERO).y, cam.project_ray_normal(Vector2(view.x, 0.0)).y)
+	_dome.step(eye, up > -0.03, dt)
 
 
 ## The painted sky's colours for the light now (on the painted sky, or the
@@ -1287,20 +1595,34 @@ func _set_painted(m: ShaderMaterial) -> void:
 	var up := float(_clock.up)
 	m.set_shader_parameter("zenith", _d.zenith)
 	m.set_shader_parameter("horizon", _d.horizon)
+	m.set_shader_parameter("far_side", by_mood(EARTH_SHADOW, 0.0))
 	m.set_shader_parameter("sun_col", (_d.sun as Color) * up if up < 1.0 else _d.sun)
 	m.set_shader_parameter("cloud_cover", by_mood(CLOUDINESS, 0.55))
 	m.set_shader_parameter("stars", by_mood(STARS, 0.0))
+	m.set_shader_parameter("dark_cloud", by_mood(DARK_CLOUD, 0.0))
+	m.set_shader_parameter("sun_disc", by_mood(SUN_DISC, 1.0))
+	m.set_shader_parameter("sun_glow", by_mood(SUN_GLOW, 1.0))
 	if m != sky_mat:
 		m.set_shader_parameter("ground_col", sky_mat.get_shader_parameter("ground_col"))
 		m.set_shader_parameter("night_cloud", sky_mat.get_shader_parameter("night_cloud"))
 
 
+## How much of a mirror highlight the sunlight throws: all of it under a clear
+## sky, little under cloud (SUN_DISC).
+func _sun_specular() -> float:
+	return lerpf(DISC_SPECULAR, 1.0, by_mood(SUN_DISC, 1.0))
+
+
 ## How wide the sun's disc is for its shadows' softness, as the Shadows setting allows.
+## Only Ultra widens it: a sun with a disc makes the engine search the shadow
+## map round every pixel for how far it is from its caster (PCSS), about 0.8 ms
+## a frame at 1080p on High, where the soft filter's blur alone already
+## softens the edges.
 func _sun_soft() -> float:
 	var sh := int(Settings.get_v("shadows"))
-	if sh <= 1:
+	if sh <= 2:
 		return 0.0
-	return minf(float(_d.soft), 1.0) if sh == 2 else float(_d.soft)
+	return float(_d.soft)
 
 
 ## The hills' long shadows follow the sun. When the light has moved REBAKE_DEG
@@ -1385,12 +1707,59 @@ func apply_grade(look_i: int, contrast_mul: float, saturation_mul := 1.0) -> voi
 		sat = by_mood(SATURATION, 1.1)
 	env.adjustment_saturation = sat * saturation_mul
 	if post_rect and post_rect.material:
-		(post_rect.material as ShaderMaterial).set_shader_parameter("tint", lk[3])
+		var pm := post_rect.material as ShaderMaterial
+		pm.set_shader_parameter("tint", lk[3])
+		# a black-and-white look stays black and white
+		var k := clampf(sat * saturation_mul, 0.0, 1.0)
+		pm.set_shader_parameter("tone_lo", Vector3.ONE.lerp(_tone(0), k))
+		pm.set_shader_parameter("tone_hi", Vector3.ONE.lerp(_tone(1), k))
+
+
+## Split toning: a camera's film, and every graded war film after it, puts a
+## colour in the shade and its opposite in the light. Outdoors the eye half
+## sees it already: what the sun doesn't reach is lit by the blue sky alone,
+## what it does is lit by the sun as well. The grade leans into it, the
+## stronger the lower and warmer the sun: teal shade and amber light at
+## golden hour, hardly any under an overcast sky, a cold blue night. Each tone
+## keeps its brightness (luma 1), so it moves colour, not exposure.
+const TONES := {
+	"day": [Vector3(0.97, 1.0, 1.05), Vector3(1.03, 1.0, 0.95)],
+	"golden": [Vector3(0.94, 1.0, 1.09), Vector3(1.07, 0.99, 0.88)],
+	"dawn": [Vector3(0.96, 0.99, 1.08), Vector3(1.05, 0.99, 0.92)],
+	"dusk": [Vector3(0.9, 0.98, 1.16), Vector3(1.1, 0.98, 0.84)],
+	"overcast": [Vector3(0.99, 1.0, 1.02), Vector3(1.01, 1.0, 0.99)],
+	"rain": [Vector3(0.97, 1.0, 1.04), Vector3(1.0, 1.0, 1.0)],
+	"hazy": [Vector3(0.99, 1.0, 1.02), Vector3(1.03, 1.0, 0.95)],
+	"snow": [Vector3(0.96, 0.99, 1.06), Vector3(1.01, 1.0, 0.99)],
+	"night": [Vector3(0.94, 0.99, 1.1), Vector3(0.98, 1.0, 1.03)],
+	# (wet dark: cold shade, and the sodium lamps' warmth left to the lamps)
+	"rain_dusk": [Vector3(0.96, 0.99, 1.07), Vector3(1.02, 1.0, 0.97)],
+	"rain_night": [Vector3(0.94, 0.99, 1.1), Vector3(0.99, 1.0, 1.02)],
+}
+
+
+## The split tone's shade (0) or light (1) for the mood, blended as the
+## moods are while the clock runs.
+func _tone(i: int) -> Vector3:
+	var v := Vector3.ZERO
+	for m in weights:
+		var t: Array = TONES.get(m, [Vector3.ONE, Vector3.ONE])
+		v += (t[i] as Vector3) * float(weights[m])
+	if v == Vector3.ZERO:
+		return Vector3.ONE
+	return v / v.dot(Vector3(0.2126, 0.7152, 0.0722))
 
 
 func _exit_tree() -> void:
+	_take_backdrop(true)  # (its worker writes to this, here or not)
+	if _forest_planting != null:
+		_forest_planting.finish()  # (nothing is left running on a worker)
+		_forest_planting = null
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
+	CloudShadow.set_spread(1.0)
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
+	RenderingServer.global_shader_parameter_set(&"snow_cover", 0.0)  # nor snow
+	Mats.set_melt(PackedVector4Array())  # nor its thaws
 	RenderingServer.global_shader_parameter_set(&"rain_fx", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(&"rain_cover_map", Vector4.ZERO)
 
@@ -1405,8 +1774,17 @@ const DRY_OUT := 180.0
 var rain_wet := -1.0
 
 
+## Whether the ground is soaked: in the rain (FL_DEBUG_WET=1 soaks it in any
+## light, for renders of wet streets at night).
+func soaked() -> bool:
+	return is_rain(mood) or _debug_wet
+
+
+var _debug_wet := OS.has_environment("FL_DEBUG_WET")
+
+
 func _wet_tick(dt: float) -> void:
-	var want := 1.0 if mood == "rain" else 0.0
+	var want := 1.0 if soaked() else 0.0
 	var was := rain_wet
 	if rain_wet < 0.0:
 		rain_wet = want
@@ -1416,6 +1794,62 @@ func _wet_tick(dt: float) -> void:
 		rain_wet = maxf(want, rain_wet - dt / DRY_OUT)
 	if rain_wet != was:
 		RenderingServer.global_shader_parameter_set(&"rain_wet", rain_wet)
+		# the ground, the roads and the streets with it: puddles fill as the
+		# rain sets in and shrink, the film dulling, as it dries (a step at a
+		# time: each is a handful of materials)
+		if absf(rain_wet - _wet_set) >= 0.02 or rain_wet == want:
+			_set_wet(rain_wet)
+
+
+var _wet_set := -1.0
+
+
+## How wet the ground, the town's road ribbons and the street paving are drawn.
+func _set_wet(v: float) -> void:
+	if v == _wet_set:
+		return
+	_wet_set = v
+	if ground_mat:
+		ground_mat.set_shader_parameter("wet", v)
+	if road_mat:
+		Mats.set_shared(road_mat, &"wet", v)
+	Mats.set_street_wet(v)
+
+
+## How deep the snow lies on everything (the `snow_cover` global the ground,
+## the roads, the grass, the trees and the shared surfaces read): a battle
+## that opens in the snow has had it falling all night, so it starts covered;
+## snow that sets in mid-battle settles over four minutes, first in the
+## hollows and on the flat, and thaws over a quarter of an hour once it stops.
+const SNOW_IN := 240.0
+const THAW := 900.0
+var snow_cover := -1.0
+var snow_melt: SnowMelt
+var snow_drift: SnowDrift
+
+
+func _snow_tick(dt: float) -> void:
+	var want := 1.0 if mood == "snow" else 0.0
+	var was := snow_cover
+	if snow_cover < 0.0:
+		snow_cover = want
+	elif want > snow_cover:
+		snow_cover = minf(want, snow_cover + dt / SNOW_IN)
+	else:
+		snow_cover = maxf(want, snow_cover - dt / THAW)
+	if snow_cover != was:
+		RenderingServer.global_shader_parameter_set(&"snow_cover", snow_cover)
+	# the heat of fires and engines melting it (looks only)
+	if snow_cover > 0.0 and world and world.has_view and world.loaded:
+		if snow_melt == null:
+			snow_melt = SnowMelt.new(self)
+		snow_melt.tick(dt)
+		# and the wind heaping it against walls and hedges
+		if snow_drift == null:
+			snow_drift = SnowDrift.new()
+			add_child(snow_drift)
+			snow_drift.setup(self)
+		snow_drift.tick(dt)
 
 
 ## The rain as it falls on things (the `rain_fx` global, Mats.RAIN_DROPS): it
@@ -1443,7 +1877,7 @@ func _rain_fx_tick(dt: float) -> void:
 	elif _cover:
 		_cover.clear()
 		_cover = null
-	var want := 1.0 if mood == "rain" and world.has_view else 0.0
+	var want := 1.0 if is_rain(mood) and world.has_view else 0.0
 	var was := _fall
 	_fall = want if _fall < 0.0 else move_toward(_fall, want, dt / 2.0)
 	if _fall <= 0.0:
@@ -1461,26 +1895,137 @@ static func rain_fx_for(fall: float, effects: int, vertex_lit: bool, clock: floa
 	return Vector4(fall if effects >= 1 and not vertex_lit else 0.0, fall if effects >= 1 else 0.0, fall if effects >= 2 else 0.0, clock)
 
 
+## How far the camera opens up over each mood's own exposure. The moods'
+## exposures were set by eye against the AgX tonemapper, and
+## measured they leave a sunlit town with its median pixel near 0.2 (sRGB),
+## where a photograph of a sunlit street, and the shooters players compare
+## this with, put it near 0.3 to 0.4: grass and walls that should read as
+## mid-tones sat in the shadows. Night keeps its own (it is meant to be
+## dark), and snow, which is bright already, opens up less.
+const EXPOSURE_LIFT := {"night": 1.0, "rain_night": 1.0, "snow": 1.05, "dusk": 1.2, "rain_dusk": 1.1}
+const EXPOSURE_LIFT_ELSE := 1.25  # (the rest)
+
+
 ## The exposure the time of day and the player's brightness give.
 func base_exposure() -> float:
-	return float(_d.exposure) * float(Settings.get_v("brightness"))
+	return float(_d.exposure) * by_mood(EXPOSURE_LIFT, EXPOSURE_LIFT_ELSE) * float(Settings.get_v("brightness"))
 
 
 func _process(_dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	if _vc_on:
+		_vclouds_step(_dt)
 	if world:
 		world.vp("atmosphere", _t0)
 
 
-## Ambience levels (dB): wind from close in to zoomed right out; the distant
-## battle from a lull to the thick of it.
-const WIND_DB := Vector2(-19.0, -15.0)
-const RUMBLE_DB := Vector2(-14.0, -6.0)
+## The battle somewhere else, heard now and then: a far-off gun (Sfx far_gun_*)
+## or, once the fighting here is hot, a machine gun's burst, at random times and
+## pitches, more often and louder the hotter the battle. (Looks and sounds only:
+## the global generator, never the battle's seed.)
+func _far_guns(dt: float, hush: float) -> void:
+	_far_t -= dt
+	if _far_t > 0.0:
+		return
+	var every: Vector2 = (FAR_GUN_EVERY[0] as Vector2).lerp(FAR_GUN_EVERY[1], _activity)
+	_far_t = randf_range(every.x, every.y)
+	var vol := lerpf(FAR_GUN_DB.x, FAR_GUN_DB.y, _activity) - hush + randf_range(-4.0, 0.0)
+	if _activity > 0.3 and randf() < 0.3:
+		Sfx.play_far("far_mg_%d" % (randi() % 3), vol - 6.0, randf_range(0.85, 1.1), 0.0, &"Ambience")
+		return
+	var snd := "far_gun_%d" % (randi() % 5)
+	var pitch := randf_range(0.8, 1.15)
+	var dark: float = smoothstep(0.3, 0.9, by_mood(LAMPLIGHT, 0.0))
+	if dark <= 0.0 or debug_off == &"gun_flash":
+		Sfx.play_far(snd, vol, pitch, 0.0, &"Ambience")
+		return
+	# After dark the gun is seen before it's heard: its flash on the skyline
+	# over towards the other battle, and the sound a few seconds behind (a
+	# kilometre every three), the louder the nearer.
+	var secs := randf_range(1.5, 6.0)
+	var ang := _front + randf_range(-0.9, 0.9)
+	_gun_flash_at(Vector2(sin(ang), cos(ang)), dark * lerpf(0.5, 0.18, (secs - 1.5) / 4.5) * randf_range(0.6, 1.0))
+	_heard.append([secs, snd, vol - (secs - 1.5) * 0.8, pitch])
+
+
+## FL_DEBUG_TRACERS=S: a machine gun's burst across the camera's focus every S
+## seconds, low over the ground and past whatever stands there (a look at what
+## the tracers do in the mist and smoke).
+var _debug_tracers := float(OS.get_environment("FL_DEBUG_TRACERS")) if OS.has_environment("FL_DEBUG_TRACERS") else 0.0
+var _debug_tracer_t := 0.0
+
+
+func _debug_burst(dt: float) -> void:
+	_debug_tracer_t -= dt
+	if _debug_tracer_t > 0.0:
+		return
+	_debug_tracer_t = _debug_tracers
+	var f := world.cam.focus_pos
+	var from := Vector3(f.x - 30.0, world.ground_y(f) + 1.0, f.z + randf_range(-1.0, 1.0))
+	var to := Vector3(f.x + 30.0, world.ground_y(f) + 0.6, f.z + randf_range(-3.0, 3.0))
+	var gf: GunFx = world.fx.gunfx
+	gf.tracer(from, to, GunFx.TRACER_COLS[0], 780.0 * 0.011, 0.05, 780.0, 0.0, 6.0)
+
+
+## The far guns' flashes on the skyline: towards it, its age, how bright.
+var _gf_dir := Vector2(0, 1)
+var _gf_age := 9.0
+var _gf_k := 0.0
+## Where the other battle is (radians round from +z): the flashes keep to that
+## side of the sky. Sounds still to arrive: [seconds, name, dB, pitch].
+var _front := randf() * TAU
+var _heard: Array = []
+
+
+func _gun_flash_at(dir: Vector2, k: float) -> void:
+	_gf_dir = dir
+	_gf_age = 0.0
+	_gf_k = k
+
+
+## A gun's flash lasts a blink: a sharp flare and the glow dying with it, and
+## the battery's next gun a third of a second behind. (FL_DEBUG_GUNFLASH=K
+## holds one up, K bright, for a look at it.)
+func _gun_flash_tick(dt: float) -> void:
+	for i in range(_heard.size() - 1, -1, -1):
+		var h: Array = _heard[i]
+		h[0] = float(h[0]) - dt
+		if float(h[0]) <= 0.0:
+			Sfx.play_far(h[1], h[2], h[3], 0.0, &"Ambience")
+			_heard.remove_at(i)
+	var k := 0.0
+	if OS.has_environment("FL_DEBUG_GUNFLASH"):
+		k = float(OS.get_environment("FL_DEBUG_GUNFLASH")) if debug_off != &"gun_flash" else 0.0
+		var fwd := -world.cam.cam.global_basis.z  # (held up where the camera looks)
+		_gf_dir = Vector2(fwd.x, fwd.z).normalized()
+	elif _gf_age < 1.5:
+		_gf_age += dt
+		k = _gf_k * (exp(-_gf_age * 7.0) + 0.6 * exp(-absf(_gf_age - 0.35) * 14.0))
+	if k <= 0.002 and _gf_k <= 0.0:
+		return
+	if k <= 0.002:
+		k = 0.0
+		_gf_k = 0.0
+	var v := Vector4(_gf_dir.x, _gf_dir.y, 90.0, k)
+	sky_mat.set_shader_parameter("gunflash", v)
+	if _phys_sky:
+		_phys_sky.set_shader_parameter("gunflash", v)
+
+
+## Ambience levels (dB): wind from close in to zoomed right out (a bed under
+## the battle, not over it: at -15 it swelled over everything like surf); the
+## distant battle's guns from a lull to the thick of it.
+const WIND_DB := Vector2(-24.0, -20.0)
+const FAR_GUN_DB := Vector2(-17.0, -9.0)
+## How long between the distant guns (s), from a lull (the odd one, far off)
+## to the thick of it.
+const FAR_GUN_EVERY := [Vector2(20.0, 50.0), Vector2(2.5, 7.0)]
+const SNOW_HUSH_DB := 4.0
 
 var _wind: AudioStreamPlayer
-var _rumble: AudioStreamPlayer
 var _activity := 0.0
+var _far_t := 8.0
 
 
 func _view_process(_dt: float) -> void:
@@ -1492,11 +2037,14 @@ func _view_process(_dt: float) -> void:
 	CloudShadow.tick(_dt)
 	CloudShadow.set_sun(sun)
 	_wet_tick(_dt)
+	_snow_tick(_dt)
 	if world.cam == null:
 		return
 	if _wind:
 		var z := clampf((world.cam.dist - 15.0) / 60.0, 0.0, 1.0)
-		_wind.volume_db = lerpf(WIND_DB.x, WIND_DB.y, z)
+		# snow lying deep soaks up sound: the wind and the battle are hushed
+		var hush := snow_cover * SNOW_HUSH_DB if snow_cover > 0.0 else 0.0
+		_wind.volume_db = lerpf(WIND_DB.x, WIND_DB.y, z) - hush
 		var act := 0.0
 		if world.director:
 			var now := Time.get_ticks_msec() / 1000.0
@@ -1505,19 +2053,28 @@ func _view_process(_dt: float) -> void:
 				if now - float(h[2]) < 8.0:
 					act += float(h[1])
 		_activity = lerpf(_activity, clampf(act / 12.0, 0.0, 1.0), 1.0 - exp(-_dt * 0.8))
-		_rumble.volume_db = lerpf(RUMBLE_DB.x, RUMBLE_DB.y, _activity)
+		_far_guns(_dt, hush)
 		Music.heat = _activity
-	if mood == "night" or not _flares.is_empty():
-		_flares_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.0)
+	_gun_flash_tick(_dt)
+	if _debug_tracers > 0.0 and world.fx and world.fx.gunfx:
+		_debug_burst(_dt)
+	# (a world put together by hand, as a test fixture's, may have no flares)
+	if world.flares and (not world.flares.list.is_empty() or (flare_views and not flare_views.views.is_empty())):
+		_flares_tick()
 	if _rain:
 		_rain_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016)
+	if _snowfall:
+		_snowfall.follow(world.cam.cam)
 	_apply_haze(world.cam.dist)
 	var real_dt := _dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
 	_rain_fx_tick(real_dt)
 	_fit_shadows()
 	_light_shadows_tick(real_dt)
+	if window_lights:
+		window_lights.tick(real_dt)
 	_cine_tick(real_dt)
 	_ssgi_tick()
+	_contact_tick()
 	if _cine_ab_on:
 		_cine_ab(real_dt)
 	if not Settings.get_v("dof"):
@@ -1600,9 +2157,16 @@ static func fit_cascades(c: Camera3D, focus_y: float, peak: float, reach: float,
 const LIGHT_GROUP := &"fx_light"
 var _light_shadows_t := 0.0
 var _shadowed: Array[OmniLight3D] = []
+## Shadows coming and going: light -> 1 (fading in) or 0 (fading out). A
+## shadow handed to a light or taken away fades over SHADOW_FADE seconds
+## rather than snapping on or off as the camera pans or the fires flicker.
+var _shadow_fades := {}
+const SHADOW_FADE := 0.35
 
 
 func _light_shadows_tick(dt: float) -> void:
+	if not _shadow_fades.is_empty():
+		_fade_shadows(dt)
 	_light_shadows_t -= dt
 	if _light_shadows_t > 0.0:
 		return
@@ -1613,10 +2177,13 @@ func _light_shadows_tick(dt: float) -> void:
 		return
 	var picked: Array[OmniLight3D] = []
 	if want > 0:
-		picked = pick_shadowed(get_tree().get_nodes_in_group(LIGHT_GROUP), world.cam.focus_pos, want)
+		picked = pick_shadowed(get_tree().get_nodes_in_group(LIGHT_GROUP), world.cam.focus_pos, want, _shadowed)
 	for l in _shadowed:
 		if is_instance_valid(l) and not picked.has(l):
-			l.shadow_enabled = bool(l.get_meta(&"own_shadow", false))
+			if bool(l.get_meta(&"own_shadow", false)):
+				l.shadow_opacity = 1.0
+			else:
+				_shadow_fades[l] = 0.0
 	for l in picked:
 		if not l.has_meta(&"own_shadow"):
 			l.set_meta(&"own_shadow", l.shadow_enabled)
@@ -1625,13 +2192,61 @@ func _light_shadows_tick(dt: float) -> void:
 			l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 			l.shadow_bias = 0.08
 			l.shadow_normal_bias = 1.5
+		if not l.shadow_enabled:
+			l.shadow_opacity = 0.0
+		if l.shadow_opacity < 1.0:
+			_shadow_fades[l] = 1.0
 		l.shadow_enabled = true
 	_shadowed = picked
 
 
+func _fade_shadows(dt: float) -> void:
+	for k in _shadow_fades.keys():
+		if not is_instance_valid(k):
+			_shadow_fades.erase(k)
+			continue
+		var l: OmniLight3D = k
+		var to: float = _shadow_fades[l]
+		l.shadow_opacity = move_toward(l.shadow_opacity, to, dt / SHADOW_FADE)
+		if l.shadow_opacity == to:
+			_shadow_fades.erase(l)
+			if to == 0.0:
+				l.shadow_enabled = false
+				l.shadow_opacity = 1.0
+
+
+## What a frozen A/B flip has turned off just now (FL_DEBUG_FLIP), or &"".
+## FL_DEBUG_FLIP=what with FL_DEBUG_FLIP_SHOT=PATH: FL_DEBUG_FLIP_AT seconds
+## into the battle (8) the battle holds still and the same frame is saved as
+## it is, with `what` off, and as it is again (PATH_on.png, PATH_off.png,
+## PATH_on2.png), then the game quits. `what` is a name the feature checks for
+## (window_lights, room_lamps, headlight_shadows, sun_disc, gun_flash).
+var debug_off := &""
+
+
+func _debug_flip(path: String, what: StringName) -> void:
+	var at := float(OS.get_environment("FL_DEBUG_FLIP_AT")) if OS.has_environment("FL_DEBUG_FLIP_AT") else 8.0
+	while world == null or world.time < at:
+		await get_tree().process_frame
+	Engine.time_scale = 0.0
+	for step: Array in [["on", &""], ["off", what], ["on2", &""]]:
+		debug_off = step[1]
+		# (what the atmosphere itself sets once, not every frame)
+		if what == &"sun_disc":
+			var none := debug_off == what
+			sun.light_specular = 1.0 if none else _sun_specular()
+			sky_mat.set_shader_parameter("sun_disc", 1.0 if none else by_mood(SUN_DISC, 1.0))
+		for f in 45:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [path, step[0]])
+	get_tree().quit()
+
+
 ## The n lights most worth a shadow: lit, within 150 m of the camera's focus,
-## and scored by what they light and how near the focus they light it.
-static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLight3D]:
+## and scored by what they light and how near the focus they light it. Those
+## in `keep` (the ones shadowed now) count for half again, so two fires much
+## alike don't trade the shadow back and forth as their flames flicker.
+static func pick_shadowed(lights: Array, focus: Vector3, n: int, keep: Array = []) -> Array[OmniLight3D]:
 	var scored := []
 	for node in lights:
 		var l := node as OmniLight3D
@@ -1640,7 +2255,8 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLi
 		var d2 := l.global_position.distance_squared_to(focus)
 		if d2 > 22500.0:
 			continue
-		scored.append([l.light_energy * l.omni_range * l.omni_range / (400.0 + d2), l])
+		var score := l.light_energy * l.omni_range * l.omni_range / (400.0 + d2)
+		scored.append([score * 1.5 if keep.has(l) else score, l])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var out: Array[OmniLight3D] = []
 	for i in mini(n, scored.size()):
@@ -1649,9 +2265,9 @@ static func pick_shadowed(lights: Array, focus: Vector3, n: int) -> Array[OmniLi
 
 
 ## How far the eye has gone over to its rods (night vision), by mood.
-const NIGHT_VISION := {"night": 0.8, "dusk": 0.18, "dawn": 0.12, "rain": 0.06}
+const NIGHT_VISION := {"night": 0.8, "rain_night": 0.85, "dusk": 0.18, "rain_dusk": 0.3, "dawn": 0.12, "rain": 0.06}
 ## How strongly the sun streams through what stands against it, by mood.
-const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "night": 0.3}
+const SHAFTS_BY_MOOD := {"day": 0.55, "golden": 1.0, "dawn": 1.15, "dusk": 1.15, "hazy": 1.35, "overcast": 0.12, "rain": 0.0, "rain_dusk": 0.0, "rain_night": 0.0, "snow": 0.05, "night": 0.3}
 
 
 ## Photo mode's own camera-and-lens choices, over the player's settings while
@@ -1665,6 +2281,11 @@ func look_v(key: String) -> Variant:
 
 
 func _apply_cinematic() -> void:
+	# (the volumetric clouds are one of photo mode's choices too)
+	if _vclouds_wanted() != _vc_on:
+		_apply_sky()
+	else:
+		_apply_vclouds()
 	var blur := int(look_v("motion_blur"))
 	var want := bool(look_v("lens")) or bool(look_v("shafts")) or bool(look_v("local_exp")) or bool(look_v("eye_adapt")) or bool(look_v("film")) \
 		or bool(look_v("heat_haze")) or blur > 0
@@ -1701,6 +2322,7 @@ func _add_effect(fx: CompositorEffect) -> void:
 	var effects: Array[CompositorEffect] = we.compositor.compositor_effects
 	if fx is SsgiFx:
 		effects.push_front(fx)
+		effects.push_front((fx as SsgiFx).snap)
 	else:
 		effects.append(fx)
 	we.compositor.compositor_effects = effects
@@ -1721,6 +2343,37 @@ func _apply_ssgi() -> void:
 		return
 	ssgi.quality = q
 	ssgi.enabled = q > 0
+	ssgi.snap.enabled = q > 0 and not OS.has_environment("FL_DEBUG_SSGI_NOSNAP")  # (to time it)
+
+
+## Contact shadows: a compositor pass, so Forward+ only, and the light model
+## that applies them is Cloud shadows on everything's (CloudShadow).
+func _apply_contact() -> void:
+	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted()
+	if want and contact == null and world.has_view and ContactShadowFx.supported():
+		contact = ContactShadowFx.new()
+		_add_effect(contact)
+	if contact == null:
+		return
+	contact.enabled = want
+	_contact_tick()
+
+
+## How much of the sun a contact shadow takes. The sun's own shadow takes all
+## of it; a contact shadow is a touch lighter, since what throws it is often
+## thin (a blade, a wire, a rifle) and lets some round its edges.
+const CONTACT_STRENGTH := 0.85
+
+
+func _contact_tick() -> void:
+	if contact == null:
+		return
+	contact.to_sun = sun.global_transform.basis.z.normalized()
+	# under a low sun the shadow map's shadows already run long and soft, and
+	# with the sun gone (night) there is nothing to cast
+	var k := CONTACT_STRENGTH * clampf((float(_d.energy) - 0.3) / 0.5, 0.0, 1.0) if contact.enabled else 0.0
+	contact.strength = k
+	RenderingServer.global_shader_parameter_set(&"contact_shadow_on", Vector4(1.0 if contact.live and k > 0.0 else 0.0, 0, 0, 0))
 
 
 ## How far a ray looks for a surface to light it (m), and how strongly what it
@@ -1734,12 +2387,19 @@ const SSGI_STRENGTH := 2.0
 ## Seen from further than SSGI_FAR.x (m) and fully past SSGI_FAR.y, rays
 ## reach SSGI_FAR_REACH times as far and the light is laid on SSGI_FAR_STRENGTH
 ## times as strong: from the command height a wall is a few pixels tall and a
-## lift of a few levels in its shade goes unseen.
-const SSGI_FAR := Vector2(25.0, 90.0)
+## lift of a few levels in its shade goes unseen. (Full by 50 m, so the usual
+## command height, about 55 m off, gets all of it: ramped out to 90 m, it got
+## less than half, and the light there was too faint to see. It was 2.5
+## times: with the rays capped at what they hit, the shade at a wall's foot
+## was then filled to nearly the sunlit grass's light, a hard brown band from
+## 55 m; 1.5 leaves a faint lift that still reads there.)
+const SSGI_FAR := Vector2(15.0, 50.0)
 const SSGI_FAR_REACH := 2.0
-const SSGI_FAR_STRENGTH := 2.0
-## How much more saturated the gathered light is laid on (1 as gathered).
+const SSGI_FAR_STRENGTH := 1.5
+## How much more saturated the gathered light is laid on (1 as gathered),
+## near and from afar (FL_DEBUG_SSGI_GREYFAR: the old 0.75 from afar, to compare).
 const SSGI_BLEED := 1.6
+const SSGI_FAR_BLEED := 1.3
 ## The brightest a surface's estimated colour may be (a white wall's ~0.8).
 const SSGI_ALBEDO_CAP := 0.8
 
@@ -1765,6 +2425,11 @@ func _ssgi_tick() -> void:
 	p[17] = SSGI_FAR.y
 	p[18] = SSGI_FAR_REACH
 	p[19] = SSGI_FAR_STRENGTH
+	# FL_DEBUG_SSGI_FAR="from,full,reach,strength": the far view's weights, for tuning
+	if OS.has_environment("FL_DEBUG_SSGI_FAR"):
+		var f := OS.get_environment("FL_DEBUG_SSGI_FAR").split(",")
+		for i in mini(f.size(), 4):
+			p[16 + i] = float(f[i])
 	var to_sun := sun.global_transform.basis.z
 	p[20] = to_sun.x
 	p[21] = to_sun.y
@@ -1776,6 +2441,26 @@ func _ssgi_tick() -> void:
 	p[24] = sc.r
 	p[25] = sc.g
 	p[26] = sc.b
+	# how much of last frame's bounce light goes round again (under all of
+	# it, so a closed room settles), and whether the upsample looks further
+	# out at thin edges. FL_DEBUG_SSGI_BOUNCES=1 (one bounce only) and
+	# FL_DEBUG_SSGI_NOFIX (the plain upsample) compare them. (Medium casting
+	# half its rays where a pixel's history already held was tried: it saved
+	# nothing measurable and lost a fifth of the light, since what is gathered
+	# is capped at what its rays hit, and fewer rays a frame cap it lower.)
+	p[28] = 0.0 if OS.get_environment("FL_DEBUG_SSGI_BOUNCES") == "1" else 0.8
+	p[29] = 0.0 if OS.has_environment("FL_DEBUG_SSGI_NOFIX") else 1.0
+	p[30] = 0.75 if OS.has_environment("FL_DEBUG_SSGI_GREYFAR") else SSGI_FAR_BLEED
+	var to_rim := rim.global_transform.basis.z
+	var rc := rim.light_color.srgb_to_linear() * rim.light_energy * (1.0 if rim.visible else 0.0)
+	p[32] = to_rim.x
+	p[33] = to_rim.y
+	p[34] = to_rim.z
+	p[36] = rc.r
+	p[37] = rc.g
+	p[38] = rc.b
+	if OS.has_environment("FL_DEBUG_SSGI") and Engine.get_process_frames() % 300 == 0:
+		print("SSGI sky light %s, to the sun %s, sun %s" % [Vector3(p[4], p[5], p[6]), to_sun, Vector3(p[24], p[25], p[26])])
 	ssgi.params = p
 
 
@@ -1897,6 +2582,10 @@ func _heat_tick(c: Camera3D, dt: float) -> void:
 const HEAT_BEND := 0.22
 
 
+## How far the distant air's colour leans from the fog toward the horizon sky.
+const AIR_SKY := 0.6
+
+
 ## No lower clamp: distant command cameras otherwise look through an ever
 ## thicker veil. Mood still sets the colour and relative amount of haze.
 static func haze_distance_factor(distance: float) -> float:
@@ -1928,27 +2617,76 @@ func _update_terrain_probe(refresh := false) -> void:
 		add_child(_terrain_probe)
 
 
+## The colour of the air the distance fades into. Far land takes the sky's colour
+## just above the horizon (the light scattered toward the eye along the way), so at
+## golden hour it fades to warm gold and at dusk to rose, rather than a grey band
+## under a coloured sky; the fog colour keeps it from glowing brighter than the land.
+func air_tint() -> Color:
+	return (_d.fog as Color).lerp(_d.horizon as Color, AIR_SKY)
+
+
+## How much thicker the air over the far scenery is in the rain after dark:
+## the hills a kilometre off are lost in it (scenery only: the battlefield's
+## own haze keeps HAZE_STRENGTH).
+const RAIN_VEIL := {"rain_dusk": 3.5, "rain_night": 3.0}
+## ... and how much of the far hills it may hide (elsewhere never more than
+## half, so the ranges keep their shape).
+const RAIN_VEIL_MAX := {"rain_dusk": 0.97, "rain_night": 0.95}
+## ... and whether it lies over the map's own far ground as well as the
+## scenery round it (only past 500 m from the eye: never over the fight).
+const RAIN_VEIL_INSIDE := {"rain_dusk": 1.0, "rain_night": 1.0}
+## ... and how brightly it's lit (otherwise 0.65): as brightly as the fog the
+## sky is lost in (FOG_SKY), so a far hill fades into the cloud behind it
+## rather than standing dark against it.
+const RAIN_VEIL_GLOW := {"rain_dusk": 1.0, "rain_night": 1.0}
+## How much the fog lies over the sky too, by mood (otherwise 0.35, and the
+## volume's 0.15).
+const FOG_SKY := {"rain_dusk": 1.0, "rain_night": 1.0}
+## How much the fog brightens looking toward the sun (otherwise FOG_SCATTER_K).
+## The engine does it for every directional light, the cool rim light as well,
+## so under the rain's lid by night, with neither sun nor moon to see, it
+## lit one side of the murk a cold blue and left the other black.
+const FOG_SCATTER := {"rain_night": 0.0, "rain_dusk": 0.04}
+const FOG_SCATTER_K := 0.12
+
+
 func _apply_haze(distance: float) -> void:
 	var k := haze_distance_factor(distance)
 	var volume_k := k
 	var terrain_air := 0.0
 	env.fog_aerial_perspective = 0.0
 	env.fog_height_density = 0.0
-	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain and world.terrain.landform.peak > 1.0:
+	# (round a mountain battlefield or a lowland one alike: both have scenery to fade)
+	if bool(Settings.get_v("alpine_haze")) and world != null and world.terrain:
 		var downward := absf(sin(world.cam.rotation.x)) if world.cam else 0.0
 		k = maxf(k, 0.3 * pow(1.0 - downward, 2.0))
 		# Sky tint separates distant ranges; keep the low valley veil out of the overhead view.
 		# (light enough that the far crags, snow and woods keep their detail)
 		env.fog_aerial_perspective = 0.26 * (1.0 - downward)
-		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0)
+		terrain_air = float(_d.fog_d) * 0.3 * pow(1.0 - downward, 2.0) * by_mood(RAIN_VEIL, 1.0)
 		env.fog_height = 18.0
 		env.fog_height_density = 0.0008 * pow(1.0 - downward, 2.0)
 	if ground_mat:
 		ground_mat.set_shader_parameter("terrain_air", terrain_air)
+		var air_max := by_mood(RAIN_VEIL_MAX, 0.48)
+		ground_mat.set_shader_parameter("air_max", air_max)
+		var inside := by_mood(RAIN_VEIL_INSIDE, 0.0)
+		ground_mat.set_shader_parameter("air_inside", inside)
+		ground_mat.set_shader_parameter("air_glow", by_mood(RAIN_VEIL_GLOW, 0.65))
+		if forest and forest.material:
+			forest.material.set_shader_parameter("air_max", air_max)
+			forest.material.set_shader_parameter("air_inside", inside)
 		if forest:
 			forest.set_air(ground_mat.get_shader_parameter("air_color"), terrain_air)
 	env.fog_density = float(_d.fog_d) * HAZE_STRENGTH * k
+	# (in the rain after dark the far sky is the same murk as the far hills:
+	# with the sky clear of the fog they stood out against it, lit paler)
+	env.fog_sky_affect = by_mood(FOG_SKY, 0.35)
+	env.fog_sun_scatter = by_mood(FOG_SCATTER, FOG_SCATTER_K)
+	env.volumetric_fog_sky_affect = by_mood(FOG_SKY, 0.15)
 	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
+	if air:
+		air.apply_env(env)
 
 
 ## Builds the road strip mesh for a team (called by World when roads change).
@@ -1958,6 +2696,11 @@ func set_town(r: Rect2) -> void:
 
 ## Bound a chunk by its own geology and the allowed deformation.
 func _ground_chunk_bounds(center: Vector3, size: float) -> AABB:
+	return _ground_rect_bounds(center, size, size)
+
+
+## The same for a block of ground size_x by size_z metres.
+func _ground_rect_bounds(center: Vector3, size_x: float, size_z: float) -> AABB:
 	# Godot measures visibility ranges from the AABB centre. A map-wide
 	# 512 m height allowance put that centre above even the near-detail range,
 	# so small craters disappeared into the coarse grid at ground level.
@@ -1966,8 +2709,8 @@ func _ground_chunk_bounds(center: Vector3, size: float) -> AABB:
 	var form: Landform = world.terrain.landform
 	if not form.heights.is_empty():
 		low = INF
-		var start := Vector2(center.x - size * 0.5 + form.half, center.z - size * 0.5 + form.half) / Landform.STEP
-		var end := Vector2(center.x + size * 0.5 + form.half, center.z + size * 0.5 + form.half) / Landform.STEP
+		var start := Vector2(center.x - size_x * 0.5 + form.half, center.z - size_z * 0.5 + form.half) / Landform.STEP
+		var end := Vector2(center.x + size_x * 0.5 + form.half, center.z + size_z * 0.5 + form.half) / Landform.STEP
 		# Include neighbouring geology samples: bilinear heights cannot exceed
 		# their extrema. This runs at map setup, not every frame or explosion.
 		for z in range(maxi(0, floori(start.y) - 1), mini(form.n, ceili(end.y) + 2)):
@@ -1975,30 +2718,36 @@ func _ground_chunk_bounds(center: Vector3, size: float) -> AABB:
 				var h := form.heights[z * form.n + x]
 				low = minf(low, h)
 				high = maxf(high, h)
-		if maxf(absf(center.x), absf(center.z)) + size * 0.5 >= MapDims.HALF:
+		if maxf(absf(center.x) + size_x * 0.5, absf(center.z) + size_z * 0.5) >= MapDims.HALF:
 			low = minf(low, 0.0)
 	# Craters clamp to -1.4/+0.55 m; the outer 8 m apron can reach sea floor.
-	return AABB(Vector3(-size * 0.5, low - 4.0, -size * 0.5), Vector3(size, high - low + 5.0, size))
+	return AABB(Vector3(-size_x * 0.5, low - 4.0, -size_z * 0.5), Vector3(size_x, high - low + 5.0, size_z))
 
 
-## A square of ground `size` across in quads of `step` metres, centred on its origin.
-func _grid_mesh(size: float, step: float) -> ArrayMesh:
+## A square of ground `size` across in quads of `step` metres, centred on its
+## origin (or a rectangle, size by size_z in steps of step_z).
+func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> ArrayMesh:
+	if size_z < 0.0:
+		size_z = size
+		step_z = step
 	var n := int(round(size / step))
+	var nz := int(round(size_z / step_z))
 	# The map width is not necessarily a multiple of the requested spacing.
 	# Both detail levels must end at exactly the same chunk boundary.
 	step = size / n
+	step_z = size_z / nz
 	var v := PackedVector3Array()
 	var nr := PackedVector3Array()
 	var idx := PackedInt32Array()
-	v.resize((n + 1) * (n + 1))
-	nr.resize((n + 1) * (n + 1))
-	for z in n + 1:
+	v.resize((n + 1) * (nz + 1))
+	nr.resize((n + 1) * (nz + 1))
+	for z in nz + 1:
 		for x in n + 1:
-			v[z * (n + 1) + x] = Vector3(-size * 0.5 + x * step, 0, -size * 0.5 + z * step)
+			v[z * (n + 1) + x] = Vector3(-size * 0.5 + x * step, 0, -size_z * 0.5 + z * step_z)
 			nr[z * (n + 1) + x] = Vector3.UP
-	idx.resize(n * n * 6)
+	idx.resize(n * nz * 6)
 	var k := 0
-	for z in n:
+	for z in nz:
 		for x in n:
 			var a := z * (n + 1) + x
 			var b := a + 1
@@ -2022,27 +2771,52 @@ func _grid_mesh(size: float, step: float) -> ArrayMesh:
 
 
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
-func _ground_ring(inner: float, outer: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _ground_ring(inner: float, outer: float) -> Node3D:
+	var ring := Node3D.new()
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
 	var spacing := 8.0 if int(Settings.get_v("lod")) >= 1 else 16.0
-	for r in rects:
+	# Split on the original grid lines, so neighbouring patches share an edge
+	# even when a strip's width isn't a multiple of the vertex spacing.
+	const PATCH_CELLS := 32
+	for r: Rect2 in rects:
 		var nx := ceili(r.size.x / spacing)
 		var nz := ceili(r.size.y / spacing)
-		for z in nz:
-			for x in nx:
-				var lo: Vector2 = r.position + r.size * Vector2(float(x) / nx, float(z) / nz)
-				var hi: Vector2 = r.position + r.size * Vector2(float(x + 1) / nx, float(z + 1) / nz)
-				var a := Vector3(lo.x, 0, lo.y)
-				var b := Vector3(hi.x, 0, lo.y)
-				var c := Vector3(hi.x, 0, hi.y)
-				var d := Vector3(lo.x, 0, hi.y)
-				for p in [a, b, c, a, c, d]:
-					st.set_normal(Vector3.UP)
-					st.add_vertex(p)
-	st.index()
+		for z in range(0, nz, PATCH_CELLS):
+			for x in range(0, nx, PATCH_CELLS):
+				var patch := MeshInstance3D.new()
+				var cells := Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))
+				patch.mesh = _scenery_patch(r, Vector2i(nx, nz), cells)
+				patch.material_override = ground_mat
+				var bounds := patch.mesh.get_aabb()
+				bounds.position.y = -5.0
+				bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
+				patch.custom_aabb = bounds
+				patch.layers = 5 | Res.GROUND_DECAL_LAYER
+				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ring.add_child(patch)
+	return ring
+
+
+func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stride := cells.size.x + 1
+	for z in range(cells.position.y, cells.end.y + 1):
+		for x in range(cells.position.x, cells.end.x + 1):
+			var p := strip.position + strip.size * Vector2(float(x) / grid.x, float(z) / grid.y)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(p.x, 0.0, p.y))
+	for z in cells.size.y:
+		for x in cells.size.x:
+			var a := z * stride + x
+			var c := a + stride + 1
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(c)
+			st.add_index(a)
+			st.add_index(c)
+			st.add_index(a + stride)
 	return st.commit()
 
 
@@ -2050,6 +2824,7 @@ func _ground_ring(inner: float, outer: float) -> ArrayMesh:
 
 var water_view: WaterView
 var water_tex: ImageTexture
+var riprap_view: RipRapView  # the stone armouring the banks
 
 
 ## The surface of the rivers, ponds and sea (see WaterView), and the shores on
@@ -2061,6 +2836,7 @@ func build_water(w: WaterMap) -> void:
 	var sea_x: float = float(w.coast.x) if not w.coast.is_empty() else 1e9
 	ground_mat.set_shader_parameter("water_mask", water_tex)
 	ground_mat.set_shader_parameter("sea_x", sea_x)
+	ground_mat.set_shader_parameter("surf_coast", Vector3(float(w.coast.x), float(w.coast.s), 1.0) if not w.coast.is_empty() else Vector3.ZERO)
 	ground_mat.set_shader_parameter("scenery_coast_phase", float(w.coast.s) if not w.coast.is_empty() else 0.0)
 	if water_view == null:
 		water_view = WaterView.new(world)
@@ -2068,11 +2844,27 @@ func build_water(w: WaterMap) -> void:
 	water_view.build(w, detail_tex)
 	ground_mat.set_shader_parameter("river_tips", water_view.river_tips)
 	if world.terrain.landform.peak > 1.0:
-		water_view.mat.set_shader_parameter("fresh_tint", Color(0.1, 0.32, 0.30))
-		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.85, 0.32, 0.28))
+		water_view.mat.set_shader_parameter("fresh_tint", Color(0.05, 0.11, 0.08))
+		water_view.mat.set_shader_parameter("fresh_absorb", Vector3(0.9, 0.45, 0.5))
 	water_view.apply_mood(_d, mood)
+	if riprap_view == null:
+		riprap_view = RipRapView.new()
+		riprap_view.name = "RipRap"
+		add_child(riprap_view)
+	# (a battle still loading: its stones are laid out on a worker meanwhile)
+	riprap_view.build(world, w.riprap, deform_tex, not world.loaded and world.has_view)
+	if air:
+		air.survey()
 	if grass:
 		grass.request_rebuild(0.5)
+
+
+## Where the snow lies on the mountains, which also tells every shader drawing the
+## scenery (ground, woods, light bake) which country it is: out of reach on a map
+## with no mountains, where the scenery is lowland hills instead (see backdrop()).
+func snow_line() -> float:
+	var form: Landform = world.terrain.landform
+	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 else 10000.0
 
 
 ## A cached horizon map lets distant cliffs shade their valleys without shadow-map draw calls.
@@ -2098,7 +2890,7 @@ func _bake_scenery(toward_light: Vector3) -> void:
 	_scenery_material.set_shader_parameter("deform_tex", deform_tex)
 	_scenery_material.set_shader_parameter("sea_x", ground_mat.get_shader_parameter("sea_x"))
 	_scenery_material.set_shader_parameter("scenery_coast_phase", ground_mat.get_shader_parameter("scenery_coast_phase"))
-	_scenery_material.set_shader_parameter("snow_line", maxf(150.0, world.terrain.landform.peak * 0.55) if world.terrain.landform.peak > 1.0 else 10000.0)
+	_scenery_material.set_shader_parameter("snow_line", snow_line())
 	_scenery_material.set_shader_parameter("sun_direction", toward_light)
 	_scenery_bake.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -2109,12 +2901,27 @@ func _update_deform(dt: float) -> void:
 	var tm = world.terrain
 	if tm == null or tm.deform_img == null:
 		return
+	# (before anything is baked from it, or drawn: a client's world is out of
+	# sight until it has loaded, by when its ground has been baked)
+	_take_backdrop(world.visible or not tm.landform.heights.is_empty() or String(world.settings.get("scenario", "")) != "")
+	if forest == null and world.has_view and tm.landform.heights.is_empty() and String(world.settings.get("scenario", "")) != "":
+		# A scenario's flat field has no geology to bake, but the lowland round it
+		# still wants its light and shade, and its woods.
+		_bake_scenery(sun.basis.z)
+		forest = DistantForest.new()
+		add_child(forest)
+		forest.setup(self)
+		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 	if not _surface_baked and not tm.landform.heights.is_empty():
 		# Joining clients install their geology after the view is constructed.
 		for child in get_children():
-			if child is MeshInstance3D and child != ground and child.material_override == ground_mat:
-				child.custom_aabb = _ground_chunk_bounds(child.position, GROUND_HALF * 2.0 / GROUND_CHUNKS)
+			if child is MeshInstance3D and child.material_override == ground_mat and child.has_meta(&"ground_size"):
+				var size: Vector2 = child.get_meta(&"ground_size")
+				child.custom_aabb = _ground_rect_bounds(child.position, size.x, size.y)
+		var bake_began := Time.get_ticks_msec()
 		_surface_img = tm.landform.bake_surface(sun.basis.z)
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
@@ -2128,19 +2935,27 @@ func _update_deform(dt: float) -> void:
 		if grass:
 			grass.request_rebuild(0.2)  # the clumps take their moisture from this bake
 		_bake_scenery(sun.basis.z)
-		if forest == null:
+		if forest == null and not world.loaded and world.has_view:
+			# (a battle still loading: the woods beyond the map are planted on a
+			# worker while the rest comes in, see _forest_tick)
+			if _forest_planting == null:
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)
 			forest.setup(self)
-		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
+		if forest:
+			forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
 		_update_terrain_probe(true)
+		if air:
+			air.survey()
 		_probe_hour = float(_clock.get("hour", -100.0))
 		var post := post_rect.material as ShaderMaterial
 		post.set_shader_parameter("fringe", 0.00015)
 		post.set_shader_parameter("grain", 0.006)
 		post.set_shader_parameter("vignette", 0.15)
 	if not tm.deform_dirty.is_empty() and _deform_t <= 0.0:
-		ground_mat.set_shader_parameter("snow_line", maxf(150.0, tm.landform.peak * 0.55) if tm.landform.peak > 1.0 else 10000.0)
+		ground_mat.set_shader_parameter("snow_line", snow_line())
 		_deform_t = 0.22
 		for rect: Rect2i in tm.deform_dirty:
 			_deform_tiles.mark_dirty(rect)
@@ -2150,15 +2965,70 @@ func _update_deform(dt: float) -> void:
 				light_probes.terrain_changed(rect)
 		tm.deform_dirty.clear()
 	_deform_tiles.flush()
+	if _forest_planting != null and _forest_planting.done():
+		_forest_tick()
+
+
+## The woods beyond the map, being planted on a worker while a battle loads
+## (DistantForest.plant_later): working out where a million places' worth of
+## trees stand was most of a second in one frame, behind the loading screen.
+var _forest_planting: DistantForest.Planting
+
+
+## Whether something the first view needs is still being made (the loading
+## screen stays up for it: the far woods never pop in over the hills).
+func warming() -> bool:
+	return _forest_planting != null or (riprap_view != null and riprap_view.warming())
+
+
+## The planting, done, becomes the forest: lit and hazed as the ground is now.
+func _forest_tick() -> void:
+	var planted := _forest_planting
+	_forest_planting = null
+	if forest != null:
+		return
+	forest = DistantForest.new()
+	add_child(forest)
+	forest.setup(self, planted)
+	if _scenery_bake:
+		forest.set_lighting(_scenery_bake.get_texture(), _baked_light)
 
 
 func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
+	var wides: Array = street_wides(world.decor) if team == 2 and world != null else []
+	var bridges: Array = world.water.bridges if world != null and world.water != null else []
+	return road_mesh(road_arrays(polys, team, wides, bridges), team)
+
+
+## The town's main streets in `decor` (its "street_wide" entries): they're
+## wider than a country road by a parking lane down each side, how much the
+## decor says (TownGen._lane_lines).
+static func street_wides(decor: Array) -> Array:
+	var wides: Array = []
+	for e: Array in decor:
+		if String(e[0]) == "street_wide":
+			wides.append(e)
+	return wides
+
+
+## The corners of a road panel's two triangles, of its four.
+const ROAD_QUAD: Array[int] = [0, 2, 1, 0, 3, 2]
+
+
+## A kind of road's ribbons as the arrays of its mesh (road_mesh makes the
+## mesh of them). It reads nothing but what it's given, so a joining player's
+## roads are worked out on a worker while the ground is still being shaped
+## (World._roads_job): the town's streets were half a second of the loading
+## screen in one frame.
+static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var road_hw := 2.9 if team == 2 else 2.4
-	var hw := road_hw + 1.5
-	var uv_edge := 1.5 / (road_hw * 2.0)
 	var y := Vector3(0, 0.02 if team == 2 else 0.026 + team * 0.004, 0)
+	var q: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var wide: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var any := false
 	for poly in polys:
 		var src: PackedVector3Array = poly
 		# drop near-duplicate points
@@ -2179,6 +3049,7 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 		var lefts := PackedVector3Array()
 		var rights := PackedVector3Array()
 		var vs := PackedFloat32Array()
+		var halves := PackedFloat32Array()  # (kerb to middle, at each point)
 		var along := 0.0
 		for i in pts.size():
 			var d_in := (pts[i] - pts[maxi(i - 1, 0)]).normalized() if i > 0 else (pts[1] - pts[0]).normalized()
@@ -2190,25 +3061,48 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 			var miter := 1.0 / maxf(0.5, side.dot(d_out.cross(Vector3.UP).normalized()))
 			if i > 0:
 				along += Defs.flat(pts[i] - pts[i - 1]).length()
-			lefts.append(pts[i] - side * hw * miter + y)
-			rights.append(pts[i] + side * hw * miter + y)
+			var half := _street_half(pts[i], tang, road_hw, wides)
+			lefts.append(pts[i] - side * (half + 1.5) * miter + y)
+			rights.append(pts[i] + side * (half + 1.5) * miter + y)
 			vs.append(along)
+			halves.append(half)
 		for i in pts.size() - 1:
+			# (UV.x runs 0 to 1 kerb to kerb, the shoulders beyond; UV2.y is how
+			# wide that is)
+			var e0 := 1.5 / (halves[i] * 2.0)
+			var e1 := 1.5 / (halves[i + 1] * 2.0)
+			wide[0] = halves[i] * 2.0
+			wide[1] = wide[0]
+			wide[2] = halves[i + 1] * 2.0
+			wide[3] = wide[2]
 			# Crosswise panels follow the camber and the ground beneath both shoulders.
 			for strip in 8:
 				var u0 := float(strip) / 8.0
 				var u1 := float(strip + 1) / 8.0
-				var q := [lefts[i].lerp(rights[i], u0), lefts[i].lerp(rights[i], u1), lefts[i + 1].lerp(rights[i + 1], u1), lefts[i + 1].lerp(rights[i + 1], u0)]
-				var x0 := lerpf(-uv_edge, 1.0 + uv_edge, u0)
-				var x1 := lerpf(-uv_edge, 1.0 + uv_edge, u1)
-				var uv := [Vector2(x0, vs[i]), Vector2(x1, vs[i]), Vector2(x1, vs[i + 1]), Vector2(x0, vs[i + 1])]
-				for idx in [0, 2, 1, 0, 3, 2]:
+				q[0] = lefts[i].lerp(rights[i], u0)
+				q[1] = lefts[i].lerp(rights[i], u1)
+				q[2] = lefts[i + 1].lerp(rights[i + 1], u1)
+				q[3] = lefts[i + 1].lerp(rights[i + 1], u0)
+				uv[0] = Vector2(lerpf(-e0, 1.0 + e0, u0), vs[i])
+				uv[1] = Vector2(lerpf(-e0, 1.0 + e0, u1), vs[i])
+				uv[2] = Vector2(lerpf(-e1, 1.0 + e1, u1), vs[i + 1])
+				uv[3] = Vector2(lerpf(-e1, 1.0 + e1, u0), vs[i + 1])
+				for idx: int in ROAD_QUAD:
 					st.set_normal(Vector3.UP)
 					st.set_uv(uv[idx])
-					st.set_uv2(Vector2(_road_deck_distance(q[idx]), 0))
+					st.set_uv2(Vector2(deck_distance(q[idx], bridges), wide[idx]))
 					st.add_vertex(q[idx])
+					any = true
+	return st.commit_to_arrays() if any else []
+
+
+## The mesh of a kind of road's ribbons, from road_arrays.
+func road_mesh(arrays: Array, team: int) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	if not arrays.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	mi.material_override = road_mat
 	mi.layers = 1 | Res.GROUND_DECAL_LAYER
 	Mats.set_inst(mi, &"country", 1.0 if team == 2 else 0.0)
@@ -2216,12 +3110,34 @@ func make_road_mesh(polys: Array, team: int) -> MeshInstance3D:
 	return mi
 
 
+## How wide a road is at `p` (kerb to middle) running along `tang`: a town's
+## main street (one of `wides`, its "street_wide" decor) a parking lane wider
+## each side, narrowing back to the country road's `base` over the few metres
+## past the edge of town. (Only a road running along the street: a side street
+## starts on a main street's middle.)
+static func _street_half(p: Vector3, tang: Vector3, base: float, wides: Array) -> float:
+	var half := base
+	for e: Array in wides:
+		var b := Basis(Vector3.UP, float(e[2]))
+		var r := Defs.flat(p - (e[1] as Vector3))
+		if absf(r.dot(b.z)) > 1.0 or absf(tang.dot(b.x)) < 0.9:
+			continue
+		var size: Vector3 = e[3]
+		half = maxf(half, lerpf(size.z * 0.5, base, smoothstep(0.0, 6.0, absf(r.dot(b.x)) - size.x * 0.5)))
+	return half
+
+
 ## A signed deck boundary keeps the gravel ribbon out of the bridge's own paving.
 func _road_deck_distance(p: Vector3) -> float:
-	var distance := 10000.0
 	if world == null or world.water == null:
-		return distance
-	for bridge: Array in world.water.bridges:
+		return 10000.0
+	return deck_distance(p, world.water.bridges)
+
+
+## How far `p` is outside the nearest of `bridges`' decks (WaterMap.bridges).
+static func deck_distance(p: Vector3, bridges: Array) -> float:
+	var distance := 10000.0
+	for bridge: Array in bridges:
 		var a: Vector3 = bridge[0]
 		var b: Vector3 = bridge[1]
 		var axis := Defs.flat(b - a)
@@ -2276,17 +3192,34 @@ uniform vec3 sun_col : source_color;
 uniform vec3 night_cloud : source_color;
 uniform float cloud_cover = 0.5;
 uniform float stars = 0.0;
+uniform float dark_cloud = 0.0;  // how far the cloud goes to the night's (Atmosphere.DARK_CLOUD)
+uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
+uniform float sun_glow = 1.0;  // and of its glow in the sky round it (Atmosphere.SUN_GLOW)
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
+uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
+uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
+uniform float flat_clouds = 1.0;  // the flat layer of cloud (0 while the volumetric clouds are drawn instead: VolumetricClouds)
 
 // d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
 vec3 painted_sky(vec3 d, vec3 L, float time) {
 	float h = d.y;
-	vec3 col = mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.5));
+	// with the sun just down or about to go, only its side of the sky keeps the
+	// fire: the far side holds the earth's shadow, a cold blue-violet band, and
+	// that half of the sky is what lights the shade blue
+	vec3 hz = horizon;
+	if (far_side > 0.0) {
+		float toward = dot(normalize(d.xz + vec2(1e-4)), normalize(L.xz + vec2(1e-4))) * 0.5 + 0.5;
+		vec3 away = vec3(0.55, 0.5, 0.95) * dot(horizon, vec3(0.3, 0.5, 0.2)) * 0.8;
+		hz = mix(horizon, mix(away, horizon, smoothstep(0.2, 0.85, toward)), far_side);
+	}
+	vec3 col = mix(hz, zenith, pow(clamp(h, 0.0, 1.0), 0.5));
 	if (h < 0.0) {
-		col = mix(horizon * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
+		col = mix(hz * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
 	}
 	float sd = max(dot(d, L), 0.0);
-	col += sun_col * (pow(sd, 1200.0) * 40.0 + pow(sd, 18.0) * 0.45 + pow(sd, 3.0) * 0.12);
+	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + (pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12) * sun_glow);
+	// (under a thick lid the cloud is lit evenly, not brighter toward the light)
+	sd *= sun_glow;
 	if (h > 0.0 && stars > 0.0) {
 		vec3 sd3 = normalize(d) * 420.0;
 		vec3 cell = floor(sd3);
@@ -2298,13 +3231,24 @@ vec3 painted_sky(vec3 d, vec3 L, float time) {
 		float band = fbm(vec2(d.x * 3.0 + d.z, d.y * 6.0) * 2.0);
 		col += vec3(0.04, 0.05, 0.08) * smoothstep(0.55, 0.9, band) * stars * smoothstep(0.1, 0.5, h);
 	}
+	float c = 0.0;
 	if (h > 0.0) {
 		vec2 uv = d.xz / (h + 0.18) * 1.2;
-		float c = fbm(uv * 1.6);
-		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h);
-		vec3 cl = mix(horizon * 0.95, mix(vec3(1.0), night_cloud, stars), 0.55) * (0.75 + 0.5 * sd);
+		c = fbm(uv * 1.6);
+		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h) * flat_clouds;
+		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, max(stars, dark_cloud)), 0.55) * (0.75 + 0.5 * sd);
 		cl = mix(cl, sun_col, 0.18 * sd);
 		col = mix(col, cl, c * 0.85);
+	}
+	if (gunflash.w > 0.0) {
+		// a gun firing beyond the hills: no flash to see, only the glow it
+		// throws up on the haze along the skyline, and the undersides of the
+		// low cloud above it lit for an instant, warm
+		vec2 hd = d.xz / max(length(d.xz), 1e-4);
+		float az = pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z);
+		float low = exp(-max(h, 0.0) * 40.0) * smoothstep(-0.04, 0.0, h);
+		float under = c * exp(-max(h, 0.0) * 9.0) * pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z * 0.5);
+		col += vec3(1.0, 0.6, 0.3) * gunflash.w * az * (low + under * 1.6);
 	}
 	return col;
 }
@@ -2341,723 +3285,26 @@ void sky() {
 }
 """
 
-const BACKDROP_HEIGHT := WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + """
-// Crags, ribs and gullies too fine for the 9 m backdrop bake: ridged value noise
-// (a sine-free hash, steady at these coordinates on every GPU), scenery only.
-float crag_hash(vec2 c) {
-	vec3 q = fract(vec3(c.xyx) * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-float crag_value(vec2 p) {
-	vec2 c = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(crag_hash(c), crag_hash(c + vec2(1.0, 0.0)), u.x),
-		mix(crag_hash(c + vec2(0.0, 1.0)), crag_hash(c + vec2(1.0, 1.0)), u.x), u.y);
-}
-float scenery_crags(vec2 p) {
-	float sum = 0.0;
-	float weight = 0.5;
-	vec2 q = p / 140.0;
-	for (int octave = 0; octave < 4; octave++) {
-		float ridge = 1.0 - abs(crag_value(q) * 2.0 - 1.0);
-		sum += ridge * ridge * weight;
-		q = mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * q + vec2(17.3, 9.1);
-		weight *= 0.5;
-	}
-	return sum - 0.33;  // (about zero on average: the massif keeps its height)
-}
+# The long shader bodies live in scripts/shaders/atmosphere/*.gdshaderinc, so
+# they open in Godot's shader editor with highlighting; here they're only put
+# together with the shared pieces (water, snow, unit shade) as text, exactly as
+# when they were written inline. The `// MARKER` lines in them are replaced
+# when the shader is built (ground_source, road_source, _bake_scenery).
 
-float backdrop(vec2 p) {
-	float edge = max(abs(p.x), abs(p.y)) - __MAP_HALF__;
-	float shore = scenery_shore(p, sea_x);
-	float coast = 1.0 - smoothstep(shore - 90.0, shore, p.x);
-	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
-	float mountain = textureLod(backdrop_tex, uv, 0.0).r;
-	float hills = pow(smoothstep(0.18, 0.88, mountain), 2.2) * 440.0;
-	// Tall massifs belong behind the water and foothills, leaving the near valley open.
-	hills *= 1.0 + 1.1 * smoothstep(600.0, 1100.0, edge);
-	// The survey's broad ridges break into crags in proportion to the massif.
-	hills *= 1.0 + scenery_crags(p) * 0.12;
-	// Saddles notch the high ridges, so a massif shows several tops rather than one
-	// cone (they only cut down: the scenery stays within its height bounds).
-	hills *= 1.0 - 0.08 * smoothstep(0.35, 0.75, crag_value(p / 380.0 + 5.1)) * smoothstep(250.0, 700.0, hills);
-	float land = hills * smoothstep(8.0, 900.0, edge) * coast * (1.0 - step(9999.0, snow_line))
-		* (1.0 - smoothstep(1450.0, 1800.0, edge));
-	if (p.x > shore - 14.0) { land = min(land, scenery_sea_bed(p.x - shore)); }
-	float channel = scenery_buffer_into(p, sea_x);
-	land = mix(land, min(land, -4.0), smoothstep(-180.0, 180.0, channel) * smoothstep(0.0, 120.0, edge));
-	float into = scenery_river_into(p);
-	return mix(land, min(land, scenery_river_bed(into)), smoothstep(-5.0, 0.0, into));
-}
-// Woods grow from just above the water to the treeline. They climb the gullies,
-// where soil and water gather, higher and steeper than the bare spurs between, so
-// their upper edge branches with the drainage instead of tracing one contour.
-float forest_habitat(vec2 p, float height, float gradient) {
-	float treeline = max(150.0, snow_line * 1.5);
-	vec2 uv = (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0);
-	float gully = smoothstep(0.08, 0.55, textureLod(backdrop_tex, uv, 0.0).g);
-	float steep = mix(0.45, 1.2, gully);
-	float line = treeline - 45.0 + gully * 40.0;
-	return smoothstep(0.5, 2.5, height) * (1.0 - smoothstep(line, line + 23.0, height))
-		* (1.0 - smoothstep(steep, steep + 0.4, gradient))
-		* (1.0 - smoothstep(scenery_shore(p, sea_x) - 60.0, scenery_shore(p, sea_x) - 40.0, p.x));
-}
+static var BACKDROP_HEIGHT: String = WaterView.SCENERY_COAST + WaterView.SCENERY_RIVERS + preload("res://scripts/shaders/atmosphere/backdrop_height.gdshaderinc").code
 
-"""
+static var SCENERY_BAKE_SHADER: String = preload("res://scripts/shaders/atmosphere/scenery_bake.gdshaderinc").code
 
-const SCENERY_BAKE_SHADER := """
-shader_type canvas_item;
-render_mode unshaded, blend_disabled;
-uniform sampler2D backdrop_tex : filter_linear, repeat_disable;
-uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
-uniform float sea_x = 1e9;
-uniform float snow_line = 100.0;
-uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
-// TERRAIN_TEXTURE_HELPER
-// BACKDROP_HEIGHT
-float height_at(vec2 p) {
-	if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
-		return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	}
-	return backdrop(p);
-}
-void fragment() {
-	vec2 p = UV * (__MAP_SIZE__ + 3600.0) - (__MAP_HALF__ + 1800.0);
-	float h = height_at(p);
-	float occlusion = 0.0;
-	float basin = 0.0;
-	for (int i = 0; i < 8; i++) {
-		float angle = float(i) * 0.78539816;
-		vec2 direction = vec2(cos(angle), sin(angle));
-		float horizon = 0.0;
-		float distance = 16.0;
-		for (int j = 0; j < 6; j++) {
-			float rise = height_at(p + direction * distance) - h;
-			horizon = max(horizon, rise / distance);
-			if (j == 0) { basin += rise; }
-			distance *= 2.0;
-		}
-		occlusion += horizon / sqrt(1.0 + horizon * horizon);
-	}
-	float horizontal = length(sun_direction.xz);
-	vec2 toward_sun = sun_direction.xz / max(horizontal, 0.001);
-	float sun_slope = sun_direction.y / max(horizontal, 0.001);
-	float sun_horizon = 0.0;
-	float distance = 12.0;
-	for (int i = 0; i < 18; i++) {
-		sun_horizon = max(sun_horizon, (height_at(p + toward_sun * distance) - h - 1.5) / distance);
-		distance *= 1.38;
-	}
-	float sunlight = 1.0 - smoothstep(sun_slope - 0.035, sun_slope + 0.035, sun_horizon);
-	COLOR = vec4(1.0 - occlusion / 8.0 * 0.75, clamp(0.5 + basin / 128.0, 0.0, 1.0), sunlight, 1.0);
-}
-"""
-
-const GROUND_SHADER := """
-shader_type spatial;
-render_mode specular_schlick_ggx;
-
-uniform bool vertex_lit = false;
-uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
-uniform vec3 air_color : source_color = vec3(0.5, 0.6, 0.7);
-uniform float terrain_air = 0.0;
-uniform bool terrain_detail = true;
-uniform sampler2D surface_bake : hint_default_white, filter_linear_mipmap, repeat_disable;
-uniform sampler2D scenery_bake : hint_default_white, filter_linear, repeat_disable;
-uniform sampler2DArray material_colors : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2DArray material_surfaces : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D meadow_grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D biome_tex : filter_linear, repeat_enable;
-uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D backdrop_tex : filter_linear_mipmap, repeat_disable;
-uniform sampler2D forest_cover : hint_default_black, filter_linear, repeat_disable;
-uniform bool woodland_ready = false;
-uniform vec3 grass_a : source_color = vec3(0.24, 0.29, 0.19);
-uniform vec3 grass_b : source_color = vec3(0.32, 0.36, 0.24);
-uniform vec3 dry : source_color = vec3(0.36, 0.33, 0.19);
-uniform vec3 dirt : source_color = vec3(0.3, 0.26, 0.2);
-uniform vec3 mud : source_color = vec3(0.19, 0.16, 0.12);
-uniform vec3 sun_tint : source_color = vec3(1.0);
-uniform float bump = 0.85;
-uniform float snow_line = 10000.0;
-uniform float wet = 0.0;
-uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
-// TERRAIN_TEXTURE_HELPER
-uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
-uniform float sea_x = 1e9;
-// CLOUD_SHADOW
+static var GROUND_SHADER: String = preload("res://scripts/shaders/atmosphere/ground_head.gdshaderinc").code + WaterView.SWASH_GLSL + Waterside.WRACK_GLSL + SnowMelt.GLSL + UnitShade.GLSL + """// CLOUD_SHADOW
 // RAIN_DROPS
+""" + SnowLie.GLSL + preload("res://scripts/shaders/atmosphere/ground.gdshaderinc").code
 
-varying vec3 wpos;
-varying float puddle;
-varying float terrain_sun;
-varying float rock_damp;
-
-// BACKDROP_HEIGHT
-
-float dfm(vec2 p) {
-	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { return backdrop(p); }
-	return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-}
-
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// The browser lights vertices, so displaced mountains need their slope here too.
-	if (vertex_lit) {
-		float spacing = max(abs(wpos.x), abs(wpos.z)) >= __MAP_HALF__ ? 16.0 : 1.0;
-		float dx = dfm(wpos.xz + vec2(spacing, 0.0)) - dfm(wpos.xz - vec2(spacing, 0.0));
-		float dz = dfm(wpos.xz + vec2(0.0, spacing)) - dfm(wpos.xz - vec2(0.0, spacing));
-		NORMAL = normalize(vec3(-dx, 2.0 * spacing, -dz));
-	}
-	if (abs(wpos.x) < __MAP_HALF__ && abs(wpos.z) < __MAP_HALF__) {
-		float d = dfm(wpos.xz);
-		VERTEX.y += d;
-		wpos.y += d;
-	} else {
-		float d = backdrop(wpos.xz);
-		VERTEX.y += d;
-		wpos.y += d;
-	}
-}
-
-float hgt(vec2 p) {
-	return texture(detail_tex, p / 9.0).r * 0.6 + texture(detail_tex, p / 2.3 + 0.31).r * 0.4;
-}
-
-vec4 surface_color(float layer, vec3 p, vec3 weights) {
-	vec4 x = texture(material_colors, vec3(p.zy, layer));
-	vec4 y = texture(material_colors, vec3(p.xz, layer));
-	vec4 z = texture(material_colors, vec3(p.xy, layer));
-	if (OUTPUT_IS_SRGB) {
-		x.rgb = mix(x.rgb / 12.92, pow((x.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), x.rgb));
-		y.rgb = mix(y.rgb / 12.92, pow((y.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), y.rgb));
-		z.rgb = mix(z.rgb / 12.92, pow((z.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), z.rgb));
-	}
-	return x * weights.x + y * weights.y + z * weights.z;
-}
-
-// Normal XY, baked crevice visibility and roughness share one linear-data texture.
-vec2 surface_data(float layer, vec3 p, vec3 weights, vec3 geometric, out vec3 mapped) {
-	vec4 x = texture(material_surfaces, vec3(p.zy, layer));
-	vec4 y = texture(material_surfaces, vec3(p.xz, layer));
-	vec4 z = texture(material_surfaces, vec3(p.xy, layer));
-	vec2 nx = x.rg * 2.0 - 1.0;
-	vec2 ny = y.rg * 2.0 - 1.0;
-	vec2 nz = z.rg * 2.0 - 1.0;
-	// A flat detail map must preserve the terrain normal, including negative faces.
-	vec3 tx = vec3(geometric.x * sqrt(max(0.0, 1.0 - dot(nx, nx))), geometric.y + nx.y, geometric.z + nx.x);
-	vec3 ty = vec3(geometric.x + ny.x, geometric.y * sqrt(max(0.0, 1.0 - dot(ny, ny))), geometric.z + ny.y);
-	vec3 tz = vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z * sqrt(max(0.0, 1.0 - dot(nz, nz))));
-	mapped = normalize(tx * weights.x + ty * weights.y + tz * weights.z);
-	return x.ba * weights.x + y.ba * weights.y + z.ba * weights.z;
-}
-
-vec3 surface_relief(vec3 normal, float height, float strength) {
-	vec3 dx = dFdx(wpos); vec3 dy = dFdy(wpos);
-	vec3 face = normalize(cross(dx, dy));
-	face *= sign(dot(face, normal));
-	vec3 r1 = cross(dy, face); vec3 r2 = cross(face, dx);
-	float det = dot(dx, r1);
-	vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
-	return normalize(normal - gradient * strength / max(abs(det), 0.000001));
-}
-
-// Packed scans are sRGB colour; every blend below happens in linear light on both renderers.
-vec3 scan_linear(vec3 c) {
-	if (OUTPUT_IS_SRGB) {
-		c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-	}
-	return c;
-}
-
-float height_blend(float bed, float deposit, float coverage) {
-	vec2 relief = vec2(bed * 0.36 + 1.0 - coverage, deposit * 0.36 + coverage);
-	vec2 weight = max(relief - max(relief.x, relief.y) + 0.18, vec2(0.0));
-	return weight.y / max(0.001, weight.x + weight.y);
-}
-
-// What the soil holds decides the turf: hollows, drainage lines and river banks
-// stay lush, crests and banks facing the sun dry to thin straw, and broad soil
-// differences part one pasture from the next even where the ground lies flat.
-// Atmosphere.meadow_moisture() repeats this for the grass clumps; keep them alike.
-float meadow_moisture(vec2 p, vec4 surface, vec3 geometric, float slope, vec2 warp, float rise) {
-	float hollow = clamp((surface.g - 0.5) * 5.0, -1.0, 1.0);
-	float damp = smoothstep(0.04, 0.5, surface.a);
-	vec2 sun_ground = sun_direction.xz / max(length(sun_direction.xz), 0.001);
-	float sunward = dot(geometric.xz, sun_ground);
-	vec2 q = p + (warp - 0.5) * 260.0;
-	float soil = texture(detail_tex, q / 1900.0 + 0.27).r * 0.65 + texture(detail_tex, q / 560.0 + 0.61).r * 0.35;
-	// (soil thins on the hills above the valley floor)
-	float thin = smoothstep(10.0, 55.0, rise) * 0.35;
-	return clamp(0.62 + hollow * 0.32 + damp * 0.42 - sunward * 1.5 - slope * 0.2 + (soil - 0.5) * 1.3 - thin, 0.0, 1.0);
-}
-
-// Pasture is photographed at three scales: a drone survey of grazed grassland
-// over 90 and 230 m for the patterns one field makes, and leafy blades and dry
-// turf at 2 m. Each is drawn twice, turned against itself, so no repeat lines up
-// into rows. Damp ground takes the survey's green with the leafy scan's light and
-// shade; thin dry turf shows through first where its own relief stands highest.
-vec3 meadow_color(vec2 p, float moisture, float blend) {
-	vec2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
-	vec3 blades_a = scan_linear(texture(meadow_grass, p * 0.5).rgb);
-	vec3 blades_b = scan_linear(texture(meadow_grass, turned * 0.43 + 0.37).rgb);
-	float light_a = dot(blades_a, vec3(0.2126, 0.7152, 0.0722));
-	float light_b = dot(blades_b, vec3(0.2126, 0.7152, 0.0722));
-	float blades = mix(light_a, light_b, height_blend(light_a * 2.5, light_b * 2.5, blend));
-	vec4 turf_a = texture(material_colors, vec3(p * 0.5, 6.0));
-	vec4 turf_b = texture(material_colors, vec3(turned * 0.47 + 0.61, 6.0));
-	float turf_mix = height_blend(turf_a.a, turf_b.a, blend);
-	vec3 turf = scan_linear(mix(turf_a.rgb, turf_b.rgb, turf_mix));
-	float turf_relief = mix(turf_a.a, turf_b.a, turf_mix);
-	vec3 survey = scan_linear(texture(material_colors, vec3(p / 90.0, 7.0)).rgb) * 0.6
-		+ scan_linear(texture(material_colors, vec3(turned / 230.0 + 0.19, 7.0)).rgb) * 0.4;
-	// (the scans' mean linear luminance: leafy grass 0.2445, the survey 0.0747)
-	vec3 lush = survey * vec3(0.85, 1.15, 1.8) * pow(max(blades, 0.0) / 0.2445, 0.75);
-	float grazing = dot(survey, vec3(0.2126, 0.7152, 0.0722)) / 0.0747;
-	vec3 cured = turf * vec3(0.72, 0.8, 0.74) * mix(1.0, grazing, 0.5);
-	return mix(lush, cured, height_blend(blades * 1.6, turf_relief, 1.0 - moisture));
-}
-
-// Fine rounded grains share the sand's warm palette; mountain scree reads as giant chips here.
-vec3 shore_gravel_color(vec2 p) {
-	vec3 scan = texture(material_colors, vec3(p * 0.65, 5.0)).rgb;
-	if (OUTPUT_IS_SRGB) {
-		scan = mix(scan / 12.92, pow((scan + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), scan));
-	}
-	float luma = dot(scan, vec3(0.2126, 0.7152, 0.0722));
-	return mix(vec3(luma), scan, 0.4) * vec3(1.12, 1.09, 1.02);
-}
-
-void fragment() {
-	vec2 p = wpos.xz;
-	if (texture(trench_mask, (p + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
-		discard;
-	}
-	float b = texture(biome_tex, (p + __BIOME_HALF__) / __BIOME__).r;
-	float d1 = texture(detail_tex, p / 41.0).r;
-	float d2 = texture(detail_tex, p / 7.0 + 0.37).r;
-	float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
-	float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18);
-	float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
-	vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
-	vec3 col = mix(grass, dry, dry_m * 0.7);
-	vec3 soil = mix(dirt, mud, smoothstep(0.3, 0.8, d1) * 0.6);
-	soil *= 0.9 + 0.2 * d2;
-	col = mix(col, soil, dirt_m);
-	col *= 0.9 + 0.2 * d3;
-	float edge = max(abs(p.x), abs(p.y));
-	puddle = wet * smoothstep(0.6, 0.66, d1 * 0.7 + d2 * 0.3 + dirt_m * 0.12);
-	col *= 1.0 - wet * 0.3;
-	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.015), puddle);
-	// the shore: sand along the sea, a muddy bank along fresh water, the
-	// bed darker and wet under the water
-	vec4 wm = texture(water_mask, (p + __MAP_HALF__) / __MAP_SIZE__);
-	if (abs(p.x) >= __MAP_HALF__ || abs(p.y) >= __MAP_HALF__) {
-		wm = scenery_sea_mask(p, sea_x);
-		if (wm.a < 0.5 && wm.g <= 0.0) { wm = scenery_river_mask(p); }
-		// The broad coastal slope can stand well above the water mask below it.
-		wm *= 1.0 - smoothstep(0.0, 6.0, wpos.y);
-	}
-	// (linear colours, like the rest: pale sand, dark wet mud)
-	vec3 sand = vec3(0.38, 0.31, 0.19) * (0.88 + 0.24 * d2) * (0.92 + 0.16 * d3);
-	vec3 bank = mix(vec3(0.032, 0.025, 0.016), vec3(0.06, 0.047, 0.03), d3) * (0.9 + 0.2 * d2);
-	vec3 shore_col = mix(bank, sand, wm.b);
-	col = mix(col, shore_col, smoothstep(0.0, 0.7, wm.g));
-	// the sand the surf runs over stays dark and wet
-	float wet_sand = smoothstep(0.5, 0.92, wm.g) * wm.b * (1.0 - wm.a);
-	col *= 1.0 - wet_sand * (0.38 + 0.08 * d3);
-	// (the water over it darkens the sea's sand as it deepens: see WaterView)
-	col = mix(col, shore_col * mix(0.5, 0.85, wm.b), wm.a);
-	// shell holes: churned dark earth in the bowl, dry thrown soil on the rim
-	float geology = terrain_geology(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
-	if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) { geology = dfm(p); }
-	float hd = dfm(p) - geology;
-	float bowl = smoothstep(-0.03, -0.35, hd) * (1.0 - wm.g);
-	float lip = smoothstep(0.02, 0.12, hd) * (1.0 - wm.g);
-	// (linear colours: freshly turned earth is dark, the bottom blackened)
-	vec3 churn = mix(vec3(0.042, 0.032, 0.023), vec3(0.075, 0.056, 0.038), d3) * (0.85 + 0.3 * d2);
-	col = mix(col, churn, clamp(bowl * 1.1, 0.0, 1.0));
-	col = mix(col, vec3(0.018, 0.016, 0.014), smoothstep(-0.3, -0.75, hd) * 0.55 * (1.0 - wm.g));
-	col = mix(col, mix(dirt, vec3(0.085, 0.066, 0.047), 0.6) * (0.85 + 0.3 * d3), lip * 0.75);
-	// Sample distant slopes across their mesh spacing, not within one height texel.
-	float normal_step = edge >= __MAP_HALF__ ? 16.0 : 1.0;
-	float rx = (dfm(p + vec2(normal_step, 0.0)) - dfm(p - vec2(normal_step, 0.0))) / (2.0 * normal_step);
-	float rz = (dfm(p + vec2(0.0, normal_step)) - dfm(p - vec2(0.0, normal_step))) / (2.0 * normal_step);
-	if (terrain_detail && edge >= __MAP_HALF__) {
-		// Distant crags finer than the scenery mesh still catch the light, and break
-		// the snow and bare rock on steep faces into ribs and gullies.
-		float crag_steep = smoothstep(0.25, 0.8, length(vec2(rx, rz)));
-		if (crag_steep > 0.0) {
-			float c0 = scenery_crags(p * 3.0);
-			rx += (scenery_crags((p + vec2(6.0, 0.0)) * 3.0) - c0) * 2.0 * crag_steep;
-			rz += (scenery_crags((p + vec2(0.0, 6.0)) * 3.0) - c0) * 2.0 * crag_steep;
-		}
-	}
-	float slope = length(vec2(rx, rz));
-	// Standing water cannot flatten the normals of a steep cliff.
-	puddle *= 1.0 - smoothstep(0.08, 0.25, slope);
-	vec3 geometric = normalize(vec3(-rx, 1.0, -rz));
-	vec3 weights = pow(abs(geometric), vec3(4.0));
-	weights /= weights.x + weights.y + weights.z;
-	// Metre-scale scree and broad bedrock share a palette, rather than fading into grey noise.
-	vec2 warp = vec2(texture(detail_tex, p / 5000.0).r, texture(detail_tex, p / 5000.0 + 0.43).r);
-	float region = smoothstep(0.25, 0.72, texture(detail_tex, p / 2300.0 + warp * 0.35).r);
-	float patch = smoothstep(0.30, 0.68, texture(detail_tex, p / 620.0 + warp * 0.18).r);
-	float seams = texture(detail_tex, vec2(p.x * 0.0005 + p.y * 0.00025, wpos.y * 0.0018) + warp * 0.12).r;
-	// Warp the projection in three dimensions so the same slab does not repeat up every face.
-	vec3 fracture_warp = vec3(
-		texture(detail_tex, wpos.zy / 900.0 + 0.17).r,
-		texture(detail_tex, wpos.xz / 1100.0 + 0.53).r,
-		texture(detail_tex, wpos.xy / 800.0 + 0.81).r) - vec3(0.5);
-	vec3 rock_uv = (wpos + fracture_warp * 22.0) / 48.0;
-	vec3 scree_uv = wpos / 16.0 + 0.37;
-	vec3 moss_uv = wpos / 18.0;
-	vec4 rock_sample = surface_color(0.0, rock_uv, weights);
-	vec3 secondary_uv = rock_uv * 2.31 + vec3(0.37, 0.61, 0.23);
-	float secondary_mix = smoothstep(0.25, 0.72, patch) * 0.55;
-	if (terrain_detail) {
-		rock_sample = mix(rock_sample, surface_color(0.0, secondary_uv, weights), secondary_mix);
-	}
-	// Up close a third, finer pass of the same rock brings back the cracks and grain
-	// a 48 m scan blurs away; it fades out before it could shimmer at distance.
-	float near_rock = terrain_detail ? 1.0 - smoothstep(60.0, 160.0, distance(CAMERA_POSITION_WORLD, wpos)) : 0.0;
-	vec3 fine_uv = rock_uv * 6.5 + vec3(0.13, 0.47, 0.71);
-	if (near_rock > 0.001) {
-		vec4 fine = surface_color(0.0, fine_uv, weights);
-		float coarse_light = max(dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
-		float fine_light = dot(fine.rgb, vec3(0.2126, 0.7152, 0.0722)) / coarse_light;
-		rock_sample.rgb *= mix(1.0, clamp(fine_light, 0.6, 1.5), 0.45 * near_rock);
-		rock_sample.a = mix(rock_sample.a, fine.a, 0.3 * near_rock);
-	}
-	vec4 scree_sample = surface_color(1.0, scree_uv, weights);
-	float debris_luma = dot(scree_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	scree_sample.rgb = mix(vec3(debris_luma), scree_sample.rgb, 0.18) * vec3(0.90, 0.97, 1.03);
-	vec4 moss_sample = surface_color(2.0, moss_uv, weights);
-	float macro = texture(detail_tex, p / 190.0 + 0.19).r;
-	vec4 surface = texture(surface_bake, (p + __MAP_HALF__) / __MAP_SIZE__);
-	vec3 habitat_bake = surface.rgb;
-	float flow = surface.a;
-	vec3 scenery = texture(scenery_bake, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).rgb;
-	if (edge >= __MAP_HALF__) {
-		habitat_bake = scenery;
-		flow = texture(backdrop_tex, (p + __MAP_HALF__ + 1800.0) / (__MAP_SIZE__ + 3600.0)).g;
-	}
-	// Tilted beds break across the face; sheltered seams weather darker than exposed ribs.
-	float bedding = sin(wpos.y * 0.32 + p.x * 0.045 + p.y * 0.025 + (seams - 0.5) * 12.0);
-	float mineral = smoothstep(0.2, 0.85, bedding) * smoothstep(0.28, 0.65, patch);
-	float shelter = smoothstep(0.48, 0.68, habitat_bake.g);
-	float weathered = smoothstep(0.32, 0.72, seams * 0.55 + patch * 0.25 + shelter * 0.20);
-	float scree = clamp((1.0 - smoothstep(0.3, 1.15, slope)) * mix(0.15, 0.95, patch)
-		+ shelter * patch * 0.35, 0.0, 1.0);
-	// Loose debris persists below rock walls, especially in concave sheltered ground.
-	float talus = smoothstep(0.12, 0.45, slope) * (1.0 - smoothstep(0.85, 1.5, slope));
-	talus *= smoothstep(4.0, 22.0, geology) * (1.0 - smoothstep(snow_line * 0.65, snow_line, geology));
-	talus *= smoothstep(0.25, 0.72, shelter * 0.55 + patch * 0.25 + macro * 0.2);
-	float drainage = texture(detail_tex, p / 310.0 + vec2(warp.y, warp.x) * 0.7).r;
-	talus *= smoothstep(0.40, 0.66, drainage + (macro - 0.5) * 0.32);
-	talus *= height_blend(rock_sample.a, scree_sample.a, 0.65);
-	scree = max(scree, talus);
-	float stone = dot(rock_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	vec3 rock = mix(vec3(stone), rock_sample.rgb, 0.45) * vec3(1.04, 1.10, 1.18);
-	rock = mix(rock, scree_sample.rgb * vec3(1.04, 1.06, 1.07), scree * 0.7);
-	// (the same rock near and far: a broad cool-to-warm shift, not beige hills before grey ranges)
-	rock *= mix(vec3(0.56, 0.62, 0.7), vec3(0.84, 0.82, 0.8), region);
-	rock *= mix(1.12, 0.65, weathered);
-	rock = mix(rock, scree_sample.rgb * vec3(1.01, 1.04, 1.07), talus * 0.8);
-	rock = mix(rock, rock * vec3(1.45, 1.40, 1.29), mineral * 0.65);
-	rock *= mix(0.86, 1.14, smoothstep(0.25, 0.75, macro));
-	// Weathering follows the baked downhill catchments rather than arbitrary stripes.
-	float runoff = smoothstep(0.1, 0.65, flow);
-	runoff *= smoothstep(0.55, 1.2, slope) * mix(0.25, 0.85, patch);
-	rock *= mix(vec3(1.0), vec3(0.56, 0.61, 0.63), runoff);
-	rock_damp = smoothstep(0.12, 0.7, flow) * 0.7;
-	rock_damp *= mix(0.42, 1.0, shelter) * smoothstep(0.35, 1.0, slope);
-	rock_damp *= 1.0 - smoothstep(snow_line * 0.75, snow_line * 1.1, geology);
-	rock *= mix(vec3(1.0), vec3(0.27, 0.34, 0.38), rock_damp);
-	float rock_height = mix(rock_sample.a, scree_sample.a, scree * 0.7);
-	float grass_detail = dot(moss_sample.rgb, vec3(0.2126, 0.7152, 0.0722));
-	float alpine_soil = clamp(0.52 + (habitat_bake.g - 0.5) * 1.3 + geometric.z * 0.18 - slope * 0.14, 0.0, 1.0);
-	float alpine_dry = smoothstep(0.25, 0.85, 1.0 - alpine_soil + (patch - 0.5) * 0.12);
-	vec3 moss = mix(vec3(0.05, 0.078, 0.025), vec3(0.115, 0.12, 0.06), alpine_dry) * (0.60 + grass_detail * 1.6);
-	// Broad soil pockets connect the meadow colours; fine noise only supplies texture.
-	float meadow = smoothstep(0.25, 0.72, region * 0.15 + patch * 0.2 + alpine_soil * 0.65);
-	float turf = (1.0 - smoothstep(0.35, 0.9, slope)) * (1.0 - smoothstep(0.65, 1.0, geology / max(snow_line, 1.0)));
-	vec3 dry_turf = vec3(0.135, 0.132, 0.065) * (0.65 + grass_detail * 1.3);
-	vec3 rich_turf = moss * vec3(0.88, 1.0, 0.91);
-	moss = mix(moss, mix(dry_turf, rich_turf, meadow), turf * 0.72);
-	moss *= mix(0.93, 1.07, patch);
-	float meadow_turf = turf * (1.0 - dirt_m);
-	if (meadow_turf > 0.001) {
-		float moisture = meadow_moisture(p, vec4(habitat_bake, flow), geometric, slope, warp, geology);
-		float turn = smoothstep(0.3, 0.7, texture(detail_tex, p / 23.0 + 0.11).r);
-		moss = mix(moss, meadow_color(p, moisture, turn), meadow_turf * 0.9);
-	}
-	// Mud lies where the biome map slows the men down (TerrainMap's MUD): rutted, puddled soil.
-	float mud_cover = smoothstep(0.35, 1.0, dirt_m) * turf;
-	// (close by it reads as a bog; from high above, as a darker patch of grass)
-	mud_cover *= 1.0 - 0.55 * smoothstep(120.0, 600.0, distance(CAMERA_POSITION_WORLD, wpos));
-	if (mud_cover > 0.001) {
-		vec2 rut_uv = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0;
-		vec4 rutted = texture(material_colors, vec3(rut_uv, 8.0));
-		// The scan's light and shade over dark wet soil: its dried pale tracks would read as brick.
-		float rut_light = dot(scan_linear(rutted.rgb), vec3(0.2126, 0.7152, 0.0722)) / 0.1329;
-		vec3 mud_scan = vec3(0.072, 0.06, 0.042) * pow(clamp(rut_light, 0.3, 1.6), 0.6);
-		moss = mix(moss, mud_scan, height_blend(0.5, 1.0 - rutted.a, mud_cover * 0.7));
-	}
-	vec3 rock_n; vec3 scree_n; vec3 moss_n;
-	vec2 rock_data = surface_data(0.0, rock_uv, weights, geometric, rock_n);
-	if (terrain_detail) {
-		vec3 secondary_n;
-		vec2 secondary_data = surface_data(0.0, secondary_uv, weights, geometric, secondary_n);
-		rock_data = mix(rock_data, secondary_data, secondary_mix);
-		rock_n = normalize(mix(rock_n, secondary_n, secondary_mix));
-	}
-	if (near_rock > 0.001) {
-		vec3 fine_n;
-		surface_data(0.0, fine_uv, weights, geometric, fine_n);
-		rock_n = normalize(mix(rock_n, fine_n, 0.4 * near_rock));
-	}
-	vec2 scree_data = surface_data(1.0, scree_uv, weights, geometric, scree_n);
-	vec2 moss_data = surface_data(2.0, moss_uv, weights, geometric, moss_n);
-	rock_data = mix(rock_data, scree_data, scree * 0.7);
-	rock_n = normalize(mix(rock_n, scree_n, scree * 0.7));
-	// Steep faces carry rain-cut gullies: an offline erosion bake whose channels run
-	// down the texture's v axis, which the side projections map to world up, so on
-	// any face they run downhill and branch as they gather, near and far.
-	float gully_face = terrain_detail ? smoothstep(0.55, 1.15, slope) : 0.0;
-	if (gully_face > 0.001) {
-		// (channels some 15-30 m apart on the far ranges, a few metres on a near crag)
-		float gully_scale = edge >= __MAP_HALF__ ? 450.0 : 90.0;
-		vec2 side = vec2(weights.x, weights.z) / max(weights.x + weights.z, 0.0001);
-		vec3 gully_p = wpos / gully_scale + vec3(0.31, 0.0, 0.17);
-		vec4 across_x = texture(material_surfaces, vec3(gully_p.zy, 9.0));
-		vec4 across_z = texture(material_surfaces, vec3(gully_p.xy, 9.0));
-		// (the side projections as surface_data builds them, with the channel walls steepened)
-		vec2 nx = (across_x.rg * 2.0 - 1.0) * 2.0;
-		vec2 nz = (across_z.rg * 2.0 - 1.0) * 2.0;
-		vec3 gully_n = normalize(vec3(geometric.x, geometric.y + nx.y, geometric.z + nx.x) * side.x
-			+ vec3(geometric.x + nz.x, geometric.y + nz.y, geometric.z) * side.y);
-		rock_n = normalize(mix(rock_n, gully_n, 0.85 * gully_face));
-		// (the bake's shade runs 0.55 in the channels to 1.0 on the ribs between)
-		float rib = clamp((across_x.b * side.x + across_z.b * side.y - 0.55) / 0.45, 0.0, 1.0);
-		rock *= mix(1.0, 0.45 + 0.85 * rib, 0.8 * gully_face);
-	}
-	float elevation = smoothstep(0.0, snow_line, geology);
-	vec3 baked = habitat_bake;
-	terrain_sun = min(baked.b, scenery.b);
-	float cavity = (baked.g - 0.5) * 2.0;
-	float sky = baked.r;
-	float cover = smoothstep(0.18, 1.05, slope + elevation * 0.32 + (0.5 - alpine_soil) * 0.32
-		+ (patch - 0.5) * 0.24 + (rock_height - 0.5) * 0.35);
-	cover = max(cover, talus * 0.95);
-	float exposed = height_blend(moss_sample.a, rock_height, cover);
-	// Turf thins into rock over a few metres rather than stopping at a line.
-	exposed = mix(exposed, smoothstep(0.15, 0.85, cover), 0.35);
-	// Shoulders and aprons below the crags: grazed grass broken by stones (the drone
-	// survey), so pasture turns to rock through stony ground rather than at a line.
-	// The slope over twenty metres: ledges and benches on a crag read as part of it.
-	// (the distant ranges' faces are read over forty, their mesh being coarser)
-	float wide_step = edge >= __MAP_HALF__ ? 40.0 : 10.0;
-	float wide = length(vec2(dfm(p + vec2(wide_step, 0.0)) - dfm(p - vec2(wide_step, 0.0)), dfm(p + vec2(0.0, wide_step)) - dfm(p - vec2(0.0, wide_step)))) / (2.0 * wide_step);
-	// Ledges among the crags hold only thin turf between stones, not lush lawn.
-	float ledge = smoothstep(0.35, 0.75, wide) * smoothstep(8.0, 20.0, geology);
-	float stony = max(smoothstep(0.04, 0.35, cover), ledge) * (1.0 - exposed);
-	if (terrain_detail && stony > 0.001) {
-		vec4 shoulder = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 45.0 + 0.53, 7.0));
-		vec3 stones = scan_linear(shoulder.rgb) * vec3(0.92, 1.08, 1.5);
-		moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
-	}
-	// Needle litter and sheltered undergrowth connect the same stands as the tree cards.
-	if (terrain_detail) {
-		float woodland;
-		if (max(abs(p.x), abs(p.y)) >= __MAP_HALF__) {
-			woodland = texture(forest_cover, (p + __MAP_HALF__ + 1400.0) / (__MAP_SIZE__ + 2800.0)).r;
-			woodland *= forest_habitat(p, geology, slope);
-		} else {
-			vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
-			woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
-			woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
-			woodland *= 0.82 + (d2 - 0.5) * 0.32;
-		}
-		if (woodland > 0.001) {
-			vec3 litter_uv = wpos / 3.0;
-			vec4 litter = surface_color(4.0, litter_uv, weights);
-			vec3 litter_n;
-			vec2 litter_data = surface_data(4.0, litter_uv, weights, geometric, litter_n);
-			float litter_blend = height_blend(moss_sample.a, litter.a, woodland * 0.9);
-			float litter_luma = dot(litter.rgb, vec3(0.2126, 0.7152, 0.0722));
-			vec3 floor_color = mix(vec3(litter_luma), litter.rgb, 0.6) * vec3(0.36, 0.36, 0.28);
-			floor_color = mix(floor_color, moss * 0.7, smoothstep(0.48, 0.72, d2) * 0.45);
-			moss = mix(moss, floor_color, litter_blend);
-			moss_data = mix(moss_data, litter_data, litter_blend);
-			moss_n = normalize(mix(moss_n, litter_n, litter_blend));
-		}
-		exposed *= 1.0 - woodland * 0.85;
-	} else if (max(abs(p.x), abs(p.y)) < __MAP_HALF__) {
-		// Keep shaded woodland soil when the expensive terrain layers are disabled.
-		vec2 half_texel = 0.5 / vec2(textureSize(biome_tex, 0));
-		float woodland = woodland_ready ? texture(biome_tex, clamp((p + __MAP_HALF__) / __MAP_SIZE__, half_texel, 1.0 - half_texel)).g : 0.0;
-		woodland *= 1.0 - smoothstep(0.35, 0.8, slope);
-		moss = mix(moss, mix(vec3(0.055, 0.043, 0.025), moss * 0.55, d2), woodland * 0.85);
-		exposed *= 1.0 - woodland * 0.85;
-	}
-	// Gullies drop their load where they reach gentler ground: pale fans of washed
-	// soil and gravel below the crags, as on any eroded hillside.
-	float fan = smoothstep(0.08, 0.42, flow) * smoothstep(7.0, 16.0, geology)
-		* smoothstep(0.12, 0.3, slope) * (1.0 - smoothstep(0.65, 0.95, slope));
-	// Below a crag, where the ground eases off under steeper rock and turns concave,
-	// fallen stone piles into pale talus aprons.
-	float foot = smoothstep(0.04, 0.25, wide - slope) * smoothstep(0.3, 0.7, wide) * smoothstep(0.0, 0.3, cavity) * smoothstep(5.0, 12.0, geology);
-	fan = max(fan, foot) * (1.0 - exposed);
-	if (terrain_detail && fan > 0.001) {
-		vec3 silt = scan_linear(texture(material_colors, vec3(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / 20.0 + 0.4, 8.0)).rgb);
-		vec3 wash = mix(scree_sample.rgb * vec3(0.95, 0.97, 1.0), silt * vec3(0.82, 0.86, 0.9), 0.3);
-		moss = mix(moss, wash, height_blend(moss_sample.a, scree_sample.a, fan * 0.8));
-	}
-	vec3 alpine = mix(moss, rock, exposed);
-	float clean = (1.0 - wm.g) * (1.0 - wm.a) * (1.0 - clamp(bowl, 0.0, 1.0));
-	col = mix(col, alpine, clean);
-	// Broad deposits feather into sand before the wash line, rather than tracing a rocky stripe.
-	float shore_stone = smoothstep(0.05, 0.6, wm.g) * (1.0 - smoothstep(0.65, 1.0, wm.g));
-	shore_stone *= wm.b * (1.0 - wm.a) * (1.0 - step(9999.0, snow_line));
-	shore_stone *= mix(0.18, 0.7, smoothstep(0.25, 0.75, patch * 0.6 + d1 * 0.4));
-	vec3 shore_normal = geometric;
-	float shore_roughness = 0.9;
-	if (shore_stone > 0.001) {
-		col = mix(col, shore_gravel_color(p) * (1.0 - wet_sand * 0.25), shore_stone);
-		vec4 grain = texture(material_surfaces, vec3(p * 0.65, 5.0));
-		vec3 grain_n = grain.rgb * 2.0 - 1.0;
-		shore_normal = normalize(geometric + vec3(grain_n.x, 0.0, grain_n.y) * 0.18);
-		shore_roughness = clamp(grain.a, 0.65, 1.0);
-	}
-	// Connected snowfields collect in sheltered bowls, leaving dark ribs and cliff faces.
-	float local_snow_line = max(abs(p.x), abs(p.y)) >= __MAP_HALF__ ? max(150.0, snow_line * 1.5) : snow_line;
-	float snow_field = (geology - local_snow_line) / 35.0 + cavity * 0.8 - geometric.x * 0.25 + (d1 - 0.5) * 0.3;
-	snow_field -= min(3.0, max(0.0, slope - 0.75)) * 0.18;
-	// Snow catches behind ribs and in surface depressions; exposed faces retain bare rock.
-	float lee = clamp(dot(geometric.xz, normalize(vec2(0.8, 0.6))) + cavity, -1.0, 1.0);
-	snow_field += smoothstep(0.08, 0.6, flow) * 0.65 + (macro - 0.5) * 0.45 + lee * 0.18 + (0.5 - rock_height) * 0.22;
-	float snow = height_blend(rock_height, 0.6, smoothstep(-0.16, 0.20, snow_field));
-	snow *= 1.0 - smoothstep(0.85, 2.1, slope);
-	float scoured = smoothstep(0.46, 0.72, rock_sample.a * 0.38 + macro * 0.38 + patch * 0.24);
-	snow *= 1.0 - scoured * smoothstep(0.22, 0.95, slope) * mix(0.88, 0.25, flow);
-	snow = height_blend(rock_sample.a, scree_sample.a, snow);
-	snow *= clean;
-	// Wind ripples are resolved only while they cover several pixels.
-	float snow_phase = dot(p, vec2(0.8, 0.6)) * 1.3 + (macro - 0.5) * 7.0 + patch * 9.0;
-	float snow_resolved = 1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase));
-	float snow_ripple = sin(snow_phase) * snow_resolved * smoothstep(0.18, 0.65, macro) * 0.65;
-	snow_ripple += sin(snow_phase * 0.47 + macro * 6.0) * (1.0 - smoothstep(0.5, 2.5, fwidth(snow_phase * 0.47))) * 0.35;
-	vec3 snow_color = mix(vec3(0.65, 0.75, 0.84), vec3(0.88, 0.90, 0.92), smoothstep(-0.3, 0.6, lee + macro));
-	vec3 snow_n = geometric;
-	vec2 snow_data = vec2(1.0, mix(0.68, 0.94, macro));
-	if (terrain_detail && snow > 0.001) {
-		// Metre-scale powder and dirty melt edges stay separate from broad wind drifts.
-		vec3 snow_uv = wpos / 2.0;
-		vec4 powder = surface_color(3.0, snow_uv, weights);
-		snow_data = surface_data(3.0, snow_uv, weights, geometric, snow_n);
-		snow_color = min(powder.rgb * 1.8, vec3(0.9)) * mix(vec3(0.82, 0.90, 1.0), vec3(1.0), smoothstep(-0.3, 0.6, lee + macro));
-		float melt = (1.0 - smoothstep(0.0, 0.7, snow_field)) * smoothstep(0.2, 0.8, rock_height);
-		snow_color *= mix(vec3(1.0), vec3(0.64, 0.62, 0.59), melt * 0.55);
-	}
-	col = mix(col, snow_color * (0.94 + d3 * 0.06 + snow_ripple * 0.018), snow);
-	vec2 material_data = mix(moss_data, rock_data, exposed);
-	// Combine photographic crevices with broad shelter; do not bake a second direct-light shadow.
-	float crevice = clamp(rock_data.x * mix(1.0, 0.72, shelter), 0.25, 1.0);
-	float material_ao = mix(moss_data.x, crevice, exposed);
-	AO = sky * mix(1.0, max(0.25, mix(material_ao, snow_data.x, snow)), clean);
-	AO_LIGHT_AFFECT = 0.25;
-	col *= mix(vec3(0.72, 0.80, 0.90), vec3(1.0), sky);
-
-	// Thin low-altitude air separates ranges without whitening their sunlit faces.
-	float optical_depth = max(0.0, distance(CAMERA_POSITION_WORLD, wpos) - 500.0) * terrain_air;
-	float aerial = min(0.48, 1.0 - exp(-optical_depth * exp(-max(wpos.y, 0.0) / 520.0)));
-	aerial *= smoothstep(__MAP_HALF__, __MAP_HALF__ + 200.0, edge);
-	ALBEDO = col * (1.0 - aerial);
-	EMISSION = air_color * aerial * 0.65;
-	// Surface blends above are linear; Compatibility expects sRGB material output.
-	if (OUTPUT_IS_SRGB) {
-		ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO));
-	}
-	ROUGHNESS = mix(mix(0.96, 0.82, dirt_m), clamp(material_data.y, 0.55, 1.0), clean);
-	ROUGHNESS = mix(ROUGHNESS, clamp(snow_data.y + snow_ripple * 0.06, 0.6, 1.0), snow);
-	rock_damp *= exposed * clean * (1.0 - snow);
-	ROUGHNESS = mix(ROUGHNESS, 0.28, rock_damp);
-	ROUGHNESS = mix(ROUGHNESS, 0.55, wet * 0.5);
-	ROUGHNESS = mix(ROUGHNESS, mix(shore_roughness, 0.45, wet_sand), shore_stone);
-	ROUGHNESS = mix(ROUGHNESS, 0.45, max(wm.a * 0.8, wet_sand * 0.6));
-	ROUGHNESS = mix(ROUGHNESS, 0.16, puddle);
-	SPECULAR = mix(0.25, 0.38, wet);
-	float e = 0.12;
-	float hc = hgt(p);
-	float hx = hgt(p + vec2(e, 0.0));
-	float hz = hgt(p + vec2(0.0, e));
-	float bm = bump * mix(0.6, 1.4, dirt_m) * (1.0 + bowl * 1.5);
-	vec3 n = normalize(vec3((hc - hx) * bm / e * 0.1, 1.0, (hc - hz) * bm / e * 0.1));
-	// Small craters need the height field's quarter-metre spacing. Sampling
-	// two metres either side can skip their walls and shade a dug bowl flat.
-	float de = mix(max(2.0, normal_step), 0.25, smoothstep(0.002, 0.03, abs(hd)));
-	float gx = (dfm(p + vec2(de, 0.0)) - dfm(p - vec2(de, 0.0))) / (2.0 * de);
-	float gz = (dfm(p + vec2(0.0, de)) - dfm(p - vec2(0.0, de))) / (2.0 * de);
-	n = normalize(n + vec3(-gx, 0.0, -gz));
-	vec3 mapped = normalize(mix(moss_n, rock_n, exposed));
-	n = normalize(mix(n, mapped, 0.85 * clean * (1.0 - snow)));
-	n = surface_relief(n, mineral * 0.28, exposed * clean * (1.0 - snow) * smoothstep(0.3, 1.0, slope));
-	n = normalize(mix(n, normalize(mix(geometric, snow_n, 0.6)), snow * 0.9));
-	n = surface_relief(n, snow_ripple * 0.065 + scree_sample.a * 0.025, snow);
-	n = normalize(mix(n, shore_normal, shore_stone));
-	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.9));
-	// The rain rings the standing water and, faintly, wet bare soil. Further
-	// off the rings are too fine to draw, but they still roughen the water.
-	float ring_on = max(puddle, wet * dirt_m * 0.3 * (1.0 - smoothstep(0.08, 0.25, slope)));
-	if (rain_fx.x > 0.0 && ring_on > 0.001) {
-		float footprint = length(fwidth(p));
-		vec2 ring = rain_rings(p, footprint, ring_on);
-		n = normalize(n - vec3(ring.x, 0.0, ring.y));
-		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.24), rain_far(footprint) * puddle);
-	}
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	// CLOUD_FRAGMENT cloud_sun(wpos)
-}
-
-void light() {
-	// the clouds and the mountains stand in front of the sun, not the rim light
-	float cloud = 1.0;
-	if (LIGHT_IS_DIRECTIONAL && cloud_is_sun(LIGHT, VIEW_MATRIX)) {
-		cloud = cloud_sun(wpos);
-#ifdef PROBE_LIGHT
-		cloud *= probe_sun();  // indoors, under a lifted roof (LightProbes)
-#endif
-	}
-#ifdef PROBE_LIGHT
-	else if (LIGHT_IS_DIRECTIONAL) {
-		cloud = probe_fill;  // the sky's fill light, shut out as the sky is (LightProbes)
-	}
-#endif
-	// (and the ground itself: its bake of where the hills shadow it, for the
-	// sun where it was baked; sun_direction is the sun the meadows grew under)
-	if (LIGHT_IS_DIRECTIONAL && cloud_is_sun(LIGHT, VIEW_MATRIX)) {
-		cloud *= terrain_sun;
-	}
-	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
-	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR / PI * cloud;
-	// shortcut: Compatibility produces bright facets with this seepage lobe; retain colour and roughness until its lighting path is fixed.
-	if (wet > 0.0 || (!OUTPUT_IS_SRGB && rock_damp > 0.0)) {
-		vec3 hv = normalize(LIGHT + VIEW);
-		float sp = pow(clamp(dot(NORMAL, hv), 0.0, 1.0), mix(16.0, 60.0, puddle));
-		SPECULAR_LIGHT += sp * ATTENUATION * LIGHT_COLOR * (wet * (0.03 + puddle * 0.2) + (OUTPUT_IS_SRGB ? 0.0 : rock_damp * 0.045)) * cloud;
-	}
-}
-"""
-
-const ROAD_SHADER := """
+static var ROAD_SHADER: String = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, specular_schlick_ggx;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 uniform float wet = 0.0;
+global uniform float snow_cover;  // (see the ground shader)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 town = vec4(0.0);  // min x, min z, max x, max z: streets here are asphalt
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
@@ -3065,201 +3312,7 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 instance uniform float country = 0.0;
 uniform sampler2D paving_noise : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D street_noise : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D gravel_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D gravel_surface : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D roadbed_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D roadbed_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving_surface : filter_linear_mipmap_anisotropic, repeat_enable;
-// CLOUD_SHADOW
-// STREET_SURFACE
-// RAIN_DROPS
-varying vec3 wpos;
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float h = terrain_geology(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__);
-	vec2 town_inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float unpaved = 1.0 - smoothstep(-0.5, 0.5, min(town_inside.x, town_inside.y)) * country;
-	float camber = 0.045 * (1.0 - smoothstep(0.0, 0.5, abs(UV.x - 0.5))) * unpaved;
-	VERTEX.y += h + camber; wpos.y += h + camber;
-}
-void fragment() {
-	if (texture(trench_mask, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__).r > 0.5) {
-		discard;
-	}
-	// a shell hole punches through the road surface
-	if (terrain_height(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__) - terrain_geology(deform_tex, (wpos.xz + __MAP_HALF__) / __MAP_SIZE__) < -0.07) {
-		discard;
-	}
-	float x = UV.x;
-	vec2 town_inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float town_distance = min(town_inside.x, town_inside.y);
-	// Town kerbs keep their original width; loose shoulders belong outside them.
-	if (UV2.x < 0.0) { discard; }
-	if (country > 0.5 && town_distance > 0.0 && (x < 0.0 || x > 1.0)) { discard; }
-	float n = texture(detail_tex, wpos.xz / 3.0).r;
-	float n2 = texture(detail_tex, wpos.xz / 11.0 + 0.5).r;
-	float n3 = texture(detail_tex, wpos.xz / 0.6 + 0.2).r;
-	float across = abs(x - 0.5) * mix(4.8, 5.8, country);
-	float half_width = mix(2.4, 2.9, country);
-	// Two metre scans retain stone-sized detail; the broad variation never replaces it.
-	vec2 road_uv = wpos.xz / 2.0;
-	vec2 gravel_uv = wpos.xz / 2.0;
-	vec3 road = texture(roadbed_color, road_uv).rgb;
-	vec3 gravel = texture(gravel_color, gravel_uv).rgb;
-	if (OUTPUT_IS_SRGB) {
-		road = mix(road / 12.92, pow((road + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), road));
-		gravel = mix(gravel / 12.92, pow((gravel + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), gravel));
-	}
-	// Local limestone fines mute the red soil, but leave the photographed aggregate intact.
-	float road_light = dot(road, vec3(0.2126, 0.7152, 0.0722));
-	road = mix(road, vec3(road_light), 0.72) * vec3(1.05, 1.02, 0.94);
-	road *= mix(vec3(0.72, 0.61, 0.45), vec3(1.0), country);
-	gravel *= vec3(0.30, 0.29, 0.27);
-	float wander = (texture(detail_tex, vec2(UV.y / 19.0, 0.37)).r - 0.5) * 0.22;
-	float inner_wheels = abs(abs((x - 0.5) * half_width * 2.0 - wander) - mix(0.85, 0.72, country));
-	float outer_wheels = abs(abs((x - 0.5) * half_width * 2.0 + wander * 0.7) - 2.05);
-	float wheel_distance = mix(inner_wheels, min(inner_wheels, outer_wheels), country);
-	float ruts = 1.0 - smoothstep(0.14, 0.33, wheel_distance);
-	float shoulder = smoothstep(half_width - 0.25, half_width + 0.3, across + (n2 - 0.5) * 0.35);
-	float grit = smoothstep(0.30, 0.70, n * 0.35 + n3 * 0.65 + shoulder * 0.18 - ruts * 0.22);
-	grit *= mix(0.18, 1.0, country);
-	vec3 col = mix(road, gravel, grit * 0.72);
-	col *= mix(0.86, 1.13, n2);
-	// Tyres compact the fines; the unworn centre and edges keep loose aggregate.
-	col *= 1.0 - ruts * 0.16;
-	float outer = half_width + 0.45 + n2 * 0.8;
-	float edge_noise = (n - 0.5) * 0.38 + (n3 - 0.5) * 0.18;
-	float edge = 1.0 - smoothstep(outer - 0.16, outer + 0.12, across + edge_noise);
-	float soil = smoothstep(half_width - 0.25, outer - 0.18, across + edge_noise);
-	col = mix(col, road * vec3(0.55, 0.48, 0.37), soil * 0.95);
-	// Single-lane supply tracks keep a wider, broken strip of vegetation between the wheels.
-	float mid = (1.0 - smoothstep(mix(0.20, 0.06, country), mix(0.55, 0.28, country), across + (n3 - 0.5) * 0.12)) * smoothstep(mix(0.32, 0.51, country), mix(0.58, 0.69, country), n2);
-	vec3 centre_grass = mix(vec3(0.075, 0.095, 0.025) * (0.65 + n3 * 0.7), road * vec3(0.45, 0.53, 0.24), country);
-	col = mix(col, centre_grass, mid * 0.7);
-	float pud = wet * smoothstep(0.56, 0.75, n2 * 0.65 + ruts * 0.35);
-	col *= 1.0 - wet * 0.28;
-	col = mix(col, col * 0.55, pud);
-	ALBEDO = col;
-	vec4 road_data = texture(roadbed_surface, road_uv);
-	vec4 gravel_data = texture(gravel_surface, gravel_uv);
-	vec3 road_n = road_data.rgb * 2.0 - 1.0;
-	vec3 gravel_n = gravel_data.rgb * 2.0 - 1.0;
-	vec3 surface_n = normalize(mix(road_n, gravel_n, grit * 0.72));
-	surface_n.xy *= mix(0.85, 0.4, ruts) * (1.0 - pud * 0.9);
-	mat3 ground_basis = ground_surface_basis(wpos);
-	NORMAL = normalize((VIEW_MATRIX * vec4(ground_basis * surface_n, 0.0)).xyz);
-	ROUGHNESS = mix(clamp(mix(road_data.a, gravel_data.a, grit), 0.72, 1.0), 0.12, pud);
-	SPECULAR = mix(0.18, 0.45, pud);
-	ALPHA = edge;
-	// in town: patched asphalt between the curbs, a dashed centre line
-	vec2 inside = min(wpos.xz - town.xy, town.zw - wpos.xz);
-	float distance = min(inside.x, inside.y);
-	float broken_edge = (texture(street_noise, wpos.xz * 0.65).r - 0.5) * 0.6;
-	float paved = smoothstep(-0.3, 0.35, distance + broken_edge) * country * step(1.0, town.z - town.x) * step(0.0, x) * step(x, 1.0);
-	float pud2 = 0.0;
-	if (paved > 0.001) {
-		float tar = 0.0;
-		vec3 asph = street_surface(paving_noise, street_noise, wpos.xz, tar);
-		if (OUTPUT_IS_SRGB) { asph = mix(asph / 12.92, pow((asph + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), asph)); }
-		// Across a town street, kerb to kerb (5.8 m), traffic keeps to two lanes:
-		// tyres polish the wheel paths, engines drip oil down the middle of
-		// each lane, and grit and damp gather in the gutters along the kerbs.
-		float xm = x * 5.8;
-		float along = UV.y;
-		float aa = max(fwidth(xm), 0.002);
-		float ga = max(fwidth(along), 0.002);
-		float lane = fract(x * 2.0) - 0.5;
-		float drip = texture(street_noise, vec2(along * 0.09, x * 2.0) + 0.43).r;
-		float oil = (1.0 - smoothstep(0.03, 0.11, abs(lane))) * smoothstep(0.3, 0.7, drip);
-		float wheel = 1.0 - smoothstep(0.03, 0.12, abs(abs(lane) - 0.27));
-		float kerb = min(xm, 5.8 - xm);
-		float gutter = 1.0 - smoothstep(0.12, 0.5, kerb);
-		asph *= 1.0 - oil * 0.24;
-		asph = mix(asph, asph * 1.14 + 0.004, wheel * 0.45);
-		asph = mix(asph, vec3(0.115, 0.105, 0.09) * (0.75 + 0.5 * n), gutter * 0.5);
-		// Tyres carry loose fines a few metres onto the paving at the town entrance.
-		float entry_dust = (1.0 - smoothstep(0.0, 3.5, distance + (n2 - 0.5))) * (0.25 + wheel * 0.55) * (0.6 + n3 * 0.4);
-		asph = mix(asph, col, entry_dust * 0.65);
-		asph *= 1.0 - (1.0 - smoothstep(0.02, 0.09, kerb)) * 0.35;
-		// a drain grate in the gutter every 32 m, the sides taking turns
-		float stretch = floor(along / 32.0);
-		float from_grate = abs(along - stretch * 32.0 - 16.0);
-		float side = mod(stretch, 2.0) < 0.5 ? xm : 5.8 - xm;
-		float grate = (1.0 - smoothstep(0.3 - ga, 0.3 + ga, from_grate)) * smoothstep(0.06 - aa, 0.06 + aa, side) * (1.0 - smoothstep(0.52 - aa, 0.52 + aa, side));
-		float grate_inner = (1.0 - smoothstep(0.25 - ga, 0.25 + ga, from_grate)) * smoothstep(0.1 - aa, 0.1 + aa, side) * (1.0 - smoothstep(0.48 - aa, 0.48 + aa, side));
-		float slot = smoothstep(0.32, 0.45, abs(fract(side / 0.055) - 0.5)) * clamp(0.055 / (aa * 4.0), 0.0, 1.0) * grate_inner;
-		vec3 iron = vec3(0.045, 0.042, 0.04) * (0.8 + 0.4 * n3);
-		vec3 grate_col = mix(mix(iron * 1.3 + vec3(0.012, 0.006, 0.0), iron, grate_inner), vec3(0.006), slot);
-		// a manhole cover down the middle of a lane every 46 m
-		float run = floor((along + 9.0) / 46.0);
-		vec2 to_cover = vec2(xm - (mod(run, 2.0) < 0.5 ? 1.45 : 4.35), along - run * 46.0 - 14.0);
-		float r = length(to_cover);
-		float ra = max(fwidth(r), 0.002);
-		float cover = 1.0 - smoothstep(0.34 - ra, 0.34 + ra, r);
-		float ring = cover * smoothstep(0.30 - ra, 0.30 + ra, r);
-		vec2 g = abs(fract(to_cover / 0.07) - 0.5);
-		float studs = smoothstep(0.30, 0.42, max(g.x, g.y)) * clamp(0.07 / (ra * 4.0), 0.0, 1.0);
-		vec3 cover_col = mix(iron * (1.2 - studs * 0.5), iron * 1.6, ring);
-		// the asphalt laid round a cover settles and darkens in a ring of its own
-		asph *= 1.0 - 0.12 * (1.0 - smoothstep(0.34, 0.75, r)) * (1.0 - cover);
-		asph = mix(asph, grate_col, grate);
-		asph = mix(asph, cover_col, cover);
-		float metal_part = max(grate, cover);
-		// the centre line, a broken dash, worn thin where wheels cross it
-		float dash_x = 1.0 - smoothstep(0.065 - aa, 0.065 + aa, abs(xm - 2.9));
-		float dash_y = fract(along / 7.0);
-		float dash = dash_x * smoothstep(0.0, ga / 7.0 + 0.002, dash_y) * (1.0 - smoothstep(0.5 - ga / 7.0 - 0.002, 0.5, dash_y));
-		float paint_wear = smoothstep(0.55, 0.85, texture(street_noise, wpos.xz * 0.9 + 0.6).r * 0.7 + n3 * 0.45);
-		dash *= (1.0 - paint_wear * 0.85) * smoothstep(0.6, 0.95, paved) * (1.0 - metal_part);
-		asph = mix(asph, vec3(0.74, 0.73, 0.68) * (0.8 + 0.25 * n3), dash);
-		// rain lies in the wheel ruts and the gutters first
-		pud2 = wet * smoothstep(0.55, 0.75, street_puddle(street_noise, wpos.xz) + wheel * 0.12 + gutter * 0.3) * (1.0 - metal_part);
-		asph *= 1.0 - wet * 0.3;
-		ALBEDO = mix(col, mix(asph, asph * 0.4, pud2), paved);
-		vec4 surface = texture(paving_surface, wpos.xz / 2.2);
-		vec3 normal = surface.rgb * 2.0 - 1.0;
-		normal.xy *= 0.18 * (1.0 - metal_part) * (1.0 - dash * 0.5);
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(ground_basis * normal, 0.0)).xyz, paved));
-		float asphalt_rough = clamp(surface.a, 0.65, 1.0) - wheel * 0.1 - tar * 0.3 + gutter * 0.05;
-		asphalt_rough = mix(asphalt_rough, 0.58, dash);
-		asphalt_rough = mix(asphalt_rough, mix(0.5, 0.8, slot), metal_part);
-		ROUGHNESS = mix(ROUGHNESS, mix(asphalt_rough - wet * 0.3, 0.06, pud2), paved);
-		SPECULAR = mix(SPECULAR, mix(0.3, 0.55, pud2), paved);
-		METALLIC = metal_part * 0.45 * paved;
-		ALPHA = mix(edge, 1.0, paved);
-	}
-	// the rain rings the puddles, and faintly the wet film on the road
-	float ring_on = mix(max(pud, wet * 0.2), max(pud2, wet * 0.25), paved);
-	if (rain_fx.x > 0.0 && ring_on > 0.001) {
-		float footprint = length(fwidth(wpos.xz));
-		vec2 ring = rain_rings(wpos.xz, footprint, ring_on);
-		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(ring.x, 0.0, ring.y, 0.0)).xyz);
-		ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.22), rain_far(footprint) * mix(pud, pud2, paved));
-	}
-	if (OUTPUT_IS_SRGB) { ALBEDO = mix(ALBEDO * 12.92, 1.055 * pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), ALBEDO)); }
-	// CLOUD_FRAGMENT cloud_sun(wpos)
-}
-"""
+""" + SnowMelt.GLSL + UnitShade.GLSL + preload("res://scripts/shaders/atmosphere/road.gdshaderinc").code
 
-const POST_SHADER := """
-shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float vignette = 0.32;
-uniform float grain = 0.022;
-uniform float fringe = 0.0012;
-uniform vec3 tint = vec3(1.0);
-void fragment() {
-	vec2 uv = SCREEN_UV;
-	vec2 c = uv - 0.5;
-	float r = length(c);
-	vec3 col;
-	col.r = texture(screen_tex, uv + c * fringe * r * 2.0).r;
-	col.g = texture(screen_tex, uv).g;
-	col.b = texture(screen_tex, uv - c * fringe * r * 2.0).b;
-	col *= tint;
-	col *= 1.0 - vignette * smoothstep(0.35, 0.95, r);
-	float n = fract(sin(dot(uv * vec2(1931.0, 1087.0) + fract(TIME * 7.13) * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
-	col += (n - 0.5) * grain;
-	COLOR = vec4(col, 1.0);
-}
-"""
+static var POST_SHADER: String = preload("res://scripts/shaders/atmosphere/post.gdshaderinc").code

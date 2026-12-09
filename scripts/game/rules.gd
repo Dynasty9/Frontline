@@ -75,7 +75,8 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			# a reconnaissance pass: in along the line and out the other side,
 			# its camera (or the spotter's binoculars) sweeping a strip either side
 			var leg := float(sd.get("leg", 420.0))
-			var st0 := pos - dir * leg + Vector3(0, float(sd.get("alt", 60.0)), 0)
+			var st0 := pos - dir * leg
+			st0.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st0)) + float(sd.get("alt", 60.0))
 			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
 				"sight": float(sd.sight), "stay": leg})
 			_sup_msg(team, foe, "%s inbound on %s. Watch the map." % [air_name, gr], "Enemy recon plane overhead. They've seen us." if warn else "", pos)
@@ -86,14 +87,20 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 				"thrower": 0, "mk": mk, "guns": "none", "sight": float(sd.sight), "stay": float(sd.stay)})
 			_sup_msg(team, foe, "%s on station over %s. Eyes on for %d seconds." % [air_name, gr, int(sd.stay)], "Enemy drone overhead!" if warn else "", pos)
 			return
+		"drop":
+			# a transport and its stick of paratroopers (Paradrop)
+			Paradrop.launch(world, kind, team, pos, dir, by)
+			_sup_msg(team, foe, "%s inbound, drop on %s. %s standing in the door." % [air_name, gr, String(Defs.SQUADS[String(sd.drop)].name)], "Enemy transport inbound!" if warn else "", pos)
+			return
 		"jet":
-			var start := pos - dir * 330.0 + Vector3(0, 34.0, 0)
+			var start := pos - dir * 330.0
+			start.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(start)) + Projectile.JET_ALT
 			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound on %s." % [air_name, gr], "Enemy jet inbound!" if warn else "", pos)
 			return
 		"a10":
 			var st := pos + dir * Projectile.A10_START
-			st.y = Projectile.a10_alt(Projectile.A10_START)
+			st.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st)) + Projectile.A10_ALT
 			world.spawn("projectile", {"ptype": "a10", "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound, gun run on %s. Danger close!" % [air_name, gr], "Enemy jet, low! Get down!", pos)
 			return
@@ -102,6 +109,13 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 				"thrower": 0, "by": by, "mk": mk, "guns": String(sd.get("guns", "ac130"))})
 			_sup_msg(team, foe, "%s on station over %s. Thirty seconds of fire." % [air_name, gr], "Enemy aircraft overhead!", pos)
 			return
+	if sd.get("illum", false):
+		# star shells from the battery behind the lines, a few seconds apart
+		var back4 := (Vector3(0, 0, -1) if team == 1 else Vector3(0, 0, 1)) if team >= 0 else -dir
+		for i in int(sd.get("rounds", 2)):
+			_support_q.append([world.time + 2.0 + i * 5.0, "mortar_illum", team, pos, float(sd.r) * 0.6, back4 * 160.0, by])
+		_sup_msg(team, foe, "Illumination going up over %s." % gr, "", pos)
+		return
 	match kind:
 		"artillery":
 			var back := Vector3(0, 0, 1) if team == 0 else (Vector3(0, 0, -1) if team == 1 else -dir)
@@ -149,8 +163,10 @@ func _support_tick() -> void:
 		origin.y = 3.0
 		var speed: float = float({"grad": 140.0, "arty": 110.0}.get(pt, 60.0))
 		var T: float = (4.5 if pt != "arty" else 6.0) + Defs.flat(tgt - origin).length() / float(speed)
+		if pt == "mortar_illum":
+			tgt = world.flares.burst_point(tgt)  # (fuzed to burst high over the spot)
 		world.spawn("projectile", {"ptype": pt, "team": team, "pos": origin, "origin": origin, "target": tgt, "T": T, "thrower": 0, "by": int(q[6])})
-		if pt in ["mortar", "mortar_smoke", "arty"] and world.rng.randf() < 0.5:
+		if pt in ["mortar", "mortar_smoke", "mortar_illum", "arty"] and world.rng.randf() < 0.5:
 			world.fx_event([Fx.FAR_SOUND, "mortar" if pt != "arty" else "cannon", -14.0, pos])
 
 
@@ -194,29 +210,23 @@ func next_fob_name(team: int) -> String:
 	return n
 
 
-## The vehicle tier a side has unlocked: 1 to start with, then each tier
-## research raises it.
-func tier(team: int) -> int:
-	var t := 1
-	for k in Defs.UPGRADES:
-		var u: Dictionary = Defs.UPGRADES[k]
-		if u.has("tier") and has_upgrade(team, k):
-			t = maxi(t, int(u.tier))
-	return t
-
-
-## "" if the side may build `item` now, else the name of the research it needs.
+## "" if the side may build `item` now, else the name of the step of the
+## doctrine tree that unlocks it (Defs.UPGRADES).
 func tier_needed(team: int, item: String) -> String:
-	if not Defs.VEHICLES.has(item):
+	if team < 0 or team > 1:
 		return ""
-	var want := int(Defs.VEHICLES[item].get("tier", 1))
-	if want <= tier(team):
-		return ""
-	for k in Defs.UPGRADES:
-		var u: Dictionary = Defs.UPGRADES[k]
-		if int(u.get("tier", 0)) == want and team in u.teams:
-			return String(u.name)
-	return "tier %d" % want
+	return Defs.locked_by(team, item, upgrades[team].keys())
+
+
+## May the side start researching `key` now: its own side's, not had yet,
+## and everything it needs before it done.
+func can_research(team: int, key: String) -> bool:
+	if not Defs.UPGRADES.has(key) or has_upgrade(team, key) or not team in Defs.UPGRADES[key].teams:
+		return false
+	for r in Defs.requires_of(key):
+		if not has_upgrade(team, String(r)):
+			return false
+	return true
 
 
 func has_upgrade(team: int, key: String) -> bool:
@@ -234,7 +244,15 @@ func apply_upgrade(team: int, key: String) -> void:
 			s.hp *= 1.2
 		elif key == "grenades" and not s.is_bearer():
 			s.frags += 1
-	world.send_msg(team, "info", "Research complete: %s." % Defs.UPGRADES[key].name)
+	var u: Dictionary = Defs.UPGRADES[key]
+	var got := ""
+	if u.has("unlocks"):
+		var names := []
+		for it in u.unlocks:
+			if Defs.VEHICLES.has(it):
+				names.append(String(Defs.VEHICLES[it].name))
+		got = " Now available: %s." % ", ".join(names)
+	world.send_msg(team, "info", "Research complete: %s.%s" % [u.name, got])
 
 
 ## Warnings go only to the human who caused them (AI commanders get none).
@@ -317,7 +335,7 @@ func spend(team: int, pos: Vector3, amount: int) -> bool:
 		total += int(f.supply)
 	if total < amount:
 		return false
-	arr.sort_custom(func(a, b): return a[0] < b[0])
+	arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	for it in arr:
 		if it[1].supply >= amount:
 			it[1].supply -= amount
@@ -387,8 +405,35 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		notify(peer, team, "Not enough supply at a nearby FOB for %s (%d)." % [def.name, def.cost])
 		return null
 	world.battle.spent(peer, team, int(def.cost))
-	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
 	var props := {"skind": kind, "team": team, "owner": peer, "pos": pos, "yaw": yaw, "built": false, "progress": 0.0}
+	if kind == "field_bridge":
+		# a Bailey launched across (the Coalition's) or a pontoon bridge
+		# floated across (the Rebels'), from bank to bank
+		var sp := world.field_bridge_span(pos, yaw)
+		var v := BridgeModels.BAILEY if team == 0 else BridgeModels.PONTOON
+		pos = sp[0]
+		# (launched from the bank our side holds: its near end, -z, toward our FOBs)
+		var out := Defs.dir_of(yaw) * (float(sp[1]) * 0.5)
+		var near := INF
+		var far := INF
+		for f in fobs(team, false):
+			near = minf(near, Defs.flat(f.position - (pos + out)).length())
+			far = minf(far, Defs.flat(f.position - (pos - out)).length())
+		if far < near:
+			yaw = wrapf(yaw + PI, -PI, PI)
+			props["yaw"] = yaw
+		props["skind"] = "bridge"
+		props["variant"] = v
+		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
+	if kind == "stone_ford":
+		# (laid on the ford nearest the click, square across the stream)
+		var sf := world.stone_ford_at(pos)
+		pos = sf[0]
+		yaw = sf[1]
+		props["yaw"] = yaw
+		props["size"] = Vector3(float(Defs.BUILDINGS.stone_ford.size.x), 0.6, float(sf[2]))
+	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
+	props["pos"] = pos
 	if size != Vector3.ZERO:
 		props["size"] = size
 	if kind == "fob":
@@ -498,7 +543,7 @@ func rebuild_network(team: int) -> void:
 	if depot == null:
 		return
 	var list := fobs(team)
-	list.sort_custom(func(a, b): return a.completed_order < b.completed_order)
+	list.sort_custom(func(a, b) -> bool: return a.completed_order < b.completed_order)
 	var nodes := [depot]
 	var polys := []
 	for f in list:
@@ -577,7 +622,15 @@ func route_to(f: Structure) -> PackedVector3Array:
 	if cur == null or cur.skind != "depot":
 		return out
 	for c in chain:
-		out.append_array(c.road)
+		var leg: PackedVector3Array = c.road
+		# Each FOB's road runs from just outside the one before it, and that
+		# one's own road ends at its near side: put end to end, the two were
+		# joined by a straight line through the FOB, and a lorry for a FOB
+		# further up the chain drove through the one on the way (and back),
+		# or stuck in its walls. It goes round by the way a vehicle can.
+		if not out.is_empty() and not leg.is_empty() and not world.nav.can_step(out[out.size() - 1], leg[0], true):
+			out.append_array(world.nav.find_path(out[out.size() - 1], leg[0], true))
+		out.append_array(leg)
 	return out
 
 
@@ -759,6 +812,26 @@ func capture_fob(f: Structure, new_team: int) -> void:
 	rebuild_network(old)
 	rebuild_network(new_team)
 	_check_victory()
+
+
+## A wrecked FOB shelled flat (Structure._razed): gone, as if it had been
+## taken, but nobody gets its dump. (f has already been despawned.)
+func fob_razed(f: Structure, old: int) -> void:
+	world.battle.fob_razed(f, old)
+	world.send_msg(old, "alert", "FOB %s has been razed to the ground! Everything in its dump is lost." % f.sname, f.position)
+	world.send_msg(1 - old, "info", "The enemy's FOB %s has been razed." % f.sname, f.position)
+	rebuild_network(old)
+	_check_victory()
+
+
+## A side's HQ overrun (Structure._hq_tick): the battle is over.
+func capture_hq(hq: Structure, taker: int) -> void:
+	world.stat("hq_captured")
+	world.battle.hq_captured(hq, taker)
+	world.send_msg(taker, "info", "We've taken the enemy HQ!", hq.position)
+	world.send_msg(hq.team, "alert", "Our HQ has fallen!", hq.position)
+	if world.mission == null:
+		world.declare_winner(taker)
 
 
 ## A town or village changes hands: its flag comes down, whatever is in the
@@ -1278,6 +1351,14 @@ func add_mark(team: int, p: Vector3, r: float, linger: float) -> void:
 
 func _visibility() -> void:
 	var cells := [{}, {}]
+	# Only cells containing another side's units or buildings need eyes. A
+	# flight over empty ground can cover hundreds of cells with nobody to see.
+	for entities: Array in [world.soldiers, world.vehicles, world.drones, world.owned_structures]:
+		for entity: Entity in entities:
+			var cell := Vector2i(floori(entity.position.x / VC), floori(entity.position.z / VC))
+			for t in 2:
+				if entity.team != t and not cells[t].has(cell):
+					cells[t][cell] = []
 	var own := [[], []]  # each side's buildings (the map's own - houses, trees, walls - see nothing)
 	for st in world.owned_structures:
 		if st.team == 0 or st.team == 1:
@@ -1287,8 +1368,12 @@ func _visibility() -> void:
 		for i in range(mk.size() - 1, -1, -1):
 			if (mk[i] as Vector4).w < world.time:
 				mk.remove_at(i)
-		for e in Vision.observers(world, t, mk, own[t]):
-			_add_obs(cells[t], Vector3(e.x, e.y, e.z), e.w)
+		_dims.clear()
+		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else null)
+		var footprints := {}
+		for i in obs.size():
+			var e := obs[i]
+			_add_obs(cells[t], footprints, Vector3(e.x, e.y, e.z), e.w, float(_dims[i]) if world.dark else 1.0)
 	for s in world.soldiers:
 		_vis_ent(s, cells)
 	for v in world.vehicles:
@@ -1328,16 +1413,47 @@ func _debug_vision() -> void:
 	print(line)
 
 
-func _add_obs(cells: Dictionary, p: Vector3, r: float) -> void:
-	var o := [p, r * r]
-	for x in range(floori((p.x - r) / VC), floori((p.x + r) / VC) + 1):
-		for z in range(floori((p.z - r) / VC), floori((p.z + r) / VC) + 1):
-			var k := Vector2i(x, z)
-			var a = cells.get(k)
-			if a == null:
-				a = []
-				cells[k] = a
-			a.append(o)
+## An eye that sees `r` far by day, `night` as much of that in the dark (what's
+## lit, or has just fired, it sees as far as by day).
+func _add_obs(cells: Dictionary, footprints: Dictionary, p: Vector3, r: float, night := 1.0) -> void:
+	var bounds := Rect2i()
+	bounds.position = Vector2i(floori((p.x - r) / VC), floori((p.z - r) / VC))
+	bounds.end = Vector2i(floori((p.x + r) / VC) + 1, floori((p.z + r) / VC) + 1)
+	# Neighbouring eyes often cover the same grid rectangle. Share the list
+	# of buckets, but append each eye in order with its own position and reach.
+	var buckets: Array
+	if footprints.has(bounds):
+		buckets = footprints[bounds]
+	else:
+		if cells.size() < bounds.get_area():
+			for cell: Vector2i in cells:
+				if bounds.has_point(cell):
+					buckets.append(cells[cell])
+		else:
+			for x in range(bounds.position.x, bounds.end.x):
+				for z in range(bounds.position.y, bounds.end.y):
+					var key := Vector2i(x, z)
+					if cells.has(key):
+						buckets.append(cells[key])
+		footprints[bounds] = buckets
+	var eye := [p, r * r, r * r * night * night]
+	for bucket: Array in buckets:
+		bucket.append(eye)
+
+
+var _dims: Array = []  # (each eye's night share, filled by Vision.observers)
+
+
+## At night: whether this can be seen as far as by day - it's in a flare's
+## light, or it has just fired (a muzzle flash shows a long way in the dark).
+func seen_in_dark(e: Entity) -> bool:
+	if e is Structure:
+		return true  # (a building doesn't creep about: its bulk shows against the sky)
+	if e is Soldier and world.time - (e as Soldier).last_shot_t < Defs.NIGHT_FLASH:
+		return true
+	if e is Vehicle and ((e as Vehicle).is_air() or world.time - (e as Vehicle).last_fire_t < Defs.NIGHT_FLASH):
+		return true  # (and an aircraft is heard long before it's seen, and its sensors, not eyes, are what count)
+	return world.flares.lit(e.position)
 
 
 func _vis_ent(e: Entity, cells: Array) -> void:
@@ -1352,14 +1468,28 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 		var obs = cells[t].get(k)
 		if obs == null:
 			continue
+		var lit := -1  # (worked out once, the first time an eye needs it)
 		for o in obs:
-			if Defs.flat(o[0] - e.position).length_squared() <= o[1] * hide * hide and world.terrain.ray_ground(o[0], e.center_point()).is_empty():
+			var d2 := Defs.flat(o[0] - e.position).length_squared()
+			if d2 > o[1] * hide * hide:
+				continue
+			if d2 > o[2] * hide * hide:
+				# out of the dark's reach: only if he's lit, or gives himself away firing
+				if lit < 0:
+					lit = 1 if seen_in_dark(e) else 0
+				if lit == 0:
+					continue
+			if world.terrain.ray_ground(o[0], e.center_point()).is_empty():
 				m |= 1 << t
+				if d2 > o[2] * hide * hide and ((e.vis_mask >> t) & 1) == 0:
+					world.stat("seen_by_flare" if world.flares.lit(e.position) else "seen_firing")  # (picked out of the dark)
 				break
 	if e is Structure and e.skind == "mines":
 		m = 1 << e.team
 	elif e is Soldier and e.life == Soldier.Life.HIDDEN and e.team >= 0:
 		m = 1 << e.team
+	elif e is Vehicle and world.time < (e as Vehicle).radar_t:
+		m |= (e as Vehicle).radar_mask  # (an aircraft on the other side's radar: AirDefence)
 	if m != e.vis_mask:
 		e.vis_mask = m
 		e.net_dirty = true
@@ -1404,7 +1534,7 @@ func team_summary() -> Array:
 						role = "support"
 				pl = s.plan.info() + [role]
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
-			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill]
+			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}
 		for s in world.squads.values():
@@ -1439,7 +1569,7 @@ func team_summary() -> Array:
 			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(e2.vkind)[0]) if e2 is Vehicle else "inf", age2]
 		var il := intel.values()
 		if il.size() > 80:
-			il.sort_custom(func(a, b): return float(a[2]) < float(b[2]))
+			il.sort_custom(func(a, b) -> bool: return float(a[2]) < float(b[2]))
 			il = il.slice(0, 80)
 		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
 		var tl := []

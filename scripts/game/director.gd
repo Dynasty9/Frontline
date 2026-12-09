@@ -16,12 +16,12 @@ var _target := Vector3.INF
 var _shot_left := 0.0
 var _orbit := 0.12
 var _zoom := 42.0
-var _last_ms := 0
+var _last_us := 0
 var _subject: Entity = null
 
 
 func _ready() -> void:
-	_last_ms = Time.get_ticks_msec()
+	_last_us = Time.get_ticks_usec()
 	if world.local_team < 0:
 		active = true
 
@@ -78,10 +78,19 @@ func cue(pos: Vector3, hold: float) -> void:
 	_shot_left = hold
 
 
-func _real_dt() -> float:
-	var now := Time.get_ticks_msec()
-	var dt := (now - _last_ms) / 1000.0
-	_last_ms = now
+## This frame's length in real seconds (the camera glides on while the game is
+## paused or sped up): the engine's smoothed frame time with the game speed
+## taken out, as RtsCamera does, not whole milliseconds of wall clock, which
+## made the director's glides and orbits step unevenly. The wall clock, in
+## microseconds, only while time is stopped.
+func _real_dt(scaled: float) -> float:
+	var now := Time.get_ticks_usec()
+	var dt: float
+	if Engine.time_scale > 0.0001:
+		dt = scaled / Engine.time_scale
+	else:
+		dt = (now - _last_us) / 1000000.0
+	_last_us = now
 	return clampf(dt, 0.0, 0.1)
 
 
@@ -92,8 +101,8 @@ func _process(_dt: float) -> void:
 		world.vp("director", _t0)
 
 
-func _view_process(_dt: float) -> void:
-	var dt := _real_dt()
+func _view_process(scaled_dt: float) -> void:
+	var dt := _real_dt(scaled_dt)
 	if not active or world.cam == null:
 		return
 	var cam := world.cam

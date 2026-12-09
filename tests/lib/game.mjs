@@ -11,9 +11,13 @@
 //
 // Starting a game is the dearest thing a test does (the engine compiles every
 // script first: several seconds), and each load builds a whole new battle, so
-// a test file starts one game and loads it afresh for each of its tests (see
-// attack.test.mjs). Where a test needs games of its own, Game.startMany starts
-// them together, so their start-ups overlap.
+// a test file starts one game and loads it afresh for each of its tests:
+//
+//   const game = sharedGame();   // started before the file's tests, closed after
+//   test("...", async () => { await game.load(...); ... });
+//
+// Where a test needs games of its own, Game.startMany starts them together, so
+// their start-ups overlap.
 //
 // A check that fails throws before the test's own close(), and a game left
 // running holds its socket open, which keeps node --test waiting for ever. So
@@ -28,7 +32,8 @@
 import { spawn } from "node:child_process";
 import net from "node:net";
 import path from "node:path";
-import { after } from "node:test";
+import assert from "node:assert/strict";
+import { after, before } from "node:test";
 
 export const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const READY = /TESTPORT listening 127\.0\.0\.1:(\d+)/;
@@ -37,16 +42,69 @@ const READY = /TESTPORT listening 127\.0\.0\.1:(\d+)/;
 const running = new Set();
 after(() => Promise.all([...running].map((game) => game.close())));
 
+// The tests' expectations are what the game does with its native extension
+// (tools/build_native.py), as CI builds it. Without it the game falls back on
+// GDScript perception and AStar3D routes: the same rules, but a close fight
+// can go another way (a breacher caught by a grenade thrown back out of the
+// door, where in CI he got in), so a scenario's counters can fall short. The
+// first game a file starts says so, rather than leave a failure unexplained.
+let nativeChecked = false;
+async function checkNative(game) {
+  if (nativeChecked) return;
+  nativeChecked = true;
+  const { native } = await game.hello();
+  if (native === false)
+    console.warn(
+      "The native extension isn't loaded, so these games run its GDScript fallbacks (as on macOS and in a browser), " +
+        "and a close fight can go another way than in CI. On Windows or Linux, build it with " +
+        "`python tools/build_native.py` and re-import (`godot --headless --path . --import`).",
+    );
+}
+
 /** A position for an order: [x, z] on the ground. */
 export const v3 = (x, z) => ({ v3: [x, z] });
 
+/**
+ * One game for every test in the file: started before them, and closed after,
+ * where it must exit cleanly (code 0: no script error anywhere in the file).
+ * Use it as the game itself; it's there from the first test on.
+ */
+export function sharedGame(options) {
+  let game;
+  before(async () => {
+    game = await Game.start(options);
+  });
+  after(async () => {
+    if (game) assert.equal(await game.close(), 0, "the game's exit code");
+  });
+  return new Proxy(
+    {},
+    {
+      get(_, key) {
+        if (!game) throw new Error("the shared game starts in before(): use it inside a test");
+        const v = game[key];
+        return typeof v === "function" ? v.bind(game) : v;
+      },
+    },
+  );
+}
+
 export class Game {
-  /** Starts a headless game and connects to its test port. `args` go after the `--`. */
-  static async start({ args = [], godot = process.env.GODOT || "godot", timeout = 120_000 } = {}) {
+  /**
+   * Starts a headless game and connects to its test port. `args` go after the `--`.
+   * `arena` (256 or 512): every scenario it loads is laid out on a square that
+   * many metres across rather than the full map, unless the load says
+   * otherwise (`map_size: 1024`). A scenario's set piece is the same there, and
+   * the load takes a few hundred milliseconds rather than a few seconds (most
+   * of a load is building the routes over the whole map). FL_NO_ARENA=1 loads
+   * full maps anyway, to see a test hold on both.
+   */
+  static async start({ args = [], godot = process.env.GODOT || "godot", timeout = 120_000, arena = 0 } = {}) {
     const proc = spawn(godot, ["--headless", "--fixed-fps", "30", "--path", ROOT, "--", "--test-port=0", ...args], {
       stdio: ["ignore", "pipe", "pipe"],
     });
     const game = new Game(proc);
+    game.arena = process.env.FL_NO_ARENA ? 0 : arena;
     try {
       await game.#connect(await game.#waitForPort(timeout));
     } catch (err) {
@@ -55,6 +113,7 @@ export class Game {
     }
     running.add(game);
     game.#exit.then(() => running.delete(game));
+    await checkNative(game);
     return game;
   }
 
@@ -73,6 +132,8 @@ export class Game {
     return started.map((r) => r.value);
   }
 
+  /** The arena its scenarios load on (0: the full map). */
+  arena = 0;
   #proc;
   #closed = null;
   #sock = null;
@@ -175,8 +236,9 @@ export class Game {
     return this.send("hello");
   }
 
-  /** A fresh battle: { scenario } | { mission } | { battle: true } (AI against AI), with seed, play, static... */
+  /** A fresh battle: { scenario } | { mission } | { battle: true } (AI against AI), with seed, play, static, map_size... */
   load(what) {
+    if (this.arena && what.scenario && what.map_size === undefined) what = { ...what, map_size: this.arena };
     return this.send("load", what);
   }
 
@@ -188,6 +250,11 @@ export class Game {
   /** Gives an order as team 0's or team 1's commander: order(0, "move", { squads: [1], pos: v3(10, 40) }). */
   order(team, t, fields = {}) {
     return this.send("order", { team, t, ...fields });
+  }
+
+  /** Damage done outright to a soldier, a vehicle or a structure (all it has, unless `amount`). */
+  hurt(entity, amount) {
+    return this.send("hurt", amount === undefined ? { entity } : { entity, amount });
   }
 
   /** What's on the field: "world", "squads", "soldiers", "vehicles" or "structures", with { team, kind, ids }. */

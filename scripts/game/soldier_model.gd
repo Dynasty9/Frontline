@@ -1,12 +1,16 @@
 class_name SoldierModel
 extends Node3D
 ## Low-poly articulated soldier, sculpted from lofted shapes (BodyMesh) and
-## boxes in the style of the early Metal Gear Solid games, posed procedurally.
+## boxes, in today's issue kit (to match the imported riflemen), posed procedurally.
 ## Local -Z is forward. Joints are Node3D pivots; poses are Euler targets
 ## that the joints ease towards every frame.
 
 const H0 := 0.95
 
+## (the skinned man's feet find the ground with this, unless he's standing
+## higher than ALOFT over it: then they stand where he stands)
+var _ground_fn: Callable
+const ALOFT := 0.6
 var skinned: SkinnedRifleman
 ## The battle a model belongs to when no Soldier carries it (a vehicle's
 ## gunner): set before build() and it may wear the skinned character too.
@@ -62,7 +66,6 @@ var crew := false  # working a mounted gun: his own slung, hands on its grips
 var move_yaw := 0.0  # which way he's moving, relative to where he faces (+ to his left)
 var gait_amp := 0.3  # how far the thighs swing at this speed (see pose())
 var nade: Node3D  # a grenade in his right hand (cooking it, throwing it)
-var tails: Node3D  # a bandana's knot: its tails stream out behind him when he runs
 var _back := false
 var _kick := 0.0  # recoil from the shots just fired, dying away
 var _kick_on := Vector3.ZERO  # what of it the joints carry now: weapon back, muzzle up, shoulders back
@@ -102,7 +105,6 @@ var t_fal := Vector3.ZERO  # elbows
 var t_far := Vector3.ZERO
 var t_gun_p := Vector3.ZERO
 var t_gun_r := Vector3.ZERO
-var t_tails := Vector3.ZERO
 
 
 ## The body's shape, as cross-sections down each part (see BodyMesh.ring):
@@ -120,12 +122,34 @@ const HEAD := [[0.012, 0.03, 0.022, 0.03, -0.058], [0.035, 0.06, 0.05, 0.06, -0.
 	[0.11, 0.084, 0.096, 0.09, 0.0], [0.15, 0.086, 0.098, 0.098, 0.003], [0.19, 0.083, 0.092, 0.1, 0.006], [0.222, 0.068, 0.072, 0.086, 0.01],
 	[0.243, 0.04, 0.04, 0.052, 0.012]]
 
-## Dresses and arms a man of this unit type. The look is after the early
-## Metal Gear Solid games: heroic, heavy-shouldered figures in fitted kit with
-## a strong silhouette - the Coalition as FOXHOUND operators in slate sneaking
-## suits, the Rebels as Genome and Gurlukovich soldiers in balaclavas, berets
-## and mismatched field jackets.
+## Dresses and arms a man of this unit type, in what each side really wears:
+## the Coalition a modern army's combat uniform in its slate camouflage, a
+## plate carrier, helmet and headset; the Rebels surplus field jackets that
+## don't match, chest rigs, and whatever they have for a hat.
+## The clip files a rifleman's full model reads the first time one is built
+## (the source rig's own, MocapCharacter.build, and the packs', MixamoClips.install):
+## their libraries are kept, so only the first build reads them.
+static func clip_files() -> PackedStringArray:
+	var out := PackedStringArray()
+	if InfantryAssets.gameplay_model.is_empty():
+		return out
+	var swat: bool = InfantryAssets.gameplay_model == InfantryAssets.SWAT
+	var base: String = MocapCharacter.MIXAMO_BASE if swat else MocapCharacter.BASE
+	var clips: Dictionary = MocapCharacter.MIXAMO_CLIPS if swat else MocapCharacter.CLIPS
+	for file: String in clips.values():
+		out.append(base + file)
+	if swat:
+		for path: String in MixamoClips._paths_for(true).values():
+			out.append(path)
+	return out
+
+
 func build(utype: String, team: int, seed: int) -> void:
+	# (his parts take the men's copies of their materials, lifted from afar)
+	var was_man := Mats.for_man
+	var was_team := Mats.for_team
+	Mats.for_man = true
+	Mats.for_team = team
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	seedf = float(seed % 997) * 0.731
@@ -184,11 +208,11 @@ func build(utype: String, team: int, seed: int) -> void:
 		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
-			_m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false)
+			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
 		"ak":
-			_akm(gun, dark, wood, steel)
+			akm(gun, dark, wood, steel)
 		"smg":
-			_m4(gun, dark, dark, steel, true)
+			m4(gun, dark, dark, steel, true, fore_z)
 		"lmg":
 			look = "lmg"
 			if team == 1:
@@ -218,7 +242,7 @@ func build(utype: String, team: int, seed: int) -> void:
 				Res.mi(gun, Res.box(Vector3(0.035, 0.1, 0.045)), Res.mat(dark), Vector3(0, -0.085, 0.04), Vector3(-0.3, 0, 0), false)
 				Res.mi(gun, Res.box(Vector3(0.1, 0.11, 0.13)), Res.mat(pack), Vector3(-0.02, -0.11, -0.1), Vector3.ZERO, false)
 				Res.mi(gun, Res.box(Vector3(0.025, 0.06, 0.12)), Res.mat(dark), Vector3(0.04, 0.04, -0.3), Vector3.ZERO, false)
-			for sx in [-0.02, 0.02]:  # bipod, folded under the barrel
+			for sx: float in [-0.02, 0.02]:  # bipod, folded under the barrel
 				Res.mi(gun, Res.box(Vector3(0.011, 0.011, 0.3)), Res.mat(dark), Vector3(sx, -0.04, -0.5), Vector3.ZERO, false)
 		"pistol":
 			look = "op"
@@ -236,10 +260,21 @@ func build(utype: String, team: int, seed: int) -> void:
 	Res.mi(nade, Res.box(Vector3(0.018, 0.06, 0.03)), Res.mat(Color(0.35, 0.35, 0.33)), Vector3(0.03, 0.05, 0), Vector3(0, 0, -0.3), false)
 	nade.visible = false
 	is_mortar = int(u.get("mortar", 0)) > 0
-	if int(u.get("rockets", 0)) > 0 or is_mortar:
+	var is_aa := int(u.get("manpads", 0)) > 0
+	if int(u.get("rockets", 0)) > 0 or is_mortar or is_aa:
 		tube = _joint(torso, Vector3.ZERO)
 		var tcol := Color(0.29, 0.31, 0.22) if team == 0 else Color(0.27, 0.27, 0.22)
-		if is_mortar:
+		if is_aa:
+			# a shoulder-fired anti-aircraft missile (Titan AA / Igla): the long
+			# launch tube with the seeker's cover at its mouth, the gripstock and
+			# its battery under the front, the open sight on top
+			Res.mi(tube, Res.cyl(0.04, 0.04, 1.45, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.052, 0.052, 0.09, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, -0.7), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.cyl(0.046, 0.058, 0.1, 12), Res.mat(tcol.darkened(0.3)), Vector3(0, 0, 0.72), Vector3(PI / 2, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.05, 0.11, 0.26)), Res.mat(dark), Vector3(0, -0.085, -0.3), Vector3.ZERO, false)
+			Res.mi(tube, Res.cyl(0.03, 0.03, 0.1, 10), Res.mat(dark), Vector3(0, -0.11, -0.5), Vector3(0.3, 0, 0), false)
+			Res.mi(tube, Res.box(Vector3(0.02, 0.09, 0.14)), Res.mat(dark), Vector3(-0.045, 0.07, -0.34), Vector3.ZERO, false)
+		elif is_mortar:
 			# a 60 mm mortar tube with its base cap and carrying handle
 			Res.mi(tube, Res.cyl(0.042, 0.042, 0.95, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.055, 0.055, 0.06, 12), Res.mat(dark), Vector3(0, 0, 0.47), Vector3(PI / 2, 0, 0), false)
@@ -247,7 +282,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		elif team == 0:
 			# AT4: the fibreglass tube, its shock-absorbing end caps, sight and trigger
 			Res.mi(tube, Res.cyl(0.042, 0.042, 1.0, 12), Res.mat(tcol), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
-			for z in [-0.48, 0.48]:
+			for z: float in [-0.48, 0.48]:
 				Res.mi(tube, Res.cyl(0.05, 0.05, 0.07, 12), Res.mat(tcol.darkened(0.25)), Vector3(0, 0, z), Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.box(Vector3(0.025, 0.05, 0.06)), Res.mat(dark), Vector3(0, 0.06, -0.12), Vector3.ZERO, false)
 			Res.mi(tube, Res.box(Vector3(0.03, 0.06, 0.04)), Res.mat(dark), Vector3(0, -0.065, 0.02), Vector3.ZERO, false)
@@ -257,7 +292,7 @@ func build(utype: String, team: int, seed: int) -> void:
 			Res.mi(tube, Res.cyl(0.026, 0.026, 0.95, 10), Res.mat(dark), Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.036, 0.036, 0.24, 10), Res.mat(wood), Vector3(0, 0, -0.04), Vector3(PI / 2, 0, 0), false)
 			Res.mi(tube, Res.cyl(0.05, 0.03, 0.14, 10), Res.mat(dark), Vector3(0, 0, 0.5), Vector3(PI / 2, 0, 0), false)
-			for z in [-0.12, 0.08]:
+			for z: float in [-0.12, 0.08]:
 				Res.mi(tube, Res.box(Vector3(0.025, 0.08, 0.035)), Res.mat(wood), Vector3(0, -0.06, z), Vector3(-0.2, 0, 0), false)
 			Res.mi(tube, Res.box(Vector3(0.025, 0.04, 0.08)), Res.mat(dark), Vector3(-0.04, 0.04, -0.06), Vector3.ZERO, false)
 			Res.mi(tube, Res.cyl(0.042, 0.042, 0.12, 10), Res.mat(Color(0.3, 0.33, 0.24)), Vector3(0, 0, -0.54), Vector3(PI / 2, 0, 0), false)
@@ -271,26 +306,56 @@ func build(utype: String, team: int, seed: int) -> void:
 	stretcher = Node3D.new()
 	root.add_child(stretcher)
 	Res.mi(stretcher, Res.box(Vector3(0.62, 0.04, 2.0)), Res.mat(Color(0.35, 0.38, 0.28)), Vector3.ZERO)
-	for x in [-0.33, 0.33]:
+	for x: float in [-0.33, 0.33]:
 		Res.mi(stretcher, Res.box(Vector3(0.04, 0.04, 2.5)), Res.mat(Color(0.5, 0.45, 0.35)), Vector3(x, 0, 0), Vector3.ZERO, false)
 	stretcher.visible = false
 	# the weapons and carried kit go from flat colours onto the shared surfaces
 	_skin(self, {dark: "gunmetal", steel: "gunmetal", wood: "wood_l", fde: "plain", pack: "canvas_l"})
 	# one mesh per joint (a surface per material): animation is untouched and
 	# each body part is a single render instance to move
-	for j in [root, hips, torso, head, tails, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, gun, pistol, tube, back_item, stretcher, medical_pack, medical_band]:
-		if j:
-			Mats.merge_static(j, [], false, false, true)
-	var use_skin := utype == "rifleman" or ((medical_band != null or utype in ["mortar_gunner", "fighter"]) and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
+	# (and where on the bolt of cloth his uniform was cut from: each man's
+	# camouflage falls differently on him)
+	var cut := Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0), rng.randf_range(-40.0, 40.0))
+	# (a man who'll wear the animated character keeps none of the body built
+	# here but its joints, and the kit carried over onto the character: only
+	# that kit is merged. Merging the rest only to throw it away was half of
+	# what bringing a man up close cost, a stutter of its own as each squad
+	# came near the camera.)
+	var skin_role := not is_crew and not bearer and has_gun and look != "op"
+	var use_skin := utype == "rifleman" or (skin_role and InfantryAssets.gameplay_model == InfantryAssets.SWAT)
 	var skin_world: World = host_world if host_world != null else (get_parent().world if get_parent() is Soldier else null)
-	if use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty():
+	var will_skin := use_skin and is_inside_tree() and skin_world != null and not InfantryAssets.gameplay_model.is_empty()
+	var body_joints := [root, hips, torso, head, thigh_l, shin_l, thigh_r, shin_r, arm_l, arm_r, forearm_l, forearm_r, pistol, stretcher]
+	var kit_joints := [gun, tube, back_item, medical_pack, medical_band]
+	if will_skin and utype == "rifleman":
+		body_joints.append(gun)  # (he keeps the character's own carbine)
+		kit_joints.erase(gun)
+	_merge_joints(kit_joints if will_skin else body_joints + kit_joints, cut)
+	# the flat colours left (the uniform, the face, the kit not on the shared
+	# surfaces) read the light probes too: a man in a room, an alley or a wood
+	# takes its dim, tinted ambient, not the open sky's (the distant men's baked
+	# poses copy these meshes, so they do as well)
+	LightProbes.probe_surfaces(self)
+	# Every man on foot wears the animated character, whatever his job, so a
+	# squad's gunners and specialists move and look like its riflemen: each
+	# holds his own weapon on the character's rifle grip (a rifleman keeps the
+	# character's own carbine) and carries his launcher, mortar or spade on
+	# its back. Crews (in their vehicles' hatches and seats), stretcher
+	# bearers (no weapon to hold) and the drone operator (a pistol and a
+	# tablet) stay as they're built here.
+	if will_skin:
 		skinned = SkinnedRifleman.new()
 		skinned.model_asset = InfantryAssets.gameplay_model
 		add_child(skinned)
-		var role_prop := gun if medical_band or utype == "fighter" else null
-		if skinned.build(MocapCharacter.CLIPS, role_prop, k.top.lightened(0.35) if team == 1 else Color.WHITE):
+		var role_prop := gun if utype != "rifleman" else null
+		skinned.camo_pattern = k.swat_pattern
+		skinned.camo_gear = k.swat_gear
+		skinned.camo_seed = Vector2(float(seed % 101) * 0.37, float(seed % 89) * 0.53)
+		skinned.side_key = Mats.man_key(team)
+		if skinned.build(MocapCharacter.CLIPS, role_prop):
 			skinned.bind_procedural(self)
-			skinned.ground_height = skin_world.ground_y
+			_ground_fn = skin_world.ground_y
+			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
 				MixamoClips.install(skinned, true)
 				var driver := load("res://scripts/game/rifle_animation_controller.gd")
@@ -299,8 +364,11 @@ func build(utype: String, team: int, seed: int) -> void:
 					rifle_driver.setup(skinned)
 					if utype == "rifleman":
 						skin_world.stat("native_riflemen")
-			if is_mortar:
-				_attach_kit(tube, "Spine2")
+			# (on a mount that keeps them in the procedural back's frame, so
+			# a launcher still swings from the back socket to the shoulder)
+			for item: Node3D in [tube, back_item]:
+				if item:
+					_attach_kit(_mount(item), "Spine2")
 			if medical_band:
 				_attach_kit(medical_pack, "Spine2")
 				var shoulder: Vector3 = skinned.target_rest[skinned.bones["LeftArm"]].origin
@@ -317,7 +385,9 @@ func build(utype: String, team: int, seed: int) -> void:
 		else:
 			skinned.queue_free()
 			skinned = null
-
+			_merge_joints(body_joints, cut)  # (drawn as built after all)
+	Mats.for_man = was_man
+	Mats.for_team = was_team
 
 
 ## Preserve the kit's authored position as the animated bone takes over.
@@ -331,6 +401,17 @@ func _attach_kit(item: Node3D, bone: String) -> void:
 	item.transform = socket
 
 
+## `item` under a new pivot at its parent's origin (the pivot takes its
+## place): attached to a bone, the pivot carries the parent's frame, and the
+## item's own transform still means what it did.
+func _mount(item: Node3D) -> Node3D:
+	var parent := item.get_parent() as Node3D
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	item.reparent(pivot, false)
+	return pivot
+
+
 ## What he wears, by side: a dictionary of colours (and the surfaces they go on).
 func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionary:
 	var k := {}
@@ -342,9 +423,15 @@ func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionar
 	k.rolled = false
 	k.top_kind = "suit"
 	k.pants_kind = "suit"
+	k.swat_pattern = ""
+	k.swat_gear = null
+	# what he's printed in comes from a generator of its own, so the rest of
+	# his looks stay as they were
+	var crng := RandomNumberGenerator.new()
+	crng.seed = rng.seed ^ 0x5ca3f1
 	if team == 0:
-		# FOXHOUND: a slate-grey sneaking suit, its armour a shade darker,
-		# black webbing and gloves
+		# a combat uniform in the army's slate camouflage, the plate carrier a
+		# shade darker, black webbing and gloves
 		k.top = Res.vary(Color(0.3, 0.33, 0.335), 0.025, rng)
 		k.pants = k.top
 		k.armor = Color(0.2, 0.215, 0.22)
@@ -352,18 +439,39 @@ func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionar
 		k.pouch = Color(0.24, 0.26, 0.26)
 		k.glove = Color(0.1, 0.1, 0.1)
 		k.glove_kind = "boot"
+		# the suit printed in its own slate, broken up in shades of itself
+		k.top_kind = "camo/slate"
+		k.pants_kind = k.top_kind
+		k.top = Res.vary(Color(Camo.PATTERNS["slate"].cols[0]), 0.015, crng)
+		k.pants = k.top
+		k.swat_pattern = "slate_digital"
 	elif team == 1:
-		# Genome and Gurlukovich soldiers: field jackets and trousers that don't
-		# match, a chest rig over them, some in camouflage
+		# irregulars: field jackets and trousers that don't match, a chest rig
+		# over them, some in camouflage
 		k.top = Res.vary([Color(0.4, 0.38, 0.27), Color(0.48, 0.42, 0.31), Color(0.36, 0.29, 0.21), Color(0.31, 0.33, 0.27), Color(0.22, 0.22, 0.21)][rng.randi() % 5], 0.05, rng)
-		if rng.randf() < 0.15:
-			k.top_kind = "camo_rebel"
+		rng.randf()  # (once whether he wore the old camouflage)
 		k.pants = Res.vary([Color(0.22, 0.22, 0.2), Color(0.32, 0.31, 0.23), Color(0.4, 0.36, 0.27), Color(0.2, 0.21, 0.23)][rng.randi() % 4], 0.04, rng)
+		# surplus from every army: a jacket in one pattern or plain, and
+		# mostly trousers to match it (an issued set) or plain ones; now and
+		# then a second pattern
+		var jacket := Camo.pick(Camo.REBEL_TOPS, crng)
+		var odd := crng.randf()
+		var trousers := jacket if odd < 0.55 else ("" if odd < 0.86 else Camo.pick(Camo.REBEL_TOPS, crng))
+		if jacket != "":
+			k.top_kind = "camo/" + jacket
+			# faded by the sun and the wash, a little differently on each
+			k.top = Res.vary(Color(Camo.PATTERNS[jacket].cols[0]), 0.03, crng).lightened(crng.randf_range(0.0, 0.04))
+		if trousers != "":
+			k.pants_kind = "camo/" + trousers
+			k.pants = Res.vary(Color(Camo.PATTERNS[trousers].cols[0]), 0.03, crng).lightened(crng.randf_range(0.0, 0.04))
+		k.swat_pattern = jacket if jacket != "" else (trousers if trousers != "" else "woodland")
 		k.armor = Res.vary([Color(0.33, 0.32, 0.23), Color(0.42, 0.37, 0.27), Color(0.25, 0.26, 0.21)][rng.randi() % 3], 0.05, rng)
 		k.web = Color(0.2, 0.19, 0.15)
 		k.pouch = (k.armor as Color).darkened(0.08)
 		k.boot = Color(0.12, 0.1, 0.08)
 		k.rolled = rng.randf() < 0.35
+		# the imported character's webbing: his chest rig's colour
+		k.swat_gear = (k.armor as Color).darkened(0.35)
 		if rng.randf() < 0.35:
 			k.glove = Color(0.14, 0.13, 0.11)
 			k.glove_kind = "boot"
@@ -383,6 +491,18 @@ func _palette(team: int, is_crew: bool, rng: RandomNumberGenerator) -> Dictionar
 		k.glove_kind = "boot"
 		k.rolled = false
 	return k
+
+
+## One mesh per joint (a surface per material), each with where on the bolt
+## of cloth his uniform was cut from (`cut`).
+func _merge_joints(joints: Array, cut: Vector3) -> void:
+	for j: Node3D in joints:
+		if j:
+			Mats.merge_static(j, [], false, false, true)
+			if not Mats.per_material:
+				for c: Node in j.get_children():
+					if c is MeshInstance3D:
+						(c as MeshInstance3D).set_instance_shader_parameter(&"pofs", cut)
 
 
 ## A part of the model on one of the shared surfaces, tinted to `col`.
@@ -462,7 +582,7 @@ func _body(k: Dictionary) -> void:
 	var pk: String = k.pants_kind
 	_p(hips, BodyMesh.loft(_rings(PELVIS, 0.0, 2.4), 12), pk, pants)
 	_p(torso, BodyMesh.loft(_rings(TORSO, 0.0, 2.3), 12), tk, top)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var th: Node3D = thigh_l if side < 0.0 else thigh_r
 		var sh: Node3D = shin_l if side < 0.0 else shin_r
 		_p(th, Res.sphere(0.094, 10), pk, pants)
@@ -513,29 +633,25 @@ func _boot(sh: Node3D, k: Dictionary) -> void:
 	_p(sh, Res.box(Vector3(0.124, 0.038, 0.3)), "rubber", Color(0.06, 0.055, 0.05), Vector3(0, -0.44, -0.06))
 
 
-## The Coalition, as FOXHOUND: a segmented belly under a fitted armour vest
-## with a high padded collar, layered shoulder pads, black webbing, a pistol
-## holstered on the right thigh and knee pads - Snake's silhouette, in squads.
+## The Coalition: a plate carrier over the combat shirt (front and back
+## plates, the cummerbund round his ribs, magazine pouches on the front flap),
+## a belt with its pouches, a drop pouch on the right thigh and knee pads -
+## kit an infantryman of any modern army would recognise.
 func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 	var ar: Color = k.armor
 	var web: Color = k.web
 	var pouch: Color = k.pouch
-	# the belly: three armoured segments between the belt and the vest
-	for i in 3:
-		var y := 0.045 + i * 0.05
-		_p(torso, BodyMesh.plate([_at(TORSO, y, 0.012, 2.3), _at(TORSO, y + 0.036, 0.012, 2.3)], -PI * 0.92, -PI * 0.08, 10, 0.016), "armor", ar)
-	# the vest: chest and back plates in one fitted shell, the suit showing at
-	# the armholes
-	_p(torso, BodyMesh.loft([_rg(0.19, 0.2, 0.137, 0.127, 2.7), _rg(0.3, 0.222, 0.157, 0.137, 2.7), _rg(0.42, 0.228, 0.166, 0.142, 2.7),
-		_rg(0.5, 0.205, 0.154, 0.138, 2.7), _rg(0.565, 0.165, 0.118, 0.122, 2.7)], 14), "armor", ar)
-	# the high padded collar, dipping at the front under his chin
-	_p(torso, BodyMesh.loft([_rg(-0.045, 0.12, 0.102, 0.114, 2.2), _rg(0.02, 0.1, 0.086, 0.096, 2.2), _rg(0.055, 0.092, 0.079, 0.09, 2.2)], 12),
-		"webbing", web, Vector3(0, 0.6, 0.0), Vector3(-0.34, 0, 0))
+	# the carrier: square-cut front and back plates standing off the chest,
+	# the shirt showing at the armholes and below
+	_p(torso, BodyMesh.loft([_rg(0.24, 0.165, 0.142, 0.13, 3.4), _rg(0.33, 0.178, 0.156, 0.14, 3.4), _rg(0.43, 0.18, 0.16, 0.142, 3.4),
+		_rg(0.5, 0.165, 0.15, 0.136, 3.2), _rg(0.545, 0.13, 0.12, 0.12, 3.0)], 14), "canvas_l", ar)
+	# the cummerbund: a soft band round his ribs under the plates
+	_p(torso, BodyMesh.loft([_at(TORSO, 0.2, 0.026, 2.4), _at(TORSO, 0.3, 0.03, 2.4)], 14), "canvas_l", ar.darkened(0.08))
 	# webbing: shoulder straps over the vest, magazine pouches, an admin pouch
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(torso, Res.box(Vector3(0.05, 0.026, 0.27)), "webbing", web, Vector3(sx * 0.115, 0.578, 0.0))
 		_p(torso, Res.box(Vector3(0.045, 0.2, 0.016)), "webbing", web, Vector3(sx * 0.112, 0.47, -0.158), Vector3(-0.12, 0, 0))
-	for x in [-0.1, 0.0, 0.1]:
+	for x: float in [-0.1, 0.0, 0.1]:
 		_p(torso, Res.box(Vector3(0.082, 0.12, 0.05)), "canvas_l", pouch, Vector3(x, 0.3, -0.17))
 		_p(torso, Res.box(Vector3(0.088, 0.03, 0.058)), "canvas_l", pouch.darkened(0.15), Vector3(x, 0.365, -0.172))
 	_p(torso, Res.box(Vector3(0.15, 0.07, 0.035)), "canvas_l", pouch, Vector3(0, 0.45, -0.177), Vector3(0.12, 0, 0))
@@ -548,7 +664,7 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 			pack_root = medical_pack
 		_p(pack_root, Res.box(Vector3(0.27, 0.3, 0.11)), "canvas_l", pouch, Vector3(0, 0.37, 0.192))
 		_p(pack_root, Res.box(Vector3(0.26, 0.06, 0.12)), "canvas_l", pouch.darkened(0.1), Vector3(0, 0.535, 0.192), Vector3(-0.1, 0, 0))
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			_p(pack_root, Res.box(Vector3(0.04, 0.16, 0.08)), "canvas_l", pouch.darkened(0.1), Vector3(sx * 0.155, 0.33, 0.2))
 		if medic:
 			_p(pack_root, Res.box(Vector3(0.1, 0.1, 0.012)), "plain", Color(0.8, 0.79, 0.74), Vector3(0, 0.38, 0.25))
@@ -561,34 +677,19 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 	# the belt and its buckle, pouches round it
 	_p(hips, BodyMesh.loft([_rg(0.03, 0.177, 0.115, 0.122, 2.4), _rg(0.09, 0.169, 0.109, 0.114, 2.4)], 14), "webbing", web)
 	_p(hips, Res.box(Vector3(0.07, 0.052, 0.02)), "gunmetal", Color(0.32, 0.32, 0.3), Vector3(0, 0.06, -0.118))
-	for a in [-1.2, 1.2, 2.45, -2.45]:
+	for a: float in [-1.2, 1.2, 2.45, -2.45]:
 		_p(hips, Res.box(Vector3(0.07, 0.09, 0.045)), "canvas_l", pouch, Vector3(sin(a) * 0.185, 0.045, cos(a) * 0.13), Vector3(0, a, 0))
-	# the pistol on the right thigh, strapped round it
-	_p(thigh_r, Res.box(Vector3(0.05, 0.17, 0.1)), "webbing", web.lightened(0.05), Vector3(0.108, -0.17, 0.01), Vector3(0, 0, 0.05))
-	_p(thigh_r, Res.box(Vector3(0.034, 0.075, 0.042)), "gunmetal", Color(0.12, 0.12, 0.12), Vector3(0.106, -0.05, 0.03), Vector3(0.25, 0, 0.05))
-	for y in [-0.12, -0.25]:
-		_p(thigh_r, BodyMesh.loft([_at(THIGH, y + 0.014, 0.006), _at(THIGH, y - 0.014, 0.006)], 10), "webbing", web)
+	# a dump pouch hanging off the belt on the right thigh
+	_p(thigh_r, Res.box(Vector3(0.05, 0.13, 0.11)), "canvas_l", pouch.darkened(0.05), Vector3(0.105, -0.1, 0.01), Vector3(0, 0, 0.05))
 	_p(thigh_l, Res.box(Vector3(0.04, 0.13, 0.12)), "suit", (k.pants as Color).darkened(0.08), Vector3(-0.09, -0.22, 0.0), Vector3(0, 0, -0.06))
 	# knee pads
 	for sh in [shin_l, shin_r]:
 		_p(sh, BodyMesh.plate([_rg(0.075, 0.074, 0.08, 0.07), _rg(0.0, 0.08, 0.09, 0.07), _rg(-0.08, 0.072, 0.08, 0.07)], -PI * 0.86, -PI * 0.14, 8, 0.024), "armor", web)
-	# layered pads capping the shoulders, elbow pads
-	for ua in [arm_l, arm_r]:
-		var sx := -1.0 if ua == arm_l else 1.0
-		_p(ua, BodyMesh.loft([_rg(0.07, 0.03, 0.034, 0.034, 2.2), _rg(0.056, 0.062, 0.066, 0.066, 2.4), _rg(0.028, 0.078, 0.08, 0.08, 2.5), _rg(-0.022, 0.08, 0.082, 0.082, 2.5)], 12),
-			"armor", ar, Vector3(sx * 0.004, 0.0, 0.0), Vector3(0, 0, -sx * 0.1))
-		_p(ua, BodyMesh.loft([_rg(-0.018, 0.075, 0.077, 0.077, 2.5), _rg(-0.064, 0.072, 0.074, 0.074, 2.5)], 12), "armor", ar.darkened(0.18),
-			Vector3(sx * 0.003, 0, 0), Vector3(0, 0, -sx * 0.06))
-	for fa in [forearm_l, forearm_r]:
-		_p(fa, BodyMesh.plate([_rg(0.05, 0.058, 0.06, 0.066), _rg(-0.0, 0.062, 0.062, 0.07), _rg(-0.06, 0.058, 0.058, 0.064)], PI * 0.18, PI * 0.82, 8, 0.018), "armor", web)
-	# shin guards above the boots
-	for sh in [shin_l, shin_r]:
-		_p(sh, BodyMesh.plate([_at(SHIN, -0.09, 0.012), _at(SHIN, -0.16, 0.012), _at(SHIN, -0.235, 0.012)], -PI * 0.8, -PI * 0.2, 8, 0.016), "armor", ar)
 	# a subdued unit patch on the left sleeve
 	_p(arm_l, Res.box(Vector3(0.012, 0.05, 0.06)), "plain", Defs.TEAM_COLORS[0].lerp(Color(0.3, 0.3, 0.3), 0.72).darkened(0.4), Vector3(-0.068, -0.15, 0))
 
 
-## The Rebels, as Genome and Gurlukovich soldiers: a field jacket worn long
+## The Rebels: a field jacket worn long
 ## over the hips with its collar turned up, the belt over it, a chest rig of
 ## magazine pouches (or a bandolier) - each man a little different.
 func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
@@ -607,16 +708,16 @@ func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 	else:
 		# a chest rig: a panel across the front with four AK magazine pouches
 		_p(torso, BodyMesh.plate([_at(TORSO, 0.22, 0.03, 2.3), _at(TORSO, 0.4, 0.03, 2.3)], -PI * 0.86, -PI * 0.14, 10, 0.03), "canvas_l", rig)
-		for x in [-0.12, -0.04, 0.04, 0.12]:
+		for x: float in [-0.12, -0.04, 0.04, 0.12]:
 			var z := _front(_at(TORSO, 0.32, 0.03, 2.3), x) - 0.022
 			_p(torso, Res.box(Vector3(0.07, 0.14, 0.05)), "canvas_l", pouch, Vector3(x, 0.32, z), Vector3(0, x * 1.4, 0))
 			_p(torso, Res.box(Vector3(0.074, 0.028, 0.056)), "canvas_l", pouch.darkened(0.12), Vector3(x, 0.39, z - 0.002), Vector3(0, x * 1.4, 0))
 		# its straps over the shoulders, crossing at the back
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			_p(torso, Res.box(Vector3(0.045, 0.024, 0.26)), "webbing", web, Vector3(sx * 0.105, 0.592, 0))
 			_p(torso, Res.box(Vector3(0.04, 0.42, 0.02)), "webbing", web, Vector3(0, 0.4, 0.124), Vector3(0, 0, sx * 0.6))
 	# breast pockets with button-down flaps
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		var x: float = sx * 0.09
 		var z := _front(_at(TORSO, 0.47, 0.0, 2.3), x)
 		_p(torso, Res.box(Vector3(0.08, 0.09, 0.02)), tk, top.darkened(0.04), Vector3(x, 0.465, z - 0.004), Vector3(0.12, sx * 0.35, 0))
@@ -654,7 +755,7 @@ func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 func _kit_crew(k: Dictionary) -> void:
 	var vest: Color = (k.armor as Color).darkened(0.1)
 	_p(torso, BodyMesh.loft([_at(TORSO, 0.2, 0.02, 2.5), _at(TORSO, 0.36, 0.024, 2.5), _at(TORSO, 0.47, 0.022, 2.5), _rg(0.54, 0.18, 0.13, 0.126, 2.5)], 12), "canvas_l", vest)
-	for x in [-0.08, 0.08]:
+	for x: float in [-0.08, 0.08]:
 		_p(torso, Res.box(Vector3(0.08, 0.1, 0.04)), "canvas_l", vest.darkened(0.1), Vector3(x, 0.3, _front(_at(TORSO, 0.3, 0.022, 2.5), x) - 0.012))
 	_p(hips, BodyMesh.loft([_rg(0.03, 0.176, 0.115, 0.122, 2.4), _rg(0.085, 0.168, 0.109, 0.114, 2.4)], 14), "webbing", k.web)
 	_p(thigh_r, Res.box(Vector3(0.05, 0.16, 0.1)), "webbing", k.web, Vector3(0.106, -0.17, 0.01), Vector3(0, 0, 0.05))
@@ -680,16 +781,16 @@ func _head_gear(k: Dictionary, team: int, is_crew: bool, bearer: bool, rng: Rand
 	if team == 0:
 		var s := rng.randi() % 10
 		if s < 2:
-			# Snake: hair, a bandana with its long tails, the codec headset
+			# behind the line, or a moment's rest: the helmet off, a field
+			# cap on, the headset still on
 			_face(k)
 			_hair(k)
-			_bandana([Color(0.09, 0.09, 0.1), Color(0.14, 0.15, 0.16), Color(0.26, 0.28, 0.22)][rng.randi() % 3])
+			_field_cap(k.top)
 			_headset()
-		elif s < 5:
-			# a Genome trooper's look: balaclava, goggles down over the eyes
-			_face(k, true, Color(0.13, 0.14, 0.14))
-			_goggles(Transform3D(Basis.IDENTITY, Vector3(0, 0.14, -0.098)), true)
-			_helmet(k, false)
+		elif s < 4:
+			# a helmet, the goggles on its front, and no headset
+			_face(k)
+			_helmet(k, true)
 		else:
 			_face(k)
 			_helmet(k, true)
@@ -734,12 +835,12 @@ func _face(k: Dictionary, mask := false, mask_col := Color.BLACK) -> void:
 	_p(head, BodyMesh.loft([_rg(-0.05, 0.054, 0.05, 0.054, 2.0, 0.0, 0.008), _rg(0.05, 0.05, 0.048, 0.05, 2.0, 0.0, 0.008)], 10), kind, col)
 	_p(head, BodyMesh.loft(_rings(HEAD, 0.0, 2.15), 14), kind, col)
 	_p(head, Res.box(Vector3(0.024, 0.05, 0.03)), kind, col, Vector3(0, 0.11, -0.097), Vector3(-0.32, 0, 0))
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.sphere(0.028, 6), kind, col, Vector3(sx * 0.086, 0.122, 0.012), Vector3.ZERO, Vector3(0.5, 1.0, 0.8))
 	if mask:
 		_p(head, BodyMesh.plate([_at(HEAD, 0.122, 0.005, 2.15), _at(HEAD, 0.153, 0.005, 2.15)], -PI * 0.78, -PI * 0.22, 8, 0.012), "skin", skin)
 	var brow := mask_col.lightened(0.04) if mask else skin.darkened(0.12)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		# the brow juts over the eyes and draws down to the nose: the squint
 		_p(head, Res.box(Vector3(0.062, 0.02, 0.026)), kind, brow, Vector3(sx * 0.036, 0.156, -0.089), Vector3(0, -sx * 0.32, sx * 0.14))
 		_p(head, Res.box(Vector3(0.03, 0.011, 0.01)), "plain_dark", Color(0.05, 0.045, 0.04), Vector3(sx * 0.036, 0.137, -0.087), Vector3(0, -sx * 0.32, -sx * 0.08))
@@ -753,17 +854,7 @@ func _hair(k: Dictionary) -> void:
 	_p(head, BodyMesh.plate([_at(HEAD, 0.07, 0.006, 2.1), _at(HEAD, 0.11, 0.008, 2.1), _at(HEAD, 0.17, 0.008, 2.1)], PI * 0.12, PI * 0.88, 10, 0.014), "suit", k.hair)
 
 
-## Snake's bandana: a band round the forehead knotted at the back, and the
-## tails hanging from the knot (on their own joint, so they can fly).
-func _bandana(c: Color) -> void:
-	_p(head, BodyMesh.loft([_at(HEAD, 0.158, 0.011, 2.1), _at(HEAD, 0.2, 0.011, 2.1)], 14), "suit", c)
-	tails = _joint(head, Vector3(0, 0.18, 0.11))
-	_p(tails, Res.box(Vector3(0.045, 0.04, 0.03)), "suit", c)
-	for sx in [-1.0, 1.0]:
-		_p(tails, Res.box(Vector3(0.034, 0.3, 0.007)), "suit", c, Vector3(sx * 0.018, -0.14, 0.02), Vector3(0, sx * 0.15, sx * 0.1))
-
-
-## The codec: an earpiece over the left ear and a boom mike to the mouth.
+## A radio headset: an earpiece over the left ear and a boom mike to the mouth.
 func _headset() -> void:
 	var d := Color(0.09, 0.09, 0.09)
 	_p(head, Res.cyl(0.034, 0.034, 0.03, 10), "plain_dark", d, Vector3(-0.094, 0.122, 0.012), Vector3(0, 0, PI / 2))
@@ -776,7 +867,7 @@ func _headset() -> void:
 func _goggles(xf: Transform3D, strap: bool) -> void:
 	var d := Color(0.08, 0.08, 0.08)
 	var b := xf.basis
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		var c := xf * Vector3(sx * 0.04, 0, -0.004)
 		var mi := _p(head, Res.cyl(0.033, 0.033, 0.03, 10), "rubber", d, c)
 		mi.basis = b * Basis(Vector3.RIGHT, PI / 2)
@@ -793,21 +884,26 @@ func _goggles(xf: Transform3D, strap: bool) -> void:
 
 
 ## A combat helmet, sat well down, its rim a lip round the edge, a band
-## round it; goggles on the front (or he's wearing them).
+## round it; goggles on the front (or he's wearing them). Its cover is
+## printed like his uniform, a shade darker.
 func _helmet(k: Dictionary, goggles_up: bool) -> void:
 	var hc: Color = (k.armor as Color).lightened(0.08)
+	var shell := "armor"
+	if String(k.top_kind).begins_with("camo/"):
+		shell = k.top_kind
+		hc = Color(Camo.PATTERNS[String(k.top_kind).substr(5)].cols[0]).darkened(0.12)
 	var tilt := 0.16
 	var piv := Vector3(0, 0.2, 0)
 	var b := Basis(Vector3.RIGHT, tilt)
 	var off := piv - b * piv
 	var rot := Vector3(tilt, 0, 0)
 	_p(head, BodyMesh.loft([_rg(0.118, 0.116, 0.126, 0.134, 2.2, 0, 0.008), _rg(0.135, 0.112, 0.122, 0.13, 2.2, 0, 0.008), _rg(0.19, 0.106, 0.114, 0.122, 2.1, 0, 0.008),
-		_rg(0.24, 0.088, 0.094, 0.102, 2.0, 0, 0.01), _rg(0.272, 0.055, 0.058, 0.064, 2.0, 0, 0.01), _rg(0.287, 0.02, 0.02, 0.024, 2.0, 0, 0.01)], 16), "armor", hc, off, rot)
+		_rg(0.24, 0.088, 0.094, 0.102, 2.0, 0, 0.01), _rg(0.272, 0.055, 0.058, 0.064, 2.0, 0, 0.01), _rg(0.287, 0.02, 0.02, 0.024, 2.0, 0, 0.01)], 16), shell, hc, off, rot)
 	_p(head, BodyMesh.loft([_rg(0.112, 0.121, 0.131, 0.139, 2.2, 0, 0.008), _rg(0.13, 0.12, 0.13, 0.138, 2.2, 0, 0.008)], 16), "armor", hc.darkened(0.2), off, rot)
 	_p(head, BodyMesh.loft([_rg(0.168, 0.112, 0.12, 0.128, 2.1, 0, 0.008), _rg(0.19, 0.109, 0.117, 0.125, 2.1, 0, 0.008)], 16), "webbing", k.web, off, rot)
 	if goggles_up:
 		_goggles(Transform3D(b, off + b * Vector3(0, 0.2, -0.112)), false)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.box(Vector3(0.012, 0.024, 0.11)), "armor", hc.darkened(0.12), off + b * Vector3(sx * 0.113, 0.165, 0.01), rot)
 
 
@@ -818,7 +914,7 @@ func _cvc(team: int) -> void:
 	_p(head, BodyMesh.loft([_rg(0.105, 0.102, 0.112, 0.124, 2.1, 0, 0.01), _rg(0.18, 0.104, 0.112, 0.124, 2.1, 0, 0.01), _rg(0.24, 0.084, 0.09, 0.102, 2.0, 0, 0.01),
 		_rg(0.272, 0.046, 0.05, 0.056, 2.0, 0, 0.01)], 14), "suit", c)
 	_p(head, BodyMesh.loft([_rg(0.15, 0.108, 0.118, 0.128, 2.1, 0, 0.01), _rg(0.18, 0.108, 0.118, 0.128, 2.1, 0, 0.01)], 14), "suit", c.darkened(0.25))
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.cyl(0.055, 0.055, 0.05, 10), "suit", c.darkened(0.15), Vector3(sx * 0.105, 0.115, 0.01), Vector3(0, 0, PI / 2))
 	_p(head, Res.box(Vector3(0.01, 0.01, 0.11)), "plain_dark", Color(0.09, 0.09, 0.09), Vector3(-0.098, 0.075, -0.06), Vector3(0.3, 0.5, 0))
 	_p(head, Res.sphere(0.014, 6), "plain_dark", Color(0.09, 0.09, 0.09), Vector3(-0.05, 0.066, -0.095))
@@ -851,7 +947,7 @@ func _watch_cap(c: Color) -> void:
 func _ushanka(c: Color) -> void:
 	_p(head, BodyMesh.loft([_at(HEAD, 0.17, 0.016, 2.2), _rg(0.24, 0.098, 0.104, 0.11, 2.4, 0, 0.01), _rg(0.282, 0.092, 0.098, 0.104, 2.6, 0, 0.01)], 14), "suit", c.darkened(0.25))
 	_p(head, BodyMesh.loft([_at(HEAD, 0.14, 0.036, 2.2), _at(HEAD, 0.2, 0.04, 2.2), _rg(0.215, 0.112, 0.124, 0.132, 2.2, 0, 0.006)], 14), "suit", c)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_p(head, Res.box(Vector3(0.026, 0.075, 0.1)), "suit", c, Vector3(sx * 0.108, 0.24, 0.012), Vector3(0, 0, -sx * 0.18))
 
 
@@ -882,7 +978,8 @@ func _soft_cap(c: Color, cross: bool) -> void:
 ## dot on the short one), quad-rail handguard with a vertical grip, A-frame
 ## front sight, barrel and flash hider, buffer tube and collapsible stock.
 ## Gun space: forward -z, the bore 2 cm above the receiver's centreline.
-func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void:
+## (static: the first-person view builds the commander's rifle with it too)
+static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, fore_z := -0.3) -> void:
 	var hg := 0.16 if short else 0.22  # handguard length
 	var bz := -0.4 if short else -0.52  # muzzle
 	Res.mi(g, Res.box(Vector3(0.032, 0.07, 0.2)), Res.mat(poly), Vector3(0, -0.02, -0.03), Vector3.ZERO, false)
@@ -905,7 +1002,7 @@ func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void
 	var hz := -0.15 - hg * 0.5
 	Res.mi(g, Res.box(Vector3(0.046, 0.046, hg)), Res.mat(furn), Vector3(0, 0.02, hz), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.02, 0.012, hg)), Res.mat(steel), Vector3(0, 0.049, hz), Vector3.ZERO, false)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		Res.mi(g, Res.box(Vector3(0.012, 0.02, hg * 0.8)), Res.mat(steel), Vector3(sx * 0.028, 0.02, hz), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.026, 0.075, 0.03)), Res.mat(furn), Vector3(0, -0.04, fore_z), Vector3(0.1, 0, 0), false)
 	if not short:
@@ -923,7 +1020,7 @@ func _m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool) -> void
 ## An AKM: stamped receiver with its ribbed dust cover and rear sight block,
 ## wooden handguards round the barrel and gas tube, front sight block and
 ## slant brake, a curved 30-round steel magazine, wooden grip and stock.
-func _akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
+static func akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
 	Res.mi(g, Res.box(Vector3(0.04, 0.075, 0.25)), Res.mat(steel_dark), Vector3(0, 0.0, -0.02), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.042, 0.022, 0.23)), Res.mat(steel_dark), Vector3(0, 0.045, -0.01), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.03, 0.025, 0.05)), Res.mat(steel_dark), Vector3(0, 0.048, -0.16), Vector3.ZERO, false)
@@ -1050,7 +1147,7 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			Soldier.Act.CRAWL, Soldier.Act.CLIMB, Soldier.Act.DIVE, Soldier.Act.FLINCH, Soldier.Act.PICKUP, Soldier.Act.LIMP,
 			Soldier.Act.VAULT, Soldier.Act.DAZED, Soldier.Act.MELEE, Soldier.Act.HANDSUP, Soldier.Act.LAUNCH,
 			Soldier.Act.IDLE_CHAT, Soldier.Act.IDLE_LAUGH, Soldier.Act.IDLE_SMOKE, Soldier.Act.IDLE_SIT, Soldier.Act.IDLE_STRETCH, Soldier.Act.IDLE_LOOK,
-			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED]:
+			Soldier.Act.SMOTHER, Soldier.Act.COOK, Soldier.Act.WINDED, Soldier.Act.CHUTE, Soldier.Act.ROPE]:
 		ik_l = false
 		ik_r = false
 	if act == Soldier.Act.IDLE_CHECK:
@@ -1199,6 +1296,40 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				t_head = Vector3(-0.15, 0, 0)
 				show_nade = true
 				k = 12.0
+			Soldier.Act.CHUTE:
+				# under the canopy: hands up on the risers, feet and knees together
+				# and a little bent for the landing, the rifle slung, looking down
+				# at where he's going
+				var swing := sin(act_time * 1.5 + seedf) * 0.06
+				_sling()
+				t_arl = Vector3(PI - 0.45, 0, -0.3)
+				t_arr = Vector3(PI - 0.45, 0, 0.3)
+				t_fal = Vector3(0.35, 0, 0)
+				t_far = Vector3(0.35, 0, 0)
+				t_thl = Vector3(0.3 + swing, 0, 0.04)
+				t_thr = Vector3(0.3 + swing, 0, -0.04)
+				t_shl = Vector3(-0.5, 0, 0)
+				t_shr = Vector3(-0.5, 0, 0)
+				t_torso = Vector3(-0.08, 0, swing)
+				t_head = Vector3(0.3, 0, 0)
+			Soldier.Act.ROPE:
+				# down the fast rope: no harness, just his gloves and his boots. Hands
+				# one over the other on the rope in front of his face, elbows in,
+				# knees up and feet clamped round it as the brake, the rifle slung
+				# across his back, looking down for the ground
+				var jig := sin(act_time * 7.0 + seedf) * 0.03
+				_sling()
+				t_arl = Vector3(2.05, 0, -0.38)
+				t_arr = Vector3(1.75, 0, 0.38)
+				t_fal = Vector3(1.15, 0, 0)
+				t_far = Vector3(1.35, 0, 0)
+				t_thl = Vector3(0.95 + jig, 0, 0.1)
+				t_thr = Vector3(0.8 - jig, 0, -0.1)
+				t_shl = Vector3(-1.25, 0, 0)
+				t_shr = Vector3(-1.05, 0, 0)
+				t_torso = Vector3(-0.14, 0, jig * 0.5)
+				t_head = Vector3(0.35, 0, 0)
+				k = 14.0
 			Soldier.Act.WINDED:
 				# blown: bent over, hands on his knees, his back heaving; the rifle
 				# hangs from its sling
@@ -1394,11 +1525,6 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 			_launch_grips = true
 			ik_l = true
 			ik_r = true
-	if tails:
-		# the bandana's tails stream out behind him as he runs, and stir when he's still
-		var stream := clampf(speed / 5.0, 0.0, 1.0) if life == 0 else 0.0
-		var flap := sin(Time.get_ticks_msec() * 0.009 + seedf) * (0.05 + 0.15 * stream)
-		t_tails = Vector3(-0.3 - stream * 1.0 + flap, flap * 0.6, 0.0)
 	gun.visible = show_gun and not (crew and life == 0)
 	pistol.visible = show_pistol
 	nade.visible = show_nade and life == 0
@@ -1408,15 +1534,24 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 	_apply(dt, k)
 	if skinned:
 		skinned.ground_y = global_position.y
+		# Up on a tower's gallery, a catwalk, a roof or an upper floor, the
+		# ground his feet look for is under him, not the earth far below: reaching
+		# for it sank him through the floor. (One ground read a frame, near men only.)
+		if _ground_fn.is_valid():
+			var aloft := global_position.y - float(_ground_fn.call(global_position)) > ALOFT
+			skinned.ground_height = Callable() if aloft else _ground_fn
 		if posture != Soldier.Post.CROUCH: skinned.kneel_weight = 0.0
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.
 			if revived: skinned.revive()
-			var captured_walk := not over_wall and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
+			# Firing over a wall is a pose for a man standing at it: once he moves off
+			# along it or away, he walks as anyone does.
+			var captured_walk := not (over_wall and speed < 0.25) and not (cover_h > Cover.KNEEL_MAX and speed < 0.1) and (posture == Soldier.Post.STAND or (posture == Soldier.Post.CROUCH and rifle_driver != null))
 			var activity := "mixamo_basic_shooter__toss_grenade" if act == Soldier.Act.THROW else "mixamo_activities__Smoking" if act == Soldier.Act.IDLE_SMOKE else ("mixamo_activities__Digging" if act == Soldier.Act.BUILD else "")
 			if posture == Soldier.Post.STAND:
 				if act == Soldier.Act.LIMP: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_idle"
-				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_stumble_idle"
+				# Dazed, he reels where he stands and stumbles along when he moves.
+				elif act == Soldier.Act.DAZED: activity = "mixamo_injured__injured_walk" if speed > 0.1 else "mixamo_injured__injured_stumble_idle"
 				elif act == Soldier.Act.IDLE_CHAT: activity = "mixamo_activities__Talking"
 				elif act == Soldier.Act.IDLE_LAUGH: activity = "mixamo_activities__Laughing"
 				elif act == Soldier.Act.IDLE_STRETCH: activity = "mixamo_activities__Arm_Stretching"
@@ -1429,9 +1564,26 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				activity = "mixamo_activities__Crouch_Throw_Grenade"
 			if trench_step != 0:
 				activity = MixamoClips.STEP_UP if trench_step > 0 else MixamoClips.STEP_DOWN
-			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
-			var captured_prone := rifle_driver != null and posture == Soldier.Post.PRONE and (speed < 0.1 or skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Forward")) and act in [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.CRAWL] and not crew and not over_wall and skinned.native_player.has_animation(rifle_driver.PRONE_CLIP)
-			if not captured_prone and not (posture == Soldier.Post.PRONE and captured_activity): _native_prone = false
+			var captured_activity := (trench_step != 0 or speed < 0.1 or act in [Soldier.Act.THROW, Soldier.Act.LIMP, Soldier.Act.DAZED, Soldier.Act.CLIMB]) and not crew and skinned.native_player != null and not activity.is_empty() and skinned.native_player.has_animation(activity)
+			# A man throwing himself flat goes down through the captured crouch-to-prone, so
+			# he lands in the prone pose he keeps rather than in a frozen dive that then
+			# kneels up and lies down a second time.
+			var diving := act == Soldier.Act.DIVE and rifle_driver != null and skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Idle")
+			# Prone, he keeps the captured body whatever he does with it: crawling, backing
+			# off a crest (WALK), pressing his face into the dirt (FLINCH), or crawling along
+			# a low wall. Only lying still behind the wall uses the propped-up firing pose.
+			var captured_prone := rifle_driver != null and (posture == Soldier.Post.PRONE or diving) and (speed < 0.1 or skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Forward")) and act in [Soldier.Act.IDLE, Soldier.Act.SHOOT, Soldier.Act.RELOAD, Soldier.Act.CRAWL, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.FLINCH, Soldier.Act.DIVE] and not crew and not (over_wall and speed < 0.25 and not diving) and skinned.native_player.has_animation(rifle_driver.PRONE_CLIP)
+			# He only goes down through the entry once: a spell in another prone pose
+			# (the wall, a grenade) comes back blended, not with a second lie-down.
+			if posture != Soldier.Post.PRONE and not diving: _native_prone = false
+			elif not captured_prone and rifle_driver != null and not captured_activity:
+				rifle_driver.prone_clip = ""
+				# Already down in another pose: the captured body joins him lying, past the entry.
+				if not _native_prone: rifle_driver.prone_time = 60.0
+				_native_prone = true
+			# Out of the crawl he squares up to where he faces again.
+			if not captured_prone and skinned.rotation.y != 0.0:
+				skinned.rotation.y = 0.0 if absf(skinned.rotation.y) < 0.01 else lerp_angle(skinned.rotation.y, 0.0, 1.0 - exp(-dt * 8.0))
 			if captured_activity:
 				_native_locomotion = false
 				if act in [Soldier.Act.LIMP, Soldier.Act.DAZED]: weapon_slung = true
@@ -1455,10 +1607,18 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 				_native_locomotion = false
 				weapon_slung = false
 				if not skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Idle"): skinned._begin_pose(10)
-				rifle_driver.advance_prone(dt, Vector3.FORWARD.rotated(Vector3.UP, move_yaw) * speed, act, act_time / float(Defs.WEAPONS["rifle"].reload))
+				# Nobody crawls sideways on his belly: to move off to a flank he swings his
+				# body round to point where he is going and crawls forward, then swings back
+				# to face the enemy when he stops. Straight back he still pushes himself back.
+				var crawl_turn := 0.0
+				var heading := wrapf(move_yaw, -PI, PI)
+				if speed > 0.25 and not diving and absf(heading) > 0.6 and absf(heading) < 2.3: crawl_turn = heading
+				skinned.rotation.y = lerp_angle(skinned.rotation.y, crawl_turn, 1.0 - exp(-dt * 5.0))
+				var crawl := Vector3.FORWARD.rotated(Vector3.UP, move_yaw - skinned.rotation.y) * speed
+				rifle_driver.advance_prone(dt, Vector3.ZERO if diving and posture != Soldier.Post.PRONE else crawl, act, act_time / float(Defs.WEAPONS["rifle"].reload))
 				if act == Soldier.Act.RELOAD and not skinned.native_player.has_animation(rifle_driver.PRONE_PACK + "Prone_Reloading"):
 					rifle_driver.reload_in_place(act_time / float(Defs.WEAPONS["rifle"].reload))
-			elif rifle_driver != null and posture != Soldier.Post.PRONE and not crew and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not rifle_driver.prone_clip.is_empty() and rifle_driver.recover_prone(dt):
+			elif rifle_driver != null and posture != Soldier.Post.PRONE and not crew and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not rifle_driver.prone_clip.is_empty() and rifle_driver.recover_prone(dt, speed):
 				_native_locomotion = false
 				weapon_slung = false
 			elif captured_walk and act in [Soldier.Act.IDLE, Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.SHOOT, Soldier.Act.RELOAD] and not crew and (act != Soldier.Act.RELOAD or rifle_driver != null):
@@ -1858,8 +2018,6 @@ func _apply(dt: float, k: float) -> void:
 	_rot(arm_r, t_arr, f)
 	_rot(forearm_l, t_fal, f)
 	_rot(forearm_r, t_far, f)
-	if tails:
-		_rot(tails, t_tails, f)
 	if gun.visible:
 		_mv(gun, t_gun_p, f)
 		_rot(gun, t_gun_r, f)

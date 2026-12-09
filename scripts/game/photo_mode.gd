@@ -37,11 +37,12 @@ const SUPERSAMPLE := 2.0  # the render scale of a supersampled picture
 const SUPERSAMPLE_MAX_PX := 7680.0  # ...as long as its long side stays within this
 const SHOTS_DIR := "user://screenshots"
 ## The times of day, in the order the panel lists them.
-const MOODS := ["day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain"]
+const MOODS := ["day", "golden", "dawn", "dusk", "overcast", "hazy", "night", "rain", "rain_dusk", "rain_night", "snow"]
 ## The camera-and-lens passes (Settings > Lighting & Look): flare and glare,
-## sun shafts, local exposure, eye adaptation, the film look, heat haze. The
+## sun shafts, local exposure, eye adaptation, the film look, heat haze, and
+## the volumetric clouds (VolumetricClouds). The
 ## desktop renderer's only; photo mode turns them on and off for its picture.
-const LENS_KEYS := ["lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze"]
+const LENS_KEYS := ["lens", "shafts", "local_exp", "eye_adapt", "film", "heat_haze", "vol_clouds"]
 
 var world: World
 var active := false
@@ -132,7 +133,7 @@ func enter() -> bool:
 	var ca := a.cam_attr
 	_saved = {
 		"cam": cam.transform, "fov": cam.fov, "near": cam.near, "h": cam.h_offset, "v": cam.v_offset,
-		"mood": a.mood, "exposure": a.env.tonemap_exposure,
+		"mood": a.mood, "battle_mood": world.mood, "exposure": a.env.tonemap_exposure,
 		"adjust": [a.env.adjustment_enabled, a.env.adjustment_brightness, a.env.adjustment_contrast, a.env.adjustment_saturation],
 		"post": a.post_layer.visible,
 		"shader": [post.get_shader_parameter("vignette"), post.get_shader_parameter("grain"), post.get_shader_parameter("tint")],
@@ -220,8 +221,11 @@ func exit() -> void:
 	_undo_capture()
 	var a := world.atmo
 	if is_instance_valid(a):
-		if a.mood != String(_saved.mood):
-			a.apply_mood(String(_saved.mood))
+		# (the battle's own light back: the one it was in, or the weather god
+		# mode turned it to meanwhile)
+		var back := String(_saved.mood) if world.mood == String(_saved.get("battle_mood", world.mood)) else world.mood
+		if a.mood != back:
+			a.apply_mood(back)
 		a.env.tonemap_exposure = float(_saved.exposure)
 		a.env.adjustment_enabled = bool(_saved.adjust[0])
 		a.env.adjustment_brightness = float(_saved.adjust[1])

@@ -10,6 +10,11 @@ extends RefCounted
 ## and drip edges; a flat slab a parapet under a coping, scuppers through it.
 ## Gutters and downpipes come from BuildingFittings.
 
+## How far a tiled gable's verge tiles run on past its barge boards.
+const VERGE := 0.1
+## The lime mortar they're bedded on.
+const MORTAR := Color(0.66, 0.64, 0.6)
+
 
 ## A pitched roof over walls whose tops are at `eave`, pitched at `pitch`
 ## degrees: `L` along the ridge (the gable walls' line; the slopes overhang it
@@ -22,6 +27,7 @@ extends RefCounted
 ##   trim                       fascia and barge-board colour
 ##   gutters                    gutters along both eaves
 ##   downpipes                  [x, side] pairs: a downpipe from that end of that eave
+##   weeds                      a generator: grass grows in the gutters (BuildingWeathering.gutter_weeds)
 ##   wall_face                  half-depth to the walls' outer faces
 ##   gable_inset                how far in from x = ±L/2 the gables stand (0.12)
 static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float, overhang: float, covering: String, col: Color, opts := {}) -> float:
@@ -53,16 +59,28 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 	var gc: Color = opts.get("gable_col", BuildingMaterials.color(gm))
 	for e: float in [-1.0, 1.0]:
 		k.prism(Vector3(face * 2.0, face * tn, 0.25), Vector3(e * (L * 0.5 - gi), eave + face * tn * 0.5 - 0.005, 0), BuildingMaterials.surface(gm), gc, Vector3(0, PI * 0.5, 0))
+	# a tiled roof's verges: the tiles run on past the barge boards up each
+	# gable, bedded on mortar that shows as a pale line under their edge
+	var eaves: String = BuildingMaterials.value(covering, "eaves", "fascia")
+	var verge := VERGE if eaves == "fascia" else 0.0
+	if verge > 0.0:
+		var slope := reach / cos(t)
+		for s: float in [-1.0, 1.0]:
+			var mid := Vector3(0, eave + (face - reach * 0.5) * tn + lift, s * reach * 0.5)
+			var nrm := Vector3(0, cos(t), s * sin(t))
+			for e: float in [-1.0, 1.0]:
+				k.plate(Vector3(verge, th, slope), mid + Vector3(e * (run + verge) * 0.5, 0, 0), kind, col.darkened(0.06), Vector3(s * t, 0, 0), true)
+				k.plate(Vector3(verge - 0.03, 0.035, slope), mid + Vector3(e * (run * 0.5 + 0.028 + (verge - 0.03) * 0.5), 0, 0) - nrm * (th * 0.5 + 0.0175), trim_kind, MORTAR, Vector3(s * t, 0, 0))
 	# the ridge
 	match BuildingMaterials.value(covering, "ridge", "round"):
 		"round":
-			k.cyl(0.11, 0.11, run, Vector3(0, eave + rise - 0.03, 0), kind, col.darkened(0.22), Vector3(0, 0, PI * 0.5), 8)
+			var ry := eave + rise - 0.03
+			ridge_tiles(k, Vector3(-(run * 0.5 + verge), ry, 0), Vector3(run * 0.5 + verge, ry, 0), 0.11, kind, col.darkened(0.22))
 		"capping":
 			for s: float in [-1.0, 1.0]:
 				k.plate(Vector3(run + 0.02, 0.014, 0.34), Vector3(0, eave + rise + 0.008 - 0.17 * sin(t), s * 0.17 * cos(t)), "steel", col.darkened(0.15), Vector3(s * t, 0, 0), true)
 	# along the eaves a fascia board (or a drip edge on sheet); up the gables
 	# the barge boards, their tops flush with the covering
-	var eaves: String = BuildingMaterials.value(covering, "eaves", "fascia")
 	for s: float in [-1.0, 1.0]:
 		if eaves == "fascia":
 			k.plate(Vector3(run, 0.17, 0.028), Vector3(0, edge - 0.03, s * (reach + 0.015)), trim_kind, trim_col, Vector3.ZERO, true)
@@ -76,6 +94,8 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 		var gz := reach + 0.07
 		for s: float in [-1.0, 1.0]:
 			BuildingFittings.gutter(k, Vector3(-run * 0.5, gy, s * gz), Vector3(run * 0.5, gy, s * gz), Vector3(0, 0, s))
+			if opts.get("weeds") is RandomNumberGenerator:
+				BuildingWeathering.gutter_weeds(k, Vector3(-run * 0.5, gy, s * gz), Vector3(run * 0.5, gy, s * gz), opts.weeds)
 		for dp: Array in opts.get("downpipes", []):
 			var x: float = dp[0]
 			var s: float = dp[1]
@@ -122,9 +142,9 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 	var tile := col.darkened(0.22)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			k.rod(Vector3(sx * ex, low + lift, sz * ez), Vector3(sx * half, top, 0), 0.09, kind, tile, 6)
+			ridge_tiles(k, Vector3(sx * ex, low + lift, sz * ez), Vector3(sx * half, top, 0), 0.09, kind, tile, 4)
 	if half > 0.05:
-		k.rod(Vector3(-half, top, 0), Vector3(half, top, 0), 0.11, kind, tile, 8)
+		ridge_tiles(k, Vector3(-half, top, 0), Vector3(half, top, 0), 0.11, kind, tile)
 	# fascia boards and gutters round all four sides
 	for q in 4:
 		var turn := Basis(Vector3.UP, q * PI * 0.5)
@@ -134,12 +154,79 @@ static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, o
 		if opts.get("gutters", false):
 			var gz := reach + 0.07
 			BuildingFittings.gutter(k, turn * Vector3(-run * 0.5, low - 0.1, gz), turn * Vector3(run * 0.5, low - 0.1, gz), turn * Vector3(0, 0, 1))
+			if opts.get("weeds") is RandomNumberGenerator:
+				BuildingWeathering.gutter_weeds(k, turn * Vector3(-run * 0.5, low - 0.1, gz), turn * Vector3(run * 0.5, low - 0.1, gz), opts.weeds)
 	if opts.get("gutters", false):
 		for dp: Array in opts.get("downpipes", []):
 			var x: float = dp[0]
 			var s: float = dp[1]
 			BuildingFittings.downpipe(k, Vector3(x, low - 0.12, s * (ez + 0.07)), Vector3(x, 0.12, s * (fz + 0.06)))
 	return fz * tn + lift
+
+
+## Ridge (or hip) tiles from `a` to `b`, `r` round: half-round tiles a
+## hand under half a metre long, each a little narrower at its far end where
+## the next one's socket laps over it, bedded on mortar that shows as a band at
+## every joint. Only the half that shows is built (an open arc, a little more
+## than half round so it beds down onto the slopes), in two cached shapes a
+## length: the tiles and the joints.
+static func ridge_tiles(k: BuildingKit, a: Vector3, b: Vector3, r: float, kind: String, col: Color, segs := 5) -> void:
+	var ln := snappedf(a.distance_to(b), 0.05)
+	if ln < 0.1:
+		return
+	var n := maxi(1, int(round(ln / RIDGE_TILE)))
+	var tl := ln / n
+	var tiles := BuildingKit.shape("ridge|%.2f|%.3f|%d" % [ln, r, segs], func() -> Array:
+		var out: Array = []
+		var tile := _half_tube(r, r * 0.94, tl - 0.01, segs)
+		for i in n:
+			out.append([tile, Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + (i + 0.5) * tl, 0))])
+		return out)
+	# (the tube's arc is round its +z: turned so that's as near up as it goes)
+	var y := (b - a).normalized()
+	var z := (Vector3.UP - y * y.dot(Vector3.UP)).normalized()
+	var xf := Transform3D(Basis(y.cross(z), y, z), (a + b) * 0.5)
+	k.part(tiles, kind, xf, col)
+	if n > 1:
+		var joints := BuildingKit.shape("ridge_joints|%.2f|%.3f|%d" % [ln, r, segs], func() -> Array:
+			var out: Array = []
+			var band := _half_tube(r * 1.02, r * 1.02, 0.025, segs)
+			for i in range(1, n):
+				out.append([band, Transform3D(Basis.IDENTITY, Vector3(0, -ln * 0.5 + i * tl, 0))])
+			return out)
+		k.part(joints, "paint", xf, MORTAR.darkened(0.3), false)
+
+
+static var _tubes := {}
+
+
+## An open arc of tube along y, `ln` long, `r0` round at its foot and `r1` at
+## its head, over the top (+z) and a little down either side: `segs` faces.
+static func _half_tube(r0: float, r1: float, ln: float, segs: int) -> ArrayMesh:
+	var key := "%.3f|%.3f|%.3f|%d" % [r0, r1, ln, segs]
+	if _tubes.has(key):
+		return _tubes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var from := deg_to_rad(-30.0)
+	var to := deg_to_rad(210.0)
+	for i in segs:
+		var p := from + (to - from) * i / segs
+		var q := from + (to - from) * (i + 1) / segs
+		var dp := Vector3(cos(p), 0, sin(p))
+		var dq := Vector3(cos(q), 0, sin(q))
+		var quad := [dp * r0 + Vector3(0, -ln * 0.5, 0), dq * r0 + Vector3(0, -ln * 0.5, 0), dq * r1 + Vector3(0, ln * 0.5, 0), dp * r1 + Vector3(0, ln * 0.5, 0)]
+		var nrm := [dp, dq, dq, dp]
+		for j: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(nrm[j])
+			st.add_vertex(quad[j])
+	var m := st.commit()
+	_tubes[key] = m
+	return m
+
+
+## How long a ridge tile is.
+const RIDGE_TILE := 0.45
 
 
 ## The height of a pitched roof's underside at (x, z) over walls whose outer
@@ -167,10 +254,12 @@ static func _laps(k: BuildingKit, run: float, slope: float, c: Vector3, ang: flo
 ##   material, col  the parapet's (the walls')        parapet  its height (0.55; 0 for none)
 ##   scuppers       how many (2)                        wall_face  half-depth to the walls' faces (W/2 + 0.2)
 ##   hatch          a roof hatch
+##   deck           what the deck is covered in, its colour (BuildingMaterials.deck_color; the bare deck)
 static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> void:
 	var material: String = opts.get("material", "plaster")
 	var col: Color = opts.get("col", BuildingMaterials.color(material))
-	k.box(Vector3(L + 0.1, 0.2, W + 0.1), Vector3(0, y + 0.1, 0), "roof_concrete")
+	var deck: Color = opts.get("deck", BuildingMaterials.color("roof_concrete"))
+	k.box(Vector3(L + 0.1, 0.2, W + 0.1), Vector3(0, y + 0.1, 0), "roof_concrete", deck)
 	var ph: float = opts.get("parapet", 0.55)
 	if ph <= 0.0:
 		k.plate(Vector3(L + 0.16, 0.07, W + 0.16), Vector3(0, y + 0.22, 0), "concrete", Color(0.5, 0.49, 0.46), Vector3.ZERO, true)
@@ -199,7 +288,7 @@ static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> vo
 		k.plate(Vector3(0.88, 0.04, 0.88), hp + Vector3(0, 0.3, 0), "metal_dark", Color(0.3, 0.32, 0.3), Vector3.ZERO, true)
 	var wear: RandomNumberGenerator = opts.get("wear", null)
 	if wear != null:
-		flat_wear(k, L - 0.26, W - 0.26, y + 0.2, wear)
+		flat_wear(k, L - 0.26, W - 0.26, y + 0.2, wear, deck)
 
 
 ## Years on a flat roof `L` by `W` inside its parapets, its deck at `y`: dark
@@ -207,24 +296,47 @@ static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> vo
 ## leaks, moss in the angle along a parapet, a vent pipe or two. The stains
 ## are BuildingWeathering.stain on the deck (its own surface, so they fade
 ## into it).
-static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator) -> void:
+## `cover` is the deck's colour, so the stains fade into it and the patches
+## are of the same stuff, newer. `vents`: the odd vent pipe through it (a roof
+## whose plant is laid out by its builder has its own); `surface` the deck's
+## (a felted roof's stains are felt).
+static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true, surface := "roof_concrete", tide := false) -> void:
 	# the deck as a face: x along, face y toward -z, out of it up
 	var deck := k.at_point(Vector3(0, y, 0), Vector3(-PI * 0.5, 0, 0))
-	var white := func(_p: Vector2) -> Color: return Color(1, 1, 1)
+	var tint := Mats.tint_for(surface, cover)
+	var white := func(_p: Vector2) -> Color: return tint
 	for i in rng.randi_range(1, 3):
 		var r := rng.randf_range(0.6, 1.4)
 		var c := Vector2(rng.randf_range(-L * 0.5 + r, L * 0.5 - r), rng.randf_range(-W * 0.5 + r, W * 0.5 - r))
 		var ph := rng.randf() * TAU
 		var tone: Color = Color(0.5, 0.5, 0.48) if rng.randf() < 0.6 else Color(0.52, 0.6, 0.4)
-		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), "roof_concrete", white, tone, func(u: float, v: float) -> float:
+		# (on a membrane, grey-brown silt rather than algae)
+		if tide:
+			tone = Color(0.6, 0.54, 0.45)
+		var fill := 0.6
+		var band := func(u: float, v: float) -> float:
 			var q := Vector2(u * 2.0 - 1.0, v * 2.0 - 1.0)
 			var d := q.length() * (1.0 + 0.2 * sin(q.angle() * 3.0 + ph))
 			# (a tide mark: darkest at its edge, where the water dried last)
-			return clampf((1.0 - d) * 1.5, 0.0, 1.0) * 0.6 + clampf(1.0 - absf(d - 0.75) * 5.0, 0.0, 1.0) * 0.4, 11, 11)
+			return clampf((1.0 - d) * 1.5, 0.0, 1.0) * fill + clampf(1.0 - absf(d - 0.75) * 5.0, 0.0, 1.0) * (1.0 - fill)
+		if tide:
+			# (`tide`: the silt a membrane's pond leaves as it dries, a broad
+			# soft band where its edge stood a while, wider and heavier on its
+			# low side, the roof falling to +x, ragged round, and a faint
+			# film over what it covered)
+			band = func(u: float, v: float) -> float:
+				var q := Vector2(u * 2.0 - 1.0, v * 2.0 - 1.0)
+				var a := q.angle()
+				var d := q.length() * (1.0 + 0.14 * sin(a * 3.0 + ph) + 0.07 * sin(a * 7.0 + ph * 2.0))
+				var width := 0.13 + 0.06 * (q.x * 0.5 + 0.5)
+				var heavy := 0.55 + 0.3 * sin(a * 2.0 + ph * 1.7) + 0.15 * q.x
+				var ring := exp(-pow((d - 0.68) / width, 2.0)) * heavy
+				return clampf(maxf(ring, smoothstep(0.75, 0.45, d) * 0.22), 0.0, 1.0)
+		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), surface, white, tone, band, 18 if tide else 11, 15 if tide else 11)
 	for i in rng.randi_range(0, 2):
 		var s := Vector2(rng.randf_range(0.8, 2.0), rng.randf_range(0.6, 1.4))
 		var p := Vector3(rng.randf_range(-L * 0.5 + s.x * 0.6, L * 0.5 - s.x * 0.6), 0.004 + i * 0.002, rng.randf_range(-W * 0.5 + s.y * 0.6, W * 0.5 - s.y * 0.6))
-		k.plate(Vector3(s.x, 0.006, s.y), Vector3(p.x, y + p.y, p.z), "roof_concrete", Color(0.36, 0.36, 0.35).lightened(rng.randf_range(0.0, 0.2)), Vector3(0, rng.randf_range(-0.08, 0.08) + (PI * 0.5 if rng.randf() < 0.3 else 0.0), 0))
+		k.plate(Vector3(s.x, 0.006, s.y), Vector3(p.x, y + p.y, p.z), surface, cover.darkened(0.3).lightened(rng.randf_range(0.0, 0.2)), Vector3(0, rng.randf_range(-0.08, 0.08) + (PI * 0.5 if rng.randf() < 0.3 else 0.0), 0))
 	if rng.randf() < 0.6:
 		# moss along the foot of one parapet
 		var along := L if rng.randf() < 0.5 else W
@@ -234,9 +346,11 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 		var moss := deck.at_point(Vector3(0, 0, 0), Vector3(0, 0, turn))
 		var lo := rng.randf_range(-0.4, 0.1) * along
 		var hi := lo + rng.randf_range(0.3, 0.6) * along
-		BuildingWeathering.stain(moss, Rect2(lo, e * off - (0.7 if e > 0.0 else 0.0), hi - lo, 0.7), "roof_concrete", white, Color(0.45, 0.58, 0.28), func(u: float, v: float) -> float:
+		BuildingWeathering.stain(moss, Rect2(lo, e * off - (0.7 if e > 0.0 else 0.0), hi - lo, 0.7), surface, white, Color(0.45, 0.58, 0.28), func(u: float, v: float) -> float:
 			var wall := v if e > 0.0 else 1.0 - v
 			return pow(wall, 1.5) * (1.0 - absf(u * 2.0 - 1.0)) * 1.4, 8, 4, 15 - (8 if e > 0.0 else 4))
+	if not vents:
+		return
 	for i in rng.randi_range(0, 2):
 		BuildingFittings.flue(k, Vector3(rng.randf_range(-L * 0.4, L * 0.4), y, rng.randf_range(-W * 0.4, W * 0.4)), 0.05, rng.randf_range(0.4, 0.7))
 
@@ -270,6 +384,18 @@ static func canopy(k: BuildingKit, width: float, depth: float, covering: String,
 	for sx: float in [-1.0, 1.0]:
 		var x := sx * (width * 0.5 - 0.12)
 		k.beam(Vector3(x, -0.6, 0.02), Vector3(x, -0.2, depth * 0.8), 0.06, 0.06, "wood_dark", trim_col)
+
+
+## How high the sheet of a run of north lights (as `sawtooth` lays them,
+## centred on x = 0) stands over the roof under it at `x`: up each tooth's
+## slope, nothing in the valleys between.
+static func sawtooth_rise(L: float, teeth: int, rise: float, x: float) -> float:
+	var p := L / teeth
+	var sl := p * 0.78
+	var u := fposmod(x + L * 0.5, p)
+	if x < -L * 0.5 or x > L * 0.5 or u > sl:
+		return 0.0
+	return rise * u / sl
 
 
 ## A run of north lights over a roof whose top is at the kit's origin, `L`

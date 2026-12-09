@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-nav-regions.md",
+  "summary": "NavRaster.build_regions floods without allocating a neighbour array per cell and keeps x and y instead of dividing, and Nav.finalize runs the three grids' fills on worker threads at once.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: measured before and after (Nav.finalize 3.8 to 2.8 s at 1 km, 12.3 to 7.3 s at 2 km), with the region labels hashed identical to main on seeds 3 and 7, Bridgehead and a 2 km map.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

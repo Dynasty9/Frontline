@@ -14,6 +14,7 @@ The front page (web/) shows the game with footage recorded in the game itself, a
 | `media/hero.mp4` + `.jpg` | full-screen hero loop; also the closing section | `outputs.hero` |
 | `media/{infantry,squads,armour,fires,sea}.mp4` + `.jpg` | the five feature rows (`clip:` in `web/src/components/features.tsx`) | `outputs.<name>` |
 | `media/reel.mp4` + `.vtt` + `.jpg` | "Watch the footage" dialog, with sound and sound captions | `outputs.reel`, `stills.reel` |
+| `media/look.mp4` + `.jpg` | the same dialog's "Light and weather" film: one town in every light and weather, silent, looping | `outputs.look`, `stills.look` (the `look-*` takes: AI-vs-AI battles, since missions bring their own weather and ignore `--mood`) |
 | `media/m-<mission>.jpg` | mission cards | `stills.m-<mission>` |
 | `COUNTS`, `MISSIONS`, `RADIO`, `HARDWARE`, `TICKER` | stats, tickers, feature copy, mission cards, radio log | `web/src/lib/intel.ts` |
 
@@ -23,6 +24,18 @@ The front page (web/) shows the game with footage recorded in the game itself, a
 - **Python 3** with Pillow and numpy; **Node 22.12+** for the website's checks.
 - **An encoder**: ffmpeg on the PATH, or Windows (Media Foundation via `scripts/encode_mf.ps1`; nothing to install).
 - **The takes folder**: `--work DIR`, else `FRONTLINE_FOOTAGE_DIR`, else `<system temp>/frontline-footage`. Takes live in `WORK/takes/` (100-500 MB each, about 3 GB in all) and are kept between sessions on purpose: an output can only be rebuilt from the takes it was cut from, and each take's `NAME.json` records when and at which commit it was recorded. Don't put them in a session scratchpad, and don't delete them because they look stale. If they're gone, rebuilding any output means re-recording its takes and choosing all its cuts again.
+
+## Refresh everything the site shows, in one command
+
+On a machine with a GPU (the High-quality movie writer times out on software rendering, so GitHub's runners can't do this), from an up-to-date checkout of `main` with nothing else in it:
+
+```sh
+python3 .agents/skills/website-footage/scripts/site_media.py refresh --pr
+```
+
+It fixes the counts (`check_intel.py --fix`), re-renders every clip and still that is in `web/public/media` with the cuts in `shots.json` (`record.py --render ... --install`), writes `rendered.json` (the game commit it rendered from, and when), checks the copy again, then commits that on a `site-media/DATE` branch and opens a draft pull request. `--if-changed` skips it all when the game hasn't changed since `rendered.json`. It takes about an hour. Watch the clips in the pull request before merging: when the game's timing changes, a fixed cut can land on a camera glide or empty ground; fix that cut's `from`/`to` (steps 3 and 4 below) and run it again.
+
+`site_media.py status` says how many game commits have landed since the footage was rendered. The Guards workflow prints it in its job summary and fails when the site's copy no longer matches the game (`check_intel.py`). The **Release workflow won't start** while the footage is older than the game or the copy is stale; tick "Release with out-of-date website footage" to release anyway.
 
 ## Re-render a finished clip
 

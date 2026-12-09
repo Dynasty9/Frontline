@@ -133,6 +133,10 @@ func _squad_detail(mem: Array) -> void:
 	var st: Dictionary = hud.squad_state(mem[0].sid, mem)
 	var x := UiKit.caps_at(self, Vector2(0, NAME_Y), cs, 17, UiKit.TEXT)
 	x += 10.0 + UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), _squad_name(mem), 11, UiKit.FAINT)
+	# its veterancy: chevrons, and how far into the next
+	var vw := MapSymbols.vet_chevrons(self, x + 10.0, NAME_Y - 6.0, int(st.vet), float(st.vet_p))
+	if vw > 0.0 and int(st.vet) > 0:
+		UiKit.caps_at(self, Vector2(x + 14.0 + vw, NAME_Y), Veterancy.NAMES[int(st.vet)], 10, MapSymbols.VET_GOLD)
 	# right: its nerve, then how many are still fighting
 	var rx := size.x - UiKit.mono_w("%d/%d" % [alive, mem.size()], 12)
 	UiKit.mono_at(self, Vector2(rx, NAME_Y), "%d/%d" % [alive, mem.size()], 12, UiKit.TEXT if alive * 2 > mem.size() else UiKit.BAD)
@@ -238,7 +242,7 @@ static func _role(s: Soldier) -> String:
 		return "MED"
 	var u := String(s.utype)
 	return {"rifleman": "RFL", "engineer": "ENG", "mg_gunner": "MG", "at_soldier": "AT", "fighter": "FTR", "digger": "DIG", "pkm": "MG",
-		"rpg": "RPG", "fpv_op": "FPV", "mortar_gunner": "MOR", "r_mortar": "MOR", "crewman": "CRW", "r_crewman": "CRW", "bearer": "STR"}.get(u, u.substr(0, 3).to_upper())
+		"rpg": "RPG", "fpv_op": "FPV", "mortar_gunner": "MOR", "r_mortar": "MOR", "crewman": "CRW", "r_crewman": "CRW", "bearer": "STR", "commander": "CDR", "r_commander": "CDR", "aa_soldier": "AA", "igla": "AA"}.get(u, u.substr(0, 3).to_upper())
 
 
 ## PLAN › MOVE › ASSAULT › SECURE, the current step in the accent.
@@ -257,7 +261,10 @@ func _stepper(at: Vector2, phase: String) -> void:
 
 func _unit_detail(s: Soldier) -> void:
 	var x := UiKit.caps_at(self, Vector2(0, NAME_Y), s.sname, 17, UiKit.TEXT)
-	UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), String(s.udef.get("name", s.utype)), 11, UiKit.FAINT)
+	x += 10.0 + UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), String(s.udef.get("name", s.utype)), 11, UiKit.FAINT)
+	if s.team == hud.world.local_team:
+		# who he is (only your own men: you don't know the enemy's)
+		UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), Personality.describe(s.pers, s.team), 11, UiKit.DIM)
 	var dt := s.doing_text() if s.doing_text() != "" else "Waiting for orders"
 	UiKit.mono_at(self, Vector2(0, CODE_Y), "DIRECT COMMAND · " + dt.to_upper(), 12, Hud.CAT_COLORS.get(s.doing_cat(), UiKit.DIM))
 	UiKit.rule(self, Vector2(0, CODE_Y + 11.5), Vector2(size.x, CODE_Y + 11.5))
@@ -349,6 +356,16 @@ func _structure_info(st: Structure) -> float:
 			var who: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
 			y = _row(y, "Taking", "%s %d%%" % [who, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
 		return y + 4.0
+	# (an HQ can't be knocked down, only overrun: no state bar)
+	if st.skind == "depot":
+		if st.team != lt and lt >= 0:
+			y = _row(y, "To take", "MEN WITHIN %dM · NONE OF THEIRS · WINS THE BATTLE" % int(Defs.HQ_RADIUS), UiKit.TEXT)
+		else:
+			y = _row(y, "Hold", "LOSE IT AND WE LOSE THE BATTLE", UiKit.TEXT)
+		if st.cap_prog > 0.0 and st.cap_team >= 0:
+			var by: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
+			y = _row(y, "Taking", "%s %d%%" % [by, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
+		return y + 4.0
 	UiKit.caps_at(self, Vector2(0, y), "State", 11, UiKit.FAINT)
 	var f := st.hp / maxf(1.0, st.max_hp)
 	UiKit.steps(self, Vector2(96, y - 10), f * 20.0, 20, _health_col(f), 6.0, 10.0)
@@ -359,7 +376,10 @@ func _structure_info(st: Structure) -> float:
 	if st.skind == "fob":
 		y = _row(y, "Supply", str(int(st.supply)), UiKit.TEXT)
 		if st.wrecked:
-			y = _row(y, "Wrecked", "REPAIR TO 50% TO RESTORE", UiKit.BAD)
+			if st.team == lt or lt < 0:
+				y = _row(y, "Wrecked", "REPAIR TO 50% TO RESTORE", UiKit.BAD)
+			else:
+				y = _row(y, "Wrecked", "SHELL THE RUINS TO RAZE IT, OR TAKE IT", UiKit.GOOD)
 		if st.cap_prog > 0.0 and st.cap_team >= 0:
 			y = _row(y, "Captured", "%s %d%%" % [Defs.TEAM_NAMES[st.cap_team].to_upper(), int(st.cap_prog)], UiKit.BAD)
 		return y + 4.0

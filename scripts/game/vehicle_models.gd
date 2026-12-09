@@ -152,6 +152,79 @@ static func look(kind: String, team: int, seed: int, is_burnt := false) -> Strin
 	return ""
 
 
+## Spare models of the vehicles a battle keeps sending (the supply trucks
+## every minute, the next tank of a kind), built ahead a piece a frame. A
+## side's vehicle can't share a model (its markings, its own kit), so each one
+## arriving built its own in the frame it came: a truck alone a tenth of a
+## second, and a convoy leaving a depot half a second, every minute. Now it
+## takes a finished spare (its kit laid out by the spare's seed rather than its
+## own number: the same standard kit, packed another way) and another is begun.
+static var _spares := {}  # "kind/team" -> Array of finished models, out of the tree
+static var _spare_jobs: Array = []  # [key, Build], the oldest first
+static var _spare_seed := 0
+const SPARES := {"truck": 3}  # how many to keep of a kind (others: one)
+
+
+## A finished spare for that kind and side (null if none is ready), and
+## another begun in its place.
+static func take_spare(kind: String, team: int) -> VehicleModels:
+	var key := "%s/%d" % [kind, team]
+	var ready: Array = _spares.get(key, [])
+	var k: VehicleModels = ready.pop_back() if not ready.is_empty() else null
+	want_spare(kind, team)
+	return k
+
+
+## Spares of that kind and side to be built, up to how many it keeps.
+static func want_spare(kind: String, team: int) -> void:
+	var key := "%s/%d" % [kind, team]
+	var have: int = (_spares.get(key, []) as Array).size()
+	for job: Array in _spare_jobs:
+		if job[0] == key:
+			have += 1
+	for i in int(SPARES.get(kind, 1)) - have:
+		_spare_seed += 1
+		_spare_jobs.append([key, start(kind, team, 7919 * _spare_seed + team)])
+
+
+## The spare being built gets on, for up to `budget_us`.
+static func step_spares(budget_us: int) -> void:
+	if _spare_jobs.is_empty():
+		return
+	var job: Array = _spare_jobs[0]
+	var build: Build = job[1]
+	if not build.step(budget_us):
+		return
+	_spare_jobs.pop_front()
+	if not _spares.has(job[0]):
+		_spares[job[0]] = []
+	(_spares[job[0]] as Array).append(build.k)
+
+
+## Whether every spare asked for is built.
+static func spares_ready() -> bool:
+	return _spare_jobs.is_empty()
+
+
+## Every spare asked for, built now (while a battle loads).
+static func finish_spares() -> void:
+	while not _spare_jobs.is_empty():
+		step_spares(-1)
+
+
+## The battle is over: the spares go (they were never in the tree).
+static func clear_spares() -> void:
+	for job: Array in _spare_jobs:
+		(job[1] as Build).abandon()
+	_spare_jobs.clear()
+	for ready: Array in _spares.values():
+		for k: VehicleModels in ready:
+			if is_instance_valid(k.root):
+				k.root.free()
+	_spares.clear()
+	_spare_seed = 0
+
+
 ## A copy of the model with that look, or null if none is kept yet.
 static func stocked(look_key: String) -> VehicleModels:
 	var kept: VehicleModels = _stock.get(look_key)
@@ -160,8 +233,8 @@ static func stocked(look_key: String) -> VehicleModels:
 
 ## Keeps a copy of a finished model to copy for its look.
 static func stock(look_key: String, k: VehicleModels) -> void:
-	if look_key == "" or _stock.has(look_key):
-		return
+	if look_key == "" or look_key.begins_with("#") or _stock.has(look_key):
+		return  # ("#eid": one vehicle's own model, see Structure._vehicle_model)
 	if _stock.size() >= STOCK_KEEP:
 		for kept: VehicleModels in _stock.values():
 			kept.root.free()
@@ -174,7 +247,7 @@ static func stock(look_key: String, k: VehicleModels) -> void:
 ## gun, the rotor), not the wheels, skirts or plates a driven vehicle works.
 func copy() -> VehicleModels:
 	var c := VehicleModels.new()
-	c.root = root.duplicate() as Node3D
+	c.root = Mats.copy_tree(root)
 	c.burnt = burnt
 	c.wreck = wreck
 	c.surface_family = surface_family
@@ -267,11 +340,14 @@ func scorch_finish() -> ShaderMaterial:
 
 
 ## The burn creeps outwards over the half minute the fire takes hold
-## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started.
+## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started. It
+## starts wide: a vehicle that brews up is burnt black over most of her at
+## once, so nobody takes a knocked-out hull for a live one, and the rest
+## follows as the fire works through her.
 const BURN_SPREAD := 45.0
 static func spread_soot(soot: ShaderMaterial, origin: Vector3, age: float, reach := 1.0) -> void:
 	soot.set_shader_parameter("source_world", origin)
-	soot.set_shader_parameter("extent", (0.46 + 2.1 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
+	soot.set_shader_parameter("extent", (1.1 + 1.46 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
 
 
 func make_impact_plate(side: float, layers := 2) -> ImpactPlate:
@@ -359,6 +435,56 @@ func _merge_holder(n: Node3D, off: Vector3) -> void:
 				Mats.set_inst(child, &"armour_section", 0.0 if n == root else 1.0)
 
 
+## A model's parts listed (Build's first piece of work) a slice at a time,
+## without rewriting the many builders as coroutines: the listing runs on a
+## thread of its own, but only ever while the main thread waits for it (the
+## two hand over with semaphores, never running at once), and _add hands back
+## at the end of each slice's time. So the builders touch the shared caches
+## (Res, Mats) as they always did, one thread at a time; the nodes they make
+## are out of the tree. FL_SLICED_BUILD=0 lists in one go, as before.
+class Sliced:
+	static var enabled := OS.get_environment("FL_SLICED_BUILD") != "0" and not OS.has_feature("nothreads")
+	var k: VehicleModels
+	var thread := Thread.new()
+	var go := Semaphore.new()
+	var back := Semaphore.new()
+	var ends_at := 0
+	var finished := false
+	var _tid := 0
+
+	func _init(model: VehicleModels, make: Callable) -> void:
+		k = model
+		thread.start(_run.bind(make))
+
+	func _run(make: Callable) -> void:
+		_tid = OS.get_thread_caller_id()
+		go.wait()
+		make.call()
+		finished = true
+		back.post()
+
+	## (main thread) The work carried on for about `budget_us`: true once done.
+	## Merging (Mats) hands back at its own points meanwhile (Mats.breathe).
+	func slice(budget_us: int) -> bool:
+		ends_at = Time.get_ticks_usec() + budget_us
+		k._slice = self
+		Mats.slicer = self
+		go.post()
+		back.wait()
+		Mats.slicer = null
+		if finished:
+			thread.wait_to_finish()
+			k._slice = null
+		return finished
+
+	## (the work's thread) Handed back to the main thread once the slice's time
+	## is up. Anyone else (a worker merging something of its own) goes on.
+	func check() -> void:
+		if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
+			back.post()
+			go.wait()
+
+
 ## A model built a piece at a time. A parked car took 100-250 ms to build, a
 ## tank wreck about 200: a hitch each time one came into view. step() does the
 ## next pieces for up to `budget_us` (at least one) and says whether the model
@@ -389,6 +515,8 @@ class Build:
 
 	func step(budget_us: int) -> bool:
 		var started := Time.get_ticks_usec()
+		_budget = budget_us
+		_ends = started + budget_us
 		while not done:
 			if not _next(budget_us < 0):
 				return false  # (its distant mesh isn't ready yet)
@@ -396,11 +524,17 @@ class Build:
 				break
 		return done
 
+	var _budget := -1
+	var _ends := 0  # when this step's budget runs out
+	var _sliced: Sliced
+
 	## The next piece of work: false if it has to wait.
 	func _next(now: bool) -> bool:
 		if _at < 0:
-			if _make.is_valid():
-				_make.call()
+			# Listing a tank's four hundred parts is 25-35 ms, one piece of
+			# work: it goes in slices (Sliced), a slice a frame.
+			if _make.is_valid() and not _piece(_make, now):
+				return false
 			k._merge_order(_top, _top_off, _nodes, _offs)
 			_at = 0
 			_holder_done(false)
@@ -417,25 +551,25 @@ class Build:
 				else:
 					_stage = 1
 			1:
-				if k._parts.has(n):
-					k._parts.erase(n)
-					if _bake == null:
-						_bake = Mats.Bake.new(true)
-					_bake.commit(n)
-				_bake = null
-				k._merge_holder(n, _offs[_at])
+				# Merging a holder's parts (its levels of detail worked out as they
+				# go in) was 15-20 ms for a hull: in slices too.
+				# (keep_flat set only while it works: the frame between slices
+				# merges as it always did)
+				var kept := Mats.keep_flat
+				Mats.keep_flat = not k.burnt
+				var merged := _piece(_merge.bind(n), now)
+				Mats.keep_flat = kept
+				if not merged:
+					return false
 				_stage = 2
 				if k.burnt:
 					_holder_done(true)
 			2:
-				_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
-				if _lod.is_empty():
-					_holder_done(true)
-				elif now:
-					Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0]))
+				if not _piece(_gather.bind(n, now), now):
+					return false
+				if _lod.is_empty() or now:
 					_holder_done(true)
 				else:
-					_job = Mats.bake_groups_later(_lod[0])
 					_stage = 3
 			3:
 				if not Mats.bake_done(_job):
@@ -444,8 +578,51 @@ class Build:
 				_holder_done(true)
 		return true
 
-	## Stops where it is (waiting out a distant mesh in the works, if any).
+	## Some work done in slices (Sliced) when there's a budget, else at once:
+	## true once it's done.
+	func _piece(work: Callable, now: bool) -> bool:
+		if now or _budget <= 0 or not Sliced.enabled:
+			work.call()
+			return true
+		if _sliced == null:
+			_sliced = Sliced.new(k, work)
+		# (what's left of the step's budget, a sliver at least, so it gets on)
+		if not _sliced.slice(maxi(_ends - Time.get_ticks_usec(), 250)):
+			return false
+		_sliced = null
+		return true
+
+	## A holder's noted parts into its meshes, and its nodes merged in. They keep
+	## their triangles (Mats.keep_flat, set by the caller) until its distant mesh
+	## is gathered from them, next: read back from the graphics card, they were
+	## 5 to 30 ms a holder, on a frame of their own as a vehicle came into view.
+	func _merge(n: Node3D) -> void:
+		if k._parts.has(n):
+			k._parts.erase(n)
+			if _bake == null:
+				_bake = Mats.Bake.new(true)
+			_bake.commit(n)
+		_bake = null
+		k._merge_holder(n, _offs[_at])
+
+	## What the holder's distant mesh is made of, and its making started (on a
+	## worker), or with `now` made and attached.
+	func _gather(n: Node3D, now: bool) -> void:
+		_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
+		Mats.drop_flat(n)
+		if _lod.is_empty():
+			return
+		if now:
+			Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0], true))
+		else:
+			_job = Mats.bake_groups_later(_lod[0], true)
+
+	## Stops where it is (finishing a slice of work, or waiting out a distant
+	## mesh in the works, if any).
 	func abandon() -> void:
+		while _sliced != null and not _sliced.slice(1 << 30):
+			pass
+		_sliced = null
 		if _stage == 3:
 			Mats.bake_result(_job)
 		done = true
@@ -578,10 +755,97 @@ static func solid(rings: Array, key: String, smooth := false, bevel := 0.0, beve
 
 ## Two level outlines (x, z pairs, convex, same count) lofted from y0 to y1;
 ## `bevel` / `bevel_bottom` chamfer the top / bottom edge as in solid.
-static func loft(key: String, bottom: Array, top: Array, y0: float, y1: float, bevel := 0.0, bevel_bottom := 0.0) -> ArrayMesh:
-	if _cache.has(_bevel_key(key, bevel, bevel_bottom)):
-		return _cache[_bevel_key(key, bevel, bevel_bottom)]
-	return solid([ring_y(_v2(bottom), y0), ring_y(_v2(top), y1)], key, false, bevel, bevel_bottom)
+## `smooth` rolls the top edge over in a quarter round about `bevel` wide
+## instead (up to 70% of the top's half-width): a pressed or moulded cowling
+## is rounded over its shoulders, and a single chamfer facet only suggests
+## that. The light slides round the roll from above; the outline's gentle
+## corners (under 50 degrees) shade round too, its sharp ones stay creased,
+## and the flat top keeps its plane and its height.
+static func loft(key: String, bottom: Array, top: Array, y0: float, y1: float, bevel := 0.0, bevel_bottom := 0.0, smooth := false) -> ArrayMesh:
+	if not smooth or bevel <= 0.0:
+		if _cache.has(_bevel_key(key, bevel, bevel_bottom)):
+			return _cache[_bevel_key(key, bevel, bevel_bottom)]
+		return solid([ring_y(_v2(bottom), y0), ring_y(_v2(top), y1)], key, false, bevel, bevel_bottom)
+	var skey := "%s|roll%.3f,%.3f" % [key, bevel, bevel_bottom]
+	if _cache.has(skey):
+		return _cache[skey]
+	var base := ring_y(_v2(bottom), y0)
+	var edge := ring_y(_v2(top), y1)
+	var c := _centroid(edge)
+	var reach := INF
+	for i in edge.size():
+		var q := edge[(i + 1) % edge.size()]
+		if edge[i].distance_squared_to(q) > 1e-10:
+			reach = minf(reach, absf((c - edge[i]).dot(Vector3.UP.cross(q - edge[i]).normalized())))
+	var b := minf(bevel, minf((y1 - y0) * 0.6, reach * 0.7))
+	var cut := _inset_ring(edge, Vector3.UP, c, b)
+	while cut.is_empty() and b > 0.01:
+		b *= 0.6
+		cut = _inset_ring(edge, Vector3.UP, c, b)
+	if cut.is_empty():
+		return solid([base, edge], key, false, 0.0, bevel_bottom)
+	# the roll: from b down the side, over the old edge, to b in on the top
+	var side := PackedVector3Array()
+	for i in edge.size():
+		side.append(edge[i].lerp(base[i], b / (y1 - y0)))
+	var rings: Array = [base, side]
+	for s in range(1, 5):
+		var t := s / 4.0
+		var r := PackedVector3Array()
+		for i in edge.size():
+			r.append(side[i] * (1.0 - t) * (1.0 - t) + edge[i] * 2.0 * t * (1.0 - t) + cut[i] * t * t)
+		rings.append(r)
+	var n0 := 0
+	if bevel_bottom > 0.0:
+		var lowered: Array = _chamfered(rings, bevel_bottom, false)
+		n0 = lowered.size() - rings.size()
+		rings = lowered
+	# each side face of the outline its own smoothing group, shared across a
+	# gentle corner, so the long flat flanks stay flat
+	var m := edge.size()
+	var turn := PackedFloat32Array()
+	turn.resize(m)
+	var start := -1
+	for i in m:
+		var d0 := edge[i] - edge[(i - 1 + m) % m]
+		var d1 := edge[(i + 1) % m] - edge[i]
+		turn[i] = 0.0 if d0.length_squared() < 1e-10 or d1.length_squared() < 1e-10 else rad_to_deg(d0.angle_to(d1))
+		if start < 0 and turn[i] > 50.0:
+			start = i
+	var group := PackedInt32Array()
+	group.resize(m)
+	var g := 0
+	for j in m:
+		var i := (maxi(start, 0) + j) % m
+		if j > 0 and turn[i] > 50.0:
+			g += 1
+		group[i] = g + 2
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in rings.size() - 1:
+		var r0: PackedVector3Array = rings[k]
+		var r1: PackedVector3Array = rings[k + 1]
+		var cen := (_centroid(r0) + _centroid(r1)) * 0.5
+		for i in m:
+			var j := (i + 1) % m
+			# (a bottom chamfer is a crease of its own, as in solid)
+			st.set_smooth_group(1 if k < n0 else group[i])
+			_tri(st, r0[i], r0[j], r1[j], cen)
+			_tri(st, r0[i], r1[j], r1[i], cen)
+	for e in [0, rings.size() - 1]:
+		st.set_smooth_group(0xFFFF0 + e)
+		var r: PackedVector3Array = rings[e]
+		var inside := _centroid(rings[1 if e == 0 else rings.size() - 2])
+		for i in range(1, r.size() - 1):
+			_tri(st, r[0], r[i], r[i + 1], inside)
+	st.generate_normals()
+	var arrays := st.commit_to_arrays()
+	var mesh := ArrayMesh.new()
+	if arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_VERTEX] != null and not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		Mats.keep_arrays(mesh, arrays)
+	_cache[skey] = mesh
+	return mesh
 
 
 ## A side profile ((z, y) pairs, convex) extruded across x0..x1; `bevel`
@@ -723,7 +987,7 @@ static func _capsule(r: float, h: float) -> CapsuleMesh:
 ## _unshadow, _restyle for changing it afterwards): _merge_parts puts it
 ## straight into its piece's merged mesh without making a node of it (a tank
 ## is four hundred parts). Otherwise it's made as a node, and that returned.
-func _add(parent: Node3D, mesh: Mesh, kind: String, col, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE, shadow := true) -> Variant:
+func _add(parent: Node3D, mesh: Mesh, kind: String, col: Variant, pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE, shadow := true) -> Variant:
 	if wreck and kind in ["canvas", "cloth", "fabric"]:
 		# burnt away (the note is still handed back, so callers can treat it as made)
 		return [mesh, null, Color(1, 1, 1), shadow, pos, rot, scl, null, null]
@@ -732,14 +996,16 @@ func _add(parent: Node3D, mesh: Mesh, kind: String, col, pos: Vector3, rot := Ve
 		k = "abrams_scorched" if kind in ["abrams_olive", "abrams_sand"] else "burnt"
 	k = VehicleMaterials.key(k, surface_family)
 	var t := Mats.tint_for(k, col) if col is Color and not burnt else Color(1, 1, 1)
-	if burnt and kind in ["glass", "headlamp", "signal_lens"]:
+	if burnt and kind in ["glass", "armor_glass", "headlamp", "signal_lens"]:
 		# A burnt-out vehicle's windows and lamps have cracked out in the heat:
 		# what's left is a sooty empty frame, not rusted steel (the char shader
 		# leaves anything this dark black with soot).
 		t = Color(0.3, 0.3, 0.3)
-	if not burnt and VehicleMaterials.profile(kind, surface_family) in ["armor", "aircraft", "marine"]:
+	if not burnt and VehicleMaterials.profile(kind, surface_family) in ["armor", "aircraft", "marine", "service"]:
 		mesh = VehicleBody.paint_mesh(mesh)
 	var pt := [mesh, Mats.get_mat(k), t, shadow, pos, rot, scl, null, null]
+	if _slice != null:
+		_slice.check()
 	if profiling:
 		_profile(mesh)
 	if not _baking:
@@ -788,6 +1054,7 @@ func _profile(mesh: Mesh) -> void:
 
 
 var _baking := false  # build(): parts are noted down for _merge_parts (see _add)
+var _slice: Sliced = null  # (being listed in slices: see Sliced)
 ## node -> its parts noted down: [mesh, material, tint, shadow, position, rotation,
 ## scale, basis (or null: from rotation and scale), material set over it (or null)]
 var _parts := {}
@@ -1002,16 +1269,16 @@ func _baked() -> void:
 	_parts.clear()
 
 
-func _box(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col = null, rot := Vector3.ZERO, shadow := true) -> Variant:
+func _box(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> Variant:
 	return _add(parent, Res.box(s), kind, col, pos, rot, Vector3.ONE, shadow)
 
 
-func _bag(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col = null, rot := Vector3.ZERO, shadow := true) -> Variant:
+func _bag(parent: Node3D, s: Vector3, pos: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> Variant:
 	return VehicleCloth.bag(self, parent, s, pos, kind, col, rot, shadow)
 
 ## Res.cyl's cylinder at the same size, but with one band of sides: its middle
 ## ring splits a straight side in two and adds triangles, not shape.
-func _cyl(parent: Node3D, r0: float, r1: float, h: float, pos: Vector3, rot: Vector3, kind: String, col = null, segs := 12, shadow := true) -> Variant:
+func _cyl(parent: Node3D, r0: float, r1: float, h: float, pos: Vector3, rot: Vector3, kind: String, col: Variant = null, segs := 12, shadow := true) -> Variant:
 	return _add(parent, VehicleFrames.rod_mesh(r0, r1, h, segs), kind, col, pos, rot, Vector3.ONE, shadow)
 
 
@@ -1031,22 +1298,94 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 
 
 ## Wheel with tyre and hub on a spinning pivot (axis X).
-func _wheel(parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col = null) -> Node3D:
+func _wheel(parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col: Variant = null) -> Node3D:
 	var profile := "aircraft" if surface_family == "aircraft" else ("offroad" if surface_family == "armor" and r >= 0.4 else "road")
 	return VehicleWheels.pneumatic(self, parent, pos, r, w, hub_kind, hub_col, profile)
 
 
-func _team_mark(parent: Node3D, team: int, pos: Vector3, s: Vector3) -> void:
-	if wreck or team < 0:  # (burnt off a wreck with the paint)
+## A side's identification mark, painted on as armies paint them for a
+## campaign (the inverted-V chevrons of 2003, the bands of others): where the
+## old panel box `s` sat, centred on `pos`, on the face its thin axis is the
+## normal of (a roof's faces up, a flank's out to its side, an end's fore or
+## aft). It's brushed on in the vehicle's own paint, so it takes the dust,
+## grime and wear the hull round it takes and never stands clean and dark
+## like a hole in the roof; the side's colour, sunk toward the hull's grey,
+## still tells the sides apart from the battle camera, and so does its shape
+## (`_mark_outline`). Laid on the box's outer face, which stood clear of the
+## hull everywhere the box showed. Burnt off a wreck with the paint.
+## On a curved skin (a tail boom, a fuselage's tapering flank) a flat card
+## stands off the curve with its arms in the air: the caller's `skin` (a
+## point in model space moved onto the skin, a few millimetres proud of it)
+## lays the mark on the curve instead, in finer pieces that follow it.
+func _team_mark(parent: Node3D, team: int, pos: Vector3, s: Vector3, skin := Callable()) -> void:
+	if wreck or team < 0:
 		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = Res.box(s)
-	mi.position = pos
-	# a subdued identification panel, not a toy's coloured sticker
+	var normal := Vector3.UP
+	var along := Vector3.RIGHT
+	var up := Vector3.FORWARD  # (a roof's mark points at the bow)
+	var size := Vector2(s.x, s.z)
+	var thin := s.y
+	if s.x < s.y and s.x <= s.z:
+		normal = Vector3(-1.0 if pos.x < 0.0 else 1.0, 0, 0)
+		along = Vector3.BACK
+		up = Vector3.UP
+		size = Vector2(s.z, s.y)
+		thin = s.x
+	elif s.z < s.y and s.z < s.x:
+		normal = Vector3(0, 0, -1.0 if pos.z < 0.0 else 1.0)
+		up = Vector3.UP
+		size = Vector2(s.x, s.y)
+		thin = s.z
+	var o := pos + normal * thin * 0.5
+	var col := _mark_col(team, false, normal == Vector3.UP)
+	if skin.is_valid():
+		VehicleMarkings.polygons(self, parent, [_mark_outline(team, size)], func(q: Vector2) -> Vector3: return skin.call(o + along * q.x + up * q.y), normal, col, "paint", true, 2)
+		return
+	VehicleMarkings.polygons(self, parent, [_mark_outline(team, size)], func(q: Vector2) -> Vector3: return o + along * q.x + up * q.y, normal, col, "paint", true, 0)
+
+
+## A team mark's outline, `size` (across, up) centred on the origin: the
+## coalition's inverted-V chevron, its arms half the mark's height thick,
+## apex up (toward the bow on a roof or wing); the other side's band, its
+## ends cut on a slant leaning forward. Two shapes, so the sides read apart
+## even where the colour doesn't.
+static func _mark_outline(team: int, size: Vector2) -> PackedVector2Array:
+	# (a flank's mark box is wide and short: a chevron stretched across all of
+	# it, arms half its height thick, read from the battle camera as a smear.
+	# Painted no wider than 1.6 times its height, centred, with slimmer arms,
+	# it reads as a chevron)
+	var wide := size.x > size.y * 1.6
+	var w := minf(size.x, size.y * 1.6) * 0.5
+	var h := size.y * 0.5
+	if team == 0:
+		var t := size.y * (0.34 if wide else 0.52)
+		return PackedVector2Array([Vector2(0, h), Vector2(w, -h + t), Vector2(w, -h), Vector2(0, h - t), Vector2(-w, -h), Vector2(-w, -h + t)])
+	var slant := minf(size.y * 0.6, size.x * 0.3)
+	return PackedVector2Array([Vector2(-w + slant, -h), Vector2(w, -h), Vector2(w - slant, h), Vector2(-w, h)])
+
+
+## A team mark's paint: the side's colour mixed most of the way into a mid
+## grey, as a unit's tactical marks are brushed in flat, subdued paint that
+## the sun and dust fade further: a dusty slate blue for one side and a dull
+## brick for the other, both of about the lightness of the hull round them
+## and of each other. Pale tints of the side's colour glowed (a cornflower
+## or salmon sticker, the loudest thing on a drab vehicle from the battle
+## camera) and a dark navy read as a hole in the roof; mixed this far the
+## side's hue still shows against tan, olive and grey, and so does the mark's
+## shape (`_mark_outline`). A roof's mark (`roof`) faces the sun and the
+## battle camera square on and takes more light than a flank's, so it is
+## mixed a shade darker to come out no brighter. A wing's tip band (`band`)
+## lies flat to the sun across a wide, lit airfoil on a light grey airframe:
+## its paint is the duller still, so it frames the wing without reading as a
+## lit strip.
+static func _mark_col(team: int, band := false, roof := false) -> Color:
 	var tc: Color = Defs.TEAM_COLORS[team]
-	mi.material_override = Res.mat(tc.lerp(Color(0.25, 0.25, 0.25), 0.62).darkened(0.5), 0.85)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+	# (the red side's grey is a warm one: mixed into a neutral grey its red
+	# turned a mauve under the sky's blue light, where a red oxide's brick
+	# stays red)
+	var grey := Vector3(1.0, 0.93, 0.83) if team != 0 else Vector3.ONE
+	var v := 0.35 if band else (0.34 if roof else 0.4)
+	return tc.lerp(Color(grey.x * v, grey.y * v, grey.z * v), 0.8 if band else (0.78 if roof else 0.75))
 
 
 # --- tanks -----------------------------------------------------------------------
@@ -1060,7 +1399,7 @@ func _tank(team: int) -> void:
 	_add(m, loft("t_up", [-1.74, -3.4, 1.74, -3.4, 1.74, 3.2, -1.74, 3.2], [-1.64, -1.85, 1.64, -1.85, 1.64, 3.15, -1.64, 3.15], 0.98, 1.52), cam, null, Vector3.ZERO)
 	# tracks: side profile extruded across x
 	var tp := [-3.45, 0.62, -3.0, 0.06, 2.85, 0.06, 3.35, 0.58, 3.1, 0.98, -3.1, 0.98]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("t_trk", tp, -0.32, 0.32), "track", null, Vector3(s * 1.43, 0, 0))
 		for i in 7:
 			_wheel(m, Vector3(s * 1.45, 0.38, -2.45 + i * 0.8), 0.33, 0.5)
@@ -1088,7 +1427,7 @@ func _tank(team: int) -> void:
 	_box(turret, Vector3(2.2, 0.05, 0.6), Vector3(0, 0.25, 2.15), "gunmetal_w")
 	_box(turret, Vector3(2.2, 0.35, 0.04), Vector3(0, 0.45, 2.45), "gunmetal_w")
 	# stowage bins along the turret sides, the commander's independent sight
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(turret, Vector3(0.3, 0.4, 1.0), Vector3(s * 1.35, 0.36, 1.0), cam, null, Vector3(0, s * -0.12, 0))
 	_box(turret, Vector3(0.3, 0.32, 0.32), Vector3(-0.25, 0.92, -0.15), cam)
 	_box(turret, Vector3(0.24, 0.16, 0.02), Vector3(-0.25, 0.95, -0.32), "glass")
@@ -1112,7 +1451,7 @@ func _tank(team: int) -> void:
 	_box(turret, Vector3(0.36, 0.3, 0.45), Vector3(-0.72, 0.88, -1.15), cam)
 	_box(turret, Vector3(0.3, 0.2, 0.02), Vector3(-0.72, 0.9, -1.38), "glass")
 	# smoke grenade launchers
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 4:
 			_cyl(turret, 0.05, 0.05, 0.25, Vector3(s * (1.12 + i * 0.02), 0.55 + (i % 2) * 0.1, -1.05 + i * 0.12), Vector3(-0.9, 0, s * 0.4), "gunmetal_w", null, 6, false)
 		_cyl(turret, 0.012, 0.012, 2.3, Vector3(s * 0.9, 1.85, 1.6), Vector3.ZERO, "gunmetal_w", null, 4, false)
@@ -1126,7 +1465,7 @@ func _old_tank(team: int) -> void:
 	_add(m, loft("o_low", [-1.08, -2.9, 1.08, -2.9, 1.08, 2.95, -1.08, 2.95], [-1.08, -3.25, 1.08, -3.25, 1.08, 3.05, -1.08, 3.05], 0.42, 0.95), cam, null, Vector3.ZERO)
 	_add(m, loft("o_up", [-1.62, -3.25, 1.62, -3.25, 1.62, 3.1, -1.62, 3.1], [-1.55, -2.15, 1.55, -2.15, 1.55, 3.05, -1.55, 3.05], 0.93, 1.38), cam, null, Vector3.ZERO)
 	var tp := [-3.35, 0.7, -2.85, 0.06, 2.75, 0.06, 3.25, 0.66, 3.0, 0.92, -3.0, 0.92]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("o_trk", tp, -0.3, 0.3), "track", null, Vector3(s * 1.38, 0, 0))
 		for i in 5:
 			_wheel(m, Vector3(s * 1.4, 0.44, -2.25 + i * 1.12), 0.42, 0.48, "paint", Color(0.42, 0.38, 0.27))
@@ -1136,7 +1475,7 @@ func _old_tank(team: int) -> void:
 		for i in 3:
 			_box(m, Vector3(0.42, 0.4, 0.6), Vector3(s * 1.42, 1.2, 0.6 + i * 0.68), "steel", Color(0.32, 0.3, 0.23))
 	# rear fuel drums and unditching log
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.28, 0.28, 0.9, Vector3(s * 0.7, 1.68, 3.15), Vector3(PI / 2, 0, 0), "steel", Color(0.3, 0.32, 0.24))
 	_cyl(m, 0.14, 0.14, 2.9, Vector3(0, 1.5, 3.45), Vector3(0, 0, PI / 2), "bark")
 	_box(m, Vector3(2.4, 0.04, 1.4), Vector3(0, 1.39, 2.0), "gunmetal_w")
@@ -1174,37 +1513,37 @@ func _technical(team: int, seed: int, aa := false) -> void:
 	_add(m, loft("pk_cab", [-0.9, -1.02, 0.9, -1.02, 0.9, 0.3, -0.9, 0.3], [-0.8, -0.42, 0.8, -0.42, 0.8, 0.22, -0.8, 0.22], 1.04, 1.78), "car_paint", paint, Vector3.ZERO)
 	# glass
 	_box(m, Vector3(1.55, 0.6, 0.03), Vector3(0, 1.45, -0.74), "glass", null, Vector3(-0.85, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.03, 0.4, 0.75), Vector3(s * 0.86, 1.5, -0.12), "glass", null, Vector3(0, 0, s * 0.12), false)
 	_box(m, Vector3(1.45, 0.38, 0.03), Vector3(0, 1.5, 0.27), "glass", null, Vector3.ZERO, false)
 	# bed
 	_box(m, Vector3(1.75, 0.06, 1.95), Vector3(0, 1.06, 1.35), "steel", paint.darkened(0.3))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.06, 0.42, 2.0), Vector3(s * 0.9, 1.28, 1.35), "car_paint", paint)
 	_box(m, Vector3(1.8, 0.42, 0.06), Vector3(0, 1.28, 2.35), "car_paint", paint)
 	# bumpers, grille, lights
 	_box(m, Vector3(1.9, 0.18, 0.16), Vector3(0, 0.75, -2.4), "steel")
 	_box(m, Vector3(1.9, 0.14, 0.14), Vector3(0, 0.72, 2.42), "steel")
 	_box(m, Vector3(1.1, 0.25, 0.03), Vector3(0, 0.98, -2.35), "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.24, 0.13, 0.03), Vector3(s * 0.68, 0.98, -2.36), "glass")
 	# wheels with arches
-	for s in [-1.0, 1.0]:
-		for z in [-1.55, 1.5]:
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-1.55, 1.5]:
 			_wheel(m, Vector3(s * 0.84, 0.4, z), 0.4, 0.28)
 	# bull bar, mirrors, a roll bar behind the cab with lights, door seams,
 	# wheel-arch flares
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.03, 0.03, 0.55, Vector3(s * 0.55, 1.0, -2.55), Vector3.ZERO, "gunmetal_w", null, 6)
 		_box(m, Vector3(0.12, 0.14, 0.03), Vector3(s * 1.02, 1.42, -0.85), "gunmetal_w")
 		_cyl(m, 0.035, 0.035, 0.75, Vector3(s * 0.75, 1.55, 0.42), Vector3.ZERO, "gunmetal_w", null, 6)
 		_box(m, Vector3(0.02, 0.4, 0.03), Vector3(s * 0.925, 1.2, -0.15), "gunmetal_w", null, Vector3.ZERO, false)
-		for z in [-1.55, 1.5]:
+		for z: float in [-1.55, 1.5]:
 			_box(m, Vector3(0.12, 0.05, 1.0), Vector3(s * 0.94, 1.02, z), "car_paint", paint.darkened(0.15))
 	_cyl(m, 0.03, 0.03, 1.15, Vector3(0, 0.82, -2.6), Vector3(0, 0, PI / 2), "gunmetal_w", null, 6)
 	_cyl(m, 0.03, 0.03, 1.1, Vector3(0, 1.27, -2.55), Vector3(0, 0, PI / 2), "gunmetal_w", null, 6)
 	_cyl(m, 0.035, 0.035, 1.55, Vector3(0, 1.93, 0.42), Vector3(0, 0, PI / 2), "gunmetal_w", null, 6)
-	for x in [-0.3, 0.3]:
+	for x: float in [-0.3, 0.3]:
 		_box(m, Vector3(0.18, 0.12, 0.1), Vector3(x, 2.0, 0.4), "gunmetal_w")
 	# spare tyre and ammo cans in the bed
 	_cyl(m, 0.36, 0.36, 0.24, Vector3(-0.42, 1.22, 0.75), Vector3(0, 0, 0), "rubber", null, 12)
@@ -1215,7 +1554,7 @@ func _technical(team: int, seed: int, aa := false) -> void:
 		turret = _pivot(m, Vector3(0, 1.15, 1.35))
 		_cyl(turret, 0.55, 0.6, 0.18, Vector3(0, 0.05, 0), Vector3.ZERO, "paint", Color(0.33, 0.35, 0.27), 14)
 		_box(turret, Vector3(0.9, 0.45, 0.9), Vector3(0, 0.4, 0.05), "paint", Color(0.33, 0.35, 0.27))
-		for sx in [-0.17, 0.17]:
+		for sx: float in [-0.17, 0.17]:
 			_cyl(turret, 0.05, 0.06, 2.3, Vector3(sx, 0.62, -1.2), Vector3(PI / 2 + 0.15, 0, 0), "gunmetal_w", null, 8)
 			_cyl(turret, 0.08, 0.08, 0.25, Vector3(sx, 0.78, -2.3), Vector3(PI / 2 + 0.15, 0, 0), "gunmetal_w", null, 8, false)
 		_box(turret, Vector3(0.5, 0.35, 0.03), Vector3(-0.45, 0.75, -0.3), "steel", Color(0.32, 0.3, 0.25))
@@ -1233,6 +1572,21 @@ func _technical(team: int, seed: int, aa := false) -> void:
 	_box(turret, Vector3(0.75, 0.5, 0.04), Vector3(0, 0.92, -0.35), "steel", Color(0.32, 0.3, 0.25))
 	_box(turret, Vector3(0.12, 0.12, 0.25), Vector3(0.14, 0.7, 0.15), "paint", Color(0.3, 0.33, 0.22))
 	_team_mark(m, team, Vector3(0.93, 1.2, 1.35), Vector3(0.03, 0.2, 0.8))
+
+
+## Where a car's side profile (z, y pairs) crosses height y at its nose
+## (`front`) or tail: x the face's z there, y how far it leans (dz per metre up).
+static func _car_face(prof: Array, y: float, front: bool) -> Vector2:
+	var best := Vector2(INF if front else -INF, 0.0)
+	var n := prof.size()
+	for i in range(0, n, 2):
+		var a := Vector2(prof[i], prof[i + 1])
+		var b := Vector2(prof[(i + 2) % n], prof[(i + 3) % n])
+		if (y - a.y) * (y - b.y) <= 0.0 and absf(b.y - a.y) > 1e-5:
+			var z := lerpf(a.x, b.x, (y - a.y) / (b.y - a.y))
+			if (z < best.x) if front else (z > best.x):
+				best = Vector2(z, (b.x - a.x) / (b.y - a.y))
+	return best
 
 
 ## Civilian cars, side profiles extruded across the width: a body with a
@@ -1260,60 +1614,129 @@ func _car(v: int, col: Color) -> void:
 			body = [-2.25, 0.3, 2.2, 0.3, 2.28, 0.6, 2.18, 0.9, 1.25, 0.95, -1.15, 0.96, -2.2, 0.82, -2.3, 0.55]
 			house = [-1.1, 0.93, 1.3, 0.93, 0.75, 1.43, -0.45, 1.45]
 	var key := "car%d" % v
-	_add(m, extrude_x(key + "b", body, -w, w), "car_paint", col, Vector3.ZERO)
+	var bf: float = minf(body[0], body[body.size() - 2])
+	var bb: float = maxf(body[2], body[4])
+	var wz := [bf + 0.75, bb - 0.75]
+	# The body is pressed sheet: its shoulders and the bends into the bonnet
+	# and boot roll over (shaded smooth, as the drivable cars'), the nose and
+	# tail round off in plan, and the arches are cut round the tyres. A flat
+	# slab with dead-sharp edges read as a painted box from the RTS camera.
+	VehicleWheelArches._xbody(self, m, key + "b", body, -w, w, 0.05, [[wz[0], 0.33, 0.37], [wz[1], 0.33, 0.37]], "car_paint", col, 6, [0.42, 0.07, 0.36, 0.06], VmCiv.ROLL)
 	var hw := w - 0.1 if v != 3 else w - 0.02
-	_add(m, extrude_x(key + "h", house, -hw, hw), "car_paint", col, Vector3.ZERO)
-	# glass: windscreen, rear screen, side windows (inset a touch)
 	var hz: Array = house
 	var fz: float = hz[0]
 	var fy: float = hz[1]
 	var tz: float = hz[6]
-	var ty: float = hz[7]
 	var rz: float = hz[4]
-	var ry: float = hz[5]
 	var bz: float = hz[2]
 	var by: float = hz[3]
+	# The roof is pressed with a crown and rolls over into the pillars, so the
+	# sun slides across it as a soft highlight: a dead-flat top flashed white
+	# from above whatever the paint (the drivable cars' _yloft). Its sides stay
+	# upright, so the side glass still lies on them.
+	var ty: float = (float(hz[5]) + float(hz[7])) * 0.5
+	var ry: float = ty
+	VmCiv._yloft(self, m, key + "h", [[-hw, fz, hw, fz, hw, bz, -hw, bz], [-hw, tz, hw, tz, hw, rz, -hw, rz]], [fy, ty], 0.05, "car_paint", col, Vector3.ZERO, 0.6)
+	# glass: windscreen, rear screen, side windows (inset a touch)
 	if not burnt:
 		var inside := Vector3(0, (fy + ty) * 0.5, (fz + bz) * 0.5)
 		var front_face := [Vector3(-hw, fy, fz), Vector3(hw, fy, fz), Vector3(hw, ty, tz), Vector3(-hw, ty, tz)]
 		var rear_face := [Vector3(hw, by, bz), Vector3(-hw, by, bz), Vector3(-hw, ry, rz), Vector3(hw, ry, rz)]
 		VehicleGlazing.quad(self, m, key + "front_glass", front_face, inside, Rect2(0.06, 0.08, 0.88, 0.84), 0.012, 0.012, "glass")
 		VehicleGlazing.quad(self, m, key + "rear_glass", rear_face, inside, Rect2(0.08, 0.12, 0.84, 0.76), 0.012, 0.012, "glass")
-		for side in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
 			var face := [Vector3(side * hw, fy, fz), Vector3(side * hw, by, bz), Vector3(side * hw, ry, rz), Vector3(side * hw, ty, tz)]
 			var panes := 1 if v == 2 else 2
 			for pane in panes:
 				VehicleGlazing.quad(self, m, key + "side_%s_%d" % [side, pane], face, inside, Rect2(0.06 + pane * 0.46, 0.13, 0.88 if panes == 1 else 0.42, 0.74), 0.012, 0.012, "glass")
-			# the wing mirror on its arm from the window's front corner, the door handle
-			VehicleFittings.mirror(self, m, Vector3(side * (w + 0.14), fy + 0.16, fz + 0.22), Vector2(0.09, 0.13), 0.0, [Vector3(side * hw, fy + 0.10, fz + 0.25)], "rubber", null)
-			VehicleDoors.pull(self, m, Vector3(side * (w + 0.001), fy - 0.07, (fz + bz) * 0.5), Vector3(side, 0, 0), Vector3.BACK, 0.15, 0.006, "steel")
-	# moulded bumpers, lights, plate
-	var front: float = body[0] if v != 2 else body[0]
-	var bf: float = minf(body[0], body[body.size() - 2])
-	var bb: float = maxf(body[2], body[4])
+			# The wing mirror: a car's is a moulded shell on a short foot at
+			# the window's front corner, in the body's paint (black on the
+			# older cars that keep their chrome), its glass facing back. (A
+			# truck's mirror on tubular arms and a ball joint read as fitted
+			# kit, and cost a thousand vertices a side.)
+			var black := absi(hash(col.to_html(false) + str(v))) % 3 == 0
+			var glass_at := Vector3(side * (w + 0.075), fy + 0.12, fz + 0.24)
+			VmCiv._strut(self, m, Vector3(side * (hw + 0.03), fy + 0.03, fz + 0.27), glass_at + Vector3(-side * 0.04, -0.03, 0.0), 0.06, 0.03, "plain", VmCiv.TRIM, false)
+			_add(m, BevelMesh.make(Vector3(0.16, 0.1, 0.07), 0.022), "plain" if black else "car_paint", VmCiv.TRIM if black else col, glass_at)
+			_box(m, Vector3(0.135, 0.075, 0.006), glass_at + Vector3(0, 0, 0.036), "mirror", Color(0.78, 0.82, 0.84), Vector3.ZERO, false)
+	# The doors' shut lines down the sides, each stopping on the sill or over
+	# the rear arch, a handle near each door's rear edge, and the bonnet's U:
+	# the gaps that break a car's flank and bonnet into the pressings they are.
+	var last := minf(bz - 0.03, float(wz[1]) - 0.1) if v != 2 else bz - 0.02
+	var edges: Array = [fz + 0.02, (fz + last) * 0.5, last] if v in [0, 1, 4] else [fz + 0.02, last if v == 2 else fz + 0.92]
+	for side: float in [-1.0, 1.0]:
+		for i in edges.size():
+			var z: float = edges[i]
+			var foot := float(body[1]) + 0.07
+			for c: float in wz:
+				if absf(z - c) < 0.37:
+					foot = maxf(foot, 0.33 + sqrt(0.37 * 0.37 - (z - c) * (z - c)) + 0.03)
+			VehicleBody.seam(self, m, [Vector3(side * (w + 0.002), fy - 0.04, z), Vector3(side * (w + 0.002), foot, z)], 0.004)
+			if i > 0 and not burnt:
+				# a flush pull handle moulded into the door skin, black (a
+				# truck's bar handle on its posts stood off a car's door)
+				_add(m, BevelMesh.make(Vector3(0.014, 0.03, 0.13), 0.005), "plain", VmCiv.TRIM, Vector3(side * (w + 0.004), fy - 0.09, z - 0.16), Vector3.ZERO, Vector3.ONE, false)
+	VmCiv._bonnet_line(self, m, body, w - 0.22, fz - 0.06, bf + 0.16)
+	# Moulded bumpers, lights, plate. Parked cars of one shape differ by more
+	# than paint, as a street's do: some older ones keep chrome bumpers, and
+	# the wheel trims are silver, white or painted dark (drawn from the paint
+	# and shape, so a look still builds the same).
+	var trim := absi(hash(col.to_html(false) + str(v)))
+	var chrome := trim % 3 == 0
 	for z: float in [bf - 0.02, bb + 0.02]:
-		VehicleMounts.bumper(self, m, Vector3(w * 2.0 + 0.04, 0.16, 0.12), Vector3(0, 0.42, z), "rubber", null, Vector3.ZERO, true)
+		VehicleMounts.bumper(self, m, Vector3(w * 2.0 + 0.04, 0.16, 0.12), Vector3(0, 0.42, z), "steel" if chrome else "rubber", Color(0.7, 0.71, 0.72) if chrome else null, Vector3.ZERO, true)
+	var hub: Color = [Color(0.62, 0.63, 0.62), Color(0.76, 0.76, 0.74), Color(0.24, 0.245, 0.25)][(trim >> 3) % 3]
+	# About one car in four runs on a bonnet from a breaker's yard, never
+	# painted to match: grey primer, or another car's colour. From above the
+	# bonnet is the biggest panel the battle camera sees, so this is what keeps
+	# a street of one shape from looking stamped from one mould. (A film on
+	# the bonnet's own slope, inside its shut lines.)
+	# (hashed shape first, so each shape of one paint draws its own)
+	var odd := absi(hash(str(v) + col.to_html(false)))
+	if odd % 4 == 0 and not burnt:
+		VmCiv._odd_bonnet(self, m, body, w - 0.22, fz - 0.1, bf + 0.2, col, odd >> 3)
+	# The lamps sit on the nose and tail as they lean (they floated a few
+	# centimetres ahead of a raked nose): sealed rectangular headlamps either
+	# side of a black grille, amber indicators under them, and tail clusters,
+	# each a housing round a ribbed lens rather than a flat white tile.
+	var nose := _car_face(body, 0.68, true)
+	var tail := _car_face(body, 0.74, false)
+	var rake := atan(nose.y)
+	for s: float in [-1.0, 1.0]:
+		VehicleFittings.rectangular_headlamp(self, m, Vector3(s * (w - 0.24), 0.68, nose.x - 0.006), Vector2(0.3, 0.1), Vector3(rake, 0, 0))
+		var lamp := _pivot(m, Vector3(s * (w - 0.2), 0.74, tail.x - 0.004))
+		lamp.rotation.x = atan(tail.y)
+		VehicleFittings.signal_lens(self, lamp, Vector3.ZERO, Vector2(0.24, 0.12), Color(0.62, 0.06, 0.05))
+		_fold(lamp)
+		if not burnt:
+			var low := _car_face(body, 0.585, true)
+			_add(m, Res.box(Vector3(0.16, 0.04, 0.02)), "signal_lens", Color(0.8, 0.46, 0.1), Vector3(s * (w - 0.24), 0.585, low.x - 0.004), Vector3(atan(low.y), 0, 0), Vector3.ONE, false)
+	# the grille between them: a black mesh panel behind three slats, bright
+	# on a car that keeps its chrome
+	var grille := _pivot(m, Vector3(0, 0.68, nose.x - 0.004))
+	grille.rotation.x = rake
+	_box(grille, Vector3(w * 2.0 - 0.86, 0.11, 0.012), Vector3.ZERO, "rubber", Color(0.025, 0.025, 0.025), Vector3.ZERO, false)
+	for i in 3:
+		_box(grille, Vector3(w * 2.0 - 0.9, 0.012, 0.014), Vector3(0, (i - 1) * 0.034, -0.008), "steel" if chrome else "rubber", Color(0.7, 0.71, 0.72) if chrome else Color(0.1, 0.1, 0.1), Vector3.ZERO, false)
+	_fold(grille)
 	if not burnt:
-		for s in [-1.0, 1.0]:
-			_add(m, Res.box(Vector3(0.3, 0.1, 0.04)), "paint", Color(0.92, 0.9, 0.8), Vector3(s * (w - 0.24), 0.68, bf - 0.01), Vector3.ZERO, Vector3.ONE, false)
-			_add(m, Res.box(Vector3(0.24, 0.12, 0.04)), "paint", Color(0.62, 0.06, 0.05), Vector3(s * (w - 0.2), 0.74, bb + 0.01), Vector3.ZERO, Vector3.ONE, false)
 		VehicleMarkings.plate(self, m, Vector3(0, 0.5, bb + 0.09), Vector2(0.42, 0.11), Vector3.BACK, 0.0, "", 0.02, Color(0.9, 0.88, 0.8))
 	if v == 2:
-		# the bed: its sides, the ribbed tailgate between them, the rubber mat
-		for s in [-1.0, 1.0]:
-			_box(m, Vector3(0.06, 0.38, 1.95), Vector3(s * (w - 0.03), 1.2, 1.4), "car_paint", col)
+		# the bed: its sides (their top rails rolled over, as pressed sheet's
+		# are), the ribbed tailgate between them, the rubber mat
+		for s: float in [-1.0, 1.0]:
+			VmCiv._rolled(self, m, key + "bed%d" % int(s), Vector3(s * (w - 0.03), 1.2, 1.4), Vector3(0.06, 0.38, 1.95), "car_paint", col)
 		VehicleCargo.sideboard(self, m, Vector3(w * 2.0, 0.38, 0.06), Vector3(0, 1.2, 2.38), "car_paint", col, Vector3.ZERO, 2)
 		_box(m, Vector3(w * 2.0 - 0.1, 0.04, 1.9), Vector3(0, 1.03, 1.4), "rubber")
 	# wheels under black plastic arch trims: a band round the top of each tyre,
 	# a few centimetres proud of the side so the arch reads from above without
 	# hiding the wheel (a flat slab here sat over it like a mud flap)
-	var wz := [bf + 0.75, bb - 0.75]
 	for s: float in [-1.0, 1.0]:
 		for z: float in wz:
 			var x0 := w - 0.03 if s > 0.0 else -(w + 0.012)
 			var x1 := w + 0.012 if s > 0.0 else -(w - 0.03)
 			VehicleWheelArches._flare(self, m, "%sarch_%d_%d" % [key, int(s), roundi(z * 100.0)], z, 0.33, 0.345, 0.41, x0, x1, 0.0, PI, "rubber", null, 6)
-			_wheel(m, Vector3(s * (w - 0.1), 0.33, z), 0.33, 0.22, "steel", Color(0.62, 0.63, 0.62))
+			_wheel(m, Vector3(s * (w - 0.1), 0.33, z), 0.33, 0.22, "steel", hub)
 
 
 ## M1151 Humvee: wide and low, a long sloping bonnet over the grille, the
@@ -1332,23 +1755,23 @@ func _humvee(team: int) -> void:
 	_box(m, Vector3(1.1, 0.42, 0.04), Vector3(0, 0.92, -2.43), "gunmetal_w")
 	for i in 7:
 		_box(m, Vector3(0.05, 0.38, 0.03), Vector3(-0.45 + i * 0.15, 0.92, -2.455), cam, null, Vector3.ZERO, false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.24, 0.16, 0.06), Vector3(s * 0.78, 1.02, -2.43), "gunmetal_w")
 		_box(m, Vector3(0.16, 0.1, 0.02), Vector3(s * 0.78, 1.02, -2.465), "glass")
 	_box(m, Vector3(2.05, 0.2, 0.22), Vector3(0, 0.68, -2.55), "steel")
 	_box(m, Vector3(0.5, 0.18, 0.2), Vector3(0, 0.7, -2.68), "gunmetal_w")
 	# split windscreen, armoured door windows, door seams, mirrors
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.82, 0.5, 0.05), Vector3(s * 0.46, 1.62, -0.78), "glass", null, Vector3(-0.38, 0, 0), false)
 		_box(m, Vector3(0.05, 0.62, 0.06), Vector3(s * 1.0, 1.62, -0.75), cam, null, Vector3(-0.38, 0, 0), false)
-		for dz in [-0.32, 0.72]:
+		for dz: float in [-0.32, 0.72]:
 			_box(m, Vector3(0.04, 0.34, 0.52), Vector3(s * 1.07, 1.62, dz), "glass", null, Vector3(0, 0, s * 0.06), false)
-		for dz in [-0.88, 0.2, 1.28]:
+		for dz: float in [-0.88, 0.2, 1.28]:
 			_box(m, Vector3(0.02, 0.8, 0.03), Vector3(s * 1.105, 1.35, dz), "gunmetal_w", null, Vector3.ZERO, false)
 		_box(m, Vector3(0.03, 0.04, 0.12), Vector3(s * 1.11, 1.32, -0.15), "gunmetal_w", null, Vector3.ZERO, false)
 		_box(m, Vector3(0.16, 0.2, 0.04), Vector3(s * 1.25, 1.65, -0.9), "gunmetal_w")
 		# fender flares over the wheels
-		for z in [-1.62, 1.62]:
+		for z: float in [-1.62, 1.62]:
 			_box(m, Vector3(0.18, 0.06, 1.15), Vector3(s * 1.08, 1.13, z), cam)
 			_wheel(m, Vector3(s * 0.95, 0.48, z), 0.48, 0.4)
 	_box(m, Vector3(2.0, 0.42, 0.05), Vector3(0, 1.3, 2.47), cam)
@@ -1359,7 +1782,7 @@ func _humvee(team: int) -> void:
 	_cyl(turret, 0.58, 0.58, 0.12, Vector3(0, 0.06, 0), Vector3.ZERO, cam, null, 18)
 	_box(turret, Vector3(1.15, 0.6, 0.06), Vector3(0, 0.45, -0.55), cam, null, Vector3(0.1, 0, 0))
 	_box(turret, Vector3(0.4, 0.22, 0.03), Vector3(0, 0.6, -0.6), "glass", null, Vector3(0.1, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(turret, Vector3(0.06, 0.55, 0.62), Vector3(s * 0.6, 0.42, -0.28), cam, null, Vector3(0, s * 0.45, 0))
 		_box(turret, Vector3(0.03, 0.2, 0.3), Vector3(s * 0.64, 0.55, -0.3), "glass", null, Vector3(0, s * 0.45, 0), false)
 	_box(turret, Vector3(0.18, 0.2, 0.75), Vector3(0, 0.45, -0.05), "gunmetal_w")
@@ -1378,7 +1801,7 @@ func _ifv(team: int) -> void:
 	_add(m, loft("ifv_low", [-1.15, -2.9, 1.15, -2.9, 1.15, 3.1, -1.15, 3.1], [-1.15, -3.25, 1.15, -3.25, 1.15, 3.2, -1.15, 3.2], 0.38, 1.0), cam, null, Vector3.ZERO)
 	_add(m, loft("ifv_up", [-1.62, -3.25, 1.62, -3.25, 1.62, 3.2, -1.62, 3.2], [-1.5, -2.2, 1.5, -2.2, 1.55, 3.15, -1.55, 3.15], 0.98, 1.95), cam, null, Vector3.ZERO)
 	var tp := [-3.3, 0.6, -2.9, 0.06, 2.8, 0.06, 3.25, 0.55, 3.0, 0.95, -3.0, 0.95]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("ifv_trk", tp, -0.3, 0.3), "track", null, Vector3(s * 1.33, 0, 0))
 		for i in 6:
 			_wheel(m, Vector3(s * 1.35, 0.36, -2.25 + i * 0.88), 0.31, 0.46)
@@ -1393,7 +1816,7 @@ func _ifv(team: int) -> void:
 	_box(m, Vector3(0.9, 0.8, 0.05), Vector3(0, 1.4, 3.27), "gunmetal_w")
 	# trim vane folded on the glacis, the ramp's hinges, tow points
 	_box(m, Vector3(2.4, 0.05, 0.7), Vector3(0, 1.32, -2.75), cam, null, Vector3(-0.5, 0, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.06, 0.06, 0.3, Vector3(s * 0.75, 0.55, 3.25), Vector3(0, 0, PI / 2), "gunmetal_w", null, 8)
 		_box(m, Vector3(0.12, 0.14, 0.18), Vector3(s * 0.75, 0.55, -3.35), "gunmetal_w")
 	_box(m, Vector3(2.0, 0.05, 1.2), Vector3(0, 1.96, 2.2), "gunmetal_w")
@@ -1405,7 +1828,7 @@ func _ifv(team: int) -> void:
 	_box(turret, Vector3(0.36, 0.42, 1.3), Vector3(-1.08, 0.38, 0.1), cam)
 	_cyl(turret, 0.2, 0.2, 0.2, Vector3(0.45, 0.72, 0.35), Vector3.ZERO, cam, null, 10)
 	_box(turret, Vector3(0.3, 0.22, 0.35), Vector3(-0.45, 0.72, -0.4), cam)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 2:
 			_cyl(turret, 0.05, 0.05, 0.22, Vector3(s * (0.9 + i * 0.05), 0.45 + i * 0.1, -0.7), Vector3(-0.9, 0, s * 0.4), "gunmetal_w", null, 6, false)
 	_team_mark(m, team, Vector3(1.66, 1.5, 2.3), Vector3(0.04, 0.3, 0.7))
@@ -1426,23 +1849,23 @@ func _apc(team: int) -> void:
 	_add(m, loft("btr_hi", mid, hi, 1.28, 2.05), cam, null, Vector3.ZERO)
 	# trim vane on the bow, the driver's and commander's vision blocks, lights
 	_box(m, Vector3(1.8, 0.05, 0.55), Vector3(0, 1.35, -3.55), cam, null, Vector3(-0.9, 0, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.5, 0.12, 0.05), Vector3(s * 0.32, 1.92, -2.58), "glass", null, Vector3(-0.6, 0, 0), false)
 		_box(m, Vector3(0.18, 0.1, 0.1), Vector3(s * 0.7, 1.5, -3.3), "gunmetal_w")
 		_box(m, Vector3(0.14, 0.07, 0.02), Vector3(s * 0.7, 1.5, -3.36), "glass")
 		# wheels: two pairs forward, two aft
-		for z in [-2.45, -1.1, 0.75, 2.1]:
+		for z: float in [-2.45, -1.1, 0.75, 2.1]:
 			_wheel(m, Vector3(s * 1.28, 0.55, z), 0.55, 0.4)
 		# the side door between the axle pairs, firing ports along the flank
 		_box(m, Vector3(0.05, 0.62, 0.62), Vector3(s * 1.3, 1.62, -0.18), cam, null, Vector3(0, 0, s * 0.38))
-		for z in [-1.6, 1.3, 2.5]:
+		for z: float in [-1.6, 1.3, 2.5]:
 			_cyl(m, 0.06, 0.08, 0.06, Vector3(s * 1.26, 1.68, z), Vector3(0, 0, s * (PI / 2 - 0.38)), "gunmetal_w", null, 8, false)
 		# stowage boxes and a tow cable over the rear wheels
 		_box(m, Vector3(0.32, 0.22, 0.9), Vector3(s * 1.05, 2.12, 2.4), "steel", Color(0.32, 0.31, 0.24))
 		_box(m, Vector3(0.05, 0.05, 2.4), Vector3(s * 1.36, 1.3, 1.4), "gunmetal_w", null, Vector3.ZERO, false)
 	# roof hatches, engine grilles, exhaust
-	for z in [-1.7, 0.3]:
-		for s2 in [-1.0, 1.0]:
+	for z: float in [-1.7, 0.3]:
+		for s2: float in [-1.0, 1.0]:
 			_cyl(m, 0.27, 0.27, 0.06, Vector3(s2 * 0.55, 2.08, z), Vector3.ZERO, cam, null, 14)
 	_box(m, Vector3(1.6, 0.04, 1.2), Vector3(0, 2.07, 2.7), "gunmetal_w")
 	_box(m, Vector3(1.4, 0.18, 0.12), Vector3(0, 1.5, 3.75), "gunmetal_w")
@@ -1459,7 +1882,7 @@ func _apc(team: int) -> void:
 	_cyl(turret, 0.02, 0.02, 0.4, Vector3(0.14, 0.25, -0.85), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 6, false)
 	mg_tip = _tip(turret, Vector3(0, 0.3, -2.65))
 	_box(turret, Vector3(0.12, 0.14, 0.14), Vector3(-0.2, 0.55, -0.35), "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 3:
 			_cyl(turret, 0.045, 0.045, 0.2, Vector3(s * 0.55, 0.32 + i * 0.07, 0.25 - i * 0.05), Vector3(-0.7, 0, s * 0.6), "gunmetal_w", null, 6, false)
 	_team_mark(m, team, Vector3(1.3, 1.7, 2.4), Vector3(0.03, 0.22, 0.7))
@@ -1472,7 +1895,7 @@ func _truck(team: int) -> void:
 	_add(m, loft("tr_hood", [-0.9, -3.4, 0.9, -3.4, 0.9, -2.45, -0.9, -2.45], [-0.82, -3.3, 0.82, -3.3, 0.82, -2.45, -0.82, -2.45], 0.8, 1.55), "paint", cab, Vector3.ZERO)
 	_add(m, loft("tr_cab", [-1.1, -2.5, 1.1, -2.5, 1.1, -1.0, -1.1, -1.0], [-1.0, -2.2, 1.0, -2.2, 1.0, -1.05, -1.0, -1.05], 1.0, 2.45), "paint", cab, Vector3.ZERO)
 	_box(m, Vector3(1.75, 0.6, 0.03), Vector3(0, 2.02, -2.37), "glass", null, Vector3(-0.2, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.03, 0.5, 0.6), Vector3(s * 1.06, 2.0, -1.65), "glass", null, Vector3(0, 0, s * 0.05), false)
 		_box(m, Vector3(0.05, 0.3, 0.2), Vector3(s * 1.2, 2.0, -2.35), "gunmetal_w")
 	_box(m, Vector3(1.0, 0.45, 0.04), Vector3(0, 1.15, -3.42), "gunmetal_w")
@@ -1485,7 +1908,7 @@ func _truck(team: int) -> void:
 		_box(m, Vector3(2.4, 0.05, 0.08), Vector3(0, 2.42, -0.6 + i * 1.18), "canvas", cab.darkened(0.2))
 	_cyl(m, 0.28, 0.28, 1.1, Vector3(-1.12, 0.95, -0.45), Vector3(PI / 2, 0, 0), "steel", null, 10)
 	_box(m, Vector3(0.5, 0.4, 0.5), Vector3(1.12, 0.95, -0.45), "gunmetal_w")
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_wheel(m, Vector3(s * 1.0, 0.5, -2.75), 0.5, 0.36)
 		_wheel(m, Vector3(s * 1.0, 0.5, 1.0), 0.5, 0.36)
 		_wheel(m, Vector3(s * 1.0, 0.5, 2.15), 0.5, 0.36)
@@ -1504,7 +1927,7 @@ func _jet(team: int) -> void:
 	_add(m, loft("jet_tail", [-0.4, 5.0, 0.4, 5.0, 2.8, 6.6, 2.8, 7.2, -2.8, 7.2, -2.8, 6.6], [-0.4, 5.05, 0.4, 5.05, 2.8, 6.62, 2.8, 7.18, -2.8, 7.18, -2.8, 6.62], -0.06, 0.06), "aircraft", paint, Vector3(0, 0.1, 0))
 	_add(m, extrude_x("jet_fin", [4.6, 0.5, 6.9, 0.5, 7.4, 3.0, 6.6, 3.0], -0.07, 0.07), "aircraft", paint, Vector3.ZERO)
 	_cyl(m, 0.55, 0.6, 0.8, Vector3(0, 0, 7.0), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 12)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_cyl(m, 0.14, 0.14, 1.6, Vector3(s * 2.6, -0.45, 1.6), Vector3(PI / 2, 0, 0), "paint", Color(0.3, 0.32, 0.26), 8)
 		_cyl(m, 0.25, 0.25, 2.6, Vector3(s * 4.0, -0.5, 2.2), Vector3(PI / 2, 0, 0), "aircraft", paint.darkened(0.2), 8)
 	_team_mark(m, team, Vector3(3.6, 0.1, 3.0), Vector3(0.8, 0.03, 0.5))
@@ -1537,7 +1960,7 @@ func _a10(team: int) -> void:
 	_cyl(m, 0.17, 0.17, 0.9, Vector3(0, -0.25, -7.55), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 8)
 	# straight, thick wings with drooped tips
 	_add(m, loft("a10_wing", [-0.9, -0.9, 0.9, -0.9, 8.6, -0.3, 8.6, 1.3, -8.6, 1.3, -8.6, -0.3], [-0.9, -0.8, 0.9, -0.8, 8.6, -0.25, 8.6, 1.25, -8.6, 1.25, -8.6, -0.25], -0.12, 0.12), "aircraft", paint, Vector3(0, -0.35, 0.4))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_box(m, Vector3(0.9, 0.06, 1.5), Vector3(s * 9.0, -0.5, 0.95), "aircraft", paint, Vector3(0, 0, s * 0.35))
 		# engine pods high on the back, on short pylons
 		_cyl(m, 0.62, 0.55, 3.0, Vector3(s * 1.45, 1.05, 3.4), Vector3(PI / 2, 0, 0), "aircraft", paint.darkened(0.08), 14)
@@ -1548,7 +1971,7 @@ func _a10(team: int) -> void:
 			_cyl(m, 0.13, 0.13, 1.9, Vector3(s * (2.6 + k * 1.8), -0.7, 0.2), Vector3(PI / 2, 0, 0), "paint", Color(0.36, 0.38, 0.33), 8)
 	# tailplane with twin fins
 	_add(m, loft("a10_tail", [-2.9, 6.2, 2.9, 6.2, 2.9, 7.6, -2.9, 7.6], [-2.9, 6.25, 2.9, 6.25, 2.9, 7.55, -2.9, 7.55], -0.07, 0.07), "aircraft", paint, Vector3(0, 0.45, 0))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_add(m, extrude_x("a10_fin", [6.0, -0.6, 7.7, -0.6, 7.6, 2.1, 6.6, 2.1], -0.06, 0.06), "aircraft", paint, Vector3(s * 2.9, 0.45, 0))
 	_team_mark(m, team, Vector3(4.5, -0.22, 0.6), Vector3(0.8, 0.03, 0.8))
 	_team_mark(m, team, Vector3(-4.5, -0.22, 0.6), Vector3(0.8, 0.03, 0.8))
@@ -1567,7 +1990,7 @@ func _ac130(team: int) -> void:
 	_add(m, extrude_x("ac_fin", [11.5, 1.6, 16.4, 1.6, 16.6, 8.6, 14.6, 8.6], -0.14, 0.14), "aircraft", paint, Vector3.ZERO)
 	# high wing with four engines
 	_add(m, loft("ac_wing", [-20.0, -3.8, 20.0, -3.8, 20.0, -1.6, -20.0, -1.6], [-20.0, -3.7, 20.0, -3.7, 20.0, -1.7, -20.0, -1.7], -0.18, 0.18), "aircraft", paint, Vector3(0, 2.15, 0))
-	for x in [-10.2, -5.3, 5.3, 10.2]:
+	for x: float in [-10.2, -5.3, 5.3, 10.2]:
 		_cyl(m, 0.62, 0.55, 4.2, Vector3(x, 1.55, -3.4), Vector3(PI / 2, 0, 0), "aircraft", paint.darkened(0.08), 12)
 		var prop := _pivot(m, Vector3(x, 1.55, -5.65))
 		_cyl(prop, 0.25, 0.1, 0.5, Vector3.ZERO, Vector3(PI / 2, 0, 0), "gunmetal_w", null, 8)
@@ -1600,7 +2023,7 @@ func _heli(team: int, attack: bool) -> void:
 		_add(m, Res.sphere(0.5, 12), "glass", null, Vector3(0, 2.05, -0.75), Vector3.ZERO, Vector3(0.75, 0.8, 1.3))
 		_add(m, _capsule(0.4, 2.4), cam, null, Vector3(0, 2.15, 0.6), Vector3(PI / 2, 0, 0), Vector3(1.7, 1.0, 1.0))
 		_cyl(m, 0.42, 0.18, 4.6, Vector3(0, 1.75, 4.2), Vector3(PI / 2, 0, 0), cam, null, 12)
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			_box(m, Vector3(1.4, 0.08, 0.7), Vector3(s * 1.0, 1.45, 0.3), cam, null, Vector3(0, 0, s * -0.08))
 			for j in 2:
 				var px: float = s * (0.8 + j * 0.6)
@@ -1624,12 +2047,12 @@ func _heli(team: int, attack: bool) -> void:
 		_add(m, Res.sphere(0.95, 16), "glass", null, Vector3(0, 1.62, -1.95), Vector3.ZERO, Vector3(0.88, 0.72, 1.05))
 		_add(m, Res.sphere(0.9, 14), cam, null, Vector3(0, 1.15, -2.15), Vector3.ZERO, Vector3(0.82, 0.62, 0.95))
 		_add(m, _capsule(0.45, 2.6), cam, null, Vector3(0, 2.38, 0.35), Vector3(PI / 2, 0, 0), Vector3(1.5, 0.9, 1.0))
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			_box(m, Vector3(0.04, 0.95, 1.3), Vector3(s * 0.9, 1.45, 0.15), "paint", dark)
 			_box(m, Vector3(0.04, 0.4, 0.45), Vector3(s * 0.91, 1.75, 0.0), "glass")
 			_box(m, Vector3(0.04, 0.35, 0.4), Vector3(s * 0.88, 1.7, 1.35), "glass")
 			_cyl(m, 0.05, 0.05, 3.6, Vector3(s * 0.95, 0.08, 0.1), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 6)
-			for z in [-0.8, 1.0]:
+			for z: float in [-0.8, 1.0]:
 				_cyl(m, 0.04, 0.04, 0.6, Vector3(s * 0.85, 0.35, z), Vector3(0, 0, s * 0.35), "gunmetal_w", null, 6, false)
 		_cyl(m, 0.48, 0.24, 5.2, Vector3(0, 1.85, 4.9), Vector3(PI / 2, 0, 0), cam, null, 12)
 		_box(m, Vector3(0.12, 1.6, 0.9), Vector3(0, 2.6, 7.2), cam, null, Vector3(-0.35, 0, 0))

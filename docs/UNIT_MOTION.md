@@ -79,7 +79,7 @@ From the repository root:
 ```text
 godot --path . tests/unit_motion_lab.tscn -- --no-stun
 godot --headless --path . tests/unit_motion_lab.tscn -- --no-stun
-godot --headless --path . tests/impact_response_test.tscn -- --no-stun
+godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=impact_response
 godot --path . tests/unit_motion_lab.tscn -- --screenshot=build/impact.png --shot-at=6.25 --no-stun
 ```
 
@@ -99,7 +99,7 @@ and detachable vehicle parts remain follow-up work, not completed features.
 Checked with Godot 4.7.2 on Windows:
 
 - Project import: no script or parse errors.
-- `tests/impact_response_test.tscn`: hit direction, frame-rate independence, repeated-hit bounds,
+- `tests/unit/impact_response.gd`: hit direction, frame-rate independence, repeated-hit bounds,
   long-frame recovery and retained travel velocity pass.
 - Lab: completes headless and rendered, with wall/floor collision bounds checked.
 - Attack and tank scenarios: reach FINAL; both hit-reaction counters fire.

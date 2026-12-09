@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/air-defence-freed-aircraft.md",
+  "summary": "A gun vehicle's search for support aircraft skips one that was freed between the air defence's contact sweeps.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "An invisible reliability fix: the bug was a script error mid-search, seen in a rendered 2 km battle; the unit test tests/unit/air_defence.gd reproduces it and shows it fixed.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

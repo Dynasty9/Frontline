@@ -3,7 +3,7 @@ extends RefCounted
 ## Surface-projected paint, lettering and wear patches. Family adapters own
 ## projection and symbols; this owns triangulation and consistent facing.
 
-static func polygons(k: VehicleModels, parent: Node3D, outlines: Array, project: Callable, outward: Vector3, col, material := "paint", omit_wreck := true, divisions := 1) -> void:
+static func polygons(k: VehicleModels, parent: Node3D, outlines: Array, project: Callable, outward: Vector3, col: Variant, material := "paint", omit_wreck := true, divisions := 1) -> void:
 	if omit_wreck and k.wreck:
 		return
 	var surface := VehicleSurface.new(project, outward)
@@ -249,7 +249,7 @@ static func stroke_rects(strokes: Array, width: float, extend := 0.0) -> Array[R
 ## onto the skin (2D metres, x along the line, y up), facing `outward`. Every
 ## family's numbers come from the one segment table, so they all delegate here
 ## and keep their own sizes and spacing. Gone with the paint on a wreck.
-static func digits(k: VehicleModels, parent: Node3D, text: String, height: float, project: Callable, outward: Vector3, col, center := Vector2.ZERO, style := "stencil", material := "paint", omit_wreck := true, divisions := 1) -> void:
+static func digits(k: VehicleModels, parent: Node3D, text: String, height: float, project: Callable, outward: Vector3, col: Variant, center := Vector2.ZERO, style := "stencil", material := "paint", omit_wreck := true, divisions := 1) -> void:
 	polygons(k, parent, digit_quads(text, height, center, style), project, outward, col, material, omit_wreck, divisions)
 
 
@@ -459,8 +459,10 @@ static func craft_number(seed: int, letters := 2, digits := 4, salt := 0) -> Str
 	return out
 
 
-## Embossed characters as raised bars (their top and four sides) standing up
-## from z = 0, one merged mesh per registration and height.
+## Embossed characters as raised bars standing up from z = 0, one merged mesh
+## per registration and height: only their tops, since a bar stands a
+## millimetre or so proud and its sides (four fifths of the triangles, on
+## every parked car's two plates) never show past arm's length.
 static func _emboss(text: String, height: float) -> ArrayMesh:
 	var key := "%s|%.4f" % [text, height]
 	if _embossed.has(key):
@@ -471,12 +473,6 @@ static func _emboss(text: String, height: float) -> ArrayMesh:
 		var a := r.position
 		var b := r.end
 		VehicleSurface._quad(data, Vector3(a.x, a.y, raise), Vector3(b.x, a.y, raise), Vector3(b.x, b.y, raise), Vector3(a.x, b.y, raise), Vector3.BACK)
-		# The four sides, each [from, to, outward].
-		for side: Array in [[Vector2(a.x, a.y), Vector2(b.x, a.y), Vector3.DOWN], [Vector2(b.x, a.y), Vector2(b.x, b.y), Vector3.RIGHT],
-				[Vector2(b.x, b.y), Vector2(a.x, b.y), Vector3.UP], [Vector2(a.x, b.y), Vector2(a.x, a.y), Vector3.LEFT]]:
-			var p: Vector2 = side[0]
-			var q: Vector2 = side[1]
-			VehicleSurface._quad(data, Vector3(p.x, p.y, raise), Vector3(q.x, q.y, raise), Vector3(q.x, q.y, 0), Vector3(p.x, p.y, 0), side[2])
 	var mesh := VehicleSurface._mesh(data)
 	_embossed[key] = mesh
 	return mesh

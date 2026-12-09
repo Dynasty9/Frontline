@@ -751,7 +751,7 @@ def spark_geometry():
 
 bits = [chip_geometry(), spark_geometry()]
 effects = []
-for i, e in enumerate(events):
+for e in events:
     origin = direction(e["from"])
     contact = direction(e["to"])
     course = (contact - origin).normalized()
@@ -762,7 +762,7 @@ for i, e in enumerate(events):
         cloud("Contact debris", (0.32, 0.245, 0.19, 1)),
     ]
     particles = []
-    for q in range(24 if e["ground"] else 18):
+    for _q in range(24 if e["ground"] else 18):
         mesh = bits[0 if e["ground"] else 1]
         o = bpy.data.objects.new("Airborne debris", mesh)
         scene.collection.objects.link(o)
@@ -820,7 +820,7 @@ def battle_effects(frame):
         age = t - e["time"]
         hit = age - e.get("flight", 2 / take["fps"])
         muzzle, smoke, wash, cloudlet = groups
-        for obj, level in groups:
+        for obj, _level in groups:
             obj.hide_render = True
         burst.data.energy = 0
         if -0.003 <= age < 0.11:

@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/missile-defence.md",
+  "summary": "The heaviest tanks shoot down rockets and missiles short of the hull, and a gun truck on each side shoots down shells and rockets over a position.",
+  "medium": "still",
+  "stage": "--scenario=cram --seed=1; shot profile, Low, 1280x720 enlarged to 1600x900",
+  "rationale": "The entry introduces a new vehicle and two behaviours whose rules matter more than their look, so it leads with one still of the HEMTT Praetorian on its position and leaves the rules to the text. An interception in flight is over in a fraction of a second; a clip of one is owed once it can be recorded on a quiet machine.",
+  "source_ref": "8bb4f73070254306a914a4107045483ce2c2c18e",
+  "sources": [
+    {
+      "file": "changelog/unreleased/missile-defence/praetorian.jpg",
+      "sha256": "fa1e47df24899f10a0b95dfc27f71e399b123c17154318720fcd0fdefe805fff"
+    }
+  ],
+  "output": null
+}

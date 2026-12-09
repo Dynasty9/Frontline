@@ -84,7 +84,7 @@ sampled at runtime: height drives the triplanar surface gradient. See [LICENSE.m
 ```sh
 python3 tools/generate_vehicle_surfaces.py # numpy, scipy, Pillow
 godot --headless --path . --import
-node --test tests/vehicle-materials.test.mjs tests/vehicle-lod.test.mjs tests/vehicle-motion.test.mjs
+node --test tests/scenes-vehicles.test.mjs
 
 # Run with a display (or Xvfb), not --headless:
 godot --path . --rendering-method gl_compatibility tools/showcase/vehicle-surfaces.tscn -- --surface-out=/tmp/roster

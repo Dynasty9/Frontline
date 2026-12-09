@@ -27,11 +27,24 @@ class Sink:
 	## (a roof) makes one mesh per surface and shadow setting, so a few tiny
 	## shadowless parts would cost it a draw call each for nothing.
 	var cast_all := false
+	## The lamp-lit openings among the parts, each [middle, outward, size,
+	## mullions, transom] in the sink's space: WindowLights throws their light
+	## out into the street by night. (A builder that wants them hands in its
+	## own array.)
+	var lamps: Array = []
 
 
 var sink: Sink
 var frame := Transform3D.IDENTITY
 var rng: RandomNumberGenerator
+## A side's disruptive paint over what this kit builds (Camo.painted), or -1:
+## a field work (the bunker) is painted over, the base's buildings and the town's are not.
+var paint := -1
+## How far a fire scorched and its smoke blackened what this kit builds, 0
+## to 1: all of it, and the more the higher it stands (smoke fills a burning
+## room from its ceiling down), brown-black (a burned house's fittings,
+## frames and doors, Structure).
+var soot := 0.0
 
 static var _shapes := {}
 static var _plates := {}
@@ -71,6 +84,8 @@ func moved(xf: Transform3D) -> BuildingKit:
 	k.sink = sink
 	k.rng = rng
 	k.frame = frame * xf
+	k.paint = paint
+	k.soot = soot
 	return k
 
 
@@ -92,15 +107,31 @@ func to_model(p: Vector3) -> Vector3:
 	return frame * p
 
 
+## A lamp-lit opening of `size` (width, height) whose glass is centred on `c`
+## in this kit's frame, facing +z: recorded for WindowLights, which lights the
+## street outside it by night. `mullions` and `transom` (0..1, <0 none) are its
+## glazing bars, which the light throws as shadows.
+func lamp(c: Vector3, size: Vector2, mullions := 1, transom := 0.7) -> void:
+	var xf := sink.at * frame
+	sink.lamps.append([xf * c, xf.basis.z.normalized(), size, mullions, transom])
+
+
 # --- parts ------------------------------------------------------------------------------
 
 ## A mesh under the surface `kind`, placed by `xf` in the kit's frame, tinted
 ## to `col` (or the surface's own colour), casting a shadow or not.
 func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow := true) -> void:
 	sink.parts += 1
+	if paint >= 0:
+		kind = Camo.painted(kind, paint)
 	shadow = shadow or sink.cast_all
 	var tint := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
 	var placed := frame * xf
+	if soot > 0.0:
+		# (scorched and grimed all over, low or high, and the higher the
+		# blacker)
+		var m := 1.0 - soot * lerpf(0.72, 1.0, clampf((placed.origin.y - 0.2) / 1.8, 0.0, 1.0))
+		tint = Color(tint.r * m, tint.g * m * 0.93, tint.b * m * 0.84, tint.a)
 	if sink.bake != null:
 		sink.bake.part(mesh, Mats.get_mat(kind), placed, tint if tint != Color(1, 1, 1) else null, shadow, sink.at)
 		return
@@ -140,6 +171,15 @@ func box(size: Vector3, p: Vector3, kind: String, col: Variant = null, rot := Ve
 ## A trim, sheet or bar too thin for a chamfer to show: a plain box.
 func plate(size: Vector3, p: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := false) -> void:
 	part(plain(size), kind, Mats.place(p, rot), col, shadow)
+
+
+## A plain box of any size: one unit box stretched to it, for the many small
+## things of sizes picked at random (goods on a shelf, books, bales). Every
+## size box() or plate() is asked for makes and keeps a mesh of its own, and
+## box()'s are chamfered: thousands of vertices a shelf, and a cache that
+## only grows.
+func block(size: Vector3, p: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> void:
+	part(plain(Vector3.ONE), kind, Mats.place(p, rot, size), col, shadow)
 
 
 func cyl(r_top: float, r_bottom: float, h: float, p: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, segs := 8, shadow := true) -> void:
@@ -276,6 +316,72 @@ static func extrusion(key: String, outline: PackedVector2Array, depth: float) ->
 	return m
 
 
+## A solid turned about +y, cached by `key`: `profile` the (radius, height)
+## points of its outline from one end to the other, with its outside on the
+## left as the outline runs (out along a dish's face, round its rolled rim and
+## back under it), `segs` round. It is shaded smooth round and along, as a
+## spun or pressed thing is, except where a point is given twice: a crease.
+static func lathe(key: String, profile: PackedVector2Array, segs := 16) -> ArrayMesh:
+	var m: ArrayMesh = _shapes.get("l|" + key)
+	if m != null:
+		return m
+	var count := profile.size()
+	# each run's outward normal in the outline's plane (zero where a point repeats)
+	var side := PackedVector2Array()
+	for i in count - 1:
+		var t := profile[i + 1] - profile[i]
+		side.append(Vector2(-t.y, t.x).normalized() if t.length() > 1e-5 else Vector2.ZERO)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in count - 1:
+		if side[i] == Vector2.ZERO:
+			continue
+		var n0 := side[i]
+		if i > 0 and side[i - 1] != Vector2.ZERO:
+			n0 = (side[i - 1] + side[i]).normalized()
+		var n1 := side[i]
+		if i < count - 2 and side[i + 1] != Vector2.ZERO:
+			n1 = (side[i] + side[i + 1]).normalized()
+		var p0 := profile[i]
+		var p1 := profile[i + 1]
+		for s in segs:
+			var a0 := TAU * s / segs
+			var a1 := TAU * (s + 1) / segs
+			var c0 := Vector2(cos(a0), sin(a0))
+			var c1 := Vector2(cos(a1), sin(a1))
+			var q00 := Vector3(p0.x * c0.x, p0.y, p0.x * c0.y)
+			var q01 := Vector3(p0.x * c1.x, p0.y, p0.x * c1.y)
+			var q10 := Vector3(p1.x * c0.x, p1.y, p1.x * c0.y)
+			var q11 := Vector3(p1.x * c1.x, p1.y, p1.x * c1.y)
+			var m00 := Vector3(n0.x * c0.x, n0.y, n0.x * c0.y)
+			var m01 := Vector3(n0.x * c1.x, n0.y, n0.x * c1.y)
+			var m10 := Vector3(n1.x * c0.x, n1.y, n1.x * c0.y)
+			var m11 := Vector3(n1.x * c1.x, n1.y, n1.x * c1.y)
+			# (a ring on the axis has no width: one triangle there, not two)
+			if p1.x > 1e-5:
+				_smooth_tri(v, n, [q00, q10, q11], [m00, m10, m11])
+			if p0.x > 1e-5:
+				_smooth_tri(v, n, [q00, q11, q01], [m00, m11, m01])
+	m = _commit(v, n)
+	_shapes["l|" + key] = m
+	return m
+
+
+## A triangle with a normal at each corner, wound the way Godot draws front
+## faces (see _tri) by the way its corners' normals point.
+static func _smooth_tri(v: PackedVector3Array, n: PackedVector3Array, q: Array, qn: Array) -> void:
+	var a: Vector3 = q[0]
+	var b: Vector3 = q[1]
+	var c: Vector3 = q[2]
+	var face: Vector3 = qn[0] + qn[1] + qn[2]
+	if (b - a).cross(c - a).dot(face) > 0.0:
+		v.append_array([a, c, b])
+		n.append_array([qn[0], qn[2], qn[1]])
+	else:
+		v.append_array([a, b, c])
+		n.append_array([qn[0], qn[1], qn[2]])
+
+
 ## A round wire, pipe or rope along `points` (not cached: every run is its
 ## own), `sides` round, its frame carried along so it doesn't twist.
 static func tube_mesh(points: PackedVector3Array, r: float, sides := 4) -> ArrayMesh:
@@ -317,11 +423,4 @@ static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Ve
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
-	return m
+	return Res.triangles(v, n)

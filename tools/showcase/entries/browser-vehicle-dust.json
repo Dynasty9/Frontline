@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/browser-vehicle-dust.md",
+  "summary": "The vehicle dust shader (DUST_HAZE_SHADER) gets more body under the Compatibility renderer, where the plume drew too thin to see.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py web, the Compatibility renderer) of the convoy scenario, seed 1: four vehicles driving down a dirt road",
+  "rationale": "The change is whether the browser's dust can be seen at all; one before-and-after pair at the same moment and camera shows it.",
+  "source_ref": "this branch's working tree, with dust_haze_mat's body at 1.6 (before) and 2.8 (after) under gl_compatibility; Godot 4.7.2",
+  "capture": {
+    "renderer": "Godot 4.7.2 Compatibility (tools/launch.py web), 960x540, --fixed-fps 30",
+    "shot": "--scenario=convoy --seed=1 --nohud --focus=0,20 --zoom=40 --pitch=-30 --shot-at=10",
+    "detail": "a crop of the after shot"
+  },
+  "validation": [
+    "The convoy scenario renders under the Compatibility renderer with no shader or script errors"
+  ],
+  "limitations": [
+    "Stills only: the plume drifting is motion not shown.",
+    "Rendered with the desktop Compatibility renderer, not in a real browser."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/browser-vehicle-dust/after.jpg",
+      "sha256": "ccaa05d5d4d5b210fc3eeacd9ab6b6b42c7c247d4f4289ec22b19a1a6710d472"
+    },
+    {
+      "file": "changelog/unreleased/browser-vehicle-dust/before.jpg",
+      "sha256": "5b07d3edde10dd1e910670ab1b1240e976e3e61f81fbb63350cef8f6849786a1"
+    },
+    {
+      "file": "changelog/unreleased/browser-vehicle-dust/detail.jpg",
+      "sha256": "b4f7e435ecb473886f91c6416b414cf53dd0f2d713525633a8ac757e12b1a70a"
+    }
+  ],
+  "output": null
+}

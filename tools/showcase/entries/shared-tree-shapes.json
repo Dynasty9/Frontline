@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shared-tree-shapes.md",
+  "summary": "Structure.tree_model builds each kind of tree's 24 shapes once and gives every tree a shape by its id, turned and scaled by its id, sharing the shape's meshes.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Loading time, memory and frame cost measured before and after (map generation 72 to 56 s, 330 MB less, scenery 5.4 to 3.7 ms a frame); a before and after render of a wood showed the same kinds of tree and as much variety, which a still can't prove either way, so the numbers carry it.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

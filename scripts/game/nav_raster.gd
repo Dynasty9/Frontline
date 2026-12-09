@@ -29,7 +29,7 @@ func set_point_solid(c: Vector2i, value: bool) -> void:
 		if regions[i] < 0:
 			regions[i] = region_parent.size()
 			region_parent.append(region_parent.size())
-		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var q: Vector2i = c + d
 			if is_in_boundsv(q) and not is_point_solid(q):
 				region_parent[_region_root(regions[q.y * side + q.x])] = _region_root(regions[i])
@@ -62,27 +62,53 @@ func reference_grid() -> AStarGrid2D:
 
 ## Closed passages can leave false positives, never reject a newly opened route.
 ## The hierarchy still checks the actual obstacles; openings merge these coarse regions.
+## (On a worker thread, one grid to a thread: see Nav.finalize. Each region
+## takes the number of its first cell in reading order, however it's filled,
+## so the four neighbours are written out rather than gathered in an array a
+## cell: twelve million arrays on a big map. Typed, and kept as x and y so
+## nothing divides whole numbers, as worker code must: see AGENTS.md.)
 func build_regions() -> void:
-	regions.resize(side * side)
-	regions.fill(-1)
-	region_parent.clear()
-	var pending := PackedInt32Array()
-	for i in solid.size():
-		if solid[i] != 0 or regions[i] >= 0:
-			continue
-		var label := region_parent.size()
-		region_parent.append(label)
-		regions[i] = label
-		pending.append(i)
-		while not pending.is_empty():
-			var j := pending[pending.size() - 1]
-			pending.resize(pending.size() - 1)
-			var x := j % side
-			var y := j / side
-			for k in [j - 1 if x > 0 else -1, j + 1 if x < side - 1 else -1, j - side if y > 0 else -1, j + side if y < side - 1 else -1]:
-				if k >= 0 and solid[k] == 0 and regions[k] < 0:
-					regions[k] = label
-					pending.append(k)
+	var labels := PackedInt32Array()
+	labels.resize(side * side)
+	labels.fill(-1)
+	var parents := PackedInt32Array()
+	var px := PackedInt32Array()
+	var py := PackedInt32Array()
+	for y0 in side:
+		for x0 in side:
+			var i := y0 * side + x0
+			if solid[i] != 0 or labels[i] >= 0:
+				continue
+			var label := parents.size()
+			parents.append(label)
+			labels[i] = label
+			px.append(x0)
+			py.append(y0)
+			while not px.is_empty():
+				var last := px.size() - 1
+				var x := px[last]
+				var y := py[last]
+				px.resize(last)
+				py.resize(last)
+				var j := y * side + x
+				if x > 0 and solid[j - 1] == 0 and labels[j - 1] < 0:
+					labels[j - 1] = label
+					px.append(x - 1)
+					py.append(y)
+				if x < side - 1 and solid[j + 1] == 0 and labels[j + 1] < 0:
+					labels[j + 1] = label
+					px.append(x + 1)
+					py.append(y)
+				if y > 0 and solid[j - side] == 0 and labels[j - side] < 0:
+					labels[j - side] = label
+					px.append(x)
+					py.append(y - 1)
+				if y < side - 1 and solid[j + side] == 0 and labels[j + side] < 0:
+					labels[j + side] = label
+					px.append(x)
+					py.append(y + 1)
+	regions = labels
+	region_parent = parents
 
 
 func _region_root(label: int) -> int:

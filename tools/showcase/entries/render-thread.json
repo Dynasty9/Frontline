@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/render-thread.md",
+  "summary": "Median frame time in a 480-man battle fell from about 37 ms to 21 ms on an RTX 3090 and i9-11900K.",
+  "medium": "measurement",
+  "stage": "tools/benchmark_scaling.py --rendered --local-server, stress 480 soldiers + 20 vehicles, 2048 m, High, 2560x1440",
+  "rationale": "The change is to how the frame is scheduled, not to how anything looks, so paired frame-time measurements show it best. The engine-phase breakdown (anatomy_ms) shows drawing leaving the main thread.",
+  "source_ref": "claude/project-thread-r0wg4y",
+  "capture": {
+    "baseline": "c0d01a3",
+    "method": "Alternating runs on one PC: the Safe thread model, then Separate, with renderer timings read every 30th frame, two pairs, 25 s warm-up and 20 s sample each. The results table is in docs/SCALING_PROGRESS.md."
+  },
+  "sources": [],
+  "output": null
+}

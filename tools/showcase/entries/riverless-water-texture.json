@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/riverless-water-texture.md",
+  "summary": "Water on riverless maps skips the river-current texture.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The saved allocation is a 512 by 512 RGBA half-float image with no mipmaps, eight bytes per texel. The shader skips one texture read per water fragment on those maps.",
+  "source_ref": "c3b503e3",
+  "sources": [],
+  "output": null
+}

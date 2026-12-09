@@ -51,6 +51,7 @@ static var _on := false  # what the shaders were last coded for
 static var _offset := Vector2.ZERO
 static var _strength := 0.0
 static var _scale := 1.0 / (1024.0 * STRETCH)  # pattern widths a metre (set_sky)
+static var _spread := 1.0  # how much wider than STRETCH the pattern is spread (set_spread)
 
 
 ## Whether surfaces other than the ground take the shadows (Settings > Graphics).
@@ -91,9 +92,20 @@ static func shader(src: String, flags := 0, on := false) -> String:
 		tail = FOLDED
 	elif on and lit:
 		tail = DIM
+	elif on and own_light:
+		# (its light() takes the contact shadows from this: ContactShadowFx)
+		head += "varying float contact_k;\n"
+		tail = "contact_k = contact_sun(SCREEN_UV, -VERTEX.z);\n"
 	elif on and not own_light:
 		head += "varying float cloud_k;\n"
-		tail = "cloud_k = __SHARE__;\n"
+		# leaves and blades let the light through and are thinner than the
+		# depth buffer can tell, so a ray from one blade finds the next and the
+		# whole tuft goes dark: they take no contact shadows (the ground under
+		# them still does)
+		if flags & BACKLIGHT:
+			tail = "cloud_k = __SHARE__;\n"
+		else:
+			tail = "cloud_k = (__SHARE__) * contact_sun(SCREEN_UV, -VERTEX.z);\n"
 		if flags & NO_SPECULAR == 0:
 			head += "varying float cloud_specular;\n"
 			tail += "cloud_specular = SPECULAR;\n"
@@ -135,9 +147,20 @@ static func refresh() -> void:
 static func set_sky(pattern: Texture2D, strength: float) -> void:
 	if pattern:
 		RenderingServer.global_shader_parameter_set("cloud_noise", pattern)
-	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH)
+	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH * _spread)
 	_offset = Vector2.ZERO
 	set_strength(strength)
+
+
+## Spreads the pattern wider (1: as it was). Seen from below as clouds with
+## depth (VolumetricClouds), clouds a few hundred metres across are a sky of
+## cotton wool: there the clouds, and so their shadows, are a kilometre or so.
+static func set_spread(spread: float) -> void:
+	if is_equal_approx(spread, _spread):
+		return
+	_spread = spread
+	_scale = 1.0 / (float(MapDims.BIOME) * STRETCH * _spread)
+	set_strength(_strength)
 
 
 static func set_strength(strength: float) -> void:
@@ -167,10 +190,11 @@ static func tick(dt: float) -> void:
 
 ## The pattern and cloud_sun(): the share of sunlight that gets through at a
 ## world position. The noise is filtered linearly with no mipmaps, so it reads
-## the same in a vertex, fragment or light function. cloud_is_sun(): whether a
-## light() is lighting with the battle's sun, the one light the clouds stand in
-## front of (not the rim light opposite, the sky's fill, nor the Field Manual's
-## studio lights, opened mid-battle).
+## the same in a vertex, fragment or light function. The smoke's shade rides
+## along (SmokeShadow): cloud_sun() is both, cloud_only() the clouds' alone.
+## cloud_is_sun(): whether a light() is lighting with the battle's sun, the one
+## light the clouds stand in front of (not the rim light opposite, the sky's
+## fill, nor the Field Manual's studio lights, opened mid-battle).
 const PATTERN := """
 #define CLOUD_PATTERN
 global uniform sampler2D cloud_noise : filter_linear, repeat_enable;
@@ -181,12 +205,39 @@ bool cloud_is_sun(vec3 light, mat4 view) {
 	return dot(light, normalize((view * vec4(cloud_sun_disc.xyz, 0.0)).xyz)) > 0.9999;
 }
 
-float cloud_sun(vec3 p) {
+float cloud_only(vec3 p) {
 	if (cloud_shadow.x <= 0.0) {
 		return 1.0;
 	}
 	float c = textureLod(cloud_noise, p.xz * cloud_shadow.w + cloud_shadow.yz, 0.0).r;
 	return 1.0 - cloud_shadow.x * smoothstep(0.45, 0.75, c);
+}
+""" + SmokeShadow.PATTERN + """
+// (and the smoke's: SmokeShadow)
+float cloud_sun(vec3 p) {
+	return cloud_only(p) * smoke_sun(p);
+}
+
+// The contact shadows' share of the sun at this pixel (ContactShadowFx), for
+// a surface at this distance from the camera: one drawn in front of what the
+// image was worked out for (glass, smoke, water) takes none of it. They're
+// Forward+'s alone, so Compatibility doesn't declare the image: it would take
+// one of the 16 textures a shader has there (ShaderBudget).
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+global uniform sampler2D contact_shadow : filter_nearest, repeat_disable;
+#endif
+global uniform vec4 contact_shadow_on;  // whether the image is there (x)
+
+float contact_sun(vec2 uv, float dist) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return 1.0;
+#else
+	if (contact_shadow_on.x <= 0.0) {
+		return 1.0;
+	}
+	vec2 m = textureLod(contact_shadow, uv, 0.0).rg;
+	return abs(m.g - dist) < 0.02 * dist + 0.06 ? m.r : 1.0;
+#endif
 }
 """
 

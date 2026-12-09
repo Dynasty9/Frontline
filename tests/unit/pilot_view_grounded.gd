@@ -1,0 +1,68 @@
+extends UnitTest
+## A helicopter sitting on the ground with a player at its controls: the keys
+## are the flying keys from the start, so the climb key lifts her. (Read as a
+## car's until she was 3 m up, nothing could ever get her there.)
+
+class Field extends World:
+	func _ready() -> void:
+		has_view = false
+		set_process(false)
+		set_physics_process(false)
+
+	func ground_y(_p: Vector3) -> float:
+		return 0.0
+
+
+var field: Field
+var heli: Vehicle
+var pilot: Pilot
+var view: PilotView
+
+
+func _seat(kind: String) -> void:
+	field = Field.new()
+	add_child(field)
+	heli = Vehicle.new()
+	heli.world = field
+	heli.vkind = kind
+	heli.vdef = Defs.VEHICLES[kind]
+	heli.position = Vector3(0, 0.15, 0)  # on her wheels
+	pilot = Pilot.new()
+	pilot.world = field
+	view = PilotView.new()
+	view.pilot = pilot
+	view.world = field
+	view.v = heli
+
+
+func _leave() -> void:
+	view.free()
+	pilot.free()
+	heli.free()
+	field.queue_free()
+
+
+func _key(code: Key, down: bool) -> void:
+	var k := InputEventKey.new()
+	k.keycode = code
+	k.physical_keycode = code
+	k.pressed = down
+	Input.parse_input_event(k)
+	Input.flush_buffered_events()
+
+
+func test_the_climb_key_lifts_a_helicopter_off_the_ground() -> void:
+	for kind: String in ["mohawk", "gunship"]:
+		_seat(kind)
+		check(not heli.is_air(), "%s starts on the ground" % kind)
+		var climb: int = Keys.get_bind("fly_up", 0)
+		_key(climb as Key, true)
+		view._read()
+		_key(climb as Key, false)
+		eq(pilot.controls.lift, 1.0, "%s: the climb key raises the collective on the ground" % kind)
+		var keys := []
+		for group: Array in PilotHud.make(view).controls():
+			for row: Array in group[1]:
+				keys.append(row[0])
+		check("fly_up" in keys and not "drive_fwd" in keys, "%s: the controls card shows the flying keys" % kind)
+		_leave()

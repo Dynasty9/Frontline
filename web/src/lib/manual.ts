@@ -142,6 +142,7 @@ const UNITS = table("UNITS").map(({ id, body }) => ({
   frags: num(body, "frags") ?? 0,
   smokes: num(body, "smokes") ?? 0,
   rockets: num(body, "rockets") ?? 0,
+  manpads: num(body, "manpads") ?? 0,
   mortar: num(body, "mortar") ?? 0,
   drones: num(body, "drones") ?? 0,
   build: num(body, "build") ?? 1,
@@ -150,6 +151,7 @@ const UNITS = table("UNITS").map(({ id, body }) => ({
   engineer: flag(body, "engineer"),
   crew: flag(body, "crew"),
   bearer: flag(body, "bearer"),
+  commander: flag(body, "commander"),
 }))
 const unit = new Map(UNITS.map((u) => [u.id, u]))
 
@@ -192,6 +194,7 @@ const SUPPORT = table("SUPPORT").map(({ id, body }) => ({
   fly: text(body, "fly"),
   model: text(body, "model"),
   recon: flag(body, "recon"),
+  drop: text(body, "drop"),
   pattern: text(body, "pattern"),
   desc: text(body, "desc"),
 }))
@@ -203,9 +206,12 @@ const UPGRADES = table("UPGRADES").map(({ id, body }) => ({
   time: num(body, "time") ?? 0,
   teams: numbers(body, "teams"),
   tier: num(body, "tier"),
-  requires: text(body, "requires"),
+  branch: text(body, "branch") || "inf",
+  requires: list(body, "requires").length ? list(body, "requires") : [text(body, "requires")].filter(Boolean),
+  unlocks: list(body, "unlocks"),
   desc: text(body, "desc"),
 }))
+const BRANCH_NAMES: Record<string, string> = { land: "Land", air: "Air", sea: "Sea", inf: "Infantry" }
 
 /** A vehicle as the game's tables have it: the original ones in defs.gd, then the roster's. */
 type RawVehicle = {
@@ -319,10 +325,12 @@ function dps(w: (typeof WEAPONS)[number]) {
 }
 
 function unitRole(u: (typeof UNITS)[number]) {
+  if (u.commander) return "the player himself"
   if (u.crew) return "vehicle crew"
   if (u.medic) return "medic"
   if (u.engineer) return "engineer"
   if (u.rockets > 0) return "anti-tank"
+  if (u.manpads > 0) return "anti-aircraft"
   if (u.mortar > 0) return "indirect fire"
   if (u.drones > 0) return "drone operator"
   if (u.weapon === "lmg") return "automatic rifleman"
@@ -332,10 +340,14 @@ function unitRole(u: (typeof UNITS)[number]) {
 
 /** What he does, as the game's manual says it (FieldManual._unit_desc). */
 function unitDescription(u: (typeof UNITS)[number]) {
+  if (u.commander)
+    return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
   if (u.medic) return "Patches up the wounded under fire, drags them to cover and calls the stretcher bearers."
   if (u.engineer)
     return `Builds bases and defences, digs trenches${u.team === 1 ? " and tunnels" : ""} and repairs tracks.`
   if (u.rockets > 0) return "Hunts vehicles and bunkers with rockets; pops up from cover to fire."
+  if (u.manpads > 0)
+    return "Carries a shoulder-fired heat-seeking missile: brings down helicopters and drones within 120 m, and has a go at any jet or gunship that comes that near. One shot, then a long reload; an aircraft's flares can draw it off. Never fires it at the ground."
   if (u.mortar > 0) return "Carries a light mortar and drops bombs on anything his side has spotted, behind cover too."
   if (u.drones > 0) return "Flies kamikaze FPV drones into infantry and armour from behind cover."
   if (u.bearer) return "Carries the wounded and the dead back to the medic tent."
@@ -351,6 +363,7 @@ const soldiers: Entry[] = UNITS.map((u) => {
     u.frags > 0 && plural(u.frags, "frag grenade"),
     u.smokes > 0 && `${u.smokes} smoke`,
     u.rockets > 0 && `${u.rockets} ${u.team === 1 ? "RPG-7 rockets" : "AT rockets"}`,
+    u.manpads > 0 && `${u.manpads} ${u.team === 1 ? "Igla missiles" : "Titan AA missiles"}`,
     u.mortar > 0 && `${u.mortar} mortar bombs`,
     u.drones > 0 && `${u.drones} FPV drones`,
   ].filter(Boolean)
@@ -386,6 +399,8 @@ const fireMax = max(SQUADS, squadFire)
 const squadCostMax = max(SQUADS, (s) => s.cost)
 const squads: Entry[] = SQUADS.map((s) => {
   const free = s.cost === 0
+  // a squad that only a transport brings: it jumps from it (Paradrop)
+  const dropped = SUPPORT.find((sup) => sup.drop === s.id)
   const counts = new Map<string, number>()
   for (const m of s.members) counts.set(unit.get(m)?.name ?? m, (counts.get(unit.get(m)?.name ?? m) ?? 0) + 1)
   const members = [...counts].map(([n, c]) => (c > 1 ? `${c} × ${n}` : n)).join(", ")
@@ -395,7 +410,11 @@ const squads: Entry[] = SQUADS.map((s) => {
     team: s.team,
     side: sideName(s.team),
     group: "Squads",
-    kind: free ? `${s.members.length} men · comes with its vehicle` : `${s.members.length} men · ${s.cost} supply`,
+    kind: dropped
+      ? `${s.members.length} men · comes by parachute`
+      : free
+        ? `${s.members.length} men · comes with its vehicle`
+        : `${s.members.length} men · ${s.cost} supply`,
     description: s.desc,
     facts: [
       { label: "Men", value: `${s.members.length}`, frac: share(s.members.length, 6) },
@@ -404,7 +423,11 @@ const squads: Entry[] = SQUADS.map((s) => {
       { label: "Training time", value: free ? "-" : `${round(s.time)} s` },
       { label: "Members", value: members },
     ],
-    notes: [`Trained at: ${!free ? "the Barracks" : s.team === 0 ? "an IFV (Factory)" : "a BTR (Factory)"}`],
+    notes: [
+      dropped
+        ? `Dropped by: the ${dropped.name}`
+        : `Trained at: ${!free ? "the Barracks" : s.team === 0 ? "an IFV (Factory)" : "a BTR (Factory)"}`,
+    ],
     model: true,
   }
 })
@@ -455,8 +478,8 @@ const weapons: Entry[] = carried.map((w) => {
 // ---------------------------------------------------------------- vehicles
 
 const ARMOUR = ["none (soft-skinned)", "light (stops rifle fire)", "heavy (small arms bounce off)"]
-const upgradeFor = (tier: number, team: number) =>
-  UPGRADES.find((u) => u.tier === tier && u.teams.includes(team))?.name ?? "research"
+/** The step of the side's doctrine tree that unlocks a vehicle, if it isn't there from the start. */
+const unlockedBy = (id: string, team: number) => UPGRADES.find((u) => u.teams.includes(team) && u.unlocks.includes(id))
 const built = RAW_VEHICLES.filter((v) => v.team >= 0 || v.cost > 0)
 const vMax = {
   hp: max(RAW_VEHICLES, (v) => v.hp),
@@ -505,7 +528,8 @@ function vehicleFacts(v: RawVehicle): Fact[] {
     })
   const sight = num(v.body, "sight")
   if (sight) facts.push({ label: "Sees", value: `${round(sight)} m` })
-  if (v.tier > 1) facts.push({ label: "Unlocked by", value: `${upgradeFor(v.tier, v.team)} (tier ${v.tier})` })
+  const by = unlockedBy(v.id, v.team)
+  if (by) facts.push({ label: "Unlocked by", value: `${by.name} (${BRANCH_NAMES[by.branch].toLowerCase()} doctrine)` })
   if (v.pattern) facts.push({ label: "Based on", value: v.pattern })
   return facts
 }
@@ -651,7 +675,7 @@ const supportGroup = (s: (typeof SUPPORT)[number]) =>
     ? "Reconnaissance"
     : s.fly === "a10"
       ? "Strafing runs"
-      : s.fly === "jet"
+      : s.fly === "jet" || s.fly === "drop"
         ? "Air strikes"
         : s.fly === "orbit"
           ? "Gunships & drones"
@@ -688,20 +712,21 @@ const support: Entry[] = called.map((s) => {
 
 const research: Entry[] = UPGRADES.map((u) => {
   const team = teamOf(u.teams)
-  const requires = UPGRADES.find((x) => x.id === u.requires)
+  const requires = UPGRADES.filter((x) => u.requires.includes(x.id))
+  const unlocks = u.unlocks.map((k) => RAW_VEHICLES.find((v) => v.id === k)?.name ?? k)
   return {
     id: u.id,
     name: u.name,
     team,
     side: sideName(team),
-    group: u.tier ? "Vehicle tiers" : "Upgrades",
+    group: `${BRANCH_NAMES[u.branch]} doctrine`,
     kind: `${u.cost} supply · ${round(u.time)} s`,
     description: u.desc,
     facts: [
       { label: "Cost", value: `${u.cost} supply` },
       { label: "Research time", value: `${round(u.time)} s` },
-      ...(u.tier ? [{ label: "Unlocks", value: `tier ${u.tier} vehicles` }] : []),
-      ...(requires ? [{ label: "Needs", value: requires.name }] : []),
+      ...(unlocks.length ? [{ label: "Unlocks", value: unlocks.join(", ") }] : []),
+      ...(requires.length ? [{ label: "Needs", value: requires.map((r) => r.name).join(", ") }] : []),
     ],
     notes: ["Researched at the Research Post"],
     model: false,
@@ -758,8 +783,8 @@ export const SECTIONS: Section[] = [
     title: "Research",
     headline: ["Train harder.", "Field heavier."],
     summary:
-      "What the Research Post unlocks: better kit for every soldier, and the doctrines that bring heavier vehicles to the Factory and the Helipad.",
-    groups: ["Upgrades", "Vehicle tiers"],
+      "The doctrine tree the Research Post works through: better kit for every soldier, and the steps on land, in the air and at sea that bring every vehicle to the Factory, the Helipad and the Dock.",
+    groups: ["Land doctrine", "Air doctrine", "Sea doctrine", "Infantry doctrine"],
     entries: research,
     noun: ["upgrade", "upgrades"],
   },

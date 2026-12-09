@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react"
 import { HudCorners } from "@/components/footage"
 import { Button } from "@/components/ui/button"
+import { STAGE_PACKS } from "@/hooks/use-viewer"
 import type { Entry } from "@/lib/manual"
 import { formatSize } from "@/lib/releases"
 
@@ -16,6 +17,9 @@ type Model = Pick<Entry, "id" | "name" | "support">
 
 // The visitor has loaded the viewer on this device before: it loads by itself from then on.
 const REMEMBER = "frontline:3d-models"
+// A download this small starts by itself.
+const UNASKED = 60_000_000
+
 function remembered() {
   try {
     return window.localStorage.getItem(REMEMBER) === "on"
@@ -28,9 +32,14 @@ function remembered() {
  * The Field Manual's model stage from the game itself (its browser build at
  * /game/, opened on one entry with ?manual=<key>), turned over with the
  * buttons or by dragging. It stays loaded while the visitor picks one entry
- * after another: each is sent to it, and it says when it's showing it. The
- * viewer is the whole game (about 250 MB), so it waits to be asked for, saying
- * how big it is, until the visitor has loaded it once on this device.
+ * after another: each is sent to it, and it says when it's showing it.
+ *
+ * The game there is small: its photographs (the ground, the town, foliage, the
+ * soldiers) are in packs beside it that only a battle fetches, and the stage
+ * draws every model without them. It asks for one pack, the explosions a
+ * sortie's bombs go off with (`packs`). A download that small starts by
+ * itself; a bigger one (a build that isn't split) waits to be asked for,
+ * saying how big it is, until the visitor has agreed to one on this device.
  */
 export function ModelPreview({
   entry,
@@ -39,13 +48,14 @@ export function ModelPreview({
 }: {
   entry: Model
   available: boolean | null
-  /** what the viewer downloads the first time, if its manifest says */
+  /** what the stage downloads the first time, if the viewer's manifest says */
   bytes?: number
 }) {
-  const [armed, setArmed] = useState(remembered)
+  const [agreed, setAgreed] = useState(remembered)
+  const armed = agreed || (bytes !== undefined && bytes <= UNASKED)
   const on = !!available && armed
   const arm = () => {
-    setArmed(true)
+    setAgreed(true)
     try {
       window.localStorage.setItem(REMEMBER, "on")
     } catch {
@@ -138,7 +148,7 @@ export function ModelPreview({
             sandbox="allow-scripts allow-same-origin"
             allow="autoplay"
             className={`absolute inset-0 size-full ${ready ? "opacity-100" : "opacity-0"}`}
-            src={`/game/index.html?manual=${encodeURIComponent(initialId)}`}
+            src={`/game/index.html?manual=${encodeURIComponent(initialId)}&packs=${STAGE_PACKS.join(",")}`}
             tabIndex={-1}
           />
         )}

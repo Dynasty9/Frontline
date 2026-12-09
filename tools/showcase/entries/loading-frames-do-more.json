@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/loading-frames-do-more.md",
+  "summary": "While a client loads, StructureView builds scenery for its own budget plus whatever the frame's load step left of its slice; the menu warm-up also makes the militia headquarters' sandbag-run meshes.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see. Rendered --local-server --prewarm=25 runs on seed 3 (software renderer, four cores): the load's last step took 16 to 19 frames where it took 23 to 25, the same work in fewer frames; the Rebel headquarters' wall took 136 ms to build the first time and 19 ms with its runs already made. The whole loading screen varies by a second from run to run on this machine, more than either saves, so no end-to-end figure is claimed. tests/unit/view_warm.gd checks a militia compound built after the warm-up makes no new sandbag run.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

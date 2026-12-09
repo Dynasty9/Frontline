@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/scenery-blocks-in-smaller-pieces.md",
+  "summary": "StructureView caps each merged block mesh and shadow proxy at MESH_CAP (65536) corners, spilling a material into further meshes and making the proxies one a step.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: the slowest merge step and frame percentiles measured over the same 1500 frames (seed 3, --fixed-fps 30, Low preset, camera panning across the town) before and after; the blocks draw the same triangles, in more meshes.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

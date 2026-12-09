@@ -264,7 +264,7 @@ func _run() -> void:
 
 	Input.parse_input_event(_key(KEY_ESCAPE))
 	Input.parse_input_event(_key(KEY_ESCAPE, false))
-	await _until(func(): return not con.is_open)
+	await _until(func() -> bool: return not con.is_open)
 	_check("Esc closes it", not con.is_open and not Keys.console_open)
 	_check("and leaves the battle's menu shut", not world.hud.menu_panel.visible)
 	Input.parse_input_event(_key(KEY_QUOTELEFT))
@@ -272,11 +272,10 @@ func _run() -> void:
 	await _until(func(): return con.is_open)
 	Input.parse_input_event(_key(KEY_QUOTELEFT))
 	Input.parse_input_event(_key(KEY_QUOTELEFT, false))
-	await _until(func(): return not con.is_open)
+	await _until(func() -> bool: return not con.is_open)
 	_check("` opens it and closes it again", not con.is_open)
 	# --- the Controls page
-	var sp: SettingsPanel = world.hud.settings_panel
-	sp.visible = true
+	var sp: SettingsPanel = world.hud.open_settings()
 	sp._show_tab("controls")
 	await _wait(0.2)
 	var cp: ControlsPage = sp._pages["controls"]

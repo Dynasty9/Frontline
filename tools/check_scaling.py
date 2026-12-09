@@ -13,8 +13,9 @@ out = (root / a.output).resolve()
 out.mkdir(parents=True, exist_ok=True)
 exe = str(Path(a.godot).resolve())
 cases = [("import", ["--import"], None)]
-for name in ("structure_index", "perception_index", "navigation_budget", "client_loading", "local_server", "update_sidecars", "terrain_updates", "squad_assessment", "map_placement", "snapshot_index", "terrain_cover", "soldier_batch", "structure_view"):
-    cases.append((name, [f"res://tests/{name}_test.tscn"], "failures=0"))
+units = "structure_index,perception_index,navigation_budget,client_loading,update_sidecars,terrain_updates,squad_assessment,map_placement,snapshot_index,terrain_cover,soldier_batch,structure_view"
+cases.append(("unit", ["res://scripts/test/unit_runner.tscn", "--", f"--only={units}"], " 0 failed"))
+cases.append(("local_server", ["res://tests/local_server_test.tscn"], "failures=0"))
 for name in ("attack", "breach", "tank", "gdrill", "fire", "naval", "sling"):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind(("127.0.0.1", 0))

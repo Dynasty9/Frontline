@@ -1,28 +1,12 @@
 // The skirmish economy: HQ's lorries feed every start FOB alike whatever the
 // map, the old vehicles wait for their research, and a fallen dump is half
-// burnt (tests/fixtures/economy.gd checks those rules on their own).
+// burnt (tests/unit/economy_rules.gd checks those rules on their own).
 
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { Game, ROOT } from "./lib/game.mjs";
+import { sharedGame } from "./lib/game.mjs";
 
-let game;
-before(async () => {
-  game = await Game.start();
-});
-after(async () => {
-  if (game) assert.equal(await game.close(), 0, "the game's exit code");
-});
-
-test("tier gates, captured dumps and HQ priority follow the rules", async () => {
-  const { stdout, stderr } = await promisify(execFile)(process.env.GODOT || "godot", [
-    "--headless", "--path", ROOT, "res://tests/fixtures/economy.tscn",
-  ], { timeout: 120_000 });
-  assert.doesNotMatch(stdout + stderr, /SCRIPT ERROR|Parse Error/);
-  assert.match(stdout, /ECONOMY passed/, stdout);
-});
+const game = sharedGame();
 
 // Seed 3 puts the Coalition's start FOB 20 m from HQ by road and the Rebels'
 // nearly 80: HQ's lorries used to turn round as fast as they could, so the

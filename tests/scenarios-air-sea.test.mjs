@@ -39,6 +39,26 @@ scenarioTests([
     },
   },
   {
+    scenario: "airdef",
+    seed: 1,
+    secs: 60,
+    does: "missile trucks and shoulder-fired teams bring down three helicopters through their flares, and drive two gunships off station",
+    check: async (f) => {
+      f.atLeast("sam_launch", 3, "the missile trucks fired");
+      f.atLeast("sam_kill", 2, "and brought down a gunship helicopter each");
+      f.atLeast("manpads_launch", 2, "the shoulder-fired teams fired");
+      f.atLeast("manpads_kill", 1, "and one brought down the helicopter with no flares");
+      f.atLeast("flares_popped", 3, "the helicopters and the AC-130 popped flares");
+      f.atLeast("flare_decoy", 1, "which drew a heat-seeker off");
+      f.atLeast("sortie_hit", 2, "the fixed-wing gunships were hit");
+      f.atLeast("sortie_driven_off", 2, "and both broke off");
+      const helis = (await f.vehicles({})).filter((v) => ["blackfoot", "kajman", "orca"].includes(v.kind) && v.hp > 0);
+      assert.deepEqual(helis.map((v) => v.kind), [], "no helicopter is left flying");
+      const trucks = (await f.vehicles({})).filter((v) => ["hemtt_sam", "tempest_sam"].includes(v.kind) && v.hp > 0);
+      assert.equal(trucks.length, 2, "both missile trucks came through");
+    },
+  },
+  {
     scenario: "recon",
     seed: 1,
     secs: 30,
@@ -49,6 +69,23 @@ scenarioTests([
       f.atLeast("recon_photo", 1, "and photographed what it passed over");
       f.atLeast("support_caesar_spotter", 1, "the Rebel spotter plane came over");
       f.atLeast("support_fenghuang_watch", 1, "and their drone");
+    },
+  },
+  {
+    scenario: "paradrop",
+    seed: 1,
+    secs: 40,
+    does: "an Airborne Section jumps and forms up on its field; a Xi'an is shot down over a Cheetah with its stick aboard",
+    check: async (f) => {
+      f.atLeast("support_blackfish_drop", 1, "the Blackfish came in");
+      f.atLeast("para_jumped", 6, "six men jumped");
+      f.atLeast("para_landed", 6, "and six landed");
+      const section = await f.soldiers({ team: 0 });
+      assert.equal(section.length, 6, "the Airborne Section is on the field");
+      assert.ok(section.every((s) => !s.chute && s.height < 0.5), "all of it on the ground");
+      f.atLeast("veh_sam", 1, "the Cheetah fired on the Xi'an");
+      f.atLeast("para_plane_down", 1, "and shot it down");
+      f.atLeast("para_lost", 1, "with men still aboard");
     },
   },
   {
@@ -79,9 +116,41 @@ scenarioTests([
     },
   },
   {
+    scenario: "fastrope",
+    seed: 1,
+    secs: 55,
+    does: "helicopters hover and put their men down the ropes: into a walled yard, short of a hut the Rebel commander wants, and one is shot down mid-rope",
+    check: async (f, t) => {
+      f.atLeast("fast_rope_start", 3, "all three came to the hover and kicked the ropes out");
+      f.never("dismount", "nobody landed to let them out");
+      await t.test("the Ghost Hawk's squad is in the yard, unhurt", async () => {
+        const [hawk] = await f.vehicles({ kind: "ghosthawk" });
+        assert.equal(hawk.passengers, 0, "nobody left aboard");
+        const squad = (await f.soldiers({ team: 0 })).filter((s) => dist(s.pos, [-20, -50]) < 25);
+        assert.equal(squad.length, 5, `the whole squad is by the yard (${squad.length} of 5)`);
+        assert.ok(squad.every((s) => s.life === "ALIVE" && s.hp >= 100), "nobody was hurt coming down");
+      });
+      await t.test("the Rebel commander ropes its cell in short of the hut, and they take it", async () => {
+        f.atLeast("ai_fast_rope", 1, "the commander chose the ropes over a landing");
+        f.atLeast("plan_assault", 1, "the cell attacked from the foot of the ropes");
+        const cell = await f.soldiers({ team: 1 });
+        assert.equal(cell.filter((s) => s.life === "ALIVE").length, 6, "all six down safely");
+        assert.ok(cell.every((s) => dist(s.pos, [190, 70]) < 30), "and up at the hut");
+      });
+      await t.test("the Hummingbird is shot down with men on the ropes: they fall, the rest go down with her", async () => {
+        const birds = await f.vehicles({ kind: "hummingbird" });
+        assert.ok(birds.every((v) => v.hp <= 0), "she's down");
+        f.atLeast("fast_rope_fell", 2, "the two on the ropes fell");
+        f.atLeast("heli_going_down", 1, "and she went in");
+      });
+      assert.equal(f.n("fast_roped") + f.n("fast_rope_fell"), f.n("fast_rope_man"), "every man who took a rope reached the ground one way or the other");
+    },
+  },
+  {
     scenario: "naval",
     seed: 1,
     secs: 60,
+    arena: false, // (the sea and the boats' runs reach past an arena's edge)
     does: "boats on the sea: the patrol ship sinks the Rebel boats, the RHIB lands its squad",
     check: async (f, t) => {
       await t.test("the patrol ship sinks the Rebel boats and stays afloat", async () => {

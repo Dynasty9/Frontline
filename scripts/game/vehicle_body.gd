@@ -46,7 +46,7 @@ static func seam(k: VehicleModels, parent: Node3D, points: Array, radius := 0.00
 ## capped (each span as it ends) or, with `balls`, filled with a ball as
 ## VehicleFrames.path fills every joint. A seam's or a hose's curve, then,
 ## costs its rods and nothing at its joints.
-static func bead(k: VehicleModels, parent: Node3D, points: Array, radius: float, mat: String, col = null, segments := 6, shadow := true, balls := false) -> void:
+static func bead(k: VehicleModels, parent: Node3D, points: Array, radius: float, mat: String, col: Variant = null, segments := 6, shadow := true, balls := false) -> void:
 	var n := points.size()
 	if n < 2:
 		return
@@ -106,21 +106,31 @@ static func drum(top: float, bottom: float, height: float, segments := 8, top_ca
 
 
 ## A drum placed as k._cyl places a cylinder (top radius first).
-static func cylinder(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, rot: Vector3, mat: String, col = null, segments := 8, shadow := true, top_cap := true, bottom_cap := true) -> Variant:
+static func cylinder(k: VehicleModels, parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, rot: Vector3, mat: String, col: Variant = null, segments := 8, shadow := true, top_cap := true, bottom_cap := true) -> Variant:
 	return k._add(parent, drum(top, bottom, height, segments, top_cap, bottom_cap), mat, col, pos, rot, Vector3.ONE, shadow)
 
 
 ## A drum from a to b, as VehicleFrames.tube runs one (`end_radius` at b);
 ## `a_cap` and `b_cap` close its two ends.
-static func rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col = null, segments := 8, shadow := true, end_radius := -1.0, a_cap := true, b_cap := true) -> Variant:
+static func rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: String, col: Variant = null, segments := 8, shadow := true, end_radius := -1.0, a_cap := true, b_cap := true) -> Variant:
 	if a.distance_squared_to(b) < 0.00000001:
 		return null
 	return cylinder(k, parent, end_radius if end_radius >= 0 else radius, radius, a.distance_to(b), (a + b) * 0.5, VehicleFrames.aim(b - a).get_euler(), mat, col, segments, shadow, b_cap, a_cap)
 
 
 ## A bolt head: half of its 6 mm driven into the face, half standing proud.
-static func fastener(k: VehicleModels, parent: Node3D, position: Vector3, normal: Vector3, radius := 0.012) -> void:
-	k._add(parent, _head(radius), "steel", Color(0.28, 0.29, 0.27), position, VehicleFrames.aim(normal).get_euler(), Vector3.ONE, false)
+## Bolts on a fielded vehicle are blackened or painted over with the plate, not
+## bright steel: by default a dark, oiled steel, whose flat top no longer
+## mirrors the sky as a white speck from the battle camera; `mat` and `col`
+## paint it (a hatch's bolts in the lid's own paint). The steel keeps the
+## roster's thousands of heads in a surface of their own, which casts no
+## shadow: painted ones join their paint's, and its shadow.
+static func fastener(k: VehicleModels, parent: Node3D, position: Vector3, normal: Vector3, radius := 0.012, mat := "steel", col: Variant = FASTENER) -> void:
+	k._add(parent, _head(radius), mat, col, position, VehicleFrames.aim(normal).get_euler(), Vector3.ONE, false)
+
+
+## A bolt head's blackened steel (it was a bright 0.28).
+const FASTENER := Color(0.13, 0.135, 0.125)
 
 
 ## A bolt head's mesh. The roster carries thousands of them, so it has no
@@ -148,20 +158,14 @@ static func _head(radius: float) -> ArrayMesh:
 		VehicleProfiles._tri(vs, ns, d0 * r + top, d1 * r + foot, d0 * r + foot, d0, d1, d0, f)
 	for i in range(1, sides - 1):
 		VehicleProfiles._tri(vs, ns, rim[0] * r + top, rim[i] * r + top, rim[i + 1] * r + top, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	var mesh := Res.triangles(vs, ns)
 	_heads[r] = mesh
 	return mesh
 
 
 ## Local XY panel, +Z outward. Gasket, pressed sheet, flush screws and optional
 ## louvres share construction; callers choose the actual panel location.
-static func panel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, mat: String, col = null, louvres := false) -> void:
+static func panel(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, mat: String, col: Variant = null, louvres := false) -> void:
 	var finish := VehicleMaterials.profile(mat, k.surface_family)
 	if finish == "canvas":
 		VehicleCloth.panel(k, parent, center, size, rotation, col if col is Color else Color(0.40, 0.42, 0.30), mat)
@@ -234,7 +238,7 @@ static func paint_mesh(mesh: Mesh) -> Mesh:
 
 ## Polygon panels share one outline for skin, edge fold, gasket and fasteners.
 ## Domain coordinates may be metres (flat sheet) or a family's surface domain.
-static func fitted(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, mat: String, col = null, thickness := 0.018, divisions := 0, screws := true) -> Variant:
+static func fitted(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, mat: String, col: Variant = null, thickness := 0.018, divisions := 0, screws := true) -> Variant:
 	var finish := VehicleMaterials.profile(mat, k.surface_family)
 	if finish == "glass":
 		return VehicleGlazing.polygon(k, parent, surface, outline, false, col, thickness, divisions)
@@ -261,7 +265,7 @@ const SEAL_ALL := 15
 
 ## Place seams and corner fasteners from the same boundary as the panel.
 ## Subdivision is explicit so tiny straight panels never inherit hull costs.
-static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift := 0.01, radius := 0.005, screws := false, divisions := 0, mat := "rubber", col = null) -> void:
+static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift := 0.01, radius := 0.005, screws := false, divisions := 0, mat := "rubber", col: Variant = null) -> void:
 	_seal(k, parent, surface, outline, lift, radius, divisions, mat, col, SEAL_ALL)
 	if screws:
 		_screws(k, parent, surface, outline, lift)
@@ -269,7 +273,7 @@ static func boundary(k: VehicleModels, parent: Node3D, surface: VehicleSurface, 
 
 ## The seal of `boundary` with only the faces in `faces` (SEAL_*): a seal
 ## half buried in the panel it edges needs none of the faces inside it.
-static func _seal(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift: float, radius: float, divisions: int, mat: String, col, faces: int) -> void:
+static func _seal(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, lift: float, radius: float, divisions: int, mat: String, col: Variant, faces: int) -> void:
 	var center := Vector2.ZERO
 	for q in outline:
 		center += q
@@ -361,7 +365,7 @@ static func _screws(k: VehicleModels, parent: Node3D, surface: VehicleSurface, o
 ## stiffens the outer edge, bolts hold the inner edge and two stays brace it
 ## from below. A raked lip is another call with its own rotation; `valance`
 ## drops a skirt of that height from the outer edge.
-static func fender(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, rotation := Vector3.ZERO, valance := 0.0) -> void:
+static func fender(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, rotation := Vector3.ZERO, valance := 0.0) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	var s := 1.0 if side >= 0.0 else -1.0
@@ -399,7 +403,7 @@ static func fender(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 ## on a sponson needs. Everything stays inside the sheet's own box but for the
 ## bead (0.55 of the thickness out), the flange (4 cm up at the inner edge) and
 ## what valance, brackets and mudguards add below and beyond the ends.
-static func track_guard(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col = null, brackets := 0, valance := 0.0, front := Vector2.ZERO, rear := Vector2.ZERO, flange := true) -> void:
+static func track_guard(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, brackets := 0, valance := 0.0, front := Vector2.ZERO, rear := Vector2.ZERO, flange := true) -> void:
 	var mount := k._pivot(parent, center)
 	var s := 1.0 if side >= 0.0 else -1.0
 	var hx := size.x * 0.5
@@ -533,17 +537,69 @@ static func _broken_corners(rings: Array, b: float, turn: float) -> Array:
 ## paint behind them within weeks, and the dark streak is one of the few
 ## marks of use that reads from the RTS camera. Painted on (VehicleMarkings),
 ## so a wreck, which burns its own way, leaves it off.
-static func soot(k: VehicleModels, parent: Node3D, origin: Vector3, along: Vector3, up: Vector3, out: Vector3, length: float, height: float) -> void:
+## Soot fades into the paint rather than stopping at a line: where the plate's
+## paint is known (`paint` and `paint_col`, as the hull was painted, or else
+## the parent's first part in its family's finish, the hull), two faint films
+## a little longer and wider than the rest go first, the paint itself a tenth
+## and a quarter of the way to the black core, so its camouflage carries on
+## through them; the wash then takes the paint not quite half way (not to one
+## grey, which stood out pale on dark green and as a grey ring on sand), the
+## brown-black seven tenths, and the core is black. Every step is a like
+## share of the way, so no film's edge stands out as a line. Without a known
+## paint, the three films as they were.
+static func soot(k: VehicleModels, parent: Node3D, origin: Vector3, along: Vector3, up: Vector3, out: Vector3, length: float, height: float, paint := "", paint_col: Variant = null) -> void:
 	var a := along.normalized()
 	var u := up.normalized()
-	for layer in 3:
-		var o := origin + out.normalized() * (0.003 + layer * 0.0015)
-		var l := length * (1.0 - layer * 0.28)
-		var h := height * (0.5 - layer * 0.12)
+	var under := _paint_under(k, parent, paint, paint_col)
+	# each film: [length, half-height, colour, material], outermost first
+	var films := []
+	if under.is_empty():
+		for layer in 3:
+			films.append([1.0 - layer * 0.28, 0.5 - layer * 0.12, SOOT[layer], "plain_dark"])
+	else:
+		var kind: String = under[0]
+		var base: Color = under[1]
+		for fringe: Vector3 in SOOT_FRINGE:
+			films.append([fringe.x, 0.5 * fringe.y, base.lerp(SOOT[2], fringe.z), kind])
+		films.append([1.0, 0.5, base.lerp(SOOT[2], 0.45), kind])
+		films.append([0.72, 0.38, base.lerp(SOOT[2], 0.7), "plain_dark"])
+		films.append([0.44, 0.26, SOOT[2], "plain_dark"])
+	for i in films.size():
+		var film: Array = films[i]
+		var o := origin + out.normalized() * (0.003 + i * 0.0015)
+		var l: float = length * float(film[0])
+		var h: float = height * float(film[1])
 		var smear := PackedVector2Array([Vector2(0, -h), Vector2(l * 0.45, -h * 0.75), Vector2(l * 0.8, -h * 0.35), Vector2(l, h * 0.05), Vector2(l * 0.75, h * 0.5), Vector2(l * 0.35, h * 0.85), Vector2(0, h)])
-		VehicleMarkings.polygons(k, parent, [smear], func(q: Vector2) -> Vector3: return o + a * q.x + u * q.y, out, SOOT[layer], "plain_dark")
+		VehicleMarkings.polygons(k, parent, [smear], func(q: Vector2) -> Vector3: return o + a * q.x + u * q.y, out, film[2], film[3])
 
 
 ## Soot's three films, outermost first: a thin grey wash over the paint, then
 ## brown-black, then the black core at the outlet.
 const SOOT: Array[Color] = [Color(0.34, 0.32, 0.29), Color(0.22, 0.21, 0.19), Color(0.12, 0.115, 0.105)]
+## The faint fringes laid first where the paint is known: (length, height, how
+## far the paint goes toward the core), as VmShips._drip grades a streak.
+const SOOT_FRINGE: Array[Vector3] = [Vector3(1.18, 1.3, 0.1), Vector3(1.08, 1.14, 0.25)]
+
+
+## The paint under a mark: [its material, its colour] as the caller gave it,
+## or the parent's (else the root's) first part in its family's own finish
+## (the hull the family laid first); empty if none is known (a part built
+## outside a bake).
+static func _paint_under(k: VehicleModels, parent: Node3D, paint: String, paint_col: Variant) -> Array:
+	if paint != "":
+		var preset := VehicleMaterials.preset(VehicleMaterials.key(paint, k.surface_family))
+		return [paint, paint_col if paint_col is Color else preset.get("col_a", Color(0.3, 0.3, 0.25))]
+	for node: Node3D in [parent, k.root]:
+		for pt: Array in k._parts.get(node, []):
+			var mat := pt[1] as ShaderMaterial
+			if mat == null:
+				continue
+			var kind := mat.resource_name.get_file()
+			if VehicleMaterials.profile(kind, k.surface_family) != k.surface_family:
+				continue
+			var c: Variant = mat.get_shader_parameter("col_a")
+			if c is Color and pt[2] is Color:
+				return [kind, (c as Color) * (pt[2] as Color)]
+	return []
+
+

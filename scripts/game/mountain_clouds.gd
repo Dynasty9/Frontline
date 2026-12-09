@@ -29,7 +29,8 @@ func setup(atmo: Atmosphere) -> void:
 
 func apply_settings(atmo: Atmosphere) -> void:
 	var quality := clampi(int(Settings.get_v("mountain_clouds")), 0, 4)
-	visible = quality > 0
+	# (soft banks of the old kind look painted beside clouds with depth)
+	visible = quality > 0 and not atmo._vc_on
 	material.set_shader_parameter("steps", [8, 8, 12, 20, 32][quality])
 	material.set_shader_parameter("detail", quality >= 3)
 	material.set_shader_parameter("still", bool(Settings.get_v("reduce_motion")))
@@ -44,5 +45,6 @@ func apply_settings(atmo: Atmosphere) -> void:
 
 ## How brightly the light catches the banks (moonlight barely), and how much
 ## of the sky they cover, by mood.
-const LIT := {"night": 0.11}
-const COVERAGE := {"rain": 0.47, "overcast": 0.47}
+const LIT := {"night": 0.11, "rain_night": 0.04, "rain_dusk": 0.45}
+## (Rain after dark is one low lid from end to end: no banks stand out of it.)
+const COVERAGE := {"rain": 0.47, "rain_dusk": 1.3, "rain_night": 1.3, "overcast": 0.47, "snow": 0.47}

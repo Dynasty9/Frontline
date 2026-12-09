@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/lighter-shadows-and-scorch-marks.md",
+  "summary": "Shadow proxies step down their levels of detail sooner, grass scorch marks upload in 512 m tiles, and distant ground draws in 4x4-chunk blocks.",
+  "medium": "measurement",
+  "stage": "tools/benchmark_scaling.py --rendered --local-server --generated",
+  "rationale": "There is no visual change, so the evidence is paired rendered frame times and triangle counts against main. Off-screen screenshots were compared only to confirm the picture is unchanged.",
+  "source_ref": "5562661 (before) and 8a7685a (after)",
+  "capture": {
+    "command": "python tools/benchmark_scaling.py --godot <godot> --output <dir> --rendered --local-server --generated --map-size=3072 --units=480 --vehicles=20 --mode=combat --warmup=20 --duration=15 --width=1920 --height=1080",
+    "conditions": "Godot 4.7.2, Windows, RTX 3090, high preset, quiet machine. Untouched main and the change ran from separate worktrees, alternating base then change: three pairs at 3072 m and two pairs at 2048 m. Values are means of the runs.",
+    "3km_fps": [16.38, 17.24],
+    "3km_frame_p95_ms": [133.6, 118.5],
+    "3km_primitives": [19560000, 17910000],
+    "2km_fps": [21.57, 21.68],
+    "2km_primitives": [21000000, 19040000]
+  },
+  "sources": [],
+  "output": null
+}

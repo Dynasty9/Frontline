@@ -1,0 +1,112 @@
+{
+  "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
+  "source_ref": "6cd10dc27f871c676960985e0426ca3d52a754bc",
+  "engine": "Godot 4.7.2 stable ed1daf0bf",
+  "renderer": "Forward+, High preset, 1600x900 (also checked: Compatibility on native OpenGL)",
+  "stage": "tools/showcase/building-surfaces.tscn; tests/fixtures/environment-views.gd",
+  "studio_command": "godot --path CHECKOUT tools/showcase/building-surfaces.tscn -- --building-out=OUTPUT --building-single --building-kinds=house_ruin_plaster,house_ruin_brick,house_ruin,house_ruin_timber --building-match=CAMERAS",
+  "town_command": "godot --path CHECKOUT --script tests/fixtures/environment-views.gd -- --aivai --seed=3 --nohud --set=perf:0 --preset=high --mood=day --focus=0,0 --capture-set=town --capture-views=ruin,ruin-command --capture-prefix=OUTPUT",
+  "cameras": {
+    "studio": {
+      "house_ruin": [
+        0.0339,
+        1.25,
+        -0.0485,
+        9.5636,
+        43.4546
+      ],
+      "house_ruin_brick": [
+        -0.0049,
+        1.25,
+        0.0846,
+        9.6074,
+        43.7555
+      ],
+      "house_ruin_plaster": [
+        0.0195,
+        1.25,
+        0.0644,
+        9.5984,
+        43.6671
+      ],
+      "house_ruin_timber": [
+        -0.0442218780517578,
+        1.26505208015442,
+        0.0839762687683105,
+        9.68233966827393,
+        44.0789375305176
+      ]
+    },
+    "close": {
+      "house_ruin_plaster": [
+        3.4724,
+        1.8407,
+        2.9283,
+        3.4,
+        43.6671
+      ],
+      "house_ruin_brick": [
+        -3.9257,
+        1.8412,
+        -2.5132,
+        3.4,
+        43.7555
+      ],
+      "house_ruin": [
+        3.3764,
+        1.5443,
+        2.58,
+        3.4,
+        43.4546
+      ],
+      "house_ruin_timber": [
+        2.6,
+        2.45,
+        3.0,
+        3.6,
+        44.4353141784668
+      ]
+    },
+    "inside": {
+      "house_ruin_plaster": [
+        -1.2,
+        2.0,
+        3.4,
+        3.6,
+        43.6671
+      ]
+    },
+    "edge (with --building-rear)": {
+      "house_ruin_plaster": [
+        0.0,
+        2.2,
+        3.8,
+        3.4,
+        43.6671
+      ]
+    }
+  },
+  "bench": "ruined house wall, 6 seeds x 3 variants, verts per wall at 07172b0f (this change before its rework) / after: rendered (colour 1) 15761 / 25886, rendered (colour 3) 10481 / 20606, brick 13809 / 20666, stone 15677 / 23191, weatherboard 10224 / 19335 (at most 1.97x)",
+  "town_views": {
+    "t-ruin.png": {
+      "focus": "(4.35, 0.0, 31.0)",
+      "zoom": 18.0,
+      "pitch": -38.0,
+      "yaw": 0.670796326794897
+    },
+    "t-ruin-command.png": {
+      "focus": "(4.35, 0.0, 31.0)",
+      "zoom": 50.0,
+      "pitch": -55.0,
+      "yaw": 0.7
+    }
+  },
+  "media": {
+    "houses-before.jpg / houses-after.jpg": "the four studio subjects at the studio cameras, each cropped (130, 70, 1470, 860) and scaled to 800x472, in a 2x2 grid",
+    "command-before.jpg / command-after.jpg": "ruin-command (50 m, -55 degrees, 48 degree field of view) cropped (480, 290, 1120, 650), unscaled",
+    "room-before.jpg / room-after.jpg": "the rendered ruin's inside camera, cropped (150, 50, 1600, 866) and scaled to 1280 wide (clear of a piece of debris lying on the stage's blank ground outside)",
+    "render-before.jpg / render-after.jpg": "the rendered ruin's back wall from its garden (the edge camera, from the rear: the room's floor behind the wall), cropped (40, 200, 1320, 900), unscaled",
+    "close-up.jpg": "after only: close cameras (brick, stone, weatherboard) and the town's ruin view, 800x450 cells"
+  },
+  "notes": "Before is main at before_ref with this change's studio subjects (house_ruin_plaster, house_ruin_brick, house_ruin_timber, each on its own floor: 17, 27, 37) patched into its stage, since they are new here, and its town views given by FL_ONLY_VIEW at the after run's ruin position and angles, since they are new here too. After is source_ref: main with this change merged. Composition: compose4.py (PIL), Bahnschrift labels, JPEG quality 80-82."
+}

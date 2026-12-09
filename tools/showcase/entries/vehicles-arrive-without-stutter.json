@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/vehicles-arrive-without-stutter.md",
+  "summary": "Spare models of side vehicles (three supply trucks a side, one of any kind just spawned) are built a piece a frame and taken by vehicles as they spawn; the first convoy's are built at load.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: measured as the stutter at each convoy (Rules._trucks spawning trucks whose models were built in the tick) in an AI battle on the Low preset (seed 3) before and after; a vehicle looks as before apart from how its standard kit is packed, which a picture wouldn't show.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

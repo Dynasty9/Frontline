@@ -123,23 +123,52 @@ func _rebuild_ground_tile(key: Vector2i) -> void:
 		add_child(body)
 		tile = {"body": body, "shape": shape}
 		_ground_tiles[key] = tile
+	(tile.shape as HeightMapShape3D).map_data = _tile_heights(key)
+
+
+## A tile's heights, every whole metre: the ground (World.ground_y) where a
+## trench is dug, the deformed ground elsewhere, with TerrainMap.deform_at's
+## sums written out and their column and row terms worked out once a tile (the
+## same sums, so the same heights to the bit). A call or two a sample, a
+## thousand samples a tile, was nearly 3 ms a tile, and a camera following a
+## squad brings a dozen new tiles at a time.
+func _tile_heights(key: Vector2i) -> PackedFloat32Array:
+	var side := GROUND_TILE + 1
 	var data := PackedFloat32Array()
-	data.resize((GROUND_TILE + 1) * (GROUND_TILE + 1))
-	for z in GROUND_TILE + 1:
-		for x in GROUND_TILE + 1:
-			data[z * (GROUND_TILE + 1) + x] = _height(key.x * GROUND_TILE + x, key.y * GROUND_TILE + z)
-	(tile.shape as HeightMapShape3D).map_data = data
-
-
-func _height(x: int, z: int) -> float:
+	data.resize(side * side)
+	var tm: TerrainMap = world.terrain
+	if tm == null:
+		data.fill(0.0)
+		return data
+	var dh := tm.dh
+	var dn := TerrainMap.DN
+	var dres := TerrainMap.DRES
+	var cols := PackedInt32Array()
+	var col_t := PackedFloat64Array()
+	cols.resize(side)
+	col_t.resize(side)
+	for x in side:
+		var fx: float = (float(key.x * GROUND_TILE + x) - MapDims.HALF + TerrainMap.H) * dres - 0.5
+		cols[x] = clampi(floori(fx), 0, dn - 2)
+		col_t[x] = clampf(fx - cols[x], 0.0, 1.0)
 	var n := TrenchNet.N
-	if not _mask.is_empty():
-		var pz := clampi(z * TrenchNet.RES, 0, n - 1)
-		var px := clampi(x * TrenchNet.RES, 0, n - 1)
-		if _mask[pz * n + px] > 150:
-			var p := Vector3(x - MapDims.HALF, 0, z - MapDims.HALF)
-			return world.ground_y(p)
-	return world.terrain.deform_at(Vector3(x - MapDims.HALF, 0, z - MapDims.HALF)) if world.terrain else 0.0
+	var masked := not _mask.is_empty()
+	for z in side:
+		var wz := key.y * GROUND_TILE + z
+		var fz: float = (float(wz) - MapDims.HALF + TerrainMap.H) * dres - 0.5
+		var z0 := clampi(floori(fz), 0, dn - 2)
+		var tz := clampf(fz - z0, 0.0, 1.0)
+		var row := z0 * dn
+		var pz := clampi(wz * TrenchNet.RES, 0, n - 1) * n
+		for x in side:
+			var wx := key.x * GROUND_TILE + x
+			if masked and _mask[pz + clampi(wx * TrenchNet.RES, 0, n - 1)] > 150:
+				data[z * side + x] = world.ground_y(Vector3(wx - MapDims.HALF, 0, wz - MapDims.HALF))
+				continue
+			var i := row + cols[x]
+			var tx := col_t[x]
+			data[z * side + x] = lerpf(lerpf(dh[i], dh[i + 1], tx), lerpf(dh[i + dn], dh[i + dn + 1], tx), tz)
+	return data
 
 
 func _mask_all() -> int:
@@ -180,7 +209,7 @@ func ragdoll(s: Soldier, impulse: Vector3, kind: int, travel := Vector3.ZERO) ->
 func blast_chunks(p: Vector3, size: float) -> void:
 	var n := int(clampf(size * 3.0, 2.0, 9.0) * clampf(Settings.fx_mult(), 0.3, 1.0))
 	for i in n:
-		var s := randf_range(0.12, 0.3) * (0.8 + size * 0.25)
+		var s := randf_range(0.07, 0.2) * (0.8 + size * 0.25)
 		var a := randf() * TAU
 		var out := randf_range(2.5, 7.0) * sqrt(size)
 		var v := Vector3(cos(a) * out, randf_range(5.0, 11.0) * sqrt(size), sin(a) * out)

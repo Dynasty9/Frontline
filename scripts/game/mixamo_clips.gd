@@ -5,26 +5,43 @@ const STEP_UP := "mixamo_rifle_locomotion__jump_up"
 const STEP_DOWN := "mixamo_rifle_locomotion__jump_down"
 const ROOT := "res://assets/local_mocap/mixamo/"
 
+## Every clip in the packs, by key (read only: it's kept). The folders were
+## listed again for each man whose full model was built, three or four
+## milliseconds of the frame he walked up to the camera.
+static var _files := {}
+static var _paths := {}  # gameplay (bool) -> the clips install loads
+
 static func files() -> Dictionary:
+	if not _files.is_empty():
+		return _files
 	var result := {}
-	for folder in ["shooter", "basic_shooter", "activities", "rifle_locomotion", "pro_rifle", "prone", "pistol", "injured", "gestures"]:
+	for folder: String in ["shooter", "basic_shooter", "activities", "rifle_locomotion", "pro_rifle", "prone", "pistol", "injured", "gestures"]:
 		if not DirAccess.dir_exists_absolute(ROOT + folder):
 			continue
 		for file in DirAccess.get_files_at(ROOT + folder):
 			file = file.trim_suffix(".remap")
 			if file.to_lower().ends_with(".fbx"):
 				result["mixamo_" + folder + "__" + file.get_basename().replace(" ", "_")] = ROOT + folder + "/" + file
-	for file in ["Rifle Kneel To Prone.fbx", "Rifle Prone To Kneel.fbx", "Rifle Crouch Walk.fbx", "Rifle Put Away.fbx", "Grab Rifle From Back.fbx", "Put Back Rifle.fbx"]:
+	for file: String in ["Rifle Kneel To Prone.fbx", "Rifle Prone To Kneel.fbx", "Rifle Crouch Walk.fbx", "Rifle Put Away.fbx", "Grab Rifle From Back.fbx", "Put Back Rifle.fbx"]:
 		if ResourceLoader.exists(ROOT + file):
 			result["mixamo_transition__" + file.get_basename().replace(" ", "_")] = ROOT + file
+	_files = result
 	return result
 
-static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
-	var paths := files()
+## The clips install loads (read only: kept, as files() is).
+static func _paths_for(gameplay: bool) -> Dictionary:
+	if _paths.has(gameplay):
+		return _paths[gameplay]
+	var paths := files().duplicate()
 	if gameplay:
 		for key in paths.keys():
 			if key in [STEP_UP, STEP_DOWN]: continue
 			if not key.begins_with("mixamo_gestures__") and not key.begins_with("mixamo_injured__") and not key.begins_with("mixamo_prone__") and not key.begins_with("mixamo_basic_shooter__") and not key.begins_with("mixamo_activities__") and not key.begins_with("mixamo_transition__") and not key.begins_with("mixamo_rifle_locomotion__walk_crouching_"): paths.erase(key)
+	_paths[gameplay] = paths
+	return paths
+
+static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
+	var paths := _paths_for(gameplay)
 	actor.native_player = AnimationPlayer.new()
 	actor.native_player.name = "MixamoClips"
 	actor.add_child(actor.native_player)
@@ -92,17 +109,17 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 					animation.track_set_key_value(track, frame, position)
 			animation.loop_mode = Animation.LOOP_LINEAR
 			if key.ends_with("Rifle_Punch"): animation.loop_mode = Animation.LOOP_NONE
-			for action in ["Smash", "Dive_Roll", "Jump", "Stop", "Start", "Turn", "Throw", "Reloading", "Death", "Reaction", "Transition", "To_Prone", "To_Kneel", "To_Stand", "To_Down", "To_Aim", "to_kneel", "to_stand", "Getting_Up", "transition", "reloading", "hit_reaction", "dying", "toss", "jump", "start", "stop", "turn", "Entering", "Exiting"]:
+			for action: String in ["Smash", "Dive_Roll", "Jump", "Stop", "Start", "Turn", "Throw", "Reloading", "Death", "Reaction", "Transition", "To_Prone", "To_Kneel", "To_Stand", "To_Down", "To_Aim", "to_kneel", "to_stand", "Getting_Up", "transition", "reloading", "hit_reaction", "dying", "toss", "jump", "start", "stop", "turn", "Entering", "Exiting"]:
 				if action in key: animation.loop_mode = Animation.LOOP_NONE
 			library.add_animation(key, animation)
 			scene.free()
 		libraries[cache_key] = library
 	actor.native_player.add_animation_library("", library)
-	for hit_key in ["mixamo_basic_shooter__hit_reaction", "mixamo_prone__Rifle_Prone_Hit_Reaction"]:
+	for hit_key: String in ["mixamo_basic_shooter__hit_reaction", "mixamo_prone__Rifle_Prone_Hit_Reaction"]:
 		if not library.has_animation(hit_key): continue
 		var hit_clip := library.get_animation(hit_key)
 		var tracks: Array = []
-		for name in ["Spine", "Spine1", "Spine2", "Neck", "Head"]:
+		for name: String in ["Spine", "Spine1", "Spine2", "Neck", "Head"]:
 			var index: int = actor.bones[name]
 			var path := NodePath(String(actor.get_path_to(actor.skeleton)) + ":" + String(actor.skeleton.get_bone_name(index)))
 			var track := hit_clip.find_track(path, Animation.TYPE_ROTATION_3D)
@@ -115,8 +132,8 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 	actor.native_player.advance(0.0)
 	actor.calibrate_native_weapon()
 	var aim_socket := actor.native_socket
-	for side in ["Left", "Right"]:
-		for part in ["Shoulder", "Arm", "ForeArm", "Hand"]:
+	for side: String in ["Left", "Right"]:
+		for part: String in ["Shoulder", "Arm", "ForeArm", "Hand"]:
 			var index: int = actor.bones[side + part]
 			actor.native_rifle_arms[index] = actor.skeleton.get_bone_pose_rotation(index)
 	for name in actor.bones:

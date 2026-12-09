@@ -184,7 +184,7 @@ static func _slab(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, t
 ## to its lower edge d-c (the corners as _slab takes them): a door leaf through
 ## the corners' middle, as long as its two edges on average and as deep as
 ## their mean drop, its sealed outer face turned away from the centre line.
-static func _gear_door(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: float, mat: String, col) -> void:
+static func _gear_door(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, t: float, mat: String, col: Variant) -> void:
 	var center := (a + b + c + d) * 0.25
 	var along := ((b - a) + (c - d)) * 0.5
 	var drop := ((d - a) + (c - b)) * 0.5
@@ -195,7 +195,7 @@ static func _gear_door(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, c: V
 
 
 ## k._add with the order of arguments used here.
-static func _put(k: VehicleModels, p: Node3D, mesh: Mesh, mat: String, col, pos := Vector3.ZERO, rot := Vector3.ZERO, shadow := true) -> Variant:
+static func _put(k: VehicleModels, p: Node3D, mesh: Mesh, mat: String, col: Variant, pos := Vector3.ZERO, rot := Vector3.ZERO, shadow := true) -> Variant:
 	return k._add(p, mesh, mat, col, pos, rot, Vector3.ONE, shadow)
 
 
@@ -314,7 +314,7 @@ static func _loop(pts: Array, z: float, y0: float, sd := 1.0) -> PackedVector3Ar
 
 ## A body through resampled rows: points j0..j1 of each half section (the
 ## whole section by default), rows i0..i1.
-static func _hull(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: float, mat: String, col, j0 := 0, j1 := -1, i0 := 0, i1 := -1, crease := 30.0) -> Variant:
+static func _hull(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: float, mat: String, col: Variant, j0 := 0, j1 := -1, i0 := 0, i1 := -1, crease := 30.0) -> Variant:
 	var rings := []
 	if not _mc.has("ft_" + key):
 		var last := rows.size() - 1 if i1 < 0 else i1
@@ -325,7 +325,7 @@ static func _hull(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: flo
 
 ## A thin band round a hull at row i (a panel joint): its section grown by
 ## `grow`, `len` long.
-static func _hband(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: float, i: int, len: float, grow: float, col, j0 := 0, j1 := -1) -> void:
+static func _hband(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: float, i: int, len: float, grow: float, col: Variant, j0 := 0, j1 := -1) -> void:
 	var rings := []
 	if not _mc.has("ft_" + key):
 		var half: Array = rows[i][1]
@@ -383,7 +383,7 @@ static func _inset(r: PackedVector3Array, d: float) -> PackedVector3Array:
 ## A hollow intake mouth or jet pipe: the outer skin from the lip loop back
 ## to the `back` loop, the lip's rim th thick, the inner wall and a dark face
 ## at the back. dir -1 opens forward (an intake), 1 aft (a jet pipe).
-static func _duct(k: VehicleModels, p: Node3D, _key: String, lip: PackedVector3Array, back: PackedVector3Array, th: float, mat: String, col, inner_col, dir := -1.0, crease := 40.0, outer := true) -> void:
+static func _duct(k: VehicleModels, p: Node3D, _key: String, lip: PackedVector3Array, back: PackedVector3Array, th: float, mat: String, col: Variant, inner_col, dir := -1.0, crease := 40.0, outer := true) -> void:
 	VehicleAircraft.duct(k, p, lip, back, th, mat, col, inner_col, dir, crease, outer)
 
 
@@ -423,7 +423,7 @@ static func _pipe(k: VehicleModels, p: Node3D, key: String, c: Vector3, r: float
 ## The afterburner's flame holder (two thin rings) and the turbine's tail
 ## cone, on a jet pipe's dark face at c (radius r).
 static func _burner(k: VehicleModels, p: Node3D, c: Vector3, r: float) -> void:
-	for f in [0.74, 0.44]:
+	for f: float in [0.74, 0.44]:
 		k._cyl(p, r * f, r * f, 0.03, c + Vector3(0, 0, 0.04), Vector3(PI / 2, 0, 0), "gunmetal_w", Color(0.24, 0.22, 0.2), 18, false)
 		k._cyl(p, r * f - 0.035, r * f - 0.035, 0.034, c + Vector3(0, 0, 0.041), Vector3(PI / 2, 0, 0), "plain_dark", null, 18, false)
 	k._cyl(p, 0.02, r * 0.28, r * 0.5, c + Vector3(0, 0, r * 0.25), Vector3(PI / 2, 0, 0), "gunmetal_w", Color(0.22, 0.2, 0.19), 12, false)
@@ -438,7 +438,7 @@ static func _ft(f: float) -> float:
 static func _af(le: Vector3, chord: float, th: float, up: Vector3, f0: float, f1: float, n := 8) -> PackedVector3Array:
 	return VehicleAirfoils.section(le, chord, th, up, f0, f1, Vector3.BACK, n)
 
-static func _surf(k: VehicleModels, p: Node3D, _key: String, secs: Array, mat: String, col, cuts := [], mirror := true, crease := 30.0) -> void:
+static func _surf(k: VehicleModels, p: Node3D, _key: String, secs: Array, mat: String, col: Variant, cuts := [], mirror := true, crease := 30.0) -> void:
 	VehicleAirfoils.surface(k, p, secs, mat, col, cuts, mirror, crease)
 
 
@@ -716,7 +716,11 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	var cst := [[z0 + 3.05, y0 + 0.44, 0.26, 0.02, 0.05], [z0 + 3.35, y0 + 0.44, 0.39, 0.32, 0.05, 2.1], [z0 + 3.85, y0 + 0.44, 0.45, 0.6, 0.05, 2.2],
 		[z0 + 4.5, y0 + 0.44, 0.47, 0.74, 0.05, 2.3], [z0 + 5.15, y0 + 0.44, 0.47, 0.75, 0.05, 2.3], [z0 + 5.8, y0 + 0.44, 0.44, 0.64, 0.05, 2.3],
 		[z0 + 6.3, y0 + 0.44, 0.38, 0.47, 0.05, 2.3], [z0 + 6.75, y0 + 0.44, 0.27, 0.27, 0.05, 2.2], [z0 + 7.1, y0 + 0.44, 0.12, 0.08, 0.05, 2.0]]
-	_glaze(k, VmPlane.body(k, m, "ft_f16_can", cst, "glass", null, 24, 60.0), Color(0.3, 0.26, 0.16), 0.6)
+	# (the gold of its radar-reflective coating; the pilot sits high under it)
+	var bubble: Variant = VmPlane.body(k, m, "ft_f16_can", cst, "glass", null, 24, 60.0)
+	if k.wreck or k.burnt:
+		_glaze(k, bubble, Color(0.3, 0.26, 0.16), 0.6)
+	VmPlane.cockpit(k, m, "ft_f16", cst, bubble, [z0 + 5.05], Color(0.36, 0.29, 0.15))
 	VmPlane.band(k, m, "ft_f16_bow", cst, z0 + 5.95, 0.07, 0.015, A, top.darkened(0.15), 24)
 	VmPlane.stripe(k, m, "ft_f16_rail", cst, z0 + 3.1, z0 + 7.05, -0.06, 0.1, A, top.darkened(0.2), 0.01, 4)
 	VmPlane.stripe(k, m, "ft_f16_railL", cst, z0 + 3.1, z0 + 7.05, PI - 0.1, PI + 0.06, A, top.darkened(0.2), 0.01, 4)
@@ -750,7 +754,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 		[z0 + 13.8, y0 + 0.6, 0.2, 0.17, 0.1, 2.4, 2.0], [z0 + 14.05, y0 + 0.6, 0.15, 0.1, 0.1, 2.2, 2.0]], A, top, 16)
 	k._box(m, Vector3(0.06, 0.1, 0.5), Vector3(0, y0 + 3.08, z0 + 13.32), "paint", dark.darkened(0.2), Vector3.ZERO, false)
 	# ventral fins, canted out under the strake shelves
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var vf := _slab("f16_vfin" + ("L" if sd < 0.0 else ""), Vector3(sd * 0.5, y0 - 0.5, z0 + 10.9), Vector3(sd * 0.5, y0 - 0.5, z0 + 12.5),
 			Vector3(sd * 0.64, y0 - 1.02, z0 + 12.6), Vector3(sd * 0.64, y0 - 1.02, z0 + 11.6), 0.035)
 		_put(k, m, vf, A, bot)
@@ -769,9 +773,9 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	# --- details: pitot, AOA probes, IFF "bird slicers", the gun, refuelling
 	# receptacle, antennas, lights
 	VehicleAircraft.pitot(k, m, Vector3(0, y0, z0 + 0.05), Vector3(0, y0, z0 - 0.55), 0.03, "steel", STEEL)
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		VehicleAircraft.pitot(k, m, Vector3(sd * 0.43, y0 + 0.12, z0 + 2.6), Vector3(sd * 0.5, y0 + 0.1, z0 + 2.45), 0.012, "gunmetal_w", null)
-	for x in [-0.15, -0.05, 0.05, 0.15]:
+	for x: float in [-0.15, -0.05, 0.05, 0.15]:
 		k._box(m, Vector3(0.012, 0.12, 0.16), Vector3(x, y0 + 0.52, z0 + 2.55), "paint", dark, Vector3(0.35, 0, 0), false)
 	var gn := Vector3(-0.6, 0.8, 0)
 	var gun := _project(Vector3(-0.55, y0 + 0.1, z0 + 6.0), gn, 0.0, hp)
@@ -790,7 +794,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	# formation strip lights: nose sides, fin
 	var fl := Color(0.62, 0.68, 0.5)
 	var fp := ["surf", fin]
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var n1 := Vector3(sd, 0.15, 0).normalized()
 		VehicleAircraft.formation_light(k, m, Vector3(sd * 0.4, y0 + 0.08, z0 + 3.2), Vector2(0.42, 0.06), n1, n1.cross(Vector3.BACK), fl, func(q: Vector3) -> Vector3: return _project(q, n1, 0.0, hp))
 		var n3 := Vector3(sd, 0, 0)
@@ -801,7 +805,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	# --- panel lines: control-surface hinge lines are gaps; these are the
 	# access panels and the gear doors (closed flush)
 	var pl := []
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var dn := Vector3(sd * 0.5, -0.85, 0)
 		pl.append_array(_outline([Vector3(sd * 0.64, y0 - 0.3, z0 + 8.1), Vector3(sd * 1.0, y0 - 0.1, z0 + 8.1),
 			Vector3(sd * 1.0, y0 - 0.1, z0 + 10.0), Vector3(sd * 0.64, y0 - 0.3, z0 + 10.0)], dn))
@@ -813,7 +817,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 		Vector3(0.16, y0 - 1.115, z0 + 6.6), Vector3(-0.16, y0 - 1.115, z0 + 6.6)], Vector3.DOWN), 0.016, bot.darkened(0.3))
 
 	# --- stores
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		for e in [[2.1, "tank"], [3.0, "gbu"], [3.95, "aim9"]]:
 			var x: float = e[0]
 			var w := VmPlane.surf_at(ws, x)
@@ -840,12 +844,12 @@ static func _f16(k: VehicleModels, team: int) -> void:
 
 	# --- markings: low-vis star-and-bar on the intake and the wings, the wing's
 	# tail code and serial on the fin
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var L := "L" if sd < 0.0 else ""
 		_insignia(k, m, "f16_ins" + L, Vector3(sd * 0.585, y0 - 0.84, z0 + 7.3), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.2, team, dark, bot)
 		if team == 0:
 			_text(k, m, "f16_tc" + L, "WW", Vector3(0, y0 + 1.25, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.42, dark, fp)
-			_text(k, m, "f16_sn" + L, "0068", Vector3(0, y0 + 1.04, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.12, dark, fp)
+			_text(k, m, "f16_sn" + L, "00" + VmPlane.number(k, "68", 2, 10, 8), Vector3(0, y0 + 1.04, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.12, dark, fp)
 	# (upright toward the nose, seen from above or below: the US star on top of
 	# the left wing and under the right, CSAT's above and below both)
 	var iw := VmPlane.surf_at(ws, 3.2)
@@ -865,7 +869,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	_leg(k, g, Vector3(0, y0 - 1.08, z0 + 5.45), na, 0.055)
 	_awheel(k, g, na, 0.23, 0.15)
 	k._box(g, Vector3(0.05, 0.03, 0.08), na + Vector3(0, 0.33, -0.06), "paint", Color(0.85, 0.85, 0.8), Vector3.ZERO, false)
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var L := "L" if sd < 0.0 else ""
 		var dn := Vector3(sd * 0.5, -0.85, 0)
 		_gear_door(k, g, Vector3(sd * 0.16, y0 - 1.1, z0 + 5.4), Vector3(sd * 0.16, y0 - 1.1, z0 + 6.55),
@@ -1002,7 +1006,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 		[4.4, _cloop(0.66, -0.2, 0.5)], [6.4, _cloop(0.66, -0.2, 0.47)]]
 	var nrows := _rows(ns, 2)
 	var lipz := [-3.35, -3.15, -3.0, -3.05, -3.25, -3.42, -3.6, -3.7, -3.8, -3.85, -3.7, -3.52]
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var L := "L" if sd < 0.0 else ""
 		var rings := []
 		if not _mc.has("ft_bw_nac" + L):
@@ -1065,7 +1069,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	VmPlane.antenna(k, m, Vector3(0, y0 - 0.675, 2.6), 0.14, true, low.darkened(0.1))
 	VmPlane.nav_lights(k, m, Vector3(6.18, y0 - 0.18, 2.95), 0.05)
 	var fl := Color(0.46, 0.5, 0.4)
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var fp := ["surf", fin if sd > 0.0 else _msecs(fin)]
 		var fo := Vector3(sd * (fr.x + cv.x * 1.3), fr.y + cv.y * 1.3, fr.z + 1.3 * 0.78 + 0.45)
 		var nf := Vector3(sd * cv.y, -cv.x, 0)
@@ -1080,21 +1084,21 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	var pl := []
 	pl.append_array(_zigzag(Vector3(-0.54, yb, -2.3), Vector3(0.54, yb, -2.3), dn, Vector3(0, 0, -1), 0.14, 4))
 	pl.append_array(_zigzag(Vector3(-0.54, yb, 1.9), Vector3(0.54, yb, 1.9), dn, Vector3(0, 0, 1), 0.14, 4))
-	for x in [-0.54, 0.0, 0.54]:
+	for x: float in [-0.54, 0.0, 0.54]:
 		pl.append([Vector3(x, yb, -2.3), Vector3(x, yb, 1.9), dn])
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		pl.append_array(_zigzag(Vector3(sd * 0.62, y0 - 0.68, -0.4), Vector3(sd * 1.12, y0 - 0.68, -0.4), dn, Vector3(0, 0, -1), 0.12, 3))
 		pl.append_array(_zigzag(Vector3(sd * 0.62, y0 - 0.68, 1.4), Vector3(sd * 1.12, y0 - 0.68, 1.4), dn, Vector3(0, 0, 1), 0.12, 3))
 		pl.append([Vector3(sd * 0.62, y0 - 0.68, -0.4), Vector3(sd * 0.62, y0 - 0.68, 1.4), dn])
 		pl.append([Vector3(sd * 1.12, y0 - 0.68, -0.4), Vector3(sd * 1.12, y0 - 0.68, 1.4), dn])
 	_lines(k, m, "bw_bays", pl, 0.016, low.darkened(0.35))
 	var nl2 := _zigzag(Vector3(-0.19, yb, -5.9), Vector3(0.19, yb, -5.9), dn, Vector3(0, 0, -1), 0.1, 2)
-	for x in [-0.19, 0.0, 0.19]:
+	for x: float in [-0.19, 0.0, 0.19]:
 		nl2.append([Vector3(x, yb, -5.9), Vector3(x, yb, -4.4), dn])
 	nl2.append([Vector3(-0.19, yb, -4.4), Vector3(0.19, yb, -4.4), dn])
 	_lines(k, m, "bw_nbay", nl2, 0.016, low.darkened(0.35), hp)
 	var dk := []
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		# the radome joint: a sawtooth across the chined nose
 		var rn := Vector3(sd * 0.75, 0.66, 0)
 		dk.append_array(_zigzag(Vector3(0, y0 + 0.4, -6.1), Vector3(sd * 0.3, y0 + 0.4, -6.1), Vector3(0, 1, 0), Vector3(0, 0, -1), 0.12, 2))
@@ -1104,13 +1108,13 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 		dk.append_array(_outline([Vector3(sd * 0.95, y0 + 0.3, 0.9), Vector3(sd * 1.3, y0 + 0.2, 0.9), Vector3(sd * 1.3, y0 + 0.2, 2.2), Vector3(sd * 0.95, y0 + 0.3, 2.2)], Vector3(sd * 0.5, 0.9, 0)))
 	_lines(k, m, "bw_deck", dk, 0.016, line, hp)
 	var fold := []
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		fold.append([Vector3(sd * 4.4, y0, 0.9), Vector3(sd * 4.4, y0, 4.2), Vector3.UP])
 	_lines(k, m, "bw_fold", fold, 0.018, line, ["surf", ws])
 	# the side weapon bays in the intake walls, the engine bay doors under the
 	# nacelles, the refuelling probe's door on the right of the nose
 	var sbl := []
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var wn := Vector3(sd * 0.967, -0.256, 0)
 		var a0 := Vector3(sd * 1.31, y0 - 0.15, -2.1)
 		var a1 := Vector3(sd * 1.205, y0 - 0.55, -2.1)
@@ -1124,7 +1128,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	_lines(k, m, "bw_sbay", sbl, 0.016, low.darkened(0.35))
 	var pn := Vector3(0.73, 0.68, 0)
 	_lines(k, m, "bw_probe", _outline([Vector3(0.36, y0 + 0.3, -6.3), Vector3(0.6, y0 + 0.12, -6.3), Vector3(0.66, y0 + 0.08, -5.2), Vector3(0.42, y0 + 0.28, -5.2)], pn), 0.014, line, hp)
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		for q in [[-7.05, 0.22, 0.75], [-6.9, 0.32, -0.6]]:
 			var an := Vector3(sd * absf(float(q[2])), signf(float(q[2])) * 0.6, 0)
 			_decal(k, m, "bw_ads%d%s" % [int(float(q[0]) * -100.0), "L" if sd < 0.0 else ""], _circle2(0.025, 8), Vector3(sd * float(q[1]), y0 + 0.05 * signf(float(q[2])), float(q[0])), an, Vector3(0, 0, 1), Color(0.15, 0.15, 0.15), 0.005, hp)
@@ -1135,7 +1139,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 
 	# --- markings: low-visibility Navy star-and-bar, the air wing's tail
 	# code, the modex on the nose
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var L := "L" if sd < 0.0 else ""
 		_insignia(k, m, "bw_ins" + L, Vector3(sd * 1.244, y0 - 0.34, 0.3), Vector3(sd * 0.969, -0.247, 0), Vector3(0, 0, -sd), 0.2, team, dark, low)
 		if team == 0:
@@ -1143,7 +1147,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 			var fn := Vector3(sd * cv.y, -cv.x, 0)
 			var to := Vector3(sd * (fr.x + cv.x * 0.62), fr.y + cv.y * 0.62, 3.15)
 			_text(k, m, "bw_tc" + L, "NH", to, fn, Vector3(0, 0, -sd), 0.4, dark, fp)
-			_text(k, m, "bw_mx" + L, "100", Vector3(sd * 0.6, y0 + 0.18, -5.0), Vector3(sd * 0.73, 0.68, 0), Vector3(0, 0, -sd), 0.2, dark, hp)
+			_text(k, m, "bw_mx" + L, "1" + VmPlane.number(k, "00", 2, 1, 9), Vector3(sd * 0.6, y0 + 0.18, -5.0), Vector3(sd * 0.73, 0.68, 0), Vector3(0, 0, -sd), 0.2, dark, hp)
 	var iw := VmPlane.surf_at(ws, 3.6)
 	var ile: Vector3 = iw[0]
 	for sd in ([-1.0, 1.0] if team == 1 else [-1.0]):
@@ -1158,11 +1162,11 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	var g := _gear_node(k)
 	var na := Vector3(0, yg + 0.28, -5.2)
 	_leg(k, g, _project(Vector3(0, y0, -4.8), Vector3.DOWN, -0.02, hp), na, 0.07)
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		_awheel(k, g, na + Vector3(sd * 0.15, 0, 0), 0.28, 0.17)
 	VmPlane.rod(k, g, na + Vector3(0, 0.25, -0.1), Vector3(0, yg + 0.12, -5.85), 0.03, "paint", WHITE, 6)
 	VmPlane.rod(k, g, _project(Vector3(0, y0, -4.45), Vector3.DOWN, -0.02, hp), na + Vector3(0, 0.75, 0.05), 0.04, "paint", WHITE, 6)
-	for sd in [1.0, -1.0]:
+	for sd: float in [1.0, -1.0]:
 		var L := "L" if sd < 0.0 else ""
 		var d0 := _project(Vector3(sd * 0.19, y0, -5.85), Vector3.DOWN, 0.0, hp)
 		var d1 := _project(Vector3(sd * 0.19, y0, -4.45), Vector3.DOWN, 0.0, hp)
