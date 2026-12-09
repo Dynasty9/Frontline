@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/faster-route-repairs-and-smoke-checks.md",
+  "summary": "Route repairs after the ground changes cost about a third less per tick, and their spikes are gone.",
+  "medium": "text",
+  "stage": "Headless stress benchmark, 480 soldiers + 20 vehicles, 2048 m",
+  "rationale": "An invisible performance change: the measured numbers say more than a screenshot of an unchanged battle.",
+  "source_ref": "claude/project-thread-w7zq57",
+  "capture": {
+    "baseline": "f6f7945",
+    "method": "tools/benchmark_scaling.py --units 480 --vehicles 20 --map-size 2048 --duration 15, three alternating base/new pairs on a 4-core cloud VM: navigation rebuild 1.61/1.50/1.49 -> 0.97/1.10/1.02 ms a tick, its worst tick 27.5/20.2/20.5 -> 10.6/0.02/0.02 ms."
+  },
+  "sources": [],
+  "output": null
+}

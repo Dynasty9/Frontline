@@ -547,3 +547,33 @@ The Separate model is now the project default (Safe on the web). The remaining
 per-frame read-backs were removed (Mats.get_inst/uses_vcolor, tree copies, grass
 bounds), and textures refilled in place now get a fresh Image each update. A
 cloud run with Separate logs no per-frame sync warnings.
+
+## Route repairs and smoke checks (9 Dec 2026)
+
+Headless `stress` 480 soldiers + 20 vehicles, 2048 m, `--perf-details`, 4-core
+cloud VM. On `f6f7945` the shared query primitives cost, per battle tick:
+sight checks (`Combat.can_see_from`) about 3.5 ms over ~180 calls, most of it
+`smoke_blocks` (~450 tests a tick against ~30 clouds, 90% of them closed by
+smoke); physics rays only ~0.2 ms (50 a tick) and `TerrainMap.ray_ground`
+~0.13 ms; `find_cover` ~0.14 ms; path searches ~0.27 ms, but the queue (4 jobs
+a tick) peaked at ~200 and men waited up to 4.7 s for a route; navigation
+rebuild ~1.6 ms with worst ticks of 20 to 29 ms, nearly all of it
+`HNav._local_cost` (an AStarGrid2D search per entrance pair, ~80 a tick).
+
+- `HNav._relink` now costs every pair it needs in one call to the native
+  search (`ClusterCosts.costs_between`), the same search `pair_costs` runs at
+  load, so costs match to the bit (tests/unit/cluster_costs.gd checks a run of
+  repairs both ways).
+- `smoke_blocks` tries the cloud that closed the last line first.
+
+Three alternating base/new pairs (`tools/benchmark_scaling.py`, no details):
+
+| Run | Tick p50 / p95 ms | Nav rebuild ms/tick | Nav rebuild worst tick ms |
+| --- | --- | --- | --- |
+| Base 1 / New 1 | 26.6 / 48.9 -> 26.3 / 47.2 | 1.61 -> 0.97 | 27.5 -> 10.6 |
+| Base 2 / New 2 | 27.5 / 47.4 -> 29.2 / 46.8 | 1.50 -> 1.10 | 20.2 -> 0.02 |
+| Base 3 / New 3 | 27.1 / 44.2 -> 25.7 / 42.3 | 1.49 -> 1.02 | 20.5 -> 0.02 |
+
+Next: the path queue's fixed 4 jobs a tick (latency, not cost), the spatial
+hash rebuild (~1.6 ms), and what is left of navigation rebuild (border
+re-picks and graph edits in script).

@@ -2,7 +2,9 @@ extends UnitTest
 ## The native search (ClusterCosts) must cost a map's clusters exactly as the
 ## scripts' own does (HNav._pair_costs, over Godot's AStarGrid2D): the same
 ## way through every cluster, ties and all, so the same cost to the bit. A
-## cluster costed again in play is costed by the scripts, and has to fit.
+## cluster costed again in play (HNav._relink) goes through the same native
+## search where the game has it, and through the scripts where it has not:
+## both have to fit.
 
 
 ## A map with all a battle's has in it: open ground, roads cheaper than the
@@ -91,3 +93,49 @@ func test_the_native_search_turns_down_what_does_not_fit_together() -> void:
 	eq((search.call("pair_costs", solid, weight, 32, 16, corners, counts, PackedInt32Array([3, 3, 17, 4, 20, 5])) as PackedFloat64Array).size(), 0, "an entrance outside its cluster")
 	eq((search.call("pair_costs", solid, weight, 32, 16, corners, counts, PackedInt32Array([3, 3, 4, 4])) as PackedFloat64Array).size(), 0, "too few cells")
 	eq((search.call("pair_costs", solid, weight, 64, 16, corners, counts, PackedInt32Array([3, 3, 4, 4, 20, 5])) as PackedFloat64Array).size(), 0, "a map of another size")
+
+
+## Ground changing in play (walls raised and knocked down, craters, mud) has
+## each cluster it touches costed again. The native search does that in one
+## call per cluster, the scripts a search at a time; the graphs that come out
+## must be the same to the bit.
+func test_repairs_in_play_cost_the_same_natively_as_by_script() -> void:
+	if not ClassDB.class_exists("ClusterCosts"):
+		return
+	var saved: RefCounted = HNav.native_costs()
+	var graphs: Array[HNav] = []
+	var repaired := 0
+	for native in [false, true]:
+		HNav._native_costs = saved if native else null
+		HNav._native_tried = true
+		var h := _graph(true, false)
+		var grid: AStarGrid2D = h.grid
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77
+		for change in 60:
+			var at := Vector2i(rng.randi_range(0, MapDims.N - 4), rng.randi_range(0, MapDims.N - 4))
+			var wall := rng.randf() < 0.5
+			for z in range(at.y, at.y + rng.randi_range(1, 3)):
+				for x in range(at.x, at.x + rng.randi_range(1, 3)):
+					var c := Vector2i(x, z)
+					if wall:
+						grid.set_point_solid(c, not grid.is_point_solid(c))
+					else:
+						grid.set_point_weight_scale(c, [1.0, 2.4, 4.0][rng.randi_range(0, 2)])
+					h.mark_dirty(c)
+			while h.has_work():
+				h.update(1)
+				repaired += int(native)
+		graphs.append(h)
+	HNav._native_costs = saved
+	var scripted := graphs[0]
+	var native := graphs[1]
+	check(repaired > 30, "the changes had clusters repaired: %d" % repaired)
+	eq(native.next_id, scripted.next_id, "the graph's points")
+	var differing := 0
+	for ci in HNav.NCC:
+		if native.basis[ci] != scripted.basis[ci] or native.costs[ci] != scripted.costs[ci]:
+			differing += 1
+	eq(differing, 0, "clusters costed differently after repairs")
+	eq(native.node_base, scripted.node_base, "the links' weights")
+	eq(native.mids, scripted.mids, "the links")

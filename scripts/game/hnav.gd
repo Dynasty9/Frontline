@@ -587,6 +587,9 @@ func _relink(k: int, before: Array) -> void:
 		bas = nodes.duplicate()
 		basis[k] = bas
 	var nbas := bas.size()
+	var search := native_costs()
+	if search != null:
+		cm = _cost_unknown(search, k, nodes, at, bp, cm, nbas)
 	var lg: AStarGrid2D = null  # (made only if something needs searching)
 	for i in n:
 		var oi := at[i]
@@ -610,6 +613,56 @@ func _relink(k: int, before: Array) -> void:
 			_set_link(a, b, ca, cb, c, k)
 	costs[k] = cm
 	link_ver[k] = ver[k]
+
+
+## The native search (ClusterCosts), where the game has it: the same costs to
+## the bit as _local_cost (tests/unit/cluster_costs.gd), searched in one call.
+## Made on first use, on the main thread: the extension's objects belong to it.
+static var _native_costs: RefCounted = null
+static var _native_tried := false
+
+
+static func native_costs() -> RefCounted:
+	if not _native_tried and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_native_tried = true
+		if ClassDB.class_exists("ClusterCosts") and not OS.has_environment("FL_GD_COSTS"):
+			_native_costs = ClassDB.instantiate("ClusterCosts")
+	return _native_costs if OS.get_thread_caller_id() == OS.get_main_thread_id() else null
+
+
+## Fills in the costs the loop in _relink is about to search for, all in one
+## call to the native search, in the order the loop would search them. (A
+## cluster whose ground changed has every pair of its entrances to cost again:
+## a few hundred searches, each a trip into Godot from the scripts, was most of
+## a repair and the worst ticks' spikes.)
+func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Array, bp: PackedInt32Array, cm: PackedFloat64Array, nbas: int) -> PackedFloat64Array:
+	var n := nodes.size()
+	var cells := PackedInt32Array()
+	var where := PackedInt32Array()
+	for i in n:
+		var oi := at[i]
+		var row := bp[i] * nbas
+		var ca: Vector2i = node_cell[nodes[i]]
+		for j in range(i + 1, n):
+			if oi >= 0 and at[j] > oi:
+				continue
+			if cm[row + bp[j]] != UNKNOWN:
+				continue
+			var cb: Vector2i = node_cell[nodes[j]]
+			cells.append(ca.x)
+			cells.append(ca.y)
+			cells.append(cb.x)
+			cells.append(cb.y)
+			where.append(row + bp[j])
+	if where.is_empty():
+		return cm
+	var o := _corner[k]
+	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells)
+	if got.size() != where.size():
+		return cm  # (the scripts search them themselves)
+	for q in where.size():
+		cm[where[q]] = got[q]
+	return cm
 
 
 ## Linking a pair of the cluster's entrances (a listed before b) at cost c,
