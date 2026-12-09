@@ -1297,7 +1297,7 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 	if not Defs.in_map(mid, 8.0 + half.y):
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
-	for st in structures_near(mid, half.y + 16.0):
+	for st: Structure in structures_near(mid, half.y + 16.0):
 		if st.skind == "floor":
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
@@ -1348,7 +1348,7 @@ func _stone_ford_error(team: int, pos: Vector3) -> String:
 	if not Defs.in_map(mid, 8.0 + half.y):
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
-	for st in structures_near(mid, half.y + 16.0):
+	for st: Structure in structures_near(mid, half.y + 16.0):
 		if st.skind == "floor":
 			continue
 		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
@@ -3148,7 +3148,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			# target) down it again (Vantage, CommanderBody)
 			var me := pilot.in_hand(peer)
 			if me != null:
-				var tw = entities.get(int(d.get("target", 0)))
+				var tw: Variant = entities.get(int(d.get("target", 0)))
 				if me.perch >= 0 or me._down != null:
 					if me.perch >= 0:
 						me.release_mount()

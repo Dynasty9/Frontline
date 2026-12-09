@@ -103,7 +103,7 @@ func _ready() -> void:
 	var under := Control.new()
 	under.custom_minimum_size = Vector2(0, 9)
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	under.draw.connect(func(): UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
+	under.draw.connect(func() -> void: UiKit.rule(under, Vector2(0, 4.5), Vector2(under.size.x, 4.5)))
 	vb.add_child(under)
 	# the pick: its name and heading, what it is, or why it can't go there
 	var pick_row := HBoxContainer.new()
@@ -247,7 +247,7 @@ func _sync() -> void:
 ## The Field Manual's page for a pick ({} if it has none).
 static func page_of(kind: String, k: String) -> Dictionary:
 	if _pages.is_empty():
-		for e in FieldManual.build_entries():
+		for e: Dictionary in FieldManual.build_entries():
 			var c := String(e.cat)
 			var as_kind := "vehicle"
 			match c:
@@ -313,7 +313,7 @@ func _fill_tip() -> void:
 			_tip_stats.remove_child(c)
 			c.queue_free()
 		var n := 0
-		for st in pg.get("stats", []):
+		for st: Array in pg.get("stats", []):
 			var val := String(st[1])
 			if n >= TIP_ROWS or val == "-" or val == "":
 				continue

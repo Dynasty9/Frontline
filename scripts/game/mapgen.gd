@@ -1096,7 +1096,7 @@ func scenario(sname: String) -> void:
 			# sling loads: a Mohawk picks up a Humvee and carries it 150 m; a
 			# Taru does the same with a BTR
 			var mh = world.spawn("vehicle", {"vkind": "mohawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 40), "yaw": PI})
-			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-20, 0, 10), "yaw": PI})
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-20, 0, 10), "yaw": PI})
 			var tr = world.spawn("vehicle", {"vkind": "taru_lift", "team": 1, "owner": b, "pos": Vector3(170, 0, -60), "yaw": 0.0})
 			var bt = world.spawn("vehicle", {"vkind": "btr", "team": 1, "owner": b, "pos": Vector3(170, 0, -30), "yaw": 0.0})
 			if not world.settings.get("static", false):
@@ -1173,7 +1173,7 @@ func scenario(sname: String) -> void:
 			world.nav.build_boat_grid(w)
 			_spawn_bridges()
 			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-4, 0, 82), Vector3(-30, 0, 78))
-			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 66), "yaw": -PI * 0.5})
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 66), "yaw": -PI * 0.5})
 			var tk = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(8, 0, 88), "yaw": -PI * 0.5})
 			if not world.settings.get("static", false):
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
@@ -1193,7 +1193,7 @@ func scenario(sname: String) -> void:
 			var fixers := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
 			var layers := r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, 66))
 			var lost = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx - 6.0, 0.06, 0.0), "yaw": -PI * 0.5})
-			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 80), "yaw": -PI * 0.5})
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 80), "yaw": -PI * 0.5})
 			lost.order_stop()
 			var span: Structure = null
 			for st: Structure in world.structures:
@@ -1237,14 +1237,14 @@ func scenario(sname: String) -> void:
 			var cx := _bridge_river(false, 0.0)
 			_spawn("fob", Vector3(10, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
 			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, -8))
-			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx + 30.0, 0, 0), "yaw": -PI * 0.5})
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx + 30.0, 0, 0), "yaw": -PI * 0.5})
 			hv.order_stop()
 			if not world.settings.get("static", false):
-				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					hv.order_move(Vector3(cx - 30.0, 0, 0)))
-				world.get_tree().create_timer(30.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(30.0, true, true).timeout.connect(func() -> void:
 					r.try_place(a, 0, "stone_ford", Vector3(cx, 0, 0), 0.0, [eng]))
-				world.get_tree().create_timer(100.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(100.0, true, true).timeout.connect(func() -> void:
 					hv.order_move(Vector3(cx + 30.0, 0, 0)))
 		"bridge_ai":
 			# the Coalition's commander holding the river: his engineers rig the

@@ -1840,7 +1840,7 @@ func _process(_dt: float) -> void:
 	# --drop-climb=S: at that time he climbs the tower at his feet (or comes
 	# down the one he's up), as the key does
 	if args.has("drop-climb") and world.has_meta("drop_set") and not world.has_meta("drop_climbed") and world.time > float(args["drop-climb"]) and world.pilot.cview.s != null:
-		var tower = world.pilot.cview.climbable()
+		var tower: Node3D = world.pilot.cview.climbable()
 		if tower != null:
 			world.set_meta("drop_climbed", true)
 			world.send_cmd({"t": "climb", "target": 0 if world.pilot.cview.up_on(tower) else tower.eid})
@@ -2056,7 +2056,7 @@ func _process(_dt: float) -> void:
 			g.turn(PI * 0.25)
 			if g.lays_lines():
 				# (once the camera has settled, so the line starts on the screen)
-				get_tree().create_timer(3.0).timeout.connect(func(): g.begin_line(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55)))
+				get_tree().create_timer(3.0).timeout.connect(func() -> void: g.begin_line(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55)))
 			else:
 				g.place_at(get_viewport().get_visible_rect().size * Vector2(0.3, 0.55))
 			# (and the cursor right of the centre: the next one's ghost and card there)
