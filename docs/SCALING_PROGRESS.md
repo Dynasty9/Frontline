@@ -602,6 +602,27 @@ re-picks and graph edits in script).
   0.93 ms a tick). Moving it to Rust would not pay: the cost is reading
   each man's state in script.
 
+## Soldier personalities (9 December 2026)
+
+Each man's personality is one int, made when he spawns, and read only where a
+decision or a line already happens (a multiply where suppression is added and
+shed, a threshold where pinning, a rescuer, a surrender or a breach is decided,
+two sums in the squad's twice-a-second morale loop); its incidents ride on the
+downtime timer. Measured on the 4-core Linux cloud VM, 480 + 20 vehicles,
+combat, 2 km, seed 3, 15 s warm-up and 20 s window, four rounds alternating
+`main`, this build with every man average (`FL_NO_PERSONALITY=1`) and this
+build:
+
+| | tick p50 | tick p95 | soldiers ms/tick | squads ms/tick |
+|---|---|---|---|---|
+| main | 33.8 | 58.9 | 26.47 | 2.46 |
+| personalities off | 34.7 | 60.6 | 27.06 | 2.75 |
+| personalities on | 33.9 | 58.3 | 26.74 | 2.53 |
+
+All three are within the runs' own spread (soldiers 25.9 to 27.9 ms in each
+column); personalities change how the fight goes (who's pinned, who comes up)
+as much as anything they cost.
+
 ## Quiet soldiers: what is left (8 December 2026)
 
 After the quiet tier (#421), idle stress battle, 480 men: switching parts of a

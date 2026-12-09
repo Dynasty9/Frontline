@@ -1080,8 +1080,14 @@ func on_member_down(s: Soldier) -> void:
 	if s.life == Soldier.Life.DOWNED:
 		for m in alive_members():
 			if Defs.flat(m.position - s.position).length() < 30.0:
-				m.say(_pick(["Man down!", "%s is hit!" % s.sname, "We've got wounded!", "Medic! %s is down!" % s.sname]), true)
+				m.say(Personality.named(m.line(Personality.MAN_DOWN, ["Man down!", "%s is hit!" % s.sname, "We've got wounded!", "Medic! %s is down!" % s.sname]), s.sname), true)
 				break
+	elif s.life == Soldier.Life.DEAD:
+		# killed outright beside them: it stays with the men who saw it
+		var spoken := false
+		for m in alive_members():
+			if Defs.flat(m.position - s.position).length() < 14.0:
+				spoken = m.on_buddy_killed(s, spoken) or spoken
 
 
 func on_build_done(t: Entity) -> void:
@@ -1220,7 +1226,9 @@ func _rescue_logic() -> void:
 		w.rescue_claimed = null
 		var cands := []
 		for m in alive_members():
-			if m == w or m.is_bearer() or m.suppression > 78.0 or not (m.task == "" or m.task == "escort" or m.task == "build"):
+			# how much fire a man will run out through for a wounded friend is
+			# his own: more if he cares and dares, less if he doesn't
+			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) or not (m.task == "" or m.task == "escort" or m.task == "build"):
 				continue
 			if Defs.flat(m.position - w.position).length() > 55.0:
 				continue
@@ -1260,9 +1268,13 @@ func _rescue_logic() -> void:
 				rescuer = m
 				break
 		if rescuer == null:
+			# under fire the one who goes is the nearest willing man: a few
+			# metres further off, the one who cares is up first
 			var bd := 1e9
 			for m in cands:
 				var d: float = Defs.flat(m.position - w.position).length()
+				if not danger.is_empty():
+					d -= 6.0 * (m.heart + 0.5 * m.drive)
 				if d < bd:
 					bd = d
 					rescuer = m
@@ -1287,7 +1299,8 @@ func _surrender_logic() -> void:
 	if alive.size() != 1 or members.size() < 2:
 		return
 	var s: Soldier = alive[0]
-	if s.task != "" or s.suppression < 45.0 or s.is_bearer():
+	# a steady man holds on longer alone; a nervous one sooner puts his hands up
+	if s.task != "" or s.suppression < 45.0 + 20.0 * s.nerve_now() or s.is_bearer():
 		return
 	for o in world.soldiers_near(s.position, 25.0):
 		if o != s and o.team == team and o.life == Soldier.Life.ALIVE:
@@ -1299,7 +1312,7 @@ func _surrender_logic() -> void:
 			break
 	if not enemy_close:
 		return
-	if world.rng.randf() < 0.035:
+	if world.rng.randf() < 0.035 * clampf(1.0 - 0.6 * s.nerve_now() - 0.3 * s.disc, 0.25, 2.0):
 		s.surrender()
 
 

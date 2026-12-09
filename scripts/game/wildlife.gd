@@ -2752,6 +2752,56 @@ func shot(a: Vector3, b: Vector3) -> void:
 	_cost(t0)
 
 
+## Something a bored man by `from`, facing `fwd`, might take a shot at: the
+## nearest animal in his arc within `range_m` that's out where he can see it
+## (sitting, feeding, grazing, not already running), as [where a round would
+## hit it, Personality.Q_*], or [] if there's none. A hunter only looks at
+## game: deer, hares, ducks and the coyote after the scraps.
+func quarry(from: Vector3, fwd: Vector3, range_m: float, game_only: bool) -> Array:
+	if level <= 0:
+		return []
+	var best: Array = []
+	var bd := range_m * range_m
+	for r: Runner in _runners:
+		if not r.on or r.state == Runner.FLEE or (game_only and not r.hare):
+			continue
+		var mesh := HARE if r.hare else RAT
+		var d := _in_arc(from, fwd, r.p, bd)
+		if d >= 0.0:
+			bd = d
+			best = [r.p + Vector3(0.0, REST_Y[mesh], 0.0), Personality.Q_HARE if r.hare else Personality.Q_RAT]
+	for h: Herd in _herds:
+		if not h.on or h.kind == BEAR or h.mode == Herd.FLEE:
+			continue
+		var by: float = BACK_Y[h.kind - DEER]
+		for i in h.n:
+			var d := _in_arc(from, fwd, h.p[i], bd)
+			if d >= 0.0:
+				bd = d
+				best = [Vector3(h.p[i].x, _gy(h.p[i]) + by * h.sz[i] * 0.8, h.p[i].z), Personality.Q_DEER if h.kind == DEER else Personality.Q_COYOTE]
+	for g in 2:
+		for f: Flock in (_flocks if g == 0 else _ducks):
+			if not f.on or f.air or f.n <= 0 or (game_only and not f.duck):
+				continue
+			var mesh := DUCK if f.duck else SONG
+			var q := Vector3(f.p[0].x, f.gy + REST_Y[mesh] * f.sz, f.p[0].z)
+			var d := _in_arc(from, fwd, q, bd)
+			if d >= 0.0:
+				bd = d
+				best = [q, Personality.Q_DUCK if f.duck else Personality.Q_BIRD]
+	return best
+
+
+## How far (squared) `q` is from `from` if it's in front of him (within 50
+## degrees), past arm's length and nearer than `bd`; else -1.
+static func _in_arc(from: Vector3, fwd: Vector3, q: Vector3, bd: float) -> float:
+	var to := Vector3(q.x - from.x, 0.0, q.z - from.z)
+	var d := to.length_squared()
+	if d >= bd or d < 64.0:
+		return -1.0
+	return d if to.dot(fwd) > 0.64 * sqrt(d) else -1.0
+
+
 ## What it costs goes in the performance overlay (and FL_DEBUG_WILDLIFE's report).
 func _cost(t0: int) -> void:
 	world.vp("wildlife", t0)
