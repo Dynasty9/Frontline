@@ -368,6 +368,11 @@ func on_spawned() -> void:
 		world.fires.ignite(self, 1.0)
 
 
+## FL_DEBUG_SLOW_BUILD=1: every piece whose model took more than 8 ms to
+## build (on the main thread, in one frame) is printed.
+static var _debug_slow := OS.has_environment("FL_DEBUG_SLOW_BUILD")
+
+
 func set_view_active(value: bool) -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self, not value)
@@ -375,6 +380,7 @@ func set_view_active(value: bool) -> void:
 	if value and not srv and (built or (skind == "trench" and trench_depth() > 0.0)) and body == null:
 		_make_body()
 	if value and model == null:
+		var stamp := Time.get_ticks_usec() if _debug_slow else 0
 		_streamed = true
 		_build_model()
 		_streamed = false
@@ -384,6 +390,8 @@ func set_view_active(value: bool) -> void:
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
 			_start_toss()
 		_burn_view()
+		if stamp and Time.get_ticks_usec() - stamp > 8000:
+			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time])
 	if _wreck_soot and value:
 		_update_wreck_soot()
 	if model:
@@ -433,6 +441,7 @@ func _default_hp() -> float:
 
 
 func on_despawn() -> void:
+	_drop_stand_in()
 	if srv and world.nav:
 		world.nav.remove_structure(self)
 	if srv and door_shut:
@@ -6627,13 +6636,16 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 	var k := VehicleModels.stocked(look) if look != "" else null
 	var how := "copied"
 	if k == null:
-		if (look != "" or skind != "wreck") and _streamed and world != null and world.loaded and world.structure_view != null:
+		if _streamed and world != null and world.loaded and world.structure_view != null:
 			# (one that can't be shared, a tractor or a van whose seed shapes more
 			# than its paint, is built over the frames too, under a key of its own
-			# that never goes into the stock: built in the frame, it was 40-95 ms;
-			# a wreck's hulk is told apart by more than the queue passes on)
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid)
+			# that never goes into the stock: built in the frame, it was 40-95 ms.
+			# A battle's wreck too: built in the frame, each vehicle knocked out
+			# was a frame of 75-160 ms; meanwhile the vehicle she was stands in.)
+			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid, skind == "wreck")
 			how = "queued"
+			if skind == "wreck":
+				_borrow_hulk(int(wreck_finish.get("seed", -1)))
 		else:
 			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == "wreck")
 			VehicleModels.stock(look, k)
@@ -6644,8 +6656,37 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look if look != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
 
 
+## (view) The model of the vehicle a wreck was, standing in for the wreck's
+## own while that is built over the next frames (Vehicle.model, taken from the
+## vehicle cleared away: World.gone_entity). Freed when the wreck's arrives.
+var _stand_in: Node3D
+
+
+func _borrow_hulk(vehicle_eid: int) -> void:
+	var v := world.gone_entity(vehicle_eid) as Vehicle if vehicle_eid >= 0 else null
+	if v == null or not is_instance_valid(v.model):
+		return
+	var hulk := v.model
+	var at := v.transform * hulk.transform  # (the vehicle is out of the tree, under the world as before)
+	v.model = null
+	hulk.get_parent().remove_child(hulk)
+	world.add_child(hulk)
+	hulk.transform = at
+	hulk.visible = true
+	_stand_in = hulk
+	# (should the build be given up, the stand-in still goes)
+	world.get_tree().create_timer(4.0).timeout.connect(_drop_stand_in)
+
+
+func _drop_stand_in() -> void:
+	if is_instance_valid(_stand_in):
+		_stand_in.queue_free()
+	_stand_in = null
+
+
 ## (view) The vehicle model built for it over the last frames (see _vehicle_model).
 func _vehicle_ready(k: VehicleModels) -> void:
+	_drop_stand_in()
 	_dress_vehicle(k)
 	# (charred while it waited: the char goes on what has arrived)
 	_char_mats.clear()

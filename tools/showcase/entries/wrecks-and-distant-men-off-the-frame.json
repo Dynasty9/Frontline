@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/wrecks-and-distant-men-off-the-frame.md",
+  "summary": "Frame p99 in a 480-man battle fell from about 171 ms to 92 ms; distant soldiers cost 3.3 ms a frame instead of 4.0.",
+  "medium": "measurement",
+  "stage": "tools/benchmark_scaling.py --rendered --local-server, stress 480 soldiers + 20 vehicles, 2048 m, High, 2560x1440",
+  "rationale": "The change removes hitches and per-frame cost without changing how anything looks, so paired frame-time measurements and the new worst_frames breakdown show it best.",
+  "source_ref": "claude/project-thread-qth708",
+  "capture": {
+    "baseline": "f6f79456",
+    "method": "Alternating runs on one PC (RTX 3090, i9-11900K), three pairs, the base being this branch with main's soldier_view_batch.gd, structure.gd and structure_view.gd. Results are in docs/SCALING_PROGRESS.md."
+  },
+  "sources": [],
+  "output": null
+}

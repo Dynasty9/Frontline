@@ -166,12 +166,12 @@ func _exit_tree() -> void:
 
 
 ## Builds a vehicle model with that look for `st` over the next frames.
-func build_vehicle(st: Structure, kind: String, vteam: int, vseed: int, is_burnt: bool, look: String) -> void:
+func build_vehicle(st: Structure, kind: String, vteam: int, vseed: int, is_burnt: bool, look: String, is_wreck := false) -> void:
 	for job: Array in _vehicle_jobs:
 		if job[0] == look:
 			(job[2] as Array).append([st, st.model])
 			return
-	_vehicle_jobs.append([look, VehicleModels.start(kind, vteam, vseed, is_burnt), [[st, st.model]]])
+	_vehicle_jobs.append([look, VehicleModels.start(kind, vteam, vseed, is_burnt, is_wreck), [[st, st.model]]])
 
 
 ## The next pieces of the oldest vehicle model being built; done, it goes to
@@ -573,7 +573,10 @@ func _process(_dt: float) -> void:
 	if not _draw_broken.is_empty() and Time.get_ticks_msec() >= _settle_next_ms:
 		_settle_next_ms = Time.get_ticks_msec() + 1000
 		_requeue_settled()
+	var merging := Time.get_ticks_usec()
 	merge_ready_blocks()
+	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
+		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), world.time])
 	world.vp("scenery construction", started)
 	_build_vehicles()
 

@@ -34,6 +34,12 @@ var _phys_acc := 0
 var _phys_t := 0
 var _steps := 0
 var recording := false
+## The slowest frames measured, each with its phases and the views' costs that
+## frame (World.frame_views): a hitch is one frame, and an average hides it.
+var worst: Array[Dictionary] = []
+const WORST_KEPT := 8
+var world: Node
+var _between := 0
 
 
 class Edge extends Node:
@@ -72,6 +78,9 @@ func _exit_tree() -> void:
 func clear() -> void:
 	for a in [physics_us, process_us, flush_us, draw_us, between_us, physics_steps]:
 		a.clear()
+	worst.clear()
+	if world:
+		world.frame_views.clear()
 
 
 func _physics_process(_dt: float) -> void:
@@ -90,6 +99,7 @@ func _frame_begins(now: int) -> void:
 	# the previous frame's tail: from the end of its drawing to now
 	if recording and _t_post > 0 and _t_frame > 0:
 		between_us.append(float(now - _t_post))
+		_between = now - _t_post
 	_t_frame = now
 
 
@@ -116,9 +126,35 @@ func _post_draw() -> void:
 		process_us.append(float(_t_process_end - _t_process))
 		flush_us.append(float(_t_pre - _t_process_end))
 		draw_us.append(float(_t_post - _t_pre))
+		_keep_if_worst()
+	if world:
+		world.frame_views.clear()
 	_phys_acc = 0
 	_steps = 0
 	_phys_t = 0
+
+
+func _keep_if_worst() -> void:
+	var total := float(_t_post - _t_frame + _between) / 1000.0
+	if worst.size() >= WORST_KEPT and total <= float(worst.back().total_ms):
+		return
+	var views := {}
+	if world:
+		var keys: Array = world.frame_views.keys()
+		keys.sort_custom(func(a, b): return float(world.frame_views[a]) > float(world.frame_views[b]))
+		for k in keys.slice(0, 10):
+			views[k] = snappedf(float(world.frame_views[k]), 0.01)
+	var entry := {"total_ms": snappedf(total, 0.01), "frame": Engine.get_process_frames(),
+		"world_time": snappedf(float(world.get("time")), 0.01) if world else 0.0,
+		"between_before_ms": _between / 1000.0, "physics_ms": _phys_acc / 1000.0, "physics_steps": _steps,
+		"process_ms": (_t_process_end - _t_process) / 1000.0, "flush_ms": (_t_pre - _t_process_end) / 1000.0,
+		"draw_ms": (_t_post - _t_pre) / 1000.0, "views_ms": views}
+	var at := worst.size()
+	while at > 0 and float(worst[at - 1].total_ms) < total:
+		at -= 1
+	worst.insert(at, entry)
+	if worst.size() > WORST_KEPT:
+		worst.pop_back()
 
 
 ## {phase: {mean_ms, p50_ms, p95_ms}}, and the physics steps a frame.

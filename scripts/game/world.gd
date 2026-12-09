@@ -1471,6 +1471,7 @@ var _measured_tick_systems := {}
 var measured_details := {}
 var measured_detail_max := {}
 var measured_views := {}
+var frame_views := {}  # (measuring) this frame's view costs so far, ms: FrameAnatomy takes them at the end of the frame
 
 
 func detail(key: String, since: int) -> int:
@@ -1493,6 +1494,7 @@ func vp(key: String, since: int) -> void:
 	vp_usec += elapsed
 	if measure_ticks:
 		measured_views[key] = float(measured_views.get(key, 0.0)) + elapsed / 1000.0
+		frame_views[key] = float(frame_views.get(key, 0.0)) + elapsed / 1000.0
 
 
 func _p(key: String, since: int) -> int:
