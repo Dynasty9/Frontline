@@ -376,6 +376,8 @@ func on_spawned() -> void:
 ## FL_DEBUG_SLOW_BUILD=1: every piece whose model took more than 8 ms to
 ## build (on the main thread, in one frame) is printed.
 static var _debug_slow := OS.has_environment("FL_DEBUG_SLOW_BUILD")
+static var _build_started := 0
+static var _build_stages := ""  # (FL_DEBUG_SLOW_BUILD) where the last build's time went
 
 
 func set_view_active(value: bool) -> void:
@@ -396,7 +398,7 @@ func set_view_active(value: bool) -> void:
 			_start_toss()
 		_burn_view()
 		if stamp and Time.get_ticks_usec() - stamp > 8000:
-			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time])
+			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f (%s)" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time, _build_stages])
 	if _wreck_soot and value:
 		_update_wreck_soot()
 	if model:
@@ -7205,6 +7207,9 @@ const FORT_LOD := 120.0
 
 
 func _build_model() -> void:
+	if _debug_slow:
+		_build_started = Time.get_ticks_usec()
+		_build_stages = ""
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
@@ -7763,7 +7768,11 @@ func _build_model() -> void:
 			_flag = _box(hang, Vector3(0.5, 0.3, 0.03), tc)
 	if not bags.is_empty():
 		_bag_walls(bags, rng)
+	var stage_at := Time.get_ticks_usec() if _debug_slow else 0
 	_skin(model)
+	if stage_at:
+		_build_stages = "made %.1f, skin %.1f" % [(stage_at - _build_started) / 1000.0, (Time.get_ticks_usec() - stage_at) / 1000.0]
+		stage_at = Time.get_ticks_usec()
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
 	var lods: Array = []  # [node, what stays out of its distant mesh]
@@ -7789,7 +7798,12 @@ func _build_model() -> void:
 	if _bake:
 		_bake.commit(model)
 		_bake = null
+	if stage_at:
+		_build_stages += ", bake %.1f" % ((Time.get_ticks_usec() - stage_at) / 1000.0)
+		stage_at = Time.get_ticks_usec()
 	Mats.merge_static(model, keep)
+	if stage_at:
+		_build_stages += ", merge %.1f" % ((Time.get_ticks_usec() - stage_at) / 1000.0)
 	if own_lod:
 		lods.append([model, keep])
 		for e: Array in lods:
