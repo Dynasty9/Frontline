@@ -44,6 +44,9 @@ var plan = null  # AttackPlan this squad is part of (untyped: shared between squ
 var breach_by: Soldier = null  # the man clearing a house for the squad (see SoldierBrain)
 # battle drills and morale (see SquadBrain)
 var morale := -1.0  # 0-100 (set from the side's base on the first tick)
+var vet := 0  # its rank: 0 green .. Veterancy.TOP (Veterancy)
+var vet_xp := 0.0  # (host) the experience it has earned
+var _in_fight := false  # (host) in a firefight since it was last quiet (Veterancy.XP_FIGHT when it comes out)
 var drill := ""  # under way: "contact", "displace", "dugout", "withdraw", "rout" (or "")
 var drill_t := 0.0
 var drill_pos := Vector3.ZERO
@@ -1115,6 +1118,12 @@ func tick(dt: float) -> void:
 	if morale < 0.0:
 		morale = SquadBrain.base_morale(self)
 	SquadBrain.morale_tick(self, 0.5)
+	# a firefight come through: it learns from every one
+	if world.time - fired_on_t < 5.0:
+		_in_fight = true
+	elif _in_fight and world.time - fired_on_t > 30.0 and not in_combat():
+		_in_fight = false
+		Veterancy.gain(self, Veterancy.XP_FIGHT)
 	if stamp:
 		stamp = world.detail("squad upkeep", stamp)
 	if ambush_plan != null:
@@ -1169,12 +1178,12 @@ const PIN_BY_MORALE: Array[float] = [60.0, 52.0, 44.0, 30.0]
 
 ## How well a squad in that state shoots.
 func acc_mult() -> float:
-	return ACC_BY_MORALE[morale_state()]
+	return ACC_BY_MORALE[morale_state()] * Veterancy.acc_mult(vet)
 
 
 ## How much fire it takes to pin a man of it.
 func pin_at() -> float:
-	return PIN_BY_MORALE[morale_state()]
+	return PIN_BY_MORALE[morale_state()] + Veterancy.pin_bonus(vet)
 
 
 func _pick(arr: Array) -> String:

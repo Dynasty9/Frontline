@@ -133,6 +133,10 @@ func _squad_detail(mem: Array) -> void:
 	var st: Dictionary = hud.squad_state(mem[0].sid, mem)
 	var x := UiKit.caps_at(self, Vector2(0, NAME_Y), cs, 17, UiKit.TEXT)
 	x += 10.0 + UiKit.caps_at(self, Vector2(x + 10.0, NAME_Y), _squad_name(mem), 11, UiKit.FAINT)
+	# its veterancy: chevrons, and how far into the next
+	var vw := MapSymbols.vet_chevrons(self, x + 10.0, NAME_Y - 6.0, int(st.vet), float(st.vet_p))
+	if vw > 0.0 and int(st.vet) > 0:
+		UiKit.caps_at(self, Vector2(x + 14.0 + vw, NAME_Y), Veterancy.NAMES[int(st.vet)], 10, MapSymbols.VET_GOLD)
 	# right: its nerve, then how many are still fighting
 	var rx := size.x - UiKit.mono_w("%d/%d" % [alive, mem.size()], 12)
 	UiKit.mono_at(self, Vector2(rx, NAME_Y), "%d/%d" % [alive, mem.size()], 12, UiKit.TEXT if alive * 2 > mem.size() else UiKit.BAD)

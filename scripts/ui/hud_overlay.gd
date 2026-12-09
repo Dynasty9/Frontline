@@ -1170,6 +1170,10 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var og: String = MapSymbols.ORDER_GLYPH.get(String(o[0]), "")
 			if og != "":
 				MapSymbols.glyph(self, og, sp + Vector2(hw + 10.0, -1.0), 7.5, MapSymbols.ORDER_COLORS.get(String(o[0]), UiKit.TEXT), a * oa)
+		# veterancy: a gold chevron a rank, over the symbol (the squads it knows
+		# the record of: its own side's)
+		if o.size() > 9 and int(o[9]) > 0:
+			MapSymbols.vet_chevrons(self, sp.x - 7.0, sp.y - hw * 0.68 - 9.0, int(o[9]), -1.0, a, true, 1.4)
 		# strength: a pip per man (white standing, red down, grey lost), all
 		# of them in one draw call (SymbolBatch)
 		var py := sp.y + hw * 0.68 + 4.0

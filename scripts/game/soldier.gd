@@ -3506,6 +3506,7 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 		world.stat("t%d_hit_by_%s_%s" % [team, who, kind])
 	if hp <= 0.0 and src is Soldier and src.squad and src.team != team and life == Life.ALIVE:
 		src.squad.morale = minf(100.0, src.squad.morale + 3.0)  # winning the firefight
+		Veterancy.gain(src.squad, Veterancy.XP_DOWN)
 		src.on_kill()
 	if life == Life.ALIVE and amount > 0.0:
 		strain = minf(1.0, strain + 0.12)  # being hit stays with a man
