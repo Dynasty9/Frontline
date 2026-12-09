@@ -813,8 +813,8 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.1), Color(SOIL.r, SOIL.g, SOIL.b, 0.7), 7.0, 0.05, 1.2, 0.4, delay)
 			# the spike: a thin jet of earth straight up out of the hole, the
 			# first thing the eye catches of a round going in
-			for i in 2:
-				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sc, 0.03 * cal, randf_range(0.1, 0.16) * cal, randf_range(0.35, 0.55), Color(SOIL.r * 0.8, SOIL.g * 0.8, SOIL.b * 0.8, 0.8), 9.0, 0.0, 3.0, 0.2, delay)
+			for i in 3:
+				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sc, 0.04 * cal, randf_range(0.16, 0.24) * cal, randf_range(0.45, 0.7), Color(SOIL.r * 0.62, SOIL.g * 0.62, SOIL.b * 0.62, 0.92), 9.0, 0.0, 3.0, 0.2, delay)
 			# and the dust it leaves hanging, drifting off on the wind
 			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.12 * cal, randf_range(0.55, 0.85) * cal, randf_range(2.6, 4.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.38), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
 			for i in ng:
@@ -911,7 +911,8 @@ func mark(kind: int, p: Vector3, n: Vector3, cal: float, cam_d: float, delay := 
 	var t := nn.cross(Vector3.UP if absf(nn.y) < 0.9 else Vector3.RIGHT).normalized()
 	t = t.rotated(nn, randf() * TAU)
 	var b := nn.cross(t)
-	var size := (0.16 if kind == Fx.HIT_DIRT else 0.11) * sqrt(cal) * randf_range(0.8, 1.25)
+	# (a little over life size from the battle camera, or it's a pixel)
+	var size := (0.16 if kind == Fx.HIT_DIRT else 0.11) * sqrt(cal) * randf_range(0.8, 1.25) * pow(read_k(cam_d), 0.7)
 	var deep := 0.55 if kind == Fx.HIT_DIRT else 0.85
 	_mk.put(Transform3D(Basis(t * size, b * size, nn), p + nn * 0.012), col, Color(_t0() + delay, MARK_LIFE, randf(), deep))
 
@@ -1160,6 +1161,20 @@ void vertex() {
 	float ignition = INSTANCE_CUSTOM.y;
 	float tail = clamp(run - prm.x, min(ignition, total), total);
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	if (total > 0.05 && head > tail) {
+		// never longer on the screen than MAX_PX: a round crossing the view
+		// fast is a short comet, not a line drawn across half of it
+		vec3 d0 = span / total;
+		vec4 ch = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * head, 1.0));
+		vec4 ct = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * tail, 1.0));
+		if (ch.w > 0.01 && ct.w > 0.01) {
+			float lpx = length((ch.xy / ch.w - ct.xy / ct.w) * VIEWPORT_SIZE * 0.5);
+			float max_px = 0.06 * VIEWPORT_SIZE.y;
+			if (lpx > max_px) {
+				tail = head - (head - tail) * max_px / lpx;
+			}
+		}
+	}
 	vec3 wp = cam + INV_VIEW_MATRIX[2].xyz;
 	v_col = COLOR;
 	v_k = 0.0;
@@ -1175,7 +1190,8 @@ void vertex() {
 		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		float w = max(prm.y, px * 2.6);
 		v_k = clamp(prm.y / w, 0.4, 1.0);
-		wp = p + side * (UV.x - 0.5) * w * 4.0;
+		// wide at the head (room for its glow), narrowing to the tail
+		wp = p + side * (UV.x - 0.5) * w * mix(7.0, 2.0, UV.y);
 	}
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
@@ -1190,9 +1206,9 @@ void fragment() {
 	float along = h * h * h;
 	float headk = h * h * h * h * h * h * h * h;
 	float hk4 = h * h * h * h;
-	float core = exp(-x * x * mix(700.0, 40.0, hk4));  // a hair at the tail, fat at the head
-	float halo = exp(-x * x * 7.0);
-	vec3 c = v_col.rgb * (core + halo * (0.03 + 0.9 * headk)) + vec3(1.0, 0.8, 0.55) * core * core * headk * 0.5;
+	float core = exp(-x * x * mix(260.0, 30.0, hk4));  // a hair at the tail, fat at the head
+	float halo = exp(-x * x * 3.0);
+	vec3 c = v_col.rgb * (core + halo * (0.02 + 1.1 * headk)) + vec3(1.0, 0.8, 0.55) * core * core * headk * 0.5;
 	ALBEDO = c * v_col.a * v_k * mix(0.015, 1.0, along) * smoothstep(0.0, 0.03, h + 0.01);
 	ALPHA = 1.0;
 }
