@@ -218,7 +218,7 @@ static func _decal(k: VehicleModels, p: Node3D, key: String, tris: PackedVector2
 				var sd: float = prm[3]
 				var z: float = float(prm[1]) - q.x * sd
 				var y: float = float(prm[2]) + q.y
-				var w := _fin_at(prm[0], y)
+				var w := VmPlane.fin_at(prm[0], y)
 				var le: Vector3 = w[0]
 				var fc := clampf((z - le.z) / float(w[1]), 0.0, 1.0)
 				v = Vector3(le.x + sd * (VmPlane._foil_t(fc) * float(w[2]) * 0.5 + 0.012), y, z)
@@ -269,20 +269,6 @@ static func _dmesh(vs: PackedVector3Array) -> ArrayMesh:
 		v2.append_array([vs[i], vs[i + 2], vs[i + 1], vs[i], vs[i + 1], vs[i + 2]])
 		ns.append_array([nn, nn, nn, -nn, -nn, -nn])
 	return Res.triangles(v2, ns)
-
-
-## Where a vertical fin (sections stacked up y) is at height y: [leading
-## edge, chord, thickness].
-static func _fin_at(secs: Array, y: float) -> Array:
-	for i in secs.size() - 1:
-		var a: Array = secs[i]
-		var b: Array = secs[i + 1]
-		var la: Vector3 = a[0]
-		var lb: Vector3 = b[0]
-		if y <= lb.y or i == secs.size() - 2:
-			var t := clampf((y - la.y) / maxf(1e-4, lb.y - la.y), 0.0, 1.0)
-			return [la.lerp(lb, t), lerpf(a[1], b[1], t), lerpf(a[2], b[2], t)]
-	return secs[0]
 
 
 ## Triangles of a line of stencil lettering h tall, centred on the origin
