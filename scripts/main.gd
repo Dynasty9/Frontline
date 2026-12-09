@@ -292,7 +292,7 @@ func _ready() -> void:
 			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.has("play-orders"):
 		# (the battle is set up as it was: its seed, map, sides and levels come from the file)
-		var head = JSON.parse_string(FileAccess.open(String(args["play-orders"]), FileAccess.READ).get_line()) if FileAccess.file_exists(String(args["play-orders"])) else null
+		var head: Variant = JSON.parse_string(FileAccess.open(String(args["play-orders"]), FileAccess.READ).get_line()) if FileAccess.file_exists(String(args["play-orders"])) else null
 		if head is Dictionary and head.get("settings") is String:
 			_replay_head = head  # (started from its start settings: _start_replayed)
 		elif head is Dictionary and head.get("args") is Dictionary:

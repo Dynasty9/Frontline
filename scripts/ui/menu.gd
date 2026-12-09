@@ -2532,7 +2532,7 @@ func _open_replay() -> void:
 		replays = ReplayBrowser.new()
 		replays.visible = false
 		_add_multiplayer_screen(replays)
-		replays.closed.connect(func():
+		replays.closed.connect(func() -> void:
 			replays.hide()
 			main_box.visible = not _in_lobby())
 	replays.refresh()

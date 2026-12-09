@@ -3396,6 +3396,8 @@ paratroopers', `paradrop.gd`).
 
 ## Battle recordings and browser spectators
 
+Every battle is kept as a replay StarCraft's way: its set-up plus every order, ping and hand on the controls (a `.flr` file of a few kilobytes), played again exactly when watched. **Replays** in the menu lists them; watching starts the battle playing in a background process and the viewer follows it with pause, speeds to 16x, a timeline, either side's view and instant seeks to anything already played. A replay plays only in the version it was made in, and says which. See "Replays from orders" in [REPLAYS.md](REPLAYS.md).
+
 Hosts save seekable observer recordings. Unchanged scenery is cached and completed chunks are encoded on a worker so recording does less work on the simulation thread. Listed public battles can broadcast only a few seconds behind play; the website lists broadcasts and seven days of replays when persistent recording storage is enabled. The browser uses the game renderer, with camera controls, pause, speed and a timeline. Private battles stay local. Recordings are not independently verified. See [REPLAYS.md](REPLAYS.md) for the format, deployment and limitations.
 
 ## Large battles and shared AI work

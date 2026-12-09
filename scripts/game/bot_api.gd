@@ -92,7 +92,7 @@ func _process(_dt: float) -> void:
 			for t in 2:
 				BotView.name_side(w, t, _names[t])
 				w.log_input(0, {"t": "@name", "side": t, "name": _names[t]})
-	for c in _conns.duplicate():
+	for c: Variant in _conns.duplicate():
 		c.peer.poll()
 		if c.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 			_conns.erase(c)

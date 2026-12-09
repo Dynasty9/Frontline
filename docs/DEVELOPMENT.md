@@ -615,9 +615,12 @@ runs at its own pace, and the sides listed get no AI commander (`scripts/game/bo
 `bot_view.gd`). The test port has the same view for tests that step time: `load {battle: true, bot_sides: [0, 1],
 names}`, then `observe {team}` (that side's fogged view), `act {team, orders}` (its orders, checked, with a result
 for each), `rules {team}`, `spot {team, kind, near}` and `score`. The runner and the MCP server are in
-`tools/arena/`. `--record-orders=FILE` keeps such a battle as its set-up and the bot sides' orders, tick by tick, and
-`--play-orders=FILE` plays it again exactly from them (`scripts/game/order_feed.gd`; `--check-replay=FOLDER`
-compares it with a recording at every checkpoint): "Replays" in AI_BENCHMARK.md.
+`tools/arena/`. `--record-orders=FILE` keeps such a battle as its set-up and every input, tick by tick (as every
+battle a host records is kept: `BattleOrders`), and `--play-orders=FILE` plays it again exactly from them
+(`scripts/game/order_feed.gd`; `--check-replay=FOLDER` compares it with a recording at every checkpoint;
+`--watch=FILE` watches it as the menu's Replays does): "Replays from orders" in [REPLAYS.md](REPLAYS.md).
+Anything new that reaches the battle from outside it (a player's input that isn't an order) must be logged where it
+comes in (`World.log_input`) and given again in `OrderFeed._give`, or replays of battles that use it diverge.
 
 #### Unit tests
 

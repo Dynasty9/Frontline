@@ -40,12 +40,12 @@ func _ready() -> void:
 	open.pressed.connect(_open_file)
 	top.add_child(open)
 	var folder := UiKit.button("Show folder", "quiet", 120, 30)
-	folder.pressed.connect(func():
+	folder.pressed.connect(func() -> void:
 		DirAccess.make_dir_recursive_absolute(DIR)
 		OS.shell_open(ProjectSettings.globalize_path(DIR)))
 	top.add_child(folder)
 	var close := UiKit.button("Close", "quiet", 90, 30)
-	close.pressed.connect(func(): closed.emit())
+	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
 	_note = UiKit.label("", 13, UiKit.DIM)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -148,7 +148,7 @@ func _row(e: Dictionary) -> Control:
 	for c in h.get_children():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		(c as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.pressed.connect(func(): _watch(String(e.path)))
+	b.pressed.connect(func() -> void: _watch(String(e.path)))
 	var rule := ColorRect.new()
 	rule.color = UiKit.LINE
 	rule.custom_minimum_size.y = 1
@@ -178,10 +178,10 @@ func _open_file() -> void:
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	DirAccess.make_dir_recursive_absolute(DIR)
 	dialog.current_dir = ProjectSettings.globalize_path(DIR)
-	dialog.dir_selected.connect(func(path: String):
+	dialog.dir_selected.connect(func(path: String) -> void:
 		_watch(path)
 		dialog.queue_free())
-	dialog.file_selected.connect(func(path: String):
+	dialog.file_selected.connect(func(path: String) -> void:
 		_watch(path)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)

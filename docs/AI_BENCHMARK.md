@@ -202,9 +202,11 @@ every game in a fixed order (K 24, new entrants at 1500) and carries over betwee
 
 The game is deterministic: given the same seed and the same orders at the same ticks, every soldier, crew and AI
 commander does exactly the same again. So a battle is kept as its **orders** (`orders.jsonl` in the game's folder,
-which the game keeps with `--record-orders=FILE`): a first line with how the battle was set up (seed, map size,
-sides, levels, the game's version and commit, who played and the result), then one line per order a bot side gave,
-with the battle tick it came at (`World.battle_ticks`). A 10-minute battle is about 9 KB of orders, against 36 MB
+which the game keeps with `--record-orders=FILE`, in the same format every battle's replay is kept in: "Replays from
+orders" in [REPLAYS.md](REPLAYS.md)): a first line with how the battle was set up (its start settings, the game's
+version and commit), then one line per input, the bot sides' orders and names among them, with the battle tick it
+came at (`World.battle_ticks`). Files from before that (a first line with the command line the battle was started
+with) still play. A 10-minute battle is about 9 KB of orders, against 36 MB
 for a recording of it.
 
 `--play-orders=FILE` plays the battle again from it (`scripts/game/order_feed.gd`): set up the same, and every order

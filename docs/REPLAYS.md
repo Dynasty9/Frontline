@@ -4,11 +4,78 @@ The browser viewer is the Godot client renderer, running without simulation,
 player commands, networking presence, rank progress, or result submission.
 The same observer reads local recordings and public broadcasts.
 
+There are two kinds of replay. **Every battle** is kept as its orders (below),
+StarCraft's way: a few kilobytes that play the battle again exactly. A battle's
+host also saves an **observer recording** of what everything did, which the
+viewer plays and the website streams.
+
+## Replays from orders (.flr)
+
+The game is deterministic, so a battle is its start settings (seed, map, sides,
+who played) plus every input a person or program gave, at the tick it reached
+the host. `BattleOrders` (`scripts/game/battle_orders.gd`) writes those as the
+battle goes, for every battle a host records (the same rule as the observer
+recording: everyone's own battles, not test runs unless `--record-orders=FILE` or
+`--record-replay` asks): beside the recording as `orders.flr`, or
+`user://replays/<time>.flr`. At the end of a hosted battle the host sends every
+player the file with the after-action report, and they keep it too.
+
+What's kept: orders as `World.execute_cmd` takes them (logged at the doors they
+come in by: `send_cmd` on the host, `_rpc_cmd`, the bot API, the test port, never
+inside `execute_cmd`, which the AI, missions and the tutorial also call); a
+player's hands on a vehicle or his commander (`Pilot.take_input`; the host's own
+player's ticks are given after the vehicles' own, `World.late_hook`, where he
+gave them); pings an AI ally answers (`CoCommand.take_ping`, after the wall-clock
+rate limit); players joining, leaving and coming back (`World.player_joined` and
+the rest, with a local battle's reclaim); the length of each tick when the
+battle's speed changes (`@dt`); the ticks a local battle held before it began
+(`@idle`); a note every 5 s (`@at`), and the end (`@end`). The AI commanders and
+everything soldiers and crews do on their own come from the seed.
+
+The file is JSON lines: a header (`frontline_orders`: 2, the version, protocol,
+commit when the build knows it, whether the native extension was there, and the
+settings as `var_to_bytes` in base64), then `[tick, peer, kind, input]` with
+the input as base64 `var_to_bytes` (JSON loses floats' last digits and whether a
+number was whole: either is a different battle a minute later), or plain JSON for
+the file's own notes, or `[tick, peer, "@pilot", eid, ticks, own]`.
+
+`--play-orders=FILE` (`scripts/game/order_feed.gd`) starts the battle from its
+settings offline and drives it itself (`World.driven`): one tick a physics frame
+(the sim's rays see the physics world as stepped since the last tick, so several
+ticks to a step diverge), each as long as when it was played, every input given
+at the start of the tick after the one it came in. Headless with `--fixed-fps 30`
+that's as fast as the computer goes: a small battle about ten times real time.
+`--check-replay=FOLDER` compares every soldier and vehicle with the battle's
+observer recording at each checkpoint; `tests/replay-orders.test.mjs` plays a
+single-player and a hosted battle as a person would (`scripts/test/orders_test.gd`:
+orders, a ping, speed changes, a commander and a tank driven by hand, a dropped
+connection) and expects them the same at every checkpoint.
+
+**Watching.** `main.watch_orders` (the menu's Replays, or `--watch=FILE`) starts a
+headless copy of the game playing the file with `--record-replay` into
+`user://replays/watched/<md5>/`, and opens the viewer on that recording while
+it's made: the viewer plays from the start, its timeline as long as the battle
+was, a bar showing how far it's been simulated; anything simulated can be seeked
+at once (its checkpoints are the keyframes). The last six watched are kept, so
+watching one again opens at once. Closing the viewer stops the simulation.
+
+**Versions.** A replay plays exactly only in the build it was played in, with the
+native extension present or absent alike (it does the battle's sums; the script
+fallback rounds differently). The menu marks another version's replays and says
+which release to get (`main.replay_mismatch`). Windows, Linux and Mac builds all
+ship the extension; the browser has none, so its battles replay only in a browser.
+
+Known gaps: a hosted battle's host with a window steps physics four times a tick
+(120 Hz) where its replay steps once; nothing seen so far depends on that, but it
+isn't covered by a test. A player who leaves a hosted battle before its end gets
+no copy.
+
 ## Players
 
-- The host saves battles in `user://replays/`. **Replays** in the desktop menu
-  opens a recording folder. A recording is `index.json` and numbered chunk files;
-  keep the folder together when sharing it.
+- The host saves battles in `user://replays/`. An observer recording is
+  `index.json` and numbered chunk files; keep the folder together when sharing it.
+  **Replays** in the desktop menu lists the battles kept as orders; Open file opens
+  a recording folder too.
 - Listed, unlocked battles upload automatically when the matchmaker enables
   recording storage. Unlisted, LAN-only, and password-protected games stay local.
 - The site's **Battles → Watch** section lists broadcasts and recordings.
