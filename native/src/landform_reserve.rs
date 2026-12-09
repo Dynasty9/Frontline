@@ -70,7 +70,8 @@ impl LandformReserve {
     ) -> VarArray {
         let mut result = VarArray::new();
         let n = n as usize;
-        if n < 2 || reserve.len() != n * n || calm.len() != n * n || discs.len() % 5 != 0 {
+        if n < 2 || reserve.len() != n * n || calm.len() != n * n || !discs.len().is_multiple_of(5)
+        {
             return result;
         }
         let mut res: Vec<f32> = reserve.as_slice().to_vec();

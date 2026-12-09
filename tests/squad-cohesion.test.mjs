@@ -4,7 +4,7 @@ import { sharedGame, v3 } from "./lib/game.mjs";
 
 const game = sharedGame({ arena: 512 });
 
-test("the whole squad stacks behind one wall during contact", async (t) => {
+test("the whole squad stacks behind one wall during contact", async () => {
   await game.load({ scenario: "lean", seed: 2 });
   await game.step(12);
   const { soldiers } = await game.query("soldiers", { team: 0 });
@@ -18,7 +18,7 @@ test("the whole squad stacks behind one wall during contact", async (t) => {
   assert.equal(game.errors, 0);
 });
 
-test("moving squads stay together and arrive as a compact group", async (t) => {
+test("moving squads stay together and arrive as a compact group", async () => {
   for (const seed of [3, 7]) {
     await game.load({ scenario: "attack", seed, static: true });
     const { squads } = await game.query("squads", { team: 0, kind: "rifle_squad" });
@@ -43,7 +43,7 @@ test("moving squads stay together and arrive as a compact group", async (t) => {
 
 // Marching formations follow the ground, as Company of Heroes squads do: a
 // staggered column on a road, a wedge in the open.
-test("a squad marching down a road falls into a column, and into a wedge in the open", async (t) => {
+test("a squad marching down a road falls into a column, and into a wedge in the open", async () => {
   await game.load({ scenario: "town", seed: 3, static: true, map_size: 1024 }); // (on an arena this march leaves the street)
   const { squads } = await game.query("squads", { team: 0 });
   const squad = squads[0];

@@ -6,7 +6,6 @@ height channel. Original nonslip/char maps use periodic central differences.
 """
 import hashlib
 import json
-from pathlib import Path
 import numpy as np
 from PIL import Image
 from bake_vehicle_sources import SOURCE, OUT, SETS
