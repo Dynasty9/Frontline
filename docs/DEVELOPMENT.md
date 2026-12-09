@@ -601,10 +601,13 @@ its output so far printed under `TIMED OUT`, so the log names it; every two minu
 When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
 machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
 
-The AI benchmark ([AI_BENCHMARK.md](AI_BENCHMARK.md)) uses the same port: `load {battle: true, agents: [0, 1],
-names}` takes the AI commander off each side listed, and `observe {team}` (that side's fogged view), `act {team,
-orders}` (its orders, checked, with a result for each), `rules {team}`, `spot {team, kind, near}` and `score` serve
-the bots that command them (`scripts/test/arena.gd`; the runner and the MCP server are in `tools/arena/`).
+Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
+`--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
+runs at its own pace, and the sides listed get no AI commander (`scripts/game/bot_api.gd`, serving
+`bot_view.gd`). The test port has the same view for tests that step time: `load {battle: true, bot_sides: [0, 1],
+names}`, then `observe {team}` (that side's fogged view), `act {team, orders}` (its orders, checked, with a result
+for each), `rules {team}`, `spot {team, kind, near}` and `score`. The runner and the MCP server are in
+`tools/arena/`.
 
 #### Unit tests
 

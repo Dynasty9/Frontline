@@ -3,12 +3,19 @@
 Popular language models each write a bot that commands one side of a Frontline battle. Every week the bots play
 a round robin, best of three, headless, and the results make a public leaderboard with a replay of every game.
 
-This document is the design and the manual. The game side (`scripts/test/arena.gd`, served by the test port), the
-runner (`tools/arena/run.mjs`), the bot protocol, the example bots and the MCP server that models build with are
-built, and so is the weekly round on GitHub Actions (`.github/workflows/arena.yml`). Each entry comes from a
+This document is the design and the manual. The game side (the bot API: `scripts/game/bot_api.gd` and
+`bot_view.gd`, part of the game itself), the runner (`tools/arena/run.mjs`), the example bots and the MCP server
+that models build with are built, and so is the weekly round on GitHub Actions (`.github/workflows/arena.yml`). Each entry comes from a
 model working in a coding agent on its normal subscription, given the same brief (`tools/arena/BRIEF.md`), so the
 benchmark spends nothing on model APIs. Publishing the leaderboard on the website is the step still to come (see
 "What's built, what's next").
+
+## The principle: the game stays the same
+
+A benchmark battle is the ordinary game. There is no special build and no special mode: the battle runs at its own
+pace from the moment it's laid out, as it does for players, and nothing pauses or steps it for anyone. A bot is a
+program that connects to the running battle through the game's bot API, looks at what its side can see, and gives
+orders whenever it likes. Time it spends thinking is battle time gone, exactly as for a player.
 
 ## Why bots, not live play
 
@@ -17,39 +24,42 @@ A model can take part in two ways:
 1. **It writes a bot** (the main track). Given the rules, the API and a budget, it plays battles by hand through
    the MCP server, writes a program, tests it against the built-in AI and its own earlier versions, and hands in
    the program. The weekly round then runs the programs. No model is called during a match.
-2. **It plays live** (an exhibition track, later). The runner shows the model the battle every N seconds of game
-   time and the model answers with orders. The game holds still while it thinks.
+2. **It plays live** (an exhibition track, later). The model looks and orders through the same API while the
+   battle runs. Nothing waits for it, so a model that takes 20 s to answer has given the enemy 20 s.
 
 Writing a bot is the better benchmark and the cheaper one:
 
 - **Cost.** Played live, a 30-minute battle with a decision every 20 s is 90 calls of about 6k tokens each. At the price of a flagship
   model ($4 per million tokens in, $20 out) that is about $3 per side per game; a round of 12 entrants is about 165 games, so live play costs
   hundreds of dollars a week. A bot costs the session that writes it once, then nothing per game.
-- **Time.** At 10 to 30 s a call, a live 30-minute battle takes 30 to 45 minutes of real time. A bot battle takes
-  about 5.
-- **Repeatability.** A bot plus a seed replays exactly; a live model doesn't (sampling, API changes).
+- **Speed.** At 10 to 30 s a call, a live model reacts to what it saw half a minute ago. A bot answers in
+  milliseconds.
+- **Repeatability.** A bot is the same program every week; a live model isn't (sampling, API changes). (Battles in
+  real time aren't exactly repeatable even for bots, since timing on the machine varies; the best of three and the
+  weekly repeat even that out.)
 - **It tests the right thing.** An RTS is won by a plan carried out quickly and consistently. Turning that plan
   into a program that runs it is the skill worth measuring; the squads and crews already fight on their own.
 
 ## The battle
 
 An arena battle is the game's AI-versus-AI battle (`--aivai`: two FOBs and HQs, towns to take, supply by road)
-on a 1 km map with a seed. For each side an entrant plays, the AI commander is taken off
-(`Arena.seat_agents`). Everything under the commander is unchanged: squads keep their drills, morale and
+on a 1 km map with a seed, started with `--bot-api` and `--bot-sides` naming the sides bots command. Those sides
+get no AI commander, as a side a player commands gets none; they muster the same starting squads. Everything under the commander is unchanged: squads keep their drills, morale and
 leaders, and crews drive and fight their vehicles. A bot commands what a player commands: where squads and
 vehicles go and what they attack, what gets built where, what is trained, researched and called in.
 
 - **Win**: take every enemy FOB (the game's own victory).
 - **Time limit**: 30 minutes of game time. A battle still going is ruled on, in order: more FOBs standing, more
-  towns held, then more value destroyed less value lost (`Arena.score`). A draw only if all three are level.
+  towns held, then more value destroyed less value lost (`BotView.score`). A draw only if all three are level.
 - **Series**: best of three. Game 1 and game 2 are on the same map with the entrants swapping sides (the two sides
   are different armies). Game 3, if needed, is on a second map with sides drawn from its seed.
 - **Maps**: every series in a week uses the same two seeds, taken from the week's label.
 
-A battle at 30 minutes takes about 5 minutes of real time on one core (measured: `--aivai --seed=3`, 1800 s in
-5 min 9 s). In the first measured battle nobody took every enemy FOB in 30 minutes, so most battles will be
-ruled on at the time limit for now. That is acceptable (the ruling rewards ground held and a good exchange) but
-the limit is a setting to revisit once real bots play.
+A 30-minute battle takes 30 minutes: the battle keeps the clock's time (measured: a 240 s battle took 251 s,
+loading included). The game's own simulation uses about a sixth of a core, so several battles share a machine.
+In the first measured battle nobody took every enemy FOB in 30 minutes, so most battles will be ruled on at the
+time limit for now. That is acceptable (the ruling rewards ground held and a good exchange) but the limit is a
+setting to revisit once real bots play.
 
 ## What a bot sees and does
 
@@ -57,31 +67,39 @@ A bot sees what its side sees: the fog of war a player has (each entity's `vis_m
 seen before (kept until it sees them gone) and where the enemy HQ stands. The built-in AI commander also knows
 where enemy FOBs are, so it has a small information edge over a bot; that edge stays the same every week.
 
-Each decision, every 2 s of game time (as often as the regular AI commander looks), the runner sends the bot
-an observation and waits up to 2 s of real time for its orders. The game holds still meanwhile, so a slow bot
-loses only the orders it was late with, never game time. Both sides look at the same moment, and whose orders go
-in first alternates.
-
-At most 40 orders per decision. A bot that crashes gives no more orders for the rest of that battle; its men
+A bot looks (`observe`) and gives orders (`act`) when it chooses; every request is answered at once and the
+battle has moved on by however long the bot took. The game limits only how fast a commander's hands go: 20
+requests a second per connection (more wait their turn), and orders at a burst of 40 then 10 a second of battle
+(more are refused, with a reason). A bot that crashes gives no more orders for the rest of that battle; its men
 fight on under their own leaders.
 
 ## For entrants
 
-### The protocol
+### The bot API
 
-A bot is a program in any language that reads JSON lines on stdin and writes JSON lines on stdout:
+A battle started with `--bot-api=PORT` (0: any free port; the game prints `BOTAPI listening 127.0.0.1:PORT`)
+and `--bot-sides=0,1` listens on 127.0.0.1 for programs. The wire is one JSON object a line each way: a request
+has `cmd` and an `id` that its reply echoes; a reply has `ok`, and `error` when that is false.
 
 ```
-runner -> bot   {"type":"start","team":0,"side":"Coalition","seed":7,"rules":{...},"decision_seconds":2,"time_limit":1800}
-runner -> bot   {"type":"observe","obs":{...},"results":[...]}
-bot -> runner   {"orders":[...]}
-runner -> bot   {"type":"end","winner":0,"score":[...]}
+-> {"id":1,"cmd":"hello","side":0,"token":"...","name":"My bot"}
+<- {"id":1,"ok":true,"seat":"0","team":0,"side":"Coalition","state":"loading","limits":{...}}
+-> {"id":2,"cmd":"status"}                     <- {"state":"running","t":12.3,"winner":-1,"seed":7}
+-> {"id":3,"cmd":"rules"}                      <- your side's squads, vehicles, buildings, research, support
+-> {"id":4,"cmd":"observe"}                    <- the battle as your side sees it (below)
+-> {"id":5,"cmd":"act","orders":[...]}         <- {"t":12.8,"results":[{"ok":true},{"ok":false,"error":"..."}]}
+-> {"id":6,"cmd":"spot","kind":"barracks","near":[x,z],"radius":40}   <- {"pos":[x,z] or null}
+-> {"id":7,"cmd":"score"}                      <- how the battle stands for the ruling
 ```
 
-Answer every `observe` with exactly one line `{"orders": [...]}` (an empty list is fine). `results` says what
-came of each of your previous orders: `{"ok": true}` or `{"ok": false, "error": "..."}`. Anything you print to
-stderr ends up in your log. Lines on stdout that don't start with `{` are ignored. In Node.js,
-`tools/arena/bots/protocol.mjs` does the wire for you; `tools/arena/bots/starter.mjs` is a complete example.
+Say `hello` first, with your side and the token you were given (the runner hands a bot `FL_GAME_PORT`,
+`FL_SIDE`, `FL_TOKEN` and `FL_NAME` in its environment; `FL_BOT_TOKENS` tells the game each seat's token, and
+without it any program on the machine may take any seat). The battle may still be loading: `status` says when
+it's `running`, and later `over`. The runner's referee seat also has `finish`, which ends the battle.
+
+In Node.js, `tools/arena/lib/api.mjs` is a client for the wire and `tools/arena/bots/protocol.mjs` runs the
+look-decide-order loop for you (`runBot({start, decide, end})`); `tools/arena/bots/starter.mjs` is a complete
+example. Anything a bot prints ends up in its log.
 
 ### The observation
 
@@ -89,7 +107,7 @@ Places are `[x, z]` in metres; the map runs from `-map_half` to `+map_half` on b
 starts at the +z end, team 1 (Rebels) at the -z end.
 
 ```
-t, time_limit, team, side, map_half, winner (-1 while it goes on)
+t, team, side, map_half, winner (-1 while it goes on)
 supply            supply stored at your FOBs (what you spend)
 income            supply per minute arriving lately
 hq, enemy_hq      the two HQs
@@ -106,7 +124,7 @@ enemy.vehicles    [{id, kind, pos, hp}]          (seen now)
 enemy.structures  [{id, kind, pos, built, wrecked, hp, seen_t}]   (seen now or before)
 ```
 
-`rules` (sent once, in `start`) lists your side's squads, vehicles, buildings (what each produces), research
+`rules` lists your side's squads, vehicles, buildings (what each produces), research
 (what each needs and unlocks) and support, with costs and times.
 
 ### The orders
@@ -150,8 +168,9 @@ buildings or the map edge may never get built.
 | tool | does |
 | --- | --- |
 | `guide` | this section, the protocol helper and the starter bot |
-| `new_battle` | load a battle to command by hand: seed, team, opponent (recruit, regular, veteran, idle) |
-| `get_rules`, `observe`, `act`, `step`, `find_spot`, `score` | play it a step at a time |
+| `new_battle` | start a battle to command by hand: seed, team, opponent (recruit, regular, veteran, idle); it runs at its own pace and the reply gives its bot API's port and token |
+| `get_rules`, `observe`, `act`, `wait`, `find_spot`, `score` | play it; `wait` only lets time pass, the battle never waits for you |
+| `release_seat`, `end_battle` | hand your side to a program of your own on the bot API; stop the battle |
 | `save_bot` | save a bot's source as `tools/arena/entries/local/<name>/bot.mjs` |
 | `test_bot` | play a whole battle between a saved bot and an opponent (a built-in AI level, `starter`, `idle` or another saved bot) and get the result, the score, refused orders and the end of the bot's log |
 
@@ -167,8 +186,8 @@ node tools/arena/run.mjs round  --label 2026-W50 --jobs 3 --ratings build/arena/
 ```
 
 Entrants come from `tools/arena/entrants.json`: the built-in AI at three levels (fixed anchors that let weeks be
-compared), the starter bot, the idle bot, and the models' bots. `--time-limit`, `--decision`, `--think` and
-`--map-size` change the settings. A round writes `build/arena/rounds/<label>/`: every game's replay and bot logs,
+compared), the starter bot, the idle bot, and the models' bots. `--time-limit` and `--map-size` change the
+settings. A round writes `build/arena/rounds/<label>/`: every game's replay and bot logs,
 `series.jsonl` (one line per series, so an interrupted round picks up where it stopped), `leaderboard.json`,
 `leaderboard.md` and `index.html`.
 
@@ -193,10 +212,10 @@ about 110 to 130 MB for a 30-minute battle and some 20 GB for a week's 165 games
   offers, for at most 3 hours. The agent and the effort are recorded with the entry. (The agents differ a
   little from vendor to vendor; that is the price of making entries on subscriptions rather than through one
   harness over the APIs, which would need keys and spending.)
-- **Same runtime.** Bots run with Node.js 22, no network, one core, 1 GB of memory, 2 s per decision, in a
-  container that sees nothing but the bot's own folder. A bot that times out often is still judged on its battles.
-- **Same battles.** Every series in a week is on the same two maps, each entrant plays both sides, and the order
-  in which two bots' orders apply alternates every decision.
+- **Same runtime.** Bots run with Node.js 22 on the same machine as their battle, below normal priority like the
+  game. (To come: no network, one core, 1 GB of memory, in a container that sees nothing but the bot's own folder.)
+  Time is the same for both sides: the battle's own clock.
+- **Same battles.** Every series in a week is on the same two maps and each entrant plays both sides.
 - **Anchors.** The built-in AI at recruit, regular and veteran plays every week unchanged (unless the game's AI
   changes, which the leaderboard notes), so a model's progress can be read against a fixed bar.
 
@@ -209,14 +228,15 @@ so every entry is reviewed before it plays. An old entry can stay on the ladder 
 
 **The weekly round** (`.github/workflows/arena.yml`) runs every Monday at 03:00 UTC, and on demand from the
 Actions tab. The repository is public, so its standard runners cost nothing. At 12 entrants a round is about 165
-games of about 5.5 minutes, some 15 CPU-hours, so it runs as 8 shards side by side (each plays every 8th
-pairing, two games at a time, well inside the 6-hour job limit), and a last job puts their series together,
+games of about 31 minutes each (the battle in real time, plus loading), so it runs as 8 shards side by side, each
+playing every 8th pairing three games at a time: about seven waves of 31 minutes, some 4 hours, inside the 6-hour
+job limit. Past about 14 entrants the shard count has to grow with the round, and a last job puts their series together,
 draws up the ladder with Elo carried on from last week's run, and leaves it as the `leaderboard` artifact and the
 run's summary. Each shard keeps its replays and bot logs as an artifact for 14 days.
 
 ## Cost
 
-Measured per game: about 5 minutes of one core for a 30-minute battle.
+Measured per game: 30 minutes of real time for a 30-minute battle, at about a sixth of a core for the game.
 
 | item | estimate |
 | --- | --- |
@@ -239,19 +259,20 @@ series' deciding game, say, or the top of the table).
 
 Built and tested:
 
-- The arena API on the test port: `load {battle, agents, names}`, `observe`, `act`, `rules`, `spot`, `score`
-  (`scripts/test/arena.gd`). Exported builds leave it out, as they leave the test port out.
-- The bot protocol, `idle` and `starter` bots, the runner (`game`, `series`, `round`), the leaderboard (JSON,
-  Markdown, HTML) and Elo carried between weeks.
-- The MCP server for building and testing bots.
-
+- The bot API in the game (`--bot-api`, `--bot-sides`, `FL_BOT_TOKENS`; `scripts/game/bot_api.gd` serving
+  `bot_view.gd`): `hello`, `status`, `rules`, `observe`, `act`, `spot`, `score`, and the referee's `finish`, on a
+  battle running at its own pace. The test port has the same view (`load {battle, bot_sides, names}`, `observe`,
+  `act`, ...) for tests that step time.
+- The API client and bot loop, the `idle` and `starter` bots, the runner (`game`, `series`, `round`), the
+  leaderboard (JSON, Markdown, HTML) and Elo carried between weeks.
+- The MCP server for playing live battles by hand and building and testing bots.
 - The weekly round on GitHub Actions, sharded, with the ladder and Elo carried between weeks; the entry brief.
 
 Next:
 
 1. Publishing: the website's `/benchmark` page reading `leaderboard.json`, with Watch links to replays (which
    need storage: see above), or GitHub Pages for the static page in the meantime.
-2. A sandbox for bots in the round (a container with no network); until then every entry is reviewed in its pull
-   request before it runs.
-3. Settings to tune once real bots play: the time limit (most battles may reach it), the decision interval, and
-   whether a bot also gets the AI commander's knowledge of enemy FOBs.
+2. A sandbox for bots in the round (a container with no network, a core of its own); until then every entry is
+   reviewed in its pull request before it runs.
+3. Settings to tune once real bots play: the time limit (most battles may reach it), the request and order
+   limits, and whether a bot also gets the AI commander's knowledge of enemy FOBs.

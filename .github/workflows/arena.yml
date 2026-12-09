@@ -10,7 +10,8 @@
 #   series-N      each shard's series.jsonl
 #                 (watch one with: godot --path . -- --replay=<its replay folder>)
 #
-# No model is called: the entrants are bots already in the repository.
+# No model is called: the entrants are bots already in the repository. Each
+# battle is the ordinary game in real time, the bots connected to its bot API.
 
 name: AI benchmark
 
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       time_limit:
-        description: Game seconds before a battle is ruled on
+        description: Seconds of battle before it's ruled on (battles run in real time, so also how long each takes)
         default: "1800"
       label:
         description: The round's label (its maps come from it); empty for this ISO week
@@ -83,7 +84,7 @@ jobs:
           TIME_LIMIT: ${{ inputs.time_limit || '1800' }}
         run: |
           GODOT=~/godot/godot node tools/arena/run.mjs round --label "$LABEL" --time-limit "$TIME_LIMIT" \
-            --shard "${{ matrix.shard }}/$SHARDS" --jobs 2 --out build/arena/shard
+            --shard "${{ matrix.shard }}/$SHARDS" --jobs 3 --out build/arena/shard
 
       # the series records on their own, for the ladder (small); the replays below
       - uses: actions/upload-artifact@v4
