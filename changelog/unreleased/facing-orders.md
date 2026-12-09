@@ -22,5 +22,9 @@ caption = "Sent forward to face west, the same tank will drive there nose first 
 - **See it before you let go:** while you drag, a broad arrow on the ground shows the facing, each vehicle's ghost
   sits where it will stop with its front plate marked, and a dashed route says **Drive in**, **Reverse in** or
   **Turn in place**. The infantry's cover markers each show which way that man will face.
+- **Into the trench:** a move order on a trench now puts the squad down on its fire step, spread along the bays
+  that face the way you dragged, instead of in a ring round the spot with most of them on the open ground beside
+  it. A right-click on a trench that's been shelled moves them into it rather than setting them to repair it.
+  The cover markers show the fire-step places before you let go.
 - A tank halted with a facing (or watching a threat) now swings round on the spot at its proper speed; it used to
   creep round a degree a second.
