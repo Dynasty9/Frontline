@@ -48,6 +48,7 @@ CI runs the same checks on every push and pull request.
 ## Commits and pull requests
 
 - One coherent change per pull request, with a description of what changed and how you tested it.
+- Title it with a short plain sentence about what changes for players, like a changelog line (at most 80 characters, no branch names, `feat:` prefixes or code names). CI checks it.
 - Commit messages: a short summary line, then a body saying what and why.
 - For anything visual, attach before and after screenshots.
 
