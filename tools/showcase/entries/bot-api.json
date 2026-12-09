@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/bot-api.md",
+  "summary": "Programs can command a side of an ordinary battle through a local bot API, at the battle's own pace.",
+  "medium": "text",
+  "stage": "Headless --aivai battle with --bot-api",
+  "rationale": "A programming interface with nothing new on screen: a short description of what a program can do reads better than a picture.",
+  "source_ref": "claude/project-thread-lxnnwx",
+  "capture": {
+    "baseline": "f66d29e",
+    "method": "A 240 s battle, the starter bot against the regular AI on a 512 m map, took 251 s on the clock; the bot gave 15 orders over 254 requests."
+  },
+  "sources": [],
+  "output": null
+}
