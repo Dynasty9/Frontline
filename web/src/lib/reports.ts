@@ -1,7 +1,9 @@
+import { accountGet } from "@/lib/account"
 import { MATCHMAKER_URL } from "@/lib/config"
 
 // The crash and performance reports players' games send (matchmaker/src/telemetry.js),
-// for the developers' /reports page. Reading them takes the matchmaker's
+// for the developers' /reports page. Reading them takes a signed-in account the
+// database lists as a developer (its admins table), or the matchmaker's
 // ERRORS_TOKEN, which the page keeps in this browser once it's typed in.
 
 export type Summary = Partial<
@@ -103,31 +105,43 @@ export class ReportsError extends Error {
   }
 }
 
-async function get<T>(path: string, token: string, signal?: AbortSignal): Promise<T> {
+/** How the page reads: with the reports token, or (null) as the signed-in account. */
+export type Reader = string | null
+
+const why = (status: number) =>
+  status === 401
+    ? "Sign in with a developer account, or give the reports token."
+    : status === 403
+      ? "That account is not a developer."
+      : status === 404
+        ? "Reports are not set up on this matchmaker."
+        : `The matchmaker answered ${status}.`
+
+async function get<T>(path: string, reader: Reader, signal?: AbortSignal): Promise<T> {
+  if (reader === null) {
+    try {
+      return await accountGet<T>(path)
+    } catch (e) {
+      const status = (e as { status?: number }).status ?? 0
+      throw new ReportsError(status ? why(status) : (e as Error).message, status)
+    }
+  }
   const res = await fetch(MATCHMAKER_URL + path, {
     signal,
-    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    headers: { Accept: "application/json", Authorization: `Bearer ${reader}` },
   })
-  if (!res.ok) {
-    const msg =
-      res.status === 401
-        ? "That token is not the one."
-        : res.status === 404
-          ? "Not found (is ERRORS_TOKEN set on the matchmaker?)."
-          : `The matchmaker answered ${res.status}.`
-    throw new ReportsError(msg, res.status)
-  }
+  if (!res.ok) throw new ReportsError(why(res.status), res.status)
   return (await res.json()) as T
 }
 
-export const fetchReports = (token: string, kind: "" | "crash" | "perf", before = "", signal?: AbortSignal) =>
+export const fetchReports = (token: Reader, kind: "" | "crash" | "perf", before = "", signal?: AbortSignal) =>
   get<{ store: string; reports: ReportHead[] }>(
     `/reports?limit=50${kind ? `&kind=${kind}` : ""}${before ? `&before=${encodeURIComponent(before)}` : ""}`,
     token,
     signal
   )
 
-export const fetchReport = (token: string, id: string, signal?: AbortSignal) =>
+export const fetchReport = (token: Reader, id: string, signal?: AbortSignal) =>
   get<{ report: Report }>(`/reports/${encodeURIComponent(id)}`, token, signal).then((r) => r.report)
 
 /** The perf trail a report carries: a crash's minutes before it, or a battle's last minutes. */

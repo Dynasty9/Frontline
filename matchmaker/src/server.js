@@ -164,10 +164,15 @@ export function createServer({
 	const limits = new RateLimit();
 	const memo = new Memo();
 
-	// the error tally and the reports are for whoever holds ERRORS_TOKEN (the developers)
-	const developer = (req) => {
-		if (!env.ERRORS_TOKEN) throw new HttpError(404, 'Not found.');
-		if (!sameSecret(bearer(req), env.ERRORS_TOKEN)) throw new HttpError(401, 'That token is not the one.');
+	// The error tally and the reports are for the developers: whoever holds
+	// ERRORS_TOKEN, or a signed-in account in the database's admins table.
+	const developer = async (req) => {
+		const token = bearer(req);
+		if (env.ERRORS_TOKEN && sameSecret(token, env.ERRORS_TOKEN)) return;
+		if (!env.ERRORS_TOKEN && !auth) throw new HttpError(404, 'Not found.');
+		const user = token && auth ? await auth.user(token).catch(() => null) : null;
+		if (!user) throw new HttpError(401, 'Sign in with a developer account, or give the reports token.');
+		if (!(await auth.isAdmin(user))) throw new HttpError(403, 'That account is not a developer.');
 	};
 	// A report kept: a store that's down loses it (and says so in the log) rather
 	// than failing the game's request, which would only send it again.
@@ -457,7 +462,7 @@ export function createServer({
 		},
 
 		'GET /errors': async ({ req }) => {
-			developer(req);
+			await developer(req);
 			return errors.summary();
 		},
 
@@ -470,7 +475,7 @@ export function createServer({
 
 		// the reports, newest first, for the website's /reports page: ?kind=crash|perf&before=<received_at>
 		'GET /reports': async ({ req, url }) => {
-			developer(req);
+			await developer(req);
 			const kind = url.searchParams.get('kind') || '';
 			if (kind && !REPORT_KINDS.includes(kind)) throw new HttpError(400, 'No such kind of report.');
 			const before = url.searchParams.get('before') || '';
@@ -480,7 +485,7 @@ export function createServer({
 		},
 
 		'GET /reports/:id': async ({ req, params }) => {
-			developer(req);
+			await developer(req);
 			if (!isUuid(params.id)) throw new HttpError(404, 'No such report.');
 			const r = await telemetry.get(params.id);
 			if (!r) throw new HttpError(404, 'No such report.');

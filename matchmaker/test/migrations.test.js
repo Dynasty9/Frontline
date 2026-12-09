@@ -413,3 +413,11 @@ test('crash and performance reports are closed to players, signed in or not', NE
 	assert.deepEqual(rows, [{ kind: 'crash', title: 'Program crashed' }]);
 	await refused('23514', () => db.query(`insert into public.telemetry_reports (kind) values ('note')`));
 });
+
+test('the developers list is closed to players, signed in or not', NEEDS, async () => {
+	await db.query(`insert into public.admins (user_id) values ($1)`, [D]);
+	await refused('42501', () => as(null, 'select * from public.admins', [], 'anon'));
+	await refused('42501', () => as(D, 'select * from public.admins'));
+	await refused('42501', () => as(E, `insert into public.admins (user_id) values ($1)`, [E]));
+	assert.equal((await as(null, 'select user_id from public.admins', [], 'service_role')).length, 1);
+});

@@ -126,7 +126,9 @@ curl -H "Authorization: Bearer $ERRORS_TOKEN" https://matchmaker-production-a53e
 Each crash, and each battle's performance summary, is also kept whole (`src/telemetry.js`): in the database's
 `telemetry_reports` table when the service has `SUPABASE_SECRET_KEY` (no player can read or write that table; only
 the secret key can), otherwise the latest 300 in memory until the next deploy. Browse them on the website at
-`/reports`, which asks once for the same `ERRORS_TOKEN`.
+`/reports`: sign in with an account listed in the database's `admins` table (only someone with the database
+can add one: `insert into public.admins (user_id) select id from auth.users where email = '...';`), or give the same
+`ERRORS_TOKEN`.
 
 ## Running it locally
 

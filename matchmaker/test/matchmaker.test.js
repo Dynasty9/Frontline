@@ -11,7 +11,8 @@ import { battleXp, insignia, MAX_RANK, progress, rankOf, xpFor } from '../src/ra
 import { createServer } from '../src/server.js';
 
 async function start(env, authOptions) {
-	const server = createServer({ env, auth: createAuth(env, authOptions), log: () => {} });
+	const auth = createAuth(env, authOptions);
+	const server = createServer({ env, auth, log: () => {} });
 	await new Promise((r) => server.listen(0, '127.0.0.1', r));
 	// don't hold the test run open once the tests are done
 	server.unref();
@@ -24,7 +25,7 @@ async function start(env, authOptions) {
 		});
 		return { status: res.status, data: await res.json() };
 	};
-	return { server, call, base };
+	return { server, call, base, auth };
 }
 
 const open = await start({});
@@ -1067,6 +1068,22 @@ const nodeMissing = (n) => ({
 		assert.equal((await open.call('GET', '/reports', undefined, dev)).status, 404);
 		assert.equal((await s.call('GET', '/reports/00000000-0000-0000-0000-000000000000', undefined, dev)).status, 404);
 		assert.equal((await s.call('GET', '/reports?kind=gossip', undefined, dev)).status, 400);
+	});
+
+	test('a developer account reads the reports, any other account does not', async () => {
+		const s2 = await start({ AUTH_BACKEND: 'memory' });
+		const session = async (email, callsign) => {
+			await s2.call('POST', '/auth/signup', { email, password: 'longenough', callsign });
+			return { Authorization: `Bearer ${(await s2.call('POST', '/auth/login', { email, password: 'longenough' })).data.session.access_token}` };
+		};
+		const dev2 = await session('dev@example.test', 'Devo');
+		const player = await session('player@example.test', 'Grunt');
+		s2.auth.admins = new Set([(await s2.call('GET', '/me', undefined, dev2)).data.user.id]);
+		assert.equal((await s2.call('GET', '/reports', undefined, dev2)).status, 200);
+		assert.equal((await s2.call('GET', '/errors', undefined, dev2)).status, 200);
+		assert.equal((await s2.call('GET', '/reports', undefined, player)).status, 403);
+		assert.equal((await s2.call('GET', '/reports')).status, 401);
+		assert.equal((await s2.call('GET', '/reports', undefined, { Authorization: 'Bearer forged' })).status, 401);
 	});
 
 	test('a new error is logged in full once, then as it grows', () => {

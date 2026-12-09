@@ -5,12 +5,15 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { usePageTitle } from "@/hooks/use-page-title"
+import { openSignIn } from "@/hooks/use-sign-in-dialog"
+import { useAccount } from "@/lib/account"
 import {
   duration,
   fetchReport,
   fetchReports,
   type Perf,
   perfOf,
+  type Reader,
   type Report,
   type ReportHead,
   savedToken,
@@ -29,29 +32,38 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
 const ms = (v: number | undefined) => (v === undefined ? "-" : `${Math.round(v)} ms`)
 
-/** /reports: the crash and performance reports players' games send. Only for whoever holds the matchmaker's ERRORS_TOKEN. */
+/**
+ * /reports: the crash and performance reports players' games send. For the
+ * developers: a signed-in account the database lists as one, or whoever holds
+ * the matchmaker's ERRORS_TOKEN.
+ */
 export default function ReportsPage() {
   usePageTitle("Reports")
+  const { user } = useAccount()
   const [token, setToken] = useState(savedToken)
   const [search, setSearch] = useSearchParams()
   const id = search.get("id")
+  // the account if signed in, unless a token was given
+  const reader: Reader | undefined = token ? token : user ? null : undefined
 
-  if (!token) return <TokenForm onToken={(t) => (saveToken(t), setToken(t))} />
+  if (reader === undefined) return <TokenForm onToken={(t) => (saveToken(t), setToken(t))} />
   return (
     <div className="mx-auto max-w-6xl px-4 pt-14 pb-24 sm:px-6">
       <div className="flex items-baseline justify-between gap-4">
         <SectionLabel>Developers / Reports</SectionLabel>
-        <button
-          className="font-mono text-xs text-muted-foreground uppercase hover:text-foreground"
-          onClick={() => (saveToken(""), setToken(""))}
-        >
-          Forget token
-        </button>
+        {token && (
+          <button
+            className="font-mono text-xs text-muted-foreground uppercase hover:text-foreground"
+            onClick={() => (saveToken(""), setToken(""))}
+          >
+            Forget token
+          </button>
+        )}
       </div>
       {id ? (
-        <ReportView token={token} id={id} onBack={() => setSearch({})} />
+        <ReportView reader={reader} id={id} onBack={() => setSearch({})} />
       ) : (
-        <ReportList token={token} onOpen={(rid) => setSearch({ id: rid })} />
+        <ReportList reader={reader} onOpen={(rid) => setSearch({ id: rid })} />
       )}
     </div>
   )
@@ -64,7 +76,8 @@ function TokenForm({ onToken }: { onToken: (t: string) => void }) {
       <SectionLabel>Developers / Reports</SectionLabel>
       <h1 className="mt-3 font-display text-4xl font-extrabold uppercase">Crash and performance reports</h1>
       <p className="mt-4 text-sm text-muted-foreground">
-        These are for the developers. Paste the matchmaker&apos;s <code>ERRORS_TOKEN</code>. It stays in this browser.
+        These are for the developers. Sign in with a developer account, or paste the matchmaker&apos;s{" "}
+        <code>ERRORS_TOKEN</code> (it stays in this browser).
       </p>
       <form
         className="mt-6 flex gap-2"
@@ -76,6 +89,9 @@ function TokenForm({ onToken }: { onToken: (t: string) => void }) {
         <Input type="password" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Token" />
         <Button type="submit">Open</Button>
       </form>
+      <Button variant="outline" className="mt-4" onClick={openSignIn}>
+        Sign in
+      </Button>
     </div>
   )
 }
@@ -100,10 +116,10 @@ function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string) {
   return { ...state, loading: state.key !== key }
 }
 
-function ReportList({ token, onOpen }: { token: string; onOpen: (id: string) => void }) {
+function ReportList({ reader, onOpen }: { reader: Reader; onOpen: (id: string) => void }) {
   const [kind, setKind] = useState<Kind>("")
   const [badOnly, setBadOnly] = useState(false)
-  const list = useLoad((s) => fetchReports(token, kind, "", s), `${token}|${kind}`)
+  const list = useLoad((s) => fetchReports(reader, kind, "", s), `${reader ?? "account"}|${kind}`)
   const rows = (list.data?.reports ?? []).filter((r) => !badOnly || r.bad)
   return (
     <>
@@ -185,8 +201,8 @@ function ReportRow({ r, onOpen }: { r: ReportHead; onOpen: (id: string) => void 
   )
 }
 
-function ReportView({ token, id, onBack }: { token: string; id: string; onBack: () => void }) {
-  const r = useLoad((s) => fetchReport(token, id, s), `${token}|${id}`)
+function ReportView({ reader, id, onBack }: { reader: Reader; id: string; onBack: () => void }) {
+  const r = useLoad((s) => fetchReport(reader, id, s), `${reader ?? "account"}|${id}`)
   return (
     <div>
       <button className="mt-4 font-mono text-xs text-muted-foreground uppercase hover:text-foreground" onClick={onBack}>
