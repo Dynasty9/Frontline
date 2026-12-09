@@ -145,7 +145,7 @@ func _process(dt: float) -> void:
 ## tests, scaled to the battlefield.
 func _step() -> void:
 	var t := tt
-	var heat := 1.0 if t < 0.4 else exp(-(t - 0.4) / 6.5)
+	var heat := 1.0 if t < 0.4 else exp(-(t - 0.4) / 8.0)
 	var rf := 48.0 * (1.0 - exp(-t * 3.5))  # the fireball
 	var lift := 0.0 if t < 0.8 else 265.0 * (1.0 - exp(-(t - 0.8) / 15.0))
 	var turned := smoothstep(1.2, 10.0, t)  # from a ball to a ring rolling round itself

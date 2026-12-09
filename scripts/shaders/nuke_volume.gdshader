@@ -69,13 +69,6 @@ vec3 shape(vec3 m, out vec3 nq) {
 	float tor = sd_torus(q, ring_R, ring_r, 0.78);
 	float core = sd_ellipsoid(q - vec3(0.0, ring_r * 0.18, 0.0), vec3(ring_R + ring_r * 0.7, ring_r * (0.75 + 0.35 * core_k), ring_R + ring_r * 0.7));
 	float cap = mix(smin(tor, core + (1.0 - core_k) * ring_r * 0.35, ring_r * 0.45), core, core_k * core_k);
-	// the cap rolls round its own tube: up the outside, in over the top, down the middle
-	float rad = length(q.xz);
-	float ang = atan(q.z, q.x);
-	vec2 uv = vec2(rad - ring_R, q.y);
-	float c = cos(roll), s = sin(roll);
-	uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
-	vec3 rolled = vec3(cos(ang) * (ring_R + uv.x), uv.y + cap_h, sin(ang) * (ring_R + uv.x));
 	// the stem: drawn in at its waist, flaring into the cap and into its skirt on the ground
 	float h01 = clamp(m.y / max(cap_h, 1.0), 0.0, 1.0);
 	vec2 sxz = m.xz - drift.xz * h01;
@@ -83,8 +76,8 @@ vec3 shape(vec3 m, out vec3 nq) {
 	float stem = max(length(sxz) - rs, max(-m.y, m.y - cap_h));
 	if (stem_r <= 0.0) { stem = 1e5; }
 	// the base surge: a low rolling ring of dust, and the dust it leaves inside it
-	float surge = min(sd_torus(m - vec3(0.0, surge_r * 0.45, 0.0), surge_R, surge_r, 0.5),
-		sd_ellipsoid(m, vec3(surge_R * 0.92, surge_r * 0.9, surge_R * 0.92)));
+	float surge = min(sd_torus(m - vec3(0.0, surge_r * 0.45, 0.0), surge_R, surge_r, 0.7),
+		sd_ellipsoid(m, vec3(surge_R * 0.9, surge_r * 0.55, surge_R * 0.9)));
 	if (surge_R <= 0.0) { surge = 1e5; }
 	float body = smin(cap, stem, 22.0);
 	float part = 0.0;
@@ -93,16 +86,39 @@ vec3 shape(vec3 m, out vec3 nq) {
 	float d = min(body, surge);
 	// what's hot: the core of the cap, the bottom of the ring where it's fed
 	float t = heat * clamp(1.0 - length(q * vec3(1.0, 1.5, 1.0)) / (ring_R + ring_r * 1.1), 0.0, 1.0);
-	nq = part < 0.5 ? rolled : (part < 1.5 ? vec3(sxz.x, m.y - age * 9.0, sxz.y) : m * vec3(1.0, 1.0, 1.0) - normalize(vec3(m.x, 0.0, m.z) + 0.001) * age * 6.0);
+	nq = part < 0.5 ? q : (part < 1.5 ? vec3(sxz.x, m.y - age * 9.0, sxz.y) : m * vec3(1.0, 1.0, 1.0) - normalize(vec3(m.x, 0.0, m.z) + 0.001) * age * 6.0);
 	return vec3(d, t, part);
 }
 
-float noise_at(vec3 nq, float fine) {
-	float n = textureLod(shape_noise, nq * (1.0 / 150.0), 0.0).r;
-	// the cauliflower: billows on billows
-	n += (textureLod(detail_noise, nq * (1.0 / 42.0), 0.0).r - 0.5) * 0.6 * fine;
-	n += (textureLod(detail_noise, nq * (1.0 / 13.0) + vec3(0.37), 0.0).r - 0.5) * 0.3 * fine;
-	return n;
+// The cap rolls round its own tube: up the outside, in over the top, down
+// the middle. Its pattern is turned with it, but only near the tube - turned
+// whole, the top of the cap came round onto the axis, where a step round
+// the ring moves the pattern nowhere, and it smeared out round the cap in
+// stripes - and only so far at a time: two copies a half-turn of the cycle
+// apart, each turned on from rest and faded out before it turns too far
+// (the way flowing water is drawn), so the roll can go on for ever.
+const float ROLL_CYCLE = 1.1;
+
+vec3 rolled(vec3 q, float a) {
+	float rad = length(q.xz);
+	float ang = atan(q.z, q.x);
+	vec2 uv = vec2(rad - ring_R, q.y);
+	a *= 1.0 - smoothstep(0.55, 0.95, length(uv) / max(ring_R, 1.0));
+	float c = cos(a), s = sin(a);
+	uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
+	return vec3(cos(ang) * (ring_R + uv.x), uv.y, sin(ang) * (ring_R + uv.x));
+}
+
+// the big lumps of it: 0..1 round 0.5
+float noise_at(vec3 nq) {
+	return textureLod(shape_noise, nq * (1.0 / 160.0), 0.0).r * 0.65 + textureLod(shape_noise, nq * (1.0 / 70.0) + vec3(0.41), 0.0).r * 0.35;
+}
+
+// the cauliflower on them: billows on billows, eaten out of the edges
+float detail_at(vec3 nq) {
+	float d = textureLod(detail_noise, nq * (1.0 / 46.0), 0.0).r * 0.5;
+	d += textureLod(detail_noise, nq * (1.0 / 21.0) + vec3(0.37), 0.0).r * 0.32;
+	return d + textureLod(detail_noise, nq.zxy * (1.0 / 8.7) + vec3(0.71), 0.0).r * 0.18;
 }
 
 // density and temperature at m
@@ -111,12 +127,39 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	vec3 sh = shape(m, nq);
 	dist = sh.x;
 	part = sh.z;
-	float soft = part > 1.5 ? 7.0 : (part > 0.5 ? 10.0 : 14.0 + ring_r * 0.12);
+	float soft = part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06);
 	if (sh.x > soft * 3.0) { return vec2(0.0, 0.0); }
-	float n = noise_at(nq, fine);
-	float dens = clamp(-sh.x / soft + (n - 0.5) * 3.4 + 0.3, 0.0, 1.0);
+	float n;
+	float w = 1.0;
+	vec3 nq2 = nq;
+	if (part < 0.5) {
+		float ph = roll / ROLL_CYCLE;
+		float a1 = fract(ph);
+		w = 1.0 - abs(2.0 * a1 - 1.0);
+		vec3 q = nq;
+		nq = rolled(q, a1 * ROLL_CYCLE) + vec3(floor(ph) * 37.3);
+		nq2 = rolled(q, fract(ph + 0.5) * ROLL_CYCLE) + vec3(floor(ph + 0.5) * 53.9 + 11.0);
+		// (a light sample takes the stronger of the two alone)
+		if (fine <= 0.0 && w < 0.5) { nq = nq2; }
+	}
+	n = noise_at(nq);
+	// (two patterns averaged are greyer than either: stretched back out to the
+	// contrast of one, or the cap went soft halfway through each cycle)
+	float spread = inversesqrt(w * w + (1.0 - w) * (1.0 - w));
+	if (part < 0.5 && fine > 0.0) { n = 0.5 + (mix(noise_at(nq2), n, w) - 0.5) * spread; }
+	// (the dust of the surge is torn about far more than the cap)
+	float base = clamp(-sh.x / soft + (n - 0.5) * (part > 1.5 ? 4.4 : 3.0) + (part > 1.5 ? 0.1 : 0.45), 0.0, 1.0);
+	float dens = base;
+	if (fine > 0.0 && base > 0.0 && base < 1.0) {
+		// (eroded only where it's thin: the edges break into billows, the heart stays solid)
+		float dt = detail_at(nq);
+		if (part < 0.5) { dt = 0.5 + (mix(detail_at(nq2), dt, w) - 0.5) * spread; }
+		// (the stem's dust is drawn up smooth; the cap and the surge boil)
+		float e = dt * (part > 0.5 && part < 1.5 ? 0.45 : 0.85) * fine;
+		dens = clamp((base - e) / max(1.0 - e, 0.05) * 1.25, 0.0, 1.0);
+	}
 	dens = dens * dens * (3.0 - 2.0 * dens);
-	dens *= part > 1.5 ? 0.55 : 1.0;
+	dens *= part > 1.5 ? 0.42 : 1.0;
 	// the shock front's shell: a thin white skin of condensed air racing out
 	if (shell_a > 0.0) {
 		float sd = abs(length(m - vec3(0.0, 6.0, 0.0)) - shell_r) - 3.0;
@@ -125,8 +168,12 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	return vec2(dens * density, sh.y * smoothstep(0.25, 0.75, n + 0.2));
 }
 
+// the jitter that hides the steps: plain white noise (the usual gradient
+// noise drew diagonal hatching over the cloud with no temporal filter to hide it)
 float ign(vec2 p) {
-	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
 }
 
 vec3 blackbody(float t) {
@@ -169,14 +216,13 @@ void fragment() {
 	vec3 dir_m = ray_m / len_scale;
 	vec3 start_m = (local_camera + ray * t_in) * box_size + vec3(0.0, box_lift, 0.0);
 	float total = (t_out - t_in) * len_scale;
-	float base_step = total / float(steps);
-	base_step = max(base_step, 2.0);
+	float base_step = clamp(total / float(steps), 1.6, 3.5);
 	float travelled = base_step * ign(FRAGCOORD.xy);
 	vec3 sun_l = normalize(sun_dir);
 	vec3 col = vec3(0.0);
 	float trans = 1.0;
-	for (int i = 0; i < 160; i++) {
-		if (i >= steps * 2 || travelled >= total || trans < 0.02) { break; }
+	for (int i = 0; i < 480; i++) {
+		if (i >= steps * 6 || travelled >= total || trans < 0.02) { break; }
 		vec3 m = start_m + dir_m * travelled;
 		float dist;
 		float part;
@@ -186,23 +232,30 @@ void fragment() {
 		if (s.x > 0.002) {
 			// the sun through the cloud between
 			float shade = 0.0;
+			float prev = 0.0;
 			for (int j = 1; j <= 4; j++) {
 				if (j > light_steps) { break; }
 				float dj;
 				float pj;
-				shade += sample_at(m + sun_l * (14.0 * float(j * j)), 0.4, dj, pj).x * float(j) * 6.0;
+				float o = 12.0 * float(j * j);
+				shade += sample_at(m + sun_l * o, 0.0, dj, pj).x * (o - prev) * 0.2;
+				prev = o;
 			}
-			float sun_t = exp(-shade * 0.6);
+			// (and what is scattered on through it: shade is never black in a real cloud)
+			float sun_t = exp(-shade) * 0.82 + exp(-shade * 0.2) * 0.18;
 			// (and the sky's light, which reaches into a billow only so far)
 			float dk;
 			float pk;
-			float above = sample_at(m + vec3(0.0, 22.0, 0.0), 0.3, dk, pk).x;
+			float above = sample_at(m + vec3(0.0, 22.0, 0.0), 0.0, dk, pk).x;
 			float sky = exp(-above * 1.6);
 			// (the powder effect: the edges of billows facing the sun bright, their insides dark)
 			float powder = 1.0 - exp(-s.x * 4.0);
 			float up = clamp((m.y - cap_h * 0.3) / max(cap_h, 1.0), 0.0, 1.0);
-			vec3 albedo = part > 1.5 ? dust_col : mix(smoke_col * 0.5, smoke_col, smoothstep(0.0, 0.6, 1.0 - heat));
-			vec3 lit = albedo * (sun_col * sun_energy * sun_t * mix(0.5, 1.5, powder) * 1.15 + amb_col * amb_energy * sky * (0.12 + 0.4 * up));
+			vec3 albedo = mix(smoke_col * 0.5, smoke_col * 1.15, smoothstep(0.0, 0.6, 1.0 - heat));
+			// (the stem is the dust and earth it draws up, sootier as it climbs)
+			if (part > 0.5) { albedo = mix(dust_col * 0.95, smoke_col * 0.7, smoothstep(0.1, 0.9, m.y / max(cap_h, 1.0))); }
+			if (part > 1.5) { albedo = dust_col * (0.65 + 0.5 * smoothstep(0.2, 0.8, noise_at(m * 0.5))) * (0.75 + 0.35 * clamp(m.y / (surge_r * 1.5), 0.0, 1.0)); }
+			vec3 lit = albedo * (sun_col * sun_energy * sun_t * mix(0.5, 1.5, powder) * 1.5 + amb_col * amb_energy * (0.25 + 0.75 * sky) * (0.35 + 0.45 * up));
 			// the fireball's light on the underside of its own smoke
 			float under = exp(-length(m - vec3(drift.x, cap_h, drift.z)) / (ring_R + ring_r + 40.0));
 			lit += albedo * vec3(1.0, 0.42, 0.12) * heat * heat * under * 3.5;
@@ -212,7 +265,7 @@ void fragment() {
 			col += trans * a * (lit + glow);
 			trans *= 1.0 - a;
 		}
-		travelled += stride * (0.85 + 0.3 * ign(FRAGCOORD.xy + float(i) * 7.13));
+		travelled += stride;
 	}
 	float alpha = 1.0 - trans;
 	if (alpha < 0.003) { discard; }

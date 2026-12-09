@@ -10,7 +10,7 @@ caption = "The first instant: the flash washes out the sky as the fireball forms
 
 [[screenshots]]
 file = "fireball.jpg"
-caption = "Two seconds after the burst: the fireball climbing as the dust wall races out"
+caption = "Five seconds after the burst: the fireball still glowing as it climbs, the dust wall racing out under it"
 
 [[screenshots]]
 file = "mushroom.jpg"
