@@ -28,6 +28,10 @@ caption = "At night: the ember front glows orange, with hotspots smouldering in 
 - **Hotspots and coals in the burn.** The blackened ground inside the ring isn't dead at once: clumps and tussock
   roots smoulder on as dull red hotspots with brighter hearts, and the ash between is pocked with glowing coals,
   cooling the further the fire has moved on.
+- **Uneven, as a real one burns.** Only stretches of the front glow, with dark smoking gaps between, and most
+  of the burn is ash with embers left in patches. The fire runs out faster downwind and uphill than it backs into
+  the wind, surges and stalls along its edge where the grass is thicker or thinner, and each one takes hold at its
+  own pace.
 - **No white sparks.** Grass fires threw the white-hot sparks of a burning wreck. They now lift a few small flecks
   of burning grass off the front, which glow orange, dull to red and go out a little way downwind.
 - **Flames where there's fuel.** Scrub, undergrowth and fuel-soaked grass still burn with flames standing up out

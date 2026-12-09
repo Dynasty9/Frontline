@@ -29,7 +29,7 @@
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/field-after.jpg",
-      "sha256": "143cf00024b384a7cb21cf6207d95c539279e4aab1b23dc4d814a9a6b4ad2be5"
+      "sha256": "5690f4043bca4eb023a54ce3767da9c935bde1d1bbe6713a2514fa40384647c8"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/close-before.jpg",
@@ -37,15 +37,15 @@
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/close-after.jpg",
-      "sha256": "c0f7a87a900fc59ed033e4e8d02a958bba504206ed534341e2475892b0843e4b"
+      "sha256": "3b794bd6c056dbbe5962dfafff1bab909f217888874c29339e4ce3097f50b4f5"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/catching.jpg",
-      "sha256": "06f954dbe3272c2af9fb914f954d36ec762e525d5c9244b25c832a55b892879b"
+      "sha256": "b27e843abaaa1162efd6c69fda4844a3530080a44543861ce50729f72993ae94"
     },
     {
       "file": "changelog/unreleased/grass-fires-smoulder/close-night.jpg",
-      "sha256": "c232374953817258263def7f9430212a00a18c757233bfb3f85f80b4df5b33e0"
+      "sha256": "903a7e799010d75f4218d4051e3038edba2fae8c1587aa04ca9573184a74e6c8"
     }
   ],
   "output": null

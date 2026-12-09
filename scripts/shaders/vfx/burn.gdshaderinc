@@ -9,6 +9,8 @@ uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
 // 1: no flames stand over the front (open grass, Vfx.ground_fire), so the
 // front itself is the fire: a deeper band of glowing embers along it
 uniform float bed = 0.0;
+// which way it runs fastest and how much faster: downwind and uphill (Vfx.ground_fire)
+uniform vec2 drive = vec2(0.0);
 varying vec2 lp;
 
 void vertex() {
@@ -23,7 +25,13 @@ void fragment() {
 	// (ragged: a few broad bulges and bays where the grass carried it better
 	// or worse, and a frayed edge from patchy grass, not spokes from the middle)
 	float rag = texture(noise_tex, dir * 0.4 + vec2(seed, seed * 0.7)).r - 0.5;
-	float f = front * (1.0 + rag * 0.45);
+	// Nor does it creep out at one pace: it runs ahead downwind and uphill and
+	// backs slowly into the wind, and along the front it surges where the grass
+	// stands thick and dry and stalls where it's thin, green or trodden, a
+	// different stretch as it goes on (sampled further along with the front)
+	float surge = texture(noise_tex, dir * 0.7 + vec2(front * 0.09 + seed * 1.7, seed * 0.3)).g - 0.5;
+	float pace = clamp(1.0 + dot(dir, drive) + rag * 0.45 + surge * 0.5, 0.45, 1.3);
+	float f = front * pace;
 	float fray = texture(noise_tex, wp * 0.38).r - 0.5 + (texture(noise_tex, wp * 1.1).g - 0.5) * 0.5;
 	d += fray * (0.35 + front * 0.12);
 	float n = texture(noise_tex, wp * 0.21).r;

@@ -1427,9 +1427,17 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	# the ground itself: a glowing line where the flames meet the grass and
 	# black, ember-flecked ground behind it (drawn on every setting: without
 	# it the flames stand on green grass)
-	var burn := _burn_disc(r * 1.12, h.global_position)
+	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
+	# the flames, flecks and the grass it clears lean that way with it)
+	var drive := _fire_drive(p)
+	var burn := _burn_disc(r * 1.4, h.global_position)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
+	h.set_meta(&"drive", drive)
+	# (and each at its own pace: some take hold at once and run, some smoulder
+	# a while before they get going; scrub and brush slower than dry grass)
+	h.set_meta(&"pace", randf_range(0.35, 0.75) + 0.25 * fuel)
 	h.add_child(burn)
 	h.set_meta(&"burn", burn)
 	var fl := h.get_node("Fire") as GeometryInstance3D
@@ -1472,6 +1480,21 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
 		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
 	_ground_fires.append([h, 0.0, life, r, 0, embers])
+
+
+## Which way a grass fire at p runs fastest, and how much faster than it
+## backs (BURN_SHADER's "drive"): with the wind, and up a slope, where the
+## flames lean over the grass ahead and dry it before they reach it. Looks
+## only: where it spreads to is Fires'.
+func _fire_drive(p: Vector3) -> Vector2:
+	var d := Vector2(Fires.WIND.x, Fires.WIND.z).normalized() * 0.22
+	if world:
+		var h := 2.0
+		var gx: float = world.ground_y(p + Vector3(h, 0, 0)) - world.ground_y(p - Vector3(h, 0, 0))
+		var gz: float = world.ground_y(p + Vector3(0, 0, h)) - world.ground_y(p - Vector3(0, 0, h))
+		# (a one-in-five slope about as much again as the wind)
+		d += Vector2(gx, gz) / (2.0 * h) * 1.1
+	return d.limit_length(0.4)
 
 
 ## The ground under a grass fire, out to `r` round `centre` (draped over the
@@ -2506,7 +2529,9 @@ func _view_process(dt: float) -> void:
 			continue
 		# the fire front creeps outward, leaving black ground and no grass
 		var gfl := hg.get_node("Fire") as GeometryInstance3D
-		var ring := r * (0.4 + 0.6 * sqrt(u))
+		var ring := r * (0.4 + 0.6 * pow(u, float(hg.get_meta(&"pace", 0.5))))
+		var lean: Vector2 = hg.get_meta(&"drive", Vector2.ZERO) * ring * 0.55
+		var lean3 := Vector3(lean.x, 0.0, lean.y)
 		if ember:
 			# the burnt ground behind the front glows, coming up as it's burnt over
 			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
@@ -2523,7 +2548,9 @@ func _view_process(dt: float) -> void:
 		# (the band the ragged front wanders through, BURN_SHADER)
 		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
 		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
+		gfl.position = lean3
 		var gem := hg.get_node("Embers") as GeometryInstance3D
+		gem.position = lean3
 		pm_set(gem, &"emission_ring_radius", ring * 1.1)
 		pm_set(gem, &"emission_ring_inner_radius", ring * 0.8)
 		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
@@ -2531,7 +2558,7 @@ func _view_process(dt: float) -> void:
 			gf[4] = 1
 			set_fire(hg, 0.4)
 		if world and world.atmo and world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
-			world.atmo.grass.scar(hg.global_position, ring + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
+			world.atmo.grass.scar(hg.global_position + lean3, ring * (1.0 + lean.length() / maxf(ring, 0.01) * 0.6) + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
 	_rig_check_t -= dt
 	if _rig_check_t <= 0.0:
 		_rig_check_t = 0.5
