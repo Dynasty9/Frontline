@@ -200,7 +200,8 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 ## cache_obstruction): the ground can close the line as well as what stands on
 ## it. Without it, the walking man's (cache_obstruction false): only what
 ## stands on the ground. The same answer as can_see_from either way.
-## `sight_space` is space(), fetched on the main thread before the workers start.
+## `sight_space` is space(), fetched on the main thread before the workers
+## start, and snap_smoke() called there too.
 func sees_pure(sight_space: PhysicsDirectSpaceState3D, eye: Vector3, pts: Array, exclude: Array[RID], ground: bool) -> bool:
 	var q := PhysicsRayQueryParameters3D.new()
 	q.from = eye
@@ -220,24 +221,34 @@ func sees_pure(sight_space: PhysicsDirectSpaceState3D, eye: Vector3, pts: Array,
 	return false
 
 
-## smoke_blocks, remembering nothing (see sees_pure).
+## smoke_blocks, remembering nothing (see sees_pure). It reads the clouds
+## from snap_smoke's list: a cloud's position is a node's, which only the main
+## thread may read.
 func _smoke_blocks_pure(a: Vector3, b: Vector3) -> bool:
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var lo := a.min(b)
 	var hi := a.max(b)
-	for p: Projectile in world.smoke_projectiles:
-		var r := p.smoke_r
-		if r > 0.8:
-			var c := p.position + Vector3(0, 1.4, 0)
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				return true
-	for sm: Array in world.fires.smokes:
+	for sm: Array in _smoke_snap:
 		var c: Vector3 = sm[0]
 		var r: float = sm[1]
 		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 			return true
 	return false
+
+
+## (the main thread, before sees_pure's workers start) Every cloud that can
+## close a line, as [centre, radius]: smoke rounds' screens and big fires' smoke.
+var _smoke_snap: Array = []
+
+
+func snap_smoke() -> void:
+	_smoke_snap = []
+	for p: Projectile in world.smoke_projectiles:
+		if p.smoke_r > 0.8:
+			_smoke_snap.append([p.position + Vector3(0, 1.4, 0), p.smoke_r])
+	for sm: Array in world.fires.smokes:
+		_smoke_snap.append([sm[0], sm[1]])
 
 
 func _blockers_unchanged(blockers: Array) -> bool:
