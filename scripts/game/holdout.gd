@@ -615,7 +615,7 @@ func _drop(d: MissionDirector) -> void:
 
 ## Supply to the HQ, said on the net.
 func _pay(d: MissionDirector, amount: float, why: String) -> void:
-	if hq == null or not is_instance_valid(hq) or hq.team != d.side:
+	if hq == null or not is_instance_valid(hq) or hq.gone or hq.team != d.side:
 		return
 	hq.supply += amount
 	hq.net_dirty = true
@@ -746,8 +746,9 @@ func tick(d: MissionDirector, dt: float) -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 1.0
-	# the HQ: lost, and so is the run
-	if hq == null or not is_instance_valid(hq) or hq.gone or hq.team != d.side or hq.wrecked:
+	# the HQ: taken, or shelled flat, and the run is over (knocked about, a
+	# wreck, it still stands: engineers can put it right, as at any FOB)
+	if hq == null or not is_instance_valid(hq) or hq.gone or hq.team != d.side:
 		var held_n := wave - 1 if phase == "fight" else wave
 		d.fail("FOB Bastion has fallen. You held %d wave%s." % [maxi(0, held_n), "" if held_n == 1 else "s"])
 		return

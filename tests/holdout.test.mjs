@@ -67,13 +67,15 @@ test("called on early, a wave comes down the lanes and counts down", async () =>
   assert.equal((await game.scriptErrors()).count, 0, "no script errors");
 });
 
-test("losing the HQ ends the run", async () => {
+test("a wrecked HQ still stands; shelled flat, the run is over", async () => {
   await game.load({ mission: "holdout", play: true });
   await game.step(2);
   const { structures } = await game.query("structures", { team: 0, kind: "fob" });
   const hq = structures.reduce((a, b) => (b.pos[1] > a.pos[1] ? b : a));
   await game.hurt(hq.id, 999999);
   await game.step(3);
-  const h = await hold();
-  assert.equal(h.winner, 1, "the Rebels win when Bastion falls");
+  assert.equal((await hold()).winner, -1, "a wreck can be repaired: the run goes on");
+  await game.hurt(hq.id, 999999);
+  await game.step(3);
+  assert.equal((await hold()).winner, 1, "razed, Bastion has fallen and the Rebels win");
 });

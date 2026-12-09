@@ -477,7 +477,7 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
   being FOBs, you can build round them too.
 - **Outposts** gun their lane, heal men nearby out of a fight, raise the unit cap and pay at every wave's end. One
   is lost when it's captured like any FOB, and can be taken back. The HQ is a last stand (four times slower to
-  capture); losing it ends the run. The force being wiped out doesn't: the Barracks can still train.
+  capture); losing it, to capture or to being shelled flat, ends the run (a wreck can still be repaired). The force being wiped out doesn't: the Barracks can still train.
 - **Offers:** before the first wave and after each one, three to pick from (one each of men, kit and fire support
   where it can): squads or vehicles at the HQ, research upgrades or standing improvements (more wave pay, kill
   bounty, faster healing, a second drop, a factory), or a support kind on call from then on. Any player on the side
