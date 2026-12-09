@@ -29,7 +29,7 @@ func set_point_solid(c: Vector2i, value: bool) -> void:
 		if regions[i] < 0:
 			regions[i] = region_parent.size()
 			region_parent.append(region_parent.size())
-		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var q: Vector2i = c + d
 			if is_in_boundsv(q) and not is_point_solid(q):
 				region_parent[_region_root(regions[q.y * side + q.x])] = _region_root(regions[i])

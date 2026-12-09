@@ -866,8 +866,8 @@ func _draw_tactics(ci: Control, vs: Vector2, aspect: float, lean: Vector2, font:
 					var side := hgt / GRID * zoom
 					var arm := 9.0 * u
 					var lines := PackedVector2Array()
-					for cx in [0.0, 1.0]:
-						for cy in [0.0, 1.0]:
+					for cx: float in [0.0, 1.0]:
+						for cy: float in [0.0, 1.0]:
 							var o: Vector2 = sq0 + Vector2(cx, cy) * side
 							var dx: float = 1.0 - 2.0 * cx
 							var dy: float = 1.0 - 2.0 * cy

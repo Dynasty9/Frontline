@@ -766,7 +766,7 @@ func tick(budget := 2500) -> void:
 	if jobs.size() == 1:
 		(jobs[0] as CoverJob).run()
 	else:
-		var task := WorkerThreadPool.add_group_task(func(j: int): (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
+		var task := WorkerThreadPool.add_group_task(func(j: int) -> void: (jobs[j] as CoverJob).run(), jobs.size(), -1, true, "Cover")
 		World.wait_group(task)
 	# Of what's written here the routes weigh only a cell's rubble and trench
 	# (nav_weight). A battle's map has had every cell weighed by now, as it

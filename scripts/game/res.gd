@@ -191,7 +191,7 @@ static func foliage_cards(conifer: bool) -> ArrayMesh:
 		var normal := side.cross(along).normalized()
 		var quad := [center - side * width - along * length, center + side * width - along * length, center + side * width + along * length, center - side * width + along * length]
 		var coords := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		for j in [0, 2, 1, 0, 3, 2]:
+		for j: int in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(normal)
 			st.set_uv(coords[j])
 			st.add_vertex(quad[j])
@@ -227,7 +227,7 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 	# facet by facet, where smoothed normals made a pebble of every block)
 	st.set_smooth_group(-1)
 	for i in range(0, faces.size(), 3):
-		for j in [0, 2, 1]:
+		for j: int in [0, 2, 1]:
 			st.add_vertex(corners[faces[i + j]])
 	st.generate_normals()
 	var mesh := st.commit()

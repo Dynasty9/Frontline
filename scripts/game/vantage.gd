@@ -47,7 +47,7 @@ const RADAR_HEAD := 1.55
 const RADAR_HUT := Vector3(1.5, 1.6, 1.5)
 
 
-static func is_vantage(e) -> bool:
+static func is_vantage(e: Variant) -> bool:
 	return e is Structure and (e as Structure).skind in KINDS and not (e as Structure).gone
 
 
@@ -206,13 +206,13 @@ static func sight_from(st: Structure) -> float:
 
 ## The side whose men are up there (or on their way), -1 if nobody's.
 static func held_by(st: Structure) -> int:
-	for s in st.perched:
+	for s: Variant in st.perched:
 		if _holds(st, s):
 			return (s as Soldier).team
 	return -1
 
 
-static func _holds(st: Structure, s) -> bool:
+static func _holds(st: Structure, s: Variant) -> bool:
 	return s is Soldier and is_instance_valid(s) and not (s as Soldier).gone and (s as Soldier).life == Soldier.Life.ALIVE \
 		and (s as Soldier).mounted == st
 
@@ -260,7 +260,7 @@ static func leave(st: Structure, s: Soldier) -> void:
 ## The tower's down: everyone up it comes down with the masonry or the
 ## steelwork, and lands hurt if he lands alive.
 static func fall_all(st: Structure) -> void:
-	for s in st.perched.duplicate():
+	for s: Variant in st.perched.duplicate():
 		if _holds(st, s):
 			var m := s as Soldier
 			var h := m.position.y - st.world.ground_y(m.position)

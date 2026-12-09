@@ -486,7 +486,7 @@ func report(view: int) -> Dictionary:
 			var h: Dictionary = heroes[eid]
 			if int(h.team) == t:
 				best.append(h)
-		best.sort_custom(func(a, b): return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
+		best.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
 		he.append_array(best.slice(0, 8))
 	# the record runs right up to now
 	var tl: Array = timeline.duplicate()
@@ -582,7 +582,7 @@ static func service_record(w: World) -> Dictionary:
 ## 80 samples and the last 60 events, numbers rounded.
 static func trim_report(r: Dictionary) -> Dictionary:
 	var out := {}
-	for k in ["t", "over", "winner", "full", "view", "every", "mission"]:
+	for k: String in ["t", "over", "winner", "full", "view", "every", "mission"]:
 		if r.has(k):
 			out[k] = r[k]
 	out["players"] = compact(r.get("players", []))
@@ -594,7 +594,7 @@ static func trim_report(r: Dictionary) -> Dictionary:
 		for u in r.get("units", []):
 			if int(u.team) == t:
 				us.append(u)
-		us.sort_custom(func(a, b): return int(a.kills) + int(a.veh_kills) * 3 > int(b.kills) + int(b.veh_kills) * 3)
+		us.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh_kills) * 3 > int(b.kills) + int(b.veh_kills) * 3)
 		keep.append_array(us.slice(0, 30))
 	out["units"] = compact(keep)
 	var tl: Array = r.get("tl", [])

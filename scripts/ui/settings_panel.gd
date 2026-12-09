@@ -55,7 +55,7 @@ func _ready() -> void:
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(tl)
 	var close := UiKit.button("Done", "secondary", 90, 30)
-	close.pressed.connect(func(): closed.emit())
+	close.pressed.connect(func() -> void: closed.emit())
 	title.add_child(close)
 	# quality presets
 	var pr := HBoxContainer.new()
@@ -67,7 +67,7 @@ func _ready() -> void:
 	pr.add_child(ql)
 	_presets = UiSeg.make(["Low", "Medium", "High", "Ultra", "Cinematic"], -1)
 	_presets.set_tooltip("Cinematic is Ultra with all of the cinematic lighting on top: for a fast graphics card, screenshots and replays.")
-	_presets.changed.connect(func(i: int): Settings.apply_preset(Settings.PRESET_KEYS[i]); _chose(); _sync())
+	_presets.changed.connect(func(i: int) -> void: Settings.apply_preset(Settings.PRESET_KEYS[i]); _chose(); _sync())
 	pr.add_child(_presets)
 	var custom := UiKit.mono_label("", 11, UiKit.WARN)
 	custom.name = "Custom"
@@ -77,7 +77,7 @@ func _ready() -> void:
 	detect.focus_mode = Control.FOCUS_ALL
 	detect.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 0, UiKit.TEXT, 2, 0.0))
 	detect.tooltip_text = "Pick the preset for this computer: a guess from its graphics chip and screen now, checked against the frame rate in your next battle."
-	detect.pressed.connect(func(): GraphicsTuner.detect(); _sync())
+	detect.pressed.connect(func() -> void: GraphicsTuner.detect(); _sync())
 	pr.add_child(detect)
 	var auto := UiKit.mono_label("", 11, UiKit.FAINT)
 	auto.name = "Auto"
@@ -99,7 +99,7 @@ func _ready() -> void:
 		b2.focus_mode = Control.FOCUS_NONE
 		b2.add_theme_font_override("font", UiKit.cond(600, 1))
 		b2.add_theme_font_size_override("font_size", 12)
-		for st in ["normal", "hover", "disabled", "focus"]:
+		for st: String in ["normal", "hover", "disabled", "focus"]:
 			b2.add_theme_stylebox_override(st, off)
 		b2.add_theme_stylebox_override("pressed", on)
 		b2.add_theme_stylebox_override("hover_pressed", on)
@@ -108,7 +108,7 @@ func _ready() -> void:
 		b2.add_theme_color_override("font_pressed_color", UiKit.ACCENT)
 		b2.add_theme_color_override("font_hover_pressed_color", UiKit.ACCENT)
 		var key: String = t[0]
-		b2.pressed.connect(func(): _show_tab(key))
+		b2.pressed.connect(func() -> void: _show_tab(key))
 		tabs.add_child(b2)
 		_tab_btns[key] = b2
 	var sep := ColorRect.new()
@@ -124,7 +124,7 @@ func _ready() -> void:
 	Settings.changed.connect(_sync)
 	# a new window size changes how far the interface can grow
 	get_viewport().size_changed.connect(_sync)
-	visibility_changed.connect(func(): if visible: _sync())
+	visibility_changed.connect(func() -> void: if visible: _sync())
 
 
 func _tab_rows(key: String) -> Array:
@@ -320,7 +320,7 @@ func _page(parent: Control, rows: Array) -> Control:
 		var c: Control
 		match kind:
 			"option":
-				var pick := func(i: int): _apply(key, UiKit.THEME_KEYS[i] if key == "ui_theme" else i)
+				var pick := func(i: int) -> void: _apply(key, UiKit.THEME_KEYS[i] if key == "ui_theme" else i)
 				if _short(r[3]):
 					var sg := UiSeg.make(r[3], -1)
 					sg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -337,7 +337,7 @@ func _page(parent: Control, rows: Array) -> Control:
 			"check":
 				var cb := UiSeg.make(["Off", "On"], -1)
 				cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-				cb.changed.connect(func(i: int): _apply(key, i == 1))
+				cb.changed.connect(func(i: int) -> void: _apply(key, i == 1))
 				cb.set_meta("check", true)
 				c = cb
 			"slider":
@@ -352,15 +352,15 @@ func _page(parent: Control, rows: Array) -> Control:
 				vl.custom_minimum_size = Vector2(46, 0)
 				var deg: bool = r.size() > 5 and r[5] == "deg"
 				hb.set_meta("deg", deg)
-				sl.value_changed.connect(func(v):
+				sl.value_changed.connect(func(v) -> void:
 					vl.text = ("%d°" % int(v)) if deg else "%d%%" % int(round(v * 100.0))
 					if not sl.has_meta("held"):
 						_apply(key, v))
 				if key == "ui_scale":
 					# this panel is redrawn at the new scale too: apply it when the
 					# slider is let go, or it would slide out from under the mouse
-					sl.drag_started.connect(func(): sl.set_meta("held", true))
-					sl.drag_ended.connect(func(_changed: bool): sl.remove_meta("held"); _apply(key, sl.value))
+					sl.drag_started.connect(func() -> void: sl.set_meta("held", true))
+					sl.drag_ended.connect(func(_changed: bool) -> void: sl.remove_meta("held"); _apply(key, sl.value))
 				hb.add_child(sl)
 				hb.add_child(vl)
 				hb.set_meta("slider", sl)

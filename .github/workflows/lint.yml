@@ -1,0 +1,79 @@
+name: Lint
+
+# Lint for the code the other workflows don't lint (web.yml and matchmaker.yml
+# lint the website and the matchmaker): the game's GDScript, the native
+# extension's Rust, the Python tools and CI scripts, and the tests' JavaScript.
+# None of it needs Godot, so it runs on every push and pull request.
+#
+# Run the same locally before pushing:
+#   python3 .github/scripts/lint_gdscript.py          (pip install gdtoolkit==4.5.0)
+#   ruff check .                                       (pip install ruff==0.16.9)
+#   npx oxlint@1.88.0 -c .github/lint/oxlintrc.json --deny-warnings tests tools .github/scripts
+#   cd native && cargo fmt --check && cargo clippy --all-targets -- -D warnings
+#
+# GDScript is held to a baseline (.github/lint/gdlint-baseline.json) that may
+# only fall; the others start clean and stay clean.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# a newer push to a pull request replaces its older run
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  gdscript:
+    name: GDScript (gdlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install gdtoolkit==4.5.0
+      - name: No script has more findings than its baseline
+        run: python3 .github/scripts/lint_gdscript.py
+
+  python:
+    name: Python (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.16.9
+      - run: ruff check --output-format github .
+
+  javascript:
+    name: Tests and tools JavaScript (oxlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npx --yes oxlint@1.88.0 -c .github/lint/oxlintrc.json --deny-warnings tests tools .github/scripts
+
+  rust:
+    name: Native extension (rustfmt, clippy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml pins the compiler; add its formatter and linter
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
