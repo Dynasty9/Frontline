@@ -352,3 +352,18 @@ func test_only_a_marked_sortie_takes_hits() -> void:
 	client.srv = false
 	client.mark_air_target(400.0)
 	check(client.air_hp == 0.0, "a client's copy is never a target: the host decides")
+
+
+func test_a_freed_sortie_leaves_the_list_and_a_gun_vehicle_looks_past_it() -> void:
+	var gun := _vehicle("cheetah", 0, Vector3.ZERO)
+	var gone := _sortie("jet", "buzzard", 1)
+	gone.mark_air_target(400.0, 0, 0.6)
+	var other := _sortie("jet", "buzzard", 1)
+	other.position = Vector3(0, 60, -60)
+	other.mark_air_target(400.0, 0, 0.6)
+	eq(ad.sorties.size(), 2, "both marked aircraft are listed")
+	# (freed between the contact sweeps: shot down and cleared away, or home)
+	gone.free()
+	var seen := ad.sortie_for(gun)
+	check(seen == other, "the gun vehicle finds the one still flying")
+	eq(ad.sorties.size(), 1, "and the freed one is off the list")
