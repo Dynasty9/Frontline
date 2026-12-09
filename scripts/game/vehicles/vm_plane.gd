@@ -443,13 +443,25 @@ static func surf(k: VehicleModels, p: Node3D, _key: String, secs: Array, mat: St
 
 ## Where a surface is at span x: [leading edge, chord, thickness].
 static func surf_at(secs: Array, x: float) -> Array:
+	return _sec_at(secs, x, Vector3.AXIS_X)
+
+
+## Where a vertical fin (sections stacked up y, as surf with a vertical span)
+## is at height y: [leading edge, chord, thickness].
+static func fin_at(secs: Array, y: float) -> Array:
+	return _sec_at(secs, y, Vector3.AXIS_Y)
+
+
+## The section where the leading edges reach s along `axis`, blended from the
+## two sections either side of it (past either end, the end section).
+static func _sec_at(secs: Array, s: float, axis: int) -> Array:
 	for i in secs.size() - 1:
 		var a: Array = secs[i]
 		var b: Array = secs[i + 1]
 		var la: Vector3 = a[0]
 		var lb: Vector3 = b[0]
-		if x <= lb.x or i == secs.size() - 2:
-			var t := clampf((x - la.x) / maxf(1e-4, lb.x - la.x), 0.0, 1.0)
+		if s <= lb[axis] or i == secs.size() - 2:
+			var t := clampf((s - la[axis]) / maxf(1e-4, lb[axis] - la[axis]), 0.0, 1.0)
 			return [la.lerp(lb, t), lerpf(a[1], b[1], t), lerpf(a[2], b[2], t)]
 	return secs[0]
 
@@ -777,7 +789,7 @@ static func wing_skin(secs: Array, face: float) -> Callable:
 ## (side 1) or left (-1) face.
 static func fin_skin(secs: Array, side: float) -> Callable:
 	return func(q: Vector3) -> Vector3:
-		var w := VmGunship._fin_at(secs, q.y)
+		var w := fin_at(secs, q.y)
 		var le: Vector3 = w[0]
 		var f := clampf((q.z - le.z) / float(w[1]), 0.0, 1.0)
 		return Vector3(le.x + side * _foil_t(f) * float(w[2]) * 0.5, q.y, q.z)
@@ -858,7 +870,7 @@ static func fin_paint(k: VehicleModels, p: Node3D, secs: Array, layers: Array, z
 		fins.append(left)
 	for fin: Array in fins:
 		for sd: float in [-1.0, 1.0]:
-			var w := VmGunship._fin_at(fin, y)
+			var w := fin_at(fin, y)
 			var le: Vector3 = w[0]
 			VehicleAircraft.paint(k, p, VehicleAircraft.face(Vector3(le.x, y, z), Vector3(sd, 0, 0), Vector3(0, 0, -sd), fin_skin(fin, sd)), layers)
 
