@@ -128,6 +128,42 @@ func _ready() -> void:
 	update(11)
 	check(world.adviser.objs.is_empty(), "reversal at cutoff clears invalid completion without a marker")
 
+	# what to build: a barracks first, ticked off once one stands, then the next
+	reset(0)
+	world.adviser._build_step()
+	var step: Array = world.adviser.objs.back()
+	check(String(step[0]) == "" and String(step[1]).begins_with("Build a barracks") and int(step[2]) == MissionDirector.ACTIVE, "a barracks is the first thing to build")
+	var bk := Structure.new()
+	bk.eid = 50
+	bk.skind = "barracks"
+	bk.team = 0
+	world.entities[50] = bk
+	world.structures.append(bk)
+	world.adviser.objs = []
+	world.adviser._build_step()
+	check(int((world.adviser.objs.back() as Array)[2]) == MissionDirector.DONE, "a barracks built ticks it off")
+	world.time = Adviser.STEP_DONE_SECS + 1.0
+	world.adviser.objs = []
+	world.adviser._build_step()
+	check(String((world.adviser.objs.back() as Array)[1]).begins_with("Train a rifle squad"), "then: train a squad")
+
+	# the panel's ×: gone for this battle, the setting untouched; its "don't
+	# show again" switches the setting off too
+	reset(0)
+	update(0)
+	check(not HudObjectives.shown(world).is_empty(), "the panel shows before it's closed")
+	world.adviser.dismiss()
+	world.adviser._t = 0.0
+	world.time = 1.0
+	world.adviser.tick()
+	check(HudObjectives.shown(world).is_empty() and world.adviser.objs.is_empty(), "closed, it shows nothing")
+	check(bool(Settings.v["adviser"]), "closing it leaves the setting on")
+	reset(0)
+	Settings.no_save = true  # (a test mustn't write anyone's settings)
+	world.adviser.dismiss(true)
+	check(not bool(Settings.v["adviser"]), "don't show again switches the setting off")
+	Settings.v["adviser"] = true
+
 	reset(0)
 	world.adviser._watch_fobs(world.team_info[0])
 	world.entities[1].hp = 90

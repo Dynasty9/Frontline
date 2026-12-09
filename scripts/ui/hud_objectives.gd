@@ -16,6 +16,10 @@ var need_h := 0.0  # how tall the panel is (the notifications go under it)
 var _states := {}  # objective text -> state, to spot the changes
 var _banners: Array = []  # [caption, text, colour, age]
 var _settled := {}  # objective text -> battle time it was met or lost
+var _panel := Rect2()  # (the adviser) where the panel is, for the pointer
+var _close := Rect2()  # ...its × (closed for this battle)
+var _never := Rect2()  # ...and its "don't show again", shown while the pointer is over the panel
+var _over := false  # the pointer is over the adviser's panel
 const FOLD_AFTER := 6.0  # seconds a finished objective stays in the list
 
 
@@ -24,7 +28,7 @@ const FOLD_AFTER := 6.0  # seconds a finished objective stays in the list
 static func shown(w: World) -> Dictionary:
 	if not w.mission_info.is_empty():
 		return w.mission_info
-	if w.adviser != null and Adviser.on() and (not w.adviser.objs.is_empty() or w.adviser.current() != ""):
+	if w.adviser != null and w.adviser.showing() and (not w.adviser.objs.is_empty() or w.adviser.current() != ""):
 		return {"op": "Adviser", "title": "Suggested" if not w.adviser.objs.is_empty() else "", "objs": w.adviser.objs, "adviser": true}
 	return {}
 
@@ -32,6 +36,14 @@ static func shown(w: World) -> Dictionary:
 func _process(dt: float) -> void:
 	var info: Dictionary = shown(hud.world)
 	visible = not info.is_empty()
+	# the adviser's panel takes the pointer (its × and "don't show again");
+	# a mission's never does
+	var adv := bool(info.get("adviser", false))
+	mouse_filter = Control.MOUSE_FILTER_STOP if visible and adv else Control.MOUSE_FILTER_IGNORE
+	_over = visible and adv and _panel.has_point(get_local_mouse_position())
+	if not adv:
+		_close = Rect2()
+		_never = Rect2()
 	if not visible:
 		need_h = 0.0
 		return
@@ -43,6 +55,27 @@ func _process(dt: float) -> void:
 		if float(_banners[0][3]) > 4.2:
 			_banners.pop_front()
 	queue_redraw()
+
+
+## Only the adviser's × and "don't show again" take the pointer: the rest of
+## this full-screen layer, the panel included, lets clicks through to the
+## battle (an order onto the ground under the panel still goes).
+func _has_point(p: Vector2) -> bool:
+	return mouse_filter == Control.MOUSE_FILTER_STOP and (_close.has_point(p) or (_over and _never.has_point(p)))
+
+
+func _gui_input(ev: InputEvent) -> void:
+	var mb := ev as InputEventMouseButton
+	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or hud.world.adviser == null:
+		return
+	if _close.has_point(mb.position):
+		Sfx.ui("click")
+		hud.world.adviser.dismiss()
+	elif _never.has_point(mb.position) and _over:
+		Sfx.ui("click")
+		hud.world.adviser.dismiss(true)
+		hud.add_message("system", "Adviser off. Settings > Interface turns it back on.")
+	accept_event()
 
 
 func _spot_changes(info: Dictionary) -> void:
@@ -111,7 +144,7 @@ func _draw_panel(info: Dictionary) -> void:
 	var folded := 0
 	var lost := 0
 	for o in objs:
-		if _folded(o):
+		if not adv and _folded(o):  # (the adviser shows its own done a moment, then drops it)
 			folded += 1
 			if int(o[2]) == MissionDirector.FAILED:
 				lost += 1
@@ -132,12 +165,28 @@ func _draw_panel(info: Dictionary) -> void:
 	if not word_lines.is_empty():
 		h += 4.0 + word_lines.size() * 17.0
 	need_h = h + y0 - 12.0
+	_panel = Rect2(x0 - 8.0, y0 - 4.0, W + 16.0, h + 4.0) if bool(info.get("adviser", false)) else Rect2()
 	# the operation, the mission and the clock (the adviser has no clock)
 	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT if not adv else UiKit.DIM)
 	if not adv:
 		var el := elapsed(info)
 		var clock := "%02d:%02d" % [int(el) / 60, int(el) % 60]
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(clock, 13), y0 + 12), clock, 13, UiKit.TEXT)
+	else:
+		# a faint × to close it for this battle; with the pointer over the
+		# panel, "don't show again" beside it
+		var mp := get_local_mouse_position()
+		var c := Vector2(x0 + W - 5.0, y0 + 8.0)
+		_close = Rect2(c - Vector2(11, 11), Vector2(22, 22))
+		var xc := UiKit.TEXT if _close.has_point(mp) else (UiKit.DIM if _over else UiKit.FAINT)
+		draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), xc, 1.4, true)
+		draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), xc, 1.4, true)
+		_never = Rect2()
+		if _over:
+			var nt := "DON'T SHOW AGAIN"
+			var nw := UiKit.mono_w(nt, 10)
+			_never = Rect2(Vector2(x0 + W - 22.0 - nw - 4.0, y0), Vector2(nw + 8.0, 18.0))
+			UiKit.mono_at(self, Vector2(x0 + W - 22.0 - nw, y0 + 12), nt, 10, UiKit.TEXT if _never.has_point(mp) else UiKit.FAINT)
 	UiKit.caps_at(self, Vector2(x0, y0 + 34), String(info.get("title", "")), 17, UiKit.TEXT)
 	UiKit.rule(self, Vector2(x0, y0 + 43.5), Vector2(x0 + W, y0 + 43.5))
 	var y := y0 + 58.0

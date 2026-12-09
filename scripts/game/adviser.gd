@@ -18,6 +18,16 @@ const SUPPLY_HIGH := 400  # supply sitting at the FOBs that counts as unspent...
 const SUPPLY_SECS := 90.0  # ...for this long
 const IDLE_SECS := 120.0  # a squad of yours with no orders and nothing to shoot, this long
 const SAY_SECS := 14.0  # how long a word stays up
+## What a new commander has to do to build up, one at a time under the towns:
+## [id, the line, what's done it]. "build:<kind>": a <kind> of ours standing
+## built; "train": a squad more of his own than he started with.
+const STEPS := [
+	["barracks", "Build a barracks: select your engineers, then Base on the command card", "build:barracks"],
+	["train", "Train a rifle squad: select the barracks and pick one", "train"],
+	["factory", "Build a factory for vehicles: engineers, Base, Factory", "build:factory"],
+	["research", "Build a research post to unlock upgrades", "build:research"],
+]
+const STEP_DONE_SECS := 6.0  # a step met shows done this long before the next
 ## kind -> [seconds before it may be said again, times a battle at most]
 const PACE := {"fob": [60.0, 4], "idle": [180.0, 3], "supply": [240.0, 3]}
 
@@ -26,6 +36,7 @@ var team := 0
 ## the suggestions, as the HUD draws a mission's objectives:
 ## [letter, text, state, kind, pos, radius, progress, optional]
 var objs: Array = []
+var dismissed := false  # closed for this battle (the panel's ×)
 var word := ""  # what it's saying now ("" nothing); {action} for keys, see Keys.fill
 var word_kind := ""
 var word_t := -1e9  # world time it was said
@@ -35,6 +46,10 @@ var _t := 0.0
 var _towns: Array = []
 var _picked := {}  # town eid -> letter, while suggested
 var _taken := {}  # town eid -> world time it fell to us (shown done a moment)
+var _step := 0  # the build step in hand (STEPS)
+var _step_done_t := -1.0  # world time it was met (shown done a moment), or -1
+var _squads0 := -1
+var _step_seen := -1  # the step last shown (one met before it was ever shown is skipped, not ticked)  # how many squads of his own he started with
 var _rich_since := -1.0
 var _idle := {}  # sid -> [order number, since]
 var _fob_hp := {}  # eid -> hp last time
@@ -59,8 +74,24 @@ static func on() -> bool:
 	return bool(Settings.get_v("adviser"))
 
 
+## Whether it has anything to show: switched on, and not closed this battle.
+func showing() -> bool:
+	return on() and not dismissed
+
+
+## The panel's ×: quiet for the rest of this battle. `forever` (its "don't
+## show again") also switches it off in the settings, for every battle after.
+func dismiss(forever := false) -> void:
+	dismissed = true
+	objs = []
+	word = ""
+	world.stat("adviser_dismissed")
+	if forever:
+		Settings.set_v("adviser", false)
+
+
 func tick() -> void:
-	if not on():
+	if not showing():
 		objs = []
 		word = ""
 		return
@@ -71,6 +102,7 @@ func tick() -> void:
 		return
 	var ti: Dictionary = world.team_info[team]
 	_suggest(ti)
+	_build_step()
 	_watch_fobs(ti)
 	_watch_idle(ti)
 	_watch_supply(ti)
@@ -153,6 +185,47 @@ func _suggest(ti: Dictionary) -> void:
 	objs = out
 
 
+# --- what to build ----------------------------------------------------------------------
+
+func _own_squads() -> int:
+	var n := 0
+	for sq: Variant in world.squads.values():
+		if is_instance_valid(sq) and sq.team == team and sq.owner == world.local_peer:
+			n += 1
+	return n
+
+
+func _met(what: String) -> bool:
+	if what == "train":
+		return _own_squads() > _squads0
+	var kind := what.trim_prefix("build:")
+	for st: Variant in world.structures:
+		if is_instance_valid(st) and st.skind == kind and st.team == team and st.built and not st.wrecked:
+			return true
+	return false
+
+
+## The build step in hand, under the towns: an unlettered line, ticked off
+## once it's done and followed a moment later by the next.
+func _build_step() -> void:
+	if _squads0 < 0:
+		_squads0 = _own_squads()
+	if _step_done_t >= 0.0 and world.time - _step_done_t > STEP_DONE_SECS:
+		_step_done_t = -1.0
+		_step += 1
+	# (steps already done, a barracks he had from the start, are skipped)
+	while _step_done_t < 0.0 and _step < STEPS.size() and _met(String(STEPS[_step][2])) and _step_seen != _step:
+		_step += 1
+	if _step >= STEPS.size():
+		return
+	var st: Array = STEPS[_step]
+	if _step_done_t < 0.0 and _met(String(st[2])):
+		_step_done_t = world.time
+		world.stat("adviser_step_" + String(st[0]))
+	_step_seen = _step
+	objs.append(["", String(st[1]), MissionDirector.DONE if _step_done_t >= 0.0 else MissionDirector.ACTIVE, "do", null, 0.0, "", true])
+
+
 # --- a quiet word -------------------------------------------------------------------------
 
 func _say(kind: String, text: String) -> void:
@@ -172,7 +245,7 @@ func _say(kind: String, text: String) -> void:
 
 ## What it's saying, while it's still up ("" when nothing is).
 func current() -> String:
-	if not on() or word == "" or world.time - word_t > SAY_SECS:
+	if not showing() or word == "" or world.time - word_t > SAY_SECS:
 		return ""
 	return word
 
@@ -239,4 +312,4 @@ func _watch_supply(ti: Dictionary) -> void:
 
 ## For the test port: what it's suggesting and saying.
 func state() -> Dictionary:
-	return {"on": on(), "objs": objs.duplicate(true), "word": current(), "kind": word_kind if current() != "" else "", "said": said.duplicate()}
+	return {"on": on(), "dismissed": dismissed, "objs": objs.duplicate(true), "word": current(), "kind": word_kind if current() != "" else "", "said": said.duplicate()}

@@ -502,8 +502,14 @@ then, a quiet word: supply over 400 unspent for 90 s, squads of yours with no or
 two minutes, a FOB taking damage (with the key that jumps there).
 - It keeps out of the way: each word waits before it's said again (1 to 4 minutes) and is said at most three
   or four times a battle, it never says two at once, and the suggestions stop once you hold four towns.
+- Under the towns, one build step at a time (`Adviser.STEPS`): a barracks, a squad trained from it, a factory, a
+  research post. Each is met by the world (a built one of ours standing, one squad more of his own than he
+  started with), shown ticked a moment, then the next; one met before it was ever shown is skipped.
 - It runs in the player's own view from what that player is sent, and changes nothing in the battle.
-  **Settings > Interface > Adviser** turns it off.
+- It's for new players: on by default, but off for anyone whose settings were saved before it existed. The
+  panel's × closes it for the battle (`Adviser.dismiss`); with the pointer over the panel, **Don't show
+  again** beside it switches the setting off. Only those two take the pointer: clicks anywhere else on the
+  panel go through to the battle. **Settings > Interface > Adviser** turns it back on.
 
 ## The systems
 

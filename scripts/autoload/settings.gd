@@ -442,6 +442,10 @@ func _load(path := PATH) -> void:
 	# been playing: he isn't stopped at the menu to be offered one
 	if not cf.has_section_key("main", "tutorial"):
 		v.tutorial = TUTORIAL_SEEN
+	# nor told what to do in Play vs AI: the adviser is for new players, and
+	# anyone with settings saved before it came is no longer one
+	if not cf.has_section_key("main", "adviser"):
+		v.adviser = false
 	# Existing low-end setups keep their budget when a new scenery option arrives.
 	if not cf.has_section_key("main", "mountain_clouds"):
 		v.mountain_clouds = mini(int(v.mountain_clouds), int(PRESETS[preset].mountain_clouds) if PRESETS.has(preset) else 1)

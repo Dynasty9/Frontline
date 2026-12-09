@@ -28,8 +28,13 @@ test("a commander who does nothing is pointed at a town, then nudged about idle 
   let a = await adviser();
   assert.ok(a, "Play vs AI has an adviser");
   assert.equal(a.on, true);
-  assert.ok(a.objs.length >= 1 && a.objs.length <= 2, `one or two suggestions (${a.objs.length})`);
-  const [first] = a.objs;
+  const towns = a.objs.filter((o) => o[0] !== "");
+  assert.ok(towns.length >= 1 && towns.length <= 2, `one or two towns suggested (${towns.length})`);
+  const steps = a.objs.filter((o) => o[0] === "");
+  assert.equal(steps.length, 1, "and one thing to build up, under them");
+  assert.match(steps[0][1], /^Build a barracks/, "a new commander is told to build a barracks first");
+  assert.equal(steps[0][4], null, "a build step has no place on the map");
+  const [first] = towns;
   assert.equal(first[0], "A", "lettered like a mission's");
   assert.match(first[1], /^Take the (village|town) of \S/, "it names the place");
   assert.equal(first[2], ACTIVE);
