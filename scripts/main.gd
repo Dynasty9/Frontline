@@ -1820,6 +1820,13 @@ func _process(_dt: float) -> void:
 		if beside != null:
 			world.set_meta("drop_boarded", true)
 			world.pilot.request(beside)
+	# --drop-climb=S: at that time he climbs the tower at his feet (or comes
+	# down the one he's up), as the key does
+	if args.has("drop-climb") and world.has_meta("drop_set") and not world.has_meta("drop_climbed") and world.time > float(args["drop-climb"]) and world.pilot.cview.s != null:
+		var tower = world.pilot.cview.climbable()
+		if tower != null:
+			world.set_meta("drop_climbed", true)
+			world.send_cmd({"t": "climb", "target": 0 if world.pilot.cview.up_on(tower) else tower.eid})
 	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
 		world.set_meta("drop_left", true)
 		world.pilot.release()

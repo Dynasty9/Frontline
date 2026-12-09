@@ -42,7 +42,7 @@ changes any of them:
 | Co-commanders | **Alt+click** pings what's under the cursor (an enemy: "enemy spotted"; one of ours: "watch this"; the ground: "look here"). **Hold Alt + left button** for the ping wheel (attack, on my way, need support, danger, defend, look; let go in the middle to call it off). **Alt+right-drag** draws a line for your side. In the Command Net, click a name to look where they're looking, the screen button (or a double-click) to watch their view live |
 | Select | Left-click a soldier to select his squad, drag a box, double-click for all of that type on screen. **Alt+click** a soldier (or click his name in the squad panel) to command just him |
 | Groups | Ctrl+1..9 set, 1..9 recall (double-tap to jump there) |
-| Orders | Right-click: move (Shift = fast run; **drag** to set which way they face: vehicles too, backing in or driving round to keep their front armour that way), attack enemy, build/repair your structure, enter tunnel / MG nest / watchtower. The **cover pips** under the cursor show where each man will end up: green hard cover, lime medium, yellow soft (hides, doesn't stop bullets), grey dot none, red caught in the open; a tick on a pip points the way he'll fire over the barrier, and the label says how (prone, kneeling, standing, round the edges) |
+| Orders | Right-click: move (Shift = fast run; **drag** to set which way they face: vehicles too, backing in or driving round to keep their front armour that way), attack enemy, build/repair your structure, enter tunnel / MG nest / watchtower, send men up a tower (church, clock tower, water tower, radar mast, roof ladder). The **cover pips** under the cursor show where each man will end up: green hard cover, lime medium, yellow soft (hides, doesn't stop bullets), grey dot none, red caught in the open; a tick on a pip points the way he'll fire over the barrier, and the label says how (prone, kneeling, standing, round the edges) |
 | High-level | **X attack-move** (or Ctrl+right-click): the squad bounds forward by fire teams, cover to cover, fights whatever it meets, then digs in at the objective. **B defend**: click the area (drag to face) and the squad spreads into the best cover there and holds. **R retreat** to the nearest FOB (routes around known enemy fire, suppression halved). **H hold** |
 | Delegate | **I** opens the intents on the command card: pick **Hold sector**, **Take objective**, **Screen**, **Reserve** or **Ambush**, then click the place (drag toward the enemy to set the front) and the XO carries it out. **Shift+I** takes the selection back; so does any order of your own to one of them. Each intent can have a key of its own (Settings > Controls, unbound to begin with) |
 | Mixed groups | Give squads on foot and ground vehicles one Move order to drive at the selected foot pace. A fresh vehicle-only move restores normal driving speed. |
@@ -722,6 +722,20 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   or the battery behind the lines) put a star shell up, aimed a little upwind so it drifts over the spot.
 - **Watchtowers** see over the hedges and roofs: 85 m, and 115 m with a lookout up it (any idle soldier beside it
   climbs up). Placing one shows both rings; selecting one shows what it sees now.
+- **High places to fight from** (`scripts/game/vantage.gd`): the roof of the parish church's tower behind its
+  battlements, the gallery of the clock tower that stands on many town squares, the catwalk round the water
+  tower's tank, the deck of the radar mast on the highest open ground out of town, and the flat roof of about half
+  the flat-roofed houses, by a caged steel ladder up the back wall. Each holds four men, one at the middle of each
+  side facing out, and belongs to whichever side gets there first: the other side can't climb it while they hold
+  it. A man goes up the stairs inside the stone or up the ladder in plain view (about 1.4 m a second), and comes
+  down the same way when he's given somewhere else to be. Up there his eyes are where he stands, so he sees and
+  shoots over the hedges, walls and roofs that hide the ground, and sees further: 56 m plus 3.6 m for every
+  metre of height, to 130 m (the clock tower's gallery, 16 m up, about 115 m). The parapet covers him to the
+  waist. If the tower is brought down he comes down with it, hurt. Right-click a tower with a squad to send men
+  up it (the gunner first, then the riflemen); an AI squad holding ground with a free tower within 40 m puts its
+  best shot up it of its own accord. The railings on the radar deck and the water tower's catwalk are an old
+  radio mast's: angle-iron posts and rails, each panel laced with flat bar in a zigzag
+  (`scripts/game/building_railing.gd`).
 - **Drones.** The Coalition's AR-2 Darter and the Rebels' AR-2 Tayran are cheap quadcopters from the Helipad (from
   the start) that circle where they're sent and show 70 m round them; the armed MQ-12 Falcon and KH-3A Fenghuang see 75 m.
   Selecting a drone or recon vehicle shows its sight ring.
@@ -3267,6 +3281,9 @@ Each player has one soldier who is himself: his commander (`scripts/game/command
 `scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
 paratroopers', `paradrop.gd`).
 
+- **Towers.** At the foot of a tower's stairs or ladder the use key takes him up it (the prompt says so); up
+  there his keys don't walk him, but he looks, aims, crouches and fires as on the ground, and the use key brings
+  him down again.
 - **The drop.** From the map, Shift+M drops him by parachute over the ground under the cursor: anywhere on land,
   the enemy's ground included, but not off the map or into deep water. He comes down as the paratroopers do
   (`Paradrop.fall`, the same canopy over him): out at their 75 m, a second of free fall, then down at about 5 m/s

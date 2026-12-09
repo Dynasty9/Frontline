@@ -80,6 +80,8 @@ var rally := Vector3.INF
 var prod_status := ""
 # special buildings
 var gunner: Soldier = null
+var perched: Array = []  # (server) a tower's places up top, the man in each (Vantage)
+var _spin: Node3D  # (view) the radar's antenna, turning on its pedestal
 var manned := false  # a watchtower with a lookout up it (sees further: Vision)
 var inside: Array = []
 var inside_n := 0
@@ -166,6 +168,15 @@ func display_name() -> String:
 		return sname
 	if Defs.BUILDINGS.has(skind):
 		return Defs.BUILDINGS[skind].name
+	match skind:
+		"church":
+			return "Church tower"
+		"clocktower":
+			return "Clock tower"
+		"radar":
+			return "Radar mast"
+		"roof_ladder":
+			return "Roof ladder"
 	return skind.capitalize()
 
 
@@ -433,6 +444,12 @@ func _default_hp() -> float:
 			return 2000.0
 		"church":
 			return 12000.0
+		"clocktower":
+			return 9000.0
+		"water_tower":
+			return 2500.0
+		"radar":
+			return 2200.0
 		"roof":
 			return 450.0
 		"depot":
@@ -507,6 +524,52 @@ func _define_parts() -> void:
 				parts.append(_part(Vector3(sx * (dw * 0.5 + pw * 0.5), st * 0.5, -hw + wt * 0.5), Vector3(pw, st, wt), Nav.SOLID, Nav.SOLID, true, true, tc))
 			parts.append(_part(Vector3(0, (st + CHURCH_DOOR_H) * 0.5, -hw + wt * 0.5), Vector3(dw, st - CHURCH_DOOR_H, wt), Nav.FREE, Nav.FREE, false, true, tc))
 			parts.append(_part(Vector3(0, st + (size.y - st) * 0.5, 0), Vector3(L, size.y - st, size.z), Nav.FREE, Nav.FREE, false, true, tc))
+			# the battlements round the leads: what a man up there (Vantage)
+			# fights from behind, waist high to the merlons' tops
+			for f in 4:
+				var a := f * PI * 0.5
+				var out := Vector3(sin(a), 0, cos(a))
+				parts.append(_part(out * (hw - 0.05) + Vector3(0, size.y + 0.3 + 0.42, 0), Vector3(L + 0.3, 0.85, 0.3), Nav.FREE, Nav.FREE, false, true, tc, a))
+		"clocktower":
+			# the shaft, solid to the gallery floor; the gallery's parapet; the
+			# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
+			var W := Vantage.CLOCK_W
+			var G := Vantage.CLOCK_GALLERY
+			var P := Vantage.CLOCK_PARAPET
+			var E := Vantage.CLOCK_EAVES
+			parts = [_part(Vector3(0, G * 0.5, 0), Vector3(W + 0.3, G, W + 0.3), Nav.SOLID, Nav.SOLID, true, true, C_STONE)]
+			for f in 4:
+				var a := f * PI * 0.5
+				var out := Vector3(sin(a), 0, cos(a))
+				parts.append(_part(out * (W * 0.5 - 0.11) + Vector3(0, G + P * 0.5, 0), Vector3(W - 0.5, P, 0.22), Nav.FREE, Nav.FREE, false, true, C_STONE, a))
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					parts.append(_part(Vector3(cx * (W * 0.5 - 0.2), G + (E - G) * 0.5, cz * (W * 0.5 - 0.2)), Vector3(0.48, E - G, 0.48), Nav.FREE, Nav.FREE, false, true, C_STONE))
+			parts.append(_part(Vector3(0, E + 1.0, 0), Vector3(W + 0.5, 2.0, W + 0.5), Nav.FREE, Nav.FREE, false, true, C_STONE))
+		"water_tower":
+			# the tank (the legs are thin: the piers are what's in the way on the ground)
+			var tb := Vantage.WATER_CATWALK - 0.2
+			parts = [_part(Vector3(0, tb + 1.7, 0), Vector3(4.2, 3.6, 4.2), Nav.FREE, Nav.FREE, false, true, C_STEEL)]
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					parts.append(_part(Vector3(sx * BuildingLandmarks.WATER_FOOT, 0.35, sz * BuildingLandmarks.WATER_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
+		"roof_ladder":
+			# a flat roof's parapet, to fight from behind (the roof itself is
+			# looks only; Vantage); the ladder's too thin to stop anything
+			var ph := 0.65
+			var y := size.y + 0.2 + ph * 0.5
+			for e: float in [-1.0, 1.0]:
+				parts.append(_part(Vector3(0, y, e * (size.z * 0.5 - 0.04)), Vector3(size.x, ph, 0.18), Nav.FREE, Nav.FREE, false, true, C_STONE))
+				parts.append(_part(Vector3(e * (size.x * 0.5 - 0.04), y, 0), Vector3(0.18, ph, size.z), Nav.FREE, Nav.FREE, false, true, C_STONE))
+		"radar":
+			# the deck and the shelter on it, the piers its legs stand on
+			var D := Vantage.RADAR_DECK
+			var hut := Vantage.RADAR_HUT
+			parts = [_part(Vector3(0, D - 0.08, 0), Vector3(Vantage.RADAR_HALF * 2.0, 0.16, Vantage.RADAR_HALF * 2.0), Nav.FREE, Nav.FREE, false, true, C_STEEL),
+				_part(Vector3(0, D + hut.y * 0.5, 0), hut, Nav.FREE, Nav.FREE, false, true, C_STEEL)]
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					parts.append(_part(Vector3(sx * Vantage.RADAR_FOOT, 0.35, sz * Vantage.RADAR_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
 		"house_wall":
 			var c: Color = HOUSE_COLORS[int(size.y) % HOUSE_COLORS.size()]
 			var th := 0.4
@@ -3707,6 +3770,8 @@ func _destroyed(quiet := false) -> void:
 		"mg_nest", "watchtower":
 			if gunner and not gunner.gone:
 				gunner.release_mount()
+		"church", "clocktower", "water_tower", "radar":
+			Vantage.fall_all(self)
 		"ammo_cache":
 			_cook_off()
 		"bridge":
@@ -4652,6 +4717,8 @@ func _view_process(_dt: float) -> void:
 	if skind == "roof":
 		_roof_view(_dt)
 		return
+	if _spin != null:
+		_spin.rotation.y = wrapf(_spin.rotation.y + _dt * RADAR_TURN, -PI, PI)
 	var v := true
 	var lt := world.view_team
 	if team >= 0 and lt >= 0 and team != lt:
@@ -4665,6 +4732,10 @@ func _view_process(_dt: float) -> void:
 		_update_visual()
 	elif skind in SMOKE_KINDS:
 		_damage_view()
+
+
+## How fast the radar's antenna sweeps round, rad/s (a turn every 6 s).
+const RADAR_TURN := TAU / 6.0
 
 
 var _scaffold: Node3D
@@ -7143,7 +7214,7 @@ func _build_model() -> void:
 	var bags: Array = []
 	var works_keep: Array = []
 	for p in parts:
-		if skind in ["watchtower", "tree", "trench", "car", "wreck", "low_wall", "roof", "bridge", "dock", "town", "church", "crates"] or skind in WorksModels.OWN_KINDS:
+		if skind in ["watchtower", "tree", "trench", "car", "wreck", "low_wall", "roof", "bridge", "dock", "town", "church", "crates", "clocktower", "water_tower", "radar", "roof_ladder"] or skind in WorksModels.OWN_KINDS:
 			break
 		if skind == "bunker" and team != 1:
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
@@ -7239,6 +7310,25 @@ func _build_model() -> void:
 			_house_wall_detail(rng)
 		"church":
 			_church_model(rng)
+		"clocktower":
+			# (variant: its masonry, brick or stone, and the tint of it)
+			var brick := variant % 2 == 0
+			var wall: Color = Color(0.56, 0.33, 0.25) if brick else BuildingMaterials.house_color(variant, CHURCH_DRESS)
+			BuildingLandmarks.clock_tower(_kit(rng), Res.vary(wall, 0.04, rng), brick, rng)
+		"water_tower":
+			BuildingLandmarks.water_tower(_kit(rng), rng)
+		"roof_ladder":
+			# up the back wall (+z) from the ground to over the parapet
+			var lk := _kit(rng).at_point(Vector3(Vantage.roof_ladder_x(self), 0, size.z * 0.5 + 0.2))
+			BuildingRailing.wall_ladder(lk, size.y + 0.2, 0.75, rng)
+		"radar":
+			# (the antenna turns on its pedestal: a piece of its own, see _view_process)
+			_spin = Node3D.new()
+			_spin.name = "Spin"
+			_spin.position = Vector3(0, Vantage.RADAR_DECK + Vantage.RADAR_HUT.y + 0.58, 0)
+			_spin.rotation.y = rng.randf() * TAU
+			model.add_child(_spin)
+			BuildingLandmarks.radar_mast(_kit(rng), BuildingKit.nodes(_spin, rng), rng)
 		"rubble":
 			# a heap of broken masonry over the boxes it covers with: where a
 			# house's wall came down (its colour index one up in size.y, see
@@ -7684,6 +7774,9 @@ func _build_model() -> void:
 	var lods: Array = []  # [node, what stays out of its distant mesh]
 	for lf in _door_leaves:
 		keep.append(lf[0])
+	if _spin != null:
+		keep.append(_spin)
+		Mats.merge_static(_spin)
 	if not _mg.is_empty():
 		# the gun turns and kicks: each moving piece is its own single mesh
 		keep.append(_mg.root)

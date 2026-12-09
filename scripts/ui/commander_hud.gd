@@ -365,10 +365,16 @@ func _vignette(ci: CanvasItem, size: Vector2, col: Color, depth: float) -> void:
 ## The vehicle beside him he can climb into, and the key that does it.
 func _draw_board(ci: CanvasItem, size: Vector2) -> void:
 	var seat := cv.boardable()
-	if seat == null:
-		return
+	var text := ""
+	if seat != null:
+		text = "get in " + seat.display_name()
+	else:
+		# (or the tower at his feet, or the one he's up: Vantage)
+		var tower := cv.climbable()
+		if tower == null:
+			return
+		text = ("climb down " if cv.up_on(tower) else "climb ") + tower.display_name()
 	var key := Keys.label("foot_use")
-	var text := "get in " + seat.display_name()
 	var w := UiKit.mono_w(key, 10) + 8.0 + 6.0 + UiKit.caps_w(text, fs(12))
 	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * 0.5 + 96.0 * k)
 	var x := at.x + UiKit.key(ci, at - Vector2(0.0, 11.0), key, true) + 6.0
