@@ -118,7 +118,7 @@ static func _m240(b: Node3D, y: float) -> void:
 	_box(b, Vector3(0.01, 0.05, 0.016), Vector3(0, y + 0.035, -0.66))  # front sight
 	_box(b, Vector3(0.02, 0.07, 0.025), Vector3(0.035, y + 0.045, -0.24))  # carrying handle
 	_box(b, Vector3(0.02, 0.02, 0.13), Vector3(0.035, y + 0.09, -0.24))
-	for sx in [-0.018, 0.018]:  # bipod, folded
+	for sx: float in [-0.018, 0.018]:  # bipod, folded
 		_box(b, Vector3(0.011, 0.011, 0.33), Vector3(sx, y - 0.058, -0.42))
 	_box(b, Vector3(0.1, 0.12, 0.15), Vector3(-0.1, y - 0.055, 0.02), "canvas_l")  # 100-round pouch
 	_belt(b, Vector3(-0.08, y + 0.01, 0.02), Vector3(-0.03, y + 0.05, 0.02))
@@ -149,14 +149,14 @@ static func _m2(b: Node3D, y: float) -> void:
 	_box(b, Vector3(0.18, 0.03, 0.44), Vector3(0, y + 0.095, 0.1))  # top cover
 	_box(b, Vector3(0.04, 0.06, 0.015), Vector3(0, y + 0.135, 0.3))  # leaf sight
 	_box(b, Vector3(0.16, 0.17, 0.03), Vector3(0, y - 0.02, 0.43))  # backplate
-	for sx in [-0.085, 0.085]:  # spade grips
+	for sx: float in [-0.085, 0.085]:  # spade grips
 		_p(b, Res.cyl(0.022, 0.022, 0.14, 8), "gunmetal", Vector3(sx, y + 0.08, 0.5))
 		_box(b, Vector3(0.025, 0.025, 0.08), Vector3(sx, y + 0.0, 0.47))
 		_box(b, Vector3(0.025, 0.025, 0.08), Vector3(sx, y + 0.15, 0.47))
 	_box(b, Vector3(0.07, 0.035, 0.025), Vector3(0, y + 0.05, 0.47))  # butterfly trigger
 	_box(b, Vector3(0.03, 0.045, 0.1), Vector3(0.1, y + 0.01, 0.05))  # charging handle
 	_tube(b, y, -0.18, -0.43, 0.048)  # barrel support
-	for z in [-0.22, -0.3, -0.38]:
+	for z: float in [-0.22, -0.3, -0.38]:
 		_tube(b, y, z, z - 0.03, 0.052)
 	_tube(b, y, -0.43, -1.32, 0.029)  # heavy barrel
 	_box(b, Vector3(0.025, 0.07, 0.11), Vector3(0, y + 0.06, -0.62))  # carrying handle
@@ -173,7 +173,7 @@ static func _dshk(b: Node3D, elev: Node3D, y: float) -> void:
 	_box(b, Vector3(0.13, 0.15, 0.56), Vector3(0, y, 0.12))  # receiver
 	_box(b, Vector3(0.14, 0.04, 0.24), Vector3(0, y + 0.09, 0.02))  # feed cover
 	_box(b, Vector3(0.14, 0.15, 0.03), Vector3(0, y + 0.01, 0.42))  # backplate
-	for sx in [-0.085, 0.085]:  # spade grips, wood
+	for sx: float in [-0.085, 0.085]:  # spade grips, wood
 		_p(b, Res.cyl(0.024, 0.024, 0.14, 8), "wood_l", Vector3(sx, y + 0.08, 0.5))
 		_box(b, Vector3(0.025, 0.025, 0.08), Vector3(sx, y + 0.0, 0.47))
 		_box(b, Vector3(0.025, 0.025, 0.08), Vector3(sx, y + 0.15, 0.47))
@@ -184,7 +184,7 @@ static func _dshk(b: Node3D, elev: Node3D, y: float) -> void:
 	_tube(b, y - 0.06, -0.16, -0.78, 0.016)  # gas cylinder
 	_box(b, Vector3(0.025, 0.07, 0.1), Vector3(0, y + 0.06, -0.6))  # carrying handle
 	_tube(b, y, -1.2, -1.32, 0.042)  # muzzle brake
-	for z in [-1.24, -1.28]:
+	for z: float in [-1.24, -1.28]:
 		_box(b, Vector3(0.09, 0.012, 0.012), Vector3(0, y, z))
 	_box(b, Vector3(0.09, 0.16, 0.22), Vector3(-0.14, y - 0.08, 0.06), "paint", Vector3.ZERO, Color(0.26, 0.29, 0.2))  # 50-round box
 	_belt(b, Vector3(-0.12, y + 0.0, 0.06), Vector3(-0.05, y + 0.05, 0.06))
@@ -201,7 +201,7 @@ static func _dshk(b: Node3D, elev: Node3D, y: float) -> void:
 static func _m192(r: Node3D, h: float) -> void:
 	_p(r, Res.cyl(0.03, 0.03, 0.08, 8), "gunmetal", Vector3(0, -0.04, 0))
 	_rod(r, Vector3(0, -0.05, -0.02), Vector3(0, -h, -0.6), 0.013)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_rod(r, Vector3(sx * 0.02, -0.05, 0.02), Vector3(sx * 0.42, -h, 0.42), 0.013)
 		_box(r, Vector3(0.06, 0.012, 0.08), Vector3(sx * 0.42, -h + 0.006, 0.42))
 	_box(r, Vector3(0.05, 0.012, 0.08), Vector3(0, -h + 0.006, -0.6))
@@ -215,7 +215,7 @@ static func _m192(r: Node3D, h: float) -> void:
 static func _m3_tripod(r: Node3D, h: float) -> void:
 	_p(r, Res.cyl(0.045, 0.05, 0.1, 8), "gunmetal", Vector3(0, -0.05, 0))
 	_rod(r, Vector3(0, -0.07, -0.03), Vector3(0, -h, -0.95), 0.02)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_rod(r, Vector3(sx * 0.03, -0.07, 0.03), Vector3(sx * 0.55, -h, 0.48), 0.02)
 		_box(r, Vector3(0.09, 0.015, 0.12), Vector3(sx * 0.55, -h + 0.008, 0.48))
 	_box(r, Vector3(0.07, 0.015, 0.12), Vector3(0, -h + 0.008, -0.95))
@@ -228,7 +228,7 @@ static func _m3_tripod(r: Node3D, h: float) -> void:
 static func _pk_tripod(r: Node3D, h: float) -> void:
 	_p(r, Res.cyl(0.025, 0.03, 0.07, 8), "gunmetal", Vector3(0, -0.035, 0))
 	_rod(r, Vector3(0, -0.05, -0.02), Vector3(0, -h, -0.55), 0.011)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_rod(r, Vector3(sx * 0.02, -0.05, 0.02), Vector3(sx * 0.38, -h, 0.4), 0.011)
 	_rod(r, Vector3(-0.17, -h * 0.5, 0.2), Vector3(0.17, -h * 0.5, 0.2), 0.008)
 
@@ -236,7 +236,7 @@ static func _pk_tripod(r: Node3D, h: float) -> void:
 static func _low_tripod(r: Node3D, h: float, reach: float) -> void:
 	_p(r, Res.cyl(0.04, 0.045, 0.1, 8), "gunmetal", Vector3(0, -0.05, 0))
 	_rod(r, Vector3(0, -0.07, -0.03), Vector3(0, -h, -reach), 0.018)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_rod(r, Vector3(sx * 0.03, -0.07, 0.03), Vector3(sx * 0.52, -h, 0.5), 0.018)
 	_rod(r, Vector3(-0.26, -h * 0.5, 0.26), Vector3(0.26, -h * 0.5, 0.26), 0.012)
 

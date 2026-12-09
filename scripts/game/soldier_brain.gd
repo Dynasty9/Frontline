@@ -515,7 +515,7 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 		0:
 			# to the door, low and fast the last few metres
 			var moving := s._move_tick(dt, s._speed())
-			s._weapon_tick(dt, moving, "normal")
+			s._weapon_tick(dt, moving, Soldier.FireMode.NORMAL)
 			if Defs.flat(s.task_pos - s.position).length() < 5.0:
 				s.posture = Soldier.Post.CROUCH
 			s._choose_act(moving)

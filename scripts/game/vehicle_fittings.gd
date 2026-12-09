@@ -84,7 +84,7 @@ static func _headlamp_reflector() -> ArrayMesh:
 ## frame and slats stand a centimetre or two in front. Set into an opening, the
 ## centre goes on the opening's plane; on a solid face with no opening, stand
 ## the centre about 3 cm proud of the face so the core isn't buried in it.
-static func grille(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, material: String, col = null, count := 8, vertical := false, look := -1) -> void:
+static func grille(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, rotation: Vector3, material: String, col: Variant = null, count := 8, vertical := false, look := -1) -> void:
 	var basis := Basis.from_euler(rotation)
 	var surface := VehicleSurface.plane(center, basis.x, basis.y)
 	var x := size.x * 0.5
@@ -98,7 +98,7 @@ static func grille(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 ## channels are clipped to the inset; tapered vents need no bespoke slat loops.
 ## Placed as grille is: the surface is the vent's face, its core 2.5 cm below
 ## it, so on a solid face with no opening lift the surface about 3 cm proud.
-static func vent(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, material: String, col = null, count := 8, vertical := false, look := -1) -> void:
+static func vent(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, material: String, col: Variant = null, count := 8, vertical := false, look := -1) -> void:
 	var bounds := Rect2(outline[0], Vector2.ZERO)
 	for q in outline:
 		bounds = bounds.expand(q)
@@ -189,7 +189,7 @@ static func vent(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outl
 ## pitch, 6.5 cm apart: from the battle camera the panel reads as a finely
 ## darkened plate, close up as a field of holes. (Two rows of big holes read
 ## as polka dots.) All the holes are one mesh.
-static func _perforated(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, inset: PackedVector2Array, bounds: Rect2, material: String, col, core: Color) -> void:
+static func _perforated(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, inset: PackedVector2Array, bounds: Rect2, material: String, col: Variant, core: Color) -> void:
 	k._add(parent, surface.patch(inset, 0.014, 0.014), material, col, Vector3.ZERO)
 	var long := 0 if bounds.size.x >= bounds.size.y else 1
 	var short := 1 - long
@@ -234,7 +234,7 @@ static func _perforated(k: VehicleModels, parent: Node3D, surface: VehicleSurfac
 
 
 ## `slope`: how far each slat rises across its own width (its pitch).
-static func _slats(k: VehicleModels, parent: Node3D, surface: VehicleSurface, inset: PackedVector2Array, bounds: Rect2, axis: int, count: int, coverage: float, lift: float, depth: float, material: String, col, slope := 0.25) -> void:
+static func _slats(k: VehicleModels, parent: Node3D, surface: VehicleSurface, inset: PackedVector2Array, bounds: Rect2, axis: int, count: int, coverage: float, lift: float, depth: float, material: String, col: Variant, slope := 0.25) -> void:
 	var pitch := bounds.size[axis] / maxf(count, 1)
 	for i in count:
 		var lo := bounds.position[axis] + pitch * (i + (1.0 - coverage) * 0.5)
@@ -281,7 +281,7 @@ static func mudflap(k: VehicleModels, parent: Node3D, center: Vector3, size: Vec
 	var key := "shared_mudflap_%s" % str(size) + ("" if hang == FLAP_HANG[0] and torn == 0 else "_%s_%d" % [str(hang), torn])
 	k._add(mount, VehicleModels.solid(rings, key), "rubber", null, Vector3.ZERO)
 	k._box(mount, Vector3(size.x, 0.04, 0.018), Vector3(0, size.y / 2 - 0.025, 0.026), "gunmetal", Color(0.22, 0.23, 0.21))
-	for side in [-1.0, 0.0, 1.0]:
+	for side: float in [-1.0, 0.0, 1.0]:
 		VehicleBody.fastener(k, mount, Vector3(side * size.x * 0.36, size.y / 2 - 0.025, 0.038), Vector3.BACK, 0.009)
 	# Each rib is one moulded bead following the kick, ending short of a tear.
 	for side: float in [-1.0, 1.0]:
@@ -334,7 +334,7 @@ static func exhaust(k: VehicleModels, parent: Node3D, base: Vector3, direction: 
 		# Stand-off shield and clamps sit below the hot, uncovered outlet.
 		var shield := [Vector2(radius * 1.34, length * 0.28), Vector2(radius * 1.4, length * 0.28), Vector2(radius * 1.4, length * 0.58), Vector2(radius * 1.34, length * 0.58)]
 		k._add(mount, VehicleProfiles.revolve(shield, sides), "steel", Color(0.28, 0.29, 0.26), Vector3.ZERO, Vector3(-PI / 2, 0, 0))
-		for t in [0.28, 0.58]:
+		for t: float in [0.28, 0.58]:
 			k._box(mount, Vector3(radius * 0.5, radius * 0.35, radius * 0.5), Vector3(0, length * t, radius * 1.40), "metal_dark")
 			VehicleBody.fastener(k, mount, Vector3(0, length * t, radius * 1.67), Vector3.BACK, radius * 0.15)
 			k._add(mount, _ring(radius * 1.35, radius * 1.55), "gunmetal", Color(0.18, 0.19, 0.17), Vector3(0, length * t, 0), Vector3.ZERO, Vector3(1, 0.6, 1), false)
@@ -355,13 +355,13 @@ static func exhaust(k: VehicleModels, parent: Node3D, base: Vector3, direction: 
 ## under it when the tip is below the base, then a tapered rod from base to
 ## base + tip (straight up `height` without a tip) with a ferrule at its root
 ## and a ball at its end. Nothing is registered for a static whip.
-static func antenna(k: VehicleModels, parent: Node3D, base: Vector3, height: float, tip := Vector3.ZERO, radius := 0.013, mat := "gunmetal_w", col = null, style := "sprung", foot := Vector3.ZERO) -> void:
+static func antenna(k: VehicleModels, parent: Node3D, base: Vector3, height: float, tip := Vector3.ZERO, radius := 0.013, mat := "gunmetal_w", col: Variant = null, style := "sprung", foot := Vector3.ZERO) -> void:
 	if style == "whip":
 		_static_whip(k, parent, base, tip if tip != Vector3.ZERO else Vector3(0, height, 0), radius, mat, col, foot)
 		return
 	var mount := k._pivot(parent, base)
 	k._box(mount, Vector3(0.13, 0.025, 0.13), Vector3(0, 0.0125, 0), "gunmetal_w")
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		VehicleBody.fastener(k, mount, Vector3(side * 0.045, 0.03, 0), Vector3.UP, 0.012)
 	# The boot stands on its plate and the sleeve's foot inside the boot.
 	VehicleFrames.cyl(k, mount, 0.034, 0.05, 0.09, Vector3(0, 0.065, 0), Vector3.ZERO, "rubber", null, 10, false, 1)
@@ -393,7 +393,7 @@ static func antenna(k: VehicleModels, parent: Node3D, base: Vector3, height: flo
 
 ## The static whip of an aircraft or boat (see antenna). `tip` is relative to
 ## `base`; the fitting stands on the surface toward the side the tip is on.
-static func _static_whip(k: VehicleModels, parent: Node3D, base: Vector3, tip: Vector3, radius: float, mat: String, col, foot: Vector3) -> void:
+static func _static_whip(k: VehicleModels, parent: Node3D, base: Vector3, tip: Vector3, radius: float, mat: String, col: Variant, foot: Vector3) -> void:
 	var up := Vector3.UP if tip.y >= 0.0 else Vector3.DOWN
 	var mount := k._pivot(parent, base)
 	var root := Vector3.ZERO
@@ -446,7 +446,7 @@ static func mirror(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 
 ## Open gun tube aimed from breech to muzzle. The family keeps its recoil,
 ## extractor, reference sensor and gun_tip; this helper owns the tube's finish.
-static func barrel(k: VehicleModels, parent: Node3D, breech: Vector3, muzzle: Vector3, radius: float, material: String, col = null, sleeved := true) -> void:
+static func barrel(k: VehicleModels, parent: Node3D, breech: Vector3, muzzle: Vector3, radius: float, material: String, col: Variant = null, sleeved := true) -> void:
 	var length := breech.distance_to(muzzle)
 	if length < 0.001:
 		return
@@ -618,9 +618,9 @@ static func jerrycan(k: VehicleModels, parent: Node3D, center: Vector3, col: Col
 	VehicleFrames.cyl(k, mount, 0.034, 0.042, 0.028, Vector3(0, 0.231, -0.10), Vector3.ZERO, "paint", col, 12, false, 1)
 	# The pressed seam and X ribs stiffen the broad walls of the can. The seam
 	# is one closed bead (its corners need no balls at this size).
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var x: float = side * (width / 2 + 0.003)
-		for z in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
 			VehicleFrames.tube(k, mount, Vector3(x, -0.16, z * 0.11), Vector3(x, 0.14, -z * 0.11), 0.008, "paint", col, 6, false)
 		VehicleFrames.path(k, mount, [Vector3(x, -0.20, -0.14), Vector3(x, 0.15, -0.14), Vector3(x, 0.15, 0.14), Vector3(x, -0.20, 0.14), Vector3(x, -0.20, -0.14)], 0.005, "paint", col.darkened(0.12), 6)
 	# Three parallel carrying bars leave real finger openings above the shoulder;
@@ -666,11 +666,11 @@ static func ammo_can(k: VehicleModels, parent: Node3D, center: Vector3, col: Col
 			VehicleDoors.pull(k, mount, Vector3(side * 0.081, 0.03, 0), Vector3(side, 0, 0), Vector3.FORWARD, 0.07, 0.005, "gunmetal_w")
 	# (the latch plates are pressed sheet a centimetre thick: a chamfer of
 	# millimetres on them is lost past arm's length, so they are plain plates)
-	for z in [-0.157, 0.157]:
+	for z: float in [-0.157, 0.157]:
 		k._add(mount, VehicleEquipment._plate(Vector3(0.04, 0.055, 0.012)), "gunmetal_w", null, Vector3(0, 0.065, z), Vector3.ZERO, Vector3.ONE, false)
 		VehicleFrames.tube(k, mount, Vector3(-0.028, 0.089, z), Vector3(0.028, 0.089, z), 0.007, "gunmetal_w", null, 6, false)
 	for side: float in [-1.0, 1.0]:
-		for z in [-0.09, 0.09]:
+		for z: float in [-0.09, 0.09]:
 			k._box(mount, Vector3(0.006, 0.115, 0.012), Vector3(side * 0.081, -0.015, z), "paint", col, Vector3.ZERO, false)
 	var seam := VehicleSurface.plane(Vector3(0, -0.085, 0), Vector3.RIGHT, Vector3.FORWARD)
 	VehicleBody.boundary(k, mount, seam, PackedVector2Array([Vector2(-0.065, -0.15), Vector2(0.065, -0.15), Vector2(0.08, -0.135), Vector2(0.08, 0.135), Vector2(0.065, 0.15), Vector2(-0.065, 0.15), Vector2(-0.08, 0.135), Vector2(-0.08, -0.135)]), 0, 0.003, false, 0, "paint", col)
@@ -693,7 +693,7 @@ static func ammo_can(k: VehicleModels, parent: Node3D, center: Vector3, col: Col
 ## Forged recovery shackle, with an open bow and a transverse removable pin.
 ## `mat` and `col` dress the block, bow and keeper (a civilian truck's hooks
 ## are painted red); the pin stays bright steel.
-static func tow_shackle(k: VehicleModels, parent: Node3D, center: Vector3, facing := -1.0, size := Vector3(0.14, 0.14, 0.12), radius := 0.065, mat := "gunmetal_w", col = null) -> void:
+static func tow_shackle(k: VehicleModels, parent: Node3D, center: Vector3, facing := -1.0, size := Vector3(0.14, 0.14, 0.12), radius := 0.065, mat := "gunmetal_w", col: Variant = null) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation.y = PI if facing < 0 else 0.0
 	k._box(mount, size, Vector3.ZERO, mat, col)
@@ -829,7 +829,7 @@ static func periscope(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 
 ## Closed round hatch; center is the lid center, not the deck surface.
 ## Cupola pedestals, sights and open/rectangular lids stay with the family.
-static func hatch(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, material: String, col = null, hinge_side := 1.0, thickness := 0.05) -> void:
+static func hatch(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, material: String, col: Variant = null, hinge_side := 1.0, thickness := 0.05) -> void:
 	var mount := k._pivot(parent, center)
 	# Coaming, seal and lid stack on the deck: only their tops can show.
 	VehicleFrames.cyl(k, mount, radius + 0.03, radius + 0.04, 0.035, Vector3(0, -thickness / 2 - 0.025, 0), Vector3.ZERO, material, col, 24, true, 1)
@@ -837,7 +837,7 @@ static func hatch(k: VehicleModels, parent: Node3D, center: Vector3, radius: flo
 	VehicleFrames.cyl(k, mount, radius - 0.02, radius, thickness, Vector3.ZERO, Vector3.ZERO, material, col, 24, true, 1)
 	# Two hinge knuckles and their common pin, all attached to the lid's edge.
 	var hz := hinge_side * radius * 0.94
-	for x in [-0.07, 0.07]:
+	for x: float in [-0.07, 0.07]:
 		k._box(mount, Vector3(0.06, 0.045, 0.09), Vector3(x, 0, hz), material, col)
 	VehicleFrames.tube(k, mount, Vector3(-0.12, 0.018, hz), Vector3(0.12, 0.018, hz), 0.018, "gunmetal_w", null, 10, false)
 	var y := thickness / 2
@@ -975,7 +975,7 @@ static func rectangular_headlamp(k: VehicleModels, parent: Node3D, center: Vecto
 ## `guard_size` = (width, height, reach of its front from the housing centre);
 ## zero sizes it from the housing. Wrecks keep the housing and guard and lose
 ## the lenses, as headlamp and signal_lens do.
-static func lamp_unit(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, face := -1.0, lamps: Array = [], indicator := Rect2(), guard := "", guard_size := Vector3.ZERO, style := "box", rotation := Vector3.ZERO, mat := "gunmetal_w", col = null) -> void:
+static func lamp_unit(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, face := -1.0, lamps: Array = [], indicator := Rect2(), guard := "", guard_size := Vector3.ZERO, style := "box", rotation := Vector3.ZERO, mat := "gunmetal_w", col: Variant = null) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	var f := 1.0 if face > 0.0 else -1.0
@@ -1069,7 +1069,7 @@ static func marker(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 
 
 ## Filler cap seated in a recessed neck. The caller supplies the outward normal.
-static func filler(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, normal := Vector3.UP, mat := "gunmetal_w", col = null) -> void:
+static func filler(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, normal := Vector3.UP, mat := "gunmetal_w", col: Variant = null) -> void:
 	var basis := VehicleFrames.aim(normal)
 	# The seal's foot is in the panel and the cap's in the seal.
 	VehicleFrames.cyl(k, parent, radius * 1.12, radius * 1.12, radius * 0.18, center, basis.get_euler(), "rubber", null, 16, false, 1)
@@ -1083,7 +1083,7 @@ static func filler(k: VehicleModels, parent: Node3D, center: Vector3, radius: fl
 ## opposite edge. Opening lids and their pivots stay with the family.
 ## `rotation` turns the whole hatch about its centre, to lie on a sloped plate
 ## (a glacis, a raked engine deck): its local Y is the plate's outward normal.
-static func panel_hatch(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, material: String, col = null, hinge_side := 1.0, handle := true, rotation := Vector3.ZERO) -> void:
+static func panel_hatch(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, material: String, col: Variant = null, hinge_side := 1.0, handle := true, rotation := Vector3.ZERO) -> void:
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
 	var t := size.y
@@ -1116,7 +1116,7 @@ static func panel_hatch(k: VehicleModels, parent: Node3D, center: Vector3, size:
 ## Bore evacuator on a gun tube along Z: the old cylinder's centre, radius and
 ## length. The chamber tapers down onto the barrel at both ends; a joint band
 ## and the filler plug show where its two shells meet.
-static func evacuator(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, material := "paint", col = null) -> void:
+static func evacuator(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, material := "paint", col: Variant = null) -> void:
 	var mount := k._pivot(parent, center)
 	var x90 := Vector3(PI / 2, 0, 0)
 	var cap := minf(length * 0.14, radius * 0.9)
@@ -1282,7 +1282,7 @@ static var _open_ends := {}
 ## heat haze); zero leaves the route's end an open, sooted pipe end that notes
 ## nothing. Everything stays within the pipe's radius of the route but for the
 ## clamps and flange (1.3 and 2.2 radii), the hangers and the tip.
-static func exhaust_run(k: VehicleModels, parent: Node3D, route: Array, radius: float, silencer_center := Vector3.ZERO, silencer_size := Vector3.ZERO, tip := Vector2.ZERO, hang := 0.0, mat := "gunmetal_w", col = null, round := true) -> void:
+static func exhaust_run(k: VehicleModels, parent: Node3D, route: Array, radius: float, silencer_center := Vector3.ZERO, silencer_size := Vector3.ZERO, tip := Vector2.ZERO, hang := 0.0, mat := "gunmetal_w", col: Variant = null, round := true) -> void:
 	var points: Array[Vector3] = []
 	for p: Vector3 in route:
 		if points.is_empty() or points[points.size() - 1].distance_to(p) > 0.001:
@@ -1352,7 +1352,7 @@ static func _hanger(k: VehicleModels, parent: Node3D, from: Vector3, floor_y: fl
 
 ## The open end of a pipe: an uncapped sleeve `length` long from `base` along
 ## `direction`, its bore sooted dark inside a rolled lip (cached by size).
-static func _open_end(k: VehicleModels, parent: Node3D, base: Vector3, direction: Vector3, length: float, radius: float, mat: String, col) -> void:
+static func _open_end(k: VehicleModels, parent: Node3D, base: Vector3, direction: Vector3, length: float, radius: float, mat: String, col: Variant) -> void:
 	var key := Vector2(radius, length)
 	if not _open_ends.has(key):
 		var outer := CylinderMesh.new()
@@ -1386,7 +1386,7 @@ static func _open_end(k: VehicleModels, parent: Node3D, base: Vector3, direction
 ## box's size. Dished ends rolled onto the shell, the lock seam down its side
 ## and two clamped straps where it hangs; it stays inside the old size but for
 ## the seams and straps (4% of its width proud).
-static func silencer(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat := "gunmetal_w", col = null, round := true) -> void:
+static func silencer(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat := "gunmetal_w", col: Variant = null, round := true) -> void:
 	var a := size.max_axis_index()
 	var axis := Vector3.ZERO
 	axis[a] = 1.0
@@ -1428,7 +1428,7 @@ static func silencer(k: VehicleModels, parent: Node3D, center: Vector3, size: Ve
 ## `hose` (parent coordinates) leads the rubber intake hose from the body's
 ## lower side to that point (zero: none). Everything stays inside the old body
 ## and cap but for the straps and latches (5% proud), the arms and the hose.
-static func air_cleaner(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, height: float, mat: String, col = null, cap := Vector2.ZERO, mount := Vector3.ZERO, hose := Vector3.ZERO) -> void:
+static func air_cleaner(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, height: float, mat: String, col: Variant = null, cap := Vector2.ZERO, mount := Vector3.ZERO, hose := Vector3.ZERO) -> void:
 	var m := k._pivot(parent, center)
 	var hh := height * 0.5
 	var canister := radius >= 0.1
@@ -1487,7 +1487,7 @@ static func air_cleaner(k: VehicleModels, parent: Node3D, center: Vector3, radiu
 ## runs its power lead from the gland down to the foot. The drum keeps the old
 ## size (the collar 3% wider, the gland 2 cm behind); yokes stand 1.2 radii
 ## out at the sides.
-static func searchlight(k: VehicleModels, parent: Node3D, center: Vector3, direction: Vector3, radius: float, length: float, mount := "", foot := Vector3.ZERO, mat := "gunmetal_w", col = null, back_radius := -1.0, handle := false) -> void:
+static func searchlight(k: VehicleModels, parent: Node3D, center: Vector3, direction: Vector3, radius: float, length: float, mount := "", foot := Vector3.ZERO, mat := "gunmetal_w", col: Variant = null, back_radius := -1.0, handle := false) -> void:
 	if radius <= 0.0 or length <= 0.0 or direction.length_squared() < 0.000001:
 		return
 	var d := direction.normalized()

@@ -171,7 +171,7 @@ static func profile(kind: String, vehicle_family: String) -> String:
 ## seal stay as they were. A protected cab's windows are armoured glass
 ## ("armor_glass"), which the shared glazing doesn't choose itself. A wreck's
 ## panes are left as they were.
-static func glaze(k: VehicleModels, pane: Variant, kind: String, col = null) -> void:
+static func glaze(k: VehicleModels, pane: Variant, kind: String, col: Variant = null) -> void:
 	if k.wreck or pane == null:
 		return
 	var mk := key(kind, k.surface_family)

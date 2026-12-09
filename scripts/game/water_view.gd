@@ -504,7 +504,7 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 			var a := Vector2(points[i].x, points[i].z)
 			var b := Vector2(points[i + 1].x, points[i + 1].z)
 			for axis in 2:
-				for side in [-1.0, 1.0]:
+				for side: float in [-1.0, 1.0]:
 					if absf(b[axis] - a[axis]) < 0.001:
 						continue
 					var t: float = (half * side - a[axis]) / (b[axis] - a[axis])
