@@ -37,6 +37,11 @@ var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
 var sim_structures: Array[Structure] = []
+## Counts the scenery the minimap draws coming and going (floors, roofs,
+## bridges and tall walls), so it can tell when to bake its
+## map again without walking every tree and wall on the map to find out.
+var minimap_rev := 0
+const MINIMAP_KINDS := {"floor": true, "roof": true, "bridge": true, "tall_wall": true}
 var fob_structures: Array[Structure] = []
 var owned_structures: Array[Structure] = []
 var net_out_bps := 0.0
@@ -96,6 +101,18 @@ var _road_meshes: Array = [null, null, null]
 var pings: Array = []  # [pos, expire, kind]
 var winner := -1
 var rng := RandomNumberGenerator.new()
+## When each side's men last struck up a conversation (Soldier._start_idle):
+## one new one a side every few seconds. (The battle's own, not a static: a
+## static outlived the battle, so the next one loaded in the same process
+## rolled its dice differently from a fresh start.)
+var last_chat := [-99.0, -99.0]
+var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
+## (host) What each side's men remember of this battle, newest last: [time,
+## Personality.M_*, eid of the man it's about, his name, another man's name,
+## times brought up]. They talk about it in quiet moments (Soldier._start_chat).
+var memories := [[], []]
+
+
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
@@ -119,6 +136,7 @@ var _unrevealed := {}  # peer -> entities not yet known to that peer
 var projectiles: Array = []
 var smoke_projectiles: Array[Projectile] = []
 var drones: Array = []
+var pets: Array = []  # village dogs and cats (Pet)
 
 const HCELL := 12.0
 var _uhash := {}
@@ -395,6 +413,8 @@ func build() -> void:
 				await _hold_for_battle()
 				gen.muster()
 		_load_mark("map generated")
+		if String(settings.get("scenario", "")) == "":
+			Pet.populate(self)
 		if not _staged and LocalServer.child:
 			# A local server's player is sent the battlefield now, as it was laid
 			# out, and lays out its own ground and builds its view while this one
@@ -653,6 +673,8 @@ func _make(kind: String) -> Entity:
 			return Projectile.new()
 		"drone":
 			return Drone.new()
+		"pet":
+			return Pet.new()
 	push_error("Unknown entity kind: " + kind)
 	return Entity.new()
 
@@ -708,6 +730,8 @@ func _register(e: Entity) -> void:
 		vehicles.append(e)
 	elif e is Structure:
 		structures.append(e)
+		if MINIMAP_KINDS.has(e.skind):
+			minimap_rev += 1
 		# New earth banks bury plants that are already streamed into the view,
 		# and a new helipad's downwash strips them off its pad and bed.
 		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
@@ -723,6 +747,8 @@ func _register(e: Entity) -> void:
 		refresh_smoke_projectile(e)
 	elif e is Drone:
 		drones.append(e)
+	elif e is Pet:
+		pets.append(e)
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
@@ -751,6 +777,8 @@ func despawn(e: Entity) -> void:
 		if structure_view:
 			structure_view.remove(e)
 		structures.erase(e)
+		if MINIMAP_KINDS.has(e.skind):
+			minimap_rev += 1
 		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
@@ -767,6 +795,8 @@ func despawn(e: Entity) -> void:
 		smoke_projectiles.erase(e)
 	elif e is Drone:
 		drones.erase(e)
+	elif e is Pet:
+		pets.erase(e)
 	e.on_despawn()
 	if recording and not recording.stopped:
 		recording.deaths.append(e.eid)
@@ -991,6 +1021,62 @@ func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
 			bd = d
 			best = q
 	return best
+
+
+const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be taken as into it (m)
+
+
+## A squad told to hold a trench line mans it: a man to every pace and a half
+## of fire step along the bays that face `face` near `pos`, nearest first, in
+## the trench rather than spread in a ring on the ground round it. Clear of a
+## gun bay's own crew. Fewer than n when the line there is short.
+func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
+	var found := []
+	for st in structures_near(pos, 12.0):
+		if st.skind != "trench" or st.trench_depth() < 0.85:
+			continue
+		var sg := TrenchNet.seg_of(st)
+		var a := Defs.flat(sg[0])
+		var ab := Defs.flat(sg[1]) - a
+		var length := ab.length()
+		if length < 2.4:
+			continue
+		var dir := ab / length
+		var side := Vector3(-dir.z, 0, dir.x)
+		if absf(side.dot(face)) < 0.7:
+			continue  # running towards the enemy: nobody fires over its side
+		if side.dot(face) < 0.0:
+			side = -side
+		var guns := TrenchFittings.gun_bays(st)
+		var k := 0
+		while 0.8 + k * Cover.SPACING * 1.2 <= length - 0.8:
+			var t := 0.8 + k * Cover.SPACING * 1.2
+			k += 1
+			var q := a + dir * t + side * (TrenchNet.HALF_W - 0.34)
+			var local := t - length * 0.5
+			var clear := true
+			for span in guns:
+				if local > span[0] - 0.4 and local < span[1] + 0.4:
+					clear = false
+			if clear and Defs.flat(q - pos).length() < 10.0 and trench_depth(q) >= 0.6:
+				found.append([Defs.flat(q - pos).length(), q])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var out := []
+	for f in found:
+		if out.size() >= n:
+			break
+		out.append(f[1])
+	return out
+
+
+## A move order given at a trench: its fire-step spots (trench_spots), if
+## the spot clicked is in the trench or right at its edge; none otherwise
+## (an order to the field beside one doesn't pull the squad into it).
+func trench_spots_at(pos: Vector3, face: Vector3, n: int) -> Array:
+	var spots := trench_spots(pos, face, n)
+	if spots.is_empty() or Defs.flat((spots[0] as Vector3) - pos).length() > TRENCH_ORDER_REACH:
+		return []
+	return spots
 
 
 ## The nearest dugout within r of p with room left in it, or null.
@@ -1237,8 +1323,34 @@ func fx_event(ev: Array) -> void:
 		_pend_fx.append(ev)
 
 
+## (host) Something worth talking about later happened to one of a side's men.
+func remember(team: int, kind: int, a: Soldier, b_name := "") -> void:
+	if a == null or team < 0:
+		return
+	var mem: Array = memories[1 if team == 1 else 0]
+	mem.append([time, kind, a.eid, a.sname, b_name, 0])
+	if mem.size() > 16:
+		mem.pop_front()
+	stat("memory")
+
+
+## (host) A feeling shows over a man's head for a few seconds on every client
+## that can see him: grief, fear, resolve, a heart (Personality.MOOD_*).
+func emote(e: Entity, kind: int) -> void:
+	if e == null:
+		return
+	fx_event([Fx.EMOTE, e.eid, kind])
+	stat("emote_sent")
+
+
+static var _debug_say := OS.has_environment("FL_DEBUG_SAY")
+
+
 func say(e: Entity, text: String) -> void:
 	fx_event([Fx.SAY, e.eid, text])
+	if _debug_say and e is Soldier:
+		var s: Soldier = e
+		print("SAY t=%.1f %s [%s] %s" % [time, s.sname, Personality.describe(s.pers, s.team), text])
 
 
 # --- server tick ------------------------------------------------------------------
@@ -1322,7 +1434,7 @@ func _simulate(dt: float) -> void:
 	if _debug_rockets > 0.0:
 		_debug_rocket_pass()
 	tp = _p("fire", tp)
-	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate()]:
+	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate(), pets]:
 		for e in arr:
 			if not e.gone:
 				e.sim(dt)
@@ -1394,6 +1506,7 @@ var _measured_tick_systems := {}
 var measured_details := {}
 var measured_detail_max := {}
 var measured_views := {}
+var frame_views := {}  # (measuring) this frame's view costs so far, ms: FrameAnatomy takes them at the end of the frame
 
 
 func detail(key: String, since: int) -> int:
@@ -1416,6 +1529,7 @@ func vp(key: String, since: int) -> void:
 	vp_usec += elapsed
 	if measure_ticks:
 		measured_views[key] = float(measured_views.get(key, 0.0)) + elapsed / 1000.0
+		frame_views[key] = float(frame_views.get(key, 0.0)) + elapsed / 1000.0
 
 
 func _p(key: String, since: int) -> int:
@@ -1573,7 +1687,7 @@ func mark_static_dirty(e: Entity) -> void:
 
 func _snapshot_entities() -> Array:
 	var list := []
-	for e in soldiers + vehicles + projectiles + drones:
+	for e in soldiers + vehicles + projectiles + drones + pets:
 		if e.gone:
 			continue
 		if e.is_static():
@@ -1917,7 +2031,7 @@ func _rpc_over(w: int) -> void:
 # every frame, so the stream doesn't stall behind the building. Whatever the
 # host sends meanwhile (new entities, changes, removals) queues up behind it.
 
-const ENT_KINDS := ["soldier", "structure", "vehicle", "projectile", "drone"]
+const ENT_KINDS := ["soldier", "structure", "vehicle", "projectile", "drone", "pet"]
 const JOIN_PACK := 400  # entities in each message of the join stream
 const JOIN_MAX := 1 << 28  # (bytes) more than any battle unpacks to
 const LOAD_SLICE_US := 45000  # building per frame under the loading screen (it still moves, at 15 fps or so)
@@ -2577,19 +2691,31 @@ func _rebuild_uhash() -> void:
 	if perception:
 		contact_meta.resize((soldiers.size() + vehicles.size()) * 3)
 		contact_values.resize(contact_meta.size())
+	# (_hadd written out: this runs over every man every tick)
 	for s: Soldier in soldiers:
-		if s.life == Soldier.Life.HIDDEN:
+		var life := s.life
+		if life == Soldier.Life.HIDDEN:
 			continue
-		_hadd(s)
-		if perception and s.team >= 0 and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
-			var factor := terrain.concealment(s.position)
+		var pos := s.position
+		var k := Vector2i(floori(pos.x / HCELL), floori(pos.z / HCELL))
+		var a = _uhash.get(k)
+		if a == null:
+			a = []
+			_uhash[k] = a
+		a.append(s)
+		var team := s.team
+		if not perception:
+			if team >= 0:
+				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
+		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
+			var factor := terrain.concealment(pos)
 			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor *= 0.7
 			contact_meta[contact_count] = s.eid
-			contact_meta[contact_count + 1] = s.team
+			contact_meta[contact_count + 1] = team
 			contact_meta[contact_count + 2] = 0
-			contact_values[contact_count] = s.position.x
-			contact_values[contact_count + 1] = s.position.z
+			contact_values[contact_count] = pos.x
+			contact_values[contact_count + 1] = pos.z
 			contact_values[contact_count + 2] = factor
 			contact_count += 3
 	for v: Vehicle in vehicles:
@@ -2984,6 +3110,9 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var pos: Vector3 = d.pos
 			var face: Vector3 = d.get("face", Vector3.ZERO)
 			var mode: int = int(d.get("mode", 0))
+			# dragged out by the player ("faced"): the vehicles are to end up
+			# facing that way too, not just the men (see Vehicle.order_face)
+			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
 				var c := _centroid(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
@@ -3011,13 +3140,13 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				var order := range(m)
 				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
 				var end := pos - face * (6.0 if n > 0 else 0.0)
-				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end, vface)
 				for i in range(1, m):
-					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end, vface)
 				stat("convoy")
 			else:
 				for i in m:
-					vehs[i].order_move(vslots[i], foot_mode)
+					vehs[i].order_move(vslots[i], foot_mode, vface)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos
@@ -3474,6 +3603,14 @@ func debug_stats() -> String:
 			if sq.team == t and sq.has_alive_members():
 				mor.append("%d%s" % [int(sq.morale), ("/" + sq.drill) if sq.drill != "" else ""])
 		out += " mor=%s" % ",".join(mor)
+	if not pets.is_empty():
+		var by_st := {}
+		var near := 0
+		for p in pets:
+			by_st[p.st] = int(by_st.get(p.st, 0)) + 1
+			if not soldiers_near(p.position, 25.0).is_empty():
+				near += 1
+		out += "\n   pets=%d by state %s, %d with men within 25 m" % [pets.size(), str(by_st), near]
 	out += "\n   events=%s" % str(stats)
 	if settings.get("debug", false):
 		for d in drones:

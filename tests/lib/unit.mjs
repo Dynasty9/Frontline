@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { run } from "./scene.mjs";
 
-export const SLOW = ["vehicle_materials", "gun_crews"];
+export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
 
 /** Runs the unit test files `args` pick (--only=, --skip=), as subtests of `t`. */
 export async function unitTests(t, args) {

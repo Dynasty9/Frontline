@@ -268,14 +268,7 @@ static func _dmesh(vs: PackedVector3Array) -> ArrayMesh:
 		# (Godot's front faces wind clockwise, seen from their normal's side)
 		v2.append_array([vs[i], vs[i + 2], vs[i + 1], vs[i], vs[i + 1], vs[i + 2]])
 		ns.append_array([nn, nn, nn, -nn, -nn, -nn])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v2
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
-	return am
+	return Res.triangles(v2, ns)
 
 
 ## Where a vertical fin (sections stacked up y) is at height y: [leading

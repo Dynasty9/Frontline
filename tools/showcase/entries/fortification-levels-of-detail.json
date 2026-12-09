@@ -1,0 +1,15 @@
+{
+  "entry": "changelog/unreleased/fortification-levels-of-detail.md",
+  "summary": "Team-built works get distant stand-ins and sandbag mesh LODs; far and near triangle counts fall, the look close up is unchanged.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A rendering-cost change with no intended visual difference up close; triangle counts from the renderer show the saving, and side-by-side captures showed the works drawing as before.",
+  "source_ref": "origin/main ac5bbd0b (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "setup": "Godot 4.7.2 Forward+, RTX 3090, 2560x1440 High, --scenario=works --seed=3 --nohud --focus=0,0, two runs each of base and branch alternated, identical within each.",
+    "far": "zoom 220: scene primitives 1,421k -> 167k, shadow 2,940k -> 390k.",
+    "near": "zoom 60: scene primitives 1,948k -> 1,564k, shadow 3,455k -> 1,971k; draw calls unchanged."
+  }
+}

@@ -29,6 +29,8 @@ const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBR
 const COOK_OFF := 30  # a round cooking off in a burning wreck: [COOK_OFF, pos, strength 0..1, seconds of flame jet (0 none)] (Fires.cook)
 const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
 const WP := 31  # a white phosphorus round bursts on the ground: [WP, where] (a mortar's smoke round, Projectile)
+const QUARRY := 32  # a bored man takes a shot at an animal: [QUARRY, eid, his random number, who tells him off (-1 nobody)] (Soldier._incident)
+const EMOTE := 33  # a feeling shows over someone's head for a few seconds: [EMOTE, eid, Personality.MOOD_*] (World.emote)
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -52,6 +54,7 @@ const HIT_LEAVES := 7  # a hedge, a tree's crown
 var world: World
 var gunfx: GunFx
 var talk: Array = []  # what's being said right now: [eid, text, born msec, seconds]; the HUD draws it
+var moods: Array = []  # feelings showing right now: [eid, Personality.MOOD_*, born msec]; the HUD draws them
 var _movers: Array = []  # [node, vel, spin, t, life, rest]
 var _craters: Array = []
 var _lights: Array = []
@@ -159,6 +162,10 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			_explode(ev[1], float(ev[2]), String(ev[3]) if ev.size() > 3 else "he", blast_bus, ev.size() > 4 and bool(ev[4]))
 		SAY:
 			_say(int(ev[1]), String(ev[2]))
+		QUARRY:
+			_quarry(world.entity(int(ev[1])), int(ev[2]), int(ev[3]))
+		EMOTE:
+			_emote(int(ev[1]), int(ev[2]))
 		DIE:
 			var ds = world.entity(int(ev[1]))
 			if ds is Soldier and world.phys:
@@ -669,6 +676,54 @@ func _ricochet(p: Vector3, dir: Vector3) -> void:
 var _said := {}  # text -> [pos, msec]: one bubble per shout per area
 
 
+## The animals are each player's own (Wildlife), so it's here that the man
+## finds one in front of him, or holds his fire: the nearest in his arc a
+## hunter would shoot (game) or anything at all (anyone else), one round, a
+## word about it, and his sergeant's a moment later.
+func _quarry(s, r: int, rebuker: int) -> void:
+	var wl: Wildlife = world.atmo.wildlife if world.atmo else null
+	if not (s is Soldier) or wl == null or wl.level <= 0 or s.life != Soldier.Life.ALIVE or not s.is_visible_in_tree():
+		return
+	var sd: Soldier = s
+	var hunter := Personality.hunter(sd.bg, sd.heart, sd.disc)
+	var fwd := Defs.dir_of(sd.rotation.y)
+	var q := wl.quarry(sd.position, fwd, 70.0, hunter)
+	if q.is_empty():
+		return
+	var at: Vector3 = q[0]
+	var kind: int = q[1]
+	var muzzle := sd.muzzle_world()
+	if muzzle == Vector3.INF:
+		muzzle = sd.position + Vector3(0, 1.45, 0) + fwd * 0.5
+	var end := muzzle + (at - muzzle) * 1.12
+	_shot(muzzle, end, HIT_FLESH, String(sd.wdef.get("snd", "rifle")), sd)
+	wl.shot(muzzle, end)
+	wl.startle(muzzle, 40.0)
+	var who := 0 if hunter else (1 if sd.temper == Personality.COLD else 2)
+	var lines: Array = Personality.QUARRY_LINES[kind][who]
+	_say(sd.eid, String(lines[Personality.below(r, lines.size())]))
+	if rebuker >= 0:
+		var rb: Array = Personality.QUARRY_REBUKES
+		_later.append([_clock + 1.8, [SAY, rebuker, String(rb[Personality.below(r >> 16, rb.size())])], &"Effects"])
+	world.stat("quarry_hit")
+
+
+## A small mark over a man's head: a tear, a start of fear, a heart. One per
+## man; a new feeling takes the old one's place.
+func _emote(id: int, kind: int) -> void:
+	var e: Entity = world.entity(id)
+	if e == null or not e.seen_by_local():
+		return
+	var now := Time.get_ticks_msec()
+	for m in moods:
+		if m[0] == id:
+			m[1] = kind
+			m[2] = now
+			return
+	moods.append([id, kind, now])
+	world.stat("emote")
+
+
 func _say(id: int, text: String) -> void:
 	if not Settings.get_v("bubbles"):
 		return
@@ -783,6 +838,10 @@ func _view_process(dt: float) -> void:
 		var b: Array = talk[i]
 		if world.entity(int(b[0])) == null or now_ms - int(b[2]) > float(b[3]) * 1000.0:
 			talk.remove_at(i)
+	for i in range(moods.size() - 1, -1, -1):
+		var md: Array = moods[i]
+		if world.entity(int(md[0])) == null or now_ms - int(md[2]) > int(Personality.MOOD_SECS * 1000.0):
+			moods.remove_at(i)
 	for i in range(_movers.size() - 1, -1, -1):
 		var m: Array = _movers[i]
 		var n: Node3D = m[0]

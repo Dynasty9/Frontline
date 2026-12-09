@@ -158,13 +158,7 @@ static func _head(radius: float) -> ArrayMesh:
 		VehicleProfiles._tri(vs, ns, d0 * r + top, d1 * r + foot, d0 * r + foot, d0, d1, d0, f)
 	for i in range(1, sides - 1):
 		VehicleProfiles._tri(vs, ns, rim[0] * r + top, rim[i] * r + top, rim[i + 1] * r + top, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	var mesh := Res.triangles(vs, ns)
 	_heads[r] = mesh
 	return mesh
 

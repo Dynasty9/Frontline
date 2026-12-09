@@ -52,31 +52,61 @@ func ent_of(col) -> Entity:
 	return world.entity(int(col.get_meta("eid")))
 
 
+## The ground (a hill, a ridge, a trench's lip) stands between a and b.
+func ground_blocks(a: Vector3, b: Vector3) -> bool:
+	return world.terrain != null and not world.terrain.ray_ground(a, b).is_empty()
+
+
 ## Every sight line asks this, a few hundred a tick in a big fight with a
 ## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
 ## in the same order) and a cloud nowhere near the line's box is passed over
-## on a few comparisons.
+## on a few comparisons. Most lines asked about in a smoky fight are closed by
+## the same cloud as the last one (a screen across the front hides every man
+## behind it from every man in front), so that cloud is tried first: the answer
+## is the same whichever cloud is found to close the line.
+var _smoke_hit := -1  # the cloud that closed the last closed line: a smoke round's place in the list, or -2 - a fire's
+
+
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var lo := a.min(b)
 	var hi := a.max(b)
-	for p: Projectile in world.smoke_projectiles:
+	var rounds: Array = world.smoke_projectiles
+	var smokes: Array = world.fires.smokes
+	var first := _smoke_hit
+	if first >= 0 and first < rounds.size():
+		var p: Projectile = rounds[first]
 		var r := p.smoke_r
 		if r > 0.8:
 			var c := p.position + Vector3(0, 1.4, 0)
-			if c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y:
-				continue
-			if _seg_dist(c, a, ab, l2) < r:
+			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 				return true
-	# the smoke rolling off a big fire is as good as a screen
-	for sm: Array in world.fires.smokes:
+	elif first <= -2 and -2 - first < smokes.size():
+		var sm: Array = smokes[-2 - first]
 		var c: Vector3 = sm[0]
 		var r: float = sm[1]
-		if c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y:
-			continue
-		if _seg_dist(c, a, ab, l2) < r:
+		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 			return true
+	var i := 0
+	for p: Projectile in rounds:
+		var r := p.smoke_r
+		if r > 0.8 and i != first:
+			var c := p.position + Vector3(0, 1.4, 0)
+			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
+				_smoke_hit = i
+				return true
+		i += 1
+	# the smoke rolling off a big fire is as good as a screen
+	i = -2
+	for sm: Array in smokes:
+		if i != first:
+			var c: Vector3 = sm[0]
+			var r: float = sm[1]
+			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
+				_smoke_hit = i
+				return true
+		i -= 1
 	return false
 
 
@@ -140,7 +170,9 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 			if smoke_blocks(eye, pt):
 				continue
 			_q.to = pt
-			if sight_space.intersect_ray(_q).is_empty():
+			# (the ground as well as what stands on it: a walking man can't
+			# see through a hill any more than a standing one, see ray)
+			if sight_space.intersect_ray(_q).is_empty() and not ground_blocks(eye, pt):
 				return true
 		return false
 	var key := [eye, e.get_instance_id()]
@@ -506,7 +538,9 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			if OS.has_environment("FL_DEBUG_BLAST") and world.terrain.in_trench(s.position):
 				print("BLAST on %s dist=%.1f pos=%s blast_in_trench=%s blocked=%s sheltered=%s dd=%.0f hp=%.0f" % [s.sname, dist, str(pos.snapped(Vector3.ONE * 0.1)), str(blast_in_trench), str(blocked), str(sheltered), dd, s.hp])
 			if s.posture == Soldier.Post.PRONE and s.life == Soldier.Life.ALIVE:
-				dd *= 0.55
+				# lying flat lets the fragments fly over him, but not a round
+				# that bursts on him: the shelter comes in over the first metre and a half
+				dd *= lerpf(1.0, 0.55, clampf(dist / 1.5, 0.0, 1.0))
 			if dd > 3.0:
 				s.take_damage(dd, src, (c - pos).normalized(), "explosion")
 			if not blocked and dist < r * 0.8 and fling > 0.0:

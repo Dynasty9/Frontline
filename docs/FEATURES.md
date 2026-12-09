@@ -42,7 +42,7 @@ changes any of them:
 | Co-commanders | **Alt+click** pings what's under the cursor (an enemy: "enemy spotted"; one of ours: "watch this"; the ground: "look here"). **Hold Alt + left button** for the ping wheel (attack, on my way, need support, danger, defend, look; let go in the middle to call it off). **Alt+right-drag** draws a line for your side. In the Command Net, click a name to look where they're looking, the screen button (or a double-click) to watch their view live |
 | Select | Left-click a soldier to select his squad, drag a box, double-click for all of that type on screen. **Alt+click** a soldier (or click his name in the squad panel) to command just him |
 | Groups | Ctrl+1..9 set, 1..9 recall (double-tap to jump there) |
-| Orders | Right-click: move (Shift = fast run; **drag** to set which way they face), attack enemy, build/repair your structure, enter tunnel / MG nest / watchtower. The **cover pips** under the cursor show where each man will end up: green hard cover, lime medium, yellow soft (hides, doesn't stop bullets), grey dot none, red caught in the open; a tick on a pip points the way he'll fire over the barrier, and the label says how (prone, kneeling, standing, round the edges) |
+| Orders | Right-click: move (Shift = fast run; **drag** to set which way they face: vehicles too, backing in or driving round to keep their front armour that way), attack enemy, build/repair your structure, enter tunnel / MG nest / watchtower. The **cover pips** under the cursor show where each man will end up: green hard cover, lime medium, yellow soft (hides, doesn't stop bullets), grey dot none, red caught in the open; a tick on a pip points the way he'll fire over the barrier, and the label says how (prone, kneeling, standing, round the edges) |
 | High-level | **X attack-move** (or Ctrl+right-click): the squad bounds forward by fire teams, cover to cover, fights whatever it meets, then digs in at the objective. **B defend**: click the area (drag to face) and the squad spreads into the best cover there and holds. **R retreat** to the nearest FOB (routes around known enemy fire, suppression halved). **H hold** |
 | Delegate | **I** opens the intents on the command card: pick **Hold sector**, **Take objective**, **Screen**, **Reserve** or **Ambush**, then click the place (drag toward the enemy to set the front) and the XO carries it out. **Shift+I** takes the selection back; so does any order of your own to one of them. Each intent can have a key of its own (Settings > Controls, unbound to begin with) |
 | Mixed groups | Give squads on foot and ground vehicles one Move order to drive at the selected foot pace. A fresh vehicle-only move restores normal driving speed. |
@@ -164,7 +164,7 @@ run and save the screen or a picture (listed with the other screenshot flags in 
   forwarded or over a LAN/VPN (Tailscale, ZeroTier, Hamachi).
 - **Accounts** are optional (Supabase, through the matchmaker). Signed in, your callsign is yours: no other account can register it, and
   battles you host are listed under it with a tick. The account card top right of the main menu signs you in or
-  makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg`.
+  makes an account (the end-of-battle screen offers it too); the session is remembered in `user://account.cfg` (sealed with this computer's id; only the player's own game reads or writes it, never the solo battle's simulation process or a copy handing a link on, since a refresh token works once).
   - **The account page** opens from the insignia or the name on the account card: the rank, the way to the next and
     the career at a glance, the service record and Sign out, the callsign as a setting, and the insignia collection
     (pointing at one names it and says how it's unlocked). **Renaming** is deliberate: signed in, the menu's
@@ -529,6 +529,43 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
 - FPV drones: soldiers hear them coming, shout, try to shoot them down, and dive at the last second.
 - Downtime: after a quiet spell men get bored. They chat in pairs and rib each other (two-way banter, then a
   laugh), have a smoke, sit down, stretch, check their rifles or scan the horizon. Anything at all ends it.
+- **Who each man is** (`scripts/game/personality.gd`). Every man has a background (Coalition: farm boy, city
+  kid, college grad, career soldier, tradesman, reservist; Rebels: shepherd, street kid, student, old fighter,
+  shopkeeper, villager) that sets where four inclinations start: *nerve* (how fast fire pins him and he shakes
+  it off, when he gives up alone), *drive* (popping up under fire, the breath he takes at a door, running out
+  for a wounded man), *heart* (going for the wounded, smothering a grenade, how a friend's death and his first
+  kill hit him) and *discipline* (fire control, how fast his squad rallies). His temper (steady, brave,
+  reckless, cautious, nervous or cold) is read off those, never rolled, so what he says and does agree. A squad's
+  morale drains slower when its men are steady and rallies sooner when they're drilled. A long fight wears
+  on a man (*strain*, from wounds and friends killed beside him) and only quiet takes it off; meanwhile it
+  eats into his nerve. What he says (being hit, pinned, stacking on a door, going in, calling a room clear, a
+  mate down, his first kill) comes from the moment's usual lines and his own temper's and background's. In a
+  quiet spell an undisciplined man may let a round go by accident (and hear about it from his sergeant), and a
+  hunter (game only), a cold man (anything) or a reckless one may take a shot at an animal in front of him -
+  the animals are each player's own, so it happens where one is there to be shot. The personality is one int
+  per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
+  detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
+- **What men go through together** (`soldier.gd`, `World.remember`). Men who talk in a quiet spell may become
+  buddies (one each, in the same squad): a buddy goes for his wounded friend under heavier fire, follows him
+  through a door, and if he's killed shouts his name, grieves harder and, in the first real quiet, walks over to
+  kneel by him a moment. Each side keeps a short memory of the battle (first kills, men lost, rescues, a grenade
+  smothered, a negligent discharge, a shot animal, a house cleared, a man who hardened or broke), and men bring
+  it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
+  little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
+  so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
+  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
+  over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
+  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
+  cross (mercy).
+- **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
+  They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
+  man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
+  own man crouched still beside one for two seconds does too. Three meals (four for a cat) from one man and it
+  follows him about, runs from the fighting and comes back to him; if he's killed it lies down by him. A heart
+  shows over both when it takes to him. Its choices come off its own random numbers and it takes eids from a
+  range of its own (`Pet.EID0`), so the rest of the battle plays the same; `FL_NO_PETS=1` leaves them out.
+  Drawn on the coyote's frame with a dog's or a tabby's coat (`beast.gdshaderinc` species 3 and 4).
 - Animation: two-bone arm IK puts both hands on the weapon whatever it's doing: low ready, shouldered with a
   cheek weld and recoil, port arms at the sprint, the weapon at the ready at a jog, compressed ready when
   crouch-walking, kneeling and prone aim, stepping out and tilting round a corner to lean and fire, a magazine
@@ -537,8 +574,8 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   moving one way while he aims another turns his hips and legs towards where he's going and his shoulders
   back to the target. Kicking, lying on a grenade, cooking one (grenade in hand), breathing at rest, a
   knee-buckle before the fall, three ways to lie dead.
-- Kit: Coalition soldiers wear slate sneaking suits printed in a tonal slate camouflage under armour vests,
-  camouflage-covered helmets and goggles (or a bandana), codec headsets, shoulder, elbow, knee and shin pads, and
+- Kit: Coalition soldiers wear combat uniforms printed in a tonal slate camouflage under plate carriers,
+  camouflage-covered helmets with goggles (or a field cap behind the line), radio headsets and knee pads, and
   carry carbines with optics; Rebels wear balaclavas, berets, field caps and mismatched field jackets and trousers
   in surplus camouflage of every kind (or plain), with chest rigs or bandoliers, and carry AKs.
 
@@ -1464,7 +1501,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   actual model barrels, including separately positioned gunship guns. Tank drivers build into turns. Turrets accelerate into a traverse and brake onto
   the target, holding their world bearing as the hull turns underneath. The gunner holds a steady aim
   for 0.3 seconds before firing, and reacquires when switching targets. Without a target, the turret
-  returns forward by the shortest arc.
+  returns forward by the shortest arc (or, ordered to face a way, watches that way).
+- **Facing orders for vehicles** (`vehicle_approach.gd`): a move dragged out to set the facing makes ground
+  vehicles finish facing that way (`Vehicle.order_face`). How it gets there is weighed once the route is known:
+  each way (nose first, or backing along it) is timed (the turn to set off, the drive at forward or reverse
+  speed, the turn to the facing at the end) and charged for every metre that shows the side or rear towards the
+  facing, scaled by the armour it has. Backing is weighed only for short moves (60 m tracked, 35 m wheeled); under
+  3 m it just turns on the spot. A tracked hull pivots to the facing when it stops; a wheeled one, which can't,
+  gets a lead-in so its last 12 m run along the facing (or against it, backing in). The crew's own threat
+  watching gives way to an ordered facing. While the order is dragged, the cursor shows a broad facing arrow on
+  the ground, each vehicle's ghost hull at its stop with the front plate drawn heavy, a dashed route (blue when
+  backing) and **Drive in**, **Reverse in** or **Turn in place** (judged on the straight line), and a facing tick
+  on each man's cover pip.
 - **Crews think for themselves** (`vehicle_brain.gd`): tanks, IFVs, APCs and armed cars have a behaviour tree,
   walked twice a second. *Smoke and back out*: a missile or rocket launched at it, the crew fires its smoke
   dischargers and reverses out of the line of fire, front armour still towards the shooter, then carries on
@@ -2620,14 +2668,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Art direction: minimal modern-military hard-surface. Every box is chamfered so its edges catch the light; the
   palette is muted (low-contrast camo at a realistic scale, near-solid vehicle paint, parkerized gunmetal, faded
   civilian paint, weathered concrete, subdued ID panels and faded flags).
-- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are styled after the early Metal Gear Solid games: heroic,
-  heavy-shouldered figures with a strong silhouette, sculpted from lofted cross-sections (a deep chest tapering
-  to the waist, muscle on the limbs, a squared jaw and a heavy brow over narrowed eyes, big gauntleted gloves and
-  boots). The Coalition are FOXHOUND operators: slate-grey sneaking suits with a segmented belly, armour vests with
-  a high padded collar, layered shoulder pads, elbow, knee and shin guards, black webbing, a pistol strapped to
-  the thigh, and a helmet with goggles, a Genome trooper's balaclava with goggles down, or Snake's bandana, whose
-  tails stream out behind him as he runs. The Rebels are Genome and Gurlukovich soldiers: balaclavas with goggles
-  pushed up, berets pulled down over balaclavas, ushankas, Soviet field caps, watch caps and shemaghs, field
+- Soldiers (`soldier_model.gd`, `body_mesh.gd`) are sculpted from lofted cross-sections (a deep chest tapering
+  to the waist, muscle on the limbs, a squared jaw and brow, gloves and boots) and dressed in today's issue kit, to
+  sit beside the imported riflemen. The Coalition wear slate combat uniforms under square-cut plate carriers with a
+  cummerbund and magazine pouches, black webbing, a dump pouch on the thigh, knee pads, and a camouflage-covered
+  helmet with goggles and a radio headset (or a field cap). The Rebels are irregulars: balaclavas with goggles
+  pushed up, berets pulled down over balaclavas, ushankas, field caps, watch caps and shemaghs, field
   jackets worn long with turned-up collars and breast pockets, sleeves rolled on some, AK chest rigs or
   bandoliers. Each side reads at a glance from the camera: cool slate against warm olive and khaki. Kit worn
   over the body follows its shape (straps, pads and plates sit on the cross-sections they cover). Weapons at real
@@ -3087,7 +3133,7 @@ The detailed rifleman uses imported rifle locomotion, a captured kneel-to-prone 
 
 When the local Mixamo prone family is installed, forward/backward crawling, stops, idle, firing, reload and grenade throw use captured clips. The installed crouch-to-prone and prone-to-crouch transitions supply entry and recovery; the kneeling pair remains the fallback. A prone-specific captured flinch supplies frontal hit reactions while keeping the weapon grips. The shared controller preserves hand contacts during prone idle/fire and releases the hands for crawling, reloading and throwing. These local evaluation assets are not bundled automatically; missing clips retain the procedural fallback.
 
-Ordinary battles automatically use the bundled SWAT character for Coalition riflemen and medics. The medic keeps the marked aid pack and armband as the character moves or crouches to help a casualty. With only the original skinned pack installed, they use that character instead. Other units and missing-asset installations retain their procedural models. The viewer supports clip selection, scrubbing, bones, wireframes and projectile impacts; the playable controller exercises terrain, walking, crouching, jumping and reloads. Setup and exact limitations are in [the evaluation guide](../tests/mocap/SKINNED.md). Imported models, textures and animation sources are excluded from Git and releases.
+Ordinary battles automatically use the bundled SWAT character for every man on foot of both sides, reprinted in his side's camouflage: riflemen keep the character's own carbine, and every other job holds his own weapon (M249, PKM, AKM, carbine) on the character's rifle grip and carries his launcher, mortar tube or spade on its back, the launcher still swinging to the shoulder to fire. The medic keeps the marked aid pack and armband as the character moves or crouches to help a casualty. Vehicle crews, stretcher bearers and the drone operator keep their procedural models, as do the distant men's baked poses (`SoldierViewBatch`) and missing-asset installations. With only the original skinned pack installed, riflemen use that character instead. `--scenario=lineup` stands every kind of man on foot of both sides in two rows. The viewer supports clip selection, scrubbing, bones, wireframes and projectile impacts; the playable controller exercises terrain, walking, crouching, jumping and reloads. Setup and exact limitations are in [the evaluation guide](../tests/mocap/SKINNED.md). Imported models, textures and animation sources are excluded from Git and releases.
 
 Soldiers check space for the whole kneel-to-prone transition. If a wall blocks it, a stationary soldier can take a short backward step into clear space, settle the feet, and then lower into prone. The retreat is collision-swept, navigation-checked and bounded to 1.8 metres. New movement orders or a new obstruction cancel it. If no safe space exists, the soldier remains crouched. This authoritative movement is replicated normally.
 
@@ -3125,6 +3171,16 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   or bunker near the sight line; a gunship's rockets go where the nose points. Soldiers are no bodies a ray
   strikes, so the sight also looks for an enemy standing in its line (`Combat.man_on_line`, a little more room the
   further out he is) and the guns fire at him rather than past him.
+- **The gun is laid on what the sight is on** (`PilotView.lay`). The player's eye is not where the gun is (a metre
+  above the barrel from the hatch, metres above and behind it from outside), so a gun laid parallel to his line of
+  sight would pass under what he has in the middle of the screen, into the ground short of a man lying down. As a
+  tank's fire control does, the gun is laid from its own muzzle onto the point his line of sight meets (the ground,
+  a wall, a hull or a man in view: `PilotView.ranged`, out to 400 m), and the gun's mark is drawn at that range, so
+  once the turret has come round it sits on the sight's. Not for aircraft or for guns laid by range.
+- **Hand-laid fire on men.** A main gun's round bursts on the first enemy whose body is in its path
+  (`Vehicle._cannon_round`), for a crew's shot and a player's, rather than flying on through him to the ground
+  behind. A machine gun the player has laid on a man hits more often than a crew's (`PILOT_MG_ACC`: the aim is his),
+  out as far as the sight shows men (the gun's range times `Vision.PILOT_REACH_MG`), the odds thinning with range.
 - **What a crew with a player sees** (`Vision.piloted_eyes`). The commander's head out of the hatch watches
   `PILOT_ROUND` (3) times the vehicle's usual sight all round, and the gunner's magnified sight sees down the gun's
   line as far as it reaches (400 m for a cannon, missile or gun; a machine gun's range and a half), as a chain of

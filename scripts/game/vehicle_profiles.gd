@@ -58,13 +58,7 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 			pn = -pn
 		for i in range(1, n - 1):
 			_tri(vs, ns, r[0], r[i], r[i + 1], pn, pn, pn, pn)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
+	var am := Res.triangles(vs, ns)
 	_mc[key] = am
 	return am
 
@@ -135,13 +129,7 @@ static func revolve(prof: Array, segs := 24, crease := 50.0) -> ArrayMesh:
 			var f := (n0 + n1 + n2 + n3).normalized()
 			_tri(vs, ns, p0, p1, p2, n0, n1, n2, f)
 			_tri(vs, ns, p0, p2, p3, n0, n2, n3, f)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
+	var am := Res.triangles(vs, ns)
 	_mc[kk] = am
 	return am
 

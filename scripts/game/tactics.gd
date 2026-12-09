@@ -342,7 +342,7 @@ static func clear_call_tick(q: Squad) -> void:
 	for e in s.vis_targets:
 		if is_instance_valid(e) and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and SoldierBrain.house_at(q.world, e.position) == h:
 			return
-	s.say(_pick(q, ["Clear!", "Room clear!", "Clear! Next room!", "Building clear!"]) if q.team == 0 else _pick(q, ["Empty!", "Nobody here!", "Clear!"]), true)
+	s.say(s.line(Personality.CLEAR, ["Clear!", "Room clear!", "Clear! Next room!", "Building clear!"] if q.team == 0 else ["Empty!", "Nobody here!", "Clear!"]), true)
 	q.cleared[h.eid] = q.world.time
 	q.clearing.erase(h.eid)
 	q.world.stat("house_cleared")

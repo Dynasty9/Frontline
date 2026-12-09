@@ -639,6 +639,8 @@ func local_tick(dt: float) -> void:
 		var mine := controls.copy()
 		mine.seq = _seq
 		mine.snap()
+		if view != null:
+			view.lay(mine)
 		feed(vehicle, mine)
 		return
 	# His ticks keep the battle's time, not this computer's: a host running
@@ -656,6 +658,8 @@ func _local_step(dt: float) -> void:
 	var inp := controls.copy()
 	inp.seq = _seq
 	inp.snap()
+	if view != null:
+		view.lay(inp)
 	_dt = dt
 	_history.append(inp)
 	while _history.size() > HISTORY_MOST:
