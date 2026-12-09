@@ -2,6 +2,21 @@
 title = "Shelled ground looks shelled"
 summary = "Shell bursts no longer leave neat separate craters on green grass. Each one throws its earth and soot over the ground round it, and they add up: after a barrage the field is torn up, raw earth with the holes running together."
 kind = "improved"
+headline = true
+
+[[comparisons]]
+before = "before-wide.jpg"
+after = "after-wide.jpg"
+caption = "The same minute's barrage of 220 shells: separate craters on green grass before, one torn-up field of earth after"
+
+[[screenshots]]
+file = "torn-up-ground.jpg"
+caption = "Close to the ground: overlapping shell holes, thrown earth and clods, nothing left growing"
+
+[[videos]]
+file = "shelling-barrage.webm"
+poster = "shelling-barrage.jpg"
+caption = "A minute's barrage at four times speed: the ground darkens and tears up as the shells walk across the field, and napalm burns the flank"
 +++
 
 - Each burst throws a spray of loose earth and clods out round its hole, furthest along rays, and the grass under it is buried

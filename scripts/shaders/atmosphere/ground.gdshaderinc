@@ -943,7 +943,8 @@ void fragment() {
 				float sheen = max(damp * 0.6, hole * 0.7) + wet * 0.5;
 				moss_data = mix(moss_data, vec2(earth_data.x, mix(0.93, 0.5, clamp(sheen, 0.0, 1.0))), scar_cover);
 				// (all the soil's own relief: the turf's blades left in it read as fur)
-				moss_n = normalize(mix(moss_n, earth_n, scar_cover));
+				// (softened: at full strength the close scan's twigs and crumbs comb the low sun into a nap)
+				moss_n = normalize(mix(moss_n, normalize(mix(earth_n, geometric, 0.45)), scar_cover));
 				exposed *= 1.0 - scar_cover;
 				// the soot: a brown-grey smudge fading out well round a burst, black
 				// where it burnt hottest, fine grey ash on it in flecks (washed into

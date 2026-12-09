@@ -312,7 +312,7 @@ func _add_clods(p: Vector3, size: float) -> void:
 		var gy: float = world.ground_y(cp) if world else p.y
 		mm2.set_instance_transform(slot, Transform3D(b, Vector3(cp.x, gy + s * 0.045, cp.z)))
 		var k := randf_range(0.7, 1.1)
-		mm2.set_instance_color(slot, Color(0.32 * k, 0.25 * k, 0.18 * k))
+		mm2.set_instance_color(slot, Color(0.21 * k, 0.16 * k, 0.115 * k))  # (wet earth, darker than the dry soil it lands on)
 		_clod_n += 1
 	mm2.visible_instance_count = mini(_clod_n, MAX_CLODS)
 
