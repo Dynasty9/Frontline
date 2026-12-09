@@ -16,9 +16,9 @@ const MUZZLE := {
 	"pistol": [0.07, 0.15, 0.07, 0.03, 0.4, 0.12, 0.75, 0.55, 0.0, 380.0, 0.025],
 	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.3, 800.0, 0.045],
 	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.15, 420.0, 0.04],
-	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.34, 780.0, 0.055],
-	"minigun": [0.13, 0.36, 0.13, 0.03, 1.0, 0.3, 0.9, 0.3, 0.34, 820.0, 0.05],
-	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.34, 850.0, 0.075],
+	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.5, 780.0, 0.055],
+	"minigun": [0.13, 0.36, 0.13, 0.03, 1.0, 0.3, 0.9, 0.3, 0.5, 820.0, 0.05],
+	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.5, 850.0, 0.075],
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
 	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.5, 950.0, 0.07],
 }
@@ -525,8 +525,10 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	var fw: float = m[2] * rk
 	var life: float = m[3] * 1.4  # (held two frames: one reads as a flicker)
 	var s: float = m[5]
-	var k := randf_range(0.8, 1.2)
-	flame(p, dir * fl * randf_range(0.75, 1.25), fw * k, life, HOT)
+	var k := randf_range(0.75, 1.3)
+	if cam_d < 3.5:
+		return  # (a gun fired from right by the lens: its flash would only blot the view)
+	flame(p, dir * fl * randf_range(0.6, 1.4), fw * k, life, HOT)
 	# (close in, a flash this size and bright fills the view: it's the
 	# flame that should read, the flash only light round it)
 	flash(p + dir * fr * 0.5, fr * k * (0.8 if cam_d < 30.0 else 1.25), life * 0.8, HOT)
@@ -541,12 +543,14 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 		var sl := fl * randf_range(0.3, 0.45)
 		flame(p + dir * 0.03, (side + dir * 0.35).normalized() * sl, fw * 0.6, life * 0.8, HOT)
 		flame(p + dir * 0.03, (-side + dir * 0.35).normalized() * sl, fw * 0.6, life * 0.8, HOT)
-	elif randf() < 0.5:
-		# the flash hider's prongs split it into a little star of petals
+	else:
+		# the flash hider's prongs split it into a star of petals, never twice
+		# the same: three or four, turned any way, each its own length
 		var r0 := randf() * TAU
-		for i in 3:
-			var pd := (dir + side.rotated(dir, r0 + i * TAU / 3.0) * 0.7).normalized()
-			flame(p, pd * fl * randf_range(0.25, 0.38), fw * 0.4, life * 0.6, HOT)
+		var np := 3 + int(randf() < 0.5)
+		for i in np:
+			var pd := (dir + side.rotated(dir, r0 + i * TAU / float(np) + randf_range(-0.3, 0.3)) * randf_range(0.5, 0.9)).normalized()
+			flame(p, pd * fl * randf_range(0.2, 0.5), fw * randf_range(0.3, 0.5), life * 0.6, HOT)
 	if cam_d < 90.0:
 		light(p + dir * 0.3, float(m[4]) * 2.2, 4.0 + float(m[4]) * 4.0)
 	if cam_d < 110.0 and randf() < fx:
@@ -555,6 +559,9 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 		if randf() < 0.75:
 			# the haze that hangs round a gun and builds over a burst
 			puff(p + dir * 0.25 * sqrt(s), dir * randf_range(0.6, 1.4) * sqrt(s) + _jit(0.15), 0.03 + 0.06 * s, (0.35 + 0.6 * s) * randf_range(0.8, 1.2) * sqrt(rk), randf_range(1.8, 3.0), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.1 + 0.07 * minf(s, 1.5)), 2.5, 0.25)
+	if s >= 0.6 and cam_d < 110.0 and randf() < fx:
+		# a heavy gun's blast: a thick grey cloud out of the muzzle that hangs
+		puff(p + dir * 0.4, dir * randf_range(3.0, 5.0) + _jit(0.3), 0.15 * s, (0.7 + 0.5 * s) * sqrt(rk), randf_range(1.6, 2.6), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.22), 4.0, 0.25)
 	var gy := ground_y(p)
 	var fd := Defs.flat(dir)
 	if cam_d < 100.0 and p.y - gy < (0.5 if fl < 0.7 else 1.6) and fd.length() > 0.3 and randf() < 0.6 * fx:
@@ -799,7 +806,7 @@ func wp_burst(p: Vector3, cam_d: float) -> void:
 func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
 	var q := clampf(1.3 - cam_d / 140.0, 0.3, 1.0) * Settings.fx_mult()
 	var mark_cal := cal
-	cal *= 1.5 * read_k(cam_d)  # (over life size, to read from where the camera is)
+	cal *= 2.0 * read_k(cam_d)  # (over life size, to read from where the camera is)
 	var gy := ground_y(p)
 	var sc := sqrt(cal)
 	var sv := sqrt(mark_cal * 1.1)  # (what's thrown out flies at its real speed, however big it's drawn)
@@ -831,7 +838,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 				var sd := Vector3(cos(r0 + i * TAU / 4.0), 0.12, sin(r0 + i * TAU / 4.0))
 				puff(p + Vector3(0, 0.04, 0), sd * randf_range(2.5, 4.0) * sv, 0.05 * cal, randf_range(0.22, 0.32) * cal, randf_range(0.7, 1.1), Color(SOIL.r * 0.75, SOIL.g * 0.75, SOIL.b * 0.75, 0.6), 6.0, 0.03, 0.0, 0.5, delay)
 			# and the dust it leaves hanging, drifting off on the wind
-			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.45, 0.65) * cal, randf_range(2.4, 3.4), Color(SOIL.r * 0.7, SOIL.g * 0.7, SOIL.b * 0.7, 0.5), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
+			puff(p + Vector3(0, 0.25, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.45, 0.65) * cal, randf_range(3.0, 4.5), Color(SOIL.r * 0.7, SOIL.g * 0.7, SOIL.b * 0.7, 0.55), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sv, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
 			for i in int(3.0 * q * cal + 2.0):
@@ -1020,8 +1027,14 @@ func autocannon_burst(p: Vector3, cam_d: float, in_air: bool) -> void:
 	puff(at + up * 0.7, up * 0.6 + _jit(0.3), 0.4, randf_range(2.0, 2.6), randf_range(3.5, 5.0), Color(0.24, 0.23, 0.21, 0.55), 2.0, 0.3, 0.0, 1.0, 0.08)
 	if in_air:
 		return
-	# the earth it throws: a short fan, not the tall spike of a solid shot
+	# the earth it throws: a fan of it, and a dark column straight up out of
+	# the hole, so a burst walking along the ground reads as a line of them
 	var earth := SOIL.lerp(SOIL_GRIT, 0.5)
+	for i in 3:
+		puff(at, (up * 4.0 + _jit(0.5)).normalized() * randf_range(14.0, 22.0), 0.25, randf_range(0.8, 1.2), randf_range(1.0, 1.5), Color(earth.r * 0.6, earth.g * 0.6, earth.b * 0.6, 0.9), 5.0, 0.0, 3.0, 0.3)
+	for i in maxi(2, int(3.0 * q + 0.5)):
+		var ce := randf_range(0.05, 0.1)
+		chunk(at + up * 0.1, (up + _jit(0.8)).normalized() * randf_range(5.0, 10.0), Vector3(ce, ce * 0.8, ce), randf_range(5.0, 9.0), Color(0.2, 0.16, 0.11) * randf_range(0.8, 1.15), gy, 14.0, 0.4)
 	for i in maxi(2, int(5.0 * q + 0.5)):
 		var d := (up + _jit(0.75)).normalized()
 		puff(at, d * randf_range(7.0, 15.0), 0.2, randf_range(0.7, 1.05), randf_range(0.9, 1.4), Color(earth.r, earth.g, earth.b, 0.85), 4.5, 0.0, 3.0, 0.4)
