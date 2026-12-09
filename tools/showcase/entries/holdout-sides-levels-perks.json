@@ -1,0 +1,30 @@
+{
+  "entry": "changelog/unreleased/holdout-sides-levels-perks.md",
+  "title": "Holdout: play as the Rebels, five difficulty levels and perk trees",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "Holdout from either side (the Rebels hold the Redoubt against Coalition waves), five difficulty levels, per-side perk trees bought with command points earned by runs, wave title cards with a siren, next-wave intel and a boss health bar.",
+  "medium": "still",
+  "stage": "python tools/launch.py look --res 1600x900 -- --mission=holdout_r --play --holdout-level=2 --holdout-perks=four,extra,supply,redraw,wire,heavy_guns --screenshot=build/holdout/rebels-break.png --shot-at=20 --quit-after=22 --focus=10,90 --zoom=70 --pitch=-50 (wave-title: --mission=holdout --shot-at=77; boss: --mission=holdout_r --timescale=2 --shot-at=520; perk trees: --menu-panel=perks --perk-demo --menu-shot)",
+  "rationale": "What is new is on screen: the Rebels' side with its offers and the next wave's intel, the wave title card, a named enemy's health bar and the perk trees in the menu, so four stills show them. How the sides, levels and perks play is covered by tests/holdout.test.mjs and tests/unit/holdout_perks.gd.",
+  "source_ref": "claude/project-thread-pjxpc5 (Godot 4.7.2, Windows, RTX 3090, Forward+ High).",
+  "sources": [
+    {
+      "file": "changelog/unreleased/holdout-sides-levels-perks/rebels-break.jpg",
+      "sha256": "14a8d6cb351fb8ab86181999aa3c038aae6c2c150d81f41bb58ceebe106e06ef"
+    },
+    {
+      "file": "changelog/unreleased/holdout-sides-levels-perks/wave-title.jpg",
+      "sha256": "9613db898a630e0fc2cf40233013af97b9027e74b438d1f7b346136cb3099fe5"
+    },
+    {
+      "file": "changelog/unreleased/holdout-sides-levels-perks/boss.jpg",
+      "sha256": "fff9f4ad7e8d310535168f7ea1507993886966e0d211ff296c814a3e36598f35"
+    },
+    {
+      "file": "changelog/unreleased/holdout-sides-levels-perks/perk-trees.jpg",
+      "sha256": "492188a69283f14c73f935159c9178b687a3dbcdd70ff605eef54a411d0ad620"
+    }
+  ],
+  "output": null
+}

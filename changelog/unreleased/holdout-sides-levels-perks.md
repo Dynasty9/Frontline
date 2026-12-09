@@ -3,6 +3,22 @@ title = "Holdout: play as the Rebels, five difficulty levels and perk trees"
 summary = "Holdout can now be played from either side, at one of five levels from Recruit to Nightmare, and every run earns command points to spend on three perk trees per side. Waves now arrive with a siren and a title card, the next wave is scouted during the break, and named enemies get a health bar."
 kind = "new"
 headline = true
+
+[[screenshots]]
+file = "rebels-break.jpg"
+caption = "Playing as the Rebels on Veteran: the next wave scouted at the top, and four offers to pick from (one perk adds the fourth, another the redraw)."
+
+[[screenshots]]
+file = "wave-title.jpg"
+caption = "A wave comes on: a siren, and its title over the battlefield with the lanes it comes down."
+
+[[screenshots]]
+file = "boss.jpg"
+caption = "Wave 3 as the Rebels, led by the Coalition's up-armoured Humvee Reaper, its health bar at the top."
+
+[[screenshots]]
+file = "perk-trees.jpg"
+caption = "The perk trees in the menu: command points earned by runs, spent on three branches of four perks per side."
 +++
 
 - **Play as the Rebels:** hold the Redoubt and three outposts against the Coalition's rifle squads, Humvees, IFVs
