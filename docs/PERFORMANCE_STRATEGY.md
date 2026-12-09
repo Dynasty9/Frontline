@@ -52,6 +52,41 @@ counts simulated seconds. A slow simulation takes longer than that in wall time.
    (`script_export_mode=2`). Splitting or rewriting scripts to compile faster
    would cost a lot and gain almost nothing.
 
+### GDScript or native code? (9 December 2026)
+
+`tools/script_profile.py` runs Godot's script profiler from the command line,
+with calls into the engine timed apart from each script's own work. On main
+`ba1f794` (480 + 20 combat stress, headless, profiler on, so every figure is
+inflated by about 40%):
+
+| Per tick | ms |
+| --- | --- |
+| GDScript's own work, all functions | 21-25 |
+| Calls into the engine from scripts (Jolt rays and shape queries, AStar, the Rust kernels) | 1.8 |
+| Largest single function, `World.units_near` | 1.9-2.0 |
+| `soldier.gd`, about 100 functions | 9.4-11 |
+
+So the language is most of the simulation's cost, but no function is. The
+largest gain from porting any one or two hot paths is 1.5 to 2 ms a tick. The
+client's view scripts look the same (about 13 ms of own time a frame against
+3.6 ms of engine calls on the cloud's dummy renderer, `soldier_view_batch.gd`
+the largest at 2.9).
+
+The same spatial query written in Rust is 10 to 20 times faster than in
+GDScript (480 queries: 7.7 ms over soldier objects, 4.9 over packed arrays, 0.73
+with one Rust call per query, 0.38 in one batched call), but only when the
+callers take the results as a batch; the per-object prototype below lost.
+Hence: no wholesale port. C# has no browser export in Godot 4.6, and C++ would
+be a second toolchain beside Rust. Native code stays for batched numeric
+kernels (one call a tick over packed arrays), and a data-oriented native
+soldier core is worth its cost (about 15,000 lines) only if the target grows
+well past 500 units.
+
+```bash
+python tools/script_profile.py --godot godot            # the stress battle's simulation
+python tools/script_profile.py --report build/script_profile.json
+```
+
 ## Principles
 
 - **Measure first, every time.** A change is a speedup only if a paired run
