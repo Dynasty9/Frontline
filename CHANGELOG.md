@@ -331,7 +331,7 @@ The high-explosive rounds of IFVs, attack helicopters, gunboats and the ZU-23 us
 
 </details>
 
-#### Less rendering work on open ground and water
+#### Open ground and water are cheaper to draw
 
 Level ground needs fewer texture samples, and rivers and ponds use a lighter mesh. Distant sea sections can be skipped when they are off screen.
 
@@ -396,7 +396,7 @@ When shells, wrecks, fires and new walls change the ground, the route planner no
 
 </details>
 
-#### Reduce redraw work in the fire support panel
+#### A lighter fire support panel
 
 The fire support list spends less CPU time updating during a battle. Rows update their colors when a mission becomes ready or goes back on cooldown.
 
@@ -466,7 +466,7 @@ The High preset keeps models at full detail out to Medium distance instead of Fa
 
 </details>
 
-#### Medium and High shadows hand over without blending
+#### Cheaper shadows on Medium and High
 
 Below Ultra the sun's shadow cascades no longer fade into one another, which saves about 0.6 ms a frame.
 
@@ -478,7 +478,7 @@ Below Ultra the sun's shadow cascades no longer fade into one another, which sav
 
 </details>
 
-#### Medium and High shadows cost less
+#### Cheaper soft shadows on Medium and High
 
 Below Ultra the sun's shadows no longer widen with distance from what casts them, which saves about 0.8 ms a frame.
 
@@ -581,7 +581,7 @@ In a 480-soldier, 20-vehicle battle, measured as paired runs against the previou
 
 </details>
 
-#### Load recorded vehicle sounds on first use
+#### The menu opens without loading vehicle sounds
 
 The title menu skips loading six vehicle recordings. Each sound loads the first time it is needed and is reused for the rest of the session.
 
@@ -600,7 +600,7 @@ While the last of the scenery in view was being built, each frame of the loading
 
 </details>
 
-#### Squad and vehicle symbols drawn in fewer batches
+#### Squad and vehicle symbols are cheaper to draw
 
 The map symbols over squads and vehicles, and the strength pips under them, are now drawn together in a few batches instead of one at a time, which trims the interface's draw calls a little on a big battle's tactical map.
 
@@ -636,7 +636,7 @@ The Coalition's machine gunners, engineers and anti-tank men now wear the same m
 
 </details>
 
-#### Mountain clouds take less time to draw
+#### Mountain clouds are cheaper to draw
 
 Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon.
 
@@ -670,7 +670,7 @@ Sandbag walls no longer look like orange and white sweets: every side's bags are
 
 </details>
 
-#### Smoother frames in big battles: drawing has a thread of its own
+#### Smoother frames in big battles
 
 The game now draws each frame on a separate thread, alongside the battle's scripts instead of after them. In a 480-man battle at 1440p, frames came about 40% faster on an RTX 3090 and i9-11900K.
 
@@ -681,7 +681,7 @@ Until now every frame ran the game's scripts and then drew the scene, one after 
 
 </details>
 
-#### Lighter water rendering on maps without rivers
+#### Lighter water on maps without rivers
 
 On riverless maps, ponds and coastlines skip a 2 MiB river-current texture and its lookup for each water pixel.
 
@@ -1504,7 +1504,7 @@ A wire-guided anti-tank missile now trails its two control wires back to the lau
 
 </details>
 
-#### Less work per battle frame
+#### Smoother large battles, and a 60 FPS cap for new players
 
 The command HUD takes less time to refresh during large battles. New installations start with a 60 FPS cap, and existing installations keep their saved frame-rate setting.
 
@@ -1596,7 +1596,7 @@ Distant trees, houses and scenery now switch to lighter versions of themselves, 
 
 </details>
 
-#### The far woods are planted while the battle loads, not in one long frame
+#### No pause while the far woods are planted
 
 Working out where the tens of thousands of trees beyond the map stand held the loading screen still for most of a second. It now happens in the background while the rest of the battle comes in.
 
@@ -1681,7 +1681,7 @@ A grass fire is now a low ragged line of flame working out over black, burnt gro
 
 </details>
 
-#### Grass, reeds and bushes cost the graphics card less
+#### Grass, reeds and bushes are cheaper to draw
 
 Each grass clump, reed bed and bush now shares the corners of its blades and leaves between their triangles, so the card places far fewer points for the same picture.
 
@@ -1733,7 +1733,7 @@ The ground is no longer a clean lawn: rubble and grit round the houses and walls
 
 </details>
 
-#### The loading screen stops waiting on the distant soldiers
+#### The loading screen no longer waits on distant soldiers
 
 The last stretch of a battle's loading screen was spent making the figures soldiers are drawn as far from the camera, one a frame. They're now made as fast as the computer can, and the screen lifts sooner.
 
@@ -1772,7 +1772,7 @@ From the command height, soldiers are drawn a little larger and their dark kit a
 
 </details>
 
-#### The menu gets a little more of the battle ready
+#### Battles start a little sooner from the menu
 
 While you're in the menu the game now also builds the shapes the trees come in and reads the soldiers' animations, a third of a second less of the first loading screen.
 
@@ -1840,7 +1840,7 @@ Field trees now grow tall, spreading, leaning or forked, in many greens. Shrubs,
 
 </details>
 
-#### Skip distant terrain outside the camera view
+#### Less drawing beyond the battlefield
 
 The game draws the hills beyond the battlefield in patches, so looking into the map lets it skip off-screen terrain.
 
@@ -1853,7 +1853,7 @@ Low preset at 800 × 450 with the Compatibility renderer.
 
 </details>
 
-#### Load multiplayer screens and battle panels on first use
+#### Menus and battle panels open when you need them
 
 The title menu waits until you open the server browser, lobby, host setup, or sign-in form to build that screen. Battles do the same for the Field Manual, statistics, Settings and the controls reference.
 
@@ -1864,7 +1864,7 @@ Opening a Field Manual entry directly builds just that model. Reopening the Fiel
 
 </details>
 
-#### Less work before the main menu
+#### The main menu appears sooner
 
 The operation, mission, service record and insignia panels are built the first time you open them and reused on later visits.
 
@@ -2122,7 +2122,7 @@ The shared surface material (walls, roofs, vehicles, props, paving) could cut a 
 
 </details>
 
-#### Faster fog-of-war rendering
+#### Faster fog of war
 
 On elevated maps, refreshing fog on the battlefield and minimap takes less CPU time, especially when many units are holding position.
 
@@ -2188,7 +2188,7 @@ River banks, ponds and beaches are dressed: reeds in seed, cobbles and stranded 
 
 </details>
 
-#### Less rendering work on rivers and coastlines
+#### Rivers and coasts are cheaper to draw
 
 Rivers and ponds skip the ocean swell calculation. Sunlight on the shallows takes less work to draw on High and Ultra water quality.
 
@@ -2249,7 +2249,7 @@ Men moving off from a wall they were firing over walk properly instead of glidin
 
 </details>
 
-#### Close the second game after opening a link
+#### No stray second game after opening a link
 
 Opening a Frontline link with the game already running could leave a second copy stuck in the background. That copy now exits as soon as it passes the link to the open game.
 
@@ -3098,7 +3098,7 @@ The ground that bodies, wrecks and thrown debris land on is laid under the camer
 
 </details>
 
-#### Posts, pipes and wheels are made without asking the graphics card
+#### Posts, pipes and wheels are made faster
 
 Straight cylinders in models (posts, pipes, barrels, wheels) are now worked out from one kept cylinder of their kind instead of being read back from the graphics card one by one: about half a second off loading a town battle, and less stutter as new vehicles come into view.
 
@@ -3190,7 +3190,7 @@ Stop signs read STOP in proper road-sign lettering on weathered reflective sheet
 
 </details>
 
-#### Woods are put together without fetching each tree again
+#### Woods appear without hitches
 
 The scanned trees the woods are made of are now kept for the whole battle, instead of being loaded again, and read back from the graphics card, whenever a tree went up after the last one had been tidied away: about seven tenths of a second off loading a battle, and less stutter as woods come into view.
 
@@ -3380,7 +3380,7 @@ Jets, gun runs and gunships now bank into their turns, dive to aim, and climb aw
 
 </details>
 
-#### Soldiers animate for a fraction of the cost
+#### Nearby soldiers cost far less to animate
 
 The men near the camera are animated from tables of their motion-capture clips, worked out once, instead of running the animation system for every man every frame: the soldiers' share of a frame drops from about 21 ms to 4.
 
@@ -3896,7 +3896,7 @@ RPGs, recoilless rounds, ATGMs and SAMs now fly with a small white-hot flame and
 
 </details>
 
-#### Woods merge for drawing without hitches
+#### Woods come into view without hitches
 
 The merged meshes the game draws a block of woods or houses with are now made in pieces of a bounded size, so no single step of merging a wood takes more than a few milliseconds.
 
@@ -5480,7 +5480,7 @@ For context, the [released impact close-up](https://github.com/Dynasty9/Frontlin
 
 </details>
 
-#### Give supply-dump fence supports room
+#### Supply-dump fences have room for their supports
 
 The bench beside the town's supply dump sits farther from the temporary fence, leaving room for its diagonal supports and concrete feet.
 
@@ -6310,7 +6310,7 @@ Vehicles carry proper 200-litre drums and hang their spare wheels on real carrie
 
 </details>
 
-#### Lighter vehicle models
+#### Vehicles get ready faster
 
 Every vehicle model now has about 45% less geometry and builds about 38% faster, and looks the same.
 
@@ -6507,7 +6507,7 @@ The Windows installer unpacks the game in seconds instead of sitting on a stuck 
 
 </details>
 
-#### Make the GPU benchmark clear about Time passes
+#### The graphics benchmark is clear about Time passes
 
 The stationary GPU benchmark now marks Time passes as unmeasured instead of implying that it can price a moving sky while the battle clock is held.
 
@@ -6900,7 +6900,7 @@ Select a boat and press F10 to reach Stern quarter. The horizon stays level as t
 
 </details>
 
-#### Buildings built from shared parts
+#### Better-built houses, huts and defences
 
 Houses, huts, sheds and defences now share one set of walls, roofs, windows, doors, fittings and wire. Roofs sit on their walls, gutters and downpipes take the rain, and the town has brick and stone houses among the rendered ones.
 
@@ -7297,7 +7297,7 @@ The defensive-battle scenario now carries its trench line across both flank empl
 
 </details>
 
-#### Shared antennas, mirrors and hollow gun barrels
+#### Swaying antennas, real mirrors and hollow gun barrels
 
 Vehicle radio whips gain spring mounts, mirrors gain housings and reflective faces, and major tank and artillery guns gain open muzzles and segmented thermal sleeves.
 
@@ -7321,7 +7321,7 @@ Vehicle radio whips gain spring mounts, mirrors gain housings and reflective fac
 
 </details>
 
-#### Better-built vehicle equipment
+#### Better-built vehicle gear
 
 Shared vehicle equipment gains formed container shoulders, open chassis rails, forklift-ready pallets, winch housings and more convincing attachment hardware.
 
@@ -7336,7 +7336,7 @@ Shared vehicle equipment gains formed container shoulders, open chassis rails, f
 
 </details>
 
-#### Round headlights with fitted optical detail
+#### Round headlights with a real lens
 
 Round headlights now have a fitted rim, shallow reflector and ribbed lens detail across 19 vehicle families, while keeping their distinctive housings and guards.
 
@@ -7376,7 +7376,7 @@ Military trucks gain deeper radiator grilles and hollow exhaust outlets. Shared 
 
 </details>
 
-#### Shared vehicle baskets, guards and equipment
+#### Stowage baskets, sprockets and guards on vehicles
 
 Vehicle equipment gains open stowage baskets, toothed sprockets, fitted panels and shared construction for aircraft, truck and marine fittings.
 
@@ -7391,7 +7391,7 @@ The pass also moves more doors, windows, grilles, bins, steps, seats and exhaust
 
 </details>
 
-#### Shared vehicle equipment with more convincing construction
+#### Detailed cans, periscopes, hatches and lights on vehicles
 
 Fuel cans, ammo cans, shackles, smoke tubes, periscopes, hatches, tail lights, lifting eyes and rectangular headlights gain shared detail across the vehicles that use them.
 
@@ -7541,7 +7541,7 @@ The initial click stays the centre of the strike. A click without dragging keeps
 
 ### New
 
-#### Playable character animation playground
+#### Walk a soldier yourself in the animation playground
 
 Walk the SWAT preview over varied terrain, work, reload and inspect every available animation.
 
@@ -7558,7 +7558,7 @@ Double-click `Character Playground.cmd` in the checkout. This local tool require
 
 ### Improved
 
-#### Animation review queue
+#### Review soldier animations in a viewer
 
 Review every locally installed character clip and the infantry gameplay pose set, with saved approval decisions and notes.
 
@@ -7603,7 +7603,7 @@ These clips contain real engine audio recorded with the picture. They are contro
 
 </details>
 
-#### Bundled infantry character and animations
+#### The SWAT soldier comes with the game
 
 The optional SWAT character and its animations now travel with Frontline instead of requiring local asset downloads.
 
@@ -7616,7 +7616,7 @@ The SWAT character, 262 animation scenes, textures and rifle are bundled as comp
 
 </details>
 
-#### Captured rifle strikes and ladder climbing
+#### Soldiers strike with the rifle and climb ladders
 
 SWAT rifle strikes and watchtower climbing use captured motion, with smoother activity and weapon transitions.
 
@@ -7637,7 +7637,7 @@ Eleven additional animation clips are bundled with the optional SWAT character. 
 
 </details>
 
-#### Captured injury motion and safer prone practice
+#### Wounded soldiers limp and stagger
 
 The optional infantry preview uses captured limping and dazed motion, and the playground makes room before lying down near a wall.
 
@@ -7657,7 +7657,7 @@ These archived fixture recordings predate the later foot-plant correction. The s
 
 </details>
 
-#### Captured kneeling and crouched grenade throws
+#### Realistic kneeling and crouched grenade throws
 
 The optional imported rifleman uses captured stationary stance changes and a crouched throw.
 
@@ -7676,7 +7676,7 @@ These optional source assets remain local. The recording uses the shared game co
 
 </details>
 
-#### Captured rifle crawl and prone actions
+#### Realistic crawling and prone actions
 
 The optional imported rifleman uses captured crawling, stops and prone actions.
 
@@ -7693,7 +7693,7 @@ The optional assets remain local; installations without them retain the fallback
 
 </details>
 
-#### Steadier foot plants and a restrained rifle hop
+#### Steadier feet and a calmer rifle
 
 The optional SWAT character keeps its planted boots steady, uses a lower rifle hop, and gains captured relaxed idles.
 
@@ -7718,7 +7718,7 @@ These recordings show controlled local fixtures. The source assets remain local 
 
 </details>
 
-#### Infantry animation and impact preview
+#### A motion-captured rifleman (preview)
 
 An optional skinned rifleman preview adds captured movement, grounded feet, rifle grips and physical hit reactions. Soldiers make room before going prone beside walls.
 
@@ -7951,7 +7951,7 @@ The aircraft preview previously applied the camera position in the tilted RTS ri
 
 ### Fixed
 
-#### Steadier rifle grips and directional crouching
+#### Steadier rifle grips and crouching
 
 Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt.
 
@@ -7985,7 +7985,7 @@ Standing and kneeling infantry now retain their cover firing pose instead of rev
 
 </details>
 
-#### Crawl, throw and crouch recovery fixes
+#### Smoother crawling, throwing and crouching
 
 Reach forward while crawling, keep grenade throws grounded, and settle crouched feet without inverted toes.
 
@@ -8006,7 +8006,7 @@ The video uses fixed-step capture in a controlled preview with actual character 
 
 </details>
 
-#### Jump animation follows the landing
+#### Jumps land when the feet touch down
 
 The character playground keeps the captured jump pose airborne until the character touches down.
 
@@ -8025,7 +8025,7 @@ Early, normal and delayed landing timing and the playground controls were checke
 
 </details>
 
-#### Ladder contacts and platform exit
+#### Soldiers climb ladders hand over hand
 
 SWAT climbers plant hands and boots on the tower ladder and step onto the platform before standing.
 
@@ -8098,7 +8098,7 @@ Greener gullies, contour-following woods and vegetation on mountain ledges repla
 
 </details>
 
-#### Break up mountain silhouettes
+#### Mountains with varied, natural shapes
 
 Uneven mountain groups, lower passes and reshaped cliff shoulders replace repetitive ridges, with more varied moss-to-rock transitions.
 
@@ -8127,7 +8127,7 @@ Approach informed by [Wargaming's environment workflow](https://wargaming.com/en
 
 </details>
 
-#### Separate distant mountain ranges with sky haze
+#### Haze between distant mountain ranges
 
 Optional alpine haze takes on the sky colour and settles lightly into lower valleys.
 
@@ -8268,7 +8268,7 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 </details>
 
-#### Add directional weathering to cliffs
+#### Weather stains streak down the cliffs
 
 Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.
 
@@ -8293,7 +8293,7 @@ Technique reference: [research source](https://developer.nvidia.com/gpugems/gpug
 
 </details>
 
-#### Smoother large battles
+#### Smoother orders for large formations
 
 Large formation orders take less work, and pointer feedback updates independently of squad counters.
 
@@ -8546,7 +8546,7 @@ The cargo truck gains framed windows, wipers, tyre tread and distinct load hardw
 
 </details>
 
-#### Frame the alpine battlefield with a photographic daylight sky
+#### A real daytime sky over the mountains
 
 Natural cloud forms and a sun-aligned photographic sky replace the plain daylight backdrop.
 
@@ -8567,7 +8567,7 @@ Daylight uses a bundled 2K CC0 HDR panorama from Poly Haven, rotated to match th
 
 </details>
 
-#### Steadier minimap updates
+#### A steadier minimap
 
 Minimap drawing is spread across frames while camera and pointer feedback stays responsive.
 
@@ -8595,7 +8595,7 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 </details>
 
-#### Separate ranges with distance-based scattering
+#### Distant ranges fade into haze
 
 Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail.
 
@@ -8618,7 +8618,7 @@ The revision reduces the broad pale wash, delays scattering until beyond nearby 
 
 </details>
 
-#### Give geological layers surface relief
+#### Rock layers stand out from the cliffs
 
 Rock beds catch light along their ledges instead of appearing only as painted colour bands.
 
@@ -8639,7 +8639,7 @@ Research: [primary reference](https://developer.nvidia.com/gpugems/gpugems3/part
 
 </details>
 
-#### Blend rock detail across different scales
+#### Cliffs without repeating patterns
 
 Broad cliff fractures and smaller joint patterns break up recognisable repeated rock tiles.
 
@@ -8660,7 +8660,7 @@ Research: [primary reference](https://developer.nvidia.com/gpugems/gpugems3/part
 
 </details>
 
-#### Distinguish loose scree from solid cliffs
+#### Loose scree at the foot of cliffs
 
 Sheltered lower slopes collect pale loose stone while exposed walls retain darker bedrock.
 
@@ -8685,7 +8685,7 @@ Scree now forms irregular drainage fans instead of repeating yellow bands across
 
 </details>
 
-#### Break up smooth snow with wind-shaped surface detail
+#### Wind-shaped snow
 
 Snow shelves gain shallow wind grooves and granular highlights instead of perfectly smooth white surfaces.
 
@@ -8710,7 +8710,7 @@ Snow collects in connected sheltered shelves with irregular wind-scoured rock wi
 
 </details>
 
-#### Give damp cliff streaks a wet surface response
+#### Damp streaks down the cliffs
 
 Sheltered runoff channels darken and develop a restrained sheen while exposed rock remains dry.
 
@@ -8737,7 +8737,7 @@ Wet cliffs now show broad connected drainage stains and smaller vertical tributa
 
 </details>
 
-#### Replace cone-like spruce tiers with ragged boughs
+#### Spruces with ragged branches
 
 Conifers have broken, asymmetric branch silhouettes that read as trees against rock and snow.
 
@@ -8760,7 +8760,7 @@ Spruce sprays have divided tips and irregular branch lengths, producing fuller f
 
 </details>
 
-#### Give alpine stones angular fractured shapes
+#### Broken, angular boulders
 
 Stones at the mountain foot have irregular broken faces instead of flattened round primitives.
 
@@ -8789,7 +8789,7 @@ Alpine dressing combines slabs, angular cobbles and smaller fragments in denser,
 
 </details>
 
-#### Make meadow colour follow broad soil pockets
+#### Meadows in patches of dry and lush grass
 
 Connected dry grass and richer moss patches replace evenly green valley floors.
 
@@ -8812,7 +8812,7 @@ Meadow colour follows shelter and aspect more strongly, with quieter dry-grass c
 
 </details>
 
-#### Blend gravel into alpine shorelines
+#### Gravel shores in the mountains
 
 Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.
 
@@ -8839,7 +8839,7 @@ Shorelines now blend neutral gravel, darker washed margins and exposed sand thro
 
 </details>
 
-#### Give rock crevices more depth
+#### Deeper shadows in rock crevices
 
 Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.
 
@@ -8864,7 +8864,7 @@ Technique reference: [research source](https://developer.nvidia.com/gpugems/gpug
 
 </details>
 
-#### Break up repeating cliff textures
+#### Cliff faces that don't repeat
 
 World-space texture warping breaks up repeated slab patterns without adding material samples.
 
@@ -8889,7 +8889,7 @@ Technique reference: [research source](https://developer.nvidia.com/gpugems/gpug
 
 </details>
 
-#### Break up alpine snowfields
+#### Natural snowfields
 
 Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.
 
@@ -8960,7 +8960,7 @@ Tracks and wheels choose suitable slopes, and infantry wade through shallows ins
 
 </details>
 
-#### Connect houses and streets with gardens, paths and grounded furniture
+#### Gardens, paths and worn streets in towns
 
 Scanned materials, weathered roads and leafy canopies give towns and their surrounding hills more natural detail.
 
@@ -9192,7 +9192,7 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 ### Improved
 
-#### Less work during busy battles
+#### Smoother busy battles
 
 Busy battles spend less time maintaining routes and rebuilding animated combat markers.
 
@@ -9219,7 +9219,7 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 </details>
 
-#### Less repeated work in large battles
+#### Large battles waste less effort
 
 Large battles avoid repeated scenery and visibility work while keeping the battlefield responsive.
 
@@ -9411,7 +9411,7 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 </details>
 
-#### Large-battle simulation and rendering improvements
+#### Larger skirmishes run more smoothly
 
 Play larger skirmishes with less repeated simulation work and more efficient distant-unit drawing.
 
@@ -9545,7 +9545,7 @@ Changelog presentation comparison, not gameplay: the top 1,000 pixels of this en
 
 ### Fixed
 
-#### Keep large interfaces within reach
+#### Menus stay within reach in small windows
 
 Keep menus, controls and multiplayer rosters reachable in small windows and at large interface scales.
 

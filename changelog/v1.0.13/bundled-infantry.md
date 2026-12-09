@@ -1,5 +1,5 @@
 +++
-title = "Bundled infantry character and animations"
+title = "The SWAT soldier comes with the game"
 summary = "The optional SWAT character and its animations now travel with Frontline instead of requiring local asset downloads."
 kind = "improved"
 [[screenshots]]

@@ -1,5 +1,5 @@
 +++
-title = "Jump animation follows the landing"
+title = "Jumps land when the feet touch down"
 summary = "The character playground keeps the captured jump pose airborne until the character touches down."
 kind = "fixed"
 [[videos]]

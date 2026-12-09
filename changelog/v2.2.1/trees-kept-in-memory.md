@@ -1,5 +1,5 @@
 +++
-title = "Woods are put together without fetching each tree again"
+title = "Woods appear without hitches"
 summary = "The scanned trees the woods are made of are now kept for the whole battle, instead of being loaded again, and read back from the graphics card, whenever a tree went up after the last one had been tidied away: about seven tenths of a second off loading a battle, and less stutter as woods come into view."
 kind = "improved"
 +++
