@@ -446,6 +446,40 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Ambush Alley** | Rebels | Set up above the lane and destroy at least three convoy vehicles. First damage starts a visible forty-five-second QRF clock; further hits do not reset it. Its Hunter enters on the village road, then advances toward the ambush. Destroying the fourth convoy vehicle is optional; three unlock extraction. Extract sixty percent of surviving fighters before the escape deadline. |
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
+| **Holdout** | Coalition | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave). See below. |
+
+### Holdout, the wave defence
+
+A valley of its own (the small hand-laid arena): FOB Bastion, the HQ, at the south end with a Barracks beside it,
+three lanes running north from it, and on each lane an outpost (a small FOB with a manned gun nest, earth baskets,
+sandbags and a lookout tower). The Rebels come down the lanes in waves: one lane on the first, two on the second,
+all three after. Each wave is bought from points that grow faster than the wave count (fighter cells, PKM and RPG
+teams, then diggers, mortars, FPV teams, technicals, BTRs with their sections, AA technicals and, from wave 8, old
+tanks), and comes on group by group. They march the lane, assault its outpost, and only go on to the HQ once the
+outpost is theirs (vehicles once nothing of ours is left at it). A wave is held when nothing is left of it but two or
+fewer stragglers or men running for home; after five minutes the next comes anyway.
+
+- **Bosses:** every third wave is led by a named vehicle with far more hit points and an escort (Hammer the gun
+  truck, the Ox, Grinder the command BTR with paratroopers behind it, the Iron Column's two tanks); a destroy
+  objective tracks it, and killing it pays 150 supply. The endless run goes round them again, tougher each time.
+- **Battlefield events** from wave 2: mortars or a rocket barrage on an outpost, a smoke screen with a cell coming
+  through it, an FPV drone swarm, a flanking party between the lanes, a strafing run, paratroopers behind the outposts.
+- **Supply** is all at the HQ: 700 to start, wave pay (120 + 15 a wave, +40 for each outpost still held), 2 for each
+  enemy taken down, and a drop each wave (an ammo cache under smoke behind the outposts; the first of ours to reach it
+  brings in its supply, and it stays as a cache). It pays for squads, building and support, as in a battle; outposts
+  being FOBs, you can build round them too.
+- **Outposts** gun their lane, heal men nearby out of a fight, raise the unit cap and pay at every wave's end. One
+  is lost when it's captured like any FOB, and can be taken back. The HQ is a last stand (four times slower to
+  capture); losing it ends the run. The force being wiped out doesn't: the Barracks can still train.
+- **Offers:** before the first wave and after each one, three to pick from (one each of men, kit and fire support
+  where it can): squads or vehicles at the HQ, research upgrades or standing improvements (more wave pay, kill
+  bounty, faster healing, a second drop, a factory), or a support kind on call from then on. Any player on the side
+  may pick; if nobody does, the first is taken when the wave comes. **Next wave now** cuts the break short.
+- **HUD:** the wave, the hostiles left (or the break's countdown) and the waves held as a bar, top centre; the offers
+  as cards under it. Objectives list the HQ, the outposts (lettered W, C, E), the wave, any boss and any drop.
+
+The code: `scripts/game/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`. `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
+
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
 
 - **Objectives** sit top right with the mission clock: each has a letter, and the same letter marks it on the

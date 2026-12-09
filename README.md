@@ -81,6 +81,7 @@ Want something shorter, with a story? **Missions** on the main menu has five-min
 - **Sky Hook**: carry a tank destroyer to a cut-off outpost under a helicopter, then stop the armour coming for it.
 - **Ambush Alley**: play the Rebels, ambush a Coalition convoy and vanish before the reaction force arrives.
 - **Kingpin**: raid the town at night, pursue a fleeing Rebel commander and withdraw before the road out closes.
+- **Holdout**: a longer one, about forty minutes. Hold FOB Bastion and three outposts against twelve ever-bigger waves coming down a valley's lanes, every third led by a named vehicle. Earn supply as you hold, spend it on squads, wire, mines and gun nests, and between waves pick one of three offers: men, kit or fire support. **Holdout: Endless** has no last wave.
 
 Objectives are marked on screen and on the map, and radio warnings announce major threats. Coalition missions also have optional goals for preserving key vehicles. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
 

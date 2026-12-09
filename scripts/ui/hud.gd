@@ -124,6 +124,7 @@ var _log_key: Label  # and, after it, the key that closes it
 var toasts: HudToasts
 var radio: HudRadio  # the command net, low in the middle
 var objectives: HudObjectives
+var holdout: HudHoldout
 var coach: HudCoach
 var log_panel: PanelContainer
 var log_box: RichTextLabel
@@ -291,6 +292,14 @@ func _ready() -> void:
 	objectives.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objectives.visible = false
 	root.add_child(objectives)
+
+	# the wave defence's wave, top centre, and its offers between waves
+	holdout = HudHoldout.new()
+	holdout.hud = self
+	holdout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holdout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holdout.visible = false
+	root.add_child(holdout)
 
 	# the coach: a mission step's prompt, and what it points at (over everything)
 	coach = HudCoach.new()

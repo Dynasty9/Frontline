@@ -4219,8 +4219,9 @@ func _fob_tick() -> void:
 	var enemy := 1 - team
 	var old := cap_prog
 	if counts[enemy] > 0 and counts[team] == 0:
-		# a side's last FOB is its last stand: four times slower to take
-		var last := world.rules.fobs(team).size() <= 1
+		# a side's last FOB is its last stand: four times slower to take (and
+		# so is a wave defence's HQ, whatever outposts still stand)
+		var last := world.rules.fobs(team).size() <= 1 or has_meta("hq")
 		if cap_team != enemy:
 			cap_team = enemy
 			cap_prog = 0.0
