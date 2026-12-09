@@ -527,7 +527,9 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	var s: float = m[5]
 	var k := randf_range(0.8, 1.2)
 	flame(p, dir * fl * randf_range(0.75, 1.25), fw * k, life, HOT)
-	flash(p + dir * fr * 0.5, fr * k, life * 0.8, HOT)
+	# (close in, a flash this size and bright fills the view: it's the
+	# flame that should read, the flash only light round it)
+	flash(p + dir * fr * 0.5, fr * k * (0.7 if cam_d < 30.0 else 1.0), life * 0.8, HOT)
 	if cam_d > 140.0:
 		return
 	var side := dir.cross(Vector3.UP)
@@ -542,7 +544,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 		var r0 := randf() * TAU
 		for i in 3:
 			var pd := (dir + side.rotated(dir, r0 + i * TAU / 3.0) * 0.7).normalized()
-			flame(p, pd * fl * randf_range(0.35, 0.5), fw * 0.45, life * 0.7, HOT)
+			flame(p, pd * fl * randf_range(0.25, 0.38), fw * 0.4, life * 0.6, HOT)
 	if cam_d < 90.0:
 		light(p + dir * 0.3, float(m[4]), 2.5 + float(m[4]) * 2.4)
 	if cam_d < 110.0 and randf() < fx:
@@ -811,7 +813,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			# the way the round came, falling back as it spreads
 			var d := (up + back * 0.4).normalized()
 			for i in maxi(3, int(6.0 * q * sc + 0.5)):
-				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sv, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.1), Color(SOIL.r, SOIL.g, SOIL.b, 0.7), 7.0, 0.05, 1.2, 0.4, delay)
+				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sv, 0.05 * cal, randf_range(0.24, 0.38) * cal, randf_range(0.7, 1.2), Color(SOIL.r * 0.85, SOIL.g * 0.85, SOIL.b * 0.85, 0.85), 7.0, 0.05, 1.2, 0.4, delay)
 			# the spike: a thin jet of earth straight up out of the hole, the
 			# first thing the eye catches of a round going in
 			for i in 3:
@@ -828,7 +830,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			# and then a spark struck off it
 			var d := (back + up * 0.2).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
-				puff(p + back * 0.05, (d + _jit(0.3)).normalized() * randf_range(3.0, 6.5) * sv, 0.03 * cal, randf_range(0.14, 0.24) * cal, randf_range(0.5, 0.9), Color(0.58, 0.57, 0.54, 0.58), 8.0, 0.05, 0.6, 0.4, delay)
+				puff(p + back * 0.05, (d + _jit(0.3)).normalized() * randf_range(3.0, 6.5) * sv, 0.03 * cal, randf_range(0.2, 0.32) * cal, randf_range(0.6, 1.0), Color(0.58, 0.57, 0.54, 0.75), 8.0, 0.05, 0.6, 0.4, delay)
 			puff(p + back * 0.15, back * 0.5 + _jit(0.2), 0.08 * cal, randf_range(0.5, 0.75) * cal, randf_range(2.2, 3.2), Color(0.57, 0.56, 0.54, 0.34), 2.0, 0.14, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.55)).normalized() * randf_range(3.5, 8.0) * sv, randf_range(0.35, 0.65), Color(0.42, 0.41, 0.39, 0.85), 0.012 * sc, 0.02, 1.8, gy, delay)
@@ -843,7 +845,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			# sandbags and packed earth: a dry burst of sand and dust, no chips
 			var d := (back * 0.8 + up * 0.6).normalized()
 			for i in maxi(2, int(3.0 * q * sc + 0.5)):
-				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sv, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.0), Color(0.56, 0.49, 0.37, 0.6), 7.0, 0.05, 1.0, 0.4, delay)
+				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sv, 0.04 * cal, randf_range(0.24, 0.38) * cal, randf_range(0.7, 1.1), Color(0.5, 0.43, 0.32, 0.82), 7.0, 0.05, 1.0, 0.4, delay)
 			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.55, 0.8) * cal, randf_range(2.4, 3.4), Color(0.55, 0.5, 0.4, 0.36), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sv, randf_range(0.45, 0.75), Color(0.3, 0.25, 0.17, 0.9), 0.011 * sc, 0.02, 2.0, gy, delay)
@@ -1187,7 +1189,7 @@ void vertex() {
 		// never thinner than a few pixels, however far off: it dims instead
 		float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(ph, 1.0)).z, 0.1);
 		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		float w = max(prm.y, px * 3.0);
+		float w = max(prm.y, px * 4.2);
 		v_k = clamp(prm.y / w, 0.4, 1.0);
 		// from a little in front of the head (room for its glow) back to the
 		// end of the tail
