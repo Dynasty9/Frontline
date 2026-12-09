@@ -366,7 +366,21 @@ static var _prune_at := 1024
 ## Shader source for this renderer: what every shader with instance uniforms
 ## is compiled from (see per_material).
 static func code(src: String) -> String:
-	return src.replace("instance uniform ", "uniform ") if per_material else src
+	if not per_material:
+		return src
+	return _slot_hint.sub(src.replace("instance uniform ", "uniform "), "", true)
+
+
+## Instance uniforms of shaders that can share one object (a merged block of
+## scenery, a man and his kit) share its slots by index, and Godot numbers them
+## in the order they're declared: SURFACE_SHADER holds tint 0, pofs 1, snow_k 2,
+## armour_section 3; the foliage, wire mesh and netting shaders tint 0; the
+## netting's other colours 4-6 and camo_seed 7 are pinned with instance_index,
+## snow_k on a snow cap 2. Two shaders giving one name different slots make the
+## engine warn on every object built with both, and draw one of them wrong.
+const INSTANCE_SLOTS := {"tint": 0, "pofs": 1, "snow_k": 2, "armour_section": 3,
+		"net_b": 4, "net_c": 5, "net_d": 6, "camo_seed": 7}
+static var _slot_hint := RegEx.create_from_string("\\s*[,:]\\s*instance_index\\(\\d+\\)")
 
 
 ## Sets an object's own value of a shader parameter (an instance uniform).
@@ -1736,6 +1750,17 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 		mesh.set_meta(&"stored", true)
 
 
+## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
+## into a model never reads it back from the renderer.
+static func commit(st: SurfaceTool) -> ArrayMesh:
+	var arrays := st.commit_to_arrays()
+	var m := ArrayMesh.new()
+	if arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_VERTEX] != null and not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		keep_arrays(m, arrays)
+	return m
+
+
 ## A plain box's arrays as the renderer gives them back: the unit box's,
 ## read back once, its corners scaled. Plain boxes come in thousands of sizes
 ## (BuildingKit.plain), each read back from the graphics card when merged,
@@ -1782,6 +1807,71 @@ static func _cylinder_arrays(cm: CylinderMesh) -> Array:
 		_unit_cylinders[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A round sphere's arrays as the renderer gives them back: the unit
+## sphere's with as many segments and rings, read back once, its corners
+## scaled (its normals point straight out whatever its size). Bolts, lamps and
+## knobs on vehicles came in dozens of sizes, each a readback, a wait on the
+## render thread, as a model was built.
+static var _unit_spheres := {}
+
+
+static func _sphere_arrays(sm: SphereMesh) -> Array:
+	var key := "%d|%d|%d%d|%s" % [sm.radial_segments, sm.rings, int(sm.flip_faces), int(sm.add_uv2), str(sm.uv2_padding)]
+	var unit: Array = _unit_spheres.get(key, [])
+	if unit.is_empty():
+		var u := SphereMesh.new()
+		u.radius = 1.0
+		u.height = 2.0
+		u.radial_segments = sm.radial_segments
+		u.rings = sm.rings
+		u.flip_faces = sm.flip_faces
+		u.add_uv2 = sm.add_uv2
+		u.uv2_padding = sm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_spheres[key] = unit
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3.ONE * sm.radius), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	return out
+
+
+## A torus's arrays as the renderer gives them back: its normals, UVs,
+## tangents and triangles are the unit torus's with as many rings and
+## segments (they don't hang on its radii), read back once; its corners are
+## worked out as TorusMesh does it, each its normal times the tube's radius
+## plus the ring's direction times the tube's distance from the centre.
+static var _unit_tori := {}
+
+
+static func _torus_arrays(tm: TorusMesh) -> Array:
+	var key := "%d|%d|%d%d|%s" % [tm.rings, tm.ring_segments, int(tm.flip_faces), int(tm.add_uv2), str(tm.uv2_padding)]
+	var unit: Array = _unit_tori.get(key, [])
+	if unit.is_empty():
+		var u := TorusMesh.new()
+		u.inner_radius = 1.0
+		u.outer_radius = 2.0
+		u.rings = tm.rings
+		u.ring_segments = tm.ring_segments
+		u.flip_faces = tm.flip_faces
+		u.add_uv2 = tm.add_uv2
+		u.uv2_padding = tm.uv2_padding
+		unit = u.surface_get_arrays(0)
+		_unit_tori[key] = unit
+	var lo := minf(tm.inner_radius, tm.outer_radius)
+	var tube := (maxf(tm.inner_radius, tm.outer_radius) - lo) * 0.5
+	var verts := PackedVector3Array()
+	for i in tm.rings + 1:
+		var ang := float(i) / tm.rings * TAU
+		var ni := Vector2(0.0, -1.0) if i == tm.rings else Vector2(-sin(ang), -cos(ang))
+		for j in tm.ring_segments + 1:
+			var angj := float(j) / tm.ring_segments * TAU
+			var nj := Vector2(-1.0, 0.0) if j == tm.ring_segments else Vector2(-cos(angj), sin(angj))
+			var k := nj * tube + Vector2(lo + tube, 0.0)
+			verts.append(Vector3(ni.x * k.x, k.y, ni.y * k.x))
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = verts
 	return out
 
 
@@ -1868,6 +1958,14 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 			return _cylinder_arrays(cm)
 		if cm.top_radius > 0.0 and cm.bottom_radius > 0.0 and cm.height > 0.0 and not cm.add_uv2:
 			return _tapered_arrays(cm)
+	if si == 0 and mesh is SphereMesh:
+		var sm := mesh as SphereMesh
+		if not sm.is_hemisphere and sm.radius > 0.0 and is_equal_approx(sm.height, sm.radius * 2.0):
+			return _sphere_arrays(sm)
+	if si == 0 and mesh is TorusMesh:
+		var tm := mesh as TorusMesh
+		if tm.inner_radius != tm.outer_radius:
+			return _torus_arrays(tm)
 	if si != 0 or not mesh.has_meta(&"src"):
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
@@ -2700,7 +2798,6 @@ uniform bool worn_armour = false;
 uniform sampler2D armour_field : filter_linear, repeat_disable;
 uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
-instance uniform float armour_section = -1.0;
 uniform float rust = 0.0;
 uniform float kit_weather = 0.0;  // outdoor kit left out for years: sun-bleached tops, splashed feet, rust (see below)
 uniform float kit_rust = 1.0;  // how much of that is rust and chipped paint (none on plastic)
@@ -2782,6 +2879,8 @@ instance uniform vec3 pofs = vec3(0.0);
 // hull's frame). A burning structure's carry falls as its fire melts the snow
 // off it (Structure.melt_snow).
 instance uniform vec4 snow_k = vec4(1.0, 0.0, 10000.0, 10000.0);
+// (declared after tint, pofs and snow_k: see Mats.INSTANCE_SLOTS)
+instance uniform float armour_section = -1.0;
 // MAN_LIFT_UNIFORMS
 // CLOUD_SHADOW
 
@@ -4956,9 +5055,9 @@ shader_type spatial;
 render_mode cull_disabled;
 // the garnish's four colours (Camo.NETS): the ground, then the blotches printed over it
 instance uniform vec4 tint : source_color = vec4(0.3, 0.34, 0.2, 1.0);
-instance uniform vec4 net_b : source_color = vec4(0.2, 0.24, 0.15, 1.0);
-instance uniform vec4 net_c : source_color = vec4(0.3, 0.25, 0.17, 1.0);
-instance uniform vec4 net_d : source_color = vec4(0.1, 0.1, 0.09, 1.0);
+instance uniform vec4 net_b : source_color, instance_index(4) = vec4(0.2, 0.24, 0.15, 1.0);
+instance uniform vec4 net_c : source_color, instance_index(5) = vec4(0.3, 0.25, 0.17, 1.0);
+instance uniform vec4 net_d : source_color, instance_index(6) = vec4(0.1, 0.1, 0.09, 1.0);
 uniform float sag = 0.45;  // a flat net slung between poles sags in the middle
 uniform float uv_m = 7.2;  // metres the net's UV runs 0..1 across, along its surface
 global uniform float snow_cover;  // (see SURFACE_SHADER)
