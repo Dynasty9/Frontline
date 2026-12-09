@@ -2,46 +2,52 @@
   "entry": "changelog/unreleased/tactical-nuclear-strike.md",
   "summary": "A researchable tactical nuclear strike: a ten-second warning for both sides, a fireball, blast and fallout, squads that run from it, and a mushroom cloud.",
   "medium": "motion",
-  "stage": "The nuke scenario (seed 1) on the developer PC, framed from a safe distance; stills at 0.3, 5 and 8 s after the burst, a 30 s clip from just before it",
-  "rationale": "A new effect that is all motion: the clip shows the flash, the fireball lifting into a rolling cap, the stem and the dust wall; three stills pick out the moments for readers who do not play it. The gameplay is covered by tests and described in text.",
-  "source_ref": "claude/project-thread-v8c39j at de5193d; Godot 4.7.2 Forward+, High preset, RTX 3090",
+  "stage": "The nuke scenario (seed 1) on the developer PC, framed from a safe distance; stills at 0.15, 2, 5 and 8 s after the burst, a 30 s clip from just before it",
+  "rationale": "A new effect that is all motion: the clip shows the flash, the shock wave lifting dust off the ground, the fireball lifting into a rolling cap under its ice veil, the collar round the stem and the brown pall settling over the field; four stills pick out the moments for readers who do not play it. The gameplay is covered by tests and described in text.",
+  "source_ref": "claude/project-thread-v8c39j (third look pass); Godot 4.7.2 Forward+, High preset, RTX 3090",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+ on an RTX 3090, High preset (tools/launch.py look), 1600x900 at 30 fps",
     "scenario": "--scenario=nuke --seed=1 --nohud",
-    "video": "Movie writer, 30 s, muted, VP9 two-pass at 1 Mbit/s"
+    "video": "Movie writer, 30 s, muted, VP9 at 1.5 Mbit/s"
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error; no SHADER ERROR in the stills, the clip or the benchmark runs",
     "tests/nuke.test.mjs, the nuke row of tests/scenarios-air-sea.test.mjs, unit economy_rules and determinism pass",
-    "The cloud costs about 1.5-2 ms a frame at 1440p High on the RTX 3090 (two runs each with and without it, at 12, 17 and 25 s)"
+    "The cloud costs about 3 ms a frame at 1440p High on the RTX 3090 (two runs each with and without it, at 12, 17 and 25 s)"
   ],
   "limitations": [
-    "The dust wall is a fairly even band; the billows are soft rather than sharply sculpted."
+    "The dust wall is a fairly even band; the billows are soft rather than sharply sculpted.",
+    "The collar of condensation is a smooth, thin ring rather than a torn sheet."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/flash.jpg",
-      "sha256": "edb70221a4657a99f5220854dae2721639c3b48cd510f90a28a0f640d4804c90",
+      "sha256": "6c673942c36a80f0067d913eccfbec0470002afe93cea8bfbf372e0b6d04526f",
       "caption": "The first instant: the flash washes out the sky."
     },
     {
+      "file": "changelog/unreleased/tactical-nuclear-strike/shockwave.jpg",
+      "sha256": "22d5f6f129d8b086107a95a9c66b7f10d916357246a9b1ee2cd572fbb3ab0545",
+      "caption": "Two seconds on: the shock wave's dust wall."
+    },
+    {
       "file": "changelog/unreleased/tactical-nuclear-strike/fireball.jpg",
-      "sha256": "65637106d8cf9c2164bf022b09de750a826740397843953f563ca2e3ff9ae9c2",
+      "sha256": "2b5e64057b601248c3cce375b6b6b22222a4f56de5b2de4bad062a6850c85fdb",
       "caption": "Five seconds on: the fireball lifting over the dust wall."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/mushroom.jpg",
-      "sha256": "197462f21f088ba63e725f3436c42ce8057e85df2c52620a2484c0d04cf2b699",
+      "sha256": "4359206915e7b0ce277991aac92a3e6e2a84d55c3ea5ecef896cad81e798f49e",
       "caption": "Eight seconds on: the cap over its stem."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke.webm",
-      "sha256": "32f39f5a3371176425846933de4a417a482c5fa41bff5177ddd59f6ace865cfb",
+      "sha256": "39eeba86eaf0bafcb2b2e781583a6735b90167249431b486abeb0bd5c1c6f4fa",
       "caption": "Half a minute from just before the burst."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke-poster.jpg",
-      "sha256": "e98a09bcf15e32bebb28eaf32b7e6c8653410bc451162a9374b85b7d5797bac1",
+      "sha256": "7d917ab6ec762d08e20716d02105bb8039126e2dd3357015a7554a00bb266d75",
       "caption": "The clip's poster, six seconds after the burst."
     }
   ],

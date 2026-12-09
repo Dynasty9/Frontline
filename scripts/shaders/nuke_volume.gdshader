@@ -13,7 +13,7 @@ uniform sampler3D shape_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler3D detail_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
-uniform vec3 box_size = vec3(560.0, 440.0, 560.0); // the box's size in metres
+uniform vec3 box_size = vec3(780.0, 440.0, 780.0); // the box's size in metres
 uniform float box_lift = 215.0; // how far its middle stands over ground zero
 uniform int steps = 72;
 uniform int light_steps = 3;
@@ -33,14 +33,25 @@ uniform float roll = 0.0; // how far the cap has rolled round its tube (rad)
 uniform float heat = 1.0; // 1 white-hot .. 0 cold
 uniform float density = 1.0;
 uniform vec3 drift = vec3(0.0); // where the wind has carried its top (m)
+// the condensation the blast leaves in the air: a collar round the stem where
+// the cooled air rises through a damp layer, and a smooth cap of ice over the
+// top of the cloud for a few seconds (the pileus)
+uniform float collar_h = 120.0;
+uniform float collar_R = 90.0;
+uniform float collar_a = 0.0;
+uniform float pileus_a = 0.0;
+// the shock wave running out over the ground ahead of the dust, kicking it up
+uniform float shock_R = 0.0;
+uniform float shock_a = 0.0;
 
 uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
 uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.88);
 uniform float sun_energy = 1.0;
 uniform vec3 amb_col : source_color = vec3(0.55, 0.62, 0.72);
 uniform float amb_energy = 0.8;
-uniform vec3 smoke_col : source_color = vec3(0.56, 0.47, 0.40);
-uniform vec3 dust_col : source_color = vec3(0.55, 0.47, 0.37);
+uniform vec3 smoke_col : source_color = vec3(0.52, 0.44, 0.38);
+uniform vec3 dust_col : source_color = vec3(0.53, 0.42, 0.31);
+const vec3 CONDENSED = vec3(0.92, 0.92, 0.94);
 uniform float glow_gain = 9.0;
 
 varying vec3 local_position;
@@ -62,17 +73,20 @@ float sd_ellipsoid(vec3 q, vec3 r) {
 	return (k0 - 1.0) * min(r.x, min(r.y, r.z));
 }
 
-// metres from ground zero -> [shape distance, temperature, which part: 0 cap, 1 stem, 2 surge]
-vec3 shape(vec3 m, out vec3 nq) {
+// metres from ground zero -> [shape distance, temperature, which part: 0 cap,
+// 1 stem, 2 surge, 3 condensation, 4 the shock's dust], and how much of a
+// part 3 or 4 there is (pa)
+vec3 shape(vec3 m, out vec3 nq, out float pa) {
 	vec3 q = m - vec3(drift.x, cap_h, drift.z);
-	// the cap: a torus round a core that thins as it turns inside out
-	float tor = sd_torus(q, ring_R, ring_r, 0.78);
-	float core = sd_ellipsoid(q - vec3(0.0, ring_r * 0.18, 0.0), vec3(ring_R + ring_r * 0.7, ring_r * (0.75 + 0.35 * core_k), ring_R + ring_r * 0.7));
+	// the cap: a torus round a core that thins as it turns inside out - the
+	// ring rolled under its dome, its lip hanging below where the stem comes in
+	float tor = sd_torus(q + vec3(0.0, ring_r * 0.12, 0.0), ring_R, ring_r, 0.7);
+	float core = sd_ellipsoid(q - vec3(0.0, ring_r * 0.32, 0.0), vec3(ring_R + ring_r * 0.75, ring_r * (0.62 + 0.45 * core_k), ring_R + ring_r * 0.75));
 	float cap = mix(smin(tor, core + (1.0 - core_k) * ring_r * 0.35, ring_r * 0.45), core, core_k * core_k);
 	// the stem: drawn in at its waist, flaring into the cap and into its skirt on the ground
 	float h01 = clamp(m.y / max(cap_h, 1.0), 0.0, 1.0);
 	vec2 sxz = m.xz - drift.xz * h01;
-	float rs = stem_r * (0.8 + 0.9 * smoothstep(0.62, 1.0, h01) + 1.6 * (1.0 - smoothstep(0.0, 0.2, h01)));
+	float rs = stem_r * (0.68 + 1.5 * smoothstep(0.55, 1.0, h01) * smoothstep(0.55, 1.0, h01) + 1.6 * (1.0 - smoothstep(0.0, 0.2, h01)));
 	float stem = max(length(sxz) - rs, max(-m.y, m.y - cap_h));
 	if (stem_r <= 0.0) { stem = 1e5; }
 	// the base surge: a low rolling ring of dust, and the dust it leaves inside it
@@ -84,9 +98,29 @@ vec3 shape(vec3 m, out vec3 nq) {
 	if (stem < cap && stem < surge) { part = 1.0; }
 	if (surge < body) { part = 2.0; }
 	float d = min(body, surge);
+	pa = 1.0;
+	// the condensation: the collar a flat ring round the stem, the ice cap a
+	// thin smooth shell over the top of the cloud
+	if (collar_a > 0.0) {
+		vec3 cq = m - vec3(drift.x * 0.5, collar_h, drift.z * 0.5);
+		float collar = sd_torus(cq, collar_R, 16.0, 0.3);
+		if (collar < d) { d = collar; part = 3.0; pa = collar_a; }
+	}
+	if (pileus_a > 0.0) {
+		vec3 pq = q - vec3(0.0, ring_r * 0.25, 0.0);
+		vec3 pr = vec3(ring_R + ring_r * 1.15, ring_r * 1.25 + 12.0, ring_R + ring_r * 1.15);
+		float pileus = max(abs(sd_ellipsoid(pq, pr)) - 2.5, ring_r * 0.35 - pq.y);
+		if (pileus < d) { d = pileus; part = 3.0; pa = pileus_a; }
+	}
+	// the shock: a low wall of dust thrown up where it is passing
+	if (shock_a > 0.0) {
+		float sk = sd_torus(m - vec3(0.0, 4.0, 0.0), shock_R, 9.0, 0.6);
+		if (sk < d) { d = sk; part = 4.0; pa = shock_a; }
+	}
 	// what's hot: the core of the cap, the bottom of the ring where it's fed
 	float t = heat * clamp(1.0 - length(q * vec3(1.0, 1.5, 1.0)) / (ring_R + ring_r * 1.1), 0.0, 1.0);
 	nq = part < 0.5 ? q : (part < 1.5 ? vec3(sxz.x, m.y - age * 9.0, sxz.y) : m * vec3(1.0, 1.0, 1.0) - normalize(vec3(m.x, 0.0, m.z) + 0.001) * age * 6.0);
+	if (part > 2.5) { t = 0.0; }
 	return vec3(d, t, part);
 }
 
@@ -124,10 +158,11 @@ float detail_at(vec3 nq) {
 // density and temperature at m
 vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	vec3 nq;
-	vec3 sh = shape(m, nq);
+	float pa;
+	vec3 sh = shape(m, nq, pa);
 	dist = sh.x;
 	part = sh.z;
-	float soft = part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06);
+	float soft = part > 3.5 ? 4.0 : (part > 2.5 ? 5.0 : (part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06)));
 	if (sh.x > soft * 3.0) { return vec2(0.0, 0.0); }
 	float n;
 	float w = 1.0;
@@ -142,13 +177,14 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 		// (a light sample takes the stronger of the two alone)
 		if (fine <= 0.0 && w < 0.5) { nq = nq2; }
 	}
-	n = noise_at(nq);
+	// (the condensation is a thin layer: its lumps are smaller)
+	n = noise_at(part > 2.5 && part < 3.5 ? nq * 3.2 : nq);
 	// (two patterns averaged are greyer than either: stretched back out to the
 	// contrast of one, or the cap went soft halfway through each cycle)
 	float spread = inversesqrt(w * w + (1.0 - w) * (1.0 - w));
 	if (part < 0.5 && fine > 0.0) { n = 0.5 + (mix(noise_at(nq2), n, w) - 0.5) * spread; }
 	// (the dust of the surge is torn about far more than the cap)
-	float base = clamp(-sh.x / soft + (n - 0.5) * (part > 1.5 ? 4.4 : 3.0) + (part > 1.5 ? 0.1 : 0.45), 0.0, 1.0);
+	float base = clamp(-sh.x / soft + (n - 0.5) * (part > 2.5 && part < 3.5 ? 5.0 : (part > 1.5 ? 4.4 : 3.0)) + (part > 2.5 && part < 3.5 ? -0.1 : (part > 1.5 ? 0.1 : 0.45)), 0.0, 1.0);
 	float dens = base;
 	if (fine > 0.0 && base > 0.0 && base < 1.0) {
 		// (eroded only where it's thin: the edges break into billows, the heart stays solid)
@@ -159,7 +195,7 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 		dens = clamp((base - e) / max(1.0 - e, 0.05) * 1.25, 0.0, 1.0);
 	}
 	dens = dens * dens * (3.0 - 2.0 * dens);
-	dens *= part > 1.5 ? 0.42 : 1.0;
+	dens *= part > 3.5 ? 0.7 * pa : (part > 2.5 ? 0.12 * pa : (part > 1.5 ? 0.42 : 1.0));
 	// the shock front's shell: a thin white skin of condensed air racing out
 	if (shell_a > 0.0) {
 		float sd = abs(length(m - vec3(0.0, 6.0, 0.0)) - shell_r) - 3.0;
@@ -255,6 +291,7 @@ void fragment() {
 			// (the stem is the dust and earth it draws up, sootier as it climbs)
 			if (part > 0.5) { albedo = mix(dust_col * 0.95, smoke_col * 0.7, smoothstep(0.1, 0.9, m.y / max(cap_h, 1.0))); }
 			if (part > 1.5) { albedo = dust_col * (0.65 + 0.5 * smoothstep(0.2, 0.8, noise_at(m * 0.5))) * (0.75 + 0.35 * clamp(m.y / (surge_r * 1.5), 0.0, 1.0)); }
+			if (part > 2.5 && part < 3.5) { albedo = CONDENSED; }
 			vec3 lit = albedo * (sun_col * sun_energy * sun_t * mix(0.5, 1.5, powder) * 1.5 + amb_col * amb_energy * (0.25 + 0.75 * sky) * (0.35 + 0.45 * up));
 			// the fireball's light on the underside of its own smoke
 			float under = exp(-length(m - vec3(drift.x, cap_h, drift.z)) / (ring_R + ring_r + 40.0));

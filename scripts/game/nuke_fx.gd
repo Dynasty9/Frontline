@@ -20,6 +20,7 @@ extends Node3D
 const LIFE := 120.0
 const VOLUME_SHADER := preload("res://scripts/shaders/nuke_volume.gdshader")
 const BOX := Vector3(560.0, 440.0, 560.0)
+const SHOCK_BOX := Vector3(780.0, 440.0, 780.0)  # (wide enough for the shock's ring, while it runs)
 const LIFT := 215.0  # the box's middle over ground zero (its floor a few metres under it)
 
 var world: World
@@ -101,7 +102,7 @@ func _build_volume() -> void:
 	box.size = Vector3.ONE
 	_volume.mesh = box
 	_volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_volume.scale = BOX
+	_volume.scale = SHOCK_BOX
 	_volume.position = Vector3(0, LIFT, 0)
 	_volume.extra_cull_margin = 40.0
 	_mat = ShaderMaterial.new()
@@ -109,7 +110,7 @@ func _build_volume() -> void:
 	var noise := VolumetricClouds.noise()
 	_mat.set_shader_parameter("shape_noise", noise[0])
 	_mat.set_shader_parameter("detail_noise", noise[1])
-	_mat.set_shader_parameter("box_size", BOX)
+	_mat.set_shader_parameter("box_size", SHOCK_BOX)
 	_mat.set_shader_parameter("box_lift", LIFT)
 	var fx := Settings.fx_mult()
 	_mat.set_shader_parameter("steps", 72 if fx >= 1.0 else (56 if fx >= 0.6 else 40))
@@ -136,6 +137,8 @@ func _play_later(snd: String, after: float, vol: float) -> void:
 func _process(dt: float) -> void:
 	tt += dt
 	if tt > LIFE:
+		if world.atmo:
+			world.atmo.fallout_haze = 0.0
 		queue_free()
 		return
 	_step()
@@ -171,6 +174,25 @@ func _step() -> void:
 	_mat.set_shader_parameter("heat", heat)
 	_mat.set_shader_parameter("density", fade)
 	_mat.set_shader_parameter("drift", drift)
+	# the collar of condensation round the stem, and the ice over the cap
+	_mat.set_shader_parameter("collar_h", cap_h * 0.52)
+	_mat.set_shader_parameter("collar_R", stem_r * 1.6 + ring_rad * 0.75)
+	_mat.set_shader_parameter("collar_a", smoothstep(3.0, 6.0, t) * (1.0 - smoothstep(14.0, 24.0, t)))
+	_mat.set_shader_parameter("pileus_a", smoothstep(1.0, 2.2, t) * (1.0 - smoothstep(4.5, 8.0, t)))
+	# the shock wave over the ground: out past the dust in a second and a half
+	_mat.set_shader_parameter("shock_R", 370.0 * (1.0 - exp(-t / 0.8)))
+	_mat.set_shader_parameter("shock_a", smoothstep(0.03, 0.15, t) * (1.0 - smoothstep(1.6, 3.2, t)))
+	# (once it's gone, the box drawn in round the cloud: every pixel of it is marched)
+	var box := SHOCK_BOX if t < 3.3 else BOX
+	if not _volume.scale.is_equal_approx(box):
+		_volume.scale = box
+		_mat.set_shader_parameter("box_size", box)
+	# and the dust it leaves hanging over the whole field, browning the light
+	if world.atmo:
+		var near := 1.0
+		if world.cam:
+			near = clampf(1.3 - world.cam.focus_pos.distance_to(gz) / 1500.0, 0.25, 1.0)
+		world.atmo.fallout_haze = smoothstep(0.5, 12.0, t) * (1.0 - smoothstep(60.0, LIFE, t)) * near
 	_mat.set_shader_parameter("glow_gain", 9.0 if t > 0.3 else 40.0)
 	# the light: a flash brighter than day, then the glow of the fireball
 	_light.position = Vector3(drift.x * 0.5, cap_h, drift.z * 0.5)

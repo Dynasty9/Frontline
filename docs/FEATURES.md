@@ -1816,8 +1816,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     the screen for a blink and lights the field, then one ray-marched volume (`nuke_volume.gdshader`): the fireball
     swelling and lifting as it cools from white through orange to smoke, turning into a billowing cap that rolls
     round itself over a glowing underside, the stem it draws up, the base surge of dust and the shock shell racing out,
-    a crater and burnt grass, the long roll of the bang and the ground shaking when the sound arrives. Scenario
-    `nuke`.
+    a low wall of dust thrown up where the shock wave crosses the ground, a smooth veil of ice over the cap for its
+    first seconds and a ragged collar of condensation round the stem, then a brown pall of dust that hazes and dulls
+    the whole field for a minute or two (`Atmosphere.fallout_haze`), a crater and burnt grass, the long roll of the
+    bang and the ground shaking when the sound arrives. Scenario `nuke`.
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.
