@@ -1055,10 +1055,11 @@ func on_member_down(s: Soldier) -> void:
 				break
 	elif s.life == Soldier.Life.DEAD:
 		# killed outright beside them: it stays with the men who saw it
-		var spoken := false
+		var spoken: Soldier = null
 		for m in alive_members():
-			if Defs.flat(m.position - s.position).length() < 14.0:
-				spoken = m.on_buddy_killed(s, spoken) or spoken
+			if Defs.flat(m.position - s.position).length() < 14.0 and m.on_buddy_killed(s, spoken != null) and spoken == null:
+				spoken = m
+		world.remember(team, Personality.M_LOST, spoken if spoken else s, s.sname)
 
 
 func on_build_done(t: Entity) -> void:
@@ -1205,7 +1206,7 @@ func _rescue_logic() -> void:
 		for m in alive_members():
 			# how much fire a man will run out through for a wounded friend is
 			# his own: more if he cares and dares, less if he doesn't
-			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) or not (m.task == "" or m.task == "escort" or m.task == "build"):
+			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) + (15.0 if m.buddy_id == w.eid else 0.0) or not (m.task == "" or m.task == "escort" or m.task == "build"):
 				continue
 			if Defs.flat(m.position - w.position).length() > 55.0:
 				continue
@@ -1252,10 +1253,14 @@ func _rescue_logic() -> void:
 				var d: float = Defs.flat(m.position - w.position).length()
 				if not danger.is_empty():
 					d -= 6.0 * (m.heart + 0.5 * m.drive)
+				if m.buddy_id == w.eid:
+					d -= 12.0  # his mate: he's up and running before anyone else
 				if d < bd:
 					bd = d
 					rescuer = m
 		rescuer.start_rescue(w)
+		if not danger.is_empty():
+			world.remember(team, Personality.M_RESCUE, rescuer, w.sname)
 		cands.erase(rescuer)
 		if not danger.is_empty() and not cands.is_empty():
 			var esc: Soldier = null

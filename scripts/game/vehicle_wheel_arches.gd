@@ -129,13 +129,7 @@ static func _crowned(mesh: ArrayMesh, xa: float, xb: float, rnd: Array, crown: f
 	var src: Array = mesh.get_meta(&"src")
 	var vs: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var ns := _crown_normals(vs, src[Mesh.ARRAY_NORMAL], xa, xb, rnd, crown, span)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(out, arrays)
+	var out := Res.triangles(vs, ns)
 	_crowns[key] = out
 	return out
 
@@ -592,13 +586,7 @@ static func _arc_band(zc: float, yc: float, r0: float, r1: float, a0: float, a1:
 		flags.append(ch > 0.0)
 	var st := _ccw([band, flags, 0.0, 0.0])
 	var arr := _extrude(st[0], st[1], x0, x1, ch, [], FLARE_ROLL)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = arr[0]
-	arrays[Mesh.ARRAY_NORMAL] = arr[1]
-	mesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	mesh = Res.triangles(arr[0], arr[1])
 	_plates[mk] = mesh
 	return mesh
 

@@ -179,6 +179,7 @@ static func smother(s: Soldier) -> int:
 	s.blind = false
 	s._face_now(Defs.flat(g.position - s.position))
 	s.say(_pick(s, ["GRENADE! Get back!", "Get down! I've got it!", "Get away from it!"]), true)
+	s.world.remember(s.team, Personality.M_SMOTHER, s)
 	s.world.stat("smother")
 	return BT.OK
 
@@ -616,13 +617,16 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 			s.next_cover_eval = 0.0
 			s.go_to(inside, "slot", 2)
 			s.world.stat("room_entry")
+			if not s.bt_clear:
+				s.world.remember(s.team, Personality.M_CLEARED, s)
 			var buddy: Soldier = null
 			var bd := 14.0
 			if s.squad:
 				for m in s.squad.members:
 					if m == s or m.life != Soldier.Life.ALIVE or m.task != "" or m.mounted != null:
 						continue
-					var d := Defs.flat(m.position - c).length()
+					# his mate goes in behind him if he's anywhere near
+					var d := Defs.flat(m.position - c).length() - (6.0 if m.eid == s.buddy_id else 0.0)
 					if d < bd:
 						bd = d
 						buddy = m

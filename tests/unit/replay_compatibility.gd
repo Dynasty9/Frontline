@@ -3,10 +3,10 @@ const ReplayPlayer = preload("res://scripts/game/replay_player.gd")
 
 func test_v2_0_0_replay_archives_retain_vehicle_state_without_weakening_the() -> void:
 	var player := ReplayPlayer.new()
-	assert(Net.NET_VERSION == 18, "Live multiplayer must retain its current protocol")
-	for protocol in [13, 13.0, 14, 14.0, 15, 15.0, 16, 16.0, 17, 17.0, 18, 18.0]:
+	assert(Net.NET_VERSION == 19, "Live multiplayer must retain its current protocol")
+	for protocol in [13, 13.0, 14, 14.0, 15, 15.0, 16, 16.0, 17, 17.0, 18, 18.0, 19, 19.0]:
 		assert(player._supports_replay_protocol(protocol))
-	for protocol in [12, 19, 13.5, "13", null, true]:
+	for protocol in [12, 20, 13.5, "13", null, true]:
 		assert(not player._supports_replay_protocol(protocol))
 
 	var old := _content(13)
