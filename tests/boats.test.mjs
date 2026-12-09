@@ -10,7 +10,7 @@ import { sharedGame, v3 } from "./lib/game.mjs";
 
 const game = sharedGame();
 
-test("a boat sent somewhere dead astern comes about and goes there", async (t) => {
+test("a boat sent somewhere dead astern comes about and goes there", async () => {
   // its route runs straight back along its own keel line: it used to keep
   // the helm amidships and steam off the other way for good
   await game.load({ scenario: "naval", seed: 1, static: true });
@@ -48,7 +48,7 @@ test("a big hull sent astern comes about, picks up its route further on and neve
   }
 });
 
-test("a big hull backs into a spot not far astern rather than swing out in a loop for it", async (t) => {
+test("a big hull backs into a spot not far astern rather than swing out in a loop for it", async () => {
   // 50 m dead astern is less than the patrol ship's turning circle is across
   await game.load({ scenario: "naval", seed: 4, static: true });
   const [ship] = (await game.query("vehicles", { kind: "patrol_ship" })).vehicles;
@@ -74,7 +74,7 @@ async function rhibAtSpeed(game) {
   return v;
 }
 
-test("a boat has no brakes: stopped from full speed, she carries her way a long way", async (t) => {
+test("a boat has no brakes: stopped from full speed, she carries her way a long way", async () => {
   // the water's drag and going astern are all she has to stop with: a car
   // brakes from 50 km/h in a dozen metres, an RHIB takes three or four times that
   await game.load({ scenario: "naval", seed: 1, static: true });
@@ -97,7 +97,7 @@ test("a boat has no brakes: stopped from full speed, she carries her way a long 
   assert.ok(drift < 1.5, `she drifted ${drift.toFixed(1)} m after stopping`);
 });
 
-test("a boat skids in a hard turn: her bow points inside the way she's going", async (t) => {
+test("a boat skids in a hard turn: her bow points inside the way she's going", async () => {
   await game.load({ scenario: "naval", seed: 1, static: true });
   const v0 = await rhibAtSpeed(game);
   // hard round to port, for a point abeam
