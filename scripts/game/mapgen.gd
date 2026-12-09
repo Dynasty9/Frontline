@@ -1550,9 +1550,10 @@ func scenario(sname: String) -> void:
 					fired[0] += 1
 				world.get_tree().create_timer(0.8, true, true).timeout.connect(again.bind(again))
 			world.get_tree().create_timer(1.0, true, true).timeout.connect(salvo.bind(salvo))
-			world.get_tree().create_timer(20.0, true, true).timeout.connect(func():
+			# (on the flank the barrage doesn't reach, so its burnt ground stays to be seen)
+			world.get_tree().create_timer(40.0, true, true).timeout.connect(func():
 				if is_instance_valid(world) and world.winner < 0:
-					for at: Vector3 in [Vector3(20, 0, -26), Vector3(24, 0, -18), Vector3(17, 0, -12)]:
+					for at: Vector3 in [Vector3(22, 0, 2), Vector3(25, 0, 9), Vector3(19, 0, 13)]:
 						at.y = world.ground_y(at)
 						world.combat.explode(at, {"dmg": 60.0, "radius": 6.0, "size": 2.2, "vfx": "fuel", "team": -1}))
 		"smoke":
