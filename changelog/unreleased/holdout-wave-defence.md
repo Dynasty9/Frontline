@@ -4,9 +4,10 @@ summary = "A new mission: hold an HQ and three outposts against twelve ever-bigg
 kind = "new"
 headline = true
 
-[[screenshots]]
-file = "first-pick.jpg"
-caption = "The opening of a run: the first wave counting down, three outposts held, and the first pick of reinforcements."
+[[videos]]
+file = "holdout-wave.webm"
+poster = "holdout-wave.jpg"
+caption = "A break between waves: the offers come in, the countdown runs out, the siren sounds and wave 1 comes down the east lane."
 
 +++
 

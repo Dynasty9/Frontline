@@ -4,14 +4,19 @@
   "version": "unreleased",
   "kind": "new",
   "summary": "New Holdout mission (12 waves) and Holdout: Endless: HQ and three lane outposts, escalating Rebel waves, bosses every third wave, battlefield events, supply drops, and a pick of three offers between waves.",
-  "medium": "still",
-  "stage": "python tools/launch.py look --res 1600x900 -- --mission=holdout --play --screenshot=build/holdout-pick.png --shot-at=12 --quit-after=14",
-  "rationale": "What a player sees new is the wave strip and the pick of reinforcements over the HQ, so a still of the opening break shows both. How the waves play is covered by tests/holdout.test.mjs and headless autopilot runs.",
-  "source_ref": "claude/project-thread-pjxpc5 at f57badc (Godot 4.7.2, Windows, RTX 3090, Forward+ High).",
+  "medium": "motion",
+  "rendered_on": "RTX 3090, Forward+, High",
+  "stage": "python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=build/holdout-ui/take.avi --engine=--fixed-fps --engine=30 -- --mission=holdout --play --quit-after=84; ffmpeg cut 0-6 s and 70-83 s, joined, -an -c:v libvpx-vp9 -crf 34 -b:v 0; poster at 76.2 s of the take",
+  "rationale": "The mode is about its rhythm: a break with offers to pick, then a wave announced with a siren and a title. One clip of the opening break running into wave 1 shows both. How the waves play is covered by tests/holdout.test.mjs.",
+  "source_ref": "claude/project-thread-pjxpc5 at 032f0a4 (Godot 4.7.2, Windows, RTX 3090, Forward+ High, 1600x900).",
   "sources": [
     {
-      "file": "changelog/unreleased/holdout-wave-defence/first-pick.jpg",
-      "sha256": "a8d4e3bdabda2a2439fa1c2b10f561a69b5a8cc07246df6c1c46886de09e56ae"
+      "file": "changelog/unreleased/holdout-wave-defence/holdout-wave.webm",
+      "sha256": "e9ee6b08f9b971cf33af8396758fe2c4ec795ce2b16869b77e8d1d1b6bed1efe"
+    },
+    {
+      "file": "changelog/unreleased/holdout-wave-defence/holdout-wave.jpg",
+      "sha256": "0b1444255e4846505c247304b32e9d231249eca1e2b856722dd77126517722c8"
     }
   ],
   "output": null

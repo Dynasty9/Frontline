@@ -202,7 +202,7 @@ class PerkNode:
 		else:
 			UiKit.ticks(self, r, UiKit.LINE, UiKit.TICK_ARM, 0.0)
 		# tier, name, and on the right what it costs or that it's owned
-		UiKit.mono_at(self, Vector2(14, 22), "T%d" % tier, 10, UiKit.FAINT, false)
+		UiKit.mono_at(self, Vector2(14, 22), "T%d" % (tier + 1), 10, UiKit.FAINT, false)
 		var tc := UiKit.GOOD if own else (UiKit.ACCENT if hot else (UiKit.TEXT if can else UiKit.DIM))
 		var tf := UiKit.cond(700, 1)
 		var tt := title.to_upper()
@@ -215,7 +215,7 @@ class PerkNode:
 		var w := UiKit.mono_w(tag, 11)
 		UiKit.mono_at(self, Vector2(size.x - 12.0 - w, 22), tag, 11, col, false)
 		if not own and not can:
-			var lx := size.x - 24.0 - w
+			var lx := size.x - 30.0 - w
 			draw_arc(Vector2(lx + 4.0, 14.0), 3.0, PI, TAU, 10, UiKit.FAINT, 1.0, true)
 			draw_rect(Rect2(lx, 14.0, 8.0, 7.0), UiKit.FAINT)
 		draw_line(Vector2(14, 30), Vector2(size.x - 12.0, 30), UiKit.LINE, 1.0)
