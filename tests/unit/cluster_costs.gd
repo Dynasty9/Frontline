@@ -103,6 +103,8 @@ func test_repairs_in_play_cost_the_same_natively_as_by_script() -> void:
 	if not ClassDB.class_exists("ClusterCosts"):
 		return
 	var saved: RefCounted = HNav.native_costs()
+	var per_step := HNav.SEARCHES_PER_STEP
+	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs take several steps)
 	var graphs: Array[HNav] = []
 	var repaired := 0
 	for native in [false, true]:
@@ -128,14 +130,108 @@ func test_repairs_in_play_cost_the_same_natively_as_by_script() -> void:
 				repaired += int(native)
 		graphs.append(h)
 	HNav._native_costs = saved
+	HNav.SEARCHES_PER_STEP = per_step
 	var scripted := graphs[0]
 	var native := graphs[1]
 	check(repaired > 30, "the changes had clusters repaired: %d" % repaired)
-	eq(native.next_id, scripted.next_id, "the graph's points")
-	var differing := 0
+	# (a native repair can take a few steps where the scripts take one, so
+	# the points are made in another order: compared by where they are)
+	eq(_diff(_shape(native), _shape(scripted)), [], "the graphs repaired natively and by script")
+	eq(_misfits(native), [], "links and entrances that don't fit the ground")
+
+
+## Route repairs go a step at a time (HNav.update's work points), and a
+## cluster can change again before its repair is done. However the steps fall,
+## once the queue is empty the graph fits the ground as it stands: every
+## border's entrances where they'd be laid out now, and every two of a
+## cluster's entrances linked at what a search over its cells costs today (the
+## way round they're listed in).
+func test_repairs_spread_over_ticks_and_interrupted_end_fitting_the_ground() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var per_step := HNav.SEARCHES_PER_STEP
+	HNav.SEARCHES_PER_STEP = 5  # (so that a cluster's costs take several steps too)
+	var h := _graph(true, false)
+	var grid: AStarGrid2D = h.grid
+	var interrupted := 0
+	for change in 50:
+		var at := Vector2i(rng.randi_range(0, 252), rng.randi_range(0, 252))
+		var wall := rng.randf() < 0.5
+		var w: float = [1.0, 2.4, 4.0][rng.randi_range(0, 2)]
+		for z in range(at.y, at.y + rng.randi_range(1, 3)):
+			for x in range(at.x, at.x + rng.randi_range(1, 3)):
+				var c := Vector2i(x, z)
+				if wall:
+					grid.set_point_solid(c, not grid.is_point_solid(c))
+				else:
+					grid.set_point_weight_scale(c, w)
+				h.mark_dirty(c)
+		h.update(1)  # (one small step, then the ground changes again)
+		interrupted += int(h.has_work())
+	var steps := 0
+	while h.has_work() and steps < 100000:
+		h.update(1)
+		steps += 1
+	HNav.SEARCHES_PER_STEP = per_step
+	check(interrupted > 20, "repairs were cut short by new changes: %d" % interrupted)
+	check(steps > 50, "and finished a step at a time: %d" % steps)
+	eq(_misfits(h), [], "links and entrances that don't fit the ground")
+
+
+## What of h's graph doesn't fit its ground as it stands (at most a few).
+func _misfits(h: HNav) -> Array:
+	var out: Array = []
+	for bk: int in h.border_nodes:
+		var picks := h._border_picks(bk / HNav.NCC, bk % HNav.NCC)
+		if picks != h.border_picks[bk]:
+			out.append(["border", bk, picks, h.border_picks[bk]])
 	for ci in HNav.NCC:
-		if native.basis[ci] != scripted.basis[ci] or native.costs[ci] != scripted.costs[ci]:
-			differing += 1
-	eq(differing, 0, "clusters costed differently after repairs")
-	eq(native.node_base, scripted.node_base, "the links' weights")
-	eq(native.mids, scripted.mids, "the links")
+		var nodes: Array = h.cl_nodes[ci]
+		var lg := h.local_grid(ci)
+		for i in nodes.size():
+			for j in range(i + 1, nodes.size()):
+				var a: int = nodes[i]
+				var b: int = nodes[j]
+				var ca: Vector2i = h.node_cell[a]
+				var cb: Vector2i = h.node_cell[b]
+				var l := Vector3(ca.x + 0.5, 0, ca.y + 0.5).distance_to(Vector3(cb.x + 0.5, 0, cb.y + 0.5))
+				if l < 0.5:
+					continue
+				var c := h._local_cost(lg, ca, cb)
+				var m: int = h.mids.get(HNav._key(a, b), 0)
+				if c < 0.0:
+					if m != 0:
+						out.append(["link with no way", ci, ca, cb])
+				elif m == 0:
+					out.append(["missing link", ci, ca, cb])
+				elif float(h.node_base[m]) != clampf(2.0 * c / l - 1.0, 0.05, 60.0):
+					out.append(["weight", ci, ca, cb, h.node_base[m], clampf(2.0 * c / l - 1.0, 0.05, 60.0)])
+	return out.slice(0, 6)
+
+
+## A graph as its ground decides it: each cluster's entrance cells, and each
+## link's place and weight (node ids hang on the order things were made).
+func _shape(h: HNav) -> Dictionary:
+	var out := {}
+	for ci in HNav.NCC:
+		var cells: Array = []
+		for id: int in h.cl_nodes[ci]:
+			cells.append(h.node_cell[id])
+		cells.sort()
+		out["c%d" % ci] = cells
+	for mk: int in h.mids:
+		var m: int = h.mids[mk]
+		out["m%s" % str(h.graphs[HNav.PLAIN].get_point_position(m))] = h.node_base[m]
+	return out
+
+
+## Where two shapes differ (the first few).
+func _diff(a: Dictionary, b: Dictionary) -> Array:
+	var out: Array = []
+	for k in a:
+		if not b.has(k) or b[k] != a[k]:
+			out.append([k, a[k], b.get(k, "-")])
+	for k in b:
+		if not a.has(k):
+			out.append([k, "-", b[k]])
+	return out.slice(0, 6)

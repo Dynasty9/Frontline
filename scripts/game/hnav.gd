@@ -65,6 +65,9 @@ var mids := {}  # pair key -> mid id
 var cl_mids: Array = []  # per cluster: Dictionary of its mid ids
 var next_id := 1
 var dirty := {}
+var _relink_q := {}  # cluster -> its entrances as listed when its links were last worked out: links to bring up to date (update)
+var _searched := 0  # pairs the last _relink costed afresh (update's work points)
+var _unfinished := false  # the last _cost_unknown left pairs for another step
 var terrain_revision := 0
 var danger_revision := [0, 0]
 var built := false
@@ -73,6 +76,7 @@ var danger: Array = [PackedFloat32Array(), PackedFloat32Array()]
 var ver := PackedInt32Array()  # per cluster: goes up whenever one of its cells really changes
 var edge_ver := PackedInt32Array()  # per cluster side (left, right, top, bottom): the same, for the cells along that edge
 var link_ver := PackedInt32Array()  # per cluster: its ver when its links were last worked out
+var cost_ver := PackedInt32Array()  # per cluster: its ver when costs[k] was last made to fit its ground
 var basis: Array = []  # per cluster: the entrance ids its costs are listed by
 var costs: Array = []  # per cluster: the costs between them, as a square table (see _relink)
 var _keys: Array = []  # while building: what each cluster's costs hang on (see _cluster_key)
@@ -106,6 +110,7 @@ func _init(g: Object, is_vehicle: bool) -> void:
 	ver.resize(NCC)
 	edge_ver.resize(NCC * 4)
 	link_ver.resize(NCC)
+	cost_ver.resize(NCC)
 	mid_f.resize(2 * NCC)
 	danger_n.resize(2 * NCC)
 	basis.resize(NCC)
@@ -415,6 +420,7 @@ func _link_all() -> void:
 	for ci in NCC:
 		_intra(ci)
 		link_ver[ci] = ver[ci]
+		cost_ver[ci] = ver[ci]
 		for t in 2:
 			mid_f[t * NCC + ci] = 1.0 + float(danger[t][ci])
 	_flush()
@@ -462,19 +468,48 @@ func _fill(g, weights: PackedFloat64Array, whole: bool) -> void:
 
 
 ## Rebuild queued clusters (a few per call, so a collapsing house never stalls a tick).
+## Repairs what changed, a step at a time: a border pass (_rebuild_cluster)
+## or one cluster's links (_relink), each step's cost counted in work points
+## (searches and graph edits) until `budget` is spent. Counted, not timed, so
+## a battle routes the same on any computer; small steps, so a road laid or a
+## village flattened (dozens of clusters at once) is spread over many ticks
+## instead of stalling one. Re-entrant: a cluster changed again before its
+## repair finishes is simply repaired from where it stands (see _relink_q).
+## Until the queue is empty, has_work says so and a search that finds no way
+## is tried again a tick later (Nav.process_paths).
+const STEP_BORDERS := 4  # a border pass's points (laying out four borders)
+const STEP_LINKS := 1  # a cluster's links: this, plus one per SEARCHES_PER_POINT searched
+const SEARCHES_PER_POINT := 32
+static var SEARCHES_PER_STEP := 64  # a step's most searches (~1 ms where fire has made the ground dear to cross)
+
+
 func update(budget := 3) -> void:
 	if not built:
 		build()
 		return
-	var n := 0
-	while not dirty.is_empty() and n < budget:
-		var ci := 0
-		for k: int in dirty:
-			ci = k  # (the one queued longest)
-			break
-		dirty.erase(ci)
-		_rebuild_cluster(ci)
-		n += 1
+	var left := budget
+	while left > 0:
+		if not _relink_q.is_empty():
+			var k := 0
+			for key: int in _relink_q:
+				k = key  # (the one queued longest)
+				break
+			var before: Array = _relink_q[k]
+			_relink_q.erase(k)
+			_searched = 0
+			if not _relink(k, before):
+				_relink_q[k] = before  # (its costs part done: the rest in a later step)
+			left -= STEP_LINKS + _searched / SEARCHES_PER_POINT
+		elif not dirty.is_empty():
+			var ci := 0
+			for k: int in dirty:
+				ci = k  # (the one queued longest)
+				break
+			dirty.erase(ci)
+			_rebuild_cluster(ci)
+			left -= STEP_BORDERS
+		else:
+			return
 
 
 ## The cluster's borders with its four neighbours are laid out again and the
@@ -533,9 +568,17 @@ func _rebuild_cluster(ci: int) -> void:
 		for q in range(1 - s, bn.size(), 2):
 			theirs.append(bn[q])
 	cl_nodes[ci] = own
-	_relink(ci, before[0])
+	# The five clusters' links are brought up to date in steps of their own
+	# (update). One already waiting keeps the listing it had when its links
+	# were last worked out: that's what they hang on.
+	_queue_relink(ci, before[0])
 	for i in nbs.size():
-		_relink(nbs[i], before[i + 1])
+		_queue_relink(nbs[i], before[i + 1])
+
+
+func _queue_relink(k: int, before: Array) -> void:
+	if not _relink_q.has(k):
+		_relink_q[k] = before
 
 
 ## Brings one cluster's links up to date after its entrances moved or its
@@ -546,12 +589,15 @@ func _rebuild_cluster(ci: int) -> void:
 ## round can differ by a hair). The other pairs are costed again, from what is
 ## already known where possible: costs[k] keeps every cost worked out on the
 ## cluster's ground as it stands, both ways round, indexed by basis[k].
-func _relink(k: int, before: Array) -> void:
+func _relink(k: int, before: Array) -> bool:
 	_fresh_danger(k)
 	var nodes: Array = cl_nodes[k]
 	var regrid := link_ver[k] != ver[k]
 	if not regrid and nodes == before:
-		return
+		return true
+	# (costs worked out on today's ground in an earlier step of this repair
+	# are kept: only the links wait for them all)
+	var stale := cost_ver[k] != ver[k]
 	var n := nodes.size()
 	var at := PackedInt32Array()  # each entrance's place in `before` (-1: new, or the ground changed)
 	at.resize(n)
@@ -561,10 +607,11 @@ func _relink(k: int, before: Array) -> void:
 	var bas: Array = basis[k]
 	var cm: PackedFloat64Array = costs[k]
 	costs[k] = PackedFloat64Array()  # (so that writing to cm doesn't copy it)
-	var fresh := regrid
-	if not regrid:
+	var fresh := stale
+	if not stale:
 		for i in n:
-			at[i] = before.find(nodes[i])
+			if not regrid:
+				at[i] = before.find(nodes[i])
 			bp[i] = bas.find(nodes[i])
 			fresh = fresh or bp[i] < 0
 	if fresh:
@@ -573,7 +620,7 @@ func _relink(k: int, before: Array) -> void:
 		var nm := PackedFloat64Array()
 		nm.resize(n * n)
 		nm.fill(UNKNOWN)
-		if not regrid:
+		if not stale:
 			var nb := bas.size()
 			for i in n:
 				if bp[i] < 0:
@@ -586,10 +633,14 @@ func _relink(k: int, before: Array) -> void:
 		cm = nm
 		bas = nodes.duplicate()
 		basis[k] = bas
+	cost_ver[k] = ver[k]
 	var nbas := bas.size()
 	var search := native_costs()
 	if search != null:
 		cm = _cost_unknown(search, k, nodes, at, bp, cm, nbas)
+		if _unfinished:
+			costs[k] = cm
+			return false
 	var lg: AStarGrid2D = null  # (made only if something needs searching)
 	for i in n:
 		var oi := at[i]
@@ -607,12 +658,14 @@ func _relink(k: int, before: Array) -> void:
 				if lg == null:
 					lg = local_grid(k)
 				c = _local_cost(lg, ca, cb)
+				_searched += 1
 				cm[row + bp[j]] = c
 			if oi >= 0 and oj >= 0 and c == cm[bp[j] * nbas + bp[i]]:
 				continue  # (turned round, but linked at this cost the other way)
 			_set_link(a, b, ca, cb, c, k)
 	costs[k] = cm
 	link_ver[k] = ver[k]
+	return true
 
 
 ## The native search (ClusterCosts), where the game has it: the same costs to
@@ -639,6 +692,7 @@ func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Arra
 	var n := nodes.size()
 	var cells := PackedInt32Array()
 	var where := PackedInt32Array()
+	_unfinished = false
 	for i in n:
 		var oi := at[i]
 		var row := bp[i] * nbas
@@ -648,17 +702,24 @@ func _cost_unknown(search: RefCounted, k: int, nodes: Array, at: PackedInt32Arra
 				continue
 			if cm[row + bp[j]] != UNKNOWN:
 				continue
+			if where.size() >= SEARCHES_PER_STEP:
+				_unfinished = true
+				break
 			var cb: Vector2i = node_cell[nodes[j]]
 			cells.append(ca.x)
 			cells.append(ca.y)
 			cells.append(cb.x)
 			cells.append(cb.y)
 			where.append(row + bp[j])
+		if _unfinished:
+			break
 	if where.is_empty():
 		return cm
+	_searched += where.size()
 	var o := _corner[k]
 	var got: PackedFloat64Array = search.call("costs_between", _solid, _weight, MapDims.N, C, o.x, o.y, cells)
 	if got.size() != where.size():
+		_unfinished = false
 		return cm  # (the scripts search them themselves)
 	for q in where.size():
 		cm[where[q]] = got[q]
@@ -1050,4 +1111,4 @@ func stats() -> String:
 
 
 func has_work() -> bool:
-	return not dirty.is_empty()
+	return not dirty.is_empty() or not _relink_q.is_empty()

@@ -311,6 +311,11 @@ func finalize() -> void:
 		World.wait_group(task)
 
 
+## A tick's share of route repairs, in HNav.update's work points: a border
+## pass and a couple of clusters' links, about a millisecond at worst.
+const REPAIR_POINTS := 6
+
+
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
 ## being laid or a village flattened dirties dozens at once). Counted, not
 ## timed: if how much gets re-linked each tick hung on how fast this computer
@@ -325,7 +330,7 @@ func update_hier(clusters := 1) -> void:
 			var h: HNav = hnav_i if _hier_next == 0 else (hnav_v if _hier_next == 1 else hnav_t)
 			_hier_next = (_hier_next + 1) % 3
 			if h.has_work():
-				h.update(1)
+				h.update(REPAIR_POINTS)
 				found = true
 				break
 		if not found:

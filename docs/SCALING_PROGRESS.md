@@ -577,3 +577,29 @@ Three alternating base/new pairs (`tools/benchmark_scaling.py`, no details):
 Next: the path queue's fixed 4 jobs a tick (latency, not cost), the spatial
 hash rebuild (~1.6 ms), and what is left of navigation rebuild (border
 re-picks and graph edits in script).
+
+### Route repairs in steps, path quota (9 Dec 2026)
+
+- `HNav.update(budget)` now spends work points on one step at a time: a
+  border pass (`_rebuild_cluster`, 4 points) or one cluster's links
+  (`_relink`, 1 point plus 1 per 32 searches). The relinks a border pass
+  needs wait in `_relink_q`, each keeping the entrance listing its links
+  were made from. A relink costs at most `SEARCHES_PER_STEP` (64) pairs
+  a step. Costs found on today's ground are kept in `costs[k]`
+  (`cost_ver`), and the links are made once they are all known.
+  `Nav.REPAIR_POINTS` = 6 a tick. A cluster changed again mid-repair just
+  carries on. `has_work` covers the queue, so a search that finds nothing
+  meanwhile is retried (`Nav.process_paths`).
+- Where the work came from in the stress battle: fire heat re-weights the
+  same few clusters every few ticks (mean cell weight 4.5 to 36), and each
+  repair costs up to 276 pairs (2.5 to 6 ms in one call).
+- Paired runs against the PR head (3 pairs): navigation rebuild
+  1.18 / 1.18 / 1.13 -> 0.76 / 0.79 / 0.77 ms a tick. Its largest single
+  tick (`--details`) went from 19.9 to 5.2 ms. What is left of that is
+  linking a big cluster's entrances in one step (graph edits in script).
+- `Nav.process_paths` plans 4 routes a tick, plus 1 for every 8 waiting,
+  up to 16. Ticks men stood waiting for a route went from 1,514 to 766,
+  for about 0.08 ms a tick.
+- The spatial hash's loop over soldiers is written out (about 1.08 ->
+  0.93 ms a tick). Moving it to Rust would not pay: the cost is reading
+  each man's state in script.
