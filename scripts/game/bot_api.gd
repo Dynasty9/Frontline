@@ -91,6 +91,8 @@ func _process(_dt: float) -> void:
 		if w:
 			for t in 2:
 				BotView.name_side(w, t, _names[t])
+			if main.args.has("record-orders"):
+				_log_orders(w)
 	for c in _conns.duplicate():
 		c.peer.poll()
 		if c.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
@@ -241,6 +243,25 @@ func _status(w: World) -> Dictionary:
 
 ## The referee has ended the battle: its report, then the game quits (the
 ## recording finishes as the world leaves).
+## --record-orders=FILE: the battle as its settings and the bot sides' orders, one
+## JSON line each, from which it plays again exactly (OrderFeed: --play-orders=FILE).
+## A first line says how to set the battle up; then [tick, peer, order] per order.
+func _log_orders(w: World) -> void:
+	var path := String(main.args["record-orders"])
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_error("BOTAPI can't write orders to " + path)
+		return
+	var setup := {}
+	for k in main.args:
+		if not k in ["bot-api", "record-orders", "record-replay", "quit-after"]:
+			setup[k] = main.args[k]
+	f.store_line(JSON.stringify({"frontline_orders": 1, "version": Updater.version, "args": setup, "names": _names}))
+	f.flush()
+	w.order_log = f
+
+
 func _finish() -> void:
 	var w := _world
 	if w:

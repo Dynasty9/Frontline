@@ -2522,11 +2522,16 @@ class StepBar extends Range:
 func _open_replay() -> void:
 	var dialog := FileDialog.new()
 	dialog.title = "Open battle recording"
-	dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	# (a recording is a folder; an AI benchmark battle is a file of its orders, played again)
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_ANY
+	dialog.filters = PackedStringArray(["*.jsonl ; AI benchmark battle"])
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.current_dir = ProjectSettings.globalize_path("user://replays")
 	dialog.dir_selected.connect(func(path: String):
 		get_tree().root.get_node("Main").open_replay(path)
+		dialog.queue_free())
+	dialog.file_selected.connect(func(path: String):
+		get_tree().root.get_node("Main").watch_orders(path)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)

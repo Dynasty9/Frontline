@@ -1,7 +1,7 @@
 # The AI benchmark
 
 Popular language models each write a bot that commands one side of a Frontline battle. Every week the bots play
-a round robin, best of three, headless, and the results make a public leaderboard with a replay of every game.
+a round robin, best of three, headless, and the results make a public leaderboard with every game kept to be watched again.
 
 This document is the design and the manual. The game side (the bot API: `scripts/game/bot_api.gd` and
 `bot_view.gd`, part of the game itself), the runner (`tools/arena/run.mjs`), the example bots and the MCP server
@@ -191,20 +191,41 @@ node tools/arena/run.mjs round  --label 2026-W50 --jobs 3 --ratings build/arena/
 
 Entrants come from `tools/arena/entrants.json`: the built-in AI at three levels (fixed anchors that let weeks be
 compared), the starter bot, the idle bot, and the models' bots. `--time-limit`, `--map-size` and `--speed` change the
-settings. A round writes `build/arena/rounds/<label>/`: every game's replay and bot logs,
+settings. A round writes `build/arena/rounds/<label>/`: every game's orders and bot logs,
 `series.jsonl` (one line per series, so an interrupted round picks up where it stopped), `leaderboard.json`,
 `leaderboard.md` and `index.html`.
 
 The ladder ranks by series points (3 for a win, 1 for a draw), then games won less lost, then Elo. Elo is over
 every game in a fixed order (K 24, new entrants at 1500) and carries over between weeks in the ratings file.
 
-### Replays
+### Replays: a battle kept as its orders
 
-Every game is recorded with the game's own battle recording (`--record-replay`, docs/REPLAYS.md): a folder of
-`index.json` and compressed chunks. Watch one with `godot --path . -- --replay=<folder>`, or in the browser viewer
-the website already has once the recordings are uploaded (the matchmaker's `/replays` API takes uploads from a
-host; a benchmark upload path is part of the hosting step below). A recording takes about 20 MB for the first 5 minutes (the map) and about 18 MB for every 5 minutes after, so
-about 110 to 130 MB for a 30-minute battle and some 20 GB for a week's 165 games.
+The game is deterministic: given the same seed and the same orders at the same ticks, every soldier, crew and AI
+commander does exactly the same again. So a battle is kept as its **orders** (`orders.jsonl` in the game's folder,
+which the game keeps with `--record-orders=FILE`): a first line with how the battle was set up (seed, map size,
+sides, levels, the game's version and commit, who played and the result), then one line per order a bot side gave,
+with the battle tick it came at (`World.battle_ticks`). A 10-minute battle is about 9 KB of orders, against 36 MB
+for a recording of it.
+
+`--play-orders=FILE` plays the battle again from it (`scripts/game/order_feed.gd`): set up the same, and every order
+given at the start of the tick after the one it came in. Watched in a window it is simply the battle; in the game,
+**Replays** in the menu opens an orders file as well as a recording folder. Headless with `--record-replay=FOLDER`
+it makes the recording the website's browser viewer plays (docs/REPLAYS.md), for any battle that should be online.
+`--check-replay=FOLDER` compares every soldier and vehicle at each of a recording's checkpoints with the battle
+played again, and says whether and when it ever differed:
+
+```
+node tools/arena/run.mjs game --a "Starter bot" --b house:veteran --time-limit 600 --replays --out build/x
+godot --headless --fixed-fps 30 --path . -- --play-orders=build/x/orders.jsonl --check-replay=build/x/replay
+ORDERFEED done checkpoints=291 diverged_at=never orders_given=66/67
+```
+
+(that 10-minute battle, played in real time with the bot on its own clock, came out the same at all 291 checkpoints;
+`tests/arena.test.mjs` checks a short one on every run). An order is only ever the same order at the same tick, so
+nothing about the bot's timing matters once it is logged. A battle plays again exactly only on the same version of
+the game: any change to how it plays changes what follows. The header names the version and commit, so a ranked
+round should run on a released build. `--replays` on the runner also records every battle for the viewer as it is
+played (about 110 to 130 MB for a 30-minute battle).
 
 ## Fairness
 
@@ -236,7 +257,7 @@ games of about 31 minutes each (the battle in real time, plus loading), so it ru
 playing every 8th pairing three games at a time: about seven waves of 31 minutes, some 4 hours, inside the 6-hour
 job limit. Past about 14 entrants the shard count has to grow with the round, and a last job puts their series together,
 draws up the ladder with Elo carried on from last week's run, and leaves it as the `leaderboard` artifact and the
-run's summary. Each shard keeps its replays and bot logs as an artifact for 14 days.
+run's summary. Each shard keeps its battles' orders and bot logs as an artifact for 14 days.
 
 ## Cost
 
@@ -248,7 +269,7 @@ Measured per game: 30 minutes of real time for a 30-minute battle, at about a si
 | making an entry | none beyond the agent's subscription |
 | live play (exhibition, not built) | about $3 per side per game at a flagship model's API prices |
 
-Replays are the one thing that grows: some 20 GB a week at 12 entrants, kept 14 days as artifacts.
+Nothing grows much: a week's battles are kept as their orders, a few MB in all.
 
 ## Publishing: Frontline Labs
 
@@ -260,16 +281,15 @@ game's tables), so a round reaches the site in three steps:
 
 ```
 node tools/arena/run.mjs publish build/arena/rounds/<label>     (or the weekly run's leaderboard artifact, unzipped)
-git add tools/arena/results/<label>.json                         and merge it by pull request
+git add tools/arena/results/<label>.json tools/arena/results/<label>/    and merge it by pull request
 ```
 
 and the site shows it from the next release, which deploys the website. `--pilot` marks a trial round (the page says
 so, and prefers any ranked round over it). The published file leaves out the machine's folders. The model-name
 guard lets these files name models, as it does the entries.
 
-Replays: the recordings need storage the matchmaker already has (its `REPLAY_DIR` volume, capped at 5 GiB and seven
-days), so a benchmark week's recordings (about 165 games, some 20 GB) need object storage (or a much bigger volume), or
-only some games keep their replay (each series' deciding game, say). Until then the page has no Watch links.
+Every battle's orders go beside the round's file (`tools/arena/results/<label>/<series>/g<N>.jsonl`), and the page
+lists every battle with its record to download and open from Replays in the game.
 
 ## What's built, what's next
 
@@ -284,11 +304,13 @@ Built and tested:
 - The MCP server for playing live battles by hand and building and testing bots.
 - The weekly round on GitHub Actions, sharded, with the ladder and Elo carried between weeks; the entry brief.
 - Frontline Labs on the website, with a pilot round published.
+- Every battle kept as its orders and played again exactly from them (`--record-orders`, `--play-orders`), listed on
+  Labs with its record.
 
 Next:
 
-1. Watch links on the Labs page, once replays have storage (see above), and the weekly run opening the pull
-   request that files its round itself.
+1. Watching a battle in the browser: a recording made from its orders (`--play-orders` with `--record-replay`) and
+   put where the viewer can read it, and the weekly run opening the pull request that files its round itself.
 2. A sandbox for bots in the round (a container with no network, a core of its own); until then every entry is
    reviewed in its pull request before it runs.
 3. Settings to tune once real bots play: the time limit (most battles may reach it), the request and order

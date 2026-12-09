@@ -11,6 +11,14 @@ signal build_stage(text: String, frac: float)
 
 var settings: Dictionary = {}
 var recording: BattleRecording
+## Battle ticks completed on the host since the battle began: the clock a battle's
+## orders are logged against (--record-orders) and given again by (OrderFeed).
+var battle_ticks := 0
+## Called at the start of every battle tick on the host, before anything moves
+## (OrderFeed: a battle played again from its orders).
+var tick_hook := Callable()
+## --record-orders: every order the bot sides give, one JSON line each (BotApi opens it).
+var order_log: FileAccess
 var srv := false
 var has_view := true
 var local_peer := 1
@@ -1368,6 +1376,8 @@ func _simulate(dt: float) -> void:
 	if _local_loading:
 		_flush()
 		return
+	if tick_hook.is_valid():
+		tick_hook.call()
 	time += dt
 	var tp := _p("terrain + cleanup", t0)
 	if recording:
@@ -1423,6 +1433,7 @@ func _simulate(dt: float) -> void:
 	if recording:
 		recording.after_tick()
 	tp = _p("replay recording", tp)
+	battle_ticks += 1
 	_snap_t -= dt
 	if _snap_t <= 0.0:
 		_snap_t = 1.0 / 15.0
@@ -2960,6 +2971,10 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		return
 	if recording:
 		recording.order(peer, d)
+	if order_log and peer < 0 and (-1 - peer) in Net.settings.get("bot_sides", []):
+		# (before anything reads or changes it: the order exactly as it was given, at this tick)
+		order_log.store_line(JSON.stringify(JSON.from_native([battle_ticks, peer, d])))
+		order_log.flush()
 	if not srv:
 		return
 	if String(d.get("t", "")) in GodMode.ORDERS:

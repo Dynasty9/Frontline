@@ -14,7 +14,7 @@
 // at the running battle. Bot tools: save_bot writes a bot to
 // tools/arena/entries/local/<name>/bot.mjs; test_bot plays a whole battle
 // between a saved bot and an opponent in a Godot of its own and reports how
-// it went, with the replay's folder.
+// it went, with the file of its orders.
 //
 // GODOT names the Godot 4.7 executable.
 
@@ -195,7 +195,7 @@ const TOOLS = [
       const a = { name, kind: "bot", command: ["node", file] };
       const b = opponentEntrant(opponent);
       const out = path.join(ROOT, "build/arena/tests", `${slug(name)}-vs-${slug(b.name)}-${seed}-${team}-${Date.now()}`);
-      const g = await playGame({ a, b, aTeam: team, seed, replay: path.join(out, "replay"), logDir: out, opts: { timeLimit: minutes * 60, speed: 4, root: ROOT } });
+      const g = await playGame({ a, b, aTeam: team, seed, logDir: out, opts: { timeLimit: minutes * 60, speed: 4, root: ROOT } });
       const logs = fs.readdirSync(out).filter((f) => f.startsWith("a-") && f.endsWith(".log"));
       const tail = logs.length ? fs.readFileSync(path.join(out, logs[0]), "utf8").split("\n").slice(-40).join("\n") : "";
       return { result: g.winner === "a" ? "won" : g.winner === "b" ? "lost" : "draw", ...g, log_tail: tail };

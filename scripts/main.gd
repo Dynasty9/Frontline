@@ -3,6 +3,8 @@ extends Node
 ## switches (after `--`) used for automated testing:
 ##   --aivai               host as spectator, both sides AI
 ##     --ai-difficulty=LEVEL or 0:LEVEL,1:LEVEL   recruit, regular, veteran or adaptive (every AI, or per side)
+##   --play-orders=FILE [--check-replay=FOLDER]   play a benchmark battle again from the
+##                         orders --record-orders kept (with the bot API), checking it against a recording
 ##   --bot-api=PORT [--bot-sides=0,1]   programs command those sides over a local
 ##                         socket instead of the AI (BotApi; FL_BOT_TOKENS seats them)
 ##   --host [--players=N]  host and start (when N players have joined; the
@@ -282,6 +284,13 @@ func _ready() -> void:
 		if s.begins_with("--"):
 			var kv := s.substr(2).split("=", true, 1)
 			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("play-orders"):
+		# (the battle is set up as it was: its seed, map, sides and levels come from the file)
+		var head = JSON.parse_string(FileAccess.open(String(args["play-orders"]), FileAccess.READ).get_line()) if FileAccess.file_exists(String(args["play-orders"])) else null
+		if head is Dictionary and head.get("args") is Dictionary:
+			args.merge(head.args, true)
+		else:
+			push_error("not a battle's orders: " + String(args["play-orders"]))
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
@@ -492,6 +501,9 @@ func _ready() -> void:
 		api.name = "BotApi"
 		api.set("main", self)
 		add_child(api)
+	# --play-orders=FILE: a benchmark battle played again from its settings and orders (OrderFeed)
+	if args.has("play-orders"):
+		_add_order_feed()
 	if OS.has_feature("web"):
 		var replay_url = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
 		if replay_url is String and not replay_url.is_empty():
@@ -2141,6 +2153,28 @@ func _process(_dt: float) -> void:
 
 
 var replay_viewer: Node
+
+
+func _add_order_feed() -> void:
+	var feed: Node = GameScripts.load_script("res://scripts/game/order_feed.gd").new()
+	feed.set("main", self)
+	add_child(feed)
+
+
+## Watches a benchmark battle again from its orders file (the menu's Replays, given
+## an orders.jsonl): the same battle, set up from the file and played out afresh.
+func watch_orders(file: String) -> void:
+	var f := FileAccess.open(file, FileAccess.READ)
+	var head = JSON.parse_string(f.get_line()) if f else null
+	if not head is Dictionary or not head.get("args") is Dictionary:
+		push_error("not a battle's orders: " + file)
+		return
+	if menu:
+		menu.visible = false
+	args.merge(head.args, true)
+	args["play-orders"] = file
+	_add_order_feed()
+	start_local(args)
 
 
 func open_replay(source: String) -> Node:

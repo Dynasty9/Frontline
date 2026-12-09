@@ -5,7 +5,8 @@
 //   node tools/arena/run.mjs series --a starter --b idle
 //   node tools/arena/run.mjs round  [--entrants tools/arena/entrants.json] [--label 2026-W50] [--jobs 2] [--shard 1/4]
 //   node tools/arena/run.mjs board  --label 2026-W50 --out DIR [--ratings FILE] SHARD_DIR...
-//   node tools/arena/run.mjs publish [--pilot] ROUND_DIR   (its leaderboard into tools/arena/results/, for the website)
+//   node tools/arena/run.mjs publish [--pilot] ROUND_DIR   (its leaderboard and every battle's orders into
+//                                                          tools/arena/results/, for the website)
 //
 // A round split with --shard I/N plays every N-th pairing from the I-th (on N
 // machines at once); board puts the shards' series together into one ladder.
@@ -18,10 +19,14 @@
 //   --speed X        seconds of battle to a second of the clock (default 1: the
 //                    game's own pace); the same ticks, run faster
 //   --map-size M     the battlefield's size in metres (default 1024)
-//   --out DIR        where results, replays and logs go (default build/arena/...)
+//   --out DIR        where results, orders and logs go (default build/arena/...)
+//   --replays        also record each battle for the website's viewer (large;
+//                    it can be made later from the battle's orders instead)
 //
-// GODOT names the Godot 4.7 executable. A replay plays back with
-//   godot --path . -- --replay=<its folder>
+// GODOT names the Godot 4.7 executable. Every battle is kept as its orders
+// (orders.jsonl: its settings and every order the bots gave), and plays again
+// exactly from them, watched in a window or recorded for the website's viewer:
+//   godot --path . -- --play-orders=<orders.jsonl> [--record-replay=FOLDER]
 
 import fs from "node:fs";
 import path from "node:path";
@@ -47,6 +52,7 @@ const { positionals, values } = parseArgs({
     ratings: { type: "string" },
     shard: { type: "string" },
     pilot: { type: "boolean", default: false },
+    replays: { type: "boolean", default: false },
   },
 });
 
@@ -54,6 +60,7 @@ const opts = {
   timeLimit: Number(values["time-limit"]),
   mapSize: Number(values["map-size"]),
   speed: Number(values.speed),
+  replays: values.replays,
   root: ROOT,
 };
 
@@ -81,7 +88,7 @@ if (cmd === "game") {
   const a = entrant(values.a);
   const b = entrant(values.b);
   const out = values.out ?? path.join(ROOT, "build/arena/games", `${slug(a.name)}--${slug(b.name)}-${values.seed}-${values.side}`);
-  const g = await playGame({ a, b, aTeam: Number(values.side), seed: Number(values.seed), replay: path.join(out, "replay"), logDir: out, opts });
+  const g = await playGame({ a, b, aTeam: Number(values.side), seed: Number(values.seed), replay: values.replays ? path.join(out, "replay") : "", logDir: out, opts });
   fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(g, null, 2));
   console.log(JSON.stringify(g, null, 2));
 } else if (cmd === "series") {
@@ -126,7 +133,7 @@ if (cmd === "game") {
   const board = JSON.parse(fs.readFileSync(path.join(dir, "leaderboard.json"), "utf8"));
   // --pilot: a trial round (short battles, no models yet), shown as one
   if (values.pilot) board.pilot = true;
-  const file = publishBoard(board);
+  const file = publishBoard(board, undefined, dir);
   console.log(`published ${path.relative(ROOT, file)}`);
 } else {
   console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 28).join("\n").replace(/^\/\/ ?/gm, ""));

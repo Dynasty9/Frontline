@@ -27,7 +27,7 @@ export function pairings(entrants) {
 /**
  * Plays the round: `jobs` series at a time (each a headless Godot and its
  * bots). Writes results as it goes into `out`: series/<a>--<b>/ (each game's
- * replay and bot logs), series.jsonl, and at the end leaderboard.json/.md and
+ * orders and bot logs), series.jsonl, and at the end leaderboard.json/.md and
  * index.html. A rerun picks up where an interrupted one stopped.
  */
 export async function runTournament({ entrants, label, out, jobs = 2, opts = {}, ratingsFile = "", shard = null, log = console.log }) {
@@ -103,8 +103,22 @@ export function writeBoard({ entrants, label, out, series, opts = {}, ratingsFil
  * (tools/arena/results/<label>.json: the Labs page shows the latest and the
  * history), without the machine's folders or the runner's own settings.
  */
-export function publishBoard(board, dir = path.join(path.resolve(import.meta.dirname, "..", "results"))) {
+export function publishBoard(board, dir = path.join(path.resolve(import.meta.dirname, "..", "results")), roundDir = "") {
   fs.mkdirSync(dir, { recursive: true });
+  if (!/^[A-Za-z0-9._-]+$/.test(String(board.label))) throw new Error(`a label is letters, digits, dots and dashes: ${board.label}`);
+  // every battle's orders (a few KB each, from which it plays again exactly) go
+  // beside the round's file: results/<label>/<series>/g<N>.jsonl, named in its game
+  const series = board.series.map(({ dir: from, ...s }) => ({
+    ...s,
+    games: s.games.map((g) => {
+      const src = roundDir && from ? path.join(roundDir, from, `g${g.game}`, "orders.jsonl") : "";
+      if (!src || !fs.existsSync(src)) return g;
+      const rel = `${board.label}/${path.basename(from)}/g${g.game}.jsonl`;
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.copyFileSync(src, path.join(dir, rel));
+      return { ...g, orders: rel };
+    }),
+  }));
   const { timeLimit, mapSize, speed } = board.settings ?? {};
   const out = {
     label: board.label,
@@ -114,9 +128,8 @@ export function publishBoard(board, dir = path.join(path.resolve(import.meta.dir
     seeds: board.seeds,
     settings: { timeLimit, mapSize, speed },
     rows: board.rows,
-    series: board.series.map(({ dir: _dir, ...s }) => s),
+    series,
   };
-  if (!/^[A-Za-z0-9._-]+$/.test(String(out.label))) throw new Error(`a label is letters, digits, dots and dashes: ${out.label}`);
   const file = path.join(dir, `${out.label}.json`);
   fs.writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
   return file;
@@ -228,7 +241,7 @@ export function markdown(board) {
   lines.push("", "## Series", "");
   for (const s of board.series) {
     const games = s.games.map((g) => `g${g.game} ${g.winner ? (g.winner === "a" ? s.a : s.b) : "draw"} (${g.how})`).join(", ");
-    lines.push(`- **${s.a}** ${s.wins.a}-${s.wins.b} **${s.b}**: ${games}. Replays in \`${s.dir}/g*/replay\``);
+    lines.push(`- **${s.a}** ${s.wins.a}-${s.wins.b} **${s.b}**: ${games}. Orders (to watch it again) in \`${s.dir}/g*/orders.jsonl\``);
   }
   return lines.join("\n") + "\n";
 }

@@ -8,3 +8,4 @@ kind = "new"
 - Nothing waits for the program. The battle runs at its own pace, so a program that is slow to decide loses that time, just as a player does.
 - Orders come at a commander's pace: a burst of 40, then 10 a second.
 - The weekly AI benchmark plays its entries through it. docs/AI_BENCHMARK.md has the details.
+- Every battle a program plays can be kept as its orders (`--record-orders=FILE`): a few KB, from which the game plays the whole battle again exactly. Open one from **Replays** in the menu to watch it.

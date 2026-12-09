@@ -24,7 +24,16 @@ export type LabsRow = {
   games: number
 }
 
-export type LabsGame = { game: number; seed: number; a_team: number; winner: "a" | "b" | null; how: string; t: number }
+export type LabsGame = {
+  game: number
+  seed: number
+  a_team: number
+  winner: "a" | "b" | null
+  how: string
+  t: number
+  /** the battle's orders, from which it plays again (results/<label>/<series>/g<N>.jsonl) */
+  orders?: string
+}
 
 export type LabsSeries = {
   a: string
@@ -47,6 +56,18 @@ export type LabsRound = {
 }
 
 const files = import.meta.glob<LabsRound>("../../../tools/arena/results/*.json", { eager: true, import: "default" })
+
+// (each battle's orders file, built into the site as a download: its path under results/ to its URL)
+const orderFiles = import.meta.glob<string>("../../../tools/arena/results/**/*.jsonl", {
+  eager: true,
+  query: "?url",
+  import: "default",
+})
+
+/** Where to download a battle's orders (LabsGame.orders), or null if the site doesn't have them. */
+export function ordersUrl(rel?: string): string | null {
+  return rel ? (orderFiles[`../../../tools/arena/results/${rel}`] ?? null) : null
+}
 
 /** Every published round, oldest first. */
 export const ROUNDS: LabsRound[] = sortRounds(Object.values(files))

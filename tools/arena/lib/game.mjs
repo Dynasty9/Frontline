@@ -33,6 +33,7 @@ export class LiveGame {
     botSides = [0, 1],
     levels = [],
     replay = "",
+    orders = "",
     speed = 1,
     args = [],
     godot = process.env.GODOT || "godot",
@@ -44,6 +45,7 @@ export class LiveGame {
     if (botSides.length) extra.push(`--bot-sides=${botSides.join(",")}`);
     if (levels.length) extra.push(`--ai-difficulty=${levels.join(",")}`);
     if (replay) extra.push(`--record-replay=${path.resolve(replay)}`);
+    if (orders) extra.push(`--record-orders=${path.resolve(orders)}`);
     // speed 1: the battle keeps the clock's time, as it does for players
     // (--max-fps keeps a headless game from spinning a core on empty frames).
     // Faster: the same 1/30 s ticks, run `speed` times as often (--fixed-fps

@@ -6,6 +6,7 @@
 // through the test port's copy of it, where time stands still between steps.
 
 import { test } from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import path from "node:path";
 import fs from "node:fs";
@@ -89,7 +90,7 @@ test("the score rules on a battle at its time limit", async () => {
   assert.ok(Array.isArray(spot.pos), "somewhere near the HQ takes a barracks");
 });
 
-test("a bot plays a battle against the built-in AI through the runner, faster than the clock", { timeout: 300_000 }, async () => {
+test("a bot plays a battle against the built-in AI through the runner, faster than the clock, and it plays again from its orders", { timeout: 540_000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-"));
   const r = await playGame({
     a: { name: "Starter", kind: "bot", command: ["node", path.join(ROOT, "tools/arena/bots/starter.mjs")] },
@@ -107,6 +108,11 @@ test("a bot plays a battle against the built-in AI through the runner, faster th
   assert.match(r.report, /Starter\(Rebels\)/, "the report names the entrant");
   const index = JSON.parse(fs.readFileSync(path.join(dir, "replay", "index.json"), "utf8"));
   assert.ok(index.chunks.length > 0, "the battle was recorded");
+  // kept as its orders, it plays again exactly: every soldier and vehicle as recorded at every checkpoint
+  const head = JSON.parse(fs.readFileSync(r.orders, "utf8").split("\n")[0]);
+  assert.deepEqual(head.names, ["House AI (recruit)", "Starter"], "the orders say who played each side");
+  const again = execFileSync(process.env.GODOT || "godot", ["--headless", "--fixed-fps", "30", "--path", ROOT, "--", `--play-orders=${r.orders}`, `--check-replay=${path.join(dir, "replay")}`], { encoding: "utf8", timeout: 240_000 });
+  assert.match(again, /ORDERFEED done checkpoints=\d+ diverged_at=never orders_given=(\d+)\/\1/, again.split("\n").filter((l) => l.includes("ORDERFEED")).join("\n"));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
