@@ -1812,6 +1812,15 @@ func _process(_dt: float) -> void:
 			hands[kv[0]] = float(kv[1]) if kv.size() > 1 else 1.0
 		world.pilot.cview.test_hold = hands
 		world.pilot.cview.card = args.has("pilot-card")
+	# --pilot-mark=S: at that time the player marks what he's looking at, as
+	# the mark key does (on foot or at a vehicle's controls)
+	if args.has("pilot-mark") and world.pilot and not world.has_meta("pilot_marked") and world.time > float(args["pilot-mark"]):
+		if world.pilot.cview != null and world.pilot.cview.s != null:
+			world.set_meta("pilot_marked", true)
+			world.pilot.cview.mark()
+		elif world.pilot.view != null and world.pilot.view.v != null:
+			world.set_meta("pilot_marked", true)
+			world.pilot.view.mark()
 	# --drop-board=S: at that time he climbs into the vehicle beside him, as
 	# the key does; --drop-leave=S: the player hands back what he has then (the
 	# vehicle, or with none his commander, for the map)

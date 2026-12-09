@@ -395,6 +395,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
                                                       of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+--pilot-mark=SECONDS                                  the player marks what he's looking at then, as the mark key does (on foot or in a vehicle)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)

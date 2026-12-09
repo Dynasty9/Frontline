@@ -257,9 +257,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pilot.release()
 		get_viewport().set_input_as_handled()
 		return
-	match Keys.action_for(ev, ["pilot_exit", "pilot_view", "pilot_zoom", "fly_hover", "help"]):
+	match Keys.action_for(ev, ["pilot_exit", "pilot_view", "pilot_zoom", "fly_hover", "pilot_mark", "help"]):
 		"pilot_exit":
 			pilot.release()
+		"pilot_mark":
+			mark()
 		"help":
 			card = not card
 		"pilot_view":
@@ -272,6 +274,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## The player marks what the view's middle is on, for his side
+## (`FieldMarks`): never his own vehicle, nor his own commander aboard.
+func mark() -> Dictionary:
+	var own: Array = [v]
+	if pilot.body != null:
+		own.append(pilot.body)
+	return FieldMarks.mark(world, world.cam.cam, own)
 
 
 ## Turn the sight: left and up are positive (radians).

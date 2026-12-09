@@ -155,7 +155,9 @@ func _process(dt: float) -> void:
 			eye = world.cam.cam.global_position
 	var walk_clock := int(world.time * 8.0)
 	for s: Soldier in world.soldiers:
-		if not s.visible or s.gone:
+		# (the man the player is looking out of: his own eyes are inside him,
+		# so the distant figure would stand round the lens)
+		if not s.visible or s.gone or s.hide_model:
 			continue
 		var life := s.life
 		# (a man riding is drawn sitting in his vehicle, and the dead lie as they fell)

@@ -60,6 +60,7 @@ func _on_draw() -> void:
 	if not is_instance_valid(v) or view == null or view.v != v:
 		return
 	k = face.size.y / 900.0
+	FieldMarks.draw(face, face.size, v.world, v.world.cam.cam, k)
 	draw_hud(face, face.size)
 	draw_notices(face, face.size)
 	if view.card:
@@ -449,7 +450,7 @@ func controls() -> Array:
 		arms.append(["pilot_smoke", "smoke"])
 	if not arms.is_empty():
 		out.append(["weapons", arms])
-	out.append(["view and seat", [["pilot_view", "next view"], ["@wheel", "zoom, or camera distance"],
+	out.append(["view and seat", [["pilot_view", "next view"], ["pilot_mark", "mark for your side"], ["@wheel", "zoom, or camera distance"],
 		["pilot_exit", "get out" if view.pilot.body != null else "hand back"], ["help", "this card"]]])
 	return out
 
