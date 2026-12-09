@@ -6,7 +6,7 @@ kind = "new"
 [[videos]]
 file = "adviser.webm"
 poster = "adviser.jpg"
-caption = "The adviser suggests two villages to take, lettered A and B on the ground and the minimap, then says a quiet word when supply sits unspent."
+caption = "The adviser suggests two villages to take, lettered A and B on the ground and the minimap, and a barracks to build, then says a quiet word when supply sits unspent. With the pointer over the panel, Don't show again appears beside the × that closes it."
 
 +++
 

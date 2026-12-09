@@ -2,19 +2,19 @@
   "entry": "changelog/unreleased/play-vs-ai-adviser.md",
   "summary": "Play vs AI's adviser suggests the nearest towns to take, in the missions' lettered style, and says a quiet word when supply or squads sit idle or a FOB is attacked.",
   "medium": "motion",
-  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop) at 1920x1080 on an RTX 3090, engine --fixed-fps 30: --host --team=0 --seed=4 --timescale=3 --zoom=125 --pitch=-38, camera centred between suggestions A and B, timescale dropped to 1 at T+84 s and every frame saved from there (a capture hook used only for this recording, not committed). Seconds 87-99 at normal speed, the supply word appears at about 4 s, indented under the suggestions; VP9, no audio. Poster is a frame of the same clip.",
+  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop) at 1920x1080 on an RTX 3090, engine --fixed-fps 30: --host --team=0 --seed=4 --timescale=3 --zoom=125 --pitch=-38 --set=adviser:true, camera centred between suggestions A and B, timescale dropped to 1 at T+84 s and every frame saved from there (a capture hook used only for this recording, not committed). Seconds 87-99 at normal speed: the panel shows A, B and the barracks step, the supply word appears at about 4 s, and from about 8 s the panel is drawn as if the pointer were over it (the hook sets its hover state; the pointer itself isn't in the capture), so Don't show again shows beside the close mark. VP9, no audio. Poster is frame 200 (6.7 s), without the hover.",
   "rationale": "The adviser is HUD and map furniture that comes and goes during play: a short clip at normal speed shows the lettered suggestions on the panel, ground and minimap, and the quiet word arriving under them, which a still or text can't. Recorded on a real GPU, replacing the earlier software renders.",
-  "source_ref": "11cf7194",
+  "source_ref": "459f1363",
   "sources": [
     {
       "file": "changelog/unreleased/play-vs-ai-adviser/adviser.webm",
-      "sha256": "fe043b9ff6d03bb18cd158822151e1570e4d869d73ea8d6751b98cbb2e20dad9",
-      "caption": "The adviser suggests two villages, lettered A and B, then says a word about unspent supply"
+      "sha256": "2331c2afba34997a54ac42e5d1080fce7f73c37ee12909ecaa8eaa7d915ab850",
+      "caption": "The adviser suggests two villages, lettered A and B, and a barracks to build, then says a word about unspent supply; with the pointer over the panel, Don't show again appears beside its close mark"
     },
     {
       "file": "changelog/unreleased/play-vs-ai-adviser/adviser.jpg",
-      "sha256": "8f23ef218c768be222209517db690065133f8d74ea33954067e9fca32f52ddeb",
-      "caption": "Suggested villages A and B on the ground, the panel and the minimap, with the supply word"
+      "sha256": "4ac98fa341c38c497ac3473cf5bddea82cc7f42f08d6bf199cb32a6e22f826b3",
+      "caption": "Suggested villages A and B on the ground, the panel and the minimap, the barracks to build and the supply word"
     }
   ],
   "output": null,
