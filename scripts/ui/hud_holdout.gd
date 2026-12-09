@@ -31,7 +31,7 @@ var _redraw_btn: Button
 var _train_btn: Button
 var _hide_btn: Button
 var _open_btn: Button
-var _row: HBoxContainer  # the offers, in one row across the band
+var _row: Control  # the offers, in one row across the band (placed here, not by a container)
 var _seen_wave := -1  # the wave last announced
 var _seen_phase := ""
 var _title := ""  # the plate on show: its label, its title, its codes, when it began
@@ -48,8 +48,7 @@ var _picked: Dictionary = {}  # the offer just taken: {"title", "code", "glyph",
 
 
 func _ready() -> void:
-	_row = HBoxContainer.new()
-	_row.add_theme_constant_override("separation", 16)
+	_row = Control.new()
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	_train_btn = UiKit.button("Train at the Barracks", "secondary", 0, 32)
@@ -131,14 +130,21 @@ func _process(dt: float) -> void:
 	var drafting := not cards.is_empty() and not _tucked
 	# the band: centred on the screen, the offers in one row across it
 	var n := maxi(1, cards.size())
-	var cw := clampf((size.x - 800.0 - 16.0 * (n - 1)) / n, 180.0, 236.0)
-	for c: OfferCard in _cards:
-		c.custom_minimum_size.x = cw
+	# clear of the squad list on the left, and as far in from the right
+	var gutter := 400.0
+	if hud.orbat != null and hud.orbat.visible:
+		gutter = maxf(gutter, hud.orbat.get_global_rect().position.x - get_global_rect().position.x + HudOrbat.W + 60.0)
+	var cw := clampf((size.x - gutter * 2.0 - 16.0 * (n - 1)) / n, 172.0, 236.0)
 	var row_w := n * cw + 16.0 * (n - 1)
+	for i: int in _cards.size():
+		var c: OfferCard = _cards[i]
+		c.custom_minimum_size = Vector2(cw, OfferCard.H)
+		c.size = Vector2(cw, OfferCard.H)
+		c.position = Vector2(i * (cw + 16.0), 0.0)
 	var top := roundf(size.y * 0.5 - 210.0)
 	_band = Rect2(0, top, size.x, 450.0)
 	_row.visible = drafting
-	_row.size = Vector2.ZERO
+	_row.size = Vector2(row_w, OfferCard.H)
 	_row.position = Vector2(roundf((size.x - row_w) * 0.5), top + 124.0)
 	_hide_btn.visible = drafting
 	_hide_btn.position = Vector2(_row.position.x + row_w - _hide_btn.size.x, top + 124.0 + OfferCard.H + 30.0)

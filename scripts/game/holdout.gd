@@ -497,7 +497,9 @@ func _begin_break(d: MissionDirector, secs: float, offer: bool) -> void:
 func _begin_wave(d: MissionDirector) -> void:
 	# whatever wasn't picked in time is picked for them: the first offer
 	if not cards.is_empty():
-		_take(d, String((cards[0] as Dictionary).id), -1)
+		var first: Dictionary = cards[0]
+		_take(d, String(first.id), -1)
+		d.world.send_msg(d.side, "info", "No pick was made in time: %s was taken for you." % String(first.title), null)
 	var nid := "next_%d" % (wave + 1)
 	var no := d.obj(nid)
 	if not no.is_empty() and int(no.state) == MissionDirector.ACTIVE:
@@ -980,6 +982,12 @@ func tick(d: MissionDirector, dt: float) -> void:
 	if d.over != 0:
 		return
 	var w := d.world
+	# the break's objective counts down to the same moment the wave comes
+	# (its own count only runs while the director ticks; this is the truth)
+	if phase == "break":
+		var no := d.obj("next_%d" % (wave + 1))
+		if not no.is_empty() and int(no.state) == MissionDirector.ACTIVE:
+			no.secs = float(no.prog) + maxf(0.0, phase_end - w.time)
 	_drive_t -= dt
 	if _drive_t <= 0.0:
 		_drive_t = 2.0
@@ -1185,7 +1193,9 @@ func info(d: MissionDirector) -> Dictionary:
 func drive(d: MissionDirector) -> void:
 	var w := d.world
 	if not cards.is_empty():
-		_take(d, String((cards[0] as Dictionary).id), -1)
+		var first: Dictionary = cards[0]
+		_take(d, String(first.id), -1)
+		d.world.send_msg(d.side, "info", "No pick was made in time: %s was taken for you." % String(first.title), null)
 	if phase == "break" and w.time < phase_end - 12.0 and wave > 0:
 		command(d, -1, {"ready": true})
 	var held := outposts.filter(func(op: Dictionary) -> bool: return bool(op.held))

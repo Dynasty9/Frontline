@@ -125,7 +125,6 @@ func _draw() -> void:
 		draw_rect(Rect2(shown.position.x, shown.end.y - 2.0, shown.size.x, 2.0), UiKit.ACCENT)
 		_body.visible = false
 		return
-	_body.visible = true
 	_body.position.y = FIELD_H + 66.0 + lift
 	# the field: a lighter ink, a fine hatch like a plotting sheet, and the
 	# symbol large in it
@@ -150,6 +149,10 @@ func _draw() -> void:
 	var typed := 1.0 if UiMotion.reduced() else clampf((age - t0) / minf(UiMotion.TYPE_MAX, tt.length() * UiMotion.TYPE), 0.0, 1.0)
 	var tshown := tt.substr(0, ceili(tt.length() * typed))
 	UiKit.text_f(self, tf, Vector2(PAD, f.end.y + 34.0), tshown, ts, acc if lit else UiKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+	# the rest comes on once its name has
+	_body.visible = typed >= 1.0
+	if typed < 1.0:
+		return
 	# the foot: a hairline, the code, and PICK when it's under the cursor
 	var fy := r.end.y - 30.0
 	draw_line(Vector2(PAD, fy), Vector2(size.x - PAD, fy), UiKit.LINE, 1.0)
