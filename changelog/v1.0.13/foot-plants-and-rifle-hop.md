@@ -1,5 +1,5 @@
 +++
-title = "Steadier foot plants and a restrained rifle hop"
+title = "Steadier feet and a calmer rifle"
 summary = "The optional SWAT character keeps its planted boots steady, uses a lower rifle hop, and gains captured relaxed idles."
 kind = "improved"
 [[videos]]

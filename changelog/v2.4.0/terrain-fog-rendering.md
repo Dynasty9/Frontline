@@ -1,5 +1,5 @@
 +++
-title = "Faster fog-of-war rendering"
+title = "Faster fog of war"
 summary = "On elevated maps, refreshing fog on the battlefield and minimap takes less CPU time, especially when many units are holding position."
 kind = "improved"
 +++

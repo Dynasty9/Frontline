@@ -1,5 +1,5 @@
 +++
-title = "Ladder contacts and platform exit"
+title = "Soldiers climb ladders hand over hand"
 summary = "SWAT climbers plant hands and boots on the tower ladder and step onto the platform before standing."
 kind = "fixed"
 [[screenshots]]
