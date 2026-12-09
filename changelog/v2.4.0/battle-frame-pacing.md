@@ -1,5 +1,5 @@
 +++
-title = "Less work per battle frame"
+title = "Smoother large battles, and a 60 FPS cap for new players"
 summary = "The command HUD takes less time to refresh during large battles. New installations start with a 60 FPS cap, and existing installations keep their saved frame-rate setting."
 kind = "improved"
 +++

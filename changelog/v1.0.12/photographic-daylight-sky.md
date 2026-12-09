@@ -1,5 +1,5 @@
 +++
-title = "Frame the alpine battlefield with a photographic daylight sky"
+title = "A real daytime sky over the mountains"
 summary = "Natural cloud forms and a sun-aligned photographic sky replace the plain daylight backdrop."
 kind = "improved"
 
