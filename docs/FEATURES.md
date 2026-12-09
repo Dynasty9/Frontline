@@ -1167,8 +1167,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ragged line of flame that creeps outward over blackened ground and may spread on downwind for
   a while before it burns itself out. How high it flames follows what there is to burn (`Fires.fuel_at`, sent
-  with the fire): open grass carries a low creeping line of small flames, mostly smoke and a dull glowing edge,
-  that is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
+  with the fire): open grass (below `Vfx.GRASS_FLAME_FUEL`) draws no flames at all, only a broken band of
+  smouldering embers along the front that breathes as the air stirs, a few flecks of burning grass lifting off
+  it (not sparks) and pale smoke, and is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
   embers glowing on behind it; grass soaked in fuel from a wreck burns fierce. The ground it has burnt over is
   drawn on every setting (`Vfx._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
   glow along the front itself, its edge bulging and dipping where the grass carried the fire better or worse. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning

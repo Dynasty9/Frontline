@@ -6,6 +6,9 @@ uniform float front = 0.0;  // the fire front's radius
 uniform float heat = 1.0;  // dies away as the fire burns out
 uniform float seed = 0.0;
 uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
+// 1: no flames stand over the front (open grass, Vfx.ground_fire), so the
+// front itself is the fire: a deeper band of glowing embers along it
+uniform float bed = 0.0;
 varying vec2 lp;
 
 void vertex() {
@@ -30,15 +33,24 @@ void fragment() {
 	float burnt = 1.0 - smoothstep(f - 0.2, f + 0.08, d);
 	vec3 col = mix(vec3(0.008, 0.007, 0.006), vec3(0.07, 0.068, 0.065), smoothstep(0.55, 0.8, ash) * smoothstep(0.6, 1.6, f - d));
 	col = mix(col, vec3(0.06, 0.045, 0.025), smoothstep(f - 0.6, f, d) * 0.6);
-	// the fire line: a dull broken glow at the foot of the flames, not a tube
-	float line = smoothstep(f - 0.28, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
+	// the fire line: a dull broken glow at the foot of the flames, not a tube;
+	// with no flames over it, a band of embers half a metre and more deep,
+	// hottest at its leading edge where the grass is just going up
+	float depth = 0.28 + 0.22 * bed;
+	float line = smoothstep(f - depth, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
+	float lead = smoothstep(f - 0.3, f - 0.05, d);
 	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
-	float flick = 0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0);
+	// (embers breathe as the air over them stirs, slow and patchy, where
+	// flames flicker fast; a fast flicker on embers reads as glitter)
+	float breath = texture(noise_tex, wp * 0.7 + vec2(TIME * 0.11, -TIME * 0.07)).r;
+	float flick = mix(0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0), smoothstep(0.25, 0.75, breath) * 1.4, bed);
 	// embers behind it, dying out the further the front has gone on: grass
 	// is ash in moments, the stems and dead wood of brush glow on far longer
-	float speck = smoothstep(0.76 - 0.14 * fuel, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel, f - d));
+	float speck = smoothstep(0.76 - 0.14 * fuel - 0.08 * bed, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel + 0.8 * bed, f - d));
 	// (the line counts for more in light grass, where the flames are small)
-	vec3 glow = vec3(1.0, 0.26, 0.04) * (line * broken * (0.55 - 0.2 * fuel) * flick + speck * 0.3 * flick) * heat;
+	// (deep red in the cooling embers behind, orange where it's catching)
+	vec3 hot = mix(vec3(0.85, 0.12, 0.02), vec3(1.0, 0.34, 0.06), mix(1.0, lead, bed));
+	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.35 * bed) * flick + speck * (0.3 + 0.25 * bed) * flick) * heat;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;

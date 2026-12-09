@@ -1,0 +1,47 @@
+{
+  "entry": "changelog/unreleased/grass-fires-smoulder.md",
+  "summary": "Open grass on fire burns as a glowing ember line with a few drifting flecks instead of a glittering ring of tiny flames and white sparks.",
+  "medium": "still",
+  "stage": "Off-screen game renders (tools/launch.py shot): the fire scenario, seed 3, dusk, fixed cameras, matched before/after",
+  "rationale": "The complaint was how the burning grass looks: matched stills from the same seeded moment show the sparkle against the ember line directly.",
+  "source_ref": "this branch's working tree at the commit that adds the entry; Godot 4.7.2 Forward+ (lavapipe), Low preset, 1280x720",
+  "before_ref": "main at 7860e42 rendered with the same commands",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+, Low preset (shot), 1280x720, --fixed-fps 30",
+    "field": "--scenario=fire --seed=3 --nohud --focus=2,-24 --zoom=22 --shot-at=16",
+    "close": "--scenario=fire --seed=3 --nohud --focus=3,-23 --zoom=11 --shot-at=10",
+    "catching": "--scenario=fire --seed=3 --nohud --focus=2,-24 --zoom=22 --shot-at=8 (after only)"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "Headless fire scenario run exits clean",
+    "Off-screen renders at Low show the ember line and no sparks over open grass"
+  ],
+  "limitations": [
+    "Stills only: the slow breathing of the embers and the drifting flecks are not shown.",
+    "Rendered at Low in a software renderer; High was not rendered."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/grass-fires-smoulder/field-before.jpg",
+      "sha256": "6f15bd46ae9e7bd38d9014500e88912b630e7b0ecd291779d9f1345989a88236"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires-smoulder/field-after.jpg",
+      "sha256": "b5276d97e5d37938da69da1e2605bdb0060a869c5e7c837eab4247c5440e5517"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires-smoulder/close-before.jpg",
+      "sha256": "aae5a527e2143e976fc8a1e0b97082173ad02264c3b0b58510052820aed507cc"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires-smoulder/close-after.jpg",
+      "sha256": "6f97ee2fb57c378a95b380e9b02a8f82719e1510809351b806b106b600c2b599"
+    },
+    {
+      "file": "changelog/unreleased/grass-fires-smoulder/catching.jpg",
+      "sha256": "6c35a13f087b73411c05c825f64ae24619288ea2f8985aab3726a8c4de47e71f"
+    }
+  ],
+  "output": null
+}
