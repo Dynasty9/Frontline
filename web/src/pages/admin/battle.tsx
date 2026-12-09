@@ -43,12 +43,12 @@ export default function AdminBattlePage() {
             <Stat label="Vehicles" value={`${b.veh_kills} / ${b.veh_lost}`} />
           </dl>
           <Panel title="The player's figures">
-            <pre tabIndex={0} className="max-h-96 overflow-auto bg-muted/40 p-3 font-mono text-xs">
+            <pre className="max-h-96 overflow-auto bg-muted/40 p-3 font-mono text-xs">
               {JSON.stringify(b.me ?? {}, null, 2)}
             </pre>
           </Panel>
           <Panel title="After-action report (as sent)">
-            <pre tabIndex={0} className="max-h-[32rem] overflow-auto bg-muted/40 p-3 font-mono text-xs">
+            <pre className="max-h-[32rem] overflow-auto bg-muted/40 p-3 font-mono text-xs">
               {JSON.stringify(b.report ?? {}, null, 2)}
             </pre>
           </Panel>

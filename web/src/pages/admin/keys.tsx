@@ -204,7 +204,7 @@ function Connect({ example }: { example: string }) {
   const curl = `curl -H "Authorization: Bearer ${example}" "${MATCHMAKER_URL}/admin/battles?limit=5"`
   return (
     <Panel title="Connecting an agent">
-      <div className="grid gap-6 text-sm lg:grid-cols-2">
+      <div className="grid gap-6 text-sm lg:grid-cols-2 [&>div]:min-w-0">
         <div>
           <h3 className="font-semibold">As an MCP server</h3>
           <p className="mt-1 text-muted-foreground">
@@ -213,9 +213,7 @@ function Connect({ example }: { example: string }) {
             list_lobbies, list_replays and audit_log. Give the key as a bearer token. In an MCP client&apos;s JSON
             settings:
           </p>
-          <pre tabIndex={0} className="mt-3 overflow-x-auto bg-muted/40 p-3 font-mono text-xs">
-            {config}
-          </pre>
+          <pre className="mt-3 bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">{config}</pre>
           <div className="mt-2">
             <Copy text={config} label="Copy settings" />
           </div>
@@ -228,9 +226,7 @@ function Connect({ example }: { example: string }) {
             <code className="font-mono text-xs">/reports</code>. Read-and-act keys may also PATCH players and DELETE
             lobbies.
           </p>
-          <pre tabIndex={0} className="mt-3 overflow-x-auto bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
-            {curl}
-          </pre>
+          <pre className="mt-3 bg-muted/40 p-3 font-mono text-xs break-all whitespace-pre-wrap">{curl}</pre>
           <div className="mt-2">
             <Copy text={curl} label="Copy" />
           </div>

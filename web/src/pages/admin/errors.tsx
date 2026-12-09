@@ -86,11 +86,7 @@ function ErrorRow({ e, open, onToggle }: { e: ErrorEntry; open: boolean; onToggl
               <span className="text-muted-foreground">Driver</span> {top(e.drivers)}
               {e.context ? ` · in the ${e.context}` : ""}
             </p>
-            {!!e.backtrace?.length && (
-              <pre tabIndex={0} className="mt-2 overflow-x-auto font-mono">
-                {e.backtrace.join("\n")}
-              </pre>
-            )}
+            {!!e.backtrace?.length && <pre className="mt-2 overflow-x-auto font-mono">{e.backtrace.join("\n")}</pre>}
           </td>
         </tr>
       )}
