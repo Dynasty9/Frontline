@@ -547,3 +547,36 @@ The Separate model is now the project default (Safe on the web). The remaining
 per-frame read-backs were removed (Mats.get_inst/uses_vcolor, tree copies, grass
 bounds), and textures refilled in place now get a fresh Image each update. A
 cloud run with Separate logs no per-frame sync warnings.
+
+## Hitches: wrecks built over frames, distant soldiers in one call (Dec 2026)
+
+The report gained `worst_frames` (the eight slowest frames of a run, each with
+its engine phases and the views' costs that frame, from `World.frame_views`) and
+`frames.over_ms` (frames over 16.7, 20, 33.3 and 50 ms). On the reference PC
+(stress 480 + 20, 2048 m, High, 2560x1440, local server) every run had one to
+four frames of 80-170 ms, all "scenery construction". `FL_DEBUG_SLOW_BUILD=1`
+(prints any piece built in one frame for more than 8 ms) showed them to be
+battle wrecks (variant 8), one per vehicle knocked out, 75-162 ms each: a
+wreck's model was built in the frame because the vehicle-model queue didn't
+carry the wreck flag. It now does, and the vehicle's own model (taken from the
+cleared-away vehicle, `World.gone_entity`) stands in until the wreck's arrives.
+
+Distant soldiers set each man's MultiMesh transform with a call into the
+renderer; they now fill a buffer kept per group and send it in one
+`multimesh_set_buffer`, which also ends the `multimesh_get_buffer` read-backs
+when a cell grew.
+
+Paired runs (base: this branch with main's three files; the PC's GPU was shared
+with another game this round, so absolute frame times are about double):
+
+| | Frame p50 | p95 | p99 | max | distant soldiers ms/frame |
+| --- | --- | --- | --- | --- | --- |
+| base (3 runs) | 37.0 | 67.9 | 171.0 | 204.2 | 5.4 |
+| this change (3 runs) | 38.0 | 69.9 | 91.5 | 108.9 | 4.0 |
+
+On a quiet PC the earlier pair gave distant soldiers 4.0 -> 3.3 ms a frame. The
+first step of a wreck's build (`VehicleModels.Build`'s part listing) is still one
+piece of 25-35 ms on the PC; splitting that is the next step. A pre-pass casting
+soldiers' scan sight lines on worker threads (Combat.sees_pure) was tried and
+dropped: preparing the jobs on the main thread cost what the rays saved
+(soldiers + pre-pass 24.7 ms a tick against 23.4 without).
