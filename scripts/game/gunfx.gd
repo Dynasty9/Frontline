@@ -1189,6 +1189,18 @@ void vertex() {
 		// never longer on the screen than MAX_PX: a round crossing the view
 		// fast is a short comet, not a line drawn across half of it
 		vec3 d0 = span / total;
+		// a round coming at the camera: draw it only up to a metre in front of
+		// the lens (past that it's flown by), or its last stretch projects
+		// across the whole view as a beam and the cap below can't see it
+		float zh = -(VIEW_MATRIX * vec4(from + d0 * head, 1.0)).z;
+		float zt = -(VIEW_MATRIX * vec4(from + d0 * tail, 1.0)).z;
+		if (zh < 1.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+			if (zt <= 1.0) {
+				head = tail;  // (all of it by the camera: not drawn)
+			} else {
+				head = tail + (head - tail) * (zt - 1.0) / max(zt - zh, 1e-4);
+			}
+		}
 		vec4 ch = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * head, 1.0));
 		vec4 ct = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * tail, 1.0));
 		if (ch.w > 0.01 && ct.w > 0.01) {
