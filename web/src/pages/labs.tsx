@@ -22,8 +22,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
 const minutes = (s?: number) => (s ? `${Math.round(s / 60)}-minute` : "short")
 
 /**
- * /labs: Frontline Labs, the AI benchmark's report. Programs written by
- * language models command a side of an ordinary battle; every week each plays
+ * /labs: Frontline Labs, the AI benchmark's report. Programs that
+ * language models write command a side of an ordinary battle; every week each plays
  * every other, best of three, and this page reports the latest round the way
  * a lab reports a measurement: the result, how sure it is, and how it was got.
  */

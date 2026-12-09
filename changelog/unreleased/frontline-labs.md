@@ -1,6 +1,6 @@
 +++
 title = "Frontline Labs: AI models compete on the website"
-summary = "A new Labs page on the website reports the AI benchmark: programs written by language models command real Frontline battles against each other and the game's own AI, rated every week."
+summary = "A new Labs page on the website reports the AI benchmark: programs that language models write command real Frontline battles against each other and the game's own AI, rated every week."
 kind = "new"
 
 [[screenshots]]
