@@ -22,36 +22,6 @@
   ],
   "sources": [
     {
-      "file": "changelog/unreleased/tactical-nuclear-strike/before.jpg",
-      "sha256": "ef4bf31f09f17fe7347ff7e1308265057cf8bed2807a52857a9716ce246d96ea",
-      "caption": "The hamlet before the strike."
-    },
-    {
-      "file": "changelog/unreleased/tactical-nuclear-strike/after.jpg",
-      "sha256": "dc4c7a521bb59a9642324bed675e4907f72004e214a0dec1e5443bf6832498aa",
-      "caption": "The same view half a minute after."
-    },
-    {
-      "file": "changelog/unreleased/tactical-nuclear-strike/flash.jpg",
-      "sha256": "d1cd4db41084d54365e17f528b2cffadfff5a694f68ed80fd29d6dfcee29fe21",
-      "caption": "The first instant: the flash and the violet glow."
-    },
-    {
-      "file": "changelog/unreleased/tactical-nuclear-strike/shockwave.jpg",
-      "sha256": "bf908d2ef2683cb2405a8edc52b19e679bd354c1022cd034bf8e2264f9fd8a7b",
-      "caption": "Two seconds on: the shock wave's dust wall."
-    },
-    {
-      "file": "changelog/unreleased/tactical-nuclear-strike/fireball.jpg",
-      "sha256": "bbcec675d4cb01902ece40f8a144302930183271049b21c4ed66b9be23358f6e",
-      "caption": "Five seconds on: the fireball lifting."
-    },
-    {
-      "file": "changelog/unreleased/tactical-nuclear-strike/mushroom.jpg",
-      "sha256": "54ac53c4d1489e1c2353974aa408c31706bc6945a9285da39a24fd8cd912eac8",
-      "caption": "Twelve seconds on: the cap over its stem."
-    },
-    {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke.webm",
       "sha256": "25553a82896655892a9d8daa586a3be5c7d566ec48a0b2572a5a2c7549001aba",
       "caption": "Half a minute from just before the burst."
@@ -62,5 +32,6 @@
       "caption": "The clip's poster, six seconds after the burst."
     }
   ],
-  "output": null
+  "output": null,
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows"
 }

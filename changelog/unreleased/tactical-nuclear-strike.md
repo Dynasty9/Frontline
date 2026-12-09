@@ -4,30 +4,6 @@ summary = "Research your side's special weapons step and you can call a low-yiel
 kind = "new"
 headline = true
 
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: a hamlet round the aim point - houses, parked cars, a few vehicles, trees"
-
-[[screenshots]]
-file = "after.jpg"
-caption = "Half a minute after: the houses flattened, the cars thrown, the trees blown down, the grass burnt, fallout trailing downwind"
-
-[[screenshots]]
-file = "flash.jpg"
-caption = "The first instant: the flash whites out the sky, the air round the fireball glowing violet, radiation speckling the picture"
-
-[[screenshots]]
-file = "shockwave.jpg"
-caption = "Two seconds on: the shock wave tears a wall of dust off the ground as it races out over the hamlet"
-
-[[screenshots]]
-file = "fireball.jpg"
-caption = "Five seconds on: the fireball still glowing as it climbs under a thin veil of ice"
-
-[[screenshots]]
-file = "mushroom.jpg"
-caption = "Twelve seconds on: the cap rolls over its stem and a ragged collar of cloud, the field dulled by the dust"
-
 [[videos]]
 file = "nuke.webm"
 poster = "nuke-poster.jpg"
