@@ -53,6 +53,12 @@ var _built := {}  # Vector2i -> Array of nodes
 var _stale := {}  # Vector2i -> Array of nodes: a changed chunk's old grass, shown till its new grass is made
 var _center := Vector2i(999999, 999999)
 const REACH := 7  # beyond the bushes' 170 m fade, including a chunk and pan margin
+## A stone a hand or two across throws a shadow you only see from close by; a
+## patch's stones cast one only within this of the camera. Each patch of
+## stones cast into every shadow cascade it touched: some 80 shadow draws a
+## frame at the usual height for shadows too small to make out.
+const STONE_SHADOW_RANGE := 60.0
+var _stone_shadow_t := 0.0
 
 
 func _ready() -> void:
@@ -187,6 +193,11 @@ func _view_process(dt: float) -> void:
 		return
 	_stream(camera.global_position)
 	_trample(camera, dt)
+	_stone_shadow_t -= dt
+	if _stone_shadow_t <= 0.0:
+		_stone_shadow_t = 0.25
+		for key: Vector2i in _built:
+			_shade_stones(key, _built[key], camera.global_position)
 	if _chunk_task >= 0 and WorkerThreadPool.is_task_completed(_chunk_task):
 		WorkerThreadPool.wait_for_task_completion(_chunk_task)
 		_chunk_task = -1
@@ -1307,7 +1318,7 @@ func _nodes_for(job: ChunkJob) -> Array:
 			sx.append(pose)
 			sc.append(job.stone_cd[sx.size() - 1])
 		var sn := _mm(stone, stone_mat, sx, sc, 140.0)
-		sn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		sn.set_meta(&"stones", true)
 		nodes.append(sn)
 	if woodland and not job.wood_xf.is_empty():
 		woodland.add_nodes(self, job, nodes)
@@ -1315,7 +1326,19 @@ func _nodes_for(job: ChunkJob) -> Array:
 		clutter.add_nodes(self, job, nodes)
 	if waterside:
 		waterside.add_nodes(self, job, nodes)
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera:
+		_shade_stones(job.cell, nodes, camera.global_position)
 	return nodes
+
+
+## A patch's stones cast a shadow only near the camera (STONE_SHADOW_RANGE).
+func _shade_stones(key: Vector2i, nodes: Array, eye: Vector3) -> void:
+	var middle := Vector3((key.x + 0.5) * CHUNK, eye.y, (key.y + 0.5) * CHUNK)
+	var near := eye.distance_to(middle) - CHUNK * 0.71 < STONE_SHADOW_RANGE  # (its nearest corner)
+	for node: Variant in nodes:
+		if node is MultiMeshInstance3D and (node as Node).has_meta(&"stones"):
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 const WET_CELLS := 5  # moisture lattice points across a chunk (8 m apart)

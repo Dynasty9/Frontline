@@ -1,0 +1,22 @@
+{
+  "entry": "changelog/unreleased/bullet-drop-and-tracers.md",
+  "summary": "A dusk firefight before and after: tracers you can follow, heavier strikes and muzzle flashes.",
+  "medium": "motion",
+  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop, 1600x900) on an RTX 3090; before at 2e61eef, after at 181b983, same seed and camera. Dusk firefight: --scenario=guns --seed=3 --nohud --focus=-2,15 --zoom=30 --pitch=-28 --cam-yaw=0 at dusk, seconds 4.5-16.5. Long range: --scenario=gunnery --shot-demo=hmg --shot-demo-range=1500 by day, camera side-on near the target. Halves scaled to 800x450 and set side by side (before left), VP9, no audio; posters are frames of the same clips.",
+  "rationale": "Tracers, muzzle flashes and strikes are motion and only read moving; the same view before and after side by side shows what changed. Range and damage numbers are checked by unit tests against published range tables.",
+  "source_ref": "claude/project-thread-jox9l2",
+  "sources": [
+    {
+      "file": "changelog/unreleased/bullet-drop-and-tracers/gunfire-dusk-before-after.webm",
+      "sha256": "8e0f48b17c253fe9c52ff7f9f57e74cd9a6ee61290fc1056ec1c53027239958b",
+      "caption": "A firefight at dusk, before (left) and after (right)"
+    },
+    {
+      "file": "changelog/unreleased/bullet-drop-and-tracers/gunfire-dusk-before-after.jpg",
+      "sha256": "14f3a321fd8583824d7591436be80f2e489ba9ab1938ee520e0743e6ed533ddb",
+      "caption": "A tracer strikes the parapet and throws up earth"
+    }
+  ],
+  "output": null,
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows"
+}
