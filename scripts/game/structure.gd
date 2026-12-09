@@ -4272,7 +4272,7 @@ func _hq_tick() -> void:
 	if world.mission != null or world.winner >= 0:
 		return
 	var counts := [0, 0]
-	for s in world.soldiers_near(position, Defs.HQ_RADIUS):
+	for s: Soldier in world.soldiers_near(position, Defs.HQ_RADIUS):
 		if s.life == Soldier.Life.ALIVE and s.team >= 0 and s.team <= 1 and not s.is_bearer():
 			counts[s.team] += 1
 	var enemy := 1 - team
@@ -4305,7 +4305,7 @@ func _hq_tick() -> void:
 ## Enough of that and there's nothing left to repair or to take: it's gone,
 ## so armour alone can finish a base off once it's been knocked out (men on
 ## the ground can still take it instead, as long as it stands).
-func _raze_hit(amount: float, src) -> void:
+func _raze_hit(amount: float, src: Variant) -> void:
 	if not built or team < 0:
 		return
 	if world.battle:

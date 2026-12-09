@@ -99,9 +99,9 @@ func _ready() -> void:
 	_weather.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_weather.custom_minimum_size = Vector2(0, 26)
 	_weather.tooltip_text = "The time of day and weather, for everyone in the battle: night shortens sight, rain damps fires (console: weather NAME)."
-	for m in SettingsPanel.weathers():
+	for m: String in SettingsPanel.weathers():
 		_weather.add_item(SettingsPanel.weather_name(m))
-	_weather.item_selected.connect(func(i: int): god.set_weather(String(SettingsPanel.weathers()[i])))
+	_weather.item_selected.connect(func(i: int) -> void: god.set_weather(String(SettingsPanel.weathers()[i])))
 	wx_row.add_child(_weather)
 	vb.add_child(wx_row)
 	god.world.mood_changed.connect(_sync_weather)
