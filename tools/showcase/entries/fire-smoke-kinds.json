@@ -10,7 +10,7 @@
     "renderer": "Godot 4.7.2 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look), --fixed-fps 30",
     "field": "--scenario=fire --seed=3 --focus=12,-30 --zoom=40 --shot-at=20 --nohud (1600x900)",
     "vehicles": "--scenario=burn --seed=3 --mood=day --focus=0,-12 --zoom=34 --shot-at=14 --nohud (1600x900)",
-    "video": "movie writer: fire scenario wide framing 10-20 s, then burn --mood=day vehicles framing 6-16 s; VP9 CRF 38, 1280x720, no audio"
+    "video": "movie writer on the RTX 3090: fire scenario wide framing 12.5-20 s, then burn --mood=day vehicles framing 12.5-20 s (15 s); VP9 CRF 36, 1280x720, no audio (cut from the GPU recording with ffmpeg)"
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
@@ -35,7 +35,7 @@
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/smoke.webm",
-      "sha256": "bf8cf77c4320733b0cf95e0f64b78a3a8c61626520845a9dccba4289256bbe80"
+      "sha256": "a69a65a912f196c16f7d032064b37ad8adccfe39deec19dc0b3e20f8f3821c1e"
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/vehicles-after.jpg",
@@ -46,5 +46,6 @@
       "sha256": "b7fcd4925f865104c3b5574203fa197688be5aad1e716cd4f5e9facdf34e1767"
     }
   ],
-  "output": null
+  "output": null,
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows"
 }
