@@ -37,6 +37,11 @@ var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
 var sim_structures: Array[Structure] = []
+## Counts the scenery the minimap draws coming and going (floors, roofs,
+## bridges and tall walls), so it can tell when to bake its
+## map again without walking every tree and wall on the map to find out.
+var minimap_rev := 0
+const MINIMAP_KINDS := {"floor": true, "roof": true, "bridge": true, "tall_wall": true}
 var fob_structures: Array[Structure] = []
 var owned_structures: Array[Structure] = []
 var net_out_bps := 0.0
@@ -96,6 +101,11 @@ var _road_meshes: Array = [null, null, null]
 var pings: Array = []  # [pos, expire, kind]
 var winner := -1
 var rng := RandomNumberGenerator.new()
+## When each side's men last struck up a conversation (Soldier._start_idle):
+## one new one a side every few seconds. (The battle's own, not a static: a
+## static outlived the battle, so the next one loaded in the same process
+## rolled its dice differently from a fresh start.)
+var last_chat := [-99.0, -99.0]
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
@@ -708,6 +718,8 @@ func _register(e: Entity) -> void:
 		vehicles.append(e)
 	elif e is Structure:
 		structures.append(e)
+		if MINIMAP_KINDS.has(e.skind):
+			minimap_rev += 1
 		# New earth banks bury plants that are already streamed into the view,
 		# and a new helipad's downwash strips them off its pad and bed.
 		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
@@ -751,6 +763,8 @@ func despawn(e: Entity) -> void:
 		if structure_view:
 			structure_view.remove(e)
 		structures.erase(e)
+		if MINIMAP_KINDS.has(e.skind):
+			minimap_rev += 1
 		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:

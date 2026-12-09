@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/map-symbols-batched.md",
+  "summary": "Unit symbols and strength pips on the map are drawn in batches, cutting the overlay's draw calls with an identical picture.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A drawing-cost change with a pixel-identical picture, so a still shows nothing. Measured on a 480-unit tactical map: overlay draw calls 707 to 674.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

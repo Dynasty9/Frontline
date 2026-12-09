@@ -13,6 +13,14 @@ class Sight extends Combat:
 		smoke_checks += 1
 		return super.smoke_blocks(a, b)
 
+## Ground that rises between x = 4 and x = 6, as a hill would.
+class Hill extends TerrainMap:
+	var up := false
+	func ray_ground(a: Vector3, b: Vector3) -> Dictionary:
+		if up and minf(a.x, b.x) < 5.0 and maxf(a.x, b.x) > 5.0:
+			return {"position": Vector3(5, 1, 0), "normal": Vector3.UP, "collider": null, "shape": -1}
+		return {}
+
 class Contact extends Entity:
 	var height := 1.0
 	func exposed_points() -> Array:
@@ -113,6 +121,14 @@ func _ready() -> void:
 	wall.free()
 	await sync_physics()
 	assert(sight.can_see_from(eye, enemy, []), "Freed blockers must not leave stale references")
+	var hill := Hill.new(world)
+	world.terrain = hill
+	hill.up = true
+	assert(not sight.can_see_from(eye, enemy, []), "Standing sight stops at a hill")
+	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight stops at a hill too")
+	hill.up = false
+	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees once the ground is clear")
+	world.terrain = null
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
 	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
 	same_as_pure(sight, eye, enemy, [wall.get_rid()] if is_instance_valid(wall) else [])
