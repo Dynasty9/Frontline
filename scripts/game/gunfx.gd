@@ -517,9 +517,10 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	shots += 1
 	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
 	var fx := Settings.fx_mult()
-	var fr: float = m[0]
-	var fl: float = m[1]
-	var fw: float = m[2]
+	var rk := read_k(cam_d)
+	var fr: float = m[0] * rk
+	var fl: float = m[1] * rk
+	var fw: float = m[2] * rk
 	var life: float = m[3]
 	var s: float = m[5]
 	var k := randf_range(0.8, 1.2)
@@ -569,6 +570,14 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 			chunk(breech - right * 0.05 * bs, -right * randf_range(0.6, 1.4) + Vector3(0, randf_range(0.2, 0.8), 0), Vector3(0.02, 0.004, 0.012) * bs, randf_range(12.0, 20.0), LINK, gy, 18.0, 0.5, 0.0, true)
 
 
+## How much bigger than life a flash or a strike is drawn at `cam_d` metres
+## from the camera: true size up close, up to two and a half times at the
+## battle camera's usual distance, or a rifle's flash and the dust of a round
+## going in are a pixel or two and the firefight can't be seen.
+static func read_k(cam_d: float) -> float:
+	return clampf(cam_d / 24.0, 1.0, 2.6)
+
+
 ## 0 by day, 1 at night (from how much a fire lights up its surroundings).
 func darkness() -> float:
 	return clampf(((vfx.fire_light if vfx else 0.8) - 0.8) / 1.8, 0.0, 1.0)
@@ -597,7 +606,9 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		# away; it's at dusk and after that it turns into a streak of light)
 		col.a *= lerpf(0.75, 1.0, dark)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
-		var lit := 0.011 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
+		# (what the eye holds of it: the ground it covers in a frame and a half,
+		# the head bright, the rest a fading tail)
+		var lit := 0.045 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
 		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
@@ -779,7 +790,8 @@ func wp_burst(p: Vector3, cam_d: float) -> void:
 ## bits arcing clear, and a thin haze left drifting.
 func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
 	var q := clampf(1.3 - cam_d / 140.0, 0.3, 1.0) * Settings.fx_mult()
-	cal *= 1.1  # (a touch over life size, to read from where the camera is)
+	var mark_cal := cal
+	cal *= 1.1 * read_k(cam_d)  # (over life size, to read from where the camera is)
 	var gy := ground_y(p)
 	var sc := sqrt(cal)
 	var up := Vector3.UP
@@ -787,10 +799,10 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 	if kind == Fx.HIT_STONE or kind == Fx.HIT_SAND or kind == Fx.HIT_WOOD:
 		# (a wall stands upright: its face looks back level the way the round came)
 		var fn := Vector3(back.x, 0.0, back.z)
-		mark(kind, p, fn if fn.length_squared() > 0.04 else Vector3.UP, cal, cam_d, delay)
+		mark(kind, p, fn if fn.length_squared() > 0.04 else Vector3.UP, mark_cal, cam_d, delay)
 	match kind:
 		Fx.HIT_DIRT:
-			mark(kind, Vector3(p.x, gy, p.z), Vector3.UP, cal, cam_d, delay)
+			mark(kind, Vector3(p.x, gy, p.z), Vector3.UP, mark_cal, cam_d, delay)
 			# (into the water it's a spout: Fx._shot)
 			# the crown of soil and dust thrown up out of the hole, a little back
 			# the way the round came, falling back as it spreads
@@ -1161,7 +1173,7 @@ void vertex() {
 		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		float w = max(prm.y, px * 2.6);
 		v_k = clamp(prm.y / w, 0.4, 1.0);
-		wp = p + side * (UV.x - 0.5) * w * 2.4;
+		wp = p + side * (UV.x - 0.5) * w * 4.0;
 	}
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
@@ -1169,11 +1181,16 @@ void vertex() {
 void fragment() {
 	float x = UV.x * 2.0 - 1.0;
 	float a = UV.y;  // 0 at the head, 1 at the tail
-	float core = exp(-x * x * 20.0);
-	float halo = exp(-x * x * 4.0);
-	float along = (1.0 - a) * (1.0 - a);
-	vec3 c = v_col.rgb * (halo * 0.3 + core) + vec3(1.0, 0.9, 0.8) * core * core * (1.0 - a) * 0.6;
-	ALBEDO = c * v_col.a * v_k * mix(0.04, 1.0, along) * smoothstep(0.0, 0.03, 1.0 - a + 0.01);
+	// a burning head with a glow round it, and behind it the streak the eye
+	// keeps of where it was a moment ago, thinning and dimming to nothing:
+	// a comet, not a bar of light
+	float h = 1.0 - a;
+	float along = h * h * h;
+	float headk = h * h * h * h * h * h * h * h;
+	float core = exp(-x * x * mix(140.0, 50.0, h));
+	float halo = exp(-x * x * 9.0);
+	vec3 c = v_col.rgb * (core + halo * (0.08 + 0.55 * headk)) + vec3(1.0, 0.92, 0.82) * core * core * headk * 0.9;
+	ALBEDO = c * v_col.a * v_k * mix(0.015, 1.0, along) * smoothstep(0.0, 0.03, h + 0.01);
 	ALPHA = 1.0;
 }
 """
