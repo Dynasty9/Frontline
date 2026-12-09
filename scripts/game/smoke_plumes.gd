@@ -24,7 +24,7 @@ var _shader: Shader
 var _wisps: Texture3D
 var _wind := Vector2.ONE
 var _yaw := 0.0
-var _p: Array = []  # [volume, material, source, size, age, life, strength, fire, heat]
+var _p: Array = []  # [volume, material, source, size, age, life, strength, fire, heat, smoke kind (-1 a blast's)]
 var _fire_t := 0.0
 ## The last blast's flash: where, how big, how long ago (s). The pall close by
 ## lights up with it for a frame or two.
@@ -76,7 +76,7 @@ func _start(p: Vector3, size: float, life: float, strength: float, fire: bool) -
 		v.material = m
 		v.rotation.y = _yaw
 		add_child(v)
-		pl = [v, m, p, size, 0.0, life, strength, fire, 0.0]
+		pl = [v, m, p, size, 0.0, life, strength, fire, 0.0, -1]
 		_p.append(pl)
 	else:
 		# (all in use: the one nearest its end goes)
@@ -91,6 +91,7 @@ func _start(p: Vector3, size: float, life: float, strength: float, fire: bool) -
 		pl[6] = strength
 		pl[7] = fire
 		pl[8] = 0.0
+		pl[9] = -1
 	# (a burst's smoke is the brown-grey of burnt explosive and earth, not the
 	# pale grey a fire's column weathers to)
 	var m2: ShaderMaterial = pl[1]
@@ -145,6 +146,9 @@ func tick(dt: float, on: bool) -> void:
 		var length := (24.0 + 14.0 + 7.0 * size) if pl[7] else (9.0 + 4.0 * size) * lerpf(0.5, 1.0, out) + carried * age * 0.4 * out
 		var width := (9.0 + 5.0 * size) * lerpf(0.55, 1.0, out) + age * 0.35
 		var height := (8.0 + 6.0 * size) * lerpf(0.6, 1.0, out) + (6.0 if pl[7] else age * 0.5)
+		if int(pl[9]) >= 0:
+			# (a fuel fire's hot column stands taller than a grass fire's haze)
+			height *= float(Vfx.SMOKE_LOOKS[int(pl[9])].plume[3])
 		var w3 := Vector3(_wind.x, 0.0, _wind.y)
 		var gy: float = world.ground_y(src)
 		# (a fire's column rises from the flames, on a roof as on the ground)
@@ -207,17 +211,34 @@ func _fires() -> void:
 		# a wreck lays a plume)
 		if heat < 0.25 or big < 0.6:
 			continue
-		var k := (0.2 + 0.4 * heat) * minf(big, 2.0) * 0.5
+		var kind := int(f[3])
+		var plume: Array = Vfx.SMOKE_LOOKS[kind].plume
+		var k := (0.2 + 0.4 * heat) * minf(big, 2.0) * 0.5 * float(plume[2])
 		var found := false
 		for pl in _p:
 			if pl[7] and (pl[0] as FogVolume).visible and Defs.flat(at - (pl[2] as Vector3)).length() < 5.0:
 				pl[5] = float(pl[4]) + 6.0  # (burning on: it lasts a while past the last look)
 				pl[6] = k
 				pl[8] = heat
+				if int(pl[9]) != kind:
+					_colour(pl, kind)
 				found = true
 				break
 		if not found:
-			_start(at, big, 8.0, k, true)[8] = heat
+			var npl := _start(at, big, 8.0, k, true)
+			npl[8] = heat
+			_colour(npl, kind)
+
+
+## A fire's pall in the colours of what's burning (Vfx.SMOKE_LOOKS): black
+## over a burning vehicle, grey-brown over a house, near white over a tree,
+## pale tan over a grass fire.
+func _colour(pl: Array, kind: int) -> void:
+	var plume: Array = Vfx.SMOKE_LOOKS[kind].plume
+	var m: ShaderMaterial = pl[1]
+	m.set_shader_parameter("shade_col", plume[0])
+	m.set_shader_parameter("lit_col", plume[1])
+	pl[9] = kind
 
 
 ## The sun's strength in the fog (AirLayers' mood): the smoke's own

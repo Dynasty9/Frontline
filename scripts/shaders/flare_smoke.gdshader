@@ -21,6 +21,14 @@ instance uniform vec3 local_light = vec3(0.0);
 instance uniform vec4 local_at = vec4(0.0);
 instance uniform float smoke_density = 1.0;
 instance uniform float grille_heat = 0.0;
+// (a fire's smoke, Vfx.SMOKE_LOOKS) the colour it pales to as its fire dies
+// down and it only smoulders (rgb), and how far it has (a)
+instance uniform vec4 smoulder_col = vec4(0.0);
+// (a fire's smoke, Vfx.SMOKE_LOOKS) how sooty it is: 0 pale smoke and steam,
+// 1 the black smoke off burning fuel and tyres. Soot absorbs: its shaded side
+// goes near black and only the sunlit crests of its billows show grey, and it
+// is opaque, its billows edged crisply rather than thinning off softly.
+instance uniform float soot = 0.0;
 // which stretch of the baked simulation a puff plays over its life: the fuel
 // bake's dense billows by default; the dust bake's from a full cloud to the
 // wisps it thins into
@@ -48,7 +56,9 @@ void vertex() {
 		vec3 dl = MODEL_MATRIX[3].xyz - local_at.xyz;
 		v_local = local_at.w * local_at.w / (local_at.w * local_at.w + dot(dl, dl));
 	} else {
-		v_local = pow(1.0 - clamp(age, 0.0, 1.0), 4.0);
+		// (black smoke shows the flames' glow only where it leaves them: soot
+		// soaks it up within a metre or two)
+		v_local = pow(1.0 - clamp(age, 0.0, 1.0), mix(4.0, 14.0, soot));
 	}
 	float start = mix(frame_start, 11.5, smoothstep(0.0, 0.25, grille_heat));
 	animation_frame = min(mix(start, frame_end, age) + 5.0 * fract(float(INSTANCE_ID) * 0.618034), 62.0);
@@ -112,13 +122,18 @@ void fragment() {
 	vec4 n = mix(texture(negative_map, uv0), texture(negative_map, uv1), fract(frame));
 	float lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), light_local)), light_local * light_local) / max(p.a, 0.003);
 	float sky = (dot(p.rgb, sky_positive) + dot(n.rgb, sky_negative)) / max(p.a, 0.003);
-	vec3 color = COLOR.rgb * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6));
-	color += COLOR.rgb * local_light * v_local;
+	vec3 tint = mix(COLOR.rgb, smoulder_col.rgb, smoulder_col.a);
+	float sooty = soot * (1.0 - smoulder_col.a);
+	lit = mix(lit, pow(max(lit, 0.0), 2.2) * 1.3, sooty);
+	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6) * (1.0 - 0.8 * sooty));
+	// (the flames' glow on soot is light scattered back off its underside:
+	// black smoke still shows orange where it leaves the fire)
+	color += mix(tint, vec3(0.12), sooty * 0.7) * local_light * v_local;
 	if (v_air.r + v_air.g + v_air.b > 1e-3) {
 		// a flash, a fire or a tracer close by (AirLights), through the same
 		// baked lobes as the sun's light
 		float air_lit = dot(mix(n.rgb, p.rgb, step(vec3(0.0), v_al)), v_al * v_al) / max(p.a, 0.003);
-		color += COLOR.rgb * v_air * (0.3 + air_lit);
+		color += tint * v_air * (0.3 + air_lit);
 	}
 	// In the fuel bake, negative alpha carries emission integrated through
 	// the same soot. Keep the glow near the opening as each eddy rises.
@@ -132,5 +147,8 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	float fade = smoothstep(0.0, soft_depth, -scene.z / scene.w + VERTEX.z);
 	ALBEDO = color;
-	ALPHA = p.a * COLOR.a * fade * smoke_density;
+	// (denser through its body, but its billows' edges still feather off:
+	// fully hardened they read as cut-out discs)
+	float dense = mix(p.a, (1.0 - pow(1.0 - p.a, 2.0)) * smoothstep(0.0, 0.35, p.a), sooty * 0.6);
+	ALPHA = dense * COLOR.a * fade * smoke_density;
 }

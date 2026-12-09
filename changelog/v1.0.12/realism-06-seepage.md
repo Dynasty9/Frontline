@@ -1,5 +1,5 @@
 +++
-title = "Give damp cliff streaks a wet surface response"
+title = "Damp streaks down the cliffs"
 summary = "Sheltered runoff channels darken and develop a restrained sheen while exposed rock remains dry."
 kind = "improved"
 
