@@ -17,11 +17,6 @@ caption = "Burning vehicles by day: pale grey smoke before, dark smoke off fuel 
 before = "field-before.jpg"
 after = "field-after.jpg"
 caption = "The fire scenario at dusk: the grass fire's smoke is a thin drifting haze rather than heavy billows."
-
-[[comparisons]]
-before = "grass-before.jpg"
-after = "grass-after.jpg"
-caption = "Closer in: smoke rises off the grass fire's burning edge, not the black ground behind it."
 +++
 
 - **Vehicles burn black.** Fuel, oil and tyres put up a dense, near-black column that climbs fast and leans less

@@ -9,7 +9,6 @@
   "capture": {
     "renderer": "Godot 4.7.2 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look), --fixed-fps 30",
     "field": "--scenario=fire --seed=3 --focus=12,-30 --zoom=40 --shot-at=20 --nohud (1600x900)",
-    "grass": "--scenario=fire --seed=3 --focus=2,-24 --zoom=22 --shot-at=16 --nohud (1600x900)",
     "vehicles": "--scenario=burn --seed=3 --mood=day --focus=0,-12 --zoom=34 --shot-at=14 --nohud (1600x900)",
     "video": "movie writer: fire scenario wide framing 10-20 s, then burn --mood=day vehicles framing 6-16 s; VP9 CRF 38, 1280x720, no audio"
   },
@@ -29,14 +28,6 @@
     {
       "file": "changelog/unreleased/fire-smoke-kinds/field-before.jpg",
       "sha256": "d24a9a2c36070932c144915bcaab9aa2142c0c5e5a7f83064e3ec26bda00a72e"
-    },
-    {
-      "file": "changelog/unreleased/fire-smoke-kinds/grass-after.jpg",
-      "sha256": "59825748165287f182d859e2d921b18d96a5cb3d427c20cbd344b2c6953fb0f6"
-    },
-    {
-      "file": "changelog/unreleased/fire-smoke-kinds/grass-before.jpg",
-      "sha256": "837d6097ffebdae235cdbc1f8f28b0ddcd8ed26c91ddcf34a616e0213600d9ad"
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/smoke-poster.jpg",
