@@ -43,7 +43,7 @@ JSON in, JSON out. Errors are `{"error": "..."}` with a 4xx/5xx status.
 | Call | What it does |
 |---|---|
 | `GET /health` | `{ok, accounts: "off" \| "supabase" \| "memory", recordings: "off" \| "supabase" \| "folder", release, lobbies, players}` |
-| `GET /release` | The latest release of the game: `{version, tag, name, published, url, assets: {windows, linux}}`, each asset with its `url`, `size` and `sha256`. The release workflow writes it into `release.json` on the release's pull request, and merging that redeploys this service; the game's updater reads it. |
+| `GET /release` | The latest release of the game: `{version, tag, name, published, url, assets: {windows, linux}}`, each asset with its `url`, `size` and `sha256`. The release workflow writes it into `release.json` on the release's pull request, and merging it publishes the release and deploys this service (from the `production` branch); the game's updater reads it. |
 | `GET /lobbies?version=N` | The battles being hosted, fullest first. No addresses. Each says what it is: `mode` (`coop`, `versus` or `mission`), `mission`, `side`, `teams` (players per side), `spectators` and `locked` (wants a password). A signed-in host's `icon` and `rank` (as they were when the battle was listed), `null` for a host who isn't. |
 | `POST /match` `{version, exclude: [ids]}` | Quick match: `{lobby}`, or `{lobby: null}` (then host one). Holds a seat for 20 s. Never offers a battle with a password. |
 | `POST /lobbies` `{port, host, version, players, max_players, in_game, drop_in, nat, lan, punch: {ip, port}}` | List a battle. Returns `{id, token}`. With a signed-in `Authorization: Bearer`, it's listed under the account's callsign, and replaces that account's earlier listing. |
@@ -71,6 +71,9 @@ JSON in, JSON out. Errors are `{"error": "..."}` with a 4xx/5xx status.
 | `GET /players/:callsign/battles?limit=20&before=TIME` | Their battles, as `/me/battles`: `{battles, more}`, or `{battles: [], more: false, hidden: true}`. |
 | `GET /players/:callsign/battles/:id` | One of their battles, with their figures and its after-action report: `{battle}`. 404 if it isn't theirs or they keep their battles to themselves. |
 | `POST /errors` `{game_version, os, gpu, driver, session, reports: [{kind, message, condition, where, context, backtrace, log, count}]}` | Error reports from a player's game (`kind`: `error`, `script`, `shader` or `crash`; up to 24 at once). `{ok, accepted}`. |
+| `POST /perf` `{game_version, os, gpu, driver, session, reason, perf: {summary, settings, columns, rows, hitches, errors}}` | A battle's performance from a player's game (`src/telemetry.js`): its frame-time summary, settings, the last minutes second by second, its stutters and errors. `{ok, id}`. A crash in `POST /errors` may carry the same `perf` for the minutes before it. |
+| `GET /reports?kind=crash\|perf&before=TIME&limit=50` | Crash and performance reports, newest first, without their trails: `{store, reports}` (`store` is `supabase` or `memory`). Needs `Authorization: Bearer <ERRORS_TOKEN>`. The website's `/reports` page reads it. |
+| `GET /reports/:id` | One report whole: `{report}`. Needs the same token. |
 | `GET /errors` | The error tally since the service started, most common first: each error once, with its count, sessions, and the versions, systems, GPUs and drivers it was seen on. Needs `Authorization: Bearer <ERRORS_TOKEN>`; without `ERRORS_TOKEN` set it doesn't exist. |
 
 A user, wherever one is returned (the session's `user`, `/me`, a battle's end), is
@@ -119,6 +122,13 @@ and ask with it:
 railway variable set --service matchmaker ERRORS_TOKEN=$(openssl rand -hex 24)
 curl -H "Authorization: Bearer $ERRORS_TOKEN" https://matchmaker-production-a53e.up.railway.app/errors
 ```
+
+Each crash, and each battle's performance summary, is also kept whole (`src/telemetry.js`): in the database's
+`telemetry_reports` table when the service has `SUPABASE_SECRET_KEY` (no player can read or write that table; only
+the secret key can), otherwise the latest 300 in memory until the next deploy. Browse them on the website at
+`/reports`: sign in with an account listed in the database's `admins` table (only someone with the database
+can add one: `insert into public.admins (user_id) select id from auth.users where email = '...';`), or give the same
+`ERRORS_TOKEN`.
 
 ## Running it locally
 
@@ -275,7 +285,7 @@ tests, and every migration applied from scratch on Supabase's image.
 The Database workflow (`.github/workflows/database.yml`) does it: it lists the live database's migrations, shows
 what's to apply (`supabase db push --dry-run`), then applies them (`supabase db push`). It runs
 
-- when a merge to `main` adds migrations, since Railway deploys the merged matchmaker at the same time;
+- when a merge to `main` adds migrations, ahead of the release that deploys the matchmaker needing them;
 - at the start of every release: the Release workflow calls it before building, so a release never ships ahead of
   the schema it needs, and a failed migration stops the release;
 - by hand, Actions > Database > Run workflow, to apply any still pending.

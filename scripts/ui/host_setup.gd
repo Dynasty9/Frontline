@@ -68,7 +68,7 @@ func _ready() -> void:
 	for m in MODES:
 		names.append(String(m[1]))
 	_mode_seg = UiSeg.make(names, 0)
-	_mode_seg.changed.connect(func(i: int): Sfx.ui("click"); _pick_mode(String(MODES[i][0])))
+	_mode_seg.changed.connect(func(i: int) -> void: Sfx.ui("click"); _pick_mode(String(MODES[i][0])))
 	_row(v, "mode", "Mode", _mode_seg)
 	_mode_note = _note(v, "mode_note")
 	_side_seg = UiSeg.make([Defs.TEAM_NAMES[0], Defs.TEAM_NAMES[1]], 0)
@@ -77,10 +77,10 @@ func _ready() -> void:
 	_ms_opt = OptionButton.new()
 	_ms_opt.custom_minimum_size = Vector2(0, 28)
 	_ms_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for m in MissionList.playable():
+	for m in MissionList.hostable():
 		_ms_opt.add_item("%s  ·  %s, %d min" % [String(m.title), Defs.TEAM_NAMES[int(m.side)], int(m.mins)])
 		_ms_opt.set_item_metadata(_ms_opt.item_count - 1, String(m.key))
-	_ms_opt.item_selected.connect(func(i: int): _mission = String(_ms_opt.get_item_metadata(i)); _sync())
+	_ms_opt.item_selected.connect(func(i: int) -> void: _mission = String(_ms_opt.get_item_metadata(i)); _sync())
 	_row(v, "mission", "Mission", _ms_opt)
 	_ms_note = _note(v, "mission_note")
 	_fill_seg = _switch(v, "fill", "AI fills empty side", true, "The AI takes a side nobody plays.")
@@ -107,7 +107,7 @@ func _ready() -> void:
 	for a in ACCESS:
 		names.append(String(a[1]))
 	_access_seg = UiSeg.make(names, 0)
-	_access_seg.changed.connect(func(i: int): _pick_access(String(ACCESS[i][0])))
+	_access_seg.changed.connect(func(i: int) -> void: _pick_access(String(ACCESS[i][0])))
 	_row(v, "access", "Who can join", _access_seg)
 	_access_note = _note(v, "access_note")
 	_pw = LineEdit.new()
@@ -138,13 +138,13 @@ func _ready() -> void:
 	br.add_theme_constant_override("separation", 10)
 	v.add_child(br)
 	var go := UiKit.primary_button("Host battle", 220, 40, 15)
-	go.pressed.connect(func(): Sfx.ui("click"); _go())
+	go.pressed.connect(func() -> void: Sfx.ui("click"); _go())
 	br.add_child(go)
 	var back := UiKit.button("Back", "secondary", 110, 40)
-	back.pressed.connect(func(): closed.emit())
+	back.pressed.connect(func() -> void: closed.emit())
 	br.add_child(back)
 
-	_mission = String(MissionList.playable()[0].key)
+	_mission = String(MissionList.hostable()[0].key)
 	_pick_mode(_mode)
 	_pick_side(_side)
 	_pick_access(_access)

@@ -69,7 +69,7 @@ static func _teams(q: Squad) -> Array:
 	for m in q.members:
 		if m.can_take_orders() and not m.detached and m.task == "" and m.mounted == null:
 			mems.append(m)
-	mems.sort_custom(func(a, b): return a.eid < b.eid)
+	mems.sort_custom(func(a, b) -> bool: return a.eid < b.eid)
 	var a := []
 	var b := []
 	for i in mems.size():
@@ -95,8 +95,8 @@ static func start_bounding(q: Squad) -> void:
 	for m in t[1]:
 		m.cmd_halt(ed)  # Bravo goes firm and covers Alpha's first bound
 	_bound_next(q)
-	SquadBrain._say(q, ["Bounding overwatch! Alpha moving, Bravo cover!", "By teams - bound! Watch your sectors!", "Alpha go, Bravo cover!", "Leapfrog it up, one team covering!"]
-		if q.team == 0 else ["Half of you cover, half move! Go!", "Move in pairs, cover each other!", "You go, we cover! Then us!"])
+	SquadBrain._say(q, ["Bounding overwatch! Alpha moving, Bravo cover!", "By teams - bound! Watch your sectors!", "Alpha go, Bravo cover!", "Leapfrog it up, one team covering!", "Alpha up, Bravo cover - go!", "Bound it! Cover to cover!", "By teams, move up!", "One moves, one covers - go!"]
+		if q.team == 0 else ["Half of you cover, half move! Go!", "Move in pairs, cover each other!", "You go, we cover! Then us!", "You move, you cover!", "Two by two, move!", "Cover them! Now move!"])
 	q.world.stat("bounding")
 
 
@@ -133,7 +133,7 @@ static func _bound_next(q: Squad) -> void:
 		mover[i].cmd_move(slots[i], 1, ed)
 	q.ow_t = q.world.time + 22.0
 	if q.world.rng.randf() < 0.5 and not mover.is_empty():
-		mover[0].say(_pick(q, ["Moving!", "Going!", "On the move!", "Bounding!"]), false)
+		mover[0].say(_pick(q, Barks.BOUND_GO), false)
 
 
 ## Bounding overwatch, every half second while it lasts.
@@ -156,7 +156,7 @@ static func overwatch_tick(q: Squad) -> void:
 		return
 	# set: the covering team bounds through
 	if not mover.is_empty() and q.world.rng.randf() < 0.45:
-		mover[0].say(_pick(q, ["Set!", "Set! Move up!", "In position, go!", "Covering!"]), false)
+		mover[0].say(_pick(q, Barks.BOUND_SET), false)
 	q.ow_team = 1 - q.ow_team
 	_bound_next(q)
 
@@ -199,8 +199,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 	gunner.cf_pos = spot + Vector3(0, 0.6, 0)
 	gunner.cf_until = q.world.time + 2.6
 	if q.world.rng.randf() < 0.6:
-		gunner.say(_pick(q, ["Recon by fire!", "Putting rounds in that treeline!", "Spraying it - see if they bite!", "Rounds into that house!"])
-			if q.team == 0 else _pick(q, ["Shoot it up, see who's there!", "Fire into it!"]), false)
+		gunner.say(_pick(q, Barks.RECON_FIRE[1 if q.team == 1 else 0]), false)
 	q.world.stat("recon_by_fire")
 
 
@@ -228,6 +227,16 @@ static func then_defend_tick(q: Squad) -> void:
 
 # --- clearing houses -----------------------------------------------------------------
 
+## A house called clear (or found with friends in it) isn't cleared again for
+## this long (Squad.cleared); one a pair has gone to clear is left to them
+## for CLEARING_FOR (Squad.clearing), and if nobody's called it clear by then
+## - the point man was hit at the door, or pulled off it to drag a wounded
+## mate in - another pair goes, or, if the squad's men are in there by then,
+## one of them has a look round and calls it.
+const CLEARED_FOR := 600.0
+const CLEARING_FOR := 45.0
+
+
 ## Holding ground with houses on it, in a fight (or with the enemy about):
 ## the houses get cleared, one at a time, before the squad settles in.
 static func can_clear(q: Squad) -> bool:
@@ -247,10 +256,15 @@ static func can_clear(q: Squad) -> bool:
 	for st in q.world.structures_near(q.order_pos, 22.0):
 		if st.skind != "floor" or st.gone or Defs.flat(st.position - q.order_pos).length() > 18.0:
 			continue
-		if q.world.time - float(q.cleared.get(st.eid, -1e9)) < 600.0:
+		if q.world.time - float(q.cleared.get(st.eid, -1e9)) < CLEARED_FOR or q.world.time - float(q.clearing.get(st.eid, -1e9)) < CLEARING_FOR:
 			continue
-		if _friends_inside(q, st):
+		var mate := _friend_inside(q, st)
+		if mate != null:
 			q.cleared[st.eid] = q.world.time
+			if q.clearing.has(st.eid):
+				q.clearing.erase(st.eid)
+				if mate.squad == q and q.clear_call.is_empty():
+					q.clear_call = [mate, q.world.time + 1.5, st]
 			continue
 		var door := []
 		var bd := 1e9
@@ -271,7 +285,7 @@ static func can_clear(q: Squad) -> bool:
 				cands.append(m)
 		if cands.is_empty():
 			return false
-		cands.sort_custom(func(a, b): return Defs.flat(a.position - door[1]).length() < Defs.flat(b.position - door[1]).length())
+		cands.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - door[1]).length() < Defs.flat(b.position - door[1]).length())
 		q.bt_clear = [st, door, cands[0], cands[1] if cands.size() > 1 else null]
 		return true
 	return false
@@ -282,8 +296,7 @@ static func start_clear(q: Squad) -> int:
 	var door: Array = q.bt_clear[1]
 	var s: Soldier = q.bt_clear[2]
 	var buddy: Soldier = q.bt_clear[3]
-	# Busy riflemen must not mark an unvisited house as cleared.
-	q.cleared[h.eid] = q.world.time
+	q.clearing[h.eid] = q.world.time
 	SoldierBrain.start_clearing(s, h, door, buddy)
 	q.world.stat("clear_house")
 	return BT.OK
@@ -296,24 +309,42 @@ static func _enemy_about(q: Squad, r: float) -> bool:
 	return false
 
 
-static func _friends_inside(q: Squad, h: Structure) -> bool:
+## A friend in the house, one of the squad's own if there is one.
+static func _friend_inside(q: Squad, h: Structure) -> Soldier:
+	var friend: Soldier = null
 	for s in q.world.soldiers_near(h.position, maxf(h.size.x, h.size.z) * 0.6 + 1.0):
 		if s.team == q.team and s.life == Soldier.Life.ALIVE and SoldierBrain.house_at(q.world, s.position) == h:
-			return true
-	return false
+			if s.squad == q:
+				return s
+			if friend == null:
+				friend = s
+	return friend
 
 
-## The man who went in calls it once he's had a look round.
+## The man who went in calls it once he's had a look round: clear, if
+## there's nobody left on his feet in there he can see. (An enemy he can see
+## outside - one running off across the field, through a window - doesn't
+## stop him calling the room, nor do the next room's men: "Clear! Next room!")
 static func clear_call_tick(q: Squad) -> void:
 	if q.clear_call.is_empty() or q.world.time < float(q.clear_call[1]):
 		return
-	var s: Soldier = q.clear_call[0]
+	# (either may have been freed since: look before giving them a type)
+	var sv: Variant = q.clear_call[0]
+	var hv: Variant = q.clear_call[2]
 	q.clear_call = []
-	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE:
+	if not is_instance_valid(sv) or not is_instance_valid(hv):
 		return
-	if s.vis_targets.is_empty():
-		s.say(_pick(q, ["Clear!", "Room clear!", "Clear! Next room!", "Building clear!"]) if q.team == 0 else _pick(q, ["Empty!", "Nobody here!", "Clear!"]), true)
-		q.world.stat("house_cleared")
+	var s: Soldier = sv
+	var h: Structure = hv
+	if s.gone or s.life != Soldier.Life.ALIVE or h.gone:
+		return
+	for e in s.vis_targets:
+		if is_instance_valid(e) and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and SoldierBrain.house_at(q.world, e.position) == h:
+			return
+	s.say(s.line(Personality.CLEAR, Barks.CLEAR[1 if q.team == 1 else 0]), true)
+	q.cleared[h.eid] = q.world.time
+	q.clearing.erase(h.eid)
+	q.world.stat("house_cleared")
 
 
 # --- near ambush ---------------------------------------------------------------------
@@ -337,8 +368,8 @@ static func near_ambush(q: Squad, threat: Dictionary) -> bool:
 	if them > alive.size():
 		return false  # too many of them to go through
 	q.order_assault(q.world.nav.nearest_walkable(threat.pos), Defs.flat(threat.pos - c).normalized(), false)
-	SquadBrain._say(q, ["Near ambush! Assault through! Go, go, go!", "Ambush! Into them, move!", "Get out of the kill zone - assault!"]
-		if q.team == 0 else ["Ambush! At them!", "Charge them! Go!"])
+	SquadBrain._say(q, ["Near ambush! Assault through! Go, go, go!", "Ambush! Into them, move!", "Get out of the kill zone - assault!", "Ambush! Push through it!", "Turn into them! Fire and move!", "Kill zone! Assault right now!", "Ambush! Charge them!"]
+		if q.team == 0 else ["Ambush! At them!", "Charge them! Go!", "At them! Now!", "Into them!", "Kill them! Forward!"])
 	q.world.send_msg(q.team, "alert", "%s ambushed - assaulting through!" % q.display_name(), c)
 	q.world.stat("near_ambush_assault")
 	return true
@@ -386,10 +417,9 @@ static func straggler_tick(q: Squad) -> void:
 	s.at_cover = false
 	s.next_cover_eval = 0.0
 	s.go_to(s.hold_pos, "slot", 1)
-	s.say(_pick(q, ["I'm all that's left! I'm with you!", "They got my whole squad... I'm with you guys.", "Mind if I tag along?"]) if q.team == 0
-		else _pick(q, ["My brothers are dead! I fight with you!", "I'm with you now!"]), true)
+	s.say(_pick(q, Barks.STRAY[1 if q.team == 1 else 0]), true)
 	if lead:
-		lead.say(_pick(q, ["Get in here! Take the left.", "On me. Watch our flank.", "Good to have you."]), false)
+		lead.say(_pick(q, Barks.STRAY_WELCOME), false)
 	q.world.send_msg(q.team, "info", "The last man of %s has joined %s." % [old, best.display_name()], s.position)
 	q.world.stat("straggler_joined")
 

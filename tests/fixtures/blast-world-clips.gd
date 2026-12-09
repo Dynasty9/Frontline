@@ -11,6 +11,8 @@ var capture_fps := 24
 var resume_frame := 0
 var cloud_shader := ""
 var capture_failed := false
+var haze := true  # (heat-haze) --no-haze records the same shots without it
+var captioned := true  # --no-caption: clean frames for stills
 
 func _ready() -> void:
 	TestRun.watch()
@@ -22,6 +24,11 @@ func _ready() -> void:
 		if arg == "--preview": capture_fps = 12
 		if arg.begins_with("--resume-frame="): resume_frame = maxi(0, int(arg.get_slice("=", 1)))
 		if arg.begins_with("--cloud-shader="): cloud_shader = arg.get_slice("=", 1)
+		if arg == "--no-haze": haze = false
+		if arg == "--no-caption": captioned = false
+	if mode == "heat-haze-off":
+		mode = "heat-haze"
+		haze = false
 	if resume_frame > 0 and (mode != "battlefield-effects" or resume_frame != 16 * capture_fps):
 		push_error("Resume is supported only at the fresh stone shot, 16 seconds into battlefield-effects.")
 		get_tree().quit(1)
@@ -33,8 +40,18 @@ func _ready() -> void:
 	Settings.v.effects = 2
 	Settings.v.post = false
 	Settings.v.decals = true
+	if mode == "rain":
+		Settings.v.dof = false  # (the tilt-shift would blur the far lightning)
+		Settings.v.lens = true  # (rain gathers on the glass in the low shot)
+	if mode == "heat-haze":
+		# the heat haze alone of the cinematic lighting, so it's all that differs
+		for k in Settings.CINEMATIC_KEYS:
+			Settings.v[k] = Settings.PRESETS.ultra[k]
+		Settings.v.heat_haze = haze
+		Settings.v.reduce_motion = false
 	field = World.new()
-	field.settings = {"scenario": "showroom", "seed": 712, "mood": "day", "map_size": 1024, "players": {}, "ai_teams": []}
+	# (the rain's map seed lays its puddles beside the tanks)
+	field.settings = {"scenario": "showroom", "seed": 3 if mode == "rain" else 712, "mood": "rain" if mode == "rain" else "day", "map_size": 1024, "players": {}, "ai_teams": []}
 	add_child(field)
 	await field.build()
 	while field.cam == null or field.building:
@@ -73,6 +90,7 @@ func _ready() -> void:
 	caption.add_theme_constant_override("shadow_offset_y", 2)
 	caption.text = label + " / " + ("RTS CAMERA" if mode == "blast-rts" else "GROUND BURST") + "\nControlled HE effect in the game world · 24 fps, normal speed"
 	canvas.add_child(caption)
+	caption.visible = captioned
 	print("BLAST_WORLD_WARMUP")
 	# Drain prewarm effects and let the terrain/grass upload before recording.
 	for i in 48:
@@ -89,6 +107,14 @@ func _ready() -> void:
 		return
 	if mode == "battlefield-effects":
 		await _showcase(camera, caption)
+		_finish()
+		return
+	if mode == "heat-haze":
+		await _heat_haze(camera, caption)
+		_finish()
+		return
+	if mode == "rain":
+		await _rain(camera, caption)
 		_finish()
 		return
 	for frame in 192:
@@ -221,8 +247,7 @@ func _showcase(camera: Camera3D, caption: Label) -> void:
 				5: _frame_subject(camera, metal, car_basis * Vector3(5, 2, 3), 0.2)
 				6:
 					field.atmo.apply_mood("night")
-					field.atmo._flare_t = 999.0
-					field.atmo._spawn_flare(soil)
+					field.flares.add(1, soil + Vector3(0, 36, 0), field.time, 26.0, 0.0, -1)
 		if frame in [int(0.75 * capture_fps), int(4.5 * capture_fps), int(9.5 * capture_fps)]:
 			seed(712 + phase)
 			_emit_blast((fuel if phase == 2 else soil) + Vector3.UP * 0.1, [1.0, 1.4, 2.0][phase], ["frag", "he", "fuel"][phase])
@@ -239,8 +264,9 @@ func _showcase(camera: Camera3D, caption: Label) -> void:
 			var delay := field.fx.gunfx.round_flight(from, p, "mg", 0, distance)
 			field.fx.gunfx.impact([Fx.HIT_DIRT, Fx.HIT_STONE, Fx.HIT_METAL][phase - 3], p, (from - p).normalized(), 1.0, distance, delay)
 		if phase == 6:
-			field.atmo._flares_tick(1.0 / capture_fps)
-			var charge: Node3D = field.atmo._flares[0][0]
+			field.time += 1.0 / capture_fps
+			field.atmo._flares_tick()
+			var charge: Node3D = field.atmo.flare_views.views[1][5]
 			# Look down across the charge so the illuminated terrain stays in
 			# view behind the canopy and trail, instead of a plain black sky.
 			var offset := Vector3(9, 6, 13) if t >= 23.0 else Vector3(24, 18, 32)
@@ -254,3 +280,55 @@ func _showcase(camera: Camera3D, caption: Label) -> void:
 		else:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(output.path_join("%04d.png" % frame))
+
+
+## Heat haze: a tank that has just brewed up burning behind the showroom's
+## idling tanks, first at the RTS camera's distance, then close over an engine
+## deck. The wreck is made as a destroyed vehicle leaves one, so it burns
+## through the game's own fire; nothing else is staged. The air's movement is
+## the evidence, so it runs at normal speed.
+func _heat_haze(camera: Camera3D, caption: Label) -> void:
+	var wreck_at := _ground(-8, -11)
+	field.spawn("structure", {"skind": "wreck", "pos": wreck_at, "yaw": 0.9, "variant": 6, "vk": "tank", "size": Vector3(3.4, 2.2, 6.4)})
+	var tank := _ground(-14, 0)
+	for frame in 10 * capture_fps:
+		var t := float(frame) / capture_fps
+		var close := t >= 5.0
+		if frame == 0 or frame == 5 * capture_fps:
+			if close:
+				_frame_subject(camera, tank + Vector3(0, 0, 2), Vector3(5, 7.5, 11), 1.2)
+			else:
+				_frame_subject(camera, (tank + wreck_at) * 0.5, Vector3(13, 22, 27), 0.5)
+			caption.text = label + " / " + ("HEAT HAZE " + ("ON" if haze else "OFF")) + " / " + ("ENGINE DECK, CLOSE" if close else "BURNING WRECK AND IDLING TANKS")
+			caption.text += "\nActual battlefield · the game's own fire and engines · normal speed"
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(output.path_join("%04d.png" % frame))
+
+
+## Rain falling on the showroom: rings running out across a puddle, drops
+## bursting on a tank's deck, a hut's wall dry under its eaves, then a low look
+## across the field as lightning strikes twice, the second time much nearer.
+## The strikes are placed rather than left to chance; the rain is the game's
+## own, at normal speed.
+func _rain(camera: Camera3D, caption: Label) -> void:
+	field.atmo._bolt_t = 1e9  # (no strikes but the two placed here)
+	var shots := [
+		[0.0, _ground(-18, 3.5), Vector3(1.6, 2.6, 4.2), 0.0, "RINGS IN THE PUDDLES"],
+		[4.0, _ground(-14, 0) + Vector3(0, 2.2, 0), Vector3(3.5, 2.6, 5.0), 0.0, "DROPS BURSTING ON THE DECK"],
+		[7.5, _ground(-20, -17.6) + Vector3(0, 1.8, 0), Vector3(3.0, 0.9, 7.0), 0.0, "DRY UNDER THE EAVES, SPLASHED AT THE FOOT"],
+		[10.5, _ground(0, -300) + Vector3(0, 60, 0), Vector3(0, -54, 340), 0.0, "LIGHTNING, THUNDER BY ITS DISTANCE"],
+	]
+	var strikes := [[11.4, Vector3(-260, 0, -1100)], [14.2, Vector3(150, 0, -520)]]
+	var shot := -1
+	for frame in 18 * capture_fps:
+		var t := float(frame) / capture_fps
+		while shot + 1 < shots.size() and t >= float(shots[shot + 1][0]):
+			shot += 1
+			var sh: Array = shots[shot]
+			_frame_subject(camera, sh[1], sh[2], sh[3])
+			caption.text = label + " / " + String(sh[4]) + "\nActual battlefield · the game's own rain · normal speed"
+		for s in strikes:
+			if absf(t - float(s[0])) < 0.5 / capture_fps:
+				field.atmo.lightning.strike(s[1])
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(output.path_join("%04d.png" % frame))

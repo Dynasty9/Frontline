@@ -3,6 +3,11 @@ extends RefCounted
 ## its UVs or material. The rifle and magazine then have independent transforms.
 static var body_mesh: ArrayMesh
 static var magazine_mesh: ArrayMesh
+## The magazine's own corners (the split mesh keeps the rifle's unused ones
+## too), for its box when it falls free. Kept here so a dying soldier never
+## reads the mesh back from the renderer: with the renderer on a thread of its
+## own that read waits on it, and is the likeliest cause of a crash seen there.
+static var magazine_points := PackedVector3Array()
 var mesh: MeshInstance3D
 var receiver: MeshInstance3D
 var hand_socket := Transform3D.IDENTITY
@@ -39,7 +44,7 @@ static func _split(original: Mesh) -> void:
 		else: welded[key] = i
 	for i in range(0, indices.size(), 3):
 		var a := _root(parents, indices[i])
-		for corner in [1, 2]:
+		for corner: int in [1, 2]:
 			var b := _root(parents, indices[i + corner])
 			parents[b] = a
 	var low := 0
@@ -61,9 +66,20 @@ static func _split(original: Mesh) -> void:
 	body_mesh = ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = body_indices
 	body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, original.surface_get_format(0))
+	var used := {}
+	magazine_points = PackedVector3Array()
+	for index in mag_indices:
+		if not used.has(index):
+			used[index] = true
+			magazine_points.append(vertices[index])
 	magazine_mesh = ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = mag_indices
 	magazine_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, original.surface_get_format(0))
+
+## The magazine's corners, in its mesh's space.
+func points() -> PackedVector3Array:
+	return magazine_points
+
 
 func calibrate() -> void:
 	if mesh == null: return

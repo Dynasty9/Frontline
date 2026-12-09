@@ -18,7 +18,12 @@
 
 Unicode true
 ManifestDPIAware true
-SetCompressor /SOLID lzma
+; zlib, not LZMA. Nearly all of the game is one executable holding data that is
+; already compressed (textures, baked smoke), which LZMA shrinks hardly better
+; than zlib (288 MB against 301) but unpacks many times slower: LZMA left
+; players watching a stuck progress bar for a minute or more, zlib unpacks it in
+; seconds. Not solid, either, so the details line counts up as the game unpacks.
+SetCompressor zlib
 
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -87,7 +92,7 @@ Section "Frontline"
 	WriteRegStr HKCU "${LINKS_KEY}" "" "URL:Frontline"
 	WriteRegStr HKCU "${LINKS_KEY}" "URL Protocol" ""
 	WriteRegStr HKCU "${LINKS_KEY}\DefaultIcon" "" '"$INSTDIR\${GAME}",0'
-	WriteRegStr HKCU "${LINKS_KEY}\shell\open\command" "" '"$INSTDIR\${GAME}" "%1"'
+	WriteRegStr HKCU "${LINKS_KEY}\shell\open\command" "" '"$INSTDIR\${GAME}" --headless -- "%1"'
 
 	; Settings > Apps. No DisplayVersion: the game updates itself, so the
 	; version it was installed at would soon be out of date.
@@ -131,7 +136,7 @@ Section "Uninstall"
 
 	; the links, unless another copy of the game has claimed them since
 	ReadRegStr $0 HKCU "${LINKS_KEY}\shell\open\command" ""
-	StrCmp $0 '"$INSTDIR\${GAME}" "%1"' 0 +2
+	StrCmp $0 '"$INSTDIR\${GAME}" --headless -- "%1"' 0 +2
 		DeleteRegKey HKCU "${LINKS_KEY}"
 
 	DeleteRegKey HKCU "${UNINSTALL_KEY}"

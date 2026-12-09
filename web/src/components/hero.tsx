@@ -1,59 +1,45 @@
 import { CaretDoubleDownIcon, DownloadSimpleIcon, FilmStripIcon, PlayIcon } from "@phosphor-icons/react"
-import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type RefObject, useEffect, useState } from "react"
 import { Link } from "react-router"
 import { Emblem } from "@/components/emblem"
 import { HudCorners, Timecode } from "@/components/footage"
 import { RadioLog } from "@/components/radio-log"
+import { SendToComputer } from "@/components/send-to-computer"
 import { Button } from "@/components/ui/button"
+import { useBackgroundFootage } from "@/hooks/use-background-footage"
 import { useInView } from "@/hooks/use-in-view"
+import { usePageLoaded } from "@/hooks/use-page-loaded"
 import { useReducedMotion } from "@/hooks/use-reduced-motion"
 import type { Health } from "@/lib/matchmaker"
-import { media, saveData } from "@/lib/media"
-import { assetFor, latest, type Platform, PLATFORM_NAMES } from "@/lib/releases"
+import { assetFor, latest, type Platform, PLATFORM_NAMES, platformList } from "@/lib/releases"
 
 type Props = {
   health: Health | undefined
   platform: Platform
+  /** a phone or tablet: no download to offer, so the link goes to a computer instead */
+  phone?: boolean
   onWatch: () => void
 }
 
 /** What you command, typed into the headline one after another. */
 const COMMANDS = ["squads", "armour", "gunships", "artillery", "patrol boats", "A-10s"]
 
-export function Hero({ health, platform, onWatch }: Props) {
+export function Hero({ health, platform, phone = false, onWatch }: Props) {
   const asset = assetFor(platform)
-  const video = useRef<HTMLVideoElement>(null)
   const [ref, inView] = useInView<HTMLElement>()
-  const reduced = useReducedMotion()
-
-  // the footage runs while you can see it
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    if (inView && !reduced && !saveData()) v.play().catch(() => {})
-    else v.pause()
-  }, [inView, reduced])
+  const loaded = usePageLoaded()
+  const footage = useBackgroundFootage("hero", inView && loaded, { still: phone, eagerPoster: true })
 
   return (
     <section ref={ref} id="top" className="relative isolate flex min-h-[100svh] flex-col overflow-hidden">
       {/* the footage, and what's drawn over it to make the text read */}
-      <video
-        ref={video}
-        src={media("hero", "mp4")}
-        poster={media("hero", "jpg")}
-        muted
-        loop
-        playsInline
-        preload={saveData() ? "none" : "auto"}
-        aria-hidden="true"
-        className="absolute inset-0 -z-30 size-full object-cover"
-      />
+      <video muted {...footage} className="absolute inset-0 -z-30 size-full object-cover" />
       <div className="hero-shade absolute inset-0 -z-20" />
       <div className="scanlines absolute inset-0 -z-10 opacity-70" />
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="grain absolute" />
       </div>
-      <HeroHud video={video} />
+      <HeroHud video={footage.ref} />
 
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pt-32 pb-28 sm:px-6">
         <div className="flex items-center gap-3">
@@ -89,17 +75,21 @@ export function Hero({ health, platform, onWatch }: Props) {
               Play now
             </Link>
           </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            asChild
-            className="h-12 border-white/25 bg-black/30 px-6 text-sm font-bold tracking-wider uppercase backdrop-blur-sm"
-          >
-            <a href={asset.url}>
-              <DownloadSimpleIcon weight="bold" />
-              Download for {PLATFORM_NAMES[platform]}
-            </a>
-          </Button>
+          {phone ? (
+            <SendToComputer className="-mb-6" />
+          ) : (
+            <Button
+              size="lg"
+              variant="outline"
+              asChild
+              className="h-12 border-white/25 bg-black/30 px-6 text-sm font-bold tracking-wider uppercase backdrop-blur-sm"
+            >
+              <a href={asset.url}>
+                <DownloadSimpleIcon weight="bold" />
+                Download for {PLATFORM_NAMES[platform]}
+              </a>
+            </Button>
+          )}
           <button
             type="button"
             onClick={onWatch}
@@ -114,10 +104,16 @@ export function Hero({ health, platform, onWatch }: Props) {
         </div>
 
         <p className="mt-4 text-xs text-muted-foreground">
-          Free and open source · {latest.name} ·{" "}
-          <Link to="/play#download" className="underline-offset-4 hover:text-foreground hover:underline">
-            other platforms
-          </Link>
+          {phone ? (
+            <>Free and open source · played with a keyboard and mouse, on {platformList()}</>
+          ) : (
+            <>
+              Free and open source · {latest.name} ·{" "}
+              <Link to="/play#download" className="underline-offset-4 hover:text-foreground hover:underline">
+                other platforms
+              </Link>
+            </>
+          )}
         </p>
         <LiveLine health={health} />
       </div>

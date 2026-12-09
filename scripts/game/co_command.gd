@@ -38,6 +38,17 @@ const PING_WINDOW := 3.0
 const WHEEL := ["attack", "omw", "help", "danger", "defend", "look"]
 const SKETCH_LIFE := 14.0
 const SKETCH_PTS := 64
+## What activity() says a commander is doing for each targeted ability,
+## order and armed order (each has its own fallback there).
+const ABILITY_DOING := {
+	"frag": "Throwing a grenade", "smoke": "Throwing smoke",
+	"mortar_he": "Mortar fire mission", "pit_he": "Mortar fire mission",
+	"mortar_smoke": "Mortar smoke mission", "pit_smoke": "Mortar smoke mission",
+	"mortar_illum": "Mortar illumination mission", "pit_illum": "Mortar illumination mission",
+	"arty_he": "Artillery fire mission",
+}
+const ORDER_DOING := {"assault": "Ordering an attack", "defend": "Ordering a defence", "rope": "Ordering a fast-rope"}
+const ARMED_DOING := {"rope": "Fast-rope: picking the spot", "assault": "Attack-move: picking the spot"}
 
 
 ## One commander's presence: what his screen shows and what he's doing.
@@ -259,13 +270,11 @@ func activity(p: Presence, where := false) -> String:
 		Mode.SUPPORT:
 			return "Aiming %s" % String(Defs.SUPPORT.get(p.kind, {}).get("name", p.kind)) + at
 		Mode.ABILITY:
-			return String({"frag": "Throwing a grenade", "smoke": "Throwing smoke", "mortar_he": "Mortar fire mission",
-				"pit_he": "Mortar fire mission", "mortar_smoke": "Mortar smoke mission", "pit_smoke": "Mortar smoke mission",
-				"arty_he": "Artillery fire mission"}.get(p.kind, "Targeting")) + at
+			return String(ABILITY_DOING.get(p.kind, "Targeting")) + at
 		Mode.ORDER:
-			return String({"assault": "Ordering an attack", "defend": "Ordering a defence"}.get(p.kind, "Giving a move order")) + at
+			return String(ORDER_DOING.get(p.kind, "Giving a move order")) + at
 		Mode.ARMED:
-			return "Attack-move: picking the spot" if p.kind == "assault" else "Defend: picking the spot"
+			return String(ARMED_DOING.get(p.kind, "Defend: picking the spot"))
 	return ""
 
 
@@ -587,6 +596,12 @@ func _ping_from(from: int, kind: String, pos: Vector3, eid: int) -> void:
 			_rpc_ping.rpc_id(p, from, kind, pos, eid)
 	if from != world.local_peer and world.has_view and _sees(world.local_peer, team):
 		_add_ping(from, kind, pos, eid)
+	# an AI commander on his side (the lobby's AI ally) answers "attack here",
+	# "defend here" and "need support" with squads of its own
+	if from > 0:
+		for c in world.commanders:
+			if c.team == team:
+				c.answer_ping(from, kind, e.position if e != null and eid != 0 else pos)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -963,7 +978,7 @@ func _view_quad(focus: Vector3, yaw: float, dist: float, tilt: float) -> PackedV
 	var th := tan(fov * 0.5)
 	var tw := th * 16.0 / 9.0
 	var out := PackedVector3Array()
-	for uv in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+	for uv: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var d := (basis * Vector3(uv.x * tw, uv.y * th, -1.0)).normalized()
 		d.y = minf(d.y, -RtsCamera.MIN_RAY_DIP)
 		var k := -eye.y / d.y

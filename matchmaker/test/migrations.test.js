@@ -412,3 +412,23 @@ test('recordings have a private bucket of their own, for JSON files of a chunk a
 	const { rows } = await db.query(`select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'replays'`);
 	assert.deepEqual(rows, [{ public: false, file_size_limit: 16777216, allowed_mime_types: ['application/json'] }]);
 });
+
+test('crash and performance reports are closed to players, signed in or not', NEEDS, async () => {
+	await db.query(`insert into public.telemetry_reports (kind, title, body) values ('crash', 'Program crashed', '{"where": "x"}')`);
+	for (const role of ['anon', 'authenticated']) {
+		await refused('42501', () => as(role === 'anon' ? null : D, 'select * from public.telemetry_reports', [], role));
+		await refused('42501', () => as(role === 'anon' ? null : D, `insert into public.telemetry_reports (kind) values ('perf')`, [], role));
+	}
+	// the matchmaker's service key passes
+	const rows = await as(null, 'select kind, title from public.telemetry_reports', [], 'service_role');
+	assert.deepEqual(rows, [{ kind: 'crash', title: 'Program crashed' }]);
+	await refused('23514', () => db.query(`insert into public.telemetry_reports (kind) values ('note')`));
+});
+
+test('the developers list is closed to players, signed in or not', NEEDS, async () => {
+	await db.query(`insert into public.admins (user_id) values ($1)`, [D]);
+	await refused('42501', () => as(null, 'select * from public.admins', [], 'anon'));
+	await refused('42501', () => as(D, 'select * from public.admins'));
+	await refused('42501', () => as(E, `insert into public.admins (user_id) values ($1)`, [E]));
+	assert.equal((await as(null, 'select user_id from public.admins', [], 'service_role')).length, 1);
+});

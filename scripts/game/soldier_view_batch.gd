@@ -9,6 +9,12 @@ class DrawGroup:
 	var origin: Vector3
 	var count := 0
 	var last_used := 0.0
+	## The men's transforms as the renderer takes them (12 floats a man, the
+	## MultiMesh's own layout), sent in one call a frame (_send). Setting each
+	## man's transform was a call into the renderer a man, the most of what
+	## the distant men cost a frame; and the copy kept here means growing a
+	## cell never reads its buffer back from the render thread (a stall).
+	var buf := PackedFloat32Array()
 
 var world: World
 const CELL := 64.0
@@ -16,12 +22,46 @@ var groups := {}
 var poses := {}
 var prototypes := {}
 var _types := {}
+var _pose_team := {}  # pose -> the side whose men it draws (their key colour: Mats.MAN_KEYS)
 var _next_pose := 0
 var _warmup: Array = []
+## Poses whose distant meshes are being made on a worker: [key, Mats job,
+## team, a standing-still pose].
+## Making one (welding and simplifying its levels of detail) took 10 to 25 ms,
+## a pose a frame, fifteen poses for every new kind of man to come into the
+## battle: a run of slow frames each time reinforcements of a new kind arrived.
+var _baking: Array = []
+const BAKING_MAX := 4
+## Under the loading screen there is no frame to keep smooth, and the screen
+## waits for the last pose: taking one a frame, the ninety poses of a battle's
+## opening squads (a few milliseconds each to pose and gather) took ninety
+## frames, most of them after everything else had arrived. So a frame there
+## poses as many as fit this long, and the workers take them as they come.
+var loading_pose_us := 12000
+const LOADING_BAKING_MAX := 32
+## Team -> a pose that is ready (another kind's standing still) for men whose
+## own aren't yet: a few pixels tall at that range, for a few frames.
+var _stand_in := {}
 var _detail_frame := -1
 var _detail_count := 0
+const DETAIL_BUILDS := 1
 var _active: Array[DrawGroup] = []
+## The shapes of men out of the camera's sight behind buildings and trees
+## (UnitSilhouette), drawn from the same poses, close men's too.
+var shape_groups := {}
+## eid -> when to look again (plus one, so never zero), negative when nothing
+## may stand between him and the camera: a man in the open needs no shape, and
+## most men are. (One float a man: this is asked of every man every frame.)
+var _hideable := {}
+const HIDEABLE_EVERY := 0.4
+var _shapes_active: Array[DrawGroup] = []
 var _expires_at := 0.0
+## How long a frame may spend posing men past arm's length (Soldier._view_process),
+## the time spent this frame, and where the men left waiting begin, so they go
+## first next frame (an animation budget, as big battles in games keep).
+const POSE_BUDGET_US := 3000
+var _pose_spent := 0
+var _pose_from := 0
 
 
 func prepare(unit: String, team: int) -> void:
@@ -35,19 +75,32 @@ func prepare(unit: String, team: int) -> void:
 	teams[team] = base
 	for posture in 3:
 		for frame in 5:
+			_pose_team[base + posture * 5 + frame] = team
 			_warmup.append([base + posture * 5 + frame, unit, team, posture, frame])
 
 
+func may_pose() -> bool:
+	return _pose_spent < POSE_BUDGET_US
+
+
+func posed(usec: int) -> void:
+	_pose_spent += usec
+
+
 func warming() -> bool:
-	return not _warmup.is_empty()
+	return not _warmup.is_empty() or not _baking.is_empty()
 
 
+## Whether a man may have his full model built this frame: one a frame (a
+## full model, the skinned character with its rifle and clips, is some 25 ms;
+## two in a frame was a stutter each time a squad walked up to the camera).
+## The rest stand in the shared distant figures a frame or two longer.
 func acquire_detail_slot() -> bool:
 	var frame := Engine.get_process_frames()
 	if frame != _detail_frame:
 		_detail_frame = frame
 		_detail_count = 0
-	if _detail_count >= 2:
+	if _detail_count >= DETAIL_BUILDS:
 		return false
 	_detail_count += 1
 	return true
@@ -62,16 +115,26 @@ func _process(dt: float) -> void:
 	# Keep individual smoothing and poses, but pay frame bookkeeping once per army.
 	if world.has_view and world.soldier_view == self:
 		var blend := 1.0 - exp(-dt * 14.0)
-		for soldier: Soldier in world.soldiers:
+		var men := world.soldiers.size()
+		var from := _pose_from if _pose_from < men else 0
+		_pose_spent = 0
+		_pose_from = -1
+		for k in men:
+			var i := from + k
+			if i >= men:
+				i -= men
+			var soldier: Soldier = world.soldiers[i]
 			if not soldier.gone:
 				soldier._view_process(dt, blend)
+			if _pose_from < 0 and _pose_spent >= POSE_BUDGET_US:
+				_pose_from = i + 1
+		if _pose_from < 0:
+			_pose_from = 0
 		world.vp("soldiers", started)
 		started = Time.get_ticks_usec()
 	# Bake one pose per frame while loading, rather than baking a whole new
 	# stance for hundreds of men on the frame they first take cover.
-	if not _warmup.is_empty():
-		var pose: Array = _warmup.pop_front()
-		_make_pose(pose[0], pose[1], pose[2], pose[3], pose[4])
+	_bake_poses()
 	var previous_groups := _active
 	_active = []
 	for group: DrawGroup in previous_groups:
@@ -80,64 +143,91 @@ func _process(dt: float) -> void:
 	if world.cam:
 		planes = world.cam.cam.get_frustum()
 	var visible_cells := {}
+	var previous_shapes := _shapes_active
+	_shapes_active = []
+	for group: DrawGroup in previous_shapes:
+		group.count = 0
+	var shapes := UnitSilhouette.enabled and not (world.photo != null and world.photo.active)
+	var eye := Vector3.INF
+	if shapes:
+		UnitSilhouette.set_ground(world.terrain.landform if world.terrain else null)
+		if world.cam:
+			eye = world.cam.cam.global_position
+	var walk_clock := int(world.time * 8.0)
 	for s: Soldier in world.soldiers:
-		if not s.view_lod or not s.visible or s.gone:
+		# (the man the player is looking out of: his own eyes are inside him,
+		# so the distant figure would stand round the lens)
+		if not s.visible or s.gone or s.hide_model:
 			continue
-		var cell := Vector2i(floori(s.position.x / CELL), floori(s.position.z / CELL))
-		if not planes.is_empty() and absf(s.position.y) < 60.0:
-			if not visible_cells.has(cell):
-				visible_cells[cell] = _cell_visible(cell, planes)
-			if not visible_cells[cell]:
+		var life := s.life
+		# (a man riding is drawn sitting in his vehicle, and the dead lie as they fell)
+		var shape := shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		if not s.view_lod and not shape:
+			continue
+		var at := s.position
+		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+		if not planes.is_empty() and absf(at.y) < 60.0:
+			var seen: Variant = visible_cells.get(cell)
+			if seen == null:
+				seen = _cell_visible(cell, planes)
+				visible_cells[cell] = seen
+			if not seen:
 				continue
 		var posture := s.posture
-		if s.life in [Soldier.Life.DEAD, Soldier.Life.DOWNED]:
+		if life == Soldier.Life.DEAD or life == Soldier.Life.DOWNED:
 			posture = Soldier.Post.PRONE
 		if posture > Soldier.Post.PRONE:
 			posture = Soldier.Post.STAND
-		var walking := s.act in [Soldier.Act.WALK, Soldier.Act.RUN, Soldier.Act.LIMP, Soldier.Act.CRAWL]
-		var frame := posmod(int(world.time * 8.0) + s.eid, 4) + 1 if walking else 0
-		if not _types.has(s.utype) or not (_types[s.utype] as Dictionary).has(s.team):
-			prepare(s.utype, s.team)
-		var base: int = _types[s.utype][s.team]
+		# By how he moves, not what he's doing: a man firing or reloading on the move
+		# still strides, and one marked WALK while held at a door stands.
+		var walking := life == Soldier.Life.ALIVE and s._view_speed > 0.25
+		var frame := posmod(walk_clock + s.eid, 4) + 1 if walking else 0
+		var team := s.team
+		var teams: Variant = _types.get(s.utype)
+		if teams == null or not (teams as Dictionary).has(team):
+			prepare(s.utype, team)
+			teams = _types[s.utype]
+		var base: int = teams[team]
 		var key := base + posture * 5 + frame
 		if not poses.has(key):
 			key = base
 			if not poses.has(key):
-				continue
-		var group := _group_for(key, cell)
-		var mm: MultiMesh = group.mm
-		var slot: int = group.count
-		if slot == 0:
-			_active.append(group)
-		if slot >= mm.instance_count:
-			# Resizing clears transforms; copy only when this cell first grows.
-			var previous := mm.buffer
-			mm.instance_count = maxi(16, mm.instance_count * 2)
-			var expanded := mm.buffer
-			for i in previous.size():
-				expanded[i] = previous[i]
-			if not previous.is_empty():
-				mm.buffer = expanded
-		var transform := s.transform
-		if s.srv:
-			transform *= s.ip_offset()
-		transform.origin -= group.origin
-		mm.set_instance_transform(slot, transform)
-		group.count = slot + 1
-		group.last_used = world.time
+				key = _stand_in.get(team, -1)
+				if key < 0:
+					continue
+		var transform := s.transform * s.body_offset
+		if s.view_lod:
+			var group := _group_for(key, cell)
+			if group.count == 0:
+				_active.append(group)
+			_place(group, transform)
+		if shape:
+			var outline := _shape_for(key, cell, team)
+			if outline.count == 0:
+				_shapes_active.append(outline)
+			_place(outline, transform)
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
 			group.mm.visible_instance_count = 0
 	for group: DrawGroup in _active:
-		group.mm.visible_instance_count = group.count
+		_send(group)
+	for group: DrawGroup in previous_shapes:
+		if group.count == 0:
+			group.mm.visible_instance_count = 0
+	for group: DrawGroup in _shapes_active:
+		_send(group)
 	# Old walking poses stay cached briefly, but need no per-frame visits.
 	if world.time >= _expires_at:
 		_expires_at = world.time + 1.0
-		for key in groups.keys():
-			var group: DrawGroup = groups[key]
-			if group.count == 0 and world.time - group.last_used > 5.0:
-				group.node.queue_free()
-				groups.erase(key)
+		for eid: int in _hideable.keys():
+			if world.time - (absf(float(_hideable[eid])) - 1.0) > 5.0:
+				_hideable.erase(eid)
+		for drawn: Dictionary in [groups, shape_groups]:
+			for key: Variant in drawn.keys():
+				var group: DrawGroup = drawn[key]
+				if group.count == 0 and world.time - group.last_used > 5.0:
+					group.node.queue_free()
+					drawn.erase(key)
 	world.vp("distant soldiers", started)
 
 
@@ -152,28 +242,125 @@ static func _cell_visible(cell: Vector2i, planes: Array[Plane]) -> bool:
 	return true
 
 
+## The poses that are ready taken in, and the next one begun on a worker.
+func _bake_poses() -> void:
+	for i in range(_baking.size() - 1, -1, -1):
+		var job: Dictionary = _baking[i][1]
+		if Mats.bake_done(job):
+			var key: int = _baking[i][0]
+			poses[key] = Mats.bake_result(job)
+			var team: int = _baking[i][2]
+			if _baking[i][3] and not _stand_in.has(team):
+				_stand_in[team] = key
+			_baking.remove_at(i)
+	var loading := world != null and world.has_view and not world.loaded
+	var most := LOADING_BAKING_MAX if loading else BAKING_MAX
+	var started := Time.get_ticks_usec()
+	while not _warmup.is_empty() and _baking.size() < most:
+		var pose: Array = _warmup.pop_front()
+		var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
+		_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+		if not loading or Time.get_ticks_usec() - started >= loading_pose_us:
+			break
+
+
+func _exit_tree() -> void:
+	# (a distant mesh still being worked out on a worker is waited for)
+	for baking: Array in _baking:
+		Mats.bake_result(baking[1])
+	_baking.clear()
+
+
+## A pose made here and now (the tests: play bakes them on workers).
 func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> void:
-	var prototype_key := key - posture * 5 - frame
-	var prototype: SoldierModel = prototypes.get(prototype_key)
+	poses[key] = Mats._bake_groups(_pose_groups(key, unit, team, posture, frame))
+
+
+## The prototype of every kind of man either side fields, built behind the
+## loading screen: building one is 10 to 30 ms, and it came on the frame that
+## kind first came into sight (the first mortarman, the first drone operator).
+func prime_kinds() -> void:
+	for key: String in _kinds():
+		_prototype(key.get_slice("/", 0), int(key.get_slice("/", 1)))
+
+
+## Every kind of man on the side he fights for, as "unit/team".
+static func _kinds() -> PackedStringArray:
+	var kinds := PackedStringArray()
+	for unit: String in Defs.UNITS:
+		var side := int((Defs.UNITS[unit] as Dictionary).get("team", -1))
+		for team in 2:
+			if side < 0 or side == team:
+				kinds.append("%s/%d" % [unit, team])
+	return kinds
+
+
+## Prototypes made ahead of a battle, out of the tree, while the menu is up
+## (warm_prototypes): the next battle's view takes them as its own.
+static var _spares := {}
+
+
+## The kinds' prototypes built while the menu is up, one a call: a man's
+## model is a dozen milliseconds and there are twenty kinds, a quarter of a
+## second of every battle's loading screen. They hang on nothing of the
+## battle. True once there's one of each.
+static func warm_prototypes() -> bool:
+	for key: String in _kinds():
+		if not _spares.has(key):
+			_spares[key] = _build_prototype(null, key.get_slice("/", 0), int(key.get_slice("/", 1)))
+			return false
+	return true
+
+
+## A kind's prototype, built under `parent` (or out of the tree, with none).
+static func _build_prototype(parent: Node, unit: String, team: int) -> SoldierModel:
+	var prototype := SoldierModel.new()
+	if parent != null:
+		parent.add_child(prototype)
+	# Its parts keep their triangles as they're merged (Mats.keep_flat), so
+	# gathering them for each pose never reads them back from the graphics
+	# card: another dozen milliseconds, those were.
+	var kept := Mats.keep_flat
+	Mats.keep_flat = true
+	prototype.build(unit, team, 71)
+	Mats.keep_flat = kept
+	prototype.visible = false
+	return prototype
+
+
+## The hidden model a kind of man's distant poses are taken from.
+func _prototype(unit: String, team: int) -> SoldierModel:
+	var key := "%s/%d" % [unit, team]
+	var prototype: SoldierModel = prototypes.get(key)
 	if prototype == null:
-		prototype = SoldierModel.new()
-		add_child(prototype)
-		prototype.build(unit, team, 71)
-		prototype.visible = false
-		prototypes[prototype_key] = prototype
+		prototype = _spares.get(key)
+		if prototype != null:
+			_spares.erase(key)
+			add_child(prototype)
+		else:
+			prototype = _build_prototype(self, unit, team)
+		prototypes[key] = prototype
+	return prototype
+
+
+## The prototype of that kind of man in that pose, as the parts its distant
+## mesh is made of (Mats.bake_mesh in two halves).
+func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
+	var prototype := _prototype(unit, team)
 	# Settle the stance, then sample a walk cycle at a repeatable phase.
 	for i in 4:
 		prototype.pose(0.25, Soldier.Life.ALIVE, posture, Soldier.Act.IDLE, 0.0, false, false)
 	if frame > 0:
 		for i in frame * 2:
 			prototype.pose(0.0625, Soldier.Life.ALIVE, posture, Soldier.Act.WALK, 2.6, false, false)
-	var mesh := Mats.bake_mesh(prototype)
-	poses[key] = mesh
+	var groups := {}
+	Mats._collect(prototype, Transform3D.IDENTITY, groups, [], [], true, true, true)
+	return groups
 
 
-func _group_for(pose: int, cell: Vector2i) -> DrawGroup:
+func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	var key := Vector3i(cell.x, cell.y, pose)
-	if groups.has(key):
+	if shared and groups.has(key):
 		return groups[key]
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -185,12 +372,80 @@ func _group_for(pose: int, cell: Vector2i) -> DrawGroup:
 	mm.custom_aabb = AABB(Vector3(-3, -4, -3), Vector3(CELL + 6, 16, CELL + 6))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
+	# (the poses are men: lifted from afar as their own models are)
+	node.material_override = Mats.distant_man_material(_pose_team.get(pose, -1))
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm
+	group.buf.resize(mm.instance_count * 12)
 	group.node = node
 	group.origin = node.position
 	group.last_used = world.time
-	groups[key] = group
+	if shared:
+		groups[key] = group
 	return group
+
+
+## A man (his transform as drawn) added to a group's MultiMesh this frame.
+func _place(group: DrawGroup, transform: Transform3D) -> void:
+	var slot: int = group.count
+	var o := slot * 12
+	if o + 12 > group.buf.size():
+		# (resize keeps what's there: the men placed so far this frame)
+		var grown := maxi(16, group.mm.instance_count * 2)
+		while grown * 12 < o + 12:
+			grown *= 2
+		group.mm.instance_count = grown
+		group.buf.resize(grown * 12)
+	var b := transform.basis
+	var p := transform.origin - group.origin
+	var buf := group.buf
+	buf[o] = b.x.x
+	buf[o + 1] = b.y.x
+	buf[o + 2] = b.z.x
+	buf[o + 3] = p.x
+	buf[o + 4] = b.x.y
+	buf[o + 5] = b.y.y
+	buf[o + 6] = b.z.y
+	buf[o + 7] = p.y
+	buf[o + 8] = b.x.z
+	buf[o + 9] = b.y.z
+	buf[o + 10] = b.z.z
+	buf[o + 11] = p.z
+	group.count = slot + 1
+	group.last_used = world.time
+
+
+## A group's men for this frame handed to the renderer, in one call.
+static func _send(group: DrawGroup) -> void:
+	RenderingServer.multimesh_set_buffer(group.mm.get_rid(), group.buf)
+	group.mm.visible_instance_count = group.count
+
+
+## The shapes of one side's men in one pose in one cell, washed in their
+## side's colour where something hides them (UnitSilhouette).
+func _shape_for(pose: int, cell: Vector2i, team: int) -> DrawGroup:
+	var key := Vector4i(cell.x, cell.y, pose, world.view_team)
+	if shape_groups.has(key):
+		return shape_groups[key]
+	var group := _group_for(pose, cell, false)
+	group.node.material_override = UnitSilhouette.material(team, world.view_team, false)
+	group.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	group.node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	shape_groups[key] = group
+	return group
+
+
+## Whether a building or the trees may stand between a man and the camera
+## (UnitSilhouette.may_be_hidden), looked at a couple of times a second rather
+## than every frame.
+func _may_be_hidden(s: Soldier, eye: Vector3) -> bool:
+	var seen: float = _hideable.get(s.eid, 0.0)
+	if seen != 0.0 and world.time < absf(seen) - 1.0:
+		return seen > 0.0
+	var hideable := UnitSilhouette.may_be_hidden(world.terrain, s.position, eye)
+	# (spread out over the frames: not every man at once)
+	var again := world.time + HIDEABLE_EVERY * (0.75 + 0.5 * float(s.eid % 8) / 8.0) + 1.0
+	_hideable[s.eid] = again if hideable else -again
+	return hideable

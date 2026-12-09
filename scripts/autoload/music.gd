@@ -283,7 +283,7 @@ func _new_pass() -> void:
 			_sting_victory()
 		"defeat":
 			_sting_defeat()
-	_events.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	_events.sort_custom(func(a, b) -> bool: return float(a[0]) < float(b[0]))
 
 
 func _start(e: Array, late: float) -> void:
@@ -417,7 +417,7 @@ func _score_battle() -> void:
 			_n(at + 4.0 + _rng.randi_range(0, 2), "piano", voicing[_rng.randi() % voicing.size()] + 12, 3.0, 0.26, 4, 0.0, 0.6)
 		at += beats
 	# a cymbal swelling into the second half, and into the next time round
-	for end in [32.0, 64.0]:
+	for end: float in [32.0, 64.0]:
 		_n(end - SWELL_S * _bpm / 60.0, "swell", "C4", 8.0, 0.5, 3)
 	_pass_len = _b(at)
 

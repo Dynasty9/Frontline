@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/soldier-memories.md",
+  "summary": "Soldier memories: buddy pairs, a per-side battle memory brought up in banter, temper re-read after each fight (hardening or breaking), a nervous man's hesitation under fire, mourning a dead friend, a medic aiding a downed enemy, and mood badges over heads (Fx.EMOTE).",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Mostly speech and rare, small acts spread over a long battle that one still can't show. The evidence is FL_DEBUG_SAY transcripts of AI battles, the behaviour counters (buddies, memory_talk, hesitate, temper_broke, emote_sent, mourn, mercy) and unit tests (tests/unit/soldier_moments.gd).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -1,0 +1,30 @@
+{
+  "entry": "changelog/unreleased/modern-coalition-kit.md",
+  "title": "Coalition gunners in modern kit",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "The Coalition's machine gunners, engineers and anti-tank men now wear the same modern kit as their riflemen: a plate carrier over a slate combat uniform, knee pads and a helmet, instead of a padded armour suit with shoulder and shin guards.",
+  "medium": "still",
+  "stage": "python tools/launch.py shot --res 1280x720 (xvfb, Low, Compatibility renderer on llvmpipe) -- --model-sheet=mg_gunner,engineer,at_soldier --sheet-cat=infantry --side=0 [--sheet-yaw=0 for the back view]; before from origin/main, after from this branch.",
+  "rationale": "The change is the shape of the kit on the procedural men, so the Field Manual's turntable shows the same three men, same pose and camera, before and after.",
+  "source_ref": "claude/project-thread-o6k2rn (Godot 4.7.2, Linux cloud, no GPU). Each sheet: x200-600 of the 798x336 turntable crop for each man, three side by side, scaled to 1600x448.",
+  "limitations": [
+    "Rendered at Low graphics in the Compatibility renderer on a software rasterizer.",
+    "The Field Manual builds every man from the same seed, so one of the head variants shows."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/modern-coalition-kit/gunners-before.jpg",
+      "sha256": "8663b06d7db83e7f2c08bb84481658c216b69d574e76cd6372b7ccb6f3fa6b78"
+    },
+    {
+      "file": "changelog/unreleased/modern-coalition-kit/gunners-after.jpg",
+      "sha256": "a11c3ef38dc898596e7773be6d14bae7851be3381d95c6534b92a5d5471bbbe2"
+    },
+    {
+      "file": "changelog/unreleased/modern-coalition-kit/gunners-back.jpg",
+      "sha256": "07966977605a50f10137e616227deeb60e4fa05481a73977575886b6e6f8bcd2"
+    }
+  ],
+  "output": null
+}

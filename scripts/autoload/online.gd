@@ -36,6 +36,16 @@ extends Node
 ## else's account. Running from source, or against a matchmaker the website
 ## doesn't know, the game asks for the email and password itself instead.
 ##
+## The sign-in is kept in user://account.cfg, sealed to this computer (see
+## _save_account), so the game starts signed in until the player signs out.
+## Only the player's own game keeps it. The copies the game starts for itself
+## (the solo battle's simulation and its standby, both --managed-server) and a
+## copy that only hands a link on to the game that's open neither read nor
+## write it: the matchmaker's refresh tokens are single use, and a second copy
+## spending the saved one at start-up left the player's game holding a token
+## that had been used up, which signed the player out an hour later and on
+## every launch after that.
+##
 ## Command line: --matchmaker=URL (or FL_MATCHMAKER), --account=PATH for the
 ## saved sign-in, --no-stun to skip the STUN check (offline tests),
 ## --web-sign-in[=SITE] to sign in through the website (this one, or SITE)
@@ -91,6 +101,9 @@ var _access := ""
 var _access_until := 0.0  # unix seconds
 var _refresh := ""
 var _refreshing := false
+## Whether this copy keeps the saved sign-in (see the top): false for the
+## game's own helper processes.
+var keeps_account := true
 ## Signing in on the website (see the top): an exported build on the live
 ## matchmaker does, unless told otherwise.
 var web_sign_in := false
@@ -145,10 +158,13 @@ func _ready() -> void:
 	if OS.has_environment("FL_MATCHMAKER"):
 		base_url = OS.get_environment("FL_MATCHMAKER")
 	var flags := false
+	keeps_account = not Links.handed_on
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s.begins_with("--"):
 			flags = true
+		if s.begins_with("--managed-server="):
+			keeps_account = false
 		if s.begins_with("--matchmaker="):
 			base_url = s.substr(13)
 		elif s.begins_with("--account="):
@@ -183,10 +199,10 @@ func _ready() -> void:
 		refresh_me.call_deferred()
 	Net.session_closed.connect(_on_session_closed)
 	Net.lobby_updated.connect(_changed)
-	Net.game_start.connect(func(_s): _changed())
-	Net.player_left.connect(func(_i, _t, _n): _changed())
-	Net.player_joined.connect(func(_i, _t, _n): _changed())
-	Net.player_rejoined.connect(func(_i, _o, _t, _n): _changed())
+	Net.game_start.connect(func(_s) -> void: _changed())
+	Net.player_left.connect(func(_i, _t, _n) -> void: _changed())
+	Net.player_joined.connect(func(_i, _t, _n) -> void: _changed())
+	Net.player_rejoined.connect(func(_i, _o, _t, _n) -> void: _changed())
 
 
 ## The battle we host changed: tell the matchmaker and the LAN soon.
@@ -294,6 +310,13 @@ func open_web_sign_in(create := false, suggest := "") -> String:
 	if OS.has_environment("FL_DEBUG_ONLINE") or not open_browser:
 		print("ONLINE sign in at " + url)
 	return url
+
+
+## Whether a sign-in on the website was started in the last few minutes and
+## hasn't come back yet (an update's restart waits for it).
+func web_sign_in_waiting() -> bool:
+	var opened := _web_until - WEB_SIGN_IN_S
+	return _web_state != "" and Time.get_unix_time_from_system() < opened + 600
 
 
 ## A frontline:// link: a sign-in from the website is ours (the menu has the rest).
@@ -442,25 +465,38 @@ func _refresh_session() -> bool:
 			await get_tree().process_frame
 		return _access != ""
 	_refreshing = true
-	var r: Dictionary = await _request(HTTPClient.METHOD_POST, "/auth/refresh", {"refresh_token": _refresh}, PackedStringArray(), 10.0, false)
+	var spent := _refresh
+	var r: Dictionary = await _request(HTTPClient.METHOD_POST, "/auth/refresh", {"refresh_token": spent}, PackedStringArray(), 10.0, false)
 	_refreshing = false
 	if r.ok:
 		_take_session(r.data.get("session", {}))
 		return true
 	if int(r.code) == 401:
+		# Another copy of the game (one still open, or one an update started)
+		# may have spent this token already and saved the one it got back:
+		# carry on with that rather than sign out.
+		var saved := _saved_refresh()
+		if saved != "" and saved != spent:
+			_refresh = saved
+			return await _refresh_session()
 		# the refresh token is spent or revoked: signed out
 		sign_out()
 	return false
 
 
 func _load_account() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(account_path) != OK:
+	var cf := _read_account()
+	if cf == null:
 		return
 	# a sign-in on the website survives the game closing: its link starts it again
 	_web_state = String(cf.get_value("sign_in", "state", ""))
 	_web_until = int(cf.get_value("sign_in", "until", 0))
 	_refresh = String(cf.get_value("account", "refresh_token", ""))
+	# the access token too while it lasts, so a restart (an update's, say)
+	# doesn't spend the refresh token at all
+	if _refresh != "":
+		_access = String(cf.get_value("account", "access_token", ""))
+		_access_until = float(cf.get_value("account", "access_until", 0.0))
 	email = String(cf.get_value("account", "email", ""))
 	callsign = String(cf.get_value("account", "callsign", "")) if _refresh != "" else ""
 	if callsign != "":
@@ -470,16 +506,56 @@ func _load_account() -> void:
 
 
 func _save_account() -> void:
+	if not keeps_account:
+		return
 	var cf := ConfigFile.new()
 	if _refresh != "":
 		cf.set_value("account", "refresh_token", _refresh)
+		if _access != "":
+			cf.set_value("account", "access_token", _access)
+			cf.set_value("account", "access_until", _access_until)
 		cf.set_value("account", "email", email)
 		cf.set_value("account", "callsign", callsign)
 		cf.set_value("account", "rank", {"icon": icon, "xp": xp, "rank": rank, "rank_xp": rank_xp, "next_xp": next_xp if next_xp >= 0 else null, "battles": fought, "wins": wins})
 	if _web_state != "":
 		cf.set_value("sign_in", "state", _web_state)
 		cf.set_value("sign_in", "until", _web_until)
-	cf.save(account_path)
+	# Sealed with a key of this computer's, so the file copied elsewhere signs
+	# nobody in, and written beside the old one and then moved over it, so a
+	# game closed mid-write can't leave half a file (and the player signed out).
+	var fresh := account_path + ".new"
+	if cf.save_encrypted_pass(fresh, _account_key()) != OK:
+		return
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(fresh), ProjectSettings.globalize_path(account_path)) != OK:
+		cf.save_encrypted_pass(account_path, _account_key())
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh))
+
+
+## The saved sign-in: sealed (see _save_account), or as plain text as games
+## before that kept it (it's sealed the next time it's saved). null if there's
+## none, or none this copy may use.
+func _read_account() -> ConfigFile:
+	if not keeps_account:
+		return null
+	var cf := ConfigFile.new()
+	if cf.load_encrypted_pass(account_path, _account_key()) == OK:
+		return cf
+	cf = ConfigFile.new()
+	if FileAccess.file_exists(account_path) and cf.load(account_path) == OK:
+		return cf
+	return null
+
+
+## The refresh token in the saved sign-in ("" if none).
+func _saved_refresh() -> String:
+	var cf := _read_account()
+	return "" if cf == null else String(cf.get_value("account", "refresh_token", ""))
+
+
+## What the saved sign-in is sealed with: this computer's id, so the file is
+## no use on another one.
+static func _account_key() -> String:
+	return "frontline-account:" + OS.get_unique_id()
 
 
 # --- the service record ---------------------------------------------------------------------
@@ -1021,7 +1097,7 @@ func _lan_beacon() -> void:
 	b["host"] = String(Net.players[1].name) if Net.players.has(1) else Net.my_name
 	b["id"] = lobby_id
 	var pkt := (LAN_MAGIC + JSON.stringify(b)).to_utf8_buffer()
-	for to in ["255.255.255.255", "127.0.0.1"]:
+	for to: String in ["255.255.255.255", "127.0.0.1"]:
 		_lan_tx.set_dest_address(to, LAN_PORT)
 		_lan_tx.put_packet(pkt)
 
@@ -1075,7 +1151,7 @@ func _lan_hear(now: float) -> void:
 
 
 func _beacon_differs(a: Dictionary, b: Dictionary) -> bool:
-	for k in ["name", "players", "max_players", "in_game", "drop_in", "mode", "mission", "side", "teams", "locked", "id"]:
+	for k: String in ["name", "players", "max_players", "in_game", "drop_in", "mode", "mission", "side", "teams", "locked", "id"]:
 		if str(a.get(k)) != str(b.get(k)):
 			return true
 	return false

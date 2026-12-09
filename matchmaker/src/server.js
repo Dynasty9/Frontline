@@ -16,10 +16,11 @@ import { HEARTBEAT_S, Lobbies, POLL_S } from './lobbies.js';
 import { callsignParam, MAX_PAGE, PER_PAGE, PERIODS, PlayerError, toBoard, toPlayer } from './players.js';
 import { rankOf } from './ranks.js';
 import { careerOf, cleanRecord, isUuid, MAX_BODY as MAX_RECORD, RecordError } from './records.js';
+import { crashRow, createTelemetry, KINDS as REPORT_KINDS, PERF_BODY, perfRow, TelemetryError } from './telemetry.js';
 
 const MAX_BODY = 8 * 1024;
 // routes that take more than that: a battle's after-action report, a batch of error reports
-const BODY_LIMITS = { 'POST /me/battles': MAX_RECORD, 'POST /errors': MAX_ERRORS, 'POST /replays/:id/chunks': REPLAY_BODY };
+const BODY_LIMITS = { 'POST /me/battles': MAX_RECORD, 'POST /errors': MAX_ERRORS, 'POST /perf': PERF_BODY, 'POST /replays/:id/chunks': REPLAY_BODY };
 
 // What anyone may see (players.js): the website's leaderboards and player
 // pages. The same for everyone who asks, so an answer is kept for half a
@@ -156,11 +157,33 @@ export function createServer({
 	release = loadRelease(),
 	log = console.log,
 	errors = new ErrorLog({ log }),
+	telemetry = createTelemetry(env),
 	replays = createReplays(env, { log }),
 } = {}) {
 	const trustProxy = env.TRUST_PROXY ? env.TRUST_PROXY === '1' : !!(env.RAILWAY_ENVIRONMENT_NAME || env.RAILWAY_ENVIRONMENT);
 	const limits = new RateLimit();
 	const memo = new Memo();
+
+	// The error tally and the reports are for the developers: whoever holds
+	// ERRORS_TOKEN, or a signed-in account in the database's admins table.
+	const developer = async (req) => {
+		const token = bearer(req);
+		if (env.ERRORS_TOKEN && sameSecret(token, env.ERRORS_TOKEN)) return;
+		if (!env.ERRORS_TOKEN && !auth) throw new HttpError(404, 'Not found.');
+		const user = token && auth ? await auth.user(token).catch(() => null) : null;
+		if (!user) throw new HttpError(401, 'Sign in with a developer account, or give the reports token.');
+		if (!(await auth.isAdmin(user))) throw new HttpError(403, 'That account is not a developer.');
+	};
+	// A report kept: a store that's down loses it (and says so in the log) rather
+	// than failing the game's request, which would only send it again.
+	const keep = async (row) => {
+		try {
+			return await telemetry.add(row);
+		} catch (e) {
+			log(`report not kept (${row.kind}, ${row.version || 'no version'}): ${e.message}`);
+			return null;
+		}
+	};
 
 	const needAuth = () => {
 		if (!auth) throw new HttpError(503, 'Accounts are not enabled on this server.');
@@ -440,13 +463,41 @@ export function createServer({
 		// only whoever holds ERRORS_TOKEN can read the tally back
 		'POST /errors': async ({ ip, body }) => {
 			limits.hit('errors', ip, 12);
-			return errors.add(body);
+			const r = errors.add(body);
+			// each crash kept whole too, with the frame times before it (telemetry.js)
+			for (const rep of body.reports) if (rep && typeof rep === 'object' && rep.kind === 'crash') await keep(crashRow(body, rep));
+			return r;
 		},
 
 		'GET /errors': async ({ req }) => {
-			if (!env.ERRORS_TOKEN) throw new HttpError(404, 'Not found.');
-			if (!sameSecret(bearer(req), env.ERRORS_TOKEN)) throw new HttpError(401, 'That token is not the one.');
+			await developer(req);
 			return errors.summary();
+		},
+
+		// a battle's performance: its frame times, stutters and settings (telemetry.js)
+		'POST /perf': async ({ ip, body }) => {
+			limits.hit('perf', ip, 6);
+			const r = await keep(perfRow(body));
+			return { ok: true, id: r?.id ?? null };
+		},
+
+		// the reports, newest first, for the website's /reports page: ?kind=crash|perf&before=<received_at>
+		'GET /reports': async ({ req, url }) => {
+			await developer(req);
+			const kind = url.searchParams.get('kind') || '';
+			if (kind && !REPORT_KINDS.includes(kind)) throw new HttpError(400, 'No such kind of report.');
+			const before = url.searchParams.get('before') || '';
+			if (before && Number.isNaN(Date.parse(before))) throw new HttpError(400, 'That is not a time.');
+			const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+			return { store: telemetry.name, reports: await telemetry.list({ kind, before, limit }) };
+		},
+
+		'GET /reports/:id': async ({ req, params }) => {
+			await developer(req);
+			if (!isUuid(params.id)) throw new HttpError(404, 'No such report.');
+			const r = await telemetry.get(params.id);
+			if (!r) throw new HttpError(404, 'No such report.');
+			return { report: r };
 		},
 
 		// the totals of every battle on the record
@@ -519,6 +570,7 @@ export function createServer({
 				e instanceof AuthError ||
 				e instanceof RecordError ||
 				e instanceof ReportError ||
+				e instanceof TelemetryError ||
 				e instanceof PlayerError
 			)
 				return send(res, e.status, { error: e.message });

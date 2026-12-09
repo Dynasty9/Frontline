@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, screen, userEvent, waitFor, within } from "storybook/test"
+import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test"
 import { KindBadge, ReleaseCard, WhatsNew } from "@/components/changelog"
 import { releases } from "@/lib/changelog"
 import { release } from "@/test/fixtures"
@@ -10,6 +10,9 @@ const meta = {
   title: "Site/Changelog",
   component: ReleaseCard,
   args: { release, latest: true },
+  // browsing writes the picture being looked at into the address: each story starts without the last one's
+  beforeEach: () =>
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search),
 } satisfies Meta<typeof ReleaseCard>
 
 export default meta
@@ -35,6 +38,8 @@ export const Release: Story = {
 export const OlderRelease: Story = {
   args: { latest: false },
 }
+
+const painted = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
 export const WithVideo: Story = {
   args: {
@@ -68,7 +73,23 @@ export const WithVideo: Story = {
     video.scrollIntoView()
     await waitFor(() => expect(video.paused).toBe(false))
     video.pause()
+    await waitFor(() => expect(video.paused).toBe(true))
+    // Let native media and intersection events settle, without mocking either.
+    await painted()
+    video.style.transform = "translateY(200vh)"
+    await painted()
+    video.style.transform = ""
+    video.scrollIntoView()
+    await painted()
     await expect(video.paused).toBe(true)
+    // oxlint-disable-next-line storybook/context-in-play-function -- Native HTML video playback, not another story.
+    await video.play()
+    await waitFor(() => expect(video.paused).toBe(false))
+    video.style.transform = "translateY(200vh)"
+    await waitFor(() => expect(video.paused).toBe(true))
+    video.style.transform = ""
+    video.scrollIntoView()
+    await waitFor(() => expect(video.paused).toBe(false))
   },
 }
 
@@ -111,6 +132,223 @@ export const WithGif: Story = {
     img.closest("figure")!.style.transform = "translateY(200vh)"
     await waitFor(() => expect(img).toHaveAttribute("src", "/media/fires.jpg"))
     img.closest("figure")!.style.transform = ""
+  },
+}
+
+/** Browsing: the arrows beside the picture, the arrow keys or a swipe step through a change's footage, then on into the next change that has any. */
+export const Browsing: Story = {
+  args: {
+    release: {
+      ...release,
+      entries: [
+        {
+          ...release.entries[0],
+          videos: [{ url: webm, poster: "/media/fires.jpg", caption: "Fire spreads across the grass." }],
+        },
+        release.entries[1],
+        {
+          ...release.entries[2],
+          screenshots: [{ url: "/shots/battle.jpg", caption: "The ford, found" }],
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const [first, second] = release.entries[0].screenshots
+    await userEvent.click(canvasElement.querySelector("summary")!)
+    await expect(canvas.getByLabelText("Fire spreads across the grass.")).toBeVisible()
+    // nothing before the first change's first clip
+    await expect(canvas.getByRole("button", { name: "Browse back to the previous change" })).toBeDisabled()
+    await userEvent.click(canvas.getByRole("button", { name: "Next image or video" }))
+    await expect(canvas.getByRole("img", { name: first.caption })).toBeVisible()
+    await expect(canvas.getByText("2 / 3 · Image")).toBeVisible()
+    await userEvent.keyboard("{ArrowRight}")
+    await expect(canvas.getByRole("img", { name: second.caption })).toBeVisible()
+    await userEvent.keyboard("{ArrowLeft}")
+    await expect(canvas.getByRole("img", { name: first.caption })).toBeVisible()
+    // a swipe to the left is the same as Next
+    const stage = canvas.getByRole("img", { name: first.caption })
+    const swipe = (type: string, clientX: number) => {
+      const touch = new Touch({ identifier: 1, target: stage, clientX, clientY: 100 })
+      const touches = type === "touchend" ? [] : [touch]
+      stage.dispatchEvent(new TouchEvent(type, { bubbles: true, touches, changedTouches: [touch] }))
+    }
+    swipe("touchstart", 300)
+    swipe("touchend", 180)
+    await waitFor(() => expect(canvas.getByRole("img", { name: second.caption })).toBeVisible())
+    // past the last picture: over the change with nothing to show, into the next one that has
+    await userEvent.keyboard("{ArrowRight}")
+    await waitFor(() => expect(canvas.getByRole("img", { name: "The ford, found" })).toBeVisible())
+    await expect(canvasElement.querySelector("details[open] h3")).toHaveTextContent(release.entries[2].title)
+    await expect(window.location.hash).toBe(`#${release.tag}-${release.entries[2].slug}`)
+    // and back the way it came: to the last picture of the change before
+    await userEvent.click(canvas.getByRole("button", { name: "Browse back to the previous change" }))
+    await waitFor(() => expect(canvas.getByRole("img", { name: second.caption })).toBeVisible())
+    await expect(window.location.hash).toBe(`#${release.tag}-${release.entries[0].slug}/3`)
+  },
+}
+
+/** Enlarge a picture and the whole release is there to browse on the full screen; closing it leaves the page where you stopped. */
+export const FullScreen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const [first, second] = release.entries[0].screenshots
+    await userEvent.click(canvasElement.querySelector("summary")!)
+    await userEvent.click(canvas.getByRole("button", { name: "Open on the full screen" }))
+    const dialog = within(await waitFor(() => screen.getByRole("dialog")))
+    await waitFor(() => expect(dialog.getByRole("img", { name: first.caption })).toBeVisible())
+    await expect(dialog.getByRole("heading", { name: release.entries[0].title })).toBeVisible()
+    await expect(dialog.getByText("1 / 2")).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Previous image or video" })).toBeDisabled()
+    await userEvent.keyboard("{ArrowRight}")
+    await waitFor(() => expect(dialog.getByRole("img", { name: second.caption })).toBeVisible())
+    // the page behind hasn't moved yet: only the full screen answers the keys while it's open
+    await expect(canvas.getByText("1 / 2 · Image")).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(canvas.getByText("2 / 2 · Image")).toBeVisible())
+    await expect(window.location.hash).toBe(`#${release.tag}-${release.entries[0].slug}/2`)
+  },
+}
+
+const filmed = {
+  ...release,
+  entries: [
+    { ...release.entries[0], videos: [{ url: webm, poster: "/media/fires.jpg", caption: "The bridge goes out." }] },
+    release.entries[1],
+    {
+      ...release.entries[2],
+      videos: [{ url: `${webm}#ford`, poster: "/media/fires.jpg", caption: "The squad finds the ford." }],
+    },
+  ],
+}
+
+/** The reel: a release's clips back to back on the full screen, each named for its change, stopping on the last. */
+export const Reel: Story = {
+  args: { release: filmed },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: /Watch the reel/ }))
+    const dialog = within(await waitFor(() => screen.getByRole("dialog")))
+    await waitFor(() => expect(dialog.getByLabelText("The bridge goes out.")).toBeVisible())
+    await expect(dialog.getByRole("heading", { name: filmed.entries[0].title })).toBeVisible()
+    await expect((dialog.getByLabelText("The bridge goes out.") as HTMLVideoElement).loop).toBe(false)
+    // it turns to the next clip by itself, and stops at the end
+    await waitFor(() => expect(dialog.getByLabelText("The squad finds the ford.")).toBeVisible(), { timeout: 10000 })
+    await expect(dialog.getByRole("heading", { name: filmed.entries[2].title })).toBeVisible()
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Play again" })).toBeVisible(), { timeout: 10000 })
+    await userEvent.click(dialog.getByRole("button", { name: "Play again" }))
+    await waitFor(() => expect(dialog.getByLabelText("The bridge goes out.")).toBeVisible())
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  },
+}
+
+/** The top of a release: a clip or picture from each change, cut together and named, one tap from its details. */
+export const ReleasePreview: Story = {
+  args: { release: filmed },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const preview = within(canvas.getByRole("region", { name: "Preview of this release" }))
+    const rows = canvasElement.querySelectorAll<HTMLDetailsElement>("details[name]")
+    // held still so the story decides when it turns
+    await userEvent.click(preview.getByRole("button", { name: "Pause preview" }))
+    await expect(preview.getByRole("button", { name: "Play preview" })).toBeVisible()
+    await userEvent.click(preview.getByRole("button", { name: "Preview the next change" }))
+    await expect(preview.getByText(filmed.entries[2].title)).toBeVisible()
+    await expect(preview.getByText(filmed.entries[2].summary)).toBeVisible()
+    await expect(preview.getByText("2 / 2")).toBeVisible()
+    // the change on screen is one tap from its details
+    await userEvent.click(preview.getByRole("button", { name: /View this change/ }))
+    await waitFor(() => expect(rows[2]).toHaveAttribute("open"))
+    await expect(within(rows[2]).getByLabelText("The squad finds the ford.")).toBeVisible()
+    // a change with nothing to show has no gallery, and doesn't borrow the next change's clip
+    await userEvent.click(rows[1].querySelector("summary")!)
+    await waitFor(() => expect(rows[1]).toHaveAttribute("open"))
+    await expect(within(rows[1]).getByText("Change 2 of 3")).toBeVisible()
+    await expect(rows[1].querySelector("video, [data-frame]")).toBeNull()
+  },
+}
+
+/** Left alone, the preview turns to the next change by itself and comes round again. */
+export const ReleasePreviewPlays: Story = {
+  args: { release: filmed },
+  play: async ({ canvasElement }) => {
+    const preview = within(within(canvasElement).getByRole("region", { name: "Preview of this release" }))
+    await expect(preview.getByText(filmed.entries[0].title)).toBeVisible()
+    await waitFor(() => expect(preview.getByText(filmed.entries[2].title)).toBeVisible(), { timeout: 10000 })
+    await waitFor(() => expect(preview.getByText(filmed.entries[0].title)).toBeVisible(), { timeout: 10000 })
+  },
+}
+
+/** "With footage" leaves only the changes that have a clip to watch. */
+export const WithFootage: Story = {
+  args: { release: filmed },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvasElement.querySelectorAll("details[name]")).toHaveLength(3)
+    const toggle = canvas.getByRole("button", { name: /With footage/ })
+    await userEvent.click(toggle)
+    await expect(toggle).toHaveAttribute("aria-pressed", "true")
+    await expect(canvasElement.querySelectorAll("details[name]")).toHaveLength(2)
+    await expect(canvas.queryByText(filmed.entries[1].title)).toBeNull()
+    await userEvent.click(canvas.getByRole("button", { name: "Browse changes" }))
+    await expect(canvas.getByText("Change 1 of 2")).toBeVisible()
+    await userEvent.click(toggle)
+    await expect(canvasElement.querySelectorAll("details[name]")).toHaveLength(3)
+  },
+}
+
+/** A before and after pair: one view, a divider to drag (or move with the arrow keys) between the two. */
+export const BeforeAndAfter: Story = {
+  args: {
+    release: {
+      ...release,
+      entries: [
+        {
+          ...release.entries[0],
+          comparisons: [
+            { before: "/shots/battle.jpg", after: "/shots/river_bridge.jpg", caption: "The far bank, bridged." },
+          ],
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvasElement.querySelector("summary")!)
+    await expect(canvas.getByRole("img", { name: "Before: The far bank, bridged." })).toBeVisible()
+    await expect(canvas.getByRole("img", { name: "After: The far bank, bridged." })).toBeVisible()
+    await expect(canvas.getByText("1 / 3 · Before and after")).toBeVisible()
+    const slider = canvas.getByRole("slider", { name: "Before and after: The far bank, bridged." })
+    await expect(slider).toHaveValue("50")
+    // moving the divider uncovers more of "before", and leaves the gallery where it is
+    fireEvent.change(slider, { target: { value: "70" } })
+    await expect(canvas.getByRole("img", { name: "Before: The far bank, bridged." })).toHaveStyle({
+      clipPath: "inset(0px 30% 0px 0px)",
+    })
+    // on the divider the arrow keys are its own: the gallery doesn't turn the page
+    slider.focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await expect(canvas.getByText("1 / 3 · Before and after")).toBeVisible()
+  },
+}
+
+/** A link can name one of a change's pictures: opening the change shows that one. */
+export const LinkToAPicture: Story = {
+  beforeEach: () => {
+    window.history.replaceState(window.history.state, "", `#${release.tag}-${release.entries[0].slug}/2`)
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvasElement.querySelector("summary")!)
+    await expect(canvas.getByRole("img", { name: release.entries[0].screenshots[1].caption })).toBeVisible()
+    await expect(canvas.getByText("2 / 2 · Image")).toBeVisible()
+    await expect(canvas.getByRole("link", { name: /Link to this picture/ })).toHaveAttribute(
+      "href",
+      `#${release.tag}-${release.entries[0].slug}/2`
+    )
   },
 }
 

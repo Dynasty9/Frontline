@@ -78,7 +78,7 @@ func _ready() -> void:
 		top.add_child(_hint)
 		_close = UiKit.button("Close   Esc", "secondary", 120, 32)
 		_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_close.pressed.connect(func(): Sfx.ui("click"); closed.emit())
+		_close.pressed.connect(func() -> void: Sfx.ui("click"); closed.emit())
 		top.add_child(_close)
 	_bar = _TabBar.new()
 	_bar.p = self
@@ -306,7 +306,7 @@ func players_of(t: int) -> Array:
 	for c in report.get("players", []):
 		if int(c.team) == t:
 			out.append(c)
-	out.sort_custom(func(a, b): return BattleStats.score(a) > BattleStats.score(b))
+	out.sort_custom(func(a, b) -> bool: return BattleStats.score(a) > BattleStats.score(b))
 	return out
 
 
@@ -386,7 +386,7 @@ class _TabBar extends Control:
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		mouse_exited.connect(func(): _hover = -1; queue_redraw())
+		mouse_exited.connect(func() -> void: _hover = -1; queue_redraw())
 
 	func _draw() -> void:
 		_rects.clear()
@@ -442,12 +442,15 @@ class _Page extends Control:
 
 	func _ready() -> void:
 		resized.connect(queue_redraw)
-		mouse_exited.connect(func(): mouse = Vector2(-1, -1); queue_redraw())
+		mouse_exited.connect(func() -> void: mouse = Vector2(-1, -1); queue_redraw())
 
 	## The start of every draw: false when there's nothing to show yet.
 	func begin() -> bool:
 		tips.clear()
 		p.moving = false
+		# The container assigns its page width after the first draw.
+		if size.x < 32.0:
+			return false
 		settle()
 		return not waiting()
 
@@ -774,7 +777,7 @@ class _Summary extends _Page:
 		if not hs.is_empty():
 			y += 96.0 + ceilf((hs.size() - 1) / 2.0) * 72.0 + 6.0
 		var he: Array = (p.report.get("heroes", []) as Array).duplicate()
-		he.sort_custom(func(a, b): return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
+		he.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
 		y = head(x0, y, "Distinguished soldiers", w, 0.3, ("%d" % mini(he.size(), 8)) if not he.is_empty() else "")
 		if he.is_empty():
 			ink = p.appear(0.35)
@@ -1162,7 +1165,7 @@ class _Units extends _Page:
 			var seq := {}
 			var vno := {}
 			var by_t := us.duplicate()
-			by_t.sort_custom(func(a, b): return float(a.t0) < float(b.t0))
+			by_t.sort_custom(func(a, b) -> bool: return float(a.t0) < float(b.t0))
 			for u in by_t:
 				if String(u.kind) == "vehicle":
 					seq[String(u.name)] = int(seq.get(String(u.name), 0)) + 1
@@ -1297,7 +1300,7 @@ class _Timeline extends _Page:
 		var t_cut := lerpf(t0, t1, drawn)
 		# each side's line, thin, in its colour (your own side drawn last, on top)
 		var order := p.sides_in_order()
-		for kk in [1, 0]:
+		for kk: int in [1, 0]:
 			var t: int = order[kk]
 			var col := int(spec[1 + t])
 			var pts := PackedVector2Array()
@@ -1377,7 +1380,7 @@ class _Timeline extends _Page:
 		if v <= 1.0:
 			return 1.0
 		var e := pow(10.0, floorf(log(v) / log(10.0)))
-		for m in [1.0, 2.0, 5.0, 10.0]:
+		for m: float in [1.0, 2.0, 5.0, 10.0]:
 			if m * e >= v - 0.0001:
 				return m * e
 		return 10.0 * e

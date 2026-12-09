@@ -1,0 +1,127 @@
+{
+  "entry": "changelog/unreleased/ground-clutter.md",
+  "summary": "Rubble and grit round buildings and walls, clods on bare soil, tractor tracks round the fields and muddy hollows that hold puddles in rain.",
+  "medium": "still",
+  "stage": "python tools/launch.py look -- --aivai --seed=3 (and --scenario=attack --seed=3) --nohud --perf=0 --shot-at=8",
+  "rationale": "A layout and surface change seen from the RTS camera: matched before/after stills of the same frames in day, golden and rain moods show what was added and that nothing else moved.",
+  "source_ref": "dines/ground-clutter working tree",
+  "before_ref": "a9a7e3ff",
+  "sources": [
+    {
+      "file": "changelog/unreleased/ground-clutter/farm.jpg",
+      "sha256": "bbfdb75757af6a1122e8fe3f789df1e5671e6c6dab2282c2b9e8ac09fabac1c7",
+      "caption": "The same meadow by day and in rain, before (left) and after (right)."
+    },
+    {
+      "file": "changelog/unreleased/ground-clutter/hamlet.jpg",
+      "sha256": "1ebc1f530e4fdca384f9fd0582e9569104a8cd7d6f6046569e0275b55799df71",
+      "caption": "A ruined house at golden hour and by day, before and after."
+    },
+    {
+      "file": "changelog/unreleased/ground-clutter/attack.jpg",
+      "sha256": "87edcd9101848601fae7aea4771145a34ffcecf674f1508719314e3f14798de0",
+      "caption": "Open ground from the commander camera at golden hour, and bare earth close in by day."
+    },
+    {
+      "file": "changelog/unreleased/ground-clutter/tracks.jpg",
+      "sha256": "7418d5601015a2c28f041ff8bbcd8a261a108ec02d9ee85b0bfc5e76b9789fbf",
+      "caption": "A field track by day and in rain, before and after."
+    },
+    {
+      "file": "changelog/unreleased/ground-clutter/tiling.jpg",
+      "sha256": "0093401729dbf6110371a66504fc8dd8a89b0ec9ea7a8498350aa6d71dd2a9a9",
+      "caption": "Meadow close in by day, and a town block, before and after."
+    }
+  ],
+  "output": null,
+  "capture": {
+    "command": "python tools/launch.py look -- --aivai --seed=3 --mood=MOOD --nohud --perf=0 --focus=X,Z --zoom=Z --pitch=P --screenshot=OUT --shot-at=8 --quit-after=9",
+    "views": [
+      {
+        "name": "farm",
+        "focus": "-40,-140",
+        "zoom": 30,
+        "pitch": -45,
+        "moods": [
+          "day",
+          "rain"
+        ]
+      },
+      {
+        "name": "hamlet",
+        "focus": "-140,178",
+        "zoom": 18,
+        "pitch": -50,
+        "cam_yaw": 3.14,
+        "moods": [
+          "golden",
+          "day"
+        ]
+      },
+      {
+        "name": "attack",
+        "scenario": "attack",
+        "focus": "0,0",
+        "zoom": 30,
+        "pitch": -40,
+        "moods": [
+          "golden"
+        ]
+      },
+      {
+        "name": "attack-close",
+        "scenario": "attack",
+        "focus": "-6,2",
+        "zoom": 5,
+        "pitch": -50,
+        "moods": [
+          "day"
+        ]
+      },
+      {
+        "name": "tracks",
+        "focus": "14,-283",
+        "zoom": 22,
+        "pitch": -55,
+        "moods": [
+          "day",
+          "rain"
+        ]
+      },
+      {
+        "name": "meadow",
+        "focus": "-30,-150",
+        "zoom": 8,
+        "pitch": -55,
+        "moods": [
+          "day"
+        ]
+      },
+      {
+        "name": "house",
+        "focus_struct": "floor,4",
+        "zoom": 16,
+        "pitch": -55,
+        "moods": [
+          "day"
+        ]
+      }
+    ],
+    "moods": [
+      "day",
+      "golden",
+      "rain"
+    ],
+    "renderer": "forward_plus",
+    "resolution": "1600x900",
+    "preset": "high"
+  },
+  "validation": [
+    "Forward+ before/after renders reviewed for day, golden and rain at all three views.",
+    "Compatibility renderer (--rendering-method gl_compatibility) checked on the hamlet view: clutter draws; the field tracks and debris aprons are left out there, which keeps the ground shader within 16 texture units.",
+    "Web profile (per-vertex lighting) shows the same pre-existing texture-unit failures (6) as main; the new shaders add none.",
+    "Town yards and pavements draw the debris skirt from the same wear map (Forward+ only); checked with --rendering-method gl_compatibility on the house view: no shader errors.",
+    "Field-track and pebble rework re-checked against origin/main renders (day, rain) and with --rendering-method gl_compatibility: no shader errors.",
+    "All five stills re-rendered before (a9a7e3ff, the merge base with main) and after on 2026-12-06, after the meadow-ring, frayed-edge, track and pebble passes."
+  ]
+}

@@ -22,10 +22,17 @@ const LIST := [
 	["net", "", "The connection: round trip, packet loss, data in and out."],
 	["errors", "", "Engine errors and warnings logged since the game started, by kind (a flood of them slows the game)."],
 	["pause", "", "Pauses or resumes the battle (on your own): if the frame rate jumps, the game logic was the cost."],
+	["win", "", "Wins the battle (or accomplishes the mission) there and then."],
+	["lose", "", "Loses the battle (or fails the mission) there and then."],
+	["supply", "[AMOUNT] [coalition | rebels]", "Delivers supply to your FOBs (or a side's), 1000 unless told."],
+	["research", "STEP | all [coalition | rebels]", "Finishes research at once for your side (or a side): one step and what it needs, or all of it."],
+	["weather", "[NAME]", "The battle's time of day and weather, for everyone in it: day, dawn, dusk, night, rain, snow... (Tab lists them). Alone, says what it is."],
+	["vet", "RANK | mixed [coalition | rebels]", "Sets the veterancy of every squad of your side (or a side): 0 green, 1 blooded, 2 veteran, 3 elite, or mixed."],
+	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
 	["set", "SETTING VALUE", "Changes a setting now, as Settings would (set shadows off, set grass 0, set scale 0.77)."],
 	["settings", "[filter]", "The settings and their values."],
-	["preset", "low | medium | high | ultra", "Applies a graphics preset."],
+	["preset", "low | medium | high | ultra | cinematic", "Applies a graphics preset."],
 	["report", "", "Writes all of the above to a file and copies it to the clipboard, to share."],
 	["save", "", "Saves the console scrollback as a plain-text file."],
 	["clear", "", "Clears the console."],
@@ -39,12 +46,23 @@ const BENCH := [
 	["shadows", 0, "Shadows off"],
 	["ssao", false, "Ambient occlusion off"],
 	["ssil", false, "Indirect light (SSIL) off"],
+	["ssgi", 0, "Bounce light off"],
 	["gi", false, "Global illumination off"],
 	["vol_fog", false, "Volumetric fog off"],
 	["ssr", false, "Reflections off"],
 	["glow", false, "Glow off"],
 	["aa", 0, "Anti-aliasing off"],
 	["dof", false, "Depth of field off"],
+	["light_shadows", 0, "Shadows from fire and flares off"],
+	["phys_sky", false, "Physical sky off"],
+	["vol_clouds", false, "Volumetric clouds off"],
+	["lens", false, "Lens flare and glare off"],
+	["shafts", false, "Sun shafts off"],
+	["local_exp", false, "Local exposure off"],
+	["eye_adapt", false, "Eye adaptation off"],
+	["film", false, "Film look off"],
+	["heat_haze", false, "Heat haze off"],
+	["motion_blur", 0, "Motion blur off"],
 	["post", false, "Post-processing off"],
 	["grass", 0, "Grass off"],
 	["water", 0, "Water on Low"],
@@ -111,12 +129,26 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["0", "1", "2", "3"]
 		"bench":
 			return ["quick", "stop"]
+		"god":
+			return ["on", "off"]
+		"weather":
+			return SettingsPanel.weathers() if args.is_empty() else []
+		"supply":
+			return ["500", "1000", "5000"] if args.is_empty() else ["coalition", "rebels"]
+		"vet":
+			return ["0", "1", "2", "3", "mixed"] if args.is_empty() else ["coalition", "rebels"]
+		"research":
+			if args.is_empty():
+				var keys: Array = ["all"]
+				keys.append_array(Defs.UPGRADES.keys())
+				return keys
+			return ["coalition", "rebels"]
 		"hitches":
 			return ["clear", "auto"]
 		"draw":
 			return DRAWS.keys()
 		"preset":
-			return ["low", "medium", "high", "ultra"]
+			return Settings.PRESET_KEYS.duplicate()
 		"set", "settings":
 			if args.is_empty():
 				var keys := Settings.v.keys()
@@ -214,7 +246,7 @@ func c_why(_a: PackedStringArray) -> void:
 			con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
 		else:
 			var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
-			parts.sort_custom(func(x, y): return float(x[1]) > float(y[1]))
+			parts.sort_custom(func(x, y) -> bool: return float(x[1]) > float(y[1]))
 			var top: String = parts[0][0]
 			con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
 			match top:
@@ -228,9 +260,9 @@ func c_why(_a: PackedStringArray) -> void:
 					con.out("  Time outside the game's own measures: the engine's physics and animation, the driver, or waiting for the GPU. bench shows whether the graphics settings move it.")
 	# the battle's simulation, which has to keep up with the clock
 	if w and w.srv:
-		var share: float = w.tick_ms * Engine.physics_ticks_per_second / 1000.0
+		var share: float = w.tick_ms * w.sim_hz() / 1000.0
 		if share > 0.9:
-			con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, Engine.physics_ticks_per_second, share * 100.0])
+			con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, roundi(w.sim_hz()), share * 100.0])
 		elif share > 0.4:
 			con.warn("- The battle's simulation takes %.0f%% of real time (%.1f ms a tick): %s." % [share * 100.0, w.tick_ms, _top_text(_no_total(w.prof), 3)])
 		if float(r.ticks) > 1.5:
@@ -249,7 +281,7 @@ func c_why(_a: PackedStringArray) -> void:
 			var k := _hitch_kind(h)
 			kinds[k] = int(kinds.get(k, 0)) + 1
 		var ks := kinds.keys()
-		ks.sort_custom(func(x, y): return int(kinds[x]) > int(kinds[y]))
+		ks.sort_custom(func(x, y) -> bool: return int(kinds[x]) > int(kinds[y]))
 		var txt := []
 		for k in ks:
 			txt.append("%d %s" % [kinds[k], k])
@@ -271,7 +303,7 @@ func _sim_line(w: Node3D, r: Dictionary) -> String:
 		return "No battle running."
 	if not w.srv:
 		return "(The host runs the battle; this is your copy following it.)"
-	return "%.1f ms a tick at %d ticks a second, %.1f ticks a frame. Most of it: %s. %s" % [w.tick_ms, Engine.physics_ticks_per_second, r.ticks, _top_text(_no_total(w.prof), 4), _units(w)]
+	return "%.1f ms a tick at %d ticks a second, %.1f ticks a frame. Most of it: %s. %s" % [w.tick_ms, roundi(w.sim_hz()), r.ticks, _top_text(_no_total(w.prof), 4), _units(w)]
 
 
 func _units(w: Node3D) -> String:
@@ -291,7 +323,7 @@ static func _no_total(d: Dictionary) -> Dictionary:
 ## "fx 3.1 ms, soldiers 2.0 ms" from {name: ms}, the biggest first.
 static func _top_text(d: Dictionary, n: int) -> String:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y): return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
 	var out := []
 	for k in ks.slice(0, n):
 		out.append("%s %.1f ms" % [k, d[k]])
@@ -320,7 +352,7 @@ func c_top(_a: PackedStringArray) -> void:
 	var w := p.world()
 	var worst := (" and the worst in the last %.0f s" % PerfProbe.PEAK_S) if not p.view_peaks.is_empty() else ""
 	if w and w.srv:
-		con.head("Game logic, ms per tick, on average%s (%d ticks a second: %.1f ms would be all of it)" % [worst, Engine.physics_ticks_per_second, 1000.0 / Engine.physics_ticks_per_second])
+		con.head("Game logic, ms per tick, on average%s (%d ticks a second: %.1f ms would be all of it)" % [worst, roundi(w.sim_hz()), 1000.0 / w.sim_hz()])
 		_table(_no_total(w.prof), p.sim_peaks, 1.0)
 		con.out("  %s %6.2f" % ["all of it".rpad(24), w.tick_ms])
 	elif w:
@@ -338,7 +370,7 @@ func c_top(_a: PackedStringArray) -> void:
 
 func _table(d: Dictionary, peaks: Dictionary, scale: float) -> void:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y): return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
 	for k in ks:
 		var v: float = float(d[k]) * scale
 		var bar := "#".repeat(clampi(roundi(v * 4.0), 0, 30))
@@ -434,7 +466,7 @@ func c_errors(_a: PackedStringArray) -> void:
 	if kinds.is_empty():
 		con.good("No engine errors or warnings logged since the game started.")
 		return
-	kinds.sort_custom(func(x, y): return int(x.count) > int(y.count))
+	kinds.sort_custom(func(x, y) -> bool: return int(x.count) > int(y.count))
 	con.head("Logged since the game started: %d errors, %d warnings (%.1f a second lately). The most frequent:" % [e.errors, e.warnings, con.probe.err_rate])
 	for k in kinds.slice(0, 12):
 		var line := "  %6dx  %s%s  (%s)" % [k.count, "warning: " if k.warning else "", String(k.text).left(110), k.where]
@@ -468,7 +500,7 @@ func c_sys(_a: PackedStringArray) -> void:
 			Settings.LABELS.window[clampi(int(Settings.get_v("window")), 0, 2)].to_lower()])
 	con.out("  Frame rate    vsync %s, limit %s, render scale %d%% (%s)" % ["on" if Settings.get_v("vsync") else "off",
 		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.LABELS.upscaler[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
-	con.out("  Simulation    %d ticks a second, up to %d a frame, battle speed %.2fx" % [Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
+	con.out("  Simulation    %d battle ticks a second (physics %d steps a second, up to %d a frame), battle speed %.2fx" % [roundi(Engine.time_scale * 30.0), Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
 	con.out("  Graphics      preset %s; shadows %s, grass %s, effects %s, water %s, anti-aliasing %s" % [Settings.preset, _lab("shadows"), _lab("grass"), _lab("effects"), _lab("water"), _lab("aa")])
 
 
@@ -519,6 +551,13 @@ func _net_line() -> String:
 	var loss := pp.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) * 100.0 / ENetPacketPeer.PACKET_LOSS_SCALE
 	if rtt < 150 and loss < 2.0:
 		return ""
+	if LocalServer.connected:
+		# A solo battle's host is a second copy of the game on this computer,
+		# and its packets never leave it. But the window only reads them (and
+		# answers) between frames, so its round trip is counted in frames: at
+		# 30 frames a second a reply waits up to 33 ms, and one waiting through
+		# a stutter is given up on, resent and counted lost.
+		return "The host is this computer (a solo battle runs in a second process): the %d ms round trip and %.1f%% loss are this window's frames, which it answers between, not the network. A higher frame rate brings them down." % [rtt, loss]
 	return "The connection to the host is slow: a %d ms round trip, %.1f%% of packets lost. Orders take that long to arrive, and units jump when updates go missing." % [rtt, loss]
 
 
@@ -534,6 +573,161 @@ func c_pause(_a: PackedStringArray) -> void:
 		return
 	w.director.toggle_pause()
 	con.out("Battle %s." % ("paused: the frame rate now is the cost of drawing it alone" if w.director.speed_i == 0 else "resumed"))
+
+
+## The battle, if the console's cheats may touch it: any but a replay (the host
+## checks again: GodMode.allowed). Says why not, and null, if not.
+func _solo_battle() -> Node3D:
+	var w := con.probe.world()
+	if w == null or w.get("god_peers") == null:
+		con.bad("No battle running.")
+		return null
+	if w.settings.get("replay", false):
+		con.bad("A replay can't be changed.")
+		return null
+	return w
+
+
+func c_win(_a: PackedStringArray) -> void:
+	_end(true)
+
+
+func c_lose(_a: PackedStringArray) -> void:
+	_end(false)
+
+
+func _end(win: bool) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if int(w.winner) >= 0:
+		con.bad("The battle is already over.")
+		return
+	if int(w.local_team) < 0 and w.get("mission") == null:
+		con.bad("You're watching: there's no side of yours to %s." % ("win" if win else "lose"))
+		return
+	w.send_cmd({"t": "god_end", "win": win})
+	con.out("Battle %s." % ("won" if win else "lost"))
+
+
+## A side named among the arguments (coalition / rebels, or their first
+## letters), taken out of them: -1 if none, -2 if one is named wrongly.
+func _side_arg(a: Array) -> int:
+	for i in a.size():
+		var w := String(a[i]).to_lower()
+		for t in 2:
+			var nm := String(Defs.TEAM_NAMES[t]).to_lower()
+			if w == nm or (w.length() >= 1 and nm.begins_with(w) and not w.is_valid_int()):
+				a.remove_at(i)
+				return t
+	return -1
+
+
+func c_supply(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	var amount := 1000
+	if not a.is_empty():
+		if not String(a[0]).is_valid_int() or String(a[0]).to_int() <= 0:
+			con.bad("supply takes a whole number above 0, for example supply 500 (or supply 500 rebels).")
+			return
+		amount = mini(String(a[0]).to_int(), 100000)
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example supply 500 rebels.")
+		return
+	w.send_cmd({"t": "god_supply", "amount": amount, "side": side})
+	con.out("Sent %d supply to %s FOBs." % [amount, "your" if side < 0 else Defs.TEAM_NAMES[side] + "'"])
+
+
+func c_vet(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	var names := ["green", "blooded", "veteran", "elite"]
+	var rank := -2
+	if not a.is_empty():
+		var t := String(a[0]).to_lower()
+		if t == "mixed":
+			rank = -1
+		elif t.is_valid_int() and t.to_int() >= 0 and t.to_int() <= 3:
+			rank = t.to_int()
+		elif names.has(t):
+			rank = names.find(t)
+	if rank == -2:
+		con.bad("vet takes a rank: 0 to 3 (green, blooded, veteran, elite) or mixed, for example vet 2.")
+		return
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example vet 3 rebels.")
+		return
+	w.send_cmd({"t": "god_vet", "rank": rank, "side": side})
+	con.out("%s squads made %s." % ["Your" if side < 0 else Defs.TEAM_NAMES[side] + "'", "mixed ranks" if rank < 0 else names[rank]])
+
+
+func c_research(args: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	var a := Array(args)
+	var side := _side_arg(a)
+	if a.is_empty():
+		con.bad("research STEP or research all (Tab lists the steps).")
+		return
+	if side < 0 and int(w.local_team) < 0:
+		con.bad("You're watching: say whose, for example research all rebels.")
+		return
+	var key := String(a[0]).to_lower()
+	var mine := side if side >= 0 else int(w.local_team)
+	if key != "all" and not (Defs.UPGRADES.has(key) and mine in Defs.UPGRADES[key].teams):
+		con.bad("No research \"%s\" for the %s. Tab lists them." % [key, Defs.TEAM_NAMES[mine]])
+		return
+	w.send_cmd({"t": "god_research", "key": key, "side": side})
+	con.out("Research %s done for the %s." % ["all" if key == "all" else String(Defs.UPGRADES[key].name), Defs.TEAM_NAMES[mine]])
+
+
+func c_weather(a: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if a.is_empty():
+		con.out("The weather is %s. weather NAME changes it (Tab lists them)." % SettingsPanel.weather_name(String(w.mood)).to_lower())
+		return
+	var m := String(a[0]).to_lower()
+	if not m in SettingsPanel.weathers():
+		con.bad("No weather \"%s\". Tab lists them: %s." % [m, ", ".join(SettingsPanel.weathers())])
+		return
+	if m == String(w.mood):
+		con.out("It's %s already." % SettingsPanel.weather_name(m).to_lower())
+		return
+	w.send_cmd({"t": "god_weather", "mood": m})
+	con.out("Weather: %s, for everyone in the battle." % SettingsPanel.weather_name(m).to_lower())
+
+
+func c_god(a: PackedStringArray) -> void:
+	var w := con.probe.world()
+	if w == null or w.get("god") == null:
+		con.bad("No battle to edit.")
+		return
+	var g: Node = w.god
+	var want := not bool(g.active) if a.is_empty() else a[0].to_lower() in ["on", "1", "true"]
+	if want == bool(g.active):
+		con.out("God mode is already %s." % ("on" if want else "off"))
+		return
+	if not want:
+		g.exit()
+		con.out("God mode off.")
+		return
+	var why: String = g.enter()
+	if why != "":
+		con.bad(why)
+		return
+	con.out("God mode on: pick a unit on the left, click the ground to put it there (R turns it), right-click a unit to remove it. god again (or Esc) leaves.")
+	# (out of the way of the battle it edits)
+	con.close()
 
 
 func c_draw(a: PackedStringArray) -> void:
@@ -638,7 +832,7 @@ func c_settings(a: PackedStringArray) -> void:
 func c_preset(a: PackedStringArray) -> void:
 	var p := a[0].to_lower() if not a.is_empty() else ""
 	if not Settings.PRESETS.has(p):
-		con.bad("preset low, medium, high or ultra.")
+		con.bad("preset low, medium, high, ultra or cinematic.")
 		return
 	if not _bench.is_empty():
 		con.bad("Not while the benchmark runs (bench stop ends it).")
@@ -695,6 +889,7 @@ func c_bench(a: PackedStringArray) -> void:
 	# uncapped, so a saving shows in the frame time and not only on the GPU
 	Settings.v.vsync = false
 	Settings.v.fps_cap = 0
+	Settings.v.dyn_res = false  # (and the render scale held where you set it, or it would move under each measure)
 	Settings.apply_global()
 	con.head("Benchmarking %d things, about %d seconds. Keep the camera still; bench stop ends it." % [tries.size(), roundi(steps.size() * (settle + measure))])
 	con.dim("  (vsync and the frame limit are off while it runs, so every saving shows)")
@@ -812,7 +1007,7 @@ func _bench_done() -> void:
 		r.save = b.x - float(r.ms)
 		r.gsave = b.y - float(r.gpu)
 		r.base = b.x
-	tried.sort_custom(func(x, y): return float(x.save) > float(y.save))
+	tried.sort_custom(func(x, y) -> bool: return float(x.save) > float(y.save))
 	var lo := INF
 	var hi := 0.0
 	var sum := 0.0
@@ -874,7 +1069,7 @@ func _bench_end(msg: String) -> void:
 
 func c_report(_a: PackedStringArray) -> void:
 	var text := PackedStringArray(["Frontline performance report, %s" % Time.get_datetime_string_from_system(false, true), ""])
-	for c in ["sys", "why", "top", "render", "net", "hitches", "errors"]:
+	for c: String in ["sys", "why", "top", "render", "net", "hitches", "errors"]:
 		text.append("== %s ==" % c)
 		text.append_array(con.run_captured(c))
 		text.append("")

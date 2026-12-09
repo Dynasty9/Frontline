@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/moonlight.md",
+  "title": "A brighter moon",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "A night battle's moon is half again as bright, so open ground, roads and men read by its light and its shadows instead of sinking into the dark.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=town --seed=3 --mood=night --preset=cinematic --set=eye_adapt:false, fixed 30 Hz, shot at 4 s; the before is the same build with the night's moon energy put back to 0.26.",
+  "rationale": "A change to how bright a still night frame is: matched whole frames side by side show it, with eye adaptation held so the exposure can't undo the difference.",
+  "source_ref": "dines/aaa-lighting-2 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/moonlight/moonlight.jpg",
+      "sha256": "d1cdab8b69f590f37538131265fa0ae57b1dfda001a5ac739ebd7dd48e0d5158",
+      "caption": "Two 1600x900 frames halved, before | after: --focus=-4,-20 --zoom=24 --pitch=-32. Median luma (sRGB) 17.2 -> 21.6 of 255."
+    }
+  ],
+  "output": null
+}

@@ -10,21 +10,25 @@ extends RefCounted
 const LEVEL := -0.45  # the water's surface
 const MAX_WADE_DEPTH := 0.55
 const WADE := LEVEL - MAX_WADE_DEPTH  # a bed above this is shallow enough to wade (a ford, the edge of a beach)
+const COAST_REACH := 50.0  # furthest headland plus the strip of beach above the water
 const RIVER_FLOW := 0.45  # how fast a river runs in mid-stream (m/s)
 
 var world
+var _tm: TerrainMap  # the world's ground, typed: the queries below run for every man every tick
 var coast := {}  # {"x": mean shoreline x (the sea is east of it), "s": seed}
 var rivers: Array = []  # [{"pts": PackedVector3Array, "w": width}]
 var ponds: Array = []  # [{"c": Vector3, "r": radius, "s": seed}]
 var fords: Array = []  # [Vector3]: shallow across the river here
 var bridges: Array = []  # [[a, b, half width]]: road decks over the water (nothing carved under them)
 var deck := PackedByteArray()  # (1 m cells) on a bridge deck
+var riprap: RipRap  # the stone armouring the banks (worked out of the shapes above with the ground kinds)
 var mask: Image  # (view) R depth, G shore, B sea (vs fresh water), A water
 var version := 0
 
 
 func _init(w) -> void:
 	world = w
+	_tm = w.terrain
 
 
 func is_empty() -> bool:
@@ -134,6 +138,7 @@ class Raster:
 	var into := PackedFloat64Array()
 	var bed := PackedFloat64Array()
 	var hit := PackedByteArray()
+	var row_z := 0.0  # the row's z in the world (m)
 
 	func run() -> void:
 		into.resize(n)
@@ -174,6 +179,7 @@ class Raster:
 				sford.append(by_ford)
 		for z in range(z_lo, z_hi):
 			var wz := (z + 0.5) / res - h
+			row_z = wz
 			var row := z * n
 			if sea:
 				# east of the shoreline, a beach behind it
@@ -238,6 +244,8 @@ class Raster:
 	## The ground `into` metres in from the waterline (negative: up the bank),
 	## over a stretch of the row: the bank sloping down to the water, a shelf
 	## you can wade, then the deep.
+	const MARGIN := 1.25  # how far either side of the waterline the ground is shaped as one slope (m)
+
 	func _beds(x0: int, x1: int, deep: float, shelf: float, bank: float) -> void:
 		var top := level + 0.07
 		var lip := level - 0.05
@@ -252,6 +260,18 @@ class Raster:
 				bed[x] = lerpf(lip, edge, t / shelf)
 			else:
 				bed[x] = lerpf(edge, deep, clampf((t - shelf) / 8.0, 0.0, 1.0))
+			if carving and absf(t) < MARGIN:
+				# (the ground as it's shaped, not as it's reckoned: the kinds and the
+				# mask keep the step at the waterline, which says plainly what is
+				# water; cut into the ground, a step a hand high would put the
+				# water's edge on the grid's squares, a saw's teeth along every bank.
+				# So the bank runs down into the water in one slope, and unevenly,
+				# which sets the waterline wandering a stride either way: little
+				# bays and points, no two banks' alike)
+				var wx := (x + 0.5) / res - h
+				var slope := lerpf(lerpf(top, 0.0, MARGIN / bank), lerpf(lip, edge, MARGIN / shelf), (t + MARGIN) / (2.0 * MARGIN))
+				var k := 1.0 - absf(t) / MARGIN
+				bed[x] = slope + k * (0.05 * sin(wx * 0.83 + row_z * 0.31) * sin(row_z * 0.97 - wx * 0.22) + 0.022 * sin(wx * 2.9 + row_z * 2.1) + 0.012 * sin(wx * 5.3 - row_z * 4.7))
 
 	## One shape's say over a stretch of the row. Carving, the ground heights:
 	## only ever lowered, nothing under a bridge. Painting, the ground kinds
@@ -321,7 +341,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		cxs.resize(n)
 		for z in n:
 			cxs[z] = coast_x((z + 0.5) / res - h)
-		x0 = maxi(0, floori((float(coast.x) - 36.0 - 14.0 + h) * res))
+		x0 = maxi(0, floori((float(coast.x) - COAST_REACH + h) * res))
 	var rpts: Array = []
 	var rhw := PackedFloat64Array()
 	for r in rivers:
@@ -387,7 +407,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		r.k_shallow = TerrainMap.SHALLOW
 		r.k_road = TerrainMap.ROAD
 		bands.append(r)
-	var task := WorkerThreadPool.add_group_task(func(b: int): (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
+	var task := WorkerThreadPool.add_group_task(func(b: int) -> void: (bands[b] as Raster).run(), bands.size(), -1, true, "Water")
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var changed := PackedInt32Array()
 	for r: Raster in bands:
@@ -467,6 +487,11 @@ func paint_kinds() -> void:
 	if world.has_view:
 		_mbytes.resize(n * n * 4)
 	var changed := _pass(1, false, _decks(1, 0.0), _decks(1, 0.6, true))
+	# the banks' rip rap, from the shapes as they stand now (the bridges too)
+	riprap = RipRap.plan(self)
+	changed.append_array(riprap.paint(tm, deck))
+	if OS.has_environment("FL_DEBUG_WATER"):
+		print("RIPRAP painted: %d patches, %d cells" % [riprap.centres.size(), tm.riprap.count(1)])
 	# the cells whose kind changed: their cover and routes, from what they are now
 	tm.refresh_cells(changed)
 	if world.has_view:
@@ -475,42 +500,128 @@ func paint_kinds() -> void:
 	version += 1
 
 
+## A bridge's deck laid over the water (`on`: built, or mended) or taken off
+## it (dropped into the river): the cells of the box centred on `c`, `half`
+## its half width and half length, turned to `yaw` (a Structure's frame). The
+## water under a deck is still the river's, carved to its bed, so what a cell
+## is once the deck is off is read off how deep it is there: deep water, or a
+## shallow a man can wade. Every peer does this for itself (Structure's
+## _sync_deck), from the same ground, so it comes out the same everywhere.
+## Returns how many cells changed.
+func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
+	var tm := world.terrain as TerrainMap
+	if tm == null or deck.is_empty():
+		return 0
+	var n := MapDims.N
+	var h := MapDims.HALF
+	var cs := cos(yaw)
+	var sn := sin(yaw)
+	# (the deck runs a little past each end onto the banks: see _in_bridge)
+	var hl := half.y * 1.03 + 0.5
+	var r := Vector2(half.x, hl).length() + 1.0
+	var changed := PackedInt32Array()
+	for z in range(maxi(0, floori(c.z - r + h)), mini(n - 1, ceili(c.z + r + h)) + 1):
+		for x in range(maxi(0, floori(c.x - r + h)), mini(n - 1, ceili(c.x + r + h)) + 1):
+			var dx := x + 0.5 - h - c.x
+			var dz := z + 0.5 - h - c.z
+			# (into the bridge's frame: Basis(UP, -yaw))
+			if absf(dx * cs - dz * sn) > half.x or absf(dx * sn + dz * cs) > hl:
+				continue
+			var i := z * n + x
+			var was: int = tm.base[i]
+			if on:
+				if deck[i] == 1 or (was != TerrainMap.WATER and was != TerrainMap.SHALLOW):
+					continue
+				deck[i] = 1
+				tm.base[i] = TerrainMap.ROAD
+			else:
+				if deck[i] == 0:
+					continue
+				deck[i] = 0
+				var bed := tm.deform_at(tm.center(i))
+				if bed < WADE:
+					tm.base[i] = TerrainMap.WATER
+				elif bed < LEVEL:
+					tm.base[i] = TerrainMap.SHALLOW
+			changed.append(i)
+	if changed.is_empty():
+		return 0
+	tm.refresh_cells(changed)
+	version += 1
+	# (the host's boats: a fallen span opens the river under it to them, and a
+	# deck closes it)
+	if world.nav != null and world.nav.has_boats:
+		world.nav.build_boat_grid(self)
+	return changed.size()
+
+
 ## The riverbeds, the sea floor and the banks, carved into the ground heights.
 func carve() -> void:
 	var tm = world.terrain
 	if tm == null or is_empty():
 		return
 	var changed := _pass(TerrainMap.DRES, true, _decks(TerrainMap.DRES, 0.6), PackedByteArray())
-	var img: Image = tm.deform_img
-	if img:
-		# (view) the heights' texture, where they were lowered
-		var dh: PackedFloat32Array = tm.dh
-		for i in changed:
-			img.set_pixel(i % TerrainMap.DN, i / TerrainMap.DN, Color(dh[i], world.terrain.landform.height(Vector3((i % TerrainMap.DN + 0.5) / TerrainMap.DRES - MapDims.HALF, 0, (i / TerrainMap.DN + 0.5) / TerrainMap.DRES - MapDims.HALF)), 0))
-	if img:
-		tm.deform_dirty.clear()
-		tm.deform_dirty.append(Rect2i(0, 0, TerrainMap.DN, TerrainMap.DN))
-	for i in tm.base.size():
-		if tm.base[i] >= TerrainMap.WATER:
-			tm._nav_refresh(i)
+	if tm.deform_img:
+		_carved = changed
+		if OS.get_thread_caller_id() == OS.get_main_thread_id():
+			show_carved()
+	# (the wet cells, in the map's order as before: deep and shallow each found
+	# by the array's own search, whichever comes next, not a million cells read)
+	var kinds: PackedByteArray = tm.base
+	var deep := kinds.find(TerrainMap.WATER)
+	var ford := kinds.find(TerrainMap.SHALLOW)
+	while deep >= 0 or ford >= 0:
+		if ford < 0 or (deep >= 0 and deep < ford):
+			tm._nav_refresh(deep)
+			deep = kinds.find(TerrainMap.WATER, deep + 1)
+		else:
+			tm._nav_refresh(ford)
+			ford = kinds.find(TerrainMap.SHALLOW, ford + 1)
 	version += 1
+
+
+## (view) The cells carve lowered that the heights' texture doesn't show yet.
+var _carved := PackedInt32Array()
+
+
+## (view) The heights' texture, where carve lowered them: all of them written
+## into its data at once and the data handed back whole. One pixel at a time
+## (most of a million of them on a map with a coast and a river) it was nine
+## tenths of a second of a joining player's loading screen. The texture's
+## other half, the undisturbed geology, stays as the landform wrote it. On
+## the main thread only, which reads the image as it draws: a carve on a
+## worker (World._ground_job) leaves this for whoever takes its work over.
+func show_carved() -> void:
+	var tm = world.terrain
+	var img: Image = tm.deform_img if tm != null else null
+	if img == null or _carved.is_empty():
+		_carved = PackedInt32Array()
+		return
+	var pixels := img.get_data().to_float32_array()
+	var dh: PackedFloat32Array = tm.dh
+	for i in _carved:
+		pixels[i + i] = dh[i]
+	img.set_data(TerrainMap.DN, TerrainMap.DN, false, Image.FORMAT_RGF, pixels.to_byte_array())
+	_carved = PackedInt32Array()
+	tm.deform_dirty.clear()
+	tm.deform_dirty.append(Rect2i(0, 0, TerrainMap.DN, TerrainMap.DN))
 
 
 # --- queries -------------------------------------------------------------------------------
 
 ## Water a man would have to swim (a boat's water).
 func deep_at(p: Vector3) -> bool:
-	return world.terrain.base[world.terrain.idx_of(p)] == TerrainMap.WATER
+	return _tm.base[_tm.idx_of(p)] == TerrainMap.WATER
 
 
 ## Any water here (deep or shallow).
 func wet_at(p: Vector3) -> bool:
-	var b: int = world.terrain.base[world.terrain.idx_of(p)]
+	var b: int = _tm.base[_tm.idx_of(p)]
 	return b == TerrainMap.WATER or b == TerrainMap.SHALLOW
 
 
 func on_deck(p: Vector3) -> bool:
-	return not deck.is_empty() and deck[world.terrain.idx_of(p)] == 1
+	return not deck.is_empty() and deck[_tm.idx_of(p)] == 1
 
 
 func on_deck_i(i: int) -> bool:
@@ -518,17 +629,67 @@ func on_deck_i(i: int) -> bool:
 
 
 ## A dry bank or bridge is safe even where the underlying river is deep.
+## (Every man asks this of the ground under him several times a tick, so the
+## cell is found once.)
 func depth_at(p: Vector3) -> float:
-	if not wet_at(p) or on_deck(p):
+	var i := _tm.idx_of(p)
+	var b: int = _tm.base[i]
+	if (b != TerrainMap.WATER and b != TerrainMap.SHALLOW) or on_deck_i(i):
 		return 0.0
-	return maxf(0.0, LEVEL - world.terrain.deform_at(p))
+	return maxf(0.0, LEVEL - _tm.deform_at(p))
 
 
 func too_deep(p: Vector3) -> bool:
-	if on_deck(p):
-		return false
+	var i := _tm.idx_of(p)
 	# Deep-labelled cells also stay blocked while a water layout is being carved.
-	return deep_at(p) or depth_at(p) > MAX_WADE_DEPTH + 0.001
+	# (Dry ground, nearly every cell asked about, is answered first.)
+	var b: int = _tm.base[i]
+	if b != TerrainMap.WATER and b != TerrainMap.SHALLOW:
+		return false
+	if on_deck_i(i):
+		return false
+	if b == TerrainMap.WATER:
+		return true
+	return LEVEL - _tm.deform_at(p) > MAX_WADE_DEPTH + 0.001
+
+
+## The shallow cells cell_too_deep would call too deep, all of them at once:
+## its sums for a cell of shallows (the bed under its middle and its four
+## corners, TerrainMap.deform_at), read straight from the ground's heights
+## rather than through two dozen calls a cell. A map has fifteen thousand
+## cells of shallows, and laying it out asks about every one.
+func fords_too_deep() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var tm = world.terrain
+	var base: PackedByteArray = tm.base
+	var dh: PackedFloat32Array = tm.dh
+	var n: int = TerrainMap.N
+	var h: float = TerrainMap.H
+	var dn: int = TerrainMap.DN
+	var res: int = TerrainMap.DRES
+	var decked := not deck.is_empty()
+	var i := base.find(TerrainMap.SHALLOW)
+	while i >= 0:
+		if not (decked and deck[i] == 1):
+			var c := Vector3(i % n - h + 0.5, 0.0, i / n - h + 0.5)  # (TerrainMap.center)
+			for k in 5:
+				var p := c + _FORD_PROBES[k]
+				var fx := (p.x + h) * res - 0.5
+				var fz := (p.z + h) * res - 0.5
+				var x0 := clampi(floori(fx), 0, dn - 2)
+				var z0 := clampi(floori(fz), 0, dn - 2)
+				var tx := clampf(fx - x0, 0.0, 1.0)
+				var tz := clampf(fz - z0, 0.0, 1.0)
+				var j := z0 * dn + x0
+				var bed := lerpf(lerpf(dh[j], dh[j + 1], tx), lerpf(dh[j + dn], dh[j + dn + 1], tx), tz)
+				if maxf(0.0, LEVEL - bed) > MAX_WADE_DEPTH + 0.001:
+					out.append(i)
+					break
+		i = base.find(TerrainMap.SHALLOW, i + 1)
+	return out
+
+
+const _FORD_PROBES: Array[Vector3] = [Vector3.ZERO, Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]
 
 
 ## Shore cells must be safe at their edges too, or a route can hug a submerged bank.
@@ -539,7 +700,7 @@ func cell_too_deep(p: Vector3) -> bool:
 		return true
 	if not wet_at(p):
 		return false
-	for offset in [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]:
+	for offset: Vector3 in [Vector3(-0.45, 0, -0.45), Vector3(0.45, 0, -0.45), Vector3(-0.45, 0, 0.45), Vector3(0.45, 0, 0.45)]:
 		if too_deep(p + offset):
 			return true
 	return false

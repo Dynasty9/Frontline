@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/battles-load-faster.md",
+  "summary": "A host lays a battle out in about half the time: structures put down while the map is laid out no longer weigh their navigation cells one by one (the whole grid is weighed once at the end), the cover pass tells the routes only of cells whose rubble or trench changed, deep water and fords are found in one pass, and the three route graphs take their points whole, each side's a copy of the plain one. A joining player (which in a single-player battle is the player's own game) no longer builds the whole map's street furniture in one frame: Decor builds the chunks in view behind the loading screen and the rest a little each frame afterwards.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time change with nothing to see: measured with FL_DEBUG_LOAD=1 on a headless 1024 m AI battle (--aivai, seeds 3, 11 and 27, four cores) before and after, as the stage times the entry quotes. The map, cover, navigation grids and sample routes were compared by hash on all three seeds and are identical. The street furniture was timed in a rendered --local-server run with FL_DEBUG_NET=1 (the step that built it took 3.4 to 3.7 s in one frame under a software renderer, now 8 ms, with 7 of 498 chunks in the opening view), and a town built later was compared with one built at once in a render and in tests/unit/client_loading.gd.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

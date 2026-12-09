@@ -1,0 +1,19 @@
+{
+  "entry": "changelog/unreleased/red-hot-wrecks.md",
+  "title": "Burning wrecks glow red hot",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "While a knocked-out tank or vehicle burns, the steel round the heart of its fire glows red hot in patches that breathe with the flames, fading as the fire dies.",
+  "medium": "still",
+  "stage": "Game scenario off-screen: --scenario=tank --seed=3 --mood=night --preset=high --focus=2,0 --zoom=16 --pitch=-35, fixed 30 Hz, shot at 48 s (the tank is knocked out within 10 s); before is the same run with the previous vehicle_soot.gdshader.",
+  "rationale": "A before/after pair of one burning moment shows the glow against the old thin embers.",
+  "source_ref": "dines/aaa-lighting-3 (Godot 4.7.2, Windows, RTX 3090). Composed with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/red-hot-wrecks/red-hot-wreck.jpg",
+      "sha256": "61758ec82fc13ea8d61768809bc47ddff84c2140a8ca852217dd79fcd5a8045d",
+      "caption": "Two 1600x900 frames cropped to x500-1200, y150-600 and scaled to 560 wide, side by side."
+    }
+  ],
+  "output": null
+}

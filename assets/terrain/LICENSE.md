@@ -10,8 +10,18 @@ and processed by Rico Cilliers / Poly Haven.
 [Forest Leaves 02](https://polyhaven.com/a/forest_leaves_02), by Rob Tuytel / Poly Haven.
 The snow scan covers 2 metres; the moss and leaf-litter scan covers 3 metres.
 
+Meadow layers: [Grass Ground](https://polyhaven.com/a/grass_ground) by Charlotte Baglioni
+(2.5 m of dry turf), [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) by Amal Kumar
+(a 90 m drone survey of grazed grassland and stones) and
+[Dirt Aerial 02](https://polyhaven.com/a/dirt_aerial_02) by Rob Tuytel (20 m of rutted soil),
+all Poly Haven. They follow the shore gravel in the terrain material arrays. Their 2K
+sources are fetched by the baker (pinned in sources.json); only the packed pairs are bundled.
+
 Licensed under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 Poly Haven license: https://polyhaven.com/license
+
+`eroded_face_*` (layer 9) is original: `tools/bake_alpine_assets.py eroded_face` runs seeded
+rainfall erosion on a tiling rock slope and packs its gullies, shade and normals. No source assets are used.
 
 The original 2K JPEG diffuse and OpenGL normal maps are retained as baking inputs.
 Additional CC0 displacement, ambient-occlusion and roughness maps are downloaded
@@ -55,3 +65,10 @@ stamps into fictional surrounding ranges; they are not geographic replicas.
 The bundled resource preserves 32-bit float heights. Source tiles and temporary
 baking files are not needed at runtime. USGS and Mapzen do not endorse these
 modifications or this game.
+
+## Trench soil
+
+[Brown Mud](https://polyhaven.com/a/brown_mud), by Rob Tuytel / Poly Haven, CC0.
+The scan covers 1.3 metres and supplies trench clods and fine soil grains (array layer 10).
+The offline baker packs its colour, height, OpenGL normal, occlusion and roughness maps;
+original download URLs and verified checksums are in sources.json.

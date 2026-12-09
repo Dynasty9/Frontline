@@ -6,19 +6,28 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Check](https://github.com/Dynasty9/Frontline/actions/workflows/check.yml/badge.svg)](https://github.com/Dynasty9/Frontline/actions/workflows/check.yml)
 
+<a href="web/public/media/vehicles.webm">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="web/public/media/vehicles.jpg">
+    <img src="docs/screenshots/vehicle-circuit.webp" width="576" height="324" alt="A coastal drive through Frontline’s cars, tanks, helicopters, jets and boats">
+  </picture>
+</a>
+
+[Watch the vehicle circuit in 720p (WebM, 19.5 seconds)](web/public/media/vehicles.webm)
+
 ![A firefight around a Coalition trench line](docs/screenshots/battle.jpg)
 
 ## What is it?
 
 Frontline is a real-time strategy game about modern infantry combat. You command squads, not individual soldiers: you decide where they go, and they decide how to get there and how to fight.
 
-Your soldiers take cover behind real walls and wrecks, keep their heads down under fire, drag their wounded to safety and throw enemy grenades back. Squads leapfrog forward one team at a time, clear houses room by room, set ambushes on the roads, and break and run when a fight goes badly. Tanks pop smoke when a missile is fired at them. Shellfire sets woods, hedgerows, roofs and cars alight, and the fire spreads with the wind and drives men out of their cover. Life goes on round the fighting: birds feed in the fields until the shooting sends them up, rats run along the walls in town, ducks paddle on the ponds and dolphins roll through the swell offshore. Boats land raiding parties on the beach, and helicopters carry vehicles to the front on a cable. Helicopters bank into turns, carry momentum through new orders and flare into a hover before putting down.
+Your soldiers take cover behind real walls and wrecks, keep their heads down under fire, drag their wounded to safety and throw enemy grenades back. Squads leapfrog forward one team at a time, clear houses room by room, set ambushes on the roads, and break and run when a fight goes badly. Tanks pop smoke when a missile is fired at them, the heaviest shoot rockets down a few metres from the hull, and gun trucks knock mortar bombs and shells out of the sky over a base until a big salvo swamps them. Gunships throw out flares to draw off the heat-seekers that anti-aircraft teams and missile trucks send up at them. Shellfire sets woods, hedgerows, roofs and cars alight, and the fire spreads with the wind and drives men out of their cover. Life goes on round the fighting: birds feed in the fields until the shooting sends them up, rats run along the walls in town, ducks paddle on the ponds and dolphins roll through the swell offshore. The towns look lived in: shops and flats line the high street in the middle of town, with curtains in the windows, flowers on the sills and pictures on the walls inside, and after dark lamps glow behind a third of the windows. Boats land raiding parties on the beach, and helicopters carry vehicles to the front on a cable or hover while a squad slides down ropes into a yard too tight to land in. Helicopters fly like the real thing: the nose dips as they gather speed, they bank round turns, climb away from the pad and come down a glide path into a low hover, throwing up dust as they set down. Shot down, they spin in or autorotate to a crash.
 
-Grenades burst into dust and fast fragments, shells throw dense fans of earth and falling clods, and vehicle fuel burns in rolling fireballs. Animated smoke and dust catch the sun and spread across the ground. At night, illumination flares drift down under parachutes and tracers streak across the fighting.
+Grenades tumble through the air trailing a thread of fuze smoke and burst in a flash, dark smoke and fast fragments; shells throw dense fans of earth, smoking debris and falling clods round a moment's ball of fire, and vehicle fuel burns in rolling fireballs. Animated smoke and dust catch the sun and spread across the ground. At night men see only a short way, and the mortars fire star shells: magnesium flares that drift down under parachutes, swinging, lighting the ground (and everyone on it, friend or foe) and throwing shadows that sway as they fall, while tracers streak across the fighting. The Cinematic graphics preset adds a sky worked out from how sunlight scatters in the air, cumulus clouds with depth (sunlit tops, dark bases, a silver lining against the sun, their shadows crossing the field beneath them), shadows thrown by fires and flares, sun shafts, lens flare, eye adaptation, a film look, heat haze shimmering over fires, wrecks and engines, motion blur on rotors and flying debris, and time that passes: the sun crosses the sky and golden hour fades through a blue dusk into moonlit night as the battle goes on (Settings > Lighting & Look > Time passes). In the rain, vehicles, buildings and gear turn dark and glossy with water. Snow falls past the camera and lies in wind-blown drifts over the ground, roofs and trees, banks up against walls and hedges, gathers on parked tanks and is shaken off moving ones, churns to mud wherever shells and tracks have been, and melts back to wet earth round fires and under idling engines.
 
-You can play alone against the computer, team up with friends against it, or fight each other online. Desktop skirmishes offer 1,024, 2,048 and 3,072 metre square battlefields. Single-player simulation runs in its own local process so combat does not block drawing the battlefield. Seeded mountain belts, snowy peaks and mossy valleys surround towns, forests, roads and river crossings. Slopes shape movement and construction, and ridges screen troops from observation and fire. Larger maps need more memory; see the measured workloads in [simulation scaling](docs/SIMULATION_SCALING.md).
+You can play alone against the computer, team up with friends against it, or fight each other online. Desktop skirmishes offer 1,024, 2,048 and 3,072 metre square battlefields. Single-player simulation runs in its own local process so combat does not block drawing the battlefield. Seeded mountain belts, snowy peaks and mossy valleys surround towns, forests, roads and river crossings: stone arch, steel truss, timber, Bailey and pontoon bridges, and footbridges only infantry can use. Bridges can be bombed into the river, blown by engineers and mended by them, engineers can throw a field bridge across, and they can pave a ford with stone so vehicles cross it at nearly road speed. Slopes shape movement and construction, and ridges screen troops from observation and fire. Larger maps need more memory; see the measured workloads in [simulation scaling](docs/SIMULATION_SCALING.md).
 
-The landscape, models and sound are generated in code, the music included. Explosion clouds use baked CC0 fluid simulations from JangaFX ([credits](assets/vfx/LICENSE.md)); moss, rock and town surfaces use bundled CC0 photographs from Poly Haven ([terrain credits](assets/terrain/LICENSE.md), [town material credits](assets/town/LICENSE.md), [foliage credits](assets/foliage/LICENSE.md)). Even the menus sit on a living topographic map, in your choice of five themes (Settings > Interface): Field Brass, Night Vision, Thermal, Arctic or Dusk.
+The landscape, unit models, music and most sound effects are generated in code. Woodland trees, shrubs, ferns, deadwood and mossy stones use reduced CC0 scans, with leaf-covered soil and small butterflies beneath the canopy ([foliage credits](assets/foliage/LICENSE.md)). Tracked vehicles mix field recordings of heavy engines, running gear and gunfire ([sound credits](assets/audio/tracked/LICENSE.md)), and their paint carries photographed surface wear ([texture credit](assets/vehicles/LICENSE.md)). Explosion clouds use baked CC0 fluid simulations from JangaFX ([credits](assets/vfx/LICENSE.md)); moss, rock and town surfaces use bundled CC0 photographs from Poly Haven ([terrain credits](assets/terrain/LICENSE.md), [town material credits](assets/town/LICENSE.md)). Even the menus sit on a living topographic map, in your choice of five themes (Settings > Interface): Field Brass, Night Vision, Thermal, Arctic or Dusk.
 
 ## Screenshots
 
@@ -46,7 +55,7 @@ To run it from source instead:
 
 The easiest way in is to watch first. Choose **Watch AI Battle** from the main menu: two computer commanders fight, and the camera follows the action on its own.
 
-When you're ready, choose **Play vs AI** and pick a side. You start at your base with a rifle squad and some engineers.
+When you're ready, choose **Play vs AI**, pick a side and an opponent (**Recruit**, **Regular**, **Veteran**, or **Adaptive**, which eases off or presses harder to keep the fight close). You start at your base with a rifle squad and some engineers.
 
 1. **Select a squad.** Left-click any of its soldiers, or drag a box around it.
 2. **Move it.** Right-click the ground. Coloured dots show where each man will stand: green is good cover, yellow only hides him, red means he's out in the open.
@@ -54,8 +63,11 @@ When you're ready, choose **Play vs AI** and pick a side. You start at your base
 4. **Hold ground.** Press **B** and click an area. The squad spreads into the best cover there and stays put.
 5. **Build.** Select your engineers and use the build menu at the bottom of the screen. Barracks train more squads, a factory builds vehicles, and new FOBs extend your reach. Trenches deepen as crews dig, retain unfinished work, and can be cleared after collapse. Dig in with trenches, sandbags, HESCO walls or barricades, wire, mines and tank traps; throw camouflage nets over your guns and push an ammo cache up behind the line.
 6. **Take the towns.** The town and every village fly a flag by their supply dump. Right-click one with a squad selected: hold its ground with no enemy there and it's yours, and its trucks start bringing supply to your nearest FOB. The more you hold, the more you can build.
-7. **Call support.** The buttons above the minimap call in mortars, artillery and air strikes.
-8. **Get eyes on.** Ground your side can't see right now is drawn darker, on the battlefield and the minimap. Watchtowers, drones from the helipad and recon flights (on the support panel) see further, and every aircraft you call in spots for you as it flies over. Whatever they spot stays on the map as a last-known position.
+7. **Call support.** The buttons above the minimap call in mortars, artillery and air strikes, and a transport that drops a squad of paratroopers wherever you draw the line (keep it away from anti-aircraft guns).
+8. **Grow your force.** A Research Post opens the **doctrine tree** (**Y**): land, air, sea and the infantry's kit, step by step from carriers to tanks and artillery, from transport helicopters to gunships and drones, from riverine boats to a patrol ship. Every vehicle in the game is on it.
+9. **Get eyes on.** Ground your side can't see right now is drawn darker, on the battlefield and the minimap. Watchtowers, drones from the helipad and recon flights (on the support panel) see further, and every aircraft you call in spots for you as it flies over. Whatever they spot stays on the map as a last-known position.
+
+The screen stays quiet so you can watch the battle: an order shows for a moment as you give it and the squad answers over the radio, then it's out of sight. Rest the cursor on a squad (on the ground, its map symbol or its line in the order of battle) to see how it's doing and what it was told.
 
 Press **F1** at any time for help, and **F4** for the Field Manual. Hold **Tab** to see how the battle is going: kills, losses, supply and how well each commander is doing. When it's over, the **after-action report** shows both sides' figures, who fought best and why, every squad's record and how the battle swung.
 
@@ -63,13 +75,14 @@ Press **F1** at any time for help, and **F4** for the Field Manual. Hold **Tab**
 
 Want something shorter, with a story? **Missions** on the main menu has five-minute operations you can play alone or with friends:
 
-- **Bridgehead**: clear a village and seize the bridge behind it, then hold it against the counterattack.
-- **Beachhead**: land from the sea, knock out the harbour's anti-aircraft guns and take the harbour.
+- **First Command**: the tutorial. A rifle squad's first fight, one order at a time; offered on your first launch, single player, and it can't be lost.
+- **Bridgehead**: clear a village, silence the mortar observers or brave their fire, then hold the bridge until Lancer's tanks reach you.
+- **Beachhead**: land from the sea, knock out the anti-aircraft guns to bring in air support, then take the harbour and repel the inland counterattack.
 - **Sky Hook**: carry a tank destroyer to a cut-off outpost under a helicopter, then stop the armour coming for it.
 - **Ambush Alley**: play the Rebels, ambush a Coalition convoy and vanish before the reaction force arrives.
-- **Kingpin**: a night raid into the town to take down a Rebel commander.
+- **Kingpin**: raid the town at night, pursue a fleeing Rebel commander and withdraw before the road out closes.
 
-Each has objectives on screen and marked on the map. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
+Objectives are marked on screen and on the map, and radio warnings announce major threats. Coalition missions also have optional goals for preserving key vehicles. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
 
 | | |
 |---|---|
@@ -91,6 +104,7 @@ Every key below is a default: change any of them in **Settings → Controls**. A
 | Tilt | Page Up / Page Down, or drag the middle mouse button up and down |
 | Square the view up again | Backspace, or click the compass on the minimap |
 | Follow the selected units | Ctrl + F |
+| Cycle cameras on one selected object / return to command | F10 / Esc |
 | Save a view / go back to it | Ctrl + F5 to F8 / F5 to F8 |
 | Look somewhere else | Click or drag on the minimap |
 | Jump to your bases | Home |
@@ -109,6 +123,7 @@ On a Mac's trackpad, scroll with two fingers to drag the map and pinch to zoom; 
 | Select every unit of that type on screen | Double-click |
 | Command one soldier on his own | Alt + click him |
 | Save a group / recall it | Ctrl + 1-9 / 1-9 |
+| Every unit in the air (or at sea, or on land) | Click its heading in the order of battle |
 
 **Orders**
 
@@ -120,10 +135,18 @@ On a Mac's trackpad, scroll with two fingers to drag the map and pinch to zoom; 
 | Defend an area | B, then click |
 | Retreat to the nearest base | R |
 | Hold position | H |
+| Delegate to your XO (hold a sector, take an objective, screen, reserve, ambush) | I, pick the intent, then click |
+| Take delegated units back | Shift + I (or give them any order) |
 | Throw a grenade / smoke | G / T |
+| Stance: auto, prone, crouch, stand | K (squads, or one soldier) |
+| Fire discipline: fire at will, return fire, hold fire | J (squads, one soldier or vehicles) |
+| Target priority: auto, armour, infantry | N (vehicles) |
+| Pop a vehicle's smoke | T, with only vehicles selected |
+| Dismount everyone / some of them | U / the command card (half, or one squad) |
 | Mortar fire mission (mortar teams) | F |
 | Board a vehicle or boat | Right-click it with a squad selected |
 | Carry a vehicle by helicopter | Select a transport helicopter, right-click one of your vehicles, then right-click where to drop it |
+| Fast-rope troops from a helicopter | Shift+U with a loaded transport helicopter selected, then click the spot |
 
 **Building**
 
@@ -141,8 +164,10 @@ On a Mac's trackpad, scroll with two fingers to drag the map and pinch to zoom; 
 | Tactical map | Tab |
 | Battle statistics (your side's so far) | Hold Tab |
 | Order of battle (all your units) | O |
+| Doctrine tree (research) | Y |
 | Help | F1 |
 | Hide the interface | F2 |
+| Photo mode | F9 |
 | Performance overlay | F3 |
 | Field Manual | F4 |
 | Console (fuzzy command dropdown, copy/paste, Ctrl+F output search) | ` or ~ |
@@ -150,7 +175,11 @@ On a Mac's trackpad, scroll with two fingers to drag the map and pinch to zoom; 
 | Message history | L |
 | Menu and settings | Esc |
 
+Select an Abrams or T-55A and press **F10** to cycle through its onboard and exterior views, including the turret periscope. Press **Esc** to return to the commander camera.
+
 When watching an AI battle: **C** hands the camera back to the director, **V** picks whose view you see, **P** pauses, and **[** and **]** change the speed.
+
+**Photo mode** (F9) holds a solo battle or a replay still (in multiplayer the fighting goes on), puts the interface away and lets the camera fly free: WASD fly the way the lens looks, E / Q go up and down, Z / C roll, and holding a mouse button and dragging looks round. Its panel sets the field of view, the focus and how soft the rest falls, exposure, the time of day, a colour grade, contrast, saturation, vignette and grain, and switches the camera-and-lens effects (flare, sun shafts, local exposure, eye adaptation, film look, heat haze) for the picture alone. Space takes the picture, at twice the resolution and scaled down for a cleaner edge, as a PNG in the game's `screenshots` folder; in a browser it's downloaded. F2 hides the panel, and F9 or Esc puts everything back as it was. None of it touches your settings.
 
 ## Playing with friends
 
@@ -168,6 +197,8 @@ To play with particular people:
 3. The lobby shows who's on which side, the seats still open, anyone connecting, and who's ready. Players press **Ready**; the host clicks **Start Battle** (and can change the settings, or remove a player, until then).
 
 **Shared command.** Everyone on your side can select and command all allied troops, vehicles and individual soldiers. You do not need to recruit a unit to give it orders. A direct order to an AI-controlled unit brings it under human command so the AI does not immediately send it somewhere else. Enemies remain off limits; observers can inspect units but cannot order them.
+
+**Command by intent.** You don't have to run every squad yourself. Select a few, press **I** and hand them to your XO with an intent: **hold** this sector, **take** that objective, **screen** this line, wait in **reserve** here, **ambush** that road. He places them, gives their orders, sends them in again when they're knocked back and reports over the radio, while you fight somewhere else. Give one of them an order yourself, or press **Shift + I**, and it's yours again.
 
 **Seeing your co-commanders.** Every commander has a colour (shown next to your name in the lobby). On your side you can see what the others are doing as they do it: where each one is looking (a viewfinder on the ground and a wedge on the minimap), their cursor with their name and what they're up to, a ring round what they've selected, and the trench line, fire mission or attack they're lining up before they commit it. Selected units show the selecting commander’s initials, and the **Command Net** (top right) lists everyone with what they're doing right now and what they've just built, called in or set training, so you know where the supply went. The enemy never sees any of it.
 
@@ -201,7 +232,7 @@ Signed in, every battle you fight earns XP (a win more), and you climb 50 ranks 
 
 Frontline is free and open source under the [MIT License](LICENSE). © 2026 Alexander Dines.
 
-Many vehicle names nod to the fictional vehicles of Bohemia Interactive's *Arma 3*. Frontline is an independent fan project. It is not affiliated with or endorsed by Bohemia Interactive, and all its models are original, built in code from real-world references.
+Many vehicle names nod to the fictional vehicles of Bohemia Interactive's *Arma 3*. Frontline is an independent fan project. It is not affiliated with or endorsed by Bohemia Interactive, and its vehicle models are original, built in code from real-world references.
 
 ### Watch and replay
 

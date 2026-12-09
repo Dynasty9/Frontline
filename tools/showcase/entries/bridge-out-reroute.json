@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/bridge-out-reroute.md",
+  "summary": "Soldiers and vehicles whose remaining route crosses a bridge's fallen spans re-plan the moment it falls (Structure._reroute).",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A change in when a route is planned, not in how anything looks: tests/bridge-reroute.test.mjs orders a humvee over the bridge_down bridge and blows it under the route. With the change the humvee is told and stops short; without it, it drives out to x = -32, onto the broken bridge. A still would show a humvee standing on a road.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

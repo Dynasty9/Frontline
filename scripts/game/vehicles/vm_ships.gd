@@ -160,6 +160,12 @@ static func _dk(p: Dictionary, z: float) -> float:
 	return _deck_y(p, _u(p, z))
 
 
+## The pitch that lays a fitting `depth` long at z on the deck as it rises
+## toward the bow (a hatch's rotation.x), so neither end stands off it.
+static func _deck_pitch(p: Dictionary, z: float, depth: float) -> float:
+	return atan2(_dk(p, z - depth * 0.5) - _dk(p, z + depth * 0.5), depth)
+
+
 ## Where the stem is at height y (on the forefoot's curve).
 static func _stem_z(p: Dictionary, y: float) -> float:
 	var kb := _deck_y(p, 1.0) + _bulwark(p, 1.0)
@@ -183,7 +189,7 @@ static func _hull(p: Dictionary, u0 := 0.0, u1 := 1.0) -> Array:
 
 
 ## The hull in its three painted bands, and the bulwark on it from the deck
-## up (inn thick), from station u = bu forward.
+## up (inn thick), from station u = bu forward; faired (VmBoat._faired).
 static func _hull_bands(k: VehicleModels, m: Node3D, p: Dictionary, key: String, cols: Array, bkind: String, bcol: Color, inn: float, bu := 0.0) -> void:
 	var lo := []
 	var bt := []
@@ -192,14 +198,14 @@ static func _hull_bands(k: VehicleModels, m: Node3D, p: Dictionary, key: String,
 		lo.append(VmBoat._band(st, -9.0, p["wl0"]))
 		bt.append(VmBoat._band(st, p["wl0"], p["wl1"]))
 		hi.append(VmBoat._band(st, p["wl1"], st[2]))
-	k._add(m, VehicleModels.solid(lo, key + "_af"), cols[0], cols[1], Vector3.ZERO)
-	k._add(m, VehicleModels.solid(bt, key + "_boot"), cols[2], cols[3], Vector3.ZERO)
-	k._add(m, VehicleModels.solid(hi, key + "_top"), cols[4], cols[5], Vector3.ZERO)
-	for s in [-1.0, 1.0]:
+	k._add(m, VmBoat._faired(lo), cols[0], cols[1], Vector3.ZERO)
+	k._add(m, VmBoat._faired(bt), cols[2], cols[3], Vector3.ZERO)
+	k._add(m, VmBoat._faired(hi), cols[4], cols[5], Vector3.ZERO)
+	for s: float in [-1.0, 1.0]:
 		var bw := []
 		for st in _hull(p, bu, 1.0):
 			bw.append(VmBoat._skin(st, st[2], st[3], 0.0, inn, s))
-		k._add(m, VehicleModels.solid(bw, key + "_bw%d" % int(s)), bkind, bcol, Vector3.ZERO)
+		k._add(m, VmBoat._faired(bw), bkind, bcol, Vector3.ZERO)
 
 
 ## A deck plate t thick, inset in from the hull's side at the deck.
@@ -228,56 +234,154 @@ static func _surf(p: Dictionary, s: float, z: float, y: float) -> Transform3D:
 
 
 ## A painted patch (w along, h up, t proud) on the hull's side s, centred at (z, y).
-static func _decal(k: VehicleModels, m: Node3D, p: Dictionary, s: float, z: float, y: float, w: float, h: float, kind: String, col, t := 0.006, tilt := 0.0) -> void:
+## `shape`, when given, is its outline instead of the rectangle, in the same
+## units (the rectangle's corners at +-w, +-h); `divisions` as in
+## VehicleMarkings.polygons.
+static func _decal(k: VehicleModels, m: Node3D, p: Dictionary, s: float, z: float, y: float, w: float, h: float, kind: String, col: Variant, t := 0.006, tilt := 0.0, shape := PackedVector2Array(), divisions := 1) -> void:
 	var tf := _surf(p, s, z, y)
 	var b := tf.basis * Basis(Vector3(0, 0, 1), tilt)
-	var outline := PackedVector2Array([Vector2(-w, -h), Vector2(w, -h), Vector2(w, h), Vector2(-w, h)])
+	var outline := shape if shape.size() >= 3 else PackedVector2Array([Vector2(-w, -h), Vector2(w, -h), Vector2(w, h), Vector2(-w, h)])
 	VehicleMarkings.polygons(k, m, [outline], func(q: Vector2) -> Vector3:
 		var at := tf.origin + b * Vector3(q.x * 0.5, q.y * 0.5, 0)
 		var frame := _surf(p, s, at.z, at.y)
-		return frame.origin + frame.basis.z * (t + 0.002), tf.basis.z, col, kind, false)
+		return frame.origin + frame.basis.z * (t + 0.002), tf.basis.z, col, kind, false, divisions)
 
 
+## A number painted on the hull's side s: digits h tall in VehicleMarkings'
+## hull lettering (square bars, the 1 a single upright), centred at (zc, yc),
+## each bar its own patch on the plating. With a `shade` colour each bar casts
+## a painted drop shadow down and to the right of it, as a navy shades the
+## numbers on a grey hull so they stand out from the plating at any distance
+## and in any light.
+static func _digits(k: VehicleModels, m: Node3D, p: Dictionary, s: float, text: String, zc: float, yc: float, h: float, col: Color, shade = null) -> void:
+	var bars := VehicleMarkings.stroke_rects(VehicleMarkings.digit_strokes(text, h, Vector2.ZERO, "hull"), h * 0.16)
+	if shade is Color:
+		var off := h * 0.06
+		for r: Rect2 in bars:
+			var c := r.get_center() + Vector2(off, -off)
+			_decal(k, m, p, s, zc - s * c.x, yc + c.y, r.size.x, r.size.y, "paint", shade, 0.006)
+	for r: Rect2 in bars:
+		# the side reads toward the bow on the right (-z), aft on the left
+		var c := r.get_center()
+		_decal(k, m, p, s, zc - s * c.x, yc + c.y, r.size.x, r.size.y, "paint", col, 0.008 if shade == null else 0.01)
 
-## Seven-segment strokes per digit: a top, b top right, c bottom right, d
-## bottom, e bottom left, f top left, g middle.
-const SEGS := {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+
+## How strongly each coat of a rust streak stains the paint under it: two
+## faint fringes a little wider and longer than the rest first (where the
+## water ran thin, so the streak's edge fades into the paint in steps too
+## small to read as a line), the long pale tail, and the dark core under the
+## weep last. FRINGE counts the fringes, which are laid in the tail's finish.
+const STREAK_STAIN := [0.1, 0.26, 0.5, 0.78, 1.0]
+const FRINGE := 2
+
+## A rust streak's coats (see _coat) on the trawler's steel topsides and on
+## her painted bulwarks and deckhouse, from the pale tail (the fringe is laid
+## in the tail's finish) to the crust.
+const ON_STEEL := ["steel", "steel", "rust_steel"]
+const ON_PAINT := ["plain", "plain", "rust_steel"]
 
 
-## A number painted on the hull's side s: digits h tall, centred at (zc, yc).
-static func _digits(k: VehicleModels, m: Node3D, p: Dictionary, s: float, text: String, zc: float, yc: float, h: float, col: Color) -> void:
-	var w := h * 0.56
-	var th := h * 0.16
-	var pitch := h * 0.78
-	var n := text.length()
-	for i in n:
-		var c := text[i]
-		# where along the side this digit sits: reading from outboard
-		var ox := (i - (n - 1) * 0.5) * pitch
-		var strokes := []
-		if c == "1":
-			strokes.append([0.0, 0.0, th, h])
-		else:
-			for sg in String(SEGS.get(c, "")):
-				match sg:
-					"a":
-						strokes.append([0.0, h * 0.5 - th * 0.5, w, th])
-					"g":
-						strokes.append([0.0, 0.0, w, th])
-					"d":
-						strokes.append([0.0, -h * 0.5 + th * 0.5, w, th])
-					"f":
-						strokes.append([-w * 0.5 + th * 0.5, h * 0.25, th, h * 0.5])
-					"b":
-						strokes.append([w * 0.5 - th * 0.5, h * 0.25, th, h * 0.5])
-					"e":
-						strokes.append([-w * 0.5 + th * 0.5, -h * 0.25, th, h * 0.5])
-					"c":
-						strokes.append([w * 0.5 - th * 0.5, -h * 0.25, th, h * 0.5])
-		for q in strokes:
-			# the side reads toward the bow on the right (-z), aft on the left
-			var z: float = zc - s * (ox + float(q[0]))
-			_decal(k, m, p, s, z, yc + float(q[1]), q[2], q[3], "paint", col, 0.008)
+## Paint `base` stained by rust water of colour `col`, `amount` of the way:
+## the stain filters the paint (blue topsides go a dark brown under it, white
+## a dirty orange) and darkens it a little, as a wash would.
+static func _stain(col: Color, base: Color, amount: float) -> Color:
+	var peak := maxf(col.r, maxf(col.g, col.b))
+	var filt := Color(1, 1, 1).lerp(Color(col.r / peak, col.g / peak, col.b / peak), amount)
+	var c := Color(base.r * filt.r, base.g * filt.g, base.b * filt.b) * (1.0 - 0.18 * amount)
+	return c.lerp(col, amount * amount * 0.6)
+
+
+## The finish a stain's coat is laid in: a dark one (soot, the rust under a
+## weep) is matte, where on gloss paint it would have shone like wet tar;
+## a pale wash keeps the paint's own sheen. `kinds`, when given, names each
+## coat's finish instead: the plating's own for the thin coats, so a stain on
+## steel topsides shades as they do, and rust for the crust under the weep.
+static func _coat(c: Color, kinds: Array, i: int) -> String:
+	if i < kinds.size():
+		return kinds[i]
+	return "plain_dark" if c.get_luminance() < 0.3 else "paint"
+
+
+## A rust streak run down the hull's side s from a weep (a scupper, a hawse, a
+## pinhole in the plating) at (z, top): w wide where it leaves it and h long,
+## narrowing as it wanders a little to one side (`lean`, -1 to 1), darkest
+## near its source, where the water carrying the rust first spreads, and
+## thinning toward `base` (the paint it runs over) further down. `tilt` turns
+## it off the vertical (radians, toward the bow on the side's own right): an
+## exhaust's soot blown aft along the hull by the boat's own way.
+static func _streak(k: VehicleModels, m: Node3D, p: Dictionary, s: float, z: float, top: float, w: float, h: float, col: Color, base: Color, lean := 0.0, t := 0.004, tilt := 0.0, kinds := []) -> void:
+	var coats := _drip(w, h, lean)
+	# (the patch's centre, half its length from the source along its run; a
+	# step along the side is a step of -s in z)
+	var run := Vector2(sin(tilt), -cos(tilt)) * h * 0.5
+	for i in coats.size():
+		# (in _decal's units: twice the real size, about the patch's centre)
+		var shape := PackedVector2Array()
+		for q: Vector2 in coats[i]:
+			shape.append(q * 2.0 + Vector2(0, h))
+		var c := _stain(col, base, STREAK_STAIN[i])
+		_decal(k, m, p, s, z - s * run.x, top + run.y, w, h, _coat(c, kinds, maxi(i - FRINGE, 0)), c, t + i * 0.0012, tilt, shape, 0)
+
+
+## The same streak on a flat wall facing +-x (`s`) at x, from (z, top): a
+## deckhouse's side under a porthole or a leaking gutter.
+static func _wall_streak(k: VehicleModels, m: Node3D, s: float, x: float, z: float, top: float, w: float, h: float, col: Color, base: Color, lean := 0.0, kinds := []) -> void:
+	var coats := _drip(w, h, lean)
+	var wall := VehicleSurface.plane(Vector3(x, top, z), Vector3(0, 0, -s), Vector3.UP)
+	for i in coats.size():
+		var at := Vector3(s * 0.0012 * (i + 1), 0, 0)
+		var c := _stain(col, base, STREAK_STAIN[i])
+		VehicleMarkings.polygons(k, m, [coats[i]], func(q: Vector2) -> Vector3: return wall.sample.call(q) + at,
+			Vector3(s, 0, 0), c, _coat(c, kinds, maxi(i - FRINGE, 0)), false, 0)
+
+
+## Soot on the trawler's funnel (round, 0.3 m in radius at `top`, its upper
+## end, swelling to 0.33 m 2.3 m below), under its black top band, whose foot
+## is at `at` on its axis: the smoke curls down round the stack in the boat's
+## own wake and leaves a grimy collar, its lower edge ragged, reaching `h`
+## down on the after side and a third of that forward, in four coats graded
+## from two faint fringes a little lower than the rest (so the collar fades
+## out down the stack instead of ending at a line) through a grey film over
+## `base` to soot black under the band.
+static func _funnel_soot(k: VehicleModels, m: Node3D, at: Vector3, top: float, h: float, base: Color) -> void:
+	for i in 4:
+		var depth: float = h * float([1.32, 1.15, 1.0, 0.4][i])
+		var lift := 0.006 + i * 0.0012
+		var c := _stain(Color(0.06, 0.055, 0.05), base, float([0.1, 0.24, 0.45, 1.0][i]))
+		# (a strip of narrow panels round the stack, so none cuts a chord
+		# into it, in three sectors each laid facing its own middle; an
+		# outline's x is the angle round from aft)
+		var foot := func(a: float) -> float:
+			return -depth * (0.66 + 0.34 * cos(a) + 0.12 * sin(a * 5.0 + 1.3 + maxi(i - 2, 0)) + 0.07 * sin(a * 9.0 + 0.4))
+		for sector in 3:
+			var a0 := -PI + sector * TAU / 3.0
+			var strips := []
+			for j in 6:
+				var a := a0 + TAU / 18.0 * j
+				var b := a + TAU / 18.0
+				strips.append(PackedVector2Array([Vector2(a, 0.0), Vector2(b, 0.0), Vector2(b, foot.call(b)), Vector2(a, foot.call(a))]))
+			var mid := a0 + PI / 3.0
+			VehicleMarkings.polygons(k, m, strips, func(q: Vector2) -> Vector3:
+				var y := at.y + q.y
+				var r := 0.3 + 0.03 * (top - y) / 2.3 + lift
+				return Vector3(at.x + sin(q.x) * r, y, at.z + cos(q.x) * r),
+				Vector3(sin(mid), 0.0, cos(mid)), c, _coat(c, ["plain", "plain", "plain", "plain_dark"], i), false, 0)
+
+
+## A rust streak's coats as outlines (metres, x across, y up, its top edge at
+## y = 0), one inside the next: each a tongue `w` wide at the top narrowing to
+## a blunt end, the faint fringes a little past the long pale tail, which runs
+## all `h` down, the core under the source a third of it, each one's end
+## drifting off to the side by `lean`.
+static func _drip(w: float, h: float, lean: float) -> Array:
+	var out := []
+	for c: Vector2 in [Vector2(1.3, 1.18), Vector2(1.14, 1.08), Vector2(1.0, 1.0), Vector2(0.8, 0.62), Vector2(0.55, 0.3)]:
+		var a := w * 0.5 * c.x
+		var l := h * c.y
+		var lx := lean * a * 0.8
+		out.append(PackedVector2Array([Vector2(-a, 0), Vector2(a, 0), Vector2(a * 0.88 + lx * 0.3, -l * 0.35), Vector2(a * 0.6 + lx * 0.7, -l * 0.75),
+			Vector2(a * 0.22 + lx, -l), Vector2(-a * 0.22 + lx, -l), Vector2(-a * 0.6 + lx * 0.7, -l * 0.75), Vector2(-a * 0.88 + lx * 0.3, -l * 0.35)]))
+	return out
 
 
 ## A bar of w x d section swept along a path in the y-z plane (a keel and
@@ -305,7 +409,7 @@ static var _meshes := {}
 
 ## A box: chamfered (Res.box) when it's big enough for its edges to catch the
 ## light, a plain one (a quarter of the vertices) for the small parts.
-static func _bx(k: VehicleModels, parent: Node3D, s: Vector3, pos: Vector3, kind: String, col = null, rot := Vector3.ZERO, shadow := true) -> Variant:
+static func _bx(k: VehicleModels, parent: Node3D, s: Vector3, pos: Vector3, kind: String, col: Variant = null, rot := Vector3.ZERO, shadow := true) -> Variant:
 	return k._add(parent, _box_mesh(s), kind, col, pos, rot, Vector3.ONE, shadow)
 
 
@@ -321,7 +425,7 @@ static func _box_mesh(s: Vector3) -> Mesh:
 
 
 ## A rod from a to b (rails, wires, struts): thin ones four-sided and open-ended.
-static func _rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col = null, segs := 6, shadow := false) -> void:
+static func _rod(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col: Variant = null, segs := 6, shadow := false) -> void:
 	k._add(parent, _tube(r, a.distance_to(b), segs if r >= 0.03 else mini(segs, 4)), mat, col, (a + b) * 0.5, VmBoat._aim(b - a), Vector3.ONE, shadow)
 
 
@@ -361,7 +465,7 @@ static func _torus(inner: float, outer: float) -> Mesh:
 				var a: float = TAU * q[0] / rings
 				var b: float = TAU * q[1] / sides
 				c.append([Vector3(cos(a) * (rr + r * cos(b)), r * sin(b), sin(a) * (rr + r * cos(b))), Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))])
-			for t in [0, 1, 2, 0, 2, 3]:
+			for t: int in [0, 1, 2, 0, 2, 3]:
 				st.set_normal(c[t][1])
 				st.add_vertex(c[t][0])
 	var m := st.commit()
@@ -372,26 +476,47 @@ static func _torus(inner: float, outer: float) -> Mesh:
 # --- fittings --------------------------------------------------------------------------
 
 ## A pair of mooring bitts on a base plate, across `yaw`.
-static func _bitts(k: VehicleModels, m: Node3D, pos: Vector3, yaw: float, sc: float, kind: String, col) -> void:
+static func _bitts(k: VehicleModels, m: Node3D, pos: Vector3, yaw: float, sc: float, kind: String, col: Variant) -> void:
 	VehicleMarine.mooring(k, m, pos, Vector3(0.62, 0.35, 0.24) * sc, yaw, "bitts", kind, col)
 
 
-## A coil of rope lying on the deck.
+## A coil of rope lying on the deck: laid mooring line, its hairy twisted
+## strands matte and coarser than any cloth (a wreck's burns away as before).
 static func _coil(k: VehicleModels, m: Node3D, pos: Vector3, r: float, col: Color) -> void:
+	var kind := "fabric" if k.wreck or k.burnt else "rope"
 	for i in 3:
 		var rr := r * (1.0 - i * 0.12)
-		k._add(m, _torus(rr - 0.045, rr), "fabric", col, pos + Vector3(0.02 * i, 0.022 + i * 0.04, -0.015 * i), Vector3.ZERO, Vector3(1, 1.3, 1))
+		k._add(m, _torus(rr - 0.045, rr), kind, col, pos + Vector3(0.02 * i, 0.022 + i * 0.04, -0.015 * i), Vector3.ZERO, Vector3(1, 1.3, 1))
 
 
 ## A life ring on a bracket, its face out along `nrm` (horizontal).
 static func _lifering(k: VehicleModels, m: Node3D, pos: Vector3, nrm: Vector3) -> void:
 	var yaw := atan2(nrm.x, nrm.z)
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2)
-	k._add(m, _torus(0.2, 0.33), "plain", ORANGE, pos, b.get_euler())
-	for i in 4:
-		var a := PI / 4 + i * PI / 2
-		var q := pos + Basis(Vector3.UP, yaw) * Vector3(cos(a) * 0.265, sin(a) * 0.265, 0.0)
-		_bx(k, m, Vector3(0.05, 0.05, 0.135), q, "plain", Color(0.85, 0.85, 0.82), Vector3(0, yaw, a), false)
+	# (closed-cell foam in a PVC skin: smooth and a little glossy, it doesn't
+	# chip and wear like the paint round it; a wreck's is as it was)
+	k._add(m, _torus(0.2, 0.33), "plain" if k.wreck or k.burnt else "coated", ORANGE, pos, b.get_euler())
+	if k.wreck or k.burnt:
+		for i in 4:
+			var a := PI / 4 + i * PI / 2
+			var q := pos + Basis(Vector3.UP, yaw) * Vector3(cos(a) * 0.265, sin(a) * 0.265, 0.0)
+			_bx(k, m, Vector3(0.05, 0.05, 0.135), q, "plain", Color(0.85, 0.85, 0.82), Vector3(0, yaw, a), false)
+	else:
+		# A lifebuoy's retro-reflective tape wraps flush round the ring at
+		# four places, and its grabline runs round the outside in four
+		# bights, seized to the ring at each tape so a man in the water can
+		# get a hand on it anywhere.
+		var face := Basis(Vector3.UP, yaw)
+		var grab := []
+		for i in 4:
+			var a := PI / 4 + i * PI / 2
+			var q := pos + face * Vector3(cos(a) * 0.265, sin(a) * 0.265, 0.0)
+			k._cyl(m, 0.069, 0.069, 0.05, q, VmBoat._aim(face * Vector3(-sin(a), cos(a), 0.0)), "coated", Color(0.86, 0.86, 0.83), 8, false)
+			grab.append(pos + face * Vector3(cos(a) * 0.336, sin(a) * 0.336, 0.0))
+			var mid := a + PI / 4
+			grab.append(pos + face * Vector3(cos(mid) * 0.37, sin(mid) * 0.37 - 0.012, 0.0))
+		grab.append(grab[0])
+		VehicleCloth.rope(k, m, grab, 0.007, Color(0.82, 0.8, 0.72))
 	_bx(k, m, Vector3(0.08, 0.06, 0.12), pos + Vector3(0, 0.31, 0) - nrm * 0.03, "gunmetal_w", null, Vector3(0, yaw, 0), false)
 
 
@@ -401,27 +526,66 @@ static func _liferaft(k: VehicleModels, m: Node3D, pos: Vector3, tilt: float, cr
 	pv.rotation.z = tilt
 	var white := Color(0.86, 0.86, 0.82)
 	k._cyl(pv, 0.29, 0.29, 0.9, Vector3(0, 0.31, 0), Vector3(PI / 2, 0, 0), "plain", white, 16)
-	for e in [-1.0, 1.0]:
+	for e: float in [-1.0, 1.0]:
 		k._add(pv, Res.sphere(0.29, 10), "plain", white, Vector3(0, 0.31, e * 0.45), Vector3.ZERO, Vector3(1, 1, 0.42))
 	k._cyl(pv, 0.305, 0.305, 0.05, Vector3(0, 0.31, 0), Vector3(PI / 2, 0, 0), "plain", white.darkened(0.12), 16, false)
-	for dz in [-0.32, 0.32]:
-		k._cyl(pv, 0.298, 0.298, 0.035, Vector3(0, 0.31, dz), Vector3(PI / 2, 0, 0), "plain", Color(0.2, 0.2, 0.2), 16, false)
+	# (the lashing straps over it are polyester webbing, a wreck's as before)
+	var lash := "plain" if k.wreck or k.burnt else "webbing"
+	for dz: float in [-0.32, 0.32]:
+		k._cyl(pv, 0.298, 0.298, 0.035, Vector3(0, 0.31, dz), Vector3(PI / 2, 0, 0), lash, Color(0.2, 0.2, 0.2), 16, false)
 		# the cradle's saddle
 		_bx(k, pv, Vector3(0.62, 0.12, 0.08), Vector3(0, 0.06, dz), "paint", cradle_col)
 	_bx(k, pv, Vector3(0.1, 0.05, 0.9), Vector3(0.24, 0.02, 0), "paint", cradle_col)
 	_bx(k, pv, Vector3(0.1, 0.05, 0.9), Vector3(-0.24, 0.02, 0), "paint", cradle_col)
+	if not (k.wreck or k.burnt):
+		# The straps meet in the hydrostatic release on the cradle's rail,
+		# which frees the canister if the ship sinks under it, and the
+		# painter runs from the canister's end to the release's weak link,
+		# so the raft inflates on the end of it.
+		_bx(k, pv, Vector3(0.07, 0.08, 0.06), Vector3(0.265, 0.085, 0.0), "plain_dark", Color(0.12, 0.12, 0.13), Vector3.ZERO, false)
+		_bx(k, pv, Vector3(0.02, 0.04, 0.035), Vector3(0.305, 0.09, 0.0), "plain", Color(0.86, 0.4, 0.1), Vector3.ZERO, false)
+		VehicleCloth.rope(k, pv, [Vector3(0.0, 0.31, 0.57), Vector3(0.16, 0.14, 0.54), Vector3(0.3, 0.06, 0.4), Vector3(0.315, 0.08, 0.03)], 0.006, Color(0.78, 0.76, 0.68))
 	VmBoat._bake(k, pv)
 
 
+## The tarpaulin over a fish hold's hatch boards (a 1.4 by 1.3 m coaming,
+## `top` the middle of the boards' top): thrown over them, lying in loose
+## lumps on the boards and hanging down over the coaming's sides, held by two
+## lines lashed across it to the coaming's cleats, as a crew leaves a hatch
+## they open every haul.
+static func _hatch_tarp(k: VehicleModels, m: Node3D, top: Vector3, col: Color) -> void:
+	var xs: Array[float] = [-0.715, -0.705, -0.62, -0.3, 0.0, 0.3, 0.62, 0.705, 0.718]
+	var xd: Array[float] = [-0.27, -0.015, 0.0, 0.0, 0.0, 0.0, 0.0, -0.015, -0.21]
+	var zs: Array[float] = [-0.665, -0.655, -0.55, -0.25, 0.05, 0.35, 0.55, 0.655, 0.668]
+	var zd: Array[float] = [-0.19, -0.015, 0.0, 0.0, 0.0, 0.0, 0.0, -0.015, -0.28]
+	var pts := PackedVector3Array()
+	for j in zs.size():
+		for i in xs.size():
+			var x: float = xs[i]
+			var z: float = zs[j]
+			var hang := minf(xd[i], zd[j])
+			# (lumps where the cloth has bunched, none along the hanging edges)
+			var lump := (0.034 * maxf(0.0, sin(x * 4.3 + z * 6.1 + 0.7)) + 0.008 * sin(x * 9.0 - z * 7.0)) * (1.0 if hang == 0.0 else 0.0)
+			pts.append(Vector3(x, 0.012 + hang + lump, z))
+	k._add(m, VehicleMarine.cloth("ship_tr_tarp", pts, xs.size(), zs.size()), "canvas", col, top)
+	var line := Color(0.62, 0.56, 0.42)
+	for z: float in [-0.32, 0.3]:
+		VehicleCloth.rope(k, m, [top + Vector3(-0.728, -0.2, z), top + Vector3(-0.712, 0.0, z), top + Vector3(-0.3, 0.05, z), top + Vector3(0.3, 0.05, z), top + Vector3(0.712, 0.0, z), top + Vector3(0.728, -0.2, z)], 0.009, line)
+
+
 ## A mushroom ventilator on the deck.
-static func _vent(k: VehicleModels, m: Node3D, pos: Vector3, kind: String, col) -> void:
+static func _vent(k: VehicleModels, m: Node3D, pos: Vector3, kind: String, col: Variant) -> void:
 	k._cyl(m, 0.09, 0.1, 0.32, pos + Vector3(0, 0.16, 0), Vector3.ZERO, kind, col, 10)
 	k._cyl(m, 0.17, 0.12, 0.08, pos + Vector3(0, 0.36, 0), Vector3.ZERO, kind, col, 12)
 
 
-## A flag on a staff's head at pos (its hoist), flying aft along +z.
+## A flag on a staff's head at pos (its hoist), flying aft along +z: the
+## slack ensign (VehicleMarine.ensign); a wreck's is the stiff old one.
 static func _flag(k: VehicleModels, m: Node3D, pos: Vector3, team: int, w: float, h: float) -> void:
 	if team < 0 or team >= Defs.TEAM_COLORS.size() or k.burnt:
+		return
+	if not k.wreck:
+		VehicleMarine.ensign(k, m, pos, team, w, h)
 		return
 	var tc: Color = Defs.TEAM_COLORS[team].lerp(Color(0.45, 0.45, 0.42), 0.35).darkened(0.12)
 	var n := 3
@@ -437,23 +601,15 @@ static func _flag(k: VehicleModels, m: Node3D, pos: Vector3, team: int, w: float
 		x += sin(a) * l
 
 
-## A whip antenna on its base, raked `rake` aft.
+## A whip antenna on its insulator base, raked `rake` aft.
 static func _whip(k: VehicleModels, m: Node3D, pos: Vector3, h: float, rake := 0.06) -> void:
-	k._cyl(m, 0.035, 0.045, 0.16, pos + Vector3(0, 0.08, 0), Vector3.ZERO, "plain", Color(0.82, 0.82, 0.79), 8, false)
-	_rod(k, m, pos + Vector3(0, 0.15, 0), pos + Vector3(0, h, h * rake), 0.012, "gunmetal_w", null, 4)
+	VehicleFittings.antenna(k, m, pos, 0.0, Vector3(0, h, h * rake), 0.012, "gunmetal_w", null, "whip", Vector3(0.035, 0.045, 0.16))
 
 
-## A searchlight on a yoke: lamp drum, glass, a handle at the back.
+## A searchlight on a yoke over its pedestal at pos, trained `yaw` off the
+## bow: lamp drum, lens, a training handle at the back.
 static func _searchlight(k: VehicleModels, m: Node3D, pos: Vector3, yaw: float, col: Color, kind := "paint") -> void:
-	var b := Basis(Vector3.UP, yaw)
-	k._cyl(m, 0.05, 0.07, 0.14, pos + Vector3(0, 0.07, 0), Vector3.ZERO, kind, col, 10)
-	_bx(k, m, Vector3(0.36, 0.03, 0.06), pos + Vector3(0, 0.15, 0), kind, col, Vector3(0, yaw, 0))
-	for sx in [-0.17, 0.17]:
-		_bx(k, m, Vector3(0.03, 0.2, 0.06), pos + b * Vector3(sx, 0.25, 0), kind, col, Vector3(0, yaw, 0))
-	var c := pos + Vector3(0, 0.3, 0)
-	k._cyl(m, 0.14, 0.12, 0.3, c, (b * Basis(Vector3.RIGHT, PI / 2)).get_euler(), kind, col, 14)
-	k._cyl(m, 0.125, 0.125, 0.01, c + b * Vector3(0, 0, -0.152), (b * Basis(Vector3.RIGHT, PI / 2)).get_euler(), "glass", Color(0.75, 0.75, 0.7), 14, false)
-	_rod(k, m, c + b * Vector3(0, 0.0, 0.15), c + b * Vector3(0, 0.0, 0.3), 0.015, "gunmetal_w")
+	VehicleFittings.searchlight(k, m, pos + Vector3(0, 0.3, 0), Basis(Vector3.UP, yaw) * Vector3.FORWARD, 0.12, 0.3, "yoke", pos, kind, col, 0.14, true)
 
 
 # --- weapons -----------------------------------------------------------------------------
@@ -473,47 +629,63 @@ static func _mk38(k: VehicleModels, m: Node3D, pos: Vector3, col: Color) -> Node
 	k._cyl(m, 0.53, 0.53, 0.03, pos + Vector3(0, 0.56, 0), Vector3.ZERO, "gunmetal_w", null, 20, false)
 	var tv := k._pivot(m, pos + Vector3(0, 0.57, 0))
 	# the carriage: a low chamfered box on the turntable, the trunnion arms
-	k._add(tv, VehicleModels.loft("ship_mk38_carr", VmBoat._rr(1.0, 1.05, 0.08, 0.22, 0.12), VmBoat._rr(0.9, 0.9, 0.1, 0.16, 0.08), 0.0, 0.2), cm, col, Vector3.ZERO)
-	for sx in [-1.0, 1.0]:
+	k._add(tv, VehicleModels.loft("ship_mk38_carr", VmBoat._rr(1.0, 1.05, 0.08, 0.22, 0.12), VmBoat._rr(0.9, 0.9, 0.1, 0.16, 0.08), 0.0, 0.2, 0.03), cm, col, Vector3.ZERO)
+	for sx: float in [-1.0, 1.0]:
 		k._add(tv, VehicleModels.extrude_x("ship_mk38_arm", [-0.28, 0.18, 0.32, 0.18, 0.22, 0.66, -0.12, 0.66], -0.05, 0.05), cm, col, Vector3(sx * 0.37, 0, 0))
 		k._cyl(tv, 0.09, 0.09, 0.06, Vector3(sx * 0.43, 0.58, 0.04), Vector3(0, 0, PI / 2), "gunmetal_w", null, 12, false)
 	# the cradle housing: chamfered section, its nose tapering round the barrel
 	var sec := func(z: float, f: float) -> PackedVector3Array:
 		return VmBoat._rz([0.27 * f, 0.38, 0.27 * f, 0.7, 0.19 * f, 0.79, -0.19 * f, 0.79, -0.27 * f, 0.7, -0.27 * f, 0.38], z)
 	k._add(tv, VehicleModels.solid([sec.call(-0.66, 0.55), sec.call(-0.5, 1.0), sec.call(0.62, 1.0), sec.call(0.72, 0.9)], "ship_mk38_house"), cm, col, Vector3.ZERO)
-	for z in [-0.2, 0.25]:
+	for z: float in [-0.2, 0.25]:
 		_bx(k, tv, Vector3(0.56, 0.012, 0.02), Vector3(0, 0.795, z), "gunmetal_w", null, Vector3.ZERO, false)
-	# the barrel: a support sleeve, the long tapering tube, a muzzle device
-	k._cyl(tv, 0.075, 0.085, 0.3, Vector3(0, 0.58, -0.78), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 12)
-	k._cyl(tv, 0.03, 0.042, 1.72, Vector3(0, 0.58, -1.78), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 10)
-	k._cyl(tv, 0.045, 0.045, 0.16, Vector3(0, 0.58, -2.56), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 10)
-	# the electro-optical sight on the left, its windows forward
-	_bx(k, tv, Vector3(0.08, 0.1, 0.3), Vector3(-0.34, 0.6, -0.1), cm, col)
-	k._add(tv, VehicleModels.loft("ship_mk38_eos", VmBoat._rr(0.28, 0.46, 0.0, 0.06, 0.04), VmBoat._rr(0.24, 0.4, 0.02, 0.05, 0.03), 0.0, 0.4), cm, col, Vector3(-0.53, 0.44, -0.12))
-	_bx(k, tv, Vector3(0.16, 0.1, 0.012), Vector3(-0.53, 0.72, -0.35), "glass", null, Vector3.ZERO, false)
-	_bx(k, tv, Vector3(0.1, 0.08, 0.012), Vector3(-0.53, 0.58, -0.35), "glass", null, Vector3.ZERO, false)
-	_bx(k, tv, Vector3(0.3, 0.02, 0.2), Vector3(-0.53, 0.855, -0.3), cm, col, Vector3(-0.12, 0, 0), false)
-	# the ammunition box on the right and its feed chute into the receiver
+	# the barrel: a support sleeve out of the housing's nose, the long tube, a
+	# muzzle device on its end
+	VehicleWeapons.autocannon(k, tv, Vector3(0, 0.58, -0.63), Vector3(0, 0.58, -2.64), Vector2(0.08, 0.3), Vector2(0.03, 0.042), Vector2(0.045, 0.16))
+	# the electro-optical sight on the left, on its arm off the housing: the
+	# head's three windows forward (the TV camera's over the thermal
+	# imager's, the laser rangefinder's small one beside), bezelled, under
+	# their visors
+	_bx(k, tv, Vector3(0.12, 0.1, 0.3), Vector3(-0.33, 0.6, -0.1), cm, col)
+	VehicleMounts.sight(k, tv, Vector3(-0.53, 0.64, -0.12), Vector3(0.28, 0.4, 0.46), [Rect2(Vector2(-0.045, 0.09), Vector2(0.15, 0.1)), Rect2(Vector2(-0.045, -0.06), Vector2(0.15, 0.1)), Rect2(Vector2(0.09, -0.06), Vector2(0.05, 0.05))], cm, col)
+	# the ammunition box on the right, its lid's seam and the two latches
+	# that clamp it, and the ribbed chute the linked rounds ride up out of
+	# it and into the receiver's feed
 	_bx(k, tv, Vector3(0.26, 0.38, 0.66), Vector3(0.52, 0.42, 0.18), cm, col.darkened(0.06))
-	_bx(k, tv, Vector3(0.2, 0.06, 0.2), Vector3(0.38, 0.66, 0.0), "gunmetal_w", null, Vector3(0, 0, -0.5))
-	for z in [-0.05, 0.4]:
-		_bx(k, tv, Vector3(0.28, 0.03, 0.04), Vector3(0.52, 0.62, z), "gunmetal_w", null, Vector3.ZERO, false)
+	_bx(k, tv, Vector3(0.268, 0.008, 0.668), Vector3(0.52, 0.55, 0.18), "plain_dark", Color(0.12, 0.13, 0.13), Vector3.ZERO, false)
+	for z: float in [-0.05, 0.4]:
+		_bx(k, tv, Vector3(0.012, 0.07, 0.04), Vector3(0.656, 0.55, z), "gunmetal_w", null, Vector3.ZERO, false)
+		_bx(k, tv, Vector3(0.28, 0.02, 0.04), Vector3(0.52, 0.62, z), "gunmetal_w", null, Vector3.ZERO, false)
+	var feed: Array[Vector3] = [Vector3(0.5, 0.6, -0.04), Vector3(0.45, 0.71, -0.06), Vector3(0.35, 0.73, -0.08), Vector3(0.26, 0.66, -0.1)]
+	VehicleFrames.path(k, tv, feed, 0.045, "metal_dark", null, 8)
+	for i in feed.size() - 1:
+		k._add(tv, Res.torus(0.04, 0.054), "metal_dark", null, feed[i].lerp(feed[i + 1], 0.5), VehicleFrames.aim(feed[i + 1] - feed[i]).get_euler(), Vector3.ONE, false)
 	# the spent case chute under the housing, a cable loom at the back
 	_bx(k, tv, Vector3(0.12, 0.2, 0.14), Vector3(0, 0.3, -0.2), "gunmetal_w")
 	_rod(k, tv, Vector3(-0.2, 0.42, 0.68), Vector3(-0.32, 0.12, 0.5), 0.03, "rubber", null, 6)
 	return tv
 
 
-## The M2 .50 cal on a pedestal mount: a post with a flange, the cradle,
-## receiver, barrel with its carrying handle and flash hider, spade grips, the
-## ammo can on the left. Trained `yaw` (0 = forward), elevated `el`.
+## The M2 .50 cal on a shipboard stanchion mount: the pedestal on its deck
+## plate with four braced feet, the swivel and yoke on top with the gun's
+## trunnion block between the cheeks, the receiver, barrel with its carrying
+## handle and flash hider, spade grips, the ammo can on the left and the
+## canvas bag under the receiver that catches the spent brass and links (a
+## ship's gun throws them on a deck the crew has to stand on). Trained `yaw`
+## (0 = forward), elevated `el`.
 static func _m2(k: VehicleModels, m: Node3D, pos: Vector3, yaw: float, el := 0.06) -> void:
-	k._cyl(m, 0.14, 0.15, 0.03, pos + Vector3(0, 0.015, 0), Vector3.ZERO, "gunmetal_w", null, 12)
-	k._cyl(m, 0.05, 0.06, 0.85, pos + Vector3(0, 0.44, 0), Vector3.ZERO, "gunmetal_w", null, 10)
-	var pv := k._pivot(m, pos + Vector3(0, 0.88, 0))
+	var pv := k._pivot(m, pos + Vector3(0, 0.78, 0))
 	pv.rotation = Vector3(el, yaw, 0)
-	_bx(k, pv, Vector3(0.1, 0.1, 0.26), Vector3(0, 0.02, 0.0), "gunmetal_w")
-	VehicleWeapons.hmg(k, pv, Vector3(0, 0.13, -0.05), Vector3(0, 0.13, -1.625), 0.9, -1.0, true, "gunmetal_w", Color(0.3, 0.33, 0.22))
+	# (an HMG of size 0.9: its trunnion block 0.1 under the receiver's axis and
+	# 0.22 ahead of its centre, so the gun sits back over the post)
+	var head := k._pivot(m, pv.position)
+	head.rotation.y = yaw
+	VehicleMounts.pedestal(k, m, pos, pv.position, head, "gunmetal_w", null, 0.42, Vector2(0.055, 0.065), 4, Vector3(0.1, 0.15, 0.16))
+	k._fold(head)
+	VehicleWeapons.hmg(k, pv, Vector3(0, 0.23, 0.216), Vector3(0, 0.23, -1.359), 0.9, -1.0, true, "gunmetal_w", Color(0.3, 0.33, 0.22))
+	# the brass bag under the ejection port, hung off the receiver's back
+	k._bag(pv, Vector3(0.11, 0.15, 0.2), Vector3(0, 0.07, 0.28), "canvas", Color(0.36, 0.35, 0.26))
+	_rod(k, pv, Vector3(-0.05, 0.14, 0.19), Vector3(0.05, 0.14, 0.19), 0.006, "steel", null, 6, false)
 	VmBoat._bake(k, pv)
 
 
@@ -537,22 +709,19 @@ static func _zu23(k: VehicleModels, m: Node3D, pos: Vector3, col: Color) -> Node
 		# crude welds: a gusset onto the deck plate
 		_bx(k, m, Vector3(0.16, 0.08, 0.16), tip + Vector3(0, 0.04, 0), "steel", RUST.lerp(Color(0.25, 0.25, 0.24), 0.4))
 	var tv := k._pivot(m, pos + Vector3(0, 0.24, 0))
-	k._cyl(tv, 0.46, 0.46, 0.06, Vector3(0, 0.03, 0), Vector3.ZERO, cm, col, 16)
+	VehicleMounts.turret_ring(k, tv, Vector3(0, 0.03, 0), 0.46, 0.46, 0.06, cm, col, 16)
 	# the upper carriage: a floor, two side frames up to the trunnions
 	_bx(k, tv, Vector3(1.1, 0.06, 1.0), Vector3(0, 0.09, 0.15), cm, col)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		k._add(tv, VehicleModels.extrude_x("ship_zu_frame", [0.55, 0.1, -0.35, 0.1, -0.2, 0.72, 0.25, 0.72], -0.03, 0.03), cm, col, Vector3(sx * 0.3, 0, 0))
 	k._cyl(tv, 0.05, 0.05, 0.72, Vector3(0, 0.66, -0.02), Vector3(0, 0, PI / 2), gm, null, 10)
 	var el := k._pivot(tv, Vector3(0, 0.66, -0.02))
 	el.rotation.x = 0.16
-	for sx in [-0.16, 0.16]:
-		# receivers, barrel jackets, barrels and flash hiders
+	for sx: float in [-0.16, 0.16]:
+		# receivers, then each barrel from its jacket to the slotted flash hider
 		VehicleMounts.receiver(k, el, Vector3(0.14, 0.2, 1.05), Vector3(sx, 0.02, 0.05), gm)
-		k._cyl(el, 0.06, 0.06, 0.4, Vector3(sx, 0.04, -0.66), Vector3(PI / 2, 0, 0), gm, null, 10)
-		k._cyl(el, 0.032, 0.036, 1.6, Vector3(sx, 0.04, -1.65), Vector3(PI / 2, 0, 0), gm, null, 8)
-		k._cyl(el, 0.05, 0.05, 0.3, Vector3(sx, 0.04, -2.55), Vector3(PI / 2, 0, 0), gm, null, 10)
-		for z in [-2.48, -2.6]:
-			_bx(k, el, Vector3(0.11, 0.02, 0.03), Vector3(sx, 0.04, z), gm, null, Vector3.ZERO, false)
+		VehicleWeapons.autocannon(k, el, Vector3(sx, 0.04, -0.46), Vector3(sx, 0.04, -2.7), Vector2(0.06, 0.4), Vector2(0.032, 0.03), Vector2(0.03, 0.001), gm)
+		VehicleWeapons.cone_hider(k, el, Vector3(sx, 0.04, -2.7), 0.03, 0.05, 0.27)
 		# the box magazine on the gun's outer side
 		var ox: float = signf(sx) * 0.37
 		_bx(k, el, Vector3(0.2, 0.36, 0.52), Vector3(ox, 0.08, 0.05), cm, col.darkened(0.08))
@@ -560,43 +729,41 @@ static func _zu23(k: VehicleModels, m: Node3D, pos: Vector3, col: Color) -> Node
 	# the cradle tying the two guns, the sight standing up on the left
 	_bx(k, el, Vector3(0.5, 0.12, 0.3), Vector3(0, -0.06, -0.2), cm, col)
 	_bx(k, el, Vector3(0.12, 0.34, 0.14), Vector3(-0.08, 0.3, 0.12), gm)
-	_bx(k, el, Vector3(0.24, 0.16, 0.2), Vector3(-0.08, 0.5, 0.1), gm)
-	_bx(k, el, Vector3(0.16, 0.1, 0.012), Vector3(-0.08, 0.5, -0.006), "glass", null, Vector3.ZERO, false)
+	VehicleMounts.sight(k, el, Vector3(-0.08, 0.5, 0.1), Vector3(0.24, 0.16, 0.2), [Rect2(Vector2.ZERO, Vector2(0.16, 0.1))], gm)
 	k.mg_tip = k._tip(el, Vector3(0, 0.04, -2.72))
-	# two seats with backrests behind the guns, handwheels in front of them
-	for sx in [-1.0, 1.0]:
-		_bx(k, tv, Vector3(0.34, 0.06, 0.32), Vector3(sx * 0.55, 0.48, 0.55), "plain_dark", Color(0.16, 0.15, 0.13))
-		_bx(k, tv, Vector3(0.32, 0.3, 0.05), Vector3(sx * 0.55, 0.66, 0.73), "plain_dark", Color(0.16, 0.15, 0.13), Vector3(-0.2, 0, 0))
+	# two seats with backrests behind the guns, each on its post, handwheels
+	# in front of them
+	for sx: float in [-1.0, 1.0]:
+		VehicleCab.seat(k, tv, Vector3(sx * 0.55, 0.48, 0.55), Vector3(0.34, 0.3, 0.32), Vector3.ZERO, Color(0.16, 0.15, 0.13), "plain_dark")
 		_rod(k, tv, Vector3(sx * 0.55, 0.12, 0.55), Vector3(sx * 0.55, 0.45, 0.55), 0.03, gm, null, 6, true)
 		k._add(tv, _torus(0.11, 0.14), gm, null, Vector3(sx * 0.5, 0.62, 0.22), Vector3(0, 0, PI / 2))
 		_rod(k, tv, Vector3(sx * 0.46, 0.62, 0.22), Vector3(sx * 0.33, 0.62, 0.22), 0.02, gm)
 	# a slab of steel plate welded on in front of the cradle
 	_bx(k, tv, Vector3(0.95, 0.34, 0.03), Vector3(0, 0.36, -0.64), "steel", Color(0.31, 0.3, 0.26), Vector3(-0.08, 0, 0))
-	VmBoat._bake(k, el)  # (the muzzle marker moves with the rest)
+	# (the cradle stays a pivot of its own: the gun crew lay it, see
+	# VehicleModels._mount_guns)
 	return tv
 
 
-## DShK 12.7 mm on a pintle: the post, the cradle, the receiver, the finned
-## barrel and its big muzzle brake, spade grips, a 50-round box on the left,
-## a scrap-steel shield in front. Trained `yaw`.
+## DShK 12.7 mm on a pintle: the post, the cradle, the gun itself (the
+## ground forces' DShK: its finned barrel, the flat muzzle brake, the ring
+## sight, wooden spade grips, the 50-round box on the left), a scrap-steel
+## shield in front. Trained `yaw`.
 static func _dshk(k: VehicleModels, m: Node3D, pos: Vector3, yaw: float) -> void:
 	var gm := "gunmetal_w"
-	k._cyl(m, 0.06, 0.07, 0.95, pos + Vector3(0, 0.47, 0), Vector3.ZERO, gm, null, 10)
+	var pv := k._pivot(m, pos + Vector3(0, 0.97, 0))
+	pv.rotation = Vector3(0.1, yaw, 0)
+	# the pintle (its socket on the roof, the post, the cradle under the
+	# receiver) and three legs welded on to steady it
+	VehicleMounts.pintle(k, m, pos, pv.transform * Vector3(0, 0.12, 0.0), gm, null, Vector2(0.06, 0.07), Vector2(0.13, 0.15), -pv.basis.z)
 	_rod(k, m, pos + Vector3(0, 0.3, 0), pos + Vector3(0.35, 0.0, 0.2), 0.025, gm, null, 6, true)
 	_rod(k, m, pos + Vector3(0, 0.3, 0), pos + Vector3(-0.35, 0.0, 0.2), 0.025, gm, null, 6, true)
 	_rod(k, m, pos + Vector3(0, 0.3, 0), pos + Vector3(0.0, 0.0, -0.4), 0.025, gm, null, 6, true)
-	var pv := k._pivot(m, pos + Vector3(0, 0.97, 0))
-	pv.rotation = Vector3(0.1, yaw, 0)
-	_bx(k, pv, Vector3(0.1, 0.12, 0.3), Vector3(0, 0.0, 0.0), gm)
-	_bx(k, pv, Vector3(0.14, 0.17, 0.7), Vector3(0, 0.12, 0.0), gm)
-	for i in 6:
-		k._cyl(pv, 0.05, 0.05, 0.035, Vector3(0, 0.13, -0.42 - i * 0.07), Vector3(PI / 2, 0, 0), gm, null, 10, false)
-	k._cyl(pv, 0.026, 0.026, 1.1, Vector3(0, 0.13, -0.92), Vector3(PI / 2, 0, 0), gm, null, 6)
-	_bx(k, pv, Vector3(0.11, 0.09, 0.16), Vector3(0, 0.13, -1.5), gm)
-	for sx in [-0.07, 0.07]:
-		_rod(k, pv, Vector3(sx, 0.1, 0.33), Vector3(sx, 0.2, 0.42), 0.017, "wood_dark", null, 6, true)
-	_bx(k, pv, Vector3(0.14, 0.22, 0.3), Vector3(-0.17, 0.07, 0.0), "paint", Color(0.3, 0.33, 0.22))
-	_bx(k, pv, Vector3(0.5, 0.32, 0.025), Vector3(0, 0.06, -0.4), "steel", Color(0.32, 0.31, 0.27), Vector3(-0.1, 0, 0))
+	VmCore._dshk(k, pv, Vector3(0, 0.12, 0.0))
+	# the shield: a slab of plate cut from the hull's scrap, notched for the
+	# barrel and the gas tube under it, clamped to the cradle just ahead of
+	# the receiver (it turns with the gun), so the ring sight stands over it
+	VmCore._shield_face(k, pv, 0.0, 0.21, 0.52, -0.12, 0.27, [Rect2(-0.05, 0.03, 0.1, 0.16)], [false], "steel", 0.02)
 	VmBoat._bake(k, pv)
 
 
@@ -619,10 +786,17 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	var zs: float = zt - float(p["len"])
 	_hull_bands(k, m, p, "ship_pb", ["plain", Color(0.3, 0.13, 0.11), "plain", blk, "plain", grey], "plain", grey, 0.07, 0.56)
 	var all := _hull(p)
-	k._add(m, _deck_mesh("ship_pb_deck", all, 0.09, 0.012), "nonslip", dkc, Vector3.ZERO)
+	# The deck runs out under the forward bulwark's inner face (0.07 in), as
+	# on the trawler: 9 cm in, the grey of the hull's top showed as a pale
+	# line along its foot. Aft, the margin it leaves still carries the toe
+	# rail. (A wreck's deck stays as it was.)
+	if k.wreck:
+		k._add(m, _deck_mesh("ship_pb_deck", all, 0.09, 0.012), "nonslip", dkc, Vector3.ZERO)
+	else:
+		k._add(m, _deck_mesh("ship_pb_deck_in", all, 0.06, 0.012), "nonslip", dkc, Vector3.ZERO)
 	# spray rails and chine flats on the bottom, the rubbing strake under the
 	# deck edge, a toe rail round the open decks, a capping on the bulwark
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var sp1 := []
 		var sp2 := []
 		var ch := []
@@ -654,11 +828,13 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 		for i in 9:
 			var z := -4.6 + i * 1.8
 			_decal(k, m, p, s, z, _dk(p, z) - 0.06, 0.32, 0.07, "plain_dark", Color(0.05, 0.05, 0.05))
-		for z in [9.6, 10.4]:
+		for z: float in [9.6, 10.4]:
 			var tf := _surf(p, s, z, 1.75)
 			k._cyl(m, 0.11, 0.11, 0.05, tf.origin, (tf.basis * Basis(Vector3.RIGHT, PI / 2)).get_euler(), "plain_dark", Color(0.05, 0.05, 0.05), 12, false)
-			_decal(k, m, p, s, z + 0.32, 1.8, 0.55, 0.16, "plain", Color(0.3, 0.31, 0.31), 0.004)
-		_digits(k, m, p, s, str(1 + seed % 12), -6.9, 2.25, 0.9, Color(0.06, 0.06, 0.06))
+			# the diesel's soot, blown aft along the hull from the outlet and
+			# sagging a little as it goes
+			_streak(k, m, p, s, z + 0.08, 1.75, 0.24, 1.1 if z < 10.0 else 0.75, Color(0.07, 0.07, 0.068), HAZE, 0.3, 0.004, -s * (PI * 0.5 - 0.12), ["plain", "plain", "plain_dark"])
+		_digits(k, m, p, s, str(1 + seed % 12), -6.9, 2.28, 1.0, Color(0.86, 0.86, 0.83), Color(0.06, 0.06, 0.06))
 		# draft marks at the stem and stern
 		for i in 4:
 			var y := 0.6 + i * 0.3
@@ -675,7 +851,7 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	var ab := [-2.12, -0.6, 2.12, -0.6, 2.12, 4.0, 1.85, 4.5, -1.85, 4.5, -2.12, 4.0]
 	var at := [-1.98, -0.6, 1.98, -0.6, 1.98, 3.92, 1.73, 4.38, -1.73, 4.38, -1.98, 3.92]
 	var ya := 4.55
-	k._add(m, VehicleModels.solid([VmBoat._ry(ab, y0), VmBoat._ry(at, ya)], "ship_pb_after"), "plain", sup, Vector3.ZERO)
+	k._add(m, VehicleModels.solid([VmBoat._ry(ab, y0), VmBoat._ry(at, ya)], "ship_pb_after", false, 0.04), "plain", sup, Vector3.ZERO)
 	# the window band: dark surrounds, then the panes, pillars between them
 	var inside := Vector3(0, 4.3, -2.0)
 	var wband := Color(0.13, 0.13, 0.14)
@@ -696,24 +872,35 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 			var tb := (i + 0.95) / np
 			VmBoat._panel(k, m, p0.lerp(p1, ta), p0.lerp(p1, tb), q0.lerp(q1, tb), q0.lerp(q1, ta), inside, 0.05, 0.03, "glass", Color(0.12, 0.15, 0.18), 0.0)
 	# window pillars at the facet corners, wipers on the windscreen
-	for i in [0, 1, 2, 5]:
+	for i: int in [0, 1, 2, 5]:
 		_rod(k, m, VmBoat._pt(sill, i, y1), VmBoat._pt(roof, i, y2), 0.045, "plain", sup, 6, true)
 	for i in 3:
 		var bx := -0.75 + i * 0.75
 		VehicleFittings.wiper(k, m, Vector3(bx, y1 + 0.12, -4.66), Vector3(bx + 0.08, y1 + 0.75, -4.24), Vector3.RIGHT, Vector3(0, 0.42, -0.63), 0.52)
 	# the roof, its visor over the windscreen, a coaming round its edge
 	var rc := VmBoat._scale_xz(roof, 1.04, -2.2)
-	k._add(m, VehicleModels.solid([VmBoat._ry(rc, y2 - 0.02), VmBoat._ry(rc, y2 + 0.1)], "ship_pb_roof"), "plain", sup, Vector3.ZERO)
+	k._add(m, VehicleModels.solid([VmBoat._ry(rc, y2 - 0.02), VmBoat._ry(rc, y2 + 0.1)], "ship_pb_roof", false, 0.035, 0.02), "plain", sup, Vector3.ZERO)
+	# the roof is a working deck (the mast, the radar and the lights are
+	# tended from it): deck-grey non-skid inside a margin of the house's
+	# haze grey, as the Navy coats every surface a sailor walks on, so from
+	# above it reads as deck, not as a pale slab in the sun
+	if not k.wreck and not k.burnt:
+		var rm := VmBoat._scale_xz(roof, 0.9, -2.2)
+		k._add(m, VehicleModels.solid([VmBoat._ry(rm, y2 + 0.1), VmBoat._ry(rm, y2 + 0.112)], "ship_pb_roofmat"), "nonslip", dkc, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	# (the visor's brim runs out level with the roof's edge, as the house's
+	# own: drooped 13 degrees toward the bow quarters, the corner ones caught
+	# the sun square on and glared pure white over the panes)
+	var droop := 0.1 if k.wreck or k.burnt else 0.02
 	for f in [[5, 0], [0, 1], [1, 2]]:
 		var a := VmBoat._pt(rc, f[0], y2 + 0.06)
 		var b := VmBoat._pt(rc, f[1], y2 + 0.06)
 		var o := Vector3((b - a).z, 0, -(b - a).x).normalized() * 0.42
-		VmBoat._panel(k, m, a, b, b + o + Vector3(0, -0.1, 0), a + o + Vector3(0, -0.1, 0), Vector3(0, 0, -2.0), 0.0, 0.04, "plain", sup, 0.0)
+		VmBoat._panel(k, m, a, b, b + o + Vector3(0, -droop, 0), a + o + Vector3(0, -droop, 0), Vector3(0, 0, -2.0), 0.0, 0.04, "plain", sup, 0.0)
 	# the pilothouse's after wall above the after house: two small windows, a door to the roof
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		VehicleGlazing.rectangle(k, m, Vector2(0.6, 0.32), Vector3(sx * 1.1, 4.82, -0.44), Vector3.ZERO, false, Color(0.12, 0.15, 0.18), 0.03)
 	# the after house: doors and portholes in its sides, a ladder up its back
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var xw := func(y: float) -> float:
 			return lerpf(2.12, 1.98, (y - y0) / (ya - y0))
 		for dz in [[0.35, 1.2]]:
@@ -723,12 +910,13 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 			var c1 := Vector3(s * xw.call(dy0), dy0, dz[1])
 			var c2 := Vector3(s * xw.call(dy1), dy1, dz[1])
 			var c3 := Vector3(s * xw.call(dy1), dy1, dz[0])
+			# the frame round the opening, the watertight door in it and its dogs
 			VmBoat._panel(k, m, c0, c1, c2, c3, Vector3(0, 3.5, 1.5), -0.05, 0.02, "plain", sup.darkened(0.12), 0.0)
-			VmBoat._panel(k, m, c0, c1, c2, c3, Vector3(0, 3.5, 1.5), 0.0, 0.04, "plain", sup, 0.012)
+			VmBoat._leaf(k, m, c0, c1, c2, c3, Vector3(0, 3.5, 1.5), 0.0, 0.04, "plain", sup, 0.012)
 			for q in [[0.42, 3.0], [1.13, 3.0], [0.42, 3.9], [1.13, 3.9], [0.78, 4.3]]:
 				_bx(k, m, Vector3(0.05, 0.05, 0.08), Vector3(s * (xw.call(q[1]) + 0.04), q[1], q[0]), "gunmetal_w", null, Vector3.ZERO, false)
-			_bx(k, m, Vector3(0.05, 0.04, 0.16), Vector3(s * (xw.call(3.4) + 0.05), 3.4, 1.05), "gunmetal_w", null, Vector3.ZERO, false)
-		for z in [2.1, 2.9]:
+			VehicleDoors.lever(k, m, Vector3(s * (xw.call(3.4) + 0.032), 3.4, 1.005), Vector3(s, 0, 0), Vector3.BACK, 0.125, 0.043, 0.02)
+		for z: float in [2.1, 2.9]:
 			var px: float = xw.call(3.85)
 			k._add(m, _torus(0.1, 0.15), "gunmetal_w", null, Vector3(s * (px + 0.01), 3.85, z), Vector3(0, 0, PI / 2))
 			k._cyl(m, 0.11, 0.11, 0.02, Vector3(s * px, 3.85, z), Vector3(0, 0, PI / 2), "glass", Color(0.12, 0.15, 0.18), 12, false)
@@ -742,34 +930,34 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	for i in 8:
 		var y := 2.95 + i * 0.3
 		_rod(k, m, Vector3(0.95, y, 4.64 - (y - y0) * 0.06), Vector3(1.4, y, 4.64 - (y - y0) * 0.06), 0.016, "gunmetal_w")
-	for sx in [0.95, 1.4]:
+	for sx: float in [0.95, 1.4]:
 		_rod(k, m, Vector3(sx, _dk(p, 4.6), 4.56), Vector3(sx, ya + 0.9, 4.38), 0.022, "gunmetal_w", null, 6, true)
 	# --- the after house's roof: rails round it, four liferafts tipped
 	# outboard, the satcom dome, HVAC boxes, whips at the corners
-	_bx(k, m, Vector3(3.8, 0.012, 4.7), Vector3(0, ya + 0.006, 1.85), "plain", dkc, Vector3.ZERO, false)
-	for s in [-1.0, 1.0]:
+	_bx(k, m, Vector3(3.8, 0.012, 4.7), Vector3(0, ya + 0.006, 1.85), "plain" if k.wreck or k.burnt else "nonslip", dkc, Vector3.ZERO, false)
+	for s: float in [-1.0, 1.0]:
 		var rp := [Vector3(s * 1.9, ya, -0.3), Vector3(s * 1.9, ya, 3.85), Vector3(s * 1.66, ya, 4.3)]
 		for q in rp:
 			_rod(k, m, q, q + Vector3(0, 0.9, 0), 0.02, "gunmetal_w")
 		for i in rp.size() - 1:
-			for hh in [0.45, 0.9]:
+			for hh: float in [0.45, 0.9]:
 				_rod(k, m, (rp[i] as Vector3) + Vector3(0, hh, 0), (rp[i + 1] as Vector3) + Vector3(0, hh, 0), 0.016, "gunmetal_w")
-		for z in [0.55, 2.0]:
+		for z: float in [0.55, 2.0]:
 			_liferaft(k, m, Vector3(s * 1.3, ya + 0.02, z), -s * 0.22, grey.darkened(0.1))
 		_whip(k, m, Vector3(s * 1.55, ya, 3.95), 4.6)
-	for hh in [0.45, 0.9]:
+	for hh: float in [0.45, 0.9]:
 		_rod(k, m, Vector3(-1.66, ya + hh, 4.3), Vector3(-0.95, ya + hh, 4.3), 0.016, "gunmetal_w")
 	k._cyl(m, 0.2, 0.24, 0.35, Vector3(0, ya + 0.18, 3.2), Vector3.ZERO, "plain", sup, 12)
-	k._add(m, Res.sphere(0.45, 14), "plain", Color(0.86, 0.86, 0.83), Vector3(0, ya + 0.72, 3.2))
+	VehicleMounts.radome(k, m, Vector3(0, ya + 0.72, 3.2), Vector3.ONE * 0.9, "plain", Color(0.86, 0.86, 0.83))
+	# the HVAC units, the bigger one's louvred grille facing forward
 	_bx(k, m, Vector3(0.9, 0.42, 0.7), Vector3(0, ya + 0.21, 1.3), "plain", sup.darkened(0.04))
-	for i in 5:
-		_bx(k, m, Vector3(0.8, 0.015, 0.03), Vector3(0, ya + 0.08 + i * 0.07, 0.94), "gunmetal_w", null, Vector3.ZERO, false)
+	VehicleFittings.grille(k, m, Vector3(0, ya + 0.22, 0.95), Vector2(0.8, 0.3), Vector3(0, PI, 0), "gunmetal_w", null, 5)
 	_bx(k, m, Vector3(0.6, 0.3, 0.5), Vector3(0.3, ya + 0.15, 0.2), "plain", sup.darkened(0.04))
 	# --- the pilothouse roof: the raked mast with the radar, searchlights, the
 	# EO ball, the horn, whips
-	k._add(m, VehicleModels.loft("ship_pb_mast", VmBoat._rr(0.62, 1.1, -1.35, 0.14, 0.22), VmBoat._rr(0.26, 0.4, -1.12, 0.05, 0.08), y2 + 0.08, 7.45), "plain", sup, Vector3.ZERO)
+	k._add(m, VehicleModels.loft("ship_pb_mast", VmBoat._rr(0.62, 1.1, -1.35, 0.14, 0.22), VmBoat._rr(0.26, 0.4, -1.12, 0.05, 0.08), y2 + 0.08, 7.45, 0.03), "plain", sup, Vector3.ZERO)
 	_bx(k, m, Vector3(1.0, 0.06, 0.9), Vector3(0, 6.55, -1.55), "plain", sup)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_rod(k, m, Vector3(s * 0.45, 6.55, -1.95), Vector3(s * 0.28, 6.05, -1.5), 0.025, "plain", sup, 6, true)
 	_bx(k, m, Vector3(0.36, 0.3, 0.44), Vector3(0, 6.73, -1.65), "paint", Color(0.82, 0.82, 0.79))
 	k._cyl(m, 0.06, 0.06, 0.16, Vector3(0, 6.95, -1.65), Vector3.ZERO, "gunmetal_w", null, 8)
@@ -779,37 +967,41 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	# the topmast, the yardarm with its lights and halyards, the masthead light
 	_rod(k, m, Vector3(0, 7.4, -1.12), Vector3(0, 8.75, -1.05), 0.045, "plain", sup, 8, true)
 	_rod(k, m, Vector3(-0.95, 7.95, -1.1), Vector3(0.95, 7.95, -1.1), 0.035, "plain", sup, 6, true)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_bx(k, m, Vector3(0.06, 0.08, 0.06), Vector3(s * 0.9, 7.9, -1.1), "plain", Color(0.9, 0.9, 0.86), Vector3.ZERO, false)
 		_rod(k, m, Vector3(s * 0.9, 7.95, -1.1), Vector3(s * 1.7, y2 + 0.1, -0.55), 0.006, "plain_dark", Color(0.1, 0.1, 0.1), 3)
 	VehicleFittings.dome_light(k, m, Vector3(0, 8.8, -1.05), 0.06, Color(0.92, 0.92, 0.88))
-	_rod(k, m, Vector3(0.08, 8.5, -1.06), Vector3(0.08, 9.6, -1.0), 0.012, "gunmetal_w", null, 4)
+	VehicleFittings.antenna(k, m, Vector3(0.08, 8.5, -1.06), 0.0, Vector3(0, 1.1, 0.06), 0.012, "gunmetal_w", null, "whip")
 	_bx(k, m, Vector3(0.1, 0.08, 0.12), Vector3(0, 7.65, -1.32), "plain", Color(0.9, 0.9, 0.86), Vector3.ZERO, false)
 	k._cyl(m, 0.05, 0.11, 0.24, Vector3(0.22, 7.2, -1.3), Vector3(PI / 2, 0, 0), "plain", sup, 10, false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_searchlight(k, m, Vector3(s * 1.15, y2 + 0.1, -3.3), s * 0.3, sup)
 		_whip(k, m, Vector3(s * 1.55, y2 + 0.1, -0.7), 4.0)
-	k._cyl(m, 0.08, 0.1, 0.3, Vector3(0, y2 + 0.25, -3.45), Vector3.ZERO, "plain", sup, 10)
-	k._add(m, Res.sphere(0.2, 10), "plain", sup, Vector3(0, y2 + 0.55, -3.45))
-	k._cyl(m, 0.09, 0.09, 0.02, Vector3(0, y2 + 0.57, -3.64), Vector3(PI / 2, 0, 0), "glass", null, 12, false)
+	# the EO ball standing on its neck, one window looking ahead
+	VehicleEquipment.sensor(k, m, Vector3(0, y2 + 0.55, -3.45), Vector3.ONE * 0.4, "plain", sup, "ball", Vector3(0.08, 0.1, -0.45), 1)
 	# --- the foredeck: the forward Mk 38 (the turret), its ready-use lockers,
 	# a hatch, the windlass, bitts, the jackstaff and the anchor on its roller
 	var gz := -7.9
 	k.turret = _mk38(k, m, Vector3(0, _dk(p, gz), gz), grey)
 	k.mg_tip = k._tip(k.turret, Vector3(0, 0.58, -2.66))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var lz := -6.05
 		VehicleEquipment.storage(k, m, Vector3(s * 0.95, _dk(p, lz) + 0.28, lz), Vector3(0.72, 0.55, 0.5), "plain", grey, Vector3.ZERO)
-		_bx(k, m, Vector3(0.2, 0.04, 0.03), Vector3(s * 0.95, _dk(p, lz) + 0.4, lz - 0.26), "gunmetal_w", null, Vector3.ZERO, false)
+		VehicleDoors.pull(k, m, Vector3(s * 0.95, _dk(p, lz) + 0.4, lz - 0.25), Vector3.FORWARD, Vector3.RIGHT, 0.2, 0.01, "gunmetal_w")
 		_bitts(k, m, Vector3(s * 0.95, _dk(p, -10.1), -10.1), 0.0, 1.0, "plain", grey.darkened(0.15))
 		_bitts(k, m, Vector3(s * 2.45, _dk(p, -3.2), -3.2), 0.0, 1.0, "plain", grey.darkened(0.15))
 		_bitts(k, m, Vector3(s * 2.35, _dk(p, 10.9), 10.9), 0.0, 1.0, "plain", grey.darkened(0.15))
-		_coil(k, m, Vector3(s * 1.75, _dk(p, 10.3), 10.3), 0.3, Color(0.75, 0.73, 0.66))
+		# (flaked down clear of the bitts' posts, not round one; a wreck's lies
+		# where it always has)
+		var cz := 10.3 if k.wreck or k.burnt else 10.15
+		_coil(k, m, Vector3(s * (1.75 if k.wreck or k.burnt else 1.55), _dk(p, cz), cz), 0.3, Color(0.75, 0.73, 0.66))
 		# fairleads through the bulwark by the bow bitts
 		var fz := -10.5
 		var fst := _at(p, fz)
 		_bx(k, m, Vector3(0.16, 0.12, 0.42), Vector3(s * (VmBoat._hw(fst[1], fst[3]) - 0.03), float(fst[3]) + 0.04, fz), "gunmetal_w")
-	_bx(k, m, Vector3(1.0, 0.03, 0.8), Vector3(0, _dk(p, -5.2) + 0.03, -5.2), "plain", grey.darkened(0.08))
+	# the hatch, hinged at its forward edge and laid to the deck's sheer, and
+	# the dogs that close it down
+	VehicleFittings.panel_hatch(k, m, Vector3(0, _dk(p, -5.2) + 0.03, -5.2), Vector3(1.0, 0.03, 0.8), "plain", grey.darkened(0.08), -1.0, true, Vector3(_deck_pitch(p, -5.2, 0.8), 0, 0))
 	for q in [[-0.45, -5.55], [0.45, -5.55], [-0.45, -4.85], [0.45, -4.85]]:
 		_bx(k, m, Vector3(0.06, 0.05, 0.08), Vector3(q[0], _dk(p, q[1]) + 0.06, q[1]), "gunmetal_w", null, Vector3.ZERO, false)
 	_vent(k, m, Vector3(1.05, _dk(p, -5.2), -5.2), "plain", grey)
@@ -831,10 +1023,10 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	var az0 := _stem_z(p, ay) - 0.14
 	_rod(k, m, Vector3(0, hy + 0.06, zs - 0.22), Vector3(0, ay, az0), 0.04, "gunmetal_w", null, 6, true)
 	var fa := atan2(az0 - (zs - 0.22), hy + 0.06 - ay)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_bx(k, m, Vector3(0.22, 0.34, 0.04), Vector3(sx * 0.13, ay + 0.04, az0 + 0.06), "gunmetal_w", null, Vector3(fa, sx * 0.45, 0))
 	# --- lifelines from the bulwark's end aft round the stern, a gate at the transom
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var rp := []
 		var z := -6.2
 		while z < zt - 0.2:
@@ -856,8 +1048,8 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 				_rod(k, m, Vector3(q0.x, t0, q0.z), Vector3(q.x, ty, q.z), 0.016, "steel", STAINLESS)
 				_rod(k, m, Vector3(q0.x, maxf(t0 - 0.48, q0.y + 0.05), q0.z), Vector3(q.x, maxf(ty - 0.48, q.y + 0.05), q.z), 0.008, "steel", STAINLESS, 4)
 	# --- side decks: .50 cals on pedestals beside the pilothouse and aft
-	for s in [-1.0, 1.0]:
-		for z in [-0.15, 5.7]:
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-0.15, 5.7]:
 			var st := _at(p, z)
 			var x := VmBoat._hw(st[1], st[2]) - 0.42
 			_m2(k, m, Vector3(s * x, st[2], z), -s * (PI / 2 - 0.35) if z < 0 else -s * (PI / 2 + 0.35))
@@ -867,11 +1059,11 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	var g2 := _mk38(k, m, Vector3(0, _dk(p, az), az), grey)
 	g2.rotation.y = PI - 0.35
 	VmBoat._bake(k, g2)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleEquipment.storage(k, m, Vector3(s * 1.4, _dk(p, 7.0) + 0.25, 7.0), Vector3(0.66, 0.5, 0.46), "plain", grey, Vector3.ZERO)
 		_vent(k, m, Vector3(s * 2.1, _dk(p, 6.6), 6.6), "plain", grey)
-		k._add(m, Res.capsule(0.13, 0.75, 10), "plain", Color(0.2, 0.25, 0.33), Vector3(s * 2.2, _dk(p, 8.2) + 0.13, 8.2), Vector3(PI / 2, 0, 0))
-	_bx(k, m, Vector3(1.3, 0.03, 1.1), Vector3(0, _dk(p, 6.4) + 0.03, 6.4), "plain", grey.darkened(0.08))
+		VehicleMarine.fender(k, m, Vector3(s * 2.2, _dk(p, 8.2) + 0.13, 8.2), 0.13, 0.75, Vector3(PI / 2, 0, 0), Color(0.2, 0.25, 0.33))
+	VehicleFittings.panel_hatch(k, m, Vector3(0, _dk(p, 6.4) + 0.03, 6.4), Vector3(1.3, 0.03, 1.1), "plain", grey.darkened(0.08), -1.0, true, Vector3(_deck_pitch(p, 6.4, 1.1), 0, 0))
 	for q in [[-0.6, 5.9], [0.6, 5.9], [-0.6, 6.9], [0.6, 6.9]]:
 		_bx(k, m, Vector3(0.06, 0.05, 0.08), Vector3(q[0], _dk(p, q[1]) + 0.06, q[1]), "gunmetal_w", null, Vector3.ZERO, false)
 	var sy := _dk(p, zt)
@@ -879,16 +1071,16 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 	_flag(k, m, Vector3(0, sy + 3.12, zt + 0.06), team, 1.2, 0.72)
 	# the stern light on the staff's after face, looking aft
 	VehicleFittings.dome_light(k, m, Vector3(0, sy + 1.08, zt - 0.12), 0.05, Color(0.92, 0.92, 0.88), Vector3.ONE, Vector3.BACK)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var x: float = s * 0.95
 		k._cyl(m, 0.22, 0.26, 0.42, Vector3(x, 0.62, zt + 0.2), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 14)
 		k._cyl(m, 0.16, 0.2, 0.22, Vector3(x, 0.62, zt + 0.5), Vector3(PI / 2, 0, 0), "metal_dark", null, 14)
 		_bx(k, m, Vector3(0.48, 0.34, 0.05), Vector3(x, 0.84, zt + 0.7), "gunmetal_w", null, Vector3(-0.35, 0, 0))
-		for dx in [-0.25, 0.25]:
+		for dx: float in [-0.25, 0.25]:
 			_bx(k, m, Vector3(0.04, 0.06, 0.48), Vector3(x + dx, 0.84, zt + 0.48), "gunmetal_w", null, Vector3(0.2, 0, 0), false)
 		_rod(k, m, Vector3(x + s * 0.32, 1.0, zt + 0.03), Vector3(x + s * 0.24, 0.75, zt + 0.5), 0.03, "steel", null, 6)
 		# the stern's exhaust pipes
-		for dy in [0.0, 0.22]:
+		for dy: float in [0.0, 0.22]:
 			k._cyl(m, 0.08, 0.08, 0.12, Vector3(s * 2.0, 1.75 + dy, zt + 0.05), Vector3(PI / 2, 0, 0), "plain_dark", Color(0.08, 0.08, 0.08), 10, false)
 
 
@@ -900,6 +1092,21 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 ## the trawl winch, a stern gantry with the trawl doors hanging off it, a net
 ## drum, nets and floats; rust streaking from every scupper and hawse. A
 ## ZU-23-2 welded on the foredeck (the turret), a DShK on the wheelhouse roof.
+## A heap's centre moved just far enough that its footprint (an ellipse of
+## half-axes `a` across and `c` along, turned by `yaw`) lies on the deck
+## inside the bulwarks and forward of the transom: netting piled against the
+## bulwark slumps against it, it doesn't pass through the plating.
+static func _heap_fit(p: Dictionary, at: Vector3, a: float, c: float, yaw: float) -> Vector3:
+	var ex := sqrt(pow(a * cos(yaw), 2.0) + pow(c * sin(yaw), 2.0))
+	var ez := sqrt(pow(a * sin(yaw), 2.0) + pow(c * cos(yaw), 2.0))
+	var out := at
+	out.z = minf(out.z, float(p["z0"]) - 0.2 - ez)
+	var st := _at(p, out.z)
+	var inner := VmBoat._hw(st[1], float(st[2]) + 0.4) - 0.15
+	out.x = clampf(out.x, -maxf(0.0, inner - ex), maxf(0.0, inner - ex))
+	return out
+
+
 static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	var m := k.root
 	var p := TR
@@ -911,7 +1118,14 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	var zs: float = zt - float(p["len"])
 	_hull_bands(k, m, p, "ship_tr", ["paint", Color(0.42, 0.17, 0.11), "paint", Color(0.14, 0.13, 0.12), "steel", blue], "plain", white, 0.06)
 	var all := _hull(p)
-	k._add(m, _deck_mesh("ship_tr_deck", all, 0.07, 0.012), "nonslip", deckc, Vector3.ZERO)
+	# The deck plating runs out under the bulwark's inner face (0.06 in from
+	# the shell), as it's welded to the shell plate: stopped short of it, the
+	# topsides' blue showed as a bright line round the foot of the bulwark.
+	# (A wreck's deck stays as it was.)
+	if k.wreck:
+		k._add(m, _deck_mesh("ship_tr_deck", all, 0.07, 0.012), "nonslip", deckc, Vector3.ZERO)
+	else:
+		k._add(m, _deck_mesh("ship_tr_deck_in", all, 0.05, 0.012), "nonslip", deckc, Vector3.ZERO)
 	# the transom's bulwark across the stern
 	var tst := _station(p, 0.0)
 	var tw := VmBoat._hw(tst[1], tst[2])
@@ -946,7 +1160,7 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	_bx(k, m, Vector3(0.08, 1.45, 0.75), Vector3(0, 0.88, zp + 1.0), "paint", Color(0.42, 0.17, 0.11))
 	k._cyl(m, 0.06, 0.06, 0.6, Vector3(0, 1.75, zp + 0.95), Vector3.ZERO, "steel", null, 8)
 	# rubbing bands, bilge keels, the bulwark capping
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var rub := []
 		var cap := []
 		var bk := []
@@ -966,44 +1180,53 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	# primer patches, a replaced plate, the registration on the bows
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4111 + seed
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for i in 6:
 			var fz := -3.6 + i * 1.75
 			var fy := _dk(p, fz) + 0.14
 			_decal(k, m, p, s, fz, fy, 0.5, 0.22, "plain_dark", Color(0.04, 0.04, 0.04))
-			_decal(k, m, p, s, fz + rng.randf_range(-0.12, 0.12), fy - 0.55, 0.07 + rng.randf() * 0.06, 0.8 + rng.randf() * 0.5, "paint", rust.lerp(blue, 0.25), 0.004)
+			# the rust the water carries out of each port, from its sill down
+			var sz := fz + rng.randf_range(-0.12, 0.12)
+			var sw := 0.07 + rng.randf() * 0.06
+			var sh := 0.8 + rng.randf() * 0.5
+			_streak(k, m, p, s, sz, fy - 0.1, sw * 2.2, sh + 0.3, rust.lerp(blue, 0.12), blue, fposmod(sz * 3.7, 2.0) - 1.0, 0.004, 0.0, ON_STEEL)
 		for i in 14:
 			var rz := rng.randf_range(-6.5, 7.5)
 			var ry := rng.randf_range(2.2, _dk(p, rz) + 0.6)
-			_decal(k, m, p, s, rz, ry, rng.randf_range(0.05, 0.12), rng.randf_range(0.4, 1.1), "paint", rust.lerp(Color(0.25, 0.2, 0.17), rng.randf() * 0.4), 0.004)
+			var rw := rng.randf_range(0.05, 0.12)
+			var rh := rng.randf_range(0.4, 1.1)
+			var on_bulwark := ry > _dk(p, rz)
+			_streak(k, m, p, s, rz, ry + rh * 0.5, rw * 1.6, rh, rust.lerp(Color(0.25, 0.2, 0.17), rng.randf() * 0.4), white if on_bulwark else blue, fposmod(rz * 5.3, 2.0) - 1.0,
+				0.004, 0.0, ON_PAINT if on_bulwark else ON_STEEL)
 		for i in 2:
 			var rz := rng.randf_range(-5.0, 6.5)
 			_decal(k, m, p, s, rz, _dk(p, rz) + rng.randf_range(0.3, 0.8), rng.randf_range(0.3, 0.9), rng.randf_range(0.2, 0.45), "rust_steel", rust, 0.005, rng.randf_range(-0.2, 0.2))
 		_decal(k, m, p, s, 1.6 * s, 2.6, 1.5, 0.75, "steel", Color(0.48, 0.48, 0.46) if s > 0 else Color(0.45, 0.2, 0.13), 0.008)
 		_decal(k, m, p, s, -1.4, _dk(p, -1.4) + 0.55, 1.1, 0.7, "steel", Color(0.56, 0.55, 0.52), 0.008)
-		_digits(k, m, p, s, str(140 + seed % 60), -5.3, _dk(p, -5.3) - 0.42, 0.5, Color(0.85, 0.84, 0.78))
+		# her fishing number: her port's letters and her number in it
+		_digits(k, m, p, s, VehicleMarkings.craft_number(seed, 2, 0) + " " + str(140 + seed % 60), -5.1, _dk(p, -5.1) - 0.42, 0.46, Color(0.85, 0.84, 0.78))
 		# the hawse pipe with the anchor in it and rust bleeding down
 		var hz := zs + 1.6
 		var tf := _surf(p, s, hz, _dk(p, hz) - 0.45)
 		k._add(m, _torus(0.12, 0.2), "rust_steel", Color(0.25, 0.22, 0.2), tf.origin + tf.basis.z * 0.03, (tf.basis * Basis(Vector3.RIGHT, PI / 2)).get_euler())
 		_bx(k, m, Vector3(0.14, 0.75, 0.08), tf.origin + tf.basis.z * 0.06 - tf.basis.y * 0.42, "rust_steel", Color(0.2, 0.19, 0.18), tf.basis.get_euler())
 		_bx(k, m, Vector3(0.6, 0.12, 0.1), tf.origin + tf.basis.z * 0.08 - tf.basis.y * 0.82, "rust_steel", Color(0.2, 0.19, 0.18), tf.basis.get_euler())
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			_bx(k, m, Vector3(0.12, 0.38, 0.1), tf.origin + tf.basis.z * 0.09 - tf.basis.y * 0.68 + tf.basis.x * sx * 0.27, "rust_steel", Color(0.2, 0.19, 0.18), (tf.basis * Basis(Vector3(0, 0, 1), sx * 0.3)).get_euler())
-		_decal(k, m, p, s, hz + 0.15, _dk(p, hz) - 1.6, 0.16, 1.2, "paint", rust, 0.004)
+		_streak(k, m, p, s, hz + 0.15, _dk(p, hz) - 0.62, 0.3, 1.55, rust, blue, -0.4 * s, 0.004, 0.0, ON_STEEL)
 		# tyres hung over the side as fenders
-		for tz in [-3.2, -0.4, 2.3, 5.0, 7.2]:
+		for tz: float in [-3.2, -0.4, 2.3, 5.0, 7.2]:
 			var ty := _dk(p, tz) - 0.25
 			var t2 := _surf(p, s, tz, ty)
-			k._add(m, _torus(0.2, 0.36), "rubber", Color(0.08, 0.08, 0.08), t2.origin + t2.basis.z * 0.15, (t2.basis * Basis(Vector3.RIGHT, PI / 2)).get_euler(), Vector3(1, 1.3, 1))
 			var bt := _at(p, tz)
-			_rod(k, m, t2.origin + t2.basis.z * 0.15 + Vector3(0, 0.3, 0), Vector3(s * VmBoat._hw(bt[1], bt[3]), float(bt[3]) + 0.03, tz), 0.014, "canvas", Color(0.5, 0.45, 0.35), 4)
+			VehicleMarine.fender(k, m, t2.origin + t2.basis.z * 0.15, 0.36, 0.208, (t2.basis * Basis(Vector3.RIGHT, PI / 2)).get_euler(), Color(0.08, 0.08, 0.08), null,
+				Vector3(s * VmBoat._hw(bt[1], bt[3]), float(bt[3]) + 0.03, tz), "tyre")
 	# --- the deckhouse, white and streaked, and the wheelhouse on it
 	var hb := 2.7
 	var hr := 4.85
 	var dh := [-1.7, -0.35, 1.7, -0.35, 1.92, 0.15, 1.92, 4.2, 1.78, 4.6, -1.78, 4.6, -1.92, 4.2, -1.92, 0.15]
 	k._add(m, VehicleModels.solid([VmBoat._ry(dh, hb), VmBoat._ry(dh, hr)], "ship_tr_house"), "plain", white, Vector3.ZERO)
-	k._add(m, VehicleModels.solid([VmBoat._ry(VmBoat._scale_xz(dh, 1.035, 2.1), hr - 0.03), VmBoat._ry(VmBoat._scale_xz(dh, 1.035, 2.1), hr + 0.08)], "ship_tr_house_roof"), "plain", white.darkened(0.08), Vector3.ZERO)
+	k._add(m, VehicleModels.solid([VmBoat._ry(VmBoat._scale_xz(dh, 1.035, 2.1), hr - 0.03), VmBoat._ry(VmBoat._scale_xz(dh, 1.035, 2.1), hr + 0.08)], "ship_tr_house_roof", false, 0.035, 0.02), "plain", white.darkened(0.08), Vector3.ZERO)
 	var wb := [-1.38, 0.18, 1.38, 0.18, 1.55, 0.5, 1.55, 3.2, -1.55, 3.2, -1.55, 0.5]
 	var ws := [-1.4, 0.06, 1.4, 0.06, 1.56, 0.4, 1.56, 3.2, -1.56, 3.2, -1.56, 0.4]
 	var wr := [-1.46, -0.2, 1.46, -0.2, 1.6, 0.18, 1.6, 3.2, -1.6, 3.2, -1.6, 0.18]
@@ -1012,7 +1235,13 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	var wy2 := wy1 + 0.95
 	k._add(m, VehicleModels.solid([VmBoat._ry(wb, wy0), VmBoat._ry(ws, wy1), VmBoat._ry(wr, wy2)], "ship_tr_wheel"), "plain", white.lightened(0.03), Vector3.ZERO)
 	var wroof := VmBoat._scale_xz(wr, 1.06, 1.5)
-	k._add(m, VehicleModels.solid([VmBoat._ry(wroof, wy2 - 0.02), VmBoat._ry(wroof, wy2 + 0.1)], "ship_tr_wroof"), "plain", blue.lightened(0.05), Vector3.ZERO)
+	k._add(m, VehicleModels.solid([VmBoat._ry(wroof, wy2 - 0.02), VmBoat._ry(wroof, wy2 + 0.1)], "ship_tr_wroof", false, 0.035, 0.02), "plain", blue.lightened(0.05), Vector3.ZERO)
+	# The wheelhouse roof is the DShK gunner's platform now, its plating
+	# coated in the foredeck's green non-skid inside a margin of the old
+	# blue: from above, a pale sky-blue slab was the brightest thing aboard.
+	if not k.wreck and not k.burnt:
+		var wmat := VmBoat._scale_xz(wr, 0.97, 1.5)
+		k._add(m, VehicleModels.solid([VmBoat._ry(wmat, wy2 + 0.1), VmBoat._ry(wmat, wy2 + 0.112)], "ship_tr_wroofmat"), "nonslip", deckc, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	var win := Vector3(0, wy1, 1.6)
 	for f in [[0, 1, 4], [1, 2, 1], [5, 0, 1], [2, 3, 3], [4, 5, 3], [3, 4, 2]]:
 		var a: int = f[0]
@@ -1029,17 +1258,25 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 			VmBoat._panel(k, m, p0.lerp(p1, ta), p0.lerp(p1, tb), q0.lerp(q1, tb), q0.lerp(q1, ta), win, 0.05, 0.03, "glass", Color(0.12, 0.14, 0.15), 0.0)
 	# the deckhouse: a door and portholes each side, rust under them, a ladder
 	# up the back to the boat deck, handrails round the roof
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var dz := 1.0
-		_bx(k, m, Vector3(0.05, 1.75, 0.78), Vector3(s * 1.935, _dk(p, dz) + 0.92, dz), "plain", white.darkened(0.15))
-		_bx(k, m, Vector3(0.05, 0.05, 0.16), Vector3(s * 1.97, _dk(p, dz) + 0.95, dz + 0.28), "gunmetal_w", null, Vector3.ZERO, false)
-		for z2 in [2.3, 3.2, 4.0]:
+		VehicleDoors.leaf(k, m, Vector3(0.05, 1.75, 0.78), Vector3(s * 1.935, _dk(p, dz) + 0.92, dz), "plain", white.darkened(0.15), Vector3.ZERO, 0, s)
+		VehicleDoors.lever(k, m, Vector3(s * 1.96, _dk(p, dz) + 0.95, dz + 0.244), Vector3(s, 0, 0), Vector3.BACK, 0.116, 0.035, 0.025)
+		for z2: float in [2.3, 3.2, 4.0]:
 			k._add(m, _torus(0.12, 0.17), "steel", Color(0.5, 0.42, 0.25), Vector3(s * 1.93, 3.9, z2), Vector3(0, 0, PI / 2))
 			k._cyl(m, 0.125, 0.125, 0.02, Vector3(s * 1.925, 3.9, z2), Vector3(0, 0, PI / 2), "glass", Color(0.1, 0.12, 0.12), 12, false)
-			_bx(k, m, Vector3(0.008, 0.6 + rng.randf() * 0.4, 0.05), Vector3(s * 1.925, 3.35 - rng.randf() * 0.1, z2 + rng.randf_range(-0.05, 0.05)), "paint", rust, Vector3.ZERO, false)
+			# rust weeping from the porthole's rim, down from its lower edge
+			var ph := 0.6 + rng.randf() * 0.4
+			var py := 3.35 - rng.randf() * 0.1
+			var pz: float = z2 + rng.randf_range(-0.05, 0.05)
+			_wall_streak(k, m, s, s * 1.92, pz, py + 0.42, 0.11, ph, rust, white, fposmod(pz * 4.1, 2.0) - 1.0, ON_PAINT)
 		for i in 5:
+			# and from under the roof's edge, where the gutter leaks
 			var rz := rng.randf_range(0.2, 4.4)
-			_bx(k, m, Vector3(0.008, rng.randf_range(0.3, 0.9), rng.randf_range(0.04, 0.1)), Vector3(s * 1.925, hr - 0.45 - rng.randf() * 0.3, rz), "paint", rust.lerp(white, 0.3), Vector3.ZERO, false)
+			var rh := rng.randf_range(0.3, 0.9)
+			var rw := rng.randf_range(0.04, 0.1)
+			var ry := hr - 0.45 - rng.randf() * 0.3
+			_wall_streak(k, m, s, s * 1.92, minf(rz, 4.1), hr - 0.03 - (hr - 0.45 - ry), rw * 1.7, rh, rust.lerp(white, 0.3), white, fposmod(rz * 6.7, 2.0) - 1.0, ON_PAINT)
 		# sidelights in their screens on the wheelhouse's shoulders
 		_bx(k, m, Vector3(0.24, 0.3, 0.5), Vector3(s * 1.72, wy1 + 0.25, 0.75), "steel", blue.darkened(0.2))
 		VehicleFittings.nav_light(k, m, Vector3(s * 1.86, wy1 + 0.25, 0.7), Vector3(0.08, 0.14, 0.18), s)
@@ -1053,15 +1290,16 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	for i in 7:
 		var y := 3.05 + i * 0.28
 		_rod(k, m, Vector3(-1.3, y, 4.68), Vector3(-0.85, y, 4.68), 0.016, "steel", null)
-	for sx in [-1.3, -0.85]:
+	for sx: float in [-1.3, -0.85]:
 		_rod(k, m, Vector3(sx, _dk(p, 4.7), 4.7), Vector3(sx, hr + 0.95, 4.65), 0.022, "steel", null, 6, true)
 	# the funnel (black-topped, sooty), a liferaft canister, a boat-deck locker
 	k._cyl(m, 0.3, 0.33, 2.3, Vector3(0.95, hr + 1.2, 4.0), Vector3.ZERO, "plain", white.darkened(0.05), 14)
 	k._cyl(m, 0.31, 0.31, 0.45, Vector3(0.95, hr + 2.15, 4.0), Vector3.ZERO, "plain_dark", Color(0.08, 0.08, 0.08), 14)
 	k._cyl(m, 0.12, 0.12, 0.35, Vector3(0.95, hr + 2.5, 4.0), Vector3.ZERO, "plain_dark", Color(0.06, 0.06, 0.06), 10)
-	_bx(k, m, Vector3(0.012, 0.9, 0.2), Vector3(0.95 + 0.3, hr + 1.6, 4.0), "plain_dark", Color(0.1, 0.09, 0.08), Vector3(0, 0, 0.0), false)
+	# soot stains the funnel's white under its black top, heaviest aft
+	_funnel_soot(k, m, Vector3(0.95, hr + 1.925, 4.0), hr + 2.35, 0.75, white.darkened(0.05))
 	_liferaft(k, m, Vector3(-0.85, hr + 0.08, 3.9), 0.18, rust.lerp(white, 0.4))
-	_bx(k, m, Vector3(0.8, 0.5, 0.5), Vector3(0.2, hr + 0.33, 3.55), "plain", white.darkened(0.12))
+	VehicleEquipment.storage(k, m, Vector3(0.2, hr + 0.33, 3.55), Vector3(0.8, 0.5, 0.5), "plain", white.darkened(0.12))
 	# --- the wheelhouse roof: the DShK, radar mast with its scanner, a
 	# searchlight, horn, whips, a loudhailer
 	_dshk(k, m, Vector3(0.45, wy2 + 0.1, 0.55), -0.25)
@@ -1080,7 +1318,7 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	var my := _dk(p, mz)
 	k._cyl(m, 0.08, 0.14, 8.0, Vector3(0, my + 4.0, mz), Vector3.ZERO, "plain", white, 10)
 	_rod(k, m, Vector3(-0.9, my + 6.2, mz), Vector3(0.9, my + 6.2, mz), 0.04, "plain", white, 6, true)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_bx(k, m, Vector3(0.1, 0.14, 0.1), Vector3(s * 0.85, my + 6.1, mz), "plain", Color(0.88, 0.86, 0.8), Vector3.ZERO, false)
 		# shrouds down to the bulwark
 		var bst := _at(p, mz + 0.4)
@@ -1099,24 +1337,27 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	var wz := -1.05
 	var wy := _dk(p, wz)
 	_bx(k, m, Vector3(2.0, 0.12, 0.7), Vector3(0, wy + 0.06, wz), "steel", Color(0.35, 0.33, 0.3))
-	for sx in [-0.55, 0.55]:
+	for sx: float in [-0.55, 0.55]:
 		k._cyl(m, 0.24, 0.24, 0.6, Vector3(sx, wy + 0.45, wz), Vector3(0, 0, PI / 2), "steel", Color(0.25, 0.24, 0.23), 14)
-		for e in [-0.32, 0.32]:
+		for e: float in [-0.32, 0.32]:
 			k._cyl(m, 0.36, 0.36, 0.04, Vector3(sx + e, wy + 0.45, wz), Vector3(0, 0, PI / 2), "steel", Color(0.4, 0.2, 0.12), 16)
-	for sx in [-0.98, 0.98]:
+	for sx: float in [-0.98, 0.98]:
 		_bx(k, m, Vector3(0.08, 0.6, 0.5), Vector3(sx, wy + 0.4, wz), "steel", Color(0.4, 0.2, 0.12))
 	_bx(k, m, Vector3(0.5, 0.42, 0.45), Vector3(0, wy + 0.33, wz + 0.15), "steel", Color(0.4, 0.2, 0.12))
 	var hz2 := -3.25
 	_bx(k, m, Vector3(1.4, 0.45, 1.3), Vector3(0, _dk(p, hz2) + 0.22, hz2), "plain", white.darkened(0.1))
 	_bx(k, m, Vector3(1.32, 0.06, 1.22), Vector3(0, _dk(p, hz2) + 0.48, hz2), "wood_dark")
-	_bx(k, m, Vector3(0.9, 0.04, 0.8), Vector3(0.1, _dk(p, hz2) + 0.52, hz2 + 0.1), "canvas", Color(0.3, 0.34, 0.3), Vector3(0, 0.15, 0))
+	if k.wreck:
+		_bx(k, m, Vector3(0.9, 0.04, 0.8), Vector3(0.1, _dk(p, hz2) + 0.52, hz2 + 0.1), "canvas", Color(0.3, 0.34, 0.3), Vector3(0, 0.15, 0))
+	else:
+		_hatch_tarp(k, m, Vector3(0, _dk(p, hz2) + 0.51, hz2), Color(0.3, 0.34, 0.3))
 	# --- the foredeck: the ZU-23-2 on a welded plinth (the turret), ammo
 	# crates, sandbags along the bulwark, the windlass and the bow fairlead
 	var gz := -5.15
 	var gy := _dk(p, gz)
 	_bx(k, m, Vector3(2.4, 0.05, 2.4), Vector3(0, gy + 0.025, gz), "steel", Color(0.3, 0.29, 0.26))
 	var ph := 0.8
-	k._add(m, VehicleModels.loft("ship_tr_plinth", VmBoat._rr(1.6, 1.6, 0.0, 0.32, 0.32), VmBoat._rr(1.3, 1.3, 0.0, 0.26, 0.26), 0.0, ph), "steel", Color(0.33, 0.31, 0.27), Vector3(0, gy + 0.05, gz))
+	k._add(m, VehicleModels.loft("ship_tr_plinth", VmBoat._rr(1.6, 1.6, 0.0, 0.32, 0.32), VmBoat._rr(1.3, 1.3, 0.0, 0.26, 0.26), 0.0, ph, 0.04), "steel", Color(0.33, 0.31, 0.27), Vector3(0, gy + 0.05, gz))
 	_bx(k, m, Vector3(1.36, 0.03, 1.36), Vector3(0, gy + 0.05 + ph + 0.015, gz), "steel", Color(0.3, 0.29, 0.26))
 	for i in 2:
 		_bx(k, m, Vector3(0.6, 0.05, 0.28), Vector3(0.0, gy + 0.3 + i * 0.27, gz + 0.98 - i * 0.12), "steel", Color(0.3, 0.29, 0.26))
@@ -1124,17 +1365,32 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	k.turret = _zu23(k, m, Vector3(0, gy + 0.08 + ph, gz), Color(0.34, 0.36, 0.28))
 	for q in [[1.6, -4.1, 0.3], [1.3, -4.75, -0.2], [-1.55, -4.0, 0.1]]:
 		var cz: float = q[1]
-		_bx(k, m, Vector3(0.62, 0.3, 0.4), Vector3(q[0], _dk(p, cz) + 0.15, cz), "wood_painted", Color(0.3, 0.33, 0.22), Vector3(0, q[2], 0))
-	_bx(k, m, Vector3(0.62, 0.3, 0.4), Vector3(1.6, _dk(p, -4.1) + 0.45, -4.12), "wood_painted", Color(0.28, 0.31, 0.21), Vector3(0, 0.1, 0))
-	for s in [-1.0, 1.0]:
+		VehicleCargo.crate_stack(k, m, Vector3(q[0], _dk(p, cz), cz), Vector3(0.62, 0.3, 0.4), Vector3i.ONE, "wood_painted", Color(0.3, 0.33, 0.22), 0.0, [], 0.12, Color(0.28, 0.26, 0.2), q[2])
+	# (one more on the first, set down a little askew)
+	VehicleCargo.crate_stack(k, m, Vector3(1.6, _dk(p, -4.1) + 0.3, -4.12), Vector3(0.62, 0.3, 0.4), Vector3i.ONE, "wood_painted", Color(0.28, 0.31, 0.21), 0.0, [], 0.12, Color(0.28, 0.26, 0.2), 0.1)
+	# The gun crew's parapet: filled sacks laid two courses high along the
+	# inside of each bulwark beside the gun, end to end and bonded, as a crew
+	# throws up a sandbag wall (VehicleCloth.sandbags; a wreck's and scenery's
+	# keep the old blocks, their sacks split and spilt).
+	var lot := VehicleCloth.sack_lot(k)
+	for s: float in [-1.0, 1.0]:
+		if not lot.is_empty():
+			var ends: Array[Vector3] = []
+			for sz: float in [gz - 1.25, gz + 1.25]:
+				var st := _at(p, sz)
+				ends.append(Vector3(s * (VmBoat._hw(st[1], st[3]) - 0.19), float(st[3]), sz))
+			VehicleCloth.sandbags(k, m, ends[0], ends[1], VehicleCargo.kit(k, m, ends[0], 43), lot, 2)
 		for i in 5:
 			var sz := gz - 1.0 + i * 0.5
 			var st := _at(p, sz)
-			_bx(k, m, Vector3(0.32, 0.16, 0.52), Vector3(s * (VmBoat._hw(st[1], st[3]) - 0.12), float(st[3]) + 0.1, sz), "sandbag", Color(0.6, 0.53, 0.38), Vector3(0, rng.randf_range(-0.15, 0.15), 0))
+			# (drawn either way, so the rest of the boat's rust and wear stay put)
+			var turn := rng.randf_range(-0.15, 0.15)
+			if lot.is_empty():
+				_bx(k, m, Vector3(0.32, 0.16, 0.52), Vector3(s * (VmBoat._hw(st[1], st[3]) - 0.12), float(st[3]) + 0.1, sz), "sandbag", Color(0.6, 0.53, 0.38), Vector3(0, turn, 0))
 	var lz := zs + 1.55
 	var ly := _dk(p, lz)
 	_bx(k, m, Vector3(0.7, 0.4, 0.55), Vector3(0.0, ly + 0.2, lz), "steel", Color(0.4, 0.2, 0.12))
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		k._cyl(m, 0.17, 0.17, 0.25, Vector3(sx * 0.5, ly + 0.3, lz), Vector3(0, 0, PI / 2), "steel", Color(0.25, 0.24, 0.23), 12)
 		k._cyl(m, 0.22, 0.22, 0.04, Vector3(sx * 0.65, ly + 0.3, lz), Vector3(0, 0, PI / 2), "steel", Color(0.25, 0.24, 0.23), 12, false)
 	_bitts(k, m, Vector3(0, _dk(p, zs + 2.6), zs + 2.6), PI / 2, 1.0, "steel", Color(0.2, 0.19, 0.18))
@@ -1144,17 +1400,22 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	# doors hung outboard, nets piled with floats, fish boxes, a dan buoy
 	var nz := 5.85
 	var ny := _dk(p, nz) + 0.95
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_bx(k, m, Vector3(0.12, 0.95, 0.5), Vector3(sx * 1.25, ny - 0.47, nz), "steel", Color(0.4, 0.2, 0.12))
 		k._cyl(m, 0.8, 0.8, 0.05, Vector3(sx * 1.1, ny, nz), Vector3(0, 0, PI / 2), "steel", Color(0.4, 0.2, 0.12), 20)
 	k._cyl(m, 0.3, 0.3, 2.3, Vector3(0, ny, nz), Vector3(0, 0, PI / 2), "steel", Color(0.25, 0.24, 0.23), 12)
-	k._cyl(m, 0.66, 0.66, 2.14, Vector3(0, ny, nz), Vector3(0, 0, PI / 2), "canvas", Color(0.17, 0.25, 0.2), 18)
+	# (the net wound on the drum: the same synthetic netting as the heaps.
+	# Netting is knotted twine, a mesh of it: from the deck it reads as the
+	# coarse, hairy fibre of rope, not a woven cloth's smooth face, and the
+	# fenders' lines share the finish. A wreck's burns away as it always has.)
+	var netting := "fabric" if k.wreck else "rope"
+	k._cyl(m, 0.66, 0.66, 2.14, Vector3(0, ny, nz), Vector3(0, 0, PI / 2), netting, Color(0.17, 0.25, 0.2), 18)
 	for i in 9:
 		var a := TAU * i / 9.0 + 0.2
 		k._add(m, Res.sphere(0.09, 6), "plain", ORANGE if i % 3 != 0 else Color(0.85, 0.75, 0.2), Vector3(-0.85 + i * 0.21, ny + sin(a) * 0.67, nz + cos(a) * 0.67))
 	var gy2 := _dk(p, zt - 0.45)
 	var gtop := gy2 + 4.2
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var foot := Vector3(s * 2.05, gy2 + 1.0, zt - 0.45)
 		var head := Vector3(s * 1.75, gtop, zt + 0.15)
 		_rod(k, m, foot, head, 0.11, "steel", Color(0.45, 0.22, 0.12), 8, true)
@@ -1175,7 +1436,7 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 		_bx(k, m, Vector3(0.1, 0.85, 1.35), door, "steel", Color(0.2, 0.19, 0.17), Vector3(0, 0, -s * 0.12))
 		_bx(k, m, Vector3(0.13, 0.08, 1.38), door + Vector3(0, 0.43, 0), "steel", Color(0.32, 0.3, 0.27), Vector3(0, 0, -s * 0.12))
 		_bx(k, m, Vector3(0.13, 0.1, 1.38), door + Vector3(s * 0.05, -0.43, 0), "steel", Color(0.4, 0.38, 0.35), Vector3(0, 0, -s * 0.12))
-		for dz in [-0.4, 0.4]:
+		for dz: float in [-0.4, 0.4]:
 			_rod(k, m, door + Vector3(s * 0.1, 0.4, dz), Vector3(s * (dx - 0.2), gy2 + 1.15, zt - 1.0), 0.015, "steel", Color(0.2, 0.2, 0.19), 4)
 	_bx(k, m, Vector3(3.7, 0.22, 0.22), Vector3(0, gtop + 0.06, zt + 0.15), "steel", Color(0.45, 0.22, 0.12))
 	# nets heaped on the deck beside the drum, floats through them
@@ -1183,9 +1444,28 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	for h in heaps:
 		var hz3: float = h[1]
 		var r: float = h[2]
-		k._add(m, Res.sphere(1.0, 9), "canvas", Color(0.18, 0.27, 0.22), Vector3(h[0], _dk(p, hz3) + r * 0.25, hz3), Vector3(0, rng.randf() * PI, 0), Vector3(r * 1.3, r * 0.6, r))
+		var yaw := rng.randf() * PI
+		# Netting dumped on a deck slumps into a heap of folds, not a dome: the
+		# main pile, then two smaller bights slid off its sides, in polyethylene
+		# netting (a synthetic mesh, not cotton duck) gone a shade or two
+		# different where an older net lies in with the new.
+		var heap_at := _heap_fit(p, Vector3(h[0], 0.0, hz3), r * 1.3, r, yaw)
+		heap_at.y = _dk(p, heap_at.z) + r * 0.25
+		k._add(m, Res.sphere(1.0, 9), netting, Color(0.18, 0.27, 0.22), heap_at, Vector3(0, yaw, 0), Vector3(r * 1.3, r * 0.6, r))
+		var across := Vector3(cos(yaw), 0, -sin(yaw))
+		var along := Vector3(sin(yaw), 0, cos(yaw))
+		for f: float in [-1.0, 1.0]:
+			var fold := _heap_fit(p, heap_at + across * f * r * 0.85 + along * f * r * 0.3, r * 0.62, r * 0.55, yaw + f * 0.6)
+			fold.y = heap_at.y - r * 0.12
+			var shade := Color(0.16, 0.24, 0.21) if f < 0.0 else Color(0.2, 0.28, 0.21)
+			k._add(m, Res.sphere(1.0, 9), netting, shade, fold, Vector3(0, yaw + f * 0.6, 0), Vector3(r * 0.62, r * 0.42, r * 0.55))
+		# the floats strung through the net, half sunk in the heap's surface
 		for i in 4:
-			k._add(m, Res.sphere(0.085, 6), "plain", ORANGE if i % 2 == 0 else Color(0.85, 0.75, 0.2), Vector3(float(h[0]) + rng.randf_range(-r, r) * 0.9, _dk(p, hz3) + r * 0.45 + rng.randf() * 0.12, hz3 + rng.randf_range(-r, r) * 0.6))
+			var fu := rng.randf_range(-1.0, 1.0) * 0.75
+			var sink := rng.randf()
+			var fw := rng.randf_range(-1.0, 1.0) * 0.6
+			var top := heap_at.y + r * 0.6 * sqrt(maxf(0.0, 1.0 - fu * fu - fw * fw)) - 0.03 - sink * 0.02
+			k._add(m, Res.sphere(0.085, 6), "plain", ORANGE if i % 2 == 0 else Color(0.85, 0.75, 0.2), heap_at + across * fu * r * 1.3 + along * fw * r + Vector3(0, top - heap_at.y, 0))
 	for q in [[-1.45, 4.86, 0], [-1.45, 4.86, 1], [-1.45, 4.86, 2], [-0.85, 4.88, 0], [-0.85, 4.88, 1]]:
 		var cz: float = q[1]
 		var lv: int = q[2]
@@ -1194,5 +1474,5 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	_rod(k, m, Vector3(1.75, _dk(p, 6.85) + 0.5, 6.85), Vector3(1.95, _dk(p, 6.85) + 2.4, 7.15), 0.02, "wood")
 	_bx(k, m, Vector3(0.012, 0.25, 0.35), Vector3(1.94, _dk(p, 6.85) + 2.25, 7.3), "fabric", Color(0.12, 0.12, 0.12), Vector3(0, 0.3, 0), false)
 	_coil(k, m, Vector3(-1.6, _dk(p, 6.6), 6.6), 0.32, Color(0.55, 0.5, 0.38))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		_bitts(k, m, Vector3(s * 2.15, _dk(p, 4.9), 4.9), 0.0, 0.9, "steel", Color(0.2, 0.19, 0.18))

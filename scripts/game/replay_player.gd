@@ -27,6 +27,18 @@ var playback_buttons: Array[BaseButton] = []
 var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
 
+func _supports_replay_protocol(protocol: Variant) -> bool:
+	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 18
+	# record the same entities (15 only added the flare effect and the rules of
+	# night; 16 new kinds of unit, vehicle and support, and the decoy effect;
+	# 17 a burst shown late, when its grenade gets there; 18 players at
+	# vehicles' controls and a commander in a player's own hands: properties
+	# and messages of their own, entities recorded the same way; 19 village
+	# dogs and cats, a kind of entity of their own), so an older
+	# recording plays as it was. This is a replay-only adapter, not
+	# permission for old clients to join a current multiplayer game.
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 19 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17 or protocol == 18)))
+
 func _ready() -> void:
 	layer = 30
 	loading_backdrop = TopoBackdrop.new()
@@ -55,39 +67,39 @@ func _ready() -> void:
 	slider.custom_minimum_size.y = 24
 	slider.tooltip_text = "Battle timeline"
 	box.add_child(slider)
-	slider.drag_started.connect(func(): seeking = true)
-	slider.drag_ended.connect(func(changed: bool):
+	slider.drag_started.connect(func() -> void: seeking = true)
+	slider.drag_ended.connect(func(changed: bool) -> void:
 		seeking = false
 		if changed: seek(slider.value))
-	slider.value_changed.connect(func(value: float):
+	slider.value_changed.connect(func(value: float) -> void:
 		if not seeking and not busy: seek(value))
 	var row := HFlowContainer.new()
 	box.add_child(row)
 	playing = Button.new()
 	playing.text = "PAUSE"
-	playing.pressed.connect(func():
+	playing.pressed.connect(func() -> void:
 		speed = 1.0 if speed == 0 else 0.0
 		if speed == 0:
 			follow_live = false
 		playing.text = "PLAY" if speed == 0 else "PAUSE")
 	row.add_child(playing)
 	var rate := OptionButton.new()
-	for value in [0.25, 0.5, 1.0, 2.0, 4.0]:
+	for value: float in [0.25, 0.5, 1.0, 2.0, 4.0]:
 		rate.add_item("%s×" % value)
 	rate.select(2)
-	rate.item_selected.connect(func(i: int):
+	rate.item_selected.connect(func(i: int) -> void:
 		speed = [0.25, 0.5, 1.0, 2.0, 4.0][i]
 		follow_live = false
 		playing.text = "PAUSE")
 	row.add_child(rate)
 	var live := Button.new()
 	live.text = "LATEST"
-	live.pressed.connect(func(): seek(maxf(0.0, float(manifest.get("duration", 0)) - 1.0)))
-	live.pressed.connect(func(): follow_live = true)
+	live.pressed.connect(func() -> void: seek(maxf(0.0, float(manifest.get("duration", 0)) - 1.0)))
+	live.pressed.connect(func() -> void: follow_live = true)
 	row.add_child(live)
 	var follow := Button.new()
 	follow.text = "DIRECTOR"
-	follow.pressed.connect(func():
+	follow.pressed.connect(func() -> void:
 		if is_instance_valid(main.world) and main.world.director:
 			main.world.cam.user_moved = false
 			main.world.director.active = true
@@ -95,14 +107,14 @@ func _ready() -> void:
 	row.add_child(follow)
 	var viewpoint := Button.new()
 	viewpoint.text = "VIEW: BOTH"
-	viewpoint.pressed.connect(func():
+	viewpoint.pressed.connect(func() -> void:
 		if is_instance_valid(main.world) and main.world.director:
 			main.world.director.cycle_view()
 			viewpoint.text = "VIEW: " + (["COALITION", "REBELS"][main.world.view_team] if main.world.view_team >= 0 else "BOTH"))
 	row.add_child(viewpoint)
 	var exit_button := Button.new()
 	exit_button.text = "CLOSE REPLAY"
-	exit_button.pressed.connect(func():
+	exit_button.pressed.connect(func() -> void:
 		main.return_to_menu("")
 		queue_free())
 	row.add_child(exit_button)
@@ -147,22 +159,49 @@ func decode(body: Dictionary) -> Dictionary:
 		return {}
 	# Objects are never deserialized: recordings contain only data, not scripts.
 	var value = bytes_to_var(raw)
-	if not value is Dictionary or value.get("format") != 1 or value.get("protocol") != Net.NET_VERSION:
+	if not value is Dictionary or value.get("format") != 1 or not _supports_replay_protocol(value.get("protocol")):
+		return {}
+	if not manifest.is_empty() and value.protocol != manifest.get("protocol"):
 		return {}
 	if not value.get("checkpoint") is Dictionary or not value.get("frames") is Array or value.frames.size() > 200:
 		return {}
 	record_kinds.clear()
 	record_lengths.clear()
-	if not _valid_state(value.checkpoint, true):
+	var protocol := int(value.protocol)
+	if not _valid_state(value.checkpoint, true, protocol):
 		return {}
+	if protocol == 13:
+		_upgrade_legacy_snapshots(value.checkpoint)
 	var previous: float = value.checkpoint.time
 	for state in value.frames:
-		if not state is Dictionary or not _valid_state(state, false) or state.time < previous:
+		if not state is Dictionary or not _valid_state(state, false, protocol) or state.time < previous:
 			return {}
+		if protocol == 13:
+			_upgrade_legacy_snapshots(state)
 		previous = state.time
 	return value
 
-func _valid_state(state: Dictionary, full: bool) -> bool:
+func _upgrade_legacy_snapshots(state: Dictionary) -> void:
+	# Only called after validating the original protocol-13 record lengths.
+	# Preserve every old field and give vehicles the current no-target sentinel.
+	var snapshots := []
+	for packet: PackedByteArray in state.snapshots:
+		var upgraded := packet.slice(0, 4)
+		var offset := 4
+		while offset < packet.size():
+			var id := packet.decode_u32(offset)
+			var length: int = packet[offset + 4]
+			var vehicle: bool = record_kinds[id] == "vehicle"
+			upgraded.append_array(packet.slice(offset, offset + 4))
+			upgraded.append(34 if vehicle else length)
+			upgraded.append_array(packet.slice(offset + 5, offset + 5 + length))
+			if vehicle:
+				upgraded.append_array(PackedByteArray([0, 128, 0, 0, 0, 0])) # i16 -32768, 0, 0, little-endian
+			offset += 5 + length
+		snapshots.append(upgraded)
+	state.snapshots = snapshots
+
+func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION) -> bool:
 	if not (state.get("time") is float or state.get("time") is int) or not is_finite(float(state.time)):
 		return false
 	if not state.get("snapshots") is Array or not state.get("team") is Array or state.team.size() != 2 or not state.get("mission") is Dictionary:
@@ -170,6 +209,9 @@ func _valid_state(state: Dictionary, full: bool) -> bool:
 	if not state.team[0] is Dictionary or not state.team[1] is Dictionary or not state.get("report") is Dictionary or not state.get("winner") is int:
 		return false
 	if full and not _valid_roads(state.get("roads")):
+		return false
+	# (the weather: recordings from before it could change mid-battle have none)
+	if state.has("mood") and not (state.mood is String and Atmosphere.MOODS.has(state.mood)):
 		return false
 	var records = state.get("entities" if full else "spawn")
 	if not records is Array or records.size() > 100000:
@@ -180,7 +222,7 @@ func _valid_state(state: Dictionary, full: bool) -> bool:
 		if rec[0] <= 0 or not _valid_props(rec[1], rec[2], true):
 			return false
 		record_kinds[rec[0]] = rec[1]
-		record_lengths[rec[0]] = {"soldier": 31, "vehicle": 28, "structure": 15 if rec[2].get("skind") == "town" else 14, "projectile": 14, "drone": 16}[rec[1]]
+		record_lengths[rec[0]] = {"soldier": 31, "vehicle": 28 if protocol == 13 else 34, "structure": 15 if rec[2].get("skind") == "town" else 14, "projectile": 14, "drone": 16, "pet": 16}[rec[1]]
 	for packet in state.snapshots:
 		if not packet is PackedByteArray or packet.size() < 4 or packet.size() > 2048:
 			return false
@@ -230,7 +272,7 @@ func _refresh() -> void:
 	if next.is_empty():
 		label.text = "Recording unavailable. Retrying…"
 		return
-	if next.get("format") != 1 or next.get("protocol") != Net.NET_VERSION or not next.get("chunks") is Array:
+	if next.get("format") != 1 or not _supports_replay_protocol(next.get("protocol")) or not next.get("chunks") is Array:
 		failed = true
 		label.text = "This recording needs a different version of Frontline."
 		return
@@ -344,6 +386,8 @@ func _apply(state: Dictionary, full: bool, effects: bool) -> void:
 	world.mission_info = state.mission
 	world.winner = int(state.get("winner", -1))
 	world.report = state.get("report", world.report)
+	if state.has("mood") and String(state.mood) != world.mood:
+		world.take_mood(String(state.mood))
 	if full:
 		world.report = state.get("report", {})
 		world._rpc_roads(state.get("roads", map.roads))
@@ -399,11 +443,23 @@ func _update_label() -> void:
 
 func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 	if prop_types.is_empty():
-		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new()]:
+		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new(), Pet.new()]:
 			prop_types[prototype.ekind()] = prototype.get_props()
 			prototype.free()
+		# (a vehicle with a player at its controls; a player's commander, in his hands)
+		prop_types.vehicle["pilot"] = 0
+		prop_types.soldier["ctl"] = 0
 		prop_types.structure["zc"] = Vector3.ZERO
 		prop_types.structure["zr"] = 0.0
+		# Empty prototypes omit these properties; destroyed vehicles emit them.
+		prop_types.structure.merge({"wreck_turret_yaw": 0.0, "bent_skirts": 0,
+			"wreck_finish": {}, "turret_off": false})
+		prop_types.structure["look"] = 0  # (a wing's roof: the roof whose looks it shares)
+		prop_types.structure["entry"] = 0  # (a furnished floor: the wall its door is in)
+		prop_types.structure["shop"] = false  # (a shop's walls: fitted out as a shop's)
+		prop_types.structure["party"] = 0  # (a terraced house's roof: the ends it shares)
+		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
+		prop_types.structure["holes"] = PackedVector3Array()  # (a house wall's shell holes)
 	var schema: Dictionary = prop_types.get(kind, {})
 	for key in values:
 		if key == "toss":
@@ -419,6 +475,19 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 			return false
 		if values[key] is String and values[key].length() > 1000:
 			return false
+	if values.has("wreck_finish"):
+		var finish: Dictionary = values.wreck_finish
+		if finish.size() != 3 or not finish.get("team") is int or not finish.team in [-1, 0, 1]:
+			return false
+		if not finish.get("seed") is int or not finish.get("since") is float or not is_finite(finish.since) or finish.since < 0.0:
+			return false
+	if values.has("holes"):
+		var holes: PackedVector3Array = values.holes
+		if holes.size() > Structure.MAX_HOLES:
+			return false
+		for h in holes:
+			if not h.is_finite() or h.length() > 100.0:
+				return false
 	if values.has("queue"):
 		for item in values.queue:
 			if not item is String or item.length() > 100:
@@ -446,7 +515,11 @@ func _valid_fx(event: Variant) -> bool:
 		11: [TYPE_VECTOR3, TYPE_INT, TYPE_INT], 12: [TYPE_VECTOR3], 13: [TYPE_VECTOR3, TYPE_FLOAT],
 		14: [TYPE_STRING, TYPE_FLOAT], 15: [TYPE_INT, TYPE_VECTOR3, TYPE_INT],
 		16: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT], 17: [TYPE_VECTOR3, TYPE_VECTOR3], 18: [TYPE_INT, TYPE_VECTOR3],
-		19: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]}
+		19: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT],
+		20: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT], 27: [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
+		28: [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_COLOR], 29: [TYPE_VECTOR3, TYPE_VECTOR3],
+		30: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT], 31: [TYPE_VECTOR3], 32: [TYPE_INT, TYPE_INT, TYPE_INT],
+		33: [TYPE_INT, TYPE_INT]}
 	if not event is Array or event.is_empty() or not event[0] is int or not FIELDS.has(event[0]):
 		return false
 	var fields: Array = FIELDS[event[0]]
@@ -459,6 +532,26 @@ func _valid_fx(event: Variant) -> bool:
 		if value is Vector3 and (not value.is_finite() or value.length() > 100000):
 			return false
 	return true
+
+
+## Photo mode holds the replay still and puts its controls away (on); let go
+## (off), it plays on at the speed it had, following the live end if it was.
+var _photo_hold := []  # [speed, following live] while held
+
+
+func photo_hold(on: bool) -> void:
+	if on == not _photo_hold.is_empty():
+		return
+	if on:
+		_photo_hold = [speed, follow_live]
+		speed = 0.0
+		follow_live = false
+		visible = false
+		return
+	speed = float(_photo_hold[0])
+	follow_live = bool(_photo_hold[1])
+	_photo_hold = []
+	visible = true
 
 
 func _exit_tree() -> void:
@@ -501,9 +594,9 @@ func _valid_map(value: Dictionary) -> bool:
 			return false
 		if not item[1].is_finite() or item[1].length() > 100000 or not is_finite(item[2]):
 			return false
-		if item[0] in ["walk", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave"] and not item[3] is Vector3:
+		if item[0] in ["walk", "walk_corner", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave", "bays", "street_wide", "tactile", "buildout"] and not item[3] is Vector3:
 			return false
-		if item[0] in ["zebra", "stall", "hay"] and item[3] != null and not (item[3] is int or item[3] is float):
+		if item[0] in ["zebra", "stall", "hay", "lane_edge", "stop_line"] and item[3] != null and not (item[3] is int or item[3] is float):
 			return false
 		if item[0] == "wire" and (not item[3] is Array or item[3].size() != 2 or not item[3][0] is Vector3 or not item[3][1] is float):
 			return false
@@ -512,7 +605,7 @@ func _valid_map(value: Dictionary) -> bool:
 		return false
 	if not water.coast.is_empty() and (not water.coast.get("x") is float or not water.coast.get("s") is float):
 		return false
-	for key in ["rivers", "ponds", "fords", "bridges"]:
+	for key: String in ["rivers", "ponds", "fords", "bridges"]:
 		if not water.get(key) is Array or water[key].size() > 10000:
 			return false
 	for river in water.rivers:

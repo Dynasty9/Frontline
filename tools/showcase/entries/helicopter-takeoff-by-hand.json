@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/helicopter-takeoff-by-hand.md",
+  "summary": "A helicopter at a player's controls reads the flying keys on the ground, so the climb key lifts her off.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A controls fix: holding Space on a grounded Mohawk (--scenario=sling --pilot=mohawk) left her at 0.2 m before and climbed her to 12 m in 8 s after; tests/unit/pilot_view_grounded.gd checks it. A clip would only show a helicopter rising, which needs no proof.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

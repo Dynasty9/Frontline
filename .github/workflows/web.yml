@@ -5,7 +5,8 @@ name: Website
 # Chromium (its play function, and an accessibility check) in another, which
 # also builds the Storybook and keeps it as an artifact to browse.
 #
-# Railway uses this same image after CI succeeds. The embedded Godot viewer
+# Railway builds this same image from the `production` branch when a release
+# is published (publish.yml). The embedded Godot viewer
 # depends on game sources, so validate it on every main push and pull request.
 
 on:
@@ -46,6 +47,9 @@ jobs:
           grep -qi '^Content-Encoding: gzip' /tmp/viewer-headers
           curl --fail -H 'Accept-Encoding: identity' http://localhost:8080/game/index.wasm -o /tmp/plain.wasm
           cmp /tmp/compressed.wasm /tmp/plain.wasm
+          # the game is the small one, with its photographs in packs beside it
+          curl --fail -s http://localhost:8080/game/viewer.json | grep -q '"town"'
+          test "$(curl --fail -s -o /dev/null -w '%{size_download}' -H 'Accept-Encoding: identity' http://localhost:8080/game/index.pck)" -lt 60000000
           WEB_ORIGIN=http://localhost:8080 node .github/scripts/production_web_smoke.mjs
 
   check:

@@ -78,6 +78,7 @@ func generate() -> void:
 	var f1 := _spawn("fob", Vector3(fx1, 0, -(H - 42.0)), PI, 1, {"sname": r.next_fob_name(1), "supply": float(Defs.START_SUPPLY)})
 	r.register_start_fob(f0)
 	r.register_start_fob(f1)
+	_fobs = [f0, f1]
 	for st in [d0, d1, f0, f1]:
 		st.seen_mask = 3  # start locations are common knowledge
 	for p in [d0.position, d1.position]:
@@ -93,40 +94,62 @@ func generate() -> void:
 			_keep_clear([Vector2(p.x, p.z), 10.0])
 
 	await world._breathe("Surveying the rivers", 0.18)
+	if world.abandoned:
+		return
 	_lay_water()
 	await world._breathe("Laying out the town", 0.26)
+	if world.abandoned:
+		return
 	# the town, its roads and everything that hangs off them (see TownGen)
 	var tg := TownGen.new(self)
 	tg.plan_town(TrenchNet.snap_pos(Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-8, 8))))
 	world.roads[2] = tg.build_roads(d0.position, d1.position)
 	_lanes(tg)
 	await world._breathe("Laying out the town", 0.32)
+	if world.abandoned:
+		return
 	_roads_meet_water(tg)
 	await world._breathe("Weathering the mountain ridges", 0.34)
+	if world.abandoned:
+		return
 	var sites := [[tg.center, minf(85.0 * k, 130.0)], [d0.position, 60.0], [d1.position, 60.0], [f0.position, 55.0], [f1.position, 55.0]]
 	for hamlet in tg.hamlets:
 		sites.append([hamlet.c, 42.0])
 	# Campaign routes retain the geology and woodland density they were authored against.
 	world.terrain.landform.generate(int(world.settings.get("seed", 1)), world.roads, world.water, sites, String(world.settings.get("mission", "")) == "")
 	world.terrain.install_landform(world.terrain.landform.heights)
+	# The beds use absolute heights. Carve them into the finished ground, as a joining peer does.
+	world.water.carve()
+	world.nav.build_boat_grid(world.water)
 	world._rebuild_roads()
 	await world._breathe("Laying out the town", 0.38)
+	if world.abandoned:
+		return
 	tg.streetscape()
 	tg.lots()
 	tg.hamlet_houses()
+	# the parish church and its yard where a road comes into the town, before
+	# the farms take the land round it (a mission's town is as it was written)
+	if String(world.settings.get("mission", "")) == "":
+		tg.church()
 	await world._breathe("Farms and fields", 0.44)
+	if world.abandoned:
+		return
 	tg.farms(int(rng.randi_range(2, 3) * area * 0.6))
 	tg.country_power()
 	tg.fields(int(rng.randi_range(7, 10) * area * 0.6))
 	tg.roadside(int(rng.randi_range(3, 5) * k), int(rng.randi_range(2, 3) * k))
 	if String(world.settings.get("mission", "")) == "":
 		_towns(tg)  # (a mission's ground is fought for on the mission's terms)
+		_radar_site(tg.center, [d0.position, d1.position, f0.position, f1.position])
 	tg.finish(false)
 	# the ground worth fighting for, for the AI commanders
 	world.key_points.append({"pos": tg.center, "kind": "town"})
 	for hm in tg.hamlets:
 		world.key_points.append({"pos": hm.c, "kind": "village"})
 	await world._breathe("Hedges, woods and old trenches", 0.48)
+	if world.abandoned:
+		return
 	for i in int(rng.randi_range(3, 4) * area * 0.6):
 		_hedgerow()
 	for i in int(rng.randi_range(1, 2) * k):
@@ -147,15 +170,45 @@ func generate() -> void:
 	if String(world.settings.get("mission", "")) == "":
 		_foothill_woods(area)
 		_alpine_scatter(tg.decor, area)
+		var dumps := world.rules.town_list.filter(func(t: Structure) -> bool: return t.variant == 1)
+		tg.military_fences(r.depots, dumps)
+		tg.kerbside()
+	tg._road_verges()
+	# (the farmyards' kit last of all: everything before it lies as it did;
+	# the playgrounds' spring riders after it)
+	tg.farmyards()
+	tg.playground_riders()
+	_spawn_late()
+	# (the junctions' and crossings' markings last: TownGen.crossings)
+	tg.crossings()
+	# (and after them the square's posts between its first bollards)
+	tg.square_posts()
 	world.set_decor(tg.decor, tg.rect)
 
 	world.terrain.release_nav()
 	await world._breathe("Mustering the forces", 0.53)
+	if world.abandoned:
+		return
 	# starting forces (a mission brings its own: see MissionDirector)
 	if String(world.settings.get("mission", "")) != "":
 		r.rebuild_network(0)
 		r.rebuild_network(1)
 		return
+	# (a world laid out ahead of its battle doesn't know its players yet: it
+	# musters them once it does, see World.ahead)
+	if not world.ahead:
+		muster()
+	r.rebuild_network(0)
+	r.rebuild_network(1)
+
+
+var _fobs: Array = []  # each side's starting FOB
+
+
+## Each side's starting forces, by its FOB: a pair of squads for every player
+## on it, and for its AI commander.
+func muster() -> void:
+	var r := world.rules
 	var owners := [[], []]
 	var pl: Dictionary = world.settings.get("players", {})
 	for id in pl:
@@ -165,16 +218,15 @@ func generate() -> void:
 	for t in world.settings.get("ai_teams", []):
 		owners[int(t)].append(-1 - int(t))
 	for t in 2:
-		var f: Structure = [f0, f1][t]
+		var f: Structure = _fobs[t]
 		var fwd := Vector3.FORWARD if t == 0 else Vector3.BACK
 		var i := 0
 		for o in owners[t]:
 			var side: Vector3 = Vector3.RIGHT * (i * 14.0 - (owners[t].size() - 1) * 7.0)
-			r.spawn_squad("rifle_squad" if t == 0 else "fighter_cell", t, o, f.position + fwd * 11.0 + side, f.position + fwd * 18.0 + side)
-			r.spawn_squad("engineer_team" if t == 0 else "digger_team", t, o, f.position - fwd * 10.0 + side + Vector3(4, 0, 0))
+			# (World.START_SQUADS: the view makes their men's poses ahead)
+			r.spawn_squad(World.START_SQUADS[0 if t == 0 else 2], t, o, f.position + fwd * 11.0 + side, f.position + fwd * 18.0 + side)
+			r.spawn_squad(World.START_SQUADS[1 if t == 0 else 3], t, o, f.position - fwd * 10.0 + side + Vector3(4, 0, 0))
 			i += 1
-	r.rebuild_network(0)
-	r.rebuild_network(1)
 
 
 # --- country lanes and villages ----------------------------------------------------------
@@ -195,8 +247,8 @@ func _lanes(tg) -> void:
 		river_x = pts[pts.size() / 2].x
 	var east_x := (w.coast_x(0.0) - 70.0) if not w.coast.is_empty() else H - 90.0
 	var zs := rng.randf_range(H * 0.36, H * 0.58)
-	for side in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var z: float = sz * (zs + rng.randf_range(-25.0, 25.0))
 			# where the lane leaves the main road
 			var j := main[0]
@@ -212,13 +264,13 @@ func _lanes(tg) -> void:
 			var d := Vector3(side, 0, 0)
 			var pts := [j + d * 4.0]
 			_wobble(pts, pts[0], v - d * 30.0)
-			for o in [-30.0, -20.0, -7.0, 7.0, 20.0, 30.0]:
+			for o: float in [-30.0, -20.0, -7.0, 7.0, 20.0, 30.0]:
 				pts.append(v + d * o)
 			if side < 0.0 and not w.rivers.is_empty():
 				# on across the river to a farming village on the far bank
 				var v2 := TrenchNet.snap_pos(Vector3(lerpf(river_x, -H, 0.5), 0, v.z + rng.randf_range(-30.0, 30.0)))
 				_wobble(pts, pts.back(), v2 - d * 30.0)
-				for o in [-30.0, -20.0, -7.0, 7.0, 20.0, 34.0]:
+				for o: float in [-30.0, -20.0, -7.0, 7.0, 20.0, 34.0]:
 					pts.append(v2 + d * o)
 				tg.hamlets.append({"c": v2, "d": d})
 			world.roads[2].append(_smooth(pts))
@@ -271,9 +323,9 @@ func _town_dump(p: Vector3, yaw: float, k: int, nm: String, zc: Vector3) -> Stru
 func _dump_spot(tg, c: Vector3, d: Vector3) -> Array:
 	var n := Vector3(-d.z, 0, d.x)
 	var half := Vector2(1.8, 1.2)
-	for off in [4.7, 6.6, 8.4]:
-		for t in [-7.0, 7.0, 0.0, -11.0, 11.0, -24.0, 24.0, -30.0, 30.0]:
-			for s in [1.0, -1.0]:
+	for off: float in [4.7, 6.6, 8.4]:
+		for t: float in [-7.0, 7.0, 0.0, -11.0, 11.0, -24.0, 24.0, -30.0, 30.0]:
+			for s: float in [1.0, -1.0]:
 				var p: Vector3 = c + d * t + n * (s * off)
 				var yaw := Defs.yaw_of(-n * s)
 				if not _is_free(p, half, yaw, 0.3, false) or tg._road_dist(p, off) < off - 0.6:
@@ -309,14 +361,14 @@ func _lay_water() -> void:
 		pts.append(Vector3(x0 + amp * sin(z * 0.0125 + ph) + 11.0 * sin(z * 0.033 + ph * 2.0), 0, z))
 		z += 10.0
 	w.rivers = [{"pts": pts, "w": rng.randf_range(18.0, 24.0)}]
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var fz: float = s * H * rng.randf_range(0.32, 0.55)
 		var best := pts[0]
 		for p in pts:
 			if absf(p.z - fz) < absf(best.z - fz):
 				best = p
 		w.fords.append(best)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var px := rng.randf_range(90.0, 190.0) * side
 		if side < 0.0:
@@ -352,9 +404,24 @@ func _roads_meet_water(tg) -> void:
 			var b := Vector3(shore + 26.0, 0, end.z)
 			w.bridges.append([a, b, 4.5, "quay"])
 			world.key_points.append({"pos": a, "kind": "harbour"})
-	# bridges: where a road runs over water, a deck from bank to bank
+	# bridges: where a road runs over water, a deck from bank to bank. Which
+	# kind each crossing is draws on a stream of its own, so the choice moves
+	# nothing else on the map: the main road's is a concrete or a steel truss
+	# bridge; each lane's a different one of an old stone arch, a farm's
+	# timber trestle, or what the army threw across - a Bailey or a pontoon
+	var kinds := RandomNumberGenerator.new()
+	kinds.seed = hash([rng.seed, "bridges"])
+	var lane_kinds: Array[String] = ["arch", "timber", "bailey", "pontoon"]
+	for i in range(lane_kinds.size() - 1, 0, -1):
+		var j := kinds.randi_range(0, i)
+		var t := lane_kinds[i]
+		lane_kinds[i] = lane_kinds[j]
+		lane_kinds[j] = t
+	var main_kind := "truss" if kinds.randf() < 0.5 else "bridge"
+	var lanes := 0
 	for pl in roads:
 		var pts: PackedVector3Array = pl
+		var kind := main_kind if pts == tg.cross_road else lane_kinds[lanes % lane_kinds.size()]
 		var run_a := Vector3.INF
 		var last := Vector3.INF
 		for i in pts.size() - 1:
@@ -369,21 +436,110 @@ func _roads_meet_water(tg) -> void:
 					last = p
 				elif run_a != Vector3.INF and Defs.flat(p - last).length() > 3.0:
 					var d := Defs.flat(last - run_a).normalized()
-					w.bridges.append([run_a - d * 4.0, last + d * 4.0, 3.9, "bridge"])
+					w.bridges.append([run_a - d * 4.0, last + d * 4.0, BridgeModels.half_width(kind), kind])
 					world.key_points.append({"pos": (run_a + last) * 0.5, "kind": "bridge"})
+					if kind != main_kind:
+						lanes += 1
+						kind = lane_kinds[lanes % lane_kinds.size()]
 					run_a = Vector3.INF
+	_footbridges(kinds)
 	w.paint_kinds()
-	for br in w.bridges:
-		var a: Vector3 = br[0]
-		var b: Vector3 = br[1]
-		var d := Defs.flat(b - a)
-		_spawn("bridge", (a + b) * 0.5, Defs.yaw_of(d), -1, {"size": Vector3(float(br[2]) * 2.0, 0, d.length()), "variant": 1 if br.size() > 3 and br[3] == "quay" else 0})
-		_place([Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), Vector2(float(br[2]) + 1.0, d.length() * 0.5 + 1.0), Defs.yaw_of(d)])
-	w.carve()
-	world.nav.build_boat_grid(w)
+	_spawn_bridges()
 	if OS.has_environment("FL_DEBUG_WATER"):
 		print("WATER coast x=%.0f river x0=%.0f fords=%s ponds=%s bridges=%s" % [float(w.coast.x), (w.rivers[0].pts as PackedVector3Array)[60].x,
 			str(w.fords), str(w.ponds.map(func(p): return p.c)), str(w.bridges.map(func(b): return [(b[0] + b[1]) * 0.5, b[3]]))])
+
+
+## The bridges --scenario=bridges lays across its river, south to north (the
+## footbridges at z 75 and 105, where the squad crosses).
+const BRIDGE_ROW := ["bridge", "arch", "truss", "timber", "bailey", "pontoon", "foot", "suspension"]
+
+
+## Every bridge the water has, put up (as WaterMap.bridges has it: each end,
+## half its width, its kind).
+## (the bridge scenarios) The river down x = -40 with a gentle bend, 20 m
+## wide and no ford, and (unless not `with_bridge`) one road bridge over it at
+## z = 0: where the bridge's middle is (x).
+func _bridge_river(with_bridge := true, ford_z := INF) -> float:
+	var w: WaterMap = world.water
+	var pts := PackedVector3Array()
+	var rz := -MapDims.HALF - 24.0
+	while rz <= MapDims.HALF + 24.0:
+		pts.append(Vector3(_bridge_river_x(rz), 0, rz))
+		rz += 10.0
+	w.rivers = [{"pts": pts, "w": 20.0}]
+	if is_finite(ford_z):
+		w.fords = [Vector3(_bridge_river_x(ford_z), 0, ford_z)]
+	var cx := _bridge_river_x(0.0)
+	if with_bridge:
+		w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
+	w.paint_kinds()
+	w.carve()
+	world.nav.build_boat_grid(w)
+	_spawn_bridges()
+	return cx
+
+
+static func _bridge_river_x(z: float) -> float:
+	return -40.0 + 4.0 * sin(z * 0.02)
+
+
+func _spawn_bridges() -> void:
+	for br in world.water.bridges:
+		var a: Vector3 = br[0]
+		var b: Vector3 = br[1]
+		var d := Defs.flat(b - a)
+		_spawn("bridge", (a + b) * 0.5, Defs.yaw_of(d), -1, {"size": Vector3(float(br[2]) * 2.0, 0, d.length()), "variant": BridgeModels.variant_of(String(br[3]))})
+		_place([Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5), Vector2(float(br[2]) + 1.0, d.length() * 0.5 + 1.0), Defs.yaw_of(d)])
+
+
+## A footbridge over the river in each half of the map, well away from the
+## road bridges and the fords: the way the farms and the anglers cross, a
+## way over for men on foot that no vehicle can follow. Square across the
+## stream, from a few metres up one bank to a few up the other.
+func _footbridges(kinds: RandomNumberGenerator) -> void:
+	var w: WaterMap = world.water
+	if w.rivers.is_empty():
+		return
+	var pts: PackedVector3Array = w.rivers[0].pts
+	var H := MapDims.HALF
+	var taken: Array[Vector3] = []
+	taken.assign(w.fords)
+	for br in w.bridges:
+		if String(br[3]) != "quay":
+			taken.append(((br[0] as Vector3) + (br[1] as Vector3)) * 0.5)
+	for side: float in [-1.0, 1.0]:
+		for attempt in 24:
+			var i := kinds.randi_range(2, pts.size() - 3)
+			var c: Vector3 = pts[i]
+			if signf(c.z) != side or absf(c.z) > H - 70.0 or absf(c.z) < 40.0:
+				continue
+			var clear := true
+			for t: Vector3 in taken:
+				if absf(t.z - c.z) < 75.0:
+					clear = false
+					break
+			if not clear:
+				continue
+			var along := Defs.flat(pts[i + 1] - pts[i - 1]).normalized()
+			var across := Vector3(along.z, 0, -along.x)
+			var ends: Array[Vector3] = []
+			for s: float in [-1.0, 1.0]:
+				for m in range(1, 45):
+					var q: Vector3 = c + across * (s * m)
+					if not w.wet_at(q):
+						ends.append(q + across * (s * 3.5))
+						break
+			if ends.size() < 2 or Defs.flat(ends[1] - ends[0]).length() > 46.0:
+				continue
+			var mid := (ends[0] + ends[1]) * 0.5
+			var yaw := Defs.yaw_of(ends[1] - ends[0])
+			if not _is_free(ends[0], Vector2(1.2, 1.2), yaw, 0.6, true, 99.0) or not _is_free(ends[1], Vector2(1.2, 1.2), yaw, 0.6, true, 99.0):
+				continue
+			var kind := "suspension" if kinds.randf() < 0.5 else "foot"
+			w.bridges.append([ends[0], ends[1], BridgeModels.half_width(kind), kind])
+			taken.append(mid)
+			break
 
 
 ## The defensive works, in the order --scenario=works lays them out.
@@ -418,14 +574,14 @@ func scenario(sname: String) -> void:
 				motion_camera = load("res://tests/mocap/combat_camera.gd").new()
 				world.add_child(motion_camera)
 				motion_camera.setup(friendly, armour)
-			world.get_tree().create_timer(10.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(10.0, true, true).timeout.connect(func() -> void:
 				if is_instance_valid(armour) and is_instance_valid(enemy) and not enemy.members.is_empty():
 					armour.take_damage(140.0, enemy.members[0])
 					world.fx_event([Fx.EXPLODE, armour.position + Vector3(0,1,-2), 0.35]))
-			world.get_tree().create_timer(22.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(22.0, true, true).timeout.connect(func() -> void:
 				if is_instance_valid(armour):
 					armour.take_damage(2000.0, null))
-			world.get_tree().create_timer(2.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(2.0, true, true).timeout.connect(func() -> void:
 				if not is_instance_valid(friendly): return
 				for man in friendly.alive_members():
 					if man.utype == "rifleman":
@@ -434,7 +590,7 @@ func scenario(sname: String) -> void:
 						man._start_reload()
 						world.stat("motion_demo_reload")
 						break)
-			world.get_tree().create_timer(8.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(8.0, true, true).timeout.connect(func() -> void:
 				if not is_instance_valid(friendly): return
 				for man in friendly.alive_members():
 					if man.utype == "rifleman":
@@ -442,7 +598,7 @@ func scenario(sname: String) -> void:
 						man.take_damage(18.0, null, Vector3.RIGHT, "bullet")
 						world.stat("motion_demo_hit")
 						break)
-			world.get_tree().create_timer(17.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(17.0, true, true).timeout.connect(func() -> void:
 				if not is_instance_valid(friendly): return
 				for man in friendly.alive_members():
 					if man.utype == "rifleman":
@@ -461,6 +617,29 @@ func scenario(sname: String) -> void:
 			world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(20, 0, -55), "yaw": PI}).order_stop()
 			for i in 2:
 				r.spawn_squad("fighter_cell", 1, b, Vector3(-10 + i * 20, 0, -40))
+		"airdef":
+			# air defence, both ways. North: a Rebel S-750 Rhea back from the line
+			# and two Igla teams forward of it, under a Coalition Blackfoot (which
+			# has flares) and an AC-130. South-east: a Coalition Defender and an AA
+			# team under a Kajman and a Xi'an. Out west, beyond either radar: an
+			# AA team by itself and an Orca, which has no flares, flying over it.
+			# FL_DEBUG_AA=1 prints each launch, decoy and hit.
+			world.spawn("vehicle", {"vkind": "tempest_sam", "team": 1, "owner": b, "pos": Vector3(0, 0, -240), "yaw": PI}).order_stop()
+			for x: float in [-25.0, 25.0]:
+				r.spawn_squad("igla_team", 1, b, Vector3(x, 0, -40))
+			var bf: Vehicle = world.spawn("vehicle", {"vkind": "blackfoot", "team": 0, "owner": a, "pos": Vector3(0, 20, 110), "yaw": 0.0})
+			r.spawn_squad("aa_team", 0, a, Vector3(-350, 0, 60))
+			var oc: Vehicle = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(-350, 20, -110), "yaw": PI})
+			world.spawn("vehicle", {"vkind": "hemtt_sam", "team": 0, "owner": a, "pos": Vector3(300, 0, 230), "yaw": 0.0}).order_stop()
+			r.spawn_squad("aa_team", 0, a, Vector3(280, 0, 120))
+			var kj: Vehicle = world.spawn("vehicle", {"vkind": "kajman", "team": 1, "owner": b, "pos": Vector3(280, 20, -40), "yaw": PI})
+			r.support_ready = [{"ac130": 0.0}, {"xian": 0.0}]
+			if not world.settings.get("static", false):
+				bf.order_move(Vector3(0, 0, -20))
+				oc.order_move(Vector3(-350, 0, 150))
+				kj.order_move(Vector3(280, 0, 100))
+				r.call_support(-1, 0, "ac130", Vector3(0, 0, -150))
+				r.call_support(-2, 1, "xian", Vector3(290, 0, 170))
 		"support":
 			for i in 3:
 				r.spawn_squad("fighter_cell", 1, b, Vector3(-12 + i * 12, 0, -30))
@@ -477,13 +656,53 @@ func scenario(sname: String) -> void:
 			_spawn("watchtower", Vector3(-40, 0, 64), 0.0, 0, {"built": true})
 			r.spawn_squad("rifle_squad", 0, a, Vector3(-36, 0, 60))
 			r.spawn_squad("rifle_squad", 0, a, Vector3(10, 0, 70))
-			for p in [Vector3(-60, 0, -40), Vector3(0, 0, -50), Vector3(60, 0, -40)]:
+			for p: Vector3 in [Vector3(-60, 0, -40), Vector3(0, 0, -50), Vector3(60, 0, -40)]:
 				r.spawn_squad("fighter_cell", 1, b, p)
 			world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(30, 0, -70), "yaw": PI}).order_stop()
 			r.support_ready = [{"gryphon_recon": 0.0, "greyhawk_watch": 0.0}, {"caesar_spotter": 0.0, "fenghuang_watch": 0.0}]
 			r.call_support(-1, 0, "gryphon_recon", Vector3(0, 0, -45), Vector3(1, 0, 0))
 			r.call_support(-2, 1, "fenghuang_watch", Vector3(0, 0, 60))
 			r.call_support(-2, 1, "caesar_spotter", Vector3(0, 0, 40))
+		"paradrop":
+			# airborne drops (Paradrop). A Blackfish runs in from the west and an
+			# Airborne Section jumps onto the field between a farmhouse and a wood:
+			# six canopies coming down on the wind, and a Rebel cell coming across
+			# the fields for them once they're seen. From the east a Xi'an brings
+			# a Desant Cell in over a Cheetah, which shoots it down with its men
+			# still aboard. With --static nothing is called in and nobody moves
+			# (tests/paradrop.test.mjs calls its own drops).
+			_house(PARA_HOUSE, 9.0, 7.0, 0.0, 1.0, false, 0.0)
+			_woods(Vector3(64, 0, -74), 12)
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(-30, 0, -150))
+			world.spawn("vehicle", {"vkind": "cheetah", "team": 0, "owner": a, "pos": Vector3(190, 0, 80), "yaw": 0.0}).order_stop()
+			r.support_ready = [{"blackfish_drop": 0.0}, {"xian_drop": 0.0}]
+			if not world.settings.get("static", false):
+				r.call_support(a, 0, "blackfish_drop", Vector3(-30, 0, -30), Vector3(1, 0, 0))
+				r.call_support(b, 1, "xian_drop", Vector3(40, 0, 80), Vector3(-1, 0, 0))
+				world.get_tree().create_timer(16.0, true, true).timeout.connect(func() -> void:
+					if is_instance_valid(world) and world.winner < 0:
+						world.execute_cmd(b, {"t": "assault", "squads": [cell.sid], "pos": Vector3(-30, 0, -40), "face": Vector3(0, 0, 1)}))
+		"marks":
+			# the stage for the selection and hover marks (UnitMarks): two rifle
+			# squads and an MG team out in the open, an IFV and a tank beside
+			# them, a third squad behind a house, and a Rebel cell in sight
+			# across the field. Everyone holds his fire and stays put, so a
+			# picture taken with --select-all or --hover keeps.
+			_house(Vector3(26, 0, -6), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			var held: Array[Squad] = []
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 4)))
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(4, 0, 6)))
+			held.append(r.spawn_squad("mg_team", 0, a, Vector3(-4, 0, 14)))
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(26, 0, -16)))
+			held.append(r.spawn_squad("fighter_cell", 1, b, Vector3(-2, 0, -40)))
+			for sq in held:
+				for m: Soldier in sq.members:
+					m.roe = Soldier.Roe.HOLD
+				sq.order_stop()
+			for vk in [["ifv", Vector3(-16, 0, -10)], ["tank", Vector3(14, 0, -2)]]:
+				var mv: Vehicle = world.spawn("vehicle", {"vkind": vk[0], "team": 0, "owner": a, "pos": vk[1], "yaw": 0.3})
+				mv.roe = Soldier.Roe.HOLD
+				mv.order_stop()
 		"showroom":
 			var kinds := ["tank", "old_tank", "technical", "truck"]
 			for i in kinds.size():
@@ -511,6 +730,34 @@ func scenario(sname: String) -> void:
 			_spawn("low_wall", Vector3(-30, 0, 30), 0.0, -1, {"size": Vector3(4, 1, 0.5), "variant": 2})
 			_spawn("low_wall", Vector3(-30, 0, 24), 0.0, -1, {"size": Vector3(4, 1, 0.5), "variant": 0})
 			_spawn("car", Vector3(-30, 0, 8), 0.5, -1, {"variant": 1})
+		"wrecks":
+			# a row of five tanks knocked out where they stood, then each left
+			# at a later stage of its life (Leftovers): as it burnt out, shot
+			# up again (battered), shot up more (gutted), blown apart, and the
+			# last settling into the ground to be recycled
+			var made: Array[Structure] = []
+			for i in 5:
+				var wv: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": i % 2, "owner": a if i % 2 == 0 else b, "pos": Vector3(-24 + i * 12.0, 0, 0), "yaw": 0.3})
+				wv.brew_up_next = -1  # (the turrets stay on: the shelling throws them)
+				wv.hp = 0.0
+				wv._destroyed()
+				for st: Structure in world.structures:
+					if st.skind == "wreck" and not st in made and not st.wreck_finish.is_empty():
+						made.append(st)
+			for i in made.size():
+				var wr := made[i]
+				match i:
+					1:
+						wr.take_damage(wr.max_hp * 0.45)
+					2:
+						wr.take_damage(wr.max_hp * 0.8)
+					3:
+						# (blown apart a moment later, once every player has seen it lying there)
+						world.get_tree().create_timer(2.0).timeout.connect(func() -> void:
+							if not wr.gone:
+								wr.take_damage(wr.max_hp * 1.1))
+					4:
+						world.leftovers.start(wr)
 		"works":
 			# every defensive work both sides can build, finished, in a row facing
 			# south (the camera): the Coalition's in front, the Rebels' behind -
@@ -550,20 +797,20 @@ func scenario(sname: String) -> void:
 			for q in [eyes, hid, open]:
 				q.order_defend(q.centroid(), Vector3(0, 0, -1 if q == eyes else 1))
 			if OS.has_environment("FL_DEBUG_WORKS"):
-				world.get_tree().create_timer(2.5, true, true).timeout.connect(func():
+				world.get_tree().create_timer(2.5, true, true).timeout.connect(func() -> void:
 					var n := [0, 0, 0, 0]  # under the net / of them seen, in the open / of them seen
 					for m in hid.members + open.members:
 						var k := 0 if world.terrain.net_cover(m.position) < 1.0 else 2
 						n[k] += 1
 						n[k + 1] += m.vis_mask & 1
 					print("WORKS t=2.5 under_net=%d seen=%d  in_open=%d seen=%d" % n))
-				world.get_tree().create_timer(8.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(8.0, true, true).timeout.connect(func() -> void:
 					var full := 0
 					for m in sq.members:
 						if is_instance_valid(m) and m.ammo_fraction() > 0.9:
 							full += 1
 					print("WORKS t=8 resupplied=%d/%d cache_left=%.0f" % [full, sq.members.size(), cache.supply]))
-			world.get_tree().create_timer(12.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(12.0, true, true).timeout.connect(func() -> void:
 				if is_instance_valid(cache) and not cache.gone:
 					cache.take_damage(9999.0))
 		"guns":
@@ -603,6 +850,44 @@ func scenario(sname: String) -> void:
 			t2.order_move(Vector3(2, 0, -45))
 			r.spawn_squad("rpg_team", 1, b, Vector3(-30, 0, -50))
 			r.spawn_squad("fighter_cell", 1, b, Vector3(20, 0, -55))
+		"convoy":
+			# a column of four driving down a dirt road and on across the field: the
+			# dust it raises and leaves hanging along its route by day, its
+			# headlights in the night's damp air after dark (--set=mood:night)
+			var track := PackedVector3Array()
+			for i in 30:
+				track.append(Vector3(0, 0, 150 - i * 12.0))
+			world.roads[2] = [track]
+			world._rebuild_roads()
+			var kinds := ["humvee", "ifv", "ifv", "humvee"]
+			for i in kinds.size():
+				var cv: Vehicle = world.spawn("vehicle", {"vkind": kinds[i], "team": 0, "owner": a, "pos": Vector3(0, 0, 50 + i * 16.0), "yaw": 0.0})
+				if not world.settings.get("static", false):
+					cv.order_move(Vector3(0, 0, -140))
+		"mounted":
+			# two IFVs halted with men aboard: one its own mech team, the other an MG
+			# team and an AT team. Unless static, the first drops a fire team and the
+			# second only its AT team; the rest stay aboard. A fighter cell watches
+			# from the far hedge.
+			var ifv1: Vehicle = world.spawn("vehicle", {"vkind": "ifv", "team": 0, "owner": a, "pos": Vector3(-8, 0, 0), "yaw": 0.0})
+			ifv1.embark_new_squad()
+			var ifv2: Vehicle = world.spawn("vehicle", {"vkind": "ifv", "team": 0, "owner": a, "pos": Vector3(8, 0, 0), "yaw": 0.0})
+			for k: String in ["mg_team", "at_team"]:
+				var mq: Squad = r.spawn_squad(k, 0, a, ifv2.position)
+				for m in mq.members:
+					ifv2.board(m)
+			for v in [ifv1, ifv2]:
+				v.order_stop()
+				v.keep_aboard = true  # (halted, a carrier would let them out at once)
+			r.spawn_squad("fighter_cell", 1, b, Vector3(0, 0, -110), Vector3(0, 0, -100))
+			if not world.settings.get("static", false):
+				var at_sid: int = ifv2.passengers[ifv2.passengers.size() - 1].sid
+				world.get_tree().create_timer(3.0, true, true).timeout.connect(func() -> void:
+					if is_instance_valid(ifv1) and not ifv1.gone:
+						ifv1.dismount(2))
+				world.get_tree().create_timer(6.0, true, true).timeout.connect(func() -> void:
+					if is_instance_valid(ifv2) and not ifv2.gone:
+						ifv2.dismount(0, at_sid))
 		"defense":
 			# Carry the protective line across both flank emplacements.
 			for i in 7:
@@ -636,6 +921,14 @@ func scenario(sname: String) -> void:
 				_spawn("mg_nest", bay2.pos, float(bay2.yaw), 1, {"variant": 1})
 			_spawn("hmg_nest", Vector3(24, 0, -33), PI, 1)
 			_spawn("bunker", Vector3(0, 0, -58), PI, 1)
+			# A rear communication route reaches the dugout entrance and its stores.
+			_trench_line(Vector3(6, 0, -52), Vector3(6, 0, -64), 1, false)
+			_trench_line(Vector3(6, 0, -64), Vector3(0, 0, -64), 1, false)
+			_spawn("ammo_cache", Vector3(-8, 0, -61), PI, 1)
+			_spawn("camo_net", Vector3(-8, 0, -61), PI, 1)
+			_spawn("sandbags", Vector3(-8, 0, -57), 0.15, 1)
+			_spawn("tank_trap", Vector3(-25, 0, -13), 0.3, 1)
+			_spawn("tank_trap", Vector3(26, 0, -13), -0.4, 1)
 			_spawn("wire", Vector3(-15, 0, -16), 0.0, 1)
 			_spawn("wire", Vector3(-8, 0, -15), 0.0, 1)
 			_spawn("wire", Vector3(8, 0, -16), 0.0, 1)
@@ -690,6 +983,35 @@ func scenario(sname: String) -> void:
 			var sq2 := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30))
 			if not world.settings.get("static", false):
 				world.execute_cmd(a, {"t": "assault", "squads": [sq2.sid], "pos": Vector3(-2, 0, -37), "face": Vector3(0, 0, -1)})
+		"gunnery":
+			# a tank on a gunnery range: enemy men standing, kneeling and lying
+			# still in the open at 25, 45, 65 and 120 m up the field, each on a
+			# bearing of his own (nobody shelters behind the man in front), for
+			# the gun and the coax laid on them by hand (tests/pilot.test.mjs)
+			var gun: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(0, 0, 0), "yaw": 0.0})
+			gun.order_stop()
+			var GP := Soldier.Post
+			var poses := [GP.STAND, GP.CROUCH, GP.PRONE]
+			var ranges := [25.0, 45.0, 65.0, 120.0]
+			for ri in ranges.size():
+				for pi in poses.size():
+					var bearing := deg_to_rad(-33.0 + (ri * 3 + pi) * 6.0)
+					var at := Vector3(sin(bearing), 0, -cos(bearing)) * float(ranges[ri])
+					world.spawn("soldier", {"utype": "fighter", "team": 1, "owner": b, "pos": at, "yaw": 0.0,
+						"name": "G%d%d" % [ri, pi], "dpose": [poses[pi], Soldier.Act.IDLE, 0, 0.0]})
+		"lineup":
+			# every kind of man on foot, side by side and standing easy: the
+			# Coalition's in a row in front, the Rebels' behind (how each job
+			# is dressed and what he carries, for screenshots)
+			var P2 := Soldier.Post
+			var A2 := Soldier.Act
+			var rows2 := [["rifleman", "mg_gunner", "at_soldier", "aa_soldier", "engineer", "medic", "mortar_gunner", "commander"],
+				["fighter", "pkm", "rpg", "igla", "digger", "r_medic", "r_mortar", "fpv_op"]]
+			for team in 2:
+				var row: Array = rows2[team]
+				for i in row.size():
+					world.spawn("soldier", {"utype": row[i], "team": team, "owner": a if team == 0 else b, "pos": Vector3(-8.75 + i * 2.5, 0, 4.0 - team * 4.0),
+						"yaw": 0.0, "name": "L%d%d" % [team, i], "dpose": [P2.STAND, A2.IDLE, 0, 0.0]})
 		"poses":
 			# animation gallery: every stance frozen in a row, three-quarter view
 			var P := Soldier.Post
@@ -698,10 +1020,10 @@ func scenario(sname: String) -> void:
 				[[P.STAND, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0], [P.STAND, A.RELOAD, 0, 0.0], [P.STAND, A.WALK, 0, 1.6], [P.STAND, A.RUN, 0, 4.8], [P.STAND, A.THROW, 0, 0.0]],
 				[[P.CROUCH, A.IDLE, 0, 0.0], [P.CROUCH, A.SHOOT, 0, 0.0], [P.CROUCH, A.WALK, 0, 1.5], [P.LEAN_L, A.SHOOT, 0, 0.0], [P.LEAN_R, A.SHOOT, 0, 0.0], [P.CROUCH, A.RELOAD, 0, 0.0]],
 				[[P.PRONE, A.IDLE, 0, 0.0], [P.PRONE, A.SHOOT, 0, 0.0], [P.PRONE, A.CRAWL, 0, 1.0], [P.STAND, A.IDLE, 2, 0.0], [P.STAND, A.IDLE, 2, 0.0], [P.STAND, A.IDLE, 2, 0.0]],
-				[[P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.STAND, A.IDLE, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75], [P.CROUCH, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75]],
+				[[P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.STAND, A.IDLE, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75], [P.CROUCH, A.IDLE, 0, 0.0], [P.STAND, A.SHOOT, 0, 0.0, Soldier.F_OVERWALL], [P.PRONE, A.CRAWL, 0, 0.75, 0, 0, 1.57]],
 			]
 			# a low wall in front of the over-the-wall men
-			for wx in [-7.5, -4.5, 4.5]:
+			for wx: float in [-7.5, -4.5, 4.5]:
 				_spawn("low_wall", Vector3(wx, 0, 8.0 - 0.75), 0.0, -1, {"size": Vector3(2.6, 1, 0.5)})
 			# fighting from cover, each man behind a wall of the height he's posed
 			# for: kneeling over it, ducked behind it, standing over a chest-high
@@ -757,6 +1079,24 @@ func scenario(sname: String) -> void:
 					v.order_move(Vector3(x * 0.5, 0, -side * 30.0))
 				else:
 					v.order_assault(Vector3(x * 0.6, 0, side * 6.0))
+		"alley":
+			# two houses across a narrow alley with a car parked in it under the
+			# eaves, a gun team holding the houses and a rifle squad out in the
+			# street, all one side's: the light probes' shade on men indoors and in
+			# the open, and on wet paint and glass the sky can't reach (--mood=rain)
+			_house(Vector3(0, 0, -30), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_house(Vector3(0, 0, -38.5), 8.0, 6.0, 0.0, -1.0, false, 0.0)
+			_spawn("car", Vector3(1.0, 0, -34.25), PI * 0.5, -1, {"variant": 1})
+			var gq := r.spawn_squad("mg_team", 0, a, Vector3(0, 0, -30))
+			gq.order_defend(Vector3(0, 0, -30), Vector3(0, 0, 1))
+			var rq := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, -20))
+			rq.order_defend(Vector3(0, 0, -20), Vector3(0, 0, 1))
+			# and an AT team put in the alley's shade, a squad out in the sun at its mouth
+			var aq := r.spawn_squad("at_team", 0, a, Vector3(-2.5, 0, -34.25))
+			for i in aq.members.size():
+				aq.members[i].position = Vector3(-3.0 + i * 1.6, 0, -34.25)
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-12, 0, -34.25))
+			sq.order_move(Vector3(-12, 0, -34.25), Vector3(-1, 0, 0), 0, false)
 		"lean":
 			for i in 3:
 				_spawn("tall_wall", Vector3(-14 + i * 14.0, 0, -10), 0.0, -1, {"size": Vector3(6, 2.6, 0.5)})
@@ -772,7 +1112,7 @@ func scenario(sname: String) -> void:
 			var sq := r.spawn_squad("fighter_cell", 1, b, Vector3(-20, 0, -50))
 			sq.order_enter(t1)
 			# the scenario may be torn down before it fires
-			world.get_tree().create_timer(12.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(12.0, true, true).timeout.connect(func() -> void:
 				if is_instance_valid(r) and is_instance_valid(t1) and is_instance_valid(t2) and not t1.gone and not t2.gone:
 					r.tunnel_exit(t1, t2, b))
 		"grenade":
@@ -784,20 +1124,221 @@ func scenario(sname: String) -> void:
 			# sling loads: a Mohawk picks up a Humvee and carries it 150 m; a
 			# Taru does the same with a BTR
 			var mh = world.spawn("vehicle", {"vkind": "mohawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 40), "yaw": PI})
-			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-20, 0, 10), "yaw": PI})
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-20, 0, 10), "yaw": PI})
 			var tr = world.spawn("vehicle", {"vkind": "taru_lift", "team": 1, "owner": b, "pos": Vector3(170, 0, -60), "yaw": 0.0})
 			var bt = world.spawn("vehicle", {"vkind": "btr", "team": 1, "owner": b, "pos": Vector3(170, 0, -30), "yaw": 0.0})
 			if not world.settings.get("static", false):
-				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					mh.order_sling(hv)
 					tr.order_sling(bt))
-				world.get_tree().create_timer(16.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(16.0, true, true).timeout.connect(func() -> void:
 					mh.order_move(Vector3(-60, 0, -120))
 					tr.order_move(Vector3(220, 0, 60)))
 				for k in 10:
-					world.get_tree().create_timer(4.0 + k * 5.0, true, true).timeout.connect(func():
+					world.get_tree().create_timer(4.0 + k * 5.0, true, true).timeout.connect(func() -> void:
 						if OS.has_environment("FL_DEBUG_SLING"):
 							print("SLING t=%.0f mohawk=%s ph=%d humvee=%s btr=%s" % [world.time, mh.position.snapped(Vector3.ONE * 0.1), mh.lift_phase, hv.position.snapped(Vector3.ONE * 0.1), bt.position.snapped(Vector3.ONE * 0.1)]))
+		"fastrope":
+			# fast-roping: a Ghost Hawk puts its rifle squad down the ropes into
+			# a walled yard among trees, where it couldn't land; an Orca's
+			# fighter cell is sent in by the Rebel commander, to go down the
+			# ropes short of a hut and attack it; and a Hummingbird is shot
+			# down with the first of its fire team on the ropes
+			var yard := Vector3(-20, 0, -50)
+			for i in 4:
+				var out := Defs.dir_of(i * PI * 0.5)
+				_spawn("tall_wall", yard + out * 9.0, i * PI * 0.5, -1, {"size": Vector3(14, 2.6, 0.5)})
+				_try("tree", yard + out * 13.0 + out.cross(Vector3.UP) * 6.0, 0.0, -1)
+				_try("tree", yard + out * 14.0 - out.cross(Vector3.UP) * 5.0, 0.0, -1)
+			var gh = world.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			gh.embark_new_squad()
+			var hut := Vector3(190, 0, 70)
+			_house(hut, 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			var oc = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(190, 0, -70), "yaw": PI})
+			oc.embark_new_squad()
+			var hb = world.spawn("vehicle", {"vkind": "hummingbird", "team": 0, "owner": a, "pos": Vector3(-150, 0, 60), "yaw": 0.0})
+			hb.embark_new_squad()
+			if not world.settings.get("static", false):
+				var hit := func(again: Callable) -> void:
+					if not is_instance_valid(world) or not is_instance_valid(hb) or hb.gone or hb.hp <= 0.0:
+						return
+					if hb._roping.size() >= 2:
+						hb.take_damage(hb.max_hp * 2.0, null)
+					else:
+						world.get_tree().create_timer(0.25, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					hb.order_rope(Vector3(-150, 0, -20))
+					hit.call(hit)
+					gh.order_rope(yard)
+					if b < 0:
+						CommanderAI.new(world, 1)._air_assault([oc], hut, Vector3(0, 0, 1))
+					else:
+						oc.order_rope(hut - Vector3(0, 0, CommanderAI.ROPE_SHORT), hut))
+				for k in 10:
+					world.get_tree().create_timer(4.0 + k * 4.0, true, true).timeout.connect(func() -> void:
+						if OS.has_environment("FL_DEBUG_ROPE"):
+							print("ROPE t=%.0f ghosthawk=%s ph=%d aboard=%d on_rope=%d orca=%s ph=%d aboard=%d" % [world.time, gh.position.snapped(Vector3.ONE * 0.1), gh.lift_phase, gh.passengers.size(), gh._roping.size(), oc.position.snapped(Vector3.ONE * 0.1), oc.lift_phase, oc.passengers.size()]))
+		"bridges":
+			# every kind of bridge, side by side over one river from south to
+			# north: a rifle squad crosses where the footbridges are, a humvee
+			# and a tank are sent over at the same place and must go round
+			# by a road bridge (no vehicle sets a wheel on a footbridge)
+			var w: WaterMap = world.water
+			var bend := func(z: float) -> float: return -40.0 + 4.0 * sin(z * 0.02)
+			var pts := PackedVector3Array()
+			var rz := -MapDims.HALF - 24.0
+			while rz <= MapDims.HALF + 24.0:
+				pts.append(Vector3(bend.call(rz), 0, rz))
+				rz += 10.0
+			w.rivers = [{"pts": pts, "w": 20.0}]
+			for i in BRIDGE_ROW.size():
+				var bz := -105.0 + i * 30.0
+				var cx: float = bend.call(bz)
+				var kind: String = BRIDGE_ROW[i]
+				w.bridges.append([Vector3(cx + 15.0, 0, bz), Vector3(cx - 15.0, 0, bz), BridgeModels.half_width(kind), kind])
+			w.paint_kinds()
+			w.carve()
+			world.nav.build_boat_grid(w)
+			_spawn_bridges()
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-4, 0, 82), Vector3(-30, 0, 78))
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 66), "yaw": -PI * 0.5})
+			var tk = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(8, 0, 88), "yaw": -PI * 0.5})
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					sq.order_move(Vector3(-80, 0, 75), Vector3(-1, 0, 0))
+					hv.order_move(Vector3(-78, 0, 68))
+					tk.order_move(Vector3(-82, 0, 86)))
+		"bridge_down":
+			# one road bridge over a river with no ford: bombed at the start, it
+			# drops its middle into the water and the humvee parked on it goes in
+			# too, and the rifle squad sent over is stuck on the near bank;
+			# engineers mend it and the squad crosses. Up the river, a second
+			# engineer team throws a field bridge across, and a humvee drives
+			# over it.
+			var bend := func(z: float) -> float: return _bridge_river_x(z)
+			var cx := _bridge_river()
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12), Vector3(-30, 0, 6))
+			var fixers := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
+			var layers := r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, 66))
+			var lost = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx - 6.0, 0.06, 0.0), "yaw": -PI * 0.5})
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 80), "yaw": -PI * 0.5})
+			lost.order_stop()
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					# (a stick of heavy bombs across the eastern span)
+					for k in 9:
+						world.combat.explode(Vector3(cx + 3.0 + (k % 3 - 1) * 1.5, 0.5, (k / 3 - 1) * 1.5), {"dmg": 220.0, "radius": 3.0, "struct_mult": 3.0, "size": 2.0, "team": -1}))
+				world.get_tree().create_timer(2.5, true, true).timeout.connect(func() -> void:
+					sq.order_move(Vector3(-80, 0, 2), Vector3(-1, 0, 0))
+					r.try_place(a, 0, "field_bridge", Vector3(bend.call(75.0), 0, 75.0), PI * 0.5, [layers]))
+				world.get_tree().create_timer(14.0, true, true).timeout.connect(func() -> void:
+					fixers.order_work(span))
+				world.get_tree().create_timer(45.0, true, true).timeout.connect(func() -> void:
+					sq.order_move(Vector3(-80, 0, 2), Vector3(-1, 0, 0))
+					hv.order_move(Vector3(-80, 0, 76)))
+		"bridge_blow":
+			# the same river and road bridge: Coalition engineers go out onto it,
+			# lay charges under its middle, pull back up the road with the rifle
+			# squad covering them, and blow it
+			var cx := _bridge_river()
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
+			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
+			cover.order_defend(Vector3(-16, 0, 8), Vector3(-1, 0, 0))
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					eng.order_demolish(span))
+			if OS.has_environment("FL_DEBUG_BRIDGE"):
+				print("BRIDGEBLOW bridge at x=%.1f" % cx)
+		"bridge_seize":
+			# the same road bridge, rigged by the Rebels and left to fire later:
+			# a Coalition engineer team rushes over it ahead of a rifle squad,
+			# finds the charges under the deck and cuts them away, and the
+			# squad follows them over a bridge that stays up
+			_bridge_river()
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-4, 0, -4))
+			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12))
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			span.charge = 1.0
+			span.charge_team = 1
+			span.armed = true
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					eng.order_move(Vector3(-70, 0, -2), Vector3(-1, 0, 0))
+					sq.order_move(Vector3(-76, 0, 6), Vector3(-1, 0, 0)))
+		"stone_ford":
+			# the river with no bridge, only a ford: a humvee splashes across
+			# it at a wader's pace, then Coalition engineers pave it with stone
+			# from the FOB by the bank, and the humvee comes back over at
+			# nearly its pace on the road
+			var cx := _bridge_river(false, 0.0)
+			_spawn("fob", Vector3(10, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, -8))
+			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx + 30.0, 0, 0), "yaw": -PI * 0.5})
+			hv.order_stop()
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					hv.order_move(Vector3(cx - 30.0, 0, 0)))
+				world.get_tree().create_timer(30.0, true, true).timeout.connect(func() -> void:
+					r.try_place(a, 0, "stone_ford", Vector3(cx, 0, 0), 0.0, [eng]))
+				world.get_tree().create_timer(100.0, true, true).timeout.connect(func() -> void:
+					hv.order_move(Vector3(cx + 30.0, 0, 0)))
+		"bridge_ai":
+			# the Coalition's commander holding the river: his engineers rig the
+			# road bridge to blow while it's quiet, and when a Rebel cell comes
+			# down the far bank for it he fires it in their faces, a rifle squad
+			# covering the bank. When the Rebels have pulled back and it's been
+			# quiet a while, he has it mended. (Only his bridge work runs: the squads
+			# are the scenario's, CommanderAI._bridges.)
+			_bridge_river()
+			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderAI._bridges)
+			# (and a FOB by the river: the crossing is on his side of the map)
+			_spawn("fob", Vector3(30, 0, 24), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
+			r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, -10))
+			r.spawn_squad("engineer_team", 0, a, Vector3(36, 0, 60))  # (the base's builders)
+			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
+			cover.order_defend(Vector3(-18, 0, 8), Vector3(-1, 0, 0))
+			var cells := [r.spawn_squad("fighter_cell", 1, b, Vector3(-200, 0, -6))]
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(2.0, true, true).timeout.connect(func() -> void:
+					for c: Squad in cells:
+						c.order_move(Vector3(20, 0, 0), Vector3(1, 0, 0)))
+				world.get_tree().create_timer(80.0, true, true).timeout.connect(func() -> void:
+					for c: Squad in cells:
+						c.order_move(Vector3(-240, 0, 0), Vector3(-1, 0, 0)))
+				if a < 0:
+					var cmdr := CommanderAI.new(world, 0)
+					var look := func(again: Callable) -> void:
+						if is_instance_valid(world) and world.winner < 0:
+							cmdr._bridges(cmdr._my_squads())
+							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
+					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
+		"bridge_cross":
+			# the same river with no bridge over it: the Coalition's commander,
+			# meaning to attack across it, finds no way over and has his
+			# engineers throw a field bridge across from the FOB by the bank.
+			# (Only his crossing runs: the squads are the scenario's,
+			# CommanderAI._cross_river.)
+			_bridge_river(false)
+			_spawn("fob", Vector3(0, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "supply": 600.0, "built": true})
+			r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, 22))
+			if not world.settings.get("static", false) and a < 0:
+				var cmdr := CommanderAI.new(world, 0)
+				var look := func(again: Callable) -> void:
+					if is_instance_valid(world) and world.winner < 0:
+						cmdr._cross_river(cmdr._my_squads(), Vector3(-170, 0, 30))
+						world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight
@@ -809,6 +1350,12 @@ func scenario(sname: String) -> void:
 			var dk := _spawn("dock", Vector3(w.coast_x(dz) - 9.0, 0, dz), -PI * 0.5, 0, {"built": true})
 			if OS.has_environment("FL_DEBUG_WATER"):
 				print("NAVALSC dock=%s rhib_at=%s" % [dk.position, Vector3(w.coast_x(dz) + 30.0, 0, dz - 10.0)])
+				# (the beach as it's cut, up from the waterline: the ground, and the ground before the sea was cut into it)
+				var cut := ""
+				for up in range(0, 22, 2):
+					var q := Vector3(w.coast_x(-45.0) - up, 0, -45.0)
+					cut += " %d:%.2f/%.2f" % [up, world.ground_y(q) - WaterMap.LEVEL, world.terrain.landform.height(q) - WaterMap.LEVEL]
+				print("NAVALSC beach above the sea (m up the sand: cut/uncut)" + cut)
 			dk.built = true
 			var rh = world.spawn("vehicle", {"vkind": "rhib", "team": 0, "owner": a, "pos": world.nav.nearest_boat(Vector3(w.coast_x(dz) + 30.0, 0, dz - 10.0)), "yaw": PI})
 			var rq := r.spawn_squad("rifle_squad", 0, a, Vector3(w.coast_x(dz) - 20.0, 0, dz))
@@ -820,7 +1367,7 @@ func scenario(sname: String) -> void:
 			var bq := r.spawn_squad("fighter_cell", 1, b, Vector3(w.coast_x(-30.0) - 18.0, 0, -30.0))
 			bq.order_defend(Vector3(w.coast_x(-30.0) - 18.0, 0, -30.0), Vector3(1, 0, 0))
 			if not world.settings.get("static", false):
-				world.get_tree().create_timer(2.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(2.0, true, true).timeout.connect(func() -> void:
 					# the beach up the coast from the Rebels' cell, under the patrol
 					# ship's guns: an open boat run in on the cell itself is shot to
 					# pieces by its rifles before it touches the sand (a raid lands
@@ -844,7 +1391,7 @@ func scenario(sname: String) -> void:
 				q2.alert_t = 1.0  # shots heard up ahead
 				q2.heard.append([Vector3(-20, 0, -110), 1.0])
 			if not world.settings.get("static", false):
-				world.get_tree().create_timer(1.5, true, true).timeout.connect(func():
+				world.get_tree().create_timer(1.5, true, true).timeout.connect(func() -> void:
 					tq.alert_t = world.time
 					tm.alert_t = world.time
 					tq.order_defend(Vector3(0, 0, -80), Vector3(0, 0, -1))
@@ -866,11 +1413,46 @@ func scenario(sname: String) -> void:
 			var tq := r.spawn_squad("rifle_squad", 0, a, Vector3(-6, 0, 40))
 			var rq := r.spawn_squad("fighter_cell", 1, b, Vector3(10, 0, -150))
 			if not world.settings.get("static", false):
-				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					tq.order_defend(Vector3(0, 0, -19), Vector3(0, 0, -1)))
-				world.get_tree().create_timer(75.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(75.0, true, true).timeout.connect(func() -> void:
 					if is_instance_valid(r) and is_instance_valid(world) and world.winner < 0:
 						world.execute_cmd(b, {"t": "assault", "squads": [rq.sid], "pos": Vector3(0, 0, -19), "face": Vector3(0, 0, 1)}))
+		"flares":
+			# a night attack (main.gd plays it at night): a rifle squad holds a line
+			# of walls with a mortar team behind it; two fighter cells creep up out
+			# of the dark. Men see a short way at night, so the first the squad
+			# knows is the muzzle flashes; then the commander has the mortar put
+			# star shells up over them, and in the flares' light the cells are
+			# seen - and shot - as far off as by day. One cell starts 52 m out:
+			# by day the squad would see it from the walls; at night only a flare
+			# shows it (tests/flares.test.mjs).
+			for i in 5:
+				_spawn("low_wall", Vector3(-8 + i * 4.1, 0, -4), 0.0, -1, {"size": Vector3(4, 1, 0.5)})
+			_woods(Vector3(-34, 0, -36), 9)
+			_house(Vector3(26, 0, -30), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			for i in 4:
+				_try("tree", Vector3(-4 + i * 7.0, 0, -70 - i * 2.5), 0.0, -1)
+			var line := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, -1))
+			var mortar := r.spawn_squad("mortar_team", 0, a, Vector3(4, 0, 46))
+			var near := r.spawn_squad("fighter_cell", 1, b, Vector3(-6, 0, -52))
+			var far := r.spawn_squad("fighter_cell", 1, b, Vector3(16, 0, -125))
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					line.order_defend(Vector3(0, 0, -2), Vector3(0, 0, -1))
+					mortar.order_defend(Vector3(4, 0, 46), Vector3(0, 0, -1)))
+				world.get_tree().create_timer(4.0, true, true).timeout.connect(func() -> void:
+					if is_instance_valid(world) and world.winner < 0:
+						world.execute_cmd(b, {"t": "assault", "squads": [near.sid, far.sid], "pos": Vector3(0, 0, -2), "face": Vector3(0, 0, 1)}))
+				if a < 0:
+					# the Coalition's commander, for its fire missions only: the
+					# squads are the scenario's (CommanderAI._illuminate)
+					var cmdr := CommanderAI.new(world, 0)
+					var look := func(again: Callable) -> void:
+						if is_instance_valid(world) and world.winner < 0:
+							cmdr._illuminate(cmdr._my_squads())
+							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
+					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"fire":
 			# what burns and how it spreads: a wood, a hedgerow, a crate dump, parked
 			# cars, a watchtower and a house, a fighter cell dug in among them. The
@@ -889,8 +1471,8 @@ func scenario(sname: String) -> void:
 			cell.order_defend(Vector3(-14, 0, -24), Vector3(0, 0, 1))
 			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30), Vector3(0, 0, 0))
 			# the upwind edge of the wood: the wind carries it through the trees
-			var trees: Array = world.structures.filter(func(st): return st.skind == "tree")
-			trees.sort_custom(func(p, q): return p.position.dot(Fires.WIND) < q.position.dot(Fires.WIND))
+			var trees: Array = world.structures.filter(func(st) -> bool: return st.skind == "tree")
+			trees.sort_custom(func(p, q) -> bool: return p.position.dot(Fires.WIND) < q.position.dot(Fires.WIND))
 			for i in mini(2, trees.size()):
 				world.fires.ignite(trees[i], 0.6)
 			for st in world.structures:
@@ -900,6 +1482,77 @@ func scenario(sname: String) -> void:
 					world.fires.ignite(st, 0.4)
 			world.fires.ignite(cr, 0.8)
 			world.fires.start_patch(Vector3(2, 0, -24), 2.5, 22.0, 0)
+		"burn":
+			# what fire and destruction do, set going on cue: a tank knocked out
+			# with its magazine whole (it burns and cooks off), a technical
+			# brewing up on the grass (its fuel runs out burning), a house's
+			# roof alight with another house downwind of it (firebrands), and a
+			# third house that loses a wall (it comes down in its dust), and a
+			# truck parked downwind of the tank (the heat off the wreck sets it going)
+			var tank: Vehicle = world.spawn("vehicle", {"vkind": "old_tank", "team": 1, "owner": b, "pos": Vector3(-10, 0, -10), "yaw": 0.4})
+			tank.brew_up_next = -1
+			world.spawn("vehicle", {"vkind": "fia_truck", "team": 1, "owner": b, "pos": Vector3(-10, 0, -10) + Fires.WIND * 7.0, "yaw": 0.4})
+			var tech: Vehicle = world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(12, 0, -12), "yaw": -0.3})
+			_house(Vector3(-6, 0, -40), 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
+			_house(Vector3(-6, 0, -40) + Fires.WIND * 15.0, 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
+			_house(Vector3(22, 0, -36), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30), Vector3(0, 0, 0))
+			var cue := func(secs: float, f: Callable) -> void:
+				world.get_tree().create_timer(secs, true, false, true).timeout.connect(func() -> void:
+					if is_instance_valid(world) and world.winner < 0:
+						f.call())
+			cue.call(1.0, func() -> void:
+				if is_instance_valid(tank) and not tank.gone:
+					tank.take_damage(tank.max_hp * 1.2, null)
+				if is_instance_valid(tech) and not tech.gone:
+					tech.take_damage(tech.max_hp * 1.2, null))
+			for st in world.structures:
+				if st.skind == "roof" and Defs.flat(st.position - Vector3(-6, 0, -40)).length() < 4.0:
+					world.fires.ignite(st, 0.8)
+			# (and two rockets burst on its face either side, holing it)
+			cue.call(2.5, func() -> void:
+				for at: Vector3 in [Vector3(26.6, 1.5, -35.6), Vector3(19.4, 1.8, -32.6)]:
+					world.combat.explode(at, {"dmg": 110.0, "radius": 4.0, "struct_mult": 2.0, "size": 1.0, "team": -1})
+				# (and a mortar bomb comes down through the roof of the house downwind)
+				var inside: Vector3 = Vector3(-6, 0, -40) + Fires.WIND * 15.0 + Vector3(1.2, 0.3, 1.0)
+				world.combat.explode(inside, {"dmg": 150.0, "radius": 4.0, "struct_mult": 2.0, "size": 1.3, "team": -1}))
+			cue.call(4.0, func() -> void:
+				for st in world.structures:
+					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
+						st.take_damage(st.hp + 1.0, null)
+						break)
+		"smoke":
+			# every kind of smoke and dust side by side, set off on cue, to look
+			# at: from the left a hand grenade's burst, a mortar bomb's and a
+			# heavy shell's on open ground, a house whose roof is alight and
+			# whose end wall comes down, a technical brewing up, and a smoke
+			# grenade's screen. A rifle squad stands well back.
+			var tech: Vehicle = world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(16, 0, -20), "yaw": -0.3})
+			_house(Vector3(2, 0, -24), 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
+			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 40), Vector3(0, 0, 0))
+			for st in world.structures:
+				if st.skind == "roof":
+					world.fires.ignite(st, 0.8)
+			var cue := func(secs: float, f: Callable) -> void:
+				world.get_tree().create_timer(secs, true, false, true).timeout.connect(func() -> void:
+					if is_instance_valid(world) and world.winner < 0:
+						f.call())
+			var burst := func(at: Vector3, dmg: float, size: float) -> void:
+				world.combat.explode(at, {"dmg": dmg, "radius": 2.0 + size * 2.5, "size": size, "team": -1})
+			cue.call(1.0, func() -> void:
+				if is_instance_valid(tech) and not tech.gone:
+					tech.take_damage(tech.max_hp * 1.2, null)
+				world.spawn("projectile", {"ptype": "smoke", "team": 0, "pos": Vector3(30, 0.2, -18), "vel": Vector3.ZERO, "fuse": 0.0}))
+			cue.call(2.0, burst.bind(Vector3(-14, 0, -18), 150.0, 1.3))
+			cue.call(3.0, burst.bind(Vector3(-24, 0, -22), 300.0, 2.5))
+			cue.call(4.0, burst.bind(Vector3(-32, 0, -16), 60.0, 0.5))
+			cue.call(3.5, func() -> void:
+				# the house's east end wall comes down
+				for st in world.structures:
+					if st.skind == "house_wall" and not st.gone and absf(st.position.x - 6.0) < 0.5:
+						st.take_damage(st.hp + 1.0, null)
+						break)
+			cue.call(9.0, burst.bind(Vector3(-14, 0, -18), 150.0, 1.3))
 		"breach":
 			# a fighter cell holed up in a house (doors shut); a rifle squad sent to clear it
 			doors_shut = 1
@@ -921,6 +1574,90 @@ func scenario(sname: String) -> void:
 				for sq in sqb:
 					ids2.append(sq.sid)
 				world.execute_cmd(a, {"t": "assault", "squads": ids2, "pos": Vector3(0, 0, -30), "face": Vector3(0, 0, -1)})
+		"towers":
+			# high places to fight from (Vantage): the parish church's tower, a
+			# clock tower, a water tower and a radar mast, hedges across the
+			# ground beyond them. A Coalition squad is sent up the clock tower; a
+			# gun team holding by the water tower puts its gunner up it of its own
+			# accord, and a squad holding behind a flat-roofed house puts a man up
+			# the ladder on its back wall. A Rebel cell lies out past the hedges, further than a man on
+			# the ground sees, but not a man up the clock tower.
+			_church(Vector3(-42, 0, 14), 0.0, BuildingMaterials.HOUSE.find("church"), Vector3(8.0, 6.5, 23.0))
+			var ct := _spawn("clocktower", Vector3(0, 0, 20), 0.0, -1, {"size": Vector3(Vantage.CLOCK_W + 0.3, 21.0, Vantage.CLOCK_W + 0.3), "variant": 1})
+			_spawn("water_tower", Vector3(30, 0, 30), 0.0, -1, {"size": Vector3(5.6, 13.7, 5.6)})
+			_spawn("radar", Vector3(44, 0, -6), 0.0, -1, {"size": Vector3(5.6, 17.0, 5.6)})
+			for i in 7:
+				_spawn("low_wall", Vector3(-36 + i * 12, 0, -14), 0.0, -1, {"size": Vector3(11, 1.0, 0.9), "variant": 1})
+			# a two-storey house with a flat roof and a ladder up its back wall
+			_house(Vector3(-14, 0, 44), 8.0, 7.0, 0.0, 1.0, false, 0.0, [], false, {"storeys": 2, "flat": true})
+			_spawn("roof_ladder", Vector3(-14, 0, 44), 0.0, -1, {"size": Vector3(8.0, BuildingStoreys.GROUND + BuildingStoreys.STOREY, 7.0)})
+			var up := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 36))
+			var gun := r.spawn_squad("mg_team", 0, a, Vector3(32, 0, 40))
+			# and a squad holding behind the house: one of its men goes up the ladder
+			var yard := r.spawn_squad("rifle_squad", 0, a, Vector3(-12, 0, 56))
+			yard.order_defend(Vector3(-12, 0, 56), Vector3(0, 0, -1))
+			gun.order_defend(Vector3(32, 0, 38), Vector3(0, 0, -1))
+			var far := r.spawn_squad("fighter_cell", 1, b, Vector3(6, 0, -76))
+			far.order_defend(Vector3(6, 0, -76), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				world.execute_cmd(a, {"t": "enter", "squads": [up.sid], "target": ct.eid})
+		"church":
+			# a fighter cell holed up in the parish church (its doors shut); two
+			# rifle squads and a gun team sent to clear it, one squad coming up
+			# the road to the west door under the tower, the other round to the
+			# south porch
+			doors_shut = 1
+			var cc := Vector3(0, 0, -40)
+			_church(cc, PI, BuildingMaterials.HOUSE.find("church"), Vector3(8.0, 6.5, 23.0))
+			doors_shut = -1
+			var cell2 := r.spawn_squad("fighter_cell", 1, b, cc + Vector3(0, 0, -1))
+			cell2.order_defend(cc, Vector3(0, 0, 1))
+			for i in 3:
+				_spawn("low_wall", Vector3(-6 + i * 4.2, 0, -12), 0.0, -1, {"size": Vector3(4, 1, 0.5)})
+			for i in 3:
+				_try("tree", Vector3(22 + i * 1.5, 0, -14 - i * 2.5), 0.0, -1)
+			var sqc := [r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 4)), r.spawn_squad("rifle_squad", 0, a, Vector3(26, 0, 0)),
+				r.spawn_squad("mg_team", 0, a, Vector3(8, 0, 6))]
+			if not world.settings.get("static", false):
+				# each squad its own way in
+				world.execute_cmd(a, {"t": "assault", "squads": [sqc[0].sid, sqc[2].sid], "pos": cc + Vector3(0, 0, 14), "face": Vector3(0, 0, -1)})
+				world.execute_cmd(a, {"t": "assault", "squads": [sqc[1].sid], "pos": cc + Vector3(10, 0, 5), "face": Vector3(-1, 0, 0)})
+		"storeys":
+			# a house on two floors with a wing out of the back (as the town
+			# plans the bigger ones), and a charge that blows in one of its
+			# front walls: the floor above comes down with the roof over it,
+			# the wing, on one floor, stands
+			var plan := {"storeys": 2, "wing": [0, 2, 4.4, false], "seed": 7}
+			var ent: Array[Vector3] = []
+			_house(Vector3(0, 0, -30), 11.2, 8.0, 0.0, 1.0, false, 0.0, ent, false, plan)
+			_spawn_late()
+			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 10))
+			r.spawn_squad("fighter_cell", 1, b, Vector3(0, 0, -160))
+			world.get_tree().create_timer(3.0, true, true).timeout.connect(func() -> void:
+				if is_instance_valid(world):
+					world.combat.explode(Vector3(-4.2, 0.6, -34.6), {"dmg": 500.0, "radius": 1.6, "struct_mult": 3.0, "size": 1.2, "team": -1}))
+		"hidden":
+			# men out of the camera's sight (UnitSilhouette): a rifle squad and a
+			# tank waiting behind two houses, an MG team under the trees of a
+			# wood, and a Rebel cell behind a third house, seen from the side by
+			# an AT team out on the flank. Everyone holds his fire, so the
+			# picture keeps.
+			_house(Vector3(-14, 0, -20), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_house(Vector3(-30, 0, -18), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_house(Vector3(24, 0, -53), 8.0, 6.0, 0.0, 1.0, false, 0.0)
+			_woods(Vector3(14, 0, -22), 30)
+			var held: Array[Squad] = []
+			held.append(r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, -26.5)))
+			held.append(r.spawn_squad("mg_team", 0, a, Vector3(14, 0, -22)))
+			held.append(r.spawn_squad("at_team", 0, a, Vector3(54, 0, -60)))
+			held.append(r.spawn_squad("fighter_cell", 1, b, Vector3(24, 0, -61)))
+			for sq in held:
+				for m: Soldier in sq.members:
+					m.roe = Soldier.Roe.HOLD
+				sq.order_stop()
+			var held_tank: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(-30, 0, -25), "yaw": 0.0})
+			held_tank.roe = Soldier.Roe.HOLD
+			held_tank.order_stop()
 		"gdrill":
 			# grenade drill: frags with all sorts of fuses land among a squad
 			# crowded round a wounded man (the reflexes, over and over)
@@ -931,7 +1668,7 @@ func scenario(sname: String) -> void:
 				var tm: Soldier = world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(1.2 - di * 2.4, 0, 0.6), "yaw": 0.0, "name": "W%d" % di})
 				tm.call_deferred("_go_down")
 			for gi in 14:
-				world.get_tree().create_timer(4.0 + gi * 4.5, true, true).timeout.connect(func():
+				world.get_tree().create_timer(4.0 + gi * 4.5, true, true).timeout.connect(func() -> void:
 					if not is_instance_valid(world) or world.winner >= 0:
 						return
 					# by one of the wounded if any are still lying there, else among the squad
@@ -952,6 +1689,96 @@ func scenario(sname: String) -> void:
 					var off := Vector3(world.rng.randf_range(-1.5, 1.5), 0, world.rng.randf_range(-1.5, 1.5))
 					world.spawn("projectile", {"ptype": "frag", "team": 1, "pos": c + off + Vector3(0, 0.3, 0), "vel": Vector3(0, 0.5, 0), "thrower": 0,
 						"fuse": world.rng.randf_range(1.2, 3.4)}))
+		"aps":
+			# active protection: a Slammer UP (charges all round) and, well out of
+			# its sight, a T-140 Angara (charges across the way its turret faces),
+			# each holding its fire while rockets and missiles come at it from the
+			# front, the flank, the rear and above, one at a time and in volleys.
+			# Two men stand where no man should, by the Slammer's flank; an ammo
+			# truck comes up at the end and reloads it. (static: no rounds are
+			# fired, the truck stays where it is.)
+			var sl: Vehicle = world.spawn("vehicle", {"vkind": "slammer_up", "team": 0, "owner": a, "pos": Vector3(-20, 0, 0), "yaw": 0.0})
+			var an: Vehicle = world.spawn("vehicle", {"vkind": "angara", "team": 1, "owner": b, "pos": Vector3(150, 0, 0), "yaw": PI})
+			var at_truck: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_ammo", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			for tk: Vehicle in [sl, an, at_truck]:
+				tk.order_stop()
+				tk.set_standing("roe", 2)
+				# (their smoke dischargers are empty, so neither crew answers a
+				# launch with a wall of smoke and a dash for cover: each sits where
+				# it is and its protection is all that's between it and the round)
+				tk.smoke_left = 0
+			for bi in 2:
+				world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(-27.5, 0, 1.0 - bi * 2.0), "yaw": PI * 0.5, "name": "B%d" % bi})
+			if not world.settings.get("static", false):
+				# [when, what, whose, from, at whom]
+				var shots := [
+					[3.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # head on: shot down
+					[6.0, "rocket", 1, Vector3(-75, 1.6, 0), sl],  # a pair from the flank: the first is shot down,
+					[6.3, "rocket", 1, Vector3(-75, 1.6, 2), sl],  # the second is on the armour before the next charge is up
+					[10.0, "atgm", 1, Vector3(-20, 1.6, 95), sl],  # a missile over the back deck: all round, and up
+					[14.0, "recoilless", 1, Vector3(20, 1.6, 40), sl],  # the last charge
+					[16.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # and nothing left for this one
+					[34.0, "rocket", 1, Vector3(-20, 1.6, -55), sl],  # reloaded: shot down
+					[4.0, "rocket", 0, Vector3(150, 1.6, 55), an],  # head on: shot down
+					[8.0, "rocket", 0, Vector3(150, 1.6, -55), an],  # from behind, where it has nothing
+					[12.0, "atgm", 0, Vector3(150, 1.6, 95), an],  # diving on the roof: nothing there either
+				]
+				for sh: Array in shots:
+					world.get_tree().create_timer(float(sh[0]), true, true).timeout.connect(func() -> void:
+						var tgt: Vehicle = sh[4]
+						if not is_instance_valid(world) or not is_instance_valid(tgt) or tgt.gone:
+							return
+						var from: Vector3 = sh[3]
+						from.y += world.ground_y(from)
+						var aim := tgt.center_point()
+						var kind := String(sh[1])
+						var dir := (aim - from).normalized()
+						if kind == "atgm":
+							world.spawn("projectile", {"ptype": kind, "team": int(sh[2]), "pos": from, "vel": (dir + Vector3(0, 0.3, 0)).normalized() * 26.0, "thrower": 0, "tgt": tgt.eid, "target": aim})
+						else:
+							world.spawn("projectile", {"ptype": kind, "team": int(sh[2]), "pos": from, "vel": dir * (90.0 if kind == "recoilless" else 60.0), "thrower": 0}))
+				world.get_tree().create_timer(18.0, true, true).timeout.connect(func() -> void:
+					if is_instance_valid(world) and is_instance_valid(at_truck) and not at_truck.gone:
+						at_truck.order_move(Vector3(-20, 0, 9)))
+		"cram":
+			# counter-rocket, artillery and mortar guns: a Praetorian gun truck
+			# guards a squad's position while the Rebels' off-map mortars, the
+			# Coalition's own 155s turned on it (a drill), a rocket barrage and a
+			# rocket truck's ripple come down on it, until its drums are empty and
+			# an ammo truck comes up; across the field a Kashtan guards a fighter
+			# cell against a mortar barrage of its own. (static: nothing is fired
+			# but what a test orders; the rocket truck is in range of the position.)
+			var gun: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_cram", "team": 0, "owner": a, "pos": Vector3(0, 0, 12), "yaw": 0.0})
+			var kash: Vehicle = world.spawn("vehicle", {"vkind": "tempest_cram", "team": 1, "owner": b, "pos": Vector3(170, 0, -150), "yaw": PI})
+			var ammo: Vehicle = world.spawn("vehicle", {"vkind": "hemtt_ammo", "team": 0, "owner": a, "pos": Vector3(0, 0, 80), "yaw": 0.0})
+			var mrl: Vehicle = world.spawn("vehicle", {"vkind": "zamak_mrl", "team": 1, "owner": b, "pos": Vector3(-60, 0, -190), "yaw": PI})
+			for cv: Vehicle in [gun, kash, ammo, mrl]:
+				cv.order_stop()
+				cv.set_standing("roe", 2)
+			var held := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, -6))
+			held.order_defend(Vector3(0, 0, -6), Vector3(0, 0, -1))
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(170, 0, -135))
+			cell.order_defend(Vector3(170, 0, -135), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				# [when, which support, whose, where]
+				var fire := [
+					[3.0, "mortars", 1, Vector3(0, 0, -8)],
+					[6.0, "mortars", 0, Vector3(170, 0, -132)],
+					[14.0, "artillery", 1, Vector3(0, 0, -18)],
+					[26.0, "barrage", 1, Vector3(0, 0, -22)],
+				]
+				for fm: Array in fire:
+					world.get_tree().create_timer(float(fm[0]), true, true).timeout.connect(func() -> void:
+						if is_instance_valid(world) and world.winner < 0:
+							world.rules._launch(String(fm[1]), int(fm[2]), fm[3], Vector3(0, 0, 1) if int(fm[2]) == 1 else Vector3(0, 0, -1)))
+				for mt: float in [36.0, 44.0]:
+					world.get_tree().create_timer(mt, true, true).timeout.connect(func() -> void:
+						if is_instance_valid(world) and is_instance_valid(mrl) and not mrl.gone:
+							mrl.fire_queue.append(Vector3(0, 0, -16))
+							mrl.arty_t = minf(mrl.arty_t, world.time))
+				world.get_tree().create_timer(56.0, true, true).timeout.connect(func() -> void:
+					if is_instance_valid(world) and is_instance_valid(ammo) and not ammo.gone:
+						ammo.order_move(Vector3(6, 0, 22)))
 		_:
 			push_error("Unknown scenario: %s" % sname)
 	r.rebuild_network(0)
@@ -1006,7 +1833,7 @@ func _is_free(pos: Vector3, half: Vector2, yaw: float, margin := 0.6, use_clear 
 	if not world.water.is_empty():
 		# not in the water, nor on a bridge
 		var b := Basis(Vector3.UP, yaw)
-		for o in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+		for o: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
 			var q: Vector3 = pos + b * o
 			if world.water.wet_at(q) or world.water.on_deck(q) or world.terrain.deform_at(q) < -0.3:
 				return false
@@ -1098,16 +1925,88 @@ func _smooth(pts: Array) -> PackedVector3Array:
 
 ## A roofless house of wall sections, its front (door) towards the street.
 ## Returns false if there's no room.
-func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yard := true, ruin_p := 0.35, entrances: Array[Vector3] = []) -> bool:
+## (`barn`: a farm's barn, weatherboarded under a sheet roof with a bare
+## floor; it draws the same random numbers as a house.)
+## `plan` (TownGen._plan) makes more of it: "storeys" 2 for a floor over the
+## ground floor (drawn with the roof: BuildingStoreys), "wing" [first bay,
+## bays, depth, flat] for a wing out of the back over whole bays of the back
+## wall, its walls and roof drawn from the plan's own "seed". Where the wing
+## went is left in it as "built_wing" [centre, half size, yaw], so the yard
+## keeps clear of it.
+## A house in a terrace (TownGen._terrace: "terrace" in its plan) stands
+## shoulder to shoulder with its neighbours: it takes up no more than its own
+## width, its door is in its front, and "party" (1: the -x end, 2: the +x end)
+## says which of its ends it shares. The neighbour already built there has
+## laid that wall ("shared": it isn't laid twice); an end it shares with the
+## next one along is laid blind, no window or door in it. Its roof is told
+## (Structure party), so the storeys over it are blind there too and the roof
+## has a gable on it, not a hip.
+func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yard := true, ruin_p := 0.35, entrances: Array[Vector3] = [], barn := false, plan := {}) -> bool:
 	var half := Vector2(w * 0.5 + 0.3, d * 0.5 + 0.3)
-	if not _is_free(c, half, axis, 1.0):
+	var terrace: bool = plan.get("terrace", false)
+	if terrace:
+		half = Vector2(w * 0.5, d * 0.5 + 0.1)
+		if not _is_free(c, Vector2(w * 0.5 - 0.1, d * 0.5 + 0.1), axis, 0.0):
+			return false
+	elif not _is_free(c, half, axis, 1.0):
 		return false
+	var party: int = plan.get("party", 0)
+	var shared: int = plan.get("shared", 0)
 	var b := Basis(Vector3.UP, axis)
+	# the wing: the bays of the back wall it spans are laid as they always
+	# were (the same random numbers), only out at its far end; its sides, its
+	# floor and its roof come after everything else on the map, so nothing
+	# else is numbered differently
+	var wing: Array = plan.get("wing", [])
+	var bays := maxi(1, int(round(w / 2.8)))
+	var bay := w / bays
+	var wk0 := 0
+	var wk := 0
+	var wd := 0.0
+	var wc := c
+	if not wing.is_empty() and street_side > 0.0 and not barn:
+		wk0 = wing[0]
+		wk = wing[1]
+		wd = wing[2]
+		wc = c + b * Vector3(-w * 0.5 + (wk0 + wk * 0.5) * bay, 0, d * 0.5 + wd * 0.5)
+		if wk < 1 or wk0 + wk > bays or wd < 2.0 or not _is_free(wc, Vector2(wk * bay * 0.5 + 0.3, wd * 0.5 + 0.3), axis, 0.6):
+			wk = 0
 	var color := rng.randi() % Structure.HOUSE_COLORS.size()
+	if barn:
+		# (the weatherboarded material, in one of its three colours)
+		color = BuildingMaterials.HOUSE.size() - 1 + BuildingMaterials.HOUSE.size() * (color % 3)
+	else:
+		# which of its material's three colours (BuildingMaterials.house_color),
+		# from a stream of its own seeded from where the house is, so the map's
+		# random numbers stay as they were
+		var paint := RandomNumberGenerator.new()
+		paint.seed = int(absf(c.x) * 13.0) * 7919 + int(absf(c.z) * 13.0) * 31 + 7
+		color += BuildingMaterials.HOUSE.size() * (paint.randi() % 3)
+	plan["color"] = color  # (for what dresses the house from outside: a shop's fascia)
 	var ruined := rng.randf() < ruin_p
-	_spawn("floor", c, axis, -1, {"size": Vector3(w, 0.06, d)})
+	# the door: in the front, mostly, else in one end (drawn here, before the
+	# floor, so a barn's floor knows where it is: what's in a barn keeps clear
+	# of its doorway)
+	var door_side := 0 if street_side > 0 else 1
+	if rng.randf() < 0.3:
+		door_side = 2 + rng.randi() % 2
+	# a shop's front is its windows and its door, all on the street (decided
+	# after the draws above, so the map's random numbers stay as they were)
+	var shopfront: bool = plan.get("shop", false) and street_side > 0.0 and not barn
+	if shopfront or terrace:
+		door_side = 0
+	# (a ruin's floor is marked, so it's drawn with the roof fallen in on it;
+	# a barn's, so it's bare and strewn with straw, and fitted out as a barn)
+	# (a shop's, so it's fitted out as one: TownGen._plan)
+	var fp := {"size": Vector3(w, 0.06, d), "variant": 1 if ruined else (2 if barn else (3 if plan.get("shop", false) else 0))}
+	if (barn or plan.get("shop", false)) and not ruined:
+		fp["entry"] = door_side
+	_spawn("floor", c, axis, -1, fp)
 	_unplace_last()
 	_place([Vector2(c.x, c.z), half, axis])
+	if wk > 0:
+		_place([Vector2(wc.x, wc.z), Vector2(wk * bay * 0.5 + 0.3, wd * 0.5 + 0.3), axis])
+		plan["built_wing"] = [Vector2(wc.x, wc.z), Vector2(wk * bay * 0.5, wd * 0.5), axis]
 	# four walls: front faces the street
 	var sides := [
 		[Vector3(0, 0, -d * 0.5), w, 0.0],
@@ -1115,25 +2014,35 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 		[Vector3(-w * 0.5, 0, 0), d - 0.4, PI * 0.5],
 		[Vector3(w * 0.5, 0, 0), d - 0.4, PI * 0.5],
 	]
-	var door_side := 0 if street_side > 0 else 1
-	if rng.randf() < 0.3:
-		door_side = 2 + rng.randi() % 2
+	# every wall stands at the house's own level (its middle's ground, as the
+	# floor and roof do), so on a slope none pokes up through the roof; the
+	# foundation under each (Structure) fills the downhill side
+	var level := world.terrain.landform.height(c)
 	for si in 4:
 		var s: Array = sides[si]
 		var L: float = s[1]
 		var segs := maxi(1, int(round(L / 2.8)))
 		var seg_len := L / segs
 		var door_i := rng.randi() % segs if si == door_side else -1
+		# (an end shared with a neighbour: laid once, by whichever is built first)
+		var end_bit := 1 if si == 2 else (2 if si == 3 else 0)
+		if (shared & end_bit) != 0:
+			continue
+		var blind := (party & end_bit) != 0
 		for k in segs:
 			var local_off := (k + 0.5) * seg_len - L * 0.5
 			var lp: Vector3 = s[0] + (Vector3(local_off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, local_off))
+			if si == 1 and k >= wk0 and k < wk0 + wk:
+				lp.z += wd  # (out at the wing's far end)
 			var wp: Vector3 = c + b * lp
 			# turned so the wall's local +z faces out of the house (the model
 			# dresses that face: sills, frames, shutters, the door step)
 			var yaw: float = axis + s[2] + (PI if si == 0 or si == 2 else 0.0)
 			if ruined and rng.randf() < 0.3:
 				if rng.randf() < 0.6:
-					world.spawn("structure", {"skind": "rubble", "pos": wp, "yaw": yaw + rng.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, 0, 1.2)})
+					# (its size.y the house's colour index one up: the heap
+					# is of what the house was built of, see Structure._rubble_of)
+					world.spawn("structure", {"skind": "rubble", "pos": wp, "yaw": yaw + rng.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, float(color) + 1.0, 1.2)})
 				continue
 			var variant := 0
 			if k == door_i:
@@ -1141,16 +2050,73 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 				entrances.append(wp)
 			elif seg_len > 2.0 and rng.randf() < 0.5:
 				variant = 1
+			if blind:
+				variant = 0
+			if shopfront and si == 0 and variant != 2:
+				variant = 3  # (a display window: see Structure)
+				world.stat("shop_window")
+			if si == 1 and wk > 0 and k == wk0 + (wk >> 1):
+				# the wing's back door, out to the garden (a way in for whoever
+				# clears it, as the front door is for the house)
+				variant = 2
+				entrances.append(wp)
 			# most front doors are shut (decided from where it stands: the map's
 			# random numbers stay as they were)
 			var shut := variant == 2 and (doors_shut == 1 or (doors_shut < 0 and posmod(int(absf(wp.x) * 7.3 + absf(wp.z) * 13.1), 10) < 7))
-			world.spawn("structure", {"skind": "house_wall", "pos": wp, "yaw": yaw, "variant": variant, "size": Vector3(seg_len, float(color), 0.4), "door": shut})
-	# a roof on every house still standing: tiled and pitched, or flat
+			# (a ruin's lamps are long out; a shop's walls are fitted out as a
+			# shop's inside)
+			var wall := {"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw, "variant": variant, "size": Vector3(seg_len, float(color), 0.4), "door": shut, "dark": ruined}
+			if plan.get("shop", false) and not barn:
+				wall["shop"] = true
+			# (the long walls run across the corners: their end bays close and
+			# dress them; where a wing stands out from the back, the bays at the
+			# ends of its far wall close its corners instead. Wall +x runs with
+			# the house's on the back, against it on the front. An end it
+			# shares in a terrace is no corner: the front runs on into the
+			# next house's.)
+			if si < 2:
+				var ends := 0
+				if si == 1 and k >= wk0 and k < wk0 + wk:
+					if k == wk0:
+						ends |= 1
+					if k == wk0 + wk - 1:
+						ends |= 2
+				else:
+					if k == 0 and (party & 1) == 0:
+						ends |= 1 if si == 1 else 2
+					if k == segs - 1 and (party & 2) == 0:
+						ends |= 2 if si == 1 else 1
+				if ends > 0:
+					wall["ends"] = ends
+			world.spawn("structure", wall)
+	# a roof on every house still standing: tiled and pitched, or flat (over
+	# a storey above the ground floor, where it has one)
+	var flat := false
+	var roof_id := 0
 	if not ruined:
-		world.spawn("structure", {"skind": "roof", "pos": c, "yaw": axis, "size": Vector3(w, 3.0, d), "variant": color * 2 + (1 if rng.randf() < 0.4 else 0)})
+		flat = plan.get("flat", false) or (rng.randf() < 0.4 and not plan.get("pitched", false))
+		var eaves := BuildingStoreys.GROUND + (BuildingStoreys.STOREY * (int(plan.get("storeys", 1)) - 1) if not barn else 0.0)
+		var roof := {"skind": "roof", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d), "variant": color * 2 + (1 if flat and not barn else 0)}
+		if party > 0:
+			roof["party"] = party
+		roof_id = world.spawn("structure", roof).eid
+		# a ladder up the back wall to a flat roof, now and then (Vantage):
+		# with the late pieces, so nothing else's numbering moves
+		if flat and not barn and String(world.settings.get("scenario", "")) == "" and Vantage.roof_gets_ladder(c, eaves, w, d):
+			_late.append({"skind": "roof_ladder", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d)})
+	if not ruined and int(plan.get("storeys", 1)) > 1 and not barn:
+		world.stat("house_two_storeys")
+	if wk > 0:
+		world.stat("house_wing")
+		_wing(c, b, axis, w, d, wk0, wk, bays, wd, level, color, ruined, flat or bool(wing[3]), int(plan.get("seed", 0)), roof_id)
 	if rng.randf() < 0.5:
 		var ip := c + b * Vector3(rng.randf_range(-w * 0.25, w * 0.25), 0, rng.randf_range(-d * 0.2, d * 0.2))
-		world.spawn("structure", {"skind": "crates", "pos": ip, "yaw": axis + rng.randf_range(-0.4, 0.4), "variant": 0})
+		var crate_yaw := axis + rng.randf_range(-0.4, 0.4)
+		# Shops and barns already have fitted stock and equipment. A separate
+		# solid cover crate here could intersect their shelving or hay stacks.
+		# Still draw its placement so later map generation keeps the same seed.
+		if ruined or (not barn and not plan.get("shop", false)):
+			world.spawn("structure", {"skind": "crates", "pos": ip, "yaw": crate_yaw, "variant": 0})
 	if ruined and rng.randf() < 0.6:
 		var ip2 := c + b * Vector3(rng.randf_range(-w * 0.25, w * 0.25), 0, rng.randf_range(-d * 0.25, d * 0.25))
 		world.spawn("structure", {"skind": "rubble", "pos": ip2, "yaw": rng.randf() * TAU, "size": Vector3(2.2, 0, 1.4)})
@@ -1165,6 +2131,132 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 			var lp2 := Vector3((k + 0.5) * 4.0 - segs2 * 2.0, 0, 0)
 			_try("low_wall", yc + b * lp2, axis, -1, {"size": Vector3(4.0, 1.0, 0.5), "variant": 0 if rng.randf() < 0.7 else 2})
 	return true
+
+
+
+## What's spawned after everything else on the map (a house's wing: see
+## _house), so all the rest keeps the numbers, and the looks, it had.
+var _late: Array[Dictionary] = []
+
+
+func _spawn_late() -> void:
+	for props in _late:
+		world.spawn("structure", props)
+	_late.clear()
+
+
+## A house's wing out of its back over bays `k0` to `k0 + n` of the back wall
+## (each `bay` long, of `bays`), `wd` deep: its side walls (from the corner of
+## the house where it's flush with an end, else from the back wall), its
+## floor and its roof (flat, or pitched like the house's: its looks from the
+## house's roof, `roof_id`), all at the house's `level`. Its far end is the
+## bays it spans, already laid by _house.
+func _wing(c: Vector3, b: Basis, axis: float, w: float, d: float, k0: int, n: int, bays: int, wd: float, level: float, color: int, ruined: bool, flat: bool, seed: int, roof_id: int) -> void:
+	var pr := RandomNumberGenerator.new()
+	pr.seed = seed
+	var bay := w / bays
+	var x0 := -w * 0.5 + k0 * bay
+	var x1 := x0 + n * bay
+	for e in 2:
+		var x := x0 if e == 0 else x1
+		var flush := (e == 0 and k0 == 0) or (e == 1 and k0 + n == bays)
+		var z0 := d * 0.5 - 0.2 if flush else d * 0.5 + 0.2
+		var z1 := d * 0.5 + wd - 0.2
+		var L := z1 - z0
+		var segs := maxi(1, int(round(L / 2.8)))
+		var seg_len := L / segs
+		var yaw := axis + PI * 0.5 + (PI if e == 0 else 0.0)
+		for k in segs:
+			var wp := c + b * Vector3(x, 0, z0 + (k + 0.5) * seg_len)
+			if ruined and pr.randf() < 0.3:
+				if pr.randf() < 0.6:
+					_late.append({"skind": "rubble", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw + pr.randf_range(-0.2, 0.2), "size": Vector3(seg_len * 0.9, float(color) + 1.0, 1.2)})
+				continue
+			var variant := 1 if seg_len > 2.0 and pr.randf() < 0.5 else 0
+			_late.append({"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": yaw, "variant": variant, "size": Vector3(seg_len, float(color), 0.4), "door": false, "dark": ruined})
+	var wc := c + b * Vector3((x0 + x1) * 0.5, 0, d * 0.5 + wd * 0.5)
+	_late.append({"skind": "floor", "pos": Vector3(wc.x, level, wc.z), "yaw": axis, "team": -1, "size": Vector3(x1 - x0, 0.06, wd), "variant": 1 if ruined else 0})
+	if not ruined:
+		_late.append({"skind": "roof", "pos": Vector3(wc.x, level, wc.z), "yaw": axis, "size": Vector3(x1 - x0, BuildingStoreys.GROUND, wd), "variant": color * 2 + (1 if flat else 0), "look": roof_id})
+
+
+## A parish church at `c` (its length `size.z` along `axis`, its west tower
+## to -z): the tower (Structure "church", its ground stage the west porch),
+## the nave and the chancel built as a house is - a floor (variant 3:
+## flagstones, pews, the pulpit, the altar), house walls in the church's
+## stone (`ci`) laid by Structure.church_walls with a door at the west end,
+## under the tower, and one in the south side, and a roof each that draws
+## the walls on up to the eaves; the south porch's dwarf walls are low walls.
+## Men go in by either door and fight from the windows, and the roofs lift
+## off for them as a house's does. False if there's no room.
+func _church(c: Vector3, axis: float, ci: int, size: Vector3) -> bool:
+	var half := Vector2(size.x * 0.5 + Structure.CHURCH_PORCH.y + 0.5, size.z * 0.5 + 0.6)
+	if not _is_free(c, half, axis, 0.6):
+		return false
+	var b := Basis(Vector3.UP, axis)
+	var level := world.terrain.landform.height(c)
+	var at := func(z: float) -> Vector3:
+		var p: Vector3 = c + b * Vector3(0, 0, z)
+		return Vector3(p.x, level, p.z)
+	var z0 := -size.z * 0.5
+	var tw := Structure.CHURCH_TOWER
+	var cl := Structure.CHURCH_CHANCEL
+	var nl := size.z - tw - cl
+	var cw := size.x - 2.4
+	world.spawn("structure", {"skind": "church", "pos": at.call(z0 + tw * 0.5), "yaw": axis, "size": Vector3(tw, Structure.CHURCH_TOWER_H, tw), "variant": ci})
+	for body: Array in [[z0 + tw + nl * 0.5, size.x, nl, size.y - 0.3, false], [size.z * 0.5 - cl * 0.5, cw, cl, size.y - 1.5, true]]:
+		var bc: Vector3 = at.call(body[0])
+		world.spawn("structure", {"skind": "floor", "pos": bc, "yaw": axis, "size": Vector3(body[1], 0.06, body[2]), "variant": 3})
+		for e: Array in Structure.church_walls(body[1], body[2], body[4]):
+			var p: Vector2 = e[0]
+			var wp := bc + b * Vector3(p.x, 0, p.y)
+			# its doors shut, as most houses' are (or as the scenario has them)
+			var shut := int(e[3]) == 2 and doors_shut != 0 and (doors_shut == 1 or posmod(int(absf(wp.x) * 7.3 + absf(wp.z) * 13.1), 10) < 7)
+			world.spawn("structure", {"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": axis + float(e[1]), "variant": e[3],
+				"size": Vector3(e[2], float(ci), 0.4), "door": shut})
+			# the south porch's dwarf walls, either side of its mouth
+			var porch := Structure.church_porch(e)
+			if not porch.is_empty():
+				var pb := Basis(Vector3.UP, float(porch[1]))
+				for sx: float in [-1.0, 1.0]:
+					var q: Vector2 = porch[0]
+					var pp := bc + b * (Vector3(q.x, 0, q.y) + pb * Vector3(sx * (Structure.CHURCH_PORCH.x * 0.5 - 0.25), 0, 0))
+					world.spawn("structure", {"skind": "low_wall", "pos": Vector3(pp.x, level, pp.z), "yaw": axis + float(porch[1]) + PI * 0.5, "team": -1,
+						"size": Vector3(Structure.CHURCH_PORCH.y, 0.9, 0.5), "variant": 0})
+		world.spawn("structure", {"skind": "roof", "pos": bc, "yaw": axis, "size": Vector3(body[1], body[3], body[2]), "variant": ci * 2})
+	_place([Vector2(c.x, c.z), half - Vector2(0.3, 0.3), axis])
+	world.stat("church")
+	return true
+
+
+## A radar mast on the highest open ground clear of the town and the bases
+## (Vantage: a man up it sees across the valley). Its own generator, so the
+## rest of the map lies as it did.
+func _radar_site(town: Vector3, bases: Array) -> void:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = int(world.settings.get("seed", 1)) * 6151 + 313
+	var H := MapDims.HALF
+	var best := Vector3.INF
+	var best_h := -INF
+	for i in 80:
+		var p := TrenchNet.snap_pos(Vector3(rr.randf_range(-(H - 40.0), H - 40.0), 0, rr.randf_range(-(H - 70.0), H - 70.0)))
+		if Defs.flat(p - town).length() < 110.0:
+			continue
+		var near_base := false
+		for b: Vector3 in bases:
+			if Defs.flat(p - b).length() < 70.0:
+				near_base = true
+				break
+		if near_base:
+			continue
+		var h := world.terrain.landform.height(p)
+		if h > best_h and _is_free(p, Vector2(3.2, 3.2), 0.0, 0.6, true, 0.9):
+			best_h = h
+			best = p
+	if best == Vector3.INF:
+		return
+	_spawn("radar", best, TrenchNet.snap_yaw(rr.randf() * TAU), -1, {"size": Vector3(5.6, 17.0, 5.6)})
+	world.stat("radar_site")
 
 
 func _hedgerow() -> void:
@@ -1231,6 +2323,11 @@ func _foothill_woods(area: float) -> void:
 		if planted >= 12:
 			world.key_points.append({"pos": c, "kind": "woods"})
 			remaining -= 1
+
+
+## The farmhouse of the "paradrop" scenario (a drop called onto its roof must
+## come down round it: tests/paradrop.test.mjs).
+const PARA_HOUSE := Vector3(-10, 0, -66)
 
 
 func _woods(c: Vector3, n: int) -> void:

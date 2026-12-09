@@ -81,8 +81,10 @@ darkens toward that edge (`UiScrim`), so it reads over any ground without a box:
 
 - **Top** (the **Status** line): the side, `SUP` and its rate, `UNITS`, `FOB`, `TOWNS`, and the clock. A line under
   it for each FOB says what its trucks are doing.
-- **Left**: the ORBAT (one ruled line per squad and vehicle) and under it FIRES (the ready missions; the rest
-  folded into one line). The minimap and its tool column at the bottom.
+- **Left**: the ORBAT (one ruled line per squad and vehicle, by domain: infantry, support, land, air, sea) and
+  under it FIRES (the ready missions; the rest folded into one line). The minimap and its tool column at the
+  bottom. Out of sight while the cursor is out on the battlefield, up as it goes to them (see Quiet by default).
+- **Lower middle**: the command net (`HudRadio`), one transmission at a time, centred just above the selection.
 - **Bottom**: the selection (the squad's name, its codes, the plan's stages, a cell per man) and the orders as keys.
   The bottom scrim only darkens while there's something selected.
 - **Right**: the **Log** and the mission's objectives; in co-op the command net.
@@ -148,12 +150,46 @@ says in prose. They come in three levels:
 - a **caution** (`▲ CAUTION`) is ruled off above and below in `WARN` and flickers on once;
 - a **warning** (`▲ WARNING`) is ruled off in `BAD` and flickers on twice.
 
-The message history (L by default) opens in their place on a lighter ink.
+Three lines at most: several units making the same report within a few seconds share one line that names them
+(`Bravo 1, Charlie 1 and Delta 1 are moving out of the shellfire.`, then `Bravo 1, Charlie 1 +3 are …`); the same
+news again updates its line with a count (`×3`) rather than adding one (chat excepted), routine
+news (trained, built) is faintest and shortest, and radio traffic goes to the command net instead. The message
+history (L by default) opens in their place on a lighter ink.
+
+## Command net
+
+Radio traffic is a subtitle, not a log line: a live dot and the sender in accent capitals, the words centred under
+it in prose, typed on, held while they're read and cut. One at a time; a squad answering an order replaces
+another answer but never talks over real traffic (`HudRadio.ack`).
+
+## Quiet by default
+
+What the commander needs at a glance is always up: the minimap, the status line (side, supply and its rate,
+units, FOBs, towns, the clock) and a mission's objectives. The long lists are out of sight while the cursor is on
+the battlefield, and come up as the hand goes to their edge (`Hud.reveal`): the ORBAT and FIRES on the left, the
+log and the co-commanders' roster on the right (below the objectives). They come up at once and go gently;
+everything is up for the first seconds of a battle, on the tactical map and behind any dialog. The selection and
+the orders are there while something is selected. What can't wait still gets through: a caution or warning (and
+a teammate's chat) stays in the log's place, and a squad newly pinned, routing or short of ammunition, or a vehicle
+newly immobilised or badly hit, gets a line where the ORBAT would be for six seconds (`HudAlarms`), once per new
+alarm; click it to pick the unit. Settings > Interface > Hide side lists turns this off (then Quiet side panels
+steps the left column back to half strength instead).
+
+Say a thing when it's new or when it needs the commander, then get out of the way. An order is drawn for a moment
+as it's given and again only while its unit is selected or under the hand (`HudOverlay.order_alpha`); a row of the
+ORBAT says what its unit is doing only under the hand and otherwise only its alarms; a squad's callsign over its symbol on
+the map shows only while it's selected, under the hand, suppressed, newly ordered or on the tactical map, and the
+unit under the hand wears accent ticks there; finished objectives fold away.
+Detail is one hover away, not on the screen all the time.
 
 ## Marks on the battlefield
 
 Names over bases and towns are capitals with the world-text outline and a small square in the owner's colour, no
-box; a selected vehicle wears accent corner ticks; hover cards are ink with ticks and counted health and ammunition;
+box; on the ground a selected man stands in a thin accent ring and a selected vehicle inside four accent corner ticks,
+the unit under the hand in the same marks in the text colour (an enemy's in his side's colour), flickered on, never
+thinner than two pixels (`UnitMarks`); on the map a selected vehicle wears accent corner ticks; hover cards are ink with ticks and counted health and ammunition (a squad's: callsign and type,
+pips, nerve, ammunition, its order code and the man under the cursor; placed beside the ORBAT when the hand is on
+a row there);
 order tags, grid letters and how long ago an enemy was seen are mono; a cursor hint says what the click will do in
 capitals and its cost or square in mono (`MORTAR HE D4`, `3 × SANDBAGS 90 SUP`).
 

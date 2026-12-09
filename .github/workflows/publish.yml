@@ -6,16 +6,22 @@ name: Publish release
 # it checks that the draft's downloads are the ones the merged release.json
 # names (what the website and the matchmaker now offer, and what the game's
 # updater checks a download against), tags the commit that was built, and
-# publishes the release with the changelog as its notes. Railway redeploys the
-# website and the matchmaker from the same merge, and that usually takes longer
-# than this does, so the downloads are up by the time anything links to them.
+# publishes the release with the changelog as its notes. Then it moves the
+# `production` branch to the release's tagged commit, and Railway, which deploys
+# the website and the matchmaker from `production` (not from main), puts that on
+# the site and tells the matchmaker, and through it every copy of the game, that
+# it's out. So the downloads are up before anything links to them, and what's on
+# the website is always exactly what was released: merges to main wait for the
+# next release.
 #
 #   - A release published the old way round (before its pull request merged)
 #     is left as it is, so merging its pull request is harmless.
 #   - If it fails, the release has merged but isn't out, and Release won't
 #     start: fix the cause and re-run it, or run it by hand (Actions > Publish
 #     release > Run workflow, on main), which publishes the newest release
-#     filed on main if it isn't out yet.
+#     filed on main if it isn't out yet. Either way it then moves `production`
+#     to the newest published release, so running it by hand also redeploys
+#     the live release if a deploy went missing.
 
 on:
   pull_request:
@@ -65,3 +71,18 @@ jobs:
           else
             python3 .github/scripts/release.py publish --version "${BRANCH#release/v}" --head "$HEAD_SHA" --pr "$PR_NUMBER"
           fi
+
+      - name: Deploy the release (move production to it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the newest published release, and the commit its tag names (the one that was built)
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" -q .sha)
+          echo "Deploying $tag ($sha): moving production to it"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/production" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/production" -f sha="$sha" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/production -f sha="$sha" >/dev/null
+          fi
+          echo "Railway deploys the website and the matchmaker from \`production\`: $tag is on its way." >> "$GITHUB_STEP_SUMMARY"

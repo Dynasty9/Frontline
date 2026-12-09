@@ -10,6 +10,8 @@ import type { Battle, BattleHead, Board, Career, Period, PublicPlayer } from "@/
 export type Answers = {
   replays?: import("@/lib/replays").Replay[]
   viewer?: boolean
+  /** the viewer is the small game, with its pictures in packs beside it */
+  packs?: boolean
   manual?: boolean
   lobbies?: Lobby[]
   health?: Health
@@ -72,9 +74,20 @@ export function mockMatchmaker(answers: Answers) {
         return Response.json(replay ?? { error: "Not found" }, { status: replay ? 200 : 404 })
       }
       if (url.pathname === "/game/viewer.json")
-        return Response.json(answers.viewer ? { format: 1, protocol: 9, manual: answers.manual ? 3 : undefined } : {}, {
-          status: answers.viewer ? 200 : 404,
-        })
+        return Response.json(
+          answers.viewer
+            ? {
+                format: 1,
+                protocol: 9,
+                manual: answers.manual ? 4 : undefined,
+                bytes: answers.packs ? 35_700_000 : 248_791_197,
+                packs: answers.packs
+                  ? { foliage: 26e6, infantry: 87e6, sky: 4e6, terrain: 81e6, town: 84e6, vfx: 6e6 }
+                  : undefined,
+              }
+            : {},
+          { status: answers.viewer ? 200 : 404 }
+        )
       const pub = method === "GET" ? publicAnswer(answers, url) : undefined
       if (pub) return pub
       if (route === "POST /auth/exchange" && answers.exchange) {

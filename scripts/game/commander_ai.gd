@@ -19,6 +19,30 @@ var obstacle_t := 240.0
 var next_vehicle := ""
 var _back_t := 0.0
 var _recon_t := 150.0
+## How good a commander this is (Defs.AI_LEVELS): its level's key, where it
+## stands between recruit (0) and veteran (2), and what that makes of it.
+var level := "regular"
+var skill := 1.0
+var think_every := 2.0  # s between looks at the battle
+var wave_add := 0  # squads more (or fewer) than a regular gathers for an attack
+var wave_gap := 25.0  # s at least between attacks
+var lull := 200.0  # s with no attack before it goes with what it has
+var flanks := true  # attacks fix and flank (AttackPlan), or go straight in
+var ambushes := true
+var ambush_mult := 1.0  # the wait between ambushes
+var fire_min := 4.0  # how big a target (Commander._support's count) is worth a fire mission
+var fire_gap := 0.0  # s at least between fire missions
+var reinforces := true  # answers an attack's call for help
+var retreat_at := 0.34  # the share of a squad left alive when it's pulled out (0: never)
+var defend_gap := 20.0  # s between answers to a threat to a FOB
+var defenders_n := 2  # squads sent to answer it
+var scouts := true  # recon flights
+var recon_gap := 150.0
+var town_gap := 6.0  # s between looks at which towns to take or hold
+var outpost_gap := 15.0  # s between sending squads forward to the ground between
+var expand_mult := 1.0  # the wait before the next FOB, against a regular's
+var _fire_t := 0.0
+var _adapt_t := 300.0
 
 
 func _init(w: World, t: int) -> void:
@@ -27,26 +51,112 @@ func _init(w: World, t: int) -> void:
 	peer = -1 - t
 	rng.seed = int(w.settings.get("seed", 1)) + 101 * (t + 1)
 	think_t = 3.0 + t
+	level = Defs.ai_level_of(w.settings, t)
+	_apply_skill(float(Defs.AI_LEVELS[level].skill))
+
+
+## Shapes the commander from its skill (0 recruit, 1 regular, 2 veteran),
+## through how it thinks rather than what it's given. A recruit looks at the
+## battle less often, answers threats late and with less, attacks piecemeal
+## and head-on, never lies in ambush, calls fire only on a big fat target,
+## doesn't scout, is slow to send men for the towns and the ground between
+## and to push out new FOBs, and leaves squads in the fight till they're
+## gone. A veteran looks often, gathers bigger attacks and waits for them,
+## fires on smaller groups, scouts more and pulls squads out while they can
+## still be rebuilt.
+## Regular (1) is the commander as it always was.
+func _apply_skill(s: float) -> void:
+	skill = clampf(s, 0.0, 2.0)
+	think_every = _lv(3.5, 2.0, 1.25)
+	wave_add = roundi(_lv(-1.0, 0.0, 1.0))
+	wave_gap = _lv(70.0, 25.0, 20.0)
+	lull = _lv(320.0, 200.0, 160.0)
+	flanks = skill >= 0.5
+	ambushes = skill >= 0.5
+	ambush_mult = _lv(2.0, 1.0, 0.75)
+	fire_min = _lv(9.0, 4.0, 3.0)
+	fire_gap = _lv(90.0, 0.0, 0.0)
+	reinforces = skill >= 0.5
+	retreat_at = 0.0 if skill < 0.5 else _lv(0.2, 0.34, 0.5)
+	defend_gap = _lv(45.0, 20.0, 12.0)
+	defenders_n = roundi(_lv(1.0, 2.0, 3.0))
+	scouts = skill >= 0.5
+	recon_gap = _lv(240.0, 150.0, 100.0)
+	town_gap = _lv(15.0, 6.0, 6.0)
+	outpost_gap = _lv(40.0, 15.0, 15.0)
+	expand_mult = _lv(1.6, 1.0, 1.0)
+
+
+## A figure between a recruit's (a), a regular's (b) and a veteran's (c).
+func _lv(a: float, b: float, c: float) -> float:
+	return lerpf(a, b, skill) if skill <= 1.0 else lerpf(b, c, skill - 1.0)
+
+
+## Adaptive: every minute, from five minutes in, it weighs its side against
+## the other - men, vehicles, FOBs and towns - and eases off when it's well
+## ahead (the players are losing badly) or presses harder when it's well
+## behind (they're cruising), a little at a time, so a battle stays a fight.
+func _adapt() -> void:
+	if level != "adaptive" or world.time < _adapt_t:
+		return
+	_adapt_t = world.time + 60.0
+	var r := _strength(team) / maxf(1.0, _strength(1 - team))
+	var s := skill
+	if r > 1.5:
+		s -= 0.2
+	elif r < 0.7:
+		s += 0.2
+	else:
+		s = move_toward(s, 1.0, 0.05)
+	s = clampf(s, 0.25, 1.9)
+	if absf(s - skill) > 0.001:
+		_apply_skill(s)
+		world.stat("ai_adapt_down" if r > 1.5 else ("ai_adapt_up" if r < 0.7 else "ai_adapt_settle"))
+
+
+## A rough count of a side's strength, for Adaptive: what it has in the field
+## and the ground it holds.
+func _strength(side: int) -> float:
+	var n := 0.0
+	for s in world.soldiers:
+		if s.team == side and s.life == Soldier.Life.ALIVE:
+			n += 1.0
+	for v in world.vehicles:
+		if v.team == side and not v.gone:
+			n += 3.0
+	n += 15.0 * world.rules.fobs(side).size() + 10.0 * world.rules.towns(side).size()
+	return n
 
 
 func tick(dt: float) -> void:
 	think_t -= dt
 	if think_t > 0.0:
 		return
-	think_t = 2.0
+	think_t = think_every
 	if world.winner >= 0:
 		return
+	_adapt()
+	world.stat("ai_think_t%d" % team)
 	var sqs := _my_squads()
 	_support()
+	_illuminate(sqs)
 	_recon()
+	_paradrop()
+	_bridges(sqs)
+	var aim := _pick_target()
+	if aim:
+		_cross_river(sqs, aim.zone_c if aim.skind == "town" else aim.position)
 	_economy(sqs)
 	_production(sqs)
 	_military(sqs)
+	_ping_roles()
 
 
 ## Calls in the side's off-map support on the densest group of spotted
 ## enemies, never danger-close to our own troops.
 func _support() -> void:
+	if world.time < _fire_t:
+		return
 	var kind := _support_kind()
 	if kind == "":
 		return
@@ -74,10 +184,82 @@ func _support() -> void:
 		if n > bs:
 			bs = n
 			best = e.position
-	if bs >= 4.0:
+	if bs >= fire_min:
+		_fire_t = world.time + fire_gap
 		var hq: Structure = world.rules.depots[team]
 		var dir := Defs.flat(best - hq.position).normalized() if hq and not hq.gone else Vector3.ZERO
 		_cmd({"t": "support", "kind": kind, "pos": best, "dir": dir})
+
+
+var _illum_t := 0.0
+var _illum_sent: Array = []  # [where, until]: star shells ordered and not yet burst
+
+
+## At night, light up the fighting: where its squads hear fire they can't see,
+## or have just lost sight of an enemy, and no flare is burning, the commander
+## has a mortar team (or a crewed pit, or the battery behind the lines) put a
+## star shell up - aimed a little upwind, as a mortar crew does, so the flare
+## drifts down over the spot rather than away from it.
+func _illuminate(sqs: Array) -> void:
+	if not world.dark or world.time < _illum_t:
+		return
+	_illum_t = world.time + 3.0
+	for i in range(_illum_sent.size() - 1, -1, -1):
+		if float(_illum_sent[i][1]) < world.time:
+			_illum_sent.remove_at(i)
+	var spots := []  # [where, how recent]
+	for sq in sqs:
+		for h in sq.heard:
+			if world.time - float(h[1]) < 10.0:
+				spots.append([h[0], float(h[1])])
+		for k in sq.known.values():
+			var age := world.time - float(k.t)
+			if age > 1.5 and age < 15.0:
+				spots.append([k.pos, float(k.t)])  # (lost in the dark a moment ago)
+	if spots.is_empty():
+		return
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+	var fd: Dictionary = Defs.FLARE
+	var lead := Fires.WIND * float(fd.drift) * float(fd.life[0]) * 0.35
+	for sp in spots:
+		var c: Vector3 = sp[0]
+		if world.flares.burning_near(c, float(fd.lit_r) * 0.6) > 0:
+			continue
+		var sent := false
+		for o in _illum_sent:
+			if Defs.flat((o[0] as Vector3) - c).length() < float(fd.lit_r) * 0.6:
+				sent = true
+				break
+		if sent:
+			continue
+		var aim := c - lead
+		if _fire_illum(sqs, aim):
+			_illum_sent.append([c, world.time + 30.0])
+			world.stat("ai_illum")
+		return  # (one fire mission a look)
+
+
+## Puts a star shell over `aim`: a mortar team in range first, then a crewed
+## pit, then the off-map battery if it's ready and the side can spare it.
+func _fire_illum(sqs: Array, aim: Vector3) -> bool:
+	for sq in sqs:
+		if not sq.has_mortar() or not sq.fire_queue.is_empty():
+			continue
+		var d := Defs.flat(sq.centroid() - aim).length()
+		if d > 30.0 and d < 135.0:
+			_cmd({"t": "fire_mission", "squads": [sq.sid], "pos": aim, "kind": "illum"})
+			return true
+	for st in _my_structs("mortar_pit", true):
+		var d2 := Defs.flat(st.position - aim).length()
+		if st.fire_queue.is_empty() and st.gunner and not st.gunner.gone and d2 > 32.0 and d2 < 155.0:
+			_cmd({"t": "fire_mission", "building": st.eid, "pos": aim, "kind": "illum"})
+			return true
+	for k in Defs.supports_for(team):
+		var sd: Dictionary = Defs.SUPPORT[k]
+		if sd.get("illum", false) and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(sd.cost) + 60:
+			_cmd({"t": "support", "kind": k, "pos": aim, "dir": Vector3.ZERO})
+			return true
+	return false
 
 
 ## Shuffles with this commander's own generator: Array.shuffle() draws on the
@@ -92,11 +274,14 @@ func _shuffle(a: Array) -> void:
 
 ## Any off-map fire support that is ready and affordable ("" if none).
 func _support_kind() -> String:
-	var opts := Defs.supports_for(team)
+	# (star shells are for seeing him, not hitting him: _illuminate. They're left
+	# out before the shuffle, so the draws, and a seed's battle, are as they were.)
+	# (nor are paratroopers fire: _paradrop)
+	var opts := Defs.supports_for(team).filter(func(k: String) -> bool: return not Defs.SUPPORT[k].get("illum", false) and not Defs.SUPPORT[k].has("drop"))
 	_shuffle(opts)
 	for k in opts:
-		if Defs.SUPPORT[k].get("recon", false):
-			continue  # (recon flights are for finding the enemy: see _recon)
+		if Defs.SUPPORT[k].get("recon", false) or Defs.SUPPORT[k].get("illum", false):
+			continue  # (recon flights are for finding the enemy: see _recon; star shells for seeing him: _illuminate)
 		if world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 40:
 			return k
 	return ""
@@ -110,7 +295,7 @@ func _support_kind() -> String:
 ## spare (the men and the next FOB come first).
 func _recon() -> void:
 	var t := world.time
-	if t < _recon_t:
+	if t < _recon_t or not scouts:
 		return
 	_recon_t = t + 20.0
 	var kinds := []
@@ -140,7 +325,84 @@ func _recon() -> void:
 	var k: String = kinds[rng.randi() % kinds.size()]
 	_cmd({"t": "support", "kind": k, "pos": tgt, "dir": Defs.flat(tgt - front.position).normalized()})
 	world.stat("ai_recon")
-	_recon_t = t + 150.0
+	_recon_t = t + recon_gap
+
+
+var _para_t := 320.0
+
+
+## Paratroopers go where the trucks and the helicopters can't yet: onto a town
+## or village that isn't ours, too far forward to walk a squad to in good
+## time, and lightly held - nobody much seen there, no armour, and above all
+## no anti-aircraft gun on the way in, since a transport is the easiest
+## aircraft on the field to shoot down. The squad that lands is one more of
+## the company's, and the nearest to the town, so holding it falls to them
+## (_towns). Sparingly, and only with supply to spare.
+func _paradrop() -> void:
+	var t := world.time
+	if t < _para_t or not scouts:
+		return
+	_para_t = t + 15.0
+	var kind := ""
+	for k in Defs.supports_for(team):
+		if Defs.SUPPORT[k].has("drop") and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 120 + _fob_reserve():
+			kind = k
+			break
+	var hq: Structure = world.rules.depots[team]
+	if kind == "" or hq == null or hq.gone:
+		return
+	var enemy := 1 - team
+	var best: Structure = null
+	var bs := -1e9
+	var bdir := Vector3.ZERO
+	for tn in world.rules.towns():
+		if tn.team == team:
+			continue
+		var d := _dist_from(team, tn.zone_c)
+		var de := _dist_from(enemy, tn.zone_c)
+		if d < 140.0 or de < 110.0:
+			continue  # near enough to walk to, or right under their base
+		var dir := Defs.flat(tn.zone_c - hq.position).normalized()
+		if not drop_zone_ok(tn.zone_c, dir):
+			continue
+		var s := minf(d, 400.0) * 0.2 + minf(de, 300.0) * 0.1 + (40.0 if tn.team == enemy else 0.0) + (30.0 if tn.variant == 1 else 0.0)
+		if s > bs:
+			bs = s
+			best = tn
+			bdir = dir
+	if best == null:
+		return
+	_cmd({"t": "support", "kind": kind, "pos": world.nav.nearest_walkable(best.zone_c), "dir": bdir})
+	world.stat("ai_paradrop")
+	_para_t = t + 90.0
+
+
+## Is `c` somewhere to drop men, run in along `dir`? Not onto more than a
+## couple of the enemy that we can see, not beside his armour or his guns,
+## and with no anti-aircraft vehicle in reach of the drop or of the last few
+## hundred metres of the run-in.
+func drop_zone_ok(c: Vector3, dir: Vector3) -> bool:
+	var men := 0
+	for s in world.soldiers_near(c, 60.0):
+		if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE and s.visible_to_team(team):
+			men += 1
+	if men > 2:
+		return false
+	for st in world.structures_near(c, 55.0):
+		if st.team >= 0 and st.team != team and ((st.seen_mask >> team) & 1) == 1 and st.skind in ["hmg_nest", "mg_nest", "bunker", "watchtower"]:
+			return false
+	for v in world.vehicles:
+		if v.team == team or v.team < 0 or v.gone or not v.visible_to_team(team):
+			continue
+		var to: Vector3 = Defs.flat(v.position - c)
+		if to.length() < 80.0:
+			return false  # anything with a gun on it, on the drop zone
+		if v.vdef.get("aa", false) or v.sam_left > 0:
+			# off the track, or short of it: within reach of the transport as it comes
+			var along := clampf(to.dot(dir), -320.0, 60.0)
+			if (to - dir * along).length() < 190.0:
+				return false
+	return true
 
 
 func _idle_count() -> int:
@@ -158,6 +420,8 @@ var _helped := {}  # plan -> when we last answered its call for help
 ## help, and the company answers: fire onto the position (if our own men are
 ## clear of it), and the nearest uncommitted squads go and join the attack.
 func _reinforce(fighters: Array) -> void:
+	if not reinforces:
+		return
 	var t := world.time
 	var plans := []
 	for sq in fighters:
@@ -206,7 +470,7 @@ func _outposts(fighters: Array) -> void:
 	var t := world.time
 	if t < _outpost_t or world.key_points.is_empty():
 		return
-	_outpost_t = t + 15.0
+	_outpost_t = t + outpost_gap
 	var front := _front_fob()
 	if front == null:
 		return
@@ -226,7 +490,7 @@ func _outposts(fighters: Array) -> void:
 			held.append(r.pos)
 		elif role == "idle" and sq.plan == null:
 			idle += 1
-	var wave := 3 if t < 600.0 else 4
+	var wave := (3 if t < 600.0 else 4) + wave_add
 	var want := clampi(idle - wave, 0, 1 + world.rules.fobs(team).size() / 2)
 	if held.is_empty() and idle >= 2 and t > 90.0:
 		want = maxi(want, 1)
@@ -277,7 +541,7 @@ func _towns(fighters: Array) -> void:
 	var all: Array = world.rules.towns()
 	if t < _town_t or all.is_empty():
 		return
-	_town_t = t + 6.0
+	_town_t = t + town_gap
 	var enemy := 1 - team
 	var on := {}  # town eid -> squads sent to it
 	var busy := 0
@@ -389,6 +653,212 @@ func _my_structs(kind := "", built_only := false) -> Array:
 	return out
 
 
+## How near our bases a bridge has to be (and nearer ours than the enemy's:
+## on our side of the map) for us to look after it: blow it in the enemy's
+## face, mend it when it's ours to use again.
+const BRIDGE_WATCH := 500.0
+## Seen this near a bridge, on the far side from us, the enemy is coming over it.
+const BRIDGE_THREAT := 120.0
+## A fallen bridge is mended once no enemy has been seen this near it for this long.
+const BRIDGE_QUIET := 30.0
+## When each fallen bridge near us last had the enemy about it (eid -> time).
+var _bridge_hot := {}
+## When engineers were last sent to rig a bridge: a team called away to the
+## base's work isn't sent straight back out.
+var _bridge_rig_t := -1e9
+## Seconds between sending engineers out to rig bridges.
+const BRIDGE_RIG_GAP := 120.0
+
+
+## Engineers sent to blow a bridge (Squad.order_demolish), still at it.
+func _blowing(sq: Squad) -> bool:
+	var st := sq.build_target as Structure
+	return st != null and st.skind == "bridge" and st.can_demolish()
+
+
+## The bridges on our side of the map, near our bases, as a commander holding
+## a river line uses them. Once the base is up (a barracks built) and there
+## are engineers to spare from it, they rig each in turn to blow (one team at
+## a time, two minutes apart) and leave the charges held, a reserved demolition: the work takes them
+## half a minute and more, too long to start with the enemy already in rifle
+## range. When the enemy comes at a rigged bridge from the far side (his
+## armour, or a few of his men, seen close by) it's fired, unless our own men
+## are still on it. One the enemy's coming at that isn't rigged yet is blown
+## outright if engineers are free. One that's down, with no enemy about it for
+## a while, is mended, so our own side can use it again.
+func _bridges(sqs: Array) -> void:
+	if skill < 0.5:
+		return  # (a green commander doesn't think of it)
+	var engs := []
+	for sq in sqs:
+		if _is_engineer_squad(sq) and sq.alive_members().size() >= 2:
+			engs.append(sq)
+	var settled := not _my_structs("barracks", true).is_empty()
+	# (engineers to spare for it: a second team to keep the base building, or
+	# nothing of the base's waiting on the one there is)
+	var spare := engs.size() >= 2
+	if not spare and not engs.is_empty():
+		spare = true
+		for st in _my_structs():
+			if st.needs_work() and st.skind != "depot":
+				spare = false
+				break
+	var rigging := false
+	for sq in engs:
+		rigging = rigging or _blowing(sq)
+	for st: Structure in world.structures:
+		if st.skind != "bridge" or st.gone or st.variant == BridgeModels.QUAY or not st.built:
+			continue
+		var home := 1e9
+		var home_p := Vector3.ZERO
+		for f in world.rules.fobs(team):
+			var d := Defs.flat(f.position - st.position).length()
+			if d < home:
+				home = d
+				home_p = f.position
+		home = minf(home, _dist_from(team, st.position))
+		if home > BRIDGE_WATCH or home >= _dist_from(1 - team, st.position):
+			continue
+		var along := Basis(Vector3.UP, st.yaw) * Vector3(0, 0, 1)
+		var ours := signf(along.dot(home_p - st.position))
+		var coming := 0
+		var friends := false
+		var span := st.size.z * 0.5 + 2.0
+		for s in world.soldiers_near(st.position, BRIDGE_THREAT):
+			if s.life != Soldier.Life.ALIVE:
+				continue
+			if s.team == team:
+				friends = friends or Defs.flat(s.position - st.position).length() < span
+			elif s.team >= 0 and s.visible_to_team(team):
+				coming += 1 if signf(along.dot(s.position - st.position)) != ours else 0
+		for v in world.vehicles_near(st.position, BRIDGE_THREAT):
+			if v.gone or v.is_air():
+				continue
+			if v.team == team:
+				friends = friends or Defs.flat(v.position - st.position).length() < span
+			elif v.team >= 0 and v.visible_to_team(team):
+				coming += 3 if signf(along.dot(v.position - st.position)) != ours else 0
+		var staffed := false
+		for sq in engs:
+			if sq.build_target == st:
+				staffed = true
+		if st.can_demolish():
+			var ours_armed: bool = st.armed and st.charge_team == team
+			if coming >= 3 and ours_armed:
+				if not friends:
+					world.stat("ai_bridge_fire")
+					_cmd({"t": "detonate", "target": st.eid})
+			elif coming >= 3 and not staffed and st.fuse_t < 0.0:
+				var best := _nearest_free(engs, st.position, 200.0)
+				if best:
+					world.stat("ai_bridge_blow")
+					_cmd({"t": "demolish", "squads": [best.sid], "target": st.eid})
+			elif settled and spare and not ours_armed and not staffed and not rigging and coming == 0 \
+					and world.time - _bridge_rig_t > BRIDGE_RIG_GAP:
+				var rigger := _nearest_free(engs, st.position, BRIDGE_WATCH)
+				if rigger:
+					rigging = true
+					_bridge_rig_t = world.time
+					world.stat("ai_bridge_rig")
+					_cmd({"t": "demolish", "squads": [rigger.sid], "target": st.eid, "hold": true})
+			continue
+		if not st.wrecked:
+			continue
+		if coming > 0 or _enemy_near(st.position, BRIDGE_THREAT * 0.5):
+			_bridge_hot[st.eid] = world.time
+			continue
+		if staffed or world.time - float(_bridge_hot.get(st.eid, -1e9)) < BRIDGE_QUIET:
+			continue
+		var fixer := _nearest_free(engs, st.position, BRIDGE_WATCH)
+		if fixer:
+			world.stat("ai_bridge_mend")
+			_cmd({"t": "work", "squads": [fixer.sid], "target": st.eid})
+
+
+## When the way to the enemy was last looked at for a river in it.
+var _cross_t := -1e9
+## Seconds between those looks (a route across the map is a long search).
+const CROSS_EVERY := 30.0
+## A road round that's this much longer than the straight line is no road.
+const CROSS_DETOUR := 1.6
+
+
+## The way from our front FOB to where we mean to attack cut by a river (its
+## bridges down, or none near): his engineers throw a field bridge across at
+## the narrowest place near the FOB that heads the right way, as an army
+## brings up its bridging train for an assault crossing. One at a time, and
+## only when the base can spare the supply.
+func _cross_river(sqs: Array, goal: Vector3) -> void:
+	if skill < 0.5 or world.time - _cross_t < CROSS_EVERY or world.water == null or world.water.is_empty():
+		return
+	_cross_t = world.time
+	var cost := int(Defs.BUILDINGS.field_bridge.cost)
+	if world.rules.supply_total(team) < cost + _fob_reserve():
+		return
+	for st: Structure in world.structures:
+		if st.skind == "bridge" and st.team == team and not st.built:
+			return  # (one going up already)
+	var engs := []
+	for sq in sqs:
+		if _is_engineer_squad(sq):
+			engs.append(sq)
+	var front := _front_fob()
+	if engs.is_empty() or front == null:
+		return
+	var from := world.nav.nearest_walkable(front.position, true)
+	var straight := Defs.flat(goal - from).length()
+	if straight < 150.0:
+		return
+	var route := world.nav.find_path(from, goal, true, team)
+	if not route.is_empty():
+		var length := 0.0
+		for i in route.size() - 1:
+			length += Defs.flat(route[i + 1] - route[i]).length()
+		var end_gap := Defs.flat(route[route.size() - 1] - goal).length()
+		if length < straight * CROSS_DETOUR and end_gap < 40.0:
+			return  # (there's a way)
+	# the narrowest water near the FOB, the crossing that leads most nearly
+	# towards the goal
+	var best := Vector3.INF
+	var best_yaw := 0.0
+	var best_score := INF
+	var r := 24.0
+	while r < Defs.FOB_EXPAND_RADIUS + 30.0:
+		for k in 24:
+			var p := front.position + Defs.dir_of(k * TAU / 24.0) * r
+			if world.terrain.base[world.terrain.idx_of(p)] != TerrainMap.WATER:
+				continue  # (from the deep water out: a span from the shallows runs along the bank)
+			var y := world.field_bridge_yaw(p)
+			if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
+				continue
+			var sp := world.field_bridge_span(p, y)
+			var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
+			if score < best_score:
+				best_score = score
+				best = p
+				best_yaw = y
+		r += 12.0
+	if best == Vector3.INF:
+		return
+	world.stat("ai_field_bridge")
+	_place("field_bridge", best, best_yaw, engs)
+
+
+## The nearest engineers within reach not already on a job of their own.
+func _nearest_free(engs: Array, p: Vector3, reach: float) -> Squad:
+	var best: Squad = null
+	var bd := reach
+	for sq: Squad in engs:
+		if sq.build_target != null and is_instance_valid(sq.build_target) and not sq.build_target.gone \
+				and (sq.build_target.needs_work() or _blowing(sq)):
+			continue
+		var d := Defs.flat(sq.centroid() - p).length()
+		if d < bd:
+			bd = d
+			best = sq
+	return best
+
+
 func _is_engineer_squad(sq: Squad) -> bool:
 	for m in sq.members:
 		if m.udef.get("engineer", false) and m.life == Soldier.Life.ALIVE:
@@ -450,7 +920,7 @@ func _economy(sqs: Array) -> void:
 		var best: Squad = null
 		var bd := 1e9
 		for sq in engs:
-			if sq.build_target != null and not sq.build_target.gone and sq.build_target.needs_work():
+			if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
 				continue
 			var d: float = Defs.flat(sq.centroid() - st.position).length()
 			if d < bd:
@@ -520,7 +990,7 @@ func _economy(sqs: Array) -> void:
 	if t > expand_t and sup > 300 and fobs.size() < 3 + int(MapDims.HALF / 128.0):  # (more ground, more bases)
 		var spot := _expansion_spot()
 		if spot != Vector3.INF:
-			expand_t = t + rng.randf_range(120.0, 200.0)
+			expand_t = t + expand_mult * rng.randf_range(120.0, 200.0)
 			_place("fob", spot, Defs.yaw_of(_enemy_dir()), engs)
 			return
 		expand_t = t + 30.0
@@ -576,6 +1046,8 @@ func _dig_line(f: Structure, dist: float, engs: Array) -> bool:
 			items.append(it)
 	var best: Squad = null
 	for sq in engs:
+		if _blowing(sq) and engs.size() > 1:
+			continue  # (rigging a bridge: another team digs)
 		if best == null or Defs.flat(sq.centroid() - c).length() < Defs.flat(best.centroid() - c).length():
 			best = sq
 	_cmd({"t": "build_many", "kind": "trench", "items": items, "squads": [best.sid] if best else []})
@@ -616,6 +1088,25 @@ func _sling_ops(lifters: Array, front: Structure) -> void:
 			world.stat("ai_sling_pickup")
 
 
+const ROPE_SHORT := 60.0  # how far short of the objective the ropes go down
+
+
+## Troop helicopters in an attack don't land on the objective: the ground by
+## a base or a town is built on, and setting down, emptying and lifting off
+## again under its guns takes far longer than a hover. Their men go down the
+## ropes short of it and attack from there (elsewhere, at the front FOB, they
+## land as before). Returns the helicopters sent.
+func _air_assault(vehs: Array, objective: Vector3, dir: Vector3) -> Array:
+	var ids := []
+	for v: Vehicle in vehs:
+		if v.can_rope() and not v.lift_phase in [9, 10]:
+			ids.append(v.eid)
+	if not ids.is_empty():
+		_cmd({"t": "rope", "vehicles": ids, "pos": objective - dir * ROPE_SHORT, "assault": objective})
+		world.stat("ai_fast_rope")
+	return ids
+
+
 func _count_near(f: Structure, kind: String, r: float) -> int:
 	if f == null:
 		return 0
@@ -630,7 +1121,7 @@ func _place(kind: String, pos: Vector3, yaw: float, engs: Array) -> void:
 	var best: Squad = null
 	var bd := 1e9
 	for sq in engs:
-		if sq.build_target != null and not sq.build_target.gone and sq.build_target.needs_work():
+		if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
 			continue
 		var d: float = Defs.flat(sq.centroid() - pos).length()
 		if d < bd:
@@ -734,10 +1225,13 @@ func _pick_vehicle(enemy_armor: int) -> String:
 				w = 1.6 + (1.2 if int(d.get("atgm", [0])[0]) > 0 and enemy_armor > 0 else 0.0)
 			"spaa":
 				w = 0.3 + (3.0 if _enemy_air() else 0.0)
+				if d.has("radar"):
+					w = _sam_truck_weight()
 			"arty":
 				w = 0.8
 			"util":
 				w = 0.5 if d.has("service") else 0.8
+		w = _defence_weight(d, w, enemy_armor)
 		w *= 1.0 + 0.25 * (int(d.get("tier", 1)) - 1)
 		picks.append([k, w])
 		total += w
@@ -751,6 +1245,36 @@ func _pick_vehicle(enemy_armor: int) -> String:
 	return String(picks.back()[0])
 
 
+## Missile defence in the choice of a vehicle. A gun truck is worth nothing
+## until their guns, rockets or mortars have been falling on us, and a good
+## deal once they are and we have none (a second, late on, for a second
+## position). And where the enemy's tanks carry active protection, a missile
+## carrier's single shots are mostly thrown away: a tank's gun, which nothing
+## shoots down, is the better answer, and a tank of our own with a system on
+## it the best one when they have rockets of their own to throw.
+func _defence_weight(d: Dictionary, w: float, enemy_armor: int) -> float:
+	if d.has("cram"):
+		var md: MissileDefence = world.defence
+		if md == null or md.shelled[team] < 6 or not md.under_fire(team, 300.0):
+			return 0.0
+		var have := 0
+		for v in world.vehicles:
+			if v.team == team and not v.gone and v.vdef.has("cram"):
+				have += 1
+		return 3.5 if have == 0 else (0.6 if have == 1 and world.time > 900.0 else 0.0)
+	if _enemy_aps > 0:
+		if String(d.get("base", "")) == "tank":
+			w += 0.8 * _enemy_aps
+		elif int(d.get("atgm", [0])[0]) > 0 and enemy_armor > 0 and _enemy_aps * 2 >= enemy_armor:
+			w = maxf(0.6, w - 1.0)
+	if d.has("aps") and enemy_armor > 0:
+		w += 0.5
+	return w
+
+
+var _enemy_aps := 0  # their vehicles in sight that carry an active protection system
+
+
 ## An unlocked helipad item of a kind: "supply", "attack_heli", "lift_heli", "uav".
 func _air_pick(kind: String) -> String:
 	var opts := []
@@ -762,6 +1286,35 @@ func _air_pick(kind: String) -> String:
 		if is_kind:
 			opts.append(k)
 	return String(opts[rng.randi() % opts.size()]) if not opts.is_empty() else ""
+
+
+## How much a missile battery is wanted: nothing until the enemy is using the
+## air in earnest (an attack helicopter or two, or sorties overhead), then one
+## for every three or so aircraft he's shown, and never more than two.
+func _sam_truck_weight() -> float:
+	var threat := AirDefence.of(world).air_threat(team)
+	var have := 0
+	for v in world.vehicles:
+		if v.team == team and not v.gone and v.vdef.has("radar"):
+			have += 1
+	if threat < 1.5 or have >= mini(2, 1 + int(threat / 3.5)):
+		return 0.0
+	return 1.2 + minf(threat, 6.0) * 0.6
+
+
+## A MANPADS team is wanted: the enemy flies, and there's fewer than one team
+## for every two aircraft of his we've seen (three at most).
+func _aa_team_wanted(counts: Dictionary) -> bool:
+	var threat := AirDefence.of(world).air_threat(team)
+	if threat < 1.0:
+		return false
+	var key := "aa_team" if team == Defs.ARMY else "igla_team"
+	var have := int(counts.get(key, 0))
+	for b in _my_structs("barracks", true):
+		for q in b.queue:
+			if String(q.item) == key:
+				have += 1  # (one in training counts: the next look mustn't order it again)
+	return have < mini(3, int(ceil(threat * 0.5)))
 
 
 func _enemy_air() -> bool:
@@ -784,9 +1337,12 @@ func _production(sqs: Array) -> void:
 		if _is_engineer_squad(sq):
 			eng_n += 1
 	var enemy_armor := 0
+	_enemy_aps = 0
 	for v in world.vehicles:
 		if v.team != team and v.team >= 0 and not v.is_auto() and v.visible_to_team(team):
 			enemy_armor += 1
+			if v.vdef.has("aps"):
+				_enemy_aps += 1
 	# save up for a vehicle once we have a factory and few vehicles
 	var my_veh := 0
 	for v in world.vehicles:
@@ -827,6 +1383,8 @@ func _production(sqs: Array) -> void:
 		var def: Dictionary = Defs.SQUADS[key]
 		if sup >= int(def.cost) + 30 + saving + boat_save:
 			_cmd({"t": "train", "building": b.eid, "item": key})
+			if key == "aa_team" or key == "igla_team":
+				world.stat("ai_aa_team")
 			sup -= int(def.cost)
 			counts[key] = int(counts.get(key, 0)) + 1
 	for hp in _my_structs("helipad", true):
@@ -856,16 +1414,21 @@ func _production(sqs: Array) -> void:
 		if want != "" and sup >= int(Defs.VEHICLES[want].cost) + 80 + saving:
 			_cmd({"t": "train", "building": hp.eid, "item": want})
 			sup -= int(Defs.VEHICLES[want].cost)
+	# the doctrine tree: the infantry's kit and the land branch as they come
+	# due; the air and the sea only once there is a Helipad or a Dock to use them
+	var has_pad := not _my_structs("helipad", true).is_empty()
+	var has_dock := not _my_structs("dock", true).is_empty()
 	for rs in _my_structs("research", true):
 		if not rs.queue.is_empty():
 			continue
 		for k in Defs.UPGRADES:
 			var u: Dictionary = Defs.UPGRADES[k]
-			if not team in u.teams or r.has_upgrade(team, k):
+			if not r.can_research(team, k):
 				continue
-			if u.has("requires") and not r.has_upgrade(team, String(u.requires)):
+			var br := String(u.get("branch", "inf"))
+			if (br == "air" and not has_pad) or (br == "sea" and not has_dock):
 				continue
-			if u.has("tier") and world.time < 300.0 * float(u.tier):
+			if u.has("tier") and world.time < 300.0 * float(u.tier) + (60.0 if br != "land" else 0.0):
 				continue
 			if sup > int(u.cost) + 200:
 				_cmd({"t": "research", "building": rs.eid, "item": k})
@@ -873,11 +1436,13 @@ func _production(sqs: Array) -> void:
 
 
 func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
+	if (eng_n >= 1 or world.time > 120.0) and _aa_team_wanted(counts):
+		return "aa_team" if team == Defs.ARMY else "igla_team"
 	if team == Defs.ARMY:
 		if eng_n < 1 or (eng_n < 2 and world.time > 400.0):
 			return "engineer_team"
 		var roll := rng.randf()
-		if enemy_armor > 0 and int(counts.get("at_team", 0)) < enemy_armor + 1 and roll < 0.5:
+		if enemy_armor > 0 and int(counts.get("at_team", 0)) < enemy_armor + 1 + _enemy_aps and roll < 0.5:
 			return "at_team"
 		if roll < 0.5:
 			return "rifle_squad"
@@ -889,7 +1454,7 @@ func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
 	if eng_n < 1 or (eng_n < 2 and world.time > 400.0):
 		return "digger_team"
 	var roll2 := rng.randf()
-	if enemy_armor > 0 and int(counts.get("rpg_team", 0)) < enemy_armor + 1 and roll2 < 0.45:
+	if enemy_armor > 0 and int(counts.get("rpg_team", 0)) < enemy_armor + 1 + _enemy_aps and roll2 < 0.45:
 		return "rpg_team"
 	if roll2 < 0.4:
 		return "fighter_cell"
@@ -924,20 +1489,24 @@ func _military(sqs: Array) -> void:
 	for sq in fighters:
 		var alive: int = sq.alive_members().size()
 		var total: int = maxi(1, sq.members.size())
-		if alive * 1.0 / total < 0.34 and roles.get(sq.sid, {}).get("role", "") != "retreat":
+		if alive * 1.0 / total < retreat_at and roles.get(sq.sid, {}).get("role", "") != "retreat":
 			roles[sq.sid] = {"role": "retreat", "t": t}
 			_cmd({"t": "retreat", "squads": [sq.sid]})
-	# defence: answer threats near our FOBs
-	for f in fobs:
+	# defence: answer threats near our FOBs, and at HQ (overrun, it loses the battle)
+	var guard: Array = fobs.duplicate()
+	var own_hq: Structure = r.depots[team]
+	if own_hq and not own_hq.gone:
+		guard.append(own_hq)
+	for f in guard:
 		var threat := 0
 		for s in world.soldiers_near(f.position, 45.0):
 			if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE and s.visible_to_team(team):
 				threat += 1
 		if threat >= 2 and t > defense_t:
-			defense_t = t + 20.0
+			defense_t = t + defend_gap
 			var sent := 0
 			for sq in _by_distance(fighters, f.position):
-				if sent >= 2 or Defs.flat(sq.centroid() - f.position).length() > 120.0:
+				if sent >= defenders_n or Defs.flat(sq.centroid() - f.position).length() > 120.0:
 					break
 				roles[sq.sid] = {"role": "defend", "t": t}
 				_cmd({"t": "defend", "squads": [sq.sid], "pos": f.position + _enemy_dir() * 8.0, "face": _enemy_dir()})
@@ -1000,7 +1569,9 @@ func _military(sqs: Array) -> void:
 			boats.append(v)  # (the navy has its own orders: see NavalAI)
 		elif vb == "uav":
 			drones.append(v)
-		elif vb == "arty" or v.vdef.has("service"):
+		elif vb == "arty" or v.vdef.has("service") or v.vdef.has("cram") or v.vdef.has("radar"):
+			# (a gun truck guards the base the guns and the trucks stand at: its dome covers them all;
+			# a missile battery stands back with the guns: its reach covers the front from there)
 			back.append(v)
 		elif vb == "lift_heli" and v.passengers.is_empty():
 			if int(v.vdef.get("sling", -1)) >= 0:
@@ -1016,7 +1587,14 @@ func _military(sqs: Array) -> void:
 		var ed := _enemy_dir()
 		for i in back.size():
 			var bv: Vehicle = back[i]
-			var spot: Vector3 = fbase.position - ed * (24.0 if bv.base() == "arty" else 10.0) + ed.cross(Vector3.UP) * (i - back.size() * 0.5) * 9.0
+			var spot: Vector3 = fbase.position - ed * (24.0 if bv.base() == "arty" or bv.vdef.has("radar") else 10.0) + ed.cross(Vector3.UP) * (i - back.size() * 0.5) * 9.0
+			if bv.vdef.has("cram") and bv.cram_left <= 0:
+				# its drums are empty: it pulls in beside the ammunition truck
+				for ov: Vehicle in back:
+					if String(ov.vdef.get("service", "")) == "ammo":
+						spot = ov.position + ed.cross(Vector3.UP) * 7.0
+						world.stat("ai_cram_rearm")
+						break
 			if Defs.flat(bv.position - spot).length() > 14.0 and bv.path_i >= bv.path.size():
 				_cmd({"t": "move", "vehicles": [bv.eid], "pos": spot})
 	# drones circle over whatever we're attacking, or ahead of the front
@@ -1024,9 +1602,9 @@ func _military(sqs: Array) -> void:
 		var over: Vector3 = attack_target.position if attack_target else (fbase.position + _enemy_dir() * 45.0 if fbase else dv.position)
 		if Defs.flat(dv.uav_dest - over).length() > 25.0:
 			_cmd({"t": "move", "vehicles": [dv.eid], "pos": over})
-	var wave := 3 if t < 600.0 else 4
-	if attack_target and (attackers.size() >= wave or (attackers.size() >= 2 and t - last_wave_t > 200.0)):
-		if t - last_wave_t > 25.0:
+	var wave := (3 if t < 600.0 else 4) + wave_add
+	if attack_target and (attackers.size() >= wave or (attackers.size() >= 2 and t - last_wave_t > lull)):
+		if t - last_wave_t > wave_gap:
 			last_wave_t = t
 			var ids := []
 			for sq in attackers:
@@ -1035,11 +1613,20 @@ func _military(sqs: Array) -> void:
 				roles[sq.sid] = {"role": "attack", "t": t}
 				ids.append(sq.sid)
 			var dir := Defs.flat(attack_target.position - _centroid(attackers)).normalized()
-			var dest: Vector3 = attack_target.position - dir * 4.0
-			_cmd({"t": "assault", "squads": ids, "pos": dest, "face": dir})
+			# (an HQ is a building in a yard: they go for the yard in front of it)
+			var dest: Vector3 = attack_target.position - dir * (11.0 if attack_target.skind == "depot" else 4.0)
+			_cmd({"t": "assault", "squads": ids, "pos": dest, "face": dir, "plain": not flanks})
+			world.stat("ai_wave_t%d" % team)
+			var roped := _air_assault(vehs, attack_target.position, dir)
 			var vids := []
+			# (helicopters stay out of air defence we know is covering the objective)
+			var denied := AirDefence.of(world).covered(team, attack_target.position)
 			for v in vehs:
-				vids.append(v.eid)
+				if denied and v.is_heli():
+					world.stat("ai_heli_held_back")
+					continue
+				if not v.eid in roped:
+					vids.append(v.eid)
 			if not vids.is_empty():
 				_cmd({"t": "assault", "vehicles": vids, "pos": attack_target.position - dir * 25.0, "face": dir})
 	elif not vehs.is_empty() and t - last_wave_t > 60.0:
@@ -1061,10 +1648,10 @@ func _military(sqs: Array) -> void:
 			if asq == null or asq.drill != "withdraw":
 				roles[sid] = {"role": "idle", "t": t}
 				# (the next one a while after this one's over)
-				ambush_t = maxf(ambush_t, t + (rng.randf_range(90.0, 150.0) if team == Defs.REBELS else rng.randf_range(160.0, 240.0)))
+				ambush_t = maxf(ambush_t, t + ambush_mult * (rng.randf_range(90.0, 150.0) if team == Defs.REBELS else rng.randf_range(160.0, 240.0)))
 		else:
 			lying += 1
-	if t > ambush_t and lying == 0:
+	if ambushes and t > ambush_t and lying == 0:
 		ambush_t = t + 40.0
 		var site := _ambush_site()
 		if not site.is_empty():
@@ -1165,7 +1752,7 @@ func _centroid(sqs: Array) -> Vector3:
 
 func _by_distance(sqs: Array, p: Vector3) -> Array:
 	var arr := sqs.duplicate()
-	arr.sort_custom(func(a, b): return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
+	arr.sort_custom(func(a, b) -> bool: return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
 	return arr
 
 
@@ -1184,6 +1771,15 @@ func _pick_target() -> Structure:
 		if d < bd:
 			bd = d
 			best = st
+	# their HQ: taking it wins the battle outright, but it sits at the back of
+	# their ground with their reserves arriving at it, so it's the target only
+	# when it's about as near as any base of theirs
+	var hq: Structure = world.rules.depots[1 - team]
+	if hq and not hq.gone and world.mission == null:
+		var dh: float = Defs.flat(hq.position - from).length() * 1.15
+		if dh < bd:
+			bd = dh
+			best = hq
 	# a town of theirs is a softer target than a base, and worth as much to us
 	for tn in world.rules.towns(1 - team):
 		var d2: float = Defs.flat(tn.zone_c - from).length() * 0.8
@@ -1241,14 +1837,14 @@ func _ambush_site() -> Array:
 			if not clear:
 				continue
 			var n := along.cross(Vector3.UP)
-			for sgn in [-1.0, 1.0]:
+			for sgn: float in [-1.0, 1.0]:
 				var side: Vector3 = n * sgn
 				var lp: Vector3 = p + side * AmbushPlan.STANDOFF
 				if not world.nav.walkable(lp):
 					continue
 				# concealment and cover along the line; our side of the road preferred
 				var s := 0.0
-				for k in [-12.0, 0.0, 12.0]:
+				for k: float in [-12.0, 0.0, 12.0]:
 					var q: Vector3 = lp + along * k
 					s += (1.0 - world.terrain.concealment(q)) * 3.0 + float(world.terrain.cov[world.terrain.idx_of(q)]) * 0.6
 				s += 2.0 if side.dot(-ed) > 0.0 else 0.0
@@ -1286,3 +1882,68 @@ func _ambush_spot() -> Vector3:
 			return Vector3.INF
 	var side := Defs.flat(poly[poly.size() / 2 + 1] - p).normalized().cross(Vector3.UP)
 	return p + side * 12.0
+
+
+# --- the players' pings -------------------------------------------------------------
+
+var _ping_t := -99.0
+const PING_ANSWER := ["attack", "enemy", "defend", "help"]
+
+
+## An AI ally fighting beside human commanders answers their pings: "attack
+## here" (or an enemy marked) gets up to two of its free squads sent in, with a
+## deliberate attack if there are two; "defend here" gets them dug in there;
+## "need support" sends them to the one asking. It says so on the net - or that
+## it has nobody free. Squads it sends keep that task a few minutes (role
+## "ping"), then go back to the company.
+func answer_ping(from: int, kind: String, pos: Vector3) -> void:
+	if not kind in PING_ANSWER or world.winner >= 0 or world.time - _ping_t < 12.0:
+		return
+	_ping_t = world.time
+	var free := []
+	for sq in _by_distance(_my_squads(), pos):
+		if free.size() >= 2 or Defs.flat(sq.centroid() - pos).length() > 380.0:
+			break
+		var role := String(roles.get(sq.sid, {}).get("role", "idle"))
+		if role in ["idle", "attack", "outpost", "town"] and sq.plan == null and sq.drill == "" and sq.ambush_plan == null \
+				and sq.alive_members().size() >= 3 and not _is_engineer_squad(sq) and not sq.kind in ["crew", "r_crew"]:
+			free.append(sq)
+	var hq := "Six" if team == 0 else "Command"
+	if free.is_empty():
+		world.send_msg_to(from, "radio", "%s: nobody free to send to %s right now." % [hq, Defs.grid_ref(pos)])
+		world.stat("ai_ping_unanswered")
+		return
+	var ids := []
+	for sq in free:
+		roles[sq.sid] = {"role": "ping", "t": world.time, "pos": pos, "kind": kind}
+		ids.append(sq.sid)
+	var face := Defs.flat(pos - _centroid(free)).normalized()
+	if face.length() < 0.5:
+		face = _enemy_dir()
+	var at := world.nav.nearest_walkable(pos)
+	if kind in ["attack", "enemy"]:
+		_cmd({"t": "assault", "squads": ids, "pos": at, "face": face})
+	elif kind == "defend":
+		_cmd({"t": "defend", "squads": ids, "pos": at, "face": _enemy_dir()})
+	else:
+		_cmd({"t": "assault", "squads": ids, "pos": world.nav.nearest_walkable(pos - face * 12.0), "face": face})
+	var names := []
+	for id in ids:
+		names.append(Squad.callsign_of(team, int(id)))
+	var what := {"attack": "attacking", "enemy": "going after them at", "defend": "digging in at", "help": "on the way to you at"}
+	world.send_msg(team, "radio", "%s: %s %s %s." % [hq, ", ".join(names), what[kind], Defs.grid_ref(pos)], pos)
+	world.stat("ai_ping_" + kind)
+
+
+## Squads sent to a ping go back to the company after a while, or once they've
+## been knocked about.
+func _ping_roles() -> void:
+	var t := world.time
+	for sid in roles.keys():
+		var r: Dictionary = roles[sid]
+		if String(r.get("role", "")) != "ping":
+			continue
+		var sq: Squad = world.squads.get(sid)
+		var stay := 240.0 if String(r.get("kind", "")) == "defend" else 150.0
+		if sq == null or t - float(r.t) > stay or sq.alive_members().size() * 2 < sq.members.size():
+			roles[sid] = {"role": "idle", "t": t}

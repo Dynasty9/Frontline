@@ -22,7 +22,7 @@ func refresh_minimap() -> void:
 
 ## The minimap's side in pixels for each size setting, and the panel's margin round it.
 const MINIMAP_PX := [200.0, 250.0, 320.0]
-const MINIMAP_PAD := 5.0
+const MINIMAP_PAD := 2.0  # a hairline of ink round the map: the ticks mark the region, not a thick border
 
 
 func minimap_side() -> float:
@@ -67,13 +67,45 @@ func minimap_right() -> float:
 
 ## How the map is drawn (each toggled from the layer column by the minimap).
 const LAYER_KEYS := {"units": "lyr_units", "orders": "lyr_orders", "intel": "lyr_intel", "vision": "lyr_vision", "ranges": "lyr_ranges", "labels": "labels"}
+## Command by intent (Delegation): [name, its key, what the XO does with it].
+const INTENTS := {
+	"hold": ["Hold sector", "intent_hold", "Click the middle of the sector and drag toward the enemy. The XO spreads the squads across it, digs them in, and puts each back on its piece of the line when it's knocked off it."],
+	"take": ["Take objective", "intent_take", "Click the objective (a town: its square). A deliberate attack - one squad fixes, the others flank - then they consolidate and hold it. A failed attack is re-formed and sent in again, a few times."],
+	"screen": ["Screen", "intent_screen", "Click the line and drag toward the enemy. Thin and wide, out in front: they report what's coming and fall back a bound at a time when they're pressed."],
+	"reserve": ["Reserve", "intent_reserve", "Click where to wait. They stay out of it until a squad of yours near by is pinned or bleeding, go in to help it (joining its attack), then come back."],
+	"ambush": ["Ambush", "intent_ambush", "Click the road and drag from your side toward it. Each squad lays an ambush along it, springs it, slips away, and lays it again."],
+}
+const INTENT_CODES := {"hold": "HOLD", "take": "TAKE", "screen": "SCREEN", "reserve": "RESERVE", "ambush": "AMBUSH"}
 const PHASE_NAMES := {"plan": "Planning", "move": "Moving into position", "fix": "Fixing the enemy", "assault": "Assault", "fallback": "Falling back"}
 
 var world: World
 var typing := false
 var tactical := false
+var _order_summary: Array = []
 ## sid -> [order, where, facing, order number, team, msec the order came in (-1: already standing), attack plan or null]
 var orders := {}
+## What the commander's hand is over: a squad or a vehicle, under the cursor on
+## the battlefield, its symbol or its row in the order of battle. Its orders
+## show on the ground and its card by the cursor while the hand stays there;
+## everyone else's orders stay out of sight once they have been acknowledged.
+var focus_sid := 0
+var focus_veh := 0
+const ACK_SECS := 2.5  # how long a new order stays drawn after it is given
+## What a commander needs at a glance stays up all the time: the minimap, the
+## status line (side, supply, units, the clock) and a mission's objectives.
+## The long lists are out of sight while his attention is on the battlefield,
+## and come up as his hand goes to their edge (docs/UI.md, Quiet by default):
+## the order of battle and fire missions (left), the log and the co-commanders
+## (right). The picture is the battle, not the lists. Urgent news still gets
+## through: a warning in the log, a squad newly pinned or broken (HudAlarms).
+## With "Hide side lists" off, the left column only steps back to half
+## strength ("Quiet side panels"), or stays up.
+var calm := 0.0  # how far the left column has stepped back (1 - reveal.left)
+const CALM_ALPHA := 0.5
+const REVEAL_HOLD := 6.0  # seconds everything stays up as a battle opens, to see what is there
+var reveal := {"left": 1.0, "right": 1.0}  # 1 up, 0 out of sight
+var _reveal_t := 0.0
+var alarms: HudAlarms
 var orbat: HudOrbat
 var _slow_t := 0.0
 var layers_ui: HudLayers
@@ -90,7 +122,9 @@ var obs_faster: Button
 var _log_head: Label  # the log's header text
 var _log_key: Label  # and, after it, the key that closes it
 var toasts: HudToasts
+var radio: HudRadio  # the command net, low in the middle
 var objectives: HudObjectives
+var coach: HudCoach
 var log_panel: PanelContainer
 var log_box: RichTextLabel
 var chat_edit: LineEdit
@@ -98,6 +132,7 @@ var chat_team := false
 var card_panel: PanelContainer
 var card: GridContainer
 var card_title: Label
+var standing: VBoxContainer  # standing orders under the grid: stance, fire discipline, target priority
 var _card_key := ""
 var _card_page := "main"
 var _page_base := ""  # the card a production page was opened on
@@ -128,9 +163,10 @@ var _veil_wave := -1.0  # seconds since the battle ended (its wave wakes the map
 var _theme_rev := 0
 var menu_panel: PanelContainer
 var settings_panel: SettingsPanel
-var manual: FieldManual
-var stats_panel: StatsPanel  # the battle statistics (hold Tab, or Esc > Battle Statistics)
-var aar_panel: StatsPanel  # the after-action report on the end-of-battle screen
+var manual: Control
+var doctrine: HudDoctrine  # the research tree (its key, or the Research Post)
+var stats_panel: Control  # the battle statistics (hold Tab, or Esc > Battle Statistics)
+var aar_panel: Control  # the after-action report on the end-of-battle screen
 var _stats_pinned := false  # opened from the menu (stays until closed), not just peeked at
 var account_panel: AccountPanel  # signing in at the end of a battle, to keep it on the record
 var _rec_note: Label  # the end screen: whether this battle went on the service record
@@ -235,6 +271,19 @@ func _ready() -> void:
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toasts)
 
+	radio = HudRadio.new()
+	radio.hud = self
+	radio.anchor_left = 0.5
+	radio.anchor_right = 0.5
+	radio.anchor_top = 1.0
+	radio.anchor_bottom = 1.0
+	radio.offset_left = -HudRadio.WIDTH * 0.5
+	radio.offset_right = HudRadio.WIDTH * 0.5
+	radio.offset_top = -300
+	radio.offset_bottom = -230
+	radio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(radio)
+
 	# a mission's objectives, top right (the notifications move down under them)
 	objectives = HudObjectives.new()
 	objectives.hud = self
@@ -242,6 +291,14 @@ func _ready() -> void:
 	objectives.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objectives.visible = false
 	root.add_child(objectives)
+
+	# the coach: a mission step's prompt, and what it points at (over everything)
+	coach = HudCoach.new()
+	coach.hud = self
+	coach.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach.z_index = 5
+	root.add_child(coach)
 
 	# the command net: the other commanders on our side, under the objectives
 	coop_roster = HudCoopRoster.new()
@@ -288,6 +345,11 @@ func _ready() -> void:
 	orbat.position = Vector2(14, 100)
 	orbat.size = Vector2(HudOrbat.W, 300)
 	root.add_child(orbat)
+	# ...and while it's out of sight, the squads that just came to need you
+	alarms = HudAlarms.new()
+	alarms.hud = self
+	alarms.size = Vector2(HudOrbat.W, (HudOrbat.ROW_H + 2.0) * HudAlarms.MAX_ROWS)
+	root.add_child(alarms)
 
 	# off-map support: one button per power, stacked above the minimap
 	support_box = VBoxContainer.new()
@@ -310,17 +372,18 @@ func _ready() -> void:
 	chat_edit.add_theme_stylebox_override("normal", cn)
 	chat_edit.add_theme_stylebox_override("focus", cn)
 	chat_edit.text_submitted.connect(_on_chat)
-	chat_edit.focus_exited.connect(func(): _close_chat())
+	chat_edit.focus_exited.connect(func() -> void: _close_chat())
 	root.add_child(chat_edit)
 	layout_minimap()
 	Settings.changed.connect(layout_minimap)
 	_theme_rev = UiKit.theme_rev
-	Settings.changed.connect(func():
+	Settings.changed.connect(func() -> void:
 		if _theme_rev != UiKit.theme_rev:
 			_theme_rev = UiKit.theme_rev
-			_build_help())  # its headings are in the theme's accent
+			if help_panel and help_panel.get_child_count() > 0:
+				_build_help())  # its headings are in the theme's accent
 	root.resized.connect(layout_minimap)  # the window, or the interface scale, changed
-	root.resized.connect(func():
+	root.resized.connect(func() -> void:
 		var k := MapSymbols.atlas_k_for(Settings.ui_factor())
 		if k != MapSymbols.atlas_k:
 			MapSymbols.build_atlas(self, k))
@@ -371,6 +434,9 @@ func _ready() -> void:
 	card.add_theme_constant_override("h_separation", 12)
 	card.add_theme_constant_override("v_separation", 0)
 	cv.add_child(card)
+	standing = VBoxContainer.new()
+	standing.add_theme_constant_override("separation", 3)
+	cv.add_child(standing)
 
 	# message history (L): it opens in place of the latest lines, top right,
 	# on a lighter ink rather than in a box
@@ -408,33 +474,16 @@ func _ready() -> void:
 	root.add_child(veil)
 	over_panel = _center_panel(Vector2(440, 220))
 	help_panel = _center_panel(Vector2(1000, 640))
-	menu_panel = _center_panel(Vector2(340, 316))
-	_build_help()
+	menu_panel = _center_panel(Vector2(340, 316))  # sized to its rows when it opens (_fit_menu)
 	Keys.changed.connect(_keys_changed)
 	_build_menu()
-	settings_panel = SettingsPanel.new()
-	settings_panel.visible = false
-	settings_panel.closed.connect(func(): settings_panel.visible = false)
-	root.add_child(settings_panel)
-	UiKit.fit_center(settings_panel, Vector2(700, 600))
-	stats_panel = StatsPanel.new()
-	stats_panel.me_id = world.local_peer
-	stats_panel.me_team = world.local_team
-	stats_panel.visible = false
-	stats_panel.closed.connect(close_stats)
-	root.add_child(stats_panel)
-	UiKit.fit_center(stats_panel, Vector2(1140, 780), 40.0)
 	world.report_updated.connect(_on_report)
-	# the field manual sits above everything (F2's hidden HUD included)
-	manual = FieldManual.new()
-	manual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	manual.offset_left = 40
-	manual.offset_right = -40
-	manual.offset_top = 36
-	manual.offset_bottom = -36
-	manual.visible = false
-	manual.closed.connect(func(): manual.visible = false)
-	add_child(manual)
+	doctrine = HudDoctrine.new()
+	doctrine.hud = self
+	doctrine.visible = false
+	doctrine.theme = root.theme
+	doctrine.closed.connect(func() -> void: doctrine.visible = false)
+	root.add_child(doctrine)
 	var hk := Keys.label("help")
 	var how := ("%s for controls, " % hk) if hk != "" else ""
 	if String(world.settings.get("mission", "")) != "":
@@ -446,7 +495,10 @@ func _ready() -> void:
 
 func _build_observer_bar() -> void:
 	obs_bar = PanelContainer.new()
-	obs_bar.add_theme_stylebox_override("panel", UiKit.frame(Color(-1, 0, 0), 6.0, 0.6, 8.0))
+	# a strip of controls on the top scrim, ruled underneath, with no box round it
+	var strip := UiKit.underline(UiKit.LINE, 4.0, 0.0)
+	strip.bg_color = UiKit.PANEL_SOFT
+	obs_bar.add_theme_stylebox_override("panel", strip)
 	obs_bar.anchor_left = 0.5
 	obs_bar.anchor_right = 0.5
 	obs_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -454,37 +506,36 @@ func _build_observer_bar() -> void:
 	obs_bar.visible = false
 	root.add_child(obs_bar)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 6)
+	hb.add_theme_constant_override("separation", 2)
 	obs_bar.add_child(hb)
 	var tag := UiKit.caps("Observer", 12, UiKit.ACCENT)
-	tag.custom_minimum_size = Vector2(76, 0)
+	tag.custom_minimum_size = Vector2(92, 0)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hb.add_child(tag)
-	obs_pause = _small_button("Pause", "Pause / resume (P)", func(): world.director.toggle_pause())
+	obs_pause = _small_button("Pause", "Pause / resume (P)", func() -> void: world.director.toggle_pause())
 	hb.add_child(obs_pause)
-	obs_slower = _small_button("-", "Slower", func(): world.director.set_speed_index(world.director.speed_i - 1))
+	obs_slower = _small_button("-", "Slower", func() -> void: world.director.set_speed_index(world.director.speed_i - 1))
 	hb.add_child(obs_slower)
 	obs_speed = UiKit.mono_label("1X", 14, UiKit.TEXT)
 	obs_speed.custom_minimum_size = Vector2(44, 0)
 	obs_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	obs_speed.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hb.add_child(obs_speed)
-	obs_faster = _small_button("+", "Faster", func(): world.director.set_speed_index(world.director.speed_i + 1))
+	obs_faster = _small_button("+", "Faster", func() -> void: world.director.set_speed_index(world.director.speed_i + 1))
 	hb.add_child(obs_faster)
 	var s1 := VSeparator.new()
 	hb.add_child(s1)
-	obs_dir = _small_button("Director", "Cinematic camera that follows the fighting (C)", func(): world.director.active = not world.director.active)
+	obs_dir = _small_button("Director", "Cinematic camera that follows the fighting (C)", func() -> void: world.director.active = not world.director.active)
 	obs_dir.toggle_mode = true
 	hb.add_child(obs_dir)
-	obs_view = _small_button("View: Both", "Whose eyes to watch through: both sides, or one side's fog of war (V)", func(): world.director.cycle_view())
-	obs_view.custom_minimum_size = Vector2(130, 30)
+	obs_view = _small_button("View: Both", "Whose eyes to watch through: both sides, or one side's fog of war (V)", func() -> void: world.director.cycle_view())
+	obs_view.custom_minimum_size = Vector2(150, 30)
 	hb.add_child(obs_view)
 	var s2 := VSeparator.new()
 	hb.add_child(s2)
-	var fs := _small_button("Fire support", "Call in any air or artillery support to watch it (observer demo)", func(): demo_panel.visible = not demo_panel.visible)
+	var fs := _small_button("Fire support", "Call in any air or artillery support to watch it (observer demo)", func() -> void: demo_panel.visible = not demo_panel.visible)
 	fs.toggle_mode = true
-	fs.custom_minimum_size = Vector2(110, 30)
 	hb.add_child(fs)
 	_build_demo_panel()
 
@@ -535,9 +586,26 @@ func _small_button(text: String, tip: String, cb: Callable) -> Button:
 	b.text = text.to_upper()
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(34 if text.length() <= 1 else 74, 30)
+	b.custom_minimum_size = Vector2(28 if text.length() <= 1 else 0, 30)
 	b.add_theme_font_size_override("font_size", 12)
-	b.pressed.connect(func(): Sfx.ui("click"); cb.call())
+	# a control on the scrim, not a boxed button (docs/UI.md, Options: tabs):
+	# DIM at rest, lit under the cursor, the accent and an underline when on
+	var rest := UiKit.underline(Color(0, 0, 0, 0), 10.0, 6.0)
+	var lit := UiKit.underline(UiKit.RULE2, 10.0, 6.0)
+	lit.bg_color = UiKit.fa(UiKit.TEXT, 0.05)
+	var on := UiKit.underline(UiKit.ACCENT, 10.0, 6.0)
+	on.border_width_bottom = 2
+	for st: String in ["normal", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, rest)
+	b.add_theme_stylebox_override("hover", lit)
+	b.add_theme_stylebox_override("pressed", on)
+	b.add_theme_stylebox_override("hover_pressed", on)
+	b.add_theme_color_override("font_color", UiKit.DIM)
+	b.add_theme_color_override("font_hover_color", UiKit.TEXT)
+	b.add_theme_color_override("font_pressed_color", UiKit.ACCENT)
+	b.add_theme_color_override("font_hover_pressed_color", UiKit.ACCENT)
+	b.add_theme_color_override("font_disabled_color", UiKit.FAINT)
+	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call())
 	return b
 
 
@@ -548,6 +616,72 @@ func _center_panel(sz: Vector2) -> PanelContainer:
 	root.add_child(p)
 	UiKit.fit_center(p, sz)
 	return p
+
+
+## Where a part of the HUD, or a thing in the world, is on the screen now, for
+## the coach to point at (HudCoach): "card:<a command-card button>",
+## "fires:<a support kind>", "top:supply", "minimap", "objectives", "select"
+## (the selection panel), "squad:<its id>", "struct:<an entity id>". An empty
+## rect when it isn't there to be pointed at (a button whose panel isn't up, a
+## squad that's gone or behind the camera).
+func rect_of(target: String) -> Rect2:
+	var arg := target.get_slice(":", 1)
+	match target.get_slice(":", 0):
+		"card":
+			if card_panel.visible:
+				for b in card.get_children():
+					if b is Control and b.visible and String(b.get_meta("order", "")) == arg:
+						return (b as Control).get_global_rect()
+		"fires":
+			var fb: Button = _support_btns.get(arg)
+			if fb != null and is_instance_valid(fb) and fb.is_visible_in_tree():
+				return fb.get_global_rect()
+		"top":
+			# the supply figure, or ("top:bar") the whole line it's on
+			return Rect2(top.global_position, Vector2(520.0, 46.0) if arg == "bar" else Vector2(250.0, 28.0))
+		"orbat":
+			return orbat.get_global_rect() if orbat.visible else Rect2()
+		"minimap":
+			return minimap_panel.get_global_rect() if minimap_panel.visible else Rect2()
+		"objectives":
+			return Rect2(root.size.x - 394.0, 8.0, 380.0, objectives.need_h) if objectives.visible else Rect2()
+		"select":
+			return sel_panel.get_global_rect() if sel_panel.visible else Rect2()
+		"squad":
+			var pts: Array[Vector3] = []
+			var sid := int(arg)
+			for s in world.soldiers:
+				if s.sid == sid and s.life == Soldier.Life.ALIVE:
+					pts.append(s.global_position + Vector3(0, 0.9, 0))
+			return _screen_box(pts, 26.0)
+		"struct":
+			var st = world.entities.get(int(arg))
+			if st is Structure and not st.gone:
+				var at: Array[Vector3] = [st.global_position + Vector3(0, 1.5, 0)]
+				return _screen_box(at, 54.0)
+	return Rect2()
+
+
+## A place on the ground, as the coach points at it: a box round where it
+## shows on the screen.
+func rect_at(pos: Vector3) -> Rect2:
+	var at: Array[Vector3] = [Vector3(pos.x, world.ground_y(pos), pos.z)]
+	return _screen_box(at, 34.0)
+
+
+## The box on the screen round some points in the world, `pad` outside them
+## (empty if none of them is in front of the camera).
+func _screen_box(pts: Array[Vector3], pad: float) -> Rect2:
+	var cam3: Camera3D = world.cam.cam
+	var box := Rect2()
+	var any := false
+	for p in pts:
+		if cam3.is_position_behind(p):
+			continue
+		var q := cam3.unproject_position(p)
+		box = box.expand(q) if any else Rect2(q, Vector2.ZERO)
+		any = true
+	return box.grow(pad) if any else Rect2()
 
 
 ## A key for the help text, as it's bound now ("unbound" if it isn't).
@@ -582,14 +716,15 @@ func _build_help() -> void:
 	var groups := [
 		[["Camera", [[_kk(["cam_up", "cam_left", "cam_down", "cam_right"]), "Pan (or the screen's edge)"], [_kk(["cam_fast"]), "Pan faster"],
 			[_kk(["cam_zoom_in", "cam_zoom_out"]), "Zoom (or the wheel)"], [_kk(["cam_turn_left", "cam_turn_right"]), "Turn"], [_kk(["cam_tilt_up", "cam_tilt_down"]), "Tilt"],
-			[["MMB"], "Turn and tilt (Alt: grab)"], [_kk(["cam_reset"]), "Square the view up"], [_kk(["cam_follow"]), "Follow the selection"],
+			[["MMB"], "Turn and tilt (Alt: grab)"], [_kk(["cam_reset"]), "Square the view up"], [_kk(["cam_follow"]), "Follow the selection"], [_kk(["cam_mount"]), "Cycle object cameras"],
 			[_kr("view_save_1", "view_save_4"), "Save a view"], [_kr("view_go_1", "view_go_4"), "Go to a view"], [_kk(["cycle_fob"]), "Cycle your FOBs"], [_kk(["jump_alert"]), "Last alert or ping"]]],
 		 ["Command", [[["LMB"], "Select · drag a box"], [["2× LMB"], "Every squad of that type"], [["RMB"], "Move · attack · build · enter"], [["SHIFT+RMB"], "Run there"],
 			[["ALT+LMB"], "Command one man"], [_kr("group_set_1", "group_set_9"), "Set a group"], [_kr("group_1", "group_9"), "Recall a group (twice: go there)"],
-			[_kk(["tactical"]), "Tactical map (hold: statistics)"], [_kk(["orbat"]), "Order of battle"]]]],
+			[_kk(["tactical"]), "Tactical map (hold: statistics)"], [_kk(["orbat"]), "Order of battle"], [_kk(["doctrine"]), "Doctrine tree (research)"]]]],
 		[["Orders", [[_kk(["attack_move"]), "Attack-move (Ctrl+RMB)"], [_kk(["defend"]), "Defend an area"], [_kk(["hold"]), "Hold"], [_kk(["retreat"]), "Retreat"],
 			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission"], [_kk(["support"]), "First ready fire support"],
-			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"]]],
+			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"], [_kk(["pilot_enter"]), "Take a vehicle's controls"],
+			[_kk(["commander_drop"]), "Drop your commander at the cursor"]]],
 		 ["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
 			[_kk(["coop_next"]), "Next commander's view"]]]],
 		[["Other", [[_kk(["chat"]), "Chat"], [_kk(["chat_team"]), "Team chat"], [_kk(["log"]), "Message history"], [_kk(["hide_hud"]), "Hide the interface"],
@@ -669,7 +804,8 @@ static func _key_box(k: String) -> PanelContainer:
 
 ## Everything on screen that names a key, again after a key has been changed.
 func _keys_changed() -> void:
-	_build_help()
+	if help_panel.get_child_count() > 0:
+		_build_help()
 	_card_key = ""
 	_support_key = ""
 	if obs_pause:
@@ -690,6 +826,7 @@ func _kt(id: String) -> String:
 
 func _build_menu() -> void:
 	var vb := VBoxContainer.new()
+	_menu_vb = vb
 	vb.add_theme_constant_override("separation", 0)
 	UiKit.scroll_content(menu_panel, vb)
 	var head := HBoxContainer.new()
@@ -700,7 +837,8 @@ func _build_menu() -> void:
 	_menu_clock = UiKit.mono_label("", 12, UiKit.DIM)
 	head.add_child(_menu_clock)
 	_menu_ctx = UiKit.mono_label("", 12, UiKit.FAINT)
-	_menu_ctx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_menu_ctx.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # one line, so the dialog fits its rows
+	_menu_ctx.custom_minimum_size.x = 1.0
 	vb.add_child(_menu_ctx)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
@@ -709,13 +847,14 @@ func _build_menu() -> void:
 	top_rule.color = UiKit.LINE
 	top_rule.custom_minimum_size = Vector2(0, 1)
 	vb.add_child(top_rule)
-	for it in [["Resume", "Esc", func(): menu_panel.visible = false, false],
-			["Battle statistics", Keys.label("tactical"), func(): menu_panel.visible = false; open_stats(), false],
-			["Settings", "", func(): menu_panel.visible = false; settings_panel.visible = true, false],
-			["Field manual", Keys.label("manual"), func(): menu_panel.visible = false; manual.visible = true, false],
-			["Controls", Keys.label("help"), func(): menu_panel.visible = false; toggle_help(), false],
+	for it in [["Resume", "Esc", func() -> void: menu_panel.visible = false, false],
+			["Battle statistics", Keys.label("tactical"), func() -> void: menu_panel.visible = false; open_stats(), false],
+			["Settings", "", func() -> void: menu_panel.visible = false; open_settings(), false],
+			["Field manual", Keys.label("manual"), func() -> void: menu_panel.visible = false; open_manual(), false],
+			["Controls", Keys.label("help"), func() -> void: menu_panel.visible = false; toggle_help(), false],
 			["Leave battle", "", _leave, true]]:
 		vb.add_child(list_item(String(it[0]), String(it[1]), it[2], bool(it[3])))
+	_fit_menu()
 
 
 ## The pause dialog's context: the battle's clock and what battle it is.
@@ -740,9 +879,9 @@ static func list_item(text: String, key: String, cb: Callable, danger := false) 
 	n.content_margin_left = 10
 	var h := UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 0, 0.0)
 	h.content_margin_left = 10
-	for st in ["normal", "disabled"]:
+	for st: String in ["normal", "disabled"]:
 		b.add_theme_stylebox_override(st, n)
-	for st in ["hover", "pressed", "hover_pressed", "focus"]:
+	for st: String in ["hover", "pressed", "hover_pressed", "focus"]:
 		b.add_theme_stylebox_override(st, h)
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -769,7 +908,7 @@ static func list_item(text: String, key: String, cb: Callable, danger := false) 
 	b.mouse_exited.connect(lit.bind(false))
 	b.focus_entered.connect(lit.bind(true))
 	b.focus_exited.connect(lit.bind(false))
-	b.pressed.connect(func(): Sfx.ui("click"); cb.call())
+	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call())
 	return b
 
 
@@ -780,17 +919,38 @@ func _leave() -> void:
 
 
 func toggle_manual() -> void:
-	manual.visible = not manual.visible
+	if manual and manual.visible:
+		manual.hide()
+	else:
+		open_manual()
+
+
+func open_manual(cat := "", key := "", side := -1) -> void:
+	if manual == null:
+		# Keep the manual above the HUD, including when F2 hides the HUD root.
+		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self)
+	manual.open(cat, key, side)
+
+
+## The doctrine tree, open or shut (observers have none of their own).
+func toggle_doctrine() -> void:
+	if doctrine.visible:
+		doctrine.visible = false
+	elif world.local_team >= 0:
+		doctrine.open()
 
 
 func toggle_menu() -> void:
-	if stats_panel.visible:
+	if doctrine != null and doctrine.visible:
+		doctrine.visible = false
+		return
+	if stats_panel and stats_panel.visible:
 		close_stats()
 		return
-	if manual.visible:
+	if manual and manual.visible:
 		manual.visible = false
 		return
-	if settings_panel.visible:
+	if settings_panel and settings_panel.visible:
 		settings_panel.visible = false
 		return
 	if help_panel.visible:
@@ -802,11 +962,29 @@ func toggle_menu() -> void:
 	menu_panel.visible = not menu_panel.visible
 	if menu_panel.visible:
 		_menu_context()
+		_fit_menu()
 		UiMotion.arrive(menu_panel, Vector2(0, 1))
 
 
+func open_settings() -> SettingsPanel:
+	if settings_panel == null:
+		settings_panel = SettingsPanel.create_overlay(root)
+		root.move_child(settings_panel, stats_panel.get_index() if stats_panel else doctrine.get_index())
+	settings_panel.show()
+	return settings_panel
+
+
+func open_help() -> void:
+	if help_panel.get_child_count() == 0:
+		_build_help()
+	help_panel.show()
+
+
 func toggle_help() -> void:
-	help_panel.visible = not help_panel.visible
+	if help_panel.visible:
+		help_panel.hide()
+	else:
+		open_help()
 
 
 # --- map layers & the tactical map -------------------------------------------------------
@@ -838,6 +1016,10 @@ func toggle_orbat() -> void:
 ## Tracks every squad's orders from the team summary; a new order number means
 ## the commander (you or the AI) has just sent that squad something.
 func _track_orders() -> void:
+	# Host, client and replay each replace the summary when new orders arrive.
+	if is_same(_order_summary, world.team_info):
+		return
+	_order_summary = world.team_info
 	var now := Time.get_ticks_msec()
 	var seen := {}
 	for t in mini(2, world.team_info.size()):
@@ -852,10 +1034,172 @@ func _track_orders() -> void:
 				came = int(prev[5])
 				if int(prev[3]) != int(o[3]):
 					came = now
-			orders[id] = [String(o[0]), o[1], o[2], int(o[3]), t, came, o[4] if o.size() > 4 else null, int(o[5]) if o.size() > 5 else -1, String(o[6]) if o.size() > 6 else ""]
+					# a squad you have selected answers on the net
+					var aw := ack_words(String(o[0]), o[1])
+					if aw != "" and t == world.local_team and world.input and id in world.input.sel_squads:
+						radio.ack(Squad.callsign_of(t, id), aw)
+			orders[id] = [String(o[0]), o[1], o[2], int(o[3]), t, came, o[4] if o.size() > 4 else null, int(o[5]) if o.size() > 5 else -1, String(o[6]) if o.size() > 6 else "", int(o[7]) if o.size() > 7 else 0, int(o[8]) if o.size() > 8 else 0]
 	for id in orders.keys():
 		if not seen.has(id):
 			orders.erase(id)
+
+
+func _update_calm(rdt: float) -> void:
+	_reveal_t += rdt
+	var mp: Vector2 = world.input._mouse() if world.input else root.get_global_mouse_position()
+	var vs := root.size
+	var hide := bool(Settings.get_v("hud_hide"))
+	# everything up: as the battle opens, on the tactical map, behind a dialog
+	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
+		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
+	var mm_top := minimap_panel.global_position.y
+	var obj_bottom := objectives.global_position.y + objectives.need_h + 8.0
+	var card_top := card_panel.global_position.y - 10.0 if card_panel.visible else vs.y * 0.62
+	var awake := {
+		"left": (mp.x < orbat.global_position.x + HudOrbat.W + 60.0 and mp.y < mm_top - 4.0) 			or (_fires_open and support_box.get_child_count() > 0),
+		"right": mp.x > vs.x - 480.0 and mp.y > obj_bottom - 40.0 and mp.y < card_top,
+	}
+	var changed := false
+	for k: String in reveal:
+		var want := 1.0
+		if not (all_up or bool(awake[k])):
+			if hide:
+				want = 0.0
+			elif k == "left" and Settings.get_v("hud_calm"):
+				want = CALM_ALPHA
+		var r: float = reveal[k]
+		if r != want:
+			# up at once as the hand arrives, away gently
+			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
+			changed = true
+	alarms.position = orbat.position
+	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
+	alarms.tick(rdt)
+	toasts.reveal = float(reveal["right"])
+	if not changed:
+		return
+	calm = 1.0 - float(reveal["left"])
+	var up_left: float = reveal["left"]
+	var up_right: float = reveal["right"]
+	orbat.modulate.a = up_left
+	support_box.modulate.a = up_left
+	coop_roster.modulate.a = up_right
+	# the edge's ink stays under what is always up (the minimap, objectives)
+	(_scrims["right"] as UiScrim).modulate.a = maxf(up_right, 1.0 if objectives.need_h > 0.0 else 0.0)
+	toasts.queue_redraw()
+
+
+## How a squad answers an order on the net.
+static func ack_words(kind: String, at: Vector3) -> String:
+	var g := Defs.grid_ref(at)
+	match kind:
+		"move":
+			return "Moving to %s, out." % g
+		"bound":
+			return "Bounding to %s, out." % g
+		"assault":
+			return "Assaulting %s. Moving now." % g
+		"defend":
+			return "Digging in at %s." % g
+		"ambush":
+			return "Setting the ambush at %s." % g
+		"retreat":
+			return "Falling back, out."
+		"attack":
+			return "Engaging, out."
+		"build":
+			return "On our way to build at %s." % g
+		"tunnel":
+			return "Into the tunnels."
+		"hold":
+			return "Holding here."
+	return ""  # (contact, shellfire, routing: the squad's own doing, not an answer)
+
+
+## Vehicles answering an order you've just sent them, in the words of their
+## element: a crew drives, a helicopter flies, a boat gets under way.
+func vehicle_ack(d: Dictionary) -> void:
+	var vs: Array = d.get("vehicles", [])
+	var v := world.entity(int(vs[0])) as Vehicle
+	if v == null:
+		return
+	var who: String = v.display_name() + (" +%d" % (vs.size() - 1) if vs.size() > 1 else "")
+	var dom := HudOrbat.domain_of(v.vkind)
+	var at: Vector3 = d.get("pos", v.position)
+	var g := Defs.grid_ref(at)
+	var words := ""
+	match String(d.get("t", "")):
+		"move":
+			words = {"air": "Inbound to %s." % g, "sea": "Under way to %s." % g}.get(dom, "Moving to %s, out." % g)
+		"assault":
+			words = {"air": "Attack run on %s." % g, "sea": "Closing on %s, guns free." % g}.get(dom, "Advancing on %s, guns free." % g)
+		"defend":
+			words = {"air": "Holding over %s." % g, "sea": "On station at %s." % g}.get(dom, "Taking up position at %s." % g)
+		"retreat":
+			words = {"air": "Returning to base."}.get(dom, "Pulling back, out.")
+		"attack":
+			words = "Target. Engaging."
+		"stop":
+			words = {"air": "Holding here."}.get(dom, "Halted.")
+		"fire_mission":
+			words = "Fire mission %s, shot, over." % g
+	if words != "":
+		radio.ack(who, words)
+
+
+## Picks out what the cursor is over (see focus_sid): the order of battle's
+## row first (the hand is on the panel), then a man or vehicle on the ground,
+## then a squad's or vehicle's symbol on the map.
+func _update_focus() -> void:
+	focus_sid = 0
+	focus_veh = 0
+	var inp := world.input
+	if inp == null or world.cam == null:
+		return
+	var hit: Array = orbat.hovered()
+	if hit.is_empty() and inp.hover != null and is_instance_valid(inp.hover) and not inp.hover.gone:
+		if inp.hover is Soldier and (inp.hover as Soldier).sid != 0:
+			hit = ["sq", (inp.hover as Soldier).sid]
+		elif inp.hover is Vehicle:
+			hit = ["veh", inp.hover.eid]
+	if hit.is_empty() and not root.get_viewport().gui_get_hovered_control():
+		hit = overlay.marker_at(inp._mouse())
+	if hit.is_empty():
+		return
+	if String(hit[0]) == "sq":
+		focus_sid = int(hit[1])
+	else:
+		focus_veh = int(hit[1])
+
+
+## The intent a squad (or with `veh`, a vehicle) of your side has been
+## delegated with: its row of the team summary's "dg" ([id, kind, pos, face,
+## squads, vehicles, phase, target]), or [] while it's under your own command.
+func intent_of(id: int, veh := false) -> Array:
+	var lt := world.local_team
+	if lt < 0 or lt >= world.team_info.size():
+		return []
+	for it in (world.team_info[lt] as Dictionary).get("dg", []):
+		if id in (it[5] if veh else it[4]):
+			return it
+	return []
+
+
+## Is any of the selection carrying out an intent for the XO?
+func selection_delegated() -> bool:
+	var inp := world.input
+	for sid in inp.sel_squads:
+		if not intent_of(sid).is_empty():
+			return true
+	for eid in inp.sel_vehicles:
+		if not intent_of(eid, true).is_empty():
+			return true
+	return false
+
+
+## The Delegate page of the orders (its key opens it, and closes it again).
+func show_intents() -> void:
+	_card_page = "main" if _card_page == "intent" else "intent"
 
 
 ## What a squad is doing, in a few words, for the order of battle and the
@@ -863,7 +1207,7 @@ func _track_orders() -> void:
 ## `code` is the same said the Signal way (docs/UI.md, Voice): MOV D8,
 ## PINNED · DEF E4.
 func squad_state(sid: int, mem: Array) -> Dictionary:
-	var out := {"text": "Holding", "code": "HOLD", "col": UiKit.DIM, "glyph": "", "contact": false, "pinned": false, "wounded": 0, "low_ammo": false, "morale": -1, "mstate": 0}
+	var out := {"text": "Holding", "code": "HOLD", "col": UiKit.DIM, "glyph": "", "contact": false, "pinned": false, "wounded": 0, "low_ammo": false, "morale": -1, "mstate": 0, "vet": 0, "vet_p": -1.0}
 	var alive := 0
 	var pinned := 0
 	var low := 0
@@ -888,7 +1232,7 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 	if not o.is_empty():
 		var g := Defs.grid_ref(o[1])
 		out.code = {"move": "MOV ", "bound": "BOUND ", "ambush": "AMBUSH ", "assault": "ATK ", "defend": "DEF ", "build": "BUILD "}.get(String(o[0]), "") + g
-		out.code = {"retreat": "FALL BACK", "attack": "ENGAGE", "tunnel": "TUNNELS", "contact": "CONTACT", "displace": "DISPLACE", "rout": "ROUTING"}.get(String(o[0]), out.code)
+		out.code = {"retreat": "FALL BACK", "attack": "ENGAGE", "tunnel": "TUNNELS", "contact": "CONTACT", "displace": "DISPLACE", "dugout": "DUGOUT", "rout": "ROUTING"}.get(String(o[0]), out.code)
 		match String(o[0]):
 			"move":
 				out.text = "Moving to " + g
@@ -933,6 +1277,10 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 				out.text = "Moving out of the shellfire"
 				out.glyph = "move"
 				out.col = Color(1.0, 0.72, 0.42)
+			"dugout":
+				out.text = "Sheltering in a dugout"
+				out.glyph = "defend"
+				out.col = Color(1.0, 0.72, 0.42)
 			"rout":
 				out.text = "ROUTING"
 				out.glyph = "retreat"
@@ -945,7 +1293,15 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 			out.text = plan_text(pl)
 			out.code = plan_code(pl)
 		out.morale = int(o[7])
+		if o.size() > 10:
+			out.vet = int(o[9])
+			out.vet_p = float(o[10]) / 100.0
 		out.mstate = SquadBrain.state(float(o[7]), String(o[8]) == "rout") if int(o[7]) >= 0 else 0
+	var xo := intent_of(sid)
+	out["xo"] = String(xo[1]) if not xo.is_empty() else ""
+	if not xo.is_empty():
+		out.text = "XO · %s %s  ·  %s" % [String(INTENTS[String(xo[1])][0]), Defs.grid_ref(xo[2]), out.text]
+		out.code = "XO %s · %s" % [INTENT_CODES[String(xo[1])], out.code]
 	if riding:
 		out.text = "Mounted  ·  " + out.text
 		out.code = "MOUNTED · " + out.code
@@ -1035,7 +1391,9 @@ func add_message(kind: String, text: String, toast := true) -> void:
 	if _msgs.size() > 120:
 		_msgs.pop_front()
 	log_box.append_text(line + "\n")
-	if toast:
+	if toast and kind == "radio":
+		radio.push(text)
+	elif toast:
 		toasts.push(kind, text)
 	if kind == "alert":
 		Sfx.ui("click")
@@ -1065,7 +1423,7 @@ func _on_chat(text: String) -> void:
 ## settings, and under the end of the battle, where a wave from the middle of
 ## the screen wakes it.
 func _update_veil(rdt: float) -> void:
-	var on := menu_panel.visible or help_panel.visible or settings_panel.visible or over_panel.visible
+	var on := menu_panel.visible or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible
 	veil.modulate.a = move_toward(veil.modulate.a, 1.0 if on else 0.0, rdt * 4.0)
 	veil.visible = veil.modulate.a > 0.0
 	if _veil_wave >= 0.0 and over_panel.visible:
@@ -1105,11 +1463,20 @@ func show_game_over(w: int) -> void:
 	var facts := ""
 	if not world.mission_info.is_empty():
 		facts = _mission_head(hv)
+		if String(world.mission_info.get("key", "")) == "tutorial" and int(world.mission_info.get("over", 0)) == 1:
+			# the tutorial, played to the end: remembered, and a word on what
+			# it left out and where that's to be found
+			if world.local_team >= 0:
+				Settings.set_v("tutorial", Settings.TUTORIAL_DONE)
+			var more := UiKit.label(Keys.fill("Not covered here: vehicles, engineers and building, your XO, doctrine, control groups and the tactical map. The Field Manual ({manual}) has them all, and Play vs AI is the place to try them."), 14, UiKit.DIM)
+			more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			more.custom_minimum_size = Vector2(520, 0)
+			hv.add_child(more)
 	else:
 		hv.add_child(UiKit.caps("After-action report", 11, UiKit.FAINT, 600, 2))
 		var t := UiKit.caps("", 34, UiKit.TEXT, 600, 4)
 		if world.local_team < 0:
-			t.text = "%s WIN" % Defs.TEAM_NAMES[w].to_upper()
+			t.text = "%s VICTORY" % Defs.TEAM_NAMES[w].to_upper()
 			t.add_theme_color_override("font_color", Defs.TEAM_COLORS[w].lightened(0.3))
 		elif w == world.local_team:
 			t.text = "VICTORY"
@@ -1127,10 +1494,8 @@ func show_game_over(w: int) -> void:
 	fl.size_flags_vertical = Control.SIZE_SHRINK_END
 	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(fl)
-	aar_panel = StatsPanel.new()
+	aar_panel = _new_stats_panel()
 	aar_panel.embedded = true
-	aar_panel.me_id = world.local_peer
-	aar_panel.me_team = world.local_team
 	aar_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(aar_panel)
 	aar_panel.set_report(world.report)
@@ -1153,7 +1518,7 @@ func show_game_over(w: int) -> void:
 		Online.record_changed.connect(_update_record_note)
 	_update_record_note()
 	if not world.mission_info.is_empty() and multiplayer.is_server():
-		row.add_child(_cta("Play Again" if int(world.mission_info.get("over", 0)) == 1 else "Try Again", false, func(): over_panel.visible = false; Net.start_game()))
+		row.add_child(_cta("Play Again" if int(world.mission_info.get("over", 0)) == 1 else "Try Again", false, func() -> void: over_panel.visible = false; Net.start_game()))
 	row.add_child(_cta("Return to Menu", true, _leave))
 	_over_row = row
 	_end_sequence(w)
@@ -1162,8 +1527,8 @@ func show_game_over(w: int) -> void:
 ## The report's buttons: the one to press next is the primary (docs/UI.md).
 func _cta(text: String, primary: bool, cb: Callable) -> Button:
 	var b := UiKit.button(text, "primary" if primary else "secondary", 190, 40)
-	b.mouse_entered.connect(func(): Sfx.ui("ui_tick", -26.0, 1.4))
-	b.pressed.connect(func(): Sfx.ui("click"); cb.call())
+	b.mouse_entered.connect(func() -> void: Sfx.ui("ui_tick", -26.0, 1.4))
+	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call())
 	return b
 
 
@@ -1193,7 +1558,7 @@ func _end_sequence(w: int) -> void:
 		ban.headline = "MISSION ACCOMPLISHED" if ok else "MISSION FAILED"
 		ban.sub = String(world.mission_info.get("op", ""))
 	elif world.local_team < 0:
-		ban.headline = "%s WIN" % String(Defs.TEAM_NAMES[w]).to_upper()
+		ban.headline = "%s VICTORY" % String(Defs.TEAM_NAMES[w]).to_upper()
 		ban.sub = "Battle lasted %s" % UiKit.fmt_time(world.time)
 	else:
 		ban.headline = "VICTORY" if won else "DEFEAT"
@@ -1342,12 +1707,25 @@ func _mission_head(vb: VBoxContainer) -> String:
 	vb.add_child(s)
 	var done := 0
 	var all := 0
+	var optional_done := 0
+	var optional_all := 0
+	var optional_lines := PackedStringArray()
 	for o in info.get("objs", []):
 		if bool(o[7]):
+			optional_all += 1
+			var completed := int(o[2]) == MissionDirector.DONE
+			if completed:
+				optional_done += 1
+			optional_lines.append(("Complete: " if completed else "Not completed: ") + String(o[1]))
 			continue
 		all += 1
 		if int(o[2]) == MissionDirector.DONE:
 			done += 1
+	if optional_all > 0:
+		var bonus := UiKit.mono_label("OPTIONAL OBJECTIVES %d/%d" % [optional_done, optional_all], 12, UiKit.GOOD if optional_done == optional_all else UiKit.FAINT)
+		bonus.mouse_filter = Control.MOUSE_FILTER_PASS
+		bonus.tooltip_text = "\n".join(optional_lines)
+		vb.add_child(bonus)
 	var el := float(info.get("el", 0.0))
 	var lost: Array = info.get("lost", [0, 0])
 	return "T+%s · OBJECTIVES %d/%d · LOST %d/%d · KILLED %d" % [UiKit.fmt_time(el), done, all, int(lost[0]), int(lost[1]), int(info.get("kills", 0))]
@@ -1369,16 +1747,31 @@ func peek_stats(on: bool) -> void:
 		return
 	if on:
 		_show_stats("")
-	else:
+	elif stats_panel:
 		stats_panel.pop_out()
 
 
 func close_stats() -> void:
 	_stats_pinned = false
-	stats_panel.pop_out()
+	if stats_panel:
+		stats_panel.pop_out()
+
+
+func _new_stats_panel() -> Control:
+	var panel: Control = GameScripts.load_script(GameScripts.STATS_PANEL).new()
+	panel.me_id = world.local_peer
+	panel.me_team = world.local_team
+	return panel
 
 
 func _show_stats(tab: String) -> void:
+	if stats_panel == null:
+		stats_panel = _new_stats_panel()
+		stats_panel.hide()
+		stats_panel.closed.connect(close_stats)
+		root.add_child(stats_panel)
+		root.move_child(stats_panel, doctrine.get_index())
+		UiKit.fit_center(stats_panel, Vector2(1140, 780), 40.0)
 	stats_panel.peek = not _stats_pinned
 	if tab != "":
 		stats_panel.show_tab(tab)
@@ -1391,7 +1784,7 @@ func _show_stats(tab: String) -> void:
 
 
 func _on_report() -> void:
-	if stats_panel.visible:
+	if stats_panel and stats_panel.visible:
 		stats_panel.set_report(world.report)
 	if aar_panel != null and is_instance_valid(aar_panel):
 		aar_panel.set_report(world.report)
@@ -1425,11 +1818,13 @@ func _view_process(dt: float) -> void:
 		obs_view.text = "VIEW: " + (["Both sides", Defs.TEAM_NAMES[0], Defs.TEAM_NAMES[1]][world.view_team + 1]).to_upper()
 		_place_obs_bar()
 	_track_orders()
+	_update_focus()
+	_update_calm(rdt)
 	_update_support()
 	_update_card()
 	_update_veil(rdt)
 	# the battle statistics stay current while they're up
-	if stats_panel.visible:
+	if stats_panel and stats_panel.visible:
 		_stats_t += rdt
 		if _stats_t >= 2.0:
 			_stats_t = 0.0
@@ -1528,6 +1923,15 @@ func _view_process(dt: float) -> void:
 			toasts.offset_top = ty
 			toasts.offset_bottom = tb
 	toasts.tick(rdt)
+	radio.tick(rdt)
+	# the command net sits just above whatever is along the bottom
+	var rb := -14.0
+	if sel_panel.visible:
+		rb = sel_panel.offset_top
+	rb = minf(rb, -170.0)
+	if radio.offset_bottom != rb - 8.0:
+		radio.offset_bottom = rb - 8.0
+		radio.offset_top = rb - 8.0 - 70.0
 	minimap.refresh_layers()
 	if world.cam:
 		overlay.refresh_for_view(rdt, world.cam.cam)
@@ -1561,7 +1965,8 @@ func _update_support() -> void:
 		var on_call: Array = world.mission_info.get("sup", [])
 		kinds = kinds.filter(func(k): return k in on_call)
 	var key := ",".join(kinds)
-	if key != _support_key:
+	var rebuild := key != _support_key
+	if rebuild:
 		_support_key = key
 		for c in support_box.get_children():
 			c.queue_free()
@@ -1570,12 +1975,12 @@ func _update_support() -> void:
 			support_box.add_child(UiKit.header("Fires", "%02d" % kinds.size()))
 		for k in kinds:
 			var kk: String = k
-			var b := _fire_row(fire_short(String(Defs.SUPPORT[k].name)), "%s\n%s" % [Defs.SUPPORT[k].name, Defs.SUPPORT[k].desc], func():
+			var b := _fire_row(fire_short(String(Defs.SUPPORT[k].name)), "%s\n%s" % [Defs.SUPPORT[k].name, Defs.SUPPORT[k].desc], func() -> void:
 				world.input.cancel_modes()
 				world.input.ability = "support:" + kk)
 			support_box.add_child(b)
 			_support_btns[k] = b
-		_fires_more = _fire_row("", "Show every fire mission", func(): _fires_open = not _fires_open)
+		_fires_more = _fire_row("", "Show every fire mission", func() -> void: _fires_open = not _fires_open)
 		support_box.add_child(_fires_more)
 	if kinds.is_empty():
 		return
@@ -1586,25 +1991,26 @@ func _update_support() -> void:
 		var b: Button = _support_btns.get(k)
 		if b == null:
 			continue
-		var sd: Dictionary = Defs.SUPPORT[k]
 		var left := float(sup.get(k, Defs.support_from(k))) - world.time
-		b.disabled = left > 0.0
+		var on_cooldown := left > 0.0
 		var state: Label = b.get_meta("state")
-		var nm: Label = b.get_meta("name")
-		if left <= 0.0:
-			var zk := Keys.label("support")
-			state.text = ("[%s] RDY · %d" % [zk.to_upper(), int(sd.cost)]) if first and zk != "" else ("RDY · %d" % int(sd.cost))
-			state.add_theme_color_override("font_color", UiKit.GOOD)
-			nm.add_theme_color_override("font_color", UiKit.TEXT)
+		if rebuild or b.disabled != on_cooldown:
+			b.disabled = on_cooldown
+			var nm: Label = b.get_meta("name")
+			state.add_theme_color_override("font_color", UiKit.DIM if on_cooldown else UiKit.GOOD)
+			nm.add_theme_color_override("font_color", UiKit.DIM if on_cooldown else UiKit.TEXT)
+			if not on_cooldown:
+				state.text = "RDY · %d" % int(Defs.SUPPORT[k].cost)
+		if not on_cooldown:
+			_fire_key(b, Keys.label("support").to_upper() if first else "")
 			first = false
 			b.visible = true
 		else:
 			state.text = "%dS" % int(ceil(left))
-			state.add_theme_color_override("font_color", UiKit.DIM)
-			nm.add_theme_color_override("font_color", UiKit.DIM)
+			_fire_key(b, "")
 			cooling.append([left, b])
 	# the ones cooling down: shown when opened, or a couple when few are ready
-	cooling.sort_custom(func(a, c): return float(a[0]) < float(c[0]))
+	cooling.sort_custom(func(a, c) -> bool: return float(a[0]) < float(c[0]))
 	var show_n := cooling.size() if _fires_open else maxi(0, 2 - (kinds.size() - cooling.size()))
 	for i in cooling.size():
 		(cooling[i][1] as Button).visible = i < show_n
@@ -1612,6 +2018,14 @@ func _update_support() -> void:
 	_fires_more.visible = hidden > 0 or (_fires_open and cooling.size() > 0)
 	(_fires_more.get_meta("name") as Label).text = ("+%d on cooldown" % hidden) if hidden > 0 else "Fold the list"
 	(_fires_more.get_meta("state") as Label).text = ("NEXT %dS" % int(ceil(float(cooling[show_n][0])))) if hidden > 0 else ""
+
+
+## Shows a key in a fire row's key box, or hides the box ("").
+func _fire_key(b: Button, k: String) -> void:
+	var kb: PanelContainer = b.get_meta("key")
+	kb.visible = k != ""
+	if k != "":
+		(kb.get_child(0) as Label).text = k
 
 
 ## A row of the fire support list: its name, and its state at the end.
@@ -1642,6 +2056,13 @@ func _fire_row(name: String, tip: String, cb: Callable) -> Button:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(l)
+	# the support key, boxed like every key on screen, on the first ready row
+	var kb := _key_box("")
+	kb.visible = false
+	kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	kb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(kb)
+	b.set_meta("key", kb)
 	var st := UiKit.mono_label("", 12, UiKit.DIM)
 	st.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	st.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1652,7 +2073,7 @@ func _fire_row(name: String, tip: String, cb: Callable) -> Button:
 		t.add_theme_color_override("font_outline_color", Color(0, 0, 0, UiKit.OUTLINE_A))
 	b.set_meta("name", l)
 	b.set_meta("state", st)
-	b.pressed.connect(func(): Sfx.ui("click"); cb.call())
+	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call())
 	return b
 
 
@@ -1682,7 +2103,7 @@ func _build_demo_panel() -> void:
 		b.custom_minimum_size = Vector2(150, 34)
 		b.focus_mode = Control.FOCUS_NONE
 		var kk: String = k
-		b.pressed.connect(func():
+		b.pressed.connect(func() -> void:
 			Sfx.ui("click")
 			world.input.cancel_modes()
 			world.input.ability = "demo:" + kk)
@@ -1704,6 +2125,11 @@ func mode_text() -> String:
 		return "Attack-move: click where to push (drag to face)  -  they bound forward cover to cover and fight what they meet"
 	if inp.order_mode == "defend":
 		return "Defend: click the ground to hold, drag to set the facing  -  they spread out into the best cover there"
+	if inp.order_mode == "rope":
+		return "Fast-rope: click where the men go down the ropes  -  she hovers there until the last is off; right-click cancels"
+	if inp.order_mode.begins_with("intent:"):
+		var ik := inp.order_mode.trim_prefix("intent:")
+		return "Delegate · %s: %s  -  right-click cancels" % [String(INTENTS[ik][0]), String(INTENTS[ik][2]).get_slice(".", 0)]
 	if inp.ability != "":
 		match inp.ability:
 			"frag":
@@ -1714,6 +2140,12 @@ func mode_text() -> String:
 				return "Left-click: mortar fire mission (HE)"
 			"arty_he":
 				return "Left-click: artillery fire mission"
+			"blow_bridge":
+				return "Blow a bridge: click the bridge  -  the engineers lay charges under its middle, then pull back up the road (one your side has rigged goes at once)"
+			"rig_bridge":
+				return "Rig a bridge: click the bridge  -  the engineers lay the charges and leave them ready to fire with Blow bridge"
+			"mortar_illum", "pit_illum":
+				return "Left-click: mortar fire mission (illumination)"
 			_:
 				return "Left-click: mortar fire mission (smoke)"
 	return ""
@@ -1723,12 +2155,18 @@ func _update_card() -> void:
 	var inp := world.input
 	var key := ""
 	var st: Structure = null
+	var soldiers := inp.selected_soldiers() if inp.has_units() else []
+	var stance := -2
+	var roe := -2
+	var prio := -2
 	if inp.sel_unit != 0:
 		key = "unit:%d" % inp.sel_unit
 	elif inp.has_units():
 		key = "units:%s" % ("inf" if not inp.sel_squads.is_empty() else "veh")
-		if inp.selection_has_mortar():
+		if PlayerInput.has_mortar(soldiers):
 			key += ":mortar"
+		if selection_delegated():
+			key += ":xo"
 	elif inp.sel_structure != 0:
 		st = world.entity(inp.sel_structure) as Structure
 		if st:
@@ -1739,9 +2177,20 @@ func _update_card() -> void:
 				for t in world.structures:
 					if t.skind == "tunnel" and t.team == st.team and t.built:
 						key += ":%d" % t.eid
+	if key.begins_with("unit:") or key.begins_with("units:"):
+		stance = inp.standing_for("stance", soldiers)
+		roe = inp.standing_for("roe", soldiers)
+		prio = inp.standing_for("prio", soldiers)
+		key += ":%d,%d,%d" % [stance, roe, prio]
+		if key.begins_with("units:veh"):
+			for id in inp.sel_vehicles:
+				var sv := world.entity(int(id)) as Vehicle
+				if sv:
+					key += ":%d%s" % [sv.smoke_left if sv.has_smoke() else -1, str(sv.pax)]
+					key += ":%d,%d" % [sv.aps_left, sv.cram_left]
 	if st and Defs.BUILDINGS.get(st.skind, {}).has("produces") and world.local_team >= 0:
 		key += str(world.team_info[world.local_team].get("up", []))  # research unlocks vehicle tiers
-	if not key.begins_with("units:inf") and not (_card_page.begins_with("prod:") and key == _page_base):
+	if not key.begins_with("units:inf") and not (_card_page.begins_with("prod:") and key == _page_base) and not (_card_page == "intent" and key.begins_with("units:")):
 		_card_page = "main"
 	_page_base = key
 	key += "|" + _card_page
@@ -1750,6 +2199,8 @@ func _update_card() -> void:
 	_card_key = key
 	for c in card.get_children():
 		c.queue_free()
+	for c in standing.get_children():
+		c.queue_free()
 	card_title.text = ""
 	var lt := world.local_team
 	if lt < 0:
@@ -1757,53 +2208,80 @@ func _update_card() -> void:
 	if key.begins_with("unit:"):
 		var su: Soldier = world.entity(inp.sel_unit) as Soldier
 		card_title.text = "Orders · %s" % (su.sname if su else "")
-		_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func(): inp.ability = "frag")
-		_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func(): inp.ability = "smoke")
-		_button("Hold", Keys.label("hold"), "Stop right here.", func(): inp.hold())
-		_button("Fall back", Keys.label("retreat"), "Run back to the nearest FOB.", func(): inp.retreat())
-		_button("Squad", "", "Select his whole squad again (any squad order brings him back in).", func():
+		_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func() -> void: inp.ability = "frag")
+		_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func() -> void: inp.ability = "smoke")
+		_button("Hold", Keys.label("hold"), "Stop right here.", func() -> void: inp.hold())
+		_button("Fall back", Keys.label("retreat"), "Run back to the nearest FOB.", func() -> void: inp.retreat())
+		_button("Squad", "", "Select his whole squad again (any squad order brings him back in).", func() -> void:
 			var s2: Soldier = world.entity(inp.sel_unit) as Soldier
 			if s2 and s2.sid != 0:
 				inp.clear_selection()
 				inp.sel_squads.append(s2.sid))
+		_infantry_standing(inp, stance, roe)
+	elif key.begins_with("units:") and _card_page == "intent":
+		card_title.text = "Delegate · the XO carries it out"
+		_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
+		for ik in INTENTS:
+			if ik == "ambush" and inp.sel_squads.is_empty():
+				continue
+			var row: Array = INTENTS[ik]
+			var mode: String = "intent:" + ik
+			_button(String(row[0]), Keys.label(String(row[1])), String(row[2]) + "\nAny order of your own to one of them takes it back.", func() -> void: inp.cancel_modes(); inp.order_mode = mode)
+		if key.contains(":xo"):
+			_button("Take back", Keys.label("take_back"), "Take the selected units back from the XO: they carry on with what they were last doing until you give them an order.", func() -> void: inp.take_back())
 	elif key.begins_with("units:inf"):
 		if _card_page == "main":
 			card_title.text = "Orders"
-			_button("Attack-move", Keys.label("attack_move"), "Push to a spot in bounds, one fire team moving while the other covers. They stop to fight anything they meet, then dig in at the objective. (Ctrl+right-click)", func(): inp.cancel_modes(); inp.order_mode = "assault")
-			_button("Defend", Keys.label("defend"), "Hold an area: the squad spreads into the best cover there facing the way you drag, and stays put.", func(): inp.cancel_modes(); inp.order_mode = "defend")
-			_button("Base", "Build", "FOBs, barracks, factory, medic tent, research...", func(): _card_page = "base")
-			_button("Defenses", "Build", "Trenches, sandbags, wire, mines, nests, mortar pits, bunkers...", func(): _card_page = "def")
+			_button("Attack-move", Keys.label("attack_move"), "Push to a spot in bounds, one fire team moving while the other covers. They stop to fight anything they meet, then dig in at the objective. (Ctrl+right-click)", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")
+			_button("Defend", Keys.label("defend"), "Hold an area: the squad spreads into the best cover there facing the way you drag, and stays put.", func() -> void: inp.cancel_modes(); inp.order_mode = "defend")
+			_button("Delegate", Keys.label("delegate"), "Command by intent: hand the selection to your XO to hold a sector, take an objective, screen, wait in reserve or ambush a road. He places them, orders them and reports.", func() -> void: _card_page = "intent")
+			if key.contains(":xo"):
+				_button("Take back", Keys.label("take_back"), "Take the selected units back from the XO: they carry on with what they were last doing until you give them an order.", func() -> void: inp.take_back())
+			_button("Base", "Build", "FOBs, barracks, factory, medic tent, research...", func() -> void: _card_page = "base")
+			_button("Defenses", "Build", "Trenches, sandbags, wire, mines, nests, mortar pits, bunkers...", func() -> void: _card_page = "def")
 			if key.contains(":mortar"):
-				_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds (25-140 m).", func(): inp.ability = "mortar_he")
-				_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func(): inp.ability = "mortar_smoke")
-			_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func(): inp.ability = "frag")
-			_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func(): inp.ability = "smoke")
-			_button("Retreat", Keys.label("retreat"), "Run back to the nearest FOB, keeping clear of known enemy fire. Retreating men shrug off half the suppression.", func(): inp.retreat())
-			_button("Hold", Keys.label("hold"), "Stop and hold position here.", func(): inp.hold())
+				_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds (25-140 m).", func() -> void: inp.ability = "mortar_he")
+				_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func() -> void: inp.ability = "mortar_smoke")
+				_button("Mortar illum", "", "Fire mission: 2 star shells, one after the other, over a spot: flares on parachutes that light the ground for most of a minute. At night whoever is in their light is seen as far as by day, on both sides.", func() -> void: inp.ability = "mortar_illum")
+			if inp.selection_can_demolish():
+				_button("Blow bridge", Keys.label("demolish"), "Engineers: click a bridge, anybody's. They go out onto it and lay charges under its middle spans (longer for stone), then everyone pulls back up the road before it goes. A bridge your side has rigged goes at once.", func() -> void: inp.ability = "blow_bridge")
+				_button("Rig bridge", Keys.label("rig_bridge"), "Engineers: click a bridge. They lay the charges and pull back, leaving them ready: Blow bridge on it fires them in a moment, when the enemy comes.", func() -> void: inp.ability = "rig_bridge")
+			_button("Grenade", Keys.label("grenade"), "Throw a frag grenade at a spot.", func() -> void: inp.ability = "frag")
+			_button("Smoke", Keys.label("smoke"), "Throw smoke to block line of sight.", func() -> void: inp.ability = "smoke")
+			_button("Retreat", Keys.label("retreat"), "Run back to the nearest FOB, keeping clear of known enemy fire. Retreating men shrug off half the suppression.", func() -> void: inp.retreat())
+			_button("Hold", Keys.label("hold"), "Stop and hold position here.", func() -> void: inp.hold())
+			_infantry_standing(inp, stance, roe)
 		else:
 			card_title.text = "Build %s" % ("base" if _card_page == "base" else "defences")
-			_button("Back", "‹", "Back to orders.", func(): _card_page = "main")
+			_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
 			for kind in Defs.BUILD_MENU[lt]:
 				if (kind in BASE_KINDS) != (_card_page == "base"):
 					continue
 				var d: Dictionary = Defs.BUILDINGS[kind]
-				_button(d.name, str(d.cost), "%s\nCost %d supply. Build time %ds (engineers are twice as fast)." % [d.desc, d.cost, int(d.time)], func(): inp.start_place(kind))
+				var where := " Goes up anywhere: no FOB needed." if kind in Defs.FIELD_DEFENCES else ""
+				_button(d.name, str(d.cost), "%s\nCost %d supply. Build time %ds (engineers are twice as fast).%s" % [d.desc, d.cost, int(d.time), where], func() -> void: inp.start_place(kind))
 	elif key.begins_with("units:veh"):
 		card_title.text = "Vehicle orders"
-		_button("Attack-move", Keys.label("attack_move"), "Drive to a spot, halting for a steady shot at anything in range on the way. Troops inside dismount when the enemy is close.", func(): inp.cancel_modes(); inp.order_mode = "assault")
-		_button("Dismount", "", "Drop the ramp: the troops inside get out and dig in.", func(): world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles}))
+		_button("Attack-move", Keys.label("attack_move"), "Drive to a spot, halting for a steady shot at anything in range on the way. Troops inside dismount when the enemy is close.", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")
+		_button("Delegate", Keys.label("delegate"), "Command by intent: hand the selection to your XO to hold a sector, take an objective, screen or wait in reserve.", func() -> void: _card_page = "intent")
+		if key.contains(":xo"):
+			_button("Take back", Keys.label("take_back"), "Take the selected vehicles back from the XO.", func() -> void: inp.take_back())
 		if inp.selection_has_arty():
-			_button("Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there (they also fire on their own at anything your side has spotted).", func(): inp.ability = "arty_he")
-		_button("Hold", Keys.label("hold"), "Stop moving.", func(): inp.hold())
-		_button("Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func(): inp.retreat())
+			_button("Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there (they also fire on their own at anything your side has spotted).", func() -> void: inp.ability = "arty_he")
+		_button("Hold", Keys.label("hold"), "Stop moving.", func() -> void: inp.hold())
+		_button("Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func() -> void: inp.retreat())
+		_vehicle_orders(inp)
+		_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], roe,
+			"Fire at will; return fire only once shot at; or hold fire - not a round unless the enemy is on top of it (within 22 m) or is the target you gave. Smoke and getting out of a missile's way are the crew's own.",
+			func(i: int) -> void: inp.set_standing("roe", i))
+		_standing_row("Target", "target_priority", ["Auto", "Armour", "Infantry"], prio,
+			"What the crew shoots at first: their own judgement; armour (the main gun saved for vehicles); or infantry (high explosive on men in the open).",
+			func(i: int) -> void: inp.set_standing("prio", i))
 	elif st and st.team == lt and st.built:
 		var def: Dictionary = Defs.BUILDINGS.get(st.skind, {})
 		if def.has("produces"):
 			var items: Array = def.produces[lt]
-			var tier := 1
-			for k in world.team_info[lt].get("up", []):
-				if Defs.UPGRADES.has(k):
-					tier = maxi(tier, int(Defs.UPGRADES[k].get("tier", 1)))
+			var have: Array = world.team_info[lt].get("up", [])
 			var cats := []
 			for item in items:
 				var c := _prod_cat(item)
@@ -1815,51 +2293,152 @@ func _update_card() -> void:
 				card_title.text = "Train · RMB sets the rally point"
 				for c in cats:
 					var n := 0
+					var open_n := 0
 					for item in items:
 						if _prod_cat(item) == c:
 							n += 1
+							if Defs.locked_by(lt, item, have) == "":
+								open_n += 1
 					var cc: String = c
-					_button(PROD_CATS[cc][0], "%d types" % n, PROD_CATS[cc][1], func(): _card_page = "prod:" + cc)
+					_button(PROD_CATS[cc][0], "%d/%d" % [open_n, n], "%s\n%d of %d unlocked; the doctrine tree (%s) opens the rest." % [PROD_CATS[cc][1], open_n, n, Keys.label("doctrine")], func() -> void: _card_page = "prod:" + cc)
 			else:
 				card_title.text = ("Train %s · RMB sets the rally point" % String(PROD_CATS[page][0]).to_lower()) if page != "" else "Train · RMB sets the rally point"
 				if page != "":
-					_button("Back", "‹", "Back to the categories.", func(): _card_page = "main")
+					_button("Back", "‹", "Back to the categories.", func() -> void: _card_page = "main")
 				for item in items:
 					if page != "" and _prod_cat(item) != page:
 						continue
 					var d2: Dictionary = Defs.SQUADS[item] if Defs.SQUADS.has(item) else Defs.VEHICLES[item]
 					var sid := st.eid
-					var need_t := int(d2.get("tier", 1))
-					if need_t > tier:
-						var research := ""
-						for uk in Defs.UPGRADES:
-							if int(Defs.UPGRADES[uk].get("tier", 0)) == need_t and lt in Defs.UPGRADES[uk].teams:
-								research = String(Defs.UPGRADES[uk].name)
-						var lb := _button(d2.name, "tier %d" % need_t, "%s\nLocked: research %s at a Research Post." % [d2.desc, research], func(): pass)
+					var research := Defs.locked_by(lt, item, have)
+					if research != "":
+						var lb := _button(d2.name, "locked", "%s\nLocked: research %s in the doctrine tree (%s)." % [d2.desc, research, Keys.label("doctrine")], func() -> void: toggle_doctrine())
 						lb.disabled = true
 					else:
-						_button(d2.name, str(d2.cost), "%s\nCost %d, %ds." % [d2.desc, d2.cost, int(d2.time)], func(): world.send_cmd({"t": "train", "building": sid, "item": item}))
-			_button("Cancel", "", "Cancel the last item in the queue (refunded).", func(): world.send_cmd({"t": "cancel", "building": st.eid}))
+						_button(d2.name, str(d2.cost), "%s\nCost %d, %ds." % [d2.desc, d2.cost, int(d2.time)], func() -> void: world.send_cmd({"t": "train", "building": sid, "item": item}))
+			_button("Cancel", "", "Cancel the last item in the queue (refunded).", func() -> void: world.send_cmd({"t": "cancel", "building": st.eid}))
 		elif st.skind == "research":
-			card_title.text = "Research"
+			card_title.text = "Research · the doctrine tree"
+			_button("Doctrine", Keys.label("doctrine"), "The whole tree: land, air, sea and the infantry's kit, what each step needs and what it unlocks.", func() -> void: toggle_doctrine())
 			var have: Array = world.team_info[lt].get("up", [])
 			for k in Defs.UPGRADES:
 				var u: Dictionary = Defs.UPGRADES[k]
 				if not lt in u.teams or k in have:
 					continue
+				var ready := true
+				for rq in Defs.requires_of(k):
+					if not rq in have:
+						ready = false
+				if not ready:
+					continue
 				var sid2 := st.eid
-				_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func(): world.send_cmd({"t": "research", "building": sid2, "item": k}))
+				_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func() -> void: world.send_cmd({"t": "research", "building": sid2, "item": k}))
 		elif st.skind == "mortar_pit":
 			card_title.text = "Mortar pit · fires on spotted enemies"
-			_button("Fire HE", "", "Fire mission: 6 high-explosive rounds on a spot.", func(): inp.ability = "pit_he")
-			_button("Fire smoke", "", "Fire mission: 6 smoke rounds to screen an area.", func(): inp.ability = "pit_smoke")
+			_button("Fire HE", "", "Fire mission: 6 high-explosive rounds on a spot.", func() -> void: inp.ability = "pit_he")
+			_button("Fire smoke", "", "Fire mission: 6 smoke rounds to screen an area.", func() -> void: inp.ability = "pit_smoke")
+			_button("Fire illum", "", "Fire mission: 2 star shells over a spot, flares that light the ground for most of a minute. At night whoever is under them is seen as far as by day.", func() -> void: inp.ability = "pit_illum")
 		elif st.skind == "tunnel":
 			card_title.text = "Tunnel network"
-			_button("Exit here", "", "Bring everyone inside back out at this entrance.", func(): world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": st.eid}))
+			_button("Exit here", "", "Bring everyone inside back out at this entrance.", func() -> void: world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": st.eid}))
 			for t in world.structures:
 				if t.skind == "tunnel" and t.team == lt and t.built and t != st:
 					var ex: int = t.eid
-					_button("Exit " + Defs.grid_ref(t.position), "", "Move everyone inside to the entrance at %s." % Defs.grid_ref(t.position), func(): world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": ex}))
+					_button("Exit " + Defs.grid_ref(t.position), "", "Move everyone inside to the entrance at %s." % Defs.grid_ref(t.position), func() -> void: world.send_cmd({"t": "tunnel_exit", "building": st.eid, "exit": ex}))
+
+
+## The standing orders for men (one picked out, or whole squads): stance and
+## fire discipline, each a row of segments with the one in force filled (none
+## filled when the selection differs).
+func _infantry_standing(inp: PlayerInput, stance: int, roe: int) -> void:
+	_standing_row("Stance", "stance", ["Auto", "Prone", "Crouch", "Stand"], stance,
+		"Auto: their own judgement. Prone: down on the ground, crawling at a walk. Crouch: kept low. Stand: up, unless pinned. Hitting the dirt and deep water still win.",
+		func(i: int) -> void: inp.set_standing("stance", i))
+	_standing_row("Fire", "fire_discipline", ["Free", "Return", "Hold"], roe,
+		"Free: fire at will. Return: only once they (or their squad) are shot at. Hold: not a shot, grenade or rocket - unless an enemy gets within 15 m, or is the one you told them to attack.",
+		func(i: int) -> void: inp.set_standing("roe", i))
+
+
+## Smoke and dismounting for the selected vehicles: the dischargers with the
+## salvoes left; everyone out, half of them (a fire team), or one squad of
+## several aboard.
+func _vehicle_orders(inp: PlayerInput) -> void:
+	var smokes := -1
+	var aps := -1
+	var aps_of := 0
+	var cram := -1
+	var cram_of := 0
+	var pax: Array = []
+	var men := 0
+	var with_pax := 0
+	for id in inp.sel_vehicles:
+		var v := world.entity(int(id)) as Vehicle
+		if v == null or v.gone:
+			continue
+		if int(v.vdef.get("armor", 0)) >= 1 and not v.is_air():
+			smokes = maxi(smokes, v.smoke_left)
+		if v.vdef.has("aps"):
+			aps = maxi(aps, 0) + v.aps_left
+			aps_of += int(v.vdef.aps.n)
+		if v.vdef.has("cram"):
+			cram = maxi(cram, 0) + v.cram_left
+			cram_of += int(v.vdef.cram.n)
+		if not v.pax.is_empty():
+			with_pax += 1
+			pax = v.pax
+			for row in v.pax:
+				men += int(row[1])
+	if smokes >= 0:
+		var sb := _button("Smoke", Keys.label("smoke"), "Fire the smoke dischargers now: a wall of smoke towards the nearest threat (or the way the turret points). %d salvo%s left; the crew also fire them on their own at a missile launch." % [smokes, "" if smokes == 1 else "es"], func() -> void: inp.pop_smoke())
+		sb.disabled = smokes <= 0
+		(sb.get_meta("name") as Label).text = "SMOKE %d" % smokes
+	# what is left to shoot rounds down with: a readout, not an order (the
+	# systems fire on their own)
+	if aps >= 0:
+		var ab := _button("APS", str(aps), "Active protection: %d of %d charges left. Each shoots down one rocket or guided missile a few metres off the hull, with a pause before the next - a volley, a missile diving on the roof or a tank gun gets through. Men standing by the tank are hurt by the burst. An ammo truck reloads it." % [aps, aps_of], func() -> void: pass)
+		ab.disabled = true
+	if cram >= 0:
+		var cb := _button("C-RAM", str(cram), "Counter-rocket, artillery and mortar gun: %d of %d bursts left. Halted, it fires on enemy shells, rockets and missiles coming into the 60 m round it: it gets most of a mortar's or a gun's rounds, but a rocket salvo saturates it. An ammo truck refills it." % [cram, cram_of], func() -> void: pass)
+		cb.disabled = true
+	if men == 0:
+		return
+	_button("Dismount", Keys.label("dismount"), "Drop the ramp: all %d inside get out and dig in." % men, func() -> void: world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles}))
+	if inp.selection_can_rope():
+		_button("Fast-rope", Keys.label("fast_rope"), "Then click a spot: the helicopter hovers over it and the men slide down two ropes, a pair every second or so, and form up underneath. It needs no clear ground to land on - a street, a yard, a wood - but she is a still target until the last man is off. Order her away and whoever is still aboard stays aboard.", func() -> void: inp.cancel_modes(); inp.order_mode = "rope")
+	if with_pax != 1:
+		return
+	if men >= 2:
+		var half := (men + 1) / 2
+		_button("Drop %d" % half, "", "Drop a fire team: %d of the %d get out and hold by the vehicle, the rest stay aboard until you dismount them or it moves on." % [half, men], func() -> void: world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles, "n": half}))
+	if pax.size() >= 2:
+		for row in pax:
+			var sq_id := int(row[0])
+			var nm := String(row[2]) if String(row[2]) != "" else "squad"
+			_button("Drop " + nm, str(int(row[1])), "Only %s gets out (%d men); the others stay aboard." % [nm, int(row[1])], func() -> void: world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles, "squad": sq_id}))
+
+
+## A standing order under the grid: its key in a box, its name in capitals,
+## and its choices as segments (UiSeg) with the one in force filled.
+func _standing_row(label: String, action: String, items: Array, sel: int, tip: String, cb: Callable) -> void:
+	if sel == -2:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	row.tooltip_text = tip
+	if Keys.label(action) != "":
+		var kb := _key_box(Keys.label(action).to_upper())
+		kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(kb)
+	var l := UiKit.caps(label, 12, UiKit.TEXT, 600, 1)
+	l.custom_minimum_size.x = 58
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	var seg := UiSeg.make(items, sel, 10)
+	seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seg.set_tooltip(tip)
+	seg.changed.connect(func(i: int) -> void: cb.call(i); _card_key = "")
+	row.add_child(seg)
+	standing.add_child(row)
 
 
 ## Which production page an item is on.
@@ -1891,9 +2470,9 @@ func _button(text: String, sub: String, tip: String, cb: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	var n := UiKit.box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, 0.0)
 	var h := UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, Color(0, 0, 0, 0), 0, 0.0)
-	for st in ["normal", "disabled", "focus"]:
+	for st: String in ["normal", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, n)
-	for st in ["hover", "pressed", "hover_pressed"]:
+	for st: String in ["hover", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, h)
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1930,7 +2509,7 @@ func _button(text: String, sub: String, tip: String, cb: Callable) -> Button:
 	if kb:
 		b.set_meta("key", kb)
 	b.set_meta("order", text)
-	b.pressed.connect(func(): Sfx.ui("click"); cb.call(); _card_key = "")
+	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call(); _card_key = "")
 	card.add_child(b)
 	return b
 
@@ -1942,8 +2521,12 @@ func _card_active() -> void:
 	if inp == null:
 		return
 	var hand := {"Attack-move": inp.order_mode == "assault", "Defend": inp.order_mode == "defend", "Grenade": inp.ability == "frag",
+		"Fast-rope": inp.order_mode == "rope",
+		"Hold sector": inp.order_mode == "intent:hold", "Take objective": inp.order_mode == "intent:take", "Screen": inp.order_mode == "intent:screen",
+		"Reserve": inp.order_mode == "intent:reserve", "Ambush": inp.order_mode == "intent:ambush",
 		"Smoke": inp.ability == "smoke", "Mortar HE": inp.ability == "mortar_he", "Mortar smoke": inp.ability == "mortar_smoke",
-		"Fire mission": inp.ability == "arty_he", "Fire HE": inp.ability == "pit_he", "Fire smoke": inp.ability == "pit_smoke"}
+		"Mortar illum": inp.ability == "mortar_illum", "Fire illum": inp.ability == "pit_illum",
+		"Fire mission": inp.ability == "arty_he", "Blow bridge": inp.ability == "blow_bridge", "Rig bridge": inp.ability == "rig_bridge", "Fire HE": inp.ability == "pit_he", "Fire smoke": inp.ability == "pit_smoke"}
 	for b in card.get_children():
 		if not b.has_meta("key"):
 			continue
@@ -1960,3 +2543,16 @@ func _card_active() -> void:
 		kb.add_theme_stylebox_override("panel", sb)
 		(kb.get_child(0) as Label).add_theme_color_override("font_color", UiKit.ON_ACCENT if on else UiKit.TEXT)
 		(b.get_meta("name") as Label).add_theme_color_override("font_color", UiKit.ACCENT if on else UiKit.TEXT)
+
+
+var _menu_vb: VBoxContainer
+
+
+## The pause dialog fits its rows exactly: the last one ends at the bottom edge,
+## with no empty ink under it.
+func _fit_menu() -> void:
+	if _menu_vb == null:
+		return
+	var sb := menu_panel.get_theme_stylebox("panel")
+	var h := _menu_vb.get_combined_minimum_size().y + (sb.get_minimum_size().y if sb else 0.0)
+	UiKit.fit_center(menu_panel, Vector2(340, ceilf(h)))

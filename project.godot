@@ -22,6 +22,7 @@ boot_splash/use_filter=true
 
 [autoload]
 
+RenderThreadGuard="*res://scripts/autoload/render_thread_guard.gd"
 InfantryAssets="*res://scripts/autoload/infantry_assets.gd"
 Errors="*res://scripts/autoload/errors.gd"
 Links="*res://scripts/autoload/links.gd"
@@ -38,6 +39,7 @@ LocalServer="*res://scripts/autoload/local_server.gd"
 [debug]
 
 settings/gdscript/always_track_call_stacks=true
+gdscript/warnings/untyped_declaration=1
 
 [display]
 
@@ -57,6 +59,8 @@ jolt_physics_3d/limits/world_boundary_shape_size=8192.0
 
 [rendering]
 
+driver/threads/thread_model=2
+driver/threads/thread_model.web=1
 limits/global_shader_variables/buffer_size=2097152
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
@@ -65,7 +69,124 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+rain_wet={
+"type": "float",
+"value": 0.0
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+snow_thaw_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_thaw_7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_fx={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_cover={
+"type": "sampler2D",
+"value": ""
+}
+rain_cover_map={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
+contact_shadow={
+"type": "sampler2D",
+"value": ""
+}
+contact_shadow_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cloud_noise={
+"type": "sampler2D",
+"value": ""
+}
+cloud_shadow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cloud_sun_disc={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+vc_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vc_dome_from={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+vc_dome_wind={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+smoke_shadow={
+"type": "sampler2D",
+"value": ""
+}
+smoke_shadow_map={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+smoke_shadow_sun={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 water_time={
 "type": "float",
 "value": 0.0
+}
+window_glow={
+"type": "float",
+"value": 0.0
+}
+air_lights={
+"type": "sampler2D",
+"value": ""
+}
+air_light_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wet_lights={
+"type": "sampler2D",
+"value": ""
+}
+wet_light_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }

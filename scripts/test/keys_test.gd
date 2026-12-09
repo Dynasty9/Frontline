@@ -133,11 +133,11 @@ func _run() -> void:
 	# --- a held key driving the camera
 	var cam := world.cam
 	cam.stop_follow()
-	Keys.set_bind("cam_up", 0, KEY_I)
+	Keys.set_bind("cam_up", 0, KEY_Y)
 	var f0 := cam.focus_pos
-	Input.parse_input_event(_key(KEY_I))
+	Input.parse_input_event(_key(KEY_Y))
 	await _wait(0.5)
-	Input.parse_input_event(_key(KEY_I, false))
+	Input.parse_input_event(_key(KEY_Y, false))
 	await _wait(0.2)
 	var fwd := Vector3(-sin(cam.yaw), 0, -cos(cam.yaw))
 	_check("held, a rebound key pans the camera", (cam.focus_pos - f0).dot(fwd) > 1.0, "%.1f m forward" % (cam.focus_pos - f0).dot(fwd))
@@ -264,7 +264,7 @@ func _run() -> void:
 
 	Input.parse_input_event(_key(KEY_ESCAPE))
 	Input.parse_input_event(_key(KEY_ESCAPE, false))
-	await _until(func(): return not con.is_open)
+	await _until(func() -> bool: return not con.is_open)
 	_check("Esc closes it", not con.is_open and not Keys.console_open)
 	_check("and leaves the battle's menu shut", not world.hud.menu_panel.visible)
 	Input.parse_input_event(_key(KEY_QUOTELEFT))
@@ -272,11 +272,10 @@ func _run() -> void:
 	await _until(func(): return con.is_open)
 	Input.parse_input_event(_key(KEY_QUOTELEFT))
 	Input.parse_input_event(_key(KEY_QUOTELEFT, false))
-	await _until(func(): return not con.is_open)
+	await _until(func() -> bool: return not con.is_open)
 	_check("` opens it and closes it again", not con.is_open)
 	# --- the Controls page
-	var sp: SettingsPanel = world.hud.settings_panel
-	sp.visible = true
+	var sp: SettingsPanel = world.hud.open_settings()
 	sp._show_tab("controls")
 	await _wait(0.2)
 	var cp: ControlsPage = sp._pages["controls"]

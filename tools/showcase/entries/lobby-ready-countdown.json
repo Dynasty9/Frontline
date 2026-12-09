@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/lobby-ready-countdown.md",
+  "summary": "Lobby Ready shows locally at once and is announced in chat; Start with players not ready names them and runs a 25 s countdown (Net.READY_COUNTDOWN_S) shown to everyone, starting early once all are ready.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A multiplayer lobby flow that plays out over time across several players; tests/lobby-ready.test.mjs runs a host and two players over ENet and checks the names, the countdown each sees, the early start and the start at 25 s.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

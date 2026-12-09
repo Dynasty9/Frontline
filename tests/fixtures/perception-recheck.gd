@@ -2,12 +2,24 @@ extends Node3D
 
 class Sight extends Combat:
 	var queries := 0
+	var smoke_checks := 0
 	var physics: PhysicsDirectSpaceState3D
 	func space() -> PhysicsDirectSpaceState3D:
 		return physics
 	func ray(a: Vector3, b: Vector3, ex: Array = []) -> Dictionary:
 		queries += 1
 		return super.ray(a, b, ex)
+	func smoke_blocks(a: Vector3, b: Vector3) -> bool:
+		smoke_checks += 1
+		return super.smoke_blocks(a, b)
+
+## Ground that rises between x = 4 and x = 6, as a hill would.
+class Hill extends TerrainMap:
+	var up := false
+	func ray_ground(a: Vector3, b: Vector3) -> Dictionary:
+		if up and minf(a.x, b.x) < 5.0 and maxf(a.x, b.x) > 5.0:
+			return {"position": Vector3(5, 1, 0), "normal": Vector3.UP, "collider": null, "shape": -1}
+		return {}
 
 class Contact extends Entity:
 	var height := 1.0
@@ -98,11 +110,21 @@ func _ready() -> void:
 	wall.free()
 	await sync_physics()
 	assert(sight.can_see_from(eye, enemy, []), "Freed blockers must not leave stale references")
+	var hill := Hill.new(world)
+	world.terrain = hill
+	hill.up = true
+	assert(not sight.can_see_from(eye, enemy, []), "Standing sight stops at a hill")
+	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight stops at a hill too")
+	hill.up = false
+	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees once the ground is clear")
+	world.terrain = null
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
 	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
 	assert(not sight.can_see_from(eye, enemy, []))
-	before = sight.queries
-	assert(not sight.can_see_from(eye, enemy, []) and sight.queries > before, "Smoke obstruction must never be cached")
+	# (a line through smoke costs no ray: the smoke is checked afresh each time instead)
+	before = sight.smoke_checks
+	assert(not sight.can_see_from(eye, enemy, []) and sight.smoke_checks > before, "Smoke obstruction must never be cached")
+	assert(not sight._blocked_sight.has([eye, enemy.get_instance_id()]), "Smoke obstruction must never be cached")
 	world.fires.smokes.clear()
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees immediately after smoke clears")
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")

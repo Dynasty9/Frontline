@@ -7,8 +7,18 @@ Start from the player's question: what will I notice, and why is it useful? Give
 one short outcome in the summary, one clear piece of evidence, and optional
 details. Preserve the useful specifics in the body; do not repeat the summary.
 
+For visual tests and recordings on macOS, run the Godot editor binary natively
+with `--embedded --debug --ignore-error-breaks`. Use `--headless` for
+simulation-only checks. The showcase capture tool and renderer tests use the
+embedded display by default. Set `FL_SHOW_WINDOW=1` for a live review.
+Check the saved dimensions and inspect motion in the encoded clip.
+
 Choose the medium by what proves the change:
-- Appearance/layout: a legible still or matched before/after composition.
+- Appearance/layout: a legible still, or a matched before/after pair given as a
+  `[[comparisons]]` block (changelog/README.md, "Before and after"): two unlabelled
+  stills from the same scenario, seed, time, camera and size. The website shows them
+  under one draggable divider and the release notes side by side, labelled the same
+  way every time, so don't bake labels or a divider into the pictures.
 - Movement, timing, interaction, effects: a short WebM with a poster and controls.
   GIF is a secondary GitHub preview, not a replacement for seekable video.
 - Sound: a user-started recording with context/captions. Silent video cannot
@@ -20,7 +30,8 @@ Choose the medium by what proves the change:
   Do not add decorative gameplay just to give every entry a picture.
 
 Keep repository media small by default:
-- Prefer one combined before/after sheet for appearance changes, or one short
+- Prefer one before/after pair (`[[comparisons]]`) for a single view's appearance, one
+  combined sheet where several subjects are compared at once, or one short
   compressed video plus its poster for motion. For changes spanning many vehicles
   or objects, combine representative examples rather than committing an image
   for every object. Add another sheet only when it proves something distinct.

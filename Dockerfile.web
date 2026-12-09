@@ -2,18 +2,23 @@
 # context and this Dockerfile for the Railway web service.
 FROM debian:bookworm-slim AS viewer
 ARG GODOT_VERSION=4.7.2
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip python3 && rm -rf /var/lib/apt/lists/*
-RUN curl -fSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot.zip \
+# A mirror that stalls is given up on in 30 s and tried again, rather than
+# holding the build until CI's timeout (it once hung for 19 minutes)
+RUN printf 'Acquire::Retries "4";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-retries \
+ && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip python3 python3-pil && rm -rf /var/lib/apt/lists/*
+RUN curl -fSL --retry 4 --connect-timeout 30 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot.zip \
  && unzip -j /tmp/godot.zip -d /usr/local/bin && mv /usr/local/bin/Godot* /usr/local/bin/godot \
- && curl -fSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/templates.tpz \
+ && curl -fSL --retry 4 --connect-timeout 30 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/templates.tpz \
  && mkdir -p /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
  && unzip -j /tmp/templates.tpz templates/web_nothreads_release.zip templates/version.txt -d /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
  && rm /tmp/godot.zip /tmp/templates.tpz
 WORKDIR /src
 COPY . .
-RUN mkdir -p /viewer && godot --headless --path . --import \
- && godot --headless --path . --export-release Web /viewer/index.html \
- && python3 .github/scripts/viewer_manifest.py /viewer
+# (the game small, with its photographs in packs beside it: viewer_build.py)
+RUN godot --headless --path . --import \
+ && python3 .github/scripts/viewer_build.py /viewer --keep
+# small copies of the changelog's pictures, for the Updates page's lists
+RUN python3 .github/scripts/changelog_thumbs.py /thumbs
 
 FROM node:24-bookworm-slim AS site
 WORKDIR /src/web
@@ -23,6 +28,7 @@ COPY web/ ./
 COPY scripts/autoload/defs.gd /src/scripts/autoload/defs.gd
 COPY scripts/game/vehicle_roster.gd /src/scripts/game/vehicle_roster.gd
 COPY --from=viewer /viewer ./public/game
+COPY --from=viewer /thumbs ./public/changelog-thumbs
 ARG VITE_MATCHMAKER_URL=https://matchmaker-production-a53e.up.railway.app
 ENV VITE_MATCHMAKER_URL=$VITE_MATCHMAKER_URL
 RUN npm run build

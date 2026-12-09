@@ -28,7 +28,11 @@ semantic authorship detector.
 Gameplay remains GDScript. A Rust GDExtension accelerates nearest-enemy candidate
 selection using numeric snapshots and contracts degree-two navigation search states.
 Individual visibility and combat stay in Godot. Native graph assembly runs on the
-main thread; local-grid costing still uses workers.
+main thread. Costing a new map's clusters (what walking between each pair of a cluster's entrances
+costs: a few hundred thousand small searches) is native too, `ClusterCosts` in `native/src/cluster_costs.rs`: Godot's
+`AStarGrid2D` search written out, on threads of its own, giving the same costs to the bit as the scripts' own search
+on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_COSTS=1` forces it), in half the time.
+`tests/unit/cluster_costs.gd` holds the two together, as a cluster costed again in play is costed by the scripts.
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
@@ -38,6 +42,42 @@ and includes native Windows/Linux libraries. Do not commit generated binaries.
 Desktop solo menu actions do this automatically; `--host` retains the public host
 path. Local sessions bind loopback, require a random session token and protocol
 version, and stop when the owner exits. Logs are under `user://local_servers/`.
+The menu keeps the next battle's child started in standby (`--managed-server=PATH
+--standby`: it compiles, then waits for `PATH.json`), so Start doesn't wait for a
+compile; test runs don't, unless given `--prewarm` (with `--local-server`,
+`--prewarm=S` starts the battle S seconds after the menu). A standby whose launcher
+stops writing its heartbeat quits after a minute.
+
+Once it has compiled, the standby lays out the battlefield the menu would start
+(`LocalServer.hint`: the options `launch` would be given, written to `PATH.hint`), on a
+seed of its own, and holds it built but for the sides' forces (`World.ahead`). A battle
+started with those settings takes it over and musters its forces; any setting that
+differs but who plays and how the AI commands (`LocalServer.AHEAD_FREE`) has the
+battle laid out as before, and one that arrives part way through stops the laying out
+at its next stage. The battle is the one its seed gives either way
+(`tests/local-server.test.mjs`). A mission's ground is laid out the same way while its
+briefing is open (the menu hints at it), and held without its forces or routes: the
+mission's own forces and works go onto it, and the routes round them, once it's started.
+A held battlefield is about a gigabyte of memory, so
+the standby lets it go while a battle that isn't its own is on. `--prewarm=ready`
+starts the battle as soon as the battlefield is laid out.
+
+A battle's simulation isn't stopped when the battle is left: it lets its world go and
+becomes the next battle's standby (`LocalServer.release`, `.recycle`), so only the first
+battle of a session waits for a simulation to compile. It is the battle a fresh
+simulation gives (`tests/local-server.test.mjs`, with `--rematch=S`: S seconds in, the
+battle is left and started again). A process is kept for six battles, then replaced; a
+battle left before it had loaded, a benchmark's, or one whose simulation has stopped
+answering is stopped as before.
+
+The player's own game uses the menu's time too (`GameScripts.warm_view`, a normal
+launch or `--prewarm`): once the game's classes are compiled it has the files any
+battle's view reads the first time (`World.view_assets`: the ground's material
+photographs, the infantry's character and rifle, and the animation clips a soldier's
+full model fits to his rig, `SoldierModel.clip_files`) read on the loader's threads, and
+builds the opening convoys' truck models a piece a frame and then the shapes the trees
+come in (`World.warm_models`, `Structure.warm_tree_shapes`; the shapes are kept from one
+battle to the next), so a battle's loading screen waits for none of them.
 
 Run a measured 500-unit case with:
 
@@ -55,35 +95,44 @@ sets the render resolution; `--preset=high` is the runner's non-persistent defau
 For direct runs use `--scenario=stress --units=500 --map-size=2048 --seed=3`,
 `--perf-at=15 --perf-duration=10 --perf-json=ABSOLUTE_PATH`, and a unique `--port`.
 
-Regression scenes: `tests/structure_index_test.tscn`,
-`tests/perception_index_test.tscn`, `tests/navigation_budget_test.tscn`, and
+Regression tests: `tests/unit/structure_index.gd`,
+`tests/unit/perception_index.gd`, `tests/unit/navigation_budget.gd`, and
 `tests/local_server_test.tscn`. The last launches a child and checks commands,
 pause/resume, ownership after reconnect, and process cleanup.
-`tests/client_loading_test.tscn` covers updates arriving before entity construction;
-`tests/map_placement_test.tscn` compares indexed placement with exhaustive overlap checks.
-`tests/snapshot_index_test.tscn` verifies bounded scenery refresh and initial-state privacy.
-`tests/terrain_cover_test.tscn` compares bounded cover changes with exhaustive recomputation.
-`tests/soldier_batch_test.tscn` checks spatial batching and generated mesh LOD; run it rendered as well to verify GPU transform buffers.
-`tests/terrain_updates_test.tscn` checks texture/collision seams and mesh boundaries;
-`tests/squad_assessment_test.tscn` checks shared assessment expiry and immediate
-new-contact handling. `tests/update_sidecars_test.tscn` checks executable/native
+`tests/unit/client_loading.gd` covers updates arriving before entity construction;
+`tests/unit/map_placement.gd` compares indexed placement with exhaustive overlap checks.
+`tests/unit/snapshot_index.gd` verifies bounded scenery refresh and initial-state privacy.
+`tests/unit/terrain_cover.gd` compares bounded cover changes with exhaustive recomputation.
+`tests/unit/soldier_batch.gd` checks spatial batching and generated mesh LOD; run it rendered as well to verify GPU transform buffers.
+`tests/unit/terrain_updates.gd` checks texture/collision seams and mesh boundaries;
+`tests/unit/squad_assessment.gd` checks shared assessment expiry and immediate
+new-contact handling. `tests/unit/update_sidecars.gd` checks executable/native
 library update staging. Run the full local suite with `python tools/check_scaling.py
 --godot C:/path/to/Godot_console.exe`.
 
 ## Settings and the performance overlay
 
-**Esc > Settings** (or Settings in the main menu): quality presets (Low / Medium / High / Ultra) and every
-option on its own, laid out like a PC game's options screen:
-- **Graphics:** shadow quality, texture filtering (anisotropic), view distance / detail (LOD), vegetation,
+**Esc > Settings** (or Settings in the main menu): quality presets (Low / Medium / High / Ultra / Cinematic, which is
+Ultra with all of the cinematic lighting on top), Detect (the preset for this computer: see "Graphics picked for the
+computer" in FEATURES.md, `scripts/ui/graphics_tuner.gd`) and every option on its own, laid out like a PC game's
+options screen. A test run never picks or changes the preset itself (its settings are the test's); `FL_TUNER=1` (or
+`FL_TUNER=high`, to start from that preset) runs the check in one anyway, saving nothing (`FL_TUNER=offer` shows
+the Optimize card as the battle starts, to look at it), and `FL_DEBUG_TUNER=1`
+prints each verdict (`TUNER high: frame 41.0 ms, drawing 6.2, sim 3.1, gpu 35.4 -> -1 (medium)`):
+- **Graphics:** shadow quality, adaptive shadows (cascades fitted to the view), shadows from fire and flares,
+  texture filtering (anisotropic), view distance / detail (LOD), vegetation,
   effects quality, scorch marks and craters, ambient occlusion and its quality, screen-space indirect light,
-  SDFGI global illumination, screen-space reflections (wet ground), volumetric fog and smoke,
-  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High and Ultra use MSAA + SMAA, which keeps the
-  procedural surfaces sharp and steady while the camera moves - TAA smears them in motion), upscaler
+  SDFGI global illumination, physical sky, screen-space reflections (wet ground), volumetric fog and smoke,
+  anti-aliasing (FXAA / SMAA / MSAA / MSAA + SMAA / TAA; High uses MSAA + SMAA; Ultra and Cinematic use
+  FSR 2 at full resolution, which stops thin edges crawling as the camera moves and stays as sharp as MSAA
+  even in a fast pan, with MSAA 4x in its place on OpenGL - TAA smears the procedural surfaces in motion), upscaler
   (bilinear / AMD FSR 1 / AMD FSR 2), render scale, sharpening.
 - **Lighting & Look:** time of day and weather (midday, golden hour, dawn, dusk, overcast, hazy, night with
   flares, rain and thunder; applies live), colour grading (natural, cinematic, vivid, warm film, cold steel,
   bleached war film, black & white), tonemapper (AgX / ACES / Filmic / Reinhard), brightness, contrast, bloom,
-  film grain, tilt-shift depth of field.
+  film grain, tilt-shift depth of field; and the camera and lens: lens flare and glare, sun shafts, local exposure,
+  eye adaptation, the film look, heat haze and motion blur (`cinematic_fx.gd`, compute passes on the HDR scene;
+  Forward+ only).
 - **Display:** window mode (windowed / borderless / exclusive fullscreen), window size (applied at launch; a
   size too big for the screen maximises the window instead; test runs keep the project's window or the size
   `--resolution` asks for), VSync, frame-rate cap, field of view, performance overlay.
@@ -132,12 +181,15 @@ game/naval_ai.gd        the AI's navy: docks, gunboat patrols, amphibious raids
 game/tactics.gd         moving tactically (bounding overwatch, recon by fire), clearing houses, near ambush, stragglers, crews
 game/ambush_plan.gd     a deliberate road ambush: rally point, the L, the killing zone, spring, withdraw
 game/vehicle_brain.gd   the vehicle crew's behaviour tree: smoke and back out, front armour on, wait for infantry, repairs
+game/missile_defence.gd shooting down what's fired at the ground: tanks' active protection charges, the gun trucks' domes
 game/map_dims.gd        the map's size, which everything sized to the map derives from
 game/combat.gd          LOS, bullets (penetrating soft cover), suppression, explosions, choosing cover
 game/fires.gd           what burns, catching alight, spreading downwind, burning down (server; drawn by vfx.gd)
 game/cover.gd           fighting positions on everything solid, what each material stops, stances by height
 game/rules.gd           supply network, trucks, cap, placement, capture, prisoners/intel, fog, victory
 game/vision.gd          every eye a side has (men, vehicles, towers, drones, aircraft) as circles of sight
+game/commander_body.gd  a player's commander: his feet and rifle from his player's inputs (commander_view.gd his camera and keys, ui/commander_hud.gd his glass; pilot.gd drops him, and paradrop.gd flies him down as it does the paratroopers, slipping his canopy as his player pushes)
+game/flight_model.gd    a fixed-wing aircraft on stick and throttle (roll, g, thrust, drag, stall) and its autopilot; flies the support aircraft
 game/fog_view.gd        the fog of war drawn on the battlefield and the minimap (a sight map + a full-screen pass)
 game/nav.gd             two compact NavRaster layers (infantry: vaultable/slow cells; vehicles: smashable cells)
 game/hnav.gd            hierarchical A* (clusters, entrances, danger-weighted abstract graphs)
@@ -161,6 +213,8 @@ game/fx.gd              plays the server's effect events: shots, explosions, who
 game/vfx.gd             GPU particle explosions, smoke, flames, char, grass fires, decals, shockwaves (+ their shaders)
 game/gunfx.gd           gunfire on the GPU: tracers, muzzle flashes, impacts, sparks, grit, brass (MultiMesh rings flown by their shaders)
 game/atmosphere.gd      sky, sun, fog, ground shader, post effects, moods
+game/cloud_shadow.gd    the clouds' drifting shade on everything (global shader uniforms; the engine's light model in a light())
+game/smoke_shadow.gd    the shade smoke and dust throw: a sun-projected opacity map read through cloud_sun()
 game/grass.gd           instanced grass, bushes and stones
 game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
 game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
@@ -218,8 +272,33 @@ the calling system's time; do not add it to the total. Headless FPS is zero beca
 frames are rendered. The overlay's game-logic bar is time per rendered frame, which can
 contain several simulation ticks; its system table is time per tick.
 
-Run `godot --headless --path . res://tests/structure_index_test.tscn` for building-index
+`--gpu-bench[=out.json]` prices graphics settings in a stationary scene on the graphics card. Windowed (it reads the renderer's
+GPU time, which headless runs don't have), `--gpu-bench-at` seconds into the battle (8) it holds the battle still,
+hides the interface, turns vsync and the frame cap off, and switches each setting that's on off and on again in
+short blocks (off, on, off, on, ... off: `--gpu-bench-cycles` pairs, 10, of `--gpu-bench-frames` frames, 20, after a
+settle of two fifths of that, at least 6, longer for global illumination, water and grass). Other work on the card only ever adds
+time, so each block counts by the frame a fifth of the way up from its quickest, and each on block is set against
+the average of the off blocks either side of it, which cancels load that rises or fades steadily. A setting's cost
+is the median of those differences and its spread their middle half; render scale (100% against 50%) is the control
+and the run says whether it stood clear of the noise. It prints a table (`GPUBENCH` lines), writes the report as
+JSON, puts every setting back and never saves them. Start it on the settings to price (`--preset=cinematic` enables
+them all) with `--gpu-bench-only=key,key` for a few. Parts of the picture with no setting of their own are priced the same way when named there (`PROBES` in `scripts/test/gpu_bench.gd`: `wet_lights`, the lights smeared down wet roads; `mesh_lod`, every mesh drawn whole). For example
+`godot --path . --resolution 1920x1080 -- --offscreen --nohud --perf=0 --scenario=roster --seed=3 --mood=golden
+--preset=cinematic --focus=-84,24 --zoom=34 --gpu-bench=costs.json --gpu-bench-at=10`. Other programs drawing on
+the same card widen the spread (several game windows rendering at once made it several milliseconds); keep the
+machine quiet for small settings.
+
+This is not an advancing-battle benchmark. `Time passes` is explicitly **not measured**:
+the held clock does not exercise periodic sky relighting, terrain-shadow rebakes or mountain
+reflection recaptures. The JSON lists it in `unmeasured_settings` with its reason and
+`requires: "advancing_battle_clock"`, never as a zero-cost setting. `scope: "stationary"`
+and the starting/ending battle times record the measurement boundary. Use an advancing-clock
+run (the existing `FL_DEBUG_TOD` diagnostics separate step/rebake frames from other frames)
+for that work; this report does not establish its cost.
+
+Run `godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=structure_index` for building-index
 lifecycle checks and a same-process FOB lookup comparison with 1,000 scenery objects.
+See [the performance strategy](PERFORMANCE_STRATEGY.md) for where the time goes now and what to work on next.
 See [simulation scaling](SIMULATION_SCALING.md) for the performance investigation and
 the proposed route to larger maps and a separate simulation process.
 
@@ -242,9 +321,11 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|grenade|tank|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|wrecks|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
-                                                      solo: one squad against a stronger position)
+                                                      solo: one squad against a stronger position;
+                                                      gunnery: a tank and men frozen standing, kneeling and lying
+                                                      at 25-120 m, for its guns laid by hand: --pilot=tank)
 --play --select-first --tactical --nohud              command a scenario's Coalition side / select a squad /
                                                       open the tactical map / hide the HUD (perf tests)
 --focus-struct=kind[,n] [--select-struct]            camera on a structure of a kind (and select it: its info panel)
@@ -268,21 +349,57 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --report-at=SECONDS                                   (client) ask the host for the statistics then; a headless client
                                                       prints a CLIENT report line for each it gets
 --perf-at=480 [--perf-shot=path.png]                  fast-forward, then measure real FPS and server tick cost
+--gpu-bench[=out.json] [--gpu-bench-at=8]             (windowed) what each graphics setting costs the GPU: each switched off
+  [--gpu-bench-only=a,b --gpu-bench-frames=20          and on in turn on the held battle; a table and a JSON report
+   --gpu-bench-cycles=10]                               (see "Automated test modes")
+--focus-vehicle=tank --vehicle-view=Tracks             record from the selected vehicle’s named in-game camera mount
 --screenshot=out.png --shot-at=30 --focus=X,Z --zoom=40 [--shots=N --shot-every=0.5]
 --mood=golden --perf=3 --preset=ultra                 lighting, overlay level and graphics preset for screenshots
+--photo-at=S [--photo=fov:30,blur:0.5,mood:dusk,...]   open photo mode S seconds in, with those values (any of its panel's,
+  [--photo-wait=3 --photo-shot=out.png --photo-capture] plus pos:x:y:z, yaw:deg, pitch:deg, or aim:D:H: D metres back
+  [--photo-quit]                                      from the view's focus and H up, looking at it); the battle holds, so
+                                                      the wait is real seconds: then save the screen as it is (panel and
+                                                      all), take a picture (user://screenshots), and quit
 --fx-demo=1.4 --fx-every=3                            set off explosions near the camera (visual test, no damage)
+  [--fx-kind=frag|he|fuel --fx-off=X,Z --fx-up=H]     of that kind, all on one spot X,Z from the camera's focus, H above the ground
+--throw-demo=frag,smoke,rocket,atgm,mortar,arty       real grenades, rockets and shells across the camera's focus, in turn
+  [--throw-every=2.5 --throw-fuse=3.4 --throw-t=3]    that often; a grenade's fuse, a shell's time of flight
 --shot-demo[=rifle|mg|hmg|...] [--shot-demo-every=1.5] [--shot-demo-cannon]
                                                       rounds fired at earth, stone, sandbags, wood, leaves, steel and a man
                                                       in a row across the camera's focus (visual test, no damage); a slow
                                                       --shot-demo-every fires one volley at all of them; -cannon adds a tank
                                                       gun and a rocket launch
+  [--shot-demo-range=90]                              fire from that far back (tracers' streaks in the night air)
 --cursor=0.5,0.4 --order-mode=defend --select-all     fake the mouse position / order mode (cover preview shots)
+  --drag-from=X,Z                                     with --cursor: an order held at X,Z, dragged to the cursor (facing preview)
+--select-near=X,Z;X,Z --hover=squad|vehicle|enemy     select your squad or vehicle nearest each spot / rest the cursor on your
+  [--hover-near=X,Z]                                  nearest squad (vehicle, or an enemy in sight) to the view's middle or that spot
+--scenario=marks --static --play                      the stage for the selection and hover marks (UnitMarks): three rifle squads
+                                                      (one behind a house), an MG team, an IFV and a tank, a Rebel cell in sight
   --place=trench [--place-from=X,Z]                   with --cursor: show the placement ghost (or a dragged line)
 --scenario=... --play                                 command the Coalition side of a scenario instead of watching
+--delegate=KIND,X,Z[,FX,FZ] | KIND,here               hand all your units to the XO with an intent (at --delegate-at=S, 2 by default)
+--card-page=intent                                    open that page of the command card (Delegate shots)
+--aivai --play --ai-allies                           an AI commander fights beside you on your side
 --focus-fob=0|1                                       keep the camera on that side's first FOB
 --focus-town[=dx,dz] / --focus-decor=kind[,n]         camera on the town, or on a piece of street furniture
---focus-vehicle=kind                                  camera on the first vehicle of a kind (--blast-at=f,0,SIZE,T blows it up)
+--focus-vehicle=kind[,n]                              camera on the nth vehicle of a kind (zero-based, first by default)
+--focus-vehicle-at=SECONDS                            switch to that vehicle at this simulation time (default 1 second)
+--pilot=kind[,n]                                      the player takes that vehicle's controls (needs --play; --pilot-at=SECONDS, default 1.5)
+--pilot-view=Outside|Seat|Sight|Hatch                 the view from it
+--pilot-hold=throttle:1,steer:0.3,aim:1.2,fire        hold its controls so: throttle, steer, strafe, lift (-1..1), aim (the sight's bearing
+                                                      off the hull's, radians to the left), pitch, and fire, fire2, missile, smoke, brake, hover
+--pilot-card                                          put the controls card (the help key's) up, in a vehicle or on foot
+--drop=X,Z                                            the player's commander parachutes in over that spot (needs --play and a window: a headless
+                                                      run drops him but has no view to put hands on him; --drop-after=SECONDS, default 1.5)
+                                                      --pilot-view=Eyes|Shoulder and --pilot-hold work for him too: throttle, strafe, lift (1
+                                                      sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
+                                                      of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
+--pilot-mark=SECONDS                                  the player marks what he's looking at then, as the mark key does (on foot or in a vehicle)
+--drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
+--drop-climb=SECONDS                                  he climbs the tower at his feet then (Vantage), or comes down the one he is up
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
+--destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
                                                       beside the first vehicle of that kind)
 --pitch=-14 --cam-yaw=-0.84                           fixed camera pitch (degrees) and heading (model close-ups)
@@ -319,23 +436,78 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
 --scenario=cache                                      an ammo cache filling an empty-handed squad, then blown up (cache_draw,
                                                       cache_cook_off); a Rebel cell half under a camouflage net, half in the open
 FL_DEBUG_WORKS=1 (env)                                with --scenario=cache: who's under the net and seen, who's filled up
+--scenario=flares                                     a night attack on a line of walls: the commander puts star shells up
+                                                      over it (ai_illum, flare_burst, seen_by_flare); played at night unless
+                                                      --mood says otherwise (--mood works for any test run and test-port load)
+FL_DEBUG_FLARES=1 (env)                               print each illumination flare as it bursts: where, when, how long
+                                                      (with a window: where the ground 0-200 m from it is on screen, to measure)
+FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
+                                                      the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
+--scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
+                                                      down, a volley, the Angara's rear and roof and an empty tray get through,
+                                                      and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
+--scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
+                                                      truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings
+--scenario=fastrope                                   helicopters fast-rope their sections: a Ghost Hawk into a walled yard, an Orca
+                                                      sent by the Rebel commander short of a hut, a Hummingbird shot down mid-rope
+                                                      (fast_rope_start, fast_roped, fast_rope_fell, ai_fast_rope)
+FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario: where the helicopters are, their phase, who is aboard and on the ropes
+                                                      (and on a client, each time a helicopter's ropes go out or come in)
+--scenario=mounted                                    two halted IFVs drop only some of their men (Vehicle.dismount's n and squad)
+--scenario=convoy                                     a column of four drives down a dirt road: its dust trail by day, headlights in the air at night
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
+--scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
+--scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
+--scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
+--scenario=bridge_seize                               engineers rush a bridge the enemy has rigged and cut the charges away
+--scenario=stone_ford                                 a humvee wades a ford, engineers pave it with stone, and it drives back over far quicker
+--scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
+--scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
+FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
+                                                      how often the host put it somewhere else and the furthest (0 on open ground)
+                                                      (for a commander on foot: where he is, his height, his canopy, his hands; on the host, each drop asked for)
+FL_DEBUG_SIGHT=east|west[,FIELD] (env)                 an armoured or anti-aircraft vehicle's instruments in that side's pattern whatever its own
+                                                      side, through the sight's field 0, 1 or 2 (renders of both graticules from one scenario)
+FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view shows that sight whatever she carries (to look at the
+                                                      rebels' sights from a Coalition vehicle: --play is always the Coalition)
 --scenario=tactics                                    a rifle squad and an MG team sent 120 m up to hold a hamlet with the
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
+--scenario=church                                     the parish church held by a fighter cell; two squads clear it by its west door and south porch
+--scenario=towers                                     a church tower, clock tower, water tower and radar mast; a squad sent up the clock tower sees a cell beyond the hedges
+--scenario=hidden                                     men and a tank behind houses and in a wood, a Rebel cell in sight past a
+                                                      third house, all holding fire: the stage for the hidden-unit shapes
+--scenario=storeys                                    a house on two floors with a wing; a charge blows in a front wall
+                                                      and the floor above comes down with its roof (storey_fell)
 --scenario=gdrill                                     grenade drill: frags with all sorts of fuses land among a squad round its wounded
 --scenario=town                                       a rifle squad takes a village's supply dump, its lorry runs the stock to
                                                       FOB Alpha, then a Rebel cell comes to take it back (town_captured,
                                                       town_truck_delivered in the counters; --debug-trucks lists each town)
 --scenario=fire                                       a wood, a hedgerow, crates, cars, a watchtower and a house, some of it alight
                                                       from the start, a fighter cell dug in among it (fire spread, burns, fleeing)
+--scenario=burn                                       fire and destruction on cue (dusk): a tank knocked out with its magazine whole
+                                                      cooks off, a technical spills burning fuel, a burning roof throws brands at the
+                                                      house downwind, a house wall comes down in its dust (wreck_cook_off, firebrand,
+                                                      fuel_spill_fire, collapse_dust)
+--scenario=smoke                                      every kind of smoke and dust side by side, on cue, to look at: a grenade's, a
+                                                      mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
+                                                      coming down, a technical brewing up and a smoke grenade's screen
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
+--scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
+                                                      is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
+                                                      para_lost); FL_DEBUG_PARA=1 prints each hit on a transport and each landing
+--scenario=airdef                                     air defence: a Rhea and two Igla teams under a Blackfoot and an AC-130, a Defender and an AA team under a Kajman and a Xi'an, an AA team alone under an Orca
+FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
 --mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
+                                                      waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
+                                                      reports what a player's screen would
+FL_DEBUG_TUTORIAL_OFFER=1 (env)                       the menu offers the tutorial as on a first launch (renders: --menu-shot)
 --mission=KEY --play [--autoplay]                     command the mission's force yourself (--autoplay: the autopilot still gives orders)
 --mission=KEY --seed=N                                the mission on another map (checks it still places itself sensibly)
 --host --mission=KEY --players=2                      a co-op mission lobby that starts when the second player joins
@@ -367,8 +539,25 @@ FL_DEBUG_MISSION=1 (env)                              print the map's features (
                                                       --test-fire-every=0.3 fires that often (default 0.09 s)
 --dump-structs                                        list every built structure when --quit-after fires
 FL_DEBUG_TOWNS=1 (env)                                print each town and village: name, dump and the ground that takes it
+FL_DEBUG_NO_LOD=1 (env)                               merged meshes without their levels of detail (Mats.LOD_LADDER), to compare
+FL_DEBUG_ECON=1 (env)                                 print every supply truck HQ sends (its road's length, its load) and every load delivered
 FL_DEBUG_HPA=1 (env)                                  benchmark hierarchical vs flat paths at start-up
+FL_DEBUG_LOAD=1 (env)                                 print how long each stage of laying out a battle took (`LOAD <stage> <ms>`,
+                                                      the loading screen's stages): where a slow load spends its time. In a
+                                                      player's own game (`LOAD view:`), what each step of building the battle
+                                                      it was sent cost, over how many frames, when it was all built, and
+                                                      how long the ground's light took to bake
 FL_DEBUG_DECOR=1 (env)                                print the street-furniture chunk and mesh counts
+FL_DEBUG_MODELS=1 (env)                               print each parked car's and wreck's model as it's made (built, copied from
+                                                      one with its look, or queued to build piecewise) and each frame's piece
+FL_DEBUG_CINE=1 (env)                                 say once that the cinematic lighting passes run, and which (windowed);
+                                                      every 5 s, how many heat sources the heat haze has in view
+FL_DEBUG_CINE_VIEW=N (env)                            show one cinematic buffer instead of the scene: 1 sun shafts, 2 lens flare
+                                                      and glare, 3 local exposure (red lifted, blue tamed), 4 the bright pass,
+                                                      5 the heat haze (blue the hot air, red and green how far it bends),
+                                                      6 the motion blur's per-pixel blur (px / 16), 7 its velocity check
+                                                      (red: the engine's velocity less the camera's reprojection, ~0 on
+                                                      still ground while the camera pans)
 FL_DEBUG_WILDLIFE=1 (env)                             every 5 s: the wildlife's cost, how many of each are drawn, what took
                                                       fright at what, and where one of each is (the first time, the water too)
 FL_WILDLIFE_FOLLOW=KIND (env)                         the camera keeps on one animal (birds, ducks, soarer, bat, rat, hare, fish,
@@ -399,42 +588,122 @@ so the game must run with `--fixed-fps 30`; between commands it holds still. `--
 and prints `TESTPORT listening 127.0.0.1:PORT`. The game quits when the test hangs up. A test-port game has no
 main menu (nothing a test drives needs it, and leaving it out saves a second or so of every start).
 
-The tests live in `tests/` (Node, no dependencies): `tests/lib/game.mjs` starts a headless game, connects and
-wraps the commands, and each `*.test.mjs` is a `node:test` file. Run them with `npm test` in `tests/`, with
-`GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes the games' output). A test looks like this:
+The tests live in `tests/` (Node, no dependencies), and come in three kinds, from the cheapest up. Pick the
+cheapest that can show what you're checking:
 
-```js
-const game = await Game.start();
-await game.load({ scenario: "attack", seed: 3, static: true });
-const { squads } = await game.query("squads", { team: 0 });
-await game.order(0, "assault", { squads: squads.map((s) => s.id), pos: v3(-2, -42) });
-await game.step(60);
-assert.ok((await game.stats()).counters.plan_assault >= 1);
-assert.equal(await game.close(), 0);
+| kind | where | what it costs | for |
+| --- | --- | --- | --- |
+| unit test | `tests/unit/*.gd` | milliseconds: all of them run in one Godot | logic on its own classes: a `World` with no map, an `HNav` on a small grid, a flight model, a builder |
+| scene | a row in `tests/scenes-*.test.mjs` | a Godot of its own | what needs a loaded scenario, rendering, a server process or the real `main.gd` |
+| test-port test | `tests/*.test.mjs` | a game per file, a load per test | orders given as a commander would, and what the battle does with them |
+
+Run them all with `npm test` in `tests/`, with `GODOT` set to your Godot executable (`FL_TEST_VERBOSE=1` echoes
+the games' output). On Windows or Linux, build the native extension first, as CI does (`python tools/build_native.py`,
+then `--import`): without it the game runs its GDScript fallbacks (as on macOS and in a browser), which keep the rules
+but can tip a close fight the other way, so a scenario's counters can fall short of what CI saw. The first game each
+file starts warns when it isn't loaded. CI runs everything in `tests/` and nothing else, split four ways by
+`tests/run.mjs`: shards of about equal length, by how long each file took last time (`tests/timings.json`), each
+starting its longest file first (`node run.mjs --shard=1/4` runs one quarter, `node run.mjs --plan=4` shows the split). A file
+that runs past four times its usual time (or five minutes) is taken to have hung: it's stopped, games and all, and
+its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
+When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
+machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
+
+#### Unit tests
+
+A file in `tests/unit/` extends `UnitTest` (`scripts/test/unit_test.gd`), and each method named `test_*` is a test:
+
+```gdscript
+extends UnitTest
+
+func test_despawn_leaves_the_index() -> void:
+	var w := World.new()
+	...
+	check(not floor in w.structures_near(Vector3.ZERO, 20.0), "despawn removes it")
+	eq(w.structures.size(), 0, "structures left")
+	near(hit.position, Vector3(4, 0, 2), 0.01, "where the round struck")
+	w.free()
 ```
 
-A check that fails throws before the `close()` at the end, and a game left running would keep `node --test` waiting
-for ever (in CI, until the job times out). So `game.mjs` adds an `after` hook to each test file that closes whatever
-games its tests left running. A test that starts a game of its own can close it sooner, failed or not, with
-`t.after(() => game.close())` (boats.test.mjs).
+`scripts/test/unit_runner.tscn` runs every one in a single Godot, each on a fresh instance of its file added to the
+tree, so a test may add children and await frames. A test fails on any error while it runs: a failed `check`, `eq` or
+`near` (which name the test's own line, and carry on, so one run reports every check that failed), a failed `assert`,
+a `push_error`, or a script error. After each test the runner frees what it left at the root, resets
+`Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
+`HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
+slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
+`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first):
+
+```
+cd tests && node --test unit.test.mjs unit-slow.test.mjs   # all of them, under a minute each side
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not)
+FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
+godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
+```
+
+#### Scenes
+
+A check that needs a Godot of its own but gives no orders (a scene that loads a scenario, renders, or runs a server
+process, and checks itself) is a row in a table: `tests/scenes-vehicles.test.mjs`, `scenes-units`, `scenes-world` or
+`scenes-engine`. A row is a title, the scene, and the line it prints when every check held; `tests/lib/scene.mjs` runs
+it and fails it on a non-zero exit code, any `SCRIPT ERROR`, `SHADER ERROR`, `Parse Error` or `Assertion failed`, a
+missing pass line, or a run that doesn't end by itself:
+
+```js
+scene("a tank stops its hull at a parapet", "fixtures/tracked-building-contact.tscn", /TRACKED_CONTACT passed/,
+  { engine: ["--fixed-fps", "30", "--quit-after", "900"], args: ["--scenario=trenches", "--seed=3", "--static"] });
+scene("a mission plays itself", "--", /^FINAL/m, { engine: ["--fixed-fps", "30"], args: ["--mission=skyhook"] });
+```
+
+`node --test --test-name-pattern="tracked" scenes-vehicles.test.mjs` runs one row.
+
+#### Test-port tests
+
+A test that gives orders drives a game through the test port:
+
+```js
+const game = sharedGame({ arena: 512 });  // one game for the file: started before its tests, closed (exit code 0) after
+
+test("an assault on the yard is planned and carried", async () => {
+  await game.load({ scenario: "attack", seed: 3, static: true });
+  const { squads } = await game.query("squads", { team: 0 });
+  await game.order(0, "assault", { squads: squads.map((s) => s.id), pos: v3(-2, -42) });
+  await game.step(60);
+  assert.ok((await game.stats()).counters.plan_assault >= 1);
+});
+```
 
 What a test pays for before it plays a second: starting a game takes several seconds (the engine compiles every
-script first), and every `load` builds a battle from nothing, on the full-size map even for a scenario: a few
-seconds, most of it the hierarchical nav (`HNav.build_all`), and 10-20 s for a whole battle or mission map. So a
-test file starts one game and loads it afresh for each of its tests: `Game.start()` in `before`, `close()` (and its
-exit code) in `after`, as [tests/attack.test.mjs](../tests/attack.test.mjs) does. A seed replays the same in any
-game, so the tests still don't depend on each other. A test that needs games of its own (one that ends in a
-script error, two that must agree) gets them from `Game.startMany(n)`, which starts them together so their
-start-ups overlap. `node --test` runs the files side by side, and tests inside a `describe(..., { concurrency: true })`
-run side by side too (determinism.test.mjs: the full-map battle, the longest test, runs alongside everything else).
+script first), and every `load` builds a battle from nothing: a few seconds on the full map, most of it the
+hierarchical nav (`HNav.build_all`), and 10-20 s for a whole battle or mission map. So a file starts one game
+(`sharedGame()`) and loads it afresh for each of its tests; a seed replays the same in any game, so the tests still
+don't depend on each other.
+
+**Arenas.** A scenario is a set piece in the middle of the map, so it doesn't need the full 1024 m: `map_size: 256` or
+`512` in a scenario's load (`--map-size=512` on the command line) lays it out on an arena that small, which loads in a
+few hundred milliseconds. Only a scenario can be an arena (`MapDims.ARENAS`); a battle or mission always gets a full
+map. `sharedGame({ arena: 512 })` (or `Game.start`'s) loads every scenario of the file on one unless the load says
+`map_size: 1024`, and the scenario tables use one for every row but those marked `arena: false`. A fight that's close
+can go another way on an arena (the ground under it differs): a test whose outcome changes loads the full map, with a
+note why. `FL_NO_ARENA=1` loads full maps throughout, to see that a test holds on both.
+
+A test that needs games of its own (one that ends in a script error, two that must agree) gets them from
+`Game.startMany(n)`, which starts them together so their start-ups overlap. A check that fails throws before a test's
+own `close()`, and a game left running would keep `node --test` waiting for ever, so `game.mjs` adds an `after` hook to
+each file that closes whatever games its tests left running; a test can close one sooner with
+`t.after(() => game.close())`. `node --test` runs the files side by side, and tests inside a
+`describe(..., { concurrency: true })` run side by side too (determinism.test.mjs: the full-map battle, the longest
+test, runs alongside everything else).
 
 | command | fields | answers |
 | --- | --- | --- |
-| `hello` | | `version`, `net` (NET_VERSION), `tps`, `headless` |
-| `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `autoplay`, `static`, `verbose` | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
+| `hello` | | `version`, `net` (NET_VERSION), `tps`, `headless`, `native` (the native extension is loaded) |
+| `load` | one of `scenario`, `mission`, `battle: true` (AI vs AI); `seed`, `play`, `ai_allies` (with `play`: an AI commander on your side too), `autoplay`, `static`, `verbose`, `map_size` (a scenario: 256 or 512 for an arena) | `t` (0), `seed`, and how many `soldiers`, `vehicles`, `structures`, `squads`; a fresh battle each time |
 | `step` | `seconds`, or `ticks` | `t`, `ticks` run, `winner` (-1 while it goes on) |
 | `order` | `team` (0 or 1: that side's AI, which owns a scenario's squads too) or `peer` (1: you, loaded with `play`); `t` and the order's fields as `World.execute_cmd` takes them, positions as `{"v3": [x, z]}` | `squads`, `vehicles`: how many of those listed the order reached |
-| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too); structures leave out trees and floors unless asked for by `kind` |
+| `query` | `what`: `world`, `squads`, `soldiers`, `vehicles`, `structures`, `decor`; `team`, `kind`, `ids` | the list (positions as `[x, z]`; a vehicle's `yaw`, `speed` along its heading and `vel` over the ground too; a soldier's `yaw`, `height` over the ground, `mag`, `reserve` and `frags`, whether he's in the air under a parachute, `chute`, and `ctl`, the peer whose hands he's in); structures leave out trees and floors unless asked for by `kind`, and carry their `variant` and `size`; `world` also lists the `key_points` (the town, the villages, the woods: `kind` and `pos`); `decor` is the drawn scenery (lamps, zebras, lane lines, parking bays: `kind`, `pos`, `yaw`) |
+| `ping` | `peer` (1: you), `kind` (`attack`, `defend`, `help`...), `pos` | a co-commander's ping as the host receives it (an AI ally answers some) |
+| `hurt` | `entity` (a soldier's, a vehicle's or a structure's id), `amount` (everything it has, unless given) | damage done outright, for what no order arranges on cue: `hp` left |
 | `stats` | | `counters` (every `world.stat`), `report` (the after-action summary) |
 | `hash` | | `hash`: a fingerprint of the whole simulation; two runs from one seed agree on it tick for tick |
 | `errors` | | `count` and the `recent` script errors |
@@ -467,7 +736,8 @@ armour, air and sea, the ground and what's built on it); each file plays its row
 `f` holds the behaviour counters at the end (`f.n(key)`, `f.atLeast(key, n, why)`, `f.never(key, why)`, `f.sum(/re/)`)
 and asks the test port's queries (`f.soldiers`, `f.vehicles`, `f.squads`, `f.structures`, with `{ team, kind, ids }`).
 For what leaves no counter behind, `begin(f)` looks at the field before time moves and `during(f, t)` every `every`
-seconds on the way. A script error during a row fails it; `load` adds load fields (`{ static: true }`).
+seconds on the way. A script error during a row fails it; `load` adds load fields (`{ static: true }`). Each row
+plays on a 512 m arena (see "Arenas" above); `arena: false` puts one on the full map, with a note why.
 
 To add a scenario, or change what one does: run it with a few seeds (`--scenario=X --seed=N --stats=20`, or
 `game.stats()` and queries from a scratch script) and look at what happens. Then write down what it's for, the behaviour
@@ -493,12 +763,14 @@ The client prints a `CLIENT entities=...` summary when it quits. Check both outp
 `--quit-after` counts from when the host's world has reached it and been built (`World.loaded`): the host answers
 only once it has laid out the map and, with a window, drawn its first frame, which takes a minute or more off-screen.
 `waited=` in the summary is how long the client took to get there (-1: nothing came, and it gave up 5 minutes past
-`--quit-after`). With `FL_DEBUG_NET=1` the host prints what it sent a joiner (`JOIN sent peer ... entities in N kB`)
+`--quit-after`). A client whose host quits first (the host's `--quit-after` counts from the battle's start, so it
+usually does) prints the summary then, ending `host_left=1`, and quits. With `FL_DEBUG_NET=1` the host prints what it sent a joiner (`JOIN sent peer ... entities in N kB`)
 and the client when its world was laid out, built and covered (`JOIN loaded ...`).
 
 The host's lobby takes `--battle-name=NAME`, `--coop` (everyone on `--team`'s side), `--max-players=N` and
 `--password=PW`; a joiner gives `--password=PW`, and `--ready` / `--say=TEXT` press Ready and chat once it's in the
-lobby. With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
+lobby. With `--players=N`, `--press-start` has the host press Start as the lobby's button does: anyone not ready gets
+the 25-second countdown (`tests/lobby-ready.test.mjs` checks it over ENet with a host and two players). With `--players=N` the host shows its lobby while it waits, so a windowed host can be screenshotted there. On
 a busy machine a host can take ten seconds or more to start listening: start the clients once its port is bound
 (`netstat -ano -p UDP`), or ENet gives up connecting first. `FL_DEBUG_NET=1` prints each side of the lobby handshake
 (connecting, registering, a password asked for, turned away, the battle starting).
@@ -561,7 +833,7 @@ Set `FL_DEBUG_ONLINE=1` to print what STUN saw, who the host punches towards, an
 exercise the hole-punching path, give the joiner the matchmaker's LAN address instead of `127.0.0.1` (it then only
 connects if your router loops traffic back in, "hairpinning", which many don't). `--no-stun` skips STUN for offline
 runs, `--login=EMAIL:PASSWORD` (plus `--signup=CALLSIGN` to create the account) signs in first, `--account=PATH`
-keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|settings|insignia` opens those panels
+keeps that sign-in out of your real one, and `--menu-panel=browse|host|account|record|rename|settings|insignia` opens those panels (`rename`: the account page with its callsign rename open, `--rename-text=NAME` as if typed into it)
 for screenshots (`--host-mode=coop|versus|mission` for the host setup, `--browse-pick=TEXT` to choose a battle in the
 browser, `--open-battle` to open the newest battle on the service record). `--host --list` also beacons on the LAN
 (UDP 7787), so a second copy's server browser lists it even with a dead `--matchmaker`. Test runs keep no service
@@ -648,8 +920,9 @@ waiting in `changelog/unreleased/` under `changelog/vX.Y.Z/` (`changelog.py rele
 which nobody else can
 see, and opens a pull request from the branch that says what the release is: its version, what it was built from, its
 downloads and checksums, and the notes as they'll be published. Merge it: that runs Publish release (`.github/workflows/publish.yml`), which
-checks the draft's downloads against the merged `release.json`, tags the release's commit and publishes it, while
-Railway redeploys the website and the matchmaker, which is where the game hears about updates. Running Release again
+checks the draft's downloads against the merged `release.json`, tags the release's commit and publishes it, then moves
+the `production` branch to that commit. Railway deploys the website and the matchmaker (which is where the game hears
+about updates) from `production` only, so merges to `main` reach them with the next release, never before. Running Release again
 before merging rebuilds the release and updates its pull request (or replaces it, if the version changed). If Publish
 release fails, the release has merged but isn't out: re-run it, or run it by hand on `main`. Opening the pull request
 needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"; without it, the run
@@ -684,6 +957,12 @@ python -m http.server 8000 --directory build/web
 then open `http://localhost:8000`. Exporting needs Godot's `web_nothreads_release.zip` template. Every release
 attaches the export as `Frontline-web.zip`; the website on Railway is where it's to be played.
 
+The website's copy is split so that its Field Manual can show one model without downloading the battlefield:
+`.github/scripts/viewer_build.py` exports the game with its heavy texture folders as thumbnails and writes the real
+textures and the characters as packs beside it, which the page fetches when its address asks (`?packs=`; all of them
+by default) and `InfantryAssets` mounts at startup. `FL_WEB_PACKS=DIR` mounts a folder of those packs in a desktop run.
+See "Battle viewer" in [web/README.md](../web/README.md).
+
 What's different in a browser (`OS.has_feature("web")`):
 
 - **Alone only.** A browser can't open a port or send the UDP that ENet and the hole punching need, so a solo battle
@@ -714,6 +993,13 @@ to what that renderer can do:
   GPU each frame, which stalls WebGL). `Vfx.gl` says which renderer is drawing.
 - An unset `hint_default_black` texture reads alpha 1 there and 0 under Forward+: use `hint_default_transparent`
   where the alpha matters.
+- **16 textures a shader**, the engine's own among them (the sky's radiance, two reflection probes, the light's
+  shadow map): a scene shader that reads more than `ShaderBudget.BUDGET` (12) of its own, global ones included,
+  fails to link and draws nothing, with only "texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(16)" in the
+  log. Leave what a shader can do without there behind `#if CURRENT_RENDERER != RENDERER_COMPATIBILITY` (the
+  ground, the roads and the surface shader do). `tests/unit/shader_budget.gd` counts the big shaders as the game
+  builds them; `--sampler-audit` (with `--shot-at`) counts everything drawn in a rendered run and fails it if any is
+  over.
 - **A MultiMesh's vertex colours read black** there unless it has instance colours (`use_colors`): `COLOR` comes
   out multiplied by an instance colour that isn't there. Per-vertex data a shader needs goes in `UV2` instead
   (`wildlife.gd`); `INSTANCE_CUSTOM` arrives fine.
@@ -726,6 +1012,9 @@ for the browser:
 - **Lighting is per vertex** (`shading/overrides/force_vertex_shading.web` in `project.godot`): per-pixel lighting
   is what Direct3D's compiler chokes on (0.2 to 4 s a program instead of a tenth of that). From above, the battle
   looks nearly the same; the Field Manual's close-up gets extra fill and a painted floor sheen to make up for it.
+  A shader's own `light()` never runs there: anything it does to the light has to be done in `fragment()` as well
+  (the water works out its glitter; `CloudShadow` dims the albedo and hands the skylight back through AO, and
+  Compatibility never lets AO reach direct light).
 - **Particles are CPU particles** (`Vfx.part`): every GPU particle effect brings a simulation shader of its own,
   and those took up to 30 s each to compile. Effects are built as GPU particles as everywhere else and converted as
   they go into the scene; code that touches an emitter afterwards goes through `Vfx.set_emitting`, `set_ratio`,
@@ -775,15 +1064,46 @@ service that's `railway logs --service matchmaker | grep -E "^(error|script|shad
 
 ### Visibility regression checks
 
-`tests/visibility.test.mjs` checks every lighting mood across close and map-wide camera distances,
+`scripts/test/visibility_test.tscn` checks every lighting mood across close and map-wide camera distances,
 including a bound on atmospheric optical depth, and checks that transparent world symbols and solid map
 symbols have distinct atlas cells. Run `godot --path . scripts/test/visibility_test.tscn` with a renderer
 to also sample their actual fill opacity. The test is headless-compatible; its two pixel checks run only
 with a display. Fog-of-war sight and server enemy filtering are deliberately unchanged.
 
+### Launching for a test
+
+`tools/launch.py` runs the game for a test with as little of the machine as that kind of test needs, and
+without disturbing anyone using the computer. `python tools/launch.py PROFILE [options] -- GAME SWITCHES`:
+
+| Profile | For | Runs |
+| --- | --- | --- |
+| `sim` | logic: AI, scenarios, missions, the test port, host/client | `--headless --fixed-fps 30` |
+| `shot` | screenshots, interface layout, camera and key tests | hidden window, Low preset, 1280x720 |
+| `look` | judging visuals | hidden window, High preset, 1600x900 |
+| `web` | the browser build's look | hidden window, Compatibility renderer with per-vertex lighting (ANGLE on Windows) |
+| `live` | watching it yourself | a normal window with sound |
+
+Every profile but `live` plays no sound (`--audio-driver Dummy`; `--write-movie` still records the game's audio) and
+runs below normal CPU priority for its whole run (a windowed Godot raises its own priority as it starts; the
+launcher lowers it again). On Windows the hidden window lives on a desktop of its own that is never shown
+(CreateDesktop): the graphics card draws it as usual, but nothing appears on screen or in the taskbar and it never
+takes the focus or sees the keyboard and mouse. An off-screen `--position` can't do that (Godot pulls the window
+back onto a screen and focuses it), nor can `--wid` (the window shows for a second before it's parented). Linux
+uses `xvfb-run` when it's installed, macOS Godot's `--embedded`; `--window minimized` is the older fallback, a
+minimized, unfocusable window that `--offscreen` moves off the desktop.
+
+`web` needs a project setting (`force_vertex_shading`) that has no command-line switch, so it runs from a shadow
+of the checkout in the temp folder: its own `project.godot` and `override.cfg`, and links to everything else,
+`.godot` included (nothing is copied or imported). Options: `--res`, `--preset`, `--max-fps` (60 by default on
+hidden windows), `--scene`/`--script`, `--engine=ARG`, `--priority normal`, `--import`, `--timeout`, `--dry-run`.
+Relative output paths after `--` are made absolute against the folder the launcher ran from. `npm test` in
+`tests/` runs its games below normal priority too (`tests/lib/low-priority.mjs`; `FL_TEST_PRIORITY=normal` opts out).
+
 ### Off-screen screenshots
 
-`--screenshot=FILE.png --shot-at=SECONDS` (with `--shots=N --shot-every=S` for a series) saves frames and quits. Frame the shot with `--focus=X,Z --zoom=M --pitch=DEG --cam-yaw=RAD`, and hide the interface with `--nohud`. `--manual=category,key,side` opens a Field Manual page.
+`--screenshot=FILE.png --shot-at=SECONDS` (with `--shots=N --shot-every=S` for a series) saves frames and quits. Frame the shot with `--focus=X,Z --zoom=M --pitch=DEG --cam-yaw=RAD`, and hide the interface with `--nohud`. `--manual=category,key,side` opens a Field Manual page. Photo mode's own
+picture (supersampled, the panel left out) comes from `--photo-at=S --photo-capture --photo-quit`; it lands in the
+real `user://screenshots/`, so move it out after.
 
 The menu and the title are screenshot with `--menu-shot=FILE.png`. The boot splash is the title's first frame,
 so remake it whenever the title or the map shader changes, so that the splash hands over to the title without a
@@ -816,15 +1136,33 @@ Use `--record-replay=FOLDER` to save a test battle, and `--replay=FOLDER` to wat
 
 ## Additional scaling diagnostics
 
-`tests/structure_view_test.tscn` checks deferred scenery construction, camera-cell
+`tests/unit/structure_view.gd` checks deferred scenery construction, camera-cell
 changes, removal, cached-model activation, host collision retention, and construction finishing outside the visible region.
 The rendered `tests/fixtures/terrain-materials.tscn` also compares tinted roofs before and after
 batching in both renderers; packed tints retain the renderer's colour space and their full bright range.
 The scaling runner includes this scene alongside the navigation and AI regressions.
 Benchmark JSON includes loading-stage timings, route-cache hits and path queue
-waiting time. `--require-target` makes the benchmark fail when any measured rendered
-frame exceeds 16.67 ms or any simulation tick exceeds 33.33 ms; ordinary runs retain
-these budget results without treating an unfinished optimization as a harness error.
+waiting time. `--require-target` requires `--rendered` and nonempty frame and simulation
+tick measurements. It fails when either measurement is absent, any rendered frame exceeds
+16.67 ms, or any simulation tick exceeds 33.33 ms. Headless runs leave render budgets
+unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
+`--require-target` retain diagnostic reports and budget results without treating an
+unfinished optimization as a harness error.
+
+## Levels of detail
+
+Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
+every vehicle, parked car, wreck and building kind as a battle would and fails if more than 5% of a model's triangles
+have none: no lighter versions of their own (`Mats.add_distance_lod`, the merged levels of `Mats.LOD_LADDER`, an
+imported mesh's generated LODs), no visibility range, and not a distant stand-in. The kinds that don't manage that yet
+(the player-built fortifications, which aren't merged into the scenery blocks) are listed in its `KNOWN` with the
+share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
+shared builders, which already give it levels.
+
+`--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
+triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
+scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
+`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
 
 ## Generated elevation
 
@@ -855,7 +1193,7 @@ Enemy visibility uses sampled terrain rays; the visual fog uses a cached pixel-r
 
 The host transmits elevation samples with the static map and recordings save them. Protocol 12 prevents
 older builds from joining elevated maps. Empty samples preserve flat scenarios and older recordings.
-`tests/landform.test.mjs` checks deterministic generation, malformed samples, sight, navigation, craters,
+`tests/unit/landform.gd` checks deterministic generation, malformed samples, sight, navigation, craters,
 infantry grounding, truck slope limits, helicopter crossings/landings and serialization. Replay tests exercise
 both flat scenarios and generated mountains. Run the full scenario suite and the long mission suite too.
 
@@ -903,7 +1241,9 @@ Standard battles add bedrock fractures and denser woods.
 
 Terrain beyond 170 m uses a 4 m grid matching the immutable geology samples; nearby
 terrain retains the fine deformation grid. Woodland bark and foliage can join the existing
-64 m scenery batches, with destruction and fire restoring only the affected tree.
+64 m scenery batches, with destruction and fire restoring only the affected tree. A block's merged meshes
+and shadow proxies are packed on a worker (`StructureView.BatchMeshes`) and attached on the main thread when done;
+a block given up meanwhile has its worker seen out (`tests/unit/structure_batches.gd`).
 
 
 ### Alpine surface variation
@@ -943,7 +1283,14 @@ geometry must still agree. No disconnected decorative collision layer is introdu
 `WaterMap.depth_at` compares the actual deformed bed to the water surface and exempts bridge decks.
 Shallow-labelled cells deeper than 55 cm are blocked too, with corner samples for shoreline cells.
 `Nav.can_step` sweeps movement at half-metre intervals, checks the endpoint and prevents diagonal corner
-cutting. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
+cutting: stepping into a diagonal neighbour, the side cell the line actually passes through must be clear (both,
+through the corner point exactly). Route smoothing (`Nav._line_free`) uses the same rule from the unit's real
+position, so every leg of a route is one `can_step` allows; `FL_DEBUG_HPA=1` checks that on random routes. Infantry use it for walking, diving, separation and other ground movement; vehicles use it for
 movement and recovery. Living men cannot go prone while wading. Invalid water spawns/disembarks and men
 stranded by a removed deck recover to safe ground rather than starting an underwater walking state.
-`tests/traversal.test.mjs` covers class-specific routes, footprints, water depth, fords, decks and connectivity.
+`tests/unit/traversal.gd` covers class-specific routes, footprints, water depth, fords, decks, connectivity and
+corners; `tests/fixtures/bridge-approach.tscn` drives vehicles round a bridge parapet's end onto the deck,
+`tests/fixtures/vehicle-turnaround.tscn` sends wheeled vehicles to a spot behind them in a street and on a bridge
+(turn plans), `tests/fixtures/vehicle-column.tscn` sends ten through a gap as a column, and `tests/path-wait.test.mjs`
+checks a 400-man march doesn't leave men standing waiting for routes; `tests/fixtures/squad-leapfrog.tscn` marches a
+squad past low walls and checks men veer to them and the squad still arrives together.

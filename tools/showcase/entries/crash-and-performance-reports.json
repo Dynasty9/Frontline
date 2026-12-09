@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/crash-and-performance-reports.md",
+  "summary": "A crash report carries the last minutes of frame times, stutters and log lines (RunRecord), and each battle sends a performance summary, both browsable on the website's /reports page.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Nothing changes on screen but one settings toggle; the result is what the developers receive. Shown end to end in testing: a rendered attack run crashed with --test-crash, and the next launch sent it with its 200 s battle trail to a local matchmaker.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

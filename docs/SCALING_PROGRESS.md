@@ -396,3 +396,286 @@ that total. The retained client reported about 4400 draw calls, render CPU p50
 material coordinates, wind, charring and falling; no tree batching or visual
 simplification was introduced in this pass. Neither a server-language rewrite
 nor fewer perception candidates is established as a safe solution by this data.
+
+## Vehicles, their visuals and the weather grid (8 December 2026)
+
+Measured on the 4-core Linux cloud VM (Godot 4.7.2, native extension built),
+stress case 480 + 20 vehicles, combat, 2 km, seed 3, alternating with `main`.
+
+- **Vehicle target scan** (`Vehicle._scan`) cast a sight line at every enemy
+  in range that outscored the best so far, in hash order: about 34 rays a scan
+  with 72 candidates. Now the candidates are scored first and tested best
+  first (the same pick when every one is tested), at most `SCAN_RAYS` (8) a
+  scan, and one found hidden is passed over for `SCAN_BLOCKED_HOLD` (1 s).
+  Scan 1.07 → 0.60 ms/tick (detail timers, measured with the stagger below).
+  Not kept: starting each vehicle's `scan_t` at `eid % 15` ticks, to spread
+  the scans of vehicles put down together. It changed who fired first, and
+  six vehicle-fight tests failed (commander, paradrop, scenarios air-sea and
+  armour); without it they pass.
+- **Way-ahead checks** (`Nav.can_step`) looked the water up at every half
+  metre through three properties; now the water and grid are fetched once and
+  only WATER/SHALLOW cells ask `WaterMap.too_deep`, which also answers dry
+  ground first (exact: same results).
+- Paired, 3 pairs on the final build: vehicles+projectiles 3.83 → 2.68
+  ms/tick mean; tick p95 66.6 → 59.5 ms; worst tick unchanged (107 → 107, one
+  new run at 138). Six earlier pairs with the stagger: 4.32 → 3.15, p95 70.9
+  → 62.5. Soldier cost unchanged within noise. Battles diverge from `main` on
+  the same seed (different dice once a scan picks differently).
+- **Vehicle visuals**: on the reference PC (RTX 3090, i9-11900K, busy with
+  other Godot processes) the rendered 480 + 20 run showed the client CPU-bound
+  in GDScript (process p50 70–100 ms, GPU p50 17–36 ms), vehicles 3.0–4.5 ms a
+  frame. A tank is 90–120 visual instances. Off the screen (frustum planes
+  with a 14 m margin, shared per frame) or in the fog, `_view_process` now
+  skips the gun's lay, machine-gun laying, suspension, wheels and aerials.
+  Lavapipe rendered runs (320x180, low, no HUD), 3 pairs: vehicles view
+  1.70 / 1.60 / 1.74 → 0.90 / 0.87 / 0.85 ms a frame.
+- **Weather grid** (`WeatherGrid.tick`): the sweep was ten frames, so its cost
+  rose with frame rate. Now at least 0.4 s and at least ten frames, with the
+  mood's targets looked up once a row. A 20 s grid-only benchmark on a 2 km
+  map: 30 FPS 0.66 → 0.28, 60 FPS 0.50 → 0.15, 144 FPS 0.47 → 0.07 ms a frame.
+- Not changed: cosmetic terrain collision and smoke shadow (each ≤ 0.2 ms a
+  frame on the PC), projectile and effect views (≤ 0.3 ms). The client's
+  largest costs are distant soldiers and the HUD overlays, outside this pass.
+## Terrain, foliage and shadows on 3 km maps (8 December 2026)
+
+Rendered on an RTX 3090 at 1920x1080, high preset, `--local-server --generated`,
+480 soldiers + 20 vehicles in combat, default camera, warmup 20 s, 15 s measured.
+Some runs overlapped other Godot processes; the final pairs ran on a quiet machine.
+
+**Where the frame goes.** About 20M triangles and 7-10k draw calls a frame at
+both 2 km and 3 km: the cost is what is on screen, not the map's area. The
+report's new `render_passes` split (scene / shadows) shows the shadow maps
+drawing about 15M of the 20M. `FL_DEBUG_HIDE` (hides a layer during the
+measured window) attributed the rest: hiding scenery halved draw calls (8.3k to
+3.8k) and triangles (20.2M to 9.2M) and halved render CPU; grass, the ground,
+the distant forest and wildlife were each small at this camera. `FL_DEBUG_SCENERY`
+counted the built scenery's full-detail triangles: 41 parked cars (about 45k
+each) and 11 wrecks (about 115k each) outweigh all 740 trees (about 4k each).
+Frame p50 (40-50 ms) stays well above render CPU + GPU (about 13 + 17 ms), so
+the frame is set mostly by per-frame scripts, not by rendering.
+
+**Kept.**
+- Shadow proxies step down their levels of detail sooner (`Mats.SHADOW_LOD_BIAS`
+  0.25): about 1.6M fewer shadow triangles; buildings and trees look the same.
+- The grass scar map goes to the GPU in 512 m tiles (`TerrainTexture`, like the
+  deformation) instead of the whole N x N RG8 image (19 MB at 3 km) on every
+  frame a shell lands.
+- Distant ground: 4x4 chunks drawn as one block beyond 400 m (`visibility_parent`).
+  With the camera tilted to the horizon, 9-12% fewer draw calls and no seams; no
+  frame-time change measurable there.
+
+Paired runs, main 5562661 against the change, alternating, quiet machine:
+
+| Case | FPS | Frame p50 / p95 / p99 (ms) | Render CPU p50 | Triangles | Draw calls |
+| --- | --- | --- | --- | --- | --- |
+| 3 km, 3 pairs, main | 16.38 | 49.95 / 133.6 / 225.0 | 13.84 | 19.56M | 10201 |
+| 3 km, 3 pairs, change | 17.24 | 47.54 / 118.5 / 222.4 | 12.88 | 17.91M | 9418 |
+| 2 km, 2 pairs, main | 21.57 | 39.16 / 90.9 / 150.9 | 10.00 | 21.00M | 8115 |
+| 2 km, 2 pairs, change | 21.68 | 39.20 / 90.0 / 148.9 | 10.12 | 19.04M | 8110 |
+
+GPU time read 16.4-16.6 ms in every run of both builds, so no GPU saving can be
+read from these runs. One of the three 3 km candidate runs carries most of the
+FPS gain.
+
+**Tried and dropped.**
+- Near ground casting its shadow from a 2 m grid: 1.5M fewer shadow triangles,
+  but shell craters turned into black pits (the coarse caster floats over the
+  crater floor).
+- Vehicles and parked cars casting from their coarse distant mesh at every
+  distance: no saving, because their existing shadow proxies kept casting.
+
+
+## Soldier cost: smoke-first sight and the alert tier (8 December 2026)
+
+Profiled the 480 + 20 combat stress run with extra `world.detail` timers (not
+kept). Per tick: `_think` 10.7 ms (`_scan` 5.9, of which sight checks 5.1;
+`_sector_dir` 1.5), `_fight_tick` 11.8 (`_weapon_tick` 6.2), and about 5 ms of
+fixed per-man work outside both. About 215 sight checks a tick, 89% closed;
+of the lines tested, two thirds were closed by smoke, which the old order found
+only after a physics ray. The blocked-sight cache was reused on about 6% of
+checks: eyes rarely move between looks, but smoke-closed lines are never cached
+and targets change posture.
+
+Kept: smoke tested before the ray, and an alert tier for men waiting in a fight
+(details and paired numbers in PERFORMANCE_STRATEGY.md, tracks A and B).
+Soldiers 30.2 → 26.9 ms/tick, tick p50 40.4 → 36.4 ms, p95 72.9 → 69.6 ms,
+worst tick 139 → 115 ms (means of 4 side-by-side pairs). The 33 ms budget is
+still missed at p50.
+
+Not kept: a whole-man rest tier (idle soldiers -45%), which changed the
+tutorial's farm fight on every seed tried. The `breach` expectation moved from
+seed 3 to seed 1: with the alert tier seed 3 entered 2 rooms in the minute
+instead of 5, but over seeds 1–16 the drill entered 62 rooms against 63 on
+`main` (fewer on 7 seeds, more on 4), and seed 1 passes on both.
+
+Remaining measured costs, largest first: the weapon tick of men who are
+shooting, sight checks themselves (now mostly the smoke test and per-call
+GDScript overhead rather than rays), `_sector_dir` walking every squad's known
+contacts, and the fixed per-man work every tick.
+
+## Client frame anatomy and the render thread (8 December 2026)
+
+Measured on the reference PC (RTX 3090, i9-11900K, Vulkan Forward+), `stress`
+480 soldiers + 20 vehicles, 2048 m, High, 2560x1440, local server, through
+`tools/benchmark_scaling.py --rendered --local-server`. The report now carries
+`anatomy_ms` (scripts/ui/frame_anatomy.gd), the main thread split by engine
+phase. `process_cpu` (Performance.TIME_PROCESS) includes RenderingServer sync
+and draw, so it is not script time.
+
+On `c0d01a3` (thread model Safe), a ~30 ms frame was physics 1.25, process 11.6,
+flush 5.9, draw 8.7 and between 0.4 ms. The GPU took 16.5 ms. Running physics at
+30 Hz instead of the skinned models' 120 Hz saved 0.7 ms, which is within the
+noise, so that change was not kept.
+
+With `--render-thread separate` alone, frames were 33% slower. The game read
+renderer state every frame (the probe's and dynamic resolution's timings,
+instance shader parameters, shader defaults, multimesh bounds), and each read
+waits for the render thread: about 6,000 sync warnings a run. With the timings
+read every 30th frame, alternating pairs (another session's benchmark ran
+alongside, so absolute numbers are inflated):
+
+| Run | Frame p50 / p95 ms | anatomy process / flush / draw / between ms |
+| --- | --- | --- |
+| Safe 1 | 36.5 / 51.1 | 14.1 / 7.6 / 11.1 / 0.5 |
+| Separate 1 | 22.6 / 41.5 | 13.5 / 10.0 / 3.5 / 2.9 |
+| Safe 2 | 38.2 / 53.5 | 14.5 / 8.2 / 11.7 / 0.5 |
+| Separate 2 | 20.2 / 36.7 | 14.1 / 6.3 / 3.8 / 2.9 |
+
+The Separate model is now the project default (Safe on the web). The remaining
+per-frame read-backs were removed (Mats.get_inst/uses_vcolor, tree copies, grass
+bounds), and textures refilled in place now get a fresh Image each update. A
+cloud run with Separate logs no per-frame sync warnings.
+
+## Route repairs and smoke checks (9 Dec 2026)
+
+Headless `stress` 480 soldiers + 20 vehicles, 2048 m, `--perf-details`, 4-core
+cloud VM. On `f6f7945` the shared query primitives cost, per battle tick:
+sight checks (`Combat.can_see_from`) about 3.5 ms over ~180 calls, most of it
+`smoke_blocks` (~450 tests a tick against ~30 clouds, 90% of them closed by
+smoke); physics rays only ~0.2 ms (50 a tick) and `TerrainMap.ray_ground`
+~0.13 ms; `find_cover` ~0.14 ms; path searches ~0.27 ms, but the queue (4 jobs
+a tick) peaked at ~200 and men waited up to 4.7 s for a route; navigation
+rebuild ~1.6 ms with worst ticks of 20 to 29 ms, nearly all of it
+`HNav._local_cost` (an AStarGrid2D search per entrance pair, ~80 a tick).
+
+- `HNav._relink` now costs every pair it needs in one call to the native
+  search (`ClusterCosts.costs_between`), the same search `pair_costs` runs at
+  load, so costs match to the bit (tests/unit/cluster_costs.gd checks a run of
+  repairs both ways).
+- `smoke_blocks` tries the cloud that closed the last line first.
+
+Three alternating base/new pairs (`tools/benchmark_scaling.py`, no details):
+
+| Run | Tick p50 / p95 ms | Nav rebuild ms/tick | Nav rebuild worst tick ms |
+| --- | --- | --- | --- |
+| Base 1 / New 1 | 26.6 / 48.9 -> 26.3 / 47.2 | 1.61 -> 0.97 | 27.5 -> 10.6 |
+| Base 2 / New 2 | 27.5 / 47.4 -> 29.2 / 46.8 | 1.50 -> 1.10 | 20.2 -> 0.02 |
+| Base 3 / New 3 | 27.1 / 44.2 -> 25.7 / 42.3 | 1.49 -> 1.02 | 20.5 -> 0.02 |
+
+Next: the path queue's fixed 4 jobs a tick (latency, not cost), the spatial
+hash rebuild (~1.6 ms), and what is left of navigation rebuild (border
+re-picks and graph edits in script).
+
+### Route repairs in steps, path quota (9 Dec 2026)
+
+- `HNav.update(budget)` now spends work points on one step at a time: a
+  border pass (`_rebuild_cluster`, 4 points) or one cluster's links
+  (`_relink`, 1 point plus 1 per 8 searches and 1 per 16 links). The
+  relinks a border pass needs wait in `_relink_q`, each keeping the
+  entrance listing its links were made from. A step searches at most
+  `SEARCHES_PER_STEP` (16) pairs and makes at most `LINKS_PER_STEP` (48)
+  links. Costs found on today's ground are kept in `costs[k]`
+  (`cost_ver`), and linking picks up where the last step stopped
+  (`_link_at`) while the cluster's ground and entrances are unchanged.
+  `Nav.REPAIR_POINTS` = 20 a tick. A cluster changed again mid-repair just
+  carries on. `has_work` covers the queue, so a search that finds nothing
+  meanwhile is retried (`Nav.process_paths`).
+- Where the work came from in the stress battle: fire heat re-weights the
+  same few clusters every few ticks (mean cell weight 4.5 to 36), and each
+  repair costs up to 276 pairs (2.5 to 6 ms in one call).
+- Against the PR head (`--details`): navigation rebuild 1.17 -> 0.80 ms
+  a tick, and its largest single tick 19.2 -> 4.4 ms. Ticks with repairs
+  pending averaged 0.65 -> 0.68 graphs, and routes reused rose from 109 to
+  120. A smaller share (6 points: largest tick 2.5 ms) left all three
+  graphs always behind (2.45 pending), and `find_path` doesn't cache
+  routes while repairs are pending. One search can take 50 us on ground
+  fire has made dear: the remaining cost is the search itself.
+- `Nav.process_paths` plans 4 routes a tick, plus 1 for every 8 waiting,
+  up to 16. Ticks men stood waiting for a route went from 1,514 to 766,
+  for about 0.08 ms a tick.
+- The spatial hash's loop over soldiers is written out (about 1.08 ->
+  0.93 ms a tick). Moving it to Rust would not pay: the cost is reading
+  each man's state in script.
+
+## Soldier personalities (9 December 2026)
+
+Each man's personality is one int, made when he spawns, and read only where a
+decision or a line already happens (a multiply where suppression is added and
+shed, a threshold where pinning, a rescuer, a surrender or a breach is decided,
+two sums in the squad's twice-a-second morale loop); its incidents ride on the
+downtime timer. Measured on the 4-core Linux cloud VM, 480 + 20 vehicles,
+combat, 2 km, seed 3, 15 s warm-up and 20 s window, four rounds alternating
+`main`, this build with every man average (`FL_NO_PERSONALITY=1`) and this
+build:
+
+| | tick p50 | tick p95 | soldiers ms/tick | squads ms/tick |
+|---|---|---|---|---|
+| main | 33.8 | 58.9 | 26.47 | 2.46 |
+| personalities off | 34.7 | 60.6 | 27.06 | 2.75 |
+| personalities on | 33.9 | 58.3 | 26.74 | 2.53 |
+
+All three are within the runs' own spread (soldiers 25.9 to 27.9 ms in each
+column); personalities change how the fight goes (who's pinned, who comes up)
+as much as anything they cost.
+
+## Hitches: wrecks built over frames, distant soldiers in one call (Dec 2026)
+
+The report gained `worst_frames` (the eight slowest frames of a run, each with
+its engine phases and the views' costs that frame, from `World.frame_views`) and
+`frames.over_ms` (frames over 16.7, 20, 33.3 and 50 ms). On the reference PC
+(stress 480 + 20, 2048 m, High, 2560x1440, local server) every run had one to
+four frames of 80-170 ms, all "scenery construction". `FL_DEBUG_SLOW_BUILD=1`
+(prints any piece built in one frame for more than 8 ms) showed them to be
+battle wrecks (variant 8), one per vehicle knocked out, 75-162 ms each: a
+wreck's model was built in the frame because the vehicle-model queue didn't
+carry the wreck flag. It now does, and the vehicle's own model (taken from the
+cleared-away vehicle, `World.gone_entity`) stands in until the wreck's arrives.
+
+Distant soldiers set each man's MultiMesh transform with a call into the
+renderer; they now fill a buffer kept per group and send it in one
+`multimesh_set_buffer`, which also ends the `multimesh_get_buffer` read-backs
+when a cell grew.
+
+Paired runs (base: this branch with main's three files; the PC's GPU was shared
+with another game this round, so absolute frame times are about double):
+
+| | Frame p50 | p95 | p99 | max | distant soldiers ms/frame |
+| --- | --- | --- | --- | --- | --- |
+| base (3 runs) | 37.0 | 67.9 | 171.0 | 204.2 | 5.4 |
+| this change (3 runs) | 38.0 | 69.9 | 91.5 | 108.9 | 4.0 |
+
+On a quiet PC the earlier pair gave distant soldiers 4.0 -> 3.3 ms a frame. The
+first step of a wreck's build (`VehicleModels.Build`'s part listing) was still
+one piece of 25-35 ms on the PC. It now runs in slices (`VehicleModels.Sliced`):
+the builders run on a thread of their own, but only while the main thread waits
+for them, handing back with semaphores at the end of each slice (checked in
+`_add`), so they never run alongside the main thread and the shared caches are
+touched one thread at a time. In the cloud the largest wreck step fell from
+55 ms to 15 ms; `FL_SLICED_BUILD=0` lists in one go as before. A pre-pass casting
+soldiers' scan sight lines on worker threads (Combat.sees_pure) was tried and
+dropped: preparing the jobs on the main thread cost what the rays saved
+(soldiers + pre-pass 24.7 ms a tick against 23.4 without).
+
+## Quiet soldiers: what is left (8 December 2026)
+
+After the quiet tier (#421), idle stress battle, 480 men: switching parts of a
+quiet man's tick off one at a time shows `_fight_tick` about 5.4 ms a tick and
+`_think` about 3.7. `_update_flags`, `_posture_sanity`, `_update_doing`,
+fatigue and the water checks each fall inside the run-to-run noise. Two exact
+fixes were tried and removed: building `soldiers_near`'s list in one pass, and
+asking `_try_melee`'s query for enemies only. Over 6 paired rounds
+(`tools/perf_ab.py`) soldiers went 12.25 → 12.49 ms, faster in 2 of 6 rounds:
+no gain. A build compared against itself drifts by about ±0.5 ms between
+rounds. Keep the comparison checkout outside the project. In one 4-round check with
+the copy under `build/`, the project's own runs were about 7% slower. With the
+copy outside, the difference went away.

@@ -44,7 +44,8 @@ p.add_argument("--exported", action="store_true")
 p.add_argument("--details", action="store_true", help="Time individual soldier methods; adds profiling overhead")
 p.add_argument("--rendered", action="store_true")
 p.add_argument("--nohud", action="store_true", help="Hide the HUD to isolate its rendering cost")
-p.add_argument("--require-target", action="store_true", help="Fail if any measured rendered frame exceeds 16.67 ms or simulation tick exceeds 33.33 ms")
+p.add_argument("--draw-census", action="store_true", help="After the measurement, attribute draw calls to the scripts that own them (client.draws.json)")
+p.add_argument("--require-target", action="store_true", help="Require --rendered with measured frames at most 16.67 ms and simulation ticks at most 33.33 ms")
 p.add_argument("--local-server", action="store_true")
 p.add_argument("--generated", action="store_true")
 p.add_argument("--commanders", action="store_true")
@@ -60,6 +61,7 @@ p.add_argument("--width", type=int, default=1280)
 p.add_argument("--height", type=int, default=720)
 p.add_argument("--preset", choices=["low", "medium", "high", "ultra"], default="high")
 p.add_argument("--timeout", type=float, default=300)
+p.add_argument("--render-thread", choices=["unsafe", "safe", "separate"], help="Godot's renderer thread model for the client (default: the project's)")
 a = p.parse_args()
 out = Path(a.output).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -71,13 +73,15 @@ if not a.exported:
     cmd += ["--path", str(ROOT)]
 if a.rendered:
     cmd += ["--resolution", f"{a.width}x{a.height}", "--position", "-12000,-12000"]
+    if a.render_thread:
+        cmd += ["--render-thread", a.render_thread]
 else:
     cmd += ["--headless"]
 cmd += ["--", "--novsync", "--set=fps_cap:0", "--scenario=stress", f"--units={a.units}", f"--map-size={a.map_size}",
         f"--preset={a.preset}",
         f"--vehicles={a.vehicles}",
         f"--stress-mode={a.mode}", f"--seed={a.seed}", "--team=-1", f"--perf-at={a.warmup}",
-        f"--perf-json={report_path}", f"--perf-duration={a.duration}", f"--quit-after={a.warmup+a.duration+15}", "--focus=0,0", f"--zoom={a.zoom}"]
+        f"--perf-json={report_path}", f"--perf-duration={a.duration}", f"--quit-after={a.warmup+a.duration+(60 if a.draw_census else 15)}", "--focus=0,0", f"--zoom={a.zoom}"]
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as port_socket:
     port_socket.bind(("127.0.0.1", 0))
     cmd.append(f"--port={port_socket.getsockname()[1]}")
@@ -87,6 +91,8 @@ if a.details:
     cmd += ["--perf-details"]
 if a.nohud:
     cmd += ["--nohud"]
+if a.draw_census:
+    cmd += ["--draw-census"]
 if a.local_server:
     cmd += ["--local-server"]
 if a.generated:
@@ -138,6 +144,7 @@ result = {"arguments": vars(a), "wall_seconds": time.monotonic()-started,
           "memory": memory,
           "exit_code": proc.returncode, "timed_out": timed_out,
           "client": json.loads(report_path.read_text()) if report_path.exists() else None,
+          "draws": json.loads((out / "client.draws.json").read_text()) if (out / "client.draws.json").exists() else None,
           "server": json.loads((out / "server.json").read_text()) if (out / "server.json").exists() else None}
 result["errors"] = [f"{path.name}: {line}" for path in [out / "stdout.log", out / "server.log"] if path.exists()
                     for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -150,7 +157,7 @@ result["budgets"] = {
     "simulation_30hz_every_sample": ticks.get("count", 0) > 0 and ticks.get("max_ms", float("inf")) <= 1000/30,
     "simulation_30hz_p95": ticks.get("count", 0) > 0 and ticks.get("p95_ms", float("inf")) <= 1000/30,
 }
-target_failed = result["budgets"]["render_60_fps_every_sample"] is False or not result["budgets"]["simulation_30hz_every_sample"]
+target_failed = result["budgets"]["render_60_fps_every_sample"] is not True or not result["budgets"]["simulation_30hz_every_sample"]
 (out / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
 print(json.dumps(result, indent=2))
 raise SystemExit(1 if timed_out or proc.returncode != 0 or not result["client"] or (a.local_server and not result["server"]) or result["errors"] or (a.require_target and target_failed) else 0)

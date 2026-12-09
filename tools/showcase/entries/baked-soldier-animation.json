@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/baked-soldier-animation.md",
+  "summary": "Close-up soldier animation reads and mixes per-model clip tables instead of seeking the AnimationPlayer and an AnimationTree for every man.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time change: measured with --perf-at on the Low preset in an AI battle with a panning camera (seed 3) before and after, and the new mix checked bone by bone against the old controller (worst joint 5 mm), so a picture would show nothing new.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

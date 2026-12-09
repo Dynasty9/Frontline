@@ -11,7 +11,11 @@ extends RefCounted
 ## Fields beyond the basics (see Defs.VEHICLES): tier 1-3; cat (production
 ## page); faction; role; pattern (the real vehicle); gun {dmg, at, radius, cd,
 ## size} for a main gun; atgm / sam [missiles, reload s]; art {shell, min, max,
-## salvo, gap, cd, lay, scatter, muzzle}; service "repair" / "ammo" /
+## salvo, gap, cd, lay, scatter, muzzle}; a SAM launcher's sam_range /
+## sam_min (m), sam_seeker ("radar": flares don't fool it; "radar_cold": thrown out of its tube before its motor lights), sam_setup (s it
+## must have stood still) and radar (m: how far it sees aircraft, and only
+## aircraft); flares (salvoes of decoy flares an aircraft carries: see
+## AirDefence); service "repair" / "ammo" /
 ## "medical"; carry (squad that rides inside); sight (m); alt / orbit for
 ## drones; model (shares another's model).
 
@@ -118,7 +122,7 @@ static func table() -> Dictionary:
 		Vector3(3.8, 3.6, 15.9), 0, {"sling": 1, "mg": "", "cap": 0, "air": true, "auto": true, "supply": true, "load": 160,
 		"desc": "Twin-rotor heavy lifter: flies twice the supply of the light helicopter to your neediest FOB, ignoring roads."})
 	t["blackfoot"] = _v("AH-99 Blackfoot", 0, 2, "air", "NATO", "Attack helicopter", "RAH-66 Comanche", 400, 36.0, 1000.0, 1, 23.0, 2.3, "attack_heli",
-		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7,
+		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7, "flares": 3,
 		"desc": "Stealthy attack helicopter: chin 20 mm, rockets and anti-tank missiles."})
 	t["falcon"] = _v("MQ-12 Falcon", 0, 3, "air", "NATO", "Armed rotary drone", "MQ-8 Fire Scout", 230, 22.0, 300.0, 0, 16.0, 2.0, "uav",
 		Vector3(1.6, 1.8, 7.0), 0, {"hit": 0.7, "mg": "", "cap": 1, "air": true, "atgm": [6, 9.0], "sight": 75.0, "alt": 24.0, "orbit": 22.0, "symbol": ["air", "UAV"],
@@ -204,7 +208,7 @@ static func table() -> Dictionary:
 		Vector3(2.55, 3.3, 9.0), 1, {"mg": "", "service": "medical", "cap": 2, "desc": "Armoured ambulance: treats the wounded within 11 m."})
 	# ---------------------------------------------------------------- Rebels: air
 	t["kajman"] = _v("Mi-48 Kajman", 1, 2, "air", "CSAT", "Heavy attack helicopter", "Mi-28 cockpit, Ka-52 rotors, Mi-24 cabin", 420, 38.0, 1250.0, 1, 21.0, 2.0, "attack_heli",
-		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8,
+		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8, "flares": 3,
 		"desc": "Flying tank: coaxial rotors, a 30 mm chin gun, rocket pods and anti-tank missiles."})
 	t["orca"] = _v("PO-30 Orca", 1, 1, "air", "CSAT", "Light utility helicopter", "Kamov Ka-60 Kasatka", 260, 26.0, 520.0, 0, 22.0, 2.4, "lift_heli",
 		Vector3(2.2, 3.4, 13.5), 0, {"sling": 0, "mg": "", "cap": 2, "air": true, "carry": "fighter_cell",
@@ -239,6 +243,17 @@ static func table() -> Dictionary:
 	t["ghosthawk_stub"] = _v("UH-80 Ghost Hawk (Stub Wings)", 0, 2, "air", "NATO", "Armed utility helicopter", "Black Hawk with ESSS stub wings", 330, 32.0, 640.0, 1, 21.0, 2.3, "attack_heli",
 		Vector3(2.4, 3.2, 15.3), 0, {"mg": "minigun", "cap": 3, "air": true, "rockets": 6, "gun_h": 0.9,
 		"desc": "Ghost Hawk with stub wings and rocket pods: a gunship that can still take a door gunner's view."})
+	# ---------------------------------------------------------------- area air defence
+	# A missile battery on a truck, under its own radar (see AirDefence): it
+	# out-ranges the gun vehicles three times over and flares don't fool its
+	# missiles, but it carries few, reloads slowly, can't fire on the move or
+	# at anything close, and has nothing at all for the ground.
+	t["hemtt_sam"] = _v("MIM-145 Defender", 0, 3, "support", "NATO", "Surface-to-air missile launcher", "Oshkosh M977 HEMTT with a NASAMS-pattern canister launcher and radar", 320, 32.0, 420.0, 0, 8.5, 1.5, "spaa",
+		Vector3(2.5, 3.6, 10.0), 1, {"mg": "", "cap": 3, "gun_h": 2.6, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
+		"desc": "Four radar-guided missiles on a truck: halted for five seconds, it kills any helicopter, jet or gunship its radar finds 60-300 m away, flares or no flares. Slow to reload, unarmoured, and helpless against anything on the ground."})
+	t["tempest_sam"] = _v("S-750 Rhea", 1, 3, "support", "CSAT", "Surface-to-air missile launcher", "KamAZ-63968 Typhoon-K with a Tor-pattern launcher and radar", 310, 32.0, 460.0, 0, 8.5, 1.5, "spaa",
+		Vector3(2.55, 3.8, 9.0), 1, {"mg": "", "cap": 3, "gun_h": 2.7, "sam": [4, 14.0], "sam_range": 300.0, "sam_min": 60.0, "sam_seeker": "radar_cold", "sam_setup": 5.0, "radar": 320.0, "elev": 0.8, "symbol": ["motor", "SAM"],
+		"desc": "CSAT's missile truck: four radar-guided missiles for any helicopter, jet or gunship its radar finds 60-300 m away, once it has stood still five seconds. Flares don't fool them. Slow to reload, unarmoured, and helpless against anything on the ground."})
 	# ---------------------------------------------------------------- naval (the Boat Dock)
 	# draft: how deep the hull sits; seats: men it carries (they land on any shore);
 	# displacement: a deep hull that ploughs through the water rather than planing over it
@@ -261,6 +276,28 @@ static func table() -> Dictionary:
 	t["gun_trawler"] = _v("Gun Trawler", 1, 2, "naval", "FIA", "Armed trawler", "Converted fishing trawler, ZU-23-2", 260, 30.0, 1350.0, 0, 5.0, 0.75, "boat",
 		Vector3(5.5, 6.5, 18.0), 2, {"mg": "zu23", "aa": true, "cap": 3, "draft": 1.85, "displacement": true, "gun_h": 4.6, "sight": 85.0,
 		"desc": "A steel fishing boat with a twin 23 mm cannon welded on the foredeck: shreds helicopters, light boats and anything on the beach."})
+	# ---------------------------------------------------------------- missile defence (see MissileDefence)
+	# cram {r, cd, p, n}: a counter-rocket, artillery and mortar gun. Halted, it
+	# fires a burst every cd seconds at an enemy shell, rocket or missile inside
+	# its dome (r metres round it: a base or a platoon position, not the map),
+	# each burst killing the round with chance p, from n bursts in its drums.
+	t["hemtt_cram"] = _v("HEMTT Praetorian", 0, 3, "support", "NATO", "Counter-rocket, artillery and mortar gun truck", "Oshkosh M977 HEMTT with a Centurion C-RAM (land-based Phalanx) mount", 280, 30.0, 420.0, 0, 9.0, 1.6, "spaa",
+		Vector3(2.5, 3.9, 10.0), 1, {"mg": "cram20", "gun_h": 3.35, "cap": 3, "aa": true, "sight": 70.0, "cram": {"r": 60.0, "cd": 0.7, "p": 0.7, "n": 30},
+		"desc": "A radar-laid 20 mm rotary cannon on a truck bed. Halted, it shoots down shells, rockets, mortar bombs and missiles coming into the 60 m round it. It gets most of a mortar's or a gun's rounds; a rocket salvo comes faster than it can fire and half of it lands. 30 bursts, then it needs an ammo truck."})
+	t["tempest_cram"] = _v("Tempest Kashtan", 1, 3, "support", "CSAT", "Counter-rocket, artillery and mortar gun truck", "KamAZ-63968 Typhoon-K with a twin 30 mm Pantsir-style gun mount", 270, 30.0, 480.0, 1, 9.0, 1.6, "spaa",
+		Vector3(2.55, 4.0, 9.0), 1, {"mg": "cram30", "gun_h": 3.5, "cap": 3, "aa": true, "sight": 70.0, "cram": {"r": 60.0, "cd": 0.85, "p": 0.8, "n": 26},
+		"desc": "Twin 30 mm rotary cannon under a tracking radar on an armoured truck. Halted, it shoots down shells, rockets, mortar bombs and missiles coming into the 60 m round it: a little slower to fire than the Praetorian, a little surer, and as easily swamped by a salvo. 26 bursts, then it needs an ammo truck."})
+	# aps {n, cd, arc, elev, p}: a hard-kill active protection system. n charges,
+	# each destroying (with chance p) a rocket or guided missile about to hit, a
+	# few metres off the hull; cd seconds to bring the next to bear; arc: how far
+	# either side of the way the turret faces it covers (PI: all round); elev:
+	# the steepest dive it can meet (rad). A gun's solid shot is far too fast
+	# for it, and shells and bombs too heavy to break up.
+	(t["slammer_up"] as Dictionary)["aps"] = {"n": 4, "cd": 1.5, "arc": PI, "elev": 0.95, "p": 0.9}
+	(t["slammer_up"] as Dictionary)["desc"] = "Urban package: reactive armour all round, a remote .50 cal and a Trophy-style active protection system - four charges that shoot down rockets and missiles from any side, one every second and a half."
+	for ak: String in ["angara", "angara_k"]:
+		(t[ak] as Dictionary)["aps"] = {"n": 6, "cd": 0.8, "arc": 2.1, "elev": 0.25, "p": 0.9}
+		(t[ak] as Dictionary)["desc"] = String(t[ak].desc) + " An Afghanit-style active protection system under the turret shoots down rockets and missiles coming from the way it faces: six charges, quick to fire again, blind behind and to a missile diving on the roof."
 	return t
 
 
@@ -295,8 +332,8 @@ static func garage() -> Array:
 		["kart", "Kart", "civilian", "Civilian", "Go-kart", "Racing kart", "1", 101, "None", "Somebody's weekend hobby."],
 		["tractor", "Tractor", "civilian", "Civilian (LDF)", "Farm tractor", "Zetor 8811", "1", 36, "None", "Works the fields round the farms."],
 		["hemtt_fuel", "HEMTT Fuel", "civilian", "NATO", "Tanker", "Oshkosh M978 HEMTT tanker", "2", 83, "None", "Refuels vehicles (there's no fuel to run out of here)."],
-		["hemtt_cargo", "HEMTT Cargo", "civilian", "NATO", "Supply truck", "Oshkosh M977 HEMTT", "2", 83, "None", "The Coalition's supply convoy truck."],
-		["zamak_cargo", "Zamak Cargo", "civilian", "FIA / AAF", "Supply truck", "KamAZ-4310", "3", 82, "None", "The Rebels' supply convoy truck."],
+		["hemtt_cargo", "HEMTT Cargo", "civilian", "NATO", "Supply truck", "Oshkosh M977 HEMTT", "2", 83, "None", "Eight-wheeled cargo truck."],
+		["zamak_cargo", "Zamak Cargo", "civilian", "FIA / AAF", "Supply truck", "KamAZ-4310", "3", 82, "None", "Six-wheeled cargo truck."],
 		["zamak_fuel", "Zamak Fuel", "civilian", "AAF", "Tanker", "KamAZ-4310 tanker", "3", 82, "None", "Refuels vehicles."],
 		["tempest_fuel", "Tempest Fuel", "civilian", "CSAT", "Tanker", "KamAZ-63968 Typhoon-K", "2", 93, "None", "Armoured tanker."],
 		["utility_drone", "Utility Drone", "civilian", "IDAP / all", "Hexacopter", "Six-rotor drone", "-", 100, "None", "Drops leaflets or medical supplies."],

@@ -80,7 +80,7 @@ func _ready() -> void:
 	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(280, 30)
 	search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	search.text_changed.connect(func(t: String):
+	search.text_changed.connect(func(t: String) -> void:
 		_search = t.strip_edges().to_lower()
 		_render())
 	fr.add_child(search)
@@ -88,14 +88,14 @@ func _ready() -> void:
 	for m in MODE_FILTERS:
 		names.append(String(m[1]))
 	var mo := UiSeg.make(names, 0)
-	mo.changed.connect(func(i: int):
+	mo.changed.connect(func(i: int) -> void:
 		_mode = String(MODE_FILTERS[i][0])
 		_render())
 	fr.add_child(_labelled("Mode", mo))
 	fr.add_child(_labelled("Hide", _toggles([
-		["Full", func(on: bool): _hide_full = on],
-		["Running", func(on: bool): _hide_running = on],
-		["Password", func(on: bool): _hide_locked = on],
+		["Full", func(on: bool) -> void: _hide_full = on],
+		["Running", func(on: bool) -> void: _hide_running = on],
+		["Password", func(on: bool) -> void: _hide_locked = on],
 	])))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -137,11 +137,11 @@ func _ready() -> void:
 		hb.add_theme_color_override("font_hover_color", UiKit.TEXT)
 		hb.add_theme_color_override("font_pressed_color", UiKit.ACCENT)
 		hb.add_theme_color_override("font_hover_pressed_color", UiKit.ACCENT)
-		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		for st: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			hb.add_theme_stylebox_override(st, UiKit.bare())
 		_size_cell(hb, int(c[2]))
 		var key: String = c[0]
-		hb.pressed.connect(func(): _sort_by(key))
+		hb.pressed.connect(func() -> void: _sort_by(key))
 		_head_box.add_child(hb)
 		_heads[key] = hb
 	tcol.add_child(_hrule(UiKit.RULE2))
@@ -187,7 +187,7 @@ func _ready() -> void:
 	_join_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dv.add_child(_join_note)
 	_join_btn = UiKit.primary_button("Join battle", 0, 42, 15)
-	_join_btn.pressed.connect(func(): Sfx.ui("click"); _join_selected())
+	_join_btn.pressed.connect(func() -> void: Sfx.ui("click"); _join_selected())
 	dv.add_child(_join_btn)
 
 	# connect by address (one line of fields), or host instead
@@ -202,7 +202,7 @@ func _ready() -> void:
 	_addr = LineEdit.new()
 	_addr.placeholder_text = "Host address (IP)"
 	_addr.custom_minimum_size = Vector2(220, 30)
-	_addr.text_submitted.connect(func(_t): _direct())
+	_addr.text_submitted.connect(func(_t) -> void: _direct())
 	bot.add_child(_addr)
 	var colon := UiKit.mono_label(":", 13, UiKit.FAINT)
 	colon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -212,13 +212,13 @@ func _ready() -> void:
 	_port.max_length = 5
 	_port.custom_minimum_size = Vector2(64, 30)
 	_port.tooltip_text = "The host's UDP port (7777 unless they changed it)"
-	_port.text_submitted.connect(func(_t): _direct())
+	_port.text_submitted.connect(func(_t) -> void: _direct())
 	bot.add_child(_port)
 	_pw = LineEdit.new()
 	_pw.placeholder_text = "Password, if any"
 	_pw.secret = true
 	_pw.custom_minimum_size = Vector2(170, 30)
-	_pw.text_submitted.connect(func(_t): _direct())
+	_pw.text_submitted.connect(func(_t) -> void: _direct())
 	bot.add_child(_pw)
 	var go := UiKit.button("Join", "secondary", 80, 30)
 	go.pressed.connect(_direct)
@@ -227,10 +227,10 @@ func _ready() -> void:
 	gap2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot.add_child(gap2)
 	var hb2 := UiKit.button("Host a battle", "secondary", 0, 30)
-	hb2.pressed.connect(func(): host_requested.emit())
+	hb2.pressed.connect(func() -> void: host_requested.emit())
 	bot.add_child(hb2)
 	var back := UiKit.button("Back", "secondary", 90, 30)
-	back.pressed.connect(func(): closed.emit())
+	back.pressed.connect(func() -> void: closed.emit())
 	bot.add_child(back)
 
 	_tick = Timer.new()
@@ -276,41 +276,15 @@ func _labelled(label: String, c: Control) -> HBoxContainer:
 func _toggles(items: Array) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", -1)
-	var n := _seg_box(Color(0, 0, 0, 0), UiKit.LINE)
-	var hv := _seg_box(UiKit.fa(UiKit.TEXT, 0.05), UiKit.RULE2)
-	var on := _seg_box(UiKit.ACCENT, UiKit.ACCENT)
+	var looks := UiSeg.boxes()
 	for it in items:
-		var b := Button.new()
-		b.text = String(it[0]).to_upper()
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 26)
-		b.add_theme_font_override("font", UiKit.cond(600, 1))
-		b.add_theme_font_size_override("font_size", 11)
-		b.add_theme_stylebox_override("normal", n)
-		b.add_theme_stylebox_override("hover", hv)
-		b.add_theme_stylebox_override("pressed", on)
-		b.add_theme_stylebox_override("hover_pressed", on)
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.add_theme_color_override("font_color", UiKit.FAINT)
-		b.add_theme_color_override("font_hover_color", UiKit.TEXT)
-		b.add_theme_color_override("font_pressed_color", UiKit.ON_ACCENT)
-		b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
+		var b := UiSeg.button(String(it[0]), looks)
 		var set_it: Callable = it[1]
-		b.toggled.connect(func(o: bool):
+		b.toggled.connect(func(o: bool) -> void:
 			set_it.call(o)
 			_render())
 		h.add_child(b)
 	return h
-
-
-func _seg_box(bg: Color, border: Color) -> StyleBoxFlat:
-	var sb := UiKit.box(bg, 0, border, 1, 0.0)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	return sb
 
 
 func _hrule(col: Color) -> ColorRect:
@@ -657,8 +631,8 @@ func _row(e: Dictionary) -> Button:
 	var lk2 := link_of(e)
 	_code(_cell(row, int(COLS[4][2])), String(lk2[0]), 11, UiKit.fa(lk2[1], fade), false)
 	b.tooltip_text = String(lk2[3])
-	b.pressed.connect(func(): _select(key))
-	b.gui_input.connect(func(ev: InputEvent):
+	b.pressed.connect(func() -> void: _select(key))
+	b.gui_input.connect(func(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		if mb and mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
 			_select(key)
