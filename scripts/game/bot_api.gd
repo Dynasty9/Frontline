@@ -93,7 +93,7 @@ func _process(_dt: float) -> void:
 				BotView.name_side(w, t, _names[t])
 			if main.args.has("record-orders"):
 				_log_orders(w)
-	for c in _conns.duplicate():
+	for c: Conn in _conns.duplicate():
 		c.peer.poll()
 		if c.peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 			_conns.erase(c)
@@ -254,7 +254,7 @@ func _log_orders(w: World) -> void:
 		push_error("BOTAPI can't write orders to " + path)
 		return
 	var setup := {}
-	for k in main.args:
+	for k: String in main.args:
 		if not k in ["bot-api", "record-orders", "record-replay", "quit-after"]:
 			setup[k] = main.args[k]
 	f.store_line(JSON.stringify({"frontline_orders": 1, "version": Updater.version, "args": setup, "names": _names}))

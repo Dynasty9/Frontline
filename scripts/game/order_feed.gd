@@ -29,13 +29,13 @@ func _ready() -> void:
 	var f := FileAccess.open(String(main.args.get("play-orders", "")), FileAccess.READ)
 	if f == null:
 		return
-	var head = JSON.parse_string(f.get_line())
+	var head: Variant = JSON.parse_string(f.get_line())
 	names = head.get("names", []) if head is Dictionary else []
 	while not f.eof_reached():
 		var line := f.get_line()
 		if line.is_empty():
 			continue
-		var o = JSON.to_native(JSON.parse_string(line))
+		var o: Variant = JSON.to_native(JSON.parse_string(line))
 		if o is Array and o.size() == 3 and o[2] is Dictionary:
 			orders.append(o)
 	if main.args.has("check-replay"):
@@ -44,7 +44,7 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
-	var world = main.get("world")
+	var world: Variant = main.get("world")
 	if hooked and not (world and is_instance_valid(world)):
 		# (back at the menu: this battle is over)
 		queue_free()
@@ -79,9 +79,9 @@ func _check(world: World) -> void:
 
 
 func _load_checkpoints(folder: String) -> void:
-	var index = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("index.json")))
-	for entry in (index.get("chunks", []) if index is Dictionary else []):
-		var body = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("%d.json" % int(entry.sequence))))
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("index.json")))
+	for entry: Variant in (index.get("chunks", []) if index is Dictionary else []):
+		var body: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("%d.json" % int(entry.sequence))))
 		var chunk := _decode(body if body is Dictionary else {})
 		if chunk.is_empty():
 			push_error("ORDERFEED: unreadable part %d of %s" % [int(entry.sequence), folder])
@@ -92,7 +92,7 @@ func _load_checkpoints(folder: String) -> void:
 
 func _compare(world: World, recorded: Dictionary) -> void:
 	var live: Array = []
-	for e in world.soldiers + world.vehicles:
+	for e: Entity in world.soldiers + world.vehicles:
 		if not e.gone:
 			live.append(e)
 	var now := _records(world._build_snapshot(live, -1))
@@ -131,5 +131,5 @@ func _decode(body: Dictionary) -> Dictionary:
 		return {}
 	var raw := Marshalls.base64_to_raw(body.data).decompress(size, FileAccess.COMPRESSION_ZSTD)
 	# (data only: bytes_to_var never makes objects)
-	var value = bytes_to_var(raw)
+	var value: Variant = bytes_to_var(raw)
 	return value if value is Dictionary else {}

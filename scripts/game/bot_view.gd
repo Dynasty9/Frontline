@@ -41,7 +41,7 @@ func observe(w: World, team: int) -> Dictionary:
 	var r := w.rules
 	var enemy := 1 - team
 	var squads := []
-	for sq in w.squads.values():
+	for sq: Squad in w.squads.values():
 		if sq.team != team or sq.members.is_empty():
 			continue
 		var alive: Array = sq.alive_members()
@@ -80,7 +80,7 @@ func observe(w: World, team: int) -> Dictionary:
 			_seen[team][st.eid] = {"id": st.eid, "kind": st.skind, "pos": _xz(st.position), "built": st.built, "wrecked": st.wrecked,
 				"hp": roundi(st.hp), "seen_t": snappedf(w.time, 0.1)}
 	# a building seen before stays on the map until it's seen gone
-	for eid in _seen[team].keys():
+	for eid: Variant in _seen[team].keys():
 		var e: Entity = w.entities.get(eid)
 		if (e == null or e.gone) and not seen_now.has(eid) and _could_see(w, team, _seen[team][eid].pos):
 			_seen[team].erase(eid)
@@ -93,11 +93,11 @@ func observe(w: World, team: int) -> Dictionary:
 		if v.team == enemy and not v.gone and v.hp > 0.0 and v.visible_to_team(team):
 			foe_veh.append({"id": v.eid, "kind": v.vkind, "pos": _xz(v.position), "hp": roundi(v.hp)})
 	var towns := []
-	for tn in r.towns():
+	for tn: Variant in r.towns():
 		towns.append({"id": tn.eid, "name": tn.sname, "pos": _xz(tn.zone_c if tn.zone_c != Vector3.INF else tn.position),
 			"r": snappedf(tn.zone_r, 0.1), "owner": tn.team})
 	var support := []
-	for k in Defs.supports_for(team):
+	for k: Variant in Defs.supports_for(team):
 		support.append({"kind": k, "cost": int(Defs.SUPPORT[k].cost), "ready_in": maxi(0, ceili(r.support_left(team, k)))})
 	var hq: Structure = r.depots[team]
 	var ehq: Structure = r.depots[enemy]
@@ -135,14 +135,14 @@ static func act(w: World, team: int, orders: Array) -> Array:
 		if not t in ORDERS:
 			out.append({"ok": false, "error": "unknown order %s (one of %s)" % [t, ", ".join(ORDERS)]})
 			continue
-		for k in ["team", "peer"]:
+		for k: String in ["team", "peer"]:
 			d.erase(k)
 		var bad := _bad_fields(d)
 		if bad != "":
 			out.append({"ok": false, "error": bad})
 			continue
 		# places come as [x, z] (or {v3: ...}, as the test port has them)
-		for k in ["pos", "face", "dir", "assault"]:
+		for k: String in ["pos", "face", "dir", "assault"]:
 			if d.get(k) is Array:
 				d[k] = _v3(d[k])
 		if d.get("items") is Array:
@@ -206,13 +206,13 @@ static func act(w: World, team: int, orders: Array) -> Array:
 ## are text. A program's mistake gets a reason back instead of reaching the
 ## game as nonsense.
 static func _bad_fields(d: Dictionary) -> String:
-	for k in ["squads", "vehicles"]:
+	for k: String in ["squads", "vehicles"]:
 		if d.has(k) and not (d[k] is Array and (d[k] as Array).all(func(x: Variant) -> bool: return x is float or x is int)):
 			return "%s is a list of ids" % k
-	for k in ["building", "target", "vehicle", "squad", "soldier", "v", "n"]:
+	for k: String in ["building", "target", "vehicle", "squad", "soldier", "v", "n"]:
 		if d.has(k) and not (d[k] is float or d[k] is int):
 			return "%s is an id" % k
-	for k in ["kind", "item"]:
+	for k: String in ["kind", "item"]:
 		if d.has(k) and not d[k] is String:
 			return "%s is text" % k
 	return ""
@@ -243,7 +243,7 @@ static func score(w: World) -> Dictionary:
 	var out := []
 	for t in 2:
 		var standing := 0
-		for f in w.rules.fobs(t):
+		for f: Structure in w.rules.fobs(t):
 			if not f.wrecked:
 				standing += 1
 		var s: Dictionary = w.battle.sides[t] if t < w.battle.sides.size() else {}
@@ -254,7 +254,7 @@ static func score(w: World) -> Dictionary:
 
 ## Which side a battle that ran out of time goes to (-1: a draw).
 static func ruling(sides: Array) -> int:
-	for key in ["fobs", "towns"]:
+	for key: String in ["fobs", "towns"]:
 		if int(sides[0][key]) != int(sides[1][key]):
 			return 0 if int(sides[0][key]) > int(sides[1][key]) else 1
 	var m0 := int(sides[0].val_killed) - int(sides[0].val_lost)
@@ -268,31 +268,31 @@ static func ruling(sides: Array) -> int:
 ## research and call in, and what each costs.
 static func rules(team: int) -> Dictionary:
 	var squads := {}
-	for k in Defs.SQUADS:
+	for k: Variant in Defs.SQUADS:
 		var d: Dictionary = Defs.SQUADS[k]
 		if int(d.team) == team and int(d.cost) > 0:
 			squads[k] = {"name": d.name, "cost": d.cost, "time": d.time, "members": d.members, "desc": d.desc}
 	var vehicles := {}
-	for k in Defs.VEHICLES:
+	for k: Variant in Defs.VEHICLES:
 		var d: Dictionary = Defs.VEHICLES[k]
 		if int(d.team) == team and int(d.cost) > 0:
 			vehicles[k] = {"name": d.name, "cost": d.cost, "time": d.time, "hp": d.hp, "speed": d.speed, "desc": d.desc,
 				"needs": Defs.unlocked_by(team, k)}
 	var buildings := {}
-	for k in Defs.BUILD_MENU[team]:
+	for k: Variant in Defs.BUILD_MENU[team]:
 		var d: Dictionary = Defs.BUILDINGS[k]
 		var b := {"name": d.name, "cost": d.cost, "time": d.time, "size": [d.size.x, d.size.y], "desc": d.desc}
 		if d.has("produces"):
 			b["produces"] = d.produces[team]
 		buildings[k] = b
 	var research := {}
-	for k in Defs.UPGRADES:
+	for k: Variant in Defs.UPGRADES:
 		var d: Dictionary = Defs.UPGRADES[k]
 		if team in d.get("teams", [0, 1]):
 			research[k] = {"name": d.get("name", k), "cost": d.get("cost", 0), "time": d.get("time", 0), "requires": Defs.requires_of(k),
 				"unlocks": d.get("unlocks", []), "desc": d.get("desc", "")}
 	var support := {}
-	for k in Defs.supports_for(team):
+	for k: Variant in Defs.supports_for(team):
 		var d: Dictionary = Defs.SUPPORT[k]
 		support[k] = {"name": d.name, "cost": d.cost, "cooldown": d.cooldown, "first_at": Defs.support_from(k), "r": d.get("r", 14.0), "desc": d.desc}
 	return {"team": team, "side": Defs.TEAM_NAMES[team], "squads": squads, "vehicles": vehicles, "buildings": buildings,

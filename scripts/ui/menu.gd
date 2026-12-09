@@ -2530,7 +2530,7 @@ func _open_replay() -> void:
 	dialog.dir_selected.connect(func(path: String) -> void:
 		get_tree().root.get_node("Main").open_replay(path)
 		dialog.queue_free())
-	dialog.file_selected.connect(func(path: String):
+	dialog.file_selected.connect(func(path: String) -> void:
 		get_tree().root.get_node("Main").watch_orders(path)
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)

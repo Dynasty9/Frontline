@@ -291,7 +291,7 @@ func _ready() -> void:
 			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.has("play-orders"):
 		# (the battle is set up as it was: its seed, map, sides and levels come from the file)
-		var head = JSON.parse_string(FileAccess.open(String(args["play-orders"]), FileAccess.READ).get_line()) if FileAccess.file_exists(String(args["play-orders"])) else null
+		var head: Variant = JSON.parse_string(FileAccess.open(String(args["play-orders"]), FileAccess.READ).get_line()) if FileAccess.file_exists(String(args["play-orders"])) else null
 		if head is Dictionary and head.get("args") is Dictionary:
 			args.merge(head.args, true)
 		else:
@@ -2211,7 +2211,7 @@ func _add_order_feed() -> void:
 ## an orders.jsonl): the same battle, set up from the file and played out afresh.
 func watch_orders(file: String) -> void:
 	var f := FileAccess.open(file, FileAccess.READ)
-	var head = JSON.parse_string(f.get_line()) if f else null
+	var head: Variant = JSON.parse_string(f.get_line()) if f else null
 	if not head is Dictionary or not head.get("args") is Dictionary:
 		push_error("not a battle's orders: " + file)
 		return
