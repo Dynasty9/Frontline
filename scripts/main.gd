@@ -398,6 +398,11 @@ func _ready() -> void:
 	probe = PerfProbe.new()
 	probe.name = "PerfProbe"
 	probe.main = self
+	if args.has("hitch-log"):
+		# every stutter, each with the view systems it went on (docs/DEVELOPMENT.md)
+		probe.log_file = FileAccess.open(String(args["hitch-log"]), FileAccess.WRITE)
+		probe.detail = true
+		probe.hitch_ms = float(args.get("hitch-ms", 50.0))
 	add_child(probe)
 	var tuner := GraphicsTuner.new()
 	tuner.name = "GraphicsTuner"

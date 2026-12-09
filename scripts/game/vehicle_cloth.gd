@@ -75,16 +75,25 @@ static func load_cover(k: VehicleModels, base: Vector3, size: Vector3, col := Co
 		var w := hem * (1.0 - 0.03 * pinch - 0.025 * end)
 		var h := size.y * (1.0 - 0.065 * pinch - 0.07 * end)
 		rings.append(PackedVector3Array([Vector3(-hem, 0.14, z), Vector3(-w + ripple, h * 0.72, z), Vector3(-w * 0.75, h - 0.035 + ripple, z), Vector3(0, h + ripple * 0.35, z), Vector3(w * 0.75, h - 0.035 - ripple, z), Vector3(w - ripple, h * 0.72, z), Vector3(hem, 0.14, z)]))
-	var shell := VehicleModels.solid(rings, "shared_tarp_%s_%d_%d" % [str(size), lashings[0], lashings[1]] + ("_%d" % fold if fold > 0 else ""))
-	var arrays := shell.surface_get_arrays(0)
-	var smooth := SurfaceTool.new()
-	smooth.begin(Mesh.PRIMITIVE_TRIANGLES)
-	smooth.set_smooth_group(0)
-	for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-		smooth.add_vertex(vertex)
-	smooth.index()
-	smooth.generate_normals()
-	k._add(k.root, smooth.commit(), mat, col, base)
+	var key := "shared_tarp_%s_%d_%d" % [str(size), lashings[0], lashings[1]] + ("_%d" % fold if fold > 0 else "")
+	# (smoothed once a shape and kept: reading the shell back from the
+	# graphics card held up the frame every time a truck was built)
+	var tarp: ArrayMesh = VehicleModels._cache.get(key + "_smooth")
+	if tarp == null:
+		var shell := VehicleModels.solid(rings, key)
+		var smooth := SurfaceTool.new()
+		smooth.begin(Mesh.PRIMITIVE_TRIANGLES)
+		smooth.set_smooth_group(0)
+		for vertex: Vector3 in shell.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			smooth.add_vertex(vertex)
+		smooth.index()
+		smooth.generate_normals()
+		var made := smooth.commit_to_arrays()
+		tarp = ArrayMesh.new()
+		tarp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
+		Mats.keep_arrays(tarp, made)
+		VehicleModels._cache[key + "_smooth"] = tarp
+	k._add(k.root, tarp, mat, col, base)
 	for index: int in [0, 24]:
 		var rim: PackedVector3Array = rings[index]
 		for j in rim.size() - 1:

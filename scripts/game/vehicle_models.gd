@@ -447,31 +447,37 @@ class Sliced:
 	var back := Semaphore.new()
 	var ends_at := 0
 	var finished := false
+	var _tid := 0
 
 	func _init(model: VehicleModels, make: Callable) -> void:
 		k = model
 		thread.start(_run.bind(make))
 
 	func _run(make: Callable) -> void:
+		_tid = OS.get_thread_caller_id()
 		go.wait()
 		make.call()
 		finished = true
 		back.post()
 
-	## (main thread) The listing carried on for about `budget_us`: true once done.
+	## (main thread) The work carried on for about `budget_us`: true once done.
+	## Merging (Mats) hands back at its own points meanwhile (Mats.breathe).
 	func slice(budget_us: int) -> bool:
 		ends_at = Time.get_ticks_usec() + budget_us
 		k._slice = self
+		Mats.slicer = self
 		go.post()
 		back.wait()
+		Mats.slicer = null
 		if finished:
 			thread.wait_to_finish()
 			k._slice = null
 		return finished
 
-	## (the listing's thread) Handed back to the main thread once the slice's time is up.
+	## (the work's thread) Handed back to the main thread once the slice's time
+	## is up. Anyone else (a worker merging something of its own) goes on.
 	func check() -> void:
-		if Time.get_ticks_usec() >= ends_at:
+		if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
 			back.post()
 			go.wait()
 
@@ -507,6 +513,7 @@ class Build:
 	func step(budget_us: int) -> bool:
 		var started := Time.get_ticks_usec()
 		_budget = budget_us
+		_ends = started + budget_us
 		while not done:
 			if not _next(budget_us < 0):
 				return false  # (its distant mesh isn't ready yet)
@@ -515,21 +522,16 @@ class Build:
 		return done
 
 	var _budget := -1
+	var _ends := 0  # when this step's budget runs out
 	var _sliced: Sliced
 
 	## The next piece of work: false if it has to wait.
 	func _next(now: bool) -> bool:
 		if _at < 0:
-			if _make.is_valid() and not now and _budget > 0 and Sliced.enabled:
-				# Listing a tank's four hundred parts is 25-35 ms, one piece of
-				# work: it goes in slices (Sliced), a slice a frame.
-				if _sliced == null:
-					_sliced = Sliced.new(k, _make)
-				if not _sliced.slice(_budget):
-					return false
-				_sliced = null
-			elif _make.is_valid():
-				_make.call()
+			# Listing a tank's four hundred parts is 25-35 ms, one piece of
+			# work: it goes in slices (Sliced), a slice a frame.
+			if _make.is_valid() and not _piece(_make, now):
+				return false
 			k._merge_order(_top, _top_off, _nodes, _offs)
 			_at = 0
 			_holder_done(false)
@@ -546,33 +548,25 @@ class Build:
 				else:
 					_stage = 1
 			1:
-				# The holder's merged meshes keep their triangles (Mats.keep_flat)
-				# until its distant mesh is gathered from them, next: read back
-				# from the graphics card, they were 5 to 30 ms a holder, on a
-				# frame of their own as a vehicle came into view.
+				# Merging a holder's parts (its levels of detail worked out as they
+				# go in) was 15-20 ms for a hull: in slices too.
+				# (keep_flat set only while it works: the frame between slices
+				# merges as it always did)
 				var kept := Mats.keep_flat
 				Mats.keep_flat = not k.burnt
-				if k._parts.has(n):
-					k._parts.erase(n)
-					if _bake == null:
-						_bake = Mats.Bake.new(true)
-					_bake.commit(n)
-				_bake = null
-				k._merge_holder(n, _offs[_at])
+				var merged := _piece(_merge.bind(n), now)
 				Mats.keep_flat = kept
+				if not merged:
+					return false
 				_stage = 2
 				if k.burnt:
 					_holder_done(true)
 			2:
-				_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
-				Mats.drop_flat(n)
-				if _lod.is_empty():
-					_holder_done(true)
-				elif now:
-					Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0], true))
+				if not _piece(_gather.bind(n, now), now):
+					return false
+				if _lod.is_empty() or now:
 					_holder_done(true)
 				else:
-					_job = Mats.bake_groups_later(_lod[0], true)
 					_stage = 3
 			3:
 				if not Mats.bake_done(_job):
@@ -581,8 +575,51 @@ class Build:
 				_holder_done(true)
 		return true
 
-	## Stops where it is (waiting out a distant mesh in the works, if any).
+	## Some work done in slices (Sliced) when there's a budget, else at once:
+	## true once it's done.
+	func _piece(work: Callable, now: bool) -> bool:
+		if now or _budget <= 0 or not Sliced.enabled:
+			work.call()
+			return true
+		if _sliced == null:
+			_sliced = Sliced.new(k, work)
+		# (what's left of the step's budget, a sliver at least, so it gets on)
+		if not _sliced.slice(maxi(_ends - Time.get_ticks_usec(), 250)):
+			return false
+		_sliced = null
+		return true
+
+	## A holder's noted parts into its meshes, and its nodes merged in. They keep
+	## their triangles (Mats.keep_flat, set by the caller) until its distant mesh
+	## is gathered from them, next: read back from the graphics card, they were
+	## 5 to 30 ms a holder, on a frame of their own as a vehicle came into view.
+	func _merge(n: Node3D) -> void:
+		if k._parts.has(n):
+			k._parts.erase(n)
+			if _bake == null:
+				_bake = Mats.Bake.new(true)
+			_bake.commit(n)
+		_bake = null
+		k._merge_holder(n, _offs[_at])
+
+	## What the holder's distant mesh is made of, and its making started (on a
+	## worker), or with `now` made and attached.
+	func _gather(n: Node3D, now: bool) -> void:
+		_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
+		Mats.drop_flat(n)
+		if _lod.is_empty():
+			return
+		if now:
+			Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0], true))
+		else:
+			_job = Mats.bake_groups_later(_lod[0], true)
+
+	## Stops where it is (finishing a slice of work, or waiting out a distant
+	## mesh in the works, if any).
 	func abandon() -> void:
+		while _sliced != null and not _sliced.slice(1 << 30):
+			pass
+		_sliced = null
 		if _stage == 3:
 			Mats.bake_result(_job)
 		done = true
