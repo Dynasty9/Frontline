@@ -43,7 +43,7 @@ void fragment() {
 	// (embers breathe as the air over them stirs, slow and patchy, where
 	// flames flicker fast; a fast flicker on embers reads as glitter)
 	float breath = texture(noise_tex, wp * 0.7 + vec2(TIME * 0.11, -TIME * 0.07)).r;
-	float flick = mix(0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0), smoothstep(0.25, 0.75, breath) * 1.4, bed);
+	float flick = mix(0.6 + 0.4 * sin(TIME * 7.0 + dot(wp, vec2(2.3, 1.7)) + g * 8.0), 0.2 + 0.8 * smoothstep(0.25, 0.75, breath), bed);
 	// embers behind it, dying out the further the front has gone on: grass
 	// is ash in moments, the stems and dead wood of brush glow on far longer
 	float speck = smoothstep(0.76 - 0.14 * fuel - 0.08 * bed, 0.88 - 0.1 * fuel, g) * (1.0 - smoothstep(0.2, 0.8 + 2.4 * fuel + 0.8 * bed, f - d));
@@ -56,15 +56,21 @@ void fragment() {
 	// Two more noise reads a pixel: no particles, no lights.
 	float behind = max(f - d, 0.0);
 	float cool = mix(0.3, 1.0, 1.0 - smoothstep(0.4, 2.5 + 4.0 * fuel, behind)) * burnt * (1.0 - line);
+	// (in drifts, not a pattern: whole stretches burnt clean to ash, others
+	// where the grass grew thick bright with embers; each hotspot ragged, a
+	// dull red rim round an orange heart, no two the same size)
 	float blob = texture(noise_tex, wp * 0.33 + vec2(seed * 0.37, 5.1)).g;
 	float grain = texture(noise_tex, wp * 2.3 + vec2(1.7, seed)).r;
-	float spot = smoothstep(0.62, 0.8, blob) * (0.45 + 0.9 * smoothstep(0.45, 0.8, grain));
-	float coal = smoothstep(0.83 - 0.06 * fuel, 0.92, grain) * (0.25 + 0.75 * smoothstep(0.4, 0.65, blob));
+	float drift = smoothstep(0.42, 0.68, texture(noise_tex, wp * 0.09 + vec2(seed * 0.21, 2.3)).b);
+	float rag_b = blob + (grain - 0.5) * 0.3;
+	float spot = smoothstep(0.64, 0.8, rag_b) * drift;
+	float heart = smoothstep(0.76, 0.9, rag_b) * drift;
+	float coal = smoothstep(0.84 - 0.06 * fuel, 0.93, grain) * (0.15 + 0.85 * max(drift * 0.6, smoothstep(0.5, 0.7, rag_b)));
 	float pulse = 0.55 + 0.6 * smoothstep(0.2, 0.8, breath);
-	vec3 inner = (vec3(0.75, 0.1, 0.015) * spot * 0.55 + vec3(1.0, 0.28, 0.05) * coal * 0.35) * pulse * cool;
+	vec3 inner = (vec3(0.6, 0.07, 0.01) * spot * 0.4 + vec3(1.0, 0.3, 0.05) * heart * 0.35 + vec3(1.0, 0.28, 0.05) * coal * 0.3) * pulse * cool;
 	// (deep red in the cooling embers behind, orange where it's catching)
-	vec3 hot = mix(vec3(0.85, 0.12, 0.02), vec3(1.0, 0.34, 0.06), mix(1.0, lead, bed));
-	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.35 * bed) * flick + speck * (0.3 + 0.25 * bed) * flick + inner) * heat;
+	vec3 hot = mix(vec3(0.8, 0.1, 0.015), mix(vec3(1.0, 0.34, 0.06), vec3(1.0, 0.24, 0.035), bed), mix(1.0, lead, bed));
+	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.05 * bed) * flick + speck * (0.3 + 0.1 * bed) * flick + inner) * heat;
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
