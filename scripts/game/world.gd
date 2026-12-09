@@ -480,13 +480,6 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
-		if mission == null and not settings.get("replay", false):
-			# the first supply trucks leave a few seconds in, both sides', a convoy
-			# at a time: their models built ahead (VehicleModels.take_spare), here
-			# while the battle loads, so the first convoy doesn't stop the picture
-			for side in 2:
-				VehicleModels.want_spare("truck", side)
-			VehicleModels.finish_spares()
 		unit_marks = UnitMarks.new()
 		unit_marks.world = self
 		add_child(unit_marks)
@@ -505,18 +498,9 @@ func build() -> void:
 				var team := int(Defs.SQUADS[squad].get("team", 0))
 				for unit: String in Defs.SQUADS[squad].members:
 					soldier_view.prepare(unit, team)
-		if not InfantryAssets.gameplay_model.is_empty():
-			# The first soldier drawn in full loads the infantry character, its
-			# rifle and its clips, a second and more: here, behind the loading
-			# screen, not when the first man walks up to the camera.
-			var warm_started := Time.get_ticks_usec()
-			var warm := SoldierModel.new()
-			warm.host_world = self
-			add_child(warm)
-			warm.build("rifleman", 0, 1)
-			warm.queue_free()
-			if OS.has_environment("FL_DEBUG_LOAD"):
-				print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+		if srv or settings.get("replay", false):
+			_view_warm_up()
+		# (a client's waits for the battlefield to have come: _rpc_join_end)
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -2264,6 +2248,42 @@ var _join_got := 0
 func _rpc_join_end() -> void:
 	_join_end = true
 	_load_mark("stream")
+	if has_view:
+		_view_warm_up.call_deferred()
+
+
+var _view_warmed := false
+
+
+## What the view builds ahead, behind the loading screen, at a second and
+## more in one go. A client does it once the battlefield has come: it asks
+## for it first thing (see _client_ready), and a frame of a second or two
+## while the host's packets were arriving left them unanswered, so the host
+## sent them again later and later (the connection's retries back off), and
+## now and then the battlefield came in forty seconds late, all at once.
+func _view_warm_up() -> void:
+	if _view_warmed or not has_view or not is_inside_tree():
+		return
+	_view_warmed = true
+	if mission == null and String(settings.get("mission", "")) == "" and not settings.get("replay", false):
+		# the first supply trucks leave a few seconds in, both sides', a convoy
+		# at a time: their models built ahead (VehicleModels.take_spare), here
+		# while the battle loads, so the first convoy doesn't stop the picture
+		for side in 2:
+			VehicleModels.want_spare("truck", side)
+		VehicleModels.finish_spares()
+	if not InfantryAssets.gameplay_model.is_empty():
+		# The first soldier drawn in full loads the infantry character, its
+		# rifle and its clips, a second and more: here, behind the loading
+		# screen, not when the first man walks up to the camera.
+		var warm_started := Time.get_ticks_usec()
+		var warm := SoldierModel.new()
+		warm.host_world = self
+		add_child(warm)
+		warm.build("rifleman", 0, 1)
+		warm.queue_free()
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 
 
 ## (client) An entity the host has told us of: built at once in a running
@@ -2587,15 +2607,28 @@ func _ground_done() -> void:
 	_water_view()
 
 
+var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
+
+
+## (loading) Whether the load waits on this, noted.
+func _held(what: String, waits: bool) -> bool:
+	if waits:
+		_load_held[what] = Time.get_ticks_msec()
+	return waits
+
+
 func _load_done() -> void:
 	_try_focus()
-	if soldier_view != null and soldier_view.warming():
+	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():
+		_held("scenery: " + structure_view.why, true)
 		return
-	if _decor_node != null and _decor_node.warming():
+	if _held("street furniture", _decor_node != null and _decor_node.warming()):
 		return
-	if atmo != null and atmo.warming():
+	if _held("light probes", atmo != null and atmo.light_probes != null and atmo.light_probes.warming(StructureView.LOAD_NEAR)):
+		return
+	if _held("sky and forest", atmo != null and atmo.warming()):
 		return
 	# the grass last, on the finished ground, while the loading screen is up
 	# still: grown after it lifted, the field in front of the camera filled in
@@ -2605,8 +2638,13 @@ func _load_done() -> void:
 		atmo.grass.early = true
 		atmo.grass.set_process(true)
 		return
-	if atmo != null and atmo.grass != null and atmo.grass.warming():
+	if _held("grass", atmo != null and atmo.grass != null and atmo.grass.warming()):
 		return
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		var last := []
+		for k: String in _load_held:
+			last.append("%s %.1f s" % [k, (int(_load_held[k]) - _load_started) / 1000.0])
+		print("LOAD view: last waited on: " + ", ".join(last))
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
@@ -2636,7 +2674,7 @@ func _load_done() -> void:
 			if st.model != null:
 				var band := mini(int(Defs.flat(st.position - focus).length() / 100.0), 10)
 				bands[band] = int(bands.get(band, 0)) + 1
-		print("LOAD view: built pieces by 100 m from the camera's focus: %s (camera height %.0f)" % [bands, cam.global_position.y if cam else 0.0])
+		print("LOAD view: built pieces by 100 m from the camera's focus: %s (focus %s, camera height %.0f)" % [bands, focus, cam.global_position.y if cam else 0.0])
 		ModelBench.run(self)
 		print("LOAD view: %d entities built %d ms and %d frames after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, Engine.get_frames_drawn() - _load_frame0, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):

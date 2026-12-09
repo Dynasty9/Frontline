@@ -4,8 +4,9 @@ summary = "The loading screen now waits only for the scenery near the camera. Bu
 kind = "improved"
 +++
 
-- The loading screen lifts once everything within about 200 m of the camera is built: about a fifth less waiting
-  on a big town.
+- The loading screen lifts once everything in view within about 200 m of the camera, and everything close round
+  it, is built: about half the wait it was on a big town.
+- Fixed the battlefield sometimes reaching your game half a minute or more late while the loading screen sat still.
 - Everything near you is always there, whole, before the battle is shown.
 - Buildings, walls and cars that are built while you play fade in over a moment instead of appearing all at once.
 - Garden and house walls of the same shape now share one model, so a town's walls build in about a third of the

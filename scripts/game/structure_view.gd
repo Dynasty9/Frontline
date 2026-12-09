@@ -281,19 +281,25 @@ func _take(id: int) -> Structure:
 		_pending_cells.erase(cell)
 	return st
 
+
 ## The loading screen waits for the scenery within this much of the camera's
-## focus, built and merged into its blocks; what stands farther off in view
-## is built over the battle's first seconds, nearest first, as scenery that
-## comes into view always is. Some two pieces in five of a town in view stood
-## farther than this, and building them all held the loading screen up for
-## seconds over buildings a few pixels high.
+## focus that stands in view (or close round it, all ways), built; what
+## stands farther off is built over the battle's first seconds, nearest first, as
+## scenery that comes into view always is. Some two pieces in five of a town in
+## view stood farther than this, and building them all held the loading screen
+## up for seconds over buildings a few pixels high.
 const LOAD_NEAR := 200.0
 ## ...and all round it within this, in view or not (the camera may turn).
 const LOAD_RING := 60.0
 
 
+## (FL_DEBUG_LOAD) what warming last waited on
+var why := ""
+
+
 func warming() -> bool:
 	if center == Vector2i(-999, -999) or not _prime.is_empty():
+		why = "the big buildings"
 		return true
 	var focus := _load_focus()
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -305,21 +311,16 @@ func warming() -> bool:
 			continue
 		var d := Vector2(st.position.x - focus.x, st.position.z - focus.y).length()
 		if d < LOAD_RING:
+			why = "pieces close round"
 			return true
 		if d < LOAD_NEAR:
 			var half_height := maxf(32.0, st.size.y) * 0.5
 			if planes.is_empty() or intersects_view(st.position + Vector3.UP * half_height, Vector3(st.radius + 4.0, half_height + 4.0, st.radius + 4.0), planes):
+				why = "pieces in view"
 				return true
-	# (and the blocks being merged: a block's meshes take the place of its
-	# pieces' own when they're done, and should that happen under the eye
-	# it must happen behind the loading screen)
-	for job: BatchJob in _batch_jobs.values():
-		if ((Vector2(job.home) + Vector2(0.5, 0.5)) * DRAW_CELL - focus).length() < LOAD_NEAR + DRAW_CELL * 0.71:
-			return true
-	for cell: Variant in _draw_waiting:
-		# (a later block's stragglers may wait for company for good)
-		if cell is Vector2i and ((Vector2(cell) + Vector2(0.5, 0.5)) * DRAW_CELL - focus).length() < LOAD_NEAR + DRAW_CELL * 0.71:
-			return true
+	# (not the blocks still to be merged: till a block is, its pieces stand
+	# drawn on their own, and its merged meshes look just as they did. Waiting
+	# for them was seven seconds of a nine-second tail, for draw calls.)
 	return false
 
 
