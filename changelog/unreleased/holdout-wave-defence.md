@@ -3,6 +3,7 @@ title = "Holdout: a wave defence mode"
 summary = "A new mission: hold an HQ and three outposts against twelve ever-bigger waves coming down a valley's lanes, picking reinforcements between waves. Holdout: Endless has no last wave."
 kind = "new"
 headline = true
+
 +++
 
 - **Twelve waves, three lanes:** the Rebels come down a valley towards FOB Bastion, more of them each time, with

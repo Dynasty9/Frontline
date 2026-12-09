@@ -1,0 +1,13 @@
+{
+  "entry": "changelog/unreleased/holdout-wave-defence.md",
+  "title": "Holdout: a wave defence mode",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "New Holdout mission (12 waves) and Holdout: Endless: HQ and three lane outposts, escalating Rebel waves, bosses every third wave, battlefield events, supply drops, and a pick of three offers between waves.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Placeholder until the still is rendered on a GPU.",
+  "source_ref": "claude/project-thread-pjxpc5 (Godot 4.7.2, Linux cloud, no GPU).",
+  "sources": [],
+  "output": null
+}

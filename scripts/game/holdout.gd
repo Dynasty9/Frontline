@@ -500,7 +500,7 @@ func _passed(d: MissionDirector, lane: int, wp: int, pos: Vector3, vehicle: bool
 	# the outpost
 	var op: Dictionary = outposts[lane]
 	var fb: Structure = op.fob
-	if fb == null or not is_instance_valid(fb) or fb.team != d.side or fb.wrecked:
+	if fb == null or not is_instance_valid(fb) or fb.gone or fb.team != d.side or fb.wrecked:
 		return dist < 60.0 or wp == 2 and vehicle
 	return vehicle and dist < 35.0 and d.ours_in(target, 40.0) == 0
 
@@ -814,7 +814,8 @@ func _outposts(d: MissionDirector) -> void:
 				o.state = MissionDirector.ACTIVE
 				o.ptext = "held"
 		else:
-			d.world.send_msg(d.side, "alert", "Outpost %s has fallen. Take it back: it pays, heals and guards the %s lane." % [op.name, LANE_NAMES[int(op.lane)].to_lower()], fb.position if fb else null)
+			var gone: bool = fb == null or not is_instance_valid(fb) or fb.gone
+			d.world.send_msg(d.side, "alert", ("Outpost %s has been razed." % op.name) if gone else ("Outpost %s has fallen. Take it back: it pays, heals and guards the %s lane." % [op.name, LANE_NAMES[int(op.lane)].to_lower()]), null if gone else fb.position)
 			if not o.is_empty():
 				o.state = MissionDirector.FAILED
 				o.ptext = "lost"
