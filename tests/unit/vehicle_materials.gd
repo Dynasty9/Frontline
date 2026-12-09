@@ -131,7 +131,7 @@ func _audit(node: Node, wreck: bool) -> void:
 		_audit(child, wreck)
 
 
-## A wreck's or parked car's model is a copy of a stocked one, made by hand
+## A wreck's or parked car's model is a copy of a stocked one, built part by part
 ## (Mats.copy_tree): every part, where it sits, what it's drawn with and its
 ## per-object shader values must come across, in the same order (the turret,
 ## gun and rotor are found again by their place among their siblings).
