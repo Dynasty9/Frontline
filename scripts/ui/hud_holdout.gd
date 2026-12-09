@@ -24,7 +24,7 @@ var _cards: Array[Button] = []
 var _shown := ""  # the offers on show, as one string (rebuilt when they change)
 var _now_btn: Button
 var _redraw_btn: Button
-var _row: HBoxContainer
+var _row: GridContainer  # the offers: three in a row, four as two pairs (clear of the panels at the sides)
 var _seen_wave := -1  # the wave last announced
 var _seen_phase := ""
 var _title := ""  # the card on show: its big line, its small line, when it began
@@ -35,8 +35,9 @@ var _award: Dictionary = {}
 
 
 func _ready() -> void:
-	_row = HBoxContainer.new()
-	_row.add_theme_constant_override("separation", 14)
+	_row = GridContainer.new()
+	_row.add_theme_constant_override("h_separation", 14)
+	_row.add_theme_constant_override("v_separation", 12)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_row)
 	_now_btn = UiKit.button("Next wave now", "secondary", 0, 28)
@@ -76,13 +77,20 @@ func _process(_dt: float) -> void:
 		_shown = key
 		_build(cards)
 	var brk := String(h.get("phase", "")) == "break"
-	var intel := brk and h.has("intel")
-	_now_btn.visible = brk and _left(h) > 5.0
-	_now_btn.position = Vector2((size.x - _now_btn.size.x) * 0.5, 116.0 if intel else 76.0)
+	# the buttons under the offers (or where they were), clear of the
+	# objective cards that drop in under the strip
 	_row.visible = not cards.is_empty()
+	_row.columns = 2 if cards.size() == 4 else maxi(1, cards.size())
+	_row.size = Vector2.ZERO
 	_row.position = Vector2((size.x - _row.size.x) * 0.5, 232.0)
+	_now_btn.visible = brk and _left(h) > 5.0
 	_redraw_btn.visible = _row.visible and bool(h.get("redraw", false))
-	_redraw_btn.position = Vector2((size.x - _redraw_btn.size.x) * 0.5, 232.0 + CARD.y + 12.0)
+	var by := (_row.position.y + _row.size.y + 14.0) if _row.visible else 232.0
+	var bw := (_now_btn.size.x if _now_btn.visible else 0.0) + (_redraw_btn.size.x if _redraw_btn.visible else 0.0)
+	var gap := 10.0 if _now_btn.visible and _redraw_btn.visible else 0.0
+	var bx := (size.x - bw - gap) * 0.5
+	_redraw_btn.position = Vector2(bx, by)
+	_now_btn.position = Vector2(bx + (_redraw_btn.size.x + gap if _redraw_btn.visible else 0.0), by)
 	queue_redraw()
 
 
