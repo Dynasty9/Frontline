@@ -386,3 +386,98 @@ static func line(s: Soldier, moment: int, usual: Array, r: int) -> String:
 ## A line with another man's name in it.
 static func named(text: String, who: String) -> String:
 	return text.replace("{n}", who) if text.contains("{n}") else text
+
+
+# --- over a battle: what they remember, how it changes them ----------------------------
+
+## Pack the four inclinations back in after they've moved (a man hardened or
+## broken by a fight).
+static func pack(bg: int, nerve: float, drive: float, heart: float, disc: float) -> int:
+	var p := bg & 0xF
+	var v := [nerve, drive, heart, disc]
+	for i in 4:
+		p |= clampi(roundi((clampf(float(v[i]), -1.0, 1.0) + 1.0) * 127.0), 0, 254) << (4 + 8 * i)
+	return p | (1 << 40)
+
+
+## What men remember of a battle and bring up in a quiet moment (World.remember).
+enum {M_FIRST_KILL, M_LOST, M_RESCUE, M_SMOTHER, M_ND, M_QUARRY, M_CLEARED, M_HARDENED, M_BROKE}
+
+## [kind] -> [about someone else, his own]: exchanges, the two men turn about.
+## {a} the man it's about, {b} the other man in it, {you} the one he's talking to.
+const MEMORY_TALK := [
+	# M_FIRST_KILL
+	[[["{a} hasn't said much since he got his first.", "Leave him be. It's a lot."], ["You see {a}'s face after he dropped that guy?", "Yeah. Don't bring it up with him."]],
+	[["I keep seeing him fall, {you}.", "You did what you had to. Eat something."], ["First one's the worst, they say.", "They say a lot. You okay?", "...Ask me later."]]],
+	# M_LOST
+	[[["Still can't believe {b}'s gone.", "Don't. Not now."], ["{b} still owes me money.", "...He'd have paid you, too.", "Yeah. He would."], ["Somebody should write to {b}'s family.", "We all will. When this is done."]],
+	[["I was right there when {b} got hit, {you}.", "Nothing you could've done."], ["{b} was laughing a minute before.", "I know. I heard him."]]],
+	# M_RESCUE
+	[[["{a} ran out for {b} like it was nothing.", "Crazy. Brave and crazy."], ["{b} owes {a} his life.", "And he knows it."]],
+	[["Don't make a big deal of it, {you}.", "You ran through fire for {b}. It's a big deal."]]],
+	# M_SMOTHER
+	[[["{a} threw himself on it. Saved the whole lot of them.", "...I'll never forget that."], ["You think {a} even thought about it?", "No. That's what gets me."]],
+	[]],
+	# M_ND
+	[[["Heard {a} put one in the dirt earlier.", "Sarge is still yelling about it."], ["Who let {a} have live rounds?", "Ha! Same people who let you."]],
+	[["Not a word, {you}.", "About what? Your rifle going off by itself?"]]],
+	# M_QUARRY
+	[[["{a} was shooting at the animals again.", "Waste of a round. Poor thing."], ["What'd {a} even hit out there?", "Dinner, he says. I doubt it."]],
+	[["Bet you couldn't have made that shot, {you}.", "Wasn't a shot worth making."]]],
+	# M_CLEARED
+	[[["{a} went through that door first. No hesitation.", "Glad it was him and not me."]],
+	[["That door, {you}... I thought that was it.", "But it wasn't. You did good."]]],
+	# M_HARDENED
+	[[["{a}'s changed. Calm as anything now.", "Happens. You get used to it. Kind of."]],
+	[["Funny. I'm not scared anymore, {you}.", "Don't get cocky. Scared keeps you alive."]]],
+	# M_BROKE
+	[[["{a}'s not right since the last one.", "Keep an eye on him. Quietly."], ["{a}'s hands won't stop shaking.", "Give him your smokes. Don't make a thing of it."]],
+	[["I can't do another one like that, {you}.", "You can. I'll be right next to you."]]],
+]
+
+## A man's temper turning, in his own words.
+const HARDEN_LINES := ["Huh. Hands are steady now.", "I think I'm getting used to this.", "Not so bad, once you've been through one."]
+const BREAK_LINES := ["I can't stop shaking...", "I'm okay. I'm okay. I'm okay.", "How many more of these?"]
+## His friend killed beside him (a man who's no cold one).
+const FRIEND_LOST := ["No! {n}! NO!", "{n}... that's my friend, that's my friend!", "Not {n}. Please, not {n}."]
+
+
+## An exchange about a memory: [lines], the first said by `first`. Empty if
+## there's nothing to say about it.
+static func memory_talk(m: Array, first: Soldier, second: Soldier, r: int) -> Array:
+	var kind: int = m[1]
+	var own: bool = int(m[2]) == first.eid
+	var sets: Array = MEMORY_TALK[kind]
+	var pool: Array = sets[1] if own and not (sets[1] as Array).is_empty() else sets[0]
+	if not own and int(m[2]) == second.eid:
+		return []  # (not about the man he's talking to, to his face)
+	var ex: Array = pool[below(r, pool.size())]
+	var out: Array = []
+	for i in ex.size():
+		var t: String = ex[i]
+		var to: Soldier = second if i % 2 == 0 else first
+		out.append(t.replace("{a}", String(m[3])).replace("{b}", String(m[4])).replace("{you}", to.sname))
+	return out
+
+
+# --- What a man feels, shown for a moment -----------------------------------
+
+## The marks that float over a man's head (World.emote, drawn by HudOverlay):
+## a tear for a lost friend, a start of fear, a chevron when he finds his
+## nerve, a scribble when he's shaken, a heart between a man and an animal,
+## a small cross when someone patches up a man who isn't his own.
+enum {MOOD_GRIEF, MOOD_FEAR, MOOD_RESOLVE, MOOD_SHAKEN, MOOD_LOVE, MOOD_MERCY}
+const MOOD_SECS := 3.5
+
+
+# --- Small human moments ------------------------------------------------------
+
+## A nervous man told to move out under heavy fire: half a second's
+## hesitation before he goes.
+const HESITATE_LINES := ["Wait... okay. Going.", "Hang on, hang on... going!", "Oh God. Okay. Moving.", "Wait for it... now!", "Okay... okay. Okay!"]
+## Kneeling by a friend's body in the first quiet ({n} is the friend).
+const MOURN_LINES := ["Rest easy, {n}.", "I'm sorry, {n}. I'm so sorry.", "We'll get you home, {n}.", "...", "Save me a seat, {n}.", "You stupid... you stupid bastard. Why'd you go and do that."]
+## A medic patching up a wounded enemy once the shooting's stopped, and what
+## the man says back.
+const MERCY_LINES := ["Easy, easy. I'm a medic.", "Stay still. You're going to live.", "Hold this. Press hard.", "Doesn't matter whose side you're on now."]
+const MERCY_THANKS := ["...Thank you.", "Why are you helping me?", "Thank you. Thank you.", "...", "God bless you."]

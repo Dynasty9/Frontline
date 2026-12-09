@@ -107,6 +107,12 @@ var rng := RandomNumberGenerator.new()
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
 var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
+## (host) What each side's men remember of this battle, newest last: [time,
+## Personality.M_*, eid of the man it's about, his name, another man's name,
+## times brought up]. They talk about it in quiet moments (Soldier._start_chat).
+var memories := [[], []]
+
+
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
@@ -1306,6 +1312,26 @@ func fx_event(ev: Array) -> void:
 		fx.play(ev)
 	if srv and not ready_peers.is_empty():
 		_pend_fx.append(ev)
+
+
+## (host) Something worth talking about later happened to one of a side's men.
+func remember(team: int, kind: int, a: Soldier, b_name := "") -> void:
+	if a == null or team < 0:
+		return
+	var mem: Array = memories[1 if team == 1 else 0]
+	mem.append([time, kind, a.eid, a.sname, b_name, 0])
+	if mem.size() > 16:
+		mem.pop_front()
+	stat("memory")
+
+
+## (host) A feeling shows over a man's head for a few seconds on every client
+## that can see him: grief, fear, resolve, a heart (Personality.MOOD_*).
+func emote(e: Entity, kind: int) -> void:
+	if e == null:
+		return
+	fx_event([Fx.EMOTE, e.eid, kind])
+	stat("emote_sent")
 
 
 static var _debug_say := OS.has_environment("FL_DEBUG_SAY")

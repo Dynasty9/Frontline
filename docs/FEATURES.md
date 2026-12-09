@@ -545,6 +545,19 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   the animals are each player's own, so it happens where one is there to be shot. The personality is one int
   per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
   detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
+- **What men go through together** (`soldier.gd`, `World.remember`). Men who talk in a quiet spell may become
+  buddies (one each, in the same squad): a buddy goes for his wounded friend under heavier fire, follows him
+  through a door, and if he's killed shouts his name, grieves harder and, in the first real quiet, walks over to
+  kneel by him a moment. Each side keeps a short memory of the battle (first kills, men lost, rescues, a grenade
+  smothered, a negligent discharge, a shot animal, a house cleared, a man who hardened or broke), and men bring
+  it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
+  little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
+  so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
+  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
+  over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
+  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love) and a
+  cross (mercy).
 - Animation: two-bone arm IK puts both hands on the weapon whatever it's doing: low ready, shouldered with a
   cheek weld and recoil, port arms at the sprint, the weapon at the ready at a jog, compressed ready when
   crouch-walking, kneeling and prone aim, stepping out and tilting round a corner to lean and fire, a magazine

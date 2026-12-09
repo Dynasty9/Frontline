@@ -30,6 +30,7 @@ const COOK_OFF := 30  # a round cooking off in a burning wreck: [COOK_OFF, pos, 
 const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
 const WP := 31  # a white phosphorus round bursts on the ground: [WP, where] (a mortar's smoke round, Projectile)
 const QUARRY := 32  # a bored man takes a shot at an animal: [QUARRY, eid, his random number, who tells him off (-1 nobody)] (Soldier._incident)
+const EMOTE := 33  # a feeling shows over someone's head for a few seconds: [EMOTE, eid, Personality.MOOD_*] (World.emote)
 
 const CANNON_TRACER_SPEED := 950.0
 ## A burst's flash in the volumetric fog, by day and by night (its
@@ -53,6 +54,7 @@ const HIT_LEAVES := 7  # a hedge, a tree's crown
 var world: World
 var gunfx: GunFx
 var talk: Array = []  # what's being said right now: [eid, text, born msec, seconds]; the HUD draws it
+var moods: Array = []  # feelings showing right now: [eid, Personality.MOOD_*, born msec]; the HUD draws them
 var _movers: Array = []  # [node, vel, spin, t, life, rest]
 var _craters: Array = []
 var _lights: Array = []
@@ -162,6 +164,8 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 			_say(int(ev[1]), String(ev[2]))
 		QUARRY:
 			_quarry(world.entity(int(ev[1])), int(ev[2]), int(ev[3]))
+		EMOTE:
+			_emote(int(ev[1]), int(ev[2]))
 		DIE:
 			var ds = world.entity(int(ev[1]))
 			if ds is Soldier and world.phys:
@@ -704,6 +708,22 @@ func _quarry(s, r: int, rebuker: int) -> void:
 	world.stat("quarry_hit")
 
 
+## A small mark over a man's head: a tear, a start of fear, a heart. One per
+## man; a new feeling takes the old one's place.
+func _emote(id: int, kind: int) -> void:
+	var e: Entity = world.entity(id)
+	if e == null or not e.seen_by_local():
+		return
+	var now := Time.get_ticks_msec()
+	for m in moods:
+		if m[0] == id:
+			m[1] = kind
+			m[2] = now
+			return
+	moods.append([id, kind, now])
+	world.stat("emote")
+
+
 func _say(id: int, text: String) -> void:
 	if not Settings.get_v("bubbles"):
 		return
@@ -818,6 +838,10 @@ func _view_process(dt: float) -> void:
 		var b: Array = talk[i]
 		if world.entity(int(b[0])) == null or now_ms - int(b[2]) > float(b[3]) * 1000.0:
 			talk.remove_at(i)
+	for i in range(moods.size() - 1, -1, -1):
+		var md: Array = moods[i]
+		if world.entity(int(md[0])) == null or now_ms - int(md[2]) > int(Personality.MOOD_SECS * 1000.0):
+			moods.remove_at(i)
 	for i in range(_movers.size() - 1, -1, -1):
 		var m: Array = _movers[i]
 		var n: Node3D = m[0]
