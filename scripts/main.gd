@@ -527,6 +527,7 @@ func _ready() -> void:
 		if args.has("mission"):
 			options["mission"] = String(args.mission)
 			options["mission_autoplay"] = args.has("autoplay") or not args.has("play")
+			options.merge(_holdout_args(args), true)
 		if args.has("prewarm"):
 			# --prewarm=S: the battle started S seconds after the menu, as a
 			# player would, its simulation started in the meantime (and, as
@@ -653,7 +654,20 @@ func start_local(a: Dictionary) -> void:
 		# --play: command the force yourself (--autoplay: the autopilot still gives orders)
 		Net.set_setting("mission", String(a.mission))
 		Net.set_setting("mission_autoplay", a.has("autoplay") or not a.has("play"))
+		var hold := _holdout_args(a)
+		for k: String in hold:
+			Net.set_setting(k, hold[k])
 	Net.start_game()
+
+
+## --holdout-level=N (0 Recruit .. 4 Nightmare) and --holdout-perks=a,b: a
+## Holdout run's level and perks (HoldoutPerks), as the menu would start it
+## with them (set every time, as the rest: one load after another in one process).
+func _holdout_args(a: Dictionary) -> Dictionary:
+	var perks: Array = []
+	for p: String in String(a.get("holdout-perks", "")).split(",", false):
+		perks.append(p.strip_edges())
+	return {"holdout_level": int(a.get("holdout-level", 1)), "holdout_perks": perks}
 
 
 ## --login=EMAIL:PASSWORD (with --signup=CALLSIGN to create the account first).

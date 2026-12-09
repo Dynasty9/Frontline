@@ -56,8 +56,8 @@ static func ground(key: String, mg: MapGen) -> void:
 	match key:
 		"tutorial":
 			TutorialMission.ground(mg)
-		"holdout", "holdout_endless":
-			Holdout.ground(mg)
+		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
+			Holdout.ground(mg, int(MissionList.find(key).side))
 
 
 var ctx := {}  # the mission's own state: its places and units
@@ -76,7 +76,7 @@ func setup(d: MissionDirector) -> void:
 		"tutorial":
 			tutorial = TutorialMission.new()
 			tutorial.setup(d)
-		"holdout", "holdout_endless":
+		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			holdout = Holdout.new()
 			holdout.setup(d)
 		"bridgehead":
@@ -102,7 +102,7 @@ func drive(d: MissionDirector) -> void:
 	match d.key:
 		"tutorial":
 			tutorial.drive(d)
-		"holdout", "holdout_endless":
+		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
 			holdout.drive(d)
 		"bridgehead":
 			_drive_bridgehead(d)
@@ -130,8 +130,8 @@ func command(d: MissionDirector, peer: int, cmd: Dictionary) -> void:
 
 
 ## What else the HUD gets of the mission, beyond its objectives.
-func info() -> Dictionary:
-	return {"hold": holdout.info()} if holdout else {}
+func info(d: MissionDirector) -> Dictionary:
+	return {"hold": holdout.info(d)} if holdout else {}
 
 
 # --- shared helpers ------------------------------------------------------------------

@@ -54,6 +54,21 @@ const LIST := [
 		"force": "Two rifle squads, an MG team, an AT team and engineers; a Barracks, and the supply you earn",
 		"area": "A valley: three lanes, an outpost on each, FOB Bastion at the end of them",
 		"brief": "Holdout without an end. The waves keep coming, bigger each time, and the named vehicles come round again tougher than before. Hold as long as you can: the run ends when FOB Bastion falls."},
+	# Holdout played as the Rebels: the same valley, the Redoubt in place of
+	# Bastion, the Coalition coming down the lanes (picked by side in the
+	# menu, not listed on their own)
+	{"key": "holdout_r", "title": "Holdout", "op": "Operation Last Light", "side": 1, "seed": 13, "mood": "overcast", "mins": 40,
+		"arena": 512, "lasts": true, "hidden": true,
+		"blurb": "As the Rebels: hold the Redoubt and three outposts against twelve Coalition assaults.",
+		"force": "Two fighter cells, a PKM team, an RPG team and diggers; a Barracks, and the supply you earn",
+		"area": "A valley: three lanes, an outpost on each, the Redoubt at the end of them",
+		"brief": "The Coalition means to clear the valley, and the Redoubt is all that stands in its way. Twelve assaults come down three lanes, rifle squads first, then Humvees, IFVs and tanks, every third led by a named vehicle. Each outpost guns its lane, patches your fighters up and pays at every wave's end while it stands. Lose the Redoubt and it's over."},
+	{"key": "holdout_r_endless", "title": "Holdout: Endless", "op": "Operation Long Night", "side": 1, "seed": 14, "mood": "dusk", "mins": 60,
+		"arena": 512, "lasts": true, "endless": true, "hidden": true,
+		"blurb": "As the Rebels, with no last wave: how long can the Redoubt stand?",
+		"force": "Two fighter cells, a PKM team, an RPG team and diggers; a Barracks, and the supply you earn",
+		"area": "A valley: three lanes, an outpost on each, the Redoubt at the end of them",
+		"brief": "Holdout without an end, from the Rebel side. The Coalition keeps coming, bigger each time, and its named vehicles come round again tougher than before. The run ends when the Redoubt falls."},
 	{"key": "survey", "title": "Survey", "op": "Survey", "side": 0, "seed": 1, "mood": "day", "mins": 1, "hidden": true,
 		"blurb": "", "force": "", "area": "", "brief": ""},
 ]
