@@ -38,6 +38,47 @@ class PresentationAudit(unittest.TestCase):
                 self.assertTrue(any('Presentation decision needed' in e for e in audit.audit()[1]))
 
 
+class RenderedOnARealGraphicsCard(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        folder = self.root / 'changelog/unreleased/feature'
+        folder.mkdir(parents=True)
+        for name in ['before.jpg', 'after.jpg']:
+            (folder / name).write_bytes(name.encode())
+        (folder.parent / 'feature.md').write_text(
+            '+++\ntitle="Feature"\nsummary="An outcome."\nkind="new"\n'
+            '[[comparisons]]\nbefore="before.jpg"\nafter="after.jpg"\ncaption="What changed."\n+++\n')
+        (self.root / 'tools/showcase/entries').mkdir(parents=True)
+        (self.root / 'tools/showcase/catalog.json').write_text(json.dumps({'entries': []}))
+
+    def errors(self, **fields):
+        record = {'entry': 'changelog/unreleased/feature.md', 'medium': 'still', 'rationale': 'A visible change',
+                  'stage': 'game capture', 'source_ref': 'abc123', 'sources': [], 'output': None, **fields}
+        (self.root / 'tools/showcase/entries/feature.json').write_text(json.dumps(record))
+        with patch.object(audit, 'ROOT', self.root):
+            return audit.audit()[1]
+
+    def test_a_before_and_after_is_a_still_entry_s_picture(self):
+        self.assertEqual(self.errors(rendered_on='RTX 3090, Forward+, High'), [])
+
+    def test_new_media_names_a_real_graphics_card(self):
+        self.assertTrue(any('rendered_on' in e for e in self.errors()))
+        for software in ['llvmpipe', 'lavapipe under xvfb', 'Linux cloud VM, no GPU', 'SwiftShader']:
+            with self.subTest(software=software):
+                self.assertTrue(any('software' in e for e in self.errors(rendered_on=software)))
+
+    def test_compatibility_needs_a_reason(self):
+        self.assertTrue(any('Compatibility' in e for e in self.errors(rendered_on='RTX 3090, Compatibility')))
+        self.assertEqual(self.errors(rendered_on='RTX 3090, Compatibility',
+                                     compatibility_reason='The fix is to the browser build only.'), [])
+
+    def test_released_entries_are_not_held_to_it(self):
+        (self.root / 'changelog/unreleased').rename(self.root / 'changelog/v9.9.9')
+        self.assertEqual(self.errors(), [])
+
+
 class SeparateRecords(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

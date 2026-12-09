@@ -1,15 +1,12 @@
 +++
 title = "Cinematic graphics are sharp again"
-summary = "On the Cinematic preset (and anywhere FSR 2 and motion blur are on together) the motion blur smeared every house and field, even with the camera standing still. Only things that really move blur now."
+summary = "On the Cinematic setting, motion blur smeared every house and field even with the camera standing still. Now only things that really move are blurred."
 kind = "fixed"
 
-[[screenshots]]
-file = "town-before.jpg"
-caption = "Before: Cinematic, the camera held still over the town, every house smeared"
-
-[[screenshots]]
-file = "town-after.jpg"
-caption = "After: the same moment, sharp (the far distance keeps Cinematic's gentle depth of field)"
+[[comparisons]]
+before = "town-before.jpg"
+after = "town-after.jpg"
+caption = "The camera held still over the town on Cinematic: every house smeared before, sharp now."
 +++
 
 - With motion blur on and the FSR 2 upscaler (Cinematic has both), the blur read every still building and patch of

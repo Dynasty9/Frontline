@@ -4,7 +4,7 @@
   "version": "unreleased",
   "kind": "new",
   "summary": "Squad veterancy: experience from downs (8), vehicle kills (30) and firefights survived (12); ranks at 60/160/320 (Blooded, Veteran, Elite) give +5% accuracy, +4 pin threshold, +3 base morale and -10% morale drain per rank; gold chevrons over the squad's map symbol, on the squad card and in the order of battle.",
-  "medium": "still",
+  "medium": "text",
   "stage": "python tools/launch.py shot --res 1280x720 --engine=--render-thread --engine=safe -- --scenario=marks --play \"--console=vet mixed;close\" --console-at=2 --focus=8,0 --zoom=70 --select-near=26,-16 --shot-at=7",
   "rationale": "What the player sees is the rank over each squad on the map and on its card, so a still of four squads at four ranks, one selected, shows it. The effect in a fight is a few percent on accuracy and morale, covered by unit tests (tests/unit/veterancy.gd).",
   "source_ref": "claude/squad-veterancy-1796783998 (Godot 4.7.2, Linux cloud, no GPU).",
@@ -12,16 +12,6 @@
     "Rendered at Low graphics in the Compatibility renderer on a software rasterizer.",
     "Ranks set with the console's vet command, not earned in the fight."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/squad-veterancy/vet-on-map-close.jpg",
-      "sha256": "7d8cb46c2fff8df78bb115e63e85047e88b133fecad977dbeacc653accca8ebf",
-      "caption": "Crop x330-890 y170-510 of the full frame, scaled 2x."
-    },
-    {
-      "file": "changelog/unreleased/squad-veterancy/vet-on-map.jpg",
-      "sha256": "9596f742c7a0baf74c31eeeb94927b4062ff7afe5221552691117ac143d9fd90"
-    }
-  ],
+  "sources": [],
   "output": null
 }
