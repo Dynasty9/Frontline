@@ -39,6 +39,7 @@ var col_head: Vehicle = null
 var col_ahead: Vehicle = null
 var col_dest := Vector3.INF
 var col_end := Vector3.INF  # where the column's route ends (the middle of the spots)
+var col_face := INF  # the facing its own spot was ordered with (INF: none)
 var col_route := PackedVector3Array()  # the head's route, once it has one
 var col_k := -1  # the head's route from here on is to be driven (-1: not joined yet)
 var _col_cap := INF  # the speed that keeps its interval behind the one ahead
@@ -251,6 +252,13 @@ var brain_t := 0.0
 var brain_resume: Dictionary = {}
 var brain_hold := false  # waiting for the infantry: stop where it is
 var face_yaw := INF  # at a halt: the way to turn the hull (front armour to the threat)
+## The way the player told it to face at the end of its move (INF: none
+## given): it gets there nose first or backs in, whichever keeps the front
+## plate that way (see VehicleApproach), turns to it there, and its turret
+## watches that way meanwhile. The crew's own moves keep it.
+var order_face := INF
+var _approach_face := INF  # (the facing the route being asked for is planned against)
+var approach := ""  # VehicleApproach.FWD / REV / PIVOT for the move under way ("" without a facing)
 var brain_overruled := false  # told to fight on though badly damaged
 var _brain_order := false
 
@@ -601,9 +609,16 @@ func _crew_busy() -> bool:
 	return brain_state == "withdraw" and owner_peer < 0 and not _brain_order
 
 
-func order_move(p: Vector3, foot_mode := -1) -> void:
+func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 	if _crew_busy():
 		return
+	if not _brain_order:
+		order_face = face
+		face_yaw = face
+	# (the crew's own moves - backing out of a missile's way - are driven
+	# their own way, though it still turns to the facing when it stops)
+	_approach_face = INF if _brain_order else order_face
+	approach = ""
 	_route_retries = 0
 	col_head = null  # (any other order takes it out of a column)
 	_col_cap = INF
@@ -655,10 +670,11 @@ func order_move(p: Vector3, foot_mode := -1) -> void:
 ## the first there take the spots out at the edges, so the way down the
 ## middle stays clear for those still coming up. (The head is the one with
 ## no `ahead`.)
-func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3) -> void:
+func order_column(ahead: Vehicle, head: Vehicle, dest: Vector3, end: Vector3, face := INF) -> void:
 	order_move(end)
 	if _crew_busy():
 		return
+	col_face = face
 	col_head = head
 	col_ahead = ahead
 	col_dest = dest
@@ -685,7 +701,7 @@ func _column_tick() -> void:
 		col_head = null
 		_col_cap = INF
 		world.stat("convoy_peel")
-		order_move(d)
+		order_move(d, -1, col_face)
 		return
 	if h == self:
 		return
@@ -928,7 +944,7 @@ func _request_ground_path(destination: Vector3, care: float) -> void:
 		path_pending = false
 		if gone or hp <= 0.0:
 			return
-		path = _fillet(points)
+		path = _fillet(_approach_route(points))
 		path_i = 0
 		if points.is_empty() and Defs.flat(destination - position).length() > 4.0:
 			# no way there from here just now (hemmed in by wrecks, a wall
@@ -941,8 +957,29 @@ func _request_ground_path(destination: Vector3, care: float) -> void:
 			_route_retries = 0)
 
 
+## A route with a facing to end on (order_face): whether to drive it nose
+## first or back along it (VehicleApproach.choose), and for a hull that can't
+## turn on the spot, the last stretch lined up so it arrives facing that way.
+func _approach_route(points: PackedVector3Array) -> PackedVector3Array:
+	approach = ""
+	if _approach_face == INF or is_boat() or points.is_empty():
+		return points
+	var mp := motion_profile()
+	var armour := clampf(float(vdef.get("armor", 0)) / 3.0, 0.25, 1.0)
+	approach = VehicleApproach.choose(position, rotation.y, points, _approach_face, is_tracked(),
+		float(mp.hull_turn) * 0.75, float(vdef.speed), float((mp.handling as Array)[3]), armour)
+	world.stat("veh_face_" + approach)
+	if approach == VehicleApproach.PIVOT or (approach == VehicleApproach.FWD and is_tracked()):
+		return points  # (a tracked hull pivots to the facing when it gets there)
+	var tracks := is_tracked()
+	return VehicleApproach.lead_in(position, points, _approach_face, approach == VehicleApproach.REV,
+		func(a: Vector3, b: Vector3) -> bool: return world.nav.can_step(a, b, true, tracks))
+
+
 func order_attack(t: Entity) -> void:
 	_foot_mode = -1
+	order_face = INF
+	_approach_face = INF
 	col_head = null
 	_col_cap = INF
 	forced_target = t
@@ -960,6 +997,8 @@ func order_attack(t: Entity) -> void:
 
 func order_stop() -> void:
 	_foot_mode = -1
+	order_face = INF
+	_approach_face = INF
 	col_head = null
 	_col_cap = INF
 	_path_revision += 1
@@ -1183,13 +1222,16 @@ const SCAN_BLOCKED_HOLD := 1.0
 
 ## The turn plan for a route (see _plan): which way round it sets off.
 func _plan_turn(pts: PackedVector3Array, i: int) -> String:
+	if approach == VehicleApproach.REV:
+		return "rev"  # backing in, front plate towards the facing it was given
 	var off := wrapf(Defs.yaw_of(_lookahead(pts, i, 6.0) - Defs.flat(position)) - rotation.y, -PI, PI)
 	if absf(off) < 1.4:
 		return "fwd"
 	# close behind (the whole route, not just the spot): back into it, as a
 	# driver would, rather than drive round in a loop. Further off, it turns
-	# round and drives there: backing a long way is slow and blind.
-	if absf(off) > 1.9 and _route_left(pts, i) <= 15.0:
+	# round and drives there: backing a long way is slow and blind. (Told
+	# which way to face, that's been weighed already: see _approach_route.)
+	if absf(off) > 1.9 and _route_left(pts, i) <= 15.0 and approach == "":
 		return "rev"
 	if is_tracked() or _sweep_clear(signf(off), absf(off)):
 		return "fwd"  # (a tracked hull pivots; a wheeled one has room to come round)
@@ -1446,7 +1488,7 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 		la = _avoid(la, Defs.dir_of(rotation.y))
 	var to := la - Defs.flat(position)
 	var err := wrapf(Defs.yaw_of(to) - rotation.y, -PI, PI)
-	if _plan == "rev" and may_reverse and _route_left(pts, i) > 15.0:
+	if _plan == "rev" and may_reverse and _route_left(pts, i) > 15.0 and approach != VehicleApproach.REV:
 		# backing out of somewhere too tight to turn: turn round as soon as
 		# there's room (looked for once a second)
 		_kt_d += dt
@@ -1510,7 +1552,10 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 ## Rolling to a stop where it is.
 func _coast(dt: float) -> void:
 	speed = move_toward(speed, 0.0, float(_handling()[1]) * dt)
-	yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
+	# (unless the hull is pivoting to a facing: _face drives the turn, and
+	# bleeding it off here first held it to a creep of a degree a second)
+	if not (face_yaw != INF and is_tracked() and not track_broken and absf(wrapf(face_yaw - rotation.y, -PI, PI)) >= 0.12):
+		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
 	_move_by(Defs.dir_of(rotation.y) * speed, dt)
 
 
@@ -1967,6 +2012,8 @@ func _slew_turret(wanted: float, dt: float, returning := false) -> void:
 func _turret_tick(dt: float) -> void:
 	var has_target := _target_ok()
 	var want := Defs.yaw_of(Defs.flat(target.position - position)) - rotation.y if has_target else 0.0
+	if not has_target and order_face != INF and base() != "attack_heli":
+		want = wrapf(order_face - rotation.y, -PI, PI)  # watching the way it was told to face
 	if base() == "attack_heli":
 		want = clampf(wrapf(want, -PI, PI), -deg_to_rad(110.0), deg_to_rad(110.0))
 	_slew_turret(want, dt, not has_target)

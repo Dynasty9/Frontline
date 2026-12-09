@@ -7071,12 +7071,25 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 		_bake.part(mesh, Mats.get_mat(kind), xf, t if t != Color(1, 1, 1) else null, shadow)
 
 
+## How far off a side's own works (a FOB, a gun nest, wire) are drawn as
+## their distant mesh: one surface in flat colours, with lighter versions of
+## its own (ModelLod.distant_later), from where their sandbag weave and
+## timber grain are a few pixels.
+const FORT_LOD := 120.0
+
+
 func _build_model() -> void:
 	lamps.clear()
 	model = Node3D.new()
 	add_child(model)
 	# (a host's too, built before its view exists: see Mats.keep_flat)
 	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.has_view
+	# (a side's own works aren't merged into the scenery blocks and their
+	# levels of detail: they get a distant mesh of their own, made of the
+	# triangles kept here; see ModelLod.distant_later)
+	var own_lod := team >= 0 and ((world != null and world.has_view) or ModelLod.bake_now)
+	if own_lod:
+		Mats.keep_flat = true
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
@@ -7627,6 +7640,7 @@ func _build_model() -> void:
 	_skin(model)
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
+	var lods: Array = []  # [node, what stays out of its distant mesh]
 	for lf in _door_leaves:
 		keep.append(lf[0])
 	if not _mg.is_empty():
@@ -7645,10 +7659,15 @@ func _build_model() -> void:
 					if child.name == "Scrape" or String(child.name).begins_with("Pile"):
 						moving.append(child)
 			Mats.merge_static(sub, moving)
+			lods.append([sub, moving])
 	if _bake:
 		_bake.commit(model)
 		_bake = null
 	Mats.merge_static(model, keep)
+	if own_lod:
+		lods.append([model, keep])
+		for e: Array in lods:
+			ModelLod.distant_later(e[0], FORT_LOD, e[1])
 	Mats.keep_flat = false
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
@@ -7731,7 +7750,9 @@ static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
 				st.add_vertex(q[idx])
 	st.index()
 	st.generate_normals()
-	return st.commit()
+	# (lighter versions of its own: a FOB lays some eight hundred of them, each
+	# drawn in full in every shadow cascade wherever it stood)
+	return ModelLod.with_levels(st.commit())
 
 
 ## The bags each side fills, as [colour (against the bag cloth), share]: the

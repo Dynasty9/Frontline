@@ -582,21 +582,26 @@ re-picks and graph edits in script).
 
 - `HNav.update(budget)` now spends work points on one step at a time: a
   border pass (`_rebuild_cluster`, 4 points) or one cluster's links
-  (`_relink`, 1 point plus 1 per 32 searches). The relinks a border pass
-  needs wait in `_relink_q`, each keeping the entrance listing its links
-  were made from. A relink costs at most `SEARCHES_PER_STEP` (64) pairs
-  a step. Costs found on today's ground are kept in `costs[k]`
-  (`cost_ver`), and the links are made once they are all known.
-  `Nav.REPAIR_POINTS` = 6 a tick. A cluster changed again mid-repair just
+  (`_relink`, 1 point plus 1 per 8 searches and 1 per 16 links). The
+  relinks a border pass needs wait in `_relink_q`, each keeping the
+  entrance listing its links were made from. A step searches at most
+  `SEARCHES_PER_STEP` (16) pairs and makes at most `LINKS_PER_STEP` (48)
+  links. Costs found on today's ground are kept in `costs[k]`
+  (`cost_ver`), and linking picks up where the last step stopped
+  (`_link_at`) while the cluster's ground and entrances are unchanged.
+  `Nav.REPAIR_POINTS` = 20 a tick. A cluster changed again mid-repair just
   carries on. `has_work` covers the queue, so a search that finds nothing
   meanwhile is retried (`Nav.process_paths`).
 - Where the work came from in the stress battle: fire heat re-weights the
   same few clusters every few ticks (mean cell weight 4.5 to 36), and each
   repair costs up to 276 pairs (2.5 to 6 ms in one call).
-- Paired runs against the PR head (3 pairs): navigation rebuild
-  1.18 / 1.18 / 1.13 -> 0.76 / 0.79 / 0.77 ms a tick. Its largest single
-  tick (`--details`) went from 19.9 to 5.2 ms. What is left of that is
-  linking a big cluster's entrances in one step (graph edits in script).
+- Against the PR head (`--details`): navigation rebuild 1.17 -> 0.80 ms
+  a tick, and its largest single tick 19.2 -> 4.4 ms. Ticks with repairs
+  pending averaged 0.65 -> 0.68 graphs, and routes reused rose from 109 to
+  120. A smaller share (6 points: largest tick 2.5 ms) left all three
+  graphs always behind (2.45 pending), and `find_path` doesn't cache
+  routes while repairs are pending. One search can take 50 us on ground
+  fire has made dear: the remaining cost is the search itself.
 - `Nav.process_paths` plans 4 routes a tick, plus 1 for every 8 waiting,
   up to 16. Ticks men stood waiting for a route went from 1,514 to 766,
   for about 0.08 ms a tick.
