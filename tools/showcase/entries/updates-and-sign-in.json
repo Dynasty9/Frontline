@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/updates-and-sign-in.md",
+  "summary": "Updater restarts into an installed release from an idle menu; Online keeps the saved sign-in to the player's own game (helper processes no longer spend its refresh token) and seals it; frontline:// starts a headless copy that hands the link on, or starts the game when none is open.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Behaviour across launches and processes, not a look: tests/unit/sign_in_and_updates.gd checks the sealed sign-in, that helper copies neither read nor write it, the headless scheme command and when the restart may happen; tests/links.test.mjs hands a link from a copy started exactly as the scheme starts it to the open game. A still would show a corner notice.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

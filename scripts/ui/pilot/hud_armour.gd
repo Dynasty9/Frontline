@@ -105,12 +105,12 @@ func on_glass(p: Vector3) -> Vector2:
 func gun_on_glass() -> Vector2:
 	if not v.is_inside_tree():
 		return Vector2.INF
-	return on_glass(view.drawn().origin + (v.turret_pos() - v.position) + v.pilot_aim_dir() * 400.0)
+	return on_glass(view.gun_mark())
 
 
 func locked() -> Entity:
 	var e: Entity = v.world.entities.get(int(t.get("lock", 0)))
-	return e if e != null and is_instance_valid(e) and not e.gone else null
+	return e if is_instance_valid(e) and not e.gone else null
 
 
 ## Whether the gun the sight serves has a round up.

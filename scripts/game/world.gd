@@ -2563,19 +2563,31 @@ func _rebuild_uhash() -> void:
 	if perception:
 		contact_meta.resize((soldiers.size() + vehicles.size()) * 3)
 		contact_values.resize(contact_meta.size())
+	# (_hadd written out: this runs over every man every tick)
 	for s: Soldier in soldiers:
-		if s.life == Soldier.Life.HIDDEN:
+		var life := s.life
+		if life == Soldier.Life.HIDDEN:
 			continue
-		_hadd(s)
-		if perception and s.team >= 0 and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
-			var factor := terrain.concealment(s.position)
+		var pos := s.position
+		var k := Vector2i(floori(pos.x / HCELL), floori(pos.z / HCELL))
+		var a = _uhash.get(k)
+		if a == null:
+			a = []
+			_uhash[k] = a
+		a.append(s)
+		var team := s.team
+		if not perception:
+			if team >= 0:
+				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
+		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
+			var factor := terrain.concealment(pos)
 			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor *= 0.7
 			contact_meta[contact_count] = s.eid
-			contact_meta[contact_count + 1] = s.team
+			contact_meta[contact_count + 1] = team
 			contact_meta[contact_count + 2] = 0
-			contact_values[contact_count] = s.position.x
-			contact_values[contact_count + 1] = s.position.z
+			contact_values[contact_count] = pos.x
+			contact_values[contact_count + 1] = pos.z
 			contact_values[contact_count + 2] = factor
 			contact_count += 3
 	for v: Vehicle in vehicles:
