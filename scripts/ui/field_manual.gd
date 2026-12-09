@@ -153,6 +153,10 @@ const PATTERN := {
 	"field_bridge": "Bailey panel bridge, launched across in one span (Coalition) / pontoon bridge on open boats (Rebels)",
 }
 
+## The manual page for each vehicle category (see _vehicle_page).
+const VEHICLE_PAGE := {"light": "veh_light", "armour": "veh_armour", "support": "veh_support",
+	"logistics": "veh_support", "air": "veh_air", "naval": "boats"}
+
 var _cat := ""
 var _side := -1  # -1 both
 var _query := ""
@@ -1400,9 +1404,11 @@ func _build_entries() -> Array:
 			if Defs.VEHICLES[v].get("mg", "") == k:
 				sides[int(Defs.VEHICLES[v].team)] = true
 		var wt := -1 if sides.size() != 1 else int(sides.keys()[0])
-		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or k in ["mmg", "m2"],
+		var crew_served: bool = k in ["mmg", "m2"]
+		var wrole := "crew-served" if crew_served else ("small arm" if k in ["rifle", "ak", "smg", "lmg", "pistol"] else "vehicle weapon")
+		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or crew_served,
 			"sub": "%d dmg · %d m · %d rpm" % [int(w.dmg), int(w.range), int(rpm)], "pattern": PATTERN.get(k, ""),
-			"role": "crew-served" if k in ["mmg", "m2"] else ("vehicle weapon" if not k in ["rifle", "ak", "smg", "lmg", "pistol"] else "small arm"),
+			"role": wrole,
 			"desc": ", ".join(flags).capitalize() + ("." if not flags.is_empty() else "Bursts of %d-%d rounds." % [bmin, bmax]),
 			"stats": [
 				["Damage per hit", "%d" % int(w.dmg), float(w.dmg) / wmax.dmg],
@@ -1436,27 +1442,7 @@ func _build_entries() -> Array:
 			kit.append("%d mortar bombs" % int(u.mortar))
 		if int(u.get("drones", 0)) > 0:
 			kit.append("%d FPV drones" % int(u.drones))
-		var role := "rifleman"
-		if u.get("commander", false):
-			role = "the player himself"
-		elif u.get("crew", false):
-			role = "vehicle crew"
-		elif u.get("medic", false):
-			role = "medic"
-		elif u.get("engineer", false):
-			role = "engineer"
-		elif int(u.get("rockets", 0)) > 0:
-			role = "anti-tank"
-		elif int(u.get("manpads", 0)) > 0:
-			role = "anti-aircraft"
-		elif int(u.get("mortar", 0)) > 0:
-			role = "indirect fire"
-		elif int(u.get("drones", 0)) > 0:
-			role = "drone operator"
-		elif wk == "lmg":
-			role = "automatic rifleman"
-		elif u.get("bearer", false):
-			role = "casualty evacuation"
+		var role := _unit_role(u, wk)
 		var st := [
 			["Health", "%d" % int(u.hp), float(u.hp) / hmax],
 			["Weapon", (String(wd.get("name", "unarmed")) + ("  (%d dmg, %d m)" % [int(wd.dmg), int(wd.range)] if not wd.is_empty() else "")), -1.0],
@@ -1548,8 +1534,7 @@ func _build_entries() -> Array:
 		if by != "":
 			var br := String(Defs.UPGRADES[by].get("branch", "land"))
 			st2.append(["Unlocked by", "%s (%s doctrine)" % [String(Defs.UPGRADES[by].name), br], -1.0])
-		var vpage: String = "veh_air" if v.get("air", false) else {"light": "veh_light", "armour": "veh_armour", "support": "veh_support", "logistics": "veh_support", "air": "veh_air", "naval": "boats"}.get(
-			String(v.get("cat", "")), "veh_armour" if String(v.get("base", "")) in ["tank", "afv"] else ("veh_support" if String(v.get("base", "")) in ["spaa", "supply", "util", "arty"] else "veh_light"))
+		var vpage := _vehicle_page(v)
 		var rel := ["Built at " + where] if int(v.cost) > 0 else ["Drives supply from your depot to the FOBs"]
 		if v.has("faction"):
 			rel.append("%s - %s" % [String(v.faction), String(v.get("role", ""))])
@@ -1678,6 +1663,47 @@ func _build_entries() -> Array:
 				["Cost", "%d supply" % int(up.cost), -1.0], ["Research time", "%d s" % int(up.time), -1.0]],
 			"rel": ["Researched at the Research Post"]})
 	return out
+
+
+## A man's job on his entry's role line: the first of these that fits him.
+static func _unit_role(u: Dictionary, wk: String) -> String:
+	if u.get("commander", false):
+		return "the player himself"
+	if u.get("crew", false):
+		return "vehicle crew"
+	if u.get("medic", false):
+		return "medic"
+	if u.get("engineer", false):
+		return "engineer"
+	if int(u.get("rockets", 0)) > 0:
+		return "anti-tank"
+	if int(u.get("manpads", 0)) > 0:
+		return "anti-aircraft"
+	if int(u.get("mortar", 0)) > 0:
+		return "indirect fire"
+	if int(u.get("drones", 0)) > 0:
+		return "drone operator"
+	if wk == "lmg":
+		return "automatic rifleman"
+	if u.get("bearer", false):
+		return "casualty evacuation"
+	return "rifleman"
+
+
+## Which manual page a vehicle goes on: aircraft always on the air page, then
+## its own category, else a guess from the kind of hull it is built on.
+static func _vehicle_page(v: Dictionary) -> String:
+	if v.get("air", false):
+		return "veh_air"
+	var cat := String(v.get("cat", ""))
+	if VEHICLE_PAGE.has(cat):
+		return String(VEHICLE_PAGE[cat])
+	var base := String(v.get("base", ""))
+	if base in ["tank", "afv"]:
+		return "veh_armour"
+	if base in ["spaa", "supply", "util", "arty"]:
+		return "veh_support"
+	return "veh_light"
 
 
 ## Damage per second over a long fight: bursts with the pauses between them,
