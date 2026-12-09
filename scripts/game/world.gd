@@ -2617,8 +2617,8 @@ func _load_done() -> void:
 		for i in LOAD_STEPS.size():
 			print("LOAD view: %-26s %6d ms in %4d frames" % [LOAD_STEPS[i], _step_us[i] / 1000, _step_frames[i]])
 		var keys := load_us.keys()
-		keys.sort_custom(func(a, b): return int(load_us[a]) > int(load_us[b]))
-		for k in keys.slice(0, 40):
+		keys.sort_custom(func(a: String, b: String) -> bool: return int(load_us[a]) > int(load_us[b]))
+		for k: String in keys.slice(0, 40):
 			print("LOAD view cost: %-40s %7.1f ms  x%d" % [k, int(load_us[k]) / 1000.0, int(load_n.get(k, 0))])
 		load_prof = false
 		var bands := {}
