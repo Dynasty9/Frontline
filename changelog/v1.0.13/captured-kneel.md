@@ -1,5 +1,5 @@
 +++
-title = "Captured kneeling and crouched grenade throws"
+title = "Realistic kneeling and crouched grenade throws"
 summary = "The optional imported rifleman uses captured stationary stance changes and a crouched throw."
 kind = "improved"
 

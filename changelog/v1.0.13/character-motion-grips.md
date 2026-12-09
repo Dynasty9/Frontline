@@ -1,5 +1,5 @@
 +++
-title = "Steadier rifle grips and directional crouching"
+title = "Steadier rifle grips and crouching"
 summary = "Keep rifle grips through action changes, use matching directional crouch clips, and orbit the character with Alt."
 kind = "fixed"
 
