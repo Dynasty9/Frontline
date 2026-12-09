@@ -5,8 +5,21 @@ kind = "new"
 headline = true
 
 [[screenshots]]
+file = "flash.jpg"
+caption = "The first instant: the flash washes out the sky as the fireball forms"
+
+[[screenshots]]
 file = "fireball.jpg"
-caption = "Three seconds after the burst: the fireball rising on its stem"
+caption = "Two seconds after the burst: the fireball climbing as the dust wall races out"
+
+[[screenshots]]
+file = "mushroom.jpg"
+caption = "Eight seconds on: the cap rolls over a dark stem drawn up from the ground"
+
+[[videos]]
+file = "nuke.webm"
+poster = "nuke-poster.jpg"
+caption = "A tactical nuclear strike seen from a safe distance, from just before the burst to the mushroom cloud half a minute later."
 +++
 
 - **How to get it:** the last step of the land branch on the doctrine tree. That's *Nuclear Release* for the Coalition and *CSAT Special Weapons* for the Rebels. It costs 600 supply, takes two minutes, and needs Armoured Warfare or Armour Shipments first. After that the strike is on your fires list for 900 supply, once every fifteen minutes.
