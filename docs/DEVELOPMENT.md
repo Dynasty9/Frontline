@@ -1153,6 +1153,30 @@ unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
 
+### Profiling with Tracy
+
+Godot built with `profiler=tracy` records every frame on every thread: the
+engine's own work (physics, rendering server sync, drawing) and every GDScript
+function by name. `.github/workflows/tracy.yml` builds one for Linux and
+Windows (Godot and Tracy versions pinned at its top, cached), keeps each as
+an artifact (`godot-tracy-linux`, `godot-tracy-windows`: the editor binary
+plus `tracy-capture` and `tracy-csvexport`), and profiles a stress battle
+nightly with the capture uploaded as `tracy-stress-capture`.
+
+`tools/tracy_run.py` runs any command under it: it starts `tracy-capture`,
+runs the command (`{godot}` becomes the Tracy build), and when the game closes
+writes `capture.tracy` (open it in the Tracy app, `tracy-profiler`, from
+Tracy's releases at the same version), `zones.tsv` and `summary.txt`: the
+busiest zones, then the slowest frames each as a tree with the time not
+covered by any zone inside it.
+
+    python tools/tracy_run.py --tracy-dir PATH --out build/tracy/x -- \
+        {godot} --headless --path . -- --scenario=stress --units=300 --stress-mode=combat --quit-after=40
+
+The game's Tracy client listens on one port (8086, `--port`), so profile one
+process at a time: a battle's local server process has a client of its own,
+which isn't in the capture.
+
 ## Levels of detail
 
 Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
