@@ -210,6 +210,9 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 		return false
 	if full and not _valid_roads(state.get("roads")):
 		return false
+	# (the weather: recordings from before it could change mid-battle have none)
+	if state.has("mood") and not (state.mood is String and Atmosphere.MOODS.has(state.mood)):
+		return false
 	var records = state.get("entities" if full else "spawn")
 	if not records is Array or records.size() > 100000:
 		return false
@@ -383,6 +386,8 @@ func _apply(state: Dictionary, full: bool, effects: bool) -> void:
 	world.mission_info = state.mission
 	world.winner = int(state.get("winner", -1))
 	world.report = state.get("report", world.report)
+	if state.has("mood") and String(state.mood) != world.mood:
+		world.take_mood(String(state.mood))
 	if full:
 		world.report = state.get("report", {})
 		world._rpc_roads(state.get("roads", map.roads))

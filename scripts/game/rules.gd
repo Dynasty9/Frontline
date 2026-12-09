@@ -825,6 +825,26 @@ func capture_fob(f: Structure, new_team: int) -> void:
 	_check_victory()
 
 
+## A wrecked FOB shelled flat (Structure._razed): gone, as if it had been
+## taken, but nobody gets its dump. (f has already been despawned.)
+func fob_razed(f: Structure, old: int) -> void:
+	world.battle.fob_razed(f, old)
+	world.send_msg(old, "alert", "FOB %s has been razed to the ground! Everything in its dump is lost." % f.sname, f.position)
+	world.send_msg(1 - old, "info", "The enemy's FOB %s has been razed." % f.sname, f.position)
+	rebuild_network(old)
+	_check_victory()
+
+
+## A side's HQ overrun (Structure._hq_tick): the battle is over.
+func capture_hq(hq: Structure, taker: int) -> void:
+	world.stat("hq_captured")
+	world.battle.hq_captured(hq, taker)
+	world.send_msg(taker, "info", "We've taken the enemy HQ!", hq.position)
+	world.send_msg(hq.team, "alert", "Our HQ has fallen!", hq.position)
+	if world.mission == null:
+		world.declare_winner(taker)
+
+
 ## A town or village changes hands: its flag comes down, whatever is in the
 ## dump goes with it, and its lorry now drives for the new holder.
 func capture_town(tn: Structure, new_team: int) -> void:
@@ -1528,7 +1548,7 @@ func team_summary() -> Array:
 						role = "support"
 				pl = s.plan.info() + [role]
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
-			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill]
+			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}
 		for s in world.squads.values():
