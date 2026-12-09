@@ -987,7 +987,7 @@ const SMOKE_LOOKS: Array[Dictionary] = [
 		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
 	{"c0": Color(0.03, 0.031, 0.034), "c1": Color(0.075, 0.077, 0.082), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
 		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.1, "life": 9.0, "frames": Vector2(19.0, 54.0), "dens": 1.0, "count": 1.8,
-		"plume": [Color(0.09, 0.085, 0.08), Color(0.24, 0.23, 0.22), 0.7, 1.35], "shade": 0.9},
+		"plume": [Color(0.09, 0.088, 0.088), Color(0.24, 0.235, 0.235), 1.0, 1.35], "shade": 0.9},
 	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.45, "soot": 0.0,
 		"rise": 1.0, "lift": 1.3, "lean": 1.0, "grow": 1.3, "life": 9.5, "frames": Vector2(27.0, 60.0), "dens": 0.55, "count": 0.9,
 		"plume": [Color(0.5, 0.51, 0.53), Color(0.96, 0.96, 0.95), 0.9, 0.9], "shade": 0.75},
@@ -1531,11 +1531,18 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	pm_set(sm, &"emission_ring_inner_radius", r * 0.3)
 	# (spilt fuel's black smoke climbs off it in a column, as the wreck's does,
 	# and is no broader than the burning pool: the wreck still shows under it)
-	pm_set(sm, &"scale_min", (1.0 if oily else 2.4) * DUST_GROW)
-	pm_set(sm, &"scale_max", (1.8 if oily else 4.0) * DUST_GROW)
-	# (small where it leaves the grass, opening out into a broad drifting
-	# haze as the wind lays it over: the puffs overlap into one veil)
-	pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
+	pm_set(sm, &"scale_min", (1.9 if oily else 2.4) * DUST_GROW)
+	pm_set(sm, &"scale_max", (2.8 if oily else 4.0) * DUST_GROW)
+	if oily:
+		# (few and broad, ragged wisps drawn in towards the wreck's column,
+		# not a scatter of small black balls round it)
+		sm.set(&"amount", maxi(8, int(int(sm.get(&"amount")) * 0.45)))
+		sm.set_meta(&"amount", sm.get(&"amount"))
+		pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
+	else:
+		# (small where it leaves the grass, opening out into a broad drifting
+		# haze as the wind lays it over: the puffs overlap into one veil)
+		pm_set(sm, &"scale_curve", _curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
 	# (thin over open grass; brush and scrub, with more to burn and more of
 	# it green, put up more, and browner)
 	Mats.set_inst(sm, &"smoke_density", 1.0 if oily else float(SMOKE_LOOKS[SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
