@@ -27,5 +27,5 @@ caption = "The fire scenario at dusk: the grass fire's smoke is a thin drifting 
   front where the grass is catching, not off the burnt ground inside it, and you can see through it.
 - **Dying fires pale.** As a fire burns down, its smoke thins to the grey-white of smouldering, even over a
   burnt-out wreck.
-- No new emitters. Most fires draw as many smoke particles as before. A burning vehicle draws about a third
+- No new emitters. Most fires draw as many smoke particles as before. A burning vehicle draws about 60%
   more, which keeps its taller column dense.

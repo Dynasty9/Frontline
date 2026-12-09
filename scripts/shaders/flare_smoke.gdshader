@@ -123,7 +123,7 @@ void fragment() {
 	vec3 tint = mix(COLOR.rgb, smoulder_col.rgb, smoulder_col.a);
 	float sooty = soot * (1.0 - smoulder_col.a);
 	lit = mix(lit, pow(max(lit, 0.0), 2.2) * 2.2, sooty);
-	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6) * (1.0 - 0.55 * sooty));
+	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6) * (1.0 - 0.8 * sooty));
 	// (the flames' glow on soot is light scattered back off its underside:
 	// black smoke still shows orange where it leaves the fire)
 	color += mix(tint, vec3(0.3), sooty * 0.7) * local_light * v_local;
@@ -145,6 +145,6 @@ void fragment() {
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	float fade = smoothstep(0.0, soft_depth, -scene.z / scene.w + VERTEX.z);
 	ALBEDO = color;
-	float dense = mix(p.a, 1.0 - pow(1.0 - p.a, 3.0), sooty);
+	float dense = mix(p.a, 1.0 - pow(1.0 - p.a, 2.0), sooty);
 	ALPHA = dense * COLOR.a * fade * smoke_density;
 }
