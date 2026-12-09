@@ -32,6 +32,9 @@ var loading_backdrop: TopoBackdrop
 var resim := false
 var total := 0.0  # (a replay played from its orders) how long the battle went on, from its orders' end
 var simulated: ProgressBar
+## (resim) how the replay compares with the battle as played, from the
+## fingerprints in its orders (OrderFeed writes verify.json beside the recording)
+var verify: Dictionary = {}
 
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
 
@@ -292,6 +295,9 @@ func _refresh() -> void:
 		return
 	manifest = next
 	if resim:
+		var checks: Variant = JSON.parse_string(FileAccess.get_file_as_string(source.path_join("verify.json")))
+		if checks is Dictionary:
+			verify = checks
 		follow_live = false
 		simulated.visible = manifest.get("status") == "live"
 	if follow_live and sequence >= 0 and manifest.get("status") == "live":
@@ -424,7 +430,7 @@ func _process(dt: float) -> void:
 	Engine.time_scale = 0.0 if busy or failed else speed
 	if failed or busy:
 		return
-	if not refreshing and Time.get_ticks_msec() >= poll_at and manifest.get("status", "live") != "complete":
+	if not refreshing and Time.get_ticks_msec() >= poll_at and (manifest.get("status", "live") != "complete" or resim and not verify.get("done", false)):
 		_refresh()
 	if sequence < 0 or not is_instance_valid(main.world):
 		return
@@ -459,8 +465,18 @@ func _update_label() -> void:
 	var state := String(manifest.get("status", "complete"))
 	label.text = "%02d:%02d / %02d:%02d · %s%s" % [int(position) / 60, int(position) % 60,
 		int(manifest.duration) / 60, int(manifest.duration) % 60, state.to_upper(),
-		(" · Simulating · %02d:%02d played" % [int(manifest.duration) / 60, int(manifest.duration) % 60] if state == "live" else " · Replayed from its orders") if resim
+		(" · Simulating · %02d:%02d played" % [int(manifest.duration) / 60, int(manifest.duration) % 60] if state == "live" else " · Replayed from its orders") + _verdict() if resim
 		else (" · Live · a few seconds behind" if state == "live" else " · Recorded by host")]
+
+
+## Whether the replay still matches the battle as it was played.
+func _verdict() -> String:
+	var drift := float(verify.get("drift_at", -1.0))
+	if drift >= 0.0:
+		return " · Stopped matching the battle as played at %02d:%02d" % [int(drift) / 60, int(drift) % 60]
+	if int(verify.get("of", 0)) == 0:
+		return ""
+	return " · Matches the battle as played (%d checks)" % int(verify.get("checked", 0))
 
 
 func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:

@@ -28,7 +28,7 @@ function run(args, extra = []) {
   });
 }
 
-const feed = (output) => output.split("\n").filter((l) => /ORDERFEED (done|checkpoint.*(differ=[1-9]|missing=[1-9]))/.test(l)).join("\n");
+const feed = (output) => output.split("\n").filter((l) => /ORDERFEED (done|drift|checkpoint.*(differ=[1-9]|missing=[1-9]))/.test(l)).join("\n");
 
 async function playedAgain(dir, orders) {
   const kinds = {};
@@ -40,6 +40,9 @@ async function playedAgain(dir, orders) {
   assert.equal(again.code, 0, again.output);
   assert.doesNotMatch(again.output, /SCRIPT ERROR/);
   assert.match(again.output, /ORDERFEED done checkpoints=([1-9]\d*) diverged_at=never/, feed(again.output));
+  // The orders file's own fingerprints (one every 2 s of battle) all match too.
+  const sums = again.output.match(/fingerprints=(\d+)\/(\d+) drift=(\S+)/);
+  assert.ok(sums && Number(sums[2]) > 0 && sums[1] === sums[2] && sums[3] === "never", feed(again.output));
   return kinds;
 }
 

@@ -21,6 +21,8 @@ extends RefCounted
 ##   @pilot    a player's hands on a vehicle or his commander (Pilot.take_input)
 ##   @ping     a player marked a spot, which an AI ally answers (CoCommand)
 ##   @joined / @left / @rejoined   a player came or went (World.player_joined)
+##   @sum      the battle's fingerprint every 2 s (fingerprint): a replay checks
+##             itself against it as it plays, and says if it ever stops matching
 ##   @at       how far the battle had got (every few seconds: the replay of a
 ##             game closed outright, which wrote no @end, runs to the last)
 ##   @name     a program commanding a side gave its name (the bot API)
@@ -30,6 +32,8 @@ const FORMAT := 2
 const EXTENSION := "flr"
 ## How often a battle notes how far it's got (ticks), when nothing else came.
 const AT_EVERY := 150
+## How often the battle's fingerprint is kept (ticks: every 2 s at normal speed).
+const SUM_EVERY := 60
 
 var file: FileAccess
 var path := ""
@@ -78,6 +82,10 @@ func tick(world: World, dt: float, held: bool) -> void:
 		_began = true
 		if _idle > 0:
 			_note(0, {"t": "@idle", "n": _idle, "dt": dt})
+	if world.battle_ticks % SUM_EVERY == 0 and world.battle_ticks > 0:
+		# (before the tick, after the inputs that came since the last: where
+		# OrderFeed, having given them again, takes its own to compare)
+		_note(world.battle_ticks, {"t": "@sum", "h": fingerprint(world)})
 	if dt != _dt:
 		_dt = dt
 		_note(world.battle_ticks, {"t": "@dt", "dt": dt})
@@ -144,6 +152,29 @@ static func path_for(world: World) -> String:
 		return world.recording.folder.path_join("orders." + EXTENSION)
 	var stamp := Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")
 	return "user://replays/%s-%d.%s" % [stamp, Time.get_ticks_usec() % 100000, EXTENSION]
+
+
+## Every soldier's and vehicle's state as the players are sent it (where each
+## is, which way he faces, his health, what he's doing), the battle's random
+## draws and its clock, folded into one number. Two battles with the same
+## fingerprint at a tick are, as far as anyone can see, the same battle.
+static func fingerprint(world: World) -> int:
+	var live: Array = []
+	for e: Entity in world.soldiers + world.vehicles:
+		if not e.gone:
+			live.append(e)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	for packet: PackedByteArray in world._build_snapshot(live, -1):
+		ctx.update(packet)
+	var tail := PackedByteArray()
+	tail.resize(24)
+	tail.encode_s64(0, world.rng.state)
+	tail.encode_s64(8, live.size())
+	tail.encode_double(16, world.time)
+	ctx.update(tail)
+	# (the first 6 bytes: exact as a JSON number, and a chance in 2^48 that two battles share one)
+	return ctx.finish().decode_u64(0) & 0xFFFFFFFFFFFF
 
 
 ## The whole file, compressed, for the players to take home (World.declare_winner).

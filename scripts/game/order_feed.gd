@@ -13,7 +13,10 @@ extends Node
 ## speed it was played at changes that). Headless with
 ## --record-replay it makes the recording the replay viewer watches while it's
 ## being made (main.watch_orders), and quits at the battle's end:
-##   ORDERFEED done t=612.0 ticks=18360 orders=211
+##   ORDERFEED done t=612.0 ticks=18360 orders=211 fingerprints=306/306 drift=never
+## Every 2 s of battle the orders file holds a fingerprint of the battle as it
+## was played (BattleOrders.fingerprint): each one is compared as the replay
+## reaches it, and verify.json in the recording tells the viewer the result.
 ##
 ## --check-replay=FOLDER compares every soldier and vehicle, at each of a
 ## recording's checkpoints, with what was recorded when the battle was played:
@@ -45,6 +48,10 @@ var hooked := false
 var drive := false
 var done := false
 var won_at := -1
+var sums: Dictionary = {}  # tick -> the battle's fingerprint then, as it was played (BattleOrders.fingerprint)
+var matched := 0
+var summed := 0  # fingerprints compared so far
+var drift_at := -1.0  # battle time the replay first stopped matching (-1: never)
 
 
 func _ready() -> void:
@@ -75,6 +82,8 @@ func _ready() -> void:
 				speeds.append([at, float(d.dt)])
 			"@at":
 				pass
+			"@sum":
+				sums[at] = int(d.h)
 			"@end":
 				end_tick = at
 				end_winner = int(d.get("winner", -1))
@@ -146,6 +155,32 @@ func _before_tick(world: World) -> void:
 	while next < orders.size() and int(orders[next][0]) <= world.battle_ticks:
 		_give(world, int(orders[next][1]), (orders[next][2] as Dictionary).duplicate(true))
 		next += 1
+	if sums.has(world.battle_ticks):
+		_check_sum(world, int(sums[world.battle_ticks]))
+
+
+## The battle as replayed against its fingerprint as played: the replay says
+## (ORDERFEED, and the viewer through verify.json) whether it is still the same battle.
+func _check_sum(world: World, played: int) -> void:
+	summed += 1
+	var ok := BattleOrders.fingerprint(world) == played
+	if ok:
+		matched += 1
+	elif drift_at < 0.0:
+		drift_at = world.time
+		print("ORDERFEED drift at t=%.1f (tick %d): the replay stopped matching the battle as played" % [world.time, world.battle_ticks])
+	if not ok or summed % 15 == 1:
+		_write_verify(world, false)
+
+
+## verify.json beside the replay's recording, which the viewer reads to say
+## whether what it shows is still the battle as it was played.
+func _write_verify(world: World, finished: bool) -> void:
+	if not world.recording:
+		return
+	var f := FileAccess.open(world.recording.folder.path_join("verify.json"), FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"checked": summed, "matched": matched, "drift_at": drift_at, "of": sums.size(), "done": finished}))
 
 
 func _late(world: World) -> void:
@@ -179,7 +214,8 @@ func _give(world: World, peer: int, d: Dictionary) -> void:
 ## (a process started to make it) the game quits.
 func _finish(world: World) -> void:
 	done = true
-	print("ORDERFEED done t=%.1f ticks=%d orders=%d" % [world.time, world.battle_ticks, next + next_own])
+	print("ORDERFEED done t=%.1f ticks=%d orders=%d fingerprints=%d/%d drift=%s" % [world.time, world.battle_ticks, next + next_own, matched, summed, "never" if drift_at < 0.0 else "%.1f" % drift_at])
+	_write_verify(world, true)
 	if world.recording:
 		world.recording.flush(true)
 	if main.args.has("check-replay"):
@@ -201,7 +237,8 @@ func _check(world: World) -> void:
 func _report_check() -> void:
 	if last_time < 0.0:
 		return
-	print("ORDERFEED done checkpoints=%d diverged_at=%s orders_given=%d/%d" % [checked, "never" if diverged < 0 else "%.1f" % diverged, next + next_own, orders.size() + own.size()])
+	print("ORDERFEED done checkpoints=%d diverged_at=%s orders_given=%d/%d fingerprints=%d/%d drift=%s" % [checked, "never" if diverged < 0 else "%.1f" % diverged, next + next_own, orders.size() + own.size(),
+		matched, summed, "never" if drift_at < 0.0 else "%.1f" % drift_at])
 	last_time = -1.0
 	checkpoints.clear()
 
