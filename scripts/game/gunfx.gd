@@ -520,7 +520,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
 	var fx := Settings.fx_mult()
 	var rk := minf(read_k(cam_d), 2.6)  # (a flash is a light: it reads sooner than dust)
-	var fr: float = m[0] * rk
+	var fr: float = m[0] * rk * 1.5
 	var fl: float = m[1] * rk
 	var fw: float = m[2] * rk
 	var life: float = m[3] * 1.4  # (held two frames: one reads as a flicker)
@@ -548,7 +548,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 			var pd := (dir + side.rotated(dir, r0 + i * TAU / 3.0) * 0.7).normalized()
 			flame(p, pd * fl * randf_range(0.25, 0.38), fw * 0.4, life * 0.6, HOT)
 	if cam_d < 90.0:
-		light(p + dir * 0.3, float(m[4]) * 1.5, 3.0 + float(m[4]) * 3.0)
+		light(p + dir * 0.3, float(m[4]) * 2.2, 4.0 + float(m[4]) * 4.0)
 	if cam_d < 110.0 and randf() < fx:
 		# the gas behind the round: burning for an instant, then smoke
 		puff(p + dir * 0.05, dir * randf_range(2.0, 4.0) * sqrt(s) + _jit(0.2), 0.02 + 0.03 * s, 0.08 + 0.22 * s, randf_range(0.35, 0.6), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.3 + 0.15 * minf(s, 1.5)), 8.0, 0.15, 0.0, 0.5, 0.0, 0.03 + 0.03 * s)
@@ -799,7 +799,7 @@ func wp_burst(p: Vector3, cam_d: float) -> void:
 func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
 	var q := clampf(1.3 - cam_d / 140.0, 0.3, 1.0) * Settings.fx_mult()
 	var mark_cal := cal
-	cal *= 1.1 * read_k(cam_d)  # (over life size, to read from where the camera is)
+	cal *= 1.5 * read_k(cam_d)  # (over life size, to read from where the camera is)
 	var gy := ground_y(p)
 	var sc := sqrt(cal)
 	var sv := sqrt(mark_cal * 1.1)  # (what's thrown out flies at its real speed, however big it's drawn)
@@ -831,11 +831,11 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 				var sd := Vector3(cos(r0 + i * TAU / 4.0), 0.12, sin(r0 + i * TAU / 4.0))
 				puff(p + Vector3(0, 0.04, 0), sd * randf_range(2.5, 4.0) * sv, 0.05 * cal, randf_range(0.22, 0.32) * cal, randf_range(0.7, 1.1), Color(SOIL.r * 0.75, SOIL.g * 0.75, SOIL.b * 0.75, 0.6), 6.0, 0.03, 0.0, 0.5, delay)
 			# and the dust it leaves hanging, drifting off on the wind
-			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.4, 0.6) * cal, randf_range(1.6, 2.6), Color(SOIL.r, SOIL.g, SOIL.b, 0.3), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
+			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.45, 0.65) * cal, randf_range(2.4, 3.4), Color(SOIL.r * 0.7, SOIL.g * 0.7, SOIL.b * 0.7, 0.5), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sv, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
-			for i in int(3.0 * q * cal + 1.0):
-				var ce := randf_range(0.025, 0.045) * sc
+			for i in int(3.0 * q * cal + 2.0):
+				var ce := randf_range(0.03, 0.06) * sc
 				chunk(p + Vector3(0, 0.03, 0), (d + _jit(0.5)) * randf_range(2.0, 4.5) * sv, Vector3(ce, ce * 0.8, ce), randf_range(5.0, 9.0), Color(0.2, 0.16, 0.11) * randf_range(0.8, 1.15), gy, 14.0, 0.4, delay)
 		Fx.HIT_STONE:
 			# grit and stone dust blown hard back off the face, chips flying, now
@@ -1194,11 +1194,15 @@ void vertex() {
 		// across the whole view as a beam and the cap below can't see it
 		float zh = -(VIEW_MATRIX * vec4(from + d0 * head, 1.0)).z;
 		float zt = -(VIEW_MATRIX * vec4(from + d0 * tail, 1.0)).z;
-		if (zh < 1.0 && PROJECTION_MATRIX[3][3] < 0.5) {
-			if (zt <= 1.0) {
+		// (either end: a round flying away from a gun behind the camera has
+		// its tail there)
+		if (PROJECTION_MATRIX[3][3] < 0.5 && (zh < 1.0 || zt < 1.0)) {
+			if (zh < 1.0 && zt < 1.0) {
 				head = tail;  // (all of it by the camera: not drawn)
-			} else {
+			} else if (zh < 1.0) {
 				head = tail + (head - tail) * (zt - 1.0) / max(zt - zh, 1e-4);
+			} else {
+				tail = head - (head - tail) * (zh - 1.0) / max(zh - zt, 1e-4);
 			}
 		}
 		vec4 ch = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * head, 1.0));
