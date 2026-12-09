@@ -1155,7 +1155,7 @@ unfinished optimization as a harness error.
 
 ### Profiling with Tracy
 
-Godot built with `profiler=tracy` records every frame on every thread: the
+Godot compiled with `profiler=tracy` records every frame on every thread: the
 engine's own work (physics, rendering server sync, drawing) and every GDScript
 function by name. `.github/workflows/tracy.yml` builds one for Linux and
 Windows (Godot and Tracy versions pinned at its top, cached), keeps each as

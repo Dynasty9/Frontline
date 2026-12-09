@@ -2,7 +2,7 @@
 """Run the game (or any tool that runs it) under the Tracy profiler, and say
 where the slow frames went.
 
-Needs a Godot built with Tracy (profiler=tracy; .github/workflows/tracy.yml
+Needs a Godot compiled with Tracy (profiler=tracy; .github/workflows/tracy.yml
 builds one for Linux and Windows and keeps it as an artifact) and Tracy's
 command-line tools tracy-capture and tracy-csvexport from the same Tracy
 version. Point at them with --tracy-dir (or FL_TRACY_DIR), a folder holding

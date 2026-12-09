@@ -1,4 +1,4 @@
-# Godot built with the Tracy profiler, and a battle profiled with it.
+# Godot compiled with the Tracy profiler, and a battle profiled with it.
 #
 # The engine is built once per Godot and Tracy version (pinned below) for
 # Linux and Windows and cached; each is kept as an artifact with Tracy's
