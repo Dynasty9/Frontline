@@ -3,7 +3,7 @@ description: >-
   Builds (or restores) the numeric simulation extension, fetches Godot, and
   imports the project, failing if any script doesn't compile. Each of
   check.yml's shards starts with this. Leaves Godot at ~/godot/godot
-  (on Windows the console build, ~/godot/godot.exe, so output reaches the log).
+  (on Windows a script running the console build, so output reaches the log).
 
 inputs:
   godot-version:
@@ -50,7 +50,10 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then
           curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
           unzip -q godot.zip -d ~/godot
-          mv ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe ~/godot/godot.exe
+          # (the console build finds the game by its own name beside it, so it
+          # keeps that name and ~/godot/godot runs it)
+          printf '#!/usr/bin/env bash\nexec "$(dirname "$0")/Godot_v%s-stable_win64_console.exe" "$@"\n' "$GODOT_VERSION" > ~/godot/godot
+          chmod +x ~/godot/godot
         else
           curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -q godot.zip -d ~/godot
