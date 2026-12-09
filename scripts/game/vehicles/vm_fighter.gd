@@ -96,10 +96,10 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 		for j in n:
 			var j1 := (j + 1) % n
 			var f := fn[i * n + j]
-			var na := _vn(fn, nr, n, i, j, f, cs)
-			var nb := _vn(fn, nr, n, i, j1, f, cs)
-			var nc := _vn(fn, nr, n, i + 1, j1, f, cs)
-			var nd := _vn(fn, nr, n, i + 1, j, f, cs)
+			var na := VehicleProfiles.smooth_normal(fn, nr, n, i, j, f, cs)
+			var nb := VehicleProfiles.smooth_normal(fn, nr, n, i, j1, f, cs)
+			var nc := VehicleProfiles.smooth_normal(fn, nr, n, i + 1, j1, f, cs)
+			var nd := VehicleProfiles.smooth_normal(fn, nr, n, i + 1, j, f, cs)
 			_tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
 			_tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
 	if caps:
@@ -117,22 +117,9 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 				pn = -pn
 			for i in n:
 				_tri(vs, ns, c0, r[i], r[(i + 1) % n], pn, pn, pn, pn)
-	var am := _mesh(vs, ns)
+	var am := Res.triangles(vs, ns)
 	_mc[kk] = am
 	return am
-
-
-## The smoothed normal at ring vi, point vj, as seen from the quad facing f.
-static func _vn(fn: PackedVector3Array, nr: int, n: int, vi: int, vj: int, f: Vector3, cs: float) -> Vector3:
-	var s := Vector3.ZERO
-	for qi in [vi - 1, vi]:
-		if qi < 0 or qi > nr - 2:
-			continue
-		for qj in [(vj - 1 + n) % n, vj]:
-			var g := fn[qi * n + qj]
-			if g.dot(f) >= cs:
-				s += g
-	return s.normalized() if s.length_squared() > 1e-12 else f
 
 
 ## One triangle, wound the way Godot draws front faces (clockwise from the
@@ -149,18 +136,6 @@ static func _tri(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: 
 		ns.append_array([na, nb, nc])
 
 
-static func _mesh(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	if not vs.is_empty():
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		Mats.keep_arrays(am, arr)
-	return am
-
-
 ## A flat polygon facing nrm, fanned from its centre c (by default the
 ## points' centroid), so star shapes work.
 static func _poly_mesh(pts: PackedVector3Array, nrm: Vector3, c := Vector3.INF) -> ArrayMesh:
@@ -170,7 +145,7 @@ static func _poly_mesh(pts: PackedVector3Array, nrm: Vector3, c := Vector3.INF) 
 	var ns := PackedVector3Array()
 	for i in pts.size():
 		_tri(vs, ns, c, pts[i], pts[(i + 1) % pts.size()], nrm, nrm, nrm, nrm)
-	return _mesh(vs, ns)
+	return Res.triangles(vs, ns)
 
 
 ## A thin plate t thick through the quad a-b-c-d (a-b one end, d-c the other):
@@ -597,7 +572,7 @@ static func _lines(k: VehicleModels, p: Node3D, key: String, segs: Array, w: flo
 			var s := nn.cross(b - a).normalized() * (w * 0.5)
 			_tri(vs, ns, a - s, b - s, b + s, nn, nn, nn, nn)
 			_tri(vs, ns, a - s, b + s, a + s, nn, nn, nn, nn)
-		_mc[kk] = _mesh(vs, ns)
+		_mc[kk] = Res.triangles(vs, ns)
 	_put(k, p, _mc[kk], "aircraft", col, Vector3.ZERO, Vector3.ZERO, false)
 
 
