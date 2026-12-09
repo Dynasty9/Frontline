@@ -184,3 +184,30 @@ pointing to the local matchmaker. The standalone iframe URL is
 positions, and malformed input. Matchmaker tests cover authorization, delayed
 reads, restart persistence, ordering, retries, and expiry. Website stories cover
 available, delayed, unavailable, and expired recordings.
+
+## Across computers
+
+A replay from orders is exact on the same kind of computer it was played on
+(a 15-minute 2 km battle: 450 of 450 fingerprints on Windows after Windows, and
+on Linux after Linux). Between Linux and Windows it isn't yet: the two build a
+different map from the same seed (the landform's heights differ in the last
+bits, so a different number of buildings is placed), and soldiers' facings
+differ in the last bits from the first tick. The systems' maths libraries round
+sine, cosine, powers and the like differently; arithmetic itself is the same.
+
+Making them agree goes in pieces, each measured by `.github/workflows/crossplatform.yml`:
+it plays `tests/fixtures/xplat/battle.flr` on Linux and Windows runners with
+`--state-dump=DIR` (`scripts/game/state_dump.gd`: the generated map's arrays and
+structures, then every soldier and vehicle each tick, as exact bits) and
+`tools/xplat/compare.py` names the first thing that differs; the Windows run's
+`fingerprints=M/N` says how far into the battle it still matches.
+
+1. The check itself (this workflow).
+2. Map generation from exact maths.
+3. The battle's maths, a few systems at a time, first differences first.
+4. Physics (Jolt), in its cross-platform deterministic mode or around it.
+5. Mac.
+
+To compare two computers by hand: play the same file on each with
+`--play-orders=FILE --state-dump=DIR --quit-after=12`, then
+`python3 tools/xplat/compare.py DIR_A DIR_B`.

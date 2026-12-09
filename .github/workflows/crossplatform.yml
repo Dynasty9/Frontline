@@ -1,0 +1,104 @@
+# Replays across computers: the same battle's orders (tests/fixtures/xplat/
+# battle.flr, a 15-minute 2 km battle played on Linux) played again on Linux and
+# on Windows, each writing its state as exact bits (--state-dump) for the first
+# ten seconds and checking the battle's own fingerprints all the way through.
+# The summary says how far into the battle Windows still matches the battle as
+# it was played, and the first thing that differs between the two (a map cell,
+# a structure, a soldier), via tools/xplat/compare.py.
+#
+# Report only, for now: the two don't match yet, and making them is being done
+# in pieces (docs/REPLAYS.md, "Across computers"). Set REQUIRE to true once they
+# do, so a change that breaks it fails.
+name: Cross-platform replays
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/**
+      - native/**
+      - tests/fixtures/xplat/**
+      - tools/xplat/**
+      - .github/workflows/crossplatform.yml
+      - .github/actions/godot/**
+  pull_request:
+    paths:
+      - scripts/**
+      - native/**
+      - tests/fixtures/xplat/**
+      - tools/xplat/**
+      - .github/workflows/crossplatform.yml
+      - .github/actions/godot/**
+  workflow_dispatch:
+
+concurrency:
+  group: crossplatform-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  REQUIRE: false
+  DUMP_TICKS: 300
+
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+      - name: Play the battle again from its orders
+        shell: bash
+        run: |
+          ~/godot/godot --headless --fixed-fps 30 --path . -- --play-orders=tests/fixtures/xplat/battle.flr \
+            --state-dump="$(pwd -W 2>/dev/null || pwd)/dump" --state-dump-ticks=$DUMP_TICKS 2>&1 | tee play.log | grep -E "ORDERFEED|SCRIPT ERROR"
+          grep "ORDERFEED done" play.log > dump/feed.txt
+          grep "ORDERFEED drift" play.log >> dump/feed.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dump-${{ runner.os }}
+          path: dump
+          retention-days: 7
+
+  compare:
+    needs: play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dumps
+      - name: Compare Linux with Windows
+        run: |
+          set +e
+          python3 tools/xplat/compare.py dumps/dump-Linux dumps/dump-Windows --json compare.json > compare.txt
+          same=$?
+          {
+            echo "## Replays across computers"
+            echo
+            echo "The fixture battle (played on Linux) played again from its orders:"
+            echo
+            echo '```'
+            echo "Linux:   $(head -c 400 dumps/dump-Linux/feed.txt)"
+            echo "Windows: $(head -c 400 dumps/dump-Windows/feed.txt)"
+            echo '```'
+            echo
+            if [ $same -eq 0 ]; then
+              echo "The first $DUMP_TICKS ticks are identical to the bit, map included."
+            else
+              echo "First differences, in the order the game makes things (map, structures, then each tick):"
+              echo
+              echo '```'
+              head -c 6000 compare.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat compare.txt
+          if [ "$REQUIRE" = true ] && [ $same -ne 0 ]; then exit 1; fi
+          exit 0
