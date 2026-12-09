@@ -1,10 +1,22 @@
 {
   "entry": "changelog/unreleased/play-vs-ai-adviser.md",
   "summary": "Play vs AI's adviser suggests the nearest towns to take, in the missions' lettered style, and says a quiet word when supply or squads sit idle or a FOB is attacked.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "The earlier stills and clips were software renders and are dropped under the GPU-only rule. A clip of the panel, ground ring and minimap markers recorded on a real GPU can replace this text when one is made.",
-  "source_ref": "HEAD",
-  "sources": [],
-  "output": null
+  "medium": "motion",
+  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop) at 1920x1080 on an RTX 3090, engine --fixed-fps 30: --host --team=0 --seed=4 --timescale=3 --zoom=125 --pitch=-38, camera centred between suggestions A and B, timescale dropped to 1 at T+84 s and every frame saved from there (a capture hook used only for this recording, not committed). Seconds 87-99 at normal speed, the supply word appears at about 4 s; VP9, no audio. Poster is a frame of the same clip.",
+  "rationale": "The adviser is HUD and map furniture that comes and goes during play: a short clip at normal speed shows the lettered suggestions on the panel, ground and minimap, and the quiet word arriving under them, which a still or text can't. Recorded on a real GPU, replacing the earlier software renders.",
+  "source_ref": "adf8e31d",
+  "sources": [
+    {
+      "file": "changelog/unreleased/play-vs-ai-adviser/adviser.webm",
+      "sha256": "089ec27614b6573b2ccff452b4f0d5b1d84d7eadabcd76564f997543131fa785",
+      "caption": "The adviser suggests two villages, lettered A and B, then says a word about unspent supply"
+    },
+    {
+      "file": "changelog/unreleased/play-vs-ai-adviser/adviser.jpg",
+      "sha256": "6d278033b7d9bff35cb6e792dc764adbf7b2143dfc79a6a3377e3382e064fe82",
+      "caption": "Suggested villages A and B on the ground, the panel and the minimap, with the supply word"
+    }
+  ],
+  "output": null,
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows"
 }

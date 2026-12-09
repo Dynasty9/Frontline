@@ -2,6 +2,12 @@
 title = "An adviser for Play vs AI"
 summary = "In Play vs AI an adviser now points you at the nearest towns to take, and says a quiet word when supply piles up, squads stand idle or a FOB comes under attack."
 kind = "new"
+
+[[videos]]
+file = "adviser.webm"
+poster = "adviser.jpg"
+caption = "The adviser suggests two villages to take, lettered A and B on the ground and the minimap, then says a quiet word when supply sits unspent."
+
 +++
 
 - The adviser suggests up to two towns to take, nearest first, lettered and marked on the ground and the minimap
