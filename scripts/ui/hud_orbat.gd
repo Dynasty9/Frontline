@@ -368,6 +368,8 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	var tag := String(sym[1])
 	if tag != "":
 		x += 5.0 + UiKit.caps_at(self, Vector2(x + 5.0, y + 17), tag, 10, UiKit.FAINT)
+	if int(st.vet) > 0:
+		x += 6.0 + MapSymbols.vet_chevrons(self, x + 6.0, y + 12.0, int(st.vet), -1.0)
 	# strength: a pip per man, at the end
 	var alive := 0
 	var hurt := 0
