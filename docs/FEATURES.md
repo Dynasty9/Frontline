@@ -596,9 +596,11 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
   it up in later chats, never about a man to his face. After each fight a man who came through whole gets a
   little steadier and more drilled; one who lost friends and is worn out loses nerve; his temper is read again,
   so a nervous kid can harden into a steady soldier over a battle and a steady one can break. A nervous man told
-  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). Feelings show as a small badge
+  to move out under heavy fire hesitates a beat ("Wait... okay. Going."). A medic with a heart, once it's quiet,
+  patches up a wounded enemy nearby, who stops bleeding out and holds his fire. Feelings show as a small badge
   over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
-  a start (fear), a chevron (resolve), a scribble (shaken) and a heart (love, when a dog or cat takes to a man).
+  a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
+  cross (mercy).
 - **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
   They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
   man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
@@ -1223,6 +1225,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   (`wreck_recycle_start`, `wreck_recycled`). The map's own hulks stay. A wire-guided missile's wires lie about
   14 s, ten at most at once, a minute at the outside (`GuideWire`); bodies go after five minutes, the longest dead
   first past 120 (`body_cleared`). `--scenario=wrecks` shows every stage of a wreck side by side.
+- Shelled ground builds up (`battle_scars.gd`): each burst throws a skin of earth and clods out round its hole,
+  in rays, and leaves soot (black and ashy where fuel burnt; grass fires and burnt-out buildings leave theirs too).
+  It adds up in two channels of the grass's metre-a-texel scar map, not a decal a shell, so a barrage of hundreds
+  costs what one shell does: where bursts overlap the field is turned right over to raw earth, the grass buried,
+  the holes running together and filling first in the rain; fresh earth thrown over old soot buries it. On the
+  browser's renderer soot stays a fading decal.
 
 **Fire** (`fires.gd`; the look in `vfx.gd`)
 - Whatever is made of wood, cloth or fuel can catch alight: trees, hedges, crates, watchtowers, log dugouts,

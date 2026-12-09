@@ -173,6 +173,8 @@ func setup(w: World) -> void:
 	grass.atmo = self
 	add_child(grass)
 	grass.set_deform(deform_tex)
+	ground_mat.set_shader_parameter("battle_scars", grass.scar_tex)
+	ground_mat.set_shader_parameter("scars_ready", true)
 	wildlife = Wildlife.new()
 	wildlife.name = "Wildlife"
 	wildlife.world = world

@@ -48,14 +48,18 @@ static func shader(code: String) -> String:
 
 
 const SHADER_HELPER := """
-vec2 terrain_heights(sampler2DArray heights, vec2 uv) {
-	float tiles = sqrt(float(textureSize(heights, 0).z));
+vec4 terrain_texel(sampler2DArray maps, vec2 uv) {
+	float tiles = sqrt(float(textureSize(maps, 0).z));
 	// Clamp to texel centres: the outer padding has no neighbouring terrain.
 	vec2 margin = vec2(0.5 / (tiles * 512.0));
 	vec2 grid = clamp(uv, margin, vec2(1.0) - margin) * tiles;
 	vec2 cell = floor(grid);
 	vec2 local_uv = (fract(grid) * 512.0 + 1.0) / 514.0;
-	return textureLod(heights, vec3(local_uv, cell.y * tiles + cell.x), 0.0).rg;
+	return textureLod(maps, vec3(local_uv, cell.y * tiles + cell.x), 0.0);
+}
+
+vec2 terrain_heights(sampler2DArray heights, vec2 uv) {
+	return terrain_texel(heights, uv).rg;
 }
 
 float terrain_height(sampler2DArray heights, vec2 uv) {
