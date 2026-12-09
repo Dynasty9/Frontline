@@ -13,7 +13,6 @@ class PrTitleTest(unittest.TestCase):
             "Release v2.5.0: The AI commander bridges rivers in its way, and more besides, a long title",
             "Fix the OpenGL crash at battle start: draw on the main thread there",
             "Tidy the changelog for v2.2.1 to v2.5.0: one video per entry",
-            "Lobby: Ready shows for everyone; Start gives players not ready a 25 s countdown",
         ]:
             self.assertEqual(problems(title), [], title)
 
@@ -35,7 +34,8 @@ class PrTitleTest(unittest.TestCase):
             "Fix main after #545",
             "make towers climbable",
             "Towers to climb and fight from.",
-            "Recycle battle wrecks, break them up under fire, and bound guide wires and bodies too",
+            "Lobby: Ready shows for everyone; Start gives players not ready a 25 s countdown",
+            "Recycle battle wrecks, break them up under fire, and bound guide wires and bodies",
             "Cleanup (deslop): drop insignia_art's unused shape argument",
         ]:
             self.assertNotEqual(problems(title), [], title)

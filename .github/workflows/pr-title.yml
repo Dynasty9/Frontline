@@ -2,7 +2,8 @@ name: PR title
 
 # A pull request's title is what people read in the list of pull requests, so it
 # has to say what changes in plain words: no branch names, commit-type prefixes,
-# code identifiers or over-long lists. The rules are in AGENTS.md; test a title
+# code identifiers or over-long lists. The rules are in AGENTS.md ("Commits and
+# pull requests"); test a title
 # locally with PR_TITLE="..." python3 .github/scripts/check_pr_title.py.
 
 on:

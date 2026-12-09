@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-MAX_LEN = 80
+MAX_LEN = 72
 # The daily cleanup runs keep their kind in front ("Cleanup (simplify): ...").
 CLEANUP = re.compile(r"^Cleanup \([a-z ]+\): ")
 # The release workflow names its own pull request after the release's lead entry.
