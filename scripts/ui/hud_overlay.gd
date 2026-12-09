@@ -118,6 +118,7 @@ func _draw() -> void:
 		_sectors(cam, maxf(a_close, a_mid))
 	_mark("interactions")
 	if Settings.get_v("bubbles"):
+		_moods(cam, vs, maxf(a_close, a_mid))
 		_speech(cam, vs, a_close, a_mid)
 	_mark("speech")
 	if labels_on and a_close > 0.0:
@@ -167,7 +168,7 @@ func _draw() -> void:
 	for st in _team_structs:
 		if st.gone or (st.team < 0 and st.skind != "town") or not st.visible:
 			continue
-		var capturable: bool = st.skind == "fob" or st.skind == "town"
+		var capturable: bool = st.skind == "fob" or st.skind == "town" or st.skind == "depot"
 		var need: bool = (not st.built) or (capturable and st.cap_prog > 0.0) or (st.team == lt and st.hp < st.max_hp * 0.98 and st.is_player_building())
 		if not need:
 			continue
@@ -318,6 +319,8 @@ func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 	return out
 
 static func _head_h(e: Entity) -> float:
+	if e is Pet:
+		return 0.55 + 0.5 * Pet.SIZE[(e as Pet).species]
 	if not e is Soldier:
 		return 3.2
 	var s: Soldier = e
@@ -855,6 +858,65 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 				t = t.substr(0, 22).strip_edges() + "..."
 			_bubble(sp, t, kind, float(it[2]) * a_mid, 11, 170.0)
 
+## Feelings: a small round badge just over a man's head for a few seconds (a
+## tear, a start of fear, a heart...). It pops in, bobs once and fades; drawn
+## before the speech so a bubble steps up over it rather than hiding it.
+const MOOD_COLS := [Color(0.55, 0.78, 1.0), Color(1.0, 0.85, 0.3), Color(1.0, 0.78, 0.38), Color(0.78, 0.7, 0.92), Color(1.0, 0.38, 0.45)]
+
+func _moods(cam: Camera3D, vs: Vector2, a: float) -> void:
+	var w := hud.world
+	if a <= 0.0 or w.fx == null or w.fx.moods.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var shown := 0
+	for m in w.fx.moods:
+		var e: Entity = w.entity(int(m[0]))
+		if e == null or not e.visible:
+			continue
+		var p: Vector3 = e.position + Vector3(0, _head_h(e), 0)
+		if cam.is_position_behind(p) or cam.global_position.distance_to(p) > 160.0:
+			continue
+		var sp := cam.unproject_position(p) + Vector2(0, -12)
+		if sp.x < -20 or sp.y < -20 or sp.x > vs.x + 20 or sp.y > vs.y + 20:
+			continue
+		var age := (now - int(m[2])) / 1000.0
+		var f := clampf((Personality.MOOD_SECS - age) * 2.0, 0.0, 1.0) * a
+		if f <= 0.01:
+			continue
+		# a quick pop past full size and back, then a slow rise
+		var pop := minf(age * 6.0, 1.0)
+		var sc := pop * (1.0 + 0.25 * sin(pop * PI))
+		sp.y -= age * 3.0
+		_mood_badge(sp, int(m[1]), 8.0 * sc, f)
+		_place_rect(Rect2(sp - Vector2(10, 10), Vector2(20, 20)))
+		shown += 1
+		if shown >= 24:
+			break
+
+func _mood_badge(c: Vector2, kind: int, r: float, a: float) -> void:
+	if r <= 0.5:
+		return
+	var col: Color = MOOD_COLS[clampi(kind, 0, MOOD_COLS.size() - 1)]
+	col.a = a
+	draw_circle(c, r + 1.5, Color(0.04, 0.05, 0.06, 0.78 * a))
+	draw_arc(c, r + 1.5, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.55 * a), 1.0, true)
+	var k := r / 8.0
+	match kind:
+		Personality.MOOD_GRIEF:  # a tear
+			draw_circle(c + Vector2(0, 1.8) * k, 3.3 * k, col)
+			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-3.0, 1.0) * k, c + Vector2(3.0, 1.0) * k, c + Vector2(0, -5.2) * k]), col)
+		Personality.MOOD_FEAR:  # a start: !
+			draw_rect(Rect2(c + Vector2(-1.2, -5.0) * k, Vector2(2.4, 6.4) * k), col)
+			draw_circle(c + Vector2(0, 3.8) * k, 1.4 * k, col)
+		Personality.MOOD_RESOLVE:  # a chevron, up
+			draw_polyline(PackedVector2Array([c + Vector2(-4.2, 2.2) * k, c + Vector2(0, -2.4) * k, c + Vector2(4.2, 2.2) * k]), col, 2.2 * k, true)
+		Personality.MOOD_SHAKEN:  # a scribble
+			draw_polyline(PackedVector2Array([c + Vector2(-4.5, 0) * k, c + Vector2(-2.5, -2.5) * k, c + Vector2(-0.5, 2.5) * k, c + Vector2(1.5, -2.5) * k, c + Vector2(3.5, 2.5) * k, c + Vector2(4.8, 0) * k]), col, 1.5 * k, true)
+		Personality.MOOD_LOVE:  # a heart
+			draw_circle(c + Vector2(-2.0, -1.2) * k, 2.4 * k, col)
+			draw_circle(c + Vector2(2.0, -1.2) * k, 2.4 * k, col)
+			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-4.3, -0.4) * k, c + Vector2(4.3, -0.4) * k, c + Vector2(0, 4.6) * k]), col)
+
 func _command_fan(cam: Camera3D, lead: Soldier, a: float) -> void:
 	var g: Dictionary = _groups.get(lead.sid, {})
 	if g.is_empty():
@@ -1108,6 +1170,10 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var og: String = MapSymbols.ORDER_GLYPH.get(String(o[0]), "")
 			if og != "":
 				MapSymbols.glyph(self, og, sp + Vector2(hw + 10.0, -1.0), 7.5, MapSymbols.ORDER_COLORS.get(String(o[0]), UiKit.TEXT), a * oa)
+		# veterancy: a gold chevron a rank, over the symbol (the squads it knows
+		# the record of: its own side's)
+		if o.size() > 9 and int(o[9]) > 0:
+			MapSymbols.vet_chevrons(self, sp.x - 7.0, sp.y - hw * 0.68 - 9.0, int(o[9]), -1.0, a, true, 1.4)
 		# strength: a pip per man (white standing, red down, grey lost), all
 		# of them in one draw call (SymbolBatch)
 		var py := sp.y + hw * 0.68 + 4.0

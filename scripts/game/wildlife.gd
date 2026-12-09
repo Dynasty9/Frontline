@@ -1771,7 +1771,7 @@ func _passable(p: Vector3, hare: bool) -> bool:
 	if not _in_map(p) or _solid(p):
 		return false
 	var k := world.terrain.kind_at(p)
-	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
+	return k != TerrainMap.WATER and k != TerrainMap.SHALLOW and k != TerrainMap.FORD and k != TerrainMap.TRENCH and (not hare or k != TerrainMap.ROAD)
 
 
 func _spawn_runner(r: Runner) -> void:
@@ -3221,7 +3221,7 @@ func _feeding(p: Vector3) -> bool:
 	if not _in_map(p) or _solid(p) or world.water.on_deck(p):
 		return false
 	var k := world.terrain.kind_at(p)
-	if k == TerrainMap.WATER or k == TerrainMap.SHALLOW or k == TerrainMap.TRENCH:
+	if k == TerrainMap.WATER or k == TerrainMap.SHALLOW or k == TerrainMap.FORD or k == TerrainMap.TRENCH:
 		return false
 	if k == TerrainMap.ROAD or k == TerrainMap.MUD or k == TerrainMap.CRATER or k == TerrainMap.RUBBLE:
 		return true

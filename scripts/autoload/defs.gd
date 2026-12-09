@@ -15,6 +15,14 @@ const L_VEHICLE := 4
 const CAP_PER_FOB := 20
 const BASE_CAP := 6
 const FOB_RADIUS := 16.0
+## Damage a wrecked FOB takes, after it's wrecked, before it's razed to the
+## ground and gone for good (half a dozen tank shells; a long while for rifles).
+const FOB_RAZE_HP := 1000.0
+## A headquarters' yard: enemy men within this of it, with none of its own
+## side's, take it (Structure._hq_tick), at HQ_PACE of a FOB's pace - half a
+## minute for a full squad, a minute for a pair - and that wins the battle.
+const HQ_RADIUS := 22.0
+const HQ_PACE := 0.2
 const BUILD_RADIUS := 70.0
 const FOB_EXPAND_RADIUS := 130.0
 const FOB_MIN_SPACING := 45.0
@@ -370,12 +378,13 @@ var BUILDINGS := {
 	"at_post": {"name": "AT Post", "cost": 150, "time": 24.0, "hp": 900.0, "size": Vector2(4, 4), "teams": [0, 1], "desc": "Crewed anti-tank launcher (guided missile / recoilless rifle). Kills vehicles out to 130 m."},
 	"watchtower": {"name": "Watchtower", "cost": 50, "time": 14.0, "hp": 500.0, "size": Vector2(3, 3), "teams": [0, 1], "desc": "Sees 85 m over the hedges and roofs, 115 m with a lookout up it (any idle soldier beside it climbs up). Shoots over walls."},
 	"field_bridge": {"name": "Field Bridge", "cost": 180, "time": 60.0, "hp": 2800.0, "size": Vector2(7, 30), "teams": [0, 1], "desc": "A bridge thrown across a river or a lake from bank to bank: click on the water where it's to cross (it lies square across). Coalition engineers launch a Bailey panel bridge, the Rebels' float a pontoon bridge. Up to 60 m. Anybody can cross it, and it can be brought down like any bridge (engineers of either side mend a fallen one)."},
+	"stone_ford": {"name": "Stone Ford", "cost": 90, "time": 80.0, "hp": 5000.0, "size": Vector2(7, 24), "teams": [0, 1], "desc": "Quarry stone tipped into a ford and graded into a firm bed, with an apron up each bank: click on a ford. Vehicles cross it at nearly their pace on the road, men still wade. Anybody can use it, and no shell or charge can take it away."},
 	"tunnel": {"name": "Tunnel Entrance", "cost": 60, "time": 18.0, "hp": 700.0, "size": Vector2(3, 3), "teams": [1], "desc": "Move squads through the tunnel network. Prisoners are interrogated here."},
 }
 
 const BUILD_MENU := [
-	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "sandbags", "hesco", "concrete_wall", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
-	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "tunnel", "sandbags", "barricade", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
+	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "sandbags", "hesco", "concrete_wall", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "stone_ford", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
+	["fob", "barracks", "factory", "medic_tent", "research", "helipad", "dock", "tunnel", "sandbags", "barricade", "trench", "wire", "mines", "tank_trap", "camo_net", "ammo_cache", "field_bridge", "stone_ford", "mg_nest", "hmg_nest", "mortar_pit", "bunker", "at_post", "watchtower"],
 ]
 
 ## Research: the doctrine tree (the Research Post). Four branches - the

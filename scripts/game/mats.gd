@@ -924,6 +924,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			am2.surface_set_material(am2.get_surface_count() - 1, g2.mat if uses_vcolor(g2.mat) else vc_variant(g2.mat))
 			if int(g2.shadow) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			breathe()
 		if keep_flat:
 			am2.set_meta(&"flat", flat)
 		var mi2 := MeshInstance3D.new()
@@ -960,6 +961,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		if proxied and key in casters:
 			_cast_through_proxy(mi, g.shadow)
 		root.add_child(mi)
+		breathe()
 	if proxied:
 		_shadow_proxy(root, groups, casters)
 
@@ -1221,7 +1223,14 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
+
+
+## _make_distant, and its mesh made there too (the importer keeps it, so
+## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
+static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool) -> void:
+	_make_distant(arrays, importer, material, unit_normals)
+	importer.get_mesh()
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -1243,6 +1252,7 @@ static func _bake_key(groups: Dictionary) -> PackedInt64Array:
 		key.append(hash((group.n as PackedVector3Array).to_byte_array()))
 		key.append(hash((group.c as PackedColorArray).to_byte_array()))
 		key.append((group.v as PackedVector3Array).size())
+		breathe()
 	return key
 
 
@@ -1280,8 +1290,15 @@ static func _distant_arrays(groups: Dictionary) -> Array:
 		var dirt := _distant_dirt(group, material)
 		var keep: float = scale * float(dirt[0])
 		var add: Color = dirt[1]
-		for tint: Color in group.c:
-			colors.append(Color(base.r * tint.r * keep + add.r, base.g * tint.g * keep + add.g, base.b * tint.b * keep + add.b, 1.0))
+		var at := colors.size()
+		var tints: PackedColorArray = group.c
+		colors.resize(at + tints.size())
+		for i in tints.size():
+			var tint := tints[i]
+			colors[at + i] = Color(base.r * tint.r * keep + add.r, base.g * tint.g * keep + add.g, base.b * tint.b * keep + add.b, 1.0)
+			if i & 2047 == 2047:
+				breathe()
+		breathe()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -1708,9 +1725,12 @@ static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt
 				shifted.resize(src.size())
 				for k in src.size():
 					shifted[k] = src[k] + first
+					if k & 4095 == 4095:
+						breathe()
 				idx.append_array(shifted)
 			var n: int = p[1]
 			run = first + n
+			breathe()
 		if run < count:
 			idx.append_array(_iota_of(iota, run, count - run))
 		# (a level only where it saves something worth a switch)
@@ -1996,6 +2016,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			g.shadow = shadow
 		# plain triangle lists, so parts are appended with native array
 		# ops (no index offsetting loop in script)
+		breathe()
 		var fa := _flat(mesh, si)
 		var verts: PackedVector3Array = fa[0]
 		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
@@ -2051,6 +2072,18 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 					g["run_c"] = PackedColorArray()
 				g.runs.append(verts.size())
 				g.run_c.append(fill)
+
+
+## A model built a slice at a time (VehicleModels.Sliced) while merging: the
+## merging hands back to the main thread at these points once the slice's time
+## is up. Only the slice's own thread ever waits here (see Sliced.check), so a
+## worker merging meanwhile goes straight on.
+static var slicer: Object = null
+
+
+static func breathe() -> void:
+	if slicer != null:
+		slicer.check()
 
 
 ## Parts written straight into merged meshes, for a model that knows as it goes
@@ -2131,6 +2164,7 @@ static func _lift_groups(groups: Dictionary, lift: float) -> void:
 			c.append_array(chunk)
 		if c.size() == (g.c as PackedColorArray).size():
 			g.c = c
+		breathe()
 
 
 ## A node's transform from its position, rotation and scale, worked out as

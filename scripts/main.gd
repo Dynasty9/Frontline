@@ -248,10 +248,15 @@ func _draw_census(path: String) -> void:
 		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
 			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
 			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
-			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives)})
+			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives),
+			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives)})
 		for i in 2:
 			await get_tree().process_frame
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
+	var by_shadow := OS.has_environment("FL_CENSUS_BY_SHADOW")  # (the shadow pass's triangles first: what to give lighter shadows)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if by_shadow:
+			return int(a.shadow_primitives) > int(b.shadow_primitives)
+		return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		var sv: Object = world.get("structure_view")
@@ -404,7 +409,18 @@ func _ready() -> void:
 	probe = PerfProbe.new()
 	probe.name = "PerfProbe"
 	probe.main = self
+	if args.has("hitch-log"):
+		# every stutter, each with the view systems it went on (docs/DEVELOPMENT.md)
+		probe.log_file = FileAccess.open(String(args["hitch-log"]), FileAccess.WRITE)
+		probe.detail = true
+		probe.hitch_ms = float(args.get("hitch-ms", 50.0))
 	add_child(probe)
+	# the last minutes of that, kept on disk for a crash report (and sent after a battle)
+	var record: Node = preload("res://scripts/ui/run_record.gd").new()
+	record.name = "RunRecord"
+	record.probe = probe
+	record.main = self
+	add_child(record)
 	var tuner := GraphicsTuner.new()
 	tuner.name = "GraphicsTuner"
 	tuner.probe = probe
@@ -1847,6 +1863,13 @@ func _process(_dt: float) -> void:
 		if beside != null:
 			world.set_meta("drop_boarded", true)
 			world.pilot.request(beside)
+	# --drop-climb=S: at that time he climbs the tower at his feet (or comes
+	# down the one he's up), as the key does
+	if args.has("drop-climb") and world.has_meta("drop_set") and not world.has_meta("drop_climbed") and world.time > float(args["drop-climb"]) and world.pilot.cview.s != null:
+		var tower = world.pilot.cview.climbable()
+		if tower != null:
+			world.set_meta("drop_climbed", true)
+			world.send_cmd({"t": "climb", "target": 0 if world.pilot.cview.up_on(tower) else tower.eid})
 	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
 		world.set_meta("drop_left", true)
 		world.pilot.release()

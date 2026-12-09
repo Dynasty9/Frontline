@@ -2,25 +2,28 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-// deer, coyote, black bear (sRGB): back, belly, legs, dark (nose, hooves, eyes), muzzle (and antler), white
-const vec3 PAL[18] = {
+// deer, coyote, black bear, a village dog, a tabby cat (sRGB; the dog and the cat on the coyote's frame, see Pet): back, belly, legs, dark (nose, hooves, eyes), muzzle (and antler), white
+const vec3 PAL[30] = {
 	vec3(0.45, 0.36, 0.27), vec3(0.72, 0.64, 0.54), vec3(0.44, 0.35, 0.27), vec3(0.06, 0.05, 0.045), vec3(0.62, 0.56, 0.47), vec3(0.93, 0.92, 0.89),
 	vec3(0.5, 0.46, 0.4), vec3(0.82, 0.77, 0.69), vec3(0.6, 0.51, 0.41), vec3(0.08, 0.07, 0.065), vec3(0.72, 0.6, 0.45), vec3(0.9, 0.88, 0.84),
-	vec3(0.31, 0.25, 0.2), vec3(0.2, 0.165, 0.135), vec3(0.17, 0.14, 0.115), vec3(0.05, 0.045, 0.04), vec3(0.47, 0.39, 0.31), vec3(0.85, 0.83, 0.8)
+	vec3(0.31, 0.25, 0.2), vec3(0.2, 0.165, 0.135), vec3(0.17, 0.14, 0.115), vec3(0.05, 0.045, 0.04), vec3(0.47, 0.39, 0.31), vec3(0.85, 0.83, 0.8),
+	vec3(0.36, 0.26, 0.16), vec3(0.7, 0.58, 0.42), vec3(0.4, 0.3, 0.2), vec3(0.05, 0.045, 0.04), vec3(0.22, 0.17, 0.12), vec3(0.92, 0.9, 0.86),
+	vec3(0.42, 0.4, 0.38), vec3(0.78, 0.75, 0.7), vec3(0.45, 0.43, 0.4), vec3(0.07, 0.07, 0.07), vec3(0.8, 0.76, 0.72), vec3(0.95, 0.94, 0.92)
 };
 // where each one's legs hang from (y, z): fore, hind
-const vec2 HIP[6] = {vec2(0.78, -0.42), vec2(0.8, 0.38), vec2(0.47, -0.27), vec2(0.47, 0.25), vec2(0.55, -0.38), vec2(0.58, 0.36)};
+const vec2 HIP[10] = {vec2(0.78, -0.42), vec2(0.8, 0.38), vec2(0.47, -0.27), vec2(0.47, 0.25), vec2(0.55, -0.38), vec2(0.58, 0.36),
+	vec2(0.47, -0.27), vec2(0.47, 0.25), vec2(0.47, -0.27), vec2(0.47, 0.25)};
 // where the neck bends from (y, z), and how far it comes down (rad)
-const vec3 NECK[3] = {vec3(0.88, -0.5, 1.85), vec3(0.52, -0.3, 1.45), vec3(0.66, -0.55, 1.2)};
+const vec3 NECK[5] = {vec3(0.88, -0.5, 1.85), vec3(0.52, -0.3, 1.45), vec3(0.66, -0.55, 1.2), vec3(0.52, -0.3, 1.45), vec3(0.52, -0.3, 1.45)};
 // where the tail hinges (y, z), and how far it comes up at the gallop
-const vec3 TAIL[3] = {vec3(0.88, 0.56, 1.5), vec3(0.49, 0.37, 0.9), vec3(0.6, 0.6, 0.0)};
+const vec3 TAIL[5] = {vec3(0.88, 0.56, 1.5), vec3(0.49, 0.37, 0.9), vec3(0.6, 0.6, 0.0), vec3(0.49, 0.37, 1.3), vec3(0.49, 0.37, 1.6)};
 // each leg's place in the stride (fore left, fore right, hind left, hind right):
 // walking (one foot after another round the body), trotting (diagonal pairs), galloping
 const float OFF[12] = {0.25, 0.75, 0.0, 0.5, 0.0, 0.5, 0.5, 0.0, 0.5, 0.58, 0.0, 0.08};
 // how far the body rears back on its hind legs, up all the way (matches the script)
 const float RISE = 1.2;
 // how coarse the coat's grain is (per metre): a deer's short summer coat, a coyote's, a bear's shaggy one
-const float GRAIN[3] = {55.0, 45.0, 26.0};
+const float GRAIN[5] = {55.0, 45.0, 26.0, 50.0, 70.0};
 
 // the level of detail this material draws (2 near: fur and feathers' grain and
 // markings; 1 further: markings, no grain; 0 far: plain colours)
@@ -54,7 +57,7 @@ float vnoise(vec3 x) {
 
 void vertex() {
 	float g8 = INSTANCE_CUSTOM.g * 8.0;
-	int sp = clamp(int(floor(g8 + 0.01)), 0, 2);
+	int sp = clamp(int(floor(g8 + 0.01)), 0, 4);
 	// (the tenth past the species: a bear up on its hind legs, or a deer that's a buck)
 	float extra = clamp((g8 - float(sp)) * 1.25, 0.0, 1.0);
 	float rise = sp == 2 ? extra : 0.0;

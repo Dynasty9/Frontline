@@ -6,6 +6,7 @@ extends Node3D
 
 signal game_ended(winner: int)
 signal report_updated
+signal mood_changed  # the battle's weather turned (take_mood)
 ## How far build() has got: what the loading screen says, and its share of the way.
 signal build_stage(text: String, frac: float)
 
@@ -45,6 +46,7 @@ var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
 var sim_structures: Array[Structure] = []
+var vantages: Array[Structure] = []  # towers a man can climb and fight from (Vantage)
 ## Counts the scenery the minimap draws coming and going (floors, roofs,
 ## bridges and tall walls), so it can tell when to bake its
 ## map again without walking every tree and wall on the map to find out.
@@ -75,6 +77,10 @@ var air_defence: AirDefence  # (server) what's flying and who is shooting at it 
 ## they look at is lit by a flare or gives itself away firing. From the battle's
 ## mood, which every player has from the host.
 var dark := false
+## The battle's time of day and weather (an Atmosphere.MOODS key). The host's:
+## picked as the battle starts (Atmosphere.pick_mood), changed only by an order
+## (god mode's weather, set_mood). Every player, and a replay, has it from the host.
+var mood := ""
 var fx: Fx
 var phys: PhysicsFx  # ragdolls, thrown chunks, tossed props (clients only)
 var cam: RtsCamera
@@ -115,6 +121,12 @@ var rng := RandomNumberGenerator.new()
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
 var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
+## (host) What each side's men remember of this battle, newest last: [time,
+## Personality.M_*, eid of the man it's about, his name, another man's name,
+## times brought up]. They talk about it in quiet moments (Soldier._start_chat).
+var memories := [[], []]
+
+
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
@@ -138,6 +150,7 @@ var _unrevealed := {}  # peer -> entities not yet known to that peer
 var projectiles: Array = []
 var smoke_projectiles: Array[Projectile] = []
 var drones: Array = []
+var pets: Array = []  # village dogs and cats (Pet)
 
 const HCELL := 12.0
 var _uhash := {}
@@ -193,7 +206,8 @@ func _ready() -> void:
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
 	view_team = local_team
 	rng.seed = int(settings.get("seed", 1))
-	dark = Atmosphere.is_night(Atmosphere.pick_mood(settings))
+	mood = Atmosphere.pick_mood(settings)
+	dark = Atmosphere.is_night(mood)
 	flares = Flares.new(self)
 	defence = MissileDefence.new(self)
 	_load_mark("allocating terrain")
@@ -414,6 +428,8 @@ func build() -> void:
 				await _hold_for_battle()
 				gen.muster()
 		_load_mark("map generated")
+		if String(settings.get("scenario", "")) == "":
+			Pet.populate(self)
 		if not _staged and LocalServer.child:
 			# A local server's player is sent the battlefield now, as it was laid
 			# out, and lays out its own ground and builds its view while this one
@@ -672,6 +688,8 @@ func _make(kind: String) -> Entity:
 			return Projectile.new()
 		"drone":
 			return Drone.new()
+		"pet":
+			return Pet.new()
 	push_error("Unknown entity kind: " + kind)
 	return Entity.new()
 
@@ -737,6 +755,8 @@ func _register(e: Entity) -> void:
 		mark_static_dirty(e)
 		if e.skind in Structure.SIM_KINDS:
 			sim_structures.append(e)
+		if e.skind in Vantage.KINDS:
+			vantages.append(e)
 		if e.skind == "fob":
 			fob_structures.append(e)
 	elif e is Projectile:
@@ -744,6 +764,8 @@ func _register(e: Entity) -> void:
 		refresh_smoke_projectile(e)
 	elif e is Drone:
 		drones.append(e)
+	elif e is Pet:
+		pets.append(e)
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
@@ -782,6 +804,7 @@ func despawn(e: Entity) -> void:
 		_dirty_static.erase(e.eid)
 		sim_structures.erase(e)
 		fob_structures.erase(e)
+		vantages.erase(e)
 		_shash_remove(e)
 		if terrain:
 			terrain.structure_changed(e, false)
@@ -790,6 +813,8 @@ func despawn(e: Entity) -> void:
 		smoke_projectiles.erase(e)
 	elif e is Drone:
 		drones.erase(e)
+	elif e is Pet:
+		pets.erase(e)
 	e.on_despawn()
 	if recording and not recording.stopped:
 		recording.deaths.append(e.eid)
@@ -1131,6 +1156,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		half.y = maxf(half.y, 2.0)
 	if kind == "field_bridge":
 		return _field_bridge_error(team, pos, yaw)
+	if kind == "stone_ford":
+		return _stone_ford_error(team, pos)
 	if not terrain.landform.fits(pos, half, yaw):
 		return "The ground is too steep or uneven to build here."
 	var c := Vector2(pos.x, pos.z)
@@ -1292,6 +1319,57 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 	return "One end must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
 
 
+## How far from a ford a click still means that ford.
+const FORD_REACH := 18.0
+
+
+## The natural ford nearest `pos` (within FORD_REACH), and the stone ford
+## engineers would lay on it: [its middle, its yaw (square across the
+## stream), its length from bank to bank with an apron up each], or [] if
+## there's no ford here.
+func stone_ford_at(pos: Vector3) -> Array:
+	if water.is_empty():
+		return []
+	var best := Vector3.INF
+	var bd := FORD_REACH
+	for f: Vector3 in water.fords:
+		var d := Defs.flat(f - pos).length()
+		if d < bd:
+			bd = d
+			best = f
+	if best == Vector3.INF:
+		return []
+	var y := field_bridge_yaw(best)
+	if y == INF:
+		return []
+	var sp := field_bridge_span(best, y)
+	return [sp[0], y, float(sp[1]) + 4.0]
+
+
+func _stone_ford_error(team: int, pos: Vector3) -> String:
+	var sf := stone_ford_at(pos)
+	if sf.is_empty():
+		return "A stone ford is laid on a ford: click where the river is shallow enough to wade."
+	var mid: Vector3 = sf[0]
+	var yaw: float = sf[1]
+	var half := Vector2(float(Defs.BUILDINGS.stone_ford.size.x) * 0.5, float(sf[2]) * 0.5)
+	if not Defs.in_map(mid, 8.0 + half.y):
+		return "Too close to the map edge."
+	var c := Vector2(mid.x, mid.z)
+	for st in structures_near(mid, half.y + 16.0):
+		if st.skind == "floor":
+			continue
+		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
+			return "This ford is paved already." if st.built else "This ford is being paved already."
+		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
+			return "Blocked by %s." % st.display_name()
+	for st in structures:
+		if st.skind == "fob" and st.team == team and st.built and not st.wrecked \
+				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
+			return ""
+	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
+
+
 func push_props(e: Entity, d: Dictionary) -> void:
 	if e is Structure and structure_view:
 		structure_view.unbatch(e)
@@ -1314,6 +1392,26 @@ func fx_event(ev: Array) -> void:
 		fx.play(ev)
 	if srv and not ready_peers.is_empty():
 		_pend_fx.append(ev)
+
+
+## (host) Something worth talking about later happened to one of a side's men.
+func remember(team: int, kind: int, a: Soldier, b_name := "") -> void:
+	if a == null or team < 0:
+		return
+	var mem: Array = memories[1 if team == 1 else 0]
+	mem.append([time, kind, a.eid, a.sname, b_name, 0])
+	if mem.size() > 16:
+		mem.pop_front()
+	stat("memory")
+
+
+## (host) A feeling shows over a man's head for a few seconds on every client
+## that can see him: grief, fear, resolve, a heart (Personality.MOOD_*).
+func emote(e: Entity, kind: int) -> void:
+	if e == null:
+		return
+	fx_event([Fx.EMOTE, e.eid, kind])
+	stat("emote_sent")
 
 
 static var _debug_say := OS.has_environment("FL_DEBUG_SAY")
@@ -1409,7 +1507,7 @@ func _simulate(dt: float) -> void:
 	if _debug_rockets > 0.0:
 		_debug_rocket_pass()
 	tp = _p("fire", tp)
-	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate()]:
+	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate(), pets]:
 		for e in arr:
 			if not e.gone:
 				e.sim(dt)
@@ -1663,7 +1761,7 @@ func mark_static_dirty(e: Entity) -> void:
 
 func _snapshot_entities() -> Array:
 	var list := []
-	for e in soldiers + vehicles + projectiles + drones:
+	for e in soldiers + vehicles + projectiles + drones + pets:
 		if e.gone:
 			continue
 		if e.is_static():
@@ -1825,6 +1923,8 @@ const LINE_HELD_S := 6.0
 ## or the outcome if there is one.
 func _join_finish(p: int) -> void:
 	rpc_id(p, "_rpc_join_end")
+	if mood != Atmosphere.pick_mood(settings):
+		rpc_id(p, "_rpc_mood", mood)
 	if not mission_info.is_empty():
 		rpc_id(p, "_rpc_mission", mission_info)
 	if winner >= 0:
@@ -1924,6 +2024,37 @@ func _rpc_team(d: Array) -> void:
 	team_info = d
 
 
+## (host) Turns the battle's weather to `m` (a mood: time of day and weather),
+## for every player at once. Night shortens sight and rain damps the fires
+## from this tick on, as if the battle had begun in it. False if it can't.
+func set_mood(m: String) -> bool:
+	if not srv or not Atmosphere.MOODS.has(m) or m == mood:
+		return false
+	take_mood(m)
+	_to_ready("_rpc_mood", m)
+	return true
+
+
+## The battle's weather is now `m` (the host's set_mood; a replay's frame).
+func take_mood(m: String) -> void:
+	if not Atmosphere.MOODS.has(m):
+		return
+	var was := mood
+	mood = m
+	dark = Atmosphere.is_night(m)
+	if fires:
+		fires.wet = Atmosphere.is_rain(m)
+	if m != was:
+		if atmo:
+			atmo.set_battle_mood(m)
+		mood_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_mood(m: String) -> void:
+	take_mood(m)
+
+
 @rpc("authority", "call_remote", "reliable")
 func _rpc_msg(m: Array) -> void:
 	_show_msg(m)
@@ -2007,7 +2138,7 @@ func _rpc_over(w: int) -> void:
 # every frame, so the stream doesn't stall behind the building. Whatever the
 # host sends meanwhile (new entities, changes, removals) queues up behind it.
 
-const ENT_KINDS := ["soldier", "structure", "vehicle", "projectile", "drone"]
+const ENT_KINDS := ["soldier", "structure", "vehicle", "projectile", "drone", "pet"]
 const JOIN_PACK := 400  # entities in each message of the join stream
 const JOIN_MAX := 1 << 28  # (bytes) more than any battle unpacks to
 const LOAD_SLICE_US := 45000  # building per frame under the loading screen (it still moves, at 15 fps or so)
@@ -3027,6 +3158,22 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
 			else:
 				pilot.free_body(peer)
+		"climb":
+			# his commander up the tower at his feet, or (up one, or with no
+			# target) down it again (Vantage, CommanderBody)
+			var me := pilot.in_hand(peer)
+			if me != null:
+				var tw = entities.get(int(d.get("target", 0)))
+				if me.perch >= 0 or me._down != null:
+					if me.perch >= 0:
+						me.release_mount()
+				elif Vantage.is_vantage(tw) and tw.built and Defs.flat(Vantage.foot(tw) - me.position).length() < CommanderBody.REACH + 1.0:
+					if Vantage.free_spot(tw, me.team) < 0:
+						send_msg_to(peer, "alert", "No room up there, or the enemy holds it.")
+					else:
+						me.start_man(tw)
+						me.stop_moving()
+						stat("commander_climb")
 		"drop":
 			# his commander, by parachute over that spot (or, with one on the
 			# field already, back into him): see Pilot.drop
@@ -3233,7 +3380,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
-			if st is Structure and st.team == team:
+			# (a tower anyone may climb, whoever built it: Vantage)
+			if st is Structure and (st.team == team or Vantage.is_vantage(st)):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_enter(st)
@@ -3548,6 +3696,14 @@ func debug_stats() -> String:
 			if sq.team == t and sq.has_alive_members():
 				mor.append("%d%s" % [int(sq.morale), ("/" + sq.drill) if sq.drill != "" else ""])
 		out += " mor=%s" % ",".join(mor)
+	if not pets.is_empty():
+		var by_st := {}
+		var near := 0
+		for p in pets:
+			by_st[p.st] = int(by_st.get(p.st, 0)) + 1
+			if not soldiers_near(p.position, 25.0).is_empty():
+				near += 1
+		out += "\n   pets=%d by state %s, %d with men within 25 m" % [pets.size(), str(by_st), near]
 	out += "\n   events=%s" % str(stats)
 	if settings.get("debug", false):
 		for d in drones:

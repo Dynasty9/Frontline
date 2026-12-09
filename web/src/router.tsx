@@ -45,6 +45,8 @@ export const routes: RouteObject[] = [
           { path: "account", element: <Navigate to="/profile" replace /> },
           { path: "changelog", lazy: page(() => import("@/pages/changelog")) },
           { path: "labs", lazy: page(() => import("@/pages/labs")) },
+          // the developers' crash and performance reports (behind the matchmaker's token)
+          { path: "reports", lazy: page(() => import("@/pages/reports")) },
           { path: "*", Component: NotFound },
         ],
       },

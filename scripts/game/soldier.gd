@@ -28,6 +28,7 @@ const DOING := [
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
 	["Coming down by parachute", "move"], ["Sliding down the rope", "move"], ["Laying charges", "work"],
+	["Kneeling by %s", "idle"], ["Feeding %s", "idle"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -59,9 +60,11 @@ const BANTER := [[
 	["You've been cleaning that rifle all day.", "Unlike yours, I want it to fire."],
 	["One day they'll write songs about us.", "Not with your singing, %s."],
 ]]
-const LAUGHS := ["Ha! Fair enough.", "Hah!", "Heh. Got me.", "Ha ha!", "Okay, okay."]
-const BORED := [["So quiet...", "I'm so bored.", "Wake me if something happens.", "Anyone got a deck of cards?", "My feet are killing me."],
-	["Too quiet.", "Wake me when they come.", "Anyone have tea?", "My back hurts.", "Still nothing."]]
+const BORED := [["So quiet...", "I'm so bored.", "Wake me if something happens.", "Anyone got a deck of cards?", "My feet are killing me.",
+		"How long have we been sitting here?", "I could eat a horse.", "Somebody say something.", "Is it always this slow?",
+		"I'd kill for a coffee.", "Nothing. Still nothing.", "My socks are wet. Again."],
+	["Too quiet.", "Wake me when they come.", "Anyone have tea?", "My back hurts.", "Still nothing.", "So cold today.",
+		"When do we eat?", "Boring. Boring.", "Who has a cigarette?", "Nothing moves out there.", "I want to sleep."]]
 
 const F_SUPP := 1
 const F_PINNED := 2
@@ -114,6 +117,15 @@ var temper := 0
 var bg := 0
 var strain := 0.0  # (host) how much the fight has worn on him, 0..1: it eats into his nerve
 var kills := 0  # (host) men he has put down
+var buddy_id := -1  # (host) his friend in the squad (a man he's talked with in the quiet), -1 none
+var fights := 0  # (host) firefights he has come through
+var _fought := false  # (host) he's been in one since things were last quiet
+var _lost_in_fight := 0  # (host) friends killed beside him in it
+var _fear_t := 0.0  # (host) no fear mark over him again before then
+var _hesit_t := 0.0  # (host) a nervous man's beat of hesitation before he moves out under fire
+var _hesit_next := 0.0  # (host) no hesitating again before then
+var mourn_id := -1  # (host) a friend killed beside him he means to go and see in the first quiet
+var _mourn_order := 0  # (host) the squad's order count when he went to his friend
 var _vs := 0  # (host) his own little stream of random numbers (what he says, his incidents), off the battle's
 
 # movement
@@ -124,6 +136,8 @@ var bt_clear := false  # (breach) clearing a house nobody's known to be in
 var bt_nofrag := false  # (breach) going in without a grenade first
 var door_kick := false
 const LADDER_SECONDS := 4.0
+## How far a man on the ground sees (Vision; up a tower further: Vantage.sight).
+const SIGHT := 56.0
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
 var door_st: Structure = null
@@ -344,6 +358,10 @@ var tent_dead := false
 var home: Structure = null
 var dead_t := 0.0
 var mounted: Structure = null
+var perch := -1  # (a man up a tower: Vantage) his place up there
+var _down: Structure = null  # (coming down a tower) the tower, the place he left, the climb left
+var _down_i := 0
+var _down_t := 0.0
 var _pit_aim := Vector3.INF
 var _pit_kind := "he"
 var _pit_delay := 5.0
@@ -399,6 +417,10 @@ func _update_doing_work() -> void:
 					d = 12
 				"demolish":
 					d = 55
+				"mourn":
+					d = 56
+				"feed":
+					d = 57
 				"man":
 					d = 13
 				"retreat":
@@ -620,7 +642,12 @@ func total_ammo() -> int:
 
 
 func sight_range() -> float:
-	return 75.0 if (mounted and mounted.skind == "watchtower" and task_phase == 2) else 56.0
+	if mounted and task_phase == 2:
+		if mounted.skind == "watchtower":
+			return 75.0
+		if perch >= 0:
+			return Vantage.sight_from(mounted)
+	return SIGHT
 
 
 func say(text: String, force := false) -> void:
@@ -829,7 +856,7 @@ func _call_cover() -> void:
 			continue
 		m.peek_t = minf(m.peek_t, 0.2)
 		if world.rng.randf() < 0.45:
-			m.say(_pick(["Covering!", "Got you covered!", "I'm up!"]))
+			m.say(_pick(Barks.COVERING))
 		return
 
 
@@ -1133,6 +1160,8 @@ func _fatigue_tick(dt: float) -> void:
 
 
 func _alive(dt: float) -> void:
+	if _down != null and _descend_tick(dt):
+		return
 	# A removed crossing must not leave a living man walking along the riverbed.
 	if world.water and world.water.too_deep(position):
 		position = world.nav.nearest_walkable(position)
@@ -1196,6 +1225,10 @@ func _alive(dt: float) -> void:
 			_build_tick(dt)
 		"demolish":
 			_demolish_tick(dt)
+		"mourn":
+			_mourn_tick(dt)
+		"feed":
+			_feed_tick(dt)
 		"stretcher":
 			_stretcher_tick(dt)
 		"limp":
@@ -1559,6 +1592,8 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	if not keep:
 		path = PackedVector3Array()
 		path_i = 0
+		if kind == "slot":
+			_maybe_hesitate()
 	_stuck_p = position
 	_stuck_t = 0.0
 	goal = p
@@ -1656,6 +1691,9 @@ func _move_tick(dt: float, speed: float) -> bool:
 
 
 func _move_tick_work(dt: float, speed: float) -> bool:
+	if _hesit_t > 0.0:
+		_hesit_t -= dt
+		return true
 	if _path_pending and path_i >= path.size():
 		world.stat("path_wait")  # (a tick stood still for want of a route)
 		return true  # callers must not finish a task while its route is queued
@@ -1768,7 +1806,7 @@ func _door_tick(dt: float, dir: Vector3) -> bool:
 	door_wait = 0.5 if door_kick else 0.8
 	_face_now(dir)
 	if door_kick and world.rng.randf() < 0.4:
-		say(line(Personality.KICK, ["Breaching!", "Door!", "Kicking it in!"]), true)
+		say(line(Personality.KICK, Barks.KICK), true)
 	return true
 
 
@@ -1954,6 +1992,8 @@ func _idle_tick(dt: float, moving: bool) -> void:
 			_end_idle()
 		return
 	calm_t += dt
+	if _fought and calm_t >= 20.0 and calm_t - dt < 20.0:
+		_after_fight()
 	if strain > 0.0:
 		strain = maxf(0.0, strain - dt * 0.004)  # only quiet takes the fight out of a man
 	if idle_act != 0:
@@ -1976,6 +2016,8 @@ func _idle_tick(dt: float, moving: bool) -> void:
 
 func _start_idle() -> void:
 	idle_next = world.time + world.rng.randf_range(6.0, 16.0)
+	if mourn_id >= 0 and _start_mourn():
+		return
 	var ti := 1 if team == 1 else 0
 	if world.rng.randf() < 0.35 and world.time - float(world.last_chat[ti]) > 8.0:
 		var mate := _chat_mate()
@@ -2031,6 +2073,7 @@ func _incident() -> void:
 	var ld: Soldier = squad.leader if squad and is_instance_valid(squad.leader) and not squad.leader.gone else null
 	var rebuker := ld.eid if ld != null and ld != self and ld.life == Life.ALIVE and ld.disc > -0.2 else -1
 	world.fx_event([Fx.QUARRY, eid, vrand(), rebuker])
+	world.remember(team, Personality.M_QUARRY, self)
 	world.stat("quarry_shot")
 
 
@@ -2047,6 +2090,7 @@ func _negligent_discharge() -> void:
 	var ld: Soldier = squad.leader if squad and is_instance_valid(squad.leader) and not squad.leader.gone else null
 	if ld != null and ld != self and ld.life == Life.ALIVE:
 		ld.say(String(Personality.ND_REBUKES[Personality.below(vrand(), Personality.ND_REBUKES.size())]), true)
+	world.remember(team, Personality.M_ND, self)
 	world.stat("negligent_discharge")
 
 
@@ -2059,6 +2103,8 @@ func on_kill() -> void:
 	if kills == 1 and bg != Personality.CAREER and temper != Personality.COLD:
 		strain = minf(1.0, strain + 0.08 + 0.15 * maxf(heart, 0.0))
 		remark(Personality.FIRST_KILL, [], true)
+		world.emote(self, Personality.MOOD_SHAKEN)
+		world.remember(team, Personality.M_FIRST_KILL, self)
 		world.stat("first_kill")
 		return
 	var odds := 70 if temper == Personality.COLD or temper == Personality.RECKLESS else 35
@@ -2071,12 +2117,177 @@ func on_kill() -> void:
 func on_buddy_killed(dead: Soldier, spoken: bool) -> bool:
 	if pers == Personality.NONE:
 		return false
+	var friend := dead.eid == buddy_id
 	if temper != Personality.COLD:
-		strain = minf(1.0, strain + 0.06 + 0.12 * maxf(heart, 0.0))
+		strain = minf(1.0, strain + 0.06 + 0.12 * maxf(heart, 0.0) + (0.15 if friend else 0.0))
+		_lost_in_fight += 1
+	if friend or (heart > 0.45 and mourn_id < 0 and (vrand() & 0xFF) < 90):
+		mourn_id = dead.eid  # he'll go to him when it's quiet
+	if friend:
+		buddy_id = -1
+		if temper != Personality.COLD:
+			# his mate: he says so whoever spoke first
+			say(Personality.named(String(Personality.FRIEND_LOST[Personality.below(vrand(), Personality.FRIEND_LOST.size())]), dead.sname), true)
+			world.emote(self, Personality.MOOD_GRIEF)
+			world.stat("friend_lost")
+			return true
 	if spoken:
 		return false
 	remark(Personality.BUDDY, [], true, dead.sname)
+	if heart > 0.2:
+		world.emote(self, Personality.MOOD_GRIEF)
 	return true
+
+
+## The first quiet after a fight he came through: it changes a man. Come
+## through it in one piece and he's steadier for it, and a little more of a
+## soldier; lose friends beside him and come out of it worn to the bone, and
+## something gives. His temper is read again off what he's become.
+func _after_fight() -> void:
+	_fought = false
+	fights += 1
+	if pers == Personality.NONE:
+		_lost_in_fight = 0
+		return
+	var was := temper
+	if _lost_in_fight > 0 and strain > 0.45 and heart > -0.45:
+		nerve = maxf(-1.0, nerve - 0.08 - 0.04 * _lost_in_fight)
+	elif strain < 0.5:
+		nerve = minf(1.0, nerve + 0.07 * (1.0 - nerve))
+		disc = minf(1.0, disc + 0.03 * (1.0 - disc))
+	_lost_in_fight = 0
+	pers = Personality.pack(bg, nerve, drive, heart, disc)
+	nerve = Personality.axis(pers, 0)
+	disc = Personality.axis(pers, 3)
+	temper = Personality.temper_of(nerve, drive, heart, disc)
+	world.push_props(self, {"pers": pers})
+	if temper == was:
+		return
+	var steadier := temper == Personality.STEADY or temper == Personality.BRAVE
+	var said: Array = Personality.HARDEN_LINES if steadier else Personality.BREAK_LINES
+	say(String(said[Personality.below(vrand(), said.size())]), true)
+	world.emote(self, Personality.MOOD_RESOLVE if steadier else Personality.MOOD_SHAKEN)
+	world.remember(team, Personality.M_HARDENED if steadier else Personality.M_BROKE, self)
+	world.stat("temper_hardened" if steadier else "temper_broke")
+
+
+## A nervous man told to move out under heavy fire: half a beat before he
+## goes, and you hear it. Not again for a while.
+func _maybe_hesitate() -> void:
+	if pers == Personality.NONE or ctl_peer != 0 or life != Life.ALIVE or suppression < 55.0 or world.time < _hesit_next:
+		return
+	if temper != Personality.NERVOUS and nerve_now() > -0.35:
+		return
+	_hesit_next = world.time + 20.0
+	var r := vrand()
+	_hesit_t = 0.3 + 0.2 * float(r & 0xFF) / 255.0
+	say(String(Personality.HESITATE_LINES[Personality.below(r >> 8, Personality.HESITATE_LINES.size())]), true)
+	world.emote(self, Personality.MOOD_FEAR)
+	world.stat("hesitate")
+
+
+## In the first real quiet he goes to a friend killed beside him, kneels a
+## moment and says goodbye. Anything at all (an order, a shot) and he's back
+## to it.
+func _start_mourn() -> bool:
+	var body := world.entity(mourn_id) as Soldier
+	if body == null or body.gone or body.life != Life.DEAD or ctl_peer != 0 or riding != null or mounted != null or squad == null \
+			or Defs.flat(body.position - position).length() > 35.0:
+		mourn_id = -1
+		return false
+	_clear_task()
+	task = "mourn"
+	task_ent = body
+	task_phase = 0
+	_mourn_order = squad.order_n
+	go_to(body.position, "task", 0)
+	return true
+
+
+func _mourn_tick(dt: float) -> void:
+	var body := task_ent as Soldier
+	if body == null or body.gone or _danger() or squad == null or squad.order_n != _mourn_order:
+		mourn_id = -1
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(body.position - position).length() < 1.3:
+			task_phase = 1
+			task_t = 6.0
+			stop_moving()
+			say(Personality.named(String(Personality.MOURN_LINES[Personality.below(vrand(), Personality.MOURN_LINES.size())]), body.sname), true)
+			world.emote(self, Personality.MOOD_GRIEF)
+			world.stat("mourn")
+		else:
+			if not is_moving():
+				go_to(body.position, "task", 0)
+			_move_tick(dt, _speed() * 0.7)
+			_choose_act(true)
+		return
+	act = Act.HEAL  # closes his eyes, pulls something over his face
+	posture = Post.CROUCH
+	_face(Defs.flat(body.position - position), dt, 4.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		mourn_id = -1
+		strain = maxf(0.0, strain - 0.05)  # it helps, a little
+		task = ""
+
+
+## A dog or a cat sat at his feet in a quiet moment, looking up at him (Pet):
+## a man with any heart in him gives it something from his rations now and
+## then. Enough of that and it follows him about (Pet.fed_by).
+func maybe_feed(best: Pet) -> bool:
+	if pers == Personality.NONE or ctl_peer != 0 or riding != null or mounted != null or heart < -0.3 or task != "" or life != Life.ALIVE:
+		return false
+	if best.friend_id >= 0 and best.friend_id != eid:
+		return false
+	# the soft-hearted and the farm boys feed it; the rest now and then
+	var odds := 70 + int(80.0 * maxf(heart, 0.0)) + (40 if bg == Personality.FARM else 0) + (60 if best.friend_id == eid else 0)
+	if (vrand() & 0xFF) >= odds:
+		return false
+	_clear_task()
+	task = "feed"
+	task_ent = best
+	task_phase = 0
+	go_to(best.position, "task", 0)
+	return true
+
+
+func _feed_tick(dt: float) -> void:
+	var p := task_ent as Pet
+	if p == null or p.gone or p.st == Pet.ST_FLEE or _danger():
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(p.position - position).length() < 1.5:
+			task_phase = 1
+			task_t = 3.5
+			stop_moving()
+			var lines: Array = FEED_LINES[p.species]
+			say(String(lines[Personality.below(vrand(), lines.size())]), true)
+		else:
+			if not is_moving() or Defs.flat(p.position - goal).length() > 2.0:
+				go_to(p.position, "task", 0)
+			_move_tick(dt, _speed() * 0.6)
+			_choose_act(true)
+		return
+	act = Act.HEAL  # down on his heels, holding it out
+	posture = Post.CROUCH
+	_face(Defs.flat(p.position - position), dt, 4.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		p.fed_by(self)
+		task = ""
+		task_ent = null
+
+
+const FEED_LINES := [
+	["Here, boy. Easy.", "C'mere. You hungry?", "Here. Don't tell anyone.", "Sit. Good dog."],
+	["Psst psst psst. Here, kitty.", "Here, cat. Go on.", "There you go, puss.", "Don't scratch me, I'm being nice."],
+]
 
 
 func _chat_mate() -> Soldier:
@@ -2090,6 +2301,15 @@ func _chat_mate() -> Soldier:
 func _start_chat(mate: Soldier) -> void:
 	var lines: Array = BANTER[1 if team == 1 else 0]
 	var ex: Array = lines[world.rng.randi() % lines.size()]
+	# what's happened today comes up more than the old jokes do
+	var talk := _memory_talk(mate)
+	if not talk.is_empty():
+		ex = talk
+	# two men who talk in the quiet become mates
+	if buddy_id < 0 and mate.buddy_id < 0 and mate.squad == squad and squad != null and pers != Personality.NONE and (vrand() & 0xFF) < 128:
+		buddy_id = mate.eid
+		mate.buddy_id = eid
+		world.stat("buddies")
 	var dur := 3.5 + ex.size() * 2.8
 	for s in [self, mate]:
 		s.chat_with = mate if s == self else self
@@ -2111,13 +2331,33 @@ func _start_chat(mate: Soldier) -> void:
 	world.last_chat[1 if team == 1 else 0] = world.time
 
 
+## Something from today worth talking about: the newest thing his side
+## remembers that's had a moment to sink in and hasn't been talked to death.
+func _memory_talk(mate: Soldier) -> Array:
+	if pers == Personality.NONE or (vrand() & 0xFF) >= 110:
+		return []
+	var mem: Array = world.memories[1 if team == 1 else 0]
+	for i in range(mem.size() - 1, -1, -1):
+		var m: Array = mem[i]
+		var age: float = world.time - float(m[0])
+		if age < 20.0 or age > 900.0 or int(m[5]) >= 2:
+			continue
+		var ex := Personality.memory_talk(m, self, mate, vrand())
+		if ex.is_empty():
+			continue
+		m[5] = int(m[5]) + 1
+		world.stat("memory_talk")
+		return ex
+	return []
+
+
 func _banter_tick() -> void:
 	while not _banter.is_empty() and world.time >= float(_banter[0][0]):
 		var e: Array = _banter.pop_front()
 		if String(e[1]) == "!laugh":
 			_laugh_until = world.time + 1.8
 			if world.rng.randf() < 0.6:
-				say(_pick(LAUGHS), true)
+				say(_pick(Barks.LAUGHS), true)
 		else:
 			say(String(e[1]), true)
 	if world.time < _laugh_until:
@@ -2142,6 +2382,8 @@ func _choose_act(moving: bool) -> void:
 
 
 func _choose_act_work(moving: bool) -> void:
+	if _hesit_t > 0.0:
+		moving = false
 	if door_wait > 0.0:
 		act = Act.KICK if door_kick else Act.IDLE
 	elif reload_t > 0.0:
@@ -2408,7 +2650,7 @@ func _shoot(aim_pt: Vector3, aim_ent: Entity, moving: bool, cover_fire: bool, st
 		if low and not low_ammo_said:
 			low_ammo_said = true
 			world.stat("low_ammo")
-			remark(Personality.LOW_AMMO, ["Low on ammo!"], true)
+			remark(Personality.LOW_AMMO, Barks.LOW_AMMO, true)
 	if not infinite:
 		mag -= 1
 	burst_left -= 1
@@ -2450,7 +2692,7 @@ func _start_reload() -> void:
 	reload_t = float(cur_weapon().get("reload", 2.0))
 	burst_left = 0
 	if world.rng.randf() < 0.3:
-		say(line(Personality.RELOAD, ["Reloading!", "Changing mag!", "Cover me, reloading!"]))
+		say(line(Personality.RELOAD, Barks.RELOAD))
 
 
 func _finish_reload() -> void:
@@ -2508,7 +2750,7 @@ func _action_done() -> void:
 		var qt := _queued_throw
 		_queued_throw = {}
 		_begin_action("throw", 0.6, qt)
-		say(line(Personality.FRAG, ["Frag out!", "Grenade out!", "Fire in the hole!"]), true)
+		say(line(Personality.FRAG, Barks.FRAG), true)
 		return
 	match k:
 		"throw":
@@ -2609,10 +2851,10 @@ func _try_grenade() -> bool:
 		_begin_action("cook", ck, {})
 		_queued_throw = {"pos": tp, "kind": "frag", "fuse": 3.4 - ck - 0.6}
 		if world.rng.randf() < 0.4:
-			say(_pick(["Cooking one!", "Two... three...", "Hold it, hold it..."]), true)
+			say(_pick(Barks.COOK), true)
 		return true
 	_begin_action("throw", 0.6, {"pos": tp, "kind": "frag"})
-	say(line(Personality.FRAG, ["Frag out!", "Grenade out!", "Fire in the hole!"]), true)
+	say(line(Personality.FRAG, Barks.FRAG), true)
 	return true
 
 
@@ -2666,7 +2908,7 @@ func _try_manpads() -> bool:
 	manpads -= 1
 	manpads_cd = world.time + AirDefence.MANPADS_RELOAD
 	_begin_action("launch", AirDefence.MANPADS_AIM, {"target": tgt, "aa": true})
-	say(_pick(["Tone! Missile away!", "Got tone - firing!", "Aircraft! Launching!"]) if team == 0 else _pick(["Igla! Firing!", "Helicopter! Missile out!", "I have it - launching!"]), true)
+	say(_pick(Barks.MANPADS[1 if team == 1 else 0]), true)
 	return true
 
 
@@ -2712,7 +2954,7 @@ func _react_grenade(dive_only: bool) -> bool:
 		if seen_grenades.size() > 24:
 			seen_grenades.clear()  # old rounds are long gone
 		seen_grenades[g.eid] = true
-		say(line(Personality.GRENADE, ["GRENADE!", "Grenade! Get down!", "Frag!"]), true)
+		say(line(Personality.GRENADE, Barks.GRENADE), true)
 		if not dive_only and d < 3.8 and g.fuse > 1.8 and g.thrown_back < 1 and suppression < 75.0 and world.rng.randf() < 0.25 and not wdef.is_empty():
 			task = "grenade_pickup"
 			world.stat("grenade_pickup")
@@ -2757,7 +2999,7 @@ func flee_fire(from: Vector3) -> void:
 	go_to(dest, "slot", 2)
 	world.stat("fire_flee")
 	if world.rng.randf() < 0.4:
-		say(_pick(["Fire! Get back!", "It's burning! Move!", "Back, back - it's going up!", "Get out of the fire!"]), true)
+		say(_pick(Barks.FIRE), true)
 
 
 func _react_drones() -> void:
@@ -2771,7 +3013,7 @@ func _react_drones() -> void:
 			if heard_drones.size() > 16:
 				heard_drones.clear()
 			heard_drones[d.eid] = true
-			say(_pick(["Drone! Drone!", "I hear a drone!", "FPV inbound!"]), true)
+			say(_pick(Barks.DRONE), true)
 		if d.diving and dist < 9.0 and Defs.flat(d.target_pos - position).length() < 5.5 and world.rng.randf() < 0.8:
 			_dive_from(d.position)
 			return
@@ -2816,7 +3058,7 @@ func _scavenge() -> void:
 			world.stat("scavenge")
 			low_ammo_said = false
 			if world.rng.randf() < 0.6:
-				say(_pick(["Grabbing ammo.", "Taking his mags.", "He won't need these."]))
+				say(_pick(Barks.SCAVENGE))
 			if mag <= 0:
 				_start_reload()
 			return
@@ -3124,8 +3366,10 @@ func unit_order(d: Dictionary) -> void:
 			if st is Structure and st.team == team and st.built and st.is_mount() and (st.gunner == null or st.gunner.gone or st.gunner.mounted != st):
 				start_man(st)
 				st.gunner = self
+			elif Vantage.is_vantage(st) and Vantage.free_spot(st, team) >= 0 and mounted != st:
+				start_man(st)
 	detached = true
-	say(_pick(["On it.", "Moving.", "Copy that.", "Roger.", "Got it.", "Going."]), true)
+	say(_pick(Barks.ORDER_ACK), true)
 
 
 func cmd_stop() -> void:
@@ -3221,14 +3465,20 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	# the same fire rattles a nervous man more than a steady one, and a man
 	# the fight has worn down most of all
 	m *= clampf(1.0 - 0.15 * nerve_now(), 0.82, 1.25)
+	var was_supp := suppression
 	suppression = minf(maxf(cap, suppression), suppression + amount * m)
+	# a nervous man pinned for the first time in a while: you see him start
+	if was_supp < 60.0 and suppression >= 60.0 and temper == Personality.NERVOUS and world.time > _fear_t:
+		_fear_t = world.time + 30.0
+		world.emote(self, Personality.MOOD_FEAR)
 	_supp_t = world.time
+	_fought = true
 	_fired_on()
 	if squad and world.time > reveal_t:
 		reveal_t = world.time + 1.0
 		squad.report_pos(from_pos)
 	if suppression >= 60.0 and world.rng.randf() < 0.05:
-		say(line(Personality.PINNED, ["I'm pinned!", "Can't move!", "Heads down!", "They've got us pinned!"]))
+		say(line(Personality.PINNED, Barks.PINNED))
 
 
 func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
@@ -3271,9 +3521,11 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 		world.stat("t%d_hit_by_%s_%s" % [team, who, kind])
 	if hp <= 0.0 and src is Soldier and src.squad and src.team != team and life == Life.ALIVE:
 		src.squad.morale = minf(100.0, src.squad.morale + 3.0)  # winning the firefight
+		Veterancy.gain(src.squad, Veterancy.XP_DOWN)
 		src.on_kill()
 	if life == Life.ALIVE and amount > 0.0:
 		strain = minf(1.0, strain + 0.12)  # being hit stays with a man
+		_fought = true
 	if hp <= 0.0:
 		if life == Life.SURRENDER or life == Life.CAPTIVE or is_bearer() and world.rng.randf() < 0.3:
 			_die()
@@ -3287,7 +3539,7 @@ func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
 		else:
 			_go_down()
 	elif world.rng.randf() < 0.3:
-		say(line(Personality.HIT, ["I'm hit!", "Argh!", "Took one!", "Hit! I'm hit!"]))
+		say(line(Personality.HIT, Barks.HIT))
 
 
 func _go_down() -> void:
@@ -3372,8 +3624,14 @@ func _release_all() -> void:
 	if task == "stretcher" and task_ent is Soldier:
 		task_ent.carried_by.erase(self)
 	if mounted:
+		if perch >= 0:
+			Vantage.leave(mounted, self)
+			perch = -1
 		mounted = null
 		gun_override = {}
+		base_y = 0.0
+	if _down != null:
+		_down = null
 		base_y = 0.0
 	if drone_ctrl and not drone_ctrl.gone:
 		drone_ctrl.lose_control()
@@ -3414,7 +3672,7 @@ func revive(full := false) -> void:
 		mag = int(wdef.mag)
 		reserve = 0
 	world.push_props(self, {"max_hp": max_hp})
-	say(line(Personality.HEALED, ["Thanks, doc.", "I'm good, I'm good!", "Back in the fight.", "Ugh... let's go."]), true)
+	say(line(Personality.HEALED, Barks.HEALED), true)
 
 
 func fling_from(c: Vector3, power: float) -> void:
@@ -3452,7 +3710,7 @@ func _fling_tick(dt: float) -> void:
 			posture = Post.STAND
 			task_t = 0.0
 			if world.rng.randf() < 0.5:
-				say(_pick(["...my ears...", "What... what happened?", "Ugh..."]), true)
+				say(_pick(Barks.DAZED), true)
 
 
 func flinch_from(_c: Vector3, dist: float, max_r: float) -> void:
@@ -3492,7 +3750,7 @@ func surrender() -> void:
 	posture = Post.STAND
 	stop_moving()
 	world.fx_event([Fx.RIFLE_DROP, position + Vector3(0, 1.2, 0), Defs.dir_of(rotation.y + PI * 0.5)])
-	say(line(Personality.SURRENDER, ["Don't shoot! I surrender!", "I give up! I give up!", "Okay! Okay! Don't shoot!"]), true)
+	say(line(Personality.SURRENDER, Barks.SURRENDER), true)
 	if squad:
 		squad.remove(self)
 	wdef = {}
@@ -3526,7 +3784,7 @@ func _downed(dt: float) -> void:
 	scream_t -= dt
 	if scream_t <= 0.0:
 		scream_t = world.rng.randf_range(4.0, 8.0)
-		say(line(Personality.DOWNED, ["MEDIC!", "I'm hit! Medic!", "Help me!", "Medic! Over here!", "Argh! I'm hit!", "Somebody help!"]), true)
+		say(line(Personality.DOWNED, Barks.DOWNED), true)
 	if not carried_by.is_empty():
 		act = Act.CARRIED
 		return
@@ -3772,7 +4030,7 @@ func _rescue_tick(dt: float) -> void:
 				if path.is_empty():
 					task_phase = 2
 					task_t = heal_time()
-				say(line(Personality.RESCUE, ["I've got you!", "Hang on, I've got you!", "Grab on!", "Moving him!"]), true)
+				say(line(Personality.RESCUE, Barks.RESCUE), true)
 				return
 			if not is_moving() or w.position.distance_to(goal) > 1.5:
 				go_to(w.position, "task", 2)
@@ -4197,7 +4455,7 @@ func _captor_tick(dt: float) -> void:
 			if Defs.flat(p.position - position).length() < 2.6:
 				task_phase = 1
 				world.rules.take_prisoner(p, self)
-				say(_pick(["Move! Hands where I can see them!", "On your feet! Walk!", "Easy... keep those hands up."]), true)
+				say(_pick(Barks.ESCORT), true)
 				return
 			if not is_moving():
 				go_to(p.position, "task", 1)
@@ -4226,20 +4484,43 @@ func start_man(st: Structure) -> void:
 	task_ent = st
 	mounted = st
 	task_phase = 0
+	if Vantage.is_vantage(st):
+		# up a tower: a place of his own up there, then to the foot of the way up
+		task_t = 0.0
+		perch = Vantage.free_spot(st, team)
+		if perch < 0:
+			release_mount()
+			return
+		Vantage.claim(st, self, perch)
+		go_to(Vantage.foot(st), "task", 1)
+		return
 	go_to(st.ladder_pos(0.0) if st.skind == "watchtower" else Vector3(st.mount_pos().x, 0, st.mount_pos().z), "task", 1)
 
 
-func release_mount() -> void:
+func release_mount(fall := false) -> void:
 	_pit_aim = Vector3.INF
 	_mount_target = null
 	_mount_scan_t = 0.0
 	var st := mounted
 	mounted = null
 	gun_override = {}
-	if base_y > 0.0 and st:
+	var tower := st != null and st.skind in Vantage.KINDS
+	if tower:
+		Vantage.leave(st, self)
+		if not fall and not st.gone and life == Life.ALIVE and perch >= 0 and task_phase >= 1 and base_y > 0.4:
+			# he comes down the way he went up, as long as that took (_descend_tick)
+			_down = st
+			_down_i = perch
+			_down_t = (Vantage.climb_time(st) if task_phase == 2 else task_t) / Vantage.DOWN_FASTER
+		elif base_y > 0.0:
+			position = world.nav.nearest_walkable(Vantage.foot(st))
+			base_y = 0.0
+		perch = -1
+	elif base_y > 0.0 and st:
 		position = world.nav.nearest_walkable(st.position + Vector3(2.0, 0, 0))
-	base_y = 0.0
-	position.y = world.ground_y(position)
+	if _down == null:
+		base_y = 0.0
+		position.y = world.ground_y(position)
 	task = ""
 	task_ent = null
 	at_cover = false
@@ -4252,6 +4533,9 @@ func _man_tick(dt: float) -> void:
 	var st := task_ent as Structure
 	if st == null or st.gone or not st.built:
 		release_mount()
+		return
+	if perch >= 0:
+		_perch_tick(dt, st)
 		return
 	if st.skind == "watchtower" and task_phase < 2: posture = Post.STAND
 	match task_phase:
@@ -4314,6 +4598,92 @@ func _man_tick(dt: float) -> void:
 	cover_threat = _threat_dir(_threats())
 	_weapon_tick(dt, false, "normal")
 	_choose_act(false)
+
+
+## Up a tower (Vantage): to the foot of its stairs or its ladder, up it, and
+## out to his place at the parapet, where he keeps watch over the country and
+## fights from behind it as from a wall.
+func _perch_tick(dt: float, st: Structure) -> void:
+	match task_phase:
+		0:
+			task_t += dt
+			if is_moving():
+				_move_tick(dt, _speed())
+				_choose_act(true)
+				return
+			var foot := Vantage.foot(st)
+			if Defs.flat(foot - position).length() > 2.5:
+				if task_t > 45.0:
+					world.stat("vantage_no_way")
+					release_mount()
+					return
+				go_to(foot, "task", 1)
+				return
+			task_phase = 1
+			task_t = 0.0
+			say(_pick(Barks.GOING_UP[1 if team == 1 else 0]), true)
+		1:
+			task_t += dt
+			var k := minf(task_t / Vantage.climb_time(st), 1.0)
+			_climb_pose(st, k, perch)
+			if k >= 1.0:
+				task_phase = 2
+				world.stat("vantage_up")
+				say(_pick(Barks.UP_TOP[1 if team == 1 else 0]), true)
+	if task_phase != 2:
+		return
+	position = Vantage.spot(st, perch)
+	base_y = position.y - world.ground_y(position)
+	at_cover = true
+	cover_type = Cov.LOW
+	cover_threat = _threat_dir(_threats())
+	if not _target_valid(target):
+		_face(Vantage.facing(st, perch), dt, 3.0)
+	_weapon_tick(dt, false, "normal")
+	_choose_act(false)
+
+
+## On the way up or down a tower (Vantage), `k` of the way up: up the ladder
+## facing into it, or the stairs inside.
+func _climb_pose(st: Structure, k: float, i: int) -> void:
+	posture = Post.STAND
+	position = Vantage.climb_point(st, k, i)
+	base_y = position.y - world.ground_y(position)
+	var on_ladder := Vantage.ladder(st) and k < 0.88
+	act = Act.CLIMB if on_ladder else Act.WALK
+	if on_ladder:
+		var into := Defs.flat(st.position - position)
+		if into.length_squared() > 0.01:
+			rotation.y = Defs.yaw_of(into)
+
+
+## Coming down a tower after being given something else to do (release_mount):
+## true while he's still on the way down, his orders waiting.
+func _descend_tick(dt: float) -> bool:
+	if _down == null:
+		return false
+	var st := _down
+	if not is_instance_valid(st) or st.gone or life != Life.ALIVE:
+		_down = null
+		base_y = 0.0
+		position = world.nav.nearest_walkable(position)
+		position.y = world.ground_y(position)
+		return false
+	_down_t -= dt
+	var T := Vantage.climb_time(st) / Vantage.DOWN_FASTER
+	if _down_t > 0.0:
+		_climb_pose(st, _down_t / T, _down_i)
+		return true
+	_down = null
+	base_y = 0.0
+	position = world.nav.nearest_walkable(Vantage.foot(st))
+	position.y = world.ground_y(position)
+	world.stat("vantage_down")
+	if is_moving():
+		# (the way to where he's going was worked out from up top)
+		if Defs.flat(goal - position).length() > 1.0:
+			go_to(goal, goal_kind, move_mode)
+	return false
 
 
 func _mortar_pit_tick(dt: float, st: Structure) -> void:
@@ -4411,7 +4781,7 @@ func _try_mortar() -> bool:
 	mortar_cd = world.time + (ILLUM_GAP if kind == "illum" and _next_illum(squad.fire_queue) else 3.5)
 	_begin_action("mortar", 1.0, {"pos": tp, "kind": kind})
 	if world.rng.randf() < 0.4:
-		say(_pick(["Rounds out!", "Firing for effect!", "Hang it!"]))
+		say(_pick(Barks.MORTAR))
 	return true
 
 
@@ -4427,7 +4797,7 @@ func _react_shells(dive_only: bool) -> bool:
 		if d > 14.0:
 			continue
 		seen_grenades[g.eid] = true
-		say(line(Personality.INCOMING, ["Incoming!", "INCOMING!", "Mortars! Get down!"]), d < 8.0)
+		say(line(Personality.INCOMING, Barks.INCOMING), d < 8.0)
 		suppression = minf(100.0, suppression + 20.0)
 		if d < 4.5 and not dive_only:
 			_dive_from(g.target)
@@ -4875,7 +5245,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 
 
 # Sets the hot paths test against, built once rather than on every test.
-const _DOINGS_AT_ENTITY := [9, 10, 16]
+const _DOINGS_AT_ENTITY := [9, 10, 16, 56, 57]
 const _LEANS := [Post.LEAN_L, Post.LEAN_R]
 const _MG_NESTS := ["mg_nest", "hmg_nest"]
 const _CREWED_POSTS := ["mg_nest", "hmg_nest", "mortar_pit", "at_post"]

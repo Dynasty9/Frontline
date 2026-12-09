@@ -1065,6 +1065,12 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		_marker(tgt.position, Color(1.0, 0.85, 0.3))
 		Sfx.ui("click")
 		return
+	if Vantage.is_vantage(tgt) and not sel_squads.is_empty() and not tgt.is_hostile_to(lt):
+		# a tower to climb (whoever's it is): men up it
+		world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
+		_marker(Vantage.foot(tgt), Color(0.6, 0.9, 1.0))
+		Sfx.ui("click")
+		return
 	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
 		# (a dug trench that's been knocked about is still a trench to get
 		# into: a click on it is a move into it, not a call for shovels)
@@ -1136,7 +1142,7 @@ func _unit_order(screen: Vector2, gp: Vector3, shift: bool, face: Vector3) -> vo
 	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "attack", "target": tgt.eid})
 		_marker(tgt.position, Color(1.0, 0.3, 0.25))
-	elif tgt is Structure and tgt.team == lt and tgt.is_mount():
+	elif tgt is Structure and ((tgt.team == lt and tgt.is_mount()) or Vantage.is_vantage(tgt)):
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "man", "target": tgt.eid})
 		_marker(tgt.position, Color(0.6, 0.9, 1.0))
 	else:
@@ -1373,6 +1379,18 @@ var _bridge_cell := Vector2i(1 << 30, 0)
 var _bridge_span: Array = []
 
 
+## (placing a stone ford) Snapped to the ford nearest the cursor, square
+## across the stream and stretched from bank to bank.
+func _ford_ghost(gp: Vector3) -> Vector3:
+	var sf := world.stone_ford_at(gp)
+	if sf.is_empty():
+		ghost.scale = Vector3.ONE
+		return gp
+	place_yaw = sf[1]
+	ghost.scale = Vector3(1.0, 1.0, float(sf[2]) / (Defs.BUILDINGS.stone_ford.size as Vector2).y)
+	return sf[0]
+
+
 func _confirm_place(keep: bool) -> void:
 	if ghost_err != "":
 		if world.hud:
@@ -1501,6 +1519,8 @@ func _view_process(dt: float) -> void:
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
 		if place_kind == "field_bridge":
 			gp = _bridge_ghost(gp)
+		elif place_kind == "stone_ford":
+			gp = _ford_ghost(gp)
 		gp.y = world.terrain.landform.height(gp)
 		if build_grid:
 			build_grid.position = Vector3(round(gp.x), gp.y + 0.04, round(gp.z))
@@ -1547,7 +1567,7 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"]):
+	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"] or Vantage.is_vantage(h)):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO

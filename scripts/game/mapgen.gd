@@ -141,6 +141,7 @@ func generate() -> void:
 	tg.roadside(int(rng.randi_range(3, 5) * k), int(rng.randi_range(2, 3) * k))
 	if String(world.settings.get("mission", "")) == "":
 		_towns(tg)  # (a mission's ground is fought for on the mission's terms)
+		_radar_site(tg.center, [d0.position, d1.position, f0.position, f1.position])
 	tg.finish(false)
 	# the ground worth fighting for, for the AI commanders
 	world.key_points.append({"pos": tg.center, "kind": "town"})
@@ -463,7 +464,7 @@ const BRIDGE_ROW := ["bridge", "arch", "truss", "timber", "bailey", "pontoon", "
 ## (the bridge scenarios) The river down x = -40 with a gentle bend, 20 m
 ## wide and no ford, and (unless not `with_bridge`) one road bridge over it at
 ## z = 0: where the bridge's middle is (x).
-func _bridge_river(with_bridge := true) -> float:
+func _bridge_river(with_bridge := true, ford_z := INF) -> float:
 	var w: WaterMap = world.water
 	var pts := PackedVector3Array()
 	var rz := -MapDims.HALF - 24.0
@@ -471,6 +472,8 @@ func _bridge_river(with_bridge := true) -> float:
 		pts.append(Vector3(_bridge_river_x(rz), 0, rz))
 		rz += 10.0
 	w.rivers = [{"pts": pts, "w": 20.0}]
+	if is_finite(ford_z):
+		w.fords = [Vector3(_bridge_river_x(ford_z), 0, ford_z)]
 	var cx := _bridge_river_x(0.0)
 	if with_bridge:
 		w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
@@ -1230,6 +1233,23 @@ func scenario(sname: String) -> void:
 					eng.order_demolish(span))
 			if OS.has_environment("FL_DEBUG_BRIDGE"):
 				print("BRIDGEBLOW bridge at x=%.1f" % cx)
+		"stone_ford":
+			# the river with no bridge, only a ford: a humvee splashes across
+			# it at a wader's pace, then Coalition engineers pave it with stone
+			# from the FOB by the bank, and the humvee comes back over at
+			# nearly its pace on the road
+			var cx := _bridge_river(false, 0.0)
+			_spawn("fob", Vector3(10, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, -8))
+			var hv = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx + 30.0, 0, 0), "yaw": -PI * 0.5})
+			hv.order_stop()
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					hv.order_move(Vector3(cx - 30.0, 0, 0)))
+				world.get_tree().create_timer(30.0, true, true).timeout.connect(func():
+					r.try_place(a, 0, "stone_ford", Vector3(cx, 0, 0), 0.0, [eng]))
+				world.get_tree().create_timer(100.0, true, true).timeout.connect(func():
+					hv.order_move(Vector3(cx + 30.0, 0, 0)))
 		"bridge_ai":
 			# the Coalition's commander holding the river: his engineers rig the
 			# road bridge to blow while it's quiet, and when a Rebel cell comes
@@ -1511,6 +1531,33 @@ func scenario(sname: String) -> void:
 				for sq in sqb:
 					ids2.append(sq.sid)
 				world.execute_cmd(a, {"t": "assault", "squads": ids2, "pos": Vector3(0, 0, -30), "face": Vector3(0, 0, -1)})
+		"towers":
+			# high places to fight from (Vantage): the parish church's tower, a
+			# clock tower, a water tower and a radar mast, hedges across the
+			# ground beyond them. A Coalition squad is sent up the clock tower; a
+			# gun team holding by the water tower puts its gunner up it of its own
+			# accord, and a squad holding behind a flat-roofed house puts a man up
+			# the ladder on its back wall. A Rebel cell lies out past the hedges, further than a man on
+			# the ground sees, but not a man up the clock tower.
+			_church(Vector3(-42, 0, 14), 0.0, BuildingMaterials.HOUSE.find("church"), Vector3(8.0, 6.5, 23.0))
+			var ct := _spawn("clocktower", Vector3(0, 0, 20), 0.0, -1, {"size": Vector3(Vantage.CLOCK_W + 0.3, 21.0, Vantage.CLOCK_W + 0.3), "variant": 1})
+			_spawn("water_tower", Vector3(30, 0, 30), 0.0, -1, {"size": Vector3(5.6, 13.7, 5.6)})
+			_spawn("radar", Vector3(44, 0, -6), 0.0, -1, {"size": Vector3(5.6, 17.0, 5.6)})
+			for i in 7:
+				_spawn("low_wall", Vector3(-36 + i * 12, 0, -14), 0.0, -1, {"size": Vector3(11, 1.0, 0.9), "variant": 1})
+			# a two-storey house with a flat roof and a ladder up its back wall
+			_house(Vector3(-14, 0, 44), 8.0, 7.0, 0.0, 1.0, false, 0.0, [], false, {"storeys": 2, "flat": true})
+			_spawn("roof_ladder", Vector3(-14, 0, 44), 0.0, -1, {"size": Vector3(8.0, BuildingStoreys.GROUND + BuildingStoreys.STOREY, 7.0)})
+			var up := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 36))
+			var gun := r.spawn_squad("mg_team", 0, a, Vector3(32, 0, 40))
+			# and a squad holding behind the house: one of its men goes up the ladder
+			var yard := r.spawn_squad("rifle_squad", 0, a, Vector3(-12, 0, 56))
+			yard.order_defend(Vector3(-12, 0, 56), Vector3(0, 0, -1))
+			gun.order_defend(Vector3(32, 0, 38), Vector3(0, 0, -1))
+			var far := r.spawn_squad("fighter_cell", 1, b, Vector3(6, 0, -76))
+			far.order_defend(Vector3(6, 0, -76), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				world.execute_cmd(a, {"t": "enter", "squads": [up.sid], "target": ct.eid})
 		"church":
 			# a fighter cell holed up in the parish church (its doors shut); two
 			# rifle squads and a gun team sent to clear it, one squad coming up
@@ -2004,12 +2051,16 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 	var flat := false
 	var roof_id := 0
 	if not ruined:
-		flat = rng.randf() < 0.4 and not plan.get("pitched", false)
+		flat = plan.get("flat", false) or (rng.randf() < 0.4 and not plan.get("pitched", false))
 		var eaves := BuildingStoreys.GROUND + (BuildingStoreys.STOREY * (int(plan.get("storeys", 1)) - 1) if not barn else 0.0)
 		var roof := {"skind": "roof", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d), "variant": color * 2 + (1 if flat and not barn else 0)}
 		if party > 0:
 			roof["party"] = party
 		roof_id = world.spawn("structure", roof).eid
+		# a ladder up the back wall to a flat roof, now and then (Vantage):
+		# with the late pieces, so nothing else's numbering moves
+		if flat and not barn and String(world.settings.get("scenario", "")) == "" and Vantage.roof_gets_ladder(c, eaves, w, d):
+			_late.append({"skind": "roof_ladder", "pos": c, "yaw": axis, "size": Vector3(w, eaves, d)})
 	if not ruined and int(plan.get("storeys", 1)) > 1 and not barn:
 		world.stat("house_two_storeys")
 	if wk > 0:
@@ -2133,6 +2184,36 @@ func _church(c: Vector3, axis: float, ci: int, size: Vector3) -> bool:
 	_place([Vector2(c.x, c.z), half - Vector2(0.3, 0.3), axis])
 	world.stat("church")
 	return true
+
+
+## A radar mast on the highest open ground clear of the town and the bases
+## (Vantage: a man up it sees across the valley). Its own generator, so the
+## rest of the map lies as it did.
+func _radar_site(town: Vector3, bases: Array) -> void:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = int(world.settings.get("seed", 1)) * 6151 + 313
+	var H := MapDims.HALF
+	var best := Vector3.INF
+	var best_h := -INF
+	for i in 80:
+		var p := TrenchNet.snap_pos(Vector3(rr.randf_range(-(H - 40.0), H - 40.0), 0, rr.randf_range(-(H - 70.0), H - 70.0)))
+		if Defs.flat(p - town).length() < 110.0:
+			continue
+		var near_base := false
+		for b: Vector3 in bases:
+			if Defs.flat(p - b).length() < 70.0:
+				near_base = true
+				break
+		if near_base:
+			continue
+		var h := world.terrain.landform.height(p)
+		if h > best_h and _is_free(p, Vector2(3.2, 3.2), 0.0, 0.6, true, 0.9):
+			best_h = h
+			best = p
+	if best == Vector3.INF:
+		return
+	_spawn("radar", best, TrenchNet.snap_yaw(rr.randf() * TAU), -1, {"size": Vector3(5.6, 17.0, 5.6)})
+	world.stat("radar_site")
 
 
 func _hedgerow() -> void:
