@@ -2,17 +2,17 @@
   "entry": "changelog/unreleased/god-mode-preview.md",
   "summary": "God mode's see-through model of the pick at the cursor with its info card, and a trench dragged out as a line.",
   "medium": "still",
-  "stage": "game capture at 1280x720 (tools/launch.py shot, Low, off-screen, lavapipe): --scenario=tank --seed=3 --static --god=vehicle:tank (and --god=building:trench) --shot-at=6 --quit-after=7, JPEG quality 88",
+  "stage": "game capture at 1600x900 (tools/launch.py look, High, hidden window on the PC's GPU, Forward+): --scenario=tank --seed=3 --static --god=vehicle:tank (and --god=building:trench) --shot-at=6 --quit-after=7, JPEG quality 85",
   "rationale": "The change is what the editor shows before a click: a still of the model and the card by the cursor shows it whole, and a second still shows a line being dragged. The FOB rule change has no picture of its own, so text describes it.",
   "source_ref": "claude/project-thread-fwgk7x",
   "sources": [
     {
       "file": "changelog/unreleased/god-mode-preview/tank-preview.jpg",
-      "sha256": "726cb18b5dfcd1c016cab779bbfd54dd2ae6b5b6f31954b4cd63261dcffe3ce0"
+      "sha256": "473466b4e722cf3f236aa474e7fa75aada3d49cc0fe93f82a18959b1ebe050a1"
     },
     {
       "file": "changelog/unreleased/god-mode-preview/trench-line.jpg",
-      "sha256": "ba0080cc9e52361da78abb59e7d65479b53f86af8ddec700d18dc77c9f0bc15c"
+      "sha256": "f550ce5498f73a2ebe4f123391ea0dda868b324f40b8bc85c740407f2a29fb24"
     }
   ],
   "output": null
