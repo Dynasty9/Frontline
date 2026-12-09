@@ -7,10 +7,6 @@ kind = "improved"
 before = "before.jpg"
 after = "after.jpg"
 caption = "Burning fuel from a technical has set the grass alight: the fire now works out over the field as a low ragged line over black ground instead of candles dotted about on the grass."
-
-[[screenshots]]
-file = "detail.jpg"
-caption = "Close up: black burnt ground frayed at its edge, a thin smouldering line, low flames and the smoke rolling off downwind"
 +++
 
 - **Burnt ground:** a grass fire blackens the ground behind it on every setting, with grey ash, a thin broken glow

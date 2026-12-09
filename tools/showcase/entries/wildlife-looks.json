@@ -1,41 +1,10 @@
 {
   "entry": "changelog/unreleased/wildlife-looks.md",
   "summary": "Every animal is countershaded with a grain of fur or feathers; deer, coyotes, bears, hares and rats have truer shapes, bucks carry antlers, legs carry the coat down, and birds stand on their legs.",
-  "medium": "still",
+  "medium": "text",
   "stage": "tools/showcase/wildlife-motion.gd --wl-stage=lineup on --aivai, seed 3, day, Low preset, wildlife Plenty, 1280x720, fixed 30 fps, software renderer",
   "rationale": "The change is how the animals look, so stills of the same animals before and after show it. The lineup stage stands one of each side on, on level open grass with the sun behind the camera, drawn straight into the wildlife's batches; it takes the two rows whole and then close-ups (--wl-shots). Before is wildlife.gd as of 70b2efad (before this work) with the same stage, the first deer as a doe and the birds unpitched, since neither bucks nor standing birds existed; after is this change. Each image is the band holding the animals, before above after. The fish close-up compares with the fish as of the previous commit on this branch, which was still the original fish.",
   "source_ref": "70b2efad compared with this change",
-  "sources": [
-    {
-      "file": "changelog/unreleased/wildlife-looks/big.jpg",
-      "sha256": "862603c03d9821d371ee51351e190c1822f2ceaa3c2bed229d3a6319dff5cf7e",
-      "caption": "Deer, a coyote and black bears, before (top) and after (bottom)."
-    },
-    {
-      "file": "changelog/unreleased/wildlife-looks/small.jpg",
-      "sha256": "ddfca96b5d127da99c128c6c8cd775a9ad70b93a8222762b1d9ea6a16f5c102a",
-      "caption": "A hare, a rat, small birds, a crow, a mallard and a fish, before (top) and after (bottom)."
-    },
-    {
-      "file": "changelog/unreleased/wildlife-looks/deer.jpg",
-      "sha256": "85f77402735e152e1185ecfd4bc90208dc2e60e59da1cbbe3fd7e04aad803ffa",
-      "caption": "Close up: a buck and a grazing doe, before (top) and after (bottom)."
-    },
-    {
-      "file": "changelog/unreleased/wildlife-looks/birds.jpg",
-      "sha256": "f26cedccb4a980272c6466beca24616daea3c4c8ddf8a295cd6133ab6f48677d",
-      "caption": "Close up: a sparrow, a starling, a pigeon and a crow feeding on the ground, before (top) and after (bottom)."
-    },
-    {
-      "file": "changelog/unreleased/wildlife-looks/fish.jpg",
-      "sha256": "d224f17c084b13f2ab5e62e9ab840abe73e091214ad082697273e46741eee807",
-      "caption": "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
-    },
-    {
-      "file": "changelog/unreleased/wildlife-looks/duck-dolphin-coyote.jpg",
-      "sha256": "2c5505f5dcec44d629e18f45d5a06c44558f72f29236a23083fcff66d64a97fb",
-      "caption": "A mallard drake, a dolphin and a coyote, before (top) and after (bottom)."
-    }
-  ],
+  "sources": [],
   "output": null
 }

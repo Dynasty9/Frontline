@@ -6,14 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "canopy-before-after.jpg"
 caption = "A star shell 25 m up, half a minute into its burn: a white disc and a white rope before (left); the sewn canopy and its shroud lines, the smoke lit from the charge, now (right)"
-
-[[screenshots]]
-file = "flare-before-after.jpg"
-caption = "The same flare from further off: its smoke now stands over its path as a long column"
-
-[[screenshots]]
-file = "flare-dust-before-after.jpg"
-caption = "A convoy under an illumination flare: its dust blazed pure white before (left), lit like the ground round it now (right)"
 +++
 
 - **Star shells:** the parachute over an illumination flare used to burn to a flat white disc in its own light, and

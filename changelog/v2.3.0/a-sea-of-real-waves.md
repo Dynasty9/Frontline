@@ -6,26 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "horizon-after.jpg"
 caption = "Looking out to sea: uneven waves all the way to the horizon, the sky lying softly in them"
-
-[[screenshots]]
-file = "horizon-before.jpg"
-caption = "The same view before: the reflected clouds broke into hard-edged blotches"
-
-[[screenshots]]
-file = "offshore-after.jpg"
-caption = "Off the beach from the usual height: the wind's waves, the short ones riding them, the sun's glitter on their faces"
-
-[[screenshots]]
-file = "offshore-before.jpg"
-caption = "The same view before"
-
-[[screenshots]]
-file = "squall-after.jpg"
-caption = "The same sea in a squall: steeper, greyer, the crests breaking and leaving foam behind them"
-
-[[screenshots]]
-file = "squall-before.jpg"
-caption = "The same squall before"
 +++
 
 - **The wind's waves are simulated.** The sea's chop used to be one rippled pattern sliding over the swell.

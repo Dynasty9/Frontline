@@ -2,30 +2,6 @@
 title = "Better-looking wildlife"
 summary = "Deer, coyotes, bears, hares, rats, birds and fish have truer shapes and coats: dark backs shading to pale bellies, a grain of fur and feathers, antlers on bucks, birds that stand on their legs, and striped perch and mackerel."
 kind = "improved"
-
-[[screenshots]]
-file = "big.jpg"
-caption = "Deer, a coyote and black bears, before (top) and after (bottom)."
-
-[[screenshots]]
-file = "small.jpg"
-caption = "A hare, a rat, small birds, a crow, a mallard and a fish, before (top) and after (bottom)."
-
-[[screenshots]]
-file = "deer.jpg"
-caption = "Close up: a buck and a grazing doe, before (top) and after (bottom)."
-
-[[screenshots]]
-file = "birds.jpg"
-caption = "Close up: a sparrow, a starling, a pigeon and a crow feeding on the ground, before (top) and after (bottom)."
-
-[[screenshots]]
-file = "fish.jpg"
-caption = "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
-
-[[screenshots]]
-file = "duck-dolphin-coyote.jpg"
-caption = "A mallard drake, a dolphin and a coyote, before (top) and after (bottom)."
 +++
 
 - Every animal is countershaded the way real ones are, darker along the back and paler underneath, and coats have a

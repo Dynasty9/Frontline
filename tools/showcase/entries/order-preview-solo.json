@@ -20,10 +20,6 @@
     {
       "file": "changelog/unreleased/order-preview-solo/after.jpg",
       "sha256": "ef10373261ffe17a7af1ef62f351228816ad3c230d8c438f423612843e0fd4b5"
-    },
-    {
-      "file": "changelog/unreleased/order-preview-solo/places.jpg",
-      "sha256": "453f290c3b0302292a135691c259ebefdb385eb60574aff9e8d72c625fc53c01"
     }
   ],
   "output": null

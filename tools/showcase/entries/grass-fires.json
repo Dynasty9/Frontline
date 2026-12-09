@@ -26,10 +26,6 @@
     {
       "file": "changelog/unreleased/grass-fires/before.jpg",
       "sha256": "c50cdc0d59bd83294bd177ac6ff7dfe563476c57eff40cc0fc1e31abd09f4465"
-    },
-    {
-      "file": "changelog/unreleased/grass-fires/detail.jpg",
-      "sha256": "72308711e4f0efe972c7deab028bad958d305afb817b0cc87b0ffaeeadac2fd0"
     }
   ],
   "output": null

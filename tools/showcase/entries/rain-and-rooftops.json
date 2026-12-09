@@ -9,10 +9,6 @@
     {
       "file": "changelog/unreleased/rain-and-rooftops/rooftops.jpg",
       "sha256": "f82d018b2deefdeb30a251419ec3790e84bf6ac3bec2a9e5720acb65b03a3337"
-    },
-    {
-      "file": "changelog/unreleased/rain-and-rooftops/rain.jpg",
-      "sha256": "fd03e2575a091ebaa3962e9be0a8f23617e6436e8ae01168e2ab901c2d8a7aa5"
     }
   ],
   "output": null

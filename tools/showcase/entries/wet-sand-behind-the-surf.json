@@ -25,10 +25,6 @@
     {
       "file": "changelog/unreleased/wet-sand-behind-the-surf/swash-after.jpg",
       "sha256": "dcf51a9663c3cc392f6eeab7d511373595850b77b75876d0137aa0973bcbb16b"
-    },
-    {
-      "file": "changelog/unreleased/wet-sand-behind-the-surf/swash-before.jpg",
-      "sha256": "2d05dd5d072acc2d2960bdc8aa35b47e766723c8532b831a5061836e55db435a"
     }
   ],
   "output": null

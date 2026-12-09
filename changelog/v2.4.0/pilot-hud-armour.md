@@ -6,18 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "nato-sight.jpg"
 caption = "A Coalition tank's gunner's sight: mil lines, stadia, the laser's range and the fire-control panel"
-
-[[screenshots]]
-file = "soviet-sight.jpg"
-caption = "The Soviet pattern: chevrons, the range scale down the side and the rangefinder's curve"
-
-[[screenshots]]
-file = "driver-panel.jpg"
-caption = "The driver's seat: speed, revs, gear, heading and warning lamps"
-
-[[screenshots]]
-file = "air-defence.jpg"
-caption = "An anti-aircraft vehicle's sight, with lead rings and the search radar's scope"
 +++
 
 - **The gunner's sight** is a round picture through the gun's own optics. Coalition and AAF vehicles have the

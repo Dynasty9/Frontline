@@ -6,14 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "rhea.jpg"
 caption = "An S-750 Rhea's missile, thrown out of its tube unlit, lights its motor above the truck"
-
-[[screenshots]]
-file = "defender.jpg"
-caption = "The Coalition's MIM-145 Defender fires from its raised canisters"
-
-[[screenshots]]
-file = "flares.jpg"
-caption = "A Blackfoot throws out flares as a shoulder-fired missile comes up at it"
 +++
 
 - **Missile trucks:** the Coalition's MIM-145 Defender and CSAT's S-750 Rhea (Factory, after the new doctrine step

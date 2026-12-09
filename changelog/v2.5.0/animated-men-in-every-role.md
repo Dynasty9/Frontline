@@ -2,15 +2,6 @@
 title = "Every soldier moves like a rifleman"
 summary = "Machine gunners, anti-tank and anti-aircraft men, engineers, medics, mortarmen and commanders on both sides now use the same fully animated soldier as the riflemen, each in his side's camouflage and holding his own weapon, with his launcher, mortar or spade on his back."
 kind = "improved"
-
-[[comparisons]]
-before = "lineup-before.jpg"
-after = "lineup-after.jpg"
-caption = "Every kind of man on foot, Rebels in front and the Coalition behind."
-
-[[screenshots]]
-file = "lineup-close.jpg"
-caption = "Closer: the Coalition (back) and Rebels (front), launchers and the spade on their backs, each with his own weapon."
 +++
 
 - **What you'll notice:** a squad no longer mixes smoothly animated riflemen with stiffer, differently built

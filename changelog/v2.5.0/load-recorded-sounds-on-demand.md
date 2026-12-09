@@ -1,5 +1,5 @@
 +++
-title = "Load recorded vehicle sounds on first use"
-summary = "The title menu skips loading six vehicle recordings. Each sound loads the first time it is needed and is reused for the rest of the session."
+title = "The menu opens without loading vehicle sounds"
+summary = "Recorded vehicle sounds load the first time they're needed instead of while the menu opens."
 kind = "improved"
 +++

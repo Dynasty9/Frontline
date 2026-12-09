@@ -7,19 +7,6 @@ kind = "new"
 before = "dusk.jpg"
 after = "rain-at-dusk.jpg"
 caption = "The same street at dusk, dry and in the rain: the sun gone behind the cloud, the lamps on early, the light smeared down the wet road."
-
-[[comparisons]]
-before = "night.jpg"
-after = "rain-at-night.jpg"
-caption = "And at night: no moon or stars through the cloud, only the lamps, the windows and their reflections."
-
-[[screenshots]]
-file = "town-from-above.jpg"
-caption = "A town in the rain at night from the command camera."
-
-[[screenshots]]
-file = "column-at-dusk.jpg"
-caption = "A column on a wet track at dusk, its headlights on."
 +++
 
 - **Pick them** under Time and weather (Dusk rain, Night rain), or let a random battle bring them: a battle that

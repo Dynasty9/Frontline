@@ -28,14 +28,6 @@
     {
       "file": "changelog/unreleased/many-kinds-of-bridge/lane-before.jpg",
       "sha256": "b070ba51bf62f787d0e06a7e9e127a7776cce1fb1721750aef87d20eadf78074"
-    },
-    {
-      "file": "changelog/unreleased/many-kinds-of-bridge/road-bridges.jpg",
-      "sha256": "5029dd0be4d6c7691391272184553eaca0d5c84b8cf860f4b77adbfac419f08f"
-    },
-    {
-      "file": "changelog/unreleased/many-kinds-of-bridge/more-bridges.jpg",
-      "sha256": "b6e29265579bd6f168b85e59bc7d587f25021b247a317dc6aaf3352f28b4ffc9"
     }
   ],
   "output": null

@@ -27,26 +27,6 @@
     {
       "file": "changelog/unreleased/selection-and-hover-marks/command-after.jpg",
       "sha256": "93d2c52fbad9b0b240b207644f72dc837bc6de44fd6581595b616cbfb67314e9"
-    },
-    {
-      "file": "changelog/unreleased/selection-and-hover-marks/close-before.jpg",
-      "sha256": "ff1f1c5f8b5227bd43f070510c6cbdecebe66ee1aa642c62e1fca76349af8af3"
-    },
-    {
-      "file": "changelog/unreleased/selection-and-hover-marks/close-after.jpg",
-      "sha256": "42951c95a0e7275947d6c8da78c4edd1b59b7f981b775786b2c10ca05499e13a"
-    },
-    {
-      "file": "changelog/unreleased/selection-and-hover-marks/enemy.jpg",
-      "sha256": "a1dfa7e16f085fad73721806e704ed22f0e29970f3c38d52964ed873ed4ebc82"
-    },
-    {
-      "file": "changelog/unreleased/selection-and-hover-marks/behind-a-house.jpg",
-      "sha256": "ebbda2d5c562d00e76aee7b01175d3f93f0cd87b944b82c2cecbca123fa7127d"
-    },
-    {
-      "file": "changelog/unreleased/selection-and-hover-marks/more-views.jpg",
-      "sha256": "f44040d31b036fd49180cdeb56f12f91ff48f8a9a1487cd58ebc5376b45df4c8"
     }
   ],
   "output": null,

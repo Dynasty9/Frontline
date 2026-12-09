@@ -1,6 +1,6 @@
 +++
-title = "Medium and High shadows cost less"
-summary = "Below Ultra the sun's shadows no longer widen with distance from what casts them, which saves about 0.8 ms a frame."
+title = "Cheaper soft shadows on Medium and High"
+summary = "Below Ultra, shadows no longer soften with distance from what casts them, which saves about 0.8 ms a frame."
 kind = "improved"
 +++
 

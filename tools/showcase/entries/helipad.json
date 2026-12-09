@@ -10,14 +10,6 @@
     {
       "file": "changelog/unreleased/helipad/comparison.jpg",
       "sha256": "a41ada1d40f9812463cf73b512155ecf82dd0bcdd554019390af8da6a29487a5"
-    },
-    {
-      "file": "changelog/unreleased/helipad/closeup.jpg",
-      "sha256": "abb6d13b7efb569f3de3bf8b69dbbbdd49e5d04ec0e4c41c000e01f066e2fcb0"
-    },
-    {
-      "file": "changelog/unreleased/helipad/capture.json",
-      "sha256": "71037dc9b319f4d31cd8d32e55eac21ee54a06bfcc14c8daafd0aef2c42e78a7"
     }
   ],
   "output": null

@@ -83,20 +83,7 @@
           "summary": "Enough shells or bombs drop a bridge's middle into the river and cut the crossing until engineers mend it. Engineers can also throw a field bridge across a river themselves.",
           "body": "- **Bringing a bridge down:** rifle fire and grenades only chip a bridge. Shells and bombs drop its middle spans into the river. A rope bridge goes to the first shell; an old stone arch takes the most.\n- **Whatever is on it falls too:** men go into the water and swim for the bank. A vehicle goes to the bottom, and its crew swims out.\n- **The crossing is gone** until it's mended. Troops and vehicles go round by the next bridge or ford, and boats can pass where it stood.\n- **Mending:** select engineers of either side and right-click a fallen bridge. They work from the banks, and a stone bridge takes longest.\n- **Field Bridge** (in the engineers' build menu, 180 supply): click on a river and it lies square across, up to 60 m. Coalition engineers launch a Bailey panel bridge and Rebel engineers float a pontoon bridge. It reaches further across as they work. Once it's up, anyone can cross it, and it can be brought down like any other bridge.\n- A harbour quay can't be brought down.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/bridges-brought-down-and-built/bridge-down.jpg",
-              "caption": "A road bridge after a stick of bombs: a stub left on each bank, the middle spans down in the river"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/bridges-brought-down-and-built/field-bridge-going-up.jpg",
-              "caption": "Coalition engineers launching a Bailey field bridge out from their bank"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/bridges-brought-down-and-built/field-bridge-across.jpg",
-              "caption": "The field bridge across: a humvee has just driven over it, and the road bridge beyond is mended, its engineers still on it"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -110,10 +97,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/engineers-blow-bridges/laying-charges.jpg",
               "caption": "Engineers out on a road bridge, laying charges under its middle span"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/engineers-blow-bridges/blown.jpg",
-              "caption": "The same bridge after the fuse: the middle span gone into the river, the ends left standing"
             }
           ],
           "videos": []
@@ -125,16 +108,7 @@
           "summary": "Drag out a move order and your tanks and armoured cars now end it facing that way too, keeping their front armour towards it: they back in, or drive in and turn, whichever shows the enemy less of their sides and rear. A ghost of each hull shows where it will stop and how it will get there.",
           "body": "- **Facing for vehicles:** hold the right button where they're to go and drag the way they're to face, as for\n  infantry. Vehicles used to ignore the facing; now they finish the move turned that way, and their turrets watch\n  that way while they drive.\n- **Backing in or driving round:** the crew weighs the ways of getting there. For a short move with the enemy\n  behind where it's going, a tank backs away with its front plate towards the threat instead of turning its thin\n  rear to it; for a longer one it turns, drives there and swings round at the end. Wheeled vehicles, which can't\n  turn on the spot, line up their last stretch so they arrive the right way round.\n- **See it before you let go:** while you drag, a broad arrow on the ground shows the facing, each vehicle's ghost\n  sits where it will stop with its front plate marked, and a dashed route says **Drive in**, **Reverse in** or\n  **Turn in place**. The infantry's cover markers each show which way that man will face.\n- **Into the trench:** a move order on a trench now puts the squad down on its fire step, spread along the bays\n  that face the way you dragged, instead of in a ring round the spot with most of them on the open ground beside\n  it. A right-click on a trench that's been shelled moves them into it rather than setting them to repair it.\n  The cover markers show the fire-step places before you let go.\n- A tank halted with a facing (or watching a threat) now swings round on the spot at its proper speed; it used to\n  creep round a degree a second.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/facing-orders/reverse.jpg",
-              "caption": "A tank told to pull back past the riflemen while facing east: its ghost, the blue dashed route and REVERSE IN say it will back there, front plate towards the threat, while the rifle squad's men show the way each will face"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/facing-orders/drive.jpg",
-              "caption": "Sent forward to face west, the same tank will drive there nose first and turn on the spot when it arrives"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -159,16 +133,7 @@
           "summary": "The river is crossed by stone arch, steel truss, timber trestle, Bailey and pontoon bridges, not one concrete design. A footbridge in each half gives infantry a crossing no vehicle can follow.",
           "body": "- **The main road** crosses the river on a concrete girder bridge or a riveted steel truss.\n- **Each village lane** crosses on a different one of these: an old stone arch bridge with cutwaters and refuges, a farm's timber trestle, a Bailey panel bridge or a pontoon bridge. Every one of them carries a tank.\n- **Footbridges**: away from the roads and fords, each half of the map gets a steel footbridge or a rope-and-plank suspension bridge. Infantry cross them like any bridge. Vehicles can't, so they go round by a road bridge.\n- **Cover on the deck**: stone and concrete parapets, a truss's lower chords and a Bailey's panels stop bullets. Timber and rope rails don't.\n- Which kind each crossing gets changes from one map to the next.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/many-kinds-of-bridge/road-bridges.jpg",
-              "caption": "Road bridges: a stone arch, a steel through truss, a timber trestle and a Bailey panel bridge"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/many-kinds-of-bridge/more-bridges.jpg",
-              "caption": "A pontoon bridge, a steel footbridge with a squad crossing, a rope-and-plank suspension footbridge, and the concrete girder bridge"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -195,30 +160,8 @@
           "summary": "Banks where the water bites are armoured with loose quarry stone: the outside of the river's tight bends, round every bridge's ends, at the fords and along the shore by the harbour. It's rough going, and a man lying among the stones is harder to hit.",
           "body": "- **Where:** the outer bank of every tight bend, both ends of every bridge, both approaches of each ford, and some\n  40 m of shore either side of the harbour quay - the places a real engineer would armour against the current and\n  the waves.\n- **What it looks like:** angular grey, ochre and dark stone, the biggest blocks at the waterline, dark and\n  weed-stained where the water laps them, with the odd lump of broken concrete. At a bridge the stone runs up to the\n  deck and on under it. Shell holes in the bank take the stones down with them, and no grass grows up through them.\n- **Moving:** men cross it at about two thirds of their pace, and vehicles slower still (wheels worse than tracks);\n  routes go round it where they can.\n- **Cover:** lying down among the stones a man is harder to hit, and men looking for cover will go to ground there.\n  Standing, they hide little. Hover over it to see \"Rip rap\" and its cover.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bend-browser.jpg",
-              "caption": "The same bend in the browser version of the game"
-            }
-          ],
-          "videos": [],
-          "comparisons": [
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bend-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bend-after.jpg",
-              "caption": "The outside of a bend in the river, armoured with stone from the water's edge up the bank"
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bridge-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/bridge-after.jpg",
-              "caption": "Stone round a bridge's ends on both banks, up to the deck and on under it"
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/harbour-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/rip-rap-on-the-banks/harbour-after.jpg",
-              "caption": "The shore either side of the harbour quay"
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "soldier-memories",
@@ -257,20 +200,8 @@
           "summary": "Machine gunners, anti-tank and anti-aircraft men, engineers, medics, mortarmen and commanders on both sides now use the same fully animated soldier as the riflemen, each in his side's camouflage and holding his own weapon, with his launcher, mortar or spade on his back.",
           "body": "- **What you'll notice:** a squad no longer mixes smoothly animated riflemen with stiffer, differently built\n  specialists. Every man on foot walks, crouches, goes prone, reloads and throws with the same captured motion.\n- **Each keeps his job's kit:** the machine gunners carry their M249 or PKM, the Rebels their AKs, the anti-tank\n  and anti-aircraft men their launchers on their backs (swung onto the shoulder to fire), the engineers their\n  spades and the medics their aid packs and armbands.\n- **Not yet:** vehicle crews, stretcher bearers and the drone operator keep their old models, and men far off in\n  the distance are still drawn from the simpler model.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/animated-men-in-every-role/lineup-close.jpg",
-              "caption": "Closer: the Coalition (back) and Rebels (front), launchers and the spade on their backs, each with his own weapon."
-            }
-          ],
-          "videos": [],
-          "comparisons": [
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/animated-men-in-every-role/lineup-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/animated-men-in-every-role/lineup-after.jpg",
-              "caption": "Every kind of man on foot, Rebels in front and the Coalition behind."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "autocannon-bursts",
@@ -289,9 +220,9 @@
         },
         {
           "slug": "battlefield-terrain-and-water-cost",
-          "title": "Less rendering work on open ground and water",
+          "title": "Open ground and water are cheaper to draw",
           "kind": "improved",
-          "summary": "Level ground needs fewer texture samples, and rivers and ponds use a lighter mesh. Distant sea sections can be skipped when they are off screen.",
+          "summary": "Level ground and rivers and ponds take less work to draw, and distant sea out of view is skipped.",
           "body": "On the seeded naval map, the mesh for sunlight on the shallows fell from 4,008 triangles to 264 while covering exactly the same shoreline cells. In a separate software-rendered test with three quarters of the screen showing level terrain, median terrain material rendering time fell from 35.42 ms to 32.99 ms.",
           "layoutComparison": null,
           "screenshots": [],
@@ -316,7 +247,7 @@
           "slug": "cheaper-hud-and-scenery-draws",
           "title": "Smoother frame rate on large maps",
           "kind": "improved",
-          "summary": "The squad roster, unit symbols and minimap cost about half as much to draw, and late or ruined building pieces merge into fewer draw calls.",
+          "summary": "The squad roster, unit symbols and minimap cost about half as much to draw, and damaged buildings draw in fewer pieces.",
           "body": "In paired runs on a 2 km map with 500 units (RTX 3090, 1080p, High), the frame rate rose from 19.8 to about 25.8 FPS and median frame time fell from 45 ms to 35 ms. Draw calls fell from about 9,260 to about 7,200. On a 3 km map the frame rate rose from 20.8 to 22.7 FPS and the slowest 1% of frames fell from 120 ms to 81 ms.\n\nThe roster no longer scans every soldier for every squad, squad symbols and group pips are built without temporary arrays, and the minimap only rebakes when a building is added or removed instead of walking every structure every few seconds. Together these fell from about 3.9 ms to 2.2 ms per frame at 2 km. The minimap's view outline no longer traces four rays across the terrain every frame, which took its drawing from about 1.5 ms to 0.6 ms per frame. Wall and rubble pieces that arrive after their area has been merged now merge into a further block instead of drawing one by one. A wall holed in a fight used to stay out of its block for good, drawing fifteen to twenty parts on its own; once it has been left alone for 15 seconds it merges again, which in three further paired runs at 2 km (1080p) took draw calls from about 9,150 to 7,780 and the frame rate from 19.2 to 21.1 FPS.\n\nThe benchmark can now count draw calls by owner with `--draw-census`, and its report splits draw calls into scene, shadow and interface passes.\n\nMerged scenery and vehicle crews no longer copy their materials by asking the graphics driver for every setting's default. With rendering on its own thread, those questions stalled the game about 1,100 times in a 2 km battle. Wrecks and parked cars, copied from a stocked vehicle model, are now copied without those questions too.",
           "layoutComparison": null,
           "screenshots": [],
@@ -334,9 +265,9 @@
         },
         {
           "slug": "fire-support-hud-refresh",
-          "title": "Reduce redraw work in the fire support panel",
+          "title": "A lighter fire support panel",
           "kind": "improved",
-          "summary": "The fire support list spends less CPU time updating during a battle. Rows update their colors when a mission becomes ready or goes back on cooldown.",
+          "summary": "The fire support list takes less work to keep up to date, and a mission's row changes colour as soon as it's ready or goes back on cooldown.",
           "body": "With 14 missions split evenly between ready and cooling down, CPU time per\npanel update fell from 0.54 ms to 0.05 ms in a headless Godot 4.7.2 benchmark.",
           "layoutComparison": null,
           "screenshots": [],
@@ -356,7 +287,7 @@
           "slug": "ground-shadow-pass",
           "title": "Shadows cost a fraction of what they did",
           "kind": "improved",
-          "summary": "The ground no longer works out its colour while drawing the sun's shadow map, about 4 ms less a frame on High: shadows went from 4.5 ms to 0.75 ms.",
+          "summary": "Drawing the sun's shadows takes about 4 ms less a frame on High: from 4.5 ms down to under 1.",
           "body": "- **Shadows look exactly the same.** The ground was colouring every pixel of itself again for each slice of the sun's shadow map, though a shadow map keeps only where the ground is. It now does only the trench cut there and skips the colour.\n- **About 4 ms less a frame** on the graphics card over the town in an AI battle at 1920x1080 on High, on an RTX 3090: the whole cost of shadows fell from 4.5 ms to 0.75 ms. Medium, which draws the same four shadow slices, saves about as much.",
           "layoutComparison": null,
           "screenshots": [],
@@ -366,7 +297,7 @@
           "slug": "ground-skips-hidden-rock",
           "title": "Lowland ground costs less to draw",
           "kind": "improved",
-          "summary": "Where turf hides every stone, the ground no longer reads the rock and scree textures it would mix away, about 0.3-0.7 ms a frame over a lowland battle.",
+          "summary": "Where grass covers every stone, the ground skips the rock textures it would hide, saving a little time every frame over lowland battles.",
           "body": "- **The ground looks exactly the same.** On meadow and farmland where no rock can show through, no talus lies and no snow can settle, the ground shader now skips the eight texture reads (more on a slope) for the bare rock and scree it would mix away. Rocky hillsides, snow and the mountains draw as before.\n- **0.3 to 0.7 ms less a frame** on the graphics card over the town in an AI battle at 1920x1080 on High, on an RTX 3090 (median 0.28 ms, fastest tenth 0.73 ms). Looking at the mountains it costs the same as before.",
           "layoutComparison": null,
           "screenshots": [],
@@ -379,12 +310,7 @@
           "summary": "The High preset keeps models at full detail out to Medium distance instead of Far, which frees about 3 ms a frame for the same view.",
           "body": "- **High now sets View distance / detail to Medium**, as Medium does. Ultra and Cinematic keep Far.\n- **3 ms less a frame** on the graphics card (23.4 to 20.3 ms), over the town in an AI battle at 1920x1080 on an RTX 3090.\n- Far models swap to their simpler shapes a little sooner, and the far range for wildlife is shorter. The ground's fine detail and the distant forests stay.\n- Already playing on High? Your saved settings keep Far. Pick the High preset again, or set View distance / detail to Medium, to get the saving.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/high-detail-medium/detail.jpg",
-              "caption": "The hills and the far side of the town at Medium: the ground keeps its fine detail"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -396,9 +322,9 @@
         },
         {
           "slug": "high-shadows-no-cascade-blend",
-          "title": "Medium and High shadows hand over without blending",
+          "title": "Cheaper shadows on Medium and High",
           "kind": "improved",
-          "summary": "Below Ultra the sun's shadow cascades no longer fade into one another, which saves about 0.6 ms a frame.",
+          "summary": "Below Ultra, near and far shadows no longer fade into each other, which saves about 0.6 ms a frame.",
           "body": "- **On Medium and High** the sun's shadows switch from one level of detail to the next at a line, instead of fading over a band where both were filtered. Ultra and Cinematic still blend.\n- **0.6 ms less a frame** on the graphics card (23.78 to 23.18 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.",
           "layoutComparison": null,
           "screenshots": [],
@@ -406,9 +332,9 @@
         },
         {
           "slug": "high-shadows-no-pcss",
-          "title": "Medium and High shadows cost less",
+          "title": "Cheaper soft shadows on Medium and High",
           "kind": "improved",
-          "summary": "Below Ultra the sun's shadows no longer widen with distance from what casts them, which saves about 0.8 ms a frame.",
+          "summary": "Below Ultra, shadows no longer soften with distance from what casts them, which saves about 0.8 ms a frame.",
           "body": "- **Shadows on Medium and High** keep the same soft edge all along, instead of sharpening at the foot of a wall or a soldier and spreading further out. Ultra and Cinematic still spread them.\n- **0.8 ms less a frame** on the graphics card (23.00 to 22.19 ms), over the town in an AI battle at 1920x1080 on High, on an RTX 3090.",
           "layoutComparison": null,
           "screenshots": [],
@@ -476,9 +402,9 @@
         },
         {
           "slug": "load-recorded-sounds-on-demand",
-          "title": "Load recorded vehicle sounds on first use",
+          "title": "The menu opens without loading vehicle sounds",
           "kind": "improved",
-          "summary": "The title menu skips loading six vehicle recordings. Each sound loads the first time it is needed and is reused for the rest of the session.",
+          "summary": "Recorded vehicle sounds load the first time they're needed instead of while the menu opens.",
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
@@ -496,7 +422,7 @@
         },
         {
           "slug": "map-symbols-batched",
-          "title": "Squad and vehicle symbols drawn in fewer batches",
+          "title": "Squad and vehicle symbols are cheaper to draw",
           "kind": "improved",
           "summary": "The map symbols over squads and vehicles, and the strength pips under them, are now drawn together in a few batches instead of one at a time, which trims the interface's draw calls a little on a big battle's tactical map.",
           "body": "- Every symbol of a kind on screen goes to the graphics card in one batch, and every strength pip in another.\n- They look exactly as before. On a 480-soldier tactical map the interface's draw calls fell from 707 to 674.",
@@ -511,26 +437,14 @@
           "summary": "The Coalition's machine gunners, engineers and anti-tank men now wear the same modern kit as their riflemen: a plate carrier over a slate combat uniform, knee pads and a helmet, instead of a padded armour suit with shoulder and shin guards.",
           "body": "- **What you'll notice:** the support men in a Coalition squad now look like they belong with the riflemen: a\n  square-cut plate carrier with magazine pouches and a cummerbund, a belt with its pouches, a dump pouch on the\n  thigh and knee pads. The shoulder pads, shin guards, armoured belly and high collar are gone.\n- **Heads:** most wear a helmet with a radio headset; some have goggles on the helmet, and a few behind the line\n  have swapped it for a field cap.\n- The Rebels' look is unchanged.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/modern-coalition-kit/gunners-back.jpg",
-              "caption": "From behind: the plate carrier's back panel and cummerbund, the radio on the belt."
-            }
-          ],
-          "videos": [],
-          "comparisons": [
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/modern-coalition-kit/gunners-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/modern-coalition-kit/gunners-after.jpg",
-              "caption": "A machine gunner, an engineer and an anti-tank specialist in the Field Manual."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "mountain-cloud-lighting-cost",
-          "title": "Mountain clouds take less time to draw",
+          "title": "Mountain clouds are cheaper to draw",
           "kind": "improved",
-          "summary": "Mountain cloud banks skip lighting work in clear air, reducing the cost of drawing a mountainous horizon.",
+          "summary": "Cloud banks over the mountains skip lighting work in clear air, so a mountain horizon costs less.",
           "body": "In a 640×360 software-rendered view of one Ultra-quality cloud bank, median render time went from 43.64 ms to 36.72 ms on Forward+ and 25.11 ms to 17.11 ms on Compatibility. Both images matched pixel for pixel.",
           "layoutComparison": null,
           "screenshots": [],
@@ -543,24 +457,12 @@
           "summary": "Sandbag walls no longer look like orange and white sweets: every side's bags are now in muted coyote, hessian, olive and faded sack colours, dusted with the earth they were filled from.",
           "body": "- **What you'll notice:** sandbag walls sit with the stone walls and the ground round them instead of standing out\n  in bright orange, white and mint.\n- **Still a patchwork:** each side keeps its own mix (the Coalition's coyote and olive, the Rebels' hessian, feed\n  sacks and surplus), just weathered and close in tone.\n- **Dustier low down:** the lower courses carry more of the ground's dust than the top.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/muted-sandbags/sandbags-view.jpg",
-              "caption": "The same wall in the whole view, with the Rebel cell manning the field wall beside it."
-            }
-          ],
-          "videos": [],
-          "comparisons": [
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/muted-sandbags/sandbags-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/muted-sandbags/sandbags-after.jpg",
-              "caption": "A Rebel sandbag wall beside a field wall, close up."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "render-thread",
-          "title": "Smoother frames in big battles: drawing has a thread of its own",
+          "title": "Smoother frames in big battles",
           "kind": "improved",
           "summary": "The game now draws each frame on a separate thread, alongside the battle's scripts instead of after them. In a 480-man battle at 1440p, frames came about 40% faster on an RTX 3090 and i9-11900K.",
           "body": "Until now every frame ran the game's scripts and then drew the scene, one after the other, on the same thread. Drawing took about 9 ms of a 30 ms frame in a large battle. It now runs on a thread of its own and overlaps the next frame's work. Some places that read values back from the renderer, and so made the game wait for it, now keep those values themselves. In paired runs on the same PC (480 soldiers and 20 vehicles, 2 km map, High preset, 2560x1440), the median frame fell from about 37 ms to 21 ms. The browser version keeps drawing as before.",
@@ -570,9 +472,9 @@
         },
         {
           "slug": "riverless-water-texture",
-          "title": "Lighter water rendering on maps without rivers",
+          "title": "Lighter water on maps without rivers",
           "kind": "improved",
-          "summary": "On riverless maps, ponds and coastlines skip a 2 MiB river-current texture and its lookup for each water pixel.",
+          "summary": "On maps without rivers, ponds and coasts skip the river-current work for every patch of water.",
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
@@ -585,28 +487,13 @@
           "summary": "A soft shade now gathers on the ground round every soldier's boots and under every vehicle's hull, so from the command height a squad stands on the field instead of floating over it, and a tank sits in its own shade.",
           "body": "- **What you'll notice:** from the usual command height, the ground darkens softly round each man's feet and round\n  a vehicle's hull, as the sky's light is shut out where something stands close over it. Men and vehicles read as\n  standing on the field, and a squad stands apart from the mottled grass and stones round it.\n- **Subtle up close:** it is strongest from the command height and fades as you zoom in, where a man's own shadow\n  is plenty. A man lying down casts a longer shade along his body.\n- **It's part of the ground**, on fields, roads and the town's streets and square, so nothing covers it and it\n  never flickers.\n- **It gives nothing away:** only men and vehicles you can see cast it. A soldier hidden by the fog of war, inside a\n  house or in a vehicle casts none.\n- Works the same in the browser version, and costs the graphics card nothing measurable.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/more-views.jpg",
-              "caption": "Without (left) and with (right): at dusk, close up (where it is faint and a man's own shadow does the work), and the browser version."
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/men-day-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/men-day-after.jpg",
               "caption": "Riflemen crossing a field from the usual command height (a 2x crop): each now stands in a soft pool of shade."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/tanks-day-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/tanks-day-after.jpg",
-              "caption": "Tanks and a fire team from the command height: the hulls sit in a soft shade on the ground round them."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/night-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/shade-under-men-and-vehicles/night-after.jpg",
-              "caption": "A raid forming up on a road at night (a 2x crop): the men on the verge stand in their shade under the moonlight."
             }
           ]
         },
@@ -614,7 +501,7 @@
           "slug": "shaders-ship-compiled",
           "title": "Shorter first launch on Windows and Linux",
           "kind": "improved",
-          "summary": "The game's shaders now ship ready-compiled with the Windows and Linux downloads, so the first launch after installing or updating spends less time preparing graphics before the menu.",
+          "summary": "The game's graphics come ready-prepared with the Windows and Linux downloads, so the first launch after installing or updating is shorter.",
           "body": "- The engine's own shaders and the game's shader files come compiled in the download, so the first start after\n  installing or updating is quicker.\n- Nothing changes in how the game looks or how fast it runs once loaded.",
           "layoutComparison": null,
           "screenshots": [],
@@ -637,20 +524,8 @@
           "summary": "From the usual command height each side's men now catch a little of one quiet colour, cool steel on the Coalition and warm sand on the Rebels, so you can tell whose squad is whose without reading the markers.",
           "body": "- **What you'll notice:** zoomed out to the usual command height, Coalition men pick up a cool steel tone on their\n  helmets, shoulders and packs, and Rebels a warm sand one, as if a different light lay on each side.\n- **Only from afar:** it fades in between about 25 and 75 metres from the camera. Zoom in and every man is in his\n  own colours.\n- **Still their own kit:** the tone follows each man's light and shade, so straps and pouches stay darker than the\n  jacket under them, and nothing glows.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/sides-read-from-afar/field-after.jpg",
-              "caption": "The whole view at the default zoom: the Rebels behind their wall at the top, the Coalition squad at the bottom."
-            }
-          ],
-          "videos": [],
-          "comparisons": [
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/sides-read-from-afar/men-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/sides-read-from-afar/men-after.jpg",
-              "caption": "A Rebel cell behind a wall (top) and a Coalition rifle squad advancing (bottom), from the usual command height (a 4x crop)."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "sound-travels",
@@ -673,14 +548,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/star-shell-canopy/canopy-before-after.jpg",
               "caption": "A star shell 25 m up, half a minute into its burn: a white disc and a white rope before (left); the sewn canopy and its shroud lines, the smoke lit from the charge, now (right)"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/star-shell-canopy/flare-before-after.jpg",
-              "caption": "The same flare from further off: its smoke now stands over its path as a long column"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/star-shell-canopy/flare-dust-before-after.jpg",
-              "caption": "A convoy under an illumination flare: its dust blazed pure white before (left), lit like the ground round it now (right)"
             }
           ],
           "videos": []
@@ -705,11 +572,6 @@
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/swash-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/swash-after.jpg",
               "caption": "A wave running up the beach: its edge was a white outline with straight sides, and is now a line of froth that follows the water."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/beach-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/waders-and-the-swash/beach-after.jpg",
-              "caption": "The tide line's weed lay in flat dark lumps, and is now tangles of straps."
             }
           ]
         },
@@ -760,12 +622,7 @@
           "summary": "In the browser a vehicle's dust plume now reads as clearly against the road as it does in the desktop game.",
           "body": "- **Dust you can see in the browser:** the browser draws its graphics differently, and there the dust plume behind\n  a moving vehicle came out so thin it almost vanished against a dirt road. It's now given more body there, so a\n  column on the move leaves the same trail of dust as in the desktop game.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/browser-vehicle-dust/detail.jpg",
-              "caption": "Closer in: the dust thrown up behind each vehicle hangs over the road in the browser too"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -802,12 +659,7 @@
           "summary": "Supply trucks are smaller and drive round FOBs instead of through them. Every vehicle that gets hung up now backs off and finds another way, and a route the planner used to lose is found.",
           "body": "- **Smaller trucks:** the supply convoy now runs a seven-metre, canvas-covered M35 in each side's colours instead of\n  the ten-metre HEMTT and the eight-metre Zamak, and it collides at the size it's drawn.\n- **Round FOBs, not through them:** a truck bound for a FOB further up the chain used to drive straight through the\n  FOBs on the way. It now drives round them.\n- **No more wedged trucks:** a truck that gets nowhere for a few seconds backs off and finds its own way round to\n  where its road was going. One that pulls up against its FOB or depot counts as there.\n- **Blocked roads are reported:** when a wreck leaves no way through, you're told the road is blocked and where, so\n  you can clear it.\n- **Every vehicle keeps out of walls:** cars, trucks and APCs no longer drive partway into FOBs, depots, wrecks and\n  other buildings when they turn near them. A vehicle that a blast pushes up against a building can drive away again.\n- **No vehicle stays stuck:** one that keeps getting hung up in the same spot scrapes past what it's caught on. One\n  that shunts back and forth without getting any closer (a three-point turn that never comes out) backs off and\n  plans again. One that's told there's no way to where it's going keeps looking instead of giving the order up.\n- **Routes that went missing:** some moves (often from a factory in a walled corner) got no route at all, though a\n  way existed, so the vehicle never set off. Long moves across the map could be refused when a building had gone\n  up on the way. The planner now finds them. This also helps soldiers.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.5.0/supply-trucks-stop-getting-stuck/supply-truck.jpg",
-              "caption": "The new supply truck, in Coalition and Rebel colours"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -908,10 +760,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/take-the-controls/tank-outside.jpg",
               "caption": "Driving a battle tank: the ring is where the gun points, the cross where the sight is laid"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/take-the-controls/helicopter.jpg",
-              "caption": "Flying an attack helicopter by hand, with speed, height, climb, torque and rotor speed along the foot of the glass"
             }
           ],
           "videos": []
@@ -927,14 +775,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/commander-drop/under-canopy.jpg",
               "caption": "Coming down: height, rate of descent and seconds to the ground along the foot, and a ring where he'll land"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/commander-drop/on-foot.jpg",
-              "caption": "On foot in first person, firing on the move: the crosshair opens as he walks and fires"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/commander-drop/aimed.jpg",
-              "caption": "Aimed through the M4's ACOG"
             }
           ],
           "videos": []
@@ -950,14 +790,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/first-command-tutorial/look-around.jpg",
               "caption": "Each step shows one prompt, with the keys as you have them bound"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/first-command-tutorial/fire-support.jpg",
-              "caption": "A prompt points at the part of the screen it is about: here, the artillery on call"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/first-command-tutorial/offer.jpg",
-              "caption": "Offered once, on a first launch"
             }
           ],
           "videos": []
@@ -969,19 +801,8 @@
           "summary": "The game no longer starts everyone on High. A first launch picks the preset your graphics chip and screen can carry, and your first battles check it against the real frame rate, stepping down until the battle runs smoothly.",
           "body": "- **A first guess from your hardware:** a separate graphics card starts on High; a chip built into the processor (an\n  Apple M1 or M2, Intel or AMD graphics) on Medium, or on Low when it also has a high-resolution screen to fill, such\n  as a Retina MacBook.\n- **Checked in your first battles:** after a few seconds of play, the game times its frames. If drawing them can't\n  keep up 45 frames a second, it lowers the preset one step and tells you, and checks again. A computer with plenty to\n  spare is raised one step instead, up to High.\n- **Only graphics it can help:** if it's the battle itself that's slow rather than the drawing, the graphics are left\n  alone, and the battle says so.\n- **Your choice wins:** picking a preset or changing a graphics setting yourself turns the check off. **Detect**,\n  next to the presets in Settings, runs it again.\n- **An Optimize button when a battle runs slowly:** if you chose your own settings (or the check has finished) and a\n  battle's drawing drops under 30 frames a second, a card offers to **Optimize**. It lowers the graphics a step and\n  keeps checking until the battle runs smoothly. **Not now** leaves them alone for the rest of the battle.\n- If you already play on one of the presets, your next battles check it too, but they only ever lower it.\n\n- Detect, Optimize and Not now can be reached with Tab and activated with Enter or Space, with a visible focus outline.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/graphics-for-your-computer/optimize.jpg",
-              "caption": "A battle running slowly on settings you chose: the game offers to optimize them rather than changing them itself"
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/graphics-for-your-computer/quality-detect.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/graphics-for-your-computer/quality-detect.jpg",
-              "caption": "Real Settings UI in an isolated Compatibility/llvmpipe fixture: Tab focuses Detect; Enter changes a manually selected Medium preset to Low and shows the next check as pending. No hardware performance or in-battle Optimize demonstration."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "hidden-unit-shapes",
@@ -990,23 +811,13 @@
           "summary": "When a house, a wall or a wood hides one of your men or vehicles from the camera, a faint shape in your side's colour shows where it is, so you don't lose your squads in towns and woods.",
           "body": "- **Whose shapes:** your own side's men and vehicles (your allies' too), and enemies you can see right now. An enemy\n  hidden by the fog of war or by concealment shows nothing, so the shapes never give anyone away.\n- **Where they show:** only where a building, a wall, a roof or the trees hide them. Low cover a man lies behind (a\n  fold of the ground, a trench's lip, long grass, a low wall) doesn't outline him, and nor does his own body.\n- **How they look:** a faint wash of the side's colour, a little stronger at the edges, drawn over what hides the man.\n  Not on the dead, on men riding in vehicles, on boats, or in photo mode.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/hidden-unit-shapes/browser.jpg",
-              "caption": "In the browser."
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/hidden-unit-shapes/day-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/hidden-unit-shapes/day-after.jpg",
               "caption": "A rifle squad and a tank behind two houses, an MG team under the trees and a Rebel cell behind the far house: each now shows through what hides it."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/hidden-unit-shapes/night-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/hidden-unit-shapes/night-after.jpg",
-              "caption": "The same at night, when the men are hardest to find."
             }
           ]
         },
@@ -1021,14 +832,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-aircraft/helicopter-seat.jpg",
               "caption": "An attack helicopter banking: the horizon tilts with her, airspeed on the left, radar altitude on the right"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-aircraft/helicopter-sight.jpg",
-              "caption": "The gunner's sight: range to the ground, the rocket pipper and the missile constraint box"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-aircraft/drone-feed.jpg",
-              "caption": "A Falcon drone's camera feed, with heading, height, the sensor's bearing, slant range and the target's grid"
             }
           ],
           "videos": []
@@ -1044,18 +847,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-armour/nato-sight.jpg",
               "caption": "A Coalition tank's gunner's sight: mil lines, stadia, the laser's range and the fire-control panel"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-armour/soviet-sight.jpg",
-              "caption": "The Soviet pattern: chevrons, the range scale down the side and the rangefinder's curve"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-armour/driver-panel.jpg",
-              "caption": "The driver's seat: speed, revs, gear, heading and warning lamps"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-armour/air-defence.jpg",
-              "caption": "An anti-aircraft vehicle's sight, with lead rings and the search radar's scope"
             }
           ],
           "videos": []
@@ -1071,14 +862,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-naval/bridge.jpg",
               "caption": "The Patrol Ship's bridge, turning to port: gyro, log, rudder angle, engines, revolutions, echo sounder and radar"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-naval/rhib-console.jpg",
-              "caption": "An RHIB's console: revolutions, knots, compass, trim, helm and the depth under her"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-naval/gun-director.jpg",
-              "caption": "The gun director's sight: bearing, red or green off the bow, elevation and the range along the gun"
             }
           ],
           "videos": []
@@ -1090,27 +873,13 @@
           "summary": "Two new kinds of battle: rain as the light fails and rain in the dark, with the street lamps, windows and headlights on and every wet road doubling them.",
           "body": "- **Pick them** under Time and weather (Dusk rain, Night rain), or let a random battle bring them: a battle that\n  falls at dusk or at night is now a wet one about three times in ten. Every other random battle keeps the weather\n  it always had.\n- **What changes:** the rain, the thunder and the wet ground of a rainy day, with the street lights, lit windows and\n  headlights of dusk and night. Fires are damped as in any rain.\n- **How it looks:** dusk is a heavy grey-blue overcast with a faint warm band low in the west, and the mountain and\n  the far hills fade into the mist. At night the cloud is a dark grey-blue all round, the mountain is gone, and the fields are just visible\n  in the little light the cloud gives back. Street lamps glow\n  with a halo in the wet air. The rain shows only where a lamp or a pair of headlights lights it, and most brightly\n  when you look toward the light; the splashes vanish in the dark between. Grass goes darker as it soaks.\n- Like the other weather, they hold when Time passes is on.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/rain-after-dark/town-from-above.jpg",
-              "caption": "A town in the rain at night from the command camera."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/rain-after-dark/column-at-dusk.jpg",
-              "caption": "A column on a wet track at dusk, its headlights on."
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/rain-after-dark/dusk.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/rain-after-dark/rain-at-dusk.jpg",
               "caption": "The same street at dusk, dry and in the rain: the sun gone behind the cloud, the lamps on early, the light smeared down the wet road."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/rain-after-dark/night.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/rain-after-dark/rain-at-night.jpg",
-              "caption": "And at night: no moon or stars through the cloud, only the lamps, the windows and their reflections."
             }
           ]
         },
@@ -1121,33 +890,13 @@
           "summary": "On Cinematic, and in photo mode, the flat painted clouds give way to real ones: cumulus with bright sunlit tops and grey bases, a silver lining against the sun, sheets, mackerel skies and cirrus above them, coloured by golden hour and dusk, and their shadows crossing the field beneath them.",
           "body": "- **Volumetric clouds** (Settings > Graphics > Volumetric clouds) are on in the Cinematic preset, and photo mode has\n  a Clouds switch of its own on any preset.\n- Every time of day has its own sky, following the day's weather: grey-based sheets at dawn, fair-weather cumulus\n  heaping up through midday, flattening in the evening, pink and orange undersides at dusk, moonlit sheets at night,\n  and a low, dark deck in rain, overcast and snow.\n- One sky holds several kinds of cloud, arranged as real weather arranges them. Cumulus all share one flat base\n  level and stand in rows along the wind, with the odd one towering over the rest; stratocumulus lies in sheets of\n  rounded cells with open lanes round them. High above, fine streaks of cirrus lead the coming weather, with a\n  mackerel field of altocumulus behind them on the upwind side of the sky and clear blue downwind. Behind the breaks\n  in a rain deck is a grey sheet, not blue.\n- The clouds drift with the wind, and the shade crossing the battlefield is cast by the clouds you see above it.\n- With the clouds on, midday's sky is drawn rather than photographed, so the photograph's own clouds don't clash\n  with them.\n- They are drawn into a map of the whole sky a strip at a time, about once a second, and slide and drift between\n  drawings, so they cost about half a millisecond a frame on a fast graphics card with the sky in view, under 0.1 while\n  the camera looks down at the ground, at any screen size. The browser version keeps the painted clouds.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/command-view.jpg",
-              "caption": "From the command camera tilted low, golden hour's cumulus fill the sky over the battle."
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/golden-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/golden-after.jpg",
               "caption": "Golden hour from the grass: the painted cloud layer, then cumulus lit gold on the sun's side."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/dusk-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/dusk-after.jpg",
-              "caption": "Dusk: the low sun lights the clouds orange, their shaded sides the violet of the cooling sky."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/day-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/day-after.jpg",
-              "caption": "Midday: fair-weather cumulus, grey underneath with the sun bright round their edges."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/rain-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/volumetric-clouds/rain-after.jpg",
-              "caption": "Rain: a low, ragged deck of dark cloud in place of a flat grey sky."
             }
           ]
         },
@@ -1158,27 +907,13 @@
           "summary": "In the rain the road turns into a dark mirror: lamps, headlights, lit windows and fires run down it toward you as narrow streaks with a hot core, and the shopfronts and lamp posts show in it.",
           "body": "- **What reflects:** street lamps, headlights and tail lights, lit windows, fires and burning wrecks, and the flash of\n  a shell bursting nearby. A rifle's muzzle flash is too small to show, and tracers don't reflect.\n- **How it looks:** wet asphalt goes near-black and glossy, and reflects the street around it: shopfronts, lamp\n  posts and lit windows, softly and smeared up and down by the water, never as a sharp copy. The lower you look along\n  the road, the longer the streaks; from the command camera a lamp is a short, soft glint. Standing water gives a short,\n  sharp stripe and the wet film on asphalt a long, soft one, each with a bright core. A gravel track breaks the light\n  up into its puddles. Pavements, kerbs and the town square get wet too, and soaked grass glints faintly near a lamp.\n  Dry ground shows nothing.\n- **Rain rings:** small, quick, scattered rings in the puddles; the wet film on the road only shivers.\n- **Wet ground dries:** change the weather from rain mid-battle and the puddles shrink and the streets dull over\n  three minutes (the reflections with them) instead of drying at once; rain setting in soaks them over half a minute.\n- **Best after dark:** in the new rain at dusk and rain at night, with the lamps and headlights on.\n- Off on Effects Low and in the browser.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/wet-road-reflections/fires-in-the-rain.jpg",
-              "caption": "Rain at night: burning crates, a hedge and a house glinting in the puddles."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/wet-road-reflections/more-views.jpg",
-              "caption": "Without (left) and with (right): a street and a column in the rain at dusk, and the town and the column from the command camera in the rain at night, where the wet streets and the square glint under every lamp."
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/wet-road-reflections/street-night-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/wet-road-reflections/street-night-after.jpg",
               "caption": "A town street in the rain at night, from street level: the near-black wet asphalt mirrors the shopfront and the lamps, and their light runs down it toward the camera."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/wet-road-reflections/road-night-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/wet-road-reflections/road-night-after.jpg",
-              "caption": "A column's headlights on a wet track in the rain at night (a 2x crop): two narrow streaks down the road, broken up by the puddles in the ruts, and a faint glint on the soaked verge."
             }
           ]
         },
@@ -1193,70 +928,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/wake-after.jpg",
               "caption": "A patrol boat's wake: white water right astern thinning to lace, and the sun glittering in points on the sea beside her"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/wake-before.jpg",
-              "caption": "The same moment before: a turquoise sea, foam in an even net, glints as wide as the waves"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/coast-after.jpg",
-              "caption": "Off the beach: the wakes wander and fade, the deep water is dark and the shallows green over the sand"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/coast-before.jpg",
-              "caption": "The same view before: wakes ruled straight across a bright blue sea"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/offshore-after.jpg",
-              "caption": "The open sea from the usual height"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/offshore-before.jpg",
-              "caption": "The same view before: the sea lit up turquoise wherever the sun fell on it"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/horizon-after.jpg",
-              "caption": "Looking in to the shore across the water: the sky's colour in it, not the water's own"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/horizon-before.jpg",
-              "caption": "The same view before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/river-after.jpg",
-              "caption": "A river: reeds in beds along its banks, the meadow down to the water in stretches, pale silt between"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/river-before.jpg",
-              "caption": "The same river before: teal water between two even strips of mud"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/bank-after.jpg",
-              "caption": "A pond's edge close to: reeds standing in the shallows, the bed showing through under them"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/ford-after.jpg",
-              "caption": "A ford: the bed of silt and weed shows through the shallow water, reeds along the banks but none across the crossing"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/ford-before.jpg",
-              "caption": "The same ford before: an even net of light on dark water"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/surf-after.jpg",
-              "caption": "A beach: a breaker rolling in white with foam sliding behind it, weed on the sea bed, the light on the sand in drifting patches"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/surf-before.jpg",
-              "caption": "The same beach before: thin lines of foam and an even net of light over bright turquoise"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/pond-after.jpg",
-              "caption": "A pond"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/a-natural-looking-sea/pond-before.jpg",
-              "caption": "The same pond before"
             }
           ],
           "videos": []
@@ -1268,19 +939,14 @@
           "summary": "A wire-guided anti-tank missile now trails its two control wires back to the launcher. They settle to the ground behind it and glint where they catch the sun, and they lie across the field for a while after the missile hits.",
           "body": "- **Guidance wires:** an anti-tank missile is steered down two hair-fine wires it pays out behind it. Now you can\n  see them: a faint thread from the launcher to the missile's tail that settles to the ground behind it. Where the\n  wire catches the sun it twinkles in points that move as the camera moves. Once the missile hits, the wires lie\n  across the field for about half a minute, then fade.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/atgm-guidance-wire/wire-before-after.jpg",
-              "caption": "The ground an anti-tank missile has just flown over, a few seconds after it hit: nothing before (top); its two control wires now (bottom), a faint thread through the grass that glints where it catches the sun"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "battle-frame-pacing",
-          "title": "Less work per battle frame",
+          "title": "Smoother large battles, and a 60 FPS cap for new players",
           "kind": "improved",
-          "summary": "The command HUD takes less time to refresh during large battles. New installations start with a 60 FPS cap, and existing installations keep their saved frame-rate setting.",
+          "summary": "The battle display takes less time to refresh in large battles. New installs start capped at 60 FPS; existing installs keep their setting.",
           "body": "With 500 soldiers in 100 squads and one squad selected, the median time to refresh squad orders and the command card fell from 0.291 ms to 0.076 ms. The 99th percentile fell from 0.514 ms to 0.194 ms. These timings cover those two HUD operations in Godot 4.7.2 on Linux, across three headless runs of 1,800 updates each.\n\nStarting soldiers in hosted battles now receive one animation update per frame. The GDScript contact search also skips distant map cells once they cannot contain a closer contact.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1313,20 +979,7 @@
           "summary": "An aircraft's decoy flares now burn white-hot as they sink, each leaving a long rope of white smoke that hangs in the sky. Mortar smoke rounds burst as white phosphorus: burning lumps arc out on trails of thick white smoke before the screen builds.",
           "body": "- **Decoy flares:** the pellets an aircraft fires to draw off a heat-seeking missile used to be a few sparks.\n  Now each one leaves at the aircraft's own speed, is stopped by the air within a second or two and sinks,\n  burning white-hot for three or four seconds. Each leaves a dense white trail that hangs in the sky and\n  drifts on the wind for a quarter of a minute.\n- **White phosphorus:** a mortar smoke round now bursts where it lands. A dozen burning lumps arc up and out,\n  each trailing a thick rope of white smoke, and fall back and go on burning in the grass while the smoke\n  screen builds up in the middle.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/decoy-flares-and-phosphorus/decoys-before-after.jpg",
-              "caption": "An aircraft pops its decoy flares, a second after and three seconds after: a few sparks that are gone before (left), white-hot pellets each laying a trail of smoke that hangs in the sky now (right)"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/decoy-flares-and-phosphorus/decoys-night.jpg",
-              "caption": "Decoy flares at night, still burning at the ends of their trails"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/decoy-flares-and-phosphorus/phosphorus-night.jpg",
-              "caption": "White phosphorus at night: the lumps burn on where they've come down"
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/decoy-flares-and-phosphorus/phosphorus-burst.webm",
@@ -1347,9 +1000,9 @@
         },
         {
           "slug": "far-woods-planted-in-the-background",
-          "title": "The far woods are planted while the battle loads, not in one long frame",
+          "title": "No pause while the far woods are planted",
           "kind": "improved",
-          "summary": "Working out where the tens of thousands of trees beyond the map stand held the loading screen still for most of a second. It now happens in the background while the rest of the battle comes in.",
+          "summary": "The loading screen no longer stalls for most of a second while it places the trees beyond the map.",
           "body": "- The woods on the hills beyond the map are tens of thousands of trees, and placing them means trying a million\n  spots against the map's seed: most of a second (0.87 s on the computer measured) in a single frame, with the\n  loading screen frozen.\n- A battle that is loading now works that out on another processor core while the ground, the town and the\n  troops come in, and the screen lifts once the woods are there. They are the same woods, tree for tree.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1362,16 +1015,7 @@
           "summary": "Big fires throw burning embers downwind and start new fires beyond their heat, knocked-out armour cooks off its ammunition as it burns, badly hit vehicles can catch fire, and masonry comes down in a cloud of its own dust.",
           "body": "- **Firebrands:** a fire at full blaze lofts burning embers that the wind carries off and drops well downwind. A\n  burning roof can set another alight across the street, and a burning wood starts spot fires in the grass beyond it.\n  A roof falling in throws a shower of them. Rain all but stops them.\n- **Fire runs uphill** faster than down, as well as with the wind.\n- **Ammunition cooks off:** a tank or IFV knocked out with its magazine intact burns with its rounds going off one by\n  one: sharp cracks and sprays of sparks out of the hatches, now and then a whole round going up, sometimes a jet of\n  flame roaring out of the turret. Stay clear: the fragments carry a few metres. Ammunition trucks are worse.\n- **Burning fuel:** a vehicle that brews up spills burning fuel into the grass round it.\n- **Vehicles catch fire:** a hit that leaves a vehicle badly damaged may set it burning. The men in the back bail out,\n  and the fire eats the vehicle until the crew beats it out, a modern tank's or IFV's extinguisher floods the engine\n  bay, engineers put it out, or it brews up. A truck parked in burning grass, or beside a burning house or wreck,\n  soon catches too; a tank drives through a grass fire.\n- **Honest damage:** a damaged building or vehicle shows flames only when it's really on fire; otherwise it smokes.\n  A timber hut, tent or log bunker that's shot to pieces can really catch fire.\n- **Burning houses:** a burning roof's tiles soot over from the smoke forced up through them, heaviest towards the\n  ridge, and the fire burns through in one vent and then another: a ragged black hole with charred, glowing edges and\n  flames pouring out of it. Once the fire has taken hold, flames show in the windows too. The smoke of small fires\n  rises as a plume rather than in separate puffs.\n- **Collapse:** a wall, a storey or a building coming down throws a rolling cloud of its own dust (reddish from brick,\n  pale from plaster, grey from concrete) with a deep rumble, instead of flashing like a shell. Blow out a third of a\n  cottage's walls and its roof comes down on what's left.\n- **Shell holes:** a rocket or shell that bursts on a house wall without bringing it down leaves a torn, sooted hole\n  through it, and a mortar bomb that comes down through a roof leaves a hole in the tiles. The holes stay as the\n  fight goes on. A hand grenade only scars the wall.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/fire-and-wrecks/cook-off.jpg",
-              "caption": "A knocked-out tank cooking off, a jet of flame out of its turret, beside the truck its heat set alight"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/fire-and-wrecks/collapse-dust.jpg",
-              "caption": "A blown-out brick wall comes down in a cloud of its own dust"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -1388,12 +1032,7 @@
           "summary": "A grass fire is now a low ragged line of flame working out over black, burnt ground, as high as there is fuel to feed it, instead of a ring of tall flames standing on green grass.",
           "body": "- **Burnt ground:** a grass fire blackens the ground behind it on every setting, with grey ash, a thin broken glow\n  along its edge and embers dying out behind. Its edge bulges and dips where the grass carried the fire better or\n  worse, instead of growing as a circle.\n- **Flames as high as the fuel:** open grass burns in a low creeping line of small flames that leans with the\n  wind; brush and undergrowth among trees, and grass soaked in fuel round a wreck, stand up in tall flames.\n- **On hillsides** a grass fire burns on the ground instead of buried in it or floating above it.\n- The smoke of ammunition cooking off and of a burning building falling in now billows like the rest of the\n  fire smoke.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/grass-fires/detail.jpg",
-              "caption": "Close up: black burnt ground frayed at its edge, a thin smouldering line, low flames and the smoke rolling off downwind"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -1405,9 +1044,9 @@
         },
         {
           "slug": "grass-shared-vertices",
-          "title": "Grass, reeds and bushes cost the graphics card less",
+          "title": "Grass, reeds and bushes are cheaper to draw",
           "kind": "improved",
-          "summary": "Each grass clump, reed bed and bush now shares the corners of its blades and leaves between their triangles, so the card places far fewer points for the same picture.",
+          "summary": "Grass clumps, reed beds and bushes are built more efficiently, so the same fields cost the graphics card far less.",
           "body": "The grass looks exactly as before.\n\n- **A grass clump** is 150 points for the card to place instead of 270; a bush leaf 4 instead of 6. A battle draws hundreds of thousands of clumps, each in the depth pass as well as the colour pass, and the bushes again in every shadow cascade.\n- **Measured:** 0.3 ms less a frame on the graphics card (15.71 to 15.38 ms), over the town in an AI battle (seed 3) at 1920x1080 on High, on an RTX 3090. That is the fastest tenth of 60 alternating blocks of each mesh in one running game, since other work on the card only ever slows a block.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1424,29 +1063,13 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/ground-clutter/farm.jpg",
               "caption": "Before (left) and after (right), the same meadow by day and in rain: the pale blots and rings are gone, and a muddy hollow fills with a puddle in the rain"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/ground-clutter/hamlet.jpg",
-              "caption": "Before and after round a ruined house at golden hour and by day: grit and dust round its walls and over its front path, broken brick in the grass"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/ground-clutter/attack.jpg",
-              "caption": "Before and after from the commander's camera over open ground at golden hour, and closer in by day: pebbles on the bare earth, and its edge frayed into the turf"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/ground-clutter/tracks.jpg",
-              "caption": "Before and after, a field's edge by day and in rain: the tractor's two wheel lines wander, narrow and widen, fade where the grass has come back and churn to mud where the ground is soft"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/ground-clutter/tiling.jpg",
-              "caption": "Before and after: the pale blots that repeated across the meadows are gone (close in, by day), and the town keeps its look"
             }
           ],
           "videos": []
         },
         {
           "slug": "loading-poses-its-men-at-once",
-          "title": "The loading screen stops waiting on the distant soldiers",
+          "title": "The loading screen no longer waits on distant soldiers",
           "kind": "improved",
           "summary": "The last stretch of a battle's loading screen was spent making the figures soldiers are drawn as far from the camera, one a frame. They're now made as fast as the computer can, and the screen lifts sooner.",
           "body": "- Far from the camera a soldier is drawn as one of fifteen ready-made figures for his kind: standing, kneeling\n  and lying, still and at each step of a walk. A battle opens with six kinds of men, ninety figures, and the\n  loading screen made one each frame: quick work, but ninety frames of it, most of them after everything else\n  had arrived.\n- Under the loading screen they're now made as many a frame as fit. On the computer measured, the last step of\n  the load took 24 frames where it took 63, and the whole loading screen three seconds less of fourteen. In play\n  it's one a frame, as before, so reinforcements of a new kind don't cost a stutter.",
@@ -1461,23 +1084,14 @@
           "summary": "From the command height, soldiers are drawn a little larger and their dark kit a shade lighter, so a squad crossing a field reads as men rather than tufts of scrub, by day, at dusk and at night. Up close they look as they always did.",
           "body": "- **Men read as men:** from 50 m a soldier in dark kit was a dozen pixels as dark as the shrubs round him. Now\n  he is drawn larger the further off the camera is, up to about a third larger at the usual command height, and\n  his kit a shade lighter, so his upright shape stands apart from round bushes and shadows.\n- **Up close nothing changes:** zoomed in, in photo mode and in the Field Manual, men are their real size and\n  colours.\n- **Only the picture changes.** Who can see whom, cover and hits are worked out at a man's true size, and men\n  hidden by the fog of war or in cover are still not drawn at all.\n- Works the same in the browser version.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/men-read-from-afar/before-after.jpg",
-              "caption": "The same riflemen from the usual command height, before (left) and after (right): by day, at dusk, at night, and at dusk in the browser version"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/men-read-from-afar/whole-view-day.jpg",
-              "caption": "The whole view by day, before (left) and after (right)"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
           "slug": "menu-readies-trees-and-drill",
-          "title": "The menu gets a little more of the battle ready",
+          "title": "Battles start a little sooner from the menu",
           "kind": "improved",
-          "summary": "While you're in the menu the game now also builds the shapes the trees come in and reads the soldiers' animations, a third of a second less of the first loading screen.",
+          "summary": "While you're in the menu the game now also prepares the trees and the soldiers' animations, so a battle starts a third of a second sooner.",
           "body": "- **Trees.** A map's trees come in about a hundred shapes, and each battle used to build the eighty or so in its\n  opening view behind the loading screen. They're now built while the menu is up and kept from one battle to the\n  next.\n- **Drill.** The first soldier drawn in full reads over a hundred animation files. The menu now reads them in\n  the background, so the first battle doesn't wait for the disk.\n- On the computer measured that is about a sixth of a second less of every loading screen, and as much again of\n  the first. The trees and the soldiers are the ones they were.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1504,27 +1118,15 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/no-two-trees-alike/meadow-after.jpg",
               "caption": "The river meadow: forked, spreading and leaning trees in several greens, shrubs of their own shapes"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/no-two-trees-alike/meadow-before.jpg",
-              "caption": "Before: one tree shape in one green, round shrubs"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/no-two-trees-alike/fob-after.jpg",
-              "caption": "Sandbags filled from different stacks, some new, some weathered"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/no-two-trees-alike/fob-before.jpg",
-              "caption": "Before: a wall of identical pale bags"
             }
           ],
           "videos": []
         },
         {
           "slug": "off-map-scenery-culling",
-          "title": "Skip distant terrain outside the camera view",
+          "title": "Less drawing beyond the battlefield",
           "kind": "improved",
-          "summary": "The game draws the hills beyond the battlefield in patches, so looking into the map lets it skip off-screen terrain.",
+          "summary": "The hills beyond the battlefield are drawn in patches, so those out of view are skipped.",
           "body": "In the attack scenario at 80 m zoom, the renderer reported about 811,000\nprimitives in the sampled frame, down from 970,000. The comparison used the\nLow preset at 800 × 450 with the Compatibility renderer.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1532,9 +1134,9 @@
         },
         {
           "slug": "on-demand-battle-panels",
-          "title": "Load multiplayer screens and battle panels on first use",
+          "title": "Menus and battle panels open when you need them",
           "kind": "improved",
-          "summary": "The title menu waits until you open the server browser, lobby, host setup, or sign-in form to build that screen. Battles do the same for the Field Manual, statistics, Settings and the controls reference.",
+          "summary": "Multiplayer screens, sign-in and battle panels such as the Field Manual are built the first time you open them, so the menu and battles start sooner.",
           "body": "Opening a Field Manual entry directly builds just that model. Reopening the Field Manual takes you back to the entry you were reading. Settings builds each tab on its first visit. Holding Tab and opening statistics from the pause menu share the same panel.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1542,9 +1144,9 @@
         },
         {
           "slug": "on-demand-menu-panels",
-          "title": "Less work before the main menu",
+          "title": "The main menu appears sooner",
           "kind": "improved",
-          "summary": "The operation, mission, service record and insignia panels are built the first time you open them and reused on later visits.",
+          "summary": "Operation, mission, service record and insignia panels are built the first time you open them and reused after that.",
           "body": "In a headless desktop run, the opening menu built 496 UI nodes, down from 1,174.\n\nThe browser game also waits until you open a screen that needs battlefield code to compile it. That screen can take a moment to open the first time.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1561,22 +1163,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-wheeled-artillery/gun-laying.jpg",
               "caption": "Laying a Scorcher: bearing and elevation in mils, range, time of flight, charge, and the fall of shot on the plan and on the ground"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-wheeled-artillery/dial-cluster.jpg",
-              "caption": "A Humvee's seat: tachometer, speedometer, fuel, temperature, volts, the gear and the lamps"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-wheeled-artillery/weapon-station.jpg",
-              "caption": "A remote weapon station's screen: range, belt, bearing, and the brackets of the next magnification"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-wheeled-artillery/panoramic-telescope.jpg",
-              "caption": "Through a gun's panoramic telescope, graduated in mils"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/pilot-hud-wheeled-artillery/rocket-launcher.jpg",
-              "caption": "A Sandstorm laid on its target: tubes, bearing, range and the fall of shot"
             }
           ],
           "videos": []
@@ -1588,42 +1174,12 @@
           "summary": "RPGs light their motor clear of the firer and burn out, anti-tank missiles fly on their tracking flare, 40 mm grenades lob visibly to their bursts, Grad rockets climb on a burning motor, bombs fall under their air bag, tank shot sheds its sabot, and shells draw a fine thread.",
           "body": "- **RPGs** are drawn as RPG rounds: the long pointed warhead, the motor and the finned tail. Each leaves the\n  tube dark, kicked out by its booster, and lights its motor a dozen metres out with a spurt of flame, so the firer\n  isn't in the blast. It burns for about a second, leaving a thin smoke trail that swells behind it, then flies the\n  rest of the way dark. Its folded fins spring out on their hinges as it leaves the tube, and it spins on them.\n  A recoilless gun's round does the same about twenty metres out and carries a tracer.\n  A helicopter's rockets leave their pods already burning. A shoulder-fired anti-aircraft missile's motor is spent\n  after a couple of seconds as well, so a long shot coasts the last of the way at the end of its trail.\n- **Anti-tank missiles** have their wings, a stand-off probe on the nose and the two side jets of the flight motor,\n  and the tracking flare at the tail that the launcher's sight follows. They roll slowly as they fly and weave\n  a little about their line as the guidance corrects them.\n- **Grad rockets** are drawn as rockets now, nearly four metres long from the Coalition's launchers and three from\n  everyone else's. Each climbs on a white-hot flame and a thick white trail that its flame lights orange at night,\n  then burns out and coasts the rest of the way. A ripple fired at night is a column of fire going up.\n- **Bombs** dropped by a jet are proper 500 lb bombs. Behind each one, an air bag fills on its tether as it leaves\n  the rack. The bag shakes in the airflow and stands the bomb on its nose, which is why it comes down so steeply.\n- **Tank shot** fired at a vehicle sheds its sabot. Three alloy petals peel off just out of the muzzle and tumble\n  away short of the target. A tank round's tracer is a short orange dash by day and a long streak only at night.\n- **40 mm grenades** from a grenade machine gun can be seen now: a dark blur lobbing out to the target. Each burst\n  comes when its grenade gets there, not the moment it's fired, and a cannon's high explosive bursts when its\n  tracer arrives.\n- **Mortar bombs and shells** leave one fine grey thread you can follow down their arc, instead of a few\n  scattered puffs.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/rpg-before-after.jpg",
-              "caption": "An RPG round close up, by day and at night: a dark rod in a string of glowing puffs before, the warhead, motor and finned tail with its jet streaming back over them now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/atgm-before-after.jpg",
-              "caption": "An anti-tank missile at night: a thin rod in a ball of flame before, the missile with its wings, two side jets and the tracking flare at its tail now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/grad-before-after.jpg",
-              "caption": "A Grad rocket at night: a string of dark puffs with a glowing ball before, a burning motor and a trail lit by it now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/bomb-before-after.jpg",
-              "caption": "A bomb from a jet: a dark block before, a 500 lb bomb under its air bag now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/shell-before-after.jpg",
-              "caption": "An artillery shell's arc: scattered pale puffs before, one fine thread now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/sabot.jpg",
-              "caption": "A tank's shot leaving the muzzle, its sabot petals tumbling away"
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/grad-ripple-night.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/grad-ripple-night.jpg",
               "caption": "A ripple of Grad rockets at night: each climbs on its flame and lights its own smoke, then burns out and coasts on."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/rpg-night.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/projectiles-in-flight/rpg-night.jpg",
-              "caption": "RPGs at night: each leaves the tube dark, lights its motor a dozen metres out, and burns for a second, lighting its smoke and the ground under it."
             }
           ]
         },
@@ -1669,31 +1225,13 @@
           "summary": "Selected men stand in a crisp accent ring and selected vehicles inside four corner ticks, readable from the command camera; the squad or vehicle under the cursor is marked too, lighter, or in the enemy side's colour for an enemy you can see.",
           "body": "- **Selected:** a thin ring at each man's feet and four corner ticks round each vehicle, in the interface's accent.\n  They lie on the ground and tilt with the slope, and their lines never thin out to nothing, so a selection reads\n  from the command camera as well as from beside the men.\n- **Under the cursor:** the whole squad (or the vehicle) gets the same marks, lighter and in white, or in the enemy\n  side's colour for an enemy, flickering on as the cursor arrives. Pointing at a squad's row in the order of battle or its symbol on the\n  map marks it on the ground too.\n- **Only what you can see:** enemies hidden by the fog of war are never marked.\n- **Behind cover:** where a house, a tree or a hull hides a mark, a faint copy of it shows through, so a squad you've\n  selected behind a building is still easy to find.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/enemy.jpg",
-              "caption": "The cursor on an enemy cell in sight: its men are marked in the enemy side's colour."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/behind-a-house.jpg",
-              "caption": "A selected squad behind a house: a faint copy of its rings shows through the roof."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/more-views.jpg",
-              "caption": "Top: the cursor on a tank (white ticks; the selected IFV in the accent), and the selection at night. Bottom: the browser version, before and after."
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/command-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/command-after.jpg",
               "caption": "From the command camera: two squads and an IFV selected, the cursor on a third squad. Before, the men's thin blue rings all but vanished at this height and the squad under the cursor had no mark at all."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/close-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/selection-and-hover-marks/close-after.jpg",
-              "caption": "Closer in: the selected squad's rings in the accent, the squad under the cursor in white."
             }
           ]
         },
@@ -1704,23 +1242,13 @@
           "summary": "Fire smoke, smoke screens, collapsing walls, vehicle dust and the puffs a shot throws up now roll and billow and thin into wisps, instead of stacking up as round puffs. Burning roofs no longer grow a row of flames along the ridge.",
           "body": "- **Smoke that billows:** a burning house, a wood or a field puts up a column that rolls and billows, is lit\n  orange by the flames only where it leaves them, and frays into rags as it climbs and drifts downwind. Grass\n  smoke is thinner and paler than a house's, and a fuel fire's is still black.\n- **Dust:** a wall coming down, a shot striking the ground and a vehicle driving over dry ground raise dust that\n  rolls and spreads like dust, in the colour of what it came from, instead of white puffs.\n- **Smoke screens** on the lower settings (and in the browser) build up as one rolling bank hugging the ground,\n  with no gaps to see through.\n- **Burning roofs:** flames pour out of the holes the fire has burnt through the roof, with only a few tongues\n  licking up along the ridge, instead of a row of flames along its whole length.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/smoke-and-dust/gallery.jpg",
-              "caption": "A heavy shell's dust, a burning house with a wall down in its dust, and a technical brewing up, with effects at their highest"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/smoke-and-dust/house-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/smoke-and-dust/house-after.jpg",
               "caption": "A burning house, a wall coming down beside it and a technical brewing up: the smoke and dust billow and thin away instead of stacking up in round puffs."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/smoke-and-dust/screen-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/smoke-and-dust/screen-after.jpg",
-              "caption": "A smoke grenade's screen on the Low setting: one rolling bank instead of separate balls of cotton wool."
             }
           ]
         },
@@ -1731,33 +1259,14 @@
           "summary": "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set through the paving in a ring of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them.",
           "body": "- **Each bollard** is one casting of the old pattern, its mouldings crisp: a plinth, a gently tapering shaft, square\n  beads between fillets, a round cornice that oversails the neck, and a dome with a ball on top. It stands just\n  under a metre above the paving.\n- **Gloss black paint** all over, the sky in its dome and the sunlit paving in its foot. At bumper height on the\n  side facing the street it's chipped here and there through to the grey primer and the iron, and scored by\n  bumpers; the road's dust has dried to a faint film round its foot.\n- **A band of reflective sheeting** stuck round its neck, a shade grubbier towards its lower edge; on some posts\n  it's half torn away, leaving a strip of glue.\n- **Set into the paving**: each post goes down through a round hole drilled in the slabs, the gap filled flush\n  with mortar gone dark with the street's dirt.\n- **A row, not a scatter**: a post every 1.6 m along each street side, too close for a car to get between.\n- **Bounce light** no longer lifts black gloss paint to a pale tan where it stands on sunlit paving.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/street-bollards/comparison.jpg",
-              "caption": "The square's bollards from the battle camera and from the closest zoom, before and after"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/street-bollards/close-up.jpg",
-              "caption": "One bollard from a man's eye, up close, at its foot, and a post whose band is torn half away, before and after"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/street-bollards/bounce-light.jpg",
-              "caption": "Bounce light before and after: black paint stays black on sunlit paving; a parked car is as it was"
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/street-bollards/bollard-motion.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/street-bollards/bollard-motion.jpg",
-              "caption": "Matched seed-3 pre-final/final art: both rows, flush mortar ring, revised plinth and reflector. Separate-ref Compatibility / llvmpipe software fixture; road shading also differs. Fine wear needs a larger view. Forward+ bounce lighting unverified."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "surface-shader-no-discard",
           "title": "Buildings, vehicles and props draw faster",
           "kind": "improved",
-          "summary": "Only the paving that a shell hole or trench cuts through can now cut itself away, so everything else drawn with the shared surface material gets the graphics card's fast depth and shadow path back.",
+          "summary": "Buildings, vehicles and props cost the graphics card less to draw. Only paving that a shell hole or trench cuts through still needs the extra work.",
           "body": "The shared surface material (walls, roofs, vehicles, props, paving) could cut a hole in itself over a crater or a trench, though only the paving ever did. A material that can cut holes loses Godot's cheap depth-only draw for the depth pass and the shadow maps, so every wall and vehicle paid for the paving's holes.\n\n- Paving now has a copy of the material that cuts; everything else uses one that never does.\n- Nothing looks different: paving still opens over craters and trenches.\n- Paving inside a building's merged town batch still batches, and still takes snow.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1765,9 +1274,9 @@
         },
         {
           "slug": "terrain-fog-rendering",
-          "title": "Faster fog-of-war rendering",
+          "title": "Faster fog of war",
           "kind": "improved",
-          "summary": "On elevated maps, refreshing fog on the battlefield and minimap takes less CPU time, especially when many units are holding position.",
+          "summary": "On hilly maps the fog of war on the battlefield and minimap updates with less work, especially when many units are holding position.",
           "body": "In a headless Godot 4.7.2 benchmark with 64 stationary observers covering\n13,781 visible cells, median CPU time to prepare a fog redraw fell from\n7.32 ms to 0.04 ms over 82 refreshes. The renderer now draws those cells\nwith one texture and reuses it while the terrain and sight coverage stay the same.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1784,63 +1293,15 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/pond-after.jpg",
               "caption": "A pond's edge: sedge up the bank, reeds in seed standing in the shallows, lily pads rafting beyond them"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/pond-before.jpg",
-              "caption": "The same bank before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/lilies-after.jpg",
-              "caption": "The pond from higher up: lilies over its shallows, duckweed under the banks"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/lilies-before.jpg",
-              "caption": "The same pond before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/river-after.jpg",
-              "caption": "A river: its edge wanders, the reed beds vary in height and colour, pale cobbles lie on the bare stretches"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/river-before.jpg",
-              "caption": "The same river before: a waterline cut in steps"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/ford-after.jpg",
-              "caption": "A ford: the river breaks into short ripples over the stones, with boulders at its edge"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/ford-before.jpg",
-              "caption": "The same ford before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/beach-after.jpg",
-              "caption": "A beach in evening light: sand up to the turf, driftwood and weed where the tide left them, the wet sand's edge in scallops"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/beach-before.jpg",
-              "caption": "The same beach before: a narrow strip of sand with nothing on it"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/crabs-after.jpg",
-              "caption": "Crabs out on the wet sand below the tide line"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/surf-after.jpg",
-              "caption": "Surf: the shallows deepen evenly in colour out to the breaker"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/the-waters-edge/surf-before.jpg",
-              "caption": "The same surf before"
             }
           ],
           "videos": []
         },
         {
           "slug": "water-shading-cost",
-          "title": "Less rendering work on rivers and coastlines",
+          "title": "Rivers and coasts are cheaper to draw",
           "kind": "improved",
-          "summary": "Rivers and ponds skip the ocean swell calculation. Sunlight on the shallows takes less work to draw on High and Ultra water quality.",
+          "summary": "Rivers and ponds skip the ocean swell, and sunlight in the shallows takes less work on High and Ultra water.",
           "body": "Water reflections reuse depth samples. Changing terrain reflections or switching between Medium and High water quality also keeps the existing water tiles in place.\n\nIn a 640×360 software-rendered test of the sunlight pattern alone, with half the pattern too fine to see, median render time fell from 5.30 ms to 2.48 ms. The resulting image matched pixel for pixel.",
           "layoutComparison": null,
           "screenshots": [],
@@ -1873,9 +1334,9 @@
         },
         {
           "slug": "link-handoff-exit",
-          "title": "Close the second game after opening a link",
+          "title": "No stray second game after opening a link",
           "kind": "fixed",
-          "summary": "Opening a Frontline link with the game already running could leave a second copy stuck in the background. That copy now exits as soon as it passes the link to the open game.",
+          "summary": "Opening a Frontline link while the game is already running no longer leaves a second copy stuck in the background.",
           "body": "",
           "layoutComparison": null,
           "screenshots": [],
@@ -1888,12 +1349,7 @@
           "summary": "With a squad selected, the dots that show where each man will go, and the cover he'll find there, were missing in battles and missions played on your own. They're back.",
           "body": "- Playing solo (a mission, or a battle against the AI) or in a battle you joined, pointing at the ground with a squad selected showed\n  nothing:\n  no dots for the men's places, no note of the cover there. Battles you host for others always showed them.\n- The preview places the squad where the order will: beside a wall you point at rather than in it, on the near\n  side of deep water, and all on one side of an obstacle.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/order-preview-solo/places.jpg",
-              "caption": "Five places for five men, and what cover the ground gives"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -1910,12 +1366,7 @@
           "summary": "On Low and in the browser a vehicle driving over dry ground now leaves a plume of dust hanging along its route and drifting off downwind, where before it raised almost none.",
           "body": "- **Dust you can see from afar:** with volumetric fog off (the Low setting and the browser) a vehicle's dust\n  sat as small puffs pressed flat on the ground and barely showed. It now billows up behind the vehicle into one\n  continuous haze that hangs along its route and drifts away downwind.\n- **Dust that looks like dust:** a fine, warm haze with faint wisps in it, thickest near the ground and glowing\n  when the sun is behind it, instead of the rolling billows of smoke. This holds on every setting.\n- With volumetric fog on, the air still carries the dust as before, so the two never double up.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.4.0/vehicle-dust-on-low/detail.jpg",
-              "caption": "Seen from low down behind the column: a warm haze thrown up off the road, drifting off across the field"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -1966,10 +1417,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/fast-rope-look/fast-rope.jpg",
               "caption": "A Ghost Hawk over a walled yard: the ropes bow in the rotor wash, their tails coiled on the ground"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/fast-rope-look/on-the-rope.jpg",
-              "caption": "Two men near the foot of the ropes: gloves on the rope, boots clamped round it, rifles slung"
             }
           ],
           "videos": []
@@ -1985,10 +1432,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/helipad/comparison.jpg",
               "caption": "Both sides' helipads where their commanders build them in a battle, from the battle camera, before and after"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/helipad/closeup.jpg",
-              "caption": "Close up: the Coalition's landing mat and fuel pit, the Rebels' concrete pad, and a pad on sloping ground, before and after"
             }
           ],
           "videos": []
@@ -2015,12 +1458,7 @@
           "summary": "Squad names on the map appear when they help, pointing at a unit in the order of battle marks it on the map, and a report several units make at once is one line in the log.",
           "body": "- **Squad names on the map** appear when they help: for the units you've selected or are pointing at, ones under fire, ones you've just given an order, and on the tactical map. The rest of the time the symbol and its strength say enough, and the battle isn't buried under names.\n- **Pointing at a squad or vehicle** in the order of battle, or on the map, marks it with gold corner brackets, so you can find it at once.\n- **The log** puts the same report from several units into one line: \"Bravo 1, Charlie 1 and Delta 1 are moving out of the shellfire.\" That leaves room for the warnings that matter.\n\nScrolling the order of battle keeps the highlight on the row actually under your pointer, even when the pointer stays still. Reports from different units are grouped for four seconds after the first one. A repeat from the same unit is counted on its line, while a change of urgency and chat messages each get their own line.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/right-info/comparison.jpg",
-              "caption": "The same moments before and after: a busy fight (the log) and a quiet advance (the map)"
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -2030,44 +1468,13 @@
           "summary": "The walls of a house that burned and fell in are broken off raggedly along their tops in their own brick or stone instead of standing to a clean level edge, and the house is burned inside.",
           "body": "- **A ruin's walls break off raggedly** along their brick courses or stones: each broken course ends on its own\n  joints, stepping back a course and a half brick at a time, highest at the corners and between the windows, lowest\n  over the windows.\n- **The face and the room's side break apart,** each to its own height with the broken core lower between them; a\n  stone house's top course is its own stones, settled askew.\n- **On a rendered house the break is the brick under the render,** the render broken back off it in rounded bites\n  large and small, its thickness showing as a pale lip, hairline cracks running down from some of the bites.\n- **A burned house is burned inside.** Its rooms' walls are sooted a charcoal grey from about head height up,\n  smoke-stained below, the plaster broken off most under the break and round the windows; the window glass is gone,\n  the frames and reveals are charred, and the kitchen units and radiators are scorched dark; the floor is dark under\n  grey drifts of ash, with the rafters that fell lying in charred lengths and fallen plaster and tiles along the\n  walls. A stone house's rooms are stone, not brick, behind their plaster.\n- **A weatherboarded house burns rather than breaks:** its walls burn down to charred studs standing at their own\n  heights over boards burned back raggedly, charcoal at the burned edge running down through scorched wood into the\n  paint.\n- **What falls is what the house was built of:** heaps of its own brick or stone (charred boards for a\n  weatherboarded one), lumpy, with pieces down their slopes, and its own brick or stone lying at the foot of its\n  walls.\n- The walls give the same cover as before.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/close-up.jpg",
-              "caption": "The break up close in brick, stone and weatherboard, and the ruin in the town from its garden"
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/ruin-motion.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/ruin-motion.jpg",
-              "caption": "Fresh matched silhouette, room and garden passes on the current ruin: irregular plaster around the window and render below the crown. Neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/timber-motion.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/timber-motion.jpg",
-              "caption": "Weatherboard ruin: the former solid stepped outline compared with the current exposed charred studs and shorter boards. Matched exterior and oblique views, separate-ref neutral Compatibility / llvmpipe software fixture; no gameplay or hardware claim."
-            }
-          ],
+          "screenshots": [],
+          "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/command-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/command-after.jpg",
               "caption": "A ruin in the town from the command camera (same map, same seed): its walls broken off raggedly along their tops instead of standing to a level edge."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/houses-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/houses-after.jpg",
-              "caption": "Rendered, brick, stone and weatherboarded ruins: the walls broken off course by course, the rooms sooted from head height up with their fittings scorched and their floors dark under ash, heaps of each house's own brick, stone or charred boards, and a weatherboarded house's walls burned down to charred studs over scorched boards."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/room-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/room-after.jpg",
-              "caption": "Inside a rendered ruin: the wall sooted charcoal grey from head height up, the plaster broken off round the window and under the break to the brick of the break itself, the glass gone, the frame and reveals charred, the kitchen and radiator scorched, debris along the floor."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/render-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/ruin-walls/render-after.jpg",
-              "caption": "A rendered wall's break from its garden, the room behind it: the brick stepping back a course and a half brick at a time, the render broken back off it in rounded bites, hairline cracks running down from some of them."
             }
           ]
         },
@@ -2088,12 +1495,7 @@
           "summary": "Animals carry their finest detail (eyes, beaks, toes, small fins, the grain of fur and feathers) only up close, and simpler models further off, so lots of wildlife costs less.",
           "body": "- Each animal now has three levels of detail, chosen by how far it is from the camera and how big it is: a sparrow\n  simplifies a few metres off, a bear well over a hundred.\n- **Near**: everything, with eyes, a bird's toes, a deer's muzzle band and brow tines, a fish's side fins and the fine\n  grain of fur and feathers.\n- **Middle**: the eyes, toes and small fins go and bodies are built from fewer sides; coats keep their colouring\n  and markings but lose the grain.\n- **Far**: the plainest shape, a quarter to half the triangles of the near model, with the markings gone too.\n- The distances follow Settings > Graphics > View distance / detail.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/wildlife-detail-levels/levels.jpg",
-              "caption": "The same animals at the near, middle and far levels of detail (top to bottom), seen from close up to show what each keeps."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -2103,12 +1505,7 @@
           "summary": "In the browser, and on computers that fall back to the compatibility renderer, the ground drew flat white and the town's buildings went missing. Both are back.",
           "body": "- The ground, roads, paving, buildings and vehicles asked the graphics card for more textures at once than a browser\n  allows, so they weren't drawn at all. They now keep within the limit.\n- To fit, the browser build does without a few fine details the desktop build keeps: the ground's small-scale relief,\n  the grain in brick, plaster and asphalt, the worn patches on armour and the soft shade\n  under men and vehicles. The desktop build looks as it did.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.1/browser-ground-and-town/fire.jpg",
-              "caption": "A town on fire in the browser build: the grass, the watchtower, the burning house and the car all drawn"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
@@ -2148,14 +1545,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/air-defence/rhea.jpg",
               "caption": "An S-750 Rhea's missile, thrown out of its tube unlit, lights its motor above the truck"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/air-defence/defender.jpg",
-              "caption": "The Coalition's MIM-145 Defender fires from its raised canisters"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/air-defence/flares.jpg",
-              "caption": "A Blackfoot throws out flares as a shoulder-fired missile comes up at it"
             }
           ],
           "videos": []
@@ -2168,13 +1557,7 @@
           "body": "- **Deer** graze in small herds at the edge of the woods, a few steps at a time, heads coming up to look round.\n  When men or vehicles come into view they stop and stare. If anything comes closer, or a shot goes off, they\n  bound away into the trees with their white tails up.\n- **Coyotes**, on their own or in pairs, trot about the country, stop to sniff and pounce on mice in the grass.\n  Frightened, a coyote lopes off and then stops to look back.\n- **Black bears** are rare and keep to the thickest woods, foraging with their noses down. Now and then a mother\n  has a cub at her heels. A bear that sees you coming stands up on its hind legs for a look before it makes off.\n  Bears sleep through snowy weather.\n- They walk, trot and gallop with proper leg movement and lower their heads to graze. Like the other wildlife they\n  only appear on your own screen, never in or near the town, and they can be hit by stray fire. Settings >\n  Graphics > Wildlife turns them off with the rest.",
           "layoutComparison": null,
           "screenshots": [],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/deer-coyotes-and-bears/woods.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/deer-coyotes-and-bears/woods.jpg",
-              "caption": "Left: a herd of deer grazing by the trees, heads down, then bounding off with their white tails up when a shot goes off. Right: a black bear sees someone coming, stands up on its hind legs to look, then drops and runs."
-            }
-          ]
+          "videos": []
         },
         {
           "slug": "fast-roping",
@@ -2217,10 +1600,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/paratroopers/stick.jpg",
               "caption": "An Airborne Section coming down over the field it was dropped on, six canopies in the order the men left the door"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/paratroopers/landing.jpg",
-              "caption": "The first four are down, their canopies spilling over them; the last two are still coming in beside the farmhouse"
             }
           ],
           "videos": []
@@ -2236,26 +1615,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/horizon-after.jpg",
               "caption": "Looking out to sea: uneven waves all the way to the horizon, the sky lying softly in them"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/horizon-before.jpg",
-              "caption": "The same view before: the reflected clouds broke into hard-edged blotches"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/offshore-after.jpg",
-              "caption": "Off the beach from the usual height: the wind's waves, the short ones riding them, the sun's glitter on their faces"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/offshore-before.jpg",
-              "caption": "The same view before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/squall-after.jpg",
-              "caption": "The same sea in a squall: steeper, greyer, the crests breaking and leaving foam behind them"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/a-sea-of-real-waves/squall-before.jpg",
-              "caption": "The same squall before"
             }
           ],
           "videos": []
@@ -2271,10 +1630,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/bows-throw-spray/slam-after.jpg",
               "caption": "A patrol boat's bow coming down into a wave: spray flung out from both shoulders, white water round the stem"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/bows-throw-spray/slam-before.jpg",
-              "caption": "The same moment before"
             }
           ],
           "videos": []
@@ -2290,10 +1645,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/playground/comparison.jpg",
               "caption": "The town's playground before and after, close up and as the battle camera sees it"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/playground/equipment.jpg",
-              "caption": "The kit and its floor from the camera's nearest, in the town: swings, the tower slide, the spring riders and seesaw, the roundabout and dome"
             }
           ],
           "videos": []
@@ -2305,33 +1656,13 @@
           "summary": "The research post is a precast concrete block on its apron, with a felted, drained roof, a satellite terminal on a ballast frame, glazing set back with its blinds drawn, cables in a ladder tray, tall T-walls before its door and its generator on a pad.",
           "body": "- **The block** is precast concrete panels with sealed joints in a weathered warm grey (it was clad in corrugated\n  sheet), grimed under the slab and muddied at its foot, on a concrete apron, its number stencilled front and back\n  in round-bowled figures.\n- **The windows** stand a hand back in the wall over a cast sill, a mullion at every panel joint, their grey frames\n  proud of glass that holds the sky's reflection over a dark line of trees, venetian blinds let down part way behind\n  all but one pane or so a side.\n- **On the roof:** a parapet under a weathered coping, a dull, mottled felt membrane lapped every metre and turned\n  up the parapet, with the broad silt rings of dried ponds, patches and moss; scuppers to hoppers and downpipes; a\n  hatch on its curb with ribs, hinges and a handle, the cables' hooded entry, vents, an air conditioner with its\n  coil, lightning protection along the coping and down a corner, and a faded flag hanging limp from the mast.\n- **The satellite terminal:** a 2.4 m dish, a true bowl in matte grey with a rolled rim and a ribbed grey back, its\n  flared feed horn and finned transmitter held on four tubular struts, set by a jack on its pole, on a ballast frame\n  weighed down with concrete blocks. A smaller dish on a pole clamped to the parapet looks at the same satellites.\n- **The cables** from the big dish and the mast run in a galvanised ladder tray on stands to where they go down\n  through the roof.\n- **At the door:** two twelve-foot precast T-walls on a slab, with steel lifting loops, rust run down from them, mud\n  splashed up their foot and their top corners chipped pale where the crane's chains caught them; a hood and a lamp\n  over the door, its hinges, lever, kick plate and closer, a precast step, and a plate stencilled RESTRICTED / NO\n  ENTRY.\n- **The generator** stands on a concrete pad in its canopy: doors with their seams and handles, louvres, the\n  radiator's grille, a roof with rolled edges and a drip lip, lifting rails and eyes, a fuel cap, its data plate and\n  its rating stencilled on a door, and an exhaust stack under a flap rain cap, its faded roof blackened round it.\n  Its cable runs to a switch on the wall and on in a conduit.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/details.jpg",
-              "caption": "Details: by daylight in a battle, its door side with the T-walls and its stencilled number; the roof's tray and terminal; the generator, sooted round its stack, and its switch; the long side's glazing and blinds from a man's height"
-            }
-          ],
+          "screenshots": [],
           "videos": [],
           "comparisons": [
             {
               "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/battle-before.jpg",
               "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/battle-after.jpg",
               "caption": "In a battle, from its commander's camera: a precast block under a felt roof, its dish a grey bowl on its struts, instead of a corrugated shed with a white plate on a stick."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/door-side-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/door-side-after.jpg",
-              "caption": "From its door side: the glazing set back with its blinds, the stencilled number, twelve-foot T-walls before the door on their slab, the second dish on the parapet."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/front-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/front-after.jpg",
-              "caption": "Close up from the front: precast panels, the parapet and felt, the satellite terminal on its ballast frame, the cable tray, the generator on its pad."
-            },
-            {
-              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/back-before.jpg",
-              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/research-post/back-after.jpg",
-              "caption": "From the back: the dish's feed on its four struts, scuppers and downpipes at the corners, the smaller dish clamped to the parapet."
             }
           ]
         },
@@ -2346,18 +1677,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/golden-after.jpg",
               "caption": "A patrol boat in the evening sun: her shade is a soft, uneven darkening down in the water"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/golden-before.jpg",
-              "caption": "The same moment before: a crisp shadow lay on the surface as if the sea were solid, her gun and mast drawn on it"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/dusk-after.jpg",
-              "caption": "At dusk, with the sun nearly level"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/shade-lies-in-the-water/dusk-before.jpg",
-              "caption": "The same moment before"
             }
           ],
           "videos": []
@@ -2383,26 +1702,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/patrol-after.jpg",
               "caption": "A patrol boat turning: the bow wave runs out as a crest with a trough either side, and the water she has churned lies pale astern"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/patrol-before.jpg",
-              "caption": "The same moment before: the wake was white strips laid over the water"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/boats-after.jpg",
-              "caption": "Two boats off the beach, their wakes crossing"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/boats-before.jpg",
-              "caption": "The same view before"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/low-after.jpg",
-              "caption": "Seen low across the water, the wake's waves bend the sky's reflection"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wakes-move-the-water/low-before.jpg",
-              "caption": "The same view before"
             }
           ],
           "videos": []
@@ -2418,10 +1717,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wet-sand-behind-the-surf/swash-after.jpg",
               "caption": "A breaker has just run back down the beach: the sand it covered lies darker and wet above the water's edge"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wet-sand-behind-the-surf/swash-before.jpg",
-              "caption": "The same moment before: the sand was the same whether the water had just been over it or not"
             }
           ],
           "videos": []
@@ -2433,32 +1728,7 @@
           "summary": "Deer, coyotes, bears, hares, rats, birds and fish have truer shapes and coats: dark backs shading to pale bellies, a grain of fur and feathers, antlers on bucks, birds that stand on their legs, and striped perch and mackerel.",
           "body": "- Every animal is countershaded the way real ones are, darker along the back and paler underneath, and coats have a\n  fine grain of fur or feathers that catches the light at the edges. Fish are silvery and dolphins look wet.\n- **Deer** have a deeper chest, a slimmer waist and round haunches, a longer head with a dark nose and white muzzle\n  band, eyes and broad ears. Some are bucks with antlers.\n- **Coyotes** have a deep chest and tucked-up belly, a thick ruff, eyes, dark-backed ears and a black tip to the tail.\n- **Black bears** have a shoulder hump, a big round head, small round ears and a tan muzzle, and are no longer flat black.\n- **Birds** feeding on the ground stand up on their legs, heads up, instead of lying half sunk in the grass. Their legs\n  tuck away in flight, and folded wings lie along their sides instead of sticking out.\n- **Fish** are no longer plain silver lozenges. River fish are perch: olive-green with dark bars down the flanks,\n  orange fins below and grey-green spiny fins on the back. Sea fish are mackerel: blue-green backs with wavy black\n  stripes over silver bellies. Both have eyes, a mouth, the gill cover's edge, a line along each side, fins with\n  rays, and a deep-forked tail. Their fins are no longer drawn black from one side.\n- **Mallard drakes** have the white collar under the green head, a chestnut breast, a curl of black over the tail\n  and a blue patch on each wing. **Dolphins** have eyes, a darker cape along the back, and fins no longer drawn\n  black. Every bird has eyes.\n- **Rats** stand on little pink feet, with a pointed head, eyes and ears. **Hares** have long flat ears with black\n  tips, and their heads sit properly on their bodies.\n- Legs and necks are round instead of square, and a leg carries the coat's colour down from the body, darkening\n  toward the foot, instead of looking stuck on. Paws and hooves sit forward under the ankle.\n- None of this costs extra frame time.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/big.jpg",
-              "caption": "Deer, a coyote and black bears, before (top) and after (bottom)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/small.jpg",
-              "caption": "A hare, a rat, small birds, a crow, a mallard and a fish, before (top) and after (bottom)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/deer.jpg",
-              "caption": "Close up: a buck and a grazing doe, before (top) and after (bottom)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/birds.jpg",
-              "caption": "Close up: a sparrow, a starling, a pigeon and a crow feeding on the ground, before (top) and after (bottom)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/fish.jpg",
-              "caption": "A perch from the rivers and a mackerel from the sea, before (top) and after (bottom)."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/wildlife-looks/duck-dolphin-coyote.jpg",
-              "caption": "A mallard drake, a dolphin and a coyote, before (top) and after (bottom)."
-            }
-          ],
+          "screenshots": [],
           "videos": []
         },
         {
@@ -2474,16 +1744,6 @@
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/shell.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/shell-poster.jpg",
               "caption": "A shell landing, seen from the game camera."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/bomb.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/bomb-poster.jpg",
-              "caption": "A bomb from high up: the column stands on the burst, and the smoke it leaves hangs over it and drifts off slowly."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/grenades.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.3.0/burst-origins/grenades-poster.jpg",
-              "caption": "Grenades: a flash and a thin grey puff that billows up and is gone."
             }
           ],
           "comparisons": [
@@ -2515,45 +1775,12 @@
           "summary": "A burst is fire for an instant, then dark smoke climbing out of its dust, with hot splinters and smoking debris flung clear. Grenades tumble, trail fuze smoke and bounce; incoming shells can be seen.",
           "body": "- **Bursts.** A shell or grenade going off used to be a cloud of tan dust from its first frame. Now the charge\n  shows: white-hot fire for an instant and a glare round it, then the dark smoke of burnt explosive rising out\n  of the dust and thinning away on the wind. White-hot splinters streak out, the blast drives a ring of dust along\n  the ground, and the bigger pieces arc clear with smoke trailing off them before they thump down.\n- **Grenades.** A thrown grenade is a grenade, not a ball: it turns over in the air, its lever springs off as it\n  leaves the hand, a thread of fuze smoke marks its arc, and it knocks up dust (with a knock you can hear) each\n  time it lands. A smoke grenade pops and spins on the ground, smoke jetting from it, before its cloud builds.\n- **Shells.** Mortar bombs and gun shells have their own shapes, and a dark streak behind them on the way down,\n  so the last second of an incoming round can be seen as well as heard. An airburst is a near-black puff, and a\n  bomb or heavy shell leaves a column of smoke standing over where it fell.\n- **Rockets and missiles** lay an unbroken rope of smoke that goes ragged and drifts (it broke into dashes).\n- **Hits on armour** throw a fan of sparks and drops of burning steel off the plate.\n- **Debris and dust.** Thrown clods are broken lumps rather than little boxes, in the colour of the earth they\n  came from (they were chalk-pale), and the dust and smoke that bullets, guns and blasts\n  throw up is the colour it should be rather than chalk-white.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell-burst.jpg",
-              "caption": "A shell landing, frame by frame: before (top) and now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade.jpg",
-              "caption": "A grenade going off, before (top) and now"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/night-burst.jpg",
-              "caption": "The same shell after dark"
-            }
-          ],
+          "screenshots": [],
           "videos": [
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell.webm",
               "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/shell-poster.jpg",
               "caption": "A shell landing: white-hot for an instant, then dark smoke climbing out of the dust."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/grenade-poster.jpg",
-              "caption": "A thrown grenade tumbles, bounces, and goes off."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/bomb.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/bomb-poster.jpg",
-              "caption": "An aircraft bomb, and the column of smoke it leaves standing."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/rocket.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/rocket-poster.jpg",
-              "caption": "A rocket and a guided missile, and the smoke they lay behind them."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/battle.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.2/blasts-and-grenades/battle-poster.jpg",
-              "caption": "Tanks, rockets and missiles from the game camera."
             }
           ]
         },
@@ -2601,9 +1828,9 @@
         },
         {
           "slug": "cylinders-without-readback",
-          "title": "Posts, pipes and wheels are made without asking the graphics card",
+          "title": "Posts, pipes and wheels are made faster",
           "kind": "improved",
-          "summary": "Straight cylinders in models (posts, pipes, barrels, wheels) are now worked out from one kept cylinder of their kind instead of being read back from the graphics card one by one: about half a second off loading a town battle, and less stutter as new vehicles come into view.",
+          "summary": "Posts, pipes, barrels and wheels are built from a kept pattern instead of being worked out again, so battles load and scenery appears sooner.",
           "body": "- **What was slow:** the game puts each model's pieces together into a few meshes, and for every cylinder of a new\n  size it asked the graphics card for the cylinder's points back and waited for the answer, about half a millisecond\n  each. A town battle has over a thousand sizes, and new vehicles bring more.\n- **Now:** a straight cylinder's points are those of a cylinder of size one with the same number of sides, stretched\n  to its radius and height, which comes out exactly as the graphics card would give it. That one is fetched once.",
           "layoutComparison": null,
           "screenshots": [],
@@ -2613,7 +1840,7 @@
           "slug": "native-graded-ground",
           "title": "The ground round roads and rivers is graded in a blink",
           "kind": "improved",
-          "summary": "On Windows and Linux, easing the hills down to level ground along every road and river and round every pond and village now runs in the game's native code: over a second less laying out a standard map and two and a half on the largest, with exactly the same ground.",
+          "summary": "On Windows and Linux, easing the hills down to level ground along every road and river and round every pond and village is far quicker: over a second less on a standard map.",
           "body": "- **What was slow:** before the hills are shaped, the ground along each road and river, and round ponds and\n  villages, is marked to stay level, easing into the hills over a hundred metres or so. A road is marked as a chain of\n  overlapping circles, a couple of thousand on a map, each over thousands of patches of ground: 1.3 seconds of laying\n  out a standard map, 2.5 on the largest.\n- **Now:** on Windows and Linux it runs in the game's native extension, with the same arithmetic to the last bit, so\n  a seed makes the same ground on every system. The Mac and browser builds keep the script's version.",
           "layoutComparison": null,
           "screenshots": [],
@@ -2623,7 +1850,7 @@
           "slug": "native-ground-heights",
           "title": "The ground is laid out in a fraction of the time",
           "kind": "improved",
-          "summary": "On Windows and Linux, working out the slope of every metre of ground and its height at every half metre now runs in the game's native code: about half a second less on a standard map and two seconds on the largest, for the simulation and again for your own view of the battle, with exactly the same ground.",
+          "summary": "On Windows and Linux, working out the slope and height of the battlefield's ground is far quicker: about half a second less on a standard map.",
           "body": "- **What was slow:** before a battle starts, the game works out how steep every square metre of the map is (where men\n  can climb and vehicles can drive) and the ground's height at every half metre (what you see and what bullets hit):\n  a million slopes and four million heights on a standard map. The simulation does it, and then your own copy of the\n  game does it again for the view, which had to do it on a single processor core.\n- **Now:** on Windows and Linux both run in the game's native extension, shared over every core: 0.6 s became 0.06 s\n  on a 1 km map and 2.1 s became 0.18 s on a 2 km map, more on your own copy. The sums are the same to the last bit,\n  so a seed makes the same ground on every system; the Mac and browser builds keep the script's version.",
           "layoutComparison": null,
           "screenshots": [],
@@ -2646,29 +1873,14 @@
           "summary": "Stop signs read STOP in proper road-sign lettering on weathered reflective sheeting, a 750 mm aluminium sign with rounded corners clamped to its post, instead of blocky shapes with a dark smudge under them. Parking signs match, their plates printed with the hours.",
           "body": "- **The lettering** is the tall, upright sans-serif road signs use: a rounded O, a curved S and a P with a round\n  bowl, a third of the sign's height and centred inside the white border.\n- **The face** is reflective sheeting rather than paint: a deep red and a warm off-white, a little sun-faded in\n  places, with the road's dirt along its bottom edge and lower corners and a darker, browner lower half. Some signs\n  are gouged through to grey metal below the word. The patch of worn-through paint under the word is gone.\n- **The sign** is a 750 mm aluminium blank with rounded corners and its edge folded back, clamped to a galvanised\n  post on two rails across its back, the clamps strapped round the post. The bare metal is mottled with oxide and\n  darker toward the bottom.\n- **Parking signs** are made the same way: the P in the same lettering on a deep traffic blue, and the plate under\n  it printed with the hours (MO-SA, 8-18 h) inside a thin black border, both dirtied toward their lower edges,\n  instead of three black bars.\n- From the battle camera the sign still reads as a white word on a red octagon, without glowing.",
           "layoutComparison": null,
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/stop-sign-lettering/comparison.jpg",
-              "caption": "A stop sign up close in the sun, its back, in its own shade, and a parking sign, before and after"
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/stop-sign-lettering/battle-camera.jpg",
-              "caption": "The same stop sign in town from the game's camera, 20 m out and at the default zoom (both enlarged), before and after"
-            }
-          ],
-          "videos": [
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/stop-sign-lettering/sign-motion.webm",
-              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/stop-sign-lettering/sign-motion.jpg",
-              "caption": "Fresh matched approach and close views: lettering, wear, rear clamps and parking hours. Neutral Compatibility / llvmpipe software fixture; distant signs show silhouette, not individual letters."
-            }
-          ]
+          "screenshots": [],
+          "videos": []
         },
         {
           "slug": "trees-kept-in-memory",
-          "title": "Woods are put together without fetching each tree again",
+          "title": "Woods appear without hitches",
           "kind": "improved",
-          "summary": "The scanned trees the woods are made of are now kept for the whole battle, instead of being loaded again, and read back from the graphics card, whenever a tree went up after the last one had been tidied away: about seven tenths of a second off loading a battle, and less stutter as woods come into view.",
+          "summary": "The trees woods are made from are kept for the whole battle instead of being loaded again, so new woods appear without hitches.",
           "body": "- **What was slow:** each tree in a wood is put together from a few scanned meshes, its trunk, branches and\n  leaves. Nothing kept hold of them between trees, so they were often tidied away and loaded again, and each time\n  the game asked the graphics card for their shape back before it could join the tree into the wood: some 250\n  times while loading a battle, eight tenths of a second.\n- **Now:** they're kept for the battle, and each is fetched once.",
           "layoutComparison": null,
           "screenshots": [],
@@ -2695,10 +1907,6 @@
             {
               "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/rain-and-rooftops/rooftops.jpg",
               "caption": "Low over a snowy street, tilted up. Before, the camera drifted into a house and filmed the inside of its roof; now it rises over it."
-            },
-            {
-              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.2.1/rain-and-rooftops/rain.jpg",
-              "caption": "A drop falling past the lens used to light a whole column of the picture for a frame (left)."
             }
           ],
           "videos": []

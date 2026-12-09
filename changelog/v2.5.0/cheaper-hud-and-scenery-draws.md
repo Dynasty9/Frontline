@@ -1,6 +1,6 @@
 +++
 title = "Smoother frame rate on large maps"
-summary = "The squad roster, unit symbols and minimap cost about half as much to draw, and late or ruined building pieces merge into fewer draw calls."
+summary = "The squad roster, unit symbols and minimap cost about half as much to draw, and damaged buildings draw in fewer pieces."
 kind = "improved"
 +++
 

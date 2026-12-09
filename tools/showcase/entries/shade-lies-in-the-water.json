@@ -25,18 +25,6 @@
     {
       "file": "changelog/unreleased/shade-lies-in-the-water/golden-after.jpg",
       "sha256": "cb3e48f17c36a8996dd84334d5dec3c1d4fee7dc3bf5fbf314141fabe4c801b5"
-    },
-    {
-      "file": "changelog/unreleased/shade-lies-in-the-water/golden-before.jpg",
-      "sha256": "c4f77f2c864a5d8cb08678576ff25db8543518adf7b2765b69a105421955e619"
-    },
-    {
-      "file": "changelog/unreleased/shade-lies-in-the-water/dusk-after.jpg",
-      "sha256": "4fb4650a74aada9b76544e147de3db72a88de4849eb0fc67c1f0082042228694"
-    },
-    {
-      "file": "changelog/unreleased/shade-lies-in-the-water/dusk-before.jpg",
-      "sha256": "5b934529d5b67f2af7ad476bf3a774fce5df485c4d2d9429635683f1b0cc413e"
     }
   ],
   "output": null

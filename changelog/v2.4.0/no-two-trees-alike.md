@@ -6,18 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "meadow-after.jpg"
 caption = "The river meadow: forked, spreading and leaning trees in several greens, shrubs of their own shapes"
-
-[[screenshots]]
-file = "meadow-before.jpg"
-caption = "Before: one tree shape in one green, round shrubs"
-
-[[screenshots]]
-file = "fob-after.jpg"
-caption = "Sandbags filled from different stacks, some new, some weathered"
-
-[[screenshots]]
-file = "fob-before.jpg"
-caption = "Before: a wall of identical pale bags"
 +++
 
 - **Field trees:** each grows its own way. Some shoot up tall and narrow, some spread low and broad, most lean a

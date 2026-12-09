@@ -39,14 +39,6 @@
     {
       "file": "changelog/unreleased/waders-and-the-swash/swash-after.jpg",
       "sha256": "12e87f6d0ffae82fb9369942e771c464c7cb5681b06af2cdcadbd18137953166"
-    },
-    {
-      "file": "changelog/unreleased/waders-and-the-swash/beach-before.jpg",
-      "sha256": "3ed7e92dcf1181344b827227448e0dedb1892d570abc7e41da40713d3bd6da62"
-    },
-    {
-      "file": "changelog/unreleased/waders-and-the-swash/beach-after.jpg",
-      "sha256": "1dfab6509381543972d1860cbeac0a3f86b1adf4f2ab17be9b8e262cb8abb833"
     }
   ],
   "output": null

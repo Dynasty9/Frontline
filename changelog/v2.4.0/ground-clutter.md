@@ -6,22 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "farm.jpg"
 caption = "Before (left) and after (right), the same meadow by day and in rain: the pale blots and rings are gone, and a muddy hollow fills with a puddle in the rain"
-
-[[screenshots]]
-file = "hamlet.jpg"
-caption = "Before and after round a ruined house at golden hour and by day: grit and dust round its walls and over its front path, broken brick in the grass"
-
-[[screenshots]]
-file = "attack.jpg"
-caption = "Before and after from the commander's camera over open ground at golden hour, and closer in by day: pebbles on the bare earth, and its edge frayed into the turf"
-
-[[screenshots]]
-file = "tracks.jpg"
-caption = "Before and after, a field's edge by day and in rain: the tractor's two wheel lines wander, narrow and widen, fade where the grass has come back and churn to mud where the ground is soft"
-
-[[screenshots]]
-file = "tiling.jpg"
-caption = "Before and after: the pale blots that repeated across the meadows are gone (close in, by day), and the town keeps its look"
 +++
 
 - **Round the buildings:** chips of brick, plaster and slate, boards and lumps of fallen wall lie round every house,

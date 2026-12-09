@@ -11,26 +11,6 @@
       "file": "changelog/unreleased/ground-clutter/farm.jpg",
       "sha256": "bbfdb75757af6a1122e8fe3f789df1e5671e6c6dab2282c2b9e8ac09fabac1c7",
       "caption": "The same meadow by day and in rain, before (left) and after (right)."
-    },
-    {
-      "file": "changelog/unreleased/ground-clutter/hamlet.jpg",
-      "sha256": "1ebc1f530e4fdca384f9fd0582e9569104a8cd7d6f6046569e0275b55799df71",
-      "caption": "A ruined house at golden hour and by day, before and after."
-    },
-    {
-      "file": "changelog/unreleased/ground-clutter/attack.jpg",
-      "sha256": "87edcd9101848601fae7aea4771145a34ffcecf674f1508719314e3f14798de0",
-      "caption": "Open ground from the commander camera at golden hour, and bare earth close in by day."
-    },
-    {
-      "file": "changelog/unreleased/ground-clutter/tracks.jpg",
-      "sha256": "7418d5601015a2c28f041ff8bbcd8a261a108ec02d9ee85b0bfc5e76b9789fbf",
-      "caption": "A field track by day and in rain, before and after."
-    },
-    {
-      "file": "changelog/unreleased/ground-clutter/tiling.jpg",
-      "sha256": "0093401729dbf6110371a66504fc8dd8a89b0ec9ea7a8498350aa6d71dd2a9a9",
-      "caption": "Meadow close in by day, and a town block, before and after."
     }
   ],
   "output": null,

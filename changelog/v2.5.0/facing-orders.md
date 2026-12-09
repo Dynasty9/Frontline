@@ -2,14 +2,6 @@
 title = "Tell vehicles which way to face"
 summary = "Drag out a move order and your tanks and armoured cars now end it facing that way too, keeping their front armour towards it: they back in, or drive in and turn, whichever shows the enemy less of their sides and rear. A ghost of each hull shows where it will stop and how it will get there."
 kind = "new"
-
-[[screenshots]]
-file = "reverse.jpg"
-caption = "A tank told to pull back past the riflemen while facing east: its ghost, the blue dashed route and REVERSE IN say it will back there, front plate towards the threat, while the rifle squad's men show the way each will face"
-
-[[screenshots]]
-file = "drive.jpg"
-caption = "Sent forward to face west, the same tank will drive there nose first and turn on the spot when it arrives"
 +++
 
 - **Facing for vehicles:** hold the right button where they're to go and drag the way they're to face, as for

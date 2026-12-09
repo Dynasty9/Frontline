@@ -6,26 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "patrol-after.jpg"
 caption = "A patrol boat turning: the bow wave runs out as a crest with a trough either side, and the water she has churned lies pale astern"
-
-[[screenshots]]
-file = "patrol-before.jpg"
-caption = "The same moment before: the wake was white strips laid over the water"
-
-[[screenshots]]
-file = "boats-after.jpg"
-caption = "Two boats off the beach, their wakes crossing"
-
-[[screenshots]]
-file = "boats-before.jpg"
-caption = "The same view before"
-
-[[screenshots]]
-file = "low-after.jpg"
-caption = "Seen low across the water, the wake's waves bend the sky's reflection"
-
-[[screenshots]]
-file = "low-before.jpg"
-caption = "The same view before"
 +++
 
 - **Wakes are waves now.** A boat under way throws a crest off each bow that runs out in a V, with the waves

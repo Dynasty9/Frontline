@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "Both sides' helipads where their commanders build them in a battle, from the battle camera, before and after"
-
-[[screenshots]]
-file = "closeup.jpg"
-caption = "Close up: the Coalition's landing mat and fuel pit, the Rebels' concrete pad, and a pad on sloping ground, before and after"
 +++
 
 - **The Coalition's pad** is aluminium landing mat: long panels laid in a staggered bond under a dark olive-drab non-skid coat, dusted khaki toward its edges, dust packed along the joints so the grid reads from the battle camera, the coat worn through to bright bare metal where the wheels come down, a stencilled pad number. **The Rebels'** is an old concrete slab: poured in bays, cracked, dark algae in its joints, stained where water stood, patched with new concrete, its edge broken back in ragged scallops with broken pieces and rubble lying off it, its pad number stencilled on again. They mark its edge with half-buried tyres, their sidewalls painted white and their treads left black.

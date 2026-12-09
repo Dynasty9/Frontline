@@ -3,10 +3,6 @@ title = "The order preview shows in solo battles again"
 summary = "With a squad selected, the dots that show where each man will go, and the cover he'll find there, were missing in battles and missions played on your own. They're back."
 kind = "fixed"
 
-[[screenshots]]
-file = "places.jpg"
-caption = "Five places for five men, and what cover the ground gives"
-
 [[comparisons]]
 before = "before.jpg"
 after = "after.jpg"

@@ -2,26 +2,6 @@
 title = "Rip rap on the river banks and the harbour"
 summary = "Banks where the water bites are armoured with loose quarry stone: the outside of the river's tight bends, round every bridge's ends, at the fords and along the shore by the harbour. It's rough going, and a man lying among the stones is harder to hit."
 kind = "new"
-
-[[comparisons]]
-before = "bend-before.jpg"
-after = "bend-after.jpg"
-caption = "The outside of a bend in the river, armoured with stone from the water's edge up the bank"
-
-[[comparisons]]
-before = "bridge-before.jpg"
-after = "bridge-after.jpg"
-caption = "Stone round a bridge's ends on both banks, up to the deck and on under it"
-
-[[comparisons]]
-before = "harbour-before.jpg"
-after = "harbour-after.jpg"
-caption = "The shore either side of the harbour quay"
-
-[[screenshots]]
-file = "bend-browser.jpg"
-caption = "The same bend in the browser version of the game"
-
 +++
 
 - **Where:** the outer bank of every tight bend, both ends of every bridge, both approaches of each ford, and some

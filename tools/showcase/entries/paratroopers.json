@@ -7,10 +7,6 @@
   "source_ref": "820a612ca99d22ff0e9d0f5c9b1c16292eed6555",
   "sources": [
     {
-      "file": "changelog/unreleased/paratroopers/landing.jpg",
-      "sha256": "97c0561f776d5d9d38e7a437ab4fe0c58adcbd866acdd2f089d6845bf7a379bd"
-    },
-    {
       "file": "changelog/unreleased/paratroopers/stick.jpg",
       "sha256": "45cacb6030997a508f39aefc24e85e728c49b1fd091e9b2ad47958cd2883868b"
     }

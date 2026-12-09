@@ -18,21 +18,6 @@
       "file": "changelog/unreleased/hidden-unit-shapes/day-after.jpg",
       "sha256": "c608b370c7aecea84ede06c68a4938316f77942ac95bce02ff77233933fb7f2b",
       "caption": "day, shapes on"
-    },
-    {
-      "file": "changelog/unreleased/hidden-unit-shapes/night-before.jpg",
-      "sha256": "3d2daa8c311e42059b0887e4ccf8fd52bdbf05948cab4bc3e2242dfd586e3477",
-      "caption": "--mood=night, shapes off"
-    },
-    {
-      "file": "changelog/unreleased/hidden-unit-shapes/night-after.jpg",
-      "sha256": "e67e9115b3aac2a25335324669767860ed25f56d717ac45b21bd225724dea04f",
-      "caption": "--mood=night, shapes on"
-    },
-    {
-      "file": "changelog/unreleased/hidden-unit-shapes/browser.jpg",
-      "sha256": "a27a45cd70ee1090b93212bb3a38597a207704ede4cc872ade9e88fe9560b40c",
-      "caption": "web profile, shapes on"
     }
   ],
   "output": null

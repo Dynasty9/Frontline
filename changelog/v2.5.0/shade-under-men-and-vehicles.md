@@ -7,20 +7,6 @@ kind = "improved"
 before = "men-day-before.jpg"
 after = "men-day-after.jpg"
 caption = "Riflemen crossing a field from the usual command height (a 2x crop): each now stands in a soft pool of shade."
-
-[[comparisons]]
-before = "tanks-day-before.jpg"
-after = "tanks-day-after.jpg"
-caption = "Tanks and a fire team from the command height: the hulls sit in a soft shade on the ground round them."
-
-[[comparisons]]
-before = "night-before.jpg"
-after = "night-after.jpg"
-caption = "A raid forming up on a road at night (a 2x crop): the men on the verge stand in their shade under the moonlight."
-
-[[screenshots]]
-file = "more-views.jpg"
-caption = "Without (left) and with (right): at dusk, close up (where it is faint and a man's own shadow does the work), and the browser version."
 +++
 
 - **What you'll notice:** from the usual command height, the ground darkens softly round each man's feet and round

@@ -1,6 +1,6 @@
 +++
 title = "Shadows cost a fraction of what they did"
-summary = "The ground no longer works out its colour while drawing the sun's shadow map, about 4 ms less a frame on High: shadows went from 4.5 ms to 0.75 ms."
+summary = "Drawing the sun's shadows takes about 4 ms less a frame on High: from 4.5 ms down to under 1."
 kind = "improved"
 +++
 

@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/street-bollards.md",
   "summary": "The bollards where the square meets its streets are now cast-iron posts in gloss black, a row of them 1.6 m apart, set through the paving in a ring of mortar, with a band of reflective sheeting under a domed cap and a ball on top, chipped and scored where traffic hits them.",
-  "medium": "motion",
+  "medium": "text",
   "stage": "tests/fixtures/environment-views.gd --capture-set=town (seed-3 --aivai battle, simulation held at two seconds): bollards, bollards-near, bollard-eye, bollard-close, bollard-foot, bollard-peeled for the bollards; parked-eye and bollards-near for the bounce-light pair",
   "rationale": "Appearance change of a small street piece, so matched stills of the same generated square before and after: the battle camera (55 m up, cropped to the square so the 0.2 m posts show) and the closest zoom show how players see the rows; a man's eye, native-resolution crops of a close view (the cornice, dome and ball; the chips and scratches), of the foot in its mortar and of a post with its band torn show the casting, the paint, the band, the wear and the bed. The PR also changes the shared bounce light (SsgiFx), because that is what turned the black posts tan, so a third sheet shows that change alone: main's ssgi_fx.gd against this PR's on the same build. What was checked before narrowing it: every preset whose roughness can reach the old 0.1-0.32 gloss band (mats.gd, vehicle_materials.gd, camo.gd: glass and window_lit 0.08, armor_glass 0.16, film 0.38, car_paint 0.38, reflective 0.36, PAINT chips 0.35, rain-wet 0.3, parked cars' automotive paint 0.28, headlamp 0.2, signal_lens 0.16; on other open PRs sheeting 0.4, powder_coat 0.66, hdpe 0.74). The rule is now kept to 0.165-0.235, the bollards' paint (0.2); statically only that and a parked car's headlamps and lenses fall in it. Rendered main's bounce light against this PR's at the battle camera (town, bollards) and close town views (shopfront, shopfront-kerb, house-kerb with painted shutters and door, crossroads with lamp posts and traffic lights, square with lamp posts, bins, the advertising column and phone box) and a parked car from 12 m and from both sides: nothing changed but the bollards; the rest of the differences are cloud shadows and wind between runs (sky and deep shade identical). Supplemental neutral motion compares pre-final and final art: both rows, two paving contacts and reflector. Compatibility software only; the separate bounce-light still is retained.",
   "source_ref": "round eight, the commit after c3c87ef4 (comparison.jpg, close-up.jpg: round eight, the foot, paint and chips reworked); bollard-motion.webm and bounce-light.jpg from earlier cuts of the same model (see motion_source_ref)",
@@ -34,32 +34,7 @@
     "No hardware, performance, full-game or gameplay validation",
     "All frames saved before shutdown abort; earlier object-reference warning retained. Capture is not clean engine lifecycle validation."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/street-bollards/comparison.jpg",
-      "sha256": "3d6142d51fc0e68dbd6ad5aca36983f084c7e6e7714e9840824e8fd19a37e20e"
-    },
-    {
-      "file": "changelog/unreleased/street-bollards/close-up.jpg",
-      "sha256": "327c0c4d367f74e4474fab57da06a38441ce0e92712a16e0c3282e08fa925ed4"
-    },
-    {
-      "file": "changelog/unreleased/street-bollards/bounce-light.jpg",
-      "sha256": "2e820b9fa4b4d48b04095372e3f378f59deb45c298c1c08d274dfb55ddde7370"
-    },
-    {
-      "file": "changelog/unreleased/street-bollards/bollard-motion.webm",
-      "sha256": "d4fb1f03f80d54db0348a2f515dd5658f62ce732489b3f185328a722356dcb2b"
-    },
-    {
-      "file": "changelog/unreleased/street-bollards/bollard-motion.jpg",
-      "sha256": "038ad557b7280f41d6371c03ef267fd71f35e461b599e61d20444b32db8f1479"
-    },
-    {
-      "file": "changelog/unreleased/street-bollards/motion-capture.json",
-      "sha256": "c608d73dc7326dccd5df1aa295825b443beb6ea1254a3276b505b66540dcf250"
-    }
-  ],
+  "sources": [],
   "output": null,
   "motion_source_ref": "96e941c64e350a64189a839119269c8fa1ebf4dd",
   "motion_before_ref": "a626306643b7d8b740d97266e888fc2f8640766c",

@@ -1,6 +1,6 @@
 +++
 title = "The ground is laid out in a fraction of the time"
-summary = "On Windows and Linux, working out the slope of every metre of ground and its height at every half metre now runs in the game's native code: about half a second less on a standard map and two seconds on the largest, for the simulation and again for your own view of the battle, with exactly the same ground."
+summary = "On Windows and Linux, working out the slope and height of the battlefield's ground is far quicker: about half a second less on a standard map."
 kind = "improved"
 +++
 

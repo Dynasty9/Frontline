@@ -9,10 +9,6 @@
     {
       "file": "changelog/unreleased/fast-rope-look/fast-rope.jpg",
       "sha256": "9a2ed36e22d0591fbd436bc5dae0491afda0183354d0dc3433b2a7afcf41195c"
-    },
-    {
-      "file": "changelog/unreleased/fast-rope-look/on-the-rope.jpg",
-      "sha256": "36fe3667bd7e3556933063a253d544e55e99329ac9ca2902fd5f0f8a3e57e83b"
     }
   ],
   "output": null

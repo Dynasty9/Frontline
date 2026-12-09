@@ -7,15 +7,6 @@ kind = "new"
 before = "day-before.jpg"
 after = "day-after.jpg"
 caption = "A rifle squad and a tank behind two houses, an MG team under the trees and a Rebel cell behind the far house: each now shows through what hides it."
-
-[[comparisons]]
-before = "night-before.jpg"
-after = "night-after.jpg"
-caption = "The same at night, when the men are hardest to find."
-
-[[screenshots]]
-file = "browser.jpg"
-caption = "In the browser."
 +++
 
 - **Whose shapes:** your own side's men and vehicles (your allies' too), and enemies you can see right now. An enemy

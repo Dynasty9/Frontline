@@ -27,26 +27,6 @@
     {
       "file": "changelog/unreleased/a-sea-of-real-waves/horizon-after.jpg",
       "sha256": "1bc04d06714c36e2ea87ab8ca6aaefb1a900ae74d3dd6a26d7801a13c6bb9b2d"
-    },
-    {
-      "file": "changelog/unreleased/a-sea-of-real-waves/horizon-before.jpg",
-      "sha256": "35196e27cb142cf2e1076ec48d7bab89ddd3cfc7f9342a94748d2d15ff92add2"
-    },
-    {
-      "file": "changelog/unreleased/a-sea-of-real-waves/offshore-after.jpg",
-      "sha256": "dda39aa237b50d466e74aa72c6201965b4be63e7801f64b48dca27bf8d2a1157"
-    },
-    {
-      "file": "changelog/unreleased/a-sea-of-real-waves/offshore-before.jpg",
-      "sha256": "795e4469b969ed66c4ab1ab62e82677e5c4b42a7b6e7c9bf3eae3431f472b45e"
-    },
-    {
-      "file": "changelog/unreleased/a-sea-of-real-waves/squall-after.jpg",
-      "sha256": "0659009b885eec6e0eb4a2a5ce25ed1fc87b7b0e04979d86ae9476c8beccdd3e"
-    },
-    {
-      "file": "changelog/unreleased/a-sea-of-real-waves/squall-before.jpg",
-      "sha256": "967354e04dd09e1535b100db91c8e394158061532658c56f31c95fda0d56712e"
     }
   ],
   "output": null

@@ -25,10 +25,6 @@
     {
       "file": "changelog/unreleased/bows-throw-spray/slam-after.jpg",
       "sha256": "3b9b08dcae0e213b6e5bdd83a18b2f573f6069de117a312cdfde656c1c774517"
-    },
-    {
-      "file": "changelog/unreleased/bows-throw-spray/slam-before.jpg",
-      "sha256": "63e6fcbe9b1bc55c1d15677c57ba9742b251be11ddae526cbb903628226d1e82"
     }
   ],
   "output": null

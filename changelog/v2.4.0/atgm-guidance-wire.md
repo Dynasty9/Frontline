@@ -2,10 +2,6 @@
 title = "Guided missiles pay out their wires"
 summary = "A wire-guided anti-tank missile now trails its two control wires back to the launcher. They settle to the ground behind it and glint where they catch the sun, and they lie across the field for a while after the missile hits."
 kind = "improved"
-
-[[screenshots]]
-file = "wire-before-after.jpg"
-caption = "The ground an anti-tank missile has just flown over, a few seconds after it hit: nothing before (top); its two control wires now (bottom), a faint thread through the grass that glints where it catches the sun"
 +++
 
 - **Guidance wires:** an anti-tank missile is steered down two hair-fine wires it pays out behind it. Now you can

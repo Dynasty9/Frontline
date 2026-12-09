@@ -1,5 +1,5 @@
 +++
-title = "Lighter water rendering on maps without rivers"
-summary = "On riverless maps, ponds and coastlines skip a 2 MiB river-current texture and its lookup for each water pixel."
+title = "Lighter water on maps without rivers"
+summary = "On maps without rivers, ponds and coasts skip the river-current work for every patch of water."
 kind = "improved"
 +++

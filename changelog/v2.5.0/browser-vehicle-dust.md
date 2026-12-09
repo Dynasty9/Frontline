@@ -7,10 +7,6 @@ kind = "fixed"
 before = "before.jpg"
 after = "after.jpg"
 caption = "A convoy on a dirt road in the browser: a dust trail along the road behind it, where before it barely showed."
-
-[[screenshots]]
-file = "detail.jpg"
-caption = "Closer in: the dust thrown up behind each vehicle hangs over the road in the browser too"
 +++
 
 - **Dust you can see in the browser:** the browser draws its graphics differently, and there the dust plume behind

@@ -31,54 +31,6 @@
     {
       "file": "changelog/unreleased/the-waters-edge/pond-after.jpg",
       "sha256": "509b599b3ac2aa2c47cee0b823e5032c6f07b02096cb2a5627c3416b75bfd305"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/pond-before.jpg",
-      "sha256": "7fe0e343bf553837fce1c4d9ed6efa4854dc19ef5566fff24acc97d8a4eac285"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/lilies-after.jpg",
-      "sha256": "418f63f77db378c9e76bc15519a0439dccba768bf5db3f1ce99f2419f714f336"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/lilies-before.jpg",
-      "sha256": "d446d55486b794a005250b5e5f696f0b92edf5f5a54cb143a52b5383ef704402"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/river-after.jpg",
-      "sha256": "3c071ba7dd4d23db1e626764145188996d7db8afd265431be2baefbbbee0086b"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/river-before.jpg",
-      "sha256": "19abac9b22330869c6b8d9566e9a08458791c551aa10ad2f01494e547ccb26b5"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/ford-after.jpg",
-      "sha256": "433fa6527622616f5d6cdf225e7a11d15d1dd8c9d8847f182eb6a3fa310d993a"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/ford-before.jpg",
-      "sha256": "771ae131871b7a265af2157d3b02e9e38bfa178aa1d70123a0f457dbf1cd6d39"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/beach-after.jpg",
-      "sha256": "11a93cf6b07052b61d871d5c29e762b0768bfaee6b1dfc6710e9ac3351655ef6"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/beach-before.jpg",
-      "sha256": "e08578b386e185858bba82aab22f51963a4f4f4eb28e39b14e62334cf1acc7a8"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/surf-after.jpg",
-      "sha256": "72783d65fd5a0607442d990b6ec4f33f1b4ae38ad482ce983db90ab7cb3443a8"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/surf-before.jpg",
-      "sha256": "ad41f0b1639250e90cd81ae02970a3f2b651b5d24ea9ff995bdf6dff155a84bd"
-    },
-    {
-      "file": "changelog/unreleased/the-waters-edge/crabs-after.jpg",
-      "sha256": "4eef1243af42c5558387a10cf602a4baaff5923457fd040c730aa0253a6b688f"
     }
   ],
   "output": null

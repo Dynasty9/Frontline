@@ -7,23 +7,6 @@ kind = "improved"
 before = "command-before.jpg"
 after = "command-after.jpg"
 caption = "From the command camera: two squads and an IFV selected, the cursor on a third squad. Before, the men's thin blue rings all but vanished at this height and the squad under the cursor had no mark at all."
-
-[[comparisons]]
-before = "close-before.jpg"
-after = "close-after.jpg"
-caption = "Closer in: the selected squad's rings in the accent, the squad under the cursor in white."
-
-[[screenshots]]
-file = "enemy.jpg"
-caption = "The cursor on an enemy cell in sight: its men are marked in the enemy side's colour."
-
-[[screenshots]]
-file = "behind-a-house.jpg"
-caption = "A selected squad behind a house: a faint copy of its rings shows through the roof."
-
-[[screenshots]]
-file = "more-views.jpg"
-caption = "Top: the cursor on a tank (white ticks; the selected IFV in the accent), and the selection at night. Bottom: the browser version, before and after."
 +++
 
 - **Selected:** a thin ring at each man's feet and four corner ticks round each vehicle, in the interface's accent.

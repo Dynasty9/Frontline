@@ -7,10 +7,6 @@
   "source_ref": "e3d8ab28",
   "sources": [
     {
-      "file": "changelog/unreleased/take-the-controls/helicopter.jpg",
-      "sha256": "84eb39558d50bf96518d4d9297ba8a7cc4d076e314d55bb299bebfddc94187eb"
-    },
-    {
       "file": "changelog/unreleased/take-the-controls/tank-outside.jpg",
       "sha256": "d9c58fac0269b86d329eddf380e16efeec667aadc8a9af716e9c545e983c57e4"
     }

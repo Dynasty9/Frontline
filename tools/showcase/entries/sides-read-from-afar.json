@@ -4,28 +4,13 @@
   "version": "unreleased",
   "kind": "improved",
   "summary": "From the usual command height each side's men now catch a little of one quiet colour, cool steel on the Coalition and warm sand on the Rebels, so you can tell whose squad is whose without reading the markers.",
-  "medium": "still",
+  "medium": "text",
   "stage": "python tools/launch.py shot --res 1280x720 (xvfb, Low preset; no GPU, so Godot fell back to the Compatibility renderer on llvmpipe) -- --scenario=solo --seed=3 --nohud --focus=0,8 --zoom=55 --shot-at=3 --quit-after=3.5; before from the parent commit, after from this branch.",
   "rationale": "The change is a colour cue on men a dozen pixels tall at the default zoom, so matched before/after stills of one seeded frame show it; 4x crops of each side's men make the tint legible, and the full frame shows the scale it works at.",
   "source_ref": "claude/project-thread-o6k2rn (Godot 4.7.2, Linux cloud, no GPU). Composed with PIL.",
   "limitations": [
     "Rendered at Low graphics in the Compatibility renderer on a software rasterizer; Forward+ at High not yet captured on a GPU."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/sides-read-from-afar/men-before.jpg",
-      "sha256": "c39e16c05dbf6642a373a39f6656a30086463985174f557908833405c7a383ac",
-      "caption": "Crops x500-740 y20-120 (Rebel cell) and y570-690 (Coalition squad) of 1280x720, scaled 4x, stacked."
-    },
-    {
-      "file": "changelog/unreleased/sides-read-from-afar/men-after.jpg",
-      "sha256": "4e416581ad69d863370322061cabf1f2805eb9ec55e4de0974a8ebef220ce170"
-    },
-    {
-      "file": "changelog/unreleased/sides-read-from-afar/field-after.jpg",
-      "sha256": "0c8e2c74006a8f5bdfbd816a48580d6def51e1f2c2f1dd385d28b2172569f46e",
-      "caption": "The whole 1280x720 frame, after."
-    }
-  ],
+  "sources": [],
   "output": null
 }

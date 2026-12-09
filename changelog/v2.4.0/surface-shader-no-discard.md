@@ -1,6 +1,6 @@
 +++
 title = "Buildings, vehicles and props draw faster"
-summary = "Only the paving that a shell hole or trench cuts through can now cut itself away, so everything else drawn with the shared surface material gets the graphics card's fast depth and shadow path back."
+summary = "Buildings, vehicles and props cost the graphics card less to draw. Only paving that a shell hole or trench cuts through still needs the extra work."
 kind = "improved"
 +++
 

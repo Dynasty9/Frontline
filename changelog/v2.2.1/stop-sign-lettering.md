@@ -2,19 +2,6 @@
 title = "Stop signs made like the real thing"
 summary = "Stop signs read STOP in proper road-sign lettering on weathered reflective sheeting, a 750 mm aluminium sign with rounded corners clamped to its post, instead of blocky shapes with a dark smudge under them. Parking signs match, their plates printed with the hours."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "A stop sign up close in the sun, its back, in its own shade, and a parking sign, before and after"
-
-[[screenshots]]
-file = "battle-camera.jpg"
-caption = "The same stop sign in town from the game's camera, 20 m out and at the default zoom (both enlarged), before and after"
-
-[[videos]]
-file = "sign-motion.webm"
-poster = "sign-motion.jpg"
-caption = "Fresh matched approach and close views: lettering, wear, rear clamps and parking hours. Neutral Compatibility / llvmpipe software fixture; distant signs show silhouette, not individual letters."
 +++
 
 - **The lettering** is the tall, upright sans-serif road signs use: a rounded O, a curved S and a P with a round

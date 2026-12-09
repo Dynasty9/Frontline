@@ -1,6 +1,6 @@
 +++
-title = "Load multiplayer screens and battle panels on first use"
-summary = "The title menu waits until you open the server browser, lobby, host setup, or sign-in form to build that screen. Battles do the same for the Field Manual, statistics, Settings and the controls reference."
+title = "Menus and battle panels open when you need them"
+summary = "Multiplayer screens, sign-in and battle panels such as the Field Manual are built the first time you open them, so the menu and battles start sooner."
 kind = "improved"
 +++
 

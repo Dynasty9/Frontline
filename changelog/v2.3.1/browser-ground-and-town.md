@@ -3,10 +3,6 @@ title = "The browser build draws the ground and the town again"
 summary = "In the browser, and on computers that fall back to the compatibility renderer, the ground drew flat white and the town's buildings went missing. Both are back."
 kind = "fixed"
 
-[[screenshots]]
-file = "fire.jpg"
-caption = "A town on fire in the browser build: the grass, the watchtower, the burning house and the car all drawn"
-
 [[comparisons]]
 before = "before.jpg"
 after = "after.jpg"

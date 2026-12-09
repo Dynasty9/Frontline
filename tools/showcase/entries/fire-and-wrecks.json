@@ -23,14 +23,6 @@
   ],
   "sources": [
     {
-      "file": "changelog/unreleased/fire-and-wrecks/collapse-dust.jpg",
-      "sha256": "b85021e03df00c5f6ac0d809a55d809c11519adf90df4fae9650161c94e8c224"
-    },
-    {
-      "file": "changelog/unreleased/fire-and-wrecks/cook-off.jpg",
-      "sha256": "dcaed5f040232d5f216d226c3ca1cdd78cc79d5e6a2584cdb1f97da7e81ee703"
-    },
-    {
       "file": "changelog/unreleased/fire-and-wrecks/roof-after.jpg",
       "sha256": "35df0f0a257b2d868674f0ae1ff90346c833cc0b1e72fa10a909c58a53df9376"
     },

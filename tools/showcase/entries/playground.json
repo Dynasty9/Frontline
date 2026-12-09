@@ -10,14 +10,6 @@
     {
       "file": "changelog/unreleased/playground/comparison.jpg",
       "sha256": "fa8ab53062429660e5bcb94ca3f6b3cc66c2a87dffdefc36a0292a6b875ea1c2"
-    },
-    {
-      "file": "changelog/unreleased/playground/equipment.jpg",
-      "sha256": "8ea648b8d987485194d0e0787bc7511c5e8c1cd76d17b954583ab9fa0678293f"
-    },
-    {
-      "file": "changelog/unreleased/playground/capture.json",
-      "sha256": "6a581a51cbbba7fb4f44156106b9794fbed96bab94f1e32522a02004750ea585"
     }
   ],
   "output": null

@@ -2,10 +2,6 @@
 title = "Wildlife detail by distance"
 summary = "Animals carry their finest detail (eyes, beaks, toes, small fins, the grain of fur and feathers) only up close, and simpler models further off, so lots of wildlife costs less."
 kind = "improved"
-
-[[screenshots]]
-file = "levels.jpg"
-caption = "The same animals at the near, middle and far levels of detail (top to bottom), seen from close up to show what each keeps."
 +++
 
 - Each animal now has three levels of detail, chosen by how far it is from the camera and how big it is: a sparrow

@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/ruin-walls.md",
   "summary": "A ruined house's walls broken off course by course on their own joints, two leaves with the core between, the render broken back to a jagged edge and the plaster flaking off the same brick; a weatherboarded one burned to its hollow charred frame, scorched below; burned inside (glass gone, rooms and fittings smoked, the plaster broken off most under the break and round the windows, ash and fallen rafters on the floor); the rubble at its foot and in its heaps of its own brick, stone or charred boards.",
-  "medium": "motion",
+  "medium": "still",
   "stage": "tools/showcase/building-surfaces.tscn (house_ruin_plaster, house_ruin_brick, house_ruin, house_ruin_timber: studio, close and inside cameras); tests/fixtures/environment-views.gd (town: ruin, ruin-command)",
   "rationale": "Appearance change: matched before/after pairs of a ruin in the town at the command camera (the scale players see it at, unscaled crop), the four studio ruins (render, brick, stone, weatherboard, with the heaps where walls came down, now of each house's own brick or stone), the room side of the rendered ruin close and well lit (the plaster broken off the brick the break is made of, where fire and water did most: the owner asked for the inner walls to flake; the room burned, its window, fittings and floor), and the rendered wall's break close, from its garden so that what shows past the wall is the room's floor rather than the stage's blank ground (the render broken back raggedly off it: the owner asked for a less even break-out); then the break close up in brick, stone and weatherboard and the town ruin from its garden. Stills, because nothing here moves; the earlier interior-plaster and plaster-edge review clips were replaced by the room-side and render-edge pairs, since the interior they showed (drawn brick under stepped plaster patches) is gone. Fresh supplemental motion now shows the current reworked ruin at matched silhouette, low room and garden views on literal main and the exact PR head. This is a new software Compatibility capture, not either superseded clip; the current paired stills remain intact. Supplemental timber motion separately compares the pre-rework solid outline with current charred studs and shortened boards; it preserves the plaster video and all stills. Exact separate refs, matching and software limits are in timber-motion-capture.json.",
   "source_ref": "6cd10dc27f871c676960985e0426ca3d52a754bc",
@@ -14,62 +14,6 @@
     {
       "file": "changelog/unreleased/ruin-walls/command-after.jpg",
       "sha256": "0b0f67427975baa8a721fb76466af1b88abd8e6217fa1fab8c5a5766c1f95ea9"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/houses-before.jpg",
-      "sha256": "7202e5ce3fea2a96145fdc54a397798a06a728a9832940dd831a5b849310e87e"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/houses-after.jpg",
-      "sha256": "853a3236e5be4255be796ebcc0b0525fb84cfeb2abcd6ad86ad3872b0dcad4d5"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/room-before.jpg",
-      "sha256": "c1bea673b6c499b17451186dd19ac9ca463f66ffa0875ec60fbe2cc2d9ab70bd"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/room-after.jpg",
-      "sha256": "011bf5d2dec245ce1e17653bbcd2f4b86b628a926191cf00e6036e4ff8340d01"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/render-before.jpg",
-      "sha256": "e27ed82f2cbfb62e56c5aee0d3baea82daf5985c5d04bacf14c671db8f0120c7"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/render-after.jpg",
-      "sha256": "517d90c6061f991a3d9bd40d193b0de5e50bad580f7939edc8ff14b00e7360bc"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/close-up.jpg",
-      "sha256": "dbad13c99cf36d850725ccecce69f8fff2b4667e400268dd621db22e0bab2023"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/capture.json",
-      "sha256": "3bf7e638425a88caa807588ecf9a20b458e7435e79a155ea6d0e99e039dbb1a6"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/ruin-motion.webm",
-      "sha256": "c6d29fcb8692d5a48bfb114592cdec78ba7b8e5c95e66bbc944bb3af9d58fb3b"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/ruin-motion.jpg",
-      "sha256": "32db2ced1a7e1980cf965389a030ac01fe98e3b5a869dddb9878add7027d264f"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/motion-capture.json",
-      "sha256": "3c16646ef907aedab6937bbeb42405bfa2332276552148b826596d70b5cab99c"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/timber-motion.webm",
-      "sha256": "a459e9ad2a9df243a0309329bc2d22f76d630f53e588c97253fcb3f61a75e653"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/timber-motion.jpg",
-      "sha256": "10dc275de1a7f7b3fa2df28b94d439536490ce5490720b30284e348edb3e015a"
-    },
-    {
-      "file": "changelog/unreleased/ruin-walls/timber-motion-capture.json",
-      "sha256": "fdfc026a1050d54adf2907ac900ec9f33a4f46d15fc7eaaff0aba62bc10a2f06"
     }
   ],
   "output": null,

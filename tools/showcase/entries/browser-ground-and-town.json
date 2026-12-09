@@ -8,10 +8,6 @@
   "before_ref": "5e4e98dd",
   "sources": [
     {
-      "file": "changelog/unreleased/browser-ground-and-town/fire.jpg",
-      "sha256": "5ba0407531774351719da5c7c6592c150bd4b4ef24ebb623637494ab56bb067d"
-    },
-    {
       "file": "changelog/unreleased/browser-ground-and-town/before.jpg",
       "sha256": "f3b6ec3e574517451144f52e1deb5a4ae41d206bb29b16a15ca20acd043ff43c"
     },

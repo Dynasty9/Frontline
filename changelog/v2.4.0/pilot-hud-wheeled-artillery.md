@@ -6,22 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "gun-laying.jpg"
 caption = "Laying a Scorcher: bearing and elevation in mils, range, time of flight, charge, and the fall of shot on the plan and on the ground"
-
-[[screenshots]]
-file = "dial-cluster.jpg"
-caption = "A Humvee's seat: tachometer, speedometer, fuel, temperature, volts, the gear and the lamps"
-
-[[screenshots]]
-file = "weapon-station.jpg"
-caption = "A remote weapon station's screen: range, belt, bearing, and the brackets of the next magnification"
-
-[[screenshots]]
-file = "panoramic-telescope.jpg"
-caption = "Through a gun's panoramic telescope, graduated in mils"
-
-[[screenshots]]
-file = "rocket-launcher.jpg"
-caption = "A Sandstorm laid on its target: tubes, bearing, range and the fall of shot"
 +++
 
 - **In the seat of a car:** a tachometer that climbs through the gears, a speedometer, fuel, temperature and

@@ -7,14 +7,6 @@
   "source_ref": "735bcea",
   "sources": [
     {
-      "file": "changelog/unreleased/air-defence/defender.jpg",
-      "sha256": "b31c033658991c8619f2819550c6a62346b8aa1f12aced92def5fce6db9ebf50"
-    },
-    {
-      "file": "changelog/unreleased/air-defence/flares.jpg",
-      "sha256": "7c95e212379f9167859f9bd7f49f8aa019a06a79be6b5d1cb0860839a68c3705"
-    },
-    {
       "file": "changelog/unreleased/air-defence/rhea.jpg",
       "sha256": "4f7d7e1db632c0352b44a1e7db721408aafd77a348d5def7f675031895b4624c"
     }

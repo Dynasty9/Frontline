@@ -2,14 +2,6 @@
 title = "Soldiers stand out from the ground"
 summary = "From the command height, soldiers are drawn a little larger and their dark kit a shade lighter, so a squad crossing a field reads as men rather than tufts of scrub, by day, at dusk and at night. Up close they look as they always did."
 kind = "improved"
-
-[[screenshots]]
-file = "before-after.jpg"
-caption = "The same riflemen from the usual command height, before (left) and after (right): by day, at dusk, at night, and at dusk in the browser version"
-
-[[screenshots]]
-file = "whole-view-day.jpg"
-caption = "The whole view by day, before (left) and after (right)"
 +++
 
 - **Men read as men:** from 50 m a soldier in dark kit was a dozen pixels as dark as the shrubs round him. Now

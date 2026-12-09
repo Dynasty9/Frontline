@@ -6,14 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "bridge.jpg"
 caption = "The Patrol Ship's bridge, turning to port: gyro, log, rudder angle, engines, revolutions, echo sounder and radar"
-
-[[screenshots]]
-file = "rhib-console.jpg"
-caption = "An RHIB's console: revolutions, knots, compass, trim, helm and the depth under her"
-
-[[screenshots]]
-file = "gun-director.jpg"
-caption = "The gun director's sight: bearing, red or green off the bow, elevation and the range along the gun"
 +++
 
 - **Open boats** (the RHIB, the Armed Motorboat) have an outboard's cluster from the seat: tachometer, speed in

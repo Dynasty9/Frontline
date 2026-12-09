@@ -22,24 +22,12 @@
   ],
   "sources": [
     {
-      "file": "changelog/unreleased/smoke-and-dust/gallery.jpg",
-      "sha256": "f13b830ba80c76216b0e58fd43b626b77a1589154a959bc9c96d0977e2dd117b"
-    },
-    {
       "file": "changelog/unreleased/smoke-and-dust/house-after.jpg",
       "sha256": "9b5ac584fa6250da60d47626830a6cf27dc0e6280141395195302ee83c73d4b3"
     },
     {
       "file": "changelog/unreleased/smoke-and-dust/house-before.jpg",
       "sha256": "b11427aeb202a953f3374049f70201909eaea1ec3ae40f0790b3ec7cae80328d"
-    },
-    {
-      "file": "changelog/unreleased/smoke-and-dust/screen-after.jpg",
-      "sha256": "081b1a58187623f1912f8337a69f6708c178ebd7255a5978005bcef0fcafd9eb"
-    },
-    {
-      "file": "changelog/unreleased/smoke-and-dust/screen-before.jpg",
-      "sha256": "ddddf5bd0632283893e1bc8aaae23eba4c678e15362de6256ff596d75ee8befe"
     }
   ],
   "output": null

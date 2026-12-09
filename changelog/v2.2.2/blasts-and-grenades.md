@@ -7,38 +7,6 @@ kind = "improved"
 file = "shell.webm"
 poster = "shell-poster.jpg"
 caption = "A shell landing: white-hot for an instant, then dark smoke climbing out of the dust."
-
-[[videos]]
-file = "grenade.webm"
-poster = "grenade-poster.jpg"
-caption = "A thrown grenade tumbles, bounces, and goes off."
-
-[[videos]]
-file = "bomb.webm"
-poster = "bomb-poster.jpg"
-caption = "An aircraft bomb, and the column of smoke it leaves standing."
-
-[[videos]]
-file = "rocket.webm"
-poster = "rocket-poster.jpg"
-caption = "A rocket and a guided missile, and the smoke they lay behind them."
-
-[[videos]]
-file = "battle.webm"
-poster = "battle-poster.jpg"
-caption = "Tanks, rockets and missiles from the game camera."
-
-[[screenshots]]
-file = "shell-burst.jpg"
-caption = "A shell landing, frame by frame: before (top) and now"
-
-[[screenshots]]
-file = "grenade.jpg"
-caption = "A grenade going off, before (top) and now"
-
-[[screenshots]]
-file = "night-burst.jpg"
-caption = "The same shell after dark"
 +++
 
 - **Bursts.** A shell or grenade going off used to be a cloud of tan dust from its first frame. Now the charge

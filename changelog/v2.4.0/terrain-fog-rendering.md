@@ -1,6 +1,6 @@
 +++
-title = "Faster fog-of-war rendering"
-summary = "On elevated maps, refreshing fog on the battlefield and minimap takes less CPU time, especially when many units are holding position."
+title = "Faster fog of war"
+summary = "On hilly maps the fog of war on the battlefield and minimap updates with less work, especially when many units are holding position."
 kind = "improved"
 +++
 

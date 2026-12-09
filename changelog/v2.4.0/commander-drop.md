@@ -6,14 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "under-canopy.jpg"
 caption = "Coming down: height, rate of descent and seconds to the ground along the foot, and a ring where he'll land"
-
-[[screenshots]]
-file = "on-foot.jpg"
-caption = "On foot in first person, firing on the move: the crosshair opens as he walks and fires"
-
-[[screenshots]]
-file = "aimed.jpg"
-caption = "Aimed through the M4's ACOG"
 +++
 
 - **The drop:** from the map, **Shift+M** drops your commander over the ground under the cursor, anywhere on

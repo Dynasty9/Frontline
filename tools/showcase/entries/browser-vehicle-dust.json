@@ -25,10 +25,6 @@
     {
       "file": "changelog/unreleased/browser-vehicle-dust/before.jpg",
       "sha256": "5b07d3edde10dd1e910670ab1b1240e976e3e61f81fbb63350cef8f6849786a1"
-    },
-    {
-      "file": "changelog/unreleased/browser-vehicle-dust/detail.jpg",
-      "sha256": "b4f7e435ecb473886f91c6416b414cf53dd0f2d713525633a8ac757e12b1a70a"
     }
   ],
   "output": null

@@ -6,10 +6,6 @@ kind = "fixed"
 [[screenshots]]
 file = "rooftops.jpg"
 caption = "Low over a snowy street, tilted up. Before, the camera drifted into a house and filmed the inside of its roof; now it rises over it."
-
-[[screenshots]]
-file = "rain.jpg"
-caption = "A drop falling past the lens used to light a whole column of the picture for a frame (left)."
 +++
 
 - **Over the rooftops:** the camera kept only 6.5 m over the ground, lower than a two-storey house, so close in and

@@ -27,29 +27,6 @@
     {
       "file": "changelog/unreleased/shade-under-men-and-vehicles/men-day-after.jpg",
       "sha256": "50d287b79b29d994e4985ce27676992867a27964ad4e31d2f01a2f809bb25ca4"
-    },
-    {
-      "file": "changelog/unreleased/shade-under-men-and-vehicles/tanks-day-before.jpg",
-      "sha256": "fb07cea8c4a5fe740c21d7f6ef55403ce209166d191edd63baf5bfedc074d8bc",
-      "caption": "--scenario=roster --seed=3 --mood=day --focus=-84,24 --zoom=55 --pitch=-43 --shot-at=4, crop x800-1600 y350-800, scaled 2x."
-    },
-    {
-      "file": "changelog/unreleased/shade-under-men-and-vehicles/tanks-day-after.jpg",
-      "sha256": "024ff8ac82a1eb52ab419bcf7e627f72028d41537362c64c45ab81116d81a246"
-    },
-    {
-      "file": "changelog/unreleased/shade-under-men-and-vehicles/night-before.jpg",
-      "sha256": "f2c2b9a48d37adc564115a12d1de0542a604190fbdaae9773909d5d0901061a2",
-      "caption": "--mission=kingpin (night) --focus=5,168 --zoom=55 --pitch=-43 --shot-at=5, crop x430-1230 y275-725, scaled 2x."
-    },
-    {
-      "file": "changelog/unreleased/shade-under-men-and-vehicles/night-after.jpg",
-      "sha256": "cb41e4a55d2231cf129e9544d2462040453a4c90ba0331c9b5ec1b3298746aee"
-    },
-    {
-      "file": "changelog/unreleased/shade-under-men-and-vehicles/more-views.jpg",
-      "sha256": "9972ca2ce0e16d39f5715955f6d2477027644294947f9886bfb46228cd4deb25",
-      "caption": "Rows: tactics at --mood=dusk (same 2x crop as men-day); tactics close-up --focus=-1,-42 --zoom=14 --pitch=-50 (whole frame); roster in the Compatibility renderer (look profile with --rendering-method gl_compatibility, same crop as tanks-day). Before | after, 800x450 each."
     }
   ],
   "output": null

@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/supply-trucks-stop-getting-stuck.md",
   "summary": "Supply trucks are smaller, drive round FOBs, re-plan when stuck and report a road cut by a wreck; every ground vehicle's hull is kept out of buildings.",
-  "medium": "still",
+  "medium": "text",
   "stage": "Field Manual turntable via --model-sheet (python tools/launch.py shot, hidden desktop, Low), the supply truck in each side's colours",
   "rationale": "The player-visible change in appearance is the smaller supply truck; one still per side shows it. The driving fix is invisible in a still and is backed by the paired AI-battle measurement in the pull request, so the rest is text.",
   "source_ref": "claude/project-thread-2ewur8 working tree (Godot 4.7.2, Linux, llvmpipe)",
@@ -17,11 +17,6 @@
     "Turntable stills frame each model to fit, so they don't show the size against the old HEMTT.",
     "Light cars and pickups still pass through house walls, as before."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/supply-trucks-stop-getting-stuck/supply-truck.jpg",
-      "sha256": "e5fb992d249d3a416e032f145bab80f0af48adc8a0fb8e56d699ac107124e6ac"
-    }
-  ],
+  "sources": [],
   "output": null
 }

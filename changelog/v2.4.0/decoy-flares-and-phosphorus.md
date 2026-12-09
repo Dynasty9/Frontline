@@ -7,18 +7,6 @@ kind = "improved"
 file = "phosphorus-burst.webm"
 poster = "phosphorus-burst.jpg"
 caption = "A mortar smoke round lands by a convoy: white phosphorus bursts into burning lumps that arc out and fall back, each trailing white smoke."
-
-[[screenshots]]
-file = "decoys-before-after.jpg"
-caption = "An aircraft pops its decoy flares, a second after and three seconds after: a few sparks that are gone before (left), white-hot pellets each laying a trail of smoke that hangs in the sky now (right)"
-
-[[screenshots]]
-file = "decoys-night.jpg"
-caption = "Decoy flares at night, still burning at the ends of their trails"
-
-[[screenshots]]
-file = "phosphorus-night.jpg"
-caption = "White phosphorus at night: the lumps burn on where they've come down"
 +++
 
 - **Decoy flares:** the pellets an aircraft fires to draw off a heat-seeking missile used to be a few sparks.

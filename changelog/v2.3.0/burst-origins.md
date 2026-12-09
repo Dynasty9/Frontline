@@ -8,16 +8,6 @@ file = "shell.webm"
 poster = "shell-poster.jpg"
 caption = "A shell landing, seen from the game camera."
 
-[[videos]]
-file = "bomb.webm"
-poster = "bomb-poster.jpg"
-caption = "A bomb from high up: the column stands on the burst, and the smoke it leaves hangs over it and drifts off slowly."
-
-[[videos]]
-file = "grenades.webm"
-poster = "grenades-poster.jpg"
-caption = "Grenades: a flash and a thin grey puff that billows up and is gone."
-
 [[comparisons]]
 before = "flat-before.jpg"
 after = "standing-after.jpg"

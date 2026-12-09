@@ -7,35 +7,6 @@ kind = "improved"
 file = "grad-ripple-night.webm"
 poster = "grad-ripple-night.jpg"
 caption = "A ripple of Grad rockets at night: each climbs on its flame and lights its own smoke, then burns out and coasts on."
-
-[[videos]]
-file = "rpg-night.webm"
-poster = "rpg-night.jpg"
-caption = "RPGs at night: each leaves the tube dark, lights its motor a dozen metres out, and burns for a second, lighting its smoke and the ground under it."
-
-[[screenshots]]
-file = "rpg-before-after.jpg"
-caption = "An RPG round close up, by day and at night: a dark rod in a string of glowing puffs before, the warhead, motor and finned tail with its jet streaming back over them now"
-
-[[screenshots]]
-file = "atgm-before-after.jpg"
-caption = "An anti-tank missile at night: a thin rod in a ball of flame before, the missile with its wings, two side jets and the tracking flare at its tail now"
-
-[[screenshots]]
-file = "grad-before-after.jpg"
-caption = "A Grad rocket at night: a string of dark puffs with a glowing ball before, a burning motor and a trail lit by it now"
-
-[[screenshots]]
-file = "bomb-before-after.jpg"
-caption = "A bomb from a jet: a dark block before, a 500 lb bomb under its air bag now"
-
-[[screenshots]]
-file = "shell-before-after.jpg"
-caption = "An artillery shell's arc: scattered pale puffs before, one fine thread now"
-
-[[screenshots]]
-file = "sabot.jpg"
-caption = "A tank's shot leaving the muzzle, its sabot petals tumbling away"
 +++
 
 - **RPGs** are drawn as RPG rounds: the long pointed warhead, the motor and the finned tail. Each leaves the

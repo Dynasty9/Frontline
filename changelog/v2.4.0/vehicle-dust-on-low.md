@@ -7,10 +7,6 @@ kind = "fixed"
 before = "before.jpg"
 after = "after.jpg"
 caption = "A convoy on a dirt road on the Low setting: a trail of dust behind it drifting off across the field, where before there was none."
-
-[[screenshots]]
-file = "detail.jpg"
-caption = "Seen from low down behind the column: a warm haze thrown up off the road, drifting off across the field"
 +++
 
 - **Dust you can see from afar:** with volumetric fog off (the Low setting and the browser) a vehicle's dust

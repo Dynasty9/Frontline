@@ -25,10 +25,6 @@
     {
       "file": "changelog/unreleased/high-detail-medium/before.jpg",
       "sha256": "dd8cda0bdc9746d4fcbd3f37399e285e74471ff17d907559a84df423cb6219f1"
-    },
-    {
-      "file": "changelog/unreleased/high-detail-medium/detail.jpg",
-      "sha256": "b0a2598044d9c671fa5c9cc9363430404beaeebbb975321995c048d32a50fb1a"
     }
   ],
   "output": null

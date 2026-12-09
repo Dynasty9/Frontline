@@ -6,11 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "laying-charges.jpg"
 caption = "Engineers out on a road bridge, laying charges under its middle span"
-
-[[screenshots]]
-file = "blown.jpg"
-caption = "The same bridge after the fuse: the middle span gone into the river, the ends left standing"
-
 +++
 
 - **Blow bridge** is on the engineers' command card (key V). Click any bridge, yours, the enemy's or one that belongs to nobody.

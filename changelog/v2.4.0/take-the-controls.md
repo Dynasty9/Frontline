@@ -7,10 +7,6 @@ headline = true
 [[screenshots]]
 file = "tank-outside.jpg"
 caption = "Driving a battle tank: the ring is where the gun points, the cross where the sight is laid"
-
-[[screenshots]]
-file = "helicopter.jpg"
-caption = "Flying an attack helicopter by hand, with speed, height, climb, torque and rotor speed along the foot of the glass"
 +++
 
 - **Every vehicle:** cars and trucks, APCs, tanks, anti-aircraft vehicles, self-propelled guns, helicopters,

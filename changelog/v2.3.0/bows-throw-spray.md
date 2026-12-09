@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "slam-after.jpg"
 caption = "A patrol boat's bow coming down into a wave: spray flung out from both shoulders, white water round the stem"
-
-[[screenshots]]
-file = "slam-before.jpg"
-caption = "The same moment before"
 +++
 
 - When the sea comes up under a boat's bow faster than she can lift to it, she throws a sheet of spray out to

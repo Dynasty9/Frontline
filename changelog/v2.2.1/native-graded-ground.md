@@ -1,6 +1,6 @@
 +++
 title = "The ground round roads and rivers is graded in a blink"
-summary = "On Windows and Linux, easing the hills down to level ground along every road and river and round every pond and village now runs in the game's native code: over a second less laying out a standard map and two and a half on the largest, with exactly the same ground."
+summary = "On Windows and Linux, easing the hills down to level ground along every road and river and round every pond and village is far quicker: over a second less on a standard map."
 kind = "improved"
 +++
 

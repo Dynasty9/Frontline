@@ -7,10 +7,6 @@ kind = "improved"
 before = "before.jpg"
 after = "after.jpg"
 caption = "The same view on High with View distance / detail at Far (before) and Medium (after)"
-
-[[screenshots]]
-file = "detail.jpg"
-caption = "The hills and the far side of the town at Medium: the ground keeps its fine detail"
 +++
 
 - **High now sets View distance / detail to Medium**, as Medium does. Ultra and Cinematic keep Far.

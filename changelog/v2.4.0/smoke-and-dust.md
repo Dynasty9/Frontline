@@ -7,15 +7,6 @@ kind = "improved"
 before = "house-before.jpg"
 after = "house-after.jpg"
 caption = "A burning house, a wall coming down beside it and a technical brewing up: the smoke and dust billow and thin away instead of stacking up in round puffs."
-
-[[comparisons]]
-before = "screen-before.jpg"
-after = "screen-after.jpg"
-caption = "A smoke grenade's screen on the Low setting: one rolling bank instead of separate balls of cotton wool."
-
-[[screenshots]]
-file = "gallery.jpg"
-caption = "A heavy shell's dust, a burning house with a wall down in its dust, and a technical brewing up, with effects at their highest"
 +++
 
 - **Smoke that billows:** a burning house, a wood or a field puts up a column that rolls and billows, is lit

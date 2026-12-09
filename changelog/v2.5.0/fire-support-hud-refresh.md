@@ -1,6 +1,6 @@
 +++
-title = "Reduce redraw work in the fire support panel"
-summary = "The fire support list spends less CPU time updating during a battle. Rows update their colors when a mission becomes ready or goes back on cooldown."
+title = "A lighter fire support panel"
+summary = "The fire support list takes less work to keep up to date, and a mission's row changes colour as soon as it's ready or goes back on cooldown."
 kind = "improved"
 +++
 

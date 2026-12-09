@@ -1,6 +1,6 @@
 +++
-title = "Posts, pipes and wheels are made without asking the graphics card"
-summary = "Straight cylinders in models (posts, pipes, barrels, wheels) are now worked out from one kept cylinder of their kind instead of being read back from the graphics card one by one: about half a second off loading a town battle, and less stutter as new vehicles come into view."
+title = "Posts, pipes and wheels are made faster"
+summary = "Posts, pipes, barrels and wheels are built from a kept pattern instead of being worked out again, so battles load and scenery appears sooner."
 kind = "improved"
 +++
 

@@ -23,22 +23,6 @@
     {
       "file": "changelog/unreleased/rain-after-dark/rain-at-dusk.jpg",
       "sha256": "e3701668b849614ef4adbba48fcd33cd370417c5222f73cfdd8fccd2cc0d3e28"
-    },
-    {
-      "file": "changelog/unreleased/rain-after-dark/night.jpg",
-      "sha256": "58bd3660260d04739e08a6c1135d703039f66d395cd773b526576e6268237d2b"
-    },
-    {
-      "file": "changelog/unreleased/rain-after-dark/rain-at-night.jpg",
-      "sha256": "c04c02bd55c4b9a468cafa25d49aabe189b2be630e4f3b12071e658fd076fd02"
-    },
-    {
-      "file": "changelog/unreleased/rain-after-dark/town-from-above.jpg",
-      "sha256": "99f2af1c044f4a96734f27d3fea6deceae6fc3c5af3c0334027e4d6eefcc64a9"
-    },
-    {
-      "file": "changelog/unreleased/rain-after-dark/column-at-dusk.jpg",
-      "sha256": "9ac0467fff0fe79f868edf38e6b326a792b67307aed51e3c5f82aed09a071b94"
     }
   ],
   "output": null

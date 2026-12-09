@@ -1,6 +1,6 @@
 +++
 title = "Lowland ground costs less to draw"
-summary = "Where turf hides every stone, the ground no longer reads the rock and scree textures it would mix away, about 0.3-0.7 ms a frame over a lowland battle."
+summary = "Where grass covers every stone, the ground skips the rock textures it would hide, saving a little time every frame over lowland battles."
 kind = "improved"
 +++
 

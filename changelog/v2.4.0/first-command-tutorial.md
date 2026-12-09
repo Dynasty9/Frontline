@@ -6,14 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "look-around.jpg"
 caption = "Each step shows one prompt, with the keys as you have them bound"
-
-[[screenshots]]
-file = "fire-support.jpg"
-caption = "A prompt points at the part of the screen it is about: here, the artillery on call"
-
-[[screenshots]]
-file = "offer.jpg"
-caption = "Offered once, on a first launch"
 +++
 
 - **Nine steps, in one small fight:** look around, select a squad, move it into cover, win a firefight, attack-move a second squad round the flank, call artillery on a machine gun, take a village, train a squad at the barracks, then hold the village against a counterattack.

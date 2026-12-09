@@ -1,37 +1,12 @@
 {
   "entry": "changelog/unreleased/stop-sign-lettering.md",
   "summary": "Stop signs built like real ones: road-sign lettering on weathered reflective sheeting (a little sun-faded, the road's dirt along the bottom edge and a darker, browner lower half, some gouged to grey metal below the word), a 750 mm aluminium blank with rounded corners and a folded edge clamped to a galvanised post on rails; parking signs made and dirtied the same way in a deep traffic blue, their plates printed with the hours.",
-  "medium": "motion",
+  "medium": "text",
   "stage": "tools/showcase/building-surfaces.tscn (stop_sign_worn, stop_sign_back, kerbside_stop, parking_sign_face); tests/fixtures/environment-views.gd (FL_ONLY_VIEW)",
   "rationale": "Appearance change of two small pieces: a matched studio sheet shows a gouged stop sign's face in the sun (lettering, sheeting colour, the fade and the bottom-edge dirt, rounded corners), its back in the sun (channel rails and clamps strapped round the post on oxidised mill-finish aluminium, instead of a painted slab with a white blotch), the face in its own shade, and the parking sign (its P in the same type, its hours printed on the plate instead of three bars, both blanks rounded and dirtied along their lower edges); matched crops from the game's camera at 20 m and at the default 55 m zoom show what a player actually sees. Compatibility renders and a pullback from 2.2 m to 55 m were reviewed but not committed: they match Forward+ and show no shimmer, so stills are enough. Supplemental fresh motion now accompanies those unchanged stills: a matched neutral approach and close face, rear attachment and parking plate views on the current PR art. Software-rendered evidence, with no hardware or performance claim.",
   "source_ref": "26d49ef5f22cf996089c740dcd1eecbd21d38edc",
   "before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df",
-  "sources": [
-    {
-      "file": "changelog/unreleased/stop-sign-lettering/comparison.jpg",
-      "sha256": "09a2c87340b583d3461c927b71cce1a03263fae77fb12ce308faec32210b2e22"
-    },
-    {
-      "file": "changelog/unreleased/stop-sign-lettering/battle-camera.jpg",
-      "sha256": "5d16a3114f74b9acdd740856428b0bcd63a4fcb251cd38944e8c1508bfddc05f"
-    },
-    {
-      "file": "changelog/unreleased/stop-sign-lettering/capture.json",
-      "sha256": "0667e3f02214f7f301073ece46fb932289b9121da3b69af9c374271810bc9c54"
-    },
-    {
-      "file": "changelog/unreleased/stop-sign-lettering/sign-motion.webm",
-      "sha256": "ff966a89b77edf5c88be9fc298204d83eb4112a11c727ea9afb1a5e35e8853f2"
-    },
-    {
-      "file": "changelog/unreleased/stop-sign-lettering/sign-motion.jpg",
-      "sha256": "82c5fac9b5d865411a6f58533c3f35512e8e997023edb47b3c2ada03e2977663"
-    },
-    {
-      "file": "changelog/unreleased/stop-sign-lettering/motion-capture.json",
-      "sha256": "8319f2cc4b1ac0987ec648bea5dc9a3d32d430736b89b1d6063af72937ed36bb"
-    }
-  ],
+  "sources": [],
   "output": null,
   "motion_source_ref": "74558c297347852f148a215d814ad9a2ee160e37",
   "motion_before_ref": "3a0832ce3aec11e1dc0d8eafc78c7ba0116309df"

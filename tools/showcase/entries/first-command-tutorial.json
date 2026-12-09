@@ -9,14 +9,6 @@
     {
       "file": "changelog/unreleased/first-command-tutorial/look-around.jpg",
       "sha256": "15a1926036647da3afdf43562d586790cadc7c910e4bcd5b4e370c7d01b625e4"
-    },
-    {
-      "file": "changelog/unreleased/first-command-tutorial/fire-support.jpg",
-      "sha256": "25c7c840df5801bb8d9be6bdb038dc32fd07a5d248d558f90b3277163a6d6618"
-    },
-    {
-      "file": "changelog/unreleased/first-command-tutorial/offer.jpg",
-      "sha256": "4b6002418c9a70630211f8c2a28cc1d1510476e6d21a570bc570c21c77d4f153"
     }
   ],
   "output": null

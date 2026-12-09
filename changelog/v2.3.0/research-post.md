@@ -7,25 +7,6 @@ kind = "improved"
 before = "battle-before.jpg"
 after = "battle-after.jpg"
 caption = "In a battle, from its commander's camera: a precast block under a felt roof, its dish a grey bowl on its struts, instead of a corrugated shed with a white plate on a stick."
-
-[[comparisons]]
-before = "door-side-before.jpg"
-after = "door-side-after.jpg"
-caption = "From its door side: the glazing set back with its blinds, the stencilled number, twelve-foot T-walls before the door on their slab, the second dish on the parapet."
-
-[[comparisons]]
-before = "front-before.jpg"
-after = "front-after.jpg"
-caption = "Close up from the front: precast panels, the parapet and felt, the satellite terminal on its ballast frame, the cable tray, the generator on its pad."
-
-[[comparisons]]
-before = "back-before.jpg"
-after = "back-after.jpg"
-caption = "From the back: the dish's feed on its four struts, scuppers and downpipes at the corners, the smaller dish clamped to the parapet."
-
-[[screenshots]]
-file = "details.jpg"
-caption = "Details: by daylight in a battle, its door side with the T-walls and its stencilled number; the roof's tray and terminal; the generator, sooted round its stack, and its switch; the long side's glazing and blinds from a man's height"
 +++
 
 - **The block** is precast concrete panels with sealed joints in a weathered warm grey (it was clad in corrugated

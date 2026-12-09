@@ -6,14 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "helicopter-seat.jpg"
 caption = "An attack helicopter banking: the horizon tilts with her, airspeed on the left, radar altitude on the right"
-
-[[screenshots]]
-file = "helicopter-sight.jpg"
-caption = "The gunner's sight: range to the ground, the rocket pipper and the missile constraint box"
-
-[[screenshots]]
-file = "drone-feed.jpg"
-caption = "A Falcon drone's camera feed, with heading, height, the sensor's bearing, slant range and the target's grid"
 +++
 
 - **From the pilot's seat:** a horizon and pitch ladder that bank and pitch with the helicopter, a heading tape,

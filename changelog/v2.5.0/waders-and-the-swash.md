@@ -12,11 +12,6 @@ caption = "Sanderlings at the edge of the swash, with a crab or two higher up th
 before = "swash-before.jpg"
 after = "swash-after.jpg"
 caption = "A wave running up the beach: its edge was a white outline with straight sides, and is now a line of froth that follows the water."
-
-[[comparisons]]
-before = "beach-before.jpg"
-after = "beach-after.jpg"
-caption = "The tide line's weed lay in flat dark lumps, and is now tangles of straps."
 +++
 
 - **Sanderlings:** where there is a beach, a small flock of pale wading birds keeps to the very edge of the

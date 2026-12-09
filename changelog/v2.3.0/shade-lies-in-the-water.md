@@ -6,18 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "golden-after.jpg"
 caption = "A patrol boat in the evening sun: her shade is a soft, uneven darkening down in the water"
-
-[[screenshots]]
-file = "golden-before.jpg"
-caption = "The same moment before: a crisp shadow lay on the surface as if the sea were solid, her gun and mast drawn on it"
-
-[[screenshots]]
-file = "dusk-after.jpg"
-caption = "At dusk, with the sun nearly level"
-
-[[screenshots]]
-file = "dusk-before.jpg"
-caption = "The same moment before"
 +++
 
 - The sea's colour comes from sunlight scattered back out of the water below the surface, so that is where a

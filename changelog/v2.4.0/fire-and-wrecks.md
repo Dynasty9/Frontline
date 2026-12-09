@@ -7,14 +7,6 @@ kind = "improved"
 before = "roof-before.jpg"
 after = "roof-after.jpg"
 caption = "A burning roof keeps its tiles, sooted, and burns through in a vent with the flames pouring out of it, instead of turning a blotched brown."
-
-[[screenshots]]
-file = "cook-off.jpg"
-caption = "A knocked-out tank cooking off, a jet of flame out of its turret, beside the truck its heat set alight"
-
-[[screenshots]]
-file = "collapse-dust.jpg"
-caption = "A blown-out brick wall comes down in a cloud of its own dust"
 +++
 
 - **Firebrands:** a fire at full blaze lofts burning embers that the wind carries off and drops well downwind. A

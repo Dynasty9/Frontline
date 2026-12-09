@@ -6,10 +6,6 @@ kind = "new"
 [[screenshots]]
 file = "stick.jpg"
 caption = "An Airborne Section coming down over the field it was dropped on, six canopies in the order the men left the door"
-
-[[screenshots]]
-file = "landing.jpg"
-caption = "The first four are down, their canopies spilling over them; the last two are still coming in beside the farmhouse"
 +++
 
 - **Two new supports, from minute five, every 210 seconds:** the Coalition's **V-44X Blackfish Airborne Drop**

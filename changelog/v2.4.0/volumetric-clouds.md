@@ -7,25 +7,6 @@ kind = "new"
 before = "golden-before.jpg"
 after = "golden-after.jpg"
 caption = "Golden hour from the grass: the painted cloud layer, then cumulus lit gold on the sun's side."
-
-[[comparisons]]
-before = "dusk-before.jpg"
-after = "dusk-after.jpg"
-caption = "Dusk: the low sun lights the clouds orange, their shaded sides the violet of the cooling sky."
-
-[[comparisons]]
-before = "day-before.jpg"
-after = "day-after.jpg"
-caption = "Midday: fair-weather cumulus, grey underneath with the sun bright round their edges."
-
-[[comparisons]]
-before = "rain-before.jpg"
-after = "rain-after.jpg"
-caption = "Rain: a low, ragged deck of dark cloud in place of a flat grey sky."
-
-[[screenshots]]
-file = "command-view.jpg"
-caption = "From the command camera tilted low, golden hour's cumulus fill the sky over the battle."
 +++
 
 - **Volumetric clouds** (Settings > Graphics > Volumetric clouds) are on in the Cinematic preset, and photo mode has

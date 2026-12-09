@@ -1,7 +1,7 @@
 {
   "entry": "changelog/unreleased/deer-coyotes-and-bears.md",
   "summary": "Deer, coyotes and black bears live in the woods and run from the fighting.",
-  "medium": "motion",
+  "medium": "text",
   "stage": "tools/showcase/wildlife-motion.gd",
   "rationale": "New animals that move, so a clip shows them. Both halves were recorded with tools/showcase/wildlife-motion.gd on the --aivai map (seed 3, day, Low preset, wildlife Plenty, 854x480 at fixed 30 Hz, software renderer), which places the herd on ground of its kind away from the troops and films it from the side. Deer: --wl-stage=deer --wl-seconds=9 --wl-dist=10, startled by a shot at 55%. Bear: --wl-stage=bear --wl-seconds=9 --wl-dist=8; it is made to stare at 30% and startled at 75%. The two are scaled to 640x360 and set side by side; woods.gif is a 10 fps cut of the same clip so it plays inline on the pull request. The coyote is left out because its take was mostly in tree shade, which the software renderer draws nearly black.",
   "source_ref": "HEAD",

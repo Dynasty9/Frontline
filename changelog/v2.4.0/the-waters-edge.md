@@ -6,54 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "pond-after.jpg"
 caption = "A pond's edge: sedge up the bank, reeds in seed standing in the shallows, lily pads rafting beyond them"
-
-[[screenshots]]
-file = "pond-before.jpg"
-caption = "The same bank before"
-
-[[screenshots]]
-file = "lilies-after.jpg"
-caption = "The pond from higher up: lilies over its shallows, duckweed under the banks"
-
-[[screenshots]]
-file = "lilies-before.jpg"
-caption = "The same pond before"
-
-[[screenshots]]
-file = "river-after.jpg"
-caption = "A river: its edge wanders, the reed beds vary in height and colour, pale cobbles lie on the bare stretches"
-
-[[screenshots]]
-file = "river-before.jpg"
-caption = "The same river before: a waterline cut in steps"
-
-[[screenshots]]
-file = "ford-after.jpg"
-caption = "A ford: the river breaks into short ripples over the stones, with boulders at its edge"
-
-[[screenshots]]
-file = "ford-before.jpg"
-caption = "The same ford before"
-
-[[screenshots]]
-file = "beach-after.jpg"
-caption = "A beach in evening light: sand up to the turf, driftwood and weed where the tide left them, the wet sand's edge in scallops"
-
-[[screenshots]]
-file = "beach-before.jpg"
-caption = "The same beach before: a narrow strip of sand with nothing on it"
-
-[[screenshots]]
-file = "crabs-after.jpg"
-caption = "Crabs out on the wet sand below the tide line"
-
-[[screenshots]]
-file = "surf-after.jpg"
-caption = "Surf: the shallows deepen evenly in colour out to the breaker"
-
-[[screenshots]]
-file = "surf-before.jpg"
-caption = "The same surf before"
 +++
 
 - **Reeds:** short sedge grows up the bank and taller stems stand in the shallows. Some carry brown seed

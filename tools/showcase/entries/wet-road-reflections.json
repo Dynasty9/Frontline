@@ -26,23 +26,6 @@
     {
       "file": "changelog/unreleased/wet-road-reflections/street-night-after.jpg",
       "sha256": "c04c02bd55c4b9a468cafa25d49aabe189b2be630e4f3b12071e658fd076fd02"
-    },
-    {
-      "file": "changelog/unreleased/wet-road-reflections/road-night-before.jpg",
-      "sha256": "f85071c37b5f53f3686f5a1db33d06c2388d4235674aec61e87107b1da1da4b7"
-    },
-    {
-      "file": "changelog/unreleased/wet-road-reflections/road-night-after.jpg",
-      "sha256": "cae7e3c05aa385af70cfb36091392f2c053d1f2e0041fb779976f6f1de616e6b"
-    },
-    {
-      "file": "changelog/unreleased/wet-road-reflections/fires-in-the-rain.jpg",
-      "sha256": "d50209eab2c1a06985b83b939ba092c1b54a564a6211041eecb0afb5a63d35bb"
-    },
-    {
-      "file": "changelog/unreleased/wet-road-reflections/more-views.jpg",
-      "sha256": "eaddc1867755754f42d0124ac0438d00b9dc6a5a623d725d0d4c1ecca76ea7b4",
-      "caption": "Rows: street (photo pose as street, --mood=rain_dusk), convoy road camera --mood=rain_dusk, --aivai town --focus=10,-10 --zoom=45 --pitch=-35 --cam-yaw=1.2 --mood=rain_night, convoy --focus=0,-60 --zoom=45 --pitch=-30 --mood=rain_night; each half 1280x720 scaled to 640x360, off | on."
     }
   ],
   "output": null,

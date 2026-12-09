@@ -9,14 +9,6 @@
     {
       "file": "changelog/unreleased/pilot-hud-naval/bridge.jpg",
       "sha256": "6328ad45c12978a78506fa304b3f285341763aac1605bd5b01ebdb4bd696009a"
-    },
-    {
-      "file": "changelog/unreleased/pilot-hud-naval/gun-director.jpg",
-      "sha256": "6a1bdb72a5df84864c4c94ebe8b37fd253e013a3da41911044a0a252ce91425e"
-    },
-    {
-      "file": "changelog/unreleased/pilot-hud-naval/rhib-console.jpg",
-      "sha256": "6a49381373df1cabfaa5d1e2e3ddfd53e9cbf7e5fbe42be111a8c47573942eb8"
     }
   ],
   "output": null

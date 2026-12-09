@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "comparison.jpg"
 caption = "The town's playground before and after, close up and as the battle camera sees it"
-
-[[screenshots]]
-file = "equipment.jpg"
-caption = "The kit and its floor from the camera's nearest, in the town: swings, the tower slide, the spring riders and seesaw, the roundabout and dome"
 +++
 
 - **Nothing is new.** Frames are the council's moss green, red or blue, or bare galvanised, chalky where the sun

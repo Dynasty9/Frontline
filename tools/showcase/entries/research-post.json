@@ -14,38 +14,6 @@
     {
       "file": "changelog/unreleased/research-post/battle-after.jpg",
       "sha256": "33174b569b0dbb3568a4c077d4bfc3e4af5945b5f037d295b4b338f35de8254c"
-    },
-    {
-      "file": "changelog/unreleased/research-post/door-side-before.jpg",
-      "sha256": "2f666a251876b0f9b2bb29052b24f35b40e5b45c9325e7e1f5a28ca85fcc6e6a"
-    },
-    {
-      "file": "changelog/unreleased/research-post/door-side-after.jpg",
-      "sha256": "4bcde280d754a7861a431b473e42521a86681a9093c3bb59e2d539c637af6985"
-    },
-    {
-      "file": "changelog/unreleased/research-post/front-before.jpg",
-      "sha256": "b39fd8c08ee9ee9c3bfe6302a53c0e3b60e31e3e1c78be5974583b42dcb6ebcb"
-    },
-    {
-      "file": "changelog/unreleased/research-post/front-after.jpg",
-      "sha256": "822a29a7beae173023c94eb01b86dcd443bdb78e62a780c2ceb3bf7c663e238f"
-    },
-    {
-      "file": "changelog/unreleased/research-post/back-before.jpg",
-      "sha256": "7a851a447ec586a69505bed338069a4dfdee65c2218d64595f164861a24f76d3"
-    },
-    {
-      "file": "changelog/unreleased/research-post/back-after.jpg",
-      "sha256": "dc0a9fa6cc1ee35a60d7d3a23a66c2112bf37ad4cad15017cbeaee4436cc6377"
-    },
-    {
-      "file": "changelog/unreleased/research-post/details.jpg",
-      "sha256": "7af410dcffa77e0a9c585380f70b086ef45a04da27eb6d0d6cd83f614d769025"
-    },
-    {
-      "file": "changelog/unreleased/research-post/capture.json",
-      "sha256": "e4b57c3093cfe25682cccba9dbcc1bc5bae9aca2a109512d3584d7aa2eb9c4f3"
     }
   ],
   "output": null

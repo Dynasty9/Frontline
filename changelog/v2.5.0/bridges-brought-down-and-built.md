@@ -2,19 +2,6 @@
 title = "Bridges can be brought down, mended and built"
 summary = "Enough shells or bombs drop a bridge's middle into the river and cut the crossing until engineers mend it. Engineers can also throw a field bridge across a river themselves."
 kind = "new"
-
-[[screenshots]]
-file = "bridge-down.jpg"
-caption = "A road bridge after a stick of bombs: a stub left on each bank, the middle spans down in the river"
-
-[[screenshots]]
-file = "field-bridge-going-up.jpg"
-caption = "Coalition engineers launching a Bailey field bridge out from their bank"
-
-[[screenshots]]
-file = "field-bridge-across.jpg"
-caption = "The field bridge across: a humvee has just driven over it, and the road bridge beyond is mended, its engineers still on it"
-
 +++
 
 - **Bringing a bridge down:** rifle fire and grenades only chip a bridge. Shells and bombs drop its middle spans into the river. A rope bridge goes to the first shell; an old stone arch takes the most.

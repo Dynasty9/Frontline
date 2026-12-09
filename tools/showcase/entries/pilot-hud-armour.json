@@ -7,20 +7,8 @@
   "source_ref": "e3d8ab28",
   "sources": [
     {
-      "file": "changelog/unreleased/pilot-hud-armour/air-defence.jpg",
-      "sha256": "809b5901b0ee8799155d1405f21c7f48ec49574a5eaceb870c9bd1c857214e4e"
-    },
-    {
-      "file": "changelog/unreleased/pilot-hud-armour/driver-panel.jpg",
-      "sha256": "2a91f67f17f4b80e58d410d178cf85e33d81104246ee6fdab3cc31960a40e5c3"
-    },
-    {
       "file": "changelog/unreleased/pilot-hud-armour/nato-sight.jpg",
       "sha256": "327f2d3d6c101fedd51dddca4b18c1f8017a885eeeba3d60ff2baeaca873009b"
-    },
-    {
-      "file": "changelog/unreleased/pilot-hud-armour/soviet-sight.jpg",
-      "sha256": "be3e57046514447082a67be920c677d96ac782f64a0bc8911117ebfebbcaeabd"
     }
   ],
   "output": null

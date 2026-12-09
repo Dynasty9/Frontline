@@ -7,19 +7,6 @@ kind = "new"
 before = "street-night-before.jpg"
 after = "street-night-after.jpg"
 caption = "A town street in the rain at night, from street level: the near-black wet asphalt mirrors the shopfront and the lamps, and their light runs down it toward the camera."
-
-[[comparisons]]
-before = "road-night-before.jpg"
-after = "road-night-after.jpg"
-caption = "A column's headlights on a wet track in the rain at night (a 2x crop): two narrow streaks down the road, broken up by the puddles in the ruts, and a faint glint on the soaked verge."
-
-[[screenshots]]
-file = "fires-in-the-rain.jpg"
-caption = "Rain at night: burning crates, a hedge and a house glinting in the puddles."
-
-[[screenshots]]
-file = "more-views.jpg"
-caption = "Without (left) and with (right): a street and a column in the rain at dusk, and the town and the column from the command camera in the rain at night, where the wet streets and the square glint under every lamp."
 +++
 
 - **What reflects:** street lamps, headlights and tail lights, lit windows, fires and burning wrecks, and the flash of

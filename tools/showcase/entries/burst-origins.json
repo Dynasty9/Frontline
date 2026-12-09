@@ -8,24 +8,8 @@
   "before_ref": "a56a0530",
   "sources": [
     {
-      "file": "changelog/unreleased/burst-origins/bomb-poster.jpg",
-      "sha256": "c5efc6d2a20b3581ee2009e28253742defa177a407f8e412b3e7f5991de00cb2"
-    },
-    {
-      "file": "changelog/unreleased/burst-origins/bomb.webm",
-      "sha256": "6a185d80f8d1b0c1d7d5c58891437b41f48fa308770b5cfef3f4f985d15c4996"
-    },
-    {
       "file": "changelog/unreleased/burst-origins/flat-before.jpg",
       "sha256": "f020aad88b360b5b208db4e85b2471313b94b66358f99204df3e7bd4be13db9d"
-    },
-    {
-      "file": "changelog/unreleased/burst-origins/grenades-poster.jpg",
-      "sha256": "2ea9625a45105d7a7eb49f068bdccc3992b8946ca3a13e68dbd8727da5fb7315"
-    },
-    {
-      "file": "changelog/unreleased/burst-origins/grenades.webm",
-      "sha256": "c96c047f6c48916c358aa64f183f2b51af2a91e0302bd3fa49e92ca5bf15db32"
     },
     {
       "file": "changelog/unreleased/burst-origins/shell-poster.jpg",

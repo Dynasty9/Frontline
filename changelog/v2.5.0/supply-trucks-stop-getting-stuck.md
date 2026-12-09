@@ -2,10 +2,6 @@
 title = "Trucks and vehicles stop getting stuck"
 summary = "Supply trucks are smaller and drive round FOBs instead of through them. Every vehicle that gets hung up now backs off and finds another way, and a route the planner used to lose is found."
 kind = "fixed"
-
-[[screenshots]]
-file = "supply-truck.jpg"
-caption = "The new supply truck, in Coalition and Rebel colours"
 +++
 
 - **Smaller trucks:** the supply convoy now runs a seven-metre, canvas-covered M35 in each side's colours instead of

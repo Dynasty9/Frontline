@@ -1,6 +1,6 @@
 +++
 title = "Shorter first launch on Windows and Linux"
-summary = "The game's shaders now ship ready-compiled with the Windows and Linux downloads, so the first launch after installing or updating spends less time preparing graphics before the menu."
+summary = "The game's graphics come ready-prepared with the Windows and Linux downloads, so the first launch after installing or updating is shorter."
 kind = "improved"
 +++
 

@@ -4,28 +4,13 @@
   "version": "unreleased",
   "kind": "improved",
   "summary": "Sandbag walls no longer look like orange and white sweets: every side's bags are now in muted coyote, hessian, olive and faded sack colours, dusted with the earth they were filled from.",
-  "medium": "still",
+  "medium": "text",
   "stage": "python tools/launch.py shot --res 1280x720 (xvfb, Low preset, Compatibility renderer on llvmpipe) -- --scenario=attack --seed=3 --nohud --focus=4,-40 --zoom=14 --shot-at=2 --quit-after=2.5; before from the parent commit, after from this branch.",
   "rationale": "The change is the bags' colours in a still frame, so a matched close-up before/after of the same seeded wall shows it, with a stone wall beside it for reference.",
   "source_ref": "claude/project-thread-o6k2rn (Godot 4.7.2, Linux cloud, no GPU). Composed with PIL.",
   "limitations": [
     "Rendered at Low graphics in the Compatibility renderer on a software rasterizer; Forward+ at High not yet captured on a GPU."
   ],
-  "sources": [
-    {
-      "file": "changelog/unreleased/muted-sandbags/sandbags-before.jpg",
-      "sha256": "8f79bbc009c4cf002b247c03fdc7c6897e17920ebe46d55d528221e0b872618d",
-      "caption": "Crop x330-970 y180-420 of 1280x720, scaled 2.5x."
-    },
-    {
-      "file": "changelog/unreleased/muted-sandbags/sandbags-after.jpg",
-      "sha256": "9cca0bca041f00dc8215e8881f4e92cfa11ff89c3c70952541cfcd84a6a2ce6d"
-    },
-    {
-      "file": "changelog/unreleased/muted-sandbags/sandbags-view.jpg",
-      "sha256": "9d86986c54c61117a0b69457fe763c7f4ced09ad664c8c19a5ebaa208c271487",
-      "caption": "The whole 1280x720 frame, after."
-    }
-  ],
+  "sources": [],
   "output": null
 }

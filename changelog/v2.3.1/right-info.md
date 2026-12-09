@@ -2,10 +2,6 @@
 title = "Squad names when you need them, and one line for one event"
 summary = "Squad names on the map appear when they help, pointing at a unit in the order of battle marks it on the map, and a report several units make at once is one line in the log."
 kind = "improved"
-
-[[screenshots]]
-file = "comparison.jpg"
-caption = "The same moments before and after: a busy fight (the log) and a quiet advance (the map)"
 +++
 
 - **Squad names on the map** appear when they help: for the units you've selected or are pointing at, ones under fire, ones you've just given an order, and on the tactical map. The rest of the time the symbol and its strength say enough, and the battle isn't buried under names.

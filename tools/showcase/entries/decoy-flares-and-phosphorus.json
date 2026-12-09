@@ -18,21 +18,6 @@
       "file": "changelog/unreleased/decoy-flares-and-phosphorus/phosphorus-burst.jpg",
       "sha256": "ea4069dba4c17e555441b86ad74c90e86dde50ed20ef3e480d3d487ec9fe7c75",
       "caption": "Frame 60 of the clip (11.3 s), full 1600x900."
-    },
-    {
-      "file": "changelog/unreleased/decoy-flares-and-phosphorus/decoys-before-after.jpg",
-      "sha256": "303fc44a9fa53c31457c59f35af8fc8829c29d68a4fb303f1181cd8462aae7ca",
-      "caption": "Before | after, two rows: crops x450-1600 y40-620 of the frames at 5.25 s and 8.25 s, each scaled to 800 wide: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=day --zoom=55 --pitch=-6, FL_DEBUG_ROCKETS_KIND=decoys FL_DEBUG_ROCKETS_UP=13 FL_DEBUG_ROCKETS_AT=4 (the salvo at 4 s)."
-    },
-    {
-      "file": "changelog/unreleased/decoy-flares-and-phosphorus/decoys-night.jpg",
-      "sha256": "e6b65182336ddb16de982305bf2b7c6067336537b41aa4892e76ac6d3970d417",
-      "caption": "After only: the frame at 4.9 s, full 1600x900: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=90 --pitch=-4, FL_DEBUG_ROCKETS_KIND=decoys FL_DEBUG_ROCKETS_UP=13 FL_DEBUG_ROCKETS_AT=4."
-    },
-    {
-      "file": "changelog/unreleased/decoy-flares-and-phosphorus/phosphorus-night.jpg",
-      "sha256": "4c84d7cb0f9be8273efa077d5f3a84e8131f76081d2fdd95db5a1076547b0c6c",
-      "caption": "After only: the frame at 12.2 s, full 1600x900: --preset=high (tools/launch.py look, --fixed-fps 30) --scenario=convoy --seed=3 --nohud --focus=-12,0 --mood=night --zoom=45 --pitch=-12, FL_DEBUG_ROCKETS_KIND=mortar_smoke FL_DEBUG_ROCKETS_AT=2."
     }
   ],
   "output": null

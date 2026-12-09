@@ -1,6 +1,6 @@
 +++
-title = "Medium and High shadows hand over without blending"
-summary = "Below Ultra the sun's shadow cascades no longer fade into one another, which saves about 0.6 ms a frame."
+title = "Cheaper shadows on Medium and High"
+summary = "Below Ultra, near and far shadows no longer fade into each other, which saves about 0.6 ms a frame."
 kind = "improved"
 +++
 

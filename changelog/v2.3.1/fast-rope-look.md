@@ -6,10 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "fast-rope.jpg"
 caption = "A Ghost Hawk over a walled yard: the ropes bow in the rotor wash, their tails coiled on the ground"
-
-[[screenshots]]
-file = "on-the-rope.jpg"
-caption = "Two men near the foot of the ropes: gloves on the rope, boots clamped round it, rifles slung"
 +++
 
 - **The ropes** were two straight rods. Now each runs out of its door under its own weight, hangs bowed and
