@@ -105,7 +105,7 @@ func on_glass(p: Vector3) -> Vector2:
 func gun_on_glass() -> Vector2:
 	if not v.is_inside_tree():
 		return Vector2.INF
-	return on_glass(view.drawn().origin + (v.turret_pos() - v.position) + v.pilot_aim_dir() * 400.0)
+	return on_glass(view.gun_mark())
 
 
 func locked() -> Entity:

@@ -2713,11 +2713,22 @@ func _fire_cannon() -> void:
 	_cannon_round(from, aim)
 
 
+const CANNON_BODY := 0.3  # how near the shell's path a man's middle has to be for it to strike him (m; a standing man's height adds to it)
+
 ## One round from the main gun at `aim`: it bursts on the first thing in its way.
 func _cannon_round(from: Vector3, aim: Vector3) -> void:
 	var dir := (aim - from).normalized()
 	var r := world.combat.ray(from, aim + dir * 3.0, get_exclude())
 	var hit_pos: Vector3 = r.position if not r.is_empty() else aim
+	# a man is no body the ray strikes, so the round flew on through him to
+	# the ground or the wall behind, bursting up to 3 m past the man it was
+	# laid on: it strikes the first enemy standing in its path instead (his
+	# body, not the sight's room for error: a near miss flies on)
+	var man: Array = world.combat.man_on_line(from, dir, from.distance_to(hit_pos) + 0.5, team, CANNON_BODY)
+	if not man.is_empty():
+		hit_pos = from + dir * float(man[0])
+		r = {}
+		world.stat("cannon_on_man")
 	if hit_pos.y < world.ground_y(hit_pos) + 0.1:
 		hit_pos.y = world.ground_y(hit_pos) + 0.1
 	world.fx_event([Fx.CANNON, from, hit_pos, eid])
@@ -4517,18 +4528,25 @@ func _pilot_fire(inp: PilotInput) -> void:
 		_pilot_missile(dir)
 
 
+## A machine gun laid by hand: the gunner has put the sight on the man
+## himself, so a round goes where a crew's would if they'd laid it as well
+## (`fire_bullet`'s odds are a crew's aim as well as the gun's spread), and
+## out as far as his sight shows him men (`Vision.piloted_eyes`), the odds
+## thinning with the range.
+const PILOT_MG_ACC := 1.8
+
 func _pilot_mg(mg: String, dir: Vector3) -> void:
 	if mg_t > 0.0:
 		return
 	var w: Dictionary = Defs.WEAPONS[mg]
 	var muzzle := weapon_muzzle("mg")
-	var seen := _pilot_sight(muzzle, dir, float(w.range))
+	var seen := _pilot_sight(muzzle, dir, float(w.range) * Vision.PILOT_REACH_MG)
 	var hit: Entity = seen[1]
 	if hit != null and (hit.gone or not hit.is_hostile_to(team)):
 		hit = null
 	if hit is Soldier:
 		world.stat("pilot_mg_on_man")
-	world.combat.fire_bullet(self, muzzle, seen[0], hit, w, 1.0)
+	world.combat.fire_bullet(self, muzzle, seen[0], hit, w, PILOT_MG_ACC if hit is Soldier else 1.0)
 	last_fire_t = world.time
 	mg_t = float(w.interval)
 	world.stat("pilot_mg")

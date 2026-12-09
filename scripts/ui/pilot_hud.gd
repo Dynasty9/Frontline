@@ -101,7 +101,7 @@ func tele() -> Dictionary:
 
 ## Where on the screen the gun really points (INF if that's behind the camera).
 func gun_point() -> Vector2:
-	return project(view.drawn().origin + (v.turret_pos() - v.position) + v.pilot_aim_dir() * 400.0)
+	return project(view.gun_mark())
 
 
 func project(p: Vector3) -> Vector2:

@@ -25,6 +25,19 @@ scenarioTests([
     },
   },
   {
+    scenario: "gunnery",
+    seed: 1,
+    secs: 20,
+    does: "a tank's crew open up on the men standing, kneeling and lying on the range in front of it",
+    check: async (f) => {
+      f.atLeast("cannon", 1, "the gun fired");
+      const men = await f.soldiers({ team: 1 });
+      assert.equal(men.length, 12, "all twelve are on the range");
+      const hit = men.filter((s) => s.hp < 100);
+      assert.ok(hit.length >= 2, `and hit some of them (${hit.length})`);
+    },
+  },
+  {
     scenario: "convoy",
     seed: 1,
     secs: 30,

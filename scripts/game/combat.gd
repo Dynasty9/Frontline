@@ -513,7 +513,9 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			if OS.has_environment("FL_DEBUG_BLAST") and world.terrain.in_trench(s.position):
 				print("BLAST on %s dist=%.1f pos=%s blast_in_trench=%s blocked=%s sheltered=%s dd=%.0f hp=%.0f" % [s.sname, dist, str(pos.snapped(Vector3.ONE * 0.1)), str(blast_in_trench), str(blocked), str(sheltered), dd, s.hp])
 			if s.posture == Soldier.Post.PRONE and s.life == Soldier.Life.ALIVE:
-				dd *= 0.55
+				# lying flat lets the fragments fly over him, but not a round
+				# that bursts on him: the shelter comes in over the first metre and a half
+				dd *= lerpf(1.0, 0.55, clampf(dist / 1.5, 0.0, 1.0))
 			if dd > 3.0:
 				s.take_damage(dd, src, (c - pos).normalized(), "explosion")
 			if not blocked and dist < r * 0.8 and fling > 0.0:
