@@ -38,6 +38,7 @@ var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
 var sim_structures: Array[Structure] = []
+var vantages: Array[Structure] = []  # towers a man can climb and fight from (Vantage)
 ## Counts the scenery the minimap draws coming and going (floors, roofs,
 ## bridges and tall walls), so it can tell when to bake its
 ## map again without walking every tree and wall on the map to find out.
@@ -746,6 +747,8 @@ func _register(e: Entity) -> void:
 		mark_static_dirty(e)
 		if e.skind in Structure.SIM_KINDS:
 			sim_structures.append(e)
+		if e.skind in Vantage.KINDS:
+			vantages.append(e)
 		if e.skind == "fob":
 			fob_structures.append(e)
 	elif e is Projectile:
@@ -793,6 +796,7 @@ func despawn(e: Entity) -> void:
 		_dirty_static.erase(e.eid)
 		sim_structures.erase(e)
 		fob_structures.erase(e)
+		vantages.erase(e)
 		_shash_remove(e)
 		if terrain:
 			terrain.structure_changed(e, false)
@@ -1144,6 +1148,8 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		half.y = maxf(half.y, 2.0)
 	if kind == "field_bridge":
 		return _field_bridge_error(team, pos, yaw)
+	if kind == "stone_ford":
+		return _stone_ford_error(team, pos)
 	if not terrain.landform.fits(pos, half, yaw):
 		return "The ground is too steep or uneven to build here."
 	var c := Vector2(pos.x, pos.z)
@@ -1212,7 +1218,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 				near_own = true
 		if not near_own:
 			return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
-	else:
+	elif not kind in Defs.FIELD_DEFENCES:
 		var ok := false
 		for st in structures:
 			if st.skind == "fob" and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
@@ -1303,6 +1309,57 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
 					return ""
 	return "One end must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
+
+
+## How far from a ford a click still means that ford.
+const FORD_REACH := 18.0
+
+
+## The natural ford nearest `pos` (within FORD_REACH), and the stone ford
+## engineers would lay on it: [its middle, its yaw (square across the
+## stream), its length from bank to bank with an apron up each], or [] if
+## there's no ford here.
+func stone_ford_at(pos: Vector3) -> Array:
+	if water.is_empty():
+		return []
+	var best := Vector3.INF
+	var bd := FORD_REACH
+	for f: Vector3 in water.fords:
+		var d := Defs.flat(f - pos).length()
+		if d < bd:
+			bd = d
+			best = f
+	if best == Vector3.INF:
+		return []
+	var y := field_bridge_yaw(best)
+	if y == INF:
+		return []
+	var sp := field_bridge_span(best, y)
+	return [sp[0], y, float(sp[1]) + 4.0]
+
+
+func _stone_ford_error(team: int, pos: Vector3) -> String:
+	var sf := stone_ford_at(pos)
+	if sf.is_empty():
+		return "A stone ford is laid on a ford: click where the river is shallow enough to wade."
+	var mid: Vector3 = sf[0]
+	var yaw: float = sf[1]
+	var half := Vector2(float(Defs.BUILDINGS.stone_ford.size.x) * 0.5, float(sf[2]) * 0.5)
+	if not Defs.in_map(mid, 8.0 + half.y):
+		return "Too close to the map edge."
+	var c := Vector2(mid.x, mid.z)
+	for st in structures_near(mid, half.y + 16.0):
+		if st.skind == "floor":
+			continue
+		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
+			return "This ford is paved already." if st.built else "This ford is being paved already."
+		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
+			return "Blocked by %s." % st.display_name()
+	for st in structures:
+		if st.skind == "fob" and st.team == team and st.built and not st.wrecked \
+				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
+			return ""
+	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
 
 
 func push_props(e: Entity, d: Dictionary) -> void:
@@ -3086,6 +3143,22 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
 			else:
 				pilot.free_body(peer)
+		"climb":
+			# his commander up the tower at his feet, or (up one, or with no
+			# target) down it again (Vantage, CommanderBody)
+			var me := pilot.in_hand(peer)
+			if me != null:
+				var tw = entities.get(int(d.get("target", 0)))
+				if me.perch >= 0 or me._down != null:
+					if me.perch >= 0:
+						me.release_mount()
+				elif Vantage.is_vantage(tw) and tw.built and Defs.flat(Vantage.foot(tw) - me.position).length() < CommanderBody.REACH + 1.0:
+					if Vantage.free_spot(tw, me.team) < 0:
+						send_msg_to(peer, "alert", "No room up there, or the enemy holds it.")
+					else:
+						me.start_man(tw)
+						me.stop_moving()
+						stat("commander_climb")
 		"drop":
 			# his commander, by parachute over that spot (or, with one on the
 			# field already, back into him): see Pilot.drop
@@ -3292,7 +3365,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
-			if st is Structure and st.team == team:
+			# (a tower anyone may climb, whoever built it: Vantage)
+			if st is Structure and (st.team == team or Vantage.is_vantage(st)):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_enter(st)

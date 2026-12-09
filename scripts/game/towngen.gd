@@ -1029,12 +1029,25 @@ func _square(c: Vector3, q: Vector3) -> void:
 	var size := Vector3(20.0, 0.1, 20.0)
 	_d("pave", c, 0.0, size)
 	_pave(c, 0.0, size)
-	if rng.randf() < 0.55:
-		_d("fountain", c)
+	# a clock tower in the middle of the square more often than not, where
+	# the fountain or the statue would stand (Vantage); its own generator, so
+	# the rest of the town lies as it did
+	var cr := RandomNumberGenerator.new()
+	cr.seed = int(absf(c.x) * 13.0) * 7919 + int(absf(c.z) * 13.0) * 31 + 977
+	var clock := String(world.settings.get("mission", "")) == "" and cr.randf() < 0.6
+	if clock:
+		# (its door toward the main street the square's corner is on)
+		mg._spawn("clocktower", c, q.x * PI * 0.5, -1, {"size": Vector3(Vantage.CLOCK_W + 0.3, 21.0, Vantage.CLOCK_W + 0.3), "variant": cr.randi() % 10})
 		_reserve(c, Vector2(2.6, 2.6), 0.0)
+	if rng.randf() < 0.55:
+		if not clock:
+			_d("fountain", c)
+			_reserve(c, Vector2(2.6, 2.6), 0.0)
 	else:
-		_d("statue", c, rng.randf() * TAU)
-		_reserve(c, Vector2(1.2, 1.2), 0.0)
+		var sy := rng.randf() * TAU
+		if not clock:
+			_d("statue", c, sy)
+			_reserve(c, Vector2(1.2, 1.2), 0.0)
 	for i in 4:
 		var a := PI * 0.25 + i * PI * 0.5
 		var off := Vector3(cos(a), 0, sin(a)) * 5.2
@@ -1357,7 +1370,8 @@ func _water_tower() -> void:
 		var a := rng.randf() * TAU
 		var p := TrenchNet.snap_pos(center + Vector3(cos(a), 0, sin(a)) * rng.randf_range(REACH - 6.0, REACH + 10.0))
 		if mg._is_free(p, Vector2(3.2, 3.2), 0.0, 0.5) and _road_dist(p, 9.0) > 8.0:
-			_d("water_tower", p, TrenchNet.snap_yaw(a))
+			# (a structure, not street furniture: men climb it, Vantage)
+			mg._spawn("water_tower", p, TrenchNet.snap_yaw(a), -1, {"size": Vector3(5.6, 13.7, 5.6)})
 			_reserve(p, Vector2(3.0, 3.0), 0.0)
 			return
 

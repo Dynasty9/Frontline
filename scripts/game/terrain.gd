@@ -12,10 +12,11 @@ extends RefCounted
 static var N := 1024
 static var H := 512.0
 
-# (RIPRAP is never a cell's base kind, which stays what it was under the
-# stones: kind_at reads it from its own layer, like trenches and craters)
-enum {GROUND, ROAD, WOODS, MUD, CRATER, RUBBLE, TRENCH, WATER, SHALLOW, RIPRAP}
-const KIND_NAMES := ["Open ground", "Road", "Woods", "Mud", "Crater", "Rubble", "Trench", "Deep water", "Shallows", "Rip rap"]
+# (RIPRAP and FORD are never a cell's base kind, which stays what it was
+# under the stones: kind_at reads them from their own layers, like trenches
+# and craters)
+enum {GROUND, ROAD, WOODS, MUD, CRATER, RUBBLE, TRENCH, WATER, SHALLOW, RIPRAP, FORD}
+const KIND_NAMES := ["Open ground", "Road", "Woods", "Mud", "Crater", "Rubble", "Trench", "Deep water", "Shallows", "Rip rap", "Stone ford"]
 
 # cover levels as stored (+1 so they fit a byte): 0 exposed, 1 none, 2 light, 3 heavy
 const EXPOSED := -1
@@ -38,6 +39,7 @@ var solid := PackedByteArray()  # inside a wall or building (nowhere to stand)
 var trench := PackedByteArray()  # inside a dug trench
 var netted := PackedByteArray()  # under a camouflage net
 var riprap := PackedByteArray()  # stone armouring a bank (RipRap.paint, from the water's shapes on every peer)
+var ford := PackedByteArray()  # >0 a ford's bed paved with stone by engineers (StoneFord.mark, every peer)
 var biome_img: Image
 var _dirs: Array[Vector2] = []
 var version := 0  # bumps whenever cover / kinds change (UI caches)
@@ -59,7 +61,7 @@ var landform_progress := 0.0
 func _init(w) -> void:
 	world = w
 	landform = Landform.new(N)
-	for a in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap]:
+	for a in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap, ford]:
 		a.resize(N * N)
 	cov.resize(N * N)
 	cov.fill(1)
@@ -401,6 +403,8 @@ func center(idx: int) -> Vector3:
 
 func kind_at(p: Vector3) -> int:
 	var i := idx_of(p)
+	if ford[i] > 0:
+		return FORD
 	if base[i] >= WATER:
 		return base[i]
 	if trench[i] > 0:
@@ -478,6 +482,10 @@ func _surface_speed(p: Vector3, vehicle: bool, tracked: bool) -> float:
 			return (0.5 if tracked else 0.35) if vehicle else 0.68
 		SHALLOW:
 			return 0.45 if vehicle else 0.5  # wading: slow going for men and machines
+		FORD:
+			# the same water over a firm, graded bed of stone: a wheel finds
+			# its grip and a man his footing, though he still wades
+			return (0.85 if tracked else 0.8) if vehicle else 0.66
 	return 1.0
 
 
@@ -502,7 +510,7 @@ func hit_mul(target: Vector3, shooter: Vector3, prone := false) -> float:
 			return 1.12 if cover_vs(target, shooter) <= NONE else 1.0
 		MUD:
 			return 1.15 if cover_vs(target, shooter) <= NONE else 1.0
-		SHALLOW:
+		SHALLOW, FORD:
 			return 1.2  # out in the open, floundering
 	return 1.0
 
@@ -547,6 +555,8 @@ func _surface_weight(idx: int, vehicle: bool) -> float:
 		return 2.8 if vehicle else 1.2
 	if rubble[idx] > 0:
 		return 2.2 if vehicle else 1.2
+	if ford[idx] > 0:
+		return 1.15 if vehicle else 1.6  # (a way across now, and a good one)
 	if riprap[idx] > 0 and base[idx] != ROAD:
 		return 3.2 if vehicle else 1.45  # (round by the bank's top if there's a way)
 	match base[idx]:

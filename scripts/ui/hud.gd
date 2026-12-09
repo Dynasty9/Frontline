@@ -2258,7 +2258,8 @@ func _update_card() -> void:
 				if (kind in BASE_KINDS) != (_card_page == "base"):
 					continue
 				var d: Dictionary = Defs.BUILDINGS[kind]
-				_button(d.name, str(d.cost), "%s\nCost %d supply. Build time %ds (engineers are twice as fast)." % [d.desc, d.cost, int(d.time)], func() -> void: inp.start_place(kind))
+				var where := " Goes up anywhere: no FOB needed." if kind in Defs.FIELD_DEFENCES else ""
+				_button(d.name, str(d.cost), "%s\nCost %d supply. Build time %ds (engineers are twice as fast).%s" % [d.desc, d.cost, int(d.time), where], func() -> void: inp.start_place(kind))
 	elif key.begins_with("units:veh"):
 		card_title.text = "Vehicle orders"
 		_button("Attack-move", Keys.label("attack_move"), "Drive to a spot, halting for a steady shot at anything in range on the way. Troops inside dismount when the enemy is close.", func() -> void: inp.cancel_modes(); inp.order_mode = "assault")

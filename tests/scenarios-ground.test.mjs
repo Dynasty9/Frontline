@@ -254,6 +254,32 @@ scenarioTests([
     },
   },
   {
+    scenario: "stone_ford",
+    seed: 1,
+    secs: 130,
+    every: 2,
+    does: "a humvee wades across the river's ford, engineers pave it with stone, and the humvee drives back over it",
+    begin: async (f) => {
+      f.crossings = [];
+      f.wet = false;
+    },
+    during: async (f, t) => {
+      // (the river runs down x = -40, 20 m wide, the ford at z = 0)
+      const [hv] = await f.vehicles({ team: 0 });
+      const wet = Math.abs(hv.pos[0] + 40) < 12;
+      if (wet !== f.wet) f.crossings.push([t, wet]);
+      f.wet = wet;
+    },
+    check: async (f) => {
+      assert.equal(f.n("ford_paved"), 1, "the engineers paved the ford");
+      const [ford] = await f.structures({ kind: "stone_ford" });
+      assert.ok(ford && ford.built && ford.team === -1, "it's down, and anybody's");
+      assert.equal(f.crossings.filter(([, wet]) => wet).length, 2, `the humvee went over and back (${JSON.stringify(f.crossings)})`);
+      const [hv] = await f.vehicles({ team: 0 });
+      assert.ok(hv.pos[0] > -25, `and is back on the east bank (x ${hv.pos[0].toFixed(1)})`);
+    },
+  },
+  {
     scenario: "bridge_ai",
     seed: 1,
     secs: 240,
