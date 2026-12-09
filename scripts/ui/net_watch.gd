@@ -198,7 +198,8 @@ func ping_text() -> String:
 			return ""
 		Mode.HOST:
 			return "HOST"
-	var s := ("%d ms" % ping_ms) if ping_ms >= 0 else "-- ms"
+	# (silent, the last round trip measured is no longer the line's)
+	var s := ("%d ms" % ping_ms) if ping_ms >= 0 and not not_responding else "-- ms"
 	return s + ("  LOCAL" if mode == Mode.LOCAL else "  PING")
 
 

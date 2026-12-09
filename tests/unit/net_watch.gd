@@ -73,6 +73,7 @@ func test_a_silent_host_is_not_responding_until_it_speaks_again() -> void:
 	t = _play(nw, t, 1500, 0)
 	check(nw.not_responding, "4 s is")
 	check(nw.lag_text() == "", "the notice says it, not the lag warning")
+	eq(nw.ping_text(), "-- ms  PING", "and the last round trip isn't shown as if it were the line's")
 	# it answers again
 	nw.frame(R, t + FRAME, true, 999, 10.0, 1.0, 40, 3, 0.0, 0.016)
 	check(not nw.not_responding, "a snapshot clears it")
