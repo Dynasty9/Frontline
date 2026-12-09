@@ -243,7 +243,7 @@ func c_why(_a: PackedStringArray) -> void:
 			con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
 		else:
 			var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
-			parts.sort_custom(func(x, y): return float(x[1]) > float(y[1]))
+			parts.sort_custom(func(x, y) -> bool: return float(x[1]) > float(y[1]))
 			var top: String = parts[0][0]
 			con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
 			match top:
@@ -278,7 +278,7 @@ func c_why(_a: PackedStringArray) -> void:
 			var k := _hitch_kind(h)
 			kinds[k] = int(kinds.get(k, 0)) + 1
 		var ks := kinds.keys()
-		ks.sort_custom(func(x, y): return int(kinds[x]) > int(kinds[y]))
+		ks.sort_custom(func(x, y) -> bool: return int(kinds[x]) > int(kinds[y]))
 		var txt := []
 		for k in ks:
 			txt.append("%d %s" % [kinds[k], k])
@@ -320,7 +320,7 @@ static func _no_total(d: Dictionary) -> Dictionary:
 ## "fx 3.1 ms, soldiers 2.0 ms" from {name: ms}, the biggest first.
 static func _top_text(d: Dictionary, n: int) -> String:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y): return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
 	var out := []
 	for k in ks.slice(0, n):
 		out.append("%s %.1f ms" % [k, d[k]])
@@ -367,7 +367,7 @@ func c_top(_a: PackedStringArray) -> void:
 
 func _table(d: Dictionary, peaks: Dictionary, scale: float) -> void:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y): return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
 	for k in ks:
 		var v: float = float(d[k]) * scale
 		var bar := "#".repeat(clampi(roundi(v * 4.0), 0, 30))
@@ -463,7 +463,7 @@ func c_errors(_a: PackedStringArray) -> void:
 	if kinds.is_empty():
 		con.good("No engine errors or warnings logged since the game started.")
 		return
-	kinds.sort_custom(func(x, y): return int(x.count) > int(y.count))
+	kinds.sort_custom(func(x, y) -> bool: return int(x.count) > int(y.count))
 	con.head("Logged since the game started: %d errors, %d warnings (%.1f a second lately). The most frequent:" % [e.errors, e.warnings, con.probe.err_rate])
 	for k in kinds.slice(0, 12):
 		var line := "  %6dx  %s%s  (%s)" % [k.count, "warning: " if k.warning else "", String(k.text).left(110), k.where]
@@ -986,7 +986,7 @@ func _bench_done() -> void:
 		r.save = b.x - float(r.ms)
 		r.gsave = b.y - float(r.gpu)
 		r.base = b.x
-	tried.sort_custom(func(x, y): return float(x.save) > float(y.save))
+	tried.sort_custom(func(x, y) -> bool: return float(x.save) > float(y.save))
 	var lo := INF
 	var hi := 0.0
 	var sum := 0.0
@@ -1048,7 +1048,7 @@ func _bench_end(msg: String) -> void:
 
 func c_report(_a: PackedStringArray) -> void:
 	var text := PackedStringArray(["Frontline performance report, %s" % Time.get_datetime_string_from_system(false, true), ""])
-	for c in ["sys", "why", "top", "render", "net", "hitches", "errors"]:
+	for c: String in ["sys", "why", "top", "render", "net", "hitches", "errors"]:
 		text.append("== %s ==" % c)
 		text.append_array(con.run_captured(c))
 		text.append("")

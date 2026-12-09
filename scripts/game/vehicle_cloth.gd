@@ -85,7 +85,7 @@ static func load_cover(k: VehicleModels, base: Vector3, size: Vector3, col := Co
 	smooth.index()
 	smooth.generate_normals()
 	k._add(k.root, smooth.commit(), mat, col, base)
-	for index in [0, 24]:
+	for index: int in [0, 24]:
 		var rim: PackedVector3Array = rings[index]
 		for j in rim.size() - 1:
 			VehicleEquipment._rod(k, k.root, base + rim[j], base + rim[j + 1], 0.009, mat, col.darkened(0.16), 6, false, 3)
@@ -962,7 +962,7 @@ static func _arrays_mesh(verts: PackedVector3Array, norms: PackedVector3Array, u
 ## where it was, a little smaller than the place and turned no further than
 ## keeps it inside it, its strap where it was pulled. Nothing leaves the
 ## place's box but the strap and buckle, as before.
-static func bag(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, material: String, col = null, rotation := Vector3.ZERO, shadow := true) -> Variant:
+static func bag(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, material: String, col: Variant = null, rotation := Vector3.ZERO, shadow := true) -> Variant:
 	var rng := VehicleCargo.kit(k, parent, center, 1)
 	if rng == null:
 		var mount := k._pivot(parent, center)
@@ -1064,7 +1064,7 @@ static func bag(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3
 ## `pocket` (along ±X, its length the pocket's depth) sews a pocket on that
 ## face, within the face's flat middle: half the bag's height, three fifths
 ## of its width.
-static func _bag(k: VehicleModels, mount: Node3D, place: Vector3, scale: Vector3, material: String, col, shadow: bool, strap_at := 0.0, pocket := Vector3.ZERO, lid := false) -> Variant:
+static func _bag(k: VehicleModels, mount: Node3D, place: Vector3, scale: Vector3, material: String, col: Variant, shadow: bool, strap_at := 0.0, pocket := Vector3.ZERO, lid := false) -> Variant:
 	var size := place * scale
 	var part: Variant = k._add(mount, _shell(place), material, col, Vector3.ZERO, Vector3.ZERO, scale, shadow)
 	if pocket.x != 0.0:
@@ -1143,7 +1143,7 @@ static func _bag(k: VehicleModels, mount: Node3D, place: Vector3, scale: Vector3
 ## compression straps from under the lid's front edge down the front face to
 ## their buckles, where a rucksack is cinched shut. Its welt is the lid's own
 ## edge, so it has none round its middle.
-static func _lid(k: VehicleModels, mount: Node3D, place: Vector3, scale: Vector3, material: String, col, seam_col: Color, shadow: bool) -> void:
+static func _lid(k: VehicleModels, mount: Node3D, place: Vector3, scale: Vector3, material: String, col: Variant, seam_col: Color, shadow: bool) -> void:
 	var h := place * 0.5
 	var size := place * scale
 	var cover := Vector3(place.x * 0.97, maxf(0.05, place.y * 0.3), place.z * 0.98).snappedf(0.01)

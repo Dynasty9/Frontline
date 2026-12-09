@@ -123,7 +123,7 @@ func _ready() -> void:
 	_arr_box.add_child(_arr_label)
 	strip.add_child(_arr_box)
 	_spec_btn = UiKit.button("", "secondary", 0, 28)
-	_spec_btn.pressed.connect(func(): Sfx.ui("click"); Net.request_team.rpc_id(1, -1 if _my_team() >= 0 else _default_side()))
+	_spec_btn.pressed.connect(func() -> void: Sfx.ui("click"); Net.request_team.rpc_id(1, -1 if _my_team() >= 0 else _default_side()))
 	strip.add_child(_spec_btn)
 
 	# the chat, as a log: the time, who, what they said, and a line to type on
@@ -144,7 +144,7 @@ func _ready() -> void:
 	_chat_edit.placeholder_text = "Say something to the lobby (Enter to send)"
 	_chat_edit.max_length = 200
 	_chat_edit.custom_minimum_size = Vector2(0, 30)
-	_chat_edit.text_submitted.connect(func(t: String):
+	_chat_edit.text_submitted.connect(func(t: String) -> void:
 		Net.send_lobby_chat(t)
 		_chat_edit.text = "")
 	cv.add_child(_chat_edit)
@@ -162,7 +162,7 @@ func _ready() -> void:
 	bot.add_theme_constant_override("separation", 14)
 	v.add_child(bot)
 	_leave_btn = UiKit.button("", "secondary", 140, 40)
-	_leave_btn.pressed.connect(func():
+	_leave_btn.pressed.connect(func() -> void:
 		for b: Button in [_leave_btn, _start_btn, _ready_btn]:
 			b.disabled = true
 		leave_requested.emit())
@@ -182,10 +182,10 @@ func _ready() -> void:
 	_ready_btn.add_theme_stylebox_override("hover_pressed", rp)
 	_ready_btn.add_theme_color_override("font_pressed_color", UiKit.GOOD)
 	_ready_btn.add_theme_color_override("font_hover_pressed_color", UiKit.GOOD)
-	_ready_btn.toggled.connect(func(on: bool): Sfx.ui("click"); Net.set_ready.rpc_id(1, on))
+	_ready_btn.toggled.connect(func(on: bool) -> void: Sfx.ui("click"); Net.set_ready.rpc_id(1, on))
 	bot.add_child(_ready_btn)
 	_start_btn = UiKit.primary_button("Start battle", 240, 40, 15)
-	_start_btn.pressed.connect(func(): Sfx.ui("click"); Net.start_game())
+	_start_btn.pressed.connect(func() -> void: Sfx.ui("click"); Net.start_game())
 	bot.add_child(_start_btn)
 
 	Net.lobby_updated.connect(refresh)
@@ -237,7 +237,7 @@ func _side_column(t: int) -> Control:
 	v.add_child(jm)
 	var join := UiKit.button("Join the %s" % Defs.TEAM_NAMES[t], "secondary", 200, 30)
 	join.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	join.pressed.connect(func(): Sfx.ui("click"); Net.request_team.rpc_id(1, t))
+	join.pressed.connect(func() -> void: Sfx.ui("click"); Net.request_team.rpc_id(1, t))
 	jm.add_child(join)
 	_cols.append({"rows": rows, "count": count, "note": note, "join": join})
 	return v
@@ -255,38 +255,38 @@ func _settings_panel() -> Control:
 	hd.custom_minimum_size = Vector2(0, 26)
 	v.add_child(hd)
 	_mode_seg = UiSeg.make(["Co-op vs AI", "Versus"], 1)
-	_mode_seg.changed.connect(func(i: int): Net.set_setting("mode", "coop" if i == 0 else "versus"))
+	_mode_seg.changed.connect(func(i: int) -> void: Net.set_setting("mode", "coop" if i == 0 else "versus"))
 	_set_row(v, "mode", "Mode", _mode_seg)
 	_mission_label = UiKit.mono_label("", 12, UiKit.TEXT)
 	_set_row(v, "mission", "Mission", _mission_label)
 	_side_seg = UiSeg.make([Defs.TEAM_NAMES[0], Defs.TEAM_NAMES[1]], 0)
-	_side_seg.changed.connect(func(i: int): Net.set_setting("coop_side", i))
+	_side_seg.changed.connect(func(i: int) -> void: Net.set_setting("coop_side", i))
 	_set_row(v, "side", "Players' side", _side_seg)
 	_mood_opt = OptionButton.new()
 	for i in SettingsPanel.MOODS.size():
 		_mood_opt.add_item(SettingsPanel.MOOD_NAMES[i], i)
 	_mood_opt.custom_minimum_size = Vector2(200, 26)
-	_mood_opt.item_selected.connect(func(i: int): Net.set_setting("mood", SettingsPanel.MOODS[i]))
+	_mood_opt.item_selected.connect(func(i: int) -> void: Net.set_setting("mood", SettingsPanel.MOODS[i]))
 	_set_row(v, "mood", "Time of day", _mood_opt)
 	var seats: Array = []
 	for n in range(2, Net.MAX_PLAYERS + 1):
 		seats.append(str(n))
 	_seats_seg = UiSeg.make(seats, seats.size() - 1)
-	_seats_seg.changed.connect(func(i: int): Net.set_setting("max_players", 2 + i))
+	_seats_seg.changed.connect(func(i: int) -> void: Net.set_setting("max_players", 2 + i))
 	_set_row(v, "seats", "Seats", _seats_seg)
-	_fill_seg = _switch(v, "fill", "AI fills empty side", "The AI takes a side nobody plays.", func(on: bool): Net.set_setting("ai_fill", on))
-	_ally_seg = _switch(v, "ally", "AI with the players", "An AI commander fights alongside the players too.", func(on: bool): Net.set_setting("ai_allies", on))
+	_fill_seg = _switch(v, "fill", "AI fills empty side", "The AI takes a side nobody plays.", func(on: bool) -> void: Net.set_setting("ai_fill", on))
+	_ally_seg = _switch(v, "ally", "AI with the players", "An AI commander fights alongside the players too.", func(on: bool) -> void: Net.set_setting("ai_allies", on))
 	var lv := []
 	for k in Defs.AI_LEVEL_KEYS:
 		lv.append(String(Defs.AI_LEVELS[k].name))
 	_ai_seg = UiSeg.make(lv, 1)
 	for i in Defs.AI_LEVEL_KEYS.size():
 		(_ai_seg.get_child(i) as Button).tooltip_text = String(Defs.AI_LEVELS[Defs.AI_LEVEL_KEYS[i]].blurb)
-	_ai_seg.changed.connect(func(i: int): Net.set_setting("ai_difficulty", String(Defs.AI_LEVEL_KEYS[i])))
+	_ai_seg.changed.connect(func(i: int) -> void: Net.set_setting("ai_difficulty", String(Defs.AI_LEVEL_KEYS[i])))
 	_set_row(v, "ai", "AI difficulty", _ai_seg)
 	(_set_rows.ai as Control).tooltip_text = "How good the AI commanders are, the enemy's and any fighting beside you."
-	_drop_seg = _switch(v, "drop", "Join mid-battle", "Players can join a battle that's already under way.", func(on: bool): Net.set_setting("drop_in", on))
-	_list_seg = _switch(v, "list", "Listed online", "In the server browser, for anyone to find.", func(on: bool):
+	_drop_seg = _switch(v, "drop", "Join mid-battle", "Players can join a battle that's already under way.", func(on: bool) -> void: Net.set_setting("drop_in", on))
+	_list_seg = _switch(v, "list", "Listed online", "In the server browser, for anyone to find.", func(on: bool) -> void:
 		if on:
 			Online.list_game()
 		else:
@@ -341,7 +341,7 @@ func _set_row(v: VBoxContainer, key: String, label: String, w: Control) -> void:
 func _switch(v: VBoxContainer, key: String, label: String, tip: String, cb: Callable) -> UiSeg:
 	var s := UiSeg.make(["Off", "On"], 0)
 	s.set_tooltip(tip)
-	s.changed.connect(func(i: int): cb.call(i == 1))
+	s.changed.connect(func(i: int) -> void: cb.call(i == 1))
 	_set_row(v, key, label, s)
 	(_set_rows[key] as Control).tooltip_text = tip
 	return s
@@ -591,7 +591,7 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 		k.add_theme_font_size_override("font_size", 15)
 		k.add_theme_color_override("font_hover_color", UiKit.BAD)
 		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		k.pressed.connect(func(): Net.kick(id))
+		k.pressed.connect(func() -> void: Net.kick(id))
 		h.add_child(k)
 	# just arrived: the row lit (flickering on), then cut back
 	var t0 := float(_arrived.get(id, -100.0))
@@ -599,7 +599,7 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 		row.add_theme_stylebox_override("panel", _rule_box(UiKit.fa(UiKit.GOOD, 0.14)))
 		var tw := row.create_tween()
 		tw.tween_interval(FLASH_S - (now - t0))
-		tw.tween_callback(func(): row.add_theme_stylebox_override("panel", bg))
+		tw.tween_callback(func() -> void: row.add_theme_stylebox_override("panel", bg))
 		if now - t0 < 0.1:
 			UiMotion.flicker(row, 2)
 	return row
@@ -763,7 +763,7 @@ func _copy_invite() -> void:
 	DisplayServer.clipboard_set(link)
 	Sfx.ui("click")
 	_invite_btn.text = "COPIED: PASTE IT TO A FRIEND"
-	get_tree().create_timer(2.5).timeout.connect(func():
+	get_tree().create_timer(2.5).timeout.connect(func() -> void:
 		if is_instance_valid(_invite_btn):
 			_invite_btn.text = "COPY INVITE LINK")
 

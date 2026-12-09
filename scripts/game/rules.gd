@@ -335,7 +335,7 @@ func spend(team: int, pos: Vector3, amount: int) -> bool:
 		total += int(f.supply)
 	if total < amount:
 		return false
-	arr.sort_custom(func(a, b): return a[0] < b[0])
+	arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	for it in arr:
 		if it[1].supply >= amount:
 			it[1].supply -= amount
@@ -536,7 +536,7 @@ func rebuild_network(team: int) -> void:
 	if depot == null:
 		return
 	var list := fobs(team)
-	list.sort_custom(func(a, b): return a.completed_order < b.completed_order)
+	list.sort_custom(func(a, b) -> bool: return a.completed_order < b.completed_order)
 	var nodes := [depot]
 	var polys := []
 	for f in list:
@@ -1542,7 +1542,7 @@ func team_summary() -> Array:
 			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(e2.vkind)[0]) if e2 is Vehicle else "inf", age2]
 		var il := intel.values()
 		if il.size() > 80:
-			il.sort_custom(func(a, b): return float(a[2]) < float(b[2]))
+			il.sort_custom(func(a, b) -> bool: return float(a[2]) < float(b[2]))
 			il = il.slice(0, 80)
 		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
 		var tl := []

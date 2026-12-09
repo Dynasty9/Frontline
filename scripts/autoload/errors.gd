@@ -234,7 +234,7 @@ func _send(items: Array) -> void:
 				_mark_crash(it[2])
 	else:
 		# unreachable, or too many at once: try again later
-		var live: Array = items.filter(func(it): return int(it[0]) >= 0)
+		var live: Array = items.filter(func(it) -> bool: return int(it[0]) >= 0)
 		_catcher.give_back(live)
 		if live.size() < items.size():
 			_crash_checked = false  # (and the crash with them)

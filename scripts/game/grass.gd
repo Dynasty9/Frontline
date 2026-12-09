@@ -263,7 +263,7 @@ func _stream(pos: Vector3) -> void:
 			var key := Vector2i(x, z)
 			if not _built.has(key) and not _in_flight.has(key):
 				_queue.append(key)
-	_queue.sort_custom(func(a: Vector2i, b: Vector2i): return (a - center).length_squared() < (b - center).length_squared())
+	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - center).length_squared() < (b - center).length_squared())
 
 
 ## The visible ground first, nearest first; the rest of the queue preloads
@@ -1216,7 +1216,7 @@ func _make_clump() -> ArrayMesh:
 		var middle := base + lean * 0.25 + Vector3(0, height * 0.5, 0)
 		var points := [base - side, base + side, middle - side * 0.65, middle + side * 0.65, base + lean + Vector3(0, height, 0)]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
-		for index in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
@@ -1247,7 +1247,7 @@ func _make_reed() -> ArrayMesh:
 		var top := base + lean + Vector3(0, height + 0.25, 0)
 		var points := [base - side, base + side, middle - side * 0.8, middle + side * 0.8, top]
 		var heights := [0.0, 0.0, 0.5, 0.5, 1.0]
-		for index in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
+		for index: int in [0, 1, 2, 1, 3, 2, 2, 3, 4]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(0.5, heights[index]))
 			st.add_vertex(points[index])
@@ -1258,7 +1258,7 @@ func _make_reed() -> ArrayMesh:
 			var long := Vector3(0, rng.randf_range(0.1, 0.17), 0)
 			for cross: Vector3 in [wide, Vector3(-wide.z, 0, wide.x)]:
 				var quad := [top - cross - long, top + cross - long, top + cross * 0.6, top - cross * 0.6]
-				for index in [0, 1, 2, 0, 2, 3]:
+				for index: int in [0, 1, 2, 0, 2, 3]:
 					st.set_normal(Vector3.UP)
 					st.set_uv(Vector2(1.0, 1.0))
 					st.add_vertex(quad[index])
@@ -1300,7 +1300,7 @@ func _make_bush() -> ArrayMesh:
 		var points := [center - side * width - along * length, center + side * width - along * length,
 			center + side * width + along * length, center - side * width + along * length]
 		var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		for j in [0, 2, 1, 0, 3, 2]:
+		for j: int in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(normal)
 			st.set_uv(uv[j])
 			st.add_vertex(points[j])

@@ -50,7 +50,7 @@ static func samplers(code: String) -> Dictionary:
 		if m.get_string(4) != "":
 			units = int(m.get_string(4))
 		var rest := m.get_string(5)
-		for hint in ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]:
+		for hint: String in ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]:
 			if rest.contains(hint):
 				name = "<%s>" % hint
 				hinted[m.get_string(3)] = name

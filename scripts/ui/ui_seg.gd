@@ -52,7 +52,7 @@ func set_items(items: Array, size := 11) -> void:
 		b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
 		b.add_theme_color_override("font_disabled_color", UiKit.LINE)
 		var idx := i
-		b.pressed.connect(func():
+		b.pressed.connect(func() -> void:
 			select(idx)
 			changed.emit(idx))
 		add_child(b)

@@ -306,7 +306,7 @@ func finalize() -> void:
 		for grid in grids:
 			grid.build_regions()
 	else:
-		var task := WorkerThreadPool.add_group_task(func(g: int): grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
+		var task := WorkerThreadPool.add_group_task(func(g: int) -> void: grids[g].build_regions(), grids.size(), -1, true, "Nav: regions")
 		HNav.build_all([hnav_i, hnav_v, hnav_t])
 		World.wait_group(task)
 

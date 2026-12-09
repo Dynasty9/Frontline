@@ -92,7 +92,7 @@ static func _half_w(s: Array, y: float) -> float:
 
 ## A flush patch on a body's side between heights y0 and y1, z0 to z1 (a door,
 ## a gun port, a window): a stripe `grow` proud of the skin.
-static func _patch(k: VehicleModels, p: Node3D, key: String, st: Array, z0: float, z1: float, y0: float, y1: float, left: bool, mat: String, col, grow := 0.008) -> void:
+static func _patch(k: VehicleModels, p: Node3D, key: String, st: Array, z0: float, z1: float, y0: float, y1: float, left: bool, mat: String, col: Variant, grow := 0.008) -> void:
 	var zm := (z0 + z1) * 0.5
 	var s := VmPlane.st_at(st, zm)
 	VmPlane.stripe(k, p, key, st, z0, z1, _ang(s, y0, left), _ang(s, y1, left), mat, col, grow, 4)

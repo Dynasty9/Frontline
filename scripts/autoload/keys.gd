@@ -492,7 +492,7 @@ func title(id: String) -> String:
 static func parse(s: String) -> int:
 	var t := s.strip_edges()
 	var low := t.to_lower().replace(" ", "")
-	for m in ["mouse4", "mouse5", "middlemouse"]:
+	for m: String in ["mouse4", "mouse5", "middlemouse"]:
 		if low.ends_with(m):
 			var btn: int = {"mouse4": MOUSE_BUTTON_XBUTTON1, "mouse5": MOUSE_BUTTON_XBUTTON2, "middlemouse": MOUSE_BUTTON_MIDDLE}[m]
 			var mods := (KEY_MASK_CTRL if "ctrl" in low else 0) | (KEY_MASK_SHIFT if "shift" in low else 0) | (KEY_MASK_ALT if "alt" in low else 0)

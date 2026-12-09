@@ -48,7 +48,7 @@ static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Ve
 	p.rally = w.nav.nearest_walkable(kz_pos + p.side * (STANDOFF + 30.0))
 	# the gun at the end with more cover round it
 	var best := -1e9
-	for e in [-1.0, 1.0]:
+	for e: float in [-1.0, 1.0]:
 		var gp: Vector3 = kz_pos + p.side * STANDOFF * 0.75 + p.road * e * (KZ_HALF + 8.0)
 		var s := 1.0 - w.terrain.concealment(gp) + float(w.terrain.cov[w.terrain.idx_of(gp)]) * 0.2
 		if s > best:
@@ -123,7 +123,7 @@ func _occupy(alive: Array) -> void:
 			line.append(m)
 	if line.size() >= 4:
 		# the man furthest from the gun's end watches the far approach
-		line.sort_custom(func(a, b): return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
+		line.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
 		guard = line.pop_front()
 	var face := -side
 	var lc: Vector3 = world.nav.nearest_walkable(kz + side * STANDOFF)

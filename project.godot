@@ -38,6 +38,7 @@ LocalServer="*res://scripts/autoload/local_server.gd"
 [debug]
 
 settings/gdscript/always_track_call_stacks=true
+gdscript/warnings/untyped_declaration=1
 
 [display]
 

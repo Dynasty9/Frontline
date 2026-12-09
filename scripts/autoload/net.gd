@@ -314,7 +314,7 @@ func _on_peer_connected(id: int) -> void:
 		_arriving[id] = true
 		if not in_game:
 			_broadcast_lobby()
-		get_tree().create_timer(30.0, true, false, true).timeout.connect(func():
+		get_tree().create_timer(30.0, true, false, true).timeout.connect(func() -> void:
 			# still hasn't said who they are: not a player of this game
 			if _arriving.erase(id) and multiplayer.is_server():
 				_drop_later(id)

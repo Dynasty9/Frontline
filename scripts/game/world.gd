@@ -1143,7 +1143,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 	var c := Vector2(pos.x, pos.z)
 	if not water.is_empty():
 		var b := Basis(Vector3.UP, yaw)
-		for o in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+		for o: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
 			var q: Vector3 = pos + b * o
 			if water.wet_at(q) or water.on_deck(q):
 				return "Can't build in the water." if kind != "dock" else "A dock stands on the shore, its jetty out over the water."
@@ -2501,7 +2501,7 @@ func _load_done() -> void:
 # --- messages / roads / end of game ------------------------------------------------
 
 ## team = -1 sends to everyone. ping: Vector3 or null (shows a marker for 30 s).
-func send_msg(team: int, kind: String, text: String, ping = null) -> void:
+func send_msg(team: int, kind: String, text: String, ping: Variant = null) -> void:
 	var m := [team, kind, text, ping]
 	_show_msg(m)
 	for p in ready_peers:
@@ -2637,7 +2637,7 @@ func _rebuild_uhash() -> void:
 		for x in range(-8, 9):
 			for z in range(-8, 9):
 				perception_cells.append(Vector2i(x, z))
-		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i): return a.length_squared() < b.length_squared())
+		perception_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.length_squared() < b.length_squared())
 		# The closest two points in cells one cell apart can touch. Keep the
 		# shortest possible distance among all cells still to visit at each step.
 		perception_min_d2.resize(perception_cells.size())
@@ -3089,21 +3089,21 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var foot_mode := -1
 			if not vehs.is_empty():
 				for sq: Squad in sqs:
-					if sq.members.any(func(m: Soldier): return m.riding == null and m.can_take_orders()):
+					if sq.members.any(func(m: Soldier) -> bool: return m.riding == null and m.can_take_orders()):
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
 			var vslots := []
 			for i in m:
 				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
-			var ground := vehs.filter(func(v: Vehicle): return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
+			var ground := vehs.filter(func(v: Vehicle) -> bool: return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
 			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
 				# a long drive: a column, in order of march (the one furthest
 				# on leads), fanning out at the end from the outside in (see
 				# Vehicle.order_column)
-				ground.sort_custom(func(a: Vehicle, b: Vehicle): return (a.position - pos).dot(face) > (b.position - pos).dot(face))
+				ground.sort_custom(func(a: Vehicle, b: Vehicle) -> bool: return (a.position - pos).dot(face) > (b.position - pos).dot(face))
 				var order := range(m)
-				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
+				order.sort_custom(func(a: int, b: int) -> bool: return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
 				var end := pos - face * (6.0 if n > 0 else 0.0)
 				ground[0].order_column(null, ground[0], vslots[order[0]], end, vface)
 				for i in range(1, m):

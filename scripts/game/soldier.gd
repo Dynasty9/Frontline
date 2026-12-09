@@ -1586,7 +1586,7 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	goal = p
 	goal_kind = kind
 	move_mode = mode
-	world.nav.request_path(self, p, false, team, care, func(points: PackedVector3Array):
+	world.nav.request_path(self, p, false, team, care, func(points: PackedVector3Array) -> void:
 		if revision != _path_revision:
 			return
 		_path_pending = false
@@ -4164,7 +4164,7 @@ func _work_spot(st: Entity) -> Vector3:
 		var best_dist := INF
 		var workers: Array = world.soldiers  # reservations include crews still walking to the site
 		for i in count:
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				var p: Vector3 = st.position + basis * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
 				if not world.nav.walkable(p):
 					continue
@@ -4184,7 +4184,7 @@ func _work_spot(st: Entity) -> Vector3:
 		var arr := []
 		for p in st.cover_pts:
 			arr.append([Defs.flat(p - position).length(), p])
-		arr.sort_custom(func(a, b): return a[0] < b[0])
+		arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 		var n := mini(5, arr.size())
 		return arr[world.rng.randi() % n][1]
 	var r: float = st.radius + 0.8 if st is Structure else 2.6

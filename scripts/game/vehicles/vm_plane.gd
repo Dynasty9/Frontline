@@ -157,7 +157,7 @@ static func st_at(st: Array, z: float) -> Array:
 
 
 ## A smooth lofted body through stations (see sec()).
-static func body(k: VehicleModels, p: Node3D, key: String, st: Array, mat: String, col, n := 20, crease := 40.0, pos := Vector3.ZERO) -> Variant:
+static func body(k: VehicleModels, p: Node3D, key: String, st: Array, mat: String, col: Variant, n := 20, crease := 40.0, pos := Vector3.ZERO) -> Variant:
 	var kk := "pl_" + key
 	var rings := []
 	if not _mc.has(kk):
@@ -167,7 +167,7 @@ static func body(k: VehicleModels, p: Node3D, key: String, st: Array, mat: Strin
 
 
 ## body() and its mirror image across x = 0 (stations give their own x).
-static func body2(k: VehicleModels, p: Node3D, key: String, st: Array, mat: String, col, n := 16, crease := 40.0) -> void:
+static func body2(k: VehicleModels, p: Node3D, key: String, st: Array, mat: String, col: Variant, n := 16, crease := 40.0) -> void:
 	body(k, p, key, st, mat, col, n, crease)
 	var ms := []
 	for s in st:
@@ -185,7 +185,7 @@ static func _mx(s: Array) -> Array:
 
 ## A band round a body at z (canopy bows, intake lips, panel joints): the
 ## section there, grown by `grow`, `len` long.
-static func band(k: VehicleModels, p: Node3D, key: String, st: Array, z: float, len: float, grow: float, mat: String, col, n := 20) -> void:
+static func band(k: VehicleModels, p: Node3D, key: String, st: Array, z: float, len: float, grow: float, mat: String, col: Variant, n := 20) -> void:
 	var kk := "pl_" + key
 	var rings := []
 	if not _mc.has(kk):
@@ -384,7 +384,7 @@ static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy
 ## from z0 to z1, between section angles a0 and a1 (radians: 0 the right side's
 ## widest point, PI/2 the top, PI the left side), standing `grow` proud. Each
 ## slice is the arc closed by its chord: a thin convex sliver.
-static func stripe(k: VehicleModels, p: Node3D, key: String, st: Array, z0: float, z1: float, a0: float, a1: float, mat: String, col, grow := 0.006, steps := 6) -> void:
+static func stripe(k: VehicleModels, p: Node3D, key: String, st: Array, z0: float, z1: float, a0: float, a1: float, mat: String, col: Variant, grow := 0.006, steps := 6) -> void:
 	var kk := "pl_" + key
 	var rings := []
 	if not _mc.has(kk):
@@ -414,7 +414,7 @@ static func mouth(k: VehicleModels, p: Node3D, key: String, s: Array, inset: flo
 	var q := _sp(s)
 	var a := q.duplicate()
 	var b := q.duplicate()
-	for j in [2, 3, 4]:
+	for j: int in [2, 3, 4]:
 		a[j] = float(q[j]) * inset
 		b[j] = float(q[j]) * inset
 	a[0] = float(q[0]) + dir * 0.012
@@ -434,7 +434,7 @@ static func _foil_t(f: float) -> float:
 static func foil(le: Vector3, chord: float, th: float, up: Vector3, f0 := 0.0, f1 := 1.0, cdir := Vector3.BACK) -> PackedVector3Array:
 	return VehicleAirfoils.section(le, chord, th, up, f0, f1, cdir)
 
-static func surf(k: VehicleModels, p: Node3D, _key: String, secs: Array, mat: String, col, hinge := [], mirror := true, crease := 32.0) -> void:
+static func surf(k: VehicleModels, p: Node3D, _key: String, secs: Array, mat: String, col: Variant, hinge := [], mirror := true, crease := 32.0) -> void:
 	var cuts := []
 	for fraction: float in hinge:
 		cuts.append([[fraction], [fraction]] if fraction > 0.0 else [])
@@ -455,7 +455,7 @@ static func surf_at(secs: Array, x: float) -> Array:
 
 
 ## A rod from a to b (radius r at a, r2 at b): struts, probes, gear legs, barrels.
-static func rod(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col = null, segs := 8, r2 := -1.0, shadow := true) -> Variant:
+static func rod(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col: Variant = null, segs := 8, r2 := -1.0, shadow := true) -> Variant:
 	return VehicleFrames.tube(k, p, a, b, r, mat, col, segs, shadow, r2)
 
 
@@ -954,7 +954,7 @@ static func _buzzard(k: VehicleModels, team: int) -> void:
 	var ist := [[-2.3, 1.06, 0.24, 0.33, 0.33, 2.4, 2.4, 0.84], [-1.9, 1.05, 0.27, 0.36, 0.36, 2.4, 2.4, 0.83], [-1.2, 1.03, 0.24, 0.35, 0.36, 2.4, 2.4, 0.78],
 		[-0.2, 1.01, 0.16, 0.32, 0.34, 2.3, 2.3, 0.68], [1.2, 1.0, 0.06, 0.24, 0.26, 2.0, 2.0, 0.6]]
 	body2(k, m, "buz_int", ist, A, c, 16)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var q := _sp(ist[0])
 		q[7] = s * 0.85
 		mouth(k, m, "buz_mouth" + ("L" if s < 0.0 else ""), q, 0.8)
@@ -980,15 +980,15 @@ static func _buzzard(k: VehicleModels, team: int) -> void:
 	VehicleAircraft.pitot(k, m, Vector3(0, 1.0, -6.3), Vector3(0, 1.0, -6.95), 0.03, "gunmetal_w", null)
 	antenna(k, m, Vector3(0, 1.74, 0.9), 0.28)
 	antenna(k, m, Vector3(0, 0.38, -1.4), 0.22, true)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.36, 0.02, 0.9), Vector3(s * 0.32, 0.42, 1.0), A, c.darkened(0.15), Vector3(0, 0, s * 0.2), false)
 	# stores: gun pod on the centreline; bombs, rocket pods, Sidewinders
 	var gc := pylon(k, m, Vector3(0, 0.45, 0.2), 1.4, 0.12, c, 0.2)
 	var mz := gun_pod(k, m, gc, 2.5, 0.2, c.darkened(0.1))
 	k.mg_tip = k._tip(m, mz + Vector3(0, 0, -0.05))
 	k.gun_tip = k.mg_tip
-	for sd in [-1.0, 1.0]:
-		for x in [1.5, 2.5, 3.45]:
+	for sd: float in [-1.0, 1.0]:
+		for x: float in [1.5, 2.5, 3.45]:
 			var w := surf_at(ws, x)
 			var le: Vector3 = w[0]
 			var at := Vector3(sd * x, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.42)
@@ -1000,7 +1000,7 @@ static func _buzzard(k: VehicleModels, team: int) -> void:
 				missile(k, m, pylon(k, m, at, 0.9, 0.12, c, 0.1), 2.85, 0.064)
 	# national markings
 	wing_marks(k, m, team, ws, 3.3, 0.6)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		# (on the tail cone's upper flank, laid on the skin 6 mm proud: a flat
 		# mark at mid-flank stood off the narrowing cone and lay on its shaded
 		# lower half, which from above merged with the ground beside the
@@ -1062,7 +1062,7 @@ static func _gryphon(k: VehicleModels, team: int) -> void:
 	var ist := [[-3.65, 0.95, 0.23, 0.4, 0.38, 2.5, 2.5, 0.78], [-3.2, 0.95, 0.27, 0.42, 0.4, 2.5, 2.5, 0.78], [-2.0, 0.97, 0.25, 0.42, 0.42, 2.5, 2.5, 0.73],
 		[-0.6, 1.0, 0.14, 0.36, 0.38, 2.4, 2.4, 0.68], [0.6, 1.0, 0.05, 0.3, 0.3, 2.2, 2.2, 0.66]]
 	body2(k, m, "gry_int", ist, A, c, 16)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var q := _sp(ist[0])
 		q[7] = s * 0.78
 		mouth(k, m, "gry_mouth" + ("L" if s < 0.0 else ""), q, 0.8)
@@ -1072,10 +1072,10 @@ static func _gryphon(k: VehicleModels, team: int) -> void:
 	var ws := [[Vector3(0.75, 0.88, -1.8), 6.4, 0.36], [Vector3(2.4, 0.9, -0.05), 4.45, 0.22], [Vector3(4.0, 0.92, 1.95), 2.3, 0.12]]
 	surf(k, m, "gry_wing", ws, A, c, [0.86, 0.8])
 	# the dogtooth: a small step in the leading edge
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.03, 0.08, 0.35), Vector3(s * 2.42, 0.9, 0.08), A, c.darkened(0.2), Vector3.ZERO, false)
 	# tip rails with Sidewinders, navigation lights
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.08, 0.1, 2.3), Vector3(s * 4.06, 0.92, 2.95), A, c)
 		missile(k, m, Vector3(s * 4.06, 0.8, 2.6), 2.85, 0.064, STORE_GREY, false)
 	nav_lights(k, m, Vector3(4.1, 0.98, 2.0), 0.06)
@@ -1086,7 +1086,7 @@ static func _gryphon(k: VehicleModels, team: int) -> void:
 	# the afterburner nozzle, airbrakes on the tail cone
 	nozzle(k, m, Vector3(0, 1.05, 6.8), 0.45, 0.4, c, 0.9)
 	glow(k, m, [Vector3(0, 1.05, 7.3)], 1.2)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.03, 0.42, 0.75), Vector3(s * 0.53, 1.12, 5.4), A, c.darkened(0.15), Vector3(0, s * 0.08, 0), false)
 	# probes and antennas, the gun port low on the left
 	VehicleAircraft.pitot(k, m, Vector3(0, 0.96, -6.75), Vector3(0, 0.96, -7.3), 0.03, "gunmetal_w", null)
@@ -1097,8 +1097,8 @@ static func _gryphon(k: VehicleModels, team: int) -> void:
 	k.gun_tip = k.mg_tip
 	# stores: a centreline tank, Paveways inboard, Mavericks outboard
 	drop_tank(k, m, pylon(k, m, Vector3(0, 0.5, 0.6), 1.4, 0.16, c, 0.3), 3.6, 0.3, c)
-	for sd in [-1.0, 1.0]:
-		for x in [1.55, 3.0]:
+	for sd: float in [-1.0, 1.0]:
+		for x: float in [1.55, 3.0]:
 			var w := surf_at(ws, x)
 			var le: Vector3 = w[0]
 			var at := Vector3(sd * x, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.4)
@@ -1107,7 +1107,7 @@ static func _gryphon(k: VehicleModels, team: int) -> void:
 			else:
 				agm(k, m, pylon(k, m, at, 1.1, 0.16, c, 0.15), 2.4, 0.15)
 	wing_marks(k, m, team, ws, 2.9, 0.55)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._team_mark(m, team, Vector3(s * 0.082, 2.6, 4.15), Vector3(0.02, 0.4, 0.4))
 	# roundels above and below the wings and on the fin, the big two-digit
 	# number on the nose a Gripen wears, panel joints, the tail cone sooted
@@ -1143,7 +1143,7 @@ static func _caesar(k: VehicleModels, team: int, seed: int) -> void:
 	]
 	body(k, m, "cae_fus", st, P, c)
 	# the livery: a stripe down each flank, a pinstripe above it
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var a0 := -0.2 if s > 0.0 else PI + 0.02
 		stripe(k, m, "cae_str" + ("L" if s < 0.0 else ""), st, -3.4, 3.7, a0, a0 + 0.18, P, sc, 0.005, 5)
 		var a1 := 0.06 if s > 0.0 else PI - 0.1
@@ -1158,7 +1158,7 @@ static func _caesar(k: VehicleModels, team: int, seed: int) -> void:
 		[1.3, 1.86, 0.34, 0.29, 0.05, 3.0, 2.0], [2.0, 1.86, 0.18, 0.11, 0.05, 3.0, 2.0]], P, c, 20)
 	# door seams: the gull-wing doors' front and back edges, traced down the
 	# flank as it curves in under the cabin rather than standing straight off it
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		for z: float in [-1.1, 0.9]:
 			var flank := _flank(st, z, z, 1.3, 1.8, s)
 			var seam := []
@@ -1166,7 +1166,7 @@ static func _caesar(k: VehicleModels, team: int, seed: int) -> void:
 				seam.append(flank.point(Vector2(0.0, i / 4.0), 0.004))
 			VehicleFrames.path(k, m, seam, 0.006, "gunmetal_w", null, 4)
 	# cowl inlets and exhaust stacks, the landing light
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.18, 0.1, 0.04), Vector3(s * 0.2, 1.42, -3.44), "plain_dark", null, Vector3.ZERO, false)
 		rod(k, m, Vector3(s * 0.3, 0.92, -2.3), Vector3(s * 0.32, 0.86, -1.95), 0.04, "steel", null, 8)
 	# the wing: low, tapered, dihedral, flaps and ailerons, upturned tips
@@ -1181,7 +1181,7 @@ static func _caesar(k: VehicleModels, team: int, seed: int) -> void:
 	# fixed tricycle gear: a nose leg, spring-steel mains, wheels in spats
 	var wr := 0.22
 	rod(k, m, Vector3(0, 0.95, -2.45), Vector3(0, wr, -2.55), 0.045, "steel", Color(0.6, 0.6, 0.58), 8)
-	for s in [-1.0, 1.0, 0.0]:
+	for s: float in [-1.0, 1.0, 0.0]:
 		var wp := Vector3(s * 1.32, wr, -0.05) if s != 0.0 else Vector3(0, wr, -2.6)
 		if s != 0.0:
 			rod(k, m, Vector3(s * 0.45, 0.85, -0.1), wp + Vector3(-s * 0.1, 0.05, 0), 0.05, "car_paint", c, 8, 0.04)
@@ -1246,7 +1246,7 @@ static func _shikra(k: VehicleModels, team: int) -> void:
 	var nst := [[-3.7, 1.0, 0.5, 0.45, 0.45, 3.0, 3.0, 1.38, 0.5, 0.0], [-3.0, 1.02, 0.54, 0.48, 0.48, 3.0, 3.0, 1.38], [0.0, 1.05, 0.56, 0.5, 0.5, 2.8, 2.8, 1.38],
 		[4.0, 1.07, 0.55, 0.5, 0.5, 2.6, 2.6, 1.38], [7.0, 1.08, 0.5, 0.48, 0.48, 2.3, 2.3, 1.38], [8.2, 1.08, 0.48, 0.48, 0.48, 2.0, 2.0, 1.38]]
 	body2(k, m, "shk_nac", nst, A, c, 20)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var q: Array = _sp(nst[0]) if s > 0.0 else _mx(nst[0])
 		mouth(k, m, "shk_mouth" + ("L" if s < 0.0 else ""), q, 0.82)
 		nozzle(k, m, Vector3(s * 1.38, 1.08, 8.55), 0.47, 0.7, c, 0.86)
@@ -1259,7 +1259,7 @@ static func _shikra(k: VehicleModels, team: int) -> void:
 	body2(k, m, "shk_boom", [[3.0, 1.2, 0.0, 0.0, 0.0, 2, 2, 2.05], [3.8, 1.2, 0.15, 0.14, 0.14, 2, 2, 2.05], [8.2, 1.2, 0.15, 0.14, 0.14, 2, 2, 2.05], [9.4, 1.2, 0.04, 0.05, 0.04, 2, 2, 2.05]], A, c, 12)
 	surf(k, m, "shk_stab", [[Vector3(2.22, 1.2, 6.0), 3.0, 0.14], [Vector3(4.85, 1.18, 8.0), 1.15, 0.06]], A, c, [])
 	surf(k, m, "shk_fin", [[Vector3(1.42, 1.6, 3.9), 2.9, 0.16], [Vector3(2.42, 3.67, 6.0), 1.2, 0.07]], A, c2, [])
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._cyl(m, 0.07, 0.07, 0.16, Vector3(s * 1.5, 1.62, 5.2), Vector3(0, 0, s * 0.45), "gunmetal_w", null, 8, false)
 	# the sting between the nozzles
 	body(k, m, "shk_sting", [[6.5, 1.42, 0.0, 0.0, 0.0], [7.0, 1.42, 0.28, 0.22, 0.22], [9.0, 1.4, 0.26, 0.2, 0.2], [10.0, 1.4, 0.1, 0.09, 0.09]], A, c, 14)
@@ -1271,9 +1271,9 @@ static func _shikra(k: VehicleModels, team: int) -> void:
 	antenna(k, m, Vector3(0, 1.2, 3.5), 0.2, true)
 	nav_lights(k, m, Vector3(7.08, 1.47, 4.4), 0.06)
 	# stores: Kh-38s under the nacelles, KAB bombs and R-73s under the wings
-	for sd in [-1.0, 1.0]:
+	for sd: float in [-1.0, 1.0]:
 		agm(k, m, pylon(k, m, Vector3(sd * 1.38, 0.6, 0.6), 1.6, 0.14, c, 0.17), 3.6, 0.17)
-		for x in [3.4, 5.4]:
+		for x: float in [3.4, 5.4]:
 			var w := surf_at(ws, x)
 			var le: Vector3 = w[0]
 			var at := Vector3(sd * x, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.42)
@@ -1282,7 +1282,7 @@ static func _shikra(k: VehicleModels, team: int) -> void:
 			else:
 				missile(k, m, pylon(k, m, at, 1.0, 0.14, c, 0.08), 2.9, 0.08)
 	wing_marks(k, m, team, ws, 5.9, 0.65)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._team_mark(m, team, Vector3(s * 1.95, 1.08, 2.5), Vector3(0.02, 0.36, 0.36))
 	# the paint a Su-57 wears: red stars above and below the wings and on the
 	# fins, the bort number red edged white on the nose, panel joints over
@@ -1341,7 +1341,7 @@ static func _neophron(k: VehicleModels, team: int) -> void:
 	var nst := [[-1.7, 0.74, 0.32, 0.35, 0.35, 2.8, 2.8, 0.7, -0.4, 0.0], [-1.2, 0.74, 0.36, 0.38, 0.38, 2.8, 2.8, 0.7], [1.0, 0.74, 0.37, 0.4, 0.4, 2.6, 2.6, 0.68],
 		[3.0, 0.76, 0.34, 0.36, 0.36, 2.4, 2.4, 0.64], [3.95, 0.78, 0.3, 0.3, 0.3, 2.2, 2.2, 0.62]]
 	body2(k, m, "neo_nac", nst, A, c, 18)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var q: Array = _sp(nst[0]) if s > 0.0 else _mx(nst[0])
 		mouth(k, m, "neo_mouth" + ("L" if s < 0.0 else ""), q, 0.8)
 		nozzle(k, m, Vector3(s * 0.62, 0.78, 4.08), 0.28, 0.26, c, 0.92)
@@ -1354,7 +1354,7 @@ static func _neophron(k: VehicleModels, team: int) -> void:
 	beacon(k, m, Vector3(0, 3.55, 4.42))
 	surf(k, m, "neo_stab", [[Vector3(0.3, 1.2, 3.55), 1.6, 0.12], [Vector3(2.25, 1.15, 4.35), 0.75, 0.06]], A, c, [])
 	# tip rails with R-73s, lights, probes, antennas
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.08, 0.1, 1.6), Vector3(s * 4.98, 1.36, 1.9), A, c)
 		missile(k, m, Vector3(s * 4.98, 1.25, 1.6), 2.9, 0.08, STORE_GREY, false)
 	nav_lights(k, m, Vector3(5.0, 1.42, 1.3), 0.06)
@@ -1366,8 +1366,8 @@ static func _neophron(k: VehicleModels, team: int) -> void:
 	var mz := gun_pod(k, m, gc, 2.4, 0.2, c.darkened(0.1))
 	k.mg_tip = k._tip(m, mz + Vector3(0, 0, -0.05))
 	k.gun_tip = k.mg_tip
-	for sd in [-1.0, 1.0]:
-		for x in [1.7, 2.8, 3.85]:
+	for sd: float in [-1.0, 1.0]:
+		for x: float in [1.7, 2.8, 3.85]:
 			var w := surf_at(ws, x)
 			var le: Vector3 = w[0]
 			var at := Vector3(sd * x, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.42)
@@ -1378,7 +1378,7 @@ static func _neophron(k: VehicleModels, team: int) -> void:
 			else:
 				missile(k, m, pylon(k, m, at, 0.9, 0.14, c, 0.08), 2.9, 0.08)
 	wing_marks(k, m, team, ws, 3.6, 0.5)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._team_mark(m, team, Vector3(s * 0.068, 2.9, 3.8), Vector3(0.02, 0.36, 0.36))
 	# a Yak-130's paint: red stars above and below the wings and on the fin,
 	# the bort number under the cockpit, panel joints, the nacelles sooted
@@ -1440,7 +1440,7 @@ static func _greyhawk(k: VehicleModels, team: int) -> void:
 	var sst := [[1.5, 0.6, 0.15, 0.1, 0.12, 2.5, 2.5, 0, 0.5], [2.1, 0.6, 0.17, 0.11, 0.13, 2.5, 2.5], [3.1, 0.66, 0.1, 0.08, 0.08]]
 	body(k, m, "gh_scoop", sst, A, c, 14)
 	mouth(k, m, "gh_scoopm", sst[0], 0.7)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.turbine_exhaust(k, m, Vector3(s * 0.25, 1.02, 3.5), Vector3(s * 0.36, 1.0, 3.9), 0.06, 0.06)
 	prop(k, m, "gh_prop", Vector3(0, 1.08, 5.2), 1.08, 3, 0.2, 0.15, Vector3.ZERO, true, Color(0.3, 0.31, 0.32))
 	# antennas: the satcom blades, the belly whips
@@ -1448,7 +1448,7 @@ static func _greyhawk(k: VehicleModels, team: int) -> void:
 	antenna(k, m, Vector3(0, 1.44, 0.6), 0.18, false, c.darkened(0.4))
 	antenna(k, m, Vector3(0, 0.56, -1.8), 0.2, true, c.darkened(0.4))
 	# two pylons, a Paveway on each
-	for sd in [-1.0, 1.0]:
+	for sd: float in [-1.0, 1.0]:
 		var w := surf_at(ws, 2.9)
 		var le: Vector3 = w[0]
 		var at := Vector3(sd * 2.9, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.42)
@@ -1459,7 +1459,7 @@ static func _greyhawk(k: VehicleModels, team: int) -> void:
 	# small on the rear fuselage, the turboprop's exhaust sooting the flanks
 	fin_paint(k, m, [[Vector3(0.12, 1.25, 3.2), 1.05, 0.09], [Vector3(1.8, 2.75, 3.8), 0.55, 0.04]], [[VehicleAircraft.lettering("CH", 0.2, "tail"), c.darkened(0.55)]], 3.62, 1.95, true)
 	side_text(k, m, st, "40" + number(k, "11", 2, 1, 5), 2.6, 1.0, 0.12, c.darkened(0.55))
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleAircraft.paint(k, m, VehicleAircraft.face(Vector3(s * 0.3, 1.0, 3.95), Vector3(s, 0, 0), Vector3.BACK, side_skin(st, s)), VehicleAircraft.soot(0.9, 0.16, A, c), A)
 
 
@@ -1503,14 +1503,14 @@ static func _sentinel(k: VehicleModels, team: int) -> void:
 	wing_lines(k, m, ws, [4.4, 7.4], [0.12, 0.76], 2.75, 9.3, 0.97, c.darkened(0.3), 0.02)
 	nav_lights(k, m, Vector3(9.47, yc + 0.12, 3.8), 0.05)
 	# body elevons along the inner trailing edges
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var a := Vector3(s * 3.1, yc, 2.95)
 		var b := Vector3(s * 0.9, yc, 4.95)
 		var mid := (a + b) * 0.5
 		k._box(m, Vector3(0.012, 0.02, a.distance_to(b)), mid + Vector3(0, 0.12, -0.25), "gunmetal_w", null, Vector3(0, atan2(b.x - a.x, b.z - a.z), 0), false)
 	# the sensor window under the nose, belly doors, the hook, antennas
 	k._box(m, Vector3(0.3, 0.02, 0.4), Vector3(0, yc - 0.12, -4.4), "glass", null, Vector3(0.1, 0, 0), false)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.012, 0.02, 2.8), Vector3(s * 0.55, yc - 0.31, -0.6), "gunmetal_w", null, Vector3.ZERO, false)
 	k._box(m, Vector3(1.1, 0.02, 0.012), Vector3(0, yc - 0.31, -2.0), "gunmetal_w", null, Vector3.ZERO, false)
 	k._box(m, Vector3(1.1, 0.02, 0.012), Vector3(0, yc - 0.31, 0.8), "gunmetal_w", null, Vector3.ZERO, false)
@@ -1568,15 +1568,15 @@ static func _fenghuang(k: VehicleModels, team: int) -> void:
 	# fixed tricycle gear
 	rod(k, m, Vector3(0, 0.58, -1.95), Vector3(0, 0.12, -2.0), 0.022, "steel", Color(0.55, 0.55, 0.52), 6)
 	k._cyl(m, 0.11, 0.11, 0.06, Vector3(0, 0.11, -2.0), Vector3(0, 0, PI / 2), "rubber", null, 12)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		rod(k, m, Vector3(s * 0.18, 0.6, 0.5), Vector3(s * 0.72, 0.14, 0.55), 0.025, "steel", Color(0.55, 0.55, 0.52), 6)
 		k._cyl(m, 0.13, 0.13, 0.07, Vector3(s * 0.74, 0.13, 0.55), Vector3(0, 0, PI / 2), "rubber", null, 12)
 	# antennas: the satcom blade, a whip raked back under the belly
 	antenna(k, m, Vector3(0, 1.18, -0.6), 0.14, false, c.darkened(0.4))
 	VehicleFittings.antenna(k, m, Vector3(0, 0.55, 0.0), 0.0, Vector3(0, -0.25, 0.3), 0.008, "gunmetal_w", null, "whip")
 	# four small missiles, two under each wing
-	for sd in [-1.0, 1.0]:
-		for x in [1.3, 2.3]:
+	for sd: float in [-1.0, 1.0]:
+		for x: float in [1.3, 2.3]:
 			var w := surf_at(ws, x)
 			var le: Vector3 = w[0]
 			var at := Vector3(sd * x, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.45)
@@ -1678,14 +1678,14 @@ static func _xian(k: VehicleModels, team: int) -> void:
 	# the chin turret: a twin 23 mm that traverses
 	k.turret = k._pivot(m, Vector3(0, 1.05, -7.2))
 	VehicleAircraft.chin_turret(k, k.turret, Vector3(0, -0.05, 0), Vector2(0.36, 0.36), 0.54, Vector3(0, -0.15, -0.3), Vector3(0.36, 0.3, 0.5), A, c2, 0.0, Vector3.ZERO, true, 14)
-	for x in [-0.09, 0.09]:
+	for x: float in [-0.09, 0.09]:
 		rod(k, k.turret, Vector3(x, -0.15, -0.5), Vector3(x, -0.15, -1.75), 0.04, "gunmetal_w", null, 8, -1.0, false)
 		k._cyl(k.turret, 0.055, 0.055, 0.14, Vector3(x, -0.15, -1.7), Vector3(PI / 2, 0, 0), "gunmetal_w", null, 8, false)
 	k.mg_tip = k._tip(k.turret, Vector3(0, -0.15, -1.8))
 	# troop doors on both sides, hinged at their front edges, a window in each
 	# and another aft of it, all fitted to the curved flanks; the rear ramp
 	var square := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		VehicleDoors.closed(k, m, _flank(st, -2.2, -0.2, 1.1, 2.8, s), square, [Vector2(0.08, 0.2), Vector2(0.08, 0.8)], Vector2(0.85, 0.55), A, c, "light", 2)
 		VehicleGlazing.polygon(k, m, _flank(st, -1.45, -0.95, 2.32, 2.68, s), square, false, null, 0.012, 1, 0.012)
 		VehicleGlazing.polygon(k, m, _flank(st, 1.55, 2.05, 2.32, 2.68, s), square, false, null, 0.012, 1)
@@ -1698,7 +1698,7 @@ static func _xian(k: VehicleModels, team: int) -> void:
 	# the wing's joints from above: the front spar ahead of the fan, the
 	# crank, the aileron's split (none across the fan's ring)
 	wing_lines(k, m, ws, [2.6, 5.6, 7.0], [0.12], 1.3, 7.9, 0.97, c.darkened(0.42), 0.024)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var w := surf_at(ws, 4.0)
 		var le: Vector3 = w[0]
 		var fz := le.z + float(w[1]) * 0.45
@@ -1709,8 +1709,8 @@ static func _xian(k: VehicleModels, team: int) -> void:
 	# stub wings below, with their stores
 	var sw := [[Vector3(1.2, 1.55, -1.9), 2.0, 0.22], [Vector3(3.4, 1.5, -1.6), 1.5, 0.15]]
 	surf(k, m, "xi_stub", sw, A, c, [])
-	for sd in [-1.0, 1.0]:
-		for x in [2.1, 3.05]:
+	for sd: float in [-1.0, 1.0]:
+		for x: float in [2.1, 3.05]:
 			var w := surf_at(sw, x)
 			var le: Vector3 = w[0]
 			var at := Vector3(sd * x, le.y - float(w[2]) * 0.3, le.z + float(w[1]) * 0.45)
@@ -1721,7 +1721,7 @@ static func _xian(k: VehicleModels, team: int) -> void:
 				# held up to it by two strap cradles
 				var rc := pylon(k, m, at, 0.9, 0.12, c, 0.0)
 				k._box(m, Vector3(0.42, 0.08, 1.4), rc + Vector3(0, -0.03, 0.1), "gunmetal_w")
-				for o in [Vector2(-0.09, -0.16), Vector2(0.09, -0.16), Vector2(-0.09, -0.34), Vector2(0.09, -0.34)]:
+				for o: Vector2 in [Vector2(-0.09, -0.16), Vector2(0.09, -0.16), Vector2(-0.09, -0.34), Vector2(0.09, -0.34)]:
 					VehicleWeapons.launch_tube(k, m, rc + Vector3(o.x, o.y, 0.05), 0.09, 1.7, "paint", Color(0.36, 0.38, 0.3))
 				for z: float in [-0.4, 0.5]:
 					for side: float in [-0.19, 0.19]:
@@ -1729,7 +1729,7 @@ static func _xian(k: VehicleModels, team: int) -> void:
 					k._box(m, Vector3(0.4, 0.02, 0.05), rc + Vector3(0, -0.44, z), "gunmetal_w", null, Vector3.ZERO, false)
 	# twin turbofans high on the back, vectoring nozzles, a fairing between them
 	body(k, m, "xi_dorsal", [[0.6, 3.25, 0.0, 0.0, 0.0], [1.4, 3.3, 0.55, 0.3, 0.1], [5.5, 3.3, 0.6, 0.28, 0.1], [7.2, 3.15, 0.2, 0.1, 0.1]], A, c, 16)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var nx: float = s * 0.95
 		var nst := [[1.2, 3.72, 0.55, 0.55, 0.55, 2.2, 2.2, nx, 0.3], [1.6, 3.72, 0.62, 0.62, 0.6, 2.2, 2.2, nx], [4.0, 3.72, 0.62, 0.62, 0.6, 2.3, 2.3, nx],
 			[6.2, 3.7, 0.5, 0.48, 0.48, 2.6, 2.6, nx], [6.7, 3.68, 0.45, 0.42, 0.42, 3.0, 3.0, nx]]
@@ -1750,7 +1750,7 @@ static func _xian(k: VehicleModels, team: int) -> void:
 	k._add(m, Res.sphere(0.2, 12), "glass", null, Vector3(0, 1.62, -8.6), Vector3.ZERO, Vector3(1, 0.8, 1))
 	k.gun_tip = k.mg_tip
 	wing_marks(k, m, team, ws, 6.7, 0.8)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		k._team_mark(m, team, Vector3(s * 1.28, 2.2, 2.9), Vector3(0.02, 0.6, 0.6))
 	# red stars on the flanks aft, the wings' roots and the tails, the bort
 	# number red edged white on the nose under the gunner

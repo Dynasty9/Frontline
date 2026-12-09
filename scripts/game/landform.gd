@@ -531,8 +531,8 @@ static func _crag_at(u: float, v: float) -> float:
 func fits(p: Vector3, footprint: Vector2, yaw: float, tolerance := 0.35) -> bool:
 	var basis := Basis(Vector3.UP, yaw)
 	var h := height(p)
-	for z in [-1.0, 0.0, 1.0]:
-		for x in [-1.0, 0.0, 1.0]:
+	for z: float in [-1.0, 0.0, 1.0]:
+		for x: float in [-1.0, 0.0, 1.0]:
 			if absf(height(p + basis * Vector3(x * footprint.x, 0, z * footprint.y)) - h) > tolerance:
 				return false
 	return true

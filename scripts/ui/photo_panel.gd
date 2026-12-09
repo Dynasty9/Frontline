@@ -109,14 +109,14 @@ func _ready() -> void:
 		var sg := UiSeg.make(["1×", "2×"], 0)
 		sg.set_tooltip("Supersample: draw the picture at twice the resolution and scale it down, for cleaner edges.")
 		sg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		sg.changed.connect(func(i: int):
+		sg.changed.connect(func(i: int) -> void:
 			if not _syncing:
 				photo.set_value("supersample", i == 1))
 		crow.add_child(sg)
 		_rows["supersample"] = [sg, null, crow]
 	var cap := UiKit.primary_button("Capture", 0, 32, 13)
 	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cap.pressed.connect(func(): photo.capture())
+	cap.pressed.connect(func() -> void: photo.capture())
 	crow.add_child(cap)
 	_section(vb, "Keys")
 	vb.add_child(_keys())
@@ -142,7 +142,7 @@ func _ready() -> void:
 	_toast_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	th.add_child(_toast_head)
 	_toast_show = UiKit.button("Show", "quiet", 0, 20)
-	_toast_show.pressed.connect(func(): OS.shell_show_in_file_manager(ProjectSettings.globalize_path(_toast_path)))
+	_toast_show.pressed.connect(func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path(_toast_path)))
 	th.add_child(_toast_show)
 	tv.add_child(th)
 	_toast_file = UiKit.mono_label("", 12, UiKit.TEXT)
@@ -215,11 +215,11 @@ func _slider(parent: Control, key: String, text: String, lo: float, hi: float, s
 	vl.custom_minimum_size = Vector2(VALUE_W, 0)
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hb.add_child(vl)
-	sl.value_changed.connect(func(v: float):
+	sl.value_changed.connect(func(v: float) -> void:
 		if not _syncing:
 			photo.set_value(key, _from_slider(key, v)))
 	# let go, the keys go back to flying the camera (an arrow key would move both)
-	sl.drag_ended.connect(func(_c: bool): sl.release_focus())
+	sl.drag_ended.connect(func(_c: bool) -> void: sl.release_focus())
 	_rows[key] = [sl, vl, hb]
 
 
@@ -232,7 +232,7 @@ func _option(parent: Control, key: String, text: String, items: Array) -> void:
 		ob.add_item(String(it))
 	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ob.custom_minimum_size = Vector2(0, 26)
-	ob.item_selected.connect(func(i: int):
+	ob.item_selected.connect(func(i: int) -> void:
 		if not _syncing:
 			photo.set_value(key, PhotoMode.MOODS[i] if key == "mood" else i))
 	hb.add_child(ob)
@@ -244,7 +244,7 @@ func _seg(parent: Control, key: String, text: String, items: Array) -> void:
 	var hb := _row(parent, key, text)
 	var sg := UiSeg.make(items, 0)
 	sg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	sg.changed.connect(func(i: int):
+	sg.changed.connect(func(i: int) -> void:
 		if not _syncing:
 			photo.set_value(key, i == 1))
 	hb.add_child(sg)
@@ -284,7 +284,7 @@ func _lens_row() -> HBoxContainer:
 		b.add_theme_color_override("font_pressed_color", UiKit.ON_ACCENT)
 		b.add_theme_color_override("font_hover_pressed_color", UiKit.ON_ACCENT)
 		var key: String = it[0]
-		b.toggled.connect(func(pressed: bool):
+		b.toggled.connect(func(pressed: bool) -> void:
 			if not _syncing:
 				photo.set_value(key, pressed))
 		hb.add_child(b)

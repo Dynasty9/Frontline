@@ -168,8 +168,8 @@ func plan_town(c: Vector3) -> void:
 		for i in 4:
 			pieces.append([c + ax * stops[i], c + ax * stops[i + 1], true])
 	var ring := []
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
+	for sx: int in [-1, 1]:
+		for sz: int in [-1, 1]:
 			ring.append([Vector3(0, 0, sz), Vector3(sx, 0, sz)])
 			ring.append([Vector3(sx, 0, 0), Vector3(sx, 0, sz)])
 	for i in range(ring.size() - 1, 0, -1):
@@ -206,7 +206,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var vs := TrenchNet.snap_pos((south.back() as Vector3).lerp(s_end + Vector3(0, 0, 14), 0.5))
 		hamlets.append({"c": vs, "d": Vector3.FORWARD})
 		mg._wobble(south, south.back(), vs + Vector3(0, 0, 20))
-		for o in [20.0, 7.0, -7.0, -20.0]:
+		for o: float in [20.0, 7.0, -7.0, -20.0]:
 			south.append(vs + Vector3(0, 0, o))
 	mg._wobble(south, south.back(), s_end + Vector3(0, 0, 14))
 	south.append(s_end + Vector3(0, 0, 14))
@@ -216,7 +216,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var vn := TrenchNet.snap_pos((north.back() as Vector3).lerp(hq1 + Vector3(-14.0, 0, 12.0), 0.5))
 		hamlets.append({"c": vn, "d": Vector3.FORWARD})
 		mg._wobble(north, north.back(), vn + Vector3(0, 0, 20))
-		for o in [20.0, 7.0, -7.0, -20.0]:
+		for o: float in [20.0, 7.0, -7.0, -20.0]:
 			north.append(vn + Vector3(0, 0, o))
 	mg._wobble(north, north.back(), hq1 + Vector3(-14.0, 0, 12.0))
 	north.append(hq1 + Vector3(-14.0, 0, 12.0))
@@ -234,7 +234,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var h := TrenchNet.snap_pos(Vector3(hx, 0, lerpf((west[0] as Vector3).z, c.z, 0.55)))
 		hamlets.append({"c": h, "d": Vector3.RIGHT})
 		mg._wobble(west, west[0], h - Vector3(20, 0, 0))
-		for o in [-20.0, -7.0, 7.0, 20.0]:
+		for o: float in [-20.0, -7.0, 7.0, 20.0]:
 			west.append(h + Vector3(o, 0, 0))
 		mg._wobble(west, west.back(), w_end - Vector3(14, 0, 0))
 	else:
@@ -246,7 +246,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 		var h2 := TrenchNet.snap_pos(Vector3(hx2, 0, lerpf(c.z, east_far.z, 0.45)))
 		hamlets.append({"c": h2, "d": Vector3.RIGHT})
 		mg._wobble(east, east.back(), h2 - Vector3(20, 0, 0))
-		for o in [-20.0, -7.0, 7.0, 20.0]:
+		for o: float in [-20.0, -7.0, 7.0, 20.0]:
 			east.append(h2 + Vector3(o, 0, 0))
 		mg._wobble(east, east.back(), east_far)
 	else:
@@ -482,7 +482,7 @@ func lots() -> void:
 	_square(pc_, q)
 	# then every street's lots, main streets first so the corner houses face them
 	var order := pieces.duplicate()
-	order.sort_custom(func(x, y): return int(x[2]) > int(y[2]))
+	order.sort_custom(func(x, y) -> bool: return int(x[2]) > int(y[2]))
 	# the middle of town first: the main streets' inner stretches built up
 	# as a high street, shop by shop shoulder to shoulder; the yards behind
 	# them once they all stand, so none runs into the next street's backs
@@ -958,7 +958,7 @@ func _curb_crossing(front: Vector3, n: Vector3, d: Vector3, width: float) -> boo
 		var crossing := Defs.flat(p + along * middle)
 		crossing.y = world.terrain.landform.height(crossing)
 		decor[i] = [entry[0] + "_crossing", crossing, entry[2], [Vector3(end - start, size.y, size.z), low - Vector2.ONE * middle]]
-		for interval in [Vector2(-size.x * 0.5, start), Vector2(end, size.x * 0.5)]:
+		for interval: Vector2 in [Vector2(-size.x * 0.5, start), Vector2(end, size.x * 0.5)]:
 			if interval.y - interval.x > 0.01:
 				_d(entry[0], Defs.flat(p + along * (interval.x + interval.y) * 0.5), entry[2], Vector3(interval.y - interval.x, size.y, size.z))
 		cut = true
@@ -2203,7 +2203,7 @@ func _road_verges() -> void:
 			var direction := Defs.flat(poly[i] - start) / length
 			while next < along + length:
 				var centerline := start + direction * (next - along)
-				for side in [-1.0, 1.0]:
+				for side: float in [-1.0, 1.0]:
 					var p: Vector3 = centerline + _perp(direction) * side * scatter.randf_range(3.7, 4.1)
 					if rect.grow(8.0).has_point(Vector2(p.x, p.z)) or _road_dist(p, 3.4) < 3.4:
 						continue

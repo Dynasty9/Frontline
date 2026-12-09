@@ -31,7 +31,7 @@ func _ready() -> void:
 	list.focus_mode = Control.FOCUS_NONE
 	list.add_theme_font_override("font", UiKit.mono(400))
 	list.add_theme_font_size_override("font_size", 14)
-	list.item_clicked.connect(func(index: int, _pos: Vector2, button: int):
+	list.item_clicked.connect(func(index: int, _pos: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_LEFT:
 			accept(index))
 	box.add_child(list)

@@ -1433,7 +1433,7 @@ func _debug_gpu() -> void:
 		_gpu_ms[k].append(ms)
 	if k == 1 and _gpu_after_step == 4 and int(_clock_step / TimeOfDay.STEP) % 30 == 0 and _gpu_ms[0].size() > 10:
 		var out := []
-		for i in [1, 2, 0]:
+		for i: int in [1, 2, 0]:
 			var a := _gpu_ms[i].duplicate()
 			a.sort()
 			if a.is_empty():

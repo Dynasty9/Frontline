@@ -91,11 +91,11 @@ func _ready() -> void:
 	password = LineEdit.new()
 	password.placeholder_text = "8 characters or more"
 	password.secret = true
-	password.text_submitted.connect(func(_t): _submit())
+	password.text_submitted.connect(func(_t) -> void: _submit())
 	callsign = LineEdit.new()
 	callsign.placeholder_text = "What other players see"
 	callsign.max_length = 20
-	callsign.text_submitted.connect(func(_t): _submit())
+	callsign.text_submitted.connect(func(_t) -> void: _submit())
 	for f in [[email, "Email"], [password, "Password"], [callsign, "Callsign"]]:
 		v.add_child(_field(f[0], String(f[1])))
 	v.add_child(_gap(4))
@@ -103,17 +103,17 @@ func _ready() -> void:
 	_row.add_theme_constant_override("separation", 10)
 	v.add_child(_row)
 	_close = UiKit.button("Close", "quiet")
-	_close.pressed.connect(func(): Sfx.ui("click"); visible = false; closed.emit())
+	_close.pressed.connect(func() -> void: Sfx.ui("click"); visible = false; closed.emit())
 	_row.add_child(_close)
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(fill)
 	_switch = UiKit.button("", "quiet")
-	_switch.pressed.connect(func(): Sfx.ui("click"); _set_mode(not _create))
+	_switch.pressed.connect(func() -> void: Sfx.ui("click"); _set_mode(not _create))
 	_switch.add_theme_color_override("font_color", UiKit.ACCENT)
 	_row.add_child(_switch)
 	_go = UiKit.primary_button("", 170, 36, 13)
-	_go.pressed.connect(func(): Sfx.ui("click"); _submit())
+	_go.pressed.connect(func() -> void: Sfx.ui("click"); _submit())
 	_row.add_child(_go)
 	msg = UiKit.label("", 13, UiKit.DIM)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

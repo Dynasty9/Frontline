@@ -16,7 +16,7 @@ static func make(s: Vector3, b: float) -> BevelMesh:
 	var idx := PackedInt32Array()
 	# the six faces
 	for a in 3:
-		for sa in [-1.0, 1.0]:
+		for sa: float in [-1.0, 1.0]:
 			var u := (a + 1) % 3
 			var v := (a + 2) % 3
 			var n := Vector3.ZERO
@@ -33,8 +33,8 @@ static func make(s: Vector3, b: float) -> BevelMesh:
 	for a in 3:
 		for c in range(a + 1, 3):
 			var k := 3 - a - c
-			for sa in [-1.0, 1.0]:
-				for sc in [-1.0, 1.0]:
+			for sa: float in [-1.0, 1.0]:
+				for sc: float in [-1.0, 1.0]:
 					var n2 := Vector3.ZERO
 					n2[a] = sa
 					n2[c] = sc
@@ -47,9 +47,9 @@ static func make(s: Vector3, b: float) -> BevelMesh:
 						pts2.append(p2)
 					_poly(pts2, n2.normalized(), verts, norms, uvs, idx)
 	# the eight corners
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
 				var pts3: Array[Vector3] = [Vector3(sx * h.x, sy * i.y, sz * i.z), Vector3(sx * i.x, sy * h.y, sz * i.z), Vector3(sx * i.x, sy * i.y, sz * h.z)]
 				_poly(pts3, Vector3(sx, sy, sz).normalized(), verts, norms, uvs, idx)
 	var arrays := []
