@@ -111,9 +111,9 @@ func get_leader() -> Soldier:
 	if leader and had:
 		world.stat("leader_succession")
 		if team == 1:
-			leader.say(_pick(["I lead now! Follow me!", "Brothers, on me!", "I'm in command!"]), true)
+			leader.say(_pick(Barks.NEW_LEADER[1]), true)
 		else:
-			leader.say(_pick(["Sarge is down, I've got command!", "On me! I'm taking the squad!", "I've got it, form on me!"]), true)
+			leader.say(_pick(Barks.NEW_LEADER[0]), true)
 	return leader
 
 
@@ -444,7 +444,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> voi
 		for i in mems.size():
 			mems[i].cmd_move(slots[i], mode, facing)
 	var sayer: Soldier = ld if ld else mems[0]
-	sayer.say(_pick(["Moving!", "Move up!", "On me!", "Let's go!", "Copy, moving."]) if owner >= 0 else _pick(["Copy, moving to %s." % Defs.grid_ref(pos), "Roger, %s. On me!" % Defs.grid_ref(pos), "Moving to %s." % Defs.grid_ref(pos)]), true)
+	sayer.say(_pick(Barks.MOVE) if owner >= 0 else _pick(Barks.MOVE_TO) % Defs.grid_ref(pos), true)
 
 
 ## Followers can receive the new order before the leader takes the first step.
@@ -714,7 +714,7 @@ func order_attack(t: Entity) -> void:
 	var slots := _assign(formation(pos, facing, mems.size()), mems)
 	for i in mems.size():
 		mems[i].cmd_attack(t, slots[i])
-	mems[0].say(_pick(["Engaging!", "Target spotted, moving in!", "Light 'em up!"]), true)
+	mems[0].say(_pick(Barks.ENGAGE), true)
 
 
 func order_stop() -> void:
@@ -753,7 +753,7 @@ func order_work(t: Entity) -> void:
 			m.hold_pos = t.position
 			m.start_build(t)
 	if not members.is_empty():
-		members[0].say(_pick(["On it.", "Get building!", "Let's get this up."]), true)
+		members[0].say(_pick(Barks.BUILD), true)
 
 
 ## Has the squad a living engineer (who can blow a bridge)?
@@ -790,7 +790,7 @@ func order_demolish(st: Structure, hold := false) -> void:
 			m.go_to(world.nav.nearest_walkable(st.charge_cover(m.position)), "slot", 1)
 	if any:
 		world.stat("bridge_charging")
-		members[0].say(_pick(["Rigging it to blow.", "Charges on the bridge, go!", "Let's drop this bridge."]), true)
+		members[0].say(_pick(Barks.RIG), true)
 
 
 ## The charges are set (or there's no bridge left to set them on): everyone off
@@ -808,9 +808,9 @@ func on_charges_set(st: Structure) -> void:
 	var back := st.charge_cover(centroid())
 	order_move(back, Defs.flat(st.position - back).normalized(), 1)
 	if st.armed and not members.is_empty():
-		members[0].say(_pick(["Bridge is wired.", "Charges in, ready to fire.", "She's rigged."]), true)
+		members[0].say(_pick(Barks.RIGGED), true)
 	elif st.fuse_t >= 0.0 and not members.is_empty():
-		members[0].say(_pick(["Fire in the hole!", "Charges set, get back!", "Clear the bridge!"]), true)
+		members[0].say(_pick(Barks.BLOW), true)
 
 
 ## Everyone who fits climbs into a friendly vehicle; it carries them until
@@ -828,7 +828,7 @@ func order_board(v: Vehicle) -> void:
 			m.order_board(v)
 			n += 1
 	if n > 0:
-		members[0].say(_pick(["Mount up!", "Everybody in!", "Load up, let's go!"]), true)
+		members[0].say(_pick(Barks.MOUNT), true)
 
 
 func order_enter(st: Structure) -> void:
@@ -849,7 +849,7 @@ func order_enter(st: Structure) -> void:
 		for m in members:
 			m.cmd_garrison(st)
 		if not members.is_empty():
-			members[0].say(_pick(["Into the bunker!", "Get inside!", "Man the slits!"]), true)
+			members[0].say(_pick(Barks.BUNKER), true)
 		return
 	if st.is_mount():
 		var best: Soldier = null
@@ -904,7 +904,7 @@ func order_defend(pos: Vector3, face: Vector3, direct := false) -> void:
 		mems[i].leash = 7.0
 	# a fresh position the enemy doesn't know about: let them come close
 	ambush = not in_combat()
-	mems[0].say(_pick(["Dig in here!", "Hold this line!", "Find cover, watch your front!", "We hold here.", "Nobody gets past us."]), true)
+	mems[0].say(_pick(Barks.HOLD), true)
 
 
 ## Attack-move: push towards `pos` in bounds, one fire team dashing from cover
@@ -932,7 +932,7 @@ func order_assault(pos: Vector3, face: Vector3, deliberate := true) -> void:
 	_next_bound()
 	var lead := alive_members()
 	if not lead.is_empty():
-		lead[0].say(_pick(["Advance! Bounding, by teams!", "Move up, cover to cover!", "Let's push! Watch your sectors!", "Go, go! I'll cover!"]), true)
+		lead[0].say(_pick(Barks.ADVANCE), true)
 
 
 func _next_bound(leg_max := 14.0) -> void:
@@ -956,7 +956,7 @@ func _next_bound(leg_max := 14.0) -> void:
 	bound_team = 1 - bound_team
 	bound_t = world.time + 12.0
 	if group.size() > 0 and mems.size() > 2 and world.rng.randf() < 0.35:
-		group[0].say(_pick(["Moving!", "Covering!", "Set! Move up!", "Go!"]), false)
+		group[0].say(_pick(Barks.BOUND), false)
 
 
 ## Fire and movement: in contact the squad keeps closing in short rushes, one
@@ -983,7 +983,7 @@ func _assault_logic() -> void:
 		if world.time > bound_t:
 			bound_t = world.time + 5.0
 			if world.rng.randf() < 0.3:
-				alive[0].say(_pick(["We're pinned!", "Can't move, too much fire!", "Hold here, return fire!"]), true)
+				alive[0].say(_pick(Barks.SQUAD_PINNED), true)
 		return
 	var c := centroid()
 	if Defs.flat(order_pos - c).length() < 7.0:
@@ -1048,7 +1048,7 @@ func on_member_down(s: Soldier) -> void:
 	if s.life == Soldier.Life.DOWNED:
 		for m in alive_members():
 			if Defs.flat(m.position - s.position).length() < 30.0:
-				m.say(Personality.named(m.line(Personality.MAN_DOWN, ["Man down!", "%s is hit!" % s.sname, "We've got wounded!", "Medic! %s is down!" % s.sname]), s.sname), true)
+				m.say(Personality.named(m.line(Personality.MAN_DOWN, Barks.MAN_DOWN), s.sname), true)
 				break
 	elif s.life == Soldier.Life.DEAD:
 		# killed outright beside them: it stays with the men who saw it
@@ -1067,7 +1067,7 @@ func on_build_done(t: Entity) -> void:
 			if m.task == "build":
 				return
 		if not members.is_empty():
-			members[0].say(_pick(["Done here.", "Construction complete.", "That should hold."]))
+			members[0].say(_pick(Barks.BUILT))
 
 
 # --- tick ---------------------------------------------------------------------------------
@@ -1210,7 +1210,7 @@ func _rescue_logic() -> void:
 			cover_fire_until = world.time + 7.0
 			cover_fire_pos = danger.pos
 			if newly:
-				cands[0].say(_pick(["Covering fire!", "Suppress them!", "Lay it down, get him out!"]), true)
+				cands[0].say(_pick(Barks.COVER_FIRE), true)
 				for m in alive_members():
 					m.next_cover_eval = world.time + 2.0
 			if not smoked.has(w.eid) or world.time - float(smoked[w.eid]) > 30.0:
