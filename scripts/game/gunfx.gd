@@ -519,7 +519,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	shots += 1
 	var m: Array = MUZZLE.get(kind, MUZZLE.rifle)
 	var fx := Settings.fx_mult()
-	var rk := read_k(cam_d)
+	var rk := minf(read_k(cam_d), 2.6)  # (a flash is a light: it reads sooner than dust)
 	var fr: float = m[0] * rk
 	var fl: float = m[1] * rk
 	var fw: float = m[2] * rk
@@ -573,11 +573,11 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 
 
 ## How much bigger than life a flash or a strike is drawn at `cam_d` metres
-## from the camera: true size up close, up to two and a half times at the
-## battle camera's usual distance, or a rifle's flash and the dust of a round
-## going in are a pixel or two and the firefight can't be seen.
+## from the camera: true size within 20 m, up to three times at the battle
+## camera's usual distance, or a rifle's flash and the dust of a round going
+## in are a pixel or two and the firefight can't be seen.
 static func read_k(cam_d: float) -> float:
-	return clampf(cam_d / 24.0, 1.0, 2.6)
+	return clampf(cam_d / 20.0, 1.0, 3.2)
 
 
 ## 0 by day, 1 at night (from how much a fire lights up its surroundings).
@@ -845,7 +845,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 				puff(p + back * 0.05, (d + _jit(0.32)).normalized() * randf_range(2.5, 5.5) * sc, 0.04 * cal, randf_range(0.18, 0.3) * cal, randf_range(0.6, 1.0), Color(0.56, 0.49, 0.37, 0.6), 7.0, 0.05, 1.0, 0.4, delay)
 			puff(p + back * 0.15, back * 0.4 + _jit(0.2), 0.1 * cal, randf_range(0.55, 0.8) * cal, randf_range(2.4, 3.4), Color(0.55, 0.5, 0.4, 0.36), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
-				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sc, randf_range(0.45, 0.75), Color(0.45, 0.38, 0.27, 0.85), 0.011 * sc, 0.02, 2.0, gy, delay)
+				grit(p + back * 0.03, (d + _jit(0.5)).normalized() * randf_range(2.5, 6.0) * sc, randf_range(0.45, 0.75), Color(0.3, 0.25, 0.17, 0.9), 0.011 * sc, 0.02, 2.0, gy, delay)
 		Fx.HIT_WOOD:
 			# splinters torn out and a puff of pale sawdust
 			var d := (back + up * 0.3).normalized()
@@ -1149,6 +1149,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform float now = 0.0;
 varying vec4 v_col;
 varying float v_k;
+varying vec2 v_lw;  // the streak's length behind the head, and the room left in front of it (in widths)
 
 void vertex() {
 	vec3 from = MODEL_MATRIX[3].xyz;
@@ -1169,7 +1170,7 @@ void vertex() {
 		vec4 ct = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * tail, 1.0));
 		if (ch.w > 0.01 && ct.w > 0.01) {
 			float lpx = length((ch.xy / ch.w - ct.xy / ct.w) * VIEWPORT_SIZE * 0.5);
-			float max_px = 0.06 * VIEWPORT_SIZE.y;
+			float max_px = 0.1 * VIEWPORT_SIZE.y;
 			if (lpx > max_px) {
 				tail = head - (head - tail) * max_px / lpx;
 			}
@@ -1178,38 +1179,44 @@ void vertex() {
 	vec3 wp = cam + INV_VIEW_MATRIX[2].xyz;
 	v_col = COLOR;
 	v_k = 0.0;
+	v_lw = vec2(1.0);
 	if (age >= 0.0 && run > ignition && tail < total - 0.01 && total > 0.05) {
 		vec3 dir = span / total;
-		vec3 p = from + dir * mix(head, tail, UV.y);
-		vec3 to_p = p - cam;
-		vec3 side = cross(dir, to_p);
+		vec3 ph = from + dir * head;
+		// never thinner than a few pixels, however far off: it dims instead
+		float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(ph, 1.0)).z, 0.1);
+		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+		float w = max(prm.y, px * 3.0);
+		v_k = clamp(prm.y / w, 0.4, 1.0);
+		// from a little in front of the head (room for its glow) back to the
+		// end of the tail
+		float ahead = 2.5 * w;
+		float len = head - tail;
+		v_lw = vec2(len / w, ahead / w);
+		vec3 p = ph + dir * mix(ahead, -len, UV.y);
+		vec3 side = cross(dir, p - cam);
 		float sl = length(side);
 		side = sl > 1e-5 ? side / sl : INV_VIEW_MATRIX[0].xyz;
-		// never thinner than a pixel or two, however far off: it dims instead
-		float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(p, 1.0)).z, 0.1);
-		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		float w = max(prm.y, px * 2.6);
-		v_k = clamp(prm.y / w, 0.4, 1.0);
-		// wide at the head (room for its glow), narrowing to the tail
+		// wide at the head, narrowing to the tail
 		wp = p + side * (UV.x - 0.5) * w * mix(7.0, 2.0, UV.y);
 	}
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
 
 void fragment() {
-	float x = UV.x * 2.0 - 1.0;
-	float a = UV.y;  // 0 at the head, 1 at the tail
-	// a burning head with a glow round it, and behind it the streak the eye
-	// keeps of where it was a moment ago, thinning and dimming to nothing:
-	// a comet, not a bar of light
-	float h = 1.0 - a;
-	float along = h * h * h;
-	float headk = h * h * h * h * h * h * h * h;
-	float hk4 = h * h * h * h;
-	float core = exp(-x * x * mix(260.0, 30.0, hk4));  // a hair at the tail, fat at the head
-	float halo = exp(-x * x * 3.0);
-	vec3 c = v_col.rgb * (core + halo * (0.02 + 1.1 * headk)) + vec3(1.0, 0.8, 0.55) * core * core * headk * 0.5;
-	ALBEDO = c * v_col.a * v_k * mix(0.015, 1.0, along) * smoothstep(0.0, 0.03, h + 0.01);
+	// a burning head, round, with a soft glow round it, and behind it the
+	// streak the eye keeps of where it was a moment ago, thinning and dimming
+	// to nothing: a comet, not a bar of light. Measured in widths, so the
+	// head stays round however long the streak.
+	float xw = (UV.x * 2.0 - 1.0) * mix(3.5, 1.0, UV.y);
+	float yw = UV.y * (v_lw.x + v_lw.y) - v_lw.y;  // widths behind the head (in front of it: negative)
+	float r2 = xw * xw + yw * yw;
+	float t = clamp(yw / max(v_lw.x, 0.001), 0.0, 1.0);
+	float trail = exp(-xw * xw / 0.25) * (1.0 - t) * (1.0 - t) * step(0.0, yw);
+	float ball = exp(-r2 / 0.35);
+	float glow = exp(-r2 / 3.0);
+	vec3 c = v_col.rgb * (trail * 0.6 + ball + glow * 0.4) + vec3(1.0, 0.85, 0.6) * ball * ball * 0.5;
+	ALBEDO = c * v_col.a * v_k;
 	ALPHA = 1.0;
 }
 """
