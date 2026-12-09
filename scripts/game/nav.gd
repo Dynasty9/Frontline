@@ -66,9 +66,20 @@ func cancel_path(id: int) -> void:
 	_path_jobs.erase(id)
 
 
-func process_paths(max_jobs := 4) -> void:
+## Routes planned a tick: a few as a rule, more while men stand waiting for
+## theirs (a whole army ordered off at once queues a couple of hundred), up to
+## a ceiling. Counted, not timed, so a battle plays out the same on any
+## computer. (A route is ~0.07 ms in a big battle: the ceiling costs ~1 ms.)
+const PATHS_PER_TICK := 4
+const PATHS_PER_TICK_MAX := 16
+const PATHS_BACKLOG_STEP := 8  # one more a tick for every this many waiting
+
+
+func process_paths(max_jobs := -1) -> void:
 	# Fixed quotas keep command completion independent of machine speed.
 	# Each query uses bounded local grids and the abstract graph.
+	if max_jobs < 0:
+		max_jobs = mini(PATHS_PER_TICK_MAX, PATHS_PER_TICK + _path_jobs.size() / PATHS_BACKLOG_STEP)
 	var count := 0
 	var end := _path_order.size()
 	while _path_head < end and count < max_jobs:
@@ -300,6 +311,13 @@ func finalize() -> void:
 		World.wait_group(task)
 
 
+## A tick's share of route repairs, in HNav.update's work points: a few
+## steps, at most ~4.5 ms where fire has made the ground dear to search
+## (a whole repair at once was up to 20). Less leaves a battle's repairs
+## always behind, and a route isn't reused while any are (find_path).
+const REPAIR_POINTS := 20
+
+
 ## Re-links clusters whose walls changed, sharing the quota between movement classes (a road
 ## being laid or a village flattened dirties dozens at once). Counted, not
 ## timed: if how much gets re-linked each tick hung on how fast this computer
@@ -314,7 +332,7 @@ func update_hier(clusters := 1) -> void:
 			var h: HNav = hnav_i if _hier_next == 0 else (hnav_v if _hier_next == 1 else hnav_t)
 			_hier_next = (_hier_next + 1) % 3
 			if h.has_work():
-				h.update(1)
+				h.update(REPAIR_POINTS)
 				found = true
 				break
 		if not found:

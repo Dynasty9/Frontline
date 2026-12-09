@@ -93,7 +93,7 @@ func _scan(dt: float) -> void:
 
 
 func _live(e: Entity) -> bool:
-	return e != null and is_instance_valid(e) and not e.gone
+	return is_instance_valid(e) and not e.gone
 
 
 # --- the radar scope ----------------------------------------------------------------------

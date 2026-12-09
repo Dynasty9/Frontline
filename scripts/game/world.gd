@@ -106,6 +106,7 @@ var rng := RandomNumberGenerator.new()
 ## static outlived the battle, so the next one loaded in the same process
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
+var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
@@ -1007,6 +1008,62 @@ func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
 	return best
 
 
+const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be taken as into it (m)
+
+
+## A squad told to hold a trench line mans it: a man to every pace and a half
+## of fire step along the bays that face `face` near `pos`, nearest first, in
+## the trench rather than spread in a ring on the ground round it. Clear of a
+## gun bay's own crew. Fewer than n when the line there is short.
+func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
+	var found := []
+	for st in structures_near(pos, 12.0):
+		if st.skind != "trench" or st.trench_depth() < 0.85:
+			continue
+		var sg := TrenchNet.seg_of(st)
+		var a := Defs.flat(sg[0])
+		var ab := Defs.flat(sg[1]) - a
+		var length := ab.length()
+		if length < 2.4:
+			continue
+		var dir := ab / length
+		var side := Vector3(-dir.z, 0, dir.x)
+		if absf(side.dot(face)) < 0.7:
+			continue  # running towards the enemy: nobody fires over its side
+		if side.dot(face) < 0.0:
+			side = -side
+		var guns := TrenchFittings.gun_bays(st)
+		var k := 0
+		while 0.8 + k * Cover.SPACING * 1.2 <= length - 0.8:
+			var t := 0.8 + k * Cover.SPACING * 1.2
+			k += 1
+			var q := a + dir * t + side * (TrenchNet.HALF_W - 0.34)
+			var local := t - length * 0.5
+			var clear := true
+			for span in guns:
+				if local > span[0] - 0.4 and local < span[1] + 0.4:
+					clear = false
+			if clear and Defs.flat(q - pos).length() < 10.0 and trench_depth(q) >= 0.6:
+				found.append([Defs.flat(q - pos).length(), q])
+	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var out := []
+	for f in found:
+		if out.size() >= n:
+			break
+		out.append(f[1])
+	return out
+
+
+## A move order given at a trench: its fire-step spots (trench_spots), if
+## the spot clicked is in the trench or right at its edge; none otherwise
+## (an order to the field beside one doesn't pull the squad into it).
+func trench_spots_at(pos: Vector3, face: Vector3, n: int) -> Array:
+	var spots := trench_spots(pos, face, n)
+	if spots.is_empty() or Defs.flat((spots[0] as Vector3) - pos).length() > TRENCH_ORDER_REACH:
+		return []
+	return spots
+
+
 ## The nearest dugout within r of p with room left in it, or null.
 func dugout_for(p: Vector3, r: float) -> Structure:
 	var best: Structure = null
@@ -1251,8 +1308,14 @@ func fx_event(ev: Array) -> void:
 		_pend_fx.append(ev)
 
 
+static var _debug_say := OS.has_environment("FL_DEBUG_SAY")
+
+
 func say(e: Entity, text: String) -> void:
 	fx_event([Fx.SAY, e.eid, text])
+	if _debug_say and e is Soldier:
+		var s: Soldier = e
+		print("SAY t=%.1f %s [%s] %s" % [time, s.sname, Personality.describe(s.pers, s.team), text])
 
 
 # --- server tick ------------------------------------------------------------------
@@ -1408,6 +1471,7 @@ var _measured_tick_systems := {}
 var measured_details := {}
 var measured_detail_max := {}
 var measured_views := {}
+var frame_views := {}  # (measuring) this frame's view costs so far, ms: FrameAnatomy takes them at the end of the frame
 
 
 func detail(key: String, since: int) -> int:
@@ -1430,6 +1494,7 @@ func vp(key: String, since: int) -> void:
 	vp_usec += elapsed
 	if measure_ticks:
 		measured_views[key] = float(measured_views.get(key, 0.0)) + elapsed / 1000.0
+		frame_views[key] = float(frame_views.get(key, 0.0)) + elapsed / 1000.0
 
 
 func _p(key: String, since: int) -> int:
@@ -2556,19 +2621,31 @@ func _rebuild_uhash() -> void:
 	if perception:
 		contact_meta.resize((soldiers.size() + vehicles.size()) * 3)
 		contact_values.resize(contact_meta.size())
+	# (_hadd written out: this runs over every man every tick)
 	for s: Soldier in soldiers:
-		if s.life == Soldier.Life.HIDDEN:
+		var life := s.life
+		if life == Soldier.Life.HIDDEN:
 			continue
-		_hadd(s)
-		if perception and s.team >= 0 and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
-			var factor := terrain.concealment(s.position)
+		var pos := s.position
+		var k := Vector2i(floori(pos.x / HCELL), floori(pos.z / HCELL))
+		var a = _uhash.get(k)
+		if a == null:
+			a = []
+			_uhash[k] = a
+		a.append(s)
+		var team := s.team
+		if not perception:
+			if team >= 0:
+				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
+		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
+			var factor := terrain.concealment(pos)
 			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
 				factor *= 0.7
 			contact_meta[contact_count] = s.eid
-			contact_meta[contact_count + 1] = s.team
+			contact_meta[contact_count + 1] = team
 			contact_meta[contact_count + 2] = 0
-			contact_values[contact_count] = s.position.x
-			contact_values[contact_count + 1] = s.position.z
+			contact_values[contact_count] = pos.x
+			contact_values[contact_count + 1] = pos.z
 			contact_values[contact_count + 2] = factor
 			contact_count += 3
 	for v: Vehicle in vehicles:
@@ -2963,6 +3040,9 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var pos: Vector3 = d.pos
 			var face: Vector3 = d.get("face", Vector3.ZERO)
 			var mode: int = int(d.get("mode", 0))
+			# dragged out by the player ("faced"): the vehicles are to end up
+			# facing that way too, not just the men (see Vehicle.order_face)
+			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
 				var c := _centroid(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
@@ -2990,13 +3070,13 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				var order := range(m)
 				order.sort_custom(func(a: int, b: int): return absf(a - (m - 1) / 2.0) > absf(b - (m - 1) / 2.0))
 				var end := pos - face * (6.0 if n > 0 else 0.0)
-				ground[0].order_column(null, ground[0], vslots[order[0]], end)
+				ground[0].order_column(null, ground[0], vslots[order[0]], end, vface)
 				for i in range(1, m):
-					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end)
+					ground[i].order_column(ground[i - 1], ground[0], vslots[order[i]], end, vface)
 				stat("convoy")
 			else:
 				for i in m:
-					vehs[i].order_move(vslots[i], foot_mode)
+					vehs[i].order_move(vslots[i], foot_mode, vface)
 		"assault", "defend":
 			take_command(peer, sqs, vehs)
 			var apos: Vector3 = d.pos

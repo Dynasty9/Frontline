@@ -1302,8 +1302,9 @@ func _watch_connect(attempt: int, host_name: String) -> void:
 # --- a newer release -------------------------------------------------------------------
 
 ## The update notice in the corner: a newer release downloading, installed
-## and waiting for a restart, or (where the game can't update itself) a link
-## to the downloads. Playing online needs the same version as everyone else,
+## and counting down to the restart into it (while the menu is idle: see
+## _free_to_restart), or (where the game can't update itself) a link to the
+## downloads. Playing online needs the same version as everyone else,
 ## so it's worth the space: one line of codes and its buttons.
 func _update_notice() -> void:
 	var old := notices.get_node_or_null("UpdateNotice")
@@ -1343,7 +1344,27 @@ func _update_notice() -> void:
 			line.text = "%s READY" % ver
 			p.tooltip_text = "Frontline v%s is installed. Restart to play it." % Updater.latest
 			h.add_child(_notice_btn("What's new", whats_new))
-			var go := UiKit.primary_button("Restart", 0, 26, 12)
+			if Updater.auto_restart:
+				# restarts by itself, a few seconds after the menu is free
+				h.add_child(_notice_btn("Later", func():
+					Updater.auto_restart = false
+					_update_notice()))
+				var left := [Updater.AUTO_RESTART_S]
+				var t := Timer.new()
+				t.wait_time = 0.25
+				t.autostart = true
+				t.timeout.connect(func():
+					if not Updater.should_auto_restart(_free_to_restart()):
+						left[0] = Updater.AUTO_RESTART_S
+						line.text = "%s READY" % ver
+						return
+					left[0] -= t.wait_time
+					line.text = "%s INSTALLED · RESTARTING IN %d" % [ver, ceili(maxf(left[0], 0.0))]
+					if left[0] <= 0.0:
+						t.stop()
+						Updater.restart())
+				p.add_child(t)
+			var go := UiKit.primary_button("Restart now" if Updater.auto_restart else "Restart", 0, 26, 12)
 			go.pressed.connect(func(): Updater.restart())
 			h.add_child(go)
 		Updater.State.FAILED:
@@ -1359,6 +1380,19 @@ func _update_notice() -> void:
 		(p.get_child(0) as VBoxContainer).add_child(why)
 	if acct_card:
 		_side_panels_changed()
+
+
+## Whether the game can restart into an update without taking anything from
+## the player: the menu is up and nothing is under way from it.
+func _free_to_restart() -> bool:
+	if not is_visible_in_tree() or Net.in_game or _in_lobby() or _mm_busy:
+		return false
+	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
+		return false
+	var mp := multiplayer.multiplayer_peer
+	if mp is ENetMultiplayerPeer and mp.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return false
+	return not Online.web_sign_in_waiting()
 
 
 ## A line for the top right, under the account (docs/UI.md, the corner): a

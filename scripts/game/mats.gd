@@ -773,6 +773,92 @@ static var _vc_cache := {}
 const VC_K := 9.0
 
 
+## A copy of a model's tree of plain nodes and meshes, made without asking
+## the renderer. Node.duplicate() reads every mesh's per-object shader values
+## back from it, and with the renderer on its own thread each read waits for
+## it: copying a stocked vehicle model for a wreck or a parked car was some
+## two hundred waits in a 2 km battle. Per-object values come from set_inst's
+## own record (inst_own). A node with a script, or of any other kind, is
+## still duplicated.
+static func copy_tree(node: Node3D) -> Node3D:
+	if node.get_script() != null or not (node.get_class() == "Node3D" or node.get_class() == "MeshInstance3D"):
+		return node.duplicate() as Node3D
+	var copy: Node3D
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		var m := MeshInstance3D.new()
+		m.mesh = mi.mesh
+		m.skin = mi.skin
+		m.skeleton = mi.skeleton
+		m.material_override = mi.material_override
+		m.material_overlay = mi.material_overlay
+		for i in mi.get_surface_override_material_count():
+			m.set_surface_override_material(i, mi.get_surface_override_material(i))
+		m.cast_shadow = mi.cast_shadow
+		m.layers = mi.layers
+		m.gi_mode = mi.gi_mode
+		m.lod_bias = mi.lod_bias
+		m.extra_cull_margin = mi.extra_cull_margin
+		m.custom_aabb = mi.custom_aabb
+		m.visibility_range_begin = mi.visibility_range_begin
+		m.visibility_range_begin_margin = mi.visibility_range_begin_margin
+		m.visibility_range_end = mi.visibility_range_end
+		m.visibility_range_end_margin = mi.visibility_range_end_margin
+		m.visibility_range_fade_mode = mi.visibility_range_fade_mode
+		m.transparency = mi.transparency
+		m.ignore_occlusion_culling = mi.ignore_occlusion_culling
+		var own: Dictionary = mi.get_meta(&"inst_own", {})
+		for param: StringName in own:
+			m.set_instance_shader_parameter(param, own[param])
+		copy = m
+	else:
+		copy = Node3D.new()
+	copy.name = node.name
+	copy.transform = node.transform
+	copy.visible = node.visible
+	copy.top_level = node.top_level
+	for k: StringName in node.get_meta_list():
+		copy.set_meta(k, node.get_meta(k))
+	for c in node.get_children():
+		if c is Node3D:
+			copy.add_child(copy_tree(c as Node3D))
+		else:
+			copy.add_child(c.duplicate())
+	return copy
+
+
+## Each shader's uniform names, asked of the renderer once (_copy_material).
+static var _uniform_names := {}
+
+
+## A copy of a material, made without asking the renderer: duplicate() reads
+## every uniform's default back from it to tell which values to keep, and with
+## the renderer on a thread of its own each read waits for it. That was some
+## 1,100 waits in a 2 km battle as wrecks, cars and gunners came into view. A
+## material's own values are kept on it, so only its shader's uniform names
+## are needed, and those once per shader.
+static func _copy_material(m: ShaderMaterial) -> ShaderMaterial:
+	var v := ShaderMaterial.new()
+	v.resource_name = m.resource_name
+	v.render_priority = m.render_priority
+	v.next_pass = m.next_pass
+	v.shader = m.shader
+	if m.shader:
+		var sid := m.shader.get_instance_id()
+		if not _uniform_names.has(sid):
+			var names: Array[StringName] = []
+			for u: Dictionary in m.shader.get_shader_uniform_list():
+				names.append(StringName(u.name))
+			_uniform_names[sid] = names
+		for n: StringName in _uniform_names[sid]:
+			var value: Variant = m.get_shader_parameter(n)
+			if value != null:
+				v.set_shader_parameter(n, value)
+	for k: StringName in m.get_meta_list():
+		v.set_meta(k, m.get_meta(k))
+	return v
+
+
 ## Whether a material reads the part colour from vertex colours. Asked of
 ## the material itself, a parameter it was never given comes from its shader,
 ## and that is a question for the renderer that waits for it: with the
@@ -794,7 +880,7 @@ static func vc_variant(m: ShaderMaterial) -> ShaderMaterial:
 	var id := m.get_instance_id()
 	if _vc_cache.has(id):
 		return _vc_cache[id]
-	var v := m.duplicate() as ShaderMaterial
+	var v := _copy_material(m)
 	v.set_shader_parameter("use_vcolor", true)
 	v.set_meta(&"vc", true)
 	if is_surface(v.shader):

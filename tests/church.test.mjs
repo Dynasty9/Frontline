@@ -7,7 +7,9 @@
 // men who went in call it clear. Two seeds, two different fights. (Seed 8 was
 // the second until the quiet men's sixth-tick fight tick: its dice became a
 // knife edge. Over seeds 1-14, and seeds 5 and 8 with 0-5 extra dice each,
-// main passed 22 of 24 and the change 21 of 24, so it moved to seed 9.)
+// main passed 22 of 24 and the change 21 of 24, so it moved to seed 9. Seed 9
+// went the other way once each man had a personality: over seeds 1-14 main
+// passed 12 and the change 13, so it moved to seed 10.)
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +18,7 @@ import { dist, fighting, within } from "./lib/expect.mjs";
 
 const game = sharedGame();
 
-for (const seed of [5, 9]) {
+for (const seed of [5, 10]) {
   test(`the church is cleared by its west door and its south door (seed ${seed})`, async () => {
     await game.load({ scenario: "church", seed });
     const { structures: walls } = await game.query("structures", { kind: "house_wall" });

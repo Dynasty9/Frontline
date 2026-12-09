@@ -241,7 +241,15 @@ func sortie_for(v: Vehicle) -> Entity:
 		return null
 	var best: Entity = null
 	var bd := float(v.vdef.get("sam_range", 160.0)) if v.sam_left > 0 else 105.0
-	for p in sorties:
+	var i := 0
+	while i < sorties.size():
+		# (an aircraft shot down or flown home is freed between the 0.25 s
+		# sweeps of contacts(): it goes from the list here as well)
+		if not is_instance_valid(sorties[i]):
+			sorties.remove_at(i)
+			continue
+		var p := sorties[i]
+		i += 1
 		if p.gone or p.team == v.team or p.team < 0 or p.air_hp <= 0.0:
 			continue
 		var d := Defs.flat(p.position - v.position).length()

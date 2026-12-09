@@ -78,7 +78,7 @@ CI (`.github/workflows/check.yml`) runs steps 1 to 3 on every push and pull requ
 - **Map size comes from `MapDims`** (`scripts/game/map_dims.gd`). Never hard-code the map's dimensions.
 - **The interface follows Signal** ([docs/UI.md](docs/UI.md)): build it from `UiKit`'s tokens, fonts and parts (`UiSeg`, `UiSteps`, `UiMotion`), capitals for labels and names, mono for figures and codes, rules and corner ticks rather than boxes, and no colour literals where a token fits.
 - **Long shaders live in shader files**, not GDScript strings: a `.gdshader` when it stands alone, a `.gdshaderinc` (under `scripts/shaders/`) when GDScript still puts it together from shared pieces or fills in `// MARKER` lines (see `Atmosphere.GROUND_SHADER`). Moving one out is a text move: dump the built string before and after and compare it byte for byte ([docs/REFACTORING.md](docs/REFACTORING.md)).
-- **Performance matters.** Soldiers and vehicles are ticked in GDScript: avoid per-frame allocations in hot paths, use the spatial queries (`world.units_near`, `soldiers_near`, `structures_near`) rather than scanning every entity, and throttle expensive decisions with timers.
+- **Performance matters.** Soldiers and vehicles are ticked in GDScript: avoid per-frame allocations in hot paths, use the spatial queries (`world.units_near`, `soldiers_near`, `structures_near`) rather than scanning every entity, and throttle expensive decisions with timers. Every model the game builds must have levels of detail: `tests/unit/model_lod.gd` builds every vehicle and building kind and fails one that draws its triangles without them, and `--lod-audit` shows what each script draws in a battle and how much of it has a level of detail ("Levels of detail" in DEVELOPMENT.md).
 
 ## Gotchas
 

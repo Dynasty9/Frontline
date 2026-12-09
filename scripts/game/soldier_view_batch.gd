@@ -9,6 +9,12 @@ class DrawGroup:
 	var origin: Vector3
 	var count := 0
 	var last_used := 0.0
+	## The men's transforms as the renderer takes them (12 floats a man, the
+	## MultiMesh's own layout), sent in one call a frame (_send). Setting each
+	## man's transform was a call into the renderer a man, the most of what
+	## the distant men cost a frame; and the copy kept here means growing a
+	## cell never reads its buffer back from the render thread (a stall).
+	var buf := PackedFloat32Array()
 
 var world: World
 const CELL := 64.0
@@ -43,8 +49,9 @@ var _active: Array[DrawGroup] = []
 ## The shapes of men out of the camera's sight behind buildings and trees
 ## (UnitSilhouette), drawn from the same poses, close men's too.
 var shape_groups := {}
-## eid -> [when to look again, whether something may stand between him and
-## the camera]: a man in the open needs no shape, and most men are.
+## eid -> when to look again (plus one, so never zero), negative when nothing
+## may stand between him and the camera: a man in the open needs no shape, and
+## most men are. (One float a man: this is asked of every man every frame.)
 var _hideable := {}
 const HIDEABLE_EVERY := 0.4
 var _shapes_active: Array[DrawGroup] = []
@@ -146,36 +153,44 @@ func _process(dt: float) -> void:
 		UnitSilhouette.set_ground(world.terrain.landform if world.terrain else null)
 		if world.cam:
 			eye = world.cam.cam.global_position
+	var walk_clock := int(world.time * 8.0)
 	for s: Soldier in world.soldiers:
 		if not s.visible or s.gone:
 			continue
+		var life := s.life
 		# (a man riding is drawn sitting in his vehicle, and the dead lie as they fell)
-		var shape := shapes and s.life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
+		var shape := shapes and life != Soldier.Life.DEAD and s.riding == null and _may_be_hidden(s, eye)
 		if not s.view_lod and not shape:
 			continue
-		var cell := Vector2i(floori(s.position.x / CELL), floori(s.position.z / CELL))
-		if not planes.is_empty() and absf(s.position.y) < 60.0:
-			if not visible_cells.has(cell):
-				visible_cells[cell] = _cell_visible(cell, planes)
-			if not visible_cells[cell]:
+		var at := s.position
+		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+		if not planes.is_empty() and absf(at.y) < 60.0:
+			var seen: Variant = visible_cells.get(cell)
+			if seen == null:
+				seen = _cell_visible(cell, planes)
+				visible_cells[cell] = seen
+			if not seen:
 				continue
 		var posture := s.posture
-		if s.life in [Soldier.Life.DEAD, Soldier.Life.DOWNED]:
+		if life == Soldier.Life.DEAD or life == Soldier.Life.DOWNED:
 			posture = Soldier.Post.PRONE
 		if posture > Soldier.Post.PRONE:
 			posture = Soldier.Post.STAND
 		# By how he moves, not what he's doing: a man firing or reloading on the move
 		# still strides, and one marked WALK while held at a door stands.
-		var walking := s.life == Soldier.Life.ALIVE and s._view_speed > 0.25
-		var frame := posmod(int(world.time * 8.0) + s.eid, 4) + 1 if walking else 0
-		if not _types.has(s.utype) or not (_types[s.utype] as Dictionary).has(s.team):
-			prepare(s.utype, s.team)
-		var base: int = _types[s.utype][s.team]
+		var walking := life == Soldier.Life.ALIVE and s._view_speed > 0.25
+		var frame := posmod(walk_clock + s.eid, 4) + 1 if walking else 0
+		var team := s.team
+		var teams: Variant = _types.get(s.utype)
+		if teams == null or not (teams as Dictionary).has(team):
+			prepare(s.utype, team)
+			teams = _types[s.utype]
+		var base: int = teams[team]
 		var key := base + posture * 5 + frame
 		if not poses.has(key):
 			key = base
 			if not poses.has(key):
-				key = _stand_in.get(s.team, -1)
+				key = _stand_in.get(team, -1)
 				if key < 0:
 					continue
 		var transform := s.transform * s.body_offset
@@ -185,7 +200,7 @@ func _process(dt: float) -> void:
 				_active.append(group)
 			_place(group, transform)
 		if shape:
-			var outline := _shape_for(key, cell, s.team)
+			var outline := _shape_for(key, cell, team)
 			if outline.count == 0:
 				_shapes_active.append(outline)
 			_place(outline, transform)
@@ -193,17 +208,17 @@ func _process(dt: float) -> void:
 		if group.count == 0:
 			group.mm.visible_instance_count = 0
 	for group: DrawGroup in _active:
-		group.mm.visible_instance_count = group.count
+		_send(group)
 	for group: DrawGroup in previous_shapes:
 		if group.count == 0:
 			group.mm.visible_instance_count = 0
 	for group: DrawGroup in _shapes_active:
-		group.mm.visible_instance_count = group.count
+		_send(group)
 	# Old walking poses stay cached briefly, but need no per-frame visits.
 	if world.time >= _expires_at:
 		_expires_at = world.time + 1.0
 		for eid: int in _hideable.keys():
-			if world.time - float(_hideable[eid][0]) > 5.0:
+			if world.time - (absf(float(_hideable[eid])) - 1.0) > 5.0:
 				_hideable.erase(eid)
 		for drawn: Dictionary in [groups, shape_groups]:
 			for key: Variant in drawn.keys():
@@ -361,6 +376,7 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	add_child(node)
 	var group := DrawGroup.new()
 	group.mm = mm
+	group.buf.resize(mm.instance_count * 12)
 	group.node = node
 	group.origin = node.position
 	group.last_used = world.time
@@ -371,21 +387,38 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 
 ## A man (his transform as drawn) added to a group's MultiMesh this frame.
 func _place(group: DrawGroup, transform: Transform3D) -> void:
-	var mm: MultiMesh = group.mm
 	var slot: int = group.count
-	if slot >= mm.instance_count:
-		# Resizing clears transforms; copy only when this cell first grows.
-		var previous := mm.buffer
-		mm.instance_count = maxi(16, mm.instance_count * 2)
-		var expanded := mm.buffer
-		for i in previous.size():
-			expanded[i] = previous[i]
-		if not previous.is_empty():
-			mm.buffer = expanded
-	transform.origin -= group.origin
-	mm.set_instance_transform(slot, transform)
+	var o := slot * 12
+	if o + 12 > group.buf.size():
+		# (resize keeps what's there: the men placed so far this frame)
+		var grown := maxi(16, group.mm.instance_count * 2)
+		while grown * 12 < o + 12:
+			grown *= 2
+		group.mm.instance_count = grown
+		group.buf.resize(grown * 12)
+	var b := transform.basis
+	var p := transform.origin - group.origin
+	var buf := group.buf
+	buf[o] = b.x.x
+	buf[o + 1] = b.y.x
+	buf[o + 2] = b.z.x
+	buf[o + 3] = p.x
+	buf[o + 4] = b.x.y
+	buf[o + 5] = b.y.y
+	buf[o + 6] = b.z.y
+	buf[o + 7] = p.y
+	buf[o + 8] = b.x.z
+	buf[o + 9] = b.y.z
+	buf[o + 10] = b.z.z
+	buf[o + 11] = p.z
 	group.count = slot + 1
 	group.last_used = world.time
+
+
+## A group's men for this frame handed to the renderer, in one call.
+static func _send(group: DrawGroup) -> void:
+	RenderingServer.multimesh_set_buffer(group.mm.get_rid(), group.buf)
+	group.mm.visible_instance_count = group.count
 
 
 ## The shapes of one side's men in one pose in one cell, washed in their
@@ -406,10 +439,11 @@ func _shape_for(pose: int, cell: Vector2i, team: int) -> DrawGroup:
 ## (UnitSilhouette.may_be_hidden), looked at a couple of times a second rather
 ## than every frame.
 func _may_be_hidden(s: Soldier, eye: Vector3) -> bool:
-	var seen: Array = _hideable.get(s.eid, [])
-	if not seen.is_empty() and world.time < float(seen[0]):
-		return bool(seen[1])
+	var seen: float = _hideable.get(s.eid, 0.0)
+	if seen != 0.0 and world.time < absf(seen) - 1.0:
+		return seen > 0.0
 	var hideable := UnitSilhouette.may_be_hidden(world.terrain, s.position, eye)
 	# (spread out over the frames: not every man at once)
-	_hideable[s.eid] = [world.time + HIDEABLE_EVERY * (0.75 + 0.5 * float(s.eid % 8) / 8.0), hideable]
+	var again := world.time + HIDEABLE_EVERY * (0.75 + 0.5 * float(s.eid % 8) / 8.0) + 1.0
+	_hideable[s.eid] = again if hideable else -again
 	return hideable
