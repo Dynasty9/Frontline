@@ -225,20 +225,6 @@ static func _wing_y(secs: Array, x: float, z: float, top: bool) -> float:
 	return le.y + (h if top else -h)
 
 
-## A fin (sections running up, as VmPlane.surf with a vertical span) at height
-## y: [leading edge, chord, thickness].
-static func _fin_at(secs: Array, y: float) -> Array:
-	for i in secs.size() - 1:
-		var a: Array = secs[i]
-		var b: Array = secs[i + 1]
-		var la: Vector3 = a[0]
-		var lb: Vector3 = b[0]
-		if y <= lb.y or i == secs.size() - 2:
-			var t := clampf((y - la.y) / maxf(1e-4, lb.y - la.y), 0.0, 1.0)
-			return [la.lerp(lb, t), lerpf(a[1], b[1], t), lerpf(a[2], b[2], t)]
-	return secs[0]
-
-
 ## The "Gear" node (hidden: the Field Manual shows it) and the "GearUp" node
 ## (shown in flight, hidden whenever the gear is shown). Empty and absent when
 ## FL_GEAR_UP is set (the model sheets' in-flight look).
@@ -509,7 +495,7 @@ static func _a10_tail(k: VehicleModels, m: Node3D, c: Color, team: int, seed: in
 	var serial := "%02d-%03d" % [78 + absi(seed) % 4, 100 + absi(seed * 37) % 800]
 	for sd: float in [-1.0, 1.0]:
 		var to3 := func(q: Vector2) -> Vector3:
-			var f := _fin_at(fs, q.y)
+			var f := VmPlane.fin_at(fs, q.y)
 			var le: Vector3 = f[0]
 			var z: float = 7.0 - sd * q.x
 			var t := float(f[2]) * 0.5 * VmPlane._foil_t(clampf((z - le.z) / float(f[1]), 0.0, 1.0))
@@ -518,7 +504,7 @@ static func _a10_tail(k: VehicleModels, m: Node3D, c: Color, team: int, seed: in
 		polys.append_array(_text("AF " + serial, 0.13, 0.05, 2.2))
 		_decal(k, m, "a10_code" + ("L" if sd < 0.0 else ""), polys, to3, Vector3(sd, 0, 0), LOWVIS)
 		# (the band runs from just behind the fin's leading edge to the rudder's end)
-		var fb := _fin_at(fs, 3.42)
+		var fb := VmPlane.fin_at(fs, 3.42)
 		var bz0: float = (fb[0] as Vector3).z + 0.1
 		var bz1: float = (fb[0] as Vector3).z + float(fb[1]) - 0.1
 		var band := [[Vector2(sd * (7.0 - bz0), 3.42), Vector2(sd * (7.0 - bz1), 3.42)]]
