@@ -1,5 +1,5 @@
 +++
-title = "Separate distant mountain ranges with sky haze"
+title = "Haze between distant mountain ranges"
 summary = "Optional alpine haze takes on the sky colour and settles lightly into lower valleys."
 kind = "improved"
 

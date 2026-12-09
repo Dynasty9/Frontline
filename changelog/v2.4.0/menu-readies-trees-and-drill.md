@@ -1,5 +1,5 @@
 +++
-title = "The menu gets a little more of the battle ready"
+title = "Battles start a little sooner from the menu"
 summary = "While you're in the menu the game now also builds the shapes the trees come in and reads the soldiers' animations, a third of a second less of the first loading screen."
 kind = "improved"
 +++

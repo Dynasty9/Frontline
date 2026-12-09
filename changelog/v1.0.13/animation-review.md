@@ -1,5 +1,5 @@
 +++
-title = "Animation review queue"
+title = "Review soldier animations in a viewer"
 summary = "Review every locally installed character clip and the infantry gameplay pose set, with saved approval decisions and notes."
 kind = "improved"
 
