@@ -316,7 +316,7 @@ func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 		if sp0.x < -40 or sp0.y < -20 or sp0.x > vs.x + 40 or sp0.y > vs.y + 20:
 			continue
 		out.append([sp0.distance_squared_to(center), s, sp0])
-	out.sort_custom(func(a, b): return a[0] < b[0])
+	out.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	return out
 
 static func _head_h(e: Entity) -> float:
@@ -476,7 +476,7 @@ func _intent_graphics(lt: int, a_far: float) -> void:
 				# the sector's forward edge, a little in front of the line, open to the rear
 				var fe: Vector3 = pos + face * 9.0
 				_ground_path(fe - lat * half, fe + lat * half, tc, a, 1.0, false, 3.0, false)
-				for k in [-1.0, 1.0]:
+				for k: float in [-1.0, 1.0]:
 					var e: Vector3 = fe + lat * half * k
 					_ground_path(e, e - face * 8.0, tc, a, 1.0, false, 3.0, false)
 				for i in int(half / 8.0) * 2 + 1:
@@ -484,7 +484,7 @@ func _intent_graphics(lt: int, a_far: float) -> void:
 					_ground_path(tp, tp + face * 3.0, tc, a, 1.0, false, 2.0, false)
 			"screen":
 				_ground_path(pos - lat * half, pos + lat * half, tc, a, 1.0, true, 2.5, false)
-				for k in [-1.0, 1.0]:
+				for k: float in [-1.0, 1.0]:
 					var e2: Vector3 = pos + lat * half * k
 					_ground_path(e2 - face * 5.0, e2 + face * 5.0, tc, a, 1.0, false, 2.5, false)
 			"take":
@@ -867,7 +867,7 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 			var d0 := 1e9 if cam.is_position_behind(p0) else cam.unproject_position(p0).distance_to(mid)
 			var sel0: bool = e0 is Soldier and (_sel_sids.has((e0 as Soldier).sid) or (e0 as Soldier).sid == hud.focus_sid)
 			it.append(float(TALK_RANK.get(String(it[3]), 3)) * 2000.0 + d0 - (3000.0 if sel0 else 0.0))
-		items.sort_custom(func(x, y): return float(x[5]) < float(y[5]))
+		items.sort_custom(func(x, y) -> bool: return float(x[5]) < float(y[5]))
 		var cap := TALK_CLOSE if a_close > 0.0 else TALK_MID
 		if items.size() > cap:
 			items.resize(cap)
@@ -1140,7 +1140,7 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		if vp.x < -80 or vp.y < -80 or vp.x > vsz.x + 80 or vp.y > vsz.y + 80:
 			continue
 		var vr := Rect2(vp - Vector2(18, 14), Vector2(36, 28))
-		for off in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:
+		for off: Vector2 in [Vector2.ZERO, Vector2(0, -32), Vector2(40, -16), Vector2(-40, -16)]:
 			if not _overlaps(Rect2(vr.position + off, vr.size)):
 				if off != Vector2.ZERO:
 					draw_line(cam.unproject_position(v.position), vp + off + Vector2(0, 10), Color(1, 1, 1, 0.45 * a), 1.0, true)
@@ -1292,7 +1292,7 @@ func _marker_offset(sid: int, foot: Rect2) -> Vector2:
 		var previous: Vector2 = _marker_offsets[sid]
 		if not _overlaps(Rect2(foot.position + previous, foot.size)):
 			return previous
-	for offset in [Vector2.ZERO, Vector2(0, -38), Vector2(46, -22), Vector2(-46, -22), Vector2(0, -76), Vector2(92, -22), Vector2(-92, -22), Vector2(46, -60), Vector2(-46, -60)]:
+	for offset: Vector2 in [Vector2.ZERO, Vector2(0, -38), Vector2(46, -22), Vector2(-46, -22), Vector2(0, -76), Vector2(92, -22), Vector2(-92, -22), Vector2(46, -60), Vector2(-46, -60)]:
 		if not _overlaps(Rect2(foot.position + offset, foot.size)):
 			return offset
 	return Vector2.ZERO
@@ -1499,7 +1499,7 @@ func _plan_graphics(pl: Array, team: int, a: float, sel: bool) -> void:
 		var lat := d.cross(Vector3.UP)
 		var firing := phase in ["assault", "fallback", "fix"] or (phase == "move")
 		var fa := a * (1.0 if firing else 0.55)
-		for k in [-1.0, 1.0]:
+		for k: float in [-1.0, 1.0]:
 			_ground_path(sbf + lat * k * 3.0 + d * 2.5, obj - d * 4.0 + lat * k * 1.5, fire, fa * 0.75, 1.0, true, 1.6)
 		var p0 := sbf + Vector3(0, 0.3, 0)
 		if not cam.is_position_behind(p0):

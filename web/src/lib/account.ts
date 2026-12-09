@@ -228,6 +228,9 @@ async function authed<T>(method: string, path: string, body?: unknown): Promise<
   }
 }
 
+/** A GET as the signed-in player (the developers' /reports page reads with it). Throws an Error with `status`. */
+export const accountGet = <T>(path: string) => authed<T>("GET", path)
+
 // Trying on insignia: the pick shows at once, and goes to the matchmaker once
 // the player stops clicking for a moment (it limits how often they can
 // change), one request at a time. confirmedIcon is what it last agreed to,

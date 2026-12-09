@@ -3,6 +3,9 @@ extends Entity
 ## A thinking infantryman. The server runs the brain in sim(); clients only
 ## receive position/posture/action and animate the model.
 
+## How a man works his weapon this tick: as he fights on his own or with his
+## squad, escorting someone (he keeps on his feet), or behind a mounted gun.
+enum FireMode { NORMAL, ESCORT, CREW }
 enum Life {ALIVE, DOWNED, DEAD, SURRENDER, CAPTIVE, HIDDEN}
 enum Post {STAND, CROUCH, PRONE, LEAN_L, LEAN_R}
 enum Act {IDLE, WALK, RUN, SHOOT, RELOAD, THROW, MELEE, BUILD, HEAL, DRAG, CARRY, CRAWL, DRAGGED, CARRIED, VAULT, DIVE, SLIDE, FLUNG, DAZED, FLINCH, HANDSUP, PICKUP, LIMP, PISTOL, LAUNCH, CLIMB,
@@ -136,6 +139,8 @@ var bt_clear := false  # (breach) clearing a house nobody's known to be in
 var bt_nofrag := false  # (breach) going in without a grenade first
 var door_kick := false
 const LADDER_SECONDS := 4.0
+## How far a man on the ground sees (Vision; up a tower further: Vantage.sight).
+const SIGHT := 56.0
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
 var door_st: Structure = null
@@ -355,7 +360,12 @@ var hidden_in: Structure = null
 var tent_dead := false
 var home: Structure = null
 var dead_t := 0.0
+const DEAD_LIFE := 300.0  # s a body lies before it's taken away (sooner past Leftovers.MAX_BODIES)
 var mounted: Structure = null
+var perch := -1  # (a man up a tower: Vantage) his place up there
+var _down: Structure = null  # (coming down a tower) the tower, the place he left, the climb left
+var _down_i := 0
+var _down_t := 0.0
 var _pit_aim := Vector3.INF
 var _pit_kind := "he"
 var _pit_delay := 5.0
@@ -636,7 +646,12 @@ func total_ammo() -> int:
 
 
 func sight_range() -> float:
-	return 75.0 if (mounted and mounted.skind == "watchtower" and task_phase == 2) else 56.0
+	if mounted and task_phase == 2:
+		if mounted.skind == "watchtower":
+			return 75.0
+		if perch >= 0:
+			return Vantage.sight_from(mounted)
+	return SIGHT
 
 
 func say(text: String, force := false) -> void:
@@ -1149,6 +1164,8 @@ func _fatigue_tick(dt: float) -> void:
 
 
 func _alive(dt: float) -> void:
+	if _down != null and _descend_tick(dt):
+		return
 	# A removed crossing must not leave a living man walking along the riverbed.
 	if world.water and world.water.too_deep(position):
 		position = world.nav.nearest_walkable(position)
@@ -1586,7 +1603,7 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	goal = p
 	goal_kind = kind
 	move_mode = mode
-	world.nav.request_path(self, p, false, team, care, func(points: PackedVector3Array):
+	world.nav.request_path(self, p, false, team, care, func(points: PackedVector3Array) -> void:
 		if revision != _path_revision:
 			return
 		_path_pending = false
@@ -1959,7 +1976,7 @@ func _fight_tick_work(dt: float) -> void:
 			_face(_sector, dt, 3.0)
 	else:
 		_shuffle = false
-	_weapon_tick(dt, moving, "normal")
+	_weapon_tick(dt, moving, FireMode.NORMAL)
 	_choose_act(moving or _shuffle)
 	if _prone_back_goal != Vector3.INF or _prone_settle > 0.0:
 		act = Act.WALK if _prone_back_speed > 0.0 else Act.IDLE
@@ -2477,14 +2494,14 @@ func _cover_cycle(dt: float, w: Dictionary, want_fire: bool, pinned: bool) -> vo
 		world.stat("t%d_peek" % team)
 
 
-func _weapon_tick(dt: float, moving: bool, mode: String) -> void:
+func _weapon_tick(dt: float, moving: bool, mode: FireMode) -> void:
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
 	_weapon_tick_work(dt, moving, mode)
 	if stamp:
 		world.detail("_weapon_tick", stamp)
 
 
-func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
+func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	fire_t -= dt
 	if reload_t > 0.0:
 		reload_t -= dt
@@ -2504,10 +2521,10 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	var want_fire := target_ok or (cf and fire_free)
 	var want := Post.STAND
 	var shoot_ok := false
-	if mode == "escort":
+	if mode == FireMode.ESCORT:
 		want = Post.STAND
 		shoot_ok = true
-	elif mode == "crew":
+	elif mode == FireMode.CREW:
 		# behind the gun: kneeling in a nest, standing on the fire step of a
 		# trench bay; under fire too heavy to work the gun he gets down
 		var bay: bool = mounted != null and mounted.variant == 1
@@ -2560,19 +2577,19 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 		# pinned flat in the open he mostly hugs the ground: now and then he
 		# lifts his head and fires a burst
 		shoot_ok = not pinned or fmod(world.time + float(eid % 13) * 0.37, 4.0) < 1.3
-	if pinned and want == Post.STAND and mode != "escort" and mode != "crew":
+	if pinned and want == Post.STAND and mode != FireMode.ESCORT and mode != FireMode.CREW:
 		want = Post.CROUCH
-	if stance != Stance.AUTO and mode == "normal" and not _crawling():
+	if stance != Stance.AUTO and mode == FireMode.NORMAL and not _crawling():
 		var r := _stance_post(want, pinned)
 		want = r[0]
 		shoot_ok = shoot_ok and r[1]
-	if hit_dirt_t > 0.0 and mode != "escort" and not moving:
+	if hit_dirt_t > 0.0 and mode != FireMode.ESCORT and not moving:
 		want = Post.PRONE
 		shoot_ok = false
 	if world.water and world.water.depth_at(position) > 0.15:
 		want = Post.STAND
 	# A brief duck should not abandon a useful firing position.
-	if want == Post.PRONE and not moving and mode == "normal" and (not at_cover or pinned):
+	if want == Post.PRONE and not moving and mode == FireMode.NORMAL and (not at_cover or pinned):
 		if not _prepare_prone(dt):
 			want = Post.CROUCH
 			if _prone_back_goal != Vector3.INF or _prone_settle > 0.0: shoot_ok = false
@@ -2582,9 +2599,9 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	posture = want
 	if not shoot_ok or reload_t > 0.0 or w.is_empty() or (fire_t > 0.0 and crew_mount() == null):
 		return
-	if suppression >= 88.0 and mode != "escort":
+	if suppression >= 88.0 and mode != FireMode.ESCORT:
 		return
-	if squad and squad.ambush and mode == "normal" and forced_target == null:
+	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null:
 		return  # holding fire till the leader springs it
 	var aim_ent: Entity = null
 	var aim_pt := Vector3.INF
@@ -2605,9 +2622,9 @@ func _weapon_tick_work(dt: float, moving: bool, mode: String) -> void:
 	if aim_pt == Vector3.INF:
 		return
 	var aim_dir := Defs.flat(aim_pt - position).normalized()
-	if mode == "crew" and mounted and not mounted.mg_covers(aim_dir):
+	if mode == FireMode.CREW and mounted and not mounted.mg_covers(aim_dir):
 		return  # outside the gun's arc
-	if mode != "escort" and not (posture == Post.LEAN_L or posture == Post.LEAN_R):
+	if mode != FireMode.ESCORT and not (posture == Post.LEAN_L or posture == Post.LEAN_R):
 		if blind and cover_n != Vector3.ZERO and aim_dir.dot(cover_n) < 0.5:
 			return  # he can't hold it over the wall that far round
 		if crew_mount() != null:
@@ -3353,6 +3370,8 @@ func unit_order(d: Dictionary) -> void:
 			if st is Structure and st.team == team and st.built and st.is_mount() and (st.gunner == null or st.gunner.gone or st.gunner.mounted != st):
 				start_man(st)
 				st.gunner = self
+			elif Vantage.is_vantage(st) and Vantage.free_spot(st, team) >= 0 and mounted != st:
+				start_man(st)
 	detached = true
 	say(_pick(Barks.ORDER_ACK), true)
 
@@ -3609,8 +3628,14 @@ func _release_all() -> void:
 	if task == "stretcher" and task_ent is Soldier:
 		task_ent.carried_by.erase(self)
 	if mounted:
+		if perch >= 0:
+			Vantage.leave(mounted, self)
+			perch = -1
 		mounted = null
 		gun_override = {}
+		base_y = 0.0
+	if _down != null:
+		_down = null
 		base_y = 0.0
 	if drone_ctrl and not drone_ctrl.gone:
 		drone_ctrl.lose_control()
@@ -3825,7 +3850,7 @@ func _dead(_dt: float) -> void:
 			act = Act.IDLE
 		return
 	act = Act.IDLE
-	if world.time - dead_t > 300.0 and not stretcher_claimed:
+	if world.time - dead_t > DEAD_LIFE and not stretcher_claimed:
 		world.despawn(self)
 
 
@@ -4106,7 +4131,7 @@ func _escort_tick(dt: float) -> void:
 		position = np
 	backwards = to.length() > 0.2 and to.normalized().dot(thr) < 0.0
 	_face(thr, dt, 8.0)
-	_weapon_tick(dt, false, "escort")
+	_weapon_tick(dt, false, FireMode.ESCORT)
 	if world.time - last_shot_t < 0.35:
 		act = Act.SHOOT
 	else:
@@ -4164,7 +4189,7 @@ func _work_spot(st: Entity) -> Vector3:
 		var best_dist := INF
 		var workers: Array = world.soldiers  # reservations include crews still walking to the site
 		for i in count:
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				var p: Vector3 = st.position + basis * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
 				if not world.nav.walkable(p):
 					continue
@@ -4184,7 +4209,7 @@ func _work_spot(st: Entity) -> Vector3:
 		var arr := []
 		for p in st.cover_pts:
 			arr.append([Defs.flat(p - position).length(), p])
-		arr.sort_custom(func(a, b): return a[0] < b[0])
+		arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 		var n := mini(5, arr.size())
 		return arr[world.rng.randi() % n][1]
 	var r: float = st.radius + 0.8 if st is Structure else 2.6
@@ -4221,7 +4246,7 @@ func _build_tick(dt: float) -> void:
 	if suppression > 55.0:
 		posture = Post.CROUCH
 		act = Act.IDLE
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		return
 	if is_moving():
 		_move_tick(dt, _speed())
@@ -4231,7 +4256,7 @@ func _build_tick(dt: float) -> void:
 		go_to(task_pos, "task", 1)
 		return
 	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		_choose_act(false)
 		return
 	_settle_y(dt)
@@ -4273,7 +4298,7 @@ func _demolish_tick(dt: float) -> void:
 	if suppression > 55.0:
 		posture = Post.CROUCH
 		act = Act.IDLE
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		return
 	if is_moving():
 		_move_tick(dt, _speed())
@@ -4283,7 +4308,7 @@ func _demolish_tick(dt: float) -> void:
 		go_to(task_pos, "task", 1)
 		return
 	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
-		_weapon_tick(dt, false, "normal")
+		_weapon_tick(dt, false, FireMode.NORMAL)
 		_choose_act(false)
 		return
 	_settle_y(dt)
@@ -4463,20 +4488,43 @@ func start_man(st: Structure) -> void:
 	task_ent = st
 	mounted = st
 	task_phase = 0
+	if Vantage.is_vantage(st):
+		# up a tower: a place of his own up there, then to the foot of the way up
+		task_t = 0.0
+		perch = Vantage.free_spot(st, team)
+		if perch < 0:
+			release_mount()
+			return
+		Vantage.claim(st, self, perch)
+		go_to(Vantage.foot(st), "task", 1)
+		return
 	go_to(st.ladder_pos(0.0) if st.skind == "watchtower" else Vector3(st.mount_pos().x, 0, st.mount_pos().z), "task", 1)
 
 
-func release_mount() -> void:
+func release_mount(fall := false) -> void:
 	_pit_aim = Vector3.INF
 	_mount_target = null
 	_mount_scan_t = 0.0
 	var st := mounted
 	mounted = null
 	gun_override = {}
-	if base_y > 0.0 and st:
+	var tower := st != null and st.skind in Vantage.KINDS
+	if tower:
+		Vantage.leave(st, self)
+		if not fall and not st.gone and life == Life.ALIVE and perch >= 0 and task_phase >= 1 and base_y > 0.4:
+			# he comes down the way he went up, as long as that took (_descend_tick)
+			_down = st
+			_down_i = perch
+			_down_t = (Vantage.climb_time(st) if task_phase == 2 else task_t) / Vantage.DOWN_FASTER
+		elif base_y > 0.0:
+			position = world.nav.nearest_walkable(Vantage.foot(st))
+			base_y = 0.0
+		perch = -1
+	elif base_y > 0.0 and st:
 		position = world.nav.nearest_walkable(st.position + Vector3(2.0, 0, 0))
-	base_y = 0.0
-	position.y = world.ground_y(position)
+	if _down == null:
+		base_y = 0.0
+		position.y = world.ground_y(position)
 	task = ""
 	task_ent = null
 	at_cover = false
@@ -4489,6 +4537,9 @@ func _man_tick(dt: float) -> void:
 	var st := task_ent as Structure
 	if st == null or st.gone or not st.built:
 		release_mount()
+		return
+	if perch >= 0:
+		_perch_tick(dt, st)
 		return
 	if st.skind == "watchtower" and task_phase < 2: posture = Post.STAND
 	match task_phase:
@@ -4543,14 +4594,100 @@ func _man_tick(dt: float) -> void:
 			at_cover = true
 			cover_type = Cov.LOW
 			cover_threat = _threat_dir(_threats())
-			_weapon_tick(dt, false, "crew")
+			_weapon_tick(dt, false, FireMode.CREW)
 			_choose_act(false)
 			return
 	at_cover = true
 	cover_type = Cov.LOW
 	cover_threat = _threat_dir(_threats())
-	_weapon_tick(dt, false, "normal")
+	_weapon_tick(dt, false, FireMode.NORMAL)
 	_choose_act(false)
+
+
+## Up a tower (Vantage): to the foot of its stairs or its ladder, up it, and
+## out to his place at the parapet, where he keeps watch over the country and
+## fights from behind it as from a wall.
+func _perch_tick(dt: float, st: Structure) -> void:
+	match task_phase:
+		0:
+			task_t += dt
+			if is_moving():
+				_move_tick(dt, _speed())
+				_choose_act(true)
+				return
+			var foot := Vantage.foot(st)
+			if Defs.flat(foot - position).length() > 2.5:
+				if task_t > 45.0:
+					world.stat("vantage_no_way")
+					release_mount()
+					return
+				go_to(foot, "task", 1)
+				return
+			task_phase = 1
+			task_t = 0.0
+			say(_pick(Barks.GOING_UP[1 if team == 1 else 0]), true)
+		1:
+			task_t += dt
+			var k := minf(task_t / Vantage.climb_time(st), 1.0)
+			_climb_pose(st, k, perch)
+			if k >= 1.0:
+				task_phase = 2
+				world.stat("vantage_up")
+				say(_pick(Barks.UP_TOP[1 if team == 1 else 0]), true)
+	if task_phase != 2:
+		return
+	position = Vantage.spot(st, perch)
+	base_y = position.y - world.ground_y(position)
+	at_cover = true
+	cover_type = Cov.LOW
+	cover_threat = _threat_dir(_threats())
+	if not _target_valid(target):
+		_face(Vantage.facing(st, perch), dt, 3.0)
+	_weapon_tick(dt, false, FireMode.NORMAL)
+	_choose_act(false)
+
+
+## On the way up or down a tower (Vantage), `k` of the way up: up the ladder
+## facing into it, or the stairs inside.
+func _climb_pose(st: Structure, k: float, i: int) -> void:
+	posture = Post.STAND
+	position = Vantage.climb_point(st, k, i)
+	base_y = position.y - world.ground_y(position)
+	var on_ladder := Vantage.ladder(st) and k < 0.88
+	act = Act.CLIMB if on_ladder else Act.WALK
+	if on_ladder:
+		var into := Defs.flat(st.position - position)
+		if into.length_squared() > 0.01:
+			rotation.y = Defs.yaw_of(into)
+
+
+## Coming down a tower after being given something else to do (release_mount):
+## true while he's still on the way down, his orders waiting.
+func _descend_tick(dt: float) -> bool:
+	if _down == null:
+		return false
+	var st := _down
+	if not is_instance_valid(st) or st.gone or life != Life.ALIVE:
+		_down = null
+		base_y = 0.0
+		position = world.nav.nearest_walkable(position)
+		position.y = world.ground_y(position)
+		return false
+	_down_t -= dt
+	var T := Vantage.climb_time(st) / Vantage.DOWN_FASTER
+	if _down_t > 0.0:
+		_climb_pose(st, _down_t / T, _down_i)
+		return true
+	_down = null
+	base_y = 0.0
+	position = world.nav.nearest_walkable(Vantage.foot(st))
+	position.y = world.ground_y(position)
+	world.stat("vantage_down")
+	if is_moving():
+		# (the way to where he's going was worked out from up top)
+		if Defs.flat(goal - position).length() > 1.0:
+			go_to(goal, goal_kind, move_mode)
+	return false
 
 
 func _mortar_pit_tick(dt: float, st: Structure) -> void:

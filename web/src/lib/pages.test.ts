@@ -22,7 +22,7 @@ describe("the pages the build writes out", () => {
   })
   it("keeps sign-in pages and old addresses out of the sitemap", () => {
     const unlisted = pages.filter((p) => !p.listed).map((p) => p.path)
-    expect(unlisted).toEqual(["/profile", "/account", "/vehicles"])
+    expect(unlisted).toEqual(["/profile", "/reports", "/account", "/vehicles"])
   })
   it("writes an absolute, escaped head", () => {
     const head = headFor(

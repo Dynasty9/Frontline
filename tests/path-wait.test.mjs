@@ -9,7 +9,7 @@ const game = sharedGame({ arena: 512 });
 // route queue behind everyone else's, and a man whose place moves on keeps
 // walking while his new route's worked out. Standing still for want of a
 // route was about 16 seconds a man in the first minute; now it's a blink.
-test("a mass move doesn't leave men standing waiting for routes", async (t) => {
+test("a mass move doesn't leave men standing waiting for routes", async () => {
   await game.load({ scenario: "stress", units: 400, stress_mode: "march", seed: 3 });
   await game.step(30);
   const { counters } = await game.stats();

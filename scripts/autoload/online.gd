@@ -199,10 +199,10 @@ func _ready() -> void:
 		refresh_me.call_deferred()
 	Net.session_closed.connect(_on_session_closed)
 	Net.lobby_updated.connect(_changed)
-	Net.game_start.connect(func(_s): _changed())
-	Net.player_left.connect(func(_i, _t, _n): _changed())
-	Net.player_joined.connect(func(_i, _t, _n): _changed())
-	Net.player_rejoined.connect(func(_i, _o, _t, _n): _changed())
+	Net.game_start.connect(func(_s) -> void: _changed())
+	Net.player_left.connect(func(_i, _t, _n) -> void: _changed())
+	Net.player_joined.connect(func(_i, _t, _n) -> void: _changed())
+	Net.player_rejoined.connect(func(_i, _o, _t, _n) -> void: _changed())
 
 
 ## The battle we host changed: tell the matchmaker and the LAN soon.
@@ -1097,7 +1097,7 @@ func _lan_beacon() -> void:
 	b["host"] = String(Net.players[1].name) if Net.players.has(1) else Net.my_name
 	b["id"] = lobby_id
 	var pkt := (LAN_MAGIC + JSON.stringify(b)).to_utf8_buffer()
-	for to in ["255.255.255.255", "127.0.0.1"]:
+	for to: String in ["255.255.255.255", "127.0.0.1"]:
 		_lan_tx.set_dest_address(to, LAN_PORT)
 		_lan_tx.put_packet(pkt)
 
@@ -1151,7 +1151,7 @@ func _lan_hear(now: float) -> void:
 
 
 func _beacon_differs(a: Dictionary, b: Dictionary) -> bool:
-	for k in ["name", "players", "max_players", "in_game", "drop_in", "mode", "mission", "side", "teams", "locked", "id"]:
+	for k: String in ["name", "players", "max_players", "in_game", "drop_in", "mode", "mission", "side", "teams", "locked", "id"]:
 		if str(a.get(k)) != str(b.get(k)):
 			return true
 	return false

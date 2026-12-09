@@ -217,7 +217,7 @@ static func _half_tube(r0: float, r1: float, ln: float, segs: int) -> ArrayMesh:
 		var dq := Vector3(cos(q), 0, sin(q))
 		var quad := [dp * r0 + Vector3(0, -ln * 0.5, 0), dq * r0 + Vector3(0, -ln * 0.5, 0), dq * r1 + Vector3(0, ln * 0.5, 0), dp * r1 + Vector3(0, ln * 0.5, 0)]
 		var nrm := [dp, dq, dq, dp]
-		for j in [0, 1, 2, 0, 2, 3]:
+		for j: int in [0, 1, 2, 0, 2, 3]:
 			st.set_normal(nrm[j])
 			st.add_vertex(quad[j])
 	var m := st.commit()

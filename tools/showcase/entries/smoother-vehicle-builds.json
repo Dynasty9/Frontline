@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-vehicle-builds.md",
+  "summary": "Building one spare model of every vehicle kind with a 2 ms budget a frame: frames over 8 ms went from 35 to 1, p99 from 17-19 ms to 4-5 ms, the slowest from 27-28 ms to 9-12 ms, with total build time unchanged.",
+  "medium": "measurement",
+  "stage": "Headless unit-runner harness building every vehicle kind for both sides with VehicleModels.start + step(2000), two alternating base/new pairs.",
+  "rationale": "The change removes frame-time spikes without changing how any model looks (vehicle_stock checks piecewise and whole builds match), so step-time numbers show it best.",
+  "source_ref": "claude/spare-build-slices-1796811027",
+  "sources": [],
+  "output": null
+}

@@ -201,7 +201,7 @@ func copy_lighting() -> void:
 	if vfx == null or vfx.smoke_mat == null:
 		return
 	var pm := _pf.mi.material_override as ShaderMaterial
-	for k in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
+	for k: String in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
 		var v = vfx.smoke_mat.get_shader_parameter(k)
 		if v != null:
 			pm.set_shader_parameter(k, v)

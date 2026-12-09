@@ -46,7 +46,7 @@ func ray(from: Vector3, to: Vector3, ex: Array = []) -> Dictionary:
 	return ground if not ground.is_empty() else hit
 
 
-func ent_of(col) -> Entity:
+func ent_of(col: Variant) -> Entity:
 	if col == null or not (col is Object) or not col.has_meta("eid"):
 		return null
 	return world.entity(int(col.get_meta("eid")))
@@ -626,7 +626,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 					cands.append([d3 + Defs.flat(p2 - s.position).length_squared() * 0.3 + 4.0, null, p2])
 	if cands.is_empty():
 		return {}
-	cands.sort_custom(func(a, b): return a[0] < b[0])
+	cands.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	var best := {}
 	var best_s := -1e9
 	var w := s.cur_weapon()

@@ -134,10 +134,10 @@ func _brew_up() -> void:
 	var from := wreck._burn_source
 	var lie := (debris.transform * wk.turret.transform).origin
 	_check("the burn reaches it where it fell", from.is_finite() and ((lie - from) * Vector3(1.0, 0.74, 1.0)).length() < wreck._wreck_reach * 2.56)
-	var soot := false
+	var soot := wreck._turret_soot != null
 	for mi: MeshInstance3D in wk.turret.find_children("*", "MeshInstance3D", true, false):
-		soot = soot or mi.material_overlay == wreck._wreck_soot
-	_check("and it is burnt like the hull", soot)
+		soot = soot and (mi is VehicleModels.ImpactPlate or mi.material_overlay == wreck._turret_soot)
+	_check("and it is burnt through, a burn of its own over all of it", soot)
 	wk.root.free()
 
 

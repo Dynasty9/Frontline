@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sharedGame } from "./lib/game.mjs";
+import { sharedGame, v3 } from "./lib/game.mjs";
 
 const game = sharedGame({ arena: 512 });
 
@@ -78,4 +78,31 @@ test("engineers rig a bridge and it goes only when it's fired", async () => {
   assert.ok(counters.bridge_fired >= 1 && counters.bridge_demolished >= 1, "fired, and down");
   const { soldiers } = await game.query("soldiers", { team: 0 });
   for (const s of soldiers.filter((s) => s.squad === eng.id)) assert.equal(s.life, "ALIVE", `${s.id} was clear of it`);
+});
+
+test("only engineers find and cut the enemy's charges", async () => {
+  // (scenario "bridge_seize": the road bridge rigged by the Rebels, a Coalition
+  // rifle squad and engineer team on the east bank, nobody ordered anywhere)
+  await game.load({ scenario: "bridge_seize", seed: 1, static: true });
+  const [bridge] = (await game.query("structures", { kind: "bridge" })).structures;
+  const rifles = (await game.query("squads", { team: 0, kind: "rifle_squad" })).squads[0];
+  const eng = (await game.query("squads", { team: 0, kind: "engineer_team" })).squads[0];
+  await game.order(0, "move", { squads: [rifles.id], pos: v3(-70, 6) });
+  await game.step(40);
+  let [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  let { counters } = await game.stats();
+  assert.ok((await game.query("soldiers", { team: 0 })).soldiers.some((s) => s.squad === rifles.id && s.pos[0] < -55), "the riflemen went over");
+  assert.ok(!(counters.bridge_charges_cut >= 1), "without finding the charges");
+  assert.equal(b.rigged_by, 1, "the bridge is still rigged");
+  await game.order(0, "move", { squads: [eng.id], pos: v3(-70, -2) });
+  await game.step(40);
+  [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  ({ counters } = await game.stats());
+  assert.equal(counters.bridge_charges_cut, 1, "the engineers cut them away on their way over");
+  assert.equal(b.rigged_by, -1, "and the bridge is safe");
+  // (charges cut away can't be fired)
+  await game.order(1, "detonate", { target: bridge.id });
+  await game.step(4);
+  [b] = (await game.query("structures", { kind: "bridge", ids: [bridge.id] })).structures;
+  assert.ok(!b.wrecked, "the Rebels' word fires nothing");
 });

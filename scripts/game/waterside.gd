@@ -457,7 +457,7 @@ static func _flower() -> ArrayMesh:
 			var tip := out * reach + Vector3(0, lift, 0)
 			var points := [foot, belly - side, belly + side, tip]
 			var up := [0.0, 0.5, 0.5, 1.0]
-			for index in [0, 2, 1, 1, 2, 3]:
+			for index: int in [0, 2, 1, 1, 2, 3]:
 				st.set_normal((Vector3.UP + out * 0.5).normalized())
 				st.set_uv(Vector2(5.0, up[index]))
 				st.add_vertex(points[index])
