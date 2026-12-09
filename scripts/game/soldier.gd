@@ -1993,7 +1993,6 @@ func _start_idle() -> void:
 
 # --- who he is: what he does with a quiet moment, a kill, a friend lost ----------------
 
-static var _incident_at := [-999.0, -999.0]  # the last incident on each side (one every few minutes at most)
 static var _debug_incidents := OS.has_environment("FL_DEBUG_INCIDENTS")  # (to see them) far more often
 
 
@@ -2006,15 +2005,13 @@ func _incident() -> void:
 	if pers == Personality.NONE or riding != null or ctl_peer != 0 or wdef.is_empty() or mag <= 1 or disc > 0.45:
 		return
 	var ti := 1 if team == 1 else 0
-	var last: float = _incident_at[ti]
-	if world.time < last:
-		last = -999.0  # (a new battle)
+	var last: float = world.last_incident[ti]  # one every few minutes at most
 	var roll := vrand() & 0x3FF
 	if _debug_incidents:
 		roll >>= 4
 		last = -999.0
 	if disc < -0.35 and roll < 4 and world.time - last > 300.0:
-		_incident_at[ti] = world.time
+		world.last_incident[ti] = world.time
 		_negligent_discharge()
 		return
 	var chance := 0
@@ -2026,7 +2023,7 @@ func _incident() -> void:
 		chance = 12
 	if roll >= chance or world.time - last < 150.0:
 		return
-	_incident_at[ti] = world.time
+	world.last_incident[ti] = world.time
 	# what he shoots at is each player's own wildlife round him (it's only
 	# drawn, never simulated): their game finds it, or he holds his fire
 	mag -= 1

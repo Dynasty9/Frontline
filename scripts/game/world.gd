@@ -106,6 +106,7 @@ var rng := RandomNumberGenerator.new()
 ## static outlived the battle, so the next one loaded in the same process
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
+var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
 var focused := false
 var director: Director
 var photo: PhotoMode  # photo mode (F9 to begin with): the battle held still, a free camera, a picture
