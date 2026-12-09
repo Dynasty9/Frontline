@@ -36,15 +36,18 @@ void fragment() {
 	// (the grass just ahead of the front is singed brown before it goes up:
 	// without it the frayed edge let the pale ground show through, lit bright
 	// by the fire, a cream band where the hottest line should be)
-	float singe = (1.0 - smoothstep(f - 0.05, f + 0.55, d)) * 0.8;
+	float singe = (1.0 - smoothstep(f - 0.1, f + 0.5 + 0.5 * fray + 0.3 * ash, d)) * 0.8;
 	col = mix(col, vec3(0.04, 0.028, 0.016), smoothstep(f - 0.1, f + 0.1, d));
 	// the fire line: a dull broken glow at the foot of the flames, not a tube;
 	// with no flames over it, a band of embers half a metre and more deep,
 	// hottest at its leading edge where the grass is just going up
 	float depth = 0.28 + 0.22 * bed;
-	float line = smoothstep(f - depth, f - 0.1, d) * (1.0 - smoothstep(f - 0.08, f + 0.04, d));
+	float line = smoothstep(f - depth, f - 0.1, d) * (1.0 - smoothstep(f - 0.08 - 0.07 * bed, f + 0.04 + 0.12 * bed, d));
 	float lead = smoothstep(f - 0.3, f - 0.05, d);
-	float broken = smoothstep(0.35, 0.65, texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b);
+	float brk = texture(noise_tex, wp * 0.5 + vec2(TIME * 0.02, seed)).b;
+	// (smouldering, the line dims and brightens along its length rather than
+	// breaking into hard spots, which read as a print laid on the ground)
+	float broken = mix(smoothstep(0.35, 0.65, brk), 0.15 + 0.85 * smoothstep(0.25, 0.75, brk), bed);
 	// (embers breathe as the air over them stirs, slow and patchy, where
 	// flames flicker fast; a fast flicker on embers reads as glitter)
 	float breath = texture(noise_tex, wp * 0.7 + vec2(TIME * 0.11, -TIME * 0.07)).r;
@@ -64,15 +67,20 @@ void fragment() {
 	// (in drifts, not a pattern: whole stretches burnt clean to ash, others
 	// where the grass grew thick bright with embers; each hotspot ragged, a
 	// dull red rim round an orange heart, no two the same size)
-	float blob = texture(noise_tex, wp * 0.33 + vec2(seed * 0.37, 5.1)).g;
+	float blob = texture(noise_tex, wp * 0.2 + vec2(seed * 0.37, 5.1)).g;
 	float grain = texture(noise_tex, wp * 2.3 + vec2(1.7, seed)).r;
 	float drift = smoothstep(0.42, 0.68, texture(noise_tex, wp * 0.09 + vec2(seed * 0.21, 2.3)).b);
 	float rag_b = blob + (grain - 0.5) * 0.3;
-	float spot = smoothstep(0.64, 0.8, rag_b) * drift;
-	float heart = smoothstep(0.76, 0.9, rag_b) * drift;
-	float coal = smoothstep(0.84 - 0.06 * fuel, 0.93, grain) * (0.15 + 0.85 * max(drift * 0.6, smoothstep(0.5, 0.7, rag_b)));
+	float spot = smoothstep(0.56, 0.82, rag_b) * drift;
+	float heart = smoothstep(0.7, 0.88, rag_b) * drift;
+	float coal = smoothstep(0.82 - 0.06 * fuel, 0.93, grain) * (0.15 + 0.85 * max(drift * 0.6, smoothstep(0.5, 0.7, rag_b)));
+	// (most of the coals lie in the band just behind the front, where the
+	// grass went up last)
+	coal *= 0.35 + 0.65 * (1.0 - smoothstep(0.3, 1.6 + 2.0 * fuel, behind)) + 0.5 * smoothstep(0.6, 0.8, rag_b);
 	float pulse = 0.55 + 0.6 * smoothstep(0.2, 0.8, breath);
-	vec3 inner = (vec3(0.6, 0.07, 0.01) * spot * 0.4 + vec3(1.0, 0.3, 0.05) * heart * 0.35 + vec3(1.0, 0.28, 0.05) * coal * 0.3) * pulse * cool;
+	// (a hotspot swells and dulls slowly on its own, out of step with the next)
+	float swell = 0.45 + 0.9 * smoothstep(0.3, 0.75, texture(noise_tex, wp * 0.15 + vec2(TIME * 0.035, seed - TIME * 0.025)).r);
+	vec3 inner = ((vec3(0.6, 0.07, 0.01) * spot * 0.5 + vec3(1.0, 0.3, 0.05) * heart * 0.4) * swell + vec3(1.0, 0.28, 0.05) * coal * 0.3 * pulse) * cool;
 	// (deep red in the cooling embers behind, orange where it's catching)
 	vec3 hot = mix(vec3(0.8, 0.1, 0.015), mix(vec3(1.0, 0.34, 0.06), vec3(1.0, 0.19, 0.025), bed), mix(1.0, lead, bed));
 	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.1 * bed) * flick + speck * (0.3 + 0.1 * bed) * flick + inner) * heat;
