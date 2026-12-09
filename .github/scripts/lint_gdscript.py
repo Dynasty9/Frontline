@@ -70,6 +70,10 @@ def main() -> int:
 
     config = load_config()
     files = scripts()
+    # gdtoolkit builds its parser once and caches it under ~/.cache/gdtoolkit; on a
+    # cold runner the pool's workers would all race to create that folder
+    # (FileExistsError), so build it here first and let them read it
+    lint_code("var warm = 1\n", config)
     with ProcessPoolExecutor() as pool:
         results = dict(pool.map(lint_one, [(f, config) for f in files], chunksize=8))
 
