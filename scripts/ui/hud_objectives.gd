@@ -130,17 +130,14 @@ func _draw_panel(info: Dictionary) -> void:
 	var word: String = Keys.fill(hud.world.adviser.current()) if adv else ""
 	var word_lines: Array = MapSymbols.wrap(word, 13, 400, W - 26.0) if word != "" else []
 	if not word_lines.is_empty():
-		h += 26.0 + word_lines.size() * 17.0
+		h += 4.0 + word_lines.size() * 17.0
 	need_h = h + y0 - 12.0
-	# the operation, the mission and the clock (the adviser: where it's turned off)
+	# the operation, the mission and the clock (the adviser has no clock)
 	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT if not adv else UiKit.DIM)
 	if not adv:
 		var el := elapsed(info)
 		var clock := "%02d:%02d" % [int(el) / 60, int(el) % 60]
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(clock, 13), y0 + 12), clock, 13, UiKit.TEXT)
-	else:
-		var off := "SETTINGS \u203a INTERFACE"
-		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(off, 10), y0 + 12), off, 10, UiKit.FAINT)
 	UiKit.caps_at(self, Vector2(x0, y0 + 34), String(info.get("title", "")), 17, UiKit.TEXT)
 	UiKit.rule(self, Vector2(x0, y0 + 43.5), Vector2(x0 + W, y0 + 43.5))
 	var y := y0 + 58.0
@@ -204,12 +201,14 @@ func _draw_panel(info: Dictionary) -> void:
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(tl, 13), y + 8), tl, 13, lc)
 		y += 24.0
 	if not word_lines.is_empty():
-		# a quiet word: a tick of the accent, then the line, dim
-		UiKit.rule(self, Vector2(x0, y + 2.5), Vector2(x0 + W, y + 2.5))
-		draw_rect(Rect2(x0, y + 1.0, 3, 3), UiKit.ACCENT)
-		var wy := y + 22.0
+		# a quiet word: ruled off from the suggestions as the title is, and set
+		# in line with their text, an accent bar beside it in the marks' column
+		var ry := y - 8.5
+		UiKit.rule(self, Vector2(x0, ry), Vector2(x0 + W, ry))
+		var wy := ry + 20.0
+		draw_rect(Rect2(x0 + 8, wy - 11.0, 2, word_lines.size() * 17.0 - 2.0), UiKit.ACCENT)
 		for ln: Variant in word_lines:
-			UiKit.text(self, Vector2(x0, wy), String(ln), 13, UiKit.TEXT if wy == y + 22.0 else UiKit.DIM, 400)
+			UiKit.text(self, Vector2(x0 + 26, wy), String(ln), 13, UiKit.DIM, 400)
 			wy += 17.0
 
 
