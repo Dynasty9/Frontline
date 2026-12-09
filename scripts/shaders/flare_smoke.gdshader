@@ -122,7 +122,7 @@ void fragment() {
 	float sky = (dot(p.rgb, sky_positive) + dot(n.rgb, sky_negative)) / max(p.a, 0.003);
 	vec3 tint = mix(COLOR.rgb, smoulder_col.rgb, smoulder_col.a);
 	float sooty = soot * (1.0 - smoulder_col.a);
-	lit = mix(lit, pow(max(lit, 0.0), 2.2) * 2.2, sooty);
+	lit = mix(lit, pow(max(lit, 0.0), 2.2) * 1.3, sooty);
 	vec3 color = tint * (sun_col * sun_energy * lit + amb_col * amb_energy * (0.2 + sky * 0.6) * (1.0 - 0.8 * sooty));
 	// (the flames' glow on soot is light scattered back off its underside:
 	// black smoke still shows orange where it leaves the fire)

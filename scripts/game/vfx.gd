@@ -985,11 +985,11 @@ const SMOKE_LOOKS: Array[Dictionary] = [
 	{"c0": Color(0.11, 0.1, 0.09), "c1": Color(0.34, 0.32, 0.3), "cool": Color(0.5, 0.5, 0.5), "peak": 0.92, "soot": 0.45,
 		"rise": 1.0, "lift": 1.0, "lean": 1.0, "grow": 1.0, "life": 8.5, "frames": Vector2(19.0, 56.0), "dens": 0.9, "count": 1.0,
 		"plume": [Color(0.3, 0.29, 0.27), Color(0.8, 0.78, 0.75), 1.0, 1.0], "shade": 1.0},
-	{"c0": Color(0.045, 0.042, 0.04), "c1": Color(0.1, 0.096, 0.092), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
+	{"c0": Color(0.035, 0.032, 0.03), "c1": Color(0.08, 0.076, 0.072), "cool": Color(0.32, 0.32, 0.33), "peak": 1.0, "soot": 1.0,
 		"rise": 1.0, "lift": 3.2, "lean": 0.55, "grow": 1.1, "life": 7.5, "frames": Vector2(19.0, 52.0), "dens": 1.0, "count": 1.6,
-		"plume": [Color(0.17, 0.16, 0.15), Color(0.45, 0.43, 0.41), 0.85, 1.35], "shade": 0.9},
-	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.65, "soot": 0.0,
-		"rise": 0.85, "lift": 0.8, "lean": 1.3, "grow": 1.3, "life": 9.5, "frames": Vector2(27.0, 60.0), "dens": 0.75, "count": 0.9,
+		"plume": [Color(0.09, 0.085, 0.08), Color(0.24, 0.23, 0.22), 0.7, 1.35], "shade": 0.9},
+	{"c0": Color(0.36, 0.36, 0.35), "c1": Color(0.6, 0.6, 0.6), "cool": Color(0.62, 0.63, 0.65), "peak": 0.45, "soot": 0.0,
+		"rise": 1.0, "lift": 1.3, "lean": 1.0, "grow": 1.3, "life": 9.5, "frames": Vector2(27.0, 60.0), "dens": 0.55, "count": 0.9,
 		"plume": [Color(0.5, 0.51, 0.53), Color(0.96, 0.96, 0.95), 0.9, 0.9], "shade": 0.75},
 	{"c0": Color(0.8, 0.76, 0.62), "c1": Color(0.86, 0.85, 0.82), "cool": Color(0.8, 0.8, 0.8), "peak": 0.3, "soot": 0.0,
 		"rise": 0.45, "lift": 0.3, "lean": 1.9, "grow": 1.0, "life": 9.0, "frames": Vector2(DUST_F0 + 6.0, DUST_F1 + 6.0), "dens": 0.45, "count": 1.0,
@@ -2069,7 +2069,9 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 		# so adjacent billows overlap even before the flames take hold.
 		if s.has_meta(&"fuel_smoke"):
 			set_ratio(s, fx)
-			Mats.set_inst(s, &"smoke_density", clampf(smoke, 0.0, 1.0))
+			# (a wreck burning low still pours thick black smoke: it thins
+			# only once there's little left alight)
+			Mats.set_inst(s, &"smoke_density", clampf(smoke * 1.8, 0.0, 1.0))
 		else:
 			set_ratio(s, clampf(smoke * fx, 0.05, 1.0))
 	var snd := h.get_node_or_null("Snd") as AudioStreamPlayer3D
