@@ -56,17 +56,37 @@ var _ahead := {}  # (the child) the settings of the battlefield it has laid out 
 var _took_ahead := false  # (the child) its battle is fought on that battlefield
 ## (the child) A battlefield to lay out ahead of its battle, with these settings.
 signal ahead_wanted(settings: Dictionary)
+# A hosted battle (Host Multiplayer, Find Match hosting) has its simulation in
+# a process of its own too, as a single-player battle has: the host's game
+# would otherwise run the battle and draw it on one core, a few frames a
+# second in a big one. The host's game keeps the public port (RelayDoor) and
+# passes every player's traffic through to the simulation (RelayPeer), which
+# is the lobby's and the battle's server; the host's game joins it like any
+# player, with the host's rights (Net.is_host).
+## (the child) This process is a hosted battle's simulation.
+var relay := false
+## (the launcher) Our hosted battle runs in its own process, behind `door`.
+var relaying := false
+var door: RelayDoor = null
+## (the launcher) Lobby choices made before the host's game had joined its
+## simulation: sent once it has (Net._check_rights).
+var relay_pending := {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Net.game_start.connect(func(_s):
-		if pid > 0:
+		if pid > 0 and not relaying:
 			starting = false
 			connected = true
 			_retries = 0
 			_retry_ms = 0)
 	Net.net_error.connect(func(message): _debug("network error: " + message))
+	# (a hosted battle's simulation: someone joining finds it at its own pace,
+	# whatever the host had it at alone)
+	Net.player_joined.connect(func(_id, _team, _name):
+		if relay:
+			Engine.time_scale = 1.0)
 
 
 func launch(options: Dictionary, team: int) -> int:
@@ -136,6 +156,29 @@ func launch(options: Dictionary, team: int) -> int:
 	connected = false
 	_started_ms = Time.get_ticks_msec()
 	return OK
+
+
+## (the launcher) Hosts on `port` with the battle's simulation in a process
+## of its own (see `relay`); the host's game joins it on `team` once it's up.
+func host_relayed(port: int, team: int) -> int:
+	var err := launch({"relay": true}, team)
+	if err != OK:
+		return err
+	door = RelayDoor.new()
+	err = door.bind(port, Net.MAX_PLAYERS)
+	if err != OK:
+		door = null
+		stop()
+		return err
+	relaying = true
+	relay_pending = {}
+	return OK
+
+
+## Whether hosting puts the battle's simulation in a process of its own: on a
+## desktop, unless FL_RELAY_HOST=0 (the battle then runs in the game, as before).
+func relay_wanted() -> bool:
+	return not OS.has_feature("web") and OS.get_environment("FL_RELAY_HOST") != "0"
 
 
 func _new_session(key: String) -> String:
@@ -367,6 +410,9 @@ func start_child(path: String) -> void:
 	_took_ahead = false
 	token = String(_config.token)
 	parent_pid = int(_config.parent_pid)
+	if bool(_config.get("relay", false)):
+		_start_relay()
+		return
 	var port := 20000 + int(Crypto.new().generate_random_bytes(2).decode_u16(0)) % 30000
 	var err := ERR_CANT_CREATE
 	for offset in 32:
@@ -392,6 +438,29 @@ func start_child(path: String) -> void:
 	_started_ms = Time.get_ticks_msec()
 
 
+## (the child) A hosted battle's simulation: the lobby's server, behind the
+## host's game (RelayPeer), open to everyone the host's port lets in.
+func _start_relay() -> void:
+	child = false
+	relay = true
+	_ahead = {}
+	ahead_wanted.emit({})  # (a battlefield laid out ahead in standby is a solo battle's: it goes)
+	var peer := RelayPeer.new()
+	var tunnel := peer.listen()
+	if tunnel == 0:
+		_fail_child("Could not open the battle's line to the host's game")
+		return
+	multiplayer.multiplayer_peer = peer
+	Net._hosting(-1)
+	# (the simulation itself plays no side and isn't in the lobby: the host's
+	# game joins as the player hosting)
+	Net.players.erase(1)
+	Net.settings["host_peer"] = 0
+	_write(".ready", {"tunnel": tunnel, "version": Net.NET_VERSION, "relay": true})
+	_debug("relay child listening on line %d" % tunnel)
+	_started_ms = Time.get_ticks_msec()
+
+
 func _client_registered() -> void:
 	_debug("registered players=%d" % Net.players.size())
 	if not Net.in_game and Net.players.size() == 2:
@@ -407,13 +476,19 @@ func requested_team() -> int:
 	return int(_config.get("team", 0))
 
 
+## (the launcher) Our hosted battle's simulation runs apart, and nobody else
+## has joined it: the host may pause it or speed it up, as a solo player can.
+func relay_alone() -> bool:
+	return relaying and pid > 0 and Net.players.size() <= 1
+
+
 func set_speed(value: float) -> void:
-	if pid > 0 and connected:
+	if pid > 0 and (connected or relaying):
 		_write(".speed", {"speed": clampf(value, 0.0, 4.0)})
 
 
 func reconnect() -> bool:
-	if child or pid <= 0 or _port <= 0 or not OS.is_process_running(pid) or _retries >= 5:
+	if child or pid <= 0 or _port <= 0 or not OS.is_process_running(pid) or _retries >= 5 or (relaying and (door == null or not door.is_open())):
 		return false
 	_retries += 1
 	connected = false
@@ -428,7 +503,7 @@ func _process(_dt: float) -> void:
 	if now < _next_poll:
 		return
 	_next_poll = now + 200
-	if child:
+	if child or relay:
 		# On Windows is_process_running only knows children spawned by this
 		# process. Observe advancing content with a monotonic clock: filesystem
 		# timestamps can be cached or jump when the wall clock is corrected.
@@ -500,12 +575,34 @@ func _process(_dt: float) -> void:
 			Net.net_error.emit("The local simulation version does not match the game.")
 			return
 		Net.join_team = _team
+		if relaying:
+			_open_door(ready)
+			return
 		_port = int(ready.port)
 		var err := Net.join_game("127.0.0.1", _port)
 		_debug("connecting port=%d result=%d%s" % [int(ready.port), err, " (its battlefield laid out ahead)" if ready.get("ahead", false) else ""])
 		if err != OK:
 			stop()
 			Net.net_error.emit("Could not connect to the local simulation.")
+
+
+## (the launcher) The hosted battle's simulation is up: its line joined to
+## the public port, and the host's game joins it there.
+func _open_door(ready: Dictionary) -> void:
+	if door == null or door.open(int(ready.get("tunnel", 0))) != OK:
+		stop()
+		Net.net_error.emit("Could not connect to the battle's simulation.")
+		return
+	_port = door.port
+	starting = false  # (a lobby may wait as long as it likes)
+	var err := Net.join_game("127.0.0.1", _port)
+	_debug("relay door open on %d, joining: %d" % [_port, err])
+	if err != OK:
+		stop()
+		Net.net_error.emit("Could not join the battle's simulation.")
+		return
+	if Online.want_listed:
+		Online.list_game()
 
 
 func _write(suffix: String, value: Dictionary) -> void:
@@ -586,6 +683,11 @@ func stop() -> void:
 	starting = false
 	connected = false
 	build_progress.clear()
+	if door != null:
+		door.close()
+		door = null
+	relaying = false
+	relay_pending = {}
 	_port = 0
 	_retry_ms = 0
 	_retries = 0

@@ -380,7 +380,7 @@ func _default_side() -> int:
 func refresh() -> void:
 	if not is_visible_in_tree() or Net.in_game:
 		return
-	var host := multiplayer.is_server()
+	var host := Net.is_host()
 	var me := multiplayer.get_unique_id()
 	var s := Net.settings
 	var mk := String(s.get("mission", ""))
@@ -398,7 +398,7 @@ func refresh() -> void:
 		_:
 			_tag.text = "Versus"
 	_title.text = Net.battle_name()
-	var host_name := String(Net.players[1].name) if Net.players.has(1) else "the host"
+	var host_name := String(Net.players[Net.host_id()].name) if Net.players.has(Net.host_id()) else "the host"
 	_sub.text = "You are hosting this battle" if host else "Hosted by %s  ·  waiting in the lobby" % host_name
 	for c in _figs.get_children():
 		c.queue_free()
@@ -577,14 +577,14 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 	nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(nm)
 	# who they are and whether they're set, as codes (the host is always set)
-	if id == 1:
+	if id == Net.host_id():
 		_code(h, "HOST", UiKit.DIM)
 	if me:
 		_code(h, "YOU", UiKit.ACCENT)
-	if id != 1:
+	if id != Net.host_id():
 		var ready := bool(p.get("ready", false))
 		_code(h, "READY" if ready else "NOT READY", UiKit.GOOD if ready else UiKit.FAINT)
-	if host and id != 1:
+	if host and id != Net.host_id():
 		var k := UiKit.button("×", "quiet", 22, 22)
 		k.tooltip_text = "Remove %s from the battle" % String(p.name)
 		k.add_theme_font_override("font", UiKit.mono(400))
@@ -750,7 +750,7 @@ func _refresh_invite(host: bool) -> void:
 ## The website's page for this battle ("" while it isn't listed). The host
 ## knows its listing; everyone else hears its id in the lobby settings.
 func _invite_link() -> String:
-	if multiplayer.is_server():
+	if Net.is_host():
 		return Online.invite_link()
 	var id := String(Net.settings.get("invite", ""))
 	return "" if id == "" else "%s/?join=%s" % [Updater.WEBSITE_URL, id]

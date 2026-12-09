@@ -1517,7 +1517,7 @@ func show_game_over(w: int) -> void:
 	if not Online.record_changed.is_connected(_update_record_note):
 		Online.record_changed.connect(_update_record_note)
 	_update_record_note()
-	if not world.mission_info.is_empty() and multiplayer.is_server():
+	if not world.mission_info.is_empty() and Net.is_host():
 		row.add_child(_cta("Play Again" if int(world.mission_info.get("over", 0)) == 1 else "Try Again", false, func(): over_panel.visible = false; Net.start_game()))
 	row.add_child(_cta("Return to Menu", true, _leave))
 	_over_row = row
