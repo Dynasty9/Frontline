@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The slowest frames (and battle ticks) of a stutter trace, as indented trees.
 
-A trace written by the game (PerfTrace: --trace-spikes, or the console's
+A trace the game writes (PerfTrace: --trace-spikes, or the console's
 `trace`) opens as a timeline and flame chart in https://ui.perfetto.dev. This
 reads the same file in a terminal: each of the slowest frames with the spans
 inside it nested under it, and what the simulation (when it ran apart) was
