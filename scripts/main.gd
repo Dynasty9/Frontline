@@ -22,6 +22,7 @@ extends Node
 ##   --screenshot=PATH --shot-at=SECONDS --focus=X,Z --zoom=D
 ##   --god=KIND:KEY        god mode open with that unit picked and one put down (squad:fighter_cell, vehicle:tank)
 ##   --sampler-audit       at --shot-at: check every scene shader drawn keeps to Compatibility's textures (ShaderBudget)
+##   --lod-audit           at --shot-at: print what each script's models draw and how much has a level of detail (ModelLod)
 ##   --sound-dump=DIR      write every synthesised sound and music sample to DIR as WAVs, then quit
 ##   --insignia-dump=DIR   write the insignia art and catalog for the website (DIR = web), then quit
 ##   --insignia-sheet=PATH the whole collection of insignia on one image, then quit
@@ -1288,6 +1289,10 @@ func _process(_dt: float) -> void:
 	if args.has("sampler-audit") and not has_meta("sampler_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
 		set_meta("sampler_audit", true)
 		GameScripts.load_script("res://scripts/game/shader_budget.gd").print_audit(get_tree().root)
+	# --lod-audit: what every script's models draw, and how much has a level of detail
+	if args.has("lod-audit") and not has_meta("lod_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
+		set_meta("lod_audit", true)
+		GameScripts.load_script("res://scripts/game/model_lod.gd").print_audit(get_tree().root)
 	if args.has("screenshot") and not _shot_done and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)) + _shot_i * float(args.get("shot-every", 0.5)):
 		var path := String(args.screenshot)
 		var count := int(args.get("shots", 1))

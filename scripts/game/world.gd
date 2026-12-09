@@ -169,6 +169,8 @@ func _ready() -> void:
 	visible = srv
 	_local_loading = srv and LocalServer.child
 	has_view = DisplayServer.get_name() != "headless"
+	if has_view:
+		ModelLod.watch(self)  # (every model put in from here on gets a level of detail: see ModelLod)
 	local_peer = multiplayer.get_unique_id()
 	var pl: Dictionary = settings.get("players", {})
 	local_team = int(pl[local_peer].team) if pl.has(local_peer) else -1
