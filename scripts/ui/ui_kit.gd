@@ -160,12 +160,6 @@ static func panel_shade(_k: float, alpha: float) -> Color:
 	return Color(INK.r, INK.g, INK.b, alpha)
 
 
-## The ink washed with the accent (a selected row's fill, k the accent's share).
-static func tint(k: float, alpha := 0.95) -> Color:
-	var c := INK.lerp(ACCENT, k)
-	return Color(c.r, c.g, c.b, alpha)
-
-
 ## A colour at a share of its alpha.
 static func fa(c: Color, a: float) -> Color:
 	return Color(c.r, c.g, c.b, c.a * a)
@@ -824,8 +818,3 @@ static func _fit(c) -> void:
 	c.offset_right = s.x * 0.5
 	c.offset_top = -s.y * 0.5
 	c.offset_bottom = s.y * 0.5
-
-
-## A square tag drawn on a canvas (once a pill: Signal has none).
-static func pill(ci: CanvasItem, r: Rect2, bg := PANEL, border := LINE) -> void:
-	ci.draw_style_box(boxc(bg, 0, border, 1, 0.0), r)
