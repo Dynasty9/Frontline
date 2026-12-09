@@ -39,7 +39,7 @@ create table if not exists public.admin_keys (
 	-- sha256 of the whole key, hex: the key itself is shown once and never kept
 	hash text not null unique check (hash ~ '^[0-9a-f]{64}$'),
 	scope text not null default 'read' check (scope in ('read', 'write')),
-	created_by uuid references auth.users (id) on delete set null,
+	creator uuid references auth.users (id) on delete set null,
 	created_at timestamptz not null default now(),
 	last_used_at timestamptz,
 	revoked_at timestamptz

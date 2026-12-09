@@ -99,7 +99,7 @@ test('rename and hide: a taken callsign is refused, a hidden player leaves the p
 });
 
 test('API keys: shown once, read-only unless made to write, and dead once revoked', async () => {
-	// made by a signed-in developer only
+	// only a signed-in developer makes them
 	assert.equal((await s.call('POST', '/admin/keys', { name: 'agent' }, bearer('reports-token'))).status, 403);
 	assert.equal((await s.call('POST', '/admin/keys', { name: '' }, dev.h)).status, 400);
 	const made = await s.call('POST', '/admin/keys', { name: 'Reports agent' }, dev.h);

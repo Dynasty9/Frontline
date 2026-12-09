@@ -148,7 +148,7 @@ class Base {
 			scope: checkScope(scope),
 			prefix: keyPrefix(key),
 			hash: keyHash(key),
-			created_by: by ?? null,
+			creator: by ?? null,
 		});
 		return { key, row };
 	}
@@ -287,7 +287,7 @@ class SupabaseAdmin extends Base {
 	}
 
 	keys() {
-		return this.call('/rest/v1/admin_keys?select=id,name,prefix,scope,created_by,created_at,last_used_at,revoked_at&order=created_at.desc');
+		return this.call('/rest/v1/admin_keys?select=id,name,prefix,scope,creator,created_at,last_used_at,revoked_at&order=created_at.desc');
 	}
 
 	async findKey(hash) {
@@ -304,7 +304,7 @@ class SupabaseAdmin extends Base {
 	}
 
 	async insertKey(row) {
-		const rows = await this.call('/rest/v1/admin_keys?select=id,name,prefix,scope,created_by,created_at,last_used_at,revoked_at', {
+		const rows = await this.call('/rest/v1/admin_keys?select=id,name,prefix,scope,creator,created_at,last_used_at,revoked_at', {
 			method: 'POST',
 			body: row,
 			headers: { Prefer: 'return=representation' },
