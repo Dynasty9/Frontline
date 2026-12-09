@@ -1,5 +1,5 @@
 +++
-title = "Give alpine stones angular fractured shapes"
+title = "Broken, angular boulders"
 summary = "Stones at the mountain foot have irregular broken faces instead of flattened round primitives."
 kind = "improved"
 

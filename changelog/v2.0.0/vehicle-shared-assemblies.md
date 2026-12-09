@@ -1,5 +1,5 @@
 +++
-title = "Shared vehicle baskets, guards and equipment"
+title = "Stowage baskets, sprockets and guards on vehicles"
 summary = "Vehicle equipment gains open stowage baskets, toothed sprockets, fitted panels and shared construction for aircraft, truck and marine fittings."
 kind = "improved"
 

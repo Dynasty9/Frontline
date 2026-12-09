@@ -1,5 +1,5 @@
 +++
-title = "Distinguish loose scree from solid cliffs"
+title = "Loose scree at the foot of cliffs"
 summary = "Sheltered lower slopes collect pale loose stone while exposed walls retain darker bedrock."
 kind = "improved"
 
