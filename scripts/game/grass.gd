@@ -207,15 +207,18 @@ func _exit_tree() -> void:
 
 
 func _start_rebuild() -> void:
+	if _task >= 0:
+		# (one already on its way: this one starts once it's laid out.
+		# Waiting for it here held the frame till it was done, three
+		# seconds on a busy computer)
+		_rebuild_t = 0.1
+		return
 	var was_level := level
 	var was_wildlife := _wildlife_level
 	level = int(Settings.get_v("grass"))
 	_wildlife_level = int(Settings.get_v("wildlife"))
 	_shrub_noise.seed = int(atmo.world.settings.get("seed", 1)) + 219
 	_shrub_noise.frequency = 0.035
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)  # (a rebuild already on its way: redone from now)
-		_task = -1
 	# The forest floor remains visible with grass disabled.
 	_job = _blocked_job()
 	if level > 0 and level == was_level and _wildlife_level == was_wildlife and not _built.is_empty() and _roads_img != null:
