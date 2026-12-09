@@ -216,7 +216,6 @@ var idle_next := 0.0
 var chat_with = null  # untyped: the other man may be freed
 var _banter: Array = []  # [time, text]
 var _laugh_until := 0.0
-static var _last_chat := [-99.0, -99.0]  # one new conversation per side every few seconds
 var peek_up := false
 var peek_t := 0.0
 
@@ -1916,7 +1915,7 @@ func _idle_tick(dt: float, moving: bool) -> void:
 func _start_idle() -> void:
 	idle_next = world.time + world.rng.randf_range(6.0, 16.0)
 	var ti := 1 if team == 1 else 0
-	if world.rng.randf() < 0.35 and world.time - float(_last_chat[ti]) > 8.0:
+	if world.rng.randf() < 0.35 and world.time - float(world.last_chat[ti]) > 8.0:
 		var mate := _chat_mate()
 		if mate:
 			_start_chat(mate)
@@ -1958,7 +1957,7 @@ func _start_chat(mate: Soldier) -> void:
 	var listener: Soldier = mate if ex.size() % 2 == 1 else self
 	listener._banter.append([world.time + ex.size() * 2.8 - 0.6, "!laugh"])
 	world.stat("banter")
-	_last_chat[1 if team == 1 else 0] = world.time
+	world.last_chat[1 if team == 1 else 0] = world.time
 
 
 func _banter_tick() -> void:

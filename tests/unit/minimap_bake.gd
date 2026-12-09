@@ -54,3 +54,51 @@ func test_minimap_bakes_yield_retain_the_previous_image_and_catch_up_with() -> v
 	map.free()
 	hud.free()
 	world.free()
+
+
+## The map is baked again when the world says its buildings changed, not
+## found out by walking every structure, and not more than every few seconds.
+func test_minimap_rebakes_on_the_worlds_building_count() -> void:
+	Sfx._ensure()
+	var world := World.new()
+	var hud := Hud.new()
+	hud.world = world
+	var map := HudMinimap.new()
+	map.hud = hud
+	map.hide()
+	add_child(map)
+	world.srv = false
+	world.loaded = true
+	map._ground = Image.create(HudMinimap.N, HudMinimap.N, false, Image.FORMAT_RGB8)
+	map._static = ImageTexture.create_from_image(map._ground)
+	map._road_sig = 0
+	map._static_sig = world.minimap_rev
+	map._static_dirty = false
+	map._check_bake()
+	assert(not map._static_dirty and not map._baking, "Nothing changed: nothing baked")
+	var roof := Structure.new()
+	roof.skind = "roof"
+	roof.eid = 7
+	world._register(roof)
+	assert(world.minimap_rev == map._static_sig + 1, "A building coming counts")
+	map._next_sig_ms = 0
+	map._check_bake()
+	assert(map._baking or map._static_dirty or map._static_sig == world.minimap_rev, "A building coming bakes the map again")
+	while map._baking:
+		await get_tree().process_frame
+	var rev := world.minimap_rev
+	world.despawn(roof)
+	assert(world.minimap_rev == rev + 1, "A building going counts")
+	map._next_sig_ms = 0
+	map._check_bake()
+	assert(not map._baking and map._static_sig == rev, "Not baked again within a few seconds of the last")
+	map._static_next_ms = 0
+	map._next_sig_ms = 0
+	map._check_bake()
+	assert(map._static_sig == world.minimap_rev, "...but after them")
+	while map._baking:
+		await get_tree().process_frame
+	roof.free()
+	map.free()
+	hud.free()
+	world.free()
