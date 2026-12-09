@@ -8054,8 +8054,6 @@ Upper handholds support the final step, and the rifle is drawn more gradually af
 
 Seeded snowy mountains, mossy hills and river valleys now surround the towns and roads of standard battles.
 
-![Before: the flat battlefield with the same seed and camera.](changelog/v1.0.12/mountain-battlefields/before.jpg)
-
 <details>
 <summary>Explore this change</summary>
 
@@ -8069,10 +8067,6 @@ Seeded snowy mountains, mossy hills and river valleys now surround the towns and
 - Multiplayer joiners receive the same terrain as the host, and battle recordings preserve it when seeking forward or backward.
 
 Campaign missions retain their existing terrain layout and woodland density so their authored routes and cover remain intact.
-
-![After: fractured mountain belts and denser woods around the town and river valley.](changelog/v1.0.12/mountain-battlefields/after.jpg)
-
-![Looking inland through the coastal valley with Mountain reflections enabled.](changelog/v1.0.12/mountain-battlefields/valley.jpg)
 
 </details>
 
@@ -8092,17 +8086,11 @@ Greener gullies, contour-following woods and vegetation on mountain ledges repla
 - Woods spread along contours, and conifers can root on suitable mountain ledges. Exposed ribs and high peaks remain largely bare.
 - Scrub favours sheltered bowls, while stones occupy drier and steeper ground. Tree limits do not relax building foundation checks.
 
-![After: greener sheltered ground and woodland following the terrain, with the same seed and camera.](changelog/v1.0.12/alpine-habitats/after.jpg)
-
-![Closer daylight view of conifers on suitable ledges and woodland following the lower slopes.](changelog/v1.0.12/alpine-habitats/detail.jpg)
-
 </details>
 
-#### Break up mountain silhouettes
+#### Mountains with varied, natural shapes
 
-Uneven mountain groups, lower passes and reshaped cliff shoulders replace repetitive ridges, with more varied moss-to-rock transitions.
-
-![Before: distant mountain groups and passes.](changelog/v1.0.12/alpine-massifs/wide-before.jpg)
+Mountains rise in uneven groups with lower passes and reshaped cliff shoulders instead of repeating ridges, and moss gives way to rock more naturally.
 
 <details>
 <summary>Explore this change</summary>
@@ -8115,23 +8103,11 @@ The comparisons use the same seed, lighting and camera controls. The camera foll
 
 Approach informed by [Wargaming's environment workflow](https://wargaming.com/en/news/making_battle_arenas_in_wows/): establish large landforms before surface detail.
 
-![After: distant mountain groups and passes.](changelog/v1.0.12/alpine-massifs/wide-after.jpg)
-
-![Before: cliff shoulders and the valley floor.](changelog/v1.0.12/alpine-massifs/close-before.jpg)
-
-![After: cliff shoulders and the valley floor.](changelog/v1.0.12/alpine-massifs/close-after.jpg)
-
-![Before: close cliff profile.](changelog/v1.0.12/alpine-massifs/detail-before.jpg)
-
-![After: reshaped shoulder and snow shelf; camera follows local terrain.](changelog/v1.0.12/alpine-massifs/detail-after.jpg)
-
 </details>
 
-#### Separate distant mountain ranges with sky haze
+#### Haze between distant mountain ranges
 
-Optional alpine haze takes on the sky colour and settles lightly into lower valleys.
-
-![Before: shared terrain baseline, identical seed and camera.](changelog/v1.0.12/alpine-perspective/before.jpg)
+Far mountain ranges fade into sky-coloured haze that settles lightly into the valleys, so you can tell near from far.
 
 <details>
 <summary>Explore this change</summary>
@@ -8140,23 +8116,11 @@ Uses existing alpine_haze option and engine fog; no new volumetric pass. Disable
 
 Technique reference: [research source](https://docs.godotengine.org/en/stable/tutorials/3d/environment_and_post_processing.html).
 
-![After: Optional alpine haze takes on the sky colour and settles lightly into lower valleys.](changelog/v1.0.12/alpine-perspective/after.jpg)
-
-![Before: matching closer camera, shared baseline.](changelog/v1.0.12/alpine-perspective/close-before.jpg)
-
-![After: the same closer camera; surface changes remain subtle.](changelog/v1.0.12/alpine-perspective/close-after.jpg)
-
-![Before: focused comparison under matched lighting.](changelog/v1.0.12/alpine-perspective/target-before.jpg)
-
-![After: Watch the tone and separation of the distant ridges in hazy weather.](changelog/v1.0.12/alpine-perspective/target-after.jpg)
-
 </details>
 
 #### Broken stone across mountain faces
 
 Mountain faces gain broken mineral layers, darker weathered seams and uneven pockets of loose stone.
-
-![Before: the previous rock material, with the same seed, golden-hour lighting and camera.](changelog/v1.0.12/alpine-rock-relief/before.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -8170,17 +8134,11 @@ ground and in pockets. These masks reuse existing texture reads.
 
 This improves surface shading; mountain silhouettes and movement limits are unchanged.
 
-![After: interrupted mineral layers and darker weathering break up broad rock faces.](changelog/v1.0.12/alpine-rock-relief/after.jpg)
-
-![Closer daylight view of varied rock surfaces and sheltered stone pockets.](changelog/v1.0.12/alpine-rock-relief/detail.jpg)
-
 </details>
 
 #### Rock faces with depth and greener foothills
 
 Mountain faces gain distinct rock masses, relief-aware moss and snow, and small conifer stands at their feet.
-
-![Previous terrain, seed 3, golden-hour command camera.](changelog/v1.0.12/alpine-surface-detail/before.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -8190,15 +8148,11 @@ Mountain faces gain distinct rock masses, relief-aware moss and snow, and small 
 - Small conifer stands give the foothills a clearer sense of scale while retaining normal tree collision, fire and destruction.
 - Offline-packed material maps retain the same texture-sample count; mip filtering reduces distant grain.
 
-![The same seed and camera with shaped rock masses, relief-aware surfaces and foothill conifers.](changelog/v1.0.12/alpine-surface-detail/after.jpg)
-
 </details>
 
 #### More varied mountain surfaces and vegetation
 
 Mineral bands, dry grass, scrub and scattered stones break up the alpine landscape, with vegetation changing as the ground rises.
-
-![Before: the preceding material pass, seed 3 and golden-hour command camera.](changelog/v1.0.12/alpine-variation/before.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -8206,10 +8160,6 @@ Mineral bands, dry grass, scrub and scattered stones break up the alpine landsca
 - Rock faces mix broad mineral colours, weathering bands and broken scree. Moss and dry grass vary in smaller patches instead of covering entire slopes evenly.
 - Mixed lower woods transition toward conifers and an uneven tree line. Low scrub gives way to scattered stones higher up; snowy summits remain bare.
 - Small scrub and stones are passable scenery, grounded individually and batched for rendering. Their seeded placement is shared by multiplayer and recordings.
-
-![After: varied mineral and ground patches with elevation-dependent vegetation.](changelog/v1.0.12/alpine-variation/after.jpg)
-
-![A closer daylight view: low scrub and small stone clusters sit on the terrain beneath mixed woods and conifers.](changelog/v1.0.12/alpine-variation/detail.jpg)
 
 </details>
 
@@ -8245,34 +8195,11 @@ Every existing entry includes **Compare changelog layouts**: a separate, collaps
 old/new presentation review. Both views use the same viewport and can be enlarged.
 These compare the release-note layout itself, independently of the feature media.
 
-![Before: the same release opens with all supporting screenshots and full notes.](changelog/v1.0.12/clearer-release-history/before.jpg)
-
-![The overview and detail control remain readable on a narrow phone screen. Images open at full size.](changelog/v1.0.12/clearer-release-history/phone.jpg)
-
-![Expand the original notes and supporting gallery without leaving the release.](changelog/v1.0.12/clearer-release-history/details.jpg)
-
-![On phones, the same explanation and uncropped image stack into one readable column.](changelog/v1.0.12/clearer-release-history/phone-entry.jpg)
-
-![Compare changelog layouts opens an entry-specific old/new presentation review, with both captures available at full size.](changelog/v1.0.12/clearer-release-history/layout-review-ui.jpg)
-
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it. This entry is new; its content is rendered through both layouts for comparison.
-
-![Before: old changelog layout](changelog/v1.0.12/clearer-release-history/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.12/clearer-release-history/layout-after.jpg)
-
-</details>
-
-#### Add directional weathering to cliffs
+#### Weather stains streak down the cliffs
 
 Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.
-
-![Before: shared terrain baseline, identical seed and camera.](changelog/v1.0.12/cliff-runoff/before.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -8281,23 +8208,11 @@ One extra scalar noise read per terrain fragment. This is directional material w
 
 Technique reference: [research source](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).
 
-![After: Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.](changelog/v1.0.12/cliff-runoff/after.jpg)
-
-![Before: matching closer camera, shared baseline.](changelog/v1.0.12/cliff-runoff/close-before.jpg)
-
-![After: the same closer camera; surface changes remain subtle.](changelog/v1.0.12/cliff-runoff/close-after.jpg)
-
-![Before: focused comparison under matched lighting.](changelog/v1.0.12/cliff-runoff/target-before.jpg)
-
-![After: Watch for narrow dark vertical stains across the lit central face.](changelog/v1.0.12/cliff-runoff/target-after.jpg)
-
 </details>
 
-#### Smoother large battles
+#### Smoother orders for large formations
 
-Large formation orders take less work, and pointer feedback updates independently of squad counters.
-
-![Cover previews stay aligned at enlarged interface scale while updating independently of squad counters.](changelog/v1.0.12/combat-overlay-refresh/after.jpg)
+Ordering a large formation takes less work, and the cursor responds without waiting on the squad counters.
 
 <details>
 <summary>Explore this change</summary>
@@ -8309,17 +8224,6 @@ Large formation orders take less work, and pointer feedback updates independentl
 - Large formation orders spend less time choosing ground while keeping the same cover choices, spacing and placement order.
 - Soldiers spend less time checking ground and trench heights in built-up areas. Distant squads draw more efficiently with the same poses.
 - Moving soldiers check visibility more efficiently, preserving the effects of smoke, doors and cover.
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.12/combat-overlay-refresh/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.12/combat-overlay-refresh/layout-after.jpg)
 
 </details>
 
@@ -8372,145 +8276,11 @@ Browser lighting follows the displaced mountain slopes and softly lights photogr
 
 Procedural clouds have smooth edges in both renderers, with subdued moonlit shading at night. Reflected clouds on the sea follow that night lighting instead of retaining their daytime brightness.
 
-![After the extended environment pass: panorama. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-panorama-after.jpg)
-
-![Before the extended environment pass: panorama. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-panorama-before.jpg)
-
-![Before the extended environment pass: town. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-town-before.jpg)
-
-![After the extended environment pass: town. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-town-after.jpg)
-
-![Before the extended environment pass: meadow. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-meadow-before.jpg)
-
-![After the extended environment pass: meadow. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-meadow-after.jpg)
-
-![Before the extended environment pass: forest. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-forest-before.jpg)
-
-![After the extended environment pass: forest. Matched parent-branch and current cameras, seed and lighting.](changelog/v1.0.12/environment-realism-extended/comparison-forest-after.jpg)
-
-![Before: the ocean ends in a square beside the scenery.](changelog/v1.0.12/environment-realism-extended/coast-before.jpg)
-
-![After: distant water follows bays around the mountains. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/coast-after.jpg)
-
-![Before: sparse hillside trees and bare ground, matching close camera.](changelog/v1.0.12/environment-realism-extended/forest-before.jpg)
-
-![After: fuller canopies, connected stands and woodland ground cover, matching close camera.](changelog/v1.0.12/environment-realism-extended/forest-after.jpg)
-
-![Compatibility before: linear ground colours were displayed too dark.](changelog/v1.0.12/environment-realism-extended/compat-before.jpg)
-
-![Compatibility after: corrected material output brings ground and foliage into the same palette.](changelog/v1.0.12/environment-realism-extended/compat-after.jpg)
-
-![Before: smooth white snow on the coastal ridge.](changelog/v1.0.12/environment-realism-extended/snow-before.jpg)
-
-![After: photographed powder, granular relief and dirtier melt edges. Same ridge, seed and camera.](changelog/v1.0.12/environment-realism-extended/snow-after.jpg)
-
-![Before: distant forest stays sunlit below a mountain ridge.](changelog/v1.0.12/environment-realism-extended/lighting-before.jpg)
-
-![After: the ridge shades its valley and forest. Same golden-hour lighting, seed and camera.](changelog/v1.0.12/environment-realism-extended/lighting-after.jpg)
-
-![Before: repeated procedural peaks surround the valley.](changelog/v1.0.12/environment-realism-extended/ranges-before.jpg)
-
-![After: surveyed Alpine ridges form separate mountain groups and lower passes. Same seed, camera and lighting.](changelog/v1.0.12/environment-realism-extended/ranges-after.jpg)
-
-![Before: oversized aggregate makes the asphalt look like coarse gravel.](changelog/v1.0.12/environment-realism-extended/street-before.jpg)
-
-![After: finer photographed aggregate keeps larger cracks and repairs. Same street, seed, lighting and camera.](changelog/v1.0.12/environment-realism-extended/street-after.jpg)
-
-![Before: the photograph overrides the roof colour and leaves concrete yellow.](changelog/v1.0.12/environment-realism-extended/roof-before.jpg)
-
-![After: calibrated terracotta, concrete and wood retain photographed surface detail. Same house and camera.](changelog/v1.0.12/environment-realism-extended/roof-after.jpg)
-
-![Before: beige and cyan roofs dominate the town overview.](changelog/v1.0.12/environment-realism-extended/town-colour-before.jpg)
-
-![After: terracotta and weathered grey roofs remain distinct at command-camera distance. Same town and lighting.](changelog/v1.0.12/environment-realism-extended/town-colour-after.jpg)
-
-![Before: the parking pad stops at grass and a full-height curb.](changelog/v1.0.12/environment-realism-extended/driveway-before.jpg)
-
-![After: a continuous entrance crosses the sidewalk through a lowered curb. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/driveway-after.jpg)
-
-![Before: upright tree silhouettes remain flat when seen from above.](changelog/v1.0.12/environment-realism-extended/canopy-before.jpg)
-
-![After: elevation-aware crowns and hillside shadows give the forest volume. Same seed, lighting and steep camera.](changelog/v1.0.12/environment-realism-extended/canopy-after.jpg)
-
-![Before: rounded height samples leave fine stripes across snow edges.](changelog/v1.0.12/environment-realism-extended/precision-before.jpg)
-
-![After: full-precision slopes keep snow edges smooth. Same terrain, seed and camera.](changelog/v1.0.12/environment-realism-extended/precision-after.jpg)
-
-![Close meadow before: broad ribbon blades and plain ground. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/meadow-before.jpg)
-
-![Close meadow after: fine pointed blades over photographed turf, with variation from soil moisture. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/meadow-after.jpg)
-
-![Low meadow view before: broad ribbon blades and plain ground. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/meadow-wide-before.jpg)
-
-![Low meadow view after: fine pointed blades over photographed turf, with variation from soil moisture. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/meadow-wide-after.jpg)
-
-![Before: oversized branch cards and evenly scattered bushes across the meadow.](changelog/v1.0.12/environment-realism-extended/shrub-before.jpg)
-
-![After: smaller photographed branches form patches with open gaps. Same meadow, seed, lighting and camera.](changelog/v1.0.12/environment-realism-extended/shrub-after.jpg)
-
-![Before: oversized leaf groups close the broadleaf crown.](changelog/v1.0.12/environment-realism-extended/leaves-before.jpg)
-
-![After: smaller branches leave natural gaps, with consistent photographed colour and two-sided lighting. Same tree and camera.](changelog/v1.0.12/environment-realism-extended/leaves-after.jpg)
-
-![Before: broadleaf stands form dense, rounded masses.](changelog/v1.0.12/environment-realism-extended/leaves-wide-before.jpg)
-
-![After: finer open crowns remain readable at stand distance, at the same triangle count. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/leaves-wide-after.jpg)
-
-![Before: the dirt lane fades through a broad blurred band at the town street.](changelog/v1.0.12/environment-realism-extended/lane-join-before.jpg)
-
-![After: a shorter broken asphalt edge separates the surfaces, with patchier wear along the dirt lane. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/lane-join-after.jpg)
-
-![Before: noise-based weathering and elevation-led snow.](changelog/v1.0.12/environment-realism-extended/drainage-before.jpg)
-
-![After: downhill catchments place weathering and retained snow along connected gullies. Same terrain and camera.](changelog/v1.0.12/environment-realism-extended/drainage-after.jpg)
-
-![Before: noise-based weathering and elevation-led snow.](changelog/v1.0.12/environment-realism-extended/snow-channels-before.jpg)
-
-![After: downhill catchments place weathering and retained snow along connected gullies. Same terrain and camera.](changelog/v1.0.12/environment-realism-extended/snow-channels-after.jpg)
-
-![Before: the river ends at a straight battlefield boundary.](changelog/v1.0.12/environment-realism-extended/river-end-before.jpg)
-
-![After: the channel continues into an irregular scenery pool. Same seed, camera and lighting.](changelog/v1.0.12/environment-realism-extended/river-end-after.jpg)
-
-![Before: the river ends at a straight battlefield boundary.](changelog/v1.0.12/environment-realism-extended/river-valley-before.jpg)
-
-![After: the channel continues into an irregular scenery pool. Same seed, camera and lighting.](changelog/v1.0.12/environment-realism-extended/river-valley-after.jpg)
-
-![Before: flat vertex lighting on displaced ridges and dark leaf cards in the browser.](changelog/v1.0.12/environment-realism-extended/browser-forest-before.jpg)
-
-![After: browser lighting follows mountain slopes and softly lights tree canopies.](changelog/v1.0.12/environment-realism-extended/browser-forest-after.jpg)
-
-![Before: the browser lights displaced mountain vertices as flat ground.](changelog/v1.0.12/environment-realism-extended/browser-panorama-before.jpg)
-
-![After: mountain vertex normals follow the displaced terrain. Same browser settings.](changelog/v1.0.12/environment-realism-extended/browser-panorama-after.jpg)
-
-![Before: bright rain streaks and white square splashes.](changelog/v1.0.12/environment-realism-extended/rain-close-before.jpg)
-
-![After: finer streaks and soft splashes that follow the terrain height.](changelog/v1.0.12/environment-realism-extended/rain-close-after.jpg)
-
-![Before: the rain emitter forms a bright patch at the camera target.](changelog/v1.0.12/environment-realism-extended/rain-valley-before.jpg)
-
-![After: rain surrounds the camera and distant splashes fade away.](changelog/v1.0.12/environment-realism-extended/rain-valley-after.jpg)
-
-![Before: block-shaped cloud edges and bright nighttime cloud cover.](changelog/v1.0.12/environment-realism-extended/night-clouds-before.jpg)
-
-![Before: pale cloud reflections cover the sea beneath a dark night sky.](changelog/v1.0.12/environment-realism-extended/night-water-before.jpg)
-
-![After: reflected clouds follow the moonlit sky while direct moon highlights remain. Same seed, camera and mood.](changelog/v1.0.12/environment-realism-extended/night-water-after.jpg)
-
-![After: continuous cloud edges and subdued moonlit cover. Same seed and camera.](changelog/v1.0.12/environment-realism-extended/night-clouds-after.jpg)
-
-[Watch: Before: broad bright streaks and square splashes. Six seconds at fixed 30 fps; silent.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/environment-realism-extended/rain-before.webm))
-
-[Watch: After: finer streaks and soft splashes on terrain and water. Six seconds at fixed 30 fps; silent.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/environment-realism-extended/rain-after.webm))
-
 </details>
 
 #### Cab depth and rounded tyres for the cargo truck
 
 The HEMTT cargo truck now has visible cab interiors, transparent glass, rounded tyre shoulders and draped canvas loads.
-
-![After: seats and dashboard behind glass, rounded tyre shoulders and shaped cloth covers.](changelog/v1.0.12/hemtt-cab-depth/after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -8518,10 +8288,6 @@ The HEMTT cargo truck now has visible cab interiors, transparent glass, rounded 
 - The upper cab is open behind its windows, with seats, headrests, dashboard and steering wheel. Transparent panes switch to opaque glass at long distances; wrecks lose the intact panes.
 - Rounded rubber sidewalls surround recessed wheel rims. Smaller staggered tread blocks replace the previous broad bars and rotate with the wheels.
 - Canvas loads have curved, folded shells and restraints that follow their shape. Painted bumpers and fuel tanks retain a nonmetallic coating.
-
-![Before: the previous detail pass, with identical ground, shadows, camera and lighting.](changelog/v1.0.12/hemtt-cab-depth/before.jpg)
-
-![The rebuilt supply truck in the game's terrain and daylight lighting.](changelog/v1.0.12/hemtt-cab-depth/in-game.jpg)
 
 </details>
 
@@ -8538,17 +8304,11 @@ The cargo truck gains framed windows, wipers, tyre tread and distinct load hardw
 - Tyre lugs change the wheel silhouette; drum hoops, filler caps and load straps distinguish the cargo.
 - Step lips and bed hinges carry localized rub marks. The other HEMTT variants retain their existing models while this art direction is evaluated.
 
-![Before: the same truck with the CC0 material pass, under identical lighting.](changelog/v1.0.12/hemtt-cargo-detail/close-before.jpg)
-
-![After at a wider, gameplay-scale studio view.](changelog/v1.0.12/hemtt-cargo-detail/wide-after.jpg)
-
-![Before at the identical wider camera scale.](changelog/v1.0.12/hemtt-cargo-detail/wide-before.jpg)
-
 </details>
 
-#### Frame the alpine battlefield with a photographic daylight sky
+#### A real daytime sky over the mountains
 
-Natural cloud forms and a sun-aligned photographic sky replace the plain daylight backdrop.
+Natural clouds and a photographed sky lit from the sun's direction replace the plain daylight backdrop.
 
 ![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/photographic-daylight-sky/target-before.jpg)
 
@@ -8559,19 +8319,11 @@ Daylight uses a bundled 2K CC0 HDR panorama from Poly Haven, rotated to match th
 
 [Asset and authors](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | [CC0 license](https://polyhaven.com/license).
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/photographic-daylight-sky/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/photographic-daylight-sky/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/photographic-daylight-sky/wide-after.jpg)
-
 </details>
 
-#### Steadier minimap updates
+#### A steadier minimap
 
-Minimap drawing is spread across frames while camera and pointer feedback stays responsive.
-
-![The minimap keeps its detail while its layers take turns updating.](changelog/v1.0.12/progressive-minimap/after.jpg)
+The minimap redraws a little at a time, so the camera and cursor stay responsive.
 
 <details>
 <summary>Explore this change</summary>
@@ -8580,26 +8332,11 @@ Minimap drawing is spread across frames while camera and pointer feedback stays 
 - The camera wedge and pointer update every frame. Rotating or resizing the minimap keeps all its layers aligned.
 - Large-map building checks run in small slices, and soldiers share repeated smoothing calculations without changing their movement.
 
-![Map layers remain aligned when the minimap turns with the camera.](changelog/v1.0.12/progressive-minimap/rotated.jpg)
-
 </details>
 
-<details>
-<summary>Compare changelog layouts</summary>
+#### Distant ranges fade into haze
 
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.12/progressive-minimap/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.12/progressive-minimap/layout-after.jpg)
-
-</details>
-
-#### Separate ranges with distance-based scattering
-
-Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail.
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-01-aerial/target-before.jpg)
+Far mountain groups lose contrast into sky-coloured haze while the ground near you keeps its detail.
 
 <details>
 <summary>Explore this change</summary>
@@ -8610,19 +8347,11 @@ Research: [primary reference](https://developer.nvidia.com/gpugems/gpugems2/part
 
 The revision reduces the broad pale wash, delays scattering until beyond nearby terrain, and lets high ridges retain contrast. Approved layer relief and texture-scale changes are retained in this parent branch.
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-01-aerial/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-01-aerial/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-01-aerial/wide-after.jpg)
-
 </details>
 
-#### Give geological layers surface relief
+#### Rock layers stand out from the cliffs
 
-Rock beds catch light along their ledges instead of appearing only as painted colour bands.
-
-![Before: target view, matching seed and camera.](changelog/v1.0.12/realism-02-strata/target-before.jpg)
+Rock beds catch the light along their ledges instead of looking like painted stripes.
 
 <details>
 <summary>Explore this change</summary>
@@ -8631,19 +8360,11 @@ Screen-space derivatives perturb normals from the existing tilted bedding field.
 
 Research: [primary reference](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).
 
-![After: target view, matching seed and camera.](changelog/v1.0.12/realism-02-strata/target-after.jpg)
-
-![Before: wide view, matching seed and camera.](changelog/v1.0.12/realism-02-strata/wide-before.jpg)
-
-![After: wide view, matching seed and camera.](changelog/v1.0.12/realism-02-strata/wide-after.jpg)
-
 </details>
 
-#### Blend rock detail across different scales
+#### Cliffs without repeating patterns
 
-Broad cliff fractures and smaller joint patterns break up recognisable repeated rock tiles.
-
-![Before: target view, matching seed and camera.](changelog/v1.0.12/realism-03-rock-scales/target-before.jpg)
+Large cracks and smaller joints break up the repeated look of cliff faces.
 
 <details>
 <summary>Explore this change</summary>
@@ -8652,19 +8373,11 @@ A second triplanar colour/normal scale is blended coherently. Six extra material
 
 Research: [primary reference](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).
 
-![After: target view, matching seed and camera.](changelog/v1.0.12/realism-03-rock-scales/target-after.jpg)
-
-![Before: wide view, matching seed and camera.](changelog/v1.0.12/realism-03-rock-scales/wide-before.jpg)
-
-![After: wide view, matching seed and camera.](changelog/v1.0.12/realism-03-rock-scales/wide-after.jpg)
-
 </details>
 
-#### Distinguish loose scree from solid cliffs
+#### Loose scree at the foot of cliffs
 
-Sheltered lower slopes collect pale loose stone while exposed walls retain darker bedrock.
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-04-talus/target-before.jpg)
+Sheltered lower slopes gather pale loose stone, while exposed walls keep their darker bedrock.
 
 <details>
 <summary>Explore this change</summary>
@@ -8677,19 +8390,11 @@ Loose stone collects in broken sheltered pockets, with photographic height detai
 
 Scree now forms irregular drainage fans instead of repeating yellow bands across distant mountains. Neutral stone coloration, coarse breakup and exposed bedrock interrupt the deposits.
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-04-talus/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-04-talus/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-04-talus/wide-after.jpg)
-
 </details>
 
-#### Break up smooth snow with wind-shaped surface detail
+#### Wind-shaped snow
 
-Snow shelves gain shallow wind grooves and granular highlights instead of perfectly smooth white surfaces.
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-05-snow-surface/target-before.jpg)
+Snowfields show shallow wind grooves and a granular sparkle instead of smooth white.
 
 <details>
 <summary>Explore this change</summary>
@@ -8702,19 +8407,11 @@ Wind grooves now bend and break at two scales, with subdued granular shading, ra
 
 Snow collects in connected sheltered shelves with irregular wind-scoured rock windows, broken edges and softer two-scale surface relief.
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-05-snow-surface/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-05-snow-surface/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-05-snow-surface/wide-after.jpg)
-
 </details>
 
-#### Give damp cliff streaks a wet surface response
+#### Damp streaks down the cliffs
 
-Sheltered runoff channels darken and develop a restrained sheen while exposed rock remains dry.
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-06-seepage/target-before.jpg)
+Where water runs down a cliff the rock darkens and glistens a little, while exposed rock stays dry.
 
 <details>
 <summary>Explore this change</summary>
@@ -8729,19 +8426,11 @@ Seepage follows connected runoff channels with variable shelter, darkening narro
 
 Wet cliffs now show broad connected drainage stains and smaller vertical tributaries, with a darker, cooler surface response that remains visible at normal viewing distances.
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-06-seepage/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-06-seepage/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-06-seepage/wide-after.jpg)
-
 </details>
 
-#### Replace cone-like spruce tiers with ragged boughs
+#### Spruces with ragged branches
 
-Conifers have broken, asymmetric branch silhouettes that read as trees against rock and snow.
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-07-spruce-boughs/target-before.jpg)
+Conifers have broken, uneven branches that read as trees against rock and snow, not stacked cones.
 
 <details>
 <summary>Explore this change</summary>
@@ -8752,19 +8441,11 @@ Research: [primary reference](https://wargaming.com/en/news/creating_levels/).
 
 Spruce sprays have divided tips and irregular branch lengths, producing fuller foliage with broken edges rather than flat triangular tiers.
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-07-spruce-boughs/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-07-spruce-boughs/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-07-spruce-boughs/wide-after.jpg)
-
 </details>
 
-#### Give alpine stones angular fractured shapes
+#### Broken, angular boulders
 
-Stones at the mountain foot have irregular broken faces instead of flattened round primitives.
-
-[Watch: Fractured stones at close range, then the surrounding slope. Native current-PR camera recording; simulation held, wind animated. The matched stills below show before and after.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/realism-08-fractured-stones/native-tour.webm))
+Stones at the foot of the mountains have sharp broken faces instead of smooth rounded lumps.
 
 <details>
 <summary>Explore this change</summary>
@@ -8779,21 +8460,11 @@ Decorative stones use the bundled rock photograph with triplanar projection, ret
 
 Alpine dressing combines slabs, angular cobbles and smaller fragments in denser, varied clusters. Fine fragments are batched separately and culled at distance; larger stones remain visible.
 
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-08-fractured-stones/target-before.jpg)
-
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-08-fractured-stones/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-08-fractured-stones/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-08-fractured-stones/wide-after.jpg)
-
 </details>
 
-#### Make meadow colour follow broad soil pockets
+#### Meadows in patches of dry and lush grass
 
-Connected dry grass and richer moss patches replace evenly green valley floors.
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-09-meadow-mosaic/target-before.jpg)
+Valley floors show patches of dry grass and rich moss instead of an even green.
 
 <details>
 <summary>Explore this change</summary>
@@ -8804,19 +8475,11 @@ Research: [primary reference](https://wargaming.com/en/news/making_battle_arenas
 
 Meadow colour follows shelter and aspect more strongly, with quieter dry-grass colour that avoids broad camouflage-like brown blobs.
 
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-09-meadow-mosaic/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-09-meadow-mosaic/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-09-meadow-mosaic/wide-after.jpg)
-
 </details>
 
-#### Blend gravel into alpine shorelines
+#### Gravel shores in the mountains
 
-Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.
-
-[Watch: A close orbit over gravel, wet margins and exposed sand, followed by coastal context. Native current-PR recording; camera and water animated. Compare the matched stills below.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/realism-10-shore-gravel/native-tour.webm))
+Mountain shorelines run through gravel and dark wet stone instead of a plain strip of sand.
 
 <details>
 <summary>Explore this change</summary>
@@ -8829,21 +8492,11 @@ Gravel collects in broken coves and steeper banks, preserving sandy openings ins
 
 Shorelines now blend neutral gravel, darker washed margins and exposed sand through irregular deposits, with photographic breakup at their edges.
 
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/realism-10-shore-gravel/target-before.jpg)
-
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/realism-10-shore-gravel/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/realism-10-shore-gravel/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/realism-10-shore-gravel/wide-after.jpg)
-
 </details>
 
-#### Give rock crevices more depth
+#### Deeper shadows in rock crevices
 
-Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.
-
-![Before: shared terrain baseline, identical seed and camera.](changelog/v1.0.12/rock-occlusion/before.jpg)
+Cracks and hollows in the rock are darker, while open rock stays lit by the sky.
 
 <details>
 <summary>Explore this change</summary>
@@ -8852,23 +8505,11 @@ No new texture reads. Occlusion affects ambient lighting, with the existing dire
 
 Technique reference: [research source](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion).
 
-![After: Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.](changelog/v1.0.12/rock-occlusion/after.jpg)
-
-![Before: matching closer camera, shared baseline.](changelog/v1.0.12/rock-occlusion/close-before.jpg)
-
-![After: the same closer camera; surface changes remain subtle.](changelog/v1.0.12/rock-occlusion/close-after.jpg)
-
-![Before: focused comparison under matched lighting.](changelog/v1.0.12/rock-occlusion/target-before.jpg)
-
-![After: Watch the shaded recess beside the central rib under diffuse light.](changelog/v1.0.12/rock-occlusion/target-after.jpg)
-
 </details>
 
-#### Break up repeating cliff textures
+#### Cliff faces that don't repeat
 
-World-space texture warping breaks up repeated slab patterns without adding material samples.
-
-![Before: shared terrain baseline, identical seed and camera.](changelog/v1.0.12/rock-warp/before.jpg)
+Cliff textures no longer repeat in obvious tiles.
 
 <details>
 <summary>Explore this change</summary>
@@ -8877,23 +8518,11 @@ Three additional scalar noise reads per terrain fragment; material reads stay at
 
 Technique reference: [research source](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).
 
-![After: World-space texture warping breaks up repeated slab patterns without adding material samples.](changelog/v1.0.12/rock-warp/after.jpg)
-
-![Before: matching closer camera, shared baseline.](changelog/v1.0.12/rock-warp/close-before.jpg)
-
-![After: the same closer camera; surface changes remain subtle.](changelog/v1.0.12/rock-warp/close-after.jpg)
-
-![Before: focused comparison under matched lighting.](changelog/v1.0.12/rock-warp/target-before.jpg)
-
-![After: Watch the large fracture patterns on the bright central rock rib.](changelog/v1.0.12/rock-warp/target-after.jpg)
-
 </details>
 
-#### Break up alpine snowfields
+#### Natural snowfields
 
-Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.
-
-![Before: shared terrain baseline, identical seed and camera.](changelog/v1.0.12/snow-deposition/before.jpg)
+Snow edges follow the wind and the rock, with packed snow gathered in sheltered hollows.
 
 <details>
 <summary>Explore this change</summary>
@@ -8901,16 +8530,6 @@ Wind exposure and rock relief break up snow edges, with cooler compacted snow in
 No new texture reads. Fixed prevailing wind is a visual deposition heuristic, not weather simulation. Authoritative terrain and snowline settings are unchanged.
 
 Technique reference: [research source](https://download.nvidia.com/developer/SDK/Individual_Samples/DEMOS/Direct3D9/src/SnowAccumulation/Docs/SnowAccumulation.pdf).
-
-![After: Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.](changelog/v1.0.12/snow-deposition/after.jpg)
-
-![Before: matching closer camera, shared baseline.](changelog/v1.0.12/snow-deposition/close-before.jpg)
-
-![After: the same closer camera; surface changes remain subtle.](changelog/v1.0.12/snow-deposition/close-after.jpg)
-
-![Before: focused comparison under matched lighting.](changelog/v1.0.12/snow-deposition/target-before.jpg)
-
-![After: Watch the boundary between snow and bare rock on the foreground peak.](changelog/v1.0.12/snow-deposition/target-after.jpg)
 
 </details>
 
@@ -8926,21 +8545,6 @@ Tank turrets accelerate and settle onto targets, hold their bearing through hull
 - Tank drivers build into turns rather than instantly changing their turning speed.
 - Turrets traverse with acceleration and braking, and return forward by the shortest arc.
 - Gunners hold a steady aim briefly before firing, including when switching targets.
-
-![Before: the tank engaging the RPG team.](changelog/v1.0.12/tank-operation/before.jpg)
-
-![After: the same encounter with gradual traverse and deliberate gun laying.](changelog/v1.0.12/tank-operation/after.jpg)
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.12/tank-operation/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.12/tank-operation/layout-after.jpg)
 
 </details>
 
@@ -8960,11 +8564,9 @@ Tracks and wheels choose suitable slopes, and infantry wade through shallows ins
 
 </details>
 
-#### Connect houses and streets with gardens, paths and grounded furniture
+#### Gardens, paths and worn streets in towns
 
 Scanned materials, weathered roads and leafy canopies give towns and their surrounding hills more natural detail.
-
-[Watch: Native camera tour of photographed town surfaces, door paths and connected plots. Current PR with simulation held; the original stills below provide before/after evidence.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/town-ground-and-frontages/native-tour.webm))
 
 <details>
 <summary>Explore this change</summary>
@@ -8979,29 +8581,11 @@ Brick, plaster, bark and country-road gravel also use scanned detail. Concrete d
 
 Trees, hedges and shrubs have open, photographed leaf and needle silhouettes. Patchy distant forests follow hills outside the battlefield using a small prebaked tree atlas: two triangles per tree, with cliffs, high peaks and coasts kept clear. Set View distance / detail to Near for the lighter view.
 
-![Previous photographic surfaces: matching close camera.](changelog/v1.0.12/town-ground-and-frontages/detail-before.jpg)
-
-![Broken road transitions, stained asphalt and weathered surfaces: matching close camera.](changelog/v1.0.12/town-ground-and-frontages/detail-after.jpg)
-
-![Previous proposal: target view, matching seed and camera.](changelog/v1.0.12/town-ground-and-frontages/target-before.jpg)
-
-![Revised: target view, matching seed and camera.](changelog/v1.0.12/town-ground-and-frontages/target-after.jpg)
-
-![Previous proposal: wide view, matching seed and camera.](changelog/v1.0.12/town-ground-and-frontages/wide-before.jpg)
-
-![Revised: wide view, matching seed and camera.](changelog/v1.0.12/town-ground-and-frontages/wide-after.jpg)
-
-![Previous canopy and bare background slopes: matching panorama.](changelog/v1.0.12/town-ground-and-frontages/forest-before.jpg)
-
-![Photographed canopy and dense background forest patches: matching panorama.](changelog/v1.0.12/town-ground-and-frontages/forest-after.jpg)
-
 </details>
 
 #### Deeper cabs and rounded tyres across more vehicles
 
 Military truck variants and civilian cars gain visible interiors, while shared wheels gain rounded tyres, recessed rims and fitted tread.
-
-![After: the Zamak has an open cab, rounded tyres and a draped cargo cover with fitted restraints.](changelog/v1.0.12/vehicle-detail-rollout/zamak-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -9011,17 +8595,11 @@ Military truck variants and civilian cars gain visible interiors, while shared w
 - The Zamak cargo and ammunition loads use the same draped cloth system as the HEMTT. Restraints follow the cover instead of floating over it.
 - Glass switches to an opaque fallback at long distances and is removed from wrecks. Wheel detail rotates with the existing wheel pivots.
 
-![Before: the same Zamak, camera, ground and lighting before the detail rollout.](changelog/v1.0.12/vehicle-detail-rollout/zamak-before.jpg)
-
-![The Offroad pickup now has a visible cab interior and rounded road tyres.](changelog/v1.0.12/vehicle-detail-rollout/offroad-after.jpg)
-
 </details>
 
 #### Weight behind the gun
 
-Older tanks, modern armour, aircraft and mounted weapons turn and acquire targets at distinct, deliberate rates. Vehicle and gunship rounds begin at their own barrels.
-
-[Watch: Before / after, real time: the old tank, modern tank and IFV acquire the same target 90 degrees to their right. Older drives take longer to settle.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/vehicle-motion-and-muzzles/tanks-comparison.webm))
+Older tanks, modern armour, aircraft and mounted weapons turn and take aim at their own deliberate pace, and shots leave from each gun's own barrel.
 
 <details>
 <summary>Explore this change</summary>
@@ -9034,28 +8612,11 @@ Older tanks, modern armour, aircraft and mounted weapons turn and acquire target
 
 - Boats now have hull-specific cruise speeds, acceleration, engine and helm response, turning circles and astern thrust: quick RHIBs, heavier riverine craft, a deliberate jet patrol ship and a slow steel trawler.
 
-[Watch: Before / after, real time: RHIB, patrol ship and trawler receive six seconds of full ahead, four seconds hard right, then a stop order. Course dots show the different turns.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/vehicle-motion-and-muzzles/boats-comparison.webm))
-
-[Watch: Before / after launch-origin visualization: coloured pulses mark the actual 25, 40 and 105 mm launch points. Each gun now starts at its own barrel instead of below the fuselage.](https://web-production-5a4c1.up.railway.app/changelog/#v1.0.12) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v1.0.12/vehicle-motion-and-muzzles/aircraft-comparison.webm))
-
-</details>
-
-<details>
-<summary>Compare changelog layouts</summary>
-
-Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it.
-
-![Before: old changelog layout](changelog/v1.0.12/vehicle-motion-and-muzzles/layout-before.jpg)
-
-![After: new changelog layout](changelog/v1.0.12/vehicle-motion-and-muzzles/layout-after.jpg)
-
 </details>
 
 #### Distinct surfaces across the vehicle roster
 
 Armor, aircraft, civilian vehicles and boats now have distinct finishes, finer texture detail and wear that stays attached as they move.
-
-![Civilian paint after: fine surface detail replaces the oversized wear patches.](changelog/v1.0.12/vehicle-surface-library/hatchback-after.jpg)
 
 <details>
 <summary>Explore this change</summary>
@@ -9066,14 +8627,6 @@ Armor, aircraft, civilian vehicles and boats now have distinct finishes, finer t
 - The water scooter’s curved hood no longer produces invalid surface normals.
 
 - CC0 coating, rubber, fabric and metal textures now feed the shared finishes. Painted cargo drums lose their bare-metal sparkle, the RHIB has a treaded deck, and worn trawler fittings have localized corrosion.
-
-![Before: the same hatchback, camera, seed and lighting.](changelog/v1.0.12/vehicle-surface-library/hatchback-before.jpg)
-
-![Armor after: matte coatings, finer relief and distinct rubber and metal.](changelog/v1.0.12/vehicle-surface-library/tank-after.jpg)
-
-![Before: the same tank, camera, seed and lighting.](changelog/v1.0.12/vehicle-surface-library/tank-before.jpg)
-
-![Shared finishes under the same lighting: coatings, rubber, canvas, metal, glass and nonslip.](changelog/v1.0.12/vehicle-surface-library/surface-swatches.jpg)
 
 </details>
 
@@ -9091,14 +8644,6 @@ Fine gravel fades into beach sand, and breakers roll toward shore without a shar
 Beach gravel now uses fine photographed grains in broad, feathered deposits instead of large mountain-rock chips. Coastal foam breaks into patches and shallow water fades more gently over the sand.
 
 The surf's repeating shape now joins smoothly between waves, removing the hard crease across the water. These are surface changes; water depths and routes remain the same.
-
-![Before: oversized gray chips and a sharp offshore wave crease.](changelog/v1.0.12/shoreline-blending/waterline-before.jpg)
-
-![After: fine warm grains, softer water contact and a continuous breaker.](changelog/v1.0.12/shoreline-blending/waterline-after.jpg)
-
-![Before, at town viewing distance.](changelog/v1.0.12/shoreline-blending/town-before.jpg)
-
-![After, with the same town, camera and lighting.](changelog/v1.0.12/shoreline-blending/town-after.jpg)
 
 </details>
 

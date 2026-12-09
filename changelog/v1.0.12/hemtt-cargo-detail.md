@@ -6,18 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "close-after.jpg"
 caption = "Cargo truck after: window frames, tyre tread, bed latches and strapped cargo."
-
-[[screenshots]]
-file = "close-before.jpg"
-caption = "Before: the same truck with the CC0 material pass, under identical lighting."
-
-[[screenshots]]
-file = "wide-after.jpg"
-caption = "After at a wider, gameplay-scale studio view."
-
-[[screenshots]]
-file = "wide-before.jpg"
-caption = "Before at the identical wider camera scale."
 +++
 
 - Window gaskets, wipers and raised door panels give the cab more definition.

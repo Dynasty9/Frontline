@@ -1,23 +1,7 @@
 +++
-title = "Distinguish loose scree from solid cliffs"
-summary = "Sheltered lower slopes collect pale loose stone while exposed walls retain darker bedrock."
+title = "Loose scree at the foot of cliffs"
+summary = "Sheltered lower slopes gather pale loose stone, while exposed walls keep their darker bedrock."
 kind = "improved"
-
-[[screenshots]]
-file = "target-before.jpg"
-caption = "Previous proposal: target view, matching seed and camera."
-
-[[screenshots]]
-file = "target-after.jpg"
-caption = "Revised: target view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-before.jpg"
-caption = "Previous proposal: wide view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-after.jpg"
-caption = "Revised: wide view, matching seed and camera."
 +++
 
 Uses existing slope, elevation and baked shelter to weight the existing scree photographs. A deposition-inspired material mask, not new sediment simulation.

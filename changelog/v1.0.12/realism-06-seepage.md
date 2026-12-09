@@ -1,23 +1,7 @@
 +++
-title = "Give damp cliff streaks a wet surface response"
-summary = "Sheltered runoff channels darken and develop a restrained sheen while exposed rock remains dry."
+title = "Damp streaks down the cliffs"
+summary = "Where water runs down a cliff the rock darkens and glistens a little, while exposed rock stays dry."
 kind = "improved"
-
-[[screenshots]]
-file = "target-before.jpg"
-caption = "Previous proposal: target view, matching seed and camera."
-
-[[screenshots]]
-file = "target-after.jpg"
-caption = "Revised: target view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-before.jpg"
-caption = "Previous proposal: wide view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-after.jpg"
-caption = "Revised: wide view, matching seed and camera."
 +++
 
 Existing runoff/shelter fields drive darkening, roughness and a bounded direct-light lobe. This is persistent seepage styling, not a hydrology simulation.

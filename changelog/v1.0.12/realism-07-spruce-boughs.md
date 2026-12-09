@@ -1,23 +1,7 @@
 +++
-title = "Replace cone-like spruce tiers with ragged boughs"
-summary = "Conifers have broken, asymmetric branch silhouettes that read as trees against rock and snow."
+title = "Spruces with ragged branches"
+summary = "Conifers have broken, uneven branches that read as trees against rock and snow, not stacked cones."
 kind = "improved"
-
-[[screenshots]]
-file = "target-before.jpg"
-caption = "Previous proposal: target view, matching seed and camera."
-
-[[screenshots]]
-file = "target-after.jpg"
-caption = "Revised: target view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-before.jpg"
-caption = "Previous proposal: wide view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-after.jpg"
-caption = "Revised: wide view, matching seed and camera."
 +++
 
 A shared low-polygon bough mesh replaces each solid cone tier, preserving the existing tree batching, burn state and placement.

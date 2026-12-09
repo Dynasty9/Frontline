@@ -3,22 +3,6 @@ title = "Softer beaches and rolling surf"
 summary = "Fine gravel fades into beach sand, and breakers roll toward shore without a sharp ribbon across the water."
 kind = "fixed"
 
-[[screenshots]]
-file = "waterline-before.jpg"
-caption = "Before: oversized gray chips and a sharp offshore wave crease."
-
-[[screenshots]]
-file = "waterline-after.jpg"
-caption = "After: fine warm grains, softer water contact and a continuous breaker."
-
-[[screenshots]]
-file = "town-before.jpg"
-caption = "Before, at town viewing distance."
-
-[[screenshots]]
-file = "town-after.jpg"
-caption = "After, with the same town, camera and lighting."
-
 [[videos]]
 file = "comparison.mp4"
 poster = "comparison.jpg"

@@ -1568,43 +1568,21 @@
     {
       "entry": "changelog/unreleased/combat-overlay-refresh.md",
       "summary": "Large formation orders take less work, and pointer feedback updates independently of squad counters.",
-      "medium": "still",
+      "medium": "text",
       "stage": "existing-evidence",
       "rationale": "Use the entry\u00e2\u20ac\u2122s existing matched evidence; this entry has not been released.",
       "source_ref": "4d4de4a",
-      "sources": [
-        {
-          "file": "changelog/unreleased/combat-overlay-refresh/layout-before.jpg",
-          "sha256": "50d58929141ce9fdf35c0788ea55aef9243451120045007e214783e3f11e89e1",
-          "caption": "Before changelog layout, 900 \u00c3\u2014 1000 viewport"
-        },
-        {
-          "file": "changelog/unreleased/combat-overlay-refresh/layout-after.jpg",
-          "sha256": "a963ed6a770c0bc1e4b1e5d17f98c8508cb200aff007d2029b94dc2ca5457b3e",
-          "caption": "After changelog layout, 900 \u00c3\u2014 1000 viewport"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/progressive-minimap.md",
       "summary": "Minimap drawing is spread across frames while camera and pointer feedback stays responsive.",
-      "medium": "still",
+      "medium": "text",
       "stage": "existing-evidence",
       "rationale": "Use the entry\u00e2\u20ac\u2122s existing matched evidence; this entry has not been released.",
       "source_ref": "4d4de4a",
-      "sources": [
-        {
-          "file": "changelog/unreleased/progressive-minimap/layout-before.jpg",
-          "sha256": "3d794fffbd1addd88cbf10eb8d2c1b4d680ca40c0bb25cc400fd30f0b97977a2",
-          "caption": "Before changelog layout, 900 \u00c3\u2014 1000 viewport"
-        },
-        {
-          "file": "changelog/unreleased/progressive-minimap/layout-after.jpg",
-          "sha256": "36432f1c8d6cb979ad1a9328377b0ba1d356459e33f06d62b3ca3cb0571cf144",
-          "caption": "After changelog layout, 900 \u00c3\u2014 1000 viewport"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
@@ -1614,39 +1592,17 @@
       "stage": "existing-evidence",
       "rationale": "Use the entry\u00e2\u20ac\u2122s existing matched evidence; this entry has not been released.",
       "source_ref": "4d4de4a",
-      "sources": [
-        {
-          "file": "changelog/unreleased/tank-operation/layout-before.jpg",
-          "sha256": "498a716dac09d9ecfc041222646c10eff8b7afa7c1ac74642d0d2de86815e364",
-          "caption": "Before changelog layout, 900 \u00c3\u2014 1000 viewport"
-        },
-        {
-          "file": "changelog/unreleased/tank-operation/layout-after.jpg",
-          "sha256": "47ebef9ec36c2b836411c1db02324007bb517a3edeeea6fbcb2baea7ad2b4d9f",
-          "caption": "After changelog layout, 900 \u00c3\u2014 1000 viewport"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
       "entry": "changelog/unreleased/vehicle-motion-and-muzzles.md",
       "summary": "Older tanks, modern armour, aircraft and mounted weapons turn and acquire targets at distinct, deliberate rates. Vehicle and gunship rounds begin at their own barrels.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "controlled-motion",
       "rationale": "Use the entry\u00e2\u20ac\u2122s existing matched evidence; this entry has not been released.",
       "source_ref": "PR #111",
-      "sources": [
-        {
-          "file": "changelog/unreleased/vehicle-motion-and-muzzles/layout-before.jpg",
-          "sha256": "52fda3a5bed9bfa4cfcf611b16d3f85da6b1efa7248cd7893399f748421d1de9",
-          "caption": "Before changelog layout, 900 \u00c3\u2014 1000 viewport"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-motion-and-muzzles/layout-after.jpg",
-          "sha256": "8a12ece8ccaa03515cf501f9ebfd8751eda0abd64a0d7d9fe1a6ae496c2c1fc0",
-          "caption": "After changelog layout, 900 \u00c3\u2014 1000 viewport"
-        }
-      ],
+      "sources": [],
       "output": null
     },
     {
@@ -1657,44 +1613,9 @@
       "source_ref": "Before: 1cc34e3; after: PR #111 native Signal layout",
       "sources": [
         {
-          "file": "changelog/unreleased/clearer-release-history/before.jpg",
-          "sha256": "944f44ee0b7a73ef7e4c1855a8da74a175169e1f3eb68b4fd166b124ebcaca4c",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/clearer-release-history/details.jpg",
-          "sha256": "376e69b16fa588c9e81bf95e76247f5b7839f68212f041b3f008d9589703f681",
-          "caption": "details"
-        },
-        {
           "file": "changelog/unreleased/clearer-release-history/overview.jpg",
           "sha256": "1eaf8b7bf6d5976077ac53eb2fb13b40eee48b5d3db8f1d29b618afb46b5de8b",
           "caption": "overview"
-        },
-        {
-          "file": "changelog/unreleased/clearer-release-history/phone-entry.jpg",
-          "sha256": "74d123735dae7de6f0e452c70824379382c5c7893bc81803c8399edbc6ceaf29",
-          "caption": "phone-entry"
-        },
-        {
-          "file": "changelog/unreleased/clearer-release-history/phone.jpg",
-          "sha256": "afab1dfdd953cf87bda9f67c3780ba223319620f840c8ba310292535f7b204c3",
-          "caption": "phone"
-        },
-        {
-          "file": "changelog/unreleased/clearer-release-history/layout-before.jpg",
-          "sha256": "bc2a187a5b6b2d2c3f88476304219e1c26afbfd98146dd47cdbe4e74520df9d8",
-          "caption": "Before changelog layout, 900 \u00c3\u2014 1000 viewport"
-        },
-        {
-          "file": "changelog/unreleased/clearer-release-history/layout-after.jpg",
-          "sha256": "6ba248f7bf06a497fdd67c9b0a744e09f452da63b142484be5bb9e0aceec9c41",
-          "caption": "After changelog layout, 900 \u00c3\u2014 1000 viewport"
-        },
-        {
-          "file": "changelog/unreleased/clearer-release-history/layout-review-ui.jpg",
-          "sha256": "4143448a18a5301adf96eef6c2de2dbee0a6820befb94330c765da4c69f433e2",
-          "caption": "Expanded layout review in the changelog"
         }
       ],
       "output": null
@@ -1702,27 +1623,11 @@
     {
       "entry": "changelog/unreleased/mountain-battlefields.md",
       "summary": "Seeded snowy mountains, mossy hills and river valleys now surround the towns and roads of standard battles.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched in-game captures show the generated geography and material refinement; screenshots do not claim traversal or frame-rate proof.",
       "source_ref": "86448fa",
-      "sources": [
-        {
-          "file": "changelog/unreleased/mountain-battlefields/before.jpg",
-          "sha256": "72fe3e888174f88bfaffe6a6ff7c76b7bdfe0bd5b63f3cd93093116144e823e4",
-          "caption": "Before: the flat battlefield with the same seed and camera."
-        },
-        {
-          "file": "changelog/unreleased/mountain-battlefields/after.jpg",
-          "sha256": "ccc37b0106c6b928d682469022b3867b18799041fa2fba4b96d8b479d9eb3425",
-          "caption": "After: fractured mountain belts and denser woods around the town and river valley."
-        },
-        {
-          "file": "changelog/unreleased/mountain-battlefields/valley.jpg",
-          "sha256": "ccc81be693fd8784bd036d6bbb5608f5027275c1f3d01b0553d47e39005cf3ab",
-          "caption": "Looking inland through the coastal valley with Mountain reflections enabled."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Mountain battlefields",
       "version": "unreleased",
@@ -1744,22 +1649,11 @@
     {
       "entry": "changelog/unreleased/alpine-surface-detail.md",
       "summary": "Mountain faces gain distinct rock masses, relief-aware moss and snow, and small conifer stands at their feet.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched native screenshots show surface and terrain-form changes; they do not demonstrate movement or performance.",
       "source_ref": "codex/alpine-battlefields",
-      "sources": [
-        {
-          "file": "changelog/unreleased/alpine-surface-detail/before.jpg",
-          "sha256": "d5542d97dd01903186f3b3ce1bfebd783cd457b2e997c40517cdf5bfdc8e5fa2",
-          "caption": "Before: immutable 915042f resource pack."
-        },
-        {
-          "file": "changelog/unreleased/alpine-surface-detail/after.jpg",
-          "sha256": "c2d2327aec64f09f41989c3545c5bdb155176005111c36b05e377765aabb4957",
-          "caption": "After: alpine material/form refinement on codex/alpine-battlefields."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Rock faces with depth and greener foothills",
       "version": "unreleased",
@@ -1774,27 +1668,11 @@
     {
       "entry": "changelog/unreleased/alpine-variation.md",
       "summary": "Mineral bands, dry grass, scrub and scattered stones break up the alpine landscape, with vegetation changing as the ground rises.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched in-game command views show broad surface variation and vegetation distribution. Small passable dressing is most visible at closer zoom.",
       "source_ref": "codex/alpine-battlefields",
-      "sources": [
-        {
-          "file": "changelog/unreleased/alpine-variation/before.jpg",
-          "sha256": "c2d2327aec64f09f41989c3545c5bdb155176005111c36b05e377765aabb4957",
-          "caption": "Before: 306b762, previous material refinement."
-        },
-        {
-          "file": "changelog/unreleased/alpine-variation/after.jpg",
-          "sha256": "a75e4c3a7d4c2a198a0c8ee7a92f5d6bfb4d7f4b2f43f442345614be2e093c02",
-          "caption": "After: elevation-dependent vegetation and varied ground surfaces."
-        },
-        {
-          "file": "changelog/unreleased/alpine-variation/detail.jpg",
-          "sha256": "f15e34216c8bfb28ed9ed72e0fd714aade07e467929e7600fe8ca525b4d3691c",
-          "caption": "Closer daylight view of passable scrub and stones."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "More varied mountain surfaces and vegetation",
       "version": "unreleased",
@@ -1818,16 +1696,6 @@
           "file": "changelog/unreleased/alpine-habitats/before.jpg",
           "sha256": "a75e4c3a7d4c2a198a0c8ee7a92f5d6bfb4d7f4b2f43f442345614be2e093c02",
           "caption": "Before: 1e740f8 terrain variation."
-        },
-        {
-          "file": "changelog/unreleased/alpine-habitats/after.jpg",
-          "sha256": "a432630eddf5cd16fa1d7e62806d42fee31c74b4017bf182628705e7f4742dec",
-          "caption": "After: woodland and soil following mountain habitats."
-        },
-        {
-          "file": "changelog/unreleased/alpine-habitats/detail.jpg",
-          "sha256": "f04d80fb1d29def591a83ebe2de37a7d87c39468efd3564ee827ccf036306778",
-          "caption": "Closer daylight view of conifers on ledges."
         }
       ],
       "output": null,
@@ -1844,27 +1712,11 @@
     {
       "entry": "changelog/unreleased/alpine-rock-relief.md",
       "summary": "Mountain faces gain broken mineral layers, darker weathered seams and uneven pockets of loose stone.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched golden-hour command views show larger weathering patterns; a daylight detail shows the surface at closer range.",
       "source_ref": "codex/alpine-battlefields",
-      "sources": [
-        {
-          "file": "changelog/unreleased/alpine-rock-relief/before.jpg",
-          "sha256": "4ea2e7e1d9da096e9e12148ee3520df1ec1b2b074e2fcd3c0fb0488b4e8c50eb",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/alpine-rock-relief/after.jpg",
-          "sha256": "aab245fa3246a62c6cd5f881c708db3d77ac4eb78ad05dfa7f1238563cd47108",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/alpine-rock-relief/detail.jpg",
-          "sha256": "94e68f65b6ef56cd394edcb9ecba4748c9eefd1b1e3b8cf9ae11be024ef84019",
-          "caption": "detail"
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Broken stone across mountain faces",
       "version": "unreleased",
@@ -1879,47 +1731,11 @@
     {
       "entry": "changelog/unreleased/alpine-perspective.md",
       "summary": "Optional alpine haze takes on the sky colour and settles lightly into lower valleys.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched wide and closer native renders; PR places the unaltered before and after images side by side. Subtle differences are explicitly identified.",
       "source_ref": "codex/alpine-perspective",
-      "sources": [
-        {
-          "file": "changelog/unreleased/alpine-perspective/before.jpg",
-          "sha256": "f329ad746630d6675d333cc9915804de68180026896cd6bc86985841887fa1a3",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/alpine-perspective/after.jpg",
-          "sha256": "bfe4017f26fd27ac5cd980ae4f97ff5c0cd1e309d92e3c40b5f7787c78de80f9",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/alpine-perspective/close-before.jpg",
-          "sha256": "aef5c10c118f85a5407e6689a3fae6e48f69b7d9c72f07f6e9c35ffddd2611a6",
-          "caption": "Matching closer camera: before"
-        },
-        {
-          "file": "changelog/unreleased/alpine-perspective/close-after.jpg",
-          "sha256": "b7d67da34ae9649a9879d38b33d257a434ff2bec78316ee37fb8919364d5baa7",
-          "caption": "Matching closer camera: after"
-        },
-        {
-          "file": "changelog/unreleased/alpine-perspective/target-before.jpg",
-          "sha256": "25e91f2dfaa8c61194181c5fbfb54fe1e2c0a8d2d8993751773e21b6fce7be84",
-          "caption": "before - Watch the tone and separation of the distant ridges in hazy weather."
-        },
-        {
-          "file": "changelog/unreleased/alpine-perspective/target-after.jpg",
-          "sha256": "97c4429f0b5388f0d19e06c77bdc7e60c590d1da86d8442cea4abffdaa381d88",
-          "caption": "after - Watch the tone and separation of the distant ridges in hazy weather."
-        },
-        {
-          "file": "changelog/unreleased/alpine-perspective/compare.gif",
-          "sha256": "8c84b4ab7fca63f1e122bec0799b91787f243ef3fc3933603ab72812138e8317",
-          "caption": "Two-second BEFORE/AFTER toggle; original rendered scene unchanged, label bar added above it."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Separate distant mountain ranges with sky haze",
       "version": "unreleased",
@@ -1951,47 +1767,11 @@
     {
       "entry": "changelog/unreleased/cliff-runoff.md",
       "summary": "Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched wide and closer native renders; PR places the unaltered before and after images side by side. Subtle differences are explicitly identified.",
       "source_ref": "codex/cliff-runoff",
-      "sources": [
-        {
-          "file": "changelog/unreleased/cliff-runoff/before.jpg",
-          "sha256": "f329ad746630d6675d333cc9915804de68180026896cd6bc86985841887fa1a3",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/cliff-runoff/after.jpg",
-          "sha256": "47e53c55493ca9361fd51822a60d168d0eb29d3e79cfa5211ae8e6f5b40df2a5",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/cliff-runoff/close-before.jpg",
-          "sha256": "aef5c10c118f85a5407e6689a3fae6e48f69b7d9c72f07f6e9c35ffddd2611a6",
-          "caption": "Matching closer camera: before"
-        },
-        {
-          "file": "changelog/unreleased/cliff-runoff/close-after.jpg",
-          "sha256": "4c653eac1a9a169df948366952fa07f7826d02be9df181f2b623f70555ea3028",
-          "caption": "Matching closer camera: after"
-        },
-        {
-          "file": "changelog/unreleased/cliff-runoff/target-before.jpg",
-          "sha256": "05110d1a4bc3075c37b837c4c772d3c9b1147c5fdd0de13fa292170f0c84d5d7",
-          "caption": "before - Watch for narrow dark vertical stains across the lit central face."
-        },
-        {
-          "file": "changelog/unreleased/cliff-runoff/target-after.jpg",
-          "sha256": "c0a7ba7c134d82e7a944cf8865a1532f5a71af5598603912957aab6d4be628bf",
-          "caption": "after - Watch for narrow dark vertical stains across the lit central face."
-        },
-        {
-          "file": "changelog/unreleased/cliff-runoff/compare.gif",
-          "sha256": "256d15420f8fe90f06c94fa51d3cb63bf921de2c7e20d58944c6bb34d3bca9de",
-          "caption": "Two-second BEFORE/AFTER toggle; original rendered scene unchanged, label bar added above it."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Add directional weathering to cliffs",
       "version": "unreleased",
@@ -2023,47 +1803,11 @@
     {
       "entry": "changelog/unreleased/snow-deposition.md",
       "summary": "Wind exposure and rock relief break up snow edges, with cooler compacted snow in sheltered pockets.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched wide and closer native renders; PR places the unaltered before and after images side by side. Subtle differences are explicitly identified.",
       "source_ref": "codex/snow-deposition",
-      "sources": [
-        {
-          "file": "changelog/unreleased/snow-deposition/before.jpg",
-          "sha256": "f329ad746630d6675d333cc9915804de68180026896cd6bc86985841887fa1a3",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/snow-deposition/after.jpg",
-          "sha256": "407c871116230abe94d7bcea0f1afa9d6f05dd2bd1e24263a736eed52a4b1f31",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/snow-deposition/close-before.jpg",
-          "sha256": "aef5c10c118f85a5407e6689a3fae6e48f69b7d9c72f07f6e9c35ffddd2611a6",
-          "caption": "Matching closer camera: before"
-        },
-        {
-          "file": "changelog/unreleased/snow-deposition/close-after.jpg",
-          "sha256": "e7905b1b70b6da9d3951f6e75b8f4bc80fefdb0f8e91dfb5ed34d17b4ca925ec",
-          "caption": "Matching closer camera: after"
-        },
-        {
-          "file": "changelog/unreleased/snow-deposition/target-before.jpg",
-          "sha256": "d8c7f10f8d255034193104429edb8b78fbad60b04dc575de04ceeb26eae08eff",
-          "caption": "before - Watch the boundary between snow and bare rock on the foreground peak."
-        },
-        {
-          "file": "changelog/unreleased/snow-deposition/target-after.jpg",
-          "sha256": "df948d756ce6eba3e0d1d1915d64e1558e7b26df06e3ade42e78744da12f9cfc",
-          "caption": "after - Watch the boundary between snow and bare rock on the foreground peak."
-        },
-        {
-          "file": "changelog/unreleased/snow-deposition/compare.gif",
-          "sha256": "58f70ab5ba3ac42c0527e0f847a60532b1e6120c385181749083cdcae2d3dcb2",
-          "caption": "Two-second BEFORE/AFTER toggle; original rendered scene unchanged, label bar added above it."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Break up alpine snowfields",
       "version": "unreleased",
@@ -2095,47 +1839,11 @@
     {
       "entry": "changelog/unreleased/rock-occlusion.md",
       "summary": "Sheltered rock crevices receive stronger ambient occlusion while exposed rock stays open to sky light.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched wide and closer native renders; PR places the unaltered before and after images side by side. Subtle differences are explicitly identified.",
       "source_ref": "codex/rock-occlusion",
-      "sources": [
-        {
-          "file": "changelog/unreleased/rock-occlusion/before.jpg",
-          "sha256": "f329ad746630d6675d333cc9915804de68180026896cd6bc86985841887fa1a3",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/rock-occlusion/after.jpg",
-          "sha256": "3a5a4c638e96cff490b83bcdfb29e5beecf9fe3411efe468c9afce4977d4d887",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/rock-occlusion/close-before.jpg",
-          "sha256": "aef5c10c118f85a5407e6689a3fae6e48f69b7d9c72f07f6e9c35ffddd2611a6",
-          "caption": "Matching closer camera: before"
-        },
-        {
-          "file": "changelog/unreleased/rock-occlusion/close-after.jpg",
-          "sha256": "414cb05025cce458dad1a1ffacabfe6af4b1fdca694de977a062ce108a55aef3",
-          "caption": "Matching closer camera: after"
-        },
-        {
-          "file": "changelog/unreleased/rock-occlusion/target-before.jpg",
-          "sha256": "31d465eda7f52a0015cc559843da8d5b80d4e213384d8cc45b64e49e28e11e0a",
-          "caption": "before - Watch the shaded recess beside the central rib under diffuse light."
-        },
-        {
-          "file": "changelog/unreleased/rock-occlusion/target-after.jpg",
-          "sha256": "144045e691872f0e5fcc1460864592f277aeb4cea3dc8e61761090a2f61ec8a3",
-          "caption": "after - Watch the shaded recess beside the central rib under diffuse light."
-        },
-        {
-          "file": "changelog/unreleased/rock-occlusion/compare.gif",
-          "sha256": "739cc9c034ddcc7e466d0f4bfafd28f70db925e4611107c3441c3c6199731a75",
-          "caption": "Two-second BEFORE/AFTER toggle; original rendered scene unchanged, label bar added above it."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Give rock crevices more depth",
       "version": "unreleased",
@@ -2167,47 +1875,11 @@
     {
       "entry": "changelog/unreleased/rock-warp.md",
       "summary": "World-space texture warping breaks up repeated slab patterns without adding material samples.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched wide and closer native renders; PR places the unaltered before and after images side by side. Subtle differences are explicitly identified.",
       "source_ref": "codex/rock-warp",
-      "sources": [
-        {
-          "file": "changelog/unreleased/rock-warp/before.jpg",
-          "sha256": "f329ad746630d6675d333cc9915804de68180026896cd6bc86985841887fa1a3",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/rock-warp/after.jpg",
-          "sha256": "8b74290723444b4b43a97ec4bab295bbcc3e26273111889520853bba22303085",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/rock-warp/close-before.jpg",
-          "sha256": "aef5c10c118f85a5407e6689a3fae6e48f69b7d9c72f07f6e9c35ffddd2611a6",
-          "caption": "Matching closer camera: before"
-        },
-        {
-          "file": "changelog/unreleased/rock-warp/close-after.jpg",
-          "sha256": "ac6f823611e0ba8f3d73496bccbb4bb6c3a2e3ce74c1c3ba1f635eecb02957f4",
-          "caption": "Matching closer camera: after"
-        },
-        {
-          "file": "changelog/unreleased/rock-warp/target-before.jpg",
-          "sha256": "05110d1a4bc3075c37b837c4c772d3c9b1147c5fdd0de13fa292170f0c84d5d7",
-          "caption": "before - Watch the large fracture patterns on the bright central rock rib."
-        },
-        {
-          "file": "changelog/unreleased/rock-warp/target-after.jpg",
-          "sha256": "12619830bc2b8ab9fb35520aaac3c7f38c436bc0512af2dc3074cbdee85e9a9b",
-          "caption": "after - Watch the large fracture patterns on the bright central rock rib."
-        },
-        {
-          "file": "changelog/unreleased/rock-warp/compare.gif",
-          "sha256": "231fb46e61abaa886ddbe53b79830cbfe583071732e01a71a7c8275392cca83e",
-          "caption": "Two-second BEFORE/AFTER toggle; original rendered scene unchanged, label bar added above it."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Break up repeating cliff textures",
       "version": "unreleased",
@@ -2239,52 +1911,11 @@
     {
       "entry": "changelog/unreleased/alpine-massifs.md",
       "summary": "Uneven mountain groups, lower passes and reshaped cliff shoulders replace repetitive ridges, with more varied moss-to-rock transitions.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Matched distant and closer native renders expose silhouette changes rather than relying on subtle texture differences.",
       "source_ref": "codex/alpine-massifs",
-      "sources": [
-        {
-          "file": "changelog/unreleased/alpine-massifs/wide-before.jpg",
-          "sha256": "91c7a64ae24589f0fbc49f11122fa1883a91421e2b8eed0f575010f12e931e4f",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/wide-after.jpg",
-          "sha256": "554ee96f90ac717ebd3cf6437b0386dc7ccac8f701603ce9376470d89af6d265",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/close-before.jpg",
-          "sha256": "99adc873656618e8ed48457008ae48ed38c71b151b7e57a77b2ea088dffead74",
-          "caption": "close before"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/close-after.jpg",
-          "sha256": "d8741e8e32dcee01971d80c6626610c6c2bdbef6c380793922a1826d414cfda7",
-          "caption": "close after"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/detail-before.jpg",
-          "sha256": "ae0b97d7676469dc0d26653bd51968535c4f3ecd2db9a2be9ac01c6edddf5769",
-          "caption": "before native render"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/detail-after.jpg",
-          "sha256": "d8a71c0ea32b184110173492c1cb943c344da0b95cf98db2853b0a73111249f3",
-          "caption": "after native render"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/detail-compatibility.jpg",
-          "sha256": "eac954235bfb2c0f6a420d79c5a03ea9ef4c98a1f91566101e395fca48ff55b6",
-          "caption": "compatibility native render"
-        },
-        {
-          "file": "changelog/unreleased/alpine-massifs/wide-compare.gif",
-          "sha256": "8be7d525416714147bac4cbeb07098fcf0fb18994c70cd856558432f524fac22",
-          "caption": "Native wide frames with a separate label bar; no scene retouching. Common palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Break up mountain silhouettes",
       "version": "unreleased",
@@ -2304,42 +1935,11 @@
     {
       "entry": "changelog/unreleased/realism-01-aerial.md",
       "summary": "Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate the revision from the previous proposal with identical upstream changes, seed and camera.",
       "source_ref": "codex/realism-01-aerial",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-01-aerial/target-before.jpg",
-          "sha256": "24703b23c8f2a842db5ad3a72c0a3b12f696cdb171c9ee65189ca63f531a0459",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-01-aerial/target-after.jpg",
-          "sha256": "3910c178b48bab353d3c2449b10a3479c26d7ad04221b7964157dc4aa6340ff0",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-01-aerial/wide-before.jpg",
-          "sha256": "24703b23c8f2a842db5ad3a72c0a3b12f696cdb171c9ee65189ca63f531a0459",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-01-aerial/wide-after.jpg",
-          "sha256": "3910c178b48bab353d3c2449b10a3479c26d7ad04221b7964157dc4aa6340ff0",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-01-aerial/target-compat.jpg",
-          "sha256": "29462b38fe814784bb21c2846f182a889c4655ce19e724b5348cbb38324b2c67",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-01-aerial/compare.gif",
-          "sha256": "1002af6ed02f53fb03a86f43f3a2ffc8da302cc66c909cf298a61614926824c8",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Separate ranges with distance-based scattering",
       "version": "unreleased",
@@ -2367,42 +1967,11 @@
     {
       "entry": "changelog/unreleased/realism-02-strata.md",
       "summary": "Rock beds catch light along their ledges instead of appearing only as painted colour bands.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate this refinement against its immediate parent, with a targeted view and a distant view.",
       "source_ref": "codex/realism-02-strata",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-02-strata/target-before.jpg",
-          "sha256": "c42904c2933caefc95b48640f75f65c789f9f0a087efefd07865f9e46ef9200a",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-02-strata/target-after.jpg",
-          "sha256": "dba716b988e154748776d7036c1833cc095fb078f57ccfea41f40ae30ecd73bd",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-02-strata/wide-before.jpg",
-          "sha256": "c60a5b4b3532b5e696ad516c2ef02774a1750bc60ce4108f2eccb7b4b7060218",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-02-strata/wide-after.jpg",
-          "sha256": "cca202f8c493e945c43dcb5ec5d56bd9fe9586de586ead728d70973ceb61270a",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-02-strata/target-compat.jpg",
-          "sha256": "e9ec103557048e2457996f923e33d5da540a4ee4d548b0aa95831f2bd164de56",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-02-strata/compare.gif",
-          "sha256": "f8e64be173afd1a8b0ef7bd399335fbc2bc925a123f198b3719635b47d306a9c",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Give geological layers surface relief",
       "version": "unreleased",
@@ -2430,42 +1999,11 @@
     {
       "entry": "changelog/unreleased/realism-03-rock-scales.md",
       "summary": "Broad cliff fractures and smaller joint patterns break up recognisable repeated rock tiles.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate this refinement against its immediate parent, with a targeted view and a distant view.",
       "source_ref": "codex/realism-03-rock-scales",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-03-rock-scales/target-before.jpg",
-          "sha256": "dba716b988e154748776d7036c1833cc095fb078f57ccfea41f40ae30ecd73bd",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-03-rock-scales/target-after.jpg",
-          "sha256": "74a739a0ea6df8ed386309acc118671558e30f5a7f994cdee39da198bcc9db7a",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-03-rock-scales/wide-before.jpg",
-          "sha256": "cca202f8c493e945c43dcb5ec5d56bd9fe9586de586ead728d70973ceb61270a",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-03-rock-scales/wide-after.jpg",
-          "sha256": "1405db7e3626b7db01f623b293b89c9c4730979681fc9828f8f96da4bc799fcc",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-03-rock-scales/target-compat.jpg",
-          "sha256": "1f9e43dfc315cc6a52b023947da1cf142675a128199b9b107de0d111d4fab708",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-03-rock-scales/compare.gif",
-          "sha256": "8ec287ccecefc157a062facda535676ac93fcd02af98826bf139b171cd11b1a8",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Blend rock detail across different scales",
       "version": "unreleased",
@@ -2493,527 +2031,11 @@
     {
       "entry": "changelog/unreleased/vehicle-surface-library.md",
       "summary": "Shared vehicle finishes with CC0 surface detail, painted cargo and selective corrosion.",
-      "medium": "still",
+      "medium": "text",
       "stage": "vehicle-surfaces",
       "rationale": "Matched studio stills expose paint relief and surface response; the swatches show the shared finishes without changing lighting.",
       "source_ref": "b3ec859 baseline; e31ed14 pre-CC0; CC0 integration working tree",
-      "sources": [
-        {
-          "file": "changelog/unreleased/vehicle-surface-library/hatchback-after.jpg",
-          "sha256": "4ff19fbf5829c40dfbba794bc9b375c630fa1477e2f72a0759d71fb732e0da0e",
-          "caption": "Civilian paint after: fine surface detail replaces the oversized wear patches."
-        },
-        {
-          "file": "changelog/unreleased/vehicle-surface-library/hatchback-before.jpg",
-          "sha256": "8f4bb5d90765b6dd6eb9318b89f3dbaffb854292009e1616d3aa1f9212947d30",
-          "caption": "Before: the same hatchback, camera, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/vehicle-surface-library/tank-after.jpg",
-          "sha256": "95fb3852b7708cec6c6786091300e541f075e7ca26788650875cfb80614919b1",
-          "caption": "Armor after: matte coatings, finer relief and distinct rubber and metal."
-        },
-        {
-          "file": "changelog/unreleased/vehicle-surface-library/tank-before.jpg",
-          "sha256": "08fe8af9f2dd85d5dd66a44637b7fe6f6b8e878e0720cf001d2aa5a4e8b415ae",
-          "caption": "Before: the same tank, camera, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/vehicle-surface-library/surface-swatches.jpg",
-          "sha256": "8a70f1e9f8d923c4fec31a7097ce8cf2f240b51a3c9c29a844dd749addb4b374",
-          "caption": "Shared finishes under the same lighting: coatings, rubber, canvas, metal, glass and nonslip."
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/blackwasp-after.jpg",
-          "sha256": "57c75d13c614d668053c1a3a7dfb02aaa3aabc0bc89d53784d1f19467737ce0c",
-          "caption": "blackwasp-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/blackwasp-before.jpg",
-          "sha256": "1e86fc9704de0a0d10d1499be18dd571d16d5e54f6259cdc1ee3c5d73251586d",
-          "caption": "blackwasp-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/hatchback-after.jpg",
-          "sha256": "4ff19fbf5829c40dfbba794bc9b375c630fa1477e2f72a0759d71fb732e0da0e",
-          "caption": "hatchback-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/hatchback-before.jpg",
-          "sha256": "f1ccd24443b2d95d1c81a6bdbab765a3feafead48d0a5ffd48f2c67ee5388803",
-          "caption": "hatchback-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/heli-after.jpg",
-          "sha256": "bd436575065d87439b1a98d70440a0b326f5544d15e1f8ee7fbd51512e711d9e",
-          "caption": "heli-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/heli-before.jpg",
-          "sha256": "6d961a21d16440f07b49d2e94ae9d24ba1724ea0a54ee84aefc041a19772af4e",
-          "caption": "heli-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/hemtt_cargo-after.jpg",
-          "sha256": "94b83260b0f84ddcbbceb00e9cf63531ff370ed3384c9f61bccdf0d1409e8b65",
-          "caption": "hemtt_cargo-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/hemtt_cargo-before.jpg",
-          "sha256": "45b4d2bf0de62799a8ba4c8c503ad7d1522425cc4e4313efb759053060ca79da",
-          "caption": "hemtt_cargo-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/old_tank-after.jpg",
-          "sha256": "ebd045cf652601d5d41ef79be93a661438b62a20c356afc412cd2eb2eb7d3a54",
-          "caption": "old_tank-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/old_tank-before.jpg",
-          "sha256": "8c47e19815a619a48a8d7b9a826cd65b9ba22b00cc250ecd20b9822d91ccd94e",
-          "caption": "old_tank-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-00-after.jpg",
-          "sha256": "a6bfe2172c0bdbe898715545aad04d37b2877234f3e9964d2097c412e06f28ea",
-          "caption": "palette-0-00-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-00-before.jpg",
-          "sha256": "1197c762508a056a0dfdeb30c5ce8a998b48361c584aa9d6c2727509b1e04ce2",
-          "caption": "palette-0-00-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-01-after.jpg",
-          "sha256": "56a89690fddc0e18959cbe762383daad070a6673c0c8b0b3a0a5373f7609b738",
-          "caption": "palette-0-01-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-01-before.jpg",
-          "sha256": "93e4b3872b74939e1d8722b402aa562c57c6805be72716c887f159935500a412",
-          "caption": "palette-0-01-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-02-after.jpg",
-          "sha256": "d51ebbc05033f314a8b273fc85b81f7c634ce398b38c4a2a2c4bcf22a5fa9ba5",
-          "caption": "palette-0-02-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-02-before.jpg",
-          "sha256": "0f7975b95568495b941164362c431385e8ae9d5341de1ebd175404c171789d47",
-          "caption": "palette-0-02-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-03-after.jpg",
-          "sha256": "b16322eac4d4c7a59afac56aaee19acd4e39ccaba38449f11c487d8b0cfa85e1",
-          "caption": "palette-0-03-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-03-before.jpg",
-          "sha256": "9f8bbf66ead0aff468382a1b2f201d0f8e7166af5c01fb12bff8c900ccf679bb",
-          "caption": "palette-0-03-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-04-after.jpg",
-          "sha256": "c08a30d1738a20afe6b7d0bd9e8d8ce5df57b97bade338002d925b51a03d6383",
-          "caption": "palette-0-04-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-04-before.jpg",
-          "sha256": "52517be01ed28fcf3522a5e4c92f0f1b6c98de8029dbc5c989d72a96fddcb98c",
-          "caption": "palette-0-04-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-05-after.jpg",
-          "sha256": "3edefe211dd3cffdecb656efbc4241be5d7c4da71c7566209067fc05b6b774d9",
-          "caption": "palette-0-05-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-05-before.jpg",
-          "sha256": "5784eb8ac5765e0671c56acdba7812b713018de546c2712374e1a1c0dc5a4968",
-          "caption": "palette-0-05-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-06-after.jpg",
-          "sha256": "d1ae859a9dd988178675e486559dc5d46c254ddd40de32aaa79cdf01a1abb41c",
-          "caption": "palette-0-06-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-06-before.jpg",
-          "sha256": "77f8a29abe5ce15647342ea44e7c16b2c767c7acc375ba5c66efd1d69dae6ae5",
-          "caption": "palette-0-06-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-07-after.jpg",
-          "sha256": "cd76afad6c3e23ff5844b18db3e64acbe0997a7ea8787c99a927360f8389d90e",
-          "caption": "palette-0-07-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-07-before.jpg",
-          "sha256": "554ae0e3039223953806a0df3d9c9d1e6f18d14df1767e291e49892004821f0f",
-          "caption": "palette-0-07-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-08-after.jpg",
-          "sha256": "163305956b2a6e93738aac145754e5ba489356ddff7d1fd6923fd9337c9c8d45",
-          "caption": "palette-0-08-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-08-before.jpg",
-          "sha256": "4d2fac43699ecbe962ebeb90c980edf8e6ad4bfec70f488d5becabbc31642e11",
-          "caption": "palette-0-08-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-09-after.jpg",
-          "sha256": "b9009b1e4192894ba018961004432f72386f9c2ce1ec37c7e2bb75f7e6c51bde",
-          "caption": "palette-0-09-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-09-before.jpg",
-          "sha256": "b40d73b49ced5e286868f741acaa162d80e14cfe45edd876102015f3a1b84a05",
-          "caption": "palette-0-09-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-10-after.jpg",
-          "sha256": "816247b0970e1881fc3268381cab41cb8b6fbc58bb303159bae08ea23e56d634",
-          "caption": "palette-0-10-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-10-before.jpg",
-          "sha256": "09e235574719b69d32f4e94fe23d377858f9d93da549118614f3e455f26fd937",
-          "caption": "palette-0-10-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-11-after.jpg",
-          "sha256": "fe6210b4ac355f5b7205ad11af15cff0935ce6e4e13bf5d97c59a21d3df78614",
-          "caption": "palette-0-11-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-0-11-before.jpg",
-          "sha256": "e0e726b77a6f9118040ba8290a06bac764ba73b4f8925fcf9c8ec6423d152f88",
-          "caption": "palette-0-11-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-00-after.jpg",
-          "sha256": "2577538fd65ea498a373ab7e7e9a3957bbcdbbc9237a74394151f2013557e433",
-          "caption": "palette-1-00-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-00-before.jpg",
-          "sha256": "99b722eb528dbb67f6432cdbadf6c0f2b9d8c52554252b24d15081ba342c693f",
-          "caption": "palette-1-00-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-01-after.jpg",
-          "sha256": "7fb3685f0292c2b5e34941ba218168bc9bada9c053fce1da2f16b624826c3cdb",
-          "caption": "palette-1-01-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-01-before.jpg",
-          "sha256": "3966c85ba580a4c134e6562a59a5e295dd15c9fd55ee19527422d554b5e5d92c",
-          "caption": "palette-1-01-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-02-after.jpg",
-          "sha256": "073cdc0d38905b54ec13ef485c1b0c12aa0e9ead8beb386337968ad76ac44ab7",
-          "caption": "palette-1-02-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-02-before.jpg",
-          "sha256": "68190fd98033cf4afdd72ae9d8a846b1979f5ca73e0b54a8d392090eae23e907",
-          "caption": "palette-1-02-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-03-after.jpg",
-          "sha256": "8043850bade74a20b00f0ba16989cea3addee28bf6bfdf8a902e8aaf2dc1a82a",
-          "caption": "palette-1-03-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-03-before.jpg",
-          "sha256": "ff85ff5be1518334316e9e3d88f5cf9ad6f9d7cdb24bd96d1067ce91fbff2040",
-          "caption": "palette-1-03-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-04-after.jpg",
-          "sha256": "9b1bd5ccea48d432c3d211982985f7278278c98a1395e867a6841435dc869a9b",
-          "caption": "palette-1-04-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-04-before.jpg",
-          "sha256": "a18793a489f3eb40f2a4093159825f405e2e5d3699e637a32450fe77c7930ecd",
-          "caption": "palette-1-04-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-05-after.jpg",
-          "sha256": "fd2981addb5dcd1f143183b59d605a8772045f0d070b00c980923da9a2b70cd4",
-          "caption": "palette-1-05-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-05-before.jpg",
-          "sha256": "f8b9012ea8303778998b803eeba0c2a0f8e581d92429ec559e23b1440905d5bb",
-          "caption": "palette-1-05-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-06-after.jpg",
-          "sha256": "401232a49151120542df018f530ac246db653ec23539c7d93ed563c214bb5174",
-          "caption": "palette-1-06-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-06-before.jpg",
-          "sha256": "d26363e8e3acb1d3a9df6ca68997d2755b2f4d9ba59cab8087c2ef028edbde07",
-          "caption": "palette-1-06-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-07-after.jpg",
-          "sha256": "6dffa85b5388b633afe44335794cf29ff2636e74d6e3cca15d03f75511c035dd",
-          "caption": "palette-1-07-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-07-before.jpg",
-          "sha256": "f54fc80cd4e15203de196d0598b9417a688e9988ca3a8d3e4b38de20b5a8ac61",
-          "caption": "palette-1-07-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-08-after.jpg",
-          "sha256": "4520a613c9417fe2d46a64c37deeffd41f0fe0ee0b1c92b4fdeb5fc2720f1007",
-          "caption": "palette-1-08-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-08-before.jpg",
-          "sha256": "b9c3f284dd989ec0b0d54c2a903e4ed1f94c4005b7ce6e203df8f1acad4b87d7",
-          "caption": "palette-1-08-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-09-after.jpg",
-          "sha256": "6a2a3d753f5d649cef1f7f95862a791f1bfe3cca9340b6157db34952a13494ed",
-          "caption": "palette-1-09-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-09-before.jpg",
-          "sha256": "798821d50fd0b12b8c3f08f714951064f4ae368012695c34ff432d61bbdd42c4",
-          "caption": "palette-1-09-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-10-after.jpg",
-          "sha256": "04dfb3f4b48ad2a94799ce467e3adf3ce0d2e802773c6d160cf7f3873c6d5a53",
-          "caption": "palette-1-10-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-10-before.jpg",
-          "sha256": "2a73952b861b4170caa599849b5a0b83adb782c4086d73e0130cdb04ac17465c",
-          "caption": "palette-1-10-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-11-after.jpg",
-          "sha256": "fdf43851299d846ce739407b0822bb37e052c30422f8e419154df017137009c4",
-          "caption": "palette-1-11-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/palette-1-11-before.jpg",
-          "sha256": "c7140f21003492aa01cd4a5994a4475cb137ca7c646f24a193a8ab6b94165415",
-          "caption": "palette-1-11-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/patrol_ship-after.jpg",
-          "sha256": "ca9a850cee19520b2c0f8e49459a9ca1fc23ede1ba5f9ff930f8367a6e44395f",
-          "caption": "patrol_ship-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/patrol_ship-before.jpg",
-          "sha256": "26fdee4cef8be4d31c55e32e7e1f55880040c689543f8ce0a47d7cb1c8fb4add",
-          "caption": "patrol_ship-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/rhib-after.jpg",
-          "sha256": "103d41c84a9c757007bde5c6788e571e955bb65447beaeae5540a932810344fa",
-          "caption": "rhib-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/rhib-before.jpg",
-          "sha256": "fbd77573ca3a45229143d4c1cd28b23bcde7ed77d7b0298be673d7fdd4d6030d",
-          "caption": "rhib-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/tank-after.jpg",
-          "sha256": "95fb3852b7708cec6c6786091300e541f075e7ca26788650875cfb80614919b1",
-          "caption": "tank-after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/tank-before.jpg",
-          "sha256": "7cd69458f47d6f13456baca5eb2c072268054c18e473d4b9a621a084d4888054",
-          "caption": "tank-before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-10-before.jpg",
-          "sha256": "81c3742d2c9a188870076fdf5b334d95bce7dd8e51a100c9ba93654746f8d76c",
-          "caption": "palette 0 10 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-05-before.jpg",
-          "sha256": "a1e86253e6a6a0c6792e47daba266bd19f0702a413f6f92d317ab526b235a795",
-          "caption": "palette 0 05 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-07-before.jpg",
-          "sha256": "0c30f9d2e4af685d9af45bcd331ec1f4d883262e5778eb3ccea94012a7c8cd89",
-          "caption": "palette 1 07 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-11-before.jpg",
-          "sha256": "6f429272f4a5c32c4edb5e54de8105bbccb5e5d267b81583b41d1265d22461ea",
-          "caption": "palette 0 11 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-11-before.jpg",
-          "sha256": "e63fb3a9ec2299ec6c979a5a2e49ee28d62d19358584cd4a464f62946d06db28",
-          "caption": "palette 1 11 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-05-before.jpg",
-          "sha256": "bbc10c7decffc11e544aed1b11d192510d76a5da6f7827ed0170994fa9e67ac5",
-          "caption": "palette 1 05 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-04-before.jpg",
-          "sha256": "0fe25ffedb8d196b832baa347f9c27fb84313bcbd83df44d3c795e65f31073d0",
-          "caption": "palette 1 04 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-07-before.jpg",
-          "sha256": "78fd5268896d3ba8de26073188c4f5cde06d3a224ac232554a4f407cd9e82c4c",
-          "caption": "palette 0 07 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-00-before.jpg",
-          "sha256": "ad1130d743a751818aa63aea4332d0c24ef9886e485cbe50c52aa8d955216c8d",
-          "caption": "palette 1 00 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/old_tank-before.jpg",
-          "sha256": "142fc72b84d41ed6ff762466225102490f0e04db3c262d7148de2961a711091e",
-          "caption": "old_tank before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/patrol_ship-before.jpg",
-          "sha256": "0fffae3996c4e4968394de014088f9dddc127c54b52c0cb034fc12494d9b9da4",
-          "caption": "patrol_ship before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-06-before.jpg",
-          "sha256": "eb12ca04ced9da99669572d8d13d27f08836cb0cc73c62dd5780e61c1c8d1fd3",
-          "caption": "palette 1 06 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/rhib-before.jpg",
-          "sha256": "2e378dcc392dd8f231847e35ff689faccaa495a8d0c3a7f19695f65face8f5f0",
-          "caption": "rhib before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/heli-before.jpg",
-          "sha256": "e9fd2fe0967c7ece1f32e60dcdf4cd50c07d1a0fccc91361705b44d6bbf124d3",
-          "caption": "heli before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-08-before.jpg",
-          "sha256": "6f63f5eb6d4ebfc7aa700bb7dc7714a291d11f10e4c0b7746516871d1c394721",
-          "caption": "palette 1 08 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/hemtt_cargo-before.jpg",
-          "sha256": "ebaca154aea0ef3cbc35952d8add7429ad0e65862bf6011f5010e3d38321870b",
-          "caption": "hemtt_cargo before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-10-before.jpg",
-          "sha256": "847b96f3d06e9ed1e3b4708e3689d53fcba765b41711392c8caee7a56ac689d8",
-          "caption": "palette 1 10 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-06-before.jpg",
-          "sha256": "8fef57205b354f5ee1c15bb34fabd16b2f4a4e7a493c6811c779846364713f9b",
-          "caption": "palette 0 06 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-00-before.jpg",
-          "sha256": "c220880115ebc1decfd93bd8913d211eb26a377bd31a82d54980ac53508c8f8e",
-          "caption": "palette 0 00 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-02-before.jpg",
-          "sha256": "bbf758d633bfd0800d1d10e7cdb4952482070ef61924bb51560fda756d6d7e88",
-          "caption": "palette 1 02 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-03-before.jpg",
-          "sha256": "b550f7d5d50dbc081e843b33f3be9970ee03734ba9ac8005746e73fac9e23707",
-          "caption": "palette 0 03 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-02-before.jpg",
-          "sha256": "28b767610f7fc8390a88919e8d180133c62a46a13a524cffda1159638f5215ec",
-          "caption": "palette 0 02 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-04-before.jpg",
-          "sha256": "d8180e0556686f7561feaf3fbc5138b6b36e1486b58f87ca0813be42a53d0467",
-          "caption": "palette 0 04 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/gun_trawler-before.jpg",
-          "sha256": "7ec3da0ae054dc64946d66e0b5201378811f424d3347e57055ec0ed2cce26bc2",
-          "caption": "gun_trawler before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-03-before.jpg",
-          "sha256": "5f4690abe7253776a5f4cb63b040de18ef0a37b51165676e4d836be69c4590c8",
-          "caption": "palette 1 03 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-01-before.jpg",
-          "sha256": "e857f864cce32aba3b3e4e9b30616f90f00c6ed26fad2a7a00359fa535d687a9",
-          "caption": "palette 0 01 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-01-before.jpg",
-          "sha256": "a2d2f2a0ec4b68366c8c695938bda720dbd688788827262965425d94ca67f9c0",
-          "caption": "palette 1 01 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/tank-before.jpg",
-          "sha256": "617dec9c24e5b44eb708e5e05732c75acad2a973aee1f312a573a1a55b07cfff",
-          "caption": "tank before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/hatchback-before.jpg",
-          "sha256": "63223dede9f3696057951798886aecfffe442582e51b22dd4255e0796c97782f",
-          "caption": "hatchback before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-09-before.jpg",
-          "sha256": "4a1f352474eba54bfd057ad886f1146ad22c7fcacc61e3af7d81c2896229c440",
-          "caption": "palette 0 09 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-1-09-before.jpg",
-          "sha256": "943180da10511a783466368cb54d9ff3e96d948c9deab1c0719826447d3ec3f4",
-          "caption": "palette 1 09 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/blackwasp-before.jpg",
-          "sha256": "d32c7d55dc9a036464234ca447a571bec00db536169fdad4e9719c82666a1413",
-          "caption": "blackwasp before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/cc0-pass/palette-0-08-before.jpg",
-          "sha256": "60bf81e8f2c194918d070e31552457d96d7eb14f7374b580a0bd2c4557d8a00d",
-          "caption": "palette 0 08 before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/gun_trawler-after.jpg",
-          "sha256": "b6959918851dbd7b7662ebe612559a4105714066a454d33ee96c18ca446de95d",
-          "caption": "gun_trawler after"
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "b3ec859",
@@ -3063,42 +2085,11 @@
     {
       "entry": "changelog/unreleased/realism-04-talus.md",
       "summary": "Sheltered lower slopes collect pale loose stone while exposed walls retain darker bedrock.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate the revision from the previous proposal with identical upstream changes, seed and camera.",
       "source_ref": "codex/realism-04-talus",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-04-talus/target-before.jpg",
-          "sha256": "ebf6270399eced62c0eab5ab866bb0e883069e07388a84d9f97c4937baa95781",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-04-talus/target-after.jpg",
-          "sha256": "f1050334a2c9d88bc7c518a6f8d1aab59085e91f7b760b6b7819066823b3ba0d",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-04-talus/wide-before.jpg",
-          "sha256": "d0da15779f5016f95c60259b2c2c3366c00f4af99d81e31705b9ea8d74b4e62a",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-04-talus/wide-after.jpg",
-          "sha256": "aca65724657dd901852ae6198540863eff7d4205c3320d24471ed943e611a93a",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-04-talus/target-compat.jpg",
-          "sha256": "545711764c5067b0ccd32fc007f93d23d92d5b4a3edf6e7265275190fc4cde76",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-04-talus/compare.gif",
-          "sha256": "123795562bab286d446b2336f5fe45eea9e24d5ed7a5df3a9a496319ee952f0e",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Distinguish loose scree from solid cliffs",
       "version": "unreleased",
@@ -3135,21 +2126,6 @@
           "file": "changelog/unreleased/hemtt-cargo-detail/close-after.jpg",
           "sha256": "be8690a107203e6b9d66b7c7264b53bfb778561e265d429305da682a371641d2",
           "caption": "close after"
-        },
-        {
-          "file": "changelog/unreleased/hemtt-cargo-detail/close-before.jpg",
-          "sha256": "601605e17d1ed2baaece64415314204f85903a054cc75528787f32b614bd4ea8",
-          "caption": "close before"
-        },
-        {
-          "file": "changelog/unreleased/hemtt-cargo-detail/wide-after.jpg",
-          "sha256": "23d06504ce1d1b5287bbe8542ceba244e3bdece77253239fe71c8e266e83edcf",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/hemtt-cargo-detail/wide-before.jpg",
-          "sha256": "d5b57f05b3d79d8545a1ef68372c41337e08146ff3b171707695e5c5fc9e1c14",
-          "caption": "wide before"
         }
       ],
       "output": null,
@@ -3173,37 +2149,11 @@
     {
       "entry": "changelog/unreleased/hemtt-cab-depth.md",
       "summary": "Transparent cab glazing, rounded tyres and draped cloth loads on the HEMTT cargo truck.",
-      "medium": "still",
+      "medium": "text",
       "stage": "vehicle-surfaces",
       "rationale": "Matched grounded renders isolate the model rebuild from new lighting; a separate in-game screenshot verifies the actual world renderer.",
       "source_ref": "e7fee16 baseline + HEMTT cab/tyre rebuild",
-      "sources": [
-        {
-          "file": "changelog/unreleased/hemtt-cab-depth/after.jpg",
-          "sha256": "0fdd02969ffe2ebb845a3a5dc7bf11d49eeb9c0e483c8a62a63dcf6fcce6d01c",
-          "caption": "after"
-        },
-        {
-          "file": "changelog/unreleased/hemtt-cab-depth/before.jpg",
-          "sha256": "27cfe94dda0b44f9f01411f817c5282cf3cd9cfefb08ed4d9788332ccf045fa1",
-          "caption": "before"
-        },
-        {
-          "file": "changelog/unreleased/hemtt-cab-depth/in-game.jpg",
-          "sha256": "3cfca29560a95804b1a4d1cba0de230d9a9165839593af92c116d1505278d3e7",
-          "caption": "in game"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/hemtt-rebuild/wide-after.jpg",
-          "sha256": "7edd1050c250defbd9867218156fb10d49b67bee9f5af35ce55b6942a1fb4bd0",
-          "caption": "wide after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/hemtt-rebuild/wide-before.jpg",
-          "sha256": "c4a8b287ac0d83b3157aa6d6bc7b8c463d594542c57d7973005ada8cc3a1ff36",
-          "caption": "wide before"
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "e7fee16 with grounded harness copied in",
@@ -3226,352 +2176,11 @@
     {
       "entry": "changelog/unreleased/vehicle-detail-rollout.md",
       "summary": "Open truck and civilian cabs, rounded shared wheels, draped Zamak loads and corrected painted coatings.",
-      "medium": "still",
+      "medium": "text",
       "stage": "vehicle-surfaces",
       "rationale": "Matched close views show cab depth and tyre shape; the complete two-palette roster reveals coverage and regressions.",
       "source_ref": "1bdecfd baseline; 55033e2 roster detail rollout",
-      "sources": [
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-00.jpg",
-          "sha256": "f531cad9bf3fa7f1f449d13ca901933548d9deb1382e88588a45cb66be1020b8",
-          "caption": "team 0 before roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-01.jpg",
-          "sha256": "72b3ec137cea76b8b56f1fa07ea3f38edeea8665b6ff37dee3c7f11d546ae201",
-          "caption": "team 0 before roster 01"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-02.jpg",
-          "sha256": "3a1ced4c602538f521aa8b7ddf22d9f8bd636eb0fb493df743410fda64988a4e",
-          "caption": "team 0 before roster 02"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-03.jpg",
-          "sha256": "e8a71982519b86bce2f5112bd9a25ec7874cac1ddf1567e1f4d3a8c2929f3689",
-          "caption": "team 0 before roster 03"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-04.jpg",
-          "sha256": "771b35aec34b5e319d546ef33db1120bc0be1c956ae82baadf5a957adfa0cf2e",
-          "caption": "team 0 before roster 04"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-05.jpg",
-          "sha256": "882d07c3802907fe32ed21b576e937447455ae0cafdef7f7761715c5fd6a57e7",
-          "caption": "team 0 before roster 05"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-06.jpg",
-          "sha256": "e99e1575fa9bd53195e4ee79efff9fc0c543890ba350ecdfe3113626876f8364",
-          "caption": "team 0 before roster 06"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-07.jpg",
-          "sha256": "72a299f939cc3466ea0852f424780b84b8f17273575c03344794fc26a4d3002d",
-          "caption": "team 0 before roster 07"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-08.jpg",
-          "sha256": "39a0e7de9abb8ba6ea32e119709d4ff7de15b2f5c9f3541608ccfe3d2812ddbe",
-          "caption": "team 0 before roster 08"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-09.jpg",
-          "sha256": "301ddaf212344ecffdebf5ac5d4348cadb207f58c3ac4d3f84a169f17f4c1609",
-          "caption": "team 0 before roster 09"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-10.jpg",
-          "sha256": "ed8b91c28069e50326dd4815e3bace63ec81a0d5a557980cc7b4621c7b369ad7",
-          "caption": "team 0 before roster 10"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-before-roster-11.jpg",
-          "sha256": "40e72b60afeffedc10868358f9a05779e5c25fc25a9f8ae4c6b8c0af6862f3df",
-          "caption": "team 0 before roster 11"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-00.jpg",
-          "sha256": "a5cf9db232ee5b1f3d20c8bfc4c9e5baeba4ce91ed304aef4ea96840fd0711a0",
-          "caption": "team 0 after roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-01.jpg",
-          "sha256": "8849540916fb4575ccef282a396ec1a5d9a561619a32aa9bb9e3b000718eef00",
-          "caption": "team 0 after roster 01"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-02.jpg",
-          "sha256": "6b0651872c816bcfaa55bb12e7d3d964e51b9140de685b9e4e1d464d61a90d2f",
-          "caption": "team 0 after roster 02"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-03.jpg",
-          "sha256": "d7de6710b8f86372c33c497039999ce275f63afe004e6e387075d70bba6c201e",
-          "caption": "team 0 after roster 03"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-04.jpg",
-          "sha256": "8ded18577d6ab67f3cd61cbc4d33ba5e95bbb19c54b7d14c77adfccb5f3c142e",
-          "caption": "team 0 after roster 04"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-05.jpg",
-          "sha256": "db008a0c71c9f0fac8565bf454ace3b4362e9624eeab26f1439467ffec4965dd",
-          "caption": "team 0 after roster 05"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-06.jpg",
-          "sha256": "71c804379f5aa4cb293f10ad67220f0ec89d92de49e21220bbe7ab3e23304233",
-          "caption": "team 0 after roster 06"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-07.jpg",
-          "sha256": "4479228269c341cabd6238be4cccdaa441b2dc74bd147c412366e70eee5dd218",
-          "caption": "team 0 after roster 07"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-08.jpg",
-          "sha256": "549ae1e0d740704e62e8354de5c3e6d215658b09ea1fc93799f68fabeea7f24f",
-          "caption": "team 0 after roster 08"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-09.jpg",
-          "sha256": "e8a06e9897706f8e3c0abc96bc28f50bcf5a740caf9e59b6f6b729fd30e9f364",
-          "caption": "team 0 after roster 09"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-10.jpg",
-          "sha256": "89fd0d82e9e76370ab19b490737fc8326d10dea9a0f92f42356baf820b803879",
-          "caption": "team 0 after roster 10"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-0-after-roster-11.jpg",
-          "sha256": "3d6d6dce556aa85aabd04a2850377ca5dd9730c6b6ab3e2b9bf6f5886a1841f9",
-          "caption": "team 0 after roster 11"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-00.jpg",
-          "sha256": "0a1705707a887c36121d79e24457679ec6dc3808ad90b7c2c102448f96700d88",
-          "caption": "team 1 before roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-01.jpg",
-          "sha256": "a7761eab1df8e8ca960b0a59ad676c54de39090184f11cfcad90a0a1199a4262",
-          "caption": "team 1 before roster 01"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-02.jpg",
-          "sha256": "2739abf7f97a0c753d0d8bf8fe460180e334e58de29fc70d5c77dc7c4a2455c6",
-          "caption": "team 1 before roster 02"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-03.jpg",
-          "sha256": "1ce538570872a01b0315ec660711fea9662c9bece6dd848cdb71739fc08023b2",
-          "caption": "team 1 before roster 03"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-04.jpg",
-          "sha256": "bd61dc290962ec50ee0414519350229d631652be451e65a13ff088155b945f84",
-          "caption": "team 1 before roster 04"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-05.jpg",
-          "sha256": "3af82104ba618017bb2ff214cc7c5ccab1aed1aa53882a994b3db33e337829ec",
-          "caption": "team 1 before roster 05"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-06.jpg",
-          "sha256": "639445c0238017947e4d177140dec5b35ce0869b1aa860b9fe9c648707273528",
-          "caption": "team 1 before roster 06"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-07.jpg",
-          "sha256": "b2921f160071eb9dc7461a2251c54c39cd1781b695dbd82e9bcf1fd79f87b4df",
-          "caption": "team 1 before roster 07"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-08.jpg",
-          "sha256": "f0e61d17ec1164562daaf7b4970a375d7f32f8d52af4582e3b69bab8f6f21728",
-          "caption": "team 1 before roster 08"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-09.jpg",
-          "sha256": "653f24cd2cb779cb17facc32f8d70289dea346c0f40700750220155ad5b75399",
-          "caption": "team 1 before roster 09"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-10.jpg",
-          "sha256": "7a21ee63832874ee26af5ab674951b5a5371cfd8792c0f38d919a1b51bc1d017",
-          "caption": "team 1 before roster 10"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-before-roster-11.jpg",
-          "sha256": "1715fd6ae83013c0b1c2dfc18a20c3ea60cea0f7f6bfdf666683467fefe42fe6",
-          "caption": "team 1 before roster 11"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-00.jpg",
-          "sha256": "488882e5b17282d0bebf9454356926c466a0b30a4979f0701d185e3e790b66a3",
-          "caption": "team 1 after roster 00"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-01.jpg",
-          "sha256": "9bae5c117f2e32f0d8eb6d32ddedc0ece17026e63a6fe1bde684f5f8dd21c4d6",
-          "caption": "team 1 after roster 01"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-02.jpg",
-          "sha256": "db8ddaf534b793f0ec6ca5407123a7301dee2f57fe6e88b8cfc069ce749a7e2b",
-          "caption": "team 1 after roster 02"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-03.jpg",
-          "sha256": "fef293f268087f53be5eabbd35dc3d774cd48a56b18393ddfbafed8b0029869d",
-          "caption": "team 1 after roster 03"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-04.jpg",
-          "sha256": "beea73b9df62d639056783591208345aa5bc5262616a3d5ab9c8a18d7d980c5e",
-          "caption": "team 1 after roster 04"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-05.jpg",
-          "sha256": "3fee7a238df2a7f628f1ddf5fbd2efe511573b7fb26df480ac3b78afe275592e",
-          "caption": "team 1 after roster 05"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-06.jpg",
-          "sha256": "9c1ca37a198722f7aaa8eb54acfa17cc74ed48d9333791f7d5b1fc27840230f3",
-          "caption": "team 1 after roster 06"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-07.jpg",
-          "sha256": "d551811f163221c09654be8b05f9657bddbaa9716ba8e1058230740941283718",
-          "caption": "team 1 after roster 07"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-08.jpg",
-          "sha256": "76d8e776d9f5ed91961af26978e42cddf361c9df0bc3e5921b26a683050eb209",
-          "caption": "team 1 after roster 08"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-09.jpg",
-          "sha256": "c990be3f7e161f1c701fdcf3139aa30c3727dbdf8ea4aea400966e919261f75c",
-          "caption": "team 1 after roster 09"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-10.jpg",
-          "sha256": "693e928ed6f520d393d4ab28b143a17fe3db6eae370c7615f65a98e48e6b7f51",
-          "caption": "team 1 after roster 10"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/team-1-after-roster-11.jpg",
-          "sha256": "58ba2f703dd3076b3de357c0fced29fcf92c3e91464abe439449644c5de0b7ea",
-          "caption": "team 1 after roster 11"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/hemtt_fuel-before.jpg",
-          "sha256": "fb7107fb6bdba9d63adb2356cc281701087653c220c44ef60dc33340b551e6d6",
-          "caption": "hemtt_fuel before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/hemtt_fuel-after.jpg",
-          "sha256": "890406a387d7d3c0ec7094068bdcdb4b3fd95eff07eea98ebc0f55ec6e940836",
-          "caption": "hemtt_fuel after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/zamak_cargo-before.jpg",
-          "sha256": "c3ddfc3574d965c4705aee57b17a64ef3f6337fc8c7f2a8ce20828ff73a36d83",
-          "caption": "zamak_cargo before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/zamak_cargo-after.jpg",
-          "sha256": "d8b208c915367a612fb5e142f376edf4b619644b7fa21514b218c2d52b371b1a",
-          "caption": "zamak_cargo after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/tempest-before.jpg",
-          "sha256": "d4b656bb8d5c69bef48b1bca3ae2b87aa6055f41fd7db205e2304ae2945aa9f9",
-          "caption": "tempest before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/tempest-after.jpg",
-          "sha256": "f41d5cf71a017569f56fb86ad9dd1d068bfb57c6db40494cf340c3fa80398ed0",
-          "caption": "tempest after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/hunter-before.jpg",
-          "sha256": "2f4c68825f691838b8c97aa61a418cd91bd89b8cc6e5787cf648f0e3a38e1dbd",
-          "caption": "hunter before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/hunter-after.jpg",
-          "sha256": "2e78f7c3b5361ad3c782a5a5173b9a7d93123bb1a2b7311e6ee40d4dee11e1a5",
-          "caption": "hunter after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/offroad-before.jpg",
-          "sha256": "48c6d5e82303c5857f99d6c42c91442f2067798d0035441803fab7ed155fb246",
-          "caption": "offroad before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/offroad-after.jpg",
-          "sha256": "c7e4c4d37adaf2bc12b408e030bec5e2db573027b65e0f34ebb6a648f9948f8c",
-          "caption": "offroad after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/hatchback-before.jpg",
-          "sha256": "777151d58355dfb86ab595e1428646469b4fde6831de93fa163fe4ef8b4c067d",
-          "caption": "hatchback before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/hatchback-after.jpg",
-          "sha256": "45c2602f4a5f5ac2d7eed5891cd1b5a5df7e8d9a88a5495cfb4525684a9d7110",
-          "caption": "hatchback after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/suv-before.jpg",
-          "sha256": "bb0551da2fbcf11fea42ba7350b6792914d141e7cbfd7fb67a76cf861a8e6b91",
-          "caption": "suv before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/suv-after.jpg",
-          "sha256": "1b0207713a09555dde3aad3c5f8be2898024d065f9986cc65cf84b480a9f46c5",
-          "caption": "suv after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/heli-before.jpg",
-          "sha256": "d750914037e6d152201f211bd469652c800033fbf9dcdc1964663eb230bb1831",
-          "caption": "heli before"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/heli-after.jpg",
-          "sha256": "333c3850cd6da406ff489f6ea71949ac860e242d4a4420d7b97b28069c8f1b88",
-          "caption": "heli after"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-detail-rollout/zamak-before.jpg",
-          "sha256": "285eb82c67982df1d12d4451a76175e3b8140f397af53b143061baf44ec24ab8",
-          "caption": "zamak before"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-detail-rollout/zamak-after.jpg",
-          "sha256": "c43ba8470de5485b3247ef25404638cf246615125170ff0bb2dcc1936efa9d08",
-          "caption": "zamak after"
-        },
-        {
-          "file": "changelog/unreleased/vehicle-detail-rollout/offroad-after.jpg",
-          "sha256": "8408f1f04d26219e7d9c0af2d6f1777823265aead7886c7ac22900fe780cf1a4",
-          "caption": "offroad after"
-        },
-        {
-          "file": "docs/vehicle-surface-comparisons/roster-detail/in-game.jpg",
-          "sha256": "b29ff6f42c9ed5b4c0dc7f57fc758f8293b7503d58975f83fb7ace0acac467d7",
-          "caption": "in game"
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "1bdecfd",
@@ -3593,42 +2202,11 @@
     {
       "entry": "changelog/unreleased/realism-05-snow-surface.md",
       "summary": "Snow shelves gain shallow wind grooves and granular highlights instead of perfectly smooth white surfaces.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate the revision from the previous proposal with identical upstream changes, seed and camera.",
       "source_ref": "codex/realism-05-snow-surface",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-05-snow-surface/target-before.jpg",
-          "sha256": "b35191eeb41ac1439b0a6bc0eff7f2a9e133e23895c5d53f10335b83c76a90dc",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-05-snow-surface/target-after.jpg",
-          "sha256": "76d394db07eddacf6d14c764a6a3de95654ebce10cf0a0f7a58a77f5a4344ea3",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-05-snow-surface/wide-before.jpg",
-          "sha256": "fb09c3d2ee5c6907ba463cd80d417d832a176f6a3888bd828153efca602eab46",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-05-snow-surface/wide-after.jpg",
-          "sha256": "27e98ae3f08ab5d6b951a1403e00e1f7ac88b1cc4035712084871cc826431342",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-05-snow-surface/target-compat.jpg",
-          "sha256": "ae040f87abb85d6b53157de3135ef4bc47e0876d4acab4e80a83880d270709ba",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-05-snow-surface/compare.gif",
-          "sha256": "0b9cfe8e87421903f7434c001969db7f5993c98dc75344ebac23d5249cc77514",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Break up smooth snow with wind-shaped surface detail",
       "version": "unreleased",
@@ -3656,42 +2234,11 @@
     {
       "entry": "changelog/unreleased/realism-06-seepage.md",
       "summary": "Sheltered runoff channels darken and develop a restrained sheen while exposed rock remains dry.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate the revision from the previous proposal with identical upstream changes, seed and camera.",
       "source_ref": "codex/realism-06-seepage",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-06-seepage/target-before.jpg",
-          "sha256": "4de89d8b0fed535e4c3ef276ebffb714724069d15323faa754de688d081bc5fd",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-06-seepage/target-after.jpg",
-          "sha256": "d9a8aac0c3a1556bf084752e9caf4414901a1838fc6a5b2e21fb58de3248f9c2",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-06-seepage/wide-before.jpg",
-          "sha256": "ed33dd41ff9d56f3c8a9cc098fb841befc710d17f1c6b3f0c4bdff836d64535d",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-06-seepage/wide-after.jpg",
-          "sha256": "750ca07196a8d76c386f60ba6587662566638f5986b6c0e93dbc9774dc6516f5",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-06-seepage/target-compat.jpg",
-          "sha256": "3a94430957afdba158f78fc0d52be3fef3dd2cd9b99c1f699b192ab0c63967c6",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-06-seepage/compare.gif",
-          "sha256": "ca09247d795ca14936020a4479ffb10e4fad19bb27a5dcc398ca5eec97573de7",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Give damp cliff streaks a wet surface response",
       "version": "unreleased",
@@ -3719,42 +2266,11 @@
     {
       "entry": "changelog/unreleased/realism-07-spruce-boughs.md",
       "summary": "Conifers have broken, asymmetric branch silhouettes that read as trees against rock and snow.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate the revision from the previous proposal with identical upstream changes, seed and camera.",
       "source_ref": "codex/realism-07-spruce-boughs",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-07-spruce-boughs/target-before.jpg",
-          "sha256": "383f8e4cde0ec32a00011b18cd1a12455b6a99a62e0ebf1912a9df2780262c85",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-07-spruce-boughs/target-after.jpg",
-          "sha256": "fbfb2fc7143b58c281b9c5e12eaaf892ddcc168a4bd10f8b6219897b44a49dd0",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-07-spruce-boughs/wide-before.jpg",
-          "sha256": "0798f6524dd430483865f5456edab1cd912226672ec3ff9352f4de46ff3276ee",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-07-spruce-boughs/wide-after.jpg",
-          "sha256": "d85f502c6f04ab7a6138c677683ff1689fb2646d204ebe4678fc343c27ffec0d",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-07-spruce-boughs/target-compat.jpg",
-          "sha256": "9554e0d3488577f17c94b189bf9b2cd3dbb54f3fc897ce23ef7685bcfb52c22c",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-07-spruce-boughs/compare.gif",
-          "sha256": "cc0076aa01df816da96449a71553a61709c6b67d0ea470e5142d0d22ab887478",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Replace cone-like spruce tiers with ragged boughs",
       "version": "unreleased",
@@ -3782,57 +2298,11 @@
     {
       "entry": "changelog/unreleased/realism-08-fractured-stones.md",
       "summary": "Stones at the mountain foot have irregular broken faces instead of flattened round primitives.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "A native current-PR camera tour establishes readable detail and battlefield context; preserved matched stills remain the historical before/after evidence.",
       "source_ref": "codex/realism-08-fractured-stones",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/target-before.jpg",
-          "sha256": "3e3f07f721da3f004978b4758d62b74a9e4ec42e90d780fd3af32b44b307bde8",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/target-after.jpg",
-          "sha256": "3bbc40c24730322f3d18310794a9650affc4d8caef9469c97bf4d58019495ba2",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/wide-before.jpg",
-          "sha256": "57ecc319811dd5ebade56a75117a16e31b4e7583322734d0b196fae99383db2f",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/wide-after.jpg",
-          "sha256": "ee8f93bdfde15ec83cfc8851b4226df4718b17d6c18092c991515217ca7d9533",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/target-compat.jpg",
-          "sha256": "91ac4ad69bde212b89e51f0bc7f952d402c9b0612176277abfbbca16ad0e7f48",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/compare.gif",
-          "sha256": "3cbc48dcc6a3dd7ef364151813c1bc70d5750a12e7f44b0c581d751de713019f",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/native-tour.webm",
-          "sha256": "117bc9d2cb9cccfef0db57c65af333f15ea9e84227b2a9bd8218bdd344cb1be1",
-          "caption": "Fractured stones at close range, then the surrounding slope. Native current-PR camera recording; simulation held, wind animated. The matched stills below show before and after."
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/native-tour.jpg",
-          "sha256": "3b5e66edc5e73dce1555fe2d3a2c6445cc09fd27e89d9cdd3be42ab3d7a3ba9e",
-          "caption": "Native motion poster and reproducible capture provenance."
-        },
-        {
-          "file": "changelog/unreleased/realism-08-fractured-stones/native-tour.json",
-          "sha256": "e1ae0614c68e9e8f406da78c8b3d931916c8ef02159de74afeacc07e4602f12a",
-          "caption": "Native motion poster and reproducible capture provenance."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Give alpine stones angular fractured shapes",
       "version": "unreleased",
@@ -3918,42 +2388,11 @@
     {
       "entry": "changelog/unreleased/realism-09-meadow-mosaic.md",
       "summary": "Connected dry grass and richer moss patches replace evenly green valley floors.",
-      "medium": "still",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "Isolate the revision from the previous proposal with identical upstream changes, seed and camera.",
       "source_ref": "codex/realism-09-meadow-mosaic",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-09-meadow-mosaic/target-before.jpg",
-          "sha256": "aedded0468437d84581cf5396cac823505ee861cbf627223306f24acb962fa25",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-09-meadow-mosaic/target-after.jpg",
-          "sha256": "13154c8b397cafd8bd8eb4e3ca103e7b70f063df37dee37648af67c6dd692099",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-09-meadow-mosaic/wide-before.jpg",
-          "sha256": "dad58819629d46e75f1b520b5d4cf24166905feb51dd589f11c767b96fe4a5ce",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-09-meadow-mosaic/wide-after.jpg",
-          "sha256": "c3b67996d8f1af6a2f6cca85b2c4715a0d71dc644e905ab739b5aeca86790270",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-09-meadow-mosaic/target-compat.jpg",
-          "sha256": "71366209a6ecd7aeffae8d66c8118d53468abe99dfb24ae5620120e856d2ead4",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-09-meadow-mosaic/compare.gif",
-          "sha256": "9d7e367fa2c4bd54c9b91badb2f0ca8c39417783b5c3b81191b52fa301c2b322",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Make meadow colour follow broad soil pockets",
       "version": "unreleased",
@@ -3981,57 +2420,11 @@
     {
       "entry": "changelog/unreleased/realism-10-shore-gravel.md",
       "summary": "Coastal margins transition through exposed gravel and darker wet stone instead of a uniformly sandy strip.",
-      "medium": "motion",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "A native current-PR camera tour establishes readable detail and battlefield context; preserved matched stills remain the historical before/after evidence.",
       "source_ref": "codex/realism-10-shore-gravel",
-      "sources": [
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/target-before.jpg",
-          "sha256": "d353cdb3671a9db00cf4b19a487a7ba55672751e98f4f33948e21060ba5bfafe",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/target-after.jpg",
-          "sha256": "73deb61a50f6ce872145ebcea2957af39cad7959614b2c8ccdc228cd9f0ef936",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/wide-before.jpg",
-          "sha256": "146c72a448e194764b69e5a4f9076825c99dd9a1611dd1a6f764c0b2d46e6153",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/wide-after.jpg",
-          "sha256": "03376269c8a0302a1c8c8ee50cea5ca12bd7481de4fc2edbc676472b701920e2",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/target-compat.jpg",
-          "sha256": "ed8ded1b141ebfe78763ec3c42609507a8b7b1bdfa10e796814d11687bc87e67",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/compare.gif",
-          "sha256": "0290e21e8e14beb5657ecc76c07f16b08f515274da6e42f2b4320c6287825e37",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/native-tour.webm",
-          "sha256": "62e36928d106e8b35f57b06694aae791285dc46f62f4acac387afb42fd57cae9",
-          "caption": "A close orbit over gravel, wet margins and exposed sand, followed by coastal context. Native current-PR recording; camera and water animated. Compare the matched stills below."
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/native-tour.jpg",
-          "sha256": "e0376546ff1a9336538afac6746f746497152580802a6f191c33914d804b09fe",
-          "caption": "Native motion poster and reproducible capture provenance."
-        },
-        {
-          "file": "changelog/unreleased/realism-10-shore-gravel/native-tour.json",
-          "sha256": "6993257240c600624c37b12ad20dc858c4f29094d491e4f4580c62b4eff4a8c9",
-          "caption": "Native motion poster and reproducible capture provenance."
-        }
-      ],
+      "sources": [],
       "output": null,
       "title": "Blend gravel into alpine shorelines",
       "version": "unreleased",
@@ -4129,31 +2522,6 @@
           "file": "changelog/unreleased/photographic-daylight-sky/target-before.jpg",
           "sha256": "3a228dec3d3eb0b02e288c561031bde5103eb755b31d7c9243fcc38252addf74",
           "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/photographic-daylight-sky/target-after.jpg",
-          "sha256": "cb22dec4f73b3b7aecf9bbff95247dcce6109c241b4887755f792d51fbffbba4",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/photographic-daylight-sky/wide-before.jpg",
-          "sha256": "8079baddb5e76e7aefa8622ff03b3a60667e3c8b71038e42787ee3f48f3435b1",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/photographic-daylight-sky/wide-after.jpg",
-          "sha256": "e9a34f8c26bd090ef5e421ee8634ee43767b20391bc8d7ad4b54eebc4829a776",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/photographic-daylight-sky/target-compat.jpg",
-          "sha256": "92d68a1f3524ad8bde28526d7b55d0e20fcb00c4f0e52781e499be4914162b3f",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/photographic-daylight-sky/compare.gif",
-          "sha256": "e96c6422d73f1f91c09918b22b87e7884e3f826ee39c2daf0321137dc77ee380",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
         }
       ],
       "output": null,
@@ -4183,77 +2551,11 @@
       "title": "Connect houses and streets with gardens, paths and grounded furniture",
       "version": "unreleased",
       "kind": "improved",
-      "medium": "motion",
+      "medium": "text",
       "stage": "native-media",
       "rationale": "A native current-PR camera tour establishes readable detail and battlefield context; preserved matched stills remain the historical before/after evidence.",
       "source_ref": "codex/town-ground-and-frontages",
-      "sources": [
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/target-before.jpg",
-          "sha256": "51c5ba8328ac41981eee70e851fb7e8713dac9b38c750474d84d99bff45dec99",
-          "caption": "target before"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/target-after.jpg",
-          "sha256": "2f529aab330a5b92f629e7511ba74d8a375cc63d49840a11350f6891c4279fdc",
-          "caption": "target after"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/wide-before.jpg",
-          "sha256": "c44ce54e72643fcf733bf36575aa70d9e47f6465a6bfe36d146a0caffad7deef",
-          "caption": "wide before"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/wide-after.jpg",
-          "sha256": "de760373f1448684d5833cf330c528a6f3e7cae118ecc0365697faf8516252c8",
-          "caption": "wide after"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/target-compat.jpg",
-          "sha256": "d8a6d64359127e87f0b1323f8778b3a46720de9d34a33eb55a2ba7093475253d",
-          "caption": "target compat"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/detail-before.jpg",
-          "sha256": "605df19242e613cbcca4c79a5183038b738cdb9c60e51f1aa67902c79a16cbb3",
-          "caption": "detail before"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/detail-after.jpg",
-          "sha256": "ee3af83a560ac59139a2d1666f01878ebeafce68da3e8aa5dc74dd9de807a526",
-          "caption": "detail after"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/forest-before.jpg",
-          "sha256": "1c41c1fa0f8ae01c27e8679b679ff979b8fe491247b17175fdcbe1878902e1d9",
-          "caption": "forest before"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/forest-after.jpg",
-          "sha256": "347fd33cd7c8f49a841f9abece9a2a7cf87d55e7e575db46d9b6de2fdb44c1f4",
-          "caption": "forest after"
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/compare.gif",
-          "sha256": "fa8edd1b84b68731c15cde1567e3bb83ff0ecad82b1df24eae51c20eeb49eb7e",
-          "caption": "Native frames, separate labels, shared palette, 2.5 seconds each."
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/native-tour.webm",
-          "sha256": "c11f5b078e632634a46674a60394d341bda32eea937975488cf76a9c3ca0e541",
-          "caption": "Native camera tour of photographed town surfaces, door paths and connected plots. Current PR with simulation held; the original stills below provide before/after evidence."
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/native-tour.jpg",
-          "sha256": "3292bc51b64d2814c4bb570cd91e6561514ddc239c673d169c624e27264acedc",
-          "caption": "Native motion poster and reproducible capture provenance."
-        },
-        {
-          "file": "changelog/unreleased/town-ground-and-frontages/native-tour.json",
-          "sha256": "0915f46010f12381fb6575c33bf4ae0c3030b133f71e695085efb72061d0be58",
-          "caption": "Native motion poster and reproducible capture provenance."
-        }
-      ],
+      "sources": [],
       "output": null,
       "capture": {
         "before_ref": "113a39fbcb50e707d689eb1f00b494d2b1414531",
@@ -4344,346 +2646,6 @@
       "source_ref": "b38e42e92d8236f13c2ef41a8da8610bd1771741",
       "sources": [
         {
-          "file": "changelog/unreleased/environment-realism-extended/coast-before.jpg",
-          "sha256": "347fd33cd7c8f49a841f9abece9a2a7cf87d55e7e575db46d9b6de2fdb44c1f4",
-          "caption": "coast-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/coast-after.jpg",
-          "sha256": "46ddea33837e51980a9d246fc43f1388c16e8aeacd029aac258834f671b62e9f",
-          "caption": "coast-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/forest-before.jpg",
-          "sha256": "01cb76692a4ace20910d2b90c2fd61380f0d7d811300854d4c88ef835712c8d0",
-          "caption": "forest-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/forest-after.jpg",
-          "sha256": "d760685e1ab9a5f7d86cce20069b7b6ebd031b930aa1b415c9292e5c59e130cc",
-          "caption": "forest-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/compat-before.jpg",
-          "sha256": "956784e8e1c89a6b4193355889d68e524dc44a4c45e8705b366ec53c534341c9",
-          "caption": "compat-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/compat-after.jpg",
-          "sha256": "2ed411bf4ab14eec37cf3af0baeb68cad6f287c345a14fd23265656a74ff3271",
-          "caption": "compat-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/snow-before.jpg",
-          "sha256": "ee55b1002b295be386207f5729f5f1b5b9df789a0b1ed22c659d50364b183646",
-          "caption": "snow-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/snow-after.jpg",
-          "sha256": "f49c641d0fa861da42f4935349e669217672751baf6cecad4b7cacd6a6cece26",
-          "caption": "snow-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/lighting-before.jpg",
-          "sha256": "96a15a9bc75137d572b02ca765f32a62aefc7cc5a9887442da4d8c0e11e35614",
-          "caption": "lighting-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/lighting-after.jpg",
-          "sha256": "2579292bd68fc9d2b122e4c228168f7ce5f9497aa90f826dda8414847300bfb7",
-          "caption": "lighting-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/ranges-before.jpg",
-          "sha256": "761aee3def83871867cc86beebc5c2948a6ba1fb8cf0fcbe6e73f8599ee80ef3",
-          "caption": "ranges-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/ranges-after.jpg",
-          "sha256": "1870ddccdd28f3ad5e86562ff1bd88cfab73f43993dc0c689cacfafb03d7dbe3",
-          "caption": "ranges-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/street-before.jpg",
-          "sha256": "b33e9606c82994a9e6d84969a550949defe5d591a6a68747a0bce5261d06c239",
-          "caption": "street-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/street-after.jpg",
-          "sha256": "8e0f961c73704371e64b3309e26e22f0943f4ebfe0adf0ea8e2acf2c32742ab9",
-          "caption": "street-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/roof-before.jpg",
-          "sha256": "763fe4a0dac8a2b9ded96c6a54f0a56acd1e858847af2e098745c905ce2859e2",
-          "caption": "roof-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/roof-after.jpg",
-          "sha256": "f2b9a594cb47c417257423be00e8f13d1c06a4a89b463eda7303b0b8d0e6a28f",
-          "caption": "roof-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/town-colour-before.jpg",
-          "sha256": "85a99e571360fe07b669c285cb788a9bb3335fd4897b20d399010aef2a78192f",
-          "caption": "town-colour-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/town-colour-after.jpg",
-          "sha256": "c82478a1b68383fac6a5d89ae4b272a387620ce736712bb79deacc38fb71a1f2",
-          "caption": "town-colour-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/driveway-before.jpg",
-          "sha256": "55b4d1c42bf4eb705aa496155eda1feef7cdbcfcc94744b6bdd3e247380221c5",
-          "caption": "driveway-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/driveway-after.jpg",
-          "sha256": "f16b7dff312c49322d3fe91df656f115d416c1d88b73c1fd7c5e4dd3aeef2ce6",
-          "caption": "driveway-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/canopy-before.jpg",
-          "sha256": "66cdf83be88ec9cb28503a6cfcd7bb6bc2f4783f846bc2152ee7350f3053c6bd",
-          "caption": "canopy-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/canopy-after.jpg",
-          "sha256": "fb2aad732e5d2d310a8b93353c41c40c429afc90771dd1d8270ec13c13ed0efd",
-          "caption": "canopy-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/precision-before.jpg",
-          "sha256": "bf5cbb9c8577858000cdc6b46727f7c5a967b55109f077e784e50dbd4314b876",
-          "caption": "precision-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/precision-after.jpg",
-          "sha256": "a66b09804dce723192e78c7c5ce9b61d2d5abe22e1cc2e38d9a96b012e642fb1",
-          "caption": "precision-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/meadow-before.jpg",
-          "sha256": "068f97ad4468aa868e479df1d154c00c50ee42cd7e0904749016b34476efa382",
-          "caption": "meadow-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/meadow-after.jpg",
-          "sha256": "fa397eb5fd005da572b35f51a88b9d0f4c2e5de3861fa1671859d4e403e2144c",
-          "caption": "meadow-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/meadow-wide-before.jpg",
-          "sha256": "e06e691aa4dbbebfdfde4769d1fa751a9d6796727ad6c0b6be55663e42afd74e",
-          "caption": "meadow-wide-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/meadow-wide-after.jpg",
-          "sha256": "7705c1e7c709a5df22a229ebe79cf555f86d17f1e6a986e3656d49f13e5cc2f0",
-          "caption": "meadow-wide-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/shrub-before.jpg",
-          "sha256": "080e37f519f7802a267fb71ae450f3c9f8c922409087a53a2b7dafe3fbe44b50",
-          "caption": "shrub-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/shrub-after.jpg",
-          "sha256": "bea3e0b0442f03ac56ffaef3539a21ff311e1f6e3677e6d6bc31f438bfeaeca9",
-          "caption": "shrub-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/leaves-before.jpg",
-          "sha256": "8aff5b7be42ca26a56a9bd04c1e9f3fbe2be7735b654d4a6c04236a2ede90e15",
-          "caption": "leaves-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/leaves-after.jpg",
-          "sha256": "62b1396ab4ca446f1c96951087f80b16b3691ce2d11b2cf921dc7c03569075dc",
-          "caption": "leaves-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/leaves-wide-before.jpg",
-          "sha256": "43c1606921824aac4986fd745bb7814c8a25dc90fe54de73df3f2766432b806b",
-          "caption": "leaves-wide-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/leaves-wide-after.jpg",
-          "sha256": "26db28444f60738940a220e6a00ab263205a0d6417135199658a8249e7a64541",
-          "caption": "leaves-wide-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/lane-join-before.jpg",
-          "sha256": "1939cd95d2db6251e1d87819272cd1f1dee149e9202e36b121dfb12acd86a09b",
-          "caption": "lane-join-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/lane-join-after.jpg",
-          "sha256": "e109179d200bbde040a0c976d8517a9e018eb3a0634427da7e52b71d21a145c7",
-          "caption": "lane-join-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/drainage-before.jpg",
-          "sha256": "2fb2a05d25fda7d6a56bafb9f41d0c0a1b1e87b766c8e0a863edc03b85cab98f",
-          "caption": "drainage-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/drainage-after.jpg",
-          "sha256": "c4fe536c840bda20b7b80eebc49125872ba8d7f1b147a07a1cb6da8a1a5babc8",
-          "caption": "drainage-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/snow-channels-before.jpg",
-          "sha256": "a053b4dda3758b4264eae8c60b601ed52f1eae4b14812595fb0e55daabdfeb73",
-          "caption": "snow-channels-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/snow-channels-after.jpg",
-          "sha256": "51d9dba214db4fb51003842b44ad52e9b930bda5134213bd657b9bada82e2a37",
-          "caption": "snow-channels-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/river-end-before.jpg",
-          "sha256": "996e678d133eb78ebe384480dad7b7cfe40da0311890d5bb849bb9dfff98745b",
-          "caption": "river-end-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/river-end-after.jpg",
-          "sha256": "50d06dc5c4259d043857571008ca9aed8ce4bd9ac8dd3873d81c778bd2619cbf",
-          "caption": "river-end-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/river-valley-before.jpg",
-          "sha256": "6a5e56e24b65d11f67f3cc24e81a047c75305dc9c3e891b080085f7d94d12ea2",
-          "caption": "river-valley-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/river-valley-after.jpg",
-          "sha256": "f165f2e751fb6ae16cc0d3695dff24b02dd929b2a8b5bf47b8f6ad83d283fc7e",
-          "caption": "river-valley-after"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-panorama-after.jpg",
-          "sha256": "2c6a2bcec5b2013968f1a31b610b972452bea982e98218ec1a6358ce107b8b10",
-          "caption": "After the extended environment pass: panorama. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-panorama-before.jpg",
-          "sha256": "f97d02618b043519369e401a9c52254452d6a94774f46081773f3082005dfe0f",
-          "caption": "Before the extended environment pass: panorama. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-town-before.jpg",
-          "sha256": "782c2ca06450edcbbc45ad5b5fd40734a96accfc035dcaee65df1a46ce28a400",
-          "caption": "Before the extended environment pass: town. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-town-after.jpg",
-          "sha256": "5ab42e012fe451921d788d6db6b7543884950ce6f0339e0e9391a9eef4ed304c",
-          "caption": "After the extended environment pass: town. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-meadow-before.jpg",
-          "sha256": "a099ab138f9927857e9ad8d5b44e0f7e9cedfda2e773a3e9c266d2bbe26665bf",
-          "caption": "Before the extended environment pass: meadow. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-meadow-after.jpg",
-          "sha256": "ae182529f09928533bd9b9466c31cdb5003949129d73e44f06dd4dd4fec30fbd",
-          "caption": "After the extended environment pass: meadow. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-forest-before.jpg",
-          "sha256": "ea7bdd0a7842df2804fdabb0639d1565eab8dec163de6e46c76a509156e55dcb",
-          "caption": "Before the extended environment pass: forest. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/comparison-forest-after.jpg",
-          "sha256": "64f7de7e38bbeb11c97cbb251853ad4122671d31710edc496695985ffb6989c2",
-          "caption": "After the extended environment pass: forest. Matched parent-branch and current cameras, seed and lighting."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/browser-forest-before.jpg",
-          "sha256": "e199d7909049d27cd8c2b7c7ceca41a7f10365ff40da6d89a2a384730bd62fe5",
-          "caption": "Before: flat vertex lighting on displaced ridges and dark leaf cards in the browser."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/browser-forest-after.jpg",
-          "sha256": "ec31405770d33a1e3afe0aed7f15f1851b4f3c3c9e4eb18445b30b368fbd3bd9",
-          "caption": "After: browser lighting follows mountain slopes and softly lights tree canopies."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/browser-panorama-before.jpg",
-          "sha256": "020367c837da48226c07500f3276f7b8275ced3f09db367ef1a49bd77dafe476",
-          "caption": "Before: the browser lights displaced mountain vertices as flat ground."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/browser-panorama-after.jpg",
-          "sha256": "8f754afe67ed67eea8df2d34597744179bfceec6ba89153819f896ea68e756e5",
-          "caption": "After: mountain vertex normals follow the displaced terrain. Same browser settings."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-close-before.jpg",
-          "sha256": "1eaba4fd8b3d3139d3785163be9aa2a1a75f76f0b12e76e016936ebcaff3b469",
-          "caption": "Before: bright rain streaks and white square splashes."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-close-after.jpg",
-          "sha256": "2ea37d3d04530b5acf7dcedfb4a1f601c0a5e52433dd54f65fda6f5c7121a501",
-          "caption": "After: finer streaks and soft splashes that follow the terrain height."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-valley-before.jpg",
-          "sha256": "9c22ef07091d215072647302a3b0e794567b8c486c15ca021623c9c5ac63296b",
-          "caption": "Before: the rain emitter forms a bright patch at the camera target."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-valley-after.jpg",
-          "sha256": "157d5c1c4e4fde0ae09c50c2f9fba384228f841aa382f4f1b69973eaf78e81ba",
-          "caption": "After: rain surrounds the camera and distant splashes fade away."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/night-clouds-before.jpg",
-          "sha256": "7d2cdaab9d78cda721f263eaa6b2ef19b08476e16601f5a69a8c9b8d1395753e",
-          "caption": "Before: block-shaped cloud edges and bright nighttime cloud cover."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-motion-before.jpg",
-          "sha256": "a46dbbf1a3a1855b7ae12c89b7815e4089c2ba3eea54ea37fc6c36e1e63961bb",
-          "caption": "Before: camera-local rain and soft ground-height splashes. Six seconds at fixed 30 fps; silent."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-before.webm",
-          "sha256": "44cdace7422d65cebe0724e5f5c57e1f70533851c2d9e4d5b967c909feeedcdc",
-          "caption": "Before: broad bright streaks and square splashes. Six seconds at fixed 30 fps; silent."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/night-clouds-after.jpg",
-          "sha256": "b7bef7adf78e4fe7ff49fa8bbdac80cb756d03116229f8c794789a4cf61158fe",
-          "caption": "After: continuous cloud edges and subdued moonlit cover. Same seed and camera."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-motion-after.jpg",
-          "sha256": "a03767dd154ff5831fe8ff3254bc5cd921329c74510aa079c57a934ba7a8c13a",
-          "caption": "After: camera-local rain and soft ground-height splashes. Six seconds at fixed 30 fps; silent."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/rain-after.webm",
-          "sha256": "d95455dabd1ef0169e4fe10d6be4cb90f79caa21e62b4f7863cfb78182e0bcce",
-          "caption": "After: finer streaks and soft splashes on terrain and water. Six seconds at fixed 30 fps; silent."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/night-water-before.jpg",
-          "sha256": "4ce910f01d72ad120a4f271ac6f14ad5f22a7deebf431a752e2a18d1b97c581c",
-          "caption": "night-water-before"
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/night-water-after.jpg",
-          "sha256": "23c8d44dd4b132dcf70941d85f1f0e036bc9fe400b248a4593634c82210736d2",
-          "caption": "night-water-after"
-        },
-        {
           "file": "changelog/unreleased/environment-realism-extended/native-tour.webm",
           "sha256": "943f17df930a66ad7eff872a065c5506d14a1ef2ae7532cb98691c26d0b687ca",
           "caption": "Native tour of Alpine ranges, coastal forest cover, town surfaces and finer meadow detail. Current PR with animated camera, wind and water; matched before/after stills remain below."
@@ -4691,11 +2653,6 @@
         {
           "file": "changelog/unreleased/environment-realism-extended/native-tour.jpg",
           "sha256": "2d14a0e896641a825695c090436a430e634fc1464c447bd0a5a76528b9859789",
-          "caption": "Native motion poster and reproducible capture provenance."
-        },
-        {
-          "file": "changelog/unreleased/environment-realism-extended/native-tour.json",
-          "sha256": "8c5c73df7922a0212481e50b967111f6f3facacae2be1fdd239b43c1007e251d",
           "caption": "Native motion poster and reproducible capture provenance."
         }
       ],
@@ -4806,11 +2763,6 @@
       "source_ref": "de7dfbda baseline; after shader SHA-256 and camera provenance in shoreline-blending/capture.json",
       "sources": [
         {
-          "file": "changelog/unreleased/shoreline-blending/capture.json",
-          "sha256": "e50f57aa5aa08e3aa79806e97e2570998dba1d957d15f53440e37e2b295e8f65",
-          "caption": "capture"
-        },
-        {
           "file": "changelog/unreleased/shoreline-blending/comparison.jpg",
           "sha256": "ecc01a4f0f680e94395be85ff46dce14085ffed85b8ab14ec47e90ebd829608b",
           "caption": "comparison"
@@ -4819,26 +2771,6 @@
           "file": "changelog/unreleased/shoreline-blending/comparison.mp4",
           "sha256": "9834e8e64b66ec75939ebc7513e7ff0e13b2088ed9790ff7215406e93d5b77a1",
           "caption": "comparison"
-        },
-        {
-          "file": "changelog/unreleased/shoreline-blending/town-after.jpg",
-          "sha256": "0c056923e65a6fda8976c46bdecce6a523b869ed6204df2e96c96e4621b58464",
-          "caption": "town-after"
-        },
-        {
-          "file": "changelog/unreleased/shoreline-blending/town-before.jpg",
-          "sha256": "912aeaf40cb0d9215d5bbee6f5123b2cd27b023622a05203e9b2f0df3406aadc",
-          "caption": "town-before"
-        },
-        {
-          "file": "changelog/unreleased/shoreline-blending/waterline-after.jpg",
-          "sha256": "2b6f3ac7b1506070ff1d27ca9d10ed6fa7d5f8bf70cfb20d671c77d0acb8e239",
-          "caption": "waterline-after"
-        },
-        {
-          "file": "changelog/unreleased/shoreline-blending/waterline-before.jpg",
-          "sha256": "be46d358edd2f1e9cd0ea9ce0b632a47367539ffa8b7dc12fafd432ece376a00",
-          "caption": "waterline-before"
         }
       ],
       "output": null

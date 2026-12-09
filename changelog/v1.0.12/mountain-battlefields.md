@@ -3,18 +3,6 @@ title = "Mountain battlefields"
 summary = "Seeded snowy mountains, mossy hills and river valleys now surround the towns and roads of standard battles."
 kind = "new"
 headline = true
-
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: the flat battlefield with the same seed and camera."
-
-[[screenshots]]
-file = "after.jpg"
-caption = "After: fractured mountain belts and denser woods around the town and river valley."
-
-[[screenshots]]
-file = "valley.jpg"
-caption = "Looking inland through the coastal valley with Mountain reflections enabled."
 +++
 
 - Mountains, hills and valleys generate from the battle seed. Towns, starting bases, roads and river crossings retain usable valley corridors, with forests on lower ground.

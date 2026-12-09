@@ -1,23 +1,7 @@
 +++
-title = "Separate ranges with distance-based scattering"
-summary = "Distant mountain groups lose contrast into sky-coloured haze while nearby ground retains its detail."
+title = "Distant ranges fade into haze"
+summary = "Far mountain groups lose contrast into sky-coloured haze while the ground near you keeps its detail."
 kind = "improved"
-
-[[screenshots]]
-file = "target-before.jpg"
-caption = "Previous proposal: target view, matching seed and camera."
-
-[[screenshots]]
-file = "target-after.jpg"
-caption = "Revised: target view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-before.jpg"
-caption = "Previous proposal: wide view, matching seed and camera."
-
-[[screenshots]]
-file = "wide-after.jpg"
-caption = "Revised: wide view, matching seed and camera."
 +++
 
 Exponential extinction with sky-coloured in-scattering; a deliberately simplified approximation, not a full atmospheric solver. Uses the existing Alpine haze option.

@@ -6,31 +6,6 @@ kind = "improved"
 [[screenshots]]
 file = "overview.jpg"
 caption = "After: a short outcome and one lead visual, with original notes and captures under Explore this change."
-
-[[screenshots]]
-file = "before.jpg"
-caption = "Before: the same release opens with all supporting screenshots and full notes."
-
-[[screenshots]]
-file = "phone.jpg"
-caption = "The overview and detail control remain readable on a narrow phone screen. Images open at full size."
-
-[[screenshots]]
-file = "details.jpg"
-caption = "Expand the original notes and supporting gallery without leaving the release."
-
-[[screenshots]]
-file = "phone-entry.jpg"
-caption = "On phones, the same explanation and uncropped image stack into one readable column."
-
-[[screenshots]]
-file = "layout-review-ui.jpg"
-caption = "Compare changelog layouts opens an entry-specific old/new presentation review, with both captures available at full size."
-
-[layout_comparison]
-before = "layout-before.jpg"
-after = "layout-after.jpg"
-caption = "Changelog presentation comparison, not gameplay: the top 1,000 pixels of this entry at the same 900-pixel viewport width. Open either image to inspect it. This entry is new; its content is rendered through both layouts for comparison."
 +++
 
 All 87 published entries now begin with a concise player-facing summary. Archived
