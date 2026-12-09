@@ -3173,6 +3173,13 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   of a still mouse while moving (`PilotView._centring`), as a driving game's camera does; never in the other
   views. F1 draws the controls card (`PilotHud.controls`): every key that
   vehicle answers to as the player has them bound.
+- **A camera that rides the hull softly** (`PilotView._ride`). The hull is put at the height of the ground under
+  its middle, which jumps over every crest and rut. On the ground the camera instead rides the height of the ground
+  under the hull's whole length (`bed_shift`: ±40% of its length either side, so a sharp ridge is bridged rather
+  than climbed) on a critically damped spring, quickest from the driver's seat and slowest through the stabilised
+  gunner's sight (`RIDE_LAG`), never more than 0.6 m off the hull. Over a 1 m ridge the view rises about 0.2 m; up
+  a steady slope it keeps pace. The sight is laid from where the camera is, so the gun still meets what's in the
+  middle of the screen. Aircraft and boats ride as they are.
 - **Guns.** The mouse lays the sight and the turret follows at its own traverse rate, so the gun can lag the
   sight. Weapons keep their rates of fire and reloads. The main gun and machine guns fire along the gun's line;
   self-propelled guns drop a round at a range set by how high the sight is laid; missiles need a vehicle, aircraft
