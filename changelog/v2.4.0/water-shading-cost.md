@@ -1,5 +1,5 @@
 +++
-title = "Less rendering work on rivers and coastlines"
+title = "Rivers and coasts are cheaper to draw"
 summary = "Rivers and ponds skip the ocean swell calculation. Sunlight on the shallows takes less work to draw on High and Ultra water quality."
 kind = "improved"
 +++

@@ -1,5 +1,5 @@
 +++
-title = "The far woods are planted while the battle loads, not in one long frame"
+title = "No pause while the far woods are planted"
 summary = "Working out where the tens of thousands of trees beyond the map stand held the loading screen still for most of a second. It now happens in the background while the rest of the battle comes in."
 kind = "improved"
 +++

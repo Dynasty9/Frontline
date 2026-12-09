@@ -1,5 +1,5 @@
 +++
-title = "Better-built vehicle equipment"
+title = "Better-built vehicle gear"
 summary = "Shared vehicle equipment gains formed container shoulders, open chassis rails, forklift-ready pallets, winch housings and more convincing attachment hardware."
 kind = "improved"
 
