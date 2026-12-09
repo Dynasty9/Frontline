@@ -8,10 +8,6 @@ file = "gunfire-dusk-before-after.webm"
 poster = "gunfire-dusk-before-after.jpg"
 caption = "A firefight at dusk, before (left) and after (right): tracers you can follow, strikes that throw up earth."
 
-[[videos]]
-file = "bullet-drop-long-before-after.webm"
-poster = "bullet-drop-long-before-after.jpg"
-caption = "A .50 cal firing at 1.5 km, before (left) and after (right): the tracers now show by day all the way out."
 +++
 
 - **Bullet drop:** each gun fires its own cartridge (5.56 mm, the AK's 7.62 mm, 9 mm, 7.62 mm belts, .50 cal,
