@@ -356,6 +356,16 @@ func _structure_info(st: Structure) -> float:
 			var who: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
 			y = _row(y, "Taking", "%s %d%%" % [who, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
 		return y + 4.0
+	# (an HQ can't be knocked down, only overrun: no state bar)
+	if st.skind == "depot":
+		if st.team != lt and lt >= 0:
+			y = _row(y, "To take", "MEN WITHIN %dM · NONE OF THEIRS · WINS THE BATTLE" % int(Defs.HQ_RADIUS), UiKit.TEXT)
+		else:
+			y = _row(y, "Hold", "LOSE IT AND WE LOSE THE BATTLE", UiKit.TEXT)
+		if st.cap_prog > 0.0 and st.cap_team >= 0:
+			var by: String = "US" if st.cap_team == lt else Defs.TEAM_NAMES[st.cap_team].to_upper()
+			y = _row(y, "Taking", "%s %d%%" % [by, int(st.cap_prog)], UiKit.GOOD if st.cap_team == lt else UiKit.BAD)
+		return y + 4.0
 	UiKit.caps_at(self, Vector2(0, y), "State", 11, UiKit.FAINT)
 	var f := st.hp / maxf(1.0, st.max_hp)
 	UiKit.steps(self, Vector2(96, y - 10), f * 20.0, 20, _health_col(f), 6.0, 10.0)
@@ -366,7 +376,10 @@ func _structure_info(st: Structure) -> float:
 	if st.skind == "fob":
 		y = _row(y, "Supply", str(int(st.supply)), UiKit.TEXT)
 		if st.wrecked:
-			y = _row(y, "Wrecked", "REPAIR TO 50% TO RESTORE", UiKit.BAD)
+			if st.team == lt or lt < 0:
+				y = _row(y, "Wrecked", "REPAIR TO 50% TO RESTORE", UiKit.BAD)
+			else:
+				y = _row(y, "Wrecked", "SHELL THE RUINS TO RAZE IT, OR TAKE IT", UiKit.GOOD)
 		if st.cap_prog > 0.0 and st.cap_team >= 0:
 			y = _row(y, "Captured", "%s %d%%" % [Defs.TEAM_NAMES[st.cap_team].to_upper(), int(st.cap_prog)], UiKit.BAD)
 		return y + 4.0

@@ -347,6 +347,13 @@ only: a battle with others in it never stops for one player).
 - **Whose units:** the player's own side's go to him; the other side's to that side's AI commander. A man put down
   on his own gets a squad of his own to think with; a vehicle that carries troops comes with them aboard; a boat
   only goes on water.
+- **The weather is the battle's.** The time of day and weather (`World.mood`, one of the eleven moods) is picked on
+  the host as the battle starts (the host's or the mission's choice, or random from the seed) and is the same for
+  everyone; there is no per-player setting. God mode's Weather list, or the console's `weather NAME`, sends a
+  `god_weather` order: the host changes it (`World.set_mood`), night's short sight and rain's damp fires follow from
+  that tick, every player's light turns with it (`_rpc_mood`; a late joiner is told on joining), and the recording
+  keeps it so a replay changes at the same moment. Photo mode can still try another light for a shot and gives the
+  battle's back as it closes.
 - **Buildings go up finished** (`GodMode._build`: spawned, then completed as when its engineers finish), with no FOB,
   supply or road rule (`World.placement_error(..., anywhere)`); the ground, the water and what stands there still
   count, and the editor works the same check out on the player's machine to darken the footprint and say why.
@@ -1974,7 +1981,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   a blast, then rounds and grenades going off round it for a few seconds. The AI puts one ahead of its front FOB.
 - Soldiers in good cover are much harder to pin down than soldiers in the open, and only their head and shoulders are
   exposed when they pop up to fire. A fortified line beats a frontal assault by similar numbers.
-- Everything can be shot up and repaired. Any FOB can be captured by whoever walks in and holds it. Lose your last FOB and you lose, but a side's last FOB is a last stand and takes four times as long to capture, and HQ sends a free reserve squad every 75 s to a side that is down to its last few soldiers.
+- Everything can be shot up and repaired. Any FOB can be captured by whoever walks in and holds it. A FOB shot to pieces is wrecked (engineers repair it back to 50% to restore it); one shelled on after that is razed (`Defs.FOB_RAZE_HP` more damage) and gone for good, dump and all, so armour alone can finish a base. Lose your last FOB and you lose, but a side's last FOB is a last stand and takes four times as long to capture, and HQ sends a free reserve squad every 75 s to a side that is down to its last few soldiers.
+- A side's HQ can't be knocked down, but it can be overrun: enemy men within `Defs.HQ_RADIUS` (22 m) of it with none of its own side there take it at a fifth of a FOB's pace (about half a minute for a full squad), and taking it wins the battle outright. One defender in the yard holds it. The AI defends its HQ like a FOB and targets the enemy's when it is about as near as any of their bases. (Not in missions.)
 - Fog of war, drawn on the ground and the minimap, with intel pings and last-known enemy positions.
 
 **Look and feel** (`atmosphere.gd`, `cinematic_fx.gd`, `physical_sky.gd`, `cloud_shadow.gd`, `mats.gd`, `vehicle_models.gd`, `vfx.gd`, `gunfx.gd`, `grass.gd`, `wildlife.gd`, `ui/`)
@@ -3199,6 +3207,13 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
   of a still mouse while moving (`PilotView._centring`), as a driving game's camera does; never in the other
   views. F1 draws the controls card (`PilotHud.controls`): every key that
   vehicle answers to as the player has them bound.
+- **A camera that rides the hull softly** (`PilotView._ride`). The hull is put at the height of the ground under
+  its middle, which jumps over every crest and rut. On the ground the camera instead rides the height of the ground
+  under the hull's whole length (`bed_shift`: ±40% of its length either side, so a sharp ridge is bridged rather
+  than climbed) on a critically damped spring, quickest from the driver's seat and slowest through the stabilised
+  gunner's sight (`RIDE_LAG`), never more than 0.6 m off the hull. Over a 1 m ridge the view rises about 0.2 m; up
+  a steady slope it keeps pace. The sight is laid from where the camera is, so the gun still meets what's in the
+  middle of the screen. Aircraft and boats ride as they are.
 - **Guns.** The mouse lays the sight and the turret follows at its own traverse rate, so the gun can lag the
   sight. Weapons keep their rates of fire and reloads. The main gun and machine guns fire along the gun's line;
   self-propelled guns drop a round at a range set by how high the sight is laid; missiles need a vehicle, aircraft
