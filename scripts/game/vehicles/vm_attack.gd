@@ -112,13 +112,7 @@ static func _sheet(key: String, rings: Array, inward := false, face := Vector3.Z
 				f = -f
 			VmPlane._tri(vs, ns, a, b, cc, f, f, f, f)
 			VmPlane._tri(vs, ns, a, cc, d, f, f, f, f)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(am, arr)
+	var am := Res.triangles(vs, ns)
 	_mc[kk] = am
 	return am
 
