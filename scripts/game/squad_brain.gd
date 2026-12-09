@@ -42,8 +42,8 @@ static func think(q: Squad) -> void:
 
 static func _build() -> BT.Branch:
 	return BT.sel("squad", [
-		BT.seq("nuclear strike", [BT.cond("a nuke coming down on us, or its fallout", func(q): return nuke_on_us(q)), BT.act("get clear of it", func(q): return clear_nuke(q))]),
-		BT.seq("clearing out", [BT.cond("getting clear", func(q) -> bool: return q.drill == "nuke"), BT.act("get there, then hold", func(q): return nuke_tick(q))]),
+		BT.seq("nuclear strike", [BT.cond("a nuke coming down on us, or its fallout", func(q: Squad) -> bool: return nuke_on_us(q)), BT.act("get clear of it", func(q: Squad) -> int: return clear_nuke(q))]),
+		BT.seq("clearing out", [BT.cond("getting clear", func(q: Squad) -> bool: return q.drill == "nuke"), BT.act("get there, then hold", func(q: Squad) -> int: return nuke_tick(q))]),
 		BT.seq("in the dugouts", [BT.cond("sheltering", func(q) -> bool: return q.drill == "dugout"), BT.act("wait it out, then stand to", func(q): return dugout_tick(q))]),
 		BT.seq("routed", [BT.cond("running", func(q) -> bool: return q.drill == "rout"), BT.act("run, or rally", func(q): return rout_tick(q))]),
 		BT.seq("rout", [BT.cond("nerve gone", func(q): return should_rout(q)), BT.act("run for it", func(q): return start_rout(q))]),
@@ -324,7 +324,7 @@ static func clear_nuke(q: Squad) -> int:
 		away = Vector3(0, 0, 1) if q.team == 0 else Vector3(0, 0, -1)
 	away = away.normalized()
 	var best := Vector3.INF
-	for k in [0.0, 0.5, -0.5, 1.0, -1.0]:
+	for k: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
 		var dir: Vector3 = away.rotated(Vector3.UP, k)
 		var p := q.world.nav.nearest_walkable(gz + dir * r)
 		if Defs.in_map(p, 10.0) and Defs.flat(p - gz).length() > r - 8.0:
@@ -349,7 +349,7 @@ static func nuke_tick(q: Squad) -> int:
 	var c := q.centroid()
 	var still: bool = not q.world.rules.nuke.zone_at(c).is_empty()
 	var moving := false
-	for m in q.alive_members():
+	for m: Soldier in q.alive_members():
 		if m.is_moving():
 			moving = true
 			break

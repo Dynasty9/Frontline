@@ -534,7 +534,7 @@ func _draw_nuke(w: World) -> void:
 	if zs.is_empty():
 		return
 	var ph := fmod(Time.get_ticks_msec() / 1000.0 * 2.0, 1.0)
-	for z in zs:
+	for z: Array in zs:
 		var c := _pt(Vector3(float(z[0]), 0.0, float(z[1])))
 		var r := maxf(4.0, float(z[2]) * size.x / MapDims.SIZE)
 		var warn := int(z[4]) == Nuke.WARN

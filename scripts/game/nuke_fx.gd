@@ -117,7 +117,7 @@ func _build_volume() -> void:
 	# lit as the battle's own smoke is
 	var sm: ShaderMaterial = world.fx.vfx.smoke_mat if world.fx and world.fx.vfx else null
 	if sm:
-		for key in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
+		for key: String in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
 			var value: Variant = sm.get_shader_parameter(key)
 			if value != null:
 				_mat.set_shader_parameter(key, value)
@@ -130,7 +130,7 @@ func _play_later(snd: String, after: float, vol: float) -> void:
 	if after <= 0.02:
 		Sfx.play_far(snd, vol, 0.8)
 		return
-	get_tree().create_timer(after).timeout.connect(func(): Sfx.play_far(snd, vol, 0.8))
+	get_tree().create_timer(after).timeout.connect(func() -> void: Sfx.play_far(snd, vol, 0.8))
 
 
 func _process(dt: float) -> void:

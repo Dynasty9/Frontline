@@ -205,7 +205,7 @@ func _nuke() -> void:
 		return
 	_nuke_t = world.time + 10.0
 	var kind := ""
-	for k in Defs.supports_for(team):
+	for k: String in Defs.supports_for(team):
 		if String(Defs.SUPPORT[k].get("fly", "")) == "nuke":
 			kind = k
 	if kind == "" or world.rules.tier_needed(team, kind) != "" or world.rules.support_left(team, kind) > 0.0:
@@ -225,7 +225,7 @@ func _nuke() -> void:
 		for v in world.vehicles_near(e.position, 40.0):
 			if v.team >= 0 and v.team != team and not v.gone:
 				n += 3.0
-		for st in world.structures_near(e.position, 40.0):
+		for st: Structure in world.structures_near(e.position, 40.0):
 			if st.team >= 0 and st.team != team and st.skind in ["hmg_nest", "mg_nest", "mortar_pit", "at_post", "bunker", "fob"]:
 				n += 2.0
 		if n <= bs or not _clear_of_ours(e.position, keep):
@@ -246,7 +246,7 @@ func _clear_of_ours(p: Vector3, r: float) -> bool:
 	for v in world.vehicles_near(p, r):
 		if v.team == team and not v.gone:
 			return false
-	for st in world.structures_near(p, r + 40.0):
+	for st: Structure in world.structures_near(p, r + 40.0):
 		if st.team == team and not st.gone and st.skind in ["fob", "depot"]:
 			return false
 	return true

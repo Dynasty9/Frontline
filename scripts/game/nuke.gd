@@ -99,7 +99,7 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 		else:
 			v.explosion_hit(p, {"dmg": 2200.0, "radius": BLAST_R, "veh_mult": 1.0, "size": 6.0, "team": team, "by": by})
 	# the buildings: flattened in the fireball, holed and burning in the blast ring
-	for st in world.structures_near(p, BLAST_R + 4.0):
+	for st: Structure in world.structures_near(p, BLAST_R + 4.0):
 		if st.gone:
 			continue
 		var sd: float = Defs.flat(st.position - p).length() - st.radius * 0.5
@@ -113,10 +113,10 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 			sdmg = minf(sdmg, st.hp - st.max_hp * 0.4)  # (battered, never one press of a button that ends the battle)
 		if sdmg > 0.0:
 			st.take_damage(sdmg, null)
-	for st in world.structures_near(p, BLAST_R):
+	for st: Structure in world.structures_near(p, BLAST_R):
 		if not st.gone and st.skind in ["car", "crates"]:
 			st.toss_from(p, 6.0)
-	for dr in world.drones.duplicate():
+	for dr: Drone in world.drones.duplicate():
 		if not dr.dead and Defs.flat(dr.position - p).length() < BLAST_R * 1.5:
 			dr.shot_down()
 	# the heat: whatever will burn catches, and the grass round the fireball
@@ -128,7 +128,7 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 			world.fires.start_patch(fp, world.rng.randf_range(3.0, 5.0), world.rng.randf_range(25.0, 45.0), 0)
 	world.terrain.add_crater(p, 6.0)
 	# every squad within sight of it is shaken, whoever's it is
-	for sq in world.squads.values():
+	for sq: Squad in world.squads.values():
 		if sq.members.is_empty() or sq.morale < 0.0:
 			continue
 		var dq := Defs.flat(sq.centroid() - p).length()
@@ -155,7 +155,7 @@ func tick(dt: float) -> void:
 		return
 	_rad_t = RAD_EVERY
 	# the dose: worst at ground zero and in the first minute, gone at the edge
-	for z in zones:
+	for z: Array in zones:
 		if int(z[4]) != FALLOUT:
 			continue
 		var c: Vector3 = z[0]
@@ -177,7 +177,7 @@ func tick(dt: float) -> void:
 ## or [] if it's clear. A squad uses it to get out (SquadBrain.nuke_on_us).
 func zone_at(p: Vector3, margin := 0.0) -> Array:
 	var best: Array = []
-	for z in zones:
+	for z: Array in zones:
 		var d := Defs.flat(p - (z[0] as Vector3)).length()
 		if d < float(z[1]) + margin and (best.is_empty() or int(z[4]) == WARN):
 			best = [z[0], float(z[1]), int(z[4])]
@@ -187,6 +187,6 @@ func zone_at(p: Vector3, margin := 0.0) -> Array:
 ## The zones as the clients draw them: [x, z, radius, until, kind].
 func summary() -> Array:
 	var out := []
-	for z in zones:
+	for z: Array in zones:
 		out.append([(z[0] as Vector3).x, (z[0] as Vector3).z, float(z[1]), float(z[3]), int(z[4])])
 	return out

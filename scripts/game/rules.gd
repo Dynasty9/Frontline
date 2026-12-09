@@ -1332,7 +1332,7 @@ func _danger_maps() -> void:
 			if st.skind in ["mg_nest", "hmg_nest", "bunker", "at_post"]:
 				_threat(dm, st.position, 55.0, 3.0)
 		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
-		for z in nuke.zones:
+		for z: Array in nuke.zones:
 			_threat(dm, z[0], float(z[1]) + 15.0, 8.0)
 		for i in dm.size():
 			dm[i] = minf(dm[i], 4.0)

@@ -599,7 +599,7 @@ func _dashed_ring(c3: Vector3, r: float, col: Color, alpha: float) -> void:
 ## commander sees where not to send his men without looking at the map.
 func _nuke_rings(w: World, cam: Camera3D) -> void:
 	var zs: Array = w.team_info[maxi(0, w.local_team)].get("nk", [])
-	for z in zs:
+	for z: Array in zs:
 		var warn := int(z[4]) == Nuke.WARN
 		var col := UiKit.BAD if warn else UiKit.WARN
 		var c3 := Vector3(float(z[0]), 0.0, float(z[1]))
