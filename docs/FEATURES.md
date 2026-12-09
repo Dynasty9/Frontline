@@ -539,6 +539,16 @@ Ambush Alley autoplay can call its existing mortar support against spotted, stop
 - Near misses add suppression, which pins soldiers in place (no peeking, they go prone), ruins their
   accuracy and slows their fire: whoever suppresses the other side more fires more (fire superiority).
   Pinned flat in the open a man only lifts his head for the odd burst. Nearby explosions make them flinch.
+- **Ballistics** (`Ballistics`). Every flat-firing gun fires a cartridge (its weapon row's `cart`): muzzle velocity,
+  drag, sight zero, tracer burnout and reach, from the range tables. A round slows exponentially with distance,
+  drops under gravity for its time of flight, and with the sights at their zero is a little high short of the zero
+  and falls away past it. Past its full-power range (150 m for a 5.56 mm, 25 m for a 9 mm, 500 m for a .50) damage goes with the energy it
+  still carries (never under a third). A soldier past
+  100 m may misjudge the range and send rounds over or under a man (worse against a man lying down; a vehicle's
+  ranged sights much less). A player's commander's shot is traced along the real curve out to the cartridge's
+  reach, so he holds over to hit far out. Missed rounds fly on and drop; tracers fly at the round's slowing speed,
+  bend along its arc past 150 m and go dark where their compound burns out. All of it is pure arithmetic on the
+  weapon and the distance: no extra rays for the AI's shots, no random draws.
 - Ammo runs out. When low they switch to single shots, then stop. They grab ammo off bodies they pass and run back to a FOB.
 - Grenades get thrown at enemies hiding in cover (see "Grenade!" above for what the other side does about it).
 - Explosions fling bodies. Some survivors get up dazed and stumble around. Soldiers vault low walls,

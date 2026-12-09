@@ -2797,7 +2797,8 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 
 # --- damage --------------------------------------------------------------------------
 
-func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter) -> int:
+## `spent`: the share of its punch the round still has (Ballistics.dmg_k).
+func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter, spent := 1.0) -> int:
 	if _shooter is Entity and is_instance_valid(_shooter) and _shooter.team != team:
 		fired_on_t = world.time
 	var armor := int(vdef.armor)
@@ -2818,7 +2819,7 @@ func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter) -> int:
 		mult = 0.45 if ap else 0.05
 	if w.get("aa", false) and is_air():
 		mult = 1.6
-	take_damage(float(w.dmg) * mult, _shooter)
+	take_damage(float(w.dmg) * mult * spent, _shooter)
 	return 3
 
 
