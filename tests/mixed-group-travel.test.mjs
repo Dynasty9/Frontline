@@ -4,7 +4,7 @@ import { sharedGame, v3 } from "./lib/game.mjs";
 
 const game = sharedGame({ arena: 512 });
 
-test("a shared Move uses foot pace until a vehicle gets a new order", async (t) => {
+test("a shared Move uses foot pace until a vehicle gets a new order", async () => {
   await game.load({ scenario: "drone", seed: 3, static: true });
   const [vehicle] = (await game.query("vehicles", { team: 0 })).vehicles;
   const [squad] = (await game.query("squads", { team: 0 })).squads;

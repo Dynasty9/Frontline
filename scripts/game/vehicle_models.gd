@@ -340,11 +340,14 @@ func scorch_finish() -> ShaderMaterial:
 
 
 ## The burn creeps outwards over the half minute the fire takes hold
-## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started.
+## (BURN_SPREAD), as far as `reach` times 2.56 m from where it started. It
+## starts wide: a vehicle that brews up is burnt black over most of her at
+## once, so nobody takes a knocked-out hull for a live one, and the rest
+## follows as the fire works through her.
 const BURN_SPREAD := 45.0
 static func spread_soot(soot: ShaderMaterial, origin: Vector3, age: float, reach := 1.0) -> void:
 	soot.set_shader_parameter("source_world", origin)
-	soot.set_shader_parameter("extent", (0.46 + 2.1 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
+	soot.set_shader_parameter("extent", (1.1 + 1.46 * (1.0 - exp(-maxf(0.0, age) * 0.11))) * reach)
 
 
 func make_impact_plate(side: float, layers := 2) -> ImpactPlate:

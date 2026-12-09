@@ -360,6 +360,7 @@ var hidden_in: Structure = null
 var tent_dead := false
 var home: Structure = null
 var dead_t := 0.0
+const DEAD_LIFE := 300.0  # s a body lies before it's taken away (sooner past Leftovers.MAX_BODIES)
 var mounted: Structure = null
 var perch := -1  # (a man up a tower: Vantage) his place up there
 var _down: Structure = null  # (coming down a tower) the tower, the place he left, the climb left
@@ -3849,7 +3850,7 @@ func _dead(_dt: float) -> void:
 			act = Act.IDLE
 		return
 	act = Act.IDLE
-	if world.time - dead_t > 300.0 and not stretcher_claimed:
+	if world.time - dead_t > DEAD_LIFE and not stretcher_claimed:
 		world.despawn(self)
 
 
