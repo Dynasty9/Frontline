@@ -95,6 +95,13 @@ var wreck_finish := {}
 var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (_blow_turret)
 var cook_left := 0  # (server, a burning wreck) rounds still to cook off in it (Fires.cook)
 var cook_big := 0.0  # (server) the chance one of them goes up whole rather than popping
+var recycle_t := -1.0  # (a battle's wreck) when it began to settle into the ground and go (Leftovers), -1 standing
+var batter := 0  # (a wreck) how far it's been shot apart since: 1 battered, 2 gutted (_batter)
+var batter_t := 0.0  # when it last got worse
+var _battered := 0  # (view) how far the model shows it
+var _wk: VehicleModels  # (view, a wreck) its model's parts, to break it up further as it's hit
+var _turret_t0 := NAN  # (view) when its turret was thrown, if not when it was knocked out
+var _rest_y := 0.0  # (view) the model's height as it lies, before it settles into the ground
 var _wreck_soot: ShaderMaterial
 var _loose_turret: Node3D
 var _turret_seat := Transform3D.IDENTITY
@@ -229,6 +236,16 @@ func apply_props(d: Dictionary) -> void:
 		wreck_finish = d.wreck_finish  # (built in its own paint, burnt out over it: _ruin)
 	if d.has("turret_off"):
 		turret_off = d.turret_off
+	if d.has("batter_t"):
+		batter_t = d.batter_t
+	if d.has("batter"):
+		batter = d.batter
+		if batter > _battered and model and _wk != null:
+			_batter_view(true)
+	if d.has("recycle"):
+		recycle_t = d.recycle
+		if recycle_t >= 0.0 and model and view_active:
+			set_process(true)
 	if d.has("door"):
 		door_shut = d.door
 	if d.has("look"):
@@ -311,6 +328,11 @@ func get_props() -> Dictionary:
 		d["wreck_finish"] = wreck_finish  # (every wreck, not just a tank's: the clients build it burnt out from this)
 	if turret_off:
 		d["turret_off"] = true
+	if batter > 0:
+		d["batter"] = batter
+		d["batter_t"] = batter_t
+	if recycle_t >= 0.0:
+		d["recycle"] = recycle_t
 	return d
 
 
@@ -366,6 +388,8 @@ func on_spawned() -> void:
 	# a vehicle that has just brewed up burns where it died
 	if srv and world.fires and variant >= 6 and skind in ["wreck", "rubble"]:
 		world.fires.ignite(self, 1.0)
+	if srv and skind == "wreck" and not wreck_finish.is_empty() and world.leftovers:
+		world.leftovers.add(self)  # (in time it's recycled)
 
 
 ## FL_DEBUG_SLOW_BUILD=1: every piece whose model took more than 8 ms to
@@ -408,7 +432,7 @@ func set_view_active(value: bool) -> void:
 			v[0].visible = value
 	if is_instance_valid(_damage_fx):
 		_damage_fx.visible = value
-	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null))
+	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null or recycle_t >= 0.0))
 
 
 func _default_hp() -> float:
@@ -426,7 +450,9 @@ func _default_hp() -> float:
 		"car":
 			return 300.0
 		"wreck":
-			return 5000.0
+			# (a burnt-out hull is tough, but a few heavy shells or a dozen
+			# rockets more break it up and, in the end, blow it apart: _batter)
+			return 1500.0
 		"tree":
 			return 400.0
 		"rubble":
@@ -1088,6 +1114,8 @@ func take_damage(amount: float, _source = null) -> void:
 	if hp <= 0.0:
 		hp = 0.0
 		_destroyed()
+	elif skind == "wreck":
+		_batter_hit()
 	elif skind == "car" and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
 		world.fires.ignite(self, 0.3)  # holed and leaking: the fuel goes up
 	elif skind in SMOKE_KINDS and amount >= 20.0 and burn <= 0.0 and hp < max_hp * 0.3 and world.fires and world.rng.randf() < 0.3:
@@ -3322,6 +3350,14 @@ func _snow_roof() -> void:
 
 ## Lays the model at its tilt, resting on the ground (on its side, on its roof...).
 func _apply_tilt() -> void:
+	_lay_model()
+	if model:
+		_rest_y = model.position.y
+		_sink_view()
+
+
+## The model laid as the thing lies: at the lay of the ground, or tilted.
+func _lay_model() -> void:
 	if model == null:
 		return
 	if skind == "wreck" and is_finite(wreck_turret_yaw):
@@ -3598,12 +3634,110 @@ func _blow_turret(wk: VehicleModels, rng: RandomNumberGenerator) -> void:
 	_update_turret_pose()
 
 
+# --- a wreck shot apart, and recycled --------------------------------------------
+#
+# A hulk that's still being hit doesn't just soak it up: a heavy blow tears the
+# turret off its ring if it was still on, snaps the aerials and throws wheels
+# and road wheels clear (battered); more, and the hull itself is caved in and
+# sits down lower, the gun bent, the rest of the running gear strewn about
+# (gutted); and the blow after that blows what's left apart. Each step comes
+# from the hit points it has left, on the host, and goes to the players as two
+# props (batter, batter_t); the model takes each step from the wreck's own seed,
+# so every player, a late joiner and a replay break it up the same way.
+
+
+## (server) Hit and still standing: worse than it was?
+func _batter_hit() -> void:
+	var stage := 2 if hp < max_hp * 0.35 else (1 if hp < max_hp * 0.7 else 0)
+	if stage <= batter:
+		return
+	var d := {"batter": stage, "batter_t": world.time}
+	apply_props(d)
+	world.push_props(self, d)
+	world.fx_event([Fx.DEBRIS, position + Vector3(0, maxf(size.y, 1.2) * 0.6, 0), Color(0.13, 0.12, 0.11), 12 if stage == 1 else 18])
+	world.stat("wreck_battered")
+
+
+## (server) Hit once too often: what's left of the hull is blown apart and
+## scattered, and nothing stands there now.
+func _obliterate() -> void:
+	var half := Vector3(size.x, maxf(size.y, 1.2), size.z) * 0.5
+	world.fx_event([Fx.DEBRIS, position + Vector3(0, half.y, 0), Color(0.14, 0.13, 0.12), 30])
+	world.fx_event([Fx.COLLAPSE, position + Vector3(0, half.y * 0.6, 0), half, yaw, Color(0.3, 0.28, 0.25)])
+	world.stat("wreck_obliterated")
+	world.despawn(self)
+
+
+## (view) Breaks the model up as far as `batter` says (see _batter_hit): each
+## step from its own seed, so it comes out the same on every player's screen.
+func _batter_view(_animate: bool) -> void:
+	var wk := _wk
+	if model == null or wk == null or not is_instance_valid(wk.root):
+		return
+	var debris := model.get_node_or_null("Debris") as Node3D
+	while _battered < batter:
+		_battered += 1
+		var rng := RandomNumberGenerator.new()
+		rng.seed = eid * 7919 + variant + 104729 * _battered
+		# knocked further askew on what's left under it
+		wk.root.rotation.y += rng.randf_range(-0.1, 0.1)
+		wk.root.rotation.z += rng.randf_range(-0.05, 0.05)
+		wk.root.rotation.x += rng.randf_range(-0.03, 0.03)
+		if _battered == 1:
+			if wk.turret and not is_instance_valid(_loose_turret) and debris and wk.turret.is_inside_tree():
+				# (thrown now, not when she was knocked out: _update_turret_pose)
+				_turret_t0 = batter_t
+				_blow_turret(wk, rng)
+			for whip: Node3D in wk.antennas:
+				if is_instance_valid(whip):
+					whip.scale.y *= 0.15
+		else:
+			# the hull caves in and settles, the gun bent down where it was struck
+			wk.root.scale *= Vector3(1.04, 0.72, 0.97)
+			wk.root.position.y -= clampf(size.y * 0.08, 0.08, 0.25)
+			if is_instance_valid(wk.gun_mount) and not is_instance_valid(_loose_turret):
+				wk.gun_mount.rotation.x = rng.randf_range(0.2, 0.45)
+		if debris:
+			# wheels and road wheels torn off and thrown clear: a third of them
+			# the first time, most of what's left the next
+			var share := 0.34 if _battered == 1 else 0.7
+			for w in wk.wheels:
+				var wheel := w as Node3D
+				if wheel == null or not is_instance_valid(wheel) or wheel.get_parent() == debris or rng.randf() > share:
+					continue
+				_throw_clear(wk, wheel, debris, rng)
+	if _wreck_soot and not wreck_finish.is_empty():
+		_update_wreck_soot()  # (the burn reaches what was thrown, where it lies)
+
+
+## (view) A part torn off the hull lands a few metres off, on its side.
+func _throw_clear(wk: VehicleModels, part: Node3D, debris: Node3D, rng: RandomNumberGenerator) -> void:
+	var at := model.transform * wk.root.transform * _in_root(wk, part)  # (the debris lies in the wreck's own space)
+	var out := Vector3(at.origin.x, 0.0, at.origin.z)
+	out = out.normalized() if out.length() > 0.2 else Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
+	var spot := at.origin + out * rng.randf_range(1.2, 4.0)
+	spot.y = world.ground_y(to_global(spot)) - global_position.y + 0.15
+	part.get_parent().remove_child(part)
+	debris.add_child(part)
+	part.transform = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, PI * 0.5 + rng.randf_range(-0.25, 0.25))), spot)
+
+
+## (view) A wreck being recycled settles into the ground over Leftovers.SINK_S
+## seconds, slowly and then faster, from when it began (recycle_t) alone.
+func _sink_view() -> void:
+	if model == null or recycle_t < 0.0:
+		return
+	var u := clampf((world.time - recycle_t) / Leftovers.SINK_S, 0.0, 1.0)
+	model.position.y = _rest_y - (maxf(size.y, 1.2) + 0.8) * u * u
+
+
 ## Evaluate from recorded battle time, so rewinding and late model builds
 ## reconstruct the same pose without replaying a physics simulation.
 func _update_turret_pose() -> void:
 	if not is_instance_valid(_loose_turret):
 		return
-	var age := maxf(0.0, world.time - float(wreck_finish.get("since", -100.0)))
+	var t0 := _turret_t0 if not is_nan(_turret_t0) else float(wreck_finish.get("since", -100.0))
+	var age := maxf(0.0, world.time - t0)
 	if age >= TURRET_FLIGHT + TURRET_SETTLE:
 		_loose_turret.transform = _turret_rest
 		return
@@ -3711,6 +3845,9 @@ func _destroyed(quiet := false) -> void:
 			_cook_off()
 		"bridge":
 			_bridge_down()
+			return
+		"wreck":
+			_obliterate()
 			return
 	if skind == "tree":
 		# blown over, away from the blast
@@ -4645,6 +4782,8 @@ func _view_process(_dt: float) -> void:
 	if not world.has_view or not view_active or model == null:
 		return
 	_update_turret_pose()
+	if recycle_t >= 0.0:
+		_sink_view()
 	if _wreck_soot and world.time - float(wreck_finish.since) < VehicleModels.BURN_SPREAD:
 		_update_wreck_soot()
 	if burn > 0.0 or _fire_fx:
@@ -6616,7 +6755,7 @@ func _fire_view(dt: float) -> void:
 	elif _wreck_soot and (absf(burn - _glow_set) > 0.04 or (burn <= 0.0 and _glow_set > 0.0)):
 		_glow_set = burn
 		_wreck_soot.set_shader_parameter("glow", burn)
-	if burn <= 0.0 and _fire_fx == null and team < 0 and not skind in SMOKE_KINDS and skind != "roof":
+	if burn <= 0.0 and _fire_fx == null and team < 0 and not skind in SMOKE_KINDS and skind != "roof" and recycle_t < 0.0:
 		set_process(false)
 
 
@@ -6726,6 +6865,10 @@ func _dress_vehicle(wk: VehicleModels) -> void:
 	_ruin(wk, rng, lost)
 	if blown:
 		_blow_turret(wk, rng)
+	_wk = wk
+	_battered = 0
+	if batter > 0:
+		_batter_view(false)
 
 
 ## (view) Lays the char (and the glow of the embers in it) over the model:

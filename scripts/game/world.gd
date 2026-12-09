@@ -60,6 +60,7 @@ var nav: Nav
 var combat: Combat
 var rules: Rules
 var fires: Fires  # (server) what's burning
+var leftovers: Leftovers  # (server) the battle's wrecks, recycled in time
 var flares: Flares  # illumination flares in the air (every player's, from the host's Fx.FLARE)
 var defence: MissileDefence  # (server) what shoots rounds down on their way in: active protection, gun trucks
 var air_defence: AirDefence  # (server) what's flying and who is shooting at it (AirDefence.of)
@@ -376,6 +377,7 @@ func build() -> void:
 		rules = Rules.new(self)
 		battle = BattleStats.new(self)
 		fires = Fires.new(self)
+		leftovers = Leftovers.new(self)
 		if String(settings.get("scenario", "")) != "":
 			if settings.scenario == "stress" and settings.get("stress_generated", false):
 				await MapGen.new(self).generate()
@@ -1430,6 +1432,8 @@ func _simulate(dt: float) -> void:
 			e.sim(dt)
 	tp = _p("structures", tp)
 	fires.tick(dt)
+	if leftovers:
+		leftovers.tick(dt)
 	flares.tick()
 	if _debug_rockets > 0.0:
 		_debug_rocket_pass()

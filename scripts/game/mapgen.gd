@@ -727,6 +727,34 @@ func scenario(sname: String) -> void:
 			_spawn("low_wall", Vector3(-30, 0, 30), 0.0, -1, {"size": Vector3(4, 1, 0.5), "variant": 2})
 			_spawn("low_wall", Vector3(-30, 0, 24), 0.0, -1, {"size": Vector3(4, 1, 0.5), "variant": 0})
 			_spawn("car", Vector3(-30, 0, 8), 0.5, -1, {"variant": 1})
+		"wrecks":
+			# a row of five tanks knocked out where they stood, then each left
+			# at a later stage of its life (Leftovers): as it burnt out, shot
+			# up again (battered), shot up more (gutted), blown apart, and the
+			# last settling into the ground to be recycled
+			var made: Array[Structure] = []
+			for i in 5:
+				var wv: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": i % 2, "owner": a if i % 2 == 0 else b, "pos": Vector3(-24 + i * 12.0, 0, 0), "yaw": 0.3})
+				wv.brew_up_next = -1  # (the turrets stay on: the shelling throws them)
+				wv.hp = 0.0
+				wv._destroyed()
+				for st: Structure in world.structures:
+					if st.skind == "wreck" and not st in made and not st.wreck_finish.is_empty():
+						made.append(st)
+			for i in made.size():
+				var wr := made[i]
+				match i:
+					1:
+						wr.take_damage(wr.max_hp * 0.45)
+					2:
+						wr.take_damage(wr.max_hp * 0.8)
+					3:
+						# (blown apart a moment later, once every player has seen it lying there)
+						world.get_tree().create_timer(2.0).timeout.connect(func() -> void:
+							if not wr.gone:
+								wr.take_damage(wr.max_hp * 1.1))
+					4:
+						world.leftovers.start(wr)
 		"works":
 			# every defensive work both sides can build, finished, in a row facing
 			# south (the camera): the Coalition's in front, the Rebels' behind -
