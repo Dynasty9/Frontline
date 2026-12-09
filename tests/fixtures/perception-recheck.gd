@@ -18,6 +18,15 @@ class Contact extends Entity:
 	func exposed_points() -> Array:
 		return [position + Vector3.UP * height, position + Vector3.UP * (height + 0.5)]
 
+## sees_pure (the worker threads' sight check) gives can_see_from's answer.
+func same_as_pure(sight: Sight, eye: Vector3, enemy: Contact, ex: Array) -> void:
+	var exclude: Array[RID] = []
+	exclude.assign(ex + enemy.get_exclude())
+	for still in [true, false]:
+		var pure := sight.sees_pure(sight.physics, eye, enemy.exposed_points(), exclude, still)
+		assert(pure == sight.can_see_from(eye, enemy, ex, still), "sees_pure agrees with can_see_from (still=%s)" % still)
+
+
 func sync_physics() -> void:
 	await get_tree().physics_frame
 	await get_tree().process_frame
@@ -54,6 +63,8 @@ func _ready() -> void:
 	assert(sight.queries > before, "A changed observer position must be checked")
 	assert(sight.can_see_from(eye, enemy, [wall.get_rid()]), "Changed exclusions must take effect immediately")
 	assert(sight.can_see_from(eye, enemy, [wall.get_rid()], false), "Moving sight respects exclusions")
+	same_as_pure(sight, eye, enemy, [])
+	same_as_pure(sight, eye, enemy, [wall.get_rid()])
 	assert(not sight.can_see_from(eye, enemy, []))
 	wall.position.z = 10
 	await sync_physics()
@@ -104,6 +115,7 @@ func _ready() -> void:
 	assert(sight.can_see_from(eye, enemy, []), "Freed blockers must not leave stale references")
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
 	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
+	same_as_pure(sight, eye, enemy, [wall.get_rid()] if is_instance_valid(wall) else [])
 	assert(not sight.can_see_from(eye, enemy, []))
 	# (a line through smoke costs no ray: the smoke is checked afresh each time instead)
 	before = sight.smoke_checks
@@ -111,6 +123,7 @@ func _ready() -> void:
 	assert(not sight._blocked_sight.has([eye, enemy.get_instance_id()]), "Smoke obstruction must never be cached")
 	world.fires.smokes.clear()
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees immediately after smoke clears")
+	same_as_pure(sight, eye, enemy, [])
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")
 	world.free()
 	print("PERCEPTION_RECHECK passed")
