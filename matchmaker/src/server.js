@@ -174,6 +174,18 @@ export function createServer({
 		if (!user) throw new HttpError(401, 'Sign in with a developer account, or give the reports token.');
 		if (!(await auth.isAdmin(user))) throw new HttpError(403, 'That account is not a developer.');
 	};
+	// Reports already taken, by the id the game gives each one: a game sends a
+	// report again until it hears it arrived, so one whose answer was lost on
+	// the way back comes twice. The latest few thousand are remembered.
+	const reportIds = new Set();
+	const firstTime = (body) => {
+		const id = typeof body?.report_id === 'string' ? body.report_id.slice(0, 40) : '';
+		if (!id) return true;
+		if (reportIds.has(id)) return false;
+		reportIds.add(id);
+		if (reportIds.size > 5000) reportIds.delete(reportIds.values().next().value);
+		return true;
+	};
 	// A report kept: a store that's down loses it (and says so in the log) rather
 	// than failing the game's request, which would only send it again.
 	const keep = async (row) => {
@@ -455,6 +467,7 @@ export function createServer({
 		// only whoever holds ERRORS_TOKEN can read the tally back
 		'POST /errors': async ({ ip, body }) => {
 			limits.hit('errors', ip, 12);
+			if (!firstTime(body)) return { ok: true, duplicate: true };
 			const r = errors.add(body);
 			// each crash kept whole too, with the frame times before it (telemetry.js)
 			for (const rep of body.reports) if (rep && typeof rep === 'object' && rep.kind === 'crash') await keep(crashRow(body, rep));
@@ -469,6 +482,7 @@ export function createServer({
 		// a battle's performance: its frame times, stutters and settings (telemetry.js)
 		'POST /perf': async ({ ip, body }) => {
 			limits.hit('perf', ip, 6);
+			if (!firstTime(body)) return { ok: true, duplicate: true };
 			const r = await keep(perfRow(body));
 			return { ok: true, id: r?.id ?? null };
 		},
