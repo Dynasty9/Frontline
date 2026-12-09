@@ -166,7 +166,7 @@ func _view_process(dt: float) -> void:
 		return
 	if level < 0:
 		_rebuild_t = -1.0
-		_start_rebuild(true)
+		_start_rebuild()
 	elif _rebuild_t > 0.0:
 		_rebuild_t -= dt
 		if _rebuild_t <= 0.0:
@@ -205,7 +205,7 @@ func _exit_tree() -> void:
 		_chunk_task = -1
 
 
-func _start_rebuild(first_view := false) -> void:
+func _start_rebuild() -> void:
 	level = int(Settings.get_v("grass"))
 	_wildlife_level = int(Settings.get_v("wildlife"))
 	_shrub_noise.seed = int(atmo.world.settings.get("seed", 1)) + 219
@@ -215,7 +215,10 @@ func _start_rebuild(first_view := false) -> void:
 		_task = -1
 	# The forest floor remains visible with grass disabled.
 	_job = _blocked_job()
-	if first_view or OS.has_feature("nothreads"):
+	# (the first view's too: on the main thread its quarter of a second was
+	# the battle's worst stutter, five seconds in; the grass comes up a few
+	# frames later instead)
+	if OS.has_feature("nothreads"):
 		_job.run()
 		_lay_out()
 	else:

@@ -66,6 +66,11 @@ var _log_frames := 0
 var _log_worst := 0.0
 var _log_compiles := 0
 var _log_ms := 0.0
+## (--hitch-log) The frame's nodes come and gone, by what they are (their
+## script's file, else their class): a stutter that frees a thousand nodes
+## says whose they were.
+var _added := {}
+var _removed := {}
 
 ## Asking the renderer for its times makes the main thread wait for it to
 ## finish the frame. With the renderer on a thread of its own (project.godot's
@@ -171,6 +176,15 @@ func _ready() -> void:
 		measuring = true
 	_compiles0 = _compiles()
 	_nodes0 = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	if log_file != null:
+		get_tree().node_added.connect(func(n: Node) -> void: _count_node(_added, n))
+		get_tree().node_removed.connect(func(n: Node) -> void: _count_node(_removed, n))
+
+
+static func _count_node(d: Dictionary, n: Node) -> void:
+	var sc: Script = n.get_script()
+	var k := sc.resource_path.get_file() if sc != null and sc.resource_path != "" else n.get_class()
+	d[k] = int(d.get(k, 0)) + 1
 
 
 ## The battle (World), if one's running. Untyped: this is up from the first frame,
@@ -254,6 +268,9 @@ func _process(_dt: float) -> void:
 	_compiles0 = comp
 	_errors0 = errs
 	_nodes0 = nodes
+	if not _added.is_empty() or not _removed.is_empty():
+		_added.clear()
+		_removed.clear()
 	_acc_ms += ms
 	_acc_sim += sim
 	_acc_view += view
@@ -373,6 +390,8 @@ func _hitch(w: Node3D, ms: float, sim: float, view: float, rcpu: float, gpu: flo
 		"gpu": gpu, "ticks": ticks, "compiles": compiles, "errors": errs, "nodes": nodes, "views": _top(_fview, 0.001), "sims": _top(_fsim, 1.0)}
 	h.cause = cause_of(h)
 	if log_file != null:
+		h["added"] = _top(_added, 1.0)
+		h["removed"] = _top(_removed, 1.0)
 		log_file.store_line(JSON.stringify(h))
 		log_file.flush()
 	hitches.append(h)
