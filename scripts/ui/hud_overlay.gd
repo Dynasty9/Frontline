@@ -319,6 +319,8 @@ func _men_on_screen(cam: Camera3D, vs: Vector2) -> Array:
 	return out
 
 static func _head_h(e: Entity) -> float:
+	if e is Pet:
+		return 0.55 + 0.5 * Pet.SIZE[(e as Pet).species]
 	if not e is Soldier:
 		return 3.2
 	var s: Soldier = e

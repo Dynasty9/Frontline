@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/village-pets.md",
+  "summary": "Village pets: neutral dog and cat entities round each town (own eid range and random stream), wander/flee/beg/follow/mourn; fed by idle soldiers (Soldier.maybe_feed) or a player's man crouched still beside one; adopted after 3 (dog) or 4 (cat) meals from one man, with heart mood marks.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Small animals following one man over minutes of a battle; a still at strategy zoom shows a dot, and the cloud renderer can't make reliable close-ups. Evidence: unit tests (tests/unit/pets.gd) and an AI battle's counters (24 feeds, 5 adoptions, 1 dog lying by its fallen man in 15 minutes, before adoption was slowed to 3-4 meals).",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

@@ -33,10 +33,11 @@ func _supports_replay_protocol(protocol: Variant) -> bool:
 	# night; 16 new kinds of unit, vehicle and support, and the decoy effect;
 	# 17 a burst shown late, when its grenade gets there; 18 players at
 	# vehicles' controls and a commander in a player's own hands: properties
-	# and messages of their own, entities recorded the same way), so an older
+	# and messages of their own, entities recorded the same way; 19 village
+	# dogs and cats, a kind of entity of their own), so an older
 	# recording plays as it was. This is a replay-only adapter, not
 	# permission for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 18 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17)))
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 19 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17 or protocol == 18)))
 
 func _ready() -> void:
 	layer = 30
@@ -218,7 +219,7 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 		if rec[0] <= 0 or not _valid_props(rec[1], rec[2], true):
 			return false
 		record_kinds[rec[0]] = rec[1]
-		record_lengths[rec[0]] = {"soldier": 31, "vehicle": 28 if protocol == 13 else 34, "structure": 15 if rec[2].get("skind") == "town" else 14, "projectile": 14, "drone": 16}[rec[1]]
+		record_lengths[rec[0]] = {"soldier": 31, "vehicle": 28 if protocol == 13 else 34, "structure": 15 if rec[2].get("skind") == "town" else 14, "projectile": 14, "drone": 16, "pet": 16}[rec[1]]
 	for packet in state.snapshots:
 		if not packet is PackedByteArray or packet.size() < 4 or packet.size() > 2048:
 			return false
@@ -437,7 +438,7 @@ func _update_label() -> void:
 
 func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 	if prop_types.is_empty():
-		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new()]:
+		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new(), Pet.new()]:
 			prop_types[prototype.ekind()] = prototype.get_props()
 			prototype.free()
 		# (a vehicle with a player at its controls; a player's commander, in his hands)

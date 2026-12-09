@@ -28,7 +28,7 @@ const DOING := [
 	["Stacking on the door", "fight"], ["Cooking a grenade", "fight"], ["Hitting the dirt", "stress"],
 	["Catching his breath", "idle"], ["Holding fire", "fight"],
 	["Coming down by parachute", "move"], ["Sliding down the rope", "move"], ["Laying charges", "work"],
-	["Kneeling by %s", "idle"], ["Patching up %s", "medic"],
+	["Kneeling by %s", "idle"], ["Patching up %s", "medic"], ["Feeding %s", "idle"],
 ]
 ## Downtime chatter: each exchange alternates speakers; %s is the other man's name.
 const BANTER := [[
@@ -415,6 +415,8 @@ func _update_doing_work() -> void:
 					d = 56
 				"aid":
 					d = 57
+				"feed":
+					d = 58
 				"man":
 					d = 13
 				"retreat":
@@ -1216,6 +1218,8 @@ func _alive(dt: float) -> void:
 			_mourn_tick(dt)
 		"aid":
 			_aid_tick(dt)
+		"feed":
+			_feed_tick(dt)
 		"stretcher":
 			_stretcher_tick(dt)
 		"limp":
@@ -2279,6 +2283,61 @@ func _aid_tick(dt: float) -> void:
 		world.stat("mercy")
 		task = ""
 		task_ent = null
+
+
+## A dog or a cat sat at his feet in a quiet moment, looking up at him (Pet):
+## a man with any heart in him gives it something from his rations now and
+## then. Enough of that and it follows him about (Pet.fed_by).
+func maybe_feed(best: Pet) -> bool:
+	if pers == Personality.NONE or ctl_peer != 0 or riding != null or mounted != null or heart < -0.3 or task != "" or life != Life.ALIVE:
+		return false
+	if best.friend_id >= 0 and best.friend_id != eid:
+		return false
+	# the soft-hearted and the farm boys feed it; the rest now and then
+	var odds := 70 + int(80.0 * maxf(heart, 0.0)) + (40 if bg == Personality.FARM else 0) + (60 if best.friend_id == eid else 0)
+	if (vrand() & 0xFF) >= odds:
+		return false
+	_clear_task()
+	task = "feed"
+	task_ent = best
+	task_phase = 0
+	go_to(best.position, "task", 0)
+	return true
+
+
+func _feed_tick(dt: float) -> void:
+	var p := task_ent as Pet
+	if p == null or p.gone or p.st == Pet.ST_FLEE or _danger():
+		task = ""
+		stop_moving()
+		return
+	if task_phase == 0:
+		if Defs.flat(p.position - position).length() < 1.5:
+			task_phase = 1
+			task_t = 3.5
+			stop_moving()
+			var lines: Array = FEED_LINES[p.species]
+			say(String(lines[Personality.below(vrand(), lines.size())]), true)
+		else:
+			if not is_moving() or Defs.flat(p.position - goal).length() > 2.0:
+				go_to(p.position, "task", 0)
+			_move_tick(dt, _speed() * 0.6)
+			_choose_act(true)
+		return
+	act = Act.HEAL  # down on his heels, holding it out
+	posture = Post.CROUCH
+	_face(Defs.flat(p.position - position), dt, 4.0)
+	task_t -= dt
+	if task_t <= 0.0:
+		p.fed_by(self)
+		task = ""
+		task_ent = null
+
+
+const FEED_LINES := [
+	["Here, boy. Easy.", "C'mere. You hungry?", "Here. Don't tell anyone.", "Sit. Good dog."],
+	["Psst psst psst. Here, kitty.", "Here, cat. Go on.", "There you go, puss.", "Don't scratch me, I'm being nice."],
+]
 
 
 func _chat_mate() -> Soldier:
@@ -5122,7 +5181,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 
 
 # Sets the hot paths test against, built once rather than on every test.
-const _DOINGS_AT_ENTITY := [9, 10, 16, 56, 57]
+const _DOINGS_AT_ENTITY := [9, 10, 16, 56, 57, 58]
 const _LEANS := [Post.LEAN_L, Post.LEAN_R]
 const _MG_NESTS := ["mg_nest", "hmg_nest"]
 const _CREWED_POSTS := ["mg_nest", "hmg_nest", "mortar_pit", "at_post"]

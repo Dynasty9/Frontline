@@ -136,6 +136,7 @@ var _unrevealed := {}  # peer -> entities not yet known to that peer
 var projectiles: Array = []
 var smoke_projectiles: Array[Projectile] = []
 var drones: Array = []
+var pets: Array = []  # village dogs and cats (Pet)
 
 const HCELL := 12.0
 var _uhash := {}
@@ -412,6 +413,8 @@ func build() -> void:
 				await _hold_for_battle()
 				gen.muster()
 		_load_mark("map generated")
+		if String(settings.get("scenario", "")) == "":
+			Pet.populate(self)
 		if not _staged and LocalServer.child:
 			# A local server's player is sent the battlefield now, as it was laid
 			# out, and lays out its own ground and builds its view while this one
@@ -670,6 +673,8 @@ func _make(kind: String) -> Entity:
 			return Projectile.new()
 		"drone":
 			return Drone.new()
+		"pet":
+			return Pet.new()
 	push_error("Unknown entity kind: " + kind)
 	return Entity.new()
 
@@ -742,6 +747,8 @@ func _register(e: Entity) -> void:
 		refresh_smoke_projectile(e)
 	elif e is Drone:
 		drones.append(e)
+	elif e is Pet:
+		pets.append(e)
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
@@ -788,6 +795,8 @@ func despawn(e: Entity) -> void:
 		smoke_projectiles.erase(e)
 	elif e is Drone:
 		drones.erase(e)
+	elif e is Pet:
+		pets.erase(e)
 	e.on_despawn()
 	if recording and not recording.stopped:
 		recording.deaths.append(e.eid)
@@ -1425,7 +1434,7 @@ func _simulate(dt: float) -> void:
 	if _debug_rockets > 0.0:
 		_debug_rocket_pass()
 	tp = _p("fire", tp)
-	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate()]:
+	for arr in [vehicles.duplicate(), projectiles.duplicate(), drones.duplicate(), pets]:
 		for e in arr:
 			if not e.gone:
 				e.sim(dt)
@@ -1678,7 +1687,7 @@ func mark_static_dirty(e: Entity) -> void:
 
 func _snapshot_entities() -> Array:
 	var list := []
-	for e in soldiers + vehicles + projectiles + drones:
+	for e in soldiers + vehicles + projectiles + drones + pets:
 		if e.gone:
 			continue
 		if e.is_static():
@@ -2022,7 +2031,7 @@ func _rpc_over(w: int) -> void:
 # every frame, so the stream doesn't stall behind the building. Whatever the
 # host sends meanwhile (new entities, changes, removals) queues up behind it.
 
-const ENT_KINDS := ["soldier", "structure", "vehicle", "projectile", "drone"]
+const ENT_KINDS := ["soldier", "structure", "vehicle", "projectile", "drone", "pet"]
 const JOIN_PACK := 400  # entities in each message of the join stream
 const JOIN_MAX := 1 << 28  # (bytes) more than any battle unpacks to
 const LOAD_SLICE_US := 45000  # building per frame under the loading screen (it still moves, at 15 fps or so)
@@ -3559,6 +3568,14 @@ func debug_stats() -> String:
 			if sq.team == t and sq.has_alive_members():
 				mor.append("%d%s" % [int(sq.morale), ("/" + sq.drill) if sq.drill != "" else ""])
 		out += " mor=%s" % ",".join(mor)
+	if not pets.is_empty():
+		var by_st := {}
+		var near := 0
+		for p in pets:
+			by_st[p.st] = int(by_st.get(p.st, 0)) + 1
+			if not soldiers_near(p.position, 25.0).is_empty():
+				near += 1
+		out += "\n   pets=%d by state %s, %d with men within 25 m" % [pets.size(), str(by_st), near]
 	out += "\n   events=%s" % str(stats)
 	if settings.get("debug", false):
 		for d in drones:
