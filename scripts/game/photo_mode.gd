@@ -133,7 +133,7 @@ func enter() -> bool:
 	var ca := a.cam_attr
 	_saved = {
 		"cam": cam.transform, "fov": cam.fov, "near": cam.near, "h": cam.h_offset, "v": cam.v_offset,
-		"mood": a.mood, "exposure": a.env.tonemap_exposure,
+		"mood": a.mood, "battle_mood": world.mood, "exposure": a.env.tonemap_exposure,
 		"adjust": [a.env.adjustment_enabled, a.env.adjustment_brightness, a.env.adjustment_contrast, a.env.adjustment_saturation],
 		"post": a.post_layer.visible,
 		"shader": [post.get_shader_parameter("vignette"), post.get_shader_parameter("grain"), post.get_shader_parameter("tint")],
@@ -221,8 +221,11 @@ func exit() -> void:
 	_undo_capture()
 	var a := world.atmo
 	if is_instance_valid(a):
-		if a.mood != String(_saved.mood):
-			a.apply_mood(String(_saved.mood))
+		# (the battle's own light back: the one it was in, or the weather god
+		# mode turned it to meanwhile)
+		var back := String(_saved.mood) if world.mood == String(_saved.get("battle_mood", world.mood)) else world.mood
+		if a.mood != back:
+			a.apply_mood(back)
 		a.env.tonemap_exposure = float(_saved.exposure)
 		a.env.adjustment_enabled = bool(_saved.adjust[0])
 		a.env.adjustment_brightness = float(_saved.adjust[1])

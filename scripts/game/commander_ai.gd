@@ -1492,8 +1492,12 @@ func _military(sqs: Array) -> void:
 		if alive * 1.0 / total < retreat_at and roles.get(sq.sid, {}).get("role", "") != "retreat":
 			roles[sq.sid] = {"role": "retreat", "t": t}
 			_cmd({"t": "retreat", "squads": [sq.sid]})
-	# defence: answer threats near our FOBs
-	for f in fobs:
+	# defence: answer threats near our FOBs, and at HQ (overrun, it loses the battle)
+	var guard: Array = fobs.duplicate()
+	var own_hq: Structure = r.depots[team]
+	if own_hq and not own_hq.gone:
+		guard.append(own_hq)
+	for f in guard:
 		var threat := 0
 		for s in world.soldiers_near(f.position, 45.0):
 			if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE and s.visible_to_team(team):
@@ -1609,7 +1613,8 @@ func _military(sqs: Array) -> void:
 				roles[sq.sid] = {"role": "attack", "t": t}
 				ids.append(sq.sid)
 			var dir := Defs.flat(attack_target.position - _centroid(attackers)).normalized()
-			var dest: Vector3 = attack_target.position - dir * 4.0
+			# (an HQ is a building in a yard: they go for the yard in front of it)
+			var dest: Vector3 = attack_target.position - dir * (11.0 if attack_target.skind == "depot" else 4.0)
 			_cmd({"t": "assault", "squads": ids, "pos": dest, "face": dir, "plain": not flanks})
 			world.stat("ai_wave_t%d" % team)
 			var roped := _air_assault(vehs, attack_target.position, dir)
@@ -1766,6 +1771,15 @@ func _pick_target() -> Structure:
 		if d < bd:
 			bd = d
 			best = st
+	# their HQ: taking it wins the battle outright, but it sits at the back of
+	# their ground with their reserves arriving at it, so it's the target only
+	# when it's about as near as any base of theirs
+	var hq: Structure = world.rules.depots[1 - team]
+	if hq and not hq.gone and world.mission == null:
+		var dh: float = Defs.flat(hq.position - from).length() * 1.15
+		if dh < bd:
+			bd = dh
+			best = hq
 	# a town of theirs is a softer target than a base, and worth as much to us
 	for tn in world.rules.towns(1 - team):
 		var d2: float = Defs.flat(tn.zone_c - from).length() * 0.8

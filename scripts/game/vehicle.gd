@@ -1958,7 +1958,9 @@ func _scan() -> void:
 			best = plane
 	if best == null and vdef.cannon:
 		for st in world.structures_near(position, 55.0):
-			if st.team < 0 or st.team == team or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
+			# (an HQ can't be shot down, only overrun: a gun that shelled it
+			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
+			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
 				continue
 			if not st.visible_to_team(team):
 				continue
