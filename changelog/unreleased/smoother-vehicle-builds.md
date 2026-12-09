@@ -1,6 +1,6 @@
 +++
-title = "Fewer stutters as vehicles are made ready mid-battle"
-summary = "The spare vehicle models a battle keeps ready are now finished a couple of milliseconds a frame, so building one no longer costs a 15 to 30 ms frame now and then."
+title = "Fewer stutters when new vehicles arrive"
+summary = "Mid-battle, the game used to hitch now and then while it got the next vehicles ready. That work is now spread out, so the hitches are gone."
 kind = "improved"
 +++
 

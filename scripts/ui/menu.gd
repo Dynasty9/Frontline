@@ -936,7 +936,7 @@ func _show_lobby() -> void:
 ## The host told us who's in the lobby: that's when a join has worked (and
 ## not before - a host that wants a password, or is full, turns us away first).
 func _on_lobby_updated() -> void:
-	if LocalServer.starting or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
+	if LocalServer.starting or LocalServer.relaying or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
 		return
 	if Net.players.has(multiplayer.get_unique_id()) and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		if _join_target.is_empty():
@@ -1120,7 +1120,7 @@ func _host_with(opts: Dictionary) -> void:
 	elif mode == "coop":
 		side = clampi(int(opts.get("side", 0)), 0, 1)
 	var port := int(opts.get("port", Net.DEFAULT_PORT))
-	var err: int = await Online.host(port, side, false, func() -> bool: return attempt == _attempt)
+	var err: int = await Online.host(port, side, false, func() -> bool: return attempt == _attempt, LocalServer.relay_wanted())
 	if attempt != _attempt:
 		# cancelled while the router was being checked (so nothing was hosted)
 		return
@@ -1144,7 +1144,7 @@ func _host_with(opts: Dictionary) -> void:
 		if HoldoutPerks.is_holdout(mk):
 			cfg.merge(HoldoutPerks.settings(HoldoutPerks.side()))
 	Net.configure(cfg)
-	Net.password = String(opts.get("password", ""))
+	Net.set_password(String(opts.get("password", "")))
 	if String(opts.get("access", "public")) != "unlisted":
 		Online.list_game()
 	_show_lobby()
