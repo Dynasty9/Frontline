@@ -302,7 +302,7 @@ func _draw_chunks() -> void:
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true  # (each clod's colour, as Res.mat took it)
 		m.roughness = 0.9
-		for kind in CHUNK_BOX + 1:
+		for kind: int in CHUNK_BOX + 1:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
@@ -330,7 +330,7 @@ func _draw_chunks() -> void:
 		var near := AABB(xf.origin, Vector3.ZERO).grow(1.0)
 		boxes[kind] = near if counts[kind] == 0 else boxes[kind].merge(near)
 		counts[kind] += 1
-	for kind in _chunk_draw.size():
+	for kind: int in _chunk_draw.size():
 		var mm := _chunk_draw[kind].multimesh
 		mm.visible_instance_count = counts[kind]
 		_chunk_draw[kind].visible = counts[kind] > 0
