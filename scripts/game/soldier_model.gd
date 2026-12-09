@@ -7,6 +7,10 @@ extends Node3D
 
 const H0 := 0.95
 
+## (the skinned man's feet find the ground with this, unless he's standing
+## higher than ALOFT over it: then they stand where he stands)
+var _ground_fn: Callable
+const ALOFT := 0.6
 var skinned: SkinnedRifleman
 ## The battle a model belongs to when no Soldier carries it (a vehicle's
 ## gunner): set before build() and it may wear the skinned character too.
@@ -345,7 +349,8 @@ func build(utype: String, team: int, seed: int) -> void:
 		skinned.side_key = Mats.man_key(team)
 		if skinned.build(MocapCharacter.CLIPS, role_prop):
 			skinned.bind_procedural(self)
-			skinned.ground_height = skin_world.ground_y
+			_ground_fn = skin_world.ground_y
+			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
 				MixamoClips.install(skinned, true)
 				var driver := load("res://scripts/game/rifle_animation_controller.gd")
@@ -1511,6 +1516,12 @@ func pose(dt: float, life: int, posture: int, act: int, speed: float, backwards:
 	_apply(dt, k)
 	if skinned:
 		skinned.ground_y = global_position.y
+		# Up on a tower's gallery, a catwalk, a roof or an upper floor, the
+		# ground his feet look for is under him, not the earth far below: reaching
+		# for it sank him through the floor. (One ground read a frame, near men only.)
+		if _ground_fn.is_valid():
+			var aloft := global_position.y - float(_ground_fn.call(global_position)) > ALOFT
+			skinned.ground_height = Callable() if aloft else _ground_fn
 		if posture != Soldier.Post.CROUCH: skinned.kneel_weight = 0.0
 		if life == Soldier.Life.ALIVE:
 			# A death effect can arrive before its snapshot; an old alive state is not a revival.
