@@ -19,6 +19,10 @@ var glyph := "kit"
 var kind := "kit"
 var title := ""
 var code := ""
+## The interface's own clock, in seconds of frames drawn (HudHoldout steps it):
+## it keeps the deal's motion exact in a recording, whatever the battle's speed.
+static var clock := 0.0
+
 var picked := false  # stamped (the side took it)
 var _body: Label
 var _born := 0.0  # when its reveal begins (ticks, s)
@@ -65,7 +69,7 @@ func set_offer(cd: Array, delay := 0.0) -> void:
 
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return clock
 
 
 func _revealed() -> bool:

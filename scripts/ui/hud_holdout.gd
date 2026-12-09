@@ -94,9 +94,9 @@ func _now() -> float:
 	return hud.world.time
 
 
-## The draft's motion runs on the clock (it's the interface, not the battle).
+## The draft's motion runs on the interface's clock, not the battle's.
 func _now_ticks() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return OfferCard.clock
 
 
 ## Selects the side's Barracks and takes the camera there, with the offers put away.
@@ -113,7 +113,8 @@ func _to_barracks() -> void:
 			return
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	OfferCard.clock += dt / maxf(Engine.time_scale, 0.001)
 	var h := _hold()
 	if not h.is_empty() and int(hud.world.mission_info.get("over", 0)) != 0:
 		award()
