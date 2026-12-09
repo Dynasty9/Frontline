@@ -320,6 +320,11 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 	var own := src is Soldier and (src as Soldier).hide_model
 	if cd_from <= 230.0 and not own:
 		gunfx.muzzle(from, dir, snd, cd_from, breech, brass)
+		if (snd == "hmg" or snd == "ac") and world.cam and Settings.get_v("shake"):
+			# a heavy gun hammering away right by the camera: you feel it
+			var fd := world.cam.focus_pos.distance_to(from)
+			if fd < 12.0:
+				world.cam.shake((0.025 if snd == "hmg" else 0.05) * (1.0 - fd / 12.0))
 	var team: int = src.team if src is Entity else -1
 	# Through a man's own eyes his rifle draws its own flash (the world's blast
 	# and smoke would fill the lens), and a tracer is seen from a few metres out,
@@ -336,6 +341,8 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 			vfx.water_view().foam(at, randf_range(0.6, 0.9), 2.0, WaterView.BOIL)
 		return
 	gunfx.impact(impact, to, -dir, float(CAL.get(snd, 1.0)), cd_to, t)
+	if cd_to < HIT_HEARD:
+		_hit_sound(impact, to, float(CAL.get(snd, 1.0)), cd_to, t)
 	# now and then a round skips off: off steel or stone, or off the ground
 	# when it came in low (not a grenade, which bursts where it strikes)
 	var rk := 0.0 if snd == "gmg" else (0.14 if impact == HIT_METAL or impact == HIT_STONE else (0.04 if impact == HIT_DIRT and dir.y > -0.3 else 0.0))
@@ -343,6 +350,33 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 		var n := Vector3.UP if impact == HIT_DIRT else Defs.flat(-dir).normalized()
 		var r := (dir.bounce(n) + GunFx._jit(0.35) + Vector3(0, 0.25, 0)).normalized()
 		gunfx.ricochet(to, r, gunfx.last_tracer, t)
+
+
+## How close (m from the camera) a round's strike is heard, and felt when heavy.
+const HIT_HEARD := 60.0
+const HIT_SOUNDS := {
+	HIT_DIRT: ["hit_dirt_0", "hit_dirt_1"], HIT_SAND: ["hit_dirt_0", "hit_dirt_1"],
+	HIT_STONE: ["hit_stone_0", "hit_stone_1"], HIT_METAL: ["hit_metal_0", "hit_metal_1"],
+	HIT_WOOD: ["hit_wood"], HIT_LEAVES: ["hit_wood"], HIT_FLESH: ["hit_flesh"],
+}
+
+
+## What a round sounds like going in, close by: the punch of earth, the crack
+## of stone, the clang of steel, louder and deeper for a heavy round; and a
+## heavy one (a .50, a cannon round) striking right by the camera jolts it.
+func _hit_sound(impact: int, p: Vector3, cal: float, cam_d: float, delay: float) -> void:
+	var names: Array = HIT_SOUNDS.get(impact, [])
+	if names.is_empty():
+		return
+	var near := 1.0 - cam_d / HIT_HEARD
+	var vol := -16.0 + 10.0 * near + 6.0 * clampf(cal - 1.0, 0.0, 1.5)
+	if impact == HIT_LEAVES:
+		vol -= 8.0
+	Sfx.play(String(names[randi() % names.size()]), p, vol, randf_range(0.9, 1.1) / sqrt(maxf(cal, 0.6)), &"Effects", true, delay)
+	if cal >= 1.7 and world.cam and Settings.get_v("shake"):
+		var d := world.cam.focus_pos.distance_to(p)
+		if d < 10.0:
+			world.cam.shake(0.05 * (cal - 1.0) * (1.0 - d / 10.0), delay)
 
 
 ## The weapon that fired kicks: the rifle back into his shoulder and its

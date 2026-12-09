@@ -167,6 +167,15 @@ func _recipes() -> Array:
 		["explosion", _boom.bind(2.05, 1.0, 55.0)],
 		["small_boom", _boom.bind(0.95, 0.7, 90.0)],
 		["ricochet", _ricochet],
+		# a round striking what it hit, heard close by (Fx._shot)
+		["hit_dirt_0", _hit_dirt],
+		["hit_dirt_1", _hit_dirt],
+		["hit_stone_0", _hit_stone],
+		["hit_stone_1", _hit_stone],
+		["hit_metal_0", _hit_metal],
+		["hit_metal_1", _hit_metal],
+		["hit_wood", _hit_wood],
+		["hit_flesh", _hit_flesh],
 		["drone", _drone_loop],
 		["launch", _whoosh],
 		["thud", _thud],
@@ -320,7 +329,7 @@ func travel_time(pos: Vector3) -> float:
 ## for a caller that has timed it itself). The film's own buses mix their own
 ## microphone delays, so only the battle's Effects bus waits. A big bang also
 ## rolls on as a muffled thump past the range of the positional players.
-func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Effects", travel := true) -> void:
+func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Effects", travel := true, delay := 0.0) -> void:
 	if not enabled:
 		return
 	var sound := stream(sname)
@@ -331,7 +340,7 @@ func play(sname: String, pos: Vector3, vol_db := 0.0, pitch := 1.0, bus := &"Eff
 	if now - int(_last.get(key, 0)) < 25:
 		return
 	_last[key] = now
-	var wait := travel_time(pos) if travel and bus == &"Effects" else 0.0
+	var wait := (travel_time(pos) if travel and bus == &"Effects" else 0.0) + delay
 	var c := get_viewport().get_camera_3d()
 	var heard := c.global_position.distance_to(pos) if c else 0.0
 	if _debug:
@@ -1001,6 +1010,95 @@ func _whistle(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		ph += TAU * f / RATE
 		s[i] = sin(ph) * 0.35 * minf(1.0, t * 1.5) * (1.0 - exp(-(1.4 - t) * 30.0))
 	return _wav(s)
+
+
+## A round going into the earth: a dull, heavy punch with the soil it threw
+## up pattering back down after it.
+func _hit_dirt(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.32 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f := rng.randf_range(70.0, 95.0)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf() * 2.0 - 1.0
+		lp += (noise - lp) * 0.18
+		var punch := sin(TAU * f * t * (1.0 - t * 0.8)) * exp(-t * 28.0)
+		var burst := lp * 2.2 * exp(-t * 40.0)
+		var patter := 0.0
+		if rng.randf() < 0.012 * exp(-t * 9.0):
+			patter = rng.randf_range(-0.5, 0.5)
+		s[i] = (punch * 0.9 + burst + patter * 0.4) * minf(t * 4000.0, 1.0)
+	return _wav(_peak(s, 0.9))
+
+
+## A round striking stone or brick: a hard, bright crack and the grit of
+## the chips flying off it.
+func _hit_stone(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.2 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f := rng.randf_range(1700.0, 2600.0)
+	var prev := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf() * 2.0 - 1.0
+		var crack := (noise - prev) * exp(-t * 110.0)
+		var ring := sin(TAU * f * t) * 0.25 * exp(-t * 70.0)
+		var grit := noise * 0.18 * exp(-t * 22.0)
+		var body := sin(TAU * 160.0 * t) * 0.4 * exp(-t * 60.0)
+		s[i] = (crack * 0.9 + ring + grit + body) * minf(t * 6000.0, 1.0)
+		prev = noise
+	return _wav(_peak(s, 0.85))
+
+
+## A round striking steel: a sharp clang with the plate ringing on after it.
+func _hit_metal(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.45 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f0 := rng.randf_range(900.0, 1400.0)
+	var prev := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf() * 2.0 - 1.0
+		var hit := (noise - prev) * exp(-t * 150.0)
+		var ring := (sin(TAU * f0 * t) * 0.35 + sin(TAU * f0 * 2.76 * t) * 0.22 + sin(TAU * f0 * 5.4 * t) * 0.12) * exp(-t * 11.0)
+		s[i] = (hit * 0.8 + ring) * minf(t * 8000.0, 1.0)
+		prev = noise
+	return _wav(_peak(s, 0.8))
+
+
+## A round going into timber: a hollow knock and the crack of splinters.
+func _hit_wood(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.2 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f := rng.randf_range(220.0, 300.0)
+	var prev := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf() * 2.0 - 1.0
+		var knock := (sin(TAU * f * t) * 0.7 + sin(TAU * f * 2.3 * t) * 0.3) * exp(-t * 45.0)
+		var splinter := (noise - prev) * 0.5 * exp(-t * 70.0)
+		s[i] = (knock + splinter) * minf(t * 5000.0, 1.0)
+		prev = noise
+	return _wav(_peak(s, 0.85))
+
+
+## A round striking a man: a short, wet, dull slap.
+func _hit_flesh(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.14 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf() * 2.0 - 1.0
+		lp += (noise - lp) * 0.3
+		s[i] = (sin(TAU * 140.0 * t) * 0.7 * exp(-t * 50.0) + lp * 1.4 * exp(-t * 60.0)) * minf(t * 5000.0, 1.0)
+	return _wav(_peak(s, 0.8))
 
 
 func _thud(rng: RandomNumberGenerator) -> AudioStreamWAV:
