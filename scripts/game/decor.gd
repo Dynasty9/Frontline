@@ -262,6 +262,14 @@ const VISIBLE_BUDGET_US := 6000  # of chunks in view
 const IDLE_BUDGET_US := 2000  # of the rest
 
 
+## A frame's building while the battle loads: StructureView's share, till
+## the scenery the loading screen waits for is built, then most of the frame.
+func _loading_budget() -> int:
+	if world.structure_view != null and world.structure_view.near_built:
+		return LOADING_BUDGET_US * 3
+	return LOADING_BUDGET_US
+
+
 ## (loading) Whether chunks the camera sees are still to be built.
 func warming() -> bool:
 	if _todo.is_empty():
@@ -325,7 +333,7 @@ func _build_some() -> void:
 		var seen := _view_n > 0
 		if loading and not seen and not _cur_open:
 			return  # (the rest once the battle is on)
-		var until := t0 + (LOADING_BUDGET_US if loading else (VISIBLE_BUDGET_US if seen else IDLE_BUDGET_US))
+		var until := t0 + (_loading_budget() if loading else (VISIBLE_BUDGET_US if seen else IDLE_BUDGET_US))
 		if not _cur_open:
 			if _order.is_empty() or Time.get_ticks_usec() >= until:
 				return

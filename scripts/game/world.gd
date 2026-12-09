@@ -2623,6 +2623,12 @@ func _held(what: String, waits: bool) -> bool:
 
 func _load_done() -> void:
 	_try_focus()
+	# the grass (its worker works out where nothing grows, the longest single
+	# job) set going with the rest, from the first frame the load waits: on
+	# the ground as it will be, every structure on it by now
+	if atmo != null and atmo.grass != null and not atmo.grass.early and focused:
+		atmo.grass.early = true
+		atmo.grass.set_process(true)
 	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():
@@ -2634,10 +2640,10 @@ func _load_done() -> void:
 		return
 	if _held("sky and forest", atmo != null and atmo.warming()):
 		return
-	# the grass last, on the finished ground, while the loading screen is up
-	# still: grown after it lifted, the field in front of the camera filled in
-	# and the paths and yards it lays into the ground (its wear map) appeared
-	# a second or two into the battle
+	# the grass, while the loading screen is up still: grown after it lifted,
+	# the field in front of the camera filled in and the paths and yards it
+	# lays into the ground (its wear map) appeared a second or two into the
+	# battle
 	if atmo != null and atmo.grass != null and not atmo.grass.early:
 		atmo.grass.early = true
 		atmo.grass.set_process(true)

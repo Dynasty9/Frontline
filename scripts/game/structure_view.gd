@@ -295,9 +295,17 @@ const LOAD_RING := 60.0
 
 ## (FL_DEBUG_LOAD) what warming last waited on
 var why := ""
+## (loading) Everything the loading screen waits for here is built (warming).
+var near_built := false
 
 
 func warming() -> bool:
+	var waits := _warming()
+	near_built = not waits
+	return waits
+
+
+func _warming() -> bool:
 	if center == Vector2i(-999, -999) or not _prime.is_empty():
 		why = "the big buildings"
 		return true
@@ -640,7 +648,10 @@ func _process(_dt: float) -> void:
 		_sort_waiting()
 	var count := 0
 	var loading := not world.loaded
-	var budget := LOADING_BUDGET_US + world.load_spare_us if loading else 2000
+	# (once what the loading screen waits for is built, the rest goes at the
+	# battle's pace: the frame is the street furniture's, the grass's and the
+	# light's, which the screen is waiting on then)
+	var budget := LOADING_BUDGET_US + world.load_spare_us if loading and not near_built else 2000
 	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget:
 		var id := order[head]
 		head += 1

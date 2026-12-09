@@ -94,6 +94,7 @@ const BOUNCE_STRENGTH := 0.8
 ## traced a frame (each is 32x32 columns at 8 heights, visibility and bounce).
 const LAY_BUDGET_US := 3000
 const BAKES_PER_FRAME := 2
+const LOADING_BAKES := 4
 const BAKES_PER_FRAME_WEB := 1
 ## A crater's heights take a few frames to reach the GPU (Atmosphere._update_deform).
 const DEFORM_DELAY := 0.6
@@ -784,6 +785,8 @@ func _bake_some() -> void:
 	if _tile_queue.is_empty() and not _brick_queue.is_empty():
 		_sort_bricks()
 		var n := BAKES_PER_FRAME_WEB if OS.has_feature("web") else BAKES_PER_FRAME
+		if not world.loaded:
+			n *= LOADING_BAKES  # (behind the loading screen: the frames are long anyway)
 		while not _brick_queue.is_empty():
 			var b: int = _brick_queue.pop_front()
 			_brick_dirty[b] = 0
