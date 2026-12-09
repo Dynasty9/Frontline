@@ -1373,6 +1373,18 @@ var _bridge_cell := Vector2i(1 << 30, 0)
 var _bridge_span: Array = []
 
 
+## (placing a stone ford) Snapped to the ford nearest the cursor, square
+## across the stream and stretched from bank to bank.
+func _ford_ghost(gp: Vector3) -> Vector3:
+	var sf := world.stone_ford_at(gp)
+	if sf.is_empty():
+		ghost.scale = Vector3.ONE
+		return gp
+	place_yaw = sf[1]
+	ghost.scale = Vector3(1.0, 1.0, float(sf[2]) / (Defs.BUILDINGS.stone_ford.size as Vector2).y)
+	return sf[0]
+
+
 func _confirm_place(keep: bool) -> void:
 	if ghost_err != "":
 		if world.hud:
@@ -1501,6 +1513,8 @@ func _view_process(dt: float) -> void:
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
 		if place_kind == "field_bridge":
 			gp = _bridge_ghost(gp)
+		elif place_kind == "stone_ford":
+			gp = _ford_ghost(gp)
 		gp.y = world.terrain.landform.height(gp)
 		if build_grid:
 			build_grid.position = Vector3(round(gp.x), gp.y + 0.04, round(gp.z))

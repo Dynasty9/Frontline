@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/stone-fords.md",
+  "summary": "Engineers pave a natural ford with stone; vehicles cross it at 0.8 of their pace instead of 0.45, men still wade, and it can't be destroyed.",
+  "medium": "measurement",
+  "stage": "tests/stone-ford.test.mjs on --scenario=stone_ford, seed 1: a humvee's time in the river crossing the ford, before and after paving",
+  "rationale": "The change a player feels is how fast vehicles get over the river at a ford: the test measures it (4.5 s wading, 2.5 s paved across the same 24 m), and the stone_ford scenario row shows the humvee wade over, the engineers pave it, and the humvee drive back.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

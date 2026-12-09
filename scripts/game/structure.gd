@@ -264,6 +264,8 @@ func apply_props(d: Dictionary) -> void:
 		_trench_changed(old_depth)
 	if skind == "bridge" and (d.has("built") or d.has("progress")):
 		_bridge_check()
+	if skind == "stone_ford" and d.has("built"):
+		_ford_check()
 	if d.has("burnt"):
 		var was := burnt
 		burnt = d.burnt
@@ -345,7 +347,7 @@ func on_spawned() -> void:
 		foot.y = maxf(foot.y, 2.0)
 	radius = foot.length() + 0.5
 	# (a house's floor slab outlasts its walls; a quay is the harbour wall itself)
-	indestructible = skind in ["depot", "floor", "town"] or (skind == "bridge" and variant == BridgeModels.QUAY)
+	indestructible = skind in ["depot", "floor", "town", "stone_ford"] or (skind == "bridge" and variant == BridgeModels.QUAY)
 	smashable = skind in ["low_wall", "tall_wall", "house_wall", "crates", "car", "tree", "sandbags", "concrete_wall", "wire", "rubble", "fence", "barricade"]
 	if srv:
 		if max_hp <= 0.0 or (hp == 100.0 and max_hp == 100.0):
@@ -362,6 +364,7 @@ func on_spawned() -> void:
 	if skind == "bridge":
 		_bridge_stage = _stage_of_bridge()
 		_sync_deck()
+	_ford_check()
 	if world.has_view:
 		if defer_view:
 			view_active = false
@@ -688,8 +691,8 @@ func _define_parts() -> void:
 				parts.append(_part(Vector3(0, y, rear * 1.2), Vector3(L, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
 		"wire":
 			parts = [_part(Vector3(0, 0.45, 0), Vector3(L, 0.9, 1.2), Nav.SLOW, Nav.FREE, false, false, Color(0.4, 0.4, 0.4))]
-		"mines":
-			parts = []
+		"mines", "stone_ford":
+			parts = []  # (nothing to stand behind or bump into: a ford's stone is the bed)
 		"tank_trap":
 			parts = [_part(Vector3(0, 0.6, 0), Vector3(1.8, 1.2, 1.8), Nav.FREE, Nav.SOLID, false, false, C_STEEL)]
 		"mg_nest":
@@ -3867,6 +3870,8 @@ func add_work(amount: float) -> bool:
 
 
 func needs_work() -> bool:
+	if skind == "stone_ford":
+		return not built
 	if skind == "bridge":
 		return not built or wrecked  # (a standing bridge carries on, scarred; a fallen one is a job)
 	return not built or hp < max_hp - 1.0
@@ -3885,9 +3890,111 @@ func _complete() -> void:
 	world.rules.on_built(self)
 	if skind == "bridge":
 		_bridge_check()
+	if skind == "stone_ford":
+		# (anybody's to use once it's down: nothing of it to hold or knock down)
+		team = -1
+		net_dirty = true
+		world.send_msg(-1, "info", "A stone ford is laid at %s." % Defs.grid_ref(position), position)
+		_ford_check()
 	if world.has_view:
 		_update_visual()
 
+
+
+# --- stone fords ---------------------------------------------------------------------
+#
+# Engineers pave a natural ford (Defs "stone_ford"): quarry stone tipped into
+# the river where it's shallow enough to wade and graded into a firm bed, an
+# apron of it up each bank where the wheels churn. The water stays (men
+# still wade it), but nothing bogs down on the bottom any more, so vehicles
+# cross at nearly their pace on the road: the Irish bridge of a farm track,
+# or an assault force's own hard crossing. Stone tipped in the river can't be
+# blown away, so it's anybody's once it's down.
+
+## Whether this ford's bed is marked on the ground (TerrainMap.ford).
+var _ford_laid := false
+
+
+## (every peer) A finished stone ford marks the cells under it as paved, the
+## same everywhere, from its replicated place and size: the routes and the
+## going there change with them.
+func _ford_check() -> void:
+	if skind != "stone_ford" or _ford_laid or not built or world == null or world.terrain == null:
+		return
+	_ford_laid = true
+	var tm: TerrainMap = world.terrain
+	var cells := PackedInt32Array()
+	var ax := Vector2(cos(yaw), -sin(yaw))
+	var az := Vector2(sin(yaw), cos(yaw))
+	var hx := size.x * 0.5
+	var hz := size.z * 0.5
+	var r := Vector2(hx, hz).length() + 1.0
+	var H := TerrainMap.H
+	var n := TerrainMap.N
+	for z in range(maxi(0, floori(position.z - r + H)), mini(n - 1, floori(position.z + r + H)) + 1):
+		for x in range(maxi(0, floori(position.x - r + H)), mini(n - 1, floori(position.x + r + H)) + 1):
+			var d := Vector2(x - H + 0.5 - position.x, z - H + 0.5 - position.z)
+			if absf(d.dot(ax)) > hx or absf(d.dot(az)) > hz:
+				continue
+			var i := z * n + x
+			if tm.base[i] == TerrainMap.WATER:
+				continue  # (past the ford's edge: deep water stays deep)
+			tm.ford[i] = 1
+			cells.append(i)
+	tm.refresh_cells(cells)
+	tm.version += 1
+	world.stat("ford_paved")
+
+
+## (view) The ford's stones: blocks of quarry stone packed across the bed and
+## up the aprons, their tops graded level just under the water, a ragged
+## edge of bigger ones up- and downstream holding the rest in place.
+func _ford_model(rng: RandomNumberGenerator) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = Res.box(Vector3.ONE)
+	var xfs: Array[Transform3D] = []
+	var cols: Array[Color] = []
+	var hx := size.x * 0.5
+	var hz := size.z * 0.5
+	var top := WaterMap.LEVEL - 0.12  # (graded just under the surface)
+	var b := Basis(Vector3.UP, yaw)
+	var z := -hz
+	while z <= hz:
+		var x := -hx
+		while x <= hx:
+			var edge := absf(x) > hx - 0.9
+			var s := rng.randf_range(0.45, 0.75) * (1.35 if edge else 1.0)
+			var lp := Vector3(x + rng.randf_range(-0.12, 0.12), 0.0, z + rng.randf_range(-0.12, 0.12))
+			var wp := position + b * lp
+			var gy: float = world.ground_y(wp) if world != null else position.y
+			# (on the bed a stone's top is the graded level; up the bank, it
+			# sits on the ground)
+			var cy := maxf(gy, minf(top, gy + s)) - s * 0.5 + (0.1 if edge else 0.0)
+			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))).scaled(Vector3(s, s * 0.7, s * rng.randf_range(0.8, 1.2)))
+			xfs.append(Transform3D(basis, Vector3(lp.x, cy - position.y, lp.z)))
+			var g := rng.randf_range(0.28, 0.5)
+			cols.append(Color(g, g * rng.randf_range(0.93, 1.0), g * rng.randf_range(0.85, 0.97)))
+			x += 0.55
+		z += 0.55
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		mm.set_instance_color(i, cols[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	mi.material_override = mat
+	# (stone under a few inches of water: lost in the river's own colour from
+	# a few hundred metres, and casting nothing worth a shadow)
+	mi.visibility_range_end = 300.0
+	mi.visibility_range_end_margin = 30.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(mi)
 
 
 # --- bridges: brought down, mended, thrown across -------------------------------------
@@ -4710,6 +4817,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 		world.terrain.structure_changed(self, true)
 	if skind == "bridge":
 		_bridge_check()
+	_ford_check()
 
 
 # --- visuals -----------------------------------------------------------------------
@@ -6965,6 +7073,8 @@ func _enemy_side() -> float:
 
 func _vis_height() -> float:
 	match skind:
+		"stone_ford":
+			return 0.7
 		"factory":
 			return 6.2
 		"watchtower":
@@ -7278,6 +7388,8 @@ func _build_model() -> void:
 		_bx(p.p, p.s, col, p.r, skind != "floor")
 	var tc := _flag_color()
 	match skind:
+		"stone_ford":
+			_ford_model(rng)
 		"low_wall":
 			var p: Dictionary = parts[0]
 			if variant % 3 == 1:

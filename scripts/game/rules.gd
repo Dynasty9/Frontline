@@ -425,6 +425,13 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		props["skind"] = "bridge"
 		props["variant"] = v
 		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
+	if kind == "stone_ford":
+		# (laid on the ford nearest the click, square across the stream)
+		var sf := world.stone_ford_at(pos)
+		pos = sf[0]
+		yaw = sf[1]
+		props["yaw"] = yaw
+		props["size"] = Vector3(float(Defs.BUILDINGS.stone_ford.size.x), 0.6, float(sf[2]))
 	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
 	props["pos"] = pos
 	if size != Vector3.ZERO:
