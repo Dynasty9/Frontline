@@ -18,6 +18,9 @@ extends Node3D
 ## particles.
 
 const LIFE := 120.0
+## How far the heat scorches the ground: burnt black to stubble near the middle,
+## browned and withered further out, the green only coming back past this.
+const SCORCH_R := 260.0
 const VOLUME_SHADER := preload("res://scripts/shaders/nuke_volume.gdshader")
 const BOX := Vector3(560.0, 440.0, 560.0)
 const SHOCK_BOX := Vector3(780.0, 440.0, 780.0)  # (wide enough for the shock's ring, while it runs)
@@ -33,6 +36,7 @@ var _light: OmniLight3D
 var _flash: ColorRect
 var _flash_layer: CanvasLayer
 var _shook := false
+var _scorched := 0.0  # how far out the heat has burnt the ground so far (m)
 var _shake_at := 0.0
 
 
@@ -85,6 +89,7 @@ func _ready() -> void:
 			vfx.explode(gz + Vector3(cos(a), 0.0, sin(a)) * 34.0 + Vector3(0, 0.4, 0), 2.2, "he")
 	if world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(gz, 70.0, 1.0)  # the grass burnt off round ground zero
+		_scorch_to(SCORCH_R * 0.2)
 	# the sound: the crack, then the long roll of it, when it gets here
 	var late := Sfx.travel_time(gz) if d < 400.0 else minf(d / Sfx.SOUND_SPEED, 8.0)
 	_play_later("nuke_boom", late, 8.0 - clampf(d / 120.0, 0.0, 14.0))
@@ -94,6 +99,50 @@ func _ready() -> void:
 	_shake_at = late
 	world.stat("nuke_fx")
 	_step()
+
+
+## Burns the ground out to `to` metres from ground zero, the ring past what's
+## burnt already (the heat flash takes everything in sight at once; painted a
+## ring a frame so the map's few hundred thousand cells don't all land in one
+## frame). Ragged, the way a fire front is, never quite round.
+func _scorch_to(to: float) -> void:
+	if world.atmo == null or world.atmo.grass == null or to <= _scorched:
+		return
+	var grass: Grass = world.atmo.grass
+	var img: Image = grass.scar_img
+	var half := float(MapDims.HALF)
+	var ri := int(ceil(to)) + 1
+	var cx := floori(gz.x + half)
+	var cz := floori(gz.z + half)
+	var from := _scorched
+	for z: int in range(maxi(0, cz - ri), mini(MapDims.N, cz + ri + 1)):
+		var dz := z + 0.5 - half - gz.z
+		if absf(dz) > to:
+			continue
+		# (only the cells of this row inside the ring)
+		var span := sqrt(maxf(0.0, to * to - dz * dz))
+		var inner := sqrt(maxf(0.0, from * from - dz * dz)) if absf(dz) < from else 0.0
+		for side: int in [-1, 1]:
+			var a := floori(gz.x + half + side * inner)
+			var b := floori(gz.x + half + side * span)
+			for x: int in range(mini(a, b), maxi(a, b) + 1):
+				if x < 0 or x >= MapDims.N:
+					continue
+				var dx := x + 0.5 - half - gz.x
+				var d := sqrt(dx * dx + dz * dz)
+				if d < from or d > to:
+					continue
+				var ang := atan2(dz, dx)
+				var rag := 1.0 + 0.14 * sin(ang * 5.0 + 1.3) + 0.08 * sin(ang * 13.0 - 0.4) + 0.05 * sin(d * 0.21 + ang * 3.0)
+				var f := d / (SCORCH_R * rag)
+				var v := 1.0 if f < 0.27 else clampf(0.78 - (f - 0.27) * 1.07, 0.0, 0.78)
+				if v <= 0.0:
+					continue
+				var cur := img.get_pixel(x, z)
+				if v > cur.r:
+					img.set_pixel(x, z, Color(v, cur.g, 0.0))
+	grass.scar_changed(Rect2i(cx - ri, cz - ri, ri * 2 + 1, ri * 2 + 1))
+	_scorched = to
 
 
 func _build_volume() -> void:
@@ -136,6 +185,9 @@ func _play_later(snd: String, after: float, vol: float) -> void:
 
 func _process(dt: float) -> void:
 	tt += dt
+	# the ground burnt outwards with the heat, behind the shock front
+	if _scorched < SCORCH_R:
+		_scorch_to(minf(SCORCH_R, SCORCH_R * (0.2 + tt * 0.32)))
 	if tt > LIFE:
 		if world.atmo:
 			world.atmo.fallout_haze = 0.0
