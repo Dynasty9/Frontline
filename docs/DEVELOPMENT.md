@@ -396,6 +396,7 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       sprints, -0.5 crouches, -1 goes prone), aim (the bearing he looks along, radians to the left
                                                       of up the map), pitch, fire, ads (rifle up to his eye), jump, melee, missile (reload), smoke (a grenade)
 --drop-board=SECONDS / --drop-leave=SECONDS           he climbs into the vehicle beside him then / the player hands back what he has then
+--drop-climb=SECONDS                                  he climbs the tower at his feet then (Vantage), or comes down the one he is up
 --blast-at=X,Z,SIZE,TIME                              a real explosion at that spot and time (physics tests);
 --destroy-near=X,Z,KIND,TIME                          the structure of that kind nearest X,Z destroyed at that time (a single house_wall, say)
                                                       X,Z of "f,DX" is DX metres beside the camera's focus (or "v:KIND,DX"
@@ -474,6 +475,7 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       enemy about: they bound there by teams and clear the houses
 --scenario=breach                                     a fighter cell holed up in a house; two rifle squads and a gun team clear it
 --scenario=church                                     the parish church held by a fighter cell; two squads clear it by its west door and south porch
+--scenario=towers                                     a church tower, clock tower, water tower and radar mast; a squad sent up the clock tower sees a cell beyond the hedges
 --scenario=hidden                                     men and a tank behind houses and in a wood, a Rebel cell in sight past a
                                                       third house, all holding fire: the stage for the hidden-unit shapes
 --scenario=storeys                                    a house on two floors with a wing; a charge blows in a front wall

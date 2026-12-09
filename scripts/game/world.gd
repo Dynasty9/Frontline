@@ -38,6 +38,7 @@ var prof := {}
 # Static scenery still participates in combat and fire, but has no building
 # simulation. Keep the small working sets independent of the map's tree count.
 var sim_structures: Array[Structure] = []
+var vantages: Array[Structure] = []  # towers a man can climb and fight from (Vantage)
 ## Counts the scenery the minimap draws coming and going (floors, roofs,
 ## bridges and tall walls), so it can tell when to bake its
 ## map again without walking every tree and wall on the map to find out.
@@ -746,6 +747,8 @@ func _register(e: Entity) -> void:
 		mark_static_dirty(e)
 		if e.skind in Structure.SIM_KINDS:
 			sim_structures.append(e)
+		if e.skind in Vantage.KINDS:
+			vantages.append(e)
 		if e.skind == "fob":
 			fob_structures.append(e)
 	elif e is Projectile:
@@ -793,6 +796,7 @@ func despawn(e: Entity) -> void:
 		_dirty_static.erase(e.eid)
 		sim_structures.erase(e)
 		fob_structures.erase(e)
+		vantages.erase(e)
 		_shash_remove(e)
 		if terrain:
 			terrain.structure_changed(e, false)
@@ -3139,6 +3143,22 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 					send_msg_to(peer, "alert", "No bank within reach to step off onto.")
 			else:
 				pilot.free_body(peer)
+		"climb":
+			# his commander up the tower at his feet, or (up one, or with no
+			# target) down it again (Vantage, CommanderBody)
+			var me := pilot.in_hand(peer)
+			if me != null:
+				var tw = entities.get(int(d.get("target", 0)))
+				if me.perch >= 0 or me._down != null:
+					if me.perch >= 0:
+						me.release_mount()
+				elif Vantage.is_vantage(tw) and tw.built and Defs.flat(Vantage.foot(tw) - me.position).length() < CommanderBody.REACH + 1.0:
+					if Vantage.free_spot(tw, me.team) < 0:
+						send_msg_to(peer, "alert", "No room up there, or the enemy holds it.")
+					else:
+						me.start_man(tw)
+						me.stop_moving()
+						stat("commander_climb")
 		"drop":
 			# his commander, by parachute over that spot (or, with one on the
 			# field already, back into him): see Pilot.drop
@@ -3345,7 +3365,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
-			if st is Structure and st.team == team:
+			# (a tower anyone may climb, whoever built it: Vantage)
+			if st is Structure and (st.team == team or Vantage.is_vantage(st)):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_enter(st)

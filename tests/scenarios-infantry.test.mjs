@@ -58,6 +58,17 @@ scenarioTests([
     },
   },
   {
+    scenario: "towers",
+    seed: 1,
+    secs: 40,
+    does: "a squad sent up the clock tower; a gun team's gunner up the water tower and a man up a roof ladder of their own accord",
+    check: async (f) => {
+      f.atLeast("vantage_ordered", 1, "the squad was sent up the clock tower");
+      f.atLeast("vantage_ai", 2, "the gun team and the squad in the yard each put a man up a tower");
+      f.atLeast("vantage_up", 6, "four up the clock tower, one up the water tower, one on the roof");
+    },
+  },
+  {
     scenario: "church",
     seed: 5,
     // (if the pair sent in first never calls it clear, the next go is 45 s on)

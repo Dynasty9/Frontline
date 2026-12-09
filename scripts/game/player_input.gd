@@ -1065,6 +1065,12 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		_marker(tgt.position, Color(1.0, 0.85, 0.3))
 		Sfx.ui("click")
 		return
+	if Vantage.is_vantage(tgt) and not sel_squads.is_empty() and not tgt.is_hostile_to(lt):
+		# a tower to climb (whoever's it is): men up it
+		world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
+		_marker(Vantage.foot(tgt), Color(0.6, 0.9, 1.0))
+		Sfx.ui("click")
+		return
 	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
 		# (a dug trench that's been knocked about is still a trench to get
 		# into: a click on it is a move into it, not a call for shovels)
@@ -1136,7 +1142,7 @@ func _unit_order(screen: Vector2, gp: Vector3, shift: bool, face: Vector3) -> vo
 	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "attack", "target": tgt.eid})
 		_marker(tgt.position, Color(1.0, 0.3, 0.25))
-	elif tgt is Structure and tgt.team == lt and tgt.is_mount():
+	elif tgt is Structure and ((tgt.team == lt and tgt.is_mount()) or Vantage.is_vantage(tgt)):
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "man", "target": tgt.eid})
 		_marker(tgt.position, Color(0.6, 0.9, 1.0))
 	else:
@@ -1561,7 +1567,7 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"]):
+	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"] or Vantage.is_vantage(h)):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO
