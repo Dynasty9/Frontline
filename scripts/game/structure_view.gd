@@ -574,11 +574,18 @@ func _process(_dt: float) -> void:
 		_settle_next_ms = Time.get_ticks_msec() + 1000
 		_requeue_settled()
 	var merging := Time.get_ticks_usec()
+	if World.load_prof:
+		World.lacc("scenery view: requesting+building", started)
 	merge_ready_blocks()
+	if World.load_prof:
+		World.lacc("scenery view: merging blocks", merging)
 	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
 		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), world.time])
 	world.vp("scenery construction", started)
+	var vstart := Time.get_ticks_usec()
 	_build_vehicles()
+	if World.load_prof:
+		World.lacc("scenery view: vehicle models (cars/wrecks)", vstart)
 
 
 ## The changed pieces left alone long enough, back in line to be merged.

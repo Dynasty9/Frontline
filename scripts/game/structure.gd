@@ -383,9 +383,12 @@ func set_view_active(value: bool) -> void:
 		world.structure_view.unbatch(self, not value)
 	view_active = value
 	if value and not srv and (built or (skind == "trench" and trench_depth() > 0.0)) and body == null:
+		var bt := Time.get_ticks_usec()
 		_make_body()
+		if World.load_prof:
+			World.lacc("collision bodies (structures)", bt)
 	if value and model == null:
-		var stamp := Time.get_ticks_usec() if _debug_slow else 0
+		var stamp := Time.get_ticks_usec() if _debug_slow or World.load_prof else 0
 		_streamed = true
 		_build_model()
 		_streamed = false
@@ -395,7 +398,10 @@ func set_view_active(value: bool) -> void:
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
 			_start_toss()
 		_burn_view()
-		if stamp and Time.get_ticks_usec() - stamp > 8000:
+		if World.load_prof:
+			World.lacc("model: structure " + skind, stamp)
+			World.lacc("models: all structures", stamp)
+		if stamp and _debug_slow and Time.get_ticks_usec() - stamp > 8000:
 			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time])
 	if _wreck_soot and value:
 		_update_wreck_soot()

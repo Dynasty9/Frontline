@@ -581,6 +581,18 @@ var _answer_ms := 0
 var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
 var _stage_us := 0
 var _debug_load := OS.has_environment("FL_DEBUG_LOAD")
+## (FL_DEBUG_LOAD) What the view spent on each kind of work while the battle
+## loaded, microseconds by key, printed once it has.
+static var load_us := {}
+static var load_prof := OS.has_environment("FL_DEBUG_LOAD")
+
+
+static func lacc(key: String, since: int) -> void:
+	load_us[key] = int(load_us.get(key, 0)) + Time.get_ticks_usec() - since
+	load_n[key] = int(load_n.get(key, 0)) + 1
+
+
+static var load_n := {}
 ## (FL_DEBUG_LOAD, a client) What each step of _load_tick has cost: the time
 ## spent in it, and the frames it was the step for (a step that waits, on the
 ## host or on the buildings in view, takes many frames and little time).
@@ -1531,6 +1543,8 @@ var _vprof_t := 0.0
 
 func vp(key: String, since: int) -> void:
 	var elapsed := Time.get_ticks_usec() - since
+	if load_prof:
+		lacc("vp: " + key, since)
 	vprof[key] = int(vprof.get(key, 0)) + elapsed
 	vp_usec += elapsed
 	if measure_ticks:
@@ -2243,6 +2257,15 @@ func _process(_dt: float) -> void:
 		_load_tick()
 		_step_us[step] += Time.get_ticks_usec() - began
 		_step_frames[step] += 1
+		if load_prof and step == 4:
+			# (the wait for the view to warm up: whole frames, drawing included)
+			var now := Time.get_ticks_usec()
+			if _lf_last > 0:
+				load_us["frame wall while warming"] = int(load_us.get("frame wall while warming", 0)) + now - _lf_last
+			_lf_last = now
+
+
+var _lf_last := 0
 
 
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
@@ -2532,6 +2555,11 @@ func _load_done() -> void:
 	if _debug_load:
 		for i in LOAD_STEPS.size():
 			print("LOAD view: %-26s %6d ms in %4d frames" % [LOAD_STEPS[i], _step_us[i] / 1000, _step_frames[i]])
+		var keys := load_us.keys()
+		keys.sort_custom(func(a, b): return int(load_us[a]) > int(load_us[b]))
+		for k in keys.slice(0, 40):
+			print("LOAD view cost: %-40s %7.1f ms  x%d" % [k, int(load_us[k]) / 1000.0, int(load_n.get(k, 0))])
+		load_prof = false
 		print("LOAD view: %d entities built %d ms and %d frames after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, Engine.get_frames_drawn() - _load_frame0, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN loaded %d entities: %s" % [entities.size(), ", ".join(_load_marks)])

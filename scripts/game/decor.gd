@@ -431,6 +431,13 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 
 
 func _process(dt: float) -> void:
+	var lt := Time.get_ticks_usec()
+	_process_inner(dt)
+	if World.load_prof:
+		World.lacc("street furniture (decor)", lt)
+
+
+func _process_inner(dt: float) -> void:
 	_mood_t -= dt
 	if _mood_t <= 0.0:
 		_mood_t = 1.0

@@ -4998,9 +4998,12 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		_last_view_pos = lod_pos
 		return
 	if model == null:
+		var lt := Time.get_ticks_usec()
 		model = SoldierModel.new()
 		add_child(model)
 		model.build(utype, team, eid * 31 + 7)
+		if World.load_prof:
+			World.lacc("models: soldiers (full)", lt)
 	model.visible = not hide_model
 	# off-screen men are posed a few times a second, distant ones every other
 	# or third frame, close ones every frame
