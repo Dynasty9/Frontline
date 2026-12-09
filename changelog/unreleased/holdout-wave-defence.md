@@ -4,6 +4,10 @@ summary = "A new mission: hold an HQ and three outposts against twelve ever-bigg
 kind = "new"
 headline = true
 
+[[screenshots]]
+file = "first-pick.jpg"
+caption = "The opening of a run: the first wave counting down, three outposts held, and the first pick of reinforcements."
+
 +++
 
 - **Twelve waves, three lanes:** the Rebels come down a valley towards FOB Bastion, more of them each time, with
