@@ -3799,7 +3799,7 @@ func _batter_view(_animate: bool) -> void:
 			# wheels and road wheels torn off and thrown clear: a third of them
 			# the first time, most of what's left the next
 			var share := 0.34 if _battered == 1 else 0.7
-			for w in wk.wheels:
+			for w: Variant in wk.wheels:  # Variant: a wheel already thrown may be freed
 				var wheel := w as Node3D
 				if wheel == null or not is_instance_valid(wheel) or wheel.get_parent() == debris or rng.randf() > share:
 					continue
