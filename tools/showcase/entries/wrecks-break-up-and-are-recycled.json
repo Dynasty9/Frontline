@@ -4,7 +4,7 @@
   "medium": "motion",
   "stage": "Off-screen game renders on the reference PC (tools/launch.py look, High, Forward+ on an RTX 3090): --scenario=wrecks --seed=1, five tanks knocked out side by side at every stage",
   "rationale": "The stages are best seen side by side in a still; the settling into the ground is motion, so a short clip shows it.",
-  "source_ref": "claude/project-thread-abni38 at f2a3a68 (code) and a7ae103 (entry)",
+  "source_ref": "claude/project-thread-abni38 at d625a423",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+, High preset, 1600x900, --fixed-fps 30",
     "stages": "--scenario=wrecks --seed=1 --nohud --focus=0,6 --zoom=36 --pitch=-30 --shot-at=8",
@@ -24,19 +24,19 @@
   "sources": [
     {
       "file": "changelog/unreleased/wrecks-break-up-and-are-recycled/stages.jpg",
-      "sha256": "24b2fd3c5a53f6d15ea3332d100b5dda43257937d869716d9f71cb3734fbea32"
+      "sha256": "1a2bbf0c0999a60b33a94f236008a19bc67b86bbbe2e408b9b15c738e3d84d10"
     },
     {
       "file": "changelog/unreleased/wrecks-break-up-and-are-recycled/close.jpg",
-      "sha256": "a513bfe071d9284654df0ab6f71d174a1c50668086d3d7cdf742be58c89fc85b"
+      "sha256": "811a67d624db29858a59abe96d64415a21b28246406fd1bb9f580860e1fe1d2e"
     },
     {
       "file": "changelog/unreleased/wrecks-break-up-and-are-recycled/clip.mp4",
-      "sha256": "6d8984eb6a5641b1d391c05029b3c4e665426c20654e1a95c140cfb5e0a96496"
+      "sha256": "9e083012a7cc4345ac762669dae251b14baf6ac7126f69d8c633e5adf504c690"
     },
     {
       "file": "changelog/unreleased/wrecks-break-up-and-are-recycled/clip-poster.jpg",
-      "sha256": "cd9afc02ad39e83b8c3852718af8398d134064e549ec23e4e265db3920295f85"
+      "sha256": "c6c64b79bfc4a33cea8a9d11d076d44894afe066f9f03fe5b1e61ee9cbb66eac"
     }
   ],
   "output": null
