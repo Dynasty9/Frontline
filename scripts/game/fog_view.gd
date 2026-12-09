@@ -17,6 +17,14 @@ const N := 256  # the sight map's pixels across
 const MARGIN := 128.0  # how far past the map's edge it reaches (m)
 const EVERY := 1.0 / 15.0
 const EDGE := 1.1  # the soft edge runs from 0.9 to 1.1 of each eye's reach
+## What ground out of sight is multiplied by (sRGB: the light before the
+## tonemapper, so 0.8 is about two thirds of it), by day and by night. A
+## heavier, bluer shade (0.6, 0.62, 0.68: a third of the light) laid a dull
+## grey-blue film over most of the field whenever the camera was zoomed out
+## past what the men could see; this marks the line as plainly and keeps the
+## ground's colour.
+const SHADE := Color(0.8, 0.81, 0.85)
+const SHADE_NIGHT := Color(0.86, 0.87, 0.9)
 
 var world: World
 var sight_tex: Texture2D  # white where your side sees, black where it doesn't
@@ -145,7 +153,7 @@ func _process(dt: float) -> void:
 			_light_rev = world.atmo.light_rev
 			# at night the whole field is dark already: out of sight is only a little darker
 			var night := world.atmo.by_mood({"night": 1.0, "rain_night": 1.0}, 0.0)
-			_mat.set_shader_parameter("shade", Color(0.6, 0.62, 0.68).lerp(Color(0.74, 0.76, 0.82), night) if night < 1.0 else Color(0.74, 0.76, 0.82))
+			_mat.set_shader_parameter("shade", SHADE.lerp(SHADE_NIGHT, night) if night < 1.0 else SHADE_NIGHT)
 	if not on:
 		return
 	_t -= dt
@@ -280,7 +288,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D sight_tex : hint_default_white, filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 // TERRAIN_TEXTURE_HELPER
-uniform vec3 shade : source_color = vec3(0.6, 0.62, 0.68);
+uniform vec3 shade : source_color = vec3(0.8, 0.81, 0.85);
 uniform float origin = -500.0;  // the sight map's corner (m)
 uniform float span = 1000.0;  // and how much ground it covers
 
