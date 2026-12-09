@@ -331,13 +331,15 @@ func check_bouncing_clods(field: World, p: Vector3) -> void:
 	check(not physics._chunks.is_empty(), "The impact throws visible clods")
 	for i in physics._chunks.size():
 		var entry: Array = physics._chunks[i]
-		var pivot: Node3D = entry[1]
-		var piece := pivot.get_child(0) as MeshInstance3D if pivot.get_child_count() else null
-		check(piece != null and piece.mesh == Res.alpine_stone(i), "Each clod uses its terrain stone variant")
-		if piece:
-			var collider := entry[0].get_child(0) as CollisionShape3D
-			check(piece.scale.is_equal_approx((collider.shape as BoxShape3D).size * 0.5), "The clod fits its physical dimensions")
+		check(PhysicsFx.chunk_mesh(entry[1]) == Res.alpine_stone(i), "Each clod uses its terrain stone variant")
+		var collider := (entry[0] as Node).get_child(0) as CollisionShape3D
+		check((entry[6] as Vector3).is_equal_approx((collider.shape as BoxShape3D).size * 0.5), "The clod fits its physical dimensions")
 	physics.debris(p, Color.GRAY, 1)
-	var debris := physics._chunks.back()[1] as MeshInstance3D
-	check(debris != null and Res.box_size(debris.mesh) != Vector3.ZERO, "Manufactured debris retains its cut edges")
+	check(Res.box_size(PhysicsFx.chunk_mesh(physics._chunks.back()[1])) != Vector3.ZERO, "Manufactured debris retains its cut edges")
+	# (all of them drawn by a MultiMesh per shape: a few draw calls, not one each)
+	physics._process(0.016)
+	var drawn := 0
+	for mi: MultiMeshInstance3D in physics._chunk_draw:
+		drawn += mi.multimesh.visible_instance_count
+	check(drawn == physics._chunks.size(), "Every clod and splinter is drawn (%d of %d)" % [drawn, physics._chunks.size()])
 	physics.free()
