@@ -968,7 +968,20 @@ const perf = (over = {}) => ({
 	settings: { quality: 'High', resolution: '2560x1440', thread_model: 'separate', units: 480, map_m: 2048 },
 	columns: ['t', 'ms', 'p95', 'sim', 'gpu'],
 	rows: Array.from({ length: 700 }, (_, i) => [i, 19, 31, 6, 16, 999]),
-	hitches: [{ t: 120.5, ms: 140, cause: 'view scripts 90 ms, most of it soldiers', sim: 4, view: 90, views: [['soldiers', 60.2], ['hud', 9]], sims: [['soldiers', 3]] }],
+	hitches: [
+		{
+			t: 120.5,
+			ms: 140,
+			cause: 'view scripts 90 ms, most of it soldiers',
+			sim: 4,
+			view: 90,
+			views: [
+				['soldiers', 60.2],
+				['hud', 9],
+			],
+			sims: [['soldiers', 3]],
+		},
+	],
 	errors: [{ text: 'Invalid mesh', where: 'mesh_add_surface (mesh_storage.cpp:300)', count: 2 }],
 });
 
@@ -1047,7 +1060,10 @@ const nodeMissing = (n) => ({
 		assert.equal(one.data.report.body.perf.rows.length, 600); // the last ten minutes, no more
 		assert.deepEqual(one.data.report.body.perf.rows.at(-1), [699, 19, 31, 6, 16]); // only the columns named
 		assert.equal(one.data.report.body.perf.hitches[0].cause, 'view scripts 90 ms, most of it soldiers');
-		assert.deepEqual(one.data.report.body.perf.hitches[0].views, [['soldiers', 60.2], ['hud', 9]]); // what the stutter went on, kept
+		assert.deepEqual(one.data.report.body.perf.hitches[0].views, [
+			['soldiers', 60.2],
+			['hud', 9],
+		]); // what the stutter went on, kept
 	});
 
 	test('a battle that ran badly is marked so', async () => {
