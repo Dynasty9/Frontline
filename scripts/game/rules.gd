@@ -354,7 +354,7 @@ func spend(team: int, pos: Vector3, amount: int) -> bool:
 		total += int(f.supply)
 	if total < amount:
 		return false
-	arr.sort_custom(func(a, b): return a[0] < b[0])
+	arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
 	for it in arr:
 		if it[1].supply >= amount:
 			it[1].supply -= amount
@@ -444,6 +444,13 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		props["skind"] = "bridge"
 		props["variant"] = v
 		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
+	if kind == "stone_ford":
+		# (laid on the ford nearest the click, square across the stream)
+		var sf := world.stone_ford_at(pos)
+		pos = sf[0]
+		yaw = sf[1]
+		props["yaw"] = yaw
+		props["size"] = Vector3(float(Defs.BUILDINGS.stone_ford.size.x), 0.6, float(sf[2]))
 	pos.y = world.terrain.landform.height(pos) if world.terrain != null else 0.0
 	props["pos"] = pos
 	if size != Vector3.ZERO:
@@ -555,7 +562,7 @@ func rebuild_network(team: int) -> void:
 	if depot == null:
 		return
 	var list := fobs(team)
-	list.sort_custom(func(a, b): return a.completed_order < b.completed_order)
+	list.sort_custom(func(a, b) -> bool: return a.completed_order < b.completed_order)
 	var nodes := [depot]
 	var polys := []
 	for f in list:
@@ -824,6 +831,26 @@ func capture_fob(f: Structure, new_team: int) -> void:
 	rebuild_network(old)
 	rebuild_network(new_team)
 	_check_victory()
+
+
+## A wrecked FOB shelled flat (Structure._razed): gone, as if it had been
+## taken, but nobody gets its dump. (f has already been despawned.)
+func fob_razed(f: Structure, old: int) -> void:
+	world.battle.fob_razed(f, old)
+	world.send_msg(old, "alert", "FOB %s has been razed to the ground! Everything in its dump is lost." % f.sname, f.position)
+	world.send_msg(1 - old, "info", "The enemy's FOB %s has been razed." % f.sname, f.position)
+	rebuild_network(old)
+	_check_victory()
+
+
+## A side's HQ overrun (Structure._hq_tick): the battle is over.
+func capture_hq(hq: Structure, taker: int) -> void:
+	world.stat("hq_captured")
+	world.battle.hq_captured(hq, taker)
+	world.send_msg(taker, "info", "We've taken the enemy HQ!", hq.position)
+	world.send_msg(hq.team, "alert", "Our HQ has fallen!", hq.position)
+	if world.mission == null:
+		world.declare_winner(taker)
 
 
 ## A town or village changes hands: its flag comes down, whatever is in the
@@ -1561,7 +1588,7 @@ func team_summary() -> Array:
 			intel[id] = [it[1], String(MapSymbols.vehicle_symbol(e2.vkind)[0]) if e2 is Vehicle else "inf", age2]
 		var il := intel.values()
 		if il.size() > 80:
-			il.sort_custom(func(a, b): return float(a[2]) < float(b[2]))
+			il.sort_custom(func(a, b) -> bool: return float(a[2]) < float(b[2]))
 			il = il.slice(0, 80)
 		# the towns held: [eid, name, in the dump, status, supply a minute, the FOB its trucks run to]
 		var tl := []

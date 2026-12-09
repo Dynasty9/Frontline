@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/steadier-tank-cameras.md",
+  "summary": "PilotView._ride: on the ground the pilot camera's height follows the ground under the hull's whole length on a critically damped spring (per view: seat 0.14 s, hatch 0.18 s, sight 0.22 s, outside 0.25 s), instead of snapping to the ground under the hull's middle each frame.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A change in camera motion: a still can't show it. tests/unit/pilot_camera_ride.gd measures it: over a sharp 1 m ridge at 8 m/s the view rises 0.19-0.27 m instead of 1 m and its hardest jolt is 2-4% of the hull's; washboard ruts shake it 14-27% as much.",
+  "source_ref": "claude/project-thread-sqx07i",
+  "sources": [],
+  "output": null
+}

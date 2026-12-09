@@ -35,7 +35,6 @@ var t0 := 0.0
 var fire_t := 0.0
 var quiet_t := 0.0
 var done := false
-var caught := 0  # enemies in the killing zone when it was sprung
 
 
 static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Vector3) -> AmbushPlan:
@@ -48,7 +47,7 @@ static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Ve
 	p.rally = w.nav.nearest_walkable(kz_pos + p.side * (STANDOFF + 30.0))
 	# the gun at the end with more cover round it
 	var best := -1e9
-	for e in [-1.0, 1.0]:
+	for e: float in [-1.0, 1.0]:
 		var gp: Vector3 = kz_pos + p.side * STANDOFF * 0.75 + p.road * e * (KZ_HALF + 8.0)
 		var s := 1.0 - w.terrain.concealment(gp) + float(w.terrain.cov[w.terrain.idx_of(gp)]) * 0.2
 		if s > best:
@@ -60,13 +59,10 @@ static func make(w: World, q: Squad, kz_pos: Vector3, along: Vector3, toward: Ve
 	q.shown_order = "ambush"
 	var ld := q.get_leader()
 	if ld:
-		ld.say(Barks.AMBUSH[1 if q.team == 1 else 0][w.rng.randi() % Barks.AMBUSH[1 if q.team == 1 else 0].size()], true)
+		var lines: Array = Barks.AMBUSH[1 if q.team == 1 else 0]
+		ld.say(lines[w.rng.randi() % lines.size()], true)
 	w.stat("ambush_set_out")
 	return p
-
-
-func info() -> Array:
-	return [phase, kz, road, side]
 
 
 func tick() -> void:
@@ -94,7 +90,7 @@ func tick() -> void:
 		"wait":
 			_wait(alive)
 		"spring":
-			_fire(alive)
+			_fire()
 
 
 ## In a fight of its own on the way (not just gunfire somewhere): the ambush
@@ -123,7 +119,7 @@ func _occupy(alive: Array) -> void:
 			line.append(m)
 	if line.size() >= 4:
 		# the man furthest from the gun's end watches the far approach
-		line.sort_custom(func(a, b): return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
+		line.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
 		guard = line.pop_front()
 	var face := -side
 	var lc: Vector3 = world.nav.nearest_walkable(kz + side * STANDOFF)
@@ -152,7 +148,6 @@ func _post(m: Soldier, p: Vector3, face: Vector3) -> void:
 	m.leash = 3.0
 
 
-
 ## Lying in wait: sprung when they're in the killing zone, or the moment the
 ## ambush is found.
 func _wait(alive: Array) -> void:
@@ -177,7 +172,7 @@ func _wait(alive: Array) -> void:
 			if Defs.flat(e.position - m.position).length() < 14.0:
 				close = true  # walked right into one of us
 	if found or close or vehicle or inside >= 2 or (inside >= 1 and world.time - quiet_t > 4.0 and quiet_t > 0.0):
-		_spring(alive, inside)
+		_spring(inside)
 		return
 	if inside == 1 and quiet_t <= 0.0:
 		quiet_t = world.time  # let the rest of them come on into it
@@ -187,9 +182,8 @@ func _wait(alive: Array) -> void:
 		_give_up("nobody came")
 
 
-func _spring(alive: Array, inside: int) -> void:
+func _spring(inside: int) -> void:
 	phase = "spring"
-	caught = inside
 	fire_t = world.time
 	quiet_t = 0.0
 	sq.ambush = false
@@ -205,7 +199,7 @@ func _spring(alive: Array, inside: int) -> void:
 
 ## A short, violent burst of fire into the killing zone; then away before
 ## they can bring their weight down.
-func _fire(alive: Array) -> void:
+func _fire() -> void:
 	var live := 0
 	for e in world.units_near(kz, KZ_HALF + 25.0):
 		if e.team != sq.team and e.team >= 0 and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and not (e is Vehicle and e.is_air()):

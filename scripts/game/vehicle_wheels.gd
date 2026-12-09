@@ -18,7 +18,7 @@ const TYRE_LETTERS := Color(0.14, 0.145, 0.135)
 ## side along the axle (-1.0 or 1.0; 0.0 shows both): the one against the
 ## door, cab or panel that carries it. It gets what a running wheel's inner
 ## face gets: no letters, no stud or hand holes and the coarse lip.
-static func pneumatic(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col = null, profile := "offroad", register := true, hidden := 0.0) -> Node3D:
+static func pneumatic(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col: Variant = null, profile := "offroad", register := true, hidden := 0.0) -> Node3D:
 	if register:
 		hidden = 0.0
 	# A car's road wheel is a car wheel, not a truck's: see _car_wheel. Trucks
@@ -143,7 +143,7 @@ static func _faces(hidden: float) -> Array[float]:
 ## and four lug nuts on it (a Grizzly's 4/110 pattern). The truck wheel's
 ## broad hub and eight nuts on both faces read as a lorry's at the battle
 ## camera. Its detail is on the outer face (both on a spare).
-static func _atv_wheel(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, hub_kind: String, hub_col, register: bool, hidden := 0.0) -> Node3D:
+static func _atv_wheel(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, hub_kind: String, hub_col: Variant, register: bool, hidden := 0.0) -> Node3D:
 	var pv := k._pivot(parent, pos)
 	var rim: Color = hub_col if hub_col is Color else Color(0.45, 0.46, 0.45)
 	k._add(pv, _carcass(), "rubber", TYRE, Vector3.ZERO, AXLE, Vector3(r, w / 0.50, r))
@@ -186,7 +186,7 @@ static func _atv_wheel(k: VehicleModels, parent: Node3D, pos: Vector3, r: float,
 ## outer face only (the inner one faces the chassis); a spare details both,
 ## and a carrier's stud runs through its centre to either face of the old hub.
 ## About half the vertices of the truck wheel it replaces.
-static func _car_wheel(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, hub_kind: String, hub_col, register: bool, hidden := 0.0) -> Node3D:
+static func _car_wheel(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, hub_kind: String, hub_col: Variant, register: bool, hidden := 0.0) -> Node3D:
 	var pv := k._pivot(parent, pos)
 	var dark := hub_kind != "steel"
 	var trim := not dark and r < 0.36
@@ -705,7 +705,7 @@ static func _mesh(verts: PackedVector3Array, norms: PackedVector3Array, idx: Pac
 
 ## Twin road wheels leave space for the track guide teeth. Spoked wheels retain
 ## their characteristic pressed ribs; rubber tyres never receive road tread.
-static func road(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, mat := "gunmetal_w", col = null, spokes := 0, rubber := true) -> Node3D:
+static func road(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, mat := "gunmetal_w", col: Variant = null, spokes := 0, rubber := true) -> Node3D:
 	var pv := k._pivot(parent, pos)
 	# (a steel idler, rubber false, is never swapped: it outlasts the tyres)
 	var swapped: Variant = _swapped(k, parent, pos, 31, col) if rubber else null
@@ -769,7 +769,7 @@ static func road(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: fl
 ## else null. `col` is the wheel's own paint, if it has one.
 const SWAP_PAINTS: Array[Color] = [Color(0.23, 0.26, 0.17), Color(0.47, 0.41, 0.29), Color(0.16, 0.17, 0.15)]
 
-static func _swapped(k: VehicleModels, parent: Node3D, pos: Vector3, salt: int, col) -> Variant:
+static func _swapped(k: VehicleModels, parent: Node3D, pos: Vector3, salt: int, col: Variant) -> Variant:
 	if k.wreck or k.surface_family != "armor":
 		return null
 	var rng := VehicleCargo.kit(k, parent, pos, salt)
@@ -805,7 +805,7 @@ static func _road_tyre(r: float, h: float) -> ArrayMesh:
 ## face, a hub that runs on through the inboard side as its stub axle, and the
 ## hub bolts on the outer face (the side pos.x points to). Rollers are static:
 ## nothing is registered, so the wheel animation is unchanged.
-static func roller(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, mat := "gunmetal_w", col = null) -> void:
+static func roller(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: float, mat := "gunmetal_w", col: Variant = null) -> void:
 	var pv := k._pivot(parent, pos)
 	# Up to eight a vehicle, mostly behind the skirts: a few cheap cylinders.
 	for side: float in [-1.0, 1.0]:
@@ -828,7 +828,7 @@ static func roller(k: VehicleModels, parent: Node3D, pos: Vector3, r: float, w: 
 ## face is (see pneumatic's `hidden`), about 3.5k vertices fewer on a truck's
 ## spare. Vector3.INF, or a point in the wheel's own plane (a cradle's), keeps
 ## both faces finished, for a spare seen from either side.
-static func spare(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, rot := Vector3.ZERO, mat := "gunmetal_w", col = null, profile := "offroad", against := Vector3.INF) -> void:
+static func spare(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, rot := Vector3.ZERO, mat := "gunmetal_w", col: Variant = null, profile := "offroad", against := Vector3.INF) -> void:
 	var mount := k._pivot(parent, pos)
 	mount.basis = Basis.from_euler(rot) * Basis.from_euler(AXLE).inverse()
 	var hidden := 0.0
@@ -863,7 +863,7 @@ static func spare(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float,
 ## for the bracket between it and `mount`, the clamp nut up to 2.5 cm proud of
 ## the tyre, the swing arm's latch and hinge leaves, and the strap's ring plate
 ## 4 cm round `mount`.
-static func carrier(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, rot: Vector3, style: String, mount: Vector3, mat := "gunmetal_w", col = null) -> void:
+static func carrier(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, rot: Vector3, style: String, mount: Vector3, mat := "gunmetal_w", col: Variant = null) -> void:
 	var r := radius
 	var hw := width * 0.5
 	var hub := width * 0.445  # the ends of pneumatic's hub
@@ -951,7 +951,7 @@ static func carrier(k: VehicleModels, parent: Node3D, pos: Vector3, radius: floa
 
 ## The hub plate a spare is bolted to, from `back` (the carrier's face) to the
 ## inner end of the wheel's hub.
-static func _hub_plate(k: VehicleModels, pv: Node3D, back: float, hub: float, r: float, mat: String, col) -> void:
+static func _hub_plate(k: VehicleModels, pv: Node3D, back: float, hub: float, r: float, mat: String, col: Variant) -> void:
 	var thick := maxf(0.012, -hub - back)
 	k._add(pv, drum(r * 0.3, r * 0.3, thick, 12), mat, col, Vector3(0, 0, -hub - thick * 0.5), Vector3(PI / 2, 0, 0), Vector3.ONE, false)
 
@@ -975,7 +975,7 @@ static func _strap(k: VehicleModels, parent: Node3D, pv: Node3D, pos: Vector3, m
 
 
 ## A flat strip from `a` to `b`, `width` across in the pivot's Y and `thick`.
-static func _band(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width: float, thick: float, mat: String, col) -> void:
+static func _band(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, width: float, thick: float, mat: String, col: Variant) -> void:
 	var along := (b - a).normalized()
 	var x := (Vector3.UP - along * along.dot(Vector3.UP)).normalized()
 	k._box(parent, Vector3(width, a.distance_to(b), thick), (a + b) * 0.5, mat, col, Basis(x, along, x.cross(along)).get_euler(), false)
@@ -988,7 +988,7 @@ static func _band(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, widt
 ## to: the pressed disc, or the outer ring where twin rings cover it) shows
 ## its lightening holes between the bolts that hold it to the hub, and the
 ## hub ends in a short boss and its cap instead of a long stub.
-static func sprocket(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, mat: String, col = null, teeth := 8, twin := false) -> Node3D:
+static func sprocket(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, mat: String, col: Variant = null, teeth := 8, twin := false) -> Node3D:
 	var pv := k._pivot(parent, pos)
 	var rows: Array = [-0.3, 0.3] if twin else [0.0]
 	var w := width * (0.2 if twin else 0.7)

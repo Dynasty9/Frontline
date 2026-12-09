@@ -324,6 +324,20 @@ func fob_captured(f: Structure, new_team: int) -> void:
 		world.send_moment(f.team, "loss", "FOB %s lost" % f.sname, f.position)
 
 
+## A wrecked FOB shelled flat: the side that did it scores it as ground
+## taken, whoever fired the last round.
+func fob_razed(f: Structure, old: int) -> void:
+	var by := 1 - old
+	var w: Array = f.hit_by
+	add(int(w[0]) if w.size() >= 2 and int(w[1]) == by else _taker(f.position, 60.0, by), by, "captures")
+	_event(by, "fob", "%s razed FOB %s" % [Defs.TEAM_NAMES[by], f.sname])
+
+
+func hq_captured(hq: Structure, taker: int) -> void:
+	add(_taker(hq.position, Defs.HQ_RADIUS, taker), taker, "captures")
+	_event(taker, "fob", "%s took the %s HQ" % [Defs.TEAM_NAMES[taker], Defs.TEAM_NAMES[hq.team]])
+
+
 func town_captured(tn: Structure, new_team: int) -> void:
 	add(_taker(tn.zone_c, tn.zone_r, new_team), new_team, "towns")
 	_event(new_team, "town", "%s took %s" % [Defs.TEAM_NAMES[new_team], tn.sname])
@@ -498,7 +512,7 @@ func report(view: int) -> Dictionary:
 			var h: Dictionary = heroes[eid]
 			if int(h.team) == t:
 				best.append(h)
-		best.sort_custom(func(a, b): return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
+		best.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
 		he.append_array(best.slice(0, 8))
 	# the record runs right up to now
 	var tl: Array = timeline.duplicate()
@@ -594,7 +608,7 @@ static func service_record(w: World) -> Dictionary:
 ## 80 samples and the last 60 events, numbers rounded.
 static func trim_report(r: Dictionary) -> Dictionary:
 	var out := {}
-	for k in ["t", "over", "winner", "full", "view", "every", "mission"]:
+	for k: String in ["t", "over", "winner", "full", "view", "every", "mission"]:
 		if r.has(k):
 			out[k] = r[k]
 	out["players"] = compact(r.get("players", []))
@@ -606,7 +620,7 @@ static func trim_report(r: Dictionary) -> Dictionary:
 		for u in r.get("units", []):
 			if int(u.team) == t:
 				us.append(u)
-		us.sort_custom(func(a, b): return int(a.kills) + int(a.veh_kills) * 3 > int(b.kills) + int(b.veh_kills) * 3)
+		us.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh_kills) * 3 > int(b.kills) + int(b.veh_kills) * 3)
 		keep.append_array(us.slice(0, 30))
 	out["units"] = compact(keep)
 	var tl: Array = r.get("tl", [])

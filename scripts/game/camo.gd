@@ -342,7 +342,7 @@ uniform bool recolour_gear = false;
 uniform bool body = true;  // the body surface (cloth and vest), or the kit
 uniform bool print_digital = false;  // reuse the texture's own pixels
 uniform bool reprint = true;  // or leave the cloth's own print
-instance uniform vec2 camo_seed = vec2(0.0);
+instance uniform vec2 camo_seed : instance_index(7) = vec2(0.0);
 // CLOUD_SHADOW
 
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -421,7 +421,7 @@ static func swat_material(original: StandardMaterial3D, surface: int, pattern: S
 		m.set_shader_parameter("gear", gear)
 	if pattern != "" and surface == 0:
 		var p := cloth_preset(pattern)
-		for k in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:
+		for k: String in ["camo_style", "col_a", "col_b", "col_c", "col_d", "camo_e", "camo_mean", "camo_stretch"]:
 			m.set_shader_parameter(k, p[k])
 		# (UV runs about 2 m to the unit over this character)
 		m.set_shader_parameter("scale", float(p.scale) * 2.0)

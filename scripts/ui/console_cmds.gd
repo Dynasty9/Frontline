@@ -26,6 +26,7 @@ const LIST := [
 	["lose", "", "Loses the battle (or fails the mission) there and then."],
 	["supply", "[AMOUNT] [coalition | rebels]", "Delivers supply to your FOBs (or a side's), 1000 unless told."],
 	["research", "STEP | all [coalition | rebels]", "Finishes research at once for your side (or a side): one step and what it needs, or all of it."],
+	["weather", "[NAME]", "The battle's time of day and weather, for everyone in it: day, dawn, dusk, night, rain, snow... (Tab lists them). Alone, says what it is."],
 	["vet", "RANK | mixed [coalition | rebels]", "Sets the veterancy of every squad of your side (or a side): 0 green, 1 blooded, 2 veteran, 3 elite, or mixed."],
 	["god", "[on | off]", "God mode: put soldiers, squads and vehicles of either side down where you click, turn them, remove them."],
 	["draw", "[VIEW]", "Debug views: normal, overdraw (where see-through effects pile up), wireframe, unshaded, lighting, normals, shadows, ssao."],
@@ -130,6 +131,8 @@ func complete(cmd: String, args: PackedStringArray) -> Array:
 			return ["quick", "stop"]
 		"god":
 			return ["on", "off"]
+		"weather":
+			return SettingsPanel.weathers() if args.is_empty() else []
 		"supply":
 			return ["500", "1000", "5000"] if args.is_empty() else ["coalition", "rebels"]
 		"vet":
@@ -243,7 +246,7 @@ func c_why(_a: PackedStringArray) -> void:
 			con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
 		else:
 			var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
-			parts.sort_custom(func(x, y): return float(x[1]) > float(y[1]))
+			parts.sort_custom(func(x, y) -> bool: return float(x[1]) > float(y[1]))
 			var top: String = parts[0][0]
 			con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
 			match top:
@@ -278,7 +281,7 @@ func c_why(_a: PackedStringArray) -> void:
 			var k := _hitch_kind(h)
 			kinds[k] = int(kinds.get(k, 0)) + 1
 		var ks := kinds.keys()
-		ks.sort_custom(func(x, y): return int(kinds[x]) > int(kinds[y]))
+		ks.sort_custom(func(x, y) -> bool: return int(kinds[x]) > int(kinds[y]))
 		var txt := []
 		for k in ks:
 			txt.append("%d %s" % [kinds[k], k])
@@ -320,7 +323,7 @@ static func _no_total(d: Dictionary) -> Dictionary:
 ## "fx 3.1 ms, soldiers 2.0 ms" from {name: ms}, the biggest first.
 static func _top_text(d: Dictionary, n: int) -> String:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y): return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
 	var out := []
 	for k in ks.slice(0, n):
 		out.append("%s %.1f ms" % [k, d[k]])
@@ -367,7 +370,7 @@ func c_top(_a: PackedStringArray) -> void:
 
 func _table(d: Dictionary, peaks: Dictionary, scale: float) -> void:
 	var ks := d.keys()
-	ks.sort_custom(func(x, y): return float(d[x]) > float(d[y]))
+	ks.sort_custom(func(x, y) -> bool: return float(d[x]) > float(d[y]))
 	for k in ks:
 		var v: float = float(d[k]) * scale
 		var bar := "#".repeat(clampi(roundi(v * 4.0), 0, 30))
@@ -463,7 +466,7 @@ func c_errors(_a: PackedStringArray) -> void:
 	if kinds.is_empty():
 		con.good("No engine errors or warnings logged since the game started.")
 		return
-	kinds.sort_custom(func(x, y): return int(x.count) > int(y.count))
+	kinds.sort_custom(func(x, y) -> bool: return int(x.count) > int(y.count))
 	con.head("Logged since the game started: %d errors, %d warnings (%.1f a second lately). The most frequent:" % [e.errors, e.warnings, con.probe.err_rate])
 	for k in kinds.slice(0, 12):
 		var line := "  %6dx  %s%s  (%s)" % [k.count, "warning: " if k.warning else "", String(k.text).left(110), k.where]
@@ -684,6 +687,24 @@ func c_research(args: PackedStringArray) -> void:
 		return
 	w.send_cmd({"t": "god_research", "key": key, "side": side})
 	con.out("Research %s done for the %s." % ["all" if key == "all" else String(Defs.UPGRADES[key].name), Defs.TEAM_NAMES[mine]])
+
+
+func c_weather(a: PackedStringArray) -> void:
+	var w := _solo_battle()
+	if w == null:
+		return
+	if a.is_empty():
+		con.out("The weather is %s. weather NAME changes it (Tab lists them)." % SettingsPanel.weather_name(String(w.mood)).to_lower())
+		return
+	var m := String(a[0]).to_lower()
+	if not m in SettingsPanel.weathers():
+		con.bad("No weather \"%s\". Tab lists them: %s." % [m, ", ".join(SettingsPanel.weathers())])
+		return
+	if m == String(w.mood):
+		con.out("It's %s already." % SettingsPanel.weather_name(m).to_lower())
+		return
+	w.send_cmd({"t": "god_weather", "mood": m})
+	con.out("Weather: %s, for everyone in the battle." % SettingsPanel.weather_name(m).to_lower())
 
 
 func c_god(a: PackedStringArray) -> void:
@@ -986,7 +1007,7 @@ func _bench_done() -> void:
 		r.save = b.x - float(r.ms)
 		r.gsave = b.y - float(r.gpu)
 		r.base = b.x
-	tried.sort_custom(func(x, y): return float(x.save) > float(y.save))
+	tried.sort_custom(func(x, y) -> bool: return float(x.save) > float(y.save))
 	var lo := INF
 	var hi := 0.0
 	var sum := 0.0
@@ -1048,7 +1069,7 @@ func _bench_end(msg: String) -> void:
 
 func c_report(_a: PackedStringArray) -> void:
 	var text := PackedStringArray(["Frontline performance report, %s" % Time.get_datetime_string_from_system(false, true), ""])
-	for c in ["sys", "why", "top", "render", "net", "hitches", "errors"]:
+	for c: String in ["sys", "why", "top", "render", "net", "hitches", "errors"]:
 		text.append("== %s ==" % c)
 		text.append_array(con.run_captured(c))
 		text.append("")

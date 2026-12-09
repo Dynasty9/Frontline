@@ -68,39 +68,39 @@ func _ready() -> void:
 	slider.custom_minimum_size.y = 24
 	slider.tooltip_text = "Battle timeline"
 	box.add_child(slider)
-	slider.drag_started.connect(func(): seeking = true)
-	slider.drag_ended.connect(func(changed: bool):
+	slider.drag_started.connect(func() -> void: seeking = true)
+	slider.drag_ended.connect(func(changed: bool) -> void:
 		seeking = false
 		if changed: seek(slider.value))
-	slider.value_changed.connect(func(value: float):
+	slider.value_changed.connect(func(value: float) -> void:
 		if not seeking and not busy: seek(value))
 	var row := HFlowContainer.new()
 	box.add_child(row)
 	playing = Button.new()
 	playing.text = "PAUSE"
-	playing.pressed.connect(func():
+	playing.pressed.connect(func() -> void:
 		speed = 1.0 if speed == 0 else 0.0
 		if speed == 0:
 			follow_live = false
 		playing.text = "PLAY" if speed == 0 else "PAUSE")
 	row.add_child(playing)
 	var rate := OptionButton.new()
-	for value in [0.25, 0.5, 1.0, 2.0, 4.0]:
+	for value: float in [0.25, 0.5, 1.0, 2.0, 4.0]:
 		rate.add_item("%s×" % value)
 	rate.select(2)
-	rate.item_selected.connect(func(i: int):
+	rate.item_selected.connect(func(i: int) -> void:
 		speed = [0.25, 0.5, 1.0, 2.0, 4.0][i]
 		follow_live = false
 		playing.text = "PAUSE")
 	row.add_child(rate)
 	var live := Button.new()
 	live.text = "LATEST"
-	live.pressed.connect(func(): seek(maxf(0.0, float(manifest.get("duration", 0)) - 1.0)))
-	live.pressed.connect(func(): follow_live = true)
+	live.pressed.connect(func() -> void: seek(maxf(0.0, float(manifest.get("duration", 0)) - 1.0)))
+	live.pressed.connect(func() -> void: follow_live = true)
 	row.add_child(live)
 	var follow := Button.new()
 	follow.text = "DIRECTOR"
-	follow.pressed.connect(func():
+	follow.pressed.connect(func() -> void:
 		if is_instance_valid(main.world) and main.world.director:
 			main.world.cam.user_moved = false
 			main.world.director.active = true
@@ -108,14 +108,14 @@ func _ready() -> void:
 	row.add_child(follow)
 	var viewpoint := Button.new()
 	viewpoint.text = "VIEW: BOTH"
-	viewpoint.pressed.connect(func():
+	viewpoint.pressed.connect(func() -> void:
 		if is_instance_valid(main.world) and main.world.director:
 			main.world.director.cycle_view()
 			viewpoint.text = "VIEW: " + (["COALITION", "REBELS"][main.world.view_team] if main.world.view_team >= 0 else "BOTH"))
 	row.add_child(viewpoint)
 	var exit_button := Button.new()
 	exit_button.text = "CLOSE REPLAY"
-	exit_button.pressed.connect(func():
+	exit_button.pressed.connect(func() -> void:
 		main.return_to_menu("")
 		queue_free())
 	row.add_child(exit_button)
@@ -210,6 +210,9 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 	if not state.team[0] is Dictionary or not state.team[1] is Dictionary or not state.get("report") is Dictionary or not state.get("winner") is int:
 		return false
 	if full and not _valid_roads(state.get("roads")):
+		return false
+	# (the weather: recordings from before it could change mid-battle have none)
+	if state.has("mood") and not (state.mood is String and Atmosphere.MOODS.has(state.mood)):
 		return false
 	var records = state.get("entities" if full else "spawn")
 	if not records is Array or records.size() > 100000:
@@ -384,6 +387,8 @@ func _apply(state: Dictionary, full: bool, effects: bool) -> void:
 	world.mission_info = state.mission
 	world.winner = int(state.get("winner", -1))
 	world.report = state.get("report", world.report)
+	if state.has("mood") and String(state.mood) != world.mood:
+		world.take_mood(String(state.mood))
 	if full:
 		world.report = state.get("report", {})
 		world._rpc_roads(state.get("roads", map.roads))
@@ -601,7 +606,7 @@ func _valid_map(value: Dictionary) -> bool:
 		return false
 	if not water.coast.is_empty() and (not water.coast.get("x") is float or not water.coast.get("s") is float):
 		return false
-	for key in ["rivers", "ponds", "fords", "bridges"]:
+	for key: String in ["rivers", "ponds", "fords", "bridges"]:
 		if not water.get(key) is Array or water[key].size() > 10000:
 			return false
 	for river in water.rivers:

@@ -141,6 +141,7 @@ const ACTIONS := [
 	["pilot_fire2", "Fire the second weapon", "Vehicle weapons and view", "pilot", -MOUSE_BUTTON_RIGHT, NONE, "The coaxial machine gun; a gunship's rockets."],
 	["pilot_missile", "Launch a missile", "Vehicle weapons and view", "pilot", KEY_R, -MOUSE_BUTTON_MIDDLE, "At the vehicle, aircraft or bunker nearest the sight."],
 	["pilot_smoke", "Smoke dischargers", "Vehicle weapons and view", "pilot", KEY_G, NONE, ""],
+	["pilot_mark", "Mark what the sight is on", "Vehicle weapons and view", "pilot", KEY_T, NONE, "As on foot: an enemy in the sight is enemy spotted, for your whole side; anything else, look here."],
 	["pilot_view", "Next view", "Vehicle weapons and view", "pilot", KEY_V, NONE, "Outside, the driver's or pilot's seat, the gunner's sight, the commander's hatch."],
 	["pilot_zoom", "Sight magnification", "Vehicle weapons and view", "pilot", KEY_Z, NONE, "The mouse wheel does the same."],
 	["pilot_exit", "Get out / hand the vehicle back", "Vehicle weapons and view", "pilot", KEY_F, KEY_M, "Its crew take over again. (Escape does the same.) Your commander climbs out beside her."],
@@ -158,6 +159,7 @@ const ACTIONS := [
 	["foot_reload", "Reload", "On foot", "foot", KEY_R, NONE, ""],
 	["foot_melee", "Melee (rifle butt)", "On foot", "foot", KEY_Q, NONE, "At an enemy within arm's reach in front of you."],
 	["foot_grenade", "Throw a grenade", "On foot", "foot", KEY_G, NONE, "Where you're looking, as far as an arm can put it."],
+	["foot_mark", "Mark what you're looking at", "On foot", "foot", -MOUSE_BUTTON_MIDDLE, KEY_T, "An enemy in your sights: enemy spotted, for your whole side (and the mark follows him while he's seen). Anything else: look here."],
 	["foot_use", "Get in a vehicle", "On foot", "foot", KEY_F, KEY_M, "Any vehicle of your side beside you: you take its controls."],
 	["foot_view", "First / third person", "On foot", "foot", KEY_V, NONE, ""],
 	["foot_map", "Back to the map", "On foot", "foot", KEY_B, NONE, "He holds where he stands, his own man, until you come back to him. (Escape does the same.)"],
@@ -493,7 +495,7 @@ func title(id: String) -> String:
 static func parse(s: String) -> int:
 	var t := s.strip_edges()
 	var low := t.to_lower().replace(" ", "")
-	for m in ["mouse4", "mouse5", "middlemouse"]:
+	for m: String in ["mouse4", "mouse5", "middlemouse"]:
 		if low.ends_with(m):
 			var btn: int = {"mouse4": MOUSE_BUTTON_XBUTTON1, "mouse5": MOUSE_BUTTON_XBUTTON2, "middlemouse": MOUSE_BUTTON_MIDDLE}[m]
 			var mods := (KEY_MASK_CTRL if "ctrl" in low else 0) | (KEY_MASK_SHIFT if "shift" in low else 0) | (KEY_MASK_ALT if "alt" in low else 0)

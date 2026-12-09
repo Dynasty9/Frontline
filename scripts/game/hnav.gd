@@ -350,7 +350,7 @@ static func _cost_by_script(navs: Array) -> void:
 		var h: HNav = navs[i]
 		var cls := todo[i]
 		if not cls.is_empty():
-			tasks.append(WorkerThreadPool.add_group_task(func(j: int): h._cluster_costs(cls[j]), cls.size(), -1, true, "Nav: entrance costs"))
+			tasks.append(WorkerThreadPool.add_group_task(func(j: int) -> void: h._cluster_costs(cls[j]), cls.size(), -1, true, "Nav: entrance costs"))
 	for g in tasks:
 		World.wait_group(g)
 	for q in range(0, alike.size(), 2):

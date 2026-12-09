@@ -1068,6 +1068,12 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		_marker(tgt.position, Color(1.0, 0.85, 0.3))
 		Sfx.ui("click")
 		return
+	if Vantage.is_vantage(tgt) and not sel_squads.is_empty() and not tgt.is_hostile_to(lt):
+		# a tower to climb (whoever's it is): men up it
+		world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
+		_marker(Vantage.foot(tgt), Color(0.6, 0.9, 1.0))
+		Sfx.ui("click")
+		return
 	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
 		# (a dug trench that's been knocked about is still a trench to get
 		# into: a click on it is a move into it, not a call for shovels)
@@ -1139,7 +1145,7 @@ func _unit_order(screen: Vector2, gp: Vector3, shift: bool, face: Vector3) -> vo
 	if tgt and tgt.is_hostile_to(lt) and tgt.seen_by_local():
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "attack", "target": tgt.eid})
 		_marker(tgt.position, Color(1.0, 0.3, 0.25))
-	elif tgt is Structure and tgt.team == lt and tgt.is_mount():
+	elif tgt is Structure and ((tgt.team == lt and tgt.is_mount()) or Vantage.is_vantage(tgt)):
 		world.send_cmd({"t": "unit", "soldier": sel_unit, "o": "man", "target": tgt.eid})
 		_marker(tgt.position, Color(0.6, 0.9, 1.0))
 	else:
@@ -1251,24 +1257,15 @@ func _clear_line() -> void:
 ## Click-and-drag a line of walls / trenches / wire / tank traps.
 func _update_line(gp: Vector3) -> void:
 	var def: Dictionary = Defs.BUILDINGS[place_kind]
-	var seg: float = def.size.x + (1.2 if place_kind == "tank_trap" else 0.0)
-	var to := Defs.flat(gp - place_a)
 	line_items.clear()
-	if to.length() < seg * 0.6:
+	var lay := line_layout(place_kind, place_a, gp, not Input.is_key_pressed(KEY_ALT))
+	if lay.is_empty():
 		for g in _line_ghosts:
 			g.visible = false
 		ghost.visible = true
 		return
 	ghost.visible = false
-	# lines run along the build grid: 45 degree headings from a whole-metre start
-	var dir := TrenchNet.snap_dir(to)
-	var yaw := atan2(-dir.z, dir.x)
-	var zig := place_kind == "trench" and not Input.is_key_pressed(KEY_ALT)
-	var lay: Array = []
-	var n := clampi(int(round(to.dot(dir) / seg)), 1, 24)
-	if place_kind == "trench":
-		lay = TrenchNet.layout(place_a, gp, zig, def.size.x, 24)
-		n = lay.size()
+	var n := lay.size()
 	var cost := int(def.cost)
 	var info: Dictionary = world.team_info[world.local_team] if world.local_team >= 0 else {}
 	var budget := int(info.get("supply", 0))
@@ -1283,13 +1280,9 @@ func _update_line(gp: Vector3) -> void:
 		if i >= n:
 			g.visible = false
 			continue
-		var p := place_a + dir * seg * (i + 0.5)
-		var y := yaw
-		var ln: float = def.size.x
-		if not lay.is_empty():
-			p = lay[i][0]
-			y = lay[i][1]
-			ln = lay[i][2]
+		var p: Vector3 = lay[i][0]
+		var y: float = lay[i][1]
+		var ln: float = lay[i][2]
 		var ok := world.placement_error(world.local_team, place_kind, p, y) == "" and budget >= cost
 		if ok:
 			budget -= cost
@@ -1304,6 +1297,27 @@ func _update_line(gp: Vector3) -> void:
 		if it[2]:
 			good += 1
 	ghost_err = "" if good > 0 else "Can't build any of these here."
+
+
+## The pieces of a line of `kind` dragged from `a` (already on the build
+## grid) to `b`: [[middle, yaw, length], ...]. Lines run along the build grid,
+## 45 degree headings from a whole-metre start, at most 24 pieces; a trench
+## zigzags (TrenchNet.layout) unless `zig` is off. [] if the drag is too short
+## for one. (God mode lays its lines out the same way.)
+static func line_layout(kind: String, a: Vector3, b: Vector3, zig := true) -> Array:
+	var def: Dictionary = Defs.BUILDINGS[kind]
+	var seg: float = def.size.x + (1.2 if kind == "tank_trap" else 0.0)
+	var to := Defs.flat(b - a)
+	if to.length() < seg * 0.6:
+		return []
+	if kind == "trench":
+		return TrenchNet.layout(a, b, zig, def.size.x, 24)
+	var dir := TrenchNet.snap_dir(to)
+	var yaw := atan2(-dir.z, dir.x)
+	var out := []
+	for i in clampi(int(round(to.dot(dir) / seg)), 1, 24):
+		out.append([a + dir * seg * (i + 0.5), yaw, float(def.size.x)])
+	return out
 
 
 func _confirm_line(keep: bool) -> void:
@@ -1374,6 +1388,18 @@ func _bridge_ghost(gp: Vector3) -> Vector3:
 
 var _bridge_cell := Vector2i(1 << 30, 0)
 var _bridge_span: Array = []
+
+
+## (placing a stone ford) Snapped to the ford nearest the cursor, square
+## across the stream and stretched from bank to bank.
+func _ford_ghost(gp: Vector3) -> Vector3:
+	var sf := world.stone_ford_at(gp)
+	if sf.is_empty():
+		ghost.scale = Vector3.ONE
+		return gp
+	place_yaw = sf[1]
+	ghost.scale = Vector3(1.0, 1.0, float(sf[2]) / (Defs.BUILDINGS.stone_ford.size as Vector2).y)
+	return sf[0]
 
 
 func _confirm_place(keep: bool) -> void:
@@ -1504,6 +1530,8 @@ func _view_process(dt: float) -> void:
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
 		if place_kind == "field_bridge":
 			gp = _bridge_ghost(gp)
+		elif place_kind == "stone_ford":
+			gp = _ford_ghost(gp)
 		gp.y = world.terrain.landform.height(gp)
 		if build_grid:
 			build_grid.position = Vector3(round(gp.x), gp.y + 0.04, round(gp.z))
@@ -1550,7 +1578,7 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"]):
+	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"] or Vantage.is_vantage(h)):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO

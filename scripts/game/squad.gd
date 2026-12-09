@@ -8,7 +8,7 @@ var sid := 0
 var team := 0
 var owner := 0
 var kind := ""
-var members: Array = []
+var members: Array[Soldier] = []
 var last_pos := Vector3.INF  # where the last of it fell (set as it's struck off)
 var known := {}  # eid -> {"e": Entity, "pos": Vector3, "t": float}
 var _combat_cache_t := -1.0
@@ -45,6 +45,8 @@ var plan = null  # AttackPlan this squad is part of (untyped: shared between squ
 var breach_by: Soldier = null  # the man clearing a house for the squad (see SoldierBrain)
 # battle drills and morale (see SquadBrain)
 var morale := -1.0  # 0-100 (set from the side's base on the first tick)
+var _keep_up: Structure = null  # (go_up) the tower its men stay up as the order's given
+var vantage_t := 0.0  # (AI) when it next looks for a tower to put a man up (Vantage.squad_tick)
 var vet := 0  # its rank: 0 green .. Veterancy.TOP (Veterancy)
 var vet_xp := 0.0  # (host) the experience it has earned
 var _in_fight := false  # (host) in a firefight since it was last quiet (Veterancy.XP_FIGHT when it comes out)
@@ -148,8 +150,8 @@ func remove(s: Soldier) -> void:
 		s.sid = 0
 
 
-func alive_members() -> Array:
-	var out := []
+func alive_members() -> Array[Soldier]:
+	var out: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.life == Soldier.Life.ALIVE:
 			out.append(m)
@@ -363,6 +365,9 @@ func _regroup() -> void:
 		ambush_plan = null
 	for m in members:
 		m.detached = false
+		# a man up a tower comes down for the new order (unless it's to go up it)
+		if m.perch >= 0 and m.task == "man" and m.mounted != _keep_up:
+			m._clear_task()
 
 
 func _assign(slots: Array, mems: Array) -> Array:
@@ -836,7 +841,9 @@ func order_board(v: Vehicle) -> void:
 
 
 func order_enter(st: Structure) -> void:
+	_keep_up = st if Vantage.is_vantage(st) else null
 	_regroup()
+	_keep_up = null
 	if st.skind == "trench":
 		if TrenchNet.has_dugout(st):
 			SquadBrain.shelter(self, st, true)
@@ -854,6 +861,11 @@ func order_enter(st: Structure) -> void:
 			m.cmd_garrison(st)
 		if not members.is_empty():
 			members[0].say(_pick(Barks.BUNKER), true)
+		return
+	if Vantage.is_vantage(st):
+		go_up(st, Vantage.room(st, team))
+		if not members.is_empty():
+			members[0].say(_pick(Barks.TOWER), true)
 		return
 	if st.is_mount():
 		var best: Soldier = null
@@ -876,6 +888,32 @@ func order_enter(st: Structure) -> void:
 		order_work(st)
 	else:
 		order_move(st.position, facing, 0)
+
+
+## Up a tower (Vantage): `n` men climb it, the best shots first (the gunner,
+## then the riflemen); the rest hold its foot.
+func go_up(st: Structure, n: int) -> void:
+	var men := alive_members().filter(func(m: Soldier) -> bool: return m.can_take_orders() and m.mounted != st)
+	men.sort_custom(func(a: Soldier, b: Soldier) -> bool:
+		var pa := Vantage.climber(a)
+		var pb := Vantage.climber(b)
+		return pa > pb or (pa == pb and a.eid < b.eid))
+	var up := men.slice(0, mini(n, men.size()))
+	var rest := men.slice(up.size())
+	var foot := Vantage.foot(st)
+	var face := Defs.flat(st.position - centroid())
+	order = "move"
+	order_pos = foot
+	facing = face.normalized() if face.length() > 0.5 else st.front_dir()
+	final_slots.clear()
+	if not rest.is_empty():
+		var slots := _assign(formation(foot, facing, rest.size()), rest)
+		for i in rest.size():
+			final_slots[rest[i].eid] = slots[i]
+			(rest[i] as Soldier).cmd_move(slots[i], 0, facing)
+	for m: Soldier in up:
+		m.start_man(st)
+	world.stat("vantage_ordered")
 
 
 ## Hold an area: spread out along a shallow arc facing `face`, every man in the
@@ -1082,7 +1120,7 @@ func tick(dt: float) -> void:
 		return
 	think_t = 0.5
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
-	var keep := []
+	var keep: Array[Soldier] = []
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.squad == self:
 			keep.append(m)
@@ -1144,6 +1182,7 @@ func tick(dt: float) -> void:
 	Tactics.overwatch_tick(self)
 	Tactics.then_defend_tick(self)
 	Tactics.clear_call_tick(self)
+	Vantage.squad_tick(self)
 	if stamp:
 		stamp = world.detail("squad tactics", stamp)
 	if drill == "rout":
