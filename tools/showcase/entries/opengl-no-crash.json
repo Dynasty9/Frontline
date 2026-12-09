@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/opengl-no-crash.md",
+  "summary": "OpenGL players no longer crash as a battle starts.",
+  "medium": "text",
+  "stage": "Rendered battle start on the Compatibility renderer",
+  "rationale": "An invisible crash fix: there is nothing to show but the battle that now runs.",
+  "source_ref": "claude/gl-render-thread-1796807487",
+  "capture": {
+    "baseline": "f22ba73",
+    "method": "Stress battle on Mesa llvmpipe OpenGL under Xvfb: crashed in its first frames in 6 of 6 runs with the separate drawing thread; with the restart it runs."
+  },
+  "sources": [],
+  "output": null
+}

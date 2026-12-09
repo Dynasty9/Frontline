@@ -271,7 +271,7 @@ func _setup_buses() -> void:
 func cabin_listening(inside: bool) -> void:
 	if not enabled or (not inside and _cabin_filters.is_empty()):
 		return
-	for bus_name in [&"Effects", &"Ambience"]:
+	for bus_name: StringName in [&"Effects", &"Ambience"]:
 		var bus := AudioServer.get_bus_index(bus_name)
 		if not _cabin_filters.has(bus_name):
 			var filter := AudioEffectLowPassFilter.new()
@@ -670,7 +670,7 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
 	s.resize(n + fade)
 	var parts := []
-	for k in [1, 2, 3, 5, 8]:
+	for k: int in [1, 2, 3, 5, 8]:
 		parts.append([float(k), rng.randf() * TAU, rng.randf_range(0.5, 1.0) / pow(float(k), 0.6)])
 	var top := 0.0
 	for p in parts:

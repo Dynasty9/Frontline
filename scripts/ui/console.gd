@@ -94,7 +94,7 @@ func _build() -> void:
 	var tools := HFlowContainer.new()
 	tools.add_theme_constant_override("h_separation", 8)
 	box.add_child(tools)
-	for entry in [["Copy all", _copy_all], ["Save text", save_text], ["Find", _show_find], ["Latest", _latest], ["Clear", clear], ["A-", func(): _zoom(-1)], ["A+", func(): _zoom(1)]]:
+	for entry in [["Copy all", _copy_all], ["Save text", save_text], ["Find", _show_find], ["Latest", _latest], ["Clear", clear], ["A-", func() -> void: _zoom(-1)], ["A+", func() -> void: _zoom(1)]]:
 		var button := Button.new()
 		button.text = entry[0]
 		button.pressed.connect(entry[1])
@@ -105,7 +105,7 @@ func _build() -> void:
 	_find = LineEdit.new()
 	_find.placeholder_text = "Find in output (Enter: next, Shift+Enter: previous)"
 	_find.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_find.text_changed.connect(func(_s: String): _find_at = -1; _find_next())
+	_find.text_changed.connect(func(_s: String) -> void: _find_at = -1; _find_next())
 	_find_row.add_child(_find)
 	_find_status = UiKit.mono_label("", 12, UiKit.DIM)
 	_find_row.add_child(_find_status)
@@ -134,10 +134,10 @@ func _build() -> void:
 	_edit.add_theme_font_size_override("font_size", 14)
 	_edit.placeholder_text = "why, bench, graph, top, hitches, help..."
 	_edit.context_menu_enabled = true
-	_edit.focus_entered.connect(func(): _log.deselect())
+	_edit.focus_entered.connect(func() -> void: _log.deselect())
 	_edit.keep_editing_on_text_submit = true
 	_edit.text_submitted.connect(_on_submit)
-	_edit.text_changed.connect(func(_t: String):
+	_edit.text_changed.connect(func(_t: String) -> void:
 		_hint.text = _hint_for(_edit.text)
 		_hist_i = -1
 		_suggest.refresh())

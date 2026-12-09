@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/raze-fobs-take-the-hq.md",
+  "summary": "A wrecked FOB shelled on is razed and lost; overrunning the enemy HQ wins the battle.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A rule change with no new look of its own: tests/base-fall.test.mjs shows a lone tank wreck and raze a FOB and win, engineers saving a ruin, a squad taking an HQ and one defender holding it.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

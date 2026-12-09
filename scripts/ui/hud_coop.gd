@@ -529,7 +529,7 @@ func _intent(cam: Camera3D, p: CoCommand.Presence) -> void:
 				var half := sz * 0.5
 				var bs := Basis(Vector3.UP, p.ryaw)
 				var pts := []
-				for o in [Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, -half.y), Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y)]:
+				for o: Vector3 in [Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, -half.y), Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y)]:
 					pts.append(p.s_a + bs * o)
 				_ground_poly(cam, pts, col if p.ok else UiKit.BAD, 1.0, 0.22)
 				# the way it faces
@@ -639,7 +639,7 @@ func _run_in(cam: Camera3D, a3: Vector3, b3: Vector3, col: Color) -> void:
 func _crosshair(c: Vector2, col: Color, a: float) -> void:
 	draw_arc(c, 9.0, 0.0, TAU, 24, Color(0, 0, 0, 0.45 * a), 4.0, true)
 	draw_arc(c, 9.0, 0.0, TAU, 24, _a(col, a), 2.0, true)
-	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		draw_line(c + d * 4.0, c + d * 14.0, _a(col, a), 2.0, true)
 
 

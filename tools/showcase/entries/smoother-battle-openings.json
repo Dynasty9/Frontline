@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-battle-openings.md",
+  "summary": "Grass works out its bare ground (field tracks included) on a worker and, when the ground changes, rebuilds only the chunks whose maps changed, in place; a soldier wearing the animated character no longer merges the procedural body it throws away.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix: nothing to see in a still. Measured with --hitch-log on a 2048 m AI battle at 1440p High: the 220-270 ms grass frame about 5 s in and the 150-230 ms frame freeing ~1,000 grass nodes about 9 s in, both on every run.",
+  "source_ref": "claude/project-thread-4y3uwx",
+  "sources": [],
+  "output": null
+}

@@ -122,7 +122,7 @@ static func insignia(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Co
 				ci.draw_polyline(PackedVector2Array([Vector2(c.x - u, y), Vector2(c.x, y - u * 0.5), Vector2(c.x + u, y)]), ic, maxf(2.0, s * 0.09), true)
 		"reticle":
 			ci.draw_arc(c, u * 0.9, 0.0, TAU, 32, ic, lw, true)
-			for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 				ci.draw_line(c + d * u * 0.45, c + d * u * 1.3, ic, lw)
 			ci.draw_circle(c, lw, ic)
 		"tank":

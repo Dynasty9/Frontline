@@ -254,6 +254,54 @@ scenarioTests([
     },
   },
   {
+    scenario: "bridge_seize",
+    seed: 1,
+    secs: 60,
+    every: 2,
+    does: "engineers rush a road bridge the Rebels have rigged, cut the charges away under the deck, and the rifle squad follows them over a bridge still standing",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      assert.equal(bridge.rigged_by, 1, "the Rebels have it rigged");
+      f.bridge = bridge.id;
+    },
+    check: async (f) => {
+      assert.equal(f.n("bridge_charges_cut"), 1, "the engineers cut the charges away, once");
+      f.never("bridge_demolished", "nothing blew");
+      const [b] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(b.built && !b.wrecked, "the bridge stands");
+      assert.equal(b.rigged_by, -1, "and nobody's charges are on it");
+      // (the river runs down x = -40, its west bank past x = -55)
+      const over = (await f.soldiers({ team: 0 })).filter((s) => s.life === "ALIVE" && s.pos[0] < -55);
+      assert.ok(over.length >= 6, `the men got over (${over.length} on the far bank)`);
+    },
+  },
+  {
+    scenario: "stone_ford",
+    seed: 1,
+    secs: 130,
+    every: 2,
+    does: "a humvee wades across the river's ford, engineers pave it with stone, and the humvee drives back over it",
+    begin: async (f) => {
+      f.crossings = [];
+      f.wet = false;
+    },
+    during: async (f, t) => {
+      // (the river runs down x = -40, 20 m wide, the ford at z = 0)
+      const [hv] = await f.vehicles({ team: 0 });
+      const wet = Math.abs(hv.pos[0] + 40) < 12;
+      if (wet !== f.wet) f.crossings.push([t, wet]);
+      f.wet = wet;
+    },
+    check: async (f) => {
+      assert.equal(f.n("ford_paved"), 1, "the engineers paved the ford");
+      const [ford] = await f.structures({ kind: "stone_ford" });
+      assert.ok(ford && ford.built && ford.team === -1, "it's down, and anybody's");
+      assert.equal(f.crossings.filter(([, wet]) => wet).length, 2, `the humvee went over and back (${JSON.stringify(f.crossings)})`);
+      const [hv] = await f.vehicles({ team: 0 });
+      assert.ok(hv.pos[0] > -25, `and is back on the east bank (x ${hv.pos[0].toFixed(1)})`);
+    },
+  },
+  {
     scenario: "bridge_ai",
     seed: 1,
     secs: 240,

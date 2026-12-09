@@ -142,6 +142,13 @@ static func tick(s: Soldier, dt: float) -> void:
 	var world := s.world
 	s._ctl_starve += dt
 	var inp := hands(s)
+	# up a tower (Vantage): on the stairs or the ladder the climb has him;
+	# up top he stays at his place, and looks, aims and fires from it
+	var up := false
+	if s.perch >= 0 and s.task == "man":
+		up = _perched(s, dt)
+		if not up:
+			return
 	s.fire_t -= dt
 	if s.reload_t > 0.0:
 		s.reload_t -= dt
@@ -158,7 +165,9 @@ static func tick(s: Soldier, dt: float) -> void:
 		world.stat("commander_slide")
 	elif s.posture != Soldier.Post.CROUCH:
 		s.ctl_slide_t = 0.0  # (up, or flat: the slide's over)
-	var moved := _walk(s, inp, dt)
+	if up and s.posture == Soldier.Post.PRONE:
+		s.posture = Soldier.Post.CROUCH  # (no room to lie down behind a parapet)
+	var moved := false if up else _walk(s, inp, dt)
 	s.ctl_ran = moved and sprinting(inp) and s.hop_h <= 0.0
 	s.act = Soldier.Act.IDLE
 	if s.ctl_slide_t > 0.0:
@@ -205,6 +214,27 @@ static func tick(s: Soldier, dt: float) -> void:
 		s.burst_left = 0
 		s.fire_t = float(w.interval)
 		world.stat("commander_shot")
+
+
+## (host) His tick on a tower: up the stairs or ladder (false while he's
+## climbing), or at his place up top (true). His keys don't walk him there.
+static func _perched(s: Soldier, dt: float) -> bool:
+	var st := s.mounted
+	if st == null or st.gone:
+		s.release_mount(true)
+		return false
+	if s.task_phase < 2:
+		s.task_phase = 1
+		s.task_t += dt
+		var k := minf(s.task_t / Vantage.climb_time(st), 1.0)
+		s._climb_pose(st, k, s.perch)
+		if k >= 1.0:
+			s.task_phase = 2
+			s.world.stat("vantage_up")
+		return false
+	s.position = Vantage.spot(st, s.perch)
+	s.base_y = s.position.y - s.world.ground_y(s.position)
+	return true
 
 
 ## Who of `near` the butt of a rifle swung from `pos`, looking along `yaw`,

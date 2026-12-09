@@ -171,7 +171,7 @@ func setup(character: SkinnedRifleman) -> void:
 			var length := actor.native_player.get_animation(PACK + clip).length
 			for frame in 64:
 				_sample(clip, length * frame / 64.0)
-				for joint_name in ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
+				for joint_name: String in ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
 					points.append(actor.to_local(actor.joint(joint_name).origin))
 			paths[clip] = points
 		foot_path_cache[actor.model_asset] = paths
@@ -208,7 +208,7 @@ func _blend_foot_paths() -> void:
 		var turn := Quaternion(toe_direction.normalized(), (actor.global_basis * (goals[side + 2] - goals[side])).normalized())
 		foot.basis = Basis(Quaternion.IDENTITY.slerp(turn, weight)) * ankle.basis
 		actor.set_world(int(actor.bones[prefix + "Foot"]), foot)
-		for suffix in ["UpLeg", "Leg", "Foot"]:
+		for suffix: String in ["UpLeg", "Leg", "Foot"]:
 			var index: int = actor.bones[prefix + suffix]
 			poses[index] = actor.skeleton.get_bone_pose(index)
 
@@ -557,7 +557,7 @@ func _hold_rifle(grip_weight: float) -> void:
 	if grip_weight == 1.0:
 		var gun := actor.weapon.global_transform
 		for iteration in 3:
-			for side in ["Left", "Right"]:
+			for side: String in ["Left", "Right"]:
 				var shoulder := actor.joint(side + "Arm").origin
 				var elbow := actor.joint(side + "ForeArm").origin
 				var wrist := actor.joint(side + "Hand").origin

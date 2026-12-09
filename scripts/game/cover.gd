@@ -149,7 +149,7 @@ static func build(st) -> void:
 			var wt: Vector3 = (b * pr * tl).normalized()
 			if stn == TALL:
 				var off := 0.5
-				for sg in [-1.0, 1.0]:
+				for sg: float in [-1.0, 1.0]:
 					# just inside each end: lean out round it
 					var lp: Vector3 = base + pr * (nl * (hd + off) + tl * sg * maxf(0.0, hl - 0.35))
 					var kind := EDGE_R if wn.cross(Vector3.UP).dot(wt * sg) > 0.0 else EDGE_L
@@ -196,7 +196,7 @@ static func _trench(st) -> void:
 	var n := maxi(1, int(L / SPACING))
 	for k in n:
 		var c := a + dir * ((float(k) + 0.5) / n * L)
-		for s in [-1.0, 1.0]:
+		for s: float in [-1.0, 1.0]:
 			var wp: Vector3 = c + side * s * (TrenchNet.HALF_W - 0.34)
 			if TrenchNet.inside(st, wp + side * s * 0.5):
 				continue  # a recessed bay has no parapet across its entrance

@@ -118,7 +118,7 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 	if legs > 0.0:
 		# the legs, just behind the middle, and the toes forward along the ground
 		# (UV y: how far each point draws up into the body in the air)
-		for sx in [1.0, -1.0]:
+		for sx: float in [1.0, -1.0]:
 			var top := Vector3(sx * bw * 0.32, y - bw * 0.6, h * 0.08)
 			var ft := Vector3(sx * bw * 0.36, 0.0, h * 0.02)
 			var up := Vector2(0.0, legs + bw * 0.3)
@@ -140,11 +140,11 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.22], [bz, head * 0.36, head * 0.22, hy - head * 0.15], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.15]], 5, P_BILL, P_BILL)
 	# the tail
 	var ty := y + bw * 0.15
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.85, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
 	# the wings: inner half and outer, swept back to the tip
 	var wy := y + bw * 0.45
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		var rf := Vector3(sx * bw * 0.6, wy, -chord * 0.5)
 		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
 		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
@@ -168,7 +168,7 @@ static func rat_mesh() -> ArrayMesh:
 		[-0.06, 0.03, 0.032, 0.056], [-0.03, 0.04, 0.04, 0.06], [0.03, 0.05, 0.048, 0.064], [0.08, 0.048, 0.044, 0.06],
 		[0.11, 0.028, 0.028, 0.05], [0.125, 0.0, 0.0, 0.046]], 8, P_BACK, P_BELLY)
 	_loft(st, [[-0.158, 0.0, 0.0, 0.04], [-0.15, 0.007, 0.007, 0.04], [-0.143, 0.0, 0.0, 0.04]], 4, P_HEAD, P_HEAD)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		_flat(st, [[Vector3(sx * 0.013, 0.07, -0.09), P_HEAD, 0.0], [Vector3(sx * 0.03, 0.092, -0.085), P_HEAD, 0.0], [Vector3(sx * 0.026, 0.068, -0.075), P_HEAD, 0.0]], Vector3(sx, 0.4, 0.0).normalized())
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.017, 0.058, -0.112), Vector3(sx * 0.02, 0.058, -0.115), 0.005, 0.0045, P_TIP, P_TIP)
@@ -200,7 +200,7 @@ static func crab_mesh() -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_loft(st, [[-0.026, 0.0, 0.0, 0.024], [-0.023, 0.03, 0.007, 0.024], [-0.012, 0.04, 0.011, 0.025], [0.004, 0.036, 0.012, 0.025],
 		[0.018, 0.026, 0.009, 0.024], [0.025, 0.0, 0.0, 0.023]], 8, P_BACK, P_BELLY)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		for k in (4 if lod < 2 else 2):
 			var z := -0.006 + 0.0085 * k * (1.0 if lod < 2 else 2.0)
 			var splay := (k - 1.5) * 0.012
@@ -224,7 +224,7 @@ static func hare_mesh() -> ArrayMesh:
 	_loft(st, [[-0.15, 0.0, 0.0, 0.18], [-0.12, 0.05, 0.06, 0.175], [-0.05, 0.075, 0.085, 0.16], [0.05, 0.095, 0.105, 0.155],
 		[0.14, 0.1, 0.11, 0.15], [0.2, 0.07, 0.08, 0.14], [0.23, 0.0, 0.0, 0.14]], 8, P_BACK, P_BELLY)
 	_loft(st, [[-0.29, 0.0, 0.0, 0.2], [-0.27, 0.025, 0.025, 0.205], [-0.22, 0.05, 0.055, 0.22], [-0.16, 0.05, 0.055, 0.22], [-0.12, 0.044, 0.05, 0.205], [-0.08, 0.0, 0.0, 0.19]], 7, P_BACK, P_BELLY)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.045, 0.24, -0.215), Vector3(sx * 0.052, 0.24, -0.225), 0.012, 0.011, P_TIP, P_TIP)
 		# the long ears, flat leaves up and back, black at the tips
@@ -256,7 +256,7 @@ static func fish_mesh() -> ArrayMesh:
 		[-0.085, 0.029, 0.05, 0.007], [-0.04, 0.03, 0.054, 0.008], [0.01, 0.027, 0.049, 0.007], [0.055, 0.02, 0.036, 0.005],
 		[0.09, 0.012, 0.022, 0.003], [0.115, 0.007, 0.012, 0.001], [0.13, 0.0, 0.0, 0.0]], 10, P_BACK, P_BELLY, bend)
 	var side := Vector3.RIGHT
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		# the eye: a gold ring flush with the head, the black pupil standing proud of it
 		if lod > 0:
 			continue
@@ -309,7 +309,7 @@ static func dolphin_mesh() -> ArrayMesh:
 	# the dorsal fin, curving back
 	_flat(st, [[Vector3(0, 0.2, -0.12), P_WING, 0.0], [Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
 	_flat(st, [[Vector3(0, 0.4, 0.08), P_WING, 0.05], [Vector3(0, 0.47, 0.27), P_WING, 0.1], [Vector3(0, 0.21, 0.2), P_WING, 0.1]], side)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.118, 0.04, -0.8), Vector3(sx * 0.13, 0.04, -0.805), 0.016, 0.013, P_TIP, P_TIP)
 		# the flukes
@@ -367,7 +367,7 @@ static func deer_mesh() -> ArrayMesh:
 	_loft(st, [[-1.1, 0.0, 0.0, 1.19], [-1.085, 0.022, 0.022, 1.19], [-1.06, 0.0, 0.0, 1.19]], 5, P_TIP, P_TIP, no, 1.0)
 	if lod == 0:
 		_loft(st, [[-1.065, 0.0, 0.0, 1.19], [-1.045, 0.031, 0.035, 1.192], [-1.02, 0.0, 0.0, 1.195]], 6, P_BILL, P_BILL, no, 1.0)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.052, 1.3, -0.87), Vector3(sx * 0.06, 1.3, -0.885), 0.014, 0.012, P_TIP, P_TIP, 1.0)
 		# the big ears, a leaf each, held out and turned to listen
@@ -415,7 +415,7 @@ static func coyote_mesh() -> ArrayMesh:
 	_loft(st, [[-0.72, 0.0, 0.0, 0.58], [-0.7, 0.018, 0.02, 0.585], [-0.62, 0.028, 0.032, 0.6], [-0.54, 0.055, 0.055, 0.635],
 		[-0.46, 0.068, 0.07, 0.655], [-0.41, 0.0, 0.0, 0.66]], 8, P_BACK, P_HEAD, no, 1.0)
 	_loft(st, [[-0.735, 0.0, 0.0, 0.58], [-0.72, 0.014, 0.014, 0.58], [-0.7, 0.0, 0.0, 0.58]], 5, P_TIP, P_TIP, no, 1.0)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.042, 0.66, -0.555), Vector3(sx * 0.05, 0.662, -0.565), 0.01, 0.009, P_TIP, P_TIP, 1.0)
 		# tall pointed ears, dark at the back
@@ -443,7 +443,7 @@ static func bear_mesh() -> ArrayMesh:
 	_loft(st, [[-0.88, 0.0, 0.0, 0.73], [-0.86, 0.1, 0.09, 0.73], [-0.8, 0.15, 0.135, 0.74], [-0.73, 0.145, 0.13, 0.735], [-0.67, 0.0, 0.0, 0.72]], 8, P_BACK, P_BACK, no, 1.0)
 	_loft(st, [[-1.02, 0.0, 0.0, 0.67], [-1.0, 0.04, 0.04, 0.67], [-0.94, 0.06, 0.056, 0.68], [-0.86, 0.08, 0.075, 0.7], [-0.8, 0.0, 0.0, 0.71]], 7, P_HEAD, P_HEAD, no, 1.0)
 	_loft(st, [[-1.035, 0.0, 0.0, 0.675], [-1.02, 0.028, 0.025, 0.675], [-1.0, 0.0, 0.0, 0.675]], 5, P_TIP, P_TIP, no, 1.0)
-	for sx in [1.0, -1.0]:
+	for sx: float in [1.0, -1.0]:
 		if lod == 0:
 			_stick(st, Vector3(sx * 0.07, 0.79, -0.85), Vector3(sx * 0.078, 0.79, -0.866), 0.013, 0.011, P_TIP, P_TIP, 1.0)
 		# small round ears, well apart
