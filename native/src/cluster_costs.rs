@@ -245,7 +245,11 @@ impl Grid {
         for &step in self.path.iter().rev() {
             let to = step as usize;
             let diagonal = self.xs[from] != self.xs[to] && self.ys[from] != self.ys[to];
-            total += (if diagonal { 1.4142 } else { 1.0 }) * self.weight[to] as f64;
+            // 1.4142, not SQRT_2: HNav's GDScript walk sums the same figure, and the
+            // two must give the same total to the last bit
+            #[allow(clippy::approx_constant)]
+            let step_len = if diagonal { 1.4142 } else { 1.0 };
+            total += step_len * self.weight[to] as f64;
             from = to;
         }
         total
@@ -275,7 +279,7 @@ impl ClusterCosts {
         cells: PackedInt32Array,
     ) -> PackedFloat64Array {
         let clusters = counts.len();
-        if side < 1 || c < 1 || c > 255 || corners.len() != clusters * 2 {
+        if side < 1 || !(1..=255).contains(&c) || corners.len() != clusters * 2 {
             return PackedFloat64Array::new();
         }
         let (side, c) = (side as usize, c as usize);
@@ -382,7 +386,9 @@ impl ClusterCosts {
                 done.push((slot, out));
             }
         };
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(jobs.len().max(1));
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(jobs.len().max(1));
         let parts: Vec<Vec<(usize, Vec<f64>)>> = std::thread::scope(|scope| {
             let hands: Vec<_> = (1..threads).map(|_| scope.spawn(work)).collect();
             let mut parts = vec![work()];
@@ -434,13 +440,12 @@ impl ClusterCosts {
         pairs: PackedInt32Array,
     ) -> PackedFloat64Array {
         if side < 1
-            || c < 1
-            || c > 255
+            || !(1..=255).contains(&c)
             || x0 < 0
             || z0 < 0
             || x0 + c > side
             || z0 + c > side
-            || pairs.len() % 4 != 0
+            || !pairs.len().is_multiple_of(4)
         {
             return PackedFloat64Array::new();
         }
@@ -464,7 +469,7 @@ impl ClusterCosts {
                 None => return PackedFloat64Array::new(),
             }
         }
-        if self.grid.as_ref().map_or(true, |g| g.c != c) {
+        if self.grid.as_ref().is_none_or(|g| g.c != c) {
             self.grid = Some(Grid::new(c));
         }
         let grid = self.grid.as_mut().unwrap();

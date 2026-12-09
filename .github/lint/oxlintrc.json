@@ -1,0 +1,32 @@
+{
+  "plugins": [
+    "eslint",
+    "oxc",
+    "unicorn",
+    "import",
+    "node",
+    "promise"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "node": true,
+    "es2024": true
+  },
+  "rules": {
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "eslint/no-undef": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/tools/showcase/*.mjs"
+      ],
+      "env": {
+        "browser": true
+      }
+    }
+  ]
+}
