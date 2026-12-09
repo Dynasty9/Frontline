@@ -523,13 +523,15 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	var fr: float = m[0] * rk
 	var fl: float = m[1] * rk
 	var fw: float = m[2] * rk
-	var life: float = m[3]
+	var life: float = m[3] * 1.4  # (held two frames: one reads as a flicker)
 	var s: float = m[5]
 	var k := randf_range(0.8, 1.2)
 	flame(p, dir * fl * randf_range(0.75, 1.25), fw * k, life, HOT)
 	# (close in, a flash this size and bright fills the view: it's the
 	# flame that should read, the flash only light round it)
-	flash(p + dir * fr * 0.5, fr * k * (0.7 if cam_d < 30.0 else 1.0), life * 0.8, HOT)
+	flash(p + dir * fr * 0.5, fr * k * (0.8 if cam_d < 30.0 else 1.25), life * 0.8, HOT)
+	# a white-hot core where the gas leaves the bore, the heart of the flash
+	flash(p + dir * fr * 0.2, fr * k * 0.45, life * 0.5, Color(1.0, 0.86, 0.62, 1.0))
 	if cam_d > 140.0:
 		return
 	var side := dir.cross(Vector3.UP)
@@ -546,12 +548,13 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 			var pd := (dir + side.rotated(dir, r0 + i * TAU / 3.0) * 0.7).normalized()
 			flame(p, pd * fl * randf_range(0.25, 0.38), fw * 0.4, life * 0.6, HOT)
 	if cam_d < 90.0:
-		light(p + dir * 0.3, float(m[4]), 2.5 + float(m[4]) * 2.4)
+		light(p + dir * 0.3, float(m[4]) * 1.5, 3.0 + float(m[4]) * 3.0)
 	if cam_d < 110.0 and randf() < fx:
 		# the gas behind the round: burning for an instant, then smoke
 		puff(p + dir * 0.05, dir * randf_range(2.0, 4.0) * sqrt(s) + _jit(0.2), 0.02 + 0.03 * s, 0.08 + 0.22 * s, randf_range(0.35, 0.6), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.3 + 0.15 * minf(s, 1.5)), 8.0, 0.15, 0.0, 0.5, 0.0, 0.03 + 0.03 * s)
-		if randf() < 0.5:
-			puff(p + dir * 0.25 * sqrt(s), dir * randf_range(0.6, 1.4) * sqrt(s) + _jit(0.15), 0.03 + 0.06 * s, (0.25 + 0.45 * s) * randf_range(0.8, 1.2), randf_range(1.2, 2.2), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.08 + 0.06 * minf(s, 1.5)), 2.5, 0.2)
+		if randf() < 0.75:
+			# the haze that hangs round a gun and builds over a burst
+			puff(p + dir * 0.25 * sqrt(s), dir * randf_range(0.6, 1.4) * sqrt(s) + _jit(0.15), 0.03 + 0.06 * s, (0.35 + 0.6 * s) * randf_range(0.8, 1.2) * sqrt(rk), randf_range(1.8, 3.0), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.1 + 0.07 * minf(s, 1.5)), 2.5, 0.25)
 	var gy := ground_y(p)
 	var fd := Defs.flat(dir)
 	if cam_d < 100.0 and p.y - gy < (0.5 if fl < 0.7 else 1.6) and fd.length() > 0.3 and randf() < 0.6 * fx:
@@ -820,13 +823,18 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 				puff(p + Vector3(0, 0.03, 0), (d + _jit(0.22)).normalized() * randf_range(3.5, 8.5) * sv, 0.05 * cal, randf_range(0.24, 0.38) * cal, randf_range(0.6, 1.0), Color(SOIL.r * dk, SOIL.g * dk, SOIL.b * dk, 0.88), 7.0, 0.05, 1.2, 0.4, delay)
 			# the spike: a thin jet of earth straight up out of the hole, the
 			# first thing the eye catches of a round going in
-			for i in 3:
-				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(8.0, 13.0) * sv, 0.04 * cal, randf_range(0.16, 0.24) * cal, randf_range(0.45, 0.7), Color(SOIL.r * 0.62, SOIL.g * 0.62, SOIL.b * 0.62, 0.92), 9.0, 0.0, 3.0, 0.2, delay)
+			for i in 4:
+				puff(p + Vector3(0, 0.05, 0), (up * 3.0 + back * 0.3 + _jit(0.25)).normalized() * randf_range(10.0, 16.0) * sv, 0.04 * cal, randf_range(0.16, 0.24) * cal, randf_range(0.45, 0.7), Color(SOIL.r * 0.62, SOIL.g * 0.62, SOIL.b * 0.62, 0.92), 9.0, 0.0, 3.0, 0.2, delay)
+			# the blast skirting out low along the ground round the hole
+			var r0 := randf() * TAU
+			for i in 4:
+				var sd := Vector3(cos(r0 + i * TAU / 4.0), 0.12, sin(r0 + i * TAU / 4.0))
+				puff(p + Vector3(0, 0.04, 0), sd * randf_range(2.5, 4.0) * sv, 0.05 * cal, randf_range(0.22, 0.32) * cal, randf_range(0.7, 1.1), Color(SOIL.r * 0.75, SOIL.g * 0.75, SOIL.b * 0.75, 0.6), 6.0, 0.03, 0.0, 0.5, delay)
 			# and the dust it leaves hanging, drifting off on the wind
 			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.4, 0.6) * cal, randf_range(1.6, 2.6), Color(SOIL.r, SOIL.g, SOIL.b, 0.3), 2.0, 0.15, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sv, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
-			for i in int(2.0 * q * cal + 0.8):
+			for i in int(3.0 * q * cal + 1.0):
 				var ce := randf_range(0.025, 0.045) * sc
 				chunk(p + Vector3(0, 0.03, 0), (d + _jit(0.5)) * randf_range(2.0, 4.5) * sv, Vector3(ce, ce * 0.8, ce), randf_range(5.0, 9.0), Color(0.2, 0.16, 0.11) * randf_range(0.8, 1.15), gy, 14.0, 0.4, delay)
 		Fx.HIT_STONE:
@@ -841,9 +849,9 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			for i in int(2.0 * q * cal + 0.8):
 				var ce := randf_range(0.02, 0.04) * sc
 				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sv, Vector3(ce, ce * 0.6, ce * 0.9), randf_range(5.0, 8.0), Color(0.5, 0.49, 0.46) * randf_range(0.8, 1.2), gy, 18.0, 0.35, delay)
-			if randf() < 0.2 + 0.15 * cal:
-				flash(p + back * 0.04, 0.07 * sc, 0.03, Color(1.0, 0.82, 0.55, 0.8), delay)
-				for i in randi_range(2, 3):
+			if randf() < 0.4 + 0.15 * cal:
+				flash(p + back * 0.04, 0.1 * sc, 0.04, Color(1.0, 0.82, 0.55, 1.0), delay)
+				for i in randi_range(3, 5):
 					spark(p + back * 0.03, (d + _jit(0.9)).normalized() * randf_range(4.0, 9.0), randf_range(0.1, 0.25), HOT, 0.008, 0.016, 2.0, 9.8, gy, delay)
 		Fx.HIT_SAND:
 			# sandbags and packed earth: a dry burst of sand and dust, no chips
@@ -874,9 +882,9 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 		Fx.HIT_METAL:
 			# sparks sprayed off the plate, a white-hot glint, a wisp of smoke
 			var rd := (back + _jit(0.5)).normalized()
-			flash(p + back * 0.04, 0.1 * sc, 0.03, Color(1.0, 0.82, 0.55, 1.0), delay)
-			for i in maxi(3, int(8.0 * q * sc + 0.5)):
-				spark(p + back * 0.03, (rd + _jit(0.85)).normalized() * randf_range(4.0, 12.0) * sv, randf_range(0.12, 0.4), HOT, 0.009, 0.02, 1.6, 9.8, gy, delay)
+			flash(p + back * 0.04, 0.14 * sc, 0.045, Color(1.0, 0.82, 0.55, 1.0), delay)
+			for i in maxi(5, int(12.0 * q * sc + 0.5)):
+				spark(p + back * 0.03, (rd + _jit(0.85)).normalized() * randf_range(4.0, 13.0) * sv, randf_range(0.15, 0.55), HOT, 0.01, 0.024, 1.6, 9.8, gy, delay)
 			puff(p + back * 0.08, back * 0.5 + _jit(0.25), 0.03, randf_range(0.18, 0.28) * cal, randf_range(0.8, 1.2), Color(0.42, 0.41, 0.4, 0.22), 3.5, 0.25, 0.0, 0.8, delay)
 			if cam_d < 100.0:
 				for i in int(2.0 * q * sc):
