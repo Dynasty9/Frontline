@@ -12,7 +12,7 @@ import { marked } from "marked"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { SectionLabel } from "@/components/battles"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Stage, Thumb } from "@/components/changelog-media"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -56,47 +56,6 @@ function Details({ body }: { body: string }) {
   if (!body) return null
   return (
     <div className="md mt-3 text-sm leading-relaxed text-muted-foreground" dangerouslySetInnerHTML={{ __html: html }} />
-  )
-}
-
-type Shot = { url: string; caption: string }
-
-/** Screenshots in a grid; click one to see it full size. */
-function Screens({ shots, large = false }: { shots: Shot[]; large?: boolean }) {
-  const [open, setOpen] = useState<Shot | null>(null)
-  if (shots.length === 0) return null
-  return (
-    <>
-      <div
-        className={cn("mt-4 grid gap-3", shots.length > 1 && "sm:grid-cols-2", large && shots.length === 1 && "mt-0")}
-      >
-        {shots.map((s) => (
-          <figure key={s.url}>
-            <button
-              type="button"
-              onClick={() => setOpen(s)}
-              className="group block w-full overflow-hidden bg-background focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-              aria-label={`Enlarge: ${s.caption}`}
-            >
-              <img
-                src={s.url}
-                alt={s.caption}
-                loading="lazy"
-                className={cn("w-full object-contain", large ? "max-h-[460px]" : "aspect-video")}
-              />
-            </button>
-            {s.caption && <figcaption className="mt-1.5 text-xs text-muted-foreground">{s.caption}</figcaption>}
-          </figure>
-        ))}
-      </div>
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-[min(96vw,1600px)] gap-2 p-2 sm:max-w-[min(96vw,1600px)]">
-          <DialogTitle className="sr-only">{open?.caption || "Screenshot"}</DialogTitle>
-          {open && <img src={open.url} alt={open.caption} className="max-h-[85vh] w-full object-contain" />}
-          <DialogDescription className="px-1 pb-1 text-sm">{open?.caption}</DialogDescription>
-        </DialogContent>
-      </Dialog>
-    </>
   )
 }
 
@@ -480,29 +439,6 @@ function EntryBlock({
               {item > 0 ? "Link to this picture" : "Link to this change"} <ArrowRightIcon />
             </a>
           </Button>
-          {entry.layoutComparison && (
-            <details className="group mt-3 border-t border-dashed pt-3">
-              <summary
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "cursor-pointer list-none gap-2 px-0 text-muted-foreground hover:bg-transparent [&::-webkit-details-marker]:hidden"
-                )}
-              >
-                <CaretDownIcon className="group-open:rotate-180" />
-                Compare changelog layouts<span className="sr-only">: {entry.title}</span>
-              </summary>
-              <p className="mt-3 max-w-prose text-xs leading-relaxed text-muted-foreground">
-                {entry.layoutComparison.caption}
-              </p>
-              <Screens
-                shots={[
-                  { url: entry.layoutComparison.before, caption: `Before: old changelog layout — ${entry.title}` },
-                  { url: entry.layoutComparison.after, caption: `After: new changelog layout — ${entry.title}` },
-                ]}
-                large
-              />
-            </details>
-          )}
         </div>
       )}
     </details>
