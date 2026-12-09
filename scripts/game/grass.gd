@@ -155,6 +155,34 @@ func apply_settings() -> void:
 		request_rebuild(0.1)
 
 
+## (the world, loading) Grown before the loading screen lifts: the last
+## thing the load waits for (World._load_done).
+var early := false
+
+
+## While the battle loads: the grass in the camera's view, and the ground's
+## wear map, still to come.
+func warming() -> bool:
+	if early and level < 0:
+		return true
+	if _task >= 0 or _rebuild_t > 0.0 or _job != null:
+		return true
+	if level <= 0:
+		return false
+	if _chunk_task >= 0 or not _placed.is_empty() or not _running.is_empty():
+		return true
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _center == Vector2i(999999, 999999):
+		return true
+	var planes := camera.get_frustum()
+	var pos := camera.global_position
+	for cell: Vector2i in _queue:
+		var center := Vector3((cell.x + 0.5) * CHUNK, pos.y, (cell.y + 0.5) * CHUNK)
+		if Vector2(center.x - pos.x, center.z - pos.z).length() < 182.0 + CHUNK and StructureView.intersects_view(center, Vector3(CHUNK * 0.5, 50.0, CHUNK * 0.5), planes):
+			return true
+	return false
+
+
 func request_rebuild(delay := 1.0) -> void:
 	_rebuild_t = delay
 
@@ -169,7 +197,7 @@ func _process(dt: float) -> void:
 func _view_process(dt: float) -> void:
 	if not scar_tiles.pending.is_empty():
 		scar_tiles.flush(SCAR_TILES_A_FRAME)
-	if atmo.world.building or not atmo.world.loaded or not atmo.world.cam:
+	if atmo.world.building or not (atmo.world.loaded or early) or not atmo.world.cam:
 		return
 	if level < 0:
 		_rebuild_t = -1.0
@@ -200,7 +228,7 @@ func _view_process(dt: float) -> void:
 		_running.clear()
 	# The meshes for what's been worked out: a chunk or two a frame.
 	var started := Time.get_ticks_usec()
-	while not _placed.is_empty() and Time.get_ticks_usec() - started < FINISH_BUDGET_US:
+	while not _placed.is_empty() and Time.get_ticks_usec() - started < (FINISH_BUDGET_US if atmo.world.loaded else LOAD_BUDGET_US):
 		_finish(_placed.pop_front())
 	if _chunk_task < 0 and not _queue.is_empty():
 		_dispatch(camera)
@@ -331,6 +359,7 @@ func _stream(pos: Vector3) -> void:
 const BATCH := 4  # chunks a job places
 const PICK_BUDGET_US := 1500  # finding which queued chunks are in view
 const FINISH_BUDGET_US := 2000
+const LOAD_BUDGET_US := 25000  # (behind the loading screen)
 
 var _chunk_task := -1
 var _running: Array[ChunkJob] = []  # on the worker

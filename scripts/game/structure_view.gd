@@ -288,18 +288,37 @@ func _take(id: int) -> Structure:
 ## farther than this, and building them all held the loading screen up for
 ## seconds over buildings a few pixels high.
 const LOAD_NEAR := 200.0
+## ...and all round it within this, in view or not (the camera may turn).
+const LOAD_RING := 60.0
 
 
 func warming() -> bool:
 	if center == Vector2i(-999, -999) or not _prime.is_empty():
 		return true
 	var focus := _load_focus()
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var planes: Array[Plane] = []
+	if camera != null:
+		planes = camera.get_frustum()
 	for st: Structure in pending.values():
-		if is_instance_valid(st) and Vector2(st.position.x - focus.x, st.position.z - focus.y).length() < LOAD_NEAR:
+		if not is_instance_valid(st):
+			continue
+		var d := Vector2(st.position.x - focus.x, st.position.z - focus.y).length()
+		if d < LOAD_RING:
+			return true
+		if d < LOAD_NEAR:
+			var half_height := maxf(32.0, st.size.y) * 0.5
+			if planes.is_empty() or intersects_view(st.position + Vector3.UP * half_height, Vector3(st.radius + 4.0, half_height + 4.0, st.radius + 4.0), planes):
+				return true
+	# (and the blocks being merged: a block's meshes take the place of its
+	# pieces' own when they're done, and should that happen under the eye
+	# it must happen behind the loading screen)
+	for job: BatchJob in _batch_jobs.values():
+		if ((Vector2(job.home) + Vector2(0.5, 0.5)) * DRAW_CELL - focus).length() < LOAD_NEAR + DRAW_CELL * 0.71:
 			return true
 	for cell: Variant in _draw_waiting:
 		# (a later block's stragglers may wait for company for good)
-		if cell is Vector2i and ((Vector2(cell) + Vector2(0.5, 0.5)) * CELL - focus).length() < LOAD_NEAR + CELL * 0.71:
+		if cell is Vector2i and ((Vector2(cell) + Vector2(0.5, 0.5)) * DRAW_CELL - focus).length() < LOAD_NEAR + DRAW_CELL * 0.71:
 			return true
 	return false
 

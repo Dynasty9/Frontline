@@ -2207,8 +2207,9 @@ static var slicer: Object = null
 
 
 static func breathe() -> void:
-	if slicer != null:
-		slicer.check()
+	var s := slicer  # (once: a worker merging meanwhile can see the slice end between a test and a call)
+	if s != null:
+		s.check()
 
 
 ## Parts written straight into merged meshes, for a model that knows as it goes

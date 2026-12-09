@@ -10,5 +10,6 @@ kind = "improved"
 - Buildings, walls and cars that are built while you play fade in over a moment instead of appearing all at once.
 - Garden and house walls of the same shape now share one model, so a town's walls build in about a third of the
   time. Two walls of the same shape now also wear the same stains.
-- The loading screen also waits for the light round the camera to be worked out, so the streets no longer darken a
-  moment after the battle appears.
+- The loading screen also waits for the light round the camera to be worked out, and for the grass, the paths
+  worn into the ground and the dust round the houses, so none of them appear or change a moment after the battle is
+  shown.

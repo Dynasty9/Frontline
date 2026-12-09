@@ -2597,6 +2597,16 @@ func _load_done() -> void:
 		return
 	if atmo != null and atmo.warming():
 		return
+	# the grass last, on the finished ground, while the loading screen is up
+	# still: grown after it lifted, the field in front of the camera filled in
+	# and the paths and yards it lays into the ground (its wear map) appeared
+	# a second or two into the battle
+	if atmo != null and atmo.grass != null and not atmo.grass.early:
+		atmo.grass.early = true
+		atmo.grass.set_process(true)
+		return
+	if atmo != null and atmo.grass != null and atmo.grass.warming():
+		return
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
@@ -2608,7 +2618,6 @@ func _load_done() -> void:
 	_load_mark("cover")
 	if atmo and atmo.grass:
 		atmo.grass.set_process(true)
-		atmo.grass.request_rebuild(0.2)
 	if hud and hud.has_method("refresh_minimap"):
 		hud.refresh_minimap()
 	_try_focus()
