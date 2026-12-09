@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/walking-sight-over-hills.md",
+  "summary": "Soldiers on the move no longer spot enemies through a hill or ridge; the ground blocks their sight as it already did for soldiers standing still.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A sight-line rule fix proven by a scenario test; what changes is who fires first behind a crest, which a still cannot show clearly.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

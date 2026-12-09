@@ -1,0 +1,16 @@
+{
+  "entry": "changelog/unreleased/cheaper-hud-and-scenery-draws.md",
+  "summary": "The interface costs about half as much to draw and late or ruined building pieces merge into fewer draw calls, so large maps run faster.",
+  "medium": "measurement",
+  "stage": "text",
+  "rationale": "A frame-rate gain with nothing new to see: the interface and the buildings look as before. The evidence is measured with paired rendered runs.",
+  "source_ref": "5562661 (before)",
+  "sources": [],
+  "output": null,
+  "capture": {
+    "setup": "tools/benchmark_scaling.py on a Windows PC with an RTX 3090, 1080p, High preset, 480 soldiers and 20 vehicles, seed 3. The machine was otherwise idle for every run, and before and after runs alternated.",
+    "2km": "Two pairs: 19.8 and 19.8 FPS before, 25.9 and 25.6 after. Frame p50 45.3/44.8 ms before, 35.0/34.7 after. Draw calls 9,557/8,959 before, 7,035/7,377 after.",
+    "3km": "One pair: 20.8 FPS before, 22.7 after. Frame p99 120 ms before, 80.7 after. Draw calls 9,265 before, 8,628 after.",
+    "interface": "Squad symbols, group pips, roster and minimap baking together fell from about 3.9 to 2.2 ms per frame at 2 km."
+  }
+}

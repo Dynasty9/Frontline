@@ -41,6 +41,8 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_town_bench_clearance.py' -v
       - name: The browser viewer's manifest and pack loader
         run: python3 -m unittest discover -s .github/scripts -p 'test_viewer_manifest.py' -v
+      - name: The daily release's decisions
+        run: python3 -m unittest discover -s .github/scripts -p 'test_daily_release.py' -v
       - name: Vehicle parts catalog
         run: python3 tests/vehicle-parts-catalog.test.py
 
