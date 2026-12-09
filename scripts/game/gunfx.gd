@@ -1168,10 +1168,11 @@ void vertex() {
 	float head = min(total, run);
 	float ignition = INSTANCE_CUSTOM.y;
 	float tail = clamp(run - prm.x, min(ignition, total), total);
-	// in the first frames it's drawn, the whole way back to where it lit:
-	// what the eye holds of a round leaving the gun (a fast one is already
-	// tens of metres out by the first frame that shows it)
-	bool leaving = age < 0.1;
+	// in the first frame or so it's drawn, back toward where it lit: what
+	// the eye holds of a round leaving the gun (a fast one is already tens of
+	// metres out by the first frame that shows it), but still capped, or it
+	// reads as a beam
+	bool leaving = age < 0.05;
 	if (leaving) {
 		tail = min(ignition, head);
 	}
@@ -1184,8 +1185,8 @@ void vertex() {
 		vec4 ct = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * tail, 1.0));
 		if (ch.w > 0.01 && ct.w > 0.01) {
 			float lpx = length((ch.xy / ch.w - ct.xy / ct.w) * VIEWPORT_SIZE * 0.5);
-			float max_px = 0.16 * VIEWPORT_SIZE.y;
-			if (lpx > max_px && !leaving) {
+			float max_px = (leaving ? 0.3 : 0.16) * VIEWPORT_SIZE.y;
+			if (lpx > max_px) {
 				tail = head - (head - tail) * max_px / lpx;
 			}
 		}
