@@ -128,7 +128,7 @@ func _sample(w: Node) -> void:
 		snappedf(r.sim, 0.01), snappedf(r.view, 0.01), snappedf(r.rcpu, 0.01), snappedf(r.gpu, 0.01), units, roundf(mem)])
 	if _rows.size() > KEEP:
 		_rows.pop_front()
-	for k in ["sim", "view", "rcpu", "gpu"]:
+	for k: String in ["sim", "view", "rcpu", "gpu"]:
 		_sums[k] += float(r[k])
 	_sums.n += 1
 	var seen: Array = probe.get("hitches")

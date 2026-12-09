@@ -191,7 +191,7 @@ static func _ring(radius: float, wire: float, slices := 10, sides := 4) -> Torus
 ## it stays within the deck's width plus 4 cm a side and z0..z1 but for 3 cm
 ## of tailgate hinges. Loads, benches, canopy and bows, lamps, bumper and
 ## mudguards stay with the caller.
-static func flatbed(k: VehicleModels, parent: Node3D, z0: float, z1: float, width: float, floor_y: float, mat: String, col = null, sides := 0.0, posts := 0, headboard := 0.0, guard := 0.0, deck := 0.12, deck_mat := "", deck_col = null, subframe := Vector3.ZERO, board := 0.05) -> void:
+static func flatbed(k: VehicleModels, parent: Node3D, z0: float, z1: float, width: float, floor_y: float, mat: String, col: Variant = null, sides := 0.0, posts := 0, headboard := 0.0, guard := 0.0, deck := 0.12, deck_mat := "", deck_col = null, subframe := Vector3.ZERO, board := 0.05) -> void:
 	var length := z1 - z0
 	var zc := (z0 + z1) * 0.5
 	var hw := width * 0.5
@@ -330,7 +330,7 @@ static func flatbed(k: VehicleModels, parent: Node3D, z0: float, z1: float, widt
 ## (17 cm on a wreck). Windows, crosses, side
 ## doors (body_door), roller shutters (roller_shutter), crane, awning and roof
 ## plant stay with the caller.
-static func shelter(k: VehicleModels, parent: Node3D, z0: float, z1: float, width: float, floor_y: float, roof_y: float, mat: String, col = null, door := Rect2(), leaves := 2, ribs := -1, corner := 0.05, roof := 0.0, ladder := 0.0, vents := 2) -> void:
+static func shelter(k: VehicleModels, parent: Node3D, z0: float, z1: float, width: float, floor_y: float, roof_y: float, mat: String, col: Variant = null, door := Rect2(), leaves := 2, ribs := -1, corner := 0.05, roof := 0.0, ladder := 0.0, vents := 2) -> void:
 	var hw := width * 0.5
 	var height := roof_y - floor_y
 	var length := z1 - z0
@@ -439,7 +439,7 @@ static func _wall(normal: Vector3) -> Basis:
 ## right as seen from outside: +X on a rear wall, -Z on a right-hand side
 ## wall). Leaves stand 2 cm proud of the wall with VehicleDoors' hinges and
 ## handles. Windows in the leaves stay with the caller.
-static func body_door(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, normal: Vector3, leaves: int, mat: String, col = null) -> void:
+static func body_door(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, normal: Vector3, leaves: int, mat: String, col: Variant = null) -> void:
 	var basis := _wall(normal)
 	var m := k._pivot(parent, center)
 	m.basis = basis
@@ -503,7 +503,7 @@ static func rung_ladder(k: VehicleModels, parent: Node3D, foot: Vector3, top_y: 
 ## default "steel" with no colour reads as bare aluminium; pass the body's
 ## material (and no colour) for a painted or camouflaged shutter. Stands at
 ## most 6 cm proud of the wall and 9 cm over the opening's top.
-static func roller_shutter(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, normal: Vector3, mat := "steel", col = null, slats := 0) -> void:
+static func roller_shutter(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector2, normal: Vector3, mat := "steel", col: Variant = null, slats := 0) -> void:
 	var basis := _wall(normal)
 	var m := k._pivot(parent, center)
 	m.basis = basis
@@ -529,7 +529,7 @@ static func roller_shutter(k: VehicleModels, parent: Node3D, center: Vector3, si
 
 ## Ribbed cargo leaf. Layout, opening angle and stake posts remain authored;
 ## folded edges and stiffeners are constructed once for all flat-sided beds.
-static func sideboard(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col = null, rotation := Vector3.ZERO, axis := 2) -> void:
+static func sideboard(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3, mat: String, col: Variant = null, rotation := Vector3.ZERO, axis := 2) -> void:
 	VehicleDoors.leaf(k, parent, size, center, mat, col, rotation, axis)
 	var mount := k._pivot(parent, center)
 	mount.rotation = rotation
@@ -557,7 +557,7 @@ static func sideboard(k: VehicleModels, parent: Node3D, size: Vector3, center: V
 ## 0.75 of a rail's width of pads and 0.8 cm of clamps a side, and 0.6 cm of
 ## bolt heads over the bars. Loads, ladders and baskets on it stay with the
 ## caller.
-static func roof_rack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, feet := -1, bars := 0, mat := "gunmetal_w", col = null, rail := Vector2(0.05, 0.05), bar := Vector2(0.04, 0.05)) -> void:
+static func roof_rack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, feet := -1, bars := 0, mat := "gunmetal_w", col: Variant = null, rail := Vector2(0.05, 0.05), bar := Vector2(0.04, 0.05)) -> void:
 	var length := size.z
 	var z0 := base.z - length * 0.5
 	var z1 := base.z + length * 0.5
@@ -616,7 +616,7 @@ static func roof_rack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vec
 ## down onto the next), an unstrapped one some of its top boxes; boxes come
 ## from other lots (a shade apart, now and then another depot's colour), and
 ## a loose wooden crate stands a little out of line within its gaps.
-static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, grid := Vector3i.ONE, mat := "paint", col = null, pallet_height := 0.0, straps: Array = [], shade := 0.12, strap := Color(0.28, 0.26, 0.2), yaw := 0.0) -> void:
+static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: Vector3, grid := Vector3i.ONE, mat := "paint", col: Variant = null, pallet_height := 0.0, straps: Array = [], shade := 0.12, strap := Color(0.28, 0.26, 0.2), yaw := 0.0) -> void:
 	var rng := kit(k, parent, base, 6)
 	# Now and then a crew has thrown a PVC tarp over one strapped pallet of
 	# painted boxes against the rain and lashed it down, so a bed of pallets

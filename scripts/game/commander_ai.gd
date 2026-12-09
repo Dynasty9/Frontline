@@ -1752,7 +1752,7 @@ func _centroid(sqs: Array) -> Vector3:
 
 func _by_distance(sqs: Array, p: Vector3) -> Array:
 	var arr := sqs.duplicate()
-	arr.sort_custom(func(a, b): return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
+	arr.sort_custom(func(a, b) -> bool: return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
 	return arr
 
 
@@ -1837,14 +1837,14 @@ func _ambush_site() -> Array:
 			if not clear:
 				continue
 			var n := along.cross(Vector3.UP)
-			for sgn in [-1.0, 1.0]:
+			for sgn: float in [-1.0, 1.0]:
 				var side: Vector3 = n * sgn
 				var lp: Vector3 = p + side * AmbushPlan.STANDOFF
 				if not world.nav.walkable(lp):
 					continue
 				# concealment and cover along the line; our side of the road preferred
 				var s := 0.0
-				for k in [-12.0, 0.0, 12.0]:
+				for k: float in [-12.0, 0.0, 12.0]:
 					var q: Vector3 = lp + along * k
 					s += (1.0 - world.terrain.concealment(q)) * 3.0 + float(world.terrain.cov[world.terrain.idx_of(q)]) * 0.6
 				s += 2.0 if side.dot(-ed) > 0.0 else 0.0

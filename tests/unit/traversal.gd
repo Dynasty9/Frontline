@@ -119,7 +119,7 @@ func _water() -> void:
 	wader._prone_back_goal = wader.position + Vector3(0, 0, 0.5)
 	wader._prone_back_speed = 0.4
 	wader._prone_settle = 0.2
-	wader._weapon_tick(0.03, false, "normal")
+	wader._weapon_tick(0.03, false, Soldier.FireMode.NORMAL)
 	assert(wader.posture == Soldier.Post.STAND, "Suppression cannot make a wading soldier lie underwater")
 	assert(wader.position == before_wade and wader._prone_back_goal == Vector3.INF and wader._prone_back_speed == 0.0 and wader._prone_settle == 0.0, "Water must cancel the pending prone retreat before stepping")
 	wader.free()

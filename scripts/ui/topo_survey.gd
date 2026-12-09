@@ -166,7 +166,7 @@ static func _on_contour(g: Vector2, k: int, t: float) -> Array:
 		return []  # nearly upright: it would flip as it turned
 	# straight enough under the figure: the line stays within 3 px of it at its ends
 	var along := Vector2(cos(ang), sin(ang)) * 0.013
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		if absf(level(g + along * s, t) - k) * gap > 3.0:
 			return []
 	return [g, ang]
@@ -178,7 +178,7 @@ static func _summit(g: Vector2, lv: float, t: float, r: float) -> Array:
 	var start := g
 	while r > 0.0012:
 		var moved := false
-		for d in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
+		for d: Vector2 in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
 			var l2 := level(g + d, t)
 			if l2 > lv:
 				lv = l2
@@ -293,8 +293,8 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 			for c in range(1, cols - 1):
 				var v := lv[r * cols + c]
 				var top := true
-				for dr in [-1, 0, 1]:
-					for dc in [-1, 0, 1]:
+				for dr: int in [-1, 0, 1]:
+					for dc: int in [-1, 0, 1]:
 						if (dr != 0 or dc != 0) and lv[(r + dr) * cols + c + dc] >= v:
 							top = false
 				if top:
