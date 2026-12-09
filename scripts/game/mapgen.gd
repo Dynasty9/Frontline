@@ -456,6 +456,31 @@ const BRIDGE_ROW := ["bridge", "arch", "truss", "timber", "bailey", "pontoon", "
 
 ## Every bridge the water has, put up (as WaterMap.bridges has it: each end,
 ## half its width, its kind).
+## (the bridge scenarios) The river down x = -40 with a gentle bend, 20 m
+## wide and no ford, and (unless not `with_bridge`) one road bridge over it at
+## z = 0: where the bridge's middle is (x).
+func _bridge_river(with_bridge := true) -> float:
+	var w: WaterMap = world.water
+	var pts := PackedVector3Array()
+	var rz := -MapDims.HALF - 24.0
+	while rz <= MapDims.HALF + 24.0:
+		pts.append(Vector3(_bridge_river_x(rz), 0, rz))
+		rz += 10.0
+	w.rivers = [{"pts": pts, "w": 20.0}]
+	var cx := _bridge_river_x(0.0)
+	if with_bridge:
+		w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
+	w.paint_kinds()
+	w.carve()
+	world.nav.build_boat_grid(w)
+	_spawn_bridges()
+	return cx
+
+
+static func _bridge_river_x(z: float) -> float:
+	return -40.0 + 4.0 * sin(z * 0.02)
+
+
 func _spawn_bridges() -> void:
 	for br in world.water.bridges:
 		var a: Vector3 = br[0]
@@ -927,6 +952,35 @@ func scenario(sname: String) -> void:
 			var sq2 := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30))
 			if not world.settings.get("static", false):
 				world.execute_cmd(a, {"t": "assault", "squads": [sq2.sid], "pos": Vector3(-2, 0, -37), "face": Vector3(0, 0, -1)})
+		"gunnery":
+			# a tank on a gunnery range: enemy men standing, kneeling and lying
+			# still in the open at 25, 45, 65 and 120 m up the field, each on a
+			# bearing of his own (nobody shelters behind the man in front), for
+			# the gun and the coax laid on them by hand (tests/pilot.test.mjs)
+			var gun: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(0, 0, 0), "yaw": 0.0})
+			gun.order_stop()
+			var GP := Soldier.Post
+			var poses := [GP.STAND, GP.CROUCH, GP.PRONE]
+			var ranges := [25.0, 45.0, 65.0, 120.0]
+			for ri in ranges.size():
+				for pi in poses.size():
+					var bearing := deg_to_rad(-33.0 + (ri * 3 + pi) * 6.0)
+					var at := Vector3(sin(bearing), 0, -cos(bearing)) * float(ranges[ri])
+					world.spawn("soldier", {"utype": "fighter", "team": 1, "owner": b, "pos": at, "yaw": 0.0,
+						"name": "G%d%d" % [ri, pi], "dpose": [poses[pi], Soldier.Act.IDLE, 0, 0.0]})
+		"lineup":
+			# every kind of man on foot, side by side and standing easy: the
+			# Coalition's in a row in front, the Rebels' behind (how each job
+			# is dressed and what he carries, for screenshots)
+			var P2 := Soldier.Post
+			var A2 := Soldier.Act
+			var rows2 := [["rifleman", "mg_gunner", "at_soldier", "aa_soldier", "engineer", "medic", "mortar_gunner", "commander"],
+				["fighter", "pkm", "rpg", "igla", "digger", "r_medic", "r_mortar", "fpv_op"]]
+			for team in 2:
+				var row: Array = rows2[team]
+				for i in row.size():
+					world.spawn("soldier", {"utype": row[i], "team": team, "owner": a if team == 0 else b, "pos": Vector3(-8.75 + i * 2.5, 0, 4.0 - team * 4.0),
+						"yaw": 0.0, "name": "L%d%d" % [team, i], "dpose": [P2.STAND, A2.IDLE, 0, 0.0]})
 		"poses":
 			# animation gallery: every stance frozen in a row, three-quarter view
 			var P := Soldier.Post
@@ -1130,20 +1184,8 @@ func scenario(sname: String) -> void:
 			# engineers mend it and the squad crosses. Up the river, a second
 			# engineer team throws a field bridge across, and a humvee drives
 			# over it.
-			var w: WaterMap = world.water
-			var bend := func(z: float) -> float: return -40.0 + 4.0 * sin(z * 0.02)
-			var pts := PackedVector3Array()
-			var rz := -MapDims.HALF - 24.0
-			while rz <= MapDims.HALF + 24.0:
-				pts.append(Vector3(bend.call(rz), 0, rz))
-				rz += 10.0
-			w.rivers = [{"pts": pts, "w": 20.0}]
-			var cx: float = bend.call(0.0)
-			w.bridges.append([Vector3(cx + 15.0, 0, 0), Vector3(cx - 15.0, 0, 0), BridgeModels.half_width("bridge"), "bridge"])
-			w.paint_kinds()
-			w.carve()
-			world.nav.build_boat_grid(w)
-			_spawn_bridges()
+			var bend := func(z: float) -> float: return _bridge_river_x(z)
+			var cx := _bridge_river()
 			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12), Vector3(-30, 0, 6))
 			var fixers := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
 			var layers := r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, 66))
@@ -1167,6 +1209,69 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(45.0, true, true).timeout.connect(func():
 					sq.order_move(Vector3(-80, 0, 2), Vector3(-1, 0, 0))
 					hv.order_move(Vector3(-80, 0, 76)))
+		"bridge_blow":
+			# the same river and road bridge: Coalition engineers go out onto it,
+			# lay charges under its middle, pull back up the road with the rifle
+			# squad covering them, and blow it
+			var cx := _bridge_river()
+			var eng := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
+			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
+			cover.order_defend(Vector3(-16, 0, 8), Vector3(-1, 0, 0))
+			var span: Structure = null
+			for st: Structure in world.structures:
+				if st.skind == "bridge":
+					span = st
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+					eng.order_demolish(span))
+			if OS.has_environment("FL_DEBUG_BRIDGE"):
+				print("BRIDGEBLOW bridge at x=%.1f" % cx)
+		"bridge_ai":
+			# the Coalition's commander holding the river: his engineers rig the
+			# road bridge to blow while it's quiet, and when a Rebel cell comes
+			# down the far bank for it he fires it in their faces, a rifle squad
+			# covering the bank. When the Rebels have pulled back and it's been
+			# quiet a while, he has it mended. (Only his bridge work runs: the squads
+			# are the scenario's, CommanderAI._bridges.)
+			_bridge_river()
+			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderAI._bridges)
+			# (and a FOB by the river: the crossing is on his side of the map)
+			_spawn("fob", Vector3(30, 0, 24), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
+			r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, -10))
+			r.spawn_squad("engineer_team", 0, a, Vector3(36, 0, 60))  # (the base's builders)
+			var cover := r.spawn_squad("rifle_squad", 0, a, Vector3(-14, 0, 10), Vector3(-30, 0, 6))
+			cover.order_defend(Vector3(-18, 0, 8), Vector3(-1, 0, 0))
+			var cells := [r.spawn_squad("fighter_cell", 1, b, Vector3(-200, 0, -6))]
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(2.0, true, true).timeout.connect(func():
+					for c: Squad in cells:
+						c.order_move(Vector3(20, 0, 0), Vector3(1, 0, 0)))
+				world.get_tree().create_timer(80.0, true, true).timeout.connect(func():
+					for c: Squad in cells:
+						c.order_move(Vector3(-240, 0, 0), Vector3(-1, 0, 0)))
+				if a < 0:
+					var cmdr := CommanderAI.new(world, 0)
+					var look := func(again: Callable) -> void:
+						if is_instance_valid(world) and world.winner < 0:
+							cmdr._bridges(cmdr._my_squads())
+							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
+					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
+		"bridge_cross":
+			# the same river with no bridge over it: the Coalition's commander,
+			# meaning to attack across it, finds no way over and has his
+			# engineers throw a field bridge across from the FOB by the bank.
+			# (Only his crossing runs: the squads are the scenario's,
+			# CommanderAI._cross_river.)
+			_bridge_river(false)
+			_spawn("fob", Vector3(0, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "supply": 600.0, "built": true})
+			r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, 22))
+			if not world.settings.get("static", false) and a < 0:
+				var cmdr := CommanderAI.new(world, 0)
+				var look := func(again: Callable) -> void:
+					if is_instance_valid(world) and world.winner < 0:
+						cmdr._cross_river(cmdr._my_squads(), Vector3(-170, 0, 30))
+						world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"naval":
 			# boats on the sea: a Coalition RHIB lands a squad on the coast the
 			# Rebels hold, its patrol ship covering it; Rebel boats come out to fight

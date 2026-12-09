@@ -358,7 +358,7 @@ class Canopy extends Node3D:
 		c._hang = Node3D.new()
 		c.add_child(c._hang)
 		c._silk = MeshInstance3D.new()
-		c._silk.mesh = Atmosphere._flare_canopy()
+		c._silk.mesh = FlareViews.canopy()
 		c._silk.material_override = Paradrop.cloth(s.team)
 		c._silk.position = Vector3(0, Paradrop.LINE, 0)
 		c._hang.add_child(c._silk)

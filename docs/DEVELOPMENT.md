@@ -321,9 +321,11 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|alley|grenade|tank|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
-                                                      solo: one squad against a stronger position)
+                                                      solo: one squad against a stronger position;
+                                                      gunnery: a tank and men frozen standing, kneeling and lying
+                                                      at 25-120 m, for its guns laid by hand: --pilot=tank)
 --play --select-first --tactical --nohud              command a scenario's Coalition side / select a squad /
                                                       open the tactical map / hide the HUD (perf tests)
 --focus-struct=kind[,n] [--select-struct]            camera on a structure of a kind (and select it: its info panel)
@@ -455,6 +457,9 @@ FL_DEBUG_ROPE=1 (env)                                 every 4 s of that scenario
 --scenario=naval                                      boats on the sea: an RHIB lands a squad under a patrol ship's guns, Rebel boats come out to fight
 --scenario=bridges                                    every kind of bridge over one river: a squad crosses by a footbridge, a humvee and a tank go round by road bridges
 --scenario=bridge_down                                a bridge bombed into the river (and the humvee on it), engineers mend it, a field bridge thrown across
+--scenario=bridge_blow                                engineers lay charges on a bridge, pull back up the road and blow it
+--scenario=bridge_ai                                  the AI commander rigs a bridge, fires it as a Rebel cell comes at it, then mends it
+--scenario=bridge_cross                               the AI commander, its attack cut by a river with no bridge, throws a field bridge across
 FL_DEBUG_BOAT=1 (env)                                 every 2 s, each boat under way: where, heading, speed, how far down its route; and each grounding
 FL_DEBUG_PILOT=1 (env)                                every 2 s on a pilot's own computer: where its vehicle is, the ticks the host hasn't answered yet,
                                                       how often the host put it somewhere else and the furthest (0 on open ground)
@@ -1136,6 +1141,21 @@ tick measurements. It fails when either measurement is absent, any rendered fram
 unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
+
+## Levels of detail
+
+Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
+every vehicle, parked car, wreck and building kind as a battle would and fails if more than 5% of a model's triangles
+have none: no lighter versions of their own (`Mats.add_distance_lod`, the merged levels of `Mats.LOD_LADDER`, an
+imported mesh's generated LODs), no visibility range, and not a distant stand-in. The kinds that don't manage that yet
+(the player-built fortifications, which aren't merged into the scenery blocks) are listed in its `KNOWN` with the
+share they have, which may only fall; take a kind off once it passes. A new model passes by being built from the
+shared builders, which already give it levels.
+
+`--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
+triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
+scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
+`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
 
 ## Generated elevation
 

@@ -227,6 +227,82 @@ scenarioTests([
     },
   },
   {
+    scenario: "bridge_blow",
+    seed: 1,
+    secs: 60,
+    every: 1,
+    does: "engineers go out onto a bridge, lay charges under its middle, pull back up the road and blow it, all of them clear when it goes",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      assert.ok(bridge.built && !bridge.wrecked, "the road bridge stands");
+      f.bridge = bridge.id;
+      f.onDeck = false;
+    },
+    during: async (f) => {
+      // (the river runs down x = -40, the bridge's deck from bank to bank over x -55 to -25)
+      for (const s of await f.soldiers({ team: 0 })) if (s.type === "engineer" && s.task === "demolish" && s.pos[0] < -30) f.onDeck = true;
+    },
+    check: async (f) => {
+      f.atLeast("bridge_charged", 1, "the charges were set");
+      f.atLeast("bridge_demolished", 1, "and fired");
+      assert.ok(f.onDeck, "the engineers went out over the river to lay them");
+      const [down] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(down.wrecked, "the bridge is down");
+      const men = await f.soldiers({ team: 0 });
+      assert.equal(men.length, 8, "everyone's still there");
+      for (const s of men) assert.ok(s.life === "ALIVE" && s.pos[0] > -26, `${s.id} got clear (${s.life} at ${s.pos})`);
+    },
+  },
+  {
+    scenario: "bridge_ai",
+    seed: 1,
+    secs: 240,
+    every: 2,
+    does: "the Coalition's commander rigs the road bridge while it's quiet, fires it as a Rebel cell comes at it, and has it mended once the bank is quiet again",
+    begin: async (f) => {
+      const [bridge] = await f.structures({ kind: "bridge" });
+      f.bridge = bridge.id;
+      f.crossed = [];
+      f.rigFirst = null;
+    },
+    during: async (f, t) => {
+      await f.update();
+      if (f.n("bridge_rigged") >= 1 && f.rigFirst === null) f.rigFirst = f.n("bridge_down") === 0;
+      // (the Rebels coming from the west: none gets over to the east bank, past x = -25)
+      for (const s of await f.soldiers({ team: 1 })) if (s.life === "ALIVE" && s.pos[0] > -25) f.crossed.push([s.id, s.pos, t]);
+    },
+    check: async (f) => {
+      f.atLeast("ai_bridge_rig", 1, "the commander had it rigged");
+      f.atLeast("bridge_rigged", 1, "and the charges were set");
+      assert.ok(f.rigFirst, "before anything came at it");
+      f.atLeast("ai_bridge_fire", 1, "he fired it");
+      f.atLeast("bridge_demolished", 1, "and it went");
+      assert.deepEqual(f.crossed, [], "no Rebel got over");
+      f.atLeast("ai_bridge_mend", 1, "he had it mended once it was quiet");
+      f.atLeast("bridge_repaired", 1, "and it was");
+      const [mended] = await f.structures({ kind: "bridge", ids: [f.bridge] });
+      assert.ok(mended.built && !mended.wrecked, "the bridge stands again");
+    },
+  },
+  {
+    scenario: "bridge_cross",
+    seed: 1,
+    secs: 90,
+    does: "the Coalition's commander finds the river in the way of his attack, with no bridge over it, and has his engineers throw one field bridge across it from the FOB by the bank",
+    check: async (f) => {
+      assert.equal(f.n("ai_field_bridge"), 1, "he placed one field bridge, and once there was a way over, no more");
+      f.atLeast("built_bridge", 1, "the engineers got it across");
+      const bridges = await f.structures({ kind: "bridge" });
+      assert.equal(bridges.length, 1, "there's the one bridge");
+      const [b] = bridges;
+      assert.ok(b.built && b.team === 0, "the Coalition's, and up");
+      // (from bank to bank of the river down x = -40, 20 m wide: one end each side)
+      const half = b.size[2] / 2;
+      const xs = [b.pos[0] + Math.sin(b.yaw) * half, b.pos[0] - Math.sin(b.yaw) * half].sort((p, q) => p - q);
+      assert.ok(xs[0] < -46 && xs[1] > -30, `across the river, not along it (ends at x ${xs.map((x) => x.toFixed(1))})`);
+    },
+  },
+  {
     scenario: "marks",
     seed: 3,
     secs: 15,
@@ -262,6 +338,24 @@ scenarioTests([
       const kinds = new Set((await f.structures()).map((s) => s.kind));
       for (const k of ["barracks", "research", "factory", "medic_tent", "bunker", "hmg_nest", "mortar_pit", "watchtower", "trench", "wreck"]) {
         assert.ok(kinds.has(k), `there's a ${k}`);
+      }
+    },
+  },
+  {
+    scenario: "lineup",
+    seed: 1,
+    secs: 6,
+    every: 2,
+    does: "every kind of man on foot of both sides stands in the line-up, where he was put",
+    during: async (f, t) => {
+      if (t === 2) f.lined = await f.soldiers();
+    },
+    check: async (f) => {
+      assert.equal(f.lined.length, 16, `the line-up is full (${f.lined.length})`);
+      const now = new Map((await f.soldiers()).map((s) => [s.id, s]));
+      for (const s of f.lined) {
+        const n = now.get(s.id);
+        assert.ok(n && dist(n.pos, s.pos) < 0.05, `man ${s.id} stayed put`);
       }
     },
   },

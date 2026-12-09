@@ -645,13 +645,7 @@ static func _fan(count: int, r0: float, r1: float, chord: float, thickness: floa
 		var tip: PackedVector3Array = rings[2]
 		VehicleProfiles._tri(vs, ns, tip[0], tip[1], tip[2], d, d, d, d)
 		VehicleProfiles._tri(vs, ns, tip[0], tip[2], tip[3], d, d, d, d)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(mesh, arr)
+	var mesh := Res.triangles(vs, ns)
 	_fans[key] = mesh
 	return mesh
 
@@ -892,19 +886,8 @@ static func _cell_meshes(rows: int, cols: int, pitch: Vector2, radius: float) ->
 				VehicleProfiles._tri(lv, ln, i0, i1, c + d1 * inner + base, wn, wn, wn, wn)
 				VehicleProfiles._tri(lv, ln, i0, c + d1 * inner + base, c + d0 * inner + base, wn, wn, wn, wn)
 				VehicleProfiles._tri(cv, cn, cc, cc + d0 * cap, cc + d1 * cap, z, z, z, z)
-	_cells[key] = [_flat_mesh(lv, ln), _flat_mesh(cv, cn)]
+	_cells[key] = [Res.triangles(lv, ln), Res.triangles(cv, cn)]
 	return _cells[key]
-
-
-static func _flat_mesh(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = vs
-	arr[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Mats.keep_arrays(mesh, arr)
-	return mesh
 
 
 ## A surface for fittings laid on the skin: metres along `along` (x) and

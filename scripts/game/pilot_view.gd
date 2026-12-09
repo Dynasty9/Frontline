@@ -53,6 +53,12 @@ var _hull_yaw := 0.0
 var _still_t := 0.0  # since the mouse last moved (s)
 ## The controls card (the help key): every key this vehicle answers to.
 var card := false
+## The sight's line as he sees it down this view (where his eye is, which way
+## it looks), and how far along it the sight is on something (`ranged`).
+var sight_from := Vector3.ZERO
+var sight_dir := Vector3.FORWARD
+var sight_range := SIGHT_FAR
+const SIGHT_FAR := 400.0  # nothing on the sight line nearer than this: the gun is laid for here
 
 
 func _ready() -> void:
@@ -295,6 +301,102 @@ func aim_dir() -> Vector3:
 	return Basis(Vector3.UP, c.aim_yaw) * Vector3(0.0, sin(c.aim_pitch), -cos(c.aim_pitch))
 
 
+## The gun laid on what the sight is on (`hands` changed to suit). His eye
+## isn't where the gun is: from the hatch it's a metre above the barrel, from
+## outside several metres above and behind it, so a gun laid parallel to his
+## line of sight passes a metre or more under what he has in the middle of it,
+## into the ground short of a man lying down or below a man standing. Like a
+## tank's fire control, the gun is laid instead from its own muzzle onto the
+## point he's looking at, at the range his sight line meets something
+## (`ranged`). Not for aircraft (the nose follows the sight) or guns laid by
+## range (artillery: the sight's height is the range).
+func lay(hands: PilotInput) -> void:
+	if not lays():
+		return
+	var to := sight_from + sight_dir * sight_range - _muzzle()
+	if Defs.flat(to).length() < 6.0:
+		return  # (too close to lay on: the gun's own muzzle is nearly there)
+	var laid := bearing(to)
+	hands.aim_yaw = laid.x
+	hands.aim_pitch = laid.y
+	hands.snap()
+
+
+## The sight's bearing and elevation (as `PilotInput` holds them) that point
+## along `to`: the inverse of `aim_dir`.
+static func bearing(to: Vector3) -> Vector2:
+	return Vector2(atan2(-to.x, -to.z), atan2(to.y, Defs.flat(to).length()))
+
+
+## Where the gun really points, to show it on the glass: as far out along its
+## line as the sight is on something, so that once the turret has come round
+## the gun's mark sits on the sight's.
+func gun_mark() -> Vector3:
+	if not lays():
+		return drawn().origin + (v.turret_pos() - v.position) + v.pilot_aim_dir() * SIGHT_FAR
+	var muzzle := _muzzle()
+	return muzzle + v.pilot_aim_dir() * muzzle.distance_to(sight_from + sight_dir * sight_range)
+
+
+## The laid gun's muzzle, where the vehicle is drawn.
+func _muzzle() -> Vector3:
+	var m := v.barrel_tip() if bool(v.vdef.get("cannon", false)) else v.weapon_muzzle("mg")
+	return m + drawn().origin - v.position
+
+
+func lays() -> bool:
+	return v != null and is_instance_valid(v) and not v.is_air() and not v.vdef.has("art") and armed(v)
+
+
+## How far along a line of sight the first thing on it is - the ground, a
+## wall, a hull or a man in view - out to `SIGHT_FAR`: what the gunner's laser
+## would read off it.
+func ranged(from: Vector3, dir: Vector3) -> float:
+	var far := SIGHT_FAR
+	var end := from + dir * far
+	var q := PhysicsRayQueryParameters3D.create(from, end, Combat.MASK)
+	var ex: Array[RID] = []
+	ex.assign(v.get_exclude())
+	q.exclude = ex
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		far = from.distance_to(hit.position)
+	# the ground: walked out along the line a stride at a time (a flat
+	# scenario field has no hills for the terrain's own ray to meet)
+	var step := GROUND_STEP
+	var d := step
+	while d < far:
+		var p := from + dir * d
+		if p.y < world.ground_y(p):
+			var lo := d - step
+			var hi := d
+			for i in 6:
+				var mid := (lo + hi) * 0.5
+				var q2 := from + dir * mid
+				if q2.y < world.ground_y(q2):
+					hi = mid
+				else:
+					lo = mid
+			far = hi
+			break
+		d += step
+	# men are no bodies a ray can strike: the nearest one standing in the line
+	for s: Soldier in world.soldiers:
+		if s.gone or s.life == Soldier.Life.HIDDEN or is_instance_valid(s.riding) or not s.is_visible_in_tree():
+			continue
+		var c := s.center_point()
+		var along := (c - from).dot(dir)
+		if along < 1.0 or along >= far:
+			continue
+		if (from + dir * along).distance_to(c) < MAN_ROOM + (0.35 if s.posture == Soldier.Post.STAND else 0.0):
+			far = along
+	return far
+
+
+const GROUND_STEP := 1.5  # the stride the line is walked out along to find the ground (m)
+const MAN_ROOM := 0.5  # how near the sight line a man's middle is for the sight to be on him (m)
+
+
 ## Where the vehicle is drawn this frame.
 func drawn() -> Transform3D:
 	return v.global_transform * v.draw_offset()
@@ -331,6 +433,12 @@ func _place() -> void:
 			eye = pivot - aim * ((size.z * 1.5 + 5.0) * chase) + Vector3.UP * (1.0 + size.y * 0.3)
 			eye.y = maxf(eye.y, world.ground_y(eye) + 0.6)
 			dir = (pivot + aim * 60.0 - eye).normalized()
+	# (through the gunner's sight the picture is the gun's own line, but where
+	# he's asking the gun to point is still the way he looks)
+	sight_from = eye
+	sight_dir = aim if view_name() == SIGHT else dir
+	if lays():
+		sight_range = ranged(sight_from, sight_dir)
 	var look_at := Basis.looking_at(dir, Vector3.UP)
 	if roll != 0.0:
 		look_at = look_at * Basis(Vector3.BACK, roll)

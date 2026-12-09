@@ -63,7 +63,7 @@ static func _frame(size: Vector2, border: float, depth: float) -> ArrayMesh:
 		var hz0 := hz - chamfer
 		_quad(vs, ns, _at(q0 * outer, -hz0), _at(q1 * outer, -hz0), _at(q1 * outer, hz0), _at(q0 * outer, hz0), out3)
 		_quad(vs, ns, _at(q0 * inner, -hz0), _at(q1 * inner, -hz0), _at(q1 * inner, hz0), _at(q0 * inner, hz0), -out3)
-	var mesh := _flat(vs, ns)
+	var mesh := Res.triangles(vs, ns)
 	_frames[key] = mesh
 	return mesh
 
@@ -87,7 +87,7 @@ static func _pane(size: Vector2, thickness: float) -> ArrayMesh:
 		var face := Vector3(0, 0, z)
 		VehicleProfiles._tri(vs, ns, c[0], c[1], c[2], n[0], n[1], n[2], face)
 		VehicleProfiles._tri(vs, ns, c[0], c[2], c[3], n[0], n[2], n[3], face)
-	var mesh := _flat(vs, ns)
+	var mesh := Res.triangles(vs, ns)
 	_panes[key] = mesh
 	return mesh
 
@@ -135,17 +135,6 @@ static func _at(q: Vector2, z: float) -> Vector3:
 static func _quad(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3) -> void:
 	VehicleProfiles._tri(vs, ns, a, b, c, normal, normal, normal, normal)
 	VehicleProfiles._tri(vs, ns, a, c, d, normal, normal, normal, normal)
-
-
-static func _flat(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
-	return mesh
 
 
 static func quad(k: VehicleModels, parent: Node3D, _key: String, corners: Array, inside: Vector3, region: Rect2, lift: float, thickness: float, mat: String, col = null, clear := false) -> Variant:
