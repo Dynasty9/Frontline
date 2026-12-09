@@ -739,7 +739,12 @@ func start_game() -> void:
 		if t >= 0:
 			humans[t] = true
 	var ai := []
+	# a side a program commands through the bot API (BotApi) has no AI
+	# commander, as a side a player commands has none
+	var bots: Array = s.get("bot_sides", [])
 	for t in 2:
+		if t in bots:
+			continue
 		if not humans[t] and bool(s.get("ai_fill", true)):
 			ai.append(t)
 		elif humans[t] and bool(s.get("ai_allies", false)):

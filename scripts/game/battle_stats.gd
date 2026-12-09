@@ -40,7 +40,7 @@ func _init(w: World) -> void:
 	var pl: Dictionary = world.settings.get("players", {})
 	for id in pl:
 		joined(int(id), int(pl[id].team))
-	for t in world.settings.get("ai_teams", []):
+	for t in world.settings.get("ai_teams", []) + world.settings.get("bot_sides", []):
 		joined(-1 - int(t), int(t))
 
 

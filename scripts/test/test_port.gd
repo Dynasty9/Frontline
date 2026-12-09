@@ -33,11 +33,11 @@ var _waiting: Dictionary = {}
 var _steps := 0
 var _phys0 := 0
 var _old_world: Node = null
-## The AI benchmark (Arena): the sides agents command in the battle loading,
-## and what each has seen of the other.
-var _agents: Array = []
+## Bots' view of the battle (BotView, as BotApi serves it to a running game):
+## the names of the bots in the battle loading, and what each side has seen
+## of the other.
 var _names: Array = []
-var _arena := Arena.new()
+var _view := BotView.new()
 
 
 func _ready() -> void:
@@ -151,9 +151,8 @@ func _run(req: Dictionary) -> bool:
 				_reply(req, {"ok": false, "error": a})
 				return false
 			_old_world = main.world
-			_agents = req.get("agents", [])
 			_names = req.get("names", [])
-			_arena = Arena.new()
+			_view = BotView.new()
 			main.start_local(a)
 			if _world_ok() and main.world != _old_world:
 				_reply(req, _loaded())
@@ -220,22 +219,22 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 				return {"ok": false, "error": "hurt which soldier, vehicle or structure? (entity)"}
 			return {"t": w.time, "hp": e.hp}
 		"observe":
-			# the AI benchmark: the battle as one side sees it (Arena)
-			return _arena.observe(w, _team(req))
+			# the battle as a bot commanding one side sees it (BotView)
+			return _view.observe(w, _team(req))
 		"act":
 			var orders: Variant = _decode(req.get("orders", []))
 			if not orders is Array:
 				return {"ok": false, "error": "orders is a list"}
-			return {"t": w.time, "results": Arena.act(w, _team(req), orders)}
+			return {"t": w.time, "results": BotView.act(w, _team(req), orders)}
 		"rules":
-			return Arena.rules(_team(req))
+			return BotView.rules(_team(req))
 		"spot":
-			var near: Variant = Arena._v3(_decode(req.get("near")))
+			var near: Variant = BotView._v3(_decode(req.get("near")))
 			if not near is Vector3:
 				return {"ok": false, "error": "spot near [x, z]"}
-			return {"pos": Arena.spot(w, _team(req), String(req.get("kind", "")), near, float(req.get("yaw", 0.0)), clampf(float(req.get("radius", 40.0)), 3.0, 120.0))}
+			return {"pos": BotView.spot(w, _team(req), String(req.get("kind", "")), near, float(req.get("yaw", 0.0)), clampf(float(req.get("radius", 40.0)), 3.0, 120.0))}
 		"score":
-			return Arena.score(w)
+			return BotView.score(w)
 	return {"ok": false, "error": "unknown command: %s" % cmd}
 
 
@@ -270,7 +269,11 @@ func _load_args(req: Dictionary) -> Variant:
 	var a := {}
 	for k in req:
 		var key := String(k).replace("_", "-")
-		if key in ["cmd", "id", "agents", "names"]:
+		if key in ["cmd", "id", "names"]:
+			continue
+		if key == "bot-sides":
+			# the sides bots command: no AI commander on them (BotView)
+			a[key] = ",".join(PackedStringArray((req[k] as Array).map(func(t: Variant) -> String: return str(int(t)))))
 			continue
 		var v: Variant = req[k]
 		if v is bool:
@@ -293,8 +296,8 @@ func _load_args(req: Dictionary) -> Variant:
 
 func _loaded() -> Dictionary:
 	var w: World = main.world
-	if not _agents.is_empty() or not _names.is_empty():
-		Arena.seat_agents(w, _agents, _names)
+	for t in mini(_names.size(), 2):
+		BotView.name_side(w, t, String(_names[t]))
 	return {"t": w.time, "seed": int(w.settings.get("seed", 0)), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
 		"structures": w.structures.size(), "squads": w.squads.size()}
 

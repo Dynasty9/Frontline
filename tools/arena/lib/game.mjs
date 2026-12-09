@@ -1,34 +1,52 @@
-// A headless Frontline driven through its test port (scripts/test/test_port.gd),
-// for the AI benchmark: the same wire as tests/lib/game.mjs, without the test
-// runner's hooks, plus the arena's commands (observe, act, rules, spot, score).
+// A headless Frontline battle, as it plays for everyone, with its bot API open
+// (scripts/game/bot_api.gd) for programs to command one side or both. The
+// battle runs at its own pace from the moment it's laid out: nothing here
+// steps it or holds it still.
 //
-//   const game = await ArenaGame.start({ replay: "results/w50/replays/m01-g1" });
-//   await game.load({ battle: true, seed: 7, agents: [0, 1] });
-//   const obs = await game.observe(0);
-//   await game.act(0, [{ t: "move", squads: [1], pos: [10, 40] }]);
-//   await game.step(2);
+//   const game = await LiveGame.start({ seed: 7, botSides: [0], levels: ["1:veteran"], replay: "out/g1/replay" });
+//   const api = await BotApi.connect(game.port);
+//   ...
 //   await game.close();
 //
 // GODOT names the Godot 4.7 executable (on Windows, the _console.exe build).
 
 import { spawn } from "node:child_process";
-import net from "node:net";
+import crypto from "node:crypto";
 import path from "node:path";
 import os from "node:os";
 
 export const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
-const READY = /TESTPORT listening 127\.0\.0\.1:(\d+)/;
+const READY = /BOTAPI listening 127\.0\.0\.1:(\d+)/;
 
-export class ArenaGame {
+export class LiveGame {
   /**
-   * Starts a headless game with its test port open. `replay`: a folder to
-   * record the battle into (the game's own recording, played back with
-   * `godot --path . -- --replay=FOLDER`). `args` go after the `--`.
+   * Starts a battle: AI against AI, except on `botSides`, which programs
+   * command through the bot API. `levels`: the AI commanders' levels, as
+   * --ai-difficulty takes them ("1:veteran"). `replay`: a folder to record the
+   * battle into (watched with `godot --path . -- --replay=FOLDER`). Each seat
+   * gets a token of its own (game.tokens), so a bot can take only its side.
    */
-  static async start({ replay = "", args = [], godot = process.env.GODOT || "godot", timeout = 180_000, nice = true } = {}) {
-    const extra = replay ? [`--record-replay=${path.resolve(replay)}`] : [];
-    const proc = spawn(godot, ["--headless", "--fixed-fps", "30", "--path", ROOT, "--", "--test-port=0", ...extra, ...args], {
+  static async start({
+    seed = 1,
+    mapSize = 1024,
+    botSides = [0, 1],
+    levels = [],
+    replay = "",
+    args = [],
+    godot = process.env.GODOT || "godot",
+    timeout = 180_000,
+    nice = true,
+  } = {}) {
+    const tokens = { 0: token(), 1: token(), referee: token() };
+    const extra = [`--seed=${seed}`, `--map-size=${mapSize}`, `--bot-api=0`];
+    if (botSides.length) extra.push(`--bot-sides=${botSides.join(",")}`);
+    if (levels.length) extra.push(`--ai-difficulty=${levels.join(",")}`);
+    if (replay) extra.push(`--record-replay=${path.resolve(replay)}`);
+    // (no --fixed-fps: the battle keeps the clock's time, as it does for players;
+    // --max-fps keeps a headless game from spinning a core on empty frames)
+    const proc = spawn(godot, ["--headless", "--max-fps", "60", "--path", ROOT, "--", "--aivai", ...extra, ...args], {
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, FL_BOT_TOKENS: Object.entries(tokens).map(([k, v]) => `${k}:${v}`).join(",") },
     });
     // a tournament runs several at once: keep out of the way of whoever uses the machine
     if (nice && proc.pid) {
@@ -36,9 +54,9 @@ export class ArenaGame {
         os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
       } catch {}
     }
-    const game = new ArenaGame(proc);
+    const game = new LiveGame(proc, tokens);
     try {
-      await game.#connect(await game.#waitForPort(timeout));
+      game.port = await game.#waitForPort(timeout);
     } catch (err) {
       proc.kill();
       throw err;
@@ -47,18 +65,15 @@ export class ArenaGame {
   }
 
   #proc;
-  #closed = null;
-  #sock = null;
-  #inbuf = "";
-  #pending = [];
   #exit;
-  #nextId = 1;
+  port = 0;
+  tokens;
   /** The game's last few hundred lines of output. */
   output = [];
-  errors = 0;
 
-  constructor(proc) {
+  constructor(proc, tokens) {
     this.#proc = proc;
+    this.tokens = tokens;
     this.#exit = new Promise((resolve) => proc.on("exit", (code) => resolve(code)));
     const keep = (chunk) => {
       for (const line of chunk.toString().split(/\r?\n/)) {
@@ -74,11 +89,10 @@ export class ArenaGame {
 
   #waitForPort(timeout) {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => fail(new Error("the game never opened its test port")), timeout);
+      const timer = setTimeout(() => fail(new Error("the game never opened its bot API")), timeout);
       const fail = (err) => {
         clearTimeout(timer);
-        this.#proc.kill();
-        reject(this.#withOutput(err));
+        reject(this.withOutput(err));
       };
       const look = (chunk) => {
         const m = READY.exec(chunk.toString());
@@ -90,115 +104,32 @@ export class ArenaGame {
       };
       this.#proc.stdout.on("data", look);
       this.#proc.on("error", (err) => fail(err));
-      this.#exit.then((code) => fail(new Error(`the game quit (exit code ${code}) before opening its test port`)));
+      this.#exit.then((code) => fail(new Error(`the game quit (exit code ${code}) before opening its bot API`)));
     });
   }
 
-  #connect(port) {
-    return new Promise((resolve, reject) => {
-      this.#sock = net.createConnection({ host: "127.0.0.1", port }, resolve);
-      this.#sock.setNoDelay(true);
-      this.#sock.on("error", reject);
-      this.#sock.on("data", (chunk) => this.#onData(chunk));
-      this.#sock.on("close", () => {
-        for (const [, reject, timer, cmd] of this.#pending.splice(0)) {
-          clearTimeout(timer);
-          reject(this.#withOutput(new Error(`the game hung up during "${cmd}"`)));
-        }
-      });
-    });
-  }
-
-  #onData(chunk) {
-    this.#inbuf += chunk.toString();
-    let nl;
-    while ((nl = this.#inbuf.indexOf("\n")) >= 0) {
-      const line = this.#inbuf.slice(0, nl);
-      this.#inbuf = this.#inbuf.slice(nl + 1);
-      const p = this.#pending.shift();
-      if (!p) continue;
-      const [resolve, reject, timer, cmd] = p;
-      clearTimeout(timer);
-      const reply = JSON.parse(line);
-      this.errors = reply.errors ?? this.errors;
-      if (reply.ok) resolve(reply);
-      else reject(new Error(`${cmd}: ${reply.error}`));
-    }
-  }
-
-  #withOutput(err) {
+  withOutput(err) {
     err.message += `\n--- the game's last output ---\n${this.output.slice(-30).join("\n")}`;
     return err;
   }
 
-  send(cmd, fields = {}, { timeout = 600_000 } = {}) {
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(this.#withOutput(new Error(`no reply to "${cmd}" in ${timeout} ms`))), timeout);
-      this.#pending.push([resolve, reject, timer, cmd]);
-      this.#sock.write(JSON.stringify({ cmd, id: this.#nextId++, ...fields }) + "\n");
-    });
+  /** Whether the game has quit. */
+  get exited() {
+    return this.#proc.exitCode !== null || this.#proc.signalCode !== null;
   }
 
-  hello() {
-    return this.send("hello");
-  }
-
-  /**
-   * An AI-vs-AI battle with an agent commanding each side in `agents` (the
-   * other keeps its AI commander): { battle: true, seed, agents: [0, 1],
-   * ai_difficulty: "1:veteran", map_size }.
-   */
-  load(what) {
-    return this.send("load", what);
-  }
-
-  /** Runs the battle on `seconds` of game time. */
-  step(seconds) {
-    return this.send("step", { seconds });
-  }
-
-  /** The battle as side `team` sees it. */
-  observe(team) {
-    return this.send("observe", { team });
-  }
-
-  /** Gives side `team`'s orders; one result for each. */
-  async act(team, orders) {
-    return (await this.send("act", { team, orders })).results;
-  }
-
-  /** What side `team` can build, train, research and call in. */
-  rules(team) {
-    return this.send("rules", { team });
-  }
-
-  /** A spot near [x, z] where side `team` may put a `kind` of building, or null. */
-  async spot(team, kind, near, { yaw = 0, radius = 40 } = {}) {
-    return (await this.send("spot", { team, kind, near, yaw, radius })).pos;
-  }
-
-  /** How the battle stands: FOBs, towns, value destroyed and lost per side, and who leads. */
-  score() {
-    return this.send("score");
-  }
-
-  stats() {
-    return this.send("stats");
-  }
-
-  close() {
-    this.#closed ??= this.#quit();
-    return this.#closed;
-  }
-
-  async #quit() {
-    if (this.#sock && !this.#sock.destroyed) {
-      await this.send("quit", {}, { timeout: 30_000 }).catch(() => {});
-      this.#sock.end();
-    }
-    const killer = setTimeout(() => this.#proc.kill(), 30_000);
+  /** Waits for the game to quit (after the referee's finish), killing it if it doesn't. */
+  async close({ wait = 60_000 } = {}) {
+    const killer = setTimeout(() => this.#proc.kill(), wait);
     const code = await this.#exit;
     clearTimeout(killer);
     return code;
   }
+
+  kill() {
+    this.#proc.kill();
+    return this.#exit;
+  }
 }
+
+const token = () => crypto.randomBytes(12).toString("hex");

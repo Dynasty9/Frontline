@@ -1,47 +1,39 @@
-class_name Arena
+class_name BotView
 extends RefCounted
-## The AI benchmark's view of a battle (docs/AI_BENCHMARK.md): what an outside
-## commander - a bot, or a language model playing live - is allowed to know
-## about its side's battle, and the orders it may give. The test port serves
-## it (observe, act, rules, spot, score); tools/arena/ runs the matches.
+## A side's battle as an outside program commanding it sees it, and the orders
+## it may give (docs/AI_BENCHMARK.md). BotApi serves it to programs connected
+## to a running game; the AI benchmark's bots play through it.
 ##
-## An arena battle is an ordinary AI-vs-AI battle with the AI commander of
-## each side an agent plays taken out (load {battle: true, agents: [0, 1]}).
-## The agent then commands that side as its AI did, through World.execute_cmd
-## as peer -1 - team: its squads, vehicles, buildings, supply and fire support,
-## with the squads' and crews' own drills doing the fighting under them. Only
-## the commander changes; everything below him is the same game for everyone.
+## A side a bot commands has no AI commander (Net.start_game: "bot_sides"):
+## the bot commands it as one would have, through World.execute_cmd as peer
+## -1 - team: its squads, vehicles, buildings, supply and fire support, with
+## the squads' and crews' own drills doing the fighting under them. Only the
+## commander changes; everything below him is the same game for everyone, and
+## the battle runs at its own pace whatever the bot does.
 ##
 ## It sees what its side sees (each entity's vis_mask: the fog of war a player
 ## has), plus the enemy buildings it has seen before (a commander's map keeps
 ## them marked) and where the enemy's HQ stands (known from the start, as the
 ## AI commanders know it).
 
-## Orders an agent may give: everything a commander gives his forces. Taking
+## Orders a bot may give: everything a commander gives his forces. Taking
 ## a vehicle's controls by hand, chat, co-commander delegation and the
 ## observer's show support aren't commanding a side, so they're left out.
 const ORDERS := ["move", "assault", "defend", "attack", "stop", "retreat", "dismount", "stance", "roe", "prio", "pop_smoke",
 	"build", "build_many", "fire_mission", "work", "enter", "board", "throw", "support", "train", "research", "cancel",
 	"rally", "sling", "rope", "unit"]
-## At most this many orders a decision (a commander's net carries only so much).
+## At most this many orders in one act (a commander's net carries only so much).
 const MAX_ORDERS := 40
 
 ## Per side: enemy buildings seen, eid -> what was last seen of it.
 var _seen: Array = [{}, {}]
 
 
-## Takes the AI commander off each side an agent plays, and puts the
-## entrants' names on the after-action report (names: one per side, "" keeps it).
-static func seat_agents(w: World, agents: Array, names: Array = []) -> void:
-	for t in mini(names.size(), 2):
-		var rec: Variant = w.battle.players.get(-1 - t)
-		if rec is Dictionary and String(names[t]) != "":
-			rec.name = String(names[t]).left(60)
-	var teams := []
-	for a in agents:
-		teams.append(int(a))
-	w.commanders = w.commanders.filter(func(c: CommanderAI) -> bool: return not c.team in teams)
-	w.settings["arena_agents"] = teams
+## Puts a bot's name on the after-action report for side `team`.
+static func name_side(w: World, team: int, bot_name: String) -> void:
+	var rec: Variant = w.battle.players.get(-1 - team)
+	if rec is Dictionary and bot_name != "":
+		rec.name = bot_name.left(60)
 
 
 ## The battle as side `team` sees it.
@@ -72,7 +64,7 @@ func observe(w: World, team: int) -> Dictionary:
 	var mine := []
 	var seen_now := {}
 	for st in w.structures:
-		if st.gone or st.skind in Arena._SCENERY or st.skind == "town":
+		if st.gone or st.skind in BotView._SCENERY or st.skind == "town":
 			continue
 		if st.team == team:
 			var d := {"id": st.eid, "kind": st.skind, "built": st.built, "progress": snappedf(st.progress, 0.01), "hp": roundi(st.hp),
@@ -132,7 +124,7 @@ static func act(w: World, team: int, orders: Array) -> Array:
 	var peer := -1 - team
 	for i in orders.size():
 		if i >= MAX_ORDERS:
-			out.append({"ok": false, "error": "more than %d orders in one decision" % MAX_ORDERS})
+			out.append({"ok": false, "error": "more than %d orders in one act" % MAX_ORDERS})
 			continue
 		var o: Variant = orders[i]
 		if not o is Dictionary:
@@ -145,6 +137,10 @@ static func act(w: World, team: int, orders: Array) -> Array:
 			continue
 		for k in ["team", "peer"]:
 			d.erase(k)
+		var bad := _bad_fields(d)
+		if bad != "":
+			out.append({"ok": false, "error": bad})
+			continue
 		# places come as [x, z] (or {v3: ...}, as the test port has them)
 		for k in ["pos", "face", "dir", "assault"]:
 			if d.get(k) is Array:
@@ -205,8 +201,25 @@ static func act(w: World, team: int, orders: Array) -> Array:
 	return out
 
 
+## What's wrong with an order's fields, as far as can be told before it's
+## given ("" if nothing): unit lists are lists of ids, ids are numbers, names
+## are text. A program's mistake gets a reason back instead of reaching the
+## game as nonsense.
+static func _bad_fields(d: Dictionary) -> String:
+	for k in ["squads", "vehicles"]:
+		if d.has(k) and not (d[k] is Array and (d[k] as Array).all(func(x: Variant) -> bool: return x is float or x is int)):
+			return "%s is a list of ids" % k
+	for k in ["building", "target", "vehicle", "squad", "soldier", "v", "n"]:
+		if d.has(k) and not (d[k] is float or d[k] is int):
+			return "%s is an id" % k
+	for k in ["kind", "item"]:
+		if d.has(k) and not d[k] is String:
+			return "%s is text" % k
+	return ""
+
+
 ## Somewhere near `near` that side `team` may put a building of `kind` (a
-## ring search outwards, the same for every agent): [x, z], or null.
+## ring search outwards, the same for every bot): [x, z], or null.
 static func spot(w: World, team: int, kind: String, near: Vector3, yaw: float, rmax: float) -> Variant:
 	if w.placement_error(team, kind, near, yaw) == "":
 		return _xz(near)
@@ -251,7 +264,7 @@ static func ruling(sides: Array) -> int:
 	return -1
 
 
-## The rules an agent plays by, for side `team`: what it can build, train,
+## The rules a bot plays by, for side `team`: what it can build, train,
 ## research and call in, and what each costs.
 static func rules(team: int) -> Dictionary:
 	var squads := {}

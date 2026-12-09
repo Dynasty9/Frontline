@@ -6,9 +6,12 @@
 //
 //   <client> mcp add frontline-arena -- node tools/arena/mcp.mjs
 //
-// Hands-on tools work on one battle at a time, in one headless Godot this
-// server starts on first use: new_battle, observe, act, step, find_spot,
-// score, get_rules. Bot tools: save_bot writes a bot to
+// Hands-on tools work on one battle at a time, the ordinary game in a headless
+// Godot, running at its own pace: new_battle, observe, act, wait, find_spot,
+// score, get_rules, end_battle. The battle doesn't wait while the model
+// thinks, as it doesn't for a bot. new_battle also says where the battle's
+// bot API is (port, side, token), so a model can point programs of its own
+// at the running battle. Bot tools: save_bot writes a bot to
 // tools/arena/entries/local/<name>/bot.mjs; test_bot plays a whole battle
 // between a saved bot and an opponent in a Godot of its own and reports how
 // it went, with the replay's folder.
@@ -18,22 +21,26 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { ArenaGame, ROOT } from "./lib/game.mjs";
+import { LiveGame, ROOT } from "./lib/game.mjs";
+import { BotApi, sleep } from "./lib/api.mjs";
 import { playGame, slug } from "./lib/match.mjs";
 
 const ENTRIES = path.join(ROOT, "tools/arena/entries/local");
 const LEVELS = ["recruit", "regular", "veteran"];
 
 let game = null;
-let battle = null; // { team, seed, opponent }
+let battle = null; // { team, seed, opponent, api }
 
-async function ensureGame() {
-  if (!game) game = await ArenaGame.start({});
-  return game;
+async function endBattle() {
+  battle?.api.close();
+  battle = null;
+  if (game) await game.kill();
+  game = null;
 }
 
 function needBattle() {
-  if (!battle) throw new Error("no battle loaded: call new_battle first");
+  if (!battle || game?.exited) throw new Error("no battle running: call new_battle first");
+  return battle.api;
 }
 
 function strip(r) {
@@ -68,7 +75,8 @@ const TOOLS = [
   },
   {
     name: "new_battle",
-    description: "Load a fresh battle to command by hand. You command `team` (0 Coalition, 1 Rebels); the other side is the built-in AI at `opponent` (recruit, regular, veteran) or nobody (idle). Same seed, same map.",
+    description:
+      "Start a fresh battle to command (any battle already running ends). You command `team` (0 Coalition, 1 Rebels); the other side is the built-in AI at `opponent` (recruit, regular, veteran) or nobody (idle). Same seed, same map. The battle runs at its own pace from the moment it's laid out, whether or not you're looking: it never waits for you. The reply gives the battle's bot API (port, side, token), so a program of yours can connect to it and command your side instead.",
     inputSchema: {
       type: "object",
       properties: {
@@ -79,75 +87,97 @@ const TOOLS = [
       },
     },
     run: async ({ seed = 7, team = 0, opponent = "regular", map_size = 1024 }) => {
-      const g = await ensureGame();
-      const agents = opponent === "idle" ? [0, 1] : [team];
-      const r = await g.load({
-        battle: true,
+      await endBattle();
+      game = await LiveGame.start({
         seed,
-        agents,
-        map_size,
-        names: team === 0 ? ["You", ""] : ["", "You"],
-        ...(LEVELS.includes(opponent) ? { ai_difficulty: `${1 - team}:${opponent}` } : {}),
+        mapSize: map_size,
+        botSides: opponent === "idle" ? [0, 1] : [team],
+        levels: LEVELS.includes(opponent) ? [`${1 - team}:${opponent}`] : [],
       });
-      battle = { team, seed, opponent };
-      return { ...strip(r), team, opponent };
+      const api = await BotApi.connect(game.port);
+      // the hands-on seat is the referee's: it may look, and order through the
+      // side's own seat, which stays free for a program of the model's
+      await api.hello({ side: "referee", token: game.tokens.referee });
+      const s = await api.running();
+      const side = await BotApi.connect(game.port);
+      await side.hello({ side: team, token: game.tokens[team], name: "You" });
+      battle = { team, seed, opponent, api: side, ref: api };
+      return { ...strip(s), team, opponent, bot_api: { host: "127.0.0.1", port: game.port, side: team, token: game.tokens[team], note: "this seat is held by these tools now: call release_seat before a program of yours says hello on it" } };
+    },
+  },
+  {
+    name: "release_seat",
+    description: "Let go of your side's seat in the running battle, so a program of yours can connect to the bot API (the port and token new_battle gave) and command it. observe/act stop working until you start a new battle.",
+    inputSchema: { type: "object", properties: {} },
+    run: async () => {
+      needBattle().close();
+      return { released: true, port: game.port, side: battle.team, token: game.tokens[battle.team] };
     },
   },
   {
     name: "get_rules",
     description: "What your side can build, train, research and call in, and what each costs.",
     inputSchema: { type: "object", properties: {} },
-    run: async () => (needBattle(), strip(await game.rules(battle.team))),
+    run: async () => strip(await needBattle().rules()),
   },
   {
     name: "observe",
     description: "The battle as your side sees it now: your squads, vehicles, buildings and supply, the towns, your fire support, and the enemy you can see (plus enemy buildings seen before).",
     inputSchema: { type: "object", properties: {} },
-    run: async () => (needBattle(), strip(await game.observe(battle.team))),
+    run: async () => strip(await needBattle().observe()),
   },
   {
     name: "act",
-    description: "Give orders, as a bot does each decision. Each is {t: ..., ...}: move/assault/defend {squads, vehicles, pos}, build {kind, pos, yaw, squads, search}, train/research {building, item}, support {kind, pos, dir}, attack {squads, vehicles, target}, and the rest in the guide. Returns what came of each.",
+    description: "Give orders, at once. Each is {t: ..., ...}: move/assault/defend {squads, vehicles, pos}, build {kind, pos, yaw, squads, search}, train/research {building, item}, support {kind, pos, dir}, attack {squads, vehicles, target}, and the rest in the guide. Returns what came of each.",
     inputSchema: { type: "object", properties: { orders: { type: "array", items: { type: "object" } } }, required: ["orders"] },
-    run: async ({ orders }) => (needBattle(), await game.act(battle.team, orders)),
+    run: async ({ orders }) => await needBattle().act(orders),
   },
   {
-    name: "step",
-    description: "Let the battle run on for some seconds of game time (at most 120), then see where it stands.",
+    name: "wait",
+    description: "Wait some seconds (at most 120) and see where the battle stands. The battle runs on either way; this only lets time pass before you look again.",
     inputSchema: { type: "object", properties: { seconds: { type: "number", minimum: 0.1, maximum: 120, default: 10 } } },
     run: async ({ seconds = 10 }) => {
       needBattle();
-      const s = await game.step(Math.min(120, Math.max(0.1, seconds)));
-      return { t: Math.round(s.t * 10) / 10, winner: s.winner };
+      await sleep(Math.min(120, Math.max(0.1, seconds)) * 1000);
+      return strip(await battle.ref.status());
     },
   },
   {
     name: "find_spot",
     description: "Somewhere within `radius` m of `near` where your side may put a building of `kind` right now, or null. (A build order's `search` field does the same search.)",
     inputSchema: { type: "object", properties: { kind: { type: "string" }, near: pos, yaw: { type: "number", default: 0 }, radius: { type: "number", default: 40 } }, required: ["kind", "near"] },
-    run: async ({ kind, near, yaw = 0, radius = 40 }) => (needBattle(), { pos: await game.spot(battle.team, kind, near, { yaw, radius }) }),
+    run: async ({ kind, near, yaw = 0, radius = 40 }) => ({ pos: (await needBattle().spot(kind, near, { yaw, radius })).pos }),
   },
   {
     name: "score",
     description: "How the battle stands for the ruling at the time limit: FOBs standing, towns held, value destroyed and lost, per side, and who leads.",
     inputSchema: { type: "object", properties: {} },
-    run: async () => (needBattle(), strip(await game.score())),
+    run: async () => (needBattle(), strip(await battle.ref.score())),
+  },
+  {
+    name: "end_battle",
+    description: "End the running battle (its Godot quits).",
+    inputSchema: { type: "object", properties: {} },
+    run: async () => (await endBattle(), { ended: true }),
   },
   {
     name: "save_bot",
-    description: "Save your bot: a whole Node.js (ES module) program that speaks the bot protocol on stdin/stdout. It may import ./protocol.mjs (saved beside it). Saved as tools/arena/entries/local/<name>/bot.mjs; saving again replaces it.",
+    description: "Save your bot: a whole Node.js (ES module) program that plays through the game's bot API (it may import ./protocol.mjs and ./api.mjs, saved beside it). Saved as tools/arena/entries/local/<name>/bot.mjs; saving again replaces it.",
     inputSchema: { type: "object", properties: { name: { type: "string" }, source: { type: "string" } }, required: ["name", "source"] },
     run: async ({ name, source }) => {
       const dir = path.join(ENTRIES, slug(name));
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, "bot.mjs"), source);
-      fs.copyFileSync(path.join(ROOT, "tools/arena/bots/protocol.mjs"), path.join(dir, "protocol.mjs"));
+      // (protocol.mjs imports ../lib/api.mjs: beside the bot, it imports ./api.mjs)
+      const proto = fs.readFileSync(path.join(ROOT, "tools/arena/bots/protocol.mjs"), "utf8").replace("../lib/api.mjs", "./api.mjs");
+      fs.writeFileSync(path.join(dir, "protocol.mjs"), proto);
+      fs.copyFileSync(path.join(ROOT, "tools/arena/lib/api.mjs"), path.join(dir, "api.mjs"));
       return { saved: path.relative(ROOT, path.join(dir, "bot.mjs")), bytes: Buffer.byteLength(source) };
     },
   },
   {
     name: "test_bot",
-    description: "Play a whole battle between a saved bot and an opponent (recruit, regular, veteran, starter, idle, or another saved bot) and report the result, the score, how many of its orders were refused, and the end of its log. A 10-minute battle takes about a minute and a half.",
+    description: "Play a whole battle between a saved bot and an opponent (recruit, regular, veteran, starter, idle, or another saved bot) and report the result, the score, how many of its orders were refused, and the end of its log. The battle plays at its own pace: a 10-minute battle takes about ten minutes.",
     inputSchema: {
       type: "object",
       properties: {
@@ -189,7 +219,7 @@ async function handle(msg) {
         protocolVersion: params?.protocolVersion ?? "2025-06-18",
         capabilities: { tools: {} },
         serverInfo: { name: "frontline-arena", version: "0.1.0" },
-        instructions: "Frontline AI benchmark: call guide first. Command a side by hand with new_battle/observe/act/step, then write a bot (save_bot) and test it (test_bot).",
+        instructions: "Frontline AI benchmark: call guide first. Command a side of a live battle with new_battle/observe/act/wait (it never waits for you), then write a bot (save_bot) and test it (test_bot).",
       },
     });
   }
@@ -223,6 +253,6 @@ rl.on("line", (line) => {
   handle(msg).catch((err) => console.error(err));
 });
 rl.on("close", async () => {
-  if (game) await game.close();
+  await endBattle();
   process.exit(0);
 });

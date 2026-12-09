@@ -1,7 +1,9 @@
-// The AI benchmark (docs/AI_BENCHMARK.md): an agent commands a side of an
-// AI-vs-AI battle through the test port's arena commands, sees only what its
-// side sees, and can give only its own side's orders; the runner plays bots
-// against each other and the built-in AI and draws up the ladder.
+// The bot API and the AI benchmark (docs/AI_BENCHMARK.md): a program commands
+// a side of an ordinary battle (BotView, served by BotApi), sees only what its
+// side sees and can give only its own side's orders; the battle runs at its
+// own pace whatever the program does; the runner plays bots against each
+// other and the built-in AI and draws up the ladder. The view's checks go
+// through the test port's copy of it, where time stands still between steps.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,13 +12,15 @@ import fs from "node:fs";
 import os from "node:os";
 import { sharedGame, ROOT } from "./lib/game.mjs";
 import { playGame } from "../tools/arena/lib/match.mjs";
+import { LiveGame } from "../tools/arena/lib/game.mjs";
+import { BotApi, sleep } from "../tools/arena/lib/api.mjs";
 import { leaderboard, weekSeeds } from "../tools/arena/lib/tournament.mjs";
 
 const game = sharedGame();
 const BATTLE = { battle: true, seed: 7, map_size: 512 };
 
-test("an agent's side has no AI commander, and the other side keeps its own", async () => {
-  await game.load({ ...BATTLE, agents: [0] });
+test("a bot's side has no AI commander, and the other side keeps its own", async () => {
+  await game.load({ ...BATTLE, bot_sides: [0] });
   const { ai } = await game.query("world");
   assert.deepEqual(
     ai.map((c) => c.team),
@@ -25,12 +29,12 @@ test("an agent's side has no AI commander, and the other side keeps its own", as
   );
   await game.step(90);
   const built = async (team) => (await game.query("structures", { team })).structures.filter((s) => !["depot", "fob", "town"].includes(s.kind));
-  assert.equal((await built(0)).length, 0, "nobody builds for the agent's side unless it says so");
+  assert.equal((await built(0)).length, 0, "nobody builds for the bot's side unless it says so");
   assert.ok((await built(1)).length > 0, "the AI commander builds for its own");
 });
 
-test("an agent sees its own forces, the towns, and no enemy it can't see", async () => {
-  await game.load({ ...BATTLE, agents: [0, 1] });
+test("a bot sees its own forces, the towns, and no enemy it can't see", async () => {
+  await game.load({ ...BATTLE, bot_sides: [0, 1] });
   const obs = await game.send("observe", { team: 0 });
   assert.equal(obs.side, "Coalition");
   assert.ok(obs.squads.length >= 2, "its starting squads");
@@ -42,8 +46,8 @@ test("an agent sees its own forces, the towns, and no enemy it can't see", async
   for (const sq of obs.squads) assert.ok(!squads.some((e) => e.id === sq.id), "none of the enemy's squads are listed as its own");
 });
 
-test("an agent's orders are checked and carried out", async () => {
-  await game.load({ ...BATTLE, agents: [0, 1] });
+test("a bot's orders are checked and carried out", async () => {
+  await game.load({ ...BATTLE, bot_sides: [0, 1] });
   const obs = await game.send("observe", { team: 0 });
   const foes = await game.send("observe", { team: 1 });
   const fob = obs.structures.find((s) => s.kind === "fob");
@@ -58,13 +62,15 @@ test("an agent's orders are checked and carried out", async () => {
       { t: "move", squads: [foes.squads[0].id], pos: [0, 0] },
       { t: "pilot", vehicle: 1 },
       { t: "build", kind: "barracks", pos: [0, 0] },
+      { t: "move", squads: [null], pos: [0, 0] },
     ],
   });
   assert.equal(results[0].ok, true, `the barracks is placed (${results[0].error ?? ""})`);
   assert.equal(results[1].ok, true, "the squad takes the assault order");
-  assert.equal(results[2].ok, false, "the enemy's squads aren't the agent's to command");
-  assert.match(results[3].error, /unknown order/, "taking the controls by hand isn't an agent's order");
+  assert.equal(results[2].ok, false, "the enemy's squads aren't the bot's to command");
+  assert.match(results[3].error, /unknown order/, "taking the controls by hand isn't a bot's order");
   assert.equal(results[4].ok, false, "nor is building in the middle of the map, far from any FOB");
+  assert.match(results[5].error, /list of ids/, "a malformed order gets a reason back");
   await game.step(60);
   const after = await game.send("observe", { team: 0 });
   assert.ok(after.structures.some((s) => s.kind === "barracks" && s.progress > 0), "the engineers are building it");
@@ -74,7 +80,7 @@ test("an agent's orders are checked and carried out", async () => {
 });
 
 test("the score rules on a battle at its time limit", async () => {
-  await game.load({ ...BATTLE, agents: [0, 1] });
+  await game.load({ ...BATTLE, bot_sides: [0, 1] });
   const s = await game.send("score");
   assert.equal(s.sides.length, 2);
   assert.equal(s.sides[0].fobs, 1);
@@ -95,12 +101,42 @@ test("a bot plays a battle against the built-in AI through the runner", { timeou
     opts: { timeLimit: 60, mapSize: 512, root: ROOT },
   });
   assert.ok(r.t >= 60, "it ran to the time limit");
-  assert.ok(r.orders.a > 0, "the bot gave orders");
+  assert.ok(r.bots.a.orders > 0, "the bot gave orders");
   assert.equal(r.crashed.a, false, fs.readdirSync(dir).filter((f) => f.endsWith(".log")).map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n"));
   assert.match(r.report, /Starter\(Rebels\)/, "the report names the entrant");
   const index = JSON.parse(fs.readFileSync(path.join(dir, "replay", "index.json"), "utf8"));
   assert.ok(index.chunks.length > 0, "the battle was recorded");
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("the bot API serves a battle that runs at its own pace, a seat to each token", { timeout: 300_000 }, async () => {
+  const game = await LiveGame.start({ seed: 3, mapSize: 512, botSides: [0], levels: ["1:recruit"] });
+  try {
+    const api = await BotApi.connect(game.port);
+    const wrong = await api.call("hello", { side: 0, token: "guess" });
+    assert.equal(wrong.ok, false, "a seat takes only its own token");
+    assert.equal((await api.call("hello", { side: 1, token: game.tokens[1] })).ok, false, "the AI's side has no seat");
+    const hi = await api.hello({ side: 0, token: game.tokens[0], name: "Tester" });
+    assert.equal(hi.side, "Coalition");
+    const other = await BotApi.connect(game.port);
+    assert.equal((await other.call("hello", { side: 0, token: game.tokens[0] })).ok, false, "one program to a side");
+    const s0 = await api.running();
+    await sleep(3000);
+    const s1 = await api.status();
+    assert.ok(s1.t - s0.t > 2, `the battle ran on while nobody asked anything (${s0.t} -> ${s1.t})`);
+    const obs = await api.observe();
+    assert.ok(obs.squads.length >= 2, "the bot's side mustered its starting squads");
+    const flood = await api.act(Array.from({ length: 60 }, () => ({ t: "stop", squads: [obs.squads[0].id] })));
+    assert.ok(flood.filter((r) => !r.ok && /too many orders/.test(r.error)).length >= 20, "orders come at a commander's pace");
+    const ref = await BotApi.connect(game.port);
+    await ref.hello({ side: "referee", token: game.tokens.referee });
+    const end = await ref.finish();
+    assert.match(end.report, /Tester\(Coalition\)/, "the report names the bot");
+    assert.ok(end.bots[0].orders >= 60, "the referee hears what each side ordered");
+    assert.equal(await game.close(), 0, game.output.filter((l) => l.includes("SCRIPT ERROR")).join("\n"));
+  } finally {
+    if (!game.exited) await game.kill();
+  }
 });
 
 test("the ladder ranks by series, then games, and carries Elo", () => {

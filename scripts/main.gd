@@ -3,6 +3,8 @@ extends Node
 ## switches (after `--`) used for automated testing:
 ##   --aivai               host as spectator, both sides AI
 ##     --ai-difficulty=LEVEL or 0:LEVEL,1:LEVEL   recruit, regular, veteran or adaptive (every AI, or per side)
+##   --bot-api=PORT [--bot-sides=0,1]   programs command those sides over a local
+##                         socket instead of the AI (BotApi; FL_BOT_TOKENS seats them)
 ##   --host [--players=N]  host and start (when N players have joined; the
 ##                         lobby shows meanwhile)
 ##     --battle-name=NAME --coop --max-players=N --password=PW   the lobby's settings
@@ -367,6 +369,13 @@ func _ready() -> void:
 		var tp: Node = tps.new()
 		tp.set("main", self)
 		add_child(tp)
+	# --bot-api=PORT: programs command sides of the battle over a local socket
+	# (BotApi; 0: any free port), the battle running at its own pace
+	if args.has("bot-api"):
+		var api: Node = GameScripts.load_script("res://scripts/game/bot_api.gd").new()
+		api.name = "BotApi"
+		api.set("main", self)
+		add_child(api)
 	if OS.has_feature("web"):
 		var replay_url = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
 		if replay_url is String and not replay_url.is_empty():
@@ -427,7 +436,7 @@ func _ready() -> void:
 		else:
 			Net.host_game(port, int(args.get("team", 0)))
 		var cfg := {"ai_allies": args.has("ai-allies"), "verbose": args.has("verbose"), "debug_trucks": args.has("debug-trucks"),
-			"drop_in": not args.has("no-drop-in")}
+			"drop_in": not args.has("no-drop-in"), "bot_sides": bot_sides(args)}
 		if args.has("mission"):
 			cfg["mission"] = String(args.mission)
 			cfg["mission_autoplay"] = args.has("autoplay")
@@ -505,6 +514,7 @@ func start_local(a: Dictionary) -> void:
 			else:
 				Net.set_setting("ai_difficulty", part.strip_edges())
 	Net.set_setting("ai_difficulty_teams", per)
+	Net.set_setting("bot_sides", bot_sides(a))
 	# --mood=night (a test port's load takes it too): the battle's time of day,
 	# else a scenario's own (one shown best in it), else the player's setting
 	# (set every time, as the rest: one load after another in one process)
@@ -522,6 +532,16 @@ func start_local(a: Dictionary) -> void:
 		Net.set_setting("mission", String(a.mission))
 		Net.set_setting("mission_autoplay", a.has("autoplay") or not a.has("play"))
 	Net.start_game()
+
+
+## --bot-sides=0,1: the sides programs command through the bot API (BotApi),
+## which then have no AI commander.
+static func bot_sides(a: Dictionary) -> Array:
+	var out := []
+	for part in String(a.get("bot-sides", "")).split(",", false):
+		if part.strip_edges() in ["0", "1"]:
+			out.append(int(part))
+	return out
 
 
 ## --login=EMAIL:PASSWORD (with --signup=CALLSIGN to create the account first).

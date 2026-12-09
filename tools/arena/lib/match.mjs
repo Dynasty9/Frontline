@@ -6,23 +6,24 @@
 //
 // A battle is won outright by taking every enemy FOB (the game's own victory).
 // One still going at the time limit goes to the side with more FOBs standing,
-// then more towns held, then more value destroyed less lost (Arena.score):
+// then more towns held, then more value destroyed less lost (BotView.score):
 // a draw only if all three are level.
 
 import fs from "node:fs";
 import path from "node:path";
-import { ArenaGame } from "./game.mjs";
+import { LiveGame } from "./game.mjs";
+import { BotApi, sleep } from "./api.mjs";
 import { BotProcess } from "./bot.mjs";
 
 export const DEFAULTS = {
-  timeLimit: 1800, // s of game time
-  decision: 2, // s of game time between decisions (the regular AI commander looks every 2 s)
-  decisionMs: 2000, // real ms a bot has to answer each decision
+  timeLimit: 1800, // s of battle (the battle keeps the clock's time: this is also how long it takes)
   mapSize: 1024,
 };
 
 /**
- * Plays one battle: entrant `a` commands side `aTeam`, `b` the other.
+ * Plays one battle: entrant `a` commands side `aTeam`, `b` the other. The
+ * battle is the ordinary game at its own pace: the bots connect to it as any
+ * program could and play while it runs; nothing waits for them.
  * Returns { winner: "a" | "b" | null, how: "fobs" | "time" | "draw", ... }.
  */
 export async function playGame({ a, b, aTeam, seed, replay = "", logDir = "", opts = {} }) {
@@ -33,74 +34,38 @@ export async function playGame({ a, b, aTeam, seed, replay = "", logDir = "", op
   if (replay) fs.mkdirSync(replay, { recursive: true });
   if (logDir) fs.mkdirSync(logDir, { recursive: true });
   const t0 = Date.now();
-  const game = await ArenaGame.start({ replay, godot: o.godot });
+  const game = await LiveGame.start({ seed, mapSize: o.mapSize, botSides: agents, levels, replay, godot: o.godot });
   const bots = [null, null];
+  let ref = null;
   try {
-    await game.load({
-      battle: true,
-      seed,
-      agents,
-      names: ents.map((e) => e.name),
-      map_size: o.mapSize,
-      ...(levels.length ? { ai_difficulty: levels.join(",") } : {}),
-    });
+    ref = await BotApi.connect(game.port);
+    await ref.hello({ side: "referee", token: game.tokens.referee });
+    // the bots start as the battle loads, and take their seats when they're ready
     for (const t of agents) {
       const e = ents[t];
       bots[t] = new BotProcess({
         command: e.command,
         cwd: path.resolve(o.root ?? process.cwd(), e.dir ?? "."),
         log: logDir ? path.join(logDir, `${t === aTeam ? "a" : "b"}-${slug(e.name)}.log`) : "",
+        game: { port: game.port, side: t, token: game.tokens[t], name: e.name },
       });
-      const rules = await game.rules(t);
-      delete rules.ok;
-      delete rules.id;
-      delete rules.errors;
-      bots[t].start({ team: t, side: rules.side, seed, rules, decision_seconds: o.decision, time_limit: o.timeLimit });
     }
-    const results = [[], []];
-    const think = [[], []];
-    let orders = [0, 0];
-    let rejected = [0, 0];
-    let t = 0;
-    let winner = -1;
-    let turn = 0;
-    while (t < o.timeLimit) {
-      // both sides look at the same moment and decide together; whose orders
-      // go in first alternates, so neither always moves first
-      const decisions = await Promise.all(
-        [0, 1].map(async (team) => {
-          if (!bots[team]) return null;
-          const obs = await game.observe(team);
-          for (const k of ["ok", "id", "errors"]) delete obs[k];
-          obs.time_limit = o.timeLimit;
-          return bots[team].decide(obs, results[team], o.decisionMs);
-        }),
-      );
-      for (const team of turn % 2 === 0 ? [0, 1] : [1, 0]) {
-        const d = decisions[team];
-        if (!d) continue;
-        think[team].push(d.ms);
-        results[team] = d.orders.length ? await game.act(team, d.orders) : [];
-        orders[team] += d.orders.length;
-        rejected[team] += results[team].filter((r) => !r.ok).length;
-      }
-      turn++;
-      const s = await game.step(o.decision);
-      t = s.t;
-      if (s.winner >= 0) {
-        winner = s.winner;
-        break;
-      }
+    let s = await ref.running();
+    while (s.winner < 0 && s.t < o.timeLimit) {
+      await sleep(Math.min(1000, Math.max(50, (o.timeLimit - s.t) * 1000)));
+      s = await ref.status();
     }
-    const score = await game.score();
+    const end = await ref.finish();
+    const score = end.score;
+    let winner = score.winner;
     let how = "fobs";
     if (winner < 0) {
       winner = score.leader;
       how = winner < 0 ? "draw" : "time";
     }
-    const stats = await game.stats();
-    for (const team of [0, 1]) bots[team]?.end({ winner, score: score.sides });
-    const res = {
+    const counts = end.bots ?? [{}, {}];
+    const side = (team) => (bots[team] ? counts[team] : null);
+    return {
       seed,
       a_team: aTeam,
       winner: winner < 0 ? null : winner === aTeam ? "a" : "b",
@@ -108,20 +73,19 @@ export async function playGame({ a, b, aTeam, seed, replay = "", logDir = "", op
       how,
       t: Math.round(score.t),
       score: score.sides,
-      report: stats.report,
-      orders: { a: orders[aTeam], b: orders[1 - aTeam] },
-      rejected: { a: rejected[aTeam], b: rejected[1 - aTeam] },
-      late: { a: bots[aTeam]?.lateCount ?? 0, b: bots[1 - aTeam]?.lateCount ?? 0 },
+      report: end.report,
+      bots: { a: side(aTeam), b: side(1 - aTeam) },
       crashed: { a: bots[aTeam]?.dead ?? false, b: bots[1 - aTeam]?.dead ?? false },
-      think_ms_p50: { a: p50(think[aTeam]), b: p50(think[1 - aTeam]) },
       wall_s: Math.round((Date.now() - t0) / 1000),
       replay,
     };
-    return res;
+  } catch (err) {
+    throw game.withOutput(err);
   } finally {
     for (const bot of bots) bot?.kill();
+    ref?.close();
     const code = await game.close();
-    if (code !== 0 && game.errors > 0) console.warn(`(game exited ${code} with ${game.errors} script errors)`);
+    if (code !== 0) console.warn(`(the game exited ${code}${game.output.some((l) => l.includes("SCRIPT ERROR")) ? ", with script errors" : ""})`);
   }
 }
 
@@ -156,12 +120,6 @@ export async function playSeries({ a, b, seeds, dir = "", opts = {}, onGame = ()
   }
   const winner = wins.a > wins.b ? "a" : wins.b > wins.a ? "b" : null;
   return { a: a.name, b: b.name, winner, wins, games };
-}
-
-function p50(xs) {
-  if (!xs.length) return 0;
-  const s = [...xs].sort((x, y) => x - y);
-  return s[s.length >> 1];
 }
 
 export function slug(s) {

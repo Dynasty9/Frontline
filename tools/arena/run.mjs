@@ -13,9 +13,8 @@
 // (the game's own AI commander), or "bot:path/to/bot.mjs" (any bot file, run
 // with node). Options for every command:
 //
-//   --time-limit S   game seconds before a battle is ruled on (default 1800)
-//   --decision S     game seconds between a bot's decisions (default 2)
-//   --think MS       real ms a bot has for each decision (default 2000)
+//   --time-limit S   seconds of battle before it's ruled on (default 1800); the
+//                    battle keeps the clock's time, so this is also how long it takes
 //   --map-size M     the battlefield's size in metres (default 1024)
 //   --out DIR        where results, replays and logs go (default build/arena/...)
 //
@@ -40,8 +39,6 @@ const { positionals, values } = parseArgs({
     label: { type: "string" },
     jobs: { type: "string", default: "2" },
     "time-limit": { type: "string", default: "1800" },
-    decision: { type: "string", default: "2" },
-    think: { type: "string", default: "2000" },
     "map-size": { type: "string", default: "1024" },
     out: { type: "string" },
     ratings: { type: "string" },
@@ -51,8 +48,6 @@ const { positionals, values } = parseArgs({
 
 const opts = {
   timeLimit: Number(values["time-limit"]),
-  decision: Number(values.decision),
-  decisionMs: Number(values.think),
   mapSize: Number(values["map-size"]),
   root: ROOT,
 };
@@ -121,6 +116,6 @@ if (cmd === "game") {
   writeBoard({ entrants: listed.filter((e) => e.enabled !== false), label, out, series: gatherSeries(dirs), opts, ratingsFile: values.ratings ?? "" });
   console.log(fs.readFileSync(path.join(out, "leaderboard.md"), "utf8"));
 } else {
-  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 26).join("\n").replace(/^\/\/ ?/gm, ""));
+  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 25).join("\n").replace(/^\/\/ ?/gm, ""));
   process.exit(cmd ? 1 : 0);
 }

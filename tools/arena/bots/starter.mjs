@@ -21,6 +21,7 @@ const OPENING = [
   ["factory", -36, -8],
 ];
 
+// (it looks once a second: its plan changes no faster than that)
 runBot({
   start(info) {
     team = info.team;
@@ -81,4 +82,4 @@ runBot({
     }
     return orders;
   },
-});
+}, { every: 1000 });
