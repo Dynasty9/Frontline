@@ -584,14 +584,7 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 				quad = [[e0, top], [e1, 0.0], [e1, top], [e0, top], [e0, 0.0], [e1, 0.0]]
 			for q in quad:
 				lay.call(q[0], q[1], out)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(vertices)
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(normals)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
-	return mesh
+	return Res.triangles(PackedVector3Array(vertices), PackedVector3Array(normals))
 
 
 ## A subdivided box's arrays, kept by its size and subdivisions: a primitive
