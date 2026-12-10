@@ -715,6 +715,8 @@ var deform_tex: Texture2DArray
 var _deform_tiles: TerrainTexture
 var _deform_t := 0.0
 var _surface_baked := false
+var _surface_job: Landform.SurfaceBake = null  # the ground's light being baked
+var _surface_began := 0
 var _scenery_bake: SubViewport
 var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
@@ -1788,6 +1790,9 @@ func _exit_tree() -> void:
 	if _forest_planting != null:
 		_forest_planting.finish()  # (nothing is left running on a worker)
 		_forest_planting = null
+	if _surface_job != null:
+		_surface_job.cancel()
+		_surface_job = null
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	CloudShadow.set_spread(1.0)
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
@@ -2961,6 +2966,32 @@ func _bake_scenery(toward_light: Vector3) -> void:
 	_scenery_bake.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## (the ground's light, baking) Bakes it on the workers, over as many frames
+## as it takes (the frames go on drawing meanwhile, and the load waits for
+## it, see warming): true, and the image in _surface_img, once it's made.
+## A second and a half of one frame, every battle's load, done in one go.
+func _surface_ready(tm: TerrainMap) -> bool:
+	if _surface_job != null and not _surface_job.sun.is_equal_approx(sun.basis.z):
+		_surface_job.cancel()  # (the light changed while it baked)
+		_surface_job = null
+	if _surface_job == null:
+		# Joining clients install their geology after the view is constructed.
+		for child in get_children():
+			if child is MeshInstance3D and child.material_override == ground_mat and child.has_meta(&"ground_size"):
+				var size: Vector2 = child.get_meta(&"ground_size")
+				child.custom_aabb = _ground_rect_bounds(child.position, size.x, size.y)
+		_surface_job = tm.landform.bake_surface_later(sun.basis.z)
+		_surface_began = Time.get_ticks_msec()
+	var baked := _surface_job.step()
+	if baked == null:
+		return false
+	_surface_job = null
+	_surface_img = baked
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - _surface_began))
+	return true
+
+
 ## New shell holes go up to the GPU (a few times a second at most).
 func _update_deform(dt: float) -> void:
 	_deform_t -= dt
@@ -2978,16 +3009,7 @@ func _update_deform(dt: float) -> void:
 		add_child(forest)
 		forest.setup(self)
 		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
-	if not _surface_baked and not tm.landform.heights.is_empty():
-		# Joining clients install their geology after the view is constructed.
-		for child in get_children():
-			if child is MeshInstance3D and child.material_override == ground_mat and child.has_meta(&"ground_size"):
-				var size: Vector2 = child.get_meta(&"ground_size")
-				child.custom_aabb = _ground_rect_bounds(child.position, size.x, size.y)
-		var bake_began := Time.get_ticks_msec()
-		_surface_img = tm.landform.bake_surface(sun.basis.z)
-		if OS.has_environment("FL_DEBUG_LOAD"):
-			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
+	if not _surface_baked and not tm.landform.heights.is_empty() and _surface_ready(tm):
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
@@ -3044,7 +3066,7 @@ var _forest_planting: DistantForest.Planting
 ## Whether something the first view needs is still being made (the loading
 ## screen stays up for it: the far woods never pop in over the hills).
 func warming() -> bool:
-	return _forest_planting != null or (riprap_view != null and riprap_view.warming()) or (light_probes != null and light_probes.warming(StructureView.LOAD_NEAR))
+	return _surface_job != null or _forest_planting != null or (riprap_view != null and riprap_view.warming()) or (light_probes != null and light_probes.warming(StructureView.LOAD_NEAR))
 
 
 ## The planting, done, becomes the forest: lit and hazed as the ground is now.
