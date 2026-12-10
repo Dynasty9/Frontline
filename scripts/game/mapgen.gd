@@ -1014,16 +1014,16 @@ func scenario(sname: String) -> void:
 			for i in 3:
 				_spawn("sandbags", Vector3(-10 + i * 4.2, 0, -50), 0.0, 1, {"size": Vector3(4, 1, 0.9)})
 			_spawn("low_wall", Vector3(10, 0, -64), 0.0, -1, {"size": Vector3(6, 1, 0.5)})
-			var MP := Soldier.Post
-			var spots := [[Vector3(-8, 0, -52), MP.CROUCH], [Vector3(-2, 0, -52), MP.CROUCH], [Vector3(10, 0, -66), MP.CROUCH],
-				[Vector3(-16, 0, -44), MP.STAND], [Vector3(20, 0, -78), MP.PRONE], [Vector3(2, 0, -40), MP.PRONE]]
+			var mp := Soldier.Post
+			var spots := [[Vector3(-8, 0, -52), mp.CROUCH], [Vector3(-2, 0, -52), mp.CROUCH], [Vector3(10, 0, -66), mp.CROUCH],
+				[Vector3(-16, 0, -44), mp.STAND], [Vector3(20, 0, -78), mp.PRONE], [Vector3(2, 0, -40), mp.PRONE]]
 			for i in spots.size():
 				world.spawn("soldier", {"utype": "fighter", "team": 1, "owner": b, "pos": spots[i][0], "yaw": 0.0,
 					"name": "M%d" % i, "dpose": [spots[i][1], Soldier.Act.IDLE, 0, 0.0]})
 			# and the technical's targets: men of ours frozen by the cars
 			for i in 2:
 				world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(-2 + i * 4.0, 0, -6), "yaw": 0.0,
-					"name": "N%d" % i, "dpose": [MP.CROUCH, Soldier.Act.IDLE, 0, 0.0]})
+					"name": "N%d" % i, "dpose": [mp.CROUCH, Soldier.Act.IDLE, 0, 0.0]})
 		"lineup":
 			# every kind of man on foot, side by side and standing easy: the
 			# Coalition's in a row in front, the Rebels' behind (how each job

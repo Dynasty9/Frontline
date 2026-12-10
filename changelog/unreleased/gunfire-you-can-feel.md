@@ -2,6 +2,11 @@
 title = "Gunfire with weight: heavier flashes, strikes, sound and shake"
 summary = "Machine guns pour out a stream of tracer, every muzzle flash is different, rounds throw up real dirt and sound like what they hit, and heavy guns shake the view."
 kind = "improved"
+
+[[videos]]
+file = "gunfire-feel-before-after.webm"
+poster = "gunfire-feel-before-after.jpg"
+caption = "Machine-gun nests at dusk, before (left) and after (right): thin tracers you can follow, strikes that throw up earth, flashes with shape."
 +++
 
 - **Impact sounds:** a round going in near the camera is heard: the punch of earth, the crack of stone, the clang
