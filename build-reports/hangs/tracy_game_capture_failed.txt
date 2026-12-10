@@ -1,0 +1,10 @@
+Connecting to 127.0.0.1:8086...
+Timer resolution: 4 ns
+
+Instrumentation failure: Invalid order of zone begin and end events.
+Frames: 74
+Time span: 2.76 s
+Zones: 3,353,548
+Elapsed time: 2.71 s
+Saving trace... done!
+Trace size 13.92 MB (16.69% ratio)

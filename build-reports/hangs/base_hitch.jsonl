@@ -1,0 +1,369 @@
+{"compiles":110,"frames":3,"mean":3533.538,"nodes":41276,"second":22.2333335876465,"worst":10367.755}
+{"compiles":4,"frames":66,"mean":15.1955303030303,"nodes":41564,"second":33.0000005086263,"worst":162.512}
+{"added":[["Node3D",3.0]],"at":70680,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":9.6850004196167,"median":16.7000007629395,"ms":77.422,"n":780,"nodes":3,"rcpu":4.32999992370605,"removed":[],"sim":0.0,"sims":[],"t":33.1666679382324,"ticks":3,"view":13.208,"views":[["scenery construction",3.382],["input",2.691],["snapshot decode",1.945]]}
+{"compiles":1,"frames":70,"mean":14.3489,"nodes":41797,"second":34.0000005086263,"worst":77.422}
+{"compiles":7,"frames":69,"mean":14.608347826087,"nodes":42052,"second":35.0000005086263,"worst":49.082}
+{"compiles":1,"frames":82,"mean":12.2278658536585,"nodes":42388,"second":36.0333338419596,"worst":30.399}
+{"compiles":0,"frames":87,"mean":11.6005172413793,"nodes":43063,"second":37.0333338419596,"worst":32.239}
+{"added":[["MeshInstance3D",14.0],["Node3D",4.0],["StaticBody3D",2.0]],"at":75193,"cause":"view scripts 50 ms, most of it scenery construction; 2 shader compiles; -234 nodes","compiles":2,"errors":0,"gpu":8.98900032043457,"median":13.0690002441406,"ms":69.644,"n":1110,"nodes":-234,"rcpu":8.42300033569336,"removed":[["MultiMeshInstance3D",190.0],["CollisionShape3D",33.0],["StaticBody3D",33.0]],"sim":0.0,"sims":[],"t":37.7000007629395,"ticks":2,"view":50.06,"views":[["scenery construction",39.216],["grass",2.475],["snapshot decode",1.62]]}
+{"compiles":29,"frames":43,"mean":23.740511627907,"nodes":41708,"second":38.0000005086263,"worst":69.644}
+{"added":[["Node3D",16.0],["MultiMeshInstance3D",14.0],["MeshInstance3D",14.0]],"at":75734,"cause":"view scripts 26 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":8.98900032043457,"median":12.923999786377,"ms":54.732,"n":1125,"nodes":-58,"rcpu":8.42300033569336,"removed":[["MultiMeshInstance3D",110.0],["CollisionShape3D",6.0],["StaticBody3D",6.0]],"sim":0.0,"sims":[],"t":38.2666669209798,"ticks":1,"view":25.612,"views":[["scenery construction",11.911],["grass",4.471],["vehicle models",4.15]]}
+{"added":[["Node3D",12.0],["StaticBody3D",4.0],["CollisionShape3D",4.0]],"at":76112,"cause":"view scripts 50 ms, most of it vehicle models","compiles":0,"errors":0,"gpu":12.7189998626709,"median":12.91100025177,"ms":58.874,"n":1135,"nodes":25,"rcpu":1.04700005054474,"removed":[],"sim":0.0,"sims":[],"t":38.6333351135254,"ticks":1,"view":50.496,"views":[["vehicle models",31.785],["scenery construction",12.641],["cosmetic terrain collision",1.337]]}
+{"compiles":10,"frames":27,"mean":37.1904074074074,"nodes":41838,"second":39.0000005086263,"worst":58.874}
+{"added":[["MeshInstance3D",72.0],["CollisionShape3D",17.0],["Node3D",12.0]],"at":76896,"cause":"view scripts 52 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":12.7189998626709,"median":12.8730001449585,"ms":60.493,"n":1157,"nodes":109,"rcpu":1.04700005054474,"removed":[],"sim":0.0,"sims":[],"t":39.3999982198079,"ticks":1,"view":52.339,"views":[["scenery construction",45.045],["co-command",1.866],["cosmetic terrain collision",1.59]]}
+{"added":[["MeshInstance3D",66.0],["CollisionShape3D",8.0],["StaticBody3D",5.0]],"at":77091,"cause":"view scripts 34 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":12.7189998626709,"median":12.8730001449585,"ms":58.484,"n":1162,"nodes":84,"rcpu":1.04700005054474,"removed":[],"sim":0.0,"sims":[],"t":39.5999989827474,"ticks":1,"view":33.657,"views":[["scenery construction",28.869],["cosmetic terrain collision",1.414],["minimap drawing",0.402]]}
+{"compiles":8,"frames":30,"mean":33.8470333333333,"nodes":43230,"second":40.033332824707,"worst":60.493}
+{"added":[["MeshInstance3D",116.0],["CollisionShape3D",15.0],["Node3D",12.0]],"at":77782,"cause":"view scripts 49 ms, most of it scenery construction; +152 nodes","compiles":0,"errors":0,"gpu":14.6020002365112,"median":12.6040000915527,"ms":63.603,"n":1181,"nodes":152,"rcpu":5.09100008010864,"removed":[],"sim":0.0,"sims":[],"t":40.2999992370605,"ticks":2,"view":49.208,"views":[["scenery construction",41.306],["cosmetic terrain collision",1.317],["roster drawing",1.25]]}
+{"added":[["MeshInstance3D",43.0],["CollisionShape3D",11.0],["Node3D",6.0]],"at":78102,"cause":"view scripts 52 ms, most of it scenery construction; 2 shader compiles","compiles":2,"errors":0,"gpu":14.6020002365112,"median":12.6040000915527,"ms":57.389,"n":1192,"nodes":65,"rcpu":5.09100008010864,"removed":[],"sim":0.0,"sims":[],"t":40.6333351135254,"ticks":1,"view":51.948,"views":[["scenery construction",41.905],["snapshot decode",1.665],["roster drawing",1.427]]}
+{"compiles":14,"frames":31,"mean":34.0101290322581,"nodes":44718,"second":41.0666661580404,"worst":73.897}
+{"added":[["MeshInstance3D",101.0],["Node3D",28.0],["StaticBody3D",4.0]],"at":78554,"cause":"view scripts 37 ms, most of it soldiers","compiles":0,"errors":0,"gpu":11.9309997558594,"median":12.6079998016357,"ms":73.897,"n":1206,"nodes":45,"rcpu":2.38499999046326,"removed":[["MeshInstance3D",101.0],["AnimationPlayer",2.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":41.0666661580404,"ticks":1,"view":37.031,"views":[["soldiers",20.702],["scenery construction",10.038],["cosmetic terrain collision",2.016]]}
+{"added":[["MeshInstance3D",118.0],["Node3D",24.0],["CollisionShape3D",7.0]],"at":78646,"cause":"view scripts 32 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":11.9309997558594,"median":12.6079998016357,"ms":62.606,"n":1208,"nodes":146,"rcpu":2.38499999046326,"removed":[["MeshInstance3D",17.0],["AnimationPlayer",1.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":41.1666679382324,"ticks":1,"view":32.001,"views":[["scenery construction",14.396],["soldiers",11.491],["air layers",1.113]]}
+{"added":[["MeshInstance3D",124.0],["Node3D",27.0],["AnimationPlayer",4.0]],"at":78702,"cause":"view scripts 28 ms, most of it soldiers; 1 shader compile","compiles":1,"errors":0,"gpu":11.9309997558594,"median":12.7840003967285,"ms":55.641,"n":1209,"nodes":52,"rcpu":2.38499999046326,"removed":[["MeshInstance3D",114.0],["Node3D",3.0],["AnimationPlayer",2.0]],"sim":0.0,"sims":[],"t":41.2333335876465,"ticks":1,"view":28.237,"views":[["soldiers",13.976],["scenery construction",8.0],["cosmetic terrain collision",1.134]]}
+{"added":[["MeshInstance3D",16.0],["CollisionShape3D",6.0],["StaticBody3D",3.0]],"at":78874,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":11.9309997558594,"median":12.7840003967285,"ms":51.165,"n":1213,"nodes":25,"rcpu":2.38499999046326,"removed":[["Node3D",1.0]],"sim":0.0,"sims":[],"t":41.3999982198079,"ticks":1,"view":14.132,"views":[["scenery construction",5.814],["soldiers",2.494],["input",0.855]]}
+{"added":[["MeshInstance3D",112.0],["Node3D",33.0],["StaticBody3D",6.0]],"at":79101,"cause":"view scripts 26 ms, most of it soldiers","compiles":0,"errors":0,"gpu":11.9309997558594,"median":12.7840003967285,"ms":59.708,"n":1221,"nodes":150,"rcpu":2.38499999046326,"removed":[["MeshInstance3D",17.0],["AnimationPlayer",1.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":41.6333351135254,"ticks":0,"view":26.159,"views":[["soldiers",13.769],["scenery construction",5.353],["snapshot decode",1.445]]}
+{"added":[["MeshInstance3D",124.0],["Node3D",27.0],["AnimationPlayer",4.0]],"at":79171,"cause":"view scripts 28 ms, most of it soldiers","compiles":0,"errors":0,"gpu":11.9309997558594,"median":12.7840003967285,"ms":69.629,"n":1222,"nodes":6,"rcpu":2.38499999046326,"removed":[["MeshInstance3D",153.0],["Node3D",11.0],["AnimationPlayer",2.0]],"sim":0.0,"sims":[],"t":41.7000007629395,"ticks":2,"view":28.425,"views":[["soldiers",15.186],["scenery construction",7.589],["cosmetic terrain collision",0.92]]}
+{"added":[["MeshInstance3D",121.0],["Node3D",23.0],["AnimationPlayer",4.0]],"at":79337,"cause":"view scripts 40 ms, most of it soldiers","compiles":0,"errors":0,"gpu":8.74100017547607,"median":12.8889999389648,"ms":52.746,"n":1226,"nodes":67,"rcpu":2.04900002479553,"removed":[["MeshInstance3D",93.0],["AnimationPlayer",2.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":41.8999987284342,"ticks":2,"view":39.549,"views":[["soldiers",20.584],["scenery construction",11.166],["cosmetic terrain collision",1.923]]}
+{"added":[["MeshInstance3D",18.0],["StaticBody3D",5.0],["CollisionShape3D",5.0]],"at":79454,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":8.74100017547607,"median":12.8889999389648,"ms":60.473,"n":1229,"nodes":5,"rcpu":2.04900002479553,"removed":[["CollisionShape3D",13.0],["StaticBody3D",13.0]],"sim":0.0,"sims":[],"t":41.966667175293,"ticks":1,"view":15.9,"views":[["scenery construction",6.372],["soldiers",3.694],["cosmetic terrain collision",0.878]]}
+{"added":[["MeshInstance3D",39.0],["CollisionShape3D",9.0],["StaticBody3D",6.0]],"at":79543,"cause":"view scripts 32 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":8.74100017547607,"median":12.8889999389648,"ms":88.336,"n":1230,"nodes":59,"rcpu":2.04900002479553,"removed":[],"sim":0.0,"sims":[],"t":42.033332824707,"ticks":1,"view":32.048,"views":[["scenery construction",22.598],["soldiers",3.543],["cosmetic terrain collision",1.07]]}
+{"compiles":9,"frames":25,"mean":41.1012,"nodes":45565,"second":42.0999984741211,"worst":88.336}
+{"added":[["MeshInstance3D",113.0],["Node3D",32.0],["AnimationPlayer",4.0]],"at":79634,"cause":"view scripts 30 ms, most of it soldiers","compiles":0,"errors":0,"gpu":8.74100017547607,"median":12.8889999389648,"ms":52.918,"n":1232,"nodes":135,"rcpu":2.04900002479553,"removed":[["MeshInstance3D",27.0],["Node3D",4.0],["AnimationPlayer",1.0]],"sim":0.0,"sims":[],"t":42.1666679382324,"ticks":2,"view":29.624,"views":[["soldiers",16.868],["scenery construction",5.279],["roster drawing",1.13]]}
+{"added":[["MeshInstance3D",139.0],["Node3D",31.0],["AnimationPlayer",4.0]],"at":79711,"cause":"view scripts 51 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":8.74100017547607,"median":12.8889999389648,"ms":76.479,"n":1233,"nodes":79,"rcpu":2.04900002479553,"removed":[["MeshInstance3D",102.0],["Node3D",4.0],["AnimationPlayer",2.0]],"sim":0.0,"sims":[],"t":42.2333335876465,"ticks":1,"view":50.819,"views":[["scenery construction",28.757],["soldiers",15.689],["cosmetic terrain collision",0.923]]}
+{"added":[["MeshInstance3D",160.0],["Node3D",25.0],["CollisionShape3D",6.0]],"at":79765,"cause":"view scripts 28 ms, most of it soldiers; 1 engine error logged","compiles":0,"errors":1,"gpu":8.74100017547607,"median":12.9969997406006,"ms":54.537,"n":1234,"nodes":54,"rcpu":2.04900002479553,"removed":[["MeshInstance3D",150.0],["AnimationPlayer",2.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":42.2999992370605,"ticks":2,"view":28.083,"views":[["soldiers",14.151],["scenery construction",6.699],["snapshot decode",0.987]]}
+{"compiles":0,"frames":45,"mean":22.3750222222222,"nodes":47184,"second":43.1666651407878,"worst":76.479}
+{"added":[["MeshInstance3D",19.0],["Node3D",6.0],["StaticBody3D",4.0]],"at":81305,"cause":"view scripts 53 ms, most of it vehicle models","compiles":0,"errors":0,"gpu":8.92599964141846,"median":13.5719995498657,"ms":103.269,"n":1312,"nodes":33,"rcpu":2.18199992179871,"removed":[],"sim":0.0,"sims":[],"t":43.8333330790202,"ticks":2,"view":52.624,"views":[["vehicle models",31.747],["distant soldiers",7.023],["scenery construction",4.686]]}
+{"compiles":0,"frames":48,"mean":20.9391041666667,"nodes":48639,"second":44.1666651407878,"worst":103.269}
+{"compiles":1,"frames":43,"mean":23.8316744186046,"nodes":49670,"second":45.1666679382324,"worst":42.582}
+{"added":[["MeshInstance3D",65.0],["Node3D",3.0],["CollisionShape3D",3.0]],"at":82829,"cause":"view scripts 42 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":8.9040002822876,"median":15.1859998703003,"ms":57.923,"n":1374,"nodes":73,"rcpu":3.7260000705719,"removed":[],"sim":0.0,"sims":[],"t":45.3666659037272,"ticks":1,"view":42.331,"views":[["scenery construction",18.56],["vehicle models",12.705],["soldiers",4.946]]}
+{"added":[["MeshInstance3D",83.0],["MultiMeshInstance3D",28.0],["CollisionShape3D",9.0]],"at":82909,"cause":"view scripts 27 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":8.9040002822876,"median":15.1859998703003,"ms":79.519,"n":1375,"nodes":130,"rcpu":3.7260000705719,"removed":[],"sim":0.0,"sims":[],"t":45.4333343505859,"ticks":3,"view":26.976,"views":[["scenery construction",7.153],["vehicle models",4.038],["soldiers",3.716]]}
+{"added":[["MultiMeshInstance3D",26.0],["MeshInstance3D",18.0],["Node3D",5.0]],"at":83283,"cause":"view scripts 54 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":8.9040002822876,"median":16.0100002288818,"ms":58.586,"n":1386,"nodes":51,"rcpu":3.7260000705719,"removed":[],"sim":0.0,"sims":[],"t":45.7999997456868,"ticks":1,"view":53.833,"views":[["scenery construction",35.611],["vehicle models",4.222],["soldiers",3.657]]}
+{"compiles":0,"frames":31,"mean":32.8154838709677,"nodes":51280,"second":46.2000012715658,"worst":79.519}
+{"added":[["MeshInstance3D",57.0],["MultiMeshInstance3D",22.0],["CollisionShape3D",5.0]],"at":84027,"cause":"view scripts 92 ms, most of it vehicle models","compiles":0,"errors":0,"gpu":9.76399993896484,"median":17.0979995727539,"ms":96.392,"n":1409,"nodes":88,"rcpu":3.81599998474121,"removed":[],"sim":0.0,"sims":[],"t":46.5,"ticks":1,"view":91.923,"views":[["vehicle models",65.073],["scenery construction",11.793],["soldiers",3.838]]}
+{"compiles":0,"frames":27,"mean":37.5523703703704,"nodes":52741,"second":47.2000012715658,"worst":96.392}
+{"compiles":4,"frames":35,"mean":39.3456857142857,"nodes":54237,"second":48.5666656494141,"worst":413.642}
+{"added":[["MeshInstance3D",60.0],["Node3D",14.0],["CollisionShape3D",4.0]],"at":86027,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":10.5769996643066,"median":19.5849990844727,"ms":413.642,"n":1460,"nodes":78,"rcpu":4.64799976348877,"removed":[["MultiMeshInstance3D",1.0]],"sim":0.0,"sims":[],"t":48.5666656494141,"ticks":3,"view":29.109,"views":[["scenery construction",10.176],["snapshot decode",5.433],["vehicle models",4.049]]}
+{"compiles":7,"frames":46,"mean":21.8322173913043,"nodes":55531,"second":49.5999989827474,"worst":43.08}
+{"compiles":1,"frames":52,"mean":19.4875769230769,"nodes":56713,"second":50.6333323160807,"worst":40.672}
+{"compiles":0,"frames":69,"mean":14.4934057971014,"nodes":57257,"second":51.6333323160807,"worst":26.449}
+{"compiles":1,"frames":83,"mean":12.1688072289157,"nodes":58111,"second":52.6333351135254,"worst":28.609}
+{"compiles":0,"frames":83,"mean":12.2173253012048,"nodes":58518,"second":53.6333351135254,"worst":27.172}
+{"compiles":0,"frames":74,"mean":13.5268513513514,"nodes":58802,"second":54.6333351135254,"worst":26.889}
+{"compiles":0,"frames":75,"mean":13.4147733333333,"nodes":59192,"second":55.6666684468587,"worst":31.387}
+{"compiles":0,"frames":73,"mean":13.8244246575342,"nodes":59842,"second":56.6666684468587,"worst":26.198}
+{"compiles":0,"frames":79,"mean":12.7181265822785,"nodes":60294,"second":57.6666684468587,"worst":31.73}
+{"added":[["Node3D",3.0]],"at":95698,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":11.4840002059937,"median":12.4289999008179,"ms":437.144,"n":2108,"nodes":3,"rcpu":2.61199998855591,"removed":[],"sim":0.0,"sims":[],"t":58.2333335876465,"ticks":3,"view":14.985,"views":[["snapshot decode",4.572],["soldiers",3.908],["scenery construction",1.127]]}
+{"compiles":2,"frames":44,"mean":22.8804545454545,"nodes":60426,"second":58.6666684468587,"worst":437.144}
+{"compiles":2,"frames":78,"mean":12.9454871794872,"nodes":60945,"second":59.6666684468587,"worst":25.121}
+{"compiles":0,"frames":79,"mean":12.8619240506329,"nodes":61629,"second":60.7000007629395,"worst":27.298}
+{"added":[["MultiMeshInstance3D",23.0],["Node3D",8.0],["MeshInstance3D",3.0]],"at":98755,"cause":"4 shader compiles","compiles":4,"errors":0,"gpu":10.9770002365112,"median":12.1260004043579,"ms":339.081,"n":2317,"nodes":38,"rcpu":2.19199991226196,"removed":[],"sim":0.0,"sims":[],"t":61.2999992370605,"ticks":3,"view":18.658,"views":[["snapshot decode",4.158],["grass",3.99],["scenery construction",3.372]]}
+{"compiles":10,"frames":37,"mean":27.6411351351351,"nodes":60717,"second":61.7000007629395,"worst":339.081}
+{"added":[["MeshInstance3D",41.0],["MultiMeshInstance3D",39.0],["Node3D",8.0]],"at":99512,"cause":"view scripts 45 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":11.8120002746582,"median":12.3070001602173,"ms":53.433,"n":2343,"nodes":71,"rcpu":1.47300004959106,"removed":[["MultiMeshInstance3D",20.0],["CollisionShape3D",4.0],["StaticBody3D",4.0]],"sim":0.0,"sims":[],"t":62.033332824707,"ticks":1,"view":44.618,"views":[["scenery construction",36.088],["grass",3.167],["cosmetic terrain collision",1.062]]}
+{"compiles":0,"frames":38,"mean":26.4327368421053,"nodes":62094,"second":62.7000007629395,"worst":53.433}
+{"compiles":0,"frames":54,"mean":18.6628333333333,"nodes":63016,"second":63.7333340962728,"worst":32.33}
+{"compiles":2,"frames":58,"mean":17.8257931034483,"nodes":64477,"second":64.7333302815755,"worst":39.687}
+{"added":[["MultiMeshInstance3D",18.0],["MeshInstance3D",11.0],["StaticBody3D",6.0]],"at":102339,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":14.5970001220703,"median":13.1990003585815,"ms":62.325,"n":2488,"nodes":45,"rcpu":4.11800003051758,"removed":[],"sim":0.0,"sims":[],"t":64.8333358764648,"ticks":0,"view":10.936,"views":[["grass",3.168],["scenery construction",2.263],["vehicle models",2.029]]}
+{"added":[["MultiMeshInstance3D",15.0],["MeshInstance3D",11.0],["StaticBody3D",5.0]],"at":102411,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":14.5970001220703,"median":13.2950000762939,"ms":71.752,"n":2489,"nodes":39,"rcpu":4.11800003051758,"removed":[],"sim":0.0,"sims":[],"t":64.9000015258789,"ticks":2,"view":13.476,"views":[["grass",3.836],["vehicle models",2.41],["scenery construction",2.311]]}
+{"added":[["MeshInstance3D",148.0],["Node3D",29.0],["MultiMeshInstance3D",20.0]],"at":102892,"cause":"view scripts 29 ms, most of it soldiers","compiles":0,"errors":0,"gpu":14.5970001220703,"median":13.2950000762939,"ms":55.135,"n":2510,"nodes":59,"rcpu":4.11800003051758,"removed":[["MeshInstance3D",153.0],["Node3D",3.0],["AnimationPlayer",2.0]],"sim":0.0,"sims":[],"t":65.4333343505859,"ticks":1,"view":29.367,"views":[["soldiers",15.023],["scenery construction",4.37],["grass",3.29]]}
+{"added":[["MeshInstance3D",126.0],["Node3D",22.0],["MultiMeshInstance3D",22.0]],"at":103088,"cause":"view scripts 24 ms, most of it soldiers","compiles":0,"errors":0,"gpu":14.4610004425049,"median":13.4610004425049,"ms":64.654,"n":2514,"nodes":94,"rcpu":6.5,"removed":[["MeshInstance3D",89.0],["AnimationPlayer",2.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":65.6333323160807,"ticks":2,"view":23.963,"views":[["soldiers",12.503],["scenery construction",4.918],["grass",3.352]]}
+{"added":[["MeshInstance3D",136.0],["Node3D",29.0],["MultiMeshInstance3D",19.0]],"at":103166,"cause":"view scripts 29 ms, most of it soldiers","compiles":0,"errors":0,"gpu":14.4610004425049,"median":13.4610004425049,"ms":78.316,"n":2515,"nodes":50,"rcpu":6.5,"removed":[["MeshInstance3D",143.0],["Node3D",4.0],["AnimationPlayer",2.0]],"sim":0.0,"sims":[],"t":65.6333312988281,"ticks":2,"view":29.055,"views":[["soldiers",15.203],["scenery construction",3.849],["grass",3.61]]}
+{"compiles":10,"frames":34,"mean":30.1716470588235,"nodes":66151,"second":65.7666702270508,"worst":78.316}
+{"added":[["MeshInstance3D",132.0],["Node3D",26.0],["MultiMeshInstance3D",22.0]],"at":103217,"cause":"view scripts 31 ms, most of it soldiers","compiles":0,"errors":0,"gpu":14.4610004425049,"median":13.4610004425049,"ms":50.598,"n":2516,"nodes":100,"rcpu":6.5,"removed":[["MeshInstance3D",95.0],["AnimationPlayer",2.0],["Node3D",1.0]],"sim":0.0,"sims":[],"t":65.7666702270508,"ticks":2,"view":30.817,"views":[["soldiers",15.313],["scenery construction",5.545],["grass",2.609]]}
+{"compiles":0,"frames":52,"mean":19.4996538461539,"nodes":67741,"second":66.8000035603841,"worst":46.949}
+{"compiles":0,"frames":53,"mean":18.9300566037736,"nodes":69623,"second":67.8000035603841,"worst":37.968}
+{"added":[["MeshInstance3D",19.0],["Node3D",4.0]],"at":105443,"cause":"view scripts 50 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":13.375,"median":14.0830001831055,"ms":53.692,"n":2631,"nodes":23,"rcpu":1.93900001049042,"removed":[],"sim":0.0,"sims":[],"t":67.966667175293,"ticks":0,"view":49.888,"views":[["scenery construction",44.189],["soldiers",2.724],["roster drawing",1.062]]}
+{"compiles":0,"frames":48,"mean":21.3735208333333,"nodes":71559,"second":68.8333368937174,"worst":53.692}
+{"compiles":0,"frames":49,"mean":20.5829591836735,"nodes":73505,"second":69.8333358764648,"worst":37.499}
+{"compiles":0,"frames":43,"mean":23.5576046511628,"nodes":75016,"second":70.8333358764648,"worst":49.633}
+{"compiles":0,"frames":67,"mean":15.0711194029851,"nodes":75091,"second":71.8666692097982,"worst":39.799}
+{"compiles":0,"frames":44,"mean":22.9435,"nodes":74166,"second":72.8666692097982,"worst":47.113}
+{"compiles":0,"frames":56,"mean":18.1006071428571,"nodes":74398,"second":73.8666692097982,"worst":32.049}
+{"compiles":0,"frames":53,"mean":18.8772075471698,"nodes":75165,"second":74.9000025431315,"worst":35.238}
+{"compiles":0,"frames":69,"mean":14.5537101449275,"nodes":76263,"second":75.9000025431315,"worst":23.988}
+{"compiles":4,"frames":69,"mean":22.3961304347826,"nodes":76815,"second":77.3666687011719,"worst":633.638}
+{"added":[],"at":114864,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":10.2069997787476,"median":16.8040008544922,"ms":633.638,"n":3119,"nodes":0,"rcpu":2.3510000705719,"removed":[],"sim":0.0,"sims":[],"t":77.3666687011719,"ticks":3,"view":20.373,"views":[["snapshot decode",7.35],["scenery construction",4.968],["soldiers",3.878]]}
+{"compiles":0,"frames":81,"mean":12.4420617283951,"nodes":76986,"second":78.4666676839193,"worst":21.494}
+{"compiles":1,"frames":85,"mean":11.8136941176471,"nodes":77002,"second":79.4666676839193,"worst":19.483}
+{"compiles":0,"frames":86,"mean":11.7485930232558,"nodes":77007,"second":80.4666676839193,"worst":23.764}
+{"compiles":0,"frames":84,"mean":11.9308809523809,"nodes":77013,"second":81.4666676839193,"worst":21.09}
+{"compiles":0,"frames":84,"mean":11.941119047619,"nodes":77077,"second":82.4666676839193,"worst":19.476}
+{"compiles":0,"frames":78,"mean":12.9172179487179,"nodes":77524,"second":83.5000010172526,"worst":21.27}
+{"compiles":0,"frames":84,"mean":11.985369047619,"nodes":77506,"second":84.5000010172526,"worst":20.171}
+{"compiles":3,"frames":83,"mean":12.2031927710843,"nodes":77512,"second":85.5,"worst":26.366}
+{"compiles":0,"frames":80,"mean":12.633725,"nodes":77565,"second":86.5,"worst":45.272}
+{"compiles":0,"frames":83,"mean":12.1553493975904,"nodes":77573,"second":87.5,"worst":19.431}
+{"compiles":0,"frames":81,"mean":12.4953456790123,"nodes":77637,"second":88.5,"worst":19.654}
+{"compiles":0,"frames":82,"mean":12.2138658536585,"nodes":77647,"second":89.5333333333333,"worst":17.724}
+{"compiles":0,"frames":77,"mean":13.0818701298701,"nodes":77759,"second":90.5333333333333,"worst":37.22}
+{"compiles":0,"frames":82,"mean":12.2174146341463,"nodes":77726,"second":91.5333333333333,"worst":18.171}
+{"compiles":0,"frames":83,"mean":12.0558915662651,"nodes":77710,"second":92.5333333333333,"worst":20.704}
+{"compiles":0,"frames":83,"mean":12.0886265060241,"nodes":77704,"second":93.5333333333333,"worst":18.827}
+{"compiles":0,"frames":85,"mean":11.9004235294118,"nodes":77702,"second":94.5666666666667,"worst":16.444}
+{"compiles":0,"frames":84,"mean":11.9965595238095,"nodes":77695,"second":95.5666656494141,"worst":19.263}
+{"compiles":0,"frames":84,"mean":12.001369047619,"nodes":77669,"second":96.5666656494141,"worst":16.715}
+{"compiles":0,"frames":84,"mean":12.0210952380952,"nodes":77728,"second":97.5999989827474,"worst":16.195}
+{"compiles":0,"frames":83,"mean":12.1041807228916,"nodes":77782,"second":98.5999989827474,"worst":17.418}
+{"compiles":0,"frames":84,"mean":11.9365238095238,"nodes":77812,"second":99.5999989827474,"worst":21.218}
+{"compiles":0,"frames":54,"mean":18.6675185185185,"nodes":76495,"second":100.599998982747,"worst":34.289}
+{"compiles":0,"frames":52,"mean":19.2833653846154,"nodes":76782,"second":101.599998982747,"worst":31.261}
+{"compiles":0,"frames":57,"mean":17.5817894736842,"nodes":77104,"second":102.599998982747,"worst":49.448}
+{"compiles":0,"frames":57,"mean":17.6347719298246,"nodes":78704,"second":103.566665649414,"worst":30.823}
+{"compiles":0,"frames":71,"mean":14.1703098591549,"nodes":79352,"second":104.633332316081,"worst":34.144}
+{"compiles":0,"frames":80,"mean":12.6510125,"nodes":79563,"second":105.633332316081,"worst":29.464}
+{"compiles":0,"frames":82,"mean":12.3515609756098,"nodes":79630,"second":106.633331298828,"worst":26.554}
+{"compiles":0,"frames":82,"mean":12.2675365853659,"nodes":79872,"second":107.633331298828,"worst":21.539}
+{"compiles":0,"frames":75,"mean":13.4790666666667,"nodes":80053,"second":108.666664632161,"worst":31.891}
+{"compiles":0,"frames":81,"mean":12.3797283950617,"nodes":80032,"second":109.666664632161,"worst":18.093}
+{"compiles":0,"frames":82,"mean":12.2683536585366,"nodes":80483,"second":110.666664632161,"worst":19.995}
+{"compiles":0,"frames":81,"mean":12.3839259259259,"nodes":80568,"second":111.666664632161,"worst":16.526}
+{"compiles":1,"frames":59,"mean":17.226406779661,"nodes":78942,"second":112.666664632161,"worst":46.283}
+{"compiles":0,"frames":51,"mean":19.6409607843137,"nodes":79330,"second":113.666664632161,"worst":39.42}
+{"compiles":0,"frames":54,"mean":18.8602037037037,"nodes":79861,"second":114.699996948242,"worst":33.27}
+{"compiles":2,"frames":3,"mean":733.519333333333,"nodes":79953,"second":115.366668701172,"worst":2154.209}
+{"added":[["MultiMeshInstance3D",31.0],["StaticBody3D",2.0],["CollisionShape3D",2.0]],"at":154325,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":17.5130004882813,"median":12.6999998092651,"ms":2154.209,"n":5960,"nodes":22,"rcpu":3.37700009346008,"removed":[["MeshInstance3D",11.0],["Node3D",2.0]],"sim":0.0,"sims":[],"t":115.366668701172,"ticks":3,"view":27.484,"views":[["scenery construction",7.705],["snapshot decode",6.918],["grass",4.545]]}
+{"added":[["MultiMeshInstance3D",38.0],["StaticBody3D",2.0],["CollisionShape3D",2.0]],"at":154386,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":17.5130004882813,"median":12.7440004348755,"ms":61.197,"n":5961,"nodes":42,"rcpu":3.37700009346008,"removed":[],"sim":0.0,"sims":[],"t":116.900001525879,"ticks":3,"view":16.076,"views":[["grass",5.298],["scenery construction",3.585],["cosmetic terrain collision",1.361]]}
+{"added":[["MultiMeshInstance3D",31.0],["StaticBody3D",2.0],["CollisionShape3D",2.0]],"at":154473,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":17.5130004882813,"median":12.7440004348755,"ms":87.05,"n":5962,"nodes":11,"rcpu":3.37700009346008,"removed":[["MultiMeshInstance3D",24.0]],"sim":0.0,"sims":[],"t":117.033332824707,"ticks":3,"view":18.511,"views":[["grass",5.145],["scenery construction",3.139],["input",2.294]]}
+{"added":[["MultiMeshInstance3D",36.0],["MeshInstance3D",8.0],["StaticBody3D",6.0]],"at":154541,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":28.625,"median":12.7440004348755,"ms":68.034,"n":5963,"nodes":30,"rcpu":8.11299991607666,"removed":[["CollisionShape3D",15.0],["StaticBody3D",15.0]],"sim":0.0,"sims":[],"t":117.099998474121,"ticks":2,"view":15.205,"views":[["scenery construction",4.549],["grass",2.55],["roster drawing",1.434]]}
+{"compiles":0,"frames":47,"mean":21.3425957446808,"nodes":80685,"second":117.900001525879,"worst":87.05}
+{"compiles":0,"frames":65,"mean":15.4554923076923,"nodes":81206,"second":118.900001525879,"worst":24.335}
+{"compiles":0,"frames":78,"mean":12.9062564102564,"nodes":81388,"second":119.933334859212,"worst":20.732}
+{"compiles":0,"frames":80,"mean":12.6255375,"nodes":81431,"second":120.933334859212,"worst":19.876}
+{"compiles":0,"frames":81,"mean":12.4333456790123,"nodes":81452,"second":121.933334859212,"worst":18.784}
+{"compiles":0,"frames":80,"mean":12.5429375,"nodes":81368,"second":122.933334859212,"worst":23.343}
+{"compiles":0,"frames":80,"mean":12.500775,"nodes":81356,"second":123.933334859212,"worst":23.045}
+{"compiles":0,"frames":80,"mean":12.5833375,"nodes":81410,"second":124.933334859212,"worst":31.404}
+{"compiles":0,"frames":79,"mean":12.6899113924051,"nodes":81503,"second":125.966668192546,"worst":27.826}
+{"compiles":0,"frames":81,"mean":12.4725308641975,"nodes":81586,"second":126.966668192546,"worst":18.436}
+{"compiles":0,"frames":80,"mean":12.5994625,"nodes":81636,"second":127.966667175293,"worst":20.987}
+{"compiles":0,"frames":79,"mean":12.7482784810127,"nodes":81730,"second":128.966659545898,"worst":20.668}
+{"compiles":0,"frames":78,"mean":12.889641025641,"nodes":81769,"second":129.999992879232,"worst":24.012}
+{"compiles":0,"frames":78,"mean":12.8618333333333,"nodes":81628,"second":130.999992879232,"worst":20.21}
+{"compiles":0,"frames":77,"mean":13.008961038961,"nodes":81633,"second":131.999992879232,"worst":25.64}
+{"compiles":0,"frames":78,"mean":12.9149230769231,"nodes":81486,"second":132.999992879232,"worst":19.11}
+{"compiles":0,"frames":78,"mean":12.9304743589744,"nodes":81509,"second":133.999992879232,"worst":19.674}
+{"compiles":0,"frames":79,"mean":12.7515063291139,"nodes":81766,"second":135.033326212565,"worst":22.406}
+{"compiles":0,"frames":78,"mean":12.8223717948718,"nodes":81852,"second":135.999992879232,"worst":18.939}
+{"compiles":0,"frames":78,"mean":12.8400512820513,"nodes":82046,"second":136.999992879232,"worst":16.835}
+{"compiles":0,"frames":79,"mean":12.697164556962,"nodes":82299,"second":138.033326212565,"worst":19.943}
+{"compiles":0,"frames":80,"mean":12.6216375,"nodes":82664,"second":139.033326212565,"worst":20.35}
+{"compiles":0,"frames":80,"mean":12.6118375,"nodes":82733,"second":140.033326212565,"worst":18.112}
+{"compiles":0,"frames":61,"mean":16.4470327868852,"nodes":81265,"second":140.999992879232,"worst":46.431}
+{"added":[["MultiMeshInstance3D",26.0],["MeshInstance3D",15.0],["Node3D",3.0]],"at":178688,"cause":"view scripts 47 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":14.7519998550415,"median":12.871000289917,"ms":52.968,"n":7801,"nodes":-30,"rcpu":2.88199996948242,"removed":[["MultiMeshInstance3D",60.0],["MeshInstance3D",11.0],["Node3D",3.0]],"sim":0.0,"sims":[],"t":141.233338419596,"ticks":1,"view":47.047,"views":[["scenery construction",35.216],["grass",3.447],["co-command",2.241]]}
+{"compiles":0,"frames":41,"mean":24.7220243902439,"nodes":82010,"second":142.033340454102,"worst":52.968}
+{"compiles":0,"frames":55,"mean":18.3425090909091,"nodes":82086,"second":143.033340454102,"worst":28.48}
+{"compiles":0,"frames":58,"mean":17.2771724137931,"nodes":82921,"second":144.033340454102,"worst":24.196}
+{"compiles":0,"frames":74,"mean":13.5940810810811,"nodes":83640,"second":145.033340454102,"worst":22.296}
+{"compiles":0,"frames":80,"mean":12.597925,"nodes":83636,"second":146.066673787435,"worst":25.298}
+{"compiles":0,"frames":80,"mean":12.555925,"nodes":83625,"second":147.100007120768,"worst":20.369}
+{"compiles":0,"frames":81,"mean":12.3833580246914,"nodes":83614,"second":148.066673787435,"worst":16.73}
+{"compiles":0,"frames":82,"mean":12.2966341463415,"nodes":83596,"second":149.100007120768,"worst":18.495}
+{"compiles":0,"frames":82,"mean":12.253243902439,"nodes":83680,"second":150.066673787435,"worst":18.061}
+{"compiles":0,"frames":83,"mean":12.1603614457831,"nodes":83671,"second":151.100006103516,"worst":18.281}
+{"compiles":0,"frames":83,"mean":12.0893012048193,"nodes":83705,"second":152.133339436849,"worst":19.377}
+{"compiles":0,"frames":83,"mean":12.0699759036145,"nodes":83788,"second":153.100006103516,"worst":21.983}
+{"compiles":0,"frames":84,"mean":12.0202261904762,"nodes":83667,"second":154.133339436849,"worst":19.877}
+{"compiles":0,"frames":83,"mean":12.085156626506,"nodes":83503,"second":155.133339436849,"worst":17.706}
+{"compiles":0,"frames":83,"mean":12.1734457831325,"nodes":83599,"second":156.133339436849,"worst":17.047}
+{"compiles":0,"frames":83,"mean":12.1769397590361,"nodes":83537,"second":157.133339436849,"worst":16.609}
+{"compiles":0,"frames":82,"mean":12.330487804878,"nodes":83571,"second":158.166672770182,"worst":21.155}
+{"compiles":0,"frames":82,"mean":12.3385731707317,"nodes":83578,"second":159.16667175293,"worst":21.836}
+{"compiles":0,"frames":81,"mean":12.4805555555555,"nodes":83579,"second":160.200005086263,"worst":18.869}
+{"compiles":0,"frames":80,"mean":12.596425,"nodes":83522,"second":161.200005086263,"worst":16.61}
+{"compiles":0,"frames":80,"mean":12.6099,"nodes":83613,"second":162.200005086263,"worst":18.535}
+{"compiles":0,"frames":80,"mean":12.6705375,"nodes":83608,"second":163.200005086263,"worst":16.484}
+{"compiles":0,"frames":79,"mean":12.6853291139241,"nodes":83662,"second":164.200005086263,"worst":17.608}
+{"compiles":0,"frames":78,"mean":12.8739230769231,"nodes":83922,"second":165.233338419596,"worst":20.537}
+{"compiles":0,"frames":57,"mean":17.7714035087719,"nodes":85406,"second":166.233338419596,"worst":32.011}
+{"compiles":0,"frames":59,"mean":17.111779661017,"nodes":86371,"second":167.233337402344,"worst":32.375}
+{"compiles":0,"frames":63,"mean":16.0393015873016,"nodes":87029,"second":168.266670735677,"worst":24.088}
+{"compiles":0,"frames":65,"mean":15.4880461538462,"nodes":87058,"second":169.266670735677,"worst":23.619}
+{"compiles":0,"frames":67,"mean":15.0319701492537,"nodes":87069,"second":170.266670735677,"worst":25.245}
+{"compiles":0,"frames":68,"mean":14.8450735294118,"nodes":87255,"second":171.266670735677,"worst":26.235}
+{"added":[["MeshInstance3D",58.0],["Node3D",37.0],["CollisionShape3D",4.0]],"at":209423,"cause":"view scripts 50 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":13.9709997177124,"median":14.5869998931885,"ms":55.026,"n":10077,"nodes":91,"rcpu":1.48300004005432,"removed":[["MeshInstance3D",8.0],["Node3D",5.0]],"sim":0.0,"sims":[],"t":171.966660563151,"ticks":0,"view":50.119,"views":[["scenery construction",46.664],["soldiers",1.647],["air layers",0.211]]}
+{"compiles":0,"frames":59,"mean":16.9776779661017,"nodes":87628,"second":172.233337402344,"worst":55.026}
+{"compiles":0,"frames":66,"mean":15.2759848484849,"nodes":87879,"second":173.30000406901,"worst":29.657}
+{"compiles":0,"frames":70,"mean":14.3679142857143,"nodes":88098,"second":174.266670735677,"worst":23.382}
+{"compiles":0,"frames":67,"mean":15.1335373134328,"nodes":89143,"second":175.300003051758,"worst":39.462}
+{"compiles":0,"frames":71,"mean":14.1585211267606,"nodes":89014,"second":176.300003051758,"worst":25.951}
+{"compiles":0,"frames":68,"mean":14.8483088235294,"nodes":88949,"second":177.300003051758,"worst":22.75}
+{"compiles":0,"frames":61,"mean":16.3969836065574,"nodes":88355,"second":178.333336385091,"worst":25.039}
+{"compiles":0,"frames":68,"mean":14.7324852941176,"nodes":88377,"second":179.300003051758,"worst":24.276}
+{"compiles":0,"frames":82,"mean":12.2493780487805,"nodes":88177,"second":180.333336385091,"worst":19.386}
+{"compiles":0,"frames":86,"mean":11.6828023255814,"nodes":88164,"second":181.333336385091,"worst":16.144}
+{"compiles":0,"frames":88,"mean":11.3797727272727,"nodes":88129,"second":182.333336385091,"worst":19.042}
+{"compiles":0,"frames":89,"mean":11.2504719101124,"nodes":88135,"second":183.333336385091,"worst":17.074}
+{"compiles":0,"frames":89,"mean":11.2996292134831,"nodes":88176,"second":184.333336385091,"worst":18.683}
+{"compiles":0,"frames":89,"mean":11.2726741573034,"nodes":88161,"second":185.333336385091,"worst":16.532}
+{"compiles":0,"frames":89,"mean":11.3821685393258,"nodes":88160,"second":186.366669718424,"worst":19.291}
+{"compiles":0,"frames":88,"mean":11.4057954545455,"nodes":88398,"second":187.366669718424,"worst":16.531}
+{"compiles":0,"frames":88,"mean":11.4248409090909,"nodes":88387,"second":188.366669718424,"worst":16.608}
+{"added":[["MultiMeshInstance3D",29.0],["StaticBody3D",2.0],["CollisionShape3D",2.0]],"at":226346,"cause":"4 shader compiles","compiles":4,"errors":0,"gpu":11.0450000762939,"median":11.206000328064,"ms":65.109,"n":11392,"nodes":33,"rcpu":1.11600005626678,"removed":[],"sim":0.0,"sims":[],"t":188.899993896484,"ticks":2,"view":12.268,"views":[["grass",3.342],["scenery construction",2.523],["co-command",1.373]]}
+{"compiles":6,"frames":59,"mean":21.2247966101695,"nodes":86578,"second":189.566665649414,"worst":441.416}
+{"added":[["MultiMeshInstance3D",21.0],["StaticBody3D",2.0],["CollisionShape3D",2.0]],"at":227030,"cause":"outside the game's scripts (drawing, the driver, the OS or another program)","compiles":0,"errors":0,"gpu":14.6770000457764,"median":11.2329998016357,"ms":441.416,"n":11407,"nodes":-123,"rcpu":7.34100008010864,"removed":[["MultiMeshInstance3D",141.0],["CollisionShape3D",4.0],["StaticBody3D",4.0]],"sim":0.0,"sims":[],"t":189.566665649414,"ticks":3,"view":33.09,"views":[["snapshot decode",12.452],["scenery construction",8.617],["grass",4.09]]}
+{"compiles":0,"frames":45,"mean":22.6638,"nodes":86838,"second":190.599998982747,"worst":36.166}
+{"compiles":4,"frames":57,"mean":17.5583333333333,"nodes":87545,"second":191.633332316081,"worst":29.23}
+{"compiles":0,"frames":54,"mean":18.7216666666667,"nodes":88204,"second":192.633331298828,"worst":27.344}
+{"compiles":0,"frames":68,"mean":14.8749411764706,"nodes":88786,"second":193.666664632161,"worst":30.935}
+{"compiles":0,"frames":76,"mean":13.1934342105263,"nodes":88972,"second":194.633331298828,"worst":17.413}
+{"compiles":0,"frames":78,"mean":12.9184358974359,"nodes":89118,"second":195.666664632161,"worst":20.158}
+{"compiles":0,"frames":78,"mean":12.8345,"nodes":89162,"second":196.666664632161,"worst":21.184}
+{"compiles":0,"frames":78,"mean":12.8983076923077,"nodes":89311,"second":197.666664632161,"worst":16.57}
+{"compiles":0,"frames":78,"mean":12.872717948718,"nodes":89279,"second":198.666664632161,"worst":19.688}
+{"compiles":0,"frames":77,"mean":13.0517402597403,"nodes":89265,"second":199.699997965495,"worst":18.441}
+{"compiles":0,"frames":77,"mean":13.0358701298701,"nodes":89275,"second":200.666664632161,"worst":21.85}
+{"compiles":0,"frames":74,"mean":13.6166081081081,"nodes":89459,"second":201.666664632161,"worst":21.912}
+{"added":[["MultiMeshInstance3D",26.0],["MeshInstance3D",16.0],["StaticBody3D",2.0]],"at":239344,"cause":"view scripts 52 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":12.9429998397827,"median":13.0,"ms":53.331,"n":12256,"nodes":25,"rcpu":2.46600008010864,"removed":[["CollisionShape3D",11.0],["StaticBody3D",11.0]],"sim":0.0,"sims":[],"t":201.866661580404,"ticks":0,"view":51.647,"views":[["scenery construction",35.318],["vehicle models",7.769],["grass",3.592]]}
+{"compiles":0,"frames":44,"mean":23.0850681818182,"nodes":90785,"second":202.666664632161,"worst":53.331}
+{"compiles":6,"frames":41,"mean":24.7108048780488,"nodes":91904,"second":203.699996948242,"worst":40.315}
+{"compiles":0,"frames":45,"mean":22.2752,"nodes":93905,"second":204.699996948242,"worst":49.738}
+{"added":[["MeshInstance3D",68.0],["Node3D",36.0],["MultiMeshInstance3D",12.0]],"at":242269,"cause":"view scripts 44 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":10.1479997634888,"median":13.3050003051758,"ms":54.813,"n":12382,"nodes":110,"rcpu":3.04299998283386,"removed":[["MeshInstance3D",8.0],["Node3D",5.0]],"sim":0.0,"sims":[],"t":204.79999593099,"ticks":0,"view":44.484,"views":[["scenery construction",37.989],["grass",2.453],["soldiers",1.997]]}
+{"compiles":0,"frames":72,"mean":13.94725,"nodes":95001,"second":205.733330281576,"worst":54.813}
+{"compiles":0,"frames":66,"mean":15.3940454545455,"nodes":96544,"second":206.733330281576,"worst":43.77}
+{"compiles":0,"frames":70,"mean":14.3014,"nodes":97699,"second":207.733330281576,"worst":23.405}
+{"compiles":0,"frames":73,"mean":13.8355479452055,"nodes":98642,"second":208.733330281576,"worst":25.553}
+{"added":[["MeshInstance3D",773.0],["CollisionShape3D",5.0],["StaticBody3D",3.0]],"at":246303,"cause":"view scripts 56 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":12.5050001144409,"median":13.96399974823,"ms":64.078,"n":12664,"nodes":22,"rcpu":1.86099994182587,"removed":[["MeshInstance3D",762.0]],"sim":0.0,"sims":[],"t":208.83332824707,"ticks":1,"view":56.46,"views":[["scenery construction",49.945],["soldiers",2.514],["snapshot decode",1.452]]}
+{"compiles":0,"frames":68,"mean":14.8179411764706,"nodes":99129,"second":209.733330281576,"worst":64.078}
+{"compiles":0,"frames":66,"mean":15.2522575757576,"nodes":99599,"second":210.766662597656,"worst":24.336}
+{"compiles":0,"frames":72,"mean":14.1964305555556,"nodes":99957,"second":211.766662597656,"worst":27.865}
+{"added":[["MeshInstance3D",17.0],["Node3D",1.0]],"at":249354,"cause":"view scripts 63 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":12.3620004653931,"median":14.6079998016357,"ms":73.967,"n":12868,"nodes":-62,"rcpu":2.40300011634827,"removed":[["MeshInstance3D",75.0],["Node3D",5.0]],"sim":0.0,"sims":[],"t":211.866661580404,"ticks":1,"view":62.896,"views":[["scenery construction",52.681],["soldiers",4.402],["grass",2.832]]}
+{"compiles":0,"frames":65,"mean":15.4326307692308,"nodes":100212,"second":212.766662597656,"worst":73.967}
+{"compiles":0,"frames":73,"mean":13.7513561643836,"nodes":100258,"second":213.79999593099,"worst":20.26}
+{"compiles":0,"frames":67,"mean":15.0731940298507,"nodes":99195,"second":214.79999593099,"worst":30.34}
+{"compiles":0,"frames":60,"mean":16.7573,"nodes":99091,"second":215.79999593099,"worst":29.917}
+{"compiles":0,"frames":75,"mean":13.4763066666667,"nodes":98907,"second":216.79999593099,"worst":20.488}
+{"compiles":0,"frames":85,"mean":11.8968,"nodes":98798,"second":217.83332824707,"worst":17.762}
+{"compiles":0,"frames":87,"mean":11.5160459770115,"nodes":98786,"second":218.83332824707,"worst":15.557}
+{"compiles":0,"frames":88,"mean":11.4285113636364,"nodes":98751,"second":219.83332824707,"worst":17.561}
+{"compiles":0,"frames":88,"mean":11.3802613636364,"nodes":98720,"second":220.83332824707,"worst":14.816}
+{"compiles":0,"frames":88,"mean":11.4478295454545,"nodes":98787,"second":221.83332824707,"worst":19.597}
+{"compiles":0,"frames":88,"mean":11.4257386363636,"nodes":98782,"second":222.866661580404,"worst":19.064}
+{"compiles":0,"frames":88,"mean":11.3879318181818,"nodes":98795,"second":223.866661580404,"worst":18.639}
+{"compiles":0,"frames":89,"mean":11.3311011235955,"nodes":98795,"second":224.866661580404,"worst":18.545}
+{"compiles":0,"frames":89,"mean":11.3553707865169,"nodes":98795,"second":225.866661580404,"worst":21.241}
+{"compiles":0,"frames":89,"mean":11.3772584269663,"nodes":98831,"second":226.899994913737,"worst":24.223}
+{"compiles":0,"frames":88,"mean":11.5164318181818,"nodes":98878,"second":227.899993896484,"worst":19.835}
+{"compiles":0,"frames":62,"mean":16.1884516129032,"nodes":99215,"second":228.899993896484,"worst":25.983}
+{"compiles":0,"frames":67,"mean":15.1024328358209,"nodes":99159,"second":229.899993896484,"worst":25.997}
+{"compiles":0,"frames":74,"mean":13.6431621621622,"nodes":99778,"second":230.933327229818,"worst":24.39}
+{"compiles":0,"frames":71,"mean":14.2339295774648,"nodes":100440,"second":231.933327229818,"worst":22.759}
+{"compiles":0,"frames":73,"mean":13.8627260273973,"nodes":100645,"second":232.933327229818,"worst":22.009}
+{"compiles":0,"frames":77,"mean":13.0729090909091,"nodes":100639,"second":233.966660563151,"worst":18.793}
+{"compiles":0,"frames":80,"mean":12.624375,"nodes":100652,"second":234.966659545898,"worst":20.242}
+{"compiles":0,"frames":80,"mean":12.5149875,"nodes":100731,"second":235.966659545898,"worst":17.859}
+{"compiles":0,"frames":81,"mean":12.3507160493827,"nodes":101051,"second":236.966659545898,"worst":17.422}
+{"compiles":0,"frames":76,"mean":13.1835,"nodes":101151,"second":237.933327229818,"worst":34.612}
+{"compiles":0,"frames":61,"mean":16.5282950819672,"nodes":102257,"second":238.966659545898,"worst":40.662}
+{"compiles":0,"frames":79,"mean":12.7776835443038,"nodes":102314,"second":239.966659545898,"worst":19.911}
+{"compiles":0,"frames":78,"mean":12.9410384615385,"nodes":102822,"second":240.999992879232,"worst":22.293}
+{"compiles":0,"frames":80,"mean":12.505475,"nodes":102672,"second":241.999992879232,"worst":18.541}
+{"compiles":0,"frames":79,"mean":12.6677848101266,"nodes":102710,"second":242.999992879232,"worst":17.725}
+{"compiles":0,"frames":80,"mean":12.67265,"nodes":102786,"second":243.999992879232,"worst":23.155}
+{"added":[["MeshInstance3D",22.0],["Node3D",2.0]],"at":282079,"cause":"view scripts 50 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":10.8420000076294,"median":12.5319995880127,"ms":51.009,"n":15414,"nodes":24,"rcpu":1.9889999628067,"removed":[],"sim":0.0,"sims":[],"t":244.599998982747,"ticks":0,"view":49.538,"views":[["scenery construction",41.481],["soldiers",4.1],["vehicle models",2.011]]}
+{"compiles":0,"frames":65,"mean":15.6936615384615,"nodes":103965,"second":244.999992879232,"worst":51.009}
+{"compiles":0,"frames":70,"mean":14.4288,"nodes":104506,"second":246.033340454102,"worst":29.775}
+{"compiles":0,"frames":75,"mean":13.7219066666667,"nodes":104939,"second":247.033340454102,"worst":49.765}
+{"compiles":0,"frames":74,"mean":13.6606756756757,"nodes":105812,"second":248.066673787435,"worst":27.588}
+{"compiles":0,"frames":76,"mean":13.1702368421053,"nodes":105638,"second":249.066673787435,"worst":21.314}
+{"compiles":0,"frames":81,"mean":12.4661604938272,"nodes":105836,"second":250.066673787435,"worst":18.566}
+{"compiles":0,"frames":73,"mean":13.9087671232877,"nodes":105997,"second":251.100006103516,"worst":30.025}
+{"compiles":0,"frames":78,"mean":12.9387307692308,"nodes":106060,"second":252.100006103516,"worst":19.272}
+{"compiles":0,"frames":53,"mean":19.2357735849057,"nodes":104733,"second":253.133339436849,"worst":29.701}
+{"compiles":0,"frames":55,"mean":18.3504727272727,"nodes":104803,"second":254.133339436849,"worst":31.098}
+{"compiles":0,"frames":64,"mean":15.73725,"nodes":104568,"second":255.133339436849,"worst":25.236}
+{"compiles":0,"frames":76,"mean":13.2116973684211,"nodes":104315,"second":256.166672770182,"worst":21.156}
+{"compiles":0,"frames":79,"mean":12.809582278481,"nodes":104468,"second":257.166656494141,"worst":20.844}
+{"compiles":0,"frames":79,"mean":12.6953670886076,"nodes":104447,"second":258.166656494141,"worst":17.538}
+{"compiles":0,"frames":80,"mean":12.5453625,"nodes":104342,"second":259.166656494141,"worst":16.192}
+{"compiles":0,"frames":80,"mean":12.5203,"nodes":104320,"second":260.166656494141,"worst":18.507}
+{"compiles":0,"frames":80,"mean":12.6180125,"nodes":104346,"second":261.166656494141,"worst":22.319}
+{"compiles":0,"frames":79,"mean":12.6971139240506,"nodes":104273,"second":262.199989827474,"worst":18.014}
+{"compiles":0,"frames":81,"mean":12.4283950617284,"nodes":104273,"second":263.199989827474,"worst":18.878}
+{"compiles":0,"frames":83,"mean":12.0820361445783,"nodes":104349,"second":264.199989827474,"worst":18.005}
+{"compiles":0,"frames":85,"mean":11.8936941176471,"nodes":104301,"second":265.199989827474,"worst":18.303}
+{"added":[["MeshInstance3D",420.0],["Node3D",2.0],["structure.gd",1.0]],"at":303551,"cause":"view scripts 54 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":11.2569999694824,"median":12.3879995346069,"ms":73.357,"n":17007,"nodes":58,"rcpu":1.81700003147125,"removed":[["MeshInstance3D",358.0],["MultiMeshInstance3D",7.0]],"sim":0.0,"sims":[],"t":266.066658528646,"ticks":0,"view":53.788,"views":[["scenery construction",48.455],["soldiers",2.265],["co-command",0.821]]}
+{"compiles":0,"frames":75,"mean":13.36836,"nodes":104362,"second":266.199989827474,"worst":73.357}
+{"compiles":0,"frames":86,"mean":11.6847674418605,"nodes":104419,"second":267.199989827474,"worst":16.787}
+{"compiles":0,"frames":81,"mean":12.456987654321,"nodes":104418,"second":268.233337402344,"worst":37.769}
+{"compiles":0,"frames":84,"mean":11.949,"nodes":104520,"second":269.233337402344,"worst":17.315}
+{"compiles":0,"frames":85,"mean":11.8810705882353,"nodes":104520,"second":270.233337402344,"worst":18.202}
+{"compiles":0,"frames":84,"mean":11.9233333333333,"nodes":104520,"second":271.233337402344,"worst":15.896}
+{"compiles":0,"frames":84,"mean":11.9690357142857,"nodes":104550,"second":272.233337402344,"worst":19.349}
+{"compiles":0,"frames":84,"mean":11.9955119047619,"nodes":104597,"second":273.233337402344,"worst":16.759}
+{"compiles":0,"frames":84,"mean":11.9531666666667,"nodes":104619,"second":274.266670735677,"worst":18.361}
+{"compiles":0,"frames":83,"mean":12.0519879518072,"nodes":104619,"second":275.266670735677,"worst":21.601}
+{"compiles":0,"frames":63,"mean":15.9500952380952,"nodes":104502,"second":276.233337402344,"worst":24.699}
+{"compiles":0,"frames":50,"mean":20.41216,"nodes":103671,"second":277.266670735677,"worst":30.979}
+{"compiles":0,"frames":53,"mean":19.0321698113208,"nodes":104267,"second":278.299987792969,"worst":29.487}
+{"compiles":0,"frames":67,"mean":15.0503432835821,"nodes":104990,"second":279.299987792969,"worst":34.883}
+{"compiles":0,"frames":65,"mean":15.546,"nodes":105789,"second":280.299987792969,"worst":28.164}
+{"compiles":0,"frames":59,"mean":17.0830338983051,"nodes":106647,"second":281.299987792969,"worst":27.725}
+{"compiles":0,"frames":56,"mean":17.8678928571429,"nodes":108388,"second":282.333321126302,"worst":38.395}
+{"added":[["MeshInstance3D",78.0],["Node3D",42.0],["CollisionShape3D",5.0]],"at":319889,"cause":"view scripts 44 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":14.3229999542236,"median":14.2130002975464,"ms":50.435,"n":18184,"nodes":113,"rcpu":2.49799990653992,"removed":[["MeshInstance3D",12.0],["Node3D",5.0]],"sim":0.0,"sims":[],"t":282.433319091797,"ticks":1,"view":43.569,"views":[["scenery construction",34.121],["vehicle models",4.123],["soldiers",1.704]]}
+{"compiles":0,"frames":63,"mean":15.9961428571429,"nodes":108977,"second":283.299987792969,"worst":50.435}
+{"compiles":0,"frames":56,"mean":17.9117142857143,"nodes":110780,"second":284.333321126302,"worst":40.945}
+{"added":[["MultiMeshInstance3D",27.0],["MeshInstance3D",19.0],["Node3D",1.0]],"at":322753,"cause":"view scripts 43 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":14.1049995422363,"median":15.7690000534058,"ms":54.006,"n":18352,"nodes":47,"rcpu":1.92799997329712,"removed":[],"sim":0.0,"sims":[],"t":285.299987792969,"ticks":1,"view":42.877,"views":[["scenery construction",33.382],["grass",2.03],["soldiers",1.953]]}
+{"compiles":0,"frames":56,"mean":18.071125,"nodes":112536,"second":285.333321126302,"worst":54.006}
+{"compiles":0,"frames":58,"mean":17.3227586206897,"nodes":113880,"second":286.333321126302,"worst":33.153}
+{"compiles":0,"frames":66,"mean":15.2087878787879,"nodes":114698,"second":287.333321126302,"worst":29.556}
+{"compiles":0,"frames":59,"mean":17.1473389830508,"nodes":114694,"second":288.366654459635,"worst":38.725}
+{"compiles":0,"frames":66,"mean":15.2476515151515,"nodes":114395,"second":289.366668701172,"worst":26.8}
+{"compiles":0,"frames":72,"mean":14.037125,"nodes":114140,"second":290.366668701172,"worst":27.098}
+{"compiles":0,"frames":72,"mean":13.9357222222222,"nodes":114524,"second":291.366668701172,"worst":20.618}
+{"compiles":0,"frames":72,"mean":13.9608333333333,"nodes":114551,"second":292.366668701172,"worst":18.33}
+{"compiles":0,"frames":73,"mean":13.8569315068493,"nodes":114623,"second":293.400002034505,"worst":23.61}
+{"compiles":0,"frames":74,"mean":13.6682432432432,"nodes":114808,"second":294.400002034505,"worst":21.535}
+{"compiles":0,"frames":75,"mean":13.5351066666667,"nodes":114798,"second":295.433319091797,"worst":19.13}
+{"compiles":0,"frames":75,"mean":13.4281733333333,"nodes":114730,"second":296.433319091797,"worst":21.349}
+{"compiles":0,"frames":76,"mean":13.3078289473684,"nodes":114750,"second":297.433319091797,"worst":17.293}
+{"compiles":0,"frames":76,"mean":13.2261710526316,"nodes":114811,"second":298.433319091797,"worst":16.909}
+{"compiles":0,"frames":58,"mean":17.2938448275862,"nodes":114187,"second":299.433319091797,"worst":32.818}
+{"compiles":0,"frames":63,"mean":16.1443809523809,"nodes":114367,"second":300.46665242513,"worst":27.756}
+{"compiles":0,"frames":75,"mean":13.3908666666667,"nodes":114761,"second":301.46665242513,"worst":21.634}
+{"compiles":0,"frames":80,"mean":12.5886375,"nodes":115091,"second":302.46665242513,"worst":26.855}
+{"compiles":0,"frames":87,"mean":11.5433448275862,"nodes":115359,"second":303.46665242513,"worst":18.662}
+{"compiles":0,"frames":81,"mean":12.3476296296296,"nodes":115722,"second":304.46665242513,"worst":24.095}
+{"compiles":0,"frames":83,"mean":12.1191445783133,"nodes":115820,"second":305.5,"worst":19.697}
+{"compiles":0,"frames":92,"mean":10.9500217391304,"nodes":115798,"second":306.5,"worst":14.759}
+{"compiles":0,"frames":93,"mean":10.8477096774194,"nodes":115797,"second":307.5,"worst":20.418}
+{"compiles":0,"frames":92,"mean":10.9322608695652,"nodes":115634,"second":308.5,"worst":18.452}
+{"compiles":0,"frames":86,"mean":11.631,"nodes":115692,"second":309.5,"worst":22.552}
+{"compiles":0,"frames":89,"mean":11.3011348314607,"nodes":115864,"second":310.5,"worst":19.308}
+{"compiles":0,"frames":92,"mean":10.9208043478261,"nodes":115867,"second":311.533333333333,"worst":23.58}
+{"compiles":0,"frames":77,"mean":13.1693506493506,"nodes":115511,"second":312.533333333333,"worst":23.981}
+{"compiles":0,"frames":56,"mean":18.1280535714286,"nodes":114991,"second":313.533333333333,"worst":29.679}
+{"compiles":0,"frames":65,"mean":15.5128153846154,"nodes":115454,"second":314.566666666667,"worst":32.157}
+{"compiles":0,"frames":76,"mean":13.2489473684211,"nodes":115372,"second":315.566680908203,"worst":26.986}
+{"compiles":0,"frames":82,"mean":12.2537195121951,"nodes":115557,"second":316.566680908203,"worst":22.168}
+{"compiles":0,"frames":84,"mean":12.0449047619048,"nodes":115453,"second":317.566680908203,"worst":17.705}
+{"compiles":0,"frames":83,"mean":12.0760361445783,"nodes":115445,"second":318.600014241536,"worst":24.36}
+{"compiles":0,"frames":83,"mean":12.0845060240964,"nodes":115549,"second":319.600014241536,"worst":20.756}
+{"compiles":0,"frames":82,"mean":12.2333658536585,"nodes":115668,"second":320.600014241536,"worst":23.153}
+{"compiles":0,"frames":82,"mean":12.228,"nodes":115639,"second":321.600014241536,"worst":21.358}
+{"compiles":0,"frames":63,"mean":16.2029682539683,"nodes":115484,"second":322.600014241536,"worst":28.035}
+{"compiles":0,"frames":64,"mean":15.79396875,"nodes":115503,"second":323.666680908203,"worst":27.914}
+{"compiles":0,"frames":62,"mean":16.3017419354839,"nodes":115854,"second":324.633331298828,"worst":26.96}
+{"compiles":0,"frames":63,"mean":15.9895873015873,"nodes":116142,"second":325.633331298828,"worst":27.461}
+{"compiles":0,"frames":64,"mean":15.70603125,"nodes":116272,"second":326.666664632161,"worst":22.541}
+{"compiles":0,"frames":64,"mean":15.688609375,"nodes":116414,"second":327.666664632161,"worst":22.979}
+{"compiles":0,"frames":65,"mean":15.6003076923077,"nodes":116528,"second":328.666664632161,"worst":23.821}
+{"compiles":0,"frames":65,"mean":15.5818461538462,"nodes":116452,"second":329.666664632161,"worst":22.084}
+{"compiles":0,"frames":65,"mean":15.4419538461538,"nodes":116664,"second":330.699997965495,"worst":23.552}
+{"compiles":0,"frames":64,"mean":15.681421875,"nodes":116773,"second":331.700012207031,"worst":20.795}
+{"compiles":0,"frames":63,"mean":16.0939206349206,"nodes":116649,"second":332.700012207031,"worst":25.162}
+{"compiles":0,"frames":56,"mean":18.2217321428571,"nodes":115230,"second":333.700012207031,"worst":30.828}
+{"compiles":0,"frames":42,"mean":23.9584523809524,"nodes":115093,"second":334.733345540365,"worst":37.77}
+{"compiles":0,"frames":56,"mean":17.8571428571429,"nodes":115722,"second":335.766678873698,"worst":37.164}
+{"compiles":0,"frames":46,"mean":21.999,"nodes":116636,"second":336.733345540365,"worst":35.239}
+{"compiles":0,"frames":75,"mean":13.45236,"nodes":116774,"second":337.733345540365,"worst":33.249}
+{"compiles":0,"frames":73,"mean":13.9319726027397,"nodes":117141,"second":338.766662597656,"worst":32.286}
+{"added":[["MeshInstance3D",77.0],["StaticBody3D",1.0],["CollisionShape3D",1.0]],"at":376598,"cause":"view scripts 35 ms, most of it scenery construction","compiles":0,"errors":0,"gpu":11.0209999084473,"median":15.7659997940063,"ms":52.906,"n":22177,"nodes":70,"rcpu":5.23099994659424,"removed":[["MultiMeshInstance3D",10.0]],"sim":0.0,"sims":[],"t":339.133339436849,"ticks":1,"view":35.149,"views":[["scenery construction",25.868],["soldiers",3.584],["input",1.795]]}
+{"compiles":0,"frames":59,"mean":17.0076610169492,"nodes":118216,"second":339.766662597656,"worst":52.906}
+{"compiles":0,"frames":79,"mean":12.7543417721519,"nodes":118402,"second":340.766662597656,"worst":21.726}
+{"compiles":0,"frames":83,"mean":12.1870240963855,"nodes":118736,"second":341.79999593099,"worst":20.41}
+{"compiles":0,"frames":59,"mean":17.0083050847458,"nodes":119565,"second":342.766662597656,"worst":40.275}
+{"compiles":0,"frames":70,"mean":14.3143571428571,"nodes":120279,"second":343.79999593099,"worst":39.559}
+{"compiles":0,"frames":82,"mean":12.3198780487805,"nodes":120375,"second":344.79999593099,"worst":22.875}
+{"compiles":0,"frames":62,"mean":16.2252903225806,"nodes":119446,"second":345.79999593099,"worst":34.216}
+{"compiles":0,"frames":56,"mean":17.8605892857143,"nodes":119093,"second":346.79999593099,"worst":33.89}
+{"compiles":0,"frames":68,"mean":14.9065294117647,"nodes":118945,"second":347.833343505859,"worst":30.975}
+{"compiles":0,"frames":63,"mean":16.0420793650794,"nodes":119369,"second":348.833343505859,"worst":25.841}
+{"compiles":0,"frames":62,"mean":16.1552741935484,"nodes":118986,"second":349.833343505859,"worst":24.226}
+{"compiles":0,"frames":57,"mean":17.6574035087719,"nodes":118701,"second":350.833343505859,"worst":37.436}
