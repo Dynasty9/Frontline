@@ -169,6 +169,11 @@ var _cur_i := 0  # the next of its pieces to make
 var _cur_wires := PackedVector3Array()  # the wires between the poles, kept aside meanwhile
 var _cur_old: Node3D = null  # the chunk it takes over from once it's whole (one built again)
 var _cur_skipped := {}  # its pieces left out as fallen (entry index -> true)
+# Once the battle is on, a chunk's pieces are laid out in slices of time
+# (SlicedBuild), the chunk kept off the scene till it's whole: a single fence
+# bay of barbed wire and scrap, or of security fencing, was 40-90 ms of one
+# frame on the PC (Tracy), and no budget can split a piece from outside it.
+var _cur_slice: SlicedBuild = null
 
 
 func _chunk_begin(key: Vector2i) -> void:
@@ -181,7 +186,8 @@ func _chunk_begin(key: Vector2i) -> void:
 	_cur_skipped = {}
 	var n := Node3D.new()
 	n.visible = not _cur_fade and _cur_old == null
-	add_child(n)
+	if not _slices():
+		add_child(n)  # (else once it's whole: see _cur_slice)
 	_chunks[key] = n
 	_glow = SurfaceTool.new()
 	_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -221,6 +227,8 @@ func _chunk_run(until: int) -> bool:
 		if _cur_steps.is_empty():
 			_cur_open = false
 			_cur_node = null
+			if n.get_parent() == null:
+				add_child(n)
 			_chunk_lights[key] = _lights
 			if is_instance_valid(_cur_old):
 				_cur_old.queue_free()
@@ -230,25 +238,17 @@ func _chunk_run(until: int) -> bool:
 				_fade_in(n)
 			_launch_held(key)
 			return true
-	while _cur_i < items.size():
-		if until >= 0 and Time.get_ticks_usec() >= until:
+	if until >= 0 and Time.get_ticks_usec() >= until:
+		return false
+	if _cur_slice != null or (until >= 0 and _cur_i < items.size() and n.get_parent() == null and _slices()):
+		if _cur_slice == null:
+			_cur_slice = SlicedBuild.new(_lay_out.bind(n, items))
+		if not _cur_slice.slice(maxi(until - Time.get_ticks_usec(), 500) if until >= 0 else -1):
 			return false
-		var i: int = items[_cur_i]
-		_cur_i += 1
-		var e: Array = _entries[i]
-		if e[5]:
-			_cur_skipped[i] = true
-			continue
-		var h := Node3D.new()
-		h.position = e[1]
-		h.rotation.y = e[2]
-		n.add_child(h)
-		_at = Transform3D.IDENTITY * h.transform
-		rng.seed = piece_seed(i)  # the same look every rebuild
-		var pt := Time.get_ticks_usec()
-		_make(h, e[0], e[3])
-		if _debug and Time.get_ticks_usec() - pt > 8000:
-			print("DECOR slow piece %.1f ms %s" % [(Time.get_ticks_usec() - pt) / 1000.0, e[0]])
+		_cur_slice = null
+	_lay_out(n, items, until)
+	if _cur_i < items.size():
+		return false
 	# The pieces are all laid out: their merged meshes follow, a step at a
 	# time against the same clock (a chunk's merging and shadow proxy, done at
 	# once, were 30-80 ms frames in a battle in Tracy)
@@ -274,6 +274,42 @@ func _chunk_run(until: int) -> bool:
 			gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(gm))
 	return _chunk_run(until)
+
+
+## The begun chunk's pieces laid out, from the next on, till the clock
+## reads `until` (-1: all of them; in slices, SlicedBuild hands back
+## meanwhile at its own points).
+func _lay_out(n: Node3D, items: Array, until := -1) -> void:
+	while _cur_i < items.size():
+		if until >= 0 and Time.get_ticks_usec() >= until:
+			return
+		var i: int = items[_cur_i]
+		_cur_i += 1
+		var e: Array = _entries[i]
+		if e[5]:
+			_cur_skipped[i] = true
+			continue
+		var h := Node3D.new()
+		h.position = e[1]
+		h.rotation.y = e[2]
+		n.add_child(h)
+		_at = Transform3D.IDENTITY * h.transform
+		rng.seed = piece_seed(i)  # the same look every rebuild
+		var pt := Time.get_ticks_usec()
+		_make(h, e[0], e[3])
+		if _debug and Time.get_ticks_usec() - pt > 8000 and _cur_slice == null:
+			print("DECOR slow piece %.1f ms %s" % [(Time.get_ticks_usec() - pt) / 1000.0, e[0]])
+
+
+## Whether pieces are laid out in slices now (see _cur_slice).
+func _slices() -> bool:
+	return world != null and world.loaded and not world.srv and SlicedBuild.allowed()
+
+
+func _exit_tree() -> void:
+	if _cur_slice != null:
+		_cur_slice.finish()
+		_cur_slice = null
 
 
 ## A chunk's fine stones fade out a little way off (once they're made).
