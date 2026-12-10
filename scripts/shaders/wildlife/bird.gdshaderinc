@@ -16,10 +16,10 @@ const vec3 PAL[90] = {
 	vec3(0.5, 0.38, 0.25), vec3(0.6, 0.48, 0.34), vec3(0.46, 0.35, 0.23), vec3(0.28, 0.22, 0.16), vec3(0.48, 0.37, 0.26), vec3(0.78, 0.5, 0.18),
 	vec3(0.52, 0.54, 0.6), vec3(0.58, 0.59, 0.64), vec3(0.6, 0.62, 0.67), vec3(0.22, 0.23, 0.27), vec3(0.4, 0.46, 0.46), vec3(0.72, 0.42, 0.42),
 	vec3(0.66, 0.65, 0.62), vec3(0.95, 0.95, 0.94), vec3(0.58, 0.57, 0.54), vec3(0.14, 0.13, 0.13), vec3(0.8, 0.79, 0.77), vec3(0.07, 0.07, 0.07),
-	vec3(0.3, 0.21, 0.13), vec3(0.25, 0.17, 0.1), vec3(0.29, 0.2, 0.12), vec3(0.1, 0.08, 0.06), vec3(0.6, 0.45, 0.24), vec3(0.86, 0.72, 0.26),
-	vec3(0.4, 0.32, 0.22), vec3(0.33, 0.25, 0.17), vec3(0.36, 0.28, 0.19), vec3(0.11, 0.09, 0.07), vec3(0.74, 0.68, 0.55), vec3(0.9, 0.8, 0.32),
+	vec3(0.3, 0.21, 0.13), vec3(0.25, 0.17, 0.1), vec3(0.29, 0.2, 0.12), vec3(0.1, 0.08, 0.06), vec3(0.46, 0.34, 0.18), vec3(0.86, 0.72, 0.26),
+	vec3(0.4, 0.32, 0.22), vec3(0.33, 0.25, 0.17), vec3(0.36, 0.28, 0.19), vec3(0.11, 0.09, 0.07), vec3(0.62, 0.55, 0.42), vec3(0.9, 0.8, 0.32),
 	vec3(0.4, 0.41, 0.43), vec3(0.45, 0.46, 0.47), vec3(0.37, 0.38, 0.4), vec3(0.08, 0.08, 0.09), vec3(0.07, 0.07, 0.07), vec3(0.3, 0.29, 0.27),
-	vec3(0.42, 0.45, 0.5), vec3(0.74, 0.74, 0.73), vec3(0.38, 0.41, 0.47), vec3(0.1, 0.1, 0.12), vec3(0.78, 0.78, 0.77), vec3(0.82, 0.62, 0.24),
+	vec3(0.42, 0.45, 0.5), vec3(0.74, 0.74, 0.73), vec3(0.3, 0.33, 0.38), vec3(0.08, 0.08, 0.1), vec3(0.78, 0.78, 0.77), vec3(0.64, 0.52, 0.3),
 	vec3(0.3, 0.36, 0.46), vec3(0.42, 0.42, 0.46), vec3(0.28, 0.34, 0.44), vec3(0.09, 0.1, 0.14), vec3(0.56, 0.52, 0.5), vec3(0.74, 0.58, 0.24)
 };
 // where a wader's neck leaves its body (WildlifeModels.NECK_HERON, NECK_CRANE: y, z)
@@ -38,6 +38,7 @@ varying vec3 lp;  // where on the bird, as modelled (for the feathers' grain)
 varying vec3 mp;  // (the same, unscaled and unfolded: for a drake's markings)
 varying float pt;  // the part
 varying float spf;  // the species
+varying float mnz;  // (which way the surface faced, as modelled: forward or back)
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -56,6 +57,7 @@ float vnoise(vec3 x) {
 void vertex() {
 	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
 	mp = VERTEX;
+	mnz = NORMAL.z;
 	int species = clamp(int(INSTANCE_CUSTOM.g * 16.0 + 0.5), 0, 14);
 	float aloft = 1.0 - INSTANCE_CUSTOM.b;
 	if (species >= 12) {
@@ -143,6 +145,13 @@ void fragment() {
 	if (detail >= 1 && spf > 10.5 && spf < 11.5 && pt > 2.5 && pt < 3.5 && abs(mp.x) < 0.1) {
 		c = vec3(0.93, 0.92, 0.88);  // a white-tailed eagle's tail
 	}
+	if (spf > 11.5 && pt > 1.5 && pt < 3.5 && abs(mp.x) > 0.1) {
+		// a crane's flight feathers are black, the long secondaries along the
+		// trailing edge and the primaries at the tip; a heron's primaries too
+		float trail = smoothstep(0.0, 0.08, mp.z) * smoothstep(0.25, 0.4, abs(mp.x));
+		float tip = smoothstep(0.62, 0.8, abs(mp.x));
+		c = mix(c, vec3(0.07, 0.07, 0.08), spf < 12.5 ? max(trail, tip) : tip * 0.85);
+	}
 	if (detail >= 1 && spf > 11.5 && pt > 3.5 && pt < 4.5) {
 		if (spf < 12.5) {
 			// a crane: the white stripe from behind the eye down the back of its
@@ -156,7 +165,7 @@ void fragment() {
 			// streaks down the front of its neck
 			float rise = mp.y - NECK_HERON.x;
 			c = mix(c, vec3(0.06, 0.06, 0.07), smoothstep(0.405, 0.415, rise) * smoothstep(-0.42, -0.39, mp.z));
-			c = mix(c, vec3(0.2, 0.2, 0.24), step(0.5, fract(mp.y * 55.0)) * smoothstep(0.05, 0.1, rise) * smoothstep(0.3, 0.25, rise) * smoothstep(NECK_HERON.y - 0.02, NECK_HERON.y - 0.06, mp.z) * 0.6);
+			c = mix(c, vec3(0.12, 0.12, 0.15), smoothstep(0.014, 0.006, abs(mp.x)) * smoothstep(-0.2, -0.6, mnz) * smoothstep(0.04, 0.1, rise) * smoothstep(0.32, 0.26, rise) * 0.8);
 		}
 	}
 	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is

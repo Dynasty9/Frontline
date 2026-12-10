@@ -54,7 +54,7 @@ const RELIEF := {VALLEY: 1.0, MARSH: 0.0, STEPPE: 0.16, FOREST: 0.42, DESERT: 0.
 const ROLL := {VALLEY: 1.0, MARSH: 0.3, STEPPE: 2.4, FOREST: 1.3, DESERT: 2.0}
 ## The countries with no mountains round them: lowland hills on the horizon,
 ## so far and so high (against a level field's).
-const LOWLAND := {MARSH: 0.45, STEPPE: 0.7, FOREST: 1.7, DESERT: 1.25}
+const LOWLAND := {MARSH: 0.45, STEPPE: 0.7, FOREST: 1.15, DESERT: 1.25}
 ## How much of the country beyond the map is wooded, against the valley's.
 const DISTANT_WOODS := {VALLEY: 1.0, MARSH: 0.45, STEPPE: 0.12, FOREST: 1.8, DESERT: 0.0}
 ## How many woods, hedgerows and fields there are, against the valley's.
@@ -81,11 +81,11 @@ const GRASS_AMOUNT := {DESERT: 0.06}
 const GRASS_TALL := {VALLEY: 1.0, MARSH: 1.15, STEPPE: 1.35, FOREST: 0.9, DESERT: 0.7}
 ## Of the pine forest's trees, the share planted as pines (of the rest, a
 ## third come out pines anyway, as everywhere).
-const FOREST_PINES := 0.65
+const FOREST_PINES := 0.85
 ## Where no mud lies about the country (the biome map's wet patches dry out).
 const DRY := {STEPPE: true, DESERT: true}
 ## How many shrubs dot the open grass against the valley's.
-const SHRUBS := {MARSH: 0.35, STEPPE: 0.2, FOREST: 1.2, DESERT: 0.1}
+const SHRUBS := {MARSH: 0.35, STEPPE: 0.06, FOREST: 0.5, DESERT: 0.05}
 
 
 ## The country a battle with these settings is fought over: its "biome" setting,

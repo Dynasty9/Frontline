@@ -268,7 +268,7 @@ void fragment() {
 		float d3 = texture(detail_tex, p / 1.7 + 0.71).r;
 		// (the edge of bare ground frays: the turf creeps out over it in tongues
 		// and tussocks and gives up in scabs and hoof-sized holes, not a clean line)
-		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05);
+		float dirt_m = smoothstep(0.62, 0.74, b + (d1 - 0.5) * 0.18 + (d2 - 0.5) * 0.09 + (d3 - 0.5) * 0.05) * (1.0 - land_dry);
 		float dry_m = smoothstep(0.42, 0.66, d1 * 0.55 + b * 0.55);
 		vec3 grass = mix(grass_a, grass_b, smoothstep(0.25, 0.75, d2));
 		vec3 col = mix(grass, dry, dry_m * 0.7);
@@ -519,7 +519,7 @@ void fragment() {
 			float sink = (terrain_geology(deform_tex, sink_uv + vec2(sink_r, 0.0)) + terrain_geology(deform_tex, sink_uv - vec2(sink_r, 0.0))
 				+ terrain_geology(deform_tex, sink_uv + vec2(0.0, sink_r)) + terrain_geology(deform_tex, sink_uv - vec2(0.0, sink_r))) * 0.25 - geology;
 			hollow = smoothstep(0.05, 0.16, sink + (d1 - 0.5) * 0.06 + (texture(detail_tex, p / 3.1 + 0.83).r - 0.5) * 0.04)
-				* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g) * (1.0 - max(land_sand, land_straw * 0.9));
+				* (1.0 - smoothstep(0.04, 0.1, slope)) * turf * (1.0 - wm.g) * (1.0 - land_dry);
 		}
 		if (hollow > 0.001) {
 			vec4 sump = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 14.0 + 0.71, 8.0));
@@ -627,6 +627,9 @@ void fragment() {
 		if (terrain_detail && stony > 0.001) {
 			vec4 shoulder = texture(material_colors, vec3(mat2(vec2(0.6, -0.8), vec2(0.8, 0.6)) * p / 45.0 + 0.53, 7.0));
 			vec3 stones = scan_linear(shoulder.rgb) * vec3(0.92, 1.08, 1.5);
+			// (in the desert the shoulders are stony sand, on the steppe their turf is cured)
+			float stones_l = dot(stones, vec3(0.2126, 0.7152, 0.0722));
+			stones = mix(stones, vec3(stones_l) * vec3(1.45, 1.05, 0.62), max(land_sand, land_straw * 0.7));
 			moss = mix(moss, stones, height_blend(moss_sample.a, shoulder.a, stony * 0.85));
 		}
 		// Needle litter and sheltered undergrowth connect the same stands as the tree cards.

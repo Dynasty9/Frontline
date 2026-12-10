@@ -849,6 +849,7 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("land_damp", float(Biomes.MOISTURE.get(country, 0.0)))
 	ground_mat.set_shader_parameter("land_straw", float(Biomes.STRAW.get(country, 0.0)))
 	ground_mat.set_shader_parameter("land_sand", float(Biomes.SAND.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_dry", 1.0 if Biomes.dry(country) else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
 	if staged:

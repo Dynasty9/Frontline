@@ -142,8 +142,9 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.22], [bz, head * 0.36, head * 0.22, hy - head * 0.15], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.15]], 5, P_BILL, P_BILL)
 	# the tail
 	var ty := y + bw * 0.15
+	var tw := bw * (2.4 if fingers > 0 else 0.85)  # (an eagle's broad fan of a tail)
 	for sx: float in [1.0, -1.0]:
-		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.85, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
+		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * tw, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
 	# the wings: inner half and outer, swept back to the tip
 	var wy := y + bw * 0.45
 	for sx: float in [1.0, -1.0]:
@@ -208,14 +209,20 @@ static func _fingered_wing(st: SurfaceTool, sx: float, span: float, chord: float
 		for tri: Array in [[hf, tf, hb], [tf, tb, hb]]:
 			_flat(st, [[tri[0], P_TIP, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_TIP, 1.0]], Vector3.UP, shoulder)
 		return
-	var gap := 0.94 / fingers
+	# (the hand's trailing half ends square, the fingers are the leading half
+	# of it, fanned)
+	var cut := Vector3(sx * hand, wy, chord * 0.1)
+	var cut_out := Vector3(sx * (hand + span * 0.035), wy, chord * 0.42)
+	for tri: Array in [[cut, cut_out, hb]]:
+		_flat(st, [[tri[0], P_WING, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_WING, 1.0]], Vector3.UP, shoulder)
+	var gap := 0.52 / fingers
 	for k in fingers:
 		var f := (k + 0.5) / fingers
-		var z0 := lerpf(-chord * 0.42, chord * 0.52, f)
-		var half := chord * gap * 0.5
-		# (the leading ones longest but for the very first, the trailing ones short)
-		var reach := span * lerpf(0.1, 0.035, f) * (0.8 if k == 0 else 1.0)
-		var back := chord * lerpf(0.05, 0.4, f)
+		var z0 := lerpf(-chord * 0.42, chord * 0.1, f)
+		var half := chord * gap * 0.42
+		# (the middle ones longest, the first and the last a little shorter)
+		var reach := span * 0.1 * (1.0 - 0.6 * pow(absf(f - 0.4) * 1.6, 2.0))
+		var back := chord * lerpf(-0.05, 0.3, f)
 		var a := Vector3(sx * hand, wy, z0 - half)
 		var b := Vector3(sx * hand, wy, z0 + half)
 		var mid := Vector3(sx * (hand + reach * 0.6), wy, z0 + back * 0.6)
@@ -253,8 +260,9 @@ static func wader_mesh(crane: bool) -> ArrayMesh:
 		var ankle := Vector3(sx * bw * 0.34, hip * 0.48, h * 0.14)
 		var ft := Vector3(sx * bw * 0.36, 0.02, h * 0.08)
 		var up := Vector2(0.0, hip)
-		_stick(st, top, ankle, 0.016, 0.011, P_BILL, P_BILL, 0.25, up, up)
-		_stick(st, ankle, ft, 0.011, 0.01, P_BILL, P_BILL, 0.25, up, up)
+		var lr := 0.018 if crane else 0.012
+		_stick(st, top, ankle, lr, lr * 0.7, P_BILL, P_BILL, 0.25, up, up)
+		_stick(st, ankle, ft, lr * 0.7, lr * 0.62, P_BILL, P_BILL, 0.25, up, up)
 		if lod == 0:
 			for toe: Vector3 in [Vector3(0.0, 0.0, -0.1), Vector3(sx * 0.06, 0.0, -0.07), Vector3(-sx * 0.02, 0.0, 0.05)]:
 				_stick(st, ft, ft + toe, 0.007, 0.005, P_BILL, P_BILL, 0.25, up, up)
@@ -307,8 +315,12 @@ static func wader_mesh(crane: bool) -> ArrayMesh:
 	for sx: float in [1.0, -1.0]:
 		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_WING, 0.0], [Vector3(sx * bw * 0.7, ty - 0.01, h * 0.72), P_WING, 0.0], [Vector3(0.0, ty - 0.02, h * 0.88), P_WING, 0.0]], Vector3.UP)
 		if crane:
-			_flat(st, [[Vector3(sx * bw * 0.2, y + bw * 0.6, h * 0.2), P_TIP, 0.0], [Vector3(sx * bw * 1.0, y - bw * 0.2, h * 0.9), P_TIP, 0.0],
-				[Vector3(sx * bw * 0.1, y - bw * 0.5, h * 1.15), P_TIP, 0.0]], Vector3(sx, 0.6, 0.0).normalized())
+			# (the bustle: the long curled inner feathers, falling over the tail
+			# like a shawl)
+			for k: float in [0.0, 0.5]:
+				_flat(st, [[Vector3(sx * bw * (0.25 + k * 0.4), y + bw * 0.7, h * (0.1 + k * 0.2)), P_TIP, 0.0],
+					[Vector3(sx * bw * (1.05 - k * 0.2), y - bw * 0.1, h * 0.85), P_TIP, 0.0],
+					[Vector3(sx * bw * (0.15 + k * 0.3), y - bw * (0.9 + k * 0.2), h * (1.4 - k * 0.15)), P_TIP, 0.0]], Vector3(sx, 0.6, 0.0).normalized())
 	# the wings, broad and long-fingered, folded along the back on the ground
 	var wy := y + bw * 0.5
 	for sx: float in [1.0, -1.0]:

@@ -175,6 +175,8 @@ var _look_q := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera looks, eased
 
 func _ready() -> void:
 	rng.seed = int(world.settings.get("seed", 1)) * 31 + 7
+	if OS.has_environment("FL_WILDLIFE_LOOK"):
+		process_priority = 1000  # (after the camera rig: its framing is what's kept)
 	_country = Biomes.of(world.settings)
 	# every kind built three times over, finest first (see Batch), each level
 	# with materials of its own that skip the detail it can't show
