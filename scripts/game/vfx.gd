@@ -363,7 +363,7 @@ func _make_materials() -> void:
 	# driven out under pressure, yellow-white in its core, dark orange at its
 	# edges and rolling straight into black smoke at its top.
 	jet_flame_mat = flame_mat.duplicate()
-	jet_flame_mat.set_shader_parameter("intensity", 2.3)
+	jet_flame_mat.set_shader_parameter("intensity", 2.7)
 	jet_flame_mat.set_shader_parameter("stretch", 1.8)
 	jet_flame_mat.set_shader_parameter("soot_tips", 0.6)
 	fuel_flame_mat = flame_mat.duplicate()
@@ -1780,6 +1780,23 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
 
 
+## A cook-off's smoke: black from the start, as dark as burning fuel's
+## (SMOKE_LOOKS FUEL), thinning to a dark grey as it spreads.
+func _cookoff_smoke_ramp() -> GradientTexture1D:
+	var look: Dictionary = SMOKE_LOOKS[SMOKE_FUEL]
+	var c0: Color = look.c0
+	var c1: Color = look.c1
+	return _ramp([0.0, 0.08, 0.6, 1.0], [Color(c0, 0.0), Color(c0, 1.0), Color(c0.lerp(c1, 0.6), 0.6), Color(c1, 0.0)])
+
+
+## Shades a smoke emitter as burning fuel's soot (flare_smoke's "soot"),
+## lit orange from below only where it leaves the flame.
+func _sooty(smk: GeometryInstance3D) -> void:
+	Mats.set_inst(smk, &"soot", 1.0)
+	Mats.set_inst(smk, &"smoke_density", 1.6)
+	Mats.set_inst(smk, &"local_light", Vector3(0.95, 0.28, 0.06))
+
+
 ## A round cooking off in a burning hull (Fires.cook): a spray of white-hot
 ## sparks and fragments bursting up and out of the hatches, a little puff of
 ## dark smoke after it, and, for the first and worst (jet > 0), a jet of flame
@@ -1802,13 +1819,14 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 	sp.explosiveness = 1.0
 	pm = _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
 	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
-	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.1, 0.09, 0.08, 0.0), Color(0.1, 0.09, 0.08, 0.75), Color(0.3, 0.29, 0.28, 0.0)])
+	# (burning propellant and the stowage round it: smoke as black as burning
+	# fuel's, lit orange from inside only at its root, never a pale cloud)
+	pm.color_ramp = _cookoff_smoke_ramp()
 	pm.scale_min *= FUEL_GROW
 	pm.scale_max *= FUEL_GROW
 	var sm := _sys(int(4 + 6 * k), 2.6, pm, flare_smoke_mat)
-	# (a burst of burning propellant: its smoke lit from inside a moment)
 	baked(sm, 16.0, 50.0)
-	Mats.set_inst(sm, &"local_light", FIRE_SMOKE_GLOW * 2.0)
+	_sooty(sm)
 	var parts: Array[GeometryInstance3D] = [part(sp), part(sm)]
 	var life := 4.0
 	if jet > 0.0:
@@ -1817,12 +1835,12 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		# (narrow and fast, a torch's flame rather than a bonfire's: tongues
 		# no wider than the hatch, thrown up hard and swelling only near the
 		# top, where the column slows and rolls over into its smoke)
-		pm = _pm(Vector3.UP, 4.0, 12.0, 17.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.45, 0.8)
+		pm = _pm(Vector3.UP, 5.0, 12.0, 17.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.7, 1.1)
 		pm.angle_min = 0.0
 		pm.angle_max = 0.0
 		pm.damping_min = 1.2
 		pm.damping_max = 2.0
-		pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(0.5, 0.8), Vector2(1, 1.3)])
+		pm.scale_curve = _curve([Vector2(0, 0.8), Vector2(0.5, 0.9), Vector2(1, 1.3)])
 		var fl := _sys(int(56 * q) + 14, 0.55, pm, jet_flame_mat)
 		fl.one_shot = false
 		fl.explosiveness = 0.0
@@ -1837,18 +1855,29 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		pm.damping_min = 2.0
 		pm.damping_max = 3.0
 		pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
-		pm.color_ramp = _ramp([0.0, 0.12, 0.7, 1.0], [Color(0.05, 0.045, 0.04, 0.0), Color(0.05, 0.045, 0.04, 0.9), Color(0.09, 0.085, 0.08, 0.6), Color(0.12, 0.115, 0.11, 0.0)])
+		pm.color_ramp = _cookoff_smoke_ramp()
 		pm.scale_min *= FUEL_GROW
 		pm.scale_max *= FUEL_GROW
 		var cap := _sys(int(10 * q) + 4, 2.2, pm, flare_smoke_mat)
 		cap.one_shot = false
 		cap.explosiveness = 0.0
 		baked(cap, 16.0, 50.0)
-		Mats.set_inst(cap, &"soot", 1.0)
-		Mats.set_inst(cap, &"local_light", FIRE_SMOKE_GLOW)
+		_sooty(cap)
 		var jc := part(cap)
 		jc.name = "Jet"
 		parts.append(jc)
+		# and the moment it goes: a blinding fireball bursting out of the
+		# hatch, the first thing anyone sees of a cook-off, from any angle
+		pm = _pm(Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, 2.0, 0), 1.8, 2.8)
+		pm.angle_min = 0.0
+		pm.angle_max = 0.0
+		pm.damping_min = 3.0
+		pm.damping_max = 5.0
+		pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.2)])
+		var ball := _sys(int(10 * q) + 6, 0.45, pm, jet_flame_mat)
+		ball.explosiveness = 0.9
+		Mats.set_inst(ball, &"seed", randf() * 100.0)
+		parts.append(part(ball))
 		pm = _pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + WIND, 0.6, 1.1)
 		pm.angle_min = 0.0
 		pm.angle_max = 0.0
