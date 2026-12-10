@@ -14,3 +14,5 @@ kind = "improved"
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
 - The battlefield's old trenches are traced in the background as the battle loads, and so is every trench dug
   during the battle, which used to stop the game for a moment each time.
+- The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no
+  longer stalls while they are prepared.
