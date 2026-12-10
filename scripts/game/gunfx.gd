@@ -232,6 +232,10 @@ func _process(dt: float) -> void:
 	now += dt
 	for m in _mats:
 		m.set_shader_parameter("now", now)
+	var fd := 0.0
+	if world.cam and world.cam.cam.current:
+		fd = world.cam.cam.global_position.distance_to(world.cam.focus_pos)
+	(_tr.mi.material_override as ShaderMaterial).set_shader_parameter("focus_d", fd)
 	# the see-through layers sort against the other smoke and flames as if
 	# they stood where the camera is looking
 	if world.cam:
@@ -618,7 +622,7 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		var dark := darkness()
 		# (by day a tracer is still plain to see, a hot orange-red dash going
 		# away; it's at dusk and after that it turns into a streak of light)
-		col.a *= lerpf(1.0, 0.42, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
+		col.a *= lerpf(1.0, 0.55, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
 		# (what the eye holds of it: the ground it covers in most of a frame, a dim
 		# fading trail behind the bright head, so it can be followed from the
@@ -1176,6 +1180,7 @@ const TRACER_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 uniform float now = 0.0;
+uniform float focus_d = 50.0;  // how far the camera stands from what it looks at
 varying vec4 v_col;
 varying float v_k;
 varying vec2 v_lw;  // the streak's length behind the head, and the room left in front of it (in widths)
@@ -1203,20 +1208,20 @@ void vertex() {
 		// never longer on the screen than MAX_PX: a round crossing the view
 		// fast is a short comet, not a line drawn across half of it
 		vec3 d0 = span / total;
-		// a round coming at the camera: draw it only up to 10 m in front of
+		// a round coming at the camera: draw it only up to 2.5 m in front of
 		// the lens (past that it's flown by), or its last stretch projects
 		// across the whole view as a beam and the cap below can't see it
 		float zh = -(VIEW_MATRIX * vec4(from + d0 * head, 1.0)).z;
 		float zt = -(VIEW_MATRIX * vec4(from + d0 * tail, 1.0)).z;
 		// (either end: a round flying away from a gun behind the camera has
 		// its tail there)
-		if (PROJECTION_MATRIX[3][3] < 0.5 && (zh < 10.0 || zt < 10.0)) {
-			if (zh < 10.0 && zt < 10.0) {
+		if (PROJECTION_MATRIX[3][3] < 0.5 && (zh < 2.5 || zt < 2.5)) {
+			if (zh < 2.5 && zt < 2.5) {
 				head = tail;  // (all of it by the camera: not drawn)
-			} else if (zh < 10.0) {
-				head = tail + (head - tail) * (zt - 10.0) / max(zt - zh, 1e-4);
+			} else if (zh < 2.5) {
+				head = tail + (head - tail) * (zt - 2.5) / max(zt - zh, 1e-4);
 			} else {
-				tail = head - (head - tail) * (zh - 10.0) / max(zh - zt, 1e-4);
+				tail = head - (head - tail) * (zh - 2.5) / max(zh - zt, 1e-4);
 			}
 		}
 		vec4 ch = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * head, 1.0));
@@ -1241,6 +1246,14 @@ void vertex() {
 		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		float w = max(prm.y, px * 4.2);
 		v_k = clamp(prm.y / w, 0.4, 1.0);
+		// a round that has flown on past the fight toward the camera fades out
+		// before the foreground: drawn there it's a long bright line across the
+		// bottom of the view that ends nowhere near any strike the eye can see
+		// (only from the battle camera: through a man's or a gunner's own
+		// eyes focus_d is 0 and nothing fades)
+		if (focus_d > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+			v_k *= smoothstep(0.35 * focus_d, 0.7 * focus_d, depth);
+		}
 		// from a little in front of the head (room for its glow) back to the
 		// end of the tail
 		float ahead = 2.5 * w;
