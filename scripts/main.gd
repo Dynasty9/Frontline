@@ -305,12 +305,16 @@ func _ground_profile(path: String) -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var diffs := {}
 	for _pass in GROUND_PROFILE_ROUNDS:
+		var bits: Array = []
 		for i in Atmosphere.GROUND_PARTS.size():
+			bits.append([Atmosphere.GROUND_PARTS[i][0], i])
+		bits.append_array(Atmosphere.ground_cuts)
+		for b: Array in bits:
 			mat.set_shader_parameter("ground_skip", 0)
 			var with := await _census_frames()
-			mat.set_shader_parameter("ground_skip", 1 << i)
+			mat.set_shader_parameter("ground_skip", 1 << int(b[1]))
 			var without := await _census_frames()
-			var part: String = Atmosphere.GROUND_PARTS[i][0]
+			var part: String = b[0]
 			if not diffs.has(part):
 				diffs[part] = []
 			(diffs[part] as Array).append(with - without)
@@ -320,7 +324,7 @@ func _ground_profile(path: String) -> void:
 		var d: Array = diffs[part]
 		d.sort()
 		rows.append({"part": part, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.gpu_ms) > float(b.gpu_ms))
+	# (in the order they were taken: the cuts read down the shader)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))

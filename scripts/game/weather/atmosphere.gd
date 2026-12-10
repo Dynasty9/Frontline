@@ -860,7 +860,64 @@ static func profiled_ground(code: String) -> String:
 			continue
 		var cond_at := out.find("if (", at) + 4
 		out = out.substr(0, cond_at) + "(ground_skip & %d) == 0 && " % (1 << i) + out.substr(cond_at)
-	return out
+	return _ground_cuts(out)
+
+
+## The colour work's cut points (--ground-profile): [name, bit]. Switched on,
+## a cut skips the rest of the ground's colour work from there (each opens a
+## block to the colour block's end: a fragment can't return), so what it
+## saves is what everything after it costs.
+static var ground_cuts: Array = []
+const GROUND_CUT_COUNT := 12
+const GROUND_CUT_BIT := 16
+
+
+## Cut points at even steps down the colour block's own statements (not inside
+## its inner blocks or #if sections), each behind a bit of ground_skip.
+static func _ground_cuts(code: String) -> String:
+	ground_cuts = []
+	var lines := code.split("\n")
+	var start := -1
+	for i in lines.size():
+		if lines[i].contains("!IN_SHADOW_PASS) {") and lines[i].contains("ground_skip"):
+			start = i
+			break
+	if start < 0:
+		return code
+	var depth := 1
+	var pre := 0
+	var spots: Array[int] = []
+	var ended := true
+	var end := -1
+	for i in range(start + 1, lines.size()):
+		var line := lines[i].strip_edges()
+		if line.begins_with("#if"):
+			pre += 1
+		elif line.begins_with("#endif"):
+			pre -= 1
+		if depth == 1 and pre == 0 and ended and not line.is_empty() and not line.begins_with("//") and not line.begins_with("#") and not line.begins_with("}"):
+			spots.append(i)
+		var code_part := line.split("//")[0]
+		depth += code_part.count("{") - code_part.count("}")
+		if depth <= 0:
+			end = i
+			break
+		if not code_part.strip_edges().is_empty():
+			ended = code_part.strip_edges().ends_with(";") or code_part.strip_edges().ends_with("}") or code_part.strip_edges().ends_with("{")
+	if spots.size() < 2 or end < 0:
+		return code
+	var picks: Array[int] = []
+	for k in GROUND_CUT_COUNT:
+		var at: int = spots[int(float(k) * spots.size() / GROUND_CUT_COUNT)]
+		if not at in picks:
+			picks.append(at)
+	lines.insert(end, "\t\t" + "}".repeat(picks.size()))
+	for k in range(picks.size() - 1, -1, -1):
+		var at := picks[k]
+		var bit := GROUND_CUT_BIT + k
+		ground_cuts.push_front(["cut %d (line %d): %s" % [k, at - start, lines[at].strip_edges().left(48)], bit])
+		lines.insert(at, "\t\tif ((ground_skip & %d) == 0) {" % (1 << bit))
+	return "\n".join(lines)
 
 
 static func road_source() -> String:
