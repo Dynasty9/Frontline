@@ -14,7 +14,12 @@ export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
 /** Runs the unit test files `args` pick (--only=, --skip=), as subtests of `t`. */
 export async function unitTests(t, args) {
   if (process.env.FL_UNIT_GREP) args.push(`--grep=${process.env.FL_UNIT_GREP}`);
-  const { code, output } = await run("res://scripts/test/unit_runner.tscn", { args, timeout: 590_000 });
+  // (the renderer on the main thread: headless, Godot's stand-in renderer
+  // keeps its meshes in lists that aren't safe from two threads, and with a
+  // render thread of its own a mesh made on the main thread while the render
+  // thread filled another now and then lost one, or crashed the run. The unit
+  // tests check what's built, not the render thread, so they don't need it)
+  const { code, output } = await run("res://scripts/test/unit_runner.tscn", { engine: ["--render-thread", "safe"], args, timeout: 590_000 });
   const results = [];
   let running = null;
   for (const line of output.split("\n")) {
