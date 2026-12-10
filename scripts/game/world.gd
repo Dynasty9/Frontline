@@ -539,7 +539,11 @@ func build() -> void:
 		_stage_took("")
 	built.emit()
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
-	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
+	# The full observer recording (every unit, every two seconds) runs to megabytes
+	# a battle and piled up gigabytes in players' replay folders: it's kept only
+	# when asked for, by --record-replay or FL_RECORD_BATTLES=1 (which a solo
+	# battle's own process inherits).
+	if srv and (OS.has_environment("FL_RECORD_BATTLES") or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
 		recording.world = self
 		add_child(recording)
