@@ -12,3 +12,5 @@ kind = "improved"
   from disk a second time partway through the loading screen.
 - Joining a battle, the sky, the ground, the camera and the interface are set up a piece at a time, so the
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
+- The soldiers' animations are fitted to them a few at a time behind the loading screen, instead of in one go
+  that froze it for almost half a second.
