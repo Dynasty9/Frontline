@@ -948,11 +948,9 @@ func _build_post() -> void:
 	post_layer.add_child(post_rect)
 
 
-# --- rain: streaks around the camera, splashes, lightning and thunder ---------
+# --- rain (Rainfall), lightning and thunder ------------------------------------
 
-var _rain: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
-var _splash: GeometryInstance3D
-var _rain_snd: AudioStreamPlayer
+var _rainfall: Rainfall
 var lightning: Lightning
 var _bolt_t := 12.0
 var _flashing := false
@@ -961,85 +959,18 @@ var _flashing := false
 func _setup_rain() -> void:
 	var want := is_rain(mood) and world.has_view
 	if not want:
-		if _rain:
-			_rain.queue_free()
-			_splash.queue_free()
-			_rain = null
-			_splash = null
-		if _rain_snd:
-			_rain_snd.queue_free()
-			_rain_snd = null
+		if _rainfall:
+			_rainfall.queue_free()
+			_rainfall = null
 		if lightning:
 			lightning.queue_free()
 			lightning = null
 			_flash_light(0.0)
 		return
-	if _rain:
+	if _rainfall:
 		return
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(55, 1, 55)
-	pm.direction = Vector3(0.12, -1, 0.05)
-	pm.spread = 2.0
-	pm.initial_velocity_min = 26.0
-	pm.initial_velocity_max = 32.0
-	pm.gravity = Vector3.ZERO
-	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
-	var rain := GPUParticles3D.new()
-	rain.amount = int(4500 * Settings.fx_mult())
-	rain.lifetime = 1.6
-	rain.preprocess = 1.6
-	rain.process_material = pm
-	var q := QuadMesh.new()
-	q.size = Vector2(0.025, 0.65)
-	rain.draw_pass_1 = q
-	var rm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = RAIN_SHADER
-	rm.shader = sh
-	rain.material_override = rm
-	rain.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	rain.local_coords = false
-	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rain.visibility_aabb = AABB(Vector3(-70, -60, -70), Vector3(140, 80, 140))
-	if Vfx.gl:
-		rain.amount = int(rain.amount * 0.35)  # (CPU particles in the browser: see Vfx.part)
-	_rain = Vfx.part(rain)
-	add_child(_rain)
-	var sp := ParticleProcessMaterial.new()
-	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	sp.emission_box_extents = Vector3(40, 0.02, 40)
-	sp.direction = Vector3.UP
-	sp.spread = 40.0
-	sp.initial_velocity_min = 0.6
-	sp.initial_velocity_max = 1.4
-	sp.gravity = Vector3(0, -9.8, 0)
-	sp.scale_min = 0.6
-	sp.scale_max = 1.2
-	var splash := GPUParticles3D.new()
-	splash.amount = int(2500 * Settings.fx_mult())
-	splash.lifetime = 0.25
-	splash.process_material = sp
-	var sq := QuadMesh.new()
-	sq.size = Vector2(0.08, 0.08)
-	splash.draw_pass_1 = sq
-	var smat := ShaderMaterial.new()
-	var splash_shader := Shader.new()
-	splash_shader.code = MapDims.shader(SPLASH_SHADER)
-	smat.shader = splash_shader
-	smat.set_shader_parameter("deform_tex", deform_tex)
-	smat.set_shader_parameter("water_level", WaterMap.LEVEL)
-	splash.material_override = smat
-	splash.local_coords = false
-	splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	splash.visibility_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 517, 100))
-	if Vfx.gl:
-		splash.amount = int(splash.amount * 0.35)
-	_splash = Vfx.part(splash)
-	add_child(_splash)
-	if Sfx.enabled:
-		_rain_snd = Sfx.make_ambience("rain", -11.0)
-		add_child(_rain_snd)
+	_rainfall = Rainfall.new(deform_tex)
+	add_child(_rainfall)
 	lightning = Lightning.new(world)
 	add_child(lightning)
 	if OS.has_environment("FL_LIGHTNING_EVERY"):
@@ -1047,13 +978,7 @@ func _setup_rain() -> void:
 
 
 func _rain_tick(dt: float) -> void:
-	var f := world.cam.focus_pos
-	_rain.global_position = world.cam.cam.global_position + Vector3(0, 15, 0)
-	_splash.global_position = Vector3(f.x, 0, f.z)
-	# Individual splash vertices find the ground; distant droplets are subpixel.
-	var nearby := world.cam.cam.global_position.distance_to(Vector3(f.x, world.ground_y(f), f.z)) < 140.0
-	Vfx.set_emitting(_splash, nearby)
-	_splash.visible = nearby
+	_rainfall.follow(world)
 	# lightning every half a minute or so (FL_LIGHTNING_EVERY=S for a look at it)
 	_bolt_t -= dt
 	if _bolt_t <= 0.0:
@@ -1095,11 +1020,6 @@ func _flash_light(k: float) -> void:
 	rim.light_specular = 0.6
 	sky_mat.set_shader_parameter("flash", Vector4(from.x, from.y, from.z, k))
 
-
-static var RAIN_SHADER: String = preload("res://scripts/shaders/atmosphere/rain_shader.gdshaderinc").code
-
-
-static var SPLASH_SHADER: String = preload("res://scripts/shaders/atmosphere/splash_shader.gdshaderinc").code
 
 
 # --- snow: flakes drifting down around the camera ------------------------------
@@ -2042,7 +1962,7 @@ func _view_process(_dt: float) -> void:
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or (flare_views and not flare_views.views.is_empty())):
 		_flares_tick()
-	if _rain:
+	if _rainfall:
 		_rain_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016)
 	if _snowfall:
 		_snowfall.follow(world.cam.cam)
