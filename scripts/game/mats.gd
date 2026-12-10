@@ -5260,7 +5260,7 @@ void fragment() {
 		// (and the last of a clump, just before it falls, is pale grey ash
 		// round a glowing rim: burnt leaves thin out to twigs, not to blots)
 		float ash = 1.0 - smoothstep(0.0, 0.16, burnt);
-		c = mix(c, vec3(0.16, 0.152, 0.145), ash * 0.75);
+		c = mix(c, vec3(0.17, 0.15, 0.125), ash * 0.75);
 		float edge = 1.0 - smoothstep(0.0, 0.07, burnt);
 		EMISSION = vec3(1.0, 0.32, 0.05) * embers * edge * (0.9 + 0.6 * sin(TIME * 7.0 + lpos.x * 3.0 + lpos.y * 5.0));
 	}
