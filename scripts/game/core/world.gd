@@ -2398,7 +2398,10 @@ func _view_warm_up() -> void:
 
 ## (_view_warm_up) True while it's under way: a client's load waits for it.
 var view_warming := false
-const WARM_SLICE_US := 8000
+## (loading frames run 100-300 ms on their own: an 8 ms slice spread the clips
+## over ~60 of them and held the load ~4 s longer; 40 ms keeps a frame under
+## ~70 ms of clip fitting and done in a dozen or so)
+const WARM_SLICE_US := 40000
 
 
 func _warm_frame() -> bool:
