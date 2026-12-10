@@ -1508,10 +1508,13 @@ func hamlet_houses() -> void:
 func _hamlet(hm: Dictionary) -> void:
 	var h: Vector3 = hm.c
 	var d: Vector3 = hm.d
+	# (a premade village may run longer down its street than a hamlet's 34 m)
+	var street: float = hm.get("len", 34.0)
+	var lamp := 15.0 * street / 34.0
 	for s: float in [-1.0, 1.0]:
 		var n := _perp(d) * s
-		var t := -19.0
-		while t < 15.0:
+		var t := -street * 0.5 - 2.0
+		while t < street * 0.5 - 2.0:
 			var W := rng.randf_range(11.0, 14.0)
 			if rng.randf() < 0.8:
 				_depth = LOT_D
@@ -1519,7 +1522,7 @@ func _hamlet(hm: Dictionary) -> void:
 			t += W + rng.randf_range(0.5, 3.0)
 	# old lamps on wooden posts, a bench and a phone-pole bus stop
 	for i in 3:
-		_d("lamp", h + d * (-15.0 + i * 15.0) + _perp(d) * 4.6 * (1.0 if i % 2 == 0 else -1.0), yaw_along(-_perp(d) * (1.0 if i % 2 == 0 else -1.0)), 1)
+		_d("lamp", h + d * (-lamp + i * lamp) + _perp(d) * 4.6 * (1.0 if i % 2 == 0 else -1.0), yaw_along(-_perp(d) * (1.0 if i % 2 == 0 else -1.0)), 1)
 	_d("bench", h + _perp(d) * 4.7 + d * 4.0, Defs.yaw_of(-_perp(d)))
 
 
@@ -2243,11 +2246,13 @@ func _road_width_at(p: Vector3) -> float:
 	return best
 
 
-func finish(build_view := true) -> void:
+## (`clear_roads` false: a mission's own ground, whose roads keep their gun
+## nests and wire beside them)
+func finish(build_view := true, clear_roads := true) -> void:
 	mg._keep_clear([rect.get_center(), reach + 4.0])
 	for hm in hamlets:
-		mg._keep_clear([Vector2(hm.c.x, hm.c.z), 24.0])
-	for poly in world.roads[2]:
+		mg._keep_clear([Vector2(hm.c.x, hm.c.z), maxf(24.0, float(hm.get("len", 0.0)) * 0.5 + 6.0)])
+	for poly in world.roads[2] if clear_roads else []:
 		var arr: PackedVector3Array = poly
 		for k in range(0, arr.size(), 2):
 			mg._keep_clear([Vector2(arr[k].x, arr[k].z), 3.6])

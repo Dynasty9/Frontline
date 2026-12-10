@@ -120,7 +120,11 @@ func generate_premade(seed_value: int, shapes: Array, detail: float, roads: Arra
 			var p := Vector2(wx, wz)
 			var base := 0.0
 			for sh: Dictionary in shapes:
-				base = maxf(base, shape_height(sh, p))
+				# (blended where two shapes meet: a hard max leaves a sharp
+				# crease down the slope, which catches the light like a seam)
+				var v := shape_height(sh, p)
+				if v > 0.0:
+					base = v if base <= 0.0 else _smooth_max(base, v, 10.0)
 			if base <= 0.0:
 				heights[z * n + x] = 0.0
 				continue
@@ -174,8 +178,11 @@ static func shape_height(sh: Dictionary, p: Vector2) -> float:
 				var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 				var dd := p.distance_to(a + ab * t)
 				if dd < best:
-					best = dd
 					along = total + ab.length() * t
+				# (rounded off on the inside of a bend, where the nearest
+				# segment changes: a hard min there is a straight crease down
+				# the mountain's face)
+				best = dd if best == INF else _smooth_min(best, dd, float(sh.w) * 0.3)
 				total += ab.length()
 			var w := float(sh.w)
 			if best >= w:
@@ -187,6 +194,17 @@ static func shape_height(sh: Dictionary, p: Vector2) -> float:
 				ends = 1.0
 			return h * pow(cos(best / w * PI * 0.5), 1.6) * ends
 	return 0.0
+
+
+## The smaller of a and b, rounded off within k of each other.
+static func _smooth_min(a: float, b: float, k: float) -> float:
+	var h := clampf(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
+	return lerpf(b, a, h) - k * h * (1.0 - h)
+
+
+## The larger of a and b, rounded off within k of each other.
+static func _smooth_max(a: float, b: float, k: float) -> float:
+	return -_smooth_min(-a, -b, k)
 
 
 ## The generated ground's shared finish: rock masses (`forms`), weathering, the

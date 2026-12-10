@@ -900,16 +900,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Town asphalt combines fine photographed aggregate with larger cracks and repairs, continuous across street junctions. Traffic wears it by lane: polished wheel paths, oil down each lane's middle, grit and damp in the gutters, with drain grates along the kerbs and manhole covers in the lanes. Repairs are saw-cut patches edged with sealant and cracks are filled with tar. Zebra crossings and parking lines are paint on that same asphalt, worn through in places, and junctions and markings take the rain as the roads do. Sidewalk slabs are shaded along the photograph's own stretcher-bond joints; the square is laid in larger slabs of the same concrete. Outside town every road is drawn by the terrain shader itself, not a mesh: the grass job rasterises each texel's nearness to a road (Grass.road_field) into the packed biome texture's blue, and in its alpha whether that road is gravelled (the civilian network; the sides' supply routes are earth). The ground blends the trail scan (terrain layer 11) in by its height against the turf's, and on gravel roads the aggregate scan (layer 12) over it, banked where no wheel runs, with potholes in clusters, with wandering wheel ruts and rolled shoulders in the normal and the meadow's rutted soil at the edges. The road ribbon draws only the town's asphalt. Asphalt cracks run along and across the street grid. At crossroads the kerb turns each corner on a 1.6 m radius (TownGen.CORNER_R; Decor builds the corner as a terrain-following fan of paving with asphalt in the bite). Car parks are kerbed on three sides, and playgrounds are surfaced in poured rubber crumb. Road and pavement normal maps follow their actual slopes. Photographic roof, concrete, wood and bark materials are calibrated to their intended colours, so grey roofs remain grey and terracotta stays distinct at distance.
 - **Premade battlefields** (`maps/<key>.json`, `PremadeMap`, `PremadeGround`): places laid out by hand rather than
   from the seed, picked under **Battlefield** in Play vs AI (or `--map=KEY`): Port Ilan (1 km harbour city split by
-  its canal, three bridges, mirrored across the canal), Dravik Valley (2 km river farmland, a highway bridge, a stone
-  arch and a pontoon beside a ford) and Halmen Pass (1 km mountain pass with a border town). A map's file says where
+  its canal, a street grid on each bank, three road bridges, mirrored across the canal), Dravik Valley (2 km river
+  farmland, a road bridge, a stone arch and a pontoon beside a ford, hedged fields with hedgerow trees) and Halmen Pass (1 km mountain pass with a border town). A map's file says where
   the hills (hill, plateau and ridge shapes on a level valley floor, broken by the same ridged rock and weathered and
   rained on like a generated map's), the water, the roads and their bridges, the towns' street grids (any number of
-  districts, `TownGen.plan_grid`), the villages, woods, hedges, old positions and radar masts go; what's left to
+  districts, `TownGen.plan_grid`), the villages (`len`: how far down its street a village runs), woods, hedges, hedged fields (`patchwork`), old
+  positions and radar masts go; shapes are blended where they meet, so no crease runs down a slope; what's left to
   chance draws on the map's own seed, so it's the same place in every battle. Every entry marked `pair` gets its
   twin turned half round the middle (or mirrored, `"symmetry": "mirror"`), so both HQs face the same ground;
   `tests/premade-maps.test.mjs` checks each map's bases, bridges, towns and villages have their twins. Holdout's
   valley is dressed as Ostrevo Bend (`maps/ostrevo_bend.json`, `PremadeGround.dress`): a river between the outposts
-  and the HQ's old town, each lane over it on a bridge.
+  and the HQ, each lane over it on a bridge, and the old town's street of houses behind the HQ (the file's
+  `villages` and `roads`, built as a village's houses are).
 - Standard battlefields have seeded mountain belts, hills, valleys and rivers. Domain-warped ridged noise,
   jointed bedrock shelves, thermal weathering and seeded rainfall erosion shape the relief. Roads, bridges, starting bases and settlements
   occupy graded valley corridors; forests stay below the snow line and off steep faces.

@@ -90,7 +90,10 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 	tg.cross_road = cross if not cross.is_empty() else tg.main_road
 	for v: Dictionary in def.get("villages", []):
 		var d: Vector2 = v.get("d", Vector2.RIGHT)
-		tg.hamlets.append({"c": TrenchNet.snap_pos(Vector3(v.c.x, 0, v.c.y)), "d": Vector3(d.x, 0, d.y).normalized()})
+		var hm := {"c": TrenchNet.snap_pos(Vector3(v.c.x, 0, v.c.y)), "d": Vector3(d.x, 0, d.y).normalized()}
+		if v.has("len"):
+			hm["len"] = float(v.len)
+		tg.hamlets.append(hm)
 	world.roads[2] = roads
 	_bridges(mg, def, kinds)
 	await world._breathe("Weathering the mountain ridges", 0.34)
@@ -100,7 +103,7 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 	for t: TownGen in towns:
 		sites.append([t.center, t.reach + 30.0])
 	for hm: Dictionary in tg.hamlets:
-		sites.append([hm.c, 42.0])
+		sites.append([hm.c, maxf(42.0, float(hm.get("len", 0.0)) * 0.5 + 20.0)])
 	var shapes := []
 	for sh: Dictionary in def.get("relief", []):
 		shapes.append(sh)
@@ -145,6 +148,8 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 		return
 	for hd: Dictionary in def.get("hedges", []):
 		_hedge(mg, Vector3(hd.a.x, 0, hd.a.y), Vector3(hd.b.x, 0, hd.b.y), int(hd.get("variant", 1)))
+	for e: Dictionary in def.get("patchwork", []):
+		_patchwork(mg, e)
 	for e: Dictionary in def.get("wrecks", []):
 		mg._try("wreck", Vector3(e.c.x, 0, e.c.y), float(e.get("yaw", own.randf() * TAU)), -1)
 	for e: Dictionary in def.get("cars", []):
@@ -194,12 +199,20 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 ## A mission's own ground dressed as a premade place (Holdout's Ostrevo
 ## Bend): the mission has laid its bases and its roads; this lays the file's
 ## water and the bridges where those roads cross it (`kinds`: each road's
-## bridge), its hills under them (graded round `sites`, [centre, radius]),
-## and its woods, hedges and old positions.
+## bridge), its own streets, its hills under them (graded round `sites`,
+## [centre, radius]), and its woods, hedges, old positions and houses.
 static func dress(mg: MapGen, def: Dictionary, kinds: Array, sites: Array) -> void:
 	var world := mg.world
+	# the place's own streets, beside the mission's roads
+	var all_kinds := kinds.duplicate()
+	for rd: Dictionary in def.get("roads", []):
+		var pts := []
+		for p: Vector2 in rd.pts:
+			pts.append(Vector3(p.x, 0, p.y))
+		world.roads[2].append(PackedVector3Array(pts) if bool(rd.get("straight", false)) else mg._smooth(pts))
+		all_kinds.append(String(rd.get("bridge", "bridge")))
 	_water(mg, def)
-	_bridges(mg, def, kinds)
+	_bridges(mg, def, all_kinds)
 	var shapes := []
 	for sh: Dictionary in def.get("relief", []):
 		shapes.append(sh)
@@ -214,9 +227,32 @@ static func dress(mg: MapGen, def: Dictionary, kinds: Array, sites: Array) -> vo
 		mg._old_position(Vector3(e.c.x, 0, e.c.y))
 	for e: Dictionary in def.get("woods", []):
 		_wood(mg, Vector3(e.c.x, 0, e.c.y), int(e.get("n", 14)), float(e.get("r", 14.0)))
-	# the old town's houses round the square, where the file puts them
+	# odd houses where the file puts them
 	for e: Dictionary in def.get("houses", []):
 		mg._house(Vector3(e.c.x, 0, e.c.y), float(e.get("w", 8.0)), float(e.get("depth", 6.0)), float(e.get("yaw", 0.0)), 1.0, false, 0.1)
+	# and its streets of houses, built as a village's are, yards and all
+	if def.has("villages"):
+		# (on random numbers of their own: the mission's draws go on as before)
+		var theirs := mg.rng
+		var own := RandomNumberGenerator.new()
+		own.seed = int(def.get("seed", 1)) + 17
+		mg.rng = own
+		var tg := TownGen.new(mg)
+		tg.center = Vector3(0, 0, MapDims.HALF * 4.0)
+		var rect := Rect2()
+		for v: Dictionary in def.villages:
+			var d: Vector2 = v.get("d", Vector2.RIGHT)
+			var hm := {"c": TrenchNet.snap_pos(Vector3(v.c.x, 0, v.c.y)), "d": Vector3(d.x, 0, d.y).normalized(), "len": float(v.get("len", 34.0))}
+			tg.hamlets.append(hm)
+			var half := float(hm.len) * 0.5 + 20.0
+			var r := Rect2(v.c.x - half, v.c.y - half, half * 2.0, half * 2.0)
+			rect = r if rect.size == Vector2.ZERO else rect.merge(r)
+		tg.rect = rect
+		tg.reach = 0.0
+		tg.hamlet_houses()
+		tg.finish(false, false)
+		world.set_decor(tg.decor, rect)
+		mg.rng = theirs
 
 
 ## The sea, the rivers, the fords and the ponds, as the file draws them.
@@ -331,6 +367,49 @@ static func _hedge(mg: MapGen, a: Vector3, b: Vector3, variant: int) -> void:
 		if mg.rng.randf() < 0.1:
 			continue
 		mg._try("low_wall", TrenchNet.snap_pos(a.lerp(b, (i + 0.5) / n)), yaw, -1, {"size": Vector3(4.0, 1.0, 0.5), "variant": variant})
+
+
+## Hedged fields: a block of farmland `size` across round c, cut into fields
+## about `cell` metres a side by hedges, each with a gap for the tractor.
+## The lines are nudged a little so it reads as fields, not a grid.
+static func _patchwork(mg: MapGen, e: Dictionary) -> void:
+	var c := Vector3(e.c.x, 0, e.c.y)
+	var size: Vector2 = PremadeMap.v2(e.get("size", [240.0, 160.0]))
+	var cell := float(e.get("cell", 70.0))
+	var variant := int(e.get("variant", 1))
+	var nx := maxi(1, roundi(size.x / cell))
+	var nz := maxi(1, roundi(size.y / cell))
+	var xs: Array[float] = []
+	var zs: Array[float] = []
+	for i in nx + 1:
+		xs.append(c.x - size.x * 0.5 + size.x * i / nx + (mg.rng.randf_range(-8.0, 8.0) if i > 0 and i < nx else 0.0))
+	for j in nz + 1:
+		zs.append(c.z - size.y * 0.5 + size.y * j / nz + (mg.rng.randf_range(-8.0, 8.0) if j > 0 and j < nz else 0.0))
+	for i in nx + 1:
+		for j in nz:
+			_field_side(mg, Vector3(xs[i], 0, zs[j]), Vector3(xs[i], 0, zs[j + 1]), variant)
+	for j in nz + 1:
+		for i in nx:
+			_field_side(mg, Vector3(xs[i], 0, zs[j]), Vector3(xs[i + 1], 0, zs[j]), variant)
+
+
+## One side of a field: a hedge with a gateway somewhere along it and the odd
+## tree, or now and then none at all where two fields were thrown together.
+static func _field_side(mg: MapGen, a: Vector3, b: Vector3, variant: int) -> void:
+	if mg.rng.randf() < 0.12:
+		return
+	var gate := mg.rng.randf_range(0.2, 0.8)
+	var g := a.lerp(b, gate)
+	var d := Defs.flat(b - a).normalized()
+	_hedge(mg, a, g - d * 4.0, variant)
+	_hedge(mg, g + d * 4.0, b, variant)
+	# hedgerow trees, grown up out of it here and there: from afar it's the
+	# trees that draw the fields
+	var side := Vector3(-d.z, 0, d.x) * 2.5
+	var n := int(Defs.flat(b - a).length() / 16.0)
+	for i in n:
+		if mg.rng.randf() < 0.55:
+			mg._try("tree", a.lerp(b, (i + 0.5) / n) + side, 0.0, -1)
 
 
 ## A stand of trees round c, `n` of them over about `r` metres.
