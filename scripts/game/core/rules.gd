@@ -174,7 +174,7 @@ func _battery_mission(kind: String, team: int, foe: int, pos: Vector3, dir: Vect
 		var t := first + float(i / guns) * float(b.volley) + float(i % guns) * float(b.get("ripple", 0.18)) + world.rng.randf() * 0.25
 		_support_q.append([t, String(b.shell), team, aims[i], pe, back * 380.0, by, bias, tof, i == 0 and team >= 0])
 	var sh := {FireMission.POINT: "converged", FireMission.LINE: "linear", FireMission.AREA: "open"}.get(sheaf, "open") as String
-	_sup_msg(team, foe, "Shot, over. %s on %s, %d rounds, %s sheaf. Time of flight %d." % [String(b.say).capitalize() if String(b.say) != "155" else "155", gr, n, sh, int(tof)],
+	_sup_msg(team, foe, String(b.shot) % [gr, n, sh, int(tof)],
 		"Incoming %s!" % {"artillery": "artillery", "mortars": "mortars", "smoke": "mortars", "barrage": "rockets"}.get(kind, "artillery"), pos)
 
 

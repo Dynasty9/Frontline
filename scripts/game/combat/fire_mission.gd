@@ -59,12 +59,13 @@ const GUNS := {
 ## The off-map batteries (Defs.SUPPORT), firing from far behind our lines:
 ## `tof` seconds of flight, `guns` in the battery and `rounds` each (fired as
 ## volleys `volley` seconds apart), the errors as above but at their own
-## (long) range, and the sheaf it lays when the target is only clicked.
+## (long) range, the sheaf it lays when the target is only clicked, and what
+## its fire direction centre says on the radio when the rounds are away.
 const BATTERIES := {
-	"artillery": {"shell": "arty", "tof": 12.0, "guns": 4, "rounds": 2, "volley": 7.0, "rpe": 3.2, "dpe": 1.6, "bias": 4.0, "sheaf": AREA, "say": "155"},
-	"mortars": {"shell": "mortar", "tof": 10.0, "guns": 4, "rounds": 3, "volley": 3.5, "rpe": 2.4, "dpe": 1.4, "bias": 3.0, "sheaf": AREA, "say": "mortars"},
-	"smoke": {"shell": "mortar_smoke", "tof": 10.0, "guns": 3, "rounds": 2, "volley": 3.5, "rpe": 2.4, "dpe": 1.4, "bias": 3.0, "sheaf": LINE, "say": "smoke"},
-	"barrage": {"shell": "grad", "tof": 9.0, "guns": 16, "rounds": 1, "volley": 0.0, "ripple": 0.28, "rpe": 6.0, "dpe": 4.0, "bias": 4.0, "sheaf": AREA, "say": "rockets"},
+	"artillery": {"shell": "arty", "tof": 12.0, "guns": 4, "rounds": 2, "volley": 7.0, "rpe": 3.2, "dpe": 1.6, "bias": 4.0, "sheaf": AREA, "shot": "Shot, over. 155 on %s, %d rounds, %s sheaf. Time of flight %d."},
+	"mortars": {"shell": "mortar", "tof": 10.0, "guns": 4, "rounds": 3, "volley": 3.5, "rpe": 2.4, "dpe": 1.4, "bias": 3.0, "sheaf": AREA, "shot": "Shot, over. Mortars on %s, %d rounds, %s sheaf. Time of flight %d."},
+	"smoke": {"shell": "mortar_smoke", "tof": 10.0, "guns": 3, "rounds": 2, "volley": 3.5, "rpe": 2.4, "dpe": 1.4, "bias": 3.0, "sheaf": LINE, "shot": "Shot, over. Smoke on %s, %d rounds, %s sheaf. Time of flight %d."},
+	"barrage": {"shell": "grad", "tof": 9.0, "guns": 16, "rounds": 1, "volley": 0.0, "ripple": 0.28, "rpe": 6.0, "dpe": 4.0, "bias": 4.0, "sheaf": AREA, "shot": "Shot, over. Rockets on %s, %d rounds, %s sheaf. Time of flight %d."},
 }
 
 
