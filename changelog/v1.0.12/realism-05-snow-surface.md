@@ -1,5 +1,5 @@
 +++
-title = "Break up smooth snow with wind-shaped surface detail"
+title = "Wind-shaped snow"
 summary = "Snow shelves gain shallow wind grooves and granular highlights instead of perfectly smooth white surfaces."
 kind = "improved"
 

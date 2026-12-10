@@ -472,6 +472,9 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 	for v in world.vehicles:
 		if v.model and Defs.flat(v.position - p).length() < 5.0 + size * 5.0:
 			v.blast_jolt(p, size)
+	if not wet and not on_hull and above_ground < 1.6 and size >= 0.3 and world.atmo and world.atmo.grass:
+		# the earth it throws and the soot it leaves, adding to what's there
+		BattleScars.blast(world.atmo.grass, p, size, kind)
 	if wet or on_hull:
 		pass  # Neither burst opens the soil.
 	elif above_ground < 1.6 and size >= 0.9 and kind != "frag":
@@ -500,6 +503,8 @@ func _cannon_strike(p: Vector3, above_ground: float, sound_bus: StringName) -> v
 		gunfx.cannon_strike(p, _cam_d(p))
 	if above_ground < 1.6 and world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(p, 0.9, 0.35)
+		# (a strafing run's line of them leaves a furrow of thrown earth)
+		BattleScars.blast(world.atmo.grass, p, 0.3, "ac")
 
 
 ## An IFV's 25 or 30 mm high-explosive round: a sharp crack, not a boom, a
@@ -514,6 +519,7 @@ func _autocannon_burst(p: Vector3, above_ground: float, sound_bus: StringName) -
 		gunfx.autocannon_burst(p, _cam_d(p), in_air)
 	if not in_air and world.atmo and world.atmo.grass:
 		world.atmo.grass.scar(p, 1.1, 0.5)
+		BattleScars.blast(world.atmo.grass, p, 0.35, "ac")
 	if world.cam:
 		var d := world.cam.focus_pos.distance_to(p)
 		if d < 20.0 and Settings.get_v("shake"):

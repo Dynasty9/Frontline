@@ -84,6 +84,46 @@ static func armed(vehicle: Vehicle) -> bool:
 	return bool(d.get("cannon", false)) or String(d.get("mg", "")) != "" or d.has("art") or d.has("atgm") or d.has("sam") or int(d.get("rockets", 0)) > 0
 
 
+## Hands the battle camera to a first-person view (this one, CommanderView):
+## the map camera lets go of whatever it rode or followed, and it, the
+## director, the player's orders and the HUD stand down, with the mouse
+## captured for looking. Returns how they were, for give_camera_back.
+static func take_camera(world: World) -> Dictionary:
+	var cam := world.cam.cam
+	var saved := {"cam": cam.transform, "fov": cam.fov, "near": cam.near, "mouse": Input.mouse_mode,
+		"hud": world.hud.root.visible if world.hud else false,
+		"director": world.director.active if world.director else false}
+	world.cam.leave_mount()
+	world.cam.stop_follow()
+	world.cam.stop_shadow()
+	if world.director:
+		world.director.active = false
+	if world.input:
+		world.input.suspend(true)
+	world.cam.suspend(true)
+	if world.hud:
+		world.hud.root.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	return saved
+
+
+## Puts the camera, mouse, HUD, director and orders back as take_camera found
+## them.
+static func give_camera_back(world: World, saved: Dictionary) -> void:
+	var cam := world.cam.cam
+	cam.transform = saved.cam
+	cam.fov = float(saved.fov)
+	cam.near = float(saved.near)
+	Input.mouse_mode = saved.mouse
+	if world.hud:
+		world.hud.root.visible = bool(saved.hud)
+	if world.director:
+		world.director.active = bool(saved.director)
+	if world.input:
+		world.input.suspend(false)
+	world.cam.suspend(false)
+
+
 func enter(vehicle: Vehicle) -> void:
 	if v != null:
 		leave()
@@ -102,21 +142,7 @@ func enter(vehicle: Vehicle) -> void:
 	test_hold = {}
 	_ride_y = NAN
 	_hull_yaw = v.rotation.y
-	var cam := world.cam.cam
-	_saved = {"cam": cam.transform, "fov": cam.fov, "near": cam.near, "mouse": Input.mouse_mode,
-		"hud": world.hud.root.visible if world.hud else false,
-		"director": world.director.active if world.director else false}
-	world.cam.leave_mount()
-	world.cam.stop_follow()
-	world.cam.stop_shadow()
-	if world.director:
-		world.director.active = false
-	if world.input:
-		world.input.suspend(true)
-	world.cam.suspend(true)
-	if world.hud:
-		world.hud.root.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_saved = take_camera(world)
 	hud = PilotHud.make(self)
 	add_child(hud)
 	set_process(true)
@@ -137,18 +163,7 @@ func leave() -> void:
 	v = null
 	if is_instance_valid(was) and was.model:
 		was.model.visible = true
-	var cam := world.cam.cam
-	cam.transform = _saved.cam
-	cam.fov = float(_saved.fov)
-	cam.near = float(_saved.near)
-	Input.mouse_mode = _saved.mouse
-	if world.hud:
-		world.hud.root.visible = bool(_saved.hud)
-	if world.director:
-		world.director.active = bool(_saved.director)
-	if world.input:
-		world.input.suspend(false)
-	world.cam.suspend(false)
+	give_camera_back(world, _saved)
 	if is_instance_valid(was) and not was.gone:
 		world.cam.focus(was.position)
 

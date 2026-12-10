@@ -1,5 +1,5 @@
 +++
-title = "Woods merge for drawing without hitches"
+title = "Woods come into view without hitches"
 summary = "The merged meshes the game draws a block of woods or houses with are now made in pieces of a bounded size, so no single step of merging a wood takes more than a few milliseconds."
 kind = "improved"
 +++
