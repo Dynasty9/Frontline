@@ -88,7 +88,7 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.clip_contents = true
 	vb.add_child(body)
-	for t in TABS:
+	for t: Array in TABS:
 		var key: String = t[0]
 		var pg: _Page
 		match key:
@@ -124,7 +124,7 @@ func show_tab(key: String) -> void:
 	if not _pages.has(key):
 		key = "summary"
 	tab = key
-	for k in _pages:
+	for k: String in _pages:
 		var pg: Control = _pages[k]
 		var holder: Control = pg.get_parent() if pg.get_parent() is ScrollContainer else pg
 		holder.visible = k == key
@@ -250,10 +250,10 @@ func set_report(r: Dictionary) -> void:
 	if _title:
 		_title.text = title
 	names.clear()
-	for c in r.get("players", []):
+	for c: Dictionary in r.get("players", []):
 		names[int(c.id)] = String(c.name)
 	unit_names.clear()
-	for u in r.get("units", []):
+	for u: Dictionary in r.get("units", []):
 		unit_names[String(u.key)] = String(u.name)
 	if pick == 0 or not names.has(pick):
 		pick = me_id if names.has(me_id) else _top_scorer()
@@ -272,14 +272,14 @@ func set_report(r: Dictionary) -> void:
 	_bar.queue_redraw()
 	if first:
 		reveal()
-	for k in _pages:
+	for k: String in _pages:
 		(_pages[k] as Control).queue_redraw()
 
 
 func _top_scorer() -> int:
 	var best := 0
 	var bs := -1
-	for c in report.get("players", []):
+	for c: Dictionary in report.get("players", []):
 		var s := BattleStats.score(c)
 		if s > bs:
 			bs = s
@@ -303,10 +303,10 @@ func known(t: int) -> bool:
 
 func players_of(t: int) -> Array:
 	var out := []
-	for c in report.get("players", []):
+	for c: Dictionary in report.get("players", []):
 		if int(c.team) == t:
 			out.append(c)
-	out.sort_custom(func(a, b) -> bool: return BattleStats.score(a) > BattleStats.score(b))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return BattleStats.score(a) > BattleStats.score(b))
 	return out
 
 
@@ -462,7 +462,7 @@ class _Page extends Control:
 		tips.append([r, t])
 
 	func _get_tooltip(at: Vector2) -> String:
-		for t in tips:
+		for t: Array in tips:
 			if (t[0] as Rect2).has_point(at):
 				return String(t[1])
 		return ""
@@ -585,7 +585,7 @@ class _Page extends Control:
 	func columns(first: String, name_w: float, cols: Array, left_keys: Array) -> void:
 		cap(10, 14, first, 10, UiKit.FAINT)
 		var x := name_w
-		for col in cols:
+		for col: Array in cols:
 			var key: String = col[0]
 			cap(x, 14, String(col[1]), 10, UiKit.FAINT, HORIZONTAL_ALIGNMENT_LEFT if key in left_keys else HORIZONTAL_ALIGNMENT_RIGHT, float(col[2]) - 8.0, 1)
 			if col.size() > 3 and String(col[3]) != "":
@@ -777,7 +777,7 @@ class _Summary extends _Page:
 		if not hs.is_empty():
 			y += 96.0 + ceilf((hs.size() - 1) / 2.0) * 72.0 + 6.0
 		var he: Array = (p.report.get("heroes", []) as Array).duplicate()
-		he.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
+		he.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
 		y = head(x0, y, "Distinguished soldiers", w, 0.3, ("%d" % mini(he.size(), 8)) if not he.is_empty() else "")
 		if he.is_empty():
 			ink = p.appear(0.35)
@@ -814,22 +814,22 @@ class _Summary extends _Page:
 	func _honours() -> Array:
 		var pl: Array = p.report.get("players", [])
 		var out := []
-		var b := _best(pl, func(c2): return float(BattleStats.score(c2)), 1.0)
+		var b := _best(pl, func(c2: Dictionary) -> float: return float(BattleStats.score(c2)), 1.0)
 		if not b.is_empty():
 			out.append(["Most valuable", b, "%s points" % UiKit.fmt_num(BattleStats.score(b)), "The highest score: value destroyed, plus 100 a FOB taken, 50 a town, 15 a prisoner, 5 a man saved, 2 a structure built."])
 		if pl.size() >= 2:
 			var sds: Array = p.report.sides
-			var e := _best(pl, func(c2): return BattleStats.rating(c2, sds[int(c2.team)]) if float(c2.val_killed) + float(c2.val_lost) >= 60.0 else -1.0, 0.0)
+			var e := _best(pl, func(c2: Dictionary) -> float: return BattleStats.rating(c2, sds[int(c2.team)]) if float(c2.val_killed) + float(c2.val_lost) >= 60.0 else -1.0, 0.0)
 			if not e.is_empty():
 				var rv := BattleStats.rating(e, sds[int(e.team)])
 				out.append(["Most effective", e, "%s  ·  %d" % [UiKit.rating_word(rv), int(round(rv))], "The best rating: what they destroyed against what they lost, their marksmanship and their share of the fight."])
-		var m := _best(pl, func(c2): return StatsPanel.accuracy(c2) if float(c2.shots) >= 100.0 else -1.0, 0.0)
+		var m := _best(pl, func(c2: Dictionary) -> float: return StatsPanel.accuracy(c2) if float(c2.shots) >= 100.0 else -1.0, 0.0)
 		if not m.is_empty():
 			out.append(["Marksman", m, "%s of %s rounds hit" % [StatsPanel.fmt_acc(m), UiKit.fmt_num(float(m.shots))], "The best accuracy (at least 100 rounds fired)."])
-		var t := _best(pl, func(c2): return float(c2.veh_kills), 1.0)
+		var t := _best(pl, func(c2: Dictionary) -> float: return float(c2.veh_kills), 1.0)
 		if not t.is_empty():
 			out.append(["Tank hunter", t, StatsPanel.plural(float(t.veh_kills), "vehicle") + " destroyed", "The most enemy vehicles knocked out."])
-		var g := _best(pl, func(c2): return float(c2.captures) + float(c2.get("towns", 0)), 1.0)
+		var g := _best(pl, func(c2: Dictionary) -> float: return float(c2.captures) + float(c2.get("towns", 0)), 1.0)
 		if not g.is_empty():
 			var gt := []
 			if float(g.captures) > 0.0:
@@ -837,13 +837,13 @@ class _Summary extends _Page:
 			if float(g.get("towns", 0)) > 0.0:
 				gt.append(StatsPanel.plural(float(g.towns), "town"))
 			out.append(["Ground taken", g, " and ".join(gt) + " taken", "The most FOBs and towns taken."])
-		var l := _best(pl, func(c2): return float(c2.revived), 1.0)
+		var l := _best(pl, func(c2: Dictionary) -> float: return float(c2.revived), 1.0)
 		if not l.is_empty():
 			out.append(["Lifesaver", l, StatsPanel.plural(float(l.revived), "wounded man", "wounded men") + " saved", "The most wounded brought back by medics and medevacs."])
-		var en := _best(pl, func(c2): return float(c2.built), 3.0)
+		var en := _best(pl, func(c2: Dictionary) -> float: return float(c2.built), 3.0)
 		if not en.is_empty():
 			out.append(["Engineer", en, StatsPanel.plural(float(en.built), "structure") + " built", "The most buildings and defences completed."])
-		var pr := _best(pl, func(c2): return float(c2.prisoners), 1.0)
+		var pr := _best(pl, func(c2: Dictionary) -> float: return float(c2.prisoners), 1.0)
 		if not pr.is_empty():
 			out.append(["Captor", pr, StatsPanel.plural(float(pr.prisoners), "prisoner") + " taken", "The most enemy soldiers taken prisoner."])
 		return out.slice(0, 7)
@@ -851,7 +851,7 @@ class _Summary extends _Page:
 	func _best(pl: Array, f: Callable, least: float) -> Dictionary:
 		var best: Dictionary = {}
 		var bv := least - 0.0001
-		for c2 in pl:
+		for c2: Dictionary in pl:
 			var v: float = f.call(c2)
 			if v > bv:
 				bv = v
@@ -884,9 +884,9 @@ class _Commanders extends _Page:
 	func _cols(w: float) -> Array:
 		var cols := COLS.duplicate()
 		var total := 0.0
-		for col in cols:
+		for col: Array in cols:
 			total += float(col[2])
-		for k in DROP:
+		for k: String in DROP:
 			if w - total >= 190.0:
 				break
 			for i in cols.size():
@@ -904,14 +904,14 @@ class _Commanders extends _Page:
 		var w := size.x
 		var cols := _cols(w)
 		var name_w := w
-		for col in cols:
+		for col: Array in cols:
 			name_w -= float(col[2])
 		ink = p.appear(0.0)
 		columns("Commander", name_w, cols, ["rating"])
 		settle()
 		var y := 28.0
 		var sds: Array = p.report.sides
-		for t in p.sides_in_order():
+		for t: int in p.sides_in_order():
 			var pl := p.players_of(t)
 			if pl.is_empty():
 				continue
@@ -920,7 +920,7 @@ class _Commanders extends _Page:
 			side_label(4, y, t, result_tag(t))
 			settle()
 			y += 30.0
-			for c2 in pl:
+			for c2: Dictionary in pl:
 				y = _row(c2, sds[t], y, w, name_w, cols, false)
 			if pl.size() > 1 and p.known(t):
 				var tot: Dictionary = (sds[t] as Dictionary).duplicate()
@@ -961,7 +961,7 @@ class _Commanders extends _Page:
 			rule_under(0, r.end.y, w)
 		var x := name_w
 		var cy := y + 30.0
-		for col in cols:
+		for col: Array in cols:
 			var cw := float(col[2])
 			var ck: String = col[0]
 			var s := ""
@@ -1006,7 +1006,7 @@ class _Commanders extends _Page:
 	## The picked commander: their rating taken apart, and everything they did.
 	func _detail(y0: float, w: float) -> float:
 		var cm: Dictionary = {}
-		for pc in p.report.get("players", []):
+		for pc: Dictionary in p.report.get("players", []):
 			if int(pc.id) == p.pick:
 				cm = pc
 		if cm.is_empty():
@@ -1093,13 +1093,13 @@ class _Commanders extends _Page:
 	func _gui_input(ev: InputEvent) -> void:
 		super(ev)
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			for r in _rows:
+			for r: Array in _rows:
 				if (r[0] as Rect2).has_point(ev.position) and p.pick != int(r[1]):
 					p.pick = int(r[1])
 					Sfx.ui("click", -10.0)
 					Sfx.ui("ui_whoosh", -24.0, 1.5)
 					# the breakdown comes in again for the new commander
-					for k in p._vals.keys():
+					for k: String in p._vals.keys():
 						if String(k).begins_with("d"):
 							p._vals.erase(k)
 					_d0 = p.page_t - 0.2
@@ -1129,7 +1129,7 @@ class _Units extends _Page:
 		var w := size.x
 		var cols := COLS.duplicate()
 		var fixed := 0.0
-		for col in cols:
+		for col: Array in cols:
 			fixed += float(col[2])
 		if w - fixed < 200.0:
 			cols.remove_at(0)  # no room for whose it is
@@ -1141,20 +1141,20 @@ class _Units extends _Page:
 		var y := 28.0
 		var now := float(p.report.get("t", 0.0))
 		var n := 0
-		for t in p.sides_in_order():
+		for t: int in p.sides_in_order():
 			var us := []
-			for u in p.report.get("units", []):
+			for u: Dictionary in p.report.get("units", []):
 				if int(u.team) == t:
 					us.append(u)
 			if us.is_empty():
 				continue
-			us.sort_custom(func(a, b):
+			us.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 				var sa := int(a.kills) + int(a.veh_kills) * 3
 				var sb := int(b.kills) + int(b.veh_kills) * 3
 				return sa > sb if sa != sb else float(a.t0) < float(b.t0))
 			y += 6.0
 			var alive := 0
-			for u in us:
+			for u: Dictionary in us:
 				if float(u.t1) < 0.0:
 					alive += 1
 			slide(p.appear(0.03 + mini(n, 12) * 0.02), -UiMotion.TRAVEL_MD)
@@ -1165,8 +1165,8 @@ class _Units extends _Page:
 			var seq := {}
 			var vno := {}
 			var by_t := us.duplicate()
-			by_t.sort_custom(func(a, b) -> bool: return float(a.t0) < float(b.t0))
-			for u in by_t:
+			by_t.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t0) < float(b.t0))
+			for u: Dictionary in by_t:
 				if String(u.kind) == "vehicle":
 					seq[String(u.name)] = int(seq.get(String(u.name), 0)) + 1
 					vno[String(u.key)] = int(seq[String(u.name)])
@@ -1188,7 +1188,7 @@ class _Units extends _Page:
 				cap(24, y + 31, "Vehicle" if veh else String(u.kind), 10, UiKit.FAINT, HORIZONTAL_ALIGNMENT_LEFT, name_w - 28.0)
 				var gone := float(u.t1) >= 0.0
 				var x := name_w
-				for col in cols:
+				for col: Array in cols:
 					var cw := float(col[2])
 					var ck: String = col[0]
 					var s := ""
@@ -1251,7 +1251,7 @@ class _Timeline extends _Page:
 		# the moment under the mouse, in whichever chart (or the events strip) it's over
 		var hover_t := -1.0
 		if mouse.x >= 0.0:
-			for r in rects + [strip]:
+			for r: Rect2 in rects + [strip]:
 				var pl := _plot_x(r)
 				if (r as Rect2).has_point(mouse) and mouse.x >= pl.x and mouse.x <= pl.y:
 					hover_t = lerpf(t0, t1, (mouse.x - pl.x) / (pl.y - pl.x))
@@ -1281,8 +1281,8 @@ class _Timeline extends _Page:
 		cap(r.position.x + 16, r.position.y + 24, String(spec[0]), 11, UiKit.DIM)
 		var plot := Rect2(r.position.x + 48, r.position.y + 38, r.size.x - 60, r.size.y - 64)
 		var vmax := 1.0
-		for row in tl:
-			for col in [int(spec[1]), int(spec[2])]:
+		for row: Array in tl:
+			for col: int in [int(spec[1]), int(spec[2])]:
 				vmax = maxf(vmax, float(row[col]))
 		# grid lines on whole, round numbers (these are counts of men and crates)
 		var step := _step(vmax / 4.0)
@@ -1305,7 +1305,7 @@ class _Timeline extends _Page:
 			var col := int(spec[1 + t])
 			var pts := PackedVector2Array()
 			var prev: Array = []
-			for row in tl:
+			for row: Array in tl:
 				var v := float(row[col])
 				if v < 0.0:
 					continue
@@ -1329,7 +1329,7 @@ class _Timeline extends _Page:
 				rect(Rect2(hp - Vector2(2.5, 2.5), Vector2(5, 5)), sc)
 		# legend: each side's square and name
 		var lx := r.end.x - 14.0
-		for t in [order[1], order[0]]:
+		for t: int in [order[1], order[0]]:
 			var nm := String(Defs.TEAM_NAMES[t]).to_upper()
 			var known: bool = float(tl.back()[int(spec[1 + t])]) >= 0.0
 			if not known:
@@ -1347,7 +1347,7 @@ class _Timeline extends _Page:
 			var row2 := _at(tl, hover_t)
 			var ty := plot.position.y + 4.0
 			var lines := []
-			for t in order:
+			for t: int in order:
 				var v2 := float(row2[int(spec[1 + t])])
 				if v2 >= 0.0:
 					lines.append([t, UiKit.fmt_num(v2)])
@@ -1370,7 +1370,7 @@ class _Timeline extends _Page:
 	## The sample nearest to time t.
 	func _at(tl: Array, t: float) -> Array:
 		var best: Array = tl[0]
-		for row in tl:
+		for row: Array in tl:
 			if absf(float(row[0]) - t) < absf(float(best[0]) - t):
 				best = row
 		return best
@@ -1402,7 +1402,7 @@ class _Timeline extends _Page:
 		var reach := lerpf(t0, t1, _drawn(0.05))
 		var near := []
 		var best_d := 1e9
-		for e in ev:
+		for e: Array in ev:
 			var et := float(e[0])
 			if et > reach:
 				continue

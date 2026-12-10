@@ -239,14 +239,12 @@ func _ready() -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		_stage_took("Setting up")
 	water = WaterMap.new(self)
-	if has_view:
-		_build_environment()
-		# Initial troops register with the same view batch as reinforcements.
-		soldier_view = SoldierViewBatch.new()
-		soldier_view.world = self
-		add_child(soldier_view)
-		if not srv and atmo.grass:
-			atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
+	# A client's view is built a piece a frame (build, _view_breath), not
+	# here in one go: its sky, ground, camera and interface were two seconds
+	# and more of one frame, the loading screen frozen.
+	_view_staged = has_view and not srv and not OS.has_feature("nothreads")
+	if has_view and not _view_staged:
+		_build_view_base()
 	fx = Fx.new()
 	fx.name = "Fx"
 	fx.world = self
@@ -302,7 +300,7 @@ static func warm_models(budget_us: int) -> bool:
 		return false
 	if not BuildingDepot.warm_bags():
 		return false
-	if not Atmosphere.warm_materials() or not Mats.warm_street():
+	if not Atmosphere.warm_materials() or not Mats.warm_street() or not Vfx.warm_textures() or not DistantForest.warm_atlas():
 		return false
 	return SoldierViewBatch.warm_prototypes()
 
@@ -396,6 +394,12 @@ func build() -> void:
 		# all there, as when it was built in one go
 		process_mode = Node.PROCESS_MODE_DISABLED
 		get_tree().multiplayer_poll = false
+	if _view_staged:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		get_tree().multiplayer_poll = false
+		await _view_breath()
+		await _build_view_base()
+		await _view_breath("sky and ground")
 	if srv:
 		if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
 			perception = ClassDB.instantiate("PerceptionSearch")
@@ -500,12 +504,14 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		await _view_breath("camera, scenery view")
 		unit_marks = UnitMarks.new()
 		unit_marks.world = self
 		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view.prime_kinds()
+		await _view_breath("unit marks, men's poses")
 		unit_shade = UnitShade.new()
 		unit_shade.world = self
 		add_child(unit_shade)
@@ -521,6 +527,7 @@ func build() -> void:
 		if srv or settings.get("replay", false):
 			_view_warm_up()
 		# (a client's waits for the battlefield to have come: _rpc_join_end)
+		await _view_breath("unit shade")
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -533,10 +540,12 @@ func build() -> void:
 		input.name = "Input"
 		input.world = self
 		add_child(input)
+		await _view_breath("director, fog, input")
 		hud = Hud.new()
 		hud.name = "Hud"
 		hud.world = self
 		add_child(hud)
+		await _view_breath("hud")
 		photo = PhotoMode.new()
 		photo.name = "Photo"
 		photo.world = self
@@ -548,9 +557,10 @@ func build() -> void:
 		_try_focus()
 	if Adviser.wanted(self):
 		adviser = Adviser.new(self)
-	if _staged:
+	if _staged or _view_staged:
 		get_tree().multiplayer_poll = polled
 		_staged = false
+		_view_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
 	if OS.has_environment("FL_DEBUG_LOAD"):
@@ -671,11 +681,35 @@ func _breathe(text: String, frac: float) -> void:
 
 # --- environment ------------------------------------------------------------
 
-func _build_environment() -> void:
+## The sky, the ground and the batch the men are drawn by. (A client's, a
+## piece a frame: _view_staged.)
+func _build_view_base() -> void:
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
-	atmo.setup(self)
+	await atmo.setup(self, _view_staged)
+	# Initial troops register with the same view batch as reinforcements.
+	soldier_view = SoldierViewBatch.new()
+	soldier_view.world = self
+	add_child(soldier_view)
+	if not srv and atmo.grass:
+		atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
+
+
+## (a client's view being built, _view_staged) A frame of the loading screen
+## between its pieces. Nothing ticks meanwhile, and no-one's word reaches it.
+var _view_staged := false
+
+
+func _view_breath(after := "") -> void:
+	if _view_staged and is_inside_tree():
+		if _debug_load and after != "":
+			print("LOAD view: %-24s %5d ms" % [after, (Time.get_ticks_usec() - _breath_us) / 1000])
+		await get_tree().process_frame
+		_breath_us = Time.get_ticks_usec()
+
+
+var _breath_us := 0  # (FL_DEBUG_LOAD) when the last piece of the view began
 
 
 func _try_focus() -> void:
@@ -2321,25 +2355,58 @@ func _view_warm_up() -> void:
 	if _view_warmed or not has_view or not is_inside_tree():
 		return
 	_view_warmed = true
+	view_warming = true
+	var warm_started := Time.get_ticks_usec()
 	if mission == null and String(settings.get("mission", "")) == "" and not settings.get("replay", false):
 		# the first supply trucks leave a few seconds in, both sides', a convoy
 		# at a time: their models built ahead (VehicleModels.take_spare), here
 		# while the battle loads, so the first convoy doesn't stop the picture
 		for side in 2:
 			VehicleModels.want_spare("truck", side)
-		VehicleModels.finish_spares()
+		VehicleModels.finish_spares()  # (the menu has most often built them already)
+		if not await _warm_frame():
+			return
 	if not InfantryAssets.gameplay_model.is_empty():
 		# The first soldier drawn in full loads the infantry character, its
 		# rifle and its clips, a second and more: here, behind the loading
-		# screen, not when the first man walks up to the camera.
-		var warm_started := Time.get_ticks_usec()
+		# screen, not when the first man walks up to the camera. His clips are
+		# fitted to the rig first, a few a frame, on a stand-in of him
+		# (MixamoClips.prepare): in the one frame he's built, they were half a
+		# second of a frozen loading screen.
+		if InfantryAssets.gameplay_model == InfantryAssets.SWAT:
+			var stand_in := SkinnedRifleman.new()
+			stand_in.model_asset = InfantryAssets.gameplay_model
+			stand_in.visible = false
+			add_child(stand_in)
+			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
+			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+				if not await _warm_frame():
+					break
+			if is_instance_valid(stand_in):
+				stand_in.queue_free()
+			if not await _warm_frame():
+				return
 		var warm := SoldierModel.new()
 		warm.host_world = self
 		add_child(warm)
 		warm.build("rifleman", 0, 1)
 		warm.queue_free()
 		if OS.has_environment("FL_DEBUG_LOAD"):
-			print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+			print("LOAD view: the first soldier warmed in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+	view_warming = false
+
+
+## (_view_warm_up) True while it's under way: a client's load waits for it.
+var view_warming := false
+## (loading frames run 100-300 ms on their own: an 8 ms slice spread the clips
+## over ~60 of them and held the load ~4 s longer; 40 ms keeps a frame under
+## ~70 ms of clip fitting and done in a dozen or so)
+const WARM_SLICE_US := 40000
+
+
+func _warm_frame() -> bool:
+	await get_tree().process_frame
+	return is_inside_tree()
 
 
 ## (client) An entity the host has told us of: built at once in a running
@@ -2448,7 +2515,11 @@ func _load_tick_steps() -> void:
 			if _ground_task >= 0 and not WorkerThreadPool.is_task_completed(_ground_task):
 				_load_stage("Shaping the ground", 0.1 + 0.08 * terrain.landform_progress)
 				return
-			_ground_done()
+			# (a part a frame: the carved banks, the roads, the water's meshes)
+			_ground_done(_ground_part)
+			_ground_part += 1
+			if _ground_part < 3:
+				return
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
 		3:
@@ -2489,6 +2560,11 @@ func _load_tick_steps() -> void:
 						_load_mark("entities")
 					_load_cells = maxi(1, terrain._queue.size() - terrain._qhead)
 					_load_step = 4
+					# Drawn from here on, behind the loading screen: the battle's
+					# shaders compile a few at a time as the last of the scenery
+					# goes up, not all in the one frame the world first shows
+					# (a hundred and more, half a second and more of one frame)
+					visible = true
 			_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
 		4:
 			if _load_i < _load_q.size():
@@ -2636,31 +2712,54 @@ func _ground_job() -> void:
 		w.carve()
 
 
-func _ground_done() -> void:
-	if _ground_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_ground_task)
-		_ground_task = -1
-	var w := _ground_water
-	_ground_water = null
-	_join_kinds = PackedByteArray()
-	_join_landform = PackedFloat32Array()
-	if w and not w.is_empty():
-		water.deck = w.deck
-		water.mask = w.mask
-		water.riprap = w.riprap
-		if water.riprap:
-			water.riprap.water = water
-		water.version += w.version
-		w.show_carved()
-		# (the water was laid out with all the map's own bridges
-		# standing: the ones down since, and those thrown across, as they are)
-		for st: Structure in structures:
-			if st.skind == StructureKind.BRIDGE and not st.gone:
-				st._sync_deck(true)
-	terrain.version += 1
-	_load_mark("ground")
-	_rebuild_roads()
+var _ground_part := 0  # (loading) which part of _ground_done is next
+
+
+## The ground laid (the worker done): `part` 0 the water's carved banks and
+## the bridges' decks, 1 the roads, 2 the water's meshes, each its own frame
+## while loading.
+func _ground_done(part := -1) -> void:
+	var t0 := Time.get_ticks_usec()
+	if part <= 0:
+		if _ground_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_ground_task)
+			_ground_task = -1
+		var w := _ground_water
+		_ground_water = null
+		_join_kinds = PackedByteArray()
+		_join_landform = PackedFloat32Array()
+		if w and not w.is_empty():
+			water.deck = w.deck
+			water.mask = w.mask
+			water.riprap = w.riprap
+			if water.riprap:
+				water.riprap.water = water
+			water.version += w.version
+			w.show_carved()
+			# (the water was laid out with all the map's own bridges
+			# standing: the ones down since, and those thrown across, as they are)
+			for st: Structure in structures:
+				if st.skind == StructureKind.BRIDGE and not st.gone:
+					st._sync_deck(true)
+		terrain.version += 1
+		_load_mark("ground")
+		_ground_part_ms("water, bridges", t0)
+		if part == 0:
+			return
+		t0 = Time.get_ticks_usec()
+	if part < 0 or part == 1:
+		_rebuild_roads()
+		_ground_part_ms("roads", t0)
+		if part == 1:
+			return
+		t0 = Time.get_ticks_usec()
 	_water_view()
+	_ground_part_ms("water view", t0)
+
+
+func _ground_part_ms(what: String, t0: int) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("LOAD ground: %s %.1f ms" % [what, (Time.get_ticks_usec() - t0) / 1000.0])
 
 
 var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
@@ -2681,6 +2780,8 @@ func _load_done() -> void:
 	if atmo != null and atmo.grass != null and not atmo.grass.early and focused:
 		atmo.grass.early = true
 		atmo.grass.set_process(true)
+	if _held("first soldier", view_warming):
+		return
 	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():
@@ -3368,7 +3469,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			# facing that way too, not just the men (see Vehicle.order_face)
 			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
-				var c := _centroid(sqs, vehs)
+				var c := centroid_of(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
 			var side := face.cross(Vector3.UP).normalized()
 			var n := sqs.size()
@@ -3386,7 +3487,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			for i in m:
 				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
 			var ground := vehs.filter(func(v: Vehicle) -> bool: return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
-			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and centroid_of([], vehs).distance_to(pos) > 80.0:
 				# a long drive: a column, in order of march (the one furthest
 				# on leads), fanning out at the end from the outside in (see
 				# Vehicle.order_column)
@@ -3406,7 +3507,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var apos: Vector3 = d.pos
 			var aface: Vector3 = d.get("face", Vector3.ZERO)
 			if aface.length() < 0.1:
-				var ac := _centroid(sqs, vehs)
+				var ac := centroid_of(sqs, vehs)
 				aface = Defs.flat(apos - ac).normalized() if ac.distance_to(apos) > 1.0 else Vector3.FORWARD
 			var aside := aface.cross(Vector3.UP).normalized()
 			var an := sqs.size()
@@ -3627,7 +3728,8 @@ func _demo_ok(peer: int) -> bool:
 	return true
 
 
-func _centroid(sqs: Array, vehs: Array) -> Vector3:
+## The middle of some squads and vehicles together: each counts once.
+static func centroid_of(sqs: Array, vehs: Array) -> Vector3:
 	var c := Vector3.ZERO
 	var n := 0
 	for sq in sqs:

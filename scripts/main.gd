@@ -902,9 +902,10 @@ func _on_game_start(s: Dictionary) -> void:
 			await world.built
 	else:
 		await world.build()
-	GameScripts.view_built()
 	if not is_instance_valid(world):
+		GameScripts.view_built()
 		return
+	_view_built_when_loaded(world)
 	if OS.has_feature("web"):
 		_reveal_next_frame(world)
 	world.game_ended.connect(_on_game_ended)
@@ -1214,6 +1215,18 @@ const WARM_UP_FRAMES := 24
 const WARM_UP_MS := 600
 
 
+## What the menu read ahead for the battle's view is let go once the view
+## has loaded, not as soon as build() returns: a client builds most of its
+## view after that (World._load_tick), the first soldier drawn in full
+## included (World._view_warm_up), and let go of so soon his character, rifle
+## and clips were read from disk again, most of a second of one frame of the
+## loading screen.
+func _view_built_when_loaded(w: Node) -> void:
+	while is_instance_valid(w) and not bool(w.get("loaded")):
+		await get_tree().process_frame
+	GameScripts.view_built()
+
+
 ## After the build: hold the loading screen while the first frames render
 ## (and compile their shaders) behind it, then fade into the battlefield. A
 ## client's battle is still on its way from the host then: the screen stays up
@@ -1231,7 +1244,7 @@ func _warm_up(cur: Curtain) -> void:
 	cur.set_stage("Deploying forces", 0.72)
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
-	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
+	while world and (world.client_loading() or bool(world.get("view_warming")) or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
 		if not is_instance_valid(cur):
 			return
 		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)

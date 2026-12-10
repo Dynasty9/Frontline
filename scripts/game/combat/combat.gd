@@ -150,10 +150,6 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 	return [] if what == null else [best, what]
 
 
-func can_see(s: Soldier, e: Entity) -> bool:
-	return can_see_from(s.scan_eye(), e, s.get_exclude(), s._path_pending or not s.is_moving())
-
-
 func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true) -> bool:
 	var ex2 := ex + e.get_exclude()
 	var pts := e.exposed_points()

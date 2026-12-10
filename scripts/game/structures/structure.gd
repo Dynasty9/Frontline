@@ -4142,7 +4142,6 @@ func _complete() -> void:
 		_update_visual()
 
 
-
 # --- stone fords ---------------------------------------------------------------------
 #
 # Engineers pave a natural ford (Defs "stone_ford"): quarry stone tipped into
@@ -7586,15 +7585,6 @@ func _bx(p: Vector3, s: Vector3, c: Color, r := 0.0, shadow := true) -> void:
 	_skinned(Res.box(s), Res.mat(c), p, Vector3(0, r, 0), Vector3.ONE, shadow)
 
 
-## _mk for a part nothing goes on to use.
-func _mkb(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> void:
-	if _bake == null:
-		_mk(mesh, kind, p, rot, col, shadow)
-		return
-	var t := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
-	_bake.part(mesh, Mats.get_mat(kind), Mats.place(p, rot), t if t != Color(1, 1, 1) else (null as Variant), shadow)
-
-
 ## The construction kit for this model (see BuildingKit): straight into the
 ## bake for the scenery that is baked, else nodes under the model to be merged.
 func _kit(rng: RandomNumberGenerator) -> BuildingKit:
@@ -7830,7 +7820,7 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## not the cars and wrecks (StructureView builds them a step at a time
 ## already), nor one that copies a model already made, nor a side's own works.
 func can_slice_model() -> bool:
-	if not SlicedBuild.enabled or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
+	if not SlicedBuild.allowed() or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
 		return false
 	var share := _share_key()
 	return not (share > 0 and _shared.get(share) != null)
@@ -8555,7 +8545,6 @@ func _build_model() -> void:
 	if share > 0 and not share_before.is_empty():
 		_share_keep(share, share_before, share_children)
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
-
 
 
 var _trench_furnishing_key := ""

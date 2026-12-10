@@ -12,7 +12,7 @@ const RES := 4  # mask texels per metre
 static var N := MapDims.SIZE * RES
 const HALF_W := 0.72  # half the trench width (m)
 const FLOOR_Y := -1.2
-const TILE := 16
+const TILE := 16  # (16: _raster_into shifts by 4)
 
 var world
 var mask := PackedByteArray()
@@ -109,11 +109,60 @@ func mark_dirty() -> void:
 
 
 func _process(dt: float) -> void:
+	if _raster != null:
+		if not WorkerThreadPool.is_task_completed(_raster_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_raster_task)
+		var done := _raster
+		_raster = null
+		mask = done.mask
+		_rebuilt(done.segs, done.tiles)
+		return
 	_cool -= dt
 	if _dirty and _cool <= 0.0:
 		_dirty = false
 		_cool = 0.4
+		_rebuild_later()
+
+
+func _exit_tree() -> void:
+	if _raster != null:
+		WorkerThreadPool.wait_for_task_completion(_raster_task)  # (nothing left running on a worker)
+		_raster = null
+
+
+## The mask drawn afresh for the network's segments: thousands of texels a
+## metre of trench, a script loop over each, so on a worker (Raster) as the
+## battle goes, not in a frame of its own (the old trenches a battle starts
+## with were half a second of the loading screen; a trench dug, a hitch).
+## The mask in use stays as it was until the new one is done.
+class Raster:
+	var segs: Array
+	var mask := PackedByteArray()
+	var tiles := {}
+
+	func _init(segments_v: Array) -> void:
+		segs = segments_v
+
+	func run() -> void:
+		mask.resize(int(TrenchNet.N * TrenchNet.N))
+		for s: Array in segs:
+			TrenchNet._raster_into(mask, s[0], s[1], tiles)
+
+
+var _raster: Raster = null
+var _raster_task := -1
+
+
+func _rebuild_later() -> void:
+	var segs := segments()
+	if not _changed(segs):
+		return
+	if OS.has_feature("nothreads"):
 		rebuild()
+		return
+	_raster = Raster.new(segs)
+	_raster_task = WorkerThreadPool.add_task(_raster.run, false, "Trench mask")
 
 
 const JOG := 2.8  # how far each traverse steps the line sideways
@@ -317,16 +366,30 @@ func _changed_area(segs: Array) -> Rect2:
 # shortcut: edits rebuild the full network; split meshes into chunks if large construction sites hitch.
 func rebuild() -> void:
 	var segs := segments()
+	if not _changed(segs):
+		return
+	if _raster != null:
+		WorkerThreadPool.wait_for_task_completion(_raster_task)
+		_raster = null
+	var raster := Raster.new(segs)
+	raster.run()
+	mask = raster.mask
+	_rebuilt(segs, raster.tiles)
+
+
+## Whether the network's segments differ from those last drawn (and noted so).
+func _changed(segs: Array) -> bool:
 	var sig := str(segs.size())
 	for s in segs:
 		sig += "|" + str(s)
 	if sig == _sig:
-		return
+		return false
 	_sig = sig
-	mask.fill(0)
-	var tiles := {}
-	for s in segs:
-		_raster(s[0], s[1], tiles)
+	return true
+
+
+## The new mask in place: uploaded, and the walls and floor built for it.
+func _rebuilt(segs: Array, tiles: Dictionary) -> void:
 	img = Image.create_from_data(int(N), int(N), false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
 	var area := _changed_area(segs)
 	if world and world.phys:
@@ -344,8 +407,10 @@ static func edge_erosion(p: Vector3) -> float:
 	return 0.07 * sin(p.x * 1.17 + sin(p.z * 0.83)) + 0.04 * sin(p.z * 4.1 + p.x * 2.3)
 
 
-func _raster(a: Vector3, b: Vector3, tiles: Dictionary) -> void:
+## (a worker's, Raster) One segment drawn into `m`, and the tiles it touches noted.
+static func _raster_into(m: PackedByteArray, a: Vector3, b: Vector3, tiles: Dictionary) -> void:
 	var r := HALF_W * 2.0 + 0.5
+	var n := int(N)
 	var x0 := clampi(floori((minf(a.x, b.x) - r + MapDims.HALF) * RES), 0, int(N) - 1)
 	var x1 := clampi(ceili((maxf(a.x, b.x) + r + MapDims.HALF) * RES), 0, int(N) - 1)
 	var z0 := clampi(floori((minf(a.z, b.z) - r + MapDims.HALF) * RES), 0, int(N) - 1)
@@ -357,11 +422,11 @@ func _raster(a: Vector3, b: Vector3, tiles: Dictionary) -> void:
 			var d := sd_seg(a, b, Vector3(wx, 0, wz)) - edge_erosion(Vector3(wx, 0, wz))
 			# soft edge so the filtered mask gives a clean rim
 			var v := clampi(int(-d * RES * 0.5 * 255.0 + 127.5), 0, 255)
-			var i := z * N + x
-			if v > mask[i]:
-				mask[i] = v
-	for tz in range(z0 / TILE, z1 / TILE + 1):
-		for tx in range(x0 / TILE, x1 / TILE + 1):
+			var i := z * n + x
+			if v > m[i]:
+				m[i] = v
+	for tz in range(z0 >> 4, (z1 >> 4) + 1):
+		for tx in range(x0 >> 4, (x1 >> 4) + 1):
 			tiles[Vector2i(tx, tz)] = true
 
 
@@ -798,45 +863,7 @@ void fragment() {
 }
 """
 
-const BERM_SHADER := """
-shader_type spatial;
-#include "res://scripts/game/structures/trench_earth.gdshaderinc"
-uniform float bank_surface = 0.0;
-uniform bool cut_trench = false;
-uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-uniform float map_half = 1.0;
-global uniform float snow_cover;  // (Atmosphere._snow_tick)
-// CLOUD_SHADOW
-varying vec3 wpos;
-varying float upness;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; upness = abs((MODEL_NORMAL_MATRIX * NORMAL).y); }
-void fragment() {
-	// Excavating beside an existing bunker also cuts its ground-level spoil.
-	if (cut_trench && texture(trench_mask, (wpos.xz + vec2(map_half)) / (map_half * 2.0)).r > 0.5) discard;
-	float patches = earth_noise(wpos.xz * 1.7);
-	float torn = earth_noise(wpos.xz * 5.1);
-	float wet = clamp(rain_wet * 0.7 + earth_noise(wpos.xz * 0.38) * 0.12, 0.0, 1.0);
-	vec3 soil; vec4 soil_surface;
-	earth_material(wpos.xz / 1.3, wpos, 0.65, wet, soil, soil_surface);
-	vec3 turf = earth_color(wpos.xz * 0.4, 6.0) * vec3(0.43, 0.53, 0.30);
-	float edge = mix(UV.x, upness * 0.7, bank_surface);
-	float grass = smoothstep(0.58, 0.96, edge + (patches - 0.5) * 0.8 + (torn - 0.5) * 0.3);
-	vec4 surface = mix(soil_surface, texture(earth_surfaces, vec3(wpos.xz * 0.4, 6.0)), grass);
-	vec3 col = mix(soil, turf * (1.0 - wet * 0.45), grass);
-	// in snow the old, grassed-over spoil and the tops of the banks lie white;
-	// the fresh-dug earth, turned over since it fell, stays dark mud
-	float snowed = 0.0;
-	if (snow_cover > 0.0) {
-		snowed = smoothstep(0.0, 0.3, grass * 0.8 + upness * 0.45 + (patches - 0.5) * 0.5 - 0.6 - (1.0 - snow_cover) * 1.4);
-		col = mix(col, vec3(0.78, 0.8, 0.85) * (0.92 + 0.08 * torn), snowed);
-	}
-	ALBEDO = earth_output(col);
-	ROUGHNESS = mix(mix(clamp(surface.a, 0.72, 0.98), 0.64, wet), 0.85, snowed);
-	NORMAL = earth_detail_normal(NORMAL, VERTEX, wpos.xz, surface.xy, 0.75);
-	AO = surface.b;
-	// CLOUD_FRAGMENT cloud_sun(wpos)
-}
-"""
+static var BERM_SHADER: String = preload("res://scripts/shaders/trench_net/berm_shader.gdshaderinc").code
 
 const FLOOR_SHADER := """
 shader_type spatial;

@@ -6,6 +6,11 @@ class ViewStub extends Structure:
 		if value:
 			builds += 1
 
+	# (a stub has no model to build, in slices or otherwise: a slice's thread
+	# started for each one ran the frame past its budget on a busy runner)
+	func can_slice_model() -> bool:
+		return false
+
 func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() -> void:
 	var world := World.new()
 	var view := StructureView.new()
@@ -153,6 +158,9 @@ func check_camera_residency() -> void:
 	viewport.add_child(world.cam)
 	camera.current = true
 	world.loaded = true
+	# (a frame first, so the one checked isn't also the view's first, which
+	# pays for setting up and can run past the frame's budget on a busy runner)
+	view._process(0.016)
 	var crowd: Array[ViewStub] = []
 	for i in 8:
 		var st := ViewStub.new()

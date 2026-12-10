@@ -401,12 +401,6 @@ func _note_path(points: PackedVector3Array, width: float, blend: float, level :=
 			_note_disc(a.lerp(b, float(j) / steps), width, blend, level)
 
 
-## Hills give way to graded ground here, over `blend` metres; with a `level`
-## margin the rolling valley floor flattens too, over that many metres.
-func reserve_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
-	_reserve_one(p, radius, blend, level)
-
-
 ## (generate) A disc to reserve, noted to be laid with the rest (_reserve_noted).
 func _note_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
 	_discs.append_array([p.x, p.z, radius, blend, level])

@@ -85,8 +85,8 @@ static func _pane(size: Vector2, thickness: float) -> ArrayMesh:
 		for q: Vector3 in c:
 			n.append((Vector3(0, 0, z) + Vector3(q.x, q.y, 0) / h.length() * CROWN).normalized())
 		var face := Vector3(0, 0, z)
-		VehicleProfiles._tri(vs, ns, c[0], c[1], c[2], n[0], n[1], n[2], face)
-		VehicleProfiles._tri(vs, ns, c[0], c[2], c[3], n[0], n[2], n[3], face)
+		VehicleProfiles.tri(vs, ns, c[0], c[1], c[2], n[0], n[1], n[2], face)
+		VehicleProfiles.tri(vs, ns, c[0], c[2], c[3], n[0], n[2], n[3], face)
 	var mesh := Res.triangles(vs, ns)
 	_panes[key] = mesh
 	return mesh
@@ -133,8 +133,8 @@ static func _at(q: Vector2, z: float) -> Vector3:
 
 
 static func _quad(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3) -> void:
-	VehicleProfiles._tri(vs, ns, a, b, c, normal, normal, normal, normal)
-	VehicleProfiles._tri(vs, ns, a, c, d, normal, normal, normal, normal)
+	VehicleProfiles.tri(vs, ns, a, b, c, normal, normal, normal, normal)
+	VehicleProfiles.tri(vs, ns, a, c, d, normal, normal, normal, normal)
 
 
 static func quad(k: VehicleModels, parent: Node3D, _key: String, corners: Array, inside: Vector3, region: Rect2, lift: float, thickness: float, mat: String, col: Variant = null, clear := false) -> Variant:

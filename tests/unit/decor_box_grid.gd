@@ -64,3 +64,37 @@ static func _triangles(arrays: Array) -> Array:
 		for i: int in index:
 			out.append([points[i], normals[i]])
 	return out
+
+
+## Decor's merged meshes made a step at a time are made on a worker thread
+## (Mats.MeshJob) where the renderer has a thread of its own: the same meshes,
+## shadow proxy and all, as made on the main thread.
+func test_merged_meshes_made_on_a_worker_match() -> void:
+	var was_async := Mats.async_meshes
+	var was_bench := Mats.bench
+	Mats.bench = true
+	var made: Array = []
+	for async: bool in [false, true]:
+		Mats.async_meshes = async
+		var bake := Mats.Bake.new()
+		var box: Mesh = Res.box(Vector3(2, 1, 3))
+		bake.part(box, Mats.get_mat("concrete"), Transform3D(Basis(), Vector3(1, 0, 0)), Color(0.5, 0.4, 0.3))
+		bake.part(box, Mats.get_mat("brick"), Transform3D(Basis(), Vector3(0, 2, 0)), Color(0.7, 0.2, 0.2))
+		bake.part(box, Mats.get_mat("brick"), Transform3D(Basis(), Vector3(4, 0, 1)))
+		var root := Node3D.new()
+		var steps: Array[Callable] = bake.commit_steps(root)
+		Mats.steps_block = true
+		for step: Callable in steps:
+			var done: Variant = step.call()
+			assert(not (done is bool) or done, "a step held with steps_block set")
+		Mats.steps_block = false
+		var got: Array = []
+		for child in root.get_children():
+			var mi := child as MeshInstance3D
+			got.append([mi.name if mi.has_meta(&"shadow_proxy") else &"", mi.cast_shadow, mi.material_override, int(mi.mesh.get_meta(&"bench_h", 0)), mi.mesh.get_surface_count()])
+		made.append(got)
+		root.free()
+	Mats.async_meshes = was_async
+	Mats.bench = was_bench
+	assert(made[0].size() == 3, "two materials and a shadow proxy, got %d" % made[0].size())
+	assert(made[0] == made[1], "worker-made meshes differ: %s against %s" % [made[1], made[0]])
