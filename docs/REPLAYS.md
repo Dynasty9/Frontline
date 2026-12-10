@@ -5,17 +5,16 @@ player commands, networking presence, rank progress, or result submission.
 The same observer reads local recordings and public broadcasts.
 
 There are two kinds of replay. **Every battle** is kept as its orders (below),
-StarCraft's way: a few kilobytes that play the battle again exactly. A battle's
-host also saves an **observer recording** of what everything did, which the
-viewer plays and the website streams.
+StarCraft's way: a few kilobytes that play the battle again exactly. A battle can
+also be saved as an **observer recording** of what everything did, which the
+viewer plays and the website streams, when asked for (below).
 
 ## Replays from orders (.flr)
 
 The game is deterministic, so a battle is its start settings (seed, map, sides,
 who played) plus every input a person or program gave, at the tick it reached
 the host. `BattleOrders` (`scripts/game/battle_orders.gd`) writes those as the
-battle goes, for every battle a host records (the same rule as the observer
-recording: everyone's own battles, not test runs unless `--record-orders=FILE` or
+battle goes, for every player's battle (not test runs unless `--record-orders=FILE` or
 `--record-replay` asks): beside the recording as `orders.flr`, or
 `user://replays/<time>.flr`. At the end of a hosted battle the host sends every
 player the file with the after-action report, and they keep it too.
@@ -84,10 +83,14 @@ no copy.
 
 ## Players
 
-- The host saves battles in `user://replays/`. An observer recording is
-  `index.json` and numbered chunk files; keep the folder together when sharing it.
-  **Replays** in the desktop menu lists the battles kept as orders; Open file opens
-  a recording folder too.
+- Observer recordings are made only when asked for: `--record-replay[=FOLDER]`, or
+  the environment variable `FL_RECORD_BATTLES=1` (a solo battle's own process
+  inherits it). A recording runs to megabytes a battle, and saving every one
+  filled players' disks. Without one there is no broadcast to the website either.
+  Every player's battle is still kept as its orders.
+- A recording is saved in `user://replays/` as `index.json` and numbered chunk
+  files; keep the folder together when sharing it. **Replays** in the desktop menu
+  lists the battles kept as orders; Open file opens a recording folder too.
 - Listed, unlocked battles upload automatically when the matchmaker enables
   recording storage. Unlisted, LAN-only, and password-protected games stay local.
 - The site's **Battles → Watch** section lists broadcasts and recordings.
