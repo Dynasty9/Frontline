@@ -1,6 +1,7 @@
 import {
   CaretDownIcon,
   GlobeHemisphereWestIcon,
+  GaugeIcon,
   IdentificationBadgeIcon,
   SignOutIcon,
   UserCircleIcon,
@@ -81,6 +82,14 @@ export function AccountMenu() {
             Your public page
           </Link>
         </DropdownMenuItem>
+        {user.admin && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin">
+              <GaugeIcon />
+              Admin
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={signOut}>
           <SignOutIcon />
