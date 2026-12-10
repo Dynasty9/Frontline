@@ -320,7 +320,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
-	if finish in ["camo_tank", "camo_tank_rebel", "abrams_olive", "abrams_sand", "abrams_scorched"]:
+	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
 		m.set_shader_parameter("wear_tex", load("res://assets/vehicles/steel-wear.jpg"))
 	if finish.begins_with("abrams_"):
@@ -2684,6 +2684,10 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": CAMO, "col_a": Color("a29471") if sand else Color("707447"), "col_b": Color("918060") if sand else Color("514a35"), "col_c": Color("ae9d7c") if sand else Color("393e30"), "col_d": Color("978665") if sand else Color("939068"), "scale": 0.60, "rough": 0.82, "metal": 0.12, "bump": 0.52, "grime": 0.72, "local_space": true}
 		"camo_tank":
 			return {"pattern": CAMO, "col_a": Color(0.3, 0.32, 0.23), "col_b": Color(0.27, 0.29, 0.21), "col_c": Color(0.31, 0.29, 0.22), "col_d": Color(0.21, 0.21, 0.17), "scale": 0.7, "rough": 0.68, "metal": 0.25, "bump": 0.6, "grime": 0.9, "local_space": true}
+		"camo_ru":
+			# the Russian Army's protective green (4BO): one flat colour from
+			# the factory, the mottling only fading and touch-up paint
+			return {"pattern": CAMO, "col_a": Color(0.25, 0.3, 0.18), "col_b": Color(0.24, 0.29, 0.175), "col_c": Color(0.26, 0.305, 0.185), "col_d": Color(0.23, 0.275, 0.165), "scale": 0.7, "rough": 0.7, "metal": 0.22, "bump": 0.6, "grime": 0.9, "local_space": true}
 		"camo_tank_rebel":
 			return {"pattern": CAMO, "col_a": Color(0.46, 0.42, 0.32), "col_b": Color(0.41, 0.37, 0.28), "col_c": Color(0.44, 0.39, 0.29), "col_d": Color(0.32, 0.29, 0.22), "scale": 0.6, "rough": 0.68, "metal": 0.25, "bump": 0.6, "grime": 0.9, "local_space": true}
 		"fabric":

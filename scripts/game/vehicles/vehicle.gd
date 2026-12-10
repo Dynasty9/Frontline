@@ -5619,7 +5619,7 @@ func _build_model() -> void:
 				xbl.visible = false
 	wheels = k.wheels
 	if not k.belts.is_empty() and Sfx.enabled:
-		var abrams: bool = vdef.get("model", vkind) == "tank"
+		var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3"]
 		_engine_sound = Sfx.make_loop_player("turbine_engine" if abrams else "tracked_engine", 13.0, -7.0)
 		_track_sound = Sfx.make_loop_player("abrams_tracks" if abrams else "track_links", 10.0 if abrams else 9.0, -12.0)
 		for player: AudioStreamPlayer3D in [_engine_sound, _track_sound]:

@@ -1732,6 +1732,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Coalition, AAF (the allied army): Strider (Fennek), AFV-4 Gorgon (Pandur II), FV-720 Mora (Warrior), MBT-52
     Kuma (Leopard 2), AWC Nyx autocannon / AT / AA / recon (Wiesel), Zamak ammo and medical trucks, CH-49 Mohawk
     and WY-55 Hellcat.
+  - Coalition, US Army (`VmUsArmy`, beside the core roster's Abrams, Bradley and HMMWV): M1278 JLTV (CROWS .50, a
+    fire team), M1126 Stryker ICV (M151 .50, a rifle squad, ceramic tiles), M1296 Stryker Dragoon (MCT-30 30 mm)
+    and M1A2 SEPv3 Abrams (Trophy active protection).
+  - Rebels, Russian Army (`VmRussia`, plain protective green, tactical numbers only): Tigr-M (Kord), BTR-82A
+    (BTR-80 hull, BPPU 30 mm), BMP-3 (100 mm gun-launcher firing missiles, coaxial 30 mm), T-72B3M (Kontakt-5,
+    Sosna-U) and T-90M (Relikt, Kalina, slat cages).
   - Rebels, FIA and Syndikat: Offroad (unarmed / HMG / AT / repair), MB 4WD LMG and AT, Quadbike, Truck, Van
     transport and ambulance, Zamak transport / repair / MRL, and a stolen M900.
   - Rebels, CSAT-supplied: Ifrit (Karatel, unarmed / HMG / GMG), Qilin (LSV, unarmed / minigun / AT), MSE-3 Marid,
@@ -1742,11 +1748,11 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   small drones and light boats are there from the start; everything else is unlocked by one step of the side's
   tree, and every vehicle the Factory, the Helipad and the Dock can build is on it (the economy test checks).
   - Land. Coalition: Mechanised Infantry (IFVs and carriers: IFV, Marshall, Gorgon, Mora, Panther, Nyx
-    autocannon and recon, Prowler AT, Bobcat), then Armoured Warfare (the tanks and tank destroyers) and Air
+    autocannon and recon, Prowler AT, Bobcat, Stryker ICV and Dragoon), then Armoured Warfare (the tanks and tank destroyers) and Air
     Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm, HEMTT Praetorian), Urban Armour
-    Packages (Slammer UP with its active protection, Rhino UP) Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
-    Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea). Last, each
+    Packages (Slammer UP and M1A2 SEPv3 with their active protection, Rhino UP) Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT, BTR-82A, BMP-3) and
+    Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk, T-72B3M) and Air Defence (Tigris); then the
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan, T-90M) and Area Air Defence (Rhea). Last, each
     side's special weapons step (Nuclear Release / CSAT Special Weapons) puts its tactical nuclear strike on call.
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
