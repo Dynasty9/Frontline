@@ -533,7 +533,8 @@ func _grass_at(p: Vector3) -> bool:
 		return false
 	var tm: TerrainMap = world.terrain
 	var i := tm.idx_of(p)
-	if tm.trench[i] > 0 or tm.solid[i] > 0:
+	# (nor a shell hole: the turf there is blown away and buried, bare earth that won't carry a fire)
+	if tm.trench[i] > 0 or tm.solid[i] > 0 or tm.crater[i] > 0:
 		return false
 	if world.water and not world.water.is_empty() and world.water.wet_at(p):
 		return false

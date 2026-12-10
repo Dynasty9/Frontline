@@ -177,7 +177,7 @@ func _gun(d: MissionDirector) -> void:
 	d.radio("Mercer: Farm's clear. There's a machine gun dug in up the lane and we're not walking into that. The battery's on call: use it.", GUN)
 	d.support = ["artillery"]
 	d.world.rules.support_ready[d.side]["artillery"] = 0.0
-	_grant(d, float(Defs.SUPPORT.artillery.cost))
+	_grant(float(Defs.SUPPORT.artillery.cost))
 	d.start("fires", func() -> void:
 		d.radio("Mercer: Gun's gone. Village is ahead: get both squads onto it and it's ours.", VILLAGE)
 		d.start("village", func() -> void: _reinforce(d)))
@@ -186,7 +186,7 @@ func _gun(d: MissionDirector) -> void:
 
 func _reinforce(d: MissionDirector) -> void:
 	var cost := float(Defs.SQUADS.rifle_squad.cost)
-	_grant(d, cost + 50.0)
+	_grant(cost + 50.0)
 	var bk: Structure = ctx.get("barracks")
 	_prompt(d, "reinforce", {"title": "Reinforce", "target": "card:Rifle Squad|struct:%d" % (bk.eid if is_instance_valid(bk) else 0), "report": [],
 		"text": "A village you hold sends supply back to your base, and supply buys men. Click the barracks by your base, then Rifle Squad."})
@@ -317,7 +317,7 @@ func _prompt(d: MissionDirector, id: String, coach: Dictionary) -> void:
 
 
 ## Supply at the player's base, for what the step in hand costs.
-func _grant(d: MissionDirector, amount: float) -> void:
+func _grant(amount: float) -> void:
 	var fb: Structure = ctx.get("fob")
 	if is_instance_valid(fb):
 		fb.supply += amount

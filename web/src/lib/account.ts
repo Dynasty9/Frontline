@@ -29,6 +29,10 @@ export type User = {
   /** their battles are theirs alone, not on their public page */
   hide_history: boolean
   joined: string | null
+  /** a developer: the database lists them as an admin, so the site shows them its admin pages */
+  admin?: boolean
+  /** suspended by a moderator: till when (null for good) and why */
+  suspended?: { until: string | null; forever: boolean; reason: string } | null
 }
 
 export type AccountState = {
@@ -231,6 +235,9 @@ async function authed<T>(method: string, path: string, body?: unknown): Promise<
 /** A GET as the signed-in player (the developers' /reports page reads with it). Throws an Error with `status`. */
 export const accountGet = <T>(path: string) => authed<T>("GET", path)
 
+/** Any call as the signed-in player (the admin pages change things with it). Throws an Error with `status`. */
+export const accountCall = <T>(method: string, path: string, body?: unknown) => authed<T>(method, path, body)
+
 // Trying on insignia: the pick shows at once, and goes to the matchmaker once
 // the player stops clicking for a moment (it limits how often they can
 // change), one request at a time. confirmedIcon is what it last agreed to,
@@ -244,10 +251,10 @@ const iconPending = () => iconTimer !== 0 || iconSaving
 let syncedAt = 0
 async function syncMe() {
   syncedAt = Date.now()
-  const r = await authed<{ user: Partial<User> }>("GET", "/me")
+  const r = await authed<{ user: Partial<User>; admin?: boolean }>("GET", "/me")
   if (!session?.user) return
   const icon = iconPending() ? session.user.icon : (r.user.icon ?? null)
-  setUser(toUser({ ...r.user, icon }, session.user))
+  setUser(toUser({ ...r.user, icon, admin: r.admin === true }, session.user))
 }
 
 let started = false

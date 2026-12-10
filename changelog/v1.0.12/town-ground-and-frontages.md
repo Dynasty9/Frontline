@@ -1,5 +1,5 @@
 +++
-title = "Connect houses and streets with gardens, paths and grounded furniture"
+title = "Gardens, paths and worn streets in towns"
 summary = "Scanned materials, weathered roads and leafy canopies give towns and their surrounding hills more natural detail."
 kind = "improved"
 

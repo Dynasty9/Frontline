@@ -6,6 +6,8 @@ extends Control
 ## lost, a banner says so across the top of the screen with a radio chime.
 ## Objectives met or lost stay a few seconds, then fold into one line (3 DONE)
 ## so the list holds only what's still to do.
+## Out of a mission, in Play vs AI, the same panel carries the adviser's
+## suggestions (Adviser), and under them whatever quiet word it has to say.
 
 const W := 380.0
 
@@ -14,22 +16,66 @@ var need_h := 0.0  # how tall the panel is (the notifications go under it)
 var _states := {}  # objective text -> state, to spot the changes
 var _banners: Array = []  # [caption, text, colour, age]
 var _settled := {}  # objective text -> battle time it was met or lost
+var _panel := Rect2()  # (the adviser) where the panel is, for the pointer
+var _close := Rect2()  # ...its × (closed for this battle)
+var _never := Rect2()  # ...and its "don't show again", shown while the pointer is over the panel
+var _over := false  # the pointer is over the adviser's panel
 const FOLD_AFTER := 6.0  # seconds a finished objective stays in the list
 
 
+## What the panel shows: the mission's objectives, else the adviser's
+## (as a mission's info, marked "adviser"), else nothing.
+static func shown(w: World) -> Dictionary:
+	if not w.mission_info.is_empty():
+		return w.mission_info
+	if w.adviser != null and w.adviser.showing() and (not w.adviser.objs.is_empty() or w.adviser.current() != ""):
+		return {"op": "Adviser", "title": "Suggested" if not w.adviser.objs.is_empty() else "", "objs": w.adviser.objs, "adviser": true}
+	return {}
+
+
 func _process(dt: float) -> void:
-	var info: Dictionary = hud.world.mission_info
+	var info: Dictionary = shown(hud.world)
 	visible = not info.is_empty()
+	# the adviser's panel takes the pointer (its × and "don't show again");
+	# a mission's never does
+	var adv := bool(info.get("adviser", false))
+	mouse_filter = Control.MOUSE_FILTER_STOP if visible and adv else Control.MOUSE_FILTER_IGNORE
+	_over = visible and adv and _panel.has_point(get_local_mouse_position())
+	if not adv:
+		_close = Rect2()
+		_never = Rect2()
 	if not visible:
 		need_h = 0.0
 		return
 	var rdt := dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016
-	_spot_changes(info)
+	if not info.get("adviser", false):
+		_spot_changes(info)
 	if not _banners.is_empty():
 		_banners[0][3] = float(_banners[0][3]) + rdt
 		if float(_banners[0][3]) > 4.2:
 			_banners.pop_front()
 	queue_redraw()
+
+
+## Only the adviser's × and "don't show again" take the pointer: the rest of
+## this full-screen layer, the panel included, lets clicks through to the
+## battle (an order onto the ground under the panel still goes).
+func _has_point(p: Vector2) -> bool:
+	return mouse_filter == Control.MOUSE_FILTER_STOP and (_close.has_point(p) or (_over and _never.has_point(p)))
+
+
+func _gui_input(ev: InputEvent) -> void:
+	var mb := ev as InputEventMouseButton
+	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT or hud.world.adviser == null:
+		return
+	if _close.has_point(mb.position):
+		Sfx.ui("click")
+		hud.world.adviser.dismiss()
+	elif _never.has_point(mb.position) and _over:
+		Sfx.ui("click")
+		hud.world.adviser.dismiss(true)
+		hud.add_message("system", "Adviser off. Settings > Interface turns it back on.")
+	accept_event()
 
 
 func _spot_changes(info: Dictionary) -> void:
@@ -76,7 +122,7 @@ func elapsed(info: Dictionary) -> float:
 
 
 func _draw() -> void:
-	var info: Dictionary = hud.world.mission_info
+	var info: Dictionary = shown(hud.world)
 	if info.is_empty():
 		return
 	_draw_panel(info)
@@ -91,13 +137,14 @@ func _draw_panel(info: Dictionary) -> void:
 	var x0 := size.x - W - 14.0
 	var y0 := 12.0 if int(Settings.get_v("perf")) < 1 else 34.0  # clear of the frame-rate readout
 	var objs: Array = info.get("objs", [])
+	var adv := bool(info.get("adviser", false))
 	# measure first: each objective's text wraps
 	var rows := []
 	var h := 50.0
 	var folded := 0
 	var lost := 0
 	for o in objs:
-		if _folded(o):
+		if not adv and _folded(o):  # (the adviser shows its own done a moment, then drops it)
 			folded += 1
 			if int(o[2]) == MissionDirector.FAILED:
 				lost += 1
@@ -112,12 +159,34 @@ func _draw_panel(info: Dictionary) -> void:
 	if left >= 0.0:
 		left -= hud.world.time - hud.world.mission_rx_t if int(info.get("over", 0)) == 0 else 0.0
 		h += 24.0
+	# the adviser's word, under its suggestions
+	var word: String = Keys.fill(hud.world.adviser.current()) if adv else ""
+	var word_lines: Array = MapSymbols.wrap(word, 13, 400, W - 26.0) if word != "" else []
+	if not word_lines.is_empty():
+		h += 4.0 + word_lines.size() * 17.0
 	need_h = h + y0 - 12.0
-	# the operation, the mission and the clock
-	var el := elapsed(info)
-	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT)
-	var clock := "%02d:%02d" % [int(el) / 60, int(el) % 60]
-	UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(clock, 13), y0 + 12), clock, 13, UiKit.TEXT)
+	_panel = Rect2(x0 - 8.0, y0 - 4.0, W + 16.0, h + 4.0) if bool(info.get("adviser", false)) else Rect2()
+	# the operation, the mission and the clock (the adviser has no clock)
+	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT if not adv else UiKit.DIM)
+	if not adv:
+		var el := elapsed(info)
+		var clock := "%02d:%02d" % [int(el) / 60, int(el) % 60]
+		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(clock, 13), y0 + 12), clock, 13, UiKit.TEXT)
+	else:
+		# a faint × to close it for this battle; with the pointer over the
+		# panel, "don't show again" beside it
+		var mp := get_local_mouse_position()
+		var c := Vector2(x0 + W - 5.0, y0 + 8.0)
+		_close = Rect2(c - Vector2(11, 11), Vector2(22, 22))
+		var xc := UiKit.TEXT if _close.has_point(mp) else (UiKit.DIM if _over else UiKit.FAINT)
+		draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), xc, 1.4, true)
+		draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), xc, 1.4, true)
+		_never = Rect2()
+		if _over:
+			var nt := "DON'T SHOW AGAIN"
+			var nw := UiKit.mono_w(nt, 10)
+			_never = Rect2(Vector2(x0 + W - 22.0 - nw - 4.0, y0), Vector2(nw + 8.0, 18.0))
+			UiKit.mono_at(self, Vector2(x0 + W - 22.0 - nw, y0 + 12), nt, 10, UiKit.TEXT if _never.has_point(mp) else UiKit.FAINT)
 	UiKit.caps_at(self, Vector2(x0, y0 + 34), String(info.get("title", "")), 17, UiKit.TEXT)
 	UiKit.rule(self, Vector2(x0, y0 + 43.5), Vector2(x0 + W, y0 + 43.5))
 	var y := y0 + 58.0
@@ -141,7 +210,7 @@ func _draw_panel(info: Dictionary) -> void:
 			MissionDirector.FAILED:
 				col = UiKit.BAD
 				mark_col = UiKit.BAD
-		if bool(o[7]) and st == MissionDirector.ACTIVE:
+		if bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
 			col = UiKit.DIM
 		# the mark: its letter in a diamond, a tick when it's done, a cross when lost
 		var mc := Vector2(x0 + 9, y - 4)
@@ -166,7 +235,7 @@ func _draw_panel(info: Dictionary) -> void:
 			var tw := minf(UiKit.text_width(String(lines[0]), 13, 400), W - 110.0)
 			draw_line(Vector2(x0 + 26, y - 4), Vector2(x0 + 26 + tw, y - 4), UiKit.fa(col, 0.6), 1.0)
 		var pt := String(o[6])
-		if pt == "" and bool(o[7]) and st == MissionDirector.ACTIVE:
+		if pt == "" and bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
 			UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w("OPTIONAL", 10), y), "OPTIONAL", 10, UiKit.FAINT)
 		if pt != "" and st == MissionDirector.ACTIVE:
 			var pu := pt.to_upper()
@@ -179,6 +248,17 @@ func _draw_panel(info: Dictionary) -> void:
 		UiKit.caps_at(self, Vector2(x0, y + 8), "Time left", 11, lc)
 		var tl := "%02d:%02d" % [int(left) / 60, int(left) % 60]
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(tl, 13), y + 8), tl, 13, lc)
+		y += 24.0
+	if not word_lines.is_empty():
+		# a quiet word: ruled off from the suggestions as the title is, and set
+		# in line with their text, an accent bar beside it in the marks' column
+		var ry := y - 8.5
+		UiKit.rule(self, Vector2(x0, ry), Vector2(x0 + W, ry))
+		var wy := ry + 20.0
+		draw_rect(Rect2(x0 + 8, wy - 11.0, 2, word_lines.size() * 17.0 - 2.0), UiKit.ACCENT)
+		for ln: Variant in word_lines:
+			UiKit.text(self, Vector2(x0 + 26, wy), String(ln), 13, UiKit.DIM, 400)
+			wy += 17.0
 
 
 ## A finished objective that has had its moment: off the list.

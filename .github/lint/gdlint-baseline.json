@@ -18,8 +18,7 @@
     "function-argument-name": 6
   },
   "scripts/game/building_depot.gd": {
-    "function-variable-name": 3,
-    "unused-argument": 1
+    "function-variable-name": 3
   },
   "scripts/game/building_fences.gd": {
     "unused-argument": 2
@@ -145,9 +144,6 @@
   "scripts/game/trench_net.gd": {
     "class-variable-name": 1
   },
-  "scripts/game/tutorial_mission.gd": {
-    "unused-argument": 1
-  },
   "scripts/game/vehicle.gd": {
     "function-variable-name": 1
   },
@@ -156,9 +152,6 @@
   },
   "scripts/game/vehicles/vm_attack.gd": {
     "function-variable-name": 17
-  },
-  "scripts/game/vehicles/vm_boat.gd": {
-    "unused-argument": 1
   },
   "scripts/game/vehicles/vm_core.gd": {
     "unused-argument": 1
@@ -174,14 +167,10 @@
     "unused-argument": 1
   },
   "scripts/game/vehicles/vm_nato.gd": {
-    "function-variable-name": 2,
-    "unused-argument": 1
+    "function-variable-name": 2
   },
   "scripts/game/vehicles/vm_plane.gd": {
     "unparsed": 1
-  },
-  "scripts/game/vehicles/vm_ships.gd": {
-    "unused-argument": 1
   },
   "scripts/game/vfx.gd": {
     "unparsed": 1
@@ -212,8 +201,7 @@
     "unparsed": 1
   },
   "scripts/ui/field_manual.gd": {
-    "function-variable-name": 1,
-    "unused-argument": 1
+    "function-variable-name": 1
   },
   "scripts/ui/hud.gd": {
     "function-variable-name": 1,
@@ -224,9 +212,6 @@
   },
   "scripts/ui/hud_overlay.gd": {
     "unused-argument": 2
-  },
-  "scripts/ui/hud_pointer_overlay.gd": {
-    "unused-argument": 1
   },
   "scripts/ui/map_symbols.gd": {
     "unparsed": 1

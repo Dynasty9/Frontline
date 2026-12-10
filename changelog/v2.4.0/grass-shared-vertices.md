@@ -1,5 +1,5 @@
 +++
-title = "Grass, reeds and bushes cost the graphics card less"
+title = "Grass, reeds and bushes are cheaper to draw"
 summary = "Each grass clump, reed bed and bush now shares the corners of its blades and leaves between their triangles, so the card places far fewer points for the same picture."
 kind = "improved"
 +++

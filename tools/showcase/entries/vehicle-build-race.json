@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/vehicle-build-race.md",
+  "summary": "Mats.breathe() read the shared Mats.slicer twice; the main thread could clear it between the null check and the call. It now reads it once.",
+  "medium": "measurement",
+  "stage": "Godot 4.7.2 headless unit tests vehicle_lod and vehicle_detail.",
+  "rationale": "A race in background building with nothing to see: the fix is the evidence.",
+  "source_ref": "claude/breathe-race-fix",
+  "sources": [],
+  "output": null
+}

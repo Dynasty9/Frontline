@@ -1,5 +1,5 @@
 +++
-title = "Less work during busy battles"
+title = "Smoother busy battles"
 summary = "Busy battles spend less time maintaining routes and rebuilding animated combat markers."
 kind = "improved"
 
