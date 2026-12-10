@@ -91,15 +91,25 @@ class BatchMeshes:
 	var lods: Array[Array] = []  # each one's lod list (Mats.LOD_LADDER), [] for none
 	var iota := PackedInt32Array()  # (Mats._iota as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
+	var levels: Array[Dictionary] = []  # each one's levels, till its mesh is filled
 	var task := -1
 
 	func run() -> void:
+		levels.resize(arrays.size())
 		for i in arrays.size():
 			var surface := arrays[i]
-			var levels := Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-			made[i] = mesh
+			levels[i] = Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
+			if Mats.workers_fill_meshes:
+				_fill(i)
+
+	## (main thread, once run is done) The meshes the worker couldn't fill.
+	func fill_rest() -> void:
+		if not Mats.workers_fill_meshes:
+			for i in arrays.size():
+				_fill(i)
+
+	func _fill(i: int) -> void:
+		made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[i], [], levels[i], Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -956,6 +966,11 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		arrays[Mesh.ARRAY_NORMAL] = n
 		making.arrays.append(arrays)
 	making.made.resize(making.arrays.size())
+	# (the meshes made here and only filled on the worker: a new mesh takes a
+	# slot in the renderer's list of meshes, which on the dummy renderer the
+	# tests use isn't safe from two threads at once)
+	for i in making.made.size():
+		making.made[i] = ArrayMesh.new()
 	making.iota = Mats._iota
 	if now or OS.has_feature("nothreads"):
 		making.run()
@@ -966,6 +981,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 
 ## The block's finished meshes hung under its (hidden) holder.
 func _hang_meshes(job: BatchJob) -> void:
+	job.making.fill_rest()
 	var made := job.making.made
 	for i in job.keys.size():
 		var key = job.keys[i]

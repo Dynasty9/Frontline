@@ -12,7 +12,6 @@ const BARE_MAX := 0.05
 ## their triangles that is (December 2026). Lower a share as one gets better,
 ## and take a kind off once it's under BARE_MAX.
 const KNOWN := {
-	"bld/helipad": 0.06,  # (its edge lights and markings, in their own materials)
 	"bld/bunker": 0.10,
 	"bld/camo_net": 0.48,  # (the net itself: a cloth of its own)
 }
@@ -34,7 +33,7 @@ func _check(kind: String, root: Node3D, seen: Dictionary) -> void:
 
 func test_every_vehicle_car_and_wreck_has_levels_of_detail() -> void:
 	var seen := {}
-	for kind in VehicleModels.family_keys():
+	for kind in VmCore.KEYS + VehicleModels.family_keys():
 		_check("veh/" + kind, VehicleModels.build(kind, 0, 3).root, seen)
 	for v in 5:
 		_check("car/%d" % v, VehicleModels.build_car(v, Color(0.36, 0.16, 0.12)).root, seen)

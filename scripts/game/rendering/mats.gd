@@ -320,7 +320,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	m.shader = shader()
 	m.set_shader_parameter("noise_tex", noise_tex())
 	var finish := kind.get_file().trim_prefix("cast_")
-	if finish in ["camo_tank", "camo_tank_rebel", "abrams_olive", "abrams_sand", "abrams_scorched"]:
+	if finish in ["camo_tank", "camo_tank_rebel", "camo_ru", "abrams_olive", "abrams_sand", "abrams_scorched"]:
 		m.set_shader_parameter("worn_armour", true)
 		m.set_shader_parameter("wear_tex", load("res://assets/vehicles/steel-wear.jpg"))
 	if finish.begins_with("abrams_"):
@@ -722,7 +722,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		# (a surface that can't go into the shadow proxy needs the whole mesh
 		# casting, so then it all does, as before)
 		var casters2 := _shadow_casters(groups)
-		if casters2.size() >= 2 and casters2.size() == _casting(groups):
+		if not casters2.is_empty() and casters2.size() == _casting(groups):
 			_shadow_proxy(root, groups, casters2)
 			_cast_through_proxy(mi2, shadow)
 		return
@@ -767,6 +767,14 @@ static var async_meshes := OS.get_environment("FL_ASYNC_MESH") != "0" \
 	and int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)) == 2 \
 	and RenderingServer.get_current_rendering_driver_name() != "dummy"
 
+## Whether a worker thread may fill a mesh made on the main thread
+## (add_surface_from_arrays). Not on the dummy renderer the tests run on: its
+## list of meshes isn't thread-safe, and a worker looking its mesh up while the
+## main thread made another (the list growing, moved in memory) now and then
+## lost the surface, so a later merge read the mesh back empty. There the main
+## thread fills it as it picks it up.
+static var workers_fill_meshes := RenderingServer.get_current_rendering_driver_name() != "dummy"
+
 ## Set while whoever takes the steps can't wait for a frame (a chunk finished
 ## at once): a MeshJob then waits for its worker there and then.
 static var steps_block := false
@@ -800,6 +808,10 @@ class MeshJob extends RefCounted:
 			_arrays = a[0]
 			_lods = a[1]
 			_flags = a[2]
+			# (made here and only filled on the worker: a new mesh takes a
+			# slot in the renderer's list of meshes, which on the dummy
+			# renderer the tests use isn't safe from two threads at once)
+			_am = ArrayMesh.new()
 			_task = WorkerThreadPool.add_task(_build, false, "merged mesh")
 			if not Mats.steps_block:
 				return false
@@ -813,9 +825,7 @@ class MeshJob extends RefCounted:
 		return true
 
 	func _build() -> void:
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
-		_am = am
+		_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
 
 
 static func _job_step(job: MeshJob) -> bool:
@@ -1045,6 +1055,9 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 ## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
 ## million triangles lighter and looked the same.
 const SHADOW_LOD_BIAS := 0.25
+## The same for a distant mesh's shadow (attach_distance_lod): from 100 m
+## out a cascade's texel is wider than the detail its first levels keep.
+const DISTANT_SHADOW_LOD_BIAS := 0.1
 
 
 ## The parts that went into the merged meshes let go of their meshes now, and
@@ -1113,13 +1126,26 @@ static func attach_distance_lod(root: Node3D, distance: float, originals: Array,
 	coarse.visibility_range_begin_margin = LOD_FADE
 	coarse.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	coarse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var casts := false
 	for original: MeshInstance3D in originals:
 		original.visibility_range_end = distance
 		original.visibility_range_end_margin = LOD_FADE
 		original.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if shadow_of(original) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			coarse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			casts = true
 	root.add_child(coarse)
+	if casts:
+		# Its shadow from the same mesh, shadows only, stepping down its levels
+		# of detail sooner (as a shadow proxy does): cast by the distant mesh
+		# itself, a vehicle 100 to 600 m off drew its finest level, some ten
+		# thousand triangles, into each cascade, when a few hundred cast the
+		# same shadow. Most vehicles in a battle are that far off.
+		var shade := shadow_proxy_of(mesh)
+		shade.name = &"DistantShadow"
+		shade.lod_bias = DISTANT_SHADOW_LOD_BIAS
+		shade.visibility_range_begin = distance
+		shade.visibility_range_begin_margin = LOD_FADE
+		root.add_child(shade)
 
 
 ## Distant meshes already made, by what went into them (see _bake_groups).
@@ -1161,14 +1187,16 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
+	# (its mesh made here and only filled on the worker, as MeshJob's)
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals, ArrayMesh.new()), false, "distant mesh")}
 
 
 ## _make_distant, and its mesh made there too (the importer keeps it, so
 ## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
-static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool) -> void:
+static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
 	_make_distant(arrays, importer, material, unit_normals)
-	importer.get_mesh()
+	if workers_fill_meshes:
+		importer.get_mesh(into)
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -2684,6 +2712,10 @@ static func _preset(kind: String) -> Dictionary:
 			return {"pattern": CAMO, "col_a": Color("a29471") if sand else Color("707447"), "col_b": Color("918060") if sand else Color("514a35"), "col_c": Color("ae9d7c") if sand else Color("393e30"), "col_d": Color("978665") if sand else Color("939068"), "scale": 0.60, "rough": 0.82, "metal": 0.12, "bump": 0.52, "grime": 0.72, "local_space": true}
 		"camo_tank":
 			return {"pattern": CAMO, "col_a": Color(0.3, 0.32, 0.23), "col_b": Color(0.27, 0.29, 0.21), "col_c": Color(0.31, 0.29, 0.22), "col_d": Color(0.21, 0.21, 0.17), "scale": 0.7, "rough": 0.68, "metal": 0.25, "bump": 0.6, "grime": 0.9, "local_space": true}
+		"camo_ru":
+			# the Russian Army's protective green (4BO): one flat colour from
+			# the factory, the mottling only fading and touch-up paint
+			return {"pattern": CAMO, "col_a": Color(0.25, 0.3, 0.18), "col_b": Color(0.24, 0.29, 0.175), "col_c": Color(0.26, 0.305, 0.185), "col_d": Color(0.23, 0.275, 0.165), "scale": 0.7, "rough": 0.7, "metal": 0.22, "bump": 0.6, "grime": 0.9, "local_space": true}
 		"camo_tank_rebel":
 			return {"pattern": CAMO, "col_a": Color(0.46, 0.42, 0.32), "col_b": Color(0.41, 0.37, 0.28), "col_c": Color(0.44, 0.39, 0.29), "col_d": Color(0.32, 0.29, 0.22), "scale": 0.6, "rough": 0.68, "metal": 0.25, "bump": 0.6, "grime": 0.9, "local_space": true}
 		"fabric":

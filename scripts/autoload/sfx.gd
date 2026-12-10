@@ -209,6 +209,11 @@ func _recipes() -> Array:
 		["far_boom_1", _far_boom],
 		["far_boom_2", _far_boom],
 		["far_boom_3", _far_boom],
+		# under a shell's bang, heard close (blast_layers)
+		["boom_sub_0", _boom_sub],
+		["boom_sub_1", _boom_sub],
+		["debris_rain_0", _debris_rain],
+		["debris_rain_1", _debris_rain],
 		["snap_0", _snap],
 		["snap_1", _snap],
 		["snap_2", _snap],
@@ -378,6 +383,57 @@ func _roll_on(sname: String, heard: float, bus: StringName, now: int) -> void:
 		var sound := stream(far_name)
 		if sound:
 			_far_now(sound, level, 1.0, 0.0, bus)
+
+
+## The layers under a shell's bang, chosen by how far off it is (Fx._explode
+## plays the bang itself): close in, a deep thump felt in the chest and,
+## after it, the earth it threw raining back down; further off, the roll of
+## it coming back off the hills. Close and heavy, it drowns the ambience
+## for a moment, as a real one does the birds and the wind.
+func blast_layers(pos: Vector3, size: float, bus := &"Effects") -> void:
+	if not enabled:
+		return
+	var e := ear_at()
+	if e == Vector3.INF:
+		return
+	var d := e.distance_to(pos)
+	var heavy := clampf((size - 0.6) / 1.8, 0.0, 1.0)
+	if d < 220.0 and size >= 0.6:
+		play("boom_sub_%d" % (randi() % 2), pos, lerpf(-6.0, 3.0, heavy), lerpf(1.2, 0.85, heavy), bus)
+	if d < 70.0 and size >= 0.8:
+		play("debris_rain_%d" % (randi() % 2), pos, lerpf(-12.0, -4.0, heavy), 1.0, bus, true, randf_range(0.3, 0.5))
+	if d > 60.0 and d < EFFECT_RANGE and size >= 0.8:
+		var late := travel_time(pos) + randf_range(0.25, 0.7)
+		_due.append([Time.get_ticks_msec() + int(late * 1000.0), true, "far_boom_%d" % (randi() % FAR_BOOMS), Vector3.ZERO, lerpf(-20.0, -11.0, heavy) - d / 60.0, 1.0, bus])
+		set_process(true)
+	var reach := 45.0 + 35.0 * heavy
+	if d < reach:
+		duck(lerpf(5.0, 12.0, heavy) * (1.0 - d / reach))
+
+
+var _duck_fx: AudioEffectAmplify
+var _duck_tw: Tween
+
+
+## Pulls the ambience (wind, birds, the far-off battle) down by `db` and lets
+## it come back over a couple of seconds.
+func duck(db: float) -> void:
+	if not enabled or db < 0.5:
+		return
+	if _duck_fx == null:
+		var bi := AudioServer.get_bus_index(&"Ambience")
+		if bi < 0:
+			return
+		_duck_fx = AudioEffectAmplify.new()
+		AudioServer.add_bus_effect(bi, _duck_fx)
+	if -_duck_fx.volume_db >= db:
+		return  # (already under a heavier one)
+	if _duck_tw:
+		_duck_tw.kill()
+	_duck_fx.volume_db = -db
+	_duck_tw = create_tween()
+	_duck_tw.tween_interval(0.35)
+	_duck_tw.tween_property(_duck_fx, "volume_db", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
 
 
 ## A round going past close by: the supersonic crack of it, heard before the
@@ -810,6 +866,63 @@ func _far_boom(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		s[i] -= h
 		s[i] *= clampf(float(n - i) / (0.3 * RATE), 0.0, 1.0)
 	return _wav(_peak(s, 0.85))
+
+
+## The pressure of a heavy shell, felt as much as heard: a deep thump falling
+## fast in pitch under the bang (blast_layers), with no crack of its own.
+func _boom_sub(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var dur := rng.randf_range(1.2, 1.5)
+	var n := int(dur * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f_end := rng.randf_range(30.0, 38.0)
+	var phase := 0.0
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		phase += TAU * (f_end + 55.0 * exp(-t * 9.0)) / RATE
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.03
+		lp2 += (lp - lp2) * 0.03
+		var env := (1.0 - exp(-t * 400.0)) * (0.85 * exp(-t * 3.2) + 0.15 * exp(-t * 1.1))
+		# (a little rounded off at the top, as a speaker pushed hard does)
+		s[i] = tanh((sin(phase) + lp2 * 9.0) * env * 1.6)
+	for i in n:
+		s[i] *= clampf(float(n - 1 - i) / (0.15 * RATE), 0.0, 1.0)
+	return _wav(_peak(s, 0.95))
+
+
+## The earth a shell threw coming back down round you: a patter of clods
+## and grit, thickest a moment after the bang and thinning over a couple of
+## seconds, over the soft hiss of sand and dust settling.
+func _debris_rain(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var dur := 2.6
+	var n := int(dur * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var hiss := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		hiss += (rng.randf_range(-1.0, 1.0) - hiss) * 0.25
+		s[i] = hiss * 0.05 * smoothstep(0.0, 0.35, t) * exp(-maxf(0.0, t - 0.5) * 1.6)
+	for h in 90:
+		# (most land early, a few stragglers late)
+		var at := 0.04 + pow(rng.randf(), 1.7) * 2.2
+		var start := int(at * RATE)
+		var big := rng.randf() < 0.22
+		var len_s := rng.randf_range(0.03, 0.07) if big else rng.randf_range(0.006, 0.02)
+		var level := rng.randf_range(0.25, 1.0) * (1.0 if big else 0.45) * exp(-at * 0.9)
+		var tone := rng.randf_range(90.0, 220.0)
+		var dark := rng.randf_range(0.08, 0.2) if big else rng.randf_range(0.25, 0.6)
+		var lp := 0.0
+		for i in range(start, mini(n, start + int(len_s * RATE))):
+			var t := float(i - start) / RATE
+			lp += (rng.randf_range(-1.0, 1.0) - lp) * dark
+			var knock := sin(TAU * tone * t) * 0.6 if big else 0.0
+			s[i] += (lp + knock) * level * exp(-t / len_s * 4.0) * minf(t * 3000.0, 1.0)
+	for i in n:
+		s[i] *= clampf(float(n - 1 - i) / (0.2 * RATE), 0.0, 1.0)
+	return _wav(_peak(s, 0.8))
 
 
 ## A rifle round going past close: a supersonic bullet drags a shock wave, heard

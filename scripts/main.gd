@@ -167,7 +167,9 @@ func _render_passes() -> Dictionary:
 ## --draw-census: which parts of the scene the draw calls go on. After the
 ## benchmark's report, hides the drawn instances of one owner (the nearest
 ## script above them: soldier batches, trees, buildings...) at a time for a few
-## frames and writes how many scene and shadow draw calls each was worth.
+## frames and writes how many scene and shadow draw calls each was worth,
+## and how much of the graphics card's time (gpu_ms; FL_CENSUS_BY_GPU sorts
+## by it, FL_CENSUS_SHADOWS takes away only the owner's shadows).
 ## Diagnostic only: the battle carries on underneath, so it is approximate.
 func _draw_census(path: String) -> void:
 	await get_tree().create_timer(4.0).timeout  # (after the benchmark's screenshot)
@@ -197,6 +199,10 @@ func _draw_census(path: String) -> void:
 			(by_owner[key] as Array).append(n)
 		for c in n.get_children():
 			stack.append(c)
+	# FL_CENSUS_SHADOWS: take away only an owner's shadows (what its casting
+	# costs), not the owner itself
+	var shadows_only := OS.has_environment("FL_CENSUS_SHADOWS")
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	for i in 3:
 		await get_tree().process_frame
 	var all := _render_passes()
@@ -237,24 +243,42 @@ func _draw_census(path: String) -> void:
 			surfaces += k
 			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				casters += k
+		# (each owner against a frame of its own just before: the battle goes on
+		# underneath, and one total taken at the start drifts)
+		var gpu_with := await _census_frames()
+		all = _render_passes()
+		var was := {}
 		for n: Variant in nodes:
 			if is_instance_valid(n):
-				(n as Node3D).visible = false
-		for i in 3:
-			await get_tree().process_frame
+				if shadows_only:
+					was[n] = (n as GeometryInstance3D).cast_shadow
+				else:
+					was[n] = (n as Node3D).visible
+				if shadows_only:
+					(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				else:
+					(n as Node3D).visible = false
+		var gpu_without := await _census_frames()
 		var without := _render_passes()
-		for n: Variant in nodes:
+		for n: Variant in was:
 			if is_instance_valid(n):
-				(n as Node3D).visible = true
+				if shadows_only:
+					(n as GeometryInstance3D).cast_shadow = was[n]
+				else:
+					(n as Node3D).visible = was[n]
 		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
 			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
 			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
 			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives),
-			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives)})
+			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives),
+			"gpu_ms": snappedf(gpu_with - gpu_without, 0.01)})
 		for i in 2:
 			await get_tree().process_frame
 	var by_shadow := OS.has_environment("FL_CENSUS_BY_SHADOW")  # (the shadow pass's triangles first: what to give lighter shadows)
+	var by_gpu := OS.has_environment("FL_CENSUS_BY_GPU")  # (the graphics card's time first: what the frame waits on)
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if by_gpu:
+			return float(a.gpu_ms) > float(b.gpu_ms)
 		if by_shadow:
 			return int(a.shadow_primitives) > int(b.shadow_primitives)
 		return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
@@ -269,6 +293,83 @@ func _draw_census(path: String) -> void:
 				merging["unmerged"] = sv.call("unmerged_reasons")
 		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
 	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
+
+
+## --ground-profile (with FL_GROUND_PROFILE set, so the ground shader has its
+## parts behind bits: the atmosphere's GROUND_PARTS): what each part of the ground
+## shader costs the graphics card. Each part is switched off for a few frames,
+## against the frames just before with it on, over a few rounds; the median
+## difference is written out. Diagnostic only: the battle goes on underneath.
+func _ground_profile(path: String) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if world == null or world.atmo == null or world.atmo.ground_mat == null:
+		return
+	var mat: ShaderMaterial = world.atmo.ground_mat
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	var diffs := {}
+	for _pass in GROUND_PROFILE_ROUNDS:
+		# (named through the world: the menu's scripts mustn't name the game's classes, GameScripts)
+		var bits: Array = world.atmo.call(&"ground_profile_bits")
+		for b: Array in bits:
+			mat.set_shader_parameter("ground_skip", 0)
+			var with := await _census_frames()
+			mat.set_shader_parameter("ground_skip", 1 << int(b[1]))
+			var without := await _census_frames()
+			var part: String = b[0]
+			if not diffs.has(part):
+				diffs[part] = []
+			(diffs[part] as Array).append(with - without)
+	mat.set_shader_parameter("ground_skip", 0)
+	# and the mesh under it: how much of the cost is the grid's small far
+	# triangles (shaded in whole 2x2 quads) and its shadow casting
+	var atmo: Node = world.atmo
+	# (the grids' reaches against the built ones: less is cheaper)
+	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
+	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
+		["grids to 110/160/220 m", Vector3(110, 160, 220)], ["no ground shadows", Vector3(-1, 0, 0)]]
+	for _pass in GROUND_PROFILE_ROUNDS:
+		for t: Array in trials:
+			var with := await _census_frames()
+			var ranges: Vector3 = t[1]
+			if ranges.x < 0.0:
+				atmo.call(&"ground_shadow_trial", false)
+			else:
+				atmo.call(&"ground_grid_trial", ranges)
+			var without := await _census_frames()
+			atmo.call(&"ground_shadow_trial", true)
+			atmo.call(&"ground_grid_trial", Vector3.ZERO)
+			var part: String = t[0]
+			if not diffs.has(part):
+				diffs[part] = []
+			(diffs[part] as Array).append(with - without)
+	var rows := []
+	for part: String in diffs:
+		var d: Array = diffs[part]
+		d.sort()
+		rows.append({"part": part, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
+	# (in the order they were taken: the cuts read down the shader)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))
+	print("GROUND PROFILE ", JSON.stringify(rows))
+
+
+const GROUND_PROFILE_ROUNDS := 3
+
+
+## A few frames let pass for a change to reach the renderer, then the
+## graphics card's mean time a frame over the next few (ms).
+func _census_frames() -> float:
+	for i in 3:
+		await get_tree().process_frame
+	var sum := 0.0
+	for i in CENSUS_GPU_FRAMES:
+		await get_tree().process_frame
+		sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	return sum / CENSUS_GPU_FRAMES
+
+
+const CENSUS_GPU_FRAMES := 8
 
 
 func _frame_change_report(values: Array[float]) -> Dictionary:
@@ -1375,7 +1476,7 @@ func _model_sheet_tick() -> void:
 	var keys: Array[String] = []
 	# (a family's models are listed in its builder, scripts/game/vehicles/vm_<family>.gd;
 	# the fixed-wing ones span several builders, which VehicleModels gathers)
-	if spec in ["nato", "csat", "indep", "civ", "heli", "boat"]:
+	if spec in ["nato", "csat", "usarmy", "russia", "indep", "civ", "heli", "boat"]:
 		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vm_%s.gd" % spec).KEYS)
 	elif spec == "plane":
 		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").plane_keys())
@@ -1652,6 +1753,8 @@ func _process(_dt: float) -> void:
 					report_file.store_string(JSON.stringify(report, "\t"))
 				if args.has("draw-census") and world.has_view:
 					_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
+				elif args.has("ground-profile") and world.has_view:
+					_ground_profile(String(args["perf-json"]).get_basename() + ".ground.json")
 			var samples: Array[float] = world.measured_ticks
 			if not samples.is_empty():
 				samples.sort()

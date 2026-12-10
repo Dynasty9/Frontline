@@ -140,7 +140,7 @@ static func _rings(outlines: Array, ys: Array) -> Array:
 
 
 ## A ring across x at z from (x, y) pairs.
-static func _rz(pairs: Array, z: float) -> PackedVector3Array:
+static func ring_z(pairs: Array, z: float) -> PackedVector3Array:
 	var r := PackedVector3Array()
 	for i in range(0, pairs.size(), 2):
 		r.append(Vector3(pairs[i], pairs[i + 1], z))
@@ -1293,8 +1293,8 @@ static func _t55(k: VehicleModels, team: int, rng_seed: int) -> void:
 	k._add(t, VehicleModels.solid(dome, "core_t55_dome", true), "cast_" + cam, null, Vector3.ZERO)
 	# the cast mantlet in the dome's front and the canvas boot over the gun
 	var gy := 0.4
-	k._add(t, VehicleModels.solid([_rz([-0.36, gy - 0.26, 0.36, gy - 0.26, 0.42, gy - 0.1, 0.42, gy + 0.14, 0.3, gy + 0.28, -0.3, gy + 0.28, -0.42, gy + 0.14, -0.42, gy - 0.1], -0.85),
-		_rz([-0.3, gy - 0.22, 0.3, gy - 0.22, 0.36, gy - 0.08, 0.36, gy + 0.1, 0.26, gy + 0.22, -0.26, gy + 0.22, -0.36, gy + 0.1, -0.36, gy - 0.08], -1.24)], "core_t55_mant"), cam, null, Vector3.ZERO)
+	k._add(t, VehicleModels.solid([VmCore.ring_z([-0.36, gy - 0.26, 0.36, gy - 0.26, 0.42, gy - 0.1, 0.42, gy + 0.14, 0.3, gy + 0.28, -0.3, gy + 0.28, -0.42, gy + 0.14, -0.42, gy - 0.1], -0.85),
+		VmCore.ring_z([-0.3, gy - 0.22, 0.3, gy - 0.22, 0.36, gy - 0.08, 0.36, gy + 0.1, 0.26, gy + 0.22, -0.26, gy + 0.22, -0.36, gy + 0.1, -0.36, gy - 0.08], -1.24)], "core_t55_mant"), cam, null, Vector3.ZERO)
 	# the 100 mm: the long tapering barrel, the fume extractor near the muzzle
 	var trunnion := Vector3(0, gy, -1.38)
 	k.gun_mount = k._pivot(t, trunnion)
@@ -2021,8 +2021,10 @@ static func _shield_face(k: VehicleModels, t: Node3D, yaw: float, apothem: float
 ## deck aft with its louvres, the water-jet's flap in the stern; the small
 ## conical BPU-1 turret over the second axle with the KPVT and its coaxial
 ## PKT, six smoke dischargers across its back.
-static func _btr80(k: VehicleModels, team: int, rng_seed := 0) -> void:
-	var cam := _cam(team)
+## turret: false leaves the turret ring bare for another turret (the
+## BTR-82A's BPPU); paint: the hull's finish in place of the side's own.
+static func _btr80(k: VehicleModels, team: int, rng_seed := 0, turret := true, paint := "") -> void:
+	var cam := _cam(team) if paint == "" else paint
 	var m := k.root
 	var wr := 0.53
 	var axles := [-2.36, -1.01, 0.54, 1.89]
@@ -2164,6 +2166,8 @@ static func _btr80(k: VehicleModels, team: int, rng_seed := 0) -> void:
 		_shackle(k, m, Vector3(s * 0.45, 0.7, 3.44), 1.0)
 	_antenna(k, m, Vector3(0.85, roof, 3.25), 2.4)
 	_antenna(k, m, Vector3(-0.85, roof, 3.25), 1.6)
+	if not turret:
+		return
 	# --- the BPU-1 turret: a low cone, the mantlet, the KPVT and the PKT
 	var t := k._pivot(m, Vector3(0, roof, -1.15))
 	k.turret = t

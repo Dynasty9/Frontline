@@ -1,0 +1,597 @@
+diff --git a/core/math/basis.cpp b/core/math/basis.cpp
+index 48bba25..f1efe4a 100644
+--- a/core/math/basis.cpp
++++ b/core/math/basis.cpp
+@@ -476,7 +476,7 @@ Vector3 Basis::get_euler(EulerOrder p_order) const {
+ 					if (rows[1][0] == 0 && rows[0][1] == 0 && rows[1][2] == 0 && rows[2][1] == 0 && rows[1][1] == 1) {
+ 						// return the simplest form (human friendlier in editor and scripts)
+ 						euler.x = 0;
+-						euler.y = std::atan2(rows[0][2], rows[0][0]);
++						euler.y = Math::atan2(rows[0][2], rows[0][0]);
+ 						euler.z = 0;
+ 					} else {
+ 						euler.x = Math::atan2(-rows[1][2], rows[2][2]);
+@@ -541,22 +541,22 @@ Vector3 Basis::get_euler(EulerOrder p_order) const {
+ 					// is this a pure X rotation?
+ 					if (rows[1][0] == 0 && rows[0][1] == 0 && rows[0][2] == 0 && rows[2][0] == 0 && rows[0][0] == 1) {
+ 						// return the simplest form (human friendlier in editor and scripts)
+-						euler.x = std::atan2(-m12, rows[1][1]);
++						euler.x = Math::atan2(-m12, rows[1][1]);
+ 						euler.y = 0;
+ 						euler.z = 0;
+ 					} else {
+-						euler.x = std::asin(-m12);
+-						euler.y = std::atan2(rows[0][2], rows[2][2]);
+-						euler.z = std::atan2(rows[1][0], rows[1][1]);
++						euler.x = Math::asin(-m12);
++						euler.y = Math::atan2(rows[0][2], rows[2][2]);
++						euler.z = Math::atan2(rows[1][0], rows[1][1]);
+ 					}
+ 				} else { // m12 == -1
+ 					euler.x = Math::PI * 0.5f;
+-					euler.y = std::atan2(rows[0][1], rows[0][0]);
++					euler.y = Math::atan2(rows[0][1], rows[0][0]);
+ 					euler.z = 0;
+ 				}
+ 			} else { // m12 == 1
+ 				euler.x = -Math::PI * 0.5f;
+-				euler.y = -std::atan2(rows[0][1], rows[0][0]);
++				euler.y = -Math::atan2(rows[0][1], rows[0][0]);
+ 				euler.z = 0;
+ 			}
+ 
+diff --git a/core/math/math_funcs.h b/core/math/math_funcs.h
+index 43e4aac..df33109 100644
+--- a/core/math/math_funcs.h
++++ b/core/math/math_funcs.h
+@@ -34,36 +34,38 @@
+ #include "core/math/math_defs.h"
+ #include "core/typedefs.h"
+ 
++#include "core/math/portable_math.h"
++
+ #include <cmath>
+ 
+ namespace Math {
+ 
+ _ALWAYS_INLINE_ double sin(double p_x) {
+-	return std::sin(p_x);
++	return (decltype(p_x))PortableMath::sin(p_x);
+ }
+ _ALWAYS_INLINE_ float sin(float p_x) {
+-	return std::sin(p_x);
++	return (decltype(p_x))PortableMath::sin(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double cos(double p_x) {
+-	return std::cos(p_x);
++	return (decltype(p_x))PortableMath::cos(p_x);
+ }
+ _ALWAYS_INLINE_ float cos(float p_x) {
+-	return std::cos(p_x);
++	return (decltype(p_x))PortableMath::cos(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double tan(double p_x) {
+-	return std::tan(p_x);
++	return (decltype(p_x))PortableMath::tan(p_x);
+ }
+ _ALWAYS_INLINE_ float tan(float p_x) {
+-	return std::tan(p_x);
++	return (decltype(p_x))PortableMath::tan(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double sinh(double p_x) {
+-	return std::sinh(p_x);
++	return (decltype(p_x))PortableMath::sinh(p_x);
+ }
+ _ALWAYS_INLINE_ float sinh(float p_x) {
+-	return std::sinh(p_x);
++	return (decltype(p_x))PortableMath::sinh(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double sinc(double p_x) {
+@@ -81,70 +83,70 @@ _ALWAYS_INLINE_ float sincn(float p_x) {
+ }
+ 
+ _ALWAYS_INLINE_ double cosh(double p_x) {
+-	return std::cosh(p_x);
++	return (decltype(p_x))PortableMath::cosh(p_x);
+ }
+ _ALWAYS_INLINE_ float cosh(float p_x) {
+-	return std::cosh(p_x);
++	return (decltype(p_x))PortableMath::cosh(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double tanh(double p_x) {
+-	return std::tanh(p_x);
++	return (decltype(p_x))PortableMath::tanh(p_x);
+ }
+ _ALWAYS_INLINE_ float tanh(float p_x) {
+-	return std::tanh(p_x);
++	return (decltype(p_x))PortableMath::tanh(p_x);
+ }
+ 
+ // Always does clamping so always safe to use.
+ _ALWAYS_INLINE_ double asin(double p_x) {
+-	return p_x < -1 ? (-PI / 2) : (p_x > 1 ? (PI / 2) : std::asin(p_x));
++	return p_x < -1 ? (-PI / 2) : (p_x > 1 ? (PI / 2) : (decltype(p_x))PortableMath::asin(p_x));
+ }
+ _ALWAYS_INLINE_ float asin(float p_x) {
+-	return p_x < -1 ? (-(float)PI / 2) : (p_x > 1 ? ((float)PI / 2) : std::asin(p_x));
++	return p_x < -1 ? (-(float)PI / 2) : (p_x > 1 ? ((float)PI / 2) : (decltype(p_x))PortableMath::asin(p_x));
+ }
+ 
+ // Always does clamping so always safe to use.
+ _ALWAYS_INLINE_ double acos(double p_x) {
+-	return p_x < -1 ? PI : (p_x > 1 ? 0 : std::acos(p_x));
++	return p_x < -1 ? PI : (p_x > 1 ? 0 : (decltype(p_x))PortableMath::acos(p_x));
+ }
+ _ALWAYS_INLINE_ float acos(float p_x) {
+-	return p_x < -1 ? (float)PI : (p_x > 1 ? 0 : std::acos(p_x));
++	return p_x < -1 ? (float)PI : (p_x > 1 ? 0 : (decltype(p_x))PortableMath::acos(p_x));
+ }
+ 
+ _ALWAYS_INLINE_ double atan(double p_x) {
+-	return std::atan(p_x);
++	return (decltype(p_x))PortableMath::atan(p_x);
+ }
+ _ALWAYS_INLINE_ float atan(float p_x) {
+-	return std::atan(p_x);
++	return (decltype(p_x))PortableMath::atan(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double atan2(double p_y, double p_x) {
+-	return std::atan2(p_y, p_x);
++	return (decltype(p_x))PortableMath::atan2(p_y, p_x);
+ }
+ _ALWAYS_INLINE_ float atan2(float p_y, float p_x) {
+-	return std::atan2(p_y, p_x);
++	return (decltype(p_x))PortableMath::atan2(p_y, p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double asinh(double p_x) {
+-	return std::asinh(p_x);
++	return (decltype(p_x))PortableMath::asinh(p_x);
+ }
+ _ALWAYS_INLINE_ float asinh(float p_x) {
+-	return std::asinh(p_x);
++	return (decltype(p_x))PortableMath::asinh(p_x);
+ }
+ 
+ // Always does clamping so always safe to use.
+ _ALWAYS_INLINE_ double acosh(double p_x) {
+-	return p_x < 1 ? 0 : std::acosh(p_x);
++	return p_x < 1 ? 0 : (decltype(p_x))PortableMath::acosh(p_x);
+ }
+ _ALWAYS_INLINE_ float acosh(float p_x) {
+-	return p_x < 1 ? 0 : std::acosh(p_x);
++	return p_x < 1 ? 0 : (decltype(p_x))PortableMath::acosh(p_x);
+ }
+ 
+ // Always does clamping so always safe to use.
+ _ALWAYS_INLINE_ double atanh(double p_x) {
+-	return p_x <= -1 ? -INF : (p_x >= 1 ? INF : std::atanh(p_x));
++	return p_x <= -1 ? -INF : (p_x >= 1 ? INF : (decltype(p_x))PortableMath::atanh(p_x));
+ }
+ _ALWAYS_INLINE_ float atanh(float p_x) {
+-	return p_x <= -1 ? (float)-INF : (p_x >= 1 ? (float)INF : std::atanh(p_x));
++	return p_x <= -1 ? (float)-INF : (p_x >= 1 ? (float)INF : (decltype(p_x))PortableMath::atanh(p_x));
+ }
+ 
+ _ALWAYS_INLINE_ double sqrt(double p_x) {
+@@ -183,38 +185,38 @@ _ALWAYS_INLINE_ float ceil(float p_x) {
+ }
+ 
+ _ALWAYS_INLINE_ double pow(double p_x, double p_y) {
+-	return std::pow(p_x, p_y);
++	return (decltype(p_x))PortableMath::pow(p_x, p_y);
+ }
+ _ALWAYS_INLINE_ float pow(float p_x, float p_y) {
+-	return std::pow(p_x, p_y);
++	return (decltype(p_x))PortableMath::pow(p_x, p_y);
+ }
+ 
+ _ALWAYS_INLINE_ double log(double p_x) {
+-	return std::log(p_x);
++	return (decltype(p_x))PortableMath::log(p_x);
+ }
+ _ALWAYS_INLINE_ float log(float p_x) {
+-	return std::log(p_x);
++	return (decltype(p_x))PortableMath::log(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double log1p(double p_x) {
+-	return std::log1p(p_x);
++	return (decltype(p_x))PortableMath::log1p(p_x);
+ }
+ _ALWAYS_INLINE_ float log1p(float p_x) {
+-	return std::log1p(p_x);
++	return (decltype(p_x))PortableMath::log1p(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double log2(double p_x) {
+-	return std::log2(p_x);
++	return (decltype(p_x))PortableMath::log2(p_x);
+ }
+ _ALWAYS_INLINE_ float log2(float p_x) {
+-	return std::log2(p_x);
++	return (decltype(p_x))PortableMath::log2(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ double exp(double p_x) {
+-	return std::exp(p_x);
++	return (decltype(p_x))PortableMath::exp(p_x);
+ }
+ _ALWAYS_INLINE_ float exp(float p_x) {
+-	return std::exp(p_x);
++	return (decltype(p_x))PortableMath::exp(p_x);
+ }
+ 
+ _ALWAYS_INLINE_ bool is_nan(double p_val) {
+diff --git a/core/math/portable_math.h b/core/math/portable_math.h
+new file mode 100644
+index 0000000..9230d95
+--- /dev/null
++++ b/core/math/portable_math.h
+@@ -0,0 +1,346 @@
++/**************************************************************************/
++/*  portable_math.h                                                       */
++/**************************************************************************/
++/* Transcendental functions that give the same bits on every platform.    */
++/*                                                                        */
++/* The system maths libraries (glibc, the MSVC runtime, Apple's libm,     */
++/* emscripten's) round sin, cos, pow, exp, log and atan2 differently in   */
++/* the last bit, so a simulation replayed from its inputs on another      */
++/* system drifts apart. These are built only from + - * /, floor, sqrt,   */
++/* ldexp and frexp, which IEEE 754 makes exact everywhere, after the      */
++/* fdlibm/musl algorithms. Must be compiled without floating-point        */
++/* contraction (no fused multiply-add), as the build does.                */
++/**************************************************************************/
++
++#pragma once
++
++#include <cmath>
++#include <cstdint>
++
++namespace PortableMath {
++
++static constexpr double PIO2_1 = 0x1.921fb54400000p+0;
++static constexpr double PIO2_2 = 0x1.0b4611a600000p-34;
++static constexpr double PIO2_3 = 0x1.3198a2e000000p-69;
++static constexpr double INV_PIO2 = 0x1.45f306dc9c883p-1;
++static constexpr double S1 = -0x1.5555555555549p-3;
++static constexpr double S2 = 0x1.111111110f8a6p-7;
++static constexpr double S3 = -0x1.a01a019c161d5p-13;
++static constexpr double S4 = 0x1.71de357b1fe7dp-19;
++static constexpr double S5 = -0x1.ae5e68a2b9cebp-26;
++static constexpr double S6 = 0x1.5d93a5acfd57cp-33;
++static constexpr double C1 = 0x1.555555555554cp-5;
++static constexpr double C2 = -0x1.6c16c16c15177p-10;
++static constexpr double C3 = 0x1.a01a019cb1590p-16;
++static constexpr double C4 = -0x1.27e4f809c52adp-22;
++static constexpr double C5 = 0x1.1ee9ebdb4b1c4p-29;
++static constexpr double C6 = -0x1.8fae9be8838d4p-37;
++static constexpr double AT[11] = { 0x1.555555555550dp-2, -0x1.999999998ebc4p-3, 0x1.24924920083ffp-3, -0x1.c71c6fe231671p-4,
++	0x1.745cdc54c206ep-4, -0x1.3b0f2af749a6dp-4, 0x1.10d66a0d03d51p-4, -0x1.dde2d52defd9ap-5, 0x1.97b4b24760debp-5,
++	-0x1.2b4442c6a6c2fp-5, 0x1.0ad3ae322da11p-6 };
++static constexpr double ATAN_HI[4] = { 0x1.dac670561bb4fp-2, 0x1.921fb54442d18p-1, 0x1.f730bd281f69bp-1, 0x1.921fb54442d18p+0 };
++static constexpr double ATAN_LO[4] = { 0x1.a2b7f222f65e2p-56, 0x1.1a62633145c07p-55, 0x1.007887af0cbbdp-56, 0x1.1a62633145c07p-54 };
++static constexpr double LN2_HI = 0x1.62e42fee00000p-1;
++static constexpr double LN2_LO = 0x1.a39ef35793c76p-33;
++static constexpr double INV_LN2 = 0x1.71547652b82fep+0;
++static constexpr double P1 = 0x1.555555555553ep-3;
++static constexpr double P2 = -0x1.6c16c16bebd93p-9;
++static constexpr double P3 = 0x1.1566aaf25de2cp-14;
++static constexpr double P4 = -0x1.bbd41c5d26bf1p-20;
++static constexpr double P5 = 0x1.6376972bea4d0p-25;
++static constexpr double LG1 = 0x1.5555555555593p-1;
++static constexpr double LG2 = 0x1.999999997fa04p-2;
++static constexpr double LG3 = 0x1.2492494229359p-2;
++static constexpr double LG4 = 0x1.c71c51d8e78afp-3;
++static constexpr double LG5 = 0x1.7466496cb03dep-3;
++static constexpr double LG6 = 0x1.39a09d078c69fp-3;
++static constexpr double LG7 = 0x1.2f112df3e5244p-3;
++static constexpr double SQRT2 = 0x1.6a09e667f3bcdp+0;
++static constexpr double PI_D = 0x1.921fb54442d18p+1;
++
++inline double ksin(double x) {
++	double z = x * x;
++	double w = z * z;
++	double r = S2 + z * (S3 + z * S4) + z * w * (S5 + z * S6);
++	return x + z * x * (S1 + z * r);
++}
++
++inline double kcos(double x) {
++	double z = x * x;
++	double w = z * z;
++	double r = z * (C1 + z * (C2 + z * C3)) + w * w * (C4 + z * (C5 + z * C6));
++	double hz = 0.5 * z;
++	w = 1.0 - hz;
++	return w + (((1.0 - w) - hz) + z * r);
++}
++
++// x - n*pi/2 for the nearest whole n, with n's last two bits (the quarter).
++// Exact enough for |x| below about 2^20 * pi/2; past that the answer is
++// still the same on every platform, only less accurate.
++inline double reduce(double x, int &r_quarter) {
++	double n = std::floor(x * INV_PIO2 + 0.5);
++	r_quarter = (int)(int64_t)std::fmod(n, 4.0);
++	if (r_quarter < 0) {
++		r_quarter += 4;
++	}
++	return ((x - n * PIO2_1) - n * PIO2_2) - n * PIO2_3;
++}
++
++inline double sin(double x) {
++	if (!std::isfinite(x)) {
++		return NAN;
++	}
++	int q;
++	double r = reduce(x, q);
++	switch (q) {
++		case 0:
++			return ksin(r);
++		case 1:
++			return kcos(r);
++		case 2:
++			return -ksin(r);
++		default:
++			return -kcos(r);
++	}
++}
++
++inline double cos(double x) {
++	if (!std::isfinite(x)) {
++		return NAN;
++	}
++	int q;
++	double r = reduce(x, q);
++	switch (q) {
++		case 0:
++			return kcos(r);
++		case 1:
++			return -ksin(r);
++		case 2:
++			return -kcos(r);
++		default:
++			return ksin(r);
++	}
++}
++
++inline double tan(double x) {
++	return sin(x) / cos(x);
++}
++
++inline double atan(double x) {
++	if (std::isnan(x)) {
++		return NAN;
++	}
++	bool negative = std::signbit(x);
++	double a = std::fabs(x);
++	if (a >= 0x1p66) {
++		double v = ATAN_HI[3] + ATAN_LO[3];
++		return negative ? -v : v;
++	}
++	int id = -1;
++	if (a < 0.4375) {
++	} else if (a < 0.6875) {
++		id = 0;
++		a = (2.0 * a - 1.0) / (2.0 + a);
++	} else if (a < 1.1875) {
++		id = 1;
++		a = (a - 1.0) / (a + 1.0);
++	} else if (a < 2.4375) {
++		id = 2;
++		a = (a - 1.5) / (1.0 + 1.5 * a);
++	} else {
++		id = 3;
++		a = -1.0 / a;
++	}
++	double z = a * a;
++	double w = z * z;
++	double s1 = z * (AT[0] + w * (AT[2] + w * (AT[4] + w * (AT[6] + w * (AT[8] + w * AT[10])))));
++	double s2 = w * (AT[1] + w * (AT[3] + w * (AT[5] + w * (AT[7] + w * AT[9]))));
++	double out = id < 0 ? a - a * (s1 + s2) : ATAN_HI[id] - ((a * (s1 + s2) - ATAN_LO[id]) - a);
++	return negative ? -out : out;
++}
++
++inline double atan2(double y, double x) {
++	if (std::isnan(x) || std::isnan(y)) {
++		return NAN;
++	}
++	if (x == 0.0) {
++		if (y == 0.0) {
++			return std::signbit(x) ? (std::signbit(y) ? -PI_D : PI_D) : y;
++		}
++		return y > 0.0 ? PI_D / 2.0 : -PI_D / 2.0;
++	}
++	if (std::isinf(x) || std::isinf(y)) {
++		if (std::isinf(x) && std::isinf(y)) {
++			double v = x > 0.0 ? PI_D / 4.0 : 3.0 * PI_D / 4.0;
++			return y > 0.0 ? v : -v;
++		}
++		if (std::isinf(y)) {
++			return y > 0.0 ? PI_D / 2.0 : -PI_D / 2.0;
++		}
++		return x > 0.0 ? (std::signbit(y) ? -0.0 : 0.0) : (std::signbit(y) ? -PI_D : PI_D);
++	}
++	double a = atan(y / x);
++	if (x > 0.0) {
++		return a;
++	}
++	return std::signbit(y) ? a - PI_D : a + PI_D;
++}
++
++inline double asin(double x) {
++	if (x > 1.0 || x < -1.0) {
++		return NAN;
++	}
++	return atan2(x, std::sqrt((1.0 - x) * (1.0 + x)));
++}
++
++inline double acos(double x) {
++	if (x > 1.0 || x < -1.0) {
++		return NAN;
++	}
++	return atan2(std::sqrt((1.0 - x) * (1.0 + x)), x);
++}
++
++inline double exp(double x) {
++	if (std::isnan(x)) {
++		return NAN;
++	}
++	if (x > 709.782712893384) {
++		return INFINITY;
++	}
++	if (x < -745.1332191019411) {
++		return 0.0;
++	}
++	double k = std::floor(x * INV_LN2 + 0.5);
++	double hi = x - k * LN2_HI;
++	double lo = k * LN2_LO;
++	double r = hi - lo;
++	double rr = r * r;
++	double c = r - rr * (P1 + rr * (P2 + rr * (P3 + rr * (P4 + rr * P5))));
++	double y = 1.0 + (r * c / (2.0 - c) - lo + hi);
++	return std::ldexp(y, (int)k);
++}
++
++inline double log(double x) {
++	if (std::isnan(x) || x < 0.0) {
++		return NAN;
++	}
++	if (x == 0.0) {
++		return -INFINITY;
++	}
++	if (std::isinf(x)) {
++		return INFINITY;
++	}
++	int e;
++	double m = std::frexp(x, &e); // [0.5, 1)
++	m *= 2.0;
++	int k = e - 1;
++	if (m > SQRT2) {
++		m *= 0.5;
++		k += 1;
++	}
++	double f = m - 1.0;
++	double hfsq = 0.5 * f * f;
++	double s = f / (2.0 + f);
++	double z = s * s;
++	double w = z * z;
++	double t1 = w * (LG2 + w * (LG4 + w * LG6));
++	double t2 = z * (LG1 + w * (LG3 + w * (LG5 + w * LG7)));
++	double dk = (double)k;
++	return s * (hfsq + t1 + t2) + dk * LN2_LO - hfsq + f + dk * LN2_HI;
++}
++
++inline double pow(double x, double y) {
++	if (y == 0.0 || x == 1.0) {
++		return 1.0;
++	}
++	if (std::isnan(x) || std::isnan(y)) {
++		return NAN;
++	}
++	if (y == 1.0) {
++		return x;
++	}
++	if (y == 2.0) {
++		return x * x;
++	}
++	if (y == 0.5 && x >= 0.0 && !std::isinf(x)) {
++		return std::sqrt(x);
++	}
++	if (x == 0.0) {
++		return y > 0.0 ? 0.0 : INFINITY;
++	}
++	if (std::floor(y) == y && std::fabs(y) <= 64.0) {
++		// Whole powers by squaring: exact where the answer fits.
++		int n = (int)std::fabs(y);
++		double base = x;
++		double v = 1.0;
++		while (n > 0) {
++			if (n & 1) {
++				v *= base;
++			}
++			base *= base;
++			n >>= 1;
++		}
++		return y < 0.0 ? 1.0 / v : v;
++	}
++	if (x < 0.0) {
++		if (std::floor(y) != y) {
++			return NAN;
++		}
++		double v = exp(y * log(-x));
++		return std::fmod(std::fabs(y), 2.0) == 1.0 ? -v : v;
++	}
++	return exp(y * log(x));
++}
++
++inline double log2(double x) {
++	return log(x) * 0x1.71547652b82fep+0;
++}
++
++inline double log10(double x) {
++	return log(x) * 0x1.bcb7b1526e50ep-2;
++}
++
++inline double exp2(double x) {
++	return exp(x * 0x1.62e42fefa39efp-1);
++}
++
++inline double log1p(double x) {
++	return log(1.0 + x);
++}
++
++inline double sinh(double x) {
++	double e = exp(x);
++	return 0.5 * (e - 1.0 / e);
++}
++
++inline double cosh(double x) {
++	double e = exp(x);
++	return 0.5 * (e + 1.0 / e);
++}
++
++inline double tanh(double x) {
++	if (x > 20.0) {
++		return 1.0;
++	}
++	if (x < -20.0) {
++		return -1.0;
++	}
++	double e = exp(2.0 * x);
++	return (e - 1.0) / (e + 1.0);
++}
++
++inline double asinh(double x) {
++	double a = std::fabs(x);
++	double v = log(a + std::sqrt(a * a + 1.0));
++	return x < 0.0 ? -v : v;
++}
++
++inline double acosh(double x) {
++	return log(x + std::sqrt(x * x - 1.0));
++}
++
++inline double atanh(double x) {
++	return 0.5 * log((1.0 + x) / (1.0 - x));
++}
++
++} // namespace PortableMath
+diff --git a/modules/jolt_physics/SCsub b/modules/jolt_physics/SCsub
+index 0fefaa1..08509da 100644
+--- a/modules/jolt_physics/SCsub
++++ b/modules/jolt_physics/SCsub
+@@ -147,6 +147,9 @@ thirdparty_sources = [thirdparty_dir + file for file in thirdparty_sources]
+ 
+ env_jolt.Prepend(CPPPATH=[thirdparty_dir])
+ 
++# The same physics on every platform (replays from inputs).
++env_jolt.Append(CPPDEFINES=["JPH_CROSS_PLATFORM_DETERMINISTIC"])
++
+ if env.dev_build:
+     env_jolt.Append(CPPDEFINES=["JPH_ENABLE_ASSERTS"])
+ 
