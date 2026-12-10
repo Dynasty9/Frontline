@@ -238,8 +238,8 @@ func _chunk_run(until: int) -> bool:
 				_fade_in(n)
 			_launch_held(key)
 			return true
-	if _cur_slice == null and until >= 0 and Time.get_ticks_usec() >= until:
-		return false  # (one under way gets its sliver all the same, so it always gets on)
+	if until >= 0 and Time.get_ticks_usec() >= until:
+		return false
 	if _cur_slice != null or (until >= 0 and _cur_i < items.size() and n.get_parent() == null and _slices()):
 		if _cur_slice == null:
 			_cur_slice = SlicedBuild.new(_lay_out.bind(n, items))
