@@ -13,7 +13,7 @@
 // never used, an enum given a bare number...) and every error is held at
 // zero, in the game's scripts and in the tests' and tools' too, but for the
 // few lines tests/warnings-baseline.json still allows a script (counts that
-// may only fall, written with the typing baseline). Fix the line; where a
+// may only fall, rewritten alongside the typing baseline). Fix the line; where a
 // warning really is wrong (a test's stand-in whose field only the code under
 // test reads), say so on the line above with @warning_ignore("...").
 //
