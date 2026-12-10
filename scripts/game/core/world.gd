@@ -2556,6 +2556,11 @@ func _load_tick_steps() -> void:
 						_load_mark("entities")
 					_load_cells = maxi(1, terrain._queue.size() - terrain._qhead)
 					_load_step = 4
+					# Drawn from here on, behind the loading screen: the battle's
+					# shaders compile a few at a time as the last of the scenery
+					# goes up, not all in the one frame the world first shows
+					# (a hundred and more, half a second and more of one frame)
+					visible = true
 			_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
 		4:
 			if _load_i < _load_q.size():
