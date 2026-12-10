@@ -522,12 +522,18 @@ class Build:
 		_budget = budget_us
 		_ends = started + budget_us
 		while not done:
+			var piece_at := Time.get_ticks_usec()
+			var where := "at %d stage %d part %d" % [_at, _stage, _part] if _debug_steps else ""
 			if not _next(budget_us < 0):
 				return false  # (its distant mesh isn't ready yet)
+			if _debug_steps and Time.get_ticks_usec() - piece_at > 8000:
+				print("MODELPIECE %.1f ms %s %s budget %d" % [(Time.get_ticks_usec() - piece_at) / 1000.0, k.surface_family, where, budget_us])
 			if budget_us >= 0 and Time.get_ticks_usec() - started >= budget_us:
 				break
 		return done
 
+	## FL_DEBUG_MODELS: a piece of work over 8 ms is printed, with where it was.
+	static var _debug_steps := OS.has_environment("FL_DEBUG_MODELS")
 	var _budget := -1
 	var _ends := 0  # when this step's budget runs out
 	var _sliced: Sliced
