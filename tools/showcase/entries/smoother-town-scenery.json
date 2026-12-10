@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/smoother-town-scenery.md",
+  "summary": "A Tracy capture of a hosted battle (2560x1440 High, 2048 m map) on an RTX 3090 PC put decor building in 178 of 179 frames over 33 ms: BoxMesh.get_mesh_arrays read-backs for paving (Decor._grid_arrays) and a chunk's whole merge and shadow proxy in one frame (Mats._emit). Decor.box_grid now makes the box arrays on the CPU (identical to Godot's BoxMesh, unit test decor_box_grid), and Mats.Bake.commit_steps lets decor make a chunk's meshes one per frame budget. Rendered cloud aivai (seed 3, gl_compatibility, FL_DEBUG_DECOR): worst decor frame after load 42.7 ms on main, 21.2 ms with this change.",
+  "medium": "measurement",
+  "stage": "Tracy-enabled Godot 4.7.2 on the PC (hosted battle); Godot 4.7.2 under xvfb in the cloud, --aivai --local-server --seed=3 with FL_DEBUG_DECOR=1.",
+  "rationale": "A smoother frame rate has no picture of its own; frame times before and after are the evidence.",
+  "source_ref": "claude/decor-frame-budget",
+  "sources": [],
+  "output": null
+}
