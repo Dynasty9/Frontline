@@ -97,9 +97,7 @@ class BatchMeshes:
 		for i in arrays.size():
 			var surface := arrays[i]
 			var levels := Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-			made[i] = mesh
+			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -948,6 +946,11 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		arrays[Mesh.ARRAY_NORMAL] = n
 		making.arrays.append(arrays)
 	making.made.resize(making.arrays.size())
+	# (the meshes made here and only filled on the worker: a new mesh takes a
+	# slot in the renderer's list of meshes, which on the dummy renderer the
+	# tests use isn't safe from two threads at once)
+	for i in making.made.size():
+		making.made[i] = ArrayMesh.new()
 	making.iota = Mats._iota
 	if now or OS.has_feature("nothreads"):
 		making.run()

@@ -800,6 +800,10 @@ class MeshJob extends RefCounted:
 			_arrays = a[0]
 			_lods = a[1]
 			_flags = a[2]
+			# (made here and only filled on the worker: a new mesh takes a
+			# slot in the renderer's list of meshes, which on the dummy
+			# renderer the tests use isn't safe from two threads at once)
+			_am = ArrayMesh.new()
 			_task = WorkerThreadPool.add_task(_build, false, "merged mesh")
 			if not Mats.steps_block:
 				return false
@@ -813,9 +817,7 @@ class MeshJob extends RefCounted:
 		return true
 
 	func _build() -> void:
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
-		_am = am
+		_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
 
 
 static func _job_step(job: MeshJob) -> bool:
@@ -1161,14 +1163,15 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 		_make_distant(arrays, importer, distant_material(), unit_normals)  # (no threads in a browser)
 		return {"key": key, "mesh": _keep_baked(key, importer)}
 	# (the task touches nothing but its own arrays and importer: see AGENTS.md on workers)
-	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals), false, "distant mesh")}
+	# (its mesh made here and only filled on the worker, as MeshJob's)
+	return {"key": key, "importer": importer, "task": WorkerThreadPool.add_task(_make_distant_mesh.bind(arrays, importer, distant_material(), unit_normals, ArrayMesh.new()), false, "distant mesh")}
 
 
 ## _make_distant, and its mesh made there too (the importer keeps it, so
 ## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
-static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool) -> void:
+static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
 	_make_distant(arrays, importer, material, unit_normals)
-	importer.get_mesh()
+	importer.get_mesh(into)
 
 
 static func bake_done(job: Dictionary) -> bool:
