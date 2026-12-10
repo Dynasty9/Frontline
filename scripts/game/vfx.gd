@@ -37,6 +37,7 @@ var flare_smoke_mat: ShaderMaterial
 var dust_smoke_mat: ShaderMaterial
 var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
+var jet_flame_mat: ShaderMaterial  # (a cook-off's jet of burning propellant)
 var fuel_flame_mat: ShaderMaterial  # (a burning vehicle's or spilt fuel's: tips burning off into soot)
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
@@ -358,6 +359,13 @@ func _make_materials() -> void:
 	flame_mat.set_shader_parameter("intensity", 1.7)
 	blast_flame_mat = flame_mat.duplicate()
 	blast_flame_mat.set_shader_parameter("intensity", 1.0)
+	# A cook-off's jet is the hottest flame on the field: burning propellant
+	# driven out under pressure, yellow-white in its core, dark orange at its
+	# edges and rolling straight into black smoke at its top.
+	jet_flame_mat = flame_mat.duplicate()
+	jet_flame_mat.set_shader_parameter("intensity", 2.3)
+	jet_flame_mat.set_shader_parameter("stretch", 1.8)
+	jet_flame_mat.set_shader_parameter("soot_tips", 0.6)
 	fuel_flame_mat = flame_mat.duplicate()
 	fuel_flame_mat.set_shader_parameter("intensity", 1.5)
 	fuel_flame_mat.set_shader_parameter("soot_tips", 1.0)
@@ -1111,10 +1119,10 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	if fuel:
 		# Fire licks out of the opening; the longer-lived smoke carries the motion aloft.
 		pm.initial_velocity_max = 0.95
-		pm.gravity = Vector3.UP * 1.5 + WIND * 0.55
+		pm.gravity = Vector3.UP * 1.2 + WIND * 0.55
 		pm.scale_min *= 0.72
 		pm.scale_max *= 0.80
-	var fl := _sys(clampi(int(12 + area * 3.5), 12, 72), 0.68 if fuel else 1.0, pm, fuel_flame_mat if fuel else flame_mat)
+	var fl := _sys(clampi(int(12 + area * 3.5), 12, 72), 1.1 if fuel else 1.0, pm, fuel_flame_mat if fuel else flame_mat)
 	fl.one_shot = false
 	fl.explosiveness = 0.0
 	fl.randomness = 0.5
@@ -1499,6 +1507,7 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	var burn := _burn_disc(r * 1.4, h.global_position)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"pool", 1.0 if fuel >= SPILL_FUEL else 0.0)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
 	h.set_meta(&"drive", drive)
 	# (and each at its own pace: some take hold at once and run, some smoulder
@@ -1531,11 +1540,11 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		pm_set(fl, &"scale_max", 2.1)
 		pm_set(fl, &"initial_velocity_min", 0.3)
 		pm_set(fl, &"initial_velocity_max", 1.0)
-		pm_set(fl, &"gravity", Vector3(0, 1.8, 0) + WIND * 0.7)
+		pm_set(fl, &"gravity", Vector3(0, 1.4, 0) + WIND * 0.7)
 		pm_set(fl, &"scale_curve", _curve([Vector2(0, 0.45), Vector2(0.25, 1.0), Vector2(0.7, 0.85), Vector2(1, 0.25)]))
 		fl.set(&"amount", clampi(int(r * 9.0), 10, 36))
 		fl.set_meta(&"amount", fl.get(&"amount"))
-		fl.set(&"lifetime", 0.85)
+		fl.set(&"lifetime", 1.2)
 	else:
 		Mats.set_material(fl, grass_flame_mat)
 		pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
@@ -1811,7 +1820,7 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		pm.damping_min = 2.5
 		pm.damping_max = 4.0
 		pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(0.3, 1.0), Vector2(1, 0.35)])
-		var fl := _sys(int(48 * q) + 12, 0.5, pm, blast_flame_mat)
+		var fl := _sys(int(48 * q) + 12, 0.5, pm, jet_flame_mat)
 		fl.one_shot = false
 		fl.explosiveness = 0.0
 		fl.randomness = 0.3

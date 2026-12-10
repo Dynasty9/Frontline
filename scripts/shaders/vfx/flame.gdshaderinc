@@ -38,7 +38,9 @@ void fragment() {
 	float up = p.y * 0.5 + 0.5;
 	// Noise travels from the base towards the tip. The particle's age
 	// anchors the flow to its own motion as the wind carries it away.
-	vec2 flow = vec2(rnd * 5.3, rnd * 3.1 + age * (0.45 + rnd * 0.35));
+	// (fast enough that the eye follows the flame rolling upward through each
+	// tongue, rather than tongues popping in and out where they stand)
+	vec2 flow = vec2(rnd * 5.3, rnd * 3.1 + age * (0.8 + rnd * 0.4));
 	float bend = texture(noise_tex, vec2(up * 0.38, up * 0.24) + flow).b - 0.5;
 	p.x += bend * up * 0.88;
 	// (each tongue its own width: some broad sheets, some thin licks)
@@ -57,7 +59,9 @@ void fragment() {
 	float tear = smoothstep(0.45, 1.0, up) * (0.5 - texture(noise_tex, st * 1.3 - warp + flow * 1.2).g) * 1.1;
 	float edge = length(q) + (0.5 - n) * 0.85 + (0.5 - grain) * 0.30 + tear;
 	float body = (1.0 - smoothstep(0.32, 0.94, edge)) * frame;
-	float fade = smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.52, 1.0, age));
+	// (each tongue swells in and thins out gently, so the flames flow into
+	// one another as they rise instead of blinking on and off)
+	float fade = smoothstep(0.0, 0.22, age) * (1.0 - smoothstep(0.5, 1.0, age));
 	// How hot each part burns: hottest low in the body, where the gas is
 	// burning fastest; cooler out at its edges and up towards its tips, and
 	// cooler as the tongue ages.
@@ -69,7 +73,8 @@ void fragment() {
 	col *= intensity;
 	// Burning fuel's tips go to soot: the coolest of the flame is dark
 	// smoke already, and covers what's behind it rather than glowing.
-	float soot = soot_tips * (1.0 - smoothstep(0.08, 0.32, hot)) * smoothstep(0.35, 0.8, up);
+	// Only the very tips: the body of the flame below stays bright.
+	float soot = soot_tips * (1.0 - smoothstep(0.04, 0.2, hot)) * smoothstep(0.6, 0.95, up);
 	col = mix(col, vec3(0.03, 0.025, 0.02), soot);
 	float a = body * fade;
 	float dz = texture(depth_tex, SCREEN_UV).r;
@@ -83,5 +88,9 @@ void fragment() {
 	// flame hides what's behind. (Premultiplied: colour carries its own
 	// coverage, alpha says how much of the background it blocks.)
 	ALBEDO = col * a;
-	ALPHA = a * mix(0.85, 0.3, smoothstep(0.45, 0.95, hot) * (1.0 - soot));
+	// (a clean wood or leaf flame's cool red edge is thin glowing gas and
+	// hides little; only sooty fuel flame is dark enough to blot out what's
+	// behind it, else the edges of a hedge's flames read as black lace)
+	float cover = mix(0.38, 0.85, max(soot_tips, soot));
+	ALPHA = a * mix(cover, 0.3, smoothstep(0.45, 0.95, hot) * (1.0 - soot));
 }

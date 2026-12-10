@@ -11,6 +11,9 @@ uniform float fuel = 0.5;  // how much there was to burn (Fires.fuel_at)
 uniform float bed = 0.0;
 // which way it runs fastest and how much faster: downwind and uphill (Vfx.ground_fire)
 uniform vec2 drive = vec2(0.0);
+// 1: spilt fuel burning as a pool (Vfx.ground_fire): the whole wet surface
+// burns at once, a low sheet of flame light over it, not coals and embers
+uniform float pool = 0.0;
 varying vec2 lp;
 
 void vertex() {
@@ -95,6 +98,12 @@ void fragment() {
 	// (deep red in the cooling embers behind, orange where it's catching)
 	vec3 hot = mix(vec3(0.8, 0.1, 0.015), mix(vec3(1.0, 0.34, 0.06), vec3(1.0, 0.19, 0.025), bed), mix(1.0, lead, bed));
 	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.1 * bed) * flick + speck * (0.3 + 0.1 * bed) * flick + inner) * heat;
+	// A burning pool is lit all over by the flame standing on it: a sheet of
+	// orange light rippling as the flames above it roll, brightest towards
+	// the middle where the fuel lies deepest, not a scatter of glowing specks.
+	float sheet = (0.55 + 0.45 * smoothstep(0.2, 0.8, breath)) * (0.7 + 0.3 * smoothstep(0.3, 0.7, n));
+	sheet *= burnt * (0.55 + 0.45 * smoothstep(0.0, 0.8 * f, f - d));
+	glow = mix(glow, vec3(1.25, 0.42, 0.07) * sheet * heat + hot * line * 0.3 * heat, pool);
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;
