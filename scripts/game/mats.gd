@@ -955,33 +955,47 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			_shadow_proxy(root, groups, casters)
 			_cast_through_proxy(mi2, shadow)
 		return
+	for step: Callable in _emit_steps(root, groups):
+		step.call()
+		breathe()
+
+
+## _emit's work (a mesh per material) as steps to take one at a time, each a
+## material's mesh and then the shadow proxy, so that whoever has a frame's
+## budget to keep (decor built during a battle) can spread them over frames.
+static func _emit_steps(root: Node3D, groups: Dictionary) -> Array[Callable]:
 	var casters := _shadow_casters(groups)
 	var proxied := casters.size() >= 2
-	for key in groups:
-		var g: Dictionary = groups[key]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = g.v
-		arrays[Mesh.ARRAY_NORMAL] = g.n
-		arrays[Mesh.ARRAY_COLOR] = g.c
-		if not g.uv.is_empty():
-			arrays[Mesh.ARRAY_TEX_UV] = g.uv
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods_of(arrays, g))
-		_remember_lods(am, 0, g)
-		if keep_flat:
-			am.set_meta(&"flat", {0: _flat_of(g)})
-			am.set_meta(&"flat_kept", true)
-		var mi := MeshInstance3D.new()
-		mi.mesh = am
-		mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
-		mi.cast_shadow = g.shadow
-		if proxied and key in casters:
-			_cast_through_proxy(mi, g.shadow)
-		root.add_child(mi)
-		breathe()
+	var steps: Array[Callable] = []
+	for key: Variant in groups:
+		steps.append(_emit_group.bind(root, groups[key], proxied and key in casters))
 	if proxied:
-		_shadow_proxy(root, groups, casters)
+		steps.append(_shadow_proxy.bind(root, groups, casters))
+	return steps
+
+
+## One material's merged mesh, under `root`.
+static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = g.v
+	arrays[Mesh.ARRAY_NORMAL] = g.n
+	arrays[Mesh.ARRAY_COLOR] = g.c
+	if not g.uv.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods_of(arrays, g))
+	_remember_lods(am, 0, g)
+	if keep_flat:
+		am.set_meta(&"flat", {0: _flat_of(g)})
+		am.set_meta(&"flat_kept", true)
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
+	mi.cast_shadow = g.shadow
+	if proxied:
+		_cast_through_proxy(mi, g.shadow)
+	root.add_child(mi)
 
 
 ## A group's levels of detail onto its arrays, made here and now (the main
@@ -2239,6 +2253,16 @@ class Bake:
 		Mats._lift_groups(groups, Mats._lift(root))
 		Mats._emit(root, groups, single)
 		groups = {}
+
+	## commit as steps, to be called in order (one or a few a frame): the same
+	## meshes in the end. The bake is spent once they're made.
+	func commit_steps(root: Node3D) -> Array[Callable]:
+		Mats._lift_groups(groups, Mats._lift(root))
+		var kept := groups
+		groups = {}
+		if single:
+			return [Mats._emit.bind(root, kept, true)]
+		return Mats._emit_steps(root, kept)
 
 
 ## How high a holder (a vehicle's turret, a wheel, a gun: a moving part with
