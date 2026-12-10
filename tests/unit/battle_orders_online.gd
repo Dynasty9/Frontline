@@ -2,6 +2,7 @@ extends UnitTest
 ## A battle's orders go online under a key the game and the matchmaker work
 ## out alike (matchmaker/test/orders.test.js holds the same pair).
 const ReplayBrowserScript := preload("res://scripts/ui/replay_browser.gd")
+const LinksScript := preload("res://scripts/autoload/links.gd")
 
 
 func test_a_battle_key_is_its_header_hash_as_the_matchmaker_makes_it() -> void:
@@ -16,6 +17,5 @@ func test_an_online_battle_reads_as_a_row() -> void:
 
 
 func test_a_website_link_to_watch_a_battle_reads_as_its_key() -> void:
-	var links := preload("res://scripts/autoload/links.gd")
-	assert(links.parse("frontline://watch/b3cbd391823b630004de9d493074ccb3") == ["watch", "b3cbd391823b630004de9d493074ccb3"])
-	assert(links.parse("frontline://watch/") == ["", ""])
+	assert(LinksScript.parse("frontline://watch/b3cbd391823b630004de9d493074ccb3") == ["watch", "b3cbd391823b630004de9d493074ccb3"])
+	assert(LinksScript.parse("frontline://watch/") == ["", ""])
