@@ -24,3 +24,5 @@ kind = "improved"
   painted in over its first second.
 - The last of the ground (the river banks, the roads and the water) is laid over three frames of the loading
   screen instead of one.
+- The country round the battlefield is laid out a slice a frame as a battle loads, and the air over the rivers is
+  worked out in a frame of its own.

@@ -843,7 +843,8 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
+	var ring: Node3D = await _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0, staged)
+	add_child(ring)
 	if staged:
 		await world._view_breath("ground: material, ring")
 	# the battlefield itself: chunks of fine grid (culled one by one), all
@@ -2784,7 +2785,10 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> Arr
 
 
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
-func _ground_ring(inner: float, outer: float) -> Node3D:
+## (`staged`, a joining player's loading screen: a slice a frame, its nine
+## hundred-odd patches a third of a second of one frame on the PC otherwise)
+func _ground_ring(inner: float, outer: float, staged := false) -> Node3D:
+	var slice := Time.get_ticks_usec()
 	var ring := Node3D.new()
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
@@ -2808,7 +2812,13 @@ func _ground_ring(inner: float, outer: float) -> Node3D:
 				patch.layers = 5 | Res.GROUND_DECAL_LAYER
 				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				ring.add_child(patch)
+				if staged and Time.get_ticks_usec() - slice > RING_SLICE_US:
+					await world._view_breath("ground: ring patches")
+					slice = Time.get_ticks_usec()
 	return ring
+
+
+const RING_SLICE_US := 30000
 
 
 func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
@@ -2842,7 +2852,8 @@ var riprap_view: RipRapView  # the stone armouring the banks
 
 ## The surface of the rivers, ponds and sea (see WaterView), and the shores on
 ## the ground.
-func build_water(w: WaterMap) -> void:
+## (`air_later`: the air's survey is left to the caller, a frame later)
+func build_water(w: WaterMap, air_later := false) -> void:
 	if w.mask == null:
 		return
 	water_tex = ImageTexture.create_from_image(w.mask)
@@ -2866,7 +2877,7 @@ func build_water(w: WaterMap) -> void:
 		add_child(riprap_view)
 	# (a battle still loading: its stones are laid out on a worker meanwhile)
 	riprap_view.build(world, w.riprap, deform_tex, not world.loaded and world.has_view)
-	if air:
+	if air and not air_later:
 		air.survey()
 	if grass:
 		grass.request_rebuild(0.5)
