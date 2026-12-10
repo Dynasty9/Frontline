@@ -828,7 +828,7 @@ static func _bag_mesh() -> ArrayMesh:
 				st.add_vertex(q[idx])
 	st.index()
 	st.generate_normals()
-	_meshes["bag"] = st.commit()
+	_meshes["bag"] = Mats.commit(st)
 	return _meshes["bag"]
 
 

@@ -57,6 +57,10 @@ Re-summarize a capture with `python tools/tracy_run.py --summarize DIR`.
   rendered client on the PC, not a headless run. The reference run is a hosted battle:
   `--relay`, 2560x1440, High preset, 2048 m map, seed 3, about 150 s of capture. Skip the
   load (about 35 s) when you count.
+- **Don't pass `--perf-at`** (or use `tools/benchmark_scaling.py`) for a capture meant to show
+  what players get. A measured run builds the town's decor all at once before the battle
+  (`world.gd`, `Decor.build`), so the lazy decor and structure streaming that players see
+  mid-battle never happen in it.
 - **Nothing else heavy on the machine.** Check that no other Godot is running before a
   capture.
 - **Captures are big.** About 0.5 GB for the game and 0.2 GB for the simulation per 150 s.
