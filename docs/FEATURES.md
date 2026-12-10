@@ -3498,6 +3498,23 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   reticle with the range to the ground, the gun cross, the rocket pipper (where the nose would put a salvo) with
   a steering cue, the missile constraint box (solid when one is ready), the lock and the field of view.
   Outside: speed, height, climb, heading, hover hold and weapons.
+- **The tactical picture on the helmet display** (`heli_picture.gd`, drawn by `hud_heli.gd`). Every unit her side
+  knows of within 1.5 km (men: one contact a squad, within 700 m; friends: within 900 m) is marked over the world
+  where it stands, in every view, in the NATO frames (a diamond round an enemy, a circle round a friend) with the
+  kind inside: tracked, wheeled, air defence, helicopter, drone, boat, infantry. Enemies are ranked as a
+  fire-control computer ranks them, by threat to a helicopter (air defence, helicopters, armour, drones, wheeled,
+  boats, men) then range; the first eight are numbered and the next to shoot is boxed. The contact nearest the line
+  of sight gets a data block (its place in the order, kind, range, name, whether her own radar holds it and whether
+  it moves); a friend there inside gun range flashes FRIENDLY. The field-of-regard box at the foot shows ±120° by
+  +20/-60° round the nose, the view's own box in it and the enemies as dots; cueing dots on the reticle point the
+  way to the next to shoot when it's out of view. Refreshed five times a second.
+- **Fire-control radar** (`HeliRadar`, `vdef.fcr`: the Attack Helicopter 300 m, Blackfoot 320, Kajman 300,
+  Hellcat 260). A mast-mounted millimetre-wave set: in the air, every 0.4 s, it finds enemy vehicles (not men)
+  within 45° of the nose and aircraft all round, moving ones out to its reach and still ones to 70% of it, with a
+  clear sight line from the dome, and shows them to her side for two seconds (`radar_mask`, as AirDefence's
+  radars do). Its page sits bottom right in the seat and the sight: the sector as a wedge with range arcs, the bar
+  scanning across it, the range scale stepping out (a quarter, half, all of the reach) to hold every enemy ahead,
+  enemies the radar holds bright with their firing order, those only the data link knows faint.
 - **Drone instruments** (`hud_uav.gd`): every inside view is the ground station's camera feed, in white:
   platform, sensor mode and field of view; mission clock, link strength (falling with distance from where she
   was taken over, better higher up) and a north arrow turned to the sensor's bearing; heading, height, ground
