@@ -26,3 +26,5 @@ kind = "improved"
   screen instead of one.
 - The country round the battlefield is laid out a slice a frame as a battle loads, and the air over the rivers is
   worked out in a frame of its own.
+- The big buildings (depots, churches, factories) are put up a slice at a time behind the loading screen, so a
+  militia depot no longer freezes it for most of a second.
