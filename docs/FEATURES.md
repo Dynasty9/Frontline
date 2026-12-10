@@ -1356,7 +1356,14 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   beat the flames out first.
 - A fire that's well alight lays a pall of smoke across the ground downwind - a burning vehicle, a roof, a
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
-- The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
+- The look: tongues of flame that cool from yellow-white at the root through orange to dull red at their torn
+  tips, billowing and rolling upward as they rise (`flame.gdshaderinc`: domain-warped noise, premultiplied so the
+  hot core adds light and only the cooler, sootier edge hides what's behind it). A burning vehicle's flames burn off
+  into soot at their tips, straight into its black smoke (`Vfx.fuel_flame_mat`); spilt fuel burns as a pool, broad
+  sheets of flame all over it standing on dark wet ground lit in dim wandering patches (burn shader `pool`), not a
+  ring of separate tongues. A round cooking off bursts out of the hatch as a fireball, and the first vents a narrow
+  jet of flame topped with black smoke (`Vfx.jet_flame_mat`); a fuel blast's smoke stays black wherever it goes off.
+  A burning hedge's or tree's leaves char in clumps and ash away rather than standing as black lace. Sparks
   swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
   what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
   leans little; a house or timber grey-brown billows; a tree or hedge a soft grey-white haze (the water in

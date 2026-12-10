@@ -37,6 +37,8 @@ var flare_smoke_mat: ShaderMaterial
 var dust_smoke_mat: ShaderMaterial
 var dust_haze_mat: ShaderMaterial  # a vehicle's dust (DUST_HAZE_SHADER)
 var blast_flame_mat: ShaderMaterial
+var jet_flame_mat: ShaderMaterial  # (a cook-off's jet of burning propellant)
+var fuel_flame_mat: ShaderMaterial  # (a burning vehicle's or spilt fuel's: tips burning off into soot)
 var flash_mat: ShaderMaterial
 var spark_mat: ShaderMaterial
 var fleck_mat: ShaderMaterial  # (burning grass lifted off a grass fire: _grass_flecks)
@@ -351,14 +353,27 @@ func _make_materials() -> void:
 	wave_mat.render_priority = WaterView.SURFACE_PRIORITY - 1
 	flame_mat = _shader_mat(FLAME_SHADER)
 	flame_mat.set_shader_parameter("noise_tex", noise_tex)
+	# (bright enough to bloom at its root, not so bright that a hedge's
+	# flames burn out to white cards)
+	flame_mat.set_shader_parameter("intensity", 1.7)
 	blast_flame_mat = flame_mat.duplicate()
 	blast_flame_mat.set_shader_parameter("intensity", 1.0)
+	# A cook-off's jet is the hottest flame on the field: burning propellant
+	# driven out under pressure, yellow-white in its core, dark orange at its
+	# edges and rolling straight into black smoke at its top.
+	jet_flame_mat = flame_mat.duplicate()
+	jet_flame_mat.set_shader_parameter("intensity", 2.7)
+	jet_flame_mat.set_shader_parameter("stretch", 1.8)
+	jet_flame_mat.set_shader_parameter("soot_tips", 0.6)
+	fuel_flame_mat = flame_mat.duplicate()
+	fuel_flame_mat.set_shader_parameter("intensity", 1.5)
+	fuel_flame_mat.set_shader_parameter("soot_tips", 1.0)
 	# Burning grass is a thin ragged band of low flame, not tongues standing
 	# up out of a heap: squat, partly see-through, and less fierce.
 	grass_flame_mat = flame_mat.duplicate()
 	grass_flame_mat.set_shader_parameter("stretch", 1.15)
 	grass_flame_mat.set_shader_parameter("opacity", 0.78)
-	grass_flame_mat.set_shader_parameter("intensity", 1.9)
+	grass_flame_mat.set_shader_parameter("intensity", 1.45)
 	apply_lighting()
 
 
@@ -1103,10 +1118,10 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	if fuel:
 		# Fire licks out of the opening; the longer-lived smoke carries the motion aloft.
 		pm.initial_velocity_max = 0.95
-		pm.gravity = Vector3.UP * 1.5 + WIND * 0.55
+		pm.gravity = Vector3.UP * 1.2 + WIND * 0.55
 		pm.scale_min *= 0.72
 		pm.scale_max *= 0.80
-	var fl := _sys(clampi(int(12 + area * 3.5), 12, 72), 0.68 if fuel else 1.0, pm, blast_flame_mat if fuel else flame_mat)
+	var fl := _sys(clampi(int(12 + area * 3.5), 12, 72), 1.1 if fuel else 1.0, pm, fuel_flame_mat if fuel else flame_mat)
 	fl.one_shot = false
 	fl.explosiveness = 0.0
 	fl.randomness = 0.5
@@ -1491,6 +1506,7 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	var burn := _burn_disc(r * 1.4, h.global_position)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"pool", 1.0 if fuel >= SPILL_FUEL else 0.0)
 	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
 	h.set_meta(&"drive", drive)
 	# (and each at its own pace: some take hold at once and run, some smoulder
@@ -1507,18 +1523,40 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	# many small short-lived tongues bent over by the wind rather than a few
 	# tall ones climbing on their own heat, as high as there is fuel to feed
 	# them: ankle to knee high in grass, above a man in brush
-	Mats.set_material(fl, grass_flame_mat)
-	pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
-	pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
-	pm_set(fl, &"initial_velocity_min", 0.1)
-	pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
-	pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + WIND * 1.1)
-	# (enough flames for the whole front once it has spread out: while it is
-	# still small only part of them burn, see _process, so the edge stays a
-	# line of fire at every size rather than thinning into separate tongues)
-	fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
-	fl.set_meta(&"amount", fl.get(&"amount"))
-	fl.set(&"lifetime", 0.3 + 0.3 * fuel)
+	# (their sizes stay as set here, a spread from small to tall, rather than
+	# set_burning's narrow band, which stood them in rows of even tongues)
+	fl.set_meta(&"own_sizes", true)
+	if oily:
+		# Spilt fuel burns as a pool, not a front: all over the wet ground at
+		# once, in a few broad sheets of flame that merge and roll up
+		# together, waist to head high, leaning with the wind and feeding the
+		# black smoke (the same flame as the wreck's own: fuel_flame_mat).
+		# Not a ring of separate tongues, which read as birthday candles.
+		h.set_meta(&"pool", true)
+		pm_set(fl, &"emission_ring_inner_radius", 0.0)
+		Mats.set_material(fl, fuel_flame_mat)
+		pm_set(fl, &"scale_min", 0.8)
+		pm_set(fl, &"scale_max", 2.1)
+		pm_set(fl, &"initial_velocity_min", 0.3)
+		pm_set(fl, &"initial_velocity_max", 1.0)
+		pm_set(fl, &"gravity", Vector3(0, 1.4, 0) + WIND * 0.7)
+		pm_set(fl, &"scale_curve", _curve([Vector2(0, 0.45), Vector2(0.25, 1.0), Vector2(0.7, 0.85), Vector2(1, 0.25)]))
+		fl.set(&"amount", clampi(int(r * 9.0), 10, 36))
+		fl.set_meta(&"amount", fl.get(&"amount"))
+		fl.set(&"lifetime", 1.2)
+	else:
+		Mats.set_material(fl, grass_flame_mat)
+		pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
+		pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
+		pm_set(fl, &"initial_velocity_min", 0.1)
+		pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
+		pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + WIND * 1.1)
+		# (enough flames for the whole front once it has spread out: while it is
+		# still small only part of them burn, see _process, so the edge stays a
+		# line of fire at every size rather than thinning into separate tongues)
+		fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
+		fl.set_meta(&"amount", fl.get(&"amount"))
+		fl.set(&"lifetime", 0.3 + 0.3 * fuel)
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	# (off the burning front, not the black ground inside it: _process moves
@@ -1741,6 +1779,23 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
 
 
+## A cook-off's smoke: black from the start, as dark as burning fuel's
+## (SMOKE_LOOKS FUEL), thinning to a dark grey as it spreads.
+func _cookoff_smoke_ramp() -> GradientTexture1D:
+	var look: Dictionary = SMOKE_LOOKS[SMOKE_FUEL]
+	var c0: Color = look.c0
+	var c1: Color = look.c1
+	return _ramp([0.0, 0.08, 0.6, 1.0], [Color(c0, 0.0), Color(c0, 1.0), Color(c0.lerp(c1, 0.6), 0.6), Color(c1, 0.0)])
+
+
+## Shades a smoke emitter as burning fuel's soot (flare_smoke's "soot"),
+## lit orange from below only where it leaves the flame.
+func _sooty(smk: GeometryInstance3D) -> void:
+	Mats.set_inst(smk, &"soot", 1.0)
+	Mats.set_inst(smk, &"smoke_density", 1.6)
+	Mats.set_inst(smk, &"local_light", Vector3(0.95, 0.28, 0.06))
+
+
 ## A round cooking off in a burning hull (Fires.cook): a spray of white-hot
 ## sparks and fragments bursting up and out of the hatches, a little puff of
 ## dark smoke after it, and, for the first and worst (jet > 0), a jet of flame
@@ -1763,25 +1818,29 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 	sp.explosiveness = 1.0
 	pm = _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
 	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
-	pm.color_ramp = _ramp([0.0, 0.08, 1.0], [Color(0.1, 0.09, 0.08, 0.0), Color(0.1, 0.09, 0.08, 0.75), Color(0.3, 0.29, 0.28, 0.0)])
+	# (burning propellant and the stowage round it: smoke as black as burning
+	# fuel's, lit orange from inside only at its root, never a pale cloud)
+	pm.color_ramp = _cookoff_smoke_ramp()
 	pm.scale_min *= FUEL_GROW
 	pm.scale_max *= FUEL_GROW
 	var sm := _sys(int(4 + 6 * k), 2.6, pm, flare_smoke_mat)
-	# (a burst of burning propellant: its smoke lit from inside a moment)
 	baked(sm, 16.0, 50.0)
-	Mats.set_inst(sm, &"local_light", FIRE_SMOKE_GLOW * 2.0)
+	_sooty(sm)
 	var parts: Array[GeometryInstance3D] = [part(sp), part(sm)]
 	var life := 4.0
 	if jet > 0.0:
 		# the jet: flame driven hard out of the hatch by the burning charges,
 		# a narrow column several metres high, with sparks thrown up its core
-		pm = _pm(Vector3.UP, 7.0, 9.0, 14.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.9, 1.5)
+		# (narrow and fast, a torch's flame rather than a bonfire's: tongues
+		# no wider than the hatch, thrown up hard and swelling only near the
+		# top, where the column slows and rolls over into its smoke)
+		pm = _pm(Vector3.UP, 5.0, 12.0, 17.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.7, 1.1)
 		pm.angle_min = 0.0
 		pm.angle_max = 0.0
-		pm.damping_min = 2.5
-		pm.damping_max = 4.0
-		pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(0.3, 1.0), Vector2(1, 0.35)])
-		var fl := _sys(int(48 * q) + 12, 0.5, pm, blast_flame_mat)
+		pm.damping_min = 1.2
+		pm.damping_max = 2.0
+		pm.scale_curve = _curve([Vector2(0, 0.8), Vector2(0.5, 0.9), Vector2(1, 1.3)])
+		var fl := _sys(int(56 * q) + 14, 0.55, pm, jet_flame_mat)
 		fl.one_shot = false
 		fl.explosiveness = 0.0
 		fl.randomness = 0.3
@@ -1789,6 +1848,35 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		var jf := part(fl)
 		jf.name = "Jet"
 		parts.append(jf)
+		# its cap: black smoke thrown up with the flame, rolling out at the
+		# top of the column several metres over the hull
+		pm = _pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(WIND.x, 0.8, WIND.z), 1.2, 2.0)
+		pm.damping_min = 2.0
+		pm.damping_max = 3.0
+		pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
+		pm.color_ramp = _cookoff_smoke_ramp()
+		pm.scale_min *= FUEL_GROW
+		pm.scale_max *= FUEL_GROW
+		var cap := _sys(int(10 * q) + 4, 2.2, pm, flare_smoke_mat)
+		cap.one_shot = false
+		cap.explosiveness = 0.0
+		baked(cap, 16.0, 50.0)
+		_sooty(cap)
+		var jc := part(cap)
+		jc.name = "Jet"
+		parts.append(jc)
+		# and the moment it goes: a blinding fireball bursting out of the
+		# hatch, the first thing anyone sees of a cook-off, from any angle
+		pm = _pm(Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, 2.0, 0), 1.8, 2.8)
+		pm.angle_min = 0.0
+		pm.angle_max = 0.0
+		pm.damping_min = 3.0
+		pm.damping_max = 5.0
+		pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.2)])
+		var ball := _sys(int(10 * q) + 6, 0.45, pm, jet_flame_mat)
+		ball.explosiveness = 0.9
+		Mats.set_inst(ball, &"seed", randf() * 100.0)
+		parts.append(part(ball))
 		pm = _pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + WIND, 0.6, 1.1)
 		pm.angle_min = 0.0
 		pm.angle_max = 0.0
@@ -2054,7 +2142,8 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if is_emitting(f):
 		set_ratio(f, clampf((0.25 + 0.75 * fire) * fx, 0.05, 1.0))
 		# a fire dying down burns low
-		pm_set(f, &"scale_max", float(pm_get(f, &"scale_min")) * (1.15 + 0.6 * fire))
+		if not f.has_meta(&"own_sizes"):
+			pm_set(f, &"scale_max", float(pm_get(f, &"scale_min")) * (1.15 + 0.6 * fire))
 	set_emitting(e, fire > 0.2)
 	if is_emitting(e):
 		set_ratio(e, clampf(fire * fx, 0.05, 1.0))
@@ -2638,7 +2727,8 @@ func _view_process(dt: float) -> void:
 		set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
 		# (the band the ragged front wanders through, BURN_SHADER)
 		pm_set(gfl, &"emission_ring_radius", ring * 1.15)
-		pm_set(gfl, &"emission_ring_inner_radius", ring * 0.7)
+		# (a pool of spilt fuel burns all over until it's gone, not at a front)
+		pm_set(gfl, &"emission_ring_inner_radius", 0.0 if hg.has_meta(&"pool") else ring * 0.7)
 		gfl.position = lean3
 		var gem := hg.get_node("Embers") as GeometryInstance3D
 		gem.position = lean3

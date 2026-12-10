@@ -5250,7 +5250,9 @@ void fragment() {
 	if (!leaf_cards && rim > 0.12 && holes < (rim - 0.12) * 1.25) {
 		discard;
 	}
-	float burnt = holes - scorch * 1.15 + 0.3;
+	// (leaves burn away in whole clumps, a branch at a time, not pricked out
+	// into a fine black lace: the coarse noise leads, the fine one frays it)
+	float burnt = (scorch > 0.0 ? mix(n3(lpos * 1.7 + 5.0), holes, 0.35) : holes) - scorch * 1.3 + 0.3;
 	if (scorch > 0.0 && burnt < 0.0) {
 		discard;
 	}
@@ -5277,8 +5279,14 @@ void fragment() {
 		// (linear colours: a withered brown, then soot)
 		vec3 dry = vec3(0.06, 0.03, 0.01) * (0.7 + 0.5 * leaves);
 		c = mix(c, dry, smoothstep(0.0, 0.3, scorch + (gaps - 0.5) * 0.3));
-		c = mix(c, vec3(0.006, 0.005, 0.004), smoothstep(0.25, 0.7, scorch + (leaves - 0.5) * 0.4));
-		float edge = 1.0 - smoothstep(0.0, 0.05, burnt);
+		// (charcoal, not ink: still catching the light, grey-brown, so a burnt
+		// hedge stands as twigs and clumps against its flames, not as holes)
+		c = mix(c, vec3(0.05, 0.044, 0.037) * (0.7 + 0.6 * leaves), smoothstep(0.25, 0.7, scorch + (leaves - 0.5) * 0.4));
+		// (and the last of a clump, just before it falls, is pale grey ash
+		// round a glowing rim: burnt leaves thin out to twigs, not to blots)
+		float ash = 1.0 - smoothstep(0.0, 0.16, burnt);
+		c = mix(c, vec3(0.17, 0.15, 0.125), ash * 0.75);
+		float edge = 1.0 - smoothstep(0.0, 0.07, burnt);
 		EMISSION = vec3(1.0, 0.32, 0.05) * embers * edge * (0.9 + 0.6 * sin(TIME * 7.0 + lpos.x * 3.0 + lpos.y * 5.0));
 	}
 	// Snow lies on the tops of the boughs and the upper leaves, in clumps the
