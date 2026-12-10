@@ -29,6 +29,28 @@ func test_the_bake_on_the_workers_is_the_bake_on_one_thread() -> void:
 	check(alone.has_mipmaps(), "The ground's shader reads the bake's mipmaps")
 
 
+func test_the_bake_over_frames_is_the_bake_in_one_go() -> void:
+	# (what a battle's load does, so no frame of the loading screen holds still
+	# for it): the drainage too, worked out on a worker
+	var land := _ridges(296)
+	var sun := Vector3(0.6, 0.35, -0.3).normalized()
+	var later := land.bake_surface_later(sun)
+	var steps := 0
+	var img: Image = null
+	while img == null and steps < 100000:
+		img = later.step()
+		steps += 1
+		OS.delay_usec(100)
+	check(img != null, "The bake over frames must finish")
+	check(not land.drainage.is_empty(), "The bake over frames must leave the drainage it worked out")
+	var again := Landform.new(296)
+	again.heights = land.heights
+	again.prepare_crags(true)
+	var whole := again.bake_surface(sun)
+	check(img != null and img.get_data() == whole.get_data(), "The bake over frames must make the image the bake in one go makes")
+	check(img != null and img.has_mipmaps(), "The ground's shader reads the bake's mipmaps")
+
+
 func test_a_band_samples_the_ground_as_the_landform_does() -> void:
 	var land := _ridges(296)
 	var sun := Vector3(-0.5, 0.2, 0.7).normalized()
