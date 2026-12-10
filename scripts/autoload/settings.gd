@@ -290,14 +290,14 @@ func _set_scale(vp: Viewport, sc: float) -> void:
 
 
 ## The Upscaler setting's names, as this computer has them.
-static func upscaler_labels() -> Array:
+func upscaler_labels() -> Array:
 	return ["Bilinear", "Apple MetalFX" if metalfx() else LABELS.upscaler[1], LABELS.upscaler[2]]
 
 
 ## Whether a Mac's own upscaler (Apple's MetalFX, spatial: made for its
 ## graphics chips) takes FSR 1's place. (FL_NO_METALFX=1: FSR 1 all the same,
 ## to compare.)
-static func metalfx() -> bool:
+func metalfx() -> bool:
 	if RenderingServer.get_current_rendering_driver_name() != "metal" or OS.has_environment("FL_NO_METALFX"):
 		return false
 	var rd := RenderingServer.get_rendering_device()
