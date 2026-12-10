@@ -2,6 +2,11 @@
 title = "Three premade battlefields, and Holdout's Ostrevo Bend"
 summary = "Play vs AI can now be fought over three places laid out by hand, each fair to both sides and each fought its own way: a harbour city split by its canal, a river valley of bridges and open fields, and a mountain pass. Holdout now holds out at Ostrevo Bend, an old town behind a river."
 kind = "new"
+
+[[videos]]
+file = "premade-battlefields.webm"
+poster = "premade-battlefields.jpg"
+caption = "Port Ilan's canal city, the river and highway bridge of Dravik Valley, Halmen between its mountains, and Holdout's three bridges at Ostrevo Bend."
 +++
 
 - **Port Ilan** (1 km): a harbour city cut in two by its canal, each side holding a bank and three bridges between
