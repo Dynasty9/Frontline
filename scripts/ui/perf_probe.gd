@@ -97,7 +97,7 @@ static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_E
 		else (1 if RenderingServer.is_on_render_thread() else 5)
 var _rcpu := 0.0
 var _gpu := 0.0
-## The latest times the renderer gave (written by the render thread).
+## The latest times the renderer gave (the render thread writes them).
 static var render_cpu_ms := 0.0
 static var render_gpu_ms := 0.0
 
