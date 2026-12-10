@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-battle-loading.md",
+  "summary": "StructureView.warming waits only for scenery within LOAD_NEAR (200 m) of the camera's focus; later pieces fade in (FADE_MS). Walls of one shape share a model (Structure._shared). LightProbes.warming holds the loading screen until the probes near the camera are traced.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A loading-time and pop-in change: the outcome is a shorter wait and nothing appearing near the camera, which a clip of the first seconds after the loading screen shows only as nothing happening. The timings are in the PR.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
