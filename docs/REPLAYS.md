@@ -40,7 +40,7 @@ The matchmaker keeps recordings in one of two places (`matchmaker/src/replays.js
 
 - **A Supabase Storage bucket** (optional hosted storage): set `REPLAY_BUCKET=replays` on the matchmaker,
   beside the `SUPABASE_URL` and `SUPABASE_SECRET_KEY` it has for accounts. A migration creates the bucket
-  (`20261209200000_replay_bucket.sql`): private, JSON files of at most 16 MB, no policies, so only the
+  (`20261210014000_replay_bucket.sql`): private, JSON files of at most 16 MB, no policies, so only the
   matchmaker's secret key reaches it and viewers get recordings through the matchmaker. Nothing else to set up.
 - **A folder on a persistent volume**: set `REPLAY_DIR` to its directory (for example `/data/replays`).
 
