@@ -98,12 +98,16 @@ void fragment() {
 	// (deep red in the cooling embers behind, orange where it's catching)
 	vec3 hot = mix(vec3(0.8, 0.1, 0.015), mix(vec3(1.0, 0.34, 0.06), vec3(1.0, 0.19, 0.025), bed), mix(1.0, lead, bed));
 	vec3 glow = hot * (line * broken * (0.55 - 0.2 * fuel + 0.1 * bed) * flick + speck * (0.3 + 0.1 * bed) * flick + inner) * heat;
-	// A burning pool is lit all over by the flame standing on it: a sheet of
-	// orange light rippling as the flames above it roll, brightest towards
-	// the middle where the fuel lies deepest, not a scatter of glowing specks.
-	float sheet = (0.55 + 0.45 * smoothstep(0.2, 0.8, breath)) * (0.7 + 0.3 * smoothstep(0.3, 0.7, n));
-	sheet *= burnt * (0.55 + 0.45 * smoothstep(0.0, 0.8 * f, f - d));
-	glow = mix(glow, vec3(1.25, 0.42, 0.07) * sheet * heat + hot * line * 0.3 * heat, pool);
+	// A burning pool shows almost none of its liquid: a dark, wet, sooty
+	// surface with the fire standing on it, lit from above in dim, broken
+	// red-orange patches that wander as the flames over them roll, densest
+	// in the middle where the fuel lies deepest and fading out to soot well
+	// inside the burnt ground, with no edge of its own.
+	float wander = texture(noise_tex, wp * 0.32 + vec2(TIME * 0.07, -TIME * 0.05)).r;
+	float patch = smoothstep(0.42, 0.78, wander + (breath - 0.5) * 0.35 + (grain - 0.5) * 0.25);
+	float middle = 1.0 - smoothstep(0.15, 0.7, d / max(f, 0.01));
+	float sheet = patch * middle * (0.5 + 0.5 * swell) * burnt;
+	glow = mix(glow, vec3(0.5, 0.11, 0.015) * sheet * heat, pool);
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.05;

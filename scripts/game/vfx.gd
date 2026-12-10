@@ -1814,13 +1814,16 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 	if jet > 0.0:
 		# the jet: flame driven hard out of the hatch by the burning charges,
 		# a narrow column several metres high, with sparks thrown up its core
-		pm = _pm(Vector3.UP, 7.0, 9.0, 14.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.9, 1.5)
+		# (narrow and fast, a torch's flame rather than a bonfire's: tongues
+		# no wider than the hatch, thrown up hard and swelling only near the
+		# top, where the column slows and rolls over into its smoke)
+		pm = _pm(Vector3.UP, 4.0, 12.0, 17.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.45, 0.8)
 		pm.angle_min = 0.0
 		pm.angle_max = 0.0
-		pm.damping_min = 2.5
-		pm.damping_max = 4.0
-		pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(0.3, 1.0), Vector2(1, 0.35)])
-		var fl := _sys(int(48 * q) + 12, 0.5, pm, jet_flame_mat)
+		pm.damping_min = 1.2
+		pm.damping_max = 2.0
+		pm.scale_curve = _curve([Vector2(0, 0.45), Vector2(0.5, 0.8), Vector2(1, 1.3)])
+		var fl := _sys(int(56 * q) + 14, 0.55, pm, jet_flame_mat)
 		fl.one_shot = false
 		fl.explosiveness = 0.0
 		fl.randomness = 0.3
@@ -1828,6 +1831,24 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		var jf := part(fl)
 		jf.name = "Jet"
 		parts.append(jf)
+		# its cap: black smoke thrown up with the flame, rolling out at the
+		# top of the column several metres over the hull
+		pm = _pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(WIND.x, 0.8, WIND.z), 1.2, 2.0)
+		pm.damping_min = 2.0
+		pm.damping_max = 3.0
+		pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
+		pm.color_ramp = _ramp([0.0, 0.12, 0.7, 1.0], [Color(0.05, 0.045, 0.04, 0.0), Color(0.05, 0.045, 0.04, 0.9), Color(0.09, 0.085, 0.08, 0.6), Color(0.12, 0.115, 0.11, 0.0)])
+		pm.scale_min *= FUEL_GROW
+		pm.scale_max *= FUEL_GROW
+		var cap := _sys(int(10 * q) + 4, 2.2, pm, flare_smoke_mat)
+		cap.one_shot = false
+		cap.explosiveness = 0.0
+		baked(cap, 16.0, 50.0)
+		Mats.set_inst(cap, &"soot", 1.0)
+		Mats.set_inst(cap, &"local_light", FIRE_SMOKE_GLOW)
+		var jc := part(cap)
+		jc.name = "Jet"
+		parts.append(jc)
 		pm = _pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + WIND, 0.6, 1.1)
 		pm.angle_min = 0.0
 		pm.angle_max = 0.0
