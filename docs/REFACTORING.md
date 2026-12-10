@@ -17,7 +17,10 @@ plays exactly as before, and determinism holds.
    water_view.gd (sea and river surface, wakes, splashes, slicks, caustics,
    shoreline; #471), wildlife.gd (#478), vfx.gd (#479). mats.gd (the shared surface
    shader, foliage, wire, netting, rain, thaw and melt pieces: 5,600 lines down to
-   2,650; built text identical).
+   2,650; built text identical; #608). light_probes, volumetric_clouds, gun_fx,
+   grass, trench_net, cloud_shadow (#609). cinematic_fx, ssgi_fx, contact
+   shadows, the painted and physical skies, rain, waterside, wet lights and the
+   menu backdrop (#614). What is left are short strings (under ~30 lines).
 2. **Split the grab-bag scripts by the sections they already have** (started:
    the flares moved out of atmosphere.gd into flare_views.gd, #477; the animal
    meshes out of wildlife.gd into wildlife_models.gd, #478).
@@ -31,6 +34,9 @@ plays exactly as before, and determinism holds.
 4. **Small clean-ups along the way**: a dozen functions nothing calls, and
    copied helpers (`_ground_hit` in the UAV and helicopter HUDs, `_tri` in three
    vehicle model files, `_put` in three post effects) moved to one place.
+   Done in #611: the dead functions are gone, the post effects share a
+   `ComputeFx` base, and the copied helpers live in `PilotHud`, `Res`,
+   `VehicleProfiles`, `VmCore`, `World` and `Defs`.
 
 5. **Feature folders.** `scripts/game/` held 218 scripts side by side. They now
    sit in one folder per part of the game (`core`, `combat`, `soldiers`,
