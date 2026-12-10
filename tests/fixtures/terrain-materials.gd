@@ -532,7 +532,7 @@ void fragment() {
 func check_release_forest_atlas() -> void:
 	# Release builds omit assertion expressions, including any allocation inside them.
 	var lines := PackedStringArray()
-	var forest_source: GDScript = load("res://scripts/game/distant_forest.gd")
+	var forest_source: GDScript = load("res://scripts/game/map/distant_forest.gd")
 	for line in forest_source.source_code.split("\n"):
 		if not line.strip_edges().begins_with("assert(") and not line.begins_with("class_name "):
 			lines.append(line)
@@ -737,7 +737,7 @@ func check_trench_horizons() -> void:
 	shader.code = """
 shader_type spatial;
 render_mode unshaded;
-#include "res://scripts/game/trench_earth.gdshaderinc"
+#include "res://scripts/game/structures/trench_earth.gdshaderinc"
 uniform float test_depth;
 uniform float test_wet;
 void fragment() {

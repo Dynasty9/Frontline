@@ -1416,7 +1416,7 @@ varying float wall_clearance;
 varying vec3 v_ls;  // towards the sun in the sprite's own frame: across it, and (z) towards the camera
 varying vec3 v_air;  // the battle's lights on this puff (AirLights)
 varying vec3 v_al;  // and where they come from, in the sprite's own frame
-#include "res://scripts/game/air_lights.gdshaderinc"
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;

@@ -59,7 +59,7 @@ var over_wall := false  # up over the barrier he's behind, weapon on the top
 var cover_h := 0.0  # height of the barrier he's at (0: none)
 var blind := false  # holding the weapon up over the top, head down
 var muzzle_local := Vector3(0, 0.01, -0.8)  # the weapon's muzzle in gun space
-const MixamoClips := preload("res://scripts/game/mixamo_clips.gd")
+const MixamoClips := preload("res://scripts/game/soldiers/mixamo_clips.gd")
 var trench_step := 0  # downhill / level / uphill, from the rendered stride
 var ladder: Structure
 var crew := false  # working a mounted gun: his own slung, hands on its grips
@@ -358,7 +358,7 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 			skinned.ground_height = _ground_fn
 			if skinned.model_asset == InfantryAssets.SWAT:
 				MixamoClips.install(skinned, true)
-				var driver := load("res://scripts/game/rifle_animation_controller.gd")
+				var driver := load("res://scripts/game/soldiers/rifle_animation_controller.gd")
 				if (driver.LOCOMOTION + ["reloading"]).all(func(clip: String) -> bool: return skinned.native_player.has_animation(driver.PACK + clip)):
 					rifle_driver = driver.new()
 					rifle_driver.setup(skinned)

@@ -347,4 +347,4 @@ func _dark_k() -> float:
 ## air_light(p, n, dir), the light the first n of them throw on the air at p,
 ## and (dir, weighted by it) where it mostly comes from; air_light_glow(), the
 ## fog volumes' share of it.
-const INCLUDE := "res://scripts/game/air_lights.gdshaderinc"
+const INCLUDE := "res://scripts/game/fx/air_lights.gdshaderinc"

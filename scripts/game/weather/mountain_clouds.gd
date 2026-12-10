@@ -5,7 +5,7 @@ var material := ShaderMaterial.new()
 
 
 func setup(atmo: Atmosphere) -> void:
-	material.shader = preload("res://scripts/game/mountain_clouds.gdshader")
+	material.shader = preload("res://scripts/game/weather/mountain_clouds.gdshader")
 	material.set_shader_parameter("noise_tex", preload("res://assets/sky/cloud_noise.res"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(atmo.world.settings.get("seed", 1)) + 1907

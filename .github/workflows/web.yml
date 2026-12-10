@@ -16,7 +16,7 @@ on:
       - web/**
       # the manual's figures are read from the game's tables (src/lib/manual.ts)
       - scripts/autoload/defs.gd
-      - scripts/game/vehicle_roster.gd
+      - scripts/game/vehicles/vehicle_roster.gd
       - .github/scripts/production_web_smoke*
       - .github/workflows/web.yml
   pull_request:
@@ -24,7 +24,7 @@ on:
       - web/**
       # the manual's figures are read from the game's tables (src/lib/manual.ts)
       - scripts/autoload/defs.gd
-      - scripts/game/vehicle_roster.gd
+      - scripts/game/vehicles/vehicle_roster.gd
       - .github/scripts/production_web_smoke*
       - .github/workflows/web.yml
   workflow_dispatch:

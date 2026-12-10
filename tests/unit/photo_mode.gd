@@ -225,7 +225,7 @@ func _replay() -> void:
 	field.settings["replay"] = true
 	var main := FakeMain.new()
 	add_child(main)
-	var rp: Node = load("res://scripts/game/replay_player.gd").new()
+	var rp: Node = load("res://scripts/game/core/replay_player.gd").new()
 	rp.main = main
 	add_child(rp)
 	await _frames(2)

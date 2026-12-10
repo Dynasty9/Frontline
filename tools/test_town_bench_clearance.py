@@ -46,7 +46,7 @@ def benches(radius, shift, qx, qz, mission=False):
 class TownBenchClearance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.town = (ROOT / "scripts/game/towngen.gd").read_text()
+        cls.town = (ROOT / "scripts/game/map/towngen.gd").read_text()
         cls.radius, cls.shift = source_dimensions(cls.town)
 
     def test_placement_contract_preserves_order_and_rng(self):
@@ -60,9 +60,9 @@ class TownBenchClearance(unittest.TestCase):
         self.assertLess(loop.index("off.x +="), loop.index('_d("bench"'))
 
     def test_source_geometry_matches_the_envelope(self):
-        fence = (ROOT / "scripts/game/building_fences.gd").read_text()
-        decor = (ROOT / "scripts/game/decor.gd").read_text()
-        mapgen = (ROOT / "scripts/game/mapgen.gd").read_text()
+        fence = (ROOT / "scripts/game/structures/building_fences.gd").read_text()
+        decor = (ROOT / "scripts/game/structures/decor.gd").read_text()
+        mapgen = (ROOT / "scripts/game/map/mapgen.gd").read_text()
         self.assertIn('Vector3(fx, h + 0.05, 0.02), Vector3(fx, 0.1, 1.1), 0.018', fence)
         self.assertIn('Vector3(0.55, 0.14, 0.2), Vector3(fx, 0.07, 1.15)', fence)
         self.assertRegex(fence, r'Vector3\(0\.55, 0\.14, 0\.2\).*Vector3\(0, PI \* 0\.5, 0\)')

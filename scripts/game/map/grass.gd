@@ -1515,7 +1515,7 @@ uniform float wind = 0.11;
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 uniform sampler2D drift_tex : hint_default_black, filter_linear, repeat_disable;  // (SnowDrift)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-#include "res://scripts/game/trench_vegetation.gdshaderinc"
+#include "res://scripts/game/structures/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)
 global uniform float rain_wet;  // how soaked everything out in the weather is (Atmosphere)
@@ -1653,7 +1653,7 @@ varying float plant_height;
 varying float rnd;
 varying float stand;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
-#include "res://scripts/game/trench_vegetation.gdshaderinc"
+#include "res://scripts/game/structures/trench_vegetation.gdshaderinc"
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2DArray scar : filter_linear, repeat_disable;
 global uniform float snow_cover;

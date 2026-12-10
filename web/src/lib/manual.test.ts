@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import definitions from "../../../scripts/autoload/defs.gd?raw"
-import roster from "../../../scripts/game/vehicle_roster.gd?raw"
+import roster from "../../../scripts/game/vehicles/vehicle_roster.gd?raw"
 import { LOGISTICS, SECTIONS, TALLY, VEHICLES, section } from "./manual"
 
 const keys = (name: string) =>

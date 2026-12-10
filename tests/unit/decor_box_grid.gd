@@ -2,7 +2,7 @@ extends UnitTest
 ## Decor's paving boxes are made on the CPU (Decor.box_grid) instead of read
 ## back from a BoxMesh: the same points, normals, tangents, UVs and indices.
 func test_box_grid_matches_godots_box_mesh() -> void:
-	var decor: GDScript = load("res://scripts/game/decor.gd")
+	var decor: GDScript = load("res://scripts/game/structures/decor.gd")
 	for size: Vector3 in [Vector3(1, 0.15, 1), Vector3(3.7, 0.2, 11.3), Vector3(0.3, 0.12, 25.0)]:
 		for sw: int in [0, 2, 5]:
 			for sd: int in [0, 3, 12]:

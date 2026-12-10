@@ -183,7 +183,7 @@ func capture() -> void:
 		views = []
 		# (TrenchNet by path: a class named here would compile before the
 		# autoloads it leans on exist)
-		var trench_net = load("res://scripts/game/trench_net.gd")
+		var trench_net = load("res://scripts/game/structures/trench_net.gd")
 		for team in 2:
 			var fobs: Array = world.rules.fobs(team)
 			if fobs.is_empty():
@@ -342,8 +342,8 @@ func capture() -> void:
 		# a post whose band is half peeled (the posts' generators tell which:
 		# Decor.piece_seed, BuildingFittings.bollard_band), from where the torn
 		# edge shows, the oldest such post first (those are on main too)
-		var fittings = load("res://scripts/game/building_fittings.gd")
-		var decor_script = load("res://scripts/game/decor.gd")
+		var fittings = load("res://scripts/game/structures/building_fittings.gd")
+		var decor_script = load("res://scripts/game/structures/decor.gd")
 		if fittings.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "bollard_band"):
 			for i in world.decor.size():
 				var piece: Array = world.decor[i]
@@ -386,8 +386,8 @@ func capture() -> void:
 				eyes[parked_view] = [eye, target]
 	if "--capture-set=trench-fittings" in OS.get_cmdline_user_args():
 		# one close view of each kind of fitting, found in the scenario's own lines
-		var fittings = load("res://scripts/game/trench_fittings.gd")
-		var net = load("res://scripts/game/trench_net.gd")
+		var fittings = load("res://scripts/game/structures/trench_fittings.gd")
+		var net = load("res://scripts/game/structures/trench_net.gd")
 		var found := {}
 		for st in world.structures:
 			if st.gone or not st.built:
@@ -545,7 +545,7 @@ func capture() -> void:
 		views = [["tree", target, 18.0, -15.0, 0.7], ["reverse", target, 18.0, -15.0, -2.4],
 			["stand", target, 65.0, -30.0, 0.7]]
 		settle_frames = 90
-		var materials = load("res://scripts/game/mats.gd")
+		var materials = load("res://scripts/game/rendering/mats.gd")
 		materials.foliage().shader.code = materials.foliage().shader.code.replace("uniform float wind = 1.0;", "uniform float wind = 0.0;")
 		world.atmo.grass.mat.set_shader_parameter("wind", 0.0)
 		world.atmo.grass.bush_mat.set_shader_parameter("wind", 0.0)
@@ -812,7 +812,7 @@ func _dugout_shelter(world, prefix: String) -> void:
 	var c: Vector3 = squad.centroid()
 	var st = world.dugout_for(c, 20.0)
 	assert(st != null, "with a dugout at hand")
-	var door: Vector3 = load("res://scripts/game/trench_net.gd").dugout_door(st)
+	var door: Vector3 = load("res://scripts/game/structures/trench_net.gd").dugout_door(st)
 	world.cam.dist = 13.0
 	world.cam.target_dist = 13.0
 	world.cam.pitch_deg = -40.0
@@ -846,7 +846,7 @@ func _dugout_shelter(world, prefix: String) -> void:
 func _source_hashes() -> Dictionary:
 	var hashes := {}
 	if "--capture-set=fortifications" in OS.get_cmdline_user_args():
-		for path in ["scripts/game/trench_net.gd", "scripts/game/trench_earth.gdshaderinc", "scripts/game/works_models.gd", "scripts/game/structure.gd", "scripts/game/grass.gd", "scripts/game/trench_vegetation.gdshaderinc", "scripts/game/atmosphere.gd", "scripts/game/mapgen.gd", "scripts/game/mats.gd", "tests/fixtures/environment-views.gd"]:
+		for path in ["scripts/game/structures/trench_net.gd", "scripts/game/structures/trench_earth.gdshaderinc", "scripts/game/structures/works_models.gd", "scripts/game/structures/structure.gd", "scripts/game/map/grass.gd", "scripts/game/structures/trench_vegetation.gdshaderinc", "scripts/game/weather/atmosphere.gd", "scripts/game/map/mapgen.gd", "scripts/game/rendering/mats.gd", "tests/fixtures/environment-views.gd"]:
 			hashes[path] = FileAccess.get_sha256("res://" + path)
 	return hashes
 
@@ -878,4 +878,4 @@ func _snow_bank(world, prefix: String) -> void:
 		records.append({"view": view[0], "zoom": view[1], "pitch": view[2], "camera": str(world.cam.cam.global_transform), "start": start, "end": world.time})
 		print("SNOW_BANK_CAPTURE ", view[0], " ", start, " -> ", world.time)
 	var output := FileAccess.open(prefix + ".json", FileAccess.WRITE)
-	output.store_string(JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "seed": world.settings.get("seed", 3), "mood": world.atmo.mood, "fps": 24, "views": records, "drift_sha256": FileAccess.get_sha256("res://scripts/game/snow_drift.gd"), "fixture_sha256": FileAccess.get_sha256("res://tests/fixtures/environment-views.gd")}, "\t"))
+	output.store_string(JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "seed": world.settings.get("seed", 3), "mood": world.atmo.mood, "fps": 24, "views": records, "drift_sha256": FileAccess.get_sha256("res://scripts/game/weather/snow_drift.gd"), "fixture_sha256": FileAccess.get_sha256("res://tests/fixtures/environment-views.gd")}, "\t"))

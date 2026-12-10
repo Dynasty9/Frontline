@@ -2,7 +2,7 @@ extends "res://tests/mocap/gameplay_stances.gd"
 
 func _ready() -> void:
 	super._ready()
-	assert(proxy.get_script().resource_path == "res://scripts/game/soldier_model.gd", "A duplicate named class is shadowing SoldierModel")
+	assert(proxy.get_script().resource_path == "res://scripts/game/soldiers/soldier_model.gd", "A duplicate named class is shadowing SoldierModel")
 	for state in [Soldier.Life.DOWNED, Soldier.Life.DEAD]:
 		proxy.pose(1.0 / 60.0, Soldier.Life.ALIVE, Soldier.Post.STAND, Soldier.Act.IDLE, 0.0, false, false)
 		soldier.kill(Vector3(0, 0, 0.8), 0)

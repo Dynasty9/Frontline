@@ -9,7 +9,7 @@ func run_checks() -> void:
 	var simulation_state := world.rng.state
 	var atmo := Atmosphere.new()
 	atmo.world = world
-	var clouds = load("res://scripts/game/mountain_clouds.gd").new()
+	var clouds = load("res://scripts/game/weather/mountain_clouds.gd").new()
 	add_child(clouds)
 	clouds.setup(atmo)
 	assert(world.rng.state == simulation_state)

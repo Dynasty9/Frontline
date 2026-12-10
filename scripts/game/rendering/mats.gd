@@ -2973,7 +2973,7 @@ uniform float road_film = 0.0;  // scenery by a road (a bollard): the film of dr
 uniform float wet = 0.0;  // streets in the rain (Mats.set_street_wet)
 global uniform float rain_wet;  // how soaked everything out in the rain is, 0..1 (Atmosphere._rain_tick)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
-""" + THAW_GLSL + """#include "res://scripts/game/air_lights.gdshaderinc"
+""" + THAW_GLSL + """#include "res://scripts/game/fx/air_lights.gdshaderinc"
 uniform float snow_hold = 1.0;  // how much of it this surface holds (none on a floor indoors, little on a man)
 uniform float weathering = 0.0;
 uniform bool grain_horizontal = false;
