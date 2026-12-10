@@ -193,6 +193,7 @@ func _build_vehicles() -> void:
 		world.vp("vehicle models", started)
 		return
 	_vehicle_jobs.pop_front()
+	var handing := Time.get_ticks_usec()
 	VehicleModels.stock(job[0], build.k)
 	var k: VehicleModels = build.k
 	for waiting: Array in job[2]:
@@ -206,6 +207,8 @@ func _build_vehicles() -> void:
 		k = null
 	if k != null:
 		k.root.free()
+	if OS.has_environment("FL_DEBUG_MODELS"):
+		print("MODELDONE %s handed to %d in %.1f ms" % [job[0], (job[2] as Array).size(), (Time.get_ticks_usec() - handing) / 1000.0])
 	world.vp("vehicle models", started)
 
 

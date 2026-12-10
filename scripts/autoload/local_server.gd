@@ -357,6 +357,7 @@ func _stop_standby() -> void:
 
 
 func _clear_standby() -> void:
+	_beaten()
 	if not _standby_session.is_empty():
 		for suffix: String in [".json", ".stop", ".heartbeat", ".hint", ".progress", ".ahead", ".recycle", ".ready", ".error", ".speed"]:
 			if FileAccess.file_exists(_standby_session + suffix):
@@ -381,7 +382,7 @@ func _tend_standby(now: int) -> void:
 		else:
 			if now >= _standby_beat_ms:
 				_standby_beat_ms = now + 1000
-				_write_to(_standby_session, ".heartbeat", {"sequence": now})
+				_beat(_standby_session, now)
 			_tend_hint()
 		return
 	if not _standby_wanted or pid > 0 or Net.in_game or _standby_failures >= 2:
@@ -559,7 +560,7 @@ func _process(_dt: float) -> void:
 		return
 	if now >= _heartbeat_ms:
 		_heartbeat_ms = now + 1000
-		_write(".heartbeat", {"sequence": now})
+		_beat(session, now)
 	if not OS.is_process_running(pid):
 		var log_path := session + ".log"
 		pid = -1
@@ -628,6 +629,28 @@ func _open_door(ready_info: Dictionary) -> void:
 		return
 	if Online.want_listed:
 		Online.list_game()
+
+
+## The heartbeat a simulation watches for, written on a worker: writing and
+## renaming a file now and then took 46 ms on the PC (a virus scanner or the
+## child reading it holds the rename up), a hitch a second in the making. One
+## still on its way is left to finish; the next comes a second later.
+var _beat_task := -1
+
+
+func _beat(path: String, now: int) -> void:
+	if _beat_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_beat_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_beat_task)
+	_beat_task = WorkerThreadPool.add_task(_write_to.bind(path, ".heartbeat", {"sequence": now}), false, "heartbeat")
+
+
+## Waits for a heartbeat still being written (before its files are cleared away).
+func _beaten() -> void:
+	if _beat_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_beat_task)
+		_beat_task = -1
 
 
 func _write(suffix: String, value: Dictionary) -> void:
@@ -716,6 +739,7 @@ func stop() -> void:
 	_port = 0
 	_retry_ms = 0
 	_retries = 0
+	_beaten()
 	if not session.is_empty():
 		for suffix: String in [".json", ".ready", ".error", ".stop", ".speed", ".heartbeat", ".progress", ".hint", ".ahead", ".recycle"]:
 			if FileAccess.file_exists(session + suffix):
