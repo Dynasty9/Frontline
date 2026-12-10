@@ -158,6 +158,15 @@ export class Replays {
 			.map((r) => this.view(r));
 	}
 
+	// A moderator's: the recording and its files, gone.
+	remove(id) {
+		const r = ID.test(id) && this.records.get(id);
+		if (!r) return false;
+		rmSync(join(this.dir, id), { recursive: true, force: true });
+		this.records.delete(id);
+		return true;
+	}
+
 	chunk(id, sequence) {
 		const r = this.get(id);
 		if (!/^\d+$/.test(sequence) || !r.chunks[Number(sequence)] || r.chunks[Number(sequence)].available > this.now())
