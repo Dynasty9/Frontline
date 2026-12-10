@@ -11,7 +11,14 @@ float dfm(vec2 p) {
 	return terrain_height(deform_tex, (p + __MAP_HALF__) / __MAP_SIZE__);
 }
 
+// How far the chunks' edge curtains hang below the ground (Atmosphere._grid_mesh):
+// more than the most a 4 m coarse edge strays from the fine one beside it.
+const float SKIRT_DEPTH = 6.0;
+
 void vertex() {
+	// (the curtain's lower edge comes marked with a height of -1)
+	float skirt = VERTEX.y < -0.5 ? SKIRT_DEPTH : 0.0;
+	VERTEX.y = -skirt;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// The browser lights vertices, so displaced mountains need their slope here too.
 	if (vertex_lit) {

@@ -857,10 +857,10 @@ func _build_ground(staged := false) -> void:
 	Mats.set_ground_maps(deform_tex, null)
 	var step := 0.5 if int(Settings.get_v("lod")) >= 1 else 1.0
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
-	var cm := _grid_mesh(cs, step)
+	var cm := _grid_mesh(cs, step, -1.0, -1.0, true)
 	# far off, a chunk is drawn on a 2 m grid (the craters there are specks)
 	var far_step := maxf(step, 4.0)
-	var cm_far := _grid_mesh(cs, far_step)
+	var cm_far := _grid_mesh(cs, far_step, -1.0, -1.0, true)
 	# Further off still, GROUND_GROUP x GROUND_GROUP chunks are drawn as one
 	# mesh on the same 4 m grid, so the corners meet theirs exactly. Seen from
 	# a tilted-up camera a 3 km map is two thousand and more chunks to the
@@ -2815,7 +2815,7 @@ func _ground_rect_bounds(center: Vector3, size_x: float, size_z: float) -> AABB:
 
 ## A square of ground `size` across in quads of `step` metres, centred on its
 ## origin (or a rectangle, size by size_z in steps of step_z).
-func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> ArrayMesh:
+func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, skirt := false) -> ArrayMesh:
 	if size_z < 0.0:
 		size_z = size
 		step_z = step
@@ -2849,6 +2849,31 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> Arr
 			idx[k + 4] = d
 			idx[k + 5] = c
 			k += 6
+	if skirt:
+		# A fine chunk beside a coarse one doesn't meet it exactly along their
+		# shared edge (the coarse edge runs straight between its 4 m points), so
+		# on steep ground a thin crack of sky showed through. Each edge hangs a
+		# curtain of ground down below itself (SKIRT_DEPTH, see ground.gdshaderinc)
+		# that fills the crack; where the edges meet it is out of sight underground.
+		var edges: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+		for x in n + 1:
+			edges[0].append(x)
+			edges[1].append(nz * (n + 1) + x)
+		for z in nz + 1:
+			edges[2].append(z * (n + 1))
+			edges[3].append(z * (n + 1) + n)
+		for edge: PackedInt32Array in edges:
+			var base := v.size()
+			for i: int in edge:
+				v.append(Vector3(v[i].x, -1.0, v[i].z))
+				nr.append(Vector3.UP)
+			for j: int in edge.size() - 1:
+				var a := edge[j]
+				var b := edge[j + 1]
+				var c := base + j
+				var d := c + 1
+				# both faces: it's seen from either side, whichever edge is higher
+				idx.append_array(PackedInt32Array([a, b, c, b, d, c, a, c, b, b, c, d]))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
