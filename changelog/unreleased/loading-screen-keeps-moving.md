@@ -12,7 +12,11 @@ kind = "improved"
   from disk a second time partway through the loading screen.
 - Joining a battle, the sky, the ground, the camera and the interface are set up a piece at a time, so the
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
+- The battlefield's old trenches are traced in the background as the battle loads, and so is every trench dug
+  during the battle, which used to stop the game for a moment each time.
 - The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no
   longer stalls while they are prepared.
 - The minimap is drawn behind the loading screen, a little each frame, instead of all at once on the first frame
   of the battle, which stalled the game for a moment as the loading screen lifted.
+- The last of the ground (the river banks, the roads and the water) is laid over three frames of the loading
+  screen instead of one.
