@@ -12,7 +12,9 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     for (const m of MISSIONS) {
-      const choice = canvas.getByRole("button", { name: new RegExp(m.title) })
+      // (the whole name, numbered: "Holdout" is also the start of "Holdout: Endless")
+      const title = m.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      const choice = canvas.getByRole("button", { name: new RegExp(`^\\d+\\s*${title}$`) })
       await userEvent.click(choice)
       await expect(choice).toHaveAttribute("aria-pressed", "true")
       await expect(canvas.getByRole("heading", { name: m.title })).toBeVisible()

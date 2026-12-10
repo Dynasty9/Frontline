@@ -472,6 +472,67 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Ambush Alley** | Rebels | Set up above the lane and destroy at least three convoy vehicles. First damage starts a visible forty-five-second QRF clock; further hits do not reset it. Its Hunter enters on the village road, then advances toward the ambush. Destroying the fourth convoy vehicle is optional; three unlock extraction. Extract sixty percent of surviving fighters before the escape deadline. |
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
+| **Holdout** | Either | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave), played as the Coalition or the Rebels at one of five levels. See below. |
+
+### Holdout, the wave defence
+
+A valley of its own (the small hand-laid arena): FOB Bastion, the HQ, at the south end with a Barracks beside it,
+three lanes running north from it, and on each lane an outpost (a small FOB with a manned gun nest, earth baskets,
+sandbags and a lookout tower). The Rebels come down the lanes in waves: one lane on the first, two on the second,
+all three after. Each wave is bought from points that grow faster than the wave count (fighter cells, PKM and RPG
+teams, then diggers, mortars, FPV teams, technicals, BTRs with their sections, AA technicals and, from wave 8, old
+tanks), and comes on group by group. They march the lane, assault its outpost, and only go on to the HQ once the
+outpost is theirs (vehicles once nothing of ours is left at it). A wave is held when nothing is left of it but two or
+fewer stragglers or men running for home; after five minutes the next comes anyway.
+
+- **Bosses:** every third wave is led by a named vehicle with far more hit points and an escort (Hammer the gun
+  truck, the Ox, Grinder the command BTR with paratroopers behind it, the Iron Column's two tanks); a destroy
+  objective tracks it, and killing it pays 150 supply. The endless run goes round them again, tougher each time.
+- **Battlefield events** from wave 2: mortars or a rocket barrage on an outpost, a smoke screen with a cell coming
+  through it, an FPV drone swarm, a flanking party between the lanes, a strafing run, paratroopers behind the outposts.
+- **Supply** is all at the HQ: 700 to start, wave pay (120 + 15 a wave, +40 for each outpost still held), 2 for each
+  enemy taken down, and a drop each wave (an ammo cache under smoke behind the outposts; the first of ours to reach it
+  brings in its supply, and it stays as a cache). It pays for squads, building and support, as in a battle; outposts
+  being FOBs, you can build round them too.
+- **Outposts** gun their lane, heal men nearby out of a fight, raise the unit cap and pay at every wave's end. One
+  is lost when it's captured like any FOB, and can be taken back. The HQ is a last stand (four times slower to
+  capture); losing it, to capture or to being shelled flat, ends the run (a wreck can still be repaired). The force being wiped out doesn't: the Barracks can still train.
+- **Offers:** before the first wave and after each one, three to pick from (one each of men, kit and fire support
+  where it can): squads or vehicles at the HQ, research upgrades or standing improvements (more wave pay, kill
+  bounty, faster healing, a second drop, a factory), or a support kind on call from then on. Any player on the side
+  may pick; if nobody does, the first is taken when the wave comes. **Next wave now** cuts the break short.
+- **HUD:** the wave, the hostiles left (or the break's countdown) and the waves held as a bar, top centre, on a soft
+  shade, with the level beside it; in a break the intel on the next wave (its lanes, groups on foot, vehicles and who
+  leads it: it's planned when the break begins); while a boss is out its name over a health bar; the offers as cards
+  under it. A wave coming on winds up a siren and puts its title over the screen with its lanes and leader; a wave
+  broken gets a smaller card. Off-screen objective markers keep clear of the strip. Objectives list the HQ, the
+  outposts (lettered W, C, E), the wave, any boss and any drop.
+- **Either side:** the menu's Holdout briefing picks the side (it starts `holdout_r` / `holdout_r_endless`, hidden
+  from the list). As the Rebels the HQ is the Redoubt (outposts Olive, Cistern and Saltpan, barricades for HESCO, PKM
+  gunners), the force is two fighter cells, a PKM team, an RPG team and diggers, and the Coalition attacks: rifle
+  squads, MG, AT, engineer and mortar teams, Humvees, IFVs with their teams and tanks; bosses Reaper (Humvee),
+  Juggernaut (tank), Hydra (command IFV, with a Blackfish drop) and Steel Rain (two tanks); events are artillery, a
+  Gryphon strike, a Greyhawk, a Buzzard strafe and a Blackfish drop. The Rebels' offers are their own (fighter cells,
+  PKM and RPG teams, FPV teams, technicals, BTRs, old tanks, FPV warheads, a workshop, mortars, rockets, the
+  Neophron, Shikra and Xi'an). The radio is Watchman's, not Overlord's.
+- **Levels** (`HoldoutPerks.LEVELS`, setting `holdout_level`): Recruit, Regular, Veteran, Elite, Nightmare scale the
+  wave points (x0.7 to x2.1), the starting supply (900 to 450), the wave pay (x1.2 to x0.7), the bosses' hit points
+  (x0.8 to x1.8) and how soon the second event a wave comes. Each human player on the side past the first adds 40%
+  to the waves (and room for more groups), 25% to a boss.
+- **Perk trees** (`HoldoutPerks`, `scripts/ui/holdout_perks.gd`, kept in `user://holdout.cfg`): a run earns command
+  points for its side (5 a wave held, 10 a boss, 25 a win, times the level: x0.6 to x2.4), banked by each player's
+  own game at the end (not for an autopilot run) and shown in the end report. In the menu's Perk trees panel they buy
+  perks in three branches of four, in order: Logistics (+150 start supply, +20% wave pay, bigger drops and kill pay, a
+  factory from the start), Fortification (wire and mines at the outposts, a heavy MG nest each, +50% HQ and outpost
+  hit points, twice the healing) and Command (an extra squad, four offers, one redraw a break, the side's heavy fire
+  support from the start). Each side has its own points and perks; a reset hands every point back. The host's perks
+  go into the battle as the setting `holdout_perks`. `--holdout-level=N --holdout-perks=a,b` start a run so.
+- **End:** the report adds the waves held, the bosses destroyed, the level and the points earned (and a new best);
+  an endless run ends as "Run over", not failed.
+
+The code: `scripts/game/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
+`scripts/ui/holdout_perks.gd` and `scripts/ui/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
+
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
 
 - **Objectives** sit top right with the mission clock: each has a letter, and the same letter marks it on the
@@ -492,6 +553,24 @@ The code: `scripts/game/mission_director.gd` (the machinery), `scripts/game/miss
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
+
+### The adviser (Play vs AI)
+
+The **adviser** (Play vs AI, `scripts/game/adviser.gd`) fills the objectives panel when there's no mission:
+up to two suggestions in the same lettered style ("Take the village of X", the nearest towns nobody holds,
+then the enemy's), ringed on the ground and marked on the minimap in the optional colour. Under them, now and
+then, a quiet word: supply over 400 unspent for 90 s, squads of yours with no orders and nothing to shoot for
+two minutes, a FOB taking damage (with the key that jumps there).
+- It keeps out of the way: each word waits before it's said again (1 to 4 minutes) and is said at most three
+  or four times a battle, it never says two at once, and the suggestions stop once you hold four towns.
+- Under the towns, one build step at a time (`Adviser.STEPS`): a barracks, a squad trained from it, a factory, a
+  research post. Each is met by the world (a built one of ours standing, one squad more of his own than he
+  started with), shown ticked a moment, then the next; one met before it was ever shown is skipped.
+- It runs in the player's own view from what that player is sent, and changes nothing in the battle.
+- It's for new players: on by default, but off for anyone whose settings were saved before it existed. The
+  panel's × closes it for the battle (`Adviser.dismiss`); with the pointer over the panel, **Don't show
+  again** beside it switches the setting off. Only those two take the pointer: clicks anywhere else on the
+  panel go through to the battle. **Settings > Interface > Adviser** turns it back on.
 
 ## The systems
 
@@ -1278,8 +1357,12 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - A fire that's well alight lays a pall of smoke across the ground downwind - a burning vehicle, a roof, a
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
 - The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
-  swirling up on the heat, a smoke column leaning off downwind (charcoal off fuel and rubber, brown-grey off
-  wood, paler and thinner off grass and green leaves) lit orange from below, and a flickering light that matters most
+  swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
+  what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
+  leans little; a house or timber grey-brown billows; a tree or hedge thick, soft grey-white smoke (the water in
+  green wood boiling off with it); a grass fire thin, pale tan smoke that the wind lays over low, rising off the
+  burning front rather than the black ground behind it. As a fire dies its smoke pales to the thin grey of
+  smouldering, and the pall over it (`SmokePlumes`) and its shade on the ground follow the same kind; and a flickering light that matters most
   at night. Every fire's smoke plays the baked fuel simulation (see the effects below): rolling billows that thin
   into rags as they climb, not a stack of round puffs. A burning roof's flames lick up out of its vents and here and
   there along the ridge, not in a row.
@@ -2214,6 +2297,29 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   `FL_DEBUG_WINDOW_LIGHTS=1` prints each pick and `FL_DEBUG_WINDOW_AB=off|soft` turns them off or their shadows off.
   `FL_DEBUG_FLIP=window_lights` (or `room_lamps`, `headlight_shadows`) with `FL_DEBUG_FLIP_SHOT=PATH` holds the battle still
   `FL_DEBUG_FLIP_AT` seconds in and saves the same frame with them on, off and on again (`Atmosphere.debug_off`).
+- **Rooms behind the windows** (`window_rooms.gd`, the glass in Mats `SURFACE_SHADER`): a house's or shop's window
+  shows the room behind it by interior mapping (van Dongen, "Interior Mapping", 2008, as Spider-Man and The Matrix
+  Awakens fill their cities' windows). There is no room, only the pane: the glass shader carries the eye's ray on
+  through it into a box behind the window (a little wider and taller than the window, as deep as the builder says:
+  half the house for an upper storey, 3.75 m for a ground-floor room, 5 m for a shop) and shows what it meets there.
+  On desktops that is a painted room: `tools/rooms/bake_rooms.gd` builds sixteen furnished rooms (parlours with a
+  fireplace, kitchens, bedrooms, dining rooms, a study, a nursery, two the war has been through, two shops) and
+  photographs each by day and by night with its lamps lit, from as far out as the room is deep, into one picture
+  (`assets/rooms/rooms.jpg`, after Ben Golus's single-texture interior mapping); the shader lands the ray's point on
+  the box on that picture. A window picks its room, which way round it is and a cast to its colours from a hash of
+  its middle's half-metre cell (`WindowRooms.room_hash`, the shader's bit for bit), so a window keeps its room on every
+  screen and a street has 16 x 2 x 8 of them; shop windows look into shops. The browser's renderer has no texture to
+  spare (ShaderBudget), so there the box is coloured face by face instead, the floor, ceiling, back and side walls,
+  with a card for a table, a dresser or a sofa. Either way a curtain may hang half drawn just inside the glass. What
+  the shader needs to know rides on each pane's UVs (`WindowRooms.pack`: the point's place on the window, the
+  window's size, the room's depth), kept through merging for the `interior_rooms` surfaces (`glass`, `window_lit`);
+  other glass (lanterns, vehicles) has UVs under 16 and shows no room. A pane blown in shows the same room through
+  the hole (`WindowRooms.opening`: one face toward the street, `glass_open` / `window_open_lit`, the room with no
+  glass sheen over it), and the shards left in its putty carry the room as a whole pane does (`WindowRooms.glass`). By day a room takes the light in at the
+  window (`room_day`, a shader global from `Atmosphere.room_daylight`: the sky's light and a share of the sun's, by
+  the mood), darker toward the back; by night a room with its lamp lit shows as its lamps light it, as bright as the
+  glass's own glow (so a hearth's flicker too), and the rest stay dark, as does every room in a house gone dark. A
+  Fresnel term hands a pane seen at a grazing angle back to its reflection. The only mesh added is the hole's one face.
 - **Layered air and weather across the map** (`air_layers.gd`, `weather_grid.gd`): the air between the camera and the
   far side of the field lies in layers. Mist lies level in the low ground, a few metres deep over the valley floor (deeper and thinner at dawn), filling the valley, the hollows and
   the ground along the water and leaving the rises clear, torn into wisps by the wind (thickest at dawn, rising off wet ground as it

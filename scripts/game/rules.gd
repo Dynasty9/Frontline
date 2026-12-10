@@ -1555,7 +1555,7 @@ func team_summary() -> Array:
 						role = "support"
 				pl = s.plan.info() + [role]
 			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
-			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(maxf(s.morale, 0.0)), s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
+			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}
 		for s in world.squads.values():

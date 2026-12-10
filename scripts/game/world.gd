@@ -88,6 +88,7 @@ var squads := {}
 var next_sid := 1
 var commanders: Array = []
 var delegation: Delegation = null  # (server) units handed to the XO with an intent (see Delegation)
+var adviser: Adviser = null  # (the player's view, Play vs AI) suggestions and nudges for a new commander
 var battle: BattleStats = null  # (server) the record the after-action report is made from
 var report: Dictionary = {}  # the latest after-action report this peer may see (BattleStats.report)
 var mission: MissionDirector = null  # (server) the mission being played, if it is one
@@ -545,6 +546,8 @@ func build() -> void:
 		god.world = self
 		add_child(god)
 		_try_focus()
+	if Adviser.wanted(self):
+		adviser = Adviser.new(self)
 	if _staged:
 		get_tree().multiplayer_poll = polled
 		_staged = false
@@ -554,7 +557,11 @@ func build() -> void:
 		_stage_took("")
 	built.emit()
 	var main := get_tree().root.get_node_or_null("Main")  # (absent in a stage that builds a world of its own)
-	if srv and (Online.record_battles or LocalServer.child or (main != null and main.args.has("record-replay"))):
+	# The full observer recording (every unit, every two seconds) runs to megabytes
+	# a battle and piled up gigabytes in players' replay folders: it's kept only
+	# when asked for, by --record-replay or FL_RECORD_BATTLES=1 (which a solo
+	# battle's own process inherits).
+	if srv and (OS.has_environment("FL_RECORD_BATTLES") or (main != null and main.args.has("record-replay"))):
 		recording = BattleRecording.new()
 		recording.world = self
 		add_child(recording)
@@ -1431,6 +1438,8 @@ func _physics_process(dt: float) -> void:
 	while _simulation_pending + 1e-9 >= step:
 		_simulation_pending = maxf(0.0, _simulation_pending - step)
 		_simulate(step)
+	if adviser and (srv or loaded):
+		adviser.tick()  # (the player's own: on the host and on a client alike; it paces itself)
 
 
 ## Battle ticks a second of real time, at the battle's speed.

@@ -124,6 +124,7 @@ var _log_key: Label  # and, after it, the key that closes it
 var toasts: HudToasts
 var radio: HudRadio  # the command net, low in the middle
 var objectives: HudObjectives
+var holdout: HudHoldout
 var coach: HudCoach
 var log_panel: PanelContainer
 var log_box: RichTextLabel
@@ -291,6 +292,14 @@ func _ready() -> void:
 	objectives.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objectives.visible = false
 	root.add_child(objectives)
+
+	# the wave defence's wave, top centre, and its offers between waves
+	holdout = HudHoldout.new()
+	holdout.hud = self
+	holdout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holdout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holdout.visible = false
+	root.add_child(holdout)
 
 	# the coach: a mission step's prompt, and what it points at (over everything)
 	coach = HudCoach.new()
@@ -1555,7 +1564,7 @@ func _end_sequence(w: int) -> void:
 	if not world.mission_info.is_empty():
 		var ok := int(world.mission_info.get("over", 0)) == 1
 		won = ok
-		ban.headline = "MISSION ACCOMPLISHED" if ok else "MISSION FAILED"
+		ban.headline = "MISSION ACCOMPLISHED" if ok else ("RUN OVER" if bool((world.mission_info.get("hold", {}) as Dictionary).get("endless", false)) else "MISSION FAILED")
 		ban.sub = String(world.mission_info.get("op", ""))
 	elif world.local_team < 0:
 		ban.headline = "%s VICTORY" % String(Defs.TEAM_NAMES[w]).to_upper()
@@ -1693,6 +1702,25 @@ func _on_battle_reported(rep: Dictionary) -> void:
 	_xp_box.add_child(bar)
 
 
+## A Holdout run's own line in the report: how far it got, at what level,
+## and the command points it earned to spend in the menu.
+func _holdout_head(vb: VBoxContainer) -> void:
+	var aw := holdout.award()
+	if aw.is_empty():
+		return
+	var lv: Dictionary = HoldoutPerks.LEVELS[clampi(int(aw.level), 0, HoldoutPerks.LEVELS.size() - 1)]
+	var held := "WAVES HELD %d" % int(aw.held) + ("/%d" % int(aw.of) if int(aw.of) > 0 else "")
+	vb.add_child(UiKit.mono_label("%s  ·  NAMED ENEMIES DESTROYED %d  ·  %s" % [held, int(aw.bosses), String(lv.name).to_upper()], 12, UiKit.DIM))
+	if bool(aw.played):
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 14)
+		r.add_child(UiKit.caps("+%d command points" % int(aw.points), 16, UiKit.ACCENT, 700, 2))
+		r.add_child(UiKit.mono_label("%d TO SPEND ON PERKS IN THE MENU" % int(aw.total), 12, UiKit.FAINT))
+		if bool(aw.best):
+			r.add_child(UiKit.caps("New best", 12, UiKit.GOOD, 700, 2))
+		vb.add_child(r)
+
+
 ## The end of a mission: accomplished or failed and why, the headline of the
 ## after-action report. Returns what it cost, in a line.
 func _mission_head(vb: VBoxContainer) -> String:
@@ -1700,11 +1728,15 @@ func _mission_head(vb: VBoxContainer) -> String:
 	var ok := int(info.get("over", 0)) == 1
 	Music.sting("victory" if ok else "defeat")
 	vb.add_child(UiKit.caps(String(info.get("op", "")), 11, UiKit.FAINT, 600, 2))
-	vb.add_child(UiKit.caps("Mission accomplished" if ok else "Mission failed", 30, UiKit.GOOD if ok else UiKit.BAD, 600, 4))
+	# (an endless Holdout run always ends with the HQ falling: it's over, not failed)
+	var run_over := not ok and bool((info.get("hold", {}) as Dictionary).get("endless", false))
+	vb.add_child(UiKit.caps("Run over" if run_over else ("Mission accomplished" if ok else "Mission failed"), 30, UiKit.GOOD if ok else (UiKit.WARN if run_over else UiKit.BAD), 600, 4))
 	var s := UiKit.label(String(info.get("end", "")), 14, UiKit.TEXT)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	s.custom_minimum_size = Vector2(420, 0)
 	vb.add_child(s)
+	if info.has("hold") and holdout != null:
+		_holdout_head(vb)
 	var done := 0
 	var all := 0
 	var optional_done := 0

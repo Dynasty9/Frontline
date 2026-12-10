@@ -73,6 +73,8 @@ export class Lobbies {
 		this.reserveMs = reserveMs;
 		this.now = now;
 		this.byId = new Map();
+		// hosts whose battle a moderator took down: address or account -> until
+		this.held = new Map();
 	}
 
 	// Drop lobbies whose host has gone quiet, and expired seat reservations.
@@ -96,6 +98,10 @@ export class Lobbies {
 		for (const l of [...this.byId.values()]) {
 			if (account && l.userId === account.id) this.drop(l);
 		}
+		const t = this.now();
+		for (const [k, until] of this.held) if (until <= t) this.held.delete(k);
+		if (this.held.has(`ip:${ip}`) || (account && this.held.has(`user:${account.id}`)))
+			return { error: 'Your battle was taken down by a moderator. Try again later.' };
 		let fromIp = 0;
 		for (const l of this.byId.values()) if (l.ip === ip) fromIp++;
 		if (fromIp >= this.maxPerIp) return { error: 'Too many games hosted from this address.' };
@@ -281,6 +287,44 @@ export class Lobbies {
 			version: l.version,
 			age: Math.round((this.now() - l.created) / 1000),
 		};
+	}
+
+	// --- the admin pages (admin.js, server.js)
+
+	// Everything about a listing, the host's address too.
+	adminView(l) {
+		return {
+			...this.view(l),
+			address: l.ip,
+			lan: l.lan,
+			port: l.port,
+			punch: l.punch,
+			user_id: l.userId,
+			created: new Date(l.created).toISOString(),
+			seen: new Date(l.seen).toISOString(),
+			polling: !!l.waiter,
+			joins_waiting: l.joins.length,
+			reserved: l.reserved.length,
+		};
+	}
+
+	adminList() {
+		this.sweep();
+		return [...this.byId.values()].toSorted((a, b) => b.created - a.created).map((l) => this.adminView(l));
+	}
+
+	// Take a listing down. The game lists its battle again when it finds it
+	// gone, so its host (address and account) may not list one for `holdMs`.
+	takeDown(id, holdMs = 15 * 60_000) {
+		const l = this.byId.get(id);
+		if (!l) return null;
+		const v = this.adminView(l);
+		this.drop(l);
+		if (holdMs > 0) {
+			this.held.set(`ip:${l.ip}`, this.now() + holdMs);
+			if (l.userId) this.held.set(`user:${l.userId}`, this.now() + holdMs);
+		}
+		return v;
 	}
 
 	stats() {

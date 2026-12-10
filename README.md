@@ -69,6 +69,8 @@ When you're ready, choose **Play vs AI**, pick a side and an opponent (**Recruit
 
 The screen stays quiet so you can watch the battle: an order shows for a moment as you give it and the squad answers over the radio, then it's out of sight. Rest the cursor on a squad (on the ground, its map symbol or its line in the order of battle) to see how it's doing and what it was told.
 
+New to it? In **Play vs AI** an adviser suggests the nearest towns to take and what to build next, and says a quiet word if supply piles up or squads stand idle. Close it with its ×, or turn it off for good from the panel or in **Settings → Interface**.
+
 Press **F1** at any time for help, and **F4** for the Field Manual. Hold **Tab** to see how the battle is going: kills, losses, supply and how well each commander is doing. When it's over, the **after-action report** shows both sides' figures, who fought best and why, every squad's record and how the battle swung.
 
 ## Missions
@@ -81,6 +83,7 @@ Want something shorter, with a story? **Missions** on the main menu has five-min
 - **Sky Hook**: carry a tank destroyer to a cut-off outpost under a helicopter, then stop the armour coming for it.
 - **Ambush Alley**: play the Rebels, ambush a Coalition convoy and vanish before the reaction force arrives.
 - **Kingpin**: raid the town at night, pursue a fleeing Rebel commander and withdraw before the road out closes.
+- **Holdout**: a longer one, about forty minutes. Hold FOB Bastion and three outposts against twelve ever-bigger waves coming down a valley's lanes, every third led by a named vehicle. Earn supply as you hold, spend it on squads, wire, mines and gun nests, and between waves pick one of three offers: men, kit or fire support. **Holdout: Endless** has no last wave. Play it as the Coalition or the Rebels, at one of five levels from Recruit to Nightmare, and spend the command points each run earns on three perk trees per side.
 
 Objectives are marked on screen and on the map, and radio warnings announce major threats. Coalition missions also have optional goals for preserving key vehicles. Choose **Host Co-op** to play one with friends: it's listed in the server browser for them to join.
 

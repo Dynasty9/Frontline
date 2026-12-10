@@ -7,7 +7,7 @@
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 102, support: 22, missions: 5 }
+export const COUNTS = { vehicles: 102, support: 22, missions: 7 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [
@@ -134,5 +134,21 @@ export const MISSIONS: Mission[] = [
     time: "Night",
     blurb: "A night raid into the town: break through a checkpoint, take down a Rebel commander and get out.",
     force: "Two rifle squads, an MG team and two Hunter HMGs",
+  },
+  {
+    key: "holdout",
+    title: "Holdout",
+    op: "Operation Last Light",
+    time: "Overcast",
+    blurb: "Hold an HQ and three outposts against twelve waves of Rebels coming down the valley's lanes.",
+    force: "Two rifle squads, an MG team, an AT team and engineers; a Barracks, and the supply you earn",
+  },
+  {
+    key: "holdout_endless",
+    title: "Holdout: Endless",
+    op: "Operation Long Night",
+    time: "Dusk",
+    blurb: "The wave defence with no last wave: how long can Bastion stand?",
+    force: "Two rifle squads, an MG team, an AT team and engineers; a Barracks, and the supply you earn",
   },
 ]

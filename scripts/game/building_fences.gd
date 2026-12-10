@@ -115,11 +115,11 @@ static func bay(k: BuildingKit, length: float, height: float, c: int, y0 := 0.0,
 		BOW_TOP:
 			_bow_top(sk, length, height, v, posts)
 		SECURITY:
-			_security(sk, length, height, v, posts)
+			_security(sk, length, height, posts)
 		PANELS:
 			_panels(sk, length, height, v, posts)
 		IMPROVISED:
-			_improvised(sk, length, height, v, posts)
+			_improvised(sk, length, height, posts)
 		_:
 			_picket(sk, length, height, v, posts)
 	k.sink.cast_all = was
@@ -127,8 +127,8 @@ static func bay(k: BuildingKit, length: float, height: float, c: int, y0 := 0.0,
 
 ## (a cached panel `length` long is built once at the nearest 5 cm and
 ## stretched the last few millimetres: the eye can't tell, the town shares it)
-static func _panel(k: BuildingKit, key: String, length: float, build: Callable, kind: String, col: Variant, shadow := true) -> void:
-	k.part(_cached(key, length, build), kind, _stretch(length), col, shadow)
+static func _panel(k: BuildingKit, key: String, length: float, build: Callable, kind: String, col: Variant) -> void:
+	k.part(_cached(key, length, build), kind, _stretch(length), col)
 
 
 static func _join(pieces: Array) -> ArrayMesh:
@@ -251,9 +251,8 @@ static func _featheredge(lk: float, h: float, broken := 0) -> ArrayMesh:
 		BuildingKit._tri(v, n, Vector3(x0, y0, 0), Vector3(x1, y1, 0), Vector3(x0, y1, 0), Vector3.BACK)
 		var a := Vector3(x0, 0, -0.004)
 		var b := Vector3(x1, 0, -0.018)
-		var face := (b - a).cross(Vector3.UP).normalized()
-		if face.z > 0.0:
-			face = -face
+		# the sloped face looks out towards -z
+		var face := Vector3.UP.cross(b - a).normalized()
 		BuildingKit._tri(v, n, Vector3(a.x, y0, a.z), Vector3(b.x, y0, b.z), Vector3(b.x, y1, b.z), face)
 		BuildingKit._tri(v, n, Vector3(a.x, y0, a.z), Vector3(b.x, y1, b.z), Vector3(a.x, y1, a.z), face)
 		# the thick edge of each board, stepping back to the next
@@ -337,7 +336,6 @@ static func _bow_top(k: BuildingKit, length: float, height: float, v: int, posts
 			var x := -lk * 0.5 + (i + 0.5) * s
 			pieces.append(BuildingKit.piece(Vector3(0.013, top - 0.07, 0.013), Vector3(x, (top + 0.07) * 0.5, 0)))
 		# the hoops, each over two bars, every one overlapping the next
-		var mesh := ArrayMesh.new()
 		var vv := PackedVector3Array()
 		var nn := PackedVector3Array()
 		for i in n - 1:
@@ -347,8 +345,7 @@ static func _bow_top(k: BuildingKit, length: float, height: float, v: int, posts
 				var a := PI * float(j) / 8.0
 				pts.append(Vector3(cx + cos(a) * s, top + sin(a) * 0.18, 0))
 			BuildingWire.strand(vv, nn, pts, 0.008)
-		mesh = BuildingKit._commit(vv, nn)
-		pieces.append([mesh, Transform3D.IDENTITY])
+		pieces.append([BuildingKit._commit(vv, nn), Transform3D.IDENTITY])
 		return _join(pieces)
 	k.part(_cached("bow|%.2f" % h, length, build), "fence_metal", _stretch(length), col)
 
@@ -378,7 +375,7 @@ static func mesh_panel(k: BuildingKit, length: float, y0: float, y1: float, at: 
 
 # --- military ---------------------------------------------------------------------------
 
-static func _security(k: BuildingKit, length: float, height: float, v: int, posts: Array[float]) -> void:
+static func _security(k: BuildingKit, length: float, height: float, posts: Array[float]) -> void:
 	var col := GALV
 	for x in posts:
 		k.cyl(0.038, 0.038, height + 0.1, Vector3(x, (height - 0.1) * 0.5, 0.04), "galvanised", col, Vector3.ZERO, 8)
@@ -478,7 +475,7 @@ static func _panels(k: BuildingKit, length: float, height: float, v: int, posts:
 		_warning_sign(k, 0.0, 1.4, -0.04)
 
 
-static func _improvised(k: BuildingKit, length: float, height: float, v: int, posts: Array[float]) -> void:
+static func _improvised(k: BuildingKit, length: float, height: float, posts: Array[float]) -> void:
 	var r := k.rng
 	var tops: Array[Vector3] = []
 	for x in posts:

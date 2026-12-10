@@ -59,7 +59,17 @@ const SUMMARY = [
 	'tick_ms',
 ];
 const SETTINGS_TEXT = ['quality', 'resolution', 'window', 'renderer', 'thread_model', 'mode', 'map', 'context', 'vsync', 'cpu'];
-const SETTINGS_NUM = ['render_scale', 'map_m', 'units', 'fps_cap', 'cores'];
+const SETTINGS_NUM = ['render_scale', 'map_m', 'units', 'fps_cap', 'cores', 'seed'];
+
+// [[name, ms], ...]: what a stutter's time went on, biggest first (the view
+// scripts that frame, the battle's systems)
+const spans = (a) =>
+	Array.isArray(a)
+		? a
+				.filter(Array.isArray)
+				.slice(0, 6)
+				.map(([name, ms]) => [cleanText(name, 40), num(ms, 0, 1e6)])
+		: [];
 
 // What the game measured: a summary, the settings it ran with, a second-by-second
 // trail ({columns, rows}), the stutters and the errors logged along the way.
@@ -81,6 +91,8 @@ export function cleanPerf(raw) {
 		? raw.hitches.slice(-MAX_HITCHES).map((h) => ({
 				...numbers(h, ['t', 'ms', 'median', 'sim', 'view', 'rcpu', 'gpu', 'ticks', 'compiles', 'errors', 'nodes']),
 				cause: cleanText(h?.cause, 200),
+				views: spans(h?.views),
+				sims: spans(h?.sims),
 			}))
 		: [];
 	const errors = Array.isArray(raw.errors)

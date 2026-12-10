@@ -201,8 +201,10 @@ func _settings_of(w: Node) -> Dictionary:
 	var dims: Variant = load("res://scripts/game/map_dims.gd")
 	var ws: Variant = w.get("settings")
 	var mode := ""
+	var seed := 0.0
 	if ws is Dictionary:
 		mode = String((ws as Dictionary).get("mode", (ws as Dictionary).get("mission", "")))
+		seed = float((ws as Dictionary).get("seed", 0))  # (the same seed lays out the same battlefield)
 	var size := DisplayServer.window_get_size()
 	return {
 		"quality": String(Settings.preset), "resolution": "%dx%d" % [size.x, size.y], "render_scale": float(Settings.get_v("scale")),
@@ -211,7 +213,7 @@ func _settings_of(w: Node) -> Dictionary:
 		"thread_model": "safe" if RenderingServer.is_on_render_thread() else "separate",
 		"vsync": "on" if bool(Settings.get_v("vsync")) else "off", "fps_cap": float(Engine.max_fps),
 		"cpu": OS.get_processor_name(), "cores": float(OS.get_processor_count()),
-		"mode": mode, "map_m": float(dims.SIZE) if dims else 0.0, "context": "host" if bool(w.get("srv")) else "client",
+		"mode": mode, "map_m": float(dims.SIZE) if dims else 0.0, "context": "host" if bool(w.get("srv")) else "client", "seed": seed,
 	}
 
 

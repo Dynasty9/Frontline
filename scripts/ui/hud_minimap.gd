@@ -514,9 +514,8 @@ func _label(c: Vector2, s: String, fs: int, col: Color) -> void:
 
 ## A mission's objectives, by their letters.
 func _draw_objectives(w: World) -> void:
-	if w.mission_info.is_empty():
-		return
-	for o in w.mission_info.get("objs", []):
+	# (or, in Play vs AI, the adviser's suggestions)
+	for o in HudObjectives.shown(w).get("objs", []):
 		if int(o[2]) != MissionDirector.ACTIVE or o[4] == null:
 			continue
 		var op := _pt(o[4])

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/battles-no-longer-fill-your-disk.md",
+  "summary": "World creates the observer recording only with --record-replay or FL_RECORD_BATTLES=1, so battles no longer save megabytes of chunks each into user://replays.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Nothing on screen changes; what changes is a folder that stops growing, which a sentence says better than a picture.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
