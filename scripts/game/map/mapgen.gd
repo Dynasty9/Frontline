@@ -1126,6 +1126,8 @@ func scenario(sname: String) -> void:
 				var tm := int(d.team)
 				if tm < 0 or tm > 1 or d.get("auto", false):
 					continue
+				if String(d.base) == "boat" and (d.size as Vector3).z > 25.0:
+					continue  # (a warship won't fit a 12 m slot, nor sit on dry land: see the fleet scenario)
 				var side := 1.0 if tm == 0 else -1.0
 				var i: int = cols[tm]
 				cols[tm] = i + 1
