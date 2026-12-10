@@ -2321,25 +2321,55 @@ func _view_warm_up() -> void:
 	if _view_warmed or not has_view or not is_inside_tree():
 		return
 	_view_warmed = true
+	view_warming = true
+	var warm_started := Time.get_ticks_usec()
 	if mission == null and String(settings.get("mission", "")) == "" and not settings.get("replay", false):
 		# the first supply trucks leave a few seconds in, both sides', a convoy
 		# at a time: their models built ahead (VehicleModels.take_spare), here
 		# while the battle loads, so the first convoy doesn't stop the picture
 		for side in 2:
 			VehicleModels.want_spare("truck", side)
-		VehicleModels.finish_spares()
+		VehicleModels.finish_spares()  # (the menu has most often built them already)
+		if not await _warm_frame():
+			return
 	if not InfantryAssets.gameplay_model.is_empty():
 		# The first soldier drawn in full loads the infantry character, its
 		# rifle and its clips, a second and more: here, behind the loading
-		# screen, not when the first man walks up to the camera.
-		var warm_started := Time.get_ticks_usec()
+		# screen, not when the first man walks up to the camera. His clips are
+		# fitted to the rig first, a few a frame, on a stand-in of him
+		# (MixamoClips.prepare): in the one frame he's built, they were half a
+		# second of a frozen loading screen.
+		if InfantryAssets.gameplay_model == InfantryAssets.SWAT:
+			var stand_in := SkinnedRifleman.new()
+			stand_in.model_asset = InfantryAssets.gameplay_model
+			stand_in.visible = false
+			add_child(stand_in)
+			var built := stand_in.build(MocapCharacter.CLIPS, null)
+			while built and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+				if not await _warm_frame():
+					break
+			if is_instance_valid(stand_in):
+				stand_in.queue_free()
+			if not await _warm_frame():
+				return
 		var warm := SoldierModel.new()
 		warm.host_world = self
 		add_child(warm)
 		warm.build("rifleman", 0, 1)
 		warm.queue_free()
 		if OS.has_environment("FL_DEBUG_LOAD"):
-			print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+			print("LOAD view: the first soldier warmed in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+	view_warming = false
+
+
+## (_view_warm_up) True while it's under way: a client's load waits for it.
+var view_warming := false
+const WARM_SLICE_US := 8000
+
+
+func _warm_frame() -> bool:
+	await get_tree().process_frame
+	return is_inside_tree()
 
 
 ## (client) An entity the host has told us of: built at once in a running
@@ -2681,6 +2711,8 @@ func _load_done() -> void:
 	if atmo != null and atmo.grass != null and not atmo.grass.early and focused:
 		atmo.grass.early = true
 		atmo.grass.set_process(true)
+	if _held("first soldier", view_warming):
+		return
 	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():
