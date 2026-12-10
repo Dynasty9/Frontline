@@ -85,15 +85,32 @@ var _tally_t := Vector2(-1.0, 0.0)  # the battle time measured (first, last)
 var _readbacks0 := -1
 var _readbacks_out := 0
 
-## Asking the renderer for its times makes the main thread wait for it to
-## finish the frame. With the renderer on a thread of its own (project.godot's
-## thread model) that wait would throw away the overlap that thread is for, so
-## the times are asked for only every so many frames and the last answer held
-## in between. (FL_RENDER_TIME_EVERY sets the interval, for comparisons.)
+## Asking the renderer for its times from the main thread makes it wait for
+## the renderer to finish the frame: with the renderer on a thread of its own
+## (project.godot's thread model) that was a 9-12 ms stall every time it was
+## asked, twice a second, in Tracy. So the renderer's own thread is asked to
+## read them (call_on_render_thread), when it gets to it, and the main thread
+## goes by the latest it wrote, a frame or so old. Without a render thread the
+## call is made there and then, as before. (FL_RENDER_TIME_EVERY sets how often
+## they're asked for.)
 static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_EVERY"))) if OS.has_environment("FL_RENDER_TIME_EVERY") \
-		else (1 if RenderingServer.is_on_render_thread() else 30)
+		else (1 if RenderingServer.is_on_render_thread() else 5)
 var _rcpu := 0.0
 var _gpu := 0.0
+## The latest times the renderer gave (written by the render thread).
+static var render_cpu_ms := 0.0
+static var render_gpu_ms := 0.0
+
+
+## Asks for the viewport's render times without waiting for them: they turn up
+## in render_cpu_ms and render_gpu_ms.
+static func request_render_times(rid: RID) -> void:
+	RenderingServer.call_on_render_thread(_read_render_times.bind(rid))
+
+
+static func _read_render_times(rid: RID) -> void:
+	render_cpu_ms = RenderingServer.viewport_get_measured_render_time_cpu(rid)
+	render_gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(rid)
 
 var main: Node  # main.gd, for its world
 var measuring := false
@@ -272,9 +289,9 @@ func _process(_dt: float) -> void:
 	var rcpu := _rcpu
 	var gpu := _gpu
 	if measuring and Engine.get_process_frames() % RENDER_TIME_EVERY == 0:
-		var rid := get_viewport().get_viewport_rid()
-		rcpu = RenderingServer.viewport_get_measured_render_time_cpu(rid)
-		gpu = RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		request_render_times(get_viewport().get_viewport_rid())
+		rcpu = render_cpu_ms
+		gpu = render_gpu_ms
 		_rcpu = rcpu
 		_gpu = gpu
 	f_ms[_fi] = ms
