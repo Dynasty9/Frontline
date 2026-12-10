@@ -271,15 +271,17 @@ static func quad(s: Vector2) -> QuadMesh:
 ## A mesh of loose triangles built in script: every three of `vs` a triangle,
 ## `ns` the normal at each corner. It keeps its arrays (Mats.keep_arrays) so
 ## merging it never reads it back from the graphics card. Not cached: callers
-## that build the same piece twice keep their own cache.
+## that build the same piece twice keep their own cache. No triangles, no
+## surface: an empty mesh rather than an error.
 static func triangles(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vs
 	arrays[Mesh.ARRAY_NORMAL] = ns
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	if not vs.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		Mats.keep_arrays(mesh, arrays)
 	return mesh
 
 
