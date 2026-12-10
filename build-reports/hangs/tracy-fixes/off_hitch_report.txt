@@ -1,0 +1,99 @@
+summary: {"frame_worst_at": 28.0, "frame_worst_ms": 153.02, "frames": 10267, "frames_over_ms": {"33": 25, "50": 5, "100": 3}, "from": 27.7, "readbacks": 6, "spike_ms": 16.0, "to": 177.8, "view_worst_at": 29.0, "view_worst_ms": 38.74, "views": {"air layers": {"at": 70.2, "over": 0, "worst_ms": 6.01}, "atmosphere": {"at": 52.2, "over": 0, "worst_ms": 1.27}, "camera": {"at": 52.3, "over": 0, "worst_ms": 0.88}, "co-command": {"at": 28.3, "over": 0, "worst_ms": 1.68}, "co-commanders": {"at": 71.0, "over": 0, "worst_ms": 0.38}, "cosmetic bodies": {"at": 30.3, "over": 0, "worst_ms": 0.15}, "cosmetic terrain c
+hitch entries: 2, per-second lines: 148
+battle seconds logged: 29..177, frames 10211, mean fps 69.0
+per-second keys: compiles, frames, mean, nodes, second, worst
+frames > 33 ms: 2
+frames > 50 ms: 2
+frames > 100 ms: 0
+frames > 250 ms: 0
+
+by battle time (t): frames >33 / >50 / >100, ms total over 16.7
+    0-30 s     0    0    0         0
+   30-60 s     2    2    0       158
+   60-120s     0    0    0         0
+  120-180s     0    0    0         0
+  180-240s     0    0    0         0
+  240-400s     0    0    0         0
+
+cause (perf_probe.cause_of) for frames > 33 ms:
+     2       191 ms  outside the game's scripts (drawing, the driver, the OS or another program)
+
+view systems named in frames > 33 ms (count, ms summed):
+     2       5.3 ms  grass
+     2       2.8 ms  scenery construction
+     1       0.6 ms  wildlife
+     1       1.5 ms  air layers
+
+nodes added / removed in frames > 33 ms (count summed):
+  added:   MultiMeshInstance3D 30.0, Node3D 6.0, MeshInstance3D 6.0
+  removed: 
+
+pipeline compiles inside frames > 33 ms: 0; in all seconds: 149
+
+worst 15 frames:
+  t=  41.8s   96.3 ms (median 13.0) sim 0.0 view 6.7 rcpu 0.9 gpu 13.0 comp 0 nodes 8
+      cause: outside the game's scripts (drawing, the driver, the OS or another program)
+      views: grass 3.2, scenery construction 0.6, wildlife 0.6
+      added: MultiMeshInstance3D 7.0, Node3D 1.0
+  t=  42.6s   94.9 ms (median 13.0) sim 0.0 view 8.1 rcpu 1.1 gpu 11.7 comp 0 nodes 40
+      cause: outside the game's scripts (drawing, the driver, the OS or another program)
+      views: scenery construction 2.2, grass 2.1, air layers 1.5
+      added: MultiMeshInstance3D 23.0, MeshInstance3D 6.0, Node3D 5.0
+
+SLOW BUILD lines by kind (count, ms total, worst):
+   130   1669.5   32.3  house_wall
+    49   1112.9   57.8  roof
+    18    193.7   23.8  floor
+    15   1157.1  122.6  car
+    11    107.3   12.7  rubble
+     4     84.8   28.9  tree
+     4    420.1  334.2  wreck
+     4     44.0   13.4  trench
+     3     43.2   17.7  town
+     3     37.4   16.1  bridge
+     2    206.9  139.2  fob
+     2   1146.4  941.5  depot
+     2     45.5   25.3  barracks
+     1     65.2   65.2  church
+     1     10.5   10.5  low_wall
+other SLOW lines: SLOW SCENERY 126
+
+readback lines: 5
+  READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners
+  metas []) surface 0 x7
+  CylinderMesh ["add_uv2=false"
+  "radial_segments=4"
+  "rings=1"] surface 0 x5
+  CylinderMesh ["add_uv2=false"
+  "radial_segments=10"
+  "rings=1"] surface 0 x3
+  CylinderMesh ["add_uv2=false"
+  "radial_segments=8"
+  "rings=1"] surface 0 x2
+  QuadMesh ["add_uv2=false"
+  "size=(1.0
+  1.0)"
+  "subdivide_width=0"
+  "subdivide_depth=0"] surface 0 x1
+  SphereMesh ["add_uv2=false"
+  "radial_segments=14"
+  "rings=4"
+  "is_hemisphere=true"] surface 0 x1
+  ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners
+  metas []) surface 0 x1
+  ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (2981 corners
+  metas [&"lod_chain"
+  &"lod_bias"]) surface 0 x1
+  ArrayMesh res://assets/foliage/woodland/fir_tree_01-1-leaves.res surface 0 x1
+  ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners
+  metas [&"lod_chain"
+  &"lod_bias"]) surface 0 x1
+  ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1
+  ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+
+error lines: 5
+  ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+  ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+  ERROR: Pages in use exist at exit in PagedAllocator: struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache
+  ERROR: Pages in use exist at exit in PagedAllocator: class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered
+  ERROR: 5 shaders of type SceneForwardClusteredShaderRD were never freed

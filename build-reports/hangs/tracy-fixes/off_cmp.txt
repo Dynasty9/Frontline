@@ -1,0 +1,57 @@
+window 49.1..171.5 s: frames 8424, >33 15, >50 6, >100 3, >250 0; max after the first 3 s 97.4 ms at 63.2 s
+frames > 50 ms:
+        49.1 s   122.5 ms
+        49.2 s   150.5 ms
+        49.4 s   126.1 ms
+        63.2 s    97.4 ms
+        63.9 s    92.8 ms
+        64.1 s    50.1 ms
+zones: max ms, count, total ms, count > 10 ms, thread name src
+     139.4    8424   75584.7 4533  main RenderingServer::sync main\main.cpp:5076
+      53.9      47     177.1    8  worker _shadow_proxy mats.gd:1241
+      53.9       1      53.9    1  worker _shadow_proxy mats.gd:969
+      41.3     277     790.9   29  main _shadow_proxy mats.gd:1241
+      37.1    4518    1675.9   13  main _emit_group mats.gd:1122
+      34.4    4518     997.2   12  main add_surface_from_arrays mats.gd:1132
+      31.1     277     518.9   15  main add_surface_from_arrays mats.gd:1267
+      15.3     485     231.0   12  worker _emit_group mats.gd:1122
+      14.0     117     713.6   11  worker rename_absolute local_server.gd:665
+       7.6      59     129.0    0  main step vehicle_models.gd:520
+       7.6      59     129.0    0  main step vehicle_models.gd:196
+       5.9     328     843.5    0  worker add_surface_from_arrays structure_view.gd:101
+       4.0      47      13.4    0  worker add_surface_from_arrays mats.gd:1267
+       2.7      23      20.7    0  main _bake_static hud_minimap.gd:363
+       2.0    2106      10.5    0  main _check_bake hud_minimap.gd:514
+       2.0    2106       9.5    0  main _check_bake hud_minimap.gd:465
+       2.0       8       2.1    0  main _bake_static hud_minimap.gd:488
+       1.7      59       1.9    0  main wait_for_task_completion grass.gd:226
+       1.1     485      27.1    0  worker add_surface_from_arrays mats.gd:1132
+       1.0      34       8.9    0  worker add_surface_from_arrays mats.gd:950
+       0.9     464      20.4    0  main add_surface_from_arrays res.gd:283
+       0.3      46       1.3    0  main wait_for_task_completion mats.gd:1423
+       0.2     145       2.3    0  worker add_surface_from_arrays bevel_mesh.gd:63
+       0.1    1237       8.4    0  main add_surface_from_arrays decor.gd:909
+       0.1     155       2.4    0  worker add_surface_from_arrays building_weathering.gd:113
+       0.1     117       1.0    0  main wait_for_task_completion local_server.gd:645
+       0.1      12       0.6    0  worker add_surface_from_arrays res.gd:283
+       0.1       5       0.2    0  worker add_surface_from_arrays structure.gd:6463
+       0.1       2       0.2    0  worker step vm_core.gd:2668
+       0.1       2       0.2    0  worker step vehicle_frames.gd:164
+       0.1       1       0.1    0  worker add_surface_from_arrays building_walls.gd:314
+       0.1       1       0.1    0  main add_surface_from_arrays atmosphere.gd:3191
+       0.0     920      13.7    0  main add_surface_from_arrays bevel_mesh.gd:63
+       0.0     360       0.3    0  main step humanoid_motion.gd:19
+       0.0     360       0.2    0  main step impact_response.gd:14
+       0.0     112       0.7    0  worker add_surface_from_arrays vehicle_surface.gd:115
+       0.0      48       0.4    0  worker add_surface_from_arrays vehicle_body.gd:233
+       0.0      40       0.4    0  main add_surface_from_arrays decor.gd:984
+       0.0      40       0.1    0  main wait_for_task_completion structure_view.gd:875
+       0.0      35       0.2    0  main add_surface_from_arrays decor.gd:940
+       0.0      23       0.3    0  worker add_surface_from_arrays building_weathering.gd:866
+       0.0      15       0.1    0  worker add_surface_from_arrays window_rooms.gd:148
+       0.0       8       0.0    0  main add_surface_from_arrays decor.gd:1439
+       0.0       6       0.0    0  worker add_surface_from_arrays vehicle_glazing.gd:126
+       0.0       1       0.0    0  worker add_surface_from_arrays vehicle_models.gd:767
+       0.0       1       0.0    0  worker add_surface_from_arrays mats.gd:1951
+       0.0       1       0.0    0  main wait_for_task_completion hud_minimap.gd:278
+       0.0       1       0.0    0  main wait_for_task_completion grass.gd:211

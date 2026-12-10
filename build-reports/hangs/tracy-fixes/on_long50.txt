@@ -1,0 +1,274 @@
+main thread 1, render thread 2; frames after t=43 s: 11758
+p50 12.7 p95 13.6 p99 15.5 max 56.8 ms
+frames > 33 ms: 11
+frames > 50 ms: 2
+frames > 100 ms: 0
+frames > 250 ms: 0
+frames > 1000 ms: 0
+
+frames > 50 ms: t=43.6 51 ms, t=46.5 57 ms
+
+######## frame t=43.633 s  50.9 ms
+ -- main 1
+      -18.4    18.4 ms  OS_Windows::run  os_windows.cpp:2351
+      -18.4      18.4 ms  Main::iteration  main.cpp:4922
+      -18.3        18.3 ms  process  main.cpp:5061
+       -8.8           7.3 ms  _process  structure_view.gd:660
+       -5.6             3.9 ms  _go_on_slicing  structure_view.gd:701
+       -5.6               3.9 ms  _go_on_slicing  structure_view.gd:644
+       -5.6                 3.5 ms  build_model_step  structure_view.gd:649
+       -5.6                   3.5 ms  build_model_step  structure.gd:7841
+       -5.6                     3.2 ms  slice  structure.gd:7846
+       -5.6                       3.2 ms  slice  sliced_build.gd:66
+       -5.5                         2.9 ms  wait  sliced_build.gd:73
+       -0.0    50.9 ms  OS_Windows::run  os_windows.cpp:2351
+       +0.0      50.9 ms  Main::iteration  main.cpp:4922
+       +0.2        18.2 ms  process  main.cpp:5061
+       +1.2           0.5 ms  _process  wildlife.gd:248
+       +1.2             0.5 ms  _tick  wildlife.gd:252
+       +1.2               0.5 ms  _tick  wildlife.gd:338
+       +4.1           7.5 ms  _process  soldier_view_batch.gd:113
+       +4.5             7.0 ms  _bake_poses  soldier_view_batch.gd:137
+       +4.5               7.0 ms  _bake_poses  soldier_view_batch.gd:246
+       +4.5                 3.2 ms  _pose_groups  soldier_view_batch.gd:261
+       +4.5                   3.2 ms  _pose_groups  soldier_view_batch.gd:348
+       +5.0                     2.7 ms  _collect  soldier_view_batch.gd:357
+       +5.0                       2.7 ms  _collect  mats.gd:2302
+       +5.0                         2.7 ms  _collect  mats.gd:2345
+       +5.0                           2.7 ms  _collect  mats.gd:2302
+       +5.0                             2.7 ms  _collect  mats.gd:2345
+       +5.0                               2.7 ms  _collect  mats.gd:2302
+       +5.0                                 1.7 ms  _collect  mats.gd:2345
+       +5.0                                   1.7 ms  _collect  mats.gd:2302
+       +7.7                 3.7 ms  bake_groups_later  soldier_view_batch.gd:262
+       +7.7                   3.7 ms  bake_groups_later  mats.gd:1396
+       +8.1                     3.3 ms  _distant_arrays  mats.gd:1402
+       +8.1                       3.3 ms  _distant_arrays  mats.gd:1449
+      +11.7           3.3 ms  _process  structure_view.gd:660
+      +11.7             1.2 ms  focus_at  structure_view.gd:664
+      +11.7               1.2 ms  focus_at  structure_view.gd:432
+      +18.4        32.5 ms  RenderingServer::sync  main.cpp:5076
+ -- render 2
+       -0.0     0.9 ms  scene->update  rendering_server_default.cpp:95
+       +0.9     4.5 ms  viewport->draw_viewports  rendering_server_default.cpp:108
+       +0.9       4.5 ms  render viewports  renderer_viewport.cpp:810
+       +0.9         4.4 ms  render viewport  renderer_viewport.cpp:864
+       +5.4     1.6 ms  rasterizer->end_frame  rendering_server_default.cpp:114
+       +5.4       1.2 ms  _end_frame  rendering_device.cpp:7871
+       +5.5         1.1 ms  draw_graph.end  rendering_device.cpp:8122
+ -- thread 18
+   -39404.3 188926.6 ms  _loop  relay_door.gd:105
+       -5.5       1.5 ms  delay_usec  relay_door.gd:109
+       -4.0       1.4 ms  delay_usec  relay_door.gd:109
+       -2.5       1.5 ms  delay_usec  relay_door.gd:109
+       -1.0       1.4 ms  delay_usec  relay_door.gd:109
+       +0.5       1.4 ms  delay_usec  relay_door.gd:109
+       +2.0       1.4 ms  delay_usec  relay_door.gd:109
+       +3.5       1.4 ms  delay_usec  relay_door.gd:109
+       +5.0       1.4 ms  delay_usec  relay_door.gd:109
+       +6.8       1.1 ms  delay_usec  relay_door.gd:109
+       +8.0       1.4 ms  delay_usec  relay_door.gd:109
+       +9.5       1.5 ms  delay_usec  relay_door.gd:109
+      +11.0       1.4 ms  delay_usec  relay_door.gd:109
+      +12.7       1.2 ms  delay_usec  relay_door.gd:109
+      +14.0       1.5 ms  delay_usec  relay_door.gd:109
+      +15.5       1.5 ms  delay_usec  relay_door.gd:109
+      +17.0       1.4 ms  delay_usec  relay_door.gd:109
+      +18.6       1.4 ms  delay_usec  relay_door.gd:109
+      +20.0       1.4 ms  delay_usec  relay_door.gd:109
+      +21.5       1.4 ms  delay_usec  relay_door.gd:109
+      +23.0       1.9 ms  delay_usec  relay_door.gd:109
+      +25.0       1.4 ms  delay_usec  relay_door.gd:109
+      +26.5       1.4 ms  delay_usec  relay_door.gd:109
+      +28.0       1.4 ms  delay_usec  relay_door.gd:109
+      +29.5       1.4 ms  delay_usec  relay_door.gd:109
+      +31.0       1.5 ms  delay_usec  relay_door.gd:109
+      +32.4       2.0 ms  delay_usec  relay_door.gd:109
+      +34.5       1.5 ms  delay_usec  relay_door.gd:109
+      +36.0       1.4 ms  delay_usec  relay_door.gd:109
+      +37.5       1.5 ms  delay_usec  relay_door.gd:109
+      +39.0       1.5 ms  delay_usec  relay_door.gd:109
+      +40.5       1.4 ms  delay_usec  relay_door.gd:109
+      +42.0       1.5 ms  delay_usec  relay_door.gd:109
+      +43.5       1.5 ms  delay_usec  relay_door.gd:109
+      +44.9       1.5 ms  delay_usec  relay_door.gd:109
+      +46.5       1.4 ms  delay_usec  relay_door.gd:109
+      +47.9       1.5 ms  delay_usec  relay_door.gd:109
+      +49.4       1.5 ms  delay_usec  relay_door.gd:109
+ -- thread 36
+     -656.8   654.2 ms  _run  sliced_build.gd:49
+     -656.8     654.0 ms  call  sliced_build.gd:56
+     -656.8       654.0 ms  _build_model  structure.gd:7913
+       -4.8           2.0 ms  _share_keep  structure.gd:8556
+       -4.8             2.0 ms  _share_keep  structure.gd:7796
+       -4.7               0.9 ms  _share_vars  structure.gd:7801
+       -4.7                 0.9 ms  _share_vars  structure.gd:7713
+       -3.5               0.8 ms  copy_tree  structure.gd:7810
+       -3.5                 0.8 ms  copy_tree  mats.gd:800
+ -- thread 5
+     -247.7   287.1 ms  _paint_ground  hud_minimap.gd:262
+     -247.7     277.8 ms  _base_of  hud_minimap.gd:264
+     -247.7       277.8 ms  _base_of  hud_minimap.gd:298
+      +30.1       9.4 ms  _ground_of  hud_minimap.gd:266
+      +30.1         9.4 ms  _ground_of  hud_minimap.gd:334
+      +39.4     9.4 ms  _make_distant_mesh  mats.gd:1412
+      +39.4       8.9 ms  _make_distant  mats.gd:1413
+      +39.4         8.9 ms  _make_distant  mats.gd:1574
+      +39.9           2.1 ms  create_from_arrays  mats.gd:1581
+      +42.0           1.7 ms  index  mats.gd:1582
+      +43.8           4.3 ms  generate_lods  mats.gd:1584
+ -- thread 7
+      -79.3   122.7 ms  _run_jobs  grass.gd:420
+      -17.1      36.6 ms  run  grass.gd:422
+      -17.1        36.6 ms  run  grass.gd:1147
+       +3.8           3.6 ms  place  grass.gd:1255
+       +3.8             3.6 ms  place  woodland.gd:46
+       +7.4          11.9 ms  place  grass.gd:1256
+       +7.4            11.9 ms  place  ground_clutter.gd:149
+      +19.5      23.9 ms  run  grass.gd:422
+      +19.5        23.9 ms  run  grass.gd:1147
+      +36.9           2.0 ms  place  grass.gd:1255
+      +36.9             2.0 ms  place  woodland.gd:46
+      +38.9           4.4 ms  place  grass.gd:1256
+      +38.9             4.4 ms  place  ground_clutter.gd:149
+ -- thread 11
+       -9.1    14.1 ms  _make_distant_mesh  mats.gd:1412
+       -9.1      13.4 ms  _make_distant  mats.gd:1413
+       -9.1        13.4 ms  _make_distant  mats.gd:1574
+       -5.3           2.1 ms  index  mats.gd:1582
+       -2.9           6.7 ms  generate_lods  mats.gd:1584
+       +4.3       0.7 ms  get_mesh  mats.gd:1414
+
+######## frame t=46.483 s  56.8 ms
+ -- main 1
+      -12.8    12.8 ms  OS_Windows::run  os_windows.cpp:2351
+      -12.7      12.7 ms  Main::iteration  main.cpp:4922
+      -12.5        12.4 ms  process  main.cpp:5061
+       -8.4           7.4 ms  _process  structure_view.gd:660
+       -7.8             6.5 ms  _go_on_slicing  structure_view.gd:701
+       -7.8               6.5 ms  _go_on_slicing  structure_view.gd:644
+       -7.8                 6.5 ms  build_model_step  structure_view.gd:649
+       -7.8                   6.5 ms  build_model_step  structure.gd:7841
+       -7.8                     6.5 ms  slice  structure.gd:7846
+       -7.8                       6.5 ms  slice  sliced_build.gd:66
+       -7.8                         6.5 ms  wait  sliced_build.gd:73
+       -0.0    56.9 ms  OS_Windows::run  os_windows.cpp:2351
+       +0.0      56.8 ms  Main::iteration  main.cpp:4922
+       +0.0         9.5 ms  process  main.cpp:5061
+       +1.6           3.2 ms  _process  decor.gd:616
+       +1.6             3.2 ms  _process_inner  decor.gd:618
+       +1.6               3.2 ms  _process_inner  decor.gd:623
+       +1.7                 3.1 ms  _build_some  decor.gd:634
+       +1.7                   3.1 ms  _build_some  decor.gd:408
+       +2.0                     2.7 ms  _chunk_run  decor.gd:427
+       +2.1                       2.7 ms  _chunk_run  decor.gd:203
+       +2.1                         1.2 ms  _make  decor.gd:249
+       +2.1                           1.2 ms  _make  decor.gd:1005
+       +2.1                             1.2 ms  _fence  decor.gd:1243
+       +2.1                               1.2 ms  _fence  decor.gd:1399
+       +2.2                                 1.1 ms  bay  decor.gd:1407
+       +2.2                                   1.1 ms  bay  building_fences.gd:84
+       +2.2                                     1.1 ms  _post_rail  building_fences.gd:106
+       +3.4                         1.4 ms  _make  decor.gd:249
+       +3.4                           1.4 ms  _make  decor.gd:1005
+       +3.4                             1.4 ms  _fence  decor.gd:1243
+       +3.4                               1.4 ms  _fence  decor.gd:1399
+       +3.4                                 1.3 ms  bay  decor.gd:1407
+       +3.4                                   1.3 ms  bay  building_fences.gd:84
+       +3.4                                     1.3 ms  _post_rail  building_fences.gd:106
+       +5.5           3.3 ms  _process  structure_view.gd:660
+       +5.5             0.7 ms  focus_at  structure_view.gd:664
+       +5.5               0.7 ms  focus_at  structure_view.gd:432
+       +6.3             2.2 ms  _go_on_slicing  structure_view.gd:701
+       +6.3               2.2 ms  _go_on_slicing  structure_view.gd:644
+       +6.3                 2.2 ms  build_model_step  structure_view.gd:649
+       +6.3                   2.2 ms  build_model_step  structure.gd:7841
+       +6.3                     2.2 ms  slice  structure.gd:7846
+       +6.3                       2.2 ms  slice  sliced_build.gd:66
+       +6.3                         2.2 ms  wait  sliced_build.gd:73
+       +9.6        47.2 ms  RenderingServer::sync  main.cpp:5076
+ -- render 2
+      -11.3     6.7 ms  rasterizer->end_frame  rendering_server_default.cpp:114
+      -10.2       5.5 ms  _begin_frame  rendering_device.cpp:7880
+      -10.2         5.4 ms  _stall_for_frame  rendering_device.cpp:8049
+      -10.2           5.4 ms  driver->fence_wait  rendering_device.cpp:8218
+       +0.2    55.1 ms  viewport->draw_viewports  rendering_server_default.cpp:108
+       +0.2      55.1 ms  render viewports  renderer_viewport.cpp:810
+       +0.2        55.1 ms  render viewport  renderer_viewport.cpp:864
+      +55.3     1.2 ms  rasterizer->end_frame  rendering_server_default.cpp:114
+      +55.3       0.8 ms  _end_frame  rendering_device.cpp:7871
+      +55.4         0.8 ms  draw_graph.end  rendering_device.cpp:8122
+ -- thread 18
+   -42254.7 188926.6 ms  _loop  relay_door.gd:105
+       -5.2       1.5 ms  delay_usec  relay_door.gd:109
+       -3.7       1.5 ms  delay_usec  relay_door.gd:109
+       -2.2       1.5 ms  delay_usec  relay_door.gd:109
+       -0.7       1.5 ms  delay_usec  relay_door.gd:109
+       +0.9       1.3 ms  delay_usec  relay_door.gd:109
+       +2.5       1.3 ms  delay_usec  relay_door.gd:109
+       +3.8       1.4 ms  delay_usec  relay_door.gd:109
+       +5.3       1.4 ms  delay_usec  relay_door.gd:109
+       +6.9       1.4 ms  delay_usec  relay_door.gd:109
+       +8.3       1.4 ms  delay_usec  relay_door.gd:109
+       +9.8       1.5 ms  delay_usec  relay_door.gd:109
+      +11.3       1.4 ms  delay_usec  relay_door.gd:109
+      +12.8       1.5 ms  delay_usec  relay_door.gd:109
+      +14.3       1.4 ms  delay_usec  relay_door.gd:109
+      +15.8       1.4 ms  delay_usec  relay_door.gd:109
+      +17.3       1.4 ms  delay_usec  relay_door.gd:109
+      +18.8       1.4 ms  delay_usec  relay_door.gd:109
+      +20.3       1.4 ms  delay_usec  relay_door.gd:109
+      +21.8       1.5 ms  delay_usec  relay_door.gd:109
+      +23.3       1.5 ms  delay_usec  relay_door.gd:109
+      +25.1       1.2 ms  delay_usec  relay_door.gd:109
+      +26.3       1.4 ms  delay_usec  relay_door.gd:109
+      +27.8       1.5 ms  delay_usec  relay_door.gd:109
+      +29.3       1.5 ms  delay_usec  relay_door.gd:109
+      +30.8       1.5 ms  delay_usec  relay_door.gd:109
+      +32.3       1.5 ms  delay_usec  relay_door.gd:109
+      +33.8       1.4 ms  delay_usec  relay_door.gd:109
+      +35.3       1.5 ms  delay_usec  relay_door.gd:109
+      +36.8       1.5 ms  delay_usec  relay_door.gd:109
+      +38.3       1.4 ms  delay_usec  relay_door.gd:109
+      +39.8       1.5 ms  delay_usec  relay_door.gd:109
+      +41.3       1.4 ms  delay_usec  relay_door.gd:109
+      +42.8       1.5 ms  delay_usec  relay_door.gd:109
+      +44.3       1.5 ms  delay_usec  relay_door.gd:109
+      +45.8       1.5 ms  delay_usec  relay_door.gd:109
+      +47.4       1.4 ms  delay_usec  relay_door.gd:109
+      +48.8       1.5 ms  delay_usec  relay_door.gd:109
+      +50.3       1.5 ms  delay_usec  relay_door.gd:109
+      +51.8       1.5 ms  delay_usec  relay_door.gd:109
+      +53.3       1.5 ms  delay_usec  relay_door.gd:109
+      +54.8       1.4 ms  delay_usec  relay_door.gd:109
+      +56.3       1.5 ms  delay_usec  relay_door.gd:109
+ -- thread 112
+      -24.2   104.9 ms  _run  sliced_build.gd:49
+      -24.1     104.9 ms  call  sliced_build.gd:56
+      -24.1       104.9 ms  _build_model  structure.gd:7913
+      -23.1          91.5 ms  _house_wall_detail  structure.gd:8050
+      -23.1            91.5 ms  _house_wall_detail  structure.gd:1393
+      -21.3              28.4 ms  _ruin_crown  structure.gd:1668
+      -21.3                28.4 ms  _ruin_crown  structure.gd:5835
+      -21.3                  28.0 ms  _ruin_timber  structure.gd:5854
+      -21.3                    28.0 ms  _ruin_timber  structure.gd:6553
+       -1.4                       7.9 ms  part_with  structure.gd:6839
+       -1.4                         7.9 ms  part_with  building_kit.gd:149
+       -1.4                           7.9 ms  part  building_kit.gd:154
+       -1.4                             7.9 ms  part  mats.gd:2477
+       -1.4                               7.7 ms  breathe  mats.gd:2478
+       -1.4                                 7.7 ms  breathe  mats.gd:2448
+       -1.4                                   7.7 ms  check  mats.gd:2456
+       -1.4                                     7.7 ms  check  sliced_build.gd:87
+       +7.1              61.2 ms  spill  structure.gd:1679
+       +7.1                61.2 ms  spill  building_weathering.gd:697
+       +8.4                  59.4 ms  plate  building_weathering.gd:728
+       +8.4                    59.4 ms  plate  building_kit.gd:172
+       +8.4                      59.4 ms  part  building_kit.gd:173
+       +8.4                        59.4 ms  part  building_kit.gd:123
+       +8.5                          59.4 ms  part  building_kit.gd:136
+       +8.5                            59.4 ms  part  mats.gd:2477
+       +8.5                              59.3 ms  _append  mats.gd:2484
+       +8.5                                59.3 ms  _append  mats.gd:2351
+       +8.5                                  59.3 ms  breathe  mats.gd:2369
+       +8.5                                    59.3 ms  breathe  mats.gd:2448
