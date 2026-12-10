@@ -117,6 +117,9 @@ var _vis_dirty := true
 ## street of houses scrolling into view at once froze the frame for most of a
 ## second: now the nearest go first and the rest follow over the next frames.
 const VISIBLE_BUDGET_US := 6000
+## (the unit tests raise it: they check what a frame shows, not how fast a
+## busy test runner gets there)
+var visible_budget_us := VISIBLE_BUDGET_US
 const BATCH_BUDGET_US := 2000
 ## Behind the loading screen there's no frame to keep smooth: the pieces in
 ## view are built and merged several to a frame, where the battle's budgets
@@ -674,11 +677,11 @@ func _process(_dt: float) -> void:
 				var half_height := maxf(32.0, st.size.y) * 0.5
 				var extent := Vector3(st.radius + 4.0, half_height + 4.0, st.radius + 4.0)
 				if intersects_view(st.position + Vector3.UP * half_height, extent, planes):
-					if Time.get_ticks_usec() - started > VISIBLE_BUDGET_US or _slicing != null:
+					if Time.get_ticks_usec() - started > visible_budget_us or _slicing != null:
 						_vis_dirty = true  # the rest next frame (pending is nearest first)
 						break
 					_take(st.eid)
-					if not _built_in_time(st, started + VISIBLE_BUDGET_US):
+					if not _built_in_time(st, started + visible_budget_us):
 						_vis_dirty = true
 						break
 					# (fresh, or built and put away: either way it appears)
