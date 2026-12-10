@@ -14,3 +14,5 @@ kind = "improved"
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
 - The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no
   longer stalls while they are prepared.
+- The minimap is drawn behind the loading screen, a little each frame, instead of all at once on the first frame
+  of the battle, which stalled the game for a moment as the loading screen lifted.

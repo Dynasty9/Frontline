@@ -52,6 +52,9 @@ var _next_sig_ms := 0
 var _static_dirty := true
 var _baking := false
 var _bake_generation := 0
+var _slice_us := 0  # when the bake's current slice of a frame began
+const FIRST_SLICE_US := 25000  # the first bake, behind the loading screen (warm): done in a few frames
+const SLICE_US := 1000  # a rebake in battle
 var _hover := Vector2(-1, -1)
 var _xf := Transform2D.IDENTITY  # map pixels -> the control (turning with the camera when set to)
 var _fight := {}  # grid cell -> where men are firing in it, rebuilt each redraw
@@ -234,6 +237,29 @@ func _update_xf() -> void:
 
 # --- baking -------------------------------------------------------------------------------
 
+## (the loading screen, once the battle has loaded) Starts the first bake, a
+## slice of each frame, so the map is ready as the curtain lifts instead of
+## painted in one go on the first frame the HUD draws. True once it is.
+func warm() -> bool:
+	if _static != null and not _baking:
+		return true
+	if hud == null or hud.world == null or hud.world.client_loading():
+		return false
+	if not _baking:
+		_bake_static()
+	return false
+
+
+## Waits for the next frame once this slice of the bake has run its time.
+func _pause() -> void:
+	if Time.get_ticks_usec() - _slice_us < (FIRST_SLICE_US if _static == null else SLICE_US):
+		return
+	if hud and hud.world:
+		hud.world.vp("minimap baking", _slice_us)
+	await get_tree().process_frame
+	_slice_us = Time.get_ticks_usec()
+
+
 ## The ground (from the same noise the ground shader uses) and the water.
 func _make_base() -> void:
 	var w := hud.world
@@ -244,6 +270,7 @@ func _make_base() -> void:
 	var mpp := MapDims.SIZE / n  # metres per pixel
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
 	for y in n:
+		await _pause()
 		for x in n:
 			var wp := Vector3((x + 0.5) * mpp - MapDims.HALF, 0, (y + 0.5) * mpp - MapDims.HALF)
 			var g := at.grass_amount(wp)
@@ -265,6 +292,8 @@ func _make_base() -> void:
 		var wm: Image = w.water.mask.duplicate()
 		wm.resize(N, N, Image.INTERPOLATE_BILINEAR)
 		for y in N:
+			if (y & 15) == 0:
+				await _pause()
 			for x in N:
 				var c := wm.get_pixel(x, y)
 				if c.a > 0.5:
@@ -279,7 +308,7 @@ func _make_base() -> void:
 func _make_ground() -> void:
 	var w := hud.world
 	if _base == null:
-		_make_base()
+		await _make_base()
 	if _base == null:
 		return
 	var img: Image = _base.duplicate()
@@ -295,6 +324,7 @@ func _make_ground() -> void:
 			var col := C_ROAD_EDGE if pass_i == 0 else (C_ROAD if main else C_TRACK)
 			for poly in w.roads[t]:
 				var pts: PackedVector3Array = poly
+				await _pause()
 				for i in range(pts.size() - 1):
 					var a := pts[i]
 					var b := pts[i + 1]
@@ -314,15 +344,16 @@ func _bake_static() -> void:
 	if _baking:
 		return
 	var w := hud.world
-	if _ground == null:
-		_make_ground()
-	if _ground == null:
-		return
 	_baking = true
+	var t0 := Time.get_ticks_usec()
+	_slice_us = t0
+	if _ground == null:
+		await _make_ground()
+	if _ground == null:
+		_baking = false
+		return
 	var generation := _bake_generation
 	var structures := w.structures.duplicate()
-	var t0 := Time.get_ticks_usec()
-	var slice := t0
 	var visited := 0
 	var img: Image = _ground.duplicate()
 	var k := N / MapDims.SIZE
@@ -333,10 +364,8 @@ func _bake_static() -> void:
 	var buildings: Array = []
 	for st in structures:
 		visited += 1
-		if _static != null and visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
-			w.vp("minimap baking", slice)
-			await get_tree().process_frame
-			slice = Time.get_ticks_usec()
+		if (visited & 127) == 0:
+			await _pause()
 		if not is_instance_valid(st) or st.gone or st.team >= 0:
 			continue
 		match st.skind:
@@ -354,10 +383,8 @@ func _bake_static() -> void:
 				buildings.append(st)
 	for st in buildings:
 		visited += 1
-		if _static != null and visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
-			w.vp("minimap baking", slice)
-			await get_tree().process_frame
-			slice = Time.get_ticks_usec()
+		if (visited & 127) == 0:
+			await _pause()
 		if not is_instance_valid(st) or st.gone:
 			continue
 		if st.skind == "floor":
@@ -370,7 +397,7 @@ func _bake_static() -> void:
 	_static = ImageTexture.create_from_image(img)
 	_static_dirty = generation != _bake_generation
 	_baking = false
-	w.vp("minimap baking", slice)
+	w.vp("minimap baking", _slice_us)
 	if OS.has_environment("FL_DEBUG_MINIMAP"):
 		print("minimap: baked %d structures (%d roofs) over %.1f ms" % [structures.size(), roofs.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 

@@ -1213,6 +1213,7 @@ const WARM_UP_FRAMES := 24
 ## (the frames are what compile the shaders; the time is for a computer that
 ## draws them faster than the pipelines made in the background are ready)
 const WARM_UP_MS := 600
+const MINIMAP_WAIT_MS := 5000  # the longest the curtain waits for the minimap's first bake
 
 
 ## What the menu read ahead for the battle's view is let go once the view
@@ -1244,7 +1245,8 @@ func _warm_up(cur: Curtain) -> void:
 	cur.set_stage("Deploying forces", 0.72)
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
-	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
+	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS
+			or (not _minimap_warm(world) and Time.get_ticks_msec() - t0 < MINIMAP_WAIT_MS)):
 		if not is_instance_valid(cur):
 			return
 		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)
@@ -1253,6 +1255,12 @@ func _warm_up(cur: Curtain) -> void:
 	if is_instance_valid(cur):
 		cur.set_stage("Ready", 1.0)
 		cur.finish(2.2)
+
+
+## The minimap's first bake runs behind the loading screen (HudMinimap.warm),
+## a slice a frame, rather than all at once on the HUD's first frame.
+func _minimap_warm(w: World) -> bool:
+	return w.hud == null or w.hud.minimap == null or w.hud.minimap.warm()
 
 
 ## (a battle's simulation, kept for the next battle: LocalServer.release) The
