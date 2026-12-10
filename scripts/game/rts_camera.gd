@@ -105,7 +105,7 @@ var shadow := 0
 
 func _ready() -> void:
 	cam = Camera3D.new()
-	cam.fov = clampf(float(Settings.get_v("fov")), 35.0, 75.0)
+	cam.fov = _lens_fov()
 	cam.near = 0.3
 	cam.far = maxf(4000.0, MapDims.SIZE * 2.0)
 	add_child(cam)
@@ -283,7 +283,7 @@ func cycle_mount(requested := &"") -> void:
 		_eyepiece.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if _eyepiece:
 		_eyepiece.visible = mount_label == &"Periscope"
-	cam.fov = clampf(float(Settings.get_v("fov")), 35.0, 75.0)
+	cam.fov = _lens_fov()
 	_apply()
 	if world.hud:
 		world.hud.flash("%s · %s" % [subject.display_name(), mount_label])
@@ -297,7 +297,7 @@ func leave_mount() -> void:
 	Sfx.cabin_listening(false)
 	if _eyepiece:
 		_eyepiece.hide()
-	cam.fov = clampf(float(Settings.get_v("fov")), 35.0, 75.0)
+	cam.fov = _lens_fov()
 	cam.transform = Transform3D.IDENTITY
 	_apply()
 
@@ -363,14 +363,12 @@ func bookmark(slot: int, save: bool) -> void:
 	if save:
 		bookmarks[slot] = [focus_pos, target_dist, yaw, tilt]
 		if world.hud:
-			var go := Keys.label("view_go_%d" % n)
-			world.hud.flash("View %d saved%s" % [n, ("  (%s goes back to it)" % go) if go != "" else ""])
+			world.hud.flash("View %d saved%s" % [n, _key_hint("view_go_%d" % n, "goes back to it")])
 		return
 	var b: Array = bookmarks.get(slot, [])
 	if b.is_empty():
 		if world.hud:
-			var sv := Keys.label("view_save_%d" % n)
-			world.hud.flash("No view %d saved yet%s" % [n, ("  (%s saves one)" % sv) if sv != "" else ""])
+			world.hud.flash("No view %d saved yet%s" % [n, _key_hint("view_save_%d" % n, "saves one")])
 		return
 	stop_follow()
 	glide_to(b[0], float(b[1]), float(b[2]), float(b[3]))
@@ -426,26 +424,10 @@ func _view_process(scaled_dt: float) -> void:
 	var fast := false
 	if not _typing():
 		# held keys, as bound in Settings > Controls
-		if Keys.held("cam_up"):
-			move.y -= 1.0
-		if Keys.held("cam_down"):
-			move.y += 1.0
-		if Keys.held("cam_left"):
-			move.x -= 1.0
-		if Keys.held("cam_right"):
-			move.x += 1.0
-		if Keys.held("cam_turn_left"):
-			turn += 1.0
-		if Keys.held("cam_turn_right"):
-			turn -= 1.0
-		if Keys.held("cam_tilt_up"):
-			lift += 1.0
-		if Keys.held("cam_tilt_down"):
-			lift -= 1.0
-		if Keys.held("cam_zoom_in"):
-			zoom -= 1.0
-		if Keys.held("cam_zoom_out"):
-			zoom += 1.0
+		move = Vector2(_held_axis("cam_left", "cam_right"), _held_axis("cam_up", "cam_down"))
+		turn = _held_axis("cam_turn_right", "cam_turn_left")
+		lift = _held_axis("cam_tilt_down", "cam_tilt_up")
+		zoom = _held_axis("cam_zoom_in", "cam_zoom_out")
 		fast = Keys.held("cam_fast")
 	if edge_pan and not _recording and not _mmb and get_window().has_focus():
 		var mp := get_viewport().get_mouse_position()
@@ -530,6 +512,22 @@ func _view_process(scaled_dt: float) -> void:
 		_apply()
 		if absf(dist - target_dist) < 0.02:
 			_zoom_anchor = Vector3.INF
+
+
+## -1, 0 or +1: which of two opposite keys is held (both held cancel out).
+func _held_axis(less: String, more: String) -> float:
+	return float(Keys.held(more)) - float(Keys.held(less))
+
+
+## The commander's lens, from Settings (clamped, as a hand-edited file may hold anything).
+func _lens_fov() -> float:
+	return clampf(float(Settings.get_v("fov")), 35.0, 75.0)
+
+
+## "  (<key> <does>)" for a rebindable action, or nothing when it has no key.
+func _key_hint(action: String, does: String) -> String:
+	var key := Keys.label(action)
+	return ("  (%s %s)" % [key, does]) if key != "" else ""
 
 
 ## This frame's length in real seconds, so the camera keeps moving while the

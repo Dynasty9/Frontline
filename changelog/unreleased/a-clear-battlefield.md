@@ -3,29 +3,15 @@ title = "A clear battlefield"
 summary = "The grey film over the battlefield is gone. The distance haze now starts well past the ground you're looking at, and ground out of sight is shaded lighter, so colours stay true at every zoom."
 kind = "fixed"
 
-[[screenshots]]
-file = "zoomed-out-before.jpg"
-caption = "Before: zoomed out on Medium, a clear day. Haze paled the whole field and ground out of sight sank into a dull blue-grey"
+[[comparisons]]
+before = "zoomed-out-before.jpg"
+after = "zoomed-out-after.jpg"
+caption = "Zoomed out on Medium, a clear day: haze paled the whole field and hidden ground sank into blue-grey before; now the field keeps its colour and hidden ground is still plainly darker."
 
-[[screenshots]]
-file = "zoomed-out-after.jpg"
-caption = "After: the same moment. The field keeps its colour, and ground out of sight is still plainly darker"
-
-[[screenshots]]
-file = "medium-before.jpg"
-caption = "Before: the default view on Medium, a clear day"
-
-[[screenshots]]
-file = "medium-after.jpg"
-caption = "After: deeper shadows and truer greens"
-
-[[screenshots]]
-file = "high-golden-before.jpg"
-caption = "Before: High, golden hour"
-
-[[screenshots]]
-file = "high-golden-after.jpg"
-caption = "After: the same moment"
+[[comparisons]]
+before = "medium-before.jpg"
+after = "medium-after.jpg"
+caption = "The default view on Medium, a clear day: deeper shadows and truer greens now."
 +++
 
 - **No haze over the fight.** The distance haze is the bright light of the sky, so even a thin layer of it over the

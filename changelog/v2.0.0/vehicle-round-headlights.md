@@ -1,5 +1,5 @@
 +++
-title = "Round headlights with fitted optical detail"
+title = "Round headlights with a real lens"
 summary = "Round headlights now have a fitted rim, shallow reflector and ribbed lens detail across 19 vehicle families, while keeping their distinctive housings and guards."
 kind = "improved"
 
