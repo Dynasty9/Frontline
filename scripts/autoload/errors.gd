@@ -29,6 +29,12 @@ extends Node
 ## summary too, unless the player has switched that off (Settings > Interface
 ## > Send performance reports).
 ##
+## Every report goes into an outbox on disk first (user://outbox), and leaves
+## it only once the matchmaker has it: one the game couldn't send (offline,
+## the matchmaker restarting, the game closed straight after a battle) goes the
+## next time it can, this launch or a later one. Each carries an id of its own,
+## so one sent twice (its answer lost on the way back) is kept once.
+##
 ## Only exported release builds report. Command line: --report-errors makes
 ## any build report (test it against a local matchmaker with --matchmaker=URL);
 ## --test-error=SECONDS causes an engine error and a push_error that long
@@ -45,6 +51,15 @@ const CRASH_TAIL := 256 * 1024
 ## RunRecord's files (one per running copy of the game).
 const RUNS_DIR := "user://reports"
 const LOG_TAIL := 40
+## The outbox: reports waiting to go, a file each, oldest first. Kept to so
+## many and so much (the oldest go), and none older than a fortnight.
+const OUTBOX_DIR := "user://outbox"
+const OUTBOX_FILES := 40
+const OUTBOX_BYTES := 6 * 1024 * 1024
+const OUTBOX_DAYS := 14
+## Waits between tries while the matchmaker can't be reached: doubling, to this.
+const RETRY_MIN_S := 30.0
+const RETRY_MAX_S := 900.0
 
 var active := false
 var _catcher: Catcher
@@ -52,6 +67,9 @@ var _session := ""
 var _next_send := 0.0  # uptime (s) before which nothing is sent
 var _sending := false
 var _sends := 0
+var _out_sending := false
+var _out_next := 0.0  # uptime (s) before which the outbox waits
+var _out_wait := RETRY_MIN_S
 var _crash_checked := false
 var _crash := {}  # the last run's crash, waiting to go: {report, version}
 var _ctx_t := 0.0
@@ -215,6 +233,8 @@ func _process(dt: float) -> void:
 		OS.crash("Deliberate test crash (--test-crash)")
 	if not active:
 		return
+	if not _out_sending and up >= _out_next and up >= POLL_S:
+		_pump_outbox()
 	if _sending or up < _next_send or _sends >= MAX_SENDS:
 		return
 	_next_send = up + POLL_S
@@ -258,19 +278,17 @@ func _send(items: Array, version := "") -> void:
 		reports.append(rep)
 	var body := _meta(version)
 	body.reports = reports
-	var r: Dictionary = await Online.api(HTTPClient.METHOD_POST, "/errors", body, PackedStringArray(), 15.0)
 	_sending = false
 	var up := Time.get_ticks_msec() / 1000.0
-	var code := int(r.code)
-	if r.ok or (code >= 400 and code < 500 and code != 429):
-		# (refused as it stands: sending it again won't help either)
+	if _post("/errors", body):
+		# (on disk: it goes from there, however long that takes)
 		_next_send = up + SEND_EVERY_S
 		for it in items:
 			if int(it[0]) < 0:
 				_mark_crash(it[2])
 				_crash = {}
 	else:
-		# unreachable, or too many at once: try again later
+		# couldn't even write it down: try again later
 		var live: Array = items.filter(func(it) -> bool: return int(it[0]) >= 0)
 		_catcher.give_back(live)  # (and the crash, if it was one, stays in _crash)
 		_next_send = up + RETRY_S
@@ -394,7 +412,8 @@ func _check_last_run() -> Dictionary:
 	var crash := _last_crash()
 	var run := {}
 	var run_file := ""
-	for f in DirAccess.get_files_at(RUNS_DIR):
+	var runs := DirAccess.get_files_at(RUNS_DIR) if DirAccess.dir_exists_absolute(RUNS_DIR) else PackedStringArray()
+	for f in runs:
 		if not (f.begins_with("run-") and f.ends_with(".json")):
 			continue
 		var path := RUNS_DIR.path_join(f)
@@ -450,7 +469,7 @@ func log_tail() -> PackedStringArray:
 
 
 ## A battle's performance (RunRecord.report()), sent on its own, if the
-## player lets it. Nothing waits on it and nothing tries it again.
+## player lets it: through the outbox, so it gets there in the end.
 func send_perf(perf: Dictionary, reason: String, version := "") -> void:
 	if not active or not Settings.get_v("perf_reports") or _sends >= MAX_SENDS:
 		return
@@ -458,7 +477,92 @@ func send_perf(perf: Dictionary, reason: String, version := "") -> void:
 	var body := _meta(version)
 	body.reason = reason
 	body.perf = _clean_perf(perf)
-	Online.api(HTTPClient.METHOD_POST, "/perf", body, PackedStringArray(), 15.0)
+	_post("/perf", body)
+
+
+# --- the outbox -------------------------------------------------------------------------------
+
+## A report into the outbox, to go to `route`; false if it couldn't be written.
+func _post(route: String, body: Dictionary) -> bool:
+	DirAccess.make_dir_recursive_absolute(OUTBOX_DIR)
+	var id := Crypto.new().generate_random_bytes(8).hex_encode()
+	body["report_id"] = id
+	var made := int(Time.get_unix_time_from_system())
+	var name := "%d-%s.json" % [made, id]
+	var f := FileAccess.open(OUTBOX_DIR.path_join(name + ".tmp"), FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify({"route": route, "made": made, "body": body}))
+	f.close()
+	if DirAccess.rename_absolute(OUTBOX_DIR.path_join(name + ".tmp"), OUTBOX_DIR.path_join(name)) != OK:
+		return false
+	_trim_outbox()
+	_out_next = 0.0  # (go now, if nothing's waiting out a retry)
+	_out_wait = RETRY_MIN_S
+	return true
+
+
+## The reports waiting, oldest first (their names begin with when they were made).
+static func outbox() -> PackedStringArray:
+	var out := PackedStringArray()
+	if not DirAccess.dir_exists_absolute(OUTBOX_DIR):
+		return out
+	for f in DirAccess.get_files_at(OUTBOX_DIR):
+		if f.ends_with(".json"):
+			out.append(f)
+	out.sort()
+	return out
+
+
+## Too many, too much or too old: the oldest go.
+func _trim_outbox() -> void:
+	var files := outbox()
+	var sizes: Array[int] = []
+	var total := 0
+	for f in files:
+		var n := FileAccess.get_size(OUTBOX_DIR.path_join(f))
+		sizes.append(n)
+		total += n
+	var oldest := int(Time.get_unix_time_from_system()) - OUTBOX_DAYS * 86400
+	var i := 0
+	while i < files.size() and (files.size() - i > OUTBOX_FILES or total > OUTBOX_BYTES or files[i].get_slice("-", 0).to_int() < oldest):
+		DirAccess.remove_absolute(OUTBOX_DIR.path_join(files[i]))
+		total -= sizes[i]
+		i += 1
+
+
+## Sends the oldest report waiting. Gone once the matchmaker has it, or has
+## turned it down as it stands (sending it again wouldn't help); kept, and
+## tried again a while later (longer each time), when it can't be reached.
+func _pump_outbox() -> void:
+	var files := outbox()
+	if files.is_empty():
+		_out_next = Time.get_ticks_msec() / 1000.0 + SEND_EVERY_S
+		return
+	var path := OUTBOX_DIR.path_join(files[0])
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary) or not ((parsed as Dictionary).get("body") is Dictionary):
+		DirAccess.remove_absolute(path)  # (half written, or not ours)
+		return
+	var item: Dictionary = parsed
+	var route := String(item.get("route", ""))
+	# (the player switched that kind of report off since: it never goes)
+	var allowed: bool = Settings.get_v("perf_reports") if route == "/perf" else Settings.get_v("error_reports")
+	if not allowed or not (route in ["/perf", "/errors"]):
+		DirAccess.remove_absolute(path)
+		return
+	_out_sending = true
+	var r: Dictionary = await Online.api(HTTPClient.METHOD_POST, route, item.body, PackedStringArray(), 15.0)
+	_out_sending = false
+	var code := int(r.code)
+	var up := Time.get_ticks_msec() / 1000.0
+	if r.ok or (code >= 400 and code < 500 and code != 429):
+		DirAccess.remove_absolute(path)
+		_out_wait = RETRY_MIN_S
+		_out_next = up + 1.0  # (the next one, if there is one, a moment later)
+	else:
+		_out_next = up + _out_wait
+		_out_wait = minf(_out_wait * 2.0, RETRY_MAX_S)
 
 
 ## A perf record with the errors' paths and addresses taken out.

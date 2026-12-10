@@ -1424,25 +1424,7 @@ static func _sack(variant: int) -> ArrayMesh:
 			VehicleWheels._tri(idx, verts, out, a, a + sides + 1, a + 1)
 			VehicleWheels._tri(idx, verts, out, a + 1, a + sides + 1, a + sides + 2)
 	# one smooth skin, its seam and its ends' poles included
-	var sums := {}
-	for f in range(0, idx.size(), 3):
-		var n := (verts[idx[f + 2]] - verts[idx[f]]).cross(verts[idx[f + 1]] - verts[idx[f]])
-		for c in 3:
-			var point := Vector3i((verts[idx[f + c]] * 10000.0).round())
-			sums[point] = (sums.get(point, Vector3.ZERO) as Vector3) + n
-	var norms := PackedVector3Array()
-	for q in verts:
-		var total: Vector3 = sums[Vector3i((q * 10000.0).round())]
-		norms.append(total.normalized() if total.length_squared() > 0.0 else Vector3.UP)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	var mesh := _smooth_skin(verts, uvs, idx)
 	_sacks[variant] = mesh
 	return mesh
 
@@ -1495,8 +1477,15 @@ static func _shell(size: Vector3) -> ArrayMesh:
 					var c := base + i * 5 + j
 					VehicleWheels._tri(idx, verts, outward, c, c + 5, c + 1)
 					VehicleWheels._tri(idx, verts, outward, c + 1, c + 5, c + 6)
-	# One smooth skin across the faces' seams: each normal the sum of its
-	# faces' at that point, whichever face's vertex it is.
+	var mesh := _smooth_skin(verts, uvs, idx)
+	_bags[size] = mesh
+	return mesh
+
+
+## An indexed cloth mesh in one smooth skin across its seams: each corner's
+## normal the sum of the faces meeting at that point, whichever piece's
+## vertex it is, so a bag's panels and a sack's seam show no crease.
+static func _smooth_skin(verts: PackedVector3Array, uvs: PackedVector2Array, idx: PackedInt32Array) -> ArrayMesh:
 	var sums := {}
 	for f in range(0, idx.size(), 3):
 		var n := (verts[idx[f + 2]] - verts[idx[f]]).cross(verts[idx[f + 1]] - verts[idx[f]])
@@ -1516,7 +1505,6 @@ static func _shell(size: Vector3) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	Mats.keep_arrays(mesh, arrays)
-	_bags[size] = mesh
 	return mesh
 
 
