@@ -1,0 +1,92 @@
+CMD D:\tracy-godot\run\loadfreeze-ef\TF\Frontline.console.exe --audio-driver Dummy --resolution 2560x1440 -- --perf=0 --preset=high --novsync --set=fps_cap:0 --local-server --seed=3 --map-size=2048 --quit-after=35 --prewarm=ready --curtain --hitch-log=D:/tracy-godot/run/loadfreeze-ef/TF/load.jsonl --hitch-ms=50
+Initialize godot-rust (API v4.6.stable.official, runtime v4.7.2.stable.custom_build, safeguards balanced)
+Godot Engine v4.7.2.stable.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3090
+WARNING: The separate rendering thread feature is experimental. Feel free to try it since it will eventually become a stable feature.
+However, bear in mind that at the moment it can lead to project crashes or instability.
+So, unless you want to test the engine, set the "rendering/driver/threads/thread_model" project setting to 'Safe'.
+   at: Main::setup2 (main\main.cpp:3520)
+
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #0, invalid UID: 'uid://nnhem4car3xh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_0.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #1, invalid UID: 'uid://dnjtadnoq2whd' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_7.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+LOAD view: sky                         26 ms
+LOAD view: ground: material, ring     460 ms
+LOAD view: ground: chunks             122 ms
+LOAD view: ground: trenches           198 ms
+LOAD view: ground: roads               54 ms
+LOAD view: ground                       0 ms
+LOAD view: light probes, clouds        36 ms
+LOAD view: grass                      204 ms
+LOAD view: sky and ground             108 ms
+LOAD view: camera, scenery view         0 ms
+LOAD view: unit marks, men's poses     21 ms
+LOAD view: unit shade                   0 ms
+LOAD view: director, fog, input        25 ms
+LOAD view: hud                         29 ms
+LOAD view: the first soldier built in 859 ms
+LOAD view: the ground's light baked in 3001 ms
+LOAD view: last waited on: street furniture 32.5 s, light probes 19.1 s, grass 34.6 s, scenery: pieces in view 27.3 s
+LOAD view: Waiting for the map           491 ms in    8 frames
+LOAD view: Street furniture               29 ms in    1 frames
+LOAD view: Shaping the ground            549 ms in    5 frames
+LOAD view: Moving in                    1787 ms in   40 frames
+LOAD view: Taking cover                 3017 ms in  860 frames
+LOAD view cost: frame wall while warming                 22797.0 ms  x0
+LOAD view cost: vp: scenery construction                 11029.5 ms  x914
+LOAD view cost: scenery view: requesting+building         9366.2 ms  x914
+LOAD view cost: models: all structures                    8102.7 ms  x3437
+LOAD view cost: model: structure house_wall               3069.9 ms  x713
+LOAD view cost: scenery view: merging blocks              1661.0 ms  x914
+LOAD view cost: model: structure car                      1398.2 ms  x23
+LOAD view cost: street furniture (decor)                  1198.8 ms  x905
+LOAD view cost: model: structure roof                     1056.2 ms  x61
+LOAD view cost: model: structure depot                     814.9 ms  x2
+LOAD view cost: vp: atmosphere                             767.9 ms  x914
+LOAD view cost: vp: grass                                  762.2 ms  x851
+LOAD view cost: vp: distant soldiers                       482.2 ms  x914
+LOAD view cost: vp: wildlife                               477.2 ms  x914
+LOAD view cost: vp: cosmetic terrain collision             391.5 ms  x914
+LOAD view cost: vp: co-command                             337.4 ms  x914
+LOAD view cost: model: structure floor                     326.3 ms  x79
+LOAD view cost: model: structure wreck                     300.1 ms  x4
+LOAD view cost: model: structure tree                      298.6 ms  x2017
+LOAD view cost: vp: air layers                             274.1 ms  x914
+LOAD view cost: model: structure rubble                    264.5 ms  x39
+LOAD view cost: model: structure fob                       188.9 ms  x2
+LOAD view cost: vp: minimap drawing                        176.0 ms  x1836
+LOAD view cost: vp: hud                                    174.1 ms  x914
+LOAD view cost: vp: pets                                   166.5 ms  x25801
+LOAD view cost: collision bodies (structures)              160.2 ms  x3437
+LOAD view cost: vp: roster drawing                         129.9 ms  x222
+LOAD view cost: vp: camera                                 126.6 ms  x914
+LOAD view cost: vp: soldiers                               117.4 ms  x914
+LOAD view cost: model: structure trench                     90.2 ms  x13
+LOAD view cost: vp: input                                   88.6 ms  x914
+LOAD view cost: model: structure low_wall                   88.5 ms  x447
+LOAD view cost: vp: unit_shade                              63.4 ms  x914
+LOAD view cost: vp: gunfx                                   55.4 ms  x915
+LOAD view cost: model: structure crates                     54.1 ms  x20
+LOAD view cost: vp: structures                              52.7 ms  x7890
+LOAD view cost: model: structure church                     51.0 ms  x1
+LOAD view cost: vp: vfx                                     50.5 ms  x914
+LOAD view cost: vp: resource drawing                        44.8 ms  x222
+LOAD view cost: model: structure bridge                     43.2 ms  x2
+LOAD view: built pieces by 100 m from the camera's focus: { 10: 1289, 7: 54, 5: 211, 3: 644, 9: 153, 4: 421, 2: 218, 6: 119, 1: 106, 8: 207, 0: 15 } (focus (-1024.0, 0.0, -320.1456), camera height 0)
+LOAD view: 12376 entities built 34678 ms and 929 frames after the battle began to load (allocating terrain 0.0 s, terrain ready 0.0 s, map 2.5 s, decor 2.9 s, stream 3.0 s, ground 4.1 s, entities 11.7 s, client ready 34.7 s, cover 34.7 s)
+CLIENT entities=12382 { "structure": 12330, "soldier": 21, "pet": 30, "vehicle": 1, "ENEMY_KNOWN": 28 } time=35.1 team_info=165 waited=0.1 team=-1 mine=0
+COOP { "sent": 378 }
+ERROR: Pages in use exist at exit in PagedAllocator: struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache
+   at: PagedAllocator<struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered
+   at: PagedAllocator<class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: 5 shaders of type SceneForwardClusteredShaderRD were never freed
+   at: ShaderRD::~ShaderRD (servers\rendering\renderer_rd\shader_rd.cpp:1236)
+RUNNER game exit 3221226356 after 100.7 s
