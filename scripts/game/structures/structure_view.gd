@@ -91,13 +91,25 @@ class BatchMeshes:
 	var lods: Array[Array] = []  # each one's lod list (Mats.LOD_LADDER), [] for none
 	var iota := PackedInt32Array()  # (Mats._iota as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
+	var levels: Array[Dictionary] = []  # each one's levels, till its mesh is filled
 	var task := -1
 
 	func run() -> void:
+		levels.resize(arrays.size())
 		for i in arrays.size():
 			var surface := arrays[i]
-			var levels := Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
-			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+			levels[i] = Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
+			if Mats.workers_fill_meshes:
+				_fill(i)
+
+	## (main thread, once run is done) The meshes the worker couldn't fill.
+	func fill_rest() -> void:
+		if not Mats.workers_fill_meshes:
+			for i in arrays.size():
+				_fill(i)
+
+	func _fill(i: int) -> void:
+		made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[i], [], levels[i], Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -969,6 +981,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 
 ## The block's finished meshes hung under its (hidden) holder.
 func _hang_meshes(job: BatchJob) -> void:
+	job.making.fill_rest()
 	var made := job.making.made
 	for i in job.keys.size():
 		var key = job.keys[i]
