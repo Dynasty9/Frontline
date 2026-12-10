@@ -1259,8 +1259,11 @@ func _warm_up(cur: Curtain) -> void:
 
 ## The minimap's first bake runs behind the loading screen (HudMinimap.warm),
 ## a slice a frame, rather than all at once on the HUD's first frame.
-func _minimap_warm(w: World) -> bool:
-	return w.hud == null or w.hud.minimap == null or w.hud.minimap.warm()
+## (named loosely: the menu's scripts mustn't name the game's classes)
+func _minimap_warm(w: Node) -> bool:
+	var hud: Object = w.get("hud")
+	var map: Object = hud.get("minimap") if hud != null else null
+	return map == null or bool(map.call("warm"))
 
 
 ## (a battle's simulation, kept for the next battle: LocalServer.release) The
