@@ -56,6 +56,20 @@ export default function ProfilePage() {
             ? "Your callsign, picture, insignia and privacy settings. Your public record shows your battle history."
             : "One account for the game and this site. You don't need one to play, online or off."}
         </p>
+        {user?.suspended && (
+          <Card role="alert" className="mt-6 max-w-2xl border-destructive/50 p-4 text-sm">
+            <p className="font-medium text-destructive">
+              Your account is suspended
+              {user.suspended.forever
+                ? ""
+                : ` until ${new Date(user.suspended.until ?? "").toLocaleDateString(undefined, { day: "numeric", month: "long" })}`}
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {user.suspended.reason ? `${user.suspended.reason}. ` : ""}Until then you can&apos;t host, play signed in,
+              earn XP or change your callsign.
+            </p>
+          </Card>
+        )}
 
         {off ? (
           <Card className="mt-8 max-w-md p-4 text-sm">

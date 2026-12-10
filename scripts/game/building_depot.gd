@@ -43,7 +43,7 @@ const SPREADERS := [Vector2(-1.7, -3.5), Vector2(1.7, -3.5), Vector2(0.0, -0.2)]
 ## locking bars, handles and the plate of its number. `office` cuts a window
 ## in its -z side, with a shutter, an air conditioner beside it and a cable
 ## run up to the roof, for a container fitted out as a signals office.
-static func container(k: BuildingKit, col: Color, rng: RandomNumberGenerator, office := false) -> void:
+static func container(k: BuildingKit, col: Color, office := false) -> void:
 	var L := CONTAINER.x
 	var H := CONTAINER.y
 	var W := CONTAINER.z
@@ -506,7 +506,7 @@ static func compound(k: BuildingKit, size: Vector3, team: int, flag_col: Color, 
 		var at: Vector3 = spec[0]
 		for sx: float in [-2.4, 0.0, 2.4]:
 			k.box(Vector3(0.2, 0.12, 2.6), at + Vector3(sx, 0.06, 0), "wood_dark", Color(0.3, 0.24, 0.17), Vector3.ZERO, false)
-		container(k.at_point(at + Vector3(0, 0.1, 0), Vector3(0, PI if at.x < 0.0 else 0.0, 0)), spec[1], rng, spec[2])
+		container(k.at_point(at + Vector3(0, 0.1, 0), Vector3(0, PI if at.x < 0.0 else 0.0, 0)), spec[1], spec[2])
 	# the command post at the back (its part at (0, 3.5), 5 by 3 by 4), its door to the rear
 	command_post(k.at_point(Vector3(0, 0, 3.5)), Vector3(5.0, 2.9, 4.0), rng, flag_col)
 	_front(k, regular, rng)

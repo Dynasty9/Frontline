@@ -103,13 +103,20 @@ export function sitePages(): PageMeta[] {
       listed: false,
     },
     {
+      path: "/admin",
+      title: titled("Admin"),
+      description: "The developers' pages: players, lobbies, battles, crash and performance reports, API keys.",
+      image: "/media/hero.jpg",
+      listed: false,
+    },
+    // old addresses, sent on by the site itself
+    {
       path: "/reports",
       title: titled("Reports"),
       description: "Crash and performance reports from players' games, for the developers.",
       image: "/media/hero.jpg",
       listed: false,
     },
-    // old addresses, sent on by the site itself
     {
       path: "/account",
       title: titled("Your profile"),
