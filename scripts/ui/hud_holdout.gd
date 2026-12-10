@@ -127,8 +127,10 @@ func _process(dt: float) -> void:
 		_shown = key
 		_build(cards)
 	var brk := String(h.get("phase", "")) == "break"
-	# (down as the break runs out: the wave is coming, the pick is made for them)
-	var drafting := not cards.is_empty() and not _tucked and (not brk or _left(h) > 0.2)
+	# (all of it down as the break runs out: the wave is coming, the pick is
+	# made for them, and the plate and the wave's title have the screen)
+	var closing := brk and _left(h) <= 0.6
+	var drafting := not cards.is_empty() and not _tucked and not closing
 	# the band: centred on the screen, the offers in one row across it
 	var n := maxi(1, cards.size())
 	# clear of the squad list on the left, and as far in from the right
@@ -149,11 +151,11 @@ func _process(dt: float) -> void:
 	_row.position = Vector2(roundf((size.x - row_w) * 0.5), top + 124.0)
 	_hide_btn.visible = drafting
 	_hide_btn.position = Vector2(_row.position.x + row_w - _hide_btn.size.x, top + 124.0 + OfferCard.H + 30.0)
-	_open_btn.visible = not cards.is_empty() and _tucked
+	_open_btn.visible = not cards.is_empty() and _tucked and not closing
 	_open_btn.text = "%d OFFERS WAITING  ›" % cards.size()
 	_open_btn.position = Vector2(roundf((size.x - _open_btn.size.x) * 0.5), 140.0)
 	# the buttons: under the offers in the band, or under the plate's intel
-	_train_btn.visible = brk
+	_train_btn.visible = brk and not closing
 	_redraw_btn.visible = drafting and bool(h.get("redraw", false))
 	_now_btn.visible = brk and _left(h) > 5.0
 	var by := (top + 124.0 + OfferCard.H + 26.0) if drafting else (178.0 if _open_btn.visible else 140.0)
@@ -250,13 +252,13 @@ func _draw() -> void:
 	var cx := roundf(size.x * 0.5)
 	var brk := String(h.get("phase", "")) == "break"
 	var cards: Array = h.get("cards", [])
-	var drafting := not cards.is_empty() and not _tucked and (not brk or _left(h) > 0.2)
+	var drafting := not cards.is_empty() and not _tucked and not (brk and _left(h) <= 0.6)
 	if drafting:
 		_draw_draft(h, cards)
 	_draw_plate(h, cx, brk)
 	var intel: Variant = h.get("intel") if brk else null
 	var boss: Variant = h.get("boss") if not brk else null
-	if intel is Array and not drafting:
+	if intel is Array and not drafting and _left(h) > 0.6:
 		_draw_intel(cx, 98.0, intel as Array)
 	elif boss is Array:
 		_draw_boss(cx, 98.0, boss as Array)
