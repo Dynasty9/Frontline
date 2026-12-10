@@ -413,43 +413,43 @@ func _update_doing_work() -> void:
 			d = 0
 		_:
 			match task:
-				"heal":
+				SoldierTask.HEAL:
 					d = 9
-				"rescue":
+				SoldierTask.RESCUE:
 					d = 10
-				"stretcher":
+				SoldierTask.STRETCHER:
 					d = 11
-				"build":
+				SoldierTask.BUILD:
 					d = 12
-				"demolish":
+				SoldierTask.DEMOLISH:
 					d = 55
-				"mourn":
+				SoldierTask.MOURN:
 					d = 56
-				"feed":
+				SoldierTask.FEED:
 					d = 57
-				"aid":
+				SoldierTask.AID:
 					d = 58
-				"man":
+				SoldierTask.MAN:
 					d = 13
-				"retreat":
+				SoldierTask.RETREAT:
 					d = 14
-				"resupply":
+				SoldierTask.RESUPPLY:
 					d = 15
-				"escort", "captor":
+				SoldierTask.ESCORT, SoldierTask.CAPTOR:
 					d = 16
-				"limp":
+				SoldierTask.LIMP:
 					d = 21
-				"tunnel":
+				SoldierTask.TUNNEL:
 					d = 22
-				"pilot":
+				SoldierTask.PILOT:
 					d = 23
-				"grenade_pickup":
+				SoldierTask.GRENADE_PICKUP:
 					d = 31
-				"smother":
+				SoldierTask.SMOTHER:
 					d = 45
-				"gkick":
+				SoldierTask.GKICK:
 					d = 46
-				"breach":
+				SoldierTask.BREACH:
 					d = 48 if task_phase <= 1 else 47
 			if d in _DOINGS_AT_ENTITY:
 				doing_ent = task_ent.eid if task_ent and not task_ent.gone else 0
@@ -506,7 +506,7 @@ func _update_doing_work() -> void:
 					d = 25
 				elif (flags & F_SUPP) != 0:
 					d = 4
-				elif goal_kind == "cover" and is_moving() and _shifting:
+				elif goal_kind == MoveGoal.COVER and is_moving() and _shifting:
 					d = 44
 				elif squad and squad.ambush and _target_valid(target):
 					d = 52
@@ -1084,7 +1084,7 @@ func _prepare_prone(dt: float) -> bool:
 	if _prone_back_goal == Vector3.INF and _prone_settle <= 0.0:
 		if _room_for_prone(): return true
 		# Finish finding or reaching cover before adjusting the firing position.
-		if world != null and not at_cover and (_path_pending or goal_kind == "cover" or world.time > next_cover_eval): return false
+		if world != null and not at_cover and (_path_pending or goal_kind == MoveGoal.COVER or world.time > next_cover_eval): return false
 		if _prone_retry > 0.0: return false
 		_prone_retry = 0.5
 		for step in range(1, 19):
@@ -1159,7 +1159,7 @@ func _fatigue_tick(dt: float) -> void:
 			drain = 0.012
 		if task in _TASKS_HEAVY_WORK:
 			drain += 0.025
-	elif task == "stretcher" or act in _ACTS_HAULING:
+	elif task == SoldierTask.STRETCHER or act in _ACTS_HAULING:
 		drain = 0.025
 	if drain > 0.0:
 		stamina = maxf(0.0, stamina - drain * dt)
@@ -1223,51 +1223,51 @@ func _alive(dt: float) -> void:
 			var fight_dt := _fight_dt(dt)
 			if fight_dt > 0.0:
 				_fight_tick(fight_dt)
-		"rescue":
+		SoldierTask.RESCUE:
 			_rescue_tick(dt)
-		"escort":
+		SoldierTask.ESCORT:
 			_escort_tick(dt)
-		"heal":
+		SoldierTask.HEAL:
 			_heal_tick(dt)
-		"build":
+		SoldierTask.BUILD:
 			_build_tick(dt)
-		"demolish":
+		SoldierTask.DEMOLISH:
 			_demolish_tick(dt)
-		"mourn":
+		SoldierTask.MOURN:
 			_mourn_tick(dt)
-		"feed":
+		SoldierTask.FEED:
 			_feed_tick(dt)
-		"aid":
+		SoldierTask.AID:
 			_aid_tick(dt)
-		"stretcher":
+		SoldierTask.STRETCHER:
 			_stretcher_tick(dt)
-		"limp":
+		SoldierTask.LIMP:
 			_limp_tick(dt)
-		"captor":
+		SoldierTask.CAPTOR:
 			_captor_tick(dt)
-		"man":
+		SoldierTask.MAN:
 			_man_tick(dt)
-		"tunnel":
+		SoldierTask.TUNNEL:
 			_tunnel_tick(dt)
-		"dugout":
+		SoldierTask.DUGOUT:
 			_dugout_tick(dt)
-		"board":
+		SoldierTask.BOARD:
 			_board_tick(dt)
-		"resupply":
+		SoldierTask.RESUPPLY:
 			_resupply_tick(dt)
-		"grenade_pickup":
+		SoldierTask.GRENADE_PICKUP:
 			_gpick_tick(dt)
-		"smother":
+		SoldierTask.SMOTHER:
 			SoldierBrain.smother_tick(self, dt)
-		"gkick":
+		SoldierTask.GKICK:
 			SoldierBrain.gkick_tick(self, dt)
-		"breach":
+		SoldierTask.BREACH:
 			SoldierBrain.breach_tick(self, dt)
-		"retreat":
+		SoldierTask.RETREAT:
 			_retreat_tick(dt)
-		"throw":
+		SoldierTask.THROW:
 			_throw_tick(dt)
-		"pilot":
+		SoldierTask.PILOT:
 			_pilot_tick(dt)
 		_:
 			task = ""
@@ -1354,7 +1354,7 @@ func _scan_work() -> void:
 			if squad:
 				squad.report(e)
 			# A gunner still reports flanking contacts, but aims within the mount's arc.
-			if task == "man" and task_phase == 2 and mounted and mounted.skind in _MG_NESTS and not mounted.mg_covers(e.position - position):
+			if task == SoldierTask.MAN and task_phase == 2 and mounted and mounted.skind in _MG_NESTS and not mounted.mg_covers(e.position - position):
 				continue
 			var s := -sqrt(it[0])
 			if e is Soldier:
@@ -1520,9 +1520,9 @@ func _fight_think_work() -> void:
 			say("Out of ammo!", true)
 		if _seek_resupply():
 			return
-	if goal_kind == "slot" and is_moving():
+	if goal_kind == MoveGoal.SLOT and is_moving():
 		return
-	if goal_kind == "cover" and is_moving():
+	if goal_kind == MoveGoal.COVER and is_moving():
 		return
 	var need := false
 	if not at_cover:
@@ -1586,7 +1586,7 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	_cancel_prone_backstep()
 	# retreats keep well clear of known enemy fire; ordinary moves skirt it
 	var care := 0.0
-	if task == "retreat" or task == "limp":
+	if task == SoldierTask.RETREAT or task == SoldierTask.LIMP:
 		care = 1.6
 	elif kind == "slot":
 		care = 0.8 if mode == 0 else 0.35
@@ -1598,7 +1598,7 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 	# rather than stop dead for it. (A new order, or a fresh try at the same
 	# spot after being held up, does wait for the new route.)
 	var regoal := Defs.flat(p - goal).length()
-	var keep := kind == "slot" and goal_kind == "slot" and path_i < path.size() and regoal > 0.5 and regoal < 12.0
+	var keep := kind == "slot" and goal_kind == MoveGoal.SLOT and path_i < path.size() and regoal > 0.5 and regoal < 12.0
 	if not keep:
 		path = PackedVector3Array()
 		path_i = 0
@@ -1622,7 +1622,7 @@ func go_to(p: Vector3, kind: String, mode: int) -> void:
 				_arrived()
 			else:
 				world.stat("path_unreachable")
-				if goal_kind == "cover":
+				if goal_kind == MoveGoal.COVER:
 					_clear_cover()
 					at_cover = false
 					next_cover_eval = world.time + 1.0
@@ -1665,7 +1665,7 @@ func _arrived() -> void:
 func _crawling() -> bool:
 	if stance == Stance.PRONE and move_mode == 0 and task == "" and path_i < path.size():
 		return true  # told to stay down: he crawls (a run order gets him up)
-	if goal_kind != "cover" or path_i >= path.size():
+	if goal_kind != MoveGoal.COVER or path_i >= path.size():
 		return false
 	if _shifting and cover_h > 0.0 and cover_h < Cover.KNEEL_MAX and _danger():
 		return true  # along a low wall under fire: on his belly, below the top
@@ -1786,7 +1786,7 @@ func _move_tick_work(dt: float, speed: float) -> bool:
 	if not backwards:
 		_face(dir, dt, 10.0)
 	# slide into cover when dashing under fire
-	if goal_kind == "cover" and move_mode >= 1 and path_i == path.size() - 1 and slide_t <= 0.0 and world.time > slide_cd:
+	if goal_kind == MoveGoal.COVER and move_mode >= 1 and path_i == path.size() - 1 and slide_t <= 0.0 and world.time > slide_cd:
 		var rem := Defs.flat(path[path.size() - 1] - position).length()
 		if rem < 2.4 and rem > 1.2 and suppression > 10.0:
 			slide_t = 0.45
@@ -2208,7 +2208,7 @@ func _start_mourn() -> bool:
 		mourn_id = -1
 		return false
 	_clear_task()
-	task = "mourn"
+	task = SoldierTask.MOURN
 	task_ent = body
 	task_phase = 0
 	_mourn_order = squad.order_n
@@ -2260,7 +2260,7 @@ func maybe_feed(best: Pet) -> bool:
 	if (vrand() & 0xFF) >= odds:
 		return false
 	_clear_task()
-	task = "feed"
+	task = SoldierTask.FEED
 	task_ent = best
 	task_phase = 0
 	go_to(best.position, "task", 0)
@@ -2314,7 +2314,7 @@ func _start_aid() -> bool:
 		if (vrand() & 0xFF) >= 170:
 			return false
 		_clear_task()
-		task = "aid"
+		task = SoldierTask.AID
 		task_ent = o
 		task_phase = 0
 		o.aid_by = self
@@ -2602,7 +2602,7 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	elif moving:
 		if _crawling():
 			want = Post.PRONE
-		elif goal_kind == "cover" and danger and Defs.flat(goal - position).length() < 4.0:
+		elif goal_kind == MoveGoal.COVER and danger and Defs.flat(goal - position).length() < 4.0:
 			want = Post.CROUCH  # the last few metres to the wall, or along it: bent double
 		else:
 			want = Post.CROUCH if (move_mode == 0 and danger and suppression > 20.0) else Post.STAND
@@ -2863,7 +2863,7 @@ func _action_done() -> void:
 			if t2 and not t2.gone:
 				drone_ctrl = world.combat.launch_drone(self, t2)
 				if drone_ctrl:
-					task = "pilot"
+					task = SoldierTask.PILOT
 
 
 func _rethrow_target(g: Projectile) -> Vector3:
@@ -3011,7 +3011,7 @@ func _try_melee() -> bool:
 
 func _react_grenade(dive_only: bool) -> bool:
 	for g in world.projectiles:
-		if g.ptype != "frag" or g.held_by != null:
+		if g.ptype != ProjectileKind.FRAG or g.held_by != null:
 			continue
 		var d := Defs.flat(g.position - position).length()
 		if d > 7.5:
@@ -3025,7 +3025,7 @@ func _react_grenade(dive_only: bool) -> bool:
 		seen_grenades[g.eid] = true
 		say(line(Personality.GRENADE, Barks.GRENADE), true)
 		if not dive_only and d < 3.8 and g.fuse > 1.8 and g.thrown_back < 1 and suppression < 75.0 and world.rng.randf() < 0.25 and not wdef.is_empty():
-			task = "grenade_pickup"
+			task = SoldierTask.GRENADE_PICKUP
 			world.stat("grenade_pickup")
 			task_ent = g
 			stop_moving()
@@ -3146,7 +3146,7 @@ func _seek_resupply() -> bool:
 				bd = d
 				best = s
 	if best:
-		task = "resupply"
+		task = SoldierTask.RESUPPLY
 		world.stat("resupply_body")
 		task_ent = best
 		go_to(best.position, "task", 1)
@@ -3162,14 +3162,14 @@ func _seek_resupply() -> bool:
 				fd = d
 				cache = st
 	if cache:
-		task = "resupply"
+		task = SoldierTask.RESUPPLY
 		task_ent = cache
 		go_to(cache.position + Defs.flat(position - cache.position).normalized() * 2.2 + Vector3(world.rng.randf_range(-1, 1), 0, world.rng.randf_range(-1, 1)), "task", 1)
 		say("Back to the ammo cache!", true)
 		world.stat("resupply_cache")
 		return true
 	if f and fd < 90.0:
-		task = "resupply"
+		task = SoldierTask.RESUPPLY
 		task_ent = f
 		go_to(f.position + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4)), "task", 1)
 		say("Falling back for ammo!", true)
@@ -3239,7 +3239,7 @@ func can_take_orders() -> bool:
 		return false  # (a commander in his player's hands takes them from nobody else)
 	if task in _TASKS_NO_ORDERS:
 		return false
-	if task == "rescue" and task_phase >= 1:
+	if task == SoldierTask.RESCUE and task_phase >= 1:
 		return false
 	return true
 
@@ -3247,7 +3247,7 @@ func can_take_orders() -> bool:
 func cmd_move(slot: Vector3, mode: int, face: Vector3) -> void:
 	if not can_take_orders():
 		return
-	if task == "breach" and task_phase >= 1:
+	if task == SoldierTask.BREACH and task_phase >= 1:
 		# stacked on the door with the pin out: the grenade goes in first, then
 		# he comes on to wherever the squad is going (see SoldierBrain)
 		hold_pos = slot
@@ -3312,7 +3312,7 @@ func cmd_retreat(p: Vector3) -> void:
 	if life != Life.ALIVE or task in _TASKS_NO_ORDERS:
 		return
 	_clear_task()
-	task = "retreat"
+	task = SoldierTask.RETREAT
 	forced_target = null
 	hold_pos = p
 	at_cover = false
@@ -3323,7 +3323,7 @@ func cmd_throw(p: Vector3, kind: String) -> void:
 	if not can_take_orders():
 		return
 	_clear_task()
-	task = "throw"
+	task = SoldierTask.THROW
 	task_pos = p
 	throw_kind = kind
 	if Defs.flat(p - position).length() > 24.0:
@@ -3455,24 +3455,24 @@ func cmd_stop() -> void:
 func _clear_task() -> void:
 	_cancel_prone_backstep()
 	match task:
-		"rescue":
+		SoldierTask.RESCUE:
 			if task_ent is Soldier:
 				if task_ent.dragged_by == self:
 					task_ent.dragged_by = null
 				if task_ent.rescue_claimed == self:
 					task_ent.rescue_claimed = null
-		"man":
+		SoldierTask.MAN:
 			if mounted:
 				release_mount()
 				return
-		"pilot":
+		SoldierTask.PILOT:
 			pass
-		"build":
+		SoldierTask.BUILD:
 			pass
-		"breach":
+		SoldierTask.BREACH:
 			if squad and squad.breach_by == self:
 				squad.breach_by = null
-		"aid":
+		SoldierTask.AID:
 			if task_ent is Soldier and task_ent.aid_by == self and task_phase < 2:
 				task_ent.aid_by = null
 	task = ""
@@ -3518,7 +3518,7 @@ func _retreat_tick(dt: float) -> void:
 func add_suppression(amount: float, from_pos: Vector3) -> void:
 	if life != Life.ALIVE:
 		return
-	if task == "retreat":
+	if task == SoldierTask.RETREAT:
 		amount *= 0.5  # running for it: heads down, legs going
 	# cover stops the bullets, not the fear: rounds cracking overhead and
 	# smacking into the wall in front of you still keep your head down
@@ -3688,12 +3688,12 @@ func _death_fx() -> void:
 
 
 func _release_all() -> void:
-	if task == "rescue" and task_ent is Soldier:
+	if task == SoldierTask.RESCUE and task_ent is Soldier:
 		if task_ent.dragged_by == self:
 			task_ent.dragged_by = null
 		if task_ent.rescue_claimed == self:
 			task_ent.rescue_claimed = null
-	if task == "stretcher" and task_ent is Soldier:
+	if task == SoldierTask.STRETCHER and task_ent is Soldier:
 		task_ent.carried_by.erase(self)
 	if mounted:
 		if perch >= 0:
@@ -3708,7 +3708,7 @@ func _release_all() -> void:
 	if drone_ctrl and not drone_ctrl.gone:
 		drone_ctrl.lose_control()
 	drone_ctrl = null
-	if task == "breach" and squad and squad.breach_by == self:
+	if task == SoldierTask.BREACH and squad and squad.breach_by == self:
 		squad.breach_by = null
 	_queued_throw = {}
 	task = ""
@@ -3789,7 +3789,7 @@ func flinch_from(_c: Vector3, dist: float, max_r: float) -> void:
 	if life != Life.ALIVE or flinging or dazed_t > 0.0:
 		return
 	suppression = minf(100.0, suppression + 45.0 * (1.0 - dist / max_r))
-	if dist < max_r * 0.75 and act_t <= 0.0 and dive_t <= 0.0 and task != "stretcher" and not (task == "rescue" and task_phase >= 1):
+	if dist < max_r * 0.75 and act_t <= 0.0 and dive_t <= 0.0 and task != SoldierTask.STRETCHER and not (task == SoldierTask.RESCUE and task_phase >= 1):
 		flinch_t = 0.5
 		act = Act.FLINCH
 
@@ -3841,13 +3841,13 @@ func _downed(dt: float) -> void:
 	if world.rules.has_upgrade(team, "medicine"):
 		rate *= 0.67
 	var aided := aid_by != null and is_instance_valid(aid_by) and not aid_by.gone
-	if aided and aid_by.task != "aid":
+	if aided and aid_by.task != SoldierTask.AID:
 		rate *= 0.3  # patched up by the other side's medic
 	bleed -= dt * rate
 	if bleed <= 0.0:
 		_die()
 		return
-	if dragged_by and (dragged_by.gone or dragged_by.life != Life.ALIVE or dragged_by.task != "rescue"):
+	if dragged_by and (dragged_by.gone or dragged_by.life != Life.ALIVE or dragged_by.task != SoldierTask.RESCUE):
 		dragged_by = null
 	if not carried_by.is_empty():
 		var ok := false
@@ -3872,7 +3872,7 @@ func _downed(dt: float) -> void:
 		act = Act.DRAGGED
 		return
 	position.y = lerpf(position.y, _ground(), 1.0 - exp(-dt * 8.0))
-	if goal_kind == "crawl" and is_moving():
+	if goal_kind == MoveGoal.CRAWL and is_moving():
 		act = Act.CRAWL
 		_move_tick(dt, 0.55)
 		return
@@ -4026,7 +4026,7 @@ func _hidden(dt: float) -> void:
 	if hidden_reason == "dugout":
 		# below until the squad stands to, or the stairs come in
 		var st := hidden_in
-		if st == null or not is_instance_valid(st) or not TrenchNet.has_dugout(st) or squad == null or squad.drill != "dugout":
+		if st == null or not is_instance_valid(st) or not TrenchNet.has_dugout(st) or squad == null or squad.drill != SquadDrill.DUGOUT:
 			leave_dugout()
 		return
 	hidden_t -= dt
@@ -4061,7 +4061,7 @@ func _leave_tent() -> void:
 	var p: Vector3 = tent.exit_pos() if tent and not tent.gone else position
 	unhide(p)
 	var f: Structure = world.rules.nearest_fob(team, position)
-	task = "limp"
+	task = SoldierTask.LIMP
 	go_to(f.position + Vector3(world.rng.randf_range(-5, 5), 0, world.rng.randf_range(-5, 5)) if f else position, "task", 0)
 	world.send_msg(team, "info", "%s is patched up and limping back to base." % sname)
 
@@ -4080,7 +4080,7 @@ func _limp_tick(dt: float) -> void:
 
 func start_rescue(w: Soldier) -> void:
 	_clear_task()
-	task = "rescue"
+	task = SoldierTask.RESCUE
 	task_ent = w
 	task_phase = 0
 	w.rescue_claimed = self
@@ -4176,7 +4176,7 @@ func _safe_spot(w: Soldier) -> Vector3:
 
 func start_escort(w: Soldier, rescuer: Soldier) -> void:
 	_clear_task()
-	task = "escort"
+	task = SoldierTask.ESCORT
 	world.stat("escort")
 	task_ent = w
 	task_ent2 = rescuer
@@ -4185,7 +4185,7 @@ func start_escort(w: Soldier, rescuer: Soldier) -> void:
 func _escort_tick(dt: float) -> void:
 	var r := task_ent2 as Soldier
 	var w := task_ent as Soldier
-	if r == null or r.gone or r.life != Life.ALIVE or r.task != "rescue" or r.task_phase == 2 or w == null or w.gone:
+	if r == null or r.gone or r.life != Life.ALIVE or r.task != SoldierTask.RESCUE or r.task_phase == 2 or w == null or w.gone:
 		task = ""
 		backwards = false
 		at_cover = false
@@ -4212,7 +4212,7 @@ func _escort_tick(dt: float) -> void:
 
 func start_heal(w: Soldier) -> void:
 	_clear_task()
-	task = "heal"
+	task = SoldierTask.HEAL
 	task_ent = w
 	task_phase = 0
 	go_to(w.position, "task", 0)
@@ -4245,7 +4245,7 @@ func _heal_tick(dt: float) -> void:
 
 func start_build(st: Entity) -> void:
 	_clear_task()
-	task = "build"
+	task = SoldierTask.BUILD
 	task_ent = st
 	task_phase = 0
 	task_pos = _work_spot(st)
@@ -4267,7 +4267,7 @@ func _work_spot(st: Entity) -> Vector3:
 					continue
 				var occupied := false
 				for other in workers:
-					if other != self and other.task == "build" and other.task_ent == st and Defs.flat(other.task_pos - p).length() < 0.9:
+					if other != self and other.task == SoldierTask.BUILD and other.task_ent == st and Defs.flat(other.task_pos - p).length() < 0.9:
 						occupied = true
 						break
 				var distance := Defs.flat(position - p).length_squared()
@@ -4353,7 +4353,7 @@ func _build_tick(dt: float) -> void:
 ## Out onto a bridge to lay charges under its middle spans (Squad.order_demolish).
 func start_demolish(st: Structure) -> void:
 	_clear_task()
-	task = "demolish"
+	task = SoldierTask.DEMOLISH
 	task_ent = st
 	task_phase = 0
 	task_pos = world.nav.nearest_walkable(st.charge_spot(position, world.rng))
@@ -4401,7 +4401,7 @@ func _demolish_tick(dt: float) -> void:
 
 func start_stretcher(cas: Soldier, partner: Soldier, tent: Structure, front: bool) -> void:
 	_clear_task()
-	task = "stretcher"
+	task = SoldierTask.STRETCHER
 	task_ent = cas
 	task_ent2 = partner
 	task_phase = 0
@@ -4425,7 +4425,7 @@ func _stretcher_valid(cas: Soldier) -> bool:
 func _stretcher_tick(dt: float) -> void:
 	var cas := task_ent as Soldier
 	var partner := task_ent2 as Soldier
-	var partner_ok := partner != null and not partner.gone and partner.life == Life.ALIVE and partner.task == "stretcher" and partner.task_ent == cas
+	var partner_ok := partner != null and not partner.gone and partner.life == Life.ALIVE and partner.task == SoldierTask.STRETCHER and partner.task_ent == cas
 	if home == null or home.gone or not _stretcher_valid(cas):
 		_end_stretcher(false)
 		return
@@ -4513,7 +4513,7 @@ func _end_stretcher(delivered: bool) -> void:
 
 func start_captor(p: Soldier) -> void:
 	_clear_task()
-	task = "captor"
+	task = SoldierTask.CAPTOR
 	world.stat("captor")
 	task_ent = p
 	task_phase = 0
@@ -4555,7 +4555,7 @@ func _captor_tick(dt: float) -> void:
 
 func start_man(st: Structure) -> void:
 	_clear_task()
-	task = "man"
+	task = SoldierTask.MAN
 	world.stat("manned")
 	task_ent = st
 	mounted = st
@@ -4864,7 +4864,7 @@ func _try_mortar() -> bool:
 ## Incoming mortar rounds whistle: duck, or dive if it's landing right here.
 func _react_shells(dive_only: bool) -> bool:
 	for g in world.projectiles:
-		if g.ptype != "mortar" or seen_grenades.has(g.eid):
+		if g.ptype != ProjectileKind.MORTAR or seen_grenades.has(g.eid):
 			continue
 		var rem: float = g.shell_t - g.life_t
 		if rem > 1.6:
@@ -4894,7 +4894,7 @@ func order_board(v: Vehicle) -> void:
 	if not can_take_orders():
 		return
 	_clear_task()
-	task = "board"
+	task = SoldierTask.BOARD
 	task_ent = v
 	go_to(v.position, "task", 1)
 
@@ -4925,7 +4925,7 @@ func order_tunnel(st: Structure) -> void:
 	if not can_take_orders():
 		return
 	_clear_task()
-	task = "tunnel"
+	task = SoldierTask.TUNNEL
 	task_ent = st
 	go_to(st.position, "task", 1)
 
@@ -4953,14 +4953,14 @@ func order_dugout(st: Structure) -> void:
 	if not can_take_orders():
 		return
 	_clear_task()
-	task = "dugout"
+	task = SoldierTask.DUGOUT
 	task_ent = st
 	go_to(TrenchNet.dugout_door(st), "task", 2)
 
 
 func _dugout_tick(dt: float) -> void:
 	var st := task_ent as Structure
-	if st == null or not TrenchNet.has_dugout(st) or TrenchNet.dugout_room(st) <= 0 or squad == null or squad.drill != "dugout":
+	if st == null or not TrenchNet.has_dugout(st) or TrenchNet.dugout_room(st) <= 0 or squad == null or squad.drill != SquadDrill.DUGOUT:
 		task = ""
 		return
 	var door := TrenchNet.dugout_door(st)

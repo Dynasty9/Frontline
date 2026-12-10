@@ -297,7 +297,7 @@ static func squad_tick(q: Squad) -> void:
 	if q.owner >= 0 or w.time < q.vantage_t or w.vantages.is_empty():
 		return
 	q.vantage_t = w.time + 6.0 + float(q.sid % 5)
-	if q.drill != "" or not (q.order in ["hold", "defend", "move"]):
+	if q.drill != "" or not (q.order in [SquadOrder.HOLD, SquadOrder.DEFEND, SquadOrder.MOVE]):
 		return
 	if w.time - q.alert_t < 20.0:
 		return  # (in a fight, or just out of one: nobody spends twelve seconds on the stairs)
@@ -307,7 +307,7 @@ static func squad_tick(q: Squad) -> void:
 	for m: Soldier in alive:
 		if m.perch >= 0 or m._down != null or m.is_moving():
 			return  # (one up already, or still on the way to the ground)
-	if q.order == "move" and Defs.flat(q.order_pos - q.centroid()).length() > 10.0:
+	if q.order == SquadOrder.MOVE and Defs.flat(q.order_pos - q.centroid()).length() > 10.0:
 		return
 	var st := nearest_free(w, q.centroid(), SQUAD_REACH, q.team)
 	if st == null:

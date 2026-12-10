@@ -84,7 +84,7 @@ static func launch(world: World, kind: String, team: int, spot: Vector3, dir: Ve
 	var st := aim - dir * 380.0
 	st.y = maxf(world.terrain.landform.height(aim), world.terrain.landform.height(st)) + float(pd.alt)
 	world.stat("para_drop")
-	return world.spawn("projectile", {"ptype": "jet", "team": team, "pos": st, "vel": dir * float(pd.speed), "target": aim, "fuse": 0.0, "thrower": 0, "by": by,
+	return world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": st, "vel": dir * float(pd.speed), "target": aim, "fuse": 0.0, "thrower": 0, "by": by,
 		"mk": String(sd.get("model", "")), "drop": String(sd.drop) if team >= 0 else "", "land": spot})
 
 

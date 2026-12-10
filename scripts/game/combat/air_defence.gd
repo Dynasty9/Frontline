@@ -386,7 +386,7 @@ func gunner_target(s: Soldier) -> Entity:
 func fire_manpads(s: Soldier, t: Entity) -> void:
 	var from := s.eye_pos() + Defs.dir_of(s.rotation.y) * 0.7 + Vector3(0, 0.15, 0)
 	var dir := ((t.center_point() - from).normalized() + Vector3(0, 0.25, 0)).normalized()
-	world.spawn("projectile", {"ptype": "sam", "mk": "ir", "team": s.team, "pos": from, "vel": dir * float(missile("ir").eject), "thrower": s.eid, "tgt": t.eid, "target": t.center_point()})
+	world.spawn("projectile", {"ptype": ProjectileKind.SAM, "mk": "ir", "team": s.team, "pos": from, "vel": dir * float(missile("ir").eject), "thrower": s.eid, "tgt": t.eid, "target": t.center_point()})
 	world.fx_event([Fx.LAUNCH, from, dir, s.eid])
 	world.fx_event([Fx.SOUND, "thud", from])  # (the launch motor's kick: the flight motor is heard when it lights)
 	if t is Vehicle:

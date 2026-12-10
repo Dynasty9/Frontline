@@ -1106,7 +1106,7 @@ var fire_queue: Array = []  # mortar pit fire mission: [[pos, kind], ...]
 func queue_fire(pos: Vector3, kind: String, peer: int) -> void:
 	if skind != StructureKind.MORTAR_PIT or not built:
 		return
-	if gunner == null or gunner.gone or gunner.task != "man":
+	if gunner == null or gunner.gone or gunner.task != SoldierTask.MAN:
 		world.rules.notify(peer, team, "Nobody is crewing that mortar pit. Move a squad next to it.")
 		return
 	var d := Defs.flat(pos - position).length()
@@ -4961,7 +4961,7 @@ func _mount_tick() -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.7
-	if gunner and (gunner.gone or gunner.life != Soldier.Life.ALIVE or gunner.task != "man" or gunner.task_ent != self):
+	if gunner and (gunner.gone or gunner.life != Soldier.Life.ALIVE or gunner.task != SoldierTask.MAN or gunner.task_ent != self):
 		gunner = null
 	if gunner == null:
 		var best: Soldier = null

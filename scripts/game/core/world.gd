@@ -790,7 +790,7 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
-	if e.ptype == "smoke" and not e.gone:
+	if e.ptype == ProjectileKind.SMOKE and not e.gone:
 		if not e in smoke_projectiles:
 			smoke_projectiles.append(e)
 	else:
@@ -921,7 +921,7 @@ func _debug_rocket_pass() -> void:
 			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
 		"bomb":
-			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
+			spawn("projectile", {"ptype": ProjectileKind.BOMB, "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
 		"ac105", "ac40", "ac25":
 			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
@@ -947,11 +947,11 @@ func _debug_rocket_pass() -> void:
 		"a10":
 			var st := at + across * Projectile.A10_START
 			st.y = maxf(terrain.landform.height(at), terrain.landform.height(st)) + Projectile.A10_ALT
-			spawn("projectile", {"ptype": "a10", "team": 0, "pos": st, "vel": across * Projectile.A10_SPEED, "target": at, "fuse": 0.0, "thrower": 0})
+			spawn("projectile", {"ptype": ProjectileKind.A10, "team": 0, "pos": st, "vel": across * Projectile.A10_SPEED, "target": at, "fuse": 0.0, "thrower": 0})
 		"pod":
 			# a helicopter's rocket: fired by a vehicle (any will do), so drawn as one off a pod
 			var by_v: int = (vehicles[0] as Vehicle).eid if not vehicles.is_empty() else 0
-			spawn("projectile", {"ptype": "rocket", "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
+			spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
 		_:
 			var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, 2.5, 0)})
@@ -3287,7 +3287,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))
 	# a routed squad runs whatever it's told, until it has rallied
 	for sq in sqs.duplicate():
-		if sq.drill == "rout" and t != "retreat" and t != "unit":
+		if sq.drill == SquadDrill.ROUT and t != "retreat" and t != "unit":
 			sqs.erase(sq)
 			if peer > 0:
 				send_msg_to(peer, "alert", "%s is routing - it won't take orders until it rallies." % sq.display_name())

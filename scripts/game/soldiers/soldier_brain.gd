@@ -23,7 +23,7 @@ extends RefCounted
 
 ## Keep reflex priority explicit; per-man decisions need no tree dispatch.
 static func think(s: Soldier) -> void:
-	if s.task == "smother":
+	if s.task == SoldierTask.SMOTHER:
 		return
 	if busy(s):
 		if s._react_grenade(true):
@@ -54,7 +54,7 @@ static func think(s: Soldier) -> void:
 	if drone(s) != BT.FAIL:
 		s.bt_path = "drone diving"
 		return
-	if s.task != "man" and s.task != "pilot" and s._try_melee():
+	if s.task != SoldierTask.MAN and s.task != SoldierTask.PILOT and s._try_melee():
 		s.bt_path = "hand to hand"
 		return
 	scavenge(s)
@@ -79,7 +79,7 @@ static func _pick(s: Soldier, arr: Array) -> String:
 # --- busy / duty ----------------------------------------------------------------
 
 static func busy(s: Soldier) -> bool:
-	return s.is_bearer() or s.task in _TASKS_BUSY or (s.task == "rescue" and s.task_phase >= 1)
+	return s.is_bearer() or s.task in _TASKS_BUSY or (s.task == SoldierTask.RESCUE and s.task_phase >= 1)
 
 
 static func scavenge(s: Soldier) -> int:
@@ -108,7 +108,7 @@ static func drone(s: Soldier) -> int:
 static func grenade_close(s: Soldier) -> bool:
 	s.bt_g = null
 	for g in s.world.projectiles:
-		if g.ptype != "frag" or g.held_by != null or g.gone:
+		if g.ptype != ProjectileKind.FRAG or g.held_by != null or g.gone:
 			continue
 		var d := Defs.flat(g.position - s.position).length()
 		if d > 7.5 or s.seen_grenades.has(g.eid):
@@ -170,7 +170,7 @@ static func smother(s: Soldier) -> int:
 	g.smothered_by = s
 	g.handler = s
 	s._clear_task()
-	s.task = "smother"
+	s.task = SoldierTask.SMOTHER
 	s.task_ent = g
 	s.task_t = s.world.time
 	s.stop_moving()
@@ -209,7 +209,7 @@ static func smother_tick(s: Soldier, dt: float) -> void:
 ## carry far.
 static func smothered(g: Projectile) -> bool:
 	var s: Soldier = g.smothered_by
-	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != "smother":
+	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != SoldierTask.SMOTHER:
 		return false
 	var chest := s.position + Defs.dir_of(s.rotation.y) * 0.75
 	if Defs.flat(chest - g.position).length() > 0.9:
@@ -229,7 +229,7 @@ static func can_throw_back(s: Soldier) -> bool:
 
 
 static func throw_back(s: Soldier) -> int:
-	s.task = "grenade_pickup"
+	s.task = SoldierTask.GRENADE_PICKUP
 	s.task_ent = s.bt_g
 	s.bt_g.handler = s
 	s.stop_moving()
@@ -247,7 +247,7 @@ static func can_kick(s: Soldier) -> bool:
 
 static func kick(s: Soldier) -> int:
 	s._clear_task()
-	s.task = "gkick"
+	s.task = SoldierTask.GKICK
 	s.task_ent = s.bt_g
 	s.bt_g.handler = s
 	s.stop_moving()
@@ -401,7 +401,7 @@ static func can_breach(s: Soldier) -> bool:
 	if s.frags <= 0 or s.squad == null or s.suppression > 50.0 or s.mounted != null or s.is_bearer() or s.cur_weapon().is_empty() or not s.may_fire():
 		return false
 	var cl: Soldier = s.squad.breach_by
-	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == "breach":
+	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var mine := house_at(s.world, s.position)
 	for contact in s.squad.building_contacts():
@@ -438,7 +438,7 @@ static func breach(s: Soldier, clear := false) -> int:
 	s._clear_task()
 	s.bt_clear = clear
 	s.bt_nofrag = false
-	s.task = "breach"
+	s.task = SoldierTask.BREACH
 	s.task_ent = o[0]
 	s.task_ent2 = s.bt_breach[2]
 	s.task_phase = 0
