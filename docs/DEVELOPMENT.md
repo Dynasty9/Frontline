@@ -4,7 +4,7 @@ How the code is laid out, and the command-line modes used to test it. See also [
 
 ## Content guard
 
-The `No model names or unreviewed attribution` CI job rejects AI assistant,
+The `No model names or unreviewed attribution` CI step (Guards workflow) rejects AI assistant,
 provider and model branding and authorship/credit phrases in tracked text on
 every pull request and push to main. Run it locally with
 `python .github/scripts/check_model_names.py`; failures show the file and line.

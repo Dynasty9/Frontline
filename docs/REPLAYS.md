@@ -6,7 +6,11 @@ The same observer reads local recordings and public broadcasts.
 
 ## Players
 
-- The host saves battles in `user://replays/`. **Replays** in the desktop menu
+- Battles are recorded only when asked for: `--record-replay[=FOLDER]`, or the
+  environment variable `FL_RECORD_BATTLES=1` (a solo battle's own process
+  inherits it). A recording runs to megabytes a battle, and saving every one
+  filled players' disks. Without one there is no broadcast to the website either.
+- A recorded battle is saved in `user://replays/`. **Replays** in the desktop menu
   opens a recording folder. A recording is `index.json` and numbered chunk files;
   keep the folder together when sharing it.
 - Listed, unlocked battles upload automatically when the matchmaker enables
