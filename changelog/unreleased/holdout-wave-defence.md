@@ -7,7 +7,7 @@ headline = true
 [[videos]]
 file = "holdout-wave.webm"
 poster = "holdout-wave.jpg"
-caption = "A break between waves: the offers come in, the countdown runs out, the siren sounds and wave 1 comes down the east lane."
+caption = "The offers are dealt in over the field with the clock to the next wave and what it brings; then the countdown runs out, the siren sounds and wave 1 comes down the east lane."
 
 +++
 
@@ -18,7 +18,10 @@ caption = "A break between waves: the offers come in, the countdown runs out, th
 - **No ground to capture:** supply comes for every wave held, every enemy taken down and every supply drop you bring
   in. Spend it on squads from the Barracks, wire, mines, sandbags, gun nests and fire support.
 - **Pick one of three** before the first wave and after each one: more men, better kit or a new kind of fire
-  support on call. Or press **Next wave now** to skip the break.
+  support on call. The offers are dealt in across the screen with the clock to the next wave and what's coming
+  in it; **Later** puts them away to see the field. Or press **Next wave now** to skip the break.
+- **Spend your supply** on squads at the Barracks beside the HQ (**Train at the Barracks** takes you there) and on
+  wire, mines and gun nests from your engineers.
 - **Battlefield events:** shelling, smoke screens, drone teams, flanking parties, strafing runs and paratroopers.
 - **Co-op:** host it for friends from the Missions menu; you share the force and the supply, and anyone can pick.
 - **Holdout: Endless** keeps going, bosses coming round again tougher, until Bastion falls.
