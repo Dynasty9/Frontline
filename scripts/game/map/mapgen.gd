@@ -779,7 +779,7 @@ func scenario(sname: String) -> void:
 				wv.hp = 0.0
 				wv._destroyed()
 				for st: Structure in world.structures:
-					if st.skind == "wreck" and not st in made and not st.wreck_finish.is_empty():
+					if st.skind == StructureKind.WRECK and not st in made and not st.wreck_finish.is_empty():
 						made.append(st)
 			for i in made.size():
 				var wr := made[i]
@@ -1287,7 +1287,7 @@ func scenario(sname: String) -> void:
 			lost.order_stop()
 			var span: Structure = null
 			for st: Structure in world.structures:
-				if st.skind == "bridge":
+				if st.skind == StructureKind.BRIDGE:
 					span = st
 			if not world.settings.get("static", false):
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
@@ -1312,7 +1312,7 @@ func scenario(sname: String) -> void:
 			cover.order_defend(Vector3(-16, 0, 8), Vector3(-1, 0, 0))
 			var span: Structure = null
 			for st: Structure in world.structures:
-				if st.skind == "bridge":
+				if st.skind == StructureKind.BRIDGE:
 					span = st
 			if not world.settings.get("static", false):
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
@@ -1329,7 +1329,7 @@ func scenario(sname: String) -> void:
 			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12))
 			var span: Structure = null
 			for st: Structure in world.structures:
-				if st.skind == "bridge":
+				if st.skind == StructureKind.BRIDGE:
 					span = st
 			span.charge = 1.0
 			span.charge_team = 1
@@ -1533,14 +1533,14 @@ func scenario(sname: String) -> void:
 			cell.order_defend(Vector3(-14, 0, -24), Vector3(0, 0, 1))
 			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30), Vector3(0, 0, 0))
 			# the upwind edge of the wood: the wind carries it through the trees
-			var trees: Array = world.structures.filter(func(st) -> bool: return st.skind == "tree")
+			var trees: Array = world.structures.filter(func(st) -> bool: return st.skind == StructureKind.TREE)
 			trees.sort_custom(func(p, q) -> bool: return p.position.dot(Fires.WIND) < q.position.dot(Fires.WIND))
 			for i in mini(2, trees.size()):
 				world.fires.ignite(trees[i], 0.6)
 			for st in world.structures:
-				if st.skind == "low_wall" and st.position.x < 0.0:
+				if st.skind == StructureKind.LOW_WALL and st.position.x < 0.0:
 					world.fires.ignite(st, 0.5)
-				if st.skind == "roof":
+				if st.skind == StructureKind.ROOF:
 					world.fires.ignite(st, 0.4)
 			world.fires.ignite(cr, 0.8)
 			world.fires.start_patch(Vector3(2, 0, -24), 2.5, 22.0, 0)
@@ -1569,7 +1569,7 @@ func scenario(sname: String) -> void:
 				if is_instance_valid(tech) and not tech.gone:
 					tech.take_damage(tech.max_hp * 1.2, null))
 			for st in world.structures:
-				if st.skind == "roof" and Defs.flat(st.position - Vector3(-6, 0, -40)).length() < 4.0:
+				if st.skind == StructureKind.ROOF and Defs.flat(st.position - Vector3(-6, 0, -40)).length() < 4.0:
 					world.fires.ignite(st, 0.8)
 			# (and two rockets burst on its face either side, holing it)
 			cue.call(2.5, func() -> void:
@@ -1580,7 +1580,7 @@ func scenario(sname: String) -> void:
 				world.combat.explode(inside, {"dmg": 150.0, "radius": 4.0, "struct_mult": 2.0, "size": 1.3, "team": -1}))
 			cue.call(4.0, func() -> void:
 				for st in world.structures:
-					if st.skind == "house_wall" and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
+					if st.skind == StructureKind.HOUSE_WALL and not st.gone and Defs.flat(st.position - Vector3(22, 0, -33)).length() < 3.0:
 						st.take_damage(st.hp + 1.0, null)
 						break)
 		"shelling":
@@ -1628,7 +1628,7 @@ func scenario(sname: String) -> void:
 			_house(Vector3(2, 0, -24), 8.0, 6.0, 0.0, 1.0, false, 0.0, [], false, {"pitched": true})
 			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 40), Vector3(0, 0, 0))
 			for st in world.structures:
-				if st.skind == "roof":
+				if st.skind == StructureKind.ROOF:
 					world.fires.ignite(st, 0.8)
 			var cue := func(secs: float, f: Callable) -> void:
 				world.get_tree().create_timer(secs, true, false, true).timeout.connect(func() -> void:
@@ -1646,7 +1646,7 @@ func scenario(sname: String) -> void:
 			cue.call(3.5, func() -> void:
 				# the house's east end wall comes down
 				for st in world.structures:
-					if st.skind == "house_wall" and not st.gone and absf(st.position.x - 6.0) < 0.5:
+					if st.skind == StructureKind.HOUSE_WALL and not st.gone and absf(st.position.x - 6.0) < 0.5:
 						st.take_damage(st.hp + 1.0, null)
 						break)
 			cue.call(9.0, burst.bind(Vector3(-14, 0, -18), 150.0, 1.3))

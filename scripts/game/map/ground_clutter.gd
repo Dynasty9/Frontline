@@ -75,12 +75,12 @@ static func _source(st) -> Array:
 	if st.gone or not SOURCES.has(st.skind):
 		return []
 	var kind: int = SOURCES[st.skind]
-	if st.skind == "low_wall" and st.variant % 3 == 1:
+	if st.skind == StructureKind.LOW_WALL and st.variant % 3 == 1:
 		return []  # a hedge: it drops leaves, not stones
-	if st.skind == "floor" and st.variant == 1:
+	if st.skind == StructureKind.FLOOR and st.variant == 1:
 		kind = RUIN  # a house that's fallen in
 	var foot: Vector2 = st.foot
-	if st.skind == "rubble":
+	if st.skind == StructureKind.RUBBLE:
 		foot *= 0.6
 	var p: Vector3 = st.position
 	var tone := float(absi(hash(Vector2i(roundi(p.x * 4.0), roundi(p.z * 4.0)))) & 1023) / 1024.0
@@ -92,7 +92,7 @@ static func _source(st) -> Array:
 static func aprons(world) -> Array:
 	var out := []
 	for st in world.structures:
-		if st.skind == "house_wall":
+		if st.skind == StructureKind.HOUSE_WALL:
 			continue
 		var source := _source(st)
 		if not source.is_empty():

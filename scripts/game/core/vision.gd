@@ -23,13 +23,13 @@ const FPV := 40.0  # an FPV drone's camera on its way in
 ## How far a side's building sees (0: it doesn't - wire, mines, sandbags).
 static func structure_sight(st: Structure) -> float:
 	match st.skind:
-		"fob", "depot":
+		StructureKind.FOB, StructureKind.DEPOT:
 			return BASE
-		"watchtower":
+		StructureKind.WATCHTOWER:
 			return TOWER_MANNED if st.manned else TOWER
-		"town":
+		StructureKind.TOWN:
 			return st.zone_r
-		"mines", "wire", "tank_trap", "sandbags", "trench", "hesco", "barricade", "concrete_wall", "camo_net", "ammo_cache":
+		StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.SANDBAGS, StructureKind.TRENCH, StructureKind.HESCO, StructureKind.BARRICADE, StructureKind.CONCRETE_WALL, StructureKind.CAMO_NET, StructureKind.AMMO_CACHE:
 			return 0.0
 	return POST
 
@@ -72,8 +72,8 @@ static func observers(w: World, team: int, marks: Array = [], structures = null,
 			continue
 		var r := structure_sight(st)
 		if r > 0.0:
-			var c: Vector3 = st.zone_c if st.skind == "town" else st.position  # (a town: from the middle of its ground)
-			out.append(Vector4(c.x, c.y + (5.5 if st.skind == "watchtower" else 2.0), c.z, r))
+			var c: Vector3 = st.zone_c if st.skind == StructureKind.TOWN else st.position  # (a town: from the middle of its ground)
+			out.append(Vector4(c.x, c.y + (5.5 if st.skind == StructureKind.WATCHTOWER else 2.0), c.z, r))
 			if night != null:
 				night.append(men)
 	for d in w.drones:

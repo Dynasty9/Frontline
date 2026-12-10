@@ -374,7 +374,7 @@ func toss(who: Node3D, model: Node3D, from_xf: Transform3D, vel: Vector3, spin: 
 	model.global_transform = from_xf
 	# Vehicle._toss_plan fixes both the horizontal endpoint and the flight
 	# time. Settle during descent, before the model appears parked.
-	var flight := 2.0 * vel.y / 19.6 if who is Structure and who.skind == "wreck" else 0.0
+	var flight := 2.0 * vel.y / 19.6 if who is Structure and who.skind == StructureKind.WRECK else 0.0
 	_tosses.append([b, model, who, final_local, b.global_transform, b.global_transform, 0.0, off, from_xf, flight, from_xf.origin])
 
 

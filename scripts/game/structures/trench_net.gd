@@ -231,7 +231,7 @@ static func depth_at(st, p: Vector3, w, margin := 0.05) -> float:
 func segments() -> Array:
 	var out := []
 	for st in world.structures:
-		if st.gone or st.skind != "trench" or st.trench_depth() <= 0.0:
+		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		var seg := seg_of(st)
 		seg.append(st.trench_depth())
@@ -263,7 +263,7 @@ static func recess_kind(st) -> int:
 ## A finished section with a dugout under its back wall, its entrance still
 ## open (bombardment that brings the section in buries the stairs too).
 static func has_dugout(st) -> bool:
-	return st.skind == "trench" and not st.gone and st.built and has_recess(st) and recess_kind(st) == RECESS_DUGOUT and st.trench_depth() >= 0.85
+	return st.skind == StructureKind.TRENCH and not st.gone and st.built and has_recess(st) and recess_kind(st) == RECESS_DUGOUT and st.trench_depth() >= 0.85
 
 
 ## How many more the dugout takes: men freed or no longer below don't count.
@@ -400,7 +400,7 @@ func _prepare_depths() -> void:
 	_depth_cache.clear()
 	_depth_shapes.clear()
 	for st in world.structures:
-		if st.gone or st.skind != "trench" or st.trench_depth() <= 0.0:
+		if st.gone or st.skind != StructureKind.TRENCH or st.trench_depth() <= 0.0:
 			continue
 		if world.has_view and st.model != null:
 			st.refresh_trench_furnishings()

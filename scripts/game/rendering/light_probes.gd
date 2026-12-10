@@ -679,7 +679,7 @@ func _boxes(st: Structure) -> Array:
 		return out
 	var xf := Transform3D(Basis(Vector3.UP, st.yaw), st.position)
 	match st.skind:
-		"roof":
+		StructureKind.ROOF:
 			var h := st.size.y
 			# (marked ROOF: the sun trace lets some through, as the game does under a lifted roof)
 			out.append([xf * Transform3D(Basis(), Vector3(0, h + 0.15, 0)), Vector3(st.size.x * 0.5 + 0.3, 0.2, st.size.z * 0.5 + 0.3), ROOF, 0.18])
@@ -691,7 +691,7 @@ func _boxes(st: Structure) -> Array:
 				var half := Vector3(st.size.x * 0.5, rise / 3.0, w / 3.0) if long_x else Vector3(w / 3.0, rise / 3.0, st.size.z * 0.5)
 				out.append([xf * Transform3D(Basis(), Vector3(0, h + 0.35 + rise / 3.0, 0)), half, ROOF, 0.18])
 			return out
-		"tree":
+		StructureKind.TREE:
 			if not st.burnt:
 				# the crown, as Structure.tree_model grows it: a fir's cone in two
 				# tiers, a field tree's broad dome, an orchard tree's small one
@@ -703,10 +703,10 @@ func _boxes(st: Structure) -> Array:
 					out.append([xf * Transform3D(Basis(), Vector3(0, 3.3, 0)), Vector3(1.8, 1.4, 1.8), FOLIAGE, 0.1])
 				else:
 					out.append([xf * Transform3D(Basis(), Vector3(0, 5.4, 0)), Vector3(3.0, 2.8, 3.0), FOLIAGE, 0.1])
-		"camo_net":
+		StructureKind.CAMO_NET:
 			out.append([xf * Transform3D(Basis(), Vector3(0, 2.0, 0)), Vector3(maxf(st.size.x, 4.0) * 0.5, 0.15, maxf(st.size.z, 4.0) * 0.5), 0.55, 0.14])
 			return out
-		"wire", "mines":
+		StructureKind.WIRE, StructureKind.MINES:
 			return out
 	for p: Dictionary in st.parts:
 		if not st.door_shut and p.get("door", false):

@@ -325,7 +325,7 @@ func setup(d: MissionDirector) -> void:
 	d.focus = HQ + NORTH * 40.0
 	d.focus_yaw = Defs.yaw_of(NORTH)
 	for st: Structure in w.structures:
-		if st.team == d.side and st.skind == "fob" and st.has_meta("hq"):
+		if st.team == d.side and st.skind == StructureKind.FOB and st.has_meta("hq"):
 			hq = st
 	hq.supply = float(lv.supply) + (150.0 if has_perk("supply") else 0.0)
 	hq.net_dirty = true
@@ -335,9 +335,9 @@ func setup(d: MissionDirector) -> void:
 		var c: Vector3 = OUTPOSTS[i]
 		var op := {"name": String(kit.outposts[i]), "label": OUTPOST_LABELS[i], "lane": i, "held": true, "fob": null, "nests": [], "gunners": []}
 		for st: Structure in w.structures:
-			if st.skind == "fob" and Defs.flat(st.position - c).length() < 2.0:
+			if st.skind == StructureKind.FOB and Defs.flat(st.position - c).length() < 2.0:
 				op.fob = st
-			elif st.skind == "mg_nest" and Defs.flat(st.position - (c + Vector3(0, 0, -14))).length() < 2.0:
+			elif st.skind == StructureKind.MG_NEST and Defs.flat(st.position - (c + Vector3(0, 0, -14))).length() < 2.0:
 				(op.nests as Array).append(st)
 		outposts.append(op)
 	_fortify(d)
@@ -1241,7 +1241,7 @@ func drive(d: MissionDirector) -> void:
 	if hq.supply >= 260.0:
 		var train: Array = kit.train
 		for st: Structure in w.structures:
-			if st.team == d.side and st.skind == "barracks" and st.queue.size() < 2:
+			if st.team == d.side and st.skind == StructureKind.BARRACKS and st.queue.size() < 2:
 				st.queue_item(d.owners[0], String(train[wave % 2]))
 	# fire support on the thickest of them
 	if not d.support.is_empty() and phase == "fight":
