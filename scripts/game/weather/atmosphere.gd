@@ -808,7 +808,47 @@ const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
 ## The ground's and the roads' shaders as CloudShadow.make is given them (and
 ## ShaderBudget's test).
 static func ground_source() -> String:
-	return MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	var code := MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	return profiled_ground(code) if OS.has_environment("FL_GROUND_PROFILE") else code
+
+
+## The ground shader's costly parts, each behind a bit of a `ground_skip`
+## uniform, to time what each costs the graphics card (main.gd's
+## --ground-profile): [name, the line that opens it, which of its
+## occurrences]. Only for measuring: the bits change how the ground looks.
+const GROUND_PARTS := [
+	["all colour", "\tif (!IN_SHADOW_PASS) {", 0],
+	["meadow", "\t\tif (meadow_turf > 0.001) {", 0],
+	["mud", "\t\tif (mud_cover > 0.001) {", 0],
+	["hollows", "\t\tif (hollow > 0.001) {", 0],
+	["rock reads", "\t\tif (rocky) {", 0],
+	["gullies", "\t\tif (gully_face > 0.001) {", 0],
+	["stony shoulders", "\t\tif (terrain_detail && stony > 0.001) {", 0],
+	["woodland litter", "\t\tif (terrain_detail) {", 0],
+	["fans", "\t\tif (terrain_detail && fan > 0.001) {", 0],
+	["roads", "\t\tif (woodland_ready && edge < ", 0],
+	["field tracks", "\t\tif (woodland_ready && edge < ", 0],  # (the second: the first has its bit by now)
+	["shell scars", "\t\tif (scars_ready && edge < ", 0],
+	["crater normals", "\t\tif (!outside) {", 0],
+	["sun light extras", "\tif (LIGHT_IS_DIRECTIONAL && cloud_is_sun(LIGHT, VIEW_MATRIX)) {", 0],
+]
+
+
+static func profiled_ground(code: String) -> String:
+	var out := code.replace("void fragment() {", "uniform int ground_skip = 0;\n\nvoid fragment() {")
+	for i in GROUND_PARTS.size():
+		var line: String = GROUND_PARTS[i][1]
+		var at := -1
+		for k in int(GROUND_PARTS[i][2]) + 1:
+			at = out.find(line, at + 1)
+			if at < 0:
+				break
+		if at < 0:
+			push_warning("ground profile: no %s" % GROUND_PARTS[i][0])
+			continue
+		var cond_at := out.find("if (", at) + 4
+		out = out.substr(0, cond_at) + "(ground_skip & %d) == 0 && " % (1 << i) + out.substr(cond_at)
+	return out
 
 
 static func road_source() -> String:

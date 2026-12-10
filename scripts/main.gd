@@ -292,6 +292,44 @@ func _draw_census(path: String) -> void:
 	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
 
 
+## --ground-profile (with FL_GROUND_PROFILE set, so the ground shader has its
+## parts behind bits: Atmosphere.GROUND_PARTS): what each part of the ground
+## shader costs the graphics card. Each part is switched off for a few frames,
+## against the frames just before with it on, over a few rounds; the median
+## difference is written out. Diagnostic only: the battle goes on underneath.
+func _ground_profile(path: String) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if world == null or world.atmo == null or world.atmo.ground_mat == null:
+		return
+	var mat: ShaderMaterial = world.atmo.ground_mat
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	var diffs := {}
+	for _pass in GROUND_PROFILE_ROUNDS:
+		for i in Atmosphere.GROUND_PARTS.size():
+			mat.set_shader_parameter("ground_skip", 0)
+			var with := await _census_frames()
+			mat.set_shader_parameter("ground_skip", 1 << i)
+			var without := await _census_frames()
+			var part: String = Atmosphere.GROUND_PARTS[i][0]
+			if not diffs.has(part):
+				diffs[part] = []
+			(diffs[part] as Array).append(with - without)
+	mat.set_shader_parameter("ground_skip", 0)
+	var rows := []
+	for part: String in diffs:
+		var d: Array = diffs[part]
+		d.sort()
+		rows.append({"part": part, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.gpu_ms) > float(b.gpu_ms))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))
+	print("GROUND PROFILE ", JSON.stringify(rows))
+
+
+const GROUND_PROFILE_ROUNDS := 3
+
+
 ## A few frames let pass for a change to reach the renderer, then the
 ## graphics card's mean time a frame over the next few (ms).
 func _census_frames() -> float:
@@ -1654,6 +1692,8 @@ func _process(_dt: float) -> void:
 					report_file.store_string(JSON.stringify(report, "\t"))
 				if args.has("draw-census") and world.has_view:
 					_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
+				elif args.has("ground-profile") and world.has_view:
+					_ground_profile(String(args["perf-json"]).get_basename() + ".ground.json")
 			var samples: Array[float] = world.measured_ticks
 			if not samples.is_empty():
 				samples.sort()
