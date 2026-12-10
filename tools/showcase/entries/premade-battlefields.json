@@ -3,13 +3,13 @@
   "summary": "Three battlefields laid out by hand for Play vs AI (Port Ilan, Dravik Valley, Halmen Pass), and Holdout now fought at Ostrevo Bend.",
   "medium": "motion",
   "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows",
-  "stage": "Game capture with python tools/launch.py look (High, Forward+, hidden desktop, 1600x900, fixed 30 fps) and --engine=--write-movie, --nohud --quit-after=14, one take per place: --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36, no audio, through Playwright's ffmpeg; the poster is frame 316 of the Port Ilan take. The four stills are --screenshot renders (--shot-at=11) from the same build, preset and framing, shown in the pull request only; frames with score popups were left out.",
+  "stage": "Game capture with python tools/launch.py look (High, Forward+, hidden desktop, 1600x900, fixed 30 fps) and --engine=--write-movie, --nohud --quit-after=14, one take per place (Halmen Pass re-filmed at 1c78eca after its track and short ridges were changed; the other three from bac10e4, the same build otherwise): --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36, no audio, through Playwright's ffmpeg; the poster is frame 316 of the Port Ilan take. The four stills are --screenshot renders (--shot-at=11) from the same build, preset and framing, shown in the pull request only; frames with score popups were left out.",
   "rationale": "New places are best shown as a player first sees them: one clip moving through all four from a high oblique view, each long enough to read its layout (the city on both canal banks and its bridges, a village among hedged fields, the town in the pass, the old-town street behind Holdout's HQ).",
-  "source_ref": "claude/project-thread-5lv6vo at bac10e4 (Godot 4.7.2, Windows, RTX 3090, Forward+ High, 1600x900)",
+  "source_ref": "claude/project-thread-5lv6vo at 1c78eca (Godot 4.7.2, Windows, RTX 3090, Forward+ High, 1600x900)",
   "sources": [
     {
       "file": "changelog/unreleased/premade-battlefields/premade-battlefields.webm",
-      "sha256": "42aba16b2c8cde9b81f039f600bd238aa696cdca46b501272c215765d3f67b7a",
+      "sha256": "3852de9a446171ede5cd673e03bdfc8ec895144e83662acb524362a484bc95d5",
       "caption": "The four places one after another: Port Ilan, Dravik Valley, Halmen Pass, Ostrevo Bend"
     },
     {
@@ -29,7 +29,7 @@
     },
     {
       "file": "changelog/unreleased/premade-battlefields/halmen-pass.jpg",
-      "sha256": "5d6cae2a7a700d71505ef1b6853dc3b66cd0f5ae31224270127014636d6e7332",
+      "sha256": "58b3ec618b73dd209f98f7062e1c1e42948bd32f765c2b19a473f3bc51f01ea9",
       "caption": "Halmen Pass: the town and its church in the pass (pull request still)"
     },
     {
