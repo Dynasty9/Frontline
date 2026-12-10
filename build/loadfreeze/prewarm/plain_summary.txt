@@ -1,0 +1,18 @@
+== p2/load.jsonl
+ menu/warm-up frames >=50 ms (no world yet): 6, sum 1.7 s; worst ['721@3341 c=3', '357@13519 c=0', '236@11070 c=0', '190@13708 c=0', '176@13884 c=0']
+ load frames >=50 ms (world, before lift): 135, sum 22.4 s; >1 s: ['2547@24955 c=0', '1476@27207 c=0', '1414@30144 c=7']
+  top5: ['2547@24955 c=0', '1476@27207 c=0', '1414@30144 c=7', '525@28730 c=0', '395@31874 c=0']
+ lift frames (loaded, first second): ['167@49397 c=5', '439@49836 c=135', '54@49997 c=0', '63@50060 c=0']
+ post-lift (first 30 s) frames >=50: 8 sum 2.0 s; worst: ["1464 ms t=11.2 outside the game's scripts (drawing, the driv", '124 ms t=6.1 6 shader compiles', "117 ms t=6.4 outside the game's scripts (drawing, the driv", '75 ms t=3.2 5 shader compiles', '69 ms t=6.6 view scripts 29 ms, most of it scenery constr']
+== p3/load.jsonl
+ menu/warm-up frames >=50 ms (no world yet): 5, sum 0.9 s; worst ['371@11032 c=0', '183@8465 c=0', '172@11204 c=0', '170@11374 c=0', '51@11577 c=0']
+ load frames >=50 ms (world, before lift): 102, sum 18.4 s; >1 s: ['2517@22642 c=0', '1492@24897 c=0', '1541@27124 c=19']
+  top5: ['2517@22642 c=0', '1541@27124 c=19', '1492@24897 c=0', '473@27597 c=5', '383@29543 c=0']
+ lift frames (loaded, first second): ['447@42256 c=133', '176@42455 c=1']
+ post-lift (first 30 s) frames >=50: 10 sum 0.6 s; worst: ['91 ms t=6.2 view scripts 40 ms, most of it soldiers; 8 sh', '64 ms t=4.1 view scripts 26 ms, most of it scenery constr', "60 ms t=6.0 outside the game's scripts (drawing, the driv", '58 ms t=6.4 view scripts 46 ms, most of it soldiers', '55 ms t=16.0 view scripts 40 ms, most of it scenery constr']
+== p1/load.jsonl
+ menu/warm-up frames >=50 ms (no world yet): 5, sum 1.0 s; worst ['359@12029 c=0', '191@9632 c=0', '178@12384 c=0', '177@12206 c=0', '69@12613 c=0']
+ load frames >=50 ms (world, before lift): 120, sum 21.4 s; >1 s: ['2898@24669 c=0', '1771@28579 c=0', '1741@30374 c=7']
+  top5: ['2898@24669 c=0', '1771@28579 c=0', '1741@30374 c=7', '505@31368 c=0', '428@33269 c=0']
+ lift frames (loaded, first second): ['305@47751 c=131', '63@47814 c=1', '210@48024 c=15', '61@48159 c=0', '63@48223 c=2', '98@48320 c=2', '51@48412 c=0']
+ post-lift (first 30 s) frames >=50: 364 sum 23.4 s; worst: ["197 ms t=23.2 outside the game's scripts (drawing, the driv", '177 ms t=29.3 +172 nodes', '172 ms t=29.6 view scripts 133 ms, most of it vehicle model', '170 ms t=30.8 view scripts 124 ms, most of it vehicle model', "168 ms t=12.9 outside the game's scripts (drawing, the driv"]
