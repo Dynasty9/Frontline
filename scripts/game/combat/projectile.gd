@@ -600,6 +600,12 @@ func _atgm(dt: float) -> void:
 ## see Warship.torpedo_hit), runs into the shallows, or runs out of fuel and
 ## sinks. It strikes whatever hull is in its way, a friend's too, once it's
 ## clear of the ship that fired it.
+## (host, torpedo) The hull the seeker last heard, and whether a decoy has
+## drawn it off: it runs on blind, straight, till it hits or runs out.
+var _heard_id := -1
+var _decoyed := false
+
+
 func _torpedo(dt: float) -> void:
 	var lv := WaterMap.LEVEL
 	if position.y > lv - 0.1:
@@ -617,7 +623,14 @@ func _torpedo(dt: float) -> void:
 	# the seeker: awake past the point it was set to run to, it homes on a
 	# hull in its cone - the one it was fired at, if it can still hear her
 	if run > Defs.flat(target - origin).length() - 30.0 or run > 160.0:
-		var tgt := Warship.torpedo_seek(self, fwd)
+		var tgt: Vehicle = null if _decoyed else Warship.torpedo_seek(self, fwd)
+		if tgt != null and _heard_id != tgt.eid:
+			# a new hull in the seeker's ear: a warship that tows a noisemaker
+			# (Warship.decoyed) may pull it off for good
+			_heard_id = tgt.eid
+			if Warship.decoyed(self, tgt):
+				_decoyed = true
+				tgt = null
 		if tgt != null:
 			var want := Defs.flat(tgt.position - position).normalized()
 			var turn := clampf(fwd.signed_angle_to(want, Vector3.UP), -0.45 * dt, 0.45 * dt)

@@ -159,6 +159,18 @@ static func torpedo_seek(p: Projectile, fwd: Vector3) -> Vehicle:
 	return best
 
 
+## (host) Whether the noisemaker a warship streams astern (a towed acoustic
+## decoy, the Nixie on a US cruiser) draws off a torpedo whose seeker has just
+## found her: vdef "decoy" is the chance. A homing fish that's been
+## seduced runs on blind: only a straight run under her keel hits now.
+static func decoyed(p: Projectile, v: Vehicle) -> bool:
+	var ch: float = v.vdef.get("decoy", 0.0)
+	if ch <= 0.0 or p.world.rng.randf() >= ch:
+		return false
+	p.world.stat("torpedo_decoyed")
+	return true
+
+
 ## (host) The hull a torpedo running from a to b strikes (null: none) - any
 ## boat's, friend or foe, but the one that fired it for its first 40 m.
 static func torpedo_strikes(p: Projectile, _a: Vector3, b: Vector3) -> Vehicle:

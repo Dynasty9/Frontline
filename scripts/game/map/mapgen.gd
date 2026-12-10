@@ -1467,6 +1467,39 @@ func scenario(sname: String) -> void:
 					for v: Vehicle in ships:
 						if is_instance_valid(v) and not v.gone:
 							v.order_assault(sea.call(-60.0 if v.team == 0 else 40.0, 70.0)))
+		"navy":
+			# the AI's navies on their own (NavalAI): each side has a dock and
+			# a FOB full of supply beside it, the sea branch researched, and
+			# only its admiral thinking. What it builds and how it fights them.
+			_lay_water()
+			var nw: WaterMap = world.water
+			nw.carve()
+			world.nav.build_boat_grid(nw)
+			for tm in 2:
+				var z := 150.0 * (1.0 if tm == 0 else -1.0)
+				_spawn("dock", Vector3(nw.coast_x(z) - 9.0, 0, z), -PI * 0.5, tm, {"built": true})
+				_spawn("fob", Vector3(nw.coast_x(z) - 45.0, 0, z), 0.0, tm, {"sname": r.next_fob_name(tm), "supply": 6000.0, "built": true})
+				for k: String in Defs.UPGRADES:
+					var u: Dictionary = Defs.UPGRADES[k]
+					if String(u.get("branch", "")) == "sea" and tm in u.teams and not world.rules.has_upgrade(tm, k):
+						world.rules.apply_upgrade(tm, k)
+			if not world.settings.get("static", false):
+				var admirals := [CommanderAI.new(world, 0), CommanderAI.new(world, 1)]
+				var think := func(again: Callable) -> void:
+					if not is_instance_valid(world) or world.winner >= 0:
+						return
+					for c: CommanderAI in admirals:
+						var sup := 0
+						for st: Structure in c._my_structs("fob", true):
+							sup += int(st.supply)
+						NavalAI.produce(c, sup, 0)
+						var boats := []
+						for v: Vehicle in world.vehicles:
+							if v.team == c.team and not v.gone and v.is_boat():
+								boats.append(v)
+						NavalAI.tick(c, boats)
+					world.get_tree().create_timer(1.0, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(think.bind(think))
 		"tactics":
 			# a rifle squad sent 120 m up to hold a hamlet, with the enemy
 			# reported about: it bounds there by teams and clears the houses

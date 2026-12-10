@@ -1630,6 +1630,33 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   the fire, foam boiling up along her as the air comes out, and leaves a rainbowed oil slick with wreckage
   drifting in it; whoever's aboard swims for the nearest bank. Shells landing in the water throw up a column of
   spray and leave a ring of foam spreading on the surface instead of a crater; bullets kick up white spouts.
+- **Warships and torpedoes** (`vehicles/warship.gd`, models in `vehicles/vm_warships.gd`; the sea branch's top
+  steps). Three bigger hulls for each side, scaled down to the battle's sea (a cruiser 66 m, a battleship 92 m)
+  with their fittings at full size:
+  - **Torpedo Boat** (Coalition: a Norrköping-type fast attack craft with a 40 mm; CSAT: a Shershen with a 30 mm):
+    four 533 mm tubes. She fires a spread of two at a ship in reach (35-360 m), aimed at where the target will
+    be (`Warship.intercept`), never with a friend in the line or land in the way, then runs home to the dock
+    to load again.
+  - **Guided-Missile Cruiser** (Ticonderoga / Slava): a 5-inch (130 mm) gun fore and aft that duel other ships
+    and shell the shore (a four-round salvo, 50-300 m), missiles against aircraft (radar-guided, out to 320 m),
+    a Phalanx/Kashtan that shoots down rockets and shells near her, six torpedoes, and a towed decoy.
+  - **Battleship** (an Iowa, modernised / Project 24): three triple 16-inch turrets. A broadside of nine
+    shells, 70-380 m, each bursting like a heavy bomb (`ProjectileKind.NAVAL`), the deck guns turning and
+    lifting to it in the view; close-in guns and missiles for defence; 8,200 hit points of armour belt.
+  A torpedo (`ProjectileKind.TORPEDO`) drops from its tube, runs at 24 m/s two metres down with a thin trail
+  of bubbles and foam on the surface over it, and from near where it was set to run its seeker listens for a
+  hull in a 40° cone ahead and turns onto her. It strikes any hull across its path, a friend's too, once it is
+  clear of its own ship: a column of water beside her and 1,700 damage, enough to sink a torpedo boat or a
+  patrol ship outright and break a cruiser's back with three. A cruiser or battleship streams a noisemaker:
+  a seeker that hears her may be drawn off by it (vehicle "decoy", 30-40%), and runs on blind. Past 560 m
+  it sinks; into the shallows it goes off on the bank. A blast near a big ship is measured to the nearest
+  point of her hull, not her middle (`Warship.blast_dist`). Any warship alongside her own side's dock is
+  rearmed and repaired (1% every 3 s). The big guns' muzzle blast (`GunFx.naval_blast`: a long flame,
+  cordite smoke, a ring blown flat on the sea) and the shells' fall shake the camera near them.
+  The AI's navy builds the biggest warship it can afford, a torpedo boat first against an enemy cruiser or
+  battleship, sends torpedo boats home to reload, and keeps a cruiser or battleship standing off the coast to
+  shell what its side can see ashore. Scenarios: `fleet` (a torpedo action and a bombardment), `navy` (the
+  AI's navies alone, each with a dock and the sea branch researched).
 - **Driving.** A driver steers for a point some way down the road (pure pursuit: further ahead the faster he
   goes), slows for the bends he can see coming - as fast as the tyres or tracks hold the curve - and brakes to
   stop where he's sent. Wheeled vehicles steer like cars: a real turning circle from their wheelbase and
@@ -1751,8 +1778,9 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
-  - Sea: Riverine Squadron (the armed SURC), then Coastal Patrol (the patrol ship); the Rebels' Gunboats (gun
-    trawler), then CSAT Riverine Craft.
+  - Sea: Riverine Squadron (the armed SURC), then Coastal Patrol (the patrol ship), Torpedo Boats, Cruisers and
+    Battleships; the Rebels' Gunboats (gun trawler), then CSAT Riverine Craft, and CSAT's own torpedo boats,
+    cruisers and battleships.
   - Infantry: Body Armor and Grenade Pouches, then Field Medicine and Optics, and for the Rebels FPV Warheads and
     Deep Tunnels after those.
   A step needs the one before it in its branch, and a side may run as many Research Posts as it can pay for, a

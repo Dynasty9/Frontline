@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/warships-and-torpedoes.md",
+  "summary": "Torpedo boats, cruisers and battleships join each side's navy; torpedoes home on ships; the AI uses them.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The clip is still to be recorded at High on the reference PC (RTX 3090, Forward+); until then the entry is text.",
+  "source_ref": "claude/project-thread-lvidr6",
+  "sources": [],
+  "output": null
+}

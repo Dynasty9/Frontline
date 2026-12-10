@@ -82,7 +82,7 @@ static func _hull(k: VehicleModels, m: Node3D, p: Dictionary, key: String, pal: 
 	for s: float in [-1.0, 1.0]:
 		var rub := []
 		var toe := []
-		for st in VmShips._hull(p, 0.0, 0.985):
+		for st: Array in VmShips._hull(p, 0.0, 0.985):
 			var d: float = st[2]
 			rub.append(Vector3(s * (VmBoat._hw(st[1], d - 0.3) + 0.03), d - 0.3, st[0]))
 			toe.append(Vector3(s * (VmBoat._hw(st[1], d) - 0.04), d + 0.05, st[0]))
