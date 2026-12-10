@@ -468,7 +468,7 @@ static func _torus(inner: float, outer: float) -> Mesh:
 			for t: int in [0, 1, 2, 0, 2, 3]:
 				st.set_normal(c[t][1])
 				st.add_vertex(c[t][0])
-	var m := st.commit()
+	var m := Mats.commit(st)
 	_meshes[key] = m
 	return m
 

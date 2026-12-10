@@ -24,16 +24,16 @@ func capture() -> void:
 	DisplayServer.window_set_size(size)
 	RenderingServer.render_loop_enabled=false
 	Engine.time_scale=0.0
-	var world = load("res://scripts/game/world.gd").new()
+	var world = load("res://scripts/game/core/world.gd").new()
 	world.settings={"seed":4,"mood":"day","scenario":"inert-pad-review","map_size":1024}
 	root.add_child(world)
 	current_scene=world
 	world.set_physics_process(false)
 	world.set_process(false)
-	world.nav=load("res://scripts/game/nav.gd").new()
+	world.nav=load("res://scripts/game/nav/nav.gd").new()
 	world.nav.terrain=world.terrain
 	world.time=8.0
-	world.cam=load("res://scripts/game/rts_camera.gd").new()
+	world.cam=load("res://scripts/game/player/rts_camera.gd").new()
 	world.cam.world=world
 	world.add_child(world.cam)
 	world.cam.set_process(false)

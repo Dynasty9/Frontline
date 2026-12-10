@@ -11,7 +11,7 @@ func _process(dt: float) -> void:
 	if not is_instance_valid(world) or world.time < 0.2: return
 	frames += 1
 	if frames == 1:
-		var soldier: GDScript = load("res://scripts/game/soldier.gd")
+		var soldier: GDScript = load("res://scripts/game/soldiers/soldier.gd")
 		for kind in ["crewman", "mortar_gunner", "medic", "fighter", "r_medic"]:
 			var unit := world.spawn("soldier", {"utype": kind, "team": Defs.UNITS[kind].team, "pos": world.cam.focus_pos}) as Node3D
 			unit.debug_pose = [soldier.Post.STAND, soldier.Act.IDLE, soldier.Life.ALIVE, 0.0]
@@ -86,7 +86,7 @@ func _process(dt: float) -> void:
 			assert(model.skinned.magazine.mesh == null and visible_parts > 0)
 		else:
 			assert(is_instance_valid(model.skinned.magazine.mesh))
-		for key in load("res://scripts/game/mocap_retarget.gd").MAP:
+		for key in load("res://scripts/game/soldiers/mocap_retarget.gd").MAP:
 			assert(is_instance_valid(model.get(key)), "Procedural pose pivot was removed")
 		for pivot in [model.gun, model.pistol, model.nade, model.stretcher]:
 			assert(is_instance_valid(pivot), "Attachment pivot was removed")

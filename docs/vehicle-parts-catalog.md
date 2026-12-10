@@ -383,12 +383,12 @@ Every model key is mapped below. Designs sharing a builder are grouped to avoid 
 
 **Authored sections:**
 
-- Unlabelled construction / setup — [VehicleModels._car:735](../scripts\game\vehicle_models.gd#L735)
-- glass: windscreen, rear screen, side windows (inset a touch) — [VehicleModels._car:759](../scripts\game\vehicle_models.gd#L759)
-- the wing mirror on its arm from the window's front corner, the door handle — [VehicleModels._car:780](../scripts\game\vehicle_models.gd#L780)
-- moulded bumpers, lights, plate — [VehicleModels._car:783](../scripts\game\vehicle_models.gd#L783)
-- the bed: its sides, the ribbed tailgate between them, the rubber mat — [VehicleModels._car:795](../scripts\game\vehicle_models.gd#L795)
-- wheels in dark arches — [VehicleModels._car:800](../scripts\game\vehicle_models.gd#L800)
+- Unlabelled construction / setup — [VehicleModels._car:735](../scripts\game\vehicles\vehicle_models.gd#L735)
+- glass: windscreen, rear screen, side windows (inset a touch) — [VehicleModels._car:759](../scripts\game\vehicles\vehicle_models.gd#L759)
+- the wing mirror on its arm from the window's front corner, the door handle — [VehicleModels._car:780](../scripts\game\vehicles\vehicle_models.gd#L780)
+- moulded bumpers, lights, plate — [VehicleModels._car:783](../scripts\game\vehicles\vehicle_models.gd#L783)
+- the bed: its sides, the ribbed tailgate between them, the rubber mat — [VehicleModels._car:795](../scripts\game\vehicles\vehicle_models.gd#L795)
+- wheels in dark arches — [VehicleModels._car:800](../scripts\game\vehicles\vehicle_models.gd#L800)
 
 ### darter
 

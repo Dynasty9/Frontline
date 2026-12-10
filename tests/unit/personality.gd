@@ -159,7 +159,7 @@ func test_every_feeling_has_a_mark_and_every_moment_has_lines() -> void:
 
 
 func test_every_shouted_moment_has_many_ways_to_say_it() -> void:
-	var consts: Dictionary = (load("res://scripts/game/barks.gd") as GDScript).get_script_constant_map()
+	var consts: Dictionary = (load("res://scripts/game/soldiers/barks.gd") as GDScript).get_script_constant_map()
 	check(consts.size() >= 40, "barks listed (%d)" % consts.size())
 	for k in consts:
 		var v: Array = consts[k]

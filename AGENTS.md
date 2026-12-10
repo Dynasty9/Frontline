@@ -12,16 +12,28 @@ Frontline is a squad-level military RTS written entirely in **GDScript for Godot
 project.godot, main.tscn       entry point (main.gd: menu <-> world, command-line test modes)
 scripts/autoload/              singletons: defs.gd (all data tables), net.gd (ENet lobby), sfx.gd (synthesised sound), settings,
                                keys.gd (every key binding: ask it, never test a keycode in gameplay or UI code)
-scripts/game/world.gd          entity registry, replication, commands (execute_cmd), spatial queries
-scripts/game/soldier*.gd       the soldier: simulation, behaviour tree (soldier_brain.gd), procedural model
-scripts/game/squad*.gd         squads, battle drills and morale (squad_brain.gd), movement tactics (tactics.gd)
-scripts/game/vehicle*.gd       vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vehicles/vm_*.gd)
-scripts/game/commander_ai.gd   the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans
-scripts/game/mapgen.gd         map generation and the --scenario test setups; towngen.gd the town; water.gd the water (water_view.gd how it looks)
-scripts/game/building_*.gd     shared building construction: BuildingKit, materials, walls, roofs, openings, fittings, wire (docs/building-components.md)
-scripts/game/missions.gd       the missions (content); mission_director.gd runs them (objectives, events, the end)
-scripts/game/co_command.gd     co-commanders: each player's view, cursor and plans, pings, sketches (relayed to their side only)
-scripts/game/terrain.gd, nav.gd, hnav.gd   ground kinds, cover map, pathfinding grids (HPA*)
+scripts/game/                  the game itself, one folder per part of it (a new script goes in the folder it belongs to;
+                               never back in scripts/game/ itself):
+  core/                        world.gd (entity registry, replication, commands: execute_cmd, spatial queries), entity, rules,
+                               vision, battle stats, replays (battle_orders, order_feed, state_dump), leftovers
+  combat/                      combat (server ballistics, sight lines, explosions), projectile, air and missile defence, nuke, paradrop
+  soldiers/                    the soldier (soldier*.gd: simulation, behaviour tree soldier_brain.gd, procedural model), squads
+                               (squad_brain.gd: drills, morale; tactics.gd), rigs, mocap, ragdolls, personality, veterancy
+  vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
+  structures/                  structure.gd and its views; building_*.gd shared building construction: BuildingKit, materials, walls,
+                               roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
+  ai/                          commander_ai.gd the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
+                               delegation, behaviour trees (bt.gd), cover
+  nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
+  map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
+                               and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
+  weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
+  fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
+  rendering/                   mats.gd (materials), res.gd (shared meshes), LOD, light probes, post effects, unit shading
+  player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
+                               co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
+  missions/                    missions.gd the missions (content); mission_director.gd runs them; Holdout, tutorial, adviser
+  bots/                        the bot API and what a bot sees
 scripts/ui/                    HUD, minimap, Field Manual, menus
 scripts/test/                  test runs: their exit code (test_run.gd), the test port (test_port.gd), the camera and key tests
 tests/                         the tests (Node, no dependencies): unit/ logic checked in one Godot (UnitTest), scenes-*.test.mjs
@@ -45,7 +57,7 @@ docs/                          FEATURES.md (design), DEVELOPMENT.md (code layout
 design/                        logo and artwork used outside the game (not imported by Godot)
 ```
 
-Data lives in tables: units, weapons, squads, buildings and upgrades in `scripts/autoload/defs.gd`, and most vehicles in `scripts/game/vehicle_roster.gd`. Behaviour lives in the class that behaves.
+Data lives in tables: units, weapons, squads, buildings and upgrades in `scripts/autoload/defs.gd`, and most vehicles in `scripts/game/vehicles/vehicle_roster.gd`. Behaviour lives in the class that behaves.
 
 ## Checking your work
 
@@ -75,8 +87,9 @@ CI (`.github/workflows/check.yml`) runs steps 1 to 3 on every push and pull requ
 - **Comments explain why, in plain language**: what a real soldier, crew or commander does, and how the code models it. Match the voice and density of the code around you. Don't leave debug prints behind; gate optional diagnostics behind an environment variable (`if OS.has_environment("FL_DEBUG_X"):`).
 - **The server is authoritative.** Gameplay runs only on the host (`world.srv`). Anything clients must see has to be replicated: per-tick state through each entity's `write_state` / `read_state`, one-off property changes through `world.push_props`, effects through `world.fx_event`, and static map data (roads, water) through RPCs from `world._client_ready`.
 - **Determinism.** Use `world.rng` (or a generator seeded from it) for gameplay randomness, so a seed reproduces a map and a fight. `randf()`, `Array.shuffle()` and `pick_random()` draw on Godot's global generator, which no seed reaches, and gameplay must never hang on the wall clock (`Time.*`) or the frame rate. Map data is either replicated as entities or sent as a few shapes that every peer rasterizes identically (see `water.gd`).
-- **Map size comes from `MapDims`** (`scripts/game/map_dims.gd`). Never hard-code the map's dimensions.
+- **Map size comes from `MapDims`** (`scripts/game/core/map_dims.gd`). Never hard-code the map's dimensions.
 - **The interface follows Signal** ([docs/UI.md](docs/UI.md)): build it from `UiKit`'s tokens, fonts and parts (`UiSeg`, `UiSteps`, `UiMotion`), capitals for labels and names, mono for figures and codes, rules and corner ticks rather than boxes, and no colour literals where a token fits.
+- **Kinds the code branches on are named constants**, not typed-out strings: `st.skind == StructureKind.FOB`, `p.ptype == ProjectileKind.MORTAR`, `s.task == SoldierTask.MAN`, `q.order == SquadOrder.MOVE`, `q.drill == SquadDrill.ROUT`, `s.goal_kind == MoveGoal.COVER`. A new kind gets its constant in that class first. Each constant holds the text replays and messages carry, and is folded in when the script compiles, so it costs nothing (docs/REFACTORING.md, step 6). A misspelt constant fails to compile; a misspelt string just never matches. (Autoloads and menu scripts keep literals: they never name game classes.)
 - **Long shaders live in shader files**, not GDScript strings: a `.gdshader` when it stands alone, a `.gdshaderinc` (under `scripts/shaders/`) when GDScript still puts it together from shared pieces or fills in `// MARKER` lines (see `Atmosphere.GROUND_SHADER`). Moving one out is a text move: dump the built string before and after and compare it byte for byte ([docs/REFACTORING.md](docs/REFACTORING.md)).
 - **Performance matters.** Soldiers and vehicles are ticked in GDScript: avoid per-frame allocations in hot paths, use the spatial queries (`world.units_near`, `soldiers_near`, `structures_near`) rather than scanning every entity, and throttle expensive decisions with timers. Every model the game builds must have levels of detail: `tests/unit/model_lod.gd` builds every vehicle and building kind and fails one that draws its triangles without them, and `--lod-audit` shows what each script draws in a battle and how much of it has a level of detail ("Levels of detail" in DEVELOPMENT.md).
 

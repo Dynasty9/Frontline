@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { accuracy, rating, ratingWord, score } from "@/lib/report"
 
-// The same numbers as the game's BattleStats (scripts/game/battle_stats.gd).
+// The same numbers as the game's BattleStats (scripts/game/core/battle_stats.gd).
 describe("rating", () => {
   it("sits in the middle for a commander who has hardly fought", () => {
     expect(rating({}, {})).toBe(50)

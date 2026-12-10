@@ -14,8 +14,8 @@ func _ready() -> void:
 	soldier.bind_procedural(proxy)
 	proxy.root.hide()
 	proxy.skinned = soldier
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	proxy.rifle_driver = null if "--reload-before" in OS.get_cmdline_user_args() else driver
 	if "--crouch-reload" in OS.get_cmdline_user_args() and proxy.rifle_driver != null:
