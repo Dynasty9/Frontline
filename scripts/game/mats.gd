@@ -2218,7 +2218,9 @@ static var slicer: Object = null
 
 
 static func breathe() -> void:
-	var s := slicer  # (once: a worker merging meanwhile can see the slice end between a test and a call)
+	# (read once: another thread can end its slice and clear it between a
+	# check and the call)
+	var s: Object = slicer
 	if s != null:
 		s.check()
 
