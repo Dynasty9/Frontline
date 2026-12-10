@@ -498,14 +498,6 @@ static func _patchwork(k: VehicleModels, count: int, salt: int) -> Array:
 	return out
 
 
-## A ring of points (x, y pairs) in the XY plane at z.
-static func _rz(pts: Array, z: float) -> PackedVector3Array:
-	var r := PackedVector3Array()
-	for i in range(0, pts.size(), 2):
-		r.append(Vector3(pts[i], pts[i + 1], z))
-	return r
-
-
 ## A cylinder from a to b (radius ra at a, rb at b).
 static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, ra: float, mat: String, col: Variant = null, segs := 8, rb := -1.0, shadow := true) -> Variant:
 	return VehicleFrames.tube(k, p, a, b, ra, mat, col, segs, shadow, rb)
@@ -1304,7 +1296,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 			for i in range(0, base.size(), 2):
 				pts.append(s * (1.02 + (float(base[i]) - 1.02) * float(zf[1])))
 				pts.append(1.24 + (float(base[i + 1]) - 1.24) * float(zf[1]))
-			rings.append(_rz(pts, float(zf[0])))
+			rings.append(VmCore.ring_z(pts, float(zf[0])))
 		k._add(m, VehicleModels.solid(rings, "heli_hu_spon%s" % ("r" if s > 0.0 else "l")), mat, col, Vector3.ZERO)
 		for z: float in [-2.0, 0.6]:
 			k._box(m, Vector3(0.03, 0.42, 0.03), Vector3(s * 1.935, 1.24, z), "gunmetal_w", null, Vector3.ZERO, false)
@@ -1561,7 +1553,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 			for i in range(0, base.size(), 2):
 				pts.append(s * (1.25 + (float(base[i]) - 1.25) * float(zf[1])))
 				pts.append(1.12 + (float(base[i + 1]) - 1.12) * float(zf[1]))
-			rings.append(_rz(pts, float(zf[0])))
+			rings.append(VmCore.ring_z(pts, float(zf[0])))
 		if k.wreck:
 			k._add(m, VehicleModels.solid(rings, "heli_mo_spon%s" % ("r" if s > 0.0 else "l")), lo[0], lo[1], Vector3.ZERO)
 		else:
