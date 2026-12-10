@@ -72,19 +72,6 @@ static func skin(rings: Array, key: String, crease := 40.0) -> ArrayMesh:
 	return _mc[key]
 
 
-## One triangle, wound the way Godot draws front faces (clockwise from outside).
-static func _tri(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, f: Vector3) -> void:
-	var cr := (b - a).cross(c - a)
-	if cr.length_squared() < 1e-14:
-		return
-	if cr.dot(f) > 0.0:
-		vs.append_array([a, c, b])
-		ns.append_array([na, nc, nb])
-	else:
-		vs.append_array([a, b, c])
-		ns.append_array([na, nb, nc])
-
-
 ## Pads a station [z, y, w, ht, hb, (et, eb, x, rake_y, rake_x)] to all ten
 ## values. A raked section (an intake lip) moves aft by rake_y per metre above
 ## its centre and rake_x per metre outboard.
@@ -532,27 +519,6 @@ static func nozzle(k: VehicleModels, p: Node3D, pos: Vector3, r: float, length: 
 		VehicleAircraft.duct(k, p, lip, back, r * 0.07, "gunmetal_w", col.darkened(0.45), Color(0.09, 0.10, 0.10), 1.0)
 	else:
 		VehicleAircraft.duct(k, p, lip, back, r * 0.07, "steel", Color(0.36, 0.32, 0.27), Color(0.09, 0.10, 0.10), 1.0)
-
-
-## One propeller blade along `d` (unit, in the disc plane), twisted from
-## pitch p0 at the root to p1 at the tip, tapered, its own mesh.
-static func _blade(key: String, d: Vector3, axis: Vector3, r0: float, r1: float, chord: float, p0: float, p1: float, th: float) -> ArrayMesh:
-	var kk := "pl_" + key
-	if _mc.has(kk):
-		return _mc[kk]
-	var t := axis.cross(d).normalized()
-	var rings := []
-	var fr := [0.0, 0.25, 0.55, 0.85, 1.0]
-	var cf := [0.55, 1.0, 0.95, 0.72, 0.45]
-	for i in fr.size():
-		var u: float = fr[i]
-		var pa := lerpf(p0, p1, u)
-		var cdir := (t * cos(pa) + axis * sin(pa)).normalized()
-		var up := d.cross(cdir).normalized()
-		var c: float = chord * float(cf[i])
-		var le := d * lerpf(r0, r1, u) - cdir * c * 0.35
-		rings.append(foil(le, c, th * lerpf(1.6, 0.7, u) * c / chord, up, 0.0, 1.0, cdir))
-	return skin(rings, kk, 40.0)
 
 
 ## A propeller at pos: `nb` twisted, tapered blades out to radius r in a

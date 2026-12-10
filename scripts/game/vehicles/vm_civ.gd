@@ -229,7 +229,7 @@ static func roofed(rings: Array, key: String, crown := CROWN) -> ArrayMesh:
 			rn.append((pn + (across * d.dot(across) / reach.x + along * d.dot(along) / reach.y) * lean).normalized())
 		for i in r.size():
 			var j := (i + 1) % r.size()
-			VehicleProfiles._tri(vs, ns, c, r[i], r[j], pn, rn[i], rn[j], pn)
+			VehicleProfiles.tri(vs, ns, c, r[i], r[j], pn, rn[i], rn[j], pn)
 	var mesh := Res.triangles(vs, ns)
 	_roofs[cache_key] = mesh
 	return mesh

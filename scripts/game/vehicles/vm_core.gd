@@ -157,7 +157,7 @@ static func _weld(k: VehicleModels, p: Node3D, points: Array, mat: String, col: 
 
 ## The points of a plan outline ((x, z) pairs) at height y, closed: a weld
 ## round a roof's edge or a cover plate's foot.
-static func _loop_y(pairs: Array, y: float) -> Array:
+static func loop_y(pairs: Array, y: float) -> Array:
 	var pts := []
 	for i in range(0, pairs.size(), 2):
 		pts.append(Vector3(pairs[i], y, pairs[i + 1]))
@@ -169,7 +169,7 @@ static func _loop_y(pairs: Array, y: float) -> Array:
 ## pairs, convex) at height y moved in by `inset` and down by `drop`, closed.
 ## A fillet weld fills the corner where the roof plate meets the side or the
 ## glacis, its bead standing a few millimetres proud of both; centred on the
-## corner (as _loop_y lays it) the default bead stood out of the edge like a
+## corner (as loop_y lays it) the default bead stood out of the edge like a
 ## pipe laid along it, an elbow at every corner. `open` keeps only the
 ## outline's points from `first` on, that many of them, unclosed: a run
 ## along part of the edge.
@@ -195,7 +195,7 @@ static func _seated(pairs: Array, y: float, inset := 0.008, drop := 0.01, first 
 ## as from above.
 static func _cover(k: VehicleModels, p: Node3D, key: String, outline: Array, y: float, t: float, mat: String, col: Variant = null) -> void:
 	k._add(p, VehicleModels.loft(key, outline, outline, y - 0.004, y + t, 0.01), mat, col, Vector3.ZERO)
-	_weld(k, p, _loop_y(outline, y), mat, col, minf(0.012, t * 0.6))
+	_weld(k, p, loop_y(outline, y), mat, col, minf(0.012, t * 0.6))
 
 
 ## Armoured glass: inches of laminate, green-blue through its depth where a

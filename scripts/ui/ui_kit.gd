@@ -517,6 +517,14 @@ static func mono_label(txt: String, size := 12, col := DIM) -> Label:
 	return l
 
 
+
+## Empty space of `h` pixels in a column, which lets clicks through.
+static func spacer(h: float) -> Control:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(0, h)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return g
+
 ## A header: a one-word label, an optional count in mono, and a rule running
 ## to the end of its column.
 static func header(txt: String, count := "") -> HBoxContainer:

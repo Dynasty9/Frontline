@@ -43,7 +43,7 @@ func assign(peer: int, team: int, kind: String, sqs: Array, vehs: Array, pos: Ve
 		return 0
 	release(sqs, vehs, "")
 	if face.length() < 0.1:
-		var c := _centroid(sqs, vehs)
+		var c := World.centroid_of(sqs, vehs)
 		face = Defs.flat(pos - c).normalized() if Defs.flat(pos - c).length() > 1.0 else (Vector3.FORWARD if team == 0 else Vector3.BACK)
 	face = Defs.flat(face).normalized()
 	if kind == "take":
@@ -104,10 +104,6 @@ func release(sqs: Array, vehs: Array, why: String) -> Array:
 	if not names.is_empty():
 		world.stat("delegate_released")
 	return names
-
-
-func is_delegated_squad(sid: int) -> bool:
-	return of_squad.has(sid)
 
 
 ## The intent a squad is carrying out ("" when it's yours to command).
@@ -254,7 +250,7 @@ func _take(it: Dictionary) -> void:
 	if int(it.tries) >= 3:
 		it.phase = "held"
 		it.kind = "hold"
-		it.pos = world.nav.nearest_walkable(_centroid(sqs, []) if not sqs.is_empty() else it.pos)
+		it.pos = world.nav.nearest_walkable(World.centroid_of(sqs, []) if not sqs.is_empty() else it.pos)
 		it.t = world.time
 		_deploy(it, it.pos)
 		world.send_msg(int(it.team), "radio", "XO: the attack on %s has stalled. %s holding at %s." % [Defs.grid_ref(it.target), ", ".join(_names(it)), Defs.grid_ref(it.pos)], it.pos)
@@ -270,7 +266,7 @@ func _assault(it: Dictionary) -> void:
 		if not _battered(it, sq):
 			sqs.append(sq)
 	var pos: Vector3 = it.pos
-	var c := _centroid(sqs, _vehicles(it))
+	var c := World.centroid_of(sqs, _vehicles(it))
 	var face: Vector3 = Defs.flat(pos - c).normalized() if Defs.flat(pos - c).length() > 2.0 else it.face
 	var lat := face.cross(Vector3.UP).normalized()
 	var n := sqs.size()
@@ -391,7 +387,7 @@ func _reserve(it: Dictionary) -> void:
 			sq.order_n += 1
 			best.plan.join(sq)
 	else:
-		var face: Vector3 = Defs.flat(tgt - _centroid(fresh, [])).normalized() if not fresh.is_empty() else it.face
+		var face: Vector3 = Defs.flat(tgt - World.centroid_of(fresh, [])).normalized() if not fresh.is_empty() else it.face
 		var lat := face.cross(Vector3.UP).normalized()
 		for i in fresh.size():
 			fresh[i].order_n += 1
@@ -612,14 +608,3 @@ func _names(it: Dictionary) -> Array:
 		out.append(v.display_name())
 	return out
 
-
-func _centroid(sqs: Array, vehs: Array) -> Vector3:
-	var c := Vector3.ZERO
-	var n := 0
-	for sq in sqs:
-		c += sq.centroid()
-		n += 1
-	for v in vehs:
-		c += v.position
-		n += 1
-	return c / maxf(1, n)
