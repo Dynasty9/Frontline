@@ -31,22 +31,6 @@ static func mat(c: Color, rough := 0.9, glow := 0.0, unshaded := false) -> Stand
 	return m
 
 
-static func vcol_mat(unshaded := true, additive := false) -> StandardMaterial3D:
-	var key := "vcol|%s|%s" % [unshaded, additive]
-	if _mats.has(key):
-		return _mats[key]
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if unshaded:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if additive:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_mats[key] = m
-	return m
-
-
 ## Soft round sprite material for smoke / dust / fire particles (uses the
 ## particle colour as tint, billboarded towards the camera).
 static func puff_mat(additive := false, lit := false) -> StandardMaterial3D:
@@ -285,8 +269,20 @@ static func triangles(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMe
 	return mesh
 
 
+## One triangle with a normal at each corner, wound so its front faces the way
+## the normals point (Godot draws front faces clockwise from outside).
+static func tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
+	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
+		v.append_array([a, c, b])
+		n.append_array([na, nc, nb])
+	else:
+		v.append_array([a, b, c])
+		n.append_array([na, nb, nc])
+
+
 ## Creates a MeshInstance3D child of `parent`.
 static func mi(parent: Node, mesh: Mesh, m: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
+	Mats.breathe()  # (a model built in slices hands back here: SlicedBuild)
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	n.material_override = m

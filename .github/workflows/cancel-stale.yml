@@ -7,8 +7,14 @@ name: Cancel stale runs
 #     after a game change leaves the old Check run going), and
 #   - a pull request that's merged or closed while its runs are still queued.
 # This cancels every queued or running pull request run on the branch that
-# isn't for its current head (all of them once it's closed). Runs on main are
-# left alone: each merge's own result says which merge broke something.
+# isn't for its current head (once it's closed, every one that was started
+# before it closed). Runs on main are left alone: each merge's own result says
+# which merge broke something.
+#
+# Never cancel what closing a pull request itself starts: merging a release's
+# pull request runs Publish release (publish.yml) on the same branch, at the
+# same moment, and cancelling that left v2.6.0 merged but unpublished. So
+# Publish is never touched, nor is any run started at or after the close.
 
 on:
   pull_request:
@@ -31,12 +37,18 @@ jobs:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CLOSED: ${{ github.event.action == 'closed' }}
+          # runs from this moment on are the close's own (Publish release)
+          CLOSED_AT: ${{ github.event.pull_request.closed_at }}
         run: |
           n=0
           for status in queued in_progress waiting pending requested; do
             for id in $(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" \
                 -f branch="$BRANCH" -f event=pull_request -f status="$status" -f per_page=100 \
-                --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(env.CLOSED == \"true\" or .head_sha != env.HEAD_SHA) | .id"); do
+                --jq ".workflow_runs[]
+                  | select(.id != $GITHUB_RUN_ID)
+                  | select(.path | endswith(\"/publish.yml\") | not)
+                  | select(if env.CLOSED == \"true\" then .created_at < env.CLOSED_AT else .head_sha != env.HEAD_SHA end)
+                  | .id"); do
               if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null 2>&1; then
                 n=$((n + 1))
               fi

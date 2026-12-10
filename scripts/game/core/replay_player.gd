@@ -463,9 +463,8 @@ func _update_label() -> void:
 	if OS.has_environment("FL_DEBUG_REPLAY") and Engine.get_process_frames() % 30 == 0:
 		print("REPLAY at=%.1f of=%.1f status=%s resim=%s busy=%s" % [position, float(manifest.get("duration", 0.0)), String(manifest.get("status", "")), resim, busy])
 	var state := String(manifest.get("status", "complete"))
-	label.text = "%02d:%02d / %02d:%02d · %s%s" % [int(position) / 60, int(position) % 60,
-		int(manifest.duration) / 60, int(manifest.duration) % 60, state.to_upper(),
-		(" · Simulating · %02d:%02d played" % [int(manifest.duration) / 60, int(manifest.duration) % 60] if state == "live" else " · Replayed from its orders") + _verdict() if resim
+	label.text = "%s / %s · %s%s" % [UiKit.clock(position), UiKit.clock(float(manifest.duration)), state.to_upper(),
+		(" · Simulating · %s played" % UiKit.clock(float(manifest.duration)) if state == "live" else " · Replayed from its orders") + _verdict() if resim
 		else (" · Live · a few seconds behind" if state == "live" else " · Recorded by host")]
 
 
@@ -473,7 +472,7 @@ func _update_label() -> void:
 func _verdict() -> String:
 	var drift := float(verify.get("drift_at", -1.0))
 	if drift >= 0.0:
-		return " · Stopped matching the battle as played at %02d:%02d" % [int(drift) / 60, int(drift) % 60]
+		return " · Stopped matching the battle as played at " + UiKit.clock(drift)
 	if int(verify.get("of", 0)) == 0:
 		return ""
 	return " · Matches the battle as played (%d checks)" % int(verify.get("checked", 0))

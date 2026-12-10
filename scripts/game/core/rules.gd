@@ -85,13 +85,13 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			var leg := float(sd.get("leg", 420.0))
 			var st0 := pos - dir * leg
 			st0.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st0)) + float(sd.get("alt", 60.0))
-			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
+			world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
 				"sight": float(sd.sight), "stay": leg})
 			_sup_msg(team, foe, "%s inbound on %s. Watch the map." % [air_name, gr], "Enemy recon plane overhead. They've seen us." if warn else "", pos)
 			return
 		"watch":
 			# an unarmed drone circling high over the spot, its camera on it
-			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
+			world.spawn("projectile", {"ptype": ProjectileKind.AC130, "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "mk": mk, "guns": "none", "sight": float(sd.sight), "stay": float(sd.stay)})
 			_sup_msg(team, foe, "%s on station over %s. Eyes on for %d seconds." % [air_name, gr, int(sd.stay)], "Enemy drone overhead!" if warn else "", pos)
 			return
@@ -113,17 +113,17 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 		"jet":
 			var start := pos - dir * 330.0
 			start.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(start)) + Projectile.JET_ALT
-			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
+			world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound on %s." % [air_name, gr], "Enemy jet inbound!" if warn else "", pos)
 			return
 		"a10":
 			var st := pos + dir * Projectile.A10_START
 			st.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st)) + Projectile.A10_ALT
-			world.spawn("projectile", {"ptype": "a10", "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
+			world.spawn("projectile", {"ptype": ProjectileKind.A10, "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound, gun run on %s. Danger close!" % [air_name, gr], "Enemy jet, low! Get down!", pos)
 			return
 		"orbit":
-			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
+			world.spawn("projectile", {"ptype": ProjectileKind.AC130, "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "by": by, "mk": mk, "guns": String(sd.get("guns", "ac130"))})
 			_sup_msg(team, foe, "%s on station over %s. Thirty seconds of fire." % [air_name, gr], "Enemy aircraft overhead!", pos)
 			return
@@ -279,20 +279,12 @@ func notify(peer: int, _team: int, text: String) -> void:
 		world.send_msg_to(peer, "warn", text)
 
 
-## Spending comes from a single FOB, so this is what you can actually afford.
-func max_fob_supply(team: int) -> int:
-	var m := 0
-	for f in fobs(team, false):
-		m = maxi(m, int(f.supply))
-	return m
-
-
 # --- economy ------------------------------------------------------------------------
 
 func fobs(team: int, include_wrecked := true) -> Array:
 	var out := []
 	for st in world.fob_structures:
-		if st.skind == "fob" and st.team == team and st.built and (include_wrecked or not st.wrecked):
+		if st.skind == StructureKind.FOB and st.team == team and st.built and (include_wrecked or not st.wrecked):
 			out.append(st)
 	return out
 
@@ -465,7 +457,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 	if builders.is_empty():
 		var bd := 1e9
 		for sq in world.squads.values():
-			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == "build":
+			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == SquadOrder.BUILD:
 				continue
 			var eng := false
 			for m in sq.members:
@@ -513,7 +505,7 @@ func mortar_target(team: int, from: Vector3, rmin: float, rmax: float) -> Vector
 			bs = sc
 			best = s.position
 	for st in world.owned_structures:
-		if st.team == team or st.team < 0 or not st.built or not st.skind in ["mg_nest", "hmg_nest", "mortar_pit", "at_post", "bunker", "watchtower"]:
+		if st.team == team or st.team < 0 or not st.built or not st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST, StructureKind.BUNKER, StructureKind.WATCHTOWER]:
 			continue
 		if ((st.seen_mask >> team) & 1) == 0:
 			continue
@@ -532,13 +524,13 @@ func mortar_target(team: int, from: Vector3, rmin: float, rmax: float) -> Vector
 func on_built(st: Structure) -> void:
 	world.battle.built(st)
 	match st.skind:
-		"fob":
+		StructureKind.FOB:
 			fob_order += 1
 			world.stat("fob_built")
 			st.completed_order = fob_order
 			rebuild_network(st.team)
 			world.send_msg(st.team, "info", "FOB %s completed! Unit cap +%d and a supply road is being laid." % [st.sname, Defs.CAP_PER_FOB], st.position)
-		"medic_tent":
+		StructureKind.MEDIC_TENT:
 			st.bearer_t = 0.0
 			world.send_msg(st.team, "info", "Medic tent ready. Stretcher bearers are standing by.")
 		_ when st.skind in Structure.LINE_WORKS:
@@ -632,12 +624,12 @@ func route_to(f: Structure) -> PackedVector3Array:
 	var chain := []
 	var cur: Structure = f
 	var guard := 0
-	while cur and cur.skind == "fob" and guard < 24:
+	while cur and cur.skind == StructureKind.FOB and guard < 24:
 		chain.push_front(cur)
 		cur = cur.supply_parent
 		guard += 1
 	var out := PackedVector3Array()
-	if cur == null or cur.skind != "depot":
+	if cur == null or cur.skind != StructureKind.DEPOT:
 		return out
 	for c in chain:
 		var leg: PackedVector3Array = c.road
@@ -670,7 +662,7 @@ func _trucks(dt: float) -> void:
 	for t in 2:
 		_resurvey_t[t] = float(_resurvey_t[t]) - dt
 	for st in world.fob_structures:
-		if st.skind != "fob" or not st.built or st.team < 0:
+		if st.skind != StructureKind.FOB or not st.built or st.team < 0:
 			continue
 		if st.truck and st.truck.gone:
 			st.truck = null
@@ -1054,7 +1046,7 @@ func fpv_target(team: int, pos: Vector3, r: float) -> Entity:
 # --- tunnels -------------------------------------------------------------------------
 
 func tunnel_exit(st: Structure, ex: Structure, peer: int) -> void:
-	if st.skind != "tunnel" or ex.skind != "tunnel" or not ex.built or ex.team != st.team:
+	if st.skind != StructureKind.TUNNEL or ex.skind != StructureKind.TUNNEL or not ex.built or ex.team != st.team:
 		return
 	var dist := Defs.flat(ex.position - st.position).length()
 	var tt := 1.0 if st == ex else 3.0 + dist / (28.0 if has_upgrade(st.team, "deep_tunnels") else 14.0)
@@ -1143,7 +1135,7 @@ func _prisoners() -> void:
 
 func _captor_ok(s: Soldier) -> bool:
 	var c := s.captor
-	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == "captor" and c.task_ent == s
+	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == SoldierTask.CAPTOR and c.task_ent == s
 
 
 func _friend_near(s: Soldier, r: float) -> bool:
@@ -1185,10 +1177,10 @@ func _prison_dest(team: int, pos: Vector3) -> Structure:
 	for st in world.owned_structures:
 		if st.team != team or not st.built:
 			continue
-		var ok: bool = st.skind == "fob" or (team == Defs.REBELS and st.skind == "tunnel")
+		var ok: bool = st.skind == StructureKind.FOB or (team == Defs.REBELS and st.skind == StructureKind.TUNNEL)
 		if not ok:
 			continue
-		var d: float = Defs.flat(st.position - pos).length() - (40.0 if st.skind == "tunnel" else 0.0)
+		var d: float = Defs.flat(st.position - pos).length() - (40.0 if st.skind == StructureKind.TUNNEL else 0.0)
 		if d < bd:
 			bd = d
 			best = st
@@ -1214,10 +1206,10 @@ func take_prisoner(p: Soldier, c: Soldier) -> void:
 func prisoner_arrived(p: Soldier) -> void:
 	var c := p.captor
 	p.captor = null
-	if c and not c.gone and c.task == "captor":
+	if c and not c.gone and c.task == SoldierTask.CAPTOR:
 		c._return_to_hold()
 	var dest := p.prison_dest
-	if dest and dest.skind == "tunnel":
+	if dest and dest.skind == StructureKind.TUNNEL:
 		p.intel_left = 4
 		p.intel_t = world.time + 4.0
 		p.hide_in("interrogation", 34.0, dest)
@@ -1248,28 +1240,28 @@ func _give_intel(p: Soldier, mode: String) -> void:
 		var f := nearest_fob(about, st.position)
 		var where := ("%s of %s" % [Defs.compass(f.position, st.position), f.display_name()]) if f and Defs.flat(f.position - st.position).length() < 80.0 else ("at " + Defs.grid_ref(st.position))
 		match st.skind:
-			"mg_nest":
+			StructureKind.MG_NEST:
 				facts.append(["mg%d" % st.eid, "There's an MG nest %s." % where, st.position])
-			"hmg_nest":
+			StructureKind.HMG_NEST:
 				facts.append(["hm%d" % st.eid, "There's a .50 cal %s. Don't go near it." % where, st.position])
-			"mortar_pit":
+			StructureKind.MORTAR_PIT:
 				facts.append(["mp%d" % st.eid, "Our mortars are dug in %s." % where, st.position])
-			"bunker":
+			StructureKind.BUNKER:
 				facts.append(["bk%d" % st.eid, "There's a bunker %s." % where, st.position])
-			"at_post":
+			StructureKind.AT_POST:
 				facts.append(["at%d" % st.eid, "An anti-tank post covers the approach %s." % where, st.position])
-			"trench":
+			StructureKind.TRENCH:
 				facts.append(["tr%d" % st.eid, "The trenches are %s." % where, st.position])
-			"watchtower":
+			StructureKind.WATCHTOWER:
 				facts.append(["wt%d" % st.eid, "We have a watchtower %s." % where, st.position])
-			"mines":
+			StructureKind.MINES:
 				facts.append(["mn%d" % st.eid, "There are mines at %s. Watch your step." % Defs.grid_ref(st.position), st.position])
-			"tunnel":
+			StructureKind.TUNNEL:
 				facts.append(["tn%d" % st.eid, "One of the tunnel entrances is at %s." % Defs.grid_ref(st.position), st.position])
-			"barracks", "factory":
+			StructureKind.BARRACKS, StructureKind.FACTORY:
 				if not st.queue.is_empty():
 					facts.append(["pq%d_%s" % [st.eid, st.queue[0].item], "They're making %s at the %s %s." % [Defs.item_name(String(st.queue[0].item)), st.display_name().to_lower(), where], st.position])
-			"medic_tent":
+			StructureKind.MEDIC_TENT:
 				facts.append(["mt%d" % st.eid, "Our medic tent is %s." % where, st.position])
 	for f in fl:
 		if f.truck and not f.truck.gone:
@@ -1329,7 +1321,7 @@ func _danger_maps() -> void:
 		for st in world.owned_structures:
 			if st.team == t or st.team < 0 or not st.built or not ((st.seen_mask >> t) & 1):
 				continue
-			if st.skind in ["mg_nest", "hmg_nest", "bunker", "at_post"]:
+			if st.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.BUNKER, StructureKind.AT_POST]:
 				_threat(dm, st.position, 55.0, 3.0)
 		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
 		for z: Array in nuke.zones:
@@ -1420,7 +1412,7 @@ func _debug_vision() -> void:
 	for t in 2:
 		var air := 0
 		for p in world.projectiles:
-			if p.team == t and p.ptype in ["jet", "a10", "ac130"]:
+			if p.team == t and p.ptype in [ProjectileKind.JET, ProjectileKind.A10, ProjectileKind.AC130]:
 				air += 1
 		var sees := 0
 		for e in world.soldiers + world.vehicles:
@@ -1428,7 +1420,7 @@ func _debug_vision() -> void:
 				sees += 1
 		var towers := 0
 		for st in world.owned_structures:
-			if st.team == t and st.skind == "watchtower" and st.manned:
+			if st.team == t and st.skind == StructureKind.WATCHTOWER and st.manned:
 				towers += 1
 		line += "  | %s: eyes=%d aircraft=%d photos=%d manned_towers=%d sees=%d intel=%d" % [Defs.TEAM_NAMES[t], Vision.eyes(world, t, marks[t]).size(), air, (marks[t] as Array).size(), towers, sees, (sighted[t] as Dictionary).size()]
 	print(line)
@@ -1505,7 +1497,7 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 				if d2 > o[2] * hide * hide and ((e.vis_mask >> t) & 1) == 0:
 					world.stat("seen_by_flare" if world.flares.lit(e.position) else "seen_firing")  # (picked out of the dark)
 				break
-	if e is Structure and e.skind == "mines":
+	if e is Structure and e.skind == StructureKind.MINES:
 		m = 1 << e.team
 	elif e is Soldier and e.life == Soldier.Life.HIDDEN and e.team >= 0:
 		m = 1 << e.team
@@ -1554,7 +1546,7 @@ func team_summary() -> Array:
 					if e.sq == s and int(e.team) < 0:
 						role = "support"
 				pl = s.plan.info() + [role]
-			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
+			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}

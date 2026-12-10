@@ -188,7 +188,7 @@ static func open_rooms(structures: Array, focus: Vector3, n: int) -> Array:
 		var s := st as Structure
 		if s == null or s.gone or s.dark or s.model == null:
 			continue
-		if s.skind == "roof" and not s.model.visible and not s.burnt:
+		if s.skind == StructureKind.ROOF and not s.model.visible and not s.burnt:
 			roofs.append(s)
 		elif not s.lamps.is_empty():
 			walls.append(s)

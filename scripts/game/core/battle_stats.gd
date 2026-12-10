@@ -295,7 +295,7 @@ func building_destroyed(st: Structure) -> void:
 	var val := float(Defs.BUILDINGS.get(st.skind, {}).get("cost", 0))
 	add(st.owner_peer, st.team, "bld_lost")
 	add(st.owner_peer, st.team, "val_lost", val)
-	if st.skind == "fob":
+	if st.skind == StructureKind.FOB:
 		_event(st.team, "fob", "FOB %s wrecked" % st.sname)
 	var w: Array = st.hit_by
 	if w.is_empty():
@@ -306,7 +306,7 @@ func building_destroyed(st: Structure) -> void:
 
 func built(st: Structure) -> void:
 	add(st.owner_peer, st.team, "built")
-	if st.skind == "fob":
+	if st.skind == StructureKind.FOB:
 		_event(st.team, "fob", "FOB %s established" % st.sname)
 
 

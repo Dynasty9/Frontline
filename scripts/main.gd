@@ -867,6 +867,15 @@ func _on_game_start(s: Dictionary) -> void:
 			await get_tree().process_frame
 		if not is_instance_valid(cur):
 			return
+		# The battle's biome noise, on a worker while the loading screen draws
+		# (most of a second of the frame that sets the world up otherwise)
+		var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
+		while terrain_script.call("biome_later", s):
+			await get_tree().process_frame
+			if not is_instance_valid(cur):
+				while terrain_script.call("biome_later", s):
+					OS.delay_msec(5)  # (nothing left running on a worker)
+				return
 		cur.set_stage("Surveying the ground", 0.14)
 	if menu:
 		menu.visible = false
@@ -905,9 +914,10 @@ func _on_game_start(s: Dictionary) -> void:
 			await world.built
 	else:
 		await world.build()
-	GameScripts.view_built()
 	if not is_instance_valid(world):
+		GameScripts.view_built()
 		return
+	_view_built_when_loaded(world)
 	if OS.has_feature("web"):
 		_reveal_next_frame(world)
 	world.game_ended.connect(_on_game_ended)
@@ -1215,6 +1225,18 @@ const WARM_UP_FRAMES := 24
 ## (the frames are what compile the shaders; the time is for a computer that
 ## draws them faster than the pipelines made in the background are ready)
 const WARM_UP_MS := 600
+
+
+## What the menu read ahead for the battle's view is let go once the view
+## has loaded, not as soon as build() returns: a client builds most of its
+## view after that (World._load_tick), the first soldier drawn in full
+## included (World._view_warm_up), and let go of so soon his character, rifle
+## and clips were read from disk again, most of a second of one frame of the
+## loading screen.
+func _view_built_when_loaded(w: Node) -> void:
+	while is_instance_valid(w) and not bool(w.get("loaded")):
+		await get_tree().process_frame
+	GameScripts.view_built()
 
 
 ## After the build: hold the loading screen while the first frames render
@@ -1689,7 +1711,9 @@ func _process(_dt: float) -> void:
 			world.measure_details = false
 			if world.nav:
 				world.nav.profile_paths = false
-			if not LocalServer.child and not args.has("quit-after"):
+			# (a hosted battle's simulation, measured, carries on: its players
+			# are still in it and measuring their own frames)
+			if not LocalServer.child and not LocalServer.relay and not args.has("quit-after"):
 				TestRun.quit(get_tree())
 	if args.has("fx-demo"):
 		_fx_demo()

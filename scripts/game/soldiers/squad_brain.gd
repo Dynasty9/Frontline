@@ -43,15 +43,15 @@ static func think(q: Squad) -> void:
 static func _build() -> BT.Branch:
 	return BT.sel("squad", [
 		BT.seq("nuclear strike", [BT.cond("a nuke coming down on us, or its fallout", func(q: Squad) -> bool: return nuke_on_us(q)), BT.act("get clear of it", func(q: Squad) -> int: return clear_nuke(q))]),
-		BT.seq("clearing out", [BT.cond("getting clear", func(q: Squad) -> bool: return q.drill == "nuke"), BT.act("get there, then hold", func(q: Squad) -> int: return nuke_tick(q))]),
-		BT.seq("in the dugouts", [BT.cond("sheltering", func(q) -> bool: return q.drill == "dugout"), BT.act("wait it out, then stand to", func(q): return dugout_tick(q))]),
-		BT.seq("routed", [BT.cond("running", func(q) -> bool: return q.drill == "rout"), BT.act("run, or rally", func(q): return rout_tick(q))]),
+		BT.seq("clearing out", [BT.cond("getting clear", func(q: Squad) -> bool: return q.drill == SquadDrill.NUKE), BT.act("get there, then hold", func(q: Squad) -> int: return nuke_tick(q))]),
+		BT.seq("in the dugouts", [BT.cond("sheltering", func(q) -> bool: return q.drill == SquadDrill.DUGOUT), BT.act("wait it out, then stand to", func(q): return dugout_tick(q))]),
+		BT.seq("routed", [BT.cond("running", func(q) -> bool: return q.drill == SquadDrill.ROUT), BT.act("run, or rally", func(q): return rout_tick(q))]),
 		BT.seq("rout", [BT.cond("nerve gone", func(q): return should_rout(q)), BT.act("run for it", func(q): return start_rout(q))]),
 		BT.seq("take shelter", [BT.cond("shelled, a dugout at hand", func(q): return can_shelter(q)), BT.act("down the dugouts", func(q): return shelter(q))]),
 		BT.seq("indirect fire", [BT.cond("shells landing on us", func(q): return shells_on_us(q)), BT.act("out of the impact area", func(q): return displace(q))]),
-		BT.seq("displacing", [BT.cond("displacing", func(q) -> bool: return q.drill == "displace"), BT.act("get there, then hold", func(q): return displace_tick(q))]),
+		BT.seq("displacing", [BT.cond("displacing", func(q) -> bool: return q.drill == SquadDrill.DISPLACE), BT.act("get there, then hold", func(q): return displace_tick(q))]),
 		BT.seq("break contact", [BT.cond("outmatched", func(q): return should_break(q)), BT.act("smoke, fall back by bounds", func(q): return start_withdraw(q))]),
-		BT.seq("withdrawing", [BT.cond("withdrawing", func(q) -> bool: return q.drill == "withdraw"), BT.act("back by bounds", func(q): return withdraw_tick(q))]),
+		BT.seq("withdrawing", [BT.cond("withdrawing", func(q) -> bool: return q.drill == SquadDrill.WITHDRAW), BT.act("back by bounds", func(q): return withdraw_tick(q))]),
 		BT.seq("react to contact", [BT.cond("contact on the move", func(q): return contact_on_the_move(q)), BT.act("down, return fire, call it", func(q): return react_to_contact(q))]),
 		BT.seq("carry on", [BT.cond("the upper hand", func(q): return can_resume(q)), BT.act("move on", func(q): return resume(q))]),
 		BT.seq("clear the houses", [BT.cond("houses on our ground", func(q): return Tactics.can_clear(q)), BT.act("stack, kick, clear", func(q): return Tactics.start_clear(q))]),
@@ -152,7 +152,7 @@ static func _friends_near(q: Squad, r: float) -> int:
 	var c := q.centroid()
 	var n := 0
 	for o in q.world.squads.values():
-		if o == q or o.team != q.team or o.drill == "rout" or not o.has_alive_members():
+		if o == q or o.team != q.team or o.drill == SquadDrill.ROUT or not o.has_alive_members():
 			continue
 		if Defs.flat(o.centroid() - c).length() < r:
 			n += 1
@@ -241,10 +241,10 @@ static func should_rout(q: Squad) -> bool:
 
 static func start_rout(q: Squad) -> int:
 	q.order_retreat()
-	if q.order != "move":  # nowhere to run to: back, away from them
+	if q.order != SquadOrder.MOVE:  # nowhere to run to: back, away from them
 		var c := q.centroid()
 		q.order_move(q.world.nav.nearest_walkable(c - enemy_dir(q) * 90.0), -enemy_dir(q), 2)
-	q.drill = "rout"
+	q.drill = SquadDrill.ROUT
 	q.drill_t = q.world.time
 	q.shown_order = "rout"
 	_say_as(q, Personality.ROUT, ["Run! Get out of here!", "We can't hold! Go, go!", "Leave it! Run!", "Fall back! Fall back!", "Every man for himself!", "They're everywhere! Run!", "Get out! Get out!", "Back! Leave everything!", "We're done, run!", "Move! Don't look back!"])
@@ -302,7 +302,7 @@ const NUKE_MARGIN := 15.0  # how far past the edge they make for
 
 
 static func nuke_on_us(q: Squad) -> bool:
-	if q.drill == "nuke" or q.world.time < q.nuke_cd or q.world.rules == null or q.world.rules.nuke.zones.is_empty():
+	if q.drill == SquadDrill.NUKE or q.world.time < q.nuke_cd or q.world.rules == null or q.world.rules.nuke.zones.is_empty():
 		return false
 	if not q.has_alive_members():
 		return false
@@ -314,7 +314,7 @@ static func clear_nuke(q: Squad) -> int:
 	var z: Array = q.world.rules.nuke.zone_at(c)
 	if z.is_empty():
 		return BT.FAIL
-	if q.drill == "dugout":
+	if q.drill == SquadDrill.DUGOUT:
 		stand_to(q, true)
 	var gz: Vector3 = z[0]
 	var r := float(z[1]) + NUKE_MARGIN
@@ -335,7 +335,7 @@ static func clear_nuke(q: Squad) -> int:
 	if q.drill == "":
 		q.pre_order = [q.order, q.order_pos, q.facing, q.move_mode_ord]
 	q.order_move(best, enemy_dir(q), 2)
-	q.drill = "nuke"
+	q.drill = SquadDrill.NUKE
 	q.drill_t = q.world.time
 	q.drill_pos = best
 	q.shown_order = "displace"
@@ -438,7 +438,7 @@ static func shelter(q: Squad, st: Structure = null, held := false) -> int:
 		sent += 1
 	if sent == 0:
 		return BT.FAIL
-	q.drill = "dugout"
+	q.drill = SquadDrill.DUGOUT
 	q.dugout_st = st
 	q.dugout_held = held
 	q.drill_t = q.world.time
@@ -462,7 +462,7 @@ static func dugout_tick(q: Squad) -> int:
 	for m in q.members:
 		if not is_instance_valid(m) or m.gone:
 			continue
-		if (m.life == Soldier.Life.HIDDEN and m.hidden_reason == "dugout") or m.task == "dugout":
+		if (m.life == Soldier.Life.HIDDEN and m.hidden_reason == "dugout") or m.task == SoldierTask.DUGOUT:
 			below += 1
 		elif open and m.life == Soldier.Life.ALIVE and m.task == "" and q.dugout_spots.has(m.eid) and TrenchNet.dugout_room(st) > 0:
 			# threw himself flat as a shell came in: up and on down the stairs
@@ -524,7 +524,7 @@ static func displace(q: Squad) -> int:
 		return BT.FAIL
 	q.pre_order = [q.order, q.order_pos, q.facing, q.move_mode_ord]
 	q.order_move(best, ed, 2)
-	q.drill = "displace"
+	q.drill = SquadDrill.DISPLACE
 	q.drill_t = q.world.time
 	q.drill_pos = best
 	q.displace_cd = q.world.time + 45.0
@@ -570,14 +570,14 @@ static func should_break(q: Squad) -> bool:
 		return false
 	if q.plan != null and q.morale >= 22.0:
 		return false  # the attack has its own fall-back
-	if q.order == "defend" and _near_fob(q, 40.0):
+	if q.order == SquadOrder.DEFEND and _near_fob(q, 40.0):
 		return false  # holding our own base: there's no further back
 	for m in alive:
 		if m.mounted != null:
 			return q.morale < ROUT + 6.0  # a crew stays on its gun till the very end
 	if q.morale < SHAKEN:
 		return true
-	if q.owner >= 0 or q.members.size() < 4 or q.order == "defend":
+	if q.owner >= 0 or q.members.size() < 4 or q.order == SquadOrder.DEFEND:
 		return false  # a player's squad (or a team, or a line) that still has its nerve stays until told
 	return alive.size() * 2 <= q.members.size() and _enemies_near(q, 110.0) >= alive.size() * 2
 
@@ -591,11 +591,11 @@ static func start_withdraw(q: Squad) -> int:
 		rally = f.position + ed * 12.0
 	rally = q.world.nav.nearest_walkable(rally)
 	q._regroup()
-	q.order = "withdraw"
+	q.order = SquadOrder.WITHDRAW
 	q.order_pos = rally
 	q.facing = ed
 	q.shown_order = "retreat"
-	q.drill = "withdraw"
+	q.drill = SquadDrill.WITHDRAW
 	q.drill_t = q.world.time
 	q.bound_team = 0
 	q.bound_t = 0.0
@@ -643,7 +643,7 @@ static func withdraw_tick(q: Squad) -> int:
 	# one team moves back while the other keeps their heads down
 	var moving := false
 	for m in alive:
-		if not m.detached and m.goal_kind == "slot" and m.is_moving():
+		if not m.detached and m.goal_kind == MoveGoal.SLOT and m.is_moving():
 			moving = true
 			break
 	if moving and q.world.time < q.bound_t:
@@ -659,7 +659,7 @@ static func withdraw_tick(q: Squad) -> int:
 # --- react to contact -------------------------------------------------------------------
 
 static func contact_on_the_move(q: Squad) -> bool:
-	if q.order != "move" or q.drill != "" or q.plan != null or q.shown_order != "" or q.move_mode_ord >= 2:
+	if q.order != SquadOrder.MOVE or q.drill != "" or q.plan != null or q.shown_order != "" or q.move_mode_ord >= 2:
 		return false
 	var c := q.centroid()
 	if Defs.flat(q.order_pos - c).length() < 15.0:
@@ -697,9 +697,9 @@ static func react_to_contact(q: Squad) -> int:
 	q.halt_face = q.facing
 	q.halt_mode = q.move_mode_ord
 	q.travel = false
-	q.order = "hold"
+	q.order = SquadOrder.HOLD
 	q.shown_order = "contact"
-	q.drill = "contact"
+	q.drill = SquadDrill.CONTACT
 	q.drill_t = q.world.time
 	for m in q.members:
 		if m.can_take_orders() and not m.detached and m.task == "":
@@ -723,7 +723,7 @@ static func react_to_contact(q: Squad) -> int:
 
 ## Once the enemy's fire has slackened - or they've gone - the squad carries on.
 static func can_resume(q: Squad) -> bool:
-	if q.drill != "contact" or q.world.time - q.drill_t < 8.0:
+	if q.drill != SquadDrill.CONTACT or q.world.time - q.drill_t < 8.0:
 		return false
 	var alive := q.alive_members()
 	if alive.is_empty() or avg_supp(alive) > 18.0:

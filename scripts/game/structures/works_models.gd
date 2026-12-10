@@ -102,17 +102,6 @@ static func _beam(root: Node3D, c: Vector3, ax: Vector3, side: Vector3, s: Vecto
 	return _xf(root, Res.box(s), kind, Transform3D(Basis(side, up, ax), c), col)
 
 
-## A triangle (a, b, c) with per-corner normals, wound the way Godot draws
-## front faces whichever way it was given.
-static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
-	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
-		v.append_array([a, c, b])
-		n.append_array([na, nc, nb])
-	else:
-		v.append_array([a, b, c])
-		n.append_array([na, nb, nc])
-
-
 static func _commit(v: PackedVector3Array, n: PackedVector3Array, uv := PackedVector2Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -249,7 +238,7 @@ static func roof_soil(variant: int) -> ArrayMesh:
 			if (points[0] as Vector3).y <= -0.139 and (points[1] as Vector3).y <= -0.139 and (points[2] as Vector3).y <= -0.139 and (points[3] as Vector3).y <= -0.139:
 				continue
 			for triangle in [[0, 1, 2], [0, 2, 3]]:
-				_tri(vertices, normals, points[triangle[0]], points[triangle[1]], points[triangle[2]], directions[triangle[0]], directions[triangle[1]], directions[triangle[2]])
+				Res.tri(vertices, normals, points[triangle[0]], points[triangle[1]], points[triangle[2]], directions[triangle[0]], directions[triangle[1]], directions[triangle[2]])
 	var mesh := _commit(vertices, normals)
 	_meshes[key] = mesh
 	return mesh
@@ -304,8 +293,8 @@ static func _bank_mesh(half: float, h: float, depth: float, all_sides: bool, wor
 		for i in 64:
 			if _bank_point(i * TAU / 64.0, ring / 8.0, half, h, depth, all_sides).y <= -0.024 and _bank_point((i + 1) * TAU / 64.0, ring / 8.0, half, h, depth, all_sides).y <= -0.024:
 				continue
-			_tri(vertices, directions, points[ring][i], points[ring][i + 1], points[ring + 1][i + 1], normals[ring][i], normals[ring][i + 1], normals[ring + 1][i + 1])
-			_tri(vertices, directions, points[ring][i], points[ring + 1][i + 1], points[ring + 1][i], normals[ring][i], normals[ring + 1][i + 1], normals[ring + 1][i])
+			Res.tri(vertices, directions, points[ring][i], points[ring][i + 1], points[ring + 1][i + 1], normals[ring][i], normals[ring][i + 1], normals[ring + 1][i + 1])
+			Res.tri(vertices, directions, points[ring][i], points[ring + 1][i + 1], points[ring + 1][i], normals[ring][i], normals[ring + 1][i + 1], normals[ring + 1][i])
 	var mesh := _commit(vertices, directions)
 	if world == null:
 		_meshes[key] = mesh
@@ -562,15 +551,15 @@ static func _sign_mesh() -> ArrayMesh:
 	var pts := [Vector3(-s, s * 0.6, 0), Vector3(s, s * 0.6, 0), Vector3(0, -s * 1.1, 0)]
 	for side: float in [-1.0, 1.0]:
 		var nz := Vector3(0, 0, side)
-		_tri(v, n, pts[0] + nz * t, pts[1] + nz * t, pts[2] + nz * t, nz, nz, nz)
+		Res.tri(v, n, pts[0] + nz * t, pts[1] + nz * t, pts[2] + nz * t, nz, nz, nz)
 	for i in 3:
 		var a: Vector3 = pts[i]
 		var b: Vector3 = pts[(i + 1) % 3]
 		var e := (b - a).cross(Vector3(0, 0, 1)).normalized()
 		if e.dot(a + b) < 0.0:
 			e = -e
-		_tri(v, n, a + Vector3(0, 0, -t), b + Vector3(0, 0, -t), b + Vector3(0, 0, t), e, e, e)
-		_tri(v, n, a + Vector3(0, 0, -t), b + Vector3(0, 0, t), a + Vector3(0, 0, t), e, e, e)
+		Res.tri(v, n, a + Vector3(0, 0, -t), b + Vector3(0, 0, -t), b + Vector3(0, 0, t), e, e, e)
+		Res.tri(v, n, a + Vector3(0, 0, -t), b + Vector3(0, 0, t), a + Vector3(0, 0, t), e, e, e)
 	var m := _commit(v, n)
 	_meshes["sign"] = m
 	return m
@@ -732,8 +721,8 @@ static func _bulge_box(s: Vector3, b: float, lid := true) -> ArrayMesh:
 				var bb: Array = grid[j][i + 1]
 				var c: Array = grid[j + 1][i + 1]
 				var dd: Array = grid[j + 1][i]
-				_tri(v, n, a[0], bb[0], c[0], a[1], bb[1], c[1])
-				_tri(v, n, a[0], c[0], dd[0], a[1], c[1], dd[1])
+				Res.tri(v, n, a[0], bb[0], c[0], a[1], bb[1], c[1])
+				Res.tri(v, n, a[0], c[0], dd[0], a[1], c[1], dd[1])
 	# the top (the bulged sides' rim, a flat lid inside it) and the bottom
 	for top in [true, false]:
 		if top and not lid:
@@ -741,8 +730,8 @@ static func _bulge_box(s: Vector3, b: float, lid := true) -> ArrayMesh:
 		var y: float = s.y if top else 0.0
 		var nn := Vector3.UP if top else Vector3.DOWN
 		var q := [Vector3(-h.x, y, -h.z), Vector3(h.x, y, -h.z), Vector3(h.x, y, h.z), Vector3(-h.x, y, h.z)]
-		_tri(v, n, q[0], q[1], q[2], nn, nn, nn)
-		_tri(v, n, q[0], q[2], q[3], nn, nn, nn)
+		Res.tri(v, n, q[0], q[1], q[2], nn, nn, nn)
+		Res.tri(v, n, q[0], q[2], q[3], nn, nn, nn)
 	var m := _commit(v, n)
 	_meshes[key] = m
 	return m

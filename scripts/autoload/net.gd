@@ -107,6 +107,7 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_conn_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	token = Crypto.new().generate_random_bytes(16).hex_encode()
+	RenderingServer.frame_pre_draw.connect(_flush_line)
 	# automated test runs (started with --switches) leave the player's record
 	# alone, unless given one of their own with --rejoin-file=PATH
 	for a in OS.get_cmdline_user_args():
@@ -283,6 +284,18 @@ func _process(_dt: float) -> void:
 		start_game()
 	if in_game and not rejoin.is_empty() and Time.get_ticks_msec() >= _rejoin_t and not multiplayer.is_server():
 		_touch_rejoin()
+
+
+## What this frame said to the host (an order, a ping on the map) or, hosting,
+## to the players goes out as the frame ends rather than as the next begins:
+## ENet only sends when it's polled, at the start of each frame, so every
+## order waited a whole frame on the line (50 ms at 20 frames a second).
+func _flush_line() -> void:
+	var mp := multiplayer.multiplayer_peer
+	if mp is ENetMultiplayerPeer and mp.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		var line: ENetConnection = (mp as ENetMultiplayerPeer).host
+		if line != null:
+			line.flush()
 
 
 func _save_rejoin() -> void:

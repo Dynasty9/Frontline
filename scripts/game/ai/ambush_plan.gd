@@ -69,7 +69,7 @@ func tick() -> void:
 	if done:
 		return
 	var alive := sq.alive_members()
-	if alive.is_empty() or sq.drill in ["rout", "withdraw"]:
+	if alive.is_empty() or sq.drill in [SquadDrill.ROUT, SquadDrill.WITHDRAW]:
 		done = true
 		return
 
@@ -133,7 +133,7 @@ func _occupy(alive: Array) -> void:
 	if guard:
 		var sp: Vector3 = world.nav.nearest_walkable(kz + side * (STANDOFF + 6.0) - road * mg_end * (KZ_HALF + 16.0))
 		_post(guard, sp, -road * mg_end)
-	sq.order = "defend"
+	sq.order = SquadOrder.DEFEND
 	sq.order_pos = lc
 	sq.facing = face
 	sq.ambush = true

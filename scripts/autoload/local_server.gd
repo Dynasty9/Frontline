@@ -165,6 +165,13 @@ func host_relayed(port: int, team: int) -> int:
 	var main := get_tree().root.get_node_or_null("Main")
 	if main != null and (main.get("args") as Dictionary).has("record-replay"):
 		options["record_replay"] = ProjectSettings.globalize_path(String(main.get("args")["record-replay"]))
+	if main != null and (main.get("args") as Dictionary).has("perf-at"):
+		# (a measured hosted battle: the simulation times its ticks too, into
+		# the session's .perf.json, over the same window as the host's game)
+		var a: Dictionary = main.get("args")
+		options["perf_at"] = float(a["perf-at"])
+		options["perf_details"] = a.has("perf-details")
+		options["perf_duration"] = float(a.get("perf-duration", 10))
 	var err := launch(options, team)
 	if err != OK:
 		return err
@@ -226,6 +233,11 @@ func _battle_settings(cfg: Dictionary) -> Dictionary:
 	var out := cfg.duplicate(true)
 	for key: String in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output", "record_replay"]:
 		out.erase(key)
+	if bool(cfg.get("relay", false)):
+		# (a hosted battle measured: its players' games stream their scenery
+		# in as players' do, not all at once as a solo benchmark's, World.set_decor)
+		for key: String in ["perf_at", "perf_details", "perf_duration"]:
+			out.erase(key)
 	out["local_server"] = true
 	out["drop_in"] = false
 	out["ai_fill"] = bool(cfg.get("ai_fill", true))

@@ -1798,7 +1798,7 @@ func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
 			if st.smashable and not st.indestructible and not friendly:
 				# (on wheels it doesn't roll over it: it shoves it down, as
 				# _smash has it, or the route takes it round)
-				if crush and st.skind != "rubble":
+				if crush and st.skind != StructureKind.RUBBLE:
 					crushed.append(st)
 				continue
 			if _squeeze_t > 0.0 and st.eid == _squeeze_eid:
@@ -1808,7 +1808,7 @@ func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
 				# would go a hand's breadth into it)
 				if part.v != Nav.SOLID or Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= HULL_GRAZE:
 					continue
-				if crush and not st.indestructible and not friendly and st.skind in ["barracks", "factory", "research", "medic_tent", "dock"]:
+				if crush and not st.indestructible and not friendly and st.skind in [StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT, StructureKind.DOCK]:
 					crushed.append(st)
 					break
 				# A vehicle already into a solid (put down there, swung into it
@@ -1963,7 +1963,7 @@ func _scan() -> void:
 		for st in world.structures_near(position, 55.0):
 			# (an HQ can't be shot down, only overrun: a gun that shelled it
 			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
-			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in ["mines", "wire", "tank_trap", "trench", "camo_net", "hesco", "barricade"]:
+			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
 				continue
 			if not st.visible_to_team(team):
 				continue
@@ -2096,7 +2096,7 @@ func _try_missiles(err: float, dist: float) -> bool:
 			return true
 		return false
 	if atgm_left > 0 and world.time > atgm_t and err < 0.4 and dist > 22.0 and dist < float(vdef.get("atgm_range", 125.0)):
-		var worth: bool = target is Vehicle or (target is Structure and target.skind in ["bunker", "mg_nest", "hmg_nest", "at_post", "watchtower"])
+		var worth: bool = target is Vehicle or (target is Structure and target.skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
 		if worth:
 			_launch("atgm", target)
 			atgm_left -= 1
@@ -2315,7 +2315,7 @@ func _landing_spot(p: Vector3) -> Vector3:
 				continue
 			var clear := true
 			for st in world.structures_near(q, 6.0):
-				if not st.gone and st.skind != "floor" and Defs.flat(st.position - q).length() < st.radius + 4.0:
+				if not st.gone and st.skind != StructureKind.FLOOR and Defs.flat(st.position - q).length() < st.radius + 4.0:
 					clear = false
 					break
 			if clear:
@@ -2928,7 +2928,7 @@ func _discharge(to: Vector3) -> void:
 	for i in 4:
 		var dir := to.rotated(Vector3.UP, (i - 1.5) * 0.32)
 		var land := position + dir * world.rng.randf_range(11.0, 16.0)
-		world.spawn("projectile", {"ptype": "smoke", "team": team, "pos": top, "vel": world.combat.ballistic_vel(top, land), "thrower": eid, "fuse": 0.0})
+		world.spawn("projectile", {"ptype": ProjectileKind.SMOKE, "team": team, "pos": top, "vel": world.combat.ballistic_vel(top, land), "thrower": eid, "fuse": 0.0})
 	world.fx_event([Fx.SOUND, "launch", position])
 
 
@@ -4234,7 +4234,7 @@ func _ripple_tick() -> void:
 		var side := fwd.cross(Vector3.UP)
 		var from := position + Vector3(0, 1.2, 0) + side * float(r[1]) * 1.1 + fwd * 1.0
 		var v := ((r[2] as Vector3) - from).normalized() * 75.0
-		world.spawn("projectile", {"ptype": "rocket", "team": team, "pos": from, "vel": v, "thrower": eid})
+		world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": team, "pos": from, "vel": v, "thrower": eid})
 		world.fx_event([Fx.LAUNCH, from, v.normalized()])
 		last_fire_t = world.time
 
@@ -4425,7 +4425,7 @@ func _road_blocked() -> bool:
 	for st in world.structures_near(ahead, 3.0):
 		if st.team < 0 or st.gone or st.team == team:
 			continue  # (its own side's buildings by the road don't stop it: the enemy's roadblocks do)
-		if st.skind in ["tank_trap", "concrete_wall", "hesco", "ammo_cache", "barracks", "factory", "research", "medic_tent"] and Defs.flat(st.position - ahead).length() < st.radius + 1.5:
+		if st.skind in [StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.AMMO_CACHE, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT] and Defs.flat(st.position - ahead).length() < st.radius + 1.5:
 			return true
 	for v in world.vehicles_near(ahead, 3.0):
 		if v != self and v.team != team:
@@ -4644,7 +4644,7 @@ func _pilot_missile(dir: Vector3) -> void:
 		if air:
 			ok = sam
 		elif atgm:
-			ok = e is Vehicle or (e is Structure and (e as Structure).skind in ["bunker", "mg_nest", "hmg_nest", "at_post", "watchtower"])
+			ok = e is Vehicle or (e is Structure and (e as Structure).skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
 		if not ok:
 			continue
 		var to := e.center_point() - from

@@ -100,8 +100,8 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 			var nb := VehicleProfiles.smooth_normal(fn, nr, n, i, j1, f, cs)
 			var nc := VehicleProfiles.smooth_normal(fn, nr, n, i + 1, j1, f, cs)
 			var nd := VehicleProfiles.smooth_normal(fn, nr, n, i + 1, j, f, cs)
-			_tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
-			_tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
+			VehicleProfiles.tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
+			VehicleProfiles.tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
 	if caps:
 		for e in [0, nr - 1]:
 			var r: PackedVector3Array = rings[e]
@@ -116,24 +116,10 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 			if pn.dot(out) < 0.0:
 				pn = -pn
 			for i in n:
-				_tri(vs, ns, c0, r[i], r[(i + 1) % n], pn, pn, pn, pn)
+				VehicleProfiles.tri(vs, ns, c0, r[i], r[(i + 1) % n], pn, pn, pn, pn)
 	var am := Res.triangles(vs, ns)
 	_mc[kk] = am
 	return am
-
-
-## One triangle, wound the way Godot draws front faces (clockwise from the
-## side f points to).
-static func _tri(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, f: Vector3) -> void:
-	var cr := (b - a).cross(c - a)
-	if cr.length_squared() < 1e-14:
-		return
-	if cr.dot(f) > 0.0:
-		vs.append_array([a, c, b])
-		ns.append_array([na, nc, nb])
-	else:
-		vs.append_array([a, b, c])
-		ns.append_array([na, nb, nc])
 
 
 ## A flat polygon facing nrm, fanned from its centre c (by default the
@@ -144,7 +130,7 @@ static func _poly_mesh(pts: PackedVector3Array, nrm: Vector3, c := Vector3.INF) 
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
 	for i in pts.size():
-		_tri(vs, ns, c, pts[i], pts[(i + 1) % pts.size()], nrm, nrm, nrm, nrm)
+		VehicleProfiles.tri(vs, ns, c, pts[i], pts[(i + 1) % pts.size()], nrm, nrm, nrm, nrm)
 	return Res.triangles(vs, ns)
 
 
@@ -410,9 +396,6 @@ static func _burner(k: VehicleModels, p: Node3D, c: Vector3, r: float) -> void:
 static func _ft(f: float) -> float:
 	return VehicleAirfoils.thickness(f)
 
-static func _af(le: Vector3, chord: float, th: float, up: Vector3, f0: float, f1: float, n := 8) -> PackedVector3Array:
-	return VehicleAirfoils.section(le, chord, th, up, f0, f1, Vector3.BACK, n)
-
 static func _surf(k: VehicleModels, p: Node3D, _key: String, secs: Array, mat: String, col: Variant, cuts := [], mirror := true, crease := 30.0) -> void:
 	VehicleAirfoils.surface(k, p, secs, mat, col, cuts, mirror, crease)
 
@@ -570,8 +553,8 @@ static func _lines(k: VehicleModels, p: Node3D, key: String, segs: Array, w: flo
 			var a := _project(sg[0], nn, 0.004, proj)
 			var b := _project(sg[1], nn, 0.004, proj)
 			var s := nn.cross(b - a).normalized() * (w * 0.5)
-			_tri(vs, ns, a - s, b - s, b + s, nn, nn, nn, nn)
-			_tri(vs, ns, a - s, b + s, a + s, nn, nn, nn, nn)
+			VehicleProfiles.tri(vs, ns, a - s, b - s, b + s, nn, nn, nn, nn)
+			VehicleProfiles.tri(vs, ns, a - s, b + s, a + s, nn, nn, nn, nn)
 		_mc[kk] = Res.triangles(vs, ns)
 	_put(k, p, _mc[kk], "aircraft", col, Vector3.ZERO, Vector3.ZERO, false)
 

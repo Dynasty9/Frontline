@@ -54,15 +54,15 @@ static func is_vantage(e: Variant) -> bool:
 ## How high the floor up there is over the structure's foot.
 static func floor_h(st: Structure) -> float:
 	match st.skind:
-		"church":
+		StructureKind.CHURCH:
 			return st.size.y + 0.3  # (the cornice's top: the leads behind the battlements)
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			return CLOCK_GALLERY
-		"water_tower":
+		StructureKind.WATER_TOWER:
 			return WATER_CATWALK
-		"radar":
+		StructureKind.RADAR:
 			return RADAR_DECK
-		"roof_ladder":
+		StructureKind.ROOF_LADDER:
 			return st.size.y + 0.2  # (the deck's top, inside the parapet)
 	return 0.0
 
@@ -77,22 +77,22 @@ static func spot_count(_st: Structure) -> int:
 static func spot_local(st: Structure, i: int) -> Array:
 	var a := i * PI * 0.5
 	var out := Vector3(sin(a), 0, cos(a))
-	if st.skind == "roof_ladder":
+	if st.skind == StructureKind.ROOF_LADDER:
 		# a man at the middle of each side of the roof, inside the parapet
 		var rx := maxf(0.4, st.size.x * 0.5 - 0.6)
 		var rz := maxf(0.4, st.size.z * 0.5 - 0.6)
 		return [Vector3(out.x * rx, floor_h(st), out.z * rz), out]
 	var r := 0.0
 	match st.skind:
-		"church":
+		StructureKind.CHURCH:
 			# between the spire's foot and the battlements (the spire's
 			# octagon is narrowest square to the faces)
 			r = st.size.x * 0.5 - 0.42
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			r = CLOCK_W * 0.5 - 0.45
-		"water_tower":
+		StructureKind.WATER_TOWER:
 			r = WATER_TANK_R + 0.36
-		"radar":
+		StructureKind.RADAR:
 			r = RADAR_HALF - 0.35
 	return [out * r + Vector3(0, floor_h(st), 0), out]
 
@@ -109,7 +109,7 @@ static func facing(st: Structure, i: int) -> Vector3:
 
 ## Does he climb a ladder in the open (true), or stairs inside the stone?
 static func ladder(st: Structure) -> bool:
-	return st.skind in ["water_tower", "radar", "roof_ladder"]
+	return st.skind in [StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER]
 
 
 ## Where the climb starts, in the structure's frame: the foot of the tower's
@@ -117,13 +117,13 @@ static func ladder(st: Structure) -> bool:
 ## door), or of the ladder.
 static func _foot_local(st: Structure) -> Vector3:
 	match st.skind:
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			return Vector3(0, 0, -(CLOCK_W * 0.5 + 0.7))
-		"water_tower":
+		StructureKind.WATER_TOWER:
 			return Vector3(BuildingLandmarks.WATER_FOOT + 0.45, 0, 0.2)
-		"radar":
+		StructureKind.RADAR:
 			return Vector3(0, 0, -(RADAR_FOOT + 0.55))
-		"roof_ladder":
+		StructureKind.ROOF_LADDER:
 			return Vector3(roof_ladder_x(st), 0, st.size.z * 0.5 + 0.7)
 	return Vector3.ZERO
 
@@ -155,13 +155,13 @@ static func climb_point(st: Structure, t: float, i: int) -> Vector3:
 	var top: Vector3 = spot_local(st, i)[0]
 	var at := Vector3.ZERO
 	match st.skind:
-		"water_tower", "radar", "roof_ladder":
+		StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER:
 			# up the ladder, leaning in with the legs, then along the catwalk,
 			# across the deck or over the parapet to his place
 			var head := Vector3(f.x, h, f.z)
-			if st.skind == "water_tower":
+			if st.skind == StructureKind.WATER_TOWER:
 				head = Vector3(BuildingLandmarks.WATER_HEAD + 1.25, h, 0.2)
-			elif st.skind == "radar":
+			elif st.skind == StructureKind.RADAR:
 				head = Vector3(0, h, -(RADAR_HEAD + 0.55))
 			var up := 0.88
 			if t < up:
@@ -297,7 +297,7 @@ static func squad_tick(q: Squad) -> void:
 	if q.owner >= 0 or w.time < q.vantage_t or w.vantages.is_empty():
 		return
 	q.vantage_t = w.time + 6.0 + float(q.sid % 5)
-	if q.drill != "" or not (q.order in ["hold", "defend", "move"]):
+	if q.drill != "" or not (q.order in [SquadOrder.HOLD, SquadOrder.DEFEND, SquadOrder.MOVE]):
 		return
 	if w.time - q.alert_t < 20.0:
 		return  # (in a fight, or just out of one: nobody spends twelve seconds on the stairs)
@@ -307,7 +307,7 @@ static func squad_tick(q: Squad) -> void:
 	for m: Soldier in alive:
 		if m.perch >= 0 or m._down != null or m.is_moving():
 			return  # (one up already, or still on the way to the ground)
-	if q.order == "move" and Defs.flat(q.order_pos - q.centroid()).length() > 10.0:
+	if q.order == SquadOrder.MOVE and Defs.flat(q.order_pos - q.centroid()).length() > 10.0:
 		return
 	var st := nearest_free(w, q.centroid(), SQUAD_REACH, q.team)
 	if st == null:

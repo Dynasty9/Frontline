@@ -36,7 +36,7 @@ static func trees_near(grass: Grass, cell: Vector2i) -> Array[Vector3]:
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var trees: Array[Vector3] = []
 	for tree in grass.atmo.world.structures_near(origin + Vector3(16, 0, 16), 32.0):
-		if tree.skind == "tree" and (int(tree.variant) & 16) == 0:
+		if tree.skind == StructureKind.TREE and (int(tree.variant) & 16) == 0:
 			trees.append(tree.position)
 	return trees
 
@@ -196,7 +196,7 @@ static func _well() -> ArrayMesh:
 				st.set_color(Color(p.length(), 0, 0))
 				st.set_uv(Vector2(p.x, p.z) * 0.5 + Vector2(0.5, 0.5))
 				st.add_vertex(p + Vector3(0, 0.012, 0))
-	return st.commit()
+	return Mats.commit(st)
 
 static func _quad(st: SurfaceTool, points: Array, uv: Array, color := Color.WHITE) -> void:
 	for index: int in [0, 2, 1, 0, 3, 2]:
@@ -218,7 +218,7 @@ static func _litter() -> ArrayMesh:
 		var side := Vector3(cos(angle), 0, sin(angle)) * rng.randf_range(0.02, 0.035)
 		var along := Vector3(-sin(angle), 0.04, cos(angle)) * rng.randf_range(0.045, 0.075)
 		_quad(st, [center-side-along, center+side-along, center+side+along, center-side+along], [Vector2(0.42, 0.24), Vector2(0.72, 0.24), Vector2(0.72, 0.005), Vector2(0.42, 0.005)])
-	return st.commit()
+	return Mats.commit(st)
 
 static func _fungi() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -249,7 +249,7 @@ static func _fungi() -> ArrayMesh:
 						st.set_smooth_group(0)
 						st.add_vertex(p + point)
 	st.generate_normals()
-	return st.commit()
+	return Mats.commit(st)
 
 static func _butterfly() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -283,7 +283,7 @@ static func _butterfly() -> ArrayMesh:
 		var base := Vector3(side * 0.001, 0.002, -0.013)
 		var tip := Vector3(side * 0.005, 0.005, -0.025)
 		_quad(st, [base - Vector3(0.00015, 0, 0), base + Vector3(0.00015, 0, 0), tip + Vector3(0.0003, 0, 0), tip - Vector3(0.0003, 0, 0)], UVS, Color(0, 0, 0))
-	return st.commit()
+	return Mats.commit(st)
 
 const SHADER := """
 shader_type spatial;

@@ -154,10 +154,10 @@ static func _head(radius: float) -> ArrayMesh:
 		var d0 := rim[i]
 		var d1 := rim[(i + 1) % sides]
 		var f := (d0 + d1).normalized()
-		VehicleProfiles._tri(vs, ns, d0 * r + top, d1 * r + top, d1 * r + foot, d0, d1, d1, f)
-		VehicleProfiles._tri(vs, ns, d0 * r + top, d1 * r + foot, d0 * r + foot, d0, d1, d0, f)
+		VehicleProfiles.tri(vs, ns, d0 * r + top, d1 * r + top, d1 * r + foot, d0, d1, d1, f)
+		VehicleProfiles.tri(vs, ns, d0 * r + top, d1 * r + foot, d0 * r + foot, d0, d1, d0, f)
 	for i in range(1, sides - 1):
-		VehicleProfiles._tri(vs, ns, rim[0] * r + top, rim[i] * r + top, rim[i + 1] * r + top, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
+		VehicleProfiles.tri(vs, ns, rim[0] * r + top, rim[i] * r + top, rim[i + 1] * r + top, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
 	var mesh := Res.triangles(vs, ns)
 	_heads[r] = mesh
 	return mesh
