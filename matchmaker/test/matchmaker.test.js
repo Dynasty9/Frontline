@@ -86,6 +86,25 @@ const pub = await start({ AUTH_BACKEND: 'memory', TRUST_PROXY: '1' }, { now: () 
 		assert.equal((await s.call('GET', '/lobbies')).data.lobbies.length, 0);
 	});
 
+	test("the host punches towards a joiner behind its own router at the joiner's LAN address too", async () => {
+		const host = await s.call('POST', '/lobbies', { port: 7791, lan: '192.168.1.10', punch: { ip: '127.0.0.1', port: 50124 } });
+		const { id, token } = host.data;
+		const j = await s.call('POST', `/lobbies/${id}/join`, { ip: '127.0.0.1', port: 40405, lan: '192.168.1.20', lan_port: 41000 });
+		// the same router: in through the host's LAN address...
+		assert.deepEqual(j.data.connect, { address: '192.168.1.10', port: 7791, via: 'lan' });
+		// ...and the host's game is told to punch towards ours as well as the router's
+		const p = await s.call('POST', `/lobbies/${id}/poll?wait=1`, undefined, { 'X-Lobby-Token': token });
+		assert.deepEqual(p.data.joins, [
+			{ ip: '127.0.0.1', port: 40405 },
+			{ ip: '192.168.1.20', port: 41000 },
+		]);
+		// a public address passed off as a LAN one is never punched at
+		await s.call('POST', `/lobbies/${id}/join`, { ip: '127.0.0.1', port: 40406, lan: '8.8.8.8', lan_port: 41001 });
+		const q = await s.call('POST', `/lobbies/${id}/poll?wait=1`, undefined, { 'X-Lobby-Token': token });
+		assert.deepEqual(q.data.joins, [{ ip: '127.0.0.1', port: 40406 }]);
+		await s.call('DELETE', `/lobbies/${id}`, undefined, { 'X-Lobby-Token': token });
+	});
+
 	test('the host hears about a joiner on its long poll', async () => {
 		const host = await s.call('POST', '/lobbies', { port: 7790, punch: { ip: '127.0.0.1', port: 50123 } });
 		const { id, token } = host.data;

@@ -1062,7 +1062,14 @@ func join_listed(id: String, still_wanted := Callable()) -> Dictionary:
 	if still_wanted.is_valid() and not still_wanted.call():
 		return gave_up
 	join_progress.emit("Asking the host to open the way in")
-	var r: Dictionary = await api(HTTPClient.METHOD_POST, "/lobbies/%s/join" % id, {"ip": me.ip, "port": me.port} if me.ok else {})
+	var ask := {"ip": me.ip, "port": me.port} if me.ok else {}
+	# (and where we are on our own network: behind the same router as the
+	# host, we connect to its LAN address, and its game punches towards ours,
+	# which is what gets us past its own firewall)
+	if local > 0 and lan_ip() != "":
+		ask["lan"] = lan_ip()
+		ask["lan_port"] = local
+	var r: Dictionary = await api(HTTPClient.METHOD_POST, "/lobbies/%s/join" % id, ask)
 	if still_wanted.is_valid() and not still_wanted.call():
 		return gave_up
 	if not r.ok:
