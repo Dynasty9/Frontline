@@ -441,7 +441,19 @@ func shell_shock(k: float) -> void:
 	for f: AudioEffectLowPassFilter in _shock_filters.values():
 		f.cutoff_hz = start
 		_shock_tw.tween_property(f, "cutoff_hz", 20000.0, 1.0 + 3.5 * k).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	ui("ear_ring", lerpf(-30.0, -13.0, clampf(k, 0.0, 1.0)))
+	# (the ringing comes from a really close one, and one ringing doesn't start
+	# again for every burst after it: only for a louder one, once it has faded)
+	var now := Time.get_ticks_msec()
+	if k >= 0.3 and (now >= _ring_until or k > _ring_k + 0.25):
+		_ring_until = now + 6000
+		_ring_k = k
+		ui("ear_ring", lerpf(-30.0, -13.0, clampf(k, 0.0, 1.0)))
+	elif now >= _ring_until:
+		_ring_k = 0.0
+
+
+var _ring_until := 0
+var _ring_k := 0.0
 
 
 var _duck_fx: AudioEffectAmplify

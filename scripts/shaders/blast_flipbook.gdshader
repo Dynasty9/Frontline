@@ -255,16 +255,17 @@ void fragment() {
 	}
 	if (inner_glow > 0.0) {
 		// For a breath after the burst the dust round it is lit through from
-		// inside by the fireball it hides: orange in its low heart, where it's
-		// thick enough to catch the light and not so thick it swallows it,
+		// inside by the fireball it hides: orange in its low heart, deepest
+		// where the cloud is thickest (its thin edges let the light out, so
+		// they stay dark rather than drawing an orange outline round it),
 		// fading as the fire goes out and the cloud climbs away from it.
 		float t = max(age - lead, 0.0);
-		float k = inner_glow * exp(-t * 4.5) * smoothstep(0.0, 0.05, t);
+		float k = inner_glow * exp(-t * 4.5) * smoothstep(0.0, 0.12, t);
 		if (k > 0.01) {
 			float low = 1.0 - smoothstep(0.0, span * world_scale * 0.35, relative_pos.y);
-			float mid = smoothstep(0.08, 0.55, alpha) * (1.0 - 0.55 * smoothstep(0.75, 1.0, alpha));
-			float hot = k * low * mid;
-			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.55, 0.18), hot) * hot * 1.6;
+			float thick = smoothstep(0.3, 0.95, alpha);
+			float hot = k * low * thick * thick;
+			color += mix(vec3(0.85, 0.22, 0.04), vec3(1.0, 0.55, 0.18), hot) * hot * 1.2;
 		}
 	}
 	// (a charge: how much of this point is fire, and how much of its smoke shows yet)
