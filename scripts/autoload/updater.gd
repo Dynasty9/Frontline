@@ -339,11 +339,11 @@ static func _install_app(z: ZIPReader, bundle: String, exe_name: String) -> Stri
 		# a zip reader leaves the executable bit behind: the programs need it back
 		if rel.begins_with("Contents/MacOS/") or rel.begins_with("Contents/Frameworks/"):
 			_make_executable(path)
-	var check := FileAccess.open(fresh.path_join(exe), FileAccess.READ)
-	if check == null or check.get_length() < 1024:
+	var check_v := FileAccess.open(fresh.path_join(exe), FileAccess.READ)
+	if check_v == null or check_v.get_length() < 1024:
 		_remove_tree(fresh)
 		return "The download has no game in it."
-	check.close()
+	check_v.close()
 	var old := bundle + ".old"
 	_remove_tree(old)
 	if DirAccess.rename_absolute(bundle, old) != OK:

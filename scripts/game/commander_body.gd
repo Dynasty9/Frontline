@@ -128,7 +128,7 @@ static func hands(s: Soldier) -> PilotInput:
 	if s.ctl_in == null:
 		s.ctl_in = PilotInput.new()
 		s.ctl_in.aim_yaw = s.rotation.y
-	if s.ctl_peer != 0 and s.life == Soldier.Life.ALIVE and s._ctl_starve <= STARVE:
+	if s.ctl_peer != 0 and s.life == Soldier.Life.ALIVE and s.ctl_starve <= STARVE:
 		return s.ctl_in
 	var still := PilotInput.new()
 	still.aim_yaw = s.ctl_in.aim_yaw
@@ -140,7 +140,7 @@ static func hands(s: Soldier) -> PilotInput:
 ## is, goes where the keys push him, and the triggers work his weapon.
 static func tick(s: Soldier, dt: float) -> void:
 	var world := s.world
-	s._ctl_starve += dt
+	s.ctl_starve += dt
 	var inp := hands(s)
 	# up a tower (Vantage): on the stairs or the ladder the climb has him;
 	# up top he stays at his place, and looks, aims and fires from it

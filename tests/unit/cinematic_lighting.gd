@@ -68,7 +68,7 @@ func _check_snow() -> void:
 	assert(Curtain.MOOD_TEXT.has("snow"))
 	# the layered air has its own snow (not a clear day's), and no vehicle dust
 	assert(AirLayers.MOOD.has("snow") and WeatherGrid.MOOD_AIR.has("snow"), "the air knows the snow")
-	assert(float(WeatherGrid.MOOD_AIR.snow[3]) == 0.0, "no dust off the snow")
+	check(float(WeatherGrid.MOOD_AIR.snow[3]) == 0.0, "no dust off the snow")
 	var d: Dictionary = Atmosphere.MOODS.snow
 	for k in Atmosphere.MOODS.overcast:
 		assert(d.has(k), "the snow mood leaves out %s" % k)
@@ -79,21 +79,21 @@ func _check_snow() -> void:
 	var old_bag := ["golden", "golden", "day", "day", "dawn", "dusk", "overcast", "hazy", "night", "rain"]
 	var snowy := 0
 	var wet_dark := 0
-	for seed in range(1, 801):
-		var picked := Atmosphere.pick_mood({"mood": "random", "seed": seed})
-		assert(picked == Atmosphere.pick_mood({"mood": "random", "seed": seed}), "the weather comes from the seed")
+	for rng_seed in range(1, 801):
+		var picked := Atmosphere.pick_mood({"mood": "random", "seed": rng_seed})
+		assert(picked == Atmosphere.pick_mood({"mood": "random", "seed": rng_seed}), "the weather comes from the seed")
 		var r := RandomNumberGenerator.new()
-		r.seed = seed * 7 + 3
+		r.seed = rng_seed * 7 + 3
 		var before: String = old_bag[r.randi() % old_bag.size()]
 		if picked == "snow":
 			snowy += 1
-			assert(before != "rain", "seed %d rained, and snow mustn't take the rain's place" % seed)
+			assert(before != "rain", "seed %d rained, and snow mustn't take the rain's place" % rng_seed)
 		elif Atmosphere.RAINY.has(picked):
 			# (and some dusks and nights are wet ones: the same time of day)
 			wet_dark += 1
-			assert(before == Atmosphere.RAINY[picked], "seed %d's %s became %s" % [seed, before, picked])
+			assert(before == Atmosphere.RAINY[picked], "seed %d's %s became %s" % [rng_seed, before, picked])
 		else:
-			assert(picked == before, "seed %d's weather changed from %s to %s" % [seed, before, picked])
+			assert(picked == before, "seed %d's weather changed from %s to %s" % [rng_seed, before, picked])
 	assert(wet_dark > 800 * 0.2 * Atmosphere.DARK_RAIN_CHANCE * 0.5 and wet_dark < 800 * 0.2 * Atmosphere.DARK_RAIN_CHANCE * 1.6, "rain after dark came %d times in 800" % wet_dark)
 	assert(snowy > 800 * Atmosphere.SNOW_CHANCE * 0.5 and snowy < 800 * Atmosphere.SNOW_CHANCE * 1.6, "snow came %d times in 800" % snowy)
 	# the cover ramps
@@ -109,7 +109,7 @@ func _check_snow() -> void:
 	atmo.mood = "snow"
 	atmo._snow_tick(Atmosphere.SNOW_IN * 0.25)
 	assert(is_equal_approx(atmo.snow_cover, 0.25), "snow setting in settles gradually")
-	assert(Atmosphere.SNOW_IN < Atmosphere.THAW, "snow settles faster than it thaws")
+	check(Atmosphere.SNOW_IN < Atmosphere.THAW, "snow settles faster than it thaws")
 	var fresh := Atmosphere.new()
 	fresh.mood = "rain"
 	fresh._snow_tick(0.1)
@@ -174,7 +174,7 @@ func _check_snow_roof() -> void:
 	rng.seed = 7
 	var warm := SnowRoof.cap(gable, 1.0, 1.0, 0.0, rng)
 	assert(cold != null and warm != null)
-	var verts := func(m: ArrayMesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var verts := func(mesh: ArrayMesh) -> int: return (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	assert(verts.call(warm) > verts.call(cold), "icicles under a warm house's eaves")
 	# the lip lies along the eaves (±z beyond the walls), over the edge and below its top
 	var aabb := cold.get_aabb()
@@ -209,15 +209,15 @@ func _check_snow_roof() -> void:
 ## a scorch clears the drift.
 func _check_snow_drift() -> void:
 	# a wall 4 m long across the wind (its length along local x, the wind along local z)
-	var near := SnowDrift.drift_at(0.0, 1.0, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true)
+	var nearby := SnowDrift.drift_at(0.0, 1.0, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true)
 	var far := SnowDrift.drift_at(0.0, 4.0, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true)
-	assert(near > far and far > 0.0, "deep near the wall, thinning downwind")
+	assert(nearby > far and far > 0.0, "deep near the wall, thinning downwind")
 	var crest := SnowDrift.drift_at(0.0, 1.3, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true)
 	var foot := SnowDrift.drift_at(0.0, 0.35, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true)
 	assert(crest > foot and crest > far, "a rounded crest a little way out from the wall")
 	assert(SnowDrift.drift_at(0.0, 5.5, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true) == 0.0, "none beyond its reach")
 	var face := SnowDrift.drift_at(0.0, -0.8, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true)
-	assert(face > 0.0 and face < near, "a smaller bank on the windward face")
+	assert(face > 0.0 and face < nearby, "a smaller bank on the windward face")
 	assert(SnowDrift.drift_at(0.0, -2.5, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true) == 0.0)
 	assert(SnowDrift.drift_at(3.0, 1.0, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true) == 0.0, "nothing off its ends")
 	assert(SnowDrift.drift_at(0.0, 0.0, 0.0, 1.0, 2.0, 0.3, 5.0, 1.5, true) > 0.0, "a wall's foot is filled")
@@ -330,7 +330,7 @@ func _check_snow_melt() -> void:
 	# an engine idling works the snow its exhaust blows on to slush, no further,
 	# in a small patch: its warmth clears its own deck instead, from the engine
 	# end forward (no disc of thaw on the ground under the hull)
-	assert(SnowMelt.EXHAUST_REACH <= 1.0, "only a small patch behind the exhaust")
+	check(SnowMelt.EXHAUST_REACH <= 1.0, "only a small patch behind the exhaust")
 	assert(Mats.SURFACE_SHADER.contains("(tp.z - snow_k.w) * -sign(snow_k.w)"), "the deck clears from the engine end forward")
 	var idle: Array = []
 	for i in int(SnowMelt.IDLE_MELT * 2.0 / SnowMelt.STEP):
@@ -358,7 +358,7 @@ func _check_snow_melt() -> void:
 ## own movement blurs only on "Objects + camera", never with Reduce motion.
 func _check_motion_blur() -> void:
 	assert(Settings.LABELS.motion_blur.size() == 3)
-	assert(int(Settings.PRESETS.cinematic.motion_blur) == 1, "Cinematic blurs moving things, not the commander's pans")
+	check(int(Settings.PRESETS.cinematic.motion_blur) == 1, "Cinematic blurs moving things, not the commander's pans")
 	for p in ["low", "medium", "high", "ultra"]:
 		assert(int(Settings.PRESETS[p].motion_blur) == 0)
 	var fx := CinematicFx.new()
@@ -393,7 +393,7 @@ func _check_presets() -> void:
 		var q := int(Settings.PRESETS[p].ssgi)
 		assert(q >= last and q <= 2, "bounce light goes up with the presets (%s: %d)" % [p, q])
 		last = q
-	assert(int(Settings.PRESETS.medium.ssgi) == 0 and int(Settings.PRESETS.high.ssgi) == 1 and int(Settings.PRESETS.ultra.ssgi) == 2)
+	check(int(Settings.PRESETS.medium.ssgi) == 0 and int(Settings.PRESETS.high.ssgi) == 1 and int(Settings.PRESETS.ultra.ssgi) == 2, "the presets keep their SSGI levels (Medium off, High 1, Ultra 2)")
 
 
 ## A settings file from before the cinematic lighting takes its preset's.
@@ -435,21 +435,21 @@ func _check_shadow_fit() -> void:
 	add_child(cam)
 	# close in and looking down: the shadows reach no further than the view
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-45.0), 0.3, 0.0)), Vector3(0, 12, 12))
-	var near := Atmosphere.fit_cascades(cam, 0.0, 0.0, 800.0, 4)
-	assert(near.size() == 4)
-	assert(near[0] < 200.0, "close in the shadows still reach %.0f m" % near[0])
-	assert(near[1] > 0.0 and near[1] < near[2] and near[2] < near[3] and near[3] < 1.0)
+	var nearby := Atmosphere.fit_cascades(cam, 0.0, 0.0, 800.0, 4)
+	assert(nearby.size() == 4)
+	assert(nearby[0] < 200.0, "close in the shadows still reach %.0f m" % nearby[0])
+	assert(nearby[1] > 0.0 and nearby[1] < nearby[2] and nearby[2] < nearby[3] and nearby[3] < 1.0)
 	# zoomed out, further; looking at the horizon, the whole reach
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-60.0), 0.3, 0.0)), Vector3(0, 180, 100))
 	var far := Atmosphere.fit_cascades(cam, 0.0, 0.0, 800.0, 4)
-	assert(far[0] > near[0] and far[0] <= 800.0)
+	assert(far[0] > nearby[0] and far[0] <= 800.0)
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-10.0), 0.3, 0.0)), Vector3(0, 8, 0))
 	assert(is_equal_approx(Atmosphere.fit_cascades(cam, 0.0, 0.0, 800.0, 4)[0], 800.0))
 	# Low shadows keep two cascades
 	assert(Atmosphere.fit_cascades(cam, 0.0, 0.0, 140.0, 2).size() == 2)
 	# mountains look further down into the valleys
 	cam.global_transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-45.0), 0.3, 0.0)), Vector3(0, 12, 12))
-	assert(Atmosphere.fit_cascades(cam, 0.0, 400.0, 800.0, 4)[0] > near[0])
+	assert(Atmosphere.fit_cascades(cam, 0.0, 400.0, 800.0, 4)[0] > nearby[0])
 	cam.free()
 
 

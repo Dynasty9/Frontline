@@ -115,9 +115,9 @@ func _ready() -> void:
 		for frame in 5:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var name := kinds[start] if single else "roster-%02d" % (start / per_page)
-		get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
-		print("SURFACE_CAPTURE " + name)
+		var nm := kinds[start] if single else "roster-%02d" % (start / per_page)
+		get_viewport().get_texture().get_image().save_png(output.path_join(nm + ".png"))
+		print("SURFACE_CAPTURE " + nm)
 		grid.free()
 	print("SURFACE_AUDIT rendered=%d team=%d" % [kinds.size(), team])
 	if Music._task >= 0:

@@ -221,8 +221,8 @@ func _air_readouts(ci: CanvasItem, size: Vector2) -> void:
 		_fields(ci, Vector2(x, y - 58.0 * k))
 		return
 	var lock := locked()
-	var ready := int(t.get("sam", 0)) > 0 and float(t.get("sam_ready", 0.0)) >= 1.0
-	var lx := x + part_lamp(ci, Vector2(x, y), "tone", lock == null and ready and _live(seeker), UiKit.WARN)
+	var is_ready := int(t.get("sam", 0)) > 0 and float(t.get("sam_ready", 0.0)) >= 1.0
+	var lx := x + part_lamp(ci, Vector2(x, y), "tone", lock == null and is_ready and _live(seeker), UiKit.WARN)
 	part_lamp(ci, Vector2(lx, y), "lock", lock != null, UiKit.BAD)
 	var mark := lock if lock != null else seeker
 	UiKit.caps_at(ci, Vector2(x, y - 92.0 * k), "target", fs(10), UiKit.FAINT)

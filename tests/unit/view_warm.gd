@@ -187,7 +187,7 @@ func test_the_menu_builds_the_mens_prototypes_and_a_view_takes_them() -> void:
 	var spare: SoldierModel = SoldierViewBatch._spares[key]
 	check(not spare.is_inside_tree(), "A spare waits out of the tree")
 	SoldierViewBatch._spares.erase(key)
-	var built := fresh._prototype("rifleman", 0)  # (no spare of it: built here)
+	fresh._prototype("rifleman", 0)  # (no spare of it: built here)
 	SoldierViewBatch._spares[key] = spare
 	var got := taken._prototype("rifleman", 0)
 	check(got == spare and got.get_parent() == taken, "The view takes the spare as its own")

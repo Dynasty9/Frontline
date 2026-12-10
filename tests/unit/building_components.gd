@@ -13,14 +13,14 @@ func occupied(root: Node3D, point: Vector3) -> bool:
 
 ## The parts built as nodes under `root` that reach into `near` (in the
 ## root's space), for _inside(): [their inverse transforms, boxes, faces].
-func _solids(root: Node3D, near: AABB) -> Array:
+func _solids(root: Node3D, zone: AABB) -> Array:
 	var out := []
 	for child in root.get_children():
 		var mi := child as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
 		var box := mi.mesh.get_aabb().grow(0.001)
-		if (mi.transform * box).intersects(near) or (mi.transform * box).has_point(near.position):
+		if (mi.transform * box).intersects(zone) or (mi.transform * box).has_point(zone.position):
 			out.append([mi.transform.affine_inverse(), box, mi.mesh.get_faces()])
 	return out
 
@@ -316,8 +316,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			stack.append_array(n.get_children())
 			var mi := n as MeshInstance3D
 			if mi and mi.material_override is ShaderMaterial:
-				var sm := Mats.base_of(mi.material_override) as ShaderMaterial
-				check(sm.get_shader_parameter("local_space") != true, "%s %d stays batchable (%s)" % [spec[0], spec[1], sm.resource_name])
+				var sm2 := Mats.base_of(mi.material_override) as ShaderMaterial
+				check(sm2.get_shader_parameter("local_space") != true, "%s %d stays batchable (%s)" % [spec[0], spec[1], sm2.resource_name])
 		m.free()
 
 	# Lamplight: the global the windows read is registered, lit glass is lit
@@ -350,9 +350,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingOpenings.window(k.at_point(Vector3(-4, 0, 0)), Vector3(0, 1.5, 0), Vector2(1.3, 1.0), {"glazing": 1.0, "tape": true}),
 		"shops": func(k: BuildingKit):
 			for kind in BuildingShops.KINDS.size():
-				var sk := k.at_point(Vector3(kind * 8.0, 0, 0))
-				BuildingShops.front(sk, 6.8, kind, k.rng)
-				BuildingShops.wares(sk.at_point(Vector3(2.4, 0, 0)), kind, k.rng),
+				var shop_k := k.at_point(Vector3(kind * 8.0, 0, 0))
+				BuildingShops.front(shop_k, 6.8, kind, k.rng)
+				BuildingShops.wares(shop_k.at_point(Vector3(2.4, 0, 0)), kind, k.rng),
 		"roof_patches": func(k: BuildingKit):
 			BuildingWeathering.tarp(k, k.rng)
 			BuildingWeathering.hole(k.at_point(Vector3(3, 0, 0)), k.rng)
@@ -652,11 +652,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				mwr.free()
 			mwk.sink.root.free()
 	for ci in 5:
-		var stk := kit()
-		BuildingSquare.stall(stk, ci, stk.rng)
-		var stb := _bounds(stk.sink.root, Transform3D.IDENTITY)
-		check(stb.size.x <= 2.7 and stb.size.z <= 1.7 and stb.end.y <= 2.5 and stb.position.y >= -0.01, "a market stall keeps to its pitch (%s)" % stb)
-		stk.sink.root.free()
+		var stk2 := kit()
+		BuildingSquare.stall(stk2, ci, stk2.rng)
+		var stb2 := _bounds(stk2.sink.root, Transform3D.IDENTITY)
+		check(stb2.size.x <= 2.7 and stb2.size.z <= 1.7 and stb2.end.y <= 2.5 and stb2.position.y >= -0.01, "a market stall keeps to its pitch (%s)" % stb2)
+		stk2.sink.root.free()
 	# A field hospital (the medic tent) stands its tent where its part is, the
 	# stretchers and stores by its door and the flag beside it, under 4.3 m.
 	for side in 2:
@@ -1086,9 +1086,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			var c3 := (child as MeshInstance3D).transform.origin
 			check(not window_hole.has_point(Vector2(c3.x, c3.y)), "a bullet strike in a window at %s" % c3)
 		pk.sink.root.free()
-	var sk := kit()
-	BuildingWeathering.stain(sk, Rect2(-1, 1, 2, 1), "plaster", face_tone, Color(0.1, 0.1, 0.1), func(_u: float, _v: float) -> float: return 1.0)
-	var sm: MeshInstance3D = sk.sink.root.get_child(0)
+	var sk2 := kit()
+	BuildingWeathering.stain(sk2, Rect2(-1, 1, 2, 1), "plaster", face_tone, Color(0.1, 0.1, 0.1), func(_u: float, _v: float) -> float: return 1.0)
+	var sm: MeshInstance3D = sk2.sink.root.get_child(0)
 	var cols: PackedColorArray = (sm.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var verts: PackedVector3Array = (sm.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var rim := Color(0.9, 0.85, 0.8) if Mats.per_material else Color(0.9, 0.85, 0.8).srgb_to_linear()
@@ -1105,7 +1105,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		elif c4.r < rim.r * 0.5:
 			darks += 1
 	check(rims > 0 and darks > 0, "a stain fades from dark to the wall (%d rim, %d dark)" % [rims, darks])
-	sk.sink.root.free()
+	sk2.sink.root.free()
 
 	# A flat roof's years of weather lie on its deck inside the parapets (only
 	# a vent pipe stands up from it).
@@ -1124,14 +1124,14 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# wall and a metre and a half out from it.
 	for s in 6:
 		for kind in BuildingShops.KINDS.size():
-			var fk2 := kit()
-			fk2.rng.seed = s
-			BuildingShops.front(fk2, 6.8, kind, fk2.rng)
-			for child in fk2.sink.root.get_children():
+			var fk22 := kit()
+			fk22.rng.seed = s
+			BuildingShops.front(fk22, 6.8, kind, fk22.rng)
+			for child in fk22.sink.root.get_children():
 				var box: AABB = (child as MeshInstance3D).transform * (child as MeshInstance3D).mesh.get_aabb()
 				check(box.end.z > BuildingShops.FACE - 0.35 or box.position.y >= 1.85, "a shop's awning keeps above head height (%s)" % box)
 				check(box.position.z >= BuildingShops.FACE - 1.5 and box.end.y <= 3.1, "a shop's front keeps to its wall (%s)" % box)
-			fk2.sink.root.free()
+			fk22.sink.root.free()
 			var wk4 := kit()
 			wk4.rng.seed = s
 			BuildingShops.wares(wk4, kind, wk4.rng)
@@ -1342,8 +1342,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		for v in 2:
 			var cr := Structure.preview_model("crates", -1, v, Vector3.ZERO, false, id)
 			var cb := _bounds(cr, Transform3D.IDENTITY)
-			var reach := Vector3(0.65, 1.3, 0.65) if v == 0 else Vector3(1.3, 2.45, 0.72)
-			check(cb.position.y >= -0.01 and cb.end.y <= reach.y and absf(cb.position.x) <= reach.x and cb.end.x <= reach.x and absf(cb.position.z) <= reach.z and cb.end.z <= reach.z, "crate stack %d (variant %d) keeps to its cover (%s)" % [id, v, cb])
+			var reach2 := Vector3(0.65, 1.3, 0.65) if v == 0 else Vector3(1.3, 2.45, 0.72)
+			check(cb.position.y >= -0.01 and cb.end.y <= reach2.y and absf(cb.position.x) <= reach2.x and cb.end.x <= reach2.x and absf(cb.position.z) <= reach2.z and cb.end.z <= reach2.z, "crate stack %d (variant %d) keeps to its cover (%s)" % [id, v, cb])
 			loads["%d|%s" % [v, cb.size.snapped(Vector3.ONE * 0.05)]] = true
 			cr.free()
 	check(loads.size() >= 4, "crate stacks are loaded differently (%d ways)" % loads.size())
@@ -1442,13 +1442,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		"number": [func(k: BuildingKit): BuildingFittings.house_number(k, Vector3(0, 1.72, 0), 88, Color.BLUE, Color.WHITE), Vector2(-0.15, 0.15), 0.03],
 		"letterbox": [func(k: BuildingKit): BuildingFittings.letterbox(k, Vector3(0, 1.15, 0), Color.RED), Vector2(-0.15, 0.15), 0.14],
 	}
-	for name: String in reach:
+	for nm: String in reach:
 		var fk := kit()
-		(reach[name][0] as Callable).call(fk)
+		(reach[nm][0] as Callable).call(fk)
 		var fb := _hull(fk.sink.root)
-		var span: Vector2 = reach[name][1]
-		check(fk.sink.root.get_child_count() > 0 and fb.position.x >= span.x and fb.end.x <= span.y, "a %s keeps its width on the wall (%s)" % [name, fb])
-		check(fb.position.z >= -0.2 and fb.end.z <= reach[name][2] and fb.position.y >= -0.05 and fb.end.y <= 2.65, "a %s keeps to the face, clear of the gutter (%s)" % [name, fb])
+		var span: Vector2 = reach[nm][1]
+		check(fk.sink.root.get_child_count() > 0 and fb.position.x >= span.x and fb.end.x <= span.y, "a %s keeps its width on the wall (%s)" % [nm, fb])
+		check(fb.position.z >= -0.2 and fb.end.z <= reach[nm][2] and fb.position.y >= -0.05 and fb.end.y <= 2.65, "a %s keeps to the face, clear of the gutter (%s)" % [nm, fb])
 		fk.sink.root.free()
 	var fitted := 0
 	for s in 240:
@@ -1584,7 +1584,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingWeathering.spill(mk, 2.8, Color(0.72, 0.66, 0.55), mk.rng, made, col)
 			var mb := _bounds(mk.sink.root, Transform3D.IDENTITY)
 			check(mb.position.y >= -0.04 and mb.end.y <= 0.2 and mb.position.x >= -1.55 and mb.end.x <= 1.55 and mb.position.z >= 0.0 and mb.end.z <= 1.85, "a %s wall's debris lies flat by it (%s)" % [made, mb])
-			BuildingWeathering.heap(mk, 2.5, 1.2, mk.rng, made, col, Color(0.72, 0.66, 0.55) if made == "render" else null)
+			BuildingWeathering.heap(mk, 2.5, 1.2, mk.rng, made, col, Color(0.72, 0.66, 0.55) if made == "render" else (null as Variant))
 			for c in mk.sink.root.get_children():
 				var mi := c as MeshInstance3D
 				if mi == null:

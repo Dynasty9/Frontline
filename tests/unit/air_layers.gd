@@ -39,6 +39,7 @@ class FakeTerrain:
 class FakeAtmo:
 	extends RefCounted
 	var biome_img := Image.create(1, 1, false, Image.FORMAT_R8)
+	@warning_ignore("unused_private_class_variable")  # (read by the code under test)
 	var _d := {"fog": Color(0.6, 0.62, 0.66)}
 
 	func grass_amount(_p: Vector3) -> float:
@@ -72,7 +73,7 @@ class FakeCam:
 
 
 func test_the_weather_grid_pools_mist_bands_rain_takes_blasts_smoke_and() -> void:
-	await run_checks()
+	run_checks()
 
 
 func run_checks() -> void:
@@ -269,26 +270,26 @@ func _check_vehicle_dust() -> void:
 ## A vehicle lays a trail along its route in stretches; one behind it on the
 ## same road thickens that trail rather than starting more; it settles away.
 func _check_trails() -> void:
-	var tr := DustTrails.new()
-	add_child(tr)
-	tr.setup(FakeWorld.new(), NoiseTexture3D.new())
+	var trail := DustTrails.new()
+	add_child(trail)
+	trail.setup(FakeWorld.new(), NoiseTexture3D.new())
 	var lead := Vector3(0, 0, 100)
 	for i in 20:
-		tr.feed([[lead + Vector3(0, 0, -6), lead, 1.0]])
+		trail.feed([[lead + Vector3(0, 0, -6), lead, 1.0]])
 		lead += Vector3(0, 0, -6)
-		tr.tick(0.5, true)
-	var laid := tr.count()
+		trail.tick(0.5, true)
+	var laid := trail.count()
 	assert(laid >= 3 and laid <= 5, "120 m of road in a few stretches (%d)" % laid)
 	var back := Vector3(0, 0, 100)
 	for i in 20:
-		tr.feed([[back + Vector3(0, 0, -6), back, 1.0]])
+		trail.feed([[back + Vector3(0, 0, -6), back, 1.0]])
 		back += Vector3(0, 0, -6)
-		tr.tick(0.5, true)
-	assert(tr.count() == laid, "the next along the same road thickens the trail (%d, was %d)" % [tr.count(), laid])
+		trail.tick(0.5, true)
+	assert(trail.count() == laid, "the next along the same road thickens the trail (%d, was %d)" % [trail.count(), laid])
 	for i in 50:
-		tr.tick(1.0, true)
-	assert(tr.count() == 0, "it settles away (%d left)" % tr.count())
-	tr.queue_free()
+		trail.tick(1.0, true)
+	assert(trail.count() == 0, "it settles away (%d left)" % trail.count())
+	trail.queue_free()
 
 
 ## After dark the vehicles on the move near the camera get headlights; a

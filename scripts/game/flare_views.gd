@@ -195,14 +195,14 @@ func _make_flare() -> Array:
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.position = end
 	hang.add_child(glow)
-	var tr: Node3D = null
+	var pivot: Node3D = null
 	var smoke: GeometryInstance3D = null
 	if world.fx and world.fx.vfx:
-		tr = world.fx.vfx.make_flare_trail()
-		tr.position = end
-		hang.add_child(tr)
-		smoke = tr.get_child(0) as GeometryInstance3D
-	return [root, hang, l, glow, tr, charge, chute, smoke]
+		pivot = world.fx.vfx.make_flare_trail()
+		pivot.position = end
+		hang.add_child(pivot)
+		smoke = pivot.get_child(0) as GeometryInstance3D
+	return [root, hang, l, glow, pivot, charge, chute, smoke]
 
 
 ## The canopy's cloth, lit by the charge hanging under it (glow, set as it

@@ -217,6 +217,10 @@ func muster() -> void:
 			owners[t].append(int(id))
 	for t in world.settings.get("ai_teams", []):
 		owners[int(t)].append(-1 - int(t))
+	# a side a program commands (BotApi) musters what an AI commander would
+	for t in world.settings.get("bot_sides", []):
+		if not -1 - int(t) in owners[int(t)]:
+			owners[int(t)].append(-1 - int(t))
 	for t in 2:
 		var f: Structure = _fobs[t]
 		var fwd := Vector3.FORWARD if t == 0 else Vector3.BACK
@@ -514,12 +518,12 @@ func _footbridges(kinds: RandomNumberGenerator) -> void:
 			var c: Vector3 = pts[i]
 			if signf(c.z) != side or absf(c.z) > H - 70.0 or absf(c.z) < 40.0:
 				continue
-			var clear := true
+			var clear_v := true
 			for t: Vector3 in taken:
 				if absf(t.z - c.z) < 75.0:
-					clear = false
+					clear_v = false
 					break
-			if not clear:
+			if not clear_v:
 				continue
 			var along := Defs.flat(pts[i + 1] - pts[i - 1]).normalized()
 			var across := Vector3(along.z, 0, -along.x)
@@ -609,7 +613,7 @@ func scenario(sname: String) -> void:
 						break)
 		"stress": StressBattle.populate(world)
 		"air":
-			var hp2 := _spawn("helipad", Vector3(0, 0, 60), 0.0, 0)
+			_spawn("helipad", Vector3(0, 0, 60), 0.0, 0)
 			var gs: Vehicle = world.spawn("vehicle", {"vkind": "gunship", "team": 0, "owner": a, "pos": Vector3(0, 20, 50), "yaw": 0.0})
 			gs.order_move(Vector3(0, 0, -20))
 			world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(12, 0, 20), "yaw": 0.0}).order_move(Vector3(12, 0, -10))
@@ -999,6 +1003,31 @@ func scenario(sname: String) -> void:
 					var at := Vector3(sin(bearing), 0, -cos(bearing)) * float(ranges[ri])
 					world.spawn("soldier", {"utype": "fighter", "team": 1, "owner": b, "pos": at, "yaw": 0.0,
 						"name": "G%d%d" % [ri, pi], "dpose": [poses[pi], Soldier.Act.IDLE, 0, 0.0]})
+		"mgfire":
+			# mounted machine guns at work: a Humvee's .50 and a strike car's
+			# minigun on the left, a technical's DShK across the field, each
+			# laid on men frozen in the open and behind sandbags and a low
+			# wall 40-80 m off, so the guns keep firing (frozen men don't die)
+			# and their rounds strike earth, sand and stone (gunfire footage)
+			var hv2: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-8, 0, 0), "yaw": 0.0})
+			hv2.order_stop()
+			var qm: Vehicle = world.spawn("vehicle", {"vkind": "qilin_mg", "team": 0, "owner": a, "pos": Vector3(8, 0, 0), "yaw": 0.0})
+			qm.order_stop()
+			var tq: Vehicle = world.spawn("vehicle", {"vkind": "technical", "team": 1, "owner": b, "pos": Vector3(40, 0, -60), "yaw": -PI / 2.0})
+			tq.order_stop()
+			for i in 3:
+				_spawn("sandbags", Vector3(-10 + i * 4.2, 0, -50), 0.0, 1, {"size": Vector3(4, 1, 0.9)})
+			_spawn("low_wall", Vector3(10, 0, -64), 0.0, -1, {"size": Vector3(6, 1, 0.5)})
+			var mp := Soldier.Post
+			var spots := [[Vector3(-8, 0, -52), mp.CROUCH], [Vector3(-2, 0, -52), mp.CROUCH], [Vector3(10, 0, -66), mp.CROUCH],
+				[Vector3(-16, 0, -44), mp.STAND], [Vector3(20, 0, -78), mp.PRONE], [Vector3(2, 0, -40), mp.PRONE]]
+			for i in spots.size():
+				world.spawn("soldier", {"utype": "fighter", "team": 1, "owner": b, "pos": spots[i][0], "yaw": 0.0,
+					"name": "M%d" % i, "dpose": [spots[i][1], Soldier.Act.IDLE, 0, 0.0]})
+			# and the technical's targets: men of ours frozen by the cars
+			for i in 2:
+				world.spawn("soldier", {"utype": "rifleman", "team": 0, "owner": a, "pos": Vector3(-2 + i * 4.0, 0, -6), "yaw": 0.0,
+					"name": "N%d" % i, "dpose": [mp.CROUCH, Soldier.Act.IDLE, 0, 0.0]})
 		"lineup":
 			# every kind of man on foot, side by side and standing easy: the
 			# Coalition's in a row in front, the Rebels' behind (how each job
@@ -1125,15 +1154,15 @@ func scenario(sname: String) -> void:
 			# Taru does the same with a BTR
 			var mh = world.spawn("vehicle", {"vkind": "mohawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 40), "yaw": PI})
 			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-20, 0, 10), "yaw": PI})
-			var tr = world.spawn("vehicle", {"vkind": "taru_lift", "team": 1, "owner": b, "pos": Vector3(170, 0, -60), "yaw": 0.0})
+			var tr_v = world.spawn("vehicle", {"vkind": "taru_lift", "team": 1, "owner": b, "pos": Vector3(170, 0, -60), "yaw": 0.0})
 			var bt = world.spawn("vehicle", {"vkind": "btr", "team": 1, "owner": b, "pos": Vector3(170, 0, -30), "yaw": 0.0})
 			if not world.settings.get("static", false):
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					mh.order_sling(hv)
-					tr.order_sling(bt))
+					tr_v.order_sling(bt))
 				world.get_tree().create_timer(16.0, true, true).timeout.connect(func() -> void:
 					mh.order_move(Vector3(-60, 0, -120))
-					tr.order_move(Vector3(220, 0, 60)))
+					tr_v.order_move(Vector3(220, 0, 60)))
 				for k in 10:
 					world.get_tree().create_timer(4.0 + k * 5.0, true, true).timeout.connect(func() -> void:
 						if OS.has_environment("FL_DEBUG_SLING"):
@@ -2186,9 +2215,9 @@ func _spawn_late() -> void:
 ## floor and its roof (flat, or pitched like the house's: its looks from the
 ## house's roof, `roof_id`), all at the house's `level`. Its far end is the
 ## bays it spans, already laid by _house.
-func _wing(c: Vector3, b: Basis, axis: float, w: float, d: float, k0: int, n: int, bays: int, wd: float, level: float, color: int, ruined: bool, flat: bool, seed: int, roof_id: int) -> void:
+func _wing(c: Vector3, b: Basis, axis: float, w: float, d: float, k0: int, n: int, bays: int, wd: float, level: float, color: int, ruined: bool, flat: bool, rng_seed: int, roof_id: int) -> void:
 	var pr := RandomNumberGenerator.new()
-	pr.seed = seed
+	pr.seed = rng_seed
 	var bay := w / bays
 	var x0 := -w * 0.5 + k0 * bay
 	var x1 := x0 + n * bay

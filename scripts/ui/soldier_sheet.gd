@@ -74,11 +74,11 @@ func _ready() -> void:
 
 
 ## A man of that type, posed.
-func _man(ut: String, team: int, seed: int, pose: String, i: int) -> SoldierModel:
+func _man(ut: String, team: int, rng_seed: int, pose: String, i: int) -> SoldierModel:
 	var sm := SoldierModel.new()
 	add_child(sm)
 	var t0 := Time.get_ticks_usec()
-	sm.build(ut, team, seed)
+	sm.build(ut, team, rng_seed)
 	if args.has("sheet-stats"):
 		var c := _count(sm)
 		print("SHEET %s: %d triangles, %d instances, built in %.2f ms" % [ut, c[0], c[1], (Time.get_ticks_usec() - t0) / 1000.0])

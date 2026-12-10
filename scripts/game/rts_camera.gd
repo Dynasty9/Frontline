@@ -607,13 +607,13 @@ func _apply() -> void:
 					var center := load_vehicle.model.to_global(Vector3.UP * load_vehicle._hull_size().y * 0.55)
 					pose = pose.looking_at(center, pose.basis.y)
 			# (a gunner's sight rocks with the hull: a little shift, a little roll)
-			var jolt := _shake_offsets()
-			if jolt != Vector3.ZERO:
-				pose.basis = pose.basis * Basis(Vector3.BACK, jolt.z * 0.03)
+			var jolt2 := _shake_offsets()
+			if jolt2 != Vector3.ZERO:
+				pose.basis = pose.basis * Basis(Vector3.BACK, jolt2.z * 0.03)
 			cam.global_transform = pose
 			Sfx.ear = Vector3.INF  # (riding along, he hears from the seat itself)
-			cam.h_offset = jolt.x * 0.1
-			cam.v_offset = jolt.y * 0.1
+			cam.h_offset = jolt2.x * 0.1
+			cam.v_offset = jolt2.y * 0.1
 			return
 		leave_mount()
 		return

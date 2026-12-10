@@ -477,10 +477,10 @@ func _draw_rocket_cue(ci: CanvasItem, size: Vector2, c: Vector2) -> void:
 ## is, and the lock boxed in red with its range when the seeker has hold of one.
 func _draw_missile(ci: CanvasItem, c: Vector2, f: float) -> void:
 	var t := tele()
-	var ready := int(t.atgm) > 0 and float(t.atgm_ready) >= 1.0
+	var is_ready := int(t.atgm) > 0 and float(t.atgm_ready) >= 1.0
 	var half := minf(tan(0.09) * f, 260.0 * k)
 	var r := Rect2(c - Vector2(half, half * 0.7), Vector2(half * 2.0, half * 1.4))
-	if ready:
+	if is_ready:
 		ci.draw_rect(r, SHADE, false, 3.0)
 		ci.draw_rect(r, PHOSPHOR, false, 1.5)
 	else:
@@ -492,7 +492,7 @@ func _draw_missile(ci: CanvasItem, c: Vector2, f: float) -> void:
 				ln(ci, a.lerp(b, float(j) / 8.0), a.lerp(b, (float(j) + 0.5) / 8.0), _dim(), 1.2)
 	var lock: Entity = v.world.entities.get(int(t.lock))
 	var locked := lock != null and not lock.gone
-	var label := "MSL %d  %s" % [int(t.atgm), "RDY" if ready else ("RELOAD" if int(t.atgm) > 0 else "EMPTY")]
+	var label := "MSL %d  %s" % [int(t.atgm), "RDY" if is_ready else ("RELOAD" if int(t.atgm) > 0 else "EMPTY")]
 	if locked:
 		label += "  LOCK"
 		if _has_cam():
@@ -500,7 +500,7 @@ func _draw_missile(ci: CanvasItem, c: Vector2, f: float) -> void:
 			if p.is_finite():
 				UiKit.ticks(ci, Rect2(p - Vector2(14, 14) * k, Vector2(28, 28) * k), UiKit.BAD, 9.0 * k, 0.0, 2.0)
 				UiKit.mono_at(ci, p + Vector2(20.0, -18.0) * k, "%dm" % int(round(v.position.distance_to(lock.center_point()))), fs(11), UiKit.BAD)
-	UiKit.mono_at(ci, Vector2(r.position.x, r.position.y - 8.0 * k), label, fs(11), UiKit.BAD if locked else (PHOSPHOR if ready else _dim()))
+	UiKit.mono_at(ci, Vector2(r.position.x, r.position.y - 8.0 * k), label, fs(11), UiKit.BAD if locked else (PHOSPHOR if is_ready else _dim()))
 
 
 # --- outside -------------------------------------------------------------------------------

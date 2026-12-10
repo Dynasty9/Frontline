@@ -119,8 +119,8 @@ func _ready() -> void:
 	# Let the terrain, grass and shaders settle (in the air the helicopters
 	# are held where they start).
 	var held: Array = []
-	for tr in tracks:
-		held.append([tr.heli.position, tr.heli.velocity])
+	for track in tracks:
+		held.append([track.heli.position, track.heli.velocity])
 	for i in 48:
 		await RenderingServer.frame_post_draw
 		if crash:
@@ -139,16 +139,16 @@ func _ready() -> void:
 		if crash:
 			if t >= SHOT_DOWN_AT and not downed:
 				downed = true
-				for tr in tracks:
+				for track in tracks:
 					# the hit itself: a missile bursting against her
-					field.fx_event([Fx.EXPLODE, tr.heli.position + Vector3(0, 1.4, 0), 0.8, "he"])
-					tr.heli.take_damage(tr.heli.max_hp * 3.0, null)
+					field.fx_event([Fx.EXPLODE, track.heli.position + Vector3(0, 1.4, 0), 0.8, "he"])
+					track.heli.take_damage(track.heli.max_hp * 3.0, null)
 		elif t >= 8.0 and not redirected:
 			redirected = true
 			tracks[0].heli.lift_dest = c
-		for tr in tracks:
-			_record_path(tr, t)
-			_find_wreck(tr)
+		for track in tracks:
+			_record_path(track, t)
+			_find_wreck(track)
 		_frame_camera(1.0 / 30.0, t)
 		_caption(t, redirected, downed)
 		await RenderingServer.frame_post_draw
@@ -168,21 +168,21 @@ func _ready() -> void:
 
 
 func _helicopter(p: Vector3, yaw: float) -> Vehicle:
-	var tr := Track.new()
-	tr.heli = field.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": -1, "pos": p, "yaw": yaw})
-	for m: ImmediateMesh in [tr.trail_mesh, tr.drop_mesh]:
+	var track := Track.new()
+	track.heli = field.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": -1, "pos": p, "yaw": yaw})
+	for m: ImmediateMesh in [track.trail_mesh, track.drop_mesh]:
 		var line := MeshInstance3D.new()
 		line.mesh = m
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.albedo_color = Color(1.0, 0.82, 0.35) if m == tr.trail_mesh else Color(1.0, 0.92, 0.7, 0.5)
+		material.albedo_color = Color(1.0, 0.82, 0.35) if m == track.trail_mesh else Color(1.0, 0.92, 0.7, 0.5)
 		line.material_override = material
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		line.visible = trace
 		add_child(line)
-	tracks.append(tr)
-	return tr.heli
+	tracks.append(track)
+	return track.heli
 
 
 func _v3(text: String) -> Vector3:
@@ -195,17 +195,17 @@ func _ground(p: Vector3) -> Vector3:
 
 
 ## Once she's down, the wreck the game left where she hit.
-func _find_wreck(tr: Track) -> void:
-	if is_instance_valid(tr.heli) and not tr.heli.gone:
-		tr.last = tr.heli.position
+func _find_wreck(track: Track) -> void:
+	if is_instance_valid(track.heli) and not track.heli.gone:
+		track.last = track.heli.position
 		return
-	if tr.wreck != null and is_instance_valid(tr.wreck):
+	if track.wreck != null and is_instance_valid(track.wreck):
 		return
 	var best := 12.0
-	for st in field.structures_near(tr.last, 12.0):
-		if st.skind in ["wreck", "rubble"] and not st.gone and Defs.flat(st.position - tr.last).length() < best:
-			best = Defs.flat(st.position - tr.last).length()
-			tr.wreck = st
+	for st in field.structures_near(track.last, 12.0):
+		if st.skind in ["wreck", "rubble"] and not st.gone and Defs.flat(st.position - track.last).length() < best:
+			best = Defs.flat(st.position - track.last).length()
+			track.wreck = st
 
 
 func _frame_camera(dt: float, t := 0.0) -> void:
@@ -218,8 +218,8 @@ func _frame_camera(dt: float, t := 0.0) -> void:
 			camera.look_at(mid)
 			return
 		var k := 0 if t < 11.0 else 1
-		var tr := tracks[k]
-		var at := tr.wreck.position if tr.wreck != null and is_instance_valid(tr.wreck) else tr.last
+		var track := tracks[k]
+		var at := track.wreck.position if track.wreck != null and is_instance_valid(track.wreck) else track.last
 		at.y = field.ground_y(at)
 		var ang := 0.6 + (t - (7.5 if k == 0 else 11.0)) * 0.12 + k * 1.9
 		camera.global_position = at + Vector3(cos(ang) * 15.0, 5.5, sin(ang) * 15.0)
@@ -238,30 +238,30 @@ func _frame_camera(dt: float, t := 0.0) -> void:
 	camera.look_at(o + cam_look)
 
 
-func _record_path(tr: Track, t: float) -> void:
+func _record_path(track: Track, t: float) -> void:
 	if not trace:
 		return
-	var heli := tr.heli
+	var heli := track.heli
 	if is_instance_valid(heli) and not heli.gone:
 		var agl := heli.position.y - field.ground_y(heli.position)
-		if agl > 0.25 and (tr.points.is_empty() or (tr.points[-1] as Vector3).distance_to(heli.position) > 0.8):
-			tr.points.append(heli.position + Vector3(0, 0.6, 0))
-		if agl > 0.5 and t >= tr.next_drop:
-			tr.drops.append(heli.position + Vector3(0, 0.6, 0))
-			tr.next_drop = t + 1.0
-	tr.trail_mesh.clear_surfaces()
-	if tr.points.size() >= 2:
-		tr.trail_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-		for p: Vector3 in tr.points:
-			tr.trail_mesh.surface_add_vertex(p)
-		tr.trail_mesh.surface_end()
-	tr.drop_mesh.clear_surfaces()
-	if not tr.drops.is_empty():
-		tr.drop_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-		for p: Vector3 in tr.drops:
-			tr.drop_mesh.surface_add_vertex(p)
-			tr.drop_mesh.surface_add_vertex(Vector3(p.x, field.ground_y(p) + 0.05, p.z))
-		tr.drop_mesh.surface_end()
+		if agl > 0.25 and (track.points.is_empty() or (track.points[-1] as Vector3).distance_to(heli.position) > 0.8):
+			track.points.append(heli.position + Vector3(0, 0.6, 0))
+		if agl > 0.5 and t >= track.next_drop:
+			track.drops.append(heli.position + Vector3(0, 0.6, 0))
+			track.next_drop = t + 1.0
+	track.trail_mesh.clear_surfaces()
+	if track.points.size() >= 2:
+		track.trail_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+		for p: Vector3 in track.points:
+			track.trail_mesh.surface_add_vertex(p)
+		track.trail_mesh.surface_end()
+	track.drop_mesh.clear_surfaces()
+	if not track.drops.is_empty():
+		track.drop_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+		for p: Vector3 in track.drops:
+			track.drop_mesh.surface_add_vertex(p)
+			track.drop_mesh.surface_add_vertex(Vector3(p.x, field.ground_y(p) + 0.05, p.z))
+		track.drop_mesh.surface_end()
 
 
 func crash_mode() -> bool:

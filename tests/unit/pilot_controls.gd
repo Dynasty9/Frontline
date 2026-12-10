@@ -9,7 +9,7 @@ class Field extends World:
 		set_process(false)
 		set_physics_process(false)
 
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 0.0
 
 
@@ -295,8 +295,8 @@ func test_the_keyboard_flies_and_drives_her() -> void:
 
 static func _key_ev(code: int, down: bool) -> void:
 	var e := InputEventKey.new()
-	e.keycode = code
-	e.physical_keycode = code
+	e.keycode = code as Key
+	e.physical_keycode = code as Key
 	e.pressed = down
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
@@ -323,8 +323,8 @@ func test_the_mouse_look_follows_the_settings() -> void:
 	near(PilotView.look_per_pixel(15.0).x, base.x * 0.25, 0.000001, "a quarter the lens, a quarter the turn")
 	Settings.v["look_sens"] = 2.0
 	Settings.v["look_invert"] = true
-	var set := PilotView.look_per_pixel(60.0)
-	near(set.x, base.x * 2.0, 0.000001, "twice the sensitivity, twice the turn")
-	near(set.y, -base.y * 2.0, 0.000001, "inverted")
+	var set_v := PilotView.look_per_pixel(60.0)
+	near(set_v.x, base.x * 2.0, 0.000001, "twice the sensitivity, twice the turn")
+	near(set_v.y, -base.y * 2.0, 0.000001, "inverted")
 	Settings.v["look_sens"] = saved[0]
 	Settings.v["look_invert"] = saved[1]

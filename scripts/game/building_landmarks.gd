@@ -75,11 +75,11 @@ static func water_tower(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 	for i in 16:
 		var a := TAU * i / 16.0 + rng.randf_range(-0.1, 0.1)
 		if rng.randf() < 0.6:
-			var len := rng.randf_range(0.5, th * 0.8)
+			var length := rng.randf_range(0.5, th * 0.8)
 			var w := rng.randf_range(0.12, 0.3)
 			var face := Basis(Vector3.UP, -a + PI * 0.5)
 			for seg in 3:
-				var sl := len / 3.0
+				var sl := length / 3.0
 				k.part(Res.box(Vector3(w * (1.0 - seg * 0.2), sl, 0.008)), "paint", Transform3D(face, Vector3(cos(a) * 2.306, tb + th - 0.2 - sl * (seg + 0.5), sin(a) * 2.306)), RUST.lerp(paint, 0.55 + seg * 0.14), false)
 	# the roof: a cone, its hatch, a vent, the finial
 	var rb := tb + th

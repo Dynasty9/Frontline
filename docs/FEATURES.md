@@ -1356,10 +1356,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   beat the flames out first.
 - A fire that's well alight lays a pall of smoke across the ground downwind - a burning vehicle, a roof, a
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
-- The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
+- The look: tongues of flame that cool from yellow-white at the root through orange to dull red at their torn
+  tips, billowing and rolling upward as they rise (`flame.gdshaderinc`: domain-warped noise, premultiplied so the
+  hot core adds light and only the cooler, sootier edge hides what's behind it). A burning vehicle's flames burn off
+  into soot at their tips, straight into its black smoke (`Vfx.fuel_flame_mat`); spilt fuel burns as a pool, broad
+  sheets of flame all over it standing on dark wet ground lit in dim wandering patches (burn shader `pool`), not a
+  ring of separate tongues. A round cooking off bursts out of the hatch as a fireball, and the first vents a narrow
+  jet of flame topped with black smoke (`Vfx.jet_flame_mat`); a fuel blast's smoke stays black wherever it goes off.
+  A burning hedge's or tree's leaves char in clumps and ash away rather than standing as black lace. Sparks
   swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
   what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
-  leans little; a house or timber grey-brown billows; a tree or hedge thick, soft grey-white smoke (the water in
+  leans little; a house or timber grey-brown billows; a tree or hedge a soft grey-white haze (the water in
   green wood boiling off with it); a grass fire thin, pale tan smoke that the wind lays over low, rising off the
   burning front rather than the black ground behind it. As a fire dies its smoke pales to the thin grey of
   smouldering, and the pall over it (`SmokePlumes`) and its shade on the ground follow the same kind; and a flickering light that matters most
@@ -3531,6 +3538,8 @@ paratroopers', `paradrop.gd`).
   times a second.
 
 ## Battle recordings and browser spectators
+
+Every battle is kept as a replay StarCraft's way: its set-up plus every order, ping and hand on the controls (a `.flr` file of a few kilobytes), played again exactly when watched. **Replays** in the menu lists them; watching starts the battle playing in a background process and the viewer follows it with pause, speeds to 16x, a timeline, either side's view and instant seeks to anything already played. A replay plays only in the version it was made in, and says which. See "Replays from orders" in [REPLAYS.md](REPLAYS.md).
 
 Hosts save seekable observer recordings. Unchanged scenery is cached and completed chunks are encoded on a worker so recording does less work on the simulation thread. Listed public battles can broadcast only a few seconds behind play; the website lists broadcasts and seven days of replays when persistent recording storage is enabled. The browser uses the game renderer, with camera controls, pause, speed and a timeline. Private battles stay local. Recordings are not independently verified. See [REPLAYS.md](REPLAYS.md) for the format, deployment and limitations.
 

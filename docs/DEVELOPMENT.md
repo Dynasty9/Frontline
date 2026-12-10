@@ -321,11 +321,13 @@ Scenarios, AI-vs-AI battles and missions run offline: they take no port, so any 
                                                       client to join
 --test-port=N                                         (with --fixed-fps 30) take orders over a local socket: see
                                                       "The test port"; 0 takes any free port
---scenario=cover|lean|alley|grenade|tank|gunnery|drone|tunnel|heli|defense|air|support|showroom|wrecks|trenches|poses|attack|solo
+--scenario=cover|lean|alley|grenade|tank|gunnery|mgfire|drone|tunnel|heli|defense|air|support|showroom|wrecks|trenches|poses|attack|solo
                                                       (attack: two squads and a gun team attack a walled yard;
                                                       solo: one squad against a stronger position;
                                                       gunnery: a tank and men frozen standing, kneeling and lying
-                                                      at 25-120 m, for its guns laid by hand: --pilot=tank)
+                                                      at 25-120 m, for its guns laid by hand: --pilot=tank;
+                                                      mgfire: a Humvee's .50, a minigun car and a technical
+                                                      firing on frozen men, for gunfire footage)
 --play --select-first --tactical --nohud              command a scenario's Coalition side / select a squad /
                                                       open the tactical map / hide the HUD (perf tests)
 --focus-struct=kind[,n] [--select-struct]            camera on a structure of a kind (and select it: its info panel)
@@ -612,6 +614,19 @@ that runs past four times its usual time (or five minutes) is taken to have hung
 its output so far printed under `TIMED OUT`, so the log names it; every two minutes a line says what's still running.
 When a file grows by a lot, or a new one arrives (counted as a middling one until then), refresh the times on a quiet
 machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a time, as on CI's four cores).
+
+Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
+`--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
+runs at its own pace, and the sides listed get no AI commander (`scripts/game/bot_api.gd`, serving
+`bot_view.gd`). The test port has the same view for tests that step time: `load {battle: true, bot_sides: [0, 1],
+names}`, then `observe {team}` (that side's fogged view), `act {team, orders}` (its orders, checked, with a result
+for each), `rules {team}`, `spot {team, kind, near}` and `score`. The runner and the MCP server are in
+`tools/arena/`. `--record-orders=FILE` keeps such a battle as its set-up and every input, tick by tick (as every
+battle a host records is kept: `BattleOrders`), and `--play-orders=FILE` plays it again exactly from them
+(`scripts/game/order_feed.gd`; `--check-replay=FOLDER` compares it with a recording at every checkpoint;
+`--watch=FILE` watches it as the menu's Replays does): "Replays from orders" in [REPLAYS.md](REPLAYS.md).
+Anything new that reaches the battle from outside it (a player's input that isn't an order) must be logged where it
+comes in (`World.log_input`) and given again in `OrderFeed._give`, or replays of battles that use it diverge.
 
 #### Unit tests
 

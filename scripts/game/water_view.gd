@@ -507,17 +507,17 @@ static func scenery_river_tips(rivers: Array, half: float) -> PackedVector4Array
 				for side: float in [-1.0, 1.0]:
 					if absf(b[axis] - a[axis]) < 0.001:
 						continue
-					var t: float = (half * side - a[axis]) / (b[axis] - a[axis])
-					if t < 0.0 or t > 1.0:
+					var t_v: float = (half * side - a[axis]) / (b[axis] - a[axis])
+					if t_v < 0.0 or t_v > 1.0:
 						continue
-					var p := a.lerp(b, t)
+					var p := a.lerp(b, t_v)
 					if absf(p[1 - axis]) > half:
 						continue
-					var duplicate := false
+					var is_dup := false
 					for tip in tips:
 						if Vector2(tip.x, tip.y).distance_squared_to(p) < 0.01:
-							duplicate = true
-					if duplicate:
+							is_dup = true
+					if is_dup:
 						continue
 					var direction := (b - a).normalized()
 					if direction[axis] * side < 0.0:
@@ -581,8 +581,8 @@ static func flow_image(rivers: Array) -> Image:
 				var cy := (ty + 0.5) * res - MapDims.HALF
 				for tx in range(maxi(0, floori(lo.x)), mini(n, ceili(hi.x) + 1)):
 					var off := Vector2((tx + 0.5) * res - MapDims.HALF, cy) - a
-					var t := clampf(off.dot(dir), 0.0, seg)
-					off -= dir * t
+					var t_v := clampf(off.dot(dir), 0.0, seg)
+					off -= dir * t_v
 					var d := off.length()
 					var i := ty * n + tx
 					if d > reach or d >= best[i]:
@@ -591,7 +591,7 @@ static func flow_image(rivers: Array) -> Image:
 					data[i * 4] = dir.x
 					data[i * 4 + 1] = dir.y
 					data[i * 4 + 2] = 2.0 + (d if dir.cross(off) >= 0.0 else -d) / hw
-					data[i * 4 + 3] = arc + t
+					data[i * 4 + 3] = arc + t_v
 			arc += seg
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBAF, data.to_byte_array())
 	img.convert(Image.FORMAT_RGBAH)  # (half the memory; still fine to a metre down a long river)

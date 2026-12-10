@@ -663,9 +663,9 @@ func structure_changed(st, added := true) -> void:
 	# Long walls affect a strip of ground, not the large square around their
 	# circumscribed circle. Include every cover part and the footprint so thrown
 	# works, rubble and trench ends keep their existing cover behaviour.
-	var center := Vector2(st.position.x, st.position.z)
+	var center_v := Vector2(st.position.x, st.position.z)
 	var extent := _rotated_extent(st.foot, st.yaw)
-	var bounds := Rect2(center - extent, extent * 2.0)
+	var bounds := Rect2(center_v - extent, extent * 2.0)
 	var basis := Basis(Vector3.UP, st.yaw)
 	for part in st.parts:
 		if not part.cover:
@@ -882,7 +882,7 @@ class CoverJob:
 			var best := NONE
 			var bdir := 255
 			var rub := 0
-			var tr := 0
+			var tr_v := 0
 			var hit := false  # the cell is inside a wall or building
 			# the structures within 1.6 m (World.structures_near: its buckets, in
 			# its order, each structure once)
@@ -906,7 +906,7 @@ class CoverJob:
 							if seg[s * 4 + 2] != seg[s * 4 + 3]:
 								in_trench = in_trench or TrenchNet.sd_seg(seg[s * 4 + 2], seg[s * 4 + 3], c) < 0.0
 							if in_trench:
-								tr = maxi(tr, dug[s])
+								tr_v = maxi(tr_v, dug[s])
 						if rub_of[s] == 1:
 							# (Defs.point_in_obb)
 							var d := Vector2(c.x, c.z) - obb[s * 5]
@@ -972,7 +972,7 @@ class CoverJob:
 				best = bc
 				bdir = OMNI if bc == LIGHT else 255
 			out[q * 5] = rub
-			out[q * 5 + 1] = tr
+			out[q * 5 + 1] = tr_v
 			out[q * 5 + 2] = 1 if hit else 0
 			out[q * 5 + 3] = best + 1
 			out[q * 5 + 4] = bdir

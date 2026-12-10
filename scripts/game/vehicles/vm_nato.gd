@@ -16,14 +16,14 @@ const BAG := Color(0.38, 0.37, 0.27)  # canvas bags and covers
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"hunter":
-			_hunter(k, team, "", seed)
+			_hunter(k, team, "", rng_seed)
 		"hunter_hmg":
-			_hunter(k, team, "hmg", seed)
+			_hunter(k, team, "hmg", rng_seed)
 		"hunter_gmg":
-			_hunter(k, team, "gmg", seed)
+			_hunter(k, team, "gmg", rng_seed)
 		"prowler":
 			_prowler(k, team, "")
 		"prowler_hmg":
@@ -31,41 +31,41 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 		"prowler_at":
 			_prowler(k, team, "at")
 		"marshall":
-			_marshall(k, team, seed)
+			_marshall(k, team, rng_seed)
 		"rhino":
-			_rhino(k, team, false, seed)
+			_rhino(k, team, false, rng_seed)
 		"rhino_up":
-			_rhino(k, team, true, seed)
+			_rhino(k, team, true, rng_seed)
 		"slammer":
-			_slammer(k, team, false, seed)
+			_slammer(k, team, false, rng_seed)
 		"slammer_up":
-			_slammer(k, team, true, seed)
+			_slammer(k, team, true, rng_seed)
 		"scorcher":
-			_scorcher(k, team, seed)
+			_scorcher(k, team, rng_seed)
 		"sandstorm":
 			_sandstorm(k, team)
 		"panther":
-			_panther(k, team, seed)
+			_panther(k, team, rng_seed)
 		"bobcat":
-			_bobcat(k, team, seed)
+			_bobcat(k, team, rng_seed)
 		"cheetah":
-			_cheetah(k, team, seed)
+			_cheetah(k, team, rng_seed)
 		"hemtt":
-			_hemtt(k, team, "troop", seed)
+			_hemtt(k, team, "troop", rng_seed)
 		"hemtt_cargo":
-			_hemtt(k, team, "cargo", seed)
+			_hemtt(k, team, "cargo", rng_seed)
 		"hemtt_ammo":
-			_hemtt(k, team, "ammo", seed)
+			_hemtt(k, team, "ammo", rng_seed)
 		"hemtt_repair":
-			_hemtt(k, team, "repair", seed)
+			_hemtt(k, team, "repair", rng_seed)
 		"hemtt_medical":
-			_hemtt(k, team, "medical", seed)
+			_hemtt(k, team, "medical", rng_seed)
 		"hemtt_fuel":
-			_hemtt(k, team, "fuel", seed)
+			_hemtt(k, team, "fuel", rng_seed)
 		"hemtt_cram":
-			_hemtt(k, team, "cram", seed)
+			_hemtt(k, team, "cram", rng_seed)
 		"hemtt_sam":
-			_hemtt(k, team, "sam", seed)
+			_hemtt(k, team, "sam", rng_seed)
 		"stomper":
 			_stomper(k, team)
 		_:
@@ -195,8 +195,8 @@ static func _stencil(k: VehicleModels, p: Node3D, text: String, h: float, center
 ## The vehicle's tactical number from its seed (VehicleMarkings.tactical_number):
 ## NATO numbers a vehicle by its company letter (when `company`), its platoon
 ## and its place in the platoon, as "B12".
-static func _tac(seed: int, company := true) -> String:
-	return VehicleMarkings.tactical_number(seed, ["ABCD", "123", "1234"] if company else ["123", "1234"], 3)
+static func _tac(rng_seed: int, company := true) -> String:
+	return VehicleMarkings.tactical_number(rng_seed, ["ABCD", "123", "1234"] if company else ["123", "1234"], 3)
 
 
 ## Exhaust soot, streaked back along a face from an outlet by the slipstream:
@@ -606,7 +606,7 @@ static func _rcws(k: VehicleModels, p: Node3D, pos: Vector3, gun: String, cam: S
 ## heavy doors and small thick windows, a short bonnet with a big grille, the
 ## open cargo bed behind and the spare wheel on the back. arm: "", "hmg",
 ## "gmg" (a CROWS remote weapon station on the roof).
-static func _hunter(k: VehicleModels, team: int, arm: String, seed := 0) -> void:
+static func _hunter(k: VehicleModels, team: int, arm: String, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	var m := k.root
 	var fz := -1.9
@@ -651,7 +651,7 @@ static func _hunter(k: VehicleModels, team: int, arm: String, seed := 0) -> void
 	if team >= 0:
 		# the bumper code on the bumper's ends, outboard of the shackles (the
 		# spare wheel hides the back of the bed)
-		VehicleMarkings.bumper(k, m, VehicleMarkings.bumper_code(seed, VehicleMarkings.US_INFANTRY + VehicleMarkings.US_CAVALRY), 0.08, 0.89, 1.0, -3.15, Vector3.FORWARD, 0.29)
+		VehicleMarkings.bumper(k, m, VehicleMarkings.bumper_code(rng_seed, VehicleMarkings.US_INFANTRY + VehicleMarkings.US_CAVALRY), 0.08, 0.89, 1.0, -3.15, Vector3.FORWARD, 0.29)
 	# --- the crew capsule: vertical lower sides, the upper sides leaning in,
 	# a lightly raked windscreen
 	var lo := [-1.2, -0.98, 1.2, -0.98, 1.2, 1.62, -1.2, 1.62]
@@ -877,7 +877,7 @@ static func _axles(k: VehicleModels, m: Node3D, x: float, zs: Array, r: float, w
 ## big wheels, the long raked glacis with the trim vane folded on it, the
 ## driver forward left beside the engine, the troop compartment and its ramp
 ## at the back, the two-man turret mid-hull.
-static func _marshall(k: VehicleModels, team: int, seed := 0) -> void:
+static func _marshall(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	var m := k.root
 	var wr := 0.6
@@ -1007,7 +1007,7 @@ static func _marshall(k: VehicleModels, team: int, seed := 0) -> void:
 		k._box(t, Vector3(0.06, 0.3, 0.9), Vector3(s * 1.0, 0.36, 0.55), cam, null, Vector3(0, 0, s * 0.18))
 		if team >= 0:
 			# the tactical code on the turret's side plates
-			_stencil(k, t, _tac(seed), 0.18, Vector3(s * 1.0295, 0.3654, 0.55), Vector3(0, 0, -s), Vector3(s * 0.984, 0.179, 0))
+			_stencil(k, t, _tac(rng_seed), 0.18, Vector3(s * 1.0295, 0.3654, 0.55), Vector3(0, 0, -s), Vector3(s * 0.984, 0.179, 0))
 	# the bustle basket: an open wire basket on brackets off the turret's
 	# back, the crew's kit stowed in it
 	_bustle_basket(k, t, Vector3(0, 0.2, 1.68), Vector3(1.5, 0.3, 0.5), 1.36, cam)
@@ -1021,7 +1021,7 @@ static func _marshall(k: VehicleModels, team: int, seed := 0) -> void:
 ## big turret set mid-rear with its long bustle and the long 120 mm with a
 ## fume extractor. up: reactive armour on the nose and turret, slat cages
 ## along the sides and over the back, and a remote .50 on the turret roof.
-static func _rhino(k: VehicleModels, team: int, up: bool, seed := 0) -> void:
+static func _rhino(k: VehicleModels, team: int, up: bool, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	var m := k.root
 	var wr := 0.6
@@ -1128,7 +1128,7 @@ static func _rhino(k: VehicleModels, team: int, up: bool, seed := 0) -> void:
 			# hangs reactive bricks there instead), the turret number on it.
 			var face := _xy_module(k, t, s, 0.15, 1.2, Vector2(1.168, 0.06), Vector2(0.986, 0.8), 0.1, cam, Vector2i(4, 2), 0.06)
 			if team >= 0:
-				_stencil(k, t, _tac(seed, false), 0.24, face, Vector3(0, 0, -s), Vector3(s * 0.971, 0.239, 0))
+				_stencil(k, t, _tac(rng_seed, false), 0.24, face, Vector3(0, 0, -s), Vector3(s * 0.971, 0.239, 0))
 	_bustle_basket(k, t, Vector3(0, 0.28, 2.5), Vector3(2.0, 0.36, 0.46), 2.26, cam)
 	k._bag(t, Vector3(0.8, 0.36, 0.38), Vector3(0.45, 0.47, 2.5), "canvas", BAG, Vector3(0, -0.1, 0))
 	# the crosswind sensor on its mast
@@ -1316,7 +1316,7 @@ static func _mk_hull(k: VehicleModels, team: int, cam: String, era: bool) -> voi
 ## ball-and-chain curtain hanging under it, sights, cupola, smoke dischargers,
 ## 120 mm with its thermal sleeve and fume extractor. up: reactive armour on
 ## the turret sides and a remote .50 on the roof.
-static func _mk_turret(k: VehicleModels, team: int, cam: String, up: bool, seed := 0) -> void:
+static func _mk_turret(k: VehicleModels, team: int, cam: String, up: bool, rng_seed := 0) -> void:
 	var m := k.root
 	var t := k._pivot(m, Vector3(0, 1.9, 0.75))
 	k.turret = t
@@ -1422,7 +1422,7 @@ static func _mk_turret(k: VehicleModels, team: int, cam: String, up: bool, seed 
 		_xy_module(k, t, s, 0.3, 1.5, Vector2(1.6, 0.04), Vector2(1.42, 0.78), 0.08, cam, Vector2i(4, 2), 0.0)
 		if not up and team >= 0:
 			# the tactical number on the module, above its channel
-			_stencil(k, t, _tac(seed, false), 0.22, Vector3(s * 1.551, 0.579, 0.3), Vector3(0, 0, -s), Vector3(s * 0.972, 0.236, 0))
+			_stencil(k, t, _tac(rng_seed, false), 0.22, Vector3(s * 1.551, 0.579, 0.3), Vector3(0, 0, -s), Vector3(s * 0.972, 0.236, 0))
 		_xy(k, t, s, 0.3, 1.52, Vector2(1.52, 0.38), Vector2(1.51, 0.44), 0.06, 0.09, "gunmetal_w", null, false)
 		VehicleMounts.basket(k, t, Vector3(s * 1.66, 0.425, 2.05), Vector3(0.3, .32, 1.3), "paint", STOW)
 		k._bag(t, Vector3(0.24, 0.34, 1.2), Vector3(s * 1.64, 0.62, 2.05), "canvas", BAG if s < 0 else STOW)
@@ -1456,10 +1456,10 @@ static func _chain(k: VehicleModels, p: Node3D, top: Vector3) -> void:
 
 
 ## M2A1 Slammer: the Merkava IV. up: the urban package (ERA, remote .50).
-static func _slammer(k: VehicleModels, team: int, up: bool, seed := 0) -> void:
+static func _slammer(k: VehicleModels, team: int, up: bool, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	_mk_hull(k, team, cam, up)
-	_mk_turret(k, team, cam, up, seed)
+	_mk_turret(k, team, cam, up, rng_seed)
 	# (no air-recognition panel: on the bustle's roof it was the loudest
 	# patch on the tank from the battle camera, and the hull has no deck it
 	# lies flat on: the bustle and its chains sweep the roof aft, the
@@ -1473,7 +1473,7 @@ static func _slammer(k: VehicleModels, team: int, up: bool, seed := 0) -> void:
 ## M4 Scorcher: the Merkava IV hull under a tall boxy M109A7-style turret set
 ## aft, the long 155 mm on k.elev (pivot at the trunnion, raises to fire), a
 ## travel lock on the glacis, the commander's remote .50 on the roof.
-static func _scorcher(k: VehicleModels, team: int, seed := 0) -> void:
+static func _scorcher(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	var m := k.root
 	_mk_hull(k, team, cam, false)
@@ -1496,7 +1496,7 @@ static func _scorcher(k: VehicleModels, team: int, seed := 0) -> void:
 	_weld(k, t, _loop(b0, 0.7), cam)
 	if team >= 0:
 		for s: float in [-1.0, 1.0]:
-			_stencil(k, t, _tac(seed, false), 0.26, Vector3(s * 1.541, 0.98, 2.0), Vector3(0, 0, -s), Vector3(s * 0.991, 0.137, 0))
+			_stencil(k, t, _tac(rng_seed, false), 0.26, Vector3(s * 1.541, 0.98, 2.0), Vector3(0, 0, -s), Vector3(s * 0.991, 0.137, 0))
 	# side doors, roof hatches, the commander's cupola with a remote .50
 	for s: float in [-1.0, 1.0]:
 		# each door's face turned out of its own side, the grab bar near its front
@@ -1606,7 +1606,7 @@ static func _sandstorm(k: VehicleModels, team: int) -> void:
 ## the big hydraulic ramp at the back. Its roof is at y 2.32. cupola: the
 ## commander's cupola and the roof hatches; stow: the stowage rack at the back
 ## of the roof (leave them off where a turret or a crane sits).
-static func _namer_hull(k: VehicleModels, team: int, cam: String, cupola := true, stow := true, seed := 0) -> void:
+static func _namer_hull(k: VehicleModels, team: int, cam: String, cupola := true, stow := true, rng_seed := 0) -> void:
 	var m := k.root
 	_mk_running(k, m)
 	var roof := 2.32
@@ -1675,7 +1675,7 @@ static func _namer_hull(k: VehicleModels, team: int, cam: String, cupola := true
 			_xy_module(k, m, s, z, 0.8, Vector2(1.78, 1.24), Vector2(1.76, 1.8), 0.1, cam, Vector2i(3, 2))
 			var face := _xy_module(k, m, s, z, 0.8, Vector2(1.76, 1.8), Vector2(1.66, 2.32), 0.1, cam, Vector2i(3, 2))
 			if i == 1 and team >= 0:
-				_stencil(k, m, _tac(seed, false), 0.22, face, Vector3(0, 0, -s), Vector3(s * 0.982, 0.189, 0))
+				_stencil(k, m, _tac(rng_seed, false), 0.22, face, Vector3(0, 0, -s), Vector3(s * 0.982, 0.189, 0))
 		VehicleFittings.tow_cable(k, m, [Vector3(s * 1.8, 1.4, -2.9), Vector3(s * 1.8, 1.4, -0.6)], 0.028, 0.04)
 		_taillight(k, m, Vector3(s * 1.4, 1.6, 3.8))
 		_shackle(k, m, Vector3(s * 0.85, 0.85, 3.6), 1.0)
@@ -1721,9 +1721,9 @@ static func _namer_hull(k: VehicleModels, team: int, cam: String, cupola := true
 
 ## IFV-6c Panther: the Namer with a remote station carrying a 12.7 mm and a
 ## 40 mm grenade machine gun.
-static func _panther(k: VehicleModels, team: int, seed := 0) -> void:
+static func _panther(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var cam := _cam(team)
-	_namer_hull(k, team, cam, true, true, seed)
+	_namer_hull(k, team, cam, true, true, rng_seed)
 	_rcws(k, k.root, Vector3(-0.5, 2.32, -0.05), "both", cam, 1.15, "gmg")
 	# an air-recognition panel folded on the roof between the remote station
 	# and the troop hatches, clear of the cupola
@@ -1736,10 +1736,10 @@ static func _panther(k: VehicleModels, team: int, seed := 0) -> void:
 ## CRV-6e Bobcat: the Namer as an engineering / recovery vehicle: a dozer
 ## blade on push arms across the nose, the recovery crane's boom folded along
 ## the roof, its winch, tools, and a remote .50.
-static func _bobcat(k: VehicleModels, team: int, seed := 0) -> void:
+static func _bobcat(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	var m := k.root
-	_namer_hull(k, team, cam, true, false, seed)
+	_namer_hull(k, team, cam, true, false, rng_seed)
 	# the dozer blade, raised for travel: a mouldboard curved hollow toward
 	# the soil (the cutting edge forward at its foot, the face sweeping back
 	# and up and the top lip curling forward again, so it rolls the earth
@@ -1808,10 +1808,10 @@ static func _bobcat(k: VehicleModels, team: int, seed := 0) -> void:
 ## IFV-6a Cheetah: the Namer under a Marksman-style twin 35 mm turret: a large
 ## box with a gun on each side, the search radar on its mast at the back, the
 ## tracking radar in front, two four-round missile boxes.
-static func _cheetah(k: VehicleModels, team: int, seed := 0) -> void:
+static func _cheetah(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var cam := _cam(team)
 	var m := k.root
-	_namer_hull(k, team, cam, false, false, seed)
+	_namer_hull(k, team, cam, false, false, rng_seed)
 	var t := k._pivot(m, Vector3(0, 2.32, 0.95))
 	k.turret = t
 	VehicleMounts.turret_ring(k, t, Vector3(0, 0.05, 0), 1.15, 1.2, 0.1, "gunmetal_w", null, 20)
@@ -1855,7 +1855,7 @@ static func _cheetah(k: VehicleModels, team: int, seed := 0) -> void:
 	k._cyl(t, 0.36, 0.36, 0.3, Vector3(0, 1.08, -0.65), Vector3(PI / 2, 0, 0), cam, null, 16)
 	# (the dish behind its radome: a fibreglass cover in pale grey, not the
 	# black hole a bare dark disc read as; a wreck keeps the dark disc)
-	k._cyl(t, 0.3, 0.3, 0.04, Vector3(0, 1.08, -0.82), Vector3(PI / 2, 0, 0), "plain_dark" if k.wreck else "plastic", null if k.wreck else VmCsat.RADOME, 16, false)
+	k._cyl(t, 0.3, 0.3, 0.04, Vector3(0, 1.08, -0.82), Vector3(PI / 2, 0, 0), "plain_dark" if k.wreck else "plastic", (null as Variant) if k.wreck else VmCsat.RADOME, 16, false)
 	VehicleMounts.sight(k, t, Vector3(-0.6, 1.05, -0.7), Vector3(0.3, 0.26, 0.3), [Rect2(Vector2(0, 0.02), Vector2(0.22, 0.14))], cam)
 	# hatches, the search radar on its folding mast at the back
 	VehicleFittings.hatch(k, t, Vector3(0.5, 0.95, 0.4), 0.28, cam, null, 1.0, 0.06)
@@ -2035,7 +2035,7 @@ static func _hemtt_tail(k: VehicleModels, paint: Color, z1: float) -> void:
 ## (crates and pallets), "ammo" (ammunition pallets and a loading crane),
 ## "repair" (a workshop box), "medical" (an ambulance box with red crosses),
 ## "fuel" (a tanker), "sam" (the Defender's missile battery and radar: VmSam).
-static func _hemtt(k: VehicleModels, team: int, body: String, seed := 0) -> void:
+static func _hemtt(k: VehicleModels, team: int, body: String, rng_seed := 0) -> void:
 	var m := k.root
 	var paint := Color(0.3, 0.32, 0.23) if team != 1 else Color(0.46, 0.42, 0.32)
 	var cam := "camo_tank" if team != 1 else "camo_tank_rebel"
@@ -2044,7 +2044,7 @@ static func _hemtt(k: VehicleModels, team: int, body: String, seed := 0) -> void
 	if team >= 0:
 		# the bumper code on the front bumper either side of the pintle, and on
 		# the back one's (but where the ambulance's wide step covers it)
-		var code := VehicleMarkings.bumper_code(seed, VehicleMarkings.US_ARMOR + VehicleMarkings.US_INFANTRY)
+		var code := VehicleMarkings.bumper_code(rng_seed, VehicleMarkings.US_ARMOR + VehicleMarkings.US_INFANTRY)
 		VehicleMarkings.bumper(k, m, code, 0.08, 0.33, 0.97, -5.26, Vector3.FORWARD, 0.28)
 		if body != "medical":
 			VehicleMarkings.bumper(k, m, code, 0.07, 0.32, 0.9, 5.19, Vector3.BACK, 0.26)

@@ -411,8 +411,8 @@ static func track_guard(k: VehicleModels, parent: Node3D, center: Vector3, size:
 	var hz := size.z * 0.5
 	var bevel := minf(size.y * 0.35, 0.012)
 	k._add(mount, BevelMesh.make(size, bevel), mat, col, Vector3.ZERO)
-	var bead := size.y * 0.55
-	VehicleBody.rod(k, mount, Vector3(s * hx, 0, -hz), Vector3(s * hx, 0, hz), bead, mat, col, 6, false)
+	var bead_v := size.y * 0.55
+	VehicleBody.rod(k, mount, Vector3(s * hx, 0, -hz), Vector3(s * hx, 0, hz), bead_v, mat, col, 6, false)
 	if valance > 0.0:
 		k._box(mount, Vector3(size.y * 0.8, valance, size.z), Vector3(s * hx, -valance * 0.5, 0), mat, col)
 	# Butt straps across the top where the pressed sections meet.
@@ -452,8 +452,8 @@ static func track_guard(k: VehicleModels, parent: Node3D, center: Vector3, size:
 		var length := near.distance_to(far)
 		var pitch := atan2(guard.y, guard.x) * end
 		k._add(mount, BevelMesh.make(Vector3(size.x, size.y, length), bevel), mat, col, (near + far) * 0.5, Vector3(pitch, 0, 0))
-		VehicleBody.rod(k, mount, near + Vector3(s * hx, 0, 0), far + Vector3(s * hx, 0, 0), bead, mat, col, 6, false)
-		VehicleBody.rod(k, mount, near + Vector3(-hx * 0.8, -hy - bead * 0.6, 0), near + Vector3(hx * 0.8, -hy - bead * 0.6, 0), bead * 1.1, "metal_dark", null, 6, false)
+		VehicleBody.rod(k, mount, near + Vector3(s * hx, 0, 0), far + Vector3(s * hx, 0, 0), bead_v, mat, col, 6, false)
+		VehicleBody.rod(k, mount, near + Vector3(-hx * 0.8, -hy - bead_v * 0.6, 0), near + Vector3(hx * 0.8, -hy - bead_v * 0.6, 0), bead_v * 1.1, "metal_dark", null, 6, false)
 	k._fold(mount)
 
 

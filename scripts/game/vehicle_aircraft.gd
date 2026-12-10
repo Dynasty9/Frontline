@@ -56,10 +56,10 @@ static func duct(k: VehicleModels, parent: Node3D, lip: PackedVector3Array, back
 	var data := [[], [], []]
 	for i in lip.size():
 		var j := (i + 1) % lip.size()
-		var normal := (li[i] - lip[i]).cross(lip[j] - lip[i]).normalized()
-		if normal.z * facing < 0.0:
-			normal = -normal
-		VehicleSurface._quad(data, lip[i], lip[j], li[j], li[i], normal)
+		var normal2 := (li[i] - lip[i]).cross(lip[j] - lip[i]).normalized()
+		if normal2.z * facing < 0.0:
+			normal2 = -normal2
+		VehicleSurface._quad(data, lip[i], lip[j], li[j], li[i], normal2)
 	k._add(parent, VehicleSurface._mesh(data), material, col, Vector3.ZERO)
 	var center := VehicleModels._centroid(bi)
 	var vs := PackedVector3Array()
@@ -521,7 +521,7 @@ static func _sensor_head(k: VehicleModels, parent: Node3D, piece: Array, mat: St
 	k._add(parent, VehicleProfiles.loft(rings, 20.0), mat, col, Vector3.ZERO)
 	var look := Vector3(0, -0.5, -0.866)
 	var best := -2.0
-	var face := []
+	var face_v := []
 	for j in rings.size() - 1:
 		var a: PackedVector3Array = rings[j]
 		var b: PackedVector3Array = rings[j + 1]
@@ -534,14 +534,14 @@ static func _sensor_head(k: VehicleModels, parent: Node3D, piece: Array, mat: St
 			normal = -normal
 		if normal.dot(look) > best:
 			best = normal.dot(look)
-			face = [a[5], a[6], b[6], b[5], normal]
-	if face.is_empty():
+			face_v = [a[5], a[6], b[6], b[5], normal]
+	if face_v.is_empty():
 		return
-	var c0: Vector3 = face[0]
-	var c1: Vector3 = face[1]
-	var c2: Vector3 = face[2]
-	var c3: Vector3 = face[3]
-	var n: Vector3 = face[4]
+	var c0: Vector3 = face_v[0]
+	var c1: Vector3 = face_v[1]
+	var c2: Vector3 = face_v[2]
+	var c3: Vector3 = face_v[3]
+	var n: Vector3 = face_v[4]
 	var front := (c0 + c1) * 0.5
 	var rear := (c2 + c3) * 0.5
 	var across := (c1 - c0).normalized() if c0.distance_to(c1) > 0.001 else (c2 - c3).normalized()
@@ -760,13 +760,13 @@ static func trailing_gear(k: VehicleModels, parent: Node3D, pivot: Vector3, stru
 	if hub != null and hub_radius > 0.0:
 		# a dished, faceted cover over the hub, in the wheel pivot's own axes
 		var t := hub_radius * 0.135
-		var face := Vector3(side * (half + t * 0.25), 0, 0)
+		var face_v := Vector3(side * (half + t * 0.25), 0, 0)
 		var prof := [Vector2(hub_radius * 0.97, -t * 0.5), Vector2(hub_radius, -t * 0.2), Vector2(hub_radius * 0.96, t * 0.2), Vector2(hub_radius * 0.78, t * 0.5), Vector2(hub_radius * 0.3, t * 0.6), Vector2(0, t * 0.6)]
-		k._add(hub, VehicleProfiles.revolve(prof, maxi(hub_segments, 4), 25.0), fairing_mat, fairing_col, face, Vector3(0, side * PI / 2, 0))
-		VehicleBody.cylinder(k, hub, hub_radius * 0.13, hub_radius * 0.15, t * 0.5, face + Vector3(side * t * 0.8, 0, 0), Vector3(0, 0, PI / 2), "metal_dark", null, 6, false)
+		k._add(hub, VehicleProfiles.revolve(prof, maxi(hub_segments, 4), 25.0), fairing_mat, fairing_col, face_v, Vector3(0, side * PI / 2, 0))
+		VehicleBody.cylinder(k, hub, hub_radius * 0.13, hub_radius * 0.15, t * 0.5, face_v + Vector3(side * t * 0.8, 0, 0), Vector3(0, 0, PI / 2), "metal_dark", null, 6, false)
 		for i in 4:
 			var a := TAU * float(i) / 4.0 + PI / 4.0
-			VehicleBody.fastener(k, hub, face + Vector3(side * t * 0.56, sin(a) * hub_radius * 0.55, cos(a) * hub_radius * 0.55), Vector3(side, 0, 0), hub_radius * 0.05)
+			VehicleBody.fastener(k, hub, face_v + Vector3(side * t * 0.56, sin(a) * hub_radius * 0.55, cos(a) * hub_radius * 0.55), Vector3(side, 0, 0), hub_radius * 0.05)
 
 
 ## A helicopter's tail wheel (Black Hawk, Apache, Ka-50/52, Comanche): a shock
@@ -831,10 +831,10 @@ static var _cells := {}
 ## stand under 5 mm proud of its face. Every lip is one cached mesh and every
 ## cap another, so a dispenser costs four parts whatever its count.
 ## Registers nothing.
-static func dispenser(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, face: Vector3, rows: int, cols: int, mat := "gunmetal_w", col: Variant = null, field := Vector2.ZERO) -> void:
+static func dispenser(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, rotation: Vector3, face_v: Vector3, rows: int, cols: int, mat := "gunmetal_w", col: Variant = null, field := Vector2.ZERO) -> void:
 	var m := k._pivot(parent, center)
 	m.rotation = rotation
-	var f := face.normalized()
+	var f := face_v.normalized()
 	var u := Vector3.BACK if absf(f.z) < 0.5 else Vector3.RIGHT
 	var v := f.cross(u)
 	var depth := absf(size.dot(f)) * 0.5
@@ -1048,10 +1048,10 @@ static func refuel_receptacle(k: VehicleModels, parent: Node3D, center: Vector3,
 			VehicleBody.rod(k, parent, at - axis * hw * 0.12, at + axis * hw * 0.12, minf(0.006, hw * 0.05), "metal_dark", null, 6, false)
 	if lead != 0.0 and not k.wreck:
 		var start := (reach + 0.02) * signf(lead)
-		var lines := [[], [], []]
+		var lines_v := [[], [], []]
 		for s: float in [-1.0, 1.0]:
-			_stripe(lines, surface, Vector2(start, s * hw * 0.8), Vector2(start + lead, s * hw * 0.32), clampf(size.y * 0.09, 0.02, 0.05), 0.008, clampi(ceili(absf(lead) / 0.15), 1, 10) if curved else 1)
-		k._add(parent, VehicleSurface._mesh(lines), "paint", lead_col, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+			_stripe(lines_v, surface, Vector2(start, s * hw * 0.8), Vector2(start + lead, s * hw * 0.32), clampf(size.y * 0.09, 0.02, 0.05), 0.008, clampi(ceili(absf(lead) / 0.15), 1, 10) if curved else 1)
+		k._add(parent, VehicleSurface._mesh(lines_v), "paint", lead_col, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 
 
 # --- bombs ------------------------------------------------------------------------------
@@ -1239,19 +1239,19 @@ static func chin_turret(k: VehicleModels, turret: Node3D, drum: Vector3, drum_ra
 	k._box(turret, Vector3(cs.x + 0.004, cs.y + 0.004, 0.006), cradle + Vector3(0, 0, -cs.z * 0.22), "plain_dark", null, Vector3.ZERO, false)
 	var arm := clampf(cs.x * 0.1, 0.012, 0.03)
 	var tz := clampf(drum.z, cradle.z - cs.z * 0.4, cradle.z + cs.z * 0.4)
-	var tr := clampf(cs.y * 0.3, 0.025, 0.08)
-	var arm_d := clampf(tr * 2.6, 0.06, cs.z * 0.6)
+	var tr_v := clampf(cs.y * 0.3, 0.025, 0.08)
+	var arm_d := clampf(tr_v * 2.6, 0.06, cs.z * 0.6)
 	if not ball:
 		# the yoke: an arm down each side of the cradle to its trunnion, the
 		# trunnion's boss and cap
 		var arm_top := bottom - 0.006
-		var arm_bot := cradle.y - tr * 0.9
+		var arm_bot := cradle.y - tr_v * 0.9
 		if arm_top - arm_bot > 0.02:
 			for s: float in [-1.0, 1.0]:
 				var ax := s * (cs.x * 0.5 + arm * 0.5 + 0.004)
 				k._add(turret, BevelMesh.make(Vector3(arm, arm_top - arm_bot, arm_d), arm * 0.3), "gunmetal_w", null, Vector3(cradle.x + ax, (arm_top + arm_bot) * 0.5, tz))
-				VehicleBody.cylinder(k, turret, tr, tr, arm * 1.2, Vector3(cradle.x + ax + s * arm * 0.4, cradle.y, tz), Vector3(0, 0, PI / 2), "metal_dark", null, 10, false)
-				VehicleBody.fastener(k, turret, Vector3(cradle.x + ax + s * (arm + 0.003), cradle.y, tz), Vector3(s, 0, 0), tr * 0.45)
+				VehicleBody.cylinder(k, turret, tr_v, tr_v, arm * 1.2, Vector3(cradle.x + ax + s * arm * 0.4, cradle.y, tz), Vector3(0, 0, PI / 2), "metal_dark", null, 10, false)
+				VehicleBody.fastener(k, turret, Vector3(cradle.x + ax + s * (arm + 0.003), cradle.y, tz), Vector3(s, 0, 0), tr_v * 0.45)
 		# the elevation jack from the drum's underside to the cradle's back,
 		# where the cradle hangs clear below the drum
 		if bottom - (cradle.y + cs.y * 0.5) > 0.04:

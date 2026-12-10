@@ -80,6 +80,14 @@ export function sitePages(): PageMeta[] {
       listed: true,
     },
     {
+      path: "/labs",
+      title: titled("Frontline Labs"),
+      description:
+        "Frontline Labs: language models each write a program to command a real Frontline battle, and every week they play each other. The latest results, with how sure each one is.",
+      image: "/media/hero.jpg",
+      listed: true,
+    },
+    {
       path: "/manual",
       title: titled("Field Manual"),
       description:

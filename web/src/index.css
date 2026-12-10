@@ -494,3 +494,99 @@
         animation: none;
     }
 }
+
+/* Frontline Labs (/labs): the AI benchmark's report, on the site's own
+   topographic map: the same amber and cream, with one instrument cyan for
+   every entrant but the leader, a faint graph grid in the hero, and a radar
+   sweep and signals running along each series in the round's ring. */
+.labs {
+    --labs-ground: var(--background);
+    --labs-ink: #edede3;
+    --labs-faint: #a3a89c;
+    --labs-rule: rgb(237 237 227 / 20%);
+    --labs-grid: rgb(237 237 227 / 7%);
+    --labs-cyan: #7fd4e8;
+    --labs-loss: #ff8066;
+    --labs-good: #8fe3a0;
+    --labs-cell: rgb(28 32 30 / 90%);
+    min-height: 100vh;
+    color: var(--labs-ink);
+}
+.labs-mono {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+}
+.labs-grid {
+    background-image:
+        linear-gradient(var(--labs-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--labs-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
+}
+.labs-plate {
+    background: rgb(12 15 14 / 72%);
+    backdrop-filter: blur(10px);
+    box-shadow:
+        inset 0 0 0 1px var(--labs-rule),
+        0 30px 80px -30px rgb(245 201 110 / 18%);
+}
+.labs-glow {
+    text-shadow:
+        0 0 24px rgb(245 201 110 / 45%),
+        0 0 80px rgb(245 201 110 / 25%);
+}
+.labs-dot-glow {
+    filter: drop-shadow(0 0 6px rgb(245 201 110 / 80%));
+}
+.labs-hatch {
+    background: repeating-linear-gradient(135deg, var(--labs-grid) 0 2px, transparent 2px 7px);
+}
+/* a radar sweep turning behind the ring */
+.labs-sweep {
+    background: conic-gradient(
+        from 0deg,
+        rgb(127 212 232 / 0%) 0deg,
+        rgb(127 212 232 / 0%) 290deg,
+        rgb(127 212 232 / 16%) 360deg
+    );
+    mask-image: radial-gradient(circle, #000 55%, transparent 71%);
+    animation: labs-sweep 6s linear infinite;
+}
+@keyframes labs-sweep {
+    to {
+        transform: rotate(1turn);
+    }
+}
+/* the leader's station pings */
+.labs-ping {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: labs-ping 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+.labs-ping-late {
+    animation-delay: 1.2s;
+}
+@keyframes labs-ping {
+    from {
+        transform: scale(1);
+        opacity: 0.9;
+    }
+    to {
+        transform: scale(3.4);
+        opacity: 0;
+    }
+}
+/* a battle's signal along its series: fades in and out at the ends */
+.labs-tracer {
+    filter: drop-shadow(0 0 4px currentColor);
+}
+@media (prefers-reduced-motion: reduce) {
+    .labs-sweep,
+    .labs-ping {
+        animation: none;
+    }
+    .labs-ping,
+    .labs-tracer {
+        display: none;
+    }
+}

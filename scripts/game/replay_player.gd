@@ -26,6 +26,17 @@ var download_progress: ProgressBar
 var playback_buttons: Array[BaseButton] = []
 var panel: PanelContainer
 var loading_backdrop: TopoBackdrop
+## A battle being simulated again from its orders while it's watched
+## (main.watch_orders): it plays from the start, and can be seeked as far as
+## it's been simulated, which the timeline shows.
+var resim := false
+var total := 0.0  # (a replay played from its orders) how long the battle went on, from its orders' end
+var simulated: ProgressBar
+## (resim) how the replay compares with the battle as played, from the
+## fingerprints in its orders (OrderFeed writes verify.json beside the recording)
+var verify: Dictionary = {}
+
+const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
 
 func _supports_replay_protocol(protocol: Variant) -> bool:
 	# v2.0.0 recordings (13) predate the six-byte vehicle aim. 14 to 18
@@ -67,6 +78,12 @@ func _ready() -> void:
 	slider.custom_minimum_size.y = 24
 	slider.tooltip_text = "Battle timeline"
 	box.add_child(slider)
+	# (behind the timeline: how far the battle has been simulated, in a replay played from its orders)
+	simulated = ProgressBar.new()
+	simulated.show_percentage = false
+	simulated.custom_minimum_size.y = 3
+	simulated.visible = false
+	box.add_child(simulated)
 	slider.drag_started.connect(func() -> void: seeking = true)
 	slider.drag_ended.connect(func(changed: bool) -> void:
 		seeking = false
@@ -84,11 +101,11 @@ func _ready() -> void:
 		playing.text = "PLAY" if speed == 0 else "PAUSE")
 	row.add_child(playing)
 	var rate := OptionButton.new()
-	for value: float in [0.25, 0.5, 1.0, 2.0, 4.0]:
+	for value: float in SPEEDS:
 		rate.add_item("%s×" % value)
 	rate.select(2)
 	rate.item_selected.connect(func(i: int) -> void:
-		speed = [0.25, 0.5, 1.0, 2.0, 4.0][i]
+		speed = SPEEDS[i]
 		follow_live = false
 		playing.text = "PAUSE")
 	row.add_child(rate)
@@ -133,8 +150,8 @@ func fetch_json(path: String) -> Dictionary:
 		var file := source.path_join("index.json" if path.is_empty() else path.trim_prefix("/chunks/") + ".json")
 		if not FileAccess.file_exists(file) or FileAccess.get_file_as_bytes(file).size() > 12 * 1024 * 1024:
 			return {}
-		var value = JSON.parse_string(FileAccess.get_file_as_string(file))
-		return value if value is Dictionary else {}
+		var value2 = JSON.parse_string(FileAccess.get_file_as_string(file))
+		return value2 if value2 is Dictionary else {}
 	var request := HTTPRequest.new()
 	request.timeout = 20
 	request.body_size_limit = 12 * 1024 * 1024
@@ -187,17 +204,17 @@ func _upgrade_legacy_snapshots(state: Dictionary) -> void:
 	var snapshots := []
 	for packet: PackedByteArray in state.snapshots:
 		var upgraded := packet.slice(0, 4)
-		var offset := 4
-		while offset < packet.size():
-			var id := packet.decode_u32(offset)
-			var length: int = packet[offset + 4]
+		var ofs := 4
+		while ofs < packet.size():
+			var id := packet.decode_u32(ofs)
+			var length: int = packet[ofs + 4]
 			var vehicle: bool = record_kinds[id] == "vehicle"
-			upgraded.append_array(packet.slice(offset, offset + 4))
+			upgraded.append_array(packet.slice(ofs, ofs + 4))
 			upgraded.append(34 if vehicle else length)
-			upgraded.append_array(packet.slice(offset + 5, offset + 5 + length))
+			upgraded.append_array(packet.slice(ofs + 5, ofs + 5 + length))
 			if vehicle:
 				upgraded.append_array(PackedByteArray([0, 128, 0, 0, 0, 0])) # i16 -32768, 0, 0, little-endian
-			offset += 5 + length
+			ofs += 5 + length
 		snapshots.append(upgraded)
 	state.snapshots = snapshots
 
@@ -270,20 +287,26 @@ func _refresh() -> void:
 	refreshing = false
 	poll_at = Time.get_ticks_msec() + 500
 	if next.is_empty():
-		label.text = "Recording unavailable. Retrying…"
+		label.text = "Simulating the battle from its orders…" if resim else "Recording unavailable. Retrying…"
 		return
 	if next.get("format") != 1 or not _supports_replay_protocol(next.get("protocol")) or not next.get("chunks") is Array:
 		failed = true
 		label.text = "This recording needs a different version of Frontline."
 		return
 	manifest = next
+	if resim:
+		var checks: Variant = JSON.parse_string(FileAccess.get_file_as_string(source.path_join("verify.json")))
+		if checks is Dictionary:
+			verify = checks
+		follow_live = false
+		simulated.visible = manifest.get("status") == "live"
 	if follow_live and sequence >= 0 and manifest.get("status") == "live":
 		position = maxf(position, float(manifest.duration) - 1.0)
-	slider.max_value = maxf(0.1, float(manifest.get("duration", 0)))
+	slider.max_value = maxf(0.1, maxf(total, float(manifest.get("duration", 0))))
 	if sequence < 0 and not manifest.chunks.is_empty():
 		if manifest.get("status") != "live" and not await _download_recording():
 			return
-		await seek(maxf(0, float(manifest.duration) - 1) if manifest.get("status") == "live" else 0)
+		await seek(maxf(0, float(manifest.duration) - 1) if manifest.get("status") == "live" and not resim else 0)
 
 
 func _download_recording() -> bool:
@@ -407,7 +430,7 @@ func _process(dt: float) -> void:
 	Engine.time_scale = 0.0 if busy or failed else speed
 	if failed or busy:
 		return
-	if not refreshing and Time.get_ticks_msec() >= poll_at and manifest.get("status", "live") != "complete":
+	if not refreshing and Time.get_ticks_msec() >= poll_at and (manifest.get("status", "live") != "complete" or resim and not verify.get("done", false)):
 		_refresh()
 	if sequence < 0 or not is_instance_valid(main.world):
 		return
@@ -420,6 +443,8 @@ func _process(dt: float) -> void:
 		_next_chunk()
 	if not seeking:
 		slider.set_value_no_signal(position)
+	if simulated.visible:
+		simulated.value = 100.0 * float(manifest.duration) / maxf(1.0, total)
 	_update_label()
 
 func _next_chunk() -> void:
@@ -435,10 +460,23 @@ func _next_chunk() -> void:
 	busy = false
 
 func _update_label() -> void:
+	if OS.has_environment("FL_DEBUG_REPLAY") and Engine.get_process_frames() % 30 == 0:
+		print("REPLAY at=%.1f of=%.1f status=%s resim=%s busy=%s" % [position, float(manifest.get("duration", 0.0)), String(manifest.get("status", "")), resim, busy])
 	var state := String(manifest.get("status", "complete"))
 	label.text = "%02d:%02d / %02d:%02d · %s%s" % [int(position) / 60, int(position) % 60,
 		int(manifest.duration) / 60, int(manifest.duration) % 60, state.to_upper(),
-		" · Live · a few seconds behind" if state == "live" else " · Recorded by host"]
+		(" · Simulating · %02d:%02d played" % [int(manifest.duration) / 60, int(manifest.duration) % 60] if state == "live" else " · Replayed from its orders") + _verdict() if resim
+		else (" · Live · a few seconds behind" if state == "live" else " · Recorded by host")]
+
+
+## Whether the replay still matches the battle as it was played.
+func _verdict() -> String:
+	var drift := float(verify.get("drift_at", -1.0))
+	if drift >= 0.0:
+		return " · Stopped matching the battle as played at %02d:%02d" % [int(drift) / 60, int(drift) % 60]
+	if int(verify.get("of", 0)) == 0:
+		return ""
+	return " · Matches the battle as played (%d checks)" % int(verify.get("checked", 0))
 
 
 func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:

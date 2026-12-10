@@ -17,7 +17,7 @@ class Field extends World:
 		view_team = -1
 		set_process(false)
 		set_physics_process(false)
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 0.0
 
 var field: Field

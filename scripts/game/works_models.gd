@@ -287,7 +287,7 @@ static func _bank_mesh(half: float, h: float, depth: float, all_sides: bool, wor
 	var normals := []
 	for ring in 9:
 		var row := []
-		var directions := []
+		var directions2 := []
 		var t := ring / 8.0
 		for i in 65:
 			var angle := (i % 64) * TAU / 64.0
@@ -295,9 +295,9 @@ static func _bank_mesh(half: float, h: float, depth: float, all_sides: bool, wor
 			var along := _bank_ground_point(angle + 0.01, t, half, h, depth, all_sides, world, foundation) - _bank_ground_point(angle - 0.01, t, half, h, depth, all_sides, world, foundation)
 			var across := _bank_ground_point(angle, minf(t + 0.01, 1.0), half, h, depth, all_sides, world, foundation) - _bank_ground_point(angle, maxf(t - 0.01, 0.0), half, h, depth, all_sides, world, foundation)
 			row.append(point)
-			directions.append(across.cross(along).normalized())
+			directions2.append(across.cross(along).normalized())
 		points.append(row)
-		normals.append(directions)
+		normals.append(directions2)
 	var vertices := PackedVector3Array()
 	var directions := PackedVector3Array()
 	for ring in 8:
@@ -662,8 +662,8 @@ static func _hesco(model: Node3D, L: float, rng: RandomNumberGenerator, h := 1.3
 		var x := -L * 0.5 + i * cw
 		for sz in [-d * 0.5, d * 0.5]:
 			_rod(model, Vector3(x, 0.0, sz), Vector3(x, h + 0.02, sz), 0.016, "wire", Color(0.34, 0.34, 0.32), 5, false)
-	var apron := _mk(model, Res.dome(1.0, 14), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.24, 0.16), false)
-	apron.scale = Vector3(L * 0.5 + 0.25, 0.12, d * 0.5 + 0.3)
+	var apron_v := _mk(model, Res.dome(1.0, 14), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.24, 0.16), false)
+	apron_v.scale = Vector3(L * 0.5 + 0.25, 0.12, d * 0.5 + 0.3)
 
 
 ## The FOB's command post, `model` at its middle: a square of HESCO cells four
@@ -798,8 +798,8 @@ static func _barricade(model: Node3D, L: float, rng: RandomNumberGenerator, bags
 		var p := Vector3(rng.randf_range(-L * 0.5, L * 0.5), 0.05, rng.randf_range(-0.75, -0.45))
 		_mk(model, Res.box(Vector3(rng.randf_range(0.12, 0.3), rng.randf_range(0.06, 0.14), rng.randf_range(0.1, 0.25))), "rubble" if i % 2 == 0 else "brick", p,
 			Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), null, false)
-	var apron := _mk(model, Res.dome(1.0, 12), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.25, 0.18), false)
-	apron.scale = Vector3(L * 0.5 + 0.2, 0.1, 0.75)
+	var apron_v := _mk(model, Res.dome(1.0, 12), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.25, 0.18), false)
+	apron_v.scale = Vector3(L * 0.5 + 0.2, 0.1, 0.75)
 
 
 ## Two oil drums side by side, a sandbag on each, sometimes a third lying across them.
@@ -977,7 +977,7 @@ static func _camo_net(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 	Camo.dress_net(net, 1 if rebel else 0)
 	model.add_child(net)
 	var pk := "wood_dark" if rebel else "steel"
-	var pc = null if rebel else Color(0.45, 0.46, 0.42)
+	var pc = (null as Variant) if rebel else Color(0.45, 0.46, 0.42)
 	_rod(model, Vector3(0, 0, 0), Vector3(0, 2.55, 0), 0.03, pk, pc, 6)
 	# a spreader at the top so the pole doesn't punch through
 	_mk(model, Res.cyl(0.16, 0.16, 0.02, 8), "metal_dark", Vector3(0, 2.56, 0), Vector3.ZERO, null, false)

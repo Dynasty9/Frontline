@@ -95,13 +95,13 @@ func _triangle(data: Array, a: Vector2, b: Vector2, c: Vector2, lift: float, div
 		(data[1] as Array).append(normal(q) * (-1.0 if reverse else 1.0))
 		(data[2] as Array).append(q)
 
-static func _quad(data: Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3) -> void:
+static func _quad(data: Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal_v: Vector3) -> void:
 	var corners := [a, b, c, a, c, d]
-	if (b - a).cross(c - a).dot(normal) > 0.0:
+	if (b - a).cross(c - a).dot(normal_v) > 0.0:
 		corners = [a, c, b, a, d, c]
 	for p: Vector3 in corners:
 		(data[0] as Array).append(p)
-		(data[1] as Array).append(normal)
+		(data[1] as Array).append(normal_v)
 		(data[2] as Array).append(Vector2.ZERO)
 
 static func _mesh(data: Array) -> ArrayMesh:

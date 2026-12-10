@@ -210,7 +210,7 @@ var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a proper
 var ctl_in: PilotInput = null  # (host) what those hands are doing
 var hide_model := false  # (view) the player is looking through his eyes
 var view_muzzle: Node3D = null  # (view) then, the muzzle of the rifle drawn in front of his eyes (CommanderHands)
-var _ctl_starve := 0.0
+var ctl_starve := 0.0
 var ctl_hits := 0  # (host) his player's rounds that have found a man (the hit marker on his glass)
 var ctl_kills := 0  # and the men they've put down
 var hop_h := 0.0  # (host) a jump: how high it has him off the ground (m)
@@ -1916,9 +1916,9 @@ var _near_d2 := INF  # the nearest enemy he could have seen at his last look, sq
 func _fight_dt(dt: float) -> float:
 	var every := _fight_every()
 	if every == 1:
-		var all := _quiet_dt + dt
+		var all2 := _quiet_dt + dt
 		_quiet_dt = 0.0
-		return all
+		return all2
 	if _quiet_n < 0:
 		_quiet_n = eid % 6  # spread the men across the ticks
 	_quiet_n += 1
@@ -2617,11 +2617,11 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 	elif at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN):
 		_cover_cycle(dt, w, want_fire, pinned)
 		if cover_type == Cov.LOW:
-			want = _over_post(peek_up) if cover_h > 0.0 else (Post.STAND if peek_up else Post.CROUCH)
+			want = _over_post(peek_up) as Post if cover_h > 0.0 else (Post.STAND if peek_up else Post.CROUCH)
 		else:
 			if peek_up:
 				_face_now(cover_threat)
-				want = _lean_post()
+				want = _lean_post() as Post
 			else:
 				want = Post.STAND
 		# coming up takes a moment: find the target, settle the weapon on the wall
@@ -4255,14 +4255,14 @@ func start_build(st: Entity) -> void:
 
 func _work_spot(st: Entity) -> Vector3:
 	if st is Structure and st.skind == "trench":
-		var basis := Basis(Vector3.UP, st.yaw)
+		var orient := Basis(Vector3.UP, st.yaw)
 		var count := maxi(1, floori(st.size.x / 1.5))
 		var best := Vector3.INF
 		var best_dist := INF
 		var workers: Array = world.soldiers  # reservations include crews still walking to the site
 		for i in count:
 			for side: float in [-1.0, 1.0]:
-				var p: Vector3 = st.position + basis * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
+				var p: Vector3 = st.position + orient * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
 				if not world.nav.walkable(p):
 					continue
 				var occupied := false

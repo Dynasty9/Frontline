@@ -19,3 +19,6 @@ native/target/
 bin/native/
 frontline_sim.gdextension
 __pycache__/
+
+# the AI benchmark: bots saved while trying things out (tools/arena/mcp.mjs)
+tools/arena/entries/local/

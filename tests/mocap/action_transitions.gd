@@ -5,13 +5,13 @@ func _ready() -> void:
 	var dt := 1.0 / 60.0
 	for action in [Soldier.Act.THROW, Soldier.Act.COOK, Soldier.Act.BUILD, Soldier.Act.HEAL, Soldier.Act.CRAWL, Soldier.Act.CLIMB]:
 		for frame in 90: proxy.pose(dt, Soldier.Life.ALIVE, Soldier.Post.STAND, Soldier.Act.SHOOT, 0.0, false, true)
-		var previous := soldier.weapon.global_position
+		var prev := soldier.weapon.global_position
 		var largest := 0.0
 		for frame in 120:
 			proxy.pose(dt, Soldier.Life.ALIVE, Soldier.Post.PRONE if action == Soldier.Act.CRAWL else Soldier.Post.STAND, action, 0.0, false, false)
 			assert(soldier.weapon.visible, "Rifle disappeared during an unarmed activity")
-			largest = maxf(largest, previous.distance_to(soldier.weapon.global_position))
-			previous = soldier.weapon.global_position
+			largest = maxf(largest, prev.distance_to(soldier.weapon.global_position))
+			prev = soldier.weapon.global_position
 		if action == Soldier.Act.CRAWL:
 			assert(proxy._native_prone and not soldier.weapon_stowed, "Captured rifle crawl lost its held weapon")
 		else:
@@ -19,8 +19,8 @@ func _ready() -> void:
 			assert(soldier.joint("RightHand").origin.distance_to(soldier.weapon.global_position) > 0.15)
 		for frame in 90:
 			proxy.pose(dt, Soldier.Life.ALIVE, Soldier.Post.STAND, Soldier.Act.SHOOT, 0.0, false, true)
-			largest = maxf(largest, previous.distance_to(soldier.weapon.global_position))
-			previous = soldier.weapon.global_position
+			largest = maxf(largest, prev.distance_to(soldier.weapon.global_position))
+			prev = soldier.weapon.global_position
 		assert(not soldier.weapon_stowed)
 		assert(soldier.joint("RightHand").origin.distance_to((soldier.weapon.global_transform * soldier.native_socket.affine_inverse()).origin) < 0.01)
 		assert(largest < 0.25, "Equipment teleported during stow or draw")

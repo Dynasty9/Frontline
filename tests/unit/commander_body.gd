@@ -234,8 +234,8 @@ func test_the_keyboard_is_his_hands() -> void:
 
 static func _key_ev(code: int, down: bool) -> void:
 	var e := InputEventKey.new()
-	e.keycode = code
-	e.physical_keycode = code
+	e.keycode = code as Key
+	e.physical_keycode = code as Key
 	e.pressed = down
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()

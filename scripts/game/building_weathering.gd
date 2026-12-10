@@ -492,7 +492,7 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 			if clear:
 				weights.append([p, 0.32, i == 0])
 				break
-	var heap := Vector2(t.randf_range(-0.15, 0.15) * sx, t.randf_range(-0.1, 0.15) * sz)
+	var heap_v := Vector2(t.randf_range(-0.15, 0.15) * sx, t.randf_range(-0.1, 0.15) * sz)
 	var creases: Array = []
 	for i in 4:
 		var a := t.randf() * TAU
@@ -502,7 +502,7 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 		var v := z / hz
 		var q := Vector2(x, z)
 		# heaped over the broken battens and tiles under it, highest over the hole
-		var y := 0.06 * maxf(0.0, (1.0 - u * u) * (1.0 - v * v)) + 0.08 * exp(-(pow((x - heap.x) / 0.5, 2.0) + pow((z - heap.y) / 0.4, 2.0)))
+		var y := 0.06 * maxf(0.0, (1.0 - u * u) * (1.0 - v * v)) + 0.08 * exp(-(pow((x - heap_v.x) / 0.5, 2.0) + pow((z - heap_v.y) / 0.4, 2.0)))
 		for c: Array in creases:
 			y += float(c[2]) * sin((c[0] as Vector2).dot(q) + float(c[1]))
 		# pulled taut into a ridge between each pair of weights

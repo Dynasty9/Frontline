@@ -64,15 +64,15 @@ func test_selection_and_hover_marks_follow_the_selection_the_hand_and_the_fog() 
 	for t in ticks:
 		var off := Vector2(t.origin.x - 20.0, t.origin.z)
 		check(absf(off.x) > 1.0 and absf(off.y) > 2.5, "each tick sits out at a corner of the hull (%s)" % off)
-	check(marks._mark_col(UnitMarks.SEL, true, false, 1.0).r == UnitMarks.SEL, "selected marks take the accent")
+	check(UnitMarks._mark_col(UnitMarks.SEL, true, false, 1.0).r == UnitMarks.SEL, "selected marks take the accent")
 
 	# the hand on another of his own squads: its men marked, lighter, flickering on
 	input.hover = world.soldiers[5]
 	marks._process(0.016)
 	check(marks.marked_men == 7 and marks.hover_marked == 3, "the squad under the hand is marked too (%d, %d)" % [marks.marked_men, marks.hover_marked])
 	check(marks.hostile_marked == 0, "and it's his own")
-	var light := marks._mark_col(UnitMarks.HOVER, false, true, 1.0)
-	var sel := marks._mark_col(UnitMarks.SEL, true, false, 1.0)
+	var light := UnitMarks._mark_col(UnitMarks.HOVER, false, true, 1.0)
+	var sel := UnitMarks._mark_col(UnitMarks.SEL, true, false, 1.0)
 	check(light.g < sel.g, "the hover's line is lighter than the selection's")
 	check(marks.hover_alpha < 1.0, "the hover mark comes on dim")
 	var flick: Array[float] = []
@@ -95,7 +95,7 @@ func test_selection_and_hover_marks_follow_the_selection_the_hand_and_the_fog() 
 	input.hover = v
 	marks._process(0.016)
 	check(marks.marked_vehicles == 1 and marks._ticks.multimesh.visible_instance_count == 4, "a selected vehicle under the hand isn't marked twice")
-	check(marks._mark_col(UnitMarks.SEL, true, true, 1.0).g > sel.g, "selected and under the hand: heavier")
+	check(UnitMarks._mark_col(UnitMarks.SEL, true, true, 1.0).g > sel.g, "selected and under the hand: heavier")
 
 	# a large selection grows the layer and keeps every mark
 	for i in 40:

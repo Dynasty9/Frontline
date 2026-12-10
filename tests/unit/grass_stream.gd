@@ -137,8 +137,8 @@ func test_grass_keeps_its_triangle_budget_its_roots_on_the_ground_and_its() -> v
 	# The road map the ground draws the tracks from: 1 on a road's line, fading
 	# to 0 at Grass.ROAD_REACH, in the packed biome's blue.
 	var road := [PackedVector3Array([Vector3(-12, 0, 0.5), Vector3(12, 0, 0.5)])]
-	var near := Grass.road_field(road, 4)
-	check(near.size() == 32, "The road map covers the grid it is packed into, two bytes a texel")
+	var nearby := Grass.road_field(road, 4)
+	check(nearby.size() == 32, "The road map covers the grid it is packed into, two bytes a texel")
 	var field := Grass.road_field(road, MapDims.N)
 	var mid := MapDims.N >> 1
 	var at := (mid * MapDims.N + mid) << 1

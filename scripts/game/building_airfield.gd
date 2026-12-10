@@ -470,10 +470,10 @@ static func flag_mesh() -> ArrayMesh:
 	var slack := 1.0 - Fires.BREEZE
 	var at := func(i: int, j: int) -> Vector3:
 		var u := float(i) / NX
-		var v := float(j) / NY
+		var val := float(j) / NY
 		var x := u * FLY * (1.0 - 0.12 * slack * u)
-		var y := -v * DROP - 0.22 * slack * pow(u, 1.6) * (0.6 + 0.4 * v)
-		var z := sin(u * PI * 2.6 + 0.4 + v * 0.5) * 0.065 * (0.2 + u) + 0.06 * pow(u, 4.0) * sin(v * 4.0)
+		var y := -val * DROP - 0.22 * slack * pow(u, 1.6) * (0.6 + 0.4 * val)
+		var z := sin(u * PI * 2.6 + 0.4 + val * 0.5) * 0.065 * (0.2 + u) + 0.06 * pow(u, 4.0) * sin(val * 4.0)
 		return Vector3(x, y, z)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()

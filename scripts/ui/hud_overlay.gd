@@ -1454,7 +1454,7 @@ var _plans_drawn := {}
 ## An attack plan on the ground: the objective (OBJ, with the phase under it),
 ## the support-by-fire position with its fire converging on the objective,
 ## and the assault element's route out to the flank and in.
-func _plan_graphics(pl: Array, team: int, a: float, sel: bool) -> void:
+func _plan_graphics(pl: Array, team: int, a: float, _sel: bool) -> void:
 	var cam := hud.world.cam.cam
 	var obj: Vector3 = pl[1]
 	var sbf: Vector3 = pl[2]
@@ -1487,7 +1487,6 @@ func _plan_graphics(pl: Array, team: int, a: float, sel: bool) -> void:
 			draw_polyline(bl, Color(fire.r, fire.g, fire.b, a), 3.0, true)
 			_tag(sp + Vector2(0, 16), "SBF", fire, a)
 	# assault route: out to the flank, then in
-	var g := Vector3.INF
 	var cpts := []
 	for sid in hud.orders:
 		var o2: Array = hud.orders[sid]
@@ -1593,7 +1592,7 @@ func _sectors(cam: Camera3D, a: float) -> void:
 
 
 ## How far the selected units can reach.
-func _ranges(cam: Camera3D) -> void:
+func _ranges(_cam: Camera3D) -> void:
 	var w := hud.world
 	for sid in _sel_sids:
 		var g: Dictionary = _groups.get(sid, {})
@@ -1669,6 +1668,6 @@ func _map_grid(cam: Camera3D, vs: Vector2) -> void:
 			UiKit.mono_at(self, sp, "%s%d" % ["ABCDEFGHIJKLMNOP"[cx], cz + 1], 10, Color(0.75, 0.9, 1.0, 0.45))
 
 
-func _mark(name: String) -> void:
-	hud.world.vp("ovl " + name, _pt)
+func _mark(nm: String) -> void:
+	hud.world.vp("ovl " + nm, _pt)
 	_pt = Time.get_ticks_usec()

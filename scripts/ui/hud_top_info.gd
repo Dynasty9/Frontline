@@ -67,16 +67,16 @@ func _code(s: String) -> String:
 # The status line (docs/UI.md, Status): the side, then a label and a mono
 # figure per item between short rules, ending with the battle's clock. No
 # box: it sits on the top scrim.
-func _caps(x: float, y: float, t: String, size: int, col: Color) -> float:
+func _caps(x: float, y: float, t: String, font_size: int, col: Color) -> float:
 	var f := UiKit.cond(600, 1)
-	UiKit.text_f(self, f, Vector2(x, y), t.to_upper(), size, col)
-	return UiFx.width(f, t.to_upper(), size)
+	UiKit.text_f(self, f, Vector2(x, y), t.to_upper(), font_size, col)
+	return UiFx.width(f, t.to_upper(), font_size)
 
 
-func _mono(x: float, y: float, t: String, size: int, col: Color) -> float:
+func _mono(x: float, y: float, t: String, font_size: int, col: Color) -> float:
 	var f := UiKit.mono()
-	UiKit.text_f(self, f, Vector2(x, y), t, size, col)
-	return UiFx.width(f, t, size)
+	UiKit.text_f(self, f, Vector2(x, y), t, font_size, col)
+	return UiFx.width(f, t, font_size)
 
 
 func _sep(x: float) -> float:

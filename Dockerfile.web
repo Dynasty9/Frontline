@@ -27,6 +27,8 @@ RUN npm ci
 COPY web/ ./
 COPY scripts/autoload/defs.gd /src/scripts/autoload/defs.gd
 COPY scripts/game/vehicle_roster.gd /src/scripts/game/vehicle_roster.gd
+# the AI benchmark's published rounds, for Frontline Labs (src/lib/labs.ts)
+COPY tools/arena/results /src/tools/arena/results
 COPY --from=viewer /viewer ./public/game
 COPY --from=viewer /thumbs ./public/changelog-thumbs
 ARG VITE_MATCHMAKER_URL=https://matchmaker-production-a53e.up.railway.app

@@ -3,7 +3,7 @@ extends Node
 ## Native Adviser, objective panel and minimap objective drawing; no simulation.
 
 class ObjectiveMap extends HudMinimap:
-	func _draw_content(_phase := -1) -> void:
+	func _draw_content(_ph := -1) -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), UiKit.INK)
 		for i in range(1, 4):
 			draw_line(Vector2(i * size.x / 4, 0), Vector2(i * size.x / 4, size.y), UiKit.FAINT, 1)

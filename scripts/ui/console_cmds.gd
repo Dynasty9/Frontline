@@ -648,7 +648,7 @@ func c_vet(args: PackedStringArray) -> void:
 		return
 	var a := Array(args)
 	var side := _side_arg(a)
-	var names := ["green", "blooded", "veteran", "elite"]
+	var names_v := ["green", "blooded", "veteran", "elite"]
 	var rank := -2
 	if not a.is_empty():
 		var t := String(a[0]).to_lower()
@@ -656,8 +656,8 @@ func c_vet(args: PackedStringArray) -> void:
 			rank = -1
 		elif t.is_valid_int() and t.to_int() >= 0 and t.to_int() <= 3:
 			rank = t.to_int()
-		elif names.has(t):
-			rank = names.find(t)
+		elif names_v.has(t):
+			rank = names_v.find(t)
 	if rank == -2:
 		con.bad("vet takes a rank: 0 to 3 (green, blooded, veteran, elite) or mixed, for example vet 2.")
 		return
@@ -665,7 +665,7 @@ func c_vet(args: PackedStringArray) -> void:
 		con.bad("You're watching: say whose, for example vet 3 rebels.")
 		return
 	w.send_cmd({"t": "god_vet", "rank": rank, "side": side})
-	con.out("%s squads made %s." % ["Your" if side < 0 else Defs.TEAM_NAMES[side] + "'", "mixed ranks" if rank < 0 else names[rank]])
+	con.out("%s squads made %s." % ["Your" if side < 0 else Defs.TEAM_NAMES[side] + "'", "mixed ranks" if rank < 0 else names_v[rank]])
 
 
 func c_research(args: PackedStringArray) -> void:
@@ -801,11 +801,11 @@ static func _parse(key: String, s: String, cur: Variant) -> Variant:
 			if t.is_valid_int() and t.to_int() >= 0 and t.to_int() < labels.size():
 				return t.to_int()
 			return null
-		return t.to_int() if t.is_valid_int() else null
+		return t.to_int() if t.is_valid_int() else (null as Variant)
 	if cur is float:
 		if t.ends_with("%") and t.trim_suffix("%").is_valid_float():
 			return t.trim_suffix("%").to_float() / 100.0
-		return t.to_float() if t.is_valid_float() else null
+		return t.to_float() if t.is_valid_float() else (null as Variant)
 	return s.strip_edges()
 
 

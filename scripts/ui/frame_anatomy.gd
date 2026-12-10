@@ -23,8 +23,6 @@ var between_us: Array[float] = []
 var physics_steps: Array[float] = []
 
 var _last: Node
-var _phys_first: Node
-var _phys_last: Node
 var _t_frame := 0  # when the frame's first phase began
 var _t_process := 0
 var _t_process_end := 0

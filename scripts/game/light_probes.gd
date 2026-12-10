@@ -185,8 +185,6 @@ var _occ_vp: SubViewport
 var _occ: Node2D
 var occluders := 0  # vehicles and men drawn into the occlusion map last frame (tests, diagnostics)
 
-static var _globals := false
-
 
 ## Wanted at all here: a view, and the setting on.
 static func level() -> int:
@@ -1095,11 +1093,14 @@ class _Rects extends Node2D:
 # --- the shaders ------------------------------------------------------------------------
 
 static func _ensure_globals() -> void:
-	if _globals:
+	# (the mark is kept on the engine, as long-lived as the renderer's globals
+	# themselves: a static here is put back between unit tests, and adding one
+	# twice is an error)
+	if Engine.has_meta(&"probe_globals"):
 		return
-	_globals = true
+	Engine.set_meta(&"probe_globals", true)
 	# (added here rather than in project.godot: they're this file's alone, and
-	# the static flag keeps a second battle from adding them again)
+	# the mark keeps a second battle from adding them again)
 	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	img.set_pixel(0, 0, Color(0.5, 0.5, 0.5, 1.0))
 	RenderingServer.global_shader_parameter_add(&"probe_atlas", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(img))

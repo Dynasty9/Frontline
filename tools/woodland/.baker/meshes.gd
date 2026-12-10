@@ -4,7 +4,9 @@ func _initialize() -> void:
 	call_deferred("bake")
 
 func bake() -> void:
-	var repo := ProjectSettings.globalize_path(get_script().resource_path).get_base_dir().get_base_dir().get_base_dir()
+	# (this project sits in tools/woodland/.baker: a hidden folder, so the game's
+	# editor doesn't take it for a project nested inside its own)
+	var repo := ProjectSettings.globalize_path(get_script().resource_path).get_base_dir().get_base_dir().get_base_dir().get_base_dir()
 	var files: Array = JSON.parse_string(FileAccess.get_file_as_string(repo.path_join("build/woodland/meshes/manifest.json")))
 	var meshes := {}
 	for file: String in files:

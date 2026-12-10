@@ -14,12 +14,12 @@ func _ready() -> void:
 		Engine.physics_ticks_per_second = hz
 		for scale in [0.5, 1.0, 5.0]:
 			Engine.time_scale = scale
-			var clock := ClockWorld.new()
+			var clock2 := ClockWorld.new()
 			for frame in hz * 2:
-				clock._physics_process(scale / hz)
-			assert(clock.steps == 60, "Battle cadence followed the physics rate")
-			assert(absf(clock.elapsed - 2.0 * scale) < 0.000001, "Simulation lost elapsed time")
-			clock.free()
+				clock2._physics_process(scale / hz)
+			assert(clock2.steps == 60, "Battle cadence followed the physics rate")
+			assert(absf(clock2.elapsed - 2.0 * scale) < 0.000001, "Simulation lost elapsed time")
+			clock2.free()
 	Engine.physics_ticks_per_second = 120
 	Engine.time_scale = 1.0
 	var clock := ClockWorld.new()

@@ -40,7 +40,7 @@ func _init(w: World) -> void:
 	var pl: Dictionary = world.settings.get("players", {})
 	for id in pl:
 		joined(int(id), int(pl[id].team))
-	for t in world.settings.get("ai_teams", []):
+	for t in world.settings.get("ai_teams", []) + world.settings.get("bot_sides", []):
 		joined(-1 - int(t), int(t))
 
 
@@ -613,7 +613,7 @@ static func trim_report(r: Dictionary) -> Dictionary:
 ## Whole numbers as ints, the rest to a decimal place (a smaller report).
 static func compact(v: Variant) -> Variant:
 	if v is float:
-		return int(round(v)) if absf(v - round(v)) < 0.001 else snappedf(v, 0.1)
+		return int(round(v)) as Variant if absf(v - round(v)) < 0.001 else snappedf(v, 0.1)
 	if v is Array:
 		var a := []
 		for x in v:

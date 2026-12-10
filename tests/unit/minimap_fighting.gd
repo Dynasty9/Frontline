@@ -1,6 +1,6 @@
 extends UnitTest
 class FightingMap extends HudMinimap:
-	func _draw_content(_phase := -1) -> void:
+	func _draw_content(_ph := -1) -> void:
 		_draw_fighting(hud.world, 1.0)
 
 func test_large_map_fighting_markers_keep_distant_cells_separate_and_filter() -> void:

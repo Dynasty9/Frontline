@@ -11,9 +11,9 @@ var _btns: Array[Button] = []
 
 
 ## A segmented choice of these labels, `sel` chosen.
-static func make(items: Array, sel := 0, size := 11) -> UiSeg:
+static func make(items: Array, sel := 0, font_size := 11) -> UiSeg:
 	var s := UiSeg.new()
-	s.set_items(items, size)
+	s.set_items(items, font_size)
 	s.select(sel)
 	return s
 
@@ -22,13 +22,13 @@ func _init() -> void:
 	add_theme_constant_override("separation", -1)
 
 
-func set_items(items: Array, size := 11) -> void:
+func set_items(items: Array, font_size := 11) -> void:
 	for b in _btns:
 		b.queue_free()
 	_btns.clear()
 	var looks := boxes()
 	for i in items.size():
-		var b := button(String(items[i]), looks, size)
+		var b := button(String(items[i]), looks, font_size)
 		# (only a UiSeg's segments are ever greyed out)
 		b.add_theme_stylebox_override("disabled", looks[0])
 		b.add_theme_color_override("font_disabled_color", UiKit.LINE)
@@ -76,14 +76,14 @@ static func boxes(pad_x := 10.0) -> Array[StyleBoxFlat]:
 ## One square segment that toggles, drawn in `looks` (from boxes()). Rows of
 ## switches that turn on and off each by themselves (photo mode's lenses, the
 ## server browser's filters) are built from these, so they look like a UiSeg.
-static func button(text: String, looks: Array[StyleBoxFlat], size := 11) -> Button:
+static func button(text: String, looks: Array[StyleBoxFlat], font_size := 11) -> Button:
 	var b := Button.new()
 	b.text = text.to_upper()
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 26)
 	b.add_theme_font_override("font", UiKit.cond(600, 1))
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_stylebox_override("normal", looks[0])
 	b.add_theme_stylebox_override("hover", looks[1])
 	b.add_theme_stylebox_override("pressed", looks[2])

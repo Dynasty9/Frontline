@@ -267,12 +267,12 @@ func part_weapons(ci: CanvasItem, at: Vector2, rows: Array) -> void:
 	var y := at.y
 	var w := (SIDE_W - MARGIN - 36.0) * k
 	for r: Array in rows:
-		var ready := clampf(float(r[2]), 0.0, 1.0)
-		UiKit.caps_at(ci, Vector2(at.x, y + 13.0 * k), String(r[0]), fs(11), UiKit.TEXT if ready >= 1.0 else UiKit.DIM)
+		var readiness := clampf(float(r[2]), 0.0, 1.0)
+		UiKit.caps_at(ci, Vector2(at.x, y + 13.0 * k), String(r[0]), fs(11), UiKit.TEXT if readiness >= 1.0 else UiKit.DIM)
 		if String(r[1]) != "":
 			var n := String(r[1])
 			UiKit.mono_at(ci, Vector2(at.x + w - 62.0 * k - UiKit.mono_w(n, fs(11)), y + 13.0 * k), n, fs(11), UiKit.TEXT)
-		UiKit.steps(ci, Vector2(at.x + w - 54.0 * k, y + 5.0 * k), ready * 6.0, 6, UiKit.GOOD if ready >= 1.0 else UiKit.ACCENT, 7.0 * k, 8.0 * k)
+		UiKit.steps(ci, Vector2(at.x + w - 54.0 * k, y + 5.0 * k), readiness * 6.0, 6, UiKit.GOOD if readiness >= 1.0 else UiKit.ACCENT, 7.0 * k, 8.0 * k)
 		UiKit.rule(ci, Vector2(at.x, y + 18.0 * k), Vector2(at.x + w, y + 18.0 * k), UiKit.LINE)
 		y += 20.0 * k
 
