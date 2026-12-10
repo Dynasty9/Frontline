@@ -39,10 +39,10 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 		for j in n:
 			var j1 := (j + 1) % n
 			var f := fn[i * n + j]
-			var na := _vn(fn, nr, n, i, j, f, cs)
-			var nb := _vn(fn, nr, n, i, j1, f, cs)
-			var nc := _vn(fn, nr, n, i + 1, j1, f, cs)
-			var nd := _vn(fn, nr, n, i + 1, j, f, cs)
+			var na := smooth_normal(fn, nr, n, i, j, f, cs)
+			var nb := smooth_normal(fn, nr, n, i, j1, f, cs)
+			var nc := smooth_normal(fn, nr, n, i + 1, j1, f, cs)
+			var nd := smooth_normal(fn, nr, n, i + 1, j, f, cs)
 			_tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
 			_tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
 	for e in ([0, nr - 1] if caps else []):
@@ -64,7 +64,7 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 
 
 ## The smoothed normal at ring vi, point vj, as seen from the quad facing f.
-static func _vn(fn: PackedVector3Array, nr: int, n: int, vi: int, vj: int, f: Vector3, cs: float) -> Vector3:
+static func smooth_normal(fn: PackedVector3Array, nr: int, n: int, vi: int, vj: int, f: Vector3, cs: float) -> Vector3:
 	var s := Vector3.ZERO
 	for qi in [vi - 1, vi]:
 		if qi < 0 or qi > nr - 2:

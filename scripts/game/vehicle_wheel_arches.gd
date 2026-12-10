@@ -330,15 +330,7 @@ static func _plate(strips: Array, x0: float, x1: float, ch: float, rnd: Array, r
 			pn = _crown_normals(pv, pn, x0 + ch, x1 - ch, rnd, crown, span)
 		vs.append_array(pv)
 		ns.append_array(pn)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vs
-	arrays[Mesh.ARRAY_NORMAL] = ns
-	var out := ArrayMesh.new()
-	if not vs.is_empty():
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(out, arrays)
-	return out
+	return Res.triangles(vs, ns)
 
 
 ## A strip [outline, flags, za, zb] wound counter-clockwise in (z, y).
@@ -499,10 +491,10 @@ static func _extrude(p: PackedVector2Array, f: Array, x0: float, x1: float, ch: 
 			var nc := fc
 			var nd := fc
 			if roll > 0.0:
-				na = VehicleProfiles._vn(fn, nb + 1, n, i, j, fc, cs)
-				nn = VehicleProfiles._vn(fn, nb + 1, n, i, j1, fc, cs)
-				nc = VehicleProfiles._vn(fn, nb + 1, n, i + 1, j1, fc, cs)
-				nd = VehicleProfiles._vn(fn, nb + 1, n, i + 1, j, fc, cs)
+				na = VehicleProfiles.smooth_normal(fn, nb + 1, n, i, j, fc, cs)
+				nn = VehicleProfiles.smooth_normal(fn, nb + 1, n, i, j1, fc, cs)
+				nc = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j1, fc, cs)
+				nd = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j, fc, cs)
 			VehicleProfiles._tri(vs, ns, r0[j], r0[j1], r1[j1], na, nn, nc, fc)
 			VehicleProfiles._tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, fc)
 	for e in [0, nb]:

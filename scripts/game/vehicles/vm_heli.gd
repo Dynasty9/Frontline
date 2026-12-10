@@ -153,7 +153,7 @@ class Hull:
 
 	func mesh(key: String, grow := 0.0) -> ArrayMesh:
 		var rings := []
-		for s in st:
+		for s: Array in st:
 			rings.append(ring(float(s[0]), grow))
 		return VehicleModels.solid(rings, key)
 
@@ -161,7 +161,7 @@ class Hull:
 	## proud and depth deep (sx = -1 mirrors it to the left).
 	func patch(key: String, z0: float, z1: float, t0: float, t1: float, grow := 0.012, depth := 0.03, sx := 1.0) -> ArrayMesh:
 		var zs := [z0]
-		for s in st:
+		for s: Array in st:
 			if float(s[0]) > z0 + 0.01 and float(s[0]) < z1 - 0.01:
 				zs.append(float(s[0]))
 		zs.append(z1)
@@ -170,9 +170,9 @@ class Hull:
 			ts.append(float(i))
 		ts.append(t1)
 		var rings := []
-		for z in zs:
+		for z: float in zs:
 			var r := PackedVector3Array()
-			for t in ts:
+			for t: float in ts:
 				var q := pt(z, t, grow)
 				r.append(Vector3(q.x * sx, q.y, q.z))
 			for j in range(ts.size() - 1, -1, -1):
@@ -214,7 +214,7 @@ static func _hull(k: VehicleModels, p: Node3D, h: Hull, key: String, mat: String
 
 ## A patch on the hull, on the right (sx 1), the left (-1) or both (0).
 static func _patch(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, mat: String, col: Variant = null, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
-	for s in ([1.0, -1.0] if sx == 0.0 else [sx]):
+	for s: float in ([1.0, -1.0] if sx == 0.0 else [sx]):
 		if mat == "glass":
 			_pane(k, p, h, key, z0, z1, t0, t1, col, grow, depth, s)
 			continue
@@ -654,7 +654,7 @@ static func _bort(text: String, height: float) -> Array:
 ## when fast. The main rotor fills k.rotor / k.blades / k.blur, any other is
 ## appended to k.rotors with "Blades" and "Blur" children. tip: 0 square,
 ## 1 swept, 2 a BERP paddle.
-static func _rotor(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, main := true, phase := 0.0, droop := 0.02, hub := 0.28, tip := 0, bcol = null) -> Node3D:
+static func _rotor(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, main := true, phase := 0.0, droop := 0.02, hub := 0.28, tip := 0, bcol: Variant = null) -> Node3D:
 	return VehicleRotors.main(k, p, pos, nb, r, c, main, phase, droop, hub, tip, bcol)
 
 
@@ -681,8 +681,8 @@ static func _ducted_fin(k: VehicleModels, p: Node3D, key: String, prof: Array, c
 			var av := fposmod((v - c).angle() - a0, TAU)
 			if av > 0.0001 and av < a1 - a0 - 0.0001:
 				mids.append([av, v])
-		mids.sort_custom(func(m1, m2) -> bool: return m1[0] < m2[0])
-		for m in mids:
+		mids.sort_custom(func(m1: Array, m2: Array) -> bool: return m1[0] < m2[0])
+		for m: Array in mids:
 			pts.append((m[1] as Vector2).x)
 			pts.append((m[1] as Vector2).y)
 		pts.append_array([q1.x, q1.y, h1.x, h1.y])
@@ -742,10 +742,10 @@ static func _skids(k: VehicleModels, p: Node3D, x: float, z0: float, z1: float, 
 	for s: float in [-1.0, 1.0]:
 		var y := r + 0.01
 		var shoes := []
-		for z in cz:
+		for z: float in cz:
 			shoes.append(Vector3(s * x, y, z))
 		VehicleAircraft.skid_runner(k, p, [Vector3(s * x, y + 0.24, z0 - 0.26), Vector3(s * x, y, z0), Vector3(s * x, y, z1)], shoes, r, mat, col)
-	for z in cz:
+	for z: float in cz:
 		var pts := [Vector3(-x, r + 0.01, z), Vector3(-x * 0.9, by * 0.55, z), Vector3(-bx, by, z),
 			Vector3(bx, by, z), Vector3(x * 0.9, by * 0.55, z), Vector3(x, r + 0.01, z)]
 		_path(k, p, pts, r * 1.1, mat, col, 8)
@@ -868,7 +868,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 	var m := k.root
 	var pc := _air(team, NATO_BLACK)
 	var mat: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	if v == 2:
 		mat = "car_paint"
 		col = [Color(0.2, 0.3, 0.42), Color(0.75, 0.72, 0.65), Color(0.34, 0.17, 0.14), Color(0.55, 0.52, 0.45)][seed % 4]
@@ -1057,7 +1057,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	var m := k.root
 	var pc := _air(team, NATO_BLACK)
 	var mat: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
 	var h := Hull.new([
 		[-7.0, 1.22, 0.1, 0.1, 0.12],
@@ -1239,7 +1239,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var pc := _air(team, Color(0.24, 0.25, 0.26))
 	var mat: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
 	var h := Hull.new([
 		[-7.95, 1.72, 0.32, 0.3, 0.42],
@@ -1299,7 +1299,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		var base := [1.02, 0.78, 1.72, 0.82, 1.92, 1.05, 1.92, 1.42, 1.74, 1.66, 1.02, 1.7]
 		var rings := []
-		for zf in [[-4.75, 0.3], [-4.25, 0.86], [-3.8, 1.0], [3.0, 1.0], [3.75, 0.86], [4.3, 0.35]]:
+		for zf: Array in [[-4.75, 0.3], [-4.25, 0.86], [-3.8, 1.0], [3.0, 1.0], [3.75, 0.86], [4.3, 0.35]]:
 			var pts := []
 			for i in range(0, base.size(), 2):
 				pts.append(s * (1.02 + (float(base[i]) - 1.02) * float(zf[1])))
@@ -1374,7 +1374,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var pc := _air(team, Color(0.33, 0.35, 0.33))
 	var mat: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
 	var h := Hull.new([
 		[-6.55, 1.02, 0.05, 0.05, 0.05],
@@ -1556,7 +1556,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 			# (a wreck's keep their old facets)
 			base = [1.25, 0.66, 1.9, 0.7, 2.14, 0.95, 2.14, 1.3, 1.92, 1.52, 1.25, 1.58]
 		var rings := []
-		for zf in [[-1.95, 0.25], [-1.25, 0.88], [-0.8, 1.0], [1.0, 1.0], [1.6, 0.82], [2.35, 0.28]]:
+		for zf: Array in [[-1.95, 0.25], [-1.25, 0.88], [-0.8, 1.0], [1.0, 1.0], [1.6, 0.82], [2.35, 0.28]]:
 			var pts := []
 			for i in range(0, base.size(), 2):
 				pts.append(s * (1.25 + (float(base[i]) - 1.25) * float(zf[1])))
@@ -1637,7 +1637,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 static func _hellcat(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var mat := "camo_tank"
-	var col = AAF_GREEN
+	var col: Variant = AAF_GREEN
 	if team == 1:
 		mat = "camo_tank_rebel"
 		col = null
@@ -1778,7 +1778,7 @@ static func _atgm_tubes(k: VehicleModels, p: Node3D, pos: Vector3, ln := 1.9, r 
 		var x := (r * 1.08) * (-1.0 if i % 2 == 0 else 1.0)
 		var y := -0.18 - r * 1.1 - (0.0 if i < 2 else r * 2.15)
 		VehicleWeapons.launch_tube(k, p, pos + Vector3(x, y, 0), r, ln, "paint", Color(0.33, 0.35, 0.28))
-	for z in [-ln * 0.38, ln * 0.38]:
+	for z: float in [-ln * 0.38, ln * 0.38]:
 		k._box(p, Vector3(r * 4.7, r * 4.6, 0.05), pos + Vector3(0, -0.18 - r * 2.15, z), "gunmetal_w", null, Vector3.ZERO, false)
 
 
@@ -1793,7 +1793,7 @@ static func _atgm_tubes(k: VehicleModels, p: Node3D, pos: Vector3, ln := 1.9, r 
 static func _kajman(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var mat := "camo_tank_rebel"
-	var col = null
+	var col: Variant = null
 	if team != 1:
 		mat = "aircraft"
 		col = NATO_GREY
@@ -1911,7 +1911,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 	var m := k.root
 	var mat := "aircraft"
-	var col = CSAT_SAND
+	var col: Variant = CSAT_SAND
 	if team == 1 and armed:
 		mat = "camo_tank_rebel"
 		col = null
@@ -2048,7 +2048,7 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 static func _taru(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var mat := "camo_tank_rebel"
-	var col = null
+	var col: Variant = null
 	if team != 1:
 		mat = "aircraft"
 		col = NATO_GREY
@@ -2126,7 +2126,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	k._add(m, VehicleModels.extrude_x("heli_ta_vent", [7.6, 3.45, 8.45, 3.45, 8.6, 2.95, 8.1, 2.9], -0.04, 0.04), mat, col, Vector3.ZERO)
 	# the legs: long oleo struts splayed out from the spine, braced
 	for s: float in [-1.0, 1.0]:
-		for lz in [[-4.25, -4.55, 2.45], [3.7, 4.3, 2.6]]:
+		for lz: Array in [[-4.25, -4.55, 2.45], [3.7, 4.3, 2.6]]:
 			var top := Vector3(s * 0.55, 3.05, float(lz[0]))
 			var axle := Vector3(s * float(lz[2]), 0.42, float(lz[1]))
 			# the strut runs down to the axle's fitting over the wheel; one
@@ -2206,7 +2206,7 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 	var m := k.root
 	var pc := _air(team, NATO_GREY)
 	var mat: String = pc[0]
-	var col = pc[1]
+	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
 	# (the Fire Scout's nose is a smooth blunt dome over its avionics bay: a
 	# quarter ellipse in six stations, where three made a faceted golf ball)

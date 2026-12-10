@@ -1,12 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router"
-import { SectionLabel } from "@/components/battles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { usePageTitle } from "@/hooks/use-page-title"
-import { openSignIn } from "@/hooks/use-sign-in-dialog"
-import { useAccount } from "@/lib/account"
 import {
   duration,
   fetchReport,
@@ -16,8 +11,6 @@ import {
   type Reader,
   type Report,
   type ReportHead,
-  savedToken,
-  saveToken,
   series,
 } from "@/lib/reports"
 
@@ -33,66 +26,17 @@ const when = (iso: string) =>
 const ms = (v: number | undefined) => (v === undefined ? "-" : `${Math.round(v)} ms`)
 
 /**
- * /reports: the crash and performance reports players' games send. For the
- * developers: a signed-in account the database lists as one, or whoever holds
- * the matchmaker's ERRORS_TOKEN.
+ * The crash and performance reports players' games send: the list, or one
+ * report (?id=). The admin area's Reports page (pages/admin/reports.tsx);
+ * /reports, where they used to be, sends you there.
  */
-export default function ReportsPage() {
-  usePageTitle("Reports")
-  const { user } = useAccount()
-  const [token, setToken] = useState(savedToken)
+export function ReportsPanel({ reader }: { reader: Reader }) {
   const [search, setSearch] = useSearchParams()
   const id = search.get("id")
-  // the account if signed in, unless a token was given
-  const reader: Reader | undefined = token ? token : user ? null : undefined
-
-  if (reader === undefined) return <TokenForm onToken={(t) => (saveToken(t), setToken(t))} />
-  return (
-    <div className="mx-auto max-w-6xl px-4 pt-14 pb-24 sm:px-6">
-      <div className="flex items-baseline justify-between gap-4">
-        <SectionLabel>Developers / Reports</SectionLabel>
-        {token && (
-          <button
-            className="font-mono text-xs text-muted-foreground uppercase hover:text-foreground"
-            onClick={() => (saveToken(""), setToken(""))}
-          >
-            Forget token
-          </button>
-        )}
-      </div>
-      {id ? (
-        <ReportView reader={reader} id={id} onBack={() => setSearch({})} />
-      ) : (
-        <ReportList reader={reader} onOpen={(rid) => setSearch({ id: rid })} />
-      )}
-    </div>
-  )
-}
-
-function TokenForm({ onToken }: { onToken: (t: string) => void }) {
-  const [value, setValue] = useState("")
-  return (
-    <div className="mx-auto max-w-md px-4 pt-24 pb-32">
-      <SectionLabel>Developers / Reports</SectionLabel>
-      <h1 className="mt-3 font-display text-4xl font-extrabold uppercase">Crash and performance reports</h1>
-      <p className="mt-4 text-sm text-muted-foreground">
-        These are for the developers. Sign in with a developer account, or paste the matchmaker&apos;s{" "}
-        <code>ERRORS_TOKEN</code> (it stays in this browser).
-      </p>
-      <form
-        className="mt-6 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (value.trim()) onToken(value.trim())
-        }}
-      >
-        <Input type="password" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Token" />
-        <Button type="submit">Open</Button>
-      </form>
-      <Button variant="outline" className="mt-4" onClick={openSignIn}>
-        Sign in
-      </Button>
-    </div>
+  return id ? (
+    <ReportView reader={reader} id={id} onBack={() => setSearch({})} />
+  ) : (
+    <ReportList reader={reader} onOpen={(rid) => setSearch({ id: rid })} />
   )
 }
 
@@ -123,7 +67,7 @@ function ReportList({ reader, onOpen }: { reader: Reader; onOpen: (id: string) =
   const rows = (list.data?.reports ?? []).filter((r) => !badOnly || r.bad)
   return (
     <>
-      <h1 className="mt-3 font-display text-5xl leading-none font-extrabold uppercase">Reports</h1>
+      <h1 className="font-display text-4xl leading-none font-extrabold uppercase">Reports</h1>
       <div className="mt-8 flex flex-wrap items-center gap-2">
         {KINDS.map(([k, label]) => (
           <Button key={k} size="sm" variant={k === kind ? "default" : "outline"} onClick={() => setKind(k)}>
