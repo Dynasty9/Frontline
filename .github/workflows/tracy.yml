@@ -6,18 +6,21 @@
 # it and run tools/tracy_run.py. Then a stress battle runs under Tracy here
 # and its capture (open it in the Tracy app) and summary are uploaded.
 #
-# Runs nightly, by hand (Actions > Tracy > Run workflow), and on pull requests
-# that change this file or the tool.
+# Runs nightly, by hand (Actions > Tracy > Run workflow), and when a change to
+# this file lands on main. Never on pull requests: building the engine takes
+# over half an hour (the Windows build alone ~35 min), and a pull request's
+# runners are better spent on its tests. To try a change to it, run it by hand
+# on the branch once it's on main.
 name: Tracy
 
 on:
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - .github/workflows/tracy.yml
-      - tools/tracy_run.py
 
 env:
   GODOT_REF: 4.7.2-stable
