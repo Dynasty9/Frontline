@@ -422,10 +422,18 @@ func feed(v: Vehicle, inp: PilotInput) -> void:
 func _rpc_input(eid: int, data: PackedByteArray) -> void:
 	if not world.srv:
 		return
-	var from := multiplayer.get_remote_sender_id()
-	var v: Vehicle = seats.get(from)
 	if data.size() == 0 or data.size() % PilotInput.BYTES != 0 or data.size() > PilotInput.BYTES * RESEND:
 		return
+	var from := multiplayer.get_remote_sender_id()
+	world.log_input(from, {"t": "@pilot", "eid": eid, "data": data})
+	take_input(from, eid, data)
+
+
+## (host) Ticks of a player's hands as his computer sent them: for the vehicle
+## he flies, or else for his commander. Kept with the battle's orders, and
+## given again from them (OrderFeed) as they were given here.
+func take_input(from: int, eid: int, data: PackedByteArray) -> void:
+	var v: Vehicle = seats.get(from)
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	if v == null:
@@ -556,12 +564,23 @@ func _body_tick(dt: float) -> void:
 	if OS.has_environment("FL_DEBUG_PILOT") and _seq % 60 == 0:
 		print("PILOT commander at=%s height=%.1f canopy=%s life=%d hands=(%.1f, %.1f)" % [body.position.snapped(Vector3.ONE * 0.1), body.position.y - world.ground_y(body.position), CommanderBody.in_air(body), body.life, inp.throttle, inp.strafe])
 	if world.srv:
+		_log_own(body.eid, inp)
 		body.ctl_in = inp
 		body.ctl_starve = 0.0
 		return
 	var b := StreamPeerBuffer.new()
 	inp.write(b)
 	_rpc_input.rpc_id(1, body.eid, b.data_array)
+
+
+## (host) The host's own player's hands this tick, kept with the battle's
+## orders: given again after the vehicles' own (World.late_hook), where they
+## were given here.
+func _log_own(eid: int, inp: PilotInput) -> void:
+	if world.orders:
+		var b := StreamPeerBuffer.new()
+		inp.write(b)
+		world.log_input(world.local_peer, {"t": "@pilot", "eid": eid, "data": b.data_array, "own": true})
 
 
 ## Ask for a vehicle's controls / hand back the one flown here.
@@ -641,6 +660,7 @@ func local_tick(dt: float) -> void:
 		mine.snap()
 		if view != null:
 			view.lay(mine)
+		_log_own(vehicle.eid, mine)
 		feed(vehicle, mine)
 		return
 	# His ticks keep the battle's time, not this computer's: a host running

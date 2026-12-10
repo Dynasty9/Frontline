@@ -217,6 +217,10 @@ func muster() -> void:
 			owners[t].append(int(id))
 	for t in world.settings.get("ai_teams", []):
 		owners[int(t)].append(-1 - int(t))
+	# a side a program commands (BotApi) musters what an AI commander would
+	for t in world.settings.get("bot_sides", []):
+		if not -1 - int(t) in owners[int(t)]:
+			owners[int(t)].append(-1 - int(t))
 	for t in 2:
 		var f: Structure = _fobs[t]
 		var fwd := Vector3.FORWARD if t == 0 else Vector3.BACK

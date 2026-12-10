@@ -11,6 +11,7 @@ const LinksScript := preload("res://scripts/autoload/links.gd")
 
 var name_edit: LineEdit
 var status: Label
+var replays: ReplayBrowser
 var main_box: VBoxContainer
 var settings_panel: SettingsPanel  # built the first time it's opened (open_settings)
 var manual: Control  # the Field Manual (FieldManual), built the first time it's opened (open_manual)
@@ -185,7 +186,8 @@ func _ready() -> void:
 			func() -> bool: return host_panel != null and host_panel.visible))
 		main_box.add_child(_big("Find Match", "Straight into the best open battle, or host one to be found", _find_match))
 	if not OS.has_feature("web"):
-		main_box.add_child(_big("Replays", "Watch a battle saved on this computer", _open_replay))
+		main_box.add_child(_big("Replays", "Watch any battle you've played again, as it happened", _open_replay,
+			func() -> bool: return replays != null and replays.visible))
 	main_box.add_child(_section("Reference"))
 	main_box.add_child(_big("Field Manual", "Every soldier, weapon, vehicle and work, with its numbers", func() -> void: open_manual(),
 		func() -> bool: return manual != null and manual.visible))
@@ -550,6 +552,8 @@ func _close_panels() -> void:
 	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel, perk_panel]:
 		if p:
 			p.visible = false
+	if replays:
+		replays.visible = false
 	# going somewhere else in the menu is an answer to the tutorial's offer too
 	if offer_panel and offer_panel.visible:
 		offer_panel.visible = false
@@ -2588,14 +2592,17 @@ class StepBar extends Range:
 
 
 func _open_replay() -> void:
-	var dialog := FileDialog.new()
-	dialog.title = "Open battle recording"
-	dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
-	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.current_dir = ProjectSettings.globalize_path("user://replays")
-	dialog.dir_selected.connect(func(path: String) -> void:
-		get_tree().root.get_node("Main").open_replay(path)
-		dialog.queue_free())
-	dialog.canceled.connect(dialog.queue_free)
-	add_child(dialog)
-	dialog.popup_centered_ratio(0.7)
+	_close_panels()
+	_close_browser()
+	main_box.visible = false
+	status.text = ""
+	if replays == null:
+		replays = ReplayBrowser.new()
+		replays.visible = false
+		_add_multiplayer_screen(replays)
+		replays.closed.connect(func() -> void:
+			replays.hide()
+			main_box.visible = not _in_lobby())
+	replays.refresh()
+	replays.visible = true
+	UiMotion.arrive(replays, Vector2(0, 1))

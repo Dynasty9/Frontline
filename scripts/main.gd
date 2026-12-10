@@ -3,6 +3,11 @@ extends Node
 ## switches (after `--`) used for automated testing:
 ##   --aivai               host as spectator, both sides AI
 ##     --ai-difficulty=LEVEL or 0:LEVEL,1:LEVEL   recruit, regular, veteran or adaptive (every AI, or per side)
+##   --play-orders=FILE [--check-replay=FOLDER]   play a battle again from its orders (a .flr file
+##                         BattleOrders kept, or --record-orders'), checking it against a recording
+##   --watch=FILE          watch a battle again from its orders, as the menu's Replays does
+##   --bot-api=PORT [--bot-sides=0,1]   programs command those sides over a local
+##                         socket instead of the AI (BotApi; FL_BOT_TOKENS seats them)
 ##   --host [--players=N]  host and start (when N players have joined; the
 ##                         lobby shows meanwhile)
 ##     --battle-name=NAME --coop --max-players=N --password=PW   the lobby's settings
@@ -285,6 +290,15 @@ func _ready() -> void:
 		if s.begins_with("--"):
 			var kv := s.substr(2).split("=", true, 1)
 			args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if args.has("play-orders"):
+		# (the battle is set up as it was: its seed, map, sides and levels come from the file)
+		var head: Variant = JSON.parse_string(FileAccess.open(String(args["play-orders"]), FileAccess.READ).get_line()) if FileAccess.file_exists(String(args["play-orders"])) else null
+		if head is Dictionary and head.get("settings") is String:
+			_replay_head = head  # (started from its start settings: _start_replayed)
+		elif head is Dictionary and head.get("args") is Dictionary:
+			args.merge(head.args, true)
+		else:
+			push_error("not a battle's orders: " + String(args["play-orders"]))
 	if args.has("skinned-units") or args.has("swat-units") or args.has("swat") or (DisplayServer.get_name() != "headless" and not InfantryAssets.gameplay_model.is_empty()):
 		Engine.physics_ticks_per_second = 120
 		Engine.max_physics_steps_per_frame = 12
@@ -506,22 +520,46 @@ func _ready() -> void:
 		var tp: Node = tps.new()
 		tp.set("main", self)
 		add_child(tp)
+	# --bot-api=PORT: programs command sides of the battle over a local socket
+	# (BotApi; 0: any free port), the battle running at its own pace
+	if args.has("bot-api"):
+		var api: Node = GameScripts.load_script("res://scripts/game/bot_api.gd").new()
+		api.name = "BotApi"
+		api.set("main", self)
+		add_child(api)
+	# --play-orders=FILE: a benchmark battle played again from its settings and orders (OrderFeed)
+	if args.has("play-orders"):
+		_add_order_feed()
 	if OS.has_feature("web"):
 		var replay_url = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
 		if replay_url is String and not replay_url.is_empty():
 			args["replay"] = replay_url
+	if args.has("orders-test"):
+		# (a test: plays a single-player battle as a person would, for its orders to be replayed)
+		var orders_test: Node = GameScripts.load_script("res://scripts/test/orders_test.gd").new()
+		orders_test.set("main", self)
+		add_child(orders_test)
 	if args.has("replay-test"):
 		var replay_test: Node = GameScripts.load_script("res://scripts/test/replay_test.gd").new()
 		replay_test.main = self
 		add_child(replay_test)
 	elif args.has("replay"):
 		open_replay(String(args.replay))
+	elif not _replay_head.is_empty():
+		_start_replayed(_replay_head)
+	elif args.has("watch"):
+		# --watch=FILE: watch a battle again from its orders (.flr), as the menu's Replays does
+		var why := watch_orders(String(args.watch))
+		if not why.is_empty():
+			push_error(why)
 	elif args.has("local-server"):
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
 		options["benchmark_output"] = String(args.get("perf-json", ""))
 		options["stress_generated"] = args.has("stress-generated")
 		options["stress_vehicles"] = int(args.get("vehicles", 0))
+		if args.has("record-replay"):
+			options["record_replay"] = ProjectSettings.globalize_path(String(args["record-replay"]))
 		if args.has("stress-commanders"):
 			options["ai_fill"] = true
 		if args.has("perf-at"):
@@ -569,7 +607,7 @@ func _ready() -> void:
 		else:
 			Net.host_game(port, int(args.get("team", 0)))
 		var cfg := {"ai_allies": args.has("ai-allies"), "verbose": args.has("verbose"), "debug_trucks": args.has("debug-trucks"),
-			"drop_in": not args.has("no-drop-in")}
+			"drop_in": not args.has("no-drop-in"), "bot_sides": bot_sides(args)}
 		if args.has("mission"):
 			cfg["mission"] = String(args.mission)
 			cfg["mission_autoplay"] = args.has("autoplay")
@@ -647,6 +685,7 @@ func start_local(a: Dictionary) -> void:
 			else:
 				Net.set_setting("ai_difficulty", part.strip_edges())
 	Net.set_setting("ai_difficulty_teams", per)
+	Net.set_setting("bot_sides", bot_sides(a))
 	# --mood=night (a test port's load takes it too): the battle's time of day,
 	# else a scenario's own (one shown best in it), else the player's setting
 	# (set every time, as the rest: one load after another in one process)
@@ -667,6 +706,16 @@ func start_local(a: Dictionary) -> void:
 		for k: String in hold:
 			Net.set_setting(k, hold[k])
 	Net.start_game()
+
+
+## --bot-sides=0,1: the sides programs command through the bot API (BotApi),
+## which then have no AI commander.
+static func bot_sides(a: Dictionary) -> Array:
+	var out := []
+	for part in String(a.get("bot-sides", "")).split(",", false):
+		if part.strip_edges() in ["0", "1"]:
+			out.append(int(part))
+	return out
 
 
 ## --holdout-level=N (0 Recruit .. 4 Nightmare) and --holdout-perks=a,b: a
@@ -1251,6 +1300,7 @@ func return_to_menu(msg: String) -> void:
 	if is_instance_valid(replay_viewer):
 		replay_viewer.queue_free()
 		replay_viewer = null
+	stop_replay_sim()
 
 	if args.has("perf-json"):
 		push_error("Benchmark interrupted: " + msg)
@@ -1322,6 +1372,7 @@ func _model_sheet_tick() -> void:
 
 
 func _exit_tree() -> void:
+	stop_replay_sim()
 	# quitting while the game's classes still compile behind the title (the
 	# Quit button, a closed window, a menu screenshot): wait for them, rather
 	# than leave the compile cut off half-way through
@@ -2200,7 +2251,124 @@ func _process(_dt: float) -> void:
 var replay_viewer: Node
 
 
-func open_replay(source: String) -> Node:
+func _add_order_feed() -> void:
+	var feed: Node = GameScripts.load_script("res://scripts/game/order_feed.gd").new()
+	feed.set("main", self)
+	add_child(feed)
+
+
+## A battle's orders file's first line (--play-orders), when it holds the
+## battle's start settings: the battle is started from those (_start_replayed).
+var _replay_head := {}
+## The process re-simulating the battle being watched (watch_orders).
+var replay_sim_pid := -1
+const RELEASES_URL := "https://github.com/Dynasty9/Frontline/releases/tag/v"
+const WATCHED_DIR := "user://replays/watched"
+## Re-simulated battles kept, so watching one again starts at once.
+const WATCHED_KEPT := 6
+
+
+## The battle a .flr file was played with, started here as its host started it:
+## the same settings (seed, map, sides, who played), offline. OrderFeed then
+## gives every input as it came.
+func _start_replayed(head: Dictionary) -> void:
+	var s: Variant = bytes_to_var(Marshalls.base64_to_raw(String(head.settings)))
+	if not s is Dictionary:
+		push_error("not a battle's orders: " + String(args["play-orders"]))
+		return
+	Net.host_offline(-1)
+	Net._start(s)
+
+
+## Watches a battle again from its orders (the menu's Replays, given a .flr
+## file, or a benchmark battle's orders.jsonl), StarCraft's way: a headless copy
+## of the game plays the battle again from them as fast as the computer goes,
+## recording it as it goes, and the replay viewer watches that recording while
+## it's being made. What's been played can be seeked at once (the recording's
+## checkpoints are its keyframes); the recording is kept, so a battle watched
+## again opens at once. Returns "" or why it can't be watched here.
+func watch_orders(file: String) -> String:
+	var f := FileAccess.open(file, FileAccess.READ)
+	var head: Variant = JSON.parse_string(f.get_line()) if f else null
+	if not head is Dictionary or not ((head as Dictionary).get("args") is Dictionary or (head as Dictionary).get("settings") is String):
+		return "That file isn't a Frontline replay."
+	var why := replay_mismatch(head)
+	if not why.is_empty():
+		return why
+	f.close()
+	var folder := WATCHED_DIR.path_join(FileAccess.get_md5(file))
+	DirAccess.make_dir_recursive_absolute(WATCHED_DIR)
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("index.json"))) if FileAccess.file_exists(folder.path_join("index.json")) else null
+	if index is Dictionary and String((index as Dictionary).get("status", "")) == "complete":
+		open_replay(folder)
+		return ""
+	_forget_watched(folder)
+	DirAccess.make_dir_recursive_absolute(folder)
+	var argv := PackedStringArray(["--headless", "--fixed-fps", "30", "--log-file", ProjectSettings.globalize_path(folder.path_join("sim.log"))])
+	if not OS.has_feature("template"):
+		argv.append_array(["--path", ProjectSettings.globalize_path("res://")])
+	argv.append_array(["--", "--play-orders=" + ProjectSettings.globalize_path(file), "--record-replay=" + ProjectSettings.globalize_path(folder)])
+	replay_sim_pid = OS.create_process(OS.get_executable_path(), argv, false)
+	if replay_sim_pid <= 0:
+		return "Couldn't start the replay's simulation."
+	open_replay(ProjectSettings.globalize_path(folder), _battle_length(file))
+	return ""
+
+
+## Why a replay can't be played exactly by this copy of the game ("" when it can):
+## a battle is replayed by simulating it again, so it takes the version it was
+## played with (with the native extension, as it was or wasn't present).
+func replay_mismatch(head: Dictionary) -> String:
+	var theirs := String(head.get("version", ""))
+	if theirs != Updater.version:
+		return "This replay was recorded with Frontline %s, and this is %s. A replay plays back only in the version it was recorded with: get %s from %s%s" % [theirs, Updater.version, theirs, RELEASES_URL, theirs]
+	var commit := String(ProjectSettings.get_setting("application/config/commit", ""))
+	if not String(head.get("commit", "")).is_empty() and not commit.is_empty() and String(head.commit) != commit:
+		return "This replay was recorded with a different build of Frontline %s." % theirs
+	if head.has("native") and bool(head.native) != ClassDB.class_exists("PerceptionSearch"):
+		return "This replay was recorded on a computer whose Frontline had its native simulation library, and this one %s. It can't be played back exactly here." % ("doesn't" if bool(head.native) else "does")
+	return ""
+
+
+## How long the battle in an orders file went on (its last line says, when it ended).
+static func _battle_length(file: String) -> float:
+	var lines := FileAccess.get_file_as_string(file).strip_edges().split("\n")
+	var last: Variant = JSON.parse_string(lines[-1]) if lines.size() > 1 else null
+	if last is Array and (last as Array).size() == 4 and last[3] is Dictionary and String(last[2]) == "@end":
+		return float(last[3].get("time", 0.0))
+	return 0.0
+
+
+func stop_replay_sim() -> void:
+	if replay_sim_pid > 0 and OS.is_process_running(replay_sim_pid):
+		OS.kill(replay_sim_pid)
+	replay_sim_pid = -1
+
+
+## Keeps the last few re-simulated battles; a half-made one (`folder`, about to
+## be made again) goes too.
+func _forget_watched(folder: String) -> void:
+	var kept: Array = []
+	for name in DirAccess.get_directories_at(WATCHED_DIR):
+		var path := WATCHED_DIR.path_join(name)
+		if path == folder:
+			_remove_folder(path)
+		else:
+			kept.append([FileAccess.get_modified_time(path.path_join("index.json")), path])
+	kept.sort()
+	while kept.size() >= WATCHED_KEPT:
+		_remove_folder(String(kept.pop_front()[1]))
+
+
+static func _remove_folder(path: String) -> void:
+	for name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(name))
+	DirAccess.remove_absolute(path)
+
+
+## `total` >= 0: a battle being simulated from its orders as it's watched
+## (watch_orders), that went on `total` seconds.
+func open_replay(source: String, total := -1.0) -> Node:
 	LocalServer.stop()
 	if is_instance_valid(replay_viewer):
 		replay_viewer.queue_free()
@@ -2214,6 +2382,9 @@ func open_replay(source: String) -> Node:
 	replay_viewer = player
 	player.main = self
 	player.source = source
+	if total >= 0.0:
+		player.set("resim", true)
+		player.set("total", total)
 	if OS.has_feature("web"):
 		Settings.apply_preset("low", false)
 	add_child(player)

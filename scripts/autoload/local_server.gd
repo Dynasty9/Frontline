@@ -161,7 +161,11 @@ func launch(options: Dictionary, team: int) -> int:
 ## (the launcher) Hosts on `port` with the battle's simulation in a process
 ## of its own (see `relay`); the host's game joins it on `team` once it's up.
 func host_relayed(port: int, team: int) -> int:
-	var err := launch({"relay": true}, team)
+	var options := {"relay": true}
+	var main := get_tree().root.get_node_or_null("Main")
+	if main != null and (main.get("args") as Dictionary).has("record-replay"):
+		options["record_replay"] = ProjectSettings.globalize_path(String(main.get("args")["record-replay"]))
+	var err := launch(options, team)
 	if err != OK:
 		return err
 	door = RelayDoor.new()
@@ -220,7 +224,7 @@ func _tend_hint() -> void:
 ## rest is the launcher's own), as its lobby's settings.
 func _battle_settings(cfg: Dictionary) -> Dictionary:
 	var out := cfg.duplicate(true)
-	for key: String in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output"]:
+	for key: String in ["parent_pid", "child_pid", "token", "version", "team", "name", "benchmark_output", "record_replay"]:
 		out.erase(key)
 	out["local_server"] = true
 	out["drop_in"] = false
@@ -408,6 +412,9 @@ func start_child(path: String) -> void:
 		_fail_child("Incompatible local server configuration")
 		return
 	_config = parsed
+	if _config.has("record_replay"):
+		# (a test: where the battle's recording and orders go, as --record-replay says)
+		get_tree().root.get_node("Main").get("args")["record-replay"] = String(_config.record_replay)
 	_took_ahead = false
 	token = String(_config.token)
 	parent_pid = int(_config.parent_pid)
