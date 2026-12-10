@@ -61,9 +61,7 @@ func _ready() -> void:
 	_pw_edit.custom_minimum_size = Vector2(0, 32)
 	_pw_edit.text_submitted.connect(func(_t) -> void: _ok())
 	_pw_box.add_child(_pw_edit)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	v.add_child(gap)
+	v.add_child(UiKit.spacer(4))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_END

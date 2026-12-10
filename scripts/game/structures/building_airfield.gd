@@ -391,11 +391,11 @@ static func _tyre_meshes() -> Array[ArrayMesh]:
 			if face.dot(outward) < 0.0:
 				face = -face
 			if tread:
-				_tri_n(tv, tn, a0, b0, b1, face, face, face)
-				_tri_n(tv, tn, a0, b1, a1, face, face, face)
+				Res.tri(tv, tn, a0, b0, b1, face, face, face)
+				Res.tri(tv, tn, a0, b1, a1, face, face, face)
 			else:
-				_tri_n(v, n, a0, b0, b1, face, face, face)
-				_tri_n(v, n, a0, b1, a1, face, face, face)
+				Res.tri(v, n, a0, b0, b1, face, face, face)
+				Res.tri(v, n, a0, b1, a1, face, face, face)
 	_meshes["tyre"] = _commit(v, n)
 	_meshes["tyre_tread"] = _commit(tv, tn)
 	return [_meshes["tyre"], _meshes["tyre_tread"]]
@@ -449,8 +449,8 @@ static func _chain_mesh() -> ArrayMesh:
 			var u2 := (u + 1) % AROUND
 			for r in ROUND:
 				var r2 := (r + 1) % ROUND
-				_tri_n(v, n, tubes[u][r], tubes[u2][r], tubes[u2][r2], dirs[u][r], dirs[u2][r], dirs[u2][r2])
-				_tri_n(v, n, tubes[u][r], tubes[u2][r2], tubes[u][r2], dirs[u][r], dirs[u2][r2], dirs[u][r2])
+				Res.tri(v, n, tubes[u][r], tubes[u2][r], tubes[u2][r2], dirs[u][r], dirs[u2][r], dirs[u2][r2])
+				Res.tri(v, n, tubes[u][r], tubes[u2][r2], tubes[u][r2], dirs[u][r], dirs[u2][r2], dirs[u][r2])
 	_meshes["chain"] = _commit(v, n)
 	return _meshes["chain"]
 
@@ -657,8 +657,8 @@ static func _sock_band(centres: PackedVector3Array, dirs: PackedVector3Array, si
 			var nc := norms[i + 1][s]
 			var nd := norms[i + 1][s2]
 			for face: float in [1.0, -1.0]:
-				_tri_n(v, n, a0, b0, b1, na * face, nc * face, nd * face)
-				_tri_n(v, n, a0, b1, a1, na * face, nd * face, nb * face)
+				Res.tri(v, n, a0, b0, b1, na * face, nc * face, nd * face)
+				Res.tri(v, n, a0, b1, a1, na * face, nd * face, nb * face)
 	return _commit(v, n)
 
 
@@ -1013,8 +1013,8 @@ static func _pillow(L: float, W: float, H: float) -> ArrayMesh:
 			var nrm := func(p: Vector3) -> Vector3:
 				var e := 0.02
 				return Vector3(float(height.call(p.x - e, p.z)) - float(height.call(p.x + e, p.z)), 2.0 * e, float(height.call(p.x, p.z - e)) - float(height.call(p.x, p.z + e))).normalized()
-			_tri_n(v, n, a, b, c, nrm.call(a), nrm.call(b), nrm.call(c))
-			_tri_n(v, n, a, c, d, nrm.call(a), nrm.call(c), nrm.call(d))
+			Res.tri(v, n, a, b, c, nrm.call(a), nrm.call(b), nrm.call(c))
+			Res.tri(v, n, a, c, d, nrm.call(a), nrm.call(c), nrm.call(d))
 	var m := _commit(v, n)
 	_meshes[key] = m
 	return m
@@ -1138,17 +1138,7 @@ static func _fire_point(k: BuildingKit, c: Vector3, rng: RandomNumberGenerator) 
 ## A triangle wound the way Godot draws front faces whichever way it came,
 ## all three corners sharing `normal`.
 static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, normal: Vector3) -> void:
-	_tri_n(v, n, a, b, c, normal, normal, normal)
-
-
-## (with a normal at each corner, the face turned to their sum)
-static func _tri_n(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
-	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
-		v.append_array([a, c, b])
-		n.append_array([na, nc, nb])
-	else:
-		v.append_array([a, b, c])
-		n.append_array([na, nb, nc])
+	Res.tri(v, n, a, b, c, normal, normal, normal)
 
 
 static func _commit(v: PackedVector3Array, n: PackedVector3Array) -> ArrayMesh:

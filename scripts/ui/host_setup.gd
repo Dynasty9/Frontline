@@ -99,9 +99,7 @@ func _ready() -> void:
 	_row(v, "mood", "Time of day", _mood)
 
 	# who can find it, and where they connect
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
-	v.add_child(gap)
+	v.add_child(UiKit.spacer(6))
 	v.add_child(UiKit.header("Access"))
 	names = []
 	for a in ACCESS:

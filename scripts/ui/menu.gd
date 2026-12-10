@@ -156,9 +156,7 @@ func _ready() -> void:
 	col.add_child(rule)
 	var tag := UiKit.label("SQUAD TACTICS  \u00b7  COMBINED ARMS  \u00b7  COMMAND", 13, UiKit.ACCENT, 700)
 	col.add_child(tag)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	col.add_child(gap)
+	col.add_child(UiKit.spacer(4))
 
 	# main screen (docs/UI.md, the column): the sections, an entry for each
 	# thing to do, and the callsign at the foot of the column
@@ -263,7 +261,6 @@ func _ready() -> void:
 		open_link.call_deferred(Links.pending)
 		Links.pending = ""
 	_on_visibility()
-
 
 
 ## The Settings, over the menu: built the first time they're opened.
@@ -379,9 +376,7 @@ func _mark_items() -> void:
 func _section(text: String) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 12)
-	v.add_child(gap)
+	v.add_child(UiKit.spacer(12))
 	var h := UiKit.header(text)
 	h.custom_minimum_size = Vector2(ITEM_W, 0)
 	v.add_child(h)
@@ -398,9 +393,9 @@ func _build_op_panel() -> void:
 	v.add_theme_constant_override("separation", 0)
 	op_panel.add_child(v)
 	v.add_child(UiKit.caps("New operation", 12, UiKit.ACCENT))
-	v.add_child(_gap(18))
+	v.add_child(UiKit.spacer(18))
 	v.add_child(UiKit.header("Side"))
-	v.add_child(_gap(4))
+	v.add_child(UiKit.spacer(4))
 	for sd in SIDES:
 		var sv: int = sd[0]
 		var row := _choice_row(String(sd[1]), String(sd[3]), Defs.TEAM_COLORS[sv] if sv >= 0 else UiKit.DIM)
@@ -408,9 +403,9 @@ func _build_op_panel() -> void:
 		row.pressed.connect(func() -> void: _pick_side(sv))
 		v.add_child(row)
 		_side_cards[sv] = row
-	v.add_child(_gap(26))
+	v.add_child(UiKit.spacer(26))
 	v.add_child(UiKit.header("Time and weather"))
-	v.add_child(_gap(12))
+	v.add_child(UiKit.spacer(12))
 	# (two rows, one choice: picking in one row clears the other)
 	for r in range(0, MOODS.size(), MOOD_ROW):
 		var names := []
@@ -423,12 +418,12 @@ func _build_op_panel() -> void:
 			(seg.get_child(i) as Button).tooltip_text = "A different time and weather each battle" if mk == "random" else String(Curtain.MOOD_TEXT.get(mk, ""))
 		seg.changed.connect(func(i: int) -> void: _pick_mood(String(MOODS[r + i][0])))
 		if r > 0:
-			v.add_child(_gap(4))
+			v.add_child(UiKit.spacer(4))
 		v.add_child(seg)
 		_mood_segs.append(seg)
-	v.add_child(_gap(26))
+	v.add_child(UiKit.spacer(26))
 	v.add_child(UiKit.header("Opponent"))
-	v.add_child(_gap(12))
+	v.add_child(UiKit.spacer(12))
 	var lv := []
 	for k in Defs.AI_LEVEL_KEYS:
 		lv.append(String(Defs.AI_LEVELS[k].name))
@@ -438,12 +433,12 @@ func _build_op_panel() -> void:
 		(_ai_seg.get_child(i) as Button).tooltip_text = String(Defs.AI_LEVELS[Defs.AI_LEVEL_KEYS[i]].blurb)
 	_ai_seg.changed.connect(func(i: int) -> void: _pick_ai(String(Defs.AI_LEVEL_KEYS[i])))
 	v.add_child(_ai_seg)
-	v.add_child(_gap(8))
+	v.add_child(UiKit.spacer(8))
 	_ai_note = UiKit.label("", 12, UiKit.DIM)
 	_ai_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ai_note.custom_minimum_size = Vector2(360, 0)
 	v.add_child(_ai_note)
-	v.add_child(_gap(14))
+	v.add_child(UiKit.spacer(14))
 	if not OS.has_feature("web"):
 		v.add_child(UiKit.label("Battlefield size", 15, UiKit.DIM, 600))
 		var dimensions := OptionButton.new()
@@ -461,14 +456,6 @@ func _build_op_panel() -> void:
 	var go := UiKit.primary_button("Deploy", 200, 40, 15)
 	go.pressed.connect(func() -> void: Sfx.ui("click"); _deploy())
 	v.add_child(_actions(back, [go]))
-
-
-## A gap of `h` pixels in a column.
-func _gap(h: float) -> Control:
-	var g := Control.new()
-	g.custom_minimum_size = Vector2(0, h)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return g
 
 
 ## A work area's actions along its foot (docs/UI.md): the way back quiet on
@@ -640,14 +627,14 @@ func _offer_tutorial() -> void:
 		offer_panel.add_child(v)
 		var m := MissionList.find("tutorial")
 		v.add_child(UiKit.caps("New to Frontline?", 12, UiKit.ACCENT))
-		v.add_child(_gap(14))
+		v.add_child(UiKit.spacer(14))
 		v.add_child(UiKit.caps(String(m.title), 30, UiKit.TEXT, 600, 3))
-		v.add_child(_gap(10))
+		v.add_child(UiKit.spacer(10))
 		var say := UiKit.label("Take a rifle squad through its first fight, one order at a time. About ten minutes, and nothing in it can be lost.", 15, UiKit.DIM)
 		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		say.custom_minimum_size = Vector2(420, 0)
 		v.add_child(say)
-		v.add_child(_gap(22))
+		v.add_child(UiKit.spacer(22))
 		var skip := UiKit.button("Skip, I know the drill", "quiet")
 		skip.pressed.connect(func() -> void: Sfx.ui("click"); _answer_tutorial(false))
 		var go := UiKit.primary_button("Begin", 180, 40, 15)
@@ -680,9 +667,9 @@ func _build_mission_panel() -> void:
 	v.add_theme_constant_override("separation", 0)
 	ms_panel.add_child(v)
 	v.add_child(UiKit.caps("Missions", 12, UiKit.ACCENT))
-	v.add_child(_gap(18))
+	v.add_child(UiKit.spacer(18))
 	v.add_child(UiKit.header("Operations", "%d" % MissionList.playable().size()))
-	v.add_child(_gap(4))
+	v.add_child(UiKit.spacer(4))
 	for m in MissionList.playable():
 		# the side it's fought from by its marker, the operation as a code
 		var op := String(m.op).to_upper().replace("OPERATION ", "OP ")
@@ -693,9 +680,9 @@ func _build_mission_panel() -> void:
 		v.add_child(card)
 		_ms_cards[key] = card
 	# the chosen mission's briefing: prose under a rule, then its facts
-	v.add_child(_gap(26))
+	v.add_child(UiKit.spacer(26))
 	v.add_child(UiKit.header("Briefing"))
-	v.add_child(_gap(10))
+	v.add_child(UiKit.spacer(10))
 	# (in a scroll, so a long briefing, or one picked while the panel shows,
 	# scrolls rather than stretching the panel)
 	var bsc := ScrollContainer.new()
@@ -747,7 +734,7 @@ func _pick_mission(key: String) -> void:
 	var br := UiKit.label(String(m.brief), 13, UiKit.DIM)
 	br.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ms_detail.add_child(br)
-	_ms_detail.add_child(_gap(4))
+	_ms_detail.add_child(UiKit.spacer(4))
 	# the facts: a label in faint capitals, its value in mono
 	for kv in [["Side", Defs.TEAM_NAMES[int(m.side)].to_upper()], ["Force", m.force], ["Area", m.area],
 			["Conditions", Curtain.MOOD_TEXT.get(String(m.mood), "")]]:
@@ -768,7 +755,7 @@ func _pick_mission(key: String) -> void:
 ## Holdout's own choices under its briefing: which side to play it as, the
 ## level, and the perk trees (with the points there are to spend).
 func _holdout_choices() -> void:
-	_ms_detail.add_child(_gap(6))
+	_ms_detail.add_child(UiKit.spacer(6))
 	var rows := [["Play as", UiSeg.make(["Coalition", "Rebels"], HoldoutPerks.side())],
 		["Difficulty", UiSeg.make(HoldoutPerks.LEVELS.map(func(l: Dictionary) -> String: return String(l.name)), HoldoutPerks.level(), 10)]]
 	for kv: Array in rows:
@@ -1694,7 +1681,6 @@ func _build_account() -> void:
 	v.add_child(acct_line)
 
 
-
 func _card_in() -> void:
 	await get_tree().process_frame
 	if acct_card.visible:
@@ -1788,19 +1774,19 @@ func _build_record_panel() -> void:
 	v.add_theme_constant_override("separation", 0)
 	rec_panel.add_child(v)
 	v.add_child(UiKit.caps("Service record", 12, UiKit.ACCENT))
-	v.add_child(_gap(6))
+	v.add_child(UiKit.spacer(6))
 	rec_title = UiKit.caps("", 22, UiKit.TEXT, 600, 2)
 	v.add_child(rec_title)
-	v.add_child(_gap(16))
+	v.add_child(UiKit.spacer(16))
 	# the career: a label over its figure, no boxes
 	rec_tiles = GridContainer.new()
 	rec_tiles.columns = 3
 	rec_tiles.add_theme_constant_override("h_separation", 24)
 	rec_tiles.add_theme_constant_override("v_separation", 14)
 	v.add_child(rec_tiles)
-	v.add_child(_gap(22))
+	v.add_child(UiKit.spacer(22))
 	v.add_child(UiKit.header("Battles"))
-	v.add_child(_gap(4))
+	v.add_child(UiKit.spacer(4))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1819,7 +1805,7 @@ func _build_record_panel() -> void:
 	rec_msg = UiKit.label("", 13, UiKit.DIM)
 	rec_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(rec_msg)
-	v.add_child(_gap(10))
+	v.add_child(UiKit.spacer(10))
 	var close := UiKit.button("Close", "quiet")
 	close.pressed.connect(func() -> void: rec_panel.visible = false)
 	v.add_child(_actions(close, []))
@@ -1861,10 +1847,10 @@ func _build_callsign(v: VBoxContainer) -> void:
 	acct_rename.add_theme_constant_override("separation", 0)
 	acct_rename.visible = false
 	acct_sec.add_child(acct_rename)
-	acct_rename.add_child(_gap(12))
+	acct_rename.add_child(UiKit.spacer(12))
 	acct_rename_from = UiKit.caps("", 11, UiKit.FAINT)
 	acct_rename.add_child(acct_rename_from)
-	acct_rename.add_child(_gap(2))
+	acct_rename.add_child(UiKit.spacer(2))
 	var fr := HBoxContainer.new()
 	fr.add_theme_constant_override("separation", 12)
 	acct_rename.add_child(fr)
@@ -1880,9 +1866,9 @@ func _build_callsign(v: VBoxContainer) -> void:
 	acct_rename_len.size_flags_vertical = Control.SIZE_SHRINK_END
 	fr.add_child(acct_rename_len)
 	acct_rename_msg = UiKit.mono_label("", 11, UiKit.FAINT)
-	acct_rename.add_child(_gap(4))
+	acct_rename.add_child(UiKit.spacer(4))
 	acct_rename.add_child(acct_rename_msg)
-	acct_rename.add_child(_gap(16))
+	acct_rename.add_child(UiKit.spacer(16))
 	# what renaming does: what stays with you, and what changes (the caution)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 28)
@@ -1897,7 +1883,7 @@ func _build_callsign(v: VBoxContainer) -> void:
 		"Your page on the website moves. Links to the old one stop working.",
 		"Your old callsign is released. Anyone can take it.",
 	]))
-	acct_rename.add_child(_gap(18))
+	acct_rename.add_child(UiKit.spacer(18))
 	var cancel := UiKit.button("Cancel", "quiet")
 	cancel.pressed.connect(func() -> void: Sfx.ui("click"); _show_rename(false))
 	acct_rename_go = UiKit.primary_button("Rename", 190, 36, 13)
@@ -2296,7 +2282,7 @@ func _build_insignia_panel() -> void:
 	var outb := UiKit.button("Sign out", "quiet", 0, 26)
 	outb.pressed.connect(func() -> void: Sfx.ui("click"); _sign_out())
 	top.add_child(outb)
-	v.add_child(_gap(14))
+	v.add_child(UiKit.spacer(14))
 
 	# the head: the insignia worn, large; the callsign; the rank and the way
 	# to the next; the career in three figures
@@ -2314,7 +2300,7 @@ func _build_insignia_panel() -> void:
 	hv.add_child(nm)
 	var rk := UiKit.caps("", 12, UiKit.ACCENT)
 	hv.add_child(rk)
-	hv.add_child(_gap(8))
+	hv.add_child(UiKit.spacer(8))
 	var br := HBoxContainer.new()
 	br.add_theme_constant_override("separation", 10)
 	hv.add_child(br)
@@ -2327,7 +2313,7 @@ func _build_insignia_panel() -> void:
 	var rec := UiKit.label("", 12, UiKit.FAINT)
 	rec.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hv.add_child(rec)
-	hv.add_child(_gap(10))
+	hv.add_child(UiKit.spacer(10))
 	var figs := HBoxContainer.new()
 	figs.add_theme_constant_override("separation", 30)
 	hv.add_child(figs)
@@ -2347,7 +2333,7 @@ func _build_insignia_panel() -> void:
 	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sgn,
 		"figs": figs, "battles": fig["Battles"], "won": fig["Won"], "wearing": fig["Wearing"],
 		"acts": [recb, outb], "bar_row": br}
-	v.add_child(_gap(22))
+	v.add_child(UiKit.spacer(22))
 	_build_callsign(v)
 
 	# the collection: one header with the count, each group a line of capitals
@@ -2356,11 +2342,11 @@ func _build_insignia_panel() -> void:
 	_ins_sec.add_theme_constant_override("separation", 0)
 	_ins_sec.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_ins_sec)
-	_ins_sec.add_child(_gap(20))
+	_ins_sec.add_child(UiKit.spacer(20))
 	var ih := UiKit.header("Insignia", "0/0")
 	_ins_total = ih.get_node("Count")
 	_ins_sec.add_child(ih)
-	_ins_sec.add_child(_gap(10))
+	_ins_sec.add_child(UiKit.spacer(10))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2371,7 +2357,7 @@ func _build_insignia_panel() -> void:
 	scroll.add_child(list)
 	for g in Insignia.GROUPS:
 		if list.get_child_count() > 0:
-			list.add_child(_gap(12))
+			list.add_child(UiKit.spacer(12))
 		var gh := HBoxContainer.new()
 		gh.add_theme_constant_override("separation", 8)
 		gh.add_child(UiKit.caps(String(g[1]), 11, UiKit.DIM))
@@ -2397,7 +2383,7 @@ func _build_insignia_panel() -> void:
 	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_ins_gap.visible = false
 	v.add_child(_ins_gap)
-	v.add_child(_gap(12))
+	v.add_child(UiKit.spacer(12))
 	# the foot: Close, and the insignia under the hand (its name and what
 	# unlocks it) or what just happened
 	var foot := HBoxContainer.new()

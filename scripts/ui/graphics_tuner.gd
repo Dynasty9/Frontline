@@ -176,17 +176,17 @@ func _process(dt: float) -> void:
 	_spent += probe.f_ms[i] / 1000.0  # (the wall clock's: a test run steps the game by a fixed dt)
 	if _ms.size() < SAMPLE and (_spent < SAMPLE_S or _ms.size() < SAMPLE_MIN):
 		return
-	var frame := _median(_ms)
+	var frame := Defs.median(_ms)
 	if not tuning:
-		if verdict(frame, _median(_draw), _median(_sim), _median(_gpu), false, PROMPT_MS) < 0:
+		if verdict(frame, Defs.median(_draw), Defs.median(_sim), Defs.median(_gpu), false, PROMPT_MS) < 0:
 			_offer(w, frame)
 		_reset(0.0)  # (and keep watching: a big fight later on can slow it)
 		return
-	var v := verdict(frame, _median(_draw), _median(_sim), _median(_gpu), state == TUNE)
+	var v := verdict(frame, Defs.median(_draw), Defs.median(_sim), Defs.median(_gpu), state == TUNE)
 	var was := String(Settings.preset)
 	var to := step(was, v)
 	if OS.has_environment("FL_DEBUG_TUNER"):
-		print("TUNER %s: frame %.1f ms, drawing %.1f, sim %.1f, gpu %.1f -> %+d (%s)" % [was, frame, _median(_draw), _median(_sim), _median(_gpu), v, to])
+		print("TUNER %s: frame %.1f ms, drawing %.1f, sim %.1f, gpu %.1f -> %+d (%s)" % [was, frame, Defs.median(_draw), Defs.median(_sim), Defs.median(_gpu), v, to])
 	if v == 0 or to == was:
 		Settings.set_v("auto_graphics", DONE)
 		if v == 0 and frame > TARGET_MS:
@@ -288,10 +288,3 @@ static func _tell(w: Node, kind: String, text: String) -> void:
 	if is_instance_valid(hud):
 		hud.add_message(kind, text)
 
-
-static func _median(a: PackedFloat32Array) -> float:
-	if a.is_empty():
-		return 0.0
-	var s := a.duplicate()
-	s.sort()
-	return s[s.size() >> 1]

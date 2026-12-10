@@ -193,7 +193,7 @@ static func point(v: PackedVector3Array, n: PackedVector3Array, root: Vector3, t
 		var o0 := x * cos(a0) + y * sin(a0)
 		var o1 := x * cos(a1) + y * sin(a1)
 		var nm := (o0 + o1).normalized()
-		_tri(v, n, root + o0 * r, root + o1 * r, tip, o0, o1, nm)
+		Res.tri(v, n, root + o0 * r, root + o1 * r, tip, o0, o1, nm)
 
 
 ## Barbed wire along the top of a wall `length` long whose top is at `y`:
@@ -239,8 +239,8 @@ static func strand(v: PackedVector3Array, n: PackedVector3Array, pts: PackedVect
 				var a1: Array = last[k2]
 				var b0: Array = ring[k]
 				var b1: Array = ring[k2]
-				_tri(v, n, a0[0], b0[0], b1[0], a0[1], b0[1], b1[1])
-				_tri(v, n, a0[0], b1[0], a1[0], a0[1], b1[1], a1[1])
+				Res.tri(v, n, a0[0], b0[0], b1[0], a0[1], b0[1], b1[1])
+				Res.tri(v, n, a0[0], b1[0], a1[0], a0[1], b1[1], a1[1])
 		last = ring
 
 
@@ -266,18 +266,8 @@ static func barbs(v: PackedVector3Array, n: PackedVector3Array, pts: PackedVecto
 			var tip1: Vector3 = p - d
 			var w: Vector3 = t * size * 0.35
 			var nn: Vector3 = (d as Vector3).cross(t).normalized()
-			_tri(v, n, tip0, p + w, tip1, nn, nn, nn)
-			_tri(v, n, tip0, tip1, p + w, -nn, -nn, -nn)
-			_tri(v, n, tip0, p - w, tip1, -nn, -nn, -nn)
-			_tri(v, n, tip0, tip1, p - w, nn, nn, nn)
+			Res.tri(v, n, tip0, p + w, tip1, nn, nn, nn)
+			Res.tri(v, n, tip0, tip1, p + w, -nn, -nn, -nn)
+			Res.tri(v, n, tip0, p - w, tip1, -nn, -nn, -nn)
+			Res.tri(v, n, tip0, tip1, p - w, nn, nn, nn)
 
-
-## A triangle (a, b, c) with per-corner normals, wound the way Godot draws
-## front faces whichever way it was given.
-static func _tri(v: PackedVector3Array, n: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
-	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
-		v.append_array([a, c, b])
-		n.append_array([na, nc, nb])
-	else:
-		v.append_array([a, b, c])
-		n.append_array([na, nb, nc])

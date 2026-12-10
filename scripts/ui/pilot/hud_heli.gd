@@ -94,32 +94,6 @@ func _accel() -> Vector3:
 	return fwd * (-G * tan(v.flight_pitch)) + right * (-G * tan(v.flight_roll))
 
 
-## Where a line from `from` along `dir` first meets the ground, out to `reach`
-## (INF if it doesn't): walked in steps that lengthen with the distance, then
-## pinned down by halving.
-func _ground_hit(from: Vector3, dir: Vector3, reach: float) -> Vector3:
-	var w := v.world
-	var t := 0.0
-	var step := 3.0
-	while t < reach:
-		var nt := minf(t + step, reach)
-		var p := from + dir * nt
-		if p.y <= w.ground_y(p):
-			var lo := t
-			var hi := nt
-			for i in 6:
-				var m := (lo + hi) * 0.5
-				var q := from + dir * m
-				if q.y <= w.ground_y(q):
-					hi = m
-				else:
-					lo = m
-			return from + dir * hi
-		t = nt
-		step = maxf(3.0, t * 0.04)
-	return Vector3.INF
-
-
 func _eye() -> Vector3:
 	return v.world.cam.cam.global_position if _has_cam() else v.position + Vector3.UP
 

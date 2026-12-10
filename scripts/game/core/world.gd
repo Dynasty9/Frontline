@@ -3407,7 +3407,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			# facing that way too, not just the men (see Vehicle.order_face)
 			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
-				var c := _centroid(sqs, vehs)
+				var c := centroid_of(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
 			var side := face.cross(Vector3.UP).normalized()
 			var n := sqs.size()
@@ -3425,7 +3425,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			for i in m:
 				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
 			var ground := vehs.filter(func(v: Vehicle) -> bool: return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
-			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and centroid_of([], vehs).distance_to(pos) > 80.0:
 				# a long drive: a column, in order of march (the one furthest
 				# on leads), fanning out at the end from the outside in (see
 				# Vehicle.order_column)
@@ -3445,7 +3445,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var apos: Vector3 = d.pos
 			var aface: Vector3 = d.get("face", Vector3.ZERO)
 			if aface.length() < 0.1:
-				var ac := _centroid(sqs, vehs)
+				var ac := centroid_of(sqs, vehs)
 				aface = Defs.flat(apos - ac).normalized() if ac.distance_to(apos) > 1.0 else Vector3.FORWARD
 			var aside := aface.cross(Vector3.UP).normalized()
 			var an := sqs.size()
@@ -3666,7 +3666,8 @@ func _demo_ok(peer: int) -> bool:
 	return true
 
 
-func _centroid(sqs: Array, vehs: Array) -> Vector3:
+## The middle of some squads and vehicles together: each counts once.
+static func centroid_of(sqs: Array, vehs: Array) -> Vector3:
 	var c := Vector3.ZERO
 	var n := 0
 	for sq in sqs:
