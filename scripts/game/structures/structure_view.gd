@@ -97,9 +97,7 @@ class BatchMeshes:
 		for i in arrays.size():
 			var surface := arrays[i]
 			var levels := Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
-			made[i] = mesh
+			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 
 ## Meshes begun for blocks since given up: their workers are still seen out.
@@ -422,11 +420,17 @@ func _batch_budget() -> int:
 
 
 ## The next of the big buildings built while loading (see PRIME_KINDS).
-func _prime_next() -> void:
+func _prime_next(until: int) -> void:
 	while not _prime.is_empty():
-		var st: Structure = _prime.pop_back()
+		var st: Structure = _prime.back()
 		if not is_instance_valid(st) or st.gone or st.model != null or st.view_active:
+			_prime.pop_back()
 			continue
+		# (a slice a frame, as in battle: a depot's sandbag wall and yard were
+		# most of a second of the one frame it was built in)
+		if st.can_slice_model() and not st.build_model_step(maxi(until - Time.get_ticks_usec(), 500)):
+			return
+		_prime.pop_back()
 		st.set_view_active(true)
 		if not resident.has(st.eid):
 			st.set_view_active(false)  # (built, and hidden till it comes into view)
@@ -633,6 +637,8 @@ const SLICE_BUDGET_US := 3000
 ## Once the battle is on, a piece's model is built a slice at a time, `until`
 ## (usec) this frame: false if it isn't whole yet (it goes on next frame, and
 ## shows once it is). While loading, or a piece that can't, at once (true).
+## (Sliced while loading, the thousands of small pieces took a frame or more
+## each: the big ones are, in _prime_next.)
 func _built_in_time(st: Structure, until: int) -> bool:
 	if not world.loaded or not is_instance_valid(st) or not st.can_slice_model():
 		return true
@@ -691,7 +697,7 @@ func _process(_dt: float) -> void:
 						_fade_in(st)
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
-		_prime_next()
+		_prime_next(started + LOADING_BUDGET_US)
 	if not world.loaded and order.size() != _sorted_n and Engine.get_process_frames() >= _sort_frame + 10:
 		_sort_waiting()
 	var count := 0
@@ -948,6 +954,11 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		arrays[Mesh.ARRAY_NORMAL] = n
 		making.arrays.append(arrays)
 	making.made.resize(making.arrays.size())
+	# (the meshes made here and only filled on the worker: a new mesh takes a
+	# slot in the renderer's list of meshes, which on the dummy renderer the
+	# tests use isn't safe from two threads at once)
+	for i in making.made.size():
+		making.made[i] = ArrayMesh.new()
 	making.iota = Mats._iota
 	if now or OS.has_feature("nothreads"):
 		making.run()
