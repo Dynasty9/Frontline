@@ -499,7 +499,7 @@ func c_sys(_a: PackedStringArray) -> void:
 		con.out("  Screen        %d x %d at %.0f Hz; window %d x %d, %s" % [scr.x, scr.y, DisplayServer.screen_get_refresh_rate(), vs.x, vs.y,
 			Settings.LABELS.window[clampi(int(Settings.get_v("window")), 0, 2)].to_lower()])
 	con.out("  Frame rate    vsync %s, limit %s, render scale %d%% (%s)" % ["on" if Settings.get_v("vsync") else "off",
-		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.LABELS.upscaler[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
+		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.upscaler_labels()[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
 	con.out("  Simulation    %d battle ticks a second (physics %d steps a second, up to %d a frame), battle speed %.2fx" % [roundi(Engine.time_scale * 30.0), Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
 	con.out("  Graphics      preset %s; shadows %s, grass %s, effects %s, water %s, anti-aliasing %s" % [Settings.preset, _lab("shadows"), _lab("grass"), _lab("effects"), _lab("water"), _lab("aa")])
 

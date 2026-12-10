@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/faster-on-mac.md",
+  "summary": "Retina Macs start at half render scale, upscaled with Apple MetalFX in FSR 1's place, and the grass shader fits Metal's varying limit again.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A speed-up and a Mac-only shader fix. The evidence is frame-rate numbers from benchmark runs on a MacBook Pro (in the pull request), not a picture: the grass fix only shows on a Mac's own GPU, and the reference PC renders grass the same before and after.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
