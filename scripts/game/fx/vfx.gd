@@ -153,6 +153,54 @@ func prewarm(at: Vector3) -> void:
 # --- textures & materials ------------------------------------------------------
 
 func _make_textures() -> void:
+	var made := texture_images()
+	noise_tex = ImageTexture.create_from_image(made.noise)
+	scorch_tex = ImageTexture.create_from_image(made.scorch)
+	ember_tex = ImageTexture.create_from_image(made.ember)
+	ember_mask = ImageTexture.create_from_image(made.ember_mask)
+	crater_tex = ImageTexture.create_from_image(made.crater)
+	crater_nrm = ImageTexture.create_from_image(made.crater_nrm)
+
+
+## The effects' own textures (noise, scorch, embers, craters), painted a
+## pixel at a time in script: the same every battle, a fifth of a second and
+## more of the frame a battle's view was set up in. Painted once and kept;
+## the menu has them painted on a worker (warm_textures). Read only.
+static var _images := {}
+static var _images_task := -1
+static var _images_slot: Array[Dictionary] = [{}]
+
+
+static func texture_images() -> Dictionary:
+	if _images.is_empty():
+		if _images_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_images_task)
+			_images_task = -1
+			_images = _images_slot[0]
+		else:
+			_images = _paint_images()
+	return _images
+
+
+## (the menu, a frame at a time) True once the textures are painted.
+static func warm_textures() -> bool:
+	if not _images.is_empty():
+		return true
+	if OS.has_feature("nothreads"):
+		texture_images()
+		return true
+	if _images_task < 0:
+		var slot := _images_slot
+		_images_task = WorkerThreadPool.add_task(func() -> void: slot[0] = Vfx._paint_images(), false, "Effects textures")
+		return false
+	if not WorkerThreadPool.is_task_completed(_images_task):
+		return false
+	texture_images()
+	return true
+
+
+static func _paint_images() -> Dictionary:
+	var out := {}
 	var sz := 256
 	var a := FastNoiseLite.new()
 	a.noise_type = FastNoiseLite.TYPE_PERLIN
@@ -179,7 +227,7 @@ func _make_textures() -> void:
 		for x in sz:
 			img.set_pixel(x, y, Color(ia.get_pixel(x, y).r, 1.0 - ib.get_pixel(x, y).r, ic.get_pixel(x, y).r))
 	img.generate_mipmaps()
-	noise_tex = ImageTexture.create_from_image(img)
+	out["noise"] = img
 	# scorch mark: dark centre, ragged edge, soot streaks
 	var ss := 128
 	var simg := Image.create(ss, ss, false, Image.FORMAT_RGBA8)
@@ -199,9 +247,10 @@ func _make_textures() -> void:
 			var v := 0.03 + 0.05 * (1.0 - al) + n.get_noise_2d(x * 4.0, y * 4.0) * 0.015
 			simg.set_pixel(x, y, Color(v + 0.012, v + 0.008, v, al * (0.9 + cr * 0.1)))
 	simg.generate_mipmaps()
-	scorch_tex = ImageTexture.create_from_image(simg)
-	_make_ember_textures()
-	_make_crater_textures()
+	out["scorch"] = simg
+	_paint_embers(out)
+	_paint_craters(out)
+	return out
 
 
 var crater_tex: ImageTexture
@@ -215,7 +264,7 @@ const MAX_CLODS := 2400
 ## Crater decal: churned dark soil in a bowl with a raised, broken rim. The
 ## normal map gives the bowl its depth from above; the albedo darkens the
 ## exposed earth.
-func _make_crater_textures() -> void:
+static func _paint_craters(out: Dictionary) -> void:
 	var n := 128
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var nrm := Image.create(n, n, false, Image.FORMAT_RGB8)
@@ -247,8 +296,8 @@ func _make_crater_textures() -> void:
 			img.set_pixel(x, y, Color(v * 1.15, v * 0.95, v * 0.72, a * (0.75 + 0.25 * inner)))
 	img.generate_mipmaps()
 	nrm.generate_mipmaps()
-	crater_tex = ImageTexture.create_from_image(img)
-	crater_nrm = ImageTexture.create_from_image(nrm)
+	out["crater"] = img
+	out["crater_nrm"] = nrm
 
 
 ## A permanent crater where a shell hit open ground, with clods of earth thrown around it.
@@ -1036,7 +1085,7 @@ var ember_mask: ImageTexture  # where it glows (the decal's albedo alpha: black 
 ## between clods of ash, where the heat shows; spots of coal in the cells; the
 ## whole in a ragged disc like the scorch's. Its colour runs from deep red at
 ## the faint edges to orange where it's hottest.
-func _make_ember_textures() -> void:
+static func _paint_embers(out: Dictionary) -> void:
 	var es := 128
 	var glow := Image.create(es, es, false, Image.FORMAT_RGBA8)
 	var mask := Image.create(es, es, false, Image.FORMAT_RGBA8)
@@ -1065,8 +1114,8 @@ func _make_ember_textures() -> void:
 			mask.set_pixel(x, y, Color(0.02, 0.015, 0.012, clampf(k * 1.6, 0.0, 1.0) * disc))
 	glow.generate_mipmaps()
 	mask.generate_mipmaps()
-	ember_tex = ImageTexture.create_from_image(glow)
-	ember_mask = ImageTexture.create_from_image(mask)
+	out["ember"] = glow
+	out["ember_mask"] = mask
 
 
 ## A patch of embers `d` across at p (ground only), not yet glowing.

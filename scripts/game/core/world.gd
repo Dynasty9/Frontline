@@ -300,7 +300,7 @@ static func warm_models(budget_us: int) -> bool:
 		return false
 	if not BuildingDepot.warm_bags():
 		return false
-	if not Atmosphere.warm_materials() or not Mats.warm_street():
+	if not Atmosphere.warm_materials() or not Mats.warm_street() or not Vfx.warm_textures() or not DistantForest.warm_atlas():
 		return false
 	return SoldierViewBatch.warm_prototypes()
 
@@ -2355,25 +2355,58 @@ func _view_warm_up() -> void:
 	if _view_warmed or not has_view or not is_inside_tree():
 		return
 	_view_warmed = true
+	view_warming = true
+	var warm_started := Time.get_ticks_usec()
 	if mission == null and String(settings.get("mission", "")) == "" and not settings.get("replay", false):
 		# the first supply trucks leave a few seconds in, both sides', a convoy
 		# at a time: their models built ahead (VehicleModels.take_spare), here
 		# while the battle loads, so the first convoy doesn't stop the picture
 		for side in 2:
 			VehicleModels.want_spare("truck", side)
-		VehicleModels.finish_spares()
+		VehicleModels.finish_spares()  # (the menu has most often built them already)
+		if not await _warm_frame():
+			return
 	if not InfantryAssets.gameplay_model.is_empty():
 		# The first soldier drawn in full loads the infantry character, its
 		# rifle and its clips, a second and more: here, behind the loading
-		# screen, not when the first man walks up to the camera.
-		var warm_started := Time.get_ticks_usec()
+		# screen, not when the first man walks up to the camera. His clips are
+		# fitted to the rig first, a few a frame, on a stand-in of him
+		# (MixamoClips.prepare): in the one frame he's built, they were half a
+		# second of a frozen loading screen.
+		if InfantryAssets.gameplay_model == InfantryAssets.SWAT:
+			var stand_in := SkinnedRifleman.new()
+			stand_in.model_asset = InfantryAssets.gameplay_model
+			stand_in.visible = false
+			add_child(stand_in)
+			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
+			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+				if not await _warm_frame():
+					break
+			if is_instance_valid(stand_in):
+				stand_in.queue_free()
+			if not await _warm_frame():
+				return
 		var warm := SoldierModel.new()
 		warm.host_world = self
 		add_child(warm)
 		warm.build("rifleman", 0, 1)
 		warm.queue_free()
 		if OS.has_environment("FL_DEBUG_LOAD"):
-			print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+			print("LOAD view: the first soldier warmed in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+	view_warming = false
+
+
+## (_view_warm_up) True while it's under way: a client's load waits for it.
+var view_warming := false
+## (loading frames run 100-300 ms on their own: an 8 ms slice spread the clips
+## over ~60 of them and held the load ~4 s longer; 40 ms keeps a frame under
+## ~70 ms of clip fitting and done in a dozen or so)
+const WARM_SLICE_US := 40000
+
+
+func _warm_frame() -> bool:
+	await get_tree().process_frame
+	return is_inside_tree()
 
 
 ## (client) An entity the host has told us of: built at once in a running
@@ -2482,7 +2515,11 @@ func _load_tick_steps() -> void:
 			if _ground_task >= 0 and not WorkerThreadPool.is_task_completed(_ground_task):
 				_load_stage("Shaping the ground", 0.1 + 0.08 * terrain.landform_progress)
 				return
-			_ground_done()
+			# (a part a frame: the carved banks, the roads, the water's meshes)
+			_ground_done(_ground_part)
+			_ground_part += 1
+			if _ground_part < 3:
+				return
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
 		3:
@@ -2523,6 +2560,11 @@ func _load_tick_steps() -> void:
 						_load_mark("entities")
 					_load_cells = maxi(1, terrain._queue.size() - terrain._qhead)
 					_load_step = 4
+					# Drawn from here on, behind the loading screen: the battle's
+					# shaders compile a few at a time as the last of the scenery
+					# goes up, not all in the one frame the world first shows
+					# (a hundred and more, half a second and more of one frame)
+					visible = true
 			_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
 		4:
 			if _load_i < _load_q.size():
@@ -2670,31 +2712,54 @@ func _ground_job() -> void:
 		w.carve()
 
 
-func _ground_done() -> void:
-	if _ground_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_ground_task)
-		_ground_task = -1
-	var w := _ground_water
-	_ground_water = null
-	_join_kinds = PackedByteArray()
-	_join_landform = PackedFloat32Array()
-	if w and not w.is_empty():
-		water.deck = w.deck
-		water.mask = w.mask
-		water.riprap = w.riprap
-		if water.riprap:
-			water.riprap.water = water
-		water.version += w.version
-		w.show_carved()
-		# (the water was laid out with all the map's own bridges
-		# standing: the ones down since, and those thrown across, as they are)
-		for st: Structure in structures:
-			if st.skind == StructureKind.BRIDGE and not st.gone:
-				st._sync_deck(true)
-	terrain.version += 1
-	_load_mark("ground")
-	_rebuild_roads()
+var _ground_part := 0  # (loading) which part of _ground_done is next
+
+
+## The ground laid (the worker done): `part` 0 the water's carved banks and
+## the bridges' decks, 1 the roads, 2 the water's meshes, each its own frame
+## while loading.
+func _ground_done(part := -1) -> void:
+	var t0 := Time.get_ticks_usec()
+	if part <= 0:
+		if _ground_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_ground_task)
+			_ground_task = -1
+		var w := _ground_water
+		_ground_water = null
+		_join_kinds = PackedByteArray()
+		_join_landform = PackedFloat32Array()
+		if w and not w.is_empty():
+			water.deck = w.deck
+			water.mask = w.mask
+			water.riprap = w.riprap
+			if water.riprap:
+				water.riprap.water = water
+			water.version += w.version
+			w.show_carved()
+			# (the water was laid out with all the map's own bridges
+			# standing: the ones down since, and those thrown across, as they are)
+			for st: Structure in structures:
+				if st.skind == StructureKind.BRIDGE and not st.gone:
+					st._sync_deck(true)
+		terrain.version += 1
+		_load_mark("ground")
+		_ground_part_ms("water, bridges", t0)
+		if part == 0:
+			return
+		t0 = Time.get_ticks_usec()
+	if part < 0 or part == 1:
+		_rebuild_roads()
+		_ground_part_ms("roads", t0)
+		if part == 1:
+			return
+		t0 = Time.get_ticks_usec()
 	_water_view()
+	_ground_part_ms("water view", t0)
+
+
+func _ground_part_ms(what: String, t0: int) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("LOAD ground: %s %.1f ms" % [what, (Time.get_ticks_usec() - t0) / 1000.0])
 
 
 var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
@@ -2715,6 +2780,8 @@ func _load_done() -> void:
 	if atmo != null and atmo.grass != null and not atmo.grass.early and focused:
 		atmo.grass.early = true
 		atmo.grass.set_process(true)
+	if _held("first soldier", view_warming):
+		return
 	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():

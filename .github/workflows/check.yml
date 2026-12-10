@@ -96,7 +96,7 @@ jobs:
   hitch-guard:
     name: Hitch guard (worst frames in a battle)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -127,4 +127,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hitch-log
-          path: ${{ runner.temp }}/hitch.jsonl
+          path: ${{ runner.temp }}/hitch*.jsonl
