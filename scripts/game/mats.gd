@@ -1853,6 +1853,44 @@ static func _cylinder_arrays(cm: CylinderMesh) -> Array:
 	return out
 
 
+## A prism's arrays as the renderer gives them back: the unit prism's with
+## the same slope and subdivisions, read back once, its corners scaled, and
+## its two sloping sides' normals (which lean with its proportions) worked out
+## as the renderer stores them. Gables, roof ends and picket tips come in
+## hundreds of sizes; each was a readback, a wait on the renderer, while a
+## town's decor was built during a battle.
+static var _unit_prisms := {}
+
+
+static func _prism_arrays(pm: PrismMesh) -> Array:
+	var key := "%s|%d|%d|%d" % [str(pm.left_to_right), pm.subdivide_width, pm.subdivide_height, pm.subdivide_depth]
+	var unit: Array = _unit_prisms.get(key, [])
+	if unit.is_empty():
+		var u := PrismMesh.new()
+		u.size = Vector3.ONE
+		u.left_to_right = pm.left_to_right
+		u.subdivide_width = pm.subdivide_width
+		u.subdivide_height = pm.subdivide_height
+		u.subdivide_depth = pm.subdivide_depth
+		unit = u.surface_get_arrays(0)
+		_unit_prisms[key] = unit
+	var size := pm.size
+	var out := unit.duplicate()
+	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	# the sloping sides come after the front and back, a right and a left
+	# corner in turn (PrimitiveMesh's PrismMesh::_create_mesh_array)
+	var normals: PackedVector3Array = (unit[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+	var rows := pm.subdivide_height + 2
+	var first := rows * (pm.subdivide_width + 2) * 2
+	var right := stored_normal(Vector3(size.y, size.x * (1.0 - pm.left_to_right), 0.0).normalized())
+	var left := stored_normal(Vector3(-size.y, size.x * pm.left_to_right, 0.0).normalized())
+	for k: int in rows * (pm.subdivide_depth + 2):
+		normals[first + k * 2] = right
+		normals[first + k * 2 + 1] = left
+	out[Mesh.ARRAY_NORMAL] = normals
+	return out
+
+
 ## A round sphere's arrays as the renderer gives them back: the unit
 ## sphere's with as many segments and rings, read back once, its corners
 ## scaled (its normals point straight out whatever its size). Bolts, lamps and
@@ -1982,6 +2020,40 @@ static func _tapered_arrays(cm: CylinderMesh) -> Array:
 	return out
 
 
+## FL_DEBUG_READBACK: every mesh merging still reads back from the renderer,
+## counted by what it is and printed every few seconds (the slowest part of
+## building a piece during a battle, in Tracy).
+static var _readback_debug := OS.has_environment("FL_DEBUG_READBACK")
+static var _readbacks := {}
+static var _readback_t := 0
+
+
+static func _note_readback(mesh: Mesh, si: int) -> void:
+	var what := mesh.get_class()
+	if mesh is PrimitiveMesh:
+		what += " " + str(mesh.get_property_list().filter(func(p: Dictionary) -> bool:
+			return p.usage & PROPERTY_USAGE_STORAGE and p.name in ["size", "subdivide_width", "subdivide_depth", "subdivide_height", "is_hemisphere", "rings", "radial_segments", "add_uv2", "left_to_right"]).map(func(p: Dictionary) -> String:
+			return "%s=%s" % [p.name, mesh.get(p.name)]))
+	elif mesh.resource_path != "":
+		what += " " + mesh.resource_path
+	else:
+		# (a mesh made in script without its arrays kept: who merged it)
+		var shown := 0
+		for f: Dictionary in get_stack().slice(2, 9):
+			if not String(f.source).ends_with("mats.gd") and shown < 3:
+				what += " from %s:%d %s" % [String(f.source).get_file(), f.line, f.function]
+				shown += 1
+		what += " (%d corners, metas %s)" % [mesh.surface_get_array_len(si), str(mesh.get_meta_list())]
+	what += " surface %d" % si
+	_readbacks[what] = int(_readbacks.get(what, 0)) + 1
+	var now := Time.get_ticks_msec()
+	if now - _readback_t > 5000:
+		_readback_t = now
+		var top := _readbacks.keys()
+		top.sort_custom(func(a: String, b: String) -> bool: return _readbacks[a] > _readbacks[b])
+		print("READBACKS %d kinds: %s" % [top.size(), ", ".join(top.slice(0, 12).map(func(k: String) -> String: return "%s x%d" % [k, _readbacks[k]]))])
+
+
 ## A surface's arrays as the renderer gives them back. Reading a mesh back
 ## from the graphics card waits on it, a millisecond or two each time, and a
 ## battlefield's models merged thousands (every box of a new size, every
@@ -2005,11 +2077,17 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var sm := mesh as SphereMesh
 		if not sm.is_hemisphere and sm.radius > 0.0 and is_equal_approx(sm.height, sm.radius * 2.0):
 			return _sphere_arrays(sm)
+	if si == 0 and mesh is PrismMesh:
+		var prism := mesh as PrismMesh
+		if prism.size.x > 0.0 and prism.size.y > 0.0 and prism.size.z > 0.0 and not prism.add_uv2:
+			return _prism_arrays(prism)
 	if si == 0 and mesh is TorusMesh:
 		var tm := mesh as TorusMesh
 		if tm.inner_radius != tm.outer_radius:
 			return _torus_arrays(tm)
 	if si != 0 or not mesh.has_meta(&"src"):
+		if _readback_debug:
+			_note_readback(mesh, si)
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
 	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)

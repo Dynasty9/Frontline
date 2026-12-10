@@ -32,3 +32,29 @@ func test_spheres_and_tori_match_the_renderers() -> void:
 		t.rings = d[2]
 		t.ring_segments = d[3]
 		_same(Mats._torus_arrays(t), t.surface_get_arrays(0), "torus %s" % str(d))
+
+
+func test_prisms_match_the_renderers() -> void:
+	for d: Array in [[Vector3(0.32, 0.06, 0.012), 0.5, 0, 0], [Vector3(10.4, 3.39, 0.25), 0.5, 0, 0], [Vector3(4.26, 1.02, 0.25), 0.2, 1, 2]]:
+		var p := PrismMesh.new()
+		p.size = d[0]
+		p.left_to_right = d[1]
+		p.subdivide_width = d[2]
+		p.subdivide_depth = d[3]
+		var a := Mats._prism_arrays(p)
+		var b := p.surface_get_arrays(0)
+		var what := "prism %s" % str(d)
+		var va: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var vb: PackedVector3Array = b[Mesh.ARRAY_VERTEX]
+		eq(va.size(), vb.size(), what + ": corners")
+		var worst := 0.0
+		var worst_n := 0.0
+		var na: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var nb: PackedVector3Array = b[Mesh.ARRAY_NORMAL]
+		for i in mini(va.size(), vb.size()):
+			worst = maxf(worst, va[i].distance_to(vb[i]))
+			worst_n = maxf(worst_n, na[i].distance_to(nb[i]))
+		check(worst < 1e-5, "%s: corners off by %f" % [what, worst])
+		# (stored as the renderer packs them: within its 16-bit steps of the exact one)
+		check(worst_n < 1e-3, "%s: normals off by %f" % [what, worst_n])
+		eq(a[Mesh.ARRAY_INDEX], b[Mesh.ARRAY_INDEX], what + ": triangles")

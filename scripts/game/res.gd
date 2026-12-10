@@ -230,7 +230,7 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 		for j: int in [0, 2, 1]:
 			st.add_vertex(corners[faces[i + j]])
 	st.generate_normals()
-	var mesh := st.commit()
+	var mesh := Mats.commit(st)  # (its arrays kept: merged without a readback)
 	_meshes[key] = mesh
 	return mesh
 
