@@ -20,7 +20,7 @@ func review() -> void:
 	for floor_v in world.structures:
 		if floor_v.skind != "floor" or floor_v.variant not in [2, 3]:
 			continue
-		var restored = load("res://scripts/game/structure.gd").new()
+		var restored = load("res://scripts/game/structures/structure.gd").new()
 		restored.apply_props(floor_v.get_props())
 		assert(restored.entry == floor_v.entry, "Furnished floor entrance survives the serialized props used by replay")
 		restored.free()

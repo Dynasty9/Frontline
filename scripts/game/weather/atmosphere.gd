@@ -170,7 +170,7 @@ func setup(w: World) -> void:
 	if OS.has_environment("FL_DEBUG_FLIP_SHOT"):
 		_debug_flip(OS.get_environment("FL_DEBUG_FLIP_SHOT"), StringName(OS.get_environment("FL_DEBUG_FLIP")))
 	_build_post()
-	mountain_clouds = preload("res://scripts/game/mountain_clouds.gd").new()
+	mountain_clouds = preload("res://scripts/game/weather/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
 	mountain_clouds.setup(self)
 	grass = Grass.new()

@@ -31,7 +31,7 @@ varying vec3 lv;
 varying vec2 rcs;
 varying vec3 v_air;  // the battle's lights on this puff (AirLights)
 varying vec3 v_al;  // and where they come from (view space)
-#include "res://scripts/game/air_lights.gdshaderinc"
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
 
 void vertex() {
 	mat4 mw = mat4(normalize(INV_VIEW_MATRIX[0]), normalize(INV_VIEW_MATRIX[1]), normalize(INV_VIEW_MATRIX[2]), MODEL_MATRIX[3]);

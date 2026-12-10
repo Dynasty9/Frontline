@@ -8,7 +8,7 @@ Start with **surface-following panels, real openings, fitted glazing and door as
 
 ## Scope and existing coverage
 
-Reviewed the twelve `vm_*.gd` vehicle family builders, their helper construction, the [dispatcher](../scripts/game/vehicle_models.gd), and the shared body, cab, glazing, frame, wheel, track, rotor, cloth and fitting libraries. The audit covers core ground vehicles, NATO, CSAT, independent, civilian, helicopters, planes, attack aircraft, fighters, gunships, boats and ships. The examples below are source evidence and initial adoption targets, not a complete migration manifest.
+Reviewed the twelve `vm_*.gd` vehicle family builders, their helper construction, the [dispatcher](../scripts/game/vehicles/vehicle_models.gd), and the shared body, cab, glazing, frame, wheel, track, rotor, cloth and fitting libraries. The audit covers core ground vehicles, NATO, CSAT, independent, civilian, helicopters, planes, attack aircraft, fighters, gunships, boats and ships. The examples below are source evidence and initial adoption targets, not a complete migration manifest.
 
 The dispatcher resolves model aliases before trying core, gunship, attack and fighter builders. Some older `VehicleModels` and `VmPlane` implementations are therefore bypassed: notably Wipeout, Black Wasp and Blackfish copies. They are not additional consumers. Ambient `build_car` construction remains active and belongs in eventual ground-body rollout. Before each implementation, enumerate reachable model keys and variants, then migrate every matching active builder; do not rely on family key lists alone.
 

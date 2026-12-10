@@ -1,7 +1,7 @@
 extends "res://tests/mocap/skinned_demo.gd"
 
 class ReferenceDriver:
-	extends "res://scripts/game/rifle_animation_controller.gd"
+	extends "res://scripts/game/soldiers/rifle_animation_controller.gd"
 	func _blend_foot_paths() -> void:
 		var saved := crouch_weight
 		crouch_weight = 0.0
@@ -13,8 +13,8 @@ func _ready() -> void:
 	second = SkinnedRifleman.new()
 	add_child(second)
 	assert(second.build(_animation_clips()))
-	for actor in [soldier, second]: load("res://scripts/game/mixamo_clips.gd").install(actor, true)
-	var optimized = load("res://scripts/game/rifle_animation_controller.gd").new()
+	for actor in [soldier, second]: load("res://scripts/game/soldiers/mixamo_clips.gd").install(actor, true)
+	var optimized = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	var reference := ReferenceDriver.new()
 	optimized.setup(soldier)
 	reference.setup(second)

@@ -491,7 +491,7 @@ uniform vec3 dust_col : source_color = vec3(0.6, 0.5, 0.36);
 uniform vec3 rain_col : source_color = vec3(0.55);
 // CLOUD_SHADOW
 // TERRAIN_TEXTURE_HELPER
-#include "res://scripts/game/air_lights.gdshaderinc"
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
 
 void fog() {
 	vec3 p = WORLD_POSITION;

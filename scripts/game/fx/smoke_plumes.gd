@@ -278,7 +278,7 @@ uniform vec3 cam_pos = vec3(0.0);
 uniform float sun_k = 1.0;  // the smoke's brightness against the sun's strength in the fog
 uniform float flash = 0.0;  // a burst close by, this instant
 uniform vec3 flash_at = vec3(0.0);
-#include "res://scripts/game/air_lights.gdshaderinc"
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
 
 void fog() {
 	vec3 u = UVW;

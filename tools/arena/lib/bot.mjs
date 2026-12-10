@@ -1,6 +1,6 @@
 // A bot: a program that commands one side of an arena battle. It runs as a
 // process of its own, in any language, and plays through the game's bot API
-// (scripts/game/bot_api.gd) as any program on the machine could: it connects
+// (scripts/game/bots/bot_api.gd) as any program on the machine could: it connects
 // to 127.0.0.1:FL_GAME_PORT, says hello with FL_SIDE and FL_TOKEN, and from
 // then on looks (observe) and gives orders (act) whenever it likes.
 //

@@ -775,7 +775,7 @@ const _EDGES := [
 const WALL_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
-#include "res://scripts/game/trench_earth.gdshaderinc"
+#include "res://scripts/game/structures/trench_earth.gdshaderinc"
 // CLOUD_SHADOW
 varying vec3 wpos;
 varying vec3 cut_normal;
@@ -800,7 +800,7 @@ void fragment() {
 
 const BERM_SHADER := """
 shader_type spatial;
-#include "res://scripts/game/trench_earth.gdshaderinc"
+#include "res://scripts/game/structures/trench_earth.gdshaderinc"
 uniform float bank_surface = 0.0;
 uniform bool cut_trench = false;
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
@@ -840,7 +840,7 @@ void fragment() {
 
 const FLOOR_SHADER := """
 shader_type spatial;
-#include "res://scripts/game/trench_earth.gdshaderinc"
+#include "res://scripts/game/structures/trench_earth.gdshaderinc"
 // CLOUD_SHADOW
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -866,7 +866,7 @@ void fragment() {
 
 const BOARD_SHADER := """
 shader_type spatial;
-#include "res://scripts/game/trench_earth.gdshaderinc"
+#include "res://scripts/game/structures/trench_earth.gdshaderinc"
 uniform sampler2D wood_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wood_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 // CLOUD_SHADOW

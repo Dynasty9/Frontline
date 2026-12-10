@@ -13,7 +13,7 @@ viewer plays and the website streams, when asked for (below).
 
 The game is deterministic, so a battle is its start settings (seed, map, sides,
 who played) plus every input a person or program gave, at the tick it reached
-the host. `BattleOrders` (`scripts/game/battle_orders.gd`) writes those as the
+the host. `BattleOrders` (`scripts/game/core/battle_orders.gd`) writes those as the
 battle goes, for every player's battle (not test runs unless `--record-orders=FILE` or
 `--record-replay` asks): beside the recording as `orders.flr`, or
 `user://replays/<time>.flr`. At the end of a hosted battle the host sends every
@@ -38,7 +38,7 @@ the input as base64 `var_to_bytes` (JSON loses floats' last digits and whether a
 number was whole: either is a different battle a minute later), or plain JSON for
 the file's own notes, or `[tick, peer, "@pilot", eid, ticks, own]`.
 
-`--play-orders=FILE` (`scripts/game/order_feed.gd`) starts the battle from its
+`--play-orders=FILE` (`scripts/game/core/order_feed.gd`) starts the battle from its
 settings offline and drives it itself (`World.driven`): one tick a physics frame
 (the sim's rays see the physics world as stepped since the last tick, so several
 ticks to a step diverge), each as long as when it was played, every input given
@@ -200,7 +200,7 @@ sine, cosine, powers and the like differently; arithmetic itself is the same.
 
 Making them agree goes in pieces, each measured by `.github/workflows/crossplatform.yml`:
 it plays `tests/fixtures/xplat/battle.flr` on Linux and Windows runners with
-`--state-dump=DIR` (`scripts/game/state_dump.gd`: the generated map's arrays and
+`--state-dump=DIR` (`scripts/game/core/state_dump.gd`: the generated map's arrays and
 structures, then every soldier and vehicle each tick, as exact bits) and
 `tools/xplat/compare.py` names the first thing that differs; the Windows run's
 `fingerprints=M/N` says how far into the battle it still matches.

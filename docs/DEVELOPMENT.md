@@ -618,13 +618,13 @@ machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a t
 
 Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
 `--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
-runs at its own pace, and the sides listed get no AI commander (`scripts/game/bot_api.gd`, serving
+runs at its own pace, and the sides listed get no AI commander (`scripts/game/bots/bot_api.gd`, serving
 `bot_view.gd`). The test port has the same view for tests that step time: `load {battle: true, bot_sides: [0, 1],
 names}`, then `observe {team}` (that side's fogged view), `act {team, orders}` (its orders, checked, with a result
 for each), `rules {team}`, `spot {team, kind, near}` and `score`. The runner and the MCP server are in
 `tools/arena/`. `--record-orders=FILE` keeps such a battle as its set-up and every input, tick by tick (as every
 battle a host records is kept: `BattleOrders`), and `--play-orders=FILE` plays it again exactly from them
-(`scripts/game/order_feed.gd`; `--check-replay=FOLDER` compares it with a recording at every checkpoint;
+(`scripts/game/core/order_feed.gd`; `--check-replay=FOLDER` compares it with a recording at every checkpoint;
 `--watch=FILE` watches it as the menu's Replays does): "Replays from orders" in [REPLAYS.md](REPLAYS.md).
 Anything new that reaches the battle from outside it (a player's input that isn't an order) must be logged where it
 comes in (`World.log_input`) and given again in `OrderFeed._give`, or replays of battles that use it diverge.
@@ -1206,7 +1206,7 @@ shared builders, which already give it levels.
 `--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
 triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
 scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
-`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
+`scripts/game/rendering/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
 
 ## Generated elevation
 

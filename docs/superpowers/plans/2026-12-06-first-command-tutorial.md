@@ -36,9 +36,9 @@
 ### Task 1: The mission hears what the player does, and can keep his men alive
 
 **Files:**
-- Modify: `scripts/game/mission_director.gd`
-- Modify: `scripts/game/world.gd` (`execute_cmd`, new `spare_team`)
-- Modify: `scripts/game/soldier.gd` (`take_damage`)
+- Modify: `scripts/game/missions/mission_director.gd`
+- Modify: `scripts/game/core/world.gd` (`execute_cmd`, new `spare_team`)
+- Modify: `scripts/game/soldiers/soldier.gd` (`take_damage`)
 - Test: `tests/unit/tutorial_rules.gd`
 
 **Interfaces (produces):**
@@ -68,8 +68,8 @@
 ### Task 2: The First Command mission
 
 **Files:**
-- Create: `scripts/game/tutorial_mission.gd` (`class_name TutorialMission`)
-- Modify: `scripts/game/mission_list.gd`, `scripts/game/missions.gd` (dispatch in `setup` and `drive`), `scripts/game/world.gd` (`_ready` map size, map build), `scripts/autoload/net.gd` only if `NET_VERSION` must rise
+- Create: `scripts/game/missions/tutorial_mission.gd` (`class_name TutorialMission`)
+- Modify: `scripts/game/missions/mission_list.gd`, `scripts/game/missions/missions.gd` (dispatch in `setup` and `drive`), `scripts/game/core/world.gd` (`_ready` map size, map build), `scripts/autoload/net.gd` only if `NET_VERSION` must rise
 - Test: `tests/tutorial.test.mjs`
 
 **Interfaces:**

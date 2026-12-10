@@ -4,8 +4,8 @@ func _ready() -> void:
 	super._ready()
 	if not ready_to_run:
 		return
-	preload("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	var driver = preload("res://scripts/game/rifle_animation_controller.gd").new()
+	preload("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	var driver = preload("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	var seen := [false, false]
 	for frame in 90:

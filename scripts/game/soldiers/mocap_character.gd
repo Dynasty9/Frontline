@@ -134,7 +134,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	tree.active = true
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	weapon = load("res://scripts/game/rifle_asset.gd").instantiate()
+	weapon = load("res://scripts/game/soldiers/rifle_asset.gd").instantiate()
 	if weapon == null: return false
 	add_child(weapon)
 	hand = skeleton.find_bone("RightHandMiddle1")

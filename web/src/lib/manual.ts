@@ -1,10 +1,10 @@
 import definitions from "../../../scripts/autoload/defs.gd?raw"
-import roster from "../../../scripts/game/vehicle_roster.gd?raw"
+import roster from "../../../scripts/game/vehicles/vehicle_roster.gd?raw"
 
 // The Field Manual, as the website shows it: every soldier, squad, weapon,
 // vehicle, building, fire mission and upgrade in the game, read when the site
 // is built from the game's own tables (scripts/autoload/defs.gd and
-// scripts/game/vehicle_roster.gd), so its figures are always the game's. The
+// scripts/game/vehicles/vehicle_roster.gd), so its figures are always the game's. The
 // game's Field Manual (scripts/ui/field_manual.gd) works the same figures out
 // for its pages; the labels here are its labels. The site's 3D viewer opens
 // any of these by its key (the browser build's ?manual=<key>), as the game's
