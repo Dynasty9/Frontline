@@ -722,7 +722,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		# (a surface that can't go into the shadow proxy needs the whole mesh
 		# casting, so then it all does, as before)
 		var casters2 := _shadow_casters(groups)
-		if casters2.size() >= 2 and casters2.size() == _casting(groups):
+		if not casters2.is_empty() and casters2.size() == _casting(groups):
 			_shadow_proxy(root, groups, casters2)
 			_cast_through_proxy(mi2, shadow)
 		return
@@ -766,6 +766,14 @@ static var async_meshes := OS.get_environment("FL_ASYNC_MESH") != "0" \
 	and not OS.has_feature("web") and not OS.has_feature("nothreads") \
 	and int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)) == 2 \
 	and RenderingServer.get_current_rendering_driver_name() != "dummy"
+
+## Whether a worker thread may fill a mesh made on the main thread
+## (add_surface_from_arrays). Not on the dummy renderer the tests run on: its
+## list of meshes isn't thread-safe, and a worker looking its mesh up while the
+## main thread made another (the list growing, moved in memory) now and then
+## lost the surface, so a later merge read the mesh back empty. There the main
+## thread fills it as it picks it up.
+static var workers_fill_meshes := RenderingServer.get_current_rendering_driver_name() != "dummy"
 
 ## Set while whoever takes the steps can't wait for a frame (a chunk finished
 ## at once): a MeshJob then waits for its worker there and then.
@@ -1047,6 +1055,9 @@ static func shadow_proxy_of(am: ArrayMesh) -> MeshInstance3D:
 ## none of the detail: at a quarter, a 3 km battle's shadows were some 1.6
 ## million triangles lighter and looked the same.
 const SHADOW_LOD_BIAS := 0.25
+## The same for a distant mesh's shadow (attach_distance_lod): from 100 m
+## out a cascade's texel is wider than the detail its first levels keep.
+const DISTANT_SHADOW_LOD_BIAS := 0.1
 
 
 ## The parts that went into the merged meshes let go of their meshes now, and
@@ -1115,13 +1126,26 @@ static func attach_distance_lod(root: Node3D, distance: float, originals: Array,
 	coarse.visibility_range_begin_margin = LOD_FADE
 	coarse.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	coarse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var casts := false
 	for original: MeshInstance3D in originals:
 		original.visibility_range_end = distance
 		original.visibility_range_end_margin = LOD_FADE
 		original.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if shadow_of(original) != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			coarse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			casts = true
 	root.add_child(coarse)
+	if casts:
+		# Its shadow from the same mesh, shadows only, stepping down its levels
+		# of detail sooner (as a shadow proxy does): cast by the distant mesh
+		# itself, a vehicle 100 to 600 m off drew its finest level, some ten
+		# thousand triangles, into each cascade, when a few hundred cast the
+		# same shadow. Most vehicles in a battle are that far off.
+		var shade := shadow_proxy_of(mesh)
+		shade.name = &"DistantShadow"
+		shade.lod_bias = DISTANT_SHADOW_LOD_BIAS
+		shade.visibility_range_begin = distance
+		shade.visibility_range_begin_margin = LOD_FADE
+		root.add_child(shade)
 
 
 ## Distant meshes already made, by what went into them (see _bake_groups).
@@ -1171,7 +1195,8 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 ## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
 static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
 	_make_distant(arrays, importer, material, unit_normals)
-	importer.get_mesh(into)
+	if workers_fill_meshes:
+		importer.get_mesh(into)
 
 
 static func bake_done(job: Dictionary) -> bool:
