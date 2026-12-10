@@ -1245,8 +1245,9 @@ func _warm_up(cur: Curtain) -> void:
 	cur.set_stage("Deploying forces", 0.72)
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
-	while world and (world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS
-			or (not _minimap_warm(world) and Time.get_ticks_msec() - t0 < MINIMAP_WAIT_MS)):
+	# (the minimap asked first, so its bake starts with the warm-up's first frame)
+	while world and ((not _minimap_warm(world) and Time.get_ticks_msec() - t0 < MINIMAP_WAIT_MS)
+			or world.client_loading() or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
 		if not is_instance_valid(cur):
 			return
 		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)
