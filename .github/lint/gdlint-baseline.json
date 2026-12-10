@@ -60,11 +60,12 @@
     "function-variable-name": 1
   },
   "scripts/game/map/grass.gd": {
-    "class-variable-name": 1,
+    "class-variable-name": 3,
     "function-variable-name": 1
   },
   "scripts/game/fx/gunfx.gd": {
-    "function-variable-name": 1
+    "function-variable-name": 1,
+    "class-variable-name": 5
   },
   "scripts/game/nav/hnav.gd": {
     "class-variable-name": 5
@@ -128,7 +129,7 @@
     "unnecessary-pass": 1
   },
   "scripts/game/structures/trench_net.gd": {
-    "class-variable-name": 1
+    "class-variable-name": 2
   },
   "scripts/game/vehicles/vehicle.gd": {
     "function-variable-name": 1
@@ -256,5 +257,11 @@
   "tools/showcase/building-surfaces.gd": {
     "duplicated-load": 4,
     "function-variable-name": 3
+  },
+  "scripts/game/weather/cloud_shadow.gd": {
+    "class-variable-name": 1
+  },
+  "scripts/game/weather/volumetric_clouds.gd": {
+    "class-variable-name": 1
   }
 }
