@@ -92,6 +92,17 @@ function checkHideHistory(hide) {
 	if (typeof hide !== 'boolean') throw new AuthError(400, 'hide_history: true or false.');
 }
 
+// Whether an account is suspended now (the admin pages, admin.js):
+// {until, forever, reason}, or null. 'infinity' is for good.
+export function suspension(u, now = Date.now()) {
+	const until = u?.banned_until;
+	if (!until) return null;
+	if (until === 'infinity') return { until: null, forever: true, reason: u.ban_reason ?? '' };
+	const t = Date.parse(until);
+	if (!Number.isFinite(t) || t <= now) return null;
+	return { until: new Date(t).toISOString(), forever: false, reason: u.ban_reason ?? '' };
+}
+
 // A player as the game and the website see them, wherever a user is returned.
 // Only the XP is stored: the rank and where it begins and ends follow from it.
 // (What anyone else may see of them is players.js's business.)
@@ -108,6 +119,8 @@ export function toUser(u) {
 		...progress(u.xp ?? 0),
 		battles: u.battles ?? 0,
 		wins: u.wins ?? 0,
+		// (from the profile's columns; a user already made into this shape keeps its own)
+		suspended: u.banned_until !== undefined ? suspension(u) : (u.suspended ?? null),
 	};
 }
 
@@ -144,6 +157,10 @@ class TokenCache {
 	}
 	drop(token) {
 		this.map.delete(token);
+	}
+	// every token of this account, so a change an admin made shows at once
+	forget(userId) {
+		for (const [t, e] of this.map) if (e.user.id === userId) this.map.delete(t);
 	}
 }
 
@@ -302,6 +319,10 @@ class SupabaseAuth {
 	async logout(token, scope = 'local') {
 		this.cache.drop(token);
 		await this.call(`/auth/v1/logout?scope=${scope === 'global' ? 'global' : 'local'}`, { method: 'POST', token });
+	}
+
+	forget(userId) {
+		this.cache.forget(userId);
 	}
 
 	async user(token) {
