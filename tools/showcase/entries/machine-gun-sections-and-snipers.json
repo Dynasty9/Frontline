@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/machine-gun-sections-and-snipers.md",
+  "summary": "New machine-gun sections that set up and suppress an area, and sniper teams that pick off key men unseen.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The clip is recorded on the reference PC and added before the pull request leaves draft.",
+  "source_ref": "claude/project-thread-kyzggu",
+  "sources": [],
+  "output": null
+}

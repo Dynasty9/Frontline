@@ -94,7 +94,7 @@ const ACTIONS := [
 	["commander_drop", "Drop your commander at the cursor", "Orders", "cmd", KEY_M | KEY_MASK_SHIFT, NONE, "He comes down by parachute where the cursor is, and you steer, walk and fight him yourself with the vehicle keys. With him on the field already, the key puts you back in him."],
 	["grenade", "Throw a grenade", "Abilities & fire support", "cmd", KEY_G, NONE, ""],
 	["smoke", "Throw smoke", "Abilities & fire support", "cmd", KEY_T, NONE, "Vehicles on their own: fire the smoke dischargers."],
-	["fire_mission", "Fire mission", "Abilities & fire support", "cmd", KEY_F, NONE, "Mortar teams and artillery: then click the target."],
+	["fire_mission", "Fire mission", "Abilities & fire support", "cmd", KEY_F, NONE, "Mortar teams and artillery: then click the target. Machine-gun squads: click an area to suppress."],
 	["demolish", "Blow a bridge", "Abilities & fire support", "cmd", KEY_V, NONE, "Engineers: then click a bridge. They lay charges under its middle and pull back before it goes."],
 	["rig_bridge", "Rig a bridge to blow", "Abilities & fire support", "cmd", KEY_V | KEY_MASK_SHIFT, NONE, "Engineers: then click a bridge. They lay the charges and leave them ready: Blow bridge on it fires them in a moment."],
 	["support", "Call fire support", "Abilities & fire support", "cmd", KEY_Z, NONE, "Arms the first air or artillery support that's ready."],

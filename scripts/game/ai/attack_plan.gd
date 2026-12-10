@@ -21,6 +21,8 @@ extends RefCounted
 ## attacks on its own. If the assault is cut up or pinned it falls back to the
 ## assault position and fights from there until it can go again.
 
+const MG_SECTIONS := ["mg_section", "r_mg_section"]
+
 var world
 var team := 0
 var objective := Vector3.ZERO
@@ -72,14 +74,19 @@ static func make(w, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
 		for sq in live:
 			var sc := 0.0
 			for m in sq.alive_members():
-				sc += 3.0 if m.utype in ["mg_gunner", "pkm"] else 1.0
+				sc += 3.0 if m.utype in Soldier.MG_TYPES else 1.0
 			sc -= Defs.flat(sq.centroid() - c).length() * 0.02
 			if sc > bs:
 				bs = sc
 				best = sq
 		p.support.append({"sq": best, "team": -1})
 		for sq in live:
-			if sq != best:
+			if sq == best:
+				continue
+			# (a machine-gun section is a base of fire, never an assault element)
+			if sq.kind in MG_SECTIONS and live.size() > 2:
+				p.support.append({"sq": sq, "team": -1})
+			else:
 				p.assault.append({"sq": sq, "team": -1})
 	else:
 		var sq = live[0]
@@ -104,7 +111,7 @@ static func _split_fire_teams(sq) -> void:
 	var a := []
 	var b := []
 	for m in alive:
-		if m.utype in ["mg_gunner", "pkm"]:
+		if m.utype in Soldier.MG_TYPES:
 			a.append(m)
 		elif m == ld or m.utype in ["medic", "r_medic", "at_soldier", "rpg"]:
 			b.append(m)

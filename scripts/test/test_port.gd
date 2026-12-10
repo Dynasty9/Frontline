@@ -385,7 +385,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 						"riding": s.riding.eid if is_instance_valid(s.riding) else 0, "stance": s.stance, "roe": s.roe,
 						"yaw": snappedf(wrapf(s.rotation.y, -PI, PI), 0.001), "height": snappedf(s.position.y - w.ground_y(s.position), 0.01),
 						"chute": s.chute >= 0.0, "ctl": s.ctl_peer, "mag": s.mag, "reserve": s.reserve, "frags": s.frags,
-						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)]})
+						"in_trench": w.in_trench(s.position), "seen_by": [s.visible_to_team(0), s.visible_to_team(1)], "supp": roundi(s.suppression)})
 		"vehicles":
 			for v in w.vehicles:
 				if (team == -9 or v.team == team) and (kind == "" or v.vkind == kind) and (ids.is_empty() or ids.has(v.eid)):

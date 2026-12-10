@@ -139,6 +139,23 @@ const SQUAD_PINNED := ["We're pinned!", "Can't move, too much fire!", "Hold here
 	"They've got us! Fire back!", "Pinned! Stay down!"]
 const BUILT := ["Done here.", "Construction complete.", "That should hold.", "Finished.", "All done.", "Built.",
 	"That'll do.", "Job done.", "Good enough.", "Solid. Done."]
+## A tripod gun down and ready (the gunner), the belt fed.
+const GUN_UP := ["Gun up!", "Gun's up! Ready!", "Gun set!", "Gun's down, belt's on!", "Up and ready!", "Gun's in! Give me a target!",
+	"Set! Gun's hot!", "Tripod's down, ready!", "Gun ready!", "Belt's on, gun's up!"]
+## The machine-gun section laid on an area: the gunner (or his number two) answering.
+const SUPPRESS := ["Gun on! Suppressing!", "Rounds on that position!", "Beaten zone, traversing!", "Keep their heads down!",
+	"Hosing it down!", "Sweeping it!", "Talking guns, suppressing!", "Pouring it on!", "Traverse left, traverse right!",
+	"Nobody moves in there!", "Gun on target, rapid!"]
+## The assistant gunner, feeding the gun.
+const BELT := ["Belt!", "New belt on!", "Belt, belt!", "Feeding!", "Here, take it! Belt!", "Hundred more!", "Linked up!",
+	"Belt's on, go!", "Ammo up!", "Loading the gun!"]
+## A spotter calling the shot for his sniper.
+const SPOTTER_CALL := ["Target, gunner by the wall. Send it.", "Wind left, half a mil. Send it.", "Range one-twenty. On him?",
+	"I see him. Your call.", "Gunner, left of the tree. Take him.", "Dial one-forty. Hold center.", "He's moving... he's stopped. Send it.",
+	"Leader, the one pointing. Take him.", "Hold... hold... send it.", "Good wind. Fire when ready.", "Same range, next man left."]
+## A sniper's mark goes down (the spotter, or the sniper himself).
+const SNIPE := ["Hit. He's down.", "Target down.", "Good hit.", "Down. Next.", "Splash one.", "Center mass. He's done.",
+	"He's not getting up.", "Confirmed.", "Good kill. Scanning.", "Dropped him."]
 const COVER_FIRE := ["Covering fire!", "Suppress them!", "Lay it down, get him out!", "Keep their heads down!",
 	"Fire! Cover the medic!", "Pour it on!", "Suppressing!", "Give him cover!", "Keep firing, get him out!", "Rapid fire!"]
 const MAN_DOWN := ["Man down!", "{n} is hit!", "We've got wounded!", "Medic! {n} is down!", "{n}'s down!", "Casualty!",

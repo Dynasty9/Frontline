@@ -273,7 +273,7 @@ const MOUNT_KICK := {"mg": 0.012, "minigun": 0.004, "hmg": 0.026, "gmg": 0.032, 
 
 
 ## How heavy a round each gun fires, for what it does where it lands.
-const CAL := {"pistol": 0.6, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
+const CAL := {"pistol": 0.6, "smg": 0.75, "rifle": 1.0, "minigun": 0.9, "mg": 1.1, "sniper": 1.4, "hmg": 1.8, "gmg": 1.3, "ac": 2.4}
 
 
 ## What a round that stopped in `st` at hp looks like going in.
@@ -316,7 +316,7 @@ func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
 	var cd_to := _cam_d(to)
 	if cd_from > 230.0 and cd_to > 230.0:
 		return
-	Sfx.play(snd, from, -4.0 if snd != "mg" else -2.0)
+	Sfx.play(snd, from, {"mg": -2.0, "sniper": 1.0}.get(snd, -4.0))
 	var span := to - from
 	if span.length() < 0.05:
 		return
@@ -689,7 +689,7 @@ func _play_tank_sound(sound: String, at: Vector3, distance: float, bus: StringNa
 
 ## Rounds fast enough to crack as they go past (pistols and sub-machine guns
 ## fire slower than sound, and only hiss).
-const SNAPS := {"rifle": true, "mg": true, "hmg": true, "minigun": true, "ac": true}
+const SNAPS := {"rifle": true, "mg": true, "hmg": true, "minigun": true, "ac": true, "sniper": true}
 
 
 ## (view) A round passing close to where the player stands cracks overhead

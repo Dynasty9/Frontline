@@ -3032,9 +3032,7 @@ func _rebuild_uhash() -> void:
 			if team >= 0:
 				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
 		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
-			var factor := terrain.concealment(pos)
-			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
-				factor *= 0.7
+			var factor := terrain.concealment(pos) * s.hide_k()
 			contact_meta[contact_count] = s.eid
 			contact_meta[contact_count + 1] = team
 			contact_meta[contact_count + 2] = 0

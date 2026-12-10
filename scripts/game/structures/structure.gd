@@ -1097,7 +1097,7 @@ func mount_weapon() -> Dictionary:
 func mount_pref() -> Array:
 	match skind:
 		StructureKind.MG_NEST, StructureKind.HMG_NEST:
-			return ["mg_gunner", "pkm"]
+			return Soldier.MG_TYPES
 		StructureKind.MORTAR_PIT:
 			return ["mortar_gunner", "r_mortar"]
 		StructureKind.AT_POST:

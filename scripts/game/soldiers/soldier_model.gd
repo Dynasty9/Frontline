@@ -203,9 +203,11 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	gun = _joint(torso, Vector3(0.1, 0.32, -0.3))
 	look = "rifle"
 	var w: String = u.get("weapon", "")
-	fore_z = {"smg": -0.24, "lmg": -0.55, "pistol": -0.1, "ak": -0.27}.get(w, -0.3)
+	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper": -0.42, "pistol": -0.1, "ak": -0.27}.get(w, -0.3)
 	muzzle_local = {"rifle": Vector3(0, 0.02, -0.52), "ak": Vector3(0, 0.0, -0.565), "smg": Vector3(0, 0.02, -0.4),
-		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77)}.get(w, Vector3(0, 0, -0.6))
+		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77),
+		"gpmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.9),
+		"sniper": Vector3(0, 0.0, -0.86) if team == 1 else Vector3(0, 0.0, -0.92)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
 			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
@@ -244,6 +246,17 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 				Res.mi(gun, Res.box(Vector3(0.025, 0.06, 0.12)), Res.mat(dark), Vector3(0.04, 0.04, -0.3), Vector3.ZERO, false)
 			for sx: float in [-0.02, 0.02]:  # bipod, folded under the barrel
 				Res.mi(gun, Res.box(Vector3(0.011, 0.011, 0.3)), Res.mat(dark), Vector3(sx, -0.04, -0.5), Vector3.ZERO, false)
+		"gpmg":
+			look = "lmg"
+			if team == 1:
+				pk_tripod(gun, dark, wood)
+			else:
+				m240(gun, dark, pack)
+		"sniper":
+			if team == 1:
+				svd(gun, dark, wood)
+			else:
+				m2010(gun, dark, fde)
 		"pistol":
 			look = "op"
 			Res.mi(gun, Res.box(Vector3(0.22, 0.05, 0.14)), Res.mat(steel), Vector3(-0.1, 0, 0.05), Vector3.ZERO, false)
@@ -1020,6 +1033,101 @@ static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, f
 ## An AKM: stamped receiver with its ribbed dust cover and rear sight block,
 ## wooden handguards round the barrel and gas tube, front sight block and
 ## slant brake, a curved 30-round steel magazine, wooden grip and stock.
+## The section's M240B, carried: receiver with the feed cover and its rail,
+## M145 optic, the heat shield and long barrel with the gas cylinder under it,
+## carrying handle, polymer stock, folded bipod, and a 100-round soft pouch
+## hung on the left feeding the belt in.
+static func m240(g: Node3D, dark: Color, pouch: Color) -> void:
+	var od := Color(0.2, 0.2, 0.18)
+	Res.mi(g, Res.box(Vector3(0.07, 0.11, 0.36)), Res.mat(dark), Vector3(0, 0, -0.06), Vector3.ZERO, false)  # receiver
+	Res.mi(g, Res.box(Vector3(0.076, 0.03, 0.22)), Res.mat(dark), Vector3(0, 0.068, -0.1), Vector3.ZERO, false)  # feed tray cover
+	Res.mi(g, Res.box(Vector3(0.024, 0.014, 0.24)), Res.mat(dark), Vector3(0, 0.09, -0.08), Vector3.ZERO, false)  # rail
+	Res.mi(g, Res.cyl(0.021, 0.021, 0.14, 8), Res.mat(dark), Vector3(0, 0.125, -0.06), Vector3(PI / 2, 0, 0), false)  # optic
+	Res.mi(g, Res.box(Vector3(0.048, 0.12, 0.27)), Res.mat(od), Vector3(0, -0.015, 0.24), Vector3(0.07, 0, 0), false)  # stock
+	Res.mi(g, Res.box(Vector3(0.052, 0.15, 0.025)), Res.mat(dark), Vector3(0, -0.025, 0.38), Vector3.ZERO, false)  # butt plate
+	Res.mi(g, Res.box(Vector3(0.036, 0.11, 0.05)), Res.mat(dark), Vector3(0, -0.105, 0.05), Vector3(-0.3, 0, 0), false)  # pistol grip
+	Res.mi(g, Res.box(Vector3(0.062, 0.05, 0.16)), Res.mat(dark), Vector3(0, -0.005, -0.32), Vector3.ZERO, false)  # heat shield
+	Res.mi(g, Res.cyl(0.014, 0.014, 0.56, 6), Res.mat(dark), Vector3(0, 0.0, -0.58), Vector3(PI / 2, 0, 0), false)  # barrel
+	Res.mi(g, Res.cyl(0.011, 0.011, 0.38, 5), Res.mat(dark), Vector3(0, -0.036, -0.46), Vector3(PI / 2, 0, 0), false)  # gas cylinder
+	Res.mi(g, Res.cyl(0.019, 0.016, 0.08, 6), Res.mat(dark), Vector3(0, 0.0, -0.86), Vector3(PI / 2, 0, 0), false)  # flash hider
+	Res.mi(g, Res.box(Vector3(0.012, 0.05, 0.016)), Res.mat(dark), Vector3(0, 0.035, -0.8), Vector3.ZERO, false)  # front sight
+	Res.mi(g, Res.box(Vector3(0.02, 0.07, 0.025)), Res.mat(dark), Vector3(0.035, 0.045, -0.38), Vector3.ZERO, false)  # carrying handle
+	Res.mi(g, Res.box(Vector3(0.02, 0.02, 0.13)), Res.mat(dark), Vector3(0.035, 0.085, -0.38), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.09, 0.12, 0.14)), Res.mat(pouch), Vector3(-0.07, -0.07, -0.1), Vector3.ZERO, false)  # 100-round pouch
+	for i in 4:  # the belt into the feed tray
+		Res.mi(g, Res.box(Vector3(0.012, 0.022, 0.03)), Res.mat(Color(0.72, 0.56, 0.24)), Vector3(-0.045 + i * 0.012, 0.03, -0.1), Vector3.ZERO, false)
+	for sx: float in [-0.022, 0.022]:  # bipod, folded under the barrel
+		Res.mi(g, Res.box(Vector3(0.012, 0.012, 0.32)), Res.mat(dark), Vector3(sx, -0.045, -0.6), Vector3.ZERO, false)
+
+
+## The PK crew's gun: the PKM of the Rebels' teams (skeleton stock
+## and grip in laminated wood, fluted barrel, slotted flash hider) with its
+## 100-round box, and a heavier barrel for long bursts.
+static func pk_tripod(g: Node3D, dark: Color, wood: Color) -> void:
+	Res.mi(g, Res.box(Vector3(0.055, 0.095, 0.32)), Res.mat(dark), Vector3(0, 0, -0.06), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.06, 0.022, 0.24)), Res.mat(dark), Vector3(0, 0.058, -0.08), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.032, 0.034, 0.28)), Res.mat(wood), Vector3(0, 0.0, 0.24), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.032, 0.028, 0.29)), Res.mat(wood), Vector3(0, -0.075, 0.23), Vector3(0.22, 0, 0), false)
+	Res.mi(g, Res.box(Vector3(0.038, 0.13, 0.028)), Res.mat(wood), Vector3(0, -0.035, 0.37), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.032, 0.095, 0.042)), Res.mat(wood), Vector3(0, -0.09, 0.04), Vector3(-0.3, 0, 0), false)
+	Res.mi(g, Res.cyl(0.013, 0.013, 0.6, 6), Res.mat(dark), Vector3(0, 0.0, -0.52), Vector3(PI / 2, 0, 0), false)
+	Res.mi(g, Res.cyl(0.009, 0.009, 0.32, 5), Res.mat(dark), Vector3(0, -0.03, -0.36), Vector3(PI / 2, 0, 0), false)
+	Res.mi(g, Res.cyl(0.016, 0.016, 0.07, 6), Res.mat(dark), Vector3(0, 0.0, -0.84), Vector3(PI / 2, 0, 0), false)
+	Res.mi(g, Res.box(Vector3(0.07, 0.12, 0.12)), Res.mat(Color(0.27, 0.3, 0.2)), Vector3(0.05, -0.1, -0.08), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.015, 0.045, 0.1)), Res.mat(wood), Vector3(0.035, 0.04, -0.3), Vector3.ZERO, false)
+	for sx: float in [-0.02, 0.02]:
+		Res.mi(g, Res.box(Vector3(0.011, 0.011, 0.3)), Res.mat(dark), Vector3(sx, -0.04, -0.52), Vector3.ZERO, false)
+
+
+## A sniper's M2010: a flat dark earth chassis with a folding stock and cheek
+## riser, the long fluted barrel under a suppressor-ready muzzle brake, a
+## big variable-power scope with its sunshade, the bolt handle, the five-round
+## box and a bipod folded under the fore-end.
+static func m2010(g: Node3D, dark: Color, fde: Color) -> void:
+	Res.mi(g, Res.box(Vector3(0.05, 0.07, 0.3)), Res.mat(fde), Vector3(0, -0.01, -0.12), Vector3.ZERO, false)  # chassis
+	Res.mi(g, Res.box(Vector3(0.042, 0.05, 0.24)), Res.mat(dark), Vector3(0, 0.035, -0.04), Vector3.ZERO, false)  # receiver
+	Res.mi(g, Res.box(Vector3(0.05, 0.13, 0.3)), Res.mat(fde), Vector3(0, -0.03, 0.24), Vector3(0.05, 0, 0), false)  # stock
+	Res.mi(g, Res.box(Vector3(0.04, 0.035, 0.16)), Res.mat(fde), Vector3(0, 0.055, 0.22), Vector3.ZERO, false)  # cheek riser
+	Res.mi(g, Res.box(Vector3(0.054, 0.16, 0.03)), Res.mat(dark), Vector3(0, -0.035, 0.4), Vector3.ZERO, false)  # butt pad
+	Res.mi(g, Res.box(Vector3(0.034, 0.1, 0.05)), Res.mat(dark), Vector3(0, -0.095, 0.05), Vector3(-0.3, 0, 0), false)  # grip
+	Res.mi(g, Res.box(Vector3(0.03, 0.08, 0.07)), Res.mat(dark), Vector3(0, -0.075, -0.06), Vector3.ZERO, false)  # magazine
+	Res.mi(g, Res.cyl(0.008, 0.008, 0.06, 5), Res.mat(dark), Vector3(0.04, 0.04, 0.0), Vector3(0, 0, PI / 2), false)  # bolt handle
+	Res.mi(g, Res.cyl(0.016, 0.014, 0.6, 8), Res.mat(dark), Vector3(0, 0.02, -0.56), Vector3(PI / 2, 0, 0), false)  # barrel
+	Res.mi(g, Res.cyl(0.022, 0.022, 0.09, 8), Res.mat(dark), Vector3(0, 0.02, -0.89), Vector3(PI / 2, 0, 0), false)  # muzzle brake
+	Res.mi(g, Res.box(Vector3(0.05, 0.05, 0.3)), Res.mat(fde), Vector3(0, -0.005, -0.38), Vector3.ZERO, false)  # fore-end
+	Res.mi(g, Res.cyl(0.02, 0.02, 0.3, 10), Res.mat(dark), Vector3(0, 0.105, -0.06), Vector3(PI / 2, 0, 0), false)  # scope tube
+	Res.mi(g, Res.cyl(0.028, 0.02, 0.06, 10), Res.mat(dark), Vector3(0, 0.105, 0.11), Vector3(PI / 2, 0, 0), false)  # ocular
+	Res.mi(g, Res.cyl(0.03, 0.03, 0.12, 10), Res.mat(dark), Vector3(0, 0.105, -0.26), Vector3(PI / 2, 0, 0), false)  # objective and shade
+	Res.mi(g, Res.cyl(0.013, 0.013, 0.035, 6), Res.mat(dark), Vector3(0, 0.135, -0.05), Vector3.ZERO, false)  # turret
+	Res.mi(g, Res.cyl(0.013, 0.013, 0.035, 6), Res.mat(dark), Vector3(0.03, 0.105, -0.05), Vector3(0, 0, PI / 2), false)
+	for zz: float in [-0.13, 0.02]:  # scope rings
+		Res.mi(g, Res.box(Vector3(0.03, 0.05, 0.02)), Res.mat(dark), Vector3(0, 0.075, zz), Vector3.ZERO, false)
+	for sx: float in [-0.018, 0.018]:  # bipod, folded
+		Res.mi(g, Res.box(Vector3(0.01, 0.01, 0.22)), Res.mat(dark), Vector3(sx, -0.04, -0.4), Vector3.ZERO, false)
+
+
+## A Dragunov (SVD): the long slim rifle with its laminated wood thumbhole
+## stock and handguard, the PSO-1 scope on its side rail, the slotted flash
+## hider at the end of the long barrel, and the ten-round box.
+static func svd(g: Node3D, dark: Color, wood: Color) -> void:
+	Res.mi(g, Res.box(Vector3(0.04, 0.07, 0.26)), Res.mat(dark), Vector3(0, 0.0, -0.05), Vector3.ZERO, false)  # receiver
+	Res.mi(g, Res.box(Vector3(0.042, 0.02, 0.22)), Res.mat(dark), Vector3(0, 0.043, -0.04), Vector3.ZERO, false)
+	Res.mi(g, Res.box(Vector3(0.036, 0.03, 0.3)), Res.mat(wood), Vector3(0, 0.02, 0.22), Vector3(-0.04, 0, 0), false)  # stock top
+	Res.mi(g, Res.box(Vector3(0.036, 0.03, 0.26)), Res.mat(wood), Vector3(0, -0.085, 0.24), Vector3(0.2, 0, 0), false)  # stock bottom
+	Res.mi(g, Res.box(Vector3(0.04, 0.14, 0.03)), Res.mat(wood), Vector3(0, -0.035, 0.37), Vector3.ZERO, false)  # butt
+	Res.mi(g, Res.box(Vector3(0.03, 0.09, 0.035)), Res.mat(wood), Vector3(0, -0.06, 0.1), Vector3(-0.25, 0, 0), false)  # grip
+	Res.mi(g, Res.box(Vector3(0.026, 0.08, 0.06)), Res.mat(dark), Vector3(0, -0.07, -0.08), Vector3(0.12, 0, 0), false)  # magazine
+	Res.mi(g, Res.box(Vector3(0.046, 0.05, 0.24)), Res.mat(wood), Vector3(0, 0.0, -0.3), Vector3.ZERO, false)  # handguard
+	Res.mi(g, Res.cyl(0.011, 0.011, 0.48, 6), Res.mat(dark), Vector3(0, 0.0, -0.6), Vector3(PI / 2, 0, 0), false)  # barrel
+	Res.mi(g, Res.cyl(0.015, 0.015, 0.08, 6), Res.mat(dark), Vector3(0, 0.0, -0.84), Vector3(PI / 2, 0, 0), false)  # flash hider
+	Res.mi(g, Res.box(Vector3(0.01, 0.04, 0.012)), Res.mat(dark), Vector3(0, 0.03, -0.78), Vector3.ZERO, false)  # front sight
+	Res.mi(g, Res.cyl(0.016, 0.016, 0.24, 8), Res.mat(dark), Vector3(-0.03, 0.085, -0.03), Vector3(PI / 2, 0, 0), false)  # PSO-1
+	Res.mi(g, Res.cyl(0.022, 0.016, 0.05, 8), Res.mat(dark), Vector3(-0.03, 0.085, 0.11), Vector3(PI / 2, 0, 0), false)  # rubber eyecup
+	Res.mi(g, Res.cyl(0.022, 0.022, 0.06, 8), Res.mat(dark), Vector3(-0.03, 0.085, -0.16), Vector3(PI / 2, 0, 0), false)  # objective shade
+	Res.mi(g, Res.box(Vector3(0.025, 0.03, 0.03)), Res.mat(dark), Vector3(-0.03, 0.115, -0.04), Vector3.ZERO, false)  # turrets
+	Res.mi(g, Res.box(Vector3(0.02, 0.05, 0.12)), Res.mat(dark), Vector3(-0.022, 0.045, -0.03), Vector3.ZERO, false)  # side mount
+
+
 static func akm(g: Node3D, steel_dark: Color, wood: Color, steel: Color) -> void:
 	Res.mi(g, Res.box(Vector3(0.04, 0.075, 0.25)), Res.mat(steel_dark), Vector3(0, 0.0, -0.02), Vector3.ZERO, false)
 	Res.mi(g, Res.box(Vector3(0.042, 0.022, 0.23)), Res.mat(steel_dark), Vector3(0, 0.045, -0.01), Vector3.ZERO, false)

@@ -141,7 +141,8 @@ static func hunter(bg: int, heart: float, disc: float) -> bool:
 ## his background). A line is picked from the moment's usual lines together
 ## with his own, so the old radio traffic is still heard, now among many more.
 enum {HIT, DOWNED, PINNED, STACK, KICK, FRAG_IN, ENTER, FOLLOW, CLEAR, RELOAD, FRAG, GRENADE, INCOMING,
-	MAN_DOWN, RESCUE, SURRENDER, LOW_AMMO, KILL, FIRST_KILL, BUDDY, HEALED, BORED, ROUT, ND, ND_REBUKE, QUARRY_REBUKE}
+	MAN_DOWN, RESCUE, SURRENDER, LOW_AMMO, KILL, FIRST_KILL, BUDDY, HEALED, BORED, ROUT, ND, ND_REBUKE, QUARRY_REBUKE,
+	GUN_UP, SPOT, SNIPE, SUPPRESS, BELT}
 
 ## [moment][temper] -> lines. {n} is another man's name.
 const LINES := [
