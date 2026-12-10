@@ -250,7 +250,10 @@ func _draw_census(path: String) -> void:
 		var was := {}
 		for n: Variant in nodes:
 			if is_instance_valid(n):
-				was[n] = (n as GeometryInstance3D).cast_shadow if shadows_only else (n as Node3D).visible
+				if shadows_only:
+					was[n] = (n as GeometryInstance3D).cast_shadow
+				else:
+					was[n] = (n as Node3D).visible
 				if shadows_only:
 					(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				else:
@@ -319,6 +322,25 @@ func _ground_profile(path: String) -> void:
 				diffs[part] = []
 			(diffs[part] as Array).append(with - without)
 	mat.set_shader_parameter("ground_skip", 0)
+	# and the mesh under it: how much of the cost is the grid's small far
+	# triangles (shaded in whole 2x2 quads) and its shadow casting
+	var atmo: Atmosphere = world.atmo
+	var trials := [["grid 1 m to 170 m", 1.0, Atmosphere.GROUND_LOD], ["grid 2 m to 170 m", 2.0, Atmosphere.GROUND_LOD],
+		["grid 0.5 m to 90 m", 0.5, 90.0], ["grid 0.5 m to 50 m", 0.5, 50.0], ["no ground shadows", -1.0, 0.0]]
+	for _pass in GROUND_PROFILE_ROUNDS:
+		for t: Array in trials:
+			var with := await _census_frames()
+			if float(t[1]) < 0.0:
+				atmo.ground_shadow_trial(false)
+			else:
+				atmo.ground_grid_trial(float(t[1]), float(t[2]))
+			var without := await _census_frames()
+			atmo.ground_shadow_trial(true)
+			atmo.ground_grid_trial(0.0, 0.0)
+			var part: String = t[0]
+			if not diffs.has(part):
+				diffs[part] = []
+			(diffs[part] as Array).append(with - without)
 	var rows := []
 	for part: String in diffs:
 		var d: Array = diffs[part]

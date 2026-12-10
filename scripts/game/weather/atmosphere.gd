@@ -924,6 +924,34 @@ static func road_source() -> String:
 	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
 
 
+var _fine_chunks: Array[MeshInstance3D] = []
+var _far_chunks: Array[MeshInstance3D] = []
+
+
+## For measuring only (main._ground_profile): draws the near ground on a grid
+## of `step` metres out to `fine_end`, or as built when step is 0.
+func ground_grid_trial(step: float, fine_end: float) -> void:
+	if _fine_chunks.is_empty():
+		return
+	var cs: float = (_fine_chunks[0].get_meta(&"ground_size") as Vector2).x
+	if not has_meta(&"built_fine_mesh"):
+		set_meta(&"built_fine_mesh", _fine_chunks[0].mesh)
+	var mesh: Mesh = get_meta(&"built_fine_mesh") if step <= 0.0 else _grid_mesh(cs, step)
+	var end := GROUND_LOD if step <= 0.0 else fine_end
+	for mi in _fine_chunks:
+		mi.mesh = mesh
+		mi.visibility_range_end = end
+	for mi in _far_chunks:
+		mi.visibility_range_begin = end
+
+
+## For measuring only: whether the ground casts into the sun's shadow maps.
+func ground_shadow_trial(on: bool) -> void:
+	for n in get_children():
+		if n is MeshInstance3D and (n as MeshInstance3D).material_override == ground_mat:
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
@@ -1005,6 +1033,7 @@ func _build_ground(staged := false) -> void:
 					mi.visibility_range_end = GROUND_LOD
 				mi.visibility_parent = NodePath("../" + block_name)
 				add_child(mi)
+				(_far_chunks if far else _fine_chunks).append(mi)
 	if staged:
 		await world._view_breath("ground: chunks")
 	trench_net = TrenchNet.new(world)
