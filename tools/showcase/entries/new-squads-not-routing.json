@@ -1,0 +1,13 @@
+{
+  "entry": "changelog/unreleased/new-squads-not-routing.md",
+  "title": "New squads no longer show as routing",
+  "version": "unreleased",
+  "kind": "fixed",
+  "summary": "Squads whose morale isn't set yet no longer read ROUTING in the unit list.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A one-frame label glitch: text says it best.",
+  "source_ref": "claude/project-thread-pjxpc5",
+  "sources": [],
+  "output": null
+}
