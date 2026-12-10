@@ -570,6 +570,8 @@ static func service_record(w: World) -> Dictionary:
 	var rep := trim_report(r)
 	if r.has("replay"):
 		rep["replay"] = r.replay
+	if r.has("orders_key"):
+		rep["orders"] = r.orders_key  # (the battle's replay online: GET /orders/<key>)
 	rep["me"] = w.local_peer
 	rep["me_team"] = w.local_team
 	return {"game_version": Updater.version, "mode": mode, "mission": String(w.settings.get("mission", "")), "title": title,

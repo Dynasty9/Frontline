@@ -115,6 +115,8 @@ export type Commander = Figures & { id?: number; name?: string; team?: number; a
 /** The after-action report as the game keeps it (BattleStats.trim_report), the parts the site reads. */
 export type Report = {
   replay?: string
+  /** the battle's orders online (GET /orders/:key): the game plays the whole battle again from them */
+  orders?: string
   t?: number
   winner?: number
   players?: Commander[]

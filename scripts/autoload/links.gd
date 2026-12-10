@@ -191,6 +191,8 @@ static func parse(url: String) -> Array:
 		return ["find-match", ""]
 	if path.begins_with("join/") and path.length() > 5:
 		return ["join", path.substr(5).uri_decode()]
+	if path.begins_with("watch/") and path.length() > 6:
+		return ["watch", path.substr(6).uri_decode()]
 	if path.begins_with("sign-in/"):
 		var p := path.substr(8).split("/")
 		if p.size() == 2 and p[0] != "" and p[1] != "":

@@ -2733,6 +2733,7 @@ func declare_winner(t: int) -> void:
 		report["replay"] = recording.replay_id
 	if orders:
 		orders.end(self, t)
+		report["orders_key"] = orders.key
 	# every player takes the battle's replay home with the report, as
 	# StarCraft's do (a local battle's player has it already: it's his computer)
 	var sent := report
