@@ -999,6 +999,16 @@ func ground_grid_trial(ranges: Vector3) -> void:
 	_ground_lod()
 
 
+## For measuring only (main._ground_profile): [name, ground_skip bit] of every
+## part and cut of the ground shader that can be switched off.
+func ground_profile_bits() -> Array:
+	var bits: Array = []
+	for i in GROUND_PARTS.size():
+		bits.append([GROUND_PARTS[i][0], i])
+	bits.append_array(ground_cuts)
+	return bits
+
+
 ## For measuring only: whether the ground casts into the sun's shadow maps.
 func ground_shadow_trial(on: bool) -> void:
 	for n in get_children():

@@ -296,7 +296,7 @@ func _draw_census(path: String) -> void:
 
 
 ## --ground-profile (with FL_GROUND_PROFILE set, so the ground shader has its
-## parts behind bits: Atmosphere.GROUND_PARTS): what each part of the ground
+## parts behind bits: the atmosphere's GROUND_PARTS): what each part of the ground
 ## shader costs the graphics card. Each part is switched off for a few frames,
 ## against the frames just before with it on, over a few rounds; the median
 ## difference is written out. Diagnostic only: the battle goes on underneath.
@@ -308,10 +308,8 @@ func _ground_profile(path: String) -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var diffs := {}
 	for _pass in GROUND_PROFILE_ROUNDS:
-		var bits: Array = []
-		for i in Atmosphere.GROUND_PARTS.size():
-			bits.append([Atmosphere.GROUND_PARTS[i][0], i])
-		bits.append_array(Atmosphere.ground_cuts)
+		# (named through the world: the menu's scripts mustn't name the game's classes, GameScripts)
+		var bits: Array = world.atmo.call(&"ground_profile_bits")
 		for b: Array in bits:
 			mat.set_shader_parameter("ground_skip", 0)
 			var with := await _census_frames()
@@ -324,7 +322,7 @@ func _ground_profile(path: String) -> void:
 	mat.set_shader_parameter("ground_skip", 0)
 	# and the mesh under it: how much of the cost is the grid's small far
 	# triangles (shaded in whole 2x2 quads) and its shadow casting
-	var atmo: Atmosphere = world.atmo
+	var atmo: Node = world.atmo
 	# (the grids' reaches against the built ones: less is cheaper)
 	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
 	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
@@ -334,12 +332,12 @@ func _ground_profile(path: String) -> void:
 			var with := await _census_frames()
 			var ranges: Vector3 = t[1]
 			if ranges.x < 0.0:
-				atmo.ground_shadow_trial(false)
+				atmo.call(&"ground_shadow_trial", false)
 			else:
-				atmo.ground_grid_trial(ranges)
+				atmo.call(&"ground_grid_trial", ranges)
 			var without := await _census_frames()
-			atmo.ground_shadow_trial(true)
-			atmo.ground_grid_trial(Vector3.ZERO)
+			atmo.call(&"ground_shadow_trial", true)
+			atmo.call(&"ground_grid_trial", Vector3.ZERO)
 			var part: String = t[0]
 			if not diffs.has(part):
 				diffs[part] = []
