@@ -1,0 +1,20 @@
+{
+  "entry": "changelog/unreleased/attack-helicopter-targeting.md",
+  "summary": "Attack helicopter helmet display marks every friendly and enemy unit the side knows of, ranked for the gun, with a field-of-regard box, cueing dots and a fire-control radar page; the radar itself reveals enemy vehicles ahead to the side.",
+  "medium": "motion",
+  "stage": "main.gd --scenario=air --play --seed=3 --pilot=gunship --pilot-at=1.0 (Seat and Sight views), movie writer at 1600x900, fixed 30 fps, High, Forward+",
+  "rationale": "The change is about looking round from the cockpit and seeing the marks follow the units, so a clip carries it: six seconds from the pilot's seat, then six through the gunner's sight. Captured with python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=seat.avi -- --scenario=air --play --seed=3 --pilot=gunship --pilot-at=1.0 --pilot-view=Seat --quit-after=12, and the same with --pilot-view=Sight --pilot-hold=pitch:-0.12 (the sight held 0.12 rad down so the enemy line sits mid-glass; --pilot-hold=aim:0.25 swung the sight off them). Seed 3; frames 60-239 of each take joined, silent, VP9 at crf 34. The poster is frame 135 of the sight take: four enemies numbered with the AA technical boxed, the radar page holding two vehicles at the 150 m scale, and the field-of-regard box at the foot.",
+  "source_ref": "f9a72ce9e",
+  "sources": [
+    {
+      "file": "changelog/unreleased/attack-helicopter-targeting/attack-helicopter-targeting.webm",
+      "sha256": "7c49b24f210535c929e8b6ce8496d9a2f90380c916827be97b73be4fb82e9e35"
+    },
+    {
+      "file": "changelog/unreleased/attack-helicopter-targeting/attack-helicopter-targeting.jpg",
+      "sha256": "68463b690553e47fb8ddbed175597d3f5e21907d9496d18de6ce512307ab7926"
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Forward+, High"
+}

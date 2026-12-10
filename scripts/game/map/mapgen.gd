@@ -887,6 +887,21 @@ func scenario(sname: String) -> void:
 			t2.order_move(Vector3(2, 0, -45))
 			r.spawn_squad("rpg_team", 1, b, Vector3(-30, 0, -50))
 			r.spawn_squad("fighter_cell", 1, b, Vector3(20, 0, -55))
+		"modern_armour":
+			# the US Army's and the Russian Army's current armour meet across
+			# open ground: each side's tanks in front, its carriers and armoured
+			# cars behind, all driving for the far side, so they fight it out
+			# in the middle (and the camera has every new model in one field)
+			var sides := [
+				[["m1a2_sepv3", -14.0, 0.0], ["tank", 14.0, 0.0], ["stryker_dragoon", -24.0, 16.0], ["ifv", 0.0, 14.0], ["stryker", 24.0, 16.0], ["jltv", -8.0, 30.0], ["humvee", 10.0, 30.0]],
+				[["t90m", -14.0, 0.0], ["t72b3", 14.0, 0.0], ["bmp3", -24.0, 16.0], ["btr82a", 24.0, 16.0], ["bmp3", 0.0, 14.0], ["tigr", -8.0, 30.0], ["tigr", 10.0, 30.0]]]
+			for tm in 2:
+				var side := 1.0 if tm == 0 else -1.0
+				for e: Array in sides[tm]:
+					var at := Vector3(float(e[1]) * side, 0, side * (75.0 + float(e[2])))
+					var mv: Vehicle = world.spawn("vehicle", {"vkind": String(e[0]), "team": tm, "owner": a if tm == 0 else b, "pos": at, "yaw": 0.0 if tm == 0 else PI})
+					if not world.settings.get("static", false):
+						mv.order_move(Vector3(at.x, 0, -side * 60.0))
 		"convoy":
 			# a column of four driving down a dirt road and on across the field: the
 			# dust it raises and leaves hanging along its route by day, its

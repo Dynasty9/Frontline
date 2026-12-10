@@ -843,7 +843,8 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
+	var ring: Node3D = await _ground_ring_staged(GROUND_HALF, MapDims.HALF + 1800.0) if staged else _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
+	add_child(ring)
 	if staged:
 		await world._view_breath("ground: material, ring")
 	# the battlefield itself: chunks of fine grid (culled one by one), all
@@ -1095,86 +1096,10 @@ func _flash_light(k: float) -> void:
 	sky_mat.set_shader_parameter("flash", Vector4(from.x, from.y, from.z, k))
 
 
-const RAIN_SHADER := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-// By day the falling rain is lit by the whole grey sky alike: a constant pale
-// grey. After dark there's no sky to light it, and a drop shows only where a
-// lamp, a headlight or a fire is behind or beside it: the glass bead throws
-// the light on forward, so the rain sparkles in the beams and round the
-// lamps and is invisible in between (window_glow: how dark it is).
-global uniform float window_glow;
-varying float thin;
-void vertex() {
-	// never narrower than a pixel and a half: a thinner streak falls between
-	// pixels and sparkles on and off, so a far one widens and fades instead
-	float d = length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
-	float pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	float w = max(1.0, 1.5 * pixel / 0.025);
-	VERTEX.x *= w;
-	thin = 1.0 / w;
-}
-void fragment() {
-	float x = abs(UV.x * 2.0 - 1.0);
-	float a = (1.0 - x) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.6, UV.y);
-	// A drop falling right past the lens would fill a column of the screen for a
-	// frame: the eye never catches those, so streaks fade out within a few metres.
-	a *= smoothstep(2.0, 6.0, -VERTEX.z) * thin;
-	float day = 1.0 - clamp(window_glow, 0.0, 1.0);
-	ALBEDO = vec3(0.0);
-	SPECULAR = 0.0;
-	ROUGHNESS = 1.0;
-	EMISSION = vec3(0.7, 0.75, 0.82) * 0.9 * day;
-	ALPHA = a * mix(0.3, 0.18, day);
-}
-void light() {
-	// (the drop as a lens: a little light all round, far more thrown on
-	// toward an eye that looks into the light through it; kept as the
-	// surface's own glint, so the sky's ambient doesn't grey it)
-	float behind = max(dot(LIGHT, -VIEW), 0.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (0.04 + 1.6 * pow(behind, 6.0)) * (1.0 - clamp(1.0 - window_glow, 0.0, 1.0) * 0.9);
-}
-"""
+static var RAIN_SHADER: String = preload("res://scripts/shaders/atmosphere/rain_shader.gdshaderinc").code
 
 
-const SPLASH_SHADER := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
-uniform float water_level = -0.45;
-global uniform float window_glow;  // (how dark it is: as the falling rain's, the splashes show only where lit)
-// TERRAIN_TEXTURE_HELPER
-varying float visibility;
-void vertex() {
-	vec3 center = MODEL_MATRIX[3].xyz;
-	float height = terrain_height(deform_tex, (center.xz + __MAP_HALF__) / __MAP_SIZE__);
-	center.y += max(water_level, height) + 0.05;
-	// (and none right at the lens, where a splash would be a blot)
-	visibility = (1.0 - smoothstep(40.0, 120.0, distance(CAMERA_POSITION_WORLD, center))) * smoothstep(2.0, 5.0, distance(CAMERA_POSITION_WORLD, center))
-		* (1.0 - step(__MAP_HALF__, max(abs(center.x), abs(center.z))));
-	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(center, 1.0));
-	VERTEX *= scale;
-}
-void fragment() {
-	// a crown of spray: a low, wide fan thrown up off the surface, thinning
-	// toward its top, not a round blob
-	vec2 c = UV * 2.0 - 1.0;
-	float fan = (1.0 - smoothstep(0.0, 1.0, abs(c.x) / max(0.15, 1.0 - c.y * 0.4))) * smoothstep(-1.0, -0.2, -c.y) * (1.0 - smoothstep(0.2, 1.0, -c.y));
-	float day = 1.0 - clamp(window_glow, 0.0, 1.0);
-	ALBEDO = vec3(0.0);
-	SPECULAR = 0.0;
-	ROUGHNESS = 1.0;
-	// (by day's grey light a splash shows pale against the ground; once the
-	// lamps are on it's dark enough that only the lit ones show at all)
-	EMISSION = vec3(0.65, 0.72, 0.78) * day * (1.0 - smoothstep(0.25, 0.6, window_glow));
-	ALPHA = fan * mix(0.35, 0.26, day) * visibility;
-}
-void light() {
-	float behind = max(dot(LIGHT, -VIEW), 0.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (0.05 + 1.2 * pow(behind, 4.0)) * (1.0 - clamp(1.0 - window_glow, 0.0, 1.0) * 0.9);
-}
-"""
+static var SPLASH_SHADER: String = preload("res://scripts/shaders/atmosphere/splash_shader.gdshaderinc").code
 
 
 # --- snow: flakes drifting down around the camera ------------------------------
@@ -2862,29 +2787,56 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> Arr
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
 func _ground_ring(inner: float, outer: float) -> Node3D:
 	var ring := Node3D.new()
+	for spec: Array in _ring_patches(inner, outer):
+		_add_ring_patch(ring, spec)
+	return ring
+
+
+## The same, a slice a frame (a joining player's loading screen: its nine
+## hundred-odd patches were a third of a second of one frame on the PC).
+func _ground_ring_staged(inner: float, outer: float) -> Node3D:
+	var slice := Time.get_ticks_usec()
+	var ring := Node3D.new()
+	for spec: Array in _ring_patches(inner, outer):
+		_add_ring_patch(ring, spec)
+		if Time.get_ticks_usec() - slice > RING_SLICE_US:
+			await world._view_breath("ground: ring patches")
+			slice = Time.get_ticks_usec()
+	return ring
+
+
+const RING_SLICE_US := 30000
+
+
+## The ring's patches, each [strip, its grid, the patch's cells].
+func _ring_patches(inner: float, outer: float) -> Array[Array]:
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
 	var spacing := 8.0 if int(Settings.get_v("lod")) >= 1 else 16.0
 	# Split on the original grid lines, so neighbouring patches share an edge
 	# even when a strip's width isn't a multiple of the vertex spacing.
 	const PATCH_CELLS := 32
+	var out: Array[Array] = []
 	for r: Rect2 in rects:
 		var nx := ceili(r.size.x / spacing)
 		var nz := ceili(r.size.y / spacing)
 		for z in range(0, nz, PATCH_CELLS):
 			for x in range(0, nx, PATCH_CELLS):
-				var patch := MeshInstance3D.new()
-				var cells := Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))
-				patch.mesh = _scenery_patch(r, Vector2i(nx, nz), cells)
-				patch.material_override = ground_mat
-				var bounds := patch.mesh.get_aabb()
-				bounds.position.y = -5.0
-				bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
-				patch.custom_aabb = bounds
-				patch.layers = 5 | Res.GROUND_DECAL_LAYER
-				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				ring.add_child(patch)
-	return ring
+				out.append([r, Vector2i(nx, nz), Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))])
+	return out
+
+
+func _add_ring_patch(ring: Node3D, spec: Array) -> void:
+	var patch := MeshInstance3D.new()
+	patch.mesh = _scenery_patch(spec[0], spec[1], spec[2])
+	patch.material_override = ground_mat
+	var bounds := patch.mesh.get_aabb()
+	bounds.position.y = -5.0
+	bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
+	patch.custom_aabb = bounds
+	patch.layers = 5 | Res.GROUND_DECAL_LAYER
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.add_child(patch)
 
 
 func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
@@ -2918,7 +2870,8 @@ var riprap_view: RipRapView  # the stone armouring the banks
 
 ## The surface of the rivers, ponds and sea (see WaterView), and the shores on
 ## the ground.
-func build_water(w: WaterMap) -> void:
+## (`air_later`: the air's survey is left to the caller, a frame later)
+func build_water(w: WaterMap, air_later := false) -> void:
 	if w.mask == null:
 		return
 	water_tex = ImageTexture.create_from_image(w.mask)
@@ -2942,7 +2895,7 @@ func build_water(w: WaterMap) -> void:
 		add_child(riprap_view)
 	# (a battle still loading: its stones are laid out on a worker meanwhile)
 	riprap_view.build(world, w.riprap, deform_tex, not world.loaded and world.has_view)
-	if air:
+	if air and not air_later:
 		air.survey()
 	if grass:
 		grass.request_rebuild(0.5)
@@ -3290,77 +3243,9 @@ static func with_photo(code: String) -> String:
 ## The painted sky: a gradient, the sun's (or moon's) glow, stars and a layer
 ## of cloud. Its own sky (the night's, and every hour's without Physical sky),
 ## and the night the physical sky fades into after dusk (PhysicalSky).
-const PAINTED_SKY := """
-uniform vec3 zenith : source_color;
-uniform vec3 horizon : source_color;
-uniform vec3 ground_col : source_color;
-uniform vec3 sun_col : source_color;
-uniform vec3 night_cloud : source_color;
-uniform float cloud_cover = 0.5;
-uniform float stars = 0.0;
-uniform float dark_cloud = 0.0;  // how far the cloud goes to the night's (Atmosphere.DARK_CLOUD)
-uniform float sun_disc = 1.0;  // how much of a disc there is to see (none under a lid of cloud: Atmosphere.SUN_DISC)
-uniform float sun_glow = 1.0;  // and of its glow in the sky round it (Atmosphere.SUN_GLOW)
-uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);  // lightning: towards it (xyz), how bright (w)
-uniform vec4 gunflash = vec4(1.0, 0.0, 8.0, 0.0);  // a far-off gun's flash below the horizon: towards it (xy: x, z), how narrow (z), how bright (w)
-uniform float far_side = 0.0;  // how much the horizon away from the sun cools (Atmosphere.EARTH_SHADOW)
-uniform float flat_clouds = 1.0;  // the flat layer of cloud (0 while the volumetric clouds are drawn instead: VolumetricClouds)
+static var PAINTED_SKY: String = preload("res://scripts/shaders/atmosphere/painted_sky.gdshaderinc").code
 
-// d: the view direction; L: toward the light (sun or moon); time: for the stars' twinkle
-vec3 painted_sky(vec3 d, vec3 L, float time) {
-	float h = d.y;
-	// with the sun just down or about to go, only its side of the sky keeps the
-	// fire: the far side holds the earth's shadow, a cold blue-violet band, and
-	// that half of the sky is what lights the shade blue
-	vec3 hz = horizon;
-	if (far_side > 0.0) {
-		float toward = dot(normalize(d.xz + vec2(1e-4)), normalize(L.xz + vec2(1e-4))) * 0.5 + 0.5;
-		vec3 away = vec3(0.55, 0.5, 0.95) * dot(horizon, vec3(0.3, 0.5, 0.2)) * 0.8;
-		hz = mix(horizon, mix(away, horizon, smoothstep(0.2, 0.85, toward)), far_side);
-	}
-	vec3 col = mix(hz, zenith, pow(clamp(h, 0.0, 1.0), 0.5));
-	if (h < 0.0) {
-		col = mix(hz * 0.9, ground_col, clamp(-h * 3.0, 0.0, 1.0));
-	}
-	float sd = max(dot(d, L), 0.0);
-	col += sun_col * (pow(sd, 1200.0) * 40.0 * sun_disc + (pow(sd, 18.0) * 0.45 * mix(0.5, 1.0, sun_disc) + pow(sd, 3.0) * 0.12) * sun_glow);
-	// (under a thick lid the cloud is lit evenly, not brighter toward the light)
-	sd *= sun_glow;
-	if (h > 0.0 && stars > 0.0) {
-		vec3 sd3 = normalize(d) * 420.0;
-		vec3 cell = floor(sd3);
-		float sh = hash(cell.xy + cell.z * 17.13);
-		vec3 fp = fract(sd3) - 0.5;
-		float star = step(0.985, sh) * smoothstep(0.32, 0.0, length(fp));
-		float tw = 0.6 + 0.4 * sin(time * (2.0 + sh * 5.0) + sh * 40.0);
-		col += vec3(0.85, 0.9, 1.0) * star * tw * stars * 3.0 * smoothstep(0.0, 0.25, h);
-		float band = fbm(vec2(d.x * 3.0 + d.z, d.y * 6.0) * 2.0);
-		col += vec3(0.04, 0.05, 0.08) * smoothstep(0.55, 0.9, band) * stars * smoothstep(0.1, 0.5, h);
-	}
-	float c = 0.0;
-	if (h > 0.0) {
-		vec2 uv = d.xz / (h + 0.18) * 1.2;
-		c = fbm(uv * 1.6);
-		c = smoothstep(1.0 - cloud_cover - 0.15, 1.0 - cloud_cover + 0.35, c) * smoothstep(0.0, 0.2, h) * flat_clouds;
-		vec3 cl = mix(hz * 0.95, mix(vec3(1.0), night_cloud, max(stars, dark_cloud)), 0.55) * (0.75 + 0.5 * sd);
-		cl = mix(cl, sun_col, 0.18 * sd);
-		col = mix(col, cl, c * 0.85);
-	}
-	if (gunflash.w > 0.0) {
-		// a gun firing beyond the hills: no flash to see, only the glow it
-		// throws up on the haze along the skyline, and the undersides of the
-		// low cloud above it lit for an instant, warm
-		vec2 hd = d.xz / max(length(d.xz), 1e-4);
-		float az = pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z);
-		float low = exp(-max(h, 0.0) * 40.0) * smoothstep(-0.04, 0.0, h);
-		float under = c * exp(-max(h, 0.0) * 9.0) * pow(max(dot(hd, gunflash.xy), 0.0), gunflash.z * 0.5);
-		col += vec3(1.0, 0.6, 0.3) * gunflash.w * az * (low + under * 1.6);
-	}
-	return col;
-}
-"""
-
-const SKY_SHADER := """
+static var SKY_SHADER: String = """
 shader_type sky;
 
 // Bounded arithmetic keeps neighboring cloud cells continuous on both renderers.

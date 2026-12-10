@@ -332,9 +332,7 @@ func _evaluate(dt: float) -> void:
 					_complete(o)
 			"clear":
 				var e := foes_in(c, r)
-				if e != int(o.have):
-					o.have = e
-					dirty = true
+				_set_have(o, e)
 				if e <= maxi(0, int(o.need)) and _held_by_us(o, c, r) > 0:
 					_complete(o)
 			"hold":
@@ -343,15 +341,8 @@ func _evaluate(dt: float) -> void:
 				o.have = e
 				if f > 0:
 					o.prog = float(o.prog) + dt
-					o.lost_t = 0.0
-				elif e > 0:
-					o.lost_t = float(o.lost_t) + dt
-					if float(o.lost_t) >= float(o.grace):
-						if safe:
-							o.lost_t = 0.0
-						else:
-							_failed(o)
-							continue
+				if _lost_ground(o, f, e, dt):
+					continue
 				# Some defences secure a landing area: a friendly majority is not
 				# enough while attackers are still fighting inside it.
 				if float(o.prog) >= float(o.secs) and f > e and (not o.get("clear_end", false) or e == 0):
@@ -359,43 +350,22 @@ func _evaluate(dt: float) -> void:
 			"guard":
 				# held until the content says otherwise; lost if the enemy has
 				# it to themselves for too long
-				var f2 := _held_by_us(o, c, r)
 				var e2 := foes_in(c, r)
-				if e2 != int(o.have):
-					o.have = e2
-					dirty = true
-				if f2 > 0:
-					o.lost_t = 0.0
-				elif e2 > 0:
-					o.lost_t = float(o.lost_t) + dt
-					if float(o.lost_t) >= float(o.grace):
-						if safe:
-							o.lost_t = 0.0
-						else:
-							_failed(o)
-							continue
+				_set_have(o, e2)
+				if _lost_ground(o, _held_by_us(o, c, r), e2, dt):
+					continue
 			"destroy":
-				var left := []
-				for id in o.eids:
-					if alive(int(id)):
-						left.append(int(id))
+				var left := _alive_ids(o.eids)
 				var have: int = (o.eids as Array).size() - left.size()
-				if have != int(o.have):
-					o.have = have
-					dirty = true
+				_set_have(o, have)
 				if o.track and not left.is_empty():
 					o.pos = _centroid(left)
 				var need: int = int(o.need) if int(o.need) > 0 else (o.eids as Array).size()
 				if have >= need:
 					_complete(o)
 			"protect":
-				var lost := 0
-				var left2 := []
-				for id in o.eids:
-					if alive(int(id)):
-						left2.append(int(id))
-					else:
-						lost += 1
+				var left2 := _alive_ids(o.eids)
+				var lost: int = (o.eids as Array).size() - left2.size()
 				o.have = lost
 				if o.track and not left2.is_empty():
 					o.pos = _centroid(left2)
@@ -448,6 +418,39 @@ func _evaluate(dt: float) -> void:
 ## ground that has to be taken by infantry ("afoot"), else men and vehicles.
 func _held_by_us(o: Dictionary, c: Vector3, r: float) -> int:
 	return afoot_in(c, r) if o.get("afoot", false) else ours_in(c, r)
+
+
+## An objective's count changed: store it and send the mission panel the news.
+func _set_have(o: Dictionary, n: int) -> void:
+	if n != int(o.have):
+		o.have = n
+		dirty = true
+
+
+## Ground the players must keep: the grace clock resets while any of their men
+## are in it, and runs while only the enemy is. Fails the objective (true) once
+## the clock runs out, unless the mission is safe.
+func _lost_ground(o: Dictionary, f: int, e: int, dt: float) -> bool:
+	if f > 0:
+		o.lost_t = 0.0
+	elif e > 0:
+		o.lost_t = float(o.lost_t) + dt
+		if float(o.lost_t) >= float(o.grace):
+			if safe:
+				o.lost_t = 0.0
+			else:
+				_failed(o)
+				return true
+	return false
+
+
+## The ids in the list whose entities are still alive, in order.
+func _alive_ids(eids: Array) -> Array:
+	var left := []
+	for id in eids:
+		if alive(int(id)):
+			left.append(int(id))
+	return left
 
 
 func _complete(o: Dictionary) -> void:
