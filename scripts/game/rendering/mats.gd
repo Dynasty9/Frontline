@@ -716,6 +716,7 @@ static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 
 ## Applies a material to a mesh instance with an optional per-instance tint.
 static func apply(mi: GeometryInstance3D, kind: String, tint := Color(1, 1, 1)) -> GeometryInstance3D:
+	breathe()  # (a model built in slices hands back here: SlicedBuild)
 	set_material(mi, get_mat(kind))
 	if tint != Color(1, 1, 1):
 		set_inst(mi, &"tint", tint)
@@ -2043,6 +2044,7 @@ static func _tapered_arrays(cm: CylinderMesh) -> Array:
 ## building a piece during a battle, in Tracy).
 static var _readback_debug := OS.has_environment("FL_DEBUG_READBACK")
 static var _readbacks := {}
+static var readbacks := 0  # every read-back so far (PerfProbe's --hitch-log summary)
 static var _readback_t := 0
 
 
@@ -2104,6 +2106,7 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		if tm.inner_radius != tm.outer_radius:
 			return _torus_arrays(tm)
 	if si != 0 or not mesh.has_meta(&"src"):
+		readbacks += 1
 		if _readback_debug:
 			_note_readback(mesh, si)
 		return mesh.surface_get_arrays(si)
@@ -2300,16 +2303,24 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 				g.run_c.append(fill)
 
 
-## A model built a slice at a time (VehicleModels.Sliced) while merging: the
+## A model built a slice at a time (VehicleModels.Sliced, SlicedBuild) while merging: the
 ## merging hands back to the main thread at these points once the slice's time
 ## is up. Only the slice's own thread ever waits here (see Sliced.check), so a
 ## worker merging meanwhile goes straight on.
 static var slicer: Object = null
+## The thread the slice runs on, set by that thread while it runs (0 between
+## slices). A worker only ever reads this number, never the slice itself: one
+## that read `slicer` as the main thread let go of it and freed it crashed
+## the game (a worker merging a scenery block, in a battle).
+static var slicer_tid := 0
 
 
 static func breathe() -> void:
-	# (read once: another thread can end its slice and clear it between a
-	# check and the call)
+	if slicer_tid == 0:
+		return
+	var me := OS.get_thread_caller_id()
+	if me != slicer_tid:
+		return
 	var s: Object = slicer
 	if s != null:
 		s.check()
@@ -2334,6 +2345,7 @@ class Bake:
 	## model itself, else as merge_static adds up the holders' transforms), with
 	## a tint (as set_inst would give it) or none, casting a shadow or not.
 	func part(mesh: Mesh, mat: ShaderMaterial, xf: Transform3D, tint: Variant = null, shadow := true, parent := Transform3D.IDENTITY) -> void:
+		Mats.breathe()  # (a model built in slices hands back here: SlicedBuild)
 		if Mats.per_material and tint is Color:
 			tint = Mats._round(tint)  # (what get_inst gives back there)
 		var mats := []
@@ -2359,12 +2371,18 @@ class Bake:
 		return Mats._emit_steps(root, kept)
 
 
+## Set while a model that will stand in the tree is built off it (a piece of
+## scenery built in slices: Structure.build_model_step), so its holders count
+## as they would in it.
+static var lift_flat := false
+
+
 ## How high a holder (a vehicle's turret, a wheel, a gun: a moving part with
 ## a pivot of its own) sits on its model: its position's height added up to
 ## the model's root, which is built off the scene tree (0 for the root itself,
 ## or for anything already in the tree).
 static func _lift(holder: Node3D) -> float:
-	if holder.is_inside_tree():
+	if holder.is_inside_tree() or lift_flat:
 		return 0.0
 	var y := 0.0
 	var n := holder

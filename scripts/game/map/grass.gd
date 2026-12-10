@@ -1522,39 +1522,31 @@ global uniform float rain_wet;  // how soaked everything out in the weather is (
 // TERRAIN_TEXTURE_HELPER
 // CLOUD_SHADOW
 """ + SnowLie.GLSL + WetLights.GLSL + """
-varying float h;
-varying float head;
-varying float g;
-varying float rnd;
-varying float wet;
-varying float beaten;  // round a helipad, how hard its downwash has dried and flattened it (Grass.wash_at)
-varying float burnt;
-varying float soiled;  // earth a shell threw over it (BattleScars)
-varying float drifted;  // (snow) lying deep 1, thin where the wind or the sun has thinned it 0 (SnowLie)
-varying float thawed;  // (snow) melted off by a fire or an engine (SnowMelt)
+// (the blade's own numbers go to the pixels packed four to a varying: one
+// float apiece took 32 of them with the engine's own, and Metal allows 31)
+varying vec4 blade_v;  // h (up the blade), head (a reed's seed head), g, rnd
+varying vec4 ground_v;  // wet, beaten (round a helipad, how hard its downwash has dried and flattened it, Grass.wash_at), burnt, soiled (earth a shell threw over it, BattleScars)
+varying vec2 snow_v;  // drifted ((snow) lying deep 1, thin where the wind or the sun has thinned it 0, SnowLie), thawed ((snow) melted off by a fire or an engine, SnowMelt)
 #ifdef CLOUD_PATTERN
 varying float cloud_v;  // the sunlight the clouds let through at the blade
 #endif
 
 void vertex() {
-	h = UV.y;
-	head = step(0.75, UV.x);
-	g = INSTANCE_CUSTOM.r;
-	rnd = INSTANCE_CUSTOM.g;
-	wet = INSTANCE_CUSTOM.b;
-	beaten = INSTANCE_CUSTOM.a;
+	float h = UV.y;
+	float head = step(0.75, UV.x);
+	float rnd = INSTANCE_CUSTOM.g;
+	blade_v = vec4(h, head, INSTANCE_CUSTOM.r, rnd);
 	vec3 o = MODEL_MATRIX[3].xyz;
 #ifdef CLOUD_PATTERN
 	cloud_v = cloud_sun(o);
 #endif
 	// shell holes and blast scars flatten and scorch the grass
 	vec4 marks = terrain_texel(scar, (o.xz + __MAP_HALF__) / __MAP_SIZE__);
-	burnt = marks.r;
-	thawed = marks.g;
+	float burnt = marks.r;
+	float thawed = marks.g;
 	// where shelling has turned the ground over the turf is blown away and
 	// buried under the earth thrown out; at the edge of it a tussock still
 	// stands here and there, its blades caked with soil
-	soiled = marks.b;
 	VERTEX *= 1.0 - smoothstep(0.32, 0.72, marks.b + (rnd - 0.5) * 0.55);
 	// nothing grows in a trench
 	if (trench_disturbed(trench_mask, (o.xz + __MAP_HALF__) / __MAP_SIZE__, 0.85 / __MAP_SIZE__) > 0.1) {
@@ -1567,7 +1559,7 @@ void vertex() {
 	// snow buries the blades and weighs the rest down: all but buried where
 	// it lies deep, standing out of it in clumps where it's thin (by the
 	// ground's own rule, SnowLie, so they stand where the ground shows)
-	drifted = 0.0;
+	float drifted = 0.0;
 	if (snow_cover > 0.0) {
 		float sp = 10.0 / __MAP_SIZE__;
 		vec4 around = vec4(terrain_height(deform_tex, at + vec2(sp, 0.0)), terrain_height(deform_tex, at - vec2(sp, 0.0)),
@@ -1592,9 +1584,21 @@ void vertex() {
 	VERTEX.x += sway;
 	VERTEX.z += sway * 0.5;
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.6));
+	ground_v = vec4(INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a, burnt, marks.b);
+	snow_v = vec2(drifted, thawed);
 }
 
 void fragment() {
+	float h = blade_v.x;
+	float head = blade_v.y;
+	float g = blade_v.z;
+	float rnd = blade_v.w;
+	float wet = ground_v.x;
+	float beaten = ground_v.y;
+	float burnt = ground_v.z;
+	float soiled = ground_v.w;
+	float drifted = snow_v.x;
+	float thawed = snow_v.y;
 	// blades are lit as if they faced the sky from both sides: the engine flips
 	// back faces' normals, which turned half of every blade black
 	if (!FRONT_FACING) {

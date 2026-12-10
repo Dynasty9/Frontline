@@ -94,9 +94,7 @@ func _draw() -> void:
 func _draw_content() -> void:
 	var w := hud.world
 	var lt := w.local_team
-	var mins := int(w.time / 60.0)
-	var secs := int(w.time) % 60
-	var clock := "T+%02d:%02d" % [mins, secs]
+	var clock := "T+" + UiKit.clock(w.time)
 	if lt >= 0:
 		var ti: Dictionary = w.team_info[lt]
 		var tl: Array = ti.get("towns", [])

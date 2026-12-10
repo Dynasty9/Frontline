@@ -8,5 +8,7 @@ kind = "improved"
   screen for about a second and a half in every battle, and the game for a moment when the weather was changed.
 - The pattern of mud and grass across the battlefield is made in the background as the loading screen comes up,
   instead of freezing it for about a second.
+- The soldiers' models, read in while the menu is up, are kept until the battle has loaded instead of being read
+  from disk a second time partway through the loading screen.
 - Joining a battle, the sky, the ground, the camera and the interface are set up a piece at a time, so the
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
