@@ -1,0 +1,48 @@
+window 47.6..175.6 s: frames 10958, >33 2, >50 1, >100 1, >250 1; max after the first 3 s 33.2 ms at 62.6 s
+frames > 50 ms:
+        47.7 s   524.8 ms
+zones: max ms, count, total ms, count > 10 ms, thread name src
+     519.6   10958   81007.8   42  main RenderingServer::sync main\main.cpp:5076
+      48.3    4833    1883.9   37  worker _build mats.gd:1058
+      48.3    4833    1830.1   37  worker add_surface_from_arrays mats.gd:1060
+      27.5      23     124.2    5  worker _shadow_proxy mats.gd:1241
+      27.5       4     106.7    4  worker _shadow_proxy mats.gd:969
+      16.2     250      88.5    4  worker _emit_group mats.gd:1122
+      13.6     125     677.5    1  worker rename_absolute local_server.gd:665
+      10.7    9717    1094.3    1  main _job_step mats.gd:1064
+      10.7    9717    1084.6    1  main step mats.gd:1065
+      10.7    9717    1078.4    1  main step mats.gd:1040
+       6.7     216     444.6    0  main step vehicle_models.gd:196
+       6.7     216     444.4    0  main step vehicle_models.gd:520
+       5.8     313     847.6    0  worker add_surface_from_arrays structure_view.gd:101
+       3.9      23      18.1    0  worker add_surface_from_arrays mats.gd:1267
+       2.9      27      20.4    0  main _bake_static hud_minimap.gd:363
+       1.9    2740      10.6    0  main _check_bake hud_minimap.gd:514
+       1.9    2740      10.0    0  main _check_bake hud_minimap.gd:465
+       1.9      12       2.0    0  main _bake_static hud_minimap.gd:488
+       0.9     250      12.3    0  worker add_surface_from_arrays mats.gd:1132
+       0.9     137      33.5    0  worker add_surface_from_arrays mats.gd:950
+       0.8     425      16.9    0  worker add_surface_from_arrays res.gd:283
+       0.2      50       1.1    0  main wait_for_task_completion mats.gd:1423
+       0.1    1057      14.5    0  worker add_surface_from_arrays bevel_mesh.gd:63
+       0.1     125       0.7    0  main wait_for_task_completion local_server.gd:645
+       0.1      56       0.7    0  worker add_surface_from_arrays building_weathering.gd:113
+       0.1       8       0.8    0  worker step vm_core.gd:2668
+       0.1       8       0.8    0  worker step vehicle_frames.gd:164
+       0.1       6       0.4    0  worker add_surface_from_arrays structure.gd:6536
+       0.0    4834       5.3    0  main wait_for_task_completion mats.gd:1051
+       0.0    1161       7.1    0  worker add_surface_from_arrays decor.gd:945
+       0.0     448       2.8    0  worker add_surface_from_arrays vehicle_surface.gd:115
+       0.0     360       0.3    0  main step humanoid_motion.gd:19
+       0.0     360       0.2    0  main step impact_response.gd:14
+       0.0     192       1.8    0  worker add_surface_from_arrays vehicle_body.gd:233
+       0.0      73       0.7    0  worker add_surface_from_arrays decor.gd:1020
+       0.0      53       0.1    0  main wait_for_task_completion grass.gd:226
+       0.0      45       0.2    0  worker add_surface_from_arrays decor.gd:976
+       0.0      45       0.0    0  main wait_for_task_completion structure_view.gd:875
+       0.0      24       0.0    0  worker add_surface_from_arrays vehicle_glazing.gd:126
+       0.0      21       0.2    0  worker add_surface_from_arrays building_weathering.gd:866
+       0.0       6       0.2    0  worker add_surface_from_arrays structure.gd:6463
+       0.0       5       0.0    0  main add_surface_from_arrays decor.gd:1475
+       0.0       2       0.0    0  worker add_surface_from_arrays vehicle_models.gd:767
+       0.0       1       0.0    0  main wait_for_task_completion hud_minimap.gd:278

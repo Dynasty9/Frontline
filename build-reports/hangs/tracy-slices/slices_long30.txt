@@ -1,0 +1,235 @@
+main thread 1, render thread 2; frames after t=48 s: 12879
+p50 11.5 p95 13.1 p99 14.5 max 524.8 ms
+frames > 33 ms: 2
+frames > 50 ms: 1
+frames > 100 ms: 1
+frames > 250 ms: 1
+frames > 1000 ms: 0
+
+frames > 30 ms: t=47.7 525 ms, t=62.6 33 ms
+
+######## frame t=47.691 s  524.8 ms
+ -- main 1
+      -15.0    15.0 ms  OS_Windows::run  os_windows.cpp:2351
+      -15.0      15.0 ms  Main::iteration  main.cpp:4922
+      -15.0        15.0 ms  process  main.cpp:5061
+      -13.4           9.5 ms  _process  world.gd:2387
+      -13.4             9.5 ms  _load_tick  world.gd:2390
+      -13.4               9.5 ms  _load_tick  world.gd:2410
+      -13.4                 9.5 ms  _load_tick_steps  world.gd:2412
+      -13.4                   9.5 ms  _load_tick_steps  world.gd:2423
+      -13.4                     9.5 ms  _load_done  world.gd:2510
+      -13.4                       9.5 ms  _load_done  world.gd:2676
+       -2.8           1.3 ms  _process  decor.gd:652
+       -2.8             1.3 ms  _process_inner  decor.gd:654
+       -2.8               1.3 ms  _process_inner  decor.gd:659
+       -2.8                 1.3 ms  _build_some  decor.gd:670
+       -2.8                   1.3 ms  _build_some  decor.gd:444
+       -2.6                     1.1 ms  _chunk_run  decor.gd:463
+       -2.6                       1.1 ms  _chunk_run  decor.gd:209
+       -2.3                         0.7 ms  slice  decor.gd:246
+       -2.3                           0.7 ms  slice  sliced_build.gd:66
+       -2.3                             0.5 ms  wait  sliced_build.gd:73
+       -0.0   524.8 ms  OS_Windows::run  os_windows.cpp:2351
+       +0.0     524.8 ms  Main::iteration  main.cpp:4922
+       +0.2         4.9 ms  process  main.cpp:5061
+       +1.3           1.1 ms  _process  decor.gd:652
+       +1.3             1.1 ms  _process_inner  decor.gd:654
+       +1.3               1.1 ms  _process_inner  decor.gd:659
+       +1.3                 1.1 ms  _build_some  decor.gd:670
+       +1.3                   1.1 ms  _build_some  decor.gd:444
+       +1.5                     0.8 ms  _chunk_run  decor.gd:463
+       +1.5                       0.8 ms  _chunk_run  decor.gd:209
+       +1.6                         0.6 ms  slice  decor.gd:246
+       +1.6                           0.6 ms  slice  sliced_build.gd:66
+       +2.8           0.7 ms  _process  grass.gd:191
+       +2.8             0.7 ms  _view_process  grass.gd:193
+       +2.8               0.7 ms  _view_process  grass.gd:198
+       +5.1       519.6 ms  RenderingServer::sync  main.cpp:5076
+ -- render 2
+       +0.0     4.7 ms  scene->update  rendering_server_default.cpp:95
+       +4.9   517.4 ms  viewport->draw_viewports  rendering_server_default.cpp:108
+       +4.9     517.4 ms  render viewports  renderer_viewport.cpp:810
+       +5.0       517.4 ms  render viewport  renderer_viewport.cpp:864
+     +522.3     1.4 ms  rasterizer->end_frame  rendering_server_default.cpp:114
+     +522.3       1.2 ms  _end_frame  rendering_device.cpp:7871
+     +522.5         1.0 ms  draw_graph.end  rendering_device.cpp:8122
+ -- thread 18
+   -43358.1 193482.7 ms  _loop  relay_door.gd:105
+       -6.3       1.5 ms  delay_usec  relay_door.gd:109
+       -4.8       1.5 ms  delay_usec  relay_door.gd:109
+       -3.3       1.4 ms  delay_usec  relay_door.gd:109
+       -1.8       1.5 ms  delay_usec  relay_door.gd:109
+       -0.3       1.5 ms  delay_usec  relay_door.gd:109
+       +1.2       1.5 ms  delay_usec  relay_door.gd:109
+       +2.7       1.4 ms  delay_usec  relay_door.gd:109
+       +4.1       1.5 ms  delay_usec  relay_door.gd:109
+       +5.7       1.5 ms  delay_usec  relay_door.gd:109
+       +7.1       1.5 ms  delay_usec  relay_door.gd:109
+       +8.7       1.5 ms  delay_usec  relay_door.gd:109
+      +10.2       1.5 ms  delay_usec  relay_door.gd:109
+      +11.7       1.5 ms  delay_usec  relay_door.gd:109
+      +13.2       1.4 ms  delay_usec  relay_door.gd:109
+      +14.7       1.5 ms  delay_usec  relay_door.gd:109
+      +16.2       1.5 ms  delay_usec  relay_door.gd:109
+      +17.7       1.4 ms  delay_usec  relay_door.gd:109
+      +19.2       1.5 ms  delay_usec  relay_door.gd:109
+      +20.7       1.5 ms  delay_usec  relay_door.gd:109
+      +22.2       1.5 ms  delay_usec  relay_door.gd:109
+      +23.7       1.4 ms  delay_usec  relay_door.gd:109
+      +25.2       1.5 ms  delay_usec  relay_door.gd:109
+      +26.7       1.5 ms  delay_usec  relay_door.gd:109
+      +28.2       1.5 ms  delay_usec  relay_door.gd:109
+      +29.8       1.4 ms  delay_usec  relay_door.gd:109
+      +31.2       1.5 ms  delay_usec  relay_door.gd:109
+      +32.8       1.4 ms  delay_usec  relay_door.gd:109
+      +34.2       1.4 ms  delay_usec  relay_door.gd:109
+      +35.7       1.5 ms  delay_usec  relay_door.gd:109
+      +37.2       1.5 ms  delay_usec  relay_door.gd:109
+      +38.7       1.5 ms  delay_usec  relay_door.gd:109
+      +40.2       1.5 ms  delay_usec  relay_door.gd:109
+      +41.7       1.5 ms  delay_usec  relay_door.gd:109
+      +43.2       1.5 ms  delay_usec  relay_door.gd:109
+      +44.7       1.4 ms  delay_usec  relay_door.gd:109
+      +46.2       1.4 ms  delay_usec  relay_door.gd:109
+      +47.7       1.5 ms  delay_usec  relay_door.gd:109
+      +49.3       1.4 ms  delay_usec  relay_door.gd:109
+      +50.9       1.3 ms  delay_usec  relay_door.gd:109
+      +52.3       1.2 ms  delay_usec  relay_door.gd:109
+      +53.6       1.1 ms  delay_usec  relay_door.gd:109
+      +54.8       1.5 ms  delay_usec  relay_door.gd:109
+      +56.3       1.4 ms  delay_usec  relay_door.gd:109
+      +57.7       2.0 ms  delay_usec  relay_door.gd:109
+      +59.8       1.4 ms  delay_usec  relay_door.gd:109
+      +61.3       1.5 ms  delay_usec  relay_door.gd:109
+      +62.8       1.5 ms  delay_usec  relay_door.gd:109
+      +64.2       1.5 ms  delay_usec  relay_door.gd:109
+      +65.8       1.5 ms  delay_usec  relay_door.gd:109
+      +67.3       1.5 ms  delay_usec  relay_door.gd:109
+      +68.7       1.5 ms  delay_usec  relay_door.gd:109
+      +70.3       1.5 ms  delay_usec  relay_door.gd:109
+      +71.8       1.5 ms  delay_usec  relay_door.gd:109
+      +73.3       1.4 ms  delay_usec  relay_door.gd:109
+      +74.8       1.5 ms  delay_usec  relay_door.gd:109
+      +76.3       1.5 ms  delay_usec  relay_door.gd:109
+      +77.8       1.5 ms  delay_usec  relay_door.gd:109
+      +79.3       1.4 ms  delay_usec  relay_door.gd:109
+      +80.7       1.5 ms  delay_usec  relay_door.gd:109
+      +82.3       1.5 ms  delay_usec  relay_door.gd:109
+      +83.8       1.5 ms  delay_usec  relay_door.gd:109
+      +85.3       1.5 ms  delay_usec  relay_door.gd:109
+      +86.8       1.5 ms  delay_usec  relay_door.gd:109
+      +88.3       1.5 ms  delay_usec  relay_door.gd:109
+      +89.8       1.5 ms  delay_usec  relay_door.gd:109
+      +91.3       1.5 ms  delay_usec  relay_door.gd:109
+      +92.8       1.5 ms  delay_usec  relay_door.gd:109
+      +94.3       1.5 ms  delay_usec  relay_door.gd:109
+      +95.8       1.5 ms  delay_usec  relay_door.gd:109
+
+######## frame t=62.627 s  33.2 ms
+ -- main 1
+      -26.1    26.1 ms  OS_Windows::run  os_windows.cpp:2351
+      -26.1      26.1 ms  Main::iteration  main.cpp:4922
+      -25.2        25.1 ms  process  main.cpp:5061
+       -4.2           2.1 ms  _process  decor.gd:652
+       -4.2             2.0 ms  _process_inner  decor.gd:654
+       -4.2               2.0 ms  _process_inner  decor.gd:659
+       -4.2                 2.0 ms  _build_some  decor.gd:670
+       -4.2                   2.0 ms  _build_some  decor.gd:444
+       -4.2                     1.8 ms  _put_in_order  decor.gd:449
+       -4.2                       1.8 ms  _put_in_order  decor.gd:405
+       -1.5           0.7 ms  _process  structure_view.gd:660
+       -1.5             0.7 ms  focus_at  structure_view.gd:664
+       -1.5               0.7 ms  focus_at  structure_view.gd:432
+       -0.0    33.2 ms  OS_Windows::run  os_windows.cpp:2351
+       +0.0      33.2 ms  Main::iteration  main.cpp:4922
+       +0.1        33.1 ms  process  main.cpp:5061
+       +2.8          22.2 ms  _process  light_probes.gd:324
+       +2.9            22.0 ms  _lay  light_probes.gd:368
+       +2.9              22.0 ms  _lay  light_probes.gd:635
+       +7.3                 3.9 ms  structures_near  light_probes.gd:653
+       +7.3                   3.9 ms  structures_near  world.gd:3122
+      +25.7           0.7 ms  _process  co_command.gd:306
+      +25.7             0.6 ms  _send_tick  co_command.gd:316
+      +25.7               0.6 ms  _send_tick  co_command.gd:325
+      +25.7                 0.5 ms  _capture  co_command.gd:337
+      +26.9           2.2 ms  _process  decor.gd:652
+      +26.9             2.2 ms  _process_inner  decor.gd:654
+      +26.9               2.2 ms  _process_inner  decor.gd:659
+      +27.0                 2.2 ms  _build_some  decor.gd:670
+      +27.0                   2.2 ms  _build_some  decor.gd:444
+      +27.0                     2.1 ms  _chunk_run  decor.gd:463
+      +27.0                       2.1 ms  _chunk_run  decor.gd:209
+      +27.1                         2.0 ms  slice  decor.gd:246
+      +27.1                           2.0 ms  slice  sliced_build.gd:66
+      +27.1                             2.0 ms  wait  sliced_build.gd:73
+      +29.9           0.7 ms  _process  structure_view.gd:660
+      +29.9             0.7 ms  focus_at  structure_view.gd:664
+      +29.9               0.7 ms  focus_at  structure_view.gd:432
+      +31.2           1.4 ms  _draw  hud_orbat.gd:162
+      +31.2             1.4 ms  _draw_content  hud_orbat.gd:164
+      +31.2               1.4 ms  _draw_content  hud_orbat.gd:169
+ -- render 2
+       +0.3     1.4 ms  viewport->draw_viewports  rendering_server_default.cpp:108
+       +0.3       1.4 ms  render viewports  renderer_viewport.cpp:810
+       +0.4         1.3 ms  render viewport  renderer_viewport.cpp:864
+       +1.7     1.3 ms  rasterizer->end_frame  rendering_server_default.cpp:114
+       +1.7       0.9 ms  _end_frame  rendering_device.cpp:7871
+       +1.8         0.8 ms  draw_graph.end  rendering_device.cpp:8122
+ -- thread 18
+   -58293.7 193482.7 ms  _loop  relay_door.gd:105
+       -5.0       1.5 ms  delay_usec  relay_door.gd:109
+       -3.5       1.5 ms  delay_usec  relay_door.gd:109
+       -2.0       1.5 ms  delay_usec  relay_door.gd:109
+       -0.5       1.5 ms  delay_usec  relay_door.gd:109
+       +1.1       1.5 ms  delay_usec  relay_door.gd:109
+       +2.5       1.5 ms  delay_usec  relay_door.gd:109
+       +4.1       1.4 ms  delay_usec  relay_door.gd:109
+       +5.5       1.5 ms  delay_usec  relay_door.gd:109
+       +7.0       1.5 ms  delay_usec  relay_door.gd:109
+       +8.6       1.5 ms  delay_usec  relay_door.gd:109
+      +10.0       1.5 ms  delay_usec  relay_door.gd:109
+      +11.5       1.5 ms  delay_usec  relay_door.gd:109
+      +13.1       1.5 ms  delay_usec  relay_door.gd:109
+      +14.6       1.5 ms  delay_usec  relay_door.gd:109
+      +16.1       1.5 ms  delay_usec  relay_door.gd:109
+      +17.6       1.4 ms  delay_usec  relay_door.gd:109
+      +19.0       1.5 ms  delay_usec  relay_door.gd:109
+      +20.6       1.4 ms  delay_usec  relay_door.gd:109
+      +22.1       1.4 ms  delay_usec  relay_door.gd:109
+      +23.5       1.4 ms  delay_usec  relay_door.gd:109
+      +25.0       1.5 ms  delay_usec  relay_door.gd:109
+      +26.6       1.4 ms  delay_usec  relay_door.gd:109
+      +28.1       1.5 ms  delay_usec  relay_door.gd:109
+      +29.6       1.4 ms  delay_usec  relay_door.gd:109
+      +31.0       1.5 ms  delay_usec  relay_door.gd:109
+      +32.5       1.5 ms  delay_usec  relay_door.gd:109
+ -- thread 834
+      +27.5    32.3 ms  _run  sliced_build.gd:49
+      +27.5      32.3 ms  call  sliced_build.gd:56
+      +27.5        32.3 ms  _lay_out  decor.gd:282
+      +27.5          32.2 ms  _make  decor.gd:299
+      +27.5            32.2 ms  _make  decor.gd:1041
+      +29.1              30.7 ms  _m  decor.gd:1070
+      +29.1                30.7 ms  _m  decor.gd:712
+      +29.1                  30.7 ms  part  decor.gd:717
+      +29.1                    30.7 ms  part  mats.gd:2477
+      +29.1                      30.6 ms  breathe  mats.gd:2478
+      +29.1                        30.6 ms  breathe  mats.gd:2448
+      +29.1                          30.6 ms  check  mats.gd:2456
+      +29.1                            30.6 ms  check  sliced_build.gd:87
+      +29.1                              30.5 ms  wait  sliced_build.gd:93
+ -- thread 4
+      -28.5   112.2 ms  _run_jobs  grass.gd:420
+      -28.5      27.7 ms  run  grass.gd:422
+      -28.5        27.7 ms  run  grass.gd:1147
+       -7.9           7.1 ms  place  grass.gd:1256
+       -7.9             7.1 ms  place  ground_clutter.gd:149
+       -0.8      25.1 ms  run  grass.gd:422
+       -0.8        25.1 ms  run  grass.gd:1147
+      +15.3           0.9 ms  place  grass.gd:1255
+      +15.3             0.9 ms  place  woodland.gd:46
+      +16.2           8.0 ms  place  grass.gd:1256
+      +16.2             8.0 ms  place  ground_clutter.gd:149
+      +24.3      29.8 ms  run  grass.gd:422
+      +24.3        29.8 ms  run  grass.gd:1147

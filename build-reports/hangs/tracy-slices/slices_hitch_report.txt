@@ -1,0 +1,83 @@
+summary: {"frame_worst_at": 27.7, "frame_worst_ms": 536.59, "frames": 12866, "frames_over_ms": {"33": 2, "50": 1, "100": 1}, "from": 27.2, "readbacks": 3, "spike_ms": 16.0, "to": 177.2, "view_worst_at": 35.2, "view_worst_ms": 15.07, "views": {"air layers": {"at": 111.3, "over": 0, "worst_ms": 1.96}, "atmosphere": {"at": 86.7, "over": 0, "worst_ms": 0.57}, "camera": {"at": 137.7, "over": 0, "worst_ms": 0.77}, "co-command": {"at": 27.9, "over": 0, "worst_ms": 2.56}, "co-commanders": {"at": 60.6, "over": 0, "worst_ms": 0.19}, "cosmetic bodies": {"at": 155.7, "over": 0, "worst_ms": 0.18}, "cosmetic terrain
+hitch entries: 0, per-second lines: 149
+battle seconds logged: 28..177, frames 12859, mean fps 86.3
+per-second keys: compiles, frames, mean, nodes, second, worst
+frames > 33 ms: 0
+frames > 50 ms: 0
+frames > 100 ms: 0
+frames > 250 ms: 0
+
+by battle time (t): frames >33 / >50 / >100, ms total over 16.7
+    0-30 s     0    0    0         0
+   30-60 s     0    0    0         0
+   60-120s     0    0    0         0
+  120-180s     0    0    0         0
+  180-240s     0    0    0         0
+  240-400s     0    0    0         0
+
+cause (perf_probe.cause_of) for frames > 33 ms:
+
+view systems named in frames > 33 ms (count, ms summed):
+
+nodes added / removed in frames > 33 ms (count summed):
+  added:   
+  removed: 
+
+pipeline compiles inside frames > 33 ms: 0; in all seconds: 132
+
+worst 15 frames:
+
+SLOW BUILD lines by kind (count, ms total, worst):
+   112   1479.0   31.7  house_wall
+    43    857.8   54.1  roof
+    21   1513.7  134.7  car
+    17    187.3   26.9  floor
+     7    469.4  281.9  wreck
+     7     64.7    9.6  rubble
+     4     88.6   26.0  tree
+     3     32.7   12.9  town
+     2    213.5  149.3  fob
+     2   1144.5  937.5  depot
+     2     45.1   26.3  barracks
+     2     68.8   57.6  bridge
+     1     44.2   44.2  church
+     1     10.0   10.0  trench
+other SLOW lines: SLOW SCENERY 116
+
+readback lines: 6
+  READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners
+  metas []) surface 0 x10
+  CylinderMesh ["add_uv2=false"
+  "radial_segments=4"
+  "rings=1"] surface 0 x4
+  CylinderMesh ["add_uv2=false"
+  "radial_segments=10"
+  "rings=1"] surface 0 x3
+  CylinderMesh ["add_uv2=false"
+  "radial_segments=8"
+  "rings=1"] surface 0 x2
+  SphereMesh ["add_uv2=false"
+  "radial_segments=14"
+  "rings=4"
+  "is_hemisphere=true"] surface 0 x1
+  ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners
+  metas []) surface 0 x1
+  QuadMesh ["add_uv2=false"
+  "size=(1.0
+  1.0)"
+  "subdivide_width=0"
+  "subdivide_depth=0"] surface 0 x1
+  ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners
+  metas [&"lod_chain"
+  &"lod_bias"]) surface 0 x1
+  ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1
+  ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+  ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners
+  metas [&"lod_chain"
+  &"lod_bias"]) surface 0 x1
+  ArrayMesh res://assets/foliage/woodland/fir_tree_01-0-leaves.res surface 0 x1
+
+error lines: 3
+  ERROR: Pages in use exist at exit in PagedAllocator: struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache
+  ERROR: Pages in use exist at exit in PagedAllocator: class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered
+  ERROR: 5 shaders of type SceneForwardClusteredShaderRD were never freed
