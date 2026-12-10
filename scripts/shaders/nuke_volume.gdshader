@@ -52,6 +52,11 @@ uniform float ion = 0.0;
 // downwind as it falls - a grey curtain trailing from the cap to the ground
 uniform float fall_a = 0.0;
 uniform vec3 fall_dir = vec3(1.0, 0.0, 0.0);
+// the poisoned ground (Nuke.FALLOUT_R): a low sickly glow hanging over the fallout
+// that's come down on it, how a game shows what can't be seen
+uniform float hot_R = 85.0;
+uniform float hot_a = 0.0;
+uniform float hot_glow = 0.0;
 
 uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
 uniform vec3 sun_col : source_color = vec3(1.0, 0.95, 0.88);
@@ -134,11 +139,17 @@ vec3 shape(vec3 m, out vec3 nq, out float pa) {
 		float fall = max(length(fq) - (ring_R * 0.8 + k * 45.0), max(-m.y, m.y - yb));
 		if (fall < d) { d = fall; part = 5.0; pa = fall_a; }
 	}
+	if (hot_a > 0.0) {
+		float hg = max(length(m.xz) - hot_R, abs(m.y - 2.0) - 2.0);
+		// (over the settled dust of the surge, too: by now it's the glow that shows)
+		if (hg < d || (hg < 0.0 && part > 1.5 && part < 2.5)) { d = hg; part = 6.0; pa = hot_a * (1.0 - smoothstep(0.45, 1.0, length(m.xz) / hot_R)); }
+	}
 	// what's hot: the core of the cap, the bottom of the ring where it's fed
 	float t = heat * clamp(1.0 - length(q * vec3(1.0, 1.5, 1.0)) / (ring_R + ring_r * 1.1), 0.0, 1.0);
 	nq = part < 0.5 ? q : (part < 1.5 ? vec3(sxz.x, m.y - age * 9.0, sxz.y) : m * vec3(1.0, 1.0, 1.0) - normalize(vec3(m.x, 0.0, m.z) + 0.001) * age * 6.0);
 	// (fallout falls in streaks: its pattern stretched up and down, sliding down)
 	if (part > 4.5) { nq = vec3(m.x * 1.8, m.y * 0.12 + age * 2.2, m.z * 1.8); }
+	if (part > 5.5) { nq = vec3(m.x * 3.0 + age * 1.1, m.y * 1.5 - age * 0.6, m.z * 3.0 + age * 0.4); }
 	if (part > 2.5) { t = 0.0; }
 	return vec3(d, t, part);
 }
@@ -181,7 +192,7 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 	vec3 sh = shape(m, nq, pa);
 	dist = sh.x;
 	part = sh.z;
-	float soft = part > 4.5 ? 18.0 : part > 3.5 ? 4.0 : (part > 2.5 ? 5.0 : (part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06)));
+	float soft = part > 5.5 ? 4.0 : part > 4.5 ? 18.0 : part > 3.5 ? 4.0 : (part > 2.5 ? 5.0 : (part > 1.5 ? 6.0 : (part > 0.5 ? 14.0 : 8.0 + ring_r * 0.06)));
 	if (sh.x > soft * 3.0) { return vec2(0.0, 0.0); }
 	float n;
 	float w = 1.0;
@@ -214,13 +225,13 @@ vec2 sample_at(vec3 m, float fine, out float dist, out float part) {
 		dens = clamp((base - e) / max(1.0 - e, 0.05) * 1.25, 0.0, 1.0);
 	}
 	dens = dens * dens * (3.0 - 2.0 * dens);
-	dens *= part > 4.5 ? 0.05 * pa : part > 3.5 ? 0.5 * pa : (part > 2.5 ? 0.12 * pa : (part > 1.5 ? 0.42 * pa : 1.0));
+	dens *= part > 5.5 ? 0.025 * pa : part > 4.5 ? 0.05 * pa : part > 3.5 ? 0.5 * pa : (part > 2.5 ? 0.12 * pa : (part > 1.5 ? 0.42 * pa : 1.0));
 	// the shock front's shell: a thin white skin of condensed air racing out
 	if (shell_a > 0.0) {
 		float sd = abs(length(m - vec3(0.0, 6.0, 0.0)) - shell_r) - 3.0;
 		dens = max(dens, clamp(-sd / 4.0 + (n - 0.5) * 1.5, 0.0, 1.0) * shell_a * step(0.0, m.y));
 	}
-	return vec2(dens * density, sh.y * smoothstep(0.25, 0.75, n + 0.2));
+	return vec2(dens * (part > 5.5 ? 1.0 : density), sh.y * smoothstep(0.25, 0.75, n + 0.2));
 }
 
 // the jitter that hides the steps: plain white noise (the usual gradient
@@ -321,12 +332,16 @@ void fragment() {
 			if (part > 1.5) { albedo = dust_col * (0.65 + 0.5 * smoothstep(0.2, 0.8, noise_at(m * 0.5))) * (0.75 + 0.35 * clamp(m.y / (surge_r * 1.5), 0.0, 1.0)); }
 			if (part > 2.5 && part < 3.5) { albedo = CONDENSED; }
 			if (part > 4.5) { albedo = vec3(0.34, 0.31, 0.28); }
+			if (part > 5.5) { albedo = vec3(0.04, 0.06, 0.03); }
 			vec3 lit = albedo * (sun_col * sun_energy * sun_t * mix(0.5, 1.5, powder) * 1.5 + amb_col * amb_energy * (0.25 + 0.75 * sky) * (0.35 + 0.45 * up));
 			// the fireball's light on the underside of its own smoke
 			float under = exp(-length(m - vec3(drift.x, cap_h, drift.z)) / (ring_R + ring_r + 40.0));
 			lit += albedo * vec3(1.0, 0.42, 0.12) * heat * heat * under * 3.5;
 			// and the heat itself
 			vec3 glow = blackbody(s.y) * s.y * s.y * glow_gain * (1.0 + 2.5 * heat);
+			// (the fallout and the ground it's settled on glowing a sickly green)
+			if (part > 5.5) { glow += vec3(0.3, 1.0, 0.12) * hot_glow * min(s.x * 40.0, 1.0) * 9.0; }
+			else if (part > 4.5) { glow += vec3(0.42, 1.0, 0.22) * hot_glow * 0.12 * min(s.x * 22.0, 1.0); }
 			float a = 1.0 - exp(-s.x * stride * 0.14);
 			col += trans * a * (lit + glow);
 			trans *= 1.0 - a;

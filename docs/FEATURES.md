@@ -1852,11 +1852,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     the next quarter-minute, a grey curtain of fallout trailing downwind out of the cap, then a brown pall of dust
     that hazes and dulls the whole field for a minute or two (`Atmosphere.fallout_haze`), the grass burnt off round
     ground zero and scorched far beyond it, trees blown down out to 1.6 times the blast ring, the long roll of the
-    bang and the ground shaking when the sound arrives. Radiation itself can't be seen, so it's shown as it shows
-    on a camera: white specks snowing over the picture, a storm of them at the burst and a drizzle while the
-    camera is over the poisoned ground, with a Geiger counter ticking faster the hotter it is (off with Reduce
-    Motion). Scenario `nuke`: a hamlet round ground zero (houses, parked cars, a few vehicles, trees) to show
-    what it does; `FL_DEBUG_NUKE_CAM=1` flies the changelog clip's camera.
+    bang and the ground shaking when the sound arrives. Inside the blast ring nothing is left standing
+    (`Nuke._raze`): what of a house the blast didn't bring down is swept to low heaps of rubble, cars to burnt-out
+    wrecks. Radiation itself can't be seen, so it's shown as a game shows it: the fallout and the poisoned ground it
+    settles on glow a sickly green (hottest at the middle, cooling over the minutes), the edges of the screen tinge
+    green while the camera is over it, and a Geiger counter ticks faster the hotter it is. Scenario `nuke`: a hamlet
+    round ground zero (houses, parked cars, a few vehicles, trees) to show what it does; `FL_DEBUG_NUKE_CAM=1` flies
+    the changelog clip's camera.
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.

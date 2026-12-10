@@ -26,8 +26,12 @@ const FALLOUT_R := 85.0  # the poisoned ground round ground zero
 const FALLOUT_T := 150.0  # how long it stays poisoned (s)
 const RAD_DPS := 6.0  # what a minute on ground zero takes out of a man, a second, at first
 const RAD_EVERY := 2.0  # (s) how often the dose is counted
-const LAUNCH_BACK := 900.0
-const TREE_REACH := 1.6  # trees are blown down this much further out than the blast ring  # how far behind the lines the missile comes from
+const LAUNCH_BACK := 900.0  # how far behind the lines the missile comes from
+const TREE_REACH := 1.6  # trees are blown down this much further out than the blast ring
+## What's left standing of a house inside the blast ring goes too (Nuke._raze):
+## the walls, floors, roofs and yard walls. Heaps of rubble and burnt-out
+## wrecks are all that's left.
+const RAZED := ["house_wall", "floor", "roof", "roof_ladder", "low_wall", "tall_wall", "fence", "crates", "barricade", "camo_net", "watchtower", "mg_nest", "sandbags", "wire", "car"]
 
 ## What a burst batters but never brings down: a side's headquarters and the
 ## towns' dumps (a strike on the HQ would otherwise end a battle on its own),
@@ -122,6 +126,7 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R):
 		if not st.gone and st.skind in ["car", "crates"]:
 			st.toss_from(p, 22.0)  # (thrown as a shell's blast throws them a few metres off)
+	_raze.call_deferred(p)  # (after what the blast brought down has fallen)
 	for dr: Drone in world.drones.duplicate():
 		if not dr.dead and Defs.flat(dr.position - p).length() < BLAST_R * 1.5:
 			dr.shot_down()
@@ -148,6 +153,23 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 			zones.remove_at(i)
 	zones.append([gz, FALLOUT_R, world.time, world.time + FALLOUT_T, FALLOUT, team, by])
 	world.send_msg(-1, "alert", "Nuclear detonation at %s. Fallout: keep clear for %d minutes." % [Defs.grid_ref(p), int(ceil(FALLOUT_T / 60.0))], p)
+
+
+## Inside the blast ring nothing is left standing: whatever of a house the
+## blast didn't bring down is swept away to low heaps of rubble, the ground
+## round it a wasteland. (The real thing leaves foundations and a carpet of
+## brick a man's knee high where a street was.)
+func _raze(p: Vector3) -> void:
+	for st: Structure in world.structures_near(p, BLAST_R + 6.0):
+		if st.gone or not st.skind in RAZED or Defs.flat(st.position - p).length() > BLAST_R:
+			continue
+		if st.skind == "house_wall" and st.size.x > 1.5:
+			world.spawn("structure", {"skind": "rubble", "pos": st.position, "yaw": st.yaw, "size": Vector3(st.size.x * 0.8, st._rubble_of(), 1.2)})
+		elif st.skind == "car":
+			world.spawn("structure", {"skind": "wreck", "pos": st.position, "yaw": st.yaw, "variant": 6})
+		world.fx_event([Fx.DEBRIS, st.position + Vector3(0, 1.0, 0), Color(0.14, 0.13, 0.12), 6])
+		world.despawn(st)
+		world.stat("nuke_razed")
 
 
 func tick(dt: float) -> void:

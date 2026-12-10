@@ -17,7 +17,7 @@ extends Node3D
 ## moment at a time, from a few signed distances: one box, one light, no
 ## particles.
 
-const LIFE := 120.0
+const LIFE := 150.0  # (Nuke.FALLOUT_T: the poisoned ground glows as long as it lasts)
 ## How far the heat scorches the ground: burnt black to stubble near the middle,
 ## browned and withered further out, the green only coming back past this.
 const SCORCH_R := 260.0
@@ -41,7 +41,8 @@ var _shake_at := 0.0
 var _rad_layer: CanvasLayer
 var _rad_mat: ShaderMaterial
 var _geiger_t := 0.0
-var rad := 0.0  # how hot the ground under the camera is, 0..1 (and the burst's own flash of it)
+var rad := 0.0  # how hot the ground under the camera is, 0..1
+var _gamma := 0.0  # the burst's own flash of gamma rays, on the counter
 
 
 static func burst(w: World, p: Vector3) -> NukeFx:
@@ -181,34 +182,26 @@ func _build_volume() -> void:
 	add_child(_volume)
 
 
-## Radiation is invisible: what shows it is what it does to a camera - white
-## specks snowing over the picture, as on film shot near Chernobyl, a storm of
-## them in the burst's first instant and a fine drizzle while the camera is
-## over hot ground - and a Geiger counter's ticking.
+## Radiation can't be seen, so it's shown as a game shows it: the fallout
+## and the ground it settles on glowing a sickly green (nuke_volume.gdshader),
+## the edges of the picture tinged green and pulsing while the camera is over
+## the poisoned ground, and a Geiger counter ticking faster the hotter it is.
 const RAD_SHADER := """
 shader_type canvas_item;
-render_mode blend_add, unshaded;
+render_mode unshaded;
 uniform float amount = 0.0;
-float h(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
+uniform float pulse = 1.0;
 void fragment() {
-	float f = floor(TIME * 30.0);
-	vec2 px = floor(FRAGCOORD.xy / 2.0);
-	float r = h(px + vec2(f * 17.13, f * 3.71));
-	// (now and then a short streak, where one crossed the sensor at a slant)
-	float s = h(vec2(floor(FRAGCOORD.y / 2.0) + f * 7.7, floor(FRAGCOORD.x / 7.0) + f));
-	float hit = step(1.0 - amount * 0.0035, r) + step(1.0 - amount * 0.00035, s) * 0.6;
-	COLOR = vec4(vec3(0.92, 0.95, 1.0) * hit * (0.55 + 0.45 * h(px * 1.37 + f)), 1.0);
+	vec2 uv = SCREEN_UV - 0.5;
+	uv.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	float edge = smoothstep(0.3, 0.9, length(uv));
+	float p = mix(1.0, 0.8 + 0.2 * sin(TIME * 2.4), pulse);
+	COLOR = vec4(0.22, 0.62, 0.12, clamp(amount * edge * edge * p * 0.22, 0.0, 0.18));
 }
 """
 
 
 func _build_radiation() -> void:
-	if Settings.get_v("reduce_motion"):
-		return
 	_rad_layer = CanvasLayer.new()
 	_rad_layer.layer = 89
 	var r := ColorRect.new()
@@ -218,31 +211,43 @@ func _build_radiation() -> void:
 	sh.code = RAD_SHADER
 	_rad_mat = ShaderMaterial.new()
 	_rad_mat.shader = sh
+	_rad_mat.set_shader_parameter("pulse", 0.0 if Settings.get_v("reduce_motion") else 1.0)
 	r.material = _rad_mat
 	_rad_layer.add_child(r)
 	add_child(_rad_layer)
 
 
-## How hot it is where the camera is: the burst's flash of gamma rays, then
-## the fallout on the ground under it, cooling as the minutes pass.
+## How hot the poisoned ground is (0..1), as the fallout comes down on it and
+## then cools over the minutes.
+func _hot(t: float) -> float:
+	return smoothstep(3.0, 14.0, t) * (1.0 - 0.7 * minf(1.0, t / Nuke.FALLOUT_T)) * (1.0 - smoothstep(Nuke.FALLOUT_T - 15.0, Nuke.FALLOUT_T, t))
+
+
+## The glow, and how much of the poisoned ground the camera's over.
 func _radiation(t: float) -> void:
+	var hot := _hot(t)
+	_mat.set_shader_parameter("hot_R", Nuke.FALLOUT_R)
+	_mat.set_shader_parameter("hot_a", hot)
+	_mat.set_shader_parameter("hot_glow", hot * (2.2 + 0.4 * sin(t * 1.3)))
 	rad = 0.0
 	if world.cam:
 		var dz := Defs.flat(world.cam.focus_pos - gz).length()
-		var ground := (1.0 - smoothstep(Nuke.FALLOUT_R * 0.5, Nuke.FALLOUT_R * 2.0, dz)) * smoothstep(1.0, 6.0, t) * (1.0 - 0.75 * minf(1.0, t / Nuke.FALLOUT_T))
-		var near := clampf(1.5 - world.cam.global_position.distance_to(gz) / 700.0, 0.3, 1.0)
-		rad = ground * near * 0.5 + 3.0 * exp(-t * 2.5) * near
+		var near := 1.0 - smoothstep(150.0, 450.0, world.cam.global_position.distance_to(gz))
+		rad = hot * (1.0 - smoothstep(Nuke.FALLOUT_R * 0.5, Nuke.FALLOUT_R * 2.0, dz)) * near
 	if _rad_mat:
 		_rad_mat.set_shader_parameter("amount", rad)
+	# (the counter screams at the burst's own flash of gamma rays)
+	_gamma = 2.5 * exp(-t * 2.0)
 
 
 func _geiger(dt: float) -> void:
-	if rad < 0.03:
+	var r := rad + _gamma
+	if r < 0.03:
 		return
 	_geiger_t -= dt
 	while _geiger_t <= 0.0:
-		Sfx.play_far("geiger", -10.0 + 6.0 * minf(rad, 1.0), randf_range(0.9, 1.15))
-		_geiger_t += -log(maxf(randf(), 0.001)) / (1.5 + 40.0 * minf(rad, 1.5))
+		Sfx.play_far("geiger", -10.0 + 6.0 * minf(r, 1.0), randf_range(0.9, 1.15))
+		_geiger_t += -log(maxf(randf(), 0.001)) / (1.5 + 40.0 * minf(r, 1.5))
 
 
 func _play_later(snd: String, after: float, vol: float) -> void:
@@ -280,7 +285,7 @@ func _step() -> void:
 	var stem_r := 0.0 if t < 1.0 else 21.0 * (1.0 - exp(-(t - 1.0) / 3.5))
 	var surge_rad := 0.0 if t < 0.25 else 245.0 * (1.0 - exp(-(t - 0.25) / 4.5))
 	var surge_r := 6.0 + 15.0 * (1.0 - exp(-t / 6.0))
-	var fade := 1.0 - smoothstep(45.0, LIFE - 5.0, t)
+	var fade := 1.0 - smoothstep(45.0, 115.0, t)
 	var drift := Fires.WIND * maxf(0.0, t - 8.0) * 0.9
 	_mat.set_shader_parameter("age", t)
 	_mat.set_shader_parameter("cap_h", cap_h)
@@ -328,7 +333,7 @@ func _step() -> void:
 		var near := 1.0
 		if world.cam:
 			near = clampf(1.3 - world.cam.focus_pos.distance_to(gz) / 1500.0, 0.25, 1.0)
-		world.atmo.fallout_haze = smoothstep(0.5, 12.0, t) * (1.0 - smoothstep(60.0, LIFE, t)) * near
+		world.atmo.fallout_haze = smoothstep(0.5, 12.0, t) * (1.0 - smoothstep(60.0, 120.0, t)) * near
 	_mat.set_shader_parameter("glow_gain", 9.0 if t > 0.3 else 40.0)
 	# the light: a flash brighter than day, then the glow of the fireball
 	_light.position = Vector3(drift.x * 0.5, cap_h, drift.z * 0.5)
@@ -348,4 +353,4 @@ func _step() -> void:
 		if world.cam and Settings.get_v("shake"):
 			var d := world.cam.focus_pos.distance_to(gz)
 			world.cam.shake(clampf(1.4 - d / 900.0, 0.2, 1.2))
-	_volume.visible = fade > 0.01
+	_volume.visible = fade > 0.01 or _hot(t) > 0.01
