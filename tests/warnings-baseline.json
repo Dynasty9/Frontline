@@ -1,6 +1,4 @@
 {
   "scripts/game/mission_director.gd": 1,
-  "scripts/game/replay_player.gd": 1,
-  "scripts/ui/menu.gd": 1,
   "tests/unit/replay_compatibility.gd": 2
 }

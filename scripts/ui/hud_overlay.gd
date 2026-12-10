@@ -61,6 +61,7 @@ func _draw() -> void:
 	var lt := w.local_team
 	var cpos := cam.global_position
 	var zoom: float = w.cam.dist
+	_nuke_rings(w, cam)
 	# Three levels of detail. Close up: each man's name, what he's doing, what
 	# he says and who he's dealing with. Further out: an icon per man. Zoomed
 	# out: one symbol per squad with its orders, and new orders as they come
@@ -592,6 +593,38 @@ func _dashed_ring(c3: Vector3, r: float, col: Color, alpha: float) -> void:
 		segments.append(pts[i + 1])
 	draw_multiline(segments, Color(0, 0, 0, alpha * 0.4), 4.0, true)
 	draw_multiline(segments, c, 2.0, true)
+
+## A nuclear strike's ground on the ground itself: the ring it's coming down
+## in (red, with the seconds left), then the poisoned ground (amber), so a
+## commander sees where not to send his men without looking at the map.
+func _nuke_rings(w: World, cam: Camera3D) -> void:
+	var zs: Array = w.team_info[maxi(0, w.local_team)].get("nk", [])
+	for z: Array in zs:
+		var warn := int(z[4]) == Nuke.WARN
+		var col := UiKit.BAD if warn else UiKit.WARN
+		var c3 := Vector3(float(z[0]), 0.0, float(z[1]))
+		var r := float(z[2])
+		var pts := PackedVector2Array()
+		var top := Vector2(INF, INF)
+		for i in 49:
+			var ang := TAU * i / 48.0
+			var p := c3 + Vector3(cos(ang) * r, 0, sin(ang) * r)
+			p.y = w.ground_y(p) + 0.4
+			if cam.is_position_behind(p):
+				pts.clear()
+				break
+			var sp := cam.unproject_position(p)
+			pts.append(sp)
+			if sp.y < top.y:
+				top = sp
+		if pts.size() < 2:
+			continue
+		draw_polyline(pts, Color(0, 0, 0, 0.45), 5.0, true)
+		draw_polyline(pts, UiKit.fa(col, 0.9), 2.4, true)
+		var left := float(z[3]) - w.time - (1.0 if warn else 0.0)
+		var txt := ("NUCLEAR STRIKE  %ds" if warn else "FALLOUT  %ds") % int(ceil(maxf(0.0, left)))
+		UiKit.mono_at(self, top + Vector2(-UiKit.mono_w(txt, 12) * 0.5, -8.0), txt, 12, col)
+
 
 ## Each town's ground as a ring in its holder's colours (the town's own while
 ## nobody holds it) when the camera is over it, and whenever someone is

@@ -265,8 +265,7 @@ func _draw() -> void:
 		UiKit.text(self, Vector2(x0, fy + 2.0), String(lines[0]) if not lines.is_empty() else "", 13, UiKit.TEXT, 400)
 		var un: Array = []
 		for it in u.get("unlocks", []):
-			if Defs.VEHICLES.has(it):
-				un.append(String(Defs.VEHICLES[it].name))
+			un.append(Defs.item_name(String(it)))
 		if not un.is_empty():
 			UiKit.mono_at(self, Vector2(x0, fy + 24.0), ("UNLOCKS  " + "  ·  ".join(un)).to_upper(), 10, UiKit.ACCENT)
 		elif lines.size() > 1:
@@ -336,7 +335,7 @@ func _node(key: String, r: Rect2, lt: int, have: Array) -> void:
 	else:
 		var shown := 0
 		for it in un:
-			var nm := String(Defs.VEHICLES[it].name) if Defs.VEHICLES.has(it) else String(it)
+			var nm := Defs.item_name(String(it))
 			var cand := nm if line == "" else line + "  ·  " + nm
 			var more := "  +%d" % (un.size() - shown - 1) if shown < un.size() - 1 else ""
 			if UiKit.mono_w((cand + more).to_upper(), 10) > r.size.x - 20.0 and shown > 0:

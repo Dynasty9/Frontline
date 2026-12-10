@@ -500,6 +500,7 @@ FL_DEBUG_PILOT_SIGHT=ring|reflex|station|telescope (env)  a car's Sight view sho
                                                       mortar bomb's and a heavy shell's bursts, a burning roof, a house's end wall
                                                       coming down, a technical brewing up and a smoke grenade's screen
 FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, and (on a client) what it hears catching or going out
+--scenario=nuke                                       a tactical nuclear strike on three Rebel cells: they run from the warning, the burst catches them, fallout lingers
 --scenario=paradrop                                   a Blackfish drops an Airborne Section on a field (a Rebel cell comes for them); a Xi'an
                                                       is shot down over a Cheetah with its men aboard (para_jumped, para_landed, para_plane_down,
                                                       para_lost); FL_DEBUG_PARA=1 prints each hit on a transport and each landing
@@ -1167,6 +1168,30 @@ tick measurements. It fails when either measurement is absent, any rendered fram
 unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
+
+### Profiling with Tracy
+
+Godot compiled with `profiler=tracy` records every frame on every thread: the
+engine's own work (physics, rendering server sync, drawing) and every GDScript
+function by name. `.github/workflows/tracy.yml` builds one for Linux and
+Windows (Godot and Tracy versions pinned at its top, cached), keeps each as
+an artifact (`godot-tracy-linux`, `godot-tracy-windows`: the editor binary
+plus `tracy-capture` and `tracy-csvexport`), and profiles a stress battle
+nightly with the capture uploaded as `tracy-stress-capture`.
+
+`tools/tracy_run.py` runs any command under it: it starts `tracy-capture`,
+runs the command (`{godot}` becomes the Tracy build), and when the game closes
+writes `capture.tracy` (open it in the Tracy app, `tracy-profiler`, from
+Tracy's releases at the same version), `zones.tsv` and `summary.txt`: the
+busiest zones, then the slowest frames each as a tree with the time not
+covered by any zone inside it.
+
+    python tools/tracy_run.py --tracy-dir PATH --out build/tracy/x -- \
+        {godot} --headless --path . -- --scenario=stress --units=300 --stress-mode=combat --quit-after=40
+
+The game's Tracy client listens on one port (8086, `--port`), so profile one
+process at a time: a battle's local server process has a client of its own,
+which isn't in the capture.
 
 ## Levels of detail
 

@@ -42,6 +42,8 @@ static func think(q: Squad) -> void:
 
 static func _build() -> BT.Branch:
 	return BT.sel("squad", [
+		BT.seq("nuclear strike", [BT.cond("a nuke coming down on us, or its fallout", func(q: Squad) -> bool: return nuke_on_us(q)), BT.act("get clear of it", func(q: Squad) -> int: return clear_nuke(q))]),
+		BT.seq("clearing out", [BT.cond("getting clear", func(q: Squad) -> bool: return q.drill == "nuke"), BT.act("get there, then hold", func(q: Squad) -> int: return nuke_tick(q))]),
 		BT.seq("in the dugouts", [BT.cond("sheltering", func(q) -> bool: return q.drill == "dugout"), BT.act("wait it out, then stand to", func(q): return dugout_tick(q))]),
 		BT.seq("routed", [BT.cond("running", func(q) -> bool: return q.drill == "rout"), BT.act("run, or rally", func(q): return rout_tick(q))]),
 		BT.seq("rout", [BT.cond("nerve gone", func(q): return should_rout(q)), BT.act("run for it", func(q): return start_rout(q))]),
@@ -288,6 +290,86 @@ static func shells_on_us(q: Squad) -> bool:
 		if m._gy < -0.6:
 			dug += 1
 	return not alive.is_empty() and dug * 2 < alive.size()
+
+
+# --- clear out of a nuclear strike ----------------------------------------------------------
+# The warning comes over every net at once: a missile, ten seconds, a
+# grid. Nobody waits to be told twice, and no order outranks it - not an
+# assault, not a dugout (no dugout is deep enough). And nobody walks back into
+# the fallout while it's hot. Whatever they were doing waits until they're out.
+
+const NUKE_MARGIN := 15.0  # how far past the edge they make for
+
+
+static func nuke_on_us(q: Squad) -> bool:
+	if q.drill == "nuke" or q.world.time < q.nuke_cd or q.world.rules == null or q.world.rules.nuke.zones.is_empty():
+		return false
+	if not q.has_alive_members():
+		return false
+	return not q.world.rules.nuke.zone_at(q.centroid()).is_empty()
+
+
+static func clear_nuke(q: Squad) -> int:
+	var c := q.centroid()
+	var z: Array = q.world.rules.nuke.zone_at(c)
+	if z.is_empty():
+		return BT.FAIL
+	if q.drill == "dugout":
+		stand_to(q, true)
+	var gz: Vector3 = z[0]
+	var r := float(z[1]) + NUKE_MARGIN
+	# straight out, away from ground zero; from ground zero itself, back toward our own lines
+	var away := Defs.flat(c - gz)
+	if away.length() < 3.0:
+		away = Vector3(0, 0, 1) if q.team == 0 else Vector3(0, 0, -1)
+	away = away.normalized()
+	var best := Vector3.INF
+	for k: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var dir: Vector3 = away.rotated(Vector3.UP, k)
+		var p := q.world.nav.nearest_walkable(gz + dir * r)
+		if Defs.in_map(p, 10.0) and Defs.flat(p - gz).length() > r - 8.0:
+			best = p
+			break
+	if best == Vector3.INF:
+		return BT.FAIL
+	if q.drill == "":
+		q.pre_order = [q.order, q.order_pos, q.facing, q.move_mode_ord]
+	q.order_move(best, enemy_dir(q), 2)
+	q.drill = "nuke"
+	q.drill_t = q.world.time
+	q.drill_pos = best
+	q.shown_order = "displace"
+	_say(q, ["Nuke! Nuke! Run, go, go!", "Get out of the strike zone, move!", "Missile inbound! Everybody out, now!", "Don't look at it, just run!"] if int(z[2]) == Nuke.WARN else ["Fallout! Get off this ground!", "This ground's hot, move out!", "We're in the fallout! Out, out!"])
+	q.world.send_msg(q.team, "info", "%s is clearing the strike zone." % q.display_name(), best)
+	q.world.stat("nuke_clear")
+	return BT.OK
+
+
+static func nuke_tick(q: Squad) -> int:
+	var c := q.centroid()
+	var still: bool = not q.world.rules.nuke.zone_at(c).is_empty()
+	var moving := false
+	for m: Soldier in q.alive_members():
+		if m.is_moving():
+			moving = true
+			break
+	if (still or moving) and q.world.time - q.drill_t < 45.0:
+		return BT.FAIL
+	# out: back to what they were doing, unless that's on the poisoned ground
+	q.drill = ""
+	q.nuke_cd = q.world.time + 20.0
+	var pre: Array = q.pre_order
+	var o := String(pre[0]) if not pre.is_empty() else ""
+	var hot := pre.is_empty() or not q.world.rules.nuke.zone_at(pre[1], 10.0).is_empty()
+	if o == "move" and not hot:
+		q.order_move(pre[1], pre[2], int(pre[3]))
+	elif o == "assault" and not hot:
+		q.order_assault(pre[1], pre[2], false)
+	elif o == "defend" and not hot:
+		q.order_defend(pre[1], pre[2])
+	else:
+		q.order_defend(q.world.nav.nearest_walkable(c), enemy_dir(q))
+	return BT.FAIL
 
 
 # --- shelter in the dugouts ----------------------------------------------------------------
@@ -739,6 +821,6 @@ static func share_ammo(q: Squad) -> void:
 
 # Sets the hot paths test against, built once rather than on every test.
 const _AT_TYPES := ["at_soldier", "rpg"]
-const _DRILLS_FALLING_BACK := ["rout", "withdraw", "displace"]
+const _DRILLS_FALLING_BACK := ["rout", "withdraw", "displace", "nuke"]
 const _ORDERS_DIG_IN := ["defend", "hold", "move"]
 const _DRILLS_ROUT := ["rout", "withdraw"]

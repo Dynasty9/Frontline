@@ -139,6 +139,7 @@ func tick(dt: float) -> void:
 	world.stat("ai_think_t%d" % team)
 	var sqs := _my_squads()
 	_support()
+	_nuke()
 	_illuminate(sqs)
 	_recon()
 	_paradrop()
@@ -189,6 +190,66 @@ func _support() -> void:
 		var hq: Structure = world.rules.depots[team]
 		var dir := Defs.flat(best - hq.position).normalized() if hq and not hq.gone else Vector3.ZERO
 		_cmd({"t": "support", "kind": kind, "pos": best, "dir": dir})
+
+
+var _nuke_t := 0.0
+const NUKE_MIN := 12.0  # how big a target (counted as _support counts) is worth a nuclear strike
+
+
+## A tactical nuclear strike, once the doctrine tree has it and there's supply
+## to burn: only on a real concentration of the enemy - a dozen men, armour
+## and strongpoints counting for more - with none of our own men or vehicles
+## within reach of the blast, and nowhere near our own bases.
+func _nuke() -> void:
+	if world.time < _nuke_t:
+		return
+	_nuke_t = world.time + 10.0
+	var kind := ""
+	for k: String in Defs.supports_for(team):
+		if String(Defs.SUPPORT[k].get("fly", "")) == "nuke":
+			kind = k
+	if kind == "" or world.rules.tier_needed(team, kind) != "" or world.rules.support_left(team, kind) > 0.0:
+		return
+	if world.rules.supply_total(team) < int(Defs.SUPPORT[kind].cost) + 150:
+		return
+	var keep := Nuke.BLAST_R + 45.0
+	var best := Vector3.INF
+	var bs := NUKE_MIN - 0.5
+	for e in world.soldiers:
+		if e.team == team or e.team < 0 or e.life != Soldier.Life.ALIVE or not e.visible_to_team(team):
+			continue
+		var n := 0.0
+		for o in world.soldiers_near(e.position, 40.0):
+			if o.team >= 0 and o.team != team and o.life == Soldier.Life.ALIVE:
+				n += 1.0
+		for v in world.vehicles_near(e.position, 40.0):
+			if v.team >= 0 and v.team != team and not v.gone:
+				n += 3.0
+		for st: Structure in world.structures_near(e.position, 40.0):
+			if st.team >= 0 and st.team != team and st.skind in ["hmg_nest", "mg_nest", "mortar_pit", "at_post", "bunker", "fob"]:
+				n += 2.0
+		if n <= bs or not _clear_of_ours(e.position, keep):
+			continue
+		bs = n
+		best = e.position
+	if best == Vector3.INF:
+		return
+	world.stat("ai_nuke")
+	_cmd({"t": "support", "kind": kind, "pos": best, "dir": Vector3.ZERO})
+
+
+## None of ours - men, vehicles, bases - within `r` of p.
+func _clear_of_ours(p: Vector3, r: float) -> bool:
+	for o in world.soldiers_near(p, r):
+		if o.team == team and o.life != Soldier.Life.DEAD:
+			return false
+	for v in world.vehicles_near(p, r):
+		if v.team == team and not v.gone:
+			return false
+	for st: Structure in world.structures_near(p, r + 40.0):
+		if st.team == team and not st.gone and st.skind in ["fob", "depot"]:
+			return false
+	return true
 
 
 var _illum_t := 0.0
@@ -277,7 +338,8 @@ func _support_kind() -> String:
 	# (star shells are for seeing him, not hitting him: _illuminate. They're left
 	# out before the shuffle, so the draws, and a seed's battle, are as they were.)
 	# (nor are paratroopers fire: _paradrop)
-	var opts := Defs.supports_for(team).filter(func(k: String) -> bool: return not Defs.SUPPORT[k].get("illum", false) and not Defs.SUPPORT[k].has("drop"))
+	# (nor is a nuclear strike any old fire mission: _nuke)
+	var opts := Defs.supports_for(team).filter(func(k: String) -> bool: return not Defs.SUPPORT[k].get("illum", false) and not Defs.SUPPORT[k].has("drop") and String(Defs.SUPPORT[k].get("fly", "")) != "nuke")
 	_shuffle(opts)
 	for k in opts:
 		if Defs.SUPPORT[k].get("recon", false) or Defs.SUPPORT[k].get("illum", false):
