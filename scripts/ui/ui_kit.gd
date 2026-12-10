@@ -635,6 +635,13 @@ static func fmt_time(t: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
+## A clock as the HUD writes it: minutes and seconds, both two digits (04:05; the minutes
+## keep counting past the hour: 75:30). Truncates like int(), so it never rounds a second up.
+static func clock(t: float) -> String:
+	var s := int(t)
+	return "%02d:%02d" % [s / 60, s % 60]
+
+
 ## A commander's rating (0-100, BattleStats.rating) in a word.
 static func rating_word(v: float) -> String:
 	if v >= 85.0:

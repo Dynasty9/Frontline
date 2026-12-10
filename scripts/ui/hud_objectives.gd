@@ -170,7 +170,7 @@ func _draw_panel(info: Dictionary) -> void:
 	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT if not adv else UiKit.DIM)
 	if not adv:
 		var el := elapsed(info)
-		var clock := "%02d:%02d" % [int(el) / 60, int(el) % 60]
+		var clock := UiKit.clock(el)
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(clock, 13), y0 + 12), clock, 13, UiKit.TEXT)
 	else:
 		# a faint × to close it for this battle; with the pointer over the
@@ -246,7 +246,7 @@ func _draw_panel(info: Dictionary) -> void:
 		left = maxf(0.0, left)
 		var lc := UiKit.WARN if left > 60.0 else UiKit.BAD
 		UiKit.caps_at(self, Vector2(x0, y + 8), "Time left", 11, lc)
-		var tl := "%02d:%02d" % [int(left) / 60, int(left) % 60]
+		var tl := UiKit.clock(left)
 		UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(tl, 13), y + 8), tl, 13, lc)
 		y += 24.0
 	if not word_lines.is_empty():
