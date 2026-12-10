@@ -89,7 +89,7 @@ static func expand(raw: Dictionary) -> Dictionary:
 	var d := raw.duplicate(true)
 	var mirror := String(d.get("symmetry", "rotate")) == "mirror"
 	d["mirror"] = mirror
-	for list_key: String in ["towns", "villages", "roads", "woods", "hedges", "positions", "ponds", "fords", "relief", "radar", "quays", "footbridges", "cars", "wrecks", "crates", "houses", "patchwork"]:
+	for list_key: String in ["towns", "villages", "roads", "woods", "hedges", "positions", "ponds", "fords", "relief", "radar", "quays", "footbridges", "cars", "wrecks", "crates", "houses", "patchwork", "stops"]:
 		var src: Array = d.get(list_key, [])
 		var out := []
 		for e: Variant in src:

@@ -41,7 +41,7 @@ const PARK_OUT := CURB + PARK_LANE - BAY_W * 0.5  # a car parked in one: its mid
 const BUILD_L := 2.6  # a kerb build-out between runs of bays: its length along the kerb
 ## The decor that lies flat on the ground or hangs overhead: nothing stands
 ## on it, nothing need keep clear of it.
-const FLAT_DECOR := ["yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "stop_line", "tactile", "buildout", "drive", "path", "pave", "lot_pave", "wire", "drop", "garden", "soft"]
+const FLAT_DECOR := ["yard", "walk", "curb", "walk_crossing", "curb_crossing", "junction", "zebra", "bays", "lane_edge", "street_wide", "stop_line", "tactile", "buildout", "drive", "path", "pave", "lot_pave", "forecourt", "wire", "drop", "garden", "soft"]
 
 var mg  # MapGen
 var world
@@ -49,6 +49,12 @@ var rng: RandomNumberGenerator
 var decor: Array = []  # [kind, pos, yaw, extra]
 var center := Vector3.ZERO
 var reach := REACH  # how far the main streets run each way from the middle (a premade city's grid is wider)
+## (a premade city: plan_grid) The city thins out towards its edge as a real
+## one does: tall terraces round the middle, then houses on their own plots,
+## then bungalows with big gardens and empty lots, and the street grid's
+## corners left as fields, so its outline is round, not a square.
+var taper := false
+var _half_grid := Vector2.ONE  # (taper) the grid's half-size in metres, to the last side street
 var pieces: Array = []  # straight street pieces [a, b, main?]
 var node_dirs := {}  # Vector2i (rounded node) -> {Vector2i direction: true}
 var rect := Rect2()
@@ -194,10 +200,11 @@ func plan_town(c: Vector3) -> void:
 ## street runs on every line of the grid, `blocks` (x, z) streets each way,
 ## all but those `drop` names (each [x0, z0, x1, z1] in streets from the
 ## middle: the grid lines' crossings it runs between).
-func plan_grid(c: Vector3, blocks: Vector2i, drop: Array = []) -> void:
+func plan_grid(c: Vector3, blocks: Vector2i, drop: Array = [], keep: Array[Vector3] = []) -> void:
 	center = c
 	var ext := Vector2(blocks.x * S + 16.0, blocks.y * S + 16.0)
 	reach = maxf(ext.x, ext.y)
+	_half_grid = Vector2(maxf(1, blocks.x) * S, maxf(1, blocks.y) * S)
 	rect = Rect2(c.x - ext.x, c.z - ext.y, ext.x * 2.0, ext.y * 2.0)
 	var dropped := {}
 	for dd: Array in drop:
@@ -215,12 +222,26 @@ func plan_grid(c: Vector3, blocks: Vector2i, drop: Array = []) -> void:
 		for i: int in stops.size() - 1:
 			pieces.append([c + along * float(stops[i]), c + along * float(stops[i + 1]), true])
 	# the side streets: every grid line but the main streets', a block at a time
+	# (a tapering city's grid stops short of its corners, a street or two
+	# further out here than there: its edge is ragged and round)
+	var edge := RandomNumberGenerator.new()
+	edge.seed = int(absf(c.x) * 7.0) * 7919 + int(absf(c.z) * 7.0) * 31 + 29
 	for x: int in range(-blocks.x, blocks.x + 1):
 		for z: int in range(-blocks.y, blocks.y + 1):
+			var cut := 0.98 + edge.randf_range(-0.1, 0.1)
+			# (never one a road or a bridge comes in to: `keep`)
+			var held := false
+			for kp: Vector3 in keep:
+				if Defs.flat(kp - (c + Vector3(x * S, 0, z * S))).length() < S * 0.5 + 2.0:
+					held = true
+			if held:
+				cut = INF
 			if z != 0 and x < blocks.x and not dropped.has([Vector2i(x, z), Vector2i(x + 1, z)]):
-				pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3((x + 1) * S, 0, z * S), false])
+				if not taper or ring_at(c + Vector3((x + 0.5) * S, 0, z * S)) < cut:
+					pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3((x + 1) * S, 0, z * S), false])
 			if x != 0 and z < blocks.y and not dropped.has([Vector2i(x, z), Vector2i(x, z + 1)]):
-				pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3(x * S, 0, (z + 1) * S), false])
+				if not taper or ring_at(c + Vector3(x * S, 0, (z + 0.5) * S)) < cut:
+					pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3(x * S, 0, (z + 1) * S), false])
 	for pc: Array in pieces:
 		var d: Vector3 = ((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()
 		for e: Array in [[pc[0], d], [pc[1], -d]]:
@@ -576,12 +597,24 @@ func lots() -> void:
 			var t1 := L - FRONT - 0.6 - _arm(b, n) if _has_dir(b, n) else L - 0.5
 			var t := t0
 			while t1 - t >= 9.0:
-				var W := minf(rng.randf_range(11.0, 15.0), t1 - t)
+				# (further out the plots widen: a house on its own with a garden
+				# round it, at the edge a bungalow on a big plot)
+				var out := clampf((ring_at(a + d * t) - 0.45) / 0.55, 0.0, 1.0) if taper else 0.0
+				var W := minf(rng.randf_range(lerpf(11.0, 15.0, out), lerpf(15.0, 21.0, out)), t1 - t)
 				if t1 - t - W < 9.0:
 					W = t1 - t
-				W = minf(W, 17.0)
+				W = minf(W, lerpf(17.0, 23.0, out))
 				var front := a + d * (t + W * 0.5) + n * (FRONT + _wide(pc))
 				var near := front.distance_to(center) < 36.0
+				if taper:
+					near = ring_at(front) < 0.55
+					if out > 0.55 and rng.randf() < (out - 0.55) * 0.8:
+						# an empty plot: rough grass and a tree or two, not built on yet
+						for k: int in rng.randi_range(0, 2):
+							mg._try("tree", front + n * rng.randf_range(5.0, 11.0) + d * rng.randf_range(-W * 0.35, W * 0.35), 0.0, -1)
+						world.stat("town_empty_plot")
+						t += W + rng.randf_range(0.0, 1.0)
+						continue
 				_depth = LOT_D
 				var room := false
 				for dep_try in [LOT_D, 11.0, 9.4]:
@@ -627,7 +660,17 @@ func lots() -> void:
 ## between the crossroads and the side streets, built up as a high street
 ## (_terrace), not in lots.
 func _core(pc: Array) -> bool:
+	if taper:
+		# (a city's middle is wider: its terraces line every street near it)
+		return ring_at(pc[0]) < 0.62 and ring_at(pc[1]) < 0.62 and (pc[2] or ring_at(((pc[0] as Vector3) + (pc[1] as Vector3)) * 0.5) < 0.5)
 	return pc[2] and (pc[0] as Vector3).distance_to(center) < S + 1.0 and (pc[1] as Vector3).distance_to(center) < S + 1.0
+
+
+## (taper) How far out in the city p is: 0 in the middle, 1 at the last side
+## street, measured on a rounded square, so the corners count as further out.
+func ring_at(p: Vector3) -> float:
+	var q := Vector2(absf(p.x - center.x) / _half_grid.x, absf(p.z - center.z) / _half_grid.y)
+	return pow(q.x * q.x * q.x + q.y * q.y * q.y, 1.0 / 3.0)
 
 
 ## The houses of the terraces, for their yards (_back_yards): [front, n, d,
@@ -797,6 +840,10 @@ func _plan(at: Vector3, w: float, dep: float, room: float, shop: bool, farm := f
 	var plan := {"seed": pr.randi(), "shop": shop}
 	var central := at.distance_to(center) < 48.0
 	var up := 0.85 if farm else ((0.65 if central else 0.35) if shop else (0.5 if w >= 10.0 else (0.32 if w >= 8.0 else 0.12)))
+	if taper and not farm:
+		# (two floors near the middle, one at the edge)
+		var out := clampf((ring_at(at) - 0.45) / 0.55, 0.0, 1.0)
+		up = lerpf(0.8 if shop else 0.7, 0.08, out)
 	if w >= 7.0 and pr.randf() < up:
 		plan["storeys"] = 2
 	var bays := maxi(1, int(round(w / 2.8)))

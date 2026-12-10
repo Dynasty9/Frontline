@@ -41,6 +41,7 @@ const BREAKABLE := {
 	"harrow": [Vector3(2.4, 0.3, 1.6), 200.0], "churn_stand": [Vector3(2.5, 1.7, 1.0), 80.0],
 	"hen_house": [Vector3(3.6, 1.6, 3.0), 40.0], "barrow": [Vector3(0.7, 0.7, 1.5), 20.0],
 	"sign_park": [Vector3(0.5, 2.6, 0.15), 25.0], "pay_station": [Vector3(0.5, 1.75, 0.4), 120.0],
+	"fuel_island": [Vector3(5.2, 2.2, 1.2), 600.0], "fuel_pylon": [Vector3(1.8, 6.5, 0.5), 500.0],
 }
 
 var world
@@ -1234,6 +1235,22 @@ func _make(h: Node3D, kind: String, ex) -> void:
 		"bus_stop":
 			# (BuildingStreet)
 			BuildingStreet.bus_shelter(BuildingKit.baked(_bake, rng, _at), rng)
+		"fuel_canopy":
+			# a filling station's canopy over its pumps (BuildingRoadside): its
+			# brand, and its size along the road and deep
+			var fc: Vector3 = ex
+			BuildingRoadside.canopy(BuildingKit.baked(_bake, rng, _at), int(fc.x), fc.y, fc.z, rng)
+		"fuel_island":
+			BuildingRoadside.island(BuildingKit.baked(_bake, rng, _at), int(ex), rng)
+		"fuel_pylon":
+			BuildingRoadside.pylon(BuildingKit.baked(_bake, rng, _at), int(ex), rng)
+		"forecourt":
+			# a filling station's apron: asphalt, kerbed along the back and sides
+			var fo: Vector3 = ex
+			_m(Res.box(Vector3(fo.x, 0.04, fo.z)), "asphalt", Vector3(0, 0.025, 0), null, Vector3.ZERO, false, true)
+			for side: float in [-1.0, 1.0]:
+				_m(Res.box(Vector3(0.15, 0.12, fo.z)), "curbstone", Vector3(side * (fo.x * 0.5 - 0.075), 0.06, 0), null, Vector3.ZERO, false, true)
+			_m(Res.box(Vector3(fo.x, 0.12, 0.15)), "curbstone", Vector3(0, 0.06, fo.z * 0.5 - 0.075), null, Vector3.ZERO, false, true)
 		"planter":
 			# (BuildingStreet)
 			BuildingStreet.planter(BuildingKit.baked(_bake, rng, _at), rng)

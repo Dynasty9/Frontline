@@ -56,10 +56,17 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 	# villages, its church); any more are districts of their own street grids
 	var towns: Array[TownGen] = []
 	var roads := []
+	# (where the roads end: a city keeps the streets they come in to)
+	var ends: Array[Vector3] = []
+	for rd: Dictionary in def.get("roads", []):
+		var rp: PackedVector2Array = rd.pts
+		for q: Vector2 in [rp[0], rp[rp.size() - 1]]:
+			ends.append(Vector3(q.x, 0, q.y))
 	for td: Dictionary in def.get("towns", []):
 		var t := TownGen.new(mg)
+		t.taper = bool(td.get("taper", true))
 		var tb: Array = td.get("blocks", [1, 1])
-		t.plan_grid(TrenchNet.snap_pos(Vector3(td.c.x, 0, td.c.y)), Vector2i(int(tb[0]), int(tb[1])), td.get("drop", []))
+		t.plan_grid(TrenchNet.snap_pos(Vector3(td.c.x, 0, td.c.y)), Vector2i(int(tb[0]), int(tb[1])), td.get("drop", []), ends)
 		roads.append_array(t.grid_roads())
 		towns.append(t)
 	var tg: TownGen = towns[0] if not towns.is_empty() else TownGen.new(mg)
@@ -104,6 +111,10 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 		sites.append([t.center, t.reach + 30.0])
 	for hm: Dictionary in tg.hamlets:
 		sites.append([hm.c, maxf(42.0, float(hm.get("len", 0.0)) * 0.5 + 20.0)])
+	for st: Dictionary in def.get("stops", []):
+		# (a filling station or a store stands on ground levelled for it)
+		if String(st.get("kind", "fuel")) != "billboard":
+			sites.append([Vector3(st.c.x, 0, st.c.y), 30.0])
 	var shapes := []
 	for sh: Dictionary in def.get("relief", []):
 		shapes.append(sh)
@@ -124,6 +135,8 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 	await world._breathe("Farms and fields", 0.44)
 	if world.abandoned:
 		return
+	# (the filling stations and stores first: the farms settle round them)
+	RoadsideStops.lay(tg, def.get("stops", []), int(def.get("seed", 1)))
 	tg.farms(int(def.get("farms", 0)))
 	tg.country_power()
 	tg.fields(int(def.get("fields", 0)))

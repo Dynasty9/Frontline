@@ -908,7 +908,13 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   positions and radar masts go; shapes are blended where they meet, so no crease runs down a slope; what's left to
   chance draws on the map's own seed, so it's the same place in every battle. Every entry marked `pair` gets its
   twin turned half round the middle (or mirrored, `"symmetry": "mirror"`), so both HQs face the same ground;
-  `tests/premade-maps.test.mjs` checks each map's bases, bridges, towns and villages have their twins. Holdout's
+  `tests/premade-maps.test.mjs` checks each map's bases, bridges, towns and villages have their twins. A premade
+  city thins out towards its edge (`TownGen.taper`, off with `"taper": false`): terraces of two and three storeys
+  line every street round the middle, then houses on their own plots, then bungalows on wide plots with empty ones
+  among them, and the grid's corners are left as fields (never a street a road or bridge comes in to), so its
+  outline is round. `stops` puts what stands beside a country road (`RoadsideStops`): a filling station (forecourt,
+  canopy, pump islands and price sign in one brand's colours, `BuildingRoadside`, and its shop), a store with its
+  car park, or a billboard, each facing the nearest road on ground levelled for it. Holdout's
   valley is dressed as Ostrevo Bend (`maps/ostrevo_bend.json`, `PremadeGround.dress`): a river between the outposts
   and the HQ, each lane over it on a bridge, and the old town's street of houses behind the HQ (the file's
   `villages` and `roads`, built as a village's houses are).

@@ -17,6 +17,9 @@ caption = "Port Ilan's canal city, the river and road bridge of Dravik Valley, H
   over hedged fields and farm villages strung along the roads: a map for armour and the guns.
 - **Halmen Pass** (1 km): two mountain valleys meet in a narrow pass with a border town in its throat. The radar masts
   on the shoulders see everything.
+- The cities thin out towards their edges as real ones do: tall terraces of shops round the middle, then houses
+  with gardens, then bungalows and empty plots, so a city's outline is round rather than square. Out on the roads
+  between them stand filling stations, roadside stores with their car parks, billboards and more farms.
 - Each is the same for both sides, turned half round or mirrored across its middle, so neither HQ starts with better
   ground. Pick one under **Battlefield** when you set up a battle against the AI; generated valleys are still there
   too.

@@ -8,7 +8,7 @@
 	"fob": [90, 466],
 	"detail": 0.5,
 	"towns": [
-		{"c": [0, 0], "blocks": [1, 1], "name": "Halmen"}
+		{"c": [0, 0], "blocks": [1, 1], "taper": false, "name": "Halmen"}
 	],
 	"villages": [
 		{"c": [-300, 250], "d": [1, 0], "pair": true, "names": ["Garin", "Kopane"]}
@@ -47,7 +47,11 @@
 	"wrecks": [
 		{"c": [40, 220], "pair": true}
 	],
-	"farms": 2,
+	"stops": [
+		{"kind": "fuel", "c": [62, 325], "pair": true},
+		{"kind": "billboard", "c": [-140, 130], "pair": true}
+	],
+	"farms": 3,
 	"fields": 3,
 	"trees": 30,
 	"foothill_woods": 1.0,

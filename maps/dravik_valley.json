@@ -70,6 +70,13 @@
 	"crates": [
 		{"c": [-40, 120], "pair": true}
 	],
+	"stops": [
+		{"kind": "fuel", "c": [-85, 410], "pair": true},
+		{"kind": "fuel", "c": [160, 482], "pair": true},
+		{"kind": "store", "c": [-595, -150], "pair": true},
+		{"kind": "billboard", "c": [-15, 300], "pair": true},
+		{"kind": "billboard", "c": [-765, 470], "pair": true}
+	],
 	"farms": 14,
 	"fields": 18,
 	"trees": 34,
