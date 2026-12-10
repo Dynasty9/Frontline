@@ -456,3 +456,15 @@ test('the admin pages see every player with their email, and every battle with w
 	assert.equal(o.suspended, 1);
 	await db.query(`update public.profiles set banned_until = null, ban_reason = '' where id = $1`, [E]);
 });
+
+test('battles kept as orders are the matchmaker secret key’s alone', NEEDS, async () => {
+	await db.query(`insert into public.battle_orders (key, version, what) values ('0123456789abcdef0123456789abcdef', '2.6.0', 'Battle')`);
+	for (const role of ['anon', 'authenticated']) {
+		await refused('42501', () => as(role === 'anon' ? null : D, 'select * from public.battle_orders', [], role));
+		await refused('42501', () =>
+			as(role === 'anon' ? null : D, `insert into public.battle_orders (key) values ('ffffffffffffffffffffffffffffffff')`, [], role),
+		);
+	}
+	assert.equal((await as(null, 'select key from public.battle_orders', [], 'service_role')).length, 1);
+	await refused('23514', () => db.query(`insert into public.battle_orders (key) values ('not a key')`));
+});

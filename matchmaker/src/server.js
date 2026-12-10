@@ -10,6 +10,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { AdminError, createAdmin, isApiKey, untilOf } from './admin.js';
 import { AuthError, CALLSIGN_RE, createAuth, toUser } from './auth.js';
 import { ErrorLog, MAX_BODY as MAX_ERRORS, ReportError } from './errors.js';
@@ -18,6 +19,7 @@ import { callsignParam, MAX_PAGE, PER_PAGE, PERIODS, PlayerError, toBoard, toPla
 import { rankOf } from './ranks.js';
 import { careerOf, cleanRecord, isUuid, MAX_BODY as MAX_RECORD, RecordError } from './records.js';
 import { createMcp, MCP_BODY, ToolError } from './mcp.js';
+import { cleanOrders, createOrders, isOrdersKey, ORDERS_BODY, OrdersError } from './orders.js';
 import { crashRow, createTelemetry, KINDS as REPORT_KINDS, PERF_BODY, perfRow, TelemetryError } from './telemetry.js';
 
 const MAX_BODY = 8 * 1024;
@@ -28,6 +30,7 @@ const BODY_LIMITS = {
 	'POST /errors': MAX_ERRORS,
 	'POST /perf': PERF_BODY,
 	'POST /replays/:id/chunks': REPLAY_BODY,
+	'POST /me/orders': ORDERS_BODY,
 };
 
 // What anyone may see (players.js): the website's leaderboards and player
@@ -43,6 +46,8 @@ const PUBLIC_ROUTES = new Set([
 	'GET /players/:callsign/career',
 	'GET /players/:callsign/battles',
 	'GET /players/:callsign/battles/:id',
+	'GET /orders',
+	'GET /orders/:key',
 ]);
 
 class Memo {
@@ -189,6 +194,7 @@ export function createServer({
 	errors = new ErrorLog({ log }),
 	telemetry = createTelemetry(env),
 	replays = new Replays({ dir: env.REPLAY_DIR }),
+	orders = createOrders(env),
 	admin = createAdmin(env, auth),
 	started = Date.now(),
 } = {}) {
@@ -695,6 +701,56 @@ export function createServer({
 			return { battle: b };
 		},
 
+		// Battles' orders (orders.js): every battle a signed-in player's game
+		// kept, uploaded in its own time, for anyone's game to fetch and play
+		// again. {data: base64 of the gzipped .flr, meta: {what, who, length,
+		// winner}}: {key, kept}
+		'POST /me/orders': async ({ req, ip, body }) => {
+			limits.hit('orders', ip, 30);
+			const a = await account(req, true, true);
+			const { row, gz } = cleanOrders(body);
+			return orders.put(row, gz, a.id);
+		},
+
+		// newest first; ?version= only those a version plays; ?before=<played_at of the last one you have>
+		'GET /orders': async ({ url }) => {
+			const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+			const before = String(url.searchParams.get('before') || '');
+			if (before && Number.isNaN(Date.parse(before))) throw new HttpError(400, 'before: a time, please.');
+			const version = String(url.searchParams.get('version') || '').slice(0, 20);
+			return { store: orders.name, battles: await orders.list({ version, before, limit }) };
+		},
+
+		'GET /orders/:key': async ({ params }) => {
+			const b = isOrdersKey(params.key) && (await orders.get(params.key));
+			if (!b) throw new HttpError(404, 'No such battle kept.');
+			return { battle: b };
+		},
+
+		// the file for the game: {key, data: base64 of it gzipped}
+		'GET /orders/:key/data': async ({ ip, params }) => {
+			limits.hit('orders-file', ip, 60);
+			const gz = isOrdersKey(params.key) && (await orders.file(params.key));
+			if (!gz) throw new HttpError(404, 'No such battle kept.');
+			return { key: params.key, data: gz.toString('base64') };
+		},
+
+		// the file as a download (the website's battle pages): a .flr the game opens
+		'GET /orders/:key/file': async ({ ip, res, params }) => {
+			limits.hit('orders-file', ip, 60);
+			const gz = isOrdersKey(params.key) && (await orders.file(params.key));
+			if (!gz) throw new HttpError(404, 'No such battle kept.');
+			const raw = gunzipSync(gz);
+			res.writeHead(200, {
+				'Content-Type': 'application/octet-stream',
+				'Content-Length': raw.length,
+				'Content-Disposition': `attachment; filename="frontline-${params.key.slice(0, 12)}.flr"`,
+				'Cache-Control': 'public, max-age=86400',
+				'Access-Control-Allow-Origin': '*',
+			});
+			res.end(raw);
+		},
+
 		// errors from players' games (see errors.js): anyone may send them, and
 		// only whoever holds ERRORS_TOKEN can read the tally back
 		'POST /errors': async ({ ip, body }) => {
@@ -983,7 +1039,8 @@ export function createServer({
 				e instanceof ReportError ||
 				e instanceof TelemetryError ||
 				e instanceof PlayerError ||
-				e instanceof AdminError
+				e instanceof AdminError ||
+				e instanceof OrdersError
 			)
 				return send(res, e.status, { error: e.message });
 			log(`error on ${req.method} ${req.url}: ${e && e.stack ? e.stack : e}`);

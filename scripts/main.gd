@@ -523,7 +523,7 @@ func _ready() -> void:
 	# --bot-api=PORT: programs command sides of the battle over a local socket
 	# (BotApi; 0: any free port), the battle running at its own pace
 	if args.has("bot-api"):
-		var api: Node = GameScripts.load_script("res://scripts/game/bot_api.gd").new()
+		var api: Node = GameScripts.load_script("res://scripts/game/bots/bot_api.gd").new()
 		api.name = "BotApi"
 		api.set("main", self)
 		add_child(api)
@@ -1344,9 +1344,9 @@ func _model_sheet_tick() -> void:
 	if spec in ["nato", "csat", "indep", "civ", "heli", "boat"]:
 		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vm_%s.gd" % spec).KEYS)
 	elif spec == "plane":
-		keys.assign(GameScripts.load_script("res://scripts/game/vehicle_models.gd").plane_keys())
+		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").plane_keys())
 	elif spec == "all":
-		keys.assign(GameScripts.load_script("res://scripts/game/vehicle_models.gd").family_keys())
+		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").family_keys())
 	else:
 		for k in spec.split(","):
 			keys.append(k)
@@ -1502,11 +1502,11 @@ func _process(_dt: float) -> void:
 	# texture units (ShaderBudget), or the run fails
 	if args.has("sampler-audit") and not has_meta("sampler_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
 		set_meta("sampler_audit", true)
-		GameScripts.load_script("res://scripts/game/shader_budget.gd").print_audit(get_tree().root)
+		GameScripts.load_script("res://scripts/game/rendering/shader_budget.gd").print_audit(get_tree().root)
 	# --lod-audit: what every script's models draw, and how much has a level of detail
 	if args.has("lod-audit") and not has_meta("lod_audit") and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)):
 		set_meta("lod_audit", true)
-		GameScripts.load_script("res://scripts/game/model_lod.gd").print_audit(get_tree().root)
+		GameScripts.load_script("res://scripts/game/rendering/model_lod.gd").print_audit(get_tree().root)
 	if args.has("screenshot") and not _shot_done and not world.client_loading() and view_time >= float(args.get("shot-at", 8.0)) + _shot_i * float(args.get("shot-every", 0.5)):
 		var path := String(args.screenshot)
 		var count := int(args.get("shots", 1))
@@ -1696,7 +1696,7 @@ func _process(_dt: float) -> void:
 		set_meta("modeled", true)
 		var x := -12.0
 		for mk in String(args["model-test"]).split(","):
-			var vm = GameScripts.load_script("res://scripts/game/vehicle_models.gd").build(mk, 0, 7)
+			var vm = GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").build(mk, 0, 7)
 			world.add_child(vm.root)
 			vm.root.position = world.cam.focus_pos + Vector3(x, float(args.get("model-y", 1.5)), 0)
 			x += 24.0
@@ -1775,7 +1775,7 @@ func _process(_dt: float) -> void:
 			world.input.start_place(String(args.place))
 			if args.has("place-from"):
 				var pf := String(args["place-from"]).split(",")
-				world.input.place_a = GameScripts.load_script("res://scripts/game/trench_net.gd").snap_pos(Vector3(float(pf[0]), 0, float(pf[1])))
+				world.input.place_a = GameScripts.load_script("res://scripts/game/structures/trench_net.gd").snap_pos(Vector3(float(pf[0]), 0, float(pf[1])))
 				world.input.place_drag = true
 	# --blast-at=x,z,size,time: a real explosion there (physics / ragdoll tests);
 	# x,z of "f,dx" means dx metres beside the camera's focus, "v:kind,dx" beside
@@ -2252,7 +2252,7 @@ var replay_viewer: Node
 
 
 func _add_order_feed() -> void:
-	var feed: Node = GameScripts.load_script("res://scripts/game/order_feed.gd").new()
+	var feed: Node = GameScripts.load_script("res://scripts/game/core/order_feed.gd").new()
 	feed.set("main", self)
 	add_child(feed)
 
@@ -2349,8 +2349,8 @@ func stop_replay_sim() -> void:
 ## be made again) goes too.
 func _forget_watched(folder: String) -> void:
 	var kept: Array = []
-	for name in DirAccess.get_directories_at(WATCHED_DIR):
-		var path := WATCHED_DIR.path_join(name)
+	for dir: String in DirAccess.get_directories_at(WATCHED_DIR):
+		var path := WATCHED_DIR.path_join(dir)
 		if path == folder:
 			_remove_folder(path)
 		else:
@@ -2361,8 +2361,8 @@ func _forget_watched(folder: String) -> void:
 
 
 static func _remove_folder(path: String) -> void:
-	for name in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(name))
+	for file: String in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
 	DirAccess.remove_absolute(path)
 
 
@@ -2378,7 +2378,7 @@ func open_replay(source: String, total := -1.0) -> Node:
 		curtain.queue_free()
 	if menu:
 		menu.visible = false
-	var player: Node = GameScripts.load_script("res://scripts/game/replay_player.gd").new()
+	var player: Node = GameScripts.load_script("res://scripts/game/core/replay_player.gd").new()
 	replay_viewer = player
 	player.main = self
 	player.source = source

@@ -23,7 +23,7 @@ const MIXAMO_CLIPS := {
 const SWAT := MIXAMO_BASE + "Swat.fbx"
 const SOLDIER := "res://assets/local_mocap/character/Soldier.glb"
 const MANNEQUIN := BASE + "MotusMan/MotusMan_v55.fbx"
-const Rifle := preload("res://scripts/game/rifle_asset.gd")
+const Rifle := preload("res://scripts/game/soldiers/rifle_asset.gd")
 ## The texture packs the website serves beside its browser build (tools/web_packs.gd)
 const WEB_PACKS: Array[String] = ["terrain", "town", "foliage", "vfx", "sky"]
 var gameplay_model := ""

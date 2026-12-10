@@ -618,13 +618,13 @@ machine: `FL_TEST_PRIORITY=normal node run.mjs --jobs=3 --write-times` (3 at a t
 
 Programs command sides of an ordinary battle through the game's bot API ([AI_BENCHMARK.md](AI_BENCHMARK.md)):
 `--aivai --bot-api=0 --bot-sides=0,1` opens a local socket (`BOTAPI listening 127.0.0.1:PORT`) on a battle that
-runs at its own pace, and the sides listed get no AI commander (`scripts/game/bot_api.gd`, serving
+runs at its own pace, and the sides listed get no AI commander (`scripts/game/bots/bot_api.gd`, serving
 `bot_view.gd`). The test port has the same view for tests that step time: `load {battle: true, bot_sides: [0, 1],
 names}`, then `observe {team}` (that side's fogged view), `act {team, orders}` (its orders, checked, with a result
 for each), `rules {team}`, `spot {team, kind, near}` and `score`. The runner and the MCP server are in
 `tools/arena/`. `--record-orders=FILE` keeps such a battle as its set-up and every input, tick by tick (as every
 battle a host records is kept: `BattleOrders`), and `--play-orders=FILE` plays it again exactly from them
-(`scripts/game/order_feed.gd`; `--check-replay=FOLDER` compares it with a recording at every checkpoint;
+(`scripts/game/core/order_feed.gd`; `--check-replay=FOLDER` compares it with a recording at every checkpoint;
 `--watch=FILE` watches it as the menu's Replays does): "Replays from orders" in [REPLAYS.md](REPLAYS.md).
 Anything new that reaches the battle from outside it (a player's input that isn't an order) must be logged where it
 comes in (`World.log_input`) and given again in `OrderFeed._give`, or replays of battles that use it diverge.
@@ -1169,6 +1169,30 @@ unmeasured (`null`) and cannot pass this acceptance gate. Ordinary runs without
 `--require-target` retain diagnostic reports and budget results without treating an
 unfinished optimization as a harness error.
 
+### Profiling with Tracy
+
+Godot compiled with `profiler=tracy` records every frame on every thread: the
+engine's own work (physics, rendering server sync, drawing) and every GDScript
+function by name. `.github/workflows/tracy.yml` builds one for Linux and
+Windows (Godot and Tracy versions pinned at its top, cached), keeps each as
+an artifact (`godot-tracy-linux`, `godot-tracy-windows`: the editor binary
+plus `tracy-capture` and `tracy-csvexport`), and profiles a stress battle
+nightly with the capture uploaded as `tracy-stress-capture`.
+
+`tools/tracy_run.py` runs any command under it: it starts `tracy-capture`,
+runs the command (`{godot}` becomes the Tracy build), and when the game closes
+writes `capture.tracy` (open it in the Tracy app, `tracy-profiler`, from
+Tracy's releases at the same version), `zones.tsv` and `summary.txt`: the
+busiest zones, then the slowest frames each as a tree with the time not
+covered by any zone inside it.
+
+    python tools/tracy_run.py --tracy-dir PATH --out build/tracy/x -- \
+        {godot} --headless --path . -- --scenario=stress --units=300 --stress-mode=combat --quit-after=40
+
+The game's Tracy client listens on one port (8086, `--port`), so profile one
+process at a time: a battle's local server process has a client of its own,
+which isn't in the capture.
+
 ## Levels of detail
 
 Every model the game builds is checked for levels of detail: `tests/unit/model_lod.gd` (a slow unit file) builds
@@ -1182,7 +1206,7 @@ shared builders, which already give it levels.
 `--lod-audit` (with `--shot-at`) prints, for each script that owns meshes in a rendered battle, its instances,
 triangles and shadow triangles by kind of cover (`mesh`, `range`, `range+mesh`, `distant` or `none`), the frame's
 scene and shadow objects, primitives and draws, and which scripts run every frame (`ModelLod`,
-`scripts/game/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
+`scripts/game/rendering/model_lod.gd`). `FL_LOD_AUDIT_DETAIL=structure,decor` breaks those owners down by node name.
 
 ## Generated elevation
 

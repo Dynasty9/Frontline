@@ -18,7 +18,7 @@ func _ready() -> void:
 	soldier.bind_procedural(proxy)
 	proxy.root.hide()
 	proxy.skinned = soldier
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
 	soldier.native_player.play("mixamo_basic_shooter__reloading", 0.0)
 	soldier.native_player.seek(0.8, true)
 	proxy.crew = true

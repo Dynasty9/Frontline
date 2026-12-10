@@ -1,5 +1,5 @@
 extends UnitTest
-const ReplayPlayer = preload("res://scripts/game/replay_player.gd")
+const ReplayPlayer = preload("res://scripts/game/core/replay_player.gd")
 
 func test_v2_0_0_replay_archives_retain_vehicle_state_without_weakening_the() -> void:
 	var player := ReplayPlayer.new()

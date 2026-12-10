@@ -338,7 +338,7 @@ static func atlas_k_for(ui_factor: float) -> int:
 ## Builds the atlas under `parent` (a SubViewport that renders once), `k`
 ## pixels to each interface pixel. Building it again replaces the old one.
 static func build_atlas(parent: Node, k := 1) -> void:
-	if _atlas_vp and is_instance_valid(_atlas_vp):
+	if is_instance_valid(_atlas_vp):
 		_atlas_vp.queue_free()
 	atlas = null  # vector symbols until the new one has drawn
 	atlas_k = k

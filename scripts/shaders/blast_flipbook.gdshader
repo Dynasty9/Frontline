@@ -57,7 +57,7 @@ varying vec3 v_al; // and where they come from, in the cloud's own frame
 varying flat vec4 v_top; // the strongest one near the cloud: where, and how far it reaches
 varying flat vec3 v_top_col; // and its colour times its strength
 varying vec3 v_world; // this point of the cloud's plane, in the world
-#include "res://scripts/game/air_lights.gdshaderinc"
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
 
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)

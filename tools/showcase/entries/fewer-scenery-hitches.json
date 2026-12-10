@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/fewer-scenery-hitches.md",
+  "summary": "After PR 588 a Tracy capture of a hosted battle on the PC still put decor in all 44 frames over 33 ms, mostly Mats._flat -> _arrays -> surface_get_arrays. FL_DEBUG_READBACK (new) counted the meshes merging still read back: PrismMesh in hundreds of sizes, ridge-tile half tubes (SurfaceTool.commit) and scree stones. PrismMesh arrays now come from a unit prism read once (normals of the sloping sides worked out as the renderer stores them; unit test primitive_arrays), and the tubes and stones keep their arrays (Mats.commit). Rendered cloud aivai seed 3: the top readback kinds are gone (81 readbacks in 60 s before, 23 in 30 s after, the rest cones and a few one-off meshes).",
+  "medium": "measurement",
+  "stage": "Godot 4.7.2 under xvfb in the cloud, --aivai --local-server --seed=3 with FL_DEBUG_READBACK=1; Tracy capture on the PC for the cause.",
+  "rationale": "Fewer hitches have no picture of their own; what the frame waits on, counted, is the evidence.",
+  "source_ref": "claude/decor-readbacks",
+  "sources": [],
+  "output": null
+}

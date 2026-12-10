@@ -7,7 +7,7 @@
   "medium": "motion",
   "stage": "Defense, seed 3, inside the mortar pit for the first 2.55 seconds.",
   "rationale": "A frame-matched vault and landing show the carried kit following the body.",
-  "source_ref": "72c3060 before; scripts/game/soldier_model.gd and tools/showcase/trailer-review/mortar-pit.tscn after.",
+  "source_ref": "72c3060 before; scripts/game/soldiers/soldier_model.gd and tools/showcase/trailer-review/mortar-pit.tscn after.",
   "sources": [
     {
       "file": "changelog/unreleased/mortar-crew-model/crossing.webm",

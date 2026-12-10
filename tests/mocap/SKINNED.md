@@ -308,7 +308,7 @@ Run `res://tests/mocap/activities.tscn -- --swat-units` for the shared gameplay 
 
 ## Native locomotion in live battles
 
-With `--skinned-units --swat-units`, standing riflemen use the shared native directional driver. The loader now lives at `scripts/game/mixamo_clips.gd`; its animation libraries are cached per model and preview/gameplay subset. Procedural fallback remains for prone, reload and activity actions. Returning to standing resets contact history and blends the previous pose before solving foot contacts. `native_riflemen` reports installed drivers in scenario stats.
+With `--skinned-units --swat-units`, standing riflemen use the shared native directional driver. The loader now lives at `scripts/game/soldiers/mixamo_clips.gd`; its animation libraries are cached per model and preview/gameplay subset. Procedural fallback remains for prone, reload and activity actions. Returning to standing resets contact history and blends the previous pose before solving foot contacts. `native_riflemen` reports installed drivers in scenario stats.
 
 Standing gameplay reloads now feed normalized `act_time / rifle.reload` into the shared driver; magazine timings remain in source-clip seconds. `gameplay_reload.tscn` exercises completed and interrupted reloads through SoldierModel. `--reload-before` renders the procedural baseline without asserting the native magazine checks. The motion battle stages an empty-magazine reload at two seconds using the real soldier reload method. Prone/crouched reloads remain procedural.
 

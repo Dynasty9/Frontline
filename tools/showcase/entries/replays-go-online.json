@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/replays-go-online.md",
+  "summary": "Online.orders (orders_sync.gd) uploads every kept .flr to the matchmaker's POST /me/orders while signed in; the matchmaker keeps them in Supabase (battle_orders table + battle-orders bucket); Replays gets an Online list; frontline://watch/<key> and the website's battle page fetch one.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The change is a background upload and a list of rows in a menu that already exists; a clip of it has to be recorded on the reference PC, so the entry ships as text for now.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

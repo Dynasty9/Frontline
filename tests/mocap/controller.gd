@@ -21,7 +21,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	controller_test = "--controller-test" in OS.get_cmdline_user_args()
-	driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	for node in get_children():
 		if node is StaticBody3D and node.position.y < 0.0:

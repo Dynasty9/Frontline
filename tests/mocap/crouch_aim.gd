@@ -7,8 +7,8 @@ func _ready() -> void:
 	assert(second.build(_animation_clips()))
 	var drivers: Array[RefCounted] = []
 	for actor in [soldier, second]:
-		load("res://scripts/game/mixamo_clips.gd").install(actor, true)
-		var driver: RefCounted = load("res://scripts/game/rifle_animation_controller.gd").new()
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(actor, true)
+		var driver: RefCounted = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 		driver.setup(actor)
 		drivers.append(driver)
 	for mode in 5:
