@@ -1,4 +1,4 @@
-# Godot built with one maths library for every platform (engine/portable-math.patch:
+# Godot compiled around one maths library for every platform (engine/portable-math.patch:
 # core/math/portable_math.h in place of the system's sin, cos, pow, exp, log,
 # atan2..., and Jolt's cross-platform deterministic mode), then the replay
 # fixture played on Linux and Windows with it and compared bit for bit, as the

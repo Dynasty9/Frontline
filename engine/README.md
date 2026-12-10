@@ -10,7 +10,7 @@ battle replayed from its orders on one comes out as it was played on another
   algorithms), which IEEE 754 makes exact everywhere.
 - `core/math/math_funcs.h` routes `Math::` (and so GDScript's built-ins, Basis,
   Vector rotations, rotation.y...) to it; `core/math/basis.cpp`'s Euler angles too.
-- Jolt is built with `JPH_CROSS_PLATFORM_DETERMINISTIC`.
+- Jolt is compiled in its `JPH_CROSS_PLATFORM_DETERMINISTIC` mode.
 
 Godot already builds with `-ffp-contract=off` (GCC, Clang) and `/fp:strict` (MSVC).
 `.github/workflows/portable-engine.yml` builds it on Linux and Windows and
