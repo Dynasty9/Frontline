@@ -130,7 +130,7 @@ const PATTERN := {
 	"lmg": "M249 SAW, 5.56 mm (Coalition) / PKM, 7.62x54R (Rebels)", "pistol": "service pistol, 9 mm",
 	"mmg": "M240B on the M192 mount (Coalition) / PKM on its tripod (Rebels), 7.62 mm",
 	"gpmg": "M240B, 7.62x51 mm (Coalition) / PKM, 7.62x54R (Rebels), on a tripod with spare barrels and belts",
-	"sniper": "M2010 Enhanced Sniper Rifle, .300 Win Mag (Coalition) / SVD Dragunov, 7.62x54R (Rebels)",
+	"sniper_rifle": "M2010 Enhanced Sniper Rifle, .300 Win Mag (Coalition) / SVD Dragunov, 7.62x54R (Rebels)",
 	"m2": "M2HB Browning, .50 BMG (12.7x99 mm); the Rebels' DShKM fires 12.7x108 mm",
 	"chaingun": "M230 chain gun, 30x113 mm", "zu23": "ZU-23-2 twin autocannon, 23x152 mm",
 	"bushmaster": "M242 Bushmaster, 25x137 mm with airburst rounds", "kpvt": "KPVT heavy machine gun, 14.5x114 mm",
@@ -889,7 +889,7 @@ func _make_model(e: Dictionary) -> Node3D:
 	match String(e.cat):
 		"infantry":
 			# armed men stand to, weapon up; the rest at ease
-			var armed: bool = String(Defs.UNITS[e.key].weapon) in ["rifle", "ak", "smg", "lmg", "gpmg", "sniper"]
+			var armed: bool = String(Defs.UNITS[e.key].weapon) in ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle"]
 			if int(Defs.UNITS[e.key].get("rockets", 0)) > 0 or int(Defs.UNITS[e.key].get("manpads", 0)) > 0:
 				return _soldier(String(e.key), side, Soldier.Act.LAUNCH)  # launcher shouldered
 			return _soldier(String(e.key), side, Soldier.Act.SHOOT if armed else Soldier.Act.IDLE)
@@ -897,7 +897,7 @@ func _make_model(e: Dictionary) -> Node3D:
 			var g := Node3D.new()
 			var mem: Array = Defs.SQUADS[e.key].members
 			for i in mem.size():
-				var armed2: bool = String(Defs.UNITS[mem[i]].weapon) in ["rifle", "ak", "smg", "lmg", "gpmg", "sniper"]
+				var armed2: bool = String(Defs.UNITS[mem[i]].weapon) in ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle"]
 				var s := _soldier(String(mem[i]), side, Soldier.Act.SHOOT if armed2 and i % 2 == 0 else Soldier.Act.IDLE, 11 + i * 7)
 				s.position = Vector3((i - (mem.size() - 1) * 0.5) * 0.95, 0, absf(i - (mem.size() - 1) * 0.5) * 0.35)
 				g.add_child(s)
@@ -1020,7 +1020,7 @@ func _weapon_model(key: String, side: int) -> Node3D:
 		"coax":
 			return VehicleModels.build("tank" if side != 1 else "old_tank", side if side >= 0 else 0, 7).root
 	var ut: String = {"rifle": "rifleman", "ak": "fighter", "smg": "medic", "lmg": "pkm" if side == 1 else "mg_gunner", "pistol": "fpv_op",
-		"gpmg": "pk_gunner" if side == 1 else "gpmg_gunner", "sniper": "r_sniper" if side == 1 else "sniper"}.get(key, "rifleman")
+		"gpmg": "pk_gunner" if side == 1 else "gpmg_gunner", "sniper_rifle": "r_sniper" if side == 1 else "sniper"}.get(key, "rifleman")
 	var sm := SoldierModel.new()
 	sm.build(ut, int(Defs.UNITS[ut].team), 3)
 	var g: Node3D = sm.gun
@@ -1409,7 +1409,7 @@ static func build_entries() -> Array:
 				sides[int(Defs.VEHICLES[v].team)] = true
 		var wt := -1 if sides.size() != 1 else int(sides.keys()[0])
 		var crew_served: bool = k in ["mmg", "m2"]
-		var wrole := "crew-served" if crew_served else ("small arm" if k in ["rifle", "ak", "smg", "lmg", "gpmg", "sniper", "pistol"] else "vehicle weapon")
+		var wrole := "crew-served" if crew_served else ("small arm" if k in ["rifle", "ak", "smg", "lmg", "gpmg", "sniper_rifle", "pistol"] else "vehicle weapon")
 		out.append({"cat": "weapons", "key": k, "name": String(w.name), "team": wt, "both": sides.size() > 1 or crew_served,
 			"sub": "%d dmg · %d m · %d rpm" % [int(w.dmg), int(w.range), int(rpm)], "pattern": PATTERN.get(k, ""),
 			"role": wrole,
@@ -1691,7 +1691,7 @@ static func _unit_role(u: Dictionary, wk: String) -> String:
 		return "automatic rifleman"
 	if wk == "gpmg":
 		return "machine gunner"
-	if wk == "sniper":
+	if wk == "sniper_rifle":
 		return "sniper"
 	if u.get("spotter", false):
 		return "spotter"
@@ -1757,7 +1757,7 @@ static func _unit_desc(u: Dictionary) -> String:
 		return "The squad's automatic weapon: pins the enemy down so the riflemen can move. Crews MG nests."
 	if u.weapon == "gpmg":
 		return "Works the section's tripod machine gun. It takes a few seconds to set up at a halt; then it sends long bursts through a beaten zone, and every round cracks past wide enough to put a whole squad on its belly. F: lay it on an area."
-	if u.weapon == "sniper":
+	if u.weapon == "sniper_rifle":
 		return "A scoped rifle that kills with one round out to 150 m. He takes a moment to lay his sights on each new mark (less with his spotter calling it), and picks the men who matter: snipers, gunners, rocket men, leaders, medics. In his ghillie, lying still, he's seen at half the range, and only men close by can tell where his shot came from."
 	if u.get("spotter", false):
 		return "The sniper's eyes: with his spotting scope he sees further than anyone on foot, calls the range and the wind, and the sniper fires sooner for it."

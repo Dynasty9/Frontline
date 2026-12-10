@@ -120,7 +120,7 @@ var WEAPONS := {
 	"gpmg": {"name": "GPMG", "dmg": 30.0, "range": 88.0, "interval": 0.075, "burst": Vector2i(9, 18), "acc": 0.44, "mag": 100, "ammo": 900, "reload": 5.0, "supp": 38.0, "supp_r": 5.0, "deploy": 2.5, "cart": "7.62", "snd": "mg"},
 	# a sniper's rifle (M2010 .300 Win Mag / SVD): one aimed round (aim, s, on a new mark) that kills; heard but hard to place
 	# (reveal: how near an enemy must be to place him by the shot)
-	"sniper": {"name": "Sniper Rifle", "dmg": 120.0, "range": 150.0, "interval": 1.9, "burst": Vector2i(1, 1), "acc": 0.9, "mag": 5, "ammo": 60, "reload": 3.6, "supp": 24.0, "aim": 1.6, "reveal": 28.0, "cart": ".300", "snd": "sniper"},
+	"sniper_rifle": {"name": "Sniper Rifle", "dmg": 120.0, "range": 150.0, "interval": 1.9, "burst": Vector2i(1, 1), "acc": 0.9, "mag": 5, "ammo": 60, "reload": 3.6, "supp": 24.0, "aim": 1.6, "reveal": 28.0, "cart": ".300", "snd": "sniper"},
 	"pistol": {"name": "Pistol", "dmg": 16.0, "range": 25.0, "interval": 0.45, "burst": Vector2i(1, 2), "acc": 0.35, "mag": 12, "ammo": 9999, "reload": 1.6, "supp": 4.0, "cart": "pistol", "snd": "pistol"},
 	"hmg": {"name": "HMG", "dmg": 38.0, "range": 82.0, "interval": 0.09, "burst": Vector2i(6, 14), "acc": 0.45, "mag": 150, "ammo": 99999, "reload": 4.0, "supp": 30.0, "cart": "12.7", "snd": "mg"},
 	"mmg": {"name": "GPMG", "dmg": 30.0, "range": 80.0, "interval": 0.08, "burst": Vector2i(6, 12), "acc": 0.45, "mag": 200, "ammo": 99999, "reload": 3.5, "supp": 26.0, "cart": "7.62", "snd": "mg"},
@@ -161,9 +161,9 @@ var UNITS := {
 	"pk_gunner": {"name": "PK Gunner", "team": 1, "weapon": "gpmg", "hp": 105.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "mg": true},
 	"pk_ag": {"name": "Assistant Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "ag": true, "belts": 400},
 	# the sniper pairs (sight: how far they see, m - a rifle scope, a spotting scope; ghillie: hard to make out lying still)
-	"sniper": {"name": "Sniper", "team": 0, "weapon": "sniper", "hp": 95.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 125.0, "ghillie": true},
+	"sniper": {"name": "Sniper", "team": 0, "weapon": "sniper_rifle", "hp": 95.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 125.0, "ghillie": true},
 	"spotter": {"name": "Spotter", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 140.0, "ghillie": true, "spotter": true},
-	"r_sniper": {"name": "Sniper", "team": 1, "weapon": "sniper", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "sight": 115.0, "ghillie": true},
+	"r_sniper": {"name": "Sniper", "team": 1, "weapon": "sniper_rifle", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "sight": 115.0, "ghillie": true},
 	"r_spotter": {"name": "Spotter", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 130.0, "ghillie": true, "spotter": true},
 	"mortar_gunner": {"name": "Mortarman", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "mortar": 16},
 	"r_mortar": {"name": "Mortarman", "team": 1, "weapon": "ak", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "mortar": 16},
