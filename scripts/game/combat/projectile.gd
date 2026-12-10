@@ -28,6 +28,8 @@ var origin := Vector3.ZERO
 var target := Vector3.ZERO
 var shell_t := 3.0
 var tgt_id := 0
+var aim_at := Vector3.INF  # an artillery round: the spot it was aimed at (its sheaf's), for the firing side's impact marks
+var splash_call := false  # (host) the first round of a fire mission: the radio calls "splash" as it comes down
 var shot_down := false  # (server) broken up in the air by a defence (MissileDefence), not by what it hit
 var _whistled := false
 # aircraft
@@ -109,11 +111,15 @@ func apply_props(d: Dictionary) -> void:
 		drop = d.drop
 	if d.has("land"):
 		land = d.land
+	if d.has("aim"):
+		aim_at = d.aim
+	if d.has("splash"):
+		splash_call = d.splash
 
 
 func get_props() -> Dictionary:
 	return {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
-		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop}
+		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop, "aim": aim_at}
 
 
 func on_spawned() -> void:
@@ -479,7 +485,9 @@ func _rocket(dt: float) -> void:
 func shell_pos(k: float) -> Vector3:
 	if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25]:
 		return origin.lerp(target, k)  # straight down from the gunship
-	var apex := 10.0 + Defs.flat(target - origin).length() * (0.25 if ptype != ProjectileKind.ARTY else 0.32)
+	# a shell flies under gravity alone, so how long it's up says how high it
+	# went (FireMission); a rocket's motor and a missile fly their own arcs
+	var apex := 10.0 + Defs.flat(target - origin).length() * 0.25 if ptype == ProjectileKind.GRAD or ptype == ProjectileKind.NUKE else FireMission.apex_of(shell_t)
 	return origin.lerp(target, k) + Vector3(0, apex * 4.0 * k * (1.0 - k), 0)
 
 
@@ -490,6 +498,11 @@ func is_shell() -> bool:
 ## Mortar shells follow a fixed high arc to their (already scattered) impact point.
 func _shell() -> void:
 	var k := life_t / maxf(0.1, shell_t)
+	if splash_call and shell_t - life_t <= FireMission.SPLASH_LEAD:
+		# the fire direction centre's warning to the observer: watch for it now
+		splash_call = false
+		world.send_msg(team, "info", "Splash, over.", aim_at if aim_at != Vector3.INF else target)
+		world.stat("fm_splash")
 	if k < 1.0:
 		var next := shell_pos(k)
 		var ground := world.terrain.ray_ground(position, next)

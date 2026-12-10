@@ -220,4 +220,18 @@ scenarioTests([
       assert.ok(kashtan && kashtan.hp > 0 && kashtan.cram < 26, `the Kashtan fought off its barrage (${kashtan?.cram} bursts left)`);
     },
   },
+  {
+    scenario: "firemission",
+    seed: 1,
+    secs: 40,
+    does: "a mortar pit lays a linear sheaf on a trench, a howitzer converges on the bunker and the 155s open over the field, the radio calling each splash",
+    check: async (f) => {
+      f.atLeast("mortar_round", 6, "the pit fired its six rounds");
+      f.atLeast("arty_round", 3, "the howitzer fired its three");
+      f.atLeast("support_artillery", 1, "and the 155s came in");
+      f.atLeast("fm_splash", 3, "splash was called for each mission");
+      f.atLeast("fm_complete", 2, "and the crews called rounds complete");
+      f.atLeast("killed", 1, "the shells found men");
+    },
+  },
 ]);

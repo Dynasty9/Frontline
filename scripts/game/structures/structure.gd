@@ -1108,19 +1108,18 @@ func mount_pref() -> Array:
 var fire_queue: Array = []  # mortar pit fire mission: [[pos, kind], ...]
 
 
-func queue_fire(pos: Vector3, kind: String, peer: int) -> void:
+func queue_fire(pos: Vector3, kind: String, peer: int, fm: Dictionary = {}) -> void:
 	if skind != StructureKind.MORTAR_PIT or not built:
 		return
 	if gunner == null or gunner.gone or gunner.task != SoldierTask.MAN:
 		world.rules.notify(peer, team, "Nobody is crewing that mortar pit. Move a squad next to it.")
 		return
 	var d := Defs.flat(pos - position).length()
-	if d < 30.0 or d > 160.0:
-		world.rules.notify(peer, team, "Out of mortar range (30-160 m).")
+	if not FireMission.in_range("pit", d):
+		world.rules.notify(peer, team, "Out of mortar range (%d-%d m)." % [int(FireMission.GUNS.pit.min), int(FireMission.GUNS.pit.max)])
 		return
 	fire_queue.clear()
-	for i in 2 if kind == "illum" else 6:
-		fire_queue.append([pos, kind])
+	fire_queue.append_array(FireMission.queue(world.combat.next_mission(), "pit", pos, kind, fm))
 	gunner.say("Fire mission, %s! Rounds out!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
 
 

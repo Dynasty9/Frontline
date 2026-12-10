@@ -48,10 +48,10 @@ changes any of them:
 | Mixed groups | Give squads on foot and ground vehicles one Move order to drive at the selected foot pace. A fresh vehicle-only move restores normal driving speed. |
 | One soldier | With a single man picked out: right-click to move him into the best cover at that spot, right-click an enemy to engage, a nest or mortar pit to man it; G / T throw, H hold, R fall back. Any squad order brings him back into the squad |
 | Standing orders | **K stance** (auto, prone, crouch, stand) and **J fire discipline** (fire at will, return fire, hold fire) for squads or one picked-out soldier; for vehicles J and **N target priority** (auto, armour, infantry), **T smoke** (vehicles alone selected), **U dismount**. The command card shows each order in force and drops half the men aboard, or one squad of several |
-| Squad | G grenade, T smoke, F mortar fire mission (mortar teams) |
+| Squad | G grenade, T smoke, F mortar fire mission (mortar teams: see **Fire missions** below) |
 | Build | Select infantry, click a building in the command card, left-click to place (R turns 90 degrees, Shift+wheel or Shift + two fingers 45). Everything snaps to a 1 m build grid, shown round the cursor while you place. **Click and drag** to lay a whole line of trenches, sandbags, wire, walls or tank traps (lines run at 45 degree headings) |
 | Defenses | Emplacements are crewed by any idle soldier standing next to them. Right-click a bunker with a squad to garrison it. Select a mortar pit for HE / smoke fire missions |
-| Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; mortars, artillery and orbiting support target an area without a direction |
+| Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; orbiting support targets an area without a direction. The batteries behind the lines (155s, mortars, rockets, smoke) are fire missions: a click lays an open sheaf, a drag a linear one along the drag, F while aiming converges the 155s and mortars on one spot |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
 | At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (F, M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter or drone the nose follows the mouse: W / S fly forward and back, A / D slide, Space / Ctrl climb and descend, Q / E turn, hold Alt to look round freely, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), R or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification, **F1** shows the vehicle's controls |
 | Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, **middle mouse (or T) marks what you're looking at** for your side (an enemy in sight: "enemy spotted", following him; anything else: "look here"; T does it at a vehicle's controls too, and everyone's marks stand over the ground on your glass), V first / third person, F1 the controls. In first person you see only your hands and rifle. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
@@ -3658,3 +3658,30 @@ Town entrances blend gravel into asphalt through irregular edges. Local repair p
 Trees, hedges and shrubs use photographed needle/leaf cards, preserving batched rendering, burning and destruction. Broadleaf crowns use smaller cards with open gaps at the same triangle count; photographs blend in linear light and both sides receive skylight. Beyond the playable boundary, patchy hillside forests use a four-variant, five-elevation prebaked fir atlas and two triangles per tree; slope, height and coast masks keep cliffs and water clear. The two nearest elevation views blend around the physical crown centre as the camera tilts; isolated texture-array mipmaps keep neighbouring views from bleeding together. Shared seeded density masks connect trees with woodland ground cover. High/Ultra shadows also ground those trees with cast shadows; Low/Off avoids that pass. These scenery-only trees add no combat cover. Setting View distance / detail to Near disables distant forests.
 
 Scenery terrain and forests share a cached sky-visibility and sun-shadow map generated from the same height field as their geometry. It renders once when the map or lighting mood changes; switching moods reuses the forest batches. Ridge shadows continue across the playable boundary, while gameplay heights and visibility rules remain authoritative. Rain puddles are limited to gentle slopes.
+
+## Fire missions
+
+Every indirect-fire weapon shoots by a firing table (`FireMission`, `scripts/game/combat/fire_mission.gd`): the mortar
+teams, mortar pits, self-propelled howitzers, rocket trucks and the batteries behind the lines (155 mm, mortars,
+rockets, smoke).
+
+- **Aiming.** Press F (or the card's button) and the cursor shows what the fire direction centre would tell an
+  observer: each gun's reach (its nearest and farthest range), a dashed line from it to the target, a cross where
+  every round is aimed and the ground most of them fall in (twice the probable error, longer in range than across),
+  and in figures the range, bearing in mils, charge and elevation and time of flight. Out of range turns it red.
+- **Sheaf and rounds.** A click lays the mission on one spot (converged: a bunker, a gun), F again while aiming
+  opens it over an area (men in a field), and a drag lays it along a line (a trench, a treeline, a smoke screen).
+  Shift+wheel sets the rounds for an on-map gun (a mortar team 1-8, a pit 1-10, a howitzer 1-6); rocket launchers
+  only ever fire an area or a line. A battery behind the lines fires its fixed volleys: four 155s twice each, four
+  mortars three times, sixteen rockets; each volley's rounds arrive within a second of each other.
+- **Flight.** Mortars and howitzers fire the upper register on the lowest charge that reaches, so a near target is a
+  steep, long flight (a mortar 5-8 s, a howitzer 7-9 s, the batteries 9-12 s); the shell climbs as high as that time
+  in the air takes (g·T²/8).
+- **Dispersion.** Rounds fall normally distributed about their aim, not evenly over a disc: half within one probable
+  error, the odd one well off, with a gun's error in range two to three times its error in deflection. On top of
+  that, the first mission on new ground carries the gun's unregistered aiming error, shared by all its rounds; a
+  second mission within 45 m and two and a half minutes of the last keeps only a third of it, as an observer
+  correcting onto the target would.
+- **Feedback.** The radio calls "Shot, over" with the time of flight as the first round leaves, "Splash, over" five
+  seconds before it lands, and the crew call "Rounds complete". Each of your rounds in the air shows on the ground
+  where it was aimed, a ring closing as it comes down and the seconds left, turning to SPLASH in the last five.

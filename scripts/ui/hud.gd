@@ -2137,6 +2137,8 @@ func mode_text() -> String:
 	var inp := world.input
 	if inp == null:
 		return ""
+	if inp.aiming_fire_mission():
+		return fire_mission_text(inp)
 	if inp.ability.begins_with("support:") or inp.ability.begins_with("demo:"):
 		var k := inp.ability.get_slice(":", 1)
 		var shp := String(Defs.SUPPORT.get(k, {}).get("shape", "circle"))
@@ -2172,6 +2174,26 @@ func mode_text() -> String:
 			_:
 				return "Left-click: mortar fire mission (smoke)"
 	return ""
+
+
+## How a fire mission is aimed, in the mode line: what it is, its sheaf and
+## rounds, and the keys that change them.
+static func fire_mission_text(inp: PlayerInput) -> String:
+	var what := ""
+	var k := inp.ability.get_slice(":", 1) if inp.ability.contains(":") else ""
+	if k != "":
+		what = String(Defs.SUPPORT.get(k, {}).get("name", k))
+	else:
+		what = {"he": "Mortar fire mission (HE)", "smoke": "Mortar fire mission (smoke)", "illum": "Mortar fire mission (illumination)"}.get(inp.ability.get_slice("_", 1), "Fire mission")
+		if inp.ability == "arty_he":
+			what = "Artillery fire mission"
+	var sheaf := String({FireMission.POINT: "converged", FireMission.AREA: "open", FireMission.LINE: "linear"}.get(inp.fm_sheaf_now(), ""))
+	var keys := "drag for a linear sheaf"
+	if not inp.ability.ends_with("_illum") and k != "barrage" and inp.fm_gun() != "rockets":
+		keys += ", %s %s" % [Keys.label("fire_mission"), "screen / one spot" if k == "smoke" else "converged / open"]
+	if k == "" and not inp.ability.ends_with("_illum"):
+		keys += ", Shift+wheel rounds"
+	return "%s · %d rounds, %s sheaf: click the target, %s  -  right-click cancels" % [what, inp.fm_rounds_now(), sheaf, keys]
 
 
 func _update_card() -> void:
@@ -2263,7 +2285,7 @@ func _update_card() -> void:
 			_button("Base", "Build", "FOBs, barracks, factory, medic tent, research...", func() -> void: _card_page = "base")
 			_button("Defenses", "Build", "Trenches, sandbags, wire, mines, nests, mortar pits, bunkers...", func() -> void: _card_page = "def")
 			if key.contains(":mortar"):
-				_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds (25-140 m).", func() -> void: inp.ability = "mortar_he")
+				_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds, 25-140 m. Click for one spot, drag for a line; while aiming, %s again spreads them over an area and Shift+wheel sets the rounds. The crew call the shot and, five seconds out, the splash." % Keys.label("fire_mission"), func() -> void: inp.ability = "mortar_he")
 				_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func() -> void: inp.ability = "mortar_smoke")
 				_button("Mortar illum", "", "Fire mission: 2 star shells, one after the other, over a spot: flares on parachutes that light the ground for most of a minute. At night whoever is in their light is seen as far as by day, on both sides.", func() -> void: inp.ability = "mortar_illum")
 			if inp.selection_can_demolish():
@@ -2290,7 +2312,7 @@ func _update_card() -> void:
 		if key.contains(":xo"):
 			_button("Take back", Keys.label("take_back"), "Take the selected vehicles back from the XO.", func() -> void: inp.take_back())
 		if inp.selection_has_arty():
-			_button("Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there (they also fire on their own at anything your side has spotted).", func() -> void: inp.ability = "arty_he")
+			_button("Fire mission", Keys.label("fire_mission"), "Artillery: click a spot in range for a salvo there, or drag a line to spread it along one; while aiming, %s again opens the sheaf over an area and Shift+wheel sets the rounds. They also fire on their own at anything your side has spotted." % Keys.label("fire_mission"), func() -> void: inp.ability = "arty_he")
 		_button("Hold", Keys.label("hold"), "Stop moving.", func() -> void: inp.hold())
 		_button("Retreat", Keys.label("retreat"), "Drive back to the nearest FOB.", func() -> void: inp.retreat())
 		_vehicle_orders(inp)
@@ -2358,8 +2380,8 @@ func _update_card() -> void:
 				_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func() -> void: world.send_cmd({"t": "research", "building": sid2, "item": k}))
 		elif st.skind == "mortar_pit":
 			card_title.text = "Mortar pit · fires on spotted enemies"
-			_button("Fire HE", "", "Fire mission: 6 high-explosive rounds on a spot.", func() -> void: inp.ability = "pit_he")
-			_button("Fire smoke", "", "Fire mission: 6 smoke rounds to screen an area.", func() -> void: inp.ability = "pit_smoke")
+			_button("Fire HE", "", "Fire mission: 6 high-explosive rounds, 30-160 m. Click for one spot, drag for a line; while aiming, %s again spreads them over an area and Shift+wheel sets the rounds." % Keys.label("fire_mission"), func() -> void: inp.ability = "pit_he")
+			_button("Fire smoke", "", "Fire mission: 6 smoke rounds. Drag a line to lay a screen along it.", func() -> void: inp.ability = "pit_smoke")
 			_button("Fire illum", "", "Fire mission: 2 star shells over a spot, flares that light the ground for most of a minute. At night whoever is under them is seen as far as by day.", func() -> void: inp.ability = "pit_illum")
 		elif st.skind == "tunnel":
 			card_title.text = "Tunnel network"
