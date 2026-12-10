@@ -421,7 +421,8 @@ func _fire_mission_preview(inp: PlayerInput, mp: Vector2) -> void:
 	var what := "%s · %d RDS · %s" % [String(Defs.SUPPORT.get(k, {}).get("name", k)) if k != "" else String(HudPointerOverlay.ABILITY_LABELS.get(inp.ability, "Fire mission")), n, sheaf_name]
 	var code := ""
 	if k != "":
-		code = "AZ %04d · TOF %d S · %d SUP" % [FireMission.azimuth_mils(from, at), int(roundf(tof)), int(Defs.SUPPORT.get(k, {}).get("cost", 0))] if inp.ability.begins_with("support:") else "AZ %04d · TOF %d S · DEMO" % [FireMission.azimuth_mils(from, at), int(roundf(tof))]
+		# (the battery is kilometres back: its range and bearing are the fire direction centre's business)
+		code = ("TOF %d S · %d SUP" % [int(roundf(tof)), int(Defs.SUPPORT.get(k, {}).get("cost", 0))]) if inp.ability.begins_with("support:") else "TOF %d S · DEMO" % int(roundf(tof))
 	elif not ok:
 		code = "OUT OF RANGE %d-%d M" % [int(FireMission.gun(gid).min), int(FireMission.gun(gid).max)]
 	else:

@@ -4633,6 +4633,7 @@ func _man_tick(dt: float) -> void:
 				match st.skind:
 					StructureKind.MORTAR_PIT:
 						say("On the mortar!", true)
+						rotation.y = st.yaw  # (he takes the tube as it stands, laid on the pit's front)
 					StructureKind.AT_POST:
 						say("AT post manned!", true)
 					_:
@@ -4767,6 +4768,8 @@ func _mortar_pit_tick(dt: float, st: Structure) -> void:
 	posture = Post.CROUCH
 	act = Act.LAUNCH if world.time - last_shot_t < 0.7 else Act.IDLE
 	if world.time < mortar_cd:
+		if _pit_aim == Vector3.INF and st.fire_queue.is_empty():
+			_face(st.front_dir(), dt, 3.0)  # (between missions the tube is laid back on the pit's front)
 		return
 	if _pit_aim == Vector3.INF:
 		_pit_kind = "he"

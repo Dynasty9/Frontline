@@ -50,14 +50,14 @@ func _press(down: bool) -> void:
 ## orders, at the moments a commander's clicks would send them.
 func _orders_only() -> void:
 	var t := world.time
-	if _step == 0 and t >= 3.7:
+	if _step == 0 and t >= 3.0:
 		pit.queue_fire(TRENCH_A, "he", 0, {"sheaf": FireMission.LINE, "to": TRENCH_B})
 		_step = 3
-	elif _step == 3 and t >= 5.4:
+	elif _step == 3 and t >= 4.4:
 		how.fire_queue.append(FireMission.queue(world.combat.next_mission(), "howitzer", BUNKER, "he", {"sheaf": FireMission.POINT}))
 		how.arty_t = minf(how.arty_t, world.time)
 		_step = 5
-	elif _step == 5 and t >= 7.3:
+	elif _step == 5 and t >= 6.0:
 		world.rules._launch("artillery", 0, FIELD, Vector3(0, 0, -1), 0, {"sheaf": FireMission.AREA})
 		_step = 7
 
@@ -75,44 +75,44 @@ func _physics_process(_dt: float) -> void:
 		inp.debug_mouse = world.cam.cam.unproject_position(g)
 	match _step:
 		0:
-			if t >= 1.2:
+			if t >= 0.8:
 				# the mortar pit: onto the left end of the trench
 				inp.cancel_modes()
 				inp.sel_structure = pit.eid
 				inp.ability = "pit_he"
-				_glide(Vector3(10, 0, -40), TRENCH_A, 1.1)
+				_glide(Vector3(10, 0, -40), TRENCH_A, 0.9)
 				_step = 1
 		1:
-			if t >= 2.5:
+			if t >= 1.9:
 				_press(true)
 				_glide(TRENCH_A, TRENCH_B, 1.0)
 				_step = 2
 		2:
-			if t >= 3.7:
+			if t >= 3.0:
 				_press(false)
 				_step = 3
 		3:
-			if t >= 4.1:
+			if t >= 3.3:
 				# the howitzer: every round on the bunker
 				inp.sel_structure = 0
 				inp.sel_vehicles = [how.eid]
 				inp.ability = "arty_he"
-				_glide(TRENCH_B, BUNKER, 1.0)
+				_glide(TRENCH_B, BUNKER, 0.9)
 				_step = 4
 		4:
-			if t >= 5.4:
+			if t >= 4.4:
 				_press(true)
 				_press(false)
 				_step = 5
 		5:
-			if t >= 5.9:
+			if t >= 4.8:
 				# the 155s behind the lines, open over the men in the field
 				inp.sel_vehicles = []
 				inp.ability = "support:artillery"
-				_glide(BUNKER, FIELD, 1.0)
+				_glide(BUNKER, FIELD, 0.9)
 				_step = 6
 		6:
-			if t >= 7.3:
+			if t >= 6.0:
 				world.rules._launch("artillery", 0, FIELD, Vector3(0, 0, -1), 0, inp.battery_lay())
 				inp.cancel_modes()
 				inp.debug_mouse = Vector2(-1, -1)
