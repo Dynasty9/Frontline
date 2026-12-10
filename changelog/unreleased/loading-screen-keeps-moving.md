@@ -20,7 +20,7 @@ kind = "improved"
   during the battle, which used to stop the game for a moment each time.
 - The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no
   longer stalls while they are prepared.
-- The minimap is drawn behind the loading screen, a little each frame, instead of all at once on the first frame
-  of the battle, which stalled the game for a moment as the loading screen lifted.
+- The minimap is drawn behind the loading screen, so it is whole the moment the battle appears instead of being
+  painted in over its first second.
 - The last of the ground (the river banks, the roads and the water) is laid over three frames of the loading
   screen instead of one.
