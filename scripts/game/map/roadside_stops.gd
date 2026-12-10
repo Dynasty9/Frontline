@@ -80,8 +80,11 @@ static func _fuel(tg: TownGen, base: Vector3, n: Vector3, t: Vector3, brand: int
 	if not mg._house(shop, 10.0, 7.0, axis, 1.0, false, 0.15, entrances, false, plan):
 		return false
 	tg._d("awning", shop - n * 3.5, axis, Vector3(9.4, int(plan.get("color", -1)) + 1, tg.rng.randi() % 5))
-	tg._d("forecourt", fc, axis, Vector3(28.0, 0, 22.0))
-	tg._pave(fc, axis, Vector3(28.0, 0, 22.0))
+	# (the apron runs on up to the road's edge, as a station's does: no verge
+	# between the pumps and the traffic)
+	var apron := fc - n * 0.75
+	tg._d("forecourt", apron, axis, Vector3(28.0, 0, 23.5))
+	tg._pave(apron, axis, Vector3(28.0, 0, 23.5))
 	var cc := base + n * 7.0 - t * 2.0
 	tg._d("fuel_canopy", cc, axis, Vector3(brand, 15.0, 9.0))
 	for z: float in [-1.9, 1.9]:

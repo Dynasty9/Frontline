@@ -37,7 +37,7 @@ static func canopy(k: BuildingKit, brand: int, w: float, d: float, rng: RandomNu
 			k.box(Vector3(0.7, 0.22, 0.7), at + Vector3(0, 0.11, 0), "concrete", Color(0.6, 0.6, 0.57))
 	# the roof slab, its fascia: a band of the brand colour with a stripe of the
 	# second along its foot
-	k.box(Vector3(w, 0.18, d), Vector3(0, h + deep - 0.09, 0), "metal_dark", Color(0.34, 0.35, 0.36))
+	k.box(Vector3(w, 0.18, d), Vector3(0, h + deep - 0.09, 0), "paint", Color(0.5, 0.51, 0.52))
 	k.box(Vector3(w - 0.2, 0.06, d - 0.2), Vector3(0, h + 0.03, 0), "paint", WHITE, Vector3.ZERO, false)
 	for side: float in [-1.0, 1.0]:
 		k.box(Vector3(w + 0.1, deep, 0.08), Vector3(0, h + deep * 0.5, side * (d * 0.5 + 0.02)), "paint", c[0], Vector3.ZERO, false)
