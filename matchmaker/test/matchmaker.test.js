@@ -419,7 +419,19 @@ const pub = await start({ AUTH_BACKEND: 'memory', TRUST_PROXY: '1' }, { now: () 
 
 	test('the user object on sign-up, sign-in and /me', async () => {
 		const p = await player();
-		const fresh = { icon: 's01', avatar: 'insignia', github_avatar: null, hide_history: false, xp: 0, rank: 0, rank_xp: 0, next_xp: 150, battles: 0, wins: 0 };
+		const fresh = {
+			icon: 's01',
+			avatar: 'insignia',
+			github_avatar: null,
+			hide_history: false,
+			xp: 0,
+			rank: 0,
+			rank_xp: 0,
+			next_xp: 150,
+			battles: 0,
+			wins: 0,
+			suspended: null,
+		};
 		const keys = [
 			'avatar',
 			'battles',
@@ -433,6 +445,7 @@ const pub = await start({ AUTH_BACKEND: 'memory', TRUST_PROXY: '1' }, { now: () 
 			'next_xp',
 			'rank',
 			'rank_xp',
+			'suspended',
 			'wins',
 			'xp',
 		];
@@ -968,7 +981,20 @@ const perf = (over = {}) => ({
 	settings: { quality: 'High', resolution: '2560x1440', thread_model: 'separate', units: 480, map_m: 2048 },
 	columns: ['t', 'ms', 'p95', 'sim', 'gpu'],
 	rows: Array.from({ length: 700 }, (_, i) => [i, 19, 31, 6, 16, 999]),
-	hitches: [{ t: 120.5, ms: 140, cause: 'view scripts 90 ms, most of it soldiers', sim: 4, view: 90 }],
+	hitches: [
+		{
+			t: 120.5,
+			ms: 140,
+			cause: 'view scripts 90 ms, most of it soldiers',
+			sim: 4,
+			view: 90,
+			views: [
+				['soldiers', 60.2],
+				['hud', 9],
+			],
+			sims: [['soldiers', 3]],
+		},
+	],
 	errors: [{ text: 'Invalid mesh', where: 'mesh_add_surface (mesh_storage.cpp:300)', count: 2 }],
 });
 
@@ -1047,6 +1073,10 @@ const nodeMissing = (n) => ({
 		assert.equal(one.data.report.body.perf.rows.length, 600); // the last ten minutes, no more
 		assert.deepEqual(one.data.report.body.perf.rows.at(-1), [699, 19, 31, 6, 16]); // only the columns named
 		assert.equal(one.data.report.body.perf.hitches[0].cause, 'view scripts 90 ms, most of it soldiers');
+		assert.deepEqual(one.data.report.body.perf.hitches[0].views, [
+			['soldiers', 60.2],
+			['hud', 9],
+		]); // what the stutter went on, kept
 	});
 
 	test('a battle that ran badly is marked so', async () => {
@@ -1060,6 +1090,16 @@ const nodeMissing = (n) => ({
 		);
 		assert.equal((await s.call('POST', '/perf', { ...meta, perf: { summary: {} } })).status, 400);
 		assert.equal((await s.call('POST', '/perf', { ...meta })).status, 400);
+	});
+
+	test('a report sent twice (its answer lost) is kept once', async () => {
+		const before = (await s.call('GET', '/reports?kind=perf', undefined, dev)).data.reports.length;
+		const body = { ...meta, reason: 'battle', report_id: 'abc123def456', perf: perf() };
+		assert.equal((await s.call('POST', '/perf', body)).status, 200);
+		const again = await s.call('POST', '/perf', body);
+		assert.equal(again.status, 200);
+		assert.equal(again.data.duplicate, true);
+		assert.equal((await s.call('GET', '/reports?kind=perf', undefined, dev)).data.reports.length, before + 1);
 	});
 
 	test('only whoever holds the token reads the reports', async () => {
@@ -1078,7 +1118,7 @@ const nodeMissing = (n) => ({
 		};
 		const dev2 = await session('dev@example.test', 'Devo');
 		const player = await session('player@example.test', 'Grunt');
-		s2.auth.admins = new Set([(await s2.call('GET', '/me', undefined, dev2)).data.user.id]);
+		s2.auth.admins = new Set([s2.auth.users.get('dev@example.test').id]);
 		assert.equal((await s2.call('GET', '/reports', undefined, dev2)).status, 200);
 		assert.equal((await s2.call('GET', '/errors', undefined, dev2)).status, 200);
 		assert.equal((await s2.call('GET', '/reports', undefined, player)).status, 403);

@@ -2200,8 +2200,11 @@ static var slicer: Object = null
 
 
 static func breathe() -> void:
-	if slicer != null:
-		slicer.check()
+	# (read once: another thread can end its slice and clear it between a
+	# check and the call)
+	var s: Object = slicer
+	if s != null:
+		s.check()
 
 
 ## Parts written straight into merged meshes, for a model that knows as it goes

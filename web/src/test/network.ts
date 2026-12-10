@@ -29,6 +29,10 @@ export type Answers = {
   battles?: Record<string, BattleHead[]>
   careers?: Record<string, Career>
   reports?: Record<string, Battle[]>
+  /** /me says the signed-in player is a developer */
+  admin?: boolean
+  /** the admin routes' answers, by "METHOD /path" (a change with none answers {ok: true}) */
+  adminRoutes?: Record<string, unknown>
 }
 
 /** What the matchmaker's public routes (players.js) answer, from the stand-in's answers; undefined for any other route. */
@@ -88,6 +92,12 @@ export function mockMatchmaker(answers: Answers) {
             : {},
           { status: answers.viewer ? 200 : 404 }
         )
+      if (url.pathname.startsWith("/admin/")) {
+        if (!answers.adminRoutes) return Response.json({ error: "That account is not a developer." }, { status: 403 })
+        const a = answers.adminRoutes?.[route]
+        if (a !== undefined) return Response.json(a)
+        return method === "GET" ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ ok: true })
+      }
       const pub = method === "GET" ? publicAnswer(answers, url) : undefined
       if (pub) return pub
       if (route === "POST /auth/exchange" && answers.exchange) {
@@ -108,7 +118,7 @@ export function mockMatchmaker(answers: Answers) {
           : route === "GET /health"
             ? answers.health
             : route === "GET /me"
-              ? me && { user: me }
+              ? me && { user: me, admin: answers.admin === true }
               : route === "POST /auth/logout"
                 ? { ok: true }
                 : undefined
