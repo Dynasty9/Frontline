@@ -189,7 +189,7 @@ static func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t
 	# (a stone's top stands some two thirds of its size above the ground)
 	var s := minf(lerpf(0.45, 0.85, toe) * rng.randf_range(0.75, 1.25) * heavy, room / 0.7)
 	var size := Vector3(s * rng.randf_range(0.85, 1.25), s * rng.randf_range(0.55, 0.8), s * rng.randf_range(0.75, 1.05)) * 0.5
-	var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3))
+	var orient := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.35, 0.35)) * Basis(Vector3.FORWARD, rng.randf_range(-0.3, 0.3))
 	# (bedded in: a third of it under the stones and the silt round it; the
 	# odd one sits up on the others)
 	var lift := size.y * (0.35 if rng.randf() < 0.8 else 0.85)
@@ -204,7 +204,7 @@ static func _stone(chunks: Dictionary, rng: RandomNumberGenerator, p: Vector3, t
 			cs.append([])
 		chunks[key] = [xs, cs]
 	var m := rng.randi() % kinds
-	chunks[key][0][m].append(Transform3D(basis * Basis.from_scale(size), Vector3(p.x, lift, p.z)))
+	chunks[key][0][m].append(Transform3D(orient * Basis.from_scale(size), Vector3(p.x, lift, p.z)))
 	chunks[key][1][m].append(Color(col.r * k, col.g * k, col.b * k, rng.randf()))
 
 

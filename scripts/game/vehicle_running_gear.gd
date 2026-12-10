@@ -46,7 +46,7 @@ static func axle(k: VehicleModels, parent: Node3D, center: Vector3, width: float
 ## `rotation` turns the whole tank about its centre (one sitting askew, or on a
 ## sloped fender), its axes then the tank's own; zero builds it straight in the
 ## parent's axes as before.
-static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, round := true, rotation := Vector3.ZERO) -> void:
+static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, side: float, mat: String, col: Variant = null, rounded := true, rotation := Vector3.ZERO) -> void:
 	var p := parent
 	var c := center
 	if rotation != Vector3.ZERO:
@@ -55,15 +55,15 @@ static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 		c = Vector3.ZERO
 	var s := 1.0 if side >= 0.0 else -1.0
 	var straps := [-size.z * 0.28, size.z * 0.28]
-	if round:
+	if rounded:
 		VehicleEquipment.vessel(k, p, c, size, straps, mat, col, false)
 	else:
 		k._add(p, BevelMesh.make(size, minf(0.03, minf(size.x, size.y) * 0.1)), mat, col, c)
 		for z: float in straps:
 			k._box(p, Vector3(size.x + 0.012, size.y + 0.012, 0.04), c + Vector3(0, 0, z), "metal_dark")
 	var shoulder := Vector3(s * 0.45, 0.89, 0).normalized()
-	var cap_at := c + Vector3(shoulder.x * size.x * 0.5, shoulder.y * size.y * 0.5, -size.z * 0.3) if round else c + Vector3(s * size.x * 0.25, size.y * 0.5, -size.z * 0.3)
-	VehicleFittings.filler(k, p, cap_at, minf(0.05, size.x * 0.12), shoulder if round else Vector3.UP)
+	var cap_at := c + Vector3(shoulder.x * size.x * 0.5, shoulder.y * size.y * 0.5, -size.z * 0.3) if rounded else c + Vector3(s * size.x * 0.25, size.y * 0.5, -size.z * 0.3)
+	VehicleFittings.filler(k, p, cap_at, minf(0.05, size.x * 0.12), shoulder if rounded else Vector3.UP)
 	for z: float in straps:
 		k._box(p, Vector3(0.03, size.y * 0.8, 0.08), c + Vector3(-s * (size.x * 0.5 + 0.015), 0, z), "metal_dark")
 	VehicleBody.fastener(k, p, c + Vector3(0, -size.y * 0.5 - 0.002, size.z * 0.3), Vector3.DOWN, 0.014)

@@ -253,7 +253,7 @@ func _movement_speed(running: bool) -> float:
 func _animate_character(dt: float) -> void:
 	driver.advance(dt, soldier.global_basis.inverse() * body.velocity, crouching, body.is_on_floor())
 
-func _prepare_movement(_dt: float, _input: Vector2) -> void:
+func _prepare_movement(_dt: float, _input_v: Vector2) -> void:
 	pass
 
 func _collision_height() -> float:

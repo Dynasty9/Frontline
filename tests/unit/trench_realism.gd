@@ -5,7 +5,7 @@ class ClearCombat extends Combat:
 
 class CoverProbe extends Soldier:
 	var sought := false
-	func _seek_cover(_anchor: Vector3, _radius: float, _threats: Array) -> void:
+	func _seek_cover(_anchor: Vector3, _radius: float, _threat_list: Array) -> void:
 		sought = true
 
 

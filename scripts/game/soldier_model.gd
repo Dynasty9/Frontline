@@ -144,16 +144,16 @@ static func clip_files() -> PackedStringArray:
 	return out
 
 
-func build(utype: String, team: int, seed: int) -> void:
+func build(utype: String, team: int, rng_seed: int) -> void:
 	# (his parts take the men's copies of their materials, lifted from afar)
 	var was_man := Mats.for_man
 	var was_team := Mats.for_team
 	Mats.for_man = true
 	Mats.for_team = team
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	seedf = float(seed % 997) * 0.731
-	dvar = int(seed / 7) % 3
+	rng.seed = rng_seed
+	seedf = float(rng_seed % 997) * 0.731
+	dvar = int(rng_seed / 7) % 3
 	var u: Dictionary = Defs.UNITS.get(utype, {})
 	var bearer: bool = u.get("bearer", false)
 	var is_crew: bool = u.get("crew", false)
@@ -350,7 +350,7 @@ func build(utype: String, team: int, seed: int) -> void:
 		var role_prop := gun if utype != "rifleman" else null
 		skinned.camo_pattern = k.swat_pattern
 		skinned.camo_gear = k.swat_gear
-		skinned.camo_seed = Vector2(float(seed % 101) * 0.37, float(seed % 89) * 0.53)
+		skinned.camo_seed = Vector2(float(rng_seed % 101) * 0.37, float(rng_seed % 89) * 0.53)
 		skinned.side_key = Mats.man_key(team)
 		if skinned.build(MocapCharacter.CLIPS, role_prop):
 			skinned.bind_procedural(self)
@@ -959,7 +959,7 @@ func _shemagh(c: Color) -> void:
 
 
 ## A scarf round the neck.
-func _scarf(k: Dictionary) -> void:
+func _scarf(_k: Dictionary) -> void:
 	_p(head, BodyMesh.loft([_rg(-0.04, 0.085, 0.08, 0.085), _rg(0.02, 0.08, 0.075, 0.08), _rg(0.04, 0.07, 0.068, 0.072)], 12), "fabric",
 		[Color(0.52, 0.47, 0.38), Color(0.28, 0.28, 0.26), Color(0.4, 0.17, 0.14), Color(0.34, 0.35, 0.27)][int(seedf * 10.0) % 4])
 
@@ -979,7 +979,7 @@ func _soft_cap(c: Color, cross: bool) -> void:
 ## front sight, barrel and flash hider, buffer tube and collapsible stock.
 ## Gun space: forward -z, the bore 2 cm above the receiver's centreline.
 ## (static: the first-person view builds the commander's rifle with it too)
-static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, fore_z := -0.3) -> void:
+static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, fore_z_v := -0.3) -> void:
 	var hg := 0.16 if short else 0.22  # handguard length
 	var bz := -0.4 if short else -0.52  # muzzle
 	Res.mi(g, Res.box(Vector3(0.032, 0.07, 0.2)), Res.mat(poly), Vector3(0, -0.02, -0.03), Vector3.ZERO, false)
@@ -1004,7 +1004,7 @@ static func m4(g: Node3D, poly: Color, furn: Color, steel: Color, short: bool, f
 	Res.mi(g, Res.box(Vector3(0.02, 0.012, hg)), Res.mat(steel), Vector3(0, 0.049, hz), Vector3.ZERO, false)
 	for sx: float in [-1.0, 1.0]:
 		Res.mi(g, Res.box(Vector3(0.012, 0.02, hg * 0.8)), Res.mat(steel), Vector3(sx * 0.028, 0.02, hz), Vector3.ZERO, false)
-	Res.mi(g, Res.box(Vector3(0.026, 0.075, 0.03)), Res.mat(furn), Vector3(0, -0.04, fore_z), Vector3(0.1, 0, 0), false)
+	Res.mi(g, Res.box(Vector3(0.026, 0.075, 0.03)), Res.mat(furn), Vector3(0, -0.04, fore_z_v), Vector3(0.1, 0, 0), false)
 	if not short:
 		Res.mi(g, Res.box(Vector3(0.012, 0.055, 0.02)), Res.mat(poly), Vector3(0, 0.06, -0.39), Vector3.ZERO, false)
 	Res.mi(g, Res.cyl(0.009, 0.009, absf(bz) - 0.15 - hg, 6), Res.mat(steel), Vector3(0, 0.02, (bz + 0.02 - 0.15 - hg) * 0.5), Vector3(PI / 2, 0, 0), false)
@@ -1884,9 +1884,9 @@ func _bend(hy: float) -> void:
 ## Kneeling with the hips at hy: the back knee on the ground, the front foot
 ## flat - up on the knee, or sat back on the heel.
 func _kneel_legs(hy: float) -> void:
-	var tr := acos(clampf((hy - 0.12) / 0.45, 0.0, 1.0))
-	t_thr = Vector3(tr, 0, 0.05)
-	t_shr = Vector3(-PI * 0.5 - tr + 0.02, 0, 0)
+	var tr_v := acos(clampf((hy - 0.12) / 0.45, 0.0, 1.0))
+	t_thr = Vector3(tr_v, 0, 0.05)
+	t_shr = Vector3(-PI * 0.5 - tr_v + 0.02, 0, 0)
 	var v := clampf((hy - 0.56) * 1.5, -0.35, 0.1)
 	var u := acos(clampf((hy - 0.1) / 0.45 - cos(v), -1.0, 1.0))
 	t_thl = Vector3(u, 0, -0.06)

@@ -56,7 +56,6 @@ var gunfx: GunFx
 var talk: Array = []  # what's being said right now: [eid, text, born msec, seconds]; the HUD draws it
 var moods: Array = []  # feelings showing right now: [eid, Personality.MOOD_*, born msec]; the HUD draws them
 var _movers: Array = []  # [node, vel, spin, t, life, rest]
-var _craters: Array = []
 var _lights: Array = []
 var _light_i := 0
 var vfx: Vfx

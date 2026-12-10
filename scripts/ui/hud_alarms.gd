@@ -110,7 +110,7 @@ func _draw() -> void:
 			a = 0.0
 		var r := Rect2(0, y, HudOrbat.W, HudOrbat.ROW_H)
 		var col := UiKit.BAD if String(it[1]) in ["ROUTING", "IMMOBILISED", "BADLY DAMAGED"] else UiKit.WARN
-		var name := ""
+		var nm := ""
 		var team := w.local_team
 		var sym: Array = ["inf", ""]
 		var mine := false
@@ -121,21 +121,21 @@ func _draw() -> void:
 					mem.append(s)
 			if mem.is_empty():
 				continue
-			name = Squad.callsign_of(team, id)
+			nm = Squad.callsign_of(team, id)
 			sym = MapSymbols.squad_symbol(mem)
 			mine = w.input.is_mine(mem[0])
 		else:
 			var v = w.entity(id)
 			if v == null or not (v is Vehicle):
 				continue
-			name = String(v.display_name())
+			nm = String(v.display_name())
 			sym = MapSymbols.vehicle_symbol(v.vkind)
 			mine = w.input.is_mine(v)
 		_rows.append([r, kind, id, mine])
 		draw_rect(r, UiKit.fa(UiKit.INK, 0.55 * a))
 		draw_rect(Rect2(r.position.x, r.position.y + 3.0, 2.0, r.size.y - 6.0), UiKit.fa(col, a))
 		MapSymbols.nato(self, Vector2(15, y + HudOrbat.ROW_H * 0.5), 17.0, true, team, sym[0], "", a)
-		var x := 30.0 + UiKit.caps_at(self, Vector2(30, y + 17), name, 13, UiKit.fa(UiKit.TEXT, a))
+		var x := 30.0 + UiKit.caps_at(self, Vector2(30, y + 17), nm, 13, UiKit.fa(UiKit.TEXT, a))
 		UiKit.mono_at(self, Vector2(maxf(x + 12.0, 128.0), y + 17), String(it[1]), 12, UiKit.fa(col, a))
 		y += HudOrbat.ROW_H + 2.0
 	mouse_filter = Control.MOUSE_FILTER_STOP if not _rows.is_empty() and alpha > 0.5 else Control.MOUSE_FILTER_IGNORE

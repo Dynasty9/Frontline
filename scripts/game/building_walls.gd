@@ -270,8 +270,8 @@ static func _crown(length: float, width: float, col: Color, layout: int) -> Arra
 	for i in bed.size() - 1:
 		var a: Vector2 = bed[i]
 		var b: Vector2 = bed[i + 1]
-		var face := [Vector3(x0, a.y, a.x), Vector3(x1, a.y, a.x), Vector3(x1, b.y, b.x), Vector3(x0, b.y, b.x)]
-		_solid(v, n, c, mortar, face, [[0, 1, 2, 3]], Vector3(0, -1, 0), 0.0)
+		var face_v := [Vector3(x0, a.y, a.x), Vector3(x1, a.y, a.x), Vector3(x1, b.y, b.x), Vector3(x0, b.y, b.x)]
+		_solid(v, n, c, mortar, face_v, [[0, 1, 2, 3]], Vector3(0, -1, 0), 0.0)
 	# the stones, end to end; the first and last stop flush with the wall's
 	# ends, so walls laid in a line run on unbroken
 	var x := x0
@@ -350,9 +350,9 @@ static func _stone(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 ## faces meeting there: 0 flat facets, 1 shaded round.
 static func _solid(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, col: Color, pts: Array, faces: Array, inside: Vector3, smooth: float) -> void:
 	var normals := []
-	var corner := []
-	corner.resize(pts.size())
-	corner.fill(Vector3.ZERO)
+	var corner_v := []
+	corner_v.resize(pts.size())
+	corner_v.fill(Vector3.ZERO)
 	for f: Array in faces:
 		var a: Vector3 = pts[f[0]]
 		var b: Vector3 = pts[f[1]]
@@ -365,7 +365,7 @@ static func _solid(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 		fn = fn.normalized()
 		normals.append(fn)
 		for i: int in f:
-			corner[i] += fn
+			corner_v[i] += fn
 	for fi in faces.size():
 		var f: Array = faces[fi]
 		var fn: Vector3 = normals[fi]
@@ -388,7 +388,7 @@ static func _solid(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorA
 				i2 = sw
 			for i: int in [i0, i1, i2]:
 				v.append(pts[i])
-				n.append(fn.lerp((corner[i] as Vector3).normalized(), smooth).normalized())
+				n.append(fn.lerp((corner_v[i] as Vector3).normalized(), smooth).normalized())
 				c.append(col)
 
 

@@ -53,7 +53,6 @@ var _tread_prints: MultiMesh
 var _next_print := 0
 var _decals: Array = []  # [decal, t, life, initial strength]
 var _burners: Array = []  # [node, target, t, life]
-var _smokes: Array = []
 var _plumes := {"M": [], "L": []}  # [node, t, emit seconds, life] - smoke that hangs over a strike
 var _late_clods: Array = []  # [pos, size, t] clods that land once the debris comes down
 var _rig_check_t := 0.0
@@ -115,9 +114,9 @@ func prewarm(at: Vector3) -> void:
 	(cm.material_overlay as ShaderMaterial).set_shader_parameter("glow", 0.5)
 	add_child(cm)
 	cm.global_position = p
-	var tr := make_trail()
-	add_child(tr)
-	tr.global_position = p
+	var trail := make_trail()
+	add_child(trail)
+	trail.global_position = p
 	var flare := make_flare_trail()
 	add_child(flare)
 	flare.global_position = p
@@ -145,7 +144,7 @@ func prewarm(at: Vector3) -> void:
 		b.queue_free()
 		ss.queue_free()
 		cm.queue_free()
-		tr.queue_free())
+		trail.queue_free())
 	get_tree().create_timer(0.6).timeout.connect(flare.queue_free)
 
 
@@ -1439,8 +1438,8 @@ func tread_print(at: Vector3, forward: Vector3, width: float, pitch: float) -> v
 	ahead.y = (world.ground_y(at + ahead * pitch) - at.y) / pitch
 	across.y = (world.ground_y(at + across * width) - at.y) / width
 	at.y += 0.018
-	var basis := Basis.looking_at(ahead, across.cross(ahead)).scaled_local(Vector3(width, 1, pitch))
-	_tread_prints.set_instance_transform(_next_print, Transform3D(basis, at))
+	var orient := Basis.looking_at(ahead, across.cross(ahead)).scaled_local(Vector3(width, 1, pitch))
+	_tread_prints.set_instance_transform(_next_print, Transform3D(orient, at))
 	_next_print = (_next_print + 1) % _tread_prints.instance_count
 	if _tread_prints.visible_instance_count < _tread_prints.instance_count:
 		_tread_prints.visible_instance_count += 1
@@ -1586,12 +1585,12 @@ func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ri in RINGS:
 		for si in SEGS:
-			var quad: Array[Vector2] = []
+			var quad_v: Array[Vector2] = []
 			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 				var a := float(si + c.x) * TAU / float(SEGS)
 				var d := r * float(ri + c.y) / float(RINGS)
-				quad.append(Vector2(cos(a), sin(a)) * d)
-			for q: Vector2 in quad:
+				quad_v.append(Vector2(cos(a), sin(a)) * d)
+			for q: Vector2 in quad_v:
 				var y := 0.0
 				if world:
 					y = world.ground_y(centre + Vector3(q.x, 0.0, q.y)) - centre.y
@@ -1888,13 +1887,13 @@ func firebrand(from: Vector3, to: Vector3) -> void:
 	pm.color_ramp = _ramp([0.0, 0.4, 1.0], [Color(1, 1, 1, 1), Color(1, 0.6, 0.3, 0.8), Color(1, 0.4, 0.15, 0)])
 	var q := QuadMesh.new()
 	q.size = Vector2(0.05, 0.12)
-	var tr := _sys(14, 0.55, pm, spark_mat, q)
-	tr.one_shot = false
-	tr.explosiveness = 0.0
-	tr.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	tr.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	tr.visibility_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
-	var h := part(tr)
+	var trail := _sys(14, 0.55, pm, spark_mat, q)
+	trail.one_shot = false
+	trail.explosiveness = 0.0
+	trail.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	trail.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	trail.visibility_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	var h := part(trail)
 	add_child(h)
 	h.global_position = from
 	set_emitting(h, true)
@@ -2345,7 +2344,8 @@ func make_dust(size: float, track := false) -> GeometryInstance3D:
 ## the billow behind it where the air doesn't carry the dust itself.
 static func set_dust(d: GeometryInstance3D, on: bool) -> void:
 	set_emitting(d, on)
-	var b: GeometryInstance3D = d.get_meta(&"billow", null)
+	# (get_meta with a null default still complains about a missing key)
+	var b: GeometryInstance3D = d.get_meta(&"billow") if d.has_meta(&"billow") else null
 	if b:
 		set_emitting(b, on and not (Settings.get_v("vol_fog") and not gl))
 

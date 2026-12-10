@@ -223,11 +223,11 @@ func _build(a: float) -> void:
 			if i > 0:
 				# (each end of a length turned its own way: the glint is a bead
 				# somewhere along it, where the turn passes through the cone)
-				var tan := (p - prev).normalized()
-				_im.surface_set_normal((tan + prev_k).normalized())
+				var tangent := (p - prev).normalized()
+				_im.surface_set_normal((tangent + prev_k).normalized())
 				_im.surface_set_color(Color(1, 1, 1, a))
 				_im.surface_add_vertex(prev)
-				_im.surface_set_normal((tan + k).normalized())
+				_im.surface_set_normal((tangent + k).normalized())
 				_im.surface_set_color(Color(1, 1, 1, a))
 				_im.surface_add_vertex(p)
 			prev = p

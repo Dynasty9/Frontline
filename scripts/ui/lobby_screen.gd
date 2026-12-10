@@ -451,10 +451,10 @@ func refresh() -> void:
 			if locked < 0:
 				rows.add_child(_open_row("Open seats", "Either side", "%d OPEN" % open))
 			else:
-				var show := mini(open, 3)
-				for i in show:
+				var showing := mini(open, 3)
+				for i in showing:
 					var rest := open - i
-					rows.add_child(_open_row("Open seats", "", "%d MORE" % rest) if i == show - 1 and rest > 1 else _open_row("Open seat", "", "OPEN"))
+					rows.add_child(_open_row("Open seats", "", "%d MORE" % rest) if i == showing - 1 and rest > 1 else _open_row("Open seat", "", "OPEN"))
 		# how many are on it: of the seats, where they're all on this side
 		(col.count as Label).text = ("%d/%d" % [ids.size(), seats]) if locked == t else ("AI" if not players_here else str(ids.size()))
 		var note := ""
@@ -597,16 +597,16 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 	# the insignia they wear, and their rank (signed-in players)
 	var pic := String(p.get("icon", ""))
 	if pic != "":
-		var tr := TextureRect.new()
-		tr.texture = Insignia.texture(pic, 128)
-		tr.custom_minimum_size = Vector2(22, 22)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tr.mouse_filter = Control.MOUSE_FILTER_PASS
-		tr.tooltip_text = "%s, rank %d. Wearing %s." % [Insignia.rank_name(int(p.get("rank", 0))), int(p.get("rank", 0)), String(Insignia.find(pic).get("n", ""))]
-		h.add_child(tr)
+		var rect := TextureRect.new()
+		rect.texture = Insignia.texture(pic, 128)
+		rect.custom_minimum_size = Vector2(22, 22)
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rect.mouse_filter = Control.MOUSE_FILTER_PASS
+		rect.tooltip_text = "%s, rank %d. Wearing %s." % [Insignia.rank_name(int(p.get("rank", 0))), int(p.get("rank", 0)), String(Insignia.find(pic).get("n", ""))]
+		h.add_child(rect)
 	var nm := UiKit.caps(String(p.name), 13, UiKit.TEXT, 600, 1)
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -619,8 +619,8 @@ func _player_row(id: int, p: Dictionary, host: bool, now: float) -> Control:
 	if me:
 		_code(h, "YOU", UiKit.ACCENT)
 	if id != Net.host_id():
-		var ready := bool(p.get("ready", false))
-		_code(h, "READY" if ready else "NOT READY", UiKit.GOOD if ready else UiKit.FAINT)
+		var is_ready := bool(p.get("ready", false))
+		_code(h, "READY" if is_ready else "NOT READY", UiKit.GOOD if is_ready else UiKit.FAINT)
 	if host and id != Net.host_id():
 		var k := UiKit.button("×", "quiet", 22, 22)
 		k.tooltip_text = "Remove %s from the battle" % String(p.name)

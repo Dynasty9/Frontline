@@ -237,14 +237,14 @@ func exit() -> void:
 		post.set_shader_parameter("grain", _saved.shader[1])
 		post.set_shader_parameter("tint", _saved.shader[2])
 		var ca := a.cam_attr
-		var d: Array = _saved.dof
-		ca.dof_blur_far_enabled = bool(d[0])
-		ca.dof_blur_far_distance = float(d[1])
-		ca.dof_blur_far_transition = float(d[2])
-		ca.dof_blur_near_enabled = bool(d[3])
-		ca.dof_blur_near_distance = float(d[4])
-		ca.dof_blur_near_transition = float(d[5])
-		ca.dof_blur_amount = float(d[6])
+		var d2: Array = _saved.dof
+		ca.dof_blur_far_enabled = bool(d2[0])
+		ca.dof_blur_far_distance = float(d2[1])
+		ca.dof_blur_far_transition = float(d2[2])
+		ca.dof_blur_near_enabled = bool(d2[3])
+		ca.dof_blur_near_distance = float(d2[4])
+		ca.dof_blur_near_transition = float(d2[5])
+		ca.dof_blur_amount = float(d2[6])
 		a.look_override = _saved.look_override
 		a._apply_cinematic()
 	if not _compatibility():
@@ -435,8 +435,8 @@ func _fly(dt: float) -> void:
 	var ground := world.ground_y(pos)
 	var spd := clampf(4.0 + (pos.y - ground) * 0.6, 4.0, 90.0) * float(Settings.get_v("cam_speed"))
 	spd *= (3.0 if fast else 1.0) * (0.2 if slow else 1.0)
-	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
-	var target := (look.x * want.x + look.z * want.z).limit_length(1.0) * spd + Vector3.UP * want.y * spd
+	var look_v := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var target := (look_v.x * want.x + look_v.z * want.z).limit_length(1.0) * spd + Vector3.UP * want.y * spd
 	_vel = _vel.lerp(target, 1.0 - exp(-dt * 9.0))
 	if want == Vector3.ZERO and _vel.length_squared() < 0.0004:
 		_vel = Vector3.ZERO

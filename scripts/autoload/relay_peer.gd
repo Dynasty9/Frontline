@@ -99,7 +99,7 @@ func _get_packet_channel() -> int:
 
 
 func _get_packet_mode() -> MultiplayerPeer.TransferMode:
-	return int(_in[0][2]) if not _in.is_empty() else MultiplayerPeer.TRANSFER_MODE_RELIABLE
+	return int(_in[0][2]) as MultiplayerPeer.TransferMode if not _in.is_empty() else MultiplayerPeer.TRANSFER_MODE_RELIABLE
 
 
 func _get_packet_script() -> PackedByteArray:

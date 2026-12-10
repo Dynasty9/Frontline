@@ -1057,7 +1057,7 @@ func _update_calm(rdt: float) -> void:
 	_reveal_t += rdt
 	var mp: Vector2 = world.input._mouse() if world.input else root.get_global_mouse_position()
 	var vs := root.size
-	var hide := bool(Settings.get_v("hud_hide"))
+	var hidden := bool(Settings.get_v("hud_hide"))
 	# everything up: as the battle opens, on the tactical map, behind a dialog
 	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
 		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
@@ -1072,7 +1072,7 @@ func _update_calm(rdt: float) -> void:
 	for k: String in reveal:
 		var want := 1.0
 		if not (all_up or bool(awake[k])):
-			if hide:
+			if hidden:
 				want = 0.0
 			elif k == "left" and Settings.get_v("hud_calm"):
 				want = CALM_ALPHA
@@ -1082,7 +1082,7 @@ func _update_calm(rdt: float) -> void:
 			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
 			changed = true
 	alarms.position = orbat.position
-	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
+	alarms.alpha = (1.0 - float(reveal["left"])) if hidden else 0.0
 	alarms.tick(rdt)
 	toasts.reveal = float(reveal["right"])
 	if not changed:
@@ -1696,7 +1696,7 @@ func _on_battle_reported(rep: Dictionary) -> void:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(320, 4)
 	bar.max_value = maxf(1.0, Online.next_xp - Online.rank_xp) if Online.next_xp > 0 else 1.0
-	bar.value = (Online.xp - Online.rank_xp) if Online.next_xp > 0 else 1.0
+	bar.value = float(Online.xp - Online.rank_xp) if Online.next_xp > 0 else 1.0
 	bar.add_theme_stylebox_override("background", UiKit.box(Color(1, 1, 1, 0.08), 2, Color(0, 0, 0, 0), 0, 0.0))
 	bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.ACCENT, 2, Color(0, 0, 0, 0), 0, 0.0))
 	_xp_box.add_child(bar)
@@ -1977,8 +1977,8 @@ const _FIRE_WORDS := ["Strike", "Gun", "Run", "Gunship", "Strafe", "Drone", "Rec
 	"Mortars", "Smoke", "Airstrike", "Bombing", "Rockets", "Missile", "Salvo", "Cluster", "Napalm", "Strike.", "Rocket", "Helicopter"]
 
 
-static func fire_short(name: String) -> String:
-	var tok := name.split(" ")
+static func fire_short(nm: String) -> String:
+	var tok := nm.split(" ")
 	var out := [tok[0]]
 	for i in range(1, tok.size()):
 		var w := String(tok[i])
@@ -2061,7 +2061,7 @@ func _fire_key(b: Button, k: String) -> void:
 
 
 ## A row of the fire support list: its name, and its state at the end.
-func _fire_row(name: String, tip: String, cb: Callable) -> Button:
+func _fire_row(nm: String, tip: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 24)
@@ -2083,7 +2083,7 @@ func _fire_row(name: String, tip: String, cb: Callable) -> Button:
 	row.offset_right = -2
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	var l := UiKit.caps(name, 12, UiKit.TEXT, 600, 1)
+	var l := UiKit.caps(nm, 12, UiKit.TEXT, 600, 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2357,11 +2357,11 @@ func _update_card() -> void:
 				var u: Dictionary = Defs.UPGRADES[k]
 				if not lt in u.teams or k in have:
 					continue
-				var ready := true
+				var is_ready := true
 				for rq in Defs.requires_of(k):
 					if not rq in have:
-						ready = false
-				if not ready:
+						is_ready = false
+				if not is_ready:
 					continue
 				var sid2 := st.eid
 				_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func() -> void: world.send_cmd({"t": "research", "building": sid2, "item": k}))

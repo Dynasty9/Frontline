@@ -110,17 +110,17 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 			for s: float in [-1.0, 1.0]:
 				k._box(r, Vector3(0.08, 0.26, 0.42), Vector3(s * 0.17, 0, -6.92), "gunmetal_w")
 			k._cyl(r, 0.115, 0.115, 0.49, Vector3(0, 0, -6.905), X90, "paint", OLIVE, 12))
-		var k := kit(burnt)
-		assert(VehicleWeapons.muzzle_brake(k, k.root, Vector3(0, 0, -6.66), Vector3(0, 0, -7.15), Vector2(0.42, 0.36), "double", "gunmetal_w", null, 0.115) == Vector3(0, 0, -7.15))
-		check_part(k, env.grow(0.006), "muzzle_brake double, side plates")
+		var kt := kit(burnt)
+		assert(VehicleWeapons.muzzle_brake(kt, kt.root, Vector3(0, 0, -6.66), Vector3(0, 0, -7.15), Vector2(0.42, 0.36), "double", "gunmetal_w", null, 0.115) == Vector3(0, 0, -7.15))
+		check_part(kt, env.grow(0.006), "muzzle_brake double, side plates")
 		# Scorcher: the same brake without side plates.
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			for z: float in [-6.35, -6.68]:
 				k._add(r, VehicleFittings._ring(0.11, 0.18), "gunmetal_w", null, Vector3(0, 0, z), X90, Vector3(1, 0.7, 1))
 			k._cyl(r, 0.11, 0.11, 0.45, Vector3(0, 0, -6.555), X90, "paint", OLIVE, 12))
-		k = kit(burnt)
-		assert(VehicleWeapons.muzzle_brake(k, k.root, Vector3(0, 0, -6.33), Vector3(0, 0, -6.78), Vector2(0.36, 0.36), "double", "gunmetal_w", null, 0.11) == Vector3(0, 0, -6.78))
-		check_part(k, env.grow(0.006), "muzzle_brake double")
+		kt = kit(burnt)
+		assert(VehicleWeapons.muzzle_brake(kt, kt.root, Vector3(0, 0, -6.33), Vector3(0, 0, -6.78), Vector2(0.36, 0.36), "double", "gunmetal_w", null, 0.11) == Vector3(0, 0, -6.78))
+		check_part(kt, env.grow(0.006), "muzzle_brake double")
 		# AC-130 M102: the box brake on a gun trained out to port, depressed.
 		var dep := 0.1
 		var dn := Vector3(-cos(dep), -sin(dep), 0)
@@ -129,15 +129,15 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 			k._box(r, Vector3(0.5, 0.32, 0.4), mb, "gunmetal_w", null, Vector3(0, 0, dep))
 			for f: float in [-0.12, 0.12]:
 				k._box(r, Vector3(0.13, 0.22, 0.412), mb + dn * f, "plain_dark", null, Vector3(0, 0, dep), false))
-		k = kit(burnt)
-		assert(VehicleWeapons.muzzle_brake(k, k.root, mb - dn * 0.25, mb + dn * 0.25, Vector2(0.4, 0.32), "box", "gunmetal_w", null, 0.1) == mb + dn * 0.25)
-		check_part(k, env.grow(0.006), "muzzle_brake box")
+		kt = kit(burnt)
+		assert(VehicleWeapons.muzzle_brake(kt, kt.root, mb - dn * 0.25, mb + dn * 0.25, Vector2(0.4, 0.32), "box", "gunmetal_w", null, 0.1) == mb + dn * 0.25)
+		check_part(kt, env.grow(0.006), "muzzle_brake box")
 		# A single baffle on a tube laid along an arbitrary axis.
 		var rear := Vector3(0.2, 1.0, -1.0)
 		var front := Vector3(0.45, 1.25, -1.6)
-		k = kit(burnt)
-		assert(VehicleWeapons.muzzle_brake(k, k.root, rear, front, Vector2(0.2, 0.2), "single") == front)
-		check_part(k, AABB(rear, Vector3.ZERO).expand(front).grow(0.11), "muzzle_brake single, tilted")
+		kt = kit(burnt)
+		assert(VehicleWeapons.muzzle_brake(kt, kt.root, rear, front, Vector2(0.2, 0.2), "single") == front)
+		check_part(kt, AABB(rear, Vector3.ZERO).expand(front).grow(0.11), "muzzle_brake single, tilted")
 
 		# --- Muzzle reference sensors: the old box on top of the tube.
 		# Rhino: the box stands 2 cm clear of its 120 mm.
@@ -145,18 +145,18 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			k._box(r, Vector3(0.08, 0.06, 0.12), Vector3(0, gy + 0.15, -6.4), "gunmetal_w", null, Vector3.ZERO, false)
 			k._cyl(r, 0.1, 0.1, 0.12, Vector3(0, gy, -6.4), X90, "paint", OLIVE, 12))
-		k = kit(burnt)
-		VehicleWeapons.muzzle_sensor(k, k.root, Vector3(0, gy + 0.15, -6.4), Vector3(0.08, 0.06, 0.12), Vector3(0, gy, -6.4), 0.1, "gunmetal_w")
-		assert(count_material(k, "glass") == (0 if burnt else 1), "muzzle_sensor glass follows the wreck state")
-		check_part(k, AABB(env.position - Vector3(0.027, 0.007, 0.0), env.size + Vector3(0.054, 0.007, 0.016)), "muzzle_sensor")
+		kt = kit(burnt)
+		VehicleWeapons.muzzle_sensor(kt, kt.root, Vector3(0, gy + 0.15, -6.4), Vector3(0.08, 0.06, 0.12), Vector3(0, gy, -6.4), 0.1, "gunmetal_w")
+		assert(count_material(kt, "glass") == (0 if burnt else 1), "muzzle_sensor glass follows the wreck state")
+		check_part(kt, AABB(env.position - Vector3(0.027, 0.007, 0.0), env.size + Vector3(0.054, 0.007, 0.016)), "muzzle_sensor")
 		# Abrams: the box sits on the tube; a gun depressed a little.
 		var fwd := Vector3(0, -0.12, -1).normalized()
 		var bore := Vector3(0, 0.4, -2.3) + fwd * 2.84
 		var up := Vector3(0, 1, -0.12).normalized()
-		k = kit(burnt)
-		VehicleWeapons.muzzle_sensor(k, k.root, bore + up * 0.13, Vector3(0.09, 0.07, 0.14), bore, 0.095, "gunmetal_w", null, fwd)
-		assert(count_material(k, "glass") == (0 if burnt else 1))
-		check_part(k, AABB(bore, Vector3.ZERO).grow(0.13).expand(bore + up * 0.18), "muzzle_sensor depressed")
+		kt = kit(burnt)
+		VehicleWeapons.muzzle_sensor(kt, kt.root, bore + up * 0.13, Vector3(0.09, 0.07, 0.14), bore, 0.095, "gunmetal_w", null, fwd)
+		assert(count_material(kt, "glass") == (0 if burnt else 1))
+		check_part(kt, AABB(bore, Vector3.ZERO).grow(0.13).expand(bore + up * 0.18), "muzzle_sensor depressed")
 
 		# --- Hydraulic rams between their old endpoints.
 		# Zamak crane's luffing ram.
@@ -164,15 +164,15 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 		var ry := Basis.from_euler(Vector3(-0.75, 0, 0)).y * 0.5
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			k._cyl(r, 0.05, 0.05, 1.0, rc, Vector3(-0.75, 0, 0), "steel", null, 8))
-		k = kit(burnt)
-		VehicleFrames.ram(k, k.root, rc - ry, rc + ry, 0.05)
-		check_part(k, env.grow(0.1), "ram")
+		kt = kit(burnt)
+		VehicleFrames.ram(kt, kt.root, rc - ry, rc + ry, 0.05)
+		check_part(kt, env.grow(0.1), "ram")
 		# Sochor's recoil cylinder in the cradle: no eyes, no hoses.
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			k._cyl(r, 0.07, 0.07, 0.9, Vector3(0.2, 0.22, -0.9), X90, "gunmetal_w", null, 10))
-		k = kit(burnt)
-		VehicleFrames.ram(k, k.root, Vector3(0.2, 0.22, -1.35), Vector3(0.2, 0.22, -0.45), 0.07, "gunmetal_w", null, 0.35, Vector3.RIGHT, false, false)
-		check_part(k, AABB(env.position - Vector3(0.03, 0.03, 0.0), env.size + Vector3(0.06, 0.06, 0.0)), "ram recoil cylinder")
+		kt = kit(burnt)
+		VehicleFrames.ram(kt, kt.root, Vector3(0.2, 0.22, -1.35), Vector3(0.2, 0.22, -0.45), 0.07, "gunmetal_w", null, 0.35, Vector3.RIGHT, false, false)
+		check_part(kt, AABB(env.position - Vector3(0.03, 0.03, 0.0), env.size + Vector3(0.06, 0.06, 0.0)), "ram recoil cylinder")
 
 		# --- Cranes, posed as the families pose them.
 		# Zamak repair: ring, box column, boom forward over the roof, its ram.
@@ -185,9 +185,9 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 			k._cyl(r, 0.05, 0.05, 1.0, rc, Vector3(-0.75, 0, 0), "steel", null, 8)
 			k._box(r, Vector3(0.1, 0.2, 0.12), Vector3(0.6, 3.06, 1.08), "gunmetal_w")
 			k._box(r, Vector3(0.06, 0.12, 0.08), Vector3(0.6, 2.98, 1.08), "paint", Color(0.6, 0.48, 0.12)))
-		k = kit(burnt)
-		VehicleMounts.crane(k, k.root, Vector3(0.6, 1.44, 3.35), bc + ba, bc - ba, Vector2(0.2, 0.22), "paint", OLIVE, Vector3(0.26, 0.28, 0.24), Vector3.ZERO, Vector3(0.26, 1.15, 0.28), [rc - ry, rc + ry, 0.05], Vector3(0.6, 3.04, 1.08), Vector3.INF, Vector3(0.1, 0.24, 0.12))
-		check_part(k, env.grow(0.06), "crane")
+		kt = kit(burnt)
+		VehicleMounts.crane(kt, kt.root, Vector3(0.6, 1.44, 3.35), bc + ba, bc - ba, Vector2(0.2, 0.22), "paint", OLIVE, Vector3(0.26, 0.28, 0.24), Vector3.ZERO, Vector3(0.26, 1.15, 0.28), [rc - ry, rc + ry, 0.05], Vector3(0.6, 3.04, 1.08), Vector3.INF, Vector3(0.1, 0.24, 0.12))
+		check_part(kt, env.grow(0.06), "crane")
 		# Tempest ammo: king post and head, the boom folded back, the hook at
 		# the extension's end (the extension stays with the family).
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
@@ -196,10 +196,10 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 			VehicleMounts.boom_box(k, r, Vector3(0.2, 0.2, 3.3), Vector3(0.75, 2.6, 0.0), "paint", OLIVE)
 			VehicleMounts.boom_box(k, r, Vector3(0.14, 0.14, 1.2), Vector3(0.75, 2.6, 2.2), "paint", OLIVE)
 			k._box(r, Vector3(0.1, 0.22, 0.12), Vector3(0.75, 2.46, 2.8), "gunmetal_w"))
-		k = kit(burnt)
-		VehicleMounts.crane(k, k.root, Vector3(0.75, 1.495, -1.78), Vector3(0.75, 2.6, -1.65), Vector3(0.75, 2.6, 1.65), Vector2(0.2, 0.2), "paint", OLIVE, Vector3.ZERO, Vector3(0.17, 0.21, 0.95), Vector3(0.36, 0.26, 0.42), [], Vector3(0.75, 2.46, 2.8), Vector3(0.75, 2.6, 2.8))
-		VehicleMounts.boom_box(k, k.root, Vector3(0.14, 0.14, 1.2), Vector3(0.75, 2.6, 2.2), "paint", OLIVE)
-		check_part(k, env.grow(0.06), "crane on a king post")
+		kt = kit(burnt)
+		VehicleMounts.crane(kt, kt.root, Vector3(0.75, 1.495, -1.78), Vector3(0.75, 2.6, -1.65), Vector3(0.75, 2.6, 1.65), Vector2(0.2, 0.2), "paint", OLIVE, Vector3.ZERO, Vector3(0.17, 0.21, 0.95), Vector3(0.36, 0.26, 0.42), [], Vector3(0.75, 2.46, 2.8), Vector3(0.75, 2.6, 2.8))
+		VehicleMounts.boom_box(kt, kt.root, Vector3(0.14, 0.14, 1.2), Vector3(0.75, 2.6, 2.2), "paint", OLIVE)
+		check_part(kt, env.grow(0.06), "crane on a king post")
 
 		# --- Travel locks.
 		# Sochor: two tube arms converging on the cradle, folded on the glacis.
@@ -208,25 +208,25 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 			for s: float in [-1.0, 1.0]:
 				VehicleFrames.tube(k, r, Vector3(s * 0.3, 1.2, -3.6), Vector3(s * 0.08, 1.48, -2.7), 0.04, "gunmetal_w", null, 6)
 			k._box(r, Vector3(0.36, 0.1, 0.16), Vector3(0, 1.5, -2.64), "gunmetal_w", null, Vector3(atan2(gu.z, gu.y) - PI / 2, 0, 0)))
-		k = kit(burnt)
-		VehicleMounts.travel_lock(k, k.root, Vector3(0, 1.2, -3.6), Vector3(0, 1.5, -2.64), Vector3(0, gu.z, -gu.y), "gunmetal_w", null, Vector2(0.3, 0.08), Vector2(0.04, 0.0), Vector3(0.36, 0.1, 0.16))
-		check_part(k, env.grow(0.12), "travel_lock")
+		kt = kit(burnt)
+		VehicleMounts.travel_lock(kt, kt.root, Vector3(0, 1.2, -3.6), Vector3(0, 1.5, -2.64), Vector3(0, gu.z, -gu.y), "gunmetal_w", null, Vector2(0.3, 0.08), Vector2(0.04, 0.0), Vector3(0.36, 0.1, 0.16))
+		check_part(kt, env.grow(0.12), "travel_lock")
 		# Scorcher: one box-section arm; its cradle sized for the 155 mm.
 		var lock := Basis.from_euler(Vector3(-0.24, 0, 0))
 		var lc := Vector3(0, 1.48, -2.6)
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			k._box(r, Vector3(0.12, 0.1, 0.9), lc, "gunmetal_w", null, Vector3(-0.24, 0, 0)))
-		k = kit(burnt)
-		VehicleMounts.travel_lock(k, k.root, lc - lock.z * 0.4, lc + lock.z * 0.38, lock.y, "gunmetal_w", null, Vector2.ZERO, Vector2(0.12, 0.1), Vector3(0.3, 0.1, 0.14))
-		check_part(k, env.grow(0.11), "travel_lock single arm")
+		kt = kit(burnt)
+		VehicleMounts.travel_lock(kt, kt.root, lc - lock.z * 0.4, lc + lock.z * 0.38, lock.y, "gunmetal_w", null, Vector2.ZERO, Vector2(0.12, 0.1), Vector3(0.3, 0.1, 0.14))
+		check_part(kt, env.grow(0.11), "travel_lock single arm")
 		# Sandstorm: the launcher's fixed rest, two posts and the bar on top.
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			for s: float in [-1.0, 1.0]:
 				k._box(r, Vector3(0.12, 0.3, 0.14), Vector3(s * 0.7, 2.05, -0.1), "gunmetal_w")
 			k._box(r, Vector3(1.6, 0.08, 0.2), Vector3(0, 2.2, -0.1), "gunmetal_w"))
-		k = kit(burnt)
-		VehicleMounts.travel_lock(k, k.root, Vector3(0, 1.9, -0.1), Vector3(0, 2.2, -0.1), Vector3.UP, "gunmetal_w", null, Vector2(0.7, 0.7), Vector2(0.12, 0.14), Vector3(1.6, 0.08, 0.2))
-		check_part(k, env.grow(0.06), "travel_lock rest")
+		kt = kit(burnt)
+		VehicleMounts.travel_lock(kt, kt.root, Vector3(0, 1.9, -0.1), Vector3(0, 2.2, -0.1), Vector3.UP, "gunmetal_w", null, Vector2(0.7, 0.7), Vector2(0.12, 0.14), Vector3(1.6, 0.08, 0.2))
+		check_part(kt, env.grow(0.06), "travel_lock rest")
 
 		# --- Pintle mounts under the family's own gun.
 		# Abrams commander's .50 on the cupola.
@@ -234,17 +234,17 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			k._box(r, Vector3(0.1, 0.22, 0.14), cp + Vector3(0.0, 0.28, -0.44), "gunmetal_w")
 			k._box(r, Vector3(0.16, 0.19, 0.62), cp + Vector3(0.0, 0.48, -0.4), "gunmetal_w"))
-		k = kit(burnt)
-		VehicleMounts.pintle(k, k.root, cp + Vector3(0, 0.17, -0.44), cp + Vector3(0, 0.48, -0.4), "gunmetal_w", null, Vector2(0.04, 0.05))
-		check_part(k, env.grow(0.025), "pintle")
+		kt = kit(burnt)
+		VehicleMounts.pintle(kt, kt.root, cp + Vector3(0, 0.17, -0.44), cp + Vector3(0, 0.48, -0.4), "gunmetal_w", null, Vector2(0.04, 0.05))
+		check_part(kt, env.grow(0.025), "pintle")
 		# Prowler's swing-arm M240: a slim post under a medium gun.
 		var pz := -0.78
 		env = old_bounds(func(k: VehicleModels, r: Node3D) -> void:
 			VehicleFrames.tube(k, r, Vector3(0.6, 1.08, pz), Vector3(0.6, 1.38, pz), 0.03, "gunmetal_w")
 			k._box(r, Vector3(0.08, 0.13, 0.42), Vector3(0.6, 1.45, pz - 0.1), "gunmetal_w"))
-		k = kit(burnt)
-		VehicleMounts.pintle(k, k.root, Vector3(0.6, 1.08, pz), Vector3(0.6, 1.45, pz - 0.1), "gunmetal_w", null, Vector2(0.025, 0.03), Vector2(0.08, 0.13))
-		check_part(k, env.grow(0.035), "pintle mmg")
+		kt = kit(burnt)
+		VehicleMounts.pintle(kt, kt.root, Vector3(0.6, 1.08, pz), Vector3(0.6, 1.45, pz - 0.1), "gunmetal_w", null, Vector2(0.025, 0.03), Vector2(0.08, 0.13))
+		check_part(kt, env.grow(0.035), "pintle mmg")
 
 		# --- Trim vanes folded on their bows.
 		# Marshall: on the glacis, with its old hinge brackets and latches.
@@ -256,9 +256,9 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 				old_zy(k, r, x, 0.22, ga.lerp(gb, 0.1), ga.lerp(gb, 0.15), 0.06, 0.07, "gunmetal_w")
 			for s: float in [-1.0, 1.0]:
 				old_zy(k, r, s * 1.08, 0.06, ga.lerp(gb, 0.6), ga.lerp(gb, 0.72), 0.12, 0.06, "gunmetal_w"))
-		k = kit(burnt)
-		VehicleMounts.trim_vane(k, k.root, zy(ga.lerp(gb, 0.12)), zy(ga.lerp(gb, 0.62)), 2.3, 0.06, face_normal(ga, gb), "paint", OLIVE, 2, 3)
-		check_part(k, env.grow(0.035), "trim_vane")
+		kt = kit(burnt)
+		VehicleMounts.trim_vane(kt, kt.root, zy(ga.lerp(gb, 0.12)), zy(ga.lerp(gb, 0.62)), 2.3, 0.06, face_normal(ga, gb), "paint", OLIVE, 2, 3)
+		check_part(kt, env.grow(0.035), "trim_vane")
 		# BTR-80: folded down the lower bow plate, which faces forward and down.
 		var bow0 := Vector2(-2.95, 0.42)
 		var bow1 := Vector2(-3.8, 1.11)
@@ -269,6 +269,6 @@ func test_gun_crane_and_hull_fittings_fold_register_nothing_keep_their_old() -> 
 			var d := b - a
 			var c := (a + b) * 0.5 + Vector2(bn.z, bn.y) * 0.025
 			k._box(r, Vector3(1.5, d.length(), 0.05), Vector3(0, c.y, c.x), "paint", OLIVE, Vector3(atan2(d.x, d.y), 0, 0)))
-		k = kit(burnt)
-		VehicleMounts.trim_vane(k, k.root, zy(bow0.lerp(bow1, 0.25)), zy(bow0.lerp(bow1, 0.92)), 1.5, 0.05, bn, "paint", OLIVE)
-		check_part(k, env.grow(0.07), "trim_vane lower bow")
+		kt = kit(burnt)
+		VehicleMounts.trim_vane(kt, kt.root, zy(bow0.lerp(bow1, 0.25)), zy(bow0.lerp(bow1, 0.92)), 1.5, 0.05, bn, "paint", OLIVE)
+		check_part(kt, env.grow(0.07), "trim_vane lower bow")

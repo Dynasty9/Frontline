@@ -48,18 +48,18 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 	for si in 4:
 		var s: Array = sides[si]
 		var fk := k.at_point(s[0], Vector3(0, s[1], 0))
-		var len: float = s[2]
-		var bays := maxi(1, int(round(len / 2.8)))
+		var length: float = s[2]
+		var bays := maxi(1, int(round(length / 2.8)))
 		var xs: Array[float] = []
 		var blind := (si == 2 and (party & 1) != 0) or (si == 3 and (party & 2) != 0)
 		for i in bays:
 			# (every bay of the front and back has its window, most of the ends)
 			if rng.randf() < (0.92 if si < 2 else 0.55) and not blind:
-				xs.append((i + 0.5) * len / bays - len * 0.5)
+				xs.append((i + 0.5) * length / bays - length * 0.5)
 		# (its grime from a stream of its own, so the windows stay as they were)
 		var dirt := RandomNumberGenerator.new()
 		dirt.seed = rng.seed ^ (0x51d1e5 + si)
-		wall(fk, len, h, xs, material, col, dirt)
+		wall(fk, length, h, xs, material, col, dirt)
 		if si < 2:
 			# (the long walls close the corners and dress them, as the
 			# ground floor's do; not where the house shares its end with the
@@ -68,7 +68,7 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 			for side: float in [-1.0, 1.0]:
 				var end_bit := 1 if (side < 0.0) == (si == 1) else 2
 				if (party & end_bit) == 0:
-					BuildingWalls.corner(fk, len, side, h, material, col, 0.0, h - 0.1)
+					BuildingWalls.corner(fk, length, side, h, material, col, 0.0, h - 0.1)
 		for x in xs:
 			var opts := {"material": material, "wall": col, "frame": trim, "curtains": curtains, "curtain": fabric}
 			# (a room front or back reaches halfway through the house; one at

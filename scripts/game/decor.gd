@@ -511,7 +511,7 @@ func _m(mesh: Mesh, kind: String, p: Vector3, col: Variant = null, rot := Vector
 		mesh = _paving_mesh(mesh, local)
 	var tn: Color = Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
 	_bake.part(mesh, Mats.paving(kind) if cut else Mats.get_mat(kind), local,
-		tn if tn != Color(1, 1, 1) else null, shadow, _at)
+		tn if tn != Color(1, 1, 1) else (null as Variant), shadow, _at)
 
 
 ## A crossroads corner with its kerb turned on a radius: the corner square
@@ -853,25 +853,25 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			for side: float in [-1.0, 1.0]:
 				_m(Res.box(Vector3(0.01, 0.1, 0.07)), "paint", Vector3(side * 0.067, 0.73, 0), Color(0.82, 0.25, 0.06) if side > 0 else Color(0.85, 0.86, 0.78), Vector3.ZERO, false)
 		"alpine_stones":
-			var scale := float(ex)
+			var factor := float(ex)
 			var coarse := _bake
 			for i in 16:
 				var fine := i >= 6
 				_bake = _fine_bake if fine else coarse
-				var p := Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-1.8, 1.8)) * scale
+				var p := Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-1.8, 1.8)) * factor
 				var r := rng.randf_range(0.08, 0.20) if fine else rng.randf_range(0.28, 0.85)
-				r *= scale
+				r *= factor
 				var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
 				p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
 				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
 					Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
 			_bake = coarse
 		"alpine_scrub":
-			var scale := float(ex)
+			var factor := float(ex)
 			for i in rng.randi_range(3, 6):
-				var p := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * scale
+				var p := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * factor
 				p.y = world.ground_y(_at * p) - _at.origin.y - 0.08
-				var r := rng.randf_range(0.22, 0.55) * scale
+				var r := rng.randf_range(0.22, 0.55) * factor
 				_leaf(r, p + Vector3(0, r * 0.35, 0), Res.vary(Color(0.19, 0.25, 0.10), 0.1, rng), false)
 		"yard":
 			var size: Vector3 = ex

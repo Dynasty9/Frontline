@@ -670,12 +670,12 @@ func _draw_director(ci: CanvasItem, size: Vector2) -> void:
 	part_readout(ci, Vector2(rx + 120.0 * k, ly), "reach", "%04d" % roundi(reach), "m", 18.0, UiKit.DIM)
 	# the gun, and what it's doing
 	var t := tele()
-	var name := String(w.get("name", "gun")) if mg != "" else "main gun"
-	var ready := float(t.mg) >= 1.0 if mg != "" else float(t.cannon) >= 1.0
-	var state := "ready" if ready else "loading"
+	var nm := String(w.get("name", "gun")) if mg != "" else "main gun"
+	var is_ready := float(t.mg) >= 1.0 if mg != "" else float(t.cannon) >= 1.0
+	var state := "ready" if is_ready else "loading"
 	var by := c.y + drop + 28.0 * k
-	caps_c(ci, Vector2(c.x, by), name, fs(13), UiKit.TEXT)
-	caps_c(ci, Vector2(c.x, by + 18.0 * k), "%s  ·  %s  ·  %s" % ["stab", "on target" if on else "training", state], fs(11), UiKit.GOOD if ready and on else UiKit.WARN)
+	caps_c(ci, Vector2(c.x, by), nm, fs(13), UiKit.TEXT)
+	caps_c(ci, Vector2(c.x, by + 18.0 * k), "%s  ·  %s  ·  %s" % ["stab", "on target" if on else "training", state], fs(11), UiKit.GOOD if is_ready and on else UiKit.WARN)
 	by += 36.0 * k
 	if rng < 9999.0 and not in_reach:
 		caps_c(ci, Vector2(c.x, by), "out of range", fs(11), UiKit.WARN)

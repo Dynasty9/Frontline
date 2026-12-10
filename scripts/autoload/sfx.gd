@@ -991,7 +991,7 @@ func make_ambience(sname: String, vol_db: float) -> AudioStreamPlayer:
 	return p
 
 
-func _whistle(rng: RandomNumberGenerator) -> AudioStreamWAV:
+func _whistle(_rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var n := int(1.4 * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
@@ -1106,7 +1106,7 @@ func _mag(rng: RandomNumberGenerator, seat: bool) -> AudioStreamWAV:
 	return _wav(_normalize(s, -18.0))
 
 
-func _click(rng: RandomNumberGenerator) -> AudioStreamWAV:
+func _click(_rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var n := int(0.04 * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
@@ -1217,7 +1217,7 @@ func _ui_medal(rng: RandomNumberGenerator) -> AudioStreamWAV:
 
 ## A co-commander's ping: a few short, bright pips, clear of the radio chimes
 ## so it never reads as an objective.
-func _pip(rng: RandomNumberGenerator, notes: Array, step: float) -> AudioStreamWAV:
+func _pip(_rng: RandomNumberGenerator, notes: Array, step: float) -> AudioStreamWAV:
 	var n := int((step * notes.size() + 0.16) * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
@@ -1258,7 +1258,7 @@ func _siren(_rng: RandomNumberGenerator) -> AudioStreamWAV:
 
 ## A mission's radio chime: a burst of squelch, then a short run of tones
 ## (rising for good news, falling for bad).
-func _chime(rng: RandomNumberGenerator, notes: Array) -> AudioStreamWAV:
+func _chime(_rng: RandomNumberGenerator, notes: Array) -> AudioStreamWAV:
 	var step := 0.13
 	var n := int((0.06 + step * notes.size() + 0.25) * RATE)
 	var s := PackedFloat32Array()
@@ -1305,7 +1305,7 @@ func _door_kick(rng: RandomNumberGenerator) -> AudioStreamWAV:
 
 
 ## Old hinges: a door pushed open.
-func _creak(rng: RandomNumberGenerator) -> AudioStreamWAV:
+func _creak(_rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var n := int(0.7 * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)

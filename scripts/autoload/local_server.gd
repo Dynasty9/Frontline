@@ -84,7 +84,7 @@ func _ready() -> void:
 	Net.net_error.connect(func(message) -> void: _debug("network error: " + message))
 	# (a hosted battle's simulation: someone joining finds it at its own pace,
 	# whatever the host had it at alone)
-	Net.player_joined.connect(func(_id: int, _team: int, _name: String) -> void:
+	Net.player_joined.connect(func(_id: int, _side: int, _name: String) -> void:
 		if relay:
 			Engine.time_scale = 1.0)
 
@@ -415,7 +415,7 @@ func start_child(path: String) -> void:
 		_start_relay()
 		return
 	var port := 20000 + int(Crypto.new().generate_random_bytes(2).decode_u16(0)) % 30000
-	var err := ERR_CANT_CREATE
+	var err: int = ERR_CANT_CREATE
 	for offset in 32:
 		err = Net.host_game(port + offset, -1, "127.0.0.1")
 		if err == OK:
@@ -572,21 +572,21 @@ func _process(_dt: float) -> void:
 		Net.net_error.emit(msg)
 		return
 	if FileAccess.file_exists(session + ".ready"):
-		var ready = JSON.parse_string(FileAccess.get_file_as_string(session + ".ready"))
-		if not ready is Dictionary:
+		var ready_info = JSON.parse_string(FileAccess.get_file_as_string(session + ".ready"))
+		if not ready_info is Dictionary:
 			return
 		DirAccess.remove_absolute(session + ".ready")
-		if int(ready.get("version", -1)) != Net.NET_VERSION:
+		if int(ready_info.get("version", -1)) != Net.NET_VERSION:
 			stop()
 			Net.net_error.emit("The local simulation version does not match the game.")
 			return
 		Net.join_team = _team
 		if relaying:
-			_open_door(ready)
+			_open_door(ready_info)
 			return
-		_port = int(ready.port)
+		_port = int(ready_info.port)
 		var err := Net.join_game("127.0.0.1", _port)
-		_debug("connecting port=%d result=%d%s" % [int(ready.port), err, " (its battlefield laid out ahead)" if ready.get("ahead", false) else ""])
+		_debug("connecting port=%d result=%d%s" % [int(ready_info.port), err, " (its battlefield laid out ahead)" if ready_info.get("ahead", false) else ""])
 		if err != OK:
 			stop()
 			Net.net_error.emit("Could not connect to the local simulation.")
@@ -594,8 +594,8 @@ func _process(_dt: float) -> void:
 
 ## (the launcher) The hosted battle's simulation is up: its line joined to
 ## the public port, and the host's game joins it there.
-func _open_door(ready: Dictionary) -> void:
-	if door == null or door.open(int(ready.get("tunnel", 0))) != OK:
+func _open_door(ready_info: Dictionary) -> void:
+	if door == null or door.open(int(ready_info.get("tunnel", 0))) != OK:
 		stop()
 		Net.net_error.emit("Could not connect to the battle's simulation.")
 		return

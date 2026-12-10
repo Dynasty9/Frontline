@@ -206,7 +206,7 @@ static func fall(s: Soldier, dt: float) -> void:
 				# canopy the way the player pushes, as hard as any man can slip
 				# one; with the hands off him, or pushing him off the edge of
 				# the map, he makes for his spot like the rest
-				s._ctl_starve += dt
+				s.ctl_starve += dt
 				var push := CommanderBody.wish(CommanderBody.hands(s))
 				if push.length_squared() > 0.0001 and Defs.in_map(s.position, 6.0):
 					slip = push * float(pd.steer)

@@ -79,8 +79,8 @@ static func _load(k: BuildingKit, base: Vector3, kind: int, rng: RandomNumberGen
 	BuildingFittings.pallet(p, Vector3.ZERO, PALLET, Res.vary(Color(0.55, 0.45, 0.32), 0.05, rng))
 	match kind:
 		0:
-			var col := _timber(rng)
-			shipping_crate(p, Vector3(0, DECK, 0), CRATE_LOW, col, rng.randf_range(-0.03, 0.03), _lot(rng), _finish(col))
+			var col2 := _timber(rng)
+			shipping_crate(p, Vector3(0, DECK, 0), CRATE_LOW, col2, rng.randf_range(-0.03, 0.03), _lot(rng), _finish(col2))
 			var lot := _lot(rng)
 			for sz: float in [-1.0, 1.0]:
 				ammo_box(p, Vector3(rng.randf_range(-0.04, 0.04), DECK + CRATE_LOW.y, sz * 0.225), AMMO, _olive(rng), rng.randf_range(-0.05, 0.05), lot)

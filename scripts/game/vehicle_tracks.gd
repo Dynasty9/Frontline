@@ -136,7 +136,7 @@ static func shoes(k: VehicleModels, parent: Node3D, x: float, width: float, outl
 		# (the half turn swaps the link's +x for its -x)
 		link = plus if signf(x) * (1.0 if inner_up else -1.0) > 0.0 else minus
 		var at := Vector3(x, q.y, q.x)
-		var tone: Variant = FRESH if fresh >= 0 and posmod(i - fresh, count) < run else null
+		var tone: Variant = FRESH if fresh >= 0 and posmod(i - fresh, count) < run else (null as Variant)
 		k._add(parent, link[0], "track", tone, at, rot)
 		if pads:
 			var face := q + normal * (thickness * 0.5 + pad_depth * 0.5)

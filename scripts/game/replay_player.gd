@@ -133,8 +133,8 @@ func fetch_json(path: String) -> Dictionary:
 		var file := source.path_join("index.json" if path.is_empty() else path.trim_prefix("/chunks/") + ".json")
 		if not FileAccess.file_exists(file) or FileAccess.get_file_as_bytes(file).size() > 12 * 1024 * 1024:
 			return {}
-		var value = JSON.parse_string(FileAccess.get_file_as_string(file))
-		return value if value is Dictionary else {}
+		var value2 = JSON.parse_string(FileAccess.get_file_as_string(file))
+		return value2 if value2 is Dictionary else {}
 	var request := HTTPRequest.new()
 	request.timeout = 20
 	request.body_size_limit = 12 * 1024 * 1024
@@ -187,17 +187,17 @@ func _upgrade_legacy_snapshots(state: Dictionary) -> void:
 	var snapshots := []
 	for packet: PackedByteArray in state.snapshots:
 		var upgraded := packet.slice(0, 4)
-		var offset := 4
-		while offset < packet.size():
-			var id := packet.decode_u32(offset)
-			var length: int = packet[offset + 4]
+		var ofs := 4
+		while ofs < packet.size():
+			var id := packet.decode_u32(ofs)
+			var length: int = packet[ofs + 4]
 			var vehicle: bool = record_kinds[id] == "vehicle"
-			upgraded.append_array(packet.slice(offset, offset + 4))
+			upgraded.append_array(packet.slice(ofs, ofs + 4))
 			upgraded.append(34 if vehicle else length)
-			upgraded.append_array(packet.slice(offset + 5, offset + 5 + length))
+			upgraded.append_array(packet.slice(ofs + 5, ofs + 5 + length))
 			if vehicle:
 				upgraded.append_array(PackedByteArray([0, 128, 0, 0, 0, 0])) # i16 -32768, 0, 0, little-endian
-			offset += 5 + length
+			ofs += 5 + length
 		snapshots.append(upgraded)
 	state.snapshots = snapshots
 

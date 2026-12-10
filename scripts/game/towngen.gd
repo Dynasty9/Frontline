@@ -59,7 +59,6 @@ var poles: Array = []  # [base, yaw] of every utility pole (town and country)
 var _fronts: Array = []  # front wall tops of houses, for the service drops
 var _fence_keys := {}
 var _depth := LOT_D  # depth of the lot being built (shallower where the block is crowded)
-var _special := {}
 var square := Vector3.INF  # the middle of the town square
 var square_q := Vector3.ZERO  # which corner of the central crossroads it fills
 var square_flag: Array = []  # the flagpole on it (decor; the town's supply dump takes its place)
@@ -947,8 +946,8 @@ func _curb_crossing(front: Vector3, n: Vector3, d: Vector3, width: float) -> boo
 		if absf(along.dot(d)) < 0.999 or depth < CURB - FRONT - 0.1 or depth > WALK - FRONT + 0.1:
 			continue
 		var size: Vector3 = entry[3]
-		var center := (front - p).dot(along)
-		var low := Vector2(center - width * 0.5, center + width * 0.5)
+		var center_v := (front - p).dot(along)
+		var low := Vector2(center_v - width * 0.5, center_v + width * 0.5)
 		var start := maxf(-size.x * 0.5, low.x - 0.6)
 		var end := minf(size.x * 0.5, low.y + 0.6)
 		if end - start < 0.01:
@@ -1120,19 +1119,19 @@ static func playground_layout(W: float, depth: float) -> Array:
 	var back := depth * 0.5 - 0.55  # clear of the back railing
 	var swing := Vector2(-lx + 0.8, minf(3.5, back - 0.9))
 	var slide := Vector2(lx - 1.2, minf(3.2, back - 1.6))
-	var round := Vector2(0.5, maxf(-3.8, front + 0.97))
+	var rounded := Vector2(0.5, maxf(-3.8, front + 0.97))
 	var sand := Vector2(minf(-lx + 1.5, -2.05), maxf(-2.6, front + 1.4))
 	# (the dome's and the roundabout's radii and a gap between them)
 	var dome_z := maxf(-2.4, front + 1.16)
-	var dz := absf(dome_z - round.y)
-	var dome := Vector2(maxf(maxf(lx - 1.5, 2.25), round.x + sqrt(maxf(0.0, 2.25 * 2.25 - dz * dz))), dome_z)
+	var dz := absf(dome_z - rounded.y)
+	var dome := Vector2(maxf(maxf(lx - 1.5, 2.25), rounded.x + sqrt(maxf(0.0, 2.25 * 2.25 - dz * dz))), dome_z)
 	# the seesaw's low end clear of the roundabout
-	var seesaw := Vector2(0.0, maxf(0.4, round.y + 2.8))
+	var seesaw := Vector2(0.0, maxf(0.4, rounded.y + 2.8))
 	# two riders at the back between the swings and the tower, out of the
 	# swings' way and behind the seesaw, and one past the slide's run-out
 	var rider_z := minf(maxf(seesaw.y + 2.5, back - 2.4), back - 0.55)
 	return [["swing", swing, "d"], ["slide", slide, "n_back"], ["climber", dome, "d"], ["sandbox", sand, "d"],
-		["seesaw", seesaw, "n"], ["roundabout", round, ""],
+		["seesaw", seesaw, "n"], ["roundabout", rounded, ""],
 		["spring_rider", Vector2(-0.125, rider_z), "n_back"], ["spring_rider", Vector2(0.875, rider_z - 0.3), "n_back"],
 		["spring_rider", Vector2(lx + 0.6, slide.y - 1.4), "n_back"]]
 
@@ -1589,10 +1588,10 @@ func _churchyard(c: Vector3, axis: float, size: Vector3, cr: RandomNumberGenerat
 		var n := maxi(1, int(round(run / 3.6)))
 		for i in n:
 			wall_at.call(at.call(side * (1.3 + (i + 0.5) * run / n), front), axis, -1, {"size": Vector3(run / n, 1.0, 0.5), "variant": 0})
-		var len := back - front
-		var m := maxi(1, int(round(len / 3.8)))
+		var length := back - front
+		var m := maxi(1, int(round(length / 3.8)))
 		for i in m:
-			wall_at.call(at.call(side * hx, front + (i + 0.5) * len / m), axis + PI * 0.5, -1, {"size": Vector3(len / m, 1.0, 0.5), "variant": 0})
+			wall_at.call(at.call(side * hx, front + (i + 0.5) * length / m), axis + PI * 0.5, -1, {"size": Vector3(length / m, 1.0, 0.5), "variant": 0})
 	var k := maxi(1, int(round(hx * 2.0 / 3.8)))
 	for i in k:
 		wall_at.call(at.call(-hx + (i + 0.5) * hx * 2.0 / k, back), axis, -1, {"size": Vector3(hx * 2.0 / k, 1.0, 0.5), "variant": 0})

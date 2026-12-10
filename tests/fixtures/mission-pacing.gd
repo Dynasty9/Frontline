@@ -1,7 +1,7 @@
 extends Node
 
 class RaisedWorld extends World:
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 12.0
 
 class ReviewMissions extends Missions:

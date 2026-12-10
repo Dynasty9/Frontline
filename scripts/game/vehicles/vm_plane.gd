@@ -35,14 +35,14 @@ static var _mc := {}
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"buzzard":
 			_buzzard(k, team)
 		"gryphon":
 			_gryphon(k, team)
 		"caesar":
-			_caesar(k, team, seed)
+			_caesar(k, team, rng_seed)
 		"shikra":
 			_shikra(k, team)
 		"neophron":
@@ -185,11 +185,11 @@ static func _mx(s: Array) -> Array:
 
 ## A band round a body at z (canopy bows, intake lips, panel joints): the
 ## section there, grown by `grow`, `len` long.
-static func band(k: VehicleModels, p: Node3D, key: String, st: Array, z: float, len: float, grow: float, mat: String, col: Variant, n := 20) -> void:
+static func band(k: VehicleModels, p: Node3D, key: String, st: Array, z: float, length: float, grow: float, mat: String, col: Variant, n := 20) -> void:
 	var kk := "pl_" + key
 	var rings := []
 	if not _mc.has(kk):
-		rings = [sec(st_at(st, z - len * 0.5), n, grow), sec(st_at(st, z + len * 0.5), n, grow)]
+		rings = [sec(st_at(st, z - length * 0.5), n, grow), sec(st_at(st, z + length * 0.5), n, grow)]
 	k._add(p, skin(rings, kk, 50.0), mat, col, Vector3.ZERO)
 
 
@@ -280,7 +280,7 @@ static func clear_glass(sheen: Color) -> ShaderMaterial:
 ## handle, wear no oxygen masks, and read their sights off the helmet, not a
 ## combiner glass. Wrecks
 ## and burnt hulks keep their old glass and no cockpit.
-static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy: Variant, seats: Array, sheen := Color(0.33, 0.37, 0.41), floor := 0.3, helmet := Color(0.3, 0.31, 0.28), suit := Color(0.4, 0.42, 0.33), hud := true, ejection := true) -> void:
+static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy: Variant, seats: Array, sheen := Color(0.33, 0.37, 0.41), floor_v := 0.3, helmet := Color(0.3, 0.31, 0.28), suit := Color(0.4, 0.42, 0.33), hud := true, ejection := true) -> void:
 	if k.wreck or k.burnt or canopy == null:
 		return
 	k._restyle(canopy, clear_glass(sheen))
@@ -296,7 +296,7 @@ static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy
 	var tub := []
 	for s: Array in cst:
 		var q := _sp(s)
-		tub.append([q[0], q[1], float(q[2]) * 0.9, float(q[3]) * floor, q[4], q[5], q[6], q[7]])
+		tub.append([q[0], q[1], float(q[2]) * 0.9, float(q[3]) * floor_v, q[4], q[5], q[6], q[7]])
 	# (the tub's floor and walls are dark under the glass: eight sides round)
 	k._unshadow(body(k, p, key + "_tub", tub, "plain_dark", Color(0.2, 0.21, 0.22), 8, 50.0))
 	var z_first := float(_sp(cst[0])[0])
@@ -362,7 +362,7 @@ static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy
 		# throttle's grip on the left one.
 		var qs := st_at(cst, z - 0.2)
 		var w := float(qs[2]) * 0.9
-		var y_t := float(qs[1]) + float(qs[3]) * floor
+		var y_t := float(qs[1]) + float(qs[3]) * floor_v
 		for s: float in [-1.0, 1.0]:
 			k._add(p, VehicleEquipment._plate(Vector3(w * 0.3, 0.1, 0.5).snappedf(0.005)), "plain_dark", Color(0.17, 0.175, 0.18), Vector3(x + s * w * 0.6, y_t - 0.03, z - 0.22), Vector3.ZERO, Vector3.ONE, false)
 		k._add(p, VehicleEquipment._plate(Vector3(0.05, 0.09, 0.07)), "plain_dark", Color(0.09, 0.095, 0.1), Vector3(x - w * 0.6, y_t + 0.065, z - 0.3), Vector3(-0.25, 0, 0), Vector3.ONE, false)
@@ -370,7 +370,7 @@ static func cockpit(k: VehicleModels, p: Node3D, key: String, cst: Array, canopy
 		var zc := maxf(z - 0.62, z_first + 0.22)
 		var qc := st_at(cst, zc)
 		var hh := float(qc[3])
-		var yt := float(qc[1]) + clampf(hh * 0.55, hh * floor + 0.04, hh - 0.1)
+		var yt := float(qc[1]) + clampf(hh * 0.55, hh * floor_v + 0.04, hh - 0.1)
 		# (the glareshield is a matte black moulding, its rear lip rolled
 		# toward the pilot: in ribbed gunmetal it read as a radiator grille)
 		k._add(p, VehicleCab._rolled(Vector3(float(qc[2]) * 1.1, 0.09, 0.28), 0.03), "plain_dark", Color(0.06, 0.065, 0.07), Vector3(x, yt - 0.045, zc), Vector3.ZERO, Vector3.ONE, false)
@@ -521,13 +521,13 @@ static func glow(k: VehicleModels, p: Node3D, pts: Array, size: float, col := Co
 ## the black pipe inside. The can is bare metal, as a jet's nozzle is (no
 ## paint lasts on it), its heat tint a bronze grey, so it reads apart from the
 ## painted fuselage it ends; wrecks keep their old darkened paint.
-static func nozzle(k: VehicleModels, p: Node3D, pos: Vector3, r: float, len: float, col: Color, taper := 0.9) -> void:
+static func nozzle(k: VehicleModels, p: Node3D, pos: Vector3, r: float, length: float, col: Color, taper := 0.9) -> void:
 	var lip := PackedVector3Array()
 	var back := PackedVector3Array()
 	for i in 20:
 		var angle := TAU * float(i) / 20.0
-		lip.append(pos + Vector3(cos(angle) * r * taper, sin(angle) * r * taper, len * 0.5))
-		back.append(pos + Vector3(cos(angle) * r, sin(angle) * r, -len * 0.5))
+		lip.append(pos + Vector3(cos(angle) * r * taper, sin(angle) * r * taper, length * 0.5))
+		back.append(pos + Vector3(cos(angle) * r, sin(angle) * r, -length * 0.5))
 	if k.wreck or k.burnt:
 		VehicleAircraft.duct(k, p, lip, back, r * 0.07, "gunmetal_w", col.darkened(0.45), Color(0.09, 0.10, 0.10), 1.0)
 	else:
@@ -610,51 +610,51 @@ static func prop(k: VehicleModels, p: Node3D, key: String, pos: Vector3, r: floa
 
 ## A pylon under a wing or fuselage: `at` is its top; returns where the store's
 ## axis hangs (r below the pylon's foot).
-static func pylon(k: VehicleModels, p: Node3D, at: Vector3, len: float, h: float, col: Color, r := 0.0) -> Vector3:
-	return VehicleAircraft.hardpoint(k, p, at, len, h, col, r)
+static func pylon(k: VehicleModels, p: Node3D, at: Vector3, length: float, h: float, col: Color, r := 0.0) -> Vector3:
+	return VehicleAircraft.hardpoint(k, p, at, length, h, col, r)
 
 
 ## A general-purpose bomb (Mk 82 / 84 style) centred at c, or with `guided` a
 ## laser-guided one (Paveway: seeker and canards ahead, big tail wings).
-static func bomb(k: VehicleModels, p: Node3D, c: Vector3, len: float, r: float, guided := false) -> void:
-	VehicleAircraft.bomb(k, p, c, len, r, VehicleAircraft.BOMB_LGB if guided else VehicleAircraft.BOMB_GP, OLIVE)
+static func bomb(k: VehicleModels, p: Node3D, c: Vector3, length: float, r: float, guided := false) -> void:
+	VehicleAircraft.bomb(k, p, c, length, r, VehicleAircraft.BOMB_LGB if guided else VehicleAircraft.BOMB_GP, OLIVE)
 
 
 ## A rocket pod (LAU-61 style) centred at c: the faired tube with the
 ## rockets' noses in a dark honeycomb front.
-static func rocket_pod(k: VehicleModels, p: Node3D, c: Vector3, len: float, r: float, col := OLIVE) -> void:
-	VehicleAircraft.rocket_pod(k, p, c, r, len, "paint", col)
+static func rocket_pod(k: VehicleModels, p: Node3D, c: Vector3, length: float, r: float, col := OLIVE) -> void:
+	VehicleAircraft.rocket_pod(k, p, c, r, length, "paint", col)
 
 
 ## An air-to-air missile (AIM-9 style) centred at c, `len` long: the seeker
 ## dome, canards, the warhead's band, tail fins and the launch rail on its
 ## back (without `rail`, the lugs a rail grips).
-static func missile(k: VehicleModels, p: Node3D, c: Vector3, len: float, r: float, col := STORE_GREY, rail := true) -> void:
-	VehicleAircraft.missile(k, p, c, len * 0.97, r, col, VehicleAircraft.seeker(len * 0.1, r * 0.42),
-		[VehicleAircraft.fin_set(-0.37 * len, -0.29 * len, r * 1.6), VehicleAircraft.fin_set(0.375 * len, 0.485 * len, r * 2.5)],
-		Vector2(-0.3 * len, 0.08), Vector3(0.07, 0.07, len * 0.6) if rail else Vector3.ZERO, 0.05 * len)
+static func missile(k: VehicleModels, p: Node3D, c: Vector3, length: float, r: float, col := STORE_GREY, rail := true) -> void:
+	VehicleAircraft.missile(k, p, c, length * 0.97, r, col, VehicleAircraft.seeker(length * 0.1, r * 0.42),
+		[VehicleAircraft.fin_set(-0.37 * length, -0.29 * length, r * 1.6), VehicleAircraft.fin_set(0.375 * length, 0.485 * length, r * 2.5)],
+		Vector2(-0.3 * length, 0.08), Vector3(0.07, 0.07, length * 0.6) if rail else Vector3.ZERO, 0.05 * length)
 
 
 ## An air-to-ground missile (Maverick / Kh-25 style): a fat body, a glass
 ## seeker dome, long low wings and tail fins, on its adapter rail.
-static func agm(k: VehicleModels, p: Node3D, c: Vector3, len: float, r: float, col := STORE_GREY) -> void:
-	VehicleAircraft.missile(k, p, c, len, r, col, VehicleAircraft.seeker(len * 0.1, r * 0.62),
-		[VehicleAircraft.fin_set(-0.09 * len, 0.33 * len, r * 0.8), VehicleAircraft.fin_set(0.4 * len, 0.5 * len, r)], Vector2.ZERO, Vector3(0.08, 0.06, len * 0.5), 0.0)
+static func agm(k: VehicleModels, p: Node3D, c: Vector3, length: float, r: float, col := STORE_GREY) -> void:
+	VehicleAircraft.missile(k, p, c, length, r, col, VehicleAircraft.seeker(length * 0.1, r * 0.62),
+		[VehicleAircraft.fin_set(-0.09 * length, 0.33 * length, r * 0.8), VehicleAircraft.fin_set(0.4 * length, 0.5 * length, r)], Vector2.ZERO, Vector3(0.08, 0.06, length * 0.5), 0.0)
 
 
 ## A drop tank centred at c, pointed both ends, with its three tail fins and
 ## the seams either side of its barrel.
-static func drop_tank(k: VehicleModels, p: Node3D, c: Vector3, len: float, r: float, col: Color) -> void:
-	var st := [[-0.5 * len, 0, 0, 0, 0], [-0.42 * len, 0, r * 0.5, r * 0.5, r * 0.5], [-0.25 * len, 0, r * 0.92, r * 0.92, r * 0.92], [-0.05 * len, 0, r, r, r],
-		[0.15 * len, 0, r, r, r], [0.35 * len, 0, r * 0.75, r * 0.75, r * 0.75], [0.5 * len, 0, r * 0.1, r * 0.1, r * 0.1]]
-	VehicleAircraft.pod(k, p, c, st, "aircraft", col, [-0.05 * len, 0.15 * len], VehicleAircraft.POD_TANK, 3)
+static func drop_tank(k: VehicleModels, p: Node3D, c: Vector3, length: float, r: float, col: Color) -> void:
+	var st := [[-0.5 * length, 0, 0, 0, 0], [-0.42 * length, 0, r * 0.5, r * 0.5, r * 0.5], [-0.25 * length, 0, r * 0.92, r * 0.92, r * 0.92], [-0.05 * length, 0, r, r, r],
+		[0.15 * length, 0, r, r, r], [0.35 * length, 0, r * 0.75, r * 0.75, r * 0.75], [0.5 * length, 0, r * 0.1, r * 0.1, r * 0.1]]
+	VehicleAircraft.pod(k, p, c, st, "aircraft", col, [-0.05 * length, 0.15 * length], VehicleAircraft.POD_TANK, 3)
 
 
 ## A cannon pod (centreline gun pod) centred at c; returns the muzzle.
-static func gun_pod(k: VehicleModels, p: Node3D, c: Vector3, len: float, r: float, col: Color) -> Vector3:
-	var st := [[-0.5 * len, 0, r * 0.35, r * 0.35, r * 0.35], [-0.38 * len, 0, r * 0.85, r * 0.85, r * 0.85], [-0.2 * len, 0, r, r, r], [0.3 * len, 0, r, r, r], [0.5 * len, 0, r * 0.3, r * 0.3, r * 0.3]]
-	body(k, p, "gpod_%.2f_%.2f" % [len, r], st, "aircraft", col, 16, 50.0, c)
-	var mz := c + Vector3(0, -r * 0.1, -0.5 * len - 0.35)
+static func gun_pod(k: VehicleModels, p: Node3D, c: Vector3, length: float, r: float, col: Color) -> Vector3:
+	var st := [[-0.5 * length, 0, r * 0.35, r * 0.35, r * 0.35], [-0.38 * length, 0, r * 0.85, r * 0.85, r * 0.85], [-0.2 * length, 0, r, r, r], [0.3 * length, 0, r, r, r], [0.5 * length, 0, r * 0.3, r * 0.3, r * 0.3]]
+	body(k, p, "gpod_%.2f_%.2f" % [length, r], st, "aircraft", col, 16, 50.0, c)
+	var mz := c + Vector3(0, -r * 0.1, -0.5 * length - 0.35)
 	# the barrel out of the pod's nose (its last few centimetres inside it),
 	# the muzzle brake on its end
 	VehicleWeapons.autocannon(k, p, mz + Vector3(0, 0, 0.425), mz + Vector3(0, 0, -0.025), Vector2(0.035, 0.075), Vector2(0.035, 0.035), Vector2(0.05, 0.085))
@@ -725,7 +725,6 @@ static func wing_marks(k: VehicleModels, p: Node3D, team: int, secs: Array, _x: 
 	var w0 := surf_at(secs, x0)
 	var w1 := surf_at(secs, x1)
 	var le0: Vector3 = w0[0]
-	var le1: Vector3 = w1[0]
 	var notch := 0.45 if team == 0 else 0.0
 	# rows down the chord, each a quad from the inboard edge (notched at mid
 	# chord for the chevron) to the outboard one
@@ -912,9 +911,9 @@ static func wing_lines(k: VehicleModels, p: Node3D, secs: Array, xs: Array, fs: 
 ## over the last `len` metres ahead of the nozzle at z1, in three bands each
 ## darker (VehicleAircraft.SOOT) and a little prouder than the one it
 ## overlaps.
-static func pipe_soot(k: VehicleModels, p: Node3D, key: String, st: Array, z1: float, len: float, mat: String, col: Color) -> void:
+static func pipe_soot(k: VehicleModels, p: Node3D, key: String, st: Array, z1: float, length: float, mat: String, col: Color) -> void:
 	for i in 3:
-		var z0 := z1 - len * (1.0 - 0.3 * float(i))
+		var z0 := z1 - length * (1.0 - 0.3 * float(i))
 		var d: float = VehicleAircraft.SOOT[i]
 		stripe(k, p, "%s_soot%d" % [key, i], st, z0, z1, -PI, PI, mat, Color(col.r * d, col.g * d, col.b * d), 0.003 + 0.002 * float(i), 14)
 
@@ -1136,11 +1135,11 @@ static func _gryphon(k: VehicleModels, team: int) -> void:
 ## and three-blade tractor propeller, a big glazed cabin with gull-wing doors,
 ## a low tapered wing, swept fin, fixed tricycle gear in wheel spats (down,
 ## wheels on the ground). Civilian white with a stripe.
-static func _caesar(k: VehicleModels, team: int, seed: int) -> void:
+static func _caesar(k: VehicleModels, _team: int, rng_seed: int) -> void:
 	var m := k.root
 	var P := "car_paint"
 	var c := Color(0.86, 0.86, 0.83)
-	var sc: Color = [Color(0.5, 0.12, 0.1), Color(0.16, 0.25, 0.42), Color(0.2, 0.32, 0.25)][absi(seed) % 3]
+	var sc: Color = [Color(0.5, 0.12, 0.1), Color(0.16, 0.25, 0.42), Color(0.2, 0.32, 0.25)][absi(rng_seed) % 3]
 	var st := [
 		[-3.45, 1.32, 0.3, 0.3, 0.28],
 		[-3.1, 1.33, 0.45, 0.43, 0.4, 2.2, 2.4],
@@ -1210,7 +1209,7 @@ static func _caesar(k: VehicleModels, team: int, seed: int) -> void:
 	var letters := "ACEFHJLPSTU"
 	var reg := "C-F"
 	for i in 3:
-		reg += letters[(absi(seed) / int(pow(11.0, float(i))) + i * 5) % letters.length()]
+		reg += letters[(absi(rng_seed) / int(pow(11.0, float(i))) + i * 5) % letters.length()]
 	side_text(k, m, st, reg, 2.05, 1.5, 0.22, sc.darkened(0.25))
 
 
@@ -1606,7 +1605,7 @@ static func _fenghuang(k: VehicleModels, team: int) -> void:
 ## A ducted lift fan set in a wing: the duct's lip ring on the upper surface,
 ## a k.rotors fan (spinning about y, with "Blades" and a hidden "Blur" disc)
 ## over a dark well, louvres on the underside.
-static func lift_fan(k: VehicleModels, p: Node3D, key: String, pos: Vector3, r: float, depth: float, col: Color) -> void:
+static func lift_fan(k: VehicleModels, p: Node3D, _key: String, pos: Vector3, r: float, depth: float, col: Color) -> void:
 	k._add(p, Res.torus(r * 0.98, r * 1.12), "aircraft", col.darkened(0.2), pos + Vector3(0, 0.01, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
 	k._cyl(p, r, r, depth, pos + Vector3(0, -depth * 0.5, 0), Vector3.ZERO, "plain_dark", null, 24, false)
 	k._cyl(p, r * 0.98, r * 0.98, 0.02, pos + Vector3(0, -depth - 0.005, 0), Vector3.ZERO, "plain_dark", null, 24, false)

@@ -7,8 +7,8 @@ func _ready() -> void:
 	super._ready()
 	for x in [-0.3, 0.3]: _surface(Vector3(x, 2.4, -0.3), Vector3(0.04, 4.8, 0.04), Color("69756a"), false)
 	for rung in 16: _surface(Vector3(0, 0.2 + rung * 0.3, -0.3), Vector3(0.6, 0.035, 0.035), Color("69756a"), false)
-	for name in CLIPS:
-		var key: String = "mixamo_activities__" + name
+	for nm in CLIPS:
+		var key: String = "mixamo_activities__" + nm
 		assert(soldier.native_player.has_animation(key), "Missing new clip: " + key)
 		var clip := soldier.native_player.get_animation(key)
 		assert(clip.length > 0.1 and clip.get_track_count() > 20)

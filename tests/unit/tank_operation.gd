@@ -117,20 +117,20 @@ func _check_flight() -> void:
 	shooter.owner_peer = 31
 	var credit := field.battle._who(shooter)
 	var far := Vector3.RIGHT * Fx.CANNON_TRACER_SPEED
-	var near := far * 0.25
+	var nearby := far * 0.25
 	combat.queue_cannon(Vector3.ZERO, far, shooter, Vector3.ZERO, {})
-	combat.queue_cannon(Vector3.ZERO, near, shooter, Vector3.LEFT, {})
+	combat.queue_cannon(Vector3.ZERO, nearby, shooter, Vector3.LEFT, {})
 	shooter.free()
 	field.time = 0.24
 	combat.land_cannon_rounds()
 	assert(combat.contacts.is_empty())
 	field.time = 0.25
 	combat.land_cannon_rounds()
-	assert(combat.contacts == [near], "a later shot can arrive first")
+	assert(combat.contacts == [nearby], "a later shot can arrive first")
 	field.time = 1.0
 	combat.land_cannon_rounds()
 	combat.land_cannon_rounds()
-	assert(combat.contacts == [near, far] and combat.credits == [credit, credit], "arrives once even if the shooter was destroyed")
+	assert(combat.contacts == [nearby, far] and combat.credits == [credit, credit], "arrives once even if the shooter was destroyed")
 	assert(field.battle._who(null).is_empty())
 	field.free()
 

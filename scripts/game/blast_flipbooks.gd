@@ -149,7 +149,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		excess.mesh.visible = false
 		excess.start = -1000.0
 	var b: Blast
-	var oldest: Blast
+	var oldest: Blast = null
 	for index in mini(pool.size(), budget):
 		var candidate: Blast = pool[index]
 		if _clock - candidate.start >= candidate.life:

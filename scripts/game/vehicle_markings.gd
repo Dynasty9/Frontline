@@ -276,8 +276,8 @@ const US_CAVALRY := ["1-4 CAV", "3-7 CAV", "6-9 CAV", "1-10 CAV", "5-4 CAV"]
 
 ## A 31-bit hash of `seed` and `salt` (multiply and xor-shift): whole-number
 ## arithmetic only, so every peer gets the same bits from the same seed.
-static func _hash(seed: int, salt := 0) -> int:
-	var h := (seed ^ (salt * 0x9E3779B1)) & 0x7FFFFFFF
+static func _hash(rng_seed: int, salt := 0) -> int:
+	var h := (rng_seed ^ (salt * 0x9E3779B1)) & 0x7FFFFFFF
 	h = (((h >> 16) ^ h) * 0x45D9F3B) & 0x7FFFFFFF
 	h = (((h >> 16) ^ h) * 0x45D9F3B) & 0x7FFFFFFF
 	return (h >> 16) ^ h
@@ -290,8 +290,8 @@ static func _hash(seed: int, salt := 0) -> int:
 ## battalion, company and vehicle (["123", "1234", "0123456789"]); NATO's is
 ## company letter, platoon and vehicle (["ABCD", "123", "1234"]). The same
 ## seed and `salt` always give the same number; another salt, another one.
-static func tactical_number(seed: int, places: Array = ["123", "1234", "0123456789"], salt := 0) -> String:
-	var h := _hash(seed, salt)
+static func tactical_number(rng_seed: int, places: Array = ["123", "1234", "0123456789"], salt := 0) -> String:
+	var h := _hash(rng_seed, salt)
 	var out := ""
 	for place: String in places:
 		out += place[posmod(h, place.length())]
@@ -304,9 +304,9 @@ static func tactical_number(seed: int, places: Array = ["123", "1234", "01234567
 ## and number on its right ("B12": B Company, first platoon, its second
 ## vehicle). `number` (when given) is the vehicle's number painted elsewhere
 ## already, so the two agree. Crews repeat the vehicle half big on a turret.
-static func bumper_code(seed: int, units: Array, number := "") -> PackedStringArray:
-	var unit: String = units[posmod(_hash(seed, 7), units.size())]
-	var vehicle := tactical_number(seed, ["ABCD", "123", "1234"], 3)
+static func bumper_code(rng_seed: int, units: Array, number := "") -> PackedStringArray:
+	var unit: String = units[posmod(_hash(rng_seed, 7), units.size())]
+	var vehicle := tactical_number(rng_seed, ["ABCD", "123", "1234"], 3)
 	if number != "":
 		vehicle = vehicle[0] + number
 	return PackedStringArray([unit, vehicle])
@@ -423,12 +423,12 @@ static func plate(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 ## A registration for a plate with no text of its own: letters, a space and
 ## digits, as many as fit, fixed by where the plate is.
 static func _registration(center: Vector3, size: Vector2) -> String:
-	var seed := absi(hash(Vector3i((center * 100.0).round())))
+	var rng_seed := absi(hash(Vector3i((center * 100.0).round())))
 	var n := clampi(int(size.x / (size.y * 0.62)), 3, 7)
 	var letters := 2 if n >= 6 else (1 if n >= 4 else 0)
 	var out := ""
 	for i in n:
-		var pick := seed >> (i * 4)
+		var pick := rng_seed >> (i * 4)
 		if i < letters:
 			out += PLATE_LETTERS[posmod(pick, PLATE_LETTERS.length())]
 		elif i == letters and letters > 0:
@@ -444,15 +444,15 @@ static func _registration(center: Vector3, size: Vector2) -> String:
 ## `digits` digits, as a fishing port numbers its boats ("LH 143") or a state
 ## its pleasure craft ("FL 4127"). `salt` gives another number from the same
 ## seed.
-static func craft_number(seed: int, letters := 2, digits := 4, salt := 0) -> String:
-	var h := _hash(seed, 11 + salt)
+static func craft_number(rng_seed: int, letters := 2, digits_v := 4, salt := 0) -> String:
+	var h := _hash(rng_seed, 11 + salt)
 	var out := ""
 	for i in letters:
 		out += PLATE_LETTERS[posmod(h, PLATE_LETTERS.length())]
 		h = _hash(h, 1)
-	if letters > 0 and digits > 0:
+	if letters > 0 and digits_v > 0:
 		out += " "
-	for i in digits:
+	for i in digits_v:
 		# (no leading nought on a registration)
 		out += PLATE_DIGITS[1 + posmod(h, 9) if i == 0 else posmod(h, 10)]
 		h = _hash(h, 1)

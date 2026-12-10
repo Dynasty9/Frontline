@@ -161,7 +161,6 @@ var loading_ms := {}
 var _load_started := 0
 var _load_frame0 := 0  # (FL_DEBUG_LOAD) the frame the load began on
 var _local_loading := false
-var _loading_notified := false
 
 
 func client_loading() -> bool:
@@ -1598,8 +1597,6 @@ var vp_usec := 0
 var prof_raw := {}
 var sim_usec := 0  # simulation time accumulated since the overlay last read it
 var vprof_avg := {}
-var _vprof_frames := 0
-var _vprof_t := 0.0
 
 
 func vp(key: String, since: int) -> void:
@@ -2185,7 +2182,7 @@ func _join_rec(e: Entity, view: int) -> Array:
 			if d.has(k) and typeof(d[k]) == typeof(def[k]) and d[k] == def[k]:
 				d.erase(k)
 	var ki := ENT_KINDS.find(e.ekind())
-	return [e.eid, ki if ki >= 0 else e.ekind(), d, initial[3]]
+	return [e.eid, ki as Variant if ki >= 0 else e.ekind(), d, initial[3]]
 
 
 static var _sdef := {}
@@ -2431,12 +2428,12 @@ func _load_tick_steps() -> void:
 ## second. `waiting`: this frame has nothing to do but wait (for the map, or
 ## for the ground being laid on a worker), so it stays on the line for a
 ## while, answering as each lot comes.
-func _take_stream(waiting: bool) -> void:
+func _take_stream(waiting_v: bool) -> void:
 	# (a world put together by hand, as a test's, is in no tree and on no line)
 	if not is_inside_tree() or not multiplayer.has_multiplayer_peer() or not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		return
 	multiplayer.poll()
-	if not waiting:
+	if not waiting_v:
 		return
 	var until := Time.get_ticks_usec() + STREAM_WAIT_US
 	while Time.get_ticks_usec() < until and not _join_end:
@@ -2677,8 +2674,8 @@ func _rebuild_roads() -> void:
 			_road_meshes[t] = null
 		if current.is_empty():
 			continue
-		var ahead := _roads_ahead(t)
-		var mi: MeshInstance3D = atmo.road_mesh(ahead, t) if not ahead.is_empty() else atmo.make_road_mesh(current, t)
+		var ahead_v := _roads_ahead(t)
+		var mi: MeshInstance3D = atmo.road_mesh(ahead_v, t) if not ahead_v.is_empty() else atmo.make_road_mesh(current, t)
 		add_child(mi)
 		_road_meshes[t] = mi
 		if OS.has_environment("FL_DEBUG_ROADS"):
@@ -2918,9 +2915,9 @@ func vehicles_near(p: Vector3, r: float) -> Array[Vehicle]:
 	var out: Array[Vehicle] = []
 	var r2 := r * r
 	for v: Vehicle in vehicles:
-		var vp := v.position
-		var dx := vp.x - p.x
-		var dz := vp.z - p.z
+		var vp_v := v.position
+		var dx := vp_v.x - p.x
+		var dz := vp_v.z - p.z
 		if dx * dx + dz * dz <= r2:
 			out.append(v)
 	return out
@@ -2994,7 +2991,7 @@ func structures_near(p: Vector3, r: float, floors_only := false) -> Array:
 
 # --- squads -----------------------------------------------------------------------------
 
-func new_squad(team: int, owner: int, kind: String) -> Squad:
+func new_squad(team: int, owner_name: int, kind: String) -> Squad:
 	var sq := Squad.new()
 	sq.world = self
 	sq.sid = next_sid
@@ -3002,7 +2999,7 @@ func new_squad(team: int, owner: int, kind: String) -> Squad:
 	sq.think_t = fmod(float(sq.sid) * 0.309016994, 0.5)
 	next_sid += 1
 	sq.team = team
-	sq.owner = owner
+	sq.owner = owner_name
 	sq.kind = kind
 	squads[sq.sid] = sq
 	if battle:
@@ -3070,9 +3067,9 @@ func _rpc_cmd(d: Dictionary) -> void:
 ## allocation, so it cannot silently take over a human commander's troops.
 ## Check the team as well as ownership: neither client-supplied IDs nor an
 ## old owner field can grant command of an enemy or neutral unit.
-func can_command_unit(peer: int, unit_team: int, owner: int) -> bool:
+func can_command_unit(peer: int, unit_team: int, owner_id: int) -> bool:
 	var team := team_of_peer(peer)
-	return team in [0, 1] and unit_team == team and (peer > 0 or owner == peer)
+	return team in [0, 1] and unit_team == team and (peer > 0 or owner_id == peer)
 
 
 func _command_squads(peer: int, ids: Array) -> Array:
@@ -3222,7 +3219,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var foot_mode := -1
 			if not vehs.is_empty():
 				for sq: Squad in sqs:
-					if sq.members.any(func(m: Soldier) -> bool: return m.riding == null and m.can_take_orders()):
+					if sq.members.any(func(man: Soldier) -> bool: return man.riding == null and man.can_take_orders()):
 						foot_mode = clampi(mode, 0, Soldier.SPEEDS.size() - 1)
 						break
 			var m := vehs.size()
@@ -3268,11 +3265,11 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				AttackPlan.make(self, sqs, apos, aface)
 			var am := vehs.size()
 			for i in am:
-				var vp: Vector3 = apos + aside * (i - (am - 1) / 2.0) * 9.0 - aface * (6.0 if an > 0 else 0.0)
+				var vp_v: Vector3 = apos + aside * (i - (am - 1) / 2.0) * 9.0 - aface * (6.0 if an > 0 else 0.0)
 				if t == "assault":
-					vehs[i].order_assault(vp)
+					vehs[i].order_assault(vp_v)
 				else:
-					vehs[i].order_move(vp)
+					vehs[i].order_move(vp_v)
 		"dismount":
 			# everyone, or "n" men, or squad "squad" (Vehicle.dismount)
 			take_command(peer, [], vehs)

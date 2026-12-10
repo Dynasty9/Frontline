@@ -46,10 +46,10 @@ func _add(path: String) -> void:
 			assert(_write(compiled, baked) == OK)
 			added[compiled] = true
 			scene.free()
-		var remap := ConfigFile.new()
-		remap.set_value("remap", "path", compiled + ".res" if compiled.ends_with(".ctex") else compiled)
+		var remap_v := ConfigFile.new()
+		remap_v.set_value("remap", "path", compiled + ".res" if compiled.ends_with(".ctex") else compiled)
 		var temporary := "res://build/infantry-pack/%d.remap" % added.size()
-		assert(remap.save(temporary) == OK)
+		assert(remap_v.save(temporary) == OK)
 		assert(_write(path + ".remap", temporary) == OK)
 		_add(compiled)
 		return

@@ -779,13 +779,13 @@ func _contacts(speed: float, dt: float) -> void:
 				pivot_foot = -1
 		if idle == 0.0 and separation > lerpf(0.28, 0.40, diagonal_weight): foot.locked = false
 		if crouch_weight > 0.5 and idle == 0.0 and foot.locked:
-			var hip := actor.joint(prefix + "UpLeg").origin
-			var knee := actor.joint(prefix + "Leg").origin
-			var reach := hip.distance_to(knee) + knee.distance_to(ankle.origin)
+			var hip2 := actor.joint(prefix + "UpLeg").origin
+			var knee2 := actor.joint(prefix + "Leg").origin
+			var reach := hip2.distance_to(knee2) + knee2.distance_to(ankle.origin)
 			var anchor: Vector3 = foot.point
 			anchor.y = ankle.origin.y
 			# Lift off before the planted leg reaches full extension during a reversal.
-			if hip.distance_to(anchor) > reach * 0.94: foot.locked = false
+			if hip2.distance_to(anchor) > reach * 0.94: foot.locked = false
 
 		plant_weights[side] = move_toward(plant_weights[side], 1.0 if foot.locked else 0.0, dt * 12.0)
 		var goal := ankle.origin

@@ -32,7 +32,7 @@ static var _glass := {}
 
 
 ## Builds the model for `key` into k; false if this file doesn't (yet) know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, _rng_seed: int) -> bool:
 	match key:
 		"blackwasp":
 			_blackwasp(k, team)
@@ -300,7 +300,7 @@ static func _hull(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: flo
 
 ## A thin band round a hull at row i (a panel joint): its section grown by
 ## `grow`, `len` long.
-static func _hband(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: float, i: int, len: float, grow: float, col: Variant, j0 := 0, j1 := -1) -> void:
+static func _hband(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: float, i: int, span: float, grow: float, col: Variant, j0 := 0, j1 := -1) -> void:
 	var rings := []
 	if not _mc.has("ft_" + key):
 		var half: Array = rows[i][1]
@@ -309,7 +309,7 @@ static func _hband(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: fl
 			var v: Vector2 = q
 			big.append(v + v.normalized() * grow if v.length() > 1e-3 else v)
 		var z: float = rows[i][0]
-		rings = [_ring(big, z - len * 0.5, y0, j0, j1), _ring(big, z + len * 0.5, y0, j0, j1)]
+		rings = [_ring(big, z - span * 0.5, y0, j0, j1), _ring(big, z + span * 0.5, y0, j0, j1)]
 	_put(k, p, _skin(rings, key, 50.0), "aircraft", col, Vector3.ZERO, Vector3.ZERO, false)
 
 
@@ -366,10 +366,10 @@ static func _duct(k: VehicleModels, p: Node3D, _key: String, lip: PackedVector3A
 ## radius r0 at the base to r1 at the exit, len long, each w of its share of
 ## the circumference wide at the base and taper times that at the tip (a
 ## sawtooth edge when small). Each its own plate, so the gaps between show.
-static func _petals(k: VehicleModels, p: Node3D, key: String, c: Vector3, n: int, r0: float, r1: float, len: float, w: float, taper: float, t: float, col: Color) -> void:
+static func _petals(k: VehicleModels, p: Node3D, key: String, c: Vector3, n: int, r0: float, r1: float, length: float, w: float, taper: float, t: float, col: Color) -> void:
 	var w0 := TAU * r0 / float(n) * w
 	var w1 := TAU * r1 / float(n) * w * taper
-	var pm := _slab(key, Vector3(-w0 * 0.5, r0, 0), Vector3(w0 * 0.5, r0, 0), Vector3(w1 * 0.5, r1, len), Vector3(-w1 * 0.5, r1, len), t)
+	var pm := _slab(key, Vector3(-w0 * 0.5, r0, 0), Vector3(w0 * 0.5, r0, 0), Vector3(w1 * 0.5, r1, length), Vector3(-w1 * 0.5, r1, length), t)
 	for i in n:
 		var sh := 1.0 if i % 2 == 0 else 0.9
 		_put(k, p, pm, "gunmetal_w", Color(col.r * sh, col.g * sh, col.b * sh), c, Vector3(0, 0, TAU * float(i) / float(n)), i % 3 == 0)

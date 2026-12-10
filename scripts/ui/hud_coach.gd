@@ -163,7 +163,7 @@ func _draw() -> void:
 	var target := pick(String(current.get("target", "")), _find)
 	var on_screen := target.has_area() and Rect2(Vector2.ZERO, view).intersects(target)
 	var which := String(current.get("target", ""))
-	var lit := on_screen and HUD_PARTS.any(func(p: String) -> bool: return which.begins_with(p))
+	var lit := on_screen and HUD_PARTS.any(func(part: String) -> bool: return which.begins_with(part))
 	if lit:
 		# the rest of the screen dims for a moment, so the eye goes to the one
 		# thing left bright; then it's given back to the battle

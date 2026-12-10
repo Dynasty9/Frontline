@@ -707,8 +707,8 @@ func _town_truck(tn: Structure, dt: float) -> void:
 	if tn.supply < float(Defs.TOWN_LOAD[k]) and tn.supply < float(Defs.TOWN_STOCK[k]) - 1.0:
 		tn.truck_t = 3.0
 		return
-	var load := mini(int(tn.supply), int(Defs.TOWN_LOAD[k]) * 2)
-	tn.supply -= load
+	var load_v := mini(int(tn.supply), int(Defs.TOWN_LOAD[k]) * 2)
+	tn.supply -= load_v
 	tn.net_dirty = true
 	var route := tn.road
 	var v: Vehicle = world.spawn("vehicle", {"vkind": "truck", "team": tn.team, "owner": -1 - tn.team, "pos": route[0], "yaw": Defs.yaw_of(route[1] - route[0])})
@@ -716,7 +716,7 @@ func _town_truck(tn: Structure, dt: float) -> void:
 	v.route_i = 1
 	v.dest_fob = f
 	v.src_town = tn
-	v.cargo = load
+	v.cargo = load_v
 	tn.truck = v
 	tn.supply_status = "Truck en route"
 	world.stat("town_truck_sent")
@@ -724,23 +724,23 @@ func _town_truck(tn: Structure, dt: float) -> void:
 
 func truck_arrived(v: Vehicle) -> void:
 	var f := v.dest_fob
-	var load: int = v.cargo if v.cargo > 0 else Defs.SUPPLY_PER_TRUCK[v.team]
-	load = int(round(load * ai_supply(v.team)))
+	var load_v: int = v.cargo if v.cargo > 0 else Defs.SUPPLY_PER_TRUCK[v.team]
+	load_v = int(round(load_v * ai_supply(v.team)))
 	v.cargo = 0
 	if f and not f.gone and f.team == v.team:
-		f.supply += load
+		f.supply += load_v
 		world.stat("town_truck_delivered" if v.src_town else "truck_delivered")
-		world.battle.delivered(v.team, load)
+		world.battle.delivered(v.team, load_v)
 		f.net_dirty = true
 		if v.src_town:
 			if not v.src_town.gone and v.src_town.truck == v:
 				v.src_town.supply_status = "OK"
 		else:
 			f.supply_status = "OK"
-		note_income(v.team, load)
+		note_income(v.team, load_v)
 		if OS.has_environment("FL_DEBUG_ECON"):
-			print("ECON t=%.0f team=%d delivered %d to %s%s" % [world.time, v.team, load, f.sname, (" from " + v.src_town.sname) if v.src_town else ""])
-		world.fx_event([Fx.DELIVER, f.position + Vector3(0, 4, 0), load, v.team])
+			print("ECON t=%.0f team=%d delivered %d to %s%s" % [world.time, v.team, load_v, f.sname, (" from " + v.src_town.sname) if v.src_town else ""])
+		world.fx_event([Fx.DELIVER, f.position + Vector3(0, 4, 0), load_v, v.team])
 
 
 func truck_home(v: Vehicle) -> void:
@@ -1369,7 +1369,7 @@ func _visibility() -> void:
 			if (mk[i] as Vector4).w < world.time:
 				mk.remove_at(i)
 		_dims.clear()
-		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else null)
+		var obs := Vision.observers(world, t, mk, own[t], _dims if world.dark else (null as Variant))
 		var footprints := {}
 		for i in obs.size():
 			var e := obs[i]

@@ -133,7 +133,7 @@ func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow
 		var m := 1.0 - soot * lerpf(0.72, 1.0, clampf((placed.origin.y - 0.2) / 1.8, 0.0, 1.0))
 		tint = Color(tint.r * m, tint.g * m * 0.93, tint.b * m * 0.84, tint.a)
 	if sink.bake != null:
-		sink.bake.part(mesh, Mats.get_mat(kind), placed, tint if tint != Color(1, 1, 1) else null, shadow, sink.at)
+		sink.bake.part(mesh, Mats.get_mat(kind), placed, tint if tint != Color(1, 1, 1) else (null as Variant), shadow, sink.at)
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -269,9 +269,9 @@ static func shape(key: String, build: Callable) -> ArrayMesh:
 		return m
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
-	for piece: Array in build.call():
-		var mesh: Mesh = piece[0]
-		var xf: Transform3D = piece[1]
+	for piece_v: Array in build.call():
+		var mesh: Mesh = piece_v[0]
+		var xf: Transform3D = piece_v[1]
 		var fa := Mats._flat(mesh, 0)
 		v.append_array(xf * (fa[0] as PackedVector3Array))
 		n.append_array(Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO) * (fa[1] as PackedVector3Array))
@@ -396,11 +396,11 @@ static func tube_mesh(points: PackedVector3Array, r: float, sides := 4) -> Array
 		var x := ref.cross(t).normalized()
 		var y := t.cross(x)
 		ref = y
-		var ring := []
+		var ring_v := []
 		for s in sides:
 			var a := TAU * s / sides
-			ring.append(x * cos(a) + y * sin(a))
-		rings.append(ring)
+			ring_v.append(x * cos(a) + y * sin(a))
+		rings.append(ring_v)
 	for i in points.size() - 1:
 		for s in sides:
 			var s2 := (s + 1) % sides

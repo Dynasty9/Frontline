@@ -426,9 +426,9 @@ func _check_last_run() -> Dictionary:
 		if pid == OS.get_process_id() or (rec is Dictionary and not bool(rec.get("clean", false)) and Time.get_unix_time_from_system() - saved < 45.0):
 			continue
 		if not (rec is Dictionary) or bool(rec.get("clean", false)):
-			var perf: Variant = rec.get("perf") if rec is Dictionary else null
-			if perf is Dictionary and float(((perf as Dictionary).get("summary", {}) as Dictionary).get("seconds", 0.0)) >= 60.0:
-				send_perf(perf, "quit", String(rec.get("version", "")))
+			var perf2: Variant = rec.get("perf") if rec is Dictionary else null
+			if perf2 is Dictionary and float(((perf2 as Dictionary).get("summary", {}) as Dictionary).get("seconds", 0.0)) >= 60.0:
+				send_perf(perf2, "quit", String(rec.get("version", "")))
 			DirAccess.remove_absolute(path)
 			continue
 		if run.is_empty() or int(rec.get("saved", 0)) > int(run.get("saved", 0)):

@@ -74,7 +74,7 @@ func test_a_client_previews_an_order_where_the_host_will_place_it() -> void:
 		for face: Vector3 in faces:
 			for wide in [false, true]:
 				expected.append(tm.slots(p, face, 8, wide))
-	var near := tm.best_spot_near(Vector3(-8, 0, -4), 2.0, Vector3(-8, 0, -44), [])
+	var nearby := tm.best_spot_near(Vector3(-8, 0, -4), 2.0, Vector3(-8, 0, -44), [])
 
 	# the same battle as a player's copy has it: no routes
 	w.nav = null
@@ -96,7 +96,7 @@ func test_a_client_previews_an_order_where_the_host_will_place_it() -> void:
 					differ += 1
 				k += 1
 	eq(differ, 0, "previews that place a squad elsewhere than the order would")
-	check(tm.best_spot_near(Vector3(-8, 0, -4), 2.0, Vector3(-8, 0, -44), []) == near, "one man's preview is the host's too")
+	check(tm.best_spot_near(Vector3(-8, 0, -4), 2.0, Vector3(-8, 0, -44), []) == nearby, "one man's preview is the host's too")
 
 	# a wall put up afterwards is on the client's ground as soon as it's there
 	var open := Vector3(18.5, 0, -14.5)

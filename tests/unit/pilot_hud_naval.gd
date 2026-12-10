@@ -8,7 +8,7 @@ class Field extends World:
 		set_process(false)
 		set_physics_process(false)
 
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 0.0
 
 

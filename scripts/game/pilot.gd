@@ -157,7 +157,7 @@ func _step_out(peer: int, v: Vehicle) -> void:
 	s.unhide(beside)
 	s.rotation.y = v.rotation.y
 	s.ctl_in = null
-	s._ctl_starve = 0.0
+	s.ctl_starve = 0.0
 	if v.is_air() and height > CommanderBody.BAIL_HEIGHT:
 		# out of her door as a paratrooper leaves his aircraft's (Paradrop.fall
 		# flies him from here): going as she was, to come down under where he jumped
@@ -259,7 +259,7 @@ func _take_body(peer: int, s: Soldier) -> void:
 	s.target = null
 	s.ctl_peer = peer
 	s.ctl_in = null
-	s._ctl_starve = 0.0
+	s.ctl_starve = 0.0
 	_last.erase(peer)
 	world.push_props(s, {"ctl": peer})
 	body_changed(s)
@@ -324,7 +324,7 @@ func _bodies_tick() -> void:
 			continue
 		if _held.has(peer) and not seats.has(peer):
 			s.ctl_in = (_held[peer] as PilotInput).copy()
-			s._ctl_starve = 0.0
+			s.ctl_starve = 0.0
 		if _tele_tick % 3 == 0:
 			if peer == world.local_peer:
 				_body_tele = _kit(s)
@@ -439,7 +439,7 @@ func _rpc_input(eid: int, data: PackedByteArray) -> void:
 				continue
 			_last[from] = hands.seq
 			s.ctl_in = hands
-			s._ctl_starve = 0.0
+			s.ctl_starve = 0.0
 		return
 	if v.eid != eid:
 		return
@@ -557,7 +557,7 @@ func _body_tick(dt: float) -> void:
 		print("PILOT commander at=%s height=%.1f canopy=%s life=%d hands=(%.1f, %.1f)" % [body.position.snapped(Vector3.ONE * 0.1), body.position.y - world.ground_y(body.position), CommanderBody.in_air(body), body.life, inp.throttle, inp.strafe])
 	if world.srv:
 		body.ctl_in = inp
-		body._ctl_starve = 0.0
+		body.ctl_starve = 0.0
 		return
 	var b := StreamPeerBuffer.new()
 	inp.write(b)

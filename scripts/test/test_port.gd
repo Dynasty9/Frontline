@@ -341,7 +341,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					var alive: Array = sq.alive_members()
 					out.append({"id": sq.sid, "kind": sq.kind, "name": sq.display_name(), "team": sq.team, "owner": sq.owner, "order": sq.order,
 						"drill": sq.drill, "intent": w.delegation.kind_of_squad(sq.sid) if w.delegation else "", "cleared_houses": sq.cleared.keys(), "morale": roundi(sq.morale), "vet": sq.vet, "vet_xp": roundi(sq.vet_xp), "men": sq.members.size(), "alive": alive.size(),
-						"pos": _xz(sq.centroid()) if not sq.members.is_empty() else null})
+						"pos": _xz(sq.centroid()) if not sq.members.is_empty() else (null as Variant)})
 		"soldiers":
 			for s in w.soldiers:
 				if (team == -9 or s.team == team) and (kind == "" or s.utype == kind) and (ids.is_empty() or ids.has(s.eid)):
@@ -375,7 +375,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"kind": String(e[0]), "pos": _xz(e[1]), "yaw": snappedf(float(e[2]), 0.01)})
 		"adviser":
 			# Play vs AI's adviser, as the player's screen has it (Adviser)
-			return {"t": w.time, "adviser": w.adviser.state() if w.adviser else null}
+			return {"t": w.time, "adviser": w.adviser.state() if w.adviser else (null as Variant)}
 		_:
 			return {"ok": false, "error": "query what? world, squads, soldiers, vehicles, structures, decor or adviser"}
 	return {"t": w.time, what: out}

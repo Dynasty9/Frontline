@@ -39,6 +39,7 @@ class FakeAir:
 	var plumes = null
 	var trails = null
 	var mat = null
+	@warning_ignore("unused_private_class_variable")  # (read by the code under test)
 	var _flip_frame := -1
 
 
@@ -54,7 +55,7 @@ var sh: SmokeShadow
 
 
 func test_smoke_throws_its_shadow_downsun_keeps_its_depth_and_reaches_every() -> void:
-	await run_checks()
+	run_checks()
 
 
 func run_checks() -> void:
@@ -178,5 +179,5 @@ func _check_shaders() -> void:
 	var ground := CloudShadow.shader(Atmosphere.GROUND_SHADER, CloudShadow.OWN_LIGHT, false)
 	assert(ground.contains("smoke_sun(") and ground.contains("global uniform sampler2D smoke_shadow"))
 	assert(AirLayers.AIR_SHADER.contains("cloud_only(p - to_sun * (h / max(to_sun.y, 0.2))) * smoke_sun(p)"))
-	for name in ["smoke_shadow", "smoke_shadow_map", "smoke_shadow_sun"]:
-		assert(ProjectSettings.has_setting("shader_globals/" + name), "%s declared" % name)
+	for nm in ["smoke_shadow", "smoke_shadow_map", "smoke_shadow_sun"]:
+		assert(ProjectSettings.has_setting("shader_globals/" + nm), "%s declared" % nm)

@@ -65,7 +65,6 @@ var _visual_launch_bound := false
 var model: Node3D
 var smoke_fx: Node3D
 var trail: GeometryInstance3D
-var _vis := true
 
 
 func ekind() -> String:
@@ -750,7 +749,7 @@ func pick_up(s: Soldier) -> void:
 
 
 ## Kicked away along the ground.
-func kick(s: Soldier, v: Vector3) -> void:
+func kick(_s: Soldier, v: Vector3) -> void:
 	flying = true
 	vel = v
 	thrown_back += 1
@@ -1421,9 +1420,9 @@ func _add_motor(nozzle: float, sz: float, ground_light: bool, side := 0.0) -> vo
 	if side > 0.0:
 		jets = [Transform3D(Basis(Vector3.UP, 0.55), Vector3(side, 0, 0)), Transform3D(Basis(Vector3.UP, -0.55), Vector3(-side, 0, 0))]
 	var js := sz if side <= 0.0 else sz * 0.6
-	for tr in jets:
+	for tr_v in jets:
 		var jet := Node3D.new()
-		jet.transform = tr
+		jet.transform = tr_v
 		_flame.add_child(jet)
 		var core := Res.mi(jet, sph, _flame_mat(0), Vector3(0, 0, 0.06 * js), Vector3.ZERO, false)
 		core.scale = Vector3(0.035, 0.035, 0.11) * js
@@ -1634,7 +1633,8 @@ func _burning(dt: float) -> bool:
 		_motor_was = Vector3.INF
 		var g: GunFx = world.fx.gunfx if world and world.fx else null
 		if ptype == "sam":
-			Sfx.play("launch", global_position, -2.0)
+			if is_inside_tree():  # (a round in a unit test has no world to be heard in)
+				Sfx.play("launch", global_position, -2.0)
 			if g and vel.length() > 0.1:
 				g.launch_blast(_flame.global_position, vel.normalized(), world.fx._cam_d(global_position))
 		elif g:
@@ -1985,7 +1985,7 @@ const GUNSETS := {
 ## Orbits the target in a slow pylon turn for AC_ON_STATION seconds. Every gun
 ## fires on its own rhythm; the report is heard at once, the rounds take one to
 ## three seconds to come down.
-func _ac130(dt: float) -> void:
+func _ac130(_dt: float) -> void:
 	position = _ac_pos(life_t)
 	vel = (_ac_pos(life_t + 0.1) - position) / 0.1
 	var u := life_t - AC_IN

@@ -10,15 +10,14 @@ const CARS := ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"]
 
 func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() -> void:
 	# 1. Every seed with the same look builds the same model.
-	var looks := 0
 	for kind: String in CARS:
 		for is_burnt: bool in [false, true]:
 			var seen := {}
-			for seed in range(1, 9):
-				var look := VehicleModels.look(kind, -1, seed, is_burnt)
+			for rng_seed in range(1, 9):
+				var look := VehicleModels.look(kind, -1, rng_seed, is_burnt)
 				if look == "":
 					return fail("%s has no look" % kind)
-				var k := VehicleModels.build(kind, -1, seed, is_burnt)
+				var k := VehicleModels.build(kind, -1, rng_seed, is_burnt)
 				var sig := signature(k.root)
 				k.root.free()
 				if seen.has(look) and seen[look] != sig:
@@ -26,11 +25,10 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 				seen[look] = sig
 			if not is_burnt and seen.size() < 2:
 				return fail("%s's look never changes with its seed" % kind)
-			looks += seen.size()
 	for kind: String in ["tank", "old_tank"]:
 		var first := ""
-		for seed in [3, 41, 977]:
-			var k := VehicleModels.build(kind, -1, seed, true)
+		for rng_seed in [3, 41, 977]:
+			var k := VehicleModels.build(kind, -1, rng_seed, true)
 			var sig := signature(k.root)
 			k.root.free()
 			if first != "" and sig != first:
@@ -63,7 +61,6 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 	# (its parts listed in slices too: VehicleModels.Sliced), a side's battle
 	# wreck included.
 	var worst := 0
-	var pieces := 0
 	for spec: Array in [["hatchback", 11, false], ["mb4wd", 12, false], ["tank", 13, true], ["tank", 14, false, 0, true], ["btr", 15, false, 1, true]]:
 		var team: int = spec[3] if spec.size() > 3 else -1
 		var is_wreck: bool = spec[4] if spec.size() > 4 else false
@@ -74,7 +71,6 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 			var t := Time.get_ticks_usec()
 			var finished := b.step(2000)
 			worst = maxi(worst, Time.get_ticks_usec() - t)
-			pieces += 1
 			if finished:
 				break
 			frames += 1

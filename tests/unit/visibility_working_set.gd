@@ -40,9 +40,9 @@ func test_visibility_working_sets_preserve_smoke_lifecycle_and_scan() -> void:
 	assert(w.smoke_projectiles.size() == 10)
 	w.rng.seed = 736
 	for i in 1000:
-		var a := Vector3(w.rng.randf_range(-110, 110), 1.4, w.rng.randf_range(-10, 20))
-		var b := Vector3(w.rng.randf_range(-110, 110), 1.4, w.rng.randf_range(-10, 20))
-		assert(w.combat.smoke_blocks(a, b) == reference(w, a, b))
+		var a2 := Vector3(w.rng.randf_range(-110, 110), 1.4, w.rng.randf_range(-10, 20))
+		var b2 := Vector3(w.rng.randf_range(-110, 110), 1.4, w.rng.randf_range(-10, 20))
+		assert(w.combat.smoke_blocks(a2, b2) == reference(w, a2, b2))
 	var changed: Projectile = w.projectiles[1]
 	changed.apply_props({"ptype": "smoke"})
 	changed.ptype = "smoke"

@@ -143,7 +143,7 @@ static func blade(k: VehicleModels, parent: Node3D, root: float, radius: float, 
 	k._add(parent, VehicleModels.solid(stripe, key + "_tip"), "rotor", Color(0.48, 0.47, 0.39), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	k._box(parent, Vector3(chord * 0.95, chord * 0.18, chord * 0.5), Vector3(0, 0, root + chord * 0.15), "gunmetal_w")
 
-static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, main := true, phase := 0.0, droop := 0.02, hub := 0.28, tip := 0, bcol = null) -> Node3D:
+static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, main_v := true, phase := 0.0, droop := 0.02, hub := 0.28, tip := 0, bcol = null) -> Node3D:
 	var rp := k._pivot(p, pos)
 	var bl := k._pivot(rp, Vector3.ZERO)
 	# The hub's drums keep their facets (a rotor head's round edge is what the
@@ -196,11 +196,11 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		blur.position = Vector3(0, 0.06, 0)
 		blur.visible = false
 		rp.add_child(blur)
-		if main:
+		if main_v:
 			k.blur = blur
 		else:
 			blur.name = "Blur"
-	if main:
+	if main_v:
 		k.rotor = rp
 		k.blades = bl
 	else:
@@ -216,8 +216,8 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 ## hand's width across, goes with the blades (one mesh, not two: under the
 ## disc it is lost anyway).
 static func tail(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, side := 1.0, phase := 0.4) -> Node3D:
-	var tr := k._pivot(p, pos)
-	var bl := k._pivot(tr, Vector3.ZERO)
+	var pivot := k._pivot(p, pos)
+	var bl := k._pivot(pivot, Vector3.ZERO)
 	bl.name = "Blades"
 	VehicleBody.cylinder(k, bl, 0.05, 0.08, 0.2, Vector3(side * 0.04, 0, 0), Vector3(0, 0, PI / 2), "gunmetal_w", null, 10)
 	VehicleBody.cylinder(k, bl, 0.035, 0.035, 0.12, Vector3(side * 0.17, 0, 0), Vector3(0, 0, PI / 2), "steel", null, 8, false)
@@ -241,9 +241,9 @@ static func tail(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		blur.position = Vector3(side * 0.07, 0, 0)
 		blur.visible = false
-		tr.add_child(blur)
-	k.tail_rotor = tr
-	return tr
+		pivot.add_child(blur)
+	k.tail_rotor = pivot
+	return pivot
 
 ## Rotor mast between the gearbox and the hub: the old shaft cylinder's centre,
 ## radii and height, with a bearing housing at its foot and drive splines up

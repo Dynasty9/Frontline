@@ -92,9 +92,9 @@ func _input(ev: InputEvent) -> void:
 
 
 ## The loading screen's briefing: who's fighting, where and when.
-func brief(seed: int, what: String, lines: Array, op := "", story := "") -> void:
+func brief(rng_seed: int, what: String, lines: Array, op := "", story := "") -> void:
 	var r := RandomNumberGenerator.new()
-	r.seed = seed
+	r.seed = rng_seed
 	_title = "OPERATION %s %s" % [OP_A[r.randi() % OP_A.size()], OP_B[r.randi() % OP_B.size()]]
 	if op != "":
 		_title = op.to_upper()

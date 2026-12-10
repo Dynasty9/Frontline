@@ -1,5 +1,7 @@
 extends UnitTest
 
+const UpdaterScript := preload("res://scripts/autoload/updater.gd")
+
 
 func test_an_update_replaces_the_executable_and_its_native_sidecars() -> void:
 	var folder := ProjectSettings.globalize_path("user://sidecar-test-%d" % Time.get_ticks_usec())
@@ -18,16 +20,16 @@ func test_an_update_replaces_the_executable_and_its_native_sidecars() -> void:
 		file.close()
 	var zip := ZIPPacker.new()
 	zip.open(archive)
-	for name in ["Frontline.exe", "frontline_sim.dll"]:
-		zip.start_file(name)
+	for nm in ["Frontline.exe", "frontline_sim.dll"]:
+		zip.start_file(nm)
 		zip.write_file(fresh)
 		zip.close_file()
 	zip.close()
-	check(Updater.install(archive, "sha256:wrong", exe) != "", "A damaged archive must be rejected")
+	check(UpdaterScript.install(archive, "sha256:wrong", exe) != "", "A damaged archive must be rejected")
 	check(FileAccess.get_file_as_bytes(exe) == old and FileAccess.get_file_as_bytes(dll) == old, "Rejection must leave executable and library unchanged")
-	check(Updater.install(archive, "sha256:" + FileAccess.get_sha256(archive), exe) == "", "Executable and sidecar installation must succeed")
+	check(UpdaterScript.install(archive, "sha256:" + FileAccess.get_sha256(archive), exe) == "", "Executable and sidecar installation must succeed")
 	check(FileAccess.get_file_as_bytes(exe) == fresh and FileAccess.get_file_as_bytes(dll) == fresh, "An update must install both files")
 	check(FileAccess.get_file_as_bytes(exe + ".old") == old and FileAccess.get_file_as_bytes(dll + ".old") == old, "The running version's files must be retained until restart")
-	for name in DirAccess.get_files_at(folder):
-		DirAccess.remove_absolute(folder.path_join(name))
+	for nm in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(nm))
 	DirAccess.remove_absolute(folder)
