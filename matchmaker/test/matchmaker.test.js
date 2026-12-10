@@ -419,7 +419,19 @@ const pub = await start({ AUTH_BACKEND: 'memory', TRUST_PROXY: '1' }, { now: () 
 
 	test('the user object on sign-up, sign-in and /me', async () => {
 		const p = await player();
-		const fresh = { icon: 's01', avatar: 'insignia', github_avatar: null, hide_history: false, xp: 0, rank: 0, rank_xp: 0, next_xp: 150, battles: 0, wins: 0 };
+		const fresh = {
+			icon: 's01',
+			avatar: 'insignia',
+			github_avatar: null,
+			hide_history: false,
+			xp: 0,
+			rank: 0,
+			rank_xp: 0,
+			next_xp: 150,
+			battles: 0,
+			wins: 0,
+			suspended: null,
+		};
 		const keys = [
 			'avatar',
 			'battles',
@@ -433,6 +445,7 @@ const pub = await start({ AUTH_BACKEND: 'memory', TRUST_PROXY: '1' }, { now: () 
 			'next_xp',
 			'rank',
 			'rank_xp',
+			'suspended',
 			'wins',
 			'xp',
 		];
@@ -1078,7 +1091,7 @@ const nodeMissing = (n) => ({
 		};
 		const dev2 = await session('dev@example.test', 'Devo');
 		const player = await session('player@example.test', 'Grunt');
-		s2.auth.admins = new Set([(await s2.call('GET', '/me', undefined, dev2)).data.user.id]);
+		s2.auth.admins = new Set([s2.auth.users.get('dev@example.test').id]);
 		assert.equal((await s2.call('GET', '/reports', undefined, dev2)).status, 200);
 		assert.equal((await s2.call('GET', '/errors', undefined, dev2)).status, 200);
 		assert.equal((await s2.call('GET', '/reports', undefined, player)).status, 403);
