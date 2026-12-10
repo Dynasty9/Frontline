@@ -36,7 +36,7 @@ func _draw() -> void:
 	elif inp.ability == "blow_bridge" or inp.ability == "rig_bridge":
 		_bridge_hint(inp, mp)
 	elif inp.ability != "":
-		_hint(mp, ABILITY_LABELS.get(inp.ability, "Grenade"), _grid_at(inp, mp), UiKit.WARN)
+		_hint(mp, ABILITY_LABELS.get(inp.ability, "Grenade"), _grid_at(mp), UiKit.WARN)
 	elif inp.place_drag and not inp.line_items.is_empty():
 		var ok := 0
 		for it in inp.line_items:
@@ -320,7 +320,7 @@ func _hint(mp: Vector2, what: String, code: String, col: Color) -> void:
 
 
 ## The grid square under the cursor, for a hint.
-func _grid_at(inp, mp: Vector2) -> String:
+func _grid_at(mp: Vector2) -> String:
 	var cam := hud.world.cam.cam
 	var o := cam.project_ray_origin(mp)
 	var d := cam.project_ray_normal(mp)

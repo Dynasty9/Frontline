@@ -71,6 +71,9 @@ static func upper(k: BuildingKit, L: float, W: float, y0: float, y1: float, mate
 					BuildingWalls.corner(fk, len, side, h, material, col, 0.0, h - 0.1)
 		for x in xs:
 			var opts := {"material": material, "wall": col, "frame": trim, "curtains": curtains, "curtain": fabric}
+			# (a room front or back reaches halfway through the house; one at
+			# an end, halfway along it: what the glass shows of it, WindowRooms)
+			opts["room"] = clampf((W if si < 2 else L) * 0.5, 2.5, 4.5)
 			if rng.randf() < 0.3:
 				opts["glazing"] = 0.85
 				if lamps:

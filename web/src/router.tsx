@@ -4,6 +4,7 @@ import Home from "@/pages/home"
 import { Layout } from "@/pages/layout"
 import NotFound from "@/pages/not-found"
 import PageError from "@/pages/page-error"
+import ReportsMoved from "@/pages/reports-moved"
 import { withFreshBuild } from "@/lib/stale-build"
 
 // The site's pages. The front page comes with the first load; the others are
@@ -44,8 +45,27 @@ export const routes: RouteObject[] = [
           // the profile's old address
           { path: "account", element: <Navigate to="/profile" replace /> },
           { path: "changelog", lazy: page(() => import("@/pages/changelog")) },
-          // the developers' crash and performance reports (behind the matchmaker's token)
-          { path: "reports", lazy: page(() => import("@/pages/reports")) },
+          // the developers' pages: players, lobbies, battles, reports, keys (the matchmaker checks every call)
+          {
+            path: "admin",
+            lazy: page(() => import("@/pages/admin/layout")),
+            children: [
+              { index: true, lazy: page(() => import("@/pages/admin/overview")) },
+              { path: "players", lazy: page(() => import("@/pages/admin/players")) },
+              { path: "players/:id", lazy: page(() => import("@/pages/admin/player")) },
+              { path: "lobbies", lazy: page(() => import("@/pages/admin/lobbies")) },
+              { path: "battles", lazy: page(() => import("@/pages/admin/battles")) },
+              { path: "battles/:id", lazy: page(() => import("@/pages/admin/battle")) },
+              { path: "reports", lazy: page(() => import("@/pages/admin/reports")) },
+              { path: "errors", lazy: page(() => import("@/pages/admin/errors")) },
+              { path: "replays", lazy: page(() => import("@/pages/admin/replays")) },
+              { path: "releases", lazy: page(() => import("@/pages/admin/releases")) },
+              { path: "keys", lazy: page(() => import("@/pages/admin/keys")) },
+              { path: "audit", lazy: page(() => import("@/pages/admin/audit")) },
+            ],
+          },
+          // the reports' old address (a report's ?id= and all)
+          { path: "reports", Component: ReportsMoved },
           { path: "*", Component: NotFound },
         ],
       },

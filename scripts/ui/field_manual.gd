@@ -1455,7 +1455,7 @@ static func build_entries() -> Array:
 			st.append(["Building / digging", "x%.1f faster" % float(u.build), -1.0])
 		out.append({"cat": "infantry", "key": k, "name": String(u.name), "team": int(u.team), "role": role,
 			"sub": "%s · %d hp" % [String(wd.get("name", "unarmed")), int(u.hp)], "pattern": PATTERN.get(wk, "") if wk != "" else "",
-			"desc": _unit_desc(k, u), "stats": st,
+			"desc": _unit_desc(u), "stats": st,
 			"rel": (["In: " + ", ".join(squads_of.get(k, []))] if squads_of.has(k) else [])})
 
 	# squads
@@ -1725,7 +1725,7 @@ static func _squad_fire(s: Dictionary) -> float:
 	return t
 
 
-static func _unit_desc(k: String, u: Dictionary) -> String:
+static func _unit_desc(u: Dictionary) -> String:
 	if u.get("commander", false):
 		return "You, on the ground: dropped by parachute wherever you choose, fought by your own hands, and able to take the controls of any vehicle of your side he walks up to."
 	if u.get("medic", false):
