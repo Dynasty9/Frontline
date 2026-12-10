@@ -1,0 +1,28 @@
+== G1  client ready 24.4 s
+ menu frames >=50: 12, 6.4 s, worst ['1923 c=0', '1216 c=0', '1213 c=5']
+ load frames >=50 (world, before lift): 141, 17.9 s
+ load frames >250 ms: 495@20.4s c=0 f=0.00, 420@22.1s c=0 f=0.03, 259@23.1s c=1 f=0.20, 305@23.4s c=3 f=0.23, 255@23.6s c=12 f=0.25, 543@24.3s c=5 f=0.30, 352@25.8s c=0 f=0.59, 294@31.6s c=2 f=1.00
+ lift (loaded, first second): 
+ post-lift 30 s >=50: 3, 0.2 s: 86 t=4.0 c=0, 65 t=19.0 c=2, 69 t=20.9 c=0
+ pieces: sky 25 ms | ground: material, ring 258 ms | ground: chunks 87 ms | ground: trenches 156 ms | ground: roads 47 ms | ground 0 ms | light probes, clouds 34 ms | grass 225 ms | sky and ground 115 ms | camera, scenery view 0 ms | unit marks, men's poses 24 ms | unit shade 0 ms | director, fog, input 26 ms | hud 28 ms
+== G2  client ready 25.1 s
+ menu frames >=50: 7, 1.6 s, worst ['562 c=5', '324 c=0', '196 c=0']
+ load frames >=50 (world, before lift): 141, 17.5 s
+ load frames >250 ms: 287@20.0s c=0 f=0.00, 259@20.4s c=0 f=0.00, 410@22.0s c=0 f=0.03, 296@23.0s c=1 f=0.20, 359@23.6s c=12 f=0.25, 419@24.1s c=0 f=0.30, 323@25.6s c=0 f=0.60, 267@31.8s c=2 f=1.00
+ lift (loaded, first second): 
+ post-lift 30 s >=50: 2, 0.1 s: 72 t=4.0 c=0, 55 t=8.1 c=0
+ pieces: sky 24 ms | ground: material, ring 257 ms | ground: chunks 79 ms | ground: trenches 154 ms | ground: roads 47 ms | ground 0 ms | light probes, clouds 34 ms | grass 213 ms | sky and ground 107 ms | camera, scenery view 0 ms | unit marks, men's poses 26 ms | unit shade 0 ms | director, fog, input 26 ms | hud 25 ms
+== M3  client ready 19.5 s
+ menu frames >=50: 6, 1.5 s, worst ['539 c=5', '345 c=0', '196 c=0']
+ load frames >=50 (world, before lift): 104, 16.0 s
+ load frames >250 ms: 323@19.8s c=0 f=0.00, 254@20.2s c=0 f=0.00, 398@21.8s c=0 f=0.03, 749@22.7s c=0 f=0.20, 930@23.6s c=4 f=0.22, 251@24.1s c=0 f=0.27, 425@24.5s c=5 f=0.30, 358@26.3s c=0 f=0.59, 343@32.7s c=0 f=1.00
+ lift (loaded, first second): 172 c=1
+ post-lift 30 s >=50: 9, 0.5 s: 59 t=2.3 c=0, 51 t=4.0 c=0, 57 t=4.6 c=0, 74 t=4.7 c=0, 62 t=5.1 c=6, 59 t=6.5 c=0, 52 t=6.6 c=5, 56 t=19.3 c=0, 51 t=19.5 c=0
+ pieces: sky 24 ms | ground: material, ring 251 ms | ground: chunks 79 ms | ground: trenches 153 ms | ground: roads 46 ms | ground 0 ms | light probes, clouds 35 ms | grass 218 ms | sky and ground 111 ms | camera, scenery view 0 ms | unit marks, men's poses 25 ms | unit shade 0 ms | director, fog, input 27 ms | hud 27 ms
+== M1  client ready 18.5 s
+ menu frames >=50: 4, 0.9 s, worst ['357 c=0', '184 c=0', '183 c=0']
+ load frames >=50 (world, before lift): 101, 15.0 s
+ load frames >250 ms: 332@20.0s c=0 f=0.00, 267@20.4s c=0 f=0.00, 392@22.0s c=0 f=0.03, 747@22.9s c=0 f=0.20, 259@23.3s c=12 f=0.25, 512@24.0s c=0 f=0.30, 592@24.8s c=1 f=0.35, 362@26.2s c=0 f=0.59
+ lift (loaded, first second): 150 c=0
+ post-lift 30 s >=50: 8, 0.5 s: 50 t=1.5 c=0, 69 t=4.0 c=0, 57 t=5.8 c=0, 53 t=6.0 c=0, 116 t=7.6 c=0, 55 t=22.6 c=0, 57 t=26.0 c=0, 58 t=26.0 c=0
+ pieces: sky 27 ms | ground: material, ring 265 ms | ground: chunks 85 ms | ground: trenches 171 ms | ground: roads 49 ms | ground 0 ms | light probes, clouds 34 ms | grass 222 ms | sky and ground 110 ms | camera, scenery view 0 ms | unit marks, men's poses 26 ms | unit shade 0 ms | director, fog, input 26 ms | hud 25 ms
