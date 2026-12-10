@@ -7,7 +7,7 @@ extends UnitTest
 
 
 func test_falling_rain_reaches_every_surface_but_what_a_roof_covers_follows() -> void:
-	await run_checks()
+	run_checks()
 
 
 func run_checks() -> void:

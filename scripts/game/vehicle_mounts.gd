@@ -455,7 +455,7 @@ static func sight(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 			k._add(mount, VehicleEquipment._plate(Vector3(bar, h, 0.028)), "gunmetal_w", null, c + Vector3(side * (w + bar) * 0.5, 0, -0.012), Vector3.ZERO, Vector3.ONE, false)
 		k._add(mount, VehicleEquipment._plate(Vector3(w + 0.004, h + 0.004, 0.012)), "rubber", null, c + Vector3(0, 0, -0.004), Vector3.ZERO, Vector3.ONE, false)
 		if not k.burnt:
-			k._add(mount, VehicleEquipment._plate(Vector3(w, h, 0.02)), "glass" if k.wreck else "armor_glass", null if k.wreck else OPTIC, c + Vector3(0, 0, -0.01), Vector3.ZERO, Vector3.ONE, false)
+			k._add(mount, VehicleEquipment._plate(Vector3(w, h, 0.02)), "glass" if k.wreck else "armor_glass", (null as Variant) if k.wreck else OPTIC, c + Vector3(0, 0, -0.01), Vector3.ZERO, Vector3.ONE, false)
 		# The armoured visor shades the window from above.
 		var depth := minf(0.07, size.z * 0.3)
 		k._add(mount, VehicleEquipment._plate(Vector3(w + bar * 3, 0.016, depth)), mat, col, c + Vector3(0, h * 0.5 + bar + 0.008, -depth * 0.5 + 0.004), Vector3(0.12, 0, 0))
@@ -501,7 +501,7 @@ static func cupola(k: VehicleModels, parent: Node3D, center: Vector3, top_radius
 		k._add(mount, VehicleEquipment._plate(Vector3(block.x + 0.05, 0.012, 0.036)), mat, col, Vector3(0, block.y * 0.5 + 0.018, -block.z * 0.5 - 0.012), Vector3(0.1, 0, 0))
 		k._box(mount, Vector3(block.x + 0.006, block.y + 0.006, 0.008), Vector3(0, 0, -block.z * 0.5 - 0.002), "rubber", null, Vector3.ZERO, false)
 		if not k.burnt:
-			k._add(mount, VehicleEquipment._plate(Vector3(block.x, block.y, 0.012)), "glass" if k.wreck else "armor_glass", null if k.wreck else BLOCK, Vector3(0, 0, -block.z * 0.5 - 0.005), Vector3.ZERO, Vector3.ONE, false)
+			k._add(mount, VehicleEquipment._plate(Vector3(block.x, block.y, 0.012)), "glass" if k.wreck else "armor_glass", (null as Variant) if k.wreck else BLOCK, Vector3(0, 0, -block.z * 0.5 - 0.005), Vector3.ZERO, Vector3.ONE, false)
 		k._fold(mount)
 
 ## Crew-served weapon pedestal (a pickup technical's pintle post). The static
@@ -516,7 +516,7 @@ static func cupola(k: VehicleModels, parent: Node3D, center: Vector3, top_radius
 ## `yoke` = (cheek half-spacing, cheek height, cheek depth) cradle cheeks with
 ## the elevation pin across their tops and an elevation lock. The gun, its
 ## muzzle marker, any shield (gun_shield) and ammunition stay with the caller.
-static func pedestal(k: VehicleModels, parent: Node3D, base: Vector3, pivot: Vector3, head: Node3D = null, mat := "gunmetal_w", col: Variant = null, plate := 0.5, post := Vector2(0.07, 0.08), braces := 4, yoke := Vector3(0.1, 0.3, 0.16), clamp := 0.0) -> void:
+static func pedestal(k: VehicleModels, parent: Node3D, base: Vector3, pivot: Vector3, head: Node3D = null, mat := "gunmetal_w", col: Variant = null, plate := 0.5, post := Vector2(0.07, 0.08), braces := 4, yoke := Vector3(0.1, 0.3, 0.16), clamped := 0.0) -> void:
 	var foot := base.y
 	if plate > 0.0:
 		k._box(parent, Vector3(plate, 0.03, plate), base + Vector3(0, 0.015, 0), mat, col)
@@ -524,9 +524,9 @@ static func pedestal(k: VehicleModels, parent: Node3D, base: Vector3, pivot: Vec
 			for z: float in [-1.0, 1.0]:
 				VehicleBody.fastener(k, parent, base + Vector3(x * plate * 0.4, 0.031, z * plate * 0.4), Vector3.UP, minf(0.014, plate * 0.03))
 		foot += 0.03
-	elif clamp > 0.0:
+	elif clamped > 0.0:
 		# Two clamp halves round the bar, drawn together by four bolts.
-		var block := Vector3(0.18, clamp * 2.0 + 0.04, clamp * 2.0 + 0.05)
+		var block := Vector3(0.18, clamped * 2.0 + 0.04, clamped * 2.0 + 0.05)
 		k._box(parent, block, base, mat, col)
 		k._box(parent, Vector3(0.19, 0.01, block.z + 0.012), base, "metal_dark", null, Vector3.ZERO, false)
 		for x: float in [-1.0, 1.0]:
@@ -874,12 +874,12 @@ static func travel_lock(k: VehicleModels, parent: Node3D, foot: Vector3, cradle:
 ## the elevation lock's T-handle under the tray's back. The cradle sits over
 ## the post, squared to `forward` (the gun's direction); the gun, its muzzle
 ## marker and its ammunition stay with the family.
-static func pintle(k: VehicleModels, parent: Node3D, base: Vector3, receiver: Vector3, mat := "gunmetal_w", col: Variant = null, post := Vector2(0.03, 0.04), gun := Vector2(0.16, 0.19), forward := Vector3.FORWARD) -> void:
+static func pintle(k: VehicleModels, parent: Node3D, base: Vector3, receiver_v: Vector3, mat := "gunmetal_w", col: Variant = null, post := Vector2(0.03, 0.04), gun := Vector2(0.16, 0.19), forward := Vector3.FORWARD) -> void:
 	var f := Vector3(forward.x, 0, forward.z)
 	f = f.normalized() if f.length_squared() > 0.0001 else Vector3.FORWARD
 	var m := _mount(k, parent, base, Vector3.ZERO)
 	m.basis = Basis.looking_at(f, Vector3.UP)
-	var r: Vector3 = m.basis.inverse() * (receiver - base)
+	var r: Vector3 = m.basis.inverse() * (receiver_v - base)
 	var tray := 0.018
 	var swivel := 0.035
 	var tray_top := r.y - gun.y * 0.5

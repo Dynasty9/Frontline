@@ -107,25 +107,25 @@ const PILOT_FIELD := 0.26  # the sight's field: how wide the watched ground is f
 const PILOT_REACH_MG := 1.6  # a gun without a cannon's sights: this much past its weapon's range
 
 static func piloted_eyes(v: Vehicle) -> Array[Vector4]:
-	var eyes: Array[Vector4] = []
+	var eyes_v: Array[Vector4] = []
 	var at := Vector3(v.position.x, v.position.y + 2.0, v.position.z)
 	var ring := float(v.vdef.get("sight", VEHICLE)) * PILOT_ROUND
-	eyes.append(Vector4(at.x, at.y, at.z, ring))
+	eyes_v.append(Vector4(at.x, at.y, at.z, ring))
 	var reach := piloted_reach(v)
 	if reach <= ring:
-		return eyes
+		return eyes_v
 	var dir := Defs.flat(v.pilot_aim_dir())
 	if dir.length_squared() < 0.0001:
-		return eyes
+		return eyes_v
 	dir = dir.normalized()
 	# each round of ground starts where the last one's far edge was
 	var near := ring * 0.8
 	while near < reach - 1.0:
 		var r := minf((near * PILOT_FIELD + 12.0) / (1.0 - PILOT_FIELD), (reach - near) * 0.5)
 		var c := at + dir * (near + r)
-		eyes.append(Vector4(c.x, at.y, c.z, r))
+		eyes_v.append(Vector4(c.x, at.y, c.z, r))
 		near += r * 1.7
-	return eyes
+	return eyes_v
 
 
 ## How far a piloted vehicle's own sights reach (m): a cannon's or a missile's

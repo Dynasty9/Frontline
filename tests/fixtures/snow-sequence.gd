@@ -109,8 +109,8 @@ func _shot(phase: String, frame: int) -> void:
 				assert(float(spot[0]) < tank.position.x - 3.0, "The patch lies behind the exhaust outlet")
 		assert(engine_thaw >= 0.45, "A long real idle must produce visible slush")
 		assert(tank._engine_run >= engine_warm, "The idle lasts long enough for the warmth to spread through the deck")
-	var prints: int = world.fx.vfx._tread_prints.visible_instance_count if world.fx.vfx._tread_prints else 0
-	records.append({"phase": phase, "frame": frame, "time": world.time, "tank": [tank.position.x, tank.position.y, tank.position.z], "engine_run": tank._engine_run, "spots": spots, "tread_instances": prints})
+	var print_count: int = world.fx.vfx._tread_prints.visible_instance_count if world.fx.vfx._tread_prints else 0
+	records.append({"phase": phase, "frame": frame, "time": world.time, "tank": [tank.position.x, tank.position.y, tank.position.z], "engine_run": tank._engine_run, "spots": spots, "tread_instances": print_count})
 	print("SNOW_SEQUENCE ", JSON.stringify(records[-1]))
 
 func _write_records() -> void:

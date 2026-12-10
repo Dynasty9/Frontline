@@ -135,7 +135,7 @@ static func _box_tarp(k: VehicleModels, base: Vector3, size: Vector3, boxes: Vec
 	var top := size.y
 	var t := 0.005
 	var shape := _tarp_shape(size, boxes, lean)
-	var roll: float = shape[0]
+	var roll_v: float = shape[0]
 	var crown: float = shape[2]
 	var belly: float = shape[3]
 	var middles: Array[float] = shape[4]
@@ -159,8 +159,8 @@ static func _box_tarp(k: VehicleModels, base: Vector3, size: Vector3, boxes: Vec
 			left.append(at + Vector3(-(hx - lean * y / top) - belly * clear - t, y, 0))
 		# (over a crowned lid it rides the crown, laid on at the shoulder, half
 		# way in and the middle, bridging the dips between)
-		var u := (hx - roll) / hx
-		left.append_array([at + Vector3(-hi - t, top - roll, 0), at + Vector3(-hi + roll, top + crown * (1.0 - u * u) + t, 0)])
+		var u := (hx - roll_v) / hx
+		left.append_array([at + Vector3(-hi - t, top - roll_v, 0), at + Vector3(-hi + roll_v, top + crown * (1.0 - u * u) + t, 0)])
 		if crown > 0.0:
 			left.append(at + Vector3(-hi * 0.5, top + crown * 0.75 + t, 0))
 		var path := left.duplicate()
@@ -181,8 +181,8 @@ static func _box_tarp(k: VehicleModels, base: Vector3, size: Vector3, boxes: Vec
 ## over bales and bags, not over cases.
 static func _tarp_shape(size: Vector3, boxes: Vector3i, lean: float) -> Array:
 	var soft := lean > 0.0
-	var roll := 0.09 if soft else 0.025
-	var shoulder := roll + 0.035
+	var roll_v := 0.09 if soft else 0.025
+	var shoulder := roll_v + 0.035
 	var top := size.y
 	var ny := maxi(1, boxes.y)
 	var middles: Array[float] = []
@@ -192,7 +192,7 @@ static func _tarp_shape(size: Vector3, boxes: Vector3i, lean: float) -> Array:
 		var above := top - shoulder if l == ny - 1 else top * float(l + 1) / float(ny) - 0.025
 		if y - below > 0.03 and above - y > 0.03:
 			middles.append(y)
-	return [roll, shoulder, 0.04 if soft else 0.0, 0.02 if soft else 0.012, middles]
+	return [roll_v, shoulder, 0.04 if soft else 0.0, 0.02 if soft else 0.012, middles]
 
 
 static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0) -> ArrayMesh:
@@ -208,14 +208,14 @@ static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0
 	# finger's width at the hem, and the spare cloth folded round each end
 	# flares 6 cm at the foot of the corners.
 	var shape := _tarp_shape(size, boxes, lean)
-	var roll: float = shape[0]
+	var roll_v: float = shape[0]
 	var shoulder: float = shape[1]
 	var crown: float = shape[2]
 	var belly: float = shape[3]
 	var middles: Array[float] = shape[4]
 	var dip := 0.035 if crown == 0.0 else 0.02
 	var ear := 0.06
-	var nib := roll * 0.32
+	var nib := roll_v * 0.32
 	# Stations up a side (y, and 1 where a layer's joint creases it, -1 at a
 	# layer's middle, where the side bellies) and across the lid (x, and 1
 	# at a joint between boxes).
@@ -227,8 +227,8 @@ static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0
 		var y_mid := top * (float(l) + 0.5) / float(ny)
 		if y_mid in middles:
 			ys.append(Vector2(y_mid, -1.0))
-	ys.append_array([Vector2(top - shoulder, 0.0), Vector2(top - roll, 0.0)])
-	var xs: Array[Vector2] = [Vector2(-hx + roll, 0.0), Vector2(-hx + shoulder, 0.0)]
+	ys.append_array([Vector2(top - shoulder, 0.0), Vector2(top - roll_v, 0.0)])
+	var xs: Array[Vector2] = [Vector2(-hx + roll_v, 0.0), Vector2(-hx + shoulder, 0.0)]
 	var odd := (nx & 1) == 1
 	var mid := nx >> 1
 	if odd and mid == 0:
@@ -238,17 +238,17 @@ static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0
 		xs.append_array([Vector2(x - 0.05, 0.0), Vector2(x, 1.0), Vector2(x + 0.05, 0.0)])
 		if odd and i == mid:
 			xs.append(Vector2(0.0, 0.0))
-	xs.append_array([Vector2(hx - shoulder, 0.0), Vector2(hx - roll, 0.0)])
+	xs.append_array([Vector2(hx - shoulder, 0.0), Vector2(hx - roll_v, 0.0)])
 	# Stations along it: [z, dip at a joint, the end's roll, the corners'
 	# flare], from the front end to the back.
 	var fade := minf(0.16, hz * 0.45)
 	var front := 1.0 if lie == 0 else 0.6
 	var back := 0.6 if lie == 0 else 1.0
-	var zs: Array[Vector4] = [Vector4(-hz, 0.0, roll, front), Vector4(-hz + nib, 0.0, nib, front * (1.0 - nib / fade)), Vector4(-hz + roll, 0.0, 0.0, front * (1.0 - roll / fade)), Vector4(-hz + shoulder, 0.0, 0.0, front * maxf(0.0, 1.0 - shoulder / fade)), Vector4(-hz + fade, 0.0, 0.0, 0.0)]
+	var zs: Array[Vector4] = [Vector4(-hz, 0.0, roll_v, front), Vector4(-hz + nib, 0.0, nib, front * (1.0 - nib / fade)), Vector4(-hz + roll_v, 0.0, 0.0, front * (1.0 - roll_v / fade)), Vector4(-hz + shoulder, 0.0, 0.0, front * maxf(0.0, 1.0 - shoulder / fade)), Vector4(-hz + fade, 0.0, 0.0, 0.0)]
 	for j in range(1, nz):
 		var z := -hz + size.z * float(j) / float(nz)
 		zs.append_array([Vector4(z - 0.05, 0.0, 0.0, 0.0), Vector4(z, 1.0, 0.0, 0.0), Vector4(z + 0.05, 0.0, 0.0, 0.0)])
-	zs.append_array([Vector4(hz - fade, 0.0, 0.0, 0.0), Vector4(hz - shoulder, 0.0, 0.0, back * maxf(0.0, 1.0 - shoulder / fade)), Vector4(hz - roll, 0.0, 0.0, back * (1.0 - roll / fade)), Vector4(hz - nib, 0.0, nib, back * (1.0 - nib / fade)), Vector4(hz, 0.0, roll, back)])
+	zs.append_array([Vector4(hz - fade, 0.0, 0.0, 0.0), Vector4(hz - shoulder, 0.0, 0.0, back * maxf(0.0, 1.0 - shoulder / fade)), Vector4(hz - roll_v, 0.0, 0.0, back * (1.0 - roll_v / fade)), Vector4(hz - nib, 0.0, nib, back * (1.0 - nib / fade)), Vector4(hz, 0.0, roll_v, back)])
 	var rings: Array[PackedVector3Array] = []
 	for st: Vector4 in zs:
 		var z := st.x
@@ -256,7 +256,7 @@ static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0
 		var e := st.z
 		var f := st.w
 		# (no dips in the end rings, which close flat: the end's own face)
-		var keep := 1.0 - e / roll
+		var keep := 1.0 - e / roll_v
 		var ring := PackedVector3Array()
 		for side: float in [-1.0, 1.0]:
 			var run: Array[Vector2] = ys.duplicate()
@@ -996,7 +996,7 @@ static func bag(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3
 		var full := 1.0 - 0.1 * rng.randi_range(0, 2)
 		var fill := 1.0 - 0.05 * rng.randi_range(0, 1)
 		var turn := rng.randf_range(-1.0, 1.0)
-		var strap := rng.randf_range(-0.2, 0.2)
+		var strap_v := rng.randf_range(-0.2, 0.2)
 		var tint: Variant = VehicleCargo.kit_colour(rng, col, VehicleCargo.KIT_CLOTH, 0.4) if col is Color else col
 		var rolled := rng.randf() < 0.22
 		var pocket := (1.0 if rng.randf() < 0.5 else -1.0) if rng.randf() < 0.35 else 0.0
@@ -1028,7 +1028,7 @@ static func bag(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3
 			var lie := Basis(Vector3.BACK, PI / 2) if long_x else Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, PI / 2)
 			var roll_mount := k._pivot(parent, center + basis * Vector3(mid if long_x else 0.0, -size.y * 0.5 + r * (1.035 if k.wreck else 1.0), 0.0 if long_x else mid))
 			roll_mount.basis = basis * lie * Basis(Vector3.UP, turn * 0.7)
-			_roll(k, roll_mount, r, (b - a) * fill, tint, "fabric" if cloth == "fabric" else material, Vector2(-0.3, 0.3) + Vector2(strap, strap) * 0.3)
+			_roll(k, roll_mount, r, (b - a) * fill, tint, "fabric" if cloth == "fabric" else material, Vector2(-0.3, 0.3) + Vector2(strap_v, strap_v) * 0.3)
 			continue
 		var scale := Vector3(fill, full, fill)
 		# Each bag lies along its place's length (its X), so its strap is
@@ -1058,7 +1058,7 @@ static func bag(k: VehicleModels, parent: Node3D, size: Vector3, center: Vector3
 		# for its lid)
 		var shape := Vector3(body, place.y, place.z)
 		var lid := lidded and not _duffel(shape) and place.y >= 0.22 and maxf(body, place.z) <= 1.5 * minf(body, place.z)
-		var part: Variant = _bag(k, mount, shape, scale, cloth, tint, shadow, strap, Vector3(pocket * depth, 0, 0), lid)
+		var part: Variant = _bag(k, mount, shape, scale, cloth, tint, shadow, strap_v, Vector3(pocket * depth, 0, 0), lid)
 		if first == null:
 			first = part
 	return first
@@ -1117,17 +1117,17 @@ static func _bag(k: VehicleModels, mount: Node3D, place: Vector3, scale: Vector3
 	# bites into it (half its thickness sunk), over the rounded top edges
 	# and down both faces, never registering a pivot. Webbing and buckle are
 	# thin: plain bands, laid level as a level beam lies.
-	var round := _round(place)
-	var r := round.x
+	var rounded := _round(place)
+	var r := rounded.x
 	var sx := strap_at * place.x
-	var top := h.y - round.z
-	var raw := [Vector3(sx, -h.y + round.y * 2.0, -h.z), Vector3(sx, top, -h.z), Vector3(sx, top + round.z, r - h.z - r), Vector3(sx, h.y, r - h.z), Vector3(sx, h.y, h.z - r), Vector3(sx, top + round.z, h.z), Vector3(sx, top, h.z)]
-	var strap: Array[Vector3] = []
+	var top := h.y - rounded.z
+	var raw := [Vector3(sx, -h.y + rounded.y * 2.0, -h.z), Vector3(sx, top, -h.z), Vector3(sx, top + rounded.z, r - h.z - r), Vector3(sx, h.y, r - h.z), Vector3(sx, h.y, h.z - r), Vector3(sx, top + rounded.z, h.z), Vector3(sx, top, h.z)]
+	var strap_v: Array[Vector3] = []
 	for p: Vector3 in raw:
-		strap.append(_soft(p, place) * scale)
-	for i in strap.size() - 1:
-		var a: Vector3 = strap[i]
-		var b: Vector3 = strap[i + 1]
+		strap_v.append(_soft(p, place) * scale)
+	for i in strap_v.size() - 1:
+		var a: Vector3 = strap_v[i]
+		var b: Vector3 = strap_v[i + 1]
 		var y := (b - a).normalized()
 		var z := (Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.FORWARD).cross(y).normalized()
 		var mid := (a + b) * 0.5
@@ -1573,9 +1573,9 @@ static func _welt(size: Vector3) -> ArrayMesh:
 	if _welts.has(size):
 		return _welts[size]
 	var h := size * 0.5
-	var round := _round(size)
-	var r := round.x
-	var y := (round.y - round.z) * 0.5
+	var rounded := _round(size)
+	var r := rounded.x
+	var y := (rounded.y - rounded.z) * 0.5
 	var raw: Array[Vector3] = []
 	for corner in 4:
 		var c := Vector3(h.x - r if corner == 0 or corner == 3 else r - h.x, y, h.z - r if corner < 2 else r - h.z)

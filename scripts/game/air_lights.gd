@@ -228,9 +228,9 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		# (a fire's own glow says so: glass with it burning behind glows, Mats)
 		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd, l.is_in_group(&"probe_light"))
 	for m in _motors:
-		var n := m[0] as Node3D
-		if n.is_visible_in_tree():
-			var p := n.global_position
+		var num := m[0] as Node3D
+		if num.is_visible_in_tree():
+			var p := num.global_position
 			_offer(p, p, float(m[3]), m[1], float(m[2]), false, false, cam, fwd)
 	for t in _tracers:
 		var age := gun_now - float(t[5])

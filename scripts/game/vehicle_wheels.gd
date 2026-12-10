@@ -964,13 +964,13 @@ static func _strap(k: VehicleModels, parent: Node3D, pv: Node3D, pos: Vector3, m
 	var flat := Vector3(pv.basis.x.x, 0, pv.basis.x.z).normalized()
 	k._box(parent, Vector3(0.07, 0.008, 0.05), mount + Vector3(0, 0.004, 0), "steel", null, Vector3(0, atan2(flat.x, flat.z), 0))
 	k._add(parent, VehicleCargo._ring(0.022, 0.005), "steel", null, mount + Vector3(0, 0.013, 0))
-	var ring := pv.basis.inverse() * (mount + Vector3(0, 0.013, 0) - pos)
+	var ring_v := pv.basis.inverse() * (mount + Vector3(0, 0.013, 0) - pos)
 	var web := Color(0.2, 0.2, 0.16)
-	var points: Array[Vector3] = [ring, Vector3(r + 0.008, 0, hw * 0.92), Vector3(r * 0.7, 0, hw + 0.006), Vector3(r * 0.28, 0, hub + 0.008), Vector3(0, 0, hub + 0.008)]
+	var points: Array[Vector3] = [ring_v, Vector3(r + 0.008, 0, hw * 0.92), Vector3(r * 0.7, 0, hw + 0.006), Vector3(r * 0.28, 0, hub + 0.008), Vector3(0, 0, hub + 0.008)]
 	for i in points.size() - 1:
 		_band(k, pv, points[i], points[i + 1], 0.04, 0.004, "webbing", web)
 	# The ratchet on the run down to the ring; the clamp bar across the hub.
-	_band(k, pv, points[1].lerp(ring, 0.3), points[1].lerp(ring, 0.6), 0.055, 0.03, "steel", null)
+	_band(k, pv, points[1].lerp(ring_v, 0.3), points[1].lerp(ring_v, 0.6), 0.055, 0.03, "steel", null)
 	k._box(pv, Vector3(0.014, r * 0.4, 0.014), Vector3(0, 0, hub + 0.017), "steel", null, Vector3.ZERO, false)
 
 
@@ -999,9 +999,9 @@ static func sprocket(k: VehicleModels, parent: Node3D, pos: Vector3, radius: flo
 	# disc and hub. Their bolts, cap and the holes' dark are the same steel,
 	# so the wheel draws no more finishes than before (a sprocket that is
 	# all plain dark metal keeps its rings in that one finish).
-	var ring := "gunmetal_w" if mat == "gunmetal_w" or k.wreck else "steel"
+	var ring_v := "gunmetal_w" if mat == "gunmetal_w" or k.wreck else "steel"
 	for row: float in rows:
-		k._add(pv, gear, ring, null, Vector3(row * width, 0, 0))
+		k._add(pv, gear, ring_v, null, Vector3(row * width, 0, 0))
 	k._add(pv, drum(radius * 0.66, radius * 0.70, width * 0.76, 20), mat, col, Vector3.ZERO, AXLE)
 	var outer := signf(pos.x) if pos.x != 0.0 else 1.0
 	# (the outer ring's face, where the rings cover the disc)
@@ -1010,18 +1010,18 @@ static func sprocket(k: VehicleModels, parent: Node3D, pos: Vector3, radius: flo
 	var hole := drum(radius * 0.1, radius * 0.1, 0.01, 10, false)
 	for i in 6:
 		var a := TAU * (i + 0.5) / 6.0
-		k._add(pv, hole, ring, Color(0.04, 0.04, 0.04), Vector3(face + outer * 0.001, sin(a) * radius * 0.48, cos(a) * radius * 0.48), out, Vector3.ONE, false)
+		k._add(pv, hole, ring_v, Color(0.04, 0.04, 0.04), Vector3(face + outer * 0.001, sin(a) * radius * 0.48, cos(a) * radius * 0.48), out, Vector3.ONE, false)
 		var b := TAU * i / 6.0
-		if ring == "steel":
+		if ring_v == "steel":
 			# (a fastener's head, in the rings' steel)
-			k._add(pv, VehicleBody._head(radius * 0.045), ring, Color(0.42, 0.42, 0.4), Vector3(face, sin(b) * radius * 0.48, cos(b) * radius * 0.48), VehicleFrames.aim(Vector3.RIGHT * outer).get_euler(), Vector3.ONE, false)
+			k._add(pv, VehicleBody._head(radius * 0.045), ring_v, Color(0.42, 0.42, 0.4), Vector3(face, sin(b) * radius * 0.48, cos(b) * radius * 0.48), VehicleFrames.aim(Vector3.RIGHT * outer).get_euler(), Vector3.ONE, false)
 		else:
 			VehicleBody.fastener(k, pv, Vector3(face, sin(b) * radius * 0.48, cos(b) * radius * 0.48), Vector3.RIGHT * outer, radius * 0.045)
 	# The hub runs on inboard to the final drive as before.
 	var inboard := width * 0.5 + 0.03
 	var boss := absf(face) + 0.02
 	k._add(pv, drum(radius * 0.25, radius * 0.30, inboard + boss, 12), mat, col, Vector3(outer * (boss - inboard) * 0.5, 0, 0), AXLE, Vector3.ONE, false)
-	k._add(pv, drum(radius * 0.14, radius * 0.17, 0.03, 10, false), ring, Color(0.5, 0.5, 0.48) if ring == "steel" else null, Vector3(outer * (boss + 0.015), 0, 0), out, Vector3.ONE, false)
+	k._add(pv, drum(radius * 0.14, radius * 0.17, 0.03, 10, false), ring_v, Color(0.5, 0.5, 0.48) if ring_v == "steel" else (null as Variant), Vector3(outer * (boss + 0.015), 0, 0), out, Vector3.ONE, false)
 	k.wheels.append(pv)
 	return pv
 
@@ -1033,12 +1033,12 @@ static func _gear(radius: float, width: float, teeth: int) -> ArrayMesh:
 	var key := "gear_%.3f_%.3f_%d" % [radius, width, teeth]
 	if _meshes.has(key):
 		return _meshes[key]
-	var ring := PackedVector2Array()
+	var ring_v := PackedVector2Array()
 	var period := TAU / teeth
 	for i in teeth:
 		var a := period * i
 		for p: Vector2 in [Vector2(-0.31, 0.84), Vector2(-0.13, 1.0), Vector2(0.13, 1.0), Vector2(0.31, 0.84)]:
-			ring.append(Vector2(cos(a + p.x * period), sin(a + p.x * period)) * radius * p.y)
+			ring_v.append(Vector2(cos(a + p.x * period), sin(a + p.x * period)) * radius * p.y)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
@@ -1048,14 +1048,14 @@ static func _gear(radius: float, width: float, teeth: int) -> ArrayMesh:
 		var base := verts.size()
 		verts.append(Vector3(side * hx, 0, 0))
 		norms.append(n)
-		for q in ring:
+		for q in ring_v:
 			verts.append(Vector3(side * hx, q.x, q.y))
 			norms.append(n)
-		for i in ring.size():
-			_tri(idx, verts, n, base, base + 1 + i, base + 1 + (i + 1) % ring.size())
-	for i in ring.size():
-		var q0 := ring[i]
-		var q1 := ring[(i + 1) % ring.size()]
+		for i in ring_v.size():
+			_tri(idx, verts, n, base, base + 1 + i, base + 1 + (i + 1) % ring_v.size())
+	for i in ring_v.size():
+		var q0 := ring_v[i]
+		var q1 := ring_v[(i + 1) % ring_v.size()]
 		var mid := (q0 + q1) * 0.5
 		_quad_toward(verts, norms, idx, Vector3(0, mid.x, mid.y), Vector3(-hx, q0.x, q0.y), Vector3(hx, q0.x, q0.y), Vector3(hx, q1.x, q1.y), Vector3(-hx, q1.x, q1.y))
 	_meshes[key] = _mesh(verts, norms, idx)

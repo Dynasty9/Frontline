@@ -67,11 +67,11 @@ func test_every_scene_shader_keeps_to_compatibility_s_texture_units() -> void:
 		"distant forest": [MapDims.shader(DistantForest.SHADER.replace("// BACKDROP_HEIGHT", Atmosphere.BACKDROP_HEIGHT)), CloudShadow.OWN_LIGHT],
 		"skin": [LightProbes.SKIN_SHADER, CloudShadow.PROBES],
 	}
-	for name: String in shaders:
-		var e: Array = shaders[name]
+	for nm: String in shaders:
+		var e: Array = shaders[nm]
 		var code := CloudShadow.shader(e[0], e[1], true)
 		var n := ShaderBudget.count(code)
-		assert(n <= ShaderBudget.BUDGET, "the %s shader takes %d textures in Compatibility, %d allowed: %s" % [name, n, ShaderBudget.BUDGET, ",".join(PackedStringArray(ShaderBudget.samplers(code).keys()))])
+		assert(n <= ShaderBudget.BUDGET, "the %s shader takes %d textures in Compatibility, %d allowed: %s" % [nm, n, ShaderBudget.BUDGET, ",".join(PackedStringArray(ShaderBudget.samplers(code).keys()))])
 	# and Forward+ keeps what Compatibility does without
 	var ground := ShaderBudget.preprocess(CloudShadow.shader(Atmosphere.ground_source(), Atmosphere.GROUND_FLAGS, true), 2)
 	for k in ["material_surfaces", "meadow_grass", "forest_cover", "contact_shadow", "smoke_shadow", "probe_occ"]:

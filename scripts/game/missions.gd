@@ -653,7 +653,6 @@ func _drive_beachhead(d: MissionDirector) -> void:
 
 func _skyhook(d: MissionDirector) -> void:
 	var f := d.feat
-	var w := d.world
 	var br := _lane_bridge(f, -1.0)
 	var c: Vector3 = br.c
 	var nv := _nearest(f.villages, c, func(v) -> bool: return v.x > c.x + 30.0)

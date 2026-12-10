@@ -950,9 +950,9 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		root.add_child(mi2)
 		# (a surface that can't go into the shadow proxy needs the whole mesh
 		# casting, so then it all does, as before)
-		var casters := _shadow_casters(groups)
-		if casters.size() >= 2 and casters.size() == _casting(groups):
-			_shadow_proxy(root, groups, casters)
+		var casters2 := _shadow_casters(groups)
+		if casters2.size() >= 2 and casters2.size() == _casting(groups):
+			_shadow_proxy(root, groups, casters2)
 			_cast_through_proxy(mi2, shadow)
 		return
 	var casters := _shadow_casters(groups)
@@ -1025,7 +1025,7 @@ static func _flat_of(g: Dictionary) -> Array:
 	var v: PackedVector3Array = g.v
 	var c: PackedColorArray = g.c
 	var uv: PackedVector2Array = g.uv
-	return [v, g.n, c if c.size() == v.size() else null, uv if uv.size() == v.size() else null, g.get("lod")]
+	return [v, g.n, c if c.size() == v.size() else (null as Variant), uv if uv.size() == v.size() else (null as Variant), g.get("lod")]
 
 
 # --- shadow proxies ---------------------------------------------------------------------
@@ -1636,8 +1636,6 @@ static func _card_chain(v: PackedVector3Array) -> Array:
 					parent[maxi(a, b)] = mini(a, b)
 			else:
 				seen[p] = t
-	var lo := Vector3.INF
-	var hi := -Vector3.INF
 	var span := 0.0
 	var cards := 0
 	var card_of := PackedInt32Array()

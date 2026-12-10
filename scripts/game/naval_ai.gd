@@ -72,7 +72,7 @@ static func saving(c) -> int:
 
 
 ## Queues boats at idle docks; returns the supply spent.
-static func produce(c, sup: int, saving: int) -> int:
+static func produce(c, sup: int, saving_v: int) -> int:
 	var spent := 0
 	for dk in c._my_structs("dock", true):
 		if not dk.queue.is_empty():
@@ -91,7 +91,7 @@ static func produce(c, sup: int, saving: int) -> int:
 			want = _pick(c, true)
 		if want == "" and n_tr < 1 and c.world.time > 520.0:
 			want = _pick(c, false)
-		if want != "" and sup - spent >= int(Defs.VEHICLES[want].cost) + saving:
+		if want != "" and sup - spent >= int(Defs.VEHICLES[want].cost) + saving_v:
 			c._cmd({"t": "train", "building": dk.eid, "item": want})
 			spent += int(Defs.VEHICLES[want].cost)
 	return spent

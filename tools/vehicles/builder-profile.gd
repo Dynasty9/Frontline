@@ -24,9 +24,9 @@ func _ready() -> void:
 	VehicleModels.profiling = false
 	var rows: Array = []
 	var total := 0
-	for owner: String in VehicleModels.profile:
-		rows.append([int(VehicleModels.profile[owner]), owner])
-		total += int(VehicleModels.profile[owner])
+	for owner_name: String in VehicleModels.profile:
+		rows.append([int(VehicleModels.profile[owner_name]), owner_name])
+		total += int(VehicleModels.profile[owner_name])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	var file := FileAccess.open(output, FileAccess.WRITE)
 	for row: Array in rows:

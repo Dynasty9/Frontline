@@ -74,15 +74,15 @@ func _ready() -> void:
 	_vp_dark.transparent_bg = true
 	_vp_dark.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_vp_dark)
-	var tr := TextureRect.new()
-	tr.texture = sight_tex
-	tr.size = Vector2(N, N)
+	var rect := TextureRect.new()
+	rect.texture = sight_tex
+	rect.size = Vector2(N, N)
 	var im := ShaderMaterial.new()
 	var ish := Shader.new()
 	ish.code = INVERT_SHADER
 	im.shader = ish
-	tr.material = im
-	_vp_dark.add_child(tr)
+	rect.material = im
+	_vp_dark.add_child(rect)
 	dark_tex = _vp_dark.get_texture()
 	_disc = _make_disc()
 	# the pass over the 3D view
@@ -152,8 +152,8 @@ func _process(dt: float) -> void:
 		if on and world.atmo:
 			_light_rev = world.atmo.light_rev
 			# at night the whole field is dark already: out of sight is only a little darker
-			var night := world.atmo.by_mood({"night": 1.0, "rain_night": 1.0}, 0.0)
-			_mat.set_shader_parameter("shade", SHADE.lerp(SHADE_NIGHT, night) if night < 1.0 else SHADE_NIGHT)
+			var night2 := world.atmo.by_mood({"night": 1.0, "rain_night": 1.0}, 0.0)
+			_mat.set_shader_parameter("shade", SHADE.lerp(SHADE_NIGHT, night2) if night2 < 1.0 else SHADE_NIGHT)
 	if not on:
 		return
 	_t -= dt

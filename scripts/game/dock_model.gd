@@ -97,8 +97,8 @@ static func _bollard(model: Node3D, p: Vector3, kind: String, col: Variant) -> v
 ## A tyre hung as a fender, its face out along `nrm`, on a rope from `hang`.
 static func _tyre(model: Node3D, p: Vector3, nrm: Vector3, hang: Vector3) -> void:
 	var yaw := atan2(nrm.x, nrm.z)
-	var tr := _mk(model, VmShips._torus(0.2, 0.38), "rubber", p, (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2)).get_euler(), Color(0.07, 0.07, 0.07))
-	tr.scale = Vector3(1, 1.4, 1)
+	var tyre := _mk(model, VmShips._torus(0.2, 0.38), "rubber", p, (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2)).get_euler(), Color(0.07, 0.07, 0.07))
+	tyre.scale = Vector3(1, 1.4, 1)
 	_rod(model, p + Vector3(0, 0.32, 0), hang, 0.015, "canvas", Color(0.45, 0.4, 0.3), 4)
 
 
@@ -510,19 +510,19 @@ static func _crane(model: Node3D, rebel: bool, p: Vector3) -> void:
 		_rod(model, p + Vector3(0, hy + 1.15, 0) + b * Vector3(e, 0, 0), tip + Vector3(0, 0.2, 0) + b * Vector3(e, 0, 0), 0.022, k, c, 6, true)
 		_rod(model, p + Vector3(0, hy + 1.15, 0) + b * Vector3(e, 0, 0), tail + Vector3(0, 0.2, 0) + b * Vector3(e, 0, 0), 0.022, k, c, 6, true)
 	# the trolley under the jib, the hoist, its cable and the hook block
-	var tr := p + b * Vector3(0, hy - 0.32, -3.5)
-	_box(model, Vector3(0.36, 0.24, 0.4), tr, k, Color(0.3, 0.3, 0.29), Vector3(0, yaw, 0))
-	_box(model, Vector3(0.3, 0.36, 0.5), tr + Vector3(0, -0.32, 0), "paint", Color(0.75, 0.6, 0.12) if not rebel else Color(0.3, 0.29, 0.27), Vector3(0, yaw, 0))
-	var hook := tr + Vector3(0, -2.6, 0)
-	_rod(model, tr + Vector3(0, -0.5, 0), hook + Vector3(0, 0.22, 0), 0.012, "steel", Color(0.2, 0.2, 0.2), 4)
+	var tr_v := p + b * Vector3(0, hy - 0.32, -3.5)
+	_box(model, Vector3(0.36, 0.24, 0.4), tr_v, k, Color(0.3, 0.3, 0.29), Vector3(0, yaw, 0))
+	_box(model, Vector3(0.3, 0.36, 0.5), tr_v + Vector3(0, -0.32, 0), "paint", Color(0.75, 0.6, 0.12) if not rebel else Color(0.3, 0.29, 0.27), Vector3(0, yaw, 0))
+	var hook := tr_v + Vector3(0, -2.6, 0)
+	_rod(model, tr_v + Vector3(0, -0.5, 0), hook + Vector3(0, 0.22, 0), 0.012, "steel", Color(0.2, 0.2, 0.2), 4)
 	_box(model, Vector3(0.22, 0.3, 0.14), hook + Vector3(0, 0.08, 0), "paint", Color(0.8, 0.62, 0.1) if not rebel else Color(0.35, 0.3, 0.25), Vector3(0, yaw, 0))
 	_mk(model, VmShips._torus(0.05, 0.11), "steel", hook + Vector3(0, -0.15, 0), Vector3(PI / 2, yaw, 0), Color(0.25, 0.25, 0.24))
 	if not rebel:
 		for i in 4:
 			_box(model, Vector3(0.012, 0.06, 0.15), hook + Vector3(0, 0.0 + i * 0.075, 0) + b * Vector3(0.112, 0, 0), "plain_dark", Color(0.05, 0.05, 0.05), Vector3(0, yaw, 0.6), false)
 		# the pendant control on its cable
-		_rod(model, tr + Vector3(0, -0.2, 0), tr + Vector3(0, -3.0, 0) + b * Vector3(0.3, 0, 0.3), 0.008, "rubber", null, 3)
-		_box(model, Vector3(0.1, 0.24, 0.08), tr + Vector3(0, -3.1, 0) + b * Vector3(0.3, 0, 0.3), "paint", Color(0.75, 0.6, 0.12))
+		_rod(model, tr_v + Vector3(0, -0.2, 0), tr_v + Vector3(0, -3.0, 0) + b * Vector3(0.3, 0, 0.3), 0.008, "rubber", null, 3)
+		_box(model, Vector3(0.1, 0.24, 0.08), tr_v + Vector3(0, -3.1, 0) + b * Vector3(0.3, 0, 0.3), "paint", Color(0.75, 0.6, 0.12))
 
 
 # --- fuel -----------------------------------------------------------------------------------

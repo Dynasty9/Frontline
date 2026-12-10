@@ -244,7 +244,7 @@ static func place(w: World, peer: int, what: String, k: String, pos: Variant, he
 	var side := side_of(what, k, asked)
 	if side < 0 or side > 1 or catalog(side, what).find(k) < 0:
 		return null
-	var owner := peer if w.team_of_peer(peer) == side else -1 - side
+	var owner_id := peer if w.team_of_peer(peer) == side else -1 - side
 	var face := Vector3(-sin(heading), 0.0, -cos(heading))
 	match what:
 		"vehicle":
@@ -257,7 +257,7 @@ static func place(w: World, peer: int, what: String, k: String, pos: Variant, he
 					return null
 			else:
 				at = w.nav.nearest_walkable(p, true)
-			var v: Vehicle = w.spawn("vehicle", {"vkind": k, "team": side, "owner": owner, "pos": at, "yaw": heading})
+			var v: Vehicle = w.spawn("vehicle", {"vkind": k, "team": side, "owner": owner_id, "pos": at, "yaw": heading})
 			# (a vehicle comes with its section aboard, as one from the factory does)
 			if not vd.get("supply", false) and String(vd.get("carry", "")) != "":
 				v.embark_new_squad()
@@ -266,14 +266,14 @@ static func place(w: World, peer: int, what: String, k: String, pos: Variant, he
 			return v
 		"squad":
 			var def: Dictionary = Defs.SQUADS[k]
-			var sq: Squad = w.new_squad(side, owner, k)
+			var sq: Squad = w.new_squad(side, owner_id, k)
 			_men(w, sq, def.members, p, heading, face)
 			return sq
 		"building":
-			return _build(w, peer, side, owner, k, p, heading)
+			return _build(w, peer, side, owner_id, k, p, heading)
 		"soldier":
 			# a man on his own still needs a squad to think with: one of his own
-			var sq: Squad = w.new_squad(side, owner, "rifle_squad" if side == 0 else "fighter_cell")
+			var sq: Squad = w.new_squad(side, owner_id, "rifle_squad" if side == 0 else "fighter_cell")
 			_men(w, sq, [k], p, heading, face)
 			return sq
 	return null
@@ -286,7 +286,7 @@ static func line(w: World, peer: int, k: String, items: Variant, asked := -1) ->
 	var side := side_of("building", k, asked)
 	if not items is Array or side < 0 or side > 1 or catalog(side, "building").find(k) < 0:
 		return 0
-	var owner := peer if w.team_of_peer(peer) == side else -1 - side
+	var owner_id := peer if w.team_of_peer(peer) == side else -1 - side
 	var laid := 0
 	var why := ""
 	var its: Array = items
@@ -305,7 +305,7 @@ static func line(w: World, peer: int, k: String, items: Variant, asked := -1) ->
 		if err != "":
 			why = err
 			continue
-		if _build(w, peer, side, owner, k, p, float(it[1]), sz) != null:
+		if _build(w, peer, side, owner_id, k, p, float(it[1]), sz) != null:
 			laid += 1
 	if laid == 0 and why != "":
 		_refuse(w, peer, why)
@@ -315,13 +315,13 @@ static func line(w: World, peer: int, k: String, items: Variant, asked := -1) ->
 ## (host) A building put down finished, as if its engineers had just packed up:
 ## no FOB in reach needed, nor supply, but the ground has to take it (not
 ## steep, not in the water, nothing already standing there).
-static func _build(w: World, peer: int, side: int, owner: int, k: String, p: Vector3, heading: float, size := Vector3.ZERO) -> Structure:
+static func _build(w: World, peer: int, side: int, owner_name: int, k: String, p: Vector3, heading: float, size := Vector3.ZERO) -> Structure:
 	var err := w.placement_error(side, k, p, heading, true)
 	if err != "":
 		_refuse(w, peer, err)
 		return null
 	p.y = w.terrain.landform.height(p) if w.terrain != null else 0.0
-	var props := {"skind": k, "team": side, "owner": owner, "pos": p, "yaw": heading, "built": false, "progress": 0.0}
+	var props := {"skind": k, "team": side, "owner": owner_name, "pos": p, "yaw": heading, "built": false, "progress": 0.0}
 	if size != Vector3.ZERO:
 		props["size"] = size
 	if k == "fob":
@@ -418,20 +418,20 @@ static func set_vet(w: World, peer: int, rank: int, asked := -1) -> int:
 ## (host) Research done at once for a side (the player's, unless asked): one
 ## step and every step it needs first, or "all" of its side's tree. Returns
 ## how many steps it took (0: nothing new, or nothing by that name).
-static func research(w: World, peer: int, key: String, asked := -1) -> int:
+static func research(w: World, peer: int, k_key: String, asked := -1) -> int:
 	var side := asked if asked == 0 or asked == 1 else w.team_of_peer(peer)
 	if side < 0:
 		_refuse(w, peer, "You're watching: say which side's research (coalition or rebels).")
 		return 0
 	var want := []
-	if key == "all":
+	if k_key == "all":
 		for k in Defs.UPGRADES:
 			if side in Defs.UPGRADES[k].teams:
 				want.append(k)
-	elif Defs.UPGRADES.has(key) and side in Defs.UPGRADES[key].teams:
-		want.append(key)
+	elif Defs.UPGRADES.has(k_key) and side in Defs.UPGRADES[k_key].teams:
+		want.append(k_key)
 	else:
-		_refuse(w, peer, "No research \"%s\" for the %s." % [key, Defs.TEAM_NAMES[side]])
+		_refuse(w, peer, "No research \"%s\" for the %s." % [k_key, Defs.TEAM_NAMES[side]])
 		return 0
 	# and every step those need first
 	var i := 0
@@ -448,17 +448,17 @@ static func research(w: World, peer: int, key: String, asked := -1) -> int:
 		for k in want:
 			if w.rules.has_upgrade(side, String(k)):
 				continue
-			var ready := true
+			var is_ready := true
 			for r in Defs.requires_of(String(k)):
 				if not w.rules.has_upgrade(side, String(r)):
-					ready = false
-			if ready:
+					is_ready = false
+			if is_ready:
 				w.rules.apply_upgrade(side, String(k))
 				done += 1
 				moved = true
 	if done > 0:
 		w.stat("god_research")
-		_announce(w, peer, "gave the %s %s from the console" % [Defs.TEAM_NAMES[side], "all their research" if key == "all" else String(Defs.UPGRADES[key].name)])
+		_announce(w, peer, "gave the %s %s from the console" % [Defs.TEAM_NAMES[side], "all their research" if k_key == "all" else String(Defs.UPGRADES[k_key].name)])
 	elif peer > 0:
 		w.send_msg_to(peer, "info", "The %s have that already." % Defs.TEAM_NAMES[side])
 	return done

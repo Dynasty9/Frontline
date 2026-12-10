@@ -20,7 +20,7 @@ const ORDER_COLORS := {"assault": Color(1.0, 0.56, 0.44), "attack": Color(1.0, 0
 ## Draws a unit symbol centred on c: friendly = rectangle, hostile = diamond,
 ## the glyph inside says what it is (X infantry, oval armour, both mechanised,
 ## bow-tie rotary wing), a short tag above for teams (MG, AT, MORT, ENG).
-static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int, glyph: String, tag := "", alpha := 1.0, subtle := false) -> void:
+static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int, glyph_v: String, tag := "", alpha := 1.0, subtle := false) -> void:
 	var col: Color = Defs.TEAM_COLORS[team] if team >= 0 else Color(0.8, 0.8, 0.8)
 	# In the world the men must remain visible through their symbol. The map
 	# and roster keep solid counters, where there is no model underneath.
@@ -44,10 +44,10 @@ static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team:
 		ci.draw_polyline(d, ink, 1.5, true)
 		box = Rect2(c - Vector2(hw * 0.42, hh * 0.62), Vector2(hw * 0.84, hh * 1.24))
 	var lw := 1.4
-	if glyph in ["inf", "mech"]:
+	if glyph_v in ["inf", "mech"]:
 		ci.draw_line(box.position, box.end, ink, lw, true)
 		ci.draw_line(Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), ink, lw, true)
-	if glyph in ["armor", "mech", "motor"]:
+	if glyph_v in ["armor", "mech", "motor"]:
 		var ow := box.size.x * 0.62
 		var oh := box.size.y * 0.5
 		var pts := PackedVector2Array()
@@ -55,9 +55,9 @@ static func nato_vec(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team:
 			var a := TAU * i / 24.0
 			pts.append(c + Vector2(cos(a) * ow * 0.5, sin(a) * oh * 0.5))
 		ci.draw_polyline(pts, ink, lw, true)
-	if glyph == "motor":
+	if glyph_v == "motor":
 		ci.draw_line(Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), ink, lw, true)
-	if glyph == "air":
+	if glyph_v == "air":
 		MapSymbols.poly(ci, PackedVector2Array([c, c + Vector2(-box.size.x * 0.35, -box.size.y * 0.3), c + Vector2(-box.size.x * 0.35, box.size.y * 0.3)]), ink)
 		MapSymbols.poly(ci, PackedVector2Array([c, c + Vector2(box.size.x * 0.35, -box.size.y * 0.3), c + Vector2(box.size.x * 0.35, box.size.y * 0.3)]), ink)
 	if tag != "":
@@ -321,8 +321,8 @@ static var _cells := {}  # key -> Rect2 in the atlas
 static var _atlas_vp: SubViewport
 
 
-static func _nato_key(friendly: bool, team: int, glyph: String, subtle := false) -> String:
-	return "n%d%d%s%d" % [1 if friendly else 0, team + 1, glyph, 1 if subtle else 0]
+static func _nato_key(friendly: bool, team: int, glyph_v: String, subtle := false) -> String:
+	return "n%d%d%s%d" % [1 if friendly else 0, team + 1, glyph_v, 1 if subtle else 0]
 
 
 static func _glyph_key(kind: String, badge: bool) -> String:
@@ -392,10 +392,10 @@ class AtlasPainter extends Control:
 				MapSymbols.glyph_vec(self, it[1], c, GLYPH_R, Color(1, 1, 1), 1.0, it[2])
 
 
-static func nato(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int, glyph: String, tag := "", alpha := 1.0, subtle := false) -> void:
-	var r = _cells.get(_nato_key(friendly, team, glyph, subtle)) if atlas else null
+static func nato(ci: CanvasItem, c: Vector2, w: float, friendly: bool, team: int, glyph_v: String, tag := "", alpha := 1.0, subtle := false) -> void:
+	var r = _cells.get(_nato_key(friendly, team, glyph_v, subtle)) if atlas else null
 	if r == null:
-		nato_vec(ci, c, w, friendly, team, glyph, tag, alpha, subtle)
+		nato_vec(ci, c, w, friendly, team, glyph_v, tag, alpha, subtle)
 		return
 	var sz := CELL * w / NATO_W
 	ci.draw_texture_rect_region(atlas, Rect2(c - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), r, Color(1, 1, 1, alpha))

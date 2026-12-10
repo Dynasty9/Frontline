@@ -73,9 +73,9 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 			var imported: AnimationPlayer = players[0]
 			var source_skeleton: Skeleton3D = source.find_children("*", "Skeleton3D", true, false)[0]
 			var animation: Animation
-			for name in imported.get_animation_list():
-				if name != "RESET":
-					animation = imported.get_animation(name).duplicate(true)
+			for nm in imported.get_animation_list():
+				if nm != "RESET":
+					animation = imported.get_animation(nm).duplicate(true)
 					break
 			if animation == null:
 				source.free()

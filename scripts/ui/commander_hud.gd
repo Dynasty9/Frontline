@@ -189,8 +189,8 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var count := "%d" % mag
 	var cw := UiKit.mono_w(count, fs(40))
 	UiKit.mono_at(ci, Vector2(right - rw - 10.0 * k - cw, y), count, fs(40), col)
-	var name := String(w.get("name", "rifle"))
-	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(name, fs(11)), y - 44.0 * k), name, fs(11), UiKit.FAINT)
+	var nm := String(w.get("name", "rifle"))
+	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(nm, fs(11)), y - 44.0 * k), nm, fs(11), UiKit.FAINT)
 	if loading:
 		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
 		ci.draw_rect(bar, UiKit.RULE2)

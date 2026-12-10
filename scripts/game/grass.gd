@@ -693,17 +693,17 @@ static func wash_at(pads: PackedFloat32Array, p: Vector3) -> float:
 ## the kind WASH_KIND, so the shader knows it from a track).
 static func wash_field(field: PackedByteArray, pads: PackedFloat32Array, size: int) -> PackedByteArray:
 	var half := float(size) * 0.5
-	var scale := float(size) / MapDims.SIZE
+	var factor := float(size) / MapDims.SIZE
 	var i := 0
 	while i + 6 < pads.size():
 		var c := Vector2(pads[i], pads[i + 1])
 		var far := WASH_REACH * 1.8 + maxf(pads[i + 3], pads[i + 4])
-		var lo := (c - Vector2.ONE * far) * scale + Vector2.ONE * half
-		var hi := (c + Vector2.ONE * far) * scale + Vector2.ONE * half
+		var lo := (c - Vector2.ONE * far) * factor + Vector2.ONE * half
+		var hi := (c + Vector2.ONE * far) * factor + Vector2.ONE * half
 		var one := pads.slice(i, i + 7)
 		for z in range(maxi(0, floori(lo.y)), mini(size, ceili(hi.y) + 1)):
 			for x in range(maxi(0, floori(lo.x)), mini(size, ceili(hi.x) + 1)):
-				var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / scale
+				var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / factor
 				var near := int(round(wash_at(one, Vector3(q.x, 0.0, q.y)) * 0.72 * 255.0))
 				var at := (z * size + x) << 1
 				if near > field[at]:
@@ -941,18 +941,18 @@ static func road_field(polys: Array, size: int, gravel := [], square := false) -
 	var field := PackedByteArray()
 	field.resize(size * size * 2)
 	var half := float(size) * 0.5
-	var scale := float(size) / MapDims.SIZE
+	var factor := float(size) / MapDims.SIZE
 	for poly in polys + gravel:
 		var kind := 255 if gravel.has(poly) else 0
 		var pts: PackedVector3Array = poly
 		for i in pts.size() - 1:
 			var a := Vector2(pts[i].x, pts[i].z)
 			var b := Vector2(pts[i + 1].x, pts[i + 1].z)
-			var lo := (a.min(b) - Vector2.ONE * ROAD_REACH) * scale + Vector2.ONE * half
-			var hi := (a.max(b) + Vector2.ONE * ROAD_REACH) * scale + Vector2.ONE * half
+			var lo := (a.min(b) - Vector2.ONE * ROAD_REACH) * factor + Vector2.ONE * half
+			var hi := (a.max(b) + Vector2.ONE * ROAD_REACH) * factor + Vector2.ONE * half
 			for z in range(maxi(0, floori(lo.y)), mini(size, ceili(hi.y) + 1)):
 				for x in range(maxi(0, floori(lo.x)), mini(size, ceili(hi.x) + 1)):
-					var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / scale
+					var q := (Vector2(x, z) + Vector2.ONE * 0.5 - Vector2.ONE * half) / factor
 					# (square: cut off square at the ends, as a field track stops, not rounded)
 					if square and ((q - a).dot(b - a) < 0.0 or (q - b).dot(a - b) < 0.0):
 						continue
@@ -1014,6 +1014,7 @@ class ChunkJob:
 	var cell: Vector2i
 	var generation: int
 	var level: int
+	@warning_ignore("shadowed_global_identifier")  # (the job's field, set by whoever queues it)
 	var seed: int
 	var half: float
 	var town: Rect2

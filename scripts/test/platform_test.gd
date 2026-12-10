@@ -6,6 +6,10 @@ extends RefCounted
 ## Prints PLATFORMTEST ok / FAIL lines and a total, then quits:
 ##   godot --headless --path . -- --platform-test
 
+const KeysScript := preload("res://scripts/autoload/keys.gd")
+const LinksScript := preload("res://scripts/autoload/links.gd")
+const UpdaterScript := preload("res://scripts/autoload/updater.gd")
+
 static var _n := 0
 static var _fails := 0
 
@@ -20,13 +24,13 @@ static func _check(what: String, ok: bool, detail := "") -> void:
 
 static func run() -> void:
 	var root := OS.get_user_data_dir().path_join("platform-test")
-	Updater._remove_tree(root)
+	UpdaterScript._remove_tree(root)
 	DirAccess.make_dir_recursive_absolute(root)
 	_releases()
 	_links()
 	_single_file(root.path_join("single"))
 	_mac_app(root.path_join("mac"))
-	Updater._remove_tree(root)
+	UpdaterScript._remove_tree(root)
 	_check("the scratch folder is cleared away", not DirAccess.dir_exists_absolute(root))
 	print("PLATFORMTEST %d/%d passed" % [_n - _fails, _n])
 
@@ -35,24 +39,24 @@ static func run() -> void:
 
 static func _releases() -> void:
 	for p: String in ["windows", "linux", "macos"]:
-		_check("%s installs a newer release" % p, Updater.needs_update("1.0.14", "1.0.13", p, true))
-		_check("%s never downgrades for a missing library" % p, not Updater.needs_update("1.0.12", "1.0.13", p, true))
-		_check("%s repairs only a library it ships" % p, Updater.needs_update("1.0.13", "1.0.13", p, true) == (p != "macos"))
-		_check("%s leaves a healthy current install alone" % p, not Updater.needs_update("1.0.13", "1.0.13", p, false))
+		_check("%s installs a newer release" % p, UpdaterScript.needs_update("1.0.14", "1.0.13", p, true))
+		_check("%s never downgrades for a missing library" % p, not UpdaterScript.needs_update("1.0.12", "1.0.13", p, true))
+		_check("%s repairs only a library it ships" % p, UpdaterScript.needs_update("1.0.13", "1.0.13", p, true) == (p != "macos"))
+		_check("%s leaves a healthy current install alone" % p, not UpdaterScript.needs_update("1.0.13", "1.0.13", p, false))
 	var ours := {"version": "9.9.9", "assets": {}}
 	var github := {"tag_name": "v9.9.9", "assets": []}
 	for p: String in ["windows", "macos", "linux"]:
 		ours.assets[p] = {"url": "https://x/%s.zip" % p, "sha256": p, "size": 1}
 		github.assets.append({"name": "Frontline-%s.zip" % p, "browser_download_url": "https://x/%s.zip" % p, "digest": "sha256:" + p, "size": 1})
 	for p: String in ["windows", "macos", "linux"]:
-		var a: Dictionary = Updater.parse_release(ours, p).asset
-		var b: Dictionary = Updater.parse_release(github, p).asset
+		var a: Dictionary = UpdaterScript.parse_release(ours, p).asset
+		var b: Dictionary = UpdaterScript.parse_release(github, p).asset
 		_check("a release names the %s download" % p, String(a.get("url")) == "https://x/%s.zip" % p and String(b.get("url")) == "https://x/%s.zip" % p
 			and String(a.get("digest")) == "sha256:" + p and String(b.get("digest")) == "sha256:" + p)
-	_check("this system has a download of its own", Updater.platform() != "", OS.get_name())
+	_check("this system has a download of its own", UpdaterScript.platform() != "", OS.get_name())
 	# a release from before Mac builds: no download, so a Mac sends you to the website
 	var old := {"version": "1.0.1", "assets": {"windows": ours.assets.windows, "linux": ours.assets.linux}}
-	_check("a release without a Mac build offers a Mac nothing", (Updater.parse_release(old, "macos").asset as Dictionary).is_empty())
+	_check("a release without a Mac build offers a Mac nothing", (UpdaterScript.parse_release(old, "macos").asset as Dictionary).is_empty())
 
 
 # --- links -------------------------------------------------------------------------------------
@@ -67,10 +71,10 @@ static func _links() -> void:
 		[["--headless", "--path", "."], "", "no link at all"],
 	]
 	for c in cases:
-		var got := Links.link_in(PackedStringArray(c[0]))
+		var got := LinksScript.link_in(PackedStringArray(c[0]))
 		_check(String(c[2]), got == String(c[1]), "%s -> %s" % [str(c[0]), got])
-	_check("a Mac's link is read for what it asks", Links.parse(Links.link_in(PackedStringArray(["--uri=\"frontline://join/abc\""]))) == ["join", "abc"])
-	_check("the key beside Alt has this system's name", Keys.name_of(KEY_META) == Keys.meta_name() and Keys.name_of(KEY_F | KEY_MASK_META) == Keys.meta_name() + " + F", Keys.name_of(KEY_F | KEY_MASK_META))
+	_check("a Mac's link is read for what it asks", LinksScript.parse(LinksScript.link_in(PackedStringArray(["--uri=\"frontline://join/abc\""]))) == ["join", "abc"])
+	_check("the key beside Alt has this system's name", KeysScript.name_of(KEY_META) == KeysScript.meta_name() and KeysScript.name_of(KEY_F | KEY_MASK_META) == KeysScript.meta_name() + " + F", KeysScript.name_of(KEY_F | KEY_MASK_META))
 	_claimed()
 
 
@@ -86,23 +90,23 @@ static func _claimed() -> void:
 		return bytes
 	var exe := "C:/Users/José Ñoño/Downloads/Frontline.exe"  # as Godot gives it
 	var ours: PackedByteArray = exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\" --headless -- \"%1\""')
-	_check("Windows: the links still open this copy, whatever letters its path has", Links.windows_claimed(ours, exe))
+	_check("Windows: the links still open this copy, whatever letters its path has", LinksScript.windows_claimed(ours, exe))
 	_check("Windows: the installer's folder, in other capitals, is still this copy",
-		Links.windows_claimed(exported.call(r'@="\"c:\\users\\josé ñoño\\downloads\\frontline.exe\" --headless -- \"%1\""'), exe))
+		LinksScript.windows_claimed(exported.call(r'@="\"c:\\users\\josé ñoño\\downloads\\frontline.exe\" --headless -- \"%1\""'), exe))
 	_check("Windows: links that open another copy aren't this one's",
-		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\AppData\\Local\\Programs\\Frontline\\Frontline.exe\" --headless -- \"%1\""'), exe))
+		not LinksScript.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\AppData\\Local\\Programs\\Frontline\\Frontline.exe\" --headless -- \"%1\""'), exe))
 	_check("Windows: the old windowed command is claimed again, headless",
-		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\" \"%1\""'), exe))
+		not LinksScript.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\" \"%1\""'), exe))
 	_check("Windows: a command that doesn't pass the link on doesn't count",
-		not Links.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\""'), exe))
-	_check("Windows: no key at all (an uninstall took it) is claimed again", not Links.windows_claimed(PackedByteArray(), exe))
+		not LinksScript.windows_claimed(exported.call(r'@="\"C:\\Users\\José Ñoño\\Downloads\\Frontline.exe\""'), exe))
+	_check("Windows: no key at all (an uninstall took it) is claimed again", not LinksScript.windows_claimed(PackedByteArray(), exe))
 	var bin := "/home/sam/Games/Frontline.x86_64"
 	var desktop := "[Desktop Entry]\nType=Application\nName=Frontline\nExec=\"/home/sam/Games/Frontline.x86_64\" --headless -- %u\nNoDisplay=true\nMimeType=x-scheme-handler/frontline;\n"
-	_check("Linux: the links still open this copy", Links.linux_claimed("frontline-links.desktop\n", desktop, bin))
-	_check("Linux: another program has the links", not Links.linux_claimed("firefox.desktop\n", desktop, bin))
-	_check("Linux: nothing has the links", not Links.linux_claimed("", desktop, bin))
-	_check("Linux: the entry opens another copy", not Links.linux_claimed("frontline-links.desktop\n", desktop.replace("Games/", "Downloads/"), bin))
-	_check("Linux: the entry is gone", not Links.linux_claimed("frontline-links.desktop\n", "", bin))
+	_check("Linux: the links still open this copy", LinksScript.linux_claimed("frontline-links.desktop\n", desktop, bin))
+	_check("Linux: another program has the links", not LinksScript.linux_claimed("firefox.desktop\n", desktop, bin))
+	_check("Linux: nothing has the links", not LinksScript.linux_claimed("", desktop, bin))
+	_check("Linux: the entry opens another copy", not LinksScript.linux_claimed("frontline-links.desktop\n", desktop.replace("Games/", "Downloads/"), bin))
+	_check("Linux: the entry is gone", not LinksScript.linux_claimed("frontline-links.desktop\n", "", bin))
 
 
 # --- installing --------------------------------------------------------------------------------
@@ -140,8 +144,8 @@ static func _single_file(dir: String) -> void:
 	_write(exe, _bytes("old"))
 	var zip := dir.path_join("update.zip")
 	_zip(zip, {"Frontline.exe": _bytes("new"), "LICENSE": "licence".to_utf8_buffer()})
-	_check("a damaged download isn't installed", Updater.install(zip, "sha256:" + "0".repeat(64), exe).contains("damaged") and _read(exe) == _bytes("old"))
-	var problem := Updater.install(zip, "sha256:" + FileAccess.get_sha256(zip), exe)
+	_check("a damaged download isn't installed", UpdaterScript.install(zip, "sha256:" + "0".repeat(64), exe).contains("damaged") and _read(exe) == _bytes("old"))
+	var problem := UpdaterScript.install(zip, "sha256:" + FileAccess.get_sha256(zip), exe)
 	_check("one executable: the new one takes its place", problem == "" and _read(exe) == _bytes("new") and _read(exe + ".old") == _bytes("old"), problem)
 
 
@@ -149,7 +153,7 @@ static func _single_file(dir: String) -> void:
 static func _mac_app(dir: String) -> void:
 	var app := dir.path_join("Applications/Frontline.app")
 	var exe := app.path_join("Contents/MacOS/Frontline")
-	_check("the app is found from its program", Updater.bundle_of(exe) == app and Updater.bundle_of(dir.path_join("Frontline.exe")) == "", Updater.bundle_of(exe))
+	_check("the app is found from its program", UpdaterScript.bundle_of(exe) == app and UpdaterScript.bundle_of(dir.path_join("Frontline.exe")) == "", UpdaterScript.bundle_of(exe))
 	_write(exe, _bytes("old program"))
 	_write(app.path_join("Contents/Resources/Frontline.pck"), _bytes("old game"))
 	_write(app.path_join("Contents/Resources/gone.txt"), _bytes("only in the old app"))
@@ -164,7 +168,7 @@ static func _mac_app(dir: String) -> void:
 	}
 	var zip := dir.path_join("update.zip")
 	_zip(zip, release)
-	var problem := Updater.install(zip, "sha256:" + FileAccess.get_sha256(zip), exe)
+	var problem := UpdaterScript.install(zip, "sha256:" + FileAccess.get_sha256(zip), exe)
 	_check("a Mac app: installed", problem == "", problem)
 	_check("the new app has the new program and the new game", _read(exe) == _bytes("new program") and _read(app.path_join("Contents/Resources/Frontline.pck")) == _bytes("new game")
 		and FileAccess.file_exists(app.path_join("Contents/_CodeSignature/CodeResources")))
@@ -183,14 +187,14 @@ static func _mac_app(dir: String) -> void:
 	# and the update after that goes over it just the same
 	release["Frontline.app/Contents/MacOS/Frontline"] = _bytes("newer program")
 	_zip(zip, release)
-	problem = Updater.install(zip, "", exe)
+	problem = UpdaterScript.install(zip, "", exe)
 	_check("a second update goes over the first", problem == "" and _read(exe) == _bytes("newer program") and _read(app + ".old/Contents/MacOS/Frontline") == _bytes("new program"), problem)
 	# a zip without the program in it changes nothing
 	_zip(zip, {"Frontline.app/Contents/Info.plist": "<plist/>".to_utf8_buffer(), "LICENSE": "licence".to_utf8_buffer()})
-	problem = Updater.install(zip, "", exe)
+	problem = UpdaterScript.install(zip, "", exe)
 	_check("a download without the game leaves the app alone", problem.contains("no game") and _read(exe) == _bytes("newer program"), problem)
 	# nor does one that tries to write outside the app
 	_zip(zip, {"Frontline.app/Contents/MacOS/Frontline": _bytes("bad"), "Frontline.app/Contents/../../escaped.txt": _bytes("bad")})
-	problem = Updater.install(zip, "", exe)
+	problem = UpdaterScript.install(zip, "", exe)
 	_check("a download that reaches outside the app is refused", problem != "" and _read(exe) == _bytes("newer program") and not FileAccess.file_exists(dir.path_join("Applications/escaped.txt"))
 		and not DirAccess.dir_exists_absolute(app + ".new"), problem)

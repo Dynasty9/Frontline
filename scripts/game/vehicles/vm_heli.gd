@@ -26,14 +26,14 @@ const PIT_GLASS := Color(0.17, 0.19, 0.21)
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"pawnee":
-			_little_bird(k, team, seed, 1)
+			_little_bird(k, team, rng_seed, 1)
 		"hummingbird":
-			_little_bird(k, team, seed, 0)
+			_little_bird(k, team, rng_seed, 0)
 		"m900":
-			_little_bird(k, team, seed, 2)
+			_little_bird(k, team, rng_seed, 2)
 		"ghosthawk":
 			_ghost_hawk(k, team, false)
 		"ghosthawk_stub":
@@ -253,12 +253,12 @@ static func _pane(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, 
 ## `round`: a section of eight or more points (the Little Bird's egg, the
 ## Ghost Hawk's faceted nose), whose roof only comes down: its widest points
 ## stay where they are, so the sills under the glass keep the hull's line.
-static func _sunk(h: Hull, z0: float, z1: float, keep: float, round := false) -> Hull:
+static func _sunk(h: Hull, z0: float, z1: float, keep: float, rounded := false) -> Hull:
 	var lowered := func(z: float) -> Array:
 		var q := h.at(z)
 		q[0] = z
 		q[3] = float(q[3]) * keep
-		if round:
+		if rounded:
 			return q
 		# (the facet's top corner, at 60 degrees, pulled along the facet
 		# toward its foot: its x is widened back by the top scale)
@@ -305,17 +305,17 @@ static func _pilots(k: VehicleModels, p: Node3D, key: String, ws: Variant, cst: 
 ## helicopter's is; without them the two sat at two separate desks. Both are
 ## dark mouldings seen only through the glass, so they cast no shadow, and
 ## their sizes are snapped so few new meshes are cut. Wrecks have neither.
-static func _pedestal(k: VehicleModels, p: Node3D, cst: Array, seat: float, floor := 0.4) -> void:
+static func _pedestal(k: VehicleModels, p: Node3D, cst: Array, seat: float, floor_v := 0.4) -> void:
 	if k.wreck or k.burnt:
 		return
 	var zc := maxf(seat - 0.62, float(cst[0][0]) + 0.22)
 	var qc: Array = VmPlane.st_at(cst, zc)
 	var hh := float(qc[3])
-	var yt := float(qc[1]) + clampf(hh * 0.55, hh * floor + 0.04, hh - 0.1)
+	var yt := float(qc[1]) + clampf(hh * 0.55, hh * floor_v + 0.04, hh - 0.1)
 	var gap := maxf(float(qc[7]) - float(qc[2]) * 0.55, 0.05)
 	k._add(p, VehicleCab._rolled(Vector3(snappedf(gap * 2.0 + 0.04, 0.05), 0.09, 0.28), 0.03), "plain_dark", Color(0.06, 0.065, 0.07), Vector3(0, yt - 0.045, zc), Vector3.ZERO, Vector3.ONE, false)
 	var qs: Array = VmPlane.st_at(cst, seat - 0.2)
-	var y_t := float(qs[1]) + float(qs[3]) * floor
+	var y_t := float(qs[1]) + float(qs[3]) * floor_v
 	var z0 := zc + 0.1
 	var z1 := seat + 0.05
 	k._add(p, VehicleEquipment._plate(Vector3(0.24, 0.16, snappedf(z1 - z0, 0.05))), "plain_dark", Color(0.13, 0.135, 0.14), Vector3(0, y_t - 0.02, (z0 + z1) * 0.5), Vector3.ZERO, Vector3.ONE, false)
@@ -707,12 +707,12 @@ static func _ray_hit(c: Vector2, d: Vector2, poly: PackedVector2Array) -> Vector
 
 ## A fan in a duct (spinning about X): the tail rotor of a fenestron.
 static func _fan(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float) -> Node3D:
-	var tr := k._pivot(p, pos)
-	k._cyl(tr, r * 0.3, r * 0.3, 0.22, Vector3.ZERO, Vector3(0, 0, PI / 2), "gunmetal_w", null, 12)
+	var pivot := k._pivot(p, pos)
+	k._cyl(pivot, r * 0.3, r * 0.3, 0.22, Vector3.ZERO, Vector3(0, 0, PI / 2), "gunmetal_w", null, 12)
 	# The blades go in a "Blades" node that the blur disc replaces at flight
 	# speed, as on an open tail rotor: a fan in its duct turns faster still,
 	# and its blades would strobe. The hub stays: it barely turns to the eye.
-	var bl := k._pivot(tr, Vector3.ZERO)
+	var bl := k._pivot(pivot, Vector3.ZERO)
 	bl.name = "Blades"
 	for i in nb:
 		# unevenly spaced, as on the real fans (it spreads the noise)
@@ -729,9 +729,9 @@ static func _fan(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		Mats.set_inst(blur, &"blade_count", float(nb))
 		blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		blur.visible = false
-		tr.add_child(blur)
-	k.tail_rotor = tr
-	return tr
+		pivot.add_child(blur)
+	k.tail_rotor = pivot
+	return pivot
 
 
 # --- landing gear ----------------------------------------------------------------
@@ -864,14 +864,14 @@ static func _hellfires(k: VehicleModels, p: Node3D, pos: Vector3, rounds := 4) -
 ## two-blade tail rotor on the left. v 0: MH-6 (benches outside for four),
 ## 1: AH-6 (two miniguns and two rocket pods on a cross-bar), 2: a civilian
 ## MD 500 with its doors on.
-static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void:
+static func _little_bird(k: VehicleModels, team: int, rng_seed: int, v: int) -> void:
 	var m := k.root
 	var pc := _air(team, NATO_BLACK)
 	var mat: String = pc[0]
 	var col: Variant = pc[1]
 	if v == 2:
 		mat = "car_paint"
-		col = [Color(0.2, 0.3, 0.42), Color(0.75, 0.72, 0.65), Color(0.34, 0.17, 0.14), Color(0.55, 0.52, 0.45)][seed % 4]
+		col = [Color(0.2, 0.3, 0.42), Color(0.75, 0.72, 0.65), Color(0.34, 0.17, 0.14), Color(0.55, 0.52, 0.45)][rng_seed % 4]
 	var dark := Color(0.07, 0.07, 0.07)
 	var h := Hull.new([
 		[-2.2, 1.1, 0.04, 0.04, 0.04],
@@ -976,7 +976,7 @@ static func _little_bird(k: VehicleModels, team: int, seed: int, v: int) -> void
 		var letters := "ACEFHJLPSTU"
 		var reg := "C-G"
 		for i in 3:
-			reg += letters[(absi(seed) / int(pow(11.0, float(i))) + i * 4) % letters.length()]
+			reg += letters[(absi(rng_seed) / int(pow(11.0, float(i))) + i * 4) % letters.length()]
 		var ink: Color = Color(0.12, 0.13, 0.15) if (col as Color).v > 0.5 else Color(0.85, 0.84, 0.8)
 		for sd: float in [-1.0, 1.0]:
 			VehicleAircraft.paint(k, m, VehicleAircraft.face(Vector3(sd * 0.2, 1.7, 2.75), Vector3(sd, 0, 0), Vector3(0, 0, -sd), boom), [[VehicleAircraft.lettering(reg, 0.16, "tail"), ink]])
@@ -1421,7 +1421,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	if not k.wreck:
 		for z: float in [0.62, 1.86, 3.7]:
 			_patch(k, m, h, "heli_bf_joint%d" % int(z * 100), z - 0.012, z + 0.012, -3.0, 3.0, "gunmetal_w", Color(0.2, 0.21, 0.2), 0.005, 0.02, 1.0)
-		_patch(k, m, h, "heli_bf_panel", -0.85, 0.4, 0.3, 0.9, mat, (col as Color).darkened(0.07) if col is Color else null, 0.004, 0.02)
+		_patch(k, m, h, "heli_bf_panel", -0.85, 0.4, 0.3, 0.9, mat, (col as Color).darkened(0.07) if col is Color else (null as Variant), 0.004, 0.02)
 	# the mast fairing and mast
 	k._add(m, VehicleModels.loft("heli_bf_mast", [-0.5, -2.1, 0.5, -2.1, 0.62, -1.2, 0.55, 1.2, -0.55, 1.2, -0.62, -1.2],
 		[-0.24, -1.62, 0.24, -1.62, 0.34, -1.05, 0.28, 0.35, -0.28, 0.35, -0.34, -1.05], 2.2, 2.78, 0.06), mat, col, Vector3.ZERO)
@@ -2230,8 +2230,8 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 	# panel seams and access hatches (no windows: nobody aboard)
 	for z: float in [-2.2, -1.05, 0.25]:
 		_patch(k, m, h, "heli_fa_seam%d" % int(z * 100 + 300), z - 0.012, z + 0.012, -3.4, 10.4, "gunmetal_w", null, 0.006, 0.03, 1.0)
-	_patch(k, m, h, "heli_fa_hatch", -0.9, -0.2, -0.6, 1.4, mat, (col as Color).darkened(0.08) if col is Color else null, 0.008)
-	_patch(k, m, h, "heli_fa_nose" if k.wreck else "heli_fa_rnose", -2.9, -2.45, -3.4, 10.4, mat, (col as Color).darkened(0.12) if col is Color else null, 0.006, 0.03, 1.0)
+	_patch(k, m, h, "heli_fa_hatch", -0.9, -0.2, -0.6, 1.4, mat, (col as Color).darkened(0.08) if col is Color else (null as Variant), 0.008)
+	_patch(k, m, h, "heli_fa_nose" if k.wreck else "heli_fa_rnose", -2.9, -2.45, -3.4, 10.4, mat, (col as Color).darkened(0.12) if col is Color else (null as Variant), 0.006, 0.03, 1.0)
 	# the engine fairing on the back, its intake and exhaust; the mast
 	k._add(m, VehicleModels.loft("heli_fa_eng", [-0.32, -1.2, 0.32, -1.2, 0.36, 0.7, 0.2, 1.15, -0.2, 1.15, -0.36, 0.7],
 		[-0.18, -0.9, 0.18, -0.9, 0.22, 0.5, 0.1, 0.9, -0.1, 0.9, -0.22, 0.5], 1.9, 2.3, 0.04), mat, col, Vector3.ZERO)

@@ -22,8 +22,8 @@ func _process(dt: float) -> void:
 				else:
 					# Keep the same side of the aircraft as the harbour passes underneath.
 					var to_harbour: Vector3 = plane.target - plane.position
-					var lead := maxf(32.0, to_harbour.dot(heading))
-					var ahead := (heading * lead + Vector3.UP * to_harbour.y).normalized()
+					var lead2 := maxf(32.0, to_harbour.dot(heading))
+					var ahead := (heading * lead2 + Vector3.UP * to_harbour.y).normalized()
 					lens.position = plane.position - ahead * 24.0 + right * 9.5 + Vector3.UP * 3.0
 					lens.look_at(plane.position + ahead * 18.0)
 				lens.make_current()

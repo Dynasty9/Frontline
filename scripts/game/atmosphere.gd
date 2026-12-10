@@ -437,7 +437,7 @@ static func _detail_of(img: Image, u: float, v: float) -> float:
 	return _bilinear(img, u * w - 0.5, v * w - 0.5, true).r
 
 
-static func _bilinear(img: Image, x: float, y: float, wrap: bool) -> Color:
+static func _bilinear(img: Image, x: float, y: float, wrapped: bool) -> Color:
 	var w := img.get_width()
 	var h := img.get_height()
 	var x0 := floori(x)
@@ -446,7 +446,7 @@ static func _bilinear(img: Image, x: float, y: float, wrap: bool) -> Color:
 	var fy := y - y0
 	var x1 := x0 + 1
 	var y1 := y0 + 1
-	if wrap:
+	if wrapped:
 		x0 = posmod(x0, w)
 		x1 = posmod(x1, w)
 		y0 = posmod(y0, h)
@@ -788,13 +788,13 @@ const MATERIAL_SETS: Array[String] = ["color_height", "surface"]
 ## the menu is up.)
 static func material_paths(suffix: String) -> PackedStringArray:
 	var paths := PackedStringArray()
-	for name: String in TERRAIN_MATERIALS:
-		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
+	for nm: String in TERRAIN_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [nm, suffix])
 	paths.append("res://assets/town/gravelly_sand_color.jpg" if suffix == "color_height" else "res://assets/town/gravelly_sand_surface.png")
-	for name: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
-		paths.append("res://assets/terrain/%s_%s.png" % [name, suffix])
-	for name: String in TRACK_MATERIALS:
-		paths.append("res://assets/town/%s_%s.png" % [name, suffix])
+	for nm: String in MEADOW_MATERIALS + DETAIL_MATERIALS:
+		paths.append("res://assets/terrain/%s_%s.png" % [nm, suffix])
+	for nm: String in TRACK_MATERIALS:
+		paths.append("res://assets/town/%s_%s.png" % [nm, suffix])
 	return paths
 
 
@@ -1233,8 +1233,8 @@ static func lamplight(m: String) -> float:
 static func room_daylight(d: Dictionary) -> Vector3:
 	var sky: Color = Color(d.horizon) * float(d.ambient) * 1.1
 	# (the moon is no sun: by night its light hardly gets in)
-	var sun: Color = Color(d.sun) * float(d.energy) * 0.2 * clampf(sin(deg_to_rad(float(d.elev))) * 1.5, 0.0, 1.0) * clampf(float(d.energy) - 0.5, 0.0, 1.0)
-	return Vector3(sky.r + sun.r, sky.g + sun.g, sky.b + sun.b)
+	var sun_v: Color = Color(d.sun) * float(d.energy) * 0.2 * clampf(sin(deg_to_rad(float(d.elev))) * 1.5, 0.0, 1.0) * clampf(float(d.energy) - 0.5, 0.0, 1.0)
+	return Vector3(sky.r + sun_v.r, sky.g + sun_v.g, sky.b + sun_v.b)
 
 
 ## A value kept per mood (table: mood -> value, `other` for the rest), as the

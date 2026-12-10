@@ -49,11 +49,11 @@ func _draw() -> void:
 	var cam := w.cam.cam
 	var vs := get_viewport_rect().size
 	_begin_projection(cam, vs)
-	var show := bool(Settings.get_v("coop_show"))
+	var showing := bool(Settings.get_v("coop_show"))
 	var all := co.list()
 	var dbg := OS.has_environment("FL_DEBUG_COOP")
 	var tp := t0
-	if show:
+	if showing:
 		for p in all:
 			if p.peer != w.cam.shadow:
 				_view_frame(cam, vs, p)
@@ -73,7 +73,7 @@ func _draw() -> void:
 	_pings(cam, vs, co)
 	if dbg:
 		tp = _mk("coop pings", tp)
-	if show:
+	if showing:
 		for p in all:
 			_cursor(cam, vs, p)
 		for p in all:

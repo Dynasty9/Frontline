@@ -440,7 +440,7 @@ static func mirror(k: VehicleModels, parent: Node3D, center: Vector3, size: Vect
 	k._box(mount, Vector3(size.x - 0.018, size.y - 0.018, 0.009), Vector3(0, 0, 0.033), "rubber", Color(0.06, 0.065, 0.06), Vector3.ZERO, false)
 	k._add(mount, _mirror_glass(size - Vector2(0.033, 0.033)), "mirror", Color(0.78, 0.82, 0.84), Vector3(0, 0, 0.042), Vector3.ZERO, Vector3.ONE, false)
 	# A rib on the back stiffens the shell around the arm mounting points.
-	k._box(mount, Vector3(0.025, size.y * 0.7, 0.014), Vector3(0, 0, -0.035), shell_mat, (shell_col as Color).lightened(0.04) if shell_col is Color else null, Vector3.ZERO, false)
+	k._box(mount, Vector3(0.025, size.y * 0.7, 0.014), Vector3(0, 0, -0.035), shell_mat, (shell_col as Color).lightened(0.04) if shell_col is Color else (null as Variant), Vector3.ZERO, false)
 	k._fold(mount)
 
 
@@ -1282,7 +1282,7 @@ static var _open_ends := {}
 ## heat haze); zero leaves the route's end an open, sooted pipe end that notes
 ## nothing. Everything stays within the pipe's radius of the route but for the
 ## clamps and flange (1.3 and 2.2 radii), the hangers and the tip.
-static func exhaust_run(k: VehicleModels, parent: Node3D, route: Array, radius: float, silencer_center := Vector3.ZERO, silencer_size := Vector3.ZERO, tip := Vector2.ZERO, hang := 0.0, mat := "gunmetal_w", col: Variant = null, round := true) -> void:
+static func exhaust_run(k: VehicleModels, parent: Node3D, route: Array, radius: float, silencer_center := Vector3.ZERO, silencer_size := Vector3.ZERO, tip := Vector2.ZERO, hang := 0.0, mat := "gunmetal_w", col: Variant = null, rounded := true) -> void:
 	var points: Array[Vector3] = []
 	for p: Vector3 in route:
 		if points.is_empty() or points[points.size() - 1].distance_to(p) > 0.001:
@@ -1312,7 +1312,7 @@ static func exhaust_run(k: VehicleModels, parent: Node3D, route: Array, radius: 
 	elif tip.x > 0.0:
 		exhaust(k, parent, end, out, tip.x, tip.y, false)
 	if silencer_size != Vector3.ZERO:
-		silencer(k, parent, silencer_center, silencer_size, mat, col, round)
+		silencer(k, parent, silencer_center, silencer_size, mat, col, rounded)
 	if hang > radius:
 		var total := 0.0
 		for i in points.size() - 1:
@@ -1386,7 +1386,7 @@ static func _open_end(k: VehicleModels, parent: Node3D, base: Vector3, direction
 ## box's size. Dished ends rolled onto the shell, the lock seam down its side
 ## and two clamped straps where it hangs; it stays inside the old size but for
 ## the seams and straps (4% of its width proud).
-static func silencer(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat := "gunmetal_w", col: Variant = null, round := true) -> void:
+static func silencer(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, mat := "gunmetal_w", col: Variant = null, rounded := true) -> void:
 	var a := size.max_axis_index()
 	var axis := Vector3.ZERO
 	axis[a] = 1.0
@@ -1397,7 +1397,7 @@ static func silencer(k: VehicleModels, parent: Node3D, center: Vector3, size: Ve
 	var across := Vector2(absf(mount.basis.x.dot(size)), absf(mount.basis.z.dot(size)))
 	var r := minf(across.x, across.y) * 0.5
 	var end := minf(length * 0.06, r * 0.35)
-	if round:
+	if rounded:
 		# The shell's ends are closed by the dished ends rolled onto it.
 		VehicleFrames.cyl(k, mount, r, r, length - end * 2.0, Vector3.ZERO, Vector3.ZERO, mat, col, 14, true, 0)
 		for e: float in [-1.0, 1.0]:

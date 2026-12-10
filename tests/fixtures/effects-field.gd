@@ -20,5 +20,5 @@ func _ready() -> void:
 	fx.add_child(fx.gunfx)
 	has_view = true
 
-func ground_y(_p: Vector3) -> float:
+func ground_y(_pos: Vector3) -> float:
 	return floor_height

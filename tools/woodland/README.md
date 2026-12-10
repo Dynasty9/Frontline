@@ -22,7 +22,8 @@ crowns sample the scan's branch distribution into 700 and 1600 textured cards,
 respectively. Small props use bounded decimation; `meshes.py` holds the budgets
 and selected variants. The Godot converter aligns tree components to the trunk
 base and generates mesh LODs before saving compressed resources. Its small
-project avoids loading game autoloads during an offline asset conversion.
+project (`.baker/`, hidden so the game's editor doesn't find a project inside
+its own) avoids loading game autoloads during an offline asset conversion.
 
 The scan geometry is cosmetic. Woodland scattering uses its own seeded random
 generator, follows the ground shader, and does not change cover, collision or

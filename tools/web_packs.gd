@@ -25,23 +25,23 @@ func _init() -> void:
 			# The .import says where the imported texture is; both go in, as an
 			# export stores them: of a texture kept compressed on the graphics
 			# card, only the desktop form the browser build carries.
-			var remap := out.path_join("%s-%d.import" % [pair[0], count])
+			var remap_v := out.path_join("%s-%d.import" % [pair[0], count])
 			var kept := PackedStringArray()
 			for line in FileAccess.get_file_as_string(source).split("\n"):
 				if not line.begins_with("path.etc2") and not line.begins_with("path.astc"):
 					kept.append(line)
-			var file := FileAccess.open(remap, FileAccess.WRITE)
+			var file := FileAccess.open(remap_v, FileAccess.WRITE)
 			file.store_string("\n".join(kept))
 			file.close()
-			trimmed.append(remap)
-			failed = failed or packer.add_file(source, remap) != OK
+			trimmed.append(remap_v)
+			failed = failed or packer.add_file(source, remap_v) != OK
 			for dest: String in config.get_value("deps", "dest_files", []):
 				if not dest.contains(".etc2.") and not dest.contains(".astc."):
 					failed = failed or packer.add_file(dest, dest) != OK
 			count += 1
 		failed = failed or count == 0 or packer.flush() != OK
-		for remap in trimmed:
-			DirAccess.remove_absolute(remap)
+		for remap_v in trimmed:
+			DirAccess.remove_absolute(remap_v)
 		if failed:
 			push_error("Could not write the %s pack" % pair[0])
 			quit(1)

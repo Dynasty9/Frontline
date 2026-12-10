@@ -18,13 +18,13 @@ func _ready() -> void:
 					var toe := soldier.joint(side + "ToeBase").origin
 					var clearance: float = toe.y - soldier.ground_height.call(toe)
 					assert(clearance >= -0.002 and clearance < 0.025, "Cover toe misses terrain: " + str(clearance))
-	var previous := soldier.joint("LeftFoot").origin
+	var prev := soldier.joint("LeftFoot").origin
 	for speed in [1.4, 0.0]:
 		for frame in 120:
 			proxy.pose(1.0 / 60.0, Soldier.Life.ALIVE, Soldier.Post.LEAN_R, Soldier.Act.SHOOT, speed, false, true)
 			var foot := soldier.joint("LeftFoot").origin
-			assert(foot.distance_to(previous) < 0.12, "Cover contact snapped on movement change")
-			previous = foot
+			assert(foot.distance_to(prev) < 0.12, "Cover contact snapped on movement change")
+			prev = foot
 		assert(is_equal_approx(soldier.cover_weight, 0.0 if speed > 0.0 else 1.0))
 	print("COVER CONTACTS PASS both feet, both lean sides, four headings, slopes and movement release")
 	get_tree().quit()

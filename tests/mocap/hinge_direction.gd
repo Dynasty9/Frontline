@@ -12,8 +12,8 @@ func _ready() -> void:
 		if child is Generic6DOFJoint3D and child.get_node(child.node_b) == soldier.ragdoll.bodies["RightLeg"]:
 			knee_rid = child.get_rid()
 	assert(knee_rid.is_valid())
-	var low := PhysicsServer3D.generic_6dof_joint_get_param(knee_rid, 0, PhysicsServer3D.G6DOF_JOINT_ANGULAR_LOWER_LIMIT)
-	var high := PhysicsServer3D.generic_6dof_joint_get_param(knee_rid, 0, PhysicsServer3D.G6DOF_JOINT_ANGULAR_UPPER_LIMIT)
+	var low := PhysicsServer3D.generic_6dof_joint_get_param(knee_rid, Vector3.AXIS_X, PhysicsServer3D.G6DOF_JOINT_ANGULAR_LOWER_LIMIT)
+	var high := PhysicsServer3D.generic_6dof_joint_get_param(knee_rid, Vector3.AXIS_X, PhysicsServer3D.G6DOF_JOINT_ANGULAR_UPPER_LIMIT)
 	correct = _hinge(Vector3(5, 3, 0), low, high)
 	reversed = _hinge(Vector3(7, 3, 0), -high, -low)
 
@@ -50,8 +50,8 @@ func _physics_process(dt: float) -> void:
 	time += dt
 	if time < 1.0: return
 	var kept := correct.global_basis.get_euler().x
-	var snapped := reversed.global_basis.get_euler().x
+	var snap_x := reversed.global_basis.get_euler().x
 	assert(absf(kept - 1.5) < 0.01, "Configured knee rejects valid captured flexion")
-	assert(absf(snapped - 1.5) > 0.5, "Control did not reproduce reversed hinge limits")
-	print("HINGE DIRECTION PASS captured=1.5 retained=", kept, " reversed=", snapped)
+	assert(absf(snap_x - 1.5) > 0.5, "Control did not reproduce reversed hinge limits")
+	print("HINGE DIRECTION PASS captured=1.5 retained=", kept, " reversed=", snap_x)
 	get_tree().quit()

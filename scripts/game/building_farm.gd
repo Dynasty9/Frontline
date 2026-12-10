@@ -196,10 +196,10 @@ static func _partition(pd: float) -> ArrayMesh:
 static func _stall_front(sw: float) -> ArrayMesh:
 	return BuildingKit.shape("stall_front|%.2f" % sw, func() -> Array:
 		var pieces := []
-		var len := sw * 0.5 - 0.6
+		var length := sw * 0.5 - 0.6
 		for side: float in [-1.0, 1.0]:
 			for y: float in [0.62, 1.12]:
-				pieces.append(BuildingKit.piece(Vector3(len, 0.1, 0.05), Vector3(side * (0.6 + len * 0.5), y, 0)))
+				pieces.append(BuildingKit.piece(Vector3(length, 0.1, 0.05), Vector3(side * (0.6 + length * 0.5), y, 0)))
 			pieces.append(BuildingKit.piece(Vector3(0.1, 1.3, 0.1), Vector3(side * 0.55, 0.65, 0)))
 		return pieces)
 
@@ -536,7 +536,7 @@ static func hen(k: BuildingKit, p: Vector3, yaw: float, col: Color, pecking: boo
 ## in plastic, their ends puckered where the film was drawn tight.
 static func bales(k: BuildingKit, count: int, wrapped: bool, rng: RandomNumberGenerator) -> void:
 	var pick := rng.randf()
-	var wrap: Color = WRAP[0 if pick < 0.55 else (1 if pick < 0.88 else 2)]
+	var film: Color = WRAP[0 if pick < 0.55 else (1 if pick < 0.88 else 2)]
 	var at: Array[Vector3] = []
 	var n := clampi(count, 1, 3)
 	for i in mini(n, 2):
@@ -546,7 +546,7 @@ static func bales(k: BuildingKit, count: int, wrapped: bool, rng: RandomNumberGe
 	for p in at:
 		var tilt := Basis(Vector3.UP, rng.randf_range(-0.12, 0.12))
 		if wrapped:
-			_silage(k.at_point(p, tilt.get_euler()), wrap, rng)
+			_silage(k.at_point(p, tilt.get_euler()), film, rng)
 		else:
 			_straw(k.at_point(p, tilt.get_euler()), rng)
 
@@ -575,19 +575,19 @@ static func _straw(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 
 ## A silage bale sealed in film about its axis (x): its body smooth and a
 ## little shiny, its ends puckered with folds of film round a darker middle.
-static func _silage(k: BuildingKit, wrap: Color, rng: RandomNumberGenerator) -> void:
+static func _silage(k: BuildingKit, wrapped: Color, rng: RandomNumberGenerator) -> void:
 	var lie := Basis(Vector3.BACK, PI * 0.5)
 	var squash := Basis.from_scale(Vector3(0.93, 1.0, 1.0))
-	k.part(Res.cyl(RADIUS, RADIUS, LENGTH, 20), "film", Transform3D(lie * squash, Vector3.ZERO), wrap)
+	k.part(Res.cyl(RADIUS, RADIUS, LENGTH, 20), "film", Transform3D(lie * squash, Vector3.ZERO), wrapped)
 	for i in 3:
 		var x := -LENGTH * 0.3 + i * LENGTH * 0.3
-		k.part(Res.cyl(RADIUS * 1.006, RADIUS * 1.006, 0.05, 20), "film", Transform3D(lie * squash, Vector3(x, 0, 0)), wrap.lightened(0.05), false)
+		k.part(Res.cyl(RADIUS * 1.006, RADIUS * 1.006, 0.05, 20), "film", Transform3D(lie * squash, Vector3(x, 0, 0)), wrapped.lightened(0.05), false)
 	for sx: float in [-1.0, 1.0]:
 		var end := Transform3D(Basis(Vector3.BACK, -sx * PI * 0.5) * squash, Vector3(sx * LENGTH * 0.5, 0, 0))
-		k.part(Res.cyl(RADIUS * 0.9, RADIUS * 0.97, 0.04, 20), "film", end * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)), wrap.darkened(0.12), false)
+		k.part(Res.cyl(RADIUS * 0.9, RADIUS * 0.97, 0.04, 20), "film", end * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)), wrapped.darkened(0.12), false)
 		# (folds where the film was drawn tight over the corner, short and soft)
 		for f in 11:
 			var a := TAU * f / 11.0 + rng.randf_range(-0.15, 0.15)
 			var long := RADIUS * rng.randf_range(0.25, 0.45)
-			k.part(Res.box(Vector3(0.05, 0.008, long)), "film", end * Transform3D(Basis(Vector3.UP, a), Vector3(0, 0.041, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, RADIUS * 0.92 - long * 0.5)), wrap.lightened(0.03), false)
-		k.part(Res.cyl(RADIUS * 0.2, RADIUS * 0.2, 0.03, 12), "film", end * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), wrap.darkened(0.25), false)
+			k.part(Res.box(Vector3(0.05, 0.008, long)), "film", end * Transform3D(Basis(Vector3.UP, a), Vector3(0, 0.041, 0)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, RADIUS * 0.92 - long * 0.5)), wrapped.lightened(0.03), false)
+		k.part(Res.cyl(RADIUS * 0.2, RADIUS * 0.2, 0.03, 12), "film", end * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), wrapped.darkened(0.25), false)

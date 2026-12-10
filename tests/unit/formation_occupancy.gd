@@ -81,7 +81,6 @@ func test_compact_formations_retain_cover_trenches_and_map_boundaries() -> void:
 	fallback.cdir = fast.cdir
 	fallback.solid = fast.solid
 	fallback.trench = fast.trench
-	var cases := 0
 	for wide in [false, true]:
 		for count in [1, 8, 32, 96, 200]:
 			for center in [Vector3.ZERO, Vector3(MapDims.HALF - 2, 0, MapDims.HALF - 2)]:
@@ -101,6 +100,5 @@ func test_compact_formations_retain_cover_trenches_and_map_boundaries() -> void:
 					assert(absf(p.x) < MapDims.HALF and absf(p.z) < MapDims.HALF, "positions stay inside the map")
 					var normal: Vector3 = sl[2].get("n", Vector3.ZERO)
 					assert(fast.group_spot(p, center, 6.5 if wide else 5.5, normal), "positions remain in the squad's pocket")
-				cases += 1
 	assert(fast.trench[fast.idx_of(fast.slots(Vector3.ZERO, Vector3.FORWARD, 1, true)[0][0])] > 0, "defence still favors nearby trench cover")
 	w.free()

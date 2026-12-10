@@ -189,12 +189,12 @@ static func foliage_cards(conifer: bool) -> ArrayMesh:
 		if i % 2 == 0:
 			side = side.rotated(along, 0.8)
 		var normal := side.cross(along).normalized()
-		var quad := [center - side * width - along * length, center + side * width - along * length, center + side * width + along * length, center - side * width + along * length]
+		var quad_v := [center - side * width - along * length, center + side * width - along * length, center + side * width + along * length, center - side * width + along * length]
 		var coords := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
 		for j: int in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(normal)
 			st.set_uv(coords[j])
-			st.add_vertex(quad[j])
+			st.add_vertex(quad_v[j])
 	var arrays := st.commit_to_arrays()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

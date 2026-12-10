@@ -660,11 +660,11 @@ func _define_parts() -> void:
 			var W := size.x
 			var Lz := size.z
 			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
-			var foot := BridgeModels.is_foot(variant)
+			var foot_v := BridgeModels.is_foot(variant)
 			if variant != BridgeModels.QUAY and not built:
 				parts = []  # (not across yet: the far bank is still to reach)
 				return
-			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
+			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot_v else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
 			# the solid sides a man can shelter behind: a concrete bridge's
 			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
 			# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
@@ -915,8 +915,8 @@ func is_mount() -> bool:
 	return skind in ["mg_nest", "hmg_nest", "watchtower", "mortar_pit", "at_post"]
 
 
-func ladder_pos(progress: float) -> Vector3:
-	var t := clampf(progress, 0.0, 1.0)
+func ladder_pos(progress_v: float) -> Vector3:
+	var t := clampf(progress_v, 0.0, 1.0)
 	# WorksModels.tower places the inclined ladder at z=1.95..1.42.
 	return position + Basis(Vector3.UP, yaw) * Vector3(0, t * 3.3, lerpf(1.95, 1.42, t * 3.3 / 4.2) + 0.10)
 
@@ -998,16 +998,16 @@ func crew_aim(aim_yaw: float, _firing: bool, dt: float) -> void:
 	if _mg.is_empty():
 		return
 	var rel := clampf(wrapf(aim_yaw - yaw, -PI, PI), -MG_ARC, MG_ARC)
-	var tr: Node3D = _mg.traverse
-	tr.rotation.y = rel  # the replicated gunner bearing already obeys the mount traverse limit
+	var pivot: Node3D = _mg.traverse
+	pivot.rotation.y = rel  # the replicated gunner bearing already obeys the mount traverse limit
 	# each round kicks it back on its mount (crew_kick); it runs forward again between them
-	var body: Node3D = _mg.body
+	var body_v: Node3D = _mg.body
 	var el: Node3D = _mg.elev
-	if body.position.z != 0.0 or el.rotation.x != 0.0:
-		body.position.z = lerpf(body.position.z, 0.0, 1.0 - exp(-dt * 16.0))
+	if body_v.position.z != 0.0 or el.rotation.x != 0.0:
+		body_v.position.z = lerpf(body_v.position.z, 0.0, 1.0 - exp(-dt * 16.0))
 		el.rotation.x = lerpf(el.rotation.x, 0.0, 1.0 - exp(-dt * 12.0))
-		if absf(body.position.z) < 0.0005 and absf(el.rotation.x) < 0.0005:
-			body.position.z = 0.0
+		if absf(body_v.position.z) < 0.0005 and absf(el.rotation.x) < 0.0005:
+			body_v.position.z = 0.0
 			el.rotation.x = 0.0
 
 
@@ -1015,9 +1015,9 @@ func crew_aim(aim_yaw: float, _firing: bool, dt: float) -> void:
 func crew_kick(k: float) -> void:
 	if _mg.is_empty():
 		return
-	var body: Node3D = _mg.body
+	var body_v: Node3D = _mg.body
 	var el: Node3D = _mg.elev
-	body.position.z = minf(body.position.z + 0.022 * k, 0.05)
+	body_v.position.z = minf(body_v.position.z + 0.022 * k, 0.05)
 	el.rotation.x = clampf(el.rotation.x + randf_range(0.004, 0.014) * k, -0.02, 0.03)
 
 
@@ -1032,11 +1032,11 @@ func crew_muzzle_world() -> Vector3:
 ## laid, swinging round the pintle with it and riding its kick.
 func crew_stance(ground_y: float) -> Transform3D:
 	var g: Dictionary = WeaponModels.GUNS[mg_kind()]
-	var tr: Node3D = _mg.traverse
-	var body: Node3D = _mg.body
-	var gb := Basis(Vector3.UP, yaw + tr.rotation.y)
+	var pivot: Node3D = _mg.traverse
+	var body_v: Node3D = _mg.body
+	var gb := Basis(Vector3.UP, yaw + pivot.rotation.y)
 	var piv := position + Basis(Vector3.UP, yaw) * mg_pivot_local()
-	var back := (g.grip_r as Vector3).z + (0.34 if variant == 1 else 0.5) + body.position.z * 0.8
+	var back := (g.grip_r as Vector3).z + (0.34 if variant == 1 else 0.5) + body_v.position.z * 0.8
 	var p := piv + gb * Vector3(0, 0, back)
 	p.y = ground_y
 	return Transform3D(gb, p)
@@ -1132,8 +1132,8 @@ var holes := PackedVector3Array()  # its shell holes: a house wall's along it, u
 func trench_depth() -> float:
 	var dug := 1.0 if built else floorf(roundf(clampf(progress, 0.0, 1.0) * 255.0) / 32.0) / 8.0
 	var health := roundi(clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0) * 65535.0)
-	var intact := floorf(float(health) * 5.0 / 65536.0) / 4.0 if built else 1.0
-	return 1.2 * dug * (0.45 + 0.55 * intact)
+	var intact_v := floorf(float(health) * 5.0 / 65536.0) / 4.0 if built else 1.0
+	return 1.2 * dug * (0.45 + 0.55 * intact_v)
 
 
 func _trench_changed(old_depth: float) -> void:
@@ -1579,9 +1579,9 @@ func _house_wall_detail(rng: RandomNumberGenerator) -> void:
 					if _ruined:
 						# (a burned house's hang wide, blistered and scorched
 						# nearly black, or have come off their hinges)
-						open.append(rng.randf_range(0.5, 1.45) if rng.randf() < 0.55 else null)
+						open.append(rng.randf_range(0.5, 1.45) if rng.randf() < 0.55 else (null as Variant))
 					else:
-						open.append(rng.randf_range(0.0, 0.2) if rng.randf() < 0.85 else null)
+						open.append(rng.randf_range(0.0, 0.2) if rng.randf() < 0.85 else (null as Variant))
 				opts["open"] = open
 				if _ruined:
 					opts["shutters"] = (opts["shutters"] as Color).lerp(Color(0.08, 0.072, 0.065), 0.62)
@@ -1920,7 +1920,7 @@ const CHURCH_GLASS := [Color(0.42, 0.09, 0.1), Color(0.1, 0.16, 0.42), Color(0.5
 ## lancet (its sill a man's chest high, so men inside fire from it), a door
 ## wall a door under a pointed stone arch, its oak doors hung to swing; the
 ## odd bullet strike.
-func _church_wall_detail(rng: RandomNumberGenerator, L: float, ci: int, wall: Color) -> void:
+func _church_wall_detail(rng: RandomNumberGenerator, L: float, _ci: int, wall: Color) -> void:
 	var k := _kit(rng).at_point(Vector3(0, 0, 0.2))
 	var gaps: Array = []
 	if variant == 1:
@@ -2020,12 +2020,12 @@ func _church_roof(rng: RandomNumberGenerator, ci: int) -> void:
 	var plan := church_walls(W, L, chancel)
 	for e: Array in plan:
 		var p: Vector2 = e[0]
-		var len: float = e[2]
+		var length: float = e[2]
 		var wk := k.at_point(Vector3(p.x, 0, p.y), Vector3(0, e[1], 0))
 		# (the nave's ends are drawn whole, below)
 		if chancel or absf(sin(float(e[1]))) > 0.5:
-			wk.box(Vector3(len, h - 3.0, 0.4), Vector3(0, 3.0 + (h - 3.0) * 0.5, 0), "church_stone", wall)
-			wk.box(Vector3(len, 0.14, 0.1), Vector3(0, 3.0, 0.23), "stone", CHURCH_DRESS)
+			wk.box(Vector3(length, h - 3.0, 0.4), Vector3(0, 3.0 + (h - 3.0) * 0.5, 0), "church_stone", wall)
+			wk.box(Vector3(length, 0.14, 0.1), Vector3(0, 3.0, 0.23), "stone", CHURCH_DRESS)
 		if int(e[3]) == 1:
 			var fk := wk.at_point(Vector3(0, 0, 0.2))
 			var top := minf(3.0 + 1.3, h - 1.3)
@@ -2272,7 +2272,7 @@ func _bridge_model(rng: RandomNumberGenerator) -> void:
 		BridgeModels.build(BuildingKit.nodes(model, rng), variant, W, L, rng)
 		return
 	var conc := Color(0.6, 0.58, 0.54)
-	var dark := Color(0.42, 0.41, 0.39)
+	var dark_v := Color(0.42, 0.41, 0.39)
 	if variant == 1:
 		# the quay: a block of concrete from the seabed up, a lip round the top
 		_mk(Res.box(Vector3(W, 3.5, L)), "concrete", Vector3(0, -1.72, 0), Vector3.ZERO, conc)
@@ -2303,21 +2303,21 @@ func _bridge_model(rng: RandomNumberGenerator) -> void:
 		_mk(Res.box(Vector3(0.36, 0.9, L - 1.0)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.45, 0), Vector3.ZERO, conc)
 		BuildingWalls.coping(BuildingKit.nodes(model, rng).at_point(Vector3(sx * (W * 0.5 - 0.18), 0, 0), Vector3(0, PI * 0.5, 0)), L - 0.96, 0.36, 0.9, "concrete", conc.lightened(0.04))
 		# the girder under the edge, stained by the weather
-		_mk(Res.box(Vector3(0.5, 0.75, L)), "concrete", Vector3(sx * (W * 0.5 - 0.9), -0.88, 0), Vector3.ZERO, dark)
+		_mk(Res.box(Vector3(0.5, 0.75, L)), "concrete", Vector3(sx * (W * 0.5 - 0.9), -0.88, 0), Vector3.ZERO, dark_v)
 		# a white line along the edge of the carriageway
 		_mk(Res.box(Vector3(0.12, 0.01, L)), "road_paint", Vector3(sx * (W * 0.5 - 1.15), 0.048, 0), Vector3.ZERO, Color(0.8, 0.79, 0.74), false)
 	# the piers: a wall of concrete under the deck, a cutwater upstream and down
 	var spans := maxi(2, int(round(L / 9.0)))
 	for i in range(1, spans):
 		var z := -L * 0.5 + i * L / spans
-		_mk(Res.box(Vector3(W * 0.82, 2.6, 1.1)), "concrete", Vector3(0, -2.0, z), Vector3.ZERO, dark)
+		_mk(Res.box(Vector3(W * 0.82, 2.6, 1.1)), "concrete", Vector3(0, -2.0, z), Vector3.ZERO, dark_v)
 		_mk(Res.box(Vector3(W * 0.9, 0.35, 1.4)), "concrete", Vector3(0, -0.68, z), Vector3.ZERO, conc)
 		for sx: float in [-1.0, 1.0]:
-			_mk(Res.cyl(0.55, 0.55, 2.6, 8), "concrete", Vector3(sx * W * 0.41, -2.0, z), Vector3.ZERO, dark)
+			_mk(Res.cyl(0.55, 0.55, 2.6, 8), "concrete", Vector3(sx * W * 0.41, -2.0, z), Vector3.ZERO, dark_v)
 	# the abutments, into the banks at either end
 	for sz: float in [-1.0, 1.0]:
 		_mk(Res.box(Vector3(W - 2.0, 0.008, 0.06)), "metal_dark", Vector3(0, 0.048, sz * (L * 0.5 - 0.4)), Vector3.ZERO, null, false)
-		_mk(Res.box(Vector3(W + 0.8, 1.6, 1.4)), "concrete", Vector3(0, -0.85, sz * (L * 0.5 - 0.6)), Vector3.ZERO, dark)
+		_mk(Res.box(Vector3(W + 0.8, 1.6, 1.4)), "concrete", Vector3(0, -0.85, sz * (L * 0.5 - 0.6)), Vector3.ZERO, dark_v)
 		for sx: float in [-1.0, 1.0]:
 			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.55, sz * (L * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
 	_lamp(Vector3(W * 0.5 - 0.2, 0.95, L * 0.5 - 1.2))
@@ -2496,17 +2496,17 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	# (the entry: a curb dressed in felt, and over it a hood of painted
 	# steel, closed on its two weather sides and open under its eaves on
 	# the two the trays come in from, the cables dropping into the dark)
-	var entry := Color(0.42, 0.44, 0.42)
+	var entry_v := Color(0.42, 0.44, 0.42)
 	rk.box(Vector3(0.44, 0.26, 0.44), hood + Vector3(0, 0.13, 0), "precast", wc.darkened(0.1))
 	rk.block(Vector3(0.48, 0.1, 0.48), hood + Vector3(0, 0.05, 0), "felt", felt.darkened(0.06))
 	rk.block(Vector3(0.42, 0.02, 0.42), hood + Vector3(0, 0.27, 0), "plain_dark", Color(0.05, 0.05, 0.05))
-	rk.plate(Vector3(0.6, 0.024, 0.6), hood + Vector3(0, 0.5, 0), "plain", entry, Vector3(0.06, 0, 0), true)
-	rk.plate(Vector3(0.6, 0.24, 0.016), hood + Vector3(0, 0.38, -0.29), "plain", entry.darkened(0.08), Vector3.ZERO, true)
-	rk.plate(Vector3(0.016, 0.24, 0.6), hood + Vector3(0.29, 0.38, 0), "plain", entry.darkened(0.08), Vector3.ZERO, true)
-	rk.plate(Vector3(0.6, 0.06, 0.016), hood + Vector3(0, 0.47, 0.29), "plain", entry.darkened(0.08), Vector3.ZERO, true)
-	rk.plate(Vector3(0.016, 0.06, 0.6), hood + Vector3(-0.29, 0.47, 0), "plain", entry.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.6, 0.024, 0.6), hood + Vector3(0, 0.5, 0), "plain", entry_v, Vector3(0.06, 0, 0), true)
+	rk.plate(Vector3(0.6, 0.24, 0.016), hood + Vector3(0, 0.38, -0.29), "plain", entry_v.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.016, 0.24, 0.6), hood + Vector3(0.29, 0.38, 0), "plain", entry_v.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.6, 0.06, 0.016), hood + Vector3(0, 0.47, 0.29), "plain", entry_v.darkened(0.08), Vector3.ZERO, true)
+	rk.plate(Vector3(0.016, 0.06, 0.6), hood + Vector3(-0.29, 0.47, 0), "plain", entry_v.darkened(0.08), Vector3.ZERO, true)
 	for corner: Vector2 in [Vector2(-0.29, 0.29)]:
-		rk.block(Vector3(0.03, 0.24, 0.03), hood + Vector3(corner.x, 0.38, corner.y), "plain", entry.darkened(0.08))
+		rk.block(Vector3(0.03, 0.24, 0.03), hood + Vector3(corner.x, 0.38, corner.y), "plain", entry_v.darkened(0.08))
 	# the generator's cable to its switch on the side wall, and from the
 	# switch a conduit along the wall under the window and up beside it to
 	# where it goes in
@@ -2581,7 +2581,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 	# the grime on the walls under the slab, where its overhang keeps the
 	# rain off (laid only in the band it darkens, never across the glass or
 	# the door; the splash at their foot is lost in the grass)
-	var body := Mats.tint_for("precast", RESEARCH_WALL)
+	var body_v := Mats.tint_for("precast", RESEARCH_WALL)
 	for face in 4:
 		var out: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][face]
 		var flen := size.x if face < 2 else size.z
@@ -2592,7 +2592,7 @@ func _research_dress(rk: BuildingKit, wc: Color, rng: RandomNumberGenerator) -> 
 		for band: Vector2 in [Vector2(2.45, 3.2)]:
 			for r: Vector2 in BuildingWalls.runs(-flen * 0.5, flen * 0.5, band.x + 0.001, band.y - 0.001, gaps):
 				rects.append(Rect2(r.x, band.x, r.y - r.x, band.y - band.x))
-		BuildingWeathering.grime(rk.on_face(out * Vector3(size.x * 0.5, 0, size.z * 0.5), out), flen, 3.2, rects, "precast", func(_p: Vector2) -> Color: return body, 1.0, wear, false, 0.3)
+		BuildingWeathering.grime(rk.on_face(out * Vector3(size.x * 0.5, 0, size.z * 0.5), out), flen, 3.2, rects, "precast", func(_p: Vector2) -> Color: return body_v, 1.0, wear, false, 0.3)
 	# the generator on its pad, in its canopy on skids: doors down its sides,
 	# louvres for the air in, the radiator's grille at the
 	# end, its lifting rails on top, its exhaust with the soot round it
@@ -2762,7 +2762,7 @@ func _swing_leaves(kicked: bool) -> void:
 
 ## A building's model on its own, without a world (the field manual's preview).
 ## `id` stands in for the entity id its look is seeded from.
-static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark := false, shop := false, corner_ends := 0, at := Transform3D.IDENTITY) -> Node3D:
+static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, shut := false, id := 0, dark_v := false, shop_v := false, corner_ends := 0, at := Transform3D.IDENTITY) -> Node3D:
 	if kind == "field_bridge":
 		# (what it is once it's across: a side's own kind of bridge, 24 m)
 		var fv := BridgeModels.BAILEY if side == 0 else BridgeModels.PONTOON
@@ -2772,8 +2772,8 @@ static func preview_model(kind: String, side: int, v := 0, sz := Vector3.ZERO, s
 	# ruin's brick bond, lines up with the wall's photograph as it will there)
 	st.transform = at
 	st.eid = id
-	st.dark = dark
-	st.shop = shop
+	st.dark = dark_v
+	st.shop = shop_v
 	st.ends = corner_ends
 	st.skind = kind
 	st.team = side
@@ -2833,9 +2833,9 @@ static func tree_model(root: Node3D, id: int, v: int) -> void:
 	# crown a little wider one way than the other (so the same shape twice in
 	# a row doesn't show)
 	var turn := float(posmod(hash(id * 31 + 7), 3600)) / 3600.0 * TAU
-	var size := 0.84 + 0.32 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
+	var font_size := 0.84 + 0.32 * float(posmod(hash(id * 17 + 3), 1000)) / 1000.0
 	var wide := 0.9 + 0.2 * float(posmod(hash(id * 13 + 11), 1000)) / 1000.0
-	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(size * wide, size, size / wide)), Vector3.ZERO)
+	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(font_size * wide, font_size, font_size / wide)), Vector3.ZERO)
 	for part: Node3D in template.get_children():
 		var copy := _copy_part(part)
 		for meta in part.get_meta_list():
@@ -3029,7 +3029,7 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool)
 		# some spread low and broad in the open, most lean a little towards the
 		# light, and a third forked at the foot into two stems (a coppiced or
 		# storm-split tree), each crown of its own.
-		var scale := rng.randf_range(1.35, 2.15)
+		var factor := rng.randf_range(1.35, 2.15)
 		var habit := rng.randf()
 		var tall := 1.0
 		var broad := 1.0
@@ -3039,18 +3039,18 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool)
 		elif habit < 0.6:
 			tall = rng.randf_range(0.78, 0.9)
 			broad = rng.randf_range(1.12, 1.3)
-		var yaw := rng.randf() * TAU
+		var yaw_v := rng.randf() * TAU
 		var lean := rng.randf_range(0.0, 0.09)
-		var leaf := Res.vary(LEAF_PALETTE[rng.randi() % LEAF_PALETTE.size()], 0.04, rng)
+		var leaf2 := Res.vary(LEAF_PALETTE[rng.randi() % LEAF_PALETTE.size()], 0.04, rng)
 		var color := C_CHAR if _snag else Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
 		var stems: Array[Transform3D] = []
-		var lean_axis := Vector3(cos(yaw), 0, sin(yaw))
-		stems.append(Transform3D(Basis(lean_axis, lean) * Basis(Vector3.UP, yaw).scaled(Vector3(scale * broad * rng.randf_range(0.88, 1.12), scale * tall, scale * broad)), Vector3.ZERO))
+		var lean_axis := Vector3(cos(yaw_v), 0, sin(yaw_v))
+		stems.append(Transform3D(Basis(lean_axis, lean) * Basis(Vector3.UP, yaw_v).scaled(Vector3(factor * broad * rng.randf_range(0.88, 1.12), factor * tall, factor * broad)), Vector3.ZERO))
 		if rng.randf() < 0.28:
 			# the second stem, smaller, leaning away from the first
-			var side := yaw + rng.randf_range(2.4, 3.9)
+			var side := yaw_v + rng.randf_range(2.4, 3.9)
 			var away := Vector3(cos(side), 0, sin(side))
-			var s2 := scale * rng.randf_range(0.62, 0.8)
+			var s2 := factor * rng.randf_range(0.62, 0.8)
 			var axis := away.cross(Vector3.UP)
 			stems.append(Transform3D(Basis(axis, -rng.randf_range(0.1, 0.2)) * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s2 * broad, s2 * tall, s2 * broad)),
 				away * rng.randf_range(0.35, 0.6)))
@@ -3059,10 +3059,10 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool)
 			_bark_part(bake, _scan_lod("res://assets/foliage/woodland/tree_small_02-0-trunk.res", 0), pose, color)
 			# (the second stem's limbs, half hidden in the first one's crown, at
 			# their lighter level of detail)
-			var limbs := "res://assets/foliage/woodland/tree_small_02-0-branches.res"
-			_bark_part(bake, _scan(limbs) if i == 0 else _scan_lod(limbs, 0), pose, color)
+			var limbs2 := "res://assets/foliage/woodland/tree_small_02-0-branches.res"
+			_bark_part(bake, _scan(limbs2) if i == 0 else _scan_lod(limbs2, 0), pose, color)
 			if not _snag:
-				bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(leaf, 0.02, rng))
+				bake.part(_scan("res://assets/foliage/woodland/tree_small_02-0-leaves.res"), Mats.leaf_cards(false), pose, Res.vary(leaf2, 0.02, rng))
 		return
 	var k := 0.62 if small else 1.0
 	var bark := Res.vary(Color(0.3, 0.24, 0.18), 0.08, rng)
@@ -3102,11 +3102,11 @@ static func _broadleaf(bake: Mats.Bake, rng: RandomNumberGenerator, small: bool)
 
 ## Mature firs keep the scanned gaps and bare lower branches of two real trees.
 static func _conifer(bake: Mats.Bake, rng: RandomNumberGenerator) -> void:
-	var variant := rng.randi_range(0, 1)
+	var variant_v := rng.randi_range(0, 1)
 	var height := rng.randf_range(9.0, 13.5)
-	var scale := height / (14.06 if variant == 0 else 14.52)
-	var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(scale, scale, scale))
-	var path := "res://assets/foliage/woodland/fir_tree_01-%d-" % variant
+	var factor := height / (14.06 if variant_v == 0 else 14.52)
+	var pose := Mats.place(Vector3.ZERO, Vector3(0, rng.randf() * TAU, 0), Vector3(factor, factor, factor))
+	var path := "res://assets/foliage/woodland/fir_tree_01-%d-" % variant_v
 	_bark_part(bake, _scan_lod(path + "trunk.res", 0), pose, C_CHAR if _snag else Color(0.32, 0.26, 0.19))
 	if not _snag:
 		bake.part(_scan(path + "leaves.res"), Mats.leaf_cards(true), pose, Res.vary(Color(0.13, 0.21, 0.14), 0.08, rng))
@@ -3126,7 +3126,7 @@ static func _bark(bake: Mats.Bake, a: Vector3, b: Vector3, r0: float, r1: float,
 ## A piece of trunk or limb, in bark tinted towards `col` (Mats.apply's tint).
 static func _bark_part(bake: Mats.Bake, mesh: Mesh, xf: Transform3D, col: Color) -> void:
 	var tint := Mats.tint_for("bark", col)
-	bake.part(mesh, Mats.get_mat("bark"), xf, tint if tint != Color(1, 1, 1) else null)
+	bake.part(mesh, Mats.get_mat("bark"), xf, tint if tint != Color(1, 1, 1) else (null as Variant))
 
 
 static func _leaves(bake: Mats.Bake, p: Vector3, r: float, squash: float, col: Color) -> void:
@@ -3231,16 +3231,16 @@ func _roof_model(rng: RandomNumberGenerator) -> void:
 					z = 0.0
 					stack = Vector2(0.6, 0.9)
 			# seated on the lowest point of the roof under it
-			var foot := INF
+			var foot_v := INF
 			for px: float in [cx - stack.x * 0.5, cx + stack.x * 0.5]:
 				for pz: float in [z - stack.y * 0.5, z + stack.y * 0.5]:
-					foot = minf(foot, BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped))
-			foot -= 0.05
+					foot_v = minf(foot_v, BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped))
+			foot_v -= 0.05
 			# (the covering's top anywhere over the walls, for the lead round it)
 			var cover := float(_roof_form.th) / cos(deg_to_rad(pitch))
 			var roof_top := func(px: float, pz: float) -> float:
 				return BuildingRoofs.underside(fx, fz, h, pitch, px, pz, hipped) + cover
-			BuildingFittings.chimney(k, Vector3(cx, foot, z), stack, h + rise + 0.5,
+			BuildingFittings.chimney(k, Vector3(cx, foot_v, z), stack, h + rise + 0.5,
 				"brick", stack_col, 2, roof_top)
 			_roof_form["chimney"] = Vector3(cx, 0, z)
 			if aerial:
@@ -3381,18 +3381,18 @@ func _roof_view(dt: float) -> void:
 	if _roof_t > 0.0:
 		return
 	_roof_t = 0.25
-	var inside := false
+	var inside_v := false
 	var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
 	var eaves := position.y + size.y - 0.5
 	for s in world.soldiers_near(position, half.length()):
 		if not s.visible or s.life == Soldier.Life.HIDDEN or not Defs.point_in_obb(Vector2(s.position.x, s.position.z), Vector2(position.x, position.z), half, yaw):
 			continue
 		if s.position.y >= eaves:
-			inside = false
+			inside_v = false
 			break
-		inside = true
-	if model.visible == inside:
-		model.visible = not inside
+		inside_v = true
+	if model.visible == inside_v:
+		model.visible = not inside_v
 	if world.atmo and world.atmo.snow_cover > 0.0 and not _roof_form.is_empty() and not burnt and (_snow_cap == null or not is_instance_valid(_snow_cap) or _snow_cap.get_parent() != model) and SnowRoof.turn():
 		_snow_roof()
 
@@ -3559,15 +3559,15 @@ func _ruin(wk: VehicleModels, rng: RandomNumberGenerator, blades := 0) -> void:
 		# A vehicle that brews up burns out end to end: the burn reaches the
 		# hull's farthest corner from where the fire started, whichever end that is.
 		var from := _burn_source if _burn_source.is_finite() else _wreck_engine_deck
-		var ends: Array[Vector3] = []
+		var ends_v: Array[Vector3] = []
 		for cx: float in [-0.5, 0.5]:
 			for cy: float in [0.0, 1.0]:
 				for cz: float in [-0.5, 0.5]:
-					ends.append(Vector3(cx * size.x, cy * size.y, cz * size.z))
+					ends_v.append(Vector3(cx * size.x, cy * size.y, cz * size.z))
 		if wk.gun_tip:
-			ends.append(wk.root.transform * _in_root(wk, wk.gun_tip).origin)  # (and out along the gun: its paint burns off too)
+			ends_v.append(wk.root.transform * _in_root(wk, wk.gun_tip).origin)  # (and out along the gun: its paint burns off too)
 		var far := 0.0
-		for e in ends:
+		for e in ends_v:
 			far = maxf(far, ((e - from) * Vector3(1.0, 0.74, 1.0)).length())
 		_wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5)
 		_wreck_soot = wk.scorch_finish()
@@ -4203,8 +4203,8 @@ func _ford_model(rng: RandomNumberGenerator) -> void:
 			# (on the bed a stone's top is the graded level; up the bank, it
 			# sits on the ground)
 			var cy := maxf(gy, minf(top, gy + s)) - s * 0.5 + (0.1 if edge else 0.0)
-			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))).scaled(Vector3(s, s * 0.7, s * rng.randf_range(0.8, 1.2)))
-			xfs.append(Transform3D(basis, Vector3(lp.x, cy - position.y, lp.z)))
+			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))).scaled(Vector3(s, s * 0.7, s * rng.randf_range(0.8, 1.2)))
+			xfs.append(Transform3D(orient, Vector3(lp.x, cy - position.y, lp.z)))
 			var g := rng.randf_range(0.28, 0.5)
 			cols.append(Color(g, g * rng.randf_range(0.93, 1.0), g * rng.randf_range(0.85, 0.97)))
 			x += 0.55
@@ -4889,14 +4889,14 @@ func _prod_tick(dt: float) -> void:
 	# (ordered by someone who has since left: whoever took over their forces
 	# gets it, and it goes back to them if they rejoin)
 	var by := int(q.owner)
-	var owner := world.acting_owner(by, team)
-	world.battle.fielded(owner, team, String(q.item))
+	var owner_id := world.acting_owner(by, team)
+	world.battle.fielded(owner_id, team, String(q.item))
 	if skind == "research":
 		world.rules.apply_upgrade(team, String(q.item))
 		return
 	var dest := rally if rally != Vector3.INF else exit_pos() + front_dir() * 8.0
 	if Defs.SQUADS.has(q.item):
-		world.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner, exit_pos(), dest))
+		world.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
 	else:
 		var heli: bool = Defs.VEHICLES.has(q.item) and Defs.VEHICLES[q.item].get("air", false)
 		var spawn_at: Vector3 = position if heli else world.nav.nearest_walkable(exit_pos() + front_dir() * 2.0, true)
@@ -4906,7 +4906,7 @@ func _prod_tick(dt: float) -> void:
 			if spawn_at == Vector3.INF:
 				spawn_at = position + front_dir() * (size.z * 0.5 + 16.0)
 			dest = rally if rally != Vector3.INF else spawn_at + front_dir() * 14.0
-		var v = world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner, "pos": spawn_at, "yaw": yaw})
+		var v = world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
 		if heli:
 			v.heli_home = self
 			if not v.vdef.get("supply", false):
@@ -5322,16 +5322,16 @@ const BRICK_PERPENDS := [[0.0848, 0.2784, 0.4749, 0.6797, 0.8837], [0.1937, 0.39
 ## a metre; coursed stone in courses of 0.34, 0.22 and 0.3 m in turn), so a
 ## course breaks off whole along its joint, as masonry does; boards at their
 ## laps (BuildingWalls.boards).
-static func _ruin_courses(finish: String, foot: float) -> PackedFloat32Array:
+static func _ruin_courses(finish: String, foot_v: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array([RUIN_CUT])
 	var lo := RUIN_CUT + 0.03
 	var hi := RUIN_TOP - 0.03
 	match finish:
 		"stone":
-			var n := floori((foot + lo) / 0.86)
-			while float(n) * 0.86 - foot <= hi:
+			var n := floori((foot_v + lo) / 0.86)
+			while float(n) * 0.86 - foot_v <= hi:
 				for o: float in [0.0, 0.34, 0.56]:
-					var y := float(n) * 0.86 + o - foot
+					var y := float(n) * 0.86 + o - foot_v
 					if y >= lo and y <= hi:
 						out.append(y)
 				n += 1
@@ -5341,9 +5341,9 @@ static func _ruin_courses(finish: String, foot: float) -> PackedFloat32Array:
 				out.append(y)
 				y += 0.24
 		_:
-			var n := ceili((foot + lo - BRICK_BED) * 14.0)
-			while float(n) / 14.0 + BRICK_BED - foot <= hi:
-				out.append(float(n) / 14.0 + BRICK_BED - foot)
+			var n := ceili((foot_v + lo - BRICK_BED) * 14.0)
+			while float(n) / 14.0 + BRICK_BED - foot_v <= hi:
+				out.append(float(n) / 14.0 + BRICK_BED - foot_v)
 				n += 1
 	out.append(RUIN_TOP)
 	return out
@@ -5371,8 +5371,8 @@ func _ruin_profile(L: float, material: String, wall: Color, gaps: Array, rng: Ra
 	var finish: String = BuildingMaterials.value(material, "finish", "render")
 	if finish == "boards":
 		return _ruin_burn(L, wall, gaps, crown)
-	var foot: float = global_position.y if is_inside_tree() else position.y
-	var levels := _ruin_courses(finish, foot)
+	var foot_v: float = global_position.y if is_inside_tree() else position.y
+	var levels := _ruin_courses(finish, foot_v)
 	var top_n := levels.size() - 1
 	var half := L * 0.5
 	var stone := finish == "stone"
@@ -5473,7 +5473,7 @@ func _ruin_profile(L: float, material: String, wall: Color, gaps: Array, rng: Ra
 	# the room's leaf: a few courses above or below the face's, the
 	# difference wandering along the wall (a stone house's is common brick,
 	# so it breaks along a brick's courses)
-	var inner := _ruin_courses("brick", foot) if stone else levels
+	var inner := _ruin_courses("brick", foot_v) if stone else levels
 	var room := PackedInt32Array()
 	var room_least := PackedInt32Array()
 	var off := crown.randi_range(-3, 1)
@@ -5527,7 +5527,7 @@ func _ruin_profile(L: float, material: String, wall: Color, gaps: Array, rng: Ra
 		if leaf == 1 and stone:
 			laid.append_array(own)
 		else:
-			own = _ruin_bond(own, levels if leaf == 1 else inner, foot, frame, fixed, half, wall, crown)
+			own = _ruin_bond(own, levels if leaf == 1 else inner, foot_v, frame, fixed, half, wall, crown)
 			# (the ends are both leaves', laid as the face's: once)
 			laid.append_array(own if leaf == 1 else own.filter(func(r: Array) -> bool: return int(r[5]) != 0))
 	runs = laid
@@ -5576,7 +5576,7 @@ static func _perpends(ym: float, frame: Vector3, half: float) -> PackedFloat32Ar
 ## so its broken top steps a course and a half brick at a time, every edge on
 ## the photograph's joints. The `fixed` ends stand where they are (the wall's
 ## own ends, an opening's jambs, a part's edge). Returns the new outline.
-func _ruin_bond(outline: Array, levels: PackedFloat32Array, foot: float, frame: Vector3, fixed: PackedFloat32Array, half: float, wall: Color, crown: RandomNumberGenerator) -> Array:
+func _ruin_bond(outline: Array, levels: PackedFloat32Array, foot_v: float, frame: Vector3, fixed: PackedFloat32Array, half: float, wall: Color, crown: RandomNumberGenerator) -> Array:
 	# (a column can straddle one of them by a sliver: see _ruin_profile)
 	var is_fixed := func(x: float) -> bool:
 		for f in fixed:
@@ -5592,7 +5592,7 @@ func _ruin_bond(outline: Array, levels: PackedFloat32Array, foot: float, frame: 
 					have[-1][1] = float(r[1])
 				else:
 					have.append([float(r[0]), float(r[1])])
-		var joints := _perpends(foot + (levels[j - 1] + levels[j]) * 0.5, frame, half)
+		var joints := _perpends(foot_v + (levels[j - 1] + levels[j]) * 0.5, frame, half)
 		# (what it stands on: the course under it, or an opening's head)
 		var under: Array = []
 		if j > 1:
@@ -5602,31 +5602,31 @@ func _ruin_bond(outline: Array, levels: PackedFloat32Array, foot: float, frame: 
 					under.append([float(r[0]), float(r[1])])
 		var laid: Array = []
 		for piece: Array in have:
-			var ends: Array[float] = [float(piece[0]), float(piece[1])]
+			var ends_v: Array[float] = [float(piece[0]), float(piece[1])]
 			for e in 2:
-				if is_fixed.call(ends[e]):
+				if is_fixed.call(ends_v[e]):
 					continue
-				var best := ends[e]
+				var best := ends_v[e]
 				var gap := INF
 				var mid := crown.randf() < 0.15
 				for i in joints.size():
 					var c := joints[i] if not mid or i == joints.size() - 1 else (joints[i] + joints[i + 1]) * 0.5
-					if absf(c - ends[e]) < gap:
-						gap = absf(c - ends[e])
+					if absf(c - ends_v[e]) < gap:
+						gap = absf(c - ends_v[e])
 						best = c
 				# (never across an end that's fixed: a jamb, the wall's end)
 				for f in fixed:
-					if (f - ends[e]) * (f - best) < 0.0:
+					if (f - ends_v[e]) * (f - best) < 0.0:
 						best = f
-				ends[e] = clampf(best, -half, half)
-			if ends[1] - ends[0] < 0.05:
+				ends_v[e] = clampf(best, -half, half)
+			if ends_v[1] - ends_v[0] < 0.05:
 				continue
 			if j == 1:
-				laid.append([ends[0], ends[1]])
+				laid.append([ends_v[0], ends_v[1]])
 				continue
 			for u: Array in under:
-				var a := maxf(ends[0], float(u[0]))
-				var b := minf(ends[1], float(u[1]))
+				var a := maxf(ends_v[0], float(u[0]))
+				var b := minf(ends_v[1], float(u[1]))
 				if b - a >= 0.05:
 					laid.append([a, b])
 		laid.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
@@ -5929,13 +5929,13 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 					var wx := x0 + cw * 0.5 if side < 0.0 else x1 - cw * 0.5
 					k.part(wedge, kind, Mats.place(Vector3(wx, top - ch * 0.5, z), Vector3(0, 0.0 if side < 0.0 else PI, 0), Vector3(cw, ch, d)), col.lightened(0.06))
 		# (the core between the ends, which are bonded through)
-		var ends := Vector2(-L * 0.5, L * 0.5)
+		var ends_v := Vector2(-L * 0.5, L * 0.5)
 		for r: Array in runs:
 			if int(r[5]) == 0 and float(r[0]) <= -L * 0.5 + 0.001 and float(r[1]) < 0.0:
-				ends.x = maxf(ends.x, float(r[1]))
+				ends_v.x = maxf(ends_v.x, float(r[1]))
 			elif int(r[5]) == 0 and float(r[1]) >= L * 0.5 - 0.001 and float(r[0]) > 0.0:
-				ends.y = minf(ends.y, float(r[0]))
-		_ruin_core(k, ends, runs, gaps, Vector2(-0.2 + lt_room, th * 0.5 - lt_face), (brick if not stone else wall.darkened(0.08)).lerp(Color(0.5, 0.48, 0.44), 0.25), bits)
+				ends_v.y = minf(ends_v.y, float(r[0]))
+		_ruin_core(k, ends_v, runs, gaps, Vector2(-0.2 + lt_room, th * 0.5 - lt_face), (brick if not stone else wall.darkened(0.08)).lerp(Color(0.5, 0.48, 0.44), 0.25), bits)
 	var loose := "fieldstone_cap"
 	var piece_col := func(x: float) -> Color:
 		return (brick if rendered else _crown_color(x, wall)).darkened(bits.randf_range(0.0, 0.16))
@@ -6042,9 +6042,9 @@ func _ruin_crown(k: BuildingKit, L: float, material: String, wall: Color, runs: 
 			elif minf(ya, yb) - pbase > 0.12 and bits.randf() < 0.05:
 				var fw := bits.randf_range(0.04, 0.12)
 				var fh := bits.randf_range(0.03, 0.08)
-				var tilt := bits.randf_range(0.15, 0.5)
-				k.block(Vector3(fw, fh, 0.008), Vector3(mid, minf(ya, yb) - fh * 0.5 - 0.005, z0 + absf(dz) + 0.004 + fh * 0.5 * sin(tilt)), f[2], col.darkened(bits.randf_range(0.0, 0.1)),
-					Vector3(-tilt, 0, bits.randf_range(-0.4, 0.4)), false)
+				var tilt_v := bits.randf_range(0.15, 0.5)
+				k.block(Vector3(fw, fh, 0.008), Vector3(mid, minf(ya, yb) - fh * 0.5 - 0.005, z0 + absf(dz) + 0.004 + fh * 0.5 * sin(tilt_v)), f[2], col.darkened(bits.randf_range(0.0, 0.1)),
+					Vector3(-tilt_v, 0, bits.randf_range(-0.4, 0.4)), false)
 		_ruin_render_strip(k, segs, z0, dz, f[2])
 		# hairline cracks run down the render from the bottoms of a few of the
 		# bites (where the flake that let go pulled at what's left), each a
@@ -6276,14 +6276,14 @@ static func _scorch_col(d: float, paint: Color, smoke: float) -> Color:
 ## (a mesh in `kind`, its colours in its
 ## vertices): each corner as near as the fire came over it (`burn`, how high
 ## the burned edge is along the wall), so the scorch runs on across it.
-static func _scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, burn: Callable, paint: Color, smoke: float, facing := 1.0, back := true) -> void:
+static func _scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, kind: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, burn_v: Callable, paint: Color, smoke: float, facing := 1.0, back := true) -> void:
 	var pack := func(col: Color) -> Color:
 		var t := Mats.tint_for(kind, col)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
 		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
-	var b0: float = burn.call(x0)
-	var b1: float = burn.call(x1)
+	var b0: float = burn_v.call(x0)
+	var b1: float = burn_v.call(x1)
 	var c00: Color = pack.call(_scorch_col(b0 - y0, paint, smoke))
 	var c10: Color = pack.call(_scorch_col(b1 - y0, paint, smoke))
 	var c11: Color = pack.call(_scorch_col(b1 - y1, paint, smoke))
@@ -6306,8 +6306,8 @@ static func _scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: Packe
 	for j in pieces:
 		var xa := lerpf(x0, x1, float(j) / pieces)
 		var xb := lerpf(x0, x1, float(j + 1) / pieces)
-		var ba: float = burn.call(xa)
-		var bb: float = burn.call(xb)
+		var ba: float = burn_v.call(xa)
+		var bb: float = burn_v.call(xb)
 		faces.append([[Vector3(xa, y0, zf), Vector3(xb, y0, zf), Vector3(xb, y1, zf), Vector3(xa, y1, zf)], Vector3(0, 0, facing),
 			[pack.call(_scorch_col(ba - y0, paint, smoke)), pack.call(_scorch_col(bb - y0, paint, smoke)), pack.call(_scorch_col(bb - y1, paint, smoke)), pack.call(_scorch_col(ba - y1, paint, smoke))]])
 	for f: Array in faces:
@@ -6589,13 +6589,13 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 	# the skin inside, boards nailed to the studs' backs: the fire was in the
 	# building, so it burned lower than the outside's, raggedly, and scorched
 	# the boards under it as the outside's are
-	var inside := _ruin_skin(k, L, gaps, runs, bits, -face, pitch, Color(0.34, 0.27, 0.19), char_col, timber)
+	var inside_v := _ruin_skin(k, L, gaps, runs, bits, -face, pitch, Color(0.34, 0.27, 0.19), char_col, timber)
 	# and the room's side of the body under it, scorched from that line down
 	# as the outside is (the fire was in the room), into the paint
 	var inner_edge := func(x: float) -> float:
 		var t := 0.0
 		for dx: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
-			t += _ruin_top_at(inside, x + dx, RUIN_CUT)
+			t += _ruin_top_at(inside_v, x + dx, RUIN_CUT)
 		return t * 0.2
 	var iy := 0.34 + floorf((RUIN_CUT - 0.34) / pitch) * pitch
 	for course in 6:
@@ -6738,8 +6738,8 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 				var room := half - 0.01 - e.y * e.x
 				for g: Rect2 in gaps:
 					if lo < g.end.y and hi > g.position.y:
-						var edge := g.position.x if e.y > 0.0 else g.end.x
-						var d := (edge - e.x) * e.y
+						var edge2 := g.position.x if e.y > 0.0 else g.end.x
+						var d := (edge2 - e.x) * e.y
 						if d > -0.01:
 							room = minf(room, d - 0.01)
 				if room < 0.04:
@@ -6756,7 +6756,7 @@ func _ruin_timber(k: BuildingKit, L: float, material: String, wall: Color, gaps:
 					var tip := PackedVector2Array([Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(-0.5 + float(q) * 0.25, 0.5), Vector2(-0.5, 0.5)])
 					# (the shape reaches right: turned round for an end that reaches left)
 					k.part(BuildingKit.extrusion("char_tip|%d" % q, tip, 1.0), "charred", Mats.place(Vector3(e.x + e.y * reach * 0.5, (lo + hi) * 0.5, face - 0.011),
-						Vector3(0, 0 if e.y > 0.0 else PI, bits.randf_range(-0.06, 0.06)), Vector3(reach, hi - lo, 0.02)), char_col.lerp(timber, bits.randf_range(0.0, 0.25)), false)
+						Vector3(0, 0.0 if e.y > 0.0 else PI, bits.randf_range(-0.06, 0.06)), Vector3(reach, hi - lo, 0.02)), char_col.lerp(timber, bits.randf_range(0.0, 0.25)), false)
 		yb += pitch
 	# how high the boards still stand along the wall (the burned edge, as the
 	# boards left it, smoothed by a board's length or so: the heat that
@@ -7115,8 +7115,8 @@ var _glow_set := -1.0
 ## built at once.
 func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> void:
 	var started := Time.get_ticks_usec()
-	var look := VehicleModels.look(kind, vteam, vseed, is_burnt)
-	var k := VehicleModels.stocked(look) if look != "" else null
+	var look_v := VehicleModels.look(kind, vteam, vseed, is_burnt)
+	var k := VehicleModels.stocked(look_v) if look_v != "" else null
 	var how := "copied"
 	if k == null:
 		if _streamed and world != null and world.loaded and world.structure_view != null:
@@ -7125,18 +7125,18 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 			# that never goes into the stock: built in the frame, it was 40-95 ms.
 			# A battle's wreck too: built in the frame, each vehicle knocked out
 			# was a frame of 75-160 ms; meanwhile the vehicle she was stands in.)
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look if look != "" else "#%d" % eid, skind == "wreck")
+			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look_v if look_v != "" else "#%d" % eid, skind == "wreck")
 			how = "queued"
 			if skind == "wreck":
 				_borrow_hulk(int(wreck_finish.get("seed", -1)))
 		else:
 			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == "wreck")
-			VehicleModels.stock(look, k)
+			VehicleModels.stock(look_v, k)
 			how = "built"
 	if k != null:
 		_dress_vehicle(k)
 	if OS.has_environment("FL_DEBUG_MODELS"):
-		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look if look != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
+		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look_v if look_v != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
 
 
 ## (view) The model of the vehicle a wreck was, standing in for the wreck's
@@ -7159,11 +7159,11 @@ func _borrow_hulk(vehicle_eid: int) -> void:
 	_stand_in = hulk
 	# (it went up a moment ago: blackened already, never her clean paint)
 	if world.fx and world.fx.vfx:
-		var burnt := world.fx.vfx.char_material()
-		burnt.set_shader_parameter("amount", 0.85)
-		burnt.set_shader_parameter("glow", 0.6)
+		var burnt_v := world.fx.vfx.char_material()
+		burnt_v.set_shader_parameter("amount", 0.85)
+		burnt_v.set_shader_parameter("glow", 0.6)
 		for mi: MeshInstance3D in hulk.find_children("*", "MeshInstance3D", true, false):
-			mi.material_overlay = burnt
+			mi.material_overlay = burnt_v
 	# (should the build be given up, the stand-in still goes)
 	world.get_tree().create_timer(4.0).timeout.connect(_drop_stand_in)
 
@@ -7250,12 +7250,12 @@ func _apply_char(glow: float) -> void:
 				var ov := world.fx.vfx.roof_char_material() if _roof_burns() else world.fx.vfx.char_material()
 				mi.material_overlay = ov
 				_char_mats.append([ov, false])
-	var holes := PackedVector4Array()
+	var holes_v := PackedVector4Array()
 	if _roof_burns():
-		holes.resize(4)
+		holes_v.resize(4)
 		var open := _vent_holes()
 		for i in mini(open.size(), 4):
-			holes[i] = open[i]
+			holes_v[i] = open[i]
 	for cm in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
@@ -7263,10 +7263,10 @@ func _apply_char(glow: float) -> void:
 			m.set_shader_parameter("embers", glow)
 		else:
 			m.set_shader_parameter("amount", _char)
-			m.set_shader_parameter("glow", glow * _char if holes.is_empty() else glow)
-			if not holes.is_empty():
+			m.set_shader_parameter("glow", glow * _char if holes_v.is_empty() else glow)
+			if not holes_v.is_empty():
 				var rf := _roof_form
-				m.set_shader_parameter("vents", holes)
+				m.set_shader_parameter("vents", holes_v)
 				m.set_shader_parameter("eaves", global_position.y + float(rf.h))
 				m.set_shader_parameter("ridge", global_position.y + float(rf.h) + tan(deg_to_rad(float(rf.pitch))) * float(rf.W) * 0.5)
 
@@ -7488,8 +7488,8 @@ static var _anchors := {}
 ## vertical (+x the way it falls out), the fly gathered a little shorter than
 ## the hoist and folded in soft waves that deepen toward it. Both faces,
 ## smooth-shaded.
-static func _cloth(size: Vector2) -> ArrayMesh:
-	var key := "%.2f|%.2f" % [size.x, size.y]
+static func _cloth(sz: Vector2) -> ArrayMesh:
+	var key := "%.2f|%.2f" % [sz.x, sz.y]
 	if _cloths.has(key):
 		return _cloths[key]
 	var nx := 12
@@ -7501,8 +7501,8 @@ static func _cloth(size: Vector2) -> ArrayMesh:
 		for i in nx + 1:
 			var u := float(i) / nx
 			var fold := 0.09 * smoothstep(0.0, 0.35, u) * (0.8 + 0.2 * v) * sin(TAU * 1.3 * u + 0.6 + 0.8 * v)
-			var along := u * size.x
-			grid.append(Vector3(along * sin(fall) * (1.0 - 0.1 * v), -along * cos(fall) - v * size.y * (1.0 - 0.2 * u), fold))
+			var along := u * sz.x
+			grid.append(Vector3(along * sin(fall) * (1.0 - 0.1 * v), -along * cos(fall) - v * sz.y * (1.0 - 0.2 * u), fold))
 	var at := func(i: int, j: int) -> Vector3: return grid[clampi(j, 0, ny) * (nx + 1) + clampi(i, 0, nx)]
 	var normals := PackedVector3Array()
 	for j in ny + 1:
@@ -7577,7 +7577,7 @@ func _mkb(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Varian
 		_mk(mesh, kind, p, rot, col, shadow)
 		return
 	var t := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
-	_bake.part(mesh, Mats.get_mat(kind), Mats.place(p, rot), t if t != Color(1, 1, 1) else null, shadow)
+	_bake.part(mesh, Mats.get_mat(kind), Mats.place(p, rot), t if t != Color(1, 1, 1) else (null as Variant), shadow)
 
 
 ## The construction kit for this model (see BuildingKit): straight into the
@@ -7605,7 +7605,7 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 		_bake.part(Res.foliage_cards(false), Mats.leaf_cards(false), xf * Transform3D(Basis.from_scale(mesh.get_aabb().size * 0.5), Vector3.ZERO), col, shadow)
 	else:
 		var t := Mats.tint_for(kind, col)
-		_bake.part(mesh, Mats.get_mat(kind), xf, t if t != Color(1, 1, 1) else null, shadow)
+		_bake.part(mesh, Mats.get_mat(kind), xf, t if t != Color(1, 1, 1) else (null as Variant), shadow)
 
 
 ## How far off a side's own works (a FOB, a gun nest, wire) are drawn as
@@ -7772,7 +7772,7 @@ func _build_model() -> void:
 				var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
 				made = BuildingMaterials.value(hmat, "finish", "")
 				brick = Mats.COMMON_BRICK if made == "render" else hcol
-				face = hcol if made == "render" else null
+				face = hcol if made == "render" else (null as Variant)
 			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
 		"floor":
 			# a rug in most houses' main room, lying flat
@@ -8422,8 +8422,8 @@ func _bag_walls(list: Array, rng: RandomNumberGenerator, parent: Node3D = null) 
 func _bag(xf: Array[Transform3D], cols: Array[Color], p: Dictionary, pb: Basis, along_x: bool, lp: Vector3, turn: float, sz: Vector3, top: bool, rng: RandomNumberGenerator, pal: Array, lot: int) -> void:
 	lp += Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.012, 0.012), rng.randf_range(-0.025, 0.025))
 	var q := lp if along_x else Vector3(lp.z, lp.y, lp.x)
-	var yaw := (0.0 if along_x else PI / 2) + turn + rng.randf_range(-0.09, 0.09) + (PI if rng.randf() < 0.5 else 0.0)
-	var b := pb * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis(Vector3.FORWARD, rng.randf_range(-0.04, 0.04))
+	var yaw_v := (0.0 if along_x else PI / 2) + turn + rng.randf_range(-0.09, 0.09) + (PI if rng.randf() < 0.5 else 0.0)
+	var b := pb * Basis(Vector3.UP, yaw_v) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis(Vector3.FORWARD, rng.randf_range(-0.04, 0.04))
 	xf.append(Transform3D(b.scaled_local(sz), p.p + pb * q))
 	# the colour: mostly the wall's lot, bleached a little on top
 	var pick := lot
@@ -8493,7 +8493,7 @@ func _surf_kind(c: Color, mesh: Mesh) -> String:
 
 func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var v := maxf(c.r, maxf(c.g, c.b))
-	var dark := v < 0.16
+	var dark_v := v < 0.16
 	match skind:
 		"house_wall":
 			return _face_surface(BuildingMaterials.house(int(size.y)))
@@ -8507,11 +8507,11 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 			if variant % 3 == 0 and Res.box_size(mesh) != Vector3.ZERO:
 				return "fieldstone"
 		"crates":
-			return "wood" if not dark else "metal_dark"
+			return "wood" if not dark_v else "metal_dark"
 		"car":
 			if c.b > c.r and v < 0.25:
 				return "glass"
-			return "rubber" if dark else "car_paint"
+			return "rubber" if dark_v else "car_paint"
 		"wreck":
 			return "burnt"
 		"tree":
@@ -8523,7 +8523,7 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 			if Res.box_size(mesh).y > 2.0:
 				return "hesco"
 		"helipad":
-			return "concrete" if not dark else "metal_dark"
+			return "concrete" if not dark_v else "metal_dark"
 		"medic_tent":
 			if c.r > 0.7 and c.g < 0.2:
 				return "paint"
@@ -8542,7 +8542,7 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 		"trench":
 			if Res.box_size(mesh).y > 0.5 and c.r < 0.4 and c.r > c.b * 1.5:
 				return "earth"
-	if dark:
+	if dark_v:
 		return "gunmetal_w"
 	var best := "paint"
 	var bd := 1e9

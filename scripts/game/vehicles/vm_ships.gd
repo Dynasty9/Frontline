@@ -45,12 +45,12 @@ const RUST := Color(0.36, 0.17, 0.08)
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"patrol_ship":
-			_patrol_ship(k, team, seed)
+			_patrol_ship(k, team, rng_seed)
 		"gun_trawler":
-			_gun_trawler(k, team, seed)
+			_gun_trawler(k, team, rng_seed)
 		_:
 			return false
 	return true
@@ -775,7 +775,7 @@ static func _dshk(k: VehicleModels, m: Node3D, pos: Vector3, yaw: float) -> void
 ## under a visor, a raked mast with the radar, a 25 mm Mk 38 forward (the
 ## turret) and another aft, .50 cals on pedestals along the side decks, twin
 ## waterjets. Haze grey, the hull number in black on the bows.
-static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
+static func _patrol_ship(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var m := k.root
 	var p := PB
 	var grey := HAZE
@@ -834,7 +834,7 @@ static func _patrol_ship(k: VehicleModels, team: int, seed: int) -> void:
 			# the diesel's soot, blown aft along the hull from the outlet and
 			# sagging a little as it goes
 			_streak(k, m, p, s, z + 0.08, 1.75, 0.24, 1.1 if z < 10.0 else 0.75, Color(0.07, 0.07, 0.068), HAZE, 0.3, 0.004, -s * (PI * 0.5 - 0.12), ["plain", "plain", "plain_dark"])
-		_digits(k, m, p, s, str(1 + seed % 12), -6.9, 2.28, 1.0, Color(0.86, 0.86, 0.83), Color(0.06, 0.06, 0.06))
+		_digits(k, m, p, s, str(1 + rng_seed % 12), -6.9, 2.28, 1.0, Color(0.86, 0.86, 0.83), Color(0.06, 0.06, 0.06))
 		# draft marks at the stem and stern
 		for i in 4:
 			var y := 0.6 + i * 0.3
@@ -1107,7 +1107,7 @@ static func _heap_fit(p: Dictionary, at: Vector3, a: float, c: float, yaw: float
 	return out
 
 
-static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
+static func _gun_trawler(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var m := k.root
 	var p := TR
 	var blue := Color(0.22, 0.34, 0.45).lerp(Color(0.45, 0.47, 0.46), 0.25)  # faded
@@ -1179,7 +1179,7 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 	# freeing ports in the bulwarks with rust running from them, rust and
 	# primer patches, a replaced plate, the registration on the bows
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4111 + seed
+	rng.seed = 4111 + rng_seed
 	for s: float in [-1.0, 1.0]:
 		for i in 6:
 			var fz := -3.6 + i * 1.75
@@ -1204,7 +1204,7 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 		_decal(k, m, p, s, 1.6 * s, 2.6, 1.5, 0.75, "steel", Color(0.48, 0.48, 0.46) if s > 0 else Color(0.45, 0.2, 0.13), 0.008)
 		_decal(k, m, p, s, -1.4, _dk(p, -1.4) + 0.55, 1.1, 0.7, "steel", Color(0.56, 0.55, 0.52), 0.008)
 		# her fishing number: her port's letters and her number in it
-		_digits(k, m, p, s, VehicleMarkings.craft_number(seed, 2, 0) + " " + str(140 + seed % 60), -5.1, _dk(p, -5.1) - 0.42, 0.46, Color(0.85, 0.84, 0.78))
+		_digits(k, m, p, s, VehicleMarkings.craft_number(rng_seed, 2, 0) + " " + str(140 + rng_seed % 60), -5.1, _dk(p, -5.1) - 0.42, 0.46, Color(0.85, 0.84, 0.78))
 		# the hawse pipe with the anchor in it and rust bleeding down
 		var hz := zs + 1.6
 		var tf := _surf(p, s, hz, _dk(p, hz) - 0.45)
@@ -1266,10 +1266,10 @@ static func _gun_trawler(k: VehicleModels, team: int, seed: int) -> void:
 			k._add(m, _torus(0.12, 0.17), "steel", Color(0.5, 0.42, 0.25), Vector3(s * 1.93, 3.9, z2), Vector3(0, 0, PI / 2))
 			k._cyl(m, 0.125, 0.125, 0.02, Vector3(s * 1.925, 3.9, z2), Vector3(0, 0, PI / 2), "glass", Color(0.1, 0.12, 0.12), 12, false)
 			# rust weeping from the porthole's rim, down from its lower edge
-			var ph := 0.6 + rng.randf() * 0.4
+			var ph2 := 0.6 + rng.randf() * 0.4
 			var py := 3.35 - rng.randf() * 0.1
 			var pz: float = z2 + rng.randf_range(-0.05, 0.05)
-			_wall_streak(k, m, s, s * 1.92, pz, py + 0.42, 0.11, ph, rust, white, fposmod(pz * 4.1, 2.0) - 1.0, ON_PAINT)
+			_wall_streak(k, m, s, s * 1.92, pz, py + 0.42, 0.11, ph2, rust, white, fposmod(pz * 4.1, 2.0) - 1.0, ON_PAINT)
 		for i in 5:
 			# and from under the roof's edge, where the gutter leaks
 			var rz := rng.randf_range(0.2, 4.4)

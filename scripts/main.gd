@@ -472,7 +472,14 @@ func _ready() -> void:
 			var pair := kv.split(":")
 			if pair.size() == 2:
 				var cur = Settings.v.get(pair[0])
-				Settings.v[pair[0]] = (pair[1] == "true") if cur is bool else (float(pair[1]) if cur is float else (pair[1] if cur is String else int(pair[1])))
+				if cur is bool:
+					Settings.v[pair[0]] = pair[1] == "true"
+				elif cur is float:
+					Settings.v[pair[0]] = float(pair[1])
+				elif cur is String:
+					Settings.v[pair[0]] = pair[1]
+				else:
+					Settings.v[pair[0]] = int(pair[1])
 		Settings.apply_global()
 	if args.has("novsync"):
 		Settings.v["vsync"] = false
@@ -1110,11 +1117,9 @@ func _bot_cmds() -> void:
 				break
 	elif _bot_step == 6 and world.time > 30.0:
 		_bot_step = 7
-		var squads_ok := 0
 		for sid in mine:
 			var sq = world.squads.get(sid) if world.srv else null
 			if sq:
-				squads_ok += 1
 				print("BOT: squad %d order=%s" % [sid, sq.order])
 		world.send_cmd({"t": "retreat", "squads": mine.keys()})
 		print("BOT: retreat sent")

@@ -573,22 +573,22 @@ class Flock:
 		if n <= 0:
 			on = false
 
-	func resize(k: int) -> void:
-		n = k
-		p.resize(k)
-		was.resize(k)
-		slot.resize(k)
-		yaw.resize(k)
-		act.resize(k)
-		hop.resize(k)
-		ph.resize(k)
-		lag.resize(k)
-		peck.resize(k)
-		sp.resize(k)
-		v.resize(k)
-		dst.resize(k)
-		bh.resize(k)
-		bank.resize(k)
+	func resize(k_v: int) -> void:
+		n = k_v
+		p.resize(k_v)
+		was.resize(k_v)
+		slot.resize(k_v)
+		yaw.resize(k_v)
+		act.resize(k_v)
+		hop.resize(k_v)
+		ph.resize(k_v)
+		lag.resize(k_v)
+		peck.resize(k_v)
+		sp.resize(k_v)
+		v.resize(k_v)
+		dst.resize(k_v)
+		bh.resize(k_v)
+		bank.resize(k_v)
 
 
 func _flock(f: Flock, dt: float) -> void:

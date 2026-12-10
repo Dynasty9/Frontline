@@ -167,9 +167,9 @@ func build_boat_grid(w) -> void:
 			var wet := 0
 			for dz in BR:
 				for dx in BR:
-					var i := i0 + dz * N + dx
-					var k: int = tb[i]
-					if k == TerrainMap.WATER and not w.on_deck_i(i):
+					var i2 := i0 + dz * N + dx
+					var k: int = tb[i2]
+					if k == TerrainMap.WATER and not w.on_deck_i(i2):
 						deep += 1
 						wet += 1
 					elif k == TerrainMap.SHALLOW:

@@ -329,7 +329,7 @@ static func bench(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 	var hd := depth * 0.5
 	var wood := VehicleMaterials.profile(mat, k.surface_family) == "wood"
 	var tint: Variant = col
-	var seam: Variant = (col as Color).darkened(0.26) if col is Color else null
+	var seam: Variant = (col as Color).darkened(0.26) if col is Color else (null as Variant)
 	if wood:
 		# Slats laid the length of the bench on steel bearers and edge angles.
 		var slats := maxi(2, roundi(depth / 0.12))
@@ -377,7 +377,7 @@ static func bench(k: VehicleModels, parent: Node3D, center: Vector3, size: Vecto
 					for x: float in bx:
 						VehicleBody.fastener(k, bp, Vector3(x, y, -th * 0.5 - 0.002), Vector3.FORWARD, minf(0.01, bh * 0.15))
 		else:
-			k._add(bp, BevelMesh.make(Vector3(length, back.y, th * 0.8), minf(0.03, th * 0.22)), mat, (col as Color).darkened(0.06) if col is Color else null, Vector3(0, 0, -th * 0.1))
+			k._add(bp, BevelMesh.make(Vector3(length, back.y, th * 0.8), minf(0.03, th * 0.22)), mat, (col as Color).darkened(0.06) if col is Color else (null as Variant), Vector3(0, 0, -th * 0.1))
 			k._add(bp, BevelMesh.make(Vector3(length * 0.96, back.y * 0.9, th * 0.2), th * 0.06), "plain_dark", Color(0.12, 0.13, 0.12), Vector3(0, 0, th * 0.4))
 			VehicleBody.rod(k, bp, Vector3(-length * 0.48, back.y * 0.44, -th * 0.48), Vector3(length * 0.48, back.y * 0.44, -th * 0.48), 0.0035, mat, seam, 5, false, -1.0, false, false)
 			var places := maxi(1, roundi(length / 0.55))

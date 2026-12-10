@@ -265,18 +265,18 @@ func _flush(mm: MultiMesh) -> void:
 func _man_place(s: Soldier) -> Transform3D:
 	var p := s.position  # (entities are the World's own children)
 	var slot: Array = _slopes.get(s.eid, [])
-	var basis := Basis.IDENTITY
+	var orient := Basis.IDENTITY
 	if not slot.is_empty() and (slot[0] as Vector3).distance_squared_to(p) < MOVED * MOVED:
-		basis = slot[1]
+		orient = slot[1]
 	else:
-		basis = Basis.IDENTITY
+		orient = Basis.IDENTITY
 		if absf(world.ground_y(p) - p.y) < 0.3:
-			basis = _slope(p, RING_R)
+			orient = _slope(p, RING_R)
 		if _slopes.size() > 4096:
 			_slopes.clear()
-		_slopes[s.eid] = [p, basis]
+		_slopes[s.eid] = [p, orient]
 	var size := RING_R * 2.0 / 0.86  # (the shader draws the ring at 0.86 of the quad's half)
-	return Transform3D(basis.scaled_local(Vector3(size, 1.0, size)), p + basis.y * LIFT)
+	return Transform3D(orient.scaled_local(Vector3(size, 1.0, size)), p + orient.y * LIFT)
 
 
 ## The ground's tilt under p, over a span r either side.

@@ -91,9 +91,9 @@ func n_aero() -> float:
 
 ## Drag at speed `v` carrying `load` g, as an acceleration: parasite drag rising
 ## with the square of the speed, and the drag of lift rising with the load.
-func drag(v: float, load: float) -> float:
+func drag(v: float, load_v: float) -> float:
 	var k := accel * 0.6 / (v_cruise * v_cruise)
-	var induced := accel * 0.04 * load * load * (v_cruise * v_cruise) / maxf(v * v, 1.0)
+	var induced := accel * 0.04 * load_v * load_v * (v_cruise * v_cruise) / maxf(v * v, 1.0)
 	return k * v * v + induced
 
 

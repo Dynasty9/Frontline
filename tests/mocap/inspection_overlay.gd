@@ -98,14 +98,14 @@ func _process(_dt: float) -> void:
 	for i in skeleton.get_bone_count():
 		var pose := skeleton.global_transform * skeleton.get_bone_global_pose(i)
 		var parent := skeleton.get_bone_parent(i)
-		var name := String(skeleton.get_bone_name(i))
-		var clean := name.replace("mixamorig_", "").replace("mixamorig:", "")
+		var bone_name := String(skeleton.get_bone_name(i))
+		var clean := bone_name.replace("mixamorig_", "").replace("mixamorig:", "")
 		var major := clean in ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]
 		labels[i].visible = (enabled and show_names and major) or i == selected_bone
 		labels[i].global_position = pose.origin + Vector3(0.025, 0.015, 0)
 		if not enabled: continue
 		var color := Color("ffc65c") if i == selected_bone else Color("55e9cc")
-		if i != selected_bone and "Right" in name: color = Color("ee90df")
+		if i != selected_bone and "Right" in bone_name: color = Color("ee90df")
 		lines.surface_set_color(color)
 		if parent >= 0:
 			lines.surface_add_vertex(pose.origin)

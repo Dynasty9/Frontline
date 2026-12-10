@@ -78,7 +78,7 @@ def main():
     textures()
     if not args.textures_only:
         subprocess.run([args.blender, '-b', '--python-exit-code', '1', '--python', str(ROOT / 'tools/woodland/meshes.py')], cwd=ROOT, check=True)
-        subprocess.run([args.godot, '--headless', '--path', str(ROOT / 'tools/woodland'), '--script', 'meshes.gd'], cwd=ROOT, check=True)
+        subprocess.run([args.godot, '--headless', '--path', str(ROOT / 'tools/woodland/.baker'), '--script', 'meshes.gd'], cwd=ROOT, check=True)
 
 if __name__ == '__main__':
     main()

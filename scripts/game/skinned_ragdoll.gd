@@ -45,15 +45,15 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 	material.friction = 0.8
 	material.bounce = 0.02
 	for part in PARTS:
-		var name: String = part[0]
-		poses[name] = actor.joint(name)
-		var follow: String = "Spine2" if name == "Hips" else ("Head" if name == "Spine2" else part[2])
-		follow_bones[name] = follow
+		var nm: String = part[0]
+		poses[nm] = actor.joint(nm)
+		var follow: String = "Spine2" if nm == "Hips" else ("Head" if nm == "Spine2" else part[2])
+		follow_bones[nm] = follow
 		if actor.bones.has(follow):
-			bone_directions[name] = (poses[name] as Transform3D).affine_inverse() * actor.joint(follow).origin
-		bone_positions[name] = actor.skeleton.get_bone_pose_position(int(actor.bones[name]))
-		var rest: Transform3D = actor.global_transform * actor.target_rest[int(actor.bones[name])]
-		rests[name] = rest
+			bone_directions[nm] = (poses[nm] as Transform3D).affine_inverse() * actor.joint(follow).origin
+		bone_positions[nm] = actor.skeleton.get_bone_pose_position(int(actor.bones[nm]))
+		var rest: Transform3D = actor.global_transform * actor.target_rest[int(actor.bones[nm])]
+		rests[nm] = rest
 		var end: Vector3 = actor.global_transform * actor.target_rest[int(actor.bones[part[2]])].origin if actor.bones.has(part[2]) else rest.origin + Vector3.UP * 0.22
 		var segment := end - rest.origin
 		var body := RigidBody3D.new()
@@ -66,64 +66,64 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		body.angular_damp = 0.8
 		body.contact_monitor = true
 		body.max_contacts_reported = 8
-		var shape := CollisionShape3D.new()
+		var shape2 := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
 		# Spine2 sits near the shoulders; its collider must also cover the
 		# abdomen, otherwise a thigh can enter the gap above the pelvis.
 		var start := rest.origin
-		if name == "Spine2": start = (rests["Hips"] as Transform3D).origin + actor.global_basis.y * 0.1
+		if nm == "Spine2": start = (rests["Hips"] as Transform3D).origin + actor.global_basis.y * 0.1
 		segment = end - start
 		capsule.radius = part[4]
 		capsule.height = maxf(segment.length(), capsule.radius * 2.0 + 0.01)
-		shape.shape = capsule
-		shape.position = rest.basis.inverse() * ((start + end) * 0.5 - rest.origin)
-		shape.basis = Basis(Quaternion(Vector3.UP, (rest.basis.inverse() * segment).normalized()))
-		body.add_child(shape)
+		shape2.shape = capsule
+		shape2.position = rest.basis.inverse() * ((start + end) * 0.5 - rest.origin)
+		shape2.basis = Basis(Quaternion(Vector3.UP, (rest.basis.inverse() * segment).normalized()))
+		body.add_child(shape2)
 		add_child(body)
 		body.global_transform = rest
-		bodies[name] = body
+		bodies[nm] = body
 	for part in PARTS:
 		if part[1] == "":
 			continue
-		var name: String = part[0]
+		var nm: String = part[0]
 		var joint := Generic6DOFJoint3D.new()
 		add_child(joint)
-		joint.global_transform = Transform3D(actor.global_basis.orthonormalized(), (rests[name] as Transform3D).origin)
+		joint.global_transform = Transform3D(actor.global_basis.orthonormalized(), (rests[nm] as Transform3D).origin)
 		var limits := Vector3(0.35, 0.25, 0.25)
 		var low := -limits
 		var high := limits
-		if name in ["LeftArm", "RightArm"]:
+		if nm in ["LeftArm", "RightArm"]:
 			low = Vector3(-1.1,-2.2,-2.2)
 			high = -low
-		elif name.ends_with("ForeArm"):
-			low = Vector3(-0.08, -0.03 if name.begins_with("Left") else -2.4, -0.08)
-			high = Vector3(0.08, 2.4 if name.begins_with("Left") else 0.03, 0.08)
-		elif name.ends_with("UpLeg"):
+		elif nm.ends_with("ForeArm"):
+			low = Vector3(-0.08, -0.03 if nm.begins_with("Left") else -2.4, -0.08)
+			high = Vector3(0.08, 2.4 if nm.begins_with("Left") else 0.03, 0.08)
+		elif nm.ends_with("UpLeg"):
 			low = Vector3(-1.7,-0.4,-0.65)
 			high = Vector3(1.2,0.4,0.65)
-		elif name.ends_with("Leg"):
+		elif nm.ends_with("Leg"):
 			low = Vector3(-0.03,-0.04,-0.04)
 			high = Vector3(2.4,0.04,0.04)
-		elif name.ends_with("Foot"):
+		elif nm.ends_with("Foot"):
 			# A planted crouch flexes the ankle farther than the torso joints.
 			low = Vector3(-0.6, -0.25, -0.25)
 			high = -low
-		elif name == "Head":
+		elif nm == "Head":
 			low = Vector3(-0.65,-0.8,-0.5)
 			high = -low
 		joint.node_a = joint.get_path_to(bodies[part[1]])
-		joint.node_b = joint.get_path_to(bodies[name])
+		joint.node_b = joint.get_path_to(bodies[nm])
 		# Shoulder/spine bones between simulated parts move the attachment point.
 		# Match their captured positions without redefining anatomical angle limits.
 		var parent_pose: Transform3D = poses[part[1]]
-		var child_pose: Transform3D = poses[name]
+		var child_pose: Transform3D = poses[nm]
 		var parent_rest: Transform3D = rests[part[1]]
-		var child_rest: Transform3D = rests[name]
+		var child_rest: Transform3D = rests[nm]
 		var parent_anchor := parent_pose.affine_inverse() * child_pose.origin
-		anchors[name] = parent_anchor
+		anchors[nm] = parent_anchor
 		var frame_a := Transform3D(parent_rest.basis.inverse() * actor.global_basis, parent_anchor)
 		var frame_b := Transform3D(child_rest.basis.inverse() * actor.global_basis, Vector3.ZERO)
-		if name.ends_with("ForeArm") or (name.ends_with("Leg") and not name.ends_with("UpLeg")):
+		if nm.ends_with("ForeArm") or (nm.ends_with("Leg") and not nm.ends_with("UpLeg")):
 			var upper := (child_pose.origin - parent_pose.origin).normalized()
 			var lower := (actor.joint(part[2]).origin - child_pose.origin).normalized()
 			var hinge := upper.cross(lower)
@@ -135,11 +135,11 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 				frame_a.basis = parent_pose.basis.inverse() * parent_frame
 				frame_b.basis = child_pose.basis.inverse() * child_frame
 				# Godot's angular limits use the opposite sign to this frame's rotation.
-				var lateral := 0.08 if name.ends_with("ForeArm") else 0.04
+				var lateral := 0.08 if nm.ends_with("ForeArm") else 0.04
 				low = Vector3(-2.4, -lateral, -lateral)
 				high = Vector3(0.03, lateral, lateral)
 		var rid := joint.get_rid()
-		PhysicsServer3D.joint_make_generic_6dof(rid, bodies[part[1]].get_rid(), frame_a, bodies[name].get_rid(), frame_b)
+		PhysicsServer3D.joint_make_generic_6dof(rid, bodies[part[1]].get_rid(), frame_a, bodies[nm].get_rid(), frame_b)
 		PhysicsServer3D.joint_disable_collisions_between_bodies(rid, true)
 		for axis in 3:
 			PhysicsServer3D.generic_6dof_joint_set_flag(rid, axis, PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_LINEAR_LIMIT, true)
@@ -155,22 +155,22 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		if part[1] != "": bodies[part[0]].add_collision_exception_with(bodies[part[1]])
 	var blast_center := Vector3.ZERO
 	var total_mass := 0.0
-	for name in bodies:
-		var body: RigidBody3D = bodies[name]
-		blast_center += (poses[name] * body.get_child(0).position) * body.mass
+	for nm in bodies:
+		var body: RigidBody3D = bodies[nm]
+		blast_center += (poses[nm] * body.get_child(0).position) * body.mass
 		total_mass += body.mass
 	blast_center /= total_mass
 	var blast_spin := Vector3.UP.cross(impulse) * 0.35 if kind == 1 else Vector3.ZERO
-	for name in bodies:
-		var body: RigidBody3D = bodies[name]
-		body.global_transform = poses[name]
-		body.linear_velocity = ImpactResponse.death_velocity(travel, impulse, kind, "torso" if name == "Spine2" else name)
-		body.angular_velocity = actor.limb_spin.get(name, Vector3.ZERO)
-		body.linear_velocity += actor.limb_velocity.get(name, Vector3.ZERO) + body.angular_velocity.cross(body.global_basis * body.get_child(0).position)
+	for nm in bodies:
+		var body: RigidBody3D = bodies[nm]
+		body.global_transform = poses[nm]
+		body.linear_velocity = ImpactResponse.death_velocity(travel, impulse, kind, "torso" if nm == "Spine2" else nm)
+		body.angular_velocity = actor.limb_spin.get(nm, Vector3.ZERO)
+		body.linear_velocity += actor.limb_velocity.get(nm, Vector3.ZERO) + body.angular_velocity.cross(body.global_basis * body.get_child(0).position)
 		# A whole-body spin needs matching tangential motion at each limb's center of mass.
 		body.linear_velocity += blast_spin.cross(body.global_transform * body.get_child(0).position - blast_center)
 		body.angular_velocity += blast_spin
-		handoff_error = maxf(handoff_error, body.global_position.distance_to((poses[name] as Transform3D).origin))
+		handoff_error = maxf(handoff_error, body.global_position.distance_to((poses[nm] as Transform3D).origin))
 	# The rifle is a separate object after the trigger hand releases it.
 	weapon_body = RigidBody3D.new()
 	weapon_body.mass = 3.5

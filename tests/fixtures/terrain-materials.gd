@@ -20,20 +20,20 @@ func _ready() -> void:
 		assert(array.has_mipmaps() and array.get_format() == Image.FORMAT_RGBA8, "All packed channels and distant filtering must survive import")
 		var names: Array = Atmosphere.TERRAIN_MATERIALS + [""] + Atmosphere.MEADOW_MATERIALS + Atmosphere.DETAIL_MATERIALS + Atmosphere.TRACK_MATERIALS
 		for layer in names.size():
-			var name: String = names[layer]
-			if name == "":
+			var nm: String = names[layer]
+			if nm == "":
 				continue  # (the shore gravel, checked below)
 			var suffix := "color_height" if channel == 0 else "surface"
-			var folder := "town" if name in Atmosphere.TRACK_MATERIALS else "terrain"
-			var path := "res://assets/%s/%s_%s.png" % [folder, name, suffix]
-			var original := Image.new()
-			assert(original.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK)
+			var folder := "town" if nm in Atmosphere.TRACK_MATERIALS else "terrain"
+			var path := "res://assets/%s/%s_%s.png" % [folder, nm, suffix]
+			var original2 := Image.new()
+			assert(original2.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK)
 			var texture: Texture2D = load(path)
-			var imported := texture.get_image()
+			var imported2 := texture.get_image()
 			for p in [Vector2i(9, 23), Vector2i(511, 800), Vector2i(901, 107)]:
-				assert(original.get_pixelv(p) == imported.get_pixelv(p), "Import must not repair alpha: it contains height or roughness")
+				assert(original2.get_pixelv(p) == imported2.get_pixelv(p), "Import must not repair alpha: it contains height or roughness")
 			if DisplayServer.get_name() != "headless":
-				assert(array.get_layer_data(layer).get_data() == imported.get_data(), "Array layers must preserve the packed channels and mip levels")
+				assert(array.get_layer_data(layer).get_data() == imported2.get_data(), "Array layers must preserve the packed channels and mip levels")
 		var gravel_path := "res://assets/town/gravelly_sand_color.jpg" if channel == 0 else "res://assets/town/gravelly_sand_surface.png"
 		var gravel: Texture2D = load(gravel_path)
 		var grains := gravel.get_image()
