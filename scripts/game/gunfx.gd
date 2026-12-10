@@ -16,11 +16,11 @@ const MUZZLE := {
 	"pistol": [0.07, 0.15, 0.07, 0.03, 0.4, 0.12, 0.75, 0.55, 0.0, 380.0, 0.025],
 	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.3, 800.0, 0.045],
 	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.15, 420.0, 0.04],
-	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.34, 780.0, 0.055],
-	"minigun": [0.13, 0.36, 0.13, 0.03, 1.0, 0.3, 0.9, 0.3, 0.34, 820.0, 0.05],
-	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.34, 850.0, 0.075],
+	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.65, 780.0, 0.055],
+	"minigun": [0.17, 0.55, 0.16, 0.03, 1.0, 0.3, 0.9, 0.3, 0.8, 820.0, 0.05],
+	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.5, 850.0, 0.075],
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
-	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.5, 950.0, 0.07],
+	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.8, 950.0, 0.1],
 }
 ## Tracer colours: a burning red for the Coalition's rounds, a hotter orange
 ## for the Rebels' (green Soviet-pattern tracer read as a laser on screen),
@@ -232,6 +232,10 @@ func _process(dt: float) -> void:
 	now += dt
 	for m in _mats:
 		m.set_shader_parameter("now", now)
+	var fd := 0.0
+	if world.cam and world.cam.cam.current:
+		fd = world.cam.cam.global_position.distance_to(world.cam.focus_pos)
+	(_tr.mi.material_override as ShaderMaterial).set_shader_parameter("focus_d", fd)
 	# the see-through layers sort against the other smoke and flames as if
 	# they stood where the camera is looking
 	if world.cam:
@@ -521,15 +525,17 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 	var fx := Settings.fx_mult()
 	var rk := minf(read_k(cam_d), 2.6)  # (a flash is a light: it reads sooner than dust)
 	var fr: float = m[0] * rk * 1.5
-	var fl: float = m[1] * rk
+	var fl: float = m[1] * rk * 1.3
 	var fw: float = m[2] * rk
 	var life: float = m[3] * 1.4  # (held two frames: one reads as a flicker)
 	var s: float = m[5]
-	var k := randf_range(0.8, 1.2)
-	flame(p, dir * fl * randf_range(0.75, 1.25), fw * k, life, HOT)
+	var k := randf_range(0.75, 1.3)
+	if cam_d < 3.5:
+		return  # (a gun fired from right by the lens: its flash would only blot the view)
+	flame(p, dir * fl * randf_range(0.6, 1.4), fw * k, life, HOT)
 	# (close in, a flash this size and bright fills the view: it's the
 	# flame that should read, the flash only light round it)
-	flash(p + dir * fr * 0.5, fr * k * (0.8 if cam_d < 30.0 else 1.25), life * 0.8, HOT)
+	flash(p + dir * fr * 0.5, fr * k * (0.55 if cam_d < 30.0 else 0.8), life * 0.8, HOT)
 	# a white-hot core where the gas leaves the bore, the heart of the flash
 	flash(p + dir * fr * 0.2, fr * k * 0.45, life * 0.5, Color(1.0, 0.86, 0.62, 1.0))
 	if cam_d > 140.0:
@@ -541,12 +547,14 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 		var sl := fl * randf_range(0.3, 0.45)
 		flame(p + dir * 0.03, (side + dir * 0.35).normalized() * sl, fw * 0.6, life * 0.8, HOT)
 		flame(p + dir * 0.03, (-side + dir * 0.35).normalized() * sl, fw * 0.6, life * 0.8, HOT)
-	elif randf() < 0.5:
-		# the flash hider's prongs split it into a little star of petals
+	else:
+		# the flash hider's prongs split it into a star of petals, never twice
+		# the same: three or four, turned any way, each its own length
 		var r0 := randf() * TAU
-		for i in 3:
-			var pd := (dir + side.rotated(dir, r0 + i * TAU / 3.0) * 0.7).normalized()
-			flame(p, pd * fl * randf_range(0.25, 0.38), fw * 0.4, life * 0.6, HOT)
+		var np := 3 + int(randf() < 0.5)
+		for i in np:
+			var pd := (dir + side.rotated(dir, r0 + i * TAU / float(np) + randf_range(-0.3, 0.3)) * randf_range(0.5, 0.9)).normalized()
+			flame(p, pd * fl * randf_range(0.2, 0.5), fw * randf_range(0.3, 0.5), life * 0.6, HOT)
 	if cam_d < 90.0:
 		light(p + dir * 0.3, float(m[4]) * 2.2, 4.0 + float(m[4]) * 4.0)
 	if cam_d < 110.0 and randf() < fx:
@@ -555,6 +563,9 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 		if randf() < 0.75:
 			# the haze that hangs round a gun and builds over a burst
 			puff(p + dir * 0.25 * sqrt(s), dir * randf_range(0.6, 1.4) * sqrt(s) + _jit(0.15), 0.03 + 0.06 * s, (0.35 + 0.6 * s) * randf_range(0.8, 1.2) * sqrt(rk), randf_range(1.8, 3.0), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.1 + 0.07 * minf(s, 1.5)), 2.5, 0.25)
+	if s >= 0.6 and cam_d < 110.0 and randf() < fx:
+		# a heavy gun's blast: a thick grey cloud out of the muzzle that hangs
+		puff(p + dir * 0.4, dir * randf_range(3.0, 5.0) + _jit(0.3), 0.15 * s, (0.7 + 0.5 * s) * sqrt(rk), randf_range(1.6, 2.6), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.22), 4.0, 0.25)
 	var gy := ground_y(p)
 	var fd := Defs.flat(dir)
 	if cam_d < 100.0 and p.y - gy < (0.5 if fl < 0.7 else 1.6) and fd.length() > 0.3 and randf() < 0.6 * fx:
@@ -571,7 +582,7 @@ func muzzle(p: Vector3, dir: Vector3, kind: String, cam_d: float, breech := Vect
 			# heavy gun's cases drop out underneath and tumble off the deck)
 			port = breech + right * 0.06 * bs
 			bv = (right * randf_range(1.4, 2.6) + Vector3(0, randf_range(0.8, 2.0), 0)) / sqrt(bs) - dir * randf_range(0.1, 0.5)
-		chunk(port, bv, Vector3(0.011, 0.011, 0.04) * bs, randf_range(16.0, 26.0), BRASS, gy, 26.0 / sqrt(bs), 0.4, 0.0, true)
+		chunk(port, bv, Vector3(0.011, 0.011, 0.04) * bs * 2.4 * sqrt(rk), randf_range(16.0, 26.0), BRASS, gy, 26.0 / sqrt(bs), 0.4, 0.0, true)
 		if breech.is_finite() and kind in ["mg", "hmg"] and randf() < 0.6:
 			# the belt's link, freed as its round is stripped, falls out the left
 			chunk(breech - right * 0.05 * bs, -right * randf_range(0.6, 1.4) + Vector3(0, randf_range(0.2, 0.8), 0), Vector3(0.02, 0.004, 0.012) * bs, randf_range(12.0, 20.0), LINK, gy, 18.0, 0.5, 0.0, true)
@@ -611,12 +622,12 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		var dark := darkness()
 		# (by day a tracer is still plain to see, a hot orange-red dash going
 		# away; it's at dusk and after that it turns into a streak of light)
-		col.a *= lerpf(0.75, 0.55, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
+		col.a *= lerpf(1.0, 0.55, dark)  # (in the dark a bright one burns out white on the eye: dimmer keeps it red)
 		# (lit for the length it covers while the eye holds it, a sixtieth or so)
 		# (what the eye holds of it: the ground it covers in most of a frame, a dim
 		# fading trail behind the bright head, so it can be followed from the
 		# gun to where it strikes rather than jumping across the view)
-		var lit := 0.026 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15)
+		var lit := 0.06 * lerpf(1.25, 1.0, dark) * randf_range(0.85, 1.15) * (1.6 if kind == "minigun" else 1.0)
 		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
@@ -799,7 +810,7 @@ func wp_burst(p: Vector3, cam_d: float) -> void:
 func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, delay := 0.0) -> void:
 	var q := clampf(1.3 - cam_d / 140.0, 0.3, 1.0) * Settings.fx_mult()
 	var mark_cal := cal
-	cal *= 1.5 * read_k(cam_d)  # (over life size, to read from where the camera is)
+	cal *= 2.0 * read_k(cam_d)  # (over life size, to read from where the camera is)
 	var gy := ground_y(p)
 	var sc := sqrt(cal)
 	var sv := sqrt(mark_cal * 1.1)  # (what's thrown out flies at its real speed, however big it's drawn)
@@ -831,7 +842,7 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 				var sd := Vector3(cos(r0 + i * TAU / 4.0), 0.12, sin(r0 + i * TAU / 4.0))
 				puff(p + Vector3(0, 0.04, 0), sd * randf_range(2.5, 4.0) * sv, 0.05 * cal, randf_range(0.22, 0.32) * cal, randf_range(0.7, 1.1), Color(SOIL.r * 0.75, SOIL.g * 0.75, SOIL.b * 0.75, 0.6), 6.0, 0.03, 0.0, 0.5, delay)
 			# and the dust it leaves hanging, drifting off on the wind
-			puff(p + Vector3(0, 0.1, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.45, 0.65) * cal, randf_range(2.4, 3.4), Color(SOIL.r * 0.7, SOIL.g * 0.7, SOIL.b * 0.7, 0.5), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
+			puff(p + Vector3(0, 0.25, 0), d * 0.6 + _jit(0.2), 0.1 * cal, randf_range(0.45, 0.65) * cal, randf_range(3.0, 4.5), Color(SOIL.r * 0.7, SOIL.g * 0.7, SOIL.b * 0.7, 0.55), 2.0, 0.12, 0.0, 1.0, delay + 0.03)
 			for i in ng:
 				grit(p + Vector3(0, 0.02, 0), (d + _jit(0.45)).normalized() * randf_range(2.5, 6.5) * sv, randf_range(0.5, 0.8), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.85), 0.013 * sc, 0.02, 1.6, gy, delay)
 			for i in int(3.0 * q * cal + 2.0):
@@ -847,12 +858,12 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 			for i in ng:
 				grit(p + back * 0.03, (d + _jit(0.55)).normalized() * randf_range(3.5, 8.0) * sv, randf_range(0.35, 0.65), Color(0.42, 0.41, 0.39, 0.85), 0.012 * sc, 0.02, 1.8, gy, delay)
 			for i in int(2.0 * q * cal + 0.8):
-				var ce := randf_range(0.02, 0.04) * sc
-				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sv, Vector3(ce, ce * 0.6, ce * 0.9), randf_range(5.0, 8.0), Color(0.5, 0.49, 0.46) * randf_range(0.8, 1.2), gy, 18.0, 0.35, delay)
-			if randf() < 0.4 + 0.15 * cal:
-				flash(p + back * 0.04, 0.1 * sc, 0.04, Color(1.0, 0.82, 0.55, 1.0), delay)
-				for i in randi_range(3, 5):
-					spark(p + back * 0.03, (d + _jit(0.9)).normalized() * randf_range(4.0, 9.0), randf_range(0.1, 0.25), HOT, 0.008, 0.016, 2.0, 9.8, gy, delay)
+				var ce := randf_range(0.03, 0.06) * sc
+				chunk(p + back * 0.05, (d + _jit(0.7)) * randf_range(2.5, 5.5) * sv, Vector3(ce, ce * 0.6, ce * 0.9), randf_range(6.0, 10.0), Color(0.42, 0.41, 0.38) * randf_range(0.8, 1.2), gy, 18.0, 0.35, delay)
+			flash(p + back * 0.04, 0.16 * sc, 0.09, Color(1.0, 0.82, 0.55, 1.0), delay)
+			if randf() < 0.55 + 0.15 * cal:
+				for i in randi_range(4, 7):
+					spark(p + back * 0.03, (d + _jit(0.9)).normalized() * randf_range(5.0, 11.0), randf_range(0.12, 0.3), HOT, 0.018, 0.03, 2.0, 9.8, gy, delay)
 		Fx.HIT_SAND:
 			# sandbags and packed earth: a dry burst of sand and dust, no chips
 			var d := (back * 0.8 + up * 0.6).normalized()
@@ -882,9 +893,9 @@ func impact(kind: int, p: Vector3, back: Vector3, cal: float, cam_d: float, dela
 		Fx.HIT_METAL:
 			# sparks sprayed off the plate, a white-hot glint, a wisp of smoke
 			var rd := (back + _jit(0.5)).normalized()
-			flash(p + back * 0.04, 0.14 * sc, 0.045, Color(1.0, 0.82, 0.55, 1.0), delay)
+			flash(p + back * 0.04, 0.2 * sc, 0.09, Color(1.0, 0.82, 0.55, 1.0), delay)
 			for i in maxi(5, int(12.0 * q * sc + 0.5)):
-				spark(p + back * 0.03, (rd + _jit(0.85)).normalized() * randf_range(4.0, 13.0) * sv, randf_range(0.15, 0.55), HOT, 0.01, 0.024, 1.6, 9.8, gy, delay)
+				spark(p + back * 0.03, (rd + _jit(0.85)).normalized() * randf_range(4.0, 13.0) * sv, randf_range(0.2, 0.6), HOT, 0.02, 0.04, 1.6, 9.8, gy, delay)
 			puff(p + back * 0.08, back * 0.5 + _jit(0.25), 0.03, randf_range(0.18, 0.28) * cal, randf_range(0.8, 1.2), Color(0.42, 0.41, 0.4, 0.22), 3.5, 0.25, 0.0, 0.8, delay)
 			if cam_d < 100.0:
 				for i in int(2.0 * q * sc):
@@ -927,7 +938,7 @@ func mark(kind: int, p: Vector3, n: Vector3, cal: float, cam_d: float, delay := 
 	t = t.rotated(nn, randf() * TAU)
 	var b := nn.cross(t)
 	# (a little over life size from the battle camera, or it's a pixel)
-	var size := (0.16 if kind == Fx.HIT_DIRT else 0.11) * sqrt(cal) * randf_range(0.8, 1.25) * pow(read_k(cam_d), 0.7)
+	var size := (0.26 if kind == Fx.HIT_DIRT else 0.17) * sqrt(cal) * randf_range(0.8, 1.25) * pow(read_k(cam_d), 0.8)
 	var deep := 0.55 if kind == Fx.HIT_DIRT else 0.85
 	_mk.put(Transform3D(Basis(t * size, b * size, nn), p + nn * 0.012), col, Color(_t0() + delay, MARK_LIFE, randf(), deep))
 
@@ -1000,11 +1011,12 @@ func cannon_strike(p: Vector3, cam_d: float) -> void:
 ## alone: what the gunner sees through his sight as a round "on".
 func autocannon_burst(p: Vector3, cam_d: float, in_air: bool) -> void:
 	var q := clampf(1.3 - cam_d / 220.0, 0.35, 1.0) * Settings.fx_mult()
+	var rk := clampf(read_k(cam_d) * 0.6, 1.0, 2.2)  # (drawn bigger from far off, to read)
 	var gy := ground_y(p)
 	var up := Vector3.UP
 	var at := p if in_air else Vector3(p.x, gy + 0.12, p.z)
-	flash(at + up * 0.15, 0.75, 0.045, Color(1.0, 0.88, 0.62, 1.0))
-	flash(at + up * 0.15, 1.6, 0.08, Color(1.0, 0.72, 0.42, 0.25))
+	flash(at + up * 0.15, 0.75 * rk, 0.06, Color(1.0, 0.88, 0.62, 1.0))
+	flash(at + up * 0.15, 1.6 * rk, 0.09, Color(1.0, 0.72, 0.42, 0.25))
 	# the fragments: the shell's case breaking up, out fast and low, a few of
 	# them still glowing; in the air they go every way
 	for i in maxi(3, int(8.0 * q)):
@@ -1020,15 +1032,21 @@ func autocannon_burst(p: Vector3, cam_d: float, in_air: bool) -> void:
 	puff(at + up * 0.7, up * 0.6 + _jit(0.3), 0.4, randf_range(2.0, 2.6), randf_range(3.5, 5.0), Color(0.24, 0.23, 0.21, 0.55), 2.0, 0.3, 0.0, 1.0, 0.08)
 	if in_air:
 		return
-	# the earth it throws: a short fan, not the tall spike of a solid shot
+	# the earth it throws: a fan of it, and a dark column straight up out of
+	# the hole, so a burst walking along the ground reads as a line of them
 	var earth := SOIL.lerp(SOIL_GRIT, 0.5)
+	for i in 3:
+		puff(at, (up * 4.0 + _jit(0.5)).normalized() * randf_range(14.0, 22.0), 0.25 * rk, randf_range(0.8, 1.2) * rk, randf_range(1.0, 1.5), Color(earth.r * 0.6, earth.g * 0.6, earth.b * 0.6, 0.9), 5.0, 0.0, 3.0, 0.3)
+	for i in maxi(2, int(3.0 * q + 0.5)):
+		var ce := randf_range(0.05, 0.1) * rk
+		chunk(at + up * 0.1, (up + _jit(0.8)).normalized() * randf_range(5.0, 10.0), Vector3(ce, ce * 0.8, ce), randf_range(5.0, 9.0), Color(0.2, 0.16, 0.11) * randf_range(0.8, 1.15), gy, 14.0, 0.4)
 	for i in maxi(2, int(5.0 * q + 0.5)):
 		var d := (up + _jit(0.75)).normalized()
-		puff(at, d * randf_range(7.0, 15.0), 0.2, randf_range(0.7, 1.05), randf_range(0.9, 1.4), Color(earth.r, earth.g, earth.b, 0.85), 4.5, 0.0, 3.0, 0.4)
+		puff(at, d * randf_range(7.0, 15.0), 0.2 * rk, randf_range(0.7, 1.05) * rk, randf_range(0.9, 1.4), Color(earth.r, earth.g, earth.b, 0.85), 4.5, 0.0, 3.0, 0.4)
 	for i in maxi(3, int(10.0 * q)):
 		grit(at, (up * randf_range(0.4, 1.0) + _jit(0.8)).normalized() * randf_range(4.0, 11.0), randf_range(0.5, 1.0), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.9), 0.014, 0.03, 1.2, gy)
 	# and the dust it leaves, settling round a blackened scrape
-	puff(at + up * 0.3, _jit(0.6) + up * 0.3, 0.5, randf_range(1.8, 2.6), randf_range(5.0, 8.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.35), 1.6, 0.1, 0.0, 1.0, 0.15)
+	puff(at + up * 0.3, _jit(0.6) + up * 0.3, 0.5 * rk, randf_range(1.8, 2.6) * rk, randf_range(5.0, 8.0), Color(SOIL.r, SOIL.g, SOIL.b, 0.35), 1.6, 0.1, 0.0, 1.0, 0.15)
 
 
 ## A shell or a rocket striking armour plate: for an instant the steel at
@@ -1162,6 +1180,7 @@ const TRACER_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 uniform float now = 0.0;
+uniform float focus_d = 50.0;  // how far the camera stands from what it looks at
 varying vec4 v_col;
 varying float v_k;
 varying vec2 v_lw;  // the streak's length behind the head, and the room left in front of it (in widths)
@@ -1189,27 +1208,27 @@ void vertex() {
 		// never longer on the screen than MAX_PX: a round crossing the view
 		// fast is a short comet, not a line drawn across half of it
 		vec3 d0 = span / total;
-		// a round coming at the camera: draw it only up to a metre in front of
+		// a round coming at the camera: draw it only up to 2.5 m in front of
 		// the lens (past that it's flown by), or its last stretch projects
 		// across the whole view as a beam and the cap below can't see it
 		float zh = -(VIEW_MATRIX * vec4(from + d0 * head, 1.0)).z;
 		float zt = -(VIEW_MATRIX * vec4(from + d0 * tail, 1.0)).z;
 		// (either end: a round flying away from a gun behind the camera has
 		// its tail there)
-		if (PROJECTION_MATRIX[3][3] < 0.5 && (zh < 1.0 || zt < 1.0)) {
-			if (zh < 1.0 && zt < 1.0) {
+		if (PROJECTION_MATRIX[3][3] < 0.5 && (zh < 2.5 || zt < 2.5)) {
+			if (zh < 2.5 && zt < 2.5) {
 				head = tail;  // (all of it by the camera: not drawn)
-			} else if (zh < 1.0) {
-				head = tail + (head - tail) * (zt - 1.0) / max(zt - zh, 1e-4);
+			} else if (zh < 2.5) {
+				head = tail + (head - tail) * (zt - 2.5) / max(zt - zh, 1e-4);
 			} else {
-				tail = head - (head - tail) * (zh - 1.0) / max(zh - zt, 1e-4);
+				tail = head - (head - tail) * (zh - 2.5) / max(zh - zt, 1e-4);
 			}
 		}
 		vec4 ch = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * head, 1.0));
 		vec4 ct = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(from + d0 * tail, 1.0));
 		if (ch.w > 0.01 && ct.w > 0.01) {
 			float lpx = length((ch.xy / ch.w - ct.xy / ct.w) * VIEWPORT_SIZE * 0.5);
-			float max_px = (leaving ? 0.3 : 0.16) * VIEWPORT_SIZE.y;
+			float max_px = (leaving ? 0.34 : 0.26) * VIEWPORT_SIZE.y;
 			if (lpx > max_px) {
 				tail = head - (head - tail) * max_px / lpx;
 			}
@@ -1227,6 +1246,14 @@ void vertex() {
 		float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		float w = max(prm.y, px * 4.2);
 		v_k = clamp(prm.y / w, 0.4, 1.0);
+		// a round that has flown on past the fight toward the camera fades out
+		// before the foreground: drawn there it's a long bright line across the
+		// bottom of the view that ends nowhere near any strike the eye can see
+		// (only from the battle camera: through a man's or a gunner's own
+		// eyes focus_d is 0 and nothing fades)
+		if (focus_d > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) {
+			v_k *= smoothstep(0.35 * focus_d, 0.7 * focus_d, depth);
+		}
 		// from a little in front of the head (room for its glow) back to the
 		// end of the tail
 		float ahead = 2.5 * w;
@@ -1237,7 +1264,7 @@ void vertex() {
 		float sl = length(side);
 		side = sl > 1e-5 ? side / sl : INV_VIEW_MATRIX[0].xyz;
 		// wide at the head, narrowing to the tail
-		wp = p + side * (UV.x - 0.5) * w * mix(7.0, 2.0, UV.y);
+		wp = p + side * (UV.x - 0.5) * w * mix(4.0, 2.0, UV.y);
 	}
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 }
@@ -1247,14 +1274,17 @@ void fragment() {
 	// streak the eye keeps of where it was a moment ago, thinning and dimming
 	// to nothing: a comet, not a bar of light. Measured in widths, so the
 	// head stays round however long the streak.
-	float xw = (UV.x * 2.0 - 1.0) * mix(3.5, 1.0, UV.y);
+	float xw = (UV.x * 2.0 - 1.0) * mix(2.0, 1.0, UV.y);
 	float yw = UV.y * (v_lw.x + v_lw.y) - v_lw.y;  // widths behind the head (in front of it: negative)
 	float r2 = xw * xw + yw * yw;
 	float t = clamp(yw / max(v_lw.x, 0.001), 0.0, 1.0);
-	float trail = exp(-xw * xw / 0.25) * (1.0 - t) * (1.0 - t) * (1.0 - t) * step(0.0, yw);
-	float ball = exp(-r2 / 0.35);
-	float glow = exp(-r2 / 3.0);
-	vec3 c = v_col.rgb * (trail * 0.22 + ball + glow * 0.45) + vec3(1.0, 0.7, 0.4) * ball * ball * 0.2;
+	// (a hair-thin line, brightest just behind the head and gone by the tail;
+	// the head barely wider than the line, with only a breath of glow: a big
+	// ball on an even bar reads as a blaster bolt)
+	float trail = exp(-xw * xw / 0.1) * (1.0 - t) * (1.0 - t) * (1.0 - t) * step(0.0, yw);
+	float ball = exp(-r2 / 0.18);
+	float glow = exp(-r2 / 1.5);
+	vec3 c = v_col.rgb * (trail * 0.5 + ball + glow * 0.12) + vec3(1.0, 0.7, 0.4) * ball * ball * 0.2;
 	ALBEDO = c * v_col.a * v_k;
 	ALPHA = 1.0;
 }
@@ -1534,9 +1564,11 @@ void vertex() {
 			side = sl > 1e-5 ? side / sl : INV_VIEW_MATRIX[0].xyz;
 			float depth = PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : max(-(VIEW_MATRIX * vec4(a, 1.0)).z, 0.1);
 			float px = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-			float w = max(prm.y, px * 1.2);
+			// (a spark is a point of light: it stays bright a few pixels across
+			// from the battle camera, where a grain of dirt only dims)
+			float w = max(prm.y, px * (grit ? 1.2 : 2.2));
 			float u = age / life;
-			v_k = clamp(prm.y / w, 0.3, 1.0) * (grit ? 1.0 - smoothstep(0.7, 1.0, u) : 1.0 - u * u);
+			v_k = clamp(prm.y / w, grit ? 0.3 : 0.75, 1.0) * (grit ? 1.0 - smoothstep(0.7, 1.0, u) : 1.0 - u * u);
 			wp = a + side * (UV.x - 0.5) * w * 2.0;
 		}
 	}

@@ -54,6 +54,16 @@ scenarioTests([
     },
   },
   {
+    scenario: "mgfire",
+    seed: 1,
+    secs: 20,
+    does: "a Humvee's .50, a strike car's minigun and a technical's gun keep firing on men frozen in the open",
+    check: async (f) => {
+      f.atLeast("t0_shots", 100, "the Coalition's mounted guns fired long bursts");
+      f.atLeast("t1_shots", 30, "and the technical fired back");
+    },
+  },
+  {
     scenario: "convoy",
     seed: 1,
     secs: 30,
