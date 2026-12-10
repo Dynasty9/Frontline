@@ -2150,10 +2150,10 @@ func _rpc_mission(d: Dictionary) -> void:
 
 
 ## (view) The water's surface, and everything that draws differently by it.
-func _water_view() -> void:
+func _water_view(air_later := false) -> void:
 	if not has_view or water.is_empty() or atmo == null:
 		return
-	atmo.build_water(water)
+	atmo.build_water(water, air_later)
 	if hud and hud.has_method("refresh_minimap"):
 		hud.refresh_minimap()
 
@@ -2522,7 +2522,7 @@ func _load_tick_steps() -> void:
 			# (a part a frame: the carved banks, the roads, the water's meshes)
 			_ground_done(_ground_part)
 			_ground_part += 1
-			if _ground_part < 3:
+			if _ground_part < 4:
 				return
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
@@ -2720,8 +2720,8 @@ var _ground_part := 0  # (loading) which part of _ground_done is next
 
 
 ## The ground laid (the worker done): `part` 0 the water's carved banks and
-## the bridges' decks, 1 the roads, 2 the water's meshes, each its own frame
-## while loading.
+## the bridges' decks, 1 the roads, 2 the water's meshes, 3 the air's survey
+## of them, each its own frame while loading.
 func _ground_done(part := -1) -> void:
 	var t0 := Time.get_ticks_usec()
 	if part <= 0:
@@ -2757,8 +2757,16 @@ func _ground_done(part := -1) -> void:
 		if part == 1:
 			return
 		t0 = Time.get_ticks_usec()
-	_water_view()
-	_ground_part_ms("water view", t0)
+	if part < 0 or part == 2:
+		_water_view(part == 2)
+		_ground_part_ms("water view", t0)
+		if part == 2:
+			return
+		t0 = Time.get_ticks_usec()
+	# (the air's wind and rain over the water and ground: a frame of its own)
+	if has_view and not water.is_empty() and atmo != null and atmo.air and part == 3:
+		atmo.air.survey()
+		_ground_part_ms("air survey", t0)
 
 
 func _ground_part_ms(what: String, t0: int) -> void:

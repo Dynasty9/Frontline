@@ -158,8 +158,9 @@ func check_camera_residency() -> void:
 	viewport.add_child(world.cam)
 	camera.current = true
 	world.loaded = true
-	# (a frame first, so the one checked isn't also the view's first, which
-	# pays for setting up and can run past the frame's budget on a busy runner)
+	# (what the frame shows is checked, not how fast: on a busy runner the
+	# frame's camera work alone could use up the 6 ms, and the crowd waited)
+	view.visible_budget_us = 1_000_000
 	view._process(0.016)
 	var crowd: Array[ViewStub] = []
 	for i in 8:
