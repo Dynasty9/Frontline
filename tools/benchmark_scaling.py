@@ -44,6 +44,7 @@ p.add_argument("--exported", action="store_true")
 p.add_argument("--details", action="store_true", help="Time individual soldier methods; adds profiling overhead")
 p.add_argument("--rendered", action="store_true")
 p.add_argument("--nohud", action="store_true", help="Hide the HUD to isolate its rendering cost")
+p.add_argument("--tail", type=int, default=None, help="Seconds the game runs on after the measurement before it quits (default 15, 60 with --draw-census; a slow renderer's census needs far more)")
 p.add_argument("--draw-census", action="store_true", help="After the measurement, attribute draw calls to the scripts that own them (client.draws.json)")
 p.add_argument("--require-target", action="store_true", help="Require --rendered with measured frames at most 16.67 ms and simulation ticks at most 33.33 ms")
 p.add_argument("--local-server", action="store_true")
@@ -81,7 +82,7 @@ cmd += ["--", "--novsync", "--set=fps_cap:0", "--scenario=stress", f"--units={a.
         f"--preset={a.preset}",
         f"--vehicles={a.vehicles}",
         f"--stress-mode={a.mode}", f"--seed={a.seed}", "--team=-1", f"--perf-at={a.warmup}",
-        f"--perf-json={report_path}", f"--perf-duration={a.duration}", f"--quit-after={a.warmup+a.duration+(60 if a.draw_census else 15)}", "--focus=0,0", f"--zoom={a.zoom}"]
+        f"--perf-json={report_path}", f"--perf-duration={a.duration}", f"--quit-after={a.warmup+a.duration+(a.tail if a.tail is not None else (60 if a.draw_census else 15))}", "--focus=0,0", f"--zoom={a.zoom}"]
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as port_socket:
     port_socket.bind(("127.0.0.1", 0))
     cmd.append(f"--port={port_socket.getsockname()[1]}")

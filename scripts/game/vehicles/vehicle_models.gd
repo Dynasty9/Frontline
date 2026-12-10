@@ -425,6 +425,8 @@ static func _bake_part(bake: Mats.Bake, pt: Array) -> void:
 func _merge_holder(n: Node3D, off: Vector3) -> void:
 	var before := n.get_child_count()
 	Mats.merge_static(n, [blur] if blur else [], false, false, true)
+	if not wreck and n in wheels:
+		_drum_shadow(n)
 	for i in range(before, n.get_child_count()):
 		var mi := n.get_child(i) as MeshInstance3D
 		if mi and off != Vector3.ZERO and not mi.has_meta(&"shadow_proxy"):
@@ -433,6 +435,90 @@ func _merge_holder(n: Node3D, off: Vector3) -> void:
 		for child in n.get_children():
 			if child is MeshInstance3D and (child as MeshInstance3D).mesh is ArrayMesh and not child.has_meta(&"shadow_proxy"):
 				Mats.set_inst(child, &"armour_section", 0.0 if n == root else 1.0)
+
+
+## A running wheel casts its shadow from a plain drum of its size, shadows
+## only, not from its tyre: two to three thousand triangles of tread,
+## shoulders and lettering a wheel, drawn into every shadow cascade, for a
+## shadow mostly lost under the hull's own. At four to eight wheels a
+## vehicle that was a third of its shadow. A wheel turns about X; a
+## propeller (in `wheels` too, turning about Z) isn't round about X, and
+## keeps the shadow it had.
+func _drum_shadow(n: Node3D) -> void:
+	var box := AABB()
+	var meshes: Array[MeshInstance3D] = []
+	for child in n.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		meshes.append(mi)
+		if not mi.has_meta(&"shadow_proxy"):
+			var b := mi.transform * mi.mesh.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+	var r := maxf(box.size.y, box.size.z) * 0.5
+	if r <= 0.0 or absf(box.size.y - box.size.z) > r * 0.2:
+		return
+	var casts := false
+	for mi in meshes:
+		if mi.has_meta(&"shadow_proxy"):
+			casts = true
+			n.remove_child(mi)
+			mi.free()
+		elif mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			casts = true
+			Mats._cast_through_proxy(mi, mi.cast_shadow)
+	if casts:
+		var proxy := Mats.shadow_proxy_of(drum_shadow_mesh(r, box.size.x))
+		proxy.position = box.get_center()
+		n.add_child(proxy)
+
+
+static var _drum_shadows := {}
+const DRUM_SHADOW_SIDES := 12
+
+
+## A closed drum about the X axis, `r` round and `w` wide, for a wheel's
+## shadow: 44 triangles. (Made on the CPU: a CylinderMesh's arrays read back
+## would stall the renderer.)
+static func drum_shadow_mesh(r: float, w: float) -> ArrayMesh:
+	var key := Vector2(snappedf(r, 0.005), snappedf(w, 0.005))
+	var made: Variant = _drum_shadows.get(key)
+	if made != null:
+		return made
+	var v := PackedVector3Array()
+	var nr := PackedVector3Array()
+	var hw := key.y * 0.5
+	var ring: Array[Vector2] = []
+	for i in DRUM_SHADOW_SIDES:
+		var a := TAU * float(i) / DRUM_SHADOW_SIDES
+		ring.append(Vector2(cos(a), sin(a)))
+	for i in DRUM_SHADOW_SIDES:
+		var p := ring[i]
+		var q := ring[(i + 1) % DRUM_SHADOW_SIDES]
+		var a0 := Vector3(-hw, p.x * key.x, p.y * key.x)
+		var a1 := Vector3(hw, p.x * key.x, p.y * key.x)
+		var b0 := Vector3(-hw, q.x * key.x, q.y * key.x)
+		var b1 := Vector3(hw, q.x * key.x, q.y * key.x)
+		var out := Vector3(0, p.x + q.x, p.y + q.y).normalized()
+		v.append_array([a0, b0, a1, a1, b0, b1])
+		for k in 6:
+			nr.append(out)
+	for side: float in [-1.0, 1.0]:
+		for i in range(1, DRUM_SHADOW_SIDES - 1):
+			var p0 := Vector3(side * hw, ring[0].x * key.x, ring[0].y * key.x)
+			var p1 := Vector3(side * hw, ring[i].x * key.x, ring[i].y * key.x)
+			var p2 := Vector3(side * hw, ring[i + 1].x * key.x, ring[i + 1].y * key.x)
+			v.append_array([p0, p2, p1] if side > 0.0 else [p0, p1, p2])
+			for k in 3:
+				nr.append(Vector3(side, 0, 0))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nr
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_drum_shadows[key] = am
+	return am
 
 
 ## A model's parts listed (Build's first piece of work) a slice at a time,

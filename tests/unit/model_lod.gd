@@ -12,7 +12,6 @@ const BARE_MAX := 0.05
 ## their triangles that is (December 2026). Lower a share as one gets better,
 ## and take a kind off once it's under BARE_MAX.
 const KNOWN := {
-	"bld/helipad": 0.06,  # (its edge lights and markings, in their own materials)
 	"bld/bunker": 0.10,
 	"bld/camo_net": 0.48,  # (the net itself: a cloth of its own)
 }

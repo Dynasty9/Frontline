@@ -167,7 +167,9 @@ func _render_passes() -> Dictionary:
 ## --draw-census: which parts of the scene the draw calls go on. After the
 ## benchmark's report, hides the drawn instances of one owner (the nearest
 ## script above them: soldier batches, trees, buildings...) at a time for a few
-## frames and writes how many scene and shadow draw calls each was worth.
+## frames and writes how many scene and shadow draw calls each was worth,
+## and how much of the graphics card's time (gpu_ms; FL_CENSUS_BY_GPU sorts
+## by it, FL_CENSUS_SHADOWS takes away only the owner's shadows).
 ## Diagnostic only: the battle carries on underneath, so it is approximate.
 func _draw_census(path: String) -> void:
 	await get_tree().create_timer(4.0).timeout  # (after the benchmark's screenshot)
@@ -197,6 +199,10 @@ func _draw_census(path: String) -> void:
 			(by_owner[key] as Array).append(n)
 		for c in n.get_children():
 			stack.append(c)
+	# FL_CENSUS_SHADOWS: take away only an owner's shadows (what its casting
+	# costs), not the owner itself
+	var shadows_only := OS.has_environment("FL_CENSUS_SHADOWS")
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	for i in 3:
 		await get_tree().process_frame
 	var all := _render_passes()
@@ -237,24 +243,39 @@ func _draw_census(path: String) -> void:
 			surfaces += k
 			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 				casters += k
+		# (each owner against a frame of its own just before: the battle goes on
+		# underneath, and one total taken at the start drifts)
+		var gpu_with := await _census_frames()
+		all = _render_passes()
+		var was := {}
 		for n: Variant in nodes:
 			if is_instance_valid(n):
-				(n as Node3D).visible = false
-		for i in 3:
-			await get_tree().process_frame
+				was[n] = (n as GeometryInstance3D).cast_shadow if shadows_only else (n as Node3D).visible
+				if shadows_only:
+					(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				else:
+					(n as Node3D).visible = false
+		var gpu_without := await _census_frames()
 		var without := _render_passes()
-		for n: Variant in nodes:
+		for n: Variant in was:
 			if is_instance_valid(n):
-				(n as Node3D).visible = true
+				if shadows_only:
+					(n as GeometryInstance3D).cast_shadow = was[n]
+				else:
+					(n as Node3D).visible = was[n]
 		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
 			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
 			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
 			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives),
-			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives)})
+			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives),
+			"gpu_ms": snappedf(gpu_with - gpu_without, 0.01)})
 		for i in 2:
 			await get_tree().process_frame
 	var by_shadow := OS.has_environment("FL_CENSUS_BY_SHADOW")  # (the shadow pass's triangles first: what to give lighter shadows)
+	var by_gpu := OS.has_environment("FL_CENSUS_BY_GPU")  # (the graphics card's time first: what the frame waits on)
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if by_gpu:
+			return float(a.gpu_ms) > float(b.gpu_ms)
 		if by_shadow:
 			return int(a.shadow_primitives) > int(b.shadow_primitives)
 		return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
@@ -269,6 +290,21 @@ func _draw_census(path: String) -> void:
 				merging["unmerged"] = sv.call("unmerged_reasons")
 		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
 	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
+
+
+## A few frames let pass for a change to reach the renderer, then the
+## graphics card's mean time a frame over the next few (ms).
+func _census_frames() -> float:
+	for i in 3:
+		await get_tree().process_frame
+	var sum := 0.0
+	for i in CENSUS_GPU_FRAMES:
+		await get_tree().process_frame
+		sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	return sum / CENSUS_GPU_FRAMES
+
+
+const CENSUS_GPU_FRAMES := 8
 
 
 func _frame_change_report(values: Array[float]) -> Dictionary:
