@@ -1,0 +1,94 @@
+CMD D:\tracy-godot\run\loadfreeze-d\TD\Frontline.console.exe --audio-driver Dummy --resolution 2560x1440 -- --perf=0 --preset=high --novsync --set=fps_cap:0 --local-server --seed=3 --map-size=2048 --quit-after=35 --prewarm=ready --curtain --hitch-log=D:/tracy-godot/run/loadfreeze-d/TD/load.jsonl --hitch-ms=50
+Initialize godot-rust (API v4.6.stable.official, runtime v4.7.2.stable.custom_build, safeguards balanced)
+Godot Engine v4.7.2.stable.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3090
+WARNING: The separate rendering thread feature is experimental. Feel free to try it since it will eventually become a stable feature.
+However, bear in mind that at the moment it can lead to project crashes or instability.
+So, unless you want to test the engine, set the "rendering/driver/threads/thread_model" project setting to 'Safe'.
+   at: Main::setup2 (main\main.cpp:3520)
+
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #0, invalid UID: 'uid://nnhem4car3xh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_0.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #1, invalid UID: 'uid://dnjtadnoq2whd' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_7.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+LOAD view: sky                         29 ms
+LOAD view: ground: material, ring     441 ms
+LOAD view: ground: chunks             116 ms
+LOAD view: ground: trenches           160 ms
+LOAD view: ground: roads               44 ms
+LOAD view: ground                       0 ms
+LOAD view: light probes, clouds        32 ms
+LOAD view: grass                      199 ms
+LOAD view: sky and ground             110 ms
+LOAD view: camera, scenery view         0 ms
+LOAD view: unit marks, men's poses     21 ms
+LOAD view: unit shade                   1 ms
+LOAD view: director, fog, input        39 ms
+LOAD view: hud                         37 ms
+LOAD view: the ground's light baked in 3351 ms
+LOAD view: the first soldier warmed in 9081 ms
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: RendererRD::TextureStorage::_texture_2d_update (servers\rendering\renderer_rd\storage_rd\texture_storage.cpp:1617)
+LOAD view: last waited on: street furniture 33.9 s, light probes 21.0 s, grass 38.7 s, scenery: pieces in view 28.9 s
+LOAD view: Waiting for the map           476 ms in    7 frames
+LOAD view: Street furniture               39 ms in    1 frames
+LOAD view: Shaping the ground            490 ms in   24 frames
+LOAD view: Moving in                    1997 ms in   45 frames
+LOAD view: Taking cover                 4250 ms in 1258 frames
+LOAD view cost: frame wall while warming                 25202.9 ms  x0
+LOAD view cost: vp: scenery construction                 12783.0 ms  x1335
+LOAD view cost: scenery view: requesting+building        10780.1 ms  x1335
+LOAD view cost: models: all structures                    9077.8 ms  x3575
+LOAD view cost: model: structure house_wall               3620.6 ms  x770
+LOAD view cost: scenery view: merging blocks              2000.6 ms  x1335
+LOAD view cost: street furniture (decor)                  1412.2 ms  x1327
+LOAD view cost: model: structure car                      1399.0 ms  x22
+LOAD view cost: model: structure roof                     1185.4 ms  x64
+LOAD view cost: vp: grass                                  976.3 ms  x1248
+LOAD view cost: vp: atmosphere                             954.4 ms  x1335
+LOAD view cost: model: structure depot                     887.5 ms  x2
+LOAD view cost: vp: wildlife                               742.2 ms  x1335
+LOAD view cost: vp: distant soldiers                       641.9 ms  x1335
+LOAD view cost: vp: cosmetic terrain collision             463.6 ms  x1335
+LOAD view cost: vp: air layers                             396.7 ms  x1335
+LOAD view cost: model: structure floor                     376.0 ms  x82
+LOAD view cost: vp: co-command                             370.1 ms  x1335
+LOAD view cost: model: structure wreck                     353.1 ms  x4
+LOAD view cost: model: structure tree                      352.6 ms  x2075
+LOAD view cost: vp: pets                                   301.7 ms  x37741
+LOAD view cost: vp: minimap drawing                        294.5 ms  x2678
+LOAD view cost: vp: hud                                    280.0 ms  x1335
+LOAD view cost: model: structure rubble                    246.4 ms  x37
+LOAD view cost: vp: camera                                 201.9 ms  x1335
+LOAD view cost: collision bodies (structures)              193.5 ms  x3575
+LOAD view cost: model: structure fob                       185.9 ms  x2
+LOAD view cost: vp: soldiers                               183.5 ms  x1335
+LOAD view cost: vp: roster drawing                         165.8 ms  x250
+LOAD view cost: model: structure low_wall                  108.6 ms  x463
+LOAD view cost: model: structure trench                    107.3 ms  x13
+LOAD view cost: vp: input                                  102.8 ms  x1335
+LOAD view cost: vp: unit_shade                             101.4 ms  x1335
+LOAD view cost: vp: vfx                                     83.4 ms  x1335
+LOAD view cost: vp: structures                              78.0 ms  x11005
+LOAD view cost: vp: gunfx                                   74.8 ms  x1336
+LOAD view cost: model: structure church                     70.8 ms  x1
+LOAD view cost: model: structure crates                     67.5 ms  x23
+LOAD view cost: vp: resource drawing                        62.8 ms  x250
+LOAD view cost: vp: ovl structure labels                    56.2 ms  x1336
+LOAD view: built pieces by 100 m from the camera's focus: { 10: 1482, 8: 56, 6: 221, 2: 293, 5: 426, 4: 504, 7: 164, 9: 163, 3: 189, 0: 14, 1: 63 } (focus (-1024.0, 0.0, -455.501), camera height 0)
+LOAD view: 12376 entities built 38753 ms and 1350 frames after the battle began to load (allocating terrain 0.0 s, terrain ready 0.0 s, map 2.7 s, decor 3.2 s, stream 3.3 s, ground 4.6 s, entities 13.3 s, client ready 38.7 s, cover 38.7 s)
+CLIENT entities=12382 { "structure": 12330, "soldier": 21, "pet": 30, "vehicle": 1, "ENEMY_KNOWN": 28 } time=35.1 team_info=165 waited=0.1 team=-1 mine=0
+COOP { "sent": 381 }
+ERROR: Pages in use exist at exit in PagedAllocator: struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache
+   at: PagedAllocator<struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered
+   at: PagedAllocator<class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: 5 shaders of type SceneForwardClusteredShaderRD were never freed
+   at: ShaderRD::~ShaderRD (servers\rendering\renderer_rd\shader_rd.cpp:1236)
+RUNNER game exit 3221226356 after 104.9 s

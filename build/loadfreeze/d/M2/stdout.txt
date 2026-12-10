@@ -1,0 +1,142 @@
+CMD D:\tracy-godot\run\loadfreeze-d\M2\Frontline.console.exe --audio-driver Dummy --resolution 2560x1440 -- --perf=0 --preset=high --novsync --set=fps_cap:0 --local-server --seed=3 --map-size=2048 --quit-after=35 --prewarm=ready --curtain --hitch-log=D:/tracy-godot/run/loadfreeze-d/M2/load.jsonl --hitch-ms=50
+Initialize godot-rust (API v4.6.stable.official, runtime v4.7.2.stable.official, safeguards balanced)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3090
+WARNING: The separate rendering thread feature is experimental. Feel free to try it since it will eventually become a stable feature.
+However, bear in mind that at the moment it can lead to project crashes or instability.
+So, unless you want to test the engine, set the "rendering/driver/threads/thread_model" project setting to 'Safe'.
+   at: setup2 (main/main.cpp:3518)
+
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #0, invalid UID: 'uid://nnhem4car3xh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_0.png'.
+   at: open (core/io/resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #1, invalid UID: 'uid://dnjtadnoq2whd' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_7.png'.
+   at: open (core/io/resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
+   at: open (core/io/resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
+   at: open (core/io/resource_format_binary.cpp:1028)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+   at: open (core/io/resource_format_binary.cpp:1028)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+LOAD view: sky                         26 ms
+LOAD view: ground: material, ring     252 ms
+LOAD view: ground: chunks              93 ms
+LOAD view: ground: trenches           168 ms
+LOAD view: ground: roads               49 ms
+LOAD view: ground                       0 ms
+LOAD view: light probes, clouds        37 ms
+LOAD view: grass                      217 ms
+LOAD view: sky and ground             108 ms
+LOAD view: camera, scenery view         0 ms
+LOAD view: unit marks, men's poses     25 ms
+LOAD view: unit shade                   0 ms
+LOAD view: director, fog, input        24 ms
+LOAD view: hud                         25 ms
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+LOAD view: the first soldier built in 439 ms
+LOAD view: the ground's light baked in 1619 ms
+LOAD view: last waited on: scenery: pieces close round 12.8 s, scenery: pieces in view 15.2 s, street furniture 17.9 s, light probes 19.4 s
+LOAD view: Waiting for the map           427 ms in    6 frames
+LOAD view: Street furniture               14 ms in    1 frames
+LOAD view: Shaping the ground            343 ms in    2 frames
+LOAD view: Moving in                    1211 ms in   27 frames
+LOAD view: Taking cover                  807 ms in  213 frames
+LOAD view cost: frame wall while warming                 10752.9 ms  x0
+LOAD view cost: vp: scenery construction                  8181.3 ms  x249
+LOAD view cost: scenery view: requesting+building         7567.2 ms  x249
+LOAD view cost: models: all structures                    7339.3 ms  x1897
+LOAD view cost: model: structure house_wall               2844.2 ms  x909
+LOAD view cost: model: structure car                      1596.7 ms  x35
+LOAD view cost: street furniture (decor)                  1216.3 ms  x242
+LOAD view cost: model: structure roof                     1103.4 ms  x73
+LOAD view cost: scenery view: merging blocks               613.5 ms  x249
+LOAD view cost: vp: grass                                  500.6 ms  x205
+LOAD view cost: model: structure depot                     487.7 ms  x2
+LOAD view cost: vp: atmosphere                             428.9 ms  x249
+LOAD view cost: model: structure floor                     375.2 ms  x93
+LOAD view cost: vp: distant soldiers                       331.4 ms  x249
+LOAD view cost: model: structure wreck                     267.6 ms  x3
+LOAD view cost: model: structure rubble                    187.5 ms  x47
+LOAD view cost: vp: input                                  147.8 ms  x249
+LOAD view cost: model: structure low_wall                  128.7 ms  x315
+LOAD view cost: model: structure fob                       104.2 ms  x2
+LOAD view cost: vp: cosmetic terrain collision             100.6 ms  x249
+LOAD view cost: vp: wildlife                                84.4 ms  x249
+LOAD view cost: vp: co-command                              78.2 ms  x249
+LOAD view cost: collision bodies (structures)               76.9 ms  x1897
+LOAD view cost: vp: air layers                              66.5 ms  x249
+LOAD view cost: model: structure tree                       53.0 ms  x371
+LOAD view cost: vp: camera                                  45.9 ms  x249
+LOAD view cost: model: structure crates                     41.8 ms  x24
+LOAD view cost: vp: hud                                     37.1 ms  x249
+LOAD view cost: vp: roster drawing                          35.6 ms  x91
+LOAD view cost: model: structure church                     35.2 ms  x1
+LOAD view cost: vp: minimap drawing                         28.5 ms  x506
+LOAD view cost: model: structure trench                     27.5 ms  x7
+LOAD view cost: model: structure water_tower                26.9 ms  x1
+LOAD view cost: model: structure clocktower                 25.2 ms  x1
+LOAD view cost: vp: structures                              24.2 ms  x10541
+LOAD view cost: model: structure roof_ladder                22.4 ms  x9
+LOAD view cost: vp: pets                                    21.7 ms  x6390
+LOAD view cost: vp: cosmetic bodies                         17.3 ms  x249
+LOAD view cost: vp: soldiers                                16.8 ms  x249
+LOAD view cost: vp: ovl structure labels                    14.9 ms  x250
+LOAD view: built pieces by 100 m from the camera's focus: { 10: 2, 9: 2, 0: 861, 5: 37, 2: 219, 1: 728, 3: 46, 4: 2 } (focus (0.0, 0.0, 0.032831), camera height 0)
+LOAD view: 12376 entities built 19448 ms and 264 frames after the battle began to load (allocating terrain 0.0 s, terrain ready 0.0 s, map 2.0 s, decor 2.4 s, stream 2.5 s, ground 3.0 s, entities 8.5 s, client ready 19.4 s, cover 19.4 s)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: _texture_2d_update (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:1617)
+CLIENT entities=12382 { "structure": 12330, "soldier": 21, "pet": 30, "vehicle": 1, "ENEMY_KNOWN": 28 } time=35.2 team_info=165 waited=0.2 team=-1 mine=0
+COOP { "sent": 428 }
+RUNNER game exit 3221226356 after 76.7 s
