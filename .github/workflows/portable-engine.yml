@@ -1,0 +1,117 @@
+# Godot built with one maths library for every platform (engine/portable-math.patch:
+# core/math/portable_math.h in place of the system's sin, cos, pow, exp, log,
+# atan2..., and Jolt's cross-platform deterministic mode), then the replay
+# fixture played on Linux and Windows with it and compared bit for bit, as the
+# Cross-platform replays workflow does with stock Godot (docs/REPLAYS.md,
+# "Across computers"). Runs when the patch or this workflow changes, and by hand.
+name: Portable engine
+
+on:
+  push:
+    paths:
+      - engine/**
+      - .github/workflows/portable-engine.yml
+  workflow_dispatch:
+
+concurrency:
+  group: portable-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_REF: 4.7.2-stable
+  DUMP_TICKS: 300
+  SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+
+jobs:
+  build-and-play:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            scons: platform=linuxbsd x11=no wayland=no
+            binary: godot-src/bin/godot.linuxbsd.template_debug.x86_64
+          - os: windows-latest
+            scons: platform=windows d3d12=no
+            binary: godot-src/bin/godot.windows.template_debug.x86_64.console.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      # (stock Godot imports the project and builds the native extension; the
+      # import it leaves is the same for any build of 4.7.2)
+      - uses: ./.github/actions/godot
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot
+          ref: ${{ env.GODOT_REF }}
+          path: godot-src
+      - name: Apply the patch
+        shell: bash
+        run: git -C godot-src apply --whitespace=nowarn ../engine/portable-math.patch
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the build cache
+        uses: actions/cache@v4
+        with:
+          path: .scons-cache
+          key: scons-${{ runner.os }}-${{ env.GODOT_REF }}-${{ hashFiles('engine/**') }}
+          restore-keys: scons-${{ runner.os }}-${{ env.GODOT_REF }}-
+      - name: Build Godot
+        shell: bash
+        run: |
+          pip install scons
+          cd godot-src
+          scons ${{ matrix.scons }} target=template_debug vulkan=no opengl3=no accesskit=no sdl=no \
+            debug_symbols=no cache_path="$SCONS_CACHE" -j"$(nproc 2>/dev/null || echo 4)"
+          ls bin
+      - name: Play the fixture with it
+        shell: bash
+        run: |
+          out="$(pwd -W 2>/dev/null || pwd)/dump"
+          ${{ matrix.binary }} --headless --fixed-fps 30 --path . -- --play-orders=tests/fixtures/xplat/battle.flr \
+            --state-dump="$out" --state-dump-ticks=$DUMP_TICKS --quit-after=60 2>&1 | tee play.log | grep -E "ORDERFEED|SCRIPT ERROR|ERROR" | head -40
+          test -s dump/ticks.txt
+          grep "ORDERFEED" play.log > dump/feed.txt || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dump-${{ runner.os }}
+          path: dump
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-portable-${{ runner.os }}
+          path: godot-src/bin/godot.*
+          retention-days: 7
+
+  compare:
+    needs: build-and-play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dump-*
+          path: dumps
+      - name: Compare Linux with Windows
+        run: |
+          set +e
+          python3 tools/xplat/compare.py dumps/dump-Linux dumps/dump-Windows > compare.txt
+          same=$?
+          {
+            echo "## Portable engine: Linux against Windows"
+            echo
+            if [ $same -eq 0 ]; then
+              echo "The first $DUMP_TICKS ticks of the fixture battle are identical to the bit, map included."
+            else
+              echo '```'
+              head -c 6000 compare.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat compare.txt
+          exit $same
