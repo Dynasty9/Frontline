@@ -8,6 +8,8 @@ for line in open(path, encoding="utf-8"):
     if not line:
         continue
     d = json.loads(line)
+    if "summary" in d:
+        print("summary:", json.dumps(d["summary"])[:600]); continue
     (seconds if "second" in d else hitches).append(d)
 
 out = []

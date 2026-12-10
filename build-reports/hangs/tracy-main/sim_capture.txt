@@ -1,0 +1,9 @@
+Connecting to 127.0.0.1:8087...
+Timer resolution: 5 ns
+
+Frames: 10845
+Time span: 6:19.6
+Zones: 148,468,325
+Elapsed time: 6:19.7
+Saving trace... done!
+Trace size 511.29 MB (13.89% ratio)

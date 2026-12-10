@@ -1,0 +1,629 @@
+cmd: D:\tracy-godot\run\hangs-main\Frontline.console.exe --audio-driver Dummy --resolution 2560x1440 --max-fps 0 --fixed-fps -1 -- --perf=0 --preset=High --host --relay --port=7933 --map-size=2048 --team=-1 --seed=3 --hitch-log=D:/tracy-godot/run/hangs-main/hitch.jsonl --quit-after=330
+Initialize godot-rust (API v4.6.stable.official, runtime v4.7.2.stable.custom_build, safeguards balanced)
+Godot Engine v4.7.2.stable.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3090
+WARNING: The separate rendering thread feature is experimental. Feel free to try it since it will eventually become a stable feature.
+However, bear in mind that at the moment it can lead to project crashes or instability.
+So, unless you want to test the engine, set the "rendering/driver/threads/thread_model" project setting to 'Safe'.
+   at: Main::setup2 (main\main.cpp:3520)
+
+DECOR built in 0.4 ms
+DECOR chunks=0 mis=0 surfaces=0 entries=5874 { "walk_crossing": 12, "curb_crossing": 12, "walk": 38, "curb": 38, "junction": 5, "walk_corner": 13, "zebra": 4, "lamp": 44, "pole": 186, "hydrant": 6, "sign_stop": 4, "sign_town": 4, "bus_stop": 1, "bin": 2, "pave": 1, "fountain": 1, "bench": 14, "lamp_deco": 4, "planter": 6, "stall": 3, "bollard": 22, "transformer": 1, "awning": 19, "path": 69, "drive": 261, "fence": 1654, "bins": 50, "yard": 55, "clothesline": 4, "garden": 15, "mailbox": 24, "lot_pave": 1, "drop": 6, "hay": 201, "wire": 97, "trampoline": 6, "pots": 27, "bike": 13, "garden_set": 10, "woodpile": 17, "kennel": 5, "shed": 16, "wares": 28, "traffic_light": 4, "phone_box": 1, "post_box": 2, "ad_column": 1, "hoarding": 2, "street_name": 3, "belongings": 2, "graves": 9, "street_wide": 2, "lane_edge": 16, "alpine_stones": 261, "alpine_scrub": 939, "bays": 22, "sign_park": 10, "buildout": 8, "pay_station": 2, "road_gravel": 1060, "road_marker": 261, "trough": 64, "plough": 44, "hen_house": 46, "barrow": 33, "churn_stand": 34, "harrow": 33, "stop_line": 8, "tactile": 8 }
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #0, invalid UID: 'uid://nnhem4car3xh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_0.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #1, invalid UID: 'uid://dnjtadnoq2whd' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_7.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+READBACKS 1 kinds: SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1
+SLOW BUILD 115.3 ms fob variant=0 size=(14.0, 3.0, 14.0) at t=1.63 (made 68.8, skin 0.8, bake 0.0, merge 34.7)
+SLOW SCENERY 118.0 ms (merging 0.0 ms, 0 blocks merging) at t=1.63
+SLOW BUILD 68.7 ms fob variant=0 size=(14.0, 3.0, 14.0) at t=4.23 (made 34.9, skin 0.8, bake 0.0, merge 22.7)
+SLOW SCENERY 70.7 ms (merging 0.0 ms, 0 blocks merging) at t=4.23
+SLOW BUILD 939.8 ms depot variant=0 size=(17.0, 3.0, 11.0) at t=4.50 (made 651.6, skin 0.0, bake 142.4, merge 0.7)
+SLOW SCENERY 941.3 ms (merging 0.0 ms, 0 blocks merging) at t=4.50
+SLOW BUILD 197.1 ms depot variant=0 size=(17.0, 3.0, 11.0) at t=5.23 (made 111.7, skin 0.0, bake 37.4, merge 0.5)
+SLOW SCENERY 198.4 ms (merging 0.0 ms, 0 blocks merging) at t=5.23
+SLOW BUILD 53.5 ms church variant=19 size=(4.6, 15.5, 4.6) at t=6.23 (made 42.0, skin 0.0, bake 11.2, merge 0.1)
+SLOW SCENERY 54.5 ms (merging 0.0 ms, 0 blocks merging) at t=6.23
+SLOW BUILD 18.2 ms house_wall variant=2 size=(2.474734, 18.0, 0.4) at t=6.37 (made 14.6, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 19.7 ms house_wall variant=1 size=(2.474734, 18.0, 0.4) at t=6.37 (made 14.7, skin 0.0, bake 2.9, merge 0.2)
+SLOW SCENERY 48.3 ms (merging 0.2 ms, 0 blocks merging) at t=6.37
+SLOW BUILD 11.0 ms house_wall variant=2 size=(2.474734, 18.0, 0.4) at t=6.50 (made 6.8, skin 0.0, bake 2.4, merge 0.1)
+SLOW BUILD 8.2 ms house_wall variant=1 size=(2.474734, 18.0, 0.4) at t=6.50 (made 5.5, skin 0.0, bake 1.3, merge 0.1)
+SLOW BUILD 10.8 ms house_wall variant=1 size=(2.533333, 18.0, 0.4) at t=6.50 (made 7.4, skin 0.0, bake 1.7, merge 0.1)
+SLOW SCENERY 40.7 ms (merging 0.0 ms, 0 blocks merging) at t=6.50
+SLOW BUILD 8.4 ms house_wall variant=0 size=(2.533333, 18.0, 0.4) at t=6.57 (made 6.0, skin 0.0, bake 1.0, merge 0.1)
+SLOW BUILD 57.4 ms roof variant=36 size=(9.898937, 5.8, 8.0) at t=6.57 (made 47.2, skin 0.0, bake 9.9, merge 0.2)
+SLOW SCENERY 69.1 ms (merging 0.0 ms, 0 blocks merging) at t=6.57
+SLOW BUILD 11.0 ms house_wall variant=2 size=(3.069453, 9.0, 0.4) at t=6.70 (made 7.4, skin 0.0, bake 1.8, merge 0.2)
+SLOW BUILD 9.0 ms house_wall variant=0 size=(2.533333, 9.0, 0.4) at t=6.70 (made 5.7, skin 0.0, bake 1.7, merge 0.4)
+SLOW SCENERY 44.3 ms (merging 2.2 ms, 0 blocks merging) at t=6.70
+SLOW BUILD 61.0 ms roof variant=18 size=(9.20836, 5.8, 8.0) at t=6.83 (made 49.5, skin 0.0, bake 11.1, merge 0.2)
+SLOW SCENERY 65.2 ms (merging 0.0 ms, 0 blocks merging) at t=6.83
+SLOW BUILD 12.2 ms house_wall variant=1 size=(2.533333, 9.0, 0.4) at t=7.03 (made 8.9, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 10.3 ms house_wall variant=1 size=(3.069453, 9.0, 0.4) at t=7.03 (made 6.7, skin 0.0, bake 2.3, merge 0.1)
+SLOW BUILD 9.0 ms house_wall variant=2 size=(2.6, 13.0, 0.4) at t=7.03 (made 5.6, skin 0.0, bake 1.0, merge 0.1)
+SLOW BUILD 9.7 ms house_wall variant=0 size=(3.2, 13.0, 0.4) at t=7.03 (made 6.5, skin 0.0, bake 1.3, merge 0.2)
+SLOW SCENERY 49.5 ms (merging 4.5 ms, 1 blocks merging) at t=7.03
+SLOW BUILD 8.5 ms house_wall variant=1 size=(3.2, 13.0, 0.4) at t=7.17 (made 5.7, skin 0.0, bake 1.3, merge 0.2)
+SLOW BUILD 8.7 ms house_wall variant=1 size=(2.6, 13.0, 0.4) at t=7.17 (made 5.7, skin 0.0, bake 1.4, merge 0.2)
+SLOW BUILD 11.4 ms house_wall variant=2 size=(3.069453, 9.0, 0.4) at t=7.17 (made 6.6, skin 0.0, bake 2.0, merge 0.2)
+SLOW SCENERY 41.6 ms (merging 1.0 ms, 0 blocks merging) at t=7.17
+SLOW BUILD 9.7 ms house_wall variant=0 size=(2.6, 13.0, 0.4) at t=7.23 (made 6.0, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 17.2 ms house_wall variant=0 size=(3.069453, 9.0, 0.4) at t=7.23 (made 13.0, skin 0.0, bake 2.4, merge 0.3)
+SLOW BUILD 24.0 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=7.23 (made 19.3, skin 0.0, bake 4.4, merge 0.3)
+SLOW SCENERY 62.5 ms (merging 8.4 ms, 1 blocks merging) at t=7.23
+SLOW BUILD 13.1 ms roof variant=26 size=(13.0, 3.0, 10.0) at t=7.43 (made 9.0, skin 0.0, bake 3.7, merge 0.3)
+SLOW BUILD 10.2 ms house_wall variant=1 size=(2.6, 13.0, 0.4) at t=7.43 (made 5.7, skin 0.0, bake 2.1, merge 0.2)
+SLOW BUILD 9.3 ms tree variant=1 size=(0.6, 5.0, 0.6) at t=7.43 (made 9.1, skin 0.0, bake 0.0, merge 0.1)
+SLOW BUILD 12.0 ms house_wall variant=1 size=(2.6, 13.0, 0.4) at t=7.43 (made 7.7, skin 0.0, bake 2.4, merge 0.2)
+SLOW SCENERY 52.7 ms (merging 1.5 ms, 0 blocks merging) at t=7.43
+SLOW BUILD 15.0 ms house_wall variant=1 size=(2.533333, 0.0, 0.4) at t=7.57 (made 10.7, skin 0.0, bake 2.2, merge 0.2)
+SLOW SCENERY 52.0 ms (merging 0.0 ms, 0 blocks merging) at t=7.57
+SLOW BUILD 14.4 ms house_wall variant=0 size=(2.664539, 0.0, 0.4) at t=7.70 (made 9.6, skin 0.0, bake 2.8, merge 0.3)
+SLOW BUILD 11.4 ms house_wall variant=0 size=(2.533333, 0.0, 0.4) at t=7.70 (made 7.1, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 12.3 ms house_wall variant=0 size=(2.664539, 0.0, 0.4) at t=7.70 (made 8.0, skin 0.0, bake 1.9, merge 0.3)
+SLOW SCENERY 41.9 ms (merging 0.0 ms, 0 blocks merging) at t=7.70
+SLOW BUILD 31.4 ms roof variant=1 size=(10.65815, 5.8, 8.0) at t=7.83 (made 25.9, skin 0.0, bake 5.3, merge 0.1)
+SLOW SCENERY 40.3 ms (merging 0.0 ms, 0 blocks merging) at t=7.83
+SLOW BUILD 24.1 ms house_wall variant=0 size=(3.2, 6.0, 0.4) at t=7.97 (made 21.4, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 26.6 ms house_wall variant=0 size=(2.6, 6.0, 0.4) at t=7.97 (made 22.1, skin 0.0, bake 2.9, merge 0.2)
+SLOW SCENERY 66.2 ms (merging 0.0 ms, 0 blocks merging) at t=7.97
+SLOW BUILD 22.6 ms house_wall variant=0 size=(3.2, 20.0, 0.4) at t=8.23 (made 19.8, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 16.4 ms house_wall variant=2 size=(3.2, 20.0, 0.4) at t=8.23 (made 13.5, skin 0.0, bake 1.5, merge 0.1)
+SLOW SCENERY 40.4 ms (merging 0.0 ms, 0 blocks merging) at t=8.23
+SLOW BUILD 20.5 ms house_wall variant=0 size=(2.6, 20.0, 0.4) at t=8.37 (made 17.6, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 20.5 ms house_wall variant=1 size=(2.6, 20.0, 0.4) at t=8.37 (made 17.5, skin 0.0, bake 1.8, merge 0.1)
+SLOW SCENERY 53.1 ms (merging 0.0 ms, 0 blocks merging) at t=8.37
+SLOW BUILD 17.8 ms house_wall variant=0 size=(2.6, 20.0, 0.4) at t=8.50 (made 15.3, skin 0.0, bake 1.3, merge 0.1)
+SLOW SCENERY 41.5 ms (merging 0.0 ms, 0 blocks merging) at t=8.50
+SLOW BUILD 10.3 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=8.57 (made 9.1, skin 0.0, bake 1.0, merge 0.1)
+SLOW BUILD 8.4 ms roof variant=4 size=(9.208327, 3.0, 8.0) at t=8.57 (made 6.4, skin 0.0, bake 1.9, merge 0.1)
+SLOW SCENERY 41.7 ms (merging 0.0 ms, 0 blocks merging) at t=8.57
+SLOW BUILD 13.7 ms house_wall variant=1 size=(2.533333, 11.0, 0.4) at t=8.70 (made 10.1, skin 0.0, bake 2.4, merge 0.1)
+SLOW BUILD 11.3 ms house_wall variant=0 size=(2.533333, 11.0, 0.4) at t=8.70 (made 8.2, skin 0.0, bake 1.8, merge 0.1)
+SLOW SCENERY 45.4 ms (merging 0.0 ms, 0 blocks merging) at t=8.70
+SLOW BUILD 128.7 ms car variant=1 size=(1.8, 1.5, 4.2) at t=8.83 (made 127.6, skin 0.3, bake 0.0, merge 0.6)
+SLOW SCENERY 133.8 ms (merging 0.0 ms, 0 blocks merging) at t=8.83
+SLOW BUILD 56.8 ms car variant=1 size=(1.8, 1.5, 4.2) at t=9.17 (made 56.1, skin 0.2, bake 0.0, merge 0.5)
+SLOW SCENERY 64.2 ms (merging 0.0 ms, 0 blocks merging) at t=9.17
+SLOW BUILD 14.3 ms house_wall variant=1 size=(2.620539, 11.0, 0.4) at t=9.30 (made 10.2, skin 0.0, bake 2.8, merge 0.1)
+SLOW BUILD 10.8 ms house_wall variant=0 size=(2.620539, 11.0, 0.4) at t=9.30 (made 7.5, skin 0.0, bake 2.1, merge 0.1)
+SLOW SCENERY 56.3 ms (merging 15.6 ms, 1 blocks merging) at t=9.30
+SLOW BUILD 11.3 ms house_wall variant=0 size=(2.620539, 11.0, 0.4) at t=9.43 (made 7.7, skin 0.0, bake 2.3, merge 0.1)
+SLOW SCENERY 43.2 ms (merging 1.5 ms, 0 blocks merging) at t=9.43
+SLOW BUILD 17.5 ms house_wall variant=1 size=(2.6, 13.0, 0.4) at t=9.57 (made 14.3, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 23.4 ms house_wall variant=0 size=(3.2, 13.0, 0.4) at t=9.57 (made 20.7, skin 0.0, bake 1.5, merge 0.1)
+SLOW SCENERY 48.1 ms (merging 0.0 ms, 0 blocks merging) at t=9.57
+SLOW BUILD 8.7 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=9.63 (made 5.6, skin 0.0, bake 3.0, merge 0.1)
+SLOW SCENERY 41.4 ms (merging 0.0 ms, 0 blocks merging) at t=9.63
+SLOW BUILD 22.5 ms house_wall variant=0 size=(2.6, 13.0, 0.4) at t=9.77 (made 18.6, skin 0.0, bake 2.4, merge 0.2)
+SLOW BUILD 18.3 ms house_wall variant=1 size=(2.6, 13.0, 0.4) at t=9.77 (made 15.0, skin 0.0, bake 2.0, merge 0.1)
+SLOW SCENERY 46.4 ms (merging 0.0 ms, 0 blocks merging) at t=9.77
+SLOW BUILD 19.3 ms house_wall variant=0 size=(2.6, 13.0, 0.4) at t=9.90 (made 16.4, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 15.3 ms house_wall variant=2 size=(3.2, 13.0, 0.4) at t=9.90 (made 12.3, skin 0.0, bake 1.6, merge 0.1)
+SLOW SCENERY 53.2 ms (merging 0.0 ms, 0 blocks merging) at t=9.90
+READBACKS 7 kinds: CylinderMesh ["add_uv2=false", "radial_segments=8", "rings=1"] surface 0 x2, SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1, ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners, metas []) surface 0 x1, CylinderMesh ["add_uv2=false", "radial_segments=4", "rings=1"] surface 0 x1, QuadMesh ["add_uv2=false", "size=(1.0, 1.0)", "subdivide_width=0", "subdivide_depth=0"] surface 0 x1, CylinderMesh ["add_uv2=false", "radial_segments=10", "rings=1"] surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1
+SLOW BUILD 29.3 ms tree variant=2 size=(0.6, 5.0, 0.6) at t=10.03 (made 29.2, skin 0.0, bake 0.0, merge 0.0)
+SLOW SCENERY 70.4 ms (merging 29.4 ms, 1 blocks merging) at t=10.03
+SLOW BUILD 336.2 ms wreck variant=0 size=(3.4, 2.0, 6.2) at t=10.17 (made 334.8, skin 0.1, bake 0.8, merge 0.4)
+SLOW SCENERY 343.1 ms (merging 1.7 ms, 0 blocks merging) at t=10.17
+SLOW BUILD 30.9 ms house_wall variant=1 size=(3.2, 6.0, 0.4) at t=10.57 (made 27.7, skin 0.0, bake 2.1, merge 0.1)
+SLOW BUILD 16.5 ms house_wall variant=1 size=(2.6, 6.0, 0.4) at t=10.57 (made 13.6, skin 0.0, bake 1.7, merge 0.1)
+SLOW SCENERY 56.8 ms (merging 1.4 ms, 1 blocks merging) at t=10.57
+SLOW BUILD 21.8 ms house_wall variant=0 size=(2.6, 6.0, 0.4) at t=10.70 (made 18.9, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 24.7 ms tree variant=0 size=(0.6, 5.0, 0.6) at t=10.70 (made 24.6, skin 0.0, bake 0.0, merge 0.0)
+SLOW SCENERY 61.9 ms (merging 0.1 ms, 0 blocks merging) at t=10.70
+SLOW BUILD 18.7 ms house_wall variant=2 size=(2.6, 6.0, 0.4) at t=10.83 (made 15.7, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 65.6 ms car variant=1 size=(1.8, 1.5, 4.2) at t=10.83 (made 64.9, skin 0.2, bake 0.0, merge 0.5)
+SLOW SCENERY 89.7 ms (merging 0.0 ms, 0 blocks merging) at t=10.83
+SLOW BUILD 24.9 ms tree variant=2 size=(0.6, 5.0, 0.6) at t=10.97 (made 24.7, skin 0.0, bake 0.0, merge 0.0)
+SLOW SCENERY 47.9 ms (merging 5.6 ms, 2 blocks merging) at t=10.97
+SLOW BUILD 15.4 ms tree variant=0 size=(0.6, 5.0, 0.6) at t=11.03 (made 15.3, skin 0.0, bake 0.0, merge 0.1)
+SLOW SCENERY 47.0 ms (merging 0.5 ms, 0 blocks merging) at t=11.03
+SLOW BUILD 15.2 ms house_wall variant=0 size=(2.533333, 18.0, 0.4) at t=11.17 (made 10.8, skin 0.0, bake 2.6, merge 0.5)
+SLOW SCENERY 68.4 ms (merging 18.5 ms, 2 blocks merging) at t=11.17
+SLOW BUILD 11.6 ms house_wall variant=1 size=(2.506785, 18.0, 0.4) at t=11.30 (made 8.3, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 9.2 ms house_wall variant=2 size=(2.506785, 18.0, 0.4) at t=11.30 (made 6.0, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 12.0 ms house_wall variant=2 size=(2.533333, 18.0, 0.4) at t=11.30 (made 7.8, skin 0.0, bake 2.6, merge 0.2)
+SLOW SCENERY 42.4 ms (merging 1.3 ms, 0 blocks merging) at t=11.30
+SLOW BUILD 12.3 ms house_wall variant=1 size=(2.506785, 18.0, 0.4) at t=11.43 (made 8.9, skin 0.0, bake 2.1, merge 0.1)
+SLOW BUILD 10.3 ms house_wall variant=0 size=(2.506785, 18.0, 0.4) at t=11.43 (made 7.4, skin 0.0, bake 1.8, merge 0.1)
+SLOW SCENERY 59.1 ms (merging 16.2 ms, 1 blocks merging) at t=11.43
+SLOW BUILD 36.3 ms barracks variant=0 size=(9.0, 3.0, 6.0) at t=11.57 (made 11.5, skin 0.3, bake 0.0, merge 20.9)
+SLOW SCENERY 41.9 ms (merging 0.5 ms, 0 blocks merging) at t=11.57
+SLOW BUILD 22.2 ms barracks variant=0 size=(9.0, 3.0, 6.0) at t=11.70 (made 7.7, skin 0.3, bake 0.0, merge 9.5)
+SLOW BUILD 12.2 ms house_wall variant=1 size=(2.533333, 18.0, 0.4) at t=11.70 (made 8.8, skin 0.0, bake 2.0, merge 0.1)
+SLOW BUILD 23.3 ms house_wall variant=1 size=(3.2, 20.0, 0.4) at t=11.70 (made 19.6, skin 0.0, bake 2.4, merge 0.2)
+SLOW BUILD 22.4 ms house_wall variant=0 size=(2.6, 20.0, 0.4) at t=11.70 (made 19.0, skin 0.0, bake 2.1, merge 0.2)
+SLOW SCENERY 95.3 ms (merging 0.0 ms, 0 blocks merging) at t=11.70
+SLOW BUILD 17.8 ms house_wall variant=1 size=(2.6, 20.0, 0.4) at t=11.83 (made 14.6, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 9.4 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=11.83 (made 8.4, skin 0.0, bake 0.9, merge 0.1)
+SLOW SCENERY 42.8 ms (merging 0.0 ms, 0 blocks merging) at t=11.83
+SLOW BUILD 17.6 ms house_wall variant=2 size=(2.6, 20.0, 0.4) at t=11.97 (made 13.8, skin 0.0, bake 2.4, merge 0.1)
+SLOW SCENERY 63.1 ms (merging 20.2 ms, 2 blocks merging) at t=11.97
+SLOW BUILD 17.2 ms house_wall variant=1 size=(2.6, 20.0, 0.4) at t=12.17 (made 14.2, skin 0.0, bake 1.7, merge 0.1)
+SLOW SCENERY 48.9 ms (merging 8.0 ms, 3 blocks merging) at t=12.17
+SLOW BUILD 9.8 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=12.30 (made 6.8, skin 0.0, bake 2.8, merge 0.1)
+SLOW BUILD 16.6 ms roof variant=26 size=(13.0, 3.0, 10.0) at t=12.30 (made 13.8, skin 0.0, bake 2.6, merge 0.1)
+SLOW SCENERY 45.6 ms (merging 4.8 ms, 2 blocks merging) at t=12.30
+SLOW BUILD 35.6 ms roof variant=36 size=(9.991251, 5.8, 8.0) at t=12.43 (made 26.8, skin 0.0, bake 8.6, merge 0.1)
+SLOW SCENERY 59.0 ms (merging 3.4 ms, 1 blocks merging) at t=12.43
+SLOW BUILD 12.5 ms house_wall variant=0 size=(2.600703, 18.0, 0.4) at t=12.57 (made 9.3, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 122.5 ms car variant=5 size=(1.8, 1.5, 4.2) at t=12.57 (made 121.0, skin 0.1, bake 0.0, merge 1.3)
+SLOW SCENERY 148.8 ms (merging 2.8 ms, 2 blocks merging) at t=12.57
+SLOW BUILD 10.1 ms house_wall variant=0 size=(3.000703, 18.0, 0.4) at t=12.83 (made 7.2, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 105.1 ms car variant=5 size=(1.8, 1.5, 4.2) at t=12.83 (made 102.3, skin 0.1, bake 0.0, merge 2.6)
+SLOW SCENERY 159.6 ms (merging 36.5 ms, 1 blocks merging) at t=12.83
+SLOW BUILD 10.1 ms roof variant=1 size=(5.329077, 3.0, 4.615095) at t=13.10 (made 7.3, skin 0.0, bake 2.6, merge 0.1)
+SLOW SCENERY 76.9 ms (merging 36.8 ms, 4 blocks merging) at t=13.10
+SLOW BUILD 51.7 ms car variant=5 size=(1.8, 1.5, 4.2) at t=13.30 (made 48.8, skin 0.1, bake 0.0, merge 2.7)
+SLOW BUILD 45.4 ms car variant=5 size=(1.8, 1.5, 4.2) at t=13.30 (made 42.6, skin 0.1, bake 0.0, merge 2.5)
+SLOW SCENERY 157.1 ms (merging 35.6 ms, 2 blocks merging) at t=13.30
+SLOW BUILD 8.2 ms house_wall variant=2 size=(3.139449, 18.0, 0.4) at t=13.57 (made 5.0, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 9.7 ms house_wall variant=0 size=(3.139449, 18.0, 0.4) at t=13.57 (made 6.4, skin 0.0, bake 2.0, merge 0.1)
+SLOW BUILD 14.4 ms roof variant=36 size=(6.278898, 3.0, 3.942931) at t=13.57 (made 11.7, skin 0.0, bake 2.5, merge 0.1)
+SLOW BUILD 43.6 ms roof variant=36 size=(9.418347, 5.8, 8.0) at t=13.57 (made 34.9, skin 0.0, bake 8.4, merge 0.2)
+SLOW SCENERY 119.4 ms (merging 5.3 ms, 1 blocks merging) at t=13.57
+SLOW BUILD 8.0 ms house_wall variant=1 size=(3.139449, 18.0, 0.4) at t=13.70 (made 5.0, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 97.9 ms car variant=5 size=(1.8, 1.5, 4.2) at t=13.70 (made 94.8, skin 0.1, bake 0.0, merge 2.9)
+SLOW SCENERY 133.6 ms (merging 13.5 ms, 2 blocks merging) at t=13.70
+SLOW BUILD 11.4 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=13.90 (made 7.5, skin 0.0, bake 3.6, merge 0.1)
+SLOW BUILD 68.7 ms car variant=0 size=(1.8, 1.5, 4.2) at t=13.90 (made 67.5, skin 0.3, bake 0.0, merge 0.8)
+SLOW SCENERY 107.6 ms (merging 16.3 ms, 3 blocks merging) at t=13.90
+SLOW BUILD 94.7 ms car variant=5 size=(1.8, 1.5, 4.2) at t=14.03 (made 91.3, skin 0.1, bake 0.0, merge 3.1)
+SLOW SCENERY 116.8 ms (merging 7.1 ms, 1 blocks merging) at t=14.03
+SLOW BUILD 11.9 ms rubble variant=0 size=(2.563556, 2.0, 1.2) at t=14.30 (made 9.9, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 21.1 ms house_wall variant=1 size=(2.848396, 1.0, 0.4) at t=14.30 (made 17.0, skin 0.0, bake 2.7, merge 0.2)
+SLOW BUILD 22.6 ms house_wall variant=0 size=(2.494512, 1.0, 0.4) at t=14.30 (made 18.0, skin 0.0, bake 3.0, merge 0.2)
+SLOW SCENERY 108.0 ms (merging 19.0 ms, 3 blocks merging) at t=14.30
+SLOW BUILD 19.0 ms house_wall variant=1 size=(2.494512, 1.0, 0.4) at t=14.63 (made 15.2, skin 0.0, bake 2.5, merge 0.2)
+SLOW SCENERY 20.3 ms (merging 0.0 ms, 0 blocks merging) at t=14.63
+SLOW BUILD 22.8 ms house_wall variant=0 size=(2.848396, 1.0, 0.4) at t=14.67 (made 18.1, skin 0.0, bake 3.2, merge 0.2)
+SLOW SCENERY 23.7 ms (merging 0.0 ms, 0 blocks merging) at t=14.67
+SLOW BUILD 9.6 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=14.70 (made 8.5, skin 0.0, bake 1.0, merge 0.1)
+SLOW BUILD 21.3 ms house_wall variant=2 size=(2.848396, 1.0, 0.4) at t=14.80 (made 17.2, skin 0.0, bake 2.5, merge 0.2)
+SLOW SCENERY 22.2 ms (merging 0.0 ms, 0 blocks merging) at t=14.80
+SLOW BUILD 9.1 ms house_wall variant=1 size=(2.712705, 9.0, 0.4) at t=14.90 (made 6.2, skin 0.0, bake 1.5, merge 0.1)
+SLOW BUILD 44.5 ms car variant=0 size=(1.8, 1.5, 4.2) at t=14.90 (made 43.4, skin 0.3, bake 0.0, merge 0.8)
+SLOW SCENERY 47.1 ms (merging 0.0 ms, 0 blocks merging) at t=14.90
+SLOW BUILD 8.1 ms roof variant=19 size=(5.401629, 3.0, 2.879387) at t=15.00 (made 5.6, skin 0.0, bake 2.4, merge 0.1)
+SLOW BUILD 33.5 ms roof variant=19 size=(10.80326, 5.8, 8.538115) at t=15.10 (made 24.8, skin 0.0, bake 8.4, merge 0.2)
+SLOW SCENERY 34.3 ms (merging 0.0 ms, 0 blocks merging) at t=15.10
+SLOW BUILD 12.4 ms town variant=0 size=(3.6, 2.0, 2.4) at t=15.13 (made 4.9, skin 0.2, bake 0.0, merge 7.2)
+SLOW SCENERY 15.2 ms (merging 7.3 ms, 1 blocks merging) at t=15.23
+SLOW BUILD 8.9 ms house_wall variant=0 size=(2.590122, 17.0, 0.4) at t=15.27 (made 6.4, skin 0.0, bake 1.2, merge 0.1)
+SLOW BUILD 11.7 ms house_wall variant=0 size=(3.131342, 17.0, 0.4) at t=15.30 (made 8.6, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 8.3 ms house_wall variant=0 size=(2.712705, 9.0, 0.4) at t=15.33 (made 5.2, skin 0.0, bake 1.3, merge 0.1)
+SLOW BUILD 10.9 ms house_wall variant=0 size=(3.131342, 17.0, 0.4) at t=15.43 (made 6.9, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 10.5 ms roof variant=34 size=(9.394026, 3.0, 8.170365) at t=15.57 (made 8.5, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 8.6 ms house_wall variant=2 size=(3.131342, 17.0, 0.4) at t=15.60 (made 6.1, skin 0.0, bake 1.0, merge 0.1)
+SLOW SCENERY 43.2 ms (merging 40.7 ms, 1 blocks merging) at t=15.67
+SLOW BUILD 85.5 ms car variant=2 size=(1.8, 1.5, 4.2) at t=15.77 (made 84.8, skin 0.2, bake 0.0, merge 0.5)
+SLOW SCENERY 98.6 ms (merging 11.5 ms, 1 blocks merging) at t=15.77
+SLOW BUILD 130.4 ms car variant=3 size=(1.8, 1.5, 4.2) at t=15.90 (made 130.1, skin 0.0, bake 0.0, merge 0.2)
+SLOW SCENERY 131.6 ms (merging 0.0 ms, 0 blocks merging) at t=15.90
+SLOW BUILD 8.0 ms house_wall variant=0 size=(3.316057, 3.0, 0.4) at t=16.20 (made 4.3, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 8.1 ms roof variant=6 size=(11.15021, 3.0, 7.032115) at t=16.33 (made 6.4, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 10.3 ms town variant=0 size=(3.6, 2.0, 2.4) at t=16.37 (made 3.8, skin 0.2, bake 0.0, merge 6.2)
+SLOW BUILD 10.8 ms roof variant=23 size=(5.946435, 3.0, 3.111962) at t=16.47 (made 8.6, skin 0.0, bake 2.0, merge 0.1)
+SLOW BUILD 64.7 ms car variant=2 size=(1.8, 1.5, 4.2) at t=16.47 (made 63.9, skin 0.2, bake 0.0, merge 0.5)
+SLOW SCENERY 128.7 ms (merging 0.0 ms, 0 blocks merging) at t=16.47
+SLOW BUILD 29.6 ms roof variant=22 size=(8.919653, 3.0, 7.435413) at t=16.63 (made 26.1, skin 0.0, bake 3.4, merge 0.1)
+SLOW BUILD 9.7 ms house_wall variant=0 size=(2.373282, 17.0, 0.4) at t=16.63 (made 6.1, skin 0.0, bake 2.1, merge 0.2)
+SLOW BUILD 31.5 ms roof variant=35 size=(8.686991, 5.8, 7.519845) at t=16.63 (made 24.6, skin 0.0, bake 6.7, merge 0.1)
+SLOW SCENERY 113.7 ms (merging 2.5 ms, 2 blocks merging) at t=16.63
+SLOW BUILD 10.2 ms roof variant=22 size=(9.441836, 3.0, 7.076344) at t=16.77 (made 8.0, skin 0.0, bake 2.0, merge 0.1)
+SLOW BUILD 8.0 ms house_wall variant=0 size=(3.338172, 11.0, 0.4) at t=16.77 (made 5.4, skin 0.0, bake 1.4, merge 0.1)
+SLOW SCENERY 90.4 ms (merging 0.9 ms, 1 blocks merging) at t=16.77
+SLOW BUILD 27.0 ms roof variant=36 size=(9.431055, 5.8, 7.784554) at t=16.90 (made 19.9, skin 0.0, bake 7.0, merge 0.1)
+SLOW SCENERY 90.2 ms (merging 3.3 ms, 1 blocks merging) at t=16.90
+SLOW SCENERY 18.6 ms (merging 15.4 ms, 1 blocks merging) at t=17.07
+SLOW SCENERY 24.3 ms (merging 19.8 ms, 1 blocks merging) at t=17.10
+SLOW SCENERY 24.4 ms (merging 15.9 ms, 1 blocks merging) at t=17.17
+READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners, metas []) surface 0 x6, CylinderMesh ["add_uv2=false", "radial_segments=4", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=10", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=8", "rings=1"] surface 0 x2, SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1, ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners, metas []) surface 0 x1, QuadMesh ["add_uv2=false", "size=(1.0, 1.0)", "subdivide_width=0", "subdivide_depth=0"] surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/fir_tree_01-0-leaves.res surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+SLOW SCENERY 18.8 ms (merging 16.6 ms, 2 blocks merging) at t=17.77
+SLOW BUILD 23.2 ms bridge variant=2 size=(7.2, 0.0, 30.96768) at t=17.90 (made 9.4, skin 0.4, bake 0.0, merge 13.3)
+SLOW SCENERY 25.5 ms (merging 0.3 ms, 0 blocks merging) at t=17.90
+SLOW SCENERY 39.6 ms (merging 37.3 ms, 2 blocks merging) at t=18.67
+SLOW BUILD 25.9 ms bridge variant=8 size=(2.4, 0.0, 31.99999) at t=18.77 (made 12.2, skin 0.7, bake 0.0, merge 12.8)
+SLOW SCENERY 28.6 ms (merging 1.0 ms, 0 blocks merging) at t=18.77
+SLOW SCENERY 22.6 ms (merging 20.5 ms, 2 blocks merging) at t=19.30
+SLOW SCENERY 18.4 ms (merging 16.2 ms, 1 blocks merging) at t=19.43
+SLOW SCENERY 20.4 ms (merging 18.3 ms, 1 blocks merging) at t=19.73
+SLOW SCENERY 17.4 ms (merging 15.4 ms, 2 blocks merging) at t=20.23
+SLOW SCENERY 34.4 ms (merging 32.3 ms, 3 blocks merging) at t=20.40
+SLOW SCENERY 17.2 ms (merging 15.1 ms, 3 blocks merging) at t=20.43
+SLOW SCENERY 28.4 ms (merging 25.2 ms, 1 blocks merging) at t=20.73
+SLOW BUILD 26.2 ms house_wall variant=0 size=(2.597735, 15.0, 0.4) at t=20.80 (made 19.3, skin 0.0, bake 4.8, merge 0.3)
+SLOW SCENERY 27.3 ms (merging 0.2 ms, 1 blocks merging) at t=20.80
+SLOW BUILD 9.8 ms rubble variant=0 size=(2.337962, 16.0, 1.2) at t=20.83 (made 8.0, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 23.9 ms house_wall variant=2 size=(3.147574, 15.0, 0.4) at t=20.90 (made 18.8, skin 0.0, bake 3.1, merge 0.1)
+SLOW SCENERY 25.3 ms (merging 0.0 ms, 0 blocks merging) at t=20.90
+SLOW BUILD 25.4 ms house_wall variant=1 size=(2.42013, 15.0, 0.4) at t=20.90 (made 20.7, skin 0.0, bake 2.8, merge 0.2)
+SLOW SCENERY 26.4 ms (merging 0.0 ms, 0 blocks merging) at t=20.90
+SLOW BUILD 28.1 ms house_wall variant=2 size=(3.147574, 15.0, 0.4) at t=21.00 (made 21.4, skin 0.0, bake 3.7, merge 0.3)
+SLOW SCENERY 29.1 ms (merging 0.0 ms, 0 blocks merging) at t=21.00
+SLOW BUILD 11.4 ms floor variant=1 size=(9.44272, 0.06, 8.193206) at t=21.07 (made 9.4, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 26.2 ms house_wall variant=1 size=(3.147574, 15.0, 0.4) at t=21.13 (made 21.4, skin 0.0, bake 2.9, merge 0.2)
+SLOW SCENERY 27.2 ms (merging 0.0 ms, 0 blocks merging) at t=21.13
+SLOW BUILD 9.3 ms rubble variant=0 size=(2.178117, 16.0, 1.2) at t=21.17 (made 7.2, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 13.1 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=21.23 (made 11.4, skin 0.0, bake 1.5, merge 0.1)
+SLOW BUILD 8.5 ms rubble variant=0 size=(2.337962, 16.0, 1.2) at t=21.30 (made 6.5, skin 0.0, bake 1.7, merge 0.2)
+SLOW BUILD 9.6 ms rubble variant=0 size=(2.832816, 16.0, 1.2) at t=21.33 (made 7.8, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 11.0 ms rubble variant=0 size=(2.337962, 16.0, 1.2) at t=21.37 (made 9.5, skin 0.0, bake 1.4, merge 0.1)
+SLOW BUILD 8.1 ms house_wall variant=1 size=(3.446479, 3.0, 0.4) at t=21.43 (made 5.6, skin 0.0, bake 1.1, merge 0.1)
+SLOW BUILD 10.7 ms house_wall variant=0 size=(3.033362, 3.0, 0.4) at t=21.47 (made 6.0, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 11.1 ms town variant=0 size=(3.6, 2.0, 2.4) at t=21.57 (made 3.6, skin 0.2, bake 0.0, merge 7.2)
+SLOW SCENERY 31.0 ms (merging 18.9 ms, 1 blocks merging) at t=21.57
+SLOW BUILD 39.5 ms roof variant=6 size=(9.100087, 5.8, 7.292958) at t=21.63 (made 32.9, skin 0.0, bake 6.4, merge 0.1)
+SLOW SCENERY 42.7 ms (merging 1.4 ms, 0 blocks merging) at t=21.63
+SLOW BUILD 18.4 ms roof variant=22 size=(8.132504, 3.0, 7.39001) at t=21.73 (made 15.3, skin 0.0, bake 2.9, merge 0.1)
+SLOW SCENERY 22.4 ms (merging 2.5 ms, 1 blocks merging) at t=21.73
+SLOW BUILD 21.0 ms house_wall variant=1 size=(2.6, 6.0, 0.4) at t=22.27 (made 17.2, skin 0.0, bake 2.3, merge 0.1)
+SLOW SCENERY 22.5 ms (merging 0.0 ms, 0 blocks merging) at t=22.27
+SLOW BUILD 26.2 ms house_wall variant=1 size=(2.6, 6.0, 0.4) at t=22.30 (made 21.7, skin 0.0, bake 2.4, merge 0.2)
+SLOW SCENERY 28.1 ms (merging 0.0 ms, 0 blocks merging) at t=22.30
+SLOW BUILD 27.5 ms house_wall variant=2 size=(3.264522, 8.0, 0.4) at t=22.33 (made 21.4, skin 0.0, bake 3.9, merge 0.3)
+SLOW SCENERY 29.1 ms (merging 0.0 ms, 0 blocks merging) at t=22.33
+SLOW BUILD 15.8 ms house_wall variant=0 size=(2.627539, 11.0, 0.4) at t=22.37 (made 12.1, skin 0.0, bake 2.2, merge 0.2)
+SLOW SCENERY 16.7 ms (merging 0.0 ms, 0 blocks merging) at t=22.37
+SLOW BUILD 30.0 ms house_wall variant=1 size=(3.264522, 8.0, 0.4) at t=22.50 (made 25.0, skin 0.0, bake 3.4, merge 0.2)
+SLOW SCENERY 31.2 ms (merging 0.0 ms, 0 blocks merging) at t=22.50
+SLOW BUILD 11.0 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=22.50 (made 9.5, skin 0.0, bake 1.3, merge 0.1)
+SLOW BUILD 25.1 ms house_wall variant=1 size=(3.020164, 8.0, 0.4) at t=22.53 (made 20.9, skin 0.0, bake 2.7, merge 0.2)
+SLOW SCENERY 27.3 ms (merging 0.0 ms, 0 blocks merging) at t=22.53
+SLOW BUILD 8.7 ms floor variant=1 size=(6.529044, 0.06, 3.420164) at t=22.60 (made 7.4, skin 0.0, bake 1.1, merge 0.1)
+SLOW BUILD 13.1 ms house_wall variant=1 size=(2.594708, 11.0, 0.4) at t=22.63 (made 9.8, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 9.2 ms rubble variant=0 size=(3.078148, 9.0, 1.2) at t=22.67 (made 7.5, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 28.9 ms house_wall variant=0 size=(3.264522, 8.0, 0.4) at t=22.70 (made 22.4, skin 0.0, bake 3.7, merge 0.3)
+SLOW SCENERY 29.9 ms (merging 0.0 ms, 0 blocks merging) at t=22.70
+READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners, metas []) surface 0 x7, CylinderMesh ["add_uv2=false", "radial_segments=4", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=10", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=8", "rings=1"] surface 0 x2, SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1, ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners, metas []) surface 0 x1, QuadMesh ["add_uv2=false", "size=(1.0, 1.0)", "subdivide_width=0", "subdivide_depth=0"] surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/fir_tree_01-0-leaves.res surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+SLOW BUILD 48.8 ms car variant=5 size=(1.8, 1.5, 4.2) at t=22.70 (made 47.8, skin 0.1, bake 0.0, merge 0.8)
+SLOW SCENERY 50.3 ms (merging 0.0 ms, 0 blocks merging) at t=22.70
+SLOW BUILD 10.4 ms floor variant=1 size=(13.0, 0.06, 10.0) at t=22.77 (made 8.8, skin 0.0, bake 1.3, merge 0.1)
+SLOW BUILD 9.0 ms floor variant=1 size=(10.51015, 0.06, 8.184125) at t=22.83 (made 7.9, skin 0.0, bake 1.0, merge 0.1)
+SLOW BUILD 13.6 ms house_wall variant=0 size=(2.594708, 11.0, 0.4) at t=22.87 (made 9.9, skin 0.0, bake 2.0, merge 0.2)
+SLOW SCENERY 15.6 ms (merging 0.0 ms, 0 blocks merging) at t=22.87
+SLOW BUILD 18.9 ms house_wall variant=0 size=(2.533333, 8.0, 0.4) at t=22.87 (made 14.9, skin 0.0, bake 2.5, merge 0.1)
+SLOW SCENERY 20.5 ms (merging 0.0 ms, 0 blocks merging) at t=22.87
+SLOW BUILD 51.8 ms car variant=5 size=(1.8, 1.5, 4.2) at t=22.97 (made 50.8, skin 0.1, bake 0.0, merge 0.9)
+SLOW SCENERY 53.7 ms (merging 0.0 ms, 0 blocks merging) at t=22.97
+SLOW BUILD 8.0 ms floor variant=1 size=(9.793566, 0.06, 8.0) at t=22.97 (made 6.8, skin 0.0, bake 1.0, merge 0.1)
+SLOW BUILD 11.3 ms rubble variant=0 size=(2.28, 9.0, 1.2) at t=23.03 (made 9.4, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 12.0 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=23.07 (made 7.5, skin 0.0, bake 4.2, merge 0.2)
+SLOW BUILD 8.5 ms house_wall variant=2 size=(2.583383, 18.0, 0.4) at t=23.10 (made 5.6, skin 0.0, bake 1.5, merge 0.1)
+SLOW BUILD 9.1 ms house_wall variant=0 size=(2.583383, 18.0, 0.4) at t=23.13 (made 5.8, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 10.0 ms house_wall variant=1 size=(2.859908, 18.0, 0.4) at t=23.17 (made 6.3, skin 0.0, bake 2.2, merge 0.2)
+SLOW BUILD 9.1 ms house_wall variant=1 size=(2.583383, 18.0, 0.4) at t=23.20 (made 6.0, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 20.6 ms house_wall variant=1 size=(2.533333, 8.0, 0.4) at t=23.23 (made 16.1, skin 0.0, bake 2.8, merge 0.2)
+SLOW SCENERY 21.5 ms (merging 0.0 ms, 0 blocks merging) at t=23.23
+SLOW SCENERY 16.5 ms (merging 0.0 ms, 0 blocks merging) at t=23.27
+SLOW BUILD 9.2 ms roof variant=37 size=(5.166766, 3.0, 3.259908) at t=23.30 (made 7.0, skin 0.0, bake 2.0, merge 0.1)
+SLOW BUILD 8.3 ms house_wall variant=0 size=(2.583383, 18.0, 0.4) at t=23.33 (made 5.3, skin 0.0, bake 1.4, merge 0.1)
+SLOW BUILD 9.2 ms house_wall variant=1 size=(3.259908, 18.0, 0.4) at t=23.37 (made 5.9, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 8.9 ms roof variant=37 size=(10.33353, 3.0, 8.0) at t=23.47 (made 6.5, skin 0.0, bake 2.1, merge 0.1)
+SLOW BUILD 38.4 ms car variant=0 size=(1.8, 1.5, 4.2) at t=23.53 (made 37.6, skin 0.2, bake 0.0, merge 0.5)
+SLOW SCENERY 40.1 ms (merging 0.0 ms, 0 blocks merging) at t=23.53
+SLOW BUILD 10.3 ms rubble variant=0 size=(2.93807, 9.0, 1.2) at t=23.57 (made 8.3, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 24.0 ms house_wall variant=1 size=(3.264522, 8.0, 0.4) at t=23.60 (made 18.3, skin 0.0, bake 3.7, merge 0.3)
+SLOW SCENERY 25.7 ms (merging 0.0 ms, 0 blocks merging) at t=23.60
+SLOW BUILD 73.4 ms car variant=4 size=(1.8, 1.5, 4.2) at t=23.73 (made 72.3, skin 0.3, bake 0.0, merge 0.7)
+SLOW SCENERY 74.4 ms (merging 0.0 ms, 0 blocks merging) at t=23.73
+SLOW BUILD 20.0 ms house_wall variant=2 size=(2.6, 6.0, 0.4) at t=23.77 (made 16.5, skin 0.0, bake 1.7, merge 0.2)
+SLOW SCENERY 22.5 ms (merging 0.0 ms, 0 blocks merging) at t=23.77
+SLOW SCENERY 44.4 ms (merging 40.6 ms, 1 blocks merging) at t=23.87
+SLOW BUILD 58.5 ms car variant=5 size=(1.8, 1.5, 4.2) at t=23.97 (made 56.7, skin 0.1, bake 0.0, merge 1.5)
+SLOW SCENERY 60.7 ms (merging 0.4 ms, 1 blocks merging) at t=23.97
+SLOW BUILD 15.1 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=24.13 (made 9.5, skin 0.0, bake 5.3, merge 0.2)
+SLOW SCENERY 17.2 ms (merging 0.0 ms, 0 blocks merging) at t=24.13
+SLOW BUILD 10.3 ms roof variant=40 size=(13.0, 3.0, 10.0) at t=24.13 (made 6.6, skin 0.0, bake 3.4, merge 0.2)
+SLOW BUILD 13.7 ms rubble variant=0 size=(2.453214, 11.0, 1.2) at t=24.17 (made 11.5, skin 0.0, bake 2.0, merge 0.1)
+SLOW SCENERY 15.4 ms (merging 0.0 ms, 0 blocks merging) at t=24.17
+SLOW BUILD 30.2 ms house_wall variant=0 size=(2.125635, 10.0, 0.4) at t=24.17 (made 23.9, skin 0.0, bake 3.7, merge 0.3)
+SLOW SCENERY 32.2 ms (merging 0.0 ms, 0 blocks merging) at t=24.17
+SLOW BUILD 39.9 ms house_wall variant=0 size=(2.725794, 10.0, 0.4) at t=24.23 (made 30.8, skin 0.0, bake 6.0, merge 0.4)
+SLOW SCENERY 42.1 ms (merging 0.0 ms, 0 blocks merging) at t=24.23
+SLOW BUILD 24.5 ms house_wall variant=1 size=(2.627539, 11.0, 0.4) at t=24.30 (made 17.8, skin 0.0, bake 3.7, merge 0.2)
+SLOW SCENERY 26.1 ms (merging 0.0 ms, 0 blocks merging) at t=24.30
+SLOW BUILD 8.1 ms rubble variant=0 size=(2.364785, 12.0, 1.2) at t=24.40 (made 6.3, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 12.7 ms rubble variant=0 size=(2.453214, 11.0, 1.2) at t=24.43 (made 10.6, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 10.2 ms house_wall variant=1 size=(2.6, 20.0, 0.4) at t=24.47 (made 5.7, skin 0.0, bake 1.9, merge 0.2)
+SLOW SCENERY 38.0 ms (merging 29.8 ms, 1 blocks merging) at t=24.50
+SLOW BUILD 12.9 ms floor variant=1 size=(5.451587, 0.06, 4.65127) at t=24.57 (made 11.3, skin 0.0, bake 1.4, merge 0.1)
+SLOW BUILD 28.7 ms house_wall variant=2 size=(2.533333, 10.0, 0.4) at t=24.60 (made 22.1, skin 0.0, bake 3.6, merge 0.3)
+SLOW SCENERY 33.4 ms (merging 2.6 ms, 0 blocks merging) at t=24.60
+SLOW BUILD 29.2 ms house_wall variant=0 size=(2.725794, 10.0, 0.4) at t=24.63 (made 22.3, skin 0.0, bake 3.8, merge 0.3)
+SLOW SCENERY 30.6 ms (merging 0.0 ms, 0 blocks merging) at t=24.63
+SLOW BUILD 10.8 ms house_wall variant=2 size=(2.6, 20.0, 0.4) at t=24.70 (made 5.7, skin 0.0, bake 1.6, merge 0.2)
+SLOW BUILD 42.6 ms house_wall variant=0 size=(2.6, 6.0, 0.4) at t=24.77 (made 35.5, skin 0.0, bake 4.0, merge 0.3)
+SLOW SCENERY 44.3 ms (merging 0.0 ms, 0 blocks merging) at t=24.77
+SLOW BUILD 29.3 ms house_wall variant=1 size=(2.533333, 10.0, 0.4) at t=24.87 (made 22.5, skin 0.0, bake 4.0, merge 0.2)
+SLOW SCENERY 31.4 ms (merging 0.0 ms, 0 blocks merging) at t=24.87
+SLOW BUILD 33.2 ms house_wall variant=0 size=(2.325635, 10.0, 0.4) at t=24.90 (made 25.2, skin 0.0, bake 4.7, merge 0.3)
+SLOW SCENERY 34.7 ms (merging 0.0 ms, 0 blocks merging) at t=24.90
+SLOW BUILD 20.0 ms town variant=0 size=(3.6, 2.0, 2.4) at t=25.00 (made 7.7, skin 0.4, bake 0.0, merge 11.8)
+SLOW BUILD 10.4 ms house_wall variant=1 size=(2.6, 20.0, 0.4) at t=25.00 (made 6.2, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 13.8 ms floor variant=1 size=(10.90317, 0.06, 8.0) at t=25.00 (made 12.0, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 25.8 ms house_wall variant=0 size=(2.533333, 10.0, 0.4) at t=25.00 (made 19.6, skin 0.0, bake 3.8, merge 0.2)
+SLOW BUILD 62.3 ms car variant=5 size=(1.8, 1.5, 4.2) at t=25.00 (made 60.0, skin 0.1, bake 0.0, merge 2.0)
+SLOW SCENERY 185.6 ms (merging 40.9 ms, 1 blocks merging) at t=25.00
+SLOW BUILD 19.9 ms house_wall variant=2 size=(3.046974, 8.0, 0.4) at t=25.23 (made 12.0, skin 0.1, bake 3.7, merge 0.3)
+SLOW BUILD 22.2 ms house_wall variant=0 size=(2.155438, 8.0, 0.4) at t=25.23 (made 15.5, skin 0.0, bake 3.3, merge 0.2)
+SLOW BUILD 17.1 ms house_wall variant=0 size=(3.046974, 8.0, 0.4) at t=25.23 (made 10.3, skin 0.0, bake 3.5, merge 0.3)
+SLOW SCENERY 108.6 ms (merging 16.1 ms, 1 blocks merging) at t=25.23
+SLOW BUILD 14.1 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=25.37 (made 11.8, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 11.3 ms floor variant=1 size=(13.0, 0.06, 10.0) at t=25.37 (made 9.7, skin 0.0, bake 1.3, merge 0.1)
+SLOW BUILD 18.7 ms roof variant=17 size=(6.093948, 3.0, 4.710877) at t=25.37 (made 12.7, skin 0.0, bake 5.2, merge 0.6)
+SLOW BUILD 12.5 ms house_wall variant=1 size=(2.155438, 8.0, 0.4) at t=25.37 (made 8.4, skin 0.0, bake 2.0, merge 0.2)
+SLOW BUILD 8.3 ms house_wall variant=0 size=(2.355438, 8.0, 0.4) at t=25.37 (made 4.9, skin 0.0, bake 1.0, merge 0.2)
+SLOW BUILD 15.6 ms house_wall variant=0 size=(3.046974, 8.0, 0.4) at t=25.37 (made 9.4, skin 0.0, bake 3.2, merge 0.2)
+SLOW SCENERY 100.3 ms (merging 4.9 ms, 0 blocks merging) at t=25.37
+SLOW BUILD 10.5 ms house_wall variant=0 size=(2.533333, 8.0, 0.4) at t=25.50 (made 6.1, skin 0.0, bake 2.0, merge 0.2)
+SLOW BUILD 13.9 ms house_wall variant=1 size=(2.355438, 8.0, 0.4) at t=25.50 (made 8.7, skin 0.0, bake 2.1, merge 0.2)
+SLOW BUILD 15.0 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=25.50 (made 13.0, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 10.0 ms rubble variant=0 size=(2.34, 7.0, 1.2) at t=25.50 (made 8.1, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 10.9 ms rubble variant=0 size=(2.28, 11.0, 1.2) at t=25.50 (made 9.0, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 11.6 ms house_wall variant=1 size=(2.533333, 8.0, 0.4) at t=25.50 (made 7.5, skin 0.0, bake 2.2, merge 0.1)
+SLOW BUILD 12.6 ms rubble variant=0 size=(2.453214, 11.0, 1.2) at t=25.50 (made 10.5, skin 0.0, bake 1.9, merge 0.1)
+SLOW SCENERY 93.8 ms (merging 0.0 ms, 0 blocks merging) at t=25.50
+SLOW BUILD 54.4 ms roof variant=17 size=(9.140922, 5.8, 8.0) at t=25.57 (made 42.9, skin 0.0, bake 11.2, merge 0.3)
+SLOW BUILD 12.0 ms rubble variant=0 size=(2.453214, 11.0, 1.2) at t=25.57 (made 9.8, skin 0.0, bake 2.0, merge 0.1)
+SLOW SCENERY 88.7 ms (merging 0.0 ms, 0 blocks merging) at t=25.57
+SLOW BUILD 35.8 ms house_wall variant=1 size=(2.725794, 10.0, 0.4) at t=25.70 (made 28.5, skin 0.0, bake 4.4, merge 0.5)
+SLOW BUILD 15.3 ms house_wall variant=1 size=(3.046974, 8.0, 0.4) at t=25.70 (made 10.0, skin 0.0, bake 2.9, merge 0.2)
+SLOW BUILD 9.0 ms house_wall variant=2 size=(3.046974, 8.0, 0.4) at t=25.70 (made 5.7, skin 0.0, bake 1.3, merge 0.2)
+SLOW BUILD 14.2 ms house_wall variant=1 size=(3.046974, 8.0, 0.4) at t=25.70 (made 8.7, skin 0.0, bake 3.1, merge 0.2)
+SLOW BUILD 84.5 ms car variant=0 size=(1.8, 1.5, 4.2) at t=25.70 (made 82.8, skin 0.5, bake 0.0, merge 1.1)
+SLOW SCENERY 206.5 ms (merging 40.3 ms, 1 blocks merging) at t=25.70
+SLOW BUILD 78.9 ms car variant=5 size=(1.8, 1.5, 4.2) at t=25.97 (made 77.0, skin 0.2, bake 0.0, merge 1.6)
+SLOW SCENERY 128.6 ms (merging 41.3 ms, 1 blocks merging) at t=25.97
+SLOW BUILD 95.1 ms car variant=4 size=(1.8, 1.5, 4.2) at t=26.10 (made 93.4, skin 0.4, bake 0.0, merge 1.2)
+SLOW SCENERY 141.6 ms (merging 40.8 ms, 1 blocks merging) at t=26.10
+SLOW BUILD 15.2 ms house_wall variant=0 size=(2.645662, 3.0, 0.4) at t=26.30 (made 10.7, skin 0.0, bake 1.5, merge 0.2)
+SLOW BUILD 15.1 ms house_wall variant=0 size=(2.645662, 3.0, 0.4) at t=26.30 (made 11.0, skin 0.0, bake 2.1, merge 0.2)
+SLOW BUILD 16.1 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=26.30 (made 10.5, skin 0.0, bake 5.2, merge 0.2)
+SLOW BUILD 8.7 ms roof variant=26 size=(13.0, 3.0, 10.0) at t=26.30 (made 6.2, skin 0.0, bake 2.3, merge 0.1)
+SLOW BUILD 13.3 ms house_wall variant=1 size=(2.645662, 3.0, 0.4) at t=26.30 (made 8.8, skin 0.0, bake 2.4, merge 0.2)
+SLOW BUILD 12.1 ms house_wall variant=1 size=(2.645662, 3.0, 0.4) at t=26.30 (made 7.7, skin 0.0, bake 2.0, merge 0.2)
+SLOW SCENERY 96.2 ms (merging 9.1 ms, 1 blocks merging) at t=26.30
+SLOW BUILD 9.7 ms house_wall variant=0 size=(2.533333, 3.0, 0.4) at t=26.43 (made 5.1, skin 0.0, bake 1.9, merge 0.3)
+SLOW BUILD 13.3 ms house_wall variant=1 size=(2.533333, 3.0, 0.4) at t=26.43 (made 9.1, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 32.0 ms house_wall variant=1 size=(2.6, 13.0, 0.4) at t=26.43 (made 26.2, skin 0.0, bake 3.2, merge 0.3)
+SLOW BUILD 35.0 ms house_wall variant=1 size=(3.2, 13.0, 0.4) at t=26.43 (made 29.6, skin 0.0, bake 2.9, merge 0.3)
+SLOW SCENERY 101.3 ms (merging 1.7 ms, 1 blocks merging) at t=26.43
+SLOW BUILD 49.3 ms roof variant=6 size=(10.58265, 5.8, 8.0) at t=26.63 (made 39.7, skin 0.0, bake 9.3, merge 0.2)
+SLOW BUILD 13.2 ms house_wall variant=2 size=(3.188437, 10.0, 0.4) at t=26.63 (made 8.6, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 24.4 ms house_wall variant=2 size=(2.6, 13.0, 0.4) at t=26.63 (made 18.2, skin 0.0, bake 3.0, merge 0.2)
+SLOW SCENERY 103.0 ms (merging 9.4 ms, 0 blocks merging) at t=26.63
+SLOW BUILD 12.4 ms house_wall variant=0 size=(3.505515, 10.0, 0.4) at t=26.83 (made 8.0, skin 0.0, bake 1.5, merge 0.1)
+SLOW BUILD 13.3 ms house_wall variant=0 size=(3.188437, 10.0, 0.4) at t=26.83 (made 7.9, skin 0.0, bake 2.9, merge 0.2)
+SLOW BUILD 11.5 ms house_wall variant=1 size=(2.533333, 10.0, 0.4) at t=26.83 (made 6.6, skin 0.0, bake 2.2, merge 0.2)
+SLOW BUILD 12.5 ms house_wall variant=0 size=(3.188437, 10.0, 0.4) at t=26.83 (made 8.1, skin 0.0, bake 2.4, merge 0.2)
+SLOW BUILD 12.8 ms roof variant=21 size=(6.376873, 3.0, 3.905515) at t=26.83 (made 8.9, skin 0.0, bake 3.5, merge 0.2)
+SLOW BUILD 16.1 ms house_wall variant=0 size=(2.533333, 10.0, 0.4) at t=26.83 (made 10.4, skin 0.0, bake 2.9, merge 0.3)
+SLOW SCENERY 92.0 ms (merging 0.0 ms, 0 blocks merging) at t=26.83
+SLOW BUILD 10.9 ms house_wall variant=1 size=(3.905515, 10.0, 0.4) at t=26.97 (made 6.3, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 40.6 ms roof variant=21 size=(9.56531, 5.8, 8.0) at t=26.97 (made 30.6, skin 0.0, bake 9.6, merge 0.3)
+SLOW BUILD 11.6 ms house_wall variant=2 size=(3.188437, 10.0, 0.4) at t=26.97 (made 7.0, skin 0.0, bake 2.1, merge 0.2)
+SLOW BUILD 10.8 ms house_wall variant=1 size=(3.188437, 10.0, 0.4) at t=26.97 (made 6.8, skin 0.0, bake 1.7, merge 0.1)
+SLOW SCENERY 95.5 ms (merging 0.0 ms, 0 blocks merging) at t=26.97
+SLOW BUILD 13.9 ms house_wall variant=1 size=(3.188437, 10.0, 0.4) at t=27.17 (made 7.5, skin 0.0, bake 2.8, merge 0.3)
+SLOW BUILD 8.5 ms house_wall variant=2 size=(2.533333, 3.0, 0.4) at t=27.17 (made 5.0, skin 0.0, bake 1.2, merge 0.1)
+SLOW BUILD 11.9 ms house_wall variant=1 size=(3.733175, 3.0, 0.4) at t=27.17 (made 8.3, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 23.5 ms roof variant=6 size=(5.291324, 3.0, 4.133175) at t=27.17 (made 19.5, skin 0.0, bake 3.7, merge 0.2)
+SLOW BUILD 11.9 ms house_wall variant=1 size=(4.133175, 3.0, 0.4) at t=27.17 (made 7.9, skin 0.0, bake 1.9, merge 0.2)
+SLOW SCENERY 135.1 ms (merging 40.1 ms, 1 blocks merging) at t=27.17
+SLOW BUILD 13.2 ms house_wall variant=2 size=(2.645662, 3.0, 0.4) at t=27.37 (made 8.9, skin 0.0, bake 1.8, merge 0.2)
+SLOW BUILD 75.5 ms car variant=5 size=(1.8, 1.5, 4.2) at t=27.37 (made 72.9, skin 0.1, bake 0.0, merge 2.3)
+SLOW SCENERY 97.2 ms (merging 5.7 ms, 1 blocks merging) at t=27.37
+SLOW BUILD 12.7 ms floor variant=1 size=(13.0, 0.06, 10.0) at t=27.50 (made 10.6, skin 0.0, bake 1.7, merge 0.2)
+SLOW BUILD 15.4 ms house_wall variant=1 size=(2.645662, 3.0, 0.4) at t=27.50 (made 10.3, skin 0.0, bake 2.6, merge 0.2)
+SLOW BUILD 17.3 ms rubble variant=0 size=(2.2, 0.0, 1.4) at t=27.50 (made 15.3, skin 0.0, bake 1.7, merge 0.2)
+SLOW BUILD 41.8 ms house_wall variant=0 size=(2.6, 13.0, 0.4) at t=27.50 (made 35.2, skin 0.0, bake 3.3, merge 0.3)
+SLOW SCENERY 103.1 ms (merging 4.5 ms, 0 blocks merging) at t=27.50
+SLOW BUILD 23.9 ms house_wall variant=2 size=(2.6, 20.0, 0.4) at t=27.70 (made 19.1, skin 0.0, bake 2.4, merge 0.1)
+SLOW BUILD 11.7 ms floor variant=1 size=(13.0, 0.06, 10.0) at t=27.70 (made 10.0, skin 0.0, bake 1.5, merge 0.1)
+SLOW BUILD 12.2 ms house_wall variant=1 size=(2.645172, 18.0, 0.4) at t=27.70 (made 7.5, skin 0.0, bake 2.7, merge 0.2)
+READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners, metas []) surface 0 x13, CylinderMesh ["add_uv2=false", "radial_segments=4", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=10", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=8", "rings=1"] surface 0 x2, SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1, ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners, metas []) surface 0 x1, QuadMesh ["add_uv2=false", "size=(1.0, 1.0)", "subdivide_width=0", "subdivide_depth=0"] surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/fir_tree_01-0-leaves.res surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+SLOW BUILD 67.8 ms car variant=5 size=(1.8, 1.5, 4.2) at t=27.70 (made 65.0, skin 0.2, bake 0.0, merge 2.6)
+SLOW SCENERY 148.7 ms (merging 9.7 ms, 1 blocks merging) at t=27.70
+SLOW BUILD 11.3 ms house_wall variant=2 size=(2.645172, 18.0, 0.4) at t=27.90 (made 6.3, skin 0.0, bake 2.4, merge 0.3)
+SLOW BUILD 10.7 ms house_wall variant=0 size=(2.645172, 18.0, 0.4) at t=27.90 (made 6.7, skin 0.0, bake 1.8, merge 0.2)
+SLOW BUILD 9.7 ms house_wall variant=0 size=(2.645172, 18.0, 0.4) at t=27.90 (made 5.5, skin 0.0, bake 1.8, merge 0.2)
+SLOW BUILD 72.0 ms roof variant=36 size=(10.58069, 5.8, 8.0) at t=27.90 (made 54.0, skin 0.0, bake 17.5, merge 0.3)
+SLOW SCENERY 137.9 ms (merging 2.7 ms, 0 blocks merging) at t=27.90
+SLOW BUILD 25.4 ms house_wall variant=0 size=(3.466928, 18.0, 0.4) at t=28.10 (made 20.4, skin 0.0, bake 2.3, merge 0.2)
+SLOW BUILD 20.7 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=28.10 (made 14.2, skin 0.0, bake 5.9, merge 0.4)
+SLOW BUILD 41.5 ms roof variant=40 size=(13.0, 3.0, 10.0) at t=28.10 (made 36.0, skin 0.0, bake 5.1, merge 0.3)
+SLOW SCENERY 97.5 ms (merging 0.1 ms, 0 blocks merging) at t=28.10
+SLOW BUILD 16.7 ms roof variant=36 size=(5.290344, 3.0, 3.466928) at t=28.23 (made 13.0, skin 0.0, bake 3.4, merge 0.1)
+SLOW BUILD 18.5 ms house_wall variant=1 size=(2.645172, 18.0, 0.4) at t=28.23 (made 11.6, skin 0.0, bake 4.5, merge 0.2)
+SLOW BUILD 16.0 ms house_wall variant=1 size=(2.645172, 18.0, 0.4) at t=28.23 (made 10.1, skin 0.0, bake 2.2, merge 0.2)
+SLOW BUILD 18.4 ms house_wall variant=1 size=(3.066928, 18.0, 0.4) at t=28.23 (made 12.1, skin 0.0, bake 3.3, merge 0.2)
+SLOW BUILD 20.5 ms house_wall variant=2 size=(2.645172, 18.0, 0.4) at t=28.23 (made 14.6, skin 0.0, bake 3.4, merge 0.2)
+SLOW SCENERY 102.3 ms (merging 0.1 ms, 0 blocks merging) at t=28.23
+SLOW BUILD 138.2 ms car variant=2 size=(1.8, 1.5, 4.2) at t=28.43 (made 136.6, skin 0.3, bake 0.0, merge 1.1)
+SLOW SCENERY 147.6 ms (merging 0.0 ms, 0 blocks merging) at t=28.43
+SLOW BUILD 9.0 ms house_wall variant=2 size=(3.2, 20.0, 0.4) at t=28.63 (made 5.3, skin 0.1, bake 1.6, merge 0.1)
+SLOW BUILD 9.6 ms house_wall variant=0 size=(2.533333, 14.0, 0.4) at t=28.63 (made 5.5, skin 0.0, bake 2.0, merge 0.2)
+SLOW BUILD 11.2 ms house_wall variant=1 size=(2.590615, 14.0, 0.4) at t=28.63 (made 7.0, skin 0.0, bake 1.6, merge 0.2)
+SLOW BUILD 12.6 ms house_wall variant=1 size=(2.533333, 14.0, 0.4) at t=28.63 (made 8.7, skin 0.0, bake 2.4, merge 0.1)
+SLOW BUILD 10.6 ms house_wall variant=2 size=(2.590615, 14.0, 0.4) at t=28.63 (made 6.7, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 20.0 ms house_wall variant=0 size=(4.077182, 14.0, 0.4) at t=28.63 (made 15.7, skin 0.0, bake 2.3, merge 0.2)
+SLOW SCENERY 91.2 ms (merging 0.0 ms, 0 blocks merging) at t=28.63
+SLOW BUILD 13.2 ms house_wall variant=1 size=(2.590615, 14.0, 0.4) at t=28.77 (made 7.6, skin 0.0, bake 2.9, merge 0.2)
+SLOW BUILD 10.9 ms house_wall variant=1 size=(2.590615, 14.0, 0.4) at t=28.77 (made 6.8, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 17.8 ms roof variant=28 size=(5.181229, 3.0, 4.477182) at t=28.77 (made 15.3, skin 0.0, bake 2.3, merge 0.1)
+SLOW BUILD 52.1 ms roof variant=28 size=(10.36246, 5.8, 8.0) at t=28.77 (made 42.1, skin 0.0, bake 9.7, merge 0.2)
+SLOW SCENERY 145.0 ms (merging 40.6 ms, 1 blocks merging) at t=28.77
+SLOW BUILD 11.8 ms house_wall variant=1 size=(2.238591, 14.0, 0.4) at t=28.97 (made 8.5, skin 0.0, bake 1.9, merge 0.2)
+SLOW BUILD 47.7 ms car variant=5 size=(1.8, 1.5, 4.2) at t=28.97 (made 45.2, skin 0.1, bake 0.0, merge 2.3)
+SLOW SCENERY 157.7 ms (merging 40.6 ms, 3 blocks merging) at t=28.97
+SLOW SCENERY 43.6 ms (merging 40.3 ms, 2 blocks merging) at t=29.17
+SLOW SCENERY 39.2 ms (merging 36.0 ms, 3 blocks merging) at t=29.30
+SLOW BUILD 9.9 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=29.50 (made 6.3, skin 0.0, bake 3.4, merge 0.2)
+SLOW BUILD 9.0 ms house_wall variant=1 size=(2.68962, 15.0, 0.4) at t=29.70 (made 5.7, skin 0.0, bake 2.0, merge 0.1)
+SLOW BUILD 8.5 ms house_wall variant=1 size=(2.533333, 15.0, 0.4) at t=29.73 (made 5.0, skin 0.0, bake 1.3, merge 0.1)
+SLOW SCENERY 40.6 ms (merging 30.3 ms, 1 blocks merging) at t=29.73
+SLOW BUILD 9.3 ms house_wall variant=1 size=(2.979151, 15.0, 0.4) at t=29.80 (made 6.0, skin 0.0, bake 1.7, merge 0.2)
+SLOW BUILD 8.7 ms house_wall variant=2 size=(2.68962, 15.0, 0.4) at t=29.80 (made 5.4, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 35.6 ms roof variant=31 size=(10.75848, 5.8, 8.0) at t=29.80 (made 27.8, skin 0.0, bake 7.5, merge 0.3)
+SLOW BUILD 9.4 ms roof variant=31 size=(5.37924, 3.0, 3.379151) at t=29.80 (made 7.3, skin 0.0, bake 2.0, merge 0.1)
+SLOW SCENERY 90.7 ms (merging 2.8 ms, 0 blocks merging) at t=29.80
+SLOW BUILD 11.9 ms house_wall variant=1 size=(2.68962, 15.0, 0.4) at t=29.90 (made 8.1, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 8.6 ms house_wall variant=1 size=(3.379151, 15.0, 0.4) at t=29.93 (made 5.4, skin 0.0, bake 1.5, merge 0.2)
+SLOW BUILD 8.0 ms house_wall variant=2 size=(2.533333, 15.0, 0.4) at t=29.93 (made 5.3, skin 0.0, bake 1.1, merge 0.1)
+SLOW BUILD 11.6 ms house_wall variant=0 size=(2.591932, 18.0, 0.4) at t=29.93 (made 8.2, skin 0.0, bake 1.7, merge 0.1)
+SLOW BUILD 12.1 ms house_wall variant=1 size=(2.881859, 18.0, 0.4) at t=29.93 (made 7.7, skin 0.0, bake 2.0, merge 0.2)
+SLOW BUILD 10.7 ms house_wall variant=1 size=(2.591932, 18.0, 0.4) at t=29.93 (made 7.2, skin 0.0, bake 1.8, merge 0.1)
+SLOW BUILD 9.5 ms house_wall variant=1 size=(2.881859, 18.0, 0.4) at t=29.93 (made 6.4, skin 0.0, bake 1.7, merge 0.1)
+SLOW SCENERY 113.7 ms (merging 26.9 ms, 3 blocks merging) at t=29.93
+SLOW BUILD 51.8 ms car variant=5 size=(1.8, 1.5, 4.2) at t=30.13 (made 50.8, skin 0.1, bake 0.0, merge 0.8)
+SLOW SCENERY 52.6 ms (merging 0.0 ms, 0 blocks merging) at t=30.13
+SLOW BUILD 10.4 ms floor variant=2 size=(13.0, 0.06, 10.0) at t=30.27 (made 6.8, skin 0.0, bake 3.4, merge 0.1)
+SLOW BUILD 23.1 ms roof variant=26 size=(13.0, 3.0, 10.0) at t=30.30 (made 20.3, skin 0.0, bake 2.6, merge 0.1)
+SLOW SCENERY 24.3 ms (merging 0.0 ms, 0 blocks merging) at t=30.30
+SLOW BUILD 10.6 ms floor variant=1 size=(13.0, 0.06, 10.0) at t=30.33 (made 8.8, skin 0.0, bake 1.5, merge 0.2)
+SLOW BUILD 8.1 ms house_wall variant=2 size=(2.6, 13.0, 0.4) at t=30.43 (made 5.7, skin 0.0, bake 1.1, merge 0.1)
+SLOW SCENERY 34.2 ms (merging 31.8 ms, 1 blocks merging) at t=30.47
+SLOW BUILD 12.2 ms house_wall variant=0 size=(2.11108, 1.0, 0.4) at t=30.53 (made 7.4, skin 0.0, bake 2.3, merge 0.3)
+SLOW BUILD 11.3 ms house_wall variant=1 size=(2.11108, 1.0, 0.4) at t=30.53 (made 7.4, skin 0.0, bake 1.5, merge 0.2)
+SLOW BUILD 10.1 ms house_wall variant=1 size=(3.158345, 1.0, 0.4) at t=30.53 (made 5.5, skin 0.0, bake 2.2, merge 0.2)
+SLOW BUILD 14.4 ms roof variant=2 size=(6.31669, 3.0, 4.222161) at t=30.53 (made 11.8, skin 0.0, bake 2.5, merge 0.1)
+SLOW SCENERY 97.9 ms (merging 12.1 ms, 1 blocks merging) at t=30.53
+SLOW BUILD 8.2 ms house_wall variant=2 size=(3.158345, 1.0, 0.4) at t=30.57 (made 5.0, skin 0.0, bake 1.5, merge 0.1)
+SLOW SCENERY 16.8 ms (merging 6.3 ms, 1 blocks merging) at t=30.57
+SLOW BUILD 38.9 ms roof variant=2 size=(9.475035, 5.8, 8.0) at t=30.67 (made 32.0, skin 0.0, bake 6.7, merge 0.1)
+SLOW SCENERY 41.6 ms (merging 0.1 ms, 0 blocks merging) at t=30.67
+SLOW BUILD 8.9 ms house_wall variant=1 size=(3.158345, 1.0, 0.4) at t=30.70 (made 5.3, skin 0.0, bake 1.6, merge 0.1)
+SLOW BUILD 8.9 ms house_wall variant=0 size=(3.822161, 1.0, 0.4) at t=30.77 (made 6.2, skin 0.0, bake 1.4, merge 0.2)
+SLOW BUILD 10.0 ms house_wall variant=1 size=(2.50108, 10.0, 0.4) at t=30.83 (made 5.9, skin 0.0, bake 2.0, merge 0.2)
+SLOW BUILD 33.6 ms roof variant=20 size=(10.00432, 5.8, 8.0) at t=30.93 (made 26.8, skin 0.0, bake 6.6, merge 0.1)
+SLOW SCENERY 35.9 ms (merging 0.0 ms, 0 blocks merging) at t=30.93
+SLOW BUILD 8.6 ms house_wall variant=0 size=(2.50108, 10.0, 0.4) at t=30.97 (made 4.6, skin 0.0, bake 1.6, merge 0.2)
+SLOW BUILD 14.6 ms house_wall variant=1 size=(3.456123, 10.0, 0.4) at t=31.00 (made 10.1, skin 0.0, bake 2.2, merge 0.2)
+SLOW SCENERY 17.7 ms (merging 0.0 ms, 0 blocks merging) at t=31.00
+SLOW SCENERY 45.1 ms (merging 35.4 ms, 1 blocks merging) at t=31.03
+SLOW BUILD 8.5 ms roof variant=21 size=(5.002159, 3.0, 3.856123) at t=31.17 (made 6.4, skin 0.0, bake 1.9, merge 0.1)
+SLOW BUILD 8.4 ms house_wall variant=1 size=(3.856123, 10.0, 0.4) at t=31.23 (made 5.7, skin 0.0, bake 1.0, merge 0.1)
+SLOW SCENERY 34.3 ms (merging 31.1 ms, 1 blocks merging) at t=31.23
+DECOR slow frame 8.6 ms at 34.8 s (1139 chunks to go)
+DECOR slow frame 14.0 ms at 34.9 s (1139 chunks to go)
+READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners, metas []) surface 0 x15, CylinderMesh ["add_uv2=false", "radial_segments=4", "rings=1"] surface 0 x4, CylinderMesh ["add_uv2=false", "radial_segments=10", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=8", "rings=1"] surface 0 x2, SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1, ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners, metas []) surface 0 x1, QuadMesh ["add_uv2=false", "size=(1.0, 1.0)", "subdivide_width=0", "subdivide_depth=0"] surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/fir_tree_01-0-leaves.res surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+DECOR slow frame 24.3 ms at 35.0 s (1131 chunks to go)
+DECOR slow frame 17.1 ms at 36.6 s (1079 chunks to go)
+DECOR slow frame 21.1 ms at 36.6 s (1079 chunks to go)
+DECOR slow frame 10.4 ms at 37.6 s (1024 chunks to go)
+DECOR slow frame 13.4 ms at 37.6 s (1024 chunks to go)
+DECOR slow frame 9.4 ms at 40.1 s (950 chunks to go)
+DECOR slow frame 14.8 ms at 40.2 s (950 chunks to go)
+DECOR slow frame 10.7 ms at 40.5 s (940 chunks to go)
+DECOR slow frame 17.0 ms at 40.5 s (940 chunks to go)
+DECOR slow frame 8.8 ms at 41.9 s (876 chunks to go)
+DECOR slow frame 8.1 ms at 42.5 s (848 chunks to go)
+DECOR slow frame 11.3 ms at 42.5 s (848 chunks to go)
+DECOR slow frame 11.3 ms at 43.3 s (820 chunks to go)
+DECOR slow frame 14.9 ms at 43.3 s (820 chunks to go)
+DECOR slow frame 10.3 ms at 44.0 s (812 chunks to go)
+DECOR slow frame 16.1 ms at 44.0 s (812 chunks to go)
+DECOR slow frame 9.2 ms at 44.4 s (808 chunks to go)
+DECOR slow frame 14.3 ms at 44.4 s (808 chunks to go)
+DECOR slow frame 40.5 ms at 46.4 s (789 chunks to go)
+DECOR slow frame 39.7 ms at 46.4 s (789 chunks to go)
+DECOR slow frame 11.5 ms at 46.5 s (789 chunks to go)
+DECOR slow frame 19.5 ms at 46.6 s (789 chunks to go)
+DECOR slow frame 26.0 ms at 46.6 s (789 chunks to go)
+DECOR slow frame 37.2 ms at 47.0 s (783 chunks to go)
+DECOR slow frame 23.2 ms at 47.0 s (783 chunks to go)
+DECOR slow frame 38.3 ms at 47.1 s (783 chunks to go)
+DECOR slow frame 49.7 ms at 47.1 s (783 chunks to go)
+DECOR slow frame 8.4 ms at 48.1 s (767 chunks to go)
+DECOR slow frame 9.1 ms at 48.3 s (760 chunks to go)
+DECOR slow frame 13.3 ms at 48.3 s (760 chunks to go)
+DECOR slow frame 11.4 ms at 49.0 s (744 chunks to go)
+DECOR slow frame 16.3 ms at 49.0 s (744 chunks to go)
+DECOR slow frame 10.9 ms at 50.0 s (719 chunks to go)
+DECOR slow frame 16.6 ms at 50.0 s (719 chunks to go)
+DECOR slow frame 11.6 ms at 50.5 s (702 chunks to go)
+DECOR slow frame 15.6 ms at 50.6 s (702 chunks to go)
+DECOR slow frame 10.9 ms at 50.7 s (699 chunks to go)
+DECOR slow frame 16.5 ms at 50.8 s (699 chunks to go)
+DECOR slow frame 10.6 ms at 52.9 s (654 chunks to go)
+READBACKS 16 kinds: ArrayMesh from structure.gd:8547 _build_model from structure.gd:439 set_view_active (24 corners, metas []) surface 0 x15, CylinderMesh ["add_uv2=false", "radial_segments=4", "rings=1"] surface 0 x5, CylinderMesh ["add_uv2=false", "radial_segments=10", "rings=1"] surface 0 x3, CylinderMesh ["add_uv2=false", "radial_segments=8", "rings=1"] surface 0 x2, SphereMesh ["add_uv2=false", "radial_segments=14", "rings=4", "is_hemisphere=true"] surface 0 x1, ArrayMesh from building_kit.gd:136 part from building_depot.gd:181 sandbags from building_depot.gd:135 command_post (154 corners, metas []) surface 0 x1, QuadMesh ["add_uv2=false", "size=(1.0, 1.0)", "subdivide_width=0", "subdivide_depth=0"] surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3121 _conifer from structure.gd:2911 _tree_shape (3049 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/fir_tree_01-0-leaves.res surface 0 x1, ArrayMesh from structure.gd:3140 _bark_part from structure.gd:3070 _broadleaf from structure.gd:2913 _tree_shape (1465 corners, metas [&"lod_chain", &"lod_bias"]) surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-branches.res surface 0 x1, ArrayMesh res://assets/foliage/woodland/tree_small_02-0-leaves.res surface 0 x1
+DECOR slow frame 21.6 ms at 54.0 s (628 chunks to go)
+DECOR slow frame 8.1 ms at 54.1 s (628 chunks to go)
+DECOR slow frame 11.0 ms at 54.6 s (628 chunks to go)
+DECOR slow frame 9.1 ms at 56.1 s (611 chunks to go)
+DECOR slow frame 11.2 ms at 56.7 s (597 chunks to go)
+DECOR slow frame 20.3 ms at 56.7 s (597 chunks to go)
+DECOR slow frame 10.5 ms at 56.9 s (596 chunks to go)
+DECOR slow frame 11.9 ms at 57.5 s (574 chunks to go)
+DECOR slow frame 8.8 ms at 58.0 s (560 chunks to go)
+DECOR slow frame 10.8 ms at 58.0 s (560 chunks to go)
+DECOR slow frame 8.9 ms at 59.3 s (471 chunks to go)
+DECOR slow frame 10.9 ms at 59.4 s (471 chunks to go)
+DECOR slow frame 10.7 ms at 59.8 s (450 chunks to go)
+DECOR slow frame 13.9 ms at 59.9 s (450 chunks to go)
+DECOR slow frame 9.5 ms at 60.0 s (449 chunks to go)
+DECOR slow frame 11.9 ms at 60.8 s (415 chunks to go)
+DECOR slow frame 14.2 ms at 60.8 s (415 chunks to go)
+DECOR slow frame 11.5 ms at 61.7 s (348 chunks to go)
+DECOR slow frame 15.7 ms at 61.8 s (348 chunks to go)
+DECOR slow frame 10.3 ms at 61.9 s (340 chunks to go)
+DECOR slow frame 12.8 ms at 61.9 s (340 chunks to go)
+DECOR slow frame 11.0 ms at 63.6 s (218 chunks to go)
+DECOR slow frame 17.8 ms at 63.6 s (218 chunks to go)
+DECOR slow frame 12.8 ms at 65.1 s (120 chunks to go)
+DECOR slow frame 16.4 ms at 65.2 s (120 chunks to go)
+DECOR slow frame 19.3 ms at 65.8 s (65 chunks to go)
+DECOR slow frame 21.4 ms at 65.8 s (65 chunks to go)
+DECOR slow frame 49.6 ms at 65.9 s (65 chunks to go)
+DECOR slow frame 54.0 ms at 65.9 s (65 chunks to go)
+DECOR slow frame 22.5 ms at 66.0 s (64 chunks to go)
+DECOR slow frame 26.1 ms at 66.1 s (64 chunks to go)
+CLIENT entities=12140 { "structure": 12061, "soldier": 54, "pet": 24, "projectile": 1, "ENEMY_KNOWN": 80 } time=361.3 team_info=160 waited=31.3 team=-1 mine=0
+COOP { "sent": 660 }
+ERROR: Pages in use exist at exit in PagedAllocator: struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache
+   at: PagedAllocator<struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered
+   at: PagedAllocator<class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: 5 shaders of type SceneForwardClusteredShaderRD were never freed
+   at: ShaderRD::~ShaderRD (servers\rendering\renderer_rd\shader_rd.cpp:1236)
+game exit 3221226356
+captures done
