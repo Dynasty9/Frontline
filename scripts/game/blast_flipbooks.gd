@@ -149,7 +149,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		excess.mesh.visible = false
 		excess.start = -1000.0
 	var b: Blast
-	var oldest: Blast
+	var oldest: Blast = null
 	for index in mini(pool.size(), budget):
 		var candidate: Blast = pool[index]
 		if _clock - candidate.start >= candidate.life:
@@ -237,7 +237,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 			_textures[key][2] = load("res://assets/vfx/%s_motion.png" % key)
 		b.material.set_shader_parameter("motion_map", _textures[key][2])
 	b.material.set_shader_parameter("motion_enabled", use_motion)
-	var tint := Color(0.19, 0.18, 0.17) if kind == "fuel" else Color(0.55, 0.49, 0.40)
+	var tint := Color(0.12, 0.115, 0.11) if kind == "fuel" else Color(0.55, 0.49, 0.40)
 	if core:
 		tint = Color(0.43, 0.39, 0.34) if kind == "core" else Color(0.37, 0.355, 0.33)
 		if not ground:
@@ -252,7 +252,9 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 		if kind == "core_frag":
 			# (a grenade's puff is thin: dense and small it sat on the grass like a stone)
 			density = 0.3
-	elif not ground:
+	elif not ground and kind != "fuel":
+		# (a pale airburst; a fuel blast keeps its black smoke wherever it goes
+		# off, a round cooking off on a burning hull most of all)
 		tint = Color(0.62, 0.61, 0.59)
 	elif kind != "fuel" and vfx.world:
 		var terrain := vfx.world.terrain

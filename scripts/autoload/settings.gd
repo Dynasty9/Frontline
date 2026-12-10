@@ -185,7 +185,7 @@ func apply_global() -> void:
 		vp.fsr_sharpness = clampf(2.0 - float(v.sharpen) * 2.0, 0.0, 2.0)
 		vp.mesh_lod_threshold = [4.0, 2.0, 1.0][clampi(int(v.lod), 0, 2)]
 		if "anisotropic_filtering_level" in vp:
-			vp.anisotropic_filtering_level = clampi(int(v.aniso), 0, 4)
+			vp.anisotropic_filtering_level = clampi(int(v.aniso), 0, 4) as Viewport.AnisotropicFiltering
 		var aq := int(v.ao_q)
 		RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM,
 			RenderingServer.ENV_SSAO_QUALITY_HIGH, RenderingServer.ENV_SSAO_QUALITY_ULTRA][clampi(aq, 0, 3)], aq < 2, 0.5, 2, 50.0, 300.0)

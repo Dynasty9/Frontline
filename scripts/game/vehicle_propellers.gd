@@ -57,12 +57,12 @@ static func blade(_key: String, d: Vector3, r0: float, r1: float, prof: Array, p
 
 ## A spinner: an ogive from its back plate forward (toward z = fw * len) to a
 ## blunt point, a short skirt behind the plate.
-static func spinner(_key: String, r: float, len: float, fw := -1.0, bluntness := 0.0) -> ArrayMesh:
+static func spinner(_key: String, r: float, length: float, fw := -1.0, bluntness := 0.0) -> ArrayMesh:
 	var prof := [[0.0, 1.0], [0.2, 0.98], [0.42, 0.9], [0.62, 0.74], [0.8, 0.5], [0.92, 0.27 + bluntness * 0.2], [0.985, 0.08 + bluntness * 0.2], [1.0, 0.0]]
 	var rings := [circle(-fw * r * 0.25, r * 0.98)]
 	for q in prof:
 		var rr: float = r * float(q[1])
-		rings.append(circle(fw * len * float(q[0]), rr))
+		rings.append(circle(fw * length * float(q[0]), rr))
 	return VehicleProfiles.loft(rings, 50.0)
 
 

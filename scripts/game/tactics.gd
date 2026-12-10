@@ -69,7 +69,7 @@ static func _teams(q: Squad) -> Array:
 	for m in q.members:
 		if m.can_take_orders() and not m.detached and m.task == "" and m.mounted == null:
 			mems.append(m)
-	mems.sort_custom(func(a, b) -> bool: return a.eid < b.eid)
+	mems.sort_custom(func(x, y) -> bool: return x.eid < y.eid)
 	var a := []
 	var b := []
 	for i in mems.size():

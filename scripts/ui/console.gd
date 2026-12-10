@@ -483,8 +483,8 @@ func _complete() -> void:
 
 ## The line under the input: what the command being typed takes.
 func _hint_for(text: String) -> String:
-	var name := text.strip_edges().split(" ")[0].to_lower()
-	var c: Array = cmds.find(name) if name != "" else []
+	var nm := text.strip_edges().split(" ")[0].to_lower()
+	var c: Array = cmds.find(nm) if nm != "" else []
 	if c.is_empty():
 		return "Tab completes   Ctrl+Up/Down history   Ctrl+F find   Ctrl+L clear   Ctrl+C copy/cancel   Esc closes"
 	return "%s %s   %s" % [c[0], c[1], c[2]]

@@ -136,9 +136,9 @@ func _draw_overlay() -> void:
 	var right := vs.x - 14.0
 	if lvl == 1:
 		var s := "%d FPS  %.1f ms" % [fps, ft]
-		var w := _font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		_text(Vector2(vs.x - w - 14, 22), s, _fps_col(fps), 14)
-		right = vs.x - w - 14.0 - 18.0
+		var w2 := _font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		_text(Vector2(vs.x - w2 - 14, 22), s, _fps_col(fps), 14)
+		right = vs.x - w2 - 14.0 - 18.0
 	elif lvl >= 2:
 		right = vs.x - (330.0 if lvl == 2 else 560.0) - 10.0 - 14.0
 	_draw_net(right, vs)
@@ -172,14 +172,14 @@ func _draw_overlay() -> void:
 		total += float(pt[1])
 	var bw := 310.0
 	var bx := x
-	var scale := bw / maxf(maxf(total, ft), 16.7)
+	var factor := bw / maxf(maxf(total, ft), 16.7)
 	for pt in parts:
-		var w2: float = float(pt[1]) * scale
+		var w2: float = float(pt[1]) * factor
 		canvas.draw_rect(Rect2(bx, y, w2, 10), pt[2])
 		bx += w2
-	canvas.draw_line(Vector2(x + 16.7 * scale, y - 2), Vector2(x + 16.7 * scale, y + 12), Color(1, 1, 1, 0.6), 1.0)
+	canvas.draw_line(Vector2(x + 16.7 * factor, y - 2), Vector2(x + 16.7 * factor, y + 12), Color(1, 1, 1, 0.6), 1.0)
 	# GPU runs alongside the CPU: separate bar on the same scale
-	canvas.draw_rect(Rect2(x, y + 13, gpu_ms * scale, 6), Color(0.45, 1.0, 0.6))
+	canvas.draw_rect(Rect2(x, y + 13, gpu_ms * factor, 6), Color(0.45, 1.0, 0.6))
 	y += 36
 	for pt in parts:
 		canvas.draw_rect(Rect2(x, y - 9, 9, 9), pt[2])

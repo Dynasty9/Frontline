@@ -155,15 +155,15 @@ func _prepare_movement(dt: float, input: Vector2) -> void:
 	if clearance._prone_back_goal != Vector3.INF:
 		clearance._prone_back_goal.y = body.global_position.y
 	clearance._prone_check_t = 0.0
-	var ready := clearance._prepare_prone(dt)
+	var is_ready := clearance._prepare_prone(dt)
 	var step := clearance.global_position - body.global_position
 	if absf(_floor_height(body.global_position + step) - body.position.y) > 0.25:
 		clearance._cancel_prone_backstep()
 		step = Vector3.ZERO
-		ready = false
+		is_ready = false
 	body.velocity.x = step.x / dt
 	body.velocity.z = step.z / dt
-	if ready:
+	if is_ready:
 		prone = true
 		prone_requested = false
 
@@ -181,7 +181,7 @@ func _animate_character(dt: float) -> void:
 	if firing: act = Soldier.Act.SHOOT
 	if working: act = Soldier.Act.BUILD
 	if activity >= 0:
-		act = activity
+		act = activity as Soldier.Act
 		activity_left -= dt
 		if activity_left <= 0.0: _automatic()
 	proxy.move_yaw = atan2(-velocity.x, -velocity.z) if speed > 0.1 else 0.0

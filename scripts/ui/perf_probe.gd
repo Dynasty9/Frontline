@@ -61,7 +61,6 @@ var errors := ErrorCount.new()
 ## line a second with that second's frames and pipeline compiles: the opening
 ## minutes' hitches laid out in time, for finding what loads on first use.
 var log_file: FileAccess = null
-var _log_s := 0.0
 var _log_frames := 0
 var _log_worst := 0.0
 var _log_compiles := 0

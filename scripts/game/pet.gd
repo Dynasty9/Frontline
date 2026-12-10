@@ -23,9 +23,9 @@ const MEAL := [0.25, 0.17]
 const FOLLOWS_AT := 0.66
 const WANDER_R := 22.0
 
-var species := DOG
+var species: int = DOG
 var home := Vector3.ZERO
-var st := ST_IDLE
+var st: int = ST_IDLE
 var spd := 0.0  # how fast it's going (m/s), sent for the gait
 var friend_id := -1  # the man it follows
 var fond := {}  # (host) eid -> how much it likes him, 0..1

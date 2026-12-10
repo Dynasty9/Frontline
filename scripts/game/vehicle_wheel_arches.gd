@@ -383,10 +383,10 @@ static func _outline(pc: Array, rnd: Array) -> Array:
 		var f: Array = st[1]
 		var za: float = st[2]
 		var zb: float = st[3]
-		var n := p.size()
-		for i in n:
+		var num := p.size()
+		for i in num:
 			var a := p[i]
-			var b := p[(i + 1) % n]
+			var b := p[(i + 1) % num]
 			if si > 0 and absf(a.x - za) < 1e-4 and absf(b.x - za) < 1e-4:
 				continue
 			if si < pc.size() - 1 and absf(a.x - zb) < 1e-4 and absf(b.x - zb) < 1e-4:

@@ -143,10 +143,10 @@ static func _eval(expr: String, defs: Dictionary) -> bool:
 			var id := m.get_string()
 			if id in ["and", "or", "not"]:
 				continue
-			var v: String = str(defs.get(id, "0"))
-			if v == "":
-				v = "1"
-			e = _replace_word(e, id, "(%s)" % v)
+			var val: String = str(defs.get(id, "0"))
+			if val == "":
+				val = "1"
+			e = _replace_word(e, id, "(%s)" % val)
 			changed = true
 		if not changed:
 			break

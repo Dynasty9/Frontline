@@ -88,40 +88,40 @@ static func armed(vehicle: Vehicle) -> bool:
 ## the map camera lets go of whatever it rode or followed, and it, the
 ## director, the player's orders and the HUD stand down, with the mouse
 ## captured for looking. Returns how they were, for give_camera_back.
-static func take_camera(world: World) -> Dictionary:
-	var cam := world.cam.cam
+static func take_camera(w: World) -> Dictionary:
+	var cam := w.cam.cam
 	var saved := {"cam": cam.transform, "fov": cam.fov, "near": cam.near, "mouse": Input.mouse_mode,
-		"hud": world.hud.root.visible if world.hud else false,
-		"director": world.director.active if world.director else false}
-	world.cam.leave_mount()
-	world.cam.stop_follow()
-	world.cam.stop_shadow()
-	if world.director:
-		world.director.active = false
-	if world.input:
-		world.input.suspend(true)
-	world.cam.suspend(true)
-	if world.hud:
-		world.hud.root.visible = false
+		"hud": w.hud.root.visible if w.hud else false,
+		"director": w.director.active if w.director else false}
+	w.cam.leave_mount()
+	w.cam.stop_follow()
+	w.cam.stop_shadow()
+	if w.director:
+		w.director.active = false
+	if w.input:
+		w.input.suspend(true)
+	w.cam.suspend(true)
+	if w.hud:
+		w.hud.root.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	return saved
 
 
 ## Puts the camera, mouse, HUD, director and orders back as take_camera found
 ## them.
-static func give_camera_back(world: World, saved: Dictionary) -> void:
-	var cam := world.cam.cam
+static func give_camera_back(w: World, saved: Dictionary) -> void:
+	var cam := w.cam.cam
 	cam.transform = saved.cam
 	cam.fov = float(saved.fov)
 	cam.near = float(saved.near)
 	Input.mouse_mode = saved.mouse
-	if world.hud:
-		world.hud.root.visible = bool(saved.hud)
-	if world.director:
-		world.director.active = bool(saved.director)
-	if world.input:
-		world.input.suspend(false)
-	world.cam.suspend(false)
+	if w.hud:
+		w.hud.root.visible = bool(saved.hud)
+	if w.director:
+		w.director.active = bool(saved.director)
+	if w.input:
+		w.input.suspend(false)
+	w.cam.suspend(false)
 
 
 func enter(vehicle: Vehicle) -> void:
@@ -255,8 +255,8 @@ func _read() -> void:
 			c.buttons |= PilotInput.BRAKE
 		if _centring() and not c.has(PilotInput.FIRE):
 			var off := wrapf(v.rotation.y + (PI if v.speed < 0.0 else 0.0) - c.aim_yaw, -PI, PI)
-			var ease := clampf((_still_t - CENTRE_AFTER) * 2.0, 0.0, 1.0)
-			c.aim_yaw = wrapf(c.aim_yaw + clampf(off, -CENTRE_RATE * dt, CENTRE_RATE * dt) * ease, -PI, PI)
+			var easing := clampf((_still_t - CENTRE_AFTER) * 2.0, 0.0, 1.0)
+			c.aim_yaw = wrapf(c.aim_yaw + clampf(off, -CENTRE_RATE * dt, CENTRE_RATE * dt) * easing, -PI, PI)
 
 
 func _unhandled_input(ev: InputEvent) -> void:

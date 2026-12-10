@@ -112,22 +112,22 @@ static func build_car(variant: int, col: Color, is_burnt := false) -> VehicleMod
 	return k
 
 
-static func build(kind: String, team: int, seed: int, is_burnt := false, is_wreck := false) -> VehicleModels:
-	var b := start(kind, team, seed, is_burnt, is_wreck)
+static func build(kind: String, team: int, rng_seed: int, is_burnt := false, is_wreck := false) -> VehicleModels:
+	var b := start(kind, team, rng_seed, is_burnt, is_wreck)
 	b.step(-1)
 	return b.k
 
 
 ## The model build() makes, made a piece at a time: Build.step() does the next
 ## pieces each frame (see Build).
-static func start(kind: String, team: int, seed: int, is_burnt := false, is_wreck := false) -> Build:
+static func start(kind: String, team: int, rng_seed: int, is_burnt := false, is_wreck := false) -> Build:
 	var k := VehicleModels.new()
 	k.root = Node3D.new()
 	k.burnt = is_burnt
 	k.wreck = is_wreck or is_burnt
-	k.kit_seed = seed if team >= 0 and not is_burnt else -1
+	k.kit_seed = rng_seed if team >= 0 and not is_burnt else -1
 	k._baking = true
-	return Build.new(k, _assemble.bind(k, kind, team, seed))
+	return Build.new(k, _assemble.bind(k, kind, team, rng_seed))
 
 
 ## Finished models kept to copy, by look (see look()). Every parked car of a
@@ -141,10 +141,10 @@ const STOCK_KEEP := 96
 ## What a model will look like, as a key for the stock: "" when that can't be
 ## told without building it (a kind whose seed does more than pick a paint,
 ## a team's own markings).
-static func look(kind: String, team: int, seed: int, is_burnt := false) -> String:
+static func look(kind: String, team: int, rng_seed: int, is_burnt := false) -> String:
 	if team >= 0:
 		return ""
-	var civ := VmCiv.look(kind, seed, is_burnt)
+	var civ := VmCiv.look(kind, rng_seed, is_burnt)
 	if civ != "":
 		return civ
 	if is_burnt and kind in ["tank", "old_tank"]:
@@ -192,13 +192,13 @@ static func step_spares(budget_us: int) -> void:
 	if _spare_jobs.is_empty():
 		return
 	var job: Array = _spare_jobs[0]
-	var build: Build = job[1]
-	if not build.step(budget_us):
+	var build_v: Build = job[1]
+	if not build_v.step(budget_us):
 		return
 	_spare_jobs.pop_front()
 	if not _spares.has(job[0]):
 		_spares[job[0]] = []
-	(_spares[job[0]] as Array).append(build.k)
+	(_spares[job[0]] as Array).append(build_v.k)
 
 
 ## Whether every spare asked for is built.
@@ -280,7 +280,7 @@ func _same_in(other: Node3D, part: Node3D) -> Node3D:
 
 
 ## Every part of the model noted down (see _add), for the merge to make into meshes.
-static func _assemble(k: VehicleModels, kind: String, team: int, seed: int) -> void:
+static func _assemble(k: VehicleModels, kind: String, team: int, rng_seed: int) -> void:
 	# a vehicle may share another's model (a variant), named in its definition
 	var mk := kind
 	if Defs.VEHICLES.has(kind):
@@ -288,7 +288,7 @@ static func _assemble(k: VehicleModels, kind: String, team: int, seed: int) -> v
 	k.surface_family = VehicleMaterials.family(mk)
 	# the aircraft builders in scripts/game/vehicles/ come first: until one of
 	# them builds a key, the older model below stands
-	if VmCore.build(k, mk, team, seed) or VmGunship.build(k, mk, team, seed) or VmAttack.build(k, mk, team, seed) or VmFighter.build(k, mk, team, seed):
+	if VmCore.build(k, mk, team, rng_seed) or VmGunship.build(k, mk, team, rng_seed) or VmAttack.build(k, mk, team, rng_seed) or VmFighter.build(k, mk, team, rng_seed):
 		k._mount_guns()
 		return
 	match mk:
@@ -297,7 +297,7 @@ static func _assemble(k: VehicleModels, kind: String, team: int, seed: int) -> v
 		"old_tank":
 			k._old_tank(team)
 		"technical":
-			k._technical(team, seed)
+			k._technical(team, rng_seed)
 		"heli":
 			k._heli(team, false)
 		"gunship":
@@ -315,16 +315,16 @@ static func _assemble(k: VehicleModels, kind: String, team: int, seed: int) -> v
 		"ifv":
 			k._ifv(team)
 		"aa_tech":
-			k._technical(team, seed, true)
+			k._technical(team, rng_seed, true)
 		"truck":
 			# the supply convoy: a HEMTT for the Coalition, a Zamak for the Rebels
-			if not ((team == 0 and VmNato.build(k, "hemtt_cargo", team, seed)) or (team == 1 and VmIndep.build(k, "zamak_cargo", team, seed))):
+			if not ((team == 0 and VmNato.build(k, "hemtt_cargo", team, rng_seed)) or (team == 1 and VmIndep.build(k, "zamak_cargo", team, rng_seed))):
 				k._truck(team)
 		_:
 			# the rest of the roster lives in scripts/game/vehicles/, by family
-			if not (VmNato.build(k, mk, team, seed) or VmCsat.build(k, mk, team, seed) or VmIndep.build(k, mk, team, seed)
-					or VmCiv.build(k, mk, team, seed) or VmHeli.build(k, mk, team, seed) or VmPlane.build(k, mk, team, seed)
-					or VmBoat.build(k, mk, team, seed) or VmShips.build(k, mk, team, seed)):
+			if not (VmNato.build(k, mk, team, rng_seed) or VmCsat.build(k, mk, team, rng_seed) or VmIndep.build(k, mk, team, rng_seed)
+					or VmCiv.build(k, mk, team, rng_seed) or VmHeli.build(k, mk, team, rng_seed) or VmPlane.build(k, mk, team, rng_seed)
+					or VmBoat.build(k, mk, team, rng_seed) or VmShips.build(k, mk, team, rng_seed)):
 				k._truck(team)
 	k._mount_guns()
 
@@ -805,18 +805,18 @@ static func loft(key: String, bottom: Array, top: Array, y0: float, y1: float, b
 	var m := edge.size()
 	var turn := PackedFloat32Array()
 	turn.resize(m)
-	var start := -1
+	var start_v := -1
 	for i in m:
 		var d0 := edge[i] - edge[(i - 1 + m) % m]
 		var d1 := edge[(i + 1) % m] - edge[i]
 		turn[i] = 0.0 if d0.length_squared() < 1e-10 or d1.length_squared() < 1e-10 else rad_to_deg(d0.angle_to(d1))
-		if start < 0 and turn[i] > 50.0:
-			start = i
+		if start_v < 0 and turn[i] > 50.0:
+			start_v = i
 	var group := PackedInt32Array()
 	group.resize(m)
 	var g := 0
 	for j in m:
-		var i := (maxi(start, 0) + j) % m
+		var i := (maxi(start_v, 0) + j) % m
 		if j > 0 and turn[i] > 50.0:
 			g += 1
 		group[i] = g + 2
@@ -851,10 +851,10 @@ static func loft(key: String, bottom: Array, top: Array, y0: float, y1: float, b
 ## A side profile ((z, y) pairs, convex) extruded across x0..x1; `bevel`
 ## chamfers both side faces' edges all round, the roof's and glacis's edges
 ## among them, as in solid.
-static func extrude_x(key: String, profile: Array, x0: float, x1: float, bevel := 0.0) -> ArrayMesh:
+static func extrude_x(key: String, profile_v: Array, x0: float, x1: float, bevel := 0.0) -> ArrayMesh:
 	if _cache.has(_bevel_key(key, bevel, bevel)):
 		return _cache[_bevel_key(key, bevel, bevel)]
-	var p := _v2(profile)
+	var p := _v2(profile_v)
 	return solid([ring_x(p, x0), ring_x(p, x1)], key, false, bevel, bevel)
 
 
@@ -1299,8 +1299,8 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 
 ## Wheel with tyre and hub on a spinning pivot (axis X).
 func _wheel(parent: Node3D, pos: Vector3, r: float, w: float, hub_kind := "gunmetal_w", hub_col: Variant = null) -> Node3D:
-	var profile := "aircraft" if surface_family == "aircraft" else ("offroad" if surface_family == "armor" and r >= 0.4 else "road")
-	return VehicleWheels.pneumatic(self, parent, pos, r, w, hub_kind, hub_col, profile)
+	var profile_v := "aircraft" if surface_family == "aircraft" else ("offroad" if surface_family == "armor" and r >= 0.4 else "road")
+	return VehicleWheels.pneumatic(self, parent, pos, r, w, hub_kind, hub_col, profile_v)
 
 
 ## A side's identification mark, painted on as armies paint them for a
@@ -1502,9 +1502,9 @@ func _old_tank(team: int) -> void:
 
 # --- wheeled ---------------------------------------------------------------------
 
-func _technical(team: int, seed: int, aa := false) -> void:
+func _technical(team: int, rng_seed: int, aa := false) -> void:
 	# sun-faded civilian paint, the way these trucks actually look
-	var paint: Color = [Color(0.66, 0.64, 0.58), Color(0.55, 0.48, 0.36), Color(0.36, 0.37, 0.3), Color(0.34, 0.17, 0.14)][seed % 4]
+	var paint: Color = [Color(0.66, 0.64, 0.58), Color(0.55, 0.48, 0.36), Color(0.36, 0.37, 0.3), Color(0.34, 0.17, 0.14)][rng_seed % 4]
 	var m := root
 	_box(m, Vector3(1.3, 0.22, 4.5), Vector3(0, 0.55, 0.1), "gunmetal_w")
 	# body sides, hood and cab
@@ -1684,7 +1684,7 @@ func _car(v: int, col: Color) -> void:
 	var trim := absi(hash(col.to_html(false) + str(v)))
 	var chrome := trim % 3 == 0
 	for z: float in [bf - 0.02, bb + 0.02]:
-		VehicleMounts.bumper(self, m, Vector3(w * 2.0 + 0.04, 0.16, 0.12), Vector3(0, 0.42, z), "steel" if chrome else "rubber", Color(0.7, 0.71, 0.72) if chrome else null, Vector3.ZERO, true)
+		VehicleMounts.bumper(self, m, Vector3(w * 2.0 + 0.04, 0.16, 0.12), Vector3(0, 0.42, z), "steel" if chrome else "rubber", Color(0.7, 0.71, 0.72) if chrome else (null as Variant), Vector3.ZERO, true)
 	var hub: Color = [Color(0.62, 0.63, 0.62), Color(0.76, 0.76, 0.74), Color(0.24, 0.245, 0.25)][(trim >> 3) % 3]
 	# About one car in four runs on a bonnet from a breaker's yard, never
 	# painted to match: grey primer, or another car's colour. From above the

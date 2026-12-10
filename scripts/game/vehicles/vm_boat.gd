@@ -40,12 +40,12 @@ const STAINLESS := Color(0.62, 0.63, 0.63)
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"assault_boat":
 			_zodiac(k, team)
 		"motorboat":
-			_motorboat(k, seed, team)
+			_motorboat(k, rng_seed, team)
 		"rhib":
 			_rhib(k, team)
 		"sdv":
@@ -55,7 +55,7 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 		"speedboat_hmg":
 			_surc(k, team, true)
 		"water_scooter":
-			_scooter(k, seed)
+			_scooter(k, rng_seed)
 		_:
 			return false
 	return true
@@ -653,15 +653,15 @@ static func _life_jacket(k: VehicleModels, parent: Node3D, pos: Vector3, yaw: fl
 ## holding it back to the stern quarters; a third run with it folded down,
 ## the canvas zipped into its boot on the laid-back bows. The canvas comes
 ## in the usual chandlery colours, or matched to the hull's stripe.
-static func _bimini(k: VehicleModels, m: Node3D, p: Dictionary, seed: int, stripe: Color) -> void:
-	var cloth: Color = [Color(0.13, 0.17, 0.27), Color(0.52, 0.48, 0.39), Color(0.11, 0.11, 0.115), stripe.darkened(0.2)][(seed >> 2) % 4]
+static func _bimini(k: VehicleModels, m: Node3D, p: Dictionary, rng_seed: int, stripe: Color) -> void:
+	var cloth: Color = [Color(0.13, 0.17, 0.27), Color(0.52, 0.48, 0.39), Color(0.11, 0.11, 0.115), stripe.darkened(0.2)][(rng_seed >> 2) % 4]
 	var hz := 0.85  # the hinges, on the gunwale beside the helm bench
 	var hst := _station(p, _u(p, hz))
 	var hx := _beam(hst) - 0.07
 	var hy := _top(hst)
 	var top := 2.05
 	var bows: Array[float] = [0.25, 0.85, 1.45]
-	if (seed >> 4) % 3 == 0:
+	if (rng_seed >> 4) % 3 == 0:
 		# folded: the bows laid back over the stern, the canvas in its boot
 		var boot := Vector3(0, hy + 0.32, hz + 1.05)
 		for s: float in [-1.0, 1.0]:
@@ -710,12 +710,12 @@ static func _bimini(k: VehicleModels, m: Node3D, p: Dictionary, seed: int, strip
 ## A small open centre-console runabout: a white V-hull with a coloured stripe
 ## and rub rail, a short foredeck with a bow rail, the console with its wrap
 ## windscreen, a helm bench and a stern bench, a 115 hp outboard.
-static func _motorboat(k: VehicleModels, seed: int, team := -1) -> void:
+static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	var m := k.root
 	var p := MOTORBOAT
 	var hm := "plain"
 	var white := Color(0.86, 0.86, 0.83)
-	var stripe: Color = [Color(0.16, 0.24, 0.38), Color(0.42, 0.14, 0.12), Color(0.15, 0.33, 0.33), Color(0.18, 0.28, 0.42)][seed % 4]
+	var stripe: Color = [Color(0.16, 0.24, 0.38), Color(0.42, 0.14, 0.12), Color(0.15, 0.33, 0.33), Color(0.18, 0.28, 0.42)][rng_seed % 4]
 	var vinyl := Color(0.86, 0.84, 0.78)
 	var sole := 0.4
 	var t := 0.06
@@ -804,14 +804,14 @@ static func _motorboat(k: VehicleModels, seed: int, team := -1) -> void:
 	# bought (a wreck's have burned)
 	if not k.wreck:
 		var vests: Array[Color] = [Color(0.92, 0.4, 0.08), Color(0.78, 0.17, 0.1), Color(0.86, 0.68, 0.1)]
-		_life_jacket(k, m, Vector3(-0.2, sole + 0.505, 0.715), 0.15, vests[seed % 3])
-		if (seed >> 1) % 2 == 0:
-			_life_jacket(k, m, Vector3(0.03, sole + 0.42, -0.9), PI / 2 + 0.1, vests[(seed + 1) % 3])
+		_life_jacket(k, m, Vector3(-0.2, sole + 0.505, 0.715), 0.15, vests[rng_seed % 3])
+		if (rng_seed >> 1) % 2 == 0:
+			_life_jacket(k, m, Vector3(0.03, sole + 0.42, -0.9), PI / 2 + 0.1, vests[(rng_seed + 1) % 3])
 	_rod(k, m, Vector3(-0.44, sole + 0.93, 1.03), Vector3(0.44, sole + 0.93, 1.03), 0.014, "steel", STAINLESS)
 	for s: float in [-1.0, 1.0]:
 		_rod(k, m, Vector3(s * 0.44, sole + 0.93, 1.03), Vector3(s * 0.44, sole + 0.45, 0.98), 0.014, "steel", STAINLESS)
 	if not k.wreck:
-		_bimini(k, m, p, seed, stripe)
+		_bimini(k, m, p, rng_seed, stripe)
 	# the bow rail on its stanchions
 	var rp := []
 	for u in [uf + 0.03, 0.8, 0.86, 0.91, 0.95, 0.98]:
@@ -864,7 +864,7 @@ static func _motorboat(k: VehicleModels, seed: int, team := -1) -> void:
 	VehicleMarine.bow_eye(k, m, Vector3(0, 0.56, _stem(p, 0.56) - 0.03), 0.022, 0.045, Vector3.FORWARD, Vector3.RIGHT, "steel", STAINLESS)
 	# (a state's letters and her number, three inches high: on a wreck the
 	# paint has burned off with it)
-	var reg := VehicleMarkings.craft_number(seed, 2, 4)
+	var reg := VehicleMarkings.craft_number(rng_seed, 2, 4)
 	for s: float in [-1.0, 1.0]:
 		_lettering(k, m, p, s, reg, -1.72, 0.1, 0.076, stripe.darkened(0.3))
 	# 115 hp outboard on the transom notch
@@ -1139,7 +1139,7 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 	var m := k.root
 	var p := SURC
 	var hm := "camo_tank_rebel" if csat else "plain"
-	var hc = null if csat else Color(0.4, 0.42, 0.43)
+	var hc = (null as Variant) if csat else Color(0.4, 0.42, 0.43)
 	var dc := Color(0.33, 0.3, 0.23) if csat else Color(0.27, 0.28, 0.29)
 	var zt: float = p["z0"]
 	var all := _hull(p)
@@ -1378,10 +1378,10 @@ static func _scale_xz(xz: Array, f: float, zc: float) -> Array:
 ## deck with its rounded hood, the handlebar pod with mirrors and a smoked
 ## visor, a long stepped saddle between two footwells, the boarding platform,
 ## grab handle and the jet nozzle at the stern.
-static func _scooter(k: VehicleModels, seed: int) -> void:
+static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 	var m := k.root
 	var p := SCOOTER
-	var liv: Color = [Color(0.58, 0.17, 0.13), Color(0.15, 0.38, 0.42), Color(0.17, 0.27, 0.46), Color(0.85, 0.47, 0.1)][seed % 4]
+	var liv: Color = [Color(0.58, 0.17, 0.13), Color(0.15, 0.38, 0.42), Color(0.17, 0.27, 0.46), Color(0.85, 0.47, 0.1)][rng_seed % 4]
 	var hm := "plain"
 	var white := Color(0.84, 0.84, 0.82)
 	var dark := Color(0.13, 0.13, 0.14)

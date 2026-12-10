@@ -30,12 +30,12 @@ static var _mc := {}
 
 
 ## Builds the model for `key` into k; false if this file doesn't (yet) know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"a10":
-			_a10(k, team, seed)
+			_a10(k, team, rng_seed)
 		"wipeout":
-			_wipeout(k, team, seed)
+			_wipeout(k, team, rng_seed)
 		_:
 			return false
 	return true
@@ -271,7 +271,7 @@ static func _soot(k: VehicleModels, p: Node3D, o: Vector3, n: Vector3, skin: Cal
 ## leading edge, two TF34 turbofans in nacelles on stub pylons high on the rear
 ## fuselage, a straight tailplane with the twin fins at its tips. Eleven
 ## stations of a close-air-support load. Compass Ghost grey, low-vis markings.
-static func _a10(k: VehicleModels, team: int, seed: int) -> void:
+static func _a10(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var m := k.root
 	var A := "aircraft"
 	var c := GHOST_LIGHT if team != 1 else CSAT_A
@@ -308,7 +308,7 @@ static func _a10(k: VehicleModels, team: int, seed: int) -> void:
 	_a10_gun(k, m, st, c)
 	var ws := _a10_wing(k, m, c)
 	_a10_engines(k, m, st, c)
-	_a10_tail(k, m, c, team, seed)
+	_a10_tail(k, m, c, team, rng_seed)
 	_a10_gear(k, m, st, c)
 	_a10_stores(k, m, ws, c)
 	_a10_details(k, m, st, ws, c, team)
@@ -462,7 +462,7 @@ static func _a10_engines(k: VehicleModels, m: Node3D, st: Array, c: Color) -> vo
 ## The tail: a straight tailplane on the end of the fuselage with elevators and
 ## trim tabs, the twin fins at its tips (above and below it, rounded corners)
 ## with their rudders; the tail code on the fins.
-static func _a10_tail(k: VehicleModels, m: Node3D, c: Color, team: int, seed: int) -> void:
+static func _a10_tail(k: VehicleModels, m: Node3D, c: Color, team: int, rng_seed: int) -> void:
 	var A := "aircraft"
 	var ty := 1.74
 	var hs := [[Vector3(0.15, ty, 6.1), 1.9, 0.17], [Vector3(2.88, ty, 6.15), 1.85, 0.14]]
@@ -492,7 +492,7 @@ static func _a10_tail(k: VehicleModels, m: Node3D, c: Color, team: int, seed: in
 			k._team_mark(m, team, Vector3(sd * (fx + 0.08), 2.7, 7.0), Vector3(0.02, 0.5, 0.5))
 		return
 	# Moody's "FT" tail code, the serial and a black fin-tip band, both sides
-	var serial := "%02d-%03d" % [78 + absi(seed) % 4, 100 + absi(seed * 37) % 800]
+	var serial := "%02d-%03d" % [78 + absi(rng_seed) % 4, 100 + absi(rng_seed * 37) % 800]
 	for sd: float in [-1.0, 1.0]:
 		var to3 := func(q: Vector2) -> Vector3:
 			var f := VmPlane.fin_at(fs, q.y)
@@ -611,18 +611,18 @@ static func _a10_stores(k: VehicleModels, m: Node3D, ws: Array, c: Color) -> voi
 ## The Sniper XR targeting pod: a slim tube, the faceted sensor head turning in
 ## its nose (ahead of the joint at 0.36 len) with a dark window, a tapered
 ## tail, the adaptor on top.
-static func _sniper(k: VehicleModels, p: Node3D, ctr: Vector3, len: float, r: float) -> void:
-	var st := [[-0.5 * len, 0, r * 0.2, r * 0.2, r * 0.2], [-0.47 * len, 0, r * 0.72, r * 0.72, r * 0.72], [-0.42 * len, 0, r * 0.95, r * 0.95, r * 0.95],
-		[-0.36 * len, 0, r, r, r], [0.3 * len, 0, r, r, r], [0.45 * len, 0, r * 0.8, r * 0.8, r * 0.8], [0.5 * len, 0, r * 0.45, r * 0.45, r * 0.45]]
-	VehicleAircraft.pod(k, p, ctr, st, "paint", STORE_MID, [-0.36 * len], VehicleAircraft.POD_TARGETING, 0, [], Vector3(0.1, 0.08, len * 0.5))
+static func _sniper(k: VehicleModels, p: Node3D, ctr: Vector3, length: float, r: float) -> void:
+	var st := [[-0.5 * length, 0, r * 0.2, r * 0.2, r * 0.2], [-0.47 * length, 0, r * 0.72, r * 0.72, r * 0.72], [-0.42 * length, 0, r * 0.95, r * 0.95, r * 0.95],
+		[-0.36 * length, 0, r, r, r], [0.3 * length, 0, r, r, r], [0.45 * length, 0, r * 0.8, r * 0.8, r * 0.8], [0.5 * length, 0, r * 0.45, r * 0.45, r * 0.45]]
+	VehicleAircraft.pod(k, p, ctr, st, "paint", STORE_MID, [-0.36 * length], VehicleAircraft.POD_TARGETING, 0, [], Vector3(0.1, 0.08, length * 0.5))
 
 
 ## The AN/ALQ-131 jamming pod: deep and narrow, darker radomes at both ends,
 ## the equipment bays' seams round it, the adaptor on top.
-static func _ecm_pod(k: VehicleModels, p: Node3D, ctr: Vector3, len: float) -> void:
-	var st := [[-0.5 * len, 0, 0.05, 0.08, 0.1, 2, 2], [-0.46 * len, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [-0.4 * len, 0, 0.14, 0.22, 0.26, 2.6, 2.6],
-		[0.38 * len, 0, 0.14, 0.22, 0.26, 2.6, 2.6], [0.46 * len, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [0.5 * len, 0, 0.05, 0.08, 0.1, 2, 2]]
-	VehicleAircraft.pod(k, p, ctr, st, "paint", STORE_LIGHT, [-0.4 * len, -0.15 * len, 0.15 * len, 0.38 * len], VehicleAircraft.POD_ECM, 0, [], Vector3(0.1, 0.08, len * 0.4))
+static func _ecm_pod(k: VehicleModels, p: Node3D, ctr: Vector3, length: float) -> void:
+	var st := [[-0.5 * length, 0, 0.05, 0.08, 0.1, 2, 2], [-0.46 * length, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [-0.4 * length, 0, 0.14, 0.22, 0.26, 2.6, 2.6],
+		[0.38 * length, 0, 0.14, 0.22, 0.26, 2.6, 2.6], [0.46 * length, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [0.5 * length, 0, 0.05, 0.08, 0.1, 2, 2]]
+	VehicleAircraft.pod(k, p, ctr, st, "paint", STORE_LIGHT, [-0.4 * length, -0.15 * length, 0.15 * length, 0.38 * length], VehicleAircraft.POD_ECM, 0, [], Vector3(0.1, 0.08, length * 0.4))
 
 
 ## Lights, antennas, probes, the false canopy and the national markings.
@@ -749,7 +749,7 @@ static func _fbody(k: VehicleModels, p: Node3D, key: String, st: Array, mat: Str
 ## engines in faceted nacelles blended into the spine with acute raked inlets,
 ## outward-canted swept fins, raked wing tips and closed gear pods. Ten
 ## pylons as in Arma: Falchion-22s, Shrieker pods, Macer triples, GBU-12s.
-static func _wipeout(k: VehicleModels, team: int, seed: int) -> void:
+static func _wipeout(k: VehicleModels, team: int, rng_seed: int) -> void:
 	var m := k.root
 	var A := "aircraft"
 	var c := WIP_DARK if team != 1 else CSAT_A.darkened(0.12)
@@ -788,7 +788,7 @@ static func _wipeout(k: VehicleModels, team: int, seed: int) -> void:
 	var fins := _wip_tail(k, m, c)
 	_wip_gear(k, m, fs, c)
 	_wip_stores(k, m, ws, c)
-	_wip_details(k, m, fs, ws, fins, c, team, seed)
+	_wip_details(k, m, fs, ws, fins, c, team, rng_seed)
 
 
 ## The faceted canopy: the armoured front pane and its frame, the long glass
@@ -852,9 +852,9 @@ static func _wip_gun(k: VehicleModels, m: Node3D, fs: Array, c: Color) -> void:
 	var under := func(p: Vector3) -> Vector3:
 		var y := INF
 		for body: Array in [gf, fs]:
-			var q := _wst(body, p.z)
-			var f := clampf((float(q[3]) - absf(p.x)) / maxf(float(q[3]) - float(q[7]), 0.01), 0.0, 1.0)
-			y = minf(y, float(q[2]) - float(q[5]) * f)
+			var q2 := _wst(body, p.z)
+			var f := clampf((float(q2[3]) - absf(p.x)) / maxf(float(q2[3]) - float(q2[7]), 0.01), 0.0, 1.0)
+			y = minf(y, float(q2[2]) - float(q2[5]) * f)
 		return Vector3(p.x, y, p.z)
 	_soot(k, m, Vector3(0, 0.0, -7.98), Vector3.DOWN, under, 2.4, 0.6, c)
 	# the EO/IR targeting turret under the nose, its window looking ahead
@@ -1019,7 +1019,7 @@ static func _wip_gear(k: VehicleModels, m: Node3D, fs: Array, c: Color) -> void:
 		var seam := [[Vector2(-0.2, -2.8), Vector2(-0.2, -0.7)], [Vector2(0.2, -2.8), Vector2(0.2, -0.7)], [Vector2(0.0, -2.8), Vector2(0.0, -0.7)]]
 		seam.append_array(_zigzag(Vector2(-0.2, -2.8), Vector2(0.2, -2.8), 4, 0.1))
 		seam.append_array(_zigzag(Vector2(-0.2, -0.7), Vector2(0.2, -0.7), 4, 0.1))
-		_decal(k, m, "wip_podseam" + L, _strokes(seam, 0.014, 0.4), func(q: Vector2) -> Vector3: return Vector3(x + q.x, y0, q.y), Vector3.DOWN, c.darkened(0.4))
+		_decal(k, m, "wip_podseam" + L, _strokes(seam, 0.014, 0.4), func(uv: Vector2) -> Vector3: return Vector3(x + uv.x, y0, uv.y), Vector3.DOWN, c.darkened(0.4))
 		if gear == null:
 			continue
 		var wp := Vector3(x, -0.16, -1.75)
@@ -1082,19 +1082,19 @@ static func _wip_stores(k: VehicleModels, m: Node3D, ws: Array, c: Color) -> voi
 
 ## The Falchion-22 (an AIM-9X style dogfight missile) on its rail: a slim body,
 ## small clipped tail fins and long fixed strakes, no canards.
-static func _falchion(k: VehicleModels, p: Node3D, ctr: Vector3, len: float, r: float) -> void:
+static func _falchion(k: VehicleModels, p: Node3D, ctr: Vector3, length: float, r: float) -> void:
 	# it runs from the seeker dome's tip (0.465 len and the dome ahead of ctr)
 	# to the nozzle (0.5 len behind), and the missile's stations count from
 	# the middle of that
-	var mid := (0.035 * len - 0.4 * r) * 0.5
-	var strake := Vector2(-0.15 * len - mid, 0.05 * len - mid)
-	VehicleAircraft.missile(k, p, ctr + Vector3(0, 0, mid), 0.965 * len + 0.4 * r, r, STORE_LIGHT, VehicleAircraft.seeker(0.085 * len + 0.4 * r, 0.4 * r),
-		[VehicleAircraft.fin_set(strake.x, strake.y, 0.7 * r, strake.x + 0.07, strake.y - 0.02), VehicleAircraft.fin_set(0.415 * len - mid, 0.485 * len - mid, 1.3 * r)],
-		Vector2(-0.28 * len - mid, 0.06), Vector3(0.07, 0.07, 0.6 * len), 0.05 * len - mid)
+	var mid := (0.035 * length - 0.4 * r) * 0.5
+	var strake := Vector2(-0.15 * length - mid, 0.05 * length - mid)
+	VehicleAircraft.missile(k, p, ctr + Vector3(0, 0, mid), 0.965 * length + 0.4 * r, r, STORE_LIGHT, VehicleAircraft.seeker(0.085 * length + 0.4 * r, 0.4 * r),
+		[VehicleAircraft.fin_set(strake.x, strake.y, 0.7 * r, strake.x + 0.07, strake.y - 0.02), VehicleAircraft.fin_set(0.415 * length - mid, 0.485 * length - mid, 1.3 * r)],
+		Vector2(-0.28 * length - mid, 0.06), Vector3(0.07, 0.07, 0.6 * length), 0.05 * length - mid)
 
 
 ## Lights, antennas, probes and the markings.
-static func _wip_details(k: VehicleModels, m: Node3D, fs: Array, ws: Array, fins: Array, c: Color, team: int, seed: int) -> void:
+static func _wip_details(k: VehicleModels, m: Node3D, fs: Array, ws: Array, fins: Array, c: Color, team: int, rng_seed: int) -> void:
 	VmPlane.nav_lights(k, m, Vector3(8.98, 1.31, -0.17), 0.08)
 	if not k.burnt:
 		for sd: float in [-1.0, 1.0]:
@@ -1142,7 +1142,7 @@ static func _wip_details(k: VehicleModels, m: Node3D, fs: Array, ws: Array, fins
 	# "USAF" across the upper right wing, read from behind, as on the A-10
 	var ut := func(q: Vector2) -> Vector3: return Vector3(5.9 + q.x, _wing_y(ws, 5.9 + q.x, -0.42 - q.y, true) + 0.01, -0.42 - q.y)
 	_decal(k, m, "wip_usaf", _text("USAF", 0.66, 0.0, 0.0), ut, Vector3.UP, WIP_MARK)
-	var serial := "35-%03d" % (100 + absi(seed * 53) % 800)
+	var serial := "35-%03d" % (100 + absi(rng_seed * 53) % 800)
 	var r0: Vector3 = fins[0][0]
 	var r2: Vector3 = fins[2][0]
 	var up := Vector3(r2.x - r0.x, r2.y - r0.y, 0).normalized()

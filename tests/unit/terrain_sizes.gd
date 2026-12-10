@@ -14,8 +14,8 @@ func test_the_same_seed_on_another_size_of_map_gets_grids_of_its_size() -> void:
 		TerrainMap.DN = MapDims.N * TerrainMap.DRES
 		var t := TerrainMap.new(w)
 		grids.append(t)
-		for name in ["base", "crater", "rubble", "woods", "cov", "cdir", "solid", "trench", "netted"]:
-			eq((t.get(name) as PackedByteArray).size(), metres * metres, "%d m map's %s cells" % [metres, name])
+		for nm in ["base", "crater", "rubble", "woods", "cov", "cdir", "solid", "trench", "netted"]:
+			eq((t.get(nm) as PackedByteArray).size(), metres * metres, "%d m map's %s cells" % [metres, nm])
 	w.free()
 
 

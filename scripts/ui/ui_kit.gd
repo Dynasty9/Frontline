@@ -73,21 +73,21 @@ static func theme_names() -> Array:
 ## toward the ink (opaque, so they read the same over any scene), the rules
 ## are the text at low alpha, the panels and scrims the ink.
 static func tokens(th: Dictionary) -> Dictionary:
-	var text: Color = th.text
+	var txt: Color = th.text
 	var ink: Color = th.ink
-	return {"accent": th.accent, "text": text, "dim": ink.lerp(text, 0.66), "faint": ink.lerp(text, 0.5), "ink": ink,
+	return {"accent": th.accent, "text": txt, "dim": ink.lerp(txt, 0.66), "faint": ink.lerp(txt, 0.5), "ink": ink,
 		"panel": Color(ink.r, ink.g, ink.b, 0.9), "soft": Color(ink.r, ink.g, ink.b, 0.62), "scrim": Color(ink.r, ink.g, ink.b, 0.82),
-		"line": Color(text.r, text.g, text.b, 0.14), "rule2": Color(text.r, text.g, text.b, 0.3)}
+		"line": Color(txt.r, txt.g, txt.b, 0.14), "rule2": Color(txt.r, txt.g, txt.b, 0.3)}
 
 
 ## Switch the interface to a theme. Everything drawn each frame picks it up at
 ## once; the shared theme's styles are rebuilt in place; and what's already
 ## built (colour overrides, style boxes and colour rects carrying the old
 ## theme's colours) is recoloured, so no screen has to be rebuilt.
-static func apply_theme(key: String, tree: SceneTree) -> void:
-	if not THEMES.has(key) or key == theme_key:
+static func apply_theme(k_key: String, tree: SceneTree) -> void:
+	if not THEMES.has(k_key) or k_key == theme_key:
 		return
-	var th: Dictionary = THEMES[key]
+	var th: Dictionary = THEMES[k_key]
 	var n := tokens(th)
 	# (the ink's family all share one colour: told apart by alpha, the
 	# exact ones first, then any other alpha of the ink keeping its own)
@@ -107,7 +107,7 @@ static func apply_theme(key: String, tree: SceneTree) -> void:
 	SCRIM = n.scrim
 	LINE = n.line
 	RULE2 = n.rule2
-	theme_key = key
+	theme_key = k_key
 	theme_rev += 1
 	_boxes.clear()
 	_icons.clear()
@@ -258,13 +258,13 @@ static var _boxes := {}
 ## Colours are quantised so fading things don't fill the cache.
 static func boxc(bg: Color, radius := 0, border := LINE, bw := 1, pad := 8.0, shadow := 0) -> StyleBoxFlat:
 	var q := func(c: Color) -> String: return "%d,%d,%d,%d" % [int(c.r * 63.0), int(c.g * 63.0), int(c.b * 63.0), int(c.a * 63.0)]
-	var key := "%s|%d|%s|%d|%d|%d" % [q.call(bg), radius, q.call(border), bw, int(pad), shadow]
-	var sb: StyleBoxFlat = _boxes.get(key)
+	var k_key := "%s|%d|%s|%d|%d|%d" % [q.call(bg), radius, q.call(border), bw, int(pad), shadow]
+	var sb: StyleBoxFlat = _boxes.get(k_key)
 	if sb == null:
 		if _boxes.size() > 4000:
 			_boxes.clear()
 		sb = box(Color(int(bg.r * 63.0) / 63.0, int(bg.g * 63.0) / 63.0, int(bg.b * 63.0) / 63.0, int(bg.a * 63.0) / 63.0), radius, border, bw, pad, shadow)
-		_boxes[key] = sb
+		_boxes[k_key] = sb
 	return sb
 
 
@@ -485,9 +485,9 @@ static func _icon(kind: String, col: Color) -> Texture2D:
 # --- labels and buttons ---------------------------------------------------------------------------
 
 ## Prose (sentence case): descriptions, tips, messages.
-static func label(text: String, size := 14, col := TEXT, weight := 400) -> Label:
+static func label(txt: String, size := 14, col := TEXT, weight := 400) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = txt
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	if weight != 400:
@@ -497,9 +497,9 @@ static func label(text: String, size := 14, col := TEXT, weight := 400) -> Label
 
 ## Capitals in the label face: labels (11, faint or dim), names (13+, text),
 ## buttons and tabs. The text is kept as written and drawn in capitals.
-static func caps(text: String, size := 11, col := FAINT, weight := 600, spacing := 1) -> Label:
+static func caps(txt: String, size := 11, col := FAINT, weight := 600, spacing := 1) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = txt
 	l.uppercase = true
 	l.add_theme_font_override("font", cond(weight, spacing))
 	l.add_theme_font_size_override("font_size", size)
@@ -508,9 +508,9 @@ static func caps(text: String, size := 11, col := FAINT, weight := 600, spacing 
 
 
 ## Mono: figures, codes, times, states.
-static func mono_label(text: String, size := 12, col := DIM) -> Label:
+static func mono_label(txt: String, size := 12, col := DIM) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = txt
 	l.add_theme_font_override("font", mono(400))
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
@@ -519,10 +519,10 @@ static func mono_label(text: String, size := 12, col := DIM) -> Label:
 
 ## A header: a one-word label, an optional count in mono, and a rule running
 ## to the end of its column.
-static func header(text: String, count := "") -> HBoxContainer:
+static func header(txt: String, count := "") -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
-	var l := caps(text, 11, DIM)
+	var l := caps(txt, 11, DIM)
 	l.name = "Text"
 	hb.add_child(l)
 	if count != "":
@@ -541,11 +541,11 @@ static func header(text: String, count := "") -> HBoxContainer:
 
 ## A button of a kind: "secondary" (an outline), "primary" (accent, one per
 ## screen), "quiet" (text only) or "danger" (bad). The text is drawn in capitals.
-static func button(text: String, kind := "secondary", w := 0.0, h := 32.0) -> Button:
+static func button(txt: String, kind := "secondary", w := 0.0, h := 32.0) -> Button:
 	if kind == "primary":
-		return primary_button(text, w, h)
+		return primary_button(txt, w, h)
 	var b := Button.new()
-	b.text = text.to_upper()
+	b.text = txt.to_upper()
 	b.custom_minimum_size = Vector2(w, h)
 	b.focus_mode = Control.FOCUS_NONE
 	match kind:
@@ -575,9 +575,9 @@ static func button(text: String, kind := "secondary", w := 0.0, h := 32.0) -> Bu
 
 
 ## The accent-filled button for a screen's main action (Deploy, Join, Host).
-static func primary_button(text: String, w := 150.0, h := 40.0, size := 14) -> Button:
+static func primary_button(txt: String, w := 150.0, h := 40.0, size := 14) -> Button:
 	var b := Button.new()
-	b.text = text.to_upper()
+	b.text = txt.to_upper()
 	b.custom_minimum_size = Vector2(w, h)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", cond(700, 2))
@@ -598,7 +598,7 @@ static func primary_button(text: String, w := 150.0, h := 40.0, size := 14) -> B
 
 
 ## A small tag (LISTED, HOST, 3/8): capitals in a square hairline of its colour.
-static func chip(text: String, col: Color) -> PanelContainer:
+static func chip(txt: String, col: Color) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := box(Color(col.r, col.g, col.b, 0.0), 0, Color(col.r, col.g, col.b, 0.45), 1, 0.0)
 	sb.content_margin_left = 6
@@ -606,7 +606,7 @@ static func chip(text: String, col: Color) -> PanelContainer:
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
 	p.add_theme_stylebox_override("panel", sb)
-	var l := caps(text, 10, col, 600, 1)
+	var l := caps(txt, 10, col, 600, 1)
 	l.name = "Text"
 	p.add_child(l)
 	return p

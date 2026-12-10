@@ -41,14 +41,14 @@ func _static_state() -> Dictionary:
 	for e in world.sim_structures:
 		dirty_static(e.eid)
 	for block: int in dirty_blocks:
-		var records := []
+		var records2 := []
 		var entities := []
 		for id in range(block * 64, (block + 1) * 64):
 			var e = world.entities.get(id)
 			if e is Structure and not e.gone:
-				records.append([id, e.ekind(), e.get_props().duplicate(true)])
+				records2.append([id, e.ekind(), e.get_props().duplicate(true)])
 				entities.append(e)
-		static_blocks[block] = {"entities": records, "snapshots": world._build_snapshot(entities, -1)}
+		static_blocks[block] = {"entities": records2, "snapshots": world._build_snapshot(entities, -1)}
 	dirty_blocks.clear()
 	var records := []
 	var packets := []

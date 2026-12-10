@@ -4,13 +4,13 @@
   "medium": "motion",
   "stage": "Off-screen game recordings and stills on a real GPU (tools/launch.py look): fire scenario seed 3 at dusk, burn scenario seed 3 by day, fixed cameras, matched before/after stills",
   "rationale": "The request was that each kind of fire smokes as it would in life: a clip shows the smoke moving and matched stills compare each kind against the old look.",
-  "source_ref": "this branch at 52e69ca (code) rendered at 71cfd6d; Godot 4.7.2 Forward+ (Vulkan), NVIDIA RTX 3090, High preset (look)",
+  "source_ref": "main at 2069b26 (PR 564's round-8 code, ca2333a), rendered on the RTX 3090; Godot 4.7.2 Forward+ (Vulkan), High preset (look)",
   "before_ref": "953001e (PR 522 head, the branch base) rendered with the same commands",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look), --fixed-fps 30",
     "field": "--scenario=fire --seed=3 --focus=12,-30 --zoom=40 --shot-at=20 --nohud (1600x900)",
     "vehicles": "--scenario=burn --seed=3 --mood=day --focus=0,-12 --zoom=34 --shot-at=14 --nohud (1600x900)",
-    "video": "movie writer on the RTX 3090: fire scenario wide framing 12.5-20 s, then burn --mood=day vehicles framing 12.5-20 s (15 s); VP9 CRF 36, 1280x720, no audio (cut from the GPU recording with ffmpeg)"
+    "video": "movie writer on the RTX 3090: fire scenario wide framing 12.5-20 s, then burn --mood=day vehicles framing 12.5-20 s (15 s); VP9 CRF 38, 1280x720, no audio"
   },
   "validation": [
     "Godot import: no SCRIPT ERROR or Parse Error",
@@ -18,12 +18,12 @@
     "RTX 3090 renders: no SCRIPT, SHADER or Parse errors"
   ],
   "limitations": [
-    "Two review rounds: the first after-renders (pale vehicle smoke, clumpy grass smoke) were tuned before these were taken."
+    "Eight review rounds on the RTX 3090 shaped these looks; only the final round is committed."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/fire-smoke-kinds/field-after.jpg",
-      "sha256": "dfc7cac96178bce3e3151aa768a2b36c60fdd1119e8d5e9ec90099de10a5df3b"
+      "sha256": "e32bffca660cad50799ea67ea97fad43c14f9d96104986b94868b1d7aed1f627"
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/field-before.jpg",
@@ -31,15 +31,15 @@
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/smoke-poster.jpg",
-      "sha256": "0f39c99dc161f75662c413fc4e3fe7d894ed1dbe0f017b7871272c99dcf38482"
+      "sha256": "7fe81087cac604ff411b9dd2a5ee406186710c1cc417b3ae4b75d0e17df0cc96"
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/smoke.webm",
-      "sha256": "a69a65a912f196c16f7d032064b37ad8adccfe39deec19dc0b3e20f8f3821c1e"
+      "sha256": "b755ab754bf04bc8f5a173678f1ffbe21fe806e94f4f5dd8e9cd5a1b515b54e9"
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/vehicles-after.jpg",
-      "sha256": "47f30e4ddb130dcd93231ff0611f1491f0f08a7c142be73aeab7991e501cb61e"
+      "sha256": "1f9bfddfa6ef40642e172b2e2ac4fc0821dc884b9a532750d301d0935d637a76"
     },
     {
       "file": "changelog/unreleased/fire-smoke-kinds/vehicles-before.jpg",

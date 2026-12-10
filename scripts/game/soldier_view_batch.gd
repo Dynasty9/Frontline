@@ -195,17 +195,17 @@ func _process(dt: float) -> void:
 				key = _stand_in.get(team, -1)
 				if key < 0:
 					continue
-		var transform := s.transform * s.body_offset
+		var xform := s.transform * s.body_offset
 		if s.view_lod:
 			var group := _group_for(key, cell)
 			if group.count == 0:
 				_active.append(group)
-			_place(group, transform)
+			_place(group, xform)
 		if shape:
 			var outline := _shape_for(key, cell, team)
 			if outline.count == 0:
 				_shapes_active.append(outline)
-			_place(outline, transform)
+			_place(outline, xform)
 	for group: DrawGroup in previous_groups:
 		if group.count == 0:
 			group.mm.visible_instance_count = 0
@@ -258,8 +258,8 @@ func _bake_poses() -> void:
 	var started := Time.get_ticks_usec()
 	while not _warmup.is_empty() and _baking.size() < most:
 		var pose: Array = _warmup.pop_front()
-		var groups := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
-		_baking.append([pose[0], Mats.bake_groups_later(groups, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+		var groups_v := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
+		_baking.append([pose[0], Mats.bake_groups_later(groups_v, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
 		if not loading or Time.get_ticks_usec() - started >= loading_pose_us:
 			break
 
@@ -345,7 +345,7 @@ func _prototype(unit: String, team: int) -> SoldierModel:
 
 ## The prototype of that kind of man in that pose, as the parts its distant
 ## mesh is made of (Mats.bake_mesh in two halves).
-func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
+func _pose_groups(_key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
 	var prototype := _prototype(unit, team)
 	# Settle the stance, then sample a walk cycle at a repeatable phase.
 	for i in 4:
@@ -353,9 +353,9 @@ func _pose_groups(key: int, unit: String, team: int, posture: int, frame: int) -
 	if frame > 0:
 		for i in frame * 2:
 			prototype.pose(0.0625, Soldier.Life.ALIVE, posture, Soldier.Act.WALK, 2.6, false, false)
-	var groups := {}
-	Mats._collect(prototype, Transform3D.IDENTITY, groups, [], [], true, true, true)
-	return groups
+	var groups_v := {}
+	Mats._collect(prototype, Transform3D.IDENTITY, groups_v, [], [], true, true, true)
+	return groups_v
 
 
 func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
@@ -388,7 +388,7 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 
 
 ## A man (his transform as drawn) added to a group's MultiMesh this frame.
-func _place(group: DrawGroup, transform: Transform3D) -> void:
+func _place(group: DrawGroup, xform: Transform3D) -> void:
 	var slot: int = group.count
 	var o := slot * 12
 	if o + 12 > group.buf.size():
@@ -398,8 +398,8 @@ func _place(group: DrawGroup, transform: Transform3D) -> void:
 			grown *= 2
 		group.mm.instance_count = grown
 		group.buf.resize(grown * 12)
-	var b := transform.basis
-	var p := transform.origin - group.origin
+	var b := xform.basis
+	var p := xform.origin - group.origin
 	var buf := group.buf
 	buf[o] = b.x.x
 	buf[o + 1] = b.y.x

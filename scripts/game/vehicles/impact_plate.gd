@@ -25,8 +25,8 @@ func take_hit() -> void:
 	_shape()
 
 func _shape() -> void:
-	var skin := SurfaceTool.new()
-	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var skin_st := SurfaceTool.new()
+	skin_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := 4 if exposed else 5
 	var steps := 32
 	for ring in rings:
@@ -65,17 +65,17 @@ func _shape() -> void:
 					shade = Color("746d59") if direction.y > 0.25 and j % 6 != 0 else Color("504e42")
 				else:
 					shade = Color("47473f")
-			skin.set_color(shade)
-			skin.add_vertex(Vector3(xy.x, xy.y, depth))
+			skin_st.set_color(shade)
+			skin_st.add_vertex(Vector3(xy.x, xy.y, depth))
 	for i in (rings - 1):
 		for j in steps:
 			var a := i * steps + j
 			var b := i * steps + (j + 1) % steps
 			for index: int in [a, a + steps, b, b, a + steps, b + steps]:
-				skin.add_index(index)
+				skin_st.add_index(index)
 	if not exposed:
 		for j in range(1, steps - 1):
 			for index: int in [0, j + 1, j]:
-				skin.add_index((rings - 1) * steps + index)
-	skin.generate_normals()
-	mesh = skin.commit()
+				skin_st.add_index((rings - 1) * steps + index)
+	skin_st.generate_normals()
+	mesh = skin_st.commit()

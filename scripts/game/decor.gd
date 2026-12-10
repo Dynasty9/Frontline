@@ -160,7 +160,9 @@ func _finish_open() -> void:
 		_apply_mood_chunk(_cur_key)
 
 
+var _debug := OS.has_environment("FL_DEBUG_DECOR")
 var _cur_open := false  # a chunk is part built (_chunk_begin .. _chunk_run)
+var _cur_steps: Array[Callable] = []  # its merged meshes still to make, once its pieces are laid out
 var _cur_key := Vector2i.ZERO
 var _cur_node: Node3D
 var _cur_i := 0  # the next of its pieces to make
@@ -196,6 +198,15 @@ func _chunk_run(until: int) -> bool:
 	var key := _cur_key
 	var n := _cur_node
 	var items: Array = _chunk_items[key]
+	while not _cur_steps.is_empty():
+		if until >= 0 and Time.get_ticks_usec() >= until:
+			return false
+		(_cur_steps.pop_front() as Callable).call()
+		if _cur_steps.is_empty():
+			_cur_open = false
+			_cur_node = null
+			_chunk_lights[key] = _lights
+			return true
 	while _cur_i < items.size():
 		if until >= 0 and Time.get_ticks_usec() >= until:
 			return false
@@ -211,32 +222,40 @@ func _chunk_run(until: int) -> bool:
 		_at = Transform3D.IDENTITY * h.transform
 		rng.seed = piece_seed(i)  # the same look every rebuild
 		_make(h, e[0], e[3])
-	_cur_open = false
-	_cur_node = null
-	_bake.commit(n)
+	# The pieces are all laid out: their merged meshes follow, a step at a
+	# time against the same clock (a chunk's merging and shadow proxy, done at
+	# once, were 30-80 ms frames in a battle in Tracy)
 	var fine := Node3D.new()
 	fine.name = "FineStones"
 	n.add_child(fine)
-	_fine_bake.commit(fine)
+	_cur_steps = _bake.commit_steps(n)
+	_cur_steps.append_array(_fine_bake.commit_steps(fine))
+	_fine_bake = null
+	_bake = null
+	_cur_steps.append(_finish_fine.bind(fine))
+	var wires := _wires
+	_wires = _cur_wires
+	_cur_wires = PackedVector3Array()
+	if not wires.is_empty():
+		_cur_steps.append(func() -> void: n.add_child(_lines_mi(wires)))
+	if _glow_n > 0:
+		var glow := _glow
+		_cur_steps.append(func() -> void:
+			var gm := MeshInstance3D.new()
+			gm.mesh = glow.commit()
+			gm.material_override = _glow_mat
+			gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(gm))
+	return _chunk_run(until)
+
+
+## A chunk's fine stones fade out a little way off (once they're made).
+static func _finish_fine(fine: Node3D) -> void:
 	for child in fine.get_children():
 		var mesh := child as MeshInstance3D
 		mesh.visibility_range_end = 180.0
 		mesh.visibility_range_end_margin = 20.0
 		mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF  # dissolve, not pop
-	_fine_bake = null
-	_bake = null
-	if not _wires.is_empty():
-		n.add_child(_lines_mi(_wires))
-	_wires = _cur_wires
-	_cur_wires = PackedVector3Array()
-	if _glow_n > 0:
-		var gm := MeshInstance3D.new()
-		gm.mesh = _glow.commit()
-		gm.material_override = _glow_mat
-		gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(gm)
-	_chunk_lights[key] = _lights
-	return true
 
 
 # --- what a joining player builds as it comes into view -----------------------------------
@@ -438,7 +457,12 @@ func _process(dt: float) -> void:
 			_rev = world.atmo.light_rev
 			_apply_mood()
 	if not _todo.is_empty():
+		var t0 := Time.get_ticks_usec()
 		_build_some()
+		if _debug and world.loaded:
+			var ms := (Time.get_ticks_usec() - t0) / 1000.0
+			if ms > 8.0:
+				print("DECOR slow frame %.1f ms at %.1f s (%d chunks to go)" % [ms, float(world.time), _todo.size()])
 	# rebuild a couple of damaged chunks a frame
 	var n := 0
 	for key in _dirty.keys():
@@ -487,7 +511,7 @@ func _m(mesh: Mesh, kind: String, p: Vector3, col: Variant = null, rot := Vector
 		mesh = _paving_mesh(mesh, local)
 	var tn: Color = Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
 	_bake.part(mesh, Mats.paving(kind) if cut else Mats.get_mat(kind), local,
-		tn if tn != Color(1, 1, 1) else null, shadow, _at)
+		tn if tn != Color(1, 1, 1) else (null as Variant), shadow, _at)
 
 
 ## A crossroads corner with its kerb turned on a radius: the corner square
@@ -587,12 +611,10 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 	return Res.triangles(PackedVector3Array(vertices), PackedVector3Array(normals))
 
 
-## A subdivided box's arrays, kept by its size and subdivisions: a primitive
-## mesh's arrays are read back from the graphics card, most of a millisecond
-## each, and a town's thousand-odd kerbs, walks and paint marks come in a few
-## hundred sizes. A copy of every array in it, not just of the Array: with
-## the packed arrays shared, the kept ones were changed by the meshes made
-## from them (the town came out different), so each caller gets its own.
+## A subdivided box's arrays, kept by its size and subdivisions, and a copy
+## of every array in it, not just of the Array: with the packed arrays shared,
+## the kept ones were changed by the meshes made from them (the town came out
+## different), so each caller gets its own.
 static var _grids := {}
 
 
@@ -602,12 +624,85 @@ static func _grid_arrays(grid: BoxMesh) -> Array:
 	if kept.is_empty():
 		if _grids.size() >= 4096:
 			_grids.clear()  # (a long run's worth: start again)
-		kept = grid.get_mesh_arrays()
+		kept = box_grid(grid.size, grid.subdivide_width, grid.subdivide_depth)
 		_grids[key] = kept
 	var out := []
 	for a in kept:
 		out.append(a.duplicate() if a != null else null)
 	return out
+
+
+## The arrays Godot's BoxMesh makes (BoxMesh::create_mesh_array: no height
+## subdivisions, no second UVs), the same points in the same order, made here.
+## Asking a BoxMesh for its arrays reads them back from the rendering server,
+## which waits for it: with paving in a few hundred sizes, building a town's
+## decor during a battle stalled frames for tens of milliseconds at a time.
+static func box_grid(size: Vector3, sw: int, sd: int) -> Array:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tangents := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var start := size * -0.5
+	var third := 1.0 / 3.0
+	# front and back, then right and left (one row each top and bottom of the
+	# box), then top and bottom: two faces' points a row at a time, interleaved
+	for side: int in 3:
+		var rows := 1 if side < 2 else sd + 1
+		var cols := sw if side != 1 else sd
+		var this := points.size()
+		var prev := 0
+		for j: int in rows + 1:
+			var v := j / (2.0 * rows)
+			for i: int in cols + 2:
+				var u := i / (3.0 * (cols + 1.0))
+				var a := float(i) / (cols + 1.0)
+				var x := start.x + size.x * a
+				var z := start.z + size.z * a
+				var y := start.y + size.y * j
+				match side:
+					0:
+						points.append(Vector3(x, -y, -start.z))
+						normals.append(Vector3.BACK)
+						tangents.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+						uvs.append(Vector2(u, v))
+						points.append(Vector3(-x, -y, start.z))
+						normals.append(Vector3.FORWARD)
+						tangents.append_array(PackedFloat32Array([-1.0, 0.0, 0.0, 1.0]))
+						uvs.append(Vector2(2.0 * third + u, v))
+					1:
+						points.append(Vector3(-start.x, -y, -z))
+						normals.append(Vector3.RIGHT)
+						tangents.append_array(PackedFloat32Array([0.0, 0.0, -1.0, 1.0]))
+						uvs.append(Vector2(third + u, v))
+						points.append(Vector3(start.x, -y, z))
+						normals.append(Vector3.LEFT)
+						tangents.append_array(PackedFloat32Array([0.0, 0.0, 1.0, 1.0]))
+						uvs.append(Vector2(u, 0.5 + v))
+					_:
+						var zr := start.z + size.z * j / (sd + 1.0)
+						points.append(Vector3(-x, -start.y, -zr))
+						normals.append(Vector3.UP)
+						tangents.append_array(PackedFloat32Array([-1.0, 0.0, 0.0, 1.0]))
+						uvs.append(Vector2(third + u, 0.5 + v))
+						points.append(Vector3(x, start.y, -zr))
+						normals.append(Vector3.DOWN)
+						tangents.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+						uvs.append(Vector2(2.0 * third + u, 0.5 + v))
+				if i > 0 and j > 0:
+					var i2 := i * 2
+					indices.append_array(PackedInt32Array([prev + i2 - 2, prev + i2, this + i2 - 2, prev + i2, this + i2, this + i2 - 2,
+						prev + i2 - 1, prev + i2 + 1, this + i2 - 1, prev + i2 + 1, this + i2 + 1, this + i2 - 1]))
+			prev = this
+			this = points.size()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
 
 
 func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows := 2.0) -> ArrayMesh:
@@ -758,25 +853,25 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			for side: float in [-1.0, 1.0]:
 				_m(Res.box(Vector3(0.01, 0.1, 0.07)), "paint", Vector3(side * 0.067, 0.73, 0), Color(0.82, 0.25, 0.06) if side > 0 else Color(0.85, 0.86, 0.78), Vector3.ZERO, false)
 		"alpine_stones":
-			var scale := float(ex)
+			var factor := float(ex)
 			var coarse := _bake
 			for i in 16:
 				var fine := i >= 6
 				_bake = _fine_bake if fine else coarse
-				var p := Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-1.8, 1.8)) * scale
+				var p := Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-1.8, 1.8)) * factor
 				var r := rng.randf_range(0.08, 0.20) if fine else rng.randf_range(0.28, 0.85)
-				r *= scale
+				r *= factor
 				var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
 				p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
 				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
 					Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
 			_bake = coarse
 		"alpine_scrub":
-			var scale := float(ex)
+			var factor := float(ex)
 			for i in rng.randi_range(3, 6):
-				var p := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * scale
+				var p := Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)) * factor
 				p.y = world.ground_y(_at * p) - _at.origin.y - 0.08
-				var r := rng.randf_range(0.22, 0.55) * scale
+				var r := rng.randf_range(0.22, 0.55) * factor
 				_leaf(r, p + Vector3(0, r * 0.35, 0), Res.vary(Color(0.19, 0.25, 0.10), 0.1, rng), false)
 		"yard":
 			var size: Vector3 = ex

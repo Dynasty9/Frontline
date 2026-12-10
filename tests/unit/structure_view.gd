@@ -11,24 +11,24 @@ func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() ->
 	var view := StructureView.new()
 	view.world = world
 	view.focus_at(Vector3.ZERO)
-	var near := ViewStub.new()
-	near.eid = 1
-	near.view_active = false
+	var nearby := ViewStub.new()
+	nearby.eid = 1
+	nearby.view_active = false
 	var far := ViewStub.new()
 	far.eid = 2
 	far.position = Vector3(1400, 0, 0)
 	far.view_active = false
-	view.add(near)
+	view.add(nearby)
 	view.add(far)
 	check(view.warming() and view.pending.size() == 1, "Only nearby scenery should delay initial loading")
 	view._process(0.016)
-	check(near.builds == 1 and far.builds == 0 and not view.warming(), "Distant scenery must remain unbuilt")
+	check(nearby.builds == 1 and far.builds == 0 and not view.warming(), "Distant scenery must remain unbuilt")
 	view.focus_at(far.position)
 	view._process(0.016)
-	check(not near.view_active and far.view_active, "Moving across the map must switch active scenery")
+	check(not nearby.view_active and far.view_active, "Moving across the map must switch active scenery")
 	view.focus_at(Vector3.ZERO)
-	view.remove(near)
-	near.free()
+	view.remove(nearby)
+	nearby.free()
 	view._process(0.016)
 	check(view.pending.is_empty() and not view.resident.has(1), "Despawn during queued construction must leave no stale reference")
 	far.position = Vector3.ZERO

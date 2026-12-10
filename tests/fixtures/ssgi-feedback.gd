@@ -53,10 +53,10 @@ void main() {
 		for id: RID in item[2]:
 			u.add_id(id)
 		uniforms.append(u)
-	var set := rd.uniform_set_create(uniforms, shader, 0)
+	var set_v := rd.uniform_set_create(uniforms, shader, 0)
 	var list := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(list, pipeline)
-	rd.compute_list_bind_uniform_set(list, set, 0)
+	rd.compute_list_bind_uniform_set(list, set_v, 0)
 	rd.compute_list_dispatch(list, 1, 1, 1)
 	rd.compute_list_end()
 	rd.submit()
@@ -65,7 +65,7 @@ void main() {
 	var expected := PackedFloat32Array([1,0,0,1, 0,0,0,1, 1,0,0,1, 0,0,0,1])
 	for i in expected.size():
 		assert(absf(actual[i] - expected[i]) < 0.0001, "Feedback sample %d: got %f, expected %f" % [i, actual[i], expected[i]])
-	for id: RID in [set, pipeline, shader, buffer, surface, light, sampler, output, camera]:
+	for id: RID in [set_v, pipeline, shader, buffer, surface, light, sampler, output, camera]:
 		rd.free_rid(id)
 	rd.free()
 	print("SSGI FEEDBACK passed: stable surface retained, disocclusion and mixed-edge taps rejected")

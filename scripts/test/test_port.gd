@@ -33,6 +33,11 @@ var _waiting: Dictionary = {}
 var _steps := 0
 var _phys0 := 0
 var _old_world: Node = null
+## Bots' view of the battle (BotView, as BotApi serves it to a running game):
+## the names of the bots in the battle loading, and what each side has seen
+## of the other.
+var _names: Array = []
+var _view := BotView.new()
 
 
 func _ready() -> void:
@@ -146,6 +151,8 @@ func _run(req: Dictionary) -> bool:
 				_reply(req, {"ok": false, "error": a})
 				return false
 			_old_world = main.world
+			_names = req.get("names", [])
+			_view = BotView.new()
 			main.start_local(a)
 			if _world_ok() and main.world != _old_world:
 				_reply(req, _loaded())
@@ -211,7 +218,28 @@ func _answer(cmd: String, req: Dictionary) -> Variant:
 			else:
 				return {"ok": false, "error": "hurt which soldier, vehicle or structure? (entity)"}
 			return {"t": w.time, "hp": e.hp}
+		"observe":
+			# the battle as a bot commanding one side sees it (BotView)
+			return _view.observe(w, _team(req))
+		"act":
+			var orders: Variant = _decode(req.get("orders", []))
+			if not orders is Array:
+				return {"ok": false, "error": "orders is a list"}
+			return {"t": w.time, "results": BotView.act(w, _team(req), orders)}
+		"rules":
+			return BotView.rules(_team(req))
+		"spot":
+			var near: Variant = BotView._v3(_decode(req.get("near")))
+			if not near is Vector3:
+				return {"ok": false, "error": "spot near [x, z]"}
+			return {"pos": BotView.spot(w, _team(req), String(req.get("kind", "")), near, float(req.get("yaw", 0.0)), clampf(float(req.get("radius", 40.0)), 3.0, 120.0))}
+		"score":
+			return BotView.score(w)
 	return {"ok": false, "error": "unknown command: %s" % cmd}
+
+
+func _team(req: Dictionary) -> int:
+	return clampi(int(req.get("team", 0)), 0, 1)
 
 
 ## The AI commanders and how good each is (Defs.AI_LEVELS).
@@ -242,7 +270,11 @@ func _load_args(req: Dictionary) -> Variant:
 	var a := {}
 	for k in req:
 		var key := String(k).replace("_", "-")
-		if key in ["cmd", "id"]:
+		if key in ["cmd", "id", "names"]:
+			continue
+		if key == "bot-sides":
+			# the sides bots command: no AI commander on them (BotView)
+			a[key] = ",".join(PackedStringArray((req[k] as Array).map(func(t: Variant) -> String: return str(int(t)))))
 			continue
 		var v: Variant = req[k]
 		if v is bool:
@@ -269,6 +301,8 @@ func _load_args(req: Dictionary) -> Variant:
 
 func _loaded() -> Dictionary:
 	var w: World = main.world
+	for t in mini(_names.size(), 2):
+		BotView.name_side(w, t, String(_names[t]))
 	return {"t": w.time, "seed": int(w.settings.get("seed", 0)), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
 		"structures": w.structures.size(), "squads": w.squads.size()}
 
@@ -296,6 +330,7 @@ func _order(w: World, req: Dictionary) -> Dictionary:
 	# what the order reaches: enemy, neutral or unknown squads and vehicles are ignored
 	var sqs: int = w._command_squads(peer, d.get("squads", [])).size()
 	var vehs: int = w._command_vehicles(peer, d.get("vehicles", [])).size()
+	w.log_input(peer, d)
 	w.execute_cmd(peer, d)
 	return {"t": w.time, "squads": sqs, "vehicles": vehs}
 
@@ -341,7 +376,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					var alive: Array = sq.alive_members()
 					out.append({"id": sq.sid, "kind": sq.kind, "name": sq.display_name(), "team": sq.team, "owner": sq.owner, "order": sq.order,
 						"drill": sq.drill, "intent": w.delegation.kind_of_squad(sq.sid) if w.delegation else "", "cleared_houses": sq.cleared.keys(), "morale": roundi(sq.morale), "vet": sq.vet, "vet_xp": roundi(sq.vet_xp), "men": sq.members.size(), "alive": alive.size(),
-						"pos": _xz(sq.centroid()) if not sq.members.is_empty() else null})
+						"pos": _xz(sq.centroid()) if not sq.members.is_empty() else (null as Variant)})
 		"soldiers":
 			for s in w.soldiers:
 				if (team == -9 or s.team == team) and (kind == "" or s.utype == kind) and (ids.is_empty() or ids.has(s.eid)):
@@ -375,7 +410,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 					out.append({"kind": String(e[0]), "pos": _xz(e[1]), "yaw": snappedf(float(e[2]), 0.01)})
 		"adviser":
 			# Play vs AI's adviser, as the player's screen has it (Adviser)
-			return {"t": w.time, "adviser": w.adviser.state() if w.adviser else null}
+			return {"t": w.time, "adviser": w.adviser.state() if w.adviser else (null as Variant)}
 		_:
 			return {"ok": false, "error": "query what? world, squads, soldiers, vehicles, structures, decor or adviser"}
 	return {"t": w.time, what: out}

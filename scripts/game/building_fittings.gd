@@ -1178,10 +1178,10 @@ static func _torn_band(rng: RandomNumberGenerator) -> Array:
 		g = clampf(g + rng.randf_range(-0.07, 0.07), 0.03, 0.35)
 	var out := []
 	for strip: Array in [[b[2], b[3]], [b[1], b[2]], [b[0], b[1]]]:
-		var rows := []
+		var rows2 := []
 		for y: float in _strip_levels(levels, strip[0], strip[1]):
-			rows.append([y, 0.0, _along(levels, edge, y)])
-		out.append(_wrap_rows(rows, BOLLARD_BAND_R))
+			rows2.append([y, 0.0, _along(levels, edge, y)])
+		out.append(_wrap_rows(rows2, BOLLARD_BAND_R))
 	var rows := []
 	for y: float in levels:
 		var t := _along(levels, edge, y)

@@ -1296,15 +1296,15 @@ func _sweep_clear(hand: float, angle: float) -> bool:
 	var r := _ground_turn_radius()
 	var yaw := rotation.y
 	var p := position
-	var gone := 0.0
-	while gone < angle:
-		var step := minf(1.0 / r, angle - gone)
+	var gone_t := 0.0
+	while gone_t < angle:
+		var step := minf(1.0 / r, angle - gone_t)
 		yaw += hand * step
 		var q := p + Defs.dir_of(yaw) * step * r
 		if not world.nav.can_step(p, q, true, is_tracked()):
 			return false
 		p = q
-		gone += step
+		gone_t += step
 	return true
 
 
@@ -1997,10 +1997,10 @@ func _target_ok() -> bool:
 	return true
 
 
-func _slew_turret(wanted: float, dt: float, returning := false) -> void:
+func _slew_turret(wanted: float, dt: float, returning_v := false) -> void:
 	var p := motion_profile()
 	var next := VehicleMotion.slew(turret_yaw, _traverse, wanted,
-		maxf(0.0, float(p.traverse) * (0.5 if returning else 1.0) - _stabilization_rate), float(p.traverse_accel), dt, base() != "attack_heli")
+		maxf(0.0, float(p.traverse) * (0.5 if returning_v else 1.0) - _stabilization_rate), float(p.traverse_accel), dt, base() != "attack_heli")
 	# A chin gun must traverse through the nose, never through the rear stop.
 	if base() == "attack_heli":
 		var limit := deg_to_rad(110.0)
@@ -2119,9 +2119,9 @@ func pack_mouth() -> Array:
 	var hinge := pivot + VmSam.HINGE
 	var up := Basis(Vector3.RIGHT, float(vdef.get("elev", 0.6)))
 	var local := hinge + up * (Vector3(float(pt[0]), float(pt[1]), float(pt[2])) - hinge)
-	var round := Basis(Vector3.UP, turret_yaw)
+	var rounded := Basis(Vector3.UP, turret_yaw)
 	var pose := Basis(Vector3.UP, rotation.y)
-	return [position + pose * (pivot + round * (local - pivot)), (pose * round * up * Vector3.FORWARD).normalized()]
+	return [position + pose * (pivot + rounded * (local - pivot)), (pose * rounded * up * Vector3.FORWARD).normalized()]
 
 
 func _launch(kind: String, t: Entity) -> void:
@@ -2275,8 +2275,8 @@ func _spool(dt: float, wanted: bool) -> bool:
 		return true
 	_rotor_idle = 0.0 if wanted else _rotor_idle + dt
 	_rotor_want = wanted or _rotor_idle < 20.0
-	var target := 1.0 if _rotor_want else ROTOR_IDLE
-	rotor_rpm = move_toward(rotor_rpm, target, dt * (0.3 if target > rotor_rpm else 0.08))
+	var target_v := 1.0 if _rotor_want else ROTOR_IDLE
+	rotor_rpm = move_toward(rotor_rpm, target_v, dt * (0.3 if target_v > rotor_rpm else 0.08))
 	return rotor_rpm >= 0.999
 
 
@@ -3065,9 +3065,9 @@ func _destroyed() -> void:
 		if killer is Soldier and killer.squad != null:
 			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
 	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
-		var load := sling_cargo
+		var load_v := sling_cargo
 		sling_cargo = null
-		load._drop_from_sling()
+		load_v._drop_from_sling()
 	_rope_cut()
 	if slung_by != null and is_instance_valid(slung_by):
 		slung_by.sling_cargo = null
@@ -3988,7 +3988,7 @@ func _build_gunners() -> void:
 	var any := false
 	for i in _vm.mg_mounts.size():
 		var hands: Array = _vm.mg_hands[i]
-		_gunners.append(true if hands.size() >= 2 else null)
+		_gunners.append(true if hands.size() >= 2 else (null as Variant))
 		any = any or hands.size() >= 2
 	if not any:
 		_gunners.clear()
@@ -4289,12 +4289,12 @@ func _heli_tick(dt: float) -> void:
 			heli_t -= dt
 			if heli_t <= 0.0:
 				if heli_dest and not heli_dest.gone and heli_dest.team == team:
-					var load := int(vdef.get("load", 80))
-					heli_dest.supply += load
+					var load_v := int(vdef.get("load", 80))
+					heli_dest.supply += load_v
 					heli_dest.net_dirty = true
-					world.fx_event([Fx.DELIVER, heli_dest.position + Vector3(0, 4, 0), load, team])
+					world.fx_event([Fx.DELIVER, heli_dest.position + Vector3(0, 4, 0), load_v, team])
 					world.stat("heli_delivered")
-					world.rules.note_income(team, load)
+					world.rules.note_income(team, load_v)
 				heli_phase = 4
 
 
@@ -4395,14 +4395,14 @@ func _no_progress(i: int, nxt: Vector3, dt: float) -> bool:
 
 func _reroute_truck() -> bool:
 	var goal := route[route.size() - 1]
-	var path := world.nav.find_path(position, goal, true)
-	if path.is_empty():
+	var path_v := world.nav.find_path(position, goal, true)
+	if path_v.is_empty():
 		return false
 	if not returning and _road_home.is_empty():
 		_road_home = route.duplicate()
 		_road_home.reverse()
 	var fresh := PackedVector3Array([Defs.flat(position)])
-	fresh.append_array(path)
+	fresh.append_array(path_v)
 	route = fresh
 	route_i = 1
 	world.stat("truck_reroute")
@@ -4799,10 +4799,10 @@ func _view_process(dt: float) -> void:
 		if _rotor_snd:
 			# the beat follows the rotor; pulling hard (a flare, a steep bank)
 			# loads the blades and they slap louder
-			var load := clampf(absf(flight_roll) * 1.1 + maxf(0.0, flight_pitch) * 1.4, 0.0, 0.45)
+			var load_v := clampf(absf(flight_roll) * 1.1 + maxf(0.0, flight_pitch) * 1.4, 0.0, 0.45)
 			var rpm := _rotor_spd / 30.0
-			_rotor_snd.pitch_scale = (0.55 + 0.45 * rpm) * (1.0 + load * 0.08)
-			_rotor_snd.volume_db = _rotor_vol + (rpm - 1.0) * 9.0 + load * 6.0
+			_rotor_snd.pitch_scale = (0.55 + 0.45 * rpm) * (1.0 + load_v * 0.08)
+			_rotor_snd.volume_db = _rotor_vol + (rpm - 1.0) * 9.0 + load_v * 6.0
 		rotor.rotation.y += dt * _rotor_spd
 		var fast := _rotor_spd > 18.0
 		if tail_rotor:
@@ -5013,9 +5013,9 @@ static func engine_spread(secs: float) -> float:
 ## it settles on everything (Atmosphere.SNOW_IN) while it stands, shaken off by
 ## driving (`speed`, m/s) and by its turret swinging (`swing`, rad/s), down to
 ## what stays in the corners.
-static func snow_carry(was: float, cover: float, speed: float, swing: float, dt: float) -> float:
-	if speed > 0.3 or swing > 0.05:
-		var shake := minf(speed / 5.0, 2.0) + minf(swing, 0.5)
+static func snow_carry(was: float, cover: float, speed_v: float, swing: float, dt: float) -> float:
+	if speed_v > 0.3 or swing > 0.05:
+		var shake := minf(speed_v / 5.0, 2.0) + minf(swing, 0.5)
 		return maxf(minf(was, SNOW_KEPT), was - dt * shake / SNOW_SHED)
 	return minf(1.0, was + dt * cover / Atmosphere.SNOW_IN)
 
@@ -5125,10 +5125,10 @@ func _sling_view() -> void:
 		_cables.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_cables)
 	_cables.visible = true
-	var body := load_vehicle.model if load_vehicle.model else load_vehicle
-	var relative := global_transform.affine_inverse() * body.global_transform
+	var body_v := load_vehicle.model if load_vehicle.model else load_vehicle
+	var relative := global_transform.affine_inverse() * body_v.global_transform
 	var size := load_vehicle._hull_size()
-	var hook := to_local(body.global_position + Vector3.UP * (size.y + 2.4))
+	var hook := to_local(body_v.global_position + Vector3.UP * (size.y + 2.4))
 	_sling_span(0, model.transform * _vm.sling_eye, hook, 0.055, 0.055)
 	for i in 4:
 		var x := size.x * (0.37 if (i & 1) else -0.37)
@@ -5139,8 +5139,8 @@ func _sling_view() -> void:
 
 func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> void:
 	var span := b - a
-	var basis := Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(width, span.length(), depth))
-	_cables.multimesh.set_instance_transform(i, Transform3D(basis, (a + b) * 0.5))
+	var orient := Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(width, span.length(), depth))
+	_cables.multimesh.set_instance_transform(i, Transform3D(orient, (a + b) * 0.5))
 
 
 const ROPE_THICK := 0.065  # a 40 mm fast rope, drawn a little heavy so it reads from the air
@@ -5246,8 +5246,8 @@ func _rope_view(dt: float) -> void:
 			if l < 0.004:
 				mm.set_instance_transform(at + k, Transform3D(Basis.from_scale(Vector3.ZERO), a - org))
 				continue
-			var basis := Basis(Quaternion(Vector3.UP, span / l)).scaled_local(Vector3(thick, l + 0.012, thick))
-			mm.set_instance_transform(at + k, Transform3D(basis, a + span * 0.5 - org))
+			var orient := Basis(Quaternion(Vector3.UP, span / l)).scaled_local(Vector3(thick, l + 0.012, thick))
+			mm.set_instance_transform(at + k, Transform3D(orient, a + span * 0.5 - org))
 
 
 func _rope_build() -> void:
@@ -5401,9 +5401,9 @@ func _boat_view(dt: float) -> void:
 	if wv:
 		var hb := wv.height_at(position + fwd * hs.z * 0.4)
 		var ha := wv.height_at(position - fwd * hs.z * 0.4)
-		var hp := wv.height_at(position - side * hs.x * 0.45)
+		var h_p := wv.height_at(position - side * hs.x * 0.45)
 		var hsb := wv.height_at(position + side * hs.x * 0.45)
-		ride = Vector3((hb + ha + hp + hsb) * 0.25, atan2(hb - ha, hs.z * 0.8), atan2(hsb - hp, hs.x * 0.9))
+		ride = Vector3((hb + ha + h_p + hsb) * 0.25, atan2(hb - ha, hs.z * 0.8), atan2(hsb - h_p, hs.x * 0.9))
 		dig = hb - (_ride.x + tan(_ride.y) * hs.z * 0.4)
 	# (a heavy hull answers the waves slowly)
 	_ride = _ride.lerp(ride, 1.0 - exp(-dt * (6.0 if weight() == 0 else (4.0 if weight() == 1 else 2.2))))

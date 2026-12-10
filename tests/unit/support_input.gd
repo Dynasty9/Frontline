@@ -3,7 +3,7 @@ class CommandWorld extends World:
 	var commands: Array[Dictionary] = []
 	func _ready() -> void:
 		pass
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 2.5
 	func send_cmd(command: Dictionary) -> void:
 		commands.append(command)

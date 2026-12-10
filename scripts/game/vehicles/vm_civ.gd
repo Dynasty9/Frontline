@@ -41,26 +41,26 @@ const ROLL_BOXY := 35.0
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"offroad", "offroad_hmg", "offroad_at", "offroad_repair":
-			_offroad(k, team, seed, key.trim_prefix("offroad").trim_prefix("_"))
+			_offroad(k, team, rng_seed, key.trim_prefix("offroad").trim_prefix("_"))
 		"mb4wd", "mb4wd_lmg", "mb4wd_at":
-			_mb4wd(k, team, seed, key.trim_prefix("mb4wd").trim_prefix("_"))
+			_mb4wd(k, team, rng_seed, key.trim_prefix("mb4wd").trim_prefix("_"))
 		"fia_truck", "fia_truck_box":
-			_truck(k, team, seed, key.trim_prefix("fia_truck").trim_prefix("_"))
+			_truck(k, team, rng_seed, key.trim_prefix("fia_truck").trim_prefix("_"))
 		"van_transport", "van_ambulance", "van_services":
-			_van(k, team, seed, key.trim_prefix("van_"))
+			_van(k, team, rng_seed, key.trim_prefix("van_"))
 		"quadbike":
-			_quad(k, seed)
+			_quad(k, rng_seed)
 		"hatchback", "hatchback_sport":
-			_hatch(k, seed, key == "hatchback_sport", team)
+			_hatch(k, rng_seed, key == "hatchback_sport", team)
 		"suv":
-			_suv(k, seed, team)
+			_suv(k, rng_seed, team)
 		"kart":
-			_kart(k, seed)
+			_kart(k, rng_seed)
 		"tractor":
-			_tractor(k, seed)
+			_tractor(k, rng_seed)
 		"ed1":
 			_ed1(k, team)
 		_:
@@ -74,19 +74,19 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 ## VehicleModels' stock: the seed picks its paint (or the sport's livery) and
 ## nothing else, and burnt out it has none. "" for a kind not worked out here.
 ## (tests/vehicle-stock.test.mjs builds each to check.)
-static func look(key: String, seed: int, is_burnt: bool) -> String:
+static func look(key: String, rng_seed: int, is_burnt: bool) -> String:
 	var paint: Variant
 	match key:
 		"hatchback":
-			paint = _paint(seed, 53, false)
+			paint = _paint(rng_seed, 53, false)
 		"hatchback_sport":
-			paint = absi(hash(seed * 13 + 3)) % 5
+			paint = absi(hash(rng_seed * 13 + 3)) % 5
 		"suv":
-			paint = _paint(seed, 61, false)
+			paint = _paint(rng_seed, 61, false)
 		"offroad":
-			paint = _paint(seed, 11, false)
+			paint = _paint(rng_seed, 11, false)
 		"mb4wd":
-			paint = _paint(seed, 23, false)
+			paint = _paint(rng_seed, 23, false)
 		_:
 			return ""
 	return key + ("/burnt" if is_burnt else "/" + str(paint))
@@ -94,9 +94,9 @@ static func look(key: String, seed: int, is_burnt: bool) -> String:
 
 ## A faded paint for this vehicle: `salt` keeps different models built with the
 ## same seed from all coming out the same colour.
-static func _paint(seed: int, salt: int, irregular := false) -> Color:
+static func _paint(rng_seed: int, salt: int, irregular := false) -> Color:
 	var pal: Array = IRREG if irregular else CIVIL
-	var h := absi(hash(seed * 7919 + salt * 104729))
+	var h := absi(hash(rng_seed * 7919 + salt * 104729))
 	var c: Color = pal[h % pal.size()]
 	# a little dust and sun on top of it
 	return c.lerp(Color(0.55, 0.5, 0.42), float((h >> 4) % 4) * 0.04)
@@ -469,9 +469,9 @@ static func _spg9(k: VehicleModels, t: Node3D, y: float) -> Vector3:
 ## the tall single-frame grille, swept headlights, flared arches - a single cab
 ## and a long open bed. Variants: "" plain, "hmg" an M2 on a pedestal with a
 ## gunner's shield, "at" an SPG-9 on a tripod, "repair" a workshop bed.
-static func _offroad(k: VehicleModels, team: int, seed: int, v: String) -> void:
+static func _offroad(k: VehicleModels, team: int, rng_seed: int, v: String) -> void:
 	var m := k.root
-	var col := _paint(seed, 11 + v.length(), v != "")
+	var col := _paint(rng_seed, 11 + v.length(), v != "")
 	# A pickup the fighters have taken into the field is years from its last
 	# polish: chalky, matte paint worn through at the edges, where a parked
 	# one keeps its showroom clear coat.
@@ -487,7 +487,7 @@ static func _offroad(k: VehicleModels, team: int, seed: int, v: String) -> void:
 	# (a parked one's chosen by its paint, its look, so each look is one model)
 	var rim_mat := "steel"
 	var rim := Color(0.6, 0.61, 0.6)
-	var rim_pick := absi(hash(seed * 23 + 9)) if v != "" else absi(hash(_paint(seed, 11, false)))
+	var rim_pick := absi(hash(rng_seed * 23 + 9)) if v != "" else absi(hash(_paint(rng_seed, 11, false)))
 	if not k.wreck and rim_pick % (2 if v != "" else 3) == 0:
 		rim_mat = "gunmetal_w"
 		rim = Color(0.12, 0.12, 0.12)
@@ -727,9 +727,9 @@ static func _team_side(k: VehicleModels, team: int, x := 0.895, y := 0.82, z := 
 ## hinges, the spare on the tailgate and a sport bar inside. The plain one has
 ## a soft top; the technicals ride open with a gun on a pintle over the rear:
 ## "lmg" an LIM-85, "at" an SPG-9.
-static func _mb4wd(k: VehicleModels, team: int, seed: int, v: String) -> void:
+static func _mb4wd(k: VehicleModels, team: int, rng_seed: int, v: String) -> void:
 	var m := k.root
-	var col := _paint(seed, 23 + v.length(), v != "")
+	var col := _paint(rng_seed, 23 + v.length(), v != "")
 	# (a fielded one's paint worn matte, as the offroad's)
 	var fin := "car_paint" if v == "" or k.wreck else "paint"
 	var hw := 0.84
@@ -866,7 +866,7 @@ static func _mb4wd(k: VehicleModels, team: int, seed: int, v: String) -> void:
 	if cover % 5 < 3:
 		var vinyl: Array[Color] = [Color(0.07, 0.07, 0.07), Color(0.07, 0.07, 0.07), Color(0.28, 0.28, 0.27), Color(0.4, 0.36, 0.28), col.darkened(0.12)]
 		var vc := vinyl[(cover >> 3) % vinyl.size()]
-		VehicleEquipment.wheel_cover(k, m, Vector3(0, 1.08, 2.11), wr, 0.27, Vector3(PI / 2, 0, 0), vc, Color(0.78, 0.78, 0.74) if (cover >> 6) % 2 == 0 and vc.v < 0.3 else null)
+		VehicleEquipment.wheel_cover(k, m, Vector3(0, 1.08, 2.11), wr, 0.27, Vector3(PI / 2, 0, 0), vc, Color(0.78, 0.78, 0.74) if (cover >> 6) % 2 == 0 and vc.v < 0.3 else (null as Variant))
 	VehicleMounts.bumper(k, m, Vector3(1.8, 0.16, 0.14), Vector3(0, 0.58, 2.03), "plain_dark", bar)
 	_plate(k, m, Vector3(-0.55, 0.85, 1.985), true)
 	k._box(m, Vector3(0.04, 0.06, 0.1), Vector3(0.0, 0.48, 2.08), "gunmetal_w")
@@ -875,13 +875,13 @@ static func _mb4wd(k: VehicleModels, team: int, seed: int, v: String) -> void:
 		"lmg", "at":
 			_mb_gun(k, team, v == "at")
 		_:
-			_mb_top(k, seed, col, fin)
+			_mb_top(k, rng_seed, col, fin)
 
 
 ## The plain MB 4WD's top: dark canvas over the bars, clear side and rear
 ## curtains; or, on most bought new (chosen by `paint`, the parked car's
 ## look), the factory hardtop in the body's paint.
-static func _mb_top(k: VehicleModels, seed := 0, paint = null, fin := "car_paint") -> void:
+static func _mb_top(k: VehicleModels, rng_seed := 0, paint = null, fin := "car_paint") -> void:
 	var m := k.root
 	var lo := _ring([-0.83, -0.52, 0.83, -0.52, 0.83, 1.97, -0.83, 1.97], 1.12)
 	var hi := _ring([-0.78, -0.5, 0.78, -0.5, 0.78, 1.9, -0.78, 1.9], 1.82)
@@ -891,7 +891,7 @@ static func _mb_top(k: VehicleModels, seed := 0, paint = null, fin := "car_paint
 	# top is black, and its bows show through it. (A black slab of a roof on
 	# a white car read as a plastic lid; a wreck keeps the hood it had.)
 	var ph := absi(hash([paint, 59])) if paint is Color else 0
-	if paint is Color and not k.wreck and seed != 0 and ph % 3 != 0:
+	if paint is Color and not k.wreck and rng_seed != 0 and ph % 3 != 0:
 		var shell: Color = paint if (ph >> 3) % 3 != 0 else Color(0.76, 0.75, 0.71)
 		_yloft(k, m, "civ_mb_hard", [[-0.83, -0.52, 0.83, -0.52, 0.83, 1.97, -0.83, 1.97], [-0.78, -0.5, 0.78, -0.5, 0.78, 1.9, -0.78, 1.9]], [1.12, 1.82], 0.05, fin, shell, Vector3.ZERO, 0.4)
 		var cabin := Vector3(0, 1.4, 0.7)
@@ -916,8 +916,8 @@ static func _mb_top(k: VehicleModels, seed := 0, paint = null, fin := "car_paint
 	# the paint, as the hardtop is, so every parked one of a paint is alike;
 	# a wreck keeps the pick its seed made.)
 	var tops: Array[Color] = [Color(0.13, 0.13, 0.12), Color(0.27, 0.29, 0.2), Color(0.38, 0.34, 0.25), Color(0.5, 0.46, 0.37)]
-	var th := absi(hash(seed * 53 + 7)) if k.wreck or not (paint is Color) else ph >> 5
-	var pick := 0 if seed == 0 else th % tops.size()
+	var th := absi(hash(rng_seed * 53 + 7)) if k.wreck or not (paint is Color) else ph >> 5
+	var pick := 0 if rng_seed == 0 else th % tops.size()
 	# Army-surplus olive and the sand and khaki ducks go on the olive and sand
 	# bodies they came off or match; on any other paint the hood is the black
 	# the dealer fitted, or on a white or silver car one in three is the
@@ -926,12 +926,12 @@ static func _mb_top(k: VehicleModels, seed := 0, paint = null, fin := "car_paint
 	# white read as a featureless lid, its bows' clamps black blocks at the
 	# windscreen's corners). A wreck keeps its pick.
 	var own_colour := false
-	if not k.wreck and paint is Color and seed != 0:
+	if not k.wreck and paint is Color and rng_seed != 0:
 		var c: Color = paint
 		if not ((c.g > c.r + 0.03 and c.g > c.b + 0.03) or c.g > c.b + 0.08):
 			own_colour = c.v > 0.5 and (th >> 2) % 3 == 0
 			pick = 0
-	var top: Color = tops[0] if seed == 0 else tops[pick].lerp(Color(0.55, 0.53, 0.48), 0.12 * float((th >> 4) % 3))
+	var top: Color = tops[0] if rng_seed == 0 else tops[pick].lerp(Color(0.55, 0.53, 0.48), 0.12 * float((th >> 4) % 3))
 	if own_colour:
 		top = Color(0.22, 0.22, 0.215)
 	# The factory hood and the khaki replacements sold for it are vinyl:
@@ -950,7 +950,7 @@ static func _mb_top(k: VehicleModels, seed := 0, paint = null, fin := "car_paint
 	for s: float in [-1.0, 1.0]:
 		k._box(m, Vector3(0.02, 0.62, 0.03), Vector3(s * 0.815, 1.47, 0.3), "plain_dark", TRIM, Vector3(0, 0, -s * 0.07), false)
 	for z: float in [0.35, 1.15]:
-		k._box(m, Vector3(1.5, 0.025, 0.06), Vector3(0, 1.826, z), hood, Color(0.11, 0.11, 0.1) if seed == 0 else top.darkened(0.15), Vector3.ZERO, false)
+		k._box(m, Vector3(1.5, 0.025, 0.06), Vector3(0, 1.826, z), hood, Color(0.11, 0.11, 0.1) if rng_seed == 0 else top.darkened(0.15), Vector3.ZERO, false)
 
 
 ## The technical's pintle on a bar across the sport bar, with the gun.
@@ -983,9 +983,9 @@ static func _mb_gun(k: VehicleModels, team: int, at: bool) -> void:
 ## the front axle behind a short sloping nose, a heavy bumper, big single
 ## tyres all round. "" a dropside bed with benches for a fighter cell, "box"
 ## a box body.
-static func _truck(k: VehicleModels, team: int, seed: int, v: String) -> void:
+static func _truck(k: VehicleModels, team: int, rng_seed: int, v: String) -> void:
 	var m := k.root
-	var col := _paint(seed, 37 + v.length(), true)
+	var col := _paint(rng_seed, 37 + v.length(), true)
 	var hw := 1.0
 	var zf := -1.75
 	var zr := 1.65
@@ -1137,11 +1137,11 @@ static func _truck_rear(k: VehicleModels, z: float) -> void:
 ## rear barn doors. "transport" a minibus with windows all round; "ambulance"
 ## white with red bands, crosses and a light bar; "services" a utility van in
 ## safety orange with a ladder on the roof rack.
-static func _van(k: VehicleModels, team: int, seed: int, v: String) -> void:
+static func _van(k: VehicleModels, team: int, rng_seed: int, v: String) -> void:
 	var m := k.root
 	var amb := v == "ambulance"
 	var srv := v == "services"
-	var col := Color(0.8, 0.79, 0.76) if amb else (Color(0.72, 0.44, 0.15) if srv else _paint(seed, 41, false))
+	var col := Color(0.8, 0.79, 0.76) if amb else (Color(0.72, 0.44, 0.15) if srv else _paint(rng_seed, 41, false))
 	var hw := 0.99
 	var zf := -1.98
 	var zr := 1.69
@@ -1171,7 +1171,7 @@ static func _van(k: VehicleModels, team: int, seed: int, v: String) -> void:
 	# Behind the cab a van's glass is factory privacy glass, near black, so
 	# what shows on it is the sky's reflection, not a blue tile (a wreck's
 	# stay as they were).
-	var privacy: Variant = null if k.wreck else Color(0.045, 0.05, 0.055)
+	var privacy: Variant = (null as Variant) if k.wreck else Color(0.045, 0.05, 0.055)
 	if v == "transport":
 		wins.append_array([[-1.05, 0.3], [0.5, 1.45], [1.65, 2.75]])
 	for s: float in [-1.0, 1.0]:
@@ -1366,10 +1366,10 @@ static func _van_services(k: VehicleModels) -> void:
 ## Quadbike: a Yamaha Grizzly 450 ATV - balloon tyres, the moulded front and
 ## rear fender bodies with tubular racks on top, a saddle, handlebars with
 ## the headlight pod, floorboards, a brush guard and the exhaust out back.
-static func _quad(k: VehicleModels, seed: int) -> void:
+static func _quad(k: VehicleModels, rng_seed: int) -> void:
 	var m := k.root
 	var pal := [Color(0.24, 0.32, 0.2), Color(0.45, 0.12, 0.1), Color(0.15, 0.22, 0.36), Color(0.5, 0.45, 0.33), Color(0.13, 0.13, 0.13)]
-	var col: Color = pal[absi(hash(seed * 31 + 5)) % pal.size()]
+	var col: Color = pal[absi(hash(rng_seed * 31 + 5)) % pal.size()]
 	var dark := Color(0.12, 0.12, 0.12)
 	var zf := -0.6
 	var zr := 0.62
@@ -1491,15 +1491,15 @@ static func _quad(k: VehicleModels, seed: int) -> void:
 ## pointed nose, a long raked windscreen, a rising beltline and a short,
 ## steep hatch. The Sport sits lower on dark wheels, with a roof spoiler, a
 ## splitter and skirts and a two-tone racing livery.
-static func _hatch(k: VehicleModels, seed: int, sport: bool, team := -1) -> void:
+static func _hatch(k: VehicleModels, rng_seed: int, sport: bool, team := -1) -> void:
 	var m := k.root
-	var col := _paint(seed, 53, false)
+	var col := _paint(rng_seed, 53, false)
 	var acc := Color(0.82, 0.81, 0.77)
 	if sport:
 		var liv := [[Color(0.12, 0.2, 0.42), Color(0.82, 0.81, 0.77)], [Color(0.6, 0.12, 0.09), Color(0.82, 0.81, 0.77)],
 			[Color(0.78, 0.77, 0.73), Color(0.14, 0.14, 0.15)], [Color(0.13, 0.13, 0.14), Color(0.75, 0.55, 0.12)],
 			[Color(0.7, 0.55, 0.14), Color(0.13, 0.13, 0.14)]]
-		var lv: Array = liv[absi(hash(seed * 13 + 3)) % liv.size()]
+		var lv: Array = liv[absi(hash(rng_seed * 13 + 3)) % liv.size()]
 		col = lv[0]
 		acc = lv[1]
 	var dy := -0.045 if sport else 0.0
@@ -1574,7 +1574,7 @@ static func _hatch(k: VehicleModels, seed: int, sport: bool, team := -1) -> void
 	# parting line across the tail, and the black diffuser under it
 	_bonnet_line(k, m, prof, 0.66, -0.8, -1.88)
 	# one ordinary hatchback in five on a bonnet from the breaker's yard
-	var odd := absi(hash(seed * 31 + 7))
+	var odd := absi(hash(rng_seed * 31 + 7))
 	if not sport and not k.wreck and odd % 5 == 0:
 		_odd_bonnet(k, m, prof, 0.66, -0.84, -1.84, col, odd >> 4)
 	var tz := func(y: float) -> float: return 2.18 - (y - 0.55 - dy) * 0.03 / 0.47 + 0.004
@@ -1609,13 +1609,13 @@ static func _hatch(k: VehicleModels, seed: int, sport: bool, team := -1) -> void
 		# the tail clusters wrapping round the corners: a black housing, the
 		# red lens with the clear reversing lamp inboard of it, the amber
 		# indicator at the tip on the wing
-		var wrap := Vector3(s * 0.76, 0, 0.65) * 0.007
+		var wrapped := Vector3(s * 0.76, 0, 0.65) * 0.007
 		_slab(k, m, Vector3(s * 0.38, 0.88 + dy, 2.166), Vector3(s * 0.69, 0.885 + dy, 2.159), 0.13, 0.03, "plain_dark", TRIM, Vector3.UP)
 		_slab(k, m, Vector3(s * 0.68, 0.885 + dy, 2.154), Vector3(s * 0.85, 0.9 + dy, 1.954), 0.13, 0.03, "plain_dark", TRIM, Vector3.UP)
 		_slab(k, m, Vector3(s * 0.47, 0.882 + dy, 2.173), Vector3(s * 0.69, 0.885 + dy, 2.166), 0.1, 0.03, "signal_lens", TAIL, Vector3.UP)
 		_slab(k, m, Vector3(s * 0.4, 0.88 + dy, 2.174), Vector3(s * 0.47, 0.882 + dy, 2.173), 0.1, 0.03, "signal_lens", HEAD, Vector3.UP)
-		_slab(k, m, Vector3(s * 0.68, 0.885 + dy, 2.16) + wrap, Vector3(s * 0.8, 0.895 + dy, 2.02) + wrap, 0.1, 0.03, "signal_lens", TAIL, Vector3.UP)
-		_slab(k, m, Vector3(s * 0.8, 0.895 + dy, 2.02) + wrap, Vector3(s * 0.85, 0.9 + dy, 1.96) + wrap, 0.1, 0.03, "signal_lens", AMBER, Vector3.UP)
+		_slab(k, m, Vector3(s * 0.68, 0.885 + dy, 2.16) + wrapped, Vector3(s * 0.8, 0.895 + dy, 2.02) + wrapped, 0.1, 0.03, "signal_lens", TAIL, Vector3.UP)
+		_slab(k, m, Vector3(s * 0.8, 0.895 + dy, 2.02) + wrapped, Vector3(s * 0.85, 0.9 + dy, 1.96) + wrapped, 0.1, 0.03, "signal_lens", AMBER, Vector3.UP)
 		VehicleFittings.headlamp(k, m, Vector3(s * 0.62, 0.42 + dy, -2.15) + Vector3(0, 0, -0.015), 0.035)
 	k._box(m, Vector3(0.5, 0.05, 0.03), Vector3(0, 0.66 + dy, -2.155), "plain", Color(0.06, 0.06, 0.06), Vector3(0.6, 0, 0), false)
 	k._box(m, Vector3(0.9, 0.16, 0.03), Vector3(0, 0.44 + dy, -2.175), "plain", Color(0.06, 0.06, 0.06), Vector3.ZERO, false)
@@ -1782,9 +1782,9 @@ static func _car_details(k: VehicleModels, m: Node3D, dy: float, zr: float, ywip
 ## SUV: a BMW X6 (E71) - a big high-shouldered body on large wheels under a
 ## coupe roofline sloping all the way to the boot lip, the twin kidney grille,
 ## twin ring headlights, L-shaped tail lights and quad exhausts.
-static func _suv(k: VehicleModels, seed: int, team := -1) -> void:
+static func _suv(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	var m := k.root
-	var col := _paint(seed, 61, false)
+	var col := _paint(rng_seed, 61, false)
 	var hw := 0.97
 	var zf := -1.5
 	var zr := 1.43
@@ -1868,7 +1868,7 @@ static func _suv(k: VehicleModels, seed: int, team := -1) -> void:
 	# stay silver; chosen by the paint, which is the parked car's look, so
 	# every SUV of a paint is the same model)
 	var rim := Color(0.55, 0.56, 0.56)
-	if not k.wreck and absi(hash(_paint(seed, 61, false))) % 3 == 0:
+	if not k.wreck and absi(hash(_paint(rng_seed, 61, false))) % 3 == 0:
 		rim = Color(0.17, 0.17, 0.18)
 	# the long bonnet's shut line, the tailgate's down the tail to above the
 	# bumper (its glass is the rear window above)
@@ -1914,7 +1914,7 @@ static func _suv(k: VehicleModels, seed: int, team := -1) -> void:
 		# the clear reversing lamp in the inboard end, a reflector under them
 		# (the corner's run from the tail's face to the quarter where the body
 		# stands there, so it lies on the corner however round it turns)
-		var wrap := Vector3(s * 0.83, 0, 0.56) * 0.007
+		var wrapped := Vector3(s * 0.83, 0, 0.56) * 0.007
 		var c0 := Vector3(s * 0.74, 1.1 + lift, 2.444)
 		var c1 := Vector3(s * 0.93, 1.1 + lift, 2.164)
 		if not k.wreck:
@@ -1924,7 +1924,7 @@ static func _suv(k: VehicleModels, seed: int, team := -1) -> void:
 		_slab(k, m, c0, c1, 0.13, 0.03, "plain_dark", TRIM, Vector3.UP)
 		_slab(k, m, Vector3(s * 0.48, 1.1, 2.457) + up, Vector3(s * 0.75, 1.1, 2.457) + up, 0.1, 0.03, "signal_lens", TAIL, Vector3.UP)
 		_slab(k, m, Vector3(s * 0.4, 1.1, 2.458) + up, Vector3(s * 0.48, 1.1, 2.458) + up, 0.1, 0.03, "signal_lens", HEAD, Vector3.UP)
-		_slab(k, m, c0 + Vector3(0, 0, 0.006) + wrap, c1 + Vector3(0, 0, 0.006) + wrap, 0.1, 0.03, "signal_lens", TAIL, Vector3.UP)
+		_slab(k, m, c0 + Vector3(0, 0, 0.006) + wrapped, c1 + Vector3(0, 0, 0.006) + wrapped, 0.1, 0.03, "signal_lens", TAIL, Vector3.UP)
 		_slab(k, m, Vector3(s * 0.55, 0.62, 2.455) + up, Vector3(s * 0.75, 0.62, 2.455) + up, 0.03, 0.02, "signal_lens", TAIL, Vector3.UP)
 		# lower intakes and fog lights, exhausts
 		k._box(m, Vector3(0.32, 0.17, 0.03), Vector3(s * 0.52, 0.6, -2.455) + up, "plain", Color(0.06, 0.06, 0.06), Vector3.ZERO, false)
@@ -1957,12 +1957,12 @@ static func _suv(k: VehicleModels, seed: int, team := -1) -> void:
 ## Kart: a racing go-kart - a bare tube frame on four small slicks, the nose
 ## fairing, a front panel with its number in front of the wheel, side pods,
 ## a moulded seat, the two-stroke beside it and a rear bumper.
-static func _kart(k: VehicleModels, seed: int) -> void:
+static func _kart(k: VehicleModels, rng_seed: int) -> void:
 	var m := k.root
 	var liv := [[Color(0.7, 0.14, 0.1), Color(0.85, 0.84, 0.8)], [Color(0.14, 0.3, 0.6), Color(0.85, 0.7, 0.15)],
 		[Color(0.85, 0.6, 0.12), Color(0.12, 0.12, 0.13)], [Color(0.16, 0.48, 0.26), Color(0.85, 0.84, 0.8)],
 		[Color(0.84, 0.83, 0.79), Color(0.7, 0.14, 0.1)], [Color(0.85, 0.4, 0.1), Color(0.14, 0.3, 0.6)]]
-	var lv: Array = liv[absi(hash(seed * 17 + 9)) % liv.size()]
+	var lv: Array = liv[absi(hash(rng_seed * 17 + 9)) % liv.size()]
 	var col: Color = lv[0]
 	var acc: Color = lv[1]
 	var tube := Color(0.55, 0.56, 0.57)
@@ -2001,7 +2001,7 @@ static func _kart(k: VehicleModels, seed: int) -> void:
 	# The driver's race number painted on the panel and the pods' plates (two
 	# black blocks per plate read as holes cut in the white). A wreck keeps
 	# its blocks.
-	var number := str(2 + absi(hash(seed * 5 + 1)) % 97)
+	var number := str(2 + absi(hash(rng_seed * 5 + 1)) % 97)
 	var ink := Color(0.08, 0.08, 0.08)
 	if k.wreck:
 		k._box(m, Vector3(0.06, 0.12, 0.014), Vector3(-0.04, 0.3, -0.43), "paint", ink, Vector3(-0.22, 0, 0), false)
@@ -2091,9 +2091,9 @@ static func _kart(k: VehicleModels, seed: int) -> void:
 ## grille and weights in front, small front wheels on a beam axle, the big
 ## rear wheels with deep chevron treads under wide mudguards, the glazed
 ## safety cab with its white roof, the exhaust stack, the three-point hitch.
-static func _tractor(k: VehicleModels, seed: int) -> void:
+static func _tractor(k: VehicleModels, rng_seed: int) -> void:
 	var m := k.root
-	var red := Color(0.58, 0.14, 0.1).lerp(Color(0.55, 0.42, 0.34), float(absi(hash(seed * 3 + 1)) % 4) * 0.06)
+	var red := Color(0.58, 0.14, 0.1).lerp(Color(0.55, 0.42, 0.34), float(absi(hash(rng_seed * 3 + 1)) % 4) * 0.06)
 	var cream := Color(0.82, 0.8, 0.74)
 	var grey := Color(0.18, 0.18, 0.18)
 	var zf := -1.55

@@ -441,15 +441,15 @@ func _dresser(at: Vector3, yaw: float) -> void:
 			_cyl_flat(Vector3(-0.45 + k * 0.22, 1.33 + s * 0.4, -0.06), 0.09, _mat(_pick([Color(0.9, 0.9, 0.85), Color(0.55, 0.65, 0.8), Color(0.85, 0.85, 0.75)]), 0.3), n)
 
 
-func _bed(at: Vector3, col: Color, scale := 1.4) -> void:
+func _bed(at: Vector3, col: Color, factor := 1.4) -> void:
 	var n := _group(at, 0.0)
 	var wood := _mat(Color(0.35, 0.2, 0.1), 0.5)
-	_box(Vector3(0, 0.25, 0), Vector3(scale, 0.3, 1.95), wood, n)
-	_box(Vector3(0, 0.48, 0.05), Vector3(scale - 0.04, 0.18, 1.85), _mat(Color(0.88, 0.86, 0.8), 0.9), n)
-	_box(Vector3(0, 0.59, 0.25), Vector3(scale + 0.06, 0.06, 1.4), _mat(col, 0.95), n)  # the blanket
-	_box(Vector3(0, 0.62, -0.75), Vector3(scale - 0.3, 0.12, 0.35), _mat(Color(0.92, 0.9, 0.86), 0.9), n)
-	_box(Vector3(0, 0.6, -0.97), Vector3(scale, 1.2, 0.06), wood, n)
-	_box(Vector3(0, 0.4, 0.97), Vector3(scale, 0.8, 0.06), wood, n)
+	_box(Vector3(0, 0.25, 0), Vector3(factor, 0.3, 1.95), wood, n)
+	_box(Vector3(0, 0.48, 0.05), Vector3(factor - 0.04, 0.18, 1.85), _mat(Color(0.88, 0.86, 0.8), 0.9), n)
+	_box(Vector3(0, 0.59, 0.25), Vector3(factor + 0.06, 0.06, 1.4), _mat(col, 0.95), n)  # the blanket
+	_box(Vector3(0, 0.62, -0.75), Vector3(factor - 0.3, 0.12, 0.35), _mat(Color(0.92, 0.9, 0.86), 0.9), n)
+	_box(Vector3(0, 0.6, -0.97), Vector3(factor, 1.2, 0.06), wood, n)
+	_box(Vector3(0, 0.4, 0.97), Vector3(factor, 0.8, 0.06), wood, n)
 
 
 func _wardrobe(at: Vector3, yaw: float) -> void:
@@ -553,8 +553,8 @@ func _paper(base: Color, i: int, torn := false) -> Material:
 					if cu * cu + cv * cv < 0.03 or (absf(cu) < 0.03 and cv > -0.25 and cv < 0.1):
 						c = ink
 				2:  # damask: a motif of sines
-					var m := sin(u * TAU * 2.0) * sin(v * TAU * 3.0) + 0.5 * sin(u * TAU * 4.0 + v * TAU * 2.0)
-					if m > 0.55:
+					var m2 := sin(u * TAU * 2.0) * sin(v * TAU * 3.0) + 0.5 * sin(u * TAU * 4.0 + v * TAU * 2.0)
+					if m2 > 0.55:
 						c = ink
 			var nz := _noise.get_noise_2d(x * 3.0 + i * 500.0, y * 3.0) * 0.08
 			c = c * (1.0 + nz)

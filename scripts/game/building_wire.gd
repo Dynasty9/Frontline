@@ -28,7 +28,7 @@ static func cable(k: BuildingKit, a: Vector3, b: Vector3, sag: float, r := 0.008
 ## and its anchor: a steel picket, a wooden peg, or a buried block.
 static func guy(k: BuildingKit, top: Vector3, foot: Vector3, rope := false, anchor := "picket") -> void:
 	var kind := "canvas" if rope else "wire"
-	var col: Variant = Color(0.62, 0.58, 0.48) if rope else null
+	var col: Variant = Color(0.62, 0.58, 0.48) if rope else (null as Variant)
 	var r := 0.006 if rope else 0.004
 	var d := (top - foot).normalized()
 	var at := foot + d * minf(0.6, top.distance_to(foot) * 0.2)

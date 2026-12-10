@@ -278,9 +278,9 @@ func _grow(n: int) -> void:
 
 ## Hang light i in the room behind its window and shine it out through the
 ## glass; `shadowed`, the wall and frame cut it to the window's shape.
-func _aim(i: int, pick: Array, glow: float, shadowed: bool) -> void:
-	var xf: Transform3D = pick[0]
-	var lamp: Array = pick[1]
+func _aim(i: int, pick_v: Array, glow: float, shadowed: bool) -> void:
+	var xf: Transform3D = pick_v[0]
+	var lamp: Array = pick_v[1]
 	var c: Vector3 = xf * (lamp[0] as Vector3)
 	var out: Vector3 = (xf.basis * (lamp[1] as Vector3)).normalized()
 	var size: Vector2 = lamp[2]

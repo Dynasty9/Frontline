@@ -17,10 +17,10 @@ func test_minimap_bakes_yield_retain_the_previous_image_and_catch_up_with() -> v
 		var wall := Structure.new()
 		wall.skind = "house_wall"
 		world.structures.append(wall)
-	var floor := Structure.new()
-	floor.skind = "floor"
-	floor.foot = Vector2(16, 16)
-	world.structures.append(floor)
+	var floor_v := Structure.new()
+	floor_v.skind = "floor"
+	floor_v.foot = Vector2(16, 16)
+	world.structures.append(floor_v)
 	var roof := Structure.new()
 	roof.skind = "roof"
 	world.structures.append(roof)

@@ -21,7 +21,7 @@ func test_house_glass_shows_a_room_behind_it() -> void:
 	# the painted rooms: a picture of 16 rooms by day over the same by night,
 	# given to house glass, drawn on desktops (the browser has no texture to spare)
 	var atlas := load(WindowRooms.ATLAS) as Texture2D
-	check(atlas != null and atlas.get_size() == Vector2(448 * 4, 324 * 8),"the rooms' picture is 4 rooms across, 8 down (%s)" % [atlas.get_size() if atlas else null])
+	check(atlas != null and atlas.get_size() == Vector2(448 * 4, 324 * 8),"the rooms' picture is 4 rooms across, 8 down (%s)" % [atlas.get_size() if atlas else (null as Variant)])
 	check(Mats.get_mat("glass").get_shader_parameter("room_atlas") == atlas, "house glass is given the painted rooms")
 	check(src.contains("uniform sampler2D room_atlas") and src.contains("textureGrad(room_atlas"), "the glass shader draws the painted rooms")
 	var at := src.find("uniform sampler2D room_atlas")

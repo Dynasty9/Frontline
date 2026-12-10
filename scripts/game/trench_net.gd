@@ -40,8 +40,8 @@ func _init(w) -> void:
 
 
 func _ready() -> void:
-	mask.resize(N * N)
-	img = Image.create_from_data(N, N, false, Image.FORMAT_R8, mask)
+	mask.resize(int(N * N))
+	img = Image.create_from_data(int(N), int(N), false, Image.FORMAT_R8, mask)
 	tex = ImageTexture.create_from_image(img)
 	bank_material(true).set_shader_parameter("trench_mask", tex)
 	bank_material(true).set_shader_parameter("map_half", MapDims.HALF)
@@ -208,7 +208,7 @@ static func inside(st, p: Vector3, margin := 0.0) -> bool:
 
 
 ## Exposed ends slope up to the surface; a connected end stays level through the junction.
-static func depth_at(st, p: Vector3, world, margin := 0.05) -> float:
+static func depth_at(st, p: Vector3, w, margin := 0.05) -> float:
 	if not inside(st, p, margin):
 		return 0.0
 	var depth: float = st.trench_depth()
@@ -218,7 +218,7 @@ static func depth_at(st, p: Vector3, world, margin := 0.05) -> float:
 	if absf(along) > half - 0.6:
 		var end: Vector3 = st.position + axis * half * signf(along)
 		var joined_depth := -1.0
-		for other in world._trenches_at(end):
+		for other in w._trenches_at(end):
 			if other != st and not other.gone and other.trench_depth() > 0.0 and inside(other, end, -0.1):
 				joined_depth = maxf(joined_depth, other.trench_depth())
 		if joined_depth >= 0.0:
@@ -327,7 +327,7 @@ func rebuild() -> void:
 	var tiles := {}
 	for s in segs:
 		_raster(s[0], s[1], tiles)
-	img = Image.create_from_data(N, N, false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
+	img = Image.create_from_data(int(N), int(N), false, Image.FORMAT_R8, mask)  # (new each time: the renderer's thread may still read the last)
 	var area := _changed_area(segs)
 	if world and world.phys:
 		world.phys.update_ground(mask, area)
@@ -346,10 +346,10 @@ static func edge_erosion(p: Vector3) -> float:
 
 func _raster(a: Vector3, b: Vector3, tiles: Dictionary) -> void:
 	var r := HALF_W * 2.0 + 0.5
-	var x0 := clampi(floori((minf(a.x, b.x) - r + MapDims.HALF) * RES), 0, N - 1)
-	var x1 := clampi(ceili((maxf(a.x, b.x) + r + MapDims.HALF) * RES), 0, N - 1)
-	var z0 := clampi(floori((minf(a.z, b.z) - r + MapDims.HALF) * RES), 0, N - 1)
-	var z1 := clampi(ceili((maxf(a.z, b.z) + r + MapDims.HALF) * RES), 0, N - 1)
+	var x0 := clampi(floori((minf(a.x, b.x) - r + MapDims.HALF) * RES), 0, int(N) - 1)
+	var x1 := clampi(ceili((maxf(a.x, b.x) + r + MapDims.HALF) * RES), 0, int(N) - 1)
+	var z0 := clampi(floori((minf(a.z, b.z) - r + MapDims.HALF) * RES), 0, int(N) - 1)
+	var z1 := clampi(ceili((maxf(a.z, b.z) + r + MapDims.HALF) * RES), 0, int(N) - 1)
 	for z in range(z0, z1 + 1):
 		var wz := (z + 0.5) / RES - MapDims.HALF
 		for x in range(x0, x1 + 1):

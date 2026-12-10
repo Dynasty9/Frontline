@@ -128,9 +128,9 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	for player in visual.find_children("*", "AnimationPlayer", true, false):
 		player.free()
 	for i in skeleton.get_bone_count():
-		var name := String(skeleton.get_bone_name(i)).replace("mixamorig_", "").replace("mixamorig:", "")
-		bones[name] = i
-		var src := source.skeleton.find_bone(name)
+		var bone_name := String(skeleton.get_bone_name(i)).replace("mixamorig_", "").replace("mixamorig:", "")
+		bones[bone_name] = i
+		var src := source.skeleton.find_bone(bone_name)
 		mapping.append(src)
 		var rest := global_transform.affine_inverse() * skeleton.global_transform * skeleton.get_bone_global_rest(i)
 		rest.basis = rest.basis.orthonormalized()
@@ -215,8 +215,8 @@ func set_world(index: int, p: Transform3D) -> void:
 	skeleton.set_bone_global_pose(index, local)
 
 
-func joint(name: String) -> Transform3D:
-	return world_pose(int(bones[name]))
+func joint(nm: String) -> Transform3D:
+	return world_pose(int(bones[nm]))
 
 
 ## Analytic two-bone IK retains both lengths and the authored bend plane.
@@ -392,13 +392,13 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 	# never stretch a forearm or let either hand detach from its grip.
 	for iteration in 3:
 		var shifted := false
-		var support := gun_pose * Vector3(0, 0.055, 0.26) - finger_offset
+		var support2 := gun_pose * Vector3(0, 0.055, 0.26) - finger_offset
 		for side in (["Left", "Right"] if support_held else ["Right"]):
 			var shoulder := joint(side + "Arm").origin
 			var elbow := joint(side + "ForeArm").origin
 			var wrist := joint(side + "Hand").origin
 			var reach := shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.008
-			var goal := support if side == "Left" else right_goal
+			var goal := support2 if side == "Left" else right_goal
 			var delta := goal - shoulder
 			if delta.length() > reach:
 				var shift := shoulder + delta.normalized() * reach - goal
@@ -467,18 +467,18 @@ func capture_motion(dt: float) -> void:
 		limb_spin.erase("tool")
 
 
-func _sample_motion(name: String, pose: Transform3D, dt: float) -> void:
+func _sample_motion(nm: String, pose_v: Transform3D, dt: float) -> void:
 	# Travel is supplied by gameplay; retain only motion around the actor root.
-	pose.origin -= global_position
+	pose_v.origin -= global_position
 	# Store a unit basis once; its transpose is the inverse next frame.
-	pose.basis = pose.basis.orthonormalized()
-	if motion_poses.has(name):
-		var previous: Transform3D = motion_poses[name]
-		limb_velocity[name] = ((pose.origin - previous.origin) / dt).limit_length(8.0)
-		var rotation := (pose.basis * previous.basis.transposed()).get_rotation_quaternion()
-		var angle := wrapf(rotation.get_angle(), -PI, PI)
-		limb_spin[name] = (rotation.get_axis() * angle / dt).limit_length(12.0)
-	motion_poses[name] = pose
+	pose_v.basis = pose_v.basis.orthonormalized()
+	if motion_poses.has(nm):
+		var previous: Transform3D = motion_poses[nm]
+		limb_velocity[nm] = ((pose_v.origin - previous.origin) / dt).limit_length(8.0)
+		var rot := (pose_v.basis * previous.basis.transposed()).get_rotation_quaternion()
+		var angle := wrapf(rot.get_angle(), -PI, PI)
+		limb_spin[nm] = (rot.get_axis() * angle / dt).limit_length(12.0)
+	motion_poses[nm] = pose_v
 
 
 func bind_procedural(model) -> void:
@@ -487,10 +487,10 @@ func bind_procedural(model) -> void:
 	model.arm_l.rotation.z = -PI * 0.5
 	model.arm_r.rotation.z = PI * 0.5
 	for key in MocapRetarget.MAP:
-		var name: String = MocapRetarget.MAP[key]
+		var nm: String = MocapRetarget.MAP[key]
 		var node: Node3D = model.get(key)
 		var rest := global_basis.inverse() * node.global_basis
-		procedural_corrections[key] = rest.inverse() * target_rest[int(bones[name])].basis
+		procedural_corrections[key] = rest.inverse() * target_rest[int(bones[nm])].basis
 	model.arm_l.rotation = old_l
 	model.arm_r.rotation = old_r
 	var slung: Transform3D = model.torso.global_transform * Transform3D(Basis.from_euler(Vector3(0.8, PI * 0.5, 0)) * Basis(Vector3.UP, PI), Vector3(0, 0.32, 0.2))
@@ -508,9 +508,9 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 	for state in feet: state.locked = false
 	# Contact IK leaves local counter-rotations on feet and spine. Clear those
 	# before transferring a crouch/prone pose, so the soles follow the shins.
-	for name: String in ["Spine", "Spine1", "Neck", "LeftShoulder", "RightShoulder", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
-		if bones.has(name):
-			var index: int = bones[name]
+	for bone_name: String in ["Spine", "Spine1", "Neck", "LeftShoulder", "RightShoulder", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
+		if bones.has(bone_name):
+			var index: int = bones[bone_name]
 			skeleton.set_bone_pose_rotation(index, skeleton.get_bone_rest(index).basis.get_rotation_quaternion())
 	for i in skeleton.get_bone_count():
 		skeleton.set_bone_pose_position(i, skeleton.get_bone_rest(i).origin)
@@ -520,8 +520,8 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 			skeleton.set_bone_pose_rotation(index, native_fingers[index])
 	# Unsupported sample actions retain the gameplay pose on this same skin.
 	for key in MocapRetarget.MAP:
-		var name: String = MocapRetarget.MAP[key]
-		var index: int = bones[name]
+		var nm: String = MocapRetarget.MAP[key]
+		var index: int = bones[nm]
 		var node: Node3D = model.get(key)
 		var p := world_pose(index)
 		p.basis = node.global_basis * (procedural_corrections[key] as Basis)
@@ -536,18 +536,18 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 	_blend_pose(dt)
 	if model.last_act == Soldier.Act.CRAWL:
 		for side: String in ["Left", "Right"]:
-			var sign := -1.0 if side == "Left" else 1.0
+			var sgn := -1.0 if side == "Left" else 1.0
 			var shoulder := joint(side + "Arm").origin
-			var swing := sin(model.phase) * sign
-			var goal := shoulder + global_basis * Vector3(sign * 0.16, 0, -0.25 - swing * 0.12)
+			var swing := sin(model.phase) * sgn
+			var goal := shoulder + global_basis * Vector3(sgn * 0.16, 0, -0.25 - swing * 0.12)
 			goal.y = (ground_height.call(goal) if ground_height.is_valid() else ground_y) + 0.07
 			var weight := smoothstep(0.0, _transition_duration, _transition_time)
 			goal = joint(side + "Hand").origin.lerp(goal, weight)
-			solve_limb(side + "Arm", side + "ForeArm", side + "Hand", goal, global_basis * Vector3(sign, -0.2, 0.1))
+			solve_limb(side + "Arm", side + "ForeArm", side + "Hand", goal, global_basis * Vector3(sgn, -0.2, 0.1))
 			var hand := joint(side + "Hand")
 			var finger := hand.basis.inverse() * (joint(side + "HandMiddle1").origin - hand.origin).normalized()
 			var thumb := hand.basis.inverse() * (joint(side + "HandThumb1").origin - hand.origin).normalized()
-			var palm := finger.cross(thumb).normalized() * -sign
+			var palm := finger.cross(thumb).normalized() * -sgn
 			var normal: Vector3 = ground_normal.call(goal) if ground_normal.is_valid() else Vector3.UP
 			var down := -normal
 			var forward := (global_basis * Vector3.FORWARD).slide(normal).normalized()
@@ -601,9 +601,9 @@ func finish_equipment(dt: float, stow: bool, urgent := false) -> void:
 	native_player.seek(native_player.get_animation(clip).length * (1.0 - fraction if stow else fraction), true)
 	# Keep the gameplay legs and torso; only the arms reach for the sling.
 	var weight := 0.0 if urgent else smoothstep(0.0, 0.15, fraction) * (1.0 - smoothstep(0.75, 1.0, fraction))
-	for name in bones:
-		var i: int = bones[name]
-		var arm: bool = "Arm" in name or "Hand" in name or "Shoulder" in name
+	for bone_name in bones:
+		var i: int = bones[bone_name]
+		var arm: bool = "Arm" in bone_name or "Hand" in bone_name or "Shoulder" in bone_name
 		var target := skeleton.get_bone_pose(i)
 		skeleton.set_bone_pose(i, equip_poses[i].interpolate_with(target, weight) if arm else equip_poses[i])
 	var held := joint("RightHand") * native_socket
@@ -695,21 +695,21 @@ func _blend_pose(dt: float) -> void:
 func _apply_hit(dt: float) -> void:
 	# Every living stance receives the same impact layer before the hands are
 	# seated on the rifle. Crouching or going prone must not swallow the hit.
-	var hit := reaction.step(dt)
+	var hit_v := reaction.step(dt)
 	if native_hit_clip != null and native_hit_time < native_hit_clip.length:
 		native_hit_time += dt
 		var t := minf(native_hit_time, native_hit_clip.length)
 		var weight := native_hit_strength * smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(native_hit_clip.length - 0.12, native_hit_clip.length, t))
 		# Add the captured flinch without replacing locomotion, grips or planted feet.
 		for entry in native_hit_tracks:
-			var rotation: Quaternion = native_hit_clip.rotation_track_interpolate(entry[1], t)
-			var delta: Quaternion = entry[2].inverse() * rotation
+			var rot: Quaternion = native_hit_clip.rotation_track_interpolate(entry[1], t)
+			var delta: Quaternion = entry[2].inverse() * rot
 			skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
-	if hit.is_zero_approx(): return
-	for name: String in ["Spine", "Spine1", "Spine2"]:
-		var index: int = bones[name]
+	if hit_v.is_zero_approx(): return
+	for bone_name: String in ["Spine", "Spine1", "Spine2"]:
+		var index: int = bones[bone_name]
 		var current := world_pose(index)
-		current.basis = Basis.from_euler(hit / 3.0) * current.basis
+		current.basis = Basis.from_euler(hit_v / 3.0) * current.basis
 		set_world(index, current)
 
 
@@ -789,9 +789,9 @@ func pose_activity(dt: float, clip: String, throw_time := -1.0, prone_throw := f
 			set_world(int(bones["Hips"]), hips)
 	if throw_time >= 0.0 and not full_body_throw:
 		var native_hips := skeleton.get_bone_pose(int(bones["Hips"])).basis
-		for name in bones:
-			if name == "Hips" or "Leg" in name or "Foot" in name or "Toe" in name or (prone_throw and ("Spine" in name or name in ["Neck", "Head"])):
-				var index: int = bones[name]
+		for bone_name in bones:
+			if bone_name == "Hips" or "Leg" in bone_name or "Foot" in bone_name or "Toe" in bone_name or (prone_throw and ("Spine" in bone_name or bone_name in ["Neck", "Head"])):
+				var index: int = bones[bone_name]
 				skeleton.set_bone_pose(index, lower[index])
 		if not prone_throw:
 			var spine_index: int = bones["Spine"]
@@ -899,11 +899,11 @@ func _ladder_contacts(dt: float) -> void:
 	var root := frame.affine_inverse() * global_position
 	var transfer := clampf((root.y - 3.3) / 0.95, 0.0, 1.0)
 	var phase := fmod(_activity_clock / native_player.get_animation(_activity_clip).length, 1.0)
-	for name: String in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
-		var hand: bool = name.ends_with("Hand")
-		var left: bool = name.begins_with("Left")
+	for bone_name: String in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+		var hand: bool = bone_name.ends_with("Hand")
+		var left: bool = bone_name.begins_with("Left")
 		var side := "Left" if left else "Right"
-		var end := joint(name)
+		var end := joint(bone_name)
 		var contact := end.origin.lerp(joint(side + "HandMiddle1").origin, 0.65) if hand else end.origin.lerp(joint(side + "ToeBase").origin, 0.65) - Vector3.UP * 0.045
 		var local := frame.affine_inverse() * contact
 		var start := (0.9 if left else 0.4) if hand else (0.8 if left else 0.3)
@@ -912,18 +912,18 @@ func _ladder_contacts(dt: float) -> void:
 		var entry := smoothstep(0.0, 0.18, planted_phase)
 		var release := 1.0 - smoothstep(0.45 if hand else 0.32, 0.65 if hand else 0.5, planted_phase)
 		var weight := entry * release if planted else 0.0
-		if not ladder_contacts.has(name) or (planted and not ladder_contacts[name].planted):
+		if not ladder_contacts.has(bone_name) or (planted and not ladder_contacts[bone_name].planted):
 			var rung := clampf(roundf(local.y / (4.2 / 13.6) - 0.6), 0.0, 12.0)
 			var height := (rung + 0.6) * 4.2 / 13.6
-			var previous_goal: Vector3 = ladder_contacts[name].get("goal", end.origin) if ladder_contacts.has(name) else end.origin
-			ladder_contacts[name] = {"goal": previous_goal, "point": Vector3(clampf(local.x, -0.19, 0.19), height + (0.0 if hand else 0.025), lerpf(1.95, 1.42, height / 4.2)), "planted": planted}
+			var previous_goal: Vector3 = ladder_contacts[bone_name].get("goal", end.origin) if ladder_contacts.has(bone_name) else end.origin
+			ladder_contacts[bone_name] = {"goal": previous_goal, "point": Vector3(clampf(local.x, -0.19, 0.19), height + (0.0 if hand else 0.025), lerpf(1.95, 1.42, height / 4.2)), "planted": planted}
 			if hand and local.y > 4.0:
-				ladder_contacts[name].point = Vector3(-0.24 if left else 0.24, clampf(local.y, 4.2, 5.2), 1.42)
-		ladder_contacts[name].planted = planted
-		var target: Vector3 = ladder_contacts[name].point
+				ladder_contacts[bone_name].point = Vector3(-0.24 if left else 0.24, clampf(local.y, 4.2, 5.2), 1.42)
+		ladder_contacts[bone_name].planted = planted
+		var target: Vector3 = ladder_contacts[bone_name].point
 		if transfer > 0.0:
-			if not ladder_contacts[name].has("exit_start"): ladder_contacts[name].exit_start = local
-			var exit_start: Vector3 = ladder_contacts[name].exit_start
+			if not ladder_contacts[bone_name].has("exit_start"): ladder_contacts[bone_name].exit_start = local
+			var exit_start: Vector3 = ladder_contacts[bone_name].exit_start
 			# Keep a support on the ladder while the other boot steps over the platform lip.
 			var step := smoothstep(0.0 if left else 0.35, 0.65 if left else 1.0, transfer)
 			if hand:
@@ -936,6 +936,6 @@ func _ladder_contacts(dt: float) -> void:
 				weight = 1.0
 		var goal := contact.lerp(frame * target, weight) + end.origin - contact
 		# Ease onto a new contact instead of snapping a released limb to the next rung.
-		if ladder_contacts[name].has("goal"): goal = (ladder_contacts[name].goal as Vector3).move_toward(goal, dt * 2.5)
-		ladder_contacts[name].goal = goal
-		solve_limb(side + ("Arm" if hand else "UpLeg"), side + ("ForeArm" if hand else "Leg"), name, goal, frame.basis * (Vector3(-1 if left else 1, -0.1, 0.2) if hand else Vector3(0, 0.1, -1)))
+		if ladder_contacts[bone_name].has("goal"): goal = (ladder_contacts[bone_name].goal as Vector3).move_toward(goal, dt * 2.5)
+		ladder_contacts[bone_name].goal = goal
+		solve_limb(side + ("Arm" if hand else "UpLeg"), side + ("ForeArm" if hand else "Leg"), bone_name, goal, frame.basis * (Vector3(-1 if left else 1, -0.1, 0.2) if hand else Vector3(0, 0.1, -1)))

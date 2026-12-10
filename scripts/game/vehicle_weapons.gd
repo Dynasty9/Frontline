@@ -500,7 +500,7 @@ static func missile_box(k: VehicleModels, parent: Node3D, center: Vector3, size:
 			var at := Vector2((j - (cols - 1) * 0.5) * pitch.x, ((rows - 1) * 0.5 - i) * pitch.y)
 			VehicleBody.cylinder(k, m, r * 0.7, r * 0.7, 0.006, Vector3(at.x, at.y, back + 0.011), X90, "plain_dark", null, 8, false, true, false)
 	# Clamp bands round the box, a darker shade of it.
-	var band_col: Variant = (col as Color).darkened(0.12) if col is Color else null
+	var band_col: Variant = (col as Color).darkened(0.12) if col is Color else (null as Variant)
 	for f: float in [-0.22, 0.28]:
 		k._add(m, BevelMesh.make(Vector3(size.x + 0.008, size.y + 0.008, minf(0.05, size.z * 0.06)), 0.003), mat, band_col, Vector3(0, 0, size.z * f))
 	# Mounting lugs on the bracket face, pinned across; the umbilical behind.

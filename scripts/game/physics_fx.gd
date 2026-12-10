@@ -158,7 +158,7 @@ func _tile_heights(key: Vector2i) -> PackedFloat32Array:
 		var fx: float = (float(key.x * GROUND_TILE + x) - MapDims.HALF + TerrainMap.H) * dres - 0.5
 		cols[x] = clampi(floori(fx), 0, dn - 2)
 		col_t[x] = clampf(fx - cols[x], 0.0, 1.0)
-	var n := TrenchNet.N
+	var n := int(TrenchNet.N)
 	var masked := not _mask.is_empty()
 	for z in side:
 		var wz := key.y * GROUND_TILE + z

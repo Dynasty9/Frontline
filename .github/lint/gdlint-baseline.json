@@ -2,9 +2,6 @@
   "scripts/autoload/defs.gd": {
     "class-variable-name": 8
   },
-  "scripts/autoload/sfx.gd": {
-    "unused-argument": 5
-  },
   "scripts/game/atmosphere.gd": {
     "class-variable-name": 7,
     "function-preload-variable-name": 1,
@@ -19,9 +16,6 @@
   },
   "scripts/game/building_depot.gd": {
     "function-variable-name": 3
-  },
-  "scripts/game/building_fences.gd": {
-    "unused-argument": 2
   },
   "scripts/game/building_interiors.gd": {
     "function-variable-name": 2
@@ -101,8 +95,7 @@
   },
   "scripts/game/projectile.gd": {
     "function-argument-name": 1,
-    "function-variable-name": 1,
-    "unused-argument": 2
+    "function-variable-name": 1
   },
   "scripts/game/replay_player.gd": {
     "unparsed": 1
@@ -122,16 +115,9 @@
   "scripts/game/soldier.gd": {
     "function-variable-name": 2
   },
-  "scripts/game/soldier_model.gd": {
-    "unused-argument": 1
-  },
-  "scripts/game/soldier_view_batch.gd": {
-    "unused-argument": 1
-  },
   "scripts/game/structure.gd": {
     "function-argument-name": 14,
-    "function-variable-name": 24,
-    "unused-argument": 1
+    "function-variable-name": 24
   },
   "scripts/game/terrain.gd": {
     "class-variable-name": 3
@@ -153,18 +139,8 @@
   "scripts/game/vehicles/vm_attack.gd": {
     "function-variable-name": 17
   },
-  "scripts/game/vehicles/vm_core.gd": {
-    "unused-argument": 1
-  },
-  "scripts/game/vehicles/vm_csat.gd": {
-    "unused-argument": 1
-  },
   "scripts/game/vehicles/vm_fighter.gd": {
-    "function-variable-name": 7,
-    "unused-argument": 1
-  },
-  "scripts/game/vehicles/vm_gunship.gd": {
-    "unused-argument": 1
+    "function-variable-name": 7
   },
   "scripts/game/vehicles/vm_nato.gd": {
     "function-variable-name": 2
@@ -210,9 +186,6 @@
   "scripts/ui/hud_coop.gd": {
     "function-variable-name": 1
   },
-  "scripts/ui/hud_overlay.gd": {
-    "unused-argument": 2
-  },
   "scripts/ui/map_symbols.gd": {
     "unparsed": 1
   },
@@ -233,9 +206,6 @@
   },
   "tests/fixtures/ridge-duel.gd": {
     "constant-name": 1
-  },
-  "tests/fixtures/ssgi-feedback.gd": {
-    "unparsed": 1
   },
   "tests/fixtures/terrain-materials.gd": {
     "function-preload-variable-name": 1
@@ -260,9 +230,6 @@
   },
   "tests/unit/landform.gd": {
     "function-preload-variable-name": 1
-  },
-  "tests/unit/pilot_controls.gd": {
-    "unparsed": 1
   },
   "tests/unit/pilot_hud_wheeled_arty.gd": {
     "unparsed": 1

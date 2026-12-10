@@ -2,12 +2,12 @@ extends UnitTest
 ## The water's deformation layer (WaterView): where it's laid, and what a wake hands it.
 
 func test_layer_span_holds_while_the_camera_hovers() -> void:
-	var near := WaterView.deform_span(60.0, 0.0)
-	assert(WaterView.DEFORM_SPANS.has(near), "A span from the table")
-	assert(near >= 60.0 * 2.4 + 80.0, "The layer takes in what the camera sees")
-	assert(WaterView.deform_span(70.0, near) == near, "A little nearer or farther keeps the span")
-	assert(WaterView.deform_span(55.0, near) == near, "A little nearer or farther keeps the span")
-	assert(WaterView.deform_span(300.0, near) > near, "Pulled back past it, the layer grows")
+	var nearby := WaterView.deform_span(60.0, 0.0)
+	assert(WaterView.DEFORM_SPANS.has(nearby), "A span from the table")
+	assert(nearby >= 60.0 * 2.4 + 80.0, "The layer takes in what the camera sees")
+	assert(WaterView.deform_span(70.0, nearby) == nearby, "A little nearer or farther keeps the span")
+	assert(WaterView.deform_span(55.0, nearby) == nearby, "A little nearer or farther keeps the span")
+	assert(WaterView.deform_span(300.0, nearby) > nearby, "Pulled back past it, the layer grows")
 	var far := WaterView.deform_span(300.0, 0.0)
 	assert(WaterView.deform_span(40.0, far) < far, "Come in to half of it, the layer shrinks")
 	assert(WaterView.deform_span(1e4, 0.0) == WaterView.DEFORM_SPANS[-1], "Never wider than the widest")

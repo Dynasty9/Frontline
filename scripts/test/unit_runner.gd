@@ -54,11 +54,11 @@ func _ready() -> void:
 			failed += 1
 			continue
 		for m in _tests(script):
-			var name := "%s.%s" % [file, m]
-			if grep != "" and not grep in name:
+			var nm := "%s.%s" % [file, m]
+			if grep != "" and not grep in nm:
 				continue
 			tests += 1
-			if not await _run(script, m, name):
+			if not await _run(script, m, nm):
 				failed += 1
 	print("UNIT DONE %d tests, %d failed" % [tests, failed])
 	get_tree().quit(1 if failed > 0 or tests == 0 else 0)
@@ -74,13 +74,13 @@ func _tests(script: GDScript) -> Array[String]:
 	return out
 
 
-func _run(script: GDScript, method: String, name: String) -> bool:
+func _run(script: GDScript, method: String, nm: String) -> bool:
 	var errors0 := TestRun.script_errors
 	var at_root := get_tree().root.get_children()
 	var t0 := Time.get_ticks_usec()
-	print("UNIT run  %s" % name)  # (the last one printed, if a test hangs)
+	print("UNIT run  %s" % nm)  # (the last one printed, if a test hangs)
 	var t: Node = script.new()
-	t.name = name.validate_node_name()
+	t.name = nm.validate_node_name()
 	add_child(t)
 	if t.has_method("before_each"):
 		await t.before_each()
@@ -94,7 +94,7 @@ func _run(script: GDScript, method: String, name: String) -> bool:
 			n.free()
 	var errors := TestRun.script_errors - errors0
 	_restore()
-	print("UNIT %s %s %d ms" % ["ok  " if errors == 0 else "FAIL", name, (Time.get_ticks_usec() - t0) / 1000])
+	print("UNIT %s %s %d ms" % ["ok  " if errors == 0 else "FAIL", nm, (Time.get_ticks_usec() - t0) / 1000])
 	if errors > 0:
 		for e in TestRun.recent.slice(-mini(errors, TestRun.recent.size())):
 			# (a failed check names its own line: drop where it was raised)

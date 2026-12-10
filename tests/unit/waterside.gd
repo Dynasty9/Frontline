@@ -143,7 +143,7 @@ func test_the_sand_is_stained_along_the_same_line() -> void:
 		assert(absf(sum - Waterside.wrack_wander(z)) < 1e-6, "The stain and the weed wander together")
 	assert(Atmosphere.GROUND_SHADER.contains("wrack_wander(p.y)") and Atmosphere.GROUND_SHADER.contains("WRACK_TIDE"), "The ground draws it")
 	# (and it lies above where the surf wets the sand, or it would be washed away)
-	assert(Waterside.WRACK > WaterView.SURGE * 0.82 * 1.1, "Past the reach of the highest tongue of the swash")
+	check(Waterside.WRACK > WaterView.SURGE * 0.82 * 1.1, "Past the reach of the highest tongue of the swash")
 
 
 func test_lilies_raft_on_a_ponds_shallows() -> void:

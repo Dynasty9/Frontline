@@ -95,13 +95,13 @@ func _ready() -> void:
 		for frame in 6:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var name := kinds[start] if single else "%s-%02d" % ["components" if components else "buildings", start / per_page]
-		get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
-		print("BUILDING_CAPTURE " + name)
+		var nm := kinds[start] if single else "%s-%02d" % ["components" if components else "buildings", start / per_page]
+		get_viewport().get_texture().get_image().save_png(output.path_join(nm + ".png"))
+		print("BUILDING_CAPTURE " + nm)
 		if review:
-			await _review(name)
+			await _review(nm)
 		elif motion:
-			await _motion(name)
+			await _motion(nm)
 		motion_cells.clear()
 		grid.free()
 	manifest["cameras"] = cameras
@@ -652,8 +652,8 @@ func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, 
 func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined := false, roof_id := 0, wall_ids := {}, variants := {}, floor_variant := -1, floor_id := 7) -> Node3D:
 	var root := Node3D.new()
 	var fv := floor_variant if floor_variant >= 0 else (1 if ruined else (2 if BuildingMaterials.house(color) == "timber" else 0))
-	var floor := Structure.preview_model("floor", -1, fv, Vector3(w, 0.06, d), false, floor_id)
-	root.add_child(floor)
+	var floor_v := Structure.preview_model("floor", -1, fv, Vector3(w, 0.06, d), false, floor_id)
+	root.add_child(floor_v)
 	var sides := [[Vector3(0, 0, -d * 0.5), w, 0.0], [Vector3(0, 0, d * 0.5), w, 0.0],
 		[Vector3(-w * 0.5, 0, 0), d - 0.4, PI * 0.5], [Vector3(w * 0.5, 0, 0), d - 0.4, PI * 0.5]]
 	for si in 4:

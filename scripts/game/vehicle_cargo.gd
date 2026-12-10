@@ -197,7 +197,7 @@ static func flatbed(k: VehicleModels, parent: Node3D, z0: float, z1: float, widt
 	var hw := width * 0.5
 	var dm := deck_mat if deck_mat != "" else mat
 	var dc: Variant = deck_col if deck_mat != "" else col
-	var dark: Variant = (col as Color).darkened(0.18) if col is Color else null
+	var dark: Variant = (col as Color).darkened(0.18) if col is Color else (null as Variant)
 	k._box(parent, Vector3(width, deck, length), Vector3(0, floor_y - deck * 0.5, zc), dm, dc)
 	if VehicleMaterials.profile(dm, k.surface_family) == "wood":
 		# Hardwood planks laid lengthwise, their joins about 20 cm apart.
@@ -337,7 +337,7 @@ static func shelter(k: VehicleModels, parent: Node3D, z0: float, z1: float, widt
 	var zc := (z0 + z1) * 0.5
 	var c := clampf(corner, 0.0, minf(hw, length * 0.5) * 0.3)
 	var rc := clampf(roof, 0.0, minf(height * 0.3, minf(hw, length * 0.5) * 0.3))
-	var dark: Variant = (col as Color).darkened(0.12) if col is Color else null
+	var dark: Variant = (col as Color).darkened(0.12) if col is Color else (null as Variant)
 	var rings := [_plan(hw, z0, z1, c, floor_y)]
 	if rc > 0.0:
 		rings.append(_plan(hw, z0, z1, c, roof_y - rc))
@@ -443,7 +443,7 @@ static func body_door(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 	var basis := _wall(normal)
 	var m := k._pivot(parent, center)
 	m.basis = basis
-	var dark: Variant = (col as Color).darkened(0.15) if col is Color else null
+	var dark: Variant = (col as Color).darkened(0.15) if col is Color else (null as Variant)
 	var frame := 0.035
 	for side: float in [-1.0, 1.0]:
 		k._box(m, Vector3(frame, size.y + frame * 2.0, 0.012), Vector3(side * (size.x + frame) * 0.5, 0, 0.006), mat, dark, Vector3.ZERO, false)
@@ -511,7 +511,7 @@ static func roller_shutter(k: VehicleModels, parent: Node3D, center: Vector3, si
 	# painted in the body's camouflage stays camouflaged; the slat joints are
 	# then plain dark metal rather than a darker tint of it.
 	var tint: Variant = col
-	var dark: Variant = (col as Color).darkened(0.35) if col is Color else null
+	var dark: Variant = (col as Color).darkened(0.35) if col is Color else (null as Variant)
 	var joint_mat := mat if col is Color else "metal_dark"
 	k._box(m, Vector3(size.x, size.y, 0.012), Vector3(0, 0, 0.006), mat, tint)
 	var joints := slats if slats > 0 else clampi(roundi(size.y / 0.11), 3, 24)
@@ -758,7 +758,7 @@ static func crate_stack(k: VehicleModels, parent: Node3D, base: Vector3, size: V
 						3:
 							marks = [[-0.04, 0.12, 0.035, 0.2], [-0.04, 0.345, 0.035, 0.13], [0.04, 0.16, 0.035, 0.28]]
 					var flip := -1.0 if style > 0 and rng != null and rng.randf() < 0.5 else 1.0
-					var ink: Variant = null if wood else (Color(0.6, 0.5, 0.2) if style == 2 else Color(0.72, 0.69, 0.58))
+					var ink: Variant = (null as Variant) if wood else (Color(0.6, 0.5, 0.2) if style == 2 else Color(0.72, 0.69, 0.58))
 					# (a crew's lot text a duller white than the builders' bars:
 					# small stencilled lettering, worn, not a painted sign)
 					if not wood and (style == 1 or style == 3):

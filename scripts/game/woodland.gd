@@ -43,7 +43,7 @@ static func trees_near(grass: Grass, cell: Vector2i) -> Array[Vector3]:
 
 ## Where the forest floor's plants go in a chunk: on Grass's worker thread, from
 ## the job's own copies of the ground (Grass.ChunkJob), never the live world.
-static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
+static func place(job: Grass.ChunkJob, aabbs_v: Array[AABB]) -> void:
 	var cell := job.cell
 	var trees := job.trees
 	if trees.is_empty():
@@ -53,7 +53,7 @@ static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
 	rng.seed = hash(cell) + job.seed + 81731
 	var transforms := []
 	var colors := []
-	for i in aabbs.size():
+	for i in aabbs_v.size():
 		transforms.append([])
 		colors.append([])
 	for i in (1200 if job.level == 2 else 400):
@@ -105,7 +105,7 @@ static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
 		elif kind == 5:
 			scale = rng.randf_range(1.2, 2.0)
 		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * rng.randf_range(0.8, 1.15), scale))
-		var bounds := aabbs[kind]
+		var bounds := aabbs_v[kind]
 		var clear := true
 		# Sample the complete footprint, including the ends of four-metre fallen trunks.
 		for x in range(floori(bounds.position.x * scale), ceili(bounds.end.x * scale) + 1):
@@ -127,7 +127,7 @@ static func place(job: Grass.ChunkJob, aabbs: Array[AABB]) -> void:
 	var obstacles := []
 	for kind: int in [1, 6, 9, 10]:
 		for pose: Transform3D in transforms[kind]:
-			obstacles.append([pose.affine_inverse(), aabbs[kind]])
+			obstacles.append([pose.affine_inverse(), aabbs_v[kind]])
 	for kind: int in [0, 3, 5, 7, 8, 11, 12, 13, 15, 17]:
 		for index in range(transforms[kind].size() - 1, -1, -1):
 			var pose: Transform3D = transforms[kind][index]

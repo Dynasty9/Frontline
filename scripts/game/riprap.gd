@@ -69,10 +69,10 @@ func _index() -> void:
 		_near.append(near)
 		var segs := PackedInt32Array()
 		for s in _sa.size():
-			var reach := r + _shw[s] + 8.0  # (a spot in the disc, and the waterline within its reach)
+			var reach_v := r + _shw[s] + 8.0  # (a spot in the disc, and the waterline within its reach)
 			var a := _sa[s]
 			var b := _sb[s]
-			if c.x > minf(a.x, b.x) - reach and c.x < maxf(a.x, b.x) + reach and c.z > minf(a.z, b.z) - reach and c.z < maxf(a.z, b.z) + reach:
+			if c.x > minf(a.x, b.x) - reach_v and c.x < maxf(a.x, b.x) + reach_v and c.z > minf(a.z, b.z) - reach_v and c.z < maxf(a.z, b.z) + reach_v:
 				segs.append(s)
 		_segs.append(segs)
 
@@ -159,8 +159,8 @@ func _bridges() -> void:
 				continue
 			var z := -40.0
 			while z <= 40.0:
-				var at := a.z + z
-				_add(Vector3(water.coast_x(at) - 1.5, 0.0, at), 10.0, HARBOUR)
+				var at_v := a.z + z
+				_add(Vector3(water.coast_x(at_v) - 1.5, 0.0, at_v), 10.0, HARBOUR)
 				z += 8.0
 			continue
 		var along := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()

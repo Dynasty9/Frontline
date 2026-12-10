@@ -386,7 +386,7 @@ func _assign(slots: Array, mems: Array) -> Array:
 
 
 ## tactical: it may choose to bound (see Tactics) rather than travel.
-func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> void:
+func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> void:
 	_regroup()
 	order = "move"
 	order_pos = pos
@@ -412,7 +412,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical := true) -> voi
 	final_slots.clear()
 	for i in mems.size():
 		final_slots[mems[i].eid] = slots[i]
-	if tactical and Tactics.bounding_wanted(self, pos, mode):
+	if tactical_v and Tactics.bounding_wanted(self, pos, mode):
 		Tactics.start_bounding(self)
 		return
 	var ld := get_leader()
@@ -685,13 +685,13 @@ func _reachable_place(from: Vector3, ideal: Vector3) -> Vector3:
 
 ## A standing order for every man in it (Soldier.set_standing): his stance
 ## or his fire discipline, until it's changed.
-func set_standing(kind: String, value: int) -> void:
+func set_standing(kind_v: String, value: int) -> void:
 	for m in members:
 		if is_instance_valid(m) and not m.gone and m.life != Soldier.Life.DEAD:
-			m.set_standing(kind, value)
+			m.set_standing(kind_v, value)
 	var lead := get_leader()
 	if lead and lead.life == Soldier.Life.ALIVE:
-		if kind == "roe":
+		if kind_v == "roe":
 			lead.say(["Weapons free!", "Return fire only - don't start it.", "Hold your fire! Nobody shoots."][clampi(value, 0, 2)], true)
 		elif value != Soldier.Stance.AUTO:
 			lead.say(["", "Get down! Stay down.", "Keep low.", "On your feet."][clampi(value, 0, 3)], true)
@@ -1054,34 +1054,34 @@ func has_mortar() -> bool:
 	return false
 
 
-func order_fire_mission(p: Vector3, kind: String) -> void:
+func order_fire_mission(p: Vector3, kind_v: String) -> void:
 	if not has_mortar():
 		return
 	fire_queue.clear()
 	# (star shells go up two at a time, one after the other as the first burns)
-	for i in 2 if kind == "illum" else 4:
-		fire_queue.append([p, kind])
+	for i in 2 if kind_v == "illum" else 4:
+		fire_queue.append([p, kind_v])
 	for m in alive_members():
 		if int(m.udef.get("mortar", 0)) > 0:
-			m.say("Fire mission, %s. Copy!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
+			m.say("Fire mission, %s. Copy!" % {"smoke": "smoke", "illum": "illum"}.get(kind_v, "HE"), true)
 			m.mortar_cd = 0.0
 			break
 
 
-func order_throw(p: Vector3, kind: String) -> void:
+func order_throw(p: Vector3, kind_v: String) -> void:
 	var best: Soldier = null
 	var bd := 1e9
 	for m in alive_members():
 		if not m.can_take_orders():
 			continue
-		if kind == "smoke" and m.smokes <= 0 or kind == "frag" and m.frags <= 0:
+		if kind_v == "smoke" and m.smokes <= 0 or kind_v == "frag" and m.frags <= 0:
 			continue
 		var d: float = Defs.flat(m.position - p).length()
 		if d < bd:
 			bd = d
 			best = m
 	if best:
-		best.cmd_throw(p, kind)
+		best.cmd_throw(p, kind_v)
 
 
 func on_member_down(s: Soldier) -> void:

@@ -62,8 +62,8 @@ func test_a_route_leg_is_found_round_a_wall_on_a_wider_patch() -> void:
 	var g := nav.veh
 	for z in range(0, 45):
 		g.solid[z * 64 + 20] = 1
-	var near := nav._window_path(g, Vector2i(10, 20), Vector2i(30, 20), 4)
-	assert(near.is_empty(), "no way round on a patch short of the wall's end")
+	var nearby := nav._window_path(g, Vector2i(10, 20), Vector2i(30, 20), 4)
+	assert(nearby.is_empty(), "no way round on a patch short of the wall's end")
 	var wide := nav._window_path(g, Vector2i(10, 20), Vector2i(30, 20), 30)
 	assert(not wide.is_empty() and wide[0] == Vector2i(10, 20) and wide[wide.size() - 1] == Vector2i(30, 20), "round its end on a wider one")
 	for c: Vector2i in wide:

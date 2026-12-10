@@ -59,8 +59,8 @@ func _check_motion_sampling() -> void:
 		var pose := Transform3D(Basis.from_euler(Vector3(frame * 0.01, frame * 0.02, frame * -0.007)).scaled(Vector3(1.1, 0.9, 1.3)), Vector3(frame * 0.01, 0, 0))
 		soldier._sample_motion("probe", pose, 1.0 / 60.0)
 		if frame > 0:
-			var rotation := (pose.basis.orthonormalized() * previous.basis.orthonormalized().inverse()).get_rotation_quaternion()
-			var expected_spin := (rotation.get_axis() * wrapf(rotation.get_angle(), -PI, PI) * 60.0).limit_length(12.0)
+			var rot := (pose.basis.orthonormalized() * previous.basis.orthonormalized().inverse()).get_rotation_quaternion()
+			var expected_spin := (rot.get_axis() * wrapf(rot.get_angle(), -PI, PI) * 60.0).limit_length(12.0)
 			assert(soldier.limb_spin["probe"].distance_to(expected_spin) < 0.001, "Cached motion orientation changed spin")
 			assert(soldier.limb_velocity["probe"].distance_to(Vector3(0.6, 0, 0)) < 0.001)
 		previous = pose
@@ -77,9 +77,9 @@ func _check_character_sampling() -> void:
 		soldier.capture_motion(1.0 / 60.0)
 		if frame == 0: continue
 		for part in SkinnedRagdoll.PARTS:
-			var name: String = part[0]
-			max_spin_error = maxf(max_spin_error, soldier.limb_spin[name].distance_to(soldier.limb_spin["reference_" + name]))
-			assert(soldier.limb_velocity[name].distance_to(soldier.limb_velocity["reference_" + name]) < 0.00001)
+			var nm: String = part[0]
+			max_spin_error = maxf(max_spin_error, soldier.limb_spin[nm].distance_to(soldier.limb_spin["reference_" + nm]))
+			assert(soldier.limb_velocity[nm].distance_to(soldier.limb_velocity["reference_" + nm]) < 0.00001)
 	assert(max_spin_error < 0.001, "Direct skeleton sampling changed animated death spin")
 	print("MOTION SAMPLING spin_error=", max_spin_error)
 	soldier.transform = initial

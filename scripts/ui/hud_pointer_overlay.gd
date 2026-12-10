@@ -181,9 +181,9 @@ func _vehicle_preview(inp, cam: Camera3D) -> void:
 		var mode: String = g[3]
 		var fwd := Defs.dir_of(yaw)
 		var right := fwd.cross(Vector3.UP)
-		var size: Vector3 = v._hull_size()
-		var hl := size.z * 0.5
-		var hw := size.x * 0.5
+		var sz: Vector3 = v._hull_size()
+		var hl := sz.z * 0.5
+		var hw := sz.x * 0.5
 		var y := Vector3(0, 0.2, 0)
 		var corners := [spot + fwd * hl - right * hw, spot + fwd * hl + right * hw, spot - fwd * hl + right * hw, spot - fwd * hl - right * hw]
 		var sc := PackedVector2Array()

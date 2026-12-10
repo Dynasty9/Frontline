@@ -17,21 +17,21 @@ func review() -> void:
 	var world = game.world
 	var shop = null
 	var barn_count := 0
-	for floor in world.structures:
-		if floor.skind != "floor" or floor.variant not in [2, 3]:
+	for floor_v in world.structures:
+		if floor_v.skind != "floor" or floor_v.variant not in [2, 3]:
 			continue
 		var restored = load("res://scripts/game/structure.gd").new()
-		restored.apply_props(floor.get_props())
-		assert(restored.entry == floor.entry, "Furnished floor entrance survives the serialized props used by replay")
+		restored.apply_props(floor_v.get_props())
+		assert(restored.entry == floor_v.entry, "Furnished floor entrance survives the serialized props used by replay")
 		restored.free()
-		if floor.variant == 2:
+		if floor_v.variant == 2:
 			barn_count += 1
 		for other in world.structures:
-			assert(other.skind != "crates" or not floor._covers(other.position, 0.0), "Solid crates must not intersect fitted stock")
+			assert(other.skind != "crates" or not floor_v._covers(other.position, 0.0), "Solid crates must not intersect fitted stock")
 		# (an end-door shop when there is one; shops on a street have their
 		# door in the shopfront, so most are entered from the front)
-		if floor.variant == 3 and (shop == null or (floor.entry >= 2 and shop.entry < 2)):
-			shop = floor
+		if floor_v.variant == 3 and (shop == null or (floor_v.entry >= 2 and shop.entry < 2)):
+			shop = floor_v
 	if shop == null:
 		print("SHOP_GAMEPLAY no shop in this seed")
 		quit(1)
