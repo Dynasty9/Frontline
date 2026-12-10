@@ -251,6 +251,17 @@ func _process(_dt: float) -> void:
 		var t: int = w.sim_ticks
 		ticks = t - _ticks0
 		_ticks0 = t
+	if log_file != null and (w == null or w.building or not w.loaded or w.time < 1.0) and ms >= maxf(hitch_ms, 1.0):
+		# (--hitch-log) A slow frame of the loading screen, one line each: the
+		# loading screen should never hold still, so these are stutters too
+		# ("load": true; `at` is ms since the probe began)
+		var lrec := {"load": true, "at": _now_ms, "ms": ms, "compiles": _compiles() - _compiles0, "world": w != null}
+		if w:
+			lrec["building"] = bool(w.building)
+			lrec["loaded"] = bool(w.loaded)
+			lrec["frac"] = snappedf(float(w.get("load_frac")), 0.01)
+		log_file.store_line(JSON.stringify(lrec))
+		log_file.flush()
 	if w and (w.building or not w.loaded or w.time < 1.0):
 		# (the battle is still being built (or, joining, still coming in from the
 		# host), or has only just been: leave its costs for later)

@@ -239,14 +239,12 @@ func _ready() -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		_stage_took("Setting up")
 	water = WaterMap.new(self)
-	if has_view:
-		_build_environment()
-		# Initial troops register with the same view batch as reinforcements.
-		soldier_view = SoldierViewBatch.new()
-		soldier_view.world = self
-		add_child(soldier_view)
-		if not srv and atmo.grass:
-			atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
+	# A client's view is built a piece a frame (build, _view_breath), not
+	# here in one go: its sky, ground, camera and interface were two seconds
+	# and more of one frame, the loading screen frozen.
+	_view_staged = has_view and not srv and not OS.has_feature("nothreads")
+	if has_view and not _view_staged:
+		_build_view_base()
 	fx = Fx.new()
 	fx.name = "Fx"
 	fx.world = self
@@ -396,6 +394,12 @@ func build() -> void:
 		# all there, as when it was built in one go
 		process_mode = Node.PROCESS_MODE_DISABLED
 		get_tree().multiplayer_poll = false
+	if _view_staged:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		get_tree().multiplayer_poll = false
+		await _view_breath()
+		await _build_view_base()
+		await _view_breath("sky and ground")
 	if srv:
 		if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
 			perception = ClassDB.instantiate("PerceptionSearch")
@@ -500,12 +504,14 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		await _view_breath("camera, scenery view")
 		unit_marks = UnitMarks.new()
 		unit_marks.world = self
 		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view.prime_kinds()
+		await _view_breath("unit marks, men's poses")
 		unit_shade = UnitShade.new()
 		unit_shade.world = self
 		add_child(unit_shade)
@@ -521,6 +527,7 @@ func build() -> void:
 		if srv or settings.get("replay", false):
 			_view_warm_up()
 		# (a client's waits for the battlefield to have come: _rpc_join_end)
+		await _view_breath("unit shade")
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -533,10 +540,12 @@ func build() -> void:
 		input.name = "Input"
 		input.world = self
 		add_child(input)
+		await _view_breath("director, fog, input")
 		hud = Hud.new()
 		hud.name = "Hud"
 		hud.world = self
 		add_child(hud)
+		await _view_breath("hud")
 		photo = PhotoMode.new()
 		photo.name = "Photo"
 		photo.world = self
@@ -548,9 +557,10 @@ func build() -> void:
 		_try_focus()
 	if Adviser.wanted(self):
 		adviser = Adviser.new(self)
-	if _staged:
+	if _staged or _view_staged:
 		get_tree().multiplayer_poll = polled
 		_staged = false
+		_view_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
 	if OS.has_environment("FL_DEBUG_LOAD"):
@@ -671,11 +681,35 @@ func _breathe(text: String, frac: float) -> void:
 
 # --- environment ------------------------------------------------------------
 
-func _build_environment() -> void:
+## The sky, the ground and the batch the men are drawn by. (A client's, a
+## piece a frame: _view_staged.)
+func _build_view_base() -> void:
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
-	atmo.setup(self)
+	await atmo.setup(self, _view_staged)
+	# Initial troops register with the same view batch as reinforcements.
+	soldier_view = SoldierViewBatch.new()
+	soldier_view.world = self
+	add_child(soldier_view)
+	if not srv and atmo.grass:
+		atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
+
+
+## (a client's view being built, _view_staged) A frame of the loading screen
+## between its pieces. Nothing ticks meanwhile, and no-one's word reaches it.
+var _view_staged := false
+
+
+func _view_breath(after := "") -> void:
+	if _view_staged and is_inside_tree():
+		if _debug_load and after != "":
+			print("LOAD view: %-24s %5d ms" % [after, (Time.get_ticks_usec() - _breath_us) / 1000])
+		await get_tree().process_frame
+		_breath_us = Time.get_ticks_usec()
+
+
+var _breath_us := 0  # (FL_DEBUG_LOAD) when the last piece of the view began
 
 
 func _try_focus() -> void:
