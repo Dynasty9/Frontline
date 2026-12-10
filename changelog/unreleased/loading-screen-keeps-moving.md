@@ -12,3 +12,5 @@ kind = "improved"
   from disk a second time partway through the loading screen.
 - Joining a battle, the sky, the ground, the camera and the interface are set up a piece at a time, so the
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
+- The battle's smoke, fire and crater textures and the distant woods are prepared while the menu is up, instead of
+  holding up the loading screen.

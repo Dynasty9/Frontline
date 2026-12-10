@@ -300,7 +300,7 @@ static func warm_models(budget_us: int) -> bool:
 		return false
 	if not BuildingDepot.warm_bags():
 		return false
-	if not Atmosphere.warm_materials() or not Mats.warm_street():
+	if not Atmosphere.warm_materials() or not Mats.warm_street() or not Vfx.warm_textures() or not DistantForest.warm_atlas():
 		return false
 	return SoldierViewBatch.warm_prototypes()
 
