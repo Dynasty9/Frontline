@@ -422,11 +422,17 @@ func _batch_budget() -> int:
 
 
 ## The next of the big buildings built while loading (see PRIME_KINDS).
-func _prime_next() -> void:
+func _prime_next(until: int) -> void:
 	while not _prime.is_empty():
-		var st: Structure = _prime.pop_back()
+		var st: Structure = _prime.back()
 		if not is_instance_valid(st) or st.gone or st.model != null or st.view_active:
+			_prime.pop_back()
 			continue
+		# (a slice a frame, as in battle: a depot's sandbag wall and yard were
+		# most of a second of the one frame it was built in)
+		if st.can_slice_model() and not st.build_model_step(maxi(until - Time.get_ticks_usec(), 500)):
+			return
+		_prime.pop_back()
 		st.set_view_active(true)
 		if not resident.has(st.eid):
 			st.set_view_active(false)  # (built, and hidden till it comes into view)
@@ -633,6 +639,8 @@ const SLICE_BUDGET_US := 3000
 ## Once the battle is on, a piece's model is built a slice at a time, `until`
 ## (usec) this frame: false if it isn't whole yet (it goes on next frame, and
 ## shows once it is). While loading, or a piece that can't, at once (true).
+## (Sliced while loading, the thousands of small pieces took a frame or more
+## each: the big ones are, in _prime_next.)
 func _built_in_time(st: Structure, until: int) -> bool:
 	if not world.loaded or not is_instance_valid(st) or not st.can_slice_model():
 		return true
@@ -691,7 +699,7 @@ func _process(_dt: float) -> void:
 						_fade_in(st)
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
-		_prime_next()
+		_prime_next(started + LOADING_BUDGET_US)
 	if not world.loaded and order.size() != _sorted_n and Engine.get_process_frames() >= _sort_frame + 10:
 		_sort_waiting()
 	var count := 0
