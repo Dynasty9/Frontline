@@ -459,8 +459,10 @@ class Sliced:
 	func _run(make: Callable) -> void:
 		_tid = OS.get_thread_caller_id()
 		go.wait()
+		Mats.slicer_tid = _tid
 		make.call()
 		finished = true
+		Mats.slicer_tid = 0
 		back.post()
 
 	## (main thread) The work carried on for about `budget_us`: true once done.
@@ -481,8 +483,10 @@ class Sliced:
 	## is up. Anyone else (a worker merging something of its own) goes on.
 	func check() -> void:
 		if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
+			Mats.slicer_tid = 0
 			back.post()
 			go.wait()
+			Mats.slicer_tid = _tid
 
 
 ## A model built a piece at a time. A parked car took 100-250 ms to build, a

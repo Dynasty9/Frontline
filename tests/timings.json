@@ -16,6 +16,7 @@
   "gpu-bench-report.test.mjs": 1,
   "gpu-bench.test.mjs": 14,
   "helipad.test.mjs": 7,
+  "hitch-guard.test.mjs": 1,
   "kerbside.test.mjs": 30,
   "links.test.mjs": 36,
   "local-server.test.mjs": 136,
