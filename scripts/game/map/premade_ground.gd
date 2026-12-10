@@ -401,15 +401,33 @@ static func _field_side(mg: MapGen, a: Vector3, b: Vector3, variant: int) -> voi
 	var gate := mg.rng.randf_range(0.2, 0.8)
 	var g := a.lerp(b, gate)
 	var d := Defs.flat(b - a).normalized()
-	_hedge(mg, a, g - d * 4.0, variant)
-	_hedge(mg, g + d * 4.0, b, variant)
+	_hedgerow(mg, a, g - d * 4.0, variant)
+	_hedgerow(mg, g + d * 4.0, b, variant)
 	# hedgerow trees, grown up out of it here and there: from afar it's the
 	# trees that draw the fields
 	var side := Vector3(-d.z, 0, d.x) * 2.5
-	var n := int(Defs.flat(b - a).length() / 16.0)
+	var n := int(Defs.flat(b - a).length() / 11.0)
 	for i in n:
-		if mg.rng.randf() < 0.55:
+		if mg.rng.randf() < 0.65:
 			mg._try("tree", a.lerp(b, (i + 0.5) / n) + side, 0.0, -1)
+
+
+## An unbroken field hedge from a to b: 4 m sections end to end from a whole
+## metre (the build grid), each checked a little short of its length so the
+## one before doesn't stop it.
+static func _hedgerow(mg: MapGen, a: Vector3, b: Vector3, variant: int) -> void:
+	var d := Defs.flat(b - a)
+	var n := int(d.length() / 4.0)
+	if n < 1:
+		return
+	var dir := d.normalized()
+	var yaw := TownGen.yaw_along(dir)
+	var start := TrenchNet.snap_pos(a)
+	var extra := {"size": Vector3(4.0, 1.0, 0.5), "variant": variant}
+	for i in n:
+		var p := start + dir * (4.0 * i + 2.0)
+		if mg._is_free(p, Vector2(1.8, 0.25), yaw, 0.0):
+			mg._spawn("low_wall", p, yaw, -1, extra)
 
 
 ## A stand of trees round c, `n` of them over about `r` metres.
