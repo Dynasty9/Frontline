@@ -584,7 +584,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   traverses a beaten zone across it (`Soldier._beaten_zone`). The assistant gunner carries 400 rounds and passes two
   belts over whenever the gunner runs low (`SquadBrain._feed_gun`, stat `belts_fed`). In an AI attack a machine-gun
   section is always a base of fire (`AttackPlan`). Scenario: `mgsection`.
-- **Sniper pairs** (`sniper_team` / `r_sniper_team`: sniper and spotter, in ghillies). The rifle (`sniper`: M2010 /
+- **Sniper pairs** (`sniper_team` / `r_sniper_team`: sniper and spotter, in ghillies). The rifle (`sniper_rifle`: M2010 /
   SVD, `.300` cartridge) kills with one round out to 150 m; the sniper lays his sights on each new mark for `aim`
   seconds (0.6 of that with his spotter beside him calling it, `Soldier._sights_on`) and picks the men who matter
   (`Soldier._mark_worth`: snipers and spotters, gunners, rocket and missile men, leaders, medics; never vehicles).

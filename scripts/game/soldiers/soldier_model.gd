@@ -203,11 +203,11 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 	gun = _joint(torso, Vector3(0.1, 0.32, -0.3))
 	look = "rifle"
 	var w: String = u.get("weapon", "")
-	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper": -0.42, "pistol": -0.1, "ak": -0.27}.get(w, -0.3)
+	fore_z = {"smg": -0.24, "lmg": -0.55, "gpmg": -0.6, "sniper_rifle": -0.42, "pistol": -0.1, "ak": -0.27}.get(w, -0.3)
 	muzzle_local = {"rifle": Vector3(0, 0.02, -0.52), "ak": Vector3(0, 0.0, -0.565), "smg": Vector3(0, 0.02, -0.4),
 		"lmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.77),
 		"gpmg": Vector3(0, 0.0, -0.85) if team == 1 else Vector3(0, 0.0, -0.9),
-		"sniper": Vector3(0, 0.0, -0.86) if team == 1 else Vector3(0, 0.0, -0.92)}.get(w, Vector3(0, 0, -0.6))
+		"sniper_rifle": Vector3(0, 0.0, -0.86) if team == 1 else Vector3(0, 0.0, -0.92)}.get(w, Vector3(0, 0, -0.6))
 	match w:
 		"rifle":
 			m4(gun, dark, fde if rng.randf() < 0.35 else dark, steel, false, fore_z)
@@ -252,7 +252,7 @@ func build(utype: String, team: int, rng_seed: int) -> void:
 				pk_tripod(gun, dark, wood)
 			else:
 				m240(gun, dark, pack)
-		"sniper":
+		"sniper_rifle":
 			if team == 1:
 				svd(gun, dark, wood)
 			else:
