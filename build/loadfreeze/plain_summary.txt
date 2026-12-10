@@ -1,0 +1,25 @@
+== run3/load-base.jsonl
+ load frames >=50 ms: 105, sum 27.3 s; >1 s: ['8907@11946', '1342@16417', '2069@20932']
+ top5 load: ['8907 ms@11946 comp=0', '2069 ms@20932 comp=8', '1342 ms@16417 comp=0', '713 ms@18164 comp=0', '483 ms@17323 comp=4']
+ just after lift (loaded, t<1s): ['597@35980 comp=125', '149@36129 comp=4', '60@36230 comp=0', '60@36289 comp=0']
+ post-lift hitches >=50: 7 sum 15.0 s; worst: ['10934 ms t=12.1 14 shader compiles', "3051 ms t=23.0 outside the game's scripts (drawing, the", '469 ms t=10.9 6 shader compiles', "350 ms t=25.5 outside the game's scripts (drawing, the"]
+== run5/load-base.jsonl
+ load frames >=50 ms: 126, sum 32.6 s; >1 s: ['9961@13515', '1777@18603', '2364@23816']
+ top5 load: ['9961 ms@13515 comp=0', '2364 ms@23816 comp=8', '1777 ms@18603 comp=0', '746 ms@20407 comp=5', '511 ms@25016 comp=0']
+ just after lift (loaded, t<1s): ['248@41780 comp=90', '185@41965 comp=0', '51@42040 comp=5']
+ post-lift hitches >=50: 21 sum 1.8 s; worst: ['457 ms t=16.4 4 shader compiles', '153 ms t=5.4 18 shader compiles', '96 ms t=8.2 view scripts 41 ms, most of it scenery c', '90 ms t=5.3 10 shader compiles']
+== run2/load-base.jsonl
+ load frames >=50 ms: 0, sum 0.0 s; >1 s: []
+ top5 load: []
+ just after lift (loaded, t<1s): []
+ post-lift hitches >=50: 6 sum 2.9 s; worst: ['1980 ms t=3.8 3 shader compiles', '410 ms t=13.4 3 shader compiles', "335 ms t=24.3 outside the game's scripts (drawing, the", "70 ms t=5.5 outside the game's scripts (drawing, the"]
+== ../loadfreeze-join-plain/load-join.jsonl
+ load frames >=50 ms: 45, sum 20.3 s; >1 s: ['10221@13606', '1549@15949', '2495@19773']
+ top5 load: ['10221 ms@13606 comp=0', '2495 ms@19773 comp=7', '1549 ms@15949 comp=0', '702 ms@17279 comp=12', '348 ms@16338 comp=5']
+ just after lift (loaded, t<1s): []
+ post-lift hitches >=50: 0 sum 0.0 s; worst: []
+== run4/load-base.jsonl
+ load frames >=50 ms: 133, sum 32.3 s; >1 s: ['9904@14791', '1991@20553', '2862@26161']
+ top5 load: ['9904 ms@14791 comp=0', '2862 ms@26161 comp=2', '1991 ms@20553 comp=0', '683 ms@22263 comp=0', '486 ms@27329 comp=0']
+ just after lift (loaded, t<1s): ['166@45533 comp=5', '202@45734 comp=128']
+ post-lift hitches >=50: 335 sum 20.3 s; worst: ["187 ms t=4.6 outside the game's scripts (drawing, the", "186 ms t=2.5 outside the game's scripts (drawing, the", "180 ms t=6.2 outside the game's scripts (drawing, the", "177 ms t=21.2 outside the game's scripts (drawing, the"]

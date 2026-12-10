@@ -1,0 +1,112 @@
+CMD D:\tracy-godot\run\loadfreeze-join-tracy\Frontline.console.exe --audio-driver Dummy --resolution 2560x1440 -- --perf=0 --preset=high --novsync --set=fps_cap:0 --join=127.0.0.1 --port=7962 --team=1 --quit-after=25
+Initialize godot-rust (API v4.6.stable.official, runtime v4.7.2.stable.custom_build, safeguards balanced)
+Godot Engine v4.7.2.stable.custom_build.ed1daf0bf (2026-08-17 01:18:38 UTC) - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3090
+WARNING: The separate rendering thread feature is experimental. Feel free to try it since it will eventually become a stable feature.
+However, bear in mind that at the moment it can lead to project crashes or instability.
+So, unless you want to test the engine, set the "rendering/driver/threads/thread_model" project setting to 'Safe'.
+   at: Main::setup2 (main\main.cpp:3520)
+
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: RendererRD::TextureStorage::_texture_2d_update (servers\rendering\renderer_rd\storage_rd\texture_storage.cpp:1617)
+ERROR: Condition "p_image.is_null() || p_image->is_empty()" is true.
+   at: RendererRD::TextureStorage::_texture_2d_update (servers\rendering\renderer_rd\storage_rd\texture_storage.cpp:1617)
+LOAD view: the ground's light baked in 2587 ms
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #0, invalid UID: 'uid://nnhem4car3xh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_0.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #1, invalid UID: 'uid://dnjtadnoq2whd' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_7.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #2, invalid UID: 'uid://ds5m7tii0oh4' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_1.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #3, invalid UID: 'uid://j541devql4sh' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_2.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+WARNING: 'res://assets/local_mocap/mixamo/Swat.fbx': In external resource #4, invalid UID: 'uid://judl7cy4vhw7' - using text path instead: 'res://assets/local_mocap/mixamo/Swat_8.png'.
+   at: ResourceLoaderBinary::open (core\io\resource_format_binary.cpp:1028)
+   GDScript backtrace (most recent call first):
+       [0] scene (res://scripts/autoload/infantry_assets.gd:40)
+       [1] build (res://scripts/game/soldiers/mocap_character.gd:32)
+       [2] build (res://scripts/game/soldiers/skinned_rifleman.gd:96)
+       [3] build (res://scripts/game/soldiers/soldier_model.gd:355)
+       [4] _view_warm_up (res://scripts/game/core/world.gd:2339)
+LOAD view: the first soldier built in 1519 ms
+LOAD view: last waited on: street furniture 27.2 s, light probes 22.7 s, grass 36.5 s
+LOAD view: Waiting for the map           595 ms in   11 frames
+LOAD view: Street furniture               23 ms in    1 frames
+LOAD view: Shaping the ground            425 ms in    1 frames
+LOAD view: Moving in                    1676 ms in   37 frames
+LOAD view: Taking cover                 6195 ms in 2098 frames
+LOAD view cost: frame wall while warming                 18833.9 ms  x0
+LOAD view cost: vp: scenery construction                  4432.3 ms  x2148
+LOAD view cost: scenery view: requesting+building         3743.1 ms  x2148
+LOAD view cost: vp: atmosphere                            3549.9 ms  x2148
+LOAD view cost: models: all structures                    3376.7 ms  x1315
+LOAD view cost: vp: wildlife                              1208.4 ms  x2148
+LOAD view cost: model: structure depot                     894.2 ms  x2
+LOAD view cost: model: structure house_wall                785.2 ms  x138
+LOAD view cost: vp: hud                                    735.8 ms  x2148
+LOAD view cost: scenery view: merging blocks               683.1 ms  x2148
+LOAD view cost: vp: snapshot decode                        664.6 ms  x2237
+LOAD view cost: vp: distant soldiers                       531.7 ms  x2148
+LOAD view cost: vp: air layers                             476.1 ms  x2148
+LOAD view cost: vp: pets                                   452.7 ms  x58744
+LOAD view cost: model: structure car                       430.2 ms  x5
+LOAD view cost: vp: minimap drawing                        396.6 ms  x4304
+LOAD view cost: model: structure tree                      357.0 ms  x915
+LOAD view cost: model: structure wreck                     324.2 ms  x5
+LOAD view cost: vp: cosmetic terrain collision             310.9 ms  x2148
+LOAD view cost: vp: grass                                  287.8 ms  x2089
+LOAD view cost: vp: camera                                 280.6 ms  x2148
+LOAD view cost: vp: co-command                             279.5 ms  x2148
+LOAD view cost: model: structure fob                       191.4 ms  x2
+LOAD view cost: vp: soldiers                               181.7 ms  x2148
+LOAD view cost: model: structure roof                      175.1 ms  x14
+LOAD view cost: vp: unit_shade                             122.6 ms  x2148
+LOAD view cost: vp: gunfx                                  103.3 ms  x2149
+LOAD view cost: vp: ovl orders                              85.9 ms  x2149
+LOAD view cost: vp: roster drawing                          82.2 ms  x204
+LOAD view cost: vp: input                                   80.2 ms  x2148
+LOAD view cost: vp: vfx                                     70.0 ms  x2148
+LOAD view cost: vp: co-commanders                           68.6 ms  x2149
+LOAD view cost: street furniture (decor)                    65.5 ms  x2136
+LOAD view cost: vp: ovl structure labels                    64.5 ms  x2149
+LOAD view cost: vp: resource drawing                        62.0 ms  x204
+LOAD view cost: vp: ovl symbols                             55.0 ms  x2149
+LOAD view cost: model: structure floor                      50.0 ms  x18
+LOAD view cost: model: structure rubble                     46.3 ms  x7
+LOAD view cost: collision bodies (structures)               43.1 ms  x1315
+LOAD view cost: model: structure low_wall                   42.3 ms  x199
+LOAD view: built pieces by 100 m from the camera's focus: { 10: 461, 2: 103, 8: 151, 7: 117, 4: 69, 3: 138, 5: 45, 9: 159, 6: 68, 1: 4 } (focus (1024.0, 0.0, 130.3671), camera height 0)
+LOAD view: 12841 entities built 36538 ms and 2148 frames after the battle began to load (allocating terrain 0.0 s, terrain ready 1.1 s, map 6.3 s, decor 9.5 s, ground 9.6 s, stream 11.8 s, entities 17.5 s, client ready 36.5 s, cover 36.5 s)
+CLIENT entities=12841 { "structure": 12804, "soldier": 9, "pet": 28, "ENEMY_KNOWN": 2 } time=56.2 team_info=-1 waited=31.2 team=1 mine=9
+COOP { "sent": 375 }
+ERROR: Pages in use exist at exit in PagedAllocator: struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache
+   at: PagedAllocator<struct RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceSurfaceDataCache,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: Pages in use exist at exit in PagedAllocator: class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered
+   at: PagedAllocator<class RendererSceneRenderImplementation::RenderForwardClustered::GeometryInstanceForwardClustered,0,4096>::~PagedAllocator (D:\tracy-godot\godot\core/templates/paged_allocator.h:170)
+ERROR: 5 shaders of type SceneForwardClusteredShaderRD were never freed
+   at: ShaderRD::~ShaderRD (servers\rendering\renderer_rd\shader_rd.cpp:1236)
+RUNNER game exit 3221226356 after 72.1 s
