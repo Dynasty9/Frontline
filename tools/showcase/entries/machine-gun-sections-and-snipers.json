@@ -1,10 +1,22 @@
 {
   "entry": "changelog/unreleased/machine-gun-sections-and-snipers.md",
   "summary": "New machine-gun sections that set up and suppress an area, and sniper teams that pick off key men unseen.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "The clip is recorded on the reference PC and added before the pull request leaves draft.",
+  "medium": "motion",
+  "stage": "gameplay clip",
+  "rationale": "Suppression and sniping are motion: a 13.7 s silent clip from tools/launch.py look (Forward+, High, 1600x900 movie writer, 30 fps), --seed=1 --nohud. --scenario=mgsection: the M240 gunner and his assistant from behind (--focus=-1,46 --zoom=7 --pitch=-14 --cam-yaw=0.4, frames 150-284), then the fighters ducked behind the wall as tracers strike it (--focus=-2,-41 --zoom=9 --pitch=-10 --cam-yaw=2.9, frames 365-469). --scenario=snipers: the sniper pair at the wood edge firing (--focus=-1,50.5 --zoom=11.5 --pitch=-36 --cam-yaw=2.75, frames 22-57), then the patrol's PKM gunner dropping and a comrade dragging him to a bush (--focus=-45,-50 --zoom=13 --pitch=-30 --cam-yaw=0.3, frames 40-174). VP9 CRF 37, no audio; poster is the wall take's frame 408.",
   "source_ref": "claude/project-thread-kyzggu",
-  "sources": [],
-  "output": null
+  "sources": [
+    {
+      "file": "changelog/unreleased/machine-gun-sections-and-snipers/gunners.webm",
+      "sha256": "165aa110636f6e65afa2a33debbdcf272d475a98d651a6d84239b3d330eb80db",
+      "caption": "A machine-gun section sweeps a wall with fire, then a sniper drops a patrol's gunner from 90 m"
+    },
+    {
+      "file": "changelog/unreleased/machine-gun-sections-and-snipers/gunners.jpg",
+      "sha256": "24546f494e4ea5df94055ae98956dca6d2a71e4bde725aca1c703c9a09053c3a",
+      "caption": "A tracer strikes the wall the fighters are ducked behind"
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Forward+, High"
 }

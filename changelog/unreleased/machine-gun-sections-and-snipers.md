@@ -3,6 +3,11 @@ title = "Machine-gun sections and sniper teams"
 summary = "Two new infantry squads at the Barracks: a machine-gun section whose tripod gun sweeps an area and pins everyone in it, and a sniper and spotter in ghillie suits who drop the enemy's gunners and leaders from 150 m without being seen."
 kind = "new"
 headline = true
+
+[[videos]]
+file = "gunners.webm"
+poster = "gunners.jpg"
+caption = "A machine-gun section sweeps a wall with fire, then a sniper drops a patrol's gunner from 90 m"
 +++
 
 - **Machine-gun section** (Coalition M240, Rebel PKM crew): a gunner, an assistant gunner with the spare belts and
