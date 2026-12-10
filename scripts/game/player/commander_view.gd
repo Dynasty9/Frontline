@@ -31,6 +31,7 @@ const EYE := {Soldier.Post.STAND: 1.62, Soldier.Post.CROUCH: 1.05, Soldier.Post.
 ## player pulls it down again, as he would.
 const KICK_HIP := 0.010
 const KICK_AIMED := 0.006
+const SHELL_SHOCK := preload("res://scripts/shaders/shell_shock.gdshader")
 
 var pilot: Pilot
 var world: World
@@ -72,6 +73,10 @@ var _was_throw := false
 var _jab_t := 0.0  # into a stroke with the rifle's butt (s), as it's drawn
 var _dry := false  # the trigger held on an empty magazine
 var _punch := Vector3.ZERO  # the camera knocked off his line (pitch, yaw, roll, rad), by a shot or a hit, springing back
+var shock := 0.0  # how stunned he is by a shell close by (1 just hit, back to 0 over a few seconds)
+var _shock_layer: CanvasLayer
+var _shock_mat: ShaderMaterial
+var _shock_clock := 0.0
 
 
 func _ready() -> void:
@@ -118,6 +123,10 @@ func leave() -> void:
 	if hud:
 		hud.queue_free()
 		hud = null
+	if _shock_layer:
+		_shock_layer.queue_free()
+		_shock_layer = null
+	shock = 0.0
 	if hands:
 		hands.queue_free()
 		hands = null
@@ -154,6 +163,7 @@ func _process(dt: float) -> void:
 	_read()
 	_feel(dt)
 	_place(dt)
+	_tick_shock(dt)
 
 
 static func _axis(plus: String, minus: String) -> float:
@@ -498,6 +508,54 @@ func flinch(from: Vector3) -> void:
 	var aim := Defs.flat(aim_dir()).normalized()
 	var side := aim.cross(Vector3.UP).dot(from.normalized()) if from.length() > 0.01 else 0.0
 	_punch += Vector3(0.025, side * 0.02, side * 0.05)  # (a turn and a tilt to the left, for a hit from the right)
+
+
+## A shell bursting close to him: the blast knocks his head back and to one
+## side, and for a few seconds after he's stunned: his sight blurred and
+## drained of colour (SHELL_SHOCK), the battle heard as if through cotton and
+## a high ringing in his ears (Sfx.shell_shock), all fading as he comes to.
+## The closer and heavier, the worse; a grenade a few metres off is enough.
+func blast_near(p: Vector3, size: float) -> void:
+	if s == null or not is_instance_valid(s) or s.life != Soldier.Life.ALIVE:
+		return
+	var eye := s.global_position + Vector3.UP * eye_h
+	var d := eye.distance_to(p)
+	var reach := 4.0 + 7.0 * size
+	if d >= reach:
+		return
+	var k := pow(1.0 - d / reach, 1.4) * clampf(size, 0.4, 1.5)
+	if Settings.get_v("shake"):
+		var away := Defs.flat(eye - p).normalized()
+		var side := Defs.flat(aim_dir()).normalized().cross(Vector3.UP).dot(away)
+		_punch += Vector3(0.09 * k, side * 0.05 * k, side * 0.12 * k + randf_range(-0.03, 0.03) * k)
+	shock = minf(1.0, maxf(shock, k))
+	Sfx.shell_shock(k)
+
+
+func _tick_shock(dt: float) -> void:
+	if shock <= 0.0 and _shock_layer == null:
+		return
+	shock = maxf(0.0, shock - dt / 4.0)
+	_shock_clock += dt
+	if _shock_layer == null:
+		_shock_layer = CanvasLayer.new()
+		_shock_layer.layer = -1  # (over the battle, under his HUD)
+		var rect := ColorRect.new()
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_shock_mat = ShaderMaterial.new()
+		_shock_mat.shader = SHELL_SHOCK
+		rect.material = _shock_mat
+		_shock_layer.add_child(rect)
+		add_child(_shock_layer)
+	# (eased: the worst of it passes quickly, the last of it lingers)
+	var amount := shock * shock * (3.0 - 2.0 * shock) if Settings.get_v("shake") else 0.0
+	_shock_layer.visible = amount > 0.005 and view_name() == EYES
+	_shock_mat.set_shader_parameter("amount", amount)
+	_shock_mat.set_shader_parameter("clock", _shock_clock)
+	if shock <= 0.0:
+		_shock_layer.queue_free()
+		_shock_layer = null
 
 
 func _place(_dt: float) -> void:

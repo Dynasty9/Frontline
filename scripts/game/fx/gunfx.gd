@@ -334,12 +334,63 @@ func chunk(p: Vector3, v: Vector3, ext: Vector3, life: float, col: Color, floor_
 	(_br if brass else _ch).put(Transform3D(Basis(v, Vector3(1.0, spin, drag), ext), p), Color(col.r, col.g, col.b, 1.0 if brass else 0.0), Color(_t0() + delay, life, randf(), floor_y))
 
 
+## What a shell bursts in decides the colour of all it throws up: loam in a
+## field, black wet earth from mud or after rain, pale fine dust off dry
+## ground (and far more of it hanging after), white snow over a core of
+## frozen earth, grey grit and masonry dust from a road or rubble.
+enum {LOAM, MUD, DRY, SNOW, STONE}
+## [dust as thrown, grit and clods, the column's earth, how much dust is
+## left hanging, how tall the column stands], colours as chosen by eye.
+const GROUND_LOOKS := {
+	LOAM: [Color(0.6, 0.53, 0.42), Color(0.3, 0.25, 0.18), Color(0.25, 0.19, 0.13), 1.0, 1.0],
+	MUD: [Color(0.44, 0.38, 0.3), Color(0.17, 0.13, 0.09), Color(0.14, 0.1, 0.07), 0.45, 0.8],
+	DRY: [Color(0.74, 0.66, 0.52), Color(0.45, 0.37, 0.27), Color(0.4, 0.32, 0.22), 1.6, 1.05],
+	SNOW: [Color(0.86, 0.88, 0.9), Color(0.32, 0.28, 0.24), Color(0.55, 0.53, 0.52), 0.8, 1.0],
+	STONE: [Color(0.66, 0.64, 0.6), Color(0.36, 0.35, 0.33), Color(0.4, 0.38, 0.35), 1.2, 0.85],
+}
+var _soil := SOIL
+var _soil_grit := SOIL_GRIT
+var _earth := Color(0.25, 0.19, 0.13)
+var _hang := 1.0
+var _tall := 1.0
+
+
+## Which of GROUND_LOOKS the ground at p is (LOAM where nothing says otherwise).
+func ground_kind(p: Vector3) -> int:
+	if p == Vector3.INF or world == null:
+		return LOAM
+	var atmo: Atmosphere = world.atmo
+	if atmo and atmo.snow_cover > 0.35:
+		return SNOW
+	if world.terrain:
+		var index: int = world.terrain.idx_of(p)
+		if world.terrain.base[index] == TerrainMap.ROAD or world.terrain.rubble[index] > 0:
+			return STONE
+		if world.terrain.base[index] == TerrainMap.MUD:
+			return MUD
+	if atmo and (Atmosphere.is_rain(atmo.mood) or atmo.rain_wet > 0.5):
+		return MUD
+	if atmo and atmo.biome_img and atmo.biome_at(p) > 0.68:
+		return DRY
+	return LOAM
+
+
+func _pick_ground(p: Vector3) -> void:
+	var look: Array = GROUND_LOOKS[ground_kind(p)]
+	_soil = look[0]
+	_soil_grit = look[1]
+	_earth = look[2]  # (blast_fragments brings it into linear light)
+	_hang = look[3]
+	_tall = look[4]
+
+
 ## Fragments are mostly dark, fast flecks, not a spray of burning stars.
 ## Shared instance rings animate the flight and delayed landing puffs entirely
 ## on the GPU, including on WebGL; a barrage creates no per-fragment nodes.
 func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail: float, cloud: BlastFlipbooks.Blast = null) -> void:
 	var q := Settings.fx_mult() * detail
 	var k := sqrt(maxf(size, 0.1))
+	_pick_ground(p if ground else Vector3.INF)
 	var n := int((28.0 if kind == "frag" else 54.0 * k) * q)
 	var gy := ground_y(p)
 	for i in n:
@@ -375,7 +426,7 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			var outward := Vector3(cos(angle), 0.0, sin(angle))
 			var at := p + outward * 0.8 * k
 			at.y = ground_y(at) + 0.12
-			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(SOIL.r, SOIL.g, SOIL.b, 0.2), 4.2, 0.05, 0.0, 0.3)
+			puff(at, outward * randf_range(15.0, 22.0) * k, 0.3 * k, randf_range(0.8, 1.15) * k, randf_range(0.7, 1.05), Color(_soil.r, _soil.g, _soil.b, 0.2), 4.2, 0.05, 0.0, 0.3)
 		# And when the cloud has gone, the charge's smoke still hangs and drifts.
 		var heavy := size >= 2.0
 		for i in int((7.0 if heavy else 5.0) * q):
@@ -403,8 +454,8 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			if face != Vector4.ZERO:
 				wall_angle = -(atan2(face.y, face.x) + TAU)
 				clearance = face.z - (at.x - p.x) * face.x - (at.z - p.z) * face.y
-		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(SOIL.r, SOIL.g, SOIL.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
-	var earth_color := Color(0.25, 0.19, 0.13, 1.0)  # (warm and solid: thin and dark over grass it read as foliage)
+		puff(at, velocity, 0.22 * skirt_k, 1.4 * skirt_k, randf_range(1.2, 1.8), Color(_soil.r, _soil.g, _soil.b, 0.26), 3.5, 0.12, clearance, 0.35, 0.0, wall_angle)
+	var earth_color := _earth  # (warm and solid: thin and dark over grass it read as foliage)
 	# Custom MultiMesh colors have no source_color conversion. Match the
 	# authored dark soil in Forward+'s linear output and Compatibility's sRGB.
 	if not Vfx.gl:
@@ -444,8 +495,8 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 					hi = t
 			at = p + Vector3(v.x, 0.0, v.z) * ((1.0 - exp(-0.3 * t)) / 0.3)
 			floor_y = ground_y(at)
-		chunk(p + Vector3(0, 0.08, 0), v, Vector3(s, s * 0.7, s * 1.3), t + 3.0, SOIL_GRIT, floor_y, 18.0, 0.3)
-		puff(Vector3(at.x, floor_y + 0.06, at.z), Vector3.UP * 0.35, 0.06 * k, 0.35 * k, 0.9, Color(SOIL.r, SOIL.g, SOIL.b, 0.22), 2.0, 0.0, 0.0, 0.6, t)
+		chunk(p + Vector3(0, 0.08, 0), v, Vector3(s, s * 0.7, s * 1.3), t + 3.0, _soil_grit, floor_y, 18.0, 0.3)
+		puff(Vector3(at.x, floor_y + 0.06, at.z), Vector3.UP * 0.35, 0.06 * k, 0.35 * k, 0.9, Color(_soil.r, _soil.g, _soil.b, 0.22), 2.0, 0.0, 0.0, 0.6, t)
 
 
 ## How fast earth must leave the ground to climb `height` metres against
@@ -492,7 +543,7 @@ func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Co
 	var k := sqrt(maxf(size, 0.1))
 	# (no two alike: some shells throw a tall narrow spike, some a squat bush)
 	var tall := randf_range(0.8, 1.2)
-	var height := 6.5 * pow(size, 0.95) * tall
+	var height := 6.5 * pow(size, 0.95) * tall * _tall
 	var lean := Fires.WIND * 0.12 + _jit(0.06)
 	lean.y = 0.0
 	const SHEET_DRAG := 0.55
@@ -517,14 +568,14 @@ func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Co
 		var out := Vector3(cos(a), 0.0, sin(a)) * randf_range(0.6, 2.6) * k
 		var top := height * randf_range(0.5, 0.95)
 		var v := out + Vector3.UP * _launch_speed(top, FALL_DRAG) + lean * 10.0
-		var col := Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, randf_range(0.42, 0.6))
+		var col := Color(_soil_grit.r, _soil_grit.g, _soil_grit.b, randf_range(0.42, 0.6))
 		puff(p + Vector3(0, 0.4 * k, 0), v, 0.45 * k, randf_range(1.2, 1.9) * k, randf_range(2.4, 3.2), col, FALL_DRAG, 0.0, 9.8, 0.6, randf_range(0.0, 0.08))
 	# And the rain of grit out of it: thrown up with the column, falling back
 	# through and round it, still coming down after the column has thinned.
 	# (dark: grit's colour goes to the shader as it stands, and a soil colour
 	# chosen by eye draws as pale streaks in Forward+'s linear light; short
 	# streaks, or the falling grit reads as rain)
-	var grit_col := SOIL_GRIT * 0.7 if Vfx.gl else (SOIL_GRIT * 0.7).srgb_to_linear()
+	var grit_col := _soil_grit * 0.7 if Vfx.gl else (_soil_grit * 0.7).srgb_to_linear()
 	grit_col.a = 0.9
 	for i in int((16.0 + 14.0 * k) * q):
 		var a := randf() * TAU
@@ -540,12 +591,12 @@ func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Co
 func _hanging_dust(p: Vector3, size: float, q: float, gy: float) -> void:
 	var k := sqrt(maxf(size, 0.1))
 	var heavy := size >= 2.0
-	for i in int((5.0 + 3.0 * size) * q):
+	for i in int((5.0 + 3.0 * size) * q * _hang):
 		var a := randf() * TAU
 		var r := randf_range(0.5, 3.5) * k
 		var at := Vector3(p.x + cos(a) * r, gy + randf_range(0.6, 2.8) * k, p.z + sin(a) * r)
 		var life := randf_range(18.0, 30.0) * (1.2 if heavy else 1.0)
-		var col := Color(SOIL.r * 0.92, SOIL.g * 0.92, SOIL.b * 0.92, randf_range(0.13, 0.2))
+		var col := Color(_soil.r * 0.92, _soil.g * 0.92, _soil.b * 0.92, randf_range(0.13, 0.2) * minf(_hang, 1.2))
 		var late := randf_range(0.6, 1.8)
 		_ld_puff(at, Vector3(cos(a), 0.0, sin(a)) * randf_range(0.3, 0.9) + Vector3.UP * 0.25, 1.4 * k, randf_range(3.8, 5.8) * k * (1.3 if heavy else 1.0), life, col, 0.6, 0.06, late)
 
@@ -588,7 +639,7 @@ func _smoking_debris(p: Vector3, size: float, q: float, gy: float) -> void:
 		var s := randf_range(0.07, 0.13) * k
 		chunk(from, v, Vector3(s, s * 0.7, s * 1.2), t + 6.0, Color(0.2, 0.17, 0.13), floor_y, 13.0, DRAG)
 		spark(from, v, minf(t, randf_range(0.45, 0.8)), Color(1.0, 0.42, 0.1, 0.42), 0.017 * k, 0.008, DRAG, 9.8, floor_y)
-		puff(Vector3(at.x, floor_y + 0.08, at.z), Vector3.UP * 0.5, 0.1 * k, 0.6 * k, 1.1, Color(SOIL.r, SOIL.g, SOIL.b, 0.3), 2.0, 0.0, 0.0, 0.6, t)
+		puff(Vector3(at.x, floor_y + 0.08, at.z), Vector3.UP * 0.5, 0.1 * k, 0.6 * k, 1.1, Color(_soil.r, _soil.g, _soil.b, 0.3), 2.0, 0.0, 0.0, 0.6, t)
 
 
 ## A flash lighting up what's round it for a moment (the same gun firing

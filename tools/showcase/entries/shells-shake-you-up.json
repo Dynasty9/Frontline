@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shells-shake-you-up.md",
+  "summary": "Near misses stun the commander on foot; bursts throw up the ground they land in and glow from inside.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Clip still to be recorded on the reference PC (RTX 3090, Forward+, High).",
+  "source_ref": "claude/project-thread-cwgngv",
+  "sources": [],
+  "output": null
+}
