@@ -24,7 +24,7 @@ func _ready() -> void:
 	if result not in [OK, ERR_FILE_NOT_FOUND]:
 		save_ok = false
 		push_error("Cannot read animation reviews: " + error_string(result))
-	for path in ["res://scripts/game/soldier_model.gd", "res://scripts/game/skinned_rifleman.gd", "res://scripts/game/rifle_animation_controller.gd", "res://scripts/game/mixamo_clips.gd", soldier.model_asset]:
+	for path in ["res://scripts/game/soldiers/soldier_model.gd", "res://scripts/game/soldiers/skinned_rifleman.gd", "res://scripts/game/soldiers/rifle_animation_controller.gd", "res://scripts/game/soldiers/mixamo_clips.gd", soldier.model_asset]:
 		revision += FileAccess.get_sha256(path)
 	proxy = SoldierModel.new()
 	add_child(proxy)
@@ -32,7 +32,7 @@ func _ready() -> void:
 	soldier.bind_procedural(proxy)
 	proxy.root.hide()
 	proxy.skinned = soldier
-	proxy.rifle_driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	proxy.rifle_driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	proxy.rifle_driver.setup(soldier)
 	_surface(Vector3(0, 0.5, -0.7), Vector3(2.5, 1.0, 0.15), Color("7c8790"))
 	barrier = get_child(get_child_count() - 1)

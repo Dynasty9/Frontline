@@ -1,7 +1,7 @@
 extends "res://tests/mocap/skinned_demo.gd"
 
 class UncachedDriver:
-	extends "res://scripts/game/rifle_animation_controller.gd"
+	extends "res://scripts/game/soldiers/rifle_animation_controller.gd"
 	func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, reload_progress := -1.0) -> void:
 		_crouch_phase = INF
 		super.advance(dt, velocity, crouching, grounded, reload_progress)
@@ -12,10 +12,10 @@ func _ready() -> void:
 	add_child(second)
 	assert(second.build(_animation_clips()))
 	for actor in [soldier, second]:
-		load("res://scripts/game/mixamo_clips.gd").install(actor, true)
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(actor, true)
 		actor.ground_height = func(point: Vector3) -> float: return 0.15 * point.x
 		actor.ground_normal = func(_point: Vector3) -> Vector3: return Vector3(-0.15,1,0).normalized()
-	var cached = load("res://scripts/game/rifle_animation_controller.gd").new()
+	var cached = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	var reference := UncachedDriver.new()
 	cached.setup(soldier)
 	reference.setup(second)

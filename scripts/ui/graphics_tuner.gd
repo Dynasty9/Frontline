@@ -211,7 +211,7 @@ func _offer(w: Node, frame: float) -> void:
 	if OS.has_environment("FL_DEBUG_TUNER"):
 		print("TUNER offer: %s at %.1f ms" % [Settings.preset, frame])
 	var hud: Node = w.get("hud")
-	var root: Control = hud.get("root") if hud and is_instance_valid(hud) else null
+	var root: Control = hud.get("root") if is_instance_valid(hud) else null
 	if root == null:
 		return
 	_card = PanelContainer.new()
@@ -265,7 +265,7 @@ func dismiss() -> void:
 
 
 func _close_card() -> void:
-	if _card and is_instance_valid(_card):
+	if is_instance_valid(_card):
 		_card.queue_free()
 	_card = null
 
@@ -282,10 +282,10 @@ func _reset(wait: float) -> void:
 
 ## A line in the battle's message log, and a notice top right.
 static func _tell(w: Node, kind: String, text: String) -> void:
-	if w == null or not is_instance_valid(w):
+	if not is_instance_valid(w):
 		return
 	var hud: Node = w.get("hud")
-	if hud and is_instance_valid(hud):
+	if is_instance_valid(hud):
 		hud.add_message(kind, text)
 
 

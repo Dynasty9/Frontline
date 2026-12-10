@@ -16,8 +16,8 @@ func _ready() -> void:
 	soldier.bind_procedural(proxy)
 	proxy.root.hide()
 	proxy.skinned = soldier
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	proxy.rifle_driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	proxy.rifle_driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	proxy.rifle_driver.setup(soldier)
 
 func _physics_process(dt: float) -> void:

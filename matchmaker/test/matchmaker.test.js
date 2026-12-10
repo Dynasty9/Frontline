@@ -1004,7 +1004,7 @@ const nodeMissing = (n) => ({
 	condition: 'Method/function failed. Returning: nullptr',
 	where: 'get_node (scene/main/node.cpp:1976)',
 	context: 'battle',
-	backtrace: ['_on_order (res://scripts/game/squad.gd:120)', '_tick (res://scripts/game/world.gd:500)'],
+	backtrace: ['_on_order (res://scripts/game/soldiers/squad.gd:120)', '_tick (res://scripts/game/core/world.gd:500)'],
 	count: 3,
 });
 
@@ -1026,7 +1026,7 @@ const nodeMissing = (n) => ({
 		assert.equal(top.sessions, 2);
 		assert.deepEqual(top.versions, { '0.4.0': 1, '0.4.1': 1 });
 		assert.equal(top.gpus['Radeon RX 7800'], 2);
-		assert.equal(top.backtrace[0], '_on_order (res://scripts/game/squad.gd:120)');
+		assert.equal(top.backtrace[0], '_on_order (res://scripts/game/soldiers/squad.gd:120)');
 		assert.equal(top.context, 'battle');
 		assert.equal(shader.kind, 'shader');
 		assert.equal(shader.count, 1);
@@ -1053,8 +1053,8 @@ const nodeMissing = (n) => ({
 		const crash = {
 			kind: 'crash',
 			message: 'Program crashed with signal 11',
-			where: '_die (res://scripts/game/skinned_ragdoll.gd:227)',
-			backtrace: ['_die (res://scripts/game/skinned_ragdoll.gd:227)'],
+			where: '_die (res://scripts/game/soldiers/skinned_ragdoll.gd:227)',
+			backtrace: ['_die (res://scripts/game/soldiers/skinned_ragdoll.gd:227)'],
 			log: ['ERROR: x'],
 			perf: perf(),
 		};
@@ -1066,7 +1066,7 @@ const nodeMissing = (n) => ({
 		assert.equal(head.kind, 'crash');
 		assert.equal(head.title, 'Program crashed with signal 11');
 		assert.equal(head.gpu, 'Radeon RX 7800');
-		assert.equal(head.where, '_die (res://scripts/game/skinned_ragdoll.gd:227)');
+		assert.equal(head.where, '_die (res://scripts/game/soldiers/skinned_ragdoll.gd:227)');
 		assert.equal(head.summary.ms_p95, 31);
 		assert.equal(head.body, undefined); // (a list carries no trails)
 		const one = await s.call('GET', `/reports/${head.id}`, undefined, dev);

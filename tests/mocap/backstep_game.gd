@@ -18,7 +18,7 @@ var soldier_script: Script
 
 func _ready() -> void:
 	super._ready()
-	soldier_script = GameScripts.load_script("res://scripts/game/soldier.gd")
+	soldier_script = GameScripts.load_script("res://scripts/game/soldiers/soldier.gd")
 	RenderingServer.frame_post_draw.connect(_measure_skin)
 
 func _process(dt: float) -> void:

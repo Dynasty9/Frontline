@@ -59,7 +59,7 @@ python .agents/skills/website-footage/scripts/record.py --list
 git log --oneline <commit from --list>..HEAD -- scripts assets project.godot
 ```
 
-**check_intel.py** compares the site's copy with the game and prints `STALE` for anything wrong (exit 1). `--fix` rewrites `COUNTS`, which the stats, the ticker and the feature copy all read. Fix anything else stale by hand in `intel.ts`, using the game's own words: a renamed mission's title and blurb from `scripts/game/missions.gd`, a radio line from the mission that says it. A `note` (a mission's force line written shorter on the site) is fine while it's still true.
+**check_intel.py** compares the site's copy with the game and prints `STALE` for anything wrong (exit 1). `--fix` rewrites `COUNTS`, which the stats, the ticker and the feature copy all read. Fix anything else stale by hand in `intel.ts`, using the game's own words: a renamed mission's title and blurb from `scripts/game/missions/missions.gd`, a radio line from the mission that says it. A `note` (a mission's force line written shorter on the site) is fine while it's still true.
 
 The script can't judge what's *worth saying*. Read the log of what changed: a new vehicle may deserve a place in the `HARDWARE` ticker, a new system a `TICKER` line or a word in a feature row's text and tags (`features.tsx`).
 

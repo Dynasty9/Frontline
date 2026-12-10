@@ -1,5 +1,5 @@
 // A headless Frontline battle, as it plays for everyone, with its bot API open
-// (scripts/game/bot_api.gd) for programs to command one side or both. The
+// (scripts/game/bots/bot_api.gd) for programs to command one side or both. The
 // battle runs at its own pace from the moment it's laid out: nothing here
 // steps it or holds it still.
 //

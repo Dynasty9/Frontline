@@ -2,7 +2,7 @@ extends "res://tests/mocap/skinned_demo.gd"
 const CLIP := "mixamo_transition__Rifle_Kneel_To_Prone"
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
 	caption.text = "Captured kneel to prone / original rifle socket"
 func _physics_process(dt: float) -> void:
 	if not ready_to_run: return

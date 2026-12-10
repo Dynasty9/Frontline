@@ -6,7 +6,8 @@ extends PanelContainer
 ## so a replay plays back only in the version of the game it was played in,
 ## and one from another version says which. Open File takes a replay from
 ## anywhere (one a friend sent), an AI benchmark battle's orders, or an older
-## recording (a folder).
+## recording (a folder). Online lists the battles every signed-in player's
+## game has put online (Online.orders): any of them fetched and watched alike.
 ## Signal (docs/UI.md): ruled rows on the sheet's ink, names in capitals, every
 ## figure in mono; a replay this version can't play in the bad colour.
 ## (Part of the menu: it names no game class, and reads the files itself.)
@@ -16,11 +17,16 @@ signal closed
 const DIR := "user://replays"
 const ROW_H := 40
 const SHOWN := 200
+const LOCAL_NOTE := "Every battle you play is kept here as its orders: a few kilobytes that play the whole battle again, as it happened. Pick one to watch it. Signed in, they go online too, for anyone to watch."
+const ONLINE_NOTE := "Battles players have put online that this version plays. Pick one to fetch it and watch it."
 
 var _list: VBoxContainer
 var _empty: Label
 var _count: Label
 var _note: Label
+var _mode: Button
+var _online := false
+var _asked := 0  # (the latest Online list asked for: an older answer is dropped)
 
 
 func _ready() -> void:
@@ -36,6 +42,11 @@ func _ready() -> void:
 	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(_count)
+	_mode = UiKit.button("Online", "secondary", 150, 30)
+	_mode.pressed.connect(func() -> void:
+		_online = not _online
+		refresh())
+	top.add_child(_mode)
 	var open := UiKit.button("Open file", "secondary", 120, 30)
 	open.pressed.connect(_open_file)
 	top.add_child(open)
@@ -49,7 +60,7 @@ func _ready() -> void:
 	top.add_child(close)
 	_note = UiKit.label("", 13, UiKit.DIM)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.text = "Every battle you play is kept here as its orders: a few kilobytes that play the whole battle again, as it happened. Pick one to watch it."
+	_note.text = LOCAL_NOTE
 	v.add_child(_note)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 0)
@@ -63,6 +74,13 @@ func _ready() -> void:
 func refresh() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	_mode.text = "On this computer" if _online else "Online"
+	if _online:
+		_refresh_online()
+		return
+	_note.text = LOCAL_NOTE
+	_note.remove_theme_color_override("font_color")
+	_empty.text = "No battles kept yet. Play one, and it's here when it's over."
 	var found: Array = []
 	_scan(DIR, found, 0)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.when) > int(b.when))
@@ -70,6 +88,37 @@ func refresh() -> void:
 	_count.text = "%d kept" % found.size()
 	for i in mini(found.size(), SHOWN):
 		_list.add_child(_row(found[i]))
+
+
+## The battles online this version plays, newest first.
+func _refresh_online() -> void:
+	_note.text = ONLINE_NOTE
+	_note.remove_theme_color_override("font_color")
+	_empty.text = "Fetching the list..."
+	_empty.visible = true
+	_count.text = ""
+	_asked += 1
+	var asked := _asked
+	var r: Dictionary = await Online.orders.browse(Updater.version)
+	if asked != _asked or not _online or not is_inside_tree():
+		return
+	var battles: Array = r.data.get("battles", []) if r.ok else []
+	_empty.text = "No battles online for this version yet." if r.ok else "Couldn't reach the list: " + String(r.error)
+	_empty.visible = battles.is_empty()
+	_count.text = "%d online" % battles.size() if r.ok else ""
+	for b: Variant in battles:
+		if b is Dictionary:
+			_list.add_child(_row(from_online(b)))
+
+
+## A battle the online list names, as a row shows it.
+static func from_online(b: Dictionary) -> Dictionary:
+	var version := String(b.get("version", "?"))
+	var platform := String(b.get("platform", ""))
+	return {"key": String(b.get("key", "")), "path": "", "date": String(b.get("played_at", "")).replace("T", " ").left(16),
+		"what": String(b.get("what", "")) if String(b.get("what", "")) != "" else "Battle", "who": String(b.get("who", "")),
+		"length": float(b.get("length_s", 0.0)), "winner": int(b.get("winner", -1)), "version": version,
+		"ours": version == Updater.version, "platform": platform}
 
 
 ## .flr files here and one folder down (a recorded battle keeps its orders in its folder).
@@ -120,7 +169,7 @@ func _row(e: Dictionary) -> Control:
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, ROW_H)
-	b.tooltip_text = String(e.path)
+	b.tooltip_text = String(e.path) if String(e.get("key", "")).is_empty() else "Online · played on " + String(e.get("platform", "?"))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
 	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -142,13 +191,22 @@ func _row(e: Dictionary) -> Control:
 	var length := UiKit.mono_label(UiKit.fmt_time(float(e.length)) if float(e.length) > 0.0 else "--:--", 12, UiKit.DIM)
 	length.custom_minimum_size.x = 64
 	h.add_child(length)
-	var ver := UiKit.mono_label(String(e.version) if bool(e.ours) else "needs " + String(e.version), 12, UiKit.FAINT if bool(e.ours) else UiKit.BAD)
+	var ver_text := String(e.version) if bool(e.ours) else "needs " + String(e.version)
+	# (until every computer works a battle's sums out to the last bit, one from
+	# another kind of computer can drift as it plays: the replay says if it does)
+	var theirs := String(e.get("platform", ""))
+	if not theirs.is_empty() and theirs != OS.get_name():
+		ver_text += " · " + theirs
+	var ver := UiKit.mono_label(ver_text, 12, UiKit.FAINT if bool(e.ours) else UiKit.BAD)
 	ver.custom_minimum_size.x = 130
 	h.add_child(ver)
 	for c in h.get_children():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		(c as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.pressed.connect(func() -> void: _watch(String(e.path)))
+	if not String(e.get("key", "")).is_empty():
+		b.pressed.connect(func() -> void: _fetch_and_watch(String(e.key)))
+	else:
+		b.pressed.connect(func() -> void: _watch(String(e.path)))
 	var rule := ColorRect.new()
 	rule.color = UiKit.LINE
 	rule.custom_minimum_size.y = 1
@@ -167,6 +225,21 @@ func _watch(path: String) -> void:
 	if not why.is_empty():
 		_note.text = why
 		_note.add_theme_color_override("font_color", UiKit.BAD)
+
+
+## An online battle: fetched (once: it's kept with the rest), then watched.
+func _fetch_and_watch(key: String) -> void:
+	_note.text = "Fetching the battle..."
+	_note.remove_theme_color_override("font_color")
+	var path: String = await Online.orders.fetch(key)
+	if not is_inside_tree():
+		return
+	if path.is_empty():
+		_note.text = String(Online.orders.error)
+		_note.add_theme_color_override("font_color", UiKit.BAD)
+		return
+	_note.text = ONLINE_NOTE
+	_watch(path)
 
 
 func _open_file() -> void:

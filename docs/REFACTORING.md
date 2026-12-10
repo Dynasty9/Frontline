@@ -31,6 +31,23 @@ plays exactly as before, and determinism holds.
    copied helpers (`_ground_hit` in the UAV and helicopter HUDs, `_tri` in three
    vehicle model files, `_put` in three post effects) moved to one place.
 
+5. **Feature folders.** `scripts/game/` held 218 scripts side by side. They now
+   sit in one folder per part of the game (`core`, `combat`, `soldiers`,
+   `vehicles`, `structures`, `ai`, `nav`, `map`, `weather`, `fx`, `rendering`,
+   `player`, `missions`, `bots`; AGENTS.md lists what each holds). A new script
+   goes in the folder it belongs to, never loose in `scripts/game/`. Moves use
+   `git mv` (history follows with `git log --follow`), and class names never
+   change, so nothing that names a class has to.
+6. **Named constants for the strings the game branches on.** Kinds that code
+   compares against (a structure's kind, a squad's, a vehicle's, an order's
+   goal) get one `const` each in a small class of constants, holding the same
+   text. A `const` from another class is folded in when the script compiles,
+   so `s.skind == StructureKind.FOB` runs exactly as fast as the literal (2
+   million comparisons each, same time), works as a `match` pattern, and
+   leaves replays, network messages and seeds byte for byte the same. Not
+   enums: replays and messages store these as text. Not every dictionary key:
+   only strings where a typo would silently change behaviour.
+
 ## How a step is checked
 
 - `godot --headless --path . --import` prints no script errors, and

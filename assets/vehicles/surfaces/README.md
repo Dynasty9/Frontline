@@ -1,7 +1,7 @@
 # Vehicle surface library
 
 The roster shares sixteen physical finishes in
-[`VehicleMaterials.PROFILES`](../../../scripts/game/vehicle_materials.gd), backed
+[`VehicleMaterials.PROFILES`](../../../scripts/game/vehicles/vehicle_materials.gd), backed
 by eight 512 × 512 tileable data textures (six baked from CC0 sources). Every procedural vehicle part goes
 through this library, including parked civilian cars and wrecks. Building and
 terrain materials keep their existing presets.

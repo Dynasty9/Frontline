@@ -3,7 +3,7 @@
 Popular language models each write a bot that commands one side of a Frontline battle. Every week the bots play
 a round robin, best of three, headless, and the results make a public leaderboard with every game kept to be watched again.
 
-This document is the design and the manual. The game side (the bot API: `scripts/game/bot_api.gd` and
+This document is the design and the manual. The game side (the bot API: `scripts/game/bots/bot_api.gd` and
 `bot_view.gd`, part of the game itself), the runner (`tools/arena/run.mjs`), the example bots and the MCP server
 that models build with are built, and so is the weekly round on GitHub Actions (`.github/workflows/arena.yml`). Each entry comes from a
 model working in a coding agent on its normal subscription, given the same brief (`tools/arena/BRIEF.md`), so the
@@ -209,7 +209,7 @@ came at (`World.battle_ticks`). Files from before that (a first line with the co
 with) still play. A 10-minute battle is about 9 KB of orders, against 36 MB
 for a recording of it.
 
-`--play-orders=FILE` plays the battle again from it (`scripts/game/order_feed.gd`): set up the same, and every order
+`--play-orders=FILE` plays the battle again from it (`scripts/game/core/order_feed.gd`): set up the same, and every order
 given at the start of the tick after the one it came in. Watched in a window it is simply the battle; in the game,
 **Replays** in the menu opens an orders file as well as a recording folder. Headless with `--record-replay=FOLDER`
 it makes the recording the website's browser viewer plays (docs/REPLAYS.md), for any battle that should be online.
@@ -297,7 +297,7 @@ lists every battle with its record to download and open from Replays in the game
 
 Built and tested:
 
-- The bot API in the game (`--bot-api`, `--bot-sides`, `FL_BOT_TOKENS`; `scripts/game/bot_api.gd` serving
+- The bot API in the game (`--bot-api`, `--bot-sides`, `FL_BOT_TOKENS`; `scripts/game/bots/bot_api.gd` serving
   `bot_view.gd`): `hello`, `status`, `rules`, `observe`, `act`, `spot`, `score`, and the referee's `finish`, on a
   battle running at its own pace. The test port has the same view (`load {battle, bot_sides, names}`, `observe`,
   `act`, ...) for tests that step time.

@@ -17,7 +17,7 @@ func _process(dt: float) -> void:
 	super._process(dt)
 	if not is_instance_valid(world) or not world.loaded or not world.srv: return
 	if worker == null:
-		soldier_script = GameScripts.load_script("res://scripts/game/soldier.gd")
+		soldier_script = GameScripts.load_script("res://scripts/game/soldiers/soldier.gd")
 		var at := Vector3(40, 0, 40)
 		var work = world.spawn("structure", {"skind":"sandbags", "team":0, "pos":at + Vector3(0,0,-2), "built":false, "progress":0.0})
 		worker = world.spawn("soldier", {"utype":"rifleman", "team":0, "pos":at})

@@ -23,7 +23,7 @@ Everything public (players, boards, battles) comes from the
 matchmaker's public routes (`src/lib/players.ts`; `matchmaker/src/players.js`), fetched with TanStack Query, so going
 back to a page is instant; the matchmaker and the browser keep each answer for half a minute. A battle's report is
 read the way the game reads it: `src/lib/report.ts` has the game's rating and score formulas (keep them in step with
-`scripts/game/battle_stats.gd`). Signed out, its **Sign in** opens the sign-in dialog over whatever page you're on; so does the ranks page's.
+`scripts/game/core/battle_stats.gd`). Signed out, its **Sign in** opens the sign-in dialog over whatever page you're on; so does the ranks page's.
 Signing in keeps the current page and invitation. GitHub still returns to the allow-listed root callback; this tab saves a local return path alongside the PKCE verifier, validates it, and restores it without changing the game sign-in flow. The
 `frontline://` scheme is registered by the game on its first launch; a link it doesn't know (like `open`) still
 starts it, or brings a running copy to the front. The browser says nothing when no program takes a link, so Launch
@@ -188,7 +188,7 @@ prove the latest deployment succeeded.
 `/battles` lists live broadcasts and recordings; `/watch/:id` embeds the actual Godot observer. Build `Dockerfile.web` with repository-root context to include the browser export at `/game/`. A local Vite build needs the complete source checkout and reports the viewer unavailable until the browser export is installed. See [recording deployment](../docs/REPLAYS.md).
 
 The **Field Manual** (`/manual`) reads the literal game tables in `scripts/autoload/defs.gd` and
-`scripts/game/vehicle_roster.gd` at build time (`src/lib/manual.ts`): soldiers, squads, the weapons something carries,
+`scripts/game/vehicles/vehicle_roster.gd` at build time (`src/lib/manual.ts`): soldiers, squads, the weapons something carries,
 vehicles (built, called in as air support, automatic supply, and the Field Manual's reference garage), buildings,
 fire support and upgrades, with the figures and labels the in-game manual works out (`scripts/ui/field_manual.gd`).
 Keep the source checkout available when building the site; Docker copies these two inputs explicitly. Its unit test

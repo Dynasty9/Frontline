@@ -1,4 +1,4 @@
 {
-  "scripts/game/mission_director.gd": 1,
+  "scripts/game/missions/mission_director.gd": 1,
   "tests/unit/replay_compatibility.gd": 2
 }

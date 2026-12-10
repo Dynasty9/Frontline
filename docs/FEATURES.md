@@ -68,7 +68,7 @@ they're doing). The observer bar at the top has pause, speed (0.25x to 4x), dire
 
 ## Photo mode
 
-**F9** (Settings > Controls) opens photo mode in any battle, a replay or while spectating (`scripts/game/photo_mode.gd`,
+**F9** (Settings > Controls) opens photo mode in any battle, a replay or while spectating (`scripts/game/player/photo_mode.gd`,
 its panel `scripts/ui/photo_panel.gd`):
 
 - **The action holds still** in a solo battle or offline, the way the pause key holds it (the director's speed,
@@ -344,7 +344,7 @@ batched debris still run in shaders; explosions, muzzle flashes and fires don't 
 
 ## God mode
 
-The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/god_mode.gd`, its
+The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/player/god_mode.gd`, its
 panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
 list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
 Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
@@ -531,7 +531,7 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
 - **End:** the report adds the waves held, the bosses destroyed, the level and the points earned (and a new best);
   an endless run ends as "Run over", not failed.
 
-The code: `scripts/game/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
+The code: `scripts/game/missions/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
 `scripts/ui/holdout_perks.gd` and `scripts/ui/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
 
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
@@ -549,15 +549,15 @@ The mission report records optional objectives separately from required completi
   whoever has the most. If everyone leaves, the mission's autopilot (the same one the automated tests use) keeps playing.
 - The end screen says what happened and what it cost (time, objectives, men lost, enemy killed), with **Try Again**.
 
-The code: `scripts/game/mission_director.gd` (the machinery), `scripts/game/missions.gd` (the content),
-`scripts/game/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
+The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/missions.gd` (the content),
+`scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
 
 ### The adviser (Play vs AI)
 
-The **adviser** (Play vs AI, `scripts/game/adviser.gd`) fills the objectives panel when there's no mission:
+The **adviser** (Play vs AI, `scripts/game/missions/adviser.gd`) fills the objectives panel when there's no mission:
 up to two suggestions in the same lettered style ("Take the village of X", the nearest towns nobody holds,
 then the enemy's), ringed on the ground and marked on the minimap in the optional colour. Under them, now and
 then, a quiet word: supply over 400 unspent for 90 s, squads of yours with no orders and nothing to shoot for
@@ -575,7 +575,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
 
 ## The systems
 
-**Soldier AI** (`scripts/game/soldier.gd`, `soldier_brain.gd`, `bt.gd`, `combat.gd`)
+**Soldier AI** (`scripts/game/soldiers/soldier.gd`, `soldier_brain.gd`, `bt.gd`, `combat.gd`)
 - **Priority decisions govern each man** (`soldier_brain.gd`): reflexes come first, most urgent first;
   then, if he's free, the fight. Direct checks avoid dispatching a tree of callbacks for every soldier.
   The action that won is kept on the soldier (`bt_path`) for debugging and the stats.
@@ -602,7 +602,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   no enemy about he just opens it. A blast next to it blows it in. Door state is replicated to every client.
 - **Behind cover with nothing happening** a man is up over the top keeping watch, weapon on the wall - not
   curled up behind it. The first round that cracks past and he's down.
-- **Fighting positions** (`scripts/game/cover.gd`): every wall, sandbag line, car, crate stack, wreck, rubble
+- **Fighting positions** (`scripts/game/ai/cover.gd`): every wall, sandbag line, car, crate stack, wreck, rubble
   heap, window sill, nest and trench generates anchors along its faces - where a man stands, which way he
   faces, how high the barrier is there and what it's made of. How he fights from it follows from the height:
   prone behind a low lip (under 0.6 m), kneeling behind sandbags, a car or a garden wall (to 1.1 m),
@@ -645,7 +645,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
 - FPV drones: soldiers hear them coming, shout, try to shoot them down, and dive at the last second.
 - Downtime: after a quiet spell men get bored. They chat in pairs and rib each other (two-way banter, then a
   laugh), have a smoke, sit down, stretch, check their rifles or scan the horizon. Anything at all ends it.
-- **Who each man is** (`scripts/game/personality.gd`). Every man has a background (Coalition: farm boy, city
+- **Who each man is** (`scripts/game/soldiers/personality.gd`). Every man has a background (Coalition: farm boy, city
   kid, college grad, career soldier, tradesman, reservist; Rebels: shepherd, street kid, student, old fighter,
   shopkeeper, villager) that sets where four inclinations start: *nerve* (how fast fire pins him and he shakes
   it off, when he gives up alone), *drive* (popping up under fire, the breath he takes at a door, running out
@@ -661,7 +661,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   the animals are each player's own, so it happens where one is there to be shot. The personality is one int
   per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
   detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
-- **Squad veterancy** (`scripts/game/veterancy.gd`). A squad earns experience from what its men do (8 for an
+- **Squad veterancy** (`scripts/game/soldiers/veterancy.gd`). A squad earns experience from what its men do (8 for an
   enemy put down, 30 for a vehicle knocked out) and 12 for every firefight it comes through, and ranks up at 60,
   160 and 320: Blooded, Veteran, Elite. Each rank: +5% accuracy, +4 suppression before a man is pinned, +3
   resting morale and 10% slower morale drain. The rank is the squad's, so replacements share it. Its side is
@@ -681,7 +681,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
   a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
   cross (mercy).
-- **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
+- **Village dogs and cats** (`scripts/game/map/pet.gd`). Two to four round every village and town, nobody's side.
   They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
   man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
   own man crouched still beside one for two seconds does too. Three meals (four for a cat) from one man and it
@@ -845,7 +845,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   or the battery behind the lines) put a star shell up, aimed a little upwind so it drifts over the spot.
 - **Watchtowers** see over the hedges and roofs: 85 m, and 115 m with a lookout up it (any idle soldier beside it
   climbs up). Placing one shows both rings; selecting one shows what it sees now.
-- **High places to fight from** (`scripts/game/vantage.gd`): the roof of the parish church's tower behind its
+- **High places to fight from** (`scripts/game/structures/vantage.gd`): the roof of the parish church's tower behind its
   battlements, the gallery of the clock tower that stands on many town squares, the catwalk round the water
   tower's tank, the deck of the radar mast on the highest open ground out of town, and the flat roof of about half
   the flat-roofed houses, by a caged steel ladder up the back wall. Each holds four men, one at the middle of each
@@ -858,7 +858,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   up it (the gunner first, then the riflemen); an AI squad holding ground with a free tower within 40 m puts its
   best shot up it of its own accord. The railings on the radar deck and the water tower's catwalk are an old
   radio mast's: angle-iron posts and rails, each panel laced with flat bar in a zigzag
-  (`scripts/game/building_railing.gd`).
+  (`scripts/game/structures/building_railing.gd`).
 - **Drones.** The Coalition's AR-2 Darter and the Rebels' AR-2 Tayran are cheap quadcopters from the Helipad (from
   the start) that circle where they're sent and show 70 m round them; the armed MQ-12 Falcon and KH-3A Fenghuang see 75 m.
   Selecting a drone or recon vehicle shows its sight ring.
@@ -3390,7 +3390,7 @@ This is an opt-in evaluation, not a complete production animation library. Autho
 ### Taking a vehicle's controls
 
 Any vehicle on your side can be driven, flown or steered by hand, the supply haulers that otherwise run themselves
-included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
+included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
 
 - **Taking and handing back.** Select one vehicle and press M. Its crew drop what they were doing, orders pass it
   by, and nothing fires unless you fire it. F, M or Esc hands it back where it stands (or flies) and the crew carry
@@ -3520,7 +3520,7 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
 
 ### The commander
 
-Each player has one soldier who is himself: his commander (`scripts/game/commander_body.gd`, `commander_view.gd`,
+Each player has one soldier who is himself: his commander (`scripts/game/player/commander_body.gd`, `commander_view.gd`,
 `scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
 paratroopers', `paradrop.gd`).
 

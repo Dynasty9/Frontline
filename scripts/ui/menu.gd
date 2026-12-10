@@ -1572,6 +1572,24 @@ func open_link(url: String) -> void:
 				_find_match()
 		"join":
 			_join_by_id(String(what[1]))
+		"watch":
+			_watch_online(String(what[1]))
+
+
+## A battle from the website, watched: its orders fetched from online, then played again.
+func _watch_online(key: String) -> void:
+	_close_panels()
+	dialog.begin("Watching", "A battle from a link")
+	dialog.step("Fetching the battle")
+	var path: String = await Online.orders.fetch(key)
+	if path.is_empty():
+		dialog.fail("Couldn't fetch that battle", String(Online.orders.error))
+		return
+	var why: String = get_tree().root.get_node("Main").watch_orders(path)
+	if why.is_empty():
+		dialog.close()
+	else:
+		dialog.fail("Can't play that battle", why)
 
 
 ## Join a listed battle by its id. The list asked for is this build's version

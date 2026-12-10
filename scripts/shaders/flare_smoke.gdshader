@@ -43,7 +43,7 @@ varying vec3 sky_negative;
 varying vec3 v_air;  // the battle's lights on this puff (AirLights)
 varying vec3 v_al;  // and where they come from, in the puff's own frame
 varying float v_local;  // the share of local_light reaching this puff
-#include "res://scripts/game/air_lights.gdshaderinc"
+#include "res://scripts/game/fx/air_lights.gdshaderinc"
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
 #else

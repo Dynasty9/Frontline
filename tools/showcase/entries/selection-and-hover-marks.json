@@ -4,7 +4,7 @@
   "medium": "still",
   "stage": "python tools/launch.py look (High, 1600x900, hidden desktop) and web (Compatibility, per-vertex) on --scenario=marks --static --play --team=0 --seed=3: a static stage of three rifle squads (one behind a house), an MG team, an IFV, a tank and a Rebel cell in sight, all holding fire.",
   "rationale": "The change is how the selection and the hover read in a still frame, at the command height and close up, so matched before/after stills from the same stage, seed and camera show it; extra stills cover an enemy under the cursor, a squad behind a house, a vehicle under the cursor, night and the browser renderer.",
-  "source_ref": "dines/unit-select-hover-41a9e9 (Godot 4.7.2, Windows). Before: origin/main 0acff0d8 with only this branch's stage scenario and shot switches applied (scripts/main.gd, scripts/game/mapgen.gd).",
+  "source_ref": "dines/unit-select-hover-41a9e9 (Godot 4.7.2, Windows). Before: origin/main 0acff0d8 with only this branch's stage scenario and shot switches applied (scripts/main.gd, scripts/game/map/mapgen.gd).",
   "capture": {
     "common": "--scenario=marks --static --play --team=0 --seed=3 --select-near=-14,4;26,-16;-16,-10 --hover=squad --hover-near=4,6 --shot-at=6 --quit-after=7",
     "command": "--focus=0,-4 --zoom=55 --pitch=-52 (look; night adds --mood=night; browser: web profile)",

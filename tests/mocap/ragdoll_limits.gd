@@ -47,8 +47,8 @@ func _ready() -> void:
 		if arg.begins_with("--impact-at="): impact_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--impact-kind="): impact_kind = int(arg.get_slice("=", 1))
 	if sample_pose == "rifle_run":
-		load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-		native_driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+		native_driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 		native_driver.setup(soldier)
 		native_driver.advance(0.0, Vector3.ZERO, false, true)
 	elif sample_pose in ["gameplay_prone", "gameplay_crouch", "gameplay_lean", "gameplay_peek"]:
@@ -58,8 +58,8 @@ func _ready() -> void:
 		soldier.bind_procedural(proxy)
 		proxy.root.hide()
 		proxy.skinned = soldier
-		load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-		proxy.rifle_driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+		proxy.rifle_driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 		proxy.rifle_driver.setup(soldier)
 		unit = Soldier.new()
 		unit.model = proxy
@@ -68,7 +68,7 @@ func _ready() -> void:
 		for child in get_children():
 			if child is StaticBody3D: child.collision_layer = PhysicsFx.L_GROUND
 	elif sample_pose == "prone":
-		load("res://scripts/game/mixamo_clips.gd").install(soldier)
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier)
 		var clip := "mixamo_transition__Rifle_Kneel_To_Prone"
 		soldier.native_player.play(clip)
 		soldier.native_player.seek(1.9, true)
