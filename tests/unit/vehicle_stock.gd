@@ -84,6 +84,21 @@ func test_stocked_and_piecewise_vehicle_models_are_the_models_built_at_once() ->
 		b.k.root.free()
 		whole.root.free()
 
+	# 4. Begun in slices and then wanted at once (VehicleModels.finish_spares
+	# as a battle starts): the slice's thread finishes it, and it's the model
+	# built at once, not its parts listed twice over.
+	Mats._baked.clear()
+	var half := VehicleModels.start("tank", -1, 16, false)
+	if half.step(300):
+		return fail("a tank's parts listed in 0.3 ms: the test needs a slower start")
+	half.step(-1)
+	Mats._baked.clear()
+	var at_once := VehicleModels.build("tank", -1, 16, false)
+	if signature(half.k.root) != signature(at_once.root):
+		return fail("a tank begun in slices and finished at once isn't the model built at once")
+	half.k.root.free()
+	at_once.root.free()
+
 
 ## Everything about a model that draws: its nodes in order, where they are,
 ## their meshes' data, materials, shadows, distances and instance values.

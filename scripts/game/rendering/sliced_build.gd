@@ -19,6 +19,15 @@ extends RefCounted
 
 static var enabled := OS.get_environment("FL_SLICED_BUILD") != "0" and not OS.has_feature("nothreads")
 
+
+## Whether a build may go in slices now (asked on the main thread). Not where
+## the renderer shares the main thread (--render-thread safe): a slice that
+## asks the renderer for anything waits for the main thread to pass it on,
+## and the main thread is waiting for the slice. That hung a battle's
+## loading for good.
+static func allowed() -> bool:
+	return enabled and not RenderingServer.is_on_render_thread()
+
 var thread := Thread.new()
 var go := Semaphore.new()
 var back := Semaphore.new()

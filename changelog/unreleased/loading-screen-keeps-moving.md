@@ -12,6 +12,10 @@ kind = "improved"
   from disk a second time partway through the loading screen.
 - Joining a battle, the sky, the ground, the camera and the interface are set up a piece at a time, so the
   loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
+- The battle's smoke, fire and crater textures and the distant woods are prepared while the menu is up, instead of
+  holding up the loading screen.
+- The soldiers' animations are fitted to them a few at a time behind the loading screen, instead of in one go
+  that froze it for almost half a second.
 - The battlefield's old trenches are traced in the background as the battle loads, and so is every trench dug
   during the battle, which used to stop the game for a moment each time.
 - The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no

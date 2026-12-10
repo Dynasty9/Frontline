@@ -52,9 +52,13 @@ var _next_sig_ms := 0
 var _static_dirty := true
 var _baking := false
 var _bake_generation := 0
-var _slice_us := 0  # when the bake's current slice of a frame began
-const FIRST_SLICE_US := 25000  # the first bake, behind the loading screen (warm): done in a few frames
-const SLICE_US := 1000  # a rebake in battle
+# The ground and roads are painted on a worker (a few hundred milliseconds of
+# pixels: a 238 ms frame two seconds into a battle on the PC, in Tracy).
+var _ground_task := -1
+var _ground_gen := 0  # bumped whenever the ground has to be painted again
+var _task_gen := 0  # the one the task under way paints
+var _task_base: Image
+var _task_ground: Image
 var _hover := Vector2(-1, -1)
 var _xf := Transform2D.IDENTITY  # map pixels -> the control (turning with the camera when set to)
 var _fight := {}  # grid cell -> where men are firing in it, rebuilt each redraw
@@ -104,6 +108,7 @@ func rebake(all := false) -> void:
 	if all:
 		_base = null
 		_ground = null
+		_ground_gen += 1
 	_static_dirty = true
 	_bake_generation += 1
 
@@ -237,47 +242,70 @@ func _update_xf() -> void:
 
 # --- baking -------------------------------------------------------------------------------
 
-## (the loading screen, once the battle has loaded) Starts the first bake, a
-## slice of each frame, so the map is ready as the curtain lifts instead of
-## painted in one go on the first frame the HUD draws. True once it is.
-func warm() -> bool:
-	if _static != null and not _baking:
-		return true
-	if hud == null or hud.world == null or hud.world.client_loading():
-		return false
-	if not _baking:
-		_bake_static()
-	return false
-
-
-## Waits for the next frame once this slice of the bake has run its time.
-func _pause() -> void:
-	if Time.get_ticks_usec() - _slice_us < (FIRST_SLICE_US if _static == null else SLICE_US):
+## The ground and the roads, painted on a worker from copies of what they're
+## painted from (the main thread meanwhile draws the last map it had).
+func _start_ground() -> void:
+	var w := hud.world
+	var at: Atmosphere = w.atmo
+	if _base == null and (at == null or at.biome_img == null):
 		return
-	if hud and hud.world:
-		hud.world.vp("minimap baking", _slice_us)
-	await get_tree().process_frame
-	_slice_us = Time.get_ticks_usec()
+	var roads: Array = []
+	for t in 3:
+		roads.append((w.roads[t] as Array).duplicate())
+	var mask: Image = (w.water.mask as Image).duplicate() if w.water and w.water.mask and _base == null else null
+	var slopes: PackedFloat32Array = w.terrain.slopes
+	_task_gen = _ground_gen
+	_ground_task = WorkerThreadPool.add_task(_paint_ground.bind(_base, at.biome_img if at else null, w.terrain.landform, slopes, mask, roads), false, "minimap ground")
+
+
+## (on the worker) Only values of its own, typed (AGENTS.md, Worker threads).
+func _paint_ground(base: Image, biome: Image, relief: Landform, slopes: PackedFloat32Array, mask: Image, roads: Array) -> void:
+	if base == null:
+		base = _base_of(biome, relief, slopes, mask)
+	_task_base = base
+	_task_ground = _ground_of(base, roads)
+
+
+## The painted ground, once it's ready: true when there is one.
+func _take_ground() -> bool:
+	if _ground != null:
+		return true
+	if _ground_task < 0:
+		_start_ground()
+		return false
+	if not WorkerThreadPool.is_task_completed(_ground_task):
+		return false
+	WorkerThreadPool.wait_for_task_completion(_ground_task)
+	_ground_task = -1
+	if _task_gen != _ground_gen:
+		return false  # (painted from what has changed since: again)
+	_base = _task_base
+	_ground = _task_ground
+	_task_base = null
+	_task_ground = null
+	if _static == null:
+		_static = ImageTexture.create_from_image(_ground)  # (till the woods and houses are on it)
+	return true
+
+
+func _exit_tree() -> void:
+	if _ground_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_ground_task)
+		_ground_task = -1
 
 
 ## The ground (from the same noise the ground shader uses) and the water.
-func _make_base() -> void:
-	var w := hud.world
-	var at: Atmosphere = w.atmo
-	if at == null or at.biome_img == null:
-		return
+static func _base_of(biome: Image, relief: Landform, slopes: PackedFloat32Array, mask: Image) -> Image:
 	var n := 128
 	var mpp := MapDims.SIZE / n  # metres per pixel
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
 	for y in n:
-		await _pause()
 		for x in n:
 			var wp := Vector3((x + 0.5) * mpp - MapDims.HALF, 0, (y + 0.5) * mpp - MapDims.HALF)
-			var g := at.grass_amount(wp)
-			var b := at.biome_at(wp)
+			var g := Atmosphere.grass_amount_of(relief, slopes, biome, wp)
+			var b := Atmosphere.biome_of(biome, wp)
 			var c := Color(0.37, 0.32, 0.23).lerp(Color(0.25, 0.34, 0.16), g)
 			c = c.lerp(Color(0.34, 0.34, 0.21), clampf((b - 0.45) * 2.0, 0.0, 0.35) * g)
-			var relief: Landform = w.terrain.landform
 			if relief.peak > 1.0:
 				var elevation := relief.height(wp)
 				var slope := relief.slope(wp)
@@ -287,31 +315,24 @@ func _make_base() -> void:
 				c = c.darkened(clampf(0.1 + shade * 0.3, 0.0, 0.45))
 			img.set_pixel(x, y, c.darkened(0.1))
 	img.resize(N, N, Image.INTERPOLATE_BILINEAR)
-	if w.water and w.water.mask:
+	if mask != null:
 		# the sea, the river and the ponds; sand and mud along their shores
-		var wm: Image = w.water.mask.duplicate()
+		var wm: Image = mask.duplicate()
 		wm.resize(N, N, Image.INTERPOLATE_BILINEAR)
 		for y in N:
-			if (y & 15) == 0:
-				await _pause()
 			for x in N:
 				var c := wm.get_pixel(x, y)
 				if c.a > 0.5:
 					img.set_pixel(x, y, Color(0.12, 0.2, 0.22).lerp(Color(0.05, 0.11, 0.16), c.r).lerp(Color(0.1, 0.22, 0.27), c.b * 0.5))
 				elif c.g > 0.3:
 					img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color(0.5, 0.45, 0.32) if c.b > 0.5 else Color(0.3, 0.26, 0.18), 0.6))
-	_base = img
+	return img
 
 
 ## The roads over the ground: the main roads light with a dark edge so they
 ## read against fields and woods, the supply tracks thinner.
-func _make_ground() -> void:
-	var w := hud.world
-	if _base == null:
-		await _make_base()
-	if _base == null:
-		return
-	var img: Image = _base.duplicate()
+static func _ground_of(base: Image, roads: Array) -> Image:
+	var img: Image = base.duplicate()
 	var k := N / MapDims.SIZE  # pixels per metre
 	for pass_i in 2:
 		for t in 3:
@@ -322,9 +343,8 @@ func _make_ground() -> void:
 			var half := (2 if pass_i == 0 else 1) if main else 0
 			var wd := half * 2 + 1 if main else 2
 			var col := C_ROAD_EDGE if pass_i == 0 else (C_ROAD if main else C_TRACK)
-			for poly in w.roads[t]:
-				var pts: PackedVector3Array = poly
-				await _pause()
+			for poly: PackedVector3Array in roads[t]:
+				var pts := poly
 				for i in range(pts.size() - 1):
 					var a := pts[i]
 					var b := pts[i + 1]
@@ -334,7 +354,7 @@ func _make_ground() -> void:
 						var px := int((p.x + MapDims.HALF) * k)
 						var pz := int((p.z + MapDims.HALF) * k)
 						img.fill_rect(Rect2i(px - half, pz - half, wd, wd), col)
-	_ground = img
+	return img
 
 
 ## Woods, then houses: each house's floor as its footprint, light where the
@@ -344,16 +364,13 @@ func _bake_static() -> void:
 	if _baking:
 		return
 	var w := hud.world
-	_baking = true
-	var t0 := Time.get_ticks_usec()
-	_slice_us = t0
-	if _ground == null:
-		await _make_ground()
-	if _ground == null:
-		_baking = false
+	if not _take_ground():
 		return
+	_baking = true
 	var generation := _bake_generation
 	var structures := w.structures.duplicate()
+	var t0 := Time.get_ticks_usec()
+	var slice := t0
 	var visited := 0
 	var img: Image = _ground.duplicate()
 	var k := N / MapDims.SIZE
@@ -364,8 +381,10 @@ func _bake_static() -> void:
 	var buildings: Array = []
 	for st in structures:
 		visited += 1
-		if (visited & 127) == 0:
-			await _pause()
+		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
+			w.vp("minimap baking", slice)
+			await get_tree().process_frame
+			slice = Time.get_ticks_usec()
 		if not is_instance_valid(st) or st.gone or st.team >= 0:
 			continue
 		match st.skind:
@@ -383,8 +402,10 @@ func _bake_static() -> void:
 				buildings.append(st)
 	for st in buildings:
 		visited += 1
-		if (visited & 127) == 0:
-			await _pause()
+		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
+			w.vp("minimap baking", slice)
+			await get_tree().process_frame
+			slice = Time.get_ticks_usec()
 		if not is_instance_valid(st) or st.gone:
 			continue
 		if st.skind == "floor":
@@ -397,7 +418,7 @@ func _bake_static() -> void:
 	_static = ImageTexture.create_from_image(img)
 	_static_dirty = generation != _bake_generation
 	_baking = false
-	w.vp("minimap baking", _slice_us)
+	w.vp("minimap baking", slice)
 	if OS.has_environment("FL_DEBUG_MINIMAP"):
 		print("minimap: baked %d structures (%d roofs) over %.1f ms" % [structures.size(), roofs.size(), (Time.get_ticks_usec() - t0) / 1000.0])
 
@@ -453,6 +474,7 @@ func _check_bake() -> void:
 		if rs != _road_sig:
 			_road_sig = rs
 			_ground = null
+			_ground_gen += 1
 			rebake()
 		# (buildings falling in a battle change it every second or two: a fresh
 		# map every eight seconds at most is plenty, the baking a slice of
