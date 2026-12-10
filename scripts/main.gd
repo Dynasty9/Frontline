@@ -1478,7 +1478,7 @@ func _model_sheet_tick() -> void:
 	var keys: Array[String] = []
 	# (a family's models are listed in its builder, scripts/game/vehicles/vm_<family>.gd;
 	# the fixed-wing ones span several builders, which VehicleModels gathers)
-	if spec in ["nato", "csat", "indep", "civ", "heli", "boat"]:
+	if spec in ["nato", "csat", "usarmy", "russia", "indep", "civ", "heli", "boat"]:
 		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vm_%s.gd" % spec).KEYS)
 	elif spec == "plane":
 		keys.assign(GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").plane_keys())

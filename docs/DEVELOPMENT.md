@@ -219,7 +219,8 @@ game/grass.gd           instanced grass, bushes and stones
 game/mats.gd            procedural surface uber-shader, foliage, camouflage netting
 game/vehicle_models.gd  lofted procedural vehicle models (also used for wrecks and the menu); dispatches to
 game/vehicles/          the Arma 3 models by family: vm_nato, vm_csat, vm_indep (AAF), vm_civ (FIA, Syndikat,
-                        civilian), vm_heli, vm_plane, vm_boat; the support aircraft in vm_gunship (AC-130U,
+                        civilian), vm_heli, vm_plane, vm_boat; vm_usarmy and vm_russia (the US and Russian
+                        Armies' current vehicles); the support aircraft in vm_gunship (AC-130U,
                         V-44X Blackfish), vm_attack (A-10C, A-164 Wipeout) and vm_fighter (F/A-181, F-16C)
 game/vehicle_roster.gd  the Arma 3 roster (stats, behaviour, tiers, patterns) and the Field Manual's garage
 game/director.gd        observer camera and time controls
@@ -446,6 +447,7 @@ FL_DEBUG_FLARES=1 (env)                               print each illumination fl
 FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z) at battle time T (renders); FL_DEBUG_FLARES_HIDE=1
                                                       the same battle with no flare drawn (before/after pairs)
 --scenario=roster                                     every vehicle both sides can field, facing off across the map
+--scenario=modern_armour                              the US and Russian Armies' new tanks, carriers and armoured cars meet across open ground
 --scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
                                                       down, a volley, the Angara's rear and roof and an empty tray get through,
                                                       and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
@@ -528,7 +530,7 @@ FL_DEBUG_COOP=1 (env)                                 the co-commander layer's c
 FL_DEBUG_NET_WATCH=1 (env)                            print the line to the host once a second (ping, loss, the host's speed, gaps, silence)
 FL_NET_HUSH=A,B (env)                                 (a client) take nothing from the host from A s into the battle until B, to see the not-responding notice
 FL_DEBUG_MISSION=1 (env)                              print the map's features (bridges, villages, harbour) and the mission's setup
---model-sheet=KEYS|FAMILY --sheet-dir=DIR [--side=1] [--sheet-yaw=R]   turntable shots of models (nato, csat, indep, civ, heli, plane, boat, all)
+--model-sheet=KEYS|FAMILY --sheet-dir=DIR [--side=1] [--sheet-yaw=R]   turntable shots of models (nato, csat, usarmy, russia, indep, civ, heli, plane, boat, all)
 --soldier-sheet=PATH [--sheet-team=0|1] [--sheet-view=front|back|rts] [--sheet-pose=idle|shoot|run|mix]
                                                       every kind of soldier lined up in daylight, saved as PATH
   [--sheet-unit=TYPE --sheet-seed=N | --sheet-seeds=N] [--sheet-stats]   one man turned four ways (or N men of
