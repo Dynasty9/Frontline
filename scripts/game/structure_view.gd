@@ -1067,29 +1067,29 @@ func unmerged_reasons() -> Dictionary:
 	for st in world.structures:
 		if not is_instance_valid(st) or st.gone or st.model == null or not st.view_active or not (st.skind in BATCHED_KINDS) or _draw_members.has(st.eid):
 			continue
-		var why := "other"
+		var reason := "other"
 		if _draw_broken.has(st.eid):
-			why = "changed"
+			reason = "changed"
 		elif st.team >= 0:
-			why = "owned"
+			reason = "owned"
 		elif not st.built:
-			why = "unbuilt"
+			reason = "unbuilt"
 		elif st.burnt or st.burn > 0.0:
-			why = "burning"
+			reason = "burning"
 		elif st._char > 0.0:
-			why = "scorched"
+			reason = "scorched"
 		elif st.toss != null:
-			why = "tossed"
+			reason = "tossed"
 		elif _draw_waiting.has(_draw_cell(st)) or _draw_waiting.has(Vector3i(_draw_cell(st).x, _draw_cell(st).y, int(_late_blocks.get(_draw_cell(st), 0)) + 1)):
-			why = "waiting"
+			reason = "waiting"
 		else:
 			for m in st.model.find_children("*", "MeshInstance3D", true, false):
 				var mesh := (m as MeshInstance3D).mesh
 				for i in (mesh.get_surface_count() if mesh else 0):
 					var mat := (m as MeshInstance3D).get_active_material(i) as ShaderMaterial
 					if mat and mat.get_shader_parameter("local_space") == true:
-						why = "local_space"
+						reason = "local_space"
 		var row: Dictionary = out.get(st.skind, {})
-		row[why] = int(row.get(why, 0)) + 1
+		row[reason] = int(row.get(reason, 0)) + 1
 		out[st.skind] = row
 	return out

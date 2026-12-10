@@ -7756,18 +7756,18 @@ func _share_in(v: Variant) -> Variant:
 	return v
 
 
-func _share_set(name: StringName, v: Variant) -> void:
-	var cur: Variant = get(name)
+func _share_set(prop: StringName, v: Variant) -> void:
+	var cur: Variant = get(prop)
 	if cur is Array and (cur as Array).is_typed():
 		var t: Array = (cur as Array).duplicate()
 		t.assign(v)
-		set(name, t)
+		set(prop, t)
 	elif cur is Dictionary and (cur as Dictionary).is_typed():
 		var t: Dictionary = (cur as Dictionary).duplicate()
 		t.assign(v)
-		set(name, t)
+		set(prop, t)
 	else:
-		set(name, v)
+		set(prop, v)
 
 
 ## This wall's model as a copy of its shape's, if one's been built. True if so.
@@ -7778,8 +7778,8 @@ func _shared_model(key: int) -> bool:
 	model = Mats.copy_tree((got as Array)[0])
 	add_child(model)
 	var left: Dictionary = (got as Array)[1]
-	for name: StringName in left:
-		_share_set(name, _share_in(left[name]))
+	for prop: StringName in left:
+		_share_set(prop, _share_in(left[prop]))
 	return true
 
 
@@ -7791,9 +7791,9 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 	_share_fail = get_child_count() != children + 1  # (the model)
 	var left := {}
 	var after := _share_vars()
-	for name: StringName in after:
-		if not before.has(name) or typeof(before[name]) != typeof(after[name]) or before[name] != after[name]:
-			left[name] = _share_out(after[name])
+	for prop: StringName in after:
+		if not before.has(prop) or typeof(before[prop]) != typeof(after[prop]) or before[prop] != after[prop]:
+			left[prop] = _share_out(after[prop])
 	if _share_fail:
 		if OS.has_environment("FL_DEBUG_SHARE"):
 			print("SHARE fail %s children %d->%d left=%s" % [skind, children, get_child_count(), left.keys()])

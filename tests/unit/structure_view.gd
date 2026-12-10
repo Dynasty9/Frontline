@@ -189,14 +189,14 @@ func test_loading_waits_for_near_scenery_and_later_pieces_fade_in() -> void:
 	view.add(off)
 	check(view.resident.has(1) and view.pending.has(1), "the far piece is in view, waiting to be built")
 	check(not view.warming(), "a piece beyond LOAD_NEAR doesn't hold the loading screen up")
-	var near := ViewStub.new()
-	near.eid = 2
-	near.position = Vector3(StructureView.LOAD_NEAR - 50.0, 0, 0)
-	near.view_active = false
-	view.add(near)
+	var near_st := ViewStub.new()
+	near_st.eid = 2
+	near_st.position = Vector3(StructureView.LOAD_NEAR - 50.0, 0, 0)
+	near_st.view_active = false
+	view.add(near_st)
 	check(view.warming(), "a piece within LOAD_NEAR does")
-	view.remove(near)
-	near.free()
+	view.remove(near_st)
+	near_st.free()
 	world.loaded = true
 	view._take(1)  # (as the battle's own pass takes it, to build)
 	off.model = Node3D.new()
