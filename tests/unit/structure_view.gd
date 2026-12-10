@@ -6,6 +6,11 @@ class ViewStub extends Structure:
 		if value:
 			builds += 1
 
+	# (a stub has no model to build, in slices or otherwise: a slice's thread
+	# started for each one ran the frame past its budget on a busy runner)
+	func can_slice_model() -> bool:
+		return false
+
 func test_only_nearby_scenery_delays_loading_and_scenery_follows_the_camera() -> void:
 	var world := World.new()
 	var view := StructureView.new()
