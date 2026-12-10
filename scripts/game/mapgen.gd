@@ -62,6 +62,11 @@ func _init(w: World) -> void:
 
 
 func generate() -> void:
+	# a premade battlefield is laid out as its file says (PremadeGround)
+	var premade := PremadeMap.find(String(world.settings.get("map", "")))
+	if not premade.is_empty():
+		await PremadeGround.lay(self, premade)
+		return
 	var r := world.rules
 	var H := MapDims.HALF
 	var k := H / 128.0  # how much bigger than the original 256 m field each way

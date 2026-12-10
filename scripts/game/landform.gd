@@ -85,7 +85,114 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 				var bedding := h / 14.0 + wx * 0.006 + wz * 0.003 + fracture * 1.4
 				var shelf := (smoothstep(0.22, 0.78, fposmod(bedding, 1.0)) - fposmod(bedding, 1.0)) * 14.0
 				heights[i] = maxf(0.0, h + (shelf * 0.65 + fracture * 11.0) * smoothstep(12.0, 45.0, h))
-	if fractured:
+	_weather(seed_value, roads, water, settlements, fractured, fractured)
+
+
+## (a premade map) The ground as its maker drew it: hills, ridges and plateaus
+## (`shapes`, each {"kind", "h", and "c" + "r" or "pts" + "w"}) on a level
+## valley floor, their faces broken by the same ridged rock as the generated
+## mountains (`detail`, 0 smooth to 1 as craggy as those), then weathered,
+## graded under the roads, water and towns and cut by rain like any other.
+## The rock's grain is the same turned half round the middle (a point
+## symmetric map's two halves get the same hills).
+func generate_premade(seed_value: int, shapes: Array, detail: float, roads: Array, water, settlements: Array) -> void:
+	drainage.clear()
+	rocky = PackedFloat32Array()
+	heights.resize(n * n)
+	reserve.resize(n * n)
+	reserve.fill(1.0)
+	calm.resize(n * n)
+	calm.fill(1.0)
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value + 701
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.0045
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	noise.fractal_octaves = 6
+	noise.fractal_gain = 0.55
+	noise.domain_warp_enabled = true
+	noise.domain_warp_amplitude = 40.0
+	noise.domain_warp_frequency = 0.006
+	for z in n:
+		for x in n:
+			var wx := x * STEP - half
+			var wz := z * STEP - half
+			var p := Vector2(wx, wz)
+			var base := 0.0
+			for sh: Dictionary in shapes:
+				base = maxf(base, shape_height(sh, p))
+			if base <= 0.0:
+				heights[z * n + x] = 0.0
+				continue
+			var ridge := (noise.get_noise_2d(wx, wz) + noise.get_noise_2d(-wx, -wz)) * 0.25 + 0.5
+			heights[z * n + x] = base * (1.0 - detail * 0.35 + detail * 0.7 * ridge)
+	# jointed bedrock, as on the generated mountains, where the ground stands high
+	var joints := FastNoiseLite.new()
+	joints.seed = seed_value + 331
+	joints.frequency = 0.018
+	joints.fractal_octaves = 3
+	for z in n:
+		for x in n:
+			var i := z * n + x
+			var h := heights[i]
+			if h < 12.0:
+				continue
+			var wx := x * STEP - half
+			var wz := z * STEP - half
+			var fracture := (joints.get_noise_2d(wx, wz) + joints.get_noise_2d(-wx, -wz)) * 0.5
+			var bedding := h / 14.0 + fracture * 1.4
+			var shelf := (smoothstep(0.22, 0.78, fposmod(bedding, 1.0)) - fposmod(bedding, 1.0)) * 14.0
+			heights[i] = maxf(0.0, h + (shelf * 0.65 + fracture * 11.0) * detail * smoothstep(12.0, 45.0, h))
+	_weather(seed_value, roads, water, settlements, true, false)
+
+
+## How high one of a premade map's shapes stands at p (0 off it): a hill's
+## rounded dome, a plateau's flat top and steep shoulder, a ridge's crest
+## along its line falling away either side.
+static func shape_height(sh: Dictionary, p: Vector2) -> float:
+	var h := float(sh.h)
+	match String(sh.kind):
+		"hill":
+			var d: float = p.distance_to(sh.c) / float(sh.r)
+			if d >= 1.0:
+				return 0.0
+			return h * pow(cos(d * PI * 0.5), 2.0)
+		"plateau":
+			var d2: float = p.distance_to(sh.c)
+			var r := float(sh.r)
+			var edge := float(sh.get("edge", r * 0.35))
+			return h * (1.0 - smoothstep(r - edge, r, d2))
+		"ridge":
+			var pts: PackedVector2Array = sh.pts
+			var best := INF
+			var along := 0.0
+			var total := 0.0
+			for i in pts.size() - 1:
+				var a := pts[i]
+				var b := pts[i + 1]
+				var ab := b - a
+				var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+				var dd := p.distance_to(a + ab * t)
+				if dd < best:
+					best = dd
+					along = total + ab.length() * t
+				total += ab.length()
+			var w := float(sh.w)
+			if best >= w:
+				return 0.0
+			# (the crest falls off towards both ends of the line, so a ridge
+			# runs out into the valley rather than stopping at a wall)
+			var ends := smoothstep(0.0, w * 0.8, along) * smoothstep(0.0, w * 0.8, total - along)
+			if bool(sh.get("open", false)):
+				ends = 1.0
+			return h * pow(cos(best / w * PI * 0.5), 1.6) * ends
+	return 0.0
+
+
+## The generated ground's shared finish: rock masses (`forms`), weathering, the
+## roads', water's and towns' level ground, the valley floor's roll and rain.
+func _weather(seed_value: int, roads: Array, water, settlements: Array, fractured: bool, forms: bool) -> void:
+	if forms:
 		_place_forms(seed_value)
 	# Thermal weathering moves loose material down the steepest face, conserving volume.
 	for iteration in 6:

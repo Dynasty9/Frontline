@@ -48,6 +48,7 @@ var world
 var rng: RandomNumberGenerator
 var decor: Array = []  # [kind, pos, yaw, extra]
 var center := Vector3.ZERO
+var reach := REACH  # how far the main streets run each way from the middle (a premade city's grid is wider)
 var pieces: Array = []  # straight street pieces [a, b, main?]
 var node_dirs := {}  # Vector2i (rounded node) -> {Vector2i direction: true}
 var rect := Rect2()
@@ -161,10 +162,10 @@ func _reserve(p: Vector3, half: Vector2, yaw: float) -> void:
 
 func plan_town(c: Vector3) -> void:
 	center = c
-	rect = Rect2(c.x - REACH, c.z - REACH, REACH * 2.0, REACH * 2.0)
+	rect = Rect2(c.x - reach, c.z - reach, reach * 2.0, reach * 2.0)
 	# the two main streets cross in the middle; side streets close some of the blocks
 	for ax: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
-		var stops := [-REACH, -S, 0.0, S, REACH]
+		var stops := [-reach, -S, 0.0, S, reach]
 		for i in 4:
 			pieces.append([c + ax * stops[i], c + ax * stops[i + 1], true])
 	var ring := []
@@ -189,6 +190,69 @@ func plan_town(c: Vector3) -> void:
 			node_dirs[key][_dkey(e[1])] = true
 
 
+## (a premade map's town) A bigger place's street plan: the two main streets
+## cross in the middle and run out a block past the last side street; a side
+## street runs on every line of the grid, `blocks` (x, z) streets each way,
+## all but those `drop` names (each [x0, z0, x1, z1] in streets from the
+## middle: the grid lines' crossings it runs between).
+func plan_grid(c: Vector3, blocks: Vector2i, drop: Array = []) -> void:
+	center = c
+	var ext := Vector2(blocks.x * S + 16.0, blocks.y * S + 16.0)
+	reach = maxf(ext.x, ext.y)
+	rect = Rect2(c.x - ext.x, c.z - ext.y, ext.x * 2.0, ext.y * 2.0)
+	var dropped := {}
+	for dd: Array in drop:
+		var a := Vector2i(int(dd[0]), int(dd[1]))
+		var b := Vector2i(int(dd[2]), int(dd[3]))
+		dropped[[a, b]] = true
+		dropped[[b, a]] = true
+	for ax: int in 2:
+		var n: int = blocks.x if ax == 0 else blocks.y
+		var along := Vector3.RIGHT if ax == 0 else Vector3.BACK
+		var stops := [-(n * S + 16.0)]
+		for k in range(-n, n + 1):
+			stops.append(k * S)
+		stops.append(n * S + 16.0)
+		for i in stops.size() - 1:
+			pieces.append([c + along * float(stops[i]), c + along * float(stops[i + 1]), true])
+	# the side streets: every grid line but the main streets', a block at a time
+	for x in range(-blocks.x, blocks.x + 1):
+		for z in range(-blocks.y, blocks.y + 1):
+			if z != 0 and x < blocks.x and not dropped.has([Vector2i(x, z), Vector2i(x + 1, z)]):
+				pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3((x + 1) * S, 0, z * S), false])
+			if x != 0 and z < blocks.y and not dropped.has([Vector2i(x, z), Vector2i(x, z + 1)]):
+				pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3(x * S, 0, (z + 1) * S), false])
+	for pc in pieces:
+		var d: Vector3 = ((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()
+		for e in [[pc[0], d], [pc[1], -d]]:
+			var key := _key(e[0])
+			if not node_dirs.has(key):
+				node_dirs[key] = {}
+			node_dirs[key][_dkey(e[1])] = true
+
+
+## The town's own streets as roads: the main streets end to end, and every
+## side street.
+func grid_roads() -> Array:
+	var out := []
+	for ax: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		var lo := center
+		var hi := center
+		for pc in pieces:
+			if pc[2]:
+				for p: Vector3 in [pc[0], pc[1]]:
+					if absf((p - center).dot(ax.cross(Vector3.UP))) < 0.1:
+						if (p - center).dot(ax) < (lo - center).dot(ax):
+							lo = p
+						if (p - center).dot(ax) > (hi - center).dot(ax):
+							hi = p
+		out.append(_straight(lo, hi))
+	for pc in pieces:
+		if not pc[2]:
+			out.append(_straight(pc[0], pc[1]))
+	return out
+
+
 ## Country roads in from both HQs and both map edges, joining the main streets
 ## where they leave town; a hamlet sits on the longer side of the cross road -
 ## on a big map one on each side, and a village on the road between each HQ
@@ -197,10 +261,10 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 	var c := center
 	var edge := MapDims.HALF + 4.0
 	var big := MapDims.HALF > 200.0
-	var s_end := c + Vector3(0, 0, REACH)
-	var n_end := c - Vector3(0, 0, REACH)
-	var w_end := c - Vector3(REACH, 0, 0)
-	var e_end := c + Vector3(REACH, 0, 0)
+	var s_end := c + Vector3(0, 0, reach)
+	var n_end := c - Vector3(0, 0, reach)
+	var w_end := c - Vector3(reach, 0, 0)
+	var e_end := c + Vector3(reach, 0, 0)
 	var south := [Vector3(hq0.x + 14.0, 0, edge), hq0 + Vector3(14.0, 0, -12.0)]
 	if big:
 		var vs := TrenchNet.snap_pos((south.back() as Vector3).lerp(s_end + Vector3(0, 0, 14), 0.5))
@@ -339,7 +403,7 @@ func _lane_lines(zebras: Array[Vector3]) -> void:
 	var main_decor := decor
 	decor = _lane_decor
 	for ax: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
-		_d("street_wide", center, yaw_along(ax), Vector3(REACH * 2.0, 0.0, (ROAD_HW + PARK_LANE) * 2.0))
+		_d("street_wide", center, yaw_along(ax), Vector3(reach * 2.0, 0.0, (ROAD_HW + PARK_LANE) * 2.0))
 	for pc in pieces:
 		if not pc[2]:
 			continue
@@ -454,7 +518,7 @@ func _street_bits() -> void:
 					_d("sign_stop", node - dir * (6.0 + _arm(node, right)) + right * 4.2, Defs.yaw_of(-dir))
 	# the town's name on the way in
 	for d4: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-		var end := center + d4 * (REACH + 3.0)
+		var end := center + d4 * (reach + 3.0)
 		var right2 := (-d4).cross(Vector3.UP)
 		_d("sign_town", end + right2 * (5.0 + PARK_LANE), Defs.yaw_of(d4))
 	# a bus stop on one of the main street's outer stretches
@@ -1240,6 +1304,8 @@ func _ruin_lot(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
 ## on the pavement already (and off the drives); a stream of its own and a
 ## list of its own after the rest, so the town is as it was.
 func _street_furniture() -> void:
+	if pieces.is_empty():
+		return  # (a premade map with villages and no town: no streets to furnish)
 	var sr := RandomNumberGenerator.new()
 	sr.seed = int(absf(center.x) * 13.0) * 7919 + int(absf(center.z) * 13.0) * 31 + 71
 	var main_decor := decor
@@ -1368,7 +1434,7 @@ func _drops() -> void:
 func _water_tower() -> void:
 	for i in 24:
 		var a := rng.randf() * TAU
-		var p := TrenchNet.snap_pos(center + Vector3(cos(a), 0, sin(a)) * rng.randf_range(REACH - 6.0, REACH + 10.0))
+		var p := TrenchNet.snap_pos(center + Vector3(cos(a), 0, sin(a)) * rng.randf_range(reach - 6.0, reach + 10.0))
 		if mg._is_free(p, Vector2(3.2, 3.2), 0.0, 0.5) and _road_dist(p, 9.0) > 8.0:
 			# (a structure, not street furniture: men climb it, Vantage)
 			mg._spawn("water_tower", p, TrenchNet.snap_yaw(a), -1, {"size": Vector3(5.6, 13.7, 5.6)})
@@ -1537,7 +1603,7 @@ func church() -> void:
 			var p := poly[i]
 			var out := cr.randf() < 0.5
 			var dc := Defs.flat(p - center).length()
-			if dc < REACH - 6.0 or dc > REACH + 70.0:
+			if dc < reach - 6.0 or dc > reach + 70.0:
 				continue
 			var t := TrenchNet.snap_dir(poly[i + 2] - poly[i - 2])
 			var n := _perp(t) * (1.0 if out else -1.0)
@@ -2068,11 +2134,11 @@ func _mouth(node: Vector3, d: Vector3, n: Vector3) -> float:
 ## main street from `a` (along `d`): clear of every no-parking spot on this
 ## side (or either side, for a zebra).
 func _kerb_free(a: Vector3, d: Vector3, n: Vector3, from: float, to: float, keep_off: Array) -> bool:
-	var reach := WALK + PARK_LANE + 2.0
+	var kerb_reach := WALK + PARK_LANE + 2.0
 	for k: Array in keep_off:
 		var r: Vector3 = (k[0] as Vector3) - a
 		var across := Defs.flat(r).dot(n)
-		if (across < -1.0 and not k[2]) or absf(across) > reach:
+		if (across < -1.0 and not k[2]) or absf(across) > kerb_reach:
 			continue
 		var along := Defs.flat(r).dot(d)
 		if along > from - float(k[1]) and along < to + float(k[1]):
@@ -2179,7 +2245,7 @@ func _road_width_at(p: Vector3) -> float:
 
 
 func finish(build_view := true) -> void:
-	mg._keep_clear([rect.get_center(), REACH + 4.0])
+	mg._keep_clear([rect.get_center(), reach + 4.0])
 	for hm in hamlets:
 		mg._keep_clear([Vector2(hm.c.x, hm.c.z), 24.0])
 	for poly in world.roads[2]:

@@ -23,6 +23,7 @@ var _ms_detail: VBoxContainer
 var _music_on := false
 var _op_side := 0  # 0 Coalition, 1 Rebels, -1 observe
 var _map_size := 1024
+var _map_key := ""  # a premade battlefield (maps/<key>.json), or "" for one generated from the seed
 var _side_cards := {}  # side -> its row in the choice
 var _mood_segs: Array[UiSeg] = []  # the time of day, and the weather
 var _ai_seg: UiSeg  # how good the AI commander is (Defs.AI_LEVELS)
@@ -439,15 +440,39 @@ func _build_op_panel() -> void:
 	_ai_note.custom_minimum_size = Vector2(360, 0)
 	v.add_child(_ai_note)
 	v.add_child(_gap(14))
+	# the battlefield: one generated from the seed, or one of the premade
+	# places (read from their files here: the menu names no game class)
+	var maps := premade_maps()
+	v.add_child(UiKit.label("Battlefield", 15, UiKit.DIM, 600))
+	var where := OptionButton.new()
+	where.add_item("Generated: a new valley every battle")
+	for m: Array in maps:
+		where.add_item("%s  (%d m)" % [String(m[1]), int(m[3])])
+	v.add_child(where)
+	var concept := UiKit.label("", 12, UiKit.DIM)
+	concept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	concept.custom_minimum_size = Vector2(360, 0)
+	concept.visible = false
+	v.add_child(concept)
+	var dimensions: OptionButton = null
 	if not OS.has_feature("web"):
+		v.add_child(_gap(8))
 		v.add_child(UiKit.label("Battlefield size", 15, UiKit.DIM, 600))
-		var dimensions := OptionButton.new()
+		dimensions = OptionButton.new()
 		for metres: int in [1024, 2048, 3072]:
 			dimensions.add_item("%d x %d m" % [metres, metres], metres)
 		dimensions.item_selected.connect(func(index: int) -> void:
 			_map_size = dimensions.get_item_id(index)
 			_hint_battle())
 		v.add_child(dimensions)
+	where.item_selected.connect(func(index: int) -> void:
+		_map_key = String(maps[index - 1][0]) if index > 0 else ""
+		concept.text = String(maps[index - 1][2]) if index > 0 else ""
+		concept.visible = index > 0
+		if dimensions != null:
+			# (a premade place is the size it was made)
+			dimensions.disabled = index > 0
+		_hint_battle())
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(fill)
@@ -890,7 +915,28 @@ func _on_lobby_updated() -> void:
 
 ## The options a battle against the AI is started with, as the menu stands.
 func _battle_options() -> Dictionary:
-	return {"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}
+	var o := {"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}
+	if _map_key != "":
+		o["map"] = _map_key
+	return o
+
+
+## The premade battlefields, as the menu lists them: [key, name, concept,
+## size] of each (PremadeMap's list, read from the files themselves). The
+## browser build leaves out those bigger than its battles go.
+static func premade_maps() -> Array:
+	var out := []
+	var keys: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://maps/maps.json"))
+	if not keys is Array:
+		return out
+	for k: Variant in keys:
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://maps/%s.json" % String(k)))
+		if not d is Dictionary:
+			continue
+		if OS.has_feature("web") and int(d.get("size", 1024)) > 1024:
+			continue
+		out.append([String(k), String(d.get("name", k)), String(d.get("concept", "")), int(d.get("size", 1024))])
+	return out
 
 
 ## Tells the simulation waiting in standby which battle the menu would

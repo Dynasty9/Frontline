@@ -55,6 +55,8 @@ func coast_x(z: float) -> float:
 	if coast.is_empty():
 		return INF
 	var s := float(coast.s)
+	if coast.has("mirror"):
+		z = absf(z)  # (a premade map mirrored across its middle: the same shore both sides)
 	return float(coast.x) + 22.0 * sin(z * 0.0105 + s) + 9.0 * sin(z * 0.031 + s * 2.3) + 4.0 * sin(z * 0.077 + s * 0.7)
 
 
