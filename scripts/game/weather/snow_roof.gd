@@ -248,7 +248,7 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 
-const CAP_SHADER := """
+static var CAP_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled;
 global uniform float snow_cover;  // how deep the snow weather lies (Atmosphere._snow_tick)

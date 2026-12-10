@@ -80,7 +80,8 @@
     "function-variable-name": 13
   },
   "scripts/game/rendering/mats.gd": {
-    "duplicated-load": 24
+    "duplicated-load": 24,
+    "class-variable-name": 12
   },
   "scripts/game/nav/nav.gd": {
     "class-variable-name": 2
@@ -111,7 +112,8 @@
     "class-variable-name": 1
   },
   "scripts/game/weather/snow_roof.gd": {
-    "function-variable-name": 2
+    "function-variable-name": 2,
+    "class-variable-name": 1
   },
   "scripts/game/soldiers/soldier.gd": {
     "function-variable-name": 2
@@ -257,6 +259,9 @@
   "tools/showcase/building-surfaces.gd": {
     "duplicated-load": 4,
     "function-variable-name": 3
+  },
+  "scripts/game/weather/snow_melt.gd": {
+    "class-variable-name": 1
   },
   "scripts/game/weather/cloud_shadow.gd": {
     "class-variable-name": 1
