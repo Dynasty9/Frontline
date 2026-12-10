@@ -210,21 +210,21 @@ func plan_grid(c: Vector3, blocks: Vector2i, drop: Array = []) -> void:
 		var n: int = blocks.x if ax == 0 else blocks.y
 		var along := Vector3.RIGHT if ax == 0 else Vector3.BACK
 		var stops := [-(n * S + 16.0)]
-		for k in range(-n, n + 1):
+		for k: int in range(-n, n + 1):
 			stops.append(k * S)
 		stops.append(n * S + 16.0)
-		for i in stops.size() - 1:
+		for i: int in stops.size() - 1:
 			pieces.append([c + along * float(stops[i]), c + along * float(stops[i + 1]), true])
 	# the side streets: every grid line but the main streets', a block at a time
-	for x in range(-blocks.x, blocks.x + 1):
-		for z in range(-blocks.y, blocks.y + 1):
+	for x: int in range(-blocks.x, blocks.x + 1):
+		for z: int in range(-blocks.y, blocks.y + 1):
 			if z != 0 and x < blocks.x and not dropped.has([Vector2i(x, z), Vector2i(x + 1, z)]):
 				pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3((x + 1) * S, 0, z * S), false])
 			if x != 0 and z < blocks.y and not dropped.has([Vector2i(x, z), Vector2i(x, z + 1)]):
 				pieces.append([c + Vector3(x * S, 0, z * S), c + Vector3(x * S, 0, (z + 1) * S), false])
-	for pc in pieces:
+	for pc: Array in pieces:
 		var d: Vector3 = ((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()
-		for e in [[pc[0], d], [pc[1], -d]]:
+		for e: Array in [[pc[0], d], [pc[1], -d]]:
 			var key := _key(e[0])
 			if not node_dirs.has(key):
 				node_dirs[key] = {}
@@ -238,7 +238,7 @@ func grid_roads() -> Array:
 	for ax: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 		var lo := center
 		var hi := center
-		for pc in pieces:
+		for pc: Array in pieces:
 			if pc[2]:
 				for p: Vector3 in [pc[0], pc[1]]:
 					if absf((p - center).dot(ax.cross(Vector3.UP))) < 0.1:
@@ -247,7 +247,7 @@ func grid_roads() -> Array:
 						if (p - center).dot(ax) > (hi - center).dot(ax):
 							hi = p
 		out.append(_straight(lo, hi))
-	for pc in pieces:
+	for pc: Array in pieces:
 		if not pc[2]:
 			out.append(_straight(pc[0], pc[1]))
 	return out

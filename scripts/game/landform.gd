@@ -95,7 +95,7 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 ## graded under the roads, water and towns and cut by rain like any other.
 ## The rock's grain is the same turned half round the middle (a point
 ## symmetric map's two halves get the same hills).
-func generate_premade(seed_value: int, shapes: Array, detail: float, roads: Array, water, settlements: Array) -> void:
+func generate_premade(seed_value: int, shapes: Array, detail: float, roads: Array, water: Variant, settlements: Array) -> void:
 	drainage.clear()
 	rocky = PackedFloat32Array()
 	heights.resize(n * n)
@@ -113,8 +113,8 @@ func generate_premade(seed_value: int, shapes: Array, detail: float, roads: Arra
 	noise.domain_warp_enabled = true
 	noise.domain_warp_amplitude = 40.0
 	noise.domain_warp_frequency = 0.006
-	for z in n:
-		for x in n:
+	for z: int in n:
+		for x: int in n:
 			var wx := x * STEP - half
 			var wz := z * STEP - half
 			var p := Vector2(wx, wz)
@@ -131,8 +131,8 @@ func generate_premade(seed_value: int, shapes: Array, detail: float, roads: Arra
 	joints.seed = seed_value + 331
 	joints.frequency = 0.018
 	joints.fractal_octaves = 3
-	for z in n:
-		for x in n:
+	for z: int in n:
+		for x: int in n:
 			var i := z * n + x
 			var h := heights[i]
 			if h < 12.0:
@@ -167,7 +167,7 @@ static func shape_height(sh: Dictionary, p: Vector2) -> float:
 			var best := INF
 			var along := 0.0
 			var total := 0.0
-			for i in pts.size() - 1:
+			for i: int in pts.size() - 1:
 				var a := pts[i]
 				var b := pts[i + 1]
 				var ab := b - a
@@ -191,7 +191,7 @@ static func shape_height(sh: Dictionary, p: Vector2) -> float:
 
 ## The generated ground's shared finish: rock masses (`forms`), weathering, the
 ## roads', water's and towns' level ground, the valley floor's roll and rain.
-func _weather(seed_value: int, roads: Array, water, settlements: Array, fractured: bool, forms: bool) -> void:
+func _weather(seed_value: int, roads: Array, water: Variant, settlements: Array, fractured: bool, forms: bool) -> void:
 	if forms:
 		_place_forms(seed_value)
 	# Thermal weathering moves loose material down the steepest face, conserving volume.

@@ -11,8 +11,8 @@ extends RefCounted
 static func lay(mg: MapGen, def: Dictionary) -> void:
 	var world := mg.world
 	var r := world.rules
-	var H := MapDims.HALF
-	var k := H / 128.0
+	var half := MapDims.HALF
+	var k := half / 128.0
 	var area := k * k
 	# the map's own random numbers: the battle's are left for the battle
 	var own := RandomNumberGenerator.new()
@@ -22,8 +22,8 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 	# the HQs at their edges and the starting FOBs ahead of them: the south's
 	# as the file has them, the north's its pair
 	var mirror := bool(def.get("mirror", false))
-	var hq := Vector3(float(def.get("hq_x", 0.0)), 0, H - 12.0)
-	var fob := PremadeMap.v3(def.get("fob", [0.0, H - 42.0]))
+	var hq := Vector3(float(def.get("hq_x", 0.0)), 0, half - 12.0)
+	var fob := PremadeMap.v3(def.get("fob", [0.0, half - 42.0]))
 	var d0 := mg._spawn("depot", hq, 0.0, 0)
 	var d1 := mg._spawn("depot", _other(hq, mirror), PI, 1)
 	r.depots = [d0, d1]
@@ -65,8 +65,8 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 	var tg: TownGen = towns[0] if not towns.is_empty() else TownGen.new(mg)
 	if towns.is_empty():
 		# (no town: nothing is the town's, and its square is nowhere near)
-		tg.center = Vector3(0, 0, H * 4.0)
-		tg.rect = Rect2(0, H * 4.0, 0, 0)
+		tg.center = Vector3(0, 0, half * 4.0)
+		tg.rect = Rect2(0, half * 4.0, 0, 0)
 	var main := PackedVector3Array()
 	var cross := PackedVector3Array()
 	var kinds := []  # each road's bridge kind, by its place in roads
@@ -157,7 +157,7 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 		_wood(mg, Vector3(e.c.x, 0, e.c.y), int(e.get("n", 14)), float(e.get("r", 14.0)))
 	# lone trees over the open ground, as a generated map has them
 	for i in int(float(def.get("trees", 30)) * area * 0.75):
-		var p := Vector3(own.randf_range(-(H - 8.0), H - 8.0), 0, own.randf_range(-(H - 10.0), H - 10.0))
+		var p := Vector3(own.randf_range(-(half - 8.0), half - 8.0), 0, own.randf_range(-(half - 10.0), half - 10.0))
 		if mg._habitat(p) < 0.5:
 			continue
 		mg._try("tree", p, 0.0, -1)
@@ -189,6 +189,34 @@ static func lay(mg: MapGen, def: Dictionary) -> void:
 		mg.muster()
 	r.rebuild_network(0)
 	r.rebuild_network(1)
+
+
+## A mission's own ground dressed as a premade place (Holdout's Ostrevo
+## Bend): the mission has laid its bases and its roads; this lays the file's
+## water and the bridges where those roads cross it (`kinds`: each road's
+## bridge), its hills under them (graded round `sites`, [centre, radius]),
+## and its woods, hedges and old positions.
+static func dress(mg: MapGen, def: Dictionary, kinds: Array, sites: Array) -> void:
+	var world := mg.world
+	_water(mg, def)
+	_bridges(mg, def, kinds)
+	var shapes := []
+	for sh: Dictionary in def.get("relief", []):
+		shapes.append(sh)
+	world.terrain.landform.generate_premade(int(def.get("seed", 1)), shapes, float(def.get("detail", 0.5)), world.roads, world.water, sites)
+	world.terrain.install_landform(world.terrain.landform.heights, false)
+	world.water.carve()
+	world.nav.build_boat_grid(world.water)
+	world._rebuild_roads()
+	for hd: Dictionary in def.get("hedges", []):
+		_hedge(mg, Vector3(hd.a.x, 0, hd.a.y), Vector3(hd.b.x, 0, hd.b.y), int(hd.get("variant", 1)))
+	for e: Dictionary in def.get("positions", []):
+		mg._old_position(Vector3(e.c.x, 0, e.c.y))
+	for e: Dictionary in def.get("woods", []):
+		_wood(mg, Vector3(e.c.x, 0, e.c.y), int(e.get("n", 14)), float(e.get("r", 14.0)))
+	# the old town's houses round the square, where the file puts them
+	for e: Dictionary in def.get("houses", []):
+		mg._house(Vector3(e.c.x, 0, e.c.y), float(e.get("w", 8.0)), float(e.get("depth", 6.0)), float(e.get("yaw", 0.0)), 1.0, false, 0.1)
 
 
 ## The sea, the rivers, the fords and the ponds, as the file draws them.
