@@ -4,17 +4,9 @@ summary = "A knocked-out vehicle's wreck no longer stays for good: shot at again
 kind = "improved"
 
 [[videos]]
-file = "clip.mp4"
+file = "clip.webm"
 poster = "clip-poster.jpg"
 caption = "Five knocked-out tanks: burnt out, battered, gutted, blown apart, and one settling into the ground"
-
-[[screenshots]]
-file = "stages.jpg"
-caption = "From left: a burnt-out wreck, one shot up again, one gutted, the scatter where one was blown apart, and one going into the ground"
-
-[[screenshots]]
-file = "close.jpg"
-caption = "Shot up again: the turrets torn off their rings and thrown, road wheels strewn round the hulls"
 +++
 
 - **Wrecks take more punishment, then give way.** Heavy fire on a wreck tears its turret off and throws its wheels and

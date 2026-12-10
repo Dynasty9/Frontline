@@ -1,5 +1,5 @@
 +++
-title = "Give geological layers surface relief"
+title = "Rock layers stand out from the cliffs"
 summary = "Rock beds catch light along their ledges instead of appearing only as painted colour bands."
 kind = "improved"
 

@@ -4620,8 +4620,9 @@ func _fob_tick() -> void:
 	var enemy := 1 - team
 	var old := cap_prog
 	if counts[enemy] > 0 and counts[team] == 0:
-		# a side's last FOB is its last stand: four times slower to take
-		var last := world.rules.fobs(team).size() <= 1
+		# a side's last FOB is its last stand: four times slower to take (and
+		# so is a wave defence's HQ, whatever outposts still stand)
+		var last: bool = world.rules.fobs(team).size() <= 1 or has_meta("hq")
 		if cap_team != enemy:
 			cap_team = enemy
 			cap_prog = 0.0
@@ -7052,7 +7053,7 @@ func _window_fires_view() -> void:
 					and Defs.point_in_obb(Vector2(st.position.x, st.position.z), Vector2(position.x, position.z), half, yaw):
 				found.append(st)
 		# (a few of them: the fire breaks out of one window here and another there)
-		found.sort_custom(func(a, b) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
+		found.sort_custom(func(a: Structure, b: Structure) -> bool: return absi(hash(a.eid * 31 + eid)) < absi(hash(b.eid * 31 + eid)))
 		for st: Structure in found.slice(0, WINDOW_FIRES):
 			var head := 1.75 if st.variant == 2 else 1.85
 			var wf: Node3D = world.fx.vfx.make_fire(Vector3(0.45, 0.3, 0.1), Vfx.SMOKE_WOOD)

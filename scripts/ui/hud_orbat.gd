@@ -55,12 +55,12 @@ func _gui_input(ev: InputEvent) -> void:
 			toggle()
 			accept_event()
 			return
-		for sc in _sections:
+		for sc: Array in _sections:
 			if (sc[0] as Rect2).has_point(mb.position):
 				_pick_all(sc[1], mb.shift_pressed)
 				accept_event()
 				return
-		for r in _rows:
+		for r: Array in _rows:
 			if (r[0] as Rect2).has_point(mb.position):
 				_pick(String(r[1]), int(r[2]), bool(r[3]), mb.shift_pressed, mb.double_click)
 				accept_event()
@@ -78,7 +78,7 @@ func _notification(what: int) -> void:
 func hovered() -> Array:
 	if not open or (is_inside_tree() and not is_visible_in_tree()):
 		return []  # folded, or hidden with the rest of the HUD
-	for row in _rows:
+	for row: Array in _rows:
 		if _is_hovered(row[0]):
 			return [String(row[1]), int(row[2])]
 	return []
@@ -102,7 +102,7 @@ func toggle() -> void:
 
 func _pick(kind: String, id: int, mine: bool, add: bool, dbl: bool) -> void:
 	var w := hud.world
-	var inp = w.input
+	var inp: PlayerInput = w.input
 	if inp == null:
 		return
 	var at := Vector3.INF
@@ -123,7 +123,7 @@ func _pick(kind: String, id: int, mine: bool, add: bool, dbl: bool) -> void:
 			else:
 				inp.sel_squads.append(id)
 	else:
-		var v = w.entity(id)
+		var v: Entity = w.entity(id)
 		if v:
 			at = v.position
 		if mine or w.local_team < 0:
@@ -143,12 +143,12 @@ func _pick(kind: String, id: int, mine: bool, add: bool, dbl: bool) -> void:
 ## A heading clicked: every unit of yours under it (all the air, all the
 ## boats), added to the selection with Shift.
 func _pick_all(units: Array, add: bool) -> void:
-	var inp = hud.world.input
+	var inp: PlayerInput = hud.world.input
 	if inp == null or units.is_empty():
 		return
 	if not add:
 		inp.clear_selection()
-	for u in units:
+	for u: Array in units:
 		if String(u[0]) == "sq":
 			if not int(u[1]) in inp.sel_squads:
 				inp.sel_squads.append(int(u[1]))
@@ -183,10 +183,10 @@ func _draw_content() -> void:
 			by_sid[s.sid] = []
 		by_sid[s.sid].append(s)
 	var sqs := []
-	for sid in by_sid:
+	for sid: int in by_sid:
 		var mem: Array = by_sid[sid]
 		var alive := 0
-		for s in mem:
+		for s: Soldier in mem:
 			if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DOWNED:
 				alive += 1
 		if alive > 0:
@@ -215,10 +215,10 @@ func _draw_content() -> void:
 	var y := HEAD_H + 2.0 - _scroll
 	var top := HEAD_H
 	var bottom := size.y - 2.0
-	for t in teams:
+	for t: int in teams:
 		var mine_sqs := []
 		var support := []
-		for sid in sqs:
+		for sid: int in sqs:
 			var mem: Array = by_sid[sid]
 			if mem[0].team != t:
 				continue
@@ -228,7 +228,7 @@ func _draw_content() -> void:
 			else:
 				mine_sqs.append(sid)
 		var by_dom := {"land": [], "air": [], "sea": []}
-		for v in vehs:
+		for v: Vehicle in vehs:
 			if v.team == t:
 				(by_dom[domain_of(String(v.vkind))] as Array).append(v)
 		if teams.size() > 1:
@@ -236,20 +236,20 @@ func _draw_content() -> void:
 		if not mine_sqs.is_empty():
 			_add_section(y, mine_sqs, [], by_sid)
 			y = _section(y, "Infantry", top, bottom, mine_sqs.size())
-			for sid in mine_sqs:
+			for sid: int in mine_sqs:
 				y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
 		if not support.is_empty():
 			_add_section(y, support, [], by_sid)
 			y = _section(y, "Support", top, bottom, support.size())
-			for sid in support:
+			for sid: int in support:
 				y = _squad_row(y, int(sid), by_sid[sid], top, bottom)
-		for dom in DOMAINS:
+		for dom: Array in DOMAINS:
 			var dv: Array = by_dom[dom[0]]
 			if dv.is_empty():
 				continue
 			_add_section(y, [], dv, by_sid)
 			y = _section(y, String(dom[1]), top, bottom, dv.size())
-			for v in dv:
+			for v: Vehicle in dv:
 				y = _vehicle_row(y, v, top, bottom)
 	_content_h = y + _scroll + 4.0
 	if _content_h > size.y:
@@ -291,13 +291,13 @@ static func squad_alarm(st: Dictionary) -> String:
 func _add_section(y: float, sids: Array, vehs: Array, by_sid: Dictionary) -> void:
 	var w := hud.world
 	var units := []
-	for sid in sids:
+	for sid: int in sids:
 		# (its first man, as gathered: looking him up in the whole army for every
 		# squad was most of the list's drawing time in a big battle)
 		var mem: Array = by_sid.get(sid, [])
 		if not mem.is_empty() and w.input.is_mine(mem[0]):
 			units.append(["sq", int(sid)])
-	for v in vehs:
+	for v: Vehicle in vehs:
 		if w.input.is_mine(v):
 			units.append(["veh", v.eid])
 	if not units.is_empty():
@@ -373,7 +373,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	# strength: a pip per man, at the end
 	var alive := 0
 	var hurt := 0
-	for s in mem:
+	for s: Soldier in mem:
 		if s.life == Soldier.Life.DOWNED:
 			hurt += 1
 		elif s.life != Soldier.Life.DEAD:
@@ -396,7 +396,7 @@ func _squad_row(y: float, sid: int, mem: Array, top: float, bottom: float) -> fl
 	return y + ROW_H
 
 
-func _vehicle_row(y: float, v, top: float, bottom: float) -> float:
+func _vehicle_row(y: float, v: Vehicle, top: float, bottom: float) -> float:
 	var w := hud.world
 	if not _visible_row(y, ROW_H, top, bottom):
 		return y + ROW_H

@@ -1,5 +1,5 @@
 +++
-title = "Add directional weathering to cliffs"
+title = "Weather stains streak down the cliffs"
 summary = "Narrow mineral stains run down exposed cliffs, interrupted by ledges and changes in rock type."
 kind = "improved"
 

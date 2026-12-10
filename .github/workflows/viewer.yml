@@ -1,0 +1,71 @@
+name: Browser viewer
+
+# The website's Docker image (Dockerfile.web) as Railway builds it: the game
+# exported for the browser, the changelog's thumbnails and the website, served
+# by nginx; then checks that it serves the game compressed, and small enough,
+# and passes the production smoke test. It depends on the game's sources, the
+# changelog and the website, so it runs for any change that can reach those
+# (not docs, the matchmaker, artwork, the installers or CI-only changes).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**"
+      - "!matchmaker/**"
+      - "!docs/**"
+      - "!design/**"
+      - "!installer/**"
+      - "!.agents/**"
+      - "!**/*.md"
+      - "!.github/**"
+      - .github/workflows/viewer.yml
+      - .github/scripts/viewer_*.py
+      - .github/scripts/changelog_thumbs.py
+      - .github/scripts/production_web_smoke.mjs
+  pull_request:
+    paths:
+      - "**"
+      - "!matchmaker/**"
+      - "!docs/**"
+      - "!design/**"
+      - "!installer/**"
+      - "!.agents/**"
+      - "!**/*.md"
+      - "!.github/**"
+      - .github/workflows/viewer.yml
+      - .github/scripts/viewer_*.py
+      - .github/scripts/changelog_thumbs.py
+      - .github/scripts/production_web_smoke.mjs
+  workflow_dispatch:
+
+# a newer push to a pull request replaces its older run
+concurrency:
+  group: viewer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    name: Browser viewer image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build website and Godot viewer
+        run: docker build -f Dockerfile.web -t frontline-web .
+      - name: Validate nginx configuration
+        run: |
+          docker run --rm frontline-web nginx -t
+          docker run -d --name viewer-check -p 8080:8080 frontline-web
+          trap 'docker rm -f viewer-check' EXIT
+          curl --fail --retry 5 --retry-all-errors --retry-delay 1 --compressed -D /tmp/viewer-headers http://localhost:8080/game/index.wasm -o /tmp/compressed.wasm
+          grep -qi '^Content-Encoding: gzip' /tmp/viewer-headers
+          curl --fail -H 'Accept-Encoding: identity' http://localhost:8080/game/index.wasm -o /tmp/plain.wasm
+          cmp /tmp/compressed.wasm /tmp/plain.wasm
+          # the game is the small one, with its photographs in packs beside it
+          curl --fail -s http://localhost:8080/game/viewer.json | grep -q '"town"'
+          test "$(curl --fail -s -o /dev/null -w '%{size_download}' -H 'Accept-Encoding: identity' http://localhost:8080/game/index.pck)" -lt 60000000
+          WEB_ORIGIN=http://localhost:8080 node .github/scripts/production_web_smoke.mjs

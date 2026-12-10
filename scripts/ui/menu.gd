@@ -18,6 +18,7 @@ var ms_panel: PanelContainer  # the missions
 var offer_panel: PanelContainer  # the tutorial, offered on a first launch (built then)
 var _ms_coop: Button  # hosting the chosen mission for friends (hidden for one that's played alone)
 var _ms_key := ""
+var perk_panel: HoldoutPerkPanel  # the Holdout perk trees
 var _ms_cards := {}
 var _ms_detail: VBoxContainer
 var _music_on := false
@@ -544,7 +545,7 @@ func _set_row(b: Button, on: bool) -> void:
 
 ## The panels on the right of the menu take turns: opening one closes the rest.
 func _close_panels() -> void:
-	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel]:
+	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel, perk_panel]:
 		if p:
 			p.visible = false
 	# going somewhere else in the menu is an answer to the tutorial's offer too
@@ -754,10 +755,66 @@ func _pick_mission(key: String) -> void:
 		val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(val)
 		_ms_detail.add_child(r)
+	if HoldoutPerks.is_holdout(key):
+		_holdout_choices()
+
+
+## Holdout's own choices under its briefing: which side to play it as, the
+## level, and the perk trees (with the points there are to spend).
+func _holdout_choices() -> void:
+	_ms_detail.add_child(_gap(6))
+	var rows := [["Play as", UiSeg.make(["Coalition", "Rebels"], HoldoutPerks.side())],
+		["Difficulty", UiSeg.make(HoldoutPerks.LEVELS.map(func(l: Dictionary) -> String: return String(l.name)), HoldoutPerks.level(), 10)]]
+	for kv: Array in rows:
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 12)
+		var k := UiKit.caps(String(kv[0]), 11, UiKit.FAINT)
+		k.custom_minimum_size = Vector2(96, 0)
+		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(k)
+		r.add_child(kv[1] as Control)
+		_ms_detail.add_child(r)
+	var lv_note := UiKit.label(String((HoldoutPerks.LEVELS[HoldoutPerks.level()] as Dictionary).text), 12, UiKit.DIM)
+	lv_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ms_detail.add_child(lv_note)
+	(rows[0][1] as UiSeg).changed.connect(func(i: int) -> void:
+		Sfx.ui("click")
+		HoldoutPerks.set_side(i)
+		_pick_mission(_ms_key))
+	(rows[1][1] as UiSeg).changed.connect(func(i: int) -> void:
+		Sfx.ui("click")
+		HoldoutPerks.set_level(i)
+		lv_note.text = String((HoldoutPerks.LEVELS[i] as Dictionary).text))
+	var pr := HBoxContainer.new()
+	pr.add_theme_constant_override("separation", 12)
+	var s := HoldoutPerks.side()
+	var have := HoldoutPerks.owned(s).size()
+	var pk := UiKit.caps("Perks", 11, UiKit.FAINT)
+	pk.custom_minimum_size = Vector2(96, 0)
+	pk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pr.add_child(pk)
+	var pv := UiKit.mono_label("%d OWNED  ·  %d POINTS" % [have, HoldoutPerks.points(s)], 12, UiKit.TEXT)
+	pv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pr.add_child(pv)
+	var open := UiKit.button("Perk trees", "secondary", 130, 30)
+	open.pressed.connect(func() -> void: Sfx.ui("click"); _open_perks())
+	pr.add_child(open)
+	_ms_detail.add_child(pr)
+
+
+func _open_perks() -> void:
+	_close_panels()
+	if perk_panel == null:
+		perk_panel = HoldoutPerkPanel.new()
+		_attach_side_panel(perk_panel, 1260, -370, 360)
+		perk_panel.closed.connect(_open_missions)
+	perk_panel.open(HoldoutPerks.side())
+	_show_setup_panel(perk_panel)
 
 
 func _mission_solo() -> void:
-	var m := MissionList.find(_ms_key)
+	var m := MissionList.find(String(_mission_options().mission))
 	ms_panel.visible = false
 	if not OS.has_feature("web"):
 		var local_err := LocalServer.launch(_mission_options(), int(m.side))
@@ -772,7 +829,8 @@ func _mission_solo() -> void:
 	if err != OK:
 		status.text = "Could not start the mission (error %d)." % err
 		return
-	Net.set_setting("mission", _ms_key)
+	for k: String in _mission_options():
+		Net.set_setting(k, _mission_options()[k])
 	Net.start_game()
 
 
@@ -878,7 +936,7 @@ func _show_lobby() -> void:
 ## The host told us who's in the lobby: that's when a join has worked (and
 ## not before - a host that wants a password, or is full, turns us away first).
 func _on_lobby_updated() -> void:
-	if LocalServer.starting or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
+	if LocalServer.starting or LocalServer.relaying or Net.in_game or not visible or _in_lobby() or multiplayer.is_server():
 		return
 	if Net.players.has(multiplayer.get_unique_id()) and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		if _join_target.is_empty():
@@ -909,6 +967,10 @@ func _hint_battle() -> void:
 
 ## The options the chosen mission is started with.
 func _mission_options() -> Dictionary:
+	if HoldoutPerks.is_holdout(_ms_key):
+		# (Holdout: the run for the side chosen, at the level chosen, with that side's perks)
+		var s := HoldoutPerks.side()
+		return {"mission": HoldoutPerks.key_for(_ms_key, s), "ai_fill": true}.merged(HoldoutPerks.settings(s))
 	return {"mission": _ms_key, "ai_fill": true}
 
 
@@ -1050,13 +1112,15 @@ func _host_with(opts: Dictionary) -> void:
 	dialog.step("Checking your router")
 	var mode := String(opts.get("mode", "versus"))
 	var mk := String(opts.get("mission", "")) if mode == "mission" else ""
+	if HoldoutPerks.is_holdout(mk):
+		mk = HoldoutPerks.key_for(mk, HoldoutPerks.side())
 	var side := 0
 	if mk != "":
 		side = int(MissionList.find(mk).side)
 	elif mode == "coop":
 		side = clampi(int(opts.get("side", 0)), 0, 1)
 	var port := int(opts.get("port", Net.DEFAULT_PORT))
-	var err: int = await Online.host(port, side, false, func() -> bool: return attempt == _attempt)
+	var err: int = await Online.host(port, side, false, func() -> bool: return attempt == _attempt, LocalServer.relay_wanted())
 	if attempt != _attempt:
 		# cancelled while the router was being checked (so nothing was hosted)
 		return
@@ -1077,8 +1141,10 @@ func _host_with(opts: Dictionary) -> void:
 	}
 	if mk != "":
 		cfg["mission"] = mk
+		if HoldoutPerks.is_holdout(mk):
+			cfg.merge(HoldoutPerks.settings(HoldoutPerks.side()))
 	Net.configure(cfg)
-	Net.password = String(opts.get("password", ""))
+	Net.set_password(String(opts.get("password", "")))
 	if String(opts.get("access", "public")) != "unlisted":
 		Online.list_game()
 	_show_lobby()

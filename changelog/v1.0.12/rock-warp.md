@@ -1,5 +1,5 @@
 +++
-title = "Break up repeating cliff textures"
+title = "Cliff faces that don't repeat"
 summary = "World-space texture warping breaks up repeated slab patterns without adding material samples."
 kind = "improved"
 

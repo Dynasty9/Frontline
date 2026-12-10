@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/hosted-battles-run-apart.md",
+  "summary": "A hosted battle's simulation runs in a background process of its own, so the host's game only draws the battle, as in solo play.",
+  "medium": "text",
+  "stage": "tests/relay-host.test.mjs: a host (--host --relay) with a password and a lobby of two, a player turned away for a wrong password, and a player joining with it; both play their own sides.",
+  "rationale": "The change is in how the battle is run, not in anything on screen: the text says what a host will notice, and the test shows hosting, the lobby and joining still work.",
+  "source_ref": "claude/hosted-relay",
+  "sources": [],
+  "output": null
+}

@@ -1,5 +1,5 @@
 +++
-title = "The loading screen stops waiting on the distant soldiers"
+title = "The loading screen no longer waits on distant soldiers"
 summary = "The last stretch of a battle's loading screen was spent making the figures soldiers are drawn as far from the camera, one a frame. They're now made as fast as the computer can, and the screen lifts sooner."
 kind = "improved"
 +++

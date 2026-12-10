@@ -107,7 +107,7 @@ func _draw() -> void:
 	_order_graphics(lt, maxf(a_far, a_units * 0.9))
 	_intent_graphics(lt, maxf(a_far, a_units * 0.9))
 	_mark("orders")
-	if not w.mission_info.is_empty() and int(w.mission_info.get("over", 0)) == 0:
+	if int(w.mission_info.get("over", 0)) == 0 and not HudObjectives.shown(w).is_empty():
 		_mission_marks(cam, vs)
 	var men := _men_on_screen(cam, vs) if a_close + a_mid > 0.0 else []
 	_mark("men on screen")
@@ -618,7 +618,7 @@ func _town_marks() -> void:
 func _mission_marks(cam: Camera3D, vs: Vector2) -> void:
 	var w := hud.world
 	var t := Time.get_ticks_msec() / 1000.0
-	for o in w.mission_info.get("objs", []):
+	for o in HudObjectives.shown(w).get("objs", []):
 		if int(o[2]) != MissionDirector.ACTIVE or o[4] == null:
 			continue
 		var p: Vector3 = o[4]
@@ -649,6 +649,9 @@ func _mission_marks(cam: Camera3D, vs: Vector2) -> void:
 				d = Vector2(0, 1)
 			var k := minf((mid.x - margin) / maxf(absf(d.x), 0.001), (mid.y - margin) / maxf(absf(d.y), 0.001))
 			var e := mid + d * k
+			# (clear of the wave strip a Holdout run shows across the top centre)
+			if w.mission_info.has("hold") and absf(e.x - mid.x) < 190.0:
+				e.y = maxf(e.y, 108.0)
 			var dn := d.normalized()
 			HudObjectives.diamond(self, e, 13.0, String(o[0]), col, 0.95)
 			var tip := e + dn * 23.0
@@ -861,7 +864,7 @@ func _speech(cam: Camera3D, vs: Vector2, a_close: float, a_mid: float) -> void:
 ## Feelings: a small round badge just over a man's head for a few seconds (a
 ## tear, a start of fear, a heart...). It pops in, bobs once and fades; drawn
 ## before the speech so a bubble steps up over it rather than hiding it.
-const MOOD_COLS := [Color(0.55, 0.78, 1.0), Color(1.0, 0.85, 0.3), Color(1.0, 0.78, 0.38), Color(0.78, 0.7, 0.92), Color(1.0, 0.38, 0.45)]
+const MOOD_COLS := [Color(0.55, 0.78, 1.0), Color(1.0, 0.85, 0.3), Color(1.0, 0.78, 0.38), Color(0.78, 0.7, 0.92), Color(1.0, 0.38, 0.45), Color(0.95, 0.95, 0.95)]
 
 func _moods(cam: Camera3D, vs: Vector2, a: float) -> void:
 	var w := hud.world
@@ -916,6 +919,10 @@ func _mood_badge(c: Vector2, kind: int, r: float, a: float) -> void:
 			draw_circle(c + Vector2(-2.0, -1.2) * k, 2.4 * k, col)
 			draw_circle(c + Vector2(2.0, -1.2) * k, 2.4 * k, col)
 			MapSymbols.poly(self, PackedVector2Array([c + Vector2(-4.3, -0.4) * k, c + Vector2(4.3, -0.4) * k, c + Vector2(0, 4.6) * k]), col)
+		_:  # mercy: a small cross
+			var cr := Color(0.9, 0.2, 0.2, a)
+			draw_rect(Rect2(c + Vector2(-1.3, -4.2) * k, Vector2(2.6, 8.4) * k), cr)
+			draw_rect(Rect2(c + Vector2(-4.2, -1.3) * k, Vector2(8.4, 2.6) * k), cr)
 
 func _command_fan(cam: Camera3D, lead: Soldier, a: float) -> void:
 	var g: Dictionary = _groups.get(lead.sid, {})

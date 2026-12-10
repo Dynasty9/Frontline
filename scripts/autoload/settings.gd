@@ -86,11 +86,11 @@ var preset := "high"
 var v := {
 	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
 	"grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false,
-	"vsync": true, "fps_cap": 0, "perf": 1, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
+	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
 	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 	"window": 0, "resolution": 2, "brightness": 1.0, "contrast": 1.0, "look": 0, "tonemap": 0, "fov": 48.0,
 	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,
-	"bubbles": true, "hud_calm": true, "hud_hide": true, "cover_preview": true, "edge_pan": true, "cam_speed": 1.0,
+	"bubbles": true, "hud_calm": true, "hud_hide": true, "cover_preview": true, "edge_pan": true, "cam_speed": 1.0, "adviser": true,
 	"zoom_cursor": true, "mmb_mode": 0, "scroll_mode": 0, "minimap_size": 1, "minimap_rotate": false,
 	"coop_show": true, "ui_theme": "brass", "error_reports": true, "perf_reports": true, "reduce_motion": false,
 	"volume": 0.8, "vol_music": 0.6, "vol_effects": 1.0, "vol_ambience": 0.8, "vol_ui": 0.8, "battle_music": true, "mute_bg": false,
@@ -442,6 +442,10 @@ func _load(path := PATH) -> void:
 	# been playing: he isn't stopped at the menu to be offered one
 	if not cf.has_section_key("main", "tutorial"):
 		v.tutorial = TUTORIAL_SEEN
+	# nor told what to do in Play vs AI: the adviser is for new players, and
+	# anyone with settings saved before it came is no longer one
+	if not cf.has_section_key("main", "adviser"):
+		v.adviser = false
 	# Existing low-end setups keep their budget when a new scenery option arrives.
 	if not cf.has_section_key("main", "mountain_clouds"):
 		v.mountain_clouds = mini(int(v.mountain_clouds), int(PRESETS[preset].mountain_clouds) if PRESETS.has(preset) else 1)

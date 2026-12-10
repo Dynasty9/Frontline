@@ -1,5 +1,5 @@
 +++
-title = "Keep large interfaces within reach"
+title = "Menus stay within reach in small windows"
 summary = "Keep menus, controls and multiplayer rosters reachable in small windows and at large interface scales."
 kind = "fixed"
 

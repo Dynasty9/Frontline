@@ -72,8 +72,10 @@ JSON in, JSON out. Errors are `{"error": "..."}` with a 4xx/5xx status.
 | `GET /players/:callsign/battles/:id` | One of their battles, with their figures and its after-action report: `{battle}`. 404 if it isn't theirs or they keep their battles to themselves. |
 | `POST /errors` `{game_version, os, gpu, driver, session, reports: [{kind, message, condition, where, context, backtrace, log, count}]}` | Error reports from a player's game (`kind`: `error`, `script`, `shader` or `crash`; up to 24 at once). `{ok, accepted}`. |
 | `POST /perf` `{game_version, os, gpu, driver, session, reason, perf: {summary, settings, columns, rows, hitches, errors}}` | A battle's performance from a player's game (`src/telemetry.js`): its frame-time summary, settings, the last minutes second by second, its stutters and errors. `{ok, id}`. A crash in `POST /errors` may carry the same `perf` for the minutes before it. |
-| `GET /reports?kind=crash\|perf&before=TIME&limit=50` | Crash and performance reports, newest first, without their trails: `{store, reports}` (`store` is `supabase` or `memory`). Needs `Authorization: Bearer <ERRORS_TOKEN>`. The website's `/reports` page reads it. |
+| `GET /reports?kind=crash\|perf&before=TIME&limit=50` | Crash and performance reports, newest first, without their trails: `{store, reports}` (`store` is `supabase` or `memory`). Needs `Authorization: Bearer <ERRORS_TOKEN>`, a developer's sign-in or an admin API key. The website's `/admin/reports` page reads it. |
 | `GET /reports/:id` | One report whole: `{report}`. Needs the same token. |
+| `GET /admin/*`, `PATCH /admin/players/:id`, `DELETE /admin/lobbies/:id`, `POST /admin/ip-bans`, `/admin/keys`... | The admin area (see "Admin"): a developer's account, an admin API key or `ERRORS_TOKEN`. |
+| `POST /mcp` | The admin area for agents, as an MCP server (see "Admin"). Needs an admin API key. |
 | `GET /errors` | The error tally since the service started, most common first: each error once, with its count, sessions, and the versions, systems, GPUs and drivers it was seen on. Needs `Authorization: Bearer <ERRORS_TOKEN>`; without `ERRORS_TOKEN` set it doesn't exist. |
 
 A user, wherever one is returned (the session's `user`, `/me`, a battle's end), is
@@ -125,10 +127,61 @@ curl -H "Authorization: Bearer $ERRORS_TOKEN" https://matchmaker-production-a53e
 
 Each crash, and each battle's performance summary, is also kept whole (`src/telemetry.js`): in the database's
 `telemetry_reports` table when the service has `SUPABASE_SECRET_KEY` (no player can read or write that table; only
-the secret key can), otherwise the latest 300 in memory until the next deploy. Browse them on the website at
-`/reports`: sign in with an account listed in the database's `admins` table (only someone with the database
-can add one: `insert into public.admins (user_id) select id from auth.users where email = '...';`), or give the same
-`ERRORS_TOKEN`.
+the secret key can), otherwise the latest 300 in memory until the next deploy. Browse them on the website's admin
+pages (`/admin/reports`, below), or give the same `ERRORS_TOKEN`.
+
+## Admin
+
+The website's `/admin` pages are the developers' (`src/admin.js`, and the `/admin/*` routes in `src/server.js`):
+the state of things at a glance, every player with their email and sign-ins, every battle on the record, the live
+lobbies with their hosts' addresses, the crash and performance reports, the error tally, battle broadcasts, releases,
+API keys and an audit log. Who gets in:
+
+- **a developer's account**: one in the database's `admins` table. Only someone with the database can add one:
+  `insert into public.admins (user_id) select id from auth.users where email = '...';`. The header's account menu
+  shows them an Admin link.
+- **an admin API key** (`fla_...`), made and revoked on `/admin/keys` by a signed-in developer. A key is shown once;
+  only its SHA-256 is kept (`admin_keys`). `read` keys read everything; `write` keys may also suspend, ban and take
+  down. A key can't make or revoke keys.
+- **`ERRORS_TOKEN`**, which only reads.
+
+What a developer can do, each through a confirmation, and each written to the audit log (`admin_audit`) with who did
+it and how they came in:
+
+- **suspend** an account for some days or for good, with a reason they're shown (`profiles.banned_until`,
+  `ban_reason`). They can still sign in and read their profile; they can't host as themselves, fight battles, earn
+  XP, save records, rename or sign the game in.
+- **hide** a player from every public page (their profile, battles and leaderboard places), or **rename** them.
+- **take down** a listed battle. The game lists its battle again when it finds it gone, so its host's address and
+  account may not list one for 15 minutes (`?hold=MINUTES`, 0 for none).
+- **ban an address** (`ip_bans`) from hosting, joining, matching and signing up, for some days or for good: the only
+  handle on an anonymous host. Several players can share an address.
+- **delete** a battle broadcast.
+
+### Agents: the MCP server
+
+`POST /mcp` is a Model Context Protocol server (Streamable HTTP, JSON answers, no sessions) over the same data, with
+read-only tools: `overview`, `list_reports`, `get_report`, `error_tally`, `list_battles`, `get_battle`,
+`list_players`, `get_player`, `list_lobbies`, `list_replays` and `audit_log`. Connect any MCP client with an admin
+API key as its bearer token, for example in an MCP client's JSON settings:
+
+```json
+{
+  "mcpServers": {
+    "frontline": {
+      "type": "http",
+      "url": "https://matchmaker-production-a53e.up.railway.app/mcp",
+      "headers": { "Authorization": "Bearer fla_..." }
+    }
+  }
+}
+```
+
+Or call the routes themselves with the key:
+
+```bash
+curl -H "Authorization: Bearer fla_..." "https://matchmaker-production-a53e.up.railway.app/admin/battles?limit=5"
+```
 
 ## Running it locally
 
@@ -240,8 +293,9 @@ they're for, and they read only what's public.
 
 ### Moderation
 
-A callsign that shouldn't be on the leaderboards (offensive, impersonating someone) comes off them, and the
-player's page goes, with one update in the Supabase dashboard's SQL editor:
+The admin pages do this (see "Admin" above). Without them, a callsign that shouldn't be on the leaderboards
+(offensive, impersonating someone) comes off them, and the player's page goes, with one update in the Supabase
+dashboard's SQL editor:
 
 ```sql
 update public.profiles set hidden = true where lower(callsign) = lower('TheCallsign');

@@ -378,6 +378,23 @@ export class Replays {
 			.map((r) => this.view(r));
 	}
 
+	// A moderator's: the recording and its files, gone.
+	async remove(id) {
+		if (!this.store || !ID.test(id)) return false;
+		await this.ready();
+		const r = this.records.get(id);
+		if (!r) return false;
+		return this.serial(id, async () => {
+			if (this.records.get(id) !== r) return false;
+			const names = ['index.json', ...Array.from({ length: r.chunks.length + 1 }, (_, i) => `${i}.json`)];
+			await this.store.remove(id, names);
+			this.records.delete(id);
+			this.pending.delete(id);
+			for (const key of this.cache.keys()) if (key.startsWith(id + '/')) this.forget(key);
+			return true;
+		});
+	}
+
 	async chunk(id, sequence) {
 		const r = await this.get(id);
 		if (!/^\d+$/.test(sequence) || !r.chunks[Number(sequence)] || r.chunks[Number(sequence)].available > this.now())

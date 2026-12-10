@@ -38,7 +38,7 @@ const SUPABASE = `
 	create role authenticated nologin;
 	create role service_role nologin bypassrls;
 	create schema auth;
-	create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now());
+	create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, created_at timestamptz default now(), last_sign_in_at timestamptz);
 	create function auth.uid() returns uuid language sql stable as $$
 		select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 	$$;
@@ -431,4 +431,39 @@ test('the developers list is closed to players, signed in or not', NEEDS, async 
 	await refused('42501', () => as(D, 'select * from public.admins'));
 	await refused('42501', () => as(E, `insert into public.admins (user_id) values ($1)`, [E]));
 	assert.equal((await as(null, 'select user_id from public.admins', [], 'service_role')).length, 1);
+});
+
+test('the admin tables and functions are the matchmaker secret key’s alone', NEEDS, async () => {
+	for (const table of ['ip_bans', 'admin_keys', 'admin_audit'])
+		for (const role of ['anon', 'authenticated']) await refused('42501', () => as(role === 'anon' ? null : D, `select * from public.${table}`, [], role));
+	for (const fn of ['admin_players(text, integer, integer)', 'admin_battles(integer, timestamptz, uuid)', 'admin_overview()'])
+		for (const role of ['anon', 'authenticated']) assert.equal(await canRun(role, fn), false, `${role} ${fn}`);
+	// a player can't lift their own suspension
+	await refused('42501', () => as(E, `update public.profiles set banned_until = null, ban_reason = '' where id = $1`, [E]));
+	// a key is kept as its hash only
+	await refused('23514', () => db.query(`insert into public.admin_keys (name, prefix, hash) values ('k', 'fla_x', 'not-a-hash')`));
+});
+
+const svc = (q, p = []) => as(null, q, p, 'service_role');
+
+test('the admin pages see every player with their email, and every battle with whose it is', NEEDS, async () => {
+	await db.query(`update public.profiles set banned_until = 'infinity', ban_reason = 'cheating' where id = $1`, [E]);
+	const rows = await svc(`select * from public.admin_players('', 200, 0)`);
+	const d = rows.find((r) => r.id === D);
+	assert.equal(d.callsign, 'Delta');
+	assert.equal(d.email, 'Delta@example.test');
+	assert.equal(d.is_admin, true);
+	assert.equal(Number(d.total), rows.length);
+	const e = (await svc(`select * from public.admin_players('echo@', 10, 0)`))[0];
+	assert.equal(e.callsign, 'Echo');
+	assert.equal(e.ban_reason, 'cheating');
+	assert.equal(e.is_admin, false);
+	assert.equal((await svc(`select * from public.admin_players($1, 10, 0)`, [D]))[0].callsign, 'Delta');
+	const all = await svc(`select * from public.admin_battles(200, null, null)`);
+	for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].played_at >= all[i].played_at, 'newest first');
+	for (const b of all) assert.ok(b.callsign, 'with a callsign');
+	const o = (await svc(`select public.admin_overview() o`))[0].o;
+	assert.equal(o.players, rows.length);
+	assert.equal(o.suspended, 1);
+	await db.query(`update public.profiles set banned_until = null, ban_reason = '' where id = $1`, [E]);
 });

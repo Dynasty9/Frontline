@@ -98,20 +98,7 @@ func enter(soldier: Soldier) -> void:
 	_last_at = Vector3.INF
 	_was_chute = false  # (_process looks down the descent once he's known to be under his canopy)
 	var cam := world.cam.cam
-	_saved = {"cam": cam.transform, "fov": cam.fov, "near": cam.near, "mouse": Input.mouse_mode,
-		"hud": world.hud.root.visible if world.hud else false,
-		"director": world.director.active if world.director else false}
-	world.cam.leave_mount()
-	world.cam.stop_follow()
-	world.cam.stop_shadow()
-	if world.director:
-		world.director.active = false
-	if world.input:
-		world.input.suspend(true)
-	world.cam.suspend(true)
-	if world.hud:
-		world.hud.root.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_saved = PilotView.take_camera(world)
 	hands = CommanderHands.make(s.team, String(Defs.UNITS.get(s.utype, {}).get("weapon", "rifle")))
 	cam.add_child(hands)
 	s.view_muzzle = hands.flash
@@ -136,18 +123,7 @@ func leave() -> void:
 		hands = null
 	var was := s
 	s = null
-	var cam := world.cam.cam
-	cam.transform = _saved.cam
-	cam.fov = float(_saved.fov)
-	cam.near = float(_saved.near)
-	Input.mouse_mode = _saved.mouse
-	if world.hud:
-		world.hud.root.visible = bool(_saved.hud)
-	if world.director:
-		world.director.active = bool(_saved.director)
-	if world.input:
-		world.input.suspend(false)
-	world.cam.suspend(false)
+	PilotView.give_camera_back(world, _saved)
 	if is_instance_valid(was):
 		was.hide_model = false
 		was.view_muzzle = null

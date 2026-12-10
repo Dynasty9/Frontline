@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/reports-kept-until-sent.md",
+  "summary": "tests/report-outbox.test.mjs: a headless battle with a deliberate error, its matchmaker answering 503, left its report in user://outbox; the next launch, with the matchmaker answering 200, sent that report (same report_id) exactly once and emptied the outbox. The matchmaker test 'a report sent twice (its answer lost) is kept once' covers the server side.",
+  "medium": "measurement",
+  "stage": "Godot 4.7.2 headless, --scenario=stress with --report-errors, an isolated user data folder and a stand-in matchmaker; matchmaker npm test.",
+  "rationale": "Reporting has no look of its own: what reaches the server, and what is left on disk, is the evidence.",
+  "source_ref": "claude/durable-perf-reports",
+  "sources": [],
+  "output": null
+}

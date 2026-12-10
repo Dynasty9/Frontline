@@ -56,10 +56,13 @@ static func ground(key: String, mg: MapGen) -> void:
 	match key:
 		"tutorial":
 			TutorialMission.ground(mg)
+		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
+			Holdout.ground(mg, int(MissionList.find(key).side))
 
 
 var ctx := {}  # the mission's own state: its places and units
 var tutorial: TutorialMission  # the tutorial keeps its own (a file of its own)
+var holdout: Holdout  # and so does the wave defence
 var _staged := {}  # (autopilot) squad / vehicle -> [the stage it was last ordered for, when]
 var _now := 0.0  # world time, for the above
 
@@ -73,6 +76,9 @@ func setup(d: MissionDirector) -> void:
 		"tutorial":
 			tutorial = TutorialMission.new()
 			tutorial.setup(d)
+		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
+			holdout = Holdout.new()
+			holdout.setup(d)
 		"bridgehead":
 			_bridgehead(d)
 		"beachhead":
@@ -96,6 +102,8 @@ func drive(d: MissionDirector) -> void:
 	match d.key:
 		"tutorial":
 			tutorial.drive(d)
+		"holdout", "holdout_endless", "holdout_r", "holdout_r_endless":
+			holdout.drive(d)
 		"bridgehead":
 			_drive_bridgehead(d)
 		"beachhead":
@@ -106,6 +114,24 @@ func drive(d: MissionDirector) -> void:
 			_drive_ambush(d)
 		"kingpin":
 			_drive_kingpin(d)
+
+
+## Every tick, whoever commands: a mission that runs itself (the wave defence's
+## waves) does it here.
+func tick(d: MissionDirector, dt: float) -> void:
+	if holdout:
+		holdout.tick(d, dt)
+
+
+## A player's word to the mission itself (the wave defence's picks).
+func command(d: MissionDirector, peer: int, cmd: Dictionary) -> void:
+	if holdout:
+		holdout.command(d, peer, cmd)
+
+
+## What else the HUD gets of the mission, beyond its objectives.
+func info(d: MissionDirector) -> Dictionary:
+	return {"hold": holdout.info(d)} if holdout else {}
 
 
 # --- shared helpers ------------------------------------------------------------------
