@@ -118,8 +118,11 @@ func apply_props(d: Dictionary) -> void:
 
 
 func get_props() -> Dictionary:
-	return {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
-		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop, "aim": aim_at}
+	var d := {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
+		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop}
+	if aim_at != Vector3.INF:
+		d["aim"] = aim_at  # (only an artillery round has one: replays can't keep an infinite vector)
+	return d
 
 
 func on_spawned() -> void:
