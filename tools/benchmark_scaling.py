@@ -110,7 +110,8 @@ if a.commanders:
 # (Godot's user:// for the project: %APPDATA% on Windows, ~/Library/Application
 # Support on a Mac, ~/.local/share elsewhere)
 user_data = os.environ.get("APPDATA") or str(Path.home() / ("Library/Application Support" if sys.platform == "darwin" else ".local/share"))
-sessions = Path(user_data) / "Godot/app_userdata/Frontline/local_servers"
+sessions = next((d for d in (Path(user_data) / name / "app_userdata/Frontline/local_servers" for name in ("Godot", "godot")) if d.exists()),
+                Path(user_data) / "Godot/app_userdata/Frontline/local_servers")
 server_report = None
 server_log = None
 server_pid = None

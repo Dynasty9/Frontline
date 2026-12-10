@@ -1677,7 +1677,9 @@ func _process(_dt: float) -> void:
 			world.measure_details = false
 			if world.nav:
 				world.nav.profile_paths = false
-			if not LocalServer.child and not args.has("quit-after"):
+			# (a hosted battle's simulation, measured, carries on: its players
+			# are still in it and measuring their own frames)
+			if not LocalServer.child and not LocalServer.relay and not args.has("quit-after"):
 				TestRun.quit(get_tree())
 	if args.has("fx-demo"):
 		_fx_demo()
