@@ -64,7 +64,7 @@ var _pose_spent := 0
 var _pose_from := 0
 ## FL_DEBUG_DISTANT: the distant men's frame cost split into its steps, as
 ## extra rows beside "distant soldiers" (bake, place, hide test, send).
-static var DEBUG_SPLIT := OS.get_environment("FL_DEBUG_DISTANT") != ""
+static var debug_split := OS.get_environment("FL_DEBUG_DISTANT") != ""
 
 
 func prepare(unit: String, team: int) -> void:
@@ -138,7 +138,7 @@ func _process(dt: float) -> void:
 	# Bake one pose per frame while loading, rather than baking a whole new
 	# stance for hundreds of men on the frame they first take cover.
 	_bake_poses()
-	var split := DEBUG_SPLIT
+	var split := debug_split
 	var t0 := Time.get_ticks_usec() if split else 0
 	var hide_us := 0
 	if split:
