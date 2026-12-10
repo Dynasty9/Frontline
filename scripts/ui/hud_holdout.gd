@@ -127,7 +127,8 @@ func _process(dt: float) -> void:
 		_shown = key
 		_build(cards)
 	var brk := String(h.get("phase", "")) == "break"
-	var drafting := not cards.is_empty() and not _tucked
+	# (down as the break runs out: the wave is coming, the pick is made for them)
+	var drafting := not cards.is_empty() and not _tucked and (not brk or _left(h) > 0.2)
 	# the band: centred on the screen, the offers in one row across it
 	var n := maxi(1, cards.size())
 	# clear of the squad list on the left, and as far in from the right
@@ -249,7 +250,7 @@ func _draw() -> void:
 	var cx := roundf(size.x * 0.5)
 	var brk := String(h.get("phase", "")) == "break"
 	var cards: Array = h.get("cards", [])
-	var drafting := not cards.is_empty() and not _tucked
+	var drafting := not cards.is_empty() and not _tucked and (not brk or _left(h) > 0.2)
 	if drafting:
 		_draw_draft(h, cards)
 	_draw_plate(h, cx, brk)
