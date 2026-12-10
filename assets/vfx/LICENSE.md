@@ -15,7 +15,7 @@ The original license is preserved in [CC0-JangaFX.txt](CC0-JangaFX.txt).
 Downloaded 2026-11-06. These are simulated fluid volumes, not recordings of
 real explosions. No reference footage or third-party executable is bundled.
 Frontline's original baking, packing and runtime code lives in `tools/vfx/`
-and `scripts/game/blast_flipbooks.gd`.
+and `scripts/game/fx/blast_flipbooks.gd`.
 
 Each sequence contains 64 time samples from two elevations. Positive RGB
 stores light arriving from camera right, up and front; negative RGB stores

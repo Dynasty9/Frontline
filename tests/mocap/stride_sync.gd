@@ -2,8 +2,8 @@ extends "res://tests/mocap/skinned_demo.gd"
 
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	var driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	var driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	if soldier.model_asset.ends_with("Soldier.glb"):
 		assert(driver.stride_lengths.walking > 1.5 and driver.stride_lengths.walking < 1.6)

@@ -147,7 +147,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	weapon = source.weapon
 	weapon.reparent(self)
 	weapon.visible = true
-	magazine = load("res://scripts/game/rifle_magazine.gd").new()
+	magazine = load("res://scripts/game/soldiers/rifle_magazine.gd").new()
 	if role_prop:
 		# Keep each role’s own prop on the same animated grip.
 		for imported in weapon.find_children("*", "MeshInstance3D", true, false):

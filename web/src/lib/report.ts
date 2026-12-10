@@ -1,5 +1,5 @@
 // What an after-action report's numbers mean, as the game's stats screen says
-// it: the same formulas as BattleStats in scripts/game/battle_stats.gd (keep
+// it: the same formulas as BattleStats in scripts/game/core/battle_stats.gd (keep
 // the two in step), so the report on the website rates every commander the way
 // the game did at the end of the battle.
 

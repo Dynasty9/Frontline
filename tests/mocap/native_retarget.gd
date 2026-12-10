@@ -2,7 +2,7 @@ extends "res://tests/mocap/skinned_demo.gd"
 
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
 	var checked := 0
 	for clip in soldier.native_player.get_animation_list():
 		var animation := soldier.native_player.get_animation(clip)
@@ -16,7 +16,7 @@ func _ready() -> void:
 				assert((soldier.skeleton.global_basis * (pose - rest)).length() < 0.00001, "Native clip changed receiving bone length: " + clip)
 			checked += 1
 	print("NATIVE RETARGET PASS sampled poses=", checked)
-	var driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	var driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	for frame in 120: driver.advance(1.0 / 60.0, Vector3.ZERO, false, true)
 	camera.position = Vector3(-2.3, 1.6, -3.0)

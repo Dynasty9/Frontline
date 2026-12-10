@@ -147,7 +147,7 @@ per-frame updates. Construction mounts fold into their supplied hull/turret pare
 | 9 | Lifting eyes / Abrams | T-55, Bradley | `lifting_eye`: actual open ring and welded foot. All core lifting eyes, Mora's deck eyes and the SDV's flat corner rings. |
 | 10 | Rectangular headlights / Ifrit | Marid, Tempest | `rectangular_headlamp`: rubber seat, fluted optics and bulb shield. CSAT/independent clusters, HEMTT, Hilux and matching forward-facing civilian rectangular lamps. Family housings, guards, indicators and nonrectangular lamps remain distinct. |
 
-Helpers are in `scripts/game/vehicle_fittings.gd`. Position contracts matter:
+Helpers are in `scripts/game/vehicles/vehicle_fittings.gd`. Position contracts matter:
 `jerrycan` and `ammo_can` take body centres; independent/civilian jerrycan adapters
 convert their old bottom origin by 0.23 m. `hatch` takes the **lid centre**;
 core/CSAT adapters convert their old deck origin. `lifting_eye` takes the contact

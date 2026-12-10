@@ -10,7 +10,7 @@ The site's copy lives in web/src/lib/intel.ts. This compares it with the game:
              COUNTS.missions (the missions the menu lists, less the tutorial,
              which isn't an operation card on the site). --fix updates
              them; the stats, ticker and feature copy all read COUNTS.
-  missions   MISSIONS against scripts/game/mission_list.gd: the same missions in
+  missions   MISSIONS against scripts/game/missions/mission_list.gd: the same missions in
              the same order, titles and operation names exact, blurbs exact,
              the time of day against the mission's mood. The force line may be
              shortened on the site, so a difference there is only a note.
@@ -56,7 +56,7 @@ def block(text: str, start: str, end_line: str) -> str:
 
 def game_counts() -> dict[str, int]:
     defs = read(REPO / "scripts" / "autoload" / "defs.gd")
-    roster = read(REPO / "scripts" / "game" / "vehicle_roster.gd")
+    roster = read(REPO / "scripts" / "game" / "vehicles" / "vehicle_roster.gd")
     vehicles = set(re.findall(r'^\t"(\w+)": \{', block(defs, "var VEHICLES := {", "}"), re.M))
     vehicles |= set(re.findall(r't\["(\w+)"\] = _v\(', roster))
     # fire support only: recon flights ("recon": true) spot for you but don't shoot
@@ -66,7 +66,7 @@ def game_counts() -> dict[str, int]:
 
 
 def game_missions() -> list[dict[str, str]]:
-    text = block(read(REPO / "scripts" / "game" / "mission_list.gd"), "const LIST := [", "]")
+    text = block(read(REPO / "scripts" / "game" / "missions" / "mission_list.gd"), "const LIST := [", "]")
     out = []
     for entry in re.split(r'\n\t\{(?="key")', text)[1:]:
         # hidden test maps, and the tutorial ("safe": it can't be lost) which the site
@@ -120,7 +120,7 @@ def from_game(text: str, corpus: list[set[tuple[str, str]]]) -> float:
 
 def names() -> list[str]:
     out = []
-    for p in ("scripts/autoload/defs.gd", "scripts/game/vehicle_roster.gd", "scripts/game/mission_list.gd"):
+    for p in ("scripts/autoload/defs.gd", "scripts/game/vehicles/vehicle_roster.gd", "scripts/game/missions/mission_list.gd"):
         out += re.findall(STR, read(REPO / p))
     return [n for n in out if 2 <= len(n) <= 80]
 

@@ -1,4 +1,4 @@
-// A client for the game's bot API (scripts/game/bot_api.gd): one JSON object a
+// A client for the game's bot API (scripts/game/bots/bot_api.gd): one JSON object a
 // line each way over a local socket. Bots, the runner's referee and the MCP
 // server all talk to the game through it.
 //

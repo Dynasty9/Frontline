@@ -18,7 +18,7 @@ var counted := false
 
 func _ready() -> void:
 	super._ready()
-	soldier_script = GameScripts.load_script("res://scripts/game/soldier.gd")
+	soldier_script = GameScripts.load_script("res://scripts/game/soldiers/soldier.gd")
 	for child in get_children():
 		if child.get_script() == preload("res://scripts/ui/perf_overlay.gd"): overlay = child
 	assert(overlay != null)

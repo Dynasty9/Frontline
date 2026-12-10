@@ -157,15 +157,15 @@
     "capture_source_note": "Battlefield media predates the standalone-preview guards and late-placement vegetation invalidation; neither changes this prebuilt scenario view."
   },
   "implementation_sha256": {
-    "scripts/game/atmosphere.gd": "ef1c75a154f02c671085fe883b50dda53a07e7f3599a9b2f7431465ecfe67ec3",
-    "scripts/game/grass.gd": "098c300218d9dbe875f7645be141fd8a5a34367f9d9e8cb948c8f143fcc5738f",
-    "scripts/game/mapgen.gd": "149f79d74a9e06758d0ba5f156066423ee22f4a9609a905a0fd8b38e2f9a1422",
-    "scripts/game/mats.gd": "3eb6568c413f83982c3ad0fef0a671f63dbc50ba4360dbea0cacde7834b577c5",
-    "scripts/game/structure.gd": "a26bbddd629e754135d4f36211baf42487b91c40f06cd1140a978bb40d7b4134",
-    "scripts/game/trench_earth.gdshaderinc": "290b3ae30d2ed013144f5b67b9c579ad5c86a83d2221105b31ff3d7bb288ff70",
-    "scripts/game/trench_net.gd": "7ded336ceb65e54ff1a7de447c5f3fc2b15ac2e607a4f75270edd5fa11f6a22d",
-    "scripts/game/trench_vegetation.gdshaderinc": "c85531237cb1a8a7abcb0b103e1c4ccb1198e7b87e672bcd75f1fff13a8e41ad",
-    "scripts/game/works_models.gd": "5e1325167c33301df1079b8cd786c946f48c4fe9863efcca71e7d36485b1f9c6",
+    "scripts/game/weather/atmosphere.gd": "ef1c75a154f02c671085fe883b50dda53a07e7f3599a9b2f7431465ecfe67ec3",
+    "scripts/game/map/grass.gd": "098c300218d9dbe875f7645be141fd8a5a34367f9d9e8cb948c8f143fcc5738f",
+    "scripts/game/map/mapgen.gd": "149f79d74a9e06758d0ba5f156066423ee22f4a9609a905a0fd8b38e2f9a1422",
+    "scripts/game/rendering/mats.gd": "3eb6568c413f83982c3ad0fef0a671f63dbc50ba4360dbea0cacde7834b577c5",
+    "scripts/game/structures/structure.gd": "a26bbddd629e754135d4f36211baf42487b91c40f06cd1140a978bb40d7b4134",
+    "scripts/game/structures/trench_earth.gdshaderinc": "290b3ae30d2ed013144f5b67b9c579ad5c86a83d2221105b31ff3d7bb288ff70",
+    "scripts/game/structures/trench_net.gd": "7ded336ceb65e54ff1a7de447c5f3fc2b15ac2e607a4f75270edd5fa11f6a22d",
+    "scripts/game/structures/trench_vegetation.gdshaderinc": "c85531237cb1a8a7abcb0b103e1c4ccb1198e7b87e672bcd75f1fff13a8e41ad",
+    "scripts/game/structures/works_models.gd": "5e1325167c33301df1079b8cd786c946f48c4fe9863efcca71e7d36485b1f9c6",
     "tests/fixtures/environment-views.gd": "3110d704155d684ecfc343dbfac9b47ad82e5c363334434492c852c666b45659"
   }
 }

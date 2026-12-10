@@ -2,8 +2,8 @@ extends "res://tests/mocap/skinned_demo.gd"
 
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	var driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	var driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	driver.advance(0.0, Vector3.ZERO, false, true)
 	var reference := soldier.weapon.global_transform.affine_inverse() * soldier.joint("LeftHand").origin.lerp(soldier.joint("LeftHandMiddle1").origin, 0.65)

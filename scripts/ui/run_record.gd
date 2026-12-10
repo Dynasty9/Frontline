@@ -198,7 +198,7 @@ func _over(ms: int) -> int:
 
 ## What the battle ran with: the graphics settings and the battle's size and kind.
 func _settings_of(w: Node) -> Dictionary:
-	var dims: Variant = load("res://scripts/game/map_dims.gd")
+	var dims: Variant = load("res://scripts/game/core/map_dims.gd")
 	var ws: Variant = w.get("settings")
 	var mode := ""
 	var battle_seed := 0.0

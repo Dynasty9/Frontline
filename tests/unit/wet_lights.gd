@@ -167,7 +167,7 @@ vec4 wet_mirror(") and m.contains("return vec4(0.0);
 	check(ProjectSettings.has_setting("shader_globals/wet_lights") and ProjectSettings.has_setting("shader_globals/wet_light_info"), "the globals are declared")
 	# the surfaces' wetness follows the ground soaking and drying, so the
 	# reflection fades with it
-	var wet_tick := _body(FileAccess.get_file_as_string("res://scripts/game/atmosphere.gd"), "func _wet_tick(")
+	var wet_tick := _body(FileAccess.get_file_as_string("res://scripts/game/weather/atmosphere.gd"), "func _wet_tick(")
 	check(wet_tick.contains("_set_wet(rain_wet)"), "the ground, roads and streets dry with rain_wet")
 
 

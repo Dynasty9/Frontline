@@ -7,7 +7,7 @@ extends RefCounted
 ## a static call, a constant: all of them), so the autoloads, main.gd and the
 ## menu never name one: they load these by path, through here.
 
-const WORLD := "res://scripts/game/world.gd"
+const WORLD := "res://scripts/game/core/world.gd"
 const FIELD_MANUAL := "res://scripts/ui/field_manual.gd"
 const STATS_PANEL := "res://scripts/ui/stats_panel.gd"
 

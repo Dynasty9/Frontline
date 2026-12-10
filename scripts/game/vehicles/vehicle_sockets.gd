@@ -3,7 +3,7 @@ extends RefCounted
 ## Baked from model markers by tests/fixtures/vehicle-sockets.gd. Authority
 ## never constructs a rendered model to find a barrel. Tests keep this data in
 ## step with model geometry, including scaled and off-centre aircraft guns.
-const DATA = preload("res://scripts/game/vehicle_socket_data.gd")
+const DATA = preload("res://scripts/game/vehicles/vehicle_socket_data.gd")
 
 static func layout(kind: String) -> Dictionary:
 	return DATA.LAYOUTS.get(kind, {})
