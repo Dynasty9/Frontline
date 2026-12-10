@@ -1010,17 +1010,15 @@ func scenario(sname: String) -> void:
 					ids.append(sq.sid)
 				world.execute_cmd(a, {"t": "assault", "squads": ids, "pos": Vector3(-2, 0, -42), "face": Vector3(0, 0, -1)})
 		"mgsection":
-			# a machine-gun section laid on a wall a fighter cell has gone to
-			# ground behind, 80 m off: it sets the gun up and sweeps the wall
-			# with fire, nobody over there seen, and every man behind it ducks
-			for i in 3:
-				_spawn("low_wall", Vector3(-6 + i * 4.2, 0, -40), 0.0, -1, {"size": Vector3(4, 1, 0.5)})
-			var held := r.spawn_squad("fighter_cell", 1, b, Vector3(-2, 0, -44))
-			held.order_defend(Vector3(-2, 0, -42), Vector3(0, 0, 1))
+			# a machine-gun section halts 70 m from a fighter cell crossing
+			# open ground: the gunner carries the gun onto the sandbags beside
+			# his place, sets it up and opens fire on his own, and the cell is
+			# pinned flat in the grass
+			_spawn("sandbags", Vector3(4, 0, 30), 0.0, 0, {"size": Vector3(4, 1, 0.9)})
+			r.spawn_squad("fighter_cell", 1, b, Vector3(40, 0, -36), Vector3(14, 0, -36))
 			var gun := r.spawn_squad("mg_section", 0, a, Vector3(0, 0, 40))
-			gun.order_defend(Vector3(0, 0, 40), Vector3(0, 0, -1))
 			if not world.settings.get("static", false):
-				world.execute_cmd(a, {"t": "fire_mission", "squads": [gun.sid], "pos": Vector3(-2, 0, -40), "kind": "suppress"})
+				gun.order_defend(Vector3(0, 0, 34), Vector3(0, 0, -1))
 		"snipers":
 			# a sniper pair lying up at the edge of a wood, and an enemy patrol
 			# - a fighter cell and its PKM - crossing the field 90 m off: the

@@ -155,6 +155,9 @@ const BEATEN_W := 5.0
 const BEATEN_D := 2.5
 ## How much sooner a sniper fires on a new mark with his spotter calling it.
 const SPOTTED_AIM := 0.6
+const LK_SUPPRESS := 12.0  # how long a tripod gun keeps firing on where men went to ground (s)
+const OPEN_PRONE_SUPP := 0.8  # flat on open ground: a little below the cracks
+const FLANKED_DOT := 0.25  # fire from further round than this (cos) comes past his cover, not into it
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
 var door_st: Structure = null
@@ -2572,6 +2575,11 @@ func _cover_cycle(dt: float, w: Dictionary, want_fire: bool, pinned: bool) -> vo
 		var drew := suppression - _up_supp > 28.0 and world.time - _peek_from > 1.1
 		# (a pinned man's snap shot is short already: it's peek_t that ends it)
 		var done := peek_t <= 0.0 or reload_t > 0.0 or not want_fire or drew or suppression >= 88.0
+		var gun := w.has("deploy")
+		if gun:
+			# a tripod gun stays up on the wall firing for as long as there's
+			# something to fire at: it's down only when it draws too much fire
+			done = reload_t > 0.0 or not want_fire or drew or pinned or suppression >= 88.0
 		if done and peek_t <= 0.0 and not drew and not pinned and want_fire and reload_t <= 0.0 and not _stayed and not _buddy_up():
 			_stayed = true
 			peek_t = world.rng.randf_range(0.8, 1.6)
@@ -2583,6 +2591,8 @@ func _cover_cycle(dt: float, w: Dictionary, want_fire: bool, pinned: bool) -> vo
 			blind = false
 			# they had him zeroed: give it a moment before trying again
 			peek_t = world.rng.randf_range(0.6, 1.4) * (1.8 if suppression > 30.0 else 1.0) * (2.2 if drew else 1.0)
+			if gun:
+				return  # (the gun stays where it's set up: the belt runs out on its own)
 			# a fresh magazine while he's down - and someone else up meanwhile
 			if not w.is_empty() and int(w.ammo) < 9000 and mag < int(w.get("mag", 30)) * 0.5 and reserve > 0:
 				_start_reload()
@@ -2722,8 +2732,9 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		return
 	if suppression >= 88.0 and mode != FireMode.ESCORT:
 		return
-	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null and not w.has("aim"):
-		return  # holding fire till the leader springs it (a sniper's shot doesn't spring it: they can't tell where it came from)
+	if squad and squad.ambush and mode == FireMode.NORMAL and forced_target == null and not w.has("aim") and not w.has("deploy"):
+		return  # holding fire till the leader springs it (a sniper's shot doesn't spring it: they can't tell where it came from;
+		# a tripod gun is there to pin them at range, not to wait for them)
 	var tripod := w.has("deploy") and mode == FireMode.NORMAL
 	if tripod and not _gun_ready(w, dt, moving, want_fire):
 		# (still getting the gun down and the belt on: only a man on top of him gets a burst from the hip)
@@ -2747,9 +2758,16 @@ func _weapon_tick_work(dt: float, moving: bool, mode: FireMode) -> void:
 		else:
 			aim_pt = cfp + Vector3(world.rng.randf_range(-2.5, 2.5), world.rng.randf_range(0.6, 1.4), world.rng.randf_range(-2.5, 2.5))
 	elif squad and (utype in MG_TYPES or not gun_override.is_empty()):
-		var lk: Dictionary = squad.last_known_near(position, float(w.range), 5.0)
+		# a machine gun keeps firing on where they went to ground: that's how
+		# it pins them (a tripod gun longer, sweeping the ground round the spot)
+		var lk: Dictionary = squad.last_known_near(position, float(w.range), LK_SUPPRESS if tripod else 5.0)
 		if not lk.is_empty():
-			aim_pt = lk.pos + Vector3(world.rng.randf_range(-1.5, 1.5), 1.0, world.rng.randf_range(-1.5, 1.5))
+			if tripod:
+				aim_pt = _beaten_zone(lk.pos)
+				if world.time - float(lk.t) > 1.5:
+					remark(Personality.SUPPRESS, Barks.SUPPRESS)
+			else:
+				aim_pt = lk.pos + Vector3(world.rng.randf_range(-1.5, 1.5), 1.0, world.rng.randf_range(-1.5, 1.5))
 	if aim_pt == Vector3.INF:
 		return
 	var aim_dir := Defs.flat(aim_pt - position).normalized()
@@ -3652,6 +3670,15 @@ func _retreat_tick(dt: float) -> void:
 
 # --- damage / states ---------------------------------------------------------------------
 
+## Fire coming from round the side of his wall (or from behind it) passes his
+## cover by: it shelters him only from the front.
+func _flanked(from_pos: Vector3) -> bool:
+	if cover_n == Vector3.ZERO or from_pos == Vector3.ZERO:
+		return false
+	var to := Defs.flat(from_pos - position)
+	return to.length() > 1.0 and to.normalized().dot(cover_n) < FLANKED_DOT
+
+
 func add_suppression(amount: float, from_pos: Vector3) -> void:
 	if life != Life.ALIVE:
 		return
@@ -3663,14 +3690,16 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	var cap := 100.0
 	if mounted and mounted.skind != StructureKind.WATCHTOWER:
 		m = 0.5
-	elif at_cover and cover_type != Cov.NONE:
+	elif at_cover and cover_type != Cov.NONE and not _flanked(from_pos):
 		# rounds cracking overhead rattle anyone; rounds thumping into sandbags
 		# a foot from your face rattle you less than ones coming through a hedge
 		m = Cover.SUPP[cover_mat] if cover_mat >= 0 else 0.62
 		if cover_mat >= 0 and not peek_up:
 			cap = Cover.SUPP_CAP[cover_mat]
-	if world.in_trench(position):
-		m *= 0.5  # dug into a trench: the parapet takes it
+	elif posture == Post.PRONE:
+		m = OPEN_PRONE_SUPP  # flat in the open: nothing between him and the gun but the ground
+	if world.in_trench(position) and not world.trench_enfiladed(position, from_pos):
+		m *= 0.5  # dug into a trench: the parapet takes it (unless the gun's firing straight down the bay)
 	# the same fire rattles a nervous man more than a steady one, and a man
 	# the fight has worn down most of all
 	m *= clampf(1.0 - 0.15 * nerve_now(), 0.82, 1.25)

@@ -90,7 +90,6 @@ var clear_call: Array = []  # [man, time, house]: he calls "Clear!" once he's ha
 var ambush_plan = null  # AmbushPlan it's carrying out (untyped: may be dropped)
 var halt_then: Array = []
 
-const SUPPRESS_SECS := 25.0  # how long a squad laid on an area keeps firing on it (s)
 
 const CALLSIGNS := [["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"],
 	["Lion", "Hawk", "Wolf", "Viper", "Scorpion", "Falcon", "Jackal", "Cobra"]]
@@ -1065,34 +1064,7 @@ func has_mg() -> bool:
 	return false
 
 
-## Laid on an area (F with a machine-gun squad): every man fires on it for
-## SUPPRESS_SECS whether or not anyone is seen there - a treeline, a house, a
-## hedge they went to ground behind - the gun sweeping its beaten zone. They
-## fire from where they are (from where they halt, if they're on the move).
-func order_suppress(p: Vector3) -> void:
-	var until := world.time + SUPPRESS_SECS
-	ambush = false  # (an order to open fire)
-	var gun: Soldier = null
-	for m in alive_members():
-		if m.wdef.is_empty() or m.cur_weapon().has("aim"):
-			continue
-		m.cf_pos = p
-		m.cf_until = until
-		if m.utype in Soldier.MG_TYPES and gun == null:
-			gun = m
-	if gun == null:
-		return
-	world.stat("mg_suppress_order")
-	var reach := float(gun.cur_weapon().range) * 1.1
-	if Defs.flat(p - gun.position).length() > reach:
-		world.send_msg(team, "info", "%s: out of the gun's range (%d m) - move them closer." % [display_name(), int(reach)], gun.position)
-	gun.remark(Personality.SUPPRESS, Barks.SUPPRESS, true)
-
-
 func order_fire_mission(p: Vector3, kind_v: String) -> void:
-	if kind_v == "suppress":
-		order_suppress(p)
-		return
 	if not has_mortar():
 		return
 	fire_queue.clear()

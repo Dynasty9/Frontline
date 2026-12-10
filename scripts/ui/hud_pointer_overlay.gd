@@ -9,7 +9,6 @@ const ABILITY_LABELS := {
 	"mortar_smoke": "Mortar smoke", "pit_smoke": "Mortar smoke",
 	"mortar_illum": "Mortar illum", "pit_illum": "Mortar illum",
 	"arty_he": "Artillery salvo",
-	"mg_suppress": "Suppress",
 }
 
 func _draw() -> void:

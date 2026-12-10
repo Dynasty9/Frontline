@@ -142,7 +142,7 @@ const BUILT := ["Done here.", "Construction complete.", "That should hold.", "Fi
 ## A tripod gun down and ready (the gunner), the belt fed.
 const GUN_UP := ["Gun up!", "Gun's up! Ready!", "Gun set!", "Gun's down, belt's on!", "Up and ready!", "Gun's in! Give me a target!",
 	"Set! Gun's hot!", "Tripod's down, ready!", "Gun ready!", "Belt's on, gun's up!"]
-## The machine-gun section laid on an area: the gunner (or his number two) answering.
+## The tripod gunner keeping fire on where they went to ground.
 const SUPPRESS := ["Gun on! Suppressing!", "Rounds on that position!", "Beaten zone, traversing!", "Keep their heads down!",
 	"Hosing it down!", "Sweeping it!", "Talking guns, suppressing!", "Pouring it on!", "Traverse left, traverse right!",
 	"Nobody moves in there!", "Gun on target, rapid!"]

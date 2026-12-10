@@ -1756,7 +1756,7 @@ static func _unit_desc(u: Dictionary) -> String:
 	if u.weapon == "lmg":
 		return "The squad's automatic weapon: pins the enemy down so the riflemen can move. Crews MG nests."
 	if u.weapon == "gpmg":
-		return "Works the section's tripod machine gun. It takes a few seconds to set up at a halt; then it sends long bursts through a beaten zone, and every round cracks past wide enough to put a whole squad on its belly. F: lay it on an area."
+		return "Works the section's tripod machine gun. It takes a few seconds to set up at a halt; then it sends long bursts through a beaten zone, and every round cracks past wide enough to put a whole squad on its belly. Whatever it fires at - a man it sees, or the hedge he went to ground behind - gets its head down: the nearer the rounds crack and the thinner his cover, the harder he's pinned."
 	if u.weapon == "sniper_rifle":
 		return "A scoped rifle that kills with one round out to 150 m. He takes a moment to lay his sights on each new mark (less with his spotter calling it), and picks the men who matter: snipers, gunners, rocket men, leaders, medics. In his ghillie, lying still, he's seen at half the range, and only men close by can tell where his shot came from."
 	if u.get("spotter", false):

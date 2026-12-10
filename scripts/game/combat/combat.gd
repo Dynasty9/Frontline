@@ -5,7 +5,8 @@ extends RefCounted
 ## collision shapes of walls, crates, cars, wrecks, windows and vehicles.
 
 const MASK := 2 | 4
-const SUPP_R := 3.0  # how wide of its line a round cracks past near enough to make a man duck (m)
+const SUPP_R := 3.0
+const MG_COVER_R := 9.0  # how far off his place a tripod gunner goes to set the gun down on cover (m)  # how wide of its line a round cracks past near enough to make a man duck (m)
 
 var world: World
 var _space: PhysicsDirectSpaceState3D
@@ -625,8 +626,11 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		return {}
 	# Men can use cover near their assigned place without vaulting away from the squad.
 	var grouped := s.squad != null and not s.detached and not prone
+	# a tripod gun goes down on something: a wall, sandbags, a trench's
+	# parapet, a crater's lip - he'll carry it a few metres off his place for one
+	var gun := s.cur_weapon().has("deploy")
 	if grouped:
-		radius = minf(radius, 3.0)
+		radius = clampf(radius, 3.0, MG_COVER_R) if gun else minf(radius, 3.0)
 	var cands := []
 	var r2 := radius * radius
 	for st in world.structures_near(anchor, radius + 4.0):
@@ -701,6 +705,13 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 				sc += 3.5
 			Soldier.Cov.HIDE:
 				sc += 4.0 if (prone or unarmed) else 0.0
+		if gun:
+			# the gun has to sit on the cover and fire over it: a low wall or a
+			# parapet is everything; a corner or a hiding place is no use to it
+			if int(ev.type) == Soldier.Cov.LOW and ev.fire:
+				sc += 5.0 if float(ev.h) > 0.0 else 2.0
+			elif int(ev.type) != Soldier.Cov.LOW:
+				sc -= 6.0
 		if prone and float(ev.h) > 0.0 and Cover.stance(float(ev.h)) == Cover.PRONE:
 			sc += 1.5  # crawling: a low lip is just the thing
 		sc -= Defs.flat(p - anchor).length() * 0.35

@@ -156,9 +156,9 @@ var UNITS := {
 	"rpg": {"name": "RPG Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "rockets": 4},
 	"fpv_op": {"name": "FPV Operator", "team": 1, "weapon": "pistol", "hp": 90.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "drones": 4},
 	# the machine-gun sections (mg: works the section's gun; ag: the assistant gunner, who carries the spare belts and takes the gun over)
-	"gpmg_gunner": {"name": "Machine Gunner", "team": 0, "weapon": "gpmg", "hp": 110.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "mg": true},
+	"gpmg_gunner": {"name": "Machine Gunner", "team": 0, "weapon": "gpmg", "hp": 110.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 85.0, "mg": true},
 	"gpmg_ag": {"name": "Assistant Gunner", "team": 0, "weapon": "rifle", "hp": 100.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "ag": true, "belts": 400},
-	"pk_gunner": {"name": "PK Gunner", "team": 1, "weapon": "gpmg", "hp": 105.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "mg": true},
+	"pk_gunner": {"name": "PK Gunner", "team": 1, "weapon": "gpmg", "hp": 105.0, "frags": 0, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 85.0, "mg": true},
 	"pk_ag": {"name": "Assistant Gunner", "team": 1, "weapon": "ak", "hp": 95.0, "frags": 1, "smokes": 0, "build": 1.0, "heal": 1.0, "ag": true, "belts": 400},
 	# the sniper pairs (sight: how far they see, m - a rifle scope, a spotting scope; ghillie: hard to make out lying still)
 	"sniper": {"name": "Sniper", "team": 0, "weapon": "sniper_rifle", "hp": 95.0, "frags": 1, "smokes": 1, "build": 1.0, "heal": 1.0, "sight": 125.0, "ghillie": true},

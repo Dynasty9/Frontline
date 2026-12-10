@@ -727,7 +727,7 @@ func _build_help() -> void:
 			[["ALT+LMB"], "Command one man"], [_kr("group_set_1", "group_set_9"), "Set a group"], [_kr("group_1", "group_9"), "Recall a group (twice: go there)"],
 			[_kk(["tactical"]), "Tactical map (hold: statistics)"], [_kk(["orbat"]), "Order of battle"], [_kk(["doctrine"]), "Doctrine tree (research)"]]]],
 		[["Orders", [[_kk(["attack_move"]), "Attack-move (Ctrl+RMB)"], [_kk(["defend"]), "Defend an area"], [_kk(["hold"]), "Hold"], [_kk(["retreat"]), "Retreat"],
-			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission · MG suppress"], [_kk(["support"]), "First ready fire support"],
+			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission"], [_kk(["support"]), "First ready fire support"],
 			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"], [_kk(["pilot_enter"]), "Take a vehicle's controls"],
 			[_kk(["commander_drop"]), "Drop your commander at the cursor"]]],
 		 ["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
@@ -2161,8 +2161,6 @@ func mode_text() -> String:
 				return "Left-click to throw smoke"
 			"mortar_he", "pit_he":
 				return "Left-click: mortar fire mission (HE)"
-			"mg_suppress":
-				return "Left-click: lay the guns on an area  -  they sweep it with fire for %d s" % int(Squad.SUPPRESS_SECS)
 			"arty_he":
 				return "Left-click: artillery fire mission"
 			"blow_bridge":
@@ -2190,8 +2188,6 @@ func _update_card() -> void:
 		key = "units:%s" % ("inf" if not inp.sel_squads.is_empty() else "veh")
 		if PlayerInput.has_mortar(soldiers):
 			key += ":mortar"
-		if PlayerInput.has_mg(soldiers):
-			key += ":mg"
 		if selection_delegated():
 			key += ":xo"
 	elif inp.sel_structure != 0:
@@ -2270,8 +2266,6 @@ func _update_card() -> void:
 				_button("Mortar HE", Keys.label("fire_mission"), "Fire mission: 4 high-explosive rounds (25-140 m).", func() -> void: inp.ability = "mortar_he")
 				_button("Mortar smoke", "", "Fire mission: 4 smoke rounds to screen an advance or a rescue.", func() -> void: inp.ability = "mortar_smoke")
 				_button("Mortar illum", "", "Fire mission: 2 star shells, one after the other, over a spot: flares on parachutes that light the ground for most of a minute. At night whoever is in their light is seen as far as by day, on both sides.", func() -> void: inp.ability = "mortar_illum")
-			if key.contains(":mg"):
-				_button("Suppress", Keys.label("fire_mission"), "Lay the guns on an area: click a treeline, a house, a hedge. Every man fires on it for %d s whether or not anyone is seen there - the machine gun sweeping it - so whoever is in it keeps his head down. A section's tripod gun fires only once it's set up, a few seconds after it halts." % int(Squad.SUPPRESS_SECS), func() -> void: inp.ability = "mg_suppress")
 			if inp.selection_can_demolish():
 				_button("Blow bridge", Keys.label("demolish"), "Engineers: click a bridge, anybody's. They go out onto it and lay charges under its middle spans (longer for stone), then everyone pulls back up the road before it goes. A bridge your side has rigged goes at once.", func() -> void: inp.ability = "blow_bridge")
 				_button("Rig bridge", Keys.label("rig_bridge"), "Engineers: click a bridge. They lay the charges and pull back, leaving them ready: Blow bridge on it fires them in a moment, when the enemy comes.", func() -> void: inp.ability = "rig_bridge")
@@ -2555,7 +2549,7 @@ func _card_active() -> void:
 		"Reserve": inp.order_mode == "intent:reserve", "Ambush": inp.order_mode == "intent:ambush",
 		"Smoke": inp.ability == "smoke", "Mortar HE": inp.ability == "mortar_he", "Mortar smoke": inp.ability == "mortar_smoke",
 		"Mortar illum": inp.ability == "mortar_illum", "Fire illum": inp.ability == "pit_illum",
-		"Fire mission": inp.ability == "arty_he", "Suppress": inp.ability == "mg_suppress", "Blow bridge": inp.ability == "blow_bridge", "Rig bridge": inp.ability == "rig_bridge", "Fire HE": inp.ability == "pit_he", "Fire smoke": inp.ability == "pit_smoke"}
+		"Fire mission": inp.ability == "arty_he", "Blow bridge": inp.ability == "blow_bridge", "Rig bridge": inp.ability == "rig_bridge", "Fire HE": inp.ability == "pit_he", "Fire smoke": inp.ability == "pit_smoke"}
 	for b in card.get_children():
 		if not b.has_meta("key"):
 			continue

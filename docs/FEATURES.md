@@ -579,9 +579,14 @@ two minutes, a FOB taking damage (with the key that jumps there).
   tripod GPMG (`gpmg` in `Defs.WEAPONS`: M240B / PKM) fires only once it's set up, `deploy` seconds after the gunner
   halts (`Soldier._gun_ready`, stat `mg_set_up`); before that only a man within 18 m gets a burst from the hip. Its
   rounds crack past wider than a rifle's (`supp_r` 5 m either side of the line, `Combat._suppress`), so long bursts
-  pin a whole squad. **F** with any squad that has a machine gun lays it on an area (`fire_mission` kind `suppress`,
-  `Squad.order_suppress`): every man fires on the spot for 25 s whether or not anyone's seen there, and the gun
-  traverses a beaten zone across it (`Soldier._beaten_zone`). The assistant gunner carries 400 rounds and passes two
+  pin a whole squad. There's no order for it: whatever the gun fires at gets suppressed, and once men go to
+  ground it keeps sweeping a beaten zone round where they were last seen for 12 s (`Soldier.LK_SUPPRESS`,
+  `Soldier._beaten_zone`). At a halt the gunner carries the gun up to 9 m off his place onto cover he can fire over
+  (a low wall, sandbags, a trench parapet; `Combat.find_cover`, `MG_COVER_R`) and stays up on it while there's
+  something to shoot. How hard a man is pinned depends on his cover (`Soldier.add_suppression`): by material
+  (`Cover.SUPP`), flat in the open ×0.8, nothing from a wall the fire comes round (`Soldier._flanked`), and a trench
+  halves it unless the gun is enfilading the bay. Gunners see 85 m (their gun optics). Tripod guns don't hold fire in
+  an ambush. The assistant gunner carries 400 rounds and passes two
   belts over whenever the gunner runs low (`SquadBrain._feed_gun`, stat `belts_fed`). In an AI attack a machine-gun
   section is always a base of fire (`AttackPlan`). Scenario: `mgsection`.
 - **Sniper pairs** (`sniper_team` / `r_sniper_team`: sniper and spotter, in ghillies). The rifle (`sniper_rifle`: M2010 /

@@ -404,8 +404,6 @@ func _key(ev: InputEvent) -> void:
 		"fire_mission":
 			if selection_has_mortar():
 				ability = "mortar_he"
-			elif has_mg(selected_soldiers()):
-				ability = "mg_suppress"
 			elif selection_has_arty():
 				ability = "arty_he"
 		"cam_reset":
@@ -1204,7 +1202,7 @@ func _use_ability() -> void:
 		return
 	var round_kind := ability.get_slice("_", 1)  # he, smoke or illum
 	match ability:
-		"mortar_he", "mortar_smoke", "mortar_illum", "mg_suppress":
+		"mortar_he", "mortar_smoke", "mortar_illum":
 			world.send_cmd({"t": "fire_mission", "squads": sel_squads, "pos": gp, "kind": round_kind})
 		"pit_he", "pit_smoke", "pit_illum":
 			world.send_cmd({"t": "fire_mission", "building": sel_structure, "pos": gp, "kind": round_kind})
@@ -1238,15 +1236,6 @@ func selection_can_demolish() -> bool:
 
 func selection_has_mortar() -> bool:
 	return has_mortar(selected_soldiers())
-
-
-## A machine gun among them (a section's tripod gun, or a team's LMG): they
-## can be laid on an area (F).
-static func has_mg(soldiers: Array) -> bool:
-	for s: Soldier in soldiers:
-		if s.utype in Soldier.MG_TYPES and s.life == Soldier.Life.ALIVE:
-			return true
-	return false
 
 
 static func has_mortar(soldiers: Array) -> bool:

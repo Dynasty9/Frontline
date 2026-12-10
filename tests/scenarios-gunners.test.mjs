@@ -11,21 +11,19 @@ scenarioTests([
     seed: 1,
     secs: 30,
     every: 1,
-    does: "a machine-gun section laid on a wall sets its gun up and pins everyone behind it",
+    does: "a machine-gun section sets its gun up on sandbags and, unbidden, pins a cell caught in the open",
     during: async (f) => {
-      const cell = await f.soldiers({ team: 1 });
-      const supp = cell.filter((s) => !out(s)).map((s) => s.supp);
-      const mean = supp.length ? supp.reduce((a, b) => a + b, 0) / supp.length : 0;
+      const men = (await f.soldiers({ team: 1 })).filter((s) => !out(s));
+      const mean = men.length ? men.reduce((a, b) => a + b.supp, 0) / men.length : 0;
       f.peak = Math.max(f.peak ?? 0, mean);
     },
     check: async (f) => {
-      f.atLeast("mg_suppress_order", 1, "the section was laid on the wall");
       f.atLeast("mg_set_up", 1, "the gun was set up before it fired");
-      f.atLeast("t0_shots", 100, "it swept the wall with long bursts");
-      assert.ok(f.peak >= 55, `the men behind the wall were pinned (mean suppression peaked at ${Math.round(f.peak)})`);
-      const gun = await f.soldiers({ team: 0, kind: "gpmg_gunner" });
-      assert.equal(gun.length, 1);
-      assert.equal(gun[0].posture, "PRONE", "the gunner fires lying behind the gun");
+      f.atLeast("t0_shots", 100, "it opened up on its own with long bursts");
+      assert.ok(f.peak >= 75, `the men caught in the open were pinned (mean suppression peaked at ${Math.round(f.peak)})`);
+      const [gun] = await f.soldiers({ team: 0, kind: "gpmg_gunner" });
+      assert.ok(gun.cover >= 0, "the gunner set the gun down on cover");
+      assert.ok(Math.abs(gun.pos[1] - 30) < 3, `on the sandbags beside his place (z ${gun.pos[1]})`);
     },
   },
   {
