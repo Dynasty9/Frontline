@@ -557,7 +557,7 @@ func _valid_fx(event: Variant) -> bool:
 		20: [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT], 27: [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3],
 		28: [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_COLOR], 29: [TYPE_VECTOR3, TYPE_VECTOR3],
 		30: [TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT], 31: [TYPE_VECTOR3], 32: [TYPE_INT, TYPE_INT, TYPE_INT],
-		33: [TYPE_INT, TYPE_INT]}
+		33: [TYPE_INT, TYPE_INT], 34: [TYPE_VECTOR3]}
 	if not event is Array or event.is_empty() or not event[0] is int or not FIELDS.has(event[0]):
 		return false
 	var fields: Array = FIELDS[event[0]]

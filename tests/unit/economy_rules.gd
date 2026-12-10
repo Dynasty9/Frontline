@@ -46,7 +46,8 @@ func test_tier_gates_captured_dumps_and_hq_priority_follow_the_rules() -> void:
 				for b in ["factory", "helipad", "dock"]:
 					if it in Defs.BUILDINGS[b].produces[t]:
 						built = true
-				check(built, "%s unlocks %s, which side %d builds somewhere" % [k, it, t])
+				var called: bool = Defs.SUPPORT.has(it) and int(Defs.SUPPORT[it].team) == t
+				check(built or called, "%s unlocks %s, which side %d builds somewhere or calls in" % [k, it, t])
 			for rq in Defs.requires_of(k):
 				check(Defs.UPGRADES.has(rq) and t in Defs.UPGRADES[rq].teams, "%s needs %s, a step of side %d's own tree" % [k, rq, t])
 	# researching the whole tree, a step at a time, unlocks everything
@@ -59,6 +60,14 @@ func test_tier_gates_captured_dumps_and_hq_priority_follow_the_rules() -> void:
 		for b in ["factory", "helipad", "dock"]:
 			for item in Defs.BUILDINGS[b].produces[t]:
 				check(rr.tier_needed(t, item) == "", "side %d can get %s with the whole tree researched" % [t, item])
+	# the nuclear strike: on neither side's fires list until its step is done
+	for t in 2:
+		var nk := "nuke" if t == 0 else "csat_nuke"
+		check(not nk in Defs.supports_open(t, []), "side %d's nuke is locked at the start" % t)
+		check(nk in Defs.supports_open(t, [Defs.unlocked_by(t, nk)]), "side %d's nuke opens with its step" % t)
+		check(r.tier_needed(t, nk) != "", "side %d may not call its nuke before then" % t)
+		check(Defs.item_name(nk) == String(Defs.SUPPORT[nk].name), "the tree names the strike it unlocks")
+	check("artillery" in Defs.supports_open(0, []), "the guns are on call from the start")
 	# a dump that falls is half burnt
 	var st := Structure.new()
 	st.world = world

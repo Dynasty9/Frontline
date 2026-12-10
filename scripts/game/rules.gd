@@ -18,8 +18,12 @@ var _resurvey_t := [0.0, 0.0]
 var hq_priority := [0, 0]  # per side: towns behind the enemy (see hq_load)
 
 
+var nuke: Nuke
+
+
 func _init(w: World) -> void:
 	world = w
+	nuke = Nuke.new(w)
 
 
 var support_ready := [{}, {}]  # per side: kind -> world time it is available again (none in the opening)
@@ -34,6 +38,10 @@ func call_support(peer: int, team: int, kind: String, pos: Vector3, dir := Vecto
 	if not Defs.SUPPORT.has(kind) or int(Defs.SUPPORT[kind].team) != team:
 		return false
 	var d: Dictionary = Defs.SUPPORT[kind]
+	var need := tier_needed(team, kind)
+	if need != "":
+		notify(peer, team, "The %s needs %s researched first." % [String(d.name).to_lower(), need])
+		return false
 	var left := support_left(team, kind)
 	if left > 0.0:
 		notify(peer, team, "%s not ready yet (%ds)." % [d.name, int(left)])
@@ -86,6 +94,16 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "mk": mk, "guns": "none", "sight": float(sd.sight), "stay": float(sd.stay)})
 			_sup_msg(team, foe, "%s on station over %s. Eyes on for %d seconds." % [air_name, gr, int(sd.stay)], "Enemy drone overhead!" if warn else "", pos)
+			return
+		"nuke":
+			# a missile from far behind the lines, on everybody's radar (Nuke)
+			nuke.launch(team, pos, dir, by)
+			if team >= 0:
+				world.send_msg(team, "alert", "%s launched on %s. Impact in %d seconds: get our men clear!" % [sd.name, gr, int(Nuke.FLIGHT)], pos)
+			if foe >= 0:
+				world.send_msg(foe, "alert", "NUCLEAR MISSILE LAUNCH! Impact at %s in %d seconds. Clear the area!" % [gr, int(Nuke.FLIGHT)], pos)
+			if team < 0:
+				world.send_msg(-1, "alert", "Nuclear missile inbound on %s." % gr, pos)
 			return
 		"drop":
 			# a transport and its stick of paratroopers (Paradrop)
@@ -173,6 +191,7 @@ func _support_tick() -> void:
 func tick(dt: float) -> void:
 	if not _support_q.is_empty():
 		_support_tick()
+	nuke.tick(dt)
 	_t_vis -= dt
 	if _t_vis <= 0.0:
 		_t_vis = 0.4
@@ -249,8 +268,7 @@ func apply_upgrade(team: int, key: String) -> void:
 	if u.has("unlocks"):
 		var names := []
 		for it in u.unlocks:
-			if Defs.VEHICLES.has(it):
-				names.append(String(Defs.VEHICLES[it].name))
+			names.append(Defs.item_name(String(it)))
 		got = " Now available: %s." % ", ".join(names)
 	world.send_msg(team, "info", "Research complete: %s.%s" % [u.name, got])
 
@@ -1313,6 +1331,9 @@ func _danger_maps() -> void:
 				continue
 			if st.skind in ["mg_nest", "hmg_nest", "bunker", "at_post"]:
 				_threat(dm, st.position, 55.0, 3.0)
+		# a nuclear strike coming down, or the ground it has poisoned: as bad as it gets
+		for z: Array in nuke.zones:
+			_threat(dm, z[0], float(z[1]) + 15.0, 8.0)
 		for i in dm.size():
 			dm[i] = minf(dm[i], 4.0)
 		nav.hnav_i.set_danger(t, dm)
@@ -1579,5 +1600,5 @@ func team_summary() -> Array:
 				tl.append([tn.eid, tn.sname, int(tn.supply), tn.supply_status, int(round(tn.town_rate())), to])
 		out.append({"supply": sup, "units": used(t), "cap": cap(t), "fobs": fl, "up": upgrades[t].keys(), "sup": (support_ready[t] as Dictionary).duplicate(), "sq": sq, "intel": il,
 			"marks": (marks[t] as Array).duplicate(), "towns": tl, "inc": income(t),
-			"dg": world.delegation.summary(t) if world.delegation else []})
+			"dg": world.delegation.summary(t) if world.delegation else [], "nk": nuke.summary()})
 	return out
