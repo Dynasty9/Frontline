@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/frontline-icon-from-the-start.md",
+  "summary": "Windows builds carry Frontline's icon and version details in the exe under Godot's own resource names, so the window and taskbar show it from the first frame instead of Godot's icon until the game sets its own.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A fix that lasts a second or two at launch and reads plainly in words. Checked on the reference PC with a real 4.7.2 export: before, the taskbar and title bar showed Godot's icon for 2 to 5 s; after, Frontline's from the first capture (about 0.8 s, as the window appears), and the exe's details read Frontline 1.42.0.0.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

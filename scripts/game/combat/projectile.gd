@@ -7,7 +7,7 @@ extends Entity
 
 const GRAVITY := 18.0
 
-var ptype := "frag":
+var ptype := ProjectileKind.FRAG:
 	set(value):
 		ptype = value
 		if world and world.entities.get(eid) == self:
@@ -119,13 +119,13 @@ func get_props() -> Dictionary:
 func on_spawned() -> void:
 	if srv and is_shell():
 		target.y = maxf(target.y, world.ground_y(target))
-	if ptype in ["grad", "arty", "ac105", "ac40", "ac25", "nuke"]:
+	if ptype in [ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]:
 		position = origin
-	if ptype == "ac130":
+	if ptype == ProjectileKind.AC130:
 		position = _ac_pos(life_t)  # where its run-in starts
 	net_pos = position
 	net_init = true
-	if ptype == "jet" or ptype == "a10":
+	if ptype == ProjectileKind.JET or ptype == ProjectileKind.A10:
 		# launched on the line: start out on its track instead, heading along it
 		_run = Defs.flat(vel).normalized()
 		# (so each flies its bends at about 55 degrees of bank)
@@ -139,13 +139,13 @@ func on_spawned() -> void:
 		aboard = Paradrop.stick_of(drop)
 		max_hp = float(Defs.PARA.hp)
 		hp = max_hp
-	if srv and ptype in ["rocket", "atgm", "recoilless"]:
+	if srv and ptype in [ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS]:
 		_warn_target()
 	if srv and world.defence != null:
 		world.defence.watch(self)
-	if srv and ptype == "sam":
+	if srv and ptype == ProjectileKind.SAM:
 		AirDefence.of(world).missile_away(self)
-	elif srv and team >= 0 and ptype in ["jet", "a10", "ac130"]:
+	elif srv and team >= 0 and ptype in [ProjectileKind.JET, ProjectileKind.A10, ProjectileKind.AC130]:
 		# every sortie is an aircraft to the other side's air defence
 		if drop != "":
 			# a transport is committed to its run: it takes what Defs.PARA says and never breaks off
@@ -156,35 +156,35 @@ func on_spawned() -> void:
 		AirDefence.of(world).flown[team] += 1
 	if world.has_view:
 		_build_model()
-		if ptype == "sam" and float(AirDefence.missile(mk).ignite) > 0.0:
+		if ptype == ProjectileKind.SAM and float(AirDefence.missile(mk).ignite) > 0.0:
 			_unlit = true  # (thrown out before its motor lights: heard, and seen, when it does)
-		elif ptype in ["rocket", "atgm", "recoilless", "sam"]:
+		elif ptype in [ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM]:
 			Sfx.play("launch", position, -2.0)
 			_unlit = _ignite_after() > 0.0  # (kicked out of its tube dark: see _burning)
-		elif ptype == "frag" and thrower_id != 0:
+		elif ptype == ProjectileKind.FRAG and thrower_id != 0:
 			_spoon_off()
 
 
 func sim(dt: float) -> void:
 	life_t += dt
 	match ptype:
-		"frag", "smoke":
+		ProjectileKind.FRAG, ProjectileKind.SMOKE:
 			_ballistic(dt)
-		"rocket", "recoilless":
+		ProjectileKind.ROCKET, ProjectileKind.RECOILLESS:
 			_rocket(dt)
-		"atgm":
+		ProjectileKind.ATGM:
 			_atgm(dt)
-		"sam":
+		ProjectileKind.SAM:
 			_sam(dt)
-		"mortar", "mortar_smoke", "mortar_illum", "grad", "arty", "ac105", "ac40", "ac25", "nuke":
+		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE:
 			_shell()
-		"jet":
+		ProjectileKind.JET:
 			_jet(dt)
-		"a10":
+		ProjectileKind.A10:
 			_a10(dt)
-		"ac130":
+		ProjectileKind.AC130:
 			_ac130(dt)
-		"bomb":
+		ProjectileKind.BOMB:
 			_bomb(dt)
 
 
@@ -218,7 +218,7 @@ func _start_run() -> void:
 		_run = Defs.flat(vel).normalized()
 	_spd = maxf(vel.length(), 1.0)
 	# a fighter rolls and pulls harder than an A-10 or a light plane
-	var fast := ptype == "jet" and _spd >= 80.0
+	var fast := ptype == ProjectileKind.JET and _spd >= 80.0
 	_fm = FlightModel.new().setup(_spd, 7.0 if fast else 5.0, 3.0 if fast else 1.8, 0.13 if fast else 0.095)
 	_fm.place(position, vel, _spd)
 	# (launched that high over the target or over its own start, whichever is higher)
@@ -281,7 +281,7 @@ func _track_dir(along: float) -> Vector3:
 ## How far either side of the target the track runs straight: a gun run
 ## lines up before it rolls in, so its straight stretch holds the whole dive.
 func _straight() -> float:
-	return 280.0 if ptype == "a10" else 110.0
+	return 280.0 if ptype == ProjectileKind.A10 else 110.0
 
 
 ## The aircraft's attitude: its nose along the flight path, rolled by its bank
@@ -330,7 +330,7 @@ func _jet(dt: float) -> void:
 		var i := _bombs0 - fuse
 		if along > -BOMB_THROW - 5.0 * (_bombs0 - 1.0) + i * 10.0:
 			fuse -= 1.0
-			world.spawn("projectile", {"ptype": "bomb", "team": team, "pos": position + Vector3(0, -1.4, 0), "vel": vel * 0.95, "thrower": thrower_id, "by": by})
+			world.spawn("projectile", {"ptype": ProjectileKind.BOMB, "team": team, "pos": position + Vector3(0, -1.4, 0), "vel": vel * 0.95, "thrower": thrower_id, "by": by})
 	if sight > 0.0:
 		_photograph(dt)
 		if along > (stay if stay > 0.0 else 340.0):
@@ -438,7 +438,7 @@ func _ballistic(dt: float) -> void:
 				flying = false
 				vel = Vector3.ZERO
 		position = np
-	if ptype == "frag":
+	if ptype == ProjectileKind.FRAG:
 		fuse -= dt
 		if fuse <= 0.0:
 			if not SoldierBrain.smothered(self):
@@ -469,22 +469,22 @@ func _rocket(dt: float) -> void:
 	elif life_t > 2.5:
 		boom = np
 	if boom != Vector3.INF:
-		var at := 450.0 if ptype == "recoilless" else 380.0
-		world.combat.explode(boom, {"dmg": 110.0, "radius": 4.0, "fling": 8.0, "at": at, "dir": vel.normalized(), "track": 0.25 if ptype == "recoilless" else 0.2, "src": src, "team": team, "by": by, "size": 1.0, "struct_mult": 2.0})
+		var at := 450.0 if ptype == ProjectileKind.RECOILLESS else 380.0
+		world.combat.explode(boom, {"dmg": 110.0, "radius": 4.0, "fling": 8.0, "at": at, "dir": vel.normalized(), "track": 0.25 if ptype == ProjectileKind.RECOILLESS else 0.2, "src": src, "team": team, "by": by, "size": 1.0, "struct_mult": 2.0})
 		world.despawn(self)
 		return
 	position = np
 
 
 func shell_pos(k: float) -> Vector3:
-	if ptype in ["ac105", "ac40", "ac25"]:
+	if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25]:
 		return origin.lerp(target, k)  # straight down from the gunship
-	var apex := 10.0 + Defs.flat(target - origin).length() * (0.25 if ptype != "arty" else 0.32)
+	var apex := 10.0 + Defs.flat(target - origin).length() * (0.25 if ptype != ProjectileKind.ARTY else 0.32)
 	return origin.lerp(target, k) + Vector3(0, apex * 4.0 * k * (1.0 - k), 0)
 
 
 func is_shell() -> bool:
-	return ptype in ["mortar", "mortar_smoke", "mortar_illum", "grad", "arty", "ac105", "ac40", "ac25", "nuke"]
+	return ptype in [ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25, ProjectileKind.NUKE]
 
 
 ## Mortar shells follow a fixed high arc to their (already scattered) impact point.
@@ -497,44 +497,44 @@ func _shell() -> void:
 			position = next
 			return
 		target = ground.position
-	if ptype == "mortar_illum":
+	if ptype == ProjectileKind.MORTAR_ILLUM:
 		# the time fuze bursts it over the target: out comes the flare on its chute
 		# (`target` is the burst point; struck short, it bursts where it hit)
 		world.flares.burst(target, team)
 		world.despawn(self)
 		return
-	if ptype == "nuke":
+	if ptype == ProjectileKind.NUKE:
 		world.rules.nuke.detonate(target, team, by)
 		world.despawn(self)
 		return
 	var src: Entity = world.entity(thrower_id) if thrower_id != 0 else null
 	match ptype:
-		"grad":
+		ProjectileKind.GRAD:
 			world.combat.explode(target, {"dmg": 150.0, "radius": 7.0, "fling": 10.0, "at": 120.0, "top": true, "src": src, "team": team, "by": by, "size": 1.6, "struct_mult": 2.0})
 			world.despawn(self)
 			return
-		"arty":
+		ProjectileKind.ARTY:
 			world.combat.explode(target, {"dmg": 230.0, "radius": 10.0, "fling": 14.0, "at": 220.0, "top": true, "src": src, "team": team, "by": by, "size": 2.3, "struct_mult": 3.0})
 			world.despawn(self)
 			return
-		"ac105":
+		ProjectileKind.AC105:
 			world.combat.explode(target, {"dmg": 220.0, "radius": 8.5, "fling": 13.0, "at": 300.0, "top": true, "src": src, "team": team, "by": by, "size": 2.0, "struct_mult": 2.5})
 			world.despawn(self)
 			return
-		"ac40":
+		ProjectileKind.AC40:
 			world.combat.explode(target, {"dmg": 95.0, "radius": 3.8, "fling": 6.0, "at": 140.0, "top": true, "src": src, "team": team, "by": by, "size": 0.85, "struct_mult": 1.5})
 			world.despawn(self)
 			return
-		"ac25":
+		ProjectileKind.AC25:
 			world.combat.explode(target, {"dmg": 50.0, "radius": 1.8, "fling": 0.0, "at": 70.0, "top": true, "src": src, "team": team, "by": by, "size": 0.38, "struct_mult": 1.0})
 			world.despawn(self)
 			return
-	if ptype == "mortar":
+	if ptype == ProjectileKind.MORTAR:
 		world.combat.explode(target, {"dmg": 130.0, "radius": 6.5, "fling": 9.0, "at": 80.0, "top": true, "src": src, "team": team, "by": by, "size": 1.2, "struct_mult": 2.0})
 	else:
 		# (a white phosphorus round: its burst, then the smoke it leaves)
 		world.fx_event([Fx.WP, target])
-		world.spawn("projectile", {"ptype": "smoke", "team": team, "pos": target + Vector3(0, 0.2, 0), "vel": Vector3.ZERO, "thrower": thrower_id, "fuse": 0.0, "by": by})
+		world.spawn("projectile", {"ptype": ProjectileKind.SMOKE, "team": team, "pos": target + Vector3(0, 0.2, 0), "vel": Vector3.ZERO, "thrower": thrower_id, "fuse": 0.0, "by": by})
 	world.despawn(self)
 
 
@@ -702,13 +702,13 @@ func _break_off() -> void:
 	world.send_msg(team, "alert", "%s hit by air defence - breaking off!" % air_name(), position)
 	world.send_msg(1 - team, "info", "Enemy %s hit - it's breaking off." % air_name(), position)
 	match ptype:
-		"jet":
+		ProjectileKind.JET:
 			if sight <= 0.0:
 				fuse = 0.0
-		"a10":
+		ProjectileKind.A10:
 			if _phase < 3:
 				_phase = 3
-		"ac130":
+		ProjectileKind.AC130:
 			# (its orbit ends here; every player's copy flies it out from the same moment)
 			stay = clampf(life_t - AC_IN, 0.1, on_station())
 			world.push_props(self, {"stay": stay})
@@ -782,7 +782,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	net_pos = get_v3(b)
 	smoke_r = b.get_u8() / 20.0
 	flying = b.get_u8() == 1
-	if ptype == "jet" or ptype == "a10":
+	if ptype == ProjectileKind.JET or ptype == ProjectileKind.A10:
 		_read_flight()
 
 
@@ -819,13 +819,13 @@ func _process(dt: float) -> void:
 func _view_process(dt: float) -> void:
 	if not world.has_view or model == null:
 		return
-	if ptype == "jet" or ptype == "bomb":
+	if ptype == ProjectileKind.JET or ptype == ProjectileKind.BOMB:
 		if not srv:
-			if ptype == "bomb":
+			if ptype == ProjectileKind.BOMB:
 				vel = _bomb_step(vel, dt)
 			net_pos += vel * dt
 			position = position.lerp(net_pos, 1.0 - exp(-dt * 10.0)) if position.distance_to(net_pos) < 25.0 else net_pos
-		if ptype == "jet":
+		if ptype == ProjectileKind.JET:
 			_pose_model(dt, vel, bank)
 		else:
 			var fw := vel.normalized()
@@ -837,14 +837,14 @@ func _view_process(dt: float) -> void:
 			for pv in _vm.wheels:
 				(pv as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)  # the propeller
 		return
-	if ptype == "a10":
+	if ptype == ProjectileKind.A10:
 		_a10_view(dt)
 		return
-	if ptype == "ac130":
+	if ptype == ProjectileKind.AC130:
 		_ac130_view(dt)
 		return
 	if is_shell():
-		if ptype in ["ac105", "ac40", "ac25"] and not _visual_launch_bound:
+		if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25] and not _visual_launch_bound:
 			_visual_launch_bound = true
 			var aircraft = world.entity(thrower_id)
 			if aircraft is Projectile:
@@ -854,14 +854,14 @@ func _view_process(dt: float) -> void:
 		if not srv:
 			life_t += dt
 			position = shell_pos(clampf(life_t / maxf(0.1, shell_t), 0.0, 1.0))
-		if not _whistled and shell_t - life_t < (2.0 if ptype == "arty" else (4.0 if ptype == "nuke" else 1.4)) and ptype in ["mortar", "grad", "arty", "nuke"]:
+		if not _whistled and shell_t - life_t < (2.0 if ptype == ProjectileKind.ARTY else (4.0 if ptype == ProjectileKind.NUKE else 1.4)) and ptype in [ProjectileKind.MORTAR, ProjectileKind.GRAD, ProjectileKind.ARTY, ProjectileKind.NUKE]:
 			_whistled = true
-			if ptype == "nuke":
+			if ptype == ProjectileKind.NUKE:
 				Sfx.play("arty_whistle", target, 14.0, 0.55)  # (the warhead's shriek coming down, deeper and longer)
-			elif ptype == "arty":
+			elif ptype == ProjectileKind.ARTY:
 				Sfx.play("arty_whistle", target, 6.0, 1.0)
 			else:
-				Sfx.play("whistle", target, 2.0 if ptype == "mortar" else 4.0, 1.0 if ptype == "mortar" else 0.8)
+				Sfx.play("whistle", target, 2.0 if ptype == ProjectileKind.MORTAR else 4.0, 1.0 if ptype == ProjectileKind.MORTAR else 0.8)
 		var k := clampf(life_t / maxf(0.1, shell_t), 0.0, 1.0)
 		model.position = _visual_launch_offset * (1.0 - k)
 		if srv:
@@ -873,7 +873,7 @@ func _view_process(dt: float) -> void:
 			model.look_at(model.global_position + (nxt - position), Vector3.UP if absf((nxt - position).normalized().y) < 0.98 else Vector3.RIGHT)
 		if _streak:
 			_streak_view(nxt.distance_to(shell_pos(k)) / maxf(0.02 * shell_t, 0.001))
-		if ptype == "grad":
+		if ptype == ProjectileKind.GRAD:
 			_grad_view()
 		elif trail:
 			_trail_along(0.3)
@@ -882,7 +882,7 @@ func _view_process(dt: float) -> void:
 		position = position.lerp(net_pos, 1.0 - exp(-dt * 20.0)) if position.distance_to(net_pos) < 15.0 else net_pos
 	if _tumbler:
 		_grenade_view(dt)
-	if ptype in ["rocket", "atgm", "recoilless", "sam"] and vel.length() > 0.1:
+	if ptype in [ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM] and vel.length() > 0.1:
 		var fwd := vel.normalized()
 		if absf(fwd.dot(Vector3.UP)) < 0.98:
 			model.look_at(model.global_position + fwd, Vector3.UP)
@@ -890,7 +890,7 @@ func _view_process(dt: float) -> void:
 			if srv:
 				# (drawn where it is between ticks, not jumping 2-3 m a tick)
 				model.position = vel * ((world.simulation_fraction() - 1.0) * World.SIMULATION_STEP * Engine.time_scale)
-			if ptype == "atgm":
+			if ptype == ProjectileKind.ATGM:
 				_atgm_view(dt)
 			if not _fins.is_empty():
 				_fin_view(dt)
@@ -910,7 +910,7 @@ func on_despawn() -> void:
 	if _wire and is_instance_valid(_wire):
 		_wire.cut(_beacon.global_position if _beacon and model and model.is_inside_tree() else position)
 		_wire = null
-	if srv and ptype == "sam" and world.air_defence:
+	if srv and ptype == ProjectileKind.SAM and world.air_defence:
 		world.air_defence.missile_gone(self)
 	if _gun_smoke and is_instance_valid(_gun_smoke):
 		Vfx.set_emitting(_gun_smoke, false)
@@ -931,15 +931,15 @@ func _build_model() -> void:
 	model = Node3D.new()
 	add_child(model)
 	match ptype:
-		"frag":
+		ProjectileKind.FRAG:
 			_build_grenade(false)
-		"smoke":
+		ProjectileKind.SMOKE:
 			_build_grenade(true)
 			if world.fx and world.fx.vfx:
 				smoke_fx = world.fx.vfx.make_smoke_screen()
 				smoke_fx.position = Vector3(0, 0.6, 0)
 				add_child(smoke_fx)
-		"jet":
+		ProjectileKind.JET:
 			_vm = VehicleModels.build(mk if mk != "" else "jet", team if team >= 0 else 0, eid)
 			model.add_child(_vm.root)
 			_blur_props(_vm)
@@ -950,54 +950,54 @@ func _build_model() -> void:
 				add_child(exhaust)
 			else:
 				add_child(Sfx.make_loop_player("prop", 30.0, 2.0))  # a light plane droning over
-		"bomb":
+		ProjectileKind.BOMB:
 			Sfx.play("rack_release", position, -1.0)
 			var air := Sfx.make_loop_player("falling_air", 12.0, -6.0)
 			air.max_distance = 115.0
 			add_child(air)
 			_build_bomb()
-		"grad":
+		ProjectileKind.GRAD:
 			_build_grad()
-		"mortar", "mortar_smoke", "mortar_illum", "arty":
+		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.ARTY:
 			# drawn a little larger than life, trailing wisps, so the arc reads from the air
-			var big := ptype == "arty"
+			var big := ptype == ProjectileKind.ARTY
 			if big:
 				_build_shell(1.7)
 			else:
-				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == "mortar" else Color(0.55, 0.58, 0.52))
+				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == ProjectileKind.MORTAR else Color(0.55, 0.58, 0.52))
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_shell_trail(big)
 				model.add_child(trail)
-		"nuke":
+		ProjectileKind.NUKE:
 			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
 			_build_shell(5.0)
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_shell_trail(true)
 				model.add_child(trail)
 			Sfx.play_far("jet", 2.0, 0.6)
-		"ac105":
+		ProjectileKind.AC105:
 			_build_shell(1.5)
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_shell_trail(true)
 				model.add_child(trail)
-		"ac40", "ac25":
+		ProjectileKind.AC40, ProjectileKind.AC25:
 			# tracer: a glowing streak raining down from the orbit
-			var ln := 7.0 if ptype == "ac40" else 4.5
+			var ln := 7.0 if ptype == ProjectileKind.AC40 else 4.5
 			var tm := StandardMaterial3D.new()
 			tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			tm.albedo_color = Color(1.0, 0.45, 0.2) if ptype == "ac40" else Color(1.0, 0.75, 0.35)
+			tm.albedo_color = Color(1.0, 0.45, 0.2) if ptype == ProjectileKind.AC40 else Color(1.0, 0.75, 0.35)
 			tm.emission_enabled = true
 			tm.emission = tm.albedo_color
 			tm.emission_energy_multiplier = 9.0
-			Res.mi(model, Res.cyl(0.07 if ptype == "ac40" else 0.05, 0.07 if ptype == "ac40" else 0.05, ln, 6), tm, Vector3(0, 0, ln * 0.5), Vector3(PI / 2, 0, 0), false)
-		"a10":
+			Res.mi(model, Res.cyl(0.07 if ptype == ProjectileKind.AC40 else 0.05, 0.07 if ptype == ProjectileKind.AC40 else 0.05, ln, 6), tm, Vector3(0, 0, ln * 0.5), Vector3(PI / 2, 0, 0), false)
+		ProjectileKind.A10:
 			_vm = VehicleModels.build(mk if mk != "" else "a10", team if team >= 0 else 0, eid)
 			model.add_child(_vm.root)
 			Sfx.play_far("jet", -2.0, 0.82)
 			if world.fx and world.fx.vfx:
 				_gun_smoke = world.fx.vfx.make_gun_smoke()
 				world.fx.vfx.add_child(_gun_smoke)
-		"ac130":
+		ProjectileKind.AC130:
 			_vm = VehicleModels.build(mk if mk != "" else "ac130", team if team >= 0 else 0, eid)
 			model.add_child(_vm.root)
 			_blur_props(_vm)
@@ -1008,9 +1008,9 @@ func _build_model() -> void:
 				_drone.volume_db = -30.0
 				_drone.autoplay = true
 			add_child(_drone)
-		"rocket", "atgm", "recoilless", "sam":
+		ProjectileKind.ROCKET, ProjectileKind.ATGM, ProjectileKind.RECOILLESS, ProjectileKind.SAM:
 			_build_rocket()
-			if ptype == "atgm" and world.fx and world.fx.vfx:
+			if ptype == ProjectileKind.ATGM and world.fx and world.fx.vfx:
 				_wire = GuideWire.new()
 				world.fx.vfx.add_child(_wire)
 				_wire.start(world, position)
@@ -1099,7 +1099,7 @@ func _grenade_view(dt: float) -> void:
 	if airborne and speed > 0.6:
 		# end over end, faster the harder it was thrown; slower once it's rolling
 		_tumbler.rotate(_tumble_axis, dt * clampf(speed * 1.3, 3.0, 17.0))
-	if ptype == "frag":
+	if ptype == ProjectileKind.FRAG:
 		_wisp_t -= dt
 		if near and held_by == null and came.length() < 3.0:
 			# the delay fuze burning down: a thread of smoke laid along the way it
@@ -1293,16 +1293,16 @@ func _build_rocket() -> void:
 	var nozzle := 0.43 * sz
 	_body = Node3D.new()
 	model.add_child(_body)
-	_rail = ptype == "rocket" and world != null and world.entity(thrower_id) is Vehicle
+	_rail = ptype == ProjectileKind.ROCKET and world != null and world.entity(thrower_id) is Vehicle
 	var side := 0.0
 	match ptype:
-		"sam":
+		ProjectileKind.SAM:
 			nozzle = _build_missile(AirDefence.missile(mk))
 			sz = _motor_sz
-		"atgm":
+		ProjectileKind.ATGM:
 			nozzle = _build_atgm()
 			side = 0.075 * ATGM_DRAWN
-		"rocket", "recoilless":
+		ProjectileKind.ROCKET, ProjectileKind.RECOILLESS:
 			if _rail:
 				nozzle = _build_rail_rocket()
 			else:
@@ -1326,7 +1326,7 @@ const ATGM_DRAWN := 1.25
 ## Returns where the nozzles are (m aft of the middle).
 func _build_at_grenade() -> float:
 	var k := ROCKET_DRAWN
-	var rr := ptype == "recoilless"
+	var rr := ptype == ProjectileKind.RECOILLESS
 	var wr := (0.037 if rr else 0.047) * k  # (73 mm and 93 mm: the warheads' calibres)
 	var probe := 0.06 * k
 	var ogive := (0.2 if rr else 0.24) * k
@@ -1593,13 +1593,13 @@ func _build_missile(md: Dictionary) -> float:
 ## A helicopter's rocket is lit on the rail.
 func _ignite_after() -> float:
 	match ptype:
-		"sam":
+		ProjectileKind.SAM:
 			return float(AirDefence.missile(mk).ignite)
-		"rocket":
+		ProjectileKind.ROCKET:
 			return 0.0 if _rail else 0.2
-		"recoilless":
+		ProjectileKind.RECOILLESS:
 			return 0.22
-		"atgm":
+		ProjectileKind.ATGM:
 			return 0.25
 	return 0.0
 
@@ -1612,11 +1612,11 @@ func _ignite_after() -> float:
 ## the end of its trail. An anti-tank missile burns until it's there.
 func _burn_for() -> float:
 	match ptype:
-		"sam":
+		ProjectileKind.SAM:
 			return float(AirDefence.missile(mk).get("burn", 0.0))
-		"rocket":
+		ProjectileKind.ROCKET:
 			return 1.4 if _rail else 1.0
-		"recoilless":
+		ProjectileKind.RECOILLESS:
 			return 0.8
 	return 0.0
 
@@ -1633,7 +1633,7 @@ func _burning(dt: float) -> bool:
 		_flame.visible = false
 		if trail:
 			Vfx.set_emitting(trail, false)
-		if ptype == "sam":
+		if ptype == ProjectileKind.SAM:
 			world.fx._puff("smoke", global_position)
 	_air_t += dt
 	if _air_t < ign:
@@ -1645,7 +1645,7 @@ func _burning(dt: float) -> bool:
 			Vfx.set_emitting(trail, true)
 		_motor_was = Vector3.INF
 		var g: GunFx = world.fx.gunfx if world and world.fx else null
-		if ptype == "sam":
+		if ptype == ProjectileKind.SAM:
 			if is_inside_tree():  # (a round in a unit test has no world to be heard in)
 				Sfx.play("launch", global_position, -2.0)
 			if g and vel.length() > 0.1:
@@ -1660,7 +1660,7 @@ func _burning(dt: float) -> bool:
 			if trail:
 				Vfx.set_emitting(trail, false)
 		return false
-	if ptype == "sam":
+	if ptype == ProjectileKind.SAM:
 		_ramp = clampf(on / maxf(float(AirDefence.missile(mk).ramp), 0.01), 0.2, 1.0)
 	else:
 		_ramp = clampf(on / 0.06, 0.3, 1.0)  # (it catches in a twentieth of a second)
@@ -1760,8 +1760,8 @@ func _lay_smoke() -> void:
 	# and the puffs are shared out of one ring. An anti-tank round's is a
 	# thin rope at the nozzle, so it takes finer puffs closer together; it
 	# burns for a second or two, a missile longer but slower)
-	var fine := ptype in ["rocket", "recoilless", "atgm"]
-	var gap := 0.75 if ptype == "grad" else (0.16 if fine else 0.3)
+	var fine := ptype in [ProjectileKind.ROCKET, ProjectileKind.RECOILLESS, ProjectileKind.ATGM]
+	var gap := 0.75 if ptype == ProjectileKind.GRAD else (0.16 if fine else 0.3)
 	var r0 := (0.11 if fine else 0.26) * sz
 	var n := clampi(int(step / gap), 1, 40)
 	for i in n:
@@ -1786,13 +1786,13 @@ const PHOTO_LINGER := 6.0  # how long a recon pass's pictures go on showing what
 ## recon flight's camera sees a broad strip either side of its track.
 func add_eyes(out: PackedVector3Array) -> void:
 	match ptype:
-		"jet":
+		ProjectileKind.JET:
 			if Defs.in_map(position, -40.0):
 				out.append(Vector3(position.x, position.z, sight if sight > 0.0 else JET_SIGHT))
-		"a10":
+		ProjectileKind.A10:
 			if Defs.in_map(position, -40.0):
 				out.append(Vector3(position.x, position.z, GUNRUN_SIGHT))
-		"ac130":
+		ProjectileKind.AC130:
 			if life_t > AC_IN and life_t < AC_IN + on_station():
 				out.append(Vector3(target.x, target.z, sight if sight > 0.0 else ORBIT_SIGHT))
 			out.append(Vector3(position.x, position.z, BELOW_SIGHT))
@@ -1801,7 +1801,7 @@ func add_eyes(out: PackedVector3Array) -> void:
 ## Which way an aircraft is flying, on the ground (an orbit's comes from its
 ## circle: clients aren't sent its velocity).
 func heading() -> Vector3:
-	if ptype == "ac130":
+	if ptype == ProjectileKind.AC130:
 		return Defs.flat(_ac_pos(life_t + 0.1) - _ac_pos(life_t)).normalized()
 	return Defs.flat(vel).normalized()
 

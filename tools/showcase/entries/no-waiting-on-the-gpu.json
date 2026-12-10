@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/no-waiting-on-the-gpu.md",
+  "summary": "Meshes made with SurfaceTool.commit() in woodland, waterside, ground_clutter, building_airfield, vm_core and vm_ships now go through Mats.commit, which keeps their arrays, so merging them never reads them back from the renderer. Another thread saw 356 'causing RenderingServer synchronizations' warnings in a hosted battle on a Mac (Metal) traced to decor building and structure streaming. Rendered cloud aivai seed 3 with FL_DEBUG_READBACK=1: 81 readbacks in 60 s on main before PR 592, a single one (a QuadMesh) in 30 s with this branch.",
+  "medium": "measurement",
+  "stage": "Godot 4.7.2 under xvfb in the cloud, --aivai --local-server --seed=3 with FL_DEBUG_READBACK=1.",
+  "rationale": "Fewer stalls have no picture of their own; the readbacks counted are the evidence.",
+  "source_ref": "claude/view-readbacks",
+  "sources": [],
+  "output": null
+}

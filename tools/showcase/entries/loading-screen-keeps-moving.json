@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/loading-screen-keeps-moving.md",
+  "summary": "Atmosphere bakes the ground's light (drainage, then the surface bands) on worker threads across frames instead of in one frozen frame of the loading screen.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A freeze that's gone has nothing to show in a still or clip: the loading screen simply keeps animating. Measured on the reference PC with Tracy (frames over 1 s while loading); the unit test tests/unit/surface_bake.gd shows the bake over frames makes the same image.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

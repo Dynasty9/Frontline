@@ -66,7 +66,7 @@ static func duct(k: VehicleModels, parent: Node3D, lip: PackedVector3Array, back
 	var ns := PackedVector3Array()
 	var normal := Vector3(0, 0, facing)
 	for i in bi.size():
-		VehicleProfiles._tri(vs, ns, center, bi[i], bi[(i + 1) % bi.size()], normal, normal, normal, normal)
+		VehicleProfiles.tri(vs, ns, center, bi[i], bi[(i + 1) % bi.size()], normal, normal, normal, normal)
 	k._add(parent, VehicleSurface._mesh([Array(vs), Array(ns), Array(PackedVector2Array())]), "plain_dark", null, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 
 static func inset(ring: PackedVector3Array, distance: float) -> PackedVector3Array:
@@ -640,11 +640,11 @@ static func _fan(count: int, r0: float, r1: float, chord: float, thickness: floa
 				var nrm := (q[e] - p[e]).cross(p[e1] - p[e]).normalized()
 				if nrm.dot(out) < 0.0:
 					nrm = -nrm
-				VehicleProfiles._tri(vs, ns, p[e], p[e1], q[e1], nrm, nrm, nrm, nrm)
-				VehicleProfiles._tri(vs, ns, p[e], q[e1], q[e], nrm, nrm, nrm, nrm)
+				VehicleProfiles.tri(vs, ns, p[e], p[e1], q[e1], nrm, nrm, nrm, nrm)
+				VehicleProfiles.tri(vs, ns, p[e], q[e1], q[e], nrm, nrm, nrm, nrm)
 		var tip: PackedVector3Array = rings[2]
-		VehicleProfiles._tri(vs, ns, tip[0], tip[1], tip[2], d, d, d, d)
-		VehicleProfiles._tri(vs, ns, tip[0], tip[2], tip[3], d, d, d, d)
+		VehicleProfiles.tri(vs, ns, tip[0], tip[1], tip[2], d, d, d, d)
+		VehicleProfiles.tri(vs, ns, tip[0], tip[2], tip[3], d, d, d, d)
 	var mesh := Res.triangles(vs, ns)
 	_fans[key] = mesh
 	return mesh
@@ -880,12 +880,12 @@ static func _cell_meshes(rows: int, cols: int, pitch: Vector2, radius: float) ->
 				var o1 := c + d1 * radius + lip
 				var i0 := c + d0 * inner + lip
 				var i1 := c + d1 * inner + lip
-				VehicleProfiles._tri(lv, ln, o0, o1, i1, z, z, z, z)
-				VehicleProfiles._tri(lv, ln, o0, i1, i0, z, z, z, z)
+				VehicleProfiles.tri(lv, ln, o0, o1, i1, z, z, z, z)
+				VehicleProfiles.tri(lv, ln, o0, i1, i0, z, z, z, z)
 				var wn := -(d0 + d1).normalized()
-				VehicleProfiles._tri(lv, ln, i0, i1, c + d1 * inner + base, wn, wn, wn, wn)
-				VehicleProfiles._tri(lv, ln, i0, c + d1 * inner + base, c + d0 * inner + base, wn, wn, wn, wn)
-				VehicleProfiles._tri(cv, cn, cc, cc + d0 * cap, cc + d1 * cap, z, z, z, z)
+				VehicleProfiles.tri(lv, ln, i0, i1, c + d1 * inner + base, wn, wn, wn, wn)
+				VehicleProfiles.tri(lv, ln, i0, c + d1 * inner + base, c + d0 * inner + base, wn, wn, wn, wn)
+				VehicleProfiles.tri(cv, cn, cc, cc + d0 * cap, cc + d1 * cap, z, z, z, z)
 	_cells[key] = [Res.triangles(lv, ln), Res.triangles(cv, cn)]
 	return _cells[key]
 

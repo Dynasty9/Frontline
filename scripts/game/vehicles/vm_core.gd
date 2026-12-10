@@ -157,7 +157,7 @@ static func _weld(k: VehicleModels, p: Node3D, points: Array, mat: String, col: 
 
 ## The points of a plan outline ((x, z) pairs) at height y, closed: a weld
 ## round a roof's edge or a cover plate's foot.
-static func _loop_y(pairs: Array, y: float) -> Array:
+static func loop_y(pairs: Array, y: float) -> Array:
 	var pts := []
 	for i in range(0, pairs.size(), 2):
 		pts.append(Vector3(pairs[i], y, pairs[i + 1]))
@@ -169,7 +169,7 @@ static func _loop_y(pairs: Array, y: float) -> Array:
 ## pairs, convex) at height y moved in by `inset` and down by `drop`, closed.
 ## A fillet weld fills the corner where the roof plate meets the side or the
 ## glacis, its bead standing a few millimetres proud of both; centred on the
-## corner (as _loop_y lays it) the default bead stood out of the edge like a
+## corner (as loop_y lays it) the default bead stood out of the edge like a
 ## pipe laid along it, an elbow at every corner. `open` keeps only the
 ## outline's points from `first` on, that many of them, unclosed: a run
 ## along part of the edge.
@@ -195,7 +195,7 @@ static func _seated(pairs: Array, y: float, inset := 0.008, drop := 0.01, first 
 ## as from above.
 static func _cover(k: VehicleModels, p: Node3D, key: String, outline: Array, y: float, t: float, mat: String, col: Variant = null) -> void:
 	k._add(p, VehicleModels.loft(key, outline, outline, y - 0.004, y + t, 0.01), mat, col, Vector3.ZERO)
-	_weld(k, p, _loop_y(outline, y), mat, col, minf(0.012, t * 0.6))
+	_weld(k, p, loop_y(outline, y), mat, col, minf(0.012, t * 0.6))
 
 
 ## Armoured glass: inches of laminate, green-blue through its depth where a
@@ -265,7 +265,7 @@ static func _wheel_disc(spokes: int) -> ArrayMesh:
 			for idx: int in [a, a + segments, b, b, a + segments, b + segments]:
 				surface.add_index(idx)
 	surface.generate_normals()
-	var mesh := surface.commit()
+	var mesh := Mats.commit(surface)
 	_wheel_discs[spokes] = mesh
 	return mesh
 
@@ -295,7 +295,7 @@ static func _hollow_tyre() -> ArrayMesh:
 			for index: int in [a, b, c, b, d, c]:
 				tyre.add_index(index)
 	tyre.generate_normals()
-	_tyre_mesh = tyre.commit()
+	_tyre_mesh = Mats.commit(tyre)
 	return _tyre_mesh
 
 
@@ -917,7 +917,7 @@ static func _breakaway_skirt() -> Array[ArrayMesh]:
 		var steel := (outline[i] + outline[j]) * 0.5
 		VehicleModels._tri(shell,rim[i]-half_width,rim[j]-half_width,rim[j]+half_width,steel)
 		VehicleModels._tri(shell,rim[i]-half_width,rim[j]+half_width,rim[i]+half_width,steel)
-	_skirt_meshes.assign([shell.commit(),fill.commit()])
+	_skirt_meshes.assign([Mats.commit(shell),Mats.commit(fill)])
 	return _skirt_meshes
 
 
@@ -964,7 +964,7 @@ static func _bedroll(k: VehicleModels, parent: Node3D, center: Vector3, length: 
 			for index: int in [0, j + 1, j, slices * sides, slices * sides + j, slices * sides + j + 1]:
 				fabric.add_index(index)
 		fabric.generate_normals()
-		_roll_mesh = fabric.commit()
+		_roll_mesh = Mats.commit(fabric)
 	# A crew's bedroll is a sleeping bag in a nylon shell, not cotton duck:
 	# in the canvas finish's warm tone the game's sun turned a tan roll the
 	# orange of a terracotta pot, the warmest thing on a tank. (A wreck's
@@ -1931,7 +1931,7 @@ static func _annulus(inner: float, outer: float, height: float, sides := 32) -> 
 				st.add_index(index)
 		base += sides * 2
 	st.generate_normals()
-	var mesh := st.commit()
+	var mesh := Mats.commit(st)
 	_annuli[key] = mesh
 	return mesh
 

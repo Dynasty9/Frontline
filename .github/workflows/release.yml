@@ -75,6 +75,7 @@ on:
       - installer/**
       - native/**
       - tools/build_native.py
+      - tools/brand_windows_template.mjs
       - .github/workflows/release.yml
       # the scripts the rehearsal runs (not every CI script: a change to the
       # lint or the guards needn't export the game for four platforms)
@@ -250,6 +251,21 @@ jobs:
         run: |
           sed -i "s/^config\/version=.*/config\/version=\"$VERSION\"/" project.godot
           grep -n '^config/version=' project.godot
+
+      # Godot's window takes its icon from the exe as it opens, by the name
+      # GODOT_ICON, and the game only sets its own a few seconds later: so the
+      # template carries our icon and version under Godot's names before the
+      # export embeds the game (tools/brand_windows_template.mjs says why the
+      # export's own patching can't do it).
+      - name: Put Frontline's icon and version into the Windows template
+        run: |
+          d="$RUNNER_TEMP/brand"
+          mkdir -p "$d"
+          cp tools/brand_windows_template.mjs "$d/"
+          (cd "$d" && npm install --silent --no-save --no-package-lock resedit@2.0.3 pe-library@2.0.3)
+          node "$d/brand_windows_template.mjs" \
+            ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/windows_release_x86_64.exe \
+            installer/frontline.ico "$VERSION"
 
       - name: Import and compile every script
         run: |

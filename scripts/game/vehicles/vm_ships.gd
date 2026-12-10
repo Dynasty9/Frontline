@@ -173,11 +173,6 @@ static func _stem_z(p: Dictionary, y: float) -> float:
 	return float(p["z0"]) - (float(p["fore"]) + f * (1.0 - float(p["fore"]))) * float(p["len"])
 
 
-## The hull's half-width at z, height y.
-static func _hx(p: Dictionary, z: float, y: float) -> float:
-	return VmBoat._hw(_at(p, z)[1], y)
-
-
 ## The stations between u0 and u1 (both ends included).
 static func _hull(p: Dictionary, u0 := 0.0, u1 := 1.0) -> Array:
 	var out := [_station(p, u0)]
@@ -468,7 +463,7 @@ static func _torus(inner: float, outer: float) -> Mesh:
 			for t: int in [0, 1, 2, 0, 2, 3]:
 				st.set_normal(c[t][1])
 				st.add_vertex(c[t][0])
-	var m := st.commit()
+	var m := Mats.commit(st)
 	_meshes[key] = m
 	return m
 

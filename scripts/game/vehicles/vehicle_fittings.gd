@@ -56,8 +56,8 @@ static func _headlamp_ribs() -> ArrayMesh:
 				var b := Vector3(x + s * w, y1 - w * 0.5, z1)
 				var c := Vector3(x, y1 + w, z1)
 				var d := Vector3(x, y0 + w, z0)
-				VehicleProfiles._tri(vs, ns, a, b, c, n, n, n, n)
-				VehicleProfiles._tri(vs, ns, a, c, d, n, n, n, n)
+				VehicleProfiles.tri(vs, ns, a, b, c, n, n, n, n)
+				VehicleProfiles.tri(vs, ns, a, c, d, n, n, n, n)
 	_lamp_ribs = Res.triangles(vs, ns)
 	return _lamp_ribs
 
@@ -902,16 +902,16 @@ static func _fluted(size: Vector2, depth: float, rib: float, count: int, across_
 			var b: Vector3 = p.call(ub, -hv, zb)
 			var c: Vector3 = p.call(ub, hv, zb)
 			var e: Vector3 = p.call(ua, hv, za)
-			VehicleProfiles._tri(vs, ns, a, b, c, n, n, n, n)
-			VehicleProfiles._tri(vs, ns, a, c, e, n, n, n, n)
+			VehicleProfiles.tri(vs, ns, a, b, c, n, n, n, n)
+			VehicleProfiles.tri(vs, ns, a, c, e, n, n, n, n)
 	# the sides: across the flutes' ends to the crests, along them to the face
 	for s: float in [-1.0, 1.0]:
 		var nv: Vector3 = p.call(0.0, s, 0.0)
-		VehicleProfiles._tri(vs, ns, p.call(-hu, s * hv, back), p.call(hu, s * hv, back), p.call(hu, s * hv, front + rib), nv, nv, nv, nv)
-		VehicleProfiles._tri(vs, ns, p.call(-hu, s * hv, back), p.call(hu, s * hv, front + rib), p.call(-hu, s * hv, front + rib), nv, nv, nv, nv)
+		VehicleProfiles.tri(vs, ns, p.call(-hu, s * hv, back), p.call(hu, s * hv, back), p.call(hu, s * hv, front + rib), nv, nv, nv, nv)
+		VehicleProfiles.tri(vs, ns, p.call(-hu, s * hv, back), p.call(hu, s * hv, front + rib), p.call(-hu, s * hv, front + rib), nv, nv, nv, nv)
 		var nu: Vector3 = p.call(s, 0.0, 0.0)
-		VehicleProfiles._tri(vs, ns, p.call(s * hu, -hv, back), p.call(s * hu, hv, back), p.call(s * hu, hv, front), nu, nu, nu, nu)
-		VehicleProfiles._tri(vs, ns, p.call(s * hu, -hv, back), p.call(s * hu, hv, front), p.call(s * hu, -hv, front), nu, nu, nu, nu)
+		VehicleProfiles.tri(vs, ns, p.call(s * hu, -hv, back), p.call(s * hu, hv, back), p.call(s * hu, hv, front), nu, nu, nu, nu)
+		VehicleProfiles.tri(vs, ns, p.call(s * hu, -hv, back), p.call(s * hu, hv, front), p.call(s * hu, -hv, front), nu, nu, nu, nu)
 	var mesh := Res.triangles(vs, ns)
 	_lenses[key] = mesh
 	return mesh

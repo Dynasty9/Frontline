@@ -102,11 +102,11 @@ func setup(d: MissionDirector) -> void:
 	var first := d.squad("rifle_squad", START, START + NORTH * 4.0)
 	ctx = {"first": first.sid}
 	for st in w.structures:
-		if st.team == d.side and st.skind == "barracks":
+		if st.team == d.side and st.skind == StructureKind.BARRACKS:
 			ctx["barracks"] = st
-		elif st.team == d.side and st.skind == "fob":
+		elif st.team == d.side and st.skind == StructureKind.FOB:
 			ctx["fob"] = st
-		elif st.skind == "town":
+		elif st.skind == StructureKind.TOWN:
 			ctx["town"] = st
 	# the picket in the farm: three men, enough to pin a squad, not to stop two
 	var picket := _fighter_cell(d, 3, FARM, Vector3(-2.0, 0, 4.0), 3.0)

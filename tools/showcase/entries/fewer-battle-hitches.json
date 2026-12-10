@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/fewer-battle-hitches.md",
+  "summary": "Scenery pieces (roofs, house walls) are built a slice of time a frame off the scene tree; damaged street furniture is rebuilt out of sight and swapped in; street lamps' glow is no longer read back from the renderer.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A frame-time fix: nothing to see in a clip. Measured with --hitch-log on a 240 s 2048 m AI battle, seed 3: frames over 50 ms 555 -> 414 and over 100 ms 12 -> 6 against main, scenery construction's frames over 16 ms 435 -> 198.",
+  "source_ref": "claude/project-thread-p2fdeq",
+  "sources": [],
+  "output": null
+}

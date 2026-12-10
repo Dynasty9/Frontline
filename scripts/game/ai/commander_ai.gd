@@ -146,7 +146,7 @@ func tick(dt: float) -> void:
 	_bridges(sqs)
 	var aim := _pick_target()
 	if aim:
-		_cross_river(sqs, aim.zone_c if aim.skind == "town" else aim.position)
+		_cross_river(sqs, aim.zone_c if aim.skind == StructureKind.TOWN else aim.position)
 	_economy(sqs)
 	_production(sqs)
 	_military(sqs)
@@ -180,7 +180,7 @@ func _support() -> void:
 			if v.team != team and v.team >= 0:
 				n += 2.5
 		for st in world.structures_near(e.position, 12.0):
-			if st.team >= 0 and st.team != team and st.skind in ["hmg_nest", "mg_nest", "mortar_pit", "at_post", "bunker"]:
+			if st.team >= 0 and st.team != team and st.skind in [StructureKind.HMG_NEST, StructureKind.MG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST, StructureKind.BUNKER]:
 				n += 1.5
 		if n > bs:
 			bs = n
@@ -226,7 +226,7 @@ func _nuke() -> void:
 			if v.team >= 0 and v.team != team and not v.gone:
 				n += 3.0
 		for st: Structure in world.structures_near(e.position, 40.0):
-			if st.team >= 0 and st.team != team and st.skind in ["hmg_nest", "mg_nest", "mortar_pit", "at_post", "bunker", "fob"]:
+			if st.team >= 0 and st.team != team and st.skind in [StructureKind.HMG_NEST, StructureKind.MG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST, StructureKind.BUNKER, StructureKind.FOB]:
 				n += 2.0
 		if n <= bs or not _clear_of_ours(e.position, keep):
 			continue
@@ -247,7 +247,7 @@ func _clear_of_ours(p: Vector3, r: float) -> bool:
 		if v.team == team and not v.gone:
 			return false
 	for st: Structure in world.structures_near(p, r + 40.0):
-		if st.team == team and not st.gone and st.skind in ["fob", "depot"]:
+		if st.team == team and not st.gone and st.skind in [StructureKind.FOB, StructureKind.DEPOT]:
 			return false
 	return true
 
@@ -451,7 +451,7 @@ func drop_zone_ok(c: Vector3, dir: Vector3) -> bool:
 	if men > 2:
 		return false
 	for st in world.structures_near(c, 55.0):
-		if st.team >= 0 and st.team != team and ((st.seen_mask >> team) & 1) == 1 and st.skind in ["hmg_nest", "mg_nest", "bunker", "watchtower"]:
+		if st.team >= 0 and st.team != team and ((st.seen_mask >> team) & 1) == 1 and st.skind in [StructureKind.HMG_NEST, StructureKind.MG_NEST, StructureKind.BUNKER, StructureKind.WATCHTOWER]:
 			return false
 	for v in world.vehicles:
 		if v.team == team or v.team < 0 or v.gone or not v.visible_to_team(team):
@@ -544,7 +544,7 @@ func _outposts(fighters: Array) -> void:
 		var role := String(r.get("role", "idle"))
 		if role == "outpost":
 			# relieved when it's been there a while, or it's been knocked about
-			if t - float(r.t) > 300.0 or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in ["rout", "withdraw"]:
+			if t - float(r.t) > 300.0 or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in [SquadDrill.ROUT, SquadDrill.WITHDRAW]:
 				roles[sq.sid] = {"role": "idle", "t": t}
 			else:
 				held.append(r.pos)
@@ -612,7 +612,7 @@ func _towns(fighters: Array) -> void:
 		if String(r.get("role", "")) != "town":
 			continue
 		var tn := world.entity(int(r.town)) as Structure
-		var done: bool = tn == null or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in ["rout", "withdraw"]
+		var done: bool = tn == null or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in [SquadDrill.ROUT, SquadDrill.WITHDRAW]
 		if not done and tn.team == team:
 			if not r.has("held"):
 				r["held"] = t
@@ -735,7 +735,7 @@ const BRIDGE_RIG_GAP := 120.0
 ## Engineers sent to blow a bridge (Squad.order_demolish), still at it.
 func _blowing(sq: Squad) -> bool:
 	var st := sq.build_target as Structure
-	return st != null and st.skind == "bridge" and st.can_demolish()
+	return st != null and st.skind == StructureKind.BRIDGE and st.can_demolish()
 
 
 ## The bridges on our side of the map, near our bases, as a commander holding
@@ -762,14 +762,14 @@ func _bridges(sqs: Array) -> void:
 	if not spare and not engs.is_empty():
 		spare = true
 		for st in _my_structs():
-			if st.needs_work() and st.skind != "depot":
+			if st.needs_work() and st.skind != StructureKind.DEPOT:
 				spare = false
 				break
 	var rigging := false
 	for sq in engs:
 		rigging = rigging or _blowing(sq)
 	for st: Structure in world.structures:
-		if st.skind != "bridge" or st.gone or st.variant == BridgeModels.QUAY or not st.built:
+		if st.skind != StructureKind.BRIDGE or st.gone or st.variant == BridgeModels.QUAY or not st.built:
 			continue
 		var home := 1e9
 		var home_p := Vector3.ZERO
@@ -858,7 +858,7 @@ func _cross_river(sqs: Array, goal: Vector3) -> void:
 	if world.rules.supply_total(team) < cost + _fob_reserve():
 		return
 	for st: Structure in world.structures:
-		if st.skind == "bridge" and st.team == team and not st.built:
+		if st.skind == StructureKind.BRIDGE and st.team == team and not st.built:
 			return  # (one going up already)
 	var engs := []
 	for sq in sqs:
@@ -970,7 +970,7 @@ func _economy(sqs: Array) -> void:
 	# keep unfinished sites and damaged buildings staffed
 	var unfinished := []
 	for st in _my_structs():
-		if st.needs_work() and st.skind != "depot":
+		if st.needs_work() and st.skind != StructureKind.DEPOT:
 			unfinished.append(st)
 	for st in unfinished:
 		var staffed := false
@@ -1200,7 +1200,7 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 	if kind in ["mg_nest", "hmg_nest"]:
 		var cands := []
 		for st in world.structures_near(center, rmax + 6.0):
-			if st.skind == "trench" and st.team == team and st.built and absf(Defs.dir_of(st.yaw).dot(fwd)) < 0.5:
+			if st.skind == StructureKind.TRENCH and st.team == team and st.built and absf(Defs.dir_of(st.yaw).dot(fwd)) < 0.5:
 				cands.append(st)
 		_shuffle(cands)
 		for st in cands:
@@ -1209,7 +1209,7 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 				continue
 			var taken := false
 			for o in world.structures_near(spot.pos, 9.0):
-				if o.skind in ["mg_nest", "hmg_nest"]:
+				if o.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST]:
 					taken = true
 					break
 			if not taken and world.placement_error(team, kind, spot.pos, float(spot.yaw)) == "":
@@ -1588,7 +1588,7 @@ func _military(sqs: Array) -> void:
 			roles[sq.sid] = {"role": "garrison", "t": t, "fob": f.eid}
 			var bunker: Structure = null
 			for st in world.structures_near(f.position, 30.0):
-				if st.team == team and st.skind == "bunker" and st.built:
+				if st.team == team and st.skind == StructureKind.BUNKER and st.built:
 					bunker = st
 			if bunker:
 				_cmd({"t": "enter", "squads": [sq.sid], "target": bunker.eid})
@@ -1610,7 +1610,7 @@ func _military(sqs: Array) -> void:
 			# restart every plan from scratch every 25 s, before it could go in
 			if sq.plan != null and not sq.plan.done:
 				continue
-			if sq.order == "assault" and t - float(roles[sq.sid].t) < 90.0:
+			if sq.order == SquadOrder.ASSAULT and t - float(roles[sq.sid].t) < 90.0:
 				continue
 			attackers.append(sq)
 		elif role2 == "idle":
@@ -1676,7 +1676,7 @@ func _military(sqs: Array) -> void:
 				ids.append(sq.sid)
 			var dir := Defs.flat(attack_target.position - _centroid(attackers)).normalized()
 			# (an HQ is a building in a yard: they go for the yard in front of it)
-			var dest: Vector3 = attack_target.position - dir * (11.0 if attack_target.skind == "depot" else 4.0)
+			var dest: Vector3 = attack_target.position - dir * (11.0 if attack_target.skind == StructureKind.DEPOT else 4.0)
 			_cmd({"t": "assault", "squads": ids, "pos": dest, "face": dir, "plain": not flanks})
 			world.stat("ai_wave_t%d" % team)
 			var roped := _air_assault(vehs, attack_target.position, dir)
@@ -1707,7 +1707,7 @@ func _military(sqs: Array) -> void:
 			continue
 		var asq: Squad = world.squads.get(sid)
 		if asq == null or asq.ambush_plan == null or asq.ambush_plan.done:
-			if asq == null or asq.drill != "withdraw":
+			if asq == null or asq.drill != SquadDrill.WITHDRAW:
 				roles[sid] = {"role": "idle", "t": t}
 				# (the next one a while after this one's over)
 				ambush_t = maxf(ambush_t, t + ambush_mult * (rng.randf_range(90.0, 150.0) if team == Defs.REBELS else rng.randf_range(160.0, 240.0)))
@@ -1824,7 +1824,7 @@ func _pick_target() -> Structure:
 	var best: Structure = null
 	var bd := 1e9
 	for st in world.owned_structures:
-		if st.skind != "fob" or st.team == team or st.team < 0 or not st.built:
+		if st.skind != StructureKind.FOB or st.team == team or st.team < 0 or not st.built:
 			continue
 		var known: bool = ((st.seen_mask >> team) & 1) == 1 or st.completed_order <= 2
 		if not known:
@@ -1928,22 +1928,6 @@ static func _along_road(pl: PackedVector3Array, i: int, dir: int, dist: float) -
 		if d >= dist:
 			break
 	return pl[j]
-
-
-func _ambush_spot() -> Vector3:
-	var enemy := 1 - team
-	var polys: Array = world.roads[enemy]
-	if polys.is_empty():
-		return Vector3.INF
-	var poly: PackedVector3Array = polys[rng.randi() % polys.size()]
-	if poly.size() < 4:
-		return Vector3.INF
-	var p := poly[poly.size() / 2]
-	for st in world.structures_near(p, 35.0):
-		if st.skind == "fob" and st.team == enemy:
-			return Vector3.INF
-	var side := Defs.flat(poly[poly.size() / 2 + 1] - p).normalized().cross(Vector3.UP)
-	return p + side * 12.0
 
 
 # --- the players' pings -------------------------------------------------------------

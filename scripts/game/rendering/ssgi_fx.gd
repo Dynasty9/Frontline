@@ -1,5 +1,5 @@
 class_name SsgiFx
-extends CompositorEffect
+extends ComputeFx
 ## Bounce light (Settings > Graphics > Bounce light): sunlight that lands on a
 ## wall, a roof or a road doesn't stop there. Part of it scatters back out,
 ## coloured by what it hit, and lights whatever faces it: a sunlit brick wall
@@ -96,20 +96,6 @@ func _init() -> void:
 	_queue_setup(self)
 
 
-## Builds the passes on the render thread, which owns the GPU objects. The
-## queued call holds only a weak reference: an effect dropped before the
-## render thread gets to it (a settings preview, a test) is skipped instead of
-## crashing on a freed object ("Bad address index").
-static func _queue_setup(fx: Object) -> void:
-	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
-
-
-static func _setup_if_alive(ref: WeakRef) -> void:
-	var fx: Object = ref.get_ref()
-	if fx != null:
-		fx.call(&"_setup")
-
-
 ## The world as drawn just before smoke, dust, flames and water are laid over
 ## it. The bounce light belongs under them: laid on after them (the pass needs
 ## them drawn, a flame being a light it throws), it showed through a dust
@@ -129,11 +115,6 @@ class Snap extends CompositorEffect:
 			fx._snap(render_data)
 
 
-## Whether this renderer can run the passes at all (Forward+ with a device).
-static func supported() -> bool:
-	return RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == "forward_plus"
-
-
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
 		var rids: Array[RID] = []
@@ -141,18 +122,6 @@ func _notification(what: int) -> void:
 			rids.append(_shaders[k] as RID)
 		rids.append_array([_sampler, _nearest, _ubo, _cam_buf])
 		_free_rids(rd, rids)
-
-
-## Frees the effect's GPU objects on the render thread, which owns them: with
-## the renderer on a thread of its own, freeing them from the main thread is
-## refused (and they leak).
-static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
-	if RenderingServer.is_on_render_thread():
-		for r in rids:
-			if r.is_valid():
-				device.free_rid(r)
-	else:
-		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
 func _setup() -> void:
@@ -286,15 +255,6 @@ func _cam_header(render_data: RenderData, view: Array, fresh: bool, frame: int) 
 	view[2] = frame
 
 
-static func _put(h: PackedFloat32Array, at: int, m: Projection) -> void:
-	for c in 4:
-		var col: Vector4 = m[c]
-		h[at + c * 4] = col.x
-		h[at + c * 4 + 1] = col.y
-		h[at + c * 4 + 2] = col.z
-		h[at + c * 4 + 3] = col.w
-
-
 func _run(pass_name: String, groups: Vector2i) -> void:
 	var cl := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(cl, _pipes[pass_name.get_slice("_", 0)])
@@ -378,14 +338,6 @@ func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:
 	var all: Array[RDUniform] = [u, c]
 	all.append_array(uniforms)
 	return UniformSetCacheRD.get_cache(_shaders[shader], 0, all)
-
-
-func _img(binding: int, tex: RID) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-	u.binding = binding
-	u.add_id(tex)
-	return u
 
 
 func _smp(binding: int, tex: RID, nearest: bool) -> RDUniform:

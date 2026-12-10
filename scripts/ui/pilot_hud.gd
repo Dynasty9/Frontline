@@ -581,3 +581,29 @@ func draw_keys(ci: CanvasItem, at: Vector2) -> void:
 	for key: Array in keys:
 		x += UiKit.key(ci, Vector2(x, at.y - 11.0), Keys.label(String(key[0]))) + 6.0
 		x += UiKit.caps_at(ci, Vector2(x, at.y), String(key[1]), 10, UiKit.DIM) + 18.0
+
+
+## Where a line from `from` along `dir` first meets the ground, out to `reach`
+## (INF if it doesn't): walked in steps that lengthen with the distance, then
+## pinned down by halving.
+func _ground_hit(from: Vector3, dir: Vector3, reach: float) -> Vector3:
+	var w := v.world
+	var t := 0.0
+	var step := 3.0
+	while t < reach:
+		var nt := minf(t + step, reach)
+		var p := from + dir * nt
+		if p.y <= w.ground_y(p):
+			var lo := t
+			var hi := nt
+			for i in 6:
+				var m := (lo + hi) * 0.5
+				var q := from + dir * m
+				if q.y <= w.ground_y(q):
+					hi = m
+				else:
+					lo = m
+			return from + dir * hi
+		t = nt
+		step = maxf(3.0, t * 0.04)
+	return Vector3.INF

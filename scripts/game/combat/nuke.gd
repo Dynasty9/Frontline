@@ -56,7 +56,7 @@ func launch(team: int, pos: Vector3, dir: Vector3, by: int) -> void:
 	var back := Vector3(0, 0, 1) if team == 0 else (Vector3(0, 0, -1) if team == 1 else -dir)
 	var origin := pos + back * LAUNCH_BACK
 	origin.y = 3.0
-	world.spawn("projectile", {"ptype": "nuke", "team": team, "pos": origin, "origin": origin, "target": pos, "T": FLIGHT, "thrower": 0, "by": by})
+	world.spawn("projectile", {"ptype": ProjectileKind.NUKE, "team": team, "pos": origin, "origin": origin, "target": pos, "T": FLIGHT, "thrower": 0, "by": by})
 	zones.append([Defs.flat(pos), WARN_R, world.time, world.time + FLIGHT + 1.0, WARN, team, by])
 	world.stat("nuke_launch")
 
@@ -109,7 +109,7 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 			continue
 		var sd: float = Defs.flat(st.position - p).length() - st.radius * 0.5
 		# (a tree is blown down well beyond where a house still stands)
-		if st.skind == "tree" and sd < BLAST_R * TREE_REACH:
+		if st.skind == StructureKind.TREE and sd < BLAST_R * TREE_REACH:
 			st.hit_from = p
 			st.take_damage(st.max_hp * 2.0 + 500.0, null)
 			continue
@@ -124,7 +124,7 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 		if sdmg > 0.0:
 			st.take_damage(sdmg, null)
 	for st: Structure in world.structures_near(p, BLAST_R):
-		if not st.gone and st.skind in ["car", "crates"]:
+		if not st.gone and st.skind in [StructureKind.CAR, StructureKind.CRATES]:
 			st.toss_from(p, 22.0)  # (thrown as a shell's blast throws them a few metres off)
 	_raze.call_deferred(p)  # (after what the blast brought down has fallen)
 	for dr: Drone in world.drones.duplicate():
@@ -163,9 +163,9 @@ func _raze(p: Vector3) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R + 6.0):
 		if st.gone or not st.skind in RAZED or Defs.flat(st.position - p).length() > BLAST_R:
 			continue
-		if st.skind == "house_wall" and st.size.x > 1.5:
+		if st.skind == StructureKind.HOUSE_WALL and st.size.x > 1.5:
 			world.spawn("structure", {"skind": "rubble", "pos": st.position, "yaw": st.yaw, "size": Vector3(st.size.x * 0.8, st._rubble_of(), 1.2)})
-		elif st.skind == "car":
+		elif st.skind == StructureKind.CAR:
 			world.spawn("structure", {"skind": "wreck", "pos": st.position, "yaw": st.yaw, "variant": 6})
 		world.fx_event([Fx.DEBRIS, st.position + Vector3(0, 1.0, 0), Color(0.14, 0.13, 0.12), 6])
 		world.despawn(st)

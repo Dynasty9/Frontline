@@ -133,7 +133,7 @@ func _process(_dt: float) -> void:
 		return
 	if _i < 0:
 		_base = _take.duplicate()
-		print("GPUBENCH baseline %.2f ms a frame (quick %.2f, middle half %.2f)" % [_median(_base), _quick(_base), _spread(_base)])
+		print("GPUBENCH baseline %.2f ms a frame (quick %.2f, middle half %.2f)" % [Defs.median(_base), _quick(_base), _spread(_base)])
 		_next_setting()
 		return
 	_blocks.append(_quick(_take))
@@ -252,7 +252,7 @@ func _done() -> void:
 			control = r
 	var sound: bool = not control.is_empty() and float(control.cost_ms) > maxf(1.0, 3.0 * float(control.spread_ms))
 	_results.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.cost_ms) > float(b.cost_ms))
-	print("GPUBENCH what each setting costs, the most first (baseline %.2f ms, %s):" % [_median(_base), _gpu_name()])
+	print("GPUBENCH what each setting costs, the most first (baseline %.2f ms, %s):" % [Defs.median(_base), _gpu_name()])
 	for r in _results:
 		print("GPUBENCH   %s %+7.2f ms  spread %.2f" % [String(r.label).trim_suffix(" off").trim_suffix(" on Low").rpad(34), r.cost_ms, r.spread_ms])
 	for r in _unmeasured:
@@ -267,7 +267,7 @@ func _done() -> void:
 	var size := Vector2i(get_viewport().get_visible_rect().size)
 	var report := {"gpu": _gpu_name(), "renderer": RenderingServer.get_current_rendering_method(),
 		"api": RenderingServer.get_video_adapter_api_version(), "size": [size.x, size.y], "scale": float(_orig.get(CONTROL, 1.0)),
-		"frames": frames, "settle": _settle, "cycles": cycles, "quick_fraction": QUICK, "baseline_ms": _median(_base),
+		"frames": frames, "settle": _settle, "cycles": cycles, "quick_fraction": QUICK, "baseline_ms": Defs.median(_base),
 		"baseline_quick_ms": _quick(_base), "baseline_spread_ms": _spread(_base),
 		"control_ok": sound, "restored": restored, "no_save": Settings.no_save, "cinematic_keys": Settings.CINEMATIC_KEYS, "mood": String(world.get("atmo").mood) if world.get("atmo") else "",
 		"scope": "stationary", "battle_time_start": _battle_time, "battle_time_end": float(world.get("time")),
@@ -285,14 +285,6 @@ func _done() -> void:
 
 func _gpu_name() -> String:
 	return "%s %s" % [RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()]
-
-
-static func _median(a: PackedFloat32Array) -> float:
-	if a.is_empty():
-		return 0.0
-	var s := a.duplicate()
-	s.sort()
-	return s[s.size() >> 1]
 
 
 static func _median_of(a: Array[float]) -> float:

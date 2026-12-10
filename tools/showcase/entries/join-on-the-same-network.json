@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/join-on-the-same-network.md",
+  "summary": "A player joining a listed battle from the host's own network is punched towards at their LAN address, so the host's firewall lets them in; client traffic is flushed as each frame ends.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A connection fix and a latency cut: nothing on screen changes, only whether the join works and how soon orders arrive. Shown by the matchmaker test and the two-computer runs in the pull request.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

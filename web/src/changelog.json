@@ -1,6 +1,692 @@
 {
   "releases": [
     {
+      "version": "2.6.0",
+      "tag": "v2.6.0",
+      "name": "Holdout: play as the Rebels, five difficulty levels and perk trees",
+      "date": "2026-12-10",
+      "summary": "Holdout can now be played from either side, at one of five levels from Recruit to Nightmare, and every run earns command points to spend on three perk trees per side. Waves now arrive with a siren and a title card, the next wave is scouted during the break, and named enemies get a health bar.",
+      "url": "https://github.com/Dynasty9/Frontline/releases/tag/v2.6.0",
+      "pull_requests": [
+        192,
+        368,
+        504,
+        505,
+        511,
+        512,
+        513,
+        514,
+        516,
+        517,
+        521,
+        522,
+        523,
+        524,
+        525,
+        526,
+        527,
+        528,
+        531,
+        534,
+        535,
+        536,
+        538,
+        539,
+        540,
+        541,
+        544,
+        546,
+        548,
+        557,
+        558,
+        559,
+        564,
+        571,
+        573,
+        581,
+        583,
+        586,
+        588,
+        591,
+        592,
+        595,
+        596
+      ],
+      "entries": [
+        {
+          "slug": "holdout-sides-levels-perks",
+          "title": "Holdout: play as the Rebels, five difficulty levels and perk trees",
+          "kind": "new",
+          "summary": "Holdout can now be played from either side, at one of five levels from Recruit to Nightmare, and every run earns command points to spend on three perk trees per side. Waves now arrive with a siren and a title card, the next wave is scouted during the break, and named enemies get a health bar.",
+          "body": "- **Play as the Rebels:** hold the Redoubt and three outposts against the Coalition's rifle squads, Humvees, IFVs\n  and tanks. Every third wave is led by Reaper, Juggernaut, Hydra or Steel Rain. You bring fighter cells, RPG and\n  PKM teams, drones, technicals and old tanks, with the Rebels' own reinforcement offers and fire support. Pick the\n  side under the Holdout briefing.\n- **Five levels:** Recruit, Regular, Veteran, Elite and Nightmare change the size of the waves, your starting supply,\n  how much each wave pays and how tough the named enemies are. In co-op the waves grow with every extra player.\n- **Perk trees:** each run earns command points for the side you played: for every wave held, every named enemy\n  destroyed and a win, more on the harder levels. Spend them from the menu on three branches of four perks a side\n  (Logistics, Fortification, Command), such as more starting supply, wire and mines at the outposts, heavy machine\n  guns, a fourth offer, a redraw of the offers each break, or artillery on call from the start. A reset gives every\n  point back.\n- **Waves feel like waves:** a siren and a title card announce each one with its lanes and its leader. During the\n  break you see which lanes the next wave will come down, how many groups are on foot, how many vehicles and who\n  leads it. A named enemy's health shows at the top of the screen.\n- **End of a run:** the report shows the waves held, the named enemies destroyed, the level and the points earned.\n  An endless run now ends with \"Run over\" instead of \"Mission failed\".",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/holdout-sides-levels-perks/rebels-break.jpg",
+              "caption": "Playing as the Rebels on Veteran: the next wave scouted at the top, and four offers to pick from (one perk adds the fourth, another the redraw)."
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "holdout-wave-defence",
+          "title": "Holdout: a wave defence mode",
+          "kind": "new",
+          "summary": "A new mission: hold an HQ and three outposts against twelve ever-bigger waves coming down a valley's lanes, picking reinforcements between waves. Holdout: Endless has no last wave.",
+          "body": "- **Twelve waves, three lanes:** the Rebels come down a valley towards FOB Bastion, more of them each time, with\n  technicals, BTRs and tanks joining as the waves go on. Every third wave is led by a named, much tougher vehicle.\n- **Outposts:** one on each lane, with a manned gun nest and a lookout tower. While you hold it, an outpost guns\n  its lane, patches up your men and pays at every wave's end. Lose one and take it back; lose the HQ and the run is over.\n- **No ground to capture:** supply comes for every wave held, every enemy taken down and every supply drop you bring\n  in. Spend it on squads from the Barracks, wire, mines, sandbags, gun nests and fire support.\n- **Pick one of three** before the first wave and after each one: more men, better kit or a new kind of fire\n  support on call. The offers are dealt in across the screen with the clock to the next wave and what's coming\n  in it; **Later** puts them away to see the field. Or press **Next wave now** to skip the break.\n- **Spend your supply** on squads at the Barracks beside the HQ (**Train at the Barracks** takes you there) and on\n  wire, mines and gun nests from your engineers.\n- **Battlefield events:** shelling, smoke screens, drone teams, flanking parties, strafing runs and paratroopers.\n- **Co-op:** host it for friends from the Missions menu; you share the force and the supply, and anyone can pick.\n- **Holdout: Endless** keeps going, bosses coming round again tougher, until Bastion falls.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/holdout-wave-defence/holdout-wave.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/holdout-wave-defence/holdout-wave.jpg",
+              "caption": "The offers are dealt in over the field with the clock to the next wave and what it brings; then the countdown runs out, the siren sounds and wave 1 comes down the east lane."
+            }
+          ]
+        },
+        {
+          "slug": "tactical-nuclear-strike",
+          "title": "Tactical nuclear strike",
+          "kind": "new",
+          "summary": "Research your side's special weapons step and you can call a low-yield nuclear strike: ten seconds' warning for everyone, a fireball that nothing in the open survives, and ground that stays poisoned for minutes after.",
+          "body": "- **How to get it:** the last step of the land branch on the doctrine tree. That's *Nuclear Release* for the Coalition and *CSAT Special Weapons* for the Rebels. It costs 600 supply, takes two minutes, and needs Armoured Warfare or Armour Shipments first. After that the strike is on your fires list for 900 supply, once every fifteen minutes.\n- **The warning:** a missile is launched from far behind the lines. Both sides hear about it at once, and a red ring with a countdown marks the target on the map and on the ground. Squads inside the ring drop what they're doing and run for it, whoever's they are.\n- **The burst:** inside 30 m nothing in the open lives, and every vehicle and building goes. Out to 75 m men are thrown down or killed (a trench or a wall between them and the flash saves some), light vehicles are wrecked, armour is battered, and nothing is left standing: houses are swept away to heaps of rubble and cars to burnt-out wrecks. Everyone within 170 m is shaken. HQs, town dumps and bridges are badly battered but never destroyed.\n- **The fallout:** 85 m round ground zero stays poisoned for two and a half minutes. Anyone standing on it sickens, worst at the centre and in the first minute. Squads won't stay on it, and routes go round it.\n- **The look and sound:** a flash that whites out the screen with a violet glow in the air round the fireball, the shock wave kicking up a ring of dust as it races out over the ground and throwing cars, flattening houses and blowing trees down, a fireball rising and cooling into a mushroom cloud under a thin veil of ice, a ragged collar of cloud round its stem, a grey curtain of fallout trailing downwind out of the cap, a brown pall that hangs over the whole field and drains the colour from it, grass burnt off round ground zero and scorched far beyond, and a long rolling boom with the ground shaking as the sound arrives.\n- **Radiation you can see and hear:** the fallout coming down and the poisoned ground it settles on glow a sickly green, hottest at the middle and fading as the minutes pass; while you look at it the edges of the screen tinge green, and a Geiger counter ticks faster the hotter it is.\n- The AI commander can use it too, but only on a big concentration of the enemy with none of its own troops nearby.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/tactical-nuclear-strike/nuke.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/tactical-nuclear-strike/nuke-poster.jpg",
+              "caption": "A tactical nuclear strike on a hamlet: the flash and the shock wave from the edge of it, the mushroom cloud from further back, then down over the flattened, glowing ground as the fallout comes down."
+            }
+          ]
+        },
+        {
+          "slug": "towers-to-fight-from",
+          "title": "Towers to climb and fight from",
+          "kind": "new",
+          "summary": "Men can climb the church tower, a new town clock tower, the water tower, a new radar mast and ladders onto flat roofs, and see and shoot from up there over the hedges and walls that hide the ground.",
+          "body": "- **Where:** the roof of the parish church's tower, behind its battlements; the gallery of the clock tower that now\n  stands on many town squares; the catwalk round the water tower; the deck of a radar mast on the highest open\n  ground out of town; and the flat roofs of about half the flat-roofed houses, by a steel ladder up the back wall.\n- **Four men each**, one facing out over each side, behind the parapet. Whichever side gets there first holds it:\n  the other side can't climb up while they're there.\n- **Higher sees further:** a man up there sees over hedges, walls and roofs, and further the higher he is (about\n  115 m from the clock tower, against 56 m on the ground).\n- **Getting up and down takes time:** up the stairs inside the stone or up the ladder in plain view, and down the\n  same way when you send the men somewhere else. Bring the tower down and they come down with it, hurt.\n- **Orders:** right-click a tower with a squad selected to send men up it, the machine gunner first. AI squads\n  holding quiet ground beside a tower put a lookout up it of their own accord.\n- A house's roof stays drawn while a lookout is up on it, even with men inside below.\n- **On foot:** walk your commander to the foot of a tower and press the use key to climb it, and again to come down.\n- The radar mast's deck and the water tower's catwalk have the riveted lattice railing of an old radio mast.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/towers-to-fight-from/climbing-the-clock-tower.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/towers-to-fight-from/climbing-the-clock-tower.jpg",
+              "caption": "A squad goes in at the clock tower's door, up the stairs inside (outlined through the stone) and out onto the gallery"
+            }
+          ]
+        },
+        {
+          "slug": "hosted-battles-run-apart",
+          "title": "Hosted battles run as smoothly as solo ones",
+          "kind": "improved",
+          "summary": "When you host a battle (Host Multiplayer or Find Match), its simulation now runs in a background process of its own, as a single-player battle's does, instead of in the window you're playing in. In a big battle that is the difference between a few frames a second and a smooth picture.",
+          "body": "- **Why:** the host's game used to run the whole battle and draw it as well, on one processor core. In a big battle, the\n  battle's simulation alone took more than half of every second, and the host's frame rate fell to single figures.\n- **Now:** the battle runs in the background, beside your game, as a solo battle always has. Your game keeps the port\n  players join on and passes their traffic through, so routers, invites, passwords, the server browser and joining\n  mid-battle all work as before.\n- You still run the lobby: its settings, the password, removing players and starting the battle are all yours.\n- Alone in a battle you host, you can pause it and change its speed, as in a solo battle.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "shelled-ground",
+          "title": "Shelled ground looks shelled",
+          "kind": "improved",
+          "summary": "Shell bursts no longer leave neat separate craters on green grass. Each one throws its earth and soot over the ground round it, and they add up: after a barrage the field is torn up, raw earth with the holes running together.",
+          "body": "- Each burst throws a spray of loose earth and clods out round its hole, furthest along rays, and the grass under it is buried\n  or caked in soil.\n- Where bursts overlap the ground is turned right over: churned dark earth with stones brought up in it, the holes running\n  into each other, and no grass left. In the rain the holes fill with water first.\n- Soot lies round each burst. Napalm leaves the ground black and ashy, and burnt grass and burnt-out buildings now leave\n  blackened ground that stays rather than fading after a couple of minutes. Fresh earth thrown over old soot buries it.\n- Strafing runs and autocannon bursts leave lines of thrown earth.\n- However long the shelling goes on, it costs no more to draw than the first shell.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/shelled-ground/shelling-barrage.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/shelled-ground/shelling-barrage.jpg",
+              "caption": "A minute's barrage at four times speed: the ground darkens and tears up as the shells walk across the field, and napalm burns the flank"
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/shelled-ground/before-wide.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/shelled-ground/after-wide.jpg",
+              "caption": "The same minute's barrage of 220 shells: separate craters on green grass before, one torn-up field of earth after"
+            }
+          ]
+        },
+        {
+          "slug": "bot-api",
+          "title": "Programs can command a side through a bot API",
+          "kind": "new",
+          "summary": "A battle started with --bot-api opens a local socket where a program of your own can see its side's battle and give orders, as a commander would, while the battle runs at its normal pace.",
+          "body": "- Start a battle with `--aivai --bot-api=0 --bot-sides=0` and a program on the same computer can command the Coalition: it sees what that side sees, through the fog of war, and gives the orders a commander gives.\n- Nothing waits for the program. The battle runs at its own pace, so a program that is slow to decide loses that time, just as a player does.\n- Orders come at a commander's pace: a burst of 40, then 10 a second.\n- The weekly AI benchmark plays its entries through it. docs/AI_BENCHMARK.md has the details.\n- Every battle a program plays can be kept as its orders (`--record-orders=FILE`): a few KB, from which the game plays the whole battle again exactly. Open one from **Replays** in the menu to watch it.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "cut-bridge-charges",
+          "title": "Engineers cut the charges off an enemy bridge",
+          "kind": "new",
+          "summary": "Rush engineers onto a bridge the enemy has rigged and they find the charges under the deck and cut them away, so you can take the crossing before it's blown.",
+          "body": "- Any of your engineers who spends about four seconds on an enemy-rigged bridge finds the charges and cuts them away. You don't need to give an order, so sending them over at the head of the column is enough.\n- It works on charges still being laid, and on a burning fuse if they get there in time.\n- Other soldiers cross without finding anything.\n- You're told when your engineers have made a bridge safe. The enemy is told when its charges have been cut, and it can't fire them after that.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "frontline-labs",
+          "title": "Frontline Labs: AI models compete on the website",
+          "kind": "new",
+          "summary": "A new Labs page on the website reports the AI benchmark: programs that language models write command real Frontline battles against each other and the game's own AI, rated every week.",
+          "body": "- **Labs** is in the website's header. It shows the latest round: who leads, every entrant's rating with the range it most likely lies in, every pairing game by game, the full standings and how the benchmark is run.\n- The round opens as a ring of entrants with every series drawn between them and each battle running along it as a signal; the figures animate in as you scroll.\n- Whether a lead is clear or still within the margin is worked out from the results, not just stated.\n- The first published round is a pilot between the game's own AI and the baseline bots. Model entries join in later rounds.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/frontline-labs/report.jpg",
+              "caption": "The Labs page: the round at a glance, every series a line between two entrants, lit from the winner's end"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "mark-from-your-own-eyes",
+          "title": "Mark targets in first and third person",
+          "kind": "new",
+          "summary": "On foot or at a vehicle's controls, one key marks what you're looking at for your whole side, and everyone's marks stand over the ground in front of you. In first person you no longer see a copy of your own soldier around the camera.",
+          "body": "- **Middle mouse (or T) on foot, T in a vehicle** marks whatever is under the middle of the screen: an enemy\n  you can see becomes \"enemy spotted\" and the mark follows him while he's in sight; one of your own units is\n  \"watch this\"; anything else is \"look here\", on the ground where your line of sight meets it.\n- The marks are the same pings as Alt + click on the map: your side sees them there, and an AI ally answers\n  them as it does there.\n- While you're in first person, third person or a vehicle, every mark on your side stands over the ground on\n  your screen with who placed it, what it says and how far away it is. One out of view waits at the edge of\n  the screen, pointing the way to turn.\n- **Fixed:** in first person, a stand-in figure of your own soldier was drawn round the camera when looking\n  level or up. Now only your hands and rifle are there.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/mark-from-your-own-eyes/feet-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/mark-from-your-own-eyes/feet-after.jpg",
+              "caption": "Looking down in first person: the stand-in figure of your own soldier round the camera is gone, leaving your hands and rifle."
+            }
+          ]
+        },
+        {
+          "slug": "medic-mercy",
+          "title": "Medics who show mercy",
+          "kind": "new",
+          "summary": "Once the shooting stops, a medic with a heart may go over and patch up a wounded enemy, who then holds his fire.",
+          "body": "- A medic with a heart in him, once it's quiet, walks over to a wounded man of the other side nearby and patches\n  him up (\"Easy, easy. I'm a medic.\"). The man stops bleeding out and holds his fire, and sometimes thanks him.\n  A medic does it once a battle at most, and a cold one walks past.\n- A small red cross shows over the medic's head while he works, like the other marks for what a man feels.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "ping-lag-and-not-responding",
+          "title": "Ping, a lag warning and a notice when the host stops answering",
+          "kind": "new",
+          "summary": "Turn on Ping in Settings to see your round trip to the host beside the frame rate. A lag warning now says when and why the battle lags, and a notice tells you when the host has stopped responding and when it's back.",
+          "body": "- **Ping** (Settings > Display) shows your round trip to the host in milliseconds, with four signal bars, beside the frame rate. In a solo battle it reads LOCAL (the battle's simulation runs on your computer), and HOST when you host.\n- **LAG** comes up on the same line whenever the battle lags, whatever the settings, and says why: the host can't keep up, updates are arriving far apart, packets are being lost, or the round trip is slow or jumping about.\n- **Host not responding** appears across the top of the screen when nothing has come from the host for 3 seconds, with how long it's been, and **Connection restored** when it answers again. A solo battle's own simulation is watched the same way.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/ping-lag-and-not-responding/ping.jpg",
+              "caption": "Ping beside the frame rate at the top right: LOCAL in a solo battle, whose simulation runs on your computer"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "play-vs-ai-adviser",
+          "title": "An adviser for Play vs AI",
+          "kind": "new",
+          "summary": "New to Frontline? In Play vs AI an adviser now points you at the nearest towns to take and the next thing to build, and says a quiet word when supply piles up, squads stand idle or a FOB comes under attack.",
+          "body": "- The adviser suggests up to two towns to take, nearest first, lettered and marked on the ground and the minimap\n  like a mission's objectives. A town you take is ticked off and the next one takes its place.\n- Under the towns, one thing to build up at a time: a barracks, a rifle squad from it, a factory, a research post.\n  Each is ticked off once it's done, and one you'd done already is skipped.\n- Now and then it speaks up under them: supply sitting unspent for a minute and a half, squads of yours idle for\n  two minutes, a FOB under attack (with the key that jumps there). Keys are named as you have them bound.\n- It waits a long while before saying anything again, says each thing only a few times a battle, and stops\n  suggesting once you hold four towns.\n- It's on for new players. The × on the panel closes it for the battle; hover over the panel and **Don't show\n  again** turns it off for good (**Settings → Interface → Adviser** brings it back).\n- Missions, the First Command tutorial and AI battles don't have it.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/play-vs-ai-adviser/adviser.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/play-vs-ai-adviser/adviser.jpg",
+              "caption": "The adviser suggests two villages to take, lettered A and B on the ground and the minimap, and a barracks to build, then says a quiet word when supply sits unspent. With the pointer over the panel, Don't show again appears beside the × that closes it."
+            }
+          ]
+        },
+        {
+          "slug": "raze-fobs-take-the-hq",
+          "title": "Armour can raze a FOB, and the enemy HQ can be taken",
+          "kind": "new",
+          "summary": "A wrecked FOB that keeps being shelled is razed to the ground and lost, so tanks alone can finish a base. A side's HQ can now be overrun, and taking it wins the battle.",
+          "body": "- **Razing:** a FOB knocked out by fire used to stand as a ruin until infantry walked in. Keep shelling the ruin\n  (about half a dozen tank rounds) and it comes down for good: its dump is lost, and a side with no FOBs left has\n  lost the battle. Engineers who start repairing a wrecked FOB clear the rubble back before the walls go up again.\n- **Taking the HQ:** men in the enemy HQ's yard, with none of its side left there, take it in about half a minute\n  for a full squad (a minute for a pair). That wins the battle outright, however many FOBs they still hold. A single\n  defender in the yard stops the clock.\n- Tanks and IFVs no longer waste rounds on an HQ, which can't be shot down, only overrun.\n- The AI defends its HQ like a FOB, and goes for yours when it's as near as any of your bases.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "replays-for-every-battle",
+          "title": "Every battle is kept as a replay",
+          "kind": "new",
+          "summary": "Every battle you play is saved as a replay of a few kilobytes: its set-up and what the players did. Replays in the menu plays it again, exactly as it happened, with a timeline, speeds up to 16x and either side's view.",
+          "body": "- Every battle you play, alone or with others, is saved when it's over. Players in someone else's battle get it from the host at the end.\n- A replay is the battle's set-up and every order, ping and hand on the controls, so a whole battle takes kilobytes, not hundreds of megabytes. Watching it plays the battle again from those, and it comes out exactly as it was fought.\n- Every replay checks itself: every 2 seconds of battle it holds a fingerprint of where every soldier and vehicle was, and playback compares against each one. The replay says it matches the battle as played, or the moment it stopped matching.\n- **Replays** in the menu lists every kept battle, newest first: what it was, who played, how long it went on. **Open file** watches a replay someone sent you.\n- The battle plays again in the background while you watch, faster than real time. Pause it, play it at up to 16x, follow the director's camera or look around, see either side's view or both, and jump to any point it has reached. The bar under the timeline shows how far that is.\n- A replay you've watched opens at once the next time.\n- A replay plays back in the version of Frontline it was played in. One from another version says which, with a link to that release.\n- The Mac game now has the native simulation library that Windows and Linux already had, so a Mac's battles play back exactly too. Browser battles still play back only in the browser.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "replays-go-online",
+          "title": "Replays go online for anyone to watch",
+          "kind": "new",
+          "summary": "Signed in, every battle you play goes online as a replay, in the background, and the menu's Replays has an Online list of everyone's battles to watch. Your battles' pages on the website have Watch in the game and Download replay.",
+          "body": "- Nothing waits on it: a battle goes up a little after it ends, and battles kept before you signed in go up the next time you are. Each battle goes once, a few tens of kilobytes.\n- Everyone in a battle has the same replay, so a battle is kept online once however many players put it up.\n- **Replays > Online** lists the battles your version of the game can play, newest first. Pick one to fetch it and watch it. It is kept with your own replays afterwards.\n- A battle played on another kind of computer (Windows, Linux or Mac) says so in the list. Until every computer works the battle's sums out alike, such a replay can drift as it plays, and the replay tells you if it does.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "squad-veterancy",
+          "title": "Squads earn veterancy",
+          "kind": "new",
+          "summary": "Squads now gain experience from kills, knocked-out vehicles and firefights they come through, and rank up to Blooded, Veteran and Elite, each rank making them a little steadier and sharper.",
+          "body": "- **Earned in the fight:** every enemy a squad's men put down, every vehicle they knock out and every firefight\n  the squad comes through counts towards its next rank.\n- **Three ranks:** Blooded, Veteran and Elite. Each one: its men shoot a little straighter, take more fire before\n  they're pinned, and the squad's morale sits higher and drains slower.\n- **See it:** gold chevrons over each of your squads on the map, one a rank, and on the squad's card and in the\n  order of battle, with a thin bar on the card showing how close the next rank is. You're told when one of your squads ranks up, and its leader has something to say about it.\n- **Keep them alive:** the rank belongs to the squad, so a veteran squad is worth pulling back before it's spent.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "stone-fords",
+          "title": "Engineers pave fords with stone",
+          "kind": "new",
+          "summary": "Engineers can tip quarry stone into a river's ford and grade it into a firm bed. Vehicles then cross at nearly road speed instead of wading at half pace, and no shell or charge can take the ford away.",
+          "body": "- **Stone Ford** is on the engineers' build menu (90 supply). Click on or near one of the river's natural fords, within reach of one of your FOBs, and it lies square across the stream with an apron up each bank.\n- A humvee that took 4.5 seconds to wade the river at the ford crosses the paved ford in 2.5. Men still wade, a little quicker on the firm bottom.\n- Once it's laid the ford belongs to nobody: either side can use it, and it can't be destroyed. It's a slower, surer crossing than a field bridge, which can be blown.\n- Hover over it to see \"Stone ford\".",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "aaa-flames",
+          "title": "Flames that roll and roar like real fire",
+          "kind": "improved",
+          "summary": "Fire looks real now. Flames billow upward from a white-hot root to torn, sooty tips, burning vehicles sit in pools of burning fuel, and a tank cooking off bursts in a fireball under black smoke.",
+          "body": "- **Flames move like fire.** Each tongue swells in, rolls upward and tears apart at its tip, instead of blinking\n  on and off where it stands. They are hottest at the root, yellow-white, and cool through orange to a dull red.\n- **Fire is light.** The hot core glows over what's behind it and blooms, so flames hold up in daylight and\n  light the wreck they stand on.\n- **Burning vehicles** have flames of every size, whose tips burn off into the black smoke above them.\n- **Spilt fuel burns as a pool.** Broad sheets of flame stand all over it, on dark wet ground lit in dim patches,\n  rather than as a ring of small candles.\n- **Cook-offs** burst out of the hatch as a fireball, and the first vents a narrow jet of flame under a black cap.\n  Smoke from a fuel blast stays black, even when it goes off up on a hull.\n- **Hedges and trees** char and burn away in clumps to grey ash, instead of standing as black lace in their own\n  flames.\n- Same number of flame particles on grass fires. Burning vehicles and pools keep slightly more on screen at once,\n  because each flame lives longer.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/aaa-flames/flames.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/aaa-flames/flames-poster.jpg",
+              "caption": "At dusk: a tank cooks off in a fireball, a pickup burns in its spilt fuel, and a hedge goes up along a field."
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/aaa-flames/vehicles-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/aaa-flames/vehicles-after.jpg",
+              "caption": "Burning vehicles at dusk: rows of small, even candle flames before, broad merged flames and black fuel smoke now."
+            }
+          ]
+        },
+        {
+          "slug": "bullet-drop-and-tracers",
+          "title": "Gunfire that looks and flies like the real thing",
+          "kind": "improved",
+          "summary": "Tracers burn like comets you can follow from the gun to the target, rounds kick up earth and leave holes and chipped walls behind, and every gun fires a real cartridge that drops and loses its punch with range.",
+          "body": "- **Bullet drop:** each gun fires its own cartridge (5.56 mm, the AK's 7.62 mm, 9 mm, 7.62 mm belts, .50 cal,\n  14.5 mm, cannon shells), with its real speed, drag and sight zero. A rifle zeroed at 300 m shoots a hand high at\n  100 m and about a metre low at 500 m.\n- **Your own commander's rifle** now reaches as far as its round carries, and the round follows that curve: hold\n  over a man far out to hit him. Up close nothing changes.\n- **Damage falls off with range:** past the range where it still hits as hard as at the muzzle (about 150 m for a\n  5.56 mm, 25 m for a 9 mm, 500 m for a .50), a round hits with the energy it still carries: a 5.56 mm has lost about\n  a third of its punch at 500 m, while a .50 still hits hard a kilometre out.\n- Soldiers firing far out sometimes misjudge the range and send rounds over or under; vehicle gunners, with their\n  sights, much less. Inside the usual firefight distances this makes no difference.\n- **Tracers you can see:** a hot head with a glowing halo and a tail that fades out, in warm red (Coalition) and\n  orange (Rebels), readable by day from the battle camera, not only at night. A third of a machine gun's belt is\n  tracer, and close by the rounds without one still flick past, so you can see where every burst goes.\n- **Heavier gunfire:** a fuller muzzle flash with a white-hot core that lights the ground round the gun, and gun\n  smoke that builds over a burst. Sparks fly off stone and steel far more often.\n- **Strikes that land:** a round into the earth throws up a tall dark jet of soil, skirts dust out along the ground and\n  leaves a dark column hanging for a few seconds,\n  and every round leaves a mark: a hole in the ground with the thrown-out earth round it, pale chips in stone,\n  splintered wood, torn sandbags. The marks fade after two minutes. Muzzle flashes and strikes are drawn bigger the\n  further out the camera is, so a firefight reads at the battle camera's distance.\n- **Tracers** fly at their round's real, slowing speed and bend along its arc on long shots, go dark where the\n  tracer compound burns out (about 800 m for a rifle, 1.6 km for a .50), and missed rounds fly on and drop instead\n  of stopping in mid-air.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/bullet-drop-and-tracers/gunfire-dusk-before-after.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/bullet-drop-and-tracers/gunfire-dusk-before-after.jpg",
+              "caption": "A firefight at dusk, before (left) and after (right): tracers you can follow, strikes that throw up earth."
+            }
+          ]
+        },
+        {
+          "slug": "crash-and-performance-reports",
+          "title": "Crash reports that say what led up to them",
+          "kind": "improved",
+          "summary": "When the game crashes, the report it sends at the next launch now carries how smoothly it was running in the minutes before. After each battle it can send a short performance summary too, so slow machines and stutters get fixed.",
+          "body": "- A crash report now includes the frame rate, the game logic and graphics times, memory and stutters of the battle's last minutes, and the last lines the game logged.\n- It still works when the game's own crash log is gone, for instance when another copy of the game has started since.\n- After a battle of a minute or more, the game sends how it ran: frame times, stutters and what caused them, your graphics settings, screen size, processor and graphics card.\n- Never your name, account, files or address. Switch either off in Settings > Interface: **Send error reports** and **Send performance reports**.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "faster-battle-loading",
+          "title": "Battles load faster, and scenery fades in",
+          "kind": "improved",
+          "summary": "The loading screen now waits only for the scenery near the camera. Buildings farther off are finished in the battle's first seconds and fade in softly, as does scenery that comes into view later.",
+          "body": "- The loading screen lifts once everything in view within about 200 m of the camera, and everything close round\n  it, is built: about half the wait it was on a big town.\n- Fixed the battlefield sometimes reaching your game half a minute or more late while the loading screen sat still.\n- Everything near you is always there, whole, before the battle is shown.\n- Buildings, walls, cars and street furniture that come into view while you play fade in over a moment instead of\n  appearing all at once.\n- Garden and house walls of the same shape now share one model, so a town's walls build in about a third of the\n  time. Two walls of the same shape now also wear the same stains.\n- The loading screen also waits for the light round the camera to be worked out, and for the grass, the paths\n  worn into the ground and the dust round the houses, so none of them appear or change a moment after the battle is\n  shown.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fewer-draw-calls-for-debris",
+          "title": "Lighter debris and stone shadows",
+          "kind": "improved",
+          "summary": "Clods of earth and splinters thrown by shells and wrecks are drawn together now, not one by one, which saves about 250 draw calls a frame in a big battle on High.",
+          "body": "- Earth, stones and splinters thrown by blasts look the same, but cost the graphics card far less work when the ground is littered with them.\n- Small stones in the grass only cast shadows near the camera, where you can see them.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fewer-scenery-hitches",
+          "title": "Fewer hitches as rooftops, fences and stone appear",
+          "kind": "improved",
+          "summary": "Roof ridges, gables, picket fences and scattered stones built during a battle no longer make the game wait on the graphics card, which caused brief hitches as a town filled in.",
+          "body": "- Joining a model's parts used to ask the graphics card for the shape of some of them (gable ends, picket tips,\n  roof ridge tiles, scree stones) and wait for the answer. The game now keeps those shapes itself, so building a\n  street's roofs and fences during a battle no longer holds up a frame.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "fire-smoke-kinds",
+          "title": "Each kind of fire has its own smoke",
+          "kind": "improved",
+          "summary": "Smoke now looks like what's burning. A burning vehicle puts up a black, oily column, a house grey-brown billows, a tree or hedge a soft, pale grey-white haze, and a grass fire a thin tan haze that the wind lays low over the field.",
+          "body": "- **Vehicles burn black.** Fuel, oil and tyres put up a dense black column that climbs fast and leans less in the\n  wind, lit orange only where it leaves the flames. Fuel spilt round a wreck smokes black too, and the pall left\n  over the field is dark.\n- **Houses and timber** give grey-brown billows that rise well above the roof.\n- **Trees and hedges** give a soft, pale grey-white haze that rises off the flames, because green wood boils its water\n  off with the smoke.\n- **Grass fires** give thin, pale tan smoke that the wind lays low across the field. It rises off the burning\n  front where the grass is catching, not off the burnt ground inside it, and you can see through it.\n- **Dying fires pale.** As a fire burns down, its smoke thins to the grey-white of smouldering, even over a\n  burnt-out wreck.\n- No new emitters. Most fires draw as many smoke particles as before. A burning vehicle draws about 60%\n  more, which keeps its taller column dense.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/fire-smoke-kinds/smoke.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/fire-smoke-kinds/smoke-poster.jpg",
+              "caption": "The fire scenario at dusk, then burning vehicles by day: black smoke off the wrecks, grey off the houses, a thin haze off the grass."
+            }
+          ],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/fire-smoke-kinds/vehicles-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/fire-smoke-kinds/vehicles-after.jpg",
+              "caption": "Burning vehicles by day: pale grey smoke before, dark smoke off fuel and tyres now, while the houses and the grass stay pale."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/fire-smoke-kinds/field-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/fire-smoke-kinds/field-after.jpg",
+              "caption": "The fire scenario at dusk: the grass fire's smoke is a thin drifting haze rather than heavy billows."
+            }
+          ]
+        },
+        {
+          "slug": "god-mode-preview",
+          "title": "God mode shows what you're about to put down",
+          "kind": "improved",
+          "summary": "God mode now shows the pick itself at the cursor, see-through in its side's colour, with a card of its figures beside it. Walls, wire, sandbags and trenches drag out into a line as in the build menu, and light field defences no longer need a FOB.",
+          "body": "- **See it before you place it:** soldiers, squads (in the rows they're put down in), vehicles and buildings show\n  as a see-through model at the cursor, facing the way you've turned them. A building that can't go there turns dark.\n- **A card by the cursor** shows the pick's own model, lit and turning slowly, with its side and role, its key figures (health, armour, speed, guns, cost,\n  footprint) and its heading. The list's own tooltips now carry the short figures too.\n- **Lines in god mode:** sandbags, HESCO, barricades, wire, concrete walls, tank traps and trenches are held and\n  dragged out into a line, as in the build menu; each piece goes down finished where it fits. Right click or Esc\n  drops the line.\n- **Field defences without a FOB:** engineers can lay sandbags, barricades, wire, tank traps, mines and camo nets\n  and dig trenches anywhere, not only near a FOB. They're still paid for from your side's supply. Bunkers, nests,\n  walls and the rest still need a FOB.",
+          "layoutComparison": null,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/god-mode-preview/tank-preview.jpg",
+              "caption": "A Battle Tank picked in god mode: its see-through model where it will go, and its card by the cursor"
+            }
+          ],
+          "videos": []
+        },
+        {
+          "slug": "grass-fires-smoulder",
+          "title": "Burning grass smoulders instead of glittering",
+          "kind": "improved",
+          "summary": "Open grass on fire no longer glitters with a ring of tiny flames and white sparks. It burns as a ragged line of glowing embers creeping out over blackened ground, with a few flecks of burning grass lifting off it and pale smoke drifting downwind.",
+          "body": "- **Embers, not sparkle.** Short open grass doesn't stand up in flames you can see from above: it burns along a\n  thin line of glowing, smoking embers. That line is now the fire, orange where the grass is catching and deep red\n  as it cools behind, breathing slowly as the air stirs over it instead of twinkling.\n- **Hotspots and coals in the burn.** The blackened ground inside the ring isn't dead at once: clumps and tussock\n  roots smoulder on as dull red hotspots with brighter hearts, and the ash between is pocked with glowing coals,\n  cooling the further the fire has moved on.\n- **Uneven, as a real one burns.** Only stretches of the front glow, with dark smoking gaps between, and most\n  of the burn is ash with embers left in patches. The fire runs out faster downwind and uphill than it backs into\n  the wind, surges and stalls along its edge where the grass is thicker or thinner, and each one takes hold at its\n  own pace.\n- **No white sparks.** Grass fires threw the white-hot sparks of a burning wreck. They now lift a few small flecks\n  of burning grass off the front, which glow orange, dull to red and go out a little way downwind.\n- **Flames where there's fuel.** Scrub, undergrowth and fuel-soaked grass still burn with flames standing up out\n  of them, now with the same embers instead of sparks.\n- Grass fires draw fewer particles than before, so a battlefield with many of them alight costs less to draw.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/grass-fires-smoulder/field-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/grass-fires-smoulder/field-after.jpg",
+              "caption": "The fire scenario at dusk: the grass fires glittered with sparks before, and now burn as a smouldering ember line."
+            }
+          ]
+        },
+        {
+          "slug": "gunfire-you-can-feel",
+          "title": "Gunfire with weight: heavier flashes, strikes, sound and shake",
+          "kind": "improved",
+          "summary": "Machine guns pour out a stream of tracer, every muzzle flash is different, rounds throw up real dirt and sound like what they hit, and heavy guns shake the view.",
+          "body": "- **Impact sounds:** a round going in near the camera is heard: the punch of earth, the crack of stone, the clang\n  of steel plate, the knock of timber, the slap of a hit man. Heavier rounds sound deeper and louder.\n- **Weight:** a .50 cal or an autocannon hammering away right by the camera, and its rounds striking close by,\n  jolt the view a little (turn it off with camera shake in the settings).\n- **Machine guns read as a stream:** half the rounds of a machine gun, minigun or .50 cal belt are tracers.\n- **Muzzle flashes** take a different shape every shot (a star of three or four petals, each its own length), and a\n  heavy gun throws a thick cloud of smoke from its brake.\n- **Strikes** are bigger and stand clear of the grass, and the dust they leave hangs for several seconds. A helicopter's\n  30 mm walks a line of dark earth columns and flying clods across the ground.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/gunfire-you-can-feel/gunfire-feel-before-after.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/gunfire-you-can-feel/gunfire-feel-before-after.jpg",
+              "caption": "Machine-gun nests at dusk, before (left) and after (right): thin tracers you can follow, strikes that throw up earth, flashes with shape."
+            }
+          ]
+        },
+        {
+          "slug": "lobby-ready-countdown",
+          "title": "Ready up in the lobby, with a 25-second countdown",
+          "kind": "improved",
+          "summary": "Pressing Ready shows at once and tells the whole lobby. When the host starts with players not ready, everyone is told who, and the battle starts after a 25-second countdown or as soon as they're all ready.",
+          "body": "- **Ready shows straight away:** your button turns green the moment you press it, and the lobby's chat says who is\n  ready (or isn't any more), so everyone sees it, not just the host.\n- **Start waits a little:** if anyone isn't ready when the host presses Start, the host and everyone else are told\n  who, and a 25-second countdown appears for all. Players can still ready up; the battle starts when the countdown\n  runs out or as soon as everyone is ready, whichever comes first.\n- **Start now:** during the countdown the host's button reads START NOW, to go without waiting.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "many-ways-to-shout",
+          "title": "Men say the same thing many ways",
+          "kind": "improved",
+          "summary": "Every shouted moment now has many lines, so a man knocked silly by a blast, a reload, a breach or a squad pinned down no longer always sounds the same; medics no longer patch up wounded enemies.",
+          "body": "- **Many ways to say it:** shellshock, reloads, frags, breaching, room clearing, man down, pinned, hit, surrender,\n  orders, bounding, ambushes, shelling, building and bridge work and the rest each have 8 to 16 lines now instead\n  of 2 to 5, with each side's own words where they differ. A man's temper and background still add his own on top.\n- **No more mercy:** a medic no longer kneels by a downed enemy to patch him up, and the white cross mark over a\n  man's head is gone. Grief, fear, resolve, shaken and love marks stay.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "no-waiting-on-the-gpu",
+          "title": "Trees, riverbanks and vehicles appear without a hitch",
+          "kind": "improved",
+          "summary": "The last kinds of scenery and vehicle parts that made the game wait on the graphics card while they were put together no longer do, so towns, woods and arriving vehicles fill in without brief stalls.",
+          "body": "- Woods, riverbank pieces, ground clutter, sandbags, tyres, skirts and ship parts are now kept in a form the game\n  can join into a model itself, instead of asking the graphics card for their shape and waiting for the answer.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "reports-kept-until-sent",
+          "title": "Error and performance reports are kept until they're sent",
+          "kind": "improved",
+          "summary": "A report the game couldn't send (offline, or closed straight after a battle) now waits on disk and goes the next time it can, so the developers hear about every stutter and crash, once.",
+          "body": "- **Nothing lost on the way.** Error reports, crash reports and the battle summaries of how smoothly the game ran\n  are written to disk first, and only leave once the server has them. Offline, or the game closed before a report\n  went? It goes later that launch, or the next time you play.\n- **Sent once.** Each report carries an id of its own, so one sent twice (its answer lost on the way back) is kept\n  once.\n- **Kept small.** At most 40 reports or 6 MB wait, none older than a fortnight, and switching a kind of report off\n  in Settings means what's waiting of it never goes.\n- The battle summaries now keep which views and parts of the simulation each stutter came from, and the battle's\n  seed, so a stutter can be replayed and looked into.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "rooms-behind-windows",
+          "title": "Rooms behind the windows",
+          "kind": "improved",
+          "summary": "House and shop windows now show the room behind the glass: walls, floor and furniture, dim by day and lamp-lit by night, instead of flat dark panes.",
+          "body": "- **Each window looks into a furnished room.** Sitting rooms with a fireplace, kitchens, bedrooms, dining rooms,\n  a study, a nursery, shops, and rooms the war has already been through. Each window picks its room, mirrors it or\n  not, and gives it its own cast of colour, so neighbouring windows differ. A window always shows the same room, on\n  every screen, and shop windows look into shops.\n- **Rooms change with the light.** By day they take the light coming in through the window and get darker toward\n  the back. At golden hour that light turns warm. At night only rooms with a lamp or a fire lit show, lit by their\n  own lamps, and a fire still flickers. A house that has been hit and gone dark shows dark rooms.\n- **Glass still reads as glass.** Seen at a low angle down the street, a pane reflects the sky and the street\n  instead of showing the room.\n- **Broken panes show the room too.** Where a pane has been blown in, you see the same room through the hole, with\n  no glass over it, and the shards left in the frame show it as the glass does. Before, a broken pane showed a flat dark\n  shape.\n- Upstairs rooms look as deep as the house is, and shop windows show deeper rooms.\n- No furniture models are added: each pane draws its room itself. In the browser the rooms are simpler: plain walls,\n  floor and a piece of furniture.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/rooms-behind-windows/close-day-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/rooms-behind-windows/close-day-after.jpg",
+              "caption": "A cottage by day, from the road. Before, each pane was a flat dark sheet. Now each one looks into a furnished room: a study's bookcase, a sitting room with its lamp and sofa, striped wallpaper behind the blind."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/rooms-behind-windows/close-night-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/rooms-behind-windows/close-night-after.jpg",
+              "caption": "At night. The window with a lamp on was a flat yellow pane; now it shows the room as its lamp lights it. Rooms with no lamp stay dark."
+            }
+          ]
+        },
+        {
+          "slug": "smoother-town-scenery",
+          "title": "Fewer stutters while a town's street furniture appears",
+          "kind": "improved",
+          "summary": "Pavements, kerbs and road paint built during a battle no longer freeze the picture for tens of milliseconds: they're made without waiting on the graphics card, and each block's finishing touches are spread over several frames.",
+          "body": "- **No waiting on the graphics card.** Every new size of pavement, kerb or road marking used to ask the renderer\n  for a box's shape and wait for the answer, which held up a frame by tens of milliseconds at a time. The game now\n  makes those shapes itself, exactly the same.\n- **Spread over frames.** A block's benches, bins, lamps and paving are joined into a few meshes, with a shadow\n  stand-in, once they're all laid out. That joining now happens a mesh at a time, a little each frame, instead of\n  all at once.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-vehicle-builds",
+          "title": "Fewer stutters when new vehicles arrive",
+          "kind": "improved",
+          "summary": "Mid-battle, the game used to hitch now and then while it got the next vehicles ready. That work is now spread out, so the hitches are gone.",
+          "body": "- A battle keeps spare models of each vehicle ready, so a tank or truck appears without a pause. Building one was\n  meant to take a couple of milliseconds a frame, but merging each part's meshes and gathering its distant mesh\n  each ran in one go, 15 to 30 ms. Both now stop and carry on next frame when their time is up.\n- Over every vehicle kind, frames that spent more than 8 ms on this went from 35 to 1, and the slowest went from\n  about 28 ms to under 12 ms on our test machine. The models come out exactly as before.\n- A vehicle's distant mesh is now finished off on a worker thread as well, instead of on the frame that shows it.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "steadier-tank-cameras",
+          "title": "Steadier cameras when driving a tank",
+          "kind": "improved",
+          "summary": "Driving by hand over ridges, ruts and shell holes no longer throws the view about: the camera rides the hull on a spring, so you still feel the ground go by without the jolt.",
+          "body": "- **Every view rides softer:** from the driver's seat, the commander's hatch, the gunner's sight and outside, a ridge\n  is now a gentle lift and settle instead of a jolt. The driver feels the most of it, the gunner's sight the least, as\n  a stabilised sight would.\n- The view still goes up and down hills with the vehicle, and the gun is still laid onto exactly what your sight is on.\n- Helicopters, drones and boats are unchanged.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "weather-set-by-the-host",
+          "title": "Everyone in a battle shares the same weather",
+          "kind": "improved",
+          "summary": "Time of day and weather now belong to the battle, so every player sees the same sky. God mode, or the console's weather command, changes it for everyone at once, replays included.",
+          "body": "- **One weather per battle:** the host's choice (or the mission's, or a random one) holds for every player. The\n  Settings option that relit only your own screen is gone. You still pick the weather for a new battle in the menu,\n  the lobby or host setup.\n- **God mode's Weather list** turns the battle to any of the eleven times of day and weathers. Everyone sees it change,\n  and in multiplayer everyone is told who changed it.\n- **It changes the rules too:** night shortens how far men see, and rain damps fires, from the moment it turns.\n- **Console:** `weather` says what it is now; `weather night`, `weather rain`, `weather snow`... changes it (Tab lists them).\n- Replays change weather at the same moment the battle did.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "wrecks-break-up-and-are-recycled",
+          "title": "Wrecks break up under fire and are cleared away in time",
+          "kind": "improved",
+          "summary": "A knocked-out vehicle's wreck no longer stays for good: shot at again it loses its turret, then caves in, then is blown apart, and left alone it settles into the ground after a few minutes. Missile guide wires and the fallen are cleared sooner too.",
+          "body": "- **Wrecks take more punishment, then give way.** Heavy fire on a wreck tears its turret off and throws its wheels and\n  road wheels clear; more caves the hull in and bends the gun; one more blow and it is blown apart, leaving open\n  ground behind.\n- **Wrecks don't pile up.** Five minutes after a wreck has burnt out, if nobody is sheltering behind it, it settles\n  into the ground in a cloud of dust and is gone, along with the cover it gave. A battle with more than 24 wrecks\n  standing clears the oldest first. Wrecks that are part of the map stay.\n- **Wire-guided missiles' wires** lie on the ground for about 14 seconds instead of half a minute, no more than ten\n  at once, and never longer than a minute.\n- **The fallen** are still taken away after five minutes, and in a very heavy battle the longest dead go first once\n  more than 120 are lying on the field.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [
+            {
+              "url": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/wrecks-break-up-and-are-recycled/clip.webm",
+              "poster": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/wrecks-break-up-and-are-recycled/clip-poster.jpg",
+              "caption": "Five knocked-out tanks: burnt out, battered, gutted, blown apart, and one settling into the ground"
+            }
+          ]
+        },
+        {
+          "slug": "a-clear-battlefield",
+          "title": "A clear battlefield",
+          "kind": "fixed",
+          "summary": "The grey film over the battlefield is gone. The distance haze now starts well past the ground you're looking at, and ground out of sight is shaded lighter, so colours stay true at every zoom.",
+          "body": "- **No haze over the fight.** The distance haze is the bright light of the sky, so even a thin layer of it over the\n  battlefield paled every shadow and greyed every colour, more the further you zoomed out. It now starts a few hundred\n  metres past the ground you're looking at, so only the far scenery fades into the distance.\n- **Lighter fog of war.** Ground your side can't see is still darker, but no longer sinks into a heavy blue-grey that\n  covered most of the screen when zoomed out.\n- Rain, snow and hazy weather still close in nearby, and smoke and dust still hang over the fighting.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/a-clear-battlefield/zoomed-out-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/a-clear-battlefield/zoomed-out-after.jpg",
+              "caption": "Zoomed out on Medium, a clear day: haze paled the whole field and hidden ground sank into blue-grey before; now the field keeps its colour and hidden ground is still plainly darker."
+            },
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/a-clear-battlefield/medium-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/a-clear-battlefield/medium-after.jpg",
+              "caption": "The default view on Medium, a clear day: deeper shadows and truer greens now."
+            }
+          ]
+        },
+        {
+          "slug": "battles-no-longer-fill-your-disk",
+          "title": "Battles no longer fill your disk",
+          "kind": "fixed",
+          "summary": "The game stopped saving a full recording of every battle you play. Each one ran to megabytes, and over many battles they added up to gigabytes in the game's folder.",
+          "body": "- Recordings already saved stay where they are: the game's data folder (on Windows `%APPDATA%\\Godot\\app_userdata\\Frontline\\replays`). Delete that folder to get the space back.\n- Battles you host aren't shown live on the website's Watch page for now, since that view came from the same recording.\n- Replays that take kilobytes rather than megabytes are on the way.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "cinematic-no-longer-blurry",
+          "title": "Cinematic graphics are sharp again",
+          "kind": "fixed",
+          "summary": "On the Cinematic setting, motion blur smeared every house and field even with the camera standing still. Now only things that really move are blurred.",
+          "body": "- With motion blur on and the FSR 2 upscaler (Cinematic has both), the blur read every still building and patch of\n  ground as racing across the screen and smeared the whole view.\n- Still scenery is sharp again; vehicles, soldiers and flung debris that really move still blur.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": [],
+          "comparisons": [
+            {
+              "before": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/cinematic-no-longer-blurry/town-before.jpg",
+              "after": "https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.6.0/cinematic-no-longer-blurry/town-after.jpg",
+              "caption": "The camera held still over the town on Cinematic: every house smeared before, sharp now."
+            }
+          ]
+        },
+        {
+          "slug": "frontline-icon-from-the-start",
+          "title": "The Frontline icon from the moment the game opens",
+          "kind": "fixed",
+          "summary": "On Windows the window and taskbar showed the Godot engine's icon for the first few seconds after launch. They now show Frontline's from the first frame, and the game's file properties name Frontline and its version.",
+          "body": "- **The right icon straight away.** The game's window and taskbar button carry the Frontline icon as soon as they\n  appear, rather than switching over from the engine's once the game has loaded.\n- **Proper file details.** Right-click Frontline.exe > Properties > Details now shows Frontline and the game's version\n  instead of the engine's name.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "hosted-battle-error-spam",
+          "title": "Hosted battles run smoother",
+          "kind": "fixed",
+          "summary": "Hosting a battle no longer slows down under a flood of hidden warnings about hedges, camouflage netting and wire fences, and those now show their proper colours.",
+          "body": "- Scenery that mixes camouflage netting, foliage or wire mesh with walls and posts no longer floods the log with\n  warnings. Each warning was slow to write, and a big hosted battle was logging about 15 a second.\n- Those objects now show the right colours. Before, one of the two materials drew with the other's colour.\n- Vehicle models are built without stopping to read their round parts (bolts, lamps, rings) back from the graphics card, so fewer frames wait on it while vehicles come into view or are knocked out.\n- Vehicles look for nearby traffic more cheaply, which takes a little off each simulation tick in battles with many vehicles.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "new-squads-not-routing",
+          "title": "New squads no longer show as routing",
+          "kind": "fixed",
+          "summary": "A squad that had just arrived on the field, at the start of a battle or straight out of a barracks, flashed ROUTING in red in the unit list for a moment. It now shows nothing until its morale is known.",
+          "body": "",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "opengl-no-crash",
+          "title": "No more crash at the start of a battle on OpenGL",
+          "kind": "fixed",
+          "summary": "Computers that run the game with OpenGL (no Vulkan, or the Compatibility option chosen) no longer crash in a battle's first moments.",
+          "body": "Since drawing moved to a thread of its own, the OpenGL renderer could crash as a battle came up. On OpenGL the game now starts itself again straight away with drawing on the main thread, as it was before. Vulkan and Direct3D players keep the faster separate drawing thread.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "reload-death-crash",
+          "title": "No more crash when a soldier dies reloading",
+          "kind": "fixed",
+          "summary": "The game could crash when a soldier was killed with his magazine out. It no longer does.",
+          "body": "- The dropped magazine now knows its own size, worked out once when the rifle is first built.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "smoother-battle-openings",
+          "title": "Fewer stutters as a battle gets going",
+          "kind": "fixed",
+          "summary": "The first minute of a battle no longer freezes for a quarter of a second as the grass comes up, or again a few seconds later when the supply routes are laid. Men coming up close to the camera cost less, too.",
+          "body": "- **Grass:** working out where grass grows now happens in the background. When a supply route or a new building changes\n  the ground, only the grass beside it is made again, and the old grass stays until its replacement is ready. Before,\n  the whole field was thrown away and grown again at once.\n- **Men up close:** a soldier who comes near the camera is drawn in full sooner and for less work, so a squad coming\n  close no longer makes the picture judder.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        },
+        {
+          "slug": "vehicle-build-race",
+          "title": "No script error while vehicles are built in the background",
+          "kind": "fixed",
+          "summary": "A vehicle model built a slice at a time could, now and then, log a script error when another model's build finished at the same moment.",
+          "body": "- Building vehicle models in slices no longer trips over another build ending at the same moment, which logged a\n  script error in the middle of a battle.",
+          "layoutComparison": null,
+          "screenshots": [],
+          "videos": []
+        }
+      ]
+    },
+    {
       "version": "2.5.0",
       "tag": "v2.5.0",
       "name": "The AI commander bridges rivers in its way",

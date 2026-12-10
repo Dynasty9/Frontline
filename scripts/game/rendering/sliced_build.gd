@@ -1,0 +1,92 @@
+class_name SlicedBuild
+extends RefCounted
+## A model's building spread over frames, a slice of time a frame, without
+## rewriting its builders as coroutines (VehicleModels.Sliced does the same
+## for a vehicle's parts). The work runs on a thread of its own, but only ever
+## while the main thread waits for it: the two hand over with semaphores and
+## never run at once, so the builders use the shared caches (Res, Mats) and
+## the scene as they always did, one thread at a time. The work hands back at
+## the end of its slice wherever it calls Mats.breathe() (merging, and each
+## part a piece is made of).
+##
+## The engine's thread checks are off on the work's thread: it adds nodes to
+## the scene while the main thread waits, which the checks can't know is safe.
+## `pause` runs on the work's thread as it hands back, `resume` as it takes
+## over again, `end` once it's done: the owner hides its half-made model from the main thread with
+## them (see Structure.build_model_step).
+##
+## FL_SLICED_BUILD=0 builds everything at once, as before.
+
+static var enabled := OS.get_environment("FL_SLICED_BUILD") != "0" and not OS.has_feature("nothreads")
+
+var thread := Thread.new()
+var go := Semaphore.new()
+var back := Semaphore.new()
+var ends_at := 0
+var finished := false
+var pause := Callable()
+var resume := Callable()
+var end := Callable()
+var _tid := 0
+
+
+func _init(work: Callable, on_pause := Callable(), on_resume := Callable(), on_end := Callable()) -> void:
+	pause = on_pause
+	resume = on_resume
+	end = on_end
+	thread.start(_run.bind(work))
+
+
+func _run(work: Callable) -> void:
+	_tid = OS.get_thread_caller_id()
+	Thread.set_thread_safety_checks_enabled(false)
+	go.wait()
+	Mats.slicer_tid = _tid
+	if resume.is_valid():
+		resume.call()
+	work.call()
+	if end.is_valid():
+		end.call()
+	finished = true
+	Mats.slicer_tid = 0
+	back.post()
+
+
+## (main thread) The work carried on for about `budget_us` (-1: to the end):
+## true once it's done.
+func slice(budget_us: int) -> bool:
+	if finished:
+		return true
+	ends_at = Time.get_ticks_usec() + budget_us if budget_us >= 0 else 0x7fffffffffffffff
+	var outer: Object = Mats.slicer
+	Mats.slicer = self
+	go.post()
+	back.wait()
+	Mats.slicer = outer
+	if finished:
+		thread.wait_to_finish()
+	return finished
+
+
+## (main thread) Done here and now.
+func finish() -> void:
+	slice(-1)
+
+
+## (the work's thread) Handed back to the main thread once the slice's time is
+## up. Anyone else (a worker merging something of its own) goes on.
+func check() -> void:
+	if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
+		if pause.is_valid():
+			pause.call()
+		Mats.slicer_tid = 0
+		back.post()
+		go.wait()
+		Mats.slicer_tid = _tid
+		if resume.is_valid():
+			resume.call()
+
+
+## Whether this is the work's own thread.
+func on_thread() -> bool:
+	return OS.get_thread_caller_id() == _tid

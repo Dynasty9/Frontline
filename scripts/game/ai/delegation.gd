@@ -43,7 +43,7 @@ func assign(peer: int, team: int, kind: String, sqs: Array, vehs: Array, pos: Ve
 		return 0
 	release(sqs, vehs, "")
 	if face.length() < 0.1:
-		var c := _centroid(sqs, vehs)
+		var c := World.centroid_of(sqs, vehs)
 		face = Defs.flat(pos - c).normalized() if Defs.flat(pos - c).length() > 1.0 else (Vector3.FORWARD if team == 0 else Vector3.BACK)
 	face = Defs.flat(face).normalized()
 	if kind == "take":
@@ -104,10 +104,6 @@ func release(sqs: Array, vehs: Array, why: String) -> Array:
 	if not names.is_empty():
 		world.stat("delegate_released")
 	return names
-
-
-func is_delegated_squad(sid: int) -> bool:
-	return of_squad.has(sid)
 
 
 ## The intent a squad is carrying out ("" when it's yours to command).
@@ -215,7 +211,7 @@ func _hold(it: Dictionary) -> void:
 		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
 		if sq.plan != null or sq.drill != "" or sq.ambush_plan != null:
 			continue
-		if sq.order != "defend" or Defs.flat(sq.order_pos - slot).length() > 12.0:
+		if sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - slot).length() > 12.0:
 			if sq.then_defend.is_empty() or Defs.flat((sq.then_defend[0] as Vector3) - slot).length() > 12.0:
 				_defend(sq, slot, it.face)
 				world.stat("delegate_reoccupy")
@@ -233,7 +229,7 @@ func _take(it: Dictionary) -> void:
 		return
 	var busy := false
 	for sq in sqs:
-		if sq.plan != null or sq.order == "assault" or sq.drill in ["contact", "displace"]:
+		if sq.plan != null or sq.order == SquadOrder.ASSAULT or sq.drill in [SquadDrill.CONTACT, SquadDrill.DISPLACE]:
 			busy = true
 	var enemy := _enemy_count(int(it.team), it.pos, 40.0)
 	var near := 0
@@ -254,7 +250,7 @@ func _take(it: Dictionary) -> void:
 	if int(it.tries) >= 3:
 		it.phase = "held"
 		it.kind = "hold"
-		it.pos = world.nav.nearest_walkable(_centroid(sqs, []) if not sqs.is_empty() else it.pos)
+		it.pos = world.nav.nearest_walkable(World.centroid_of(sqs, []) if not sqs.is_empty() else it.pos)
 		it.t = world.time
 		_deploy(it, it.pos)
 		world.send_msg(int(it.team), "radio", "XO: the attack on %s has stalled. %s holding at %s." % [Defs.grid_ref(it.target), ", ".join(_names(it)), Defs.grid_ref(it.pos)], it.pos)
@@ -270,7 +266,7 @@ func _assault(it: Dictionary) -> void:
 		if not _battered(it, sq):
 			sqs.append(sq)
 	var pos: Vector3 = it.pos
-	var c := _centroid(sqs, _vehicles(it))
+	var c := World.centroid_of(sqs, _vehicles(it))
 	var face: Vector3 = Defs.flat(pos - c).normalized() if Defs.flat(pos - c).length() > 2.0 else it.face
 	var lat := face.cross(Vector3.UP).normalized()
 	var n := sqs.size()
@@ -302,7 +298,7 @@ func _screen(it: Dictionary) -> void:
 		var alive: int = sq.alive_members().size()
 		var c: Vector3 = sq.centroid()
 		var press := _enemy_count(int(it.team), c, 70.0)
-		if line < 2 and press > 0 and (press >= alive or _pinned(sq) or world.time - sq.last_cas_t < 4.0) and sq.drill != "rout":
+		if line < 2 and press > 0 and (press >= alive or _pinned(sq) or world.time - sq.last_cas_t < 4.0) and sq.drill != SquadDrill.ROUT:
 			slot = world.nav.nearest_walkable(slot - face * 45.0)
 			it.slot[sq.sid] = slot
 			it.line[sq.sid] = line + 1
@@ -314,7 +310,7 @@ func _screen(it: Dictionary) -> void:
 			continue
 		if sq.plan != null or sq.drill != "" or not sq.then_defend.is_empty():
 			continue
-		if sq.order != "defend" or Defs.flat(sq.order_pos - slot).length() > 12.0:
+		if sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - slot).length() > 12.0:
 			_defend(sq, slot, face)
 	_keep_vehicles(it)
 	_report_contact(it, it.pos, 120.0)
@@ -341,7 +337,7 @@ func _reserve(it: Dictionary) -> void:
 			world.send_msg(team, "radio", "XO: %s back in reserve at %s." % [", ".join(_names(it)), Defs.grid_ref(it.pos)], it.pos)
 		return
 	for sq in sqs:
-		if sq.plan == null and sq.drill == "" and sq.then_defend.is_empty() and (sq.order != "defend" or Defs.flat(sq.order_pos - (it.slot.get(sq.sid, it.pos) as Vector3)).length() > 12.0):
+		if sq.plan == null and sq.drill == "" and sq.then_defend.is_empty() and (sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - (it.slot.get(sq.sid, it.pos) as Vector3)).length() > 12.0):
 			_defend(sq, it.slot.get(sq.sid, it.pos), it.face)
 	_keep_vehicles(it)
 	if world.time - float(it.t) < 6.0:
@@ -391,7 +387,7 @@ func _reserve(it: Dictionary) -> void:
 			sq.order_n += 1
 			best.plan.join(sq)
 	else:
-		var face: Vector3 = Defs.flat(tgt - _centroid(fresh, [])).normalized() if not fresh.is_empty() else it.face
+		var face: Vector3 = Defs.flat(tgt - World.centroid_of(fresh, [])).normalized() if not fresh.is_empty() else it.face
 		var lat := face.cross(Vector3.UP).normalized()
 		for i in fresh.size():
 			fresh[i].order_n += 1
@@ -412,7 +408,7 @@ func _ambush(it: Dictionary) -> void:
 	for sq in _squads(it):
 		if _battered(it, sq):
 			continue
-		if sq.ambush_plan != null or sq.drill in ["withdraw", "rout"]:
+		if sq.ambush_plan != null or sq.drill in [SquadDrill.WITHDRAW, SquadDrill.ROUT]:
 			it.wait.erase(sq.sid)
 			continue
 		if not it.wait.has(sq.sid):
@@ -612,14 +608,3 @@ func _names(it: Dictionary) -> Array:
 		out.append(v.display_name())
 	return out
 
-
-func _centroid(sqs: Array, vehs: Array) -> Vector3:
-	var c := Vector3.ZERO
-	var n := 0
-	for sq in sqs:
-		c += sq.centroid()
-		n += 1
-	for v in vehs:
-		c += v.position
-		n += 1
-	return c / maxf(1, n)

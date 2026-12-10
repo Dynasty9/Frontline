@@ -499,7 +499,7 @@ func c_sys(_a: PackedStringArray) -> void:
 		con.out("  Screen        %d x %d at %.0f Hz; window %d x %d, %s" % [scr.x, scr.y, DisplayServer.screen_get_refresh_rate(), vs.x, vs.y,
 			Settings.LABELS.window[clampi(int(Settings.get_v("window")), 0, 2)].to_lower()])
 	con.out("  Frame rate    vsync %s, limit %s, render scale %d%% (%s)" % ["on" if Settings.get_v("vsync") else "off",
-		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.LABELS.upscaler[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
+		("%d FPS" % Engine.max_fps) if Engine.max_fps > 0 else "none", roundi(float(Settings.get_v("scale")) * 100.0), Settings.upscaler_labels()[clampi(int(Settings.get_v("upscaler")), 0, 2)]])
 	con.out("  Simulation    %d battle ticks a second (physics %d steps a second, up to %d a frame), battle speed %.2fx" % [roundi(Engine.time_scale * 30.0), Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame, Engine.time_scale])
 	con.out("  Graphics      preset %s; shadows %s, grass %s, effects %s, water %s, anti-aliasing %s" % [Settings.preset, _lab("shadows"), _lab("grass"), _lab("effects"), _lab("water"), _lab("aa")])
 
@@ -917,21 +917,13 @@ func process() -> void:
 	if now < int(_bench.until):
 		return
 	var step: Array = _bench.steps[_bench.i]
-	var res := {"label": step[2], "key": step[0], "at": now / 1000.0, "ms": _median(_bench.ms), "gpu": _median(_bench.gpu)}
+	var res := {"label": step[2], "key": step[0], "at": now / 1000.0, "ms": Defs.median(_bench.ms), "gpu": Defs.median(_bench.gpu)}
 	_bench.results.append(res)
 	if step[0] == "":
 		con.dim("  %s %6.1f ms a frame (%.0f FPS), GPU %.1f ms" % [String(res.label).rpad(28), res.ms, 1000.0 / maxf(0.01, res.ms), res.gpu])
 	else:
 		con.out("  %s %6.1f ms a frame, GPU %5.1f ms" % [String(res.label).rpad(28), res.ms, res.gpu])
 	_bench_next()
-
-
-static func _median(a: Array) -> float:
-	if a.is_empty():
-		return 0.0
-	var s := a.duplicate()
-	s.sort()
-	return float(s[s.size() >> 1])
 
 
 func _bench_next() -> void:
