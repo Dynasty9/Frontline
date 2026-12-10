@@ -18,13 +18,16 @@ const vec3 PAL[90] = {
 	vec3(0.66, 0.65, 0.62), vec3(0.95, 0.95, 0.94), vec3(0.58, 0.57, 0.54), vec3(0.14, 0.13, 0.13), vec3(0.8, 0.79, 0.77), vec3(0.07, 0.07, 0.07),
 	vec3(0.3, 0.21, 0.13), vec3(0.25, 0.17, 0.1), vec3(0.29, 0.2, 0.12), vec3(0.1, 0.08, 0.06), vec3(0.6, 0.45, 0.24), vec3(0.86, 0.72, 0.26),
 	vec3(0.4, 0.32, 0.22), vec3(0.33, 0.25, 0.17), vec3(0.36, 0.28, 0.19), vec3(0.11, 0.09, 0.07), vec3(0.74, 0.68, 0.55), vec3(0.9, 0.8, 0.32),
-	vec3(0.55, 0.56, 0.58), vec3(0.6, 0.61, 0.62), vec3(0.52, 0.53, 0.55), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.08), vec3(0.24, 0.23, 0.21),
-	vec3(0.56, 0.58, 0.61), vec3(0.86, 0.86, 0.84), vec3(0.5, 0.53, 0.58), vec3(0.13, 0.13, 0.15), vec3(0.9, 0.9, 0.88), vec3(0.86, 0.66, 0.26),
-	vec3(0.37, 0.44, 0.55), vec3(0.47, 0.48, 0.53), vec3(0.34, 0.41, 0.52), vec3(0.11, 0.12, 0.17), vec3(0.62, 0.58, 0.56), vec3(0.78, 0.62, 0.26)
+	vec3(0.4, 0.41, 0.43), vec3(0.45, 0.46, 0.47), vec3(0.37, 0.38, 0.4), vec3(0.08, 0.08, 0.09), vec3(0.07, 0.07, 0.07), vec3(0.3, 0.29, 0.27),
+	vec3(0.42, 0.45, 0.5), vec3(0.74, 0.74, 0.73), vec3(0.38, 0.41, 0.47), vec3(0.1, 0.1, 0.12), vec3(0.78, 0.78, 0.77), vec3(0.82, 0.62, 0.24),
+	vec3(0.3, 0.36, 0.46), vec3(0.42, 0.42, 0.46), vec3(0.28, 0.34, 0.44), vec3(0.09, 0.1, 0.14), vec3(0.56, 0.52, 0.5), vec3(0.74, 0.58, 0.24)
 };
 // where a wader's neck leaves its body (WildlifeModels.NECK_HERON, NECK_CRANE: y, z)
-const vec2 NECK_HERON = vec2(0.72, -0.24);
-const vec2 NECK_CRANE = vec2(0.9, -0.3);
+const vec2 NECK_HERON = vec2(0.73, -0.13);
+const vec2 NECK_CRANE = vec2(0.9, -0.17);
+// how high a wader's wings join its body (what they beat about)
+const float WING_HERON = 0.725;
+const float WING_CRANE = 0.894;
 
 // the level of detail this material draws (2 near: fur and feathers' grain and
 // markings; 1 further: markings, no grain; 0 far: plain colours)
@@ -94,11 +97,16 @@ void vertex() {
 		VERTEX.z = VERTEX.z * (1.0 - 0.45 * fold) + out_ * 0.32;
 		VERTEX.y -= out_ * 0.05 * fold;
 		float a = (INSTANCE_CUSTOM.r * 2.0 - 1.0) * 1.05 * (1.0 - fold);
-		// (a wing isn't a board: the hand sweeps further than the arm, so it bends through the beat)
-		float th = a * (0.6 + 0.6 * UV.x) * sign(VERTEX.x);
+		// (a wing isn't a board: the hand sweeps further than the arm, so it bends
+		// through the beat; a big bird's long wing beats through less of a circle)
+		float th = a * (0.6 + 0.6 * min(UV.x, 0.5)) / max(1.0, UV.x * 1.6) * sign(VERTEX.x);
 		float c = cos(th);
 		float s = sin(th);
+		// (about the shoulder: a wader's stands high above its feet)
+		float pivot = species == 12 ? WING_CRANE : (species >= 13 ? WING_HERON : 0.0);
+		VERTEX.y -= pivot;
 		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
+		VERTEX.y += pivot;
 		NORMAL.xy = vec2(NORMAL.x * c - NORMAL.y * s, NORMAL.x * s + NORMAL.y * c);
 	}
 	int sp = species;  // (Wildlife.BIRD_ROWS a row)
@@ -148,7 +156,7 @@ void fragment() {
 			// streaks down the front of its neck
 			float rise = mp.y - NECK_HERON.x;
 			c = mix(c, vec3(0.06, 0.06, 0.07), smoothstep(0.405, 0.415, rise) * smoothstep(-0.42, -0.39, mp.z));
-			c = mix(c, vec3(0.2, 0.2, 0.24), step(0.5, fract(mp.y * 55.0)) * smoothstep(0.05, 0.1, rise) * smoothstep(0.3, 0.25, rise) * smoothstep(-0.26, -0.3, mp.z) * 0.6);
+			c = mix(c, vec3(0.2, 0.2, 0.24), step(0.5, fract(mp.y * 55.0)) * smoothstep(0.05, 0.1, rise) * smoothstep(0.3, 0.25, rise) * smoothstep(NECK_HERON.y - 0.02, NECK_HERON.y - 0.06, mp.z) * 0.6);
 		}
 	}
 	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is

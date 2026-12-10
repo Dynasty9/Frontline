@@ -193,7 +193,7 @@ func test_no_grass_grows_on_a_beachs_sand() -> void:
 
 ## Crabs: every per-kind table has a row for them, and there's a crab to draw.
 func test_crabs_have_their_place_among_the_wildlife() -> void:
-	var kinds := Wildlife.CRANE_M + 1
+	var kinds := Wildlife.EAGLE_M + 1
 	for table: Array in [Wildlife.CAPS, Wildlife.HIT_R, Wildlife.REST_Y, Wildlife.REST_ROLL, Wildlife.LOD_LEN]:
 		eq(table.size(), kinds, "A row for every kind of creature")
 	var mesh := WildlifeModels.crab_mesh()

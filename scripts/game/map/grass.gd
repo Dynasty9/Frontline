@@ -461,6 +461,7 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 	j.damper = float(Biomes.MOISTURE.get(country, 0.0))
 	j.grow_tall = float(Biomes.GRASS_TALL.get(country, 1.0))
 	j.sparse = float(Biomes.GRASS_AMOUNT.get(country, 1.0))
+	j.shrubs = float(Biomes.SHRUBS.get(country, 1.0))
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
@@ -979,7 +980,7 @@ static func bog_pool(detail: Image, p: Vector3) -> float:
 	return n - BOG_POOL
 
 
-const BOG_POOL := 0.6  # (the ground shader's too)
+const BOG_POOL := 0.56  # (the ground shader's too)
 
 
 static func reedy_in(blocked: PackedByteArray, p: Vector3) -> bool:
@@ -1093,6 +1094,7 @@ class ChunkJob:
 	var damper := 0.0  # how much wetter (or drier, below 0) the country is than the valley (Biomes.MOISTURE)
 	var grow_tall := 1.0  # how tall its grass grows against the valley's (Biomes.GRASS_TALL)
 	var sparse := 1.0  # how much of it grows at all (Biomes.GRASS_AMOUNT)
+	var shrubs := 1.0  # how many shrubs dot it (Biomes.SHRUBS)
 	# what it worked out
 	var xf: Array = []
 	var cd: Array = []
@@ -1167,7 +1169,13 @@ class ChunkJob:
 		return lerpf(lerpf(float(water[i]), float(water[i + 4]), tx), lerpf(float(water[i + n * 4]), float(water[i + n * 4 + 4]), tx), fz - float(z0))
 
 	func amount(p: Vector3) -> float:
-		return Atmosphere.grass_amount_of(landform, slopes, biome, p) * sparse
+		var keep := sparse
+		if sparse < 1.0:
+			# (in the desert grass grows only round the water of an oasis)
+			for pd: Vector3 in ponds:
+				var d := Vector2(p.x - pd.x, p.z - pd.z).length()
+				keep = maxf(keep, lerpf(sparse, 1.0, smoothstep(pd.y + 30.0, pd.y + 8.0, d)))
+		return Atmosphere.grass_amount_of(landform, slopes, biome, p) * keep
 
 	func moisture(p: Vector3) -> float:
 		return clampf(Atmosphere.moisture_of(surface, detail, landform, habitat, p) + damper, 0.0, 1.0)
@@ -1228,7 +1236,7 @@ class ChunkJob:
 			if not on_rut(p) and debris(p) < 0.45 and boggy(p) < 0.55 and Grass._wet_at(sunk, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK) < 0.6:
 				xf.append(Transform3D(basis, p))
 				cd.append(cdata)
-			if rng.randf() < 0.035 and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
+			if rng.randf() < 0.035 * shrubs and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
 				# grass grows up to a track's edge; a shrub would be cut back from it
 				if not _near_bare(p, 1.5):
 					bushes.append(p)

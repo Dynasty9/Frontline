@@ -18,7 +18,7 @@ func test_the_settings_choose_the_country() -> void:
 		drawn[b] = true
 	check(drawn.size() == Biomes.ALL.size(), "Random battles come in every country")
 	check(Biomes.scaled(Biomes.WOODS, Biomes.VALLEY, 9) == 9, "The valley's woods are as many as ever")
-	check(Biomes.scaled(Biomes.WOODS, Biomes.FOREST, 9) > 12 and Biomes.scaled(Biomes.WOODS, Biomes.DESERT, 9) == 0, "A forest is woods; a desert has none")
+	check(Biomes.scaled(Biomes.WOODS, Biomes.DESERT, 9) == 0 and Biomes.dry(Biomes.DESERT) and Biomes.dry(Biomes.STEPPE) and not Biomes.dry(Biomes.MARSH), "A desert has no woods; the desert and the steppe have no mud")
 	for b: String in Biomes.ORDER:
 		check(Biomes.NAMES.has(b) and Biomes.BLURBS.has(b), "Every choice in the menus has a name and a description: %s" % b)
 

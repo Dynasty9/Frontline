@@ -110,7 +110,9 @@ static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float
 ## breast, above the middle), the tail's length, and how high the body rides
 ## (a duck sits in the water), and how long its legs show (it stands on them,
 ## the body that much off the ground; in the air the shader draws them up).
-static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: float, bill: float, neck: Vector2, tail: float, lift: float, legs := 0.0) -> ArrayMesh:
+## `fingers`: a big soaring bird's hand ends in that many long primaries,
+## spread apart like fingers (an eagle's), rather than in one point.
+static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: float, bill: float, neck: Vector2, tail: float, lift: float, legs := 0.0, fingers := 0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := ln * 0.5
@@ -149,18 +151,83 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
 		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
 		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
+		if fingers > 0:
+			_fingered_wing(st, sx, span, chord, wy, rf, rb, ef, eb, bw * 0.6, fingers)
+			continue
 		var tip := Vector3(sx * span * 0.5, wy, chord * 0.2)
 		var tb := Vector3(sx * span * 0.45, wy, chord * 0.7)
-		for tri in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
+		for tri: Array in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
 				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
 			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
 	return st.commit()
 
 
+## A wader's neck: one smooth tube through the points (in the bird's middle
+## plane, so the same sideways axis serves every ring and it never twists),
+## UV x how far along it each ring is, for the shader's folding.
+static func _neck_tube(st: SurfaceTool, pts: Array[Vector3], rad: PackedFloat32Array) -> void:
+	var sides: int = [8, 6, 4][lod]
+	var n := pts.size()
+	var rings: Array = []
+	for i in n:
+		var ax := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var up := Vector3.RIGHT.cross(ax).normalized()
+		var r: Array[Vector3] = []
+		for k in sides:
+			var ang := TAU * k / sides
+			r.append(Vector3.RIGHT * cos(ang) + up * sin(ang))
+		rings.append(r)
+	for i in n - 1:
+		var ua := Vector2(float(i) / (n - 1), 0.0)
+		var ub := Vector2(float(i + 1) / (n - 1), 0.0)
+		var ra: Array[Vector3] = rings[i]
+		var rb: Array[Vector3] = rings[i + 1]
+		for k in sides:
+			var k1 := (k + 1) % sides
+			for v: Array in [[pts[i], ra[k], rad[i], ua], [pts[i + 1], rb[k], rad[i + 1], ub], [pts[i + 1], rb[k1], rad[i + 1], ub],
+					[pts[i], ra[k], rad[i], ua], [pts[i + 1], rb[k1], rad[i + 1], ub], [pts[i], ra[k1], rad[i], ua]]:
+				st.set_uv(v[3])
+				st.set_uv2(Vector2(0.0, float(P_HEAD) / 8.0))
+				st.set_normal(v[1])
+				st.add_vertex((v[0] as Vector3) + (v[1] as Vector3) * float(v[2]))
+
+
+## An eagle's wing: a broad, square arm and hand of even depth, the hand
+## ending in long primaries spread apart like fingers, the outer ones shortest,
+## each slanting a little back from the one before (in plain colours, far off, a
+## blunt square end).
+static func _fingered_wing(st: SurfaceTool, sx: float, span: float, chord: float, wy: float, rf: Vector3, rb: Vector3, ef: Vector3, eb: Vector3, shoulder: float, fingers: int) -> void:
+	var hand := span * 0.4
+	var hf := Vector3(sx * hand, wy, -chord * 0.42)
+	var hb := Vector3(sx * hand, wy, chord * 0.52)
+	for tri: Array in [[rf, ef, rb], [ef, eb, rb], [ef, hf, eb], [hf, hb, eb]]:
+		_flat(st, [[tri[0], P_WING, 1.0], [tri[1], P_WING, 1.0], [tri[2], P_WING, 1.0]], Vector3.UP, shoulder)
+	if lod == 2:
+		var tf := Vector3(sx * span * 0.5, wy, -chord * 0.3)
+		var tb := Vector3(sx * span * 0.48, wy, chord * 0.4)
+		for tri: Array in [[hf, tf, hb], [tf, tb, hb]]:
+			_flat(st, [[tri[0], P_TIP, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_TIP, 1.0]], Vector3.UP, shoulder)
+		return
+	var gap := 0.94 / fingers
+	for k in fingers:
+		var f := (k + 0.5) / fingers
+		var z0 := lerpf(-chord * 0.42, chord * 0.52, f)
+		var half := chord * gap * 0.5
+		# (the leading ones longest but for the very first, the trailing ones short)
+		var reach := span * lerpf(0.1, 0.035, f) * (0.8 if k == 0 else 1.0)
+		var back := chord * lerpf(0.05, 0.4, f)
+		var a := Vector3(sx * hand, wy, z0 - half)
+		var b := Vector3(sx * hand, wy, z0 + half)
+		var mid := Vector3(sx * (hand + reach * 0.6), wy, z0 + back * 0.6)
+		var tip := Vector3(sx * (hand + reach), wy, z0 + back + half * 0.2)
+		for tri: Array in [[a, mid, b], [mid, tip, b]]:
+			_flat(st, [[tri[0], P_TIP, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_TIP, 1.0]], Vector3.UP, shoulder)
+
+
 ## Where a wader's neck leaves its body (y, z: the bird shader folds the neck
 ## about it in flight, its NECK_HERON / NECK_CRANE).
-const NECK_HERON := Vector2(0.72, -0.24)
-const NECK_CRANE := Vector2(0.9, -0.3)
+const NECK_HERON := Vector2(0.73, -0.13)
+const NECK_CRANE := Vector2(0.9, -0.17)
 
 
 ## A wading bird, a grey heron or a common crane, standing: long legs (UV y:
@@ -201,11 +268,25 @@ static func wader_mesh(crane: bool) -> ArrayMesh:
 		pts = [b, b + Vector3(0.0, 0.17, -0.06), b + Vector3(0.0, 0.33, -0.11), b + Vector3(0.0, 0.44, -0.15)]
 	else:
 		pts = [b, b + Vector3(0.0, 0.1, -0.07), b + Vector3(0.0, 0.21, -0.03), b + Vector3(0.0, 0.33, -0.09), b + Vector3(0.0, 0.39, -0.16)]
-	var radii := [bw * 0.5, 0.034, 0.028, 0.026, 0.026]
-	for i in pts.size() - 1:
-		var ua := Vector2(float(i) / (pts.size() - 1), 0.0)
-		var ub := Vector2(float(i + 1) / (pts.size() - 1), 0.0)
-		_stick(st, pts[i], pts[i + 1], radii[i], radii[i + 1], P_HEAD, P_HEAD, 0.0, ua, ub)
+	# (drawn through those points in a smooth curve, thick at the shoulders and
+	# slender up to the head, so it bends rather than kinks)
+	var steps: int = [10, 7, 4][lod]
+	var curve := Curve3D.new()
+	for q in pts:
+		curve.add_point(q)
+	for i in pts.size():
+		var prv: Vector3 = pts[maxi(i - 1, 0)]
+		var nxt: Vector3 = pts[mini(i + 1, pts.size() - 1)]
+		curve.set_point_in(i, (prv - nxt) / 6.0)
+		curve.set_point_out(i, (nxt - prv) / 6.0)
+	var neck_r := 0.032 if crane else 0.028
+	var ring: Array[Vector3] = []
+	var rad := PackedFloat32Array()
+	for i in steps + 1:
+		var f := float(i) / steps
+		ring.append(curve.sample_baked(curve.get_baked_length() * f, true))
+		rad.append(lerpf(bw * 0.55, neck_r, sqrt(f)))
+	_neck_tube(st, ring, rad)
 	var hd := pts.back() as Vector3
 	var head := 0.04 if crane else 0.036
 	var hz := hd.z - head * 0.3
@@ -224,7 +305,7 @@ static func wader_mesh(crane: bool) -> ArrayMesh:
 	# the tail, and a crane's bustle of black plumes drooping over it
 	var ty := y + bw * 0.1
 	for sx: float in [1.0, -1.0]:
-		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.8, ty - 0.01, h * 0.75), P_TIP, 0.0], [Vector3(0.0, ty - 0.02, h * 0.95), P_TIP, 0.0]], Vector3.UP)
+		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_WING, 0.0], [Vector3(sx * bw * 0.7, ty - 0.01, h * 0.72), P_WING, 0.0], [Vector3(0.0, ty - 0.02, h * 0.88), P_WING, 0.0]], Vector3.UP)
 		if crane:
 			_flat(st, [[Vector3(sx * bw * 0.2, y + bw * 0.6, h * 0.2), P_TIP, 0.0], [Vector3(sx * bw * 1.0, y - bw * 0.2, h * 0.9), P_TIP, 0.0],
 				[Vector3(sx * bw * 0.1, y - bw * 0.5, h * 1.15), P_TIP, 0.0]], Vector3(sx, 0.6, 0.0).normalized())

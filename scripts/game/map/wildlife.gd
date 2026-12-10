@@ -25,8 +25,8 @@ extends Node3D
 ## Wildlife sets how much there is, or turns it off.
 
 ## The meshes, one MultiMesh each, and how many each can draw.
-enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR, HERON_M, CRANE_M}
-const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6, 8, 24]  # (the living and the dead)
+enum {SONG, BIG, DUCK, RAT, HARE, FISH, DOLPHIN, CRAB, DEER, COYOTE, BEAR, HERON_M, CRANE_M, EAGLE_M}
+const CAPS := [160, 16, 24, 32, 12, 112, 16, 40, 16, 8, 6, 8, 24, 6]  # (the living and the dead)
 
 ## The bird shader's palette rows (and the small birds' kinds).
 enum {SPARROW, STARLING, CROW, GULL, BUZZARD, BAT, DRAKE, HEN, PIGEON, SANDERLING, EAGLE, SEA_EAGLE, CRANE, HERON, BLUE_HERON}
@@ -74,16 +74,16 @@ const WADER_BODY := 0.66
 const EAGLE_ODDS := {Biomes.VALLEY: 0.12, Biomes.MARSH: 0.1, Biomes.STEPPE: 0.2, Biomes.FOREST: 0.1, Biomes.DESERT: 0.2}
 
 ## How big each soaring bird (and bat) is against its mesh.
-const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25, 1.0, 1.0, 1.0, 1.0, 2.05, 2.3, 1.0, 1.0, 1.0]
+const SOAR_SIZE := [1.0, 1.0, 1.0, 1.15, 1.35, 1.25, 1.0, 1.0, 1.0, 1.0, 1.0, 1.1, 1.0, 1.0, 1.0]  # (an eagle has a mesh of its own, life size)
 
 ## How close a round has to pass to hit one (m, at its own size): a small
 ## bird, a crow, a duck, a rat, a hare, a fish, a dolphin - a mesh each - and
 ## (three along the body) a deer, a coyote, a bear.
-const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.1, 0.22, 0.14, 0.32, 0.2, 0.24]
+const HIT_R := [0.1, 0.3, 0.22, 0.1, 0.18, 0.14, 0.4, 0.1, 0.22, 0.14, 0.32, 0.2, 0.24, 0.5]
 ## How high above its origin each lies when it's down on its side (m, at its
 ## own size), and how it lies: on its side, or (fish, dolphins) belly up.
-const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.03, 0.17, 0.11, 0.3, 0.1, 0.12]
-const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5]
+const REST_Y := [0.03, 0.07, 0.02, 0.05, 0.1, -0.02, -0.12, 0.03, 0.17, 0.11, 0.3, 0.1, 0.12, 0.1]
+const REST_ROLL := [PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI, PI * 0.6, PI, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5, PI * 0.5]
 ## How many dead lie about at most (the oldest out of sight go first), and for how long.
 const DEAD_MAX := 30
 const DEAD_LIFE := 150.0
@@ -125,7 +125,7 @@ const BEAST_NAME := ["deer", "coyote", "bear"]
 ## a few metres off and a deer a hundred - times Batch.reach (the Detail
 ## distance setting).
 const LEVELS := 3
-const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 0.3, 1.8, 1.1, 1.6, 0.95, 1.1]
+const LOD_LEN := [0.15, 0.46, 0.52, 0.28, 0.5, 0.4, 2.2, 0.3, 1.8, 1.1, 1.6, 0.95, 1.1, 2.1]
 const LOD_NEAR := 50.0
 const LOD_MID := 160.0
 ## They're big: made out from further off.
@@ -170,6 +170,7 @@ var _dbg_n := 0
 var _dbg_t := 0.0
 var _dbg_fright := {}  # (FL_DEBUG_WILDLIFE) what took fright at what, since the last report
 var _dbg := OS.has_environment("FL_DEBUG_WILDLIFE")
+var _look_q := Vector3.INF  # (FL_WILDLIFE_LOOK) where the camera looks, eased
 
 
 func _ready() -> void:
@@ -187,7 +188,8 @@ func _ready() -> void:
 			WildlifeModels.bird_mesh(0.46, 0.075, 1.0, 0.22, 0.055, 0.06, Vector2(0.0, 0.025), 0.13, 0.0, 0.045),
 			WildlifeModels.bird_mesh(0.52, 0.1, 0.86, 0.16, 0.05, 0.055, Vector2(0.03, 0.12), 0.06, 0.085),
 			WildlifeModels.rat_mesh(), WildlifeModels.hare_mesh(), WildlifeModels.fish_mesh(), WildlifeModels.dolphin_mesh(), WildlifeModels.crab_mesh(), WildlifeModels.deer_mesh(), WildlifeModels.coyote_mesh(), WildlifeModels.bear_mesh(),
-			WildlifeModels.wader_mesh(false), WildlifeModels.wader_mesh(true)])
+			WildlifeModels.wader_mesh(false), WildlifeModels.wader_mesh(true),
+			WildlifeModels.bird_mesh(0.85, 0.11, 2.1, 0.5, 0.055, 0.075, Vector2(0.03, 0.05), 0.3, 0.0, 0.0, 7)])
 		var m: Array = []
 		for sh in shaders:
 			var mat := ShaderMaterial.new()
@@ -218,7 +220,7 @@ func _shader(code: String) -> Shader:
 func apply_settings() -> void:
 	# soaring birds' shadows sweep over the ground (the rest are too small to bother)
 	if not _b.is_empty():
-		for k: int in [BIG, HERON_M, CRANE_M]:
+		for k: int in [BIG, HERON_M, CRANE_M, EAGLE_M]:
 			for mi: MultiMeshInstance3D in (_b[k] as Batch).mi:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if int(Settings.get_v("shadows")) > 0 \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -292,6 +294,14 @@ func _process(dt: float) -> void:
 		if q.x != INF:
 			# (at its own height: a flock in the air, a soaring bird, framed against the sky)
 			world.cam.focus(world.cam.focus_pos.lerp(q, minf(1.0, dt * 3.0)))
+			# FL_WILDLIFE_LOOK=dx,dy,dz (with FOLLOW): the camera that far off it and
+			# looking at it, in the air too (the camera's own focus keeps to the ground)
+			if OS.has_environment("FL_WILDLIFE_LOOK"):
+				var o := OS.get_environment("FL_WILDLIFE_LOOK").split_floats(",")
+				if o.size() == 3:
+					_look_q = _look_q.lerp(q, minf(1.0, dt * 4.0)) if _look_q.x != INF else q
+					var eye := _look_q + Vector3(o[0], o[1], o[2])
+					world.cam.cam.global_transform = Transform3D(Basis.looking_at(_look_q - eye), eye)
 
 
 ## (FL_DEBUG_WILDLIFE) Every five seconds: what it costs, how many of each are
@@ -305,7 +315,7 @@ func _debug_report(t0: int, dt: float) -> void:
 	var drawn: Array = []
 	for b in _b:
 		drawn.append((b as Batch).drawn())
-	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear heron crane)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
+	print("WILDLIFE %.3f ms/frame  drawn %s (song big duck rat hare fish dolphin crab deer coyote bear heron crane eagle)  reach %d  fright %s" % [_dbg_us / 1000.0 / maxf(1.0, _dbg_n), str(drawn), int(reach), str(_dbg_fright)])
 	_dbg_fright.clear()
 	var at := ""
 	for k: String in ["birds", "waders", "heron", "cranes", "eagle", "ducks", "soarer", "bat", "rat", "hare", "fish", "dolphins", "crab", "deer", "coyote", "bear"]:
@@ -351,7 +361,7 @@ func _one_of(kind: String) -> Vector3:
 	var flying := Vector3.INF
 	if kind == "heron" or kind == "cranes" or kind == "eagle":
 		for w: Wader in _waders:
-			if w.on and w.crane == (kind == "cranes"):
+			if kind != "eagle" and w.on and w.crane == (kind == "cranes"):
 				return w.c
 		for s: Soarer in _soarers:
 			if kind == "eagle" and s.on and _eagle(s):
@@ -1356,7 +1366,7 @@ func _soar(s: Soarer, dt: float) -> void:
 	if bat and not s.shown:
 		return
 	var bas := Basis.from_euler(Vector3(clampf(atan2(v.y, maxf(flat, 0.1)), -0.6, 0.6), hd, clampf(turn * flat / 9.8, -0.8, 0.8)))
-	var b: Batch = _b[SONG if bat else BIG]
+	var b: Batch = _b[_soar_mesh(s)]
 	var up := clampf(cos(s.ph), 0.0, 1.0) * 0.6 if s.flap > 0.0 and not bat else 0.0
 	b.put(s.p, bas, SOAR_SIZE[s.kind], Color(0.5 + 0.5 * flap, s.kind / BIRD_ROWS, 0.0, up))
 
@@ -1521,6 +1531,11 @@ func _spawn_soarer(s: Soarer) -> void:
 	s.on = true
 	if not bat:
 		_company(s)
+
+
+## The mesh a soaring bird (or a bat) is drawn with.
+static func _soar_mesh(s: Soarer) -> int:
+	return SONG if s.kind == BAT else (EAGLE_M if _eagle(s) else BIG)
 
 
 static func _eagle(s: Soarer) -> bool:
@@ -3217,7 +3232,7 @@ func _shot(a: Vector3, b: Vector3) -> void:
 			if not s.on:
 				continue
 			var d2 := _seg_d2(a, ab, ll, s.p)
-			var mesh := SONG if s.kind == BAT else BIG
+			var mesh := _soar_mesh(s)
 			var hr: float = HIT_R[mesh] * float(SOAR_SIZE[s.kind])
 			if d2 < hr * hr:
 				_kill(mesh, s.p, Vector3(-sin(s.hd), 0.0, -cos(s.hd)) * 6.0 + dir * 2.0, s.hd, SOAR_SIZE[s.kind], Color(0.62, s.kind / BIRD_ROWS, 0.35, 0.0), FEATHER[s.kind])
@@ -3332,7 +3347,7 @@ func _blast(p: Vector3, size: float) -> void:
 	for g in 2:
 		for s: Soarer in (_soarers if g == 0 else _bats):
 			if s.on and s.p.distance_squared_to(p) < kr2 * 1.5:
-				var mesh := SONG if s.kind == BAT else BIG
+				var mesh := _soar_mesh(s)
 				_kill(mesh, s.p, (s.p - p).normalized() * 6.0, s.hd, SOAR_SIZE[s.kind], Color(0.62, s.kind / BIRD_ROWS, 0.35, 0.0), FEATHER[s.kind])
 				s.on = false
 	for r: Runner in _runners:
@@ -3411,7 +3426,7 @@ func _kill_bird(f: Flock, i: int, dir: Vector3, thrown := Vector3.INF) -> void:
 ## Something killed at p, moving at v: a puff of blood (and feathers, from a
 ## bird), the rest nearby take fright, and the body falls and lies there.
 func _kill(mesh: int, p: Vector3, v: Vector3, yaw: float, sz: float, c: Color, feather := Color(0, 0, 0, 0)) -> void:
-	_fright(["bird", "crow", "duck", "rat", "hare", "fish", "dolphin", "crab", "deer", "coyote", "bear", "heron", "crane"][mesh], "killed")
+	_fright(["bird", "crow", "duck", "rat", "hare", "fish", "dolphin", "crab", "deer", "coyote", "bear", "heron", "crane", "eagle"][mesh], "killed")
 	var k := Carcass.new()
 	k.b = mesh
 	k.p = p
@@ -3420,7 +3435,7 @@ func _kill(mesh: int, p: Vector3, v: Vector3, yaw: float, sz: float, c: Color, f
 	k.sz = sz
 	k.c = c
 	k.side = 1.0 if rng.randf() < 0.5 else -1.0
-	k.tumble = rng.randf_range(4.0, 9.0) if v.length() > 2.0 and mesh < DEER else 0.0  # (a deer doesn't cartwheel)
+	k.tumble = rng.randf_range(4.0, 9.0) if v.length() > 2.0 and (mesh < DEER or mesh == EAGLE_M) else 0.0  # (a deer doesn't cartwheel)
 	k.water = mesh == FISH or mesh == DOLPHIN or (world.water.wet_at(p) and world.terrain.deform_at(p) < WaterMap.LEVEL - 0.1)
 	if _dead.size() >= DEAD_MAX:
 		# room for it: the oldest out of sight goes (the oldest of all if none is)

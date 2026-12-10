@@ -169,7 +169,11 @@ func generate() -> void:
 		_old_position(Vector3(rng.randf_range(-(H - 38.0), H - 38.0), 0, rng.randf_range(-35.0, 35.0) * k))
 	for i in Biomes.scaled(Biomes.WOODS, biome, int(rng.randi_range(7, 10) * area * 0.85)):
 		_woods(Vector3(rng.randf_range(-(H - 13.0), H - 13.0), 0, rng.randf_range(-(H - 28.0), H - 28.0)), rng.randi_range(6, 14) if String(world.settings.get("mission", "")) != "" else rng.randi_range(12, 26))
-	for i in int(40 * area * 0.75):
+	if biome == Biomes.FOREST:
+		_forest_blocks(tg, area)
+	elif biome == Biomes.DESERT:
+		_oasis_trees()
+	for i in int(40 * area * (0.2 if biome == Biomes.FOREST else 0.75)):
 		var p := Vector3(rng.randf_range(-(H - 8.0), H - 8.0), 0, rng.randf_range(-(H - 10.0), H - 10.0))
 		# Open valley ground stays meadow; isolated trees belong to sheltered mountain pockets.
 		if String(world.settings.get("mission", "")) == "" and biome != Biomes.FOREST and (world.terrain.landform.height(p) < 6.0 or _habitat(p) < 0.6):
@@ -408,6 +412,18 @@ func _oases() -> void:
 	w.paint_kinds()
 
 
+## Trees round each oasis's water, thick on the bank and thinning out onto
+## the sand: the one place in the desert there's shade.
+func _oasis_trees() -> void:
+	for pd: Dictionary in world.water.ponds:
+		var c: Vector3 = pd.c
+		var r := float(pd.r)
+		for i in rng.randi_range(16, 24):
+			var a := rng.randf() * TAU
+			var d := r + 3.0 + pow(rng.randf(), 1.8) * 22.0
+			_try("tree", c + Vector3(cos(a), 0.0, sin(a)) * d, 0.0, -1, {"variant": 1 if rng.randf() < 0.45 else 0})
+
+
 ## A fen: meres of open water ringed with reed bed, and bogs between them,
 ## long tongues of sodden peat lying the way the land drains. The town, the
 ## villages, the bases and the roads keep to the firm ground (a road crosses a
@@ -420,8 +436,8 @@ func _fen(tg: TownGen) -> void:
 		return
 	var area := (half / 512.0) * (half / 512.0)
 	var meres := 0
-	for attempt in roundi(60 * area):
-		if meres >= roundi(7 * area):
+	for attempt in roundi(80 * area):
+		if meres >= roundi(10 * area):
 			break
 		var r := rng.randf_range(12.0, 30.0)
 		var c := Vector3(rng.randf_range(-half + 70.0, half - 70.0), 0, rng.randf_range(-half + 110.0, half - 110.0))
@@ -433,13 +449,15 @@ func _fen(tg: TownGen) -> void:
 		meres += 1
 	var lie := rng.randf() * PI  # (the way the fen drains: its bogs run mostly one way)
 	var bogs := 0
-	for attempt in roundi(90 * area):
-		if bogs >= roundi(15 * area):
+	for attempt in roundi(220 * area):
+		if bogs >= roundi(32 * area):
 			break
-		var r := rng.randf_range(20.0, 46.0)
-		var k := rng.randf_range(1.2, 2.6)
+		var r := rng.randf_range(24.0, 58.0)
+		var k := rng.randf_range(1.2, 2.4)
 		var c := Vector3(rng.randf_range(-half + 40.0, half - 40.0), 0, rng.randf_range(-half + 80.0, half - 80.0))
-		if not _wet_ok(tg, c, r * k * 0.8, 0.0):
+		# (a road may cross a bog: it runs over on its causeway, the bog's
+		# painting keeps off it)
+		if not _wet_ok(tg, c, 12.0, 0.0, r * k):
 			continue
 		w.bogs.append({"c": c, "r": r, "s": rng.randf() * 50.0, "k": k, "a": lie + rng.randf_range(-0.5, 0.5)})
 		bogs += 1
@@ -470,16 +488,17 @@ func _forest_lakes(tg: TownGen) -> void:
 ## Whether water or bog can lie at `c`: `road` metres clear of every road,
 ## `water` clear of the rivers and the other ponds (0: it may run into them),
 ## and well away from the town, the villages, the bases and anything kept clear.
-func _wet_ok(tg: TownGen, c: Vector3, road: float, water: float) -> bool:
+func _wet_ok(tg: TownGen, c: Vector3, road: float, water: float, extent := -1.0) -> bool:
 	var w: WaterMap = world.water
 	var flat_c := Vector2(c.x, c.z)
-	if Defs.flat(c - tg.center).length() < 150.0 + road * 0.5:
+	var reach := road if extent < 0.0 else extent  # (how far it spreads from c)
+	if Defs.flat(c - tg.center).length() < 150.0 + reach * 0.5:
 		return false
 	for hamlet: Dictionary in tg.hamlets:
-		if Defs.flat(c - (hamlet.c as Vector3)).length() < 70.0 + road * 0.5:
+		if Defs.flat(c - (hamlet.c as Vector3)).length() < 70.0 + reach * 0.5:
 			return false
 	for e: Array in clear:
-		if flat_c.distance_to(e[0]) < float(e[1]) + road + 20.0:
+		if flat_c.distance_to(e[0]) < float(e[1]) + reach + 20.0:
 			return false
 	for group: Array in world.roads:
 		for path: PackedVector3Array in group:
@@ -2551,13 +2570,8 @@ func _woods(c: Vector3, n: int) -> void:
 		world.key_points.append({"pos": c, "kind": "woods"})
 	var planted := 0
 	var along := _contour(c) if alpine else Vector3.RIGHT
-	# (a pine forest's stands run together: wider, and half as many trees again)
-	var spread := 1.0
-	if biome == Biomes.FOREST:
-		spread = 1.7
-		n = roundi(n * 1.5)
 	for i in n:
-		var p := c + along * rng.randf_range(-28 if alpine else -11, 28 if alpine else 11) * spread + along.cross(Vector3.UP) * rng.randf_range(-11, 11) * spread
+		var p := c + along * rng.randf_range(-28 if alpine else -11, 28 if alpine else 11) + along.cross(Vector3.UP) * rng.randf_range(-11, 11)
 		if alpine and _habitat(p) < 0.38:
 			continue
 		if biome == Biomes.STEPPE and _habitat(p) < 0.55:
@@ -2566,6 +2580,39 @@ func _woods(c: Vector3, n: int) -> void:
 			planted += 1
 	if alpine and planted >= 9:
 		world.key_points.append({"pos": c, "kind": "woods"})
+
+
+## The pine forest itself: great unbroken stands, crown to crown, over half
+## the country, broken by clearings, the fields and the town's ground, with a
+## ragged edge where they meet the open (one noise, so the stands have shape:
+## a stand is a block of forest, not a scatter of trees).
+func _forest_blocks(tg: TownGen, area: float) -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi()
+	noise.frequency = 1.0 / 260.0
+	noise.fractal_octaves = 3
+	var town := tg.rect.grow(45.0)
+	var step := 7.5
+	var budget := int(5200 * area)
+	var half := MapDims.HALF - 10.0
+	var z := -half
+	while z < half and budget > 0:
+		var x := -half
+		while x < half and budget > 0:
+			var p := Vector3(x + rng.randf_range(-3.0, 3.0), 0.0, z + rng.randf_range(-3.0, 3.0))
+			x += step
+			var n := noise.get_noise_2d(p.x, p.z)
+			# (thinning out over the last few metres of a stand's edge)
+			if n < -0.08 or (n < 0.0 and rng.randf() > (n + 0.08) / 0.08):
+				continue
+			if town.has_point(Vector2(p.x, p.z)):
+				continue
+			var k: int = world.terrain.base[world.terrain.idx_of(p)]
+			if k != TerrainMap.GROUND and k != TerrainMap.MUD and k != TerrainMap.WOODS:
+				continue
+			if _try("tree", p, 0.0, -1, _tree_kind()) != null:
+				budget -= 1
+		z += step
 
 
 ## What kind of tree a wood plants in this country: as everywhere (a third of

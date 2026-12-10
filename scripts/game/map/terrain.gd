@@ -361,7 +361,7 @@ static var _mud_last := PackedByteArray()
 ## Same noise the ground shader paints with, so mud is where the mud looks like it is.
 func _make_biome() -> void:
 	var s := int(world.settings.get("seed", 1)) % 100000
-	var dry := Biomes.of(world.settings) == Biomes.DESERT
+	var dry := Biomes.dry(Biomes.of(world.settings))
 	# (the same seed on another size of map is other ground)
 	if not (s == _biome_seed and dry == _biome_dry and _biome_last != null and _mud_last.size() == base.size()):
 		var made := _biome_for(s, N, MapDims.BIOME, dry)
@@ -446,7 +446,7 @@ static func biome_later(settings: Dictionary) -> bool:
 	if not n in MapDims.SIZES:
 		return false
 	var s := int(settings.get("seed", 1)) % 100000
-	var dry := Biomes.of(settings) == Biomes.DESERT
+	var dry := Biomes.dry(Biomes.of(settings))
 	if s == _biome_seed and dry == _biome_dry and _biome_last != null and _mud_last.size() == n * n:
 		return false
 	_biome_job_seed = s

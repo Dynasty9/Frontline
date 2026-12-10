@@ -49,30 +49,30 @@ const AREA := {VALLEY: "Mountain valleys, rivers and towns", MARSH: "Marshland, 
 	FOREST: "Pine forest, rides and clearings", DESERT: "Desert, wadis and an oasis town"}
 
 ## How high the hills stand, against the valley's.
-const RELIEF := {VALLEY: 1.0, MARSH: 0.0, STEPPE: 0.16, FOREST: 0.55, DESERT: 0.4}
+const RELIEF := {VALLEY: 1.0, MARSH: 0.0, STEPPE: 0.16, FOREST: 0.42, DESERT: 0.4}
 ## How much the low ground rolls, against the valley's few metres of swell.
 const ROLL := {VALLEY: 1.0, MARSH: 0.3, STEPPE: 2.4, FOREST: 1.3, DESERT: 2.0}
 ## The countries with no mountains round them: lowland hills on the horizon,
 ## so far and so high (against a level field's).
-const LOWLAND := {MARSH: 0.45, STEPPE: 0.7, DESERT: 1.25}
+const LOWLAND := {MARSH: 0.45, STEPPE: 0.7, FOREST: 1.7, DESERT: 1.25}
 ## How much of the country beyond the map is wooded, against the valley's.
 const DISTANT_WOODS := {VALLEY: 1.0, MARSH: 0.45, STEPPE: 0.12, FOREST: 1.8, DESERT: 0.0}
 ## How many woods, hedgerows and fields there are, against the valley's.
-const WOODS := {VALLEY: 1.0, MARSH: 0.55, STEPPE: 0.12, FOREST: 1.8, DESERT: 0.0}
+const WOODS := {VALLEY: 1.0, MARSH: 0.55, STEPPE: 0.12, FOREST: 1.0, DESERT: 0.0}
 const HEDGES := {VALLEY: 1.0, MARSH: 0.35, STEPPE: 0.25, FOREST: 0.5, DESERT: 0.0}
 const FIELDS := {VALLEY: 1.0, MARSH: 0.6, STEPPE: 1.5, FOREST: 0.55, DESERT: 0.25}
 ## How dry the turf is: how far the ground shader's moisture is pushed (+ wetter,
 ## - drier), and the grass's own colours (blade base, middle, tip, cured).
-const MOISTURE := {VALLEY: 0.0, MARSH: 0.32, STEPPE: -0.55, FOREST: 0.08, DESERT: -1.0}
+const MOISTURE := {VALLEY: 0.0, MARSH: 0.25, STEPPE: -0.4, FOREST: 0.08, DESERT: -1.0}
 const GRASS := {
 	VALLEY: [Color(0.14, 0.19, 0.07), Color(0.24, 0.32, 0.14), Color(0.38, 0.45, 0.23), Color(0.55, 0.49, 0.3)],
-	MARSH: [Color(0.11, 0.16, 0.06), Color(0.2, 0.27, 0.11), Color(0.34, 0.38, 0.18), Color(0.5, 0.42, 0.24)],
-	STEPPE: [Color(0.2, 0.2, 0.09), Color(0.42, 0.38, 0.19), Color(0.66, 0.58, 0.33), Color(0.72, 0.62, 0.38)],
+	MARSH: [Color(0.12, 0.14, 0.06), Color(0.26, 0.27, 0.12), Color(0.44, 0.41, 0.21), Color(0.58, 0.48, 0.3)],
+	STEPPE: [Color(0.19, 0.19, 0.1), Color(0.38, 0.36, 0.2), Color(0.6, 0.56, 0.38), Color(0.68, 0.62, 0.45)],
 	FOREST: [Color(0.11, 0.16, 0.06), Color(0.2, 0.27, 0.11), Color(0.32, 0.37, 0.19), Color(0.5, 0.45, 0.28)],
 	DESERT: [Color(0.24, 0.21, 0.12), Color(0.44, 0.39, 0.23), Color(0.62, 0.55, 0.36), Color(0.7, 0.62, 0.42)],
 }
 ## How much more of the meadow is cured to straw (0 none, 1 all of it).
-const STRAW := {VALLEY: 0.0, MARSH: 0.0, STEPPE: 0.75, FOREST: 0.1, DESERT: 1.0}
+const STRAW := {VALLEY: 0.0, MARSH: 0.3, STEPPE: 0.6, FOREST: 0.1, DESERT: 1.0}
 ## How much of the ground is sand rather than turf (the ground shader).
 const SAND := {DESERT: 1.0}
 ## How much grass grows at all, against the valley's: the desert's few dry tufts.
@@ -81,7 +81,11 @@ const GRASS_AMOUNT := {DESERT: 0.06}
 const GRASS_TALL := {VALLEY: 1.0, MARSH: 1.15, STEPPE: 1.35, FOREST: 0.9, DESERT: 0.7}
 ## Of the pine forest's trees, the share planted as pines (of the rest, a
 ## third come out pines anyway, as everywhere).
-const FOREST_PINES := 0.75
+const FOREST_PINES := 0.65
+## Where no mud lies about the country (the biome map's wet patches dry out).
+const DRY := {STEPPE: true, DESERT: true}
+## How many shrubs dot the open grass against the valley's.
+const SHRUBS := {MARSH: 0.35, STEPPE: 0.2, FOREST: 1.2, DESERT: 0.1}
 
 
 ## The country a battle with these settings is fought over: its "biome" setting,
@@ -108,6 +112,10 @@ static func roll(biome: String) -> float:
 ## How many of something the valley would have `n` of, in this country.
 static func scaled(table: Dictionary, biome: String, n: int) -> int:
 	return n if biome == VALLEY else roundi(n * float(table.get(biome, 1.0)))
+
+
+static func dry(biome: String) -> bool:
+	return DRY.has(biome)
 
 
 static func horizon(biome: String) -> float:
