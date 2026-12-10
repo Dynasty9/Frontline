@@ -10,9 +10,9 @@ extends RefCounted
 const ROAD_HALF := 3.0  # a country road's half-width (TownGen._road_width_at)
 
 
-static func lay(tg: TownGen, stops: Array, seed_: int) -> void:
+static func lay(tg: TownGen, stops: Array, seed_value: int) -> void:
 	var own := RandomNumberGenerator.new()
-	own.seed = seed_ * 31 + 977
+	own.seed = seed_value * 31 + 977
 	var keep := tg.rng
 	tg.rng = own
 	var brand := own.randi() % BuildingRoadside.BRANDS.size()
@@ -51,10 +51,10 @@ static func _nearest(tg: TownGen, c: Vector3) -> Array:
 			var a := Defs.flat(poly[i])
 			var b := Defs.flat(poly[i + 1])
 			var ab := b - a
-			var L2 := ab.length_squared()
-			if L2 < 0.01:
+			var len2 := ab.length_squared()
+			if len2 < 0.01:
 				continue
-			var f := clampf((c - a).dot(ab) / L2, 0.0, 1.0)
+			var f := clampf((c - a).dot(ab) / len2, 0.0, 1.0)
 			var p := a + ab * f
 			var dd := p.distance_to(c)
 			if dd < best:

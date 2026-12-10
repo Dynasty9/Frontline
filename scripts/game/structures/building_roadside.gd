@@ -64,9 +64,9 @@ static func canopy(k: BuildingKit, brand: int, w: float, d: float, rng: RandomNu
 ## each end, their hoses hung on them, the steel guard posts at its ends.
 static func island(k: BuildingKit, brand: int, rng: RandomNumberGenerator) -> void:
 	var c := colours(brand)
-	var L := 5.2
-	k.box(Vector3(L, 0.18, 1.2), Vector3(0, 0.09, 0), "concrete", Color(0.62, 0.61, 0.58))
-	k.box(Vector3(L - 0.1, 0.03, 1.1), Vector3(0, 0.195, 0), "paint", c[1].darkened(0.1), Vector3.ZERO, false)
+	var length := 5.2
+	k.box(Vector3(length, 0.18, 1.2), Vector3(0, 0.09, 0), "concrete", Color(0.62, 0.61, 0.58))
+	k.box(Vector3(length - 0.1, 0.03, 1.1), Vector3(0, 0.195, 0), "paint", c[1].darkened(0.1), Vector3.ZERO, false)
 	for sx: float in [-1.0, 1.0]:
 		var px := sx * 1.35
 		# the pump: a white cabinet, its head in the brand's colour, the
@@ -87,7 +87,7 @@ static func island(k: BuildingKit, brand: int, rng: RandomNumberGenerator) -> vo
 			# (its glass shot out)
 			k.box(Vector3(0.4, 0.25, 0.02), Vector3(px, 0.18 + 1.25, 0.27), "plain_dark", Color(0.03, 0.03, 0.03), Vector3.ZERO, false)
 	for sx: float in [-1.0, 1.0]:
-		k.cyl(0.08, 0.08, 1.0, Vector3(sx * (L * 0.5 - 0.15), 0.68, 0), "paint", Color(0.85, 0.7, 0.12), Vector3.ZERO, 8)
+		k.cyl(0.08, 0.08, 1.0, Vector3(sx * (length * 0.5 - 0.15), 0.68, 0), "paint", Color(0.85, 0.7, 0.12), Vector3.ZERO, 8)
 	# a bin and the windscreen squeegee bucket
 	k.cyl(0.2, 0.18, 0.7, Vector3(0.0, 0.53, 0.3), "paint", STEEL)
 	k.cyl(0.16, 0.14, 0.32, Vector3(0.0, 0.34, -0.32), "paint", c[0], Vector3.ZERO, 10, false)
