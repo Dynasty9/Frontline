@@ -43,8 +43,8 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 			var nb := smooth_normal(fn, nr, n, i, j1, f, cs)
 			var nc := smooth_normal(fn, nr, n, i + 1, j1, f, cs)
 			var nd := smooth_normal(fn, nr, n, i + 1, j, f, cs)
-			_tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
-			_tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
+			tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
+			tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
 	for e in ([0, nr - 1] if caps else []):
 		var r: PackedVector3Array = rings[e]
 		var out: Vector3 = cen[e] - cen[1 if e == 0 else nr - 2]
@@ -57,7 +57,7 @@ static func loft(rings: Array, crease := 40.0, caps := true, inward := false) ->
 		if pn.dot(out) < 0.0:
 			pn = -pn
 		for i in range(1, n - 1):
-			_tri(vs, ns, r[0], r[i], r[i + 1], pn, pn, pn, pn)
+			tri(vs, ns, r[0], r[i], r[i + 1], pn, pn, pn, pn)
 	var am := Res.triangles(vs, ns)
 	_mc[key] = am
 	return am
@@ -77,7 +77,7 @@ static func smooth_normal(fn: PackedVector3Array, nr: int, n: int, vi: int, vj: 
 
 
 ## One triangle, wound the way Godot draws front faces (clockwise from outside).
-static func _tri(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, f: Vector3) -> void:
+static func tri(vs: PackedVector3Array, ns: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, f: Vector3) -> void:
 	var cr := (b - a).cross(c - a)
 	if cr.length_squared() < 1e-14:
 		return
@@ -127,8 +127,8 @@ static func revolve(prof: Array, segs := 24, crease := 50.0) -> ArrayMesh:
 			var n2 := Vector3(c1.x * nb.x, c1.y * nb.x, nb.y)
 			var n3 := Vector3(c0.x * nb.x, c0.y * nb.x, nb.y)
 			var f := (n0 + n1 + n2 + n3).normalized()
-			_tri(vs, ns, p0, p1, p2, n0, n1, n2, f)
-			_tri(vs, ns, p0, p2, p3, n0, n2, n3, f)
+			tri(vs, ns, p0, p1, p2, n0, n1, n2, f)
+			tri(vs, ns, p0, p2, p3, n0, n2, n3, f)
 	var am := Res.triangles(vs, ns)
 	_mc[kk] = am
 	return am

@@ -148,7 +148,9 @@ var weights := {}
 var light_rev := 0
 
 
-func setup(w: World) -> void:
+## `staged`: a frame goes by between its pieces (a client's loading screen,
+## World._view_breath).
+func setup(w: World, staged := false) -> void:
 	world = w
 	mood = w.mood if MOODS.has(w.mood) else pick_mood(w.settings)
 	_d = MOODS[mood]
@@ -160,7 +162,11 @@ func setup(w: World) -> void:
 	CloudShadow.set_sky(biome_tex, float(_d.clouds))
 	_build_env()
 	CloudShadow.set_sun(sun)
-	_build_ground()
+	if staged:
+		await w._view_breath("sky")
+	await _build_ground(staged)
+	if staged:
+		await w._view_breath("ground")
 	light_probes = LightProbes.new()
 	add_child(light_probes)
 	light_probes.setup(self)
@@ -173,6 +179,8 @@ func setup(w: World) -> void:
 	mountain_clouds = preload("res://scripts/game/weather/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
 	mountain_clouds.setup(self)
+	if staged:
+		await w._view_breath("light probes, clouds")
 	grass = Grass.new()
 	grass.name = "Grass"
 	grass.atmo = self
@@ -180,6 +188,8 @@ func setup(w: World) -> void:
 	grass.set_deform(deform_tex)
 	ground_mat.set_shader_parameter("battle_scars", grass.scar_tex)
 	ground_mat.set_shader_parameter("scars_ready", true)
+	if staged:
+		await w._view_breath("grass")
 	wildlife = Wildlife.new()
 	wildlife.name = "Wildlife"
 	wildlife.world = world
@@ -715,6 +725,8 @@ var deform_tex: Texture2DArray
 var _deform_tiles: TerrainTexture
 var _deform_t := 0.0
 var _surface_baked := false
+var _surface_job: Landform.SurfaceBake = null  # the ground's light being baked
+var _surface_began := 0
 var _scenery_bake: SubViewport
 var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
@@ -855,7 +867,7 @@ static func road_source() -> String:
 	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
 
 
-func _build_ground() -> void:
+func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
@@ -872,6 +884,8 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
+	if staged:
+		await world._view_breath("ground: material, ring")
 	# the battlefield itself: chunks of fine grid (culled one by one), all
 	# sharing one mesh; the shader lifts or sinks each vertex to the ground height
 	if world.terrain and world.terrain.deform_img:
@@ -934,8 +948,12 @@ func _build_ground() -> void:
 					mi.visibility_range_end = GROUND_LOD
 				mi.visibility_parent = NodePath("../" + block_name)
 				add_child(mi)
+	if staged:
+		await world._view_breath("ground: chunks")
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
+	if staged:
+		await world._view_breath("ground: trenches")
 	road_mat = ShaderMaterial.new()
 	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -949,6 +967,8 @@ func _build_ground() -> void:
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
 	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	if staged:
+		await world._view_breath("ground: roads")
 	Mats.set_street_wet(1.0 if soaked() else 0.0)
 
 
@@ -1828,6 +1848,9 @@ func _exit_tree() -> void:
 	if _forest_planting != null:
 		_forest_planting.finish()  # (nothing is left running on a worker)
 		_forest_planting = null
+	if _surface_job != null:
+		_surface_job.cancel()
+		_surface_job = null
 	CloudShadow.set_strength(0.0)  # no clouds over the menu, or the next battle's loading
 	CloudShadow.set_spread(1.0)
 	RenderingServer.global_shader_parameter_set(&"rain_wet", 0.0)  # nor rain on the Field Manual's models
@@ -3001,6 +3024,32 @@ func _bake_scenery(toward_light: Vector3) -> void:
 	_scenery_bake.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## (the ground's light, baking) Bakes it on the workers, over as many frames
+## as it takes (the frames go on drawing meanwhile, and the load waits for
+## it, see warming): true, and the image in _surface_img, once it's made.
+## A second and a half of one frame, every battle's load, done in one go.
+func _surface_ready(tm: TerrainMap) -> bool:
+	if _surface_job != null and not _surface_job.sun.is_equal_approx(sun.basis.z):
+		_surface_job.cancel()  # (the light changed while it baked)
+		_surface_job = null
+	if _surface_job == null:
+		# Joining clients install their geology after the view is constructed.
+		for child in get_children():
+			if child is MeshInstance3D and child.material_override == ground_mat and child.has_meta(&"ground_size"):
+				var size: Vector2 = child.get_meta(&"ground_size")
+				child.custom_aabb = _ground_rect_bounds(child.position, size.x, size.y)
+		_surface_job = tm.landform.bake_surface_later(sun.basis.z)
+		_surface_began = Time.get_ticks_msec()
+	var baked := _surface_job.step()
+	if baked == null:
+		return false
+	_surface_job = null
+	_surface_img = baked
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - _surface_began))
+	return true
+
+
 ## New shell holes go up to the GPU (a few times a second at most).
 func _update_deform(dt: float) -> void:
 	_deform_t -= dt
@@ -3018,16 +3067,7 @@ func _update_deform(dt: float) -> void:
 		add_child(forest)
 		forest.setup(self)
 		forest.set_lighting(_scenery_bake.get_texture(), sun.basis.z)
-	if not _surface_baked and not tm.landform.heights.is_empty():
-		# Joining clients install their geology after the view is constructed.
-		for child in get_children():
-			if child is MeshInstance3D and child.material_override == ground_mat and child.has_meta(&"ground_size"):
-				var size: Vector2 = child.get_meta(&"ground_size")
-				child.custom_aabb = _ground_rect_bounds(child.position, size.x, size.y)
-		var bake_began := Time.get_ticks_msec()
-		_surface_img = tm.landform.bake_surface(sun.basis.z)
-		if OS.has_environment("FL_DEBUG_LOAD"):
-			print("LOAD view: the ground's light baked in %d ms" % (Time.get_ticks_msec() - bake_began))
+	if not _surface_baked and not tm.landform.heights.is_empty() and _surface_ready(tm):
 		_wet_banks(_surface_img)
 		_surface_tex = ImageTexture.create_from_image(_surface_img)
 		ground_mat.set_shader_parameter("surface_bake", _surface_tex)
@@ -3084,7 +3124,7 @@ var _forest_planting: DistantForest.Planting
 ## Whether something the first view needs is still being made (the loading
 ## screen stays up for it: the far woods never pop in over the hills).
 func warming() -> bool:
-	return _forest_planting != null or (riprap_view != null and riprap_view.warming()) or (light_probes != null and light_probes.warming(StructureView.LOAD_NEAR))
+	return _surface_job != null or _forest_planting != null or (riprap_view != null and riprap_view.warming()) or (light_probes != null and light_probes.warming(StructureView.LOAD_NEAR))
 
 
 ## The planting, done, becomes the forest: lit and hazed as the ground is now.

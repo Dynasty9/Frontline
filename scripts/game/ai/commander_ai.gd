@@ -544,7 +544,7 @@ func _outposts(fighters: Array) -> void:
 		var role := String(r.get("role", "idle"))
 		if role == "outpost":
 			# relieved when it's been there a while, or it's been knocked about
-			if t - float(r.t) > 300.0 or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in ["rout", "withdraw"]:
+			if t - float(r.t) > 300.0 or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in [SquadDrill.ROUT, SquadDrill.WITHDRAW]:
 				roles[sq.sid] = {"role": "idle", "t": t}
 			else:
 				held.append(r.pos)
@@ -612,7 +612,7 @@ func _towns(fighters: Array) -> void:
 		if String(r.get("role", "")) != "town":
 			continue
 		var tn := world.entity(int(r.town)) as Structure
-		var done: bool = tn == null or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in ["rout", "withdraw"]
+		var done: bool = tn == null or sq.alive_members().size() * 2 < sq.members.size() or sq.drill in [SquadDrill.ROUT, SquadDrill.WITHDRAW]
 		if not done and tn.team == team:
 			if not r.has("held"):
 				r["held"] = t
@@ -1610,7 +1610,7 @@ func _military(sqs: Array) -> void:
 			# restart every plan from scratch every 25 s, before it could go in
 			if sq.plan != null and not sq.plan.done:
 				continue
-			if sq.order == "assault" and t - float(roles[sq.sid].t) < 90.0:
+			if sq.order == SquadOrder.ASSAULT and t - float(roles[sq.sid].t) < 90.0:
 				continue
 			attackers.append(sq)
 		elif role2 == "idle":
@@ -1707,7 +1707,7 @@ func _military(sqs: Array) -> void:
 			continue
 		var asq: Squad = world.squads.get(sid)
 		if asq == null or asq.ambush_plan == null or asq.ambush_plan.done:
-			if asq == null or asq.drill != "withdraw":
+			if asq == null or asq.drill != SquadDrill.WITHDRAW:
 				roles[sid] = {"role": "idle", "t": t}
 				# (the next one a while after this one's over)
 				ambush_t = maxf(ambush_t, t + ambush_mult * (rng.randf_range(90.0, 150.0) if team == Defs.REBELS else rng.randf_range(160.0, 240.0)))
@@ -1928,22 +1928,6 @@ static func _along_road(pl: PackedVector3Array, i: int, dir: int, dist: float) -
 		if d >= dist:
 			break
 	return pl[j]
-
-
-func _ambush_spot() -> Vector3:
-	var enemy := 1 - team
-	var polys: Array = world.roads[enemy]
-	if polys.is_empty():
-		return Vector3.INF
-	var poly: PackedVector3Array = polys[rng.randi() % polys.size()]
-	if poly.size() < 4:
-		return Vector3.INF
-	var p := poly[poly.size() / 2]
-	for st in world.structures_near(p, 35.0):
-		if st.skind == StructureKind.FOB and st.team == enemy:
-			return Vector3.INF
-	var side := Defs.flat(poly[poly.size() / 2 + 1] - p).normalized().cross(Vector3.UP)
-	return p + side * 12.0
 
 
 # --- the players' pings -------------------------------------------------------------

@@ -1,5 +1,5 @@
 class_name CinematicFx
-extends CompositorEffect
+extends ComputeFx
 ## The camera's optics and the eye's adaptation, laid over the rendered scene
 ## while it is still HDR, just before it is tonemapped (Settings > Lighting &
 ## Look > Camera and lens). Each is a compute pass in the renderer, so only
@@ -127,25 +127,6 @@ func _init() -> void:
 	_queue_setup(self)
 
 
-## Builds the passes on the render thread, which owns the GPU objects. The
-## queued call holds only a weak reference: an effect dropped before the
-## render thread gets to it (a settings preview, a test) is skipped instead of
-## crashing on a freed object ("Bad address index").
-static func _queue_setup(fx: Object) -> void:
-	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
-
-
-static func _setup_if_alive(ref: WeakRef) -> void:
-	var fx: Object = ref.get_ref()
-	if fx != null:
-		fx.call(&"_setup")
-
-
-## Whether this renderer can run the passes at all (Forward+ with a device).
-static func supported() -> bool:
-	return RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == "forward_plus"
-
-
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
 		var rids: Array[RID] = []
@@ -153,18 +134,6 @@ func _notification(what: int) -> void:
 			rids.append(_shaders[k] as RID)  # (its pipeline and uniform sets go with it)
 		rids.append_array([_sampler, _ubo, _adapt, _heat_buf, _motion_buf])
 		_free_rids(rd, rids)
-
-
-## Frees the effect's GPU objects on the render thread, which owns them: with
-## the renderer on a thread of its own, freeing them from the main thread is
-## refused (and they leak).
-static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
-	if RenderingServer.is_on_render_thread():
-		for r in rids:
-			if r.is_valid():
-				device.free_rid(r)
-	else:
-		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
 func _setup() -> void:
@@ -390,15 +359,6 @@ func _motion_header(render_data: RenderData, on: bool) -> void:
 	_prev_ok = true
 
 
-static func _put(h: PackedFloat32Array, at: int, m: Projection) -> void:
-	for c in 4:
-		var col: Vector4 = m[c]
-		h[at + c * 4] = col.x
-		h[at + c * 4 + 1] = col.y
-		h[at + c * 4 + 2] = col.z
-		h[at + c * 4 + 3] = col.w
-
-
 ## The pass's own pipeline (the blur and streak passes share one each).
 const PIPE_OF := {"blur_h": "blur", "blur_v": "blur", "streak_0": "streak", "streak_1": "streak", "streak_2": "streak",
 	"gauss_h": "gauss", "gauss_v": "gauss"}
@@ -490,14 +450,6 @@ func _uniforms(shader: String, uniforms: Array[RDUniform]) -> RID:
 	var all: Array[RDUniform] = [u]
 	all.append_array(uniforms)
 	return UniformSetCacheRD.get_cache(_shaders[shader], 0, all)
-
-
-func _img(binding: int, tex: RID) -> RDUniform:
-	var u := RDUniform.new()
-	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-	u.binding = binding
-	u.add_id(tex)
-	return u
 
 
 func _smp(binding: int, tex: RID) -> RDUniform:

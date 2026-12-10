@@ -85,13 +85,13 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			var leg := float(sd.get("leg", 420.0))
 			var st0 := pos - dir * leg
 			st0.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st0)) + float(sd.get("alt", 60.0))
-			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
+			world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
 				"sight": float(sd.sight), "stay": leg})
 			_sup_msg(team, foe, "%s inbound on %s. Watch the map." % [air_name, gr], "Enemy recon plane overhead. They've seen us." if warn else "", pos)
 			return
 		"watch":
 			# an unarmed drone circling high over the spot, its camera on it
-			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
+			world.spawn("projectile", {"ptype": ProjectileKind.AC130, "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "mk": mk, "guns": "none", "sight": float(sd.sight), "stay": float(sd.stay)})
 			_sup_msg(team, foe, "%s on station over %s. Eyes on for %d seconds." % [air_name, gr, int(sd.stay)], "Enemy drone overhead!" if warn else "", pos)
 			return
@@ -113,17 +113,17 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 		"jet":
 			var start := pos - dir * 330.0
 			start.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(start)) + Projectile.JET_ALT
-			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
+			world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound on %s." % [air_name, gr], "Enemy jet inbound!" if warn else "", pos)
 			return
 		"a10":
 			var st := pos + dir * Projectile.A10_START
 			st.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st)) + Projectile.A10_ALT
-			world.spawn("projectile", {"ptype": "a10", "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
+			world.spawn("projectile", {"ptype": ProjectileKind.A10, "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound, gun run on %s. Danger close!" % [air_name, gr], "Enemy jet, low! Get down!", pos)
 			return
 		"orbit":
-			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
+			world.spawn("projectile", {"ptype": ProjectileKind.AC130, "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "by": by, "mk": mk, "guns": String(sd.get("guns", "ac130"))})
 			_sup_msg(team, foe, "%s on station over %s. Thirty seconds of fire." % [air_name, gr], "Enemy aircraft overhead!", pos)
 			return
@@ -277,14 +277,6 @@ func apply_upgrade(team: int, key: String) -> void:
 func notify(peer: int, _team: int, text: String) -> void:
 	if peer > 0:
 		world.send_msg_to(peer, "warn", text)
-
-
-## Spending comes from a single FOB, so this is what you can actually afford.
-func max_fob_supply(team: int) -> int:
-	var m := 0
-	for f in fobs(team, false):
-		m = maxi(m, int(f.supply))
-	return m
 
 
 # --- economy ------------------------------------------------------------------------
@@ -465,7 +457,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 	if builders.is_empty():
 		var bd := 1e9
 		for sq in world.squads.values():
-			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == "build":
+			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == SquadOrder.BUILD:
 				continue
 			var eng := false
 			for m in sq.members:
@@ -1143,7 +1135,7 @@ func _prisoners() -> void:
 
 func _captor_ok(s: Soldier) -> bool:
 	var c := s.captor
-	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == "captor" and c.task_ent == s
+	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == SoldierTask.CAPTOR and c.task_ent == s
 
 
 func _friend_near(s: Soldier, r: float) -> bool:
@@ -1214,7 +1206,7 @@ func take_prisoner(p: Soldier, c: Soldier) -> void:
 func prisoner_arrived(p: Soldier) -> void:
 	var c := p.captor
 	p.captor = null
-	if c and not c.gone and c.task == "captor":
+	if c and not c.gone and c.task == SoldierTask.CAPTOR:
 		c._return_to_hold()
 	var dest := p.prison_dest
 	if dest and dest.skind == StructureKind.TUNNEL:
@@ -1420,7 +1412,7 @@ func _debug_vision() -> void:
 	for t in 2:
 		var air := 0
 		for p in world.projectiles:
-			if p.team == t and p.ptype in ["jet", "a10", "ac130"]:
+			if p.team == t and p.ptype in [ProjectileKind.JET, ProjectileKind.A10, ProjectileKind.AC130]:
 				air += 1
 		var sees := 0
 		for e in world.soldiers + world.vehicles:
@@ -1554,7 +1546,7 @@ func team_summary() -> Array:
 					if e.sq == s and int(e.team) < 0:
 						role = "support"
 				pl = s.plan.info() + [role]
-			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
+			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}

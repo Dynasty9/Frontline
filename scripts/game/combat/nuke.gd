@@ -56,7 +56,7 @@ func launch(team: int, pos: Vector3, dir: Vector3, by: int) -> void:
 	var back := Vector3(0, 0, 1) if team == 0 else (Vector3(0, 0, -1) if team == 1 else -dir)
 	var origin := pos + back * LAUNCH_BACK
 	origin.y = 3.0
-	world.spawn("projectile", {"ptype": "nuke", "team": team, "pos": origin, "origin": origin, "target": pos, "T": FLIGHT, "thrower": 0, "by": by})
+	world.spawn("projectile", {"ptype": ProjectileKind.NUKE, "team": team, "pos": origin, "origin": origin, "target": pos, "T": FLIGHT, "thrower": 0, "by": by})
 	zones.append([Defs.flat(pos), WARN_R, world.time, world.time + FLIGHT + 1.0, WARN, team, by])
 	world.stat("nuke_launch")
 

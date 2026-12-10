@@ -401,12 +401,6 @@ func _note_path(points: PackedVector3Array, width: float, blend: float, level :=
 			_note_disc(a.lerp(b, float(j) / steps), width, blend, level)
 
 
-## Hills give way to graded ground here, over `blend` metres; with a `level`
-## margin the rolling valley floor flattens too, over that many metres.
-func reserve_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
-	_reserve_one(p, radius, blend, level)
-
-
 ## (generate) A disc to reserve, noted to be laid with the rest (_reserve_noted).
 func _note_disc(p: Vector3, radius: float, blend: float, level := 0.0) -> void:
 	_discs.append_array([p.x, p.z, radius, blend, level])
@@ -615,6 +609,68 @@ func bake_surface(sun_direction := Vector3.UP, threaded := true) -> Image:
 	else:
 		for band: SurfaceBand in bands:
 			band.run()
+	return _join_bands(bands)
+
+
+## bake_surface without holding up the frame: the drainage, then the bands,
+## on the workers, while the loading screen (or the battle) goes on drawing.
+## Done in one go it was a frame of a second and a half and more of every
+## battle's loading (the main thread sorting the drainage, then waiting on
+## the bands). Call step() once a frame; it gives the image once it's made,
+## the same image bake_surface gives.
+func bake_surface_later(sun_direction := Vector3.UP) -> SurfaceBake:
+	return SurfaceBake.new(self, sun_direction)
+
+
+class SurfaceBake:
+	var land: Landform
+	var sun: Vector3
+	var _drain_task := -1
+	var _drained := PackedFloat32Array()
+	var _group := -1
+	var _bands: Array[SurfaceBand] = []
+
+	func _init(of: Landform, sun_direction: Vector3) -> void:
+		land = of
+		sun = sun_direction
+		if land.drainage.is_empty() and not land.heights.is_empty():
+			var samples := land.heights
+			var width := land.n
+			_drain_task = WorkerThreadPool.add_task(func() -> void: _drained = Landform.bake_drainage(samples, width), false, "Baking the ground's drainage")
+
+	## The image, once it's baked; null until then.
+	func step() -> Image:
+		if _drain_task >= 0:
+			if not WorkerThreadPool.is_task_completed(_drain_task):
+				return null
+			WorkerThreadPool.wait_for_task_completion(_drain_task)
+			_drain_task = -1
+			land.drainage = _drained
+		if _group < 0:
+			var size := ceili(land.half * 2.0 / 8.0)
+			for z0 in range(0, size, SurfaceBand.ROWS):
+				_bands.append(SurfaceBand.new(land, size, z0, sun))
+			var bands := _bands
+			_group = WorkerThreadPool.add_group_task(func(b: int) -> void: bands[b].run(), bands.size(), -1, false, "Baking the ground's light")
+			return null
+		if not WorkerThreadPool.is_group_task_completed(_group):
+			return null
+		WorkerThreadPool.wait_for_group_task_completion(_group)
+		return Landform._join_bands(_bands)
+
+	## Lets go of a bake no longer wanted (a battle closed mid-bake): its
+	## workers finish, as they must, first.
+	func cancel() -> void:
+		if _drain_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_drain_task)
+			_drain_task = -1
+		if _group >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(_group)
+			_group = -1
+
+
+static func _join_bands(bands: Array[SurfaceBand]) -> Image:
+	var size := bands[0].size if not bands.is_empty() else 0
 	var pixels := PackedByteArray()
 	for band: SurfaceBand in bands:
 		pixels.append_array(band.pixels)

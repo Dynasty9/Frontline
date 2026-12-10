@@ -221,26 +221,3 @@ static func keep(data: Variant) -> void:
 	if f:
 		f.store_buffer(raw)
 
-
-## A file's header, or {} when it isn't a battle's orders.
-static func read_head(file_path: String) -> Dictionary:
-	var f := FileAccess.open(file_path, FileAccess.READ)
-	if f == null:
-		return {}
-	var head: Variant = JSON.parse_string(f.get_line())
-	if not head is Dictionary or not (head as Dictionary).has("frontline_orders"):
-		return {}
-	return head
-
-
-## Whether this copy of the game plays a battle recorded by `head` exactly:
-## the same version (and, in a build that knows its commit, the same commit),
-## and the native extension present or absent alike (it does the battle's
-## sums, and the script fallback rounds differently).
-static func plays_exactly(head: Dictionary) -> bool:
-	if String(head.get("version", "")) != Updater.version:
-		return false
-	var theirs := String(head.get("commit", ""))
-	if not theirs.is_empty() and not commit().is_empty() and theirs != commit():
-		return false
-	return not head.has("native") or bool(head.native) == ClassDB.class_exists("PerceptionSearch")

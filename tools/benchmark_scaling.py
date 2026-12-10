@@ -7,12 +7,19 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def rss(pid):
+    if sys.platform == "darwin":
+        # (no /proc on a Mac: ps gives the resident set in KiB)
+        try:
+            return int(subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout.strip()) * 1024
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
     if os.name != "nt":
         try:
             return int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
@@ -63,6 +70,7 @@ p.add_argument("--width", type=int, default=1280)
 p.add_argument("--height", type=int, default=720)
 p.add_argument("--preset", choices=["low", "medium", "high", "ultra"], default="high")
 p.add_argument("--timeout", type=float, default=300)
+p.add_argument("--set", default="", help="Settings to override, key:value,key:value (as the game's --set), after the preset")
 p.add_argument("--render-thread", choices=["unsafe", "safe", "separate"], help="Godot's renderer thread model for the client (default: the project's)")
 a = p.parse_args()
 out = Path(a.output).resolve()
@@ -79,7 +87,7 @@ if a.rendered:
         cmd += ["--render-thread", a.render_thread]
 else:
     cmd += ["--headless"]
-cmd += ["--", "--novsync", "--set=fps_cap:0", "--scenario=stress", f"--units={a.units}", f"--map-size={a.map_size}",
+cmd += ["--", "--novsync", "--set=" + ",".join(["fps_cap:0"] + [kv for kv in a.set.split(",") if kv]), "--scenario=stress", f"--units={a.units}", f"--map-size={a.map_size}",
         f"--preset={a.preset}",
         f"--vehicles={a.vehicles}",
         f"--stress-mode={a.mode}", f"--seed={a.seed}", "--team=-1", f"--perf-at={a.warmup}",
@@ -104,7 +112,11 @@ if a.generated:
     cmd += ["--stress-generated", "--scenery=0"]
 if a.commanders:
     cmd += ["--stress-commanders"]
-sessions = Path(os.environ.get("APPDATA", str(Path.home() / ".local/share"))) / "Godot/app_userdata/Frontline/local_servers"
+# (Godot's user:// for the project: %APPDATA% on Windows, ~/Library/Application
+# Support on a Mac, ~/.local/share elsewhere)
+user_data = os.environ.get("APPDATA") or str(Path.home() / ("Library/Application Support" if sys.platform == "darwin" else ".local/share"))
+sessions = next((d for d in (Path(user_data) / name / "app_userdata/Frontline/local_servers" for name in ("Godot", "godot")) if d.exists()),
+                Path(user_data) / "Godot/app_userdata/Frontline/local_servers")
 server_report = None
 server_log = None
 server_pid = None

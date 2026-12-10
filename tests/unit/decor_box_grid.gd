@@ -23,3 +23,44 @@ func test_box_grid_matches_godots_box_mesh() -> void:
 						else:
 							off = absf(float(a[i]) - float(b[i]))
 						assert(off < 1e-4, "array %d of %s %d %d differs at %d: %s against %s" % [k, size, sw, sd, i, a[i], b[i]])
+
+
+## A street lamp's glowing lens is laid into the chunk's glow from the CPU's
+## copy of the box: the same triangles SurfaceTool.append_from made of the
+## BoxMesh (which read the box back from the renderer).
+func test_lens_glow_matches_append_from() -> void:
+	var decor := Decor.new()
+	decor._glow = SurfaceTool.new()
+	decor._glow.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var want := SurfaceTool.new()
+	want.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := Node3D.new()
+	h.position = Vector3(3, 0.5, -2)
+	h.rotation.y = 0.7
+	for lens: Array in [[Vector3(0.3, 0.12, 0.3), Vector3(0, 4.5, 0.6)], [Vector3(0.5, 0.1, 0.2), Vector3(0.2, 6.0, -0.4)]]:
+		decor._lens(h, lens[0], lens[1])
+		want.append_from(Res.box(lens[0]), 0, h.transform * Transform3D(Basis.IDENTITY, lens[1]))
+	var a: Array = decor._glow.commit().surface_get_arrays(0)
+	var b: Array = want.commit().surface_get_arrays(0)
+	var ta := _triangles(a)
+	var tb := _triangles(b)
+	assert(ta.size() == tb.size(), "%d corners against %d" % [ta.size(), tb.size()])
+	for i in ta.size():
+		assert((ta[i][0] - tb[i][0]).length() < 1e-4 and (ta[i][1] - tb[i][1]).length() < 1e-3, "corner %d: %s against %s" % [i, ta[i], tb[i]])
+	h.free()
+	decor.free()
+
+
+## [point, normal] of every corner of every triangle, in order.
+static func _triangles(arrays: Array) -> Array:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var out := []
+	var index: Variant = arrays[Mesh.ARRAY_INDEX]
+	if index == null:
+		for i in points.size():
+			out.append([points[i], normals[i]])
+	else:
+		for i: int in index:
+			out.append([points[i], normals[i]])
+	return out

@@ -1639,7 +1639,7 @@ func scenario(sname: String) -> void:
 			cue.call(1.0, func() -> void:
 				if is_instance_valid(tech) and not tech.gone:
 					tech.take_damage(tech.max_hp * 1.2, null)
-				world.spawn("projectile", {"ptype": "smoke", "team": 0, "pos": Vector3(30, 0.2, -18), "vel": Vector3.ZERO, "fuse": 0.0}))
+				world.spawn("projectile", {"ptype": ProjectileKind.SMOKE, "team": 0, "pos": Vector3(30, 0.2, -18), "vel": Vector3.ZERO, "fuse": 0.0}))
 			cue.call(2.0, burst.bind(Vector3(-14, 0, -18), 150.0, 1.3))
 			cue.call(3.0, burst.bind(Vector3(-24, 0, -22), 300.0, 2.5))
 			cue.call(4.0, burst.bind(Vector3(-32, 0, -16), 60.0, 0.5))
@@ -1784,7 +1784,7 @@ func scenario(sname: String) -> void:
 					else:
 						return
 					var off := Vector3(world.rng.randf_range(-1.5, 1.5), 0, world.rng.randf_range(-1.5, 1.5))
-					world.spawn("projectile", {"ptype": "frag", "team": 1, "pos": c + off + Vector3(0, 0.3, 0), "vel": Vector3(0, 0.5, 0), "thrower": 0,
+					world.spawn("projectile", {"ptype": ProjectileKind.FRAG, "team": 1, "pos": c + off + Vector3(0, 0.3, 0), "vel": Vector3(0, 0.5, 0), "thrower": 0,
 						"fuse": world.rng.randf_range(1.2, 3.4)}))
 		"aps":
 			# active protection: a Slammer UP (charges all round) and, well out of

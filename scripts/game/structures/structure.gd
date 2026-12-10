@@ -420,6 +420,7 @@ static var _build_stages := ""  # (FL_DEBUG_SLOW_BUILD) where the last build's t
 
 
 func set_view_active(value: bool) -> void:
+	_finish_job()
 	if world and world.structure_view:
 		world.structure_view.unbatch(self, not value)
 	view_active = value
@@ -428,11 +429,15 @@ func set_view_active(value: bool) -> void:
 		_make_body()
 		if World.load_prof:
 			World.lacc("collision bodies (structures)", bt)
-	if value and model == null:
+	if value and (model == null or _sliced_model):
 		var stamp := Time.get_ticks_usec() if _debug_slow or World.load_prof else 0
-		_streamed = true
-		_build_model()
-		_streamed = false
+		if _sliced_model:
+			_sliced_model = false
+			stamp = 0  # (its time went in slices: see build_model_step)
+		else:
+			_streamed = true
+			_build_model()
+			_streamed = false
 		_draw_holes()
 		_update_visual()
 		_apply_tilt()
@@ -1106,7 +1111,7 @@ var fire_queue: Array = []  # mortar pit fire mission: [[pos, kind], ...]
 func queue_fire(pos: Vector3, kind: String, peer: int) -> void:
 	if skind != StructureKind.MORTAR_PIT or not built:
 		return
-	if gunner == null or gunner.gone or gunner.task != "man":
+	if gunner == null or gunner.gone or gunner.task != SoldierTask.MAN:
 		world.rules.notify(peer, team, "Nobody is crewing that mortar pit. Move a squad next to it.")
 		return
 	var d := Defs.flat(pos - position).length()
@@ -4137,7 +4142,6 @@ func _complete() -> void:
 		_update_visual()
 
 
-
 # --- stone fords ---------------------------------------------------------------------
 #
 # Engineers pave a natural ford (Defs "stone_ford"): quarry stone tipped into
@@ -4961,7 +4965,7 @@ func _mount_tick() -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.7
-	if gunner and (gunner.gone or gunner.life != Soldier.Life.ALIVE or gunner.task != "man" or gunner.task_ent != self):
+	if gunner and (gunner.gone or gunner.life != Soldier.Life.ALIVE or gunner.task != SoldierTask.MAN or gunner.task_ent != self):
 		gunner = null
 	if gunner == null:
 		var best: Soldier = null
@@ -6861,6 +6865,9 @@ func _rebuild_model() -> void:
 		world.structure_view.unbatch(self)
 	if not skind in [StructureKind.TREE, StructureKind.CAR, StructureKind.HOUSE_WALL, StructureKind.ROOF, StructureKind.BRIDGE]:
 		return
+	_finish_job()
+	if model == null:
+		return
 	model.queue_free()
 	_char_mats.clear()
 	_lit_glass = false
@@ -7578,15 +7585,6 @@ func _bx(p: Vector3, s: Vector3, c: Color, r := 0.0, shadow := true) -> void:
 	_skinned(Res.box(s), Res.mat(c), p, Vector3(0, r, 0), Vector3.ONE, shadow)
 
 
-## _mk for a part nothing goes on to use.
-func _mkb(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> void:
-	if _bake == null:
-		_mk(mesh, kind, p, rot, col, shadow)
-		return
-	var t := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
-	_bake.part(mesh, Mats.get_mat(kind), Mats.place(p, rot), t if t != Color(1, 1, 1) else (null as Variant), shadow)
-
-
 ## The construction kit for this model (see BuildingKit): straight into the
 ## bake for the scenery that is baked, else nodes under the model to be merged.
 func _kit(rng: RandomNumberGenerator) -> BuildingKit:
@@ -7788,7 +7786,7 @@ func _shared_model(key: int) -> bool:
 func _share_keep(key: int, before: Dictionary, children: int) -> void:
 	if _shared.has(key) or _shared.size() >= SHARED_MAX:
 		return
-	_share_fail = get_child_count() != children + 1  # (the model)
+	_share_fail = get_child_count() != children + (1 if model.get_parent() == self else 0)  # (the model)
 	var left := {}
 	var after := _share_vars()
 	for prop: StringName in after:
@@ -7802,7 +7800,112 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 	_shared[key] = [Mats.copy_tree(model), left]
 
 
+# --- building a model a slice at a time ----------------------------------------------------
+
+## A model being built a slice of time a frame (SlicedBuild), by StructureView
+## once the battle is on: a roof or a house's wall took 10-50 ms to make, a
+## frame's stutter each time one came into view. It's built off the scene
+## tree (only the main thread may add to that) and put in it once whole.
+## Between its slices the main thread sees no model (it's kept in _job_model
+## meanwhile), so nothing touches it half made; anything that needs it
+## finishes it first (_finish_job).
+var _job: SlicedBuild = null
+var _job_model: Node3D = null
+var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
+var _main_mats := []  # (the main thread's, while the build runs)
+var _sliced_model := false  # built in slices, not yet shown (set_view_active)
+
+
+## Whether this piece's model is worth building in slices: the scenery's,
+## not the cars and wrecks (StructureView builds them a step at a time
+## already), nor one that copies a model already made, nor a side's own works.
+func can_slice_model() -> bool:
+	if not SlicedBuild.enabled or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
+		return false
+	var share := _share_key()
+	return not (share > 0 and _shared.get(share) != null)
+
+
+## (StructureView) The model built for about `budget_us` more: true once it's
+## whole (then set_view_active shows it as it would a model built at once).
+func build_model_step(budget_us: int) -> bool:
+	if _sliced_model or model != null:
+		return true
+	if _job == null:
+		_job = SlicedBuild.new(_build_model, _job_pause, _job_resume, _job_end)
+	if not _job.slice(budget_us):
+		return false
+	_job = null
+	_job_done()
+	return true
+
+
+## (main thread) The model built in slices off the tree, put in it.
+func _job_done() -> void:
+	_sliced_model = model != null
+	if model != null and model.get_parent() == null:
+		add_child(model)
+
+
+## Finished here and now, if one's under way (anything that needs the model).
+func _finish_job() -> void:
+	if _job != null and not _job.on_thread():
+		var job := _job
+		_job = null
+		job.finish()
+		_job_done()
+
+
+static func _build_settings() -> Array:
+	return [Mats.keep_flat, Mats.for_team, Mats.for_man, _snag, _share_fail, _build_started, _build_stages, Mats.lift_flat]
+
+
+static func _set_build_settings(a: Array) -> void:
+	Mats.lift_flat = a[7]
+	Mats.keep_flat = a[0]
+	Mats.for_team = a[1]
+	Mats.for_man = a[2]
+	_snag = a[3]
+	_share_fail = a[4]
+	_build_started = a[5]
+	_build_stages = a[6]
+
+
+## (the build's thread, handing back) Its half-made model and settings out of
+## the main thread's way.
+func _job_pause() -> void:
+	_job_model = model
+	model = null
+	_job_mats = _build_settings()
+	_set_build_settings(_main_mats)
+
+
+## (the build's thread, taking over) The main thread's settings kept, its own back.
+func _job_resume() -> void:
+	_main_mats = _build_settings()
+	if not _job_mats.is_empty():
+		_set_build_settings(_job_mats)
+		model = _job_model
+		_job_model = null
+	Mats.lift_flat = true  # (the model's built off the tree)
+
+
+## (the build's thread, done) The main thread's settings back.
+func _job_end() -> void:
+	_set_build_settings(_main_mats)
+	_job_mats = []
+
+
+func _exit_tree() -> void:
+	_finish_job()
+
+
 func _build_model() -> void:
+	if _job != null and not _job.on_thread():
+		_finish_job()
+		if model != null:
+			model.queue_free()
+			model = null
 	if _debug_slow:
 		_build_started = Time.get_ticks_usec()
 		_build_stages = ""
@@ -7817,7 +7920,8 @@ func _build_model() -> void:
 	var share_before := _share_vars() if share > 0 and not _shared.has(share) else {}
 	var share_children := get_child_count()
 	model = Node3D.new()
-	add_child(model)
+	if _job == null or not _job.on_thread():
+		add_child(model)  # (built in slices, it's added once it's whole: see build_model_step)
 	# (a host's too, built before its view exists: see Mats.keep_flat)
 	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.has_view
 	# (a side's own works aren't merged into the scenery blocks and their
@@ -8441,7 +8545,6 @@ func _build_model() -> void:
 	if share > 0 and not share_before.is_empty():
 		_share_keep(share, share_before, share_children)
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
-
 
 
 var _trench_furnishing_key := ""

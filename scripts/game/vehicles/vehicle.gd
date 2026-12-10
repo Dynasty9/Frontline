@@ -2928,7 +2928,7 @@ func _discharge(to: Vector3) -> void:
 	for i in 4:
 		var dir := to.rotated(Vector3.UP, (i - 1.5) * 0.32)
 		var land := position + dir * world.rng.randf_range(11.0, 16.0)
-		world.spawn("projectile", {"ptype": "smoke", "team": team, "pos": top, "vel": world.combat.ballistic_vel(top, land), "thrower": eid, "fuse": 0.0})
+		world.spawn("projectile", {"ptype": ProjectileKind.SMOKE, "team": team, "pos": top, "vel": world.combat.ballistic_vel(top, land), "thrower": eid, "fuse": 0.0})
 	world.fx_event([Fx.SOUND, "launch", position])
 
 
@@ -4234,7 +4234,7 @@ func _ripple_tick() -> void:
 		var side := fwd.cross(Vector3.UP)
 		var from := position + Vector3(0, 1.2, 0) + side * float(r[1]) * 1.1 + fwd * 1.0
 		var v := ((r[2] as Vector3) - from).normalized() * 75.0
-		world.spawn("projectile", {"ptype": "rocket", "team": team, "pos": from, "vel": v, "thrower": eid})
+		world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": team, "pos": from, "vel": v, "thrower": eid})
 		world.fx_event([Fx.LAUNCH, from, v.normalized()])
 		last_fire_t = world.time
 

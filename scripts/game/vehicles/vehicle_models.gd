@@ -545,8 +545,10 @@ class Sliced:
 	func _run(make: Callable) -> void:
 		_tid = OS.get_thread_caller_id()
 		go.wait()
+		Mats.slicer_tid = _tid
 		make.call()
 		finished = true
+		Mats.slicer_tid = 0
 		back.post()
 
 	## (main thread) The work carried on for about `budget_us`: true once done.
@@ -567,8 +569,10 @@ class Sliced:
 	## is up. Anyone else (a worker merging something of its own) goes on.
 	func check() -> void:
 		if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
+			Mats.slicer_tid = 0
 			back.post()
 			go.wait()
+			Mats.slicer_tid = _tid
 
 
 ## A model built a piece at a time. A parked car took 100-250 ms to build, a
@@ -1335,14 +1339,6 @@ func _add_mount(mount: Node3D, g: Dictionary = {}) -> void:
 	var door := free and surface_family == "aircraft" and absf(mount.position.x) > 0.5
 	mg_stow.append(-signf(mount.position.x) * 1.05 if door else 0.0)
 	mg_free = turret == null or not turret.is_ancestor_of(mount)
-
-
-## Every noted part on surface `from` put on `to`.
-func _swap_noted(from: Material, to: Material) -> void:
-	for parent: Node3D in _parts:
-		for pt: Array in _parts[parent]:
-			if Mats.base_of(pt[8] if pt[8] is Material else pt[1]) == from:
-				pt[8] = to
 
 
 ## The model is built: a part noted down on a node _merge_parts didn't reach

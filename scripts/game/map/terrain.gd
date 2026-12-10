@@ -357,38 +357,90 @@ static var _mud_last := PackedByteArray()
 func _make_biome() -> void:
 	var s := int(world.settings.get("seed", 1)) % 100000
 	# (the same seed on another size of map is other ground)
-	if s == _biome_seed and _biome_last != null and _mud_last.size() == base.size():
-		biome_img = _biome_last
-		base = _mud_last.duplicate()
-		return
-	var n := FastNoiseLite.new()
-	n.seed = s
-	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	n.frequency = 0.012
-	n.fractal_type = FastNoiseLite.FRACTAL_FBM
-	n.fractal_octaves = 4
-	biome_img = n.get_seamless_image(MapDims.BIOME, MapDims.BIOME, false, false, 0.1, true)
-	var bo := MapDims.BIOME / 2 - N / 2
-	if biome_img.get_format() == Image.FORMAT_L8:
+	if not (s == _biome_seed and _biome_last != null and _mud_last.size() == base.size()):
+		var made := _biome_for(s, N, MapDims.BIOME)
+		_biome_seed = s
+		_biome_last = made.image
+		_mud_last = made.mud
+	biome_img = _biome_last
+	base = _mud_last.duplicate()
+
+
+## The biome noise of a seed on a map `n` cells across, and the mud it lays:
+## the same every time for the same seed. Static and on its own values, so it
+## can be made on a worker (biome_later).
+class Biome:
+	var image: Image
+	var mud := PackedByteArray()
+
+
+static func _biome_for(s: int, n: int, size: int) -> Biome:
+	var made := Biome.new()
+	var noise := FastNoiseLite.new()
+	noise.seed = s
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.012
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4
+	made.image = noise.get_seamless_image(size, size, false, false, 0.1, true)
+	made.mud.resize(n * n)
+	var bo := (size >> 1) - (n >> 1)
+	if made.image.get_format() == Image.FORMAT_L8:
 		# (the noise's bytes read as they lie, a row at a time, not a million
 		# pixels asked for one by one: a grey above 0.725 is a byte of 185 or more)
-		var grey := biome_img.get_data()
-		var across := biome_img.get_width()
-		for z in N:
+		var grey := made.image.get_data()
+		var across := made.image.get_width()
+		for z in n:
 			var row := (z + bo) * across + bo
-			var at := z * N
-			for x in N:
+			var at := z * n
+			for x in n:
 				if grey[row + x] >= 185:
-					base[at + x] = MUD
+					made.mud[at + x] = MUD
 	else:
-		for z in N:
-			for x in N:
-				var b := biome_img.get_pixel(x + bo, z + bo).r
-				if b > 0.725:
-					base[z * N + x] = MUD
-	_biome_seed = s
-	_biome_last = biome_img
-	_mud_last = base.duplicate()
+		for z in n:
+			for x in n:
+				if made.image.get_pixel(x + bo, z + bo).r > 0.725:
+					made.mud[z * n + x] = MUD
+	return made
+
+
+static var _biome_job := -1
+static var _biome_made: Array[Biome] = [null]  # (the worker's slot)
+static var _biome_job_seed := -1
+
+
+## (main.gd, as a battle's loading screen comes up) Starts making the
+## battle's biome noise on a worker: most of a second of the frame that sets
+## the world up, otherwise, the loading screen frozen for it. True while it's
+## being made; call it each frame until false, and _make_biome finds it made.
+## (The map's size as World._ready takes it; a battle on an arena or a
+## mission's own map makes its own as before.)
+static func biome_later(settings: Dictionary) -> bool:
+	if _biome_job >= 0:
+		if not WorkerThreadPool.is_task_completed(_biome_job):
+			return true
+		WorkerThreadPool.wait_for_task_completion(_biome_job)
+		_biome_job = -1
+		var made := _biome_made[0]
+		_biome_made[0] = null
+		if made != null:
+			_biome_seed = _biome_job_seed
+			_biome_last = made.image
+			_mud_last = made.mud
+		return false
+	if OS.has_feature("nothreads") or String(settings.get("mission", "")) != "" or String(settings.get("scenario", "")) != "":
+		return false
+	var n := int(settings.get("map_size", 1024))
+	if not n in MapDims.SIZES:
+		return false
+	var s := int(settings.get("seed", 1)) % 100000
+	if s == _biome_seed and _biome_last != null and _mud_last.size() == n * n:
+		return false
+	_biome_job_seed = s
+	var slot := _biome_made
+	slot[0] = null
+	_biome_job = WorkerThreadPool.add_task(func() -> void: slot[0] = TerrainMap._biome_for(s, n, n), false, "The battle's biome noise")
+	return true
 
 
 func idx_of(p: Vector3) -> int:

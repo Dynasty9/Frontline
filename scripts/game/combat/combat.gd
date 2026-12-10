@@ -150,10 +150,6 @@ func man_on_line(from: Vector3, dir: Vector3, far: float, team: int, assist: flo
 	return [] if what == null else [best, what]
 
 
-func can_see(s: Soldier, e: Entity) -> bool:
-	return can_see_from(s.scan_eye(), e, s.get_exclude(), s._path_pending or not s.is_moving())
-
-
 func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true) -> bool:
 	var ex2 := ex + e.get_exclude()
 	var pts := e.exposed_points()
@@ -437,7 +433,7 @@ func throw_grenade_low(s: Soldier, pos: Vector3, fuse := 3.4) -> Projectile:
 	var from := s.position + Vector3(0, 1.45, 0) + Defs.dir_of(s.rotation.y) * 0.35
 	var t := clampf(Defs.flat(pos - from).length() / 11.0, 0.3, 0.75)
 	var v := (pos - from) / t + Vector3(0, 0.5 * Projectile.GRAVITY * t, 0)
-	return world.spawn("projectile", {"ptype": "frag", "team": s.team, "pos": from, "vel": v, "thrower": s.eid, "fuse": fuse})
+	return world.spawn("projectile", {"ptype": ProjectileKind.FRAG, "team": s.team, "pos": from, "vel": v, "thrower": s.eid, "fuse": fuse})
 
 
 func ballistic_vel(from: Vector3, to: Vector3) -> Vector3:
@@ -454,7 +450,7 @@ func fire_rocket(s: Soldier, t: Entity) -> void:
 		aim += t.velocity * (dist / 60.0)
 	aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.5, 0.5), world.rng.randf_range(-1, 1)) * dist * 0.025
 	var dir := (aim - from).normalized()
-	world.spawn("projectile", {"ptype": "rocket", "team": s.team, "pos": from, "vel": dir * 60.0, "thrower": s.eid})
+	world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": s.team, "pos": from, "vel": dir * 60.0, "thrower": s.eid})
 	world.fx_event([Fx.LAUNCH, from, dir, s.eid])
 
 
@@ -481,14 +477,14 @@ func fire_at(src: Soldier, from: Vector3, t: Entity, guided: bool) -> void:
 	var dist := from.distance_to(aim)
 	if guided:
 		var dir := ((aim - from).normalized() + Vector3(0, 0.3, 0)).normalized()
-		world.spawn("projectile", {"ptype": "atgm", "team": src.team, "pos": from, "vel": dir * 26.0, "thrower": src.eid, "tgt": t.eid, "target": aim})
+		world.spawn("projectile", {"ptype": ProjectileKind.ATGM, "team": src.team, "pos": from, "vel": dir * 26.0, "thrower": src.eid, "tgt": t.eid, "target": aim})
 		world.fx_event([Fx.LAUNCH, from, dir])
 	else:
 		if t is Vehicle:
 			aim += t.velocity * (dist / 90.0)
 		aim += Vector3(world.rng.randf_range(-1, 1), world.rng.randf_range(-0.3, 0.3), world.rng.randf_range(-1, 1)) * dist * 0.012
 		var dir2 := (aim - from).normalized()
-		world.spawn("projectile", {"ptype": "recoilless", "team": src.team, "pos": from, "vel": dir2 * 90.0, "thrower": src.eid})
+		world.spawn("projectile", {"ptype": ProjectileKind.RECOILLESS, "team": src.team, "pos": from, "vel": dir2 * 90.0, "thrower": src.eid})
 		world.fx_event([Fx.LAUNCH, from, dir2])
 	world.stat("at_launch")
 
@@ -740,7 +736,7 @@ func prot_at(p: Vector3, threats: Array, h: float) -> float:
 func _claimed(p: Vector3, s: Soldier) -> bool:
 	if s.squad:
 		for o in s.squad.members:
-			if o != s and o.life == Soldier.Life.ALIVE and Defs.flat(o.cover_pos - p).length() < 1.0 and (o.at_cover or o.goal_kind == "cover"):
+			if o != s and o.life == Soldier.Life.ALIVE and Defs.flat(o.cover_pos - p).length() < 1.0 and (o.at_cover or o.goal_kind == MoveGoal.COVER):
 				return true
 	for o in world.soldiers_near(p, 1.3):
 		if o == s or o.team != s.team or o.life != Soldier.Life.ALIVE:
