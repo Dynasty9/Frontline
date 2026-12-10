@@ -287,6 +287,7 @@ static func triangles(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMe
 
 ## Creates a MeshInstance3D child of `parent`.
 static func mi(parent: Node, mesh: Mesh, m: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
+	Mats.breathe()  # (a model built in slices hands back here: SlicedBuild)
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	n.material_override = m

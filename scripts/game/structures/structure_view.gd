@@ -616,6 +616,44 @@ static func intersects_view(midpoint: Vector3, extent: Vector3, planes: Array[Pl
 	return true
 
 
+## A piece whose model is being built a slice at a time (Structure.build_model_step):
+## one at a time, each frame's building going on with it before any other is begun.
+var _slicing: Structure = null
+## A frame's building of it at least (a piece's slice runs to its budget, or
+## to the next point it can hand back at).
+const SLICE_BUDGET_US := 3000
+
+
+## Once the battle is on, a piece's model is built a slice at a time, `until`
+## (usec) this frame: false if it isn't whole yet (it goes on next frame, and
+## shows once it is). While loading, or a piece that can't, at once (true).
+func _built_in_time(st: Structure, until: int) -> bool:
+	if not world.loaded or not is_instance_valid(st) or not st.can_slice_model():
+		return true
+	if st.build_model_step(maxi(until - Time.get_ticks_usec(), 500)):
+		return true
+	_slicing = st
+	return false
+
+
+## The piece being built in slices, on till `until`; shown once it's whole, if
+## it's still wanted then.
+func _go_on_slicing(until: int) -> void:
+	var st := _slicing
+	if not is_instance_valid(st) or st.gone:
+		_slicing = null
+		return
+	if not st.build_model_step(maxi(until - Time.get_ticks_usec(), 500)):
+		return
+	_slicing = null
+	if resident.has(st.eid) and not pending.has(st.eid):
+		st.set_view_active(true)
+		_fade_in(st)
+		_queue_draw_batch(st)
+	else:
+		st.set_view_active(st.view_active)  # (built now, but not wanted: kept out of sight)
+
+
 func _process(_dt: float) -> void:
 	var started := Time.get_ticks_usec()
 	if world.cam:
@@ -633,10 +671,13 @@ func _process(_dt: float) -> void:
 				var half_height := maxf(32.0, st.size.y) * 0.5
 				var extent := Vector3(st.radius + 4.0, half_height + 4.0, st.radius + 4.0)
 				if intersects_view(st.position + Vector3.UP * half_height, extent, planes):
-					if Time.get_ticks_usec() - started > VISIBLE_BUDGET_US:
+					if Time.get_ticks_usec() - started > VISIBLE_BUDGET_US or _slicing != null:
 						_vis_dirty = true  # the rest next frame (pending is nearest first)
 						break
 					_take(st.eid)
+					if not _built_in_time(st, started + VISIBLE_BUDGET_US):
+						_vis_dirty = true
+						break
 					# (fresh, or built and put away: either way it appears)
 					var appears := st.model == null or not st.view_active
 					st.set_view_active(true)
@@ -653,12 +694,16 @@ func _process(_dt: float) -> void:
 	# battle's pace: the frame is the street furniture's, the grass's and the
 	# light's, which the screen is waiting on then)
 	var budget := LOADING_BUDGET_US + world.load_spare_us if loading and not near_built else 2000
-	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget:
+	if _slicing != null:
+		_go_on_slicing(started + maxi(budget, SLICE_BUDGET_US))
+	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget and _slicing == null:
 		var id := order[head]
 		head += 1
 		var st: Structure = _take(id)
 		if is_instance_valid(st) and not st.gone and resident.has(id):
 			var needs_model := st.model == null
+			if not _built_in_time(st, started + maxi(budget, SLICE_BUDGET_US)):
+				break
 			var appears := needs_model or not st.view_active
 			st.set_view_active(true)
 			if appears:

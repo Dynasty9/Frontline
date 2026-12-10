@@ -125,16 +125,16 @@ func test_a_joining_players_street_furniture_is_built_as_it_goes() -> void:
 	whole.free()
 	later.free()
 
-	# A bench knocked down while its chunk is part built: the chunk is
-	# finished first (the fallen piece uses the same tools), then
-	# built again without it. One knocked down in a chunk not yet begun is
-	# simply left out when its turn comes.
+	# A bench knocked down while its chunk is part built: the chunk goes on
+	# where it was (the fallen piece is made with tools of its own), and is
+	# built again without it once it's whole. One knocked down in a chunk not
+	# yet begun is simply left out when its turn comes.
 	var hit := Decor.new()
 	hit.build(world, entries, true)
 	var chunk: Vector2i = hit._entries[1][4]
 	hit._chunk_begin(chunk)
 	hit._knock(1, Vector3.UP, Vector3.RIGHT)
-	check(not hit._cur_open and not hit._todo.has(chunk) and hit._dirty.has(chunk), "a chunk part built is finished, then built again without what fell")
+	check(hit._cur_open and hit._todo.has(chunk) and hit._dirty.has(chunk), "a chunk part built goes on, to be built again without what fell")
 	var other := -1
 	for i in hit._entries.size():
 		if hit._entries[i][0] == "bench" and hit._entries[i][4] != chunk:
@@ -144,4 +144,42 @@ func test_a_joining_players_street_furniture_is_built_as_it_goes() -> void:
 	hit._knock(other, Vector3.UP, Vector3.RIGHT)
 	check(hit._todo.has(waiting) and not hit._dirty.has(waiting) and not hit._chunks.has(waiting), "a chunk still waiting is built without it when its turn comes")
 	hit.free()
+	world.free()
+
+
+## A damaged chunk is built again a frame's worth at a time, out of sight,
+## the old one standing till the new one is whole and takes over in one
+## frame: the same chunk a host would build without what fell.
+func test_a_damaged_chunk_is_built_again_without_a_hitch() -> void:
+	var world := World.new()
+	world.srv = false
+	world.has_view = false
+	world.loaded = true
+	var entries := _street_furniture()
+	var hit := Decor.new()
+	hit.build(world, entries)
+	var key: Vector2i = hit._entries[1][4]
+	var old: Node3D = hit._chunks[key]
+	hit._knock(1, Vector3.UP, Vector3.RIGHT)
+	check(hit._dirty.has(key) and hit._chunks[key] == old and not old.is_queued_for_deletion(), "nothing is built in the knock itself")
+	hit._dirty.erase(key)
+	hit._chunk_begin(key)
+	var frames := 0
+	while not hit._chunk_run(Time.get_ticks_usec() + 1) and frames < 10000:
+		check(hit._cur_open and not old.is_queued_for_deletion() and not (hit._chunks[key] as Node3D).visible, "the old chunk stands while the new one is built out of sight (frame %d)" % frames)
+		frames += 1
+	check(frames > 1, "it took more than a frame (%d)" % frames)
+	check(not hit._cur_open, "the chunk is finished in the end")
+	check(old.is_queued_for_deletion() and (hit._chunks[key] as Node3D).visible, "then takes over from the old one")
+	var fresh := Decor.new()
+	fresh.build(world, entries)
+	fresh._knock(1, Vector3.UP, Vector3.RIGHT)
+	fresh._build_chunk(key)
+	var a := PackedInt32Array()
+	var b := PackedInt32Array()
+	_drawn(hit._chunks[key], a)
+	_drawn(fresh._chunks[key], b)
+	check(not a.is_empty() and a == b, "the chunk built again is the chunk without the bench (%s, %s)" % [a, b])
+	hit.free()
+	fresh.free()
 	world.free()
