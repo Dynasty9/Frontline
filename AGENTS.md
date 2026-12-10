@@ -112,6 +112,10 @@ CI (`.github/workflows/check.yml`) runs steps 1 to 3 on every push and pull requ
 - **A change worth showing leads with one clip, or a before and after** ([changelog/README.md](changelog/README.md), "Pictures and clips"): one silent WebM for anything that moves or plays differently, a matched before and after (two at most) for a change to how one view looks, one picture only when there's neither. No galleries, contact sheets, model sheets, test-stage or debug footage, or text burned into the picture. CI fails an entry with more.
 - **Render what players see on a real graphics card, never in the cloud or in software.** Clips and pictures for the changelog and the pull request are recorded on the reference PC (RTX 3090, Forward+, High) with `tools/launch.py look`, through Remote Control or by asking for it, and the presentation record says so in `rendered_on`; `tools/showcase/audit.py` fails a new entry whose media names llvmpipe, lavapipe, a cloud machine or (without a stated reason) the Compatibility renderer. Cloud renders are only for checking your own work. If you can't reach a GPU, ship the entry as text and say in the pull request that its clip is still to be recorded. Show the same clip or before and after in the pull request description: `python3 tools/showcase/pr_media.py <entry>` prints markdown pinned to the pushed commit; send the description as a file and check its pictures render (steps in [changelog/README.md](changelog/README.md#showing-it-in-the-pull-request)).
 
+### Performance work
+
+For a stutter, a slow frame or any speed-up, read [.agents/skills/tracy-profiling/SKILL.md](.agents/skills/tracy-profiling/SKILL.md): profile with the Tracy build of Godot to find what a spike is made of before changing anything, and prove a fix with a before and after captured the same way.
+
 ### Presenting changes
 
 For changelog and PR presentation, read [.agents/skills/changelog-presentation/SKILL.md](.agents/skills/changelog-presentation/SKILL.md).
