@@ -36,7 +36,7 @@ const SPREAD := 0.08
 
 ## The shaders' side (Mats.MELT_GLSL): snow_melted(p, rag), how far the snow
 ## at `p` has melted, 0 (lying) to 1 (bare).
-const GLSL := Mats.MELT_GLSL
+static var GLSL: String = Mats.MELT_GLSL
 
 var atmo  # Atmosphere (null in a test)
 ## [x, z, reach, melt, reach it spreads to, key (0: left behind), owner, warmed
