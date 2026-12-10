@@ -521,11 +521,16 @@ func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Co
 		puff(p + Vector3(0, 0.4 * k, 0), v, 0.45 * k, randf_range(1.2, 1.9) * k, randf_range(2.4, 3.2), col, FALL_DRAG, 0.0, 9.8, 0.6, randf_range(0.0, 0.08))
 	# And the rain of grit out of it: thrown up with the column, falling back
 	# through and round it, still coming down after the column has thinned.
-	for i in int((26.0 + 22.0 * k) * q):
+	# (dark: grit's colour goes to the shader as it stands, and a soil colour
+	# chosen by eye draws as pale streaks in Forward+'s linear light; short
+	# streaks, or the falling grit reads as rain)
+	var grit_col := SOIL_GRIT * 0.7 if Vfx.gl else (SOIL_GRIT * 0.7).srgb_to_linear()
+	grit_col.a = 0.9
+	for i in int((16.0 + 14.0 * k) * q):
 		var a := randf() * TAU
 		var out := Vector3(cos(a), 0.0, sin(a)) * randf_range(0.5, 3.5) * k
 		var v := out + Vector3.UP * _launch_speed(height * randf_range(0.4, 1.0), 0.8) + lean * 10.0
-		grit(p + Vector3(0, 0.2, 0) + _jit(0.3 * k), v, randf_range(2.2, 3.4), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.9), randf_range(0.03, 0.06) * k, 0.06, 0.8, gy, randf_range(0.0, 0.1))
+		grit(p + Vector3(0, 0.2, 0) + _jit(0.3 * k), v, randf_range(2.2, 3.4), grit_col, randf_range(0.025, 0.045) * k, 0.015, 0.8, gy, randf_range(0.0, 0.1))
 
 
 ## When the column has fallen and the cloud has gone, its finest dust is

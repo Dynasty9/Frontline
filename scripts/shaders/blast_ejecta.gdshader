@@ -55,7 +55,10 @@ void fragment() {
 	float shape = 1.0 - smoothstep(0.15, 0.95, edge + (noise.g - 0.5) * 0.6);
 	shape *= smoothstep(0.0, 0.08, UV.y) * smoothstep(0.0, 0.22, 1.0 - UV.y);
 	float breakup = smoothstep(0.1 + progress * mix(0.45, 0.3, step(0.001, hold)), 0.65, noise.r * 0.6 + noise.b * 0.4);
-	shape *= mix(0.55 + 0.45 * noise.r, breakup, smoothstep(0.02, 0.48, progress));
+	// (a column's sheets stay solid earth most of their climb, and only
+	// thin to rags as they fall; a jet's spray breaks up at once)
+	float torn = hold > 0.0 ? smoothstep(0.2, 0.95, progress) : smoothstep(0.02, 0.48, progress);
+	shape *= mix(0.55 + 0.45 * noise.r, breakup, torn);
 	float opacity = shape * tint.a * smoothstep(0.0, 0.035, progress) * (1.0 - smoothstep(max(0.25, hold), 1.0, progress));
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, NDC_Z(texture(depth_tex, SCREEN_UV).r), 1.0);
 	opacity *= clamp((-scene.z / scene.w + VERTEX.z) / 0.15, 0.0, 1.0);
