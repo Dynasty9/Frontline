@@ -281,13 +281,110 @@ func _take(id: int) -> Structure:
 		_pending_cells.erase(cell)
 	return st
 
+
+## The loading screen waits for the scenery within this much of the camera's
+## focus that stands in view (or close round it, all ways), built; what
+## stands farther off is built over the battle's first seconds, nearest first, as
+## scenery that comes into view always is. Some two pieces in five of a town in
+## view stood farther than this, and building them all held the loading screen
+## up for seconds over buildings a few pixels high.
+const LOAD_NEAR := 200.0
+## ...and all round it within this, in view or not (the camera may turn).
+const LOAD_RING := 60.0
+
+
+## (FL_DEBUG_LOAD) what warming last waited on
+var why := ""
+## (loading) Everything the loading screen waits for here is built (warming).
+var near_built := false
+
+
 func warming() -> bool:
-	if center == Vector2i(-999, -999) or not pending.is_empty() or not _prime.is_empty():
+	var waits := _warming()
+	near_built = not waits
+	return waits
+
+
+func _warming() -> bool:
+	if center == Vector2i(-999, -999) or not _prime.is_empty():
+		why = "the big buildings"
 		return true
-	for cell: Variant in _draw_waiting:
-		if cell is Vector2i:
-			return true  # (a later block's stragglers may wait for company for good)
+	var focus := _load_focus()
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var planes: Array[Plane] = []
+	if camera != null:
+		planes = camera.get_frustum()
+	for st: Structure in pending.values():
+		if not is_instance_valid(st):
+			continue
+		var d := Vector2(st.position.x - focus.x, st.position.z - focus.y).length()
+		if d < LOAD_RING:
+			why = "pieces close round"
+			return true
+		if d < LOAD_NEAR:
+			var half_height := maxf(32.0, st.size.y) * 0.5
+			if planes.is_empty() or intersects_view(st.position + Vector3.UP * half_height, Vector3(st.radius + 4.0, half_height + 4.0, st.radius + 4.0), planes):
+				why = "pieces in view"
+				return true
+	# (not the blocks still to be merged: till a block is, its pieces stand
+	# drawn on their own, and its merged meshes look just as they did. Waiting
+	# for them was seven seconds of a nine-second tail, for draw calls.)
 	return false
+
+
+## Scenery built once the battle is under way (what stood beyond LOAD_NEAR,
+## or comes into view as the camera moves) fades in over FADE_MS rather than
+## appearing between one frame and the next. Its block waits to be merged
+## till it has (it counts as still to be built: _pending_cells), so the
+## merged block never stands in for a piece half faded in.
+const FADE_MS := 600.0
+## FL_NO_FADE=1: pieces appear at once, as they used to (to compare).
+static var _fade_on := not OS.has_environment("FL_NO_FADE")
+var _fading := {}  # eid -> [structure, when it began (msec), its draw cell, [part, its own transparency]...]
+
+
+func _fade_in(st: Structure) -> void:
+	if not world.loaded or not _fade_on or st.model == null or _fading.has(st.eid):
+		return
+	var parts: Array = []  # [part, the transparency it has of its own]
+	var stack: Array[Node] = [st.model]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		var gi := node as GeometryInstance3D
+		if gi != null and gi.transparency < 1.0:
+			parts.append([gi, gi.transparency])
+			gi.transparency = 1.0
+	var cell := _draw_cell(st)
+	_pending_cells[cell] = int(_pending_cells.get(cell, 0)) + 1
+	_fading[st.eid] = [st, Time.get_ticks_msec(), cell, parts]
+
+
+func _fade_step() -> void:
+	var now := Time.get_ticks_msec()
+	for id: int in _fading.keys():
+		var entry: Array = _fading[id]
+		var f := clampf((now - int(entry[1])) / FADE_MS, 0.0, 1.0)
+		var done := f >= 1.0 or not is_instance_valid(entry[0]) or (entry[0] as Structure).gone or (entry[0] as Structure).model == null
+		var shown := 1.0 if done else f * f * (3.0 - 2.0 * f)
+		for part: Array in entry[3]:
+			# (a part the piece has since dropped is gone: test it before typing it)
+			if is_instance_valid(part[0]):
+				(part[0] as GeometryInstance3D).transparency = lerpf(1.0, float(part[1]), shown)
+		if done:
+			_fading.erase(id)
+			var cell: Vector2i = entry[2]
+			var waiting := int(_pending_cells.get(cell, 0)) - 1
+			if waiting > 0:
+				_pending_cells[cell] = waiting
+			else:
+				_pending_cells.erase(cell)
+
+
+## Where the camera looks as the battle loads (on the ground, x and z).
+func _load_focus() -> Vector2:
+	var at: Vector3 = world.cam.focus_pos if world.cam else Vector3.ZERO
+	return Vector2(at.x, at.z)
 
 
 ## (loading) The pieces still waiting, nearest the camera first: since the
@@ -540,7 +637,11 @@ func _process(_dt: float) -> void:
 						_vis_dirty = true  # the rest next frame (pending is nearest first)
 						break
 					_take(st.eid)
+					# (fresh, or built and put away: either way it appears)
+					var appears := st.model == null or not st.view_active
 					st.set_view_active(true)
+					if appears:
+						_fade_in(st)
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
 		_prime_next()
@@ -548,14 +649,20 @@ func _process(_dt: float) -> void:
 		_sort_waiting()
 	var count := 0
 	var loading := not world.loaded
-	var budget := LOADING_BUDGET_US + world.load_spare_us if loading else 2000
+	# (once what the loading screen waits for is built, the rest goes at the
+	# battle's pace: the frame is the street furniture's, the grass's and the
+	# light's, which the screen is waiting on then)
+	var budget := LOADING_BUDGET_US + world.load_spare_us if loading and not near_built else 2000
 	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget:
 		var id := order[head]
 		head += 1
 		var st: Structure = _take(id)
 		if is_instance_valid(st) and not st.gone and resident.has(id):
 			var needs_model := st.model == null
+			var appears := needs_model or not st.view_active
 			st.set_view_active(true)
+			if appears:
+				_fade_in(st)
 			_queue_draw_batch(st)
 			if needs_model:
 				count += 1
@@ -573,12 +680,21 @@ func _process(_dt: float) -> void:
 	if not _draw_broken.is_empty() and Time.get_ticks_msec() >= _settle_next_ms:
 		_settle_next_ms = Time.get_ticks_msec() + 1000
 		_requeue_settled()
+	if not _fading.is_empty():
+		_fade_step()
 	var merging := Time.get_ticks_usec()
+	if World.load_prof:
+		World.lacc("scenery view: requesting+building", started)
 	merge_ready_blocks()
+	if World.load_prof:
+		World.lacc("scenery view: merging blocks", merging)
 	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
 		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), world.time])
 	world.vp("scenery construction", started)
+	var vstart := Time.get_ticks_usec()
 	_build_vehicles()
+	if World.load_prof:
+		World.lacc("scenery view: vehicle models (cars/wrecks)", vstart)
 
 
 ## The changed pieces left alone long enough, back in line to be merged.
@@ -951,29 +1067,29 @@ func unmerged_reasons() -> Dictionary:
 	for st in world.structures:
 		if not is_instance_valid(st) or st.gone or st.model == null or not st.view_active or not (st.skind in BATCHED_KINDS) or _draw_members.has(st.eid):
 			continue
-		var why := "other"
+		var reason := "other"
 		if _draw_broken.has(st.eid):
-			why = "changed"
+			reason = "changed"
 		elif st.team >= 0:
-			why = "owned"
+			reason = "owned"
 		elif not st.built:
-			why = "unbuilt"
+			reason = "unbuilt"
 		elif st.burnt or st.burn > 0.0:
-			why = "burning"
+			reason = "burning"
 		elif st._char > 0.0:
-			why = "scorched"
+			reason = "scorched"
 		elif st.toss != null:
-			why = "tossed"
+			reason = "tossed"
 		elif _draw_waiting.has(_draw_cell(st)) or _draw_waiting.has(Vector3i(_draw_cell(st).x, _draw_cell(st).y, int(_late_blocks.get(_draw_cell(st), 0)) + 1)):
-			why = "waiting"
+			reason = "waiting"
 		else:
 			for m in st.model.find_children("*", "MeshInstance3D", true, false):
 				var mesh := (m as MeshInstance3D).mesh
 				for i in (mesh.get_surface_count() if mesh else 0):
 					var mat := (m as MeshInstance3D).get_active_material(i) as ShaderMaterial
 					if mat and mat.get_shader_parameter("local_space") == true:
-						why = "local_space"
+						reason = "local_space"
 		var row: Dictionary = out.get(st.skind, {})
-		row[why] = int(row.get(why, 0)) + 1
+		row[reason] = int(row.get(reason, 0)) + 1
 		out[st.skind] = row
 	return out

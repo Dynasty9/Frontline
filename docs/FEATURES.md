@@ -1746,7 +1746,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm, HEMTT Praetorian), Urban Armour
     Packages (Slammer UP with its active protection, Rhino UP) Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
     Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea).
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea). Last, each
+    side's special weapons step (Nuclear Release / CSAT Special Weapons) puts its tactical nuclear strike on call.
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
@@ -1916,6 +1917,38 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     enemy), **155 mm artillery** (eight heavy shells, visible arcs and a tearing whistle).
   - Rebels: **To-199 Neophron** strafe, **To-201 Shikra** bomb run, **Y-32 Xi'an** gunship orbit, **rocket barrage**
     (sixteen rockets) and **mortar barrage** (twelve rounds).
+  - **Tactical nuclear strike** (`Nuke`, `NukeFx`): the Coalition's **Tactical Nuclear Strike** and the Rebels' **CSAT
+    Tactical Nuclear Strike**, each locked behind the last step of its side's land branch (Nuclear Release / CSAT
+    Special Weapons: 600 supply, two minutes, after Armoured Warfare / Armour Shipments), then 900 supply every
+    fifteen minutes. A ballistic missile from 900 m behind the lines, ten seconds out, with both sides warned at
+    once over the radio and a red ring on the map and the ground (100 m) counting it down. The burst: inside
+    30 m nothing in the open lives and every vehicle and building goes; out to 75 m men take 55-450 damage (a
+    third of it in a trench, under half behind a wall), light vehicles are wrecked and armour battered, buildings
+    holed and flattened, cars thrown, drones knocked down, grass and timber set alight; out to 170 m everyone is
+    suppressed and flinches, and every squad within 340 m loses morale. HQ depots, town dumps and bridges are
+    battered to 40% at worst, never destroyed. It leaves 85 m of fallout for two and a half minutes: anyone on it
+    (not inside a vehicle or below ground) is dosed every two seconds, worst at ground zero and in the first
+    minute. Every squad inside the warning ring or the fallout drops what it's doing and runs straight out
+    (`SquadBrain.nuke_on_us`, drill "nuke"; no assault or dugout keeps it there), then goes back to its order
+    unless that's on hot ground; the danger maps make every route avoid both zones. The AI commander researches it
+    late (tier 4) and fires it only on a dozen or more enemies' worth (armour and strongpoints counting more) with
+    none of its own men, vehicles or bases within 120 m (`CommanderAI._nuke`). The look: a flash that whites out
+    the screen for a blink and lights the field, then one ray-marched volume (`nuke_volume.gdshader`): the fireball
+    swelling and lifting as it cools from white through orange to smoke, turning into a billowing cap that rolls
+    round itself over a glowing underside, the stem it draws up, the base surge of dust and the shock shell racing out,
+    a violet glow in the air round the fireball for its first second or two (the burst's gamma rays ionising it),
+    a low wall of dust thrown up where the shock wave crosses the ground, a smooth veil of ice over the cap for its
+    first seconds and a ragged collar of condensation round the stem, the dust inside the surge settling out over
+    the next quarter-minute, a grey curtain of fallout trailing downwind out of the cap, then a brown pall of dust
+    that hazes and dulls the whole field for a minute or two (`Atmosphere.fallout_haze`), the grass burnt off round
+    ground zero and scorched far beyond it, trees blown down out to 1.6 times the blast ring, the long roll of the
+    bang and the ground shaking when the sound arrives. Inside the blast ring nothing is left standing
+    (`Nuke._raze`): what of a house the blast didn't bring down is swept to low heaps of rubble, cars to burnt-out
+    wrecks. Radiation itself can't be seen, so it's shown as a game shows it: the fallout and the poisoned ground it
+    settles on glow a sickly green (hottest at the middle, cooling over the minutes), the edges of the screen tinge
+    green while the camera is over it, and a Geiger counter ticks faster the hotter it is. Scenario `nuke`: a hamlet
+    round ground zero (houses, parked cars, a few vehicles, trees) to show what it does; `FL_DEBUG_NUKE_CAM=1` flies
+    the changelog clip's camera.
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.

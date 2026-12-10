@@ -44,28 +44,28 @@ func _run() -> void:
 		await _wait(0.2)
 	await _wait(1.0)
 	var step := 0
-	for round in 6:
-		var w := _world()
-		if w == null:
+	for turn: int in 6:
+		var tw := _world()
+		if tw == null:
 			break
-		var hosting: bool = w.srv
-		_orders(w, step)
+		var hosting: bool = tw.srv
+		_orders(tw, step)
 		step += 1
-		if round == 1:
-			w.coop.ping("attack", _own_centroid(w) + Vector3(31.337, 0, -47.123))
+		if turn == 1:
+			tw.coop.ping("attack", _own_centroid(tw) + Vector3(31.337, 0, -47.123))
 			pings += 1
-		if round == 2 and not hosting:
+		if turn == 2 and not hosting:
 			LocalServer.set_speed(2.0)
-		if round == 2 and hosting:
+		if turn == 2 and hosting:
 			Engine.time_scale = 2.0
-		if round == 3:
+		if turn == 3:
 			if hosting:
 				Engine.time_scale = 1.0
 			else:
 				LocalServer.set_speed(1.0)
-				_fly(w)
-		if round == 0 and not hosting:
-			_hands(w)
+				_fly(tw)
+		if turn == 0 and not hosting:
+			_hands(tw)
 		await _wait(3.0)
 	var w := _world()
 	if w and w.srv:

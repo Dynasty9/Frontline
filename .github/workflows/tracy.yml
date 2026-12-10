@@ -1,0 +1,155 @@
+# Godot compiled with the Tracy profiler, and a battle profiled with it.
+#
+# The engine is built once per Godot and Tracy version (pinned below) for
+# Linux and Windows and cached; each is kept as an artifact with Tracy's
+# command-line tools (tracy-capture, tracy-csvexport), so anyone can download
+# it and run tools/tracy_run.py. Then a stress battle runs under Tracy here
+# and its capture (open it in the Tracy app) and summary are uploaded.
+#
+# Runs nightly, by hand (Actions > Tracy > Run workflow), and when a change to
+# this file lands on main. Never on pull requests: building the engine takes
+# over half an hour (the Windows build alone ~35 min), and a pull request's
+# runners are better spent on its tests. To try a change to it, run it by hand
+# on the branch once it's on main.
+name: Tracy
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/tracy.yml
+
+env:
+  GODOT_REF: 4.7.2-stable
+  TRACY_REF: v0.13.0
+  # bump to rebuild with the same versions (a change to the build flags)
+  BUILD_REV: "1"
+  # (no Direct3D 12 or screen-reader driver: each needs an SDK fetched first,
+  # and the game runs on Vulkan)
+
+concurrency:
+  group: tracy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Build (Linux)
+    # (24.04: on 26.04's toolchain Godot 4.7.2's embree fails to link)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Restore the build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-tracy
+          key: tracy-godot-linux-${{ env.GODOT_REF }}-${{ env.TRACY_REF }}-${{ env.BUILD_REV }}
+
+      - name: Build Godot and Tracy's tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config cmake libx11-dev libxcursor-dev libxinerama-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev \
+            libwayland-dev libdbus-1-dev libfontconfig-dev libspeechd-dev
+          pip install scons
+          git clone -q --depth 1 -b "$TRACY_REF" https://github.com/wolfpld/tracy.git ~/tracy
+          git clone -q --depth 1 -b "$GODOT_REF" https://github.com/godotengine/godot.git ~/godot-src
+          cd ~/godot-src
+          scons platform=linuxbsd target=editor optimize=speed debug_symbols=yes accesskit=no \
+            profiler=tracy profiler_path="$HOME/tracy" -j"$(nproc)"
+          mkdir -p ~/godot-tracy
+          cp bin/godot.linuxbsd.editor.x86_64 ~/godot-tracy/godot
+          for t in capture csvexport; do
+            cmake -B ~/tracy/$t/build -S ~/tracy/$t -DCMAKE_BUILD_TYPE=Release
+            cmake --build ~/tracy/$t/build --parallel "$(nproc)"
+            cp ~/tracy/$t/build/tracy-$t ~/godot-tracy/
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-tracy-linux
+          path: ~/godot-tracy
+          retention-days: 30
+
+  windows:
+    name: Build (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Restore the build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-tracy
+          key: tracy-godot-windows-${{ env.GODOT_REF }}-${{ env.TRACY_REF }}-${{ env.BUILD_REV }}
+
+      - name: Build Godot and Tracy's tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install scons
+          git clone -q --depth 1 -b "$TRACY_REF" https://github.com/wolfpld/tracy.git ~/tracy
+          git clone -q --depth 1 -b "$GODOT_REF" https://github.com/godotengine/godot.git ~/godot-src
+          cd ~/godot-src
+          scons platform=windows target=editor optimize=speed debug_symbols=yes d3d12=no accesskit=no \
+            profiler=tracy profiler_path="$(cygpath -m "$HOME/tracy")" -j"$NUMBER_OF_PROCESSORS"
+          mkdir -p ~/godot-tracy
+          cp bin/godot.windows.editor.x86_64.exe ~/godot-tracy/godot.exe
+          cp bin/godot.windows.editor.x86_64.pdb ~/godot-tracy/ 2>/dev/null || true
+          cp bin/godot.windows.editor.x86_64.console.exe ~/godot-tracy/godot.console.exe 2>/dev/null || true
+          for t in capture csvexport; do
+            cmake -B ~/tracy/$t/build -S ~/tracy/$t -DCMAKE_BUILD_TYPE=Release
+            cmake --build ~/tracy/$t/build --config Release --parallel
+            cp ~/tracy/$t/build/Release/tracy-$t.exe ~/godot-tracy/
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-tracy-windows
+          path: ~/godot-tracy
+          retention-days: 30
+
+  battle:
+    name: Profile a battle
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/changelog/
+            !/docs/
+            !/web/
+            !/design/
+            !/installer/
+      # (the stock Godot imports the project and builds the extension, as in check.yml)
+      - uses: ./.github/actions/godot
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: godot-tracy-linux
+          path: ~/godot-tracy
+
+      - name: A stress battle under Tracy
+        run: |
+          chmod +x ~/godot-tracy/*
+          python3 tools/tracy_run.py --tracy-dir ~/godot-tracy --out build/tracy/stress -- \
+            {godot} --headless --path . -- --scenario=stress --units=300 --stress-mode=combat --quit-after=40
+          { echo '```'; cat build/tracy/stress/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tracy-stress-capture
+          path: build/tracy/stress
+          retention-days: 14

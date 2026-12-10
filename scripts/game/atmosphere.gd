@@ -104,6 +104,10 @@ static func pick_mood(settings: Dictionary) -> String:
 			pick = MOODS.keys()[0]
 	return pick
 var env: Environment
+## 0..1: the dust a nuclear burst has left hanging over the field (NukeFx)
+var fallout_haze := 0.0
+var _pall_on := false
+var _pall_sat := 1.0  # the saturation the pall drains (restored when it's gone)
 var we: WorldEnvironment
 var sun: DirectionalLight3D
 var rim: DirectionalLight3D
@@ -2733,6 +2737,22 @@ func _apply_haze(distance: float) -> void:
 	env.volumetric_fog_density = by_mood(VOLUME_FOG, 0.0011) * VOLUME_STRENGTH * volume_k
 	if air:
 		air.apply_env(env)
+	# after a nuclear burst: a brown pall of dust over everything for a minute or two
+	if fallout_haze > 0.001:
+		var pall := Color(0.6, 0.47, 0.34)
+		env.fog_density += 0.00045 * fallout_haze
+		env.fog_light_color = env.fog_light_color.lerp(pall, 0.45 * fallout_haze)
+		env.volumetric_fog_density += 0.0005 * fallout_haze
+		env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55).lerp(pall, 0.5 * fallout_haze)
+		# (and drains the colour out of the land: a dead, dun world)
+		if not _pall_on:
+			_pall_sat = env.adjustment_saturation
+		env.adjustment_saturation = _pall_sat * (1.0 - 0.35 * fallout_haze)
+		_pall_on = true
+	elif _pall_on:
+		_pall_on = false
+		env.volumetric_fog_albedo = (_d.fog as Color).lerp(Color(0.9, 0.9, 0.9), 0.55)
+		env.adjustment_saturation = _pall_sat
 
 
 ## Builds the road strip mesh for a team (called by World when roads change).
@@ -3024,7 +3044,7 @@ var _forest_planting: DistantForest.Planting
 ## Whether something the first view needs is still being made (the loading
 ## screen stays up for it: the far woods never pop in over the hills).
 func warming() -> bool:
-	return _forest_planting != null or (riprap_view != null and riprap_view.warming())
+	return _forest_planting != null or (riprap_view != null and riprap_view.warming()) or (light_probes != null and light_probes.warming(StructureView.LOAD_NEAR))
 
 
 ## The planting, done, becomes the forest: lit and hazed as the ground is now.

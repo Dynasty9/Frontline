@@ -170,9 +170,13 @@ var _cur_wires := PackedVector3Array()  # the wires between the poles, kept asid
 
 
 func _chunk_begin(key: Vector2i) -> void:
+	# (a chunk new to the view once the battle is on is kept out of sight till
+	# it's whole, then faded in: a damaged one built again just takes over)
+	_cur_fade = not _chunks.has(key) and world != null and world.loaded and StructureView._fade_on
 	if _chunks.has(key):
 		(_chunks[key] as Node3D).queue_free()
 	var n := Node3D.new()
+	n.visible = not _cur_fade
 	add_child(n)
 	_chunks[key] = n
 	_glow = SurfaceTool.new()
@@ -206,6 +210,8 @@ func _chunk_run(until: int) -> bool:
 			_cur_open = false
 			_cur_node = null
 			_chunk_lights[key] = _lights
+			if _cur_fade:
+				_fade_in(n)
 			return true
 	while _cur_i < items.size():
 		if until >= 0 and Time.get_ticks_usec() >= until:
@@ -258,6 +264,41 @@ static func _finish_fine(fine: Node3D) -> void:
 		mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF  # dissolve, not pop
 
 
+## A new chunk, whole now, shown and faded in (it was kept out of sight
+## while it was built: see _chunk_begin).
+func _fade_in(n: Node3D) -> void:
+	_cur_fade = false
+	var parts: Array = []  # [part, the transparency it has of its own]
+	var stack: Array[Node] = [n]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		var gi := node as GeometryInstance3D
+		if gi != null and gi.transparency < 1.0:
+			parts.append([gi, gi.transparency])
+			gi.transparency = 1.0
+	n.visible = true
+	_fading.append([Time.get_ticks_msec(), parts])
+
+
+## Chunks fading in (see _chunk_begin): [when it began (msec), [part, its own transparency]...].
+var _fading: Array = []
+var _cur_fade := false
+
+
+func _fade_step() -> void:
+	var now := Time.get_ticks_msec()
+	for i in range(_fading.size() - 1, -1, -1):
+		var entry: Array = _fading[i]
+		var f := clampf((now - int(entry[0])) / StructureView.FADE_MS, 0.0, 1.0)
+		var shown := f * f * (3.0 - 2.0 * f)
+		for part: Array in entry[1]:
+			if is_instance_valid(part[0]):
+				(part[0] as GeometryInstance3D).transparency = lerpf(1.0, float(part[1]), shown)
+		if f >= 1.0:
+			_fading.remove_at(i)
+
+
 # --- what a joining player builds as it comes into view -----------------------------------
 
 ## A joining player's chunks still to be built. Building the whole map's held
@@ -279,6 +320,14 @@ var _chunk_hi := {}
 const LOADING_BUDGET_US := 12000  # a frame's building behind the loading screen (StructureView's)
 const VISIBLE_BUDGET_US := 6000  # of chunks in view
 const IDLE_BUDGET_US := 2000  # of the rest
+
+
+## A frame's building while the battle loads: StructureView's share, till
+## the scenery the loading screen waits for is built, then most of the frame.
+func _loading_budget() -> int:
+	if world.structure_view != null and world.structure_view.near_built:
+		return LOADING_BUDGET_US * 3
+	return LOADING_BUDGET_US
 
 
 ## (loading) Whether chunks the camera sees are still to be built.
@@ -344,7 +393,7 @@ func _build_some() -> void:
 		var seen := _view_n > 0
 		if loading and not seen and not _cur_open:
 			return  # (the rest once the battle is on)
-		var until := t0 + (LOADING_BUDGET_US if loading else (VISIBLE_BUDGET_US if seen else IDLE_BUDGET_US))
+		var until := t0 + (_loading_budget() if loading else (VISIBLE_BUDGET_US if seen else IDLE_BUDGET_US))
 		if not _cur_open:
 			if _order.is_empty() or Time.get_ticks_usec() >= until:
 				return
@@ -450,12 +499,21 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 
 
 func _process(dt: float) -> void:
+	var lt := Time.get_ticks_usec()
+	_process_inner(dt)
+	if World.load_prof:
+		World.lacc("street furniture (decor)", lt)
+
+
+func _process_inner(dt: float) -> void:
 	_mood_t -= dt
 	if _mood_t <= 0.0:
 		_mood_t = 1.0
 		if world and world.atmo and world.atmo.light_rev != _rev:
 			_rev = world.atmo.light_rev
 			_apply_mood()
+	if not _fading.is_empty():
+		_fade_step()
 	if not _todo.is_empty():
 		var t0 := Time.get_ticks_usec()
 		_build_some()

@@ -102,8 +102,8 @@ func observe(w: World, team: int) -> Dictionary:
 	var hq: Structure = r.depots[team]
 	var ehq: Structure = r.depots[enemy]
 	return {"t": snappedf(w.time, 0.1), "winner": w.winner, "team": team, "side": Defs.TEAM_NAMES[team], "map_half": MapDims.HALF,
-		"supply": r.supply_total(team), "income": r.income(team), "hq": _xz(hq.position) if hq else null,
-		"enemy_hq": _xz(ehq.position) if ehq else null, "upgrades": r.upgrades[team].keys(),
+		"supply": r.supply_total(team), "income": r.income(team), "hq": (_xz(hq.position) as Variant) if hq else null,
+		"enemy_hq": (_xz(ehq.position) as Variant) if ehq else null, "upgrades": r.upgrades[team].keys(),
 		"squads": squads, "vehicles": vehicles, "structures": mine, "towns": towns, "support": support,
 		"enemy": {"soldiers": foes, "vehicles": foe_veh, "structures": _seen[team].values()}}
 

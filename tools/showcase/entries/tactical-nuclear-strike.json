@@ -1,0 +1,37 @@
+{
+  "entry": "changelog/unreleased/tactical-nuclear-strike.md",
+  "summary": "A researchable tactical nuclear strike: a ten-second warning for both sides, a fireball, blast and fallout, squads that run from it, and a mushroom cloud.",
+  "medium": "motion",
+  "stage": "The nuke scenario (seed 1): a hamlet round ground zero. The clip's camera (FL_DEBUG_NUKE_CAM) starts 230 m out for the flash and shock, pulls back for the cloud and comes down over the razed, glowing ground",
+  "rationale": "A new effect that is all motion, and what it does to the things it hits: the clip shows the flash and violet ionisation glow, the shock wave over the hamlet, the cloud, the fallout, and the hamlet razed to rubble under a green glow of radiation.",
+  "source_ref": "claude/project-thread-v8c39j (fifth look pass: razed ground, green radiation glow); Godot 4.7.2 Forward+, High preset, RTX 3090",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+ on an RTX 3090, High preset (tools/launch.py look), 1600x900 at 30 fps",
+    "scenario": "--scenario=nuke --seed=1 --nohud --focus=0,-40 --cam-yaw=0.6, FL_DEBUG_NUKE_CAM=1 --zoom=230 --pitch=9",
+    "video": "Movie writer, 30 s, muted, VP9 at 1.5 Mbit/s"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error; no SHADER ERROR in the stills, the clip or the benchmark runs",
+    "tests/nuke.test.mjs, the nuke row of tests/scenarios-air-sea.test.mjs, unit economy_rules and determinism pass",
+    "The cloud costs about 3 ms a frame at 1440p High on the RTX 3090 (two runs each with and without it, at 12, 17 and 25 s)"
+  ],
+  "limitations": [
+    "The dust wall is a fairly even band; the billows are soft rather than sharply sculpted.",
+    "The collar of condensation is a smooth, thin ring rather than a torn sheet.",
+    "The end of the clip is hazy: the settling dust and the fallout veil the rubble."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/tactical-nuclear-strike/nuke.webm",
+      "sha256": "ab9522c54b8f483ddc945bcb3f6fb9ba744cbc119667a55fd0c5d2d2f482ddce",
+      "caption": "Half a minute from just before the burst."
+    },
+    {
+      "file": "changelog/unreleased/tactical-nuclear-strike/nuke-poster.jpg",
+      "sha256": "516bc33c7f1db6f085f23f34a27faed299e9070bb978170c811894618bf5c011",
+      "caption": "The clip's poster, six seconds after the burst."
+    }
+  ],
+  "output": null,
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows"
+}

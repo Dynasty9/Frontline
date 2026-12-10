@@ -53,7 +53,7 @@
   "scripts/game/landform.gd": 7,
   "scripts/game/light_probes.gd": 7,
   "scripts/game/mapgen.gd": 59,
-  "scripts/game/mats.gd": 22,
+  "scripts/game/mats.gd": 21,
   "scripts/game/mission_director.gd": 20,
   "scripts/game/mission_list.gd": 3,
   "scripts/game/missions.gd": 86,

@@ -119,7 +119,7 @@ func get_props() -> Dictionary:
 func on_spawned() -> void:
 	if srv and is_shell():
 		target.y = maxf(target.y, world.ground_y(target))
-	if ptype in ["grad", "arty", "ac105", "ac40", "ac25"]:
+	if ptype in ["grad", "arty", "ac105", "ac40", "ac25", "nuke"]:
 		position = origin
 	if ptype == "ac130":
 		position = _ac_pos(life_t)  # where its run-in starts
@@ -176,7 +176,7 @@ func sim(dt: float) -> void:
 			_atgm(dt)
 		"sam":
 			_sam(dt)
-		"mortar", "mortar_smoke", "mortar_illum", "grad", "arty", "ac105", "ac40", "ac25":
+		"mortar", "mortar_smoke", "mortar_illum", "grad", "arty", "ac105", "ac40", "ac25", "nuke":
 			_shell()
 		"jet":
 			_jet(dt)
@@ -484,7 +484,7 @@ func shell_pos(k: float) -> Vector3:
 
 
 func is_shell() -> bool:
-	return ptype in ["mortar", "mortar_smoke", "mortar_illum", "grad", "arty", "ac105", "ac40", "ac25"]
+	return ptype in ["mortar", "mortar_smoke", "mortar_illum", "grad", "arty", "ac105", "ac40", "ac25", "nuke"]
 
 
 ## Mortar shells follow a fixed high arc to their (already scattered) impact point.
@@ -501,6 +501,10 @@ func _shell() -> void:
 		# the time fuze bursts it over the target: out comes the flare on its chute
 		# (`target` is the burst point; struck short, it bursts where it hit)
 		world.flares.burst(target, team)
+		world.despawn(self)
+		return
+	if ptype == "nuke":
+		world.rules.nuke.detonate(target, team, by)
 		world.despawn(self)
 		return
 	var src: Entity = world.entity(thrower_id) if thrower_id != 0 else null
@@ -850,9 +854,11 @@ func _view_process(dt: float) -> void:
 		if not srv:
 			life_t += dt
 			position = shell_pos(clampf(life_t / maxf(0.1, shell_t), 0.0, 1.0))
-		if not _whistled and shell_t - life_t < (2.0 if ptype == "arty" else 1.4) and ptype in ["mortar", "grad", "arty"]:
+		if not _whistled and shell_t - life_t < (2.0 if ptype == "arty" else (4.0 if ptype == "nuke" else 1.4)) and ptype in ["mortar", "grad", "arty", "nuke"]:
 			_whistled = true
-			if ptype == "arty":
+			if ptype == "nuke":
+				Sfx.play("arty_whistle", target, 14.0, 0.55)  # (the warhead's shriek coming down, deeper and longer)
+			elif ptype == "arty":
 				Sfx.play("arty_whistle", target, 6.0, 1.0)
 			else:
 				Sfx.play("whistle", target, 2.0 if ptype == "mortar" else 4.0, 1.0 if ptype == "mortar" else 0.8)
@@ -962,6 +968,13 @@ func _build_model() -> void:
 			if world.fx and world.fx.vfx:
 				trail = world.fx.vfx.make_shell_trail(big)
 				model.add_child(trail)
+		"nuke":
+			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
+			_build_shell(5.0)
+			if world.fx and world.fx.vfx:
+				trail = world.fx.vfx.make_shell_trail(true)
+				model.add_child(trail)
+			Sfx.play_far("jet", 2.0, 0.6)
 		"ac105":
 			_build_shell(1.5)
 			if world.fx and world.fx.vfx:

@@ -330,7 +330,7 @@ func _key(ev: InputEvent) -> void:
 		"support":
 			if world.local_team >= 0:
 				var sup: Dictionary = world.team_info[world.local_team].get("sup", {})
-				for sk in Defs.supports_for(world.local_team):
+				for sk in Defs.supports_open(world.local_team, world.team_info[world.local_team].get("up", [])):
 					if float(sup.get(sk, Defs.support_from(sk))) <= world.time:
 						cancel_modes()
 						ability = "support:" + String(sk)

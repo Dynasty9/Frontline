@@ -37,6 +37,9 @@ const SUM_EVERY := 60
 
 var file: FileAccess
 var path := ""
+## The battle's key online (key_of its header): the player's service record
+## names its battle's orders by it, and the matchmaker keeps them under it.
+var key := ""
 var _dt := World.SIMULATION_STEP
 var _idle := 0
 var _began := false
@@ -61,9 +64,21 @@ static func open(world: World, to: String, extra := {}) -> BattleOrders:
 		"name": String(world.settings.get("name", "")), "date": Time.get_datetime_string_from_system(true),
 		"settings": Marshalls.raw_to_base64(var_to_bytes(world.settings))}
 	head.merge(extra)
-	f.store_line(JSON.stringify(head, "", false, true))
+	var line := JSON.stringify(head, "", false, true)
+	o.key = key_of(line)
+	f.store_line(line)
 	f.flush()
 	return o
+
+
+## A battle's key: the first 32 hex digits of its header line's SHA-256, as
+## the matchmaker works it out from the file (orders.js). Every player's copy
+## of a battle has the same header, so the same key.
+static func key_of(head_line: String) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(head_line.to_utf8_buffer())
+	return ctx.finish().hex_encode().left(32)
 
 
 ## The commit this copy of the game was built from, when the build says (a

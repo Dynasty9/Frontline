@@ -424,9 +424,12 @@ func set_view_active(value: bool) -> void:
 		world.structure_view.unbatch(self, not value)
 	view_active = value
 	if value and not srv and (built or (skind == "trench" and trench_depth() > 0.0)) and body == null:
+		var bt := Time.get_ticks_usec()
 		_make_body()
+		if World.load_prof:
+			World.lacc("collision bodies (structures)", bt)
 	if value and model == null:
-		var stamp := Time.get_ticks_usec() if _debug_slow else 0
+		var stamp := Time.get_ticks_usec() if _debug_slow or World.load_prof else 0
 		_streamed = true
 		_build_model()
 		_streamed = false
@@ -436,7 +439,10 @@ func set_view_active(value: bool) -> void:
 		if toss != null and Time.get_ticks_msec() - _toss_received_ms < 2000:
 			_start_toss()
 		_burn_view()
-		if stamp and Time.get_ticks_usec() - stamp > 8000:
+		if World.load_prof:
+			World.lacc("model: structure " + skind, stamp)
+			World.lacc("models: all structures", stamp)
+		if stamp and _debug_slow and Time.get_ticks_usec() - stamp > 8000:
 			print("SLOW BUILD %.1f ms %s variant=%d size=%s at t=%.2f (%s)" % [(Time.get_ticks_usec() - stamp) / 1000.0, skind, variant, size, world.time, _build_stages])
 	if _wreck_soot and value:
 		_update_wreck_soot()
@@ -7616,11 +7622,200 @@ func _skinned(mesh: Mesh, sm: StandardMaterial3D, p: Vector3, rot: Vector3, scl:
 const FORT_LOD := 120.0
 
 
+## Walls of the same shape share one model. A town has some thousand house
+## and garden walls but only four or five hundred shapes of them (a length, a
+## colour, its openings, which ends it turns), and each took 5 ms to build.
+## A wall that can share is built from a key of everything its model is made
+## of (its props bar where it stands and who sees it, and its parts), its
+## weathering seeded from that key too, so two walls of a shape are the same
+## wall, stains and all; the second is a copy of the first. Walls that are
+## burnt, holed or a side's own are built as before. FL_NO_SHARE=1 (env)
+## turns it off.
+const SHARED_KINDS: Array[String] = ["house_wall", "low_wall"]
+const SHARED_MAX := 4096
+const _SHARE_LOOSE: Array[String] = ["pos", "yaw", "seen", "owner", "sname"]
+## (what isn't the model's, of what _build_model may leave changed)
+const _SHARE_OWN: Array[StringName] = [&"model", &"_bake", &"_build_started", &"_build_stages", &"_vis_cache", &"_streamed"]
+static var share_on := not OS.has_environment("FL_NO_SHARE")
+static var _shared := {}  # share key -> [the model, out of the tree, {var: what it was left}], or null: it can't be shared
+static var _share_fail := false
+
+
+## A node of the model, by the way down to it from the model, a child's place
+## among its parent's 3D children at each step (in what a shared model's build
+## left its structure holding: a copy's nodes don't keep the names, the engine
+## names an unnamed node for itself).
+class _ModelNode:
+	var steps: PackedInt32Array
+
+	func _init(s: PackedInt32Array) -> void:
+		steps = s
+
+	static func of(top: Node, n: Node) -> _ModelNode:
+		var s := PackedInt32Array()
+		while n != top:
+			var parent := n.get_parent()
+			var i := 0
+			for c in parent.get_children():
+				if c == n:
+					break
+				if c is Node3D:
+					i += 1
+			s.append(i)
+			n = parent
+		s.reverse()
+		return _ModelNode.new(s)
+
+	func find(top: Node) -> Node:
+		var n := top
+		for i in steps:
+			var k := 0
+			for c in n.get_children():
+				if c is Node3D:
+					if k == i:
+						n = c
+						break
+					k += 1
+		return n
+
+
+## The key a wall's model is shared by, or 0: built for itself.
+func _share_key() -> int:
+	if not share_on or not skind in SHARED_KINDS or team >= 0 or burnt or not holes.is_empty() or world == null or not world.has_view:
+		return 0
+	if ModelBench.old_way:
+		return _share_seed_only()
+	var d := get_props()
+	for k: String in _SHARE_LOOSE:
+		d.erase(k)
+	var key := hash([d, parts, _ruin_wall()])
+	return key if key != 0 else 1
+
+
+## (ModelBench: the key, to seed with, but the model built in full)
+func _share_seed_only() -> int:
+	var d := get_props()
+	for k: String in _SHARE_LOOSE:
+		d.erase(k)
+	var key := hash([d, parts, _ruin_wall()])
+	return -(key if key != 0 else 1)
+
+
+## The structure's own variables, as _build_model may change them.
+func _share_vars() -> Dictionary:
+	var out := {}
+	for prop: Dictionary in get_property_list():
+		if int(prop.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not StringName(prop.name) in _SHARE_OWN:
+			var v: Variant = get(prop.name)
+			out[prop.name] = (v as Array).duplicate() if v is Array else (v as Dictionary).duplicate() if v is Dictionary else v
+	return out
+
+
+## What the build left in a variable, its nodes as their paths in the model
+## (_share_fail if it holds a node that isn't the model's).
+func _share_out(v: Variant) -> Variant:
+	if v is Node:
+		var n := v as Node
+		if n == model or model.is_ancestor_of(n):
+			var up := n
+			while up != model and up is Node3D:
+				up = up.get_parent()
+			if up == model:
+				return _ModelNode.of(model, n)
+		_share_fail = true  # (copy_tree copies 3D nodes only)
+		return null
+	if v is Array:
+		var a := []
+		for e: Variant in v:
+			a.append(_share_out(e))
+		return a
+	if v is Dictionary:
+		var d := {}
+		for k: Variant in v:
+			if k is Object:
+				_share_fail = true
+			d[k] = _share_out((v as Dictionary)[k])
+		return d
+	return v
+
+
+## ...and back, onto this structure's copy of the model.
+func _share_in(v: Variant) -> Variant:
+	if v is _ModelNode:
+		return (v as _ModelNode).find(model)
+	if v is Array:
+		var a := []
+		for e: Variant in v:
+			a.append(_share_in(e))
+		return a
+	if v is Dictionary:
+		var d := {}
+		for k: Variant in v:
+			d[k] = _share_in((v as Dictionary)[k])
+		return d
+	return v
+
+
+func _share_set(prop: StringName, v: Variant) -> void:
+	var cur: Variant = get(prop)
+	if cur is Array and (cur as Array).is_typed():
+		var t: Array = (cur as Array).duplicate()
+		t.assign(v)
+		set(prop, t)
+	elif cur is Dictionary and (cur as Dictionary).is_typed():
+		var t: Dictionary = (cur as Dictionary).duplicate()
+		t.assign(v)
+		set(prop, t)
+	else:
+		set(prop, v)
+
+
+## This wall's model as a copy of its shape's, if one's been built. True if so.
+func _shared_model(key: int) -> bool:
+	var got: Variant = _shared.get(key)
+	if got == null:
+		return false
+	model = Mats.copy_tree((got as Array)[0])
+	add_child(model)
+	var left: Dictionary = (got as Array)[1]
+	for prop: StringName in left:
+		_share_set(prop, _share_in(left[prop]))
+	return true
+
+
+## The model just built, kept for the walls of its shape (unless the build
+## left this structure holding something that isn't the model's).
+func _share_keep(key: int, before: Dictionary, children: int) -> void:
+	if _shared.has(key) or _shared.size() >= SHARED_MAX:
+		return
+	_share_fail = get_child_count() != children + 1  # (the model)
+	var left := {}
+	var after := _share_vars()
+	for prop: StringName in after:
+		if not before.has(prop) or typeof(before[prop]) != typeof(after[prop]) or before[prop] != after[prop]:
+			left[prop] = _share_out(after[prop])
+	if _share_fail:
+		if OS.has_environment("FL_DEBUG_SHARE"):
+			print("SHARE fail %s children %d->%d left=%s" % [skind, children, get_child_count(), left.keys()])
+		_shared[key] = null
+		return
+	_shared[key] = [Mats.copy_tree(model), left]
+
+
 func _build_model() -> void:
 	if _debug_slow:
 		_build_started = Time.get_ticks_usec()
 		_build_stages = ""
 	lamps.clear()
+	var share := _share_key()
+	if share > 0 and _shared.get(share) != null:
+		_body = []
+		_crown_parts = []
+		_ruined = false
+		if _shared_model(share):
+			return
+	var share_before := _share_vars() if share > 0 and not _shared.has(share) else {}
+	var share_children := get_child_count()
 	model = Node3D.new()
 	add_child(model)
 	# (a host's too, built before its view exists: see Mats.keep_flat)
@@ -7639,7 +7834,7 @@ func _build_model() -> void:
 	_ruined = _ruin_wall()
 	_crown_parts = []
 	var rng := RandomNumberGenerator.new()
-	rng.seed = (look if look > 0 else eid) * 7919 + variant
+	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant
 	var bags: Array = []
 	var works_keep: Array = []
 	for p in parts:
@@ -8243,6 +8438,8 @@ func _build_model() -> void:
 		for e: Array in lods:
 			ModelLod.distant_later(e[0], FORT_LOD, e[1])
 	Mats.keep_flat = false
+	if share > 0 and not share_before.is_empty():
+		_share_keep(share, share_before, share_children)
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
 
