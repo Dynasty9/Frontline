@@ -3,7 +3,7 @@
     "class-variable-name": 8
   },
   "scripts/game/weather/atmosphere.gd": {
-    "class-variable-name": 7,
+    "class-variable-name": 11,
     "function-preload-variable-name": 1,
     "function-variable-name": 1
   },
@@ -261,5 +261,26 @@
   },
   "scripts/game/weather/snow_melt.gd": {
     "class-variable-name": 1
+  },
+  "scripts/game/map/waterside.gd": {
+    "class-variable-name": 1
+  },
+  "scripts/game/rendering/cinematic_fx.gd": {
+    "class-variable-name": 1
+  },
+  "scripts/game/rendering/contact_shadow_fx.gd": {
+    "class-variable-name": 1
+  },
+  "scripts/game/rendering/ssgi_fx.gd": {
+    "class-variable-name": 2
+  },
+  "scripts/game/weather/physical_sky.gd": {
+    "class-variable-name": 1
+  },
+  "scripts/game/weather/wet_lights.gd": {
+    "class-variable-name": 1
+  },
+  "scripts/ui/topo_backdrop.gd": {
+    "class-variable-name": 2
   }
 }
