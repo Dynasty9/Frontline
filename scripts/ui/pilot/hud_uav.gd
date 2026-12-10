@@ -55,31 +55,6 @@ func _fov() -> float:
 	return float(PilotView.SIGHT_FOV[view.zoom_i]) if view.view_name() == PilotView.SIGHT else 70.0
 
 
-## Where the line of sight first meets the ground, out to `reach` (INF if it
-## doesn't): stepped out and then pinned down by halving.
-func _ground_hit(from: Vector3, dir: Vector3, reach: float) -> Vector3:
-	var w := v.world
-	var t := 0.0
-	var step := 3.0
-	while t < reach:
-		var nt := minf(t + step, reach)
-		var p := from + dir * nt
-		if p.y <= w.ground_y(p):
-			var lo := t
-			var hi := nt
-			for i in 6:
-				var m := (lo + hi) * 0.5
-				var q := from + dir * m
-				if q.y <= w.ground_y(q):
-					hi = m
-				else:
-					lo = m
-			return from + dir * hi
-		t = nt
-		step = maxf(3.0, t * 0.04)
-	return Vector3.INF
-
-
 ## A map grid for a point: metres east and north of the map's south-west
 ## corner (north is up the map, -z).
 func _grid(p: Vector3) -> String:

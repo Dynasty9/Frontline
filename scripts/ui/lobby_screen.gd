@@ -297,9 +297,7 @@ func _settings_panel() -> Control:
 			Online.list_game()
 		else:
 			Online.unlist())
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 18)
-	v.add_child(gap)
+	v.add_child(UiKit.spacer(18))
 	var ih := UiKit.header("Invite friends")
 	ih.custom_minimum_size = Vector2(0, 26)
 	v.add_child(ih)

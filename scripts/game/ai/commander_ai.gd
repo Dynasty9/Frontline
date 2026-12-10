@@ -1930,22 +1930,6 @@ static func _along_road(pl: PackedVector3Array, i: int, dir: int, dist: float) -
 	return pl[j]
 
 
-func _ambush_spot() -> Vector3:
-	var enemy := 1 - team
-	var polys: Array = world.roads[enemy]
-	if polys.is_empty():
-		return Vector3.INF
-	var poly: PackedVector3Array = polys[rng.randi() % polys.size()]
-	if poly.size() < 4:
-		return Vector3.INF
-	var p := poly[poly.size() / 2]
-	for st in world.structures_near(p, 35.0):
-		if st.skind == StructureKind.FOB and st.team == enemy:
-			return Vector3.INF
-	var side := Defs.flat(poly[poly.size() / 2 + 1] - p).normalized().cross(Vector3.UP)
-	return p + side * 12.0
-
-
 # --- the players' pings -------------------------------------------------------------
 
 var _ping_t := -99.0

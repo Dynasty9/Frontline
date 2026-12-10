@@ -148,7 +148,9 @@ var weights := {}
 var light_rev := 0
 
 
-func setup(w: World) -> void:
+## `staged`: a frame goes by between its pieces (a client's loading screen,
+## World._view_breath).
+func setup(w: World, staged := false) -> void:
 	world = w
 	mood = w.mood if MOODS.has(w.mood) else pick_mood(w.settings)
 	_d = MOODS[mood]
@@ -160,7 +162,11 @@ func setup(w: World) -> void:
 	CloudShadow.set_sky(biome_tex, float(_d.clouds))
 	_build_env()
 	CloudShadow.set_sun(sun)
-	_build_ground()
+	if staged:
+		await w._view_breath("sky")
+	await _build_ground(staged)
+	if staged:
+		await w._view_breath("ground")
 	light_probes = LightProbes.new()
 	add_child(light_probes)
 	light_probes.setup(self)
@@ -173,6 +179,8 @@ func setup(w: World) -> void:
 	mountain_clouds = preload("res://scripts/game/weather/mountain_clouds.gd").new()
 	add_child(mountain_clouds)
 	mountain_clouds.setup(self)
+	if staged:
+		await w._view_breath("light probes, clouds")
 	grass = Grass.new()
 	grass.name = "Grass"
 	grass.atmo = self
@@ -180,6 +188,8 @@ func setup(w: World) -> void:
 	grass.set_deform(deform_tex)
 	ground_mat.set_shader_parameter("battle_scars", grass.scar_tex)
 	ground_mat.set_shader_parameter("scars_ready", true)
+	if staged:
+		await w._view_breath("grass")
 	wildlife = Wildlife.new()
 	wildlife.name = "Wildlife"
 	wildlife.world = world
@@ -817,7 +827,7 @@ static func road_source() -> String:
 	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
 
 
-func _build_ground() -> void:
+func _build_ground(staged := false) -> void:
 	_blank_mask = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_R8))
 	ground_mat = ShaderMaterial.new()
 	ground_mat.shader = CloudShadow.make(ground_source(), GROUND_FLAGS)
@@ -834,6 +844,8 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
+	if staged:
+		await world._view_breath("ground: material, ring")
 	# the battlefield itself: chunks of fine grid (culled one by one), all
 	# sharing one mesh; the shader lifts or sinks each vertex to the ground height
 	if world.terrain and world.terrain.deform_img:
@@ -896,8 +908,12 @@ func _build_ground() -> void:
 					mi.visibility_range_end = GROUND_LOD
 				mi.visibility_parent = NodePath("../" + block_name)
 				add_child(mi)
+	if staged:
+		await world._view_breath("ground: chunks")
 	trench_net = TrenchNet.new(world)
 	add_child(trench_net)
+	if staged:
+		await world._view_breath("ground: trenches")
 	road_mat = ShaderMaterial.new()
 	road_mat.shader = CloudShadow.make(road_source(), CloudShadow.PROBES)
 	road_mat.set_shader_parameter("detail_tex", detail_tex)
@@ -911,6 +927,8 @@ func _build_ground() -> void:
 	road_mat.set_shader_parameter("trench_mask", _blank_mask)
 	road_mat.set_shader_parameter("deform_tex", deform_tex)
 	road_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	if staged:
+		await world._view_breath("ground: roads")
 	Mats.set_street_wet(1.0 if soaked() else 0.0)
 
 

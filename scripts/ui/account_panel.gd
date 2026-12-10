@@ -98,7 +98,7 @@ func _ready() -> void:
 	callsign.text_submitted.connect(func(_t) -> void: _submit())
 	for f in [[email, "Email"], [password, "Password"], [callsign, "Callsign"]]:
 		v.add_child(_field(f[0], String(f[1])))
-	v.add_child(_gap(4))
+	v.add_child(UiKit.spacer(4))
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 10)
 	v.add_child(_row)
@@ -139,12 +139,6 @@ func _field(e: LineEdit, label: String) -> HBoxContainer:
 	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(e)
 	return h
-
-
-func _gap(px: float) -> Control:
-	var g := Control.new()
-	g.custom_minimum_size = Vector2(0, px)
-	return g
 
 
 ## Opens on the sign-in form, or the new-account one (with a callsign to

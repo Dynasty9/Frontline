@@ -761,9 +761,7 @@ func _build_help() -> void:
 				hb.add_child(sp)
 				hb.add_child(l)
 				cv.add_child(hb)
-			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(0, 8)
-			cv.add_child(gap)
+			cv.add_child(UiKit.spacer(8))
 	vb.add_child(UiKit.header("How it works"))
 	for line in ["Cover pips under the cursor: green hard, lime medium, yellow soft, red open. The tick shows where he'll fire from.",
 			"Supply runs by truck down each FOB's road. Cut the road and the FOBs beyond it starve.",
@@ -845,9 +843,7 @@ func _build_menu() -> void:
 	_menu_ctx.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # one line, so the dialog fits its rows
 	_menu_ctx.custom_minimum_size.x = 1.0
 	vb.add_child(_menu_ctx)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 14)
-	vb.add_child(gap)
+	vb.add_child(UiKit.spacer(14))
 	var top_rule := ColorRect.new()
 	top_rule.color = UiKit.LINE
 	top_rule.custom_minimum_size = Vector2(0, 1)

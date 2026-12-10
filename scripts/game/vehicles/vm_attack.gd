@@ -110,8 +110,8 @@ static func _sheet(key: String, rings: Array, inward := false, face := Vector3.Z
 				f = -f
 			if inward:
 				f = -f
-			VmPlane._tri(vs, ns, a, b, cc, f, f, f, f)
-			VmPlane._tri(vs, ns, a, cc, d, f, f, f, f)
+			VehicleProfiles.tri(vs, ns, a, b, cc, f, f, f, f)
+			VehicleProfiles.tri(vs, ns, a, cc, d, f, f, f, f)
 	var am := Res.triangles(vs, ns)
 	_mc[kk] = am
 	return am

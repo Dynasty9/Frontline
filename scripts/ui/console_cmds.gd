@@ -917,21 +917,13 @@ func process() -> void:
 	if now < int(_bench.until):
 		return
 	var step: Array = _bench.steps[_bench.i]
-	var res := {"label": step[2], "key": step[0], "at": now / 1000.0, "ms": _median(_bench.ms), "gpu": _median(_bench.gpu)}
+	var res := {"label": step[2], "key": step[0], "at": now / 1000.0, "ms": Defs.median(_bench.ms), "gpu": Defs.median(_bench.gpu)}
 	_bench.results.append(res)
 	if step[0] == "":
 		con.dim("  %s %6.1f ms a frame (%.0f FPS), GPU %.1f ms" % [String(res.label).rpad(28), res.ms, 1000.0 / maxf(0.01, res.ms), res.gpu])
 	else:
 		con.out("  %s %6.1f ms a frame, GPU %5.1f ms" % [String(res.label).rpad(28), res.ms, res.gpu])
 	_bench_next()
-
-
-static func _median(a: Array) -> float:
-	if a.is_empty():
-		return 0.0
-	var s := a.duplicate()
-	s.sort()
-	return float(s[s.size() >> 1])
 
 
 func _bench_next() -> void:

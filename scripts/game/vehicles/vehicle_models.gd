@@ -1255,14 +1255,6 @@ func _add_mount(mount: Node3D, g: Dictionary = {}) -> void:
 	mg_free = turret == null or not turret.is_ancestor_of(mount)
 
 
-## Every noted part on surface `from` put on `to`.
-func _swap_noted(from: Material, to: Material) -> void:
-	for parent: Node3D in _parts:
-		for pt: Array in _parts[parent]:
-			if Mats.base_of(pt[8] if pt[8] is Material else pt[1]) == from:
-				pt[8] = to
-
-
 ## The model is built: a part noted down on a node _merge_parts didn't reach
 ## is made as a node after all, as it always was.
 func _baked() -> void:

@@ -495,8 +495,8 @@ static func _extrude(p: PackedVector2Array, f: Array, x0: float, x1: float, ch: 
 				nn = VehicleProfiles.smooth_normal(fn, nb + 1, n, i, j1, fc, cs)
 				nc = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j1, fc, cs)
 				nd = VehicleProfiles.smooth_normal(fn, nb + 1, n, i + 1, j, fc, cs)
-			VehicleProfiles._tri(vs, ns, r0[j], r0[j1], r1[j1], na, nn, nc, fc)
-			VehicleProfiles._tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, fc)
+			VehicleProfiles.tri(vs, ns, r0[j], r0[j1], r1[j1], na, nn, nc, fc)
+			VehicleProfiles.tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, fc)
 	for e in [0, nb]:
 		_zip(vs, ns, pin, rings[e], Vector3(-1.0 if e == 0 else 1.0, 0.0, 0.0))
 	return [vs, ns]
@@ -554,7 +554,7 @@ static func _zip(vs: PackedVector3Array, ns: PackedVector3Array, p: PackedVector
 		c = c.normalized()
 		if c.dot(out) < 0.0:
 			c = -c
-		VehicleProfiles._tri(vs, ns, ring[t0], ring[t1], ring[t2], c, c, c, c)
+		VehicleProfiles.tri(vs, ns, ring[t0], ring[t1], ring[t2], c, c, c, c)
 
 
 ## A band round an axle at (zc, yc), r0 to r1 out, from angle a0 to a1 (within
