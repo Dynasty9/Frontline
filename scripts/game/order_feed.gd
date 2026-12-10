@@ -51,6 +51,7 @@ var won_at := -1
 var sums: Dictionary = {}  # tick -> the battle's fingerprint then, as it was played (BattleOrders.fingerprint)
 var matched := 0
 var summed := 0  # fingerprints compared so far
+var dump: StateDump  # --state-dump=DIR: the battle's state as exact bits, for comparing computers
 var drift_at := -1.0  # battle time the replay first stopped matching (-1: never)
 
 
@@ -99,6 +100,8 @@ func _ready() -> void:
 		end_tick = last
 	if main.args.has("check-replay"):
 		_load_checkpoints(String(main.args["check-replay"]))
+	if main.args.has("state-dump"):
+		dump = StateDump.new(String(main.args["state-dump"]), int(main.args.get("state-dump-ticks", 90)))
 	print("ORDERFEED orders=%d version=%s" % [orders.size() + own.size(), head.get("version", "?")])
 
 
@@ -157,6 +160,8 @@ func _before_tick(world: World) -> void:
 		next += 1
 	if sums.has(world.battle_ticks):
 		_check_sum(world, int(sums[world.battle_ticks]))
+	if dump:
+		dump.tick(world)
 
 
 ## The battle as replayed against its fingerprint as played: the replay says
