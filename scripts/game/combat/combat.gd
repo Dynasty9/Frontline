@@ -582,11 +582,11 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 		if st.gone:
 			continue
 		# (a bridge is long and narrow: how far the burst was from it, not its middle)
-		var sd: float = st.box_dist(pos) if st.skind == "bridge" else Defs.flat(st.position - pos).length() - st.radius * 0.5
+		var sd: float = st.box_dist(pos) if st.skind == StructureKind.BRIDGE else Defs.flat(st.position - pos).length() - st.radius * 0.5
 		if sd < r:
 			var f2 := clampf(1.0 - sd / r, 0.2, 1.0)
 			var mult := 1.0
-			if st.skind in ["wire", "mines"]:
+			if st.skind in [StructureKind.WIRE, StructureKind.MINES]:
 				mult = 6.0
 			st.hit_from = pos
 			# (a round made to breach - a rocket, a shell - can hole masonry;
@@ -600,7 +600,7 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	var bsize := float(d.get("size", 1.0))
 	if bsize >= 1.6:
 		for st in world.structures_near(pos, r + 6.0):
-			if not st.gone and st.skind in ["car", "crates"]:
+			if not st.gone and st.skind in [StructureKind.CAR, StructureKind.CRATES]:
 				st.toss_from(pos, bsize)
 	# the flash and the burning fragments may set what's close alight
 	world.fires.blast(pos, bsize, r)

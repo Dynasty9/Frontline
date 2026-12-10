@@ -113,7 +113,7 @@ func tick() -> void:
 func _suggest(ti: Dictionary) -> void:
 	if _towns.is_empty():
 		for st: Variant in world.structures:
-			if st.skind == "town":
+			if st.skind == StructureKind.TOWN:
 				_towns.append(st)
 	var held := 0
 	for tn: Variant in _towns:

@@ -651,7 +651,7 @@ func total_ammo() -> int:
 
 func sight_range() -> float:
 	if mounted and task_phase == 2:
-		if mounted.skind == "watchtower":
+		if mounted.skind == StructureKind.WATCHTOWER:
 			return 75.0
 		if perch >= 0:
 			return Vantage.sight_from(mounted)
@@ -3156,7 +3156,7 @@ func _seek_resupply() -> bool:
 	# a forward ammo cache, if there's one nearer than the FOB
 	var cache: Structure = null
 	for st in world.structures_near(position, minf(fd, 70.0)):
-		if st.skind == "ammo_cache" and st.team == team and st.built and not st.gone:
+		if st.skind == StructureKind.AMMO_CACHE and st.team == team and st.built and not st.gone:
 			var d := Defs.flat(st.position - position).length()
 			if d < fd:
 				fd = d
@@ -3524,7 +3524,7 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 	# smacking into the wall in front of you still keep your head down
 	var m := 1.0
 	var cap := 100.0
-	if mounted and mounted.skind != "watchtower":
+	if mounted and mounted.skind != StructureKind.WATCHTOWER:
 		m = 0.5
 	elif at_cover and cover_type != Cov.NONE:
 		# rounds cracking overhead rattle anyone; rounds thumping into sandbags
@@ -4254,7 +4254,7 @@ func start_build(st: Entity) -> void:
 
 
 func _work_spot(st: Entity) -> Vector3:
-	if st is Structure and st.skind == "trench":
+	if st is Structure and st.skind == StructureKind.TRENCH:
 		var orient := Basis(Vector3.UP, st.yaw)
 		var count := maxi(1, floori(st.size.x / 1.5))
 		var best := Vector3.INF
@@ -4275,7 +4275,7 @@ func _work_spot(st: Entity) -> Vector3:
 					best = p
 					best_dist = distance
 		return best
-	if st is Structure and st.skind == "bridge":
+	if st is Structure and st.skind == StructureKind.BRIDGE:
 		return st.bridge_work_spot(position, world.rng)
 	if st is Structure and not st.cover_pts.is_empty():
 		var arr := []
@@ -4304,7 +4304,7 @@ func _build_tick(dt: float) -> void:
 		if squad:
 			squad.on_build_done(st)
 		return
-	if st is Structure and st.skind == "trench" and st.trench_depth() >= 0.6 and task_pos != Vector3.INF:
+	if st is Structure and st.skind == StructureKind.TRENCH and st.trench_depth() >= 0.6 and task_pos != Vector3.INF:
 		var local := Basis(Vector3.UP, st.yaw).inverse() * (task_pos - st.position)
 		if absf(local.z) > 0.8:
 			task_pos = _work_spot(st)
@@ -4324,7 +4324,7 @@ func _build_tick(dt: float) -> void:
 		_move_tick(dt, _speed())
 		_choose_act(true)
 		return
-	if Defs.flat(position - task_pos).length() > (0.55 if st is Structure and st.skind == "trench" else 1.6):
+	if Defs.flat(position - task_pos).length() > (0.55 if st is Structure and st.skind == StructureKind.TRENCH else 1.6):
 		go_to(task_pos, "task", 1)
 		return
 	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
@@ -4333,12 +4333,12 @@ func _build_tick(dt: float) -> void:
 		return
 	_settle_y(dt)
 	var work_face := Defs.flat(st.position - position)
-	if st is Structure and st.skind == "trench":
+	if st is Structure and st.skind == StructureKind.TRENCH:
 		var axis := Basis(Vector3.UP, st.yaw) * Vector3.RIGHT
 		work_face -= axis * work_face.dot(axis)
 	_face(work_face, dt, 8.0)
 	act = Act.BUILD
-	posture = Post.STAND if st is Structure and st.skind == "trench" else Post.CROUCH
+	posture = Post.STAND if st is Structure and st.skind == StructureKind.TRENCH else Post.CROUCH
 	var rate := float(udef.get("build", 1.0))
 	if st is Structure:
 		st.add_work(rate * dt)
@@ -4570,7 +4570,7 @@ func start_man(st: Structure) -> void:
 		Vantage.claim(st, self, perch)
 		go_to(Vantage.foot(st), "task", 1)
 		return
-	go_to(st.ladder_pos(0.0) if st.skind == "watchtower" else Vector3(st.mount_pos().x, 0, st.mount_pos().z), "task", 1)
+	go_to(st.ladder_pos(0.0) if st.skind == StructureKind.WATCHTOWER else Vector3(st.mount_pos().x, 0, st.mount_pos().z), "task", 1)
 
 
 func release_mount(fall := false) -> void:
@@ -4613,14 +4613,14 @@ func _man_tick(dt: float) -> void:
 	if perch >= 0:
 		_perch_tick(dt, st)
 		return
-	if st.skind == "watchtower" and task_phase < 2: posture = Post.STAND
+	if st.skind == StructureKind.WATCHTOWER and task_phase < 2: posture = Post.STAND
 	match task_phase:
 		0:
 			if is_moving():
 				_move_tick(dt, _speed())
 				_choose_act(true)
 				return
-			if st.skind == "watchtower":
+			if st.skind == StructureKind.WATCHTOWER:
 				task_phase = 1
 				task_t = LADDER_SECONDS + LADDER_EXIT_SECONDS
 				position = st.ladder_pos(0.0)
@@ -4630,9 +4630,9 @@ func _man_tick(dt: float) -> void:
 				position = st.mount_pos()
 				gun_override = st.mount_weapon()
 				match st.skind:
-					"mortar_pit":
+					StructureKind.MORTAR_PIT:
 						say("On the mortar!", true)
-					"at_post":
+					StructureKind.AT_POST:
 						say("AT post manned!", true)
 					_:
 						say("Manning the gun!", true)
@@ -4656,13 +4656,13 @@ func _man_tick(dt: float) -> void:
 		return
 	position = st.mount_pos()
 	match st.skind:
-		"mortar_pit":
+		StructureKind.MORTAR_PIT:
 			_mortar_pit_tick(dt, st)
 			return
-		"at_post":
+		StructureKind.AT_POST:
 			_at_post_tick(dt, st)
 			return
-		"mg_nest", "hmg_nest":
+		StructureKind.MG_NEST, StructureKind.HMG_NEST:
 			at_cover = true
 			cover_type = Cov.LOW
 			cover_threat = _threat_dir(_threats())
@@ -5100,7 +5100,7 @@ func muzzle_world() -> Vector3:
 func crew_mount(include_mortar_pit := false) -> Structure:
 	var st = mounted if srv else world.entity(doing_ent)
 	if st is Structure and not st.gone:
-		var manned: bool = st.skind in _MG_NESTS or (include_mortar_pit and st.skind == "mortar_pit")
+		var manned: bool = st.skind in _MG_NESTS or (include_mortar_pit and st.skind == StructureKind.MORTAR_PIT)
 		if manned and Defs.flat(position - st.mount_pos()).length() < 0.8:
 			return st
 	return null
@@ -5218,7 +5218,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	# or third frame, close ones every frame
 	_pose_dt += dt
 	var station := crew_mount(true) if life == Life.ALIVE else null
-	var at_pit := station != null and station.skind == "mortar_pit"
+	var at_pit := station != null and station.skind == StructureKind.MORTAR_PIT
 	var cm := station if not at_pit else null
 	if view_camera != null and cm == null:
 		var every := 1
@@ -5314,7 +5314,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		model.position.y += _view_vault_lift
 		if _view_vault: view_act = Act.VAULT
 	var ladder_target = task_ent if srv else world.entity(doing_ent)
-	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == "watchtower" and view_act == Act.CLIMB else null
+	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == StructureKind.WATCHTOWER and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)
 	if view_scale != 1.0 and not model.crew:

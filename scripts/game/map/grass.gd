@@ -498,14 +498,14 @@ func _blocked_job() -> BlockedJob:
 	for st in w.structures:
 		if st.gone:
 			continue
-		if st.skind == "tree":
+		if st.skind == StructureKind.TREE:
 			j.trees.append(Vector3(st.position.x, 4.0 if st.variant == 1 else 7.0, st.position.z))
 		if CLEARS_GROUND.has(st.skind):
 			var cleared: Vector2 = st.foot + Vector2(0.4, 0.4)
-			if st.skind == "bunker":
+			if st.skind == StructureKind.BUNKER:
 				# The two-metre earth bank buries plants beyond the building walls.
 				cleared = cleared.max(Vector2(5.2, 5.2))
-			elif st.skind == "helipad":
+			elif st.skind == StructureKind.HELIPAD:
 				# Round a helipad the downwash scours the ground and flattens and
 				# dries the grass (see wash_at), and the trucks that come to it
 				# wear a track from the base. A regular army's gravel bed and its
@@ -567,7 +567,7 @@ static func field_walls(w: World) -> Dictionary:
 	var walls := {}
 	var town := _town_of(w)
 	for st in w.structures:
-		if st.gone or st.skind != "low_wall" or st.foot.x < 1.5:
+		if st.gone or st.skind != StructureKind.LOW_WALL or st.foot.x < 1.5:
 			continue
 		var p: Vector3 = st.position
 		if town.has_area() and town.has_point(Vector2(p.x, p.z)):
@@ -666,7 +666,7 @@ static func lay_field_tracks(walls: Dictionary, town: Rect2, roads: Array) -> Ar
 static func _pad_track(w, pad) -> PackedVector3Array:
 	var base = null
 	for st in w.structures_near(pad.position, 90.0):
-		if st.team == pad.team and st.skind in ["fob", "depot"] and not st.gone:
+		if st.team == pad.team and st.skind in [StructureKind.FOB, StructureKind.DEPOT] and not st.gone:
 			if base == null or Defs.flat(st.position - pad.position).length() < Defs.flat(base.position - pad.position).length():
 				base = st
 	if base == null:

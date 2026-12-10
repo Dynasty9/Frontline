@@ -687,7 +687,7 @@ func _try_focus() -> void:
 		focused = true
 		return
 	for st in structures:
-		if st.skind == "fob" and (st.team == local_team or local_team < 0):
+		if st.skind == StructureKind.FOB and (st.team == local_team or local_team < 0):
 			cam.focus(st.position + Vector3(0, 0, 10 if st.team == 0 else -10))
 			if local_team == 1:
 				cam.set_heading(PI)
@@ -722,7 +722,7 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	next_eid += 1
 	e.srv = true
 	e.apply_props(props)
-	if e is Structure and is_zero_approx(e.position.y) and e.skind != "bridge":
+	if e is Structure and is_zero_approx(e.position.y) and e.skind != StructureKind.BRIDGE:
 		e.position.y = terrain.landform.height(e.position)
 	if e is Soldier or (e is Vehicle and not e.is_boat()):
 		e.position.y = maxf(e.position.y, ground_y(e.position))
@@ -770,7 +770,7 @@ func _register(e: Entity) -> void:
 			minimap_rev += 1
 		# New earth banks bury plants that are already streamed into the view,
 		# and a new helipad's downwash strips them off its pad and bed.
-		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
+		if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		refresh_owned_structure(e)
 		mark_static_dirty(e)
@@ -778,7 +778,7 @@ func _register(e: Entity) -> void:
 			sim_structures.append(e)
 		if e.skind in Vantage.KINDS:
 			vantages.append(e)
-		if e.skind == "fob":
+		if e.skind == StructureKind.FOB:
 			fob_structures.append(e)
 	elif e is Projectile:
 		projectiles.append(e)
@@ -817,7 +817,7 @@ func despawn(e: Entity) -> void:
 		structures.erase(e)
 		if MINIMAP_KINDS.has(e.skind):
 			minimap_rev += 1
-		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
+		if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
 			recording.dirty_static(e.eid)
@@ -1016,7 +1016,7 @@ func trench_mount_spot(pos: Vector3, yaw: float) -> Dictionary:
 	var best := {}
 	var bd := 1.7
 	for st in structures_near(pos, 8.0):
-		if st.skind != "trench" or st.gone:
+		if st.skind != StructureKind.TRENCH or st.gone:
 			continue
 		var sg := TrenchNet.seg_of(st)
 		var a: Vector3 = Defs.flat(sg[0])
@@ -1044,7 +1044,7 @@ func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
 	var best := p
 	var bd := 1.6
 	for st in structures_near(p, 5.0):
-		if st.skind != "trench" or st.trench_depth() < 0.6:
+		if st.skind != StructureKind.TRENCH or st.trench_depth() < 0.6:
 			continue
 		var sg := TrenchNet.seg_of(st)
 		var a := Defs.flat(sg[0])
@@ -1074,7 +1074,7 @@ const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be ta
 func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
 	var found := []
 	for st in structures_near(pos, 12.0):
-		if st.skind != "trench" or st.trench_depth() < 0.85:
+		if st.skind != StructureKind.TRENCH or st.trench_depth() < 0.85:
 			continue
 		var sg := TrenchNet.seg_of(st)
 		var a := Defs.flat(sg[0])
@@ -1154,7 +1154,7 @@ func trench_enfiladed(p: Vector3, from: Vector3) -> bool:
 		return true
 	to = to.normalized()
 	for st in structures_near(p, 4.0):
-		if st.skind == "trench" and st.trench_depth() >= 0.6 and TrenchNet.inside(st, p):
+		if st.skind == StructureKind.TRENCH and st.trench_depth() >= 0.6 and TrenchNet.inside(st, p):
 			var sg := TrenchNet.seg_of(st)
 			var ax := Defs.flat(sg[1] - sg[0]).normalized()
 			return absf(ax.dot(to)) > 0.95
@@ -1210,11 +1210,11 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		return "There's no water on this map."
 	var clear := Defs.clear_of(kind)
 	for st in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
-		if st.skind == "floor" or (kind == "trench" and st.skind == "trench") or (st.skind == "trench" and kind in ["mg_nest", "hmg_nest"]):
+		if st.skind == StructureKind.FLOOR or (kind == "trench" and st.skind == StructureKind.TRENCH) or (st.skind == StructureKind.TRENCH and kind in ["mg_nest", "hmg_nest"]):
 			continue
 		# a net goes up over whatever's to be hidden, and anything can go in under one
-		if kind == "camo_net" or st.skind == "camo_net":
-			if kind == "camo_net" and st.skind == "camo_net" and Defs.flat(st.position - pos).length() < 3.0:
+		if kind == "camo_net" or st.skind == StructureKind.CAMO_NET:
+			if kind == "camo_net" and st.skind == StructureKind.CAMO_NET and Defs.flat(st.position - pos).length() < 3.0:
 				return "There's a net here already."
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
@@ -1240,10 +1240,10 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		# a town you hold is a foothold too: a FOB can go up near it
 		var near_own := false
 		for st in structures:
-			if st.skind != "fob" and st.skind != "depot" and st.skind != "town":
+			if st.skind != StructureKind.FOB and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
 				continue
 			var d := Defs.flat(st.position - pos).length()
-			if st.skind == "fob" and d < Defs.FOB_MIN_SPACING:
+			if st.skind == StructureKind.FOB and d < Defs.FOB_MIN_SPACING:
 				return "Too close to another FOB."
 			if st.team == team and st.built and d < Defs.FOB_EXPAND_RADIUS:
 				near_own = true
@@ -1252,7 +1252,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 	elif not kind in Defs.FIELD_DEFENCES:
 		var ok := false
 		for st in structures:
-			if st.skind == "fob" and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
+			if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
 				ok = true
 				break
 		if not ok:
@@ -1329,13 +1329,13 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
 	for st: Structure in structures_near(mid, half.y + 16.0):
-		if st.skind == "floor":
+		if st.skind == StructureKind.FLOOR:
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
 	# (from a bank you hold: a working FOB near one end of it)
 	for st in structures:
-		if st.skind == "fob" and st.team == team and st.built and not st.wrecked:
+		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked:
 			for e: float in [-1.0, 1.0]:
 				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
 					return ""
@@ -1380,14 +1380,14 @@ func _stone_ford_error(team: int, pos: Vector3) -> String:
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
 	for st: Structure in structures_near(mid, half.y + 16.0):
-		if st.skind == "floor":
+		if st.skind == StructureKind.FLOOR:
 			continue
-		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
+		if st.skind == StructureKind.STONE_FORD and Defs.flat(st.position - mid).length() < 1.0:
 			return "This ford is paved already." if st.built else "This ford is being paved already."
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
 	for st in structures:
-		if st.skind == "fob" and st.team == team and st.built and not st.wrecked \
+		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked \
 				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
 			return ""
 	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
@@ -2655,7 +2655,7 @@ func _ground_done() -> void:
 		# (the water was laid out with all the map's own bridges
 		# standing: the ones down since, and those thrown across, as they are)
 		for st: Structure in structures:
-			if st.skind == "bridge" and not st.gone:
+			if st.skind == StructureKind.BRIDGE and not st.gone:
 				st._sync_deck(true)
 	terrain.version += 1
 	_load_mark("ground")
@@ -3088,11 +3088,11 @@ func _shash_add(e: Structure) -> void:
 			a = []
 			_shash[k] = a
 		a.append(e)
-		if e.skind == "floor":
+		if e.skind == StructureKind.FLOOR:
 			if not _house_hash.has(k):
 				_house_hash[k] = []
 			(_house_hash[k] as Array).append(e)
-		if e.skind == "trench":
+		if e.skind == StructureKind.TRENCH:
 			if not _trench_hash.has(k):
 				_trench_hash[k] = []
 			(_trench_hash[k] as Array).append(e)
@@ -3523,7 +3523,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		"work":
 			var tgt: Entity = entities.get(int(d.get("target", 0)))
 			# (a bridge is anybody's to mend or finish, whoever began it)
-			if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == "bridge")):
+			if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == StructureKind.BRIDGE)):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_work(tgt)
@@ -3538,7 +3538,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		"detonate":
 			# a bridge rigged to blow (by this side) fired from the bank
 			var rb: Entity = entities.get(int(d.get("target", 0)))
-			if rb is Structure and rb.skind == "bridge":
+			if rb is Structure and rb.skind == StructureKind.BRIDGE:
 				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
@@ -3867,7 +3867,7 @@ func debug_stats() -> String:
 			(ti.get("fobs", []) as Array).size(), (ti.get("towns", []) as Array).size()]
 		var bl := {}
 		for st in structures:
-			if st.team == t and st.skind != "depot" and st.skind != "town":
+			if st.team == t and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
 				var key: String = st.skind + ("" if st.built else "*")
 				bl[key] = int(bl.get(key, 0)) + 1
 		out += " bld=%s" % str(bl)
@@ -3900,7 +3900,7 @@ func debug_stats() -> String:
 			if v.vkind == "truck":
 				out += "\n   truck%d t%d pos=%s route %d/%d ret=%s blocked=%.1f speed=%.1f" % [v.eid, v.team, str(v.position.round()), v.route_i, v.route.size(), str(v.returning), v.blocked_t, v.speed]
 		for st in structures:
-			if st.skind == "fob":
+			if st.skind == StructureKind.FOB:
 				out += "\n   fob %s t%d truck=%s truck_t=%.1f status=%s road=%d" % [st.sname, st.team, str(st.truck != null), st.truck_t, st.supply_status, st.road.size()]
 		for tn in rules.town_list:
 			out += "\n   town %s t%d stock=%d intact=%.2f cap=%d/%d truck=%s status=%s road=%d" % [tn.sname, tn.team, int(tn.supply), tn.intact, int(tn.cap_prog), tn.cap_team, str(tn.truck != null), tn.supply_status, tn.road.size()]

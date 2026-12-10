@@ -95,9 +95,9 @@ static func build(st) -> void:
 	st.anc_n = PackedVector3Array()
 	st.anc_h = PackedFloat32Array()
 	st.anc_k = PackedByteArray()
-	if st.skind in ["floor", "roof", "wire", "mines", "tank_trap", "tunnel", "helipad", "tree", "camo_net"]:
+	if st.skind in [StructureKind.FLOOR, StructureKind.ROOF, StructureKind.WIRE, StructureKind.MINES, StructureKind.TANK_TRAP, StructureKind.TUNNEL, StructureKind.HELIPAD, StructureKind.TREE, StructureKind.CAMO_NET]:
 		return
-	if st.skind == "trench":
+	if st.skind == StructureKind.TRENCH:
 		_trench(st)
 		return
 	var b := Basis(Vector3.UP, st.yaw)
@@ -109,7 +109,7 @@ static func build(st) -> void:
 		var top: float = p.p.y + s.y * 0.5
 		if bottom > 0.5 or top < 0.3:
 			continue  # a lintel, or nothing to get behind
-		if st.skind == "low_wall" and st.variant % 3 != 1:
+		if st.skind == StructureKind.LOW_WALL and st.variant % 3 != 1:
 			top += 0.08  # the coping stones along the top
 		var stn := stance(top)
 		var pr := Basis(Vector3.UP, p.r)
@@ -291,7 +291,7 @@ static func best_near(world, p: Vector3, r: float, from: Vector3, taken: Array, 
 			if to.length() < 0.5 or st.anc_n[i].dot(to.normalized()) < 0.3:
 				continue
 			var k: int = st.anc_k[i]
-			var sc: float = [3.5, 5.0, 6.5, 7.0][m] - d * 0.6 + (2.5 if st.skind == "trench" else 0.0)
+			var sc: float = [3.5, 5.0, 6.5, 7.0][m] - d * 0.6 + (2.5 if st.skind == StructureKind.TRENCH else 0.0)
 			if k == SHELTER:
 				sc -= 1.5
 			elif k == STACK:

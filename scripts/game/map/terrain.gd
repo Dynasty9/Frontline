@@ -650,15 +650,15 @@ var _fresh := true
 func structure_changed(st, added := true) -> void:
 	if _foot != null:
 		_foot.clear()
-	if st.skind == "tree":
+	if st.skind == StructureKind.TREE:
 		_tree_woods(st.position, 1 if added else -1)
 		return
-	if st.skind == "trench" and world.atmo and world.atmo.trench_net:
+	if st.skind == StructureKind.TRENCH and world.atmo and world.atmo.trench_net:
 		world.atmo.trench_net.mark_dirty()
-	if st.skind == "camo_net":
+	if st.skind == StructureKind.CAMO_NET:
 		_nets_changed(st, added)
 		return
-	if st.skind in ["floor", "wire", "mines", "tank_trap", "tunnel", "helipad"]:
+	if st.skind in [StructureKind.FLOOR, StructureKind.WIRE, StructureKind.MINES, StructureKind.TANK_TRAP, StructureKind.TUNNEL, StructureKind.HELIPAD]:
 		return  # these never contribute cover, rubble or trench occupancy
 	# Long walls affect a strip of ground, not the large square around their
 	# circumscribed circle. Include every cover part and the footprint so thrown
@@ -723,7 +723,7 @@ func _nets_changed(st, added: bool) -> void:
 	var r: float = st.radius + 0.5
 	var nets: Array = []
 	for o in world.structures_near(st.position, r + 8.0):
-		if o.skind == "camo_net" and o.built and not o.gone and (o != st or added):
+		if o.skind == StructureKind.CAMO_NET and o.built and not o.gone and (o != st or added):
 			nets.append(o)
 	if added and st.built and not st in nets:
 		nets.append(st)
@@ -1080,16 +1080,16 @@ func _add_slot(lay: CoverLay, st) -> void:
 	lay.pos.append(st.position)
 	lay.rad.append(st.radius)
 	var k := C_PARTS
-	if st.skind == "trench":
+	if st.skind == StructureKind.TRENCH:
 		k = C_TRENCH
 	elif not st.built or st.skind in NO_COVER:
 		k = C_NONE
-	elif st.skind == "bunker":
+	elif st.skind == StructureKind.BUNKER:
 		k = C_BUNKER
-	var rubble_st: bool = st.skind == "rubble"
+	var rubble_st: bool = st.skind == StructureKind.RUBBLE
 	lay.kind.append(k)
 	lay.rub.append(1 if rubble_st else 0)
-	lay.dug.append((HEAVY if st.trench_depth() >= 0.9 else LIGHT if st.trench_depth() >= 0.3 else 0) if st.skind == "trench" else 0)
+	lay.dug.append((HEAVY if st.trench_depth() >= 0.9 else LIGHT if st.trench_depth() >= 0.3 else 0) if st.skind == StructureKind.TRENCH else 0)
 	lay.p0.append(lay.wc.size())
 	if k != C_NONE:
 		var b := Basis(Vector3.UP, st.yaw)
@@ -1116,7 +1116,7 @@ func _add_slot(lay: CoverLay, st) -> void:
 	lay.obb.append(st.foot)
 	lay.obb.append(Vector2(cos(st.yaw), -sin(st.yaw)))
 	lay.obb.append(Vector2(sin(st.yaw), cos(st.yaw)))
-	if st.skind == "trench":
+	if st.skind == StructureKind.TRENCH:
 		var sg := TrenchNet.seg_of(st)
 		lay.seg.append(sg[0])
 		lay.seg.append(sg[1])

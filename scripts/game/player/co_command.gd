@@ -815,7 +815,7 @@ func start_demo(n: int) -> void:
 	var t := world.local_team
 	var fob: Structure = null
 	for s in world.structures:
-		if s.skind == "fob" and s.team == t:
+		if s.skind == StructureKind.FOB and s.team == t:
 			fob = s
 			break
 	var home := world.cam.focus_pos
@@ -843,7 +843,7 @@ func _puppet_tick() -> void:
 		if pp[1] == Vector3.INF:
 			# looking out from our own FOB
 			for s in world.structures:
-				if s.skind == "fob" and s.team == world.local_team:
+				if s.skind == StructureKind.FOB and s.team == world.local_team:
 					var fwd := Vector3.FORWARD if s.team == 0 else Vector3.BACK
 					pp[1] = s.position + fwd * 26.0
 					pp[2] = 0.0 if s.team == 0 else PI

@@ -844,16 +844,16 @@ func order_enter(st: Structure) -> void:
 	_keep_up = st if Vantage.is_vantage(st) else null
 	_regroup()
 	_keep_up = null
-	if st.skind == "trench":
+	if st.skind == StructureKind.TRENCH:
 		if TrenchNet.has_dugout(st):
 			SquadBrain.shelter(self, st, true)
 		return
-	if st.skind == "tunnel":
+	if st.skind == StructureKind.TUNNEL:
 		order = "tunnel"
 		for m in members:
 			m.order_tunnel(st)
 		return
-	if st.skind == "bunker":
+	if st.skind == StructureKind.BUNKER:
 		order = "move"
 		order_pos = st.position
 		facing = st.front_dir()
@@ -1362,7 +1362,7 @@ func _engineer_logic() -> void:
 		var best: Entity = null
 		var bd := 60.0 if is_eng else 18.0
 		for st in world.structures_near(m.position, bd):
-			if st.team != team or not st.needs_work() or st.skind == "depot":
+			if st.team != team or not st.needs_work() or st.skind == StructureKind.DEPOT:
 				continue
 			var d: float = Defs.flat(st.position - m.position).length()
 			if d < bd:

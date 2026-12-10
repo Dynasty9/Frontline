@@ -46,7 +46,7 @@ func refresh(world: World) -> void:
 		_seen = world.structures.size()
 		_houses.clear()
 		for e in world.structures:
-			if (e as Structure).skind == "roof":
+			if (e as Structure).skind == StructureKind.ROOF:
 				_houses.append(e)
 	var roofs: Array[Structure] = []
 	for e in _houses:
@@ -62,7 +62,7 @@ func refresh(world: World) -> void:
 	_roofs = roofs
 	_pending = 0
 	for st in _roofs:
-		if st.skind == "roof" and st.roof_pitch < 0.0:
+		if st.skind == StructureKind.ROOF and st.roof_pitch < 0.0:
 			_pending = waiting
 			break
 	var image := build(_roofs)

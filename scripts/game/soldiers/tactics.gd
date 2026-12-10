@@ -254,7 +254,7 @@ static func can_clear(q: Squad) -> bool:
 	if q.world.time - q.alert_t > 150.0 and not _enemy_about(q, 150.0):
 		return false
 	for st in q.world.structures_near(q.order_pos, 22.0):
-		if st.skind != "floor" or st.gone or Defs.flat(st.position - q.order_pos).length() > 18.0:
+		if st.skind != StructureKind.FLOOR or st.gone or Defs.flat(st.position - q.order_pos).length() > 18.0:
 			continue
 		if q.world.time - float(q.cleared.get(st.eid, -1e9)) < CLEARED_FOR or q.world.time - float(q.clearing.get(st.eid, -1e9)) < CLEARING_FOR:
 			continue

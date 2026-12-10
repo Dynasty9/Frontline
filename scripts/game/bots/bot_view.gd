@@ -64,12 +64,12 @@ func observe(w: World, team: int) -> Dictionary:
 	var mine := []
 	var seen_now := {}
 	for st in w.structures:
-		if st.gone or st.skind in BotView._SCENERY or st.skind == "town":
+		if st.gone or st.skind in BotView._SCENERY or st.skind == StructureKind.TOWN:
 			continue
 		if st.team == team:
 			var d := {"id": st.eid, "kind": st.skind, "built": st.built, "progress": snappedf(st.progress, 0.01), "hp": roundi(st.hp),
 				"pos": _xz(st.position), "wrecked": st.wrecked}
-			if st.skind == "fob":
+			if st.skind == StructureKind.FOB:
 				d["supply"] = int(st.supply)
 				d["name"] = st.sname
 			if not st.queue.is_empty():

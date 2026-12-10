@@ -686,7 +686,7 @@ func cancel_modes() -> void:
 func _cycle_fob() -> void:
 	var fobs := []
 	for st in world.fob_structures:
-		if st.skind == "fob" and (st.team == world.local_team or world.local_team < 0):
+		if st.skind == StructureKind.FOB and (st.team == world.local_team or world.local_team < 0):
 			fobs.append(st)
 	if fobs.is_empty():
 		return
@@ -882,7 +882,7 @@ static func _ray_aabb(o: Vector3, d: Vector3, box: AABB) -> Vector2:
 ## houses, walls and trees the map is made of).
 func _pickable(st: Structure) -> bool:
 	# (and a bridge that's down or half built: a job for engineers, whoever's)
-	return st.visible and not st.gone and (st.team >= 0 or st.skind == "town" or (st.skind == "bridge" and st.needs_work()))
+	return st.visible and not st.gone and (st.team >= 0 or st.skind == StructureKind.TOWN or (st.skind == StructureKind.BRIDGE and st.needs_work()))
 
 
 ## Where a ray (from `rel`, relative to a building's base) enters and leaves
@@ -924,7 +924,7 @@ func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:
 			sel_vehicles.append(e.eid)
 		sel_structure = 0
 		Sfx.ui("click")
-	elif e is Structure and (e.team == world.local_team or world.local_team < 0 or e.skind == "town"):
+	elif e is Structure and (e.team == world.local_team or world.local_team < 0 or e.skind == StructureKind.TOWN):
 		sel_squads.clear()
 		sel_vehicles.clear()
 		sel_structure = e.eid
@@ -1042,7 +1042,7 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		return
 	var tgt := pick(screen)
 	var lt := world.local_team
-	if tgt is Structure and tgt.skind == "town" and tgt.team != lt:
+	if tgt is Structure and tgt.skind == StructureKind.TOWN and tgt.team != lt:
 		# a town that isn't ours: go and take it - fight in if the enemy holds
 		# it, then hold its ground until the flag is ours
 		world.send_cmd({"t": "assault" if tgt.team >= 0 else "defend", "squads": sel_squads, "vehicles": sel_vehicles, "pos": tgt.zone_c})
@@ -1053,14 +1053,14 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		var ok := true
 		if tgt is Soldier and tgt.life != Soldier.Life.ALIVE and tgt.life != Soldier.Life.DOWNED:
 			ok = false
-		if tgt is Structure and tgt.skind in ["mines"]:
+		if tgt is Structure and tgt.skind in [StructureKind.MINES]:
 			ok = false
 		if ok:
 			world.send_cmd({"t": "attack", "squads": sel_squads, "vehicles": sel_vehicles, "target": tgt.eid})
 			_marker(tgt.position, Color(1.0, 0.3, 0.25))
 			Sfx.ui("click")
 			return
-	if tgt is Structure and tgt.skind == "bridge" and tgt.needs_work() and not sel_squads.is_empty():
+	if tgt is Structure and tgt.skind == StructureKind.BRIDGE and tgt.needs_work() and not sel_squads.is_empty():
 		world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
 		_marker(tgt.position, Color(1.0, 0.85, 0.3))
 		Sfx.ui("click")
@@ -1074,18 +1074,18 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 	if tgt is Structure and tgt.team == lt and not sel_squads.is_empty():
 		# (a dug trench that's been knocked about is still a trench to get
 		# into: a click on it is a move into it, not a call for shovels)
-		if tgt.needs_work() and not (tgt.skind == "trench" and tgt.built):
+		if tgt.needs_work() and not (tgt.skind == StructureKind.TRENCH and tgt.built):
 			world.send_cmd({"t": "work", "squads": sel_squads, "target": tgt.eid})
 			_marker(tgt.position, Color(1.0, 0.85, 0.3))
 			Sfx.ui("click")
 			return
-		if tgt.skind in ["tunnel", "mg_nest", "watchtower"]:
+		if tgt.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.WATCHTOWER]:
 			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
 			_marker(tgt.position, Color(0.6, 0.9, 1.0))
 			Sfx.ui("click")
 			return
 		# a dugout's doorway (anywhere else on a trench is a place to move to)
-		if tgt.skind == "trench" and TrenchNet.has_dugout(tgt) and Defs.flat(world.cam.ground_point(screen) - TrenchNet.dugout_door(tgt)).length() < 1.6:
+		if tgt.skind == StructureKind.TRENCH and TrenchNet.has_dugout(tgt) and Defs.flat(world.cam.ground_point(screen) - TrenchNet.dugout_door(tgt)).length() < 1.6:
 			world.send_cmd({"t": "enter", "squads": sel_squads, "target": tgt.eid})
 			_marker(TrenchNet.dugout_door(tgt), Color(0.6, 0.9, 1.0))
 			Sfx.ui("click")
@@ -1575,7 +1575,7 @@ func _update_preview() -> void:
 	var h := pick(screen)
 	if h and (h.is_hostile_to(world.local_team) or h is Vehicle):
 		return
-	if h is Structure and ((h.needs_work() and not (h.skind == "trench" and h.built)) or h.skind in ["tunnel", "mg_nest", "hmg_nest", "watchtower", "bunker", "mortar_pit", "at_post"] or Vantage.is_vantage(h)):
+	if h is Structure and ((h.needs_work() and not (h.skind == StructureKind.TRENCH and h.built)) or h.skind in [StructureKind.TUNNEL, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.WATCHTOWER, StructureKind.BUNKER, StructureKind.MORTAR_PIT, StructureKind.AT_POST] or Vantage.is_vantage(h)):
 		return
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO

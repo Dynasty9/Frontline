@@ -338,7 +338,7 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 ## The house (its floor) that p is in, or null.
 static func house_at(w: World, p: Vector3) -> Structure:
 	for st in w.structures_near(p, 9.0, true):
-		if st.skind != "floor" or st.gone:
+		if st.skind != StructureKind.FLOOR or st.gone:
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -st.yaw) * (p - st.position)
 		if absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5:
@@ -354,8 +354,8 @@ static func openings(w: World, house: Structure) -> Array:
 	var out := []
 	var reach := maxf(house.size.x, house.size.z) * 0.5 + 1.5
 	for st in w.structures_near(house.position, reach):
-		var gap: bool = st.skind == "rubble"
-		if st.gone or (not gap and (st.skind != "house_wall" or st.wrecked or not (st.variant in _WALL_VARIANTS))):
+		var gap: bool = st.skind == StructureKind.RUBBLE
+		if st.gone or (not gap and (st.skind != StructureKind.HOUSE_WALL or st.wrecked or not (st.variant in _WALL_VARIANTS))):
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -house.yaw) * (st.position - house.position)
 		if absf(l.x) > house.size.x * 0.5 + 0.6 or absf(l.z) > house.size.z * 0.5 + 0.6:
@@ -377,7 +377,7 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 	var side := 1.0 if (s.position - c).dot(along) >= 0.0 else -1.0
 	var half := 0.95 if o[3] else 0.65
 	var st: Variant = o[0]
-	if is_instance_valid(st) and st.skind == "rubble":
+	if is_instance_valid(st) and st.skind == StructureKind.RUBBLE:
 		half = st.size.x * 0.5  # beside the gap, where the wall still stands
 	return s.world.nav.nearest_walkable(c + n * 0.5 + along * side * (half + 0.6))
 
