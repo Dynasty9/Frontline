@@ -59,6 +59,10 @@ func _keep_clear(e: Array) -> void:
 func _init(w: World) -> void:
 	world = w
 	rng = w.rng
+	biome = Biomes.of(w.settings)
+
+
+var biome := Biomes.VALLEY  # the country the battle's fought over (Biomes)
 
 
 func generate() -> void:
@@ -105,6 +109,10 @@ func generate() -> void:
 	tg.plan_town(TrenchNet.snap_pos(Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-8, 8))))
 	world.roads[2] = tg.build_roads(d0.position, d1.position)
 	_lanes(tg)
+	if biome == Biomes.MARSH:
+		_fen(tg)
+	elif biome == Biomes.FOREST:
+		_forest_lakes(tg)
 	await world._breathe("Laying out the town", 0.32)
 	if world.abandoned:
 		return
@@ -116,7 +124,7 @@ func generate() -> void:
 	for hamlet: Dictionary in tg.hamlets:
 		sites.append([hamlet.c, 42.0])
 	# Campaign routes retain the geology and woodland density they were authored against.
-	world.terrain.landform.generate(int(world.settings.get("seed", 1)), world.roads, world.water, sites, String(world.settings.get("mission", "")) == "")
+	world.terrain.landform.generate(int(world.settings.get("seed", 1)), world.roads, world.water, sites, String(world.settings.get("mission", "")) == "", biome)
 	world.terrain.install_landform(world.terrain.landform.heights)
 	# The beds use absolute heights. Carve them into the finished ground, as a joining peer does.
 	world.water.carve()
@@ -137,7 +145,7 @@ func generate() -> void:
 		return
 	tg.farms(int(rng.randi_range(2, 3) * area * 0.6))
 	tg.country_power()
-	tg.fields(int(rng.randi_range(7, 10) * area * 0.6))
+	tg.fields(Biomes.scaled(Biomes.FIELDS, biome, int(rng.randi_range(7, 10) * area * 0.6)))
 	tg.roadside(int(rng.randi_range(3, 5) * k), int(rng.randi_range(2, 3) * k))
 	if String(world.settings.get("mission", "")) == "":
 		_towns(tg)  # (a mission's ground is fought for on the mission's terms)
@@ -150,7 +158,7 @@ func generate() -> void:
 	await world._breathe("Hedges, woods and old trenches", 0.48)
 	if world.abandoned:
 		return
-	for i in int(rng.randi_range(3, 4) * area * 0.6):
+	for i in Biomes.scaled(Biomes.HEDGES, biome, int(rng.randi_range(3, 4) * area * 0.6)):
 		_hedgerow()
 	for i in int(rng.randi_range(1, 2) * k):
 		_try("wreck", Vector3(rng.randf_range(-(H - 28.0), H - 28.0), 0, rng.randf_range(-(H - 68.0), H - 68.0)), rng.randf() * TAU, -1)
@@ -159,16 +167,19 @@ func generate() -> void:
 	# old fighting positions across the middle, where the line has run before
 	for i in int(rng.randi_range(3, 5) * k):
 		_old_position(Vector3(rng.randf_range(-(H - 38.0), H - 38.0), 0, rng.randf_range(-35.0, 35.0) * k))
-	for i in int(rng.randi_range(7, 10) * area * 0.85):
+	for i in Biomes.scaled(Biomes.WOODS, biome, int(rng.randi_range(7, 10) * area * 0.85)):
 		_woods(Vector3(rng.randf_range(-(H - 13.0), H - 13.0), 0, rng.randf_range(-(H - 28.0), H - 28.0)), rng.randi_range(6, 14) if String(world.settings.get("mission", "")) != "" else rng.randi_range(12, 26))
 	for i in int(40 * area * 0.75):
 		var p := Vector3(rng.randf_range(-(H - 8.0), H - 8.0), 0, rng.randf_range(-(H - 10.0), H - 10.0))
 		# Open valley ground stays meadow; isolated trees belong to sheltered mountain pockets.
-		if String(world.settings.get("mission", "")) == "" and (world.terrain.landform.height(p) < 6.0 or _habitat(p) < 0.6):
+		if String(world.settings.get("mission", "")) == "" and biome != Biomes.FOREST and (world.terrain.landform.height(p) < 6.0 or _habitat(p) < 0.6):
 			continue
-		_try("tree", p, 0.0, -1)
+		if biome == Biomes.DESERT:
+			continue  # (nothing grows tall out on the sand)
+		_try("tree", p, 0.0, -1, _tree_kind())
 	if String(world.settings.get("mission", "")) == "":
-		_foothill_woods(area)
+		if biome == Biomes.VALLEY or biome == Biomes.FOREST:
+			_foothill_woods(area)
 		_alpine_scatter(tg.decor, area)
 		var dumps := world.rules.town_list.filter(func(t: Structure) -> bool: return t.variant == 1)
 		tg.military_fences(r.depots, dumps)
@@ -356,6 +367,9 @@ func _lay_water() -> void:
 	if H < 300.0 or world.settings.get("dry", false):
 		return
 	w.coast = {"x": H - rng.randf_range(150.0, 172.0), "s": rng.randf() * 100.0}
+	if biome == Biomes.DESERT:
+		_oases()
+		return
 	var x0 := -H * rng.randf_range(0.44, 0.52)
 	var ph := rng.randf() * TAU
 	var amp := rng.randf_range(24.0, 36.0)
@@ -379,6 +393,110 @@ func _lay_water() -> void:
 			px = maxf(px, x0 + 80.0)
 		w.ponds.append({"c": Vector3(px, 0, s * rng.randf_range(H * 0.32, H * 0.55)), "r": rng.randf_range(15.0, 24.0), "s": rng.randf() * 50.0})
 	w.paint_kinds()
+
+
+## A desert has no river: the sea on one side, and an oasis or two, a pool
+## under the palms where a spring comes up. (Only the desert draws these.)
+func _oases() -> void:
+	var w: WaterMap = world.water
+	var half := MapDims.HALF
+	for s: float in [-1.0, 1.0]:
+		if rng.randf() < 0.25:
+			continue
+		var px := rng.randf_range(-half * 0.6, half * 0.15)
+		w.ponds.append({"c": Vector3(px, 0, s * rng.randf_range(half * 0.3, half * 0.5)), "r": rng.randf_range(11.0, 18.0), "s": rng.randf() * 50.0})
+	w.paint_kinds()
+
+
+## A fen: meres of open water ringed with reed bed, and bogs between them,
+## long tongues of sodden peat lying the way the land drains. The town, the
+## villages, the bases and the roads keep to the firm ground (a road crosses a
+## bog on its causeway: the peat stops at its edge), so armour has a few ways
+## across and the infantry all the rest. (Only a fen draws these.)
+func _fen(tg: TownGen) -> void:
+	var w: WaterMap = world.water
+	var half := MapDims.HALF
+	if half < 300.0:
+		return
+	var area := (half / 512.0) * (half / 512.0)
+	var meres := 0
+	for attempt in roundi(60 * area):
+		if meres >= roundi(7 * area):
+			break
+		var r := rng.randf_range(12.0, 30.0)
+		var c := Vector3(rng.randf_range(-half + 70.0, half - 70.0), 0, rng.randf_range(-half + 110.0, half - 110.0))
+		if not _wet_ok(tg, c, r + 20.0, r + 26.0):
+			continue
+		w.ponds.append({"c": c, "r": r, "s": rng.randf() * 50.0})
+		# (every mere has its reed bed round it)
+		w.bogs.append({"c": c, "r": r + rng.randf_range(10.0, 22.0), "s": rng.randf() * 50.0, "k": rng.randf_range(1.0, 1.6), "a": rng.randf() * TAU})
+		meres += 1
+	var lie := rng.randf() * PI  # (the way the fen drains: its bogs run mostly one way)
+	var bogs := 0
+	for attempt in roundi(90 * area):
+		if bogs >= roundi(15 * area):
+			break
+		var r := rng.randf_range(20.0, 46.0)
+		var k := rng.randf_range(1.2, 2.6)
+		var c := Vector3(rng.randf_range(-half + 40.0, half - 40.0), 0, rng.randf_range(-half + 80.0, half - 80.0))
+		if not _wet_ok(tg, c, r * k * 0.8, 0.0):
+			continue
+		w.bogs.append({"c": c, "r": r, "s": rng.randf() * 50.0, "k": k, "a": lie + rng.randf_range(-0.5, 0.5)})
+		bogs += 1
+	w.paint_kinds()
+
+
+## A forest's lakes: two or three, still and dark among the trees. (Only a pine
+## forest draws these.)
+func _forest_lakes(tg: TownGen) -> void:
+	var w: WaterMap = world.water
+	var half := MapDims.HALF
+	if half < 300.0:
+		return
+	var area := (half / 512.0) * (half / 512.0)
+	var lakes := 0
+	for attempt in roundi(40 * area):
+		if lakes >= roundi(rng.randf_range(2.0, 3.5) * area):
+			break
+		var r := rng.randf_range(22.0, 42.0)
+		var c := Vector3(rng.randf_range(-half + 80.0, half - 80.0), 0, rng.randf_range(-half + 120.0, half - 120.0))
+		if not _wet_ok(tg, c, r + 20.0, r + 30.0):
+			continue
+		w.ponds.append({"c": c, "r": r, "s": rng.randf() * 50.0})
+		lakes += 1
+	w.paint_kinds()
+
+
+## Whether water or bog can lie at `c`: `road` metres clear of every road,
+## `water` clear of the rivers and the other ponds (0: it may run into them),
+## and well away from the town, the villages, the bases and anything kept clear.
+func _wet_ok(tg: TownGen, c: Vector3, road: float, water: float) -> bool:
+	var w: WaterMap = world.water
+	var flat_c := Vector2(c.x, c.z)
+	if Defs.flat(c - tg.center).length() < 150.0 + road * 0.5:
+		return false
+	for hamlet: Dictionary in tg.hamlets:
+		if Defs.flat(c - (hamlet.c as Vector3)).length() < 70.0 + road * 0.5:
+			return false
+	for e: Array in clear:
+		if flat_c.distance_to(e[0]) < float(e[1]) + road + 20.0:
+			return false
+	for group: Array in world.roads:
+		for path: PackedVector3Array in group:
+			for p in path:
+				if Defs.flat(p - c).length() < road:
+					return false
+	if water > 0.0:
+		for pd: Dictionary in w.ponds:
+			if Defs.flat(c - (pd.c as Vector3)).length() < float(pd.r) + water:
+				return false
+		for river: Dictionary in w.rivers:
+			for p: Vector3 in river.pts:
+				if Defs.flat(p - c).length() < float(river.w) * 0.5 + water:
+					return false
+	if not w.coast.is_empty() and c.x > w.coast_x(c.z) - water - 40.0:
+		return false
+	return true
 
 
 ## The roads stop at the sea (with a harbour quay out into it) and cross the
@@ -2433,14 +2551,31 @@ func _woods(c: Vector3, n: int) -> void:
 		world.key_points.append({"pos": c, "kind": "woods"})
 	var planted := 0
 	var along := _contour(c) if alpine else Vector3.RIGHT
+	# (a pine forest's stands run together: wider, and half as many trees again)
+	var spread := 1.0
+	if biome == Biomes.FOREST:
+		spread = 1.7
+		n = roundi(n * 1.5)
 	for i in n:
-		var p := c + along * rng.randf_range(-28 if alpine else -11, 28 if alpine else 11) + along.cross(Vector3.UP) * rng.randf_range(-11, 11)
+		var p := c + along * rng.randf_range(-28 if alpine else -11, 28 if alpine else 11) * spread + along.cross(Vector3.UP) * rng.randf_range(-11, 11) * spread
 		if alpine and _habitat(p) < 0.38:
 			continue
-		if _try("tree", p, 0.0, -1) != null:
+		if biome == Biomes.STEPPE and _habitat(p) < 0.55:
+			continue  # (on the steppe trees grow only down in the gullies, out of the wind)
+		if _try("tree", p, 0.0, -1, _tree_kind()) != null:
 			planted += 1
 	if alpine and planted >= 9:
 		world.key_points.append({"pos": c, "kind": "woods"})
+
+
+## What kind of tree a wood plants in this country: as everywhere (a third of
+## them pines, by each tree's id), but in the pine forest most are pines.
+## (Elsewhere it draws nothing, so the valley's woods come out as they
+## always have.)
+func _tree_kind() -> Dictionary:
+	if biome != Biomes.FOREST:
+		return {}
+	return {"variant": 2 if rng.randf() < Biomes.FOREST_PINES else 0}
 
 
 func _contour(p: Vector3) -> Vector3:

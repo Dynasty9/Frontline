@@ -555,6 +555,7 @@ func _ready() -> void:
 	elif args.has("local-server"):
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
+		options["biome"] = String(args.get("biome", "valley"))
 		options["benchmark_output"] = String(args.get("perf-json", ""))
 		options["stress_generated"] = args.has("stress-generated")
 		options["stress_vehicles"] = int(args.get("vehicles", 0))
@@ -622,6 +623,7 @@ func _ready() -> void:
 			Net.set_password(String(args.password))
 			cfg["locked"] = true
 		cfg["map_size"] = int(args.get("map-size", 1024))
+		cfg["biome"] = String(args.get("biome", "valley"))
 		Net.configure(cfg)
 		if args.has("list"):
 			Online.list_game()
@@ -690,6 +692,9 @@ func start_local(a: Dictionary) -> void:
 	# else a scenario's own (one shown best in it), else the player's setting
 	# (set every time, as the rest: one load after another in one process)
 	Net.set_setting("mood", String(a.get("mood", SCENARIO_MOODS.get(String(a.get("scenario", "")), Settings.get_v("mood")))))
+	# --biome=marsh: the country the battle's fought over (valley, marsh,
+	# steppe, forest or random; missions and scenarios keep their own)
+	Net.set_setting("biome", String(a.get("biome", "valley")))
 	if a.has("scenario"):
 		# --play: command the Coalition side yourself instead of watching
 		Net.set_setting("scenario", String(a.scenario))
@@ -827,7 +832,8 @@ func _mission_text(s: Dictionary) -> Array:
 				humans += 1
 		what = ("Command the %s against the AI" % Defs.TEAM_NAMES[team]) if humans <= 1 else ("%d commanders, %s" % [humans, "co-op" if s.get("ai_fill", true) else "head to head"])
 	side = Defs.TEAM_NAMES[team] if team >= 0 else "Observer"
-	var rows := [["SIDE", side], ["AREA", "Mountain valleys, rivers and towns, %d x %d m" % [int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]]]
+	var area := String(Biomes.AREA.get(Biomes.of(s), Biomes.AREA[Biomes.VALLEY]))
+	var rows := [["SIDE", side], ["AREA", "%s, %d x %d m" % [area, int(s.get("map_size", 1024)), int(s.get("map_size", 1024))]]]
 	if String(s.get("scenario", "")) == "" and not (s.get("ai_teams", []) as Array).is_empty():
 		var lv := []
 		for t in s.get("ai_teams", []):

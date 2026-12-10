@@ -20,6 +20,9 @@ var rivers: Array = []  # [{"pts": PackedVector3Array, "w": width}]
 var ponds: Array = []  # [{"c": Vector3, "r": radius, "s": seed}]
 var fords: Array = []  # [Vector3]: shallow across the river here
 var bridges: Array = []  # [[a, b, half width]]: road decks over the water (nothing carved under them)
+## A fen's bogs: sodden peat and reed bed, not water, but no ground a truck can
+## cross. [{"c": Vector3, "r": radius, "s": seed, "k": how long against how wide, "a": which way it runs}]
+var bogs: Array = []
 var deck := PackedByteArray()  # (1 m cells) on a bridge deck
 var riprap: RipRap  # the stone armouring the banks (worked out of the shapes above with the ground kinds)
 var mask: Image  # (view) R depth, G shore, B sea (vs fresh water), A water
@@ -32,11 +35,11 @@ func _init(w) -> void:
 
 
 func is_empty() -> bool:
-	return coast.is_empty() and rivers.is_empty() and ponds.is_empty()
+	return coast.is_empty() and rivers.is_empty() and ponds.is_empty() and bogs.is_empty()
 
 
 func to_dict() -> Dictionary:
-	return {"coast": coast, "rivers": rivers, "ponds": ponds, "fords": fords, "bridges": bridges}
+	return {"coast": coast, "rivers": rivers, "ponds": ponds, "fords": fords, "bridges": bridges, "bogs": bogs}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -45,6 +48,7 @@ func from_dict(d: Dictionary) -> void:
 	ponds = d.get("ponds", [])
 	fords = d.get("fords", [])
 	bridges = d.get("bridges", [])
+	bogs = d.get("bogs", [])
 
 
 # --- the shapes ----------------------------------------------------------------------
@@ -490,6 +494,7 @@ func paint_kinds() -> void:
 	# the banks' rip rap, from the shapes as they stand now (the bridges too)
 	riprap = RipRap.plan(self)
 	changed.append_array(riprap.paint(tm, deck))
+	changed.append_array(paint_bogs())
 	if OS.has_environment("FL_DEBUG_WATER"):
 		print("RIPRAP painted: %d patches, %d cells" % [riprap.centres.size(), tm.riprap.count(1)])
 	# the cells whose kind changed: their cover and routes, from what they are now
@@ -498,6 +503,71 @@ func paint_kinds() -> void:
 		mask = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, _mbytes)
 	_mbytes = PackedByteArray()
 	version += 1
+
+
+## How far in from a bog's ragged edge (m) the peat is soft all through: the
+## edge itself is firm turf going soggy (the view's fringe), not yet bog.
+const BOG_FRINGE := 5.0
+
+
+## The bogs rasterized into the terrain's bog layer, from their shapes, as
+## every peer does: 255 deep in, falling to 0 across BOG_FRINGE at the edge
+## (TerrainMap.BOG_SOFT and up is soft going). Open water, roads and bridge
+## decks are never bog. Returns the cells whose going changed.
+func paint_bogs() -> PackedInt32Array:
+	var tm := world.terrain as TerrainMap
+	var changed := PackedInt32Array()
+	if tm == null:
+		return changed
+	if bogs.is_empty() and _bog_rects.is_empty():
+		return changed
+	var n := MapDims.N
+	var h := MapDims.HALF
+	var was := tm.bog.duplicate()
+	tm.bog.fill(0)
+	var rects := _bog_rects
+	_bog_rects = []
+	for b: Dictionary in bogs:
+		var c: Vector3 = b.c
+		var r := float(b.r)
+		var sd := float(b.s)
+		var stretch := float(b.get("k", 1.0))
+		var yaw := float(b.get("a", 0.0))
+		var along := Vector2(cos(yaw), sin(yaw))
+		var reach := r * stretch * 1.45 + BOG_FRINGE
+		var x0 := clampi(floori(c.x - reach + h), 0, n - 1)
+		var x1 := clampi(ceili(c.x + reach + h), 0, n - 1)
+		var z0 := clampi(floori(c.z - reach + h), 0, n - 1)
+		var z1 := clampi(ceili(c.z + reach + h), 0, n - 1)
+		_bog_rects.append(Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1))
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
+				var rel := Vector2(x + 0.5 - h - c.x, z + 0.5 - h - c.z)
+				# (in the bog's own frame, squeezed along its length into a circle)
+				var q := Vector2(rel.dot(along) / stretch, rel.dot(Vector2(-along.y, along.x)))
+				var ang := q.angle()
+				var edge := r * (1.0 + 0.22 * sin(ang * 3.0 + sd) + 0.12 * sin(ang * 5.0 + sd * 1.7) + 0.06 * sin(ang * 11.0 + sd * 2.3))
+				var into := edge - q.length()
+				if into <= 0.0:
+					continue
+				var i := z * n + x
+				var k: int = tm.base[i]
+				if k == TerrainMap.ROAD or k >= TerrainMap.WATER or (not deck.is_empty() and deck[i] == 1):
+					continue
+				tm.bog[i] = maxi(tm.bog[i], mini(255, roundi(into / BOG_FRINGE * 255.0)))
+	# (only where a bog lies, or lay: the rest of the map can't have changed)
+	var seen := {}
+	for rect: Rect2i in rects + _bog_rects:
+		for z in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var i := z * n + x
+				if (was[i] >= TerrainMap.BOG_SOFT) != (tm.bog[i] >= TerrainMap.BOG_SOFT) and not seen.has(i):
+					seen[i] = true
+					changed.append(i)
+	return changed
+
+
+var _bog_rects: Array[Rect2i] = []  # where the bogs were painted last (paint_bogs)
 
 
 ## A bridge's deck laid over the water (`on`: built, or mended) or taken off

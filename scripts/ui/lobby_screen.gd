@@ -37,6 +37,7 @@ var _mode_seg: UiSeg
 var _mission_label: Label
 var _side_seg: UiSeg
 var _mood_opt: OptionButton
+var _biome_opt: OptionButton
 var _seats_seg: UiSeg
 var _fill_seg: UiSeg
 var _ally_seg: UiSeg
@@ -274,6 +275,12 @@ func _settings_panel() -> Control:
 	_mood_opt.custom_minimum_size = Vector2(200, 26)
 	_mood_opt.item_selected.connect(func(i: int) -> void: Net.set_setting("mood", SettingsPanel.MOODS[i]))
 	_set_row(v, "mood", "Time of day", _mood_opt)
+	_biome_opt = OptionButton.new()
+	for b: String in Biomes.ORDER:
+		_biome_opt.add_item(String(Biomes.NAMES[b]))
+	_biome_opt.custom_minimum_size = Vector2(200, 26)
+	_biome_opt.item_selected.connect(func(i: int) -> void: Net.set_setting("biome", Biomes.ORDER[i]))
+	_set_row(v, "biome", "Country", _biome_opt)
 	var seats: Array = []
 	for n in range(2, Net.MAX_PLAYERS + 1):
 		seats.append(str(n))
@@ -725,6 +732,10 @@ func _refresh_settings(host: bool, mode: String, mk: String) -> void:
 	var mi := maxi(0, SettingsPanel.MOODS.find(mood))
 	_mood_opt.select(mi)
 	(_set_codes.mood as Label).text = String(SettingsPanel.MOOD_NAMES[mi]).to_upper()
+	(_set_rows.biome as Control).visible = not mission
+	var bi := maxi(0, Biomes.ORDER.find(String(s.get("biome", Biomes.VALLEY))))
+	_biome_opt.select(bi)
+	(_set_codes.biome as Label).text = String(Biomes.NAMES[Biomes.ORDER[bi]]).to_upper()
 	var seats := Net.max_players()
 	for i in Net.MAX_PLAYERS - 1:
 		_seats_seg.set_disabled(i, 2 + i < Net.players.size())

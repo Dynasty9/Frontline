@@ -86,7 +86,7 @@ var preset := "high"
 var v := {
 	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
 	"grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false,
-	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
+	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "biome": "valley", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
 	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 	"window": 0, "resolution": 2, "brightness": 1.0, "contrast": 1.0, "look": 0, "tonemap": 0, "fov": 48.0,
 	"fov_fps": 62.0, "look_sens": 1.0, "look_invert": false,

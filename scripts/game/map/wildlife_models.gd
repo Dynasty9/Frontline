@@ -157,6 +157,92 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 	return st.commit()
 
 
+## Where a wader's neck leaves its body (y, z: the bird shader folds the neck
+## about it in flight, its NECK_HERON / NECK_CRANE).
+const NECK_HERON := Vector2(0.72, -0.24)
+const NECK_CRANE := Vector2(0.9, -0.3)
+
+
+## A wading bird, a grey heron or a common crane, standing: long legs (UV y:
+## the hip's height, and UV2 x 0.25, which the bird shader swings them back by
+## to trail behind in flight), a long neck (UV x: how far along it, which the
+## shader folds a heron's back onto its shoulders by, or stretches a crane's
+## out ahead, in flight), a dagger bill, broad wings folded along the back and,
+## on a crane, the drooping black plumes over its tail.
+static func wader_mesh(crane: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var neck0 := NECK_CRANE if crane else NECK_HERON
+	var ln := 0.72 if crane else 0.62
+	var bw := 0.125 if crane else 0.1
+	var span := 2.1 if crane else 1.8
+	var chord := 0.44 if crane else 0.38
+	var h := ln * 0.5
+	var y := neck0.x - bw * 0.55  # (the body's middle)
+	var hip := y - bw * 0.6
+	# the legs: thighs hidden in the feathers, the long bare shank, toes splayed
+	for sx: float in [1.0, -1.0]:
+		var top := Vector3(sx * bw * 0.3, hip, h * 0.1)
+		var ankle := Vector3(sx * bw * 0.34, hip * 0.48, h * 0.14)
+		var ft := Vector3(sx * bw * 0.36, 0.02, h * 0.08)
+		var up := Vector2(0.0, hip)
+		_stick(st, top, ankle, 0.016, 0.011, P_BILL, P_BILL, 0.25, up, up)
+		_stick(st, ankle, ft, 0.011, 0.01, P_BILL, P_BILL, 0.25, up, up)
+		if lod == 0:
+			for toe: Vector3 in [Vector3(0.0, 0.0, -0.1), Vector3(sx * 0.06, 0.0, -0.07), Vector3(-sx * 0.02, 0.0, 0.05)]:
+				_stick(st, ft, ft + toe, 0.007, 0.005, P_BILL, P_BILL, 0.25, up, up)
+	# the body, a little higher at the breast
+	_loft(st, [[-h * 0.62, 0.0, 0.0, y + 0.03], [-h * 0.5, bw * 0.72, bw * 0.75, y + 0.03], [-h * 0.2, bw, bw * 0.98, y + 0.01],
+		[h * 0.22, bw * 0.88, bw * 0.82, y - 0.01], [h * 0.58, bw * 0.45, bw * 0.38, y], [h * 0.8, 0.0, 0.0, y + 0.01]], 8, P_BACK, P_BELLY)
+	# the neck: a heron's in its S, a crane's straight up and a little forward
+	var b := Vector3(0.0, neck0.x, neck0.y)
+	var pts: Array[Vector3] = []
+	if crane:
+		pts = [b, b + Vector3(0.0, 0.17, -0.06), b + Vector3(0.0, 0.33, -0.11), b + Vector3(0.0, 0.44, -0.15)]
+	else:
+		pts = [b, b + Vector3(0.0, 0.1, -0.07), b + Vector3(0.0, 0.21, -0.03), b + Vector3(0.0, 0.33, -0.09), b + Vector3(0.0, 0.39, -0.16)]
+	var radii := [bw * 0.5, 0.034, 0.028, 0.026, 0.026]
+	for i in pts.size() - 1:
+		var ua := Vector2(float(i) / (pts.size() - 1), 0.0)
+		var ub := Vector2(float(i + 1) / (pts.size() - 1), 0.0)
+		_stick(st, pts[i], pts[i + 1], radii[i], radii[i + 1], P_HEAD, P_HEAD, 0.0, ua, ub)
+	var hd := pts.back() as Vector3
+	var head := 0.04 if crane else 0.036
+	var hz := hd.z - head * 0.3
+	var hy := hd.y + head * 0.2
+	_loft(st, [[hz - head, 0.0, 0.0, hy - head * 0.1], [hz - head * 0.7, head * 0.7, head * 0.7, hy], [hz, head, head, hy],
+		[hz + head * 0.8, head * 0.75, head * 0.8, hy - head * 0.1], [hz + head * 1.1, 0.0, 0.0, hy - head * 0.2]], 7, P_HEAD, P_HEAD, Vector2(INF, INF), 0.0, 1.0)
+	if lod == 0:
+		for sx: float in [1.0, -1.0]:
+			var e := Vector3(sx * head * 0.78, hy + head * 0.18, hz - head * 0.35)
+			_stick(st, e - Vector3(sx * head * 0.08, 0.0, 0.0), e + Vector3(sx * head * 0.1, 0.0, 0.0), head * 0.18, head * 0.15, P_TIP, P_TIP, 0.0, Vector2(1.0, 0.0), Vector2(1.0, 0.0))
+	# the bill: a heron's a long yellow dagger, a crane's shorter and grey
+	var bill := 0.11 if crane else 0.13
+	var bz := hz - head * 0.8
+	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.3], [bz - bill * 0.5, head * 0.2, head * 0.18, hy - head * 0.22], [bz, head * 0.36, head * 0.3, hy - head * 0.12], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.1]],
+		5, P_BILL, P_BILL, Vector2(INF, INF), 0.0, 1.0)
+	# the tail, and a crane's bustle of black plumes drooping over it
+	var ty := y + bw * 0.1
+	for sx: float in [1.0, -1.0]:
+		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.8, ty - 0.01, h * 0.75), P_TIP, 0.0], [Vector3(0.0, ty - 0.02, h * 0.95), P_TIP, 0.0]], Vector3.UP)
+		if crane:
+			_flat(st, [[Vector3(sx * bw * 0.2, y + bw * 0.6, h * 0.2), P_TIP, 0.0], [Vector3(sx * bw * 1.0, y - bw * 0.2, h * 0.9), P_TIP, 0.0],
+				[Vector3(sx * bw * 0.1, y - bw * 0.5, h * 1.15), P_TIP, 0.0]], Vector3(sx, 0.6, 0.0).normalized())
+	# the wings, broad and long-fingered, folded along the back on the ground
+	var wy := y + bw * 0.5
+	for sx: float in [1.0, -1.0]:
+		var rf := Vector3(sx * bw * 0.6, wy, -chord * 0.5)
+		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
+		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.48)
+		var eb := Vector3(sx * span * 0.27, wy, chord * 0.55)
+		var tip := Vector3(sx * span * 0.5, wy, chord * 0.05)
+		var tb := Vector3(sx * span * 0.47, wy, chord * 0.5)
+		for tri: Array in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
+				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
+			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
+	return st.commit()
+
+
 ## A brown rat: a long low body, a pointed snout, round ears and a long bare
 ## tail that swings as it runs.
 static func rat_mesh() -> ArrayMesh:

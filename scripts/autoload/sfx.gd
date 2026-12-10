@@ -232,6 +232,9 @@ func _recipes() -> Array:
 		["coo", _coo],
 		["caw", _caw],
 		["gull", _gull],
+		["crane", _crane_call],
+		["heron", _heron_call],
+		["eagle", _eagle_call],
 		["plop", _plop],
 		["splash", _splash],
 		["squeak", _squeak],
@@ -1618,6 +1621,69 @@ func _gull(rng: RandomNumberGenerator) -> AudioStreamWAV:
 			ph += TAU * f / RATE
 			var tone := sin(ph) * 0.6 + sin(ph * 2.0) * 0.28 + sin(ph * 3.0) * 0.12
 			s[i] = tone * (1.0 + (rng.randf() - 0.5) * 0.5) * smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.7, 1.0, u)) * 0.5
+	return _wav(s)
+
+
+## A common crane's call, carried a mile on still air: a loud, rolling,
+## trumpeted "krooo" (the windpipe coiled in its breastbone rattles it), two
+## or three times, the second a little higher, as a pair or a flock calls
+## back and forth.
+func _crane_call(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(1.6 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	for c in 3:
+		var at := 0.03 + c * 0.5 + rng.randf_range(0.0, 0.05)
+		var dur := rng.randf_range(0.32, 0.42)
+		var base := rng.randf_range(560.0, 620.0) * (1.08 if c == 1 else 1.0)
+		var ph := 0.0
+		for i in range(int(at * RATE), mini(n, int((at + dur) * RATE))):
+			var u := (float(i) / RATE - at) / dur
+			var f := base * (1.0 + 0.06 * sin(u * PI)) * (1.0 + 0.02 * sin(TAU * 23.0 * u * dur))
+			ph += TAU * f / RATE
+			# (the roll: the note beats against itself some twenty times a second)
+			var roll := 0.7 + 0.3 * sin(TAU * 21.0 * u * dur)
+			var tone := sin(ph) * 0.55 + sin(ph * 2.0) * 0.3 + sin(ph * 3.0) * 0.15
+			lp += (tone - lp) * 0.6
+			s[i] = lp * roll * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.65, 1.0, u)) * 0.55
+	return _wav(s)
+
+
+## A grey heron put up: one harsh, croaking "fraank", low and hoarse.
+func _heron_call(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(0.6 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	var lp := 0.0
+	var lp2 := 0.0
+	var dur := rng.randf_range(0.38, 0.48)
+	for i in mini(n, int(dur * RATE)):
+		var u := float(i) / RATE / dur
+		ph += lerpf(380.0, 300.0, u) / RATE
+		var raw := (fmod(ph, 1.0) * 2.0 - 1.0) * (0.7 + 0.6 * (rng.randf() - 0.5))
+		lp += (raw - lp) * 0.35
+		lp2 += (lp - lp2) * 0.08
+		s[i] = (lp - lp2) * smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.55, 1.0, u)) * 1.3
+	return _wav(s)
+
+
+## A sea eagle's call: a high, yelping "kli-kli-kli-kli", falling away.
+func _eagle_call(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(1.3 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var notes := rng.randi_range(6, 9)
+	for c in notes:
+		var at := 0.02 + c * 0.12
+		var dur := 0.07
+		var f0 := lerpf(2300.0, 1700.0, float(c) / notes)
+		var ph := 0.0
+		for i in range(int(at * RATE), mini(n, int((at + dur) * RATE))):
+			var u := (float(i) / RATE - at) / dur
+			ph += TAU * f0 * (1.0 + 0.12 * (1.0 - u)) / RATE
+			s[i] = (sin(ph) * 0.7 + sin(ph * 2.0) * 0.2) * smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.5, 1.0, u)) * lerpf(0.5, 0.3, float(c) / notes)
 	return _wav(s)
 
 

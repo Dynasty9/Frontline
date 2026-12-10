@@ -1287,6 +1287,24 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   dappled shadows. A tree that is shelled or run over falls away from what hit it and stays down.
 
 **Terrain** (`terrain.gd`, `mapgen.gd`)
+- **Countries** (`map/biomes.gd`, the `biome` setting): a battle is fought in one of five countries, picked under
+  Country in the menu's battle setup, the host's setup and the lobby (or `--biome=valley|marsh|steppe|forest|desert|random`;
+  Random picks by the seed). Missions and scenarios are always the mountain valley. Each country scales the
+  relief and the rolling of the ground, the woods, hedges and fields, how damp the grass is, its colours and
+  height, and the horizon round the map (`Atmosphere.lowland_image` for the flat countries).
+  - **Mountain valley**: the map as it always was.
+  - **Marsh**: a level fen with meres, each ringed by bog, and long bogs lying along the wind (`WaterMap.bogs`,
+    shapes sent to every client and painted into `TerrainMap.bog`, the ground kind `BOG`). Bog is soft going:
+    tracked vehicles crawl at a third of their speed and wheeled ones at under a fifth, men wade at two thirds,
+    pathing keeps vehicles off it, and the reeds and sedge give concealment and a little cover. The ground
+    shader draws it as peat and sedge with dark pools (matched by the reeds, `Grass.bog_pool`).
+  - **Steppe**: rolling, nearly treeless grassland of tall, sun-cured grass, a few hedges, wide fields.
+  - **Pine forest**: hilly country under dense woods, three in four trees pines, with forest lakes.
+  - **Desert**: no river and no mud, sand with gravel pans in place of grass, an oasis pond or two, bare ridges.
+- Herons stand in the shallows and on bogs (a great blue heron about one time in twelve); cranes walk bogs and open
+  fields in flocks and cross over in V formations, calling; golden eagles and, near the sea or over the marshes,
+  white-tailed sea eagles circle high in thermals. How often each is seen depends on the country (no cranes in the
+  desert). They're wary, going up long before a man is close.
 - Capturing towns updates only changed supply-road geometry; unchanged roads and their drawings are retained. Road terrain painting checks the strip beside each segment, preserving the same ground and cover cells.
 - Country roads wind from HQ to HQ through the town, with a crossroad through the middle. On a road you're
   fast (vehicles +35%) but exposed. Mud slows everyone (vehicles badly) and leaves you exposed. Woods conceal you

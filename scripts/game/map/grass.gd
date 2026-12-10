@@ -81,6 +81,12 @@ func _ready() -> void:
 	# (the clouds' shade, CloudShadow.FOLD: in the albedo with Cloud shadows off)
 	mat.shader = CloudShadow.make(MapDims.shader(GRASS_SHADER), CloudShadow.BACKLIGHT | CloudShadow.NO_SPECULAR | CloudShadow.FOLD | CloudShadow.PROBES_VERTEX)
 	mat.set_shader_parameter("scar", scar_tex)
+	# (the country's own grass: a fen's lush and dark, the steppe's gone to gold)
+	var country := Biomes.of(atmo.world.settings) if atmo != null else Biomes.VALLEY
+	if country != Biomes.VALLEY:
+		var cols: Array = Biomes.GRASS[country]
+		for k in 4:
+			mat.set_shader_parameter(["base_col", "mid_col", "tip_col", "dry_col"][k], cols[k])
 	# (reeds: the grass's shader in a rush's own dark, bluish green, its tips
 	# browning rather than curing to straw)
 	reed_mat = ShaderMaterial.new()
@@ -451,6 +457,10 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 		for pond: Dictionary in w.water.ponds:
 			var pc: Vector3 = pond.c
 			j.ponds.append(Vector3(pc.x, float(pond.r), pc.z))
+	var country := Biomes.of(w.settings)
+	j.damper = float(Biomes.MOISTURE.get(country, 0.0))
+	j.grow_tall = float(Biomes.GRASS_TALL.get(country, 1.0))
+	j.sparse = float(Biomes.GRASS_AMOUNT.get(country, 1.0))
 	j.noise = FastNoiseLite.new()
 	j.noise.seed = _shrub_noise.seed
 	j.noise.frequency = _shrub_noise.frequency
@@ -538,6 +548,8 @@ func _blocked_job() -> BlockedJob:
 		j.water = w.water.mask.get_data()
 	if w.terrain:
 		j.riprap = w.terrain.riprap.duplicate()
+		if w.water != null and not w.water.bogs.is_empty():
+			j.bog = w.terrain.bog.duplicate()
 	for t in 3:
 		j.roads.append_array(w.roads[t])
 	j.gravel.append_array(w.roads[2])  # (the civilian roads are gravelled; the sides' supply routes are bare earth)
@@ -779,6 +791,7 @@ class BlockedJob:
 	var boxes: Array = []  # [centre, half size, yaw] (x, z)
 	var water := PackedByteArray()  # the water mask's pixels (RGBA8)
 	var riprap := PackedByteArray()  # the banks' stone (TerrainMap.riprap): no meadow grows up through it
+	var bog := PackedByteArray()  # a fen's bogs (TerrainMap.bog): into the wear map's alpha, for the ground and the reeds
 	var roads: Array = []  # PackedVector3Array polylines
 	var gravel: Array = []  # the ones of them that are gravel roads
 	var field_walls := {}  # Grass.field_walls, laid out into field_tracks on the worker
@@ -798,7 +811,8 @@ class BlockedJob:
 	var dirty := {}
 	## What wear and litter has marked the ground, a texel a metre (the ground
 	## shader draws it): red how near a field track's middle (as road_field's),
-	## green and blue the debris round the buildings (GroundClutter.paint).
+	## green and blue the debris round the buildings (GroundClutter.paint),
+	## alpha how deep into a bog (TerrainMap.bog).
 	var wear := PackedByteArray()
 
 	func run() -> void:
@@ -859,6 +873,9 @@ class BlockedJob:
 			var field := Grass.road_field(field_tracks, MapDims.N, [], true)
 			for i in MapDims.N * MapDims.N:
 				wear[i << 2] = field[i << 1]
+		if bog.size() == MapDims.N * MapDims.N:
+			for i in bog.size():
+				wear[(i << 2) + 3] = bog[i]
 		var painted := Time.get_ticks_usec()
 		GroundClutter.paint(aprons, wear)
 		if OS.has_environment("FL_DEBUG_CLUTTER"):
@@ -951,6 +968,18 @@ static func blocked_in(blocked: PackedByteArray, p: Vector3) -> bool:
 
 ## (blocked's mark) The edge of fresh water: no grass, but reeds may stand there.
 const REEDY := 2
+
+
+## Where a bog opens into a pool of black water, as the ground shader draws it
+## (its bog_pool(), on the same detail noise): above 0 there's water.
+static func bog_pool(detail: Image, p: Vector3) -> float:
+	if detail == null:
+		return -1.0
+	var n := Atmosphere._detail_of(detail, p.x / 23.0 + 0.31, p.z / 23.0 + 0.31) * 0.65 + Atmosphere._detail_of(detail, p.x / 6.7 + 0.77, p.z / 6.7 + 0.77) * 0.35
+	return n - BOG_POOL
+
+
+const BOG_POOL := 0.6  # (the ground shader's too)
 
 
 static func reedy_in(blocked: PackedByteArray, p: Vector3) -> bool:
@@ -1061,6 +1090,9 @@ class ChunkJob:
 	var wear: PackedByteArray  # the wear map (BlockedJob.wear)
 	var water: PackedByteArray  # the water's mask, a texel a metre: R depth, G shore, B sea, A water
 	var ponds := PackedVector3Array()  # the ponds: x, radius, z
+	var damper := 0.0  # how much wetter (or drier, below 0) the country is than the valley (Biomes.MOISTURE)
+	var grow_tall := 1.0  # how tall its grass grows against the valley's (Biomes.GRASS_TALL)
+	var sparse := 1.0  # how much of it grows at all (Biomes.GRASS_AMOUNT)
 	# what it worked out
 	var xf: Array = []
 	var cd: Array = []
@@ -1135,10 +1167,14 @@ class ChunkJob:
 		return lerpf(lerpf(float(water[i]), float(water[i + 4]), tx), lerpf(float(water[i + n * 4]), float(water[i + n * 4 + 4]), tx), fz - float(z0))
 
 	func amount(p: Vector3) -> float:
-		return Atmosphere.grass_amount_of(landform, slopes, biome, p)
+		return Atmosphere.grass_amount_of(landform, slopes, biome, p) * sparse
 
 	func moisture(p: Vector3) -> float:
-		return Atmosphere.moisture_of(surface, detail, landform, habitat, p)
+		return clampf(Atmosphere.moisture_of(surface, detail, landform, habitat, p) + damper, 0.0, 1.0)
+
+	## How deep into a bog, 0..1 (the wear map's alpha: TerrainMap.bog).
+	func boggy(p: Vector3) -> float:
+		return _wear_at(p, 3) / 255.0
 
 	func run() -> void:
 		var rng := RandomNumberGenerator.new()
@@ -1185,11 +1221,11 @@ class ChunkJob:
 			var s := rng.randf_range(0.75, 1.3) * (0.65 + 0.5 * g) * lerpf(0.82, 1.15, m) * (1.0 - scoured * 0.55)
 			# Shorter urban grass exposes the soil and blade texture between clumps.
 			var height := 0.45 if town.has_area() and grown.has_point(Vector2(p.x, p.z)) else 1.0
-			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height, s))
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.35) * height * grow_tall, s))
 			var cdata := Color(g, rng.randf(), m, scoured)
 			# (the wheels keep it down, the rubble's buried it, it's drowned: still drawn from
 			# the generator, so the plants after it grow where they did)
-			if not on_rut(p) and debris(p) < 0.45 and Grass._wet_at(sunk, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK) < 0.6:
+			if not on_rut(p) and debris(p) < 0.45 and boggy(p) < 0.55 and Grass._wet_at(sunk, (p.x - origin.x) / CHUNK, (p.z - origin.z) / CHUNK) < 0.6:
 				xf.append(Transform3D(basis, p))
 				cd.append(cdata)
 			if rng.randf() < 0.035 and g > 0.6 and noise.get_noise_2d(p.x, p.z) > 0.08:
@@ -1234,6 +1270,7 @@ class ChunkJob:
 			var green := clampf(0.75 + dead * 1.6 + (fresh - 0.5) * 0.5, 0.05, 1.0)
 			reed_xf.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sr, sr * tall, sr)), p))
 			reed_cd.append(Color(1.0, tone, green, 0.0))
+		_bog_reeds(origin, count)
 		for p in bushes:
 			# stretched one way more than the other, and leaning a little
 			var s2 := rng.randf_range(0.7, 1.6)
@@ -1251,6 +1288,46 @@ class ChunkJob:
 			Woodland.place(self, wood_aabbs)
 		GroundClutter.place(self)
 		Waterside.place(self)
+
+	## A fen's bogs grow reed: common reed taller than a man in great beds
+	## that sway as one, sedge tussocks round their edges, and here and there a
+	## pool of black water open among them. (Their own draws: the rest grows as
+	## it did. None outside a fen: the wear map has no bog there.)
+	func _bog_reeds(origin: Vector3, count: int) -> void:
+		if wear.size() != MapDims.N * MapDims.N * 4:
+			return
+		var bog_rng := RandomNumberGenerator.new()
+		bog_rng.seed = hash(cell) + seed + 9137
+		for i in int(count * 1.2):
+			var p := origin + Vector3(bog_rng.randf() * CHUNK, 0, bog_rng.randf() * CHUNK)
+			var sr := bog_rng.randf_range(0.8, 1.35)
+			var tall_v := bog_rng.randf_range(0.85, 1.4)
+			var yaw := bog_rng.randf() * TAU
+			var tone := bog_rng.randf()
+			var fresh := bog_rng.randf()
+			var keep := bog_rng.randf()
+			var deep := boggy(p)
+			if deep < 0.12 or is_blocked(p):
+				continue
+			# (the pools the ground shader opens in a bog: its bog_pool())
+			if deep > 0.5 and Grass.bog_pool(detail, p) > 0.0:
+				continue
+			var bed := noise.get_noise_2d(p.x * 0.45 - 210.0, p.z * 0.45 + 160.0)
+			if deep < 0.45:
+				# (the soggy fringe: sedge, knee high, thinning out to the turf)
+				if keep > deep * 1.6:
+					continue
+				sr *= 0.6
+				tall_v *= lerpf(0.4, 0.75, deep / 0.45)
+			elif keep > 0.55 + 0.45 * smoothstep(-0.3, 0.2, bed):
+				continue
+			else:
+				# (reed: from shoulder high to well over a man's head in the thick of a bed)
+				tall_v *= lerpf(1.0, 1.55, smoothstep(0.45, 0.9, deep)) * lerpf(0.85, 1.15, smoothstep(-0.3, 0.4, bed))
+			var dead := noise.get_noise_2d(p.x * 1.1 + 300.0, p.z * 1.1 - 60.0)
+			var green := clampf(0.7 + dead * 1.4 + (fresh - 0.5) * 0.5, 0.05, 1.0)
+			reed_xf.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sr, sr * tall_v, sr)), p))
+			reed_cd.append(Color(1.0, tone, green, 0.0))
 
 	func _near_bare(p: Vector3, r: float) -> bool:
 		for d: Vector3 in [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:

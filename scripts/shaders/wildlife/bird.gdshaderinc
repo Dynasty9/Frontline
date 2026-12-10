@@ -3,8 +3,9 @@ shader_type spatial;
 render_mode cull_disabled;
 
 // each species' colours (as picked: sRGB): back, belly, wing, wing tip and tail, head, bill and feet.
-// Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon, sanderling
-const vec3 PAL[60] = {
+// Sparrow, starling, crow, gull, buzzard, bat, mallard drake and duck, pigeon, sanderling,
+// golden eagle, white-tailed eagle, common crane, grey heron, great blue heron
+const vec3 PAL[90] = {
 	vec3(0.47, 0.34, 0.22), vec3(0.72, 0.66, 0.56), vec3(0.44, 0.31, 0.2), vec3(0.22, 0.17, 0.13), vec3(0.42, 0.38, 0.35), vec3(0.3, 0.26, 0.22),
 	vec3(0.1, 0.11, 0.1), vec3(0.16, 0.15, 0.14), vec3(0.13, 0.13, 0.12), vec3(0.08, 0.08, 0.08), vec3(0.09, 0.12, 0.1), vec3(0.78, 0.64, 0.22),
 	vec3(0.07, 0.07, 0.08), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.09), vec3(0.05, 0.05, 0.06), vec3(0.07, 0.07, 0.08), vec3(0.05, 0.05, 0.05),
@@ -14,8 +15,16 @@ const vec3 PAL[60] = {
 	vec3(0.52, 0.48, 0.42), vec3(0.76, 0.75, 0.71), vec3(0.47, 0.44, 0.4), vec3(0.24, 0.22, 0.2), vec3(0.06, 0.32, 0.16), vec3(0.88, 0.76, 0.22),
 	vec3(0.5, 0.38, 0.25), vec3(0.6, 0.48, 0.34), vec3(0.46, 0.35, 0.23), vec3(0.28, 0.22, 0.16), vec3(0.48, 0.37, 0.26), vec3(0.78, 0.5, 0.18),
 	vec3(0.52, 0.54, 0.6), vec3(0.58, 0.59, 0.64), vec3(0.6, 0.62, 0.67), vec3(0.22, 0.23, 0.27), vec3(0.4, 0.46, 0.46), vec3(0.72, 0.42, 0.42),
-	vec3(0.66, 0.65, 0.62), vec3(0.95, 0.95, 0.94), vec3(0.58, 0.57, 0.54), vec3(0.14, 0.13, 0.13), vec3(0.8, 0.79, 0.77), vec3(0.07, 0.07, 0.07)
+	vec3(0.66, 0.65, 0.62), vec3(0.95, 0.95, 0.94), vec3(0.58, 0.57, 0.54), vec3(0.14, 0.13, 0.13), vec3(0.8, 0.79, 0.77), vec3(0.07, 0.07, 0.07),
+	vec3(0.3, 0.21, 0.13), vec3(0.25, 0.17, 0.1), vec3(0.29, 0.2, 0.12), vec3(0.1, 0.08, 0.06), vec3(0.6, 0.45, 0.24), vec3(0.86, 0.72, 0.26),
+	vec3(0.4, 0.32, 0.22), vec3(0.33, 0.25, 0.17), vec3(0.36, 0.28, 0.19), vec3(0.11, 0.09, 0.07), vec3(0.74, 0.68, 0.55), vec3(0.9, 0.8, 0.32),
+	vec3(0.55, 0.56, 0.58), vec3(0.6, 0.61, 0.62), vec3(0.52, 0.53, 0.55), vec3(0.09, 0.09, 0.1), vec3(0.08, 0.08, 0.08), vec3(0.24, 0.23, 0.21),
+	vec3(0.56, 0.58, 0.61), vec3(0.86, 0.86, 0.84), vec3(0.5, 0.53, 0.58), vec3(0.13, 0.13, 0.15), vec3(0.9, 0.9, 0.88), vec3(0.86, 0.66, 0.26),
+	vec3(0.37, 0.44, 0.55), vec3(0.47, 0.48, 0.53), vec3(0.34, 0.41, 0.52), vec3(0.11, 0.12, 0.17), vec3(0.62, 0.58, 0.56), vec3(0.78, 0.62, 0.26)
 };
+// where a wader's neck leaves its body (WildlifeModels.NECK_HERON, NECK_CRANE: y, z)
+const vec2 NECK_HERON = vec2(0.72, -0.24);
+const vec2 NECK_CRANE = vec2(0.9, -0.3);
 
 // the level of detail this material draws (2 near: fur and feathers' grain and
 // markings; 1 further: markings, no grain; 0 far: plain colours)
@@ -44,8 +53,37 @@ float vnoise(vec3 x) {
 void vertex() {
 	lp = VERTEX * 60.0 / max(length(MODEL_MATRIX[0].xyz), 0.01);
 	mp = VERTEX;
-	// the legs: stood on, on the ground; drawn up into the feathers in the air
-	VERTEX.y += UV.y * (1.0 - INSTANCE_CUSTOM.b);
+	int species = clamp(int(INSTANCE_CUSTOM.g * 16.0 + 0.5), 0, 14);
+	float aloft = 1.0 - INSTANCE_CUSTOM.b;
+	if (species >= 12) {
+		// a wader: in the air its long legs trail straight out behind (UV y the
+		// hip's height); a heron draws its neck back onto its shoulders, a crane
+		// stretches its own out ahead (UV x how far along the neck)
+		if (UV2.x > 0.1 && UV2.x < 0.5) {
+			float below = UV.y - VERTEX.y;
+			VERTEX.y += below * 0.85 * aloft;
+			VERTEX.z += below * 0.95 * aloft;
+		} else if (UV2.x < 0.1 && UV.x > 0.0) {
+			vec2 base = species == 12 ? NECK_CRANE : NECK_HERON;
+			vec2 rel = vec2(VERTEX.y, VERTEX.z) - base;
+			vec2 flown;
+			if (species == 12) {
+				float th = 1.2;
+				flown = vec2(rel.x * cos(th) + rel.y * sin(th), -rel.x * sin(th) + rel.y * cos(th));
+				vec2 nyz = vec2(NORMAL.y, NORMAL.z);
+				vec2 nflown = vec2(nyz.x * cos(th) + nyz.y * sin(th), -nyz.x * sin(th) + nyz.y * cos(th));
+				NORMAL.yz = mix(nyz, nflown, aloft);
+			} else {
+				flown = vec2(rel.x * 0.3 - UV.x * 0.03, rel.y * 0.5 + rel.x * 0.2);
+			}
+			vec2 at = base + mix(rel, flown, aloft);
+			VERTEX.y = at.x;
+			VERTEX.z = at.y;
+		}
+	} else {
+		// the legs: stood on, on the ground; drawn up into the feathers in the air
+		VERTEX.y += UV.y * aloft;
+	}
 	if (UV2.x > 0.5) {
 		// folded, the wings lie back along the body (UV.x: how far out from the
 		// shoulder), tucked down against the flanks with the long feathers over
@@ -63,7 +101,7 @@ void vertex() {
 		VERTEX.xy = vec2(VERTEX.x * c - VERTEX.y * s, VERTEX.x * s + VERTEX.y * c);
 		NORMAL.xy = vec2(NORMAL.x * c - NORMAL.y * s, NORMAL.x * s + NORMAL.y * c);
 	}
-	int sp = clamp(int(INSTANCE_CUSTOM.g * 8.0 + 0.5), 0, 9);
+	int sp = species;  // (Wildlife.BIRD_ROWS a row)
 	int part = clamp(int(UV2.y * 8.0 + 0.5), 0, 5);
 	// (the back shades into the breast round the sides, not at a line)
 	col = part <= 1 && UV2.x < 0.5 ? mix(PAL[sp * 6 + 1], PAL[sp * 6], smoothstep(-0.5, 0.35, NORMAL.y)) : PAL[sp * 6 + part];
@@ -92,6 +130,25 @@ void fragment() {
 		} else if (pt > 1.5 && pt < 2.5) {
 			float patch = smoothstep(0.015, 0.03, mp.z) * smoothstep(0.1, 0.13, abs(mp.x)) * smoothstep(0.3, 0.26, abs(mp.x));
 			c = mix(c, vec3(0.16, 0.2, 0.58), patch);
+		}
+	}
+	if (detail >= 1 && spf > 10.5 && spf < 11.5 && pt > 2.5 && pt < 3.5 && abs(mp.x) < 0.1) {
+		c = vec3(0.93, 0.92, 0.88);  // a white-tailed eagle's tail
+	}
+	if (detail >= 1 && spf > 11.5 && pt > 3.5 && pt < 4.5) {
+		if (spf < 12.5) {
+			// a crane: the white stripe from behind the eye down the back of its
+			// black neck, and the red skin on its crown
+			float rise = mp.y - NECK_CRANE.x;
+			float back = mp.z - (NECK_CRANE.y - rise * 0.34);
+			c = mix(c, vec3(0.92, 0.91, 0.88), smoothstep(0.004, 0.012, back) * smoothstep(0.16, 0.22, rise) * smoothstep(0.47, 0.42, rise));
+			c = mix(c, vec3(0.62, 0.08, 0.06), smoothstep(0.468, 0.478, rise));
+		} else {
+			// a heron: the black stripe from the eye back to its plume, and the
+			// streaks down the front of its neck
+			float rise = mp.y - NECK_HERON.x;
+			c = mix(c, vec3(0.06, 0.06, 0.07), smoothstep(0.405, 0.415, rise) * smoothstep(-0.42, -0.39, mp.z));
+			c = mix(c, vec3(0.2, 0.2, 0.24), step(0.5, fract(mp.y * 55.0)) * smoothstep(0.05, 0.1, rise) * smoothstep(0.3, 0.25, rise) * smoothstep(-0.26, -0.3, mp.z) * 0.6);
 		}
 	}
 	// (clamped: with MSAA a pixel a sliver of a triangle only partly covers is

@@ -229,15 +229,17 @@ func _make_noise() -> void:
 	_detail_img = di.duplicate()
 	di.generate_mipmaps()
 	detail_tex = ImageTexture.create_from_image(di)
-	# (a scenario's level field: the land round it is lowland, not mountains)
-	var lowland := String(world.settings.get("scenario", "")) != ""
+	# (a scenario's level field, a fen or the steppe: the land round it is
+	# lowland, not mountains)
+	var lowland := is_lowland(world.settings)
+	var flatness := Biomes.horizon(Biomes.of(world.settings))
 	# The country beyond the map is most of a second to work out, and nothing
 	# is drawn of it under the loading screen: a worker makes it while the rest
 	# of the view is put together, and the texture everything already holds
 	# takes it once it's there (_take_backdrop).
 	backdrop_tex = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGF))
 	var country_seed := n.seed
-	var job := func() -> void: _backdrop_img = lowland_image(country_seed) if lowland else backdrop_image(country_seed)
+	var job := func() -> void: _backdrop_img = lowland_image(country_seed, flatness) if lowland else backdrop_image(country_seed)
 	if OS.has_feature("nothreads"):
 		job.call()
 		_take_backdrop(true)
@@ -333,7 +335,8 @@ static func backdrop_image(seed_value: int) -> Image:
 ## each layer taller and broader than the one in front, as a lowland horizon is
 ## built. The heights (metres / LOWLAND_SPAN) are baked here once, so the ground's
 ## shader reads one texel for them as it does for the mountains.
-static func lowland_image(seed_value: int) -> Image:
+## `rise_scale`: how tall the hills and the ridge stand (a fen's horizon is lower).
+static func lowland_image(seed_value: int, rise_scale := 1.0) -> Image:
 	var layers: Array[FastNoiseLite] = []
 	for i in 4:
 		var noise := FastNoiseLite.new()
@@ -359,7 +362,7 @@ static func lowland_image(seed_value: int) -> Image:
 			var hills := smoothstep(-0.4, 0.75, layers[1].get_noise_2d(p.x, p.y)) * 48.0 * lerpf(0.7, 1.3, rise) * smoothstep(120.0, 650.0, edge)
 			var crest := 1.0 - absf(layers[2].get_noise_2d(p.x, p.y))
 			var ridge := crest * crest * lerpf(50.0, 115.0, rise) * smoothstep(550.0, 1150.0, edge)
-			elevations[z * 256 + x] = swell + hills + ridge
+			elevations[z * 256 + x] = swell + (hills + ridge) * rise_scale
 	var fine := Image.create_from_data(256, 256, false, Image.FORMAT_RF, elevations.to_byte_array())
 	fine.resize(512, 512, Image.INTERPOLATE_BILINEAR)
 	var values := fine.get_data().to_float32_array()
@@ -842,6 +845,10 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("sun_tint", _d.sun)
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
+	var country := Biomes.of(world.settings)
+	ground_mat.set_shader_parameter("land_damp", float(Biomes.MOISTURE.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_straw", float(Biomes.STRAW.get(country, 0.0)))
+	ground_mat.set_shader_parameter("land_sand", float(Biomes.SAND.get(country, 0.0)))
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
 	add_child(_ground_ring(GROUND_HALF, MapDims.HALF + 1800.0))
 	if staged:
@@ -2953,7 +2960,14 @@ func build_water(w: WaterMap) -> void:
 ## with no mountains, where the scenery is lowland hills instead (see backdrop()).
 func snow_line() -> float:
 	var form: Landform = world.terrain.landform
-	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 else 10000.0
+	return maxf(150.0, form.peak * 0.55) if form.peak > 1.0 and not is_lowland(world.settings) else 10000.0
+
+
+## Whether the country round the battlefield is lowland rather than mountains:
+## a scenario's level field, a fen, the steppe. (The ground's shader reads the
+## backdrop as one or the other by snow_line, so the two must agree.)
+static func is_lowland(settings: Dictionary) -> bool:
+	return String(settings.get("scenario", "")) != "" or Biomes.LOWLAND.has(Biomes.of(settings))
 
 
 ## A cached horizon map lets distant cliffs shade their valleys without shadow-map draw calls.
@@ -3045,7 +3059,7 @@ func _update_deform(dt: float) -> void:
 			# (a battle still loading: the woods beyond the map are planted on a
 			# worker while the rest comes in, see _forest_tick)
 			if _forest_planting == null:
-				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0)
+				_forest_planting = DistantForest.plant_later(int(world.settings.get("seed", 1)), snow_line() >= 9999.0, Biomes.distant_woods(world.settings))
 		elif forest == null:
 			forest = DistantForest.new()
 			add_child(forest)

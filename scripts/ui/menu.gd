@@ -27,6 +27,8 @@ var _ms_detail: VBoxContainer
 var _music_on := false
 var _op_side := 0  # 0 Coalition, 1 Rebels, -1 observe
 var _map_size := 1024
+var _biome_seg: UiSeg = null  # the battle's country
+const BIOMES := Biomes.ORDER
 var _side_cards := {}  # side -> its row in the choice
 var _mood_segs: Array[UiSeg] = []  # the time of day, and the weather
 var _ai_seg: UiSeg  # how good the AI commander is (Defs.AI_LEVELS)
@@ -422,6 +424,18 @@ func _build_op_panel() -> void:
 		v.add_child(seg)
 		_mood_segs.append(seg)
 	v.add_child(UiKit.spacer(26))
+	v.add_child(UiKit.header("Country"))
+	v.add_child(UiKit.spacer(12))
+	var lands := []
+	for b: String in BIOMES:
+		lands.append(String(Biomes.NAMES[b]))
+	_biome_seg = UiSeg.make(lands, 0, 11)
+	_biome_seg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	for i in BIOMES.size():
+		(_biome_seg.get_child(i) as Button).tooltip_text = String(Biomes.BLURBS[BIOMES[i]])
+	_biome_seg.changed.connect(func(i: int) -> void: _pick_biome(BIOMES[i]))
+	v.add_child(_biome_seg)
+	v.add_child(UiKit.spacer(26))
 	v.add_child(UiKit.header("Opponent"))
 	v.add_child(UiKit.spacer(12))
 	var lv := []
@@ -553,6 +567,7 @@ func _open_op(side: int) -> void:
 		_build_op_panel()
 	_pick_side(side)
 	_pick_mood(String(Settings.get_v("mood")))
+	_pick_biome(String(Settings.get_v("biome")))
 	_pick_ai(String(Settings.get_v("ai_difficulty")))
 	_show_setup_panel(op_panel)
 
@@ -575,6 +590,19 @@ func _pick_mood(m: String) -> void:
 	Settings.set_v("mood", m)
 	for r in _mood_segs.size():
 		_mood_segs[r].select(i - r * MOOD_ROW if i >= r * MOOD_ROW and i < (r + 1) * MOOD_ROW else -1)
+
+
+## The country the battle's fought over (Biomes), kept for next time: the
+## battlefield laid out ahead is laid out again for it.
+func _pick_biome(b: String) -> void:
+	var i := BIOMES.find(b)
+	if i < 0:
+		b = Biomes.VALLEY
+		i = 0
+	Settings.set_v("biome", b)
+	if _biome_seg != null:
+		_biome_seg.select(i)
+	_hint_battle()
 
 
 ## The AI commander's level, kept for next time (an observer watches two of them).
@@ -941,7 +969,7 @@ func _on_lobby_updated() -> void:
 
 ## The options a battle against the AI is started with, as the menu stands.
 func _battle_options() -> Dictionary:
-	return {"ai_fill": true, "map_size": _map_size, "ai_difficulty": _ai_level()}
+	return {"ai_fill": true, "map_size": _map_size, "biome": String(Settings.get_v("biome")), "ai_difficulty": _ai_level()}
 
 
 ## Tells the simulation waiting in standby which battle the menu would
@@ -1126,6 +1154,7 @@ func _host_with(opts: Dictionary) -> void:
 		"coop_side": side,
 		"max_players": int(opts.get("max_players", Net.MAX_PLAYERS)),
 		"mood": String(opts.get("mood", Settings.get_v("mood"))),
+		"biome": String(opts.get("biome", Settings.get_v("biome"))),
 		"drop_in": bool(opts.get("drop_in", true)),
 		"ai_fill": bool(opts.get("ai_fill", true)),
 		"ai_allies": bool(opts.get("ai_allies", false)),

@@ -39,7 +39,11 @@ func _init(size: int) -> void:
 	half = size * 0.5
 
 
-func generate(seed_value: int, roads: Array, water, settlements: Array, fractured := true) -> void:
+## `biome`: the country (Biomes): how high its hills stand and how its low
+## ground rolls. A fen is level and the steppe all long swells.
+func generate(seed_value: int, roads: Array, water, settlements: Array, fractured := true, biome := Biomes.VALLEY) -> void:
+	var relief := Biomes.relief(biome)
+	var rolling := Biomes.roll(biome)
 	drainage.clear()
 	rocky = PackedFloat32Array()  # (the new heights get theirs when installed)
 	heights.resize(n * n)
@@ -61,6 +65,7 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 	if fractured:
 		# Skirmishes occupy the foothills; towering massifs belong in the distant scenery.
 		amplitude = minf(amplitude, 80.0)
+	amplitude *= relief
 	for z in n:
 		for x in n:
 			var wx := x * STEP - half
@@ -85,7 +90,7 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 				var bedding := h / 14.0 + wx * 0.006 + wz * 0.003 + fracture * 1.4
 				var shelf := (smoothstep(0.22, 0.78, fposmod(bedding, 1.0)) - fposmod(bedding, 1.0)) * 14.0
 				heights[i] = maxf(0.0, h + (shelf * 0.65 + fracture * 11.0) * smoothstep(12.0, 45.0, h))
-	if fractured:
+	if fractured and relief >= 0.5:
 		_place_forms(seed_value)
 	# Thermal weathering moves loose material down the steepest face, conserving volume.
 	for iteration in 6:
@@ -165,7 +170,7 @@ func generate(seed_value: int, roads: Array, water, settlements: Array, fracture
 				# (fading over a wider margin than the hills, so the floor never banks up steeply)
 				var margin := smoothstep(0.0, 140.0, half - maxf(absf(wx), absf(wz)))
 				var shore := 1.0 if not seaside else smoothstep(0.0, 140.0, coast_x - wx - 18.0)
-				var swell := ROLL_METRES * (1.0 + clampf(roll.get_noise_2d(wx, wz) * 1.5, -1.0, 1.0))
+				var swell := ROLL_METRES * rolling * (1.0 + clampf(roll.get_noise_2d(wx, wz) * 1.5, -1.0, 1.0))
 				heights[i] += swell * calm[i] * shore * margin
 	# Rain cuts branching gullies and deposits scree at their feet. Do not clamp
 	# every face to one angle: that turns ridges into artificial pyramids.
