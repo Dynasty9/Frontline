@@ -66,7 +66,9 @@ jobs:
         run: |
           pip install scons
           cd godot-src
-          scons ${{ matrix.scons }} target=template_debug vulkan=no opengl3=no accesskit=no sdl=no \
+          # (no raycast module: its Embree link fails with this toolchain, and the
+          # headless comparison has no occlusion culling to need it)
+          scons ${{ matrix.scons }} target=template_debug vulkan=no opengl3=no accesskit=no sdl=no module_raycast_enabled=no \
             debug_symbols=no cache_path="$SCONS_CACHE" -j"$(nproc 2>/dev/null || echo 4)"
           ls bin
       - name: Play the fixture with it
