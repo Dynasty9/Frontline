@@ -1359,7 +1359,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
   swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
   what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
-  leans little; a house or timber grey-brown billows; a tree or hedge thick, soft grey-white smoke (the water in
+  leans little; a house or timber grey-brown billows; a tree or hedge a soft grey-white haze (the water in
   green wood boiling off with it); a grass fire thin, pale tan smoke that the wind lays over low, rising off the
   burning front rather than the black ground behind it. As a fire dies its smoke pales to the thin grey of
   smouldering, and the pall over it (`SmokePlumes`) and its shade on the ground follow the same kind; and a flickering light that matters most

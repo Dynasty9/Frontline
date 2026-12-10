@@ -1,6 +1,6 @@
 +++
 title = "Each kind of fire has its own smoke"
-summary = "Smoke now looks like what's burning. A burning vehicle puts up a black, oily column, a house grey-brown billows, a tree or hedge thick pale smoke, and a grass fire a thin tan haze that the wind lays low over the field."
+summary = "Smoke now looks like what's burning. A burning vehicle puts up a black, oily column, a house grey-brown billows, a tree or hedge a soft, pale grey-white haze, and a grass fire a thin tan haze that the wind lays low over the field."
 kind = "improved"
 
 [[videos]]
@@ -19,10 +19,12 @@ after = "field-after.jpg"
 caption = "The fire scenario at dusk: the grass fire's smoke is a thin drifting haze rather than heavy billows."
 +++
 
-- **Vehicles burn black.** Fuel, oil and tyres put up a dense, near-black column that climbs fast and leans less
-  in the wind. The pall it leaves over the field is dark too, and it throws a heavier shadow.
+- **Vehicles burn black.** Fuel, oil and tyres put up a dense black column that climbs fast and leans less in the
+  wind, lit orange only where it leaves the flames. Fuel spilt round a wreck smokes black too, and the pall left
+  over the field is dark.
 - **Houses and timber** give grey-brown billows that rise well above the roof.
-- **Trees and hedges** give thick, soft, pale grey-white smoke, because green wood boils its water off with it.
+- **Trees and hedges** give a soft, pale grey-white haze that rises off the flames, because green wood boils its water
+  off with the smoke.
 - **Grass fires** give thin, pale tan smoke that the wind lays low across the field. It rises off the burning
   front where the grass is catching, not off the burnt ground inside it, and you can see through it.
 - **Dying fires pale.** As a fire burns down, its smoke thins to the grey-white of smouldering, even over a
