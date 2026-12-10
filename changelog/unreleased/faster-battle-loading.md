@@ -8,7 +8,8 @@ kind = "improved"
   it, is built: about half the wait it was on a big town.
 - Fixed the battlefield sometimes reaching your game half a minute or more late while the loading screen sat still.
 - Everything near you is always there, whole, before the battle is shown.
-- Buildings, walls and cars that are built while you play fade in over a moment instead of appearing all at once.
+- Buildings, walls, cars and street furniture that come into view while you play fade in over a moment instead of
+  appearing all at once.
 - Garden and house walls of the same shape now share one model, so a town's walls build in about a third of the
   time. Two walls of the same shape now also wear the same stains.
 - The loading screen also waits for the light round the camera to be worked out, and for the grass, the paths

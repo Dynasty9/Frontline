@@ -637,9 +637,10 @@ func _process(_dt: float) -> void:
 						_vis_dirty = true  # the rest next frame (pending is nearest first)
 						break
 					_take(st.eid)
-					var fresh := st.model == null
+					# (fresh, or built and put away: either way it appears)
+					var appears := st.model == null or not st.view_active
 					st.set_view_active(true)
-					if fresh:
+					if appears:
 						_fade_in(st)
 					_queue_draw_batch(st)
 	if not world.loaded and not _prime.is_empty():
@@ -658,8 +659,9 @@ func _process(_dt: float) -> void:
 		var st: Structure = _take(id)
 		if is_instance_valid(st) and not st.gone and resident.has(id):
 			var needs_model := st.model == null
+			var appears := needs_model or not st.view_active
 			st.set_view_active(true)
-			if needs_model:
+			if appears:
 				_fade_in(st)
 			_queue_draw_batch(st)
 			if needs_model:

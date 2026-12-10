@@ -168,9 +168,13 @@ var _cur_wires := PackedVector3Array()  # the wires between the poles, kept asid
 
 
 func _chunk_begin(key: Vector2i) -> void:
+	# (a chunk new to the view once the battle is on is kept out of sight till
+	# it's whole, then faded in: a damaged one built again just takes over)
+	_cur_fade = not _chunks.has(key) and world != null and world.loaded and StructureView._fade_on
 	if _chunks.has(key):
 		(_chunks[key] as Node3D).queue_free()
 	var n := Node3D.new()
+	n.visible = not _cur_fade
 	add_child(n)
 	_chunks[key] = n
 	_glow = SurfaceTool.new()
@@ -236,7 +240,38 @@ func _chunk_run(until: int) -> bool:
 		gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(gm)
 	_chunk_lights[key] = _lights
+	if _cur_fade:
+		_cur_fade = false
+		var parts: Array = []  # [part, the transparency it has of its own]
+		var stack: Array[Node] = [n]
+		while not stack.is_empty():
+			var node: Node = stack.pop_back()
+			stack.append_array(node.get_children())
+			var gi := node as GeometryInstance3D
+			if gi != null and gi.transparency < 1.0:
+				parts.append([gi, gi.transparency])
+				gi.transparency = 1.0
+		n.visible = true
+		_fading.append([Time.get_ticks_msec(), parts])
 	return true
+
+
+## Chunks fading in (see _chunk_begin): [when it began (msec), [part, its own transparency]...].
+var _fading: Array = []
+var _cur_fade := false
+
+
+func _fade_step() -> void:
+	var now := Time.get_ticks_msec()
+	for i in range(_fading.size() - 1, -1, -1):
+		var entry: Array = _fading[i]
+		var f := clampf((now - int(entry[0])) / StructureView.FADE_MS, 0.0, 1.0)
+		var shown := f * f * (3.0 - 2.0 * f)
+		for part: Array in entry[1]:
+			if is_instance_valid(part[0]):
+				(part[0] as GeometryInstance3D).transparency = lerpf(1.0, float(part[1]), shown)
+		if f >= 1.0:
+			_fading.remove_at(i)
 
 
 # --- what a joining player builds as it comes into view -----------------------------------
@@ -452,6 +487,8 @@ func _process_inner(dt: float) -> void:
 		if world and world.atmo and world.atmo.light_rev != _rev:
 			_rev = world.atmo.light_rev
 			_apply_mood()
+	if not _fading.is_empty():
+		_fade_step()
 	if not _todo.is_empty():
 		_build_some()
 	# rebuild a couple of damaged chunks a frame

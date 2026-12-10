@@ -464,15 +464,13 @@ func build() -> void:
 		Net.player_rejoined.connect(_on_player_rejoined)
 		await _breathe("Deploying forces", 0.7)
 	if not srv and not settings.get("replay", false):
-		# The battlefield is asked for now, before the view is built, and the
-		# word sent at once (it would wait for the next frame's poll): the host
-		# packs it and its first pieces are on their way while this copy builds
-		# its sky, its camera and its interface, a second and more that the
-		# asking used to wait out.
-		_client_ready.rpc_id(1)
-		var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-		if line != null and line.host != null:
-			line.host.flush()
+		# The battlefield is asked for once the view is built (its sky, its
+		# camera and its interface, a second and more in one go) and this copy
+		# is back to a frame at a time. Asked for first, its pieces arrived
+		# while that went on, unanswered: the host sent them again later and
+		# later (the connection's retries back off), and now and then the
+		# battlefield came in a minute late, all at once.
+		_ask_for_battlefield.call_deferred()
 	if has_view:
 		cam = RtsCamera.new()
 		cam.name = "Cam"
@@ -2254,6 +2252,19 @@ func _rpc_join_end() -> void:
 	_load_mark("stream")
 	if has_view:
 		_view_warm_up.call_deferred()
+
+
+## (client) Asks the host for the battlefield, a couple of frames after
+## the view's been built (see build).
+func _ask_for_battlefield() -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
+		return
+	_client_ready.rpc_id(1)
+	var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if line != null and line.host != null:
+		line.host.flush()
 
 
 var _view_warmed := false
