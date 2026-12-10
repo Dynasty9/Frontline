@@ -1,10 +1,22 @@
 {
   "entry": "changelog/unreleased/us-and-russian-army-vehicles.md",
   "summary": "The nine new US Army and Russian Army vehicles in the modern_armour scenario, closing on each other and fighting.",
-  "medium": "text",
-  "stage": "text",
-  "rationale": "Placeholder until the clip is rendered on the reference PC.",
+  "medium": "motion",
+  "stage": "python tools/launch.py look --engine=--write-movie --engine=build/ma/clip.avi --engine=--quit-after --engine=4000 -- --scenario=modern_armour --seed=1 --nohud --perf=0 --port=8644 --focus=0,5 --zoom=50 --pitch=-21 --cam-yaw=1.57 --quit-after=21 (30 fps; frames 200-620 kept, 14 s, scaled to 1280x720, VP9 CRF 36; poster is frame 370 at 1600x900)",
+  "rationale": "The vehicles are models that move and fight, so one clip of the two columns meeting shows every new model of both armies in motion, firing and taking hits.",
   "source_ref": "claude/project-thread-ug139f",
-  "sources": [],
-  "output": null
+  "sources": [
+    {
+      "file": "changelog/unreleased/us-and-russian-army-vehicles/us-and-russian-armour-clash.webm",
+      "sha256": "0ed38228cdadd62da3c22c989e524fd31f8ec40b939ace6e28be8e187bfa120b",
+      "caption": "The US column (M1A2 SEPv3, Stryker Dragoon, Stryker, JLTV) and the Russian column (T-90M, T-72B3, BMP-3, BTR-82A, Tigr) meet head on in the modern_armour scenario."
+    },
+    {
+      "file": "changelog/unreleased/us-and-russian-army-vehicles/us-and-russian-armour-clash.jpg",
+      "sha256": "e922768ae3bea0e4d7d390220948152a1a13bb9f10d2e223bedbcfd56974592a",
+      "caption": "Mid-fight: tanks and carriers of both armies trade fire across the field."
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Forward+, High"
 }

@@ -2,6 +2,11 @@
 title = "US Army and Russian Army vehicles"
 summary = "Nine modern vehicles join the factories: the Coalition gets the Stryker, the Stryker Dragoon, the JLTV and the M1A2 SEPv3 Abrams, and the Rebels' Russian backers bring the Tigr, the BTR-82A, the BMP-3, the T-72B3 and the T-90M."
 kind = "new"
+
+[[videos]]
+file = "us-and-russian-armour-clash.webm"
+poster = "us-and-russian-armour-clash.jpg"
+caption = "The US column (M1A2 SEPv3, Stryker Dragoon, Stryker, JLTV) and the Russian column (T-90M, T-72B3, BMP-3, BTR-82A, Tigr) meet head on in the modern_armour scenario."
 +++
 
 - **US Army (Coalition):** the JLTV, a light armoured truck with a remote .50, from the start; the eight-wheeled
