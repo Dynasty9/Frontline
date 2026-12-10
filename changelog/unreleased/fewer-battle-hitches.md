@@ -11,3 +11,4 @@ kind = "improved"
 - The performance readout no longer makes the game wait for the graphics card twice a second (a small stutter each time, even with the readout hidden).
 - The minimap no longer freezes the game for a quarter of a second as a battle begins: its map is now painted in the background.
 - A small stutter about once a second when playing on your own, from the game checking in with its simulation, is gone.
+- Street corners being finished off in the distance no longer cost a stutter each (their shapes are now prepared in the background).
