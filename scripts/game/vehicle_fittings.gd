@@ -170,16 +170,7 @@ static func vent(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outl
 	elif style == 2:
 		# the cover's bolts along its long sides, in line with the corner
 		# screws the rim already has (VehicleBody.boundary)
-		var center := bounds.get_center()
-		for i in outline.size():
-			var a: Vector2 = outline[i]
-			var b: Vector2 = outline[i + 1] if i + 1 < outline.size() else outline[0]
-			var bolts := floori(a.distance_to(b) / 0.28)
-			for j in range(1, bolts + 1):
-				var q := a.lerp(b, float(j) / (bolts + 1))
-				var distance := surface.point(q).distance_to(surface.point(center))
-				var uv := q.lerp(center, minf(0.2, 0.035 / maxf(distance, 0.001)))
-				VehicleBody.fastener(k, parent, surface.point(uv, 0.002), surface.normal(uv), minf(0.009, distance * 0.06))
+		_rim_bolts(k, parent, surface, outline, bounds.get_center(), 0.035, 0.002)
 
 ## The perforated armour cover a Merkava- or Namer-pattern hull bolts over its
 ## engine's intakes on the glacis: one plate in the hull's paint over the whole
@@ -222,6 +213,12 @@ static func _perforated(k: VehicleModels, parent: Node3D, surface: VehicleSurfac
 				surface._triangle(data, ring[0], ring[j], ring[j + 1], 0.0145, 0, false)
 	if not (data[0] as Array).is_empty():
 		k._add(parent, VehicleSurface._mesh(data), "rubber", dark, Vector3.ZERO)
+	_rim_bolts(k, parent, surface, outline, center, 0.05, 0.015)
+
+
+## A cover's bolts round its rim every 28 cm, each `inset` in from the edge
+## toward `center` and standing `lift` off the surface.
+static func _rim_bolts(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outline: PackedVector2Array, center: Vector2, inset: float, lift: float) -> void:
 	for i in outline.size():
 		var a: Vector2 = outline[i]
 		var b: Vector2 = outline[i + 1] if i + 1 < outline.size() else outline[0]
@@ -229,8 +226,8 @@ static func _perforated(k: VehicleModels, parent: Node3D, surface: VehicleSurfac
 		for j in range(1, bolts + 1):
 			var q := a.lerp(b, float(j) / (bolts + 1))
 			var distance := surface.point(q).distance_to(surface.point(center))
-			var uv := q.lerp(center, minf(0.2, 0.05 / maxf(distance, 0.001)))
-			VehicleBody.fastener(k, parent, surface.point(uv, 0.015), surface.normal(uv), minf(0.009, distance * 0.06))
+			var uv := q.lerp(center, minf(0.2, inset / maxf(distance, 0.001)))
+			VehicleBody.fastener(k, parent, surface.point(uv, lift), surface.normal(uv), minf(0.009, distance * 0.06))
 
 
 ## `slope`: how far each slat rises across its own width (its pitch).
