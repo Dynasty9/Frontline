@@ -8,3 +8,7 @@ kind = "improved"
 - Lamps, fences and benches knocked down by shells no longer make the whole street corner rebuild in one go: the street is rebuilt out of sight and swaps in, and the fallen pieces topple as it does.
 - Street lamps no longer cause a stutter each as a town comes into view.
 - Fixed a rare crash while scenery was being put together during a battle.
+- The performance readout no longer makes the game wait for the graphics card twice a second (a small stutter each time, even with the readout hidden).
+- The minimap no longer freezes the game for a quarter of a second as a battle begins: its map is now painted in the background.
+- A small stutter about once a second when playing on your own, from the game checking in with its simulation, is gone.
+- Street corners and fences being put up in the distance no longer cost a stutter each: they are now built a little at a time, in the background.
