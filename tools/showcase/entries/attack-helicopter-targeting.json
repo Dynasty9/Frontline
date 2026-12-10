@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/attack-helicopter-targeting.md",
+  "summary": "Attack helicopter helmet display marks every friendly and enemy unit the side knows of, ranked for the gun, with a field-of-regard box, cueing dots and a fire-control radar page; the radar itself reveals enemy vehicles ahead to the side.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The clip is to be recorded on the reference PC (RTX 3090, Forward+, High) in the air scenario with the player in the Attack Helicopter's seat and sight; the entry ships as text until then. Cloud checks (software renderer, own use only) of --scenario=air --play --pilot=gunship in the Seat and Sight views showed the four enemies and the friend marked, the AA technical boxed as next to shoot, and the radar page holding two vehicles at the 150 m scale.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

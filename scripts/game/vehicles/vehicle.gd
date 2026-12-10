@@ -4174,6 +4174,7 @@ func _gunship_tick(dt: float) -> void:
 	if scan_t <= 0.0:
 		scan_t = 0.4
 		_scan()
+		HeliRadar.sweep(self)  # (the fire-control radar, on the gunships that carry one)
 	var want := Vector3(position.x, GS_ALT, position.z)
 	var has_t := _target_ok()
 	if has_t:

@@ -17,7 +17,21 @@ extends PilotHud
 ## onto it, the missile constraint box (dashed until a missile is ready), the
 ## lock, the stores and the field of view.
 ##
-## Outside, the plain console: speed, height, climb and the power figures.
+## In both, the tactical picture (`HeliPicture`) stands over the world: every
+## unit her side knows of, friend and enemy, marked where it is as the pilot
+## looks about or the gunner lays the gun, in the symbols of the real display
+## (a diamond round an enemy, a circle round a friend, the kind of unit inside),
+## the enemies numbered in the order her fire-control computer would engage
+## them and the next to shoot boxed. The one nearest the line of sight gets its
+## data block (what it is, its range), the field-of-regard box at the foot
+## shows where the head or the sight is looking against the nose and where the
+## enemies are, and the cueing dots on the reticle point the way to the next to
+## shoot when it's out of view. A gunship with a fire-control radar (`fcr`) has
+## its page bottom right: the ground sector ahead of the nose, the bar sweeping
+## across it, and what the radar has found painted where it is.
+##
+## Outside, the plain console: speed, height, climb and the power figures, and
+## the units marked over the world.
 ##
 ## The symbols are the base's PHOSPHOR, shaded so they read on bright ground;
 ## who she is, her hull and her weapons stand bottom left in every view, in the
@@ -33,6 +47,25 @@ const LADDER_DEG := 5.0  # px a degree of pitch at 900 px tall (compressed, as r
 const RUNG := 10  # degrees between the ladder's rungs
 const G := 9.81
 const FOV_NAMES := ["WFOV", "MFOV", "NFOV"]  # the sight's three fields of view, wide to narrow
+const SYM := 10.0  # an enemy symbol's half-size (px on a 900 px glass); a friend's is smaller
+const FRIEND_SHOWN := 900.0  # m: friends further than this are left off the helmet display
+const CUE_PX := 70.0  # how near the line of sight a contact must be for its data block (px)
+const IFF_PX := 26.0  # a friend this near the line of sight, in gun range: the friendly caution
+const NUMBERED := 8  # enemies numbered in the firing order on the glass
+const FOR_AZ := 120.0  # the field of regard: degrees either side of the nose
+const FOR_UP := 20.0  # and above and below it
+const FOR_DOWN := 60.0
+const FCR_SECTOR := 45.0  # the radar page's sector, either side of the nose
+const FCR_SCAN_S := 2.6  # one pass of the bar across the sector and back
+const FCR_SCALES := [0.25, 0.5, 1.0]  # the page's range scales, shares of the radar's reach
+
+var picture := HeliPicture.new()
+
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if is_instance_valid(v) and view != null:
+		picture.tick(v, dt)
 
 
 func draw_hud(ci: CanvasItem, size: Vector2) -> void:
@@ -117,6 +150,7 @@ func _box(ci: CanvasItem, r: Rect2) -> void:
 
 func _draw_flight(ci: CanvasItem, size: Vector2) -> void:
 	var c := size * 0.5
+	draw_contacts(ci, size)
 	_draw_ladder(ci, c)
 	_draw_datum(ci, c)
 	_draw_hover(ci, c)
@@ -125,6 +159,9 @@ func _draw_flight(ci: CanvasItem, size: Vector2) -> void:
 	_draw_ralt(ci, c + Vector2(330.0, 0.0) * k)
 	_draw_power(ci, c + Vector2(-376.0, -230.0) * k)
 	_draw_captions(ci, c)
+	_draw_cue_dots(ci, size, c, 30.0 * k)
+	_draw_regard(ci, Vector2(c.x, size.y - (FOOT + 74.0) * k))
+	_draw_fcr_page(ci, size)
 	part_ident(ci, size, "pilot")
 
 
@@ -361,6 +398,7 @@ func _draw_gunner(ci: CanvasItem, size: Vector2) -> void:
 	var fov: float = PilotView.SIGHT_FOV[view.zoom_i]
 	var f := size.y * 0.5 / tan(deg_to_rad(fov) * 0.5)  # px per unit of tan(angle) off the axis
 	part_screen(ci, size)
+	draw_contacts(ci, size)
 	_draw_fov(ci, size, fov)
 	# the line-of-sight reticle: a cross with its middle left open
 	var gap := 14.0 * k
@@ -385,6 +423,9 @@ func _draw_gunner(ci: CanvasItem, size: Vector2) -> void:
 	if v.vdef.has("atgm"):
 		_draw_missile(ci, c, f)
 	_draw_heading(ci, Vector2(c.x, 46.0 * k), 360.0 * k)
+	_draw_cue_dots(ci, size, c, gap + 8.0 * k)
+	_draw_regard(ci, Vector2(c.x, size.y - (FOOT + 74.0) * k))
+	_draw_fcr_page(ci, size)
 	var el := rad_to_deg(asin(clampf(_look().y, -1.0, 1.0)))
 	var az := wrapf(sight_bearing() - heading(), -180.0, 180.0)
 	var x := MARGIN * k
@@ -483,6 +524,8 @@ func _draw_missile(ci: CanvasItem, c: Vector2, f: float) -> void:
 ## the compass at the top, and along the bottom how fast, how high, how she's
 ## climbing and what the engines are giving.
 func _draw_outside(ci: CanvasItem, size: Vector2) -> void:
+	if _has_cam():
+		draw_contacts(ci, size, false)
 	if _gunship() and _has_cam():
 		draw_sight(ci, size)
 	part_heading(ci, size)
@@ -502,3 +545,284 @@ func _draw_outside(ci: CanvasItem, size: Vector2) -> void:
 	if warn != "":
 		caps_c(ci, Vector2(size.x * 0.5, 96.0 * k), warn, fs(13), _warning_col(warn))
 	part_ident(ci, size, "outside")
+
+
+# --- the tactical picture on the glass -----------------------------------------------------
+
+## Every unit in the picture, marked where it stands in the world, and the
+## one nearest the line of sight with its data block (`cued`: false outside,
+## where there's no sight line to cue from).
+func draw_contacts(ci: CanvasItem, size: Vector2, cued := true) -> void:
+	if not _has_cam():
+		return
+	var c := size * 0.5
+	var room := Rect2(Vector2.ZERO, size).grow(-12.0 * k)
+	var best: Dictionary = {}
+	var best_px := CUE_PX * k
+	var best_at := Vector2.INF
+	for i in range(picture.contacts.size() - 1, -1, -1):  # (the most dangerous drawn last, on top)
+		var con: Dictionary = picture.contacts[i]
+		if not con.hostile and float(con.range) > FRIEND_SHOWN:
+			continue
+		var p := project(con.pos)
+		if not p.is_finite() or not room.has_point(p):
+			continue
+		_symbol(ci, p, con, SYM * k)
+		var pri := int(con.pri)
+		if pri == 1:
+			UiKit.ticks(ci, Rect2(p - Vector2.ONE * SYM * 1.6 * k, Vector2.ONE * SYM * 3.2 * k), PHOSPHOR, 6.0 * k, 0.0, 1.5)
+		if pri >= 1 and pri <= NUMBERED:
+			UiKit.mono_at(ci, p + Vector2(SYM * 1.5, -SYM * 0.9) * k, "%d" % pri, fs(10), PHOSPHOR)
+		var off := p.distance_to(c)
+		if cued and off < best_px:
+			best_px = off
+			best = con
+			best_at = p
+	if not best.is_empty():
+		_draw_data_block(ci, best, best_at, best_px)
+
+
+## The cued contact's data block, beside it: what it is and its range, and the
+## friendly caution when the sight is on one of ours inside the gun's reach.
+func _draw_data_block(ci: CanvasItem, con: Dictionary, p: Vector2, off: float) -> void:
+	var rng := int(round(float(con.range)))
+	var code: String = HeliPicture.CODE[con.kind]
+	var top := "%s %s" % [("TGT %d" % int(con.pri)) if con.hostile else "FRND", code]
+	var low := "R%04d  %s" % [rng, String(con.name).to_upper()]
+	if con.hostile and bool(con.fcr):
+		top += "  FCR"
+	if bool(con.moving):
+		top += "  MOV"
+	var at := p + Vector2(SYM * 2.0, SYM * 2.4) * k
+	var col := PHOSPHOR if con.hostile else _dim()
+	UiKit.mono_at(ci, at, top, fs(11), col)
+	UiKit.mono_at(ci, at + Vector2(0.0, 15.0 * k), low, fs(11), col)
+	var reach := float(Defs.WEAPONS.get(String(v.vdef.get("mg", "")), {}).get("range", 0.0))
+	if not con.hostile and off < IFF_PX * k and rng < reach * 1.5 and fmod(v.world.time, 0.6) < 0.4:
+		mono_c(ci, Vector2(p.x, p.y - SYM * 3.0 * k), "FRIENDLY", fs(14), UiKit.WARN)
+
+
+## A contact's symbol: the frame says whose it is (a diamond round an enemy, a
+## circle round a friend, as the NATO symbols have it) and the mark inside
+## what it is. A friend's is smaller and fainter: the enemy is what's looked for.
+func _symbol(ci: CanvasItem, p: Vector2, con: Dictionary, s: float) -> void:
+	var hostile: bool = con.hostile
+	var col := PHOSPHOR if hostile else UiKit.fa(PHOSPHOR, 0.62)
+	var r := s if hostile else s * 0.78
+	if hostile:
+		_shape(ci, PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), col, 1.6)
+	else:
+		ci.draw_arc(p, r, 0.0, TAU, 20, SHADE, 3.2, true)
+		ci.draw_arc(p, r, 0.0, TAU, 20, col, 1.2, true)
+	_glyph(ci, p, int(con.kind), r * 0.55, col)
+
+
+## The mark for each kind of unit, `h` its half-size: tracks under a hull, a
+## hull on wheels, an air-defence dish, a rotor over a body, a drone's
+## chevron, a hull on the water, the infantry's cross.
+func _glyph(ci: CanvasItem, p: Vector2, kind: int, h: float, col: Color) -> void:
+	match kind:
+		HeliPicture.Kind.TRACKED:
+			_shape(ci, PackedVector2Array([p + Vector2(-h, -h * 0.45), p + Vector2(h, -h * 0.45), p + Vector2(h, h * 0.15), p + Vector2(-h, h * 0.15)]), col)
+			ci.draw_arc(p + Vector2(-h * 0.55, h * 0.5), h * 0.35, PI * 0.5, PI * 1.5, 8, col, 1.0, true)
+			ci.draw_arc(p + Vector2(h * 0.55, h * 0.5), h * 0.35, -PI * 0.5, PI * 0.5, 8, col, 1.0, true)
+			ci.draw_line(p + Vector2(-h * 0.55, h * 0.85), p + Vector2(h * 0.55, h * 0.85), col, 1.0, true)
+		HeliPicture.Kind.WHEELED:
+			_shape(ci, PackedVector2Array([p + Vector2(-h, -h * 0.45), p + Vector2(h, -h * 0.45), p + Vector2(h, h * 0.2), p + Vector2(-h, h * 0.2)]), col)
+			ci.draw_arc(p + Vector2(-h * 0.5, h * 0.6), h * 0.25, 0.0, TAU, 8, col, 1.0, true)
+			ci.draw_arc(p + Vector2(h * 0.5, h * 0.6), h * 0.25, 0.0, TAU, 8, col, 1.0, true)
+		HeliPicture.Kind.AIR_DEFENCE:
+			ci.draw_arc(p + Vector2(0, h * 0.5), h * 0.9, PI, TAU, 12, col, 1.2, true)
+			ci.draw_line(p + Vector2(-h, h * 0.5), p + Vector2(h, h * 0.5), col, 1.2, true)
+			ci.draw_line(p + Vector2(0, h * 0.5), p + Vector2(0, -h * 0.9), col, 1.2, true)
+		HeliPicture.Kind.HELO:
+			ci.draw_line(p + Vector2(-h * 1.1, -h * 0.6), p + Vector2(h * 1.1, -h * 0.6), col, 1.4, true)
+			ci.draw_line(p + Vector2(0, -h * 0.6), p + Vector2(0, -h * 0.1), col, 1.2, true)
+			ci.draw_arc(p + Vector2(-h * 0.2, h * 0.3), h * 0.4, 0.0, TAU, 10, col, 1.2, true)
+			ci.draw_line(p + Vector2(h * 0.2, h * 0.3), p + Vector2(h * 1.0, h * 0.3), col, 1.2, true)
+		HeliPicture.Kind.UAV:
+			ci.draw_polyline(PackedVector2Array([p + Vector2(-h, -h * 0.4), p + Vector2(0, h * 0.5), p + Vector2(h, -h * 0.4)]), col, 1.4, true)
+		HeliPicture.Kind.BOAT:
+			_shape(ci, PackedVector2Array([p + Vector2(-h, -h * 0.2), p + Vector2(h, -h * 0.2), p + Vector2(h * 0.6, h * 0.5), p + Vector2(-h * 0.6, h * 0.5)]), col)
+		_:
+			ci.draw_line(p + Vector2(-h * 0.8, -h * 0.6), p + Vector2(h * 0.8, h * 0.6), col, 1.2, true)
+			ci.draw_line(p + Vector2(-h * 0.8, h * 0.6), p + Vector2(h * 0.8, -h * 0.6), col, 1.2, true)
+
+
+## A closed outline, shaded under so it reads on bright ground.
+func _shape(ci: CanvasItem, pts: PackedVector2Array, col: Color, w := 1.0) -> void:
+	pts.append(pts[0])
+	ci.draw_polyline(pts, SHADE, w + 2.0, true)
+	ci.draw_polyline(pts, col, w, true)
+
+
+## Where a world point lies off the nose: degrees right of it (x) and up (y).
+func _off_nose(p: Vector3) -> Vector2:
+	var d := p - _eye()
+	var az := wrapf(-rad_to_deg(atan2(-d.x, -d.z)) - heading(), -180.0, 180.0)  # (the same way round as `heading`)
+	var el := rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))
+	return Vector2(az, el)
+
+
+## The cueing dots: four round the reticle, and those on the side the next to
+## shoot lies lit, so the eyes know which way to turn when it isn't in view.
+func _draw_cue_dots(ci: CanvasItem, size: Vector2, c: Vector2, r: float) -> void:
+	if picture.nts.is_empty() or not _has_cam():
+		return
+	var p := project(picture.nts.pos)
+	if p.is_finite() and Rect2(Vector2.ZERO, size).grow(-40.0 * k).has_point(p):
+		return  # (in view: its box is cue enough)
+	# which way to turn, as the camera sees it: right/left and up/down
+	var cam := v.world.cam.cam
+	var local: Vector3 = cam.global_transform.affine_inverse() * Vector3(picture.nts.pos)
+	var want := Vector2(local.x, -local.y)
+	if local.z > 0.0 and absf(want.x) < 0.001:
+		want.x = 1.0  # (dead astern: either way round)
+	want = want.normalized()
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var lit := d.dot(want) > 0.38
+		var at := c + d * r
+		if lit:
+			ci.draw_circle(at, 3.6 * k, SHADE)
+			ci.draw_circle(at, 2.6 * k, PHOSPHOR)
+		else:
+			ci.draw_arc(at, 2.4 * k, 0.0, TAU, 10, _dim(), 1.0, true)
+
+
+## The field-of-regard box at the foot of the glass: the space the head and the
+## sight can look into, the nose at the cross in it; the box inside it is
+## where the view looks now, and the dots in it the enemies in the picture.
+func _draw_regard(ci: CanvasItem, at: Vector2) -> void:
+	if not _has_cam():
+		return
+	var w := 150.0 * k
+	var per := w / (FOR_AZ * 2.0)  # px a degree
+	var h := (FOR_UP + FOR_DOWN) * per
+	var box := Rect2(at.x - w * 0.5, at.y - h * 0.5, w, h)
+	var nose := Vector2(at.x, box.position.y + FOR_UP * per)
+	ci.draw_rect(box, SHADE)
+	ci.draw_rect(box, _dim(), false, 1.0)
+	ln(ci, nose + Vector2(-5.0 * k, 0), nose + Vector2(5.0 * k, 0), _dim(), 1.0)
+	ln(ci, nose + Vector2(0, -4.0 * k), nose + Vector2(0, 4.0 * k), _dim(), 1.0)
+	for con: Dictionary in picture.contacts:
+		if not con.hostile:
+			continue
+		var o := _off_nose(con.pos)
+		var q := nose + Vector2(clampf(o.x, -FOR_AZ, FOR_AZ), -clampf(o.y, -FOR_DOWN, FOR_UP)) * per
+		ci.draw_circle(q, (2.6 if int(con.pri) == 1 else 1.7) * k, PHOSPHOR)
+	# the view's own box: as wide as the camera sees, where it looks
+	var cam := v.world.cam.cam
+	var look := _off_nose(_eye() + _look() * 100.0)
+	var vfov := cam.fov
+	var aspect := ci.get_viewport_rect().size.aspect()
+	var hfov := rad_to_deg(2.0 * atan(tan(deg_to_rad(vfov) * 0.5) * aspect))
+	var fc := nose + Vector2(clampf(look.x, -FOR_AZ, FOR_AZ), -clampf(look.y, -FOR_DOWN, FOR_UP)) * per
+	var fs_box := Vector2(maxf(hfov * per, 4.0 * k), maxf(vfov * per, 3.0 * k))
+	var fr := Rect2(fc - fs_box * 0.5, fs_box).intersection(box.grow(1.0))
+	ci.draw_rect(fr, PHOSPHOR, false, 1.4)
+	UiKit.mono_at(ci, Vector2(box.position.x, box.position.y - 5.0 * k), "%d HOSTILE" % picture.hostiles, fs(9), _dim())
+	var fr_t := "%d FRIEND" % picture.friends
+	UiKit.mono_at(ci, Vector2(box.end.x - UiKit.mono_w(fr_t, fs(9)), box.position.y - 5.0 * k), fr_t, fs(9), _dim())
+
+
+# --- the fire-control radar page -----------------------------------------------------------
+
+## Whether she carries a fire-control radar.
+func has_fcr() -> bool:
+	return HeliRadar.reach(v) > 0.0
+
+
+## The radar's ground page, bottom right: the sector ahead of the nose as a
+## wedge from her at its point, range arcs a quarter of the reach apart, the
+## bar sweeping across it, and in it every unit the picture has: enemies the
+## radar itself holds bright with their place in the firing order, those only
+## the data link knows of faint, and friends in their circles.
+func _draw_fcr_page(ci: CanvasItem, size: Vector2) -> void:
+	if not has_fcr():
+		return
+	var reach := HeliRadar.reach(v)
+	var w := 260.0 * k
+	var h := 196.0 * k
+	var room := Rect2(size.x - MARGIN * k - w, size.y - (FOOT + 54.0) * k - h, w, h)
+	ci.draw_rect(room, TUBE)
+	ci.draw_rect(room, UiKit.fa(PHOSPHOR, 0.35), false, 1.0)
+	var o := Vector2(room.position.x + w * 0.5, room.end.y - 12.0 * k)
+	var r := h - 36.0 * k
+	var shown := _fcr_scale(reach)
+	var px := r / shown
+	var hdg := heading()
+	# the wedge and its arcs
+	for i in range(1, 5):
+		var rr := r * float(i) / 4.0
+		ci.draw_arc(o, rr, deg_to_rad(-90.0 - FCR_SECTOR), deg_to_rad(-90.0 + FCR_SECTOR), 24, UiKit.fa(PHOSPHOR, 0.8 if i == 4 else 0.25), 1.0, true)
+	for deg: float in [-FCR_SECTOR, FCR_SECTOR]:
+		ci.draw_line(o, on_ring(o, r, deg - 90.0), UiKit.fa(PHOSPHOR, 0.8), 1.0, true)
+	for deg: float in [-30.0, -15.0, 0.0, 15.0, 30.0]:
+		ci.draw_line(on_ring(o, r, deg - 90.0), on_ring(o, r + (6.0 if deg == 0.0 else 3.0) * k, deg - 90.0), UiKit.fa(PHOSPHOR, 0.7), 1.0, true)
+	# the scan bar, back and forth across the sector
+	var phase := fposmod(v.world.time / FCR_SCAN_S, 1.0)
+	var bar := (absf(phase * 2.0 - 1.0) * 2.0 - 1.0) * FCR_SECTOR
+	if v.is_air():
+		ci.draw_line(o, on_ring(o, r, bar - 90.0), UiKit.fa(PHOSPHOR, 0.55), 2.0, true)
+	# the contacts, where they are off the nose
+	var yaw := v.rotation.y
+	var found := 0
+	for i in range(picture.contacts.size() - 1, -1, -1):
+		var con: Dictionary = picture.contacts[i]
+		var d := Defs.flat(Vector3(con.pos) - v.position)
+		var dist := d.length()
+		if dist > shown or dist < 1.0:
+			continue
+		var ahead := -d.x * sin(yaw) - d.z * cos(yaw)
+		var right := d.x * cos(yaw) - d.z * sin(yaw)
+		var brg := rad_to_deg(atan2(right, ahead))
+		if absf(brg) > FCR_SECTOR:
+			continue
+		if int(con.kind) == HeliPicture.Kind.INFANTRY:
+			continue  # (the radar sees hulls, not men)
+		var p := on_ring(o, dist * px, brg - 90.0)
+		var held: bool = con.fcr
+		if con.hostile and held:
+			found += 1
+		var s := 6.5 * k
+		if con.hostile and not held:
+			_glyph(ci, p, int(con.kind), s * 0.6, UiKit.fa(PHOSPHOR, 0.4))
+			continue
+		_symbol(ci, p, con, s)
+		if int(con.pri) >= 1 and int(con.pri) <= 16:
+			UiKit.mono_at(ci, p + Vector2(s + 2.0 * k, -s * 0.4), "%d" % int(con.pri), fs(9), PHOSPHOR)
+		if int(con.pri) == 1:
+			UiKit.ticks(ci, Rect2(p - Vector2.ONE * s * 1.7, Vector2.ONE * s * 3.4), PHOSPHOR, 4.0 * k, 0.0, 1.2)
+	# herself at the point, and what the set is doing in the corners
+	ci.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -6.0 * k), o + Vector2(-4.0 * k, 3.0 * k), o + Vector2(4.0 * k, 3.0 * k)]), PHOSPHOR)
+	var f := fs(10)
+	var top := room.position.y + 15.0 * k
+	var lx := room.position.x + 8.0 * k
+	var rx := room.end.x - 8.0 * k
+	UiKit.mono_at(ci, Vector2(lx, top), "FCR GTM", f, PHOSPHOR if v.is_air() else _dim())
+	var rt := "%03d  R%d" % [int(round(hdg)) % 360, int(round(shown))]
+	UiKit.mono_at(ci, Vector2(rx - UiKit.mono_w(rt, f), top), rt, f, _dim())
+	var foot := room.end.y - 6.0 * k
+	UiKit.mono_at(ci, Vector2(lx, foot), "TGT %d" % found if v.is_air() else "STBY", f, PHOSPHOR if found > 0 else _dim())
+	var nts := picture.nts
+	if not nts.is_empty():
+		var nt := "NTS %s %d" % [HeliPicture.CODE[nts.kind], int(round(float(nts.range)))]
+		UiKit.mono_at(ci, Vector2(rx - UiKit.mono_w(nt, f), foot), nt, f, PHOSPHOR)
+
+
+## The range scale the page is on: the shortest that still holds every enemy
+## ahead in the sector (the crew step it out as contacts come in further off).
+func _fcr_scale(reach: float) -> float:
+	var far := 0.0
+	var yaw := v.rotation.y
+	for con: Dictionary in picture.contacts:
+		if not con.hostile or int(con.kind) == HeliPicture.Kind.INFANTRY:
+			continue
+		var d := Defs.flat(Vector3(con.pos) - v.position)
+		var ahead := -d.x * sin(yaw) - d.z * cos(yaw)
+		if ahead > d.length() * HeliRadar.SECTOR:
+			far = maxf(far, d.length())
+	for share: float in FCR_SCALES:
+		if far * 1.15 <= reach * share:
+			return reach * share
+	return reach

@@ -14,7 +14,8 @@ extends RefCounted
 ## salvo, gap, cd, lay, scatter, muzzle}; a SAM launcher's sam_range /
 ## sam_min (m), sam_seeker ("radar": flares don't fool it; "radar_cold": thrown out of its tube before its motor lights), sam_setup (s it
 ## must have stood still) and radar (m: how far it sees aircraft, and only
-## aircraft); flares (salvoes of decoy flares an aircraft carries: see
+## aircraft); fcr (m: an attack helicopter's fire-control radar, which finds
+## vehicles ahead of her nose and aircraft all round: see HeliRadar); flares (salvoes of decoy flares an aircraft carries: see
 ## AirDefence); service "repair" / "ammo" /
 ## "medical"; carry (squad that rides inside); sight (m); alt / orbit for
 ## drones; model (shares another's model).
@@ -122,7 +123,7 @@ static func table() -> Dictionary:
 		Vector3(3.8, 3.6, 15.9), 0, {"sling": 1, "mg": "", "cap": 0, "air": true, "auto": true, "supply": true, "load": 160,
 		"desc": "Twin-rotor heavy lifter: flies twice the supply of the light helicopter to your neediest FOB, ignoring roads."})
 	t["blackfoot"] = _v("AH-99 Blackfoot", 0, 2, "air", "NATO", "Attack helicopter", "RAH-66 Comanche", 400, 36.0, 1000.0, 1, 23.0, 2.3, "attack_heli",
-		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7, "flares": 3,
+		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "fcr": 320.0, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7, "flares": 3,
 		"desc": "Stealthy attack helicopter: chin 20 mm, rockets and anti-tank missiles."})
 	t["falcon"] = _v("MQ-12 Falcon", 0, 3, "air", "NATO", "Armed rotary drone", "MQ-8 Fire Scout", 230, 22.0, 300.0, 0, 16.0, 2.0, "uav",
 		Vector3(1.6, 1.8, 7.0), 0, {"hit": 0.7, "mg": "", "cap": 1, "air": true, "atgm": [6, 9.0], "sight": 75.0, "alt": 24.0, "orbit": 22.0, "symbol": ["air", "UAV"],
@@ -134,7 +135,7 @@ static func table() -> Dictionary:
 		Vector3(3.0, 3.6, 19.5), 0, {"sling": 1, "mg": "", "cap": 3, "air": true, "carry": "rifle_squad",
 		"desc": "Three-engined transport: flies a rifle squad in, lands, drops them, flies home - or carries a Humvee, a technical or an APC on its sling."})
 	t["hellcat"] = _v("WY-55 Hellcat", 0, 2, "air", "AAF", "Armed utility helicopter", "AgustaWestland AW159 Wildcat", 320, 30.0, 620.0, 1, 22.0, 2.3, "attack_heli",
-		Vector3(2.0, 3.0, 13.0), 0, {"mg": "minigun", "cap": 3, "air": true, "rockets": 4, "gun_h": 0.9,
+		Vector3(2.0, 3.0, 13.0), 0, {"mg": "minigun", "cap": 3, "air": true, "fcr": 260.0, "rockets": 4, "gun_h": 0.9,
 		"desc": "Wildcat with miniguns and rocket pods: a light gunship for the allied army."})
 	# ---------------------------------------------------------------- Rebels: irregulars (FIA, Syndikat)
 	t["offroad"] = _v("Offroad", 1, 1, "light", "FIA", "Pickup", "Mitsubishi L200-style pickup", 115, 9.0, 260.0, 0, 12.0, 2.0, "car",
@@ -208,7 +209,7 @@ static func table() -> Dictionary:
 		Vector3(2.55, 3.3, 9.0), 1, {"mg": "", "service": "medical", "cap": 2, "desc": "Armoured ambulance: treats the wounded within 11 m."})
 	# ---------------------------------------------------------------- Rebels: air
 	t["kajman"] = _v("Mi-48 Kajman", 1, 2, "air", "CSAT", "Heavy attack helicopter", "Mi-28 cockpit, Ka-52 rotors, Mi-24 cabin", 420, 38.0, 1250.0, 1, 21.0, 2.0, "attack_heli",
-		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8, "flares": 3,
+		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "fcr": 300.0, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8, "flares": 3,
 		"desc": "Flying tank: coaxial rotors, a 30 mm chin gun, rocket pods and anti-tank missiles."})
 	t["orca"] = _v("PO-30 Orca", 1, 1, "air", "CSAT", "Light utility helicopter", "Kamov Ka-60 Kasatka", 260, 26.0, 520.0, 0, 22.0, 2.4, "lift_heli",
 		Vector3(2.2, 3.4, 13.5), 0, {"sling": 0, "mg": "", "cap": 2, "air": true, "carry": "fighter_cell",
