@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/us-and-russian-army-vehicles.md",
+  "summary": "The nine new US Army and Russian Army vehicles in the modern_armour scenario, closing on each other and fighting.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Placeholder until the clip is rendered on the reference PC.",
+  "source_ref": "claude/project-thread-ug139f",
+  "sources": [],
+  "output": null
+}
