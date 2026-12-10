@@ -56,6 +56,8 @@ p.add_argument("--set", default="", help="Settings to override, key:value,key:va
 p.add_argument("--zoom", type=float, default=130)
 p.add_argument("--headless", action="store_true", help="No windows (the line and the simulation only)")
 p.add_argument("--timeout", type=float, default=900)
+p.add_argument("--linger", type=float, default=None,
+               help="Seconds the host's battle stays up after its own report, for players on other computers still measuring (default 120 with --role host)")
 a = p.parse_args()
 
 out = Path(a.output).resolve()
@@ -106,6 +108,10 @@ deadline = time.monotonic() + a.timeout
 while time.monotonic() < deadline and not all(c["proc"].poll() is not None or (out / (c["name"] + ".json")).exists() for c in copies):
     time.sleep(1)
 time.sleep(3)
+linger = a.linger if a.linger is not None else (120 if a.role == "host" else 0)
+if linger > 0:
+    print(f"(the battle stays up {linger:.0f} s more for the players still measuring)", flush=True)
+    time.sleep(linger)
 # (the host's game leaving ends the battle: the joining copies report first)
 for c in sorted(copies, key=lambda c: c["name"] == "host"):
     if c["proc"].poll() is None:
