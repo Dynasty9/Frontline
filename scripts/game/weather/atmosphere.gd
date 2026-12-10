@@ -843,7 +843,7 @@ func _build_ground(staged := false) -> void:
 	ground_mat.set_shader_parameter("air_color", air_tint())
 	ground_mat.set_shader_parameter("wet", 1.0 if soaked() else 0.0)
 	ground_mat.set_shader_parameter("trench_mask", _blank_mask)
-	var ring: Node3D = await _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0, staged)
+	var ring: Node3D = await _ground_ring_staged(GROUND_HALF, MapDims.HALF + 1800.0) if staged else _ground_ring(GROUND_HALF, MapDims.HALF + 1800.0)
 	add_child(ring)
 	if staged:
 		await world._view_breath("ground: material, ring")
@@ -2785,40 +2785,58 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> Arr
 
 
 ## Scenery beyond the playable boundary; its shader blends into the level map edge.
-## (`staged`, a joining player's loading screen: a slice a frame, its nine
-## hundred-odd patches a third of a second of one frame on the PC otherwise)
-func _ground_ring(inner: float, outer: float, staged := false) -> Node3D:
+func _ground_ring(inner: float, outer: float) -> Node3D:
+	var ring := Node3D.new()
+	for spec: Array in _ring_patches(inner, outer):
+		_add_ring_patch(ring, spec)
+	return ring
+
+
+## The same, a slice a frame (a joining player's loading screen: its nine
+## hundred-odd patches were a third of a second of one frame on the PC).
+func _ground_ring_staged(inner: float, outer: float) -> Node3D:
 	var slice := Time.get_ticks_usec()
 	var ring := Node3D.new()
+	for spec: Array in _ring_patches(inner, outer):
+		_add_ring_patch(ring, spec)
+		if Time.get_ticks_usec() - slice > RING_SLICE_US:
+			await world._view_breath("ground: ring patches")
+			slice = Time.get_ticks_usec()
+	return ring
+
+
+const RING_SLICE_US := 30000
+
+
+## The ring's patches, each [strip, its grid, the patch's cells].
+func _ring_patches(inner: float, outer: float) -> Array[Array]:
 	var rects := [Rect2(-outer, -outer, outer * 2.0, outer - inner), Rect2(-outer, inner, outer * 2.0, outer - inner),
 		Rect2(-outer, -inner, outer - inner, inner * 2.0), Rect2(inner, -inner, outer - inner, inner * 2.0)]
 	var spacing := 8.0 if int(Settings.get_v("lod")) >= 1 else 16.0
 	# Split on the original grid lines, so neighbouring patches share an edge
 	# even when a strip's width isn't a multiple of the vertex spacing.
 	const PATCH_CELLS := 32
+	var out: Array[Array] = []
 	for r: Rect2 in rects:
 		var nx := ceili(r.size.x / spacing)
 		var nz := ceili(r.size.y / spacing)
 		for z in range(0, nz, PATCH_CELLS):
 			for x in range(0, nx, PATCH_CELLS):
-				var patch := MeshInstance3D.new()
-				var cells := Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))
-				patch.mesh = _scenery_patch(r, Vector2i(nx, nz), cells)
-				patch.material_override = ground_mat
-				var bounds := patch.mesh.get_aabb()
-				bounds.position.y = -5.0
-				bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
-				patch.custom_aabb = bounds
-				patch.layers = 5 | Res.GROUND_DECAL_LAYER
-				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				ring.add_child(patch)
-				if staged and Time.get_ticks_usec() - slice > RING_SLICE_US:
-					await world._view_breath("ground: ring patches")
-					slice = Time.get_ticks_usec()
-	return ring
+				out.append([r, Vector2i(nx, nz), Rect2i(x, z, mini(PATCH_CELLS, nx - x), mini(PATCH_CELLS, nz - z))])
+	return out
 
 
-const RING_SLICE_US := 30000
+func _add_ring_patch(ring: Node3D, spec: Array) -> void:
+	var patch := MeshInstance3D.new()
+	patch.mesh = _scenery_patch(spec[0], spec[1], spec[2])
+	patch.material_override = ground_mat
+	var bounds := patch.mesh.get_aabb()
+	bounds.position.y = -5.0
+	bounds.size.y = 1029.0  # allow for shader-displaced mountains and sea floor
+	patch.custom_aabb = bounds
+	patch.layers = 5 | Res.GROUND_DECAL_LAYER
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.add_child(patch)
 
 
 func _scenery_patch(strip: Rect2, grid: Vector2i, cells: Rect2i) -> ArrayMesh:
