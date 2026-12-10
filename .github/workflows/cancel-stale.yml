@@ -1,0 +1,45 @@
+name: Cancel stale runs
+
+# Each pull request workflow already cancels its own older run when it runs
+# again (its concurrency group). That misses two cases, which kept old runs
+# holding runners for nothing:
+#   - a newer push that a path-filtered workflow skips (a changelog-only fix
+#     after a game change leaves the old Check run going), and
+#   - a pull request that's merged or closed while its runs are still queued.
+# This cancels every queued or running pull request run on the branch that
+# isn't for its current head (all of them once it's closed). Runs on main are
+# left alone: each merge's own result says which merge broke something.
+
+on:
+  pull_request:
+    types: [synchronize, closed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel:
+    name: Cancel runs for older commits
+    # a fork's token can't cancel runs
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CLOSED: ${{ github.event.action == 'closed' }}
+        run: |
+          n=0
+          for status in queued in_progress waiting pending requested; do
+            for id in $(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" \
+                -f branch="$BRANCH" -f event=pull_request -f status="$status" -f per_page=100 \
+                --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(env.CLOSED == \"true\" or .head_sha != env.HEAD_SHA) | .id"); do
+              if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null 2>&1; then
+                n=$((n + 1))
+              fi
+            done
+          done
+          echo "Cancelled $n stale run(s) on $BRANCH." | tee -a "$GITHUB_STEP_SUMMARY"
