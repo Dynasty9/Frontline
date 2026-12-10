@@ -411,7 +411,10 @@ func on_spawned() -> void:
 	if base() in ["lift_heli", "uav"]:
 		uav_dest = Vector3(position.x, 0.0, position.z)
 	if world.has_view:
+		var lt := Time.get_ticks_usec()
 		_build_model()
+		if World.load_prof:
+			World.lacc("models: vehicles (units)", lt)
 
 
 func _build_camera_mounts() -> void:

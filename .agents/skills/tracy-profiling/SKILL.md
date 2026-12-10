@@ -90,4 +90,4 @@ Re-summarize a capture with `python tools/tracy_run.py --summarize DIR`.
   merging reads a part's mesh back (`Mats._flat` → `_arrays` → `surface_get_arrays`). Also
   a few `RenderingServer::sync` waits just after load.
 - **A reliable lead.** Any `surface_get_arrays` or `get_mesh_arrays` during a battle makes
-  the frame wait on the renderer. Look for those first.
+  the frame wait on the renderer. Look for those first. `FL_DEBUG_READBACK=1` counts every mesh merging still reads back, by type and caller.

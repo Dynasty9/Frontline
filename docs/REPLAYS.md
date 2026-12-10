@@ -81,6 +81,25 @@ Known gaps: a hosted battle's host with a window steps physics four times a tick
 isn't covered by a test. A player who leaves a hosted battle before its end gets
 no copy.
 
+## Online
+
+A signed-in player's game puts every battle it kept online (`scripts/autoload/orders_sync.gd`, `Online.orders`): a pass
+20 s after launch, every 5 minutes, at sign-in and 15 s after a battle ends, one file every 2 s, newest first. A file
+still being written (no `@end`) waits until it has sat 10 minutes. What has gone up is noted in
+`user://replays/online.json` (file -> key, or `""` for a file the matchmaker refused), so each goes once. Test runs
+(`Online.record_battles` off) and helper processes never upload.
+
+The matchmaker (`matchmaker/src/orders.js`) keeps a battle once, under its key: the first 32 hex digits of the SHA-256
+of the file's header line, which `BattleOrders.key_of` works out the same way. Every player's copy of a battle has the
+same header, so the same key; the host's report carries it (`orders_key`) and the player's service record keeps it as
+`report.orders`, which the website's battle page turns into **Watch in the game** (`frontline://watch/<key>`) and
+**Download replay**. Files go to the Supabase storage bucket `battle-orders` (`<key>.flr.gz`), what they say to the
+`battle_orders` table; only the service key reaches either. Without it the matchmaker keeps the last 300 in memory.
+
+The menu's **Replays > Online** lists those the running version plays (`GET /orders?version=`); a pick is fetched to
+`user://replays/online/<key>.flr` and watched like any other. A battle played on another kind of computer says so,
+since it can drift as it plays until "Across computers" below is done.
+
 ## Players
 
 - Observer recordings are made only when asked for: `--record-replay[=FOLDER]`, or

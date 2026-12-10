@@ -94,6 +94,7 @@ const BOUNCE_STRENGTH := 0.8
 ## traced a frame (each is 32x32 columns at 8 heights, visibility and bounce).
 const LAY_BUDGET_US := 3000
 const BAKES_PER_FRAME := 2
+const LOADING_BAKES := 4
 const BAKES_PER_FRAME_WEB := 1
 ## A crater's heights take a few frames to reach the GPU (Atmosphere._update_deform).
 const DEFORM_DELAY := 0.6
@@ -254,6 +255,26 @@ func _queue_relight() -> void:
 		if _light_dirty[b] == 0 and _in_reach(b):
 			_light_dirty[b] = 1
 			_light_queue.append(b)
+
+
+## While the battle loads: the probes round where the camera will be are
+## still to be traced (the light of the streets there would change under the
+## player's eyes in the first second after the loading screen lifts: the
+## houses built during the load mark their tiles, traced two a frame).
+## `near` in metres from the camera's focus.
+func warming(near: float) -> bool:
+	if quality == 0 or _vp == null or world == null or world.cam == null:
+		return false
+	if not _base_drawn:
+		return true
+	var f: Vector3 = world.cam.focus_pos
+	var tw := TILE * _vsz
+	for queue: Array[int] in [_tile_queue, _brick_queue, _local_queue]:
+		for t in queue:
+			var c := Vector2((t % TILES + 0.5) * tw - MapDims.HALF, (t / TILES + 0.5) * tw - MapDims.HALF)
+			if c.distance_to(Vector2(f.x, f.z)) < near + tw * 0.71:
+				return true
+	return false
 
 
 ## A structure appeared, went or moved: its tiles are laid again.
@@ -762,6 +783,8 @@ func _bake_some() -> void:
 	if _tile_queue.is_empty() and not _brick_queue.is_empty():
 		_sort_bricks()
 		var n := BAKES_PER_FRAME_WEB if OS.has_feature("web") else BAKES_PER_FRAME
+		if not world.loaded:
+			n *= LOADING_BAKES  # (behind the loading screen: the frames are long anyway)
 		while not _brick_queue.is_empty():
 			var b: int = _brick_queue.pop_front()
 			_brick_dirty[b] = 0

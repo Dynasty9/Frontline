@@ -483,15 +483,13 @@ func build() -> void:
 		Net.player_rejoined.connect(_on_player_rejoined)
 		await _breathe("Deploying forces", 0.7)
 	if not srv and not settings.get("replay", false):
-		# The battlefield is asked for now, before the view is built, and the
-		# word sent at once (it would wait for the next frame's poll): the host
-		# packs it and its first pieces are on their way while this copy builds
-		# its sky, its camera and its interface, a second and more that the
-		# asking used to wait out.
-		_client_ready.rpc_id(1)
-		var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-		if line != null and line.host != null:
-			line.host.flush()
+		# The battlefield is asked for once the view is built (its sky, its
+		# camera and its interface, a second and more in one go) and this copy
+		# is back to a frame at a time. Asked for first, its pieces arrived
+		# while that went on, unanswered: the host sent them again later and
+		# later (the connection's retries back off), and now and then the
+		# battlefield came in a minute late, all at once.
+		_ask_for_battlefield.call_deferred()
 	if has_view:
 		cam = RtsCamera.new()
 		cam.name = "Cam"
@@ -502,13 +500,6 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
-		if mission == null and not settings.get("replay", false):
-			# the first supply trucks leave a few seconds in, both sides', a convoy
-			# at a time: their models built ahead (VehicleModels.take_spare), here
-			# while the battle loads, so the first convoy doesn't stop the picture
-			for side in 2:
-				VehicleModels.want_spare("truck", side)
-			VehicleModels.finish_spares()
 		unit_marks = UnitMarks.new()
 		unit_marks.world = self
 		add_child(unit_marks)
@@ -527,18 +518,9 @@ func build() -> void:
 				var team := int(Defs.SQUADS[squad].get("team", 0))
 				for unit: String in Defs.SQUADS[squad].members:
 					soldier_view.prepare(unit, team)
-		if not InfantryAssets.gameplay_model.is_empty():
-			# The first soldier drawn in full loads the infantry character, its
-			# rifle and its clips, a second and more: here, behind the loading
-			# screen, not when the first man walks up to the camera.
-			var warm_started := Time.get_ticks_usec()
-			var warm := SoldierModel.new()
-			warm.host_world = self
-			add_child(warm)
-			warm.build("rifleman", 0, 1)
-			warm.queue_free()
-			if OS.has_environment("FL_DEBUG_LOAD"):
-				print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+		if srv or settings.get("replay", false):
+			_view_warm_up()
+		# (a client's waits for the battlefield to have come: _rpc_join_end)
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -617,6 +599,18 @@ var _answer_ms := 0
 var _stage_was := ""  # (FL_DEBUG_LOAD) the stage under way, and when it began
 var _stage_us := 0
 var _debug_load := OS.has_environment("FL_DEBUG_LOAD")
+## (FL_DEBUG_LOAD) What the view spent on each kind of work while the battle
+## loaded, microseconds by key, printed once it has.
+static var load_us := {}
+static var load_prof := OS.has_environment("FL_DEBUG_LOAD")
+
+
+static func lacc(key: String, since: int) -> void:
+	load_us[key] = int(load_us.get(key, 0)) + Time.get_ticks_usec() - since
+	load_n[key] = int(load_n.get(key, 0)) + 1
+
+
+static var load_n := {}
 ## (FL_DEBUG_LOAD, a client) What each step of _load_tick has cost: the time
 ## spent in it, and the frames it was the step for (a step that waits, on the
 ## host or on the buildings in view, takes many frames and little time).
@@ -1636,6 +1630,8 @@ var vprof_avg := {}
 
 func vp(key: String, since: int) -> void:
 	var elapsed := Time.get_ticks_usec() - since
+	if load_prof:
+		lacc("vp: " + key, since)
 	vprof[key] = int(vprof.get(key, 0)) + elapsed
 	vp_usec += elapsed
 	if measure_ticks:
@@ -2295,6 +2291,55 @@ var _join_got := 0
 func _rpc_join_end() -> void:
 	_join_end = true
 	_load_mark("stream")
+	if has_view:
+		_view_warm_up.call_deferred()
+
+
+## (client) Asks the host for the battlefield, a couple of frames after
+## the view's been built (see build).
+func _ask_for_battlefield() -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
+		return
+	_client_ready.rpc_id(1)
+	var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if line != null and line.host != null:
+		line.host.flush()
+
+
+var _view_warmed := false
+
+
+## What the view builds ahead, behind the loading screen, at a second and
+## more in one go. A client does it once the battlefield has come: it asks
+## for it first thing (see _client_ready), and a frame of a second or two
+## while the host's packets were arriving left them unanswered, so the host
+## sent them again later and later (the connection's retries back off), and
+## now and then the battlefield came in forty seconds late, all at once.
+func _view_warm_up() -> void:
+	if _view_warmed or not has_view or not is_inside_tree():
+		return
+	_view_warmed = true
+	if mission == null and String(settings.get("mission", "")) == "" and not settings.get("replay", false):
+		# the first supply trucks leave a few seconds in, both sides', a convoy
+		# at a time: their models built ahead (VehicleModels.take_spare), here
+		# while the battle loads, so the first convoy doesn't stop the picture
+		for side in 2:
+			VehicleModels.want_spare("truck", side)
+		VehicleModels.finish_spares()
+	if not InfantryAssets.gameplay_model.is_empty():
+		# The first soldier drawn in full loads the infantry character, its
+		# rifle and its clips, a second and more: here, behind the loading
+		# screen, not when the first man walks up to the camera.
+		var warm_started := Time.get_ticks_usec()
+		var warm := SoldierModel.new()
+		warm.host_world = self
+		add_child(warm)
+		warm.build("rifleman", 0, 1)
+		warm.queue_free()
+		if OS.has_environment("FL_DEBUG_LOAD"):
+			print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
 
 
 ## (client) An entity the host has told us of: built at once in a running
@@ -2349,6 +2394,15 @@ func _process(_dt: float) -> void:
 		_load_tick()
 		_step_us[step] += Time.get_ticks_usec() - began
 		_step_frames[step] += 1
+		if load_prof and step == 4:
+			# (the wait for the view to warm up: whole frames, drawing included)
+			var now := Time.get_ticks_usec()
+			if _lf_last > 0:
+				load_us["frame wall while warming"] = int(load_us.get("frame wall while warming", 0)) + now - _lf_last
+			_lf_last = now
+
+
+var _lf_last := 0
 
 
 ## (client) A frame's worth of loading: the ground (and, meanwhile, the set
@@ -2609,16 +2663,50 @@ func _ground_done() -> void:
 	_water_view()
 
 
+var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
+
+
+## (loading) Whether the load waits on this, noted.
+func _held(what: String, waits: bool) -> bool:
+	if waits:
+		_load_held[what] = Time.get_ticks_msec()
+	return waits
+
+
 func _load_done() -> void:
 	_try_focus()
-	if soldier_view != null and soldier_view.warming():
+	# the grass (its worker works out where nothing grows, the longest single
+	# job) set going with the rest, from the first frame the load waits: on
+	# the ground as it will be, every structure on it by now
+	if atmo != null and atmo.grass != null and not atmo.grass.early and focused:
+		atmo.grass.early = true
+		atmo.grass.set_process(true)
+	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():
+		_held("scenery: " + structure_view.why, true)
 		return
-	if _decor_node != null and _decor_node.warming():
+	if _held("street furniture", _decor_node != null and _decor_node.warming()):
 		return
-	if atmo != null and atmo.warming():
+	if _held("light probes", atmo != null and atmo.light_probes != null and atmo.light_probes.warming(StructureView.LOAD_NEAR)):
 		return
+	if _held("sky and forest", atmo != null and atmo.warming()):
+		return
+	# the grass, while the loading screen is up still: grown after it lifted,
+	# the field in front of the camera filled in and the paths and yards it
+	# lays into the ground (its wear map) appeared a second or two into the
+	# battle
+	if atmo != null and atmo.grass != null and not atmo.grass.early:
+		atmo.grass.early = true
+		atmo.grass.set_process(true)
+		return
+	if _held("grass", atmo != null and atmo.grass != null and atmo.grass.warming()):
+		return
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		var last := []
+		for k: String in _load_held:
+			last.append("%s %.1f s" % [k, (int(_load_held[k]) - _load_started) / 1000.0])
+		print("LOAD view: last waited on: " + ", ".join(last))
 	loaded = true
 	_load_mark("client ready")
 	if is_inside_tree() and multiplayer.get_unique_id() != 1:
@@ -2630,7 +2718,6 @@ func _load_done() -> void:
 	_load_mark("cover")
 	if atmo and atmo.grass:
 		atmo.grass.set_process(true)
-		atmo.grass.request_rebuild(0.2)
 	if hud and hud.has_method("refresh_minimap"):
 		hud.refresh_minimap()
 	_try_focus()
@@ -2638,6 +2725,19 @@ func _load_done() -> void:
 	if _debug_load:
 		for i in LOAD_STEPS.size():
 			print("LOAD view: %-26s %6d ms in %4d frames" % [LOAD_STEPS[i], _step_us[i] / 1000, _step_frames[i]])
+		var keys := load_us.keys()
+		keys.sort_custom(func(a: String, b: String) -> bool: return int(load_us[a]) > int(load_us[b]))
+		for k: String in keys.slice(0, 40):
+			print("LOAD view cost: %-40s %7.1f ms  x%d" % [k, int(load_us[k]) / 1000.0, int(load_n.get(k, 0))])
+		load_prof = false
+		var bands := {}
+		var focus: Vector3 = cam.focus_pos if cam else Vector3.ZERO
+		for st: Structure in structures:
+			if st.model != null:
+				var band := mini(int(Defs.flat(st.position - focus).length() / 100.0), 10)
+				bands[band] = int(bands.get(band, 0)) + 1
+		print("LOAD view: built pieces by 100 m from the camera's focus: %s (focus %s, camera height %.0f)" % [bands, focus, cam.global_position.y if cam else 0.0])
+		ModelBench.run(self)
 		print("LOAD view: %d entities built %d ms and %d frames after the battle began to load (%s)" % [entities.size(), Time.get_ticks_msec() - _load_started, Engine.get_frames_drawn() - _load_frame0, ", ".join(_load_marks)])
 	if OS.has_environment("FL_DEBUG_NET"):
 		print("JOIN loaded %d entities: %s" % [entities.size(), ", ".join(_load_marks)])
@@ -2733,6 +2833,7 @@ func declare_winner(t: int) -> void:
 		report["replay"] = recording.replay_id
 	if orders:
 		orders.end(self, t)
+		report["orders_key"] = orders.key
 	# every player takes the battle's replay home with the report, as
 	# StarCraft's do (a local battle's player has it already: it's his computer)
 	var sent := report

@@ -53,6 +53,7 @@ extends Node
 ## runs (any --flag) keep no service record unless given --record-battles.
 
 const LinksScript := preload("res://scripts/autoload/links.gd")
+const OrdersSyncScript := preload("res://scripts/autoload/orders_sync.gd")
 
 signal account_changed  # signed in or out, renamed, or the rank or insignia changed
 signal listing_changed  # listed, unlisted, or failed to list
@@ -95,6 +96,8 @@ var pending: Array = []  # service records not yet on the matchmaker
 ## until it can go up) or "" (nothing to record), and why it's waiting.
 var last_record := {"state": "", "error": ""}
 var _flushing := false
+## Every battle's orders, up to the matchmaker in the game's own time (orders_sync.gd).
+var orders: Node
 
 # the account (callsign "" when signed out)
 var callsign := ""
@@ -189,6 +192,10 @@ func _ready() -> void:
 			website_url = a.substr(14).rstrip("/")
 	_load_account()
 	_load_pending()
+	orders = OrdersSyncScript.new()
+	orders.name = "Orders"
+	orders.enabled = keeps_account
+	add_child(orders)
 	Links.link_opened.connect(_on_link)
 	# started by the website's link (the game had closed since it opened the page)
 	if LinksScript.parse(Links.pending)[0] == "sign-in":
@@ -459,6 +466,8 @@ func _take_session(s: Dictionary) -> void:
 	account_changed.emit()
 	if not pending.is_empty() and not _refreshing:
 		flush_pending.call_deferred()
+	if orders:
+		orders.soon(10.0)
 
 
 func _refresh_session() -> bool:
@@ -573,6 +582,8 @@ static func _account_key() -> String:
 ## BattleStats.service_record): straight onto the matchmaker when signed in,
 ## otherwise kept here until they are.
 func record_battle(rec: Dictionary) -> void:
+	if orders:
+		orders.soon()
 	if rec.is_empty() or not record_battles:
 		last_record = {"state": "", "error": ""}
 		record_changed.emit()

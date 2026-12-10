@@ -70,6 +70,11 @@ JSON in, JSON out. Errors are `{"error": "..."}` with a 4xx/5xx status.
 | `GET /players/:callsign/career` | Their career, as `/me/career` totals one: `{career}`, `null` if they keep their battles to themselves. |
 | `GET /players/:callsign/battles?limit=20&before=TIME` | Their battles, as `/me/battles`: `{battles, more}`, or `{battles: [], more: false, hidden: true}`. |
 | `GET /players/:callsign/battles/:id` | One of their battles, with their figures and its after-action report: `{battle}`. 404 if it isn't theirs or they keep their battles to themselves. |
+| `POST /me/orders` `{data, meta: {what, who, length, winner}}` | A battle's orders (a `.flr` replay, gzipped, in base64) from a signed-in player's game (`src/orders.js`). Kept once per battle under its key (the first 32 hex digits of the SHA-256 of the file's header line); a copy that saw the battle end replaces one that didn't. `{key, kept}`. |
+| `GET /orders?version=V&before=TIME&limit=50` | Battles kept online, newest first, for anyone: `{store, battles: [{key, version, platform, what, who, played_at, length_s, winner, finished, bytes}]}`. |
+| `GET /orders/:key` | One of them: `{battle}`. |
+| `GET /orders/:key/data` | Its file for the game: `{key, data}` (gzipped, base64). |
+| `GET /orders/:key/file` | Its file as a `.flr` download (the website's battle pages). |
 | `POST /errors` `{game_version, os, gpu, driver, session, reports: [{kind, message, condition, where, context, backtrace, log, count}]}` | Error reports from a player's game (`kind`: `error`, `script`, `shader` or `crash`; up to 24 at once). `{ok, accepted}`. |
 | `POST /perf` `{game_version, os, gpu, driver, session, reason, perf: {summary, settings, columns, rows, hitches, errors}}` | A battle's performance from a player's game (`src/telemetry.js`): its frame-time summary, settings, the last minutes second by second, its stutters and errors. `{ok, id}`. A crash in `POST /errors` may carry the same `perf` for the minutes before it. |
 | `GET /reports?kind=crash\|perf&before=TIME&limit=50` | Crash and performance reports, newest first, without their trails: `{store, reports}` (`store` is `supabase` or `memory`). Needs `Authorization: Bearer <ERRORS_TOKEN>`, a developer's sign-in or an admin API key. The website's `/admin/reports` page reads it. |
