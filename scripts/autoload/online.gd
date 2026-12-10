@@ -860,6 +860,8 @@ func list_game() -> void:
 	lobby_id = id
 	_lobby_token = token
 	_hb_t = _now()
+	if OS.has_environment("FL_DEBUG_ONLINE"):
+		print("ONLINE listed as lobby %s (frontline://join/%s)" % [id, id])
 	_share_invite()
 	listing_changed.emit()
 	_poll_loop(id)

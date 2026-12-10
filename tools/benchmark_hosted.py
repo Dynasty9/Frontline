@@ -13,6 +13,11 @@ tick report.
   python tools/benchmark_hosted.py --godot G --output build/hosted/host --role host
   # ...and a player on the other, joining it by its address
   python tools/benchmark_hosted.py --godot G --output build/hosted/join --role join --address 192.168.1.20
+  # or as players find each other: the host listed with the matchmaker (its log
+  # says "ONLINE listed as lobby ID") and the player joining by that battle's link,
+  # through the hole punching that gets past routers and firewalls
+  python tools/benchmark_hosted.py --godot G --output build/hosted/host --role host --list
+  python tools/benchmark_hosted.py --godot G --output build/hosted/join --role join --lobby ID
 
 Each side's measuring starts --warmup seconds after its own battle has loaded
 and lasts --duration; a host waits for --players players before it starts.
@@ -36,6 +41,8 @@ p.add_argument("--output", required=True)
 p.add_argument("--role", choices=["pair", "host", "join"], default="pair")
 p.add_argument("--address", default="127.0.0.1", help="The host's address (--role join)")
 p.add_argument("--port", type=int, default=27150)
+p.add_argument("--list", action="store_true", help="(--role host) List the battle with the matchmaker (named Benchmark, room for --players)")
+p.add_argument("--lobby", default="", help="(--role join) Join the listed battle with this id, through the matchmaker")
 p.add_argument("--players", type=int, default=2, help="Players the host waits for before the battle starts")
 p.add_argument("--map-size", type=int, choices=[1024, 2048, 3072], default=2048)
 p.add_argument("--warmup", type=float, default=60)
@@ -63,22 +70,26 @@ def command(name, width, height, role_args):
     cmd = [str(Path(a.godot).resolve()), "--path", str(ROOT), "--log-file", str(out / f"{name}.engine.log")]
     cmd += ["--headless"] if a.headless else ["--resolution", f"{width}x{height}", "--position", "-12000,-12000"]
     cmd += ["--", "--novsync", "--set=" + ",".join(["fps_cap:0"] + [kv for kv in a.set.split(",") if kv]), f"--preset={a.preset}",
-            "--no-stun", f"--port={a.port}", f"--perf-at={a.warmup}", f"--perf-duration={a.duration}",
+            f"--port={a.port}", f"--perf-at={a.warmup}", f"--perf-duration={a.duration}",
             f"--perf-json={out / (name + '.json')}", f"--quit-after={a.timeout - 30}", "--focus=0,0", f"--zoom={a.zoom}"]
     if not a.headless:
         cmd += ["--offscreen"]
+    if not (a.list or a.lobby):
+        cmd += ["--no-stun"]  # (a direct join: no matchmaker)
     return cmd + role_args
 
 
 def launch(name, cmd):
     log = (out / f"{name}.log").open("w", encoding="utf-8")
-    env = dict(os.environ, FL_DEBUG_NET_WATCH="1", FL_DEBUG_LOAD="1")
+    env = dict(os.environ, FL_DEBUG_NET_WATCH="1", FL_DEBUG_LOAD="1", FL_DEBUG_ONLINE="1")
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=env,
                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
     return {"name": name, "proc": proc, "log": log, "started": time.monotonic()}
 
 
 host_args = ["--host", "--relay", "--team=0", f"--players={a.players}", "--ai-allies", f"--map-size={a.map_size}"]
+if a.list:
+    host_args += ["--list", "--battle-name=Benchmark", f"--max-players={a.players}"]
 copies = []
 if a.role in ("pair", "host"):
     copies.append(launch("host", command("host", a.width, a.height, host_args)))
@@ -86,7 +97,8 @@ if a.role == "pair":
     time.sleep(8)  # (the host's door open first)
     copies.append(launch("join", command("join", a.join_width, a.join_height, ["--join=127.0.0.1", "--team=1"])))
 if a.role == "join":
-    copies.append(launch("join", command("join", a.width, a.height, [f"--join={a.address}", "--team=1"])))
+    joining = [f"frontline://join/{a.lobby}"] if a.lobby else [f"--join={a.address}", "--team=1"]
+    copies.append(launch("join", command("join", a.width, a.height, joining)))
 
 begun = time.time()
 deadline = time.monotonic() + a.timeout
