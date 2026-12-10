@@ -1,0 +1,19 @@
+{
+  "about": "What tests/hitch-guard.test.mjs holds a battle to (a 240 s AI battle, seed 3, 2048 m map, solo with its local server, drawn with the dummy renderer at 640x360 on a CI runner). Per view system: its worst single frame (ms) and how many frames it took more than 16 ms of. Set about one and a half times what the battle measured on 10 Dec 2026 (after the scenery and street furniture were built in slices); lower them as hitches are fixed, never raise one to let a new hitch through. A battle over budget is played again and fails only on what's over in both (a shared runner stalls now and then). Scenery construction's worst frame varies run to run on CI (under 70 ms, then 74 ms on 10 Dec with the same code), so it has more room until its single slow pieces are found. Vehicle models are allowed their known build hitches (a 67 ms frame on CI, 10 Dec) until those are built in slices too.",
+  "battle_s": 240,
+  "worst_ms": {
+    "default": 40,
+    "scenery construction": 100,
+    "grass": 80,
+    "soldiers": 75,
+    "vehicle models": 90
+  },
+  "frames_over_16ms": {
+    "default": 5,
+    "scenery construction": 300,
+    "grass": 670,
+    "soldiers": 60,
+    "vehicle models": 10
+  },
+  "readbacks": 10
+}

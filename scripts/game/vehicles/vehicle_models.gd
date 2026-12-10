@@ -459,8 +459,10 @@ class Sliced:
 	func _run(make: Callable) -> void:
 		_tid = OS.get_thread_caller_id()
 		go.wait()
+		Mats.slicer_tid = _tid
 		make.call()
 		finished = true
+		Mats.slicer_tid = 0
 		back.post()
 
 	## (main thread) The work carried on for about `budget_us`: true once done.
@@ -481,8 +483,10 @@ class Sliced:
 	## is up. Anyone else (a worker merging something of its own) goes on.
 	func check() -> void:
 		if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
+			Mats.slicer_tid = 0
 			back.post()
 			go.wait()
+			Mats.slicer_tid = _tid
 
 
 ## A model built a piece at a time. A parked car took 100-250 ms to build, a
@@ -518,12 +522,18 @@ class Build:
 		_budget = budget_us
 		_ends = started + budget_us
 		while not done:
+			var piece_at := Time.get_ticks_usec()
+			var where := "at %d stage %d part %d" % [_at, _stage, _part] if _debug_steps else ""
 			if not _next(budget_us < 0):
 				return false  # (its distant mesh isn't ready yet)
+			if _debug_steps and Time.get_ticks_usec() - piece_at > 8000:
+				print("MODELPIECE %.1f ms %s %s budget %d" % [(Time.get_ticks_usec() - piece_at) / 1000.0, k.surface_family, where, budget_us])
 			if budget_us >= 0 and Time.get_ticks_usec() - started >= budget_us:
 				break
 		return done
 
+	## FL_DEBUG_MODELS: a piece of work over 8 ms is printed, with where it was.
+	static var _debug_steps := OS.has_environment("FL_DEBUG_MODELS")
 	var _budget := -1
 	var _ends := 0  # when this step's budget runs out
 	var _sliced: Sliced
@@ -581,7 +591,14 @@ class Build:
 	## Some work done in slices (Sliced) when there's a budget, else at once:
 	## true once it's done.
 	func _piece(work: Callable, now: bool) -> bool:
-		if now or _budget <= 0 or not Sliced.enabled:
+		if now or _budget <= 0 or not SlicedBuild.allowed():
+			if _sliced != null:
+				# (begun in slices and wanted at once now (finish_spares): its
+				# thread finishes it, rather than it being done twice over)
+				while not _sliced.slice(1 << 30):
+					pass
+				_sliced = null
+				return true
 			work.call()
 			return true
 		if _sliced == null:
@@ -1249,14 +1266,6 @@ func _add_mount(mount: Node3D, g: Dictionary = {}) -> void:
 	var door := free and surface_family == "aircraft" and absf(mount.position.x) > 0.5
 	mg_stow.append(-signf(mount.position.x) * 1.05 if door else 0.0)
 	mg_free = turret == null or not turret.is_ancestor_of(mount)
-
-
-## Every noted part on surface `from` put on `to`.
-func _swap_noted(from: Material, to: Material) -> void:
-	for parent: Node3D in _parts:
-		for pt: Array in _parts[parent]:
-			if Mats.base_of(pt[8] if pt[8] is Material else pt[1]) == from:
-				pt[8] = to
 
 
 ## The model is built: a part noted down on a node _merge_parts didn't reach

@@ -140,7 +140,7 @@ static func _bound_next(q: Squad) -> void:
 static func overwatch_tick(q: Squad) -> void:
 	if q.technique != "bound":
 		return
-	if q.order != "move" or q.drill != "":
+	if q.order != SquadOrder.MOVE or q.drill != "":
 		q.technique = ""
 		return
 	var t := _teams(q)
@@ -208,7 +208,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 static func then_defend_tick(q: Squad) -> void:
 	if q.then_defend.is_empty() or q.technique != "":
 		return
-	if q.order != "move" or q.drill != "":
+	if q.order != SquadOrder.MOVE or q.drill != "":
 		return
 	var td: Array = q.then_defend
 	var alive := q.alive_members()
@@ -240,13 +240,13 @@ const CLEARING_FOR := 45.0
 ## Holding ground with houses on it, in a fight (or with the enemy about):
 ## the houses get cleared, one at a time, before the squad settles in.
 static func can_clear(q: Squad) -> bool:
-	if q.order != "defend" or q.drill != "" or q.plan != null or q.ambush_plan != null or q.kind in ["crew", "r_crew"]:
+	if q.order != SquadOrder.DEFEND or q.drill != "" or q.plan != null or q.ambush_plan != null or q.kind in ["crew", "r_crew"]:
 		return false
 	if q.world.time < float(q.bt_cd.get("clear", -1.0)):
 		return false
 	q.bt_cd["clear"] = q.world.time + 2.0
 	var cl: Soldier = q.breach_by
-	if cl != null and is_instance_valid(cl) and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == "breach":
+	if cl != null and is_instance_valid(cl) and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var alive := q.alive_members()
 	if alive.size() < 2 or SquadBrain.avg_supp(alive) > 25.0:
@@ -254,7 +254,7 @@ static func can_clear(q: Squad) -> bool:
 	if q.world.time - q.alert_t > 150.0 and not _enemy_about(q, 150.0):
 		return false
 	for st in q.world.structures_near(q.order_pos, 22.0):
-		if st.skind != "floor" or st.gone or Defs.flat(st.position - q.order_pos).length() > 18.0:
+		if st.skind != StructureKind.FLOOR or st.gone or Defs.flat(st.position - q.order_pos).length() > 18.0:
 			continue
 		if q.world.time - float(q.cleared.get(st.eid, -1e9)) < CLEARED_FOR or q.world.time - float(q.clearing.get(st.eid, -1e9)) < CLEARING_FOR:
 			continue
@@ -395,7 +395,7 @@ static func straggler_tick(q: Squad) -> void:
 	var best: Squad = null
 	var bd := 80.0
 	for o in q.world.squads.values():
-		if o == q or o.owner != q.owner or o.team != q.team or o.kind in ["crew", "r_crew"] or o.drill == "rout" or o.members.size() >= 9:
+		if o == q or o.owner != q.owner or o.team != q.team or o.kind in ["crew", "r_crew"] or o.drill == SquadDrill.ROUT or o.members.size() >= 9:
 			continue
 		var oa: Array = o.alive_members()
 		if oa.size() < 2:
@@ -449,6 +449,6 @@ static func crew_tick(q: Squad) -> void:
 				q.remove(m)
 				q.world.despawn(m)
 		return
-	if own and q.drill == "" and (q.order != "move" or Defs.flat(q.order_pos - f.position).length() > 20.0):
+	if own and q.drill == "" and (q.order != SquadOrder.MOVE or Defs.flat(q.order_pos - f.position).length() > 20.0):
 		q.order_move(q.world.nav.nearest_walkable(f.position + Defs.flat(c - f.position).normalized() * 8.0), Defs.flat(f.position - c).normalized(), 2)
 		q.bt_cd["crew_n"] = q.order_n

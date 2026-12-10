@@ -99,7 +99,7 @@ func _look() -> void:
 	for st in atmo.world.structures:
 		if not is_instance_valid(st) or st.gone or not st.built:
 			continue
-		if st.skind == "roof":
+		if st.skind == StructureKind.ROOF:
 			roofs[st.eid] = true
 			var roof := _spec(st, 0.0)
 			if not _roofs.has(st.eid):
@@ -149,7 +149,7 @@ func _look() -> void:
 
 ## How much of a drift `st` catches (0: none).
 func _kind(st) -> float:
-	if st.skind == "low_wall" and int(st.variant) % 3 == 1:
+	if st.skind == StructureKind.LOW_WALL and int(st.variant) % 3 == 1:
 		return 1.0  # a hedge: thick, and the snow sifts into it
 	return float(KINDS.get(st.skind, 0.0))
 
@@ -157,7 +157,7 @@ func _kind(st) -> float:
 ## [x, z, cos yaw, sin yaw, half x, half z, catch, reach, thin, Rect2i of texels, reach upwind, eid]
 func _spec(st, k: float) -> Array:
 	var h := minf(4.0, float(st._vis_height()))
-	var porous: bool = st.skind == "fence" or (st.skind == "low_wall" and int(st.variant) % 3 == 1)
+	var porous: bool = st.skind == StructureKind.FENCE or (st.skind == StructureKind.LOW_WALL and int(st.variant) % 3 == 1)
 	# (a garden wall or a hedge drifts out a long way for its height; behind a
 	# house the eddy is short and steep for its size)
 	var reach := clampf(2.0 + 2.2 * h, 3.0, 10.0) * (1.35 if porous else 1.0)

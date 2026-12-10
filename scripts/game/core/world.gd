@@ -239,14 +239,12 @@ func _ready() -> void:
 	if OS.has_environment("FL_DEBUG_LOAD"):
 		_stage_took("Setting up")
 	water = WaterMap.new(self)
-	if has_view:
-		_build_environment()
-		# Initial troops register with the same view batch as reinforcements.
-		soldier_view = SoldierViewBatch.new()
-		soldier_view.world = self
-		add_child(soldier_view)
-		if not srv and atmo.grass:
-			atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
+	# A client's view is built a piece a frame (build, _view_breath), not
+	# here in one go: its sky, ground, camera and interface were two seconds
+	# and more of one frame, the loading screen frozen.
+	_view_staged = has_view and not srv and not OS.has_feature("nothreads")
+	if has_view and not _view_staged:
+		_build_view_base()
 	fx = Fx.new()
 	fx.name = "Fx"
 	fx.world = self
@@ -302,7 +300,7 @@ static func warm_models(budget_us: int) -> bool:
 		return false
 	if not BuildingDepot.warm_bags():
 		return false
-	if not Atmosphere.warm_materials() or not Mats.warm_street():
+	if not Atmosphere.warm_materials() or not Mats.warm_street() or not Vfx.warm_textures() or not DistantForest.warm_atlas():
 		return false
 	return SoldierViewBatch.warm_prototypes()
 
@@ -396,6 +394,12 @@ func build() -> void:
 		# all there, as when it was built in one go
 		process_mode = Node.PROCESS_MODE_DISABLED
 		get_tree().multiplayer_poll = false
+	if _view_staged:
+		process_mode = Node.PROCESS_MODE_DISABLED
+		get_tree().multiplayer_poll = false
+		await _view_breath()
+		await _build_view_base()
+		await _view_breath("sky and ground")
 	if srv:
 		if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
 			perception = ClassDB.instantiate("PerceptionSearch")
@@ -500,12 +504,14 @@ func build() -> void:
 		structure_view = StructureView.new()
 		structure_view.world = self
 		add_child(structure_view)
+		await _view_breath("camera, scenery view")
 		unit_marks = UnitMarks.new()
 		unit_marks.world = self
 		add_child(unit_marks)
 		for st: Structure in structures:
 			structure_view.add(st)
 		soldier_view.prime_kinds()
+		await _view_breath("unit marks, men's poses")
 		unit_shade = UnitShade.new()
 		unit_shade.world = self
 		add_child(unit_shade)
@@ -521,6 +527,7 @@ func build() -> void:
 		if srv or settings.get("replay", false):
 			_view_warm_up()
 		# (a client's waits for the battlefield to have come: _rpc_join_end)
+		await _view_breath("unit shade")
 		director = Director.new()
 		director.name = "Director"
 		director.world = self
@@ -533,10 +540,12 @@ func build() -> void:
 		input.name = "Input"
 		input.world = self
 		add_child(input)
+		await _view_breath("director, fog, input")
 		hud = Hud.new()
 		hud.name = "Hud"
 		hud.world = self
 		add_child(hud)
+		await _view_breath("hud")
 		photo = PhotoMode.new()
 		photo.name = "Photo"
 		photo.world = self
@@ -548,9 +557,10 @@ func build() -> void:
 		_try_focus()
 	if Adviser.wanted(self):
 		adviser = Adviser.new(self)
-	if _staged:
+	if _staged or _view_staged:
 		get_tree().multiplayer_poll = polled
 		_staged = false
+		_view_staged = false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	building = false
 	if OS.has_environment("FL_DEBUG_LOAD"):
@@ -671,11 +681,35 @@ func _breathe(text: String, frac: float) -> void:
 
 # --- environment ------------------------------------------------------------
 
-func _build_environment() -> void:
+## The sky, the ground and the batch the men are drawn by. (A client's, a
+## piece a frame: _view_staged.)
+func _build_view_base() -> void:
 	atmo = Atmosphere.new()
 	atmo.name = "Atmosphere"
 	add_child(atmo)
-	atmo.setup(self)
+	await atmo.setup(self, _view_staged)
+	# Initial troops register with the same view batch as reinforcements.
+	soldier_view = SoldierViewBatch.new()
+	soldier_view.world = self
+	add_child(soldier_view)
+	if not srv and atmo.grass:
+		atmo.grass.set_process(false)  # (grown once, on the finished ground: _load_done)
+
+
+## (a client's view being built, _view_staged) A frame of the loading screen
+## between its pieces. Nothing ticks meanwhile, and no-one's word reaches it.
+var _view_staged := false
+
+
+func _view_breath(after := "") -> void:
+	if _view_staged and is_inside_tree():
+		if _debug_load and after != "":
+			print("LOAD view: %-24s %5d ms" % [after, (Time.get_ticks_usec() - _breath_us) / 1000])
+		await get_tree().process_frame
+		_breath_us = Time.get_ticks_usec()
+
+
+var _breath_us := 0  # (FL_DEBUG_LOAD) when the last piece of the view began
 
 
 func _try_focus() -> void:
@@ -687,7 +721,7 @@ func _try_focus() -> void:
 		focused = true
 		return
 	for st in structures:
-		if st.skind == "fob" and (st.team == local_team or local_team < 0):
+		if st.skind == StructureKind.FOB and (st.team == local_team or local_team < 0):
 			cam.focus(st.position + Vector3(0, 0, 10 if st.team == 0 else -10))
 			if local_team == 1:
 				cam.set_heading(PI)
@@ -722,7 +756,7 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	next_eid += 1
 	e.srv = true
 	e.apply_props(props)
-	if e is Structure and is_zero_approx(e.position.y) and e.skind != "bridge":
+	if e is Structure and is_zero_approx(e.position.y) and e.skind != StructureKind.BRIDGE:
 		e.position.y = terrain.landform.height(e.position)
 	if e is Soldier or (e is Vehicle and not e.is_boat()):
 		e.position.y = maxf(e.position.y, ground_y(e.position))
@@ -770,7 +804,7 @@ func _register(e: Entity) -> void:
 			minimap_rev += 1
 		# New earth banks bury plants that are already streamed into the view,
 		# and a new helipad's downwash strips them off its pad and bed.
-		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
+		if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		refresh_owned_structure(e)
 		mark_static_dirty(e)
@@ -778,7 +812,7 @@ func _register(e: Entity) -> void:
 			sim_structures.append(e)
 		if e.skind in Vantage.KINDS:
 			vantages.append(e)
-		if e.skind == "fob":
+		if e.skind == StructureKind.FOB:
 			fob_structures.append(e)
 	elif e is Projectile:
 		projectiles.append(e)
@@ -790,7 +824,7 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
-	if e.ptype == "smoke" and not e.gone:
+	if e.ptype == ProjectileKind.SMOKE and not e.gone:
 		if not e in smoke_projectiles:
 			smoke_projectiles.append(e)
 	else:
@@ -817,7 +851,7 @@ func despawn(e: Entity) -> void:
 		structures.erase(e)
 		if MINIMAP_KINDS.has(e.skind):
 			minimap_rev += 1
-		if e.skind in ["bunker", "helipad"] and not building and atmo and atmo.grass:
+		if e.skind in [StructureKind.BUNKER, StructureKind.HELIPAD] and not building and atmo and atmo.grass:
 			atmo.grass.request_rebuild(0.2)
 		if recording:
 			recording.dirty_static(e.eid)
@@ -921,7 +955,7 @@ func _debug_rocket_pass() -> void:
 			var f := at - across * 7.0 + Vector3(0, 1.5, 0)
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": f, "vel": combat.ballistic_vel(f, at + across * 6.0), "thrower": 0, "fuse": 3.5})
 		"bomb":
-			spawn("projectile", {"ptype": "bomb", "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
+			spawn("projectile", {"ptype": ProjectileKind.BOMB, "team": 0, "pos": at - across * 70.0 + Vector3(0, 45.0, 0), "vel": across * 85.0, "thrower": 0})
 		"ac105", "ac40", "ac25":
 			var o := at - across * Projectile.AC_R + Vector3(0, Projectile.AC_ALT, 0)
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": at + across * 8.0, "T": 2.0, "thrower": 0})
@@ -947,11 +981,11 @@ func _debug_rocket_pass() -> void:
 		"a10":
 			var st := at + across * Projectile.A10_START
 			st.y = maxf(terrain.landform.height(at), terrain.landform.height(st)) + Projectile.A10_ALT
-			spawn("projectile", {"ptype": "a10", "team": 0, "pos": st, "vel": across * Projectile.A10_SPEED, "target": at, "fuse": 0.0, "thrower": 0})
+			spawn("projectile", {"ptype": ProjectileKind.A10, "team": 0, "pos": st, "vel": across * Projectile.A10_SPEED, "target": at, "fuse": 0.0, "thrower": 0})
 		"pod":
 			# a helicopter's rocket: fired by a vehicle (any will do), so drawn as one off a pod
 			var by_v: int = (vehicles[0] as Vehicle).eid if not vehicles.is_empty() else 0
-			spawn("projectile", {"ptype": "rocket", "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
+			spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": 0, "pos": from + Vector3(0, 6.0, 0), "vel": (across * 75.0 + Vector3(0, -12.0, 0)), "thrower": by_v})
 		_:
 			var speed := {"recoilless": 90.0, "atgm": 26.0, "sam": 40.0}.get(kind, 60.0) as float
 			spawn("projectile", {"ptype": kind, "team": 0, "pos": from, "vel": across * speed, "thrower": 0, "target": at + across * 35.0 + Vector3(0, 2.5, 0)})
@@ -1016,7 +1050,7 @@ func trench_mount_spot(pos: Vector3, yaw: float) -> Dictionary:
 	var best := {}
 	var bd := 1.7
 	for st in structures_near(pos, 8.0):
-		if st.skind != "trench" or st.gone:
+		if st.skind != StructureKind.TRENCH or st.gone:
 			continue
 		var sg := TrenchNet.seg_of(st)
 		var a: Vector3 = Defs.flat(sg[0])
@@ -1044,7 +1078,7 @@ func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
 	var best := p
 	var bd := 1.6
 	for st in structures_near(p, 5.0):
-		if st.skind != "trench" or st.trench_depth() < 0.6:
+		if st.skind != StructureKind.TRENCH or st.trench_depth() < 0.6:
 			continue
 		var sg := TrenchNet.seg_of(st)
 		var a := Defs.flat(sg[0])
@@ -1074,7 +1108,7 @@ const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be ta
 func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
 	var found := []
 	for st in structures_near(pos, 12.0):
-		if st.skind != "trench" or st.trench_depth() < 0.85:
+		if st.skind != StructureKind.TRENCH or st.trench_depth() < 0.85:
 			continue
 		var sg := TrenchNet.seg_of(st)
 		var a := Defs.flat(sg[0])
@@ -1154,7 +1188,7 @@ func trench_enfiladed(p: Vector3, from: Vector3) -> bool:
 		return true
 	to = to.normalized()
 	for st in structures_near(p, 4.0):
-		if st.skind == "trench" and st.trench_depth() >= 0.6 and TrenchNet.inside(st, p):
+		if st.skind == StructureKind.TRENCH and st.trench_depth() >= 0.6 and TrenchNet.inside(st, p):
 			var sg := TrenchNet.seg_of(st)
 			var ax := Defs.flat(sg[1] - sg[0]).normalized()
 			return absf(ax.dot(to)) > 0.95
@@ -1210,11 +1244,11 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		return "There's no water on this map."
 	var clear := Defs.clear_of(kind)
 	for st in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
-		if st.skind == "floor" or (kind == "trench" and st.skind == "trench") or (st.skind == "trench" and kind in ["mg_nest", "hmg_nest"]):
+		if st.skind == StructureKind.FLOOR or (kind == "trench" and st.skind == StructureKind.TRENCH) or (st.skind == StructureKind.TRENCH and kind in ["mg_nest", "hmg_nest"]):
 			continue
 		# a net goes up over whatever's to be hidden, and anything can go in under one
-		if kind == "camo_net" or st.skind == "camo_net":
-			if kind == "camo_net" and st.skind == "camo_net" and Defs.flat(st.position - pos).length() < 3.0:
+		if kind == "camo_net" or st.skind == StructureKind.CAMO_NET:
+			if kind == "camo_net" and st.skind == StructureKind.CAMO_NET and Defs.flat(st.position - pos).length() < 3.0:
 				return "There's a net here already."
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
@@ -1240,10 +1274,10 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 		# a town you hold is a foothold too: a FOB can go up near it
 		var near_own := false
 		for st in structures:
-			if st.skind != "fob" and st.skind != "depot" and st.skind != "town":
+			if st.skind != StructureKind.FOB and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
 				continue
 			var d := Defs.flat(st.position - pos).length()
-			if st.skind == "fob" and d < Defs.FOB_MIN_SPACING:
+			if st.skind == StructureKind.FOB and d < Defs.FOB_MIN_SPACING:
 				return "Too close to another FOB."
 			if st.team == team and st.built and d < Defs.FOB_EXPAND_RADIUS:
 				near_own = true
@@ -1252,7 +1286,7 @@ func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere
 	elif not kind in Defs.FIELD_DEFENCES:
 		var ok := false
 		for st in structures:
-			if st.skind == "fob" and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
+			if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
 				ok = true
 				break
 		if not ok:
@@ -1329,13 +1363,13 @@ func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
 	for st: Structure in structures_near(mid, half.y + 16.0):
-		if st.skind == "floor":
+		if st.skind == StructureKind.FLOOR:
 			continue
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
 	# (from a bank you hold: a working FOB near one end of it)
 	for st in structures:
-		if st.skind == "fob" and st.team == team and st.built and not st.wrecked:
+		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked:
 			for e: float in [-1.0, 1.0]:
 				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
 					return ""
@@ -1380,14 +1414,14 @@ func _stone_ford_error(team: int, pos: Vector3) -> String:
 		return "Too close to the map edge."
 	var c := Vector2(mid.x, mid.z)
 	for st: Structure in structures_near(mid, half.y + 16.0):
-		if st.skind == "floor":
+		if st.skind == StructureKind.FLOOR:
 			continue
-		if st.skind == "stone_ford" and Defs.flat(st.position - mid).length() < 1.0:
+		if st.skind == StructureKind.STONE_FORD and Defs.flat(st.position - mid).length() < 1.0:
 			return "This ford is paved already." if st.built else "This ford is being paved already."
 		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
 			return "Blocked by %s." % st.display_name()
 	for st in structures:
-		if st.skind == "fob" and st.team == team and st.built and not st.wrecked \
+		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked \
 				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
 			return ""
 	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
@@ -2321,25 +2355,58 @@ func _view_warm_up() -> void:
 	if _view_warmed or not has_view or not is_inside_tree():
 		return
 	_view_warmed = true
+	view_warming = true
+	var warm_started := Time.get_ticks_usec()
 	if mission == null and String(settings.get("mission", "")) == "" and not settings.get("replay", false):
 		# the first supply trucks leave a few seconds in, both sides', a convoy
 		# at a time: their models built ahead (VehicleModels.take_spare), here
 		# while the battle loads, so the first convoy doesn't stop the picture
 		for side in 2:
 			VehicleModels.want_spare("truck", side)
-		VehicleModels.finish_spares()
+		VehicleModels.finish_spares()  # (the menu has most often built them already)
+		if not await _warm_frame():
+			return
 	if not InfantryAssets.gameplay_model.is_empty():
 		# The first soldier drawn in full loads the infantry character, its
 		# rifle and its clips, a second and more: here, behind the loading
-		# screen, not when the first man walks up to the camera.
-		var warm_started := Time.get_ticks_usec()
+		# screen, not when the first man walks up to the camera. His clips are
+		# fitted to the rig first, a few a frame, on a stand-in of him
+		# (MixamoClips.prepare): in the one frame he's built, they were half a
+		# second of a frozen loading screen.
+		if InfantryAssets.gameplay_model == InfantryAssets.SWAT:
+			var stand_in := SkinnedRifleman.new()
+			stand_in.model_asset = InfantryAssets.gameplay_model
+			stand_in.visible = false
+			add_child(stand_in)
+			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
+			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+				if not await _warm_frame():
+					break
+			if is_instance_valid(stand_in):
+				stand_in.queue_free()
+			if not await _warm_frame():
+				return
 		var warm := SoldierModel.new()
 		warm.host_world = self
 		add_child(warm)
 		warm.build("rifleman", 0, 1)
 		warm.queue_free()
 		if OS.has_environment("FL_DEBUG_LOAD"):
-			print("LOAD view: the first soldier built in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+			print("LOAD view: the first soldier warmed in %d ms" % ((Time.get_ticks_usec() - warm_started) / 1000))
+	view_warming = false
+
+
+## (_view_warm_up) True while it's under way: a client's load waits for it.
+var view_warming := false
+## (loading frames run 100-300 ms on their own: an 8 ms slice spread the clips
+## over ~60 of them and held the load ~4 s longer; 40 ms keeps a frame under
+## ~70 ms of clip fitting and done in a dozen or so)
+const WARM_SLICE_US := 40000
+
+
+func _warm_frame() -> bool:
+	await get_tree().process_frame
+	return is_inside_tree()
 
 
 ## (client) An entity the host has told us of: built at once in a running
@@ -2448,7 +2515,11 @@ func _load_tick_steps() -> void:
 			if _ground_task >= 0 and not WorkerThreadPool.is_task_completed(_ground_task):
 				_load_stage("Shaping the ground", 0.1 + 0.08 * terrain.landform_progress)
 				return
-			_ground_done()
+			# (a part a frame: the carved banks, the roads, the water's meshes)
+			_ground_done(_ground_part)
+			_ground_part += 1
+			if _ground_part < 3:
+				return
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
 		3:
@@ -2489,6 +2560,11 @@ func _load_tick_steps() -> void:
 						_load_mark("entities")
 					_load_cells = maxi(1, terrain._queue.size() - terrain._qhead)
 					_load_step = 4
+					# Drawn from here on, behind the loading screen: the battle's
+					# shaders compile a few at a time as the last of the scenery
+					# goes up, not all in the one frame the world first shows
+					# (a hundred and more, half a second and more of one frame)
+					visible = true
 			_load_stage("Moving in", 0.2 + 0.7 * minf(1.0, float(_load_built) / maxf(1.0, _join_n)))
 		4:
 			if _load_i < _load_q.size():
@@ -2636,31 +2712,54 @@ func _ground_job() -> void:
 		w.carve()
 
 
-func _ground_done() -> void:
-	if _ground_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_ground_task)
-		_ground_task = -1
-	var w := _ground_water
-	_ground_water = null
-	_join_kinds = PackedByteArray()
-	_join_landform = PackedFloat32Array()
-	if w and not w.is_empty():
-		water.deck = w.deck
-		water.mask = w.mask
-		water.riprap = w.riprap
-		if water.riprap:
-			water.riprap.water = water
-		water.version += w.version
-		w.show_carved()
-		# (the water was laid out with all the map's own bridges
-		# standing: the ones down since, and those thrown across, as they are)
-		for st: Structure in structures:
-			if st.skind == "bridge" and not st.gone:
-				st._sync_deck(true)
-	terrain.version += 1
-	_load_mark("ground")
-	_rebuild_roads()
+var _ground_part := 0  # (loading) which part of _ground_done is next
+
+
+## The ground laid (the worker done): `part` 0 the water's carved banks and
+## the bridges' decks, 1 the roads, 2 the water's meshes, each its own frame
+## while loading.
+func _ground_done(part := -1) -> void:
+	var t0 := Time.get_ticks_usec()
+	if part <= 0:
+		if _ground_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_ground_task)
+			_ground_task = -1
+		var w := _ground_water
+		_ground_water = null
+		_join_kinds = PackedByteArray()
+		_join_landform = PackedFloat32Array()
+		if w and not w.is_empty():
+			water.deck = w.deck
+			water.mask = w.mask
+			water.riprap = w.riprap
+			if water.riprap:
+				water.riprap.water = water
+			water.version += w.version
+			w.show_carved()
+			# (the water was laid out with all the map's own bridges
+			# standing: the ones down since, and those thrown across, as they are)
+			for st: Structure in structures:
+				if st.skind == StructureKind.BRIDGE and not st.gone:
+					st._sync_deck(true)
+		terrain.version += 1
+		_load_mark("ground")
+		_ground_part_ms("water, bridges", t0)
+		if part == 0:
+			return
+		t0 = Time.get_ticks_usec()
+	if part < 0 or part == 1:
+		_rebuild_roads()
+		_ground_part_ms("roads", t0)
+		if part == 1:
+			return
+		t0 = Time.get_ticks_usec()
 	_water_view()
+	_ground_part_ms("water view", t0)
+
+
+func _ground_part_ms(what: String, t0: int) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("LOAD ground: %s %.1f ms" % [what, (Time.get_ticks_usec() - t0) / 1000.0])
 
 
 var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
@@ -2681,6 +2780,8 @@ func _load_done() -> void:
 	if atmo != null and atmo.grass != null and not atmo.grass.early and focused:
 		atmo.grass.early = true
 		atmo.grass.set_process(true)
+	if _held("first soldier", view_warming):
+		return
 	if _held("soldiers", soldier_view != null and soldier_view.warming()):
 		return
 	if structure_view != null and structure_view.warming():
@@ -3088,11 +3189,11 @@ func _shash_add(e: Structure) -> void:
 			a = []
 			_shash[k] = a
 		a.append(e)
-		if e.skind == "floor":
+		if e.skind == StructureKind.FLOOR:
 			if not _house_hash.has(k):
 				_house_hash[k] = []
 			(_house_hash[k] as Array).append(e)
-		if e.skind == "trench":
+		if e.skind == StructureKind.TRENCH:
 			if not _trench_hash.has(k):
 				_trench_hash[k] = []
 			(_trench_hash[k] as Array).append(e)
@@ -3287,7 +3388,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))
 	# a routed squad runs whatever it's told, until it has rallied
 	for sq in sqs.duplicate():
-		if sq.drill == "rout" and t != "retreat" and t != "unit":
+		if sq.drill == SquadDrill.ROUT and t != "retreat" and t != "unit":
 			sqs.erase(sq)
 			if peer > 0:
 				send_msg_to(peer, "alert", "%s is routing - it won't take orders until it rallies." % sq.display_name())
@@ -3368,7 +3469,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			# facing that way too, not just the men (see Vehicle.order_face)
 			var vface := Defs.yaw_of(Defs.flat(face)) if bool(d.get("faced", false)) and face.length() > 0.1 else INF
 			if face.length() < 0.1:
-				var c := _centroid(sqs, vehs)
+				var c := centroid_of(sqs, vehs)
 				face = Defs.flat(pos - c).normalized() if c.distance_to(pos) > 1.0 else Vector3.FORWARD
 			var side := face.cross(Vector3.UP).normalized()
 			var n := sqs.size()
@@ -3386,7 +3487,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			for i in m:
 				vslots.append(pos + side * (i - (m - 1) / 2.0) * 9.0 - face * (6.0 if n > 0 else 0.0))
 			var ground := vehs.filter(func(v: Vehicle) -> bool: return not v.is_heli() and not v.is_boat() and not v.base() in ["supply", "uav", "attack_heli", "lift_heli"])
-			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and _centroid([], vehs).distance_to(pos) > 80.0:
+			if foot_mode < 0 and ground.size() >= 2 and ground.size() == m and centroid_of([], vehs).distance_to(pos) > 80.0:
 				# a long drive: a column, in order of march (the one furthest
 				# on leads), fanning out at the end from the outside in (see
 				# Vehicle.order_column)
@@ -3406,7 +3507,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			var apos: Vector3 = d.pos
 			var aface: Vector3 = d.get("face", Vector3.ZERO)
 			if aface.length() < 0.1:
-				var ac := _centroid(sqs, vehs)
+				var ac := centroid_of(sqs, vehs)
 				aface = Defs.flat(apos - ac).normalized() if ac.distance_to(apos) > 1.0 else Vector3.FORWARD
 			var aside := aface.cross(Vector3.UP).normalized()
 			var an := sqs.size()
@@ -3523,7 +3624,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		"work":
 			var tgt: Entity = entities.get(int(d.get("target", 0)))
 			# (a bridge is anybody's to mend or finish, whoever began it)
-			if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == "bridge")):
+			if tgt and (tgt.team == team or (tgt is Structure and tgt.skind == StructureKind.BRIDGE)):
 				take_command(peer, sqs, [])
 				for sq in sqs:
 					sq.order_work(tgt)
@@ -3538,7 +3639,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		"detonate":
 			# a bridge rigged to blow (by this side) fired from the bank
 			var rb: Entity = entities.get(int(d.get("target", 0)))
-			if rb is Structure and rb.skind == "bridge":
+			if rb is Structure and rb.skind == StructureKind.BRIDGE:
 				rb.fire_charges(team)
 		"enter":
 			var st = entities.get(int(d.get("target", 0)))
@@ -3627,7 +3728,8 @@ func _demo_ok(peer: int) -> bool:
 	return true
 
 
-func _centroid(sqs: Array, vehs: Array) -> Vector3:
+## The middle of some squads and vehicles together: each counts once.
+static func centroid_of(sqs: Array, vehs: Array) -> Vector3:
 	var c := Vector3.ZERO
 	var n := 0
 	for sq in sqs:
@@ -3867,7 +3969,7 @@ func debug_stats() -> String:
 			(ti.get("fobs", []) as Array).size(), (ti.get("towns", []) as Array).size()]
 		var bl := {}
 		for st in structures:
-			if st.team == t and st.skind != "depot" and st.skind != "town":
+			if st.team == t and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
 				var key: String = st.skind + ("" if st.built else "*")
 				bl[key] = int(bl.get(key, 0)) + 1
 		out += " bld=%s" % str(bl)
@@ -3900,7 +4002,7 @@ func debug_stats() -> String:
 			if v.vkind == "truck":
 				out += "\n   truck%d t%d pos=%s route %d/%d ret=%s blocked=%.1f speed=%.1f" % [v.eid, v.team, str(v.position.round()), v.route_i, v.route.size(), str(v.returning), v.blocked_t, v.speed]
 		for st in structures:
-			if st.skind == "fob":
+			if st.skind == StructureKind.FOB:
 				out += "\n   fob %s t%d truck=%s truck_t=%.1f status=%s road=%d" % [st.sname, st.team, str(st.truck != null), st.truck_t, st.supply_status, st.road.size()]
 		for tn in rules.town_list:
 			out += "\n   town %s t%d stock=%d intact=%.2f cap=%d/%d truck=%s status=%s road=%d" % [tn.sname, tn.team, int(tn.supply), tn.intact, int(tn.cap_prog), tn.cap_team, str(tn.truck != null), tn.supply_status, tn.road.size()]

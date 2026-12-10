@@ -23,7 +23,7 @@ extends RefCounted
 
 ## Keep reflex priority explicit; per-man decisions need no tree dispatch.
 static func think(s: Soldier) -> void:
-	if s.task == "smother":
+	if s.task == SoldierTask.SMOTHER:
 		return
 	if busy(s):
 		if s._react_grenade(true):
@@ -54,7 +54,7 @@ static func think(s: Soldier) -> void:
 	if drone(s) != BT.FAIL:
 		s.bt_path = "drone diving"
 		return
-	if s.task != "man" and s.task != "pilot" and s._try_melee():
+	if s.task != SoldierTask.MAN and s.task != SoldierTask.PILOT and s._try_melee():
 		s.bt_path = "hand to hand"
 		return
 	scavenge(s)
@@ -79,7 +79,7 @@ static func _pick(s: Soldier, arr: Array) -> String:
 # --- busy / duty ----------------------------------------------------------------
 
 static func busy(s: Soldier) -> bool:
-	return s.is_bearer() or s.task in _TASKS_BUSY or (s.task == "rescue" and s.task_phase >= 1)
+	return s.is_bearer() or s.task in _TASKS_BUSY or (s.task == SoldierTask.RESCUE and s.task_phase >= 1)
 
 
 static func scavenge(s: Soldier) -> int:
@@ -108,7 +108,7 @@ static func drone(s: Soldier) -> int:
 static func grenade_close(s: Soldier) -> bool:
 	s.bt_g = null
 	for g in s.world.projectiles:
-		if g.ptype != "frag" or g.held_by != null or g.gone:
+		if g.ptype != ProjectileKind.FRAG or g.held_by != null or g.gone:
 			continue
 		var d := Defs.flat(g.position - s.position).length()
 		if d > 7.5 or s.seen_grenades.has(g.eid):
@@ -170,7 +170,7 @@ static func smother(s: Soldier) -> int:
 	g.smothered_by = s
 	g.handler = s
 	s._clear_task()
-	s.task = "smother"
+	s.task = SoldierTask.SMOTHER
 	s.task_ent = g
 	s.task_t = s.world.time
 	s.stop_moving()
@@ -209,7 +209,7 @@ static func smother_tick(s: Soldier, dt: float) -> void:
 ## carry far.
 static func smothered(g: Projectile) -> bool:
 	var s: Soldier = g.smothered_by
-	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != "smother":
+	if s == null or not is_instance_valid(s) or s.gone or s.life != Soldier.Life.ALIVE or s.task != SoldierTask.SMOTHER:
 		return false
 	var chest := s.position + Defs.dir_of(s.rotation.y) * 0.75
 	if Defs.flat(chest - g.position).length() > 0.9:
@@ -229,7 +229,7 @@ static func can_throw_back(s: Soldier) -> bool:
 
 
 static func throw_back(s: Soldier) -> int:
-	s.task = "grenade_pickup"
+	s.task = SoldierTask.GRENADE_PICKUP
 	s.task_ent = s.bt_g
 	s.bt_g.handler = s
 	s.stop_moving()
@@ -247,7 +247,7 @@ static func can_kick(s: Soldier) -> bool:
 
 static func kick(s: Soldier) -> int:
 	s._clear_task()
-	s.task = "gkick"
+	s.task = SoldierTask.GKICK
 	s.task_ent = s.bt_g
 	s.bt_g.handler = s
 	s.stop_moving()
@@ -338,7 +338,7 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 ## The house (its floor) that p is in, or null.
 static func house_at(w: World, p: Vector3) -> Structure:
 	for st in w.structures_near(p, 9.0, true):
-		if st.skind != "floor" or st.gone:
+		if st.skind != StructureKind.FLOOR or st.gone:
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -st.yaw) * (p - st.position)
 		if absf(l.x) < st.size.x * 0.5 and absf(l.z) < st.size.z * 0.5:
@@ -354,8 +354,8 @@ static func openings(w: World, house: Structure) -> Array:
 	var out := []
 	var reach := maxf(house.size.x, house.size.z) * 0.5 + 1.5
 	for st in w.structures_near(house.position, reach):
-		var gap: bool = st.skind == "rubble"
-		if st.gone or (not gap and (st.skind != "house_wall" or st.wrecked or not (st.variant in _WALL_VARIANTS))):
+		var gap: bool = st.skind == StructureKind.RUBBLE
+		if st.gone or (not gap and (st.skind != StructureKind.HOUSE_WALL or st.wrecked or not (st.variant in _WALL_VARIANTS))):
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -house.yaw) * (st.position - house.position)
 		if absf(l.x) > house.size.x * 0.5 + 0.6 or absf(l.z) > house.size.z * 0.5 + 0.6:
@@ -377,7 +377,7 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 	var side := 1.0 if (s.position - c).dot(along) >= 0.0 else -1.0
 	var half := 0.95 if o[3] else 0.65
 	var st: Variant = o[0]
-	if is_instance_valid(st) and st.skind == "rubble":
+	if is_instance_valid(st) and st.skind == StructureKind.RUBBLE:
 		half = st.size.x * 0.5  # beside the gap, where the wall still stands
 	return s.world.nav.nearest_walkable(c + n * 0.5 + along * side * (half + 0.6))
 
@@ -401,7 +401,7 @@ static func can_breach(s: Soldier) -> bool:
 	if s.frags <= 0 or s.squad == null or s.suppression > 50.0 or s.mounted != null or s.is_bearer() or s.cur_weapon().is_empty() or not s.may_fire():
 		return false
 	var cl: Soldier = s.squad.breach_by
-	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == "breach":
+	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var mine := house_at(s.world, s.position)
 	for contact in s.squad.building_contacts():
@@ -438,7 +438,7 @@ static func breach(s: Soldier, clear := false) -> int:
 	s._clear_task()
 	s.bt_clear = clear
 	s.bt_nofrag = false
-	s.task = "breach"
+	s.task = SoldierTask.BREACH
 	s.task_ent = o[0]
 	s.task_ent2 = s.bt_breach[2]
 	s.task_phase = 0

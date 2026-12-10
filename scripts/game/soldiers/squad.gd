@@ -19,7 +19,7 @@ var _briefing: Array = []
 var _buildings_t := -1.0
 var _building_contacts: Array = []
 var heard: Array = []  # [pos, t] gunfire from unseen shooters
-var order := "hold"
+var order := SquadOrder.HOLD
 var order_pos := Vector3.ZERO
 var order_n := 0  # bumped every time a commander (player or AI) gives this squad an order
 var shown_order := ""  # what the order looks like on the map, when that differs from `order`
@@ -111,7 +111,7 @@ func get_leader() -> Soldier:
 	var had := leader != null
 	leader = null
 	for m in members:
-		if not m.gone and m.life == Soldier.Life.ALIVE and not m.is_bearer() and m.task in ["", "retreat"]:
+		if not m.gone and m.life == Soldier.Life.ALIVE and not m.is_bearer() and m.task in ["", SoldierTask.RETREAT]:
 			leader = m
 			break
 	if leader and had:
@@ -348,7 +348,7 @@ func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
 
 ## Any squad-wide order pulls individually commanded men back into the squad.
 func _regroup() -> void:
-	if drill == "dugout":
+	if drill == SquadDrill.DUGOUT:
 		# a new order: everybody up the dugout stairs first, so it reaches them
 		for m in members:
 			if is_instance_valid(m) and not m.gone and m.life == Soldier.Life.HIDDEN and m.hidden_reason == "dugout":
@@ -366,7 +366,7 @@ func _regroup() -> void:
 	for m in members:
 		m.detached = false
 		# a man up a tower comes down for the new order (unless it's to go up it)
-		if m.perch >= 0 and m.task == "man" and m.mounted != _keep_up:
+		if m.perch >= 0 and m.task == SoldierTask.MAN and m.mounted != _keep_up:
 			m._clear_task()
 
 
@@ -389,7 +389,7 @@ func _assign(slots: Array, mems: Array) -> Array:
 ## tactical: it may choose to bound (see Tactics) rather than travel.
 func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> void:
 	_regroup()
-	order = "move"
+	order = SquadOrder.MOVE
 	order_pos = pos
 	facing = face if face.length() > 0.1 else Defs.flat(pos - centroid()).normalized()
 	if facing.length() < 0.1:
@@ -484,7 +484,7 @@ func _follow_tick() -> void:
 		travel = false
 		return
 	var goal: Vector3 = final_slots.get(ld.eid, order_pos)
-	if Defs.flat(goal - ld.position).length() < 9.0 or (not ld.is_moving() and ld.goal_kind != "slot"):
+	if Defs.flat(goal - ld.position).length() < 9.0 or (not ld.is_moving() and ld.goal_kind != MoveGoal.SLOT):
 		travel = false
 		for m in members:
 			if m != ld and m.can_take_orders() and not m.detached and final_slots.has(m.eid):
@@ -706,7 +706,7 @@ func roe() -> int:
 
 func order_attack(t: Entity) -> void:
 	_regroup()
-	order = "attack"
+	order = SquadOrder.ATTACK
 	var c := centroid()
 	var d := Defs.flat(t.position - c)
 	var dist := d.length()
@@ -728,7 +728,7 @@ func order_attack(t: Entity) -> void:
 
 func order_stop() -> void:
 	_regroup()
-	order = "hold"
+	order = SquadOrder.HOLD
 	order_pos = centroid()
 	for m in members:
 		m.cmd_stop()
@@ -739,7 +739,7 @@ func order_retreat() -> void:
 	if f == null:
 		return
 	_regroup()
-	order = "move"
+	order = SquadOrder.MOVE
 	shown_order = "retreat"
 	order_pos = f.position
 	facing = Defs.flat(centroid() - f.position).normalized()
@@ -754,7 +754,7 @@ func order_retreat() -> void:
 
 func order_work(t: Entity) -> void:
 	_regroup()
-	order = "build"
+	order = SquadOrder.BUILD
 	build_target = t
 	order_pos = t.position
 	for m in members:
@@ -784,7 +784,7 @@ var demolish_hold := false
 func order_demolish(st: Structure, hold := false) -> void:
 	_regroup()
 	demolish_hold = hold
-	order = "build"
+	order = SquadOrder.BUILD
 	build_target = st
 	order_pos = st.position
 	var any := false
@@ -809,10 +809,10 @@ func on_charges_set(st: Structure) -> void:
 		return
 	build_target = null
 	if st == null or not is_instance_valid(st):
-		order = "hold"
+		order = SquadOrder.HOLD
 		return
 	for m in alive_members():
-		if m.task == "demolish":
+		if m.task == SoldierTask.DEMOLISH:
 			m._clear_task()
 	var back := st.charge_cover(centroid())
 	order_move(back, Defs.flat(st.position - back).normalized(), 1)
@@ -826,7 +826,7 @@ func on_charges_set(st: Structure) -> void:
 ## it's told to dismount (or arrives where it's sent).
 func order_board(v: Vehicle) -> void:
 	_regroup()
-	order = "move"
+	order = SquadOrder.MOVE
 	order_pos = v.position
 	var free := v.seats_free()
 	var n := 0
@@ -844,17 +844,17 @@ func order_enter(st: Structure) -> void:
 	_keep_up = st if Vantage.is_vantage(st) else null
 	_regroup()
 	_keep_up = null
-	if st.skind == "trench":
+	if st.skind == StructureKind.TRENCH:
 		if TrenchNet.has_dugout(st):
 			SquadBrain.shelter(self, st, true)
 		return
-	if st.skind == "tunnel":
-		order = "tunnel"
+	if st.skind == StructureKind.TUNNEL:
+		order = SquadOrder.TUNNEL
 		for m in members:
 			m.order_tunnel(st)
 		return
-	if st.skind == "bunker":
-		order = "move"
+	if st.skind == StructureKind.BUNKER:
+		order = SquadOrder.MOVE
 		order_pos = st.position
 		facing = st.front_dir()
 		for m in members:
@@ -902,7 +902,7 @@ func go_up(st: Structure, n: int) -> void:
 	var rest := men.slice(up.size())
 	var foot := Vantage.foot(st)
 	var face := Defs.flat(st.position - centroid())
-	order = "move"
+	order = SquadOrder.MOVE
 	order_pos = foot
 	facing = face.normalized() if face.length() > 0.5 else st.front_dir()
 	final_slots.clear()
@@ -925,7 +925,7 @@ func order_defend(pos: Vector3, face: Vector3, direct := false) -> void:
 		then_defend = [pos, face]
 		return
 	_regroup()
-	order = "defend"
+	order = SquadOrder.DEFEND
 	order_pos = pos
 	facing = face if face.length() > 0.1 else Defs.flat(pos - centroid()).normalized()
 	if facing.length() < 0.1:
@@ -954,7 +954,7 @@ func order_defend(pos: Vector3, face: Vector3, direct := false) -> void:
 ## fights it out, then the advance carries on. At the objective they dig in.
 func order_assault(pos: Vector3, face: Vector3, deliberate := true) -> void:
 	_regroup()
-	order = "assault"
+	order = SquadOrder.ASSAULT
 	order_pos = pos
 	facing = face if face.length() > 0.1 else Defs.flat(pos - centroid()).normalized()
 	if facing.length() < 0.1:
@@ -1005,7 +1005,7 @@ func _next_bound(leg_max := 14.0) -> void:
 ## fire team dashing to the next cover while the other keeps the enemy's heads
 ## down. It only goes to ground when it's pinned or badly cut up.
 func _assault_logic() -> void:
-	if order != "assault":
+	if order != SquadOrder.ASSAULT:
 		return
 	if plan != null:
 		plan.tick()
@@ -1033,7 +1033,7 @@ func _assault_logic() -> void:
 		return
 	var moving := false
 	for m in alive:
-		if not m.detached and m.goal_kind == "slot" and m.is_moving():
+		if not m.detached and m.goal_kind == MoveGoal.SLOT and m.is_moving():
 			moving = true
 			break
 	if moving and world.time < bound_t:
@@ -1104,9 +1104,9 @@ func on_member_down(s: Soldier) -> void:
 func on_build_done(t: Entity) -> void:
 	if build_target == t:
 		build_target = null
-		order = "hold"
+		order = SquadOrder.HOLD
 		for m in alive_members():
-			if m.task == "build":
+			if m.task == SoldierTask.BUILD:
 				return
 		if not members.is_empty():
 			members[0].say(_pick(Barks.BUILT))
@@ -1182,10 +1182,10 @@ func tick(dt: float) -> void:
 	Vantage.squad_tick(self)
 	if stamp:
 		stamp = world.detail("squad tactics", stamp)
-	if drill == "rout":
+	if drill == SquadDrill.ROUT:
 		_surrender_logic()
 		return
-	if travel and order == "move":
+	if travel and order == SquadOrder.MOVE:
 		_follow_tick()
 	if stamp:
 		stamp = world.detail("squad follow", stamp)
@@ -1207,7 +1207,7 @@ func tick(dt: float) -> void:
 
 ## Morale as it shows: 0 steady, 1 shaken, 2 breaking, 3 routed.
 func morale_state() -> int:
-	return SquadBrain.state(morale if morale >= 0.0 else 75.0, drill == "rout")
+	return SquadBrain.state(morale if morale >= 0.0 else 75.0, drill == SquadDrill.ROUT)
 
 
 ## How well a squad in that state shoots, and how much fire pins one of its
@@ -1234,7 +1234,7 @@ func _rescue_logic() -> void:
 	for w in members:
 		if w.life != Soldier.Life.DOWNED or not w.carried_by.is_empty():
 			continue
-		if w.rescue_claimed and not w.rescue_claimed.gone and w.rescue_claimed.life == Soldier.Life.ALIVE and w.rescue_claimed.task == "rescue" and w.rescue_claimed.task_ent == w:
+		if w.rescue_claimed and not w.rescue_claimed.gone and w.rescue_claimed.life == Soldier.Life.ALIVE and w.rescue_claimed.task == SoldierTask.RESCUE and w.rescue_claimed.task_ent == w:
 			if cover_fire_until < world.time + 1.0:
 				var d2 := _nearest_threat(w.position, 55.0)
 				if not d2.is_empty():
@@ -1246,7 +1246,7 @@ func _rescue_logic() -> void:
 		for m in alive_members():
 			# how much fire a man will run out through for a wounded friend is
 			# his own: more if he cares and dares, less if he doesn't
-			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) + (15.0 if m.buddy_id == w.eid else 0.0) or not (m.task == "" or m.task == "escort" or m.task == "build"):
+			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) + (15.0 if m.buddy_id == w.eid else 0.0) or not (m.task == "" or m.task == SoldierTask.ESCORT or m.task == SoldierTask.BUILD):
 				continue
 			if Defs.flat(m.position - w.position).length() > 55.0:
 				continue
@@ -1357,12 +1357,12 @@ func _engineer_logic() -> void:
 		if m.task != "" or m.is_moving():
 			continue
 		var is_eng: bool = m.udef.get("engineer", false)
-		if not is_eng and order != "build":
+		if not is_eng and order != SquadOrder.BUILD:
 			continue
 		var best: Entity = null
 		var bd := 60.0 if is_eng else 18.0
 		for st in world.structures_near(m.position, bd):
-			if st.team != team or not st.needs_work() or st.skind == "depot":
+			if st.team != team or not st.needs_work() or st.skind == StructureKind.DEPOT:
 				continue
 			var d: float = Defs.flat(st.position - m.position).length()
 			if d < bd:

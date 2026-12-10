@@ -8,7 +8,7 @@ extends RefCounted
 ## that side's totals; a unit nobody commands only counts for its side.
 
 ## What every commander's (and each side's) record counts.
-const FIELDS := ["kills", "downs", "veh_kills", "bld_kills", "lost", "wounded", "captured", "veh_lost", "bld_lost",
+const FIELDS: Array[String] = ["kills", "downs", "veh_kills", "bld_kills", "lost", "wounded", "captured", "veh_lost", "bld_lost",
 	"shots", "hits", "dmg", "val_killed", "val_lost", "spent", "squads", "vehicles", "built", "research", "support",
 	"captures", "towns", "prisoners", "revived", "delivered"]
 ## Strength over time: a sample this often (doubling, and thinning the old
@@ -38,9 +38,9 @@ func _init(w: World) -> void:
 		sides.append(_blank())
 	# every commander has a line in the report, even one who never fires a shot
 	var pl: Dictionary = world.settings.get("players", {})
-	for id in pl:
+	for id: Variant in pl:
 		joined(int(id), int(pl[id].team))
-	for t in world.settings.get("ai_teams", []) + world.settings.get("bot_sides", []):
+	for t: Variant in world.settings.get("ai_teams", []) + world.settings.get("bot_sides", []):
 		joined(-1 - int(t), int(t))
 
 
@@ -64,10 +64,10 @@ func rejoined(old: int, now: int, team: int) -> void:
 		r[f] = float(r[f]) + float(cur.get(f, 0.0))
 	r["name"] = _name_of(now, team)
 	players[now] = r
-	for k in units:
+	for k: String in units:
 		if int(units[k].owner) == old:
 			units[k].owner = now
-	for eid in heroes:
+	for eid: int in heroes:
 		if int(heroes[eid].owner) == old:
 			heroes[eid].owner = now
 
@@ -128,7 +128,7 @@ func shot(shooter: Entity, hit: bool) -> void:
 
 ## Who gets the credit for what src did: [owner, team, unit key, soldier eid],
 ## or [] for nobody (a falling wall, the wreck of his own truck).
-func _who(src) -> Array:
+func _who(src: Variant) -> Array:
 	if src != null and is_instance_valid(src) and src is Entity:
 		var e: Entity = src
 		if e.team < 0 or e.team > 1:
@@ -164,7 +164,7 @@ func end_blame(prev: Array = []) -> void:
 
 ## The last enemy to hurt e is the one who gets the kill, even if he bleeds
 ## out a minute later.
-func _mark(e: Entity, src) -> Array:
+func _mark(e: Entity, src: Variant) -> Array:
 	var w := _who(src)
 	if w.is_empty() or int(w[1]) == e.team:
 		return []
@@ -174,7 +174,7 @@ func _mark(e: Entity, src) -> Array:
 
 # --- soldiers --------------------------------------------------------------------------------
 
-func soldier_hit(s: Soldier, amount: float, src) -> void:
+func soldier_hit(s: Soldier, amount: float, src: Variant) -> void:
 	var w := _mark(s, src)
 	if not w.is_empty() and s.life == Soldier.Life.ALIVE:
 		add(int(w[0]), int(w[1]), "dmg", minf(amount, maxf(s.hp, 0.0)))
@@ -217,9 +217,10 @@ func _hero(w: Array, field: String) -> void:
 		return
 	var h: Dictionary = heroes.get(eid, {})
 	if h.is_empty():
-		var s = world.entity(eid)
-		if not (s is Soldier):
+		var e: Entity = world.entity(eid)
+		if not (e is Soldier):
 			return
+		var s: Soldier = e
 		h = {"name": s.sname, "role": String(Defs.UNITS.get(s.utype, {}).get("name", s.utype)), "team": s.team, "owner": s.owner_peer,
 			"unit": String(w[2]), "kills": 0, "veh": 0, "alive": s.life != Soldier.Life.DEAD}
 		heroes[eid] = h
@@ -251,7 +252,7 @@ static func man_value(s: Soldier) -> float:
 
 # --- vehicles and buildings ------------------------------------------------------------------
 
-func vehicle_hit(v: Vehicle, amount: float, src) -> void:
+func vehicle_hit(v: Vehicle, amount: float, src: Variant) -> void:
 	var w := _mark(v, src)
 	if not w.is_empty():
 		add(int(w[0]), int(w[1]), "dmg", minf(amount, maxf(v.hp, 0.0)))
@@ -284,7 +285,7 @@ func vehicle_fielded(v: Vehicle) -> void:
 		"men": 0, "alive": 1, "kills": 0, "downs": 0, "veh_kills": 0, "lost": 0}
 
 
-func structure_hit(st: Structure, src) -> void:
+func structure_hit(st: Structure, src: Variant) -> void:
 	_mark(st, src)
 
 
@@ -295,7 +296,7 @@ func building_destroyed(st: Structure) -> void:
 	var val := float(Defs.BUILDINGS.get(st.skind, {}).get("cost", 0))
 	add(st.owner_peer, st.team, "bld_lost")
 	add(st.owner_peer, st.team, "val_lost", val)
-	if st.skind == "fob":
+	if st.skind == StructureKind.FOB:
 		_event(st.team, "fob", "FOB %s wrecked" % st.sname)
 	var w: Array = st.hit_by
 	if w.is_empty():
@@ -306,7 +307,7 @@ func building_destroyed(st: Structure) -> void:
 
 func built(st: Structure) -> void:
 	add(st.owner_peer, st.team, "built")
-	if st.skind == "fob":
+	if st.skind == StructureKind.FOB:
 		_event(st.team, "fob", "FOB %s established" % st.sname)
 
 
@@ -341,7 +342,7 @@ func _taker(p: Vector3, r: float, team: int) -> int:
 		if s.team == team and s.life == Soldier.Life.ALIVE:
 			count[s.owner_peer] = int(count.get(s.owner_peer, 0)) + 1
 	var by := 0
-	for o in count:
+	for o: int in count:
 		if by == 0 or int(count[o]) > int(count[by]):
 			by = int(o)
 	return by
@@ -438,7 +439,7 @@ func _row() -> Array:
 
 ## How many of each squad are still standing (the record only sees deaths).
 func _refresh_units() -> void:
-	for sq in world.squads.values():
+	for sq: Squad in world.squads.values():
 		var u: Dictionary = units.get("s%d" % sq.sid, {})
 		if u.is_empty():
 			continue
@@ -460,7 +461,7 @@ func report(view: int) -> Dictionary:
 	_refresh_units()
 	var full := view < 0 or world.winner >= 0
 	var pl := []
-	for o in players:
+	for o: int in players:
 		var r: Dictionary = players[o]
 		if full or int(r.team) == view:
 			var c := r.duplicate()
@@ -471,7 +472,7 @@ func report(view: int) -> Dictionary:
 	if not full:
 		sd[1 - view] = {}
 	var un := []
-	for k in units:
+	for k: String in units:
 		var u: Dictionary = units[k]
 		if full or int(u.team) == view:
 			var c2 := u.duplicate()
@@ -482,11 +483,11 @@ func report(view: int) -> Dictionary:
 		if not full and t != view:
 			continue
 		var best := []
-		for eid in heroes:
+		for eid: int in heroes:
 			var h: Dictionary = heroes[eid]
 			if int(h.team) == t:
 				best.append(h)
-		best.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
+		best.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.kills) + int(a.veh) * 3 > int(b.kills) + int(b.veh) * 3)
 		he.append_array(best.slice(0, 8))
 	# the record runs right up to now
 	var tl: Array = timeline.duplicate()
@@ -503,7 +504,7 @@ func report(view: int) -> Dictionary:
 			r2[7 + foe] = -1
 			tl[i] = r2
 		ev = []
-		for e in events:
+		for e: Array in events:
 			if int(e[1]) == view or String(e[2]) != "sup":
 				ev.append(e)
 	var res := {"t": world.time, "over": world.winner >= 0, "winner": world.winner, "full": full, "view": view, "every": every,
@@ -516,7 +517,7 @@ func report(view: int) -> Dictionary:
 ## One line per commander, for the headless test runs.
 func summary() -> String:
 	var out := []
-	for o in players:
+	for o: int in players:
 		var r: Dictionary = players[o]
 		out.append("%s(%s) kills=%d downs=%d veh=%d/%d lost=%d shots=%d hits=%d val=%d/%d spent=%d fielded=%d built=%d caps=%d towns=%d pris=%d rating=%d" % [
 			r.name, Defs.TEAM_NAMES[int(r.team)], int(r.kills), int(r.downs), int(r.veh_kills), int(r.veh_lost), int(r.lost), int(r.shots), int(r.hits),
@@ -540,7 +541,7 @@ static func service_record(w: World) -> Dictionary:
 	if r.is_empty() or not bool(r.get("full", false)) or w.local_team < 0 or w.winner < 0:
 		return {}
 	var me: Dictionary = {}
-	for c in r.get("players", []):
+	for c: Dictionary in r.get("players", []):
 		if int(c.id) == w.local_peer:
 			me = c
 	if me.is_empty():
@@ -551,7 +552,7 @@ static func service_record(w: World) -> Dictionary:
 	var humans := 0
 	var sides_manned := {}
 	var pl: Dictionary = w.settings.get("players", {})
-	for id in pl:
+	for id: Variant in pl:
 		var t := int(pl[id].team)
 		if t >= 0:
 			humans += 1
@@ -593,10 +594,10 @@ static func trim_report(r: Dictionary) -> Dictionary:
 	var keep := []
 	for t in 2:
 		var us := []
-		for u in r.get("units", []):
+		for u: Dictionary in r.get("units", []):
 			if int(u.team) == t:
 				us.append(u)
-		us.sort_custom(func(a, b) -> bool: return int(a.kills) + int(a.veh_kills) * 3 > int(b.kills) + int(b.veh_kills) * 3)
+		us.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.kills) + int(a.veh_kills) * 3 > int(b.kills) + int(b.veh_kills) * 3)
 		keep.append_array(us.slice(0, 30))
 	out["units"] = compact(keep)
 	var tl: Array = r.get("tl", [])
@@ -618,12 +619,12 @@ static func compact(v: Variant) -> Variant:
 		return int(round(v)) as Variant if absf(v - round(v)) < 0.001 else snappedf(v, 0.1)
 	if v is Array:
 		var a := []
-		for x in v:
+		for x: Variant in v:
 			a.append(compact(x))
 		return a
 	if v is Dictionary:
 		var d := {}
-		for k in v:
+		for k: Variant in v:
 			d[k] = compact(v[k])
 		return d
 	return v

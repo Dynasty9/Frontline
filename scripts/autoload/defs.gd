@@ -552,6 +552,16 @@ func flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
 
+## The middle value of a list of numbers (an Array or a packed float array),
+## 0 for none: the upper middle when there are two.
+func median(a: Variant) -> float:
+	if a.is_empty():
+		return 0.0
+	var s: Variant = a.duplicate()
+	s.sort()
+	return float(s[s.size() >> 1])
+
+
 func grid_ref(p: Vector3) -> String:
 	var col := clampi(int((p.x + MAP_HALF) / MapDims.CELL), 0, MapDims.GRID - 1)
 	var row := clampi(int((p.z + MAP_HALF) / MapDims.CELL), 0, MapDims.GRID - 1)

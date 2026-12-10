@@ -15,8 +15,9 @@ plays exactly as before, and determinism holds.
    time, with the built shader text compared byte for byte before and after.
    Done: atmosphere.gd (ground, roads, scenery bake, backdrop, post; #466),
    water_view.gd (sea and river surface, wakes, splashes, slicks, caustics,
-   shoreline; #471), wildlife.gd (#478), vfx.gd (#479). mats.gd waits for the
-   open pull request that changes it (#368).
+   shoreline; #471), wildlife.gd (#478), vfx.gd (#479). mats.gd (the shared surface
+   shader, foliage, wire, netting, rain, thaw and melt pieces: 5,600 lines down to
+   2,650; built text identical).
 2. **Split the grab-bag scripts by the sections they already have** (started:
    the flares moved out of atmosphere.gd into flare_views.gd, #477; the animal
    meshes out of wildlife.gd into wildlife_models.gd, #478).

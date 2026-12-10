@@ -58,7 +58,7 @@ static func gun_bays(st) -> Array:
 		return out
 	var inv := Basis(Vector3.UP, st.yaw).inverse()
 	for other in st.world.structures_near(st.position, st.size.x * 0.5 + 3.0):
-		if other.skind in ["mg_nest", "hmg_nest"] and other.variant == 1 and not other.gone:
+		if other.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and other.variant == 1 and not other.gone:
 			var local: Vector3 = inv * (other.position - st.position)
 			if absf(local.z) < 1.5 and absf(local.x) < st.size.x * 0.5 + 1.8:
 				out.append([local.x - 1.75, local.x + 1.75])

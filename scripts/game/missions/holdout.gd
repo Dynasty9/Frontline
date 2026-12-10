@@ -325,7 +325,7 @@ func setup(d: MissionDirector) -> void:
 	d.focus = HQ + NORTH * 40.0
 	d.focus_yaw = Defs.yaw_of(NORTH)
 	for st: Structure in w.structures:
-		if st.team == d.side and st.skind == "fob" and st.has_meta("hq"):
+		if st.team == d.side and st.skind == StructureKind.FOB and st.has_meta("hq"):
 			hq = st
 	hq.supply = float(lv.supply) + (150.0 if has_perk("supply") else 0.0)
 	hq.net_dirty = true
@@ -335,9 +335,9 @@ func setup(d: MissionDirector) -> void:
 		var c: Vector3 = OUTPOSTS[i]
 		var op := {"name": String(kit.outposts[i]), "label": OUTPOST_LABELS[i], "lane": i, "held": true, "fob": null, "nests": [], "gunners": []}
 		for st: Structure in w.structures:
-			if st.skind == "fob" and Defs.flat(st.position - c).length() < 2.0:
+			if st.skind == StructureKind.FOB and Defs.flat(st.position - c).length() < 2.0:
 				op.fob = st
-			elif st.skind == "mg_nest" and Defs.flat(st.position - (c + Vector3(0, 0, -14))).length() < 2.0:
+			elif st.skind == StructureKind.MG_NEST and Defs.flat(st.position - (c + Vector3(0, 0, -14))).length() < 2.0:
 				(op.nests as Array).append(st)
 		outposts.append(op)
 	_fortify(d)
@@ -682,7 +682,7 @@ func _drive_enemy(d: MissionDirector) -> void:
 				u.erase("aboard")
 				u.issued = false
 			pos = sq.centroid()
-			if sq.drill == "rout":
+			if sq.drill == SquadDrill.ROUT:
 				# broken, and running for home: once there, they're out of it
 				if pos.z < ESCAPE_Z:
 					for m: Soldier in sq.members.duplicate():
@@ -1009,7 +1009,7 @@ func tick(d: MissionDirector, dt: float) -> void:
 		for id: int in _foes:
 			var e: Entity = w.entities.get(id)
 			if e != null:
-				where.append("%s%s" % [e.position.round(), " rout" if e is Soldier and (e as Soldier).squad and (e as Soldier).squad.drill == "rout" else ""])
+				where.append("%s%s" % [e.position.round(), " rout" if e is Soldier and (e as Soldier).squad and (e as Soldier).squad.drill == SquadDrill.ROUT else ""])
 		print("HOLDOUT t=%d wave=%d %s pending=%d foes=%d %s" % [int(w.time), wave, phase, _pending, _foes.size(), " ".join(where.slice(0, 8))])
 	_heal(d)
 	for i: int in range(_drops.size() - 1, -1, -1):
@@ -1051,7 +1051,7 @@ func _fighting(d: MissionDirector) -> int:
 		var e: Entity = d.world.entities.get(id)
 		if e is Soldier:
 			var sq: Squad = (e as Soldier).squad
-			if sq != null and is_instance_valid(sq) and sq.drill == "rout":
+			if sq != null and is_instance_valid(sq) and sq.drill == SquadDrill.ROUT:
 				continue
 		n += 1
 	return n
@@ -1241,7 +1241,7 @@ func drive(d: MissionDirector) -> void:
 	if hq.supply >= 260.0:
 		var train: Array = kit.train
 		for st: Structure in w.structures:
-			if st.team == d.side and st.skind == "barracks" and st.queue.size() < 2:
+			if st.team == d.side and st.skind == StructureKind.BARRACKS and st.queue.size() < 2:
 				st.queue_item(d.owners[0], String(train[wave % 2]))
 	# fire support on the thickest of them
 	if not d.support.is_empty() and phase == "fight":

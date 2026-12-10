@@ -171,24 +171,24 @@ func is_static() -> bool:
 
 
 func display_name() -> String:
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		return BridgeModels.title(variant)
-	if skind == "fob":
+	if skind == StructureKind.FOB:
 		return "FOB " + sname
-	if skind == "depot":
+	if skind == StructureKind.DEPOT:
 		return Defs.TEAM_NAMES[team] + " HQ"
-	if skind == "town":
+	if skind == StructureKind.TOWN:
 		return sname
 	if Defs.BUILDINGS.has(skind):
 		return Defs.BUILDINGS[skind].name
 	match skind:
-		"church":
+		StructureKind.CHURCH:
 			return "Church tower"
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			return "Clock tower"
-		"radar":
+		StructureKind.RADAR:
 			return "Radar mast"
-		"roof_ladder":
+		StructureKind.ROOF_LADDER:
 			return "Roof ladder"
 	return skind.capitalize()
 
@@ -200,11 +200,11 @@ func box_dist(p: Vector3) -> float:
 
 
 func is_player_building() -> bool:
-	return Defs.BUILDINGS.has(skind) or skind == "depot"
+	return Defs.BUILDINGS.has(skind) or skind == StructureKind.DEPOT
 
 
 func apply_props(d: Dictionary) -> void:
-	var old_depth := trench_depth() if skind == "trench" else 0.0
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	var light := d.has("burnt") or d.has("door") or d.has("pos") or d.has("yaw") or d.has("size") or d.has("variant") or d.has("toss")
 	if light:
 		_probes_changed()  # (where it was)
@@ -289,11 +289,11 @@ func apply_props(d: Dictionary) -> void:
 			_start_toss()
 	if not srv and not parts.is_empty() and (d.has("toss") or d.has("built")):
 		_compute_cover_pts()  # thrown somewhere else, or finished: its fighting positions moved
-	if skind == "trench" and not parts.is_empty():
+	if skind == StructureKind.TRENCH and not parts.is_empty():
 		_trench_changed(old_depth)
-	if skind == "bridge" and (d.has("built") or d.has("progress")):
+	if skind == StructureKind.BRIDGE and (d.has("built") or d.has("progress")):
 		_bridge_check()
-	if skind == "stone_ford" and d.has("built"):
+	if skind == StructureKind.STONE_FORD and d.has("built"):
 		_ford_check()
 	if d.has("burnt"):
 		var was := burnt
@@ -327,7 +327,7 @@ func get_props() -> Dictionary:
 		"burnt": burnt, "dark": dark}
 	if not holes.is_empty():
 		d["holes"] = holes
-	if skind == "town":
+	if skind == StructureKind.TOWN:
 		d["zc"] = zone_c
 		d["zr"] = zone_r
 	if look > 0:
@@ -362,40 +362,40 @@ func on_spawned() -> void:
 			size = Vector3(s.x, 3.0, s.y)
 		else:
 			match skind:
-				"depot":
+				StructureKind.DEPOT:
 					size = Vector3(17, 3, 11)
-				"wreck":
+				StructureKind.WRECK:
 					size = Vector3(3.4, 2.0, 6.2)
-				"car":
+				StructureKind.CAR:
 					size = Vector3(1.8, 1.5, 4.2)
-				"crates":
+				StructureKind.CRATES:
 					size = Vector3(2.5 if variant == 1 else 1.2, 1.2, 1.25)
-				"tree":
+				StructureKind.TREE:
 					size = Vector3(0.6, 5.0, 0.6)
-				"town":
+				StructureKind.TOWN:
 					size = Vector3(3.6, 2.0, 2.4)
 	_define_parts()
 	foot = Vector2(size.x * 0.5, size.z * 0.5)
-	if skind == "trench":
+	if skind == StructureKind.TRENCH:
 		foot.x += TrenchNet.HALF_W  # the hole runs on past the segment's ends
 		foot.y = maxf(foot.y, 2.0)
 	radius = foot.length() + 0.5
 	# (a house's floor slab outlasts its walls; a quay is the harbour wall itself)
-	indestructible = skind in ["depot", "floor", "town", "stone_ford"] or (skind == "bridge" and variant == BridgeModels.QUAY)
-	smashable = skind in ["low_wall", "tall_wall", "house_wall", "crates", "car", "tree", "sandbags", "concrete_wall", "wire", "rubble", "fence", "barricade"]
+	indestructible = skind in [StructureKind.DEPOT, StructureKind.FLOOR, StructureKind.TOWN, StructureKind.STONE_FORD] or (skind == StructureKind.BRIDGE and variant == BridgeModels.QUAY)
+	smashable = skind in [StructureKind.LOW_WALL, StructureKind.TALL_WALL, StructureKind.HOUSE_WALL, StructureKind.CRATES, StructureKind.CAR, StructureKind.TREE, StructureKind.SANDBAGS, StructureKind.CONCRETE_WALL, StructureKind.WIRE, StructureKind.RUBBLE, StructureKind.FENCE, StructureKind.BARRICADE]
 	if srv:
 		if max_hp <= 0.0 or (hp == 100.0 and max_hp == 100.0):
 			max_hp = _default_hp()
 			hp = max_hp if built else max_hp * 0.1
 		world.nav.add_structure(self)
-		if built or (skind == "trench" and trench_depth() > 0.0):
+		if built or (skind == StructureKind.TRENCH and trench_depth() > 0.0):
 			_make_body()
 		if door_shut:
 			world.add_door(self)
-		if skind == "ammo_cache" and supply <= 0.0:
+		if skind == StructureKind.AMMO_CACHE and supply <= 0.0:
 			supply = CACHE_STOCK
 	_compute_cover_pts()  # every peer: the move preview shows the same spots
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		_bridge_stage = _stage_of_bridge()
 		_sync_deck()
 	_ford_check()
@@ -406,9 +406,9 @@ func on_spawned() -> void:
 		else:
 			set_view_active(true)
 	# a vehicle that has just brewed up burns where it died
-	if srv and world.fires and variant >= 6 and skind in ["wreck", "rubble"]:
+	if srv and world.fires and variant >= 6 and skind in [StructureKind.WRECK, StructureKind.RUBBLE]:
 		world.fires.ignite(self, 1.0)
-	if srv and skind == "wreck" and not wreck_finish.is_empty() and world.leftovers:
+	if srv and skind == StructureKind.WRECK and not wreck_finish.is_empty() and world.leftovers:
 		world.leftovers.add(self)  # (in time it's recycled)
 
 
@@ -420,19 +420,24 @@ static var _build_stages := ""  # (FL_DEBUG_SLOW_BUILD) where the last build's t
 
 
 func set_view_active(value: bool) -> void:
+	_finish_job()
 	if world and world.structure_view:
 		world.structure_view.unbatch(self, not value)
 	view_active = value
-	if value and not srv and (built or (skind == "trench" and trench_depth() > 0.0)) and body == null:
+	if value and not srv and (built or (skind == StructureKind.TRENCH and trench_depth() > 0.0)) and body == null:
 		var bt := Time.get_ticks_usec()
 		_make_body()
 		if World.load_prof:
 			World.lacc("collision bodies (structures)", bt)
-	if value and model == null:
+	if value and (model == null or _sliced_model):
 		var stamp := Time.get_ticks_usec() if _debug_slow or World.load_prof else 0
-		_streamed = true
-		_build_model()
-		_streamed = false
+		if _sliced_model:
+			_sliced_model = false
+			stamp = 0  # (its time went in slices: see build_model_step)
+		else:
+			_streamed = true
+			_build_model()
+			_streamed = false
 		_draw_holes()
 		_update_visual()
 		_apply_tilt()
@@ -460,42 +465,42 @@ func set_view_active(value: bool) -> void:
 			v[0].visible = value
 	if is_instance_valid(_damage_fx):
 		_damage_fx.visible = value
-	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == "roof" or burn > 0.0 or _fire_fx != null or recycle_t >= 0.0))
+	set_process(value and (team >= 0 or not built or skind in SMOKE_KINDS or skind == StructureKind.ROOF or burn > 0.0 or _fire_fx != null or recycle_t >= 0.0))
 
 
 func _default_hp() -> float:
 	if Defs.BUILDINGS.has(skind):
 		return Defs.BUILDINGS[skind].hp
 	match skind:
-		"low_wall":
+		StructureKind.LOW_WALL:
 			return 260.0 * size.x / 4.0
-		"tall_wall", "house_wall":
+		StructureKind.TALL_WALL, StructureKind.HOUSE_WALL:
 			return 600.0 * size.x / 4.0
-		"bridge":
+		StructureKind.BRIDGE:
 			return BridgeModels.hp_of(variant)
-		"crates":
+		StructureKind.CRATES:
 			return 200.0
-		"car":
+		StructureKind.CAR:
 			return 300.0
-		"wreck":
+		StructureKind.WRECK:
 			# (a burnt-out hull is tough, but a few heavy shells or a dozen
 			# rockets more break it up and, in the end, blow it apart: _batter)
 			return 1500.0
-		"tree":
+		StructureKind.TREE:
 			return 400.0
-		"rubble":
+		StructureKind.RUBBLE:
 			return 2000.0
-		"church":
+		StructureKind.CHURCH:
 			return 12000.0
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			return 9000.0
-		"water_tower":
+		StructureKind.WATER_TOWER:
 			return 2500.0
-		"radar":
+		StructureKind.RADAR:
 			return 2200.0
-		"roof":
+		StructureKind.ROOF:
 			return 450.0
-		"depot":
+		StructureKind.DEPOT:
 			return 99999.0
 	return 300.0
 
@@ -544,13 +549,13 @@ func _define_parts() -> void:
 	parts = []
 	var L := size.x
 	match skind:
-		"low_wall":
+		StructureKind.LOW_WALL:
 			var c: Color = [C_STONE, Color(0.2, 0.29, 0.13), Color(0.58, 0.37, 0.28)][variant % 3]
 			var h := (size.y if size.y > 0.2 else 1.0) if variant % 3 != 1 else 1.15
 			parts = [_part(Vector3(0, h * 0.5, 0), Vector3(L, h, 0.5 if variant % 3 != 1 else 0.9), Nav.LOW, Nav.LOW, true, true, c)]
-		"tall_wall":
+		StructureKind.TALL_WALL:
 			parts = [_part(Vector3(0, 1.3, 0), Vector3(L, 2.6, 0.5), Nav.SOLID, Nav.LOW, true, true, C_CONCRETE)]
-		"church":
+		StructureKind.CHURCH:
 			# a parish church's west tower (its nave and chancel are house walls,
 			# floors and roofs: see MapGen._church): its ground stage the west
 			# porch - walls north, south and west, the west doorway open, the
@@ -573,7 +578,7 @@ func _define_parts() -> void:
 				var a := f * PI * 0.5
 				var out := Vector3(sin(a), 0, cos(a))
 				parts.append(_part(out * (hw - 0.05) + Vector3(0, size.y + 0.3 + 0.42, 0), Vector3(L + 0.3, 0.85, 0.3), Nav.FREE, Nav.FREE, false, true, tc, a))
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			# the shaft, solid to the gallery floor; the gallery's parapet; the
 			# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
 			var W := Vantage.CLOCK_W
@@ -589,14 +594,14 @@ func _define_parts() -> void:
 				for cz: float in [-1.0, 1.0]:
 					parts.append(_part(Vector3(cx * (W * 0.5 - 0.2), G + (E - G) * 0.5, cz * (W * 0.5 - 0.2)), Vector3(0.48, E - G, 0.48), Nav.FREE, Nav.FREE, false, true, C_STONE))
 			parts.append(_part(Vector3(0, E + 1.0, 0), Vector3(W + 0.5, 2.0, W + 0.5), Nav.FREE, Nav.FREE, false, true, C_STONE))
-		"water_tower":
+		StructureKind.WATER_TOWER:
 			# the tank (the legs are thin: the piers are what's in the way on the ground)
 			var tb := Vantage.WATER_CATWALK - 0.2
 			parts = [_part(Vector3(0, tb + 1.7, 0), Vector3(4.2, 3.6, 4.2), Nav.FREE, Nav.FREE, false, true, C_STEEL)]
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
 					parts.append(_part(Vector3(sx * BuildingLandmarks.WATER_FOOT, 0.35, sz * BuildingLandmarks.WATER_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
-		"roof_ladder":
+		StructureKind.ROOF_LADDER:
 			# a flat roof's parapet, to fight from behind (the roof itself is
 			# looks only; Vantage); the ladder's too thin to stop anything
 			var ph := 0.65
@@ -604,7 +609,7 @@ func _define_parts() -> void:
 			for e: float in [-1.0, 1.0]:
 				parts.append(_part(Vector3(0, y, e * (size.z * 0.5 - 0.04)), Vector3(size.x, ph, 0.18), Nav.FREE, Nav.FREE, false, true, C_STONE))
 				parts.append(_part(Vector3(e * (size.x * 0.5 - 0.04), y, 0), Vector3(0.18, ph, size.z), Nav.FREE, Nav.FREE, false, true, C_STONE))
-		"radar":
+		StructureKind.RADAR:
 			# the deck and the shelter on it, the piers its legs stand on
 			var D := Vantage.RADAR_DECK
 			var hut := Vantage.RADAR_HUT
@@ -613,7 +618,7 @@ func _define_parts() -> void:
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
 					parts.append(_part(Vector3(sx * Vantage.RADAR_FOOT, 0.35, sz * Vantage.RADAR_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
-		"house_wall":
+		StructureKind.HOUSE_WALL:
 			var c: Color = HOUSE_COLORS[int(size.y) % HOUSE_COLORS.size()]
 			var th := 0.4
 			match variant:
@@ -653,14 +658,14 @@ func _define_parts() -> void:
 					]
 				_:
 					parts = [_part(Vector3(0, 1.5, 0), Vector3(L, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
-		"floor":
+		StructureKind.FLOOR:
 			# (a ruin's tiles under the ash and soot of the fire)
 			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.2, 0.195, 0.188) if variant == 1 else Color(0.45, 0.42, 0.38))]
-		"dock":
+		StructureKind.DOCK:
 			# the boat shed over the slipway on the left (see DockModel); the
 			# jetty runs out over the water in front
 			parts = [_part(Vector3(-size.x * 0.5 + 2.9, 1.85, 0.35), Vector3(4.9, 3.7, size.z - 1.3), Nav.SOLID, Nav.SOLID, true, true, C_STEEL)]
-		"bridge":
+		StructureKind.BRIDGE:
 			# a road bridge (a deck between parapet walls) or a harbour quay
 			# (an open concrete deck); size.x wide, size.z long
 			var W := size.x
@@ -695,14 +700,14 @@ func _define_parts() -> void:
 						q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
 						stubs.append(q)
 				parts = stubs
-		"roof":
+		StructureKind.ROOF:
 			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
-		"rubble":
+		StructureKind.RUBBLE:
 			parts = [
 				_part(Vector3(0, 0.35, 0), Vector3(L, 0.7, maxf(1.0, size.z)), Nav.LOW, Nav.FREE, true, true, Color(0.52, 0.49, 0.44)),
 				_part(Vector3(L * 0.15, 0.6, 0.1), Vector3(L * 0.45, 1.0, 0.8), Nav.LOW, Nav.FREE, true, true, Color(0.48, 0.45, 0.4), 0.3),
 			]
-		"crates":
+		StructureKind.CRATES:
 			if variant == 0:
 				parts = [_part(Vector3(0, 0.6, 0), Vector3(1.2, 1.2, 1.2), Nav.LOW, Nav.LOW, true, true, C_WOOD)]
 			else:
@@ -710,27 +715,27 @@ func _define_parts() -> void:
 					_part(Vector3(0, 0.6, 0), Vector3(2.5, 1.2, 1.25), Nav.SOLID, Nav.LOW, true, true, C_WOOD),
 					_part(Vector3(-0.6, 1.8, 0), Vector3(1.2, 1.2, 1.2), Nav.FREE, Nav.FREE, false, true, C_WOOD.darkened(0.1), 0.15),
 				]
-		"car":
+		StructureKind.CAR:
 			var c: Color = CAR_COLORS[_car_kind()]
 			parts = [
 				_part(Vector3(0, 0.55, 0), Vector3(1.8, 0.8, 4.2), Nav.SOLID, Nav.LOW, true, true, c),
 				_part(Vector3(0, 1.18, 0.25), Vector3(1.6, 0.5, 2.1), Nav.FREE, Nav.FREE, false, true, c.darkened(0.15)),
 			]
-		"wreck":
+		StructureKind.WRECK:
 			var ws := size if size != Vector3.ONE else Vector3(3.4, 2.0, 6.2)
 			parts = [
 				_part(Vector3(0, ws.y * 0.375, 0), Vector3(ws.x, ws.y * 0.75, ws.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16)),
 				_part(Vector3(0, ws.y * 0.92, ws.z * 0.05), Vector3(ws.x * 0.65, ws.y * 0.35, ws.z * 0.42), Nav.FREE, Nav.FREE, false, true, Color(0.2, 0.19, 0.17), 0.4),
 			]
-		"tree":
+		StructureKind.TREE:
 			parts = [_part(Vector3(0, 2.5, 0), Vector3(0.5, 5.0, 0.5), Nav.SOLID, Nav.LOW, true, true, Color(0.32, 0.24, 0.16))]
-		"fob":
+		StructureKind.FOB:
 			parts = [_part(Vector3(0, 1.2, 0), Vector3(4.6, 2.4, 4.6), Nav.SOLID, Nav.SOLID, true, true, C_SAND)]
 			for s: float in [-1.0, 1.0]:
 				for side: float in [-1.0, 1.0]:
 					parts.append(_part(Vector3(side * 4.0, 0.5, s * 6.3), Vector3(4.6, 1.0, 0.9), Nav.LOW, Nav.LOW, true, true, C_SAND))
 					parts.append(_part(Vector3(s * 6.3, 0.5, side * 4.0), Vector3(0.9, 1.0, 4.6), Nav.LOW, Nav.LOW, true, true, C_SAND))
-		"town":
+		StructureKind.TOWN:
 			# the supply dump by the street: stores stacked on pallets, a row of
 			# fuel drums (chest-high cover both); the front (-z) faces the road
 			parts = [
@@ -738,40 +743,40 @@ func _define_parts() -> void:
 				_part(Vector3(0.85, 1.7, 0.4), Vector3(1.3, 0.9, 1.1), Nav.FREE, Nav.FREE, false, true, C_WOOD),
 				_part(Vector3(-1.15, 0.45, 0.2), Vector3(1.2, 0.9, 1.7), Nav.SOLID, Nav.SOLID, true, true, C_STEEL),
 			]
-		"barracks":
+		StructureKind.BARRACKS:
 			parts = [_part(Vector3(0, 1.5, 0), Vector3(size.x, 3.0, size.z), Nav.SOLID, Nav.SOLID, true, true, C_OLIVE)]
-		"factory":
+		StructureKind.FACTORY:
 			parts = [_part(Vector3(0, 2.5, 0), Vector3(size.x, 5.0, size.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.45, 0.46, 0.44))]
-		"medic_tent":
+		StructureKind.MEDIC_TENT:
 			parts = [_part(Vector3(0, 1.3, 0), Vector3(size.x, 2.6, size.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.4, 0.41, 0.31))]
-		"research":
+		StructureKind.RESEARCH:
 			parts = [_part(Vector3(0, 1.6, 0), Vector3(size.x, 3.2, size.z), Nav.SOLID, Nav.SOLID, true, true, RESEARCH_WALL)]
-		"depot":
+		StructureKind.DEPOT:
 			parts = [
 				_part(Vector3(-5, 1.3, 0), Vector3(6, 2.6, 2.5), Nav.SOLID, Nav.SOLID, true, true, Color(0.55, 0.3, 0.2)),
 				_part(Vector3(5, 1.3, -1), Vector3(6, 2.6, 2.5), Nav.SOLID, Nav.SOLID, true, true, Color(0.25, 0.4, 0.35)),
 				_part(Vector3(0, 1.5, 3.5), Vector3(5, 3.0, 4), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE),
 			]
-		"sandbags":
+		StructureKind.SANDBAGS:
 			parts = [_part(Vector3(0, 0.5, 0), Vector3(L, 1.0, 0.9), Nav.LOW, Nav.LOW, true, true, C_SAND)]
-		"concrete_wall":
+		StructureKind.CONCRETE_WALL:
 			parts = [_part(Vector3(0, 1.3, 0), Vector3(L, 2.6, 0.6), Nav.SOLID, Nav.LOW, true, true, C_CONCRETE)]
-		"hesco":
+		StructureKind.HESCO:
 			# earth-filled cells, chest high and a metre thick: a man scrambles
 			# over, a vehicle doesn't
 			parts = [_part(Vector3(0, 0.685, 0), Vector3(L, 1.37, 1.06), Nav.LOW, Nav.SOLID, true, true, C_SAND)]
-		"barricade":
+		StructureKind.BARRICADE:
 			# drums, tyres and scrap, chest high; a tank shoves it aside
 			parts = [_part(Vector3(0, 0.6, 0), Vector3(L, 1.2, 0.9), Nav.LOW, Nav.LOW, true, true, C_STEEL)]
-		"ammo_cache":
+		StructureKind.AMMO_CACHE:
 			# the stacks of stores on their pallets, the sacks along the front
 			parts = [
 				_part(Vector3(0, 0.6, 0.15), Vector3(2.5, 1.2, 1.1), Nav.SOLID, Nav.SOLID, true, true, C_WOOD),
 				_part(Vector3(0, 0.2, -0.95), Vector3(2.6, 0.4, 0.42), Nav.LOW, Nav.LOW, false, true, C_SAND),
 			]
-		"camo_net":
+		StructureKind.CAMO_NET:
 			parts = []  # a net on poles: it hides what's under it, it stops nothing
-		"trench":
+		StructureKind.TRENCH:
 			# the earth either side of the hole and the spoil heaped on its lips:
 			# from the duckboards up to the top of the parapet, that's what stops bullets
 			var depth := trench_depth()
@@ -787,13 +792,13 @@ func _define_parts() -> void:
 					parts.append(_part(Vector3(0, 0.3, rear * 1.4), Vector3(1.5, 0.12, 1.1), Nav.FREE, Nav.FREE, true, true, C_WOOD))
 			else:
 				parts.append(_part(Vector3(0, y, rear * 1.2), Vector3(L, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
-		"wire":
+		StructureKind.WIRE:
 			parts = [_part(Vector3(0, 0.45, 0), Vector3(L, 0.9, 1.2), Nav.SLOW, Nav.FREE, false, false, Color(0.4, 0.4, 0.4))]
-		"mines", "stone_ford":
+		StructureKind.MINES, StructureKind.STONE_FORD:
 			parts = []  # (nothing to stand behind or bump into: a ford's stone is the bed)
-		"tank_trap":
+		StructureKind.TANK_TRAP:
 			parts = [_part(Vector3(0, 0.6, 0), Vector3(1.8, 1.2, 1.8), Nav.FREE, Nav.SOLID, false, false, C_STEEL)]
-		"mg_nest":
+		StructureKind.MG_NEST:
 			if variant == 1:
 				parts = _trench_bay_parts()
 			else:
@@ -802,7 +807,7 @@ func _define_parts() -> void:
 					_part(Vector3(-1.7, 0.5, -0.4), Vector3(0.8, 1.0, 2.0), Nav.LOW, Nav.LOW, true, true, C_SAND),
 					_part(Vector3(1.7, 0.5, -0.4), Vector3(0.8, 1.0, 2.0), Nav.LOW, Nav.LOW, true, true, C_SAND),
 				]
-		"watchtower":
+		StructureKind.WATCHTOWER:
 			for x: float in [-1.2, 1.2]:
 				for z: float in [-1.2, 1.2]:
 					parts.append(_part(Vector3(x, 2.1, z), Vector3(0.25, 4.2, 0.25), Nav.SOLID, Nav.LOW, false, false, C_WOOD))
@@ -813,7 +818,7 @@ func _define_parts() -> void:
 				parts.append(_part(Vector3(x, 4.7, 1.45), Vector3(1.1, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
 			parts.append(_part(Vector3(-1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
 			parts.append(_part(Vector3(1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-		"hmg_nest":
+		StructureKind.HMG_NEST:
 			if variant == 1:
 				parts = _trench_bay_parts()
 			else:
@@ -822,17 +827,17 @@ func _define_parts() -> void:
 					_part(Vector3(-1.85, 0.55, -0.5), Vector3(0.9, 1.1, 1.9), Nav.LOW, Nav.LOW, true, true, C_SAND),
 					_part(Vector3(1.85, 0.55, -0.5), Vector3(0.9, 1.1, 1.9), Nav.LOW, Nav.LOW, true, true, C_SAND),
 				]
-		"mortar_pit":
+		StructureKind.MORTAR_PIT:
 			for i in 5:
 				var a := -PI * 0.75 + i * PI * 0.375
 				var c := Vector3(sin(a), 0, -cos(a)) * 2.0
 				parts.append(_part(Vector3(c.x, 0.4, c.z), Vector3(1.7, 0.8, 0.8), Nav.LOW, Nav.LOW, true, true, C_SAND, -a))
-		"at_post":
+		StructureKind.AT_POST:
 			parts = [
 				_part(Vector3(0, 0.45, -1.5), Vector3(3.6, 0.9, 0.8), Nav.LOW, Nav.LOW, true, true, C_SAND),
 				_part(Vector3(-1.6, 0.45, -0.5), Vector3(0.7, 0.9, 1.4), Nav.LOW, Nav.LOW, true, true, C_SAND),
 			]
-		"bunker":
+		StructureKind.BUNKER:
 			var wc: Color = C_CONCRETE.darkened(0.22) if team != 1 else Color(0.42, 0.31, 0.2)  # weathered, stained
 			var h := 2.2
 			var t := 0.6
@@ -854,7 +859,7 @@ func _define_parts() -> void:
 			parts.append(_part(Vector3(0, 2.05, hz), Vector3(2.0, 0.3, t), Nav.FREE, Nav.FREE, false, true, wc))
 			# roof: stops fragments from above
 			parts.append(_part(Vector3(0, h + 0.18, 0), Vector3(5.8, 0.36, 5.8), Nav.FREE, Nav.FREE, false, true, wc.darkened(0.12)))
-		"tunnel", "helipad":
+		StructureKind.TUNNEL, StructureKind.HELIPAD:
 			parts = []
 
 
@@ -870,7 +875,7 @@ func nav_parts() -> Array:
 
 
 func provides_cover() -> bool:
-	return (built or (skind == "trench" and trench_depth() >= 0.3)) and not cover_pts.is_empty()
+	return (built or (skind == StructureKind.TRENCH and trench_depth() >= 0.3)) and not cover_pts.is_empty()
 
 
 func _compute_cover_pts() -> void:
@@ -918,7 +923,7 @@ func _make_body() -> void:
 
 
 func is_mount() -> bool:
-	return skind in ["mg_nest", "hmg_nest", "watchtower", "mortar_pit", "at_post"]
+	return skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.WATCHTOWER, StructureKind.MORTAR_PIT, StructureKind.AT_POST]
 
 
 func ladder_pos(progress_v: float) -> Vector3:
@@ -930,13 +935,13 @@ func ladder_pos(progress_v: float) -> Vector3:
 func mount_pos() -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	match skind:
-		"watchtower":
+		StructureKind.WATCHTOWER:
 			return position + Vector3(0, 4.25, 0)
-		"mortar_pit":
+		StructureKind.MORTAR_PIT:
 			return position + b * Vector3(0, 0, 0.75)
-		"at_post":
+		StructureKind.AT_POST:
 			return position + b * Vector3(0, 0, -0.4)
-		"mg_nest", "hmg_nest":
+		StructureKind.MG_NEST, StructureKind.HMG_NEST:
 			var g: Dictionary = WeaponModels.GUNS[mg_kind()]
 			var lp := mg_pivot_local() + Vector3(0, 0, (g.grip_r as Vector3).z + (0.34 if variant == 1 else 0.5))
 			var mp := position + b * Vector3(lp.x, 0, lp.z)
@@ -964,7 +969,7 @@ var _mg := {}  # the gun's moving parts (view only, see WeaponModels.build)
 
 ## Which gun: M240B / M2HB for the Coalition, PKM / DShKM for the Rebels.
 func mg_kind() -> String:
-	if skind == "hmg_nest":
+	if skind == StructureKind.HMG_NEST:
 		return "dshk" if team == 1 else "m2"
 	return "pkm" if team == 1 else "m240"
 
@@ -975,8 +980,8 @@ func mg_pivot_local() -> Vector3:
 	var g: Dictionary = WeaponModels.GUNS[mg_kind()]
 	if variant == 1:
 		# far enough out that the tripod's rear feet are on the lip, not over the trench
-		return Vector3(0, float(g.trench_h), -(TrenchNet.HALF_W + (0.55 if skind == "hmg_nest" else 0.5)))
-	if skind == "hmg_nest":
+		return Vector3(0, float(g.trench_h), -(TrenchNet.HALF_W + (0.55 if skind == StructureKind.HMG_NEST else 0.5)))
+	if skind == StructureKind.HMG_NEST:
 		return Vector3(0, 0.45 + float(g.nest_h), -1.1)
 	return Vector3(0, 0.5 + float(g.nest_h), -0.95)
 
@@ -1057,7 +1062,7 @@ func crew_grips() -> Array:
 
 
 func _mg_model(rng: RandomNumberGenerator, bags: Array) -> void:
-	var heavy := skind == "hmg_nest"
+	var heavy := skind == StructureKind.HMG_NEST
 	_mg = WeaponModels.build(mg_kind(), variant == 1)
 	var root: Node3D = _mg.root
 	root.position = mg_pivot_local()
@@ -1081,9 +1086,9 @@ func _mg_model(rng: RandomNumberGenerator, bags: Array) -> void:
 ## Gun the crewman uses while manning this emplacement ({} = special behaviour).
 func mount_weapon() -> Dictionary:
 	match skind:
-		"mg_nest":
+		StructureKind.MG_NEST:
 			return Defs.WEAPONS.mmg
-		"hmg_nest":
+		StructureKind.HMG_NEST:
 			return Defs.WEAPONS.m2
 	return {}
 
@@ -1091,11 +1096,11 @@ func mount_weapon() -> Dictionary:
 ## Which soldier types are best suited to crew it.
 func mount_pref() -> Array:
 	match skind:
-		"mg_nest", "hmg_nest":
+		StructureKind.MG_NEST, StructureKind.HMG_NEST:
 			return ["mg_gunner", "pkm"]
-		"mortar_pit":
+		StructureKind.MORTAR_PIT:
 			return ["mortar_gunner", "r_mortar"]
-		"at_post":
+		StructureKind.AT_POST:
 			return ["at_soldier", "rpg"]
 	return []
 
@@ -1104,9 +1109,9 @@ var fire_queue: Array = []  # mortar pit fire mission: [[pos, kind], ...]
 
 
 func queue_fire(pos: Vector3, kind: String, peer: int) -> void:
-	if skind != "mortar_pit" or not built:
+	if skind != StructureKind.MORTAR_PIT or not built:
 		return
-	if gunner == null or gunner.gone or gunner.task != "man":
+	if gunner == null or gunner.gone or gunner.task != SoldierTask.MAN:
 		world.rules.notify(peer, team, "Nobody is crewing that mortar pit. Move a squad next to it.")
 		return
 	var d := Defs.flat(pos - position).length()
@@ -1143,7 +1148,7 @@ func trench_depth() -> float:
 
 
 func _trench_changed(old_depth: float) -> void:
-	if skind != "trench" or is_equal_approx(old_depth, trench_depth()):
+	if skind != StructureKind.TRENCH or is_equal_approx(old_depth, trench_depth()):
 		return
 	# only the host paths soldiers (a client has no nav); every peer reshapes
 	# the hole, its cover and fighting positions, so the view matches the dig
@@ -1168,26 +1173,26 @@ func _trench_changed(old_depth: float) -> void:
 func take_damage(amount: float, _source = null) -> void:
 	if indestructible or gone or not srv:
 		return
-	if skind == "fob" and wrecked:
+	if skind == StructureKind.FOB and wrecked:
 		_raze_hit(amount, _source)
 		return
-	if skind == "bridge" and (wrecked or not built or amount < BRIDGE_SCRATCH):
+	if skind == StructureKind.BRIDGE and (wrecked or not built or amount < BRIDGE_SCRATCH):
 		return  # (bullets and grenades chip a bridge; shells and bombs bring it down)
 	if world.battle and team >= 0 and is_player_building():
 		world.battle.structure_hit(self, _source)
-	var old_depth := trench_depth() if skind == "trench" else 0.0
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	hp -= amount
-	if (skind == "house_wall" or skind == "roof") and hole_from != Vector3.INF:
+	if (skind == StructureKind.HOUSE_WALL or skind == StructureKind.ROOF) and hole_from != Vector3.INF:
 		if hp > 0.0 and amount >= HOLE_DMG:
 			_hole_at(hole_from, amount)
 		hole_from = Vector3.INF
-	if skind == "trench":
+	if skind == StructureKind.TRENCH:
 		hp = maxf(1.0, hp)  # a shell can bury a section, never erase the excavation
 		_trench_changed(old_depth)
 	net_dirty = true
 	if door_shut and amount >= 20.0:
 		open_door(null, true)
-	if amount >= 20.0 and skind in ["house_wall", "roof"]:
+	if amount >= 20.0 and skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF]:
 		house_dark()  # a shell through the house: nobody's sitting by a lamp now
 	if team >= 0 and is_player_building() and world.time > _alert_t and amount > 5.0 and not skind in LINE_WORKS:
 		_alert_t = world.time + 25.0
@@ -1195,9 +1200,9 @@ func take_damage(amount: float, _source = null) -> void:
 	if hp <= 0.0:
 		hp = 0.0
 		_destroyed()
-	elif skind == "wreck":
+	elif skind == StructureKind.WRECK:
 		_batter_hit()
-	elif skind == "car" and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
+	elif skind == StructureKind.CAR and burn <= 0.0 and hp < max_hp * 0.5 and world.fires and world.rng.randf() < 0.35:
 		world.fires.ignite(self, 0.3)  # holed and leaking: the fuel goes up
 	elif skind in SMOKE_KINDS and amount >= 20.0 and burn <= 0.0 and hp < max_hp * 0.3 and world.fires and world.rng.randf() < 0.3:
 		# a timber hut, a tent or a log bunker shot to pieces: the splintered
@@ -1227,7 +1232,7 @@ func _hole_at(p: Vector3, amount: float) -> void:
 	var l := Basis(Vector3.UP, -yaw) * (p - position)
 	var r: float
 	var at: Vector2
-	if skind == "roof":
+	if skind == StructureKind.ROOF:
 		# (a burst inside the house: the round came down through the roof
 		# over it; a church's slate on its great trusses takes more than that)
 		if absf(l.x) > size.x * 0.5 or absf(l.z) > size.z * 0.5 or BuildingMaterials.house(variant / 2) == "church":
@@ -1257,7 +1262,7 @@ func _hole_at(p: Vector3, amount: float) -> void:
 		return
 	if near >= 0:
 		var h := holes[near]
-		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == "roof" else 0.95))
+		holes[near] = Vector3(h.x, h.y, minf(h.z + r * 0.5, 1.4 if skind == StructureKind.ROOF else 0.95))
 	else:
 		holes.append(Vector3(at.x, at.y, r))
 	net_dirty = true
@@ -1292,7 +1297,7 @@ func _draw_holes() -> void:
 		d.texture_albedo = tex
 		d.cull_mask = Res.WALL_MARK_LAYER
 		var w := h.z * 2.0 / 0.5  # (the hole is half the texture across, the scar the rest)
-		if skind == "roof":
+		if skind == StructureKind.ROOF:
 			d.basis = Basis(Vector3.UP, h.x * 7.0 + h.y)
 			d.position = Vector3(h.x, size.y + rise * 0.5 - 0.3, h.y)
 			d.size = Vector3(w, rise + 0.6, w)
@@ -1321,11 +1326,11 @@ func smash(_by) -> void:
 		return
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.8, 0), _main_color(), 8])
 	world.fx_event([Fx.SOUND, "thud", position])
-	if skind == "house_wall":
+	if skind == StructureKind.HOUSE_WALL:
 		house_dark()
 		_bring_down_floors(true)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": Vector3(size.x * 0.8, _rubble_of(), 1.2)})
-	if skind == "tree":
+	if skind == StructureKind.TREE:
 		world.fx_event([Fx.TREE_FALL, position, Defs.yaw_of(Defs.flat(position - _by.position)), eid, variant])
 	world.despawn(self)
 
@@ -1334,7 +1339,7 @@ func smash(_by) -> void:
 ## size.y: a house wall's colour index one up (its material and colours
 ## follow from that, as the wall's do), or 0 for anything else.
 func _rubble_of() -> float:
-	return size.y + 1.0 if skind == "house_wall" else 0.0
+	return size.y + 1.0 if skind == StructureKind.HOUSE_WALL else 0.0
 
 
 ## How thick the smoke that poured out of an opening (`gaps`) up the face
@@ -1357,9 +1362,9 @@ func _face_surface(material: String) -> String:
 
 
 func _main_color() -> Color:
-	if skind == "roof":
+	if skind == StructureKind.ROOF:
 		return Color(0.5, 0.24, 0.16) if variant % 2 == 0 else C_CONCRETE
-	if skind == "house_wall" and not parts.is_empty():
+	if skind == StructureKind.HOUSE_WALL and not parts.is_empty():
 		return BuildingMaterials.house_color(int(size.y), parts[0].color)
 	return parts[0].color if not parts.is_empty() else C_STONE
 
@@ -3446,7 +3451,7 @@ func _apply_tilt() -> void:
 func _lay_model() -> void:
 	if model == null:
 		return
-	if skind == "wreck" and is_finite(wreck_turret_yaw):
+	if skind == StructureKind.WRECK and is_finite(wreck_turret_yaw):
 		# A stopped tank rests on its two contact runs. Sample their ends
 		# so a vehicle knocked out on a crest keeps the lay of the ridge.
 		var ahead := Defs.dir_of(yaw)
@@ -3462,7 +3467,7 @@ func _lay_model() -> void:
 		model.transform = Transform3D(Basis.looking_at(forward, across.cross(forward)), Vector3.UP * height)
 		return
 	if tilt == Vector2.ZERO:
-		if skind in ["car", "crates", "wreck"]:
+		if skind in [StructureKind.CAR, StructureKind.CRATES, StructureKind.WRECK]:
 			model.transform = Transform3D.IDENTITY
 		_level_debris()
 		return
@@ -3479,7 +3484,7 @@ func _lay_model() -> void:
 
 ## A crashed helicopter's wreck (see Vehicle._wreck_out).
 func _heli_wreck() -> bool:
-	return skind == "wreck" and Defs.VEHICLES.has(vk) and String(Defs.VEHICLES[vk].get("base", "")) in ["attack_heli", "lift_heli"]
+	return skind == StructureKind.WRECK and Defs.VEHICLES.has(vk) and String(Defs.VEHICLES[vk].get("base", "")) in ["attack_heli", "lift_heli"]
 
 
 ## The pieces strewn round a wreck lie flat on the ground, however the wreck
@@ -3866,7 +3871,7 @@ func _start_toss() -> void:
 		return
 	var tz: Array = toss
 	var from_xf := Transform3D(Basis(Vector3.UP, float(tz[1])), tz[0])
-	var mass: float = (float(Defs.VEHICLES[vk].get("mass", [2500.0, 16000.0, 42000.0][int(Defs.VEHICLES[vk].get("weight", 1))])) if Defs.VEHICLES.has(vk) else 2500.0) if skind != "crates" else 300.0
+	var mass: float = (float(Defs.VEHICLES[vk].get("mass", [2500.0, 16000.0, 42000.0][int(Defs.VEHICLES[vk].get("weight", 1))])) if Defs.VEHICLES.has(vk) else 2500.0) if skind != StructureKind.CRATES else 300.0
 	world.phys.toss(self, model, from_xf, tz[2], tz[3], Vector3(size.x, maxf(size.y, 0.8), size.z), mass)
 
 
@@ -3874,7 +3879,7 @@ func _start_toss() -> void:
 ## it lands somewhere else, maybe on its side or its roof, and the cover it gave
 ## goes with it.
 func toss_from(bp: Vector3, bsize: float) -> void:
-	if gone or not srv or not skind in ["car", "crates"]:
+	if gone or not srv or not skind in [StructureKind.CAR, StructureKind.CRATES]:
 		return
 	var rng := world.rng
 	var away := Defs.flat(position - bp)
@@ -3883,7 +3888,7 @@ func toss_from(bp: Vector3, bsize: float) -> void:
 	var pw := clampf(bsize * (1.0 - dist / (4.0 + bsize * 3.0)) / 2.6, 0.0, 1.0)
 	if pw < 0.15:
 		return
-	var light := skind == "crates"
+	var light := skind == StructureKind.CRATES
 	var up := lerpf(3.0, 9.0 if light else 7.0, pw)
 	var out := lerpf(2.0, 7.0 if light else 5.0, pw)
 	var t_air := 2.0 * up / 19.6
@@ -3934,31 +3939,31 @@ func _destroyed(quiet := false) -> void:
 	if world.battle and team >= 0 and is_player_building():
 		world.battle.building_destroyed(self)
 	match skind:
-		"fob":
+		StructureKind.FOB:
 			wrecked = true
 			net_dirty = true
 			world.send_msg(team, "alert", "FOB %s has been wrecked! Repair it with engineers." % sname, position)
 			world.rules.on_fob_changed(team)
 			return
-		"tunnel":
+		StructureKind.TUNNEL:
 			for s in inside:
 				if is_instance_valid(s) and not s.gone:
 					s.unhide(position + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)))
 			inside.clear()
-		"mg_nest", "watchtower":
+		StructureKind.MG_NEST, StructureKind.WATCHTOWER:
 			if gunner and not gunner.gone:
 				gunner.release_mount()
-		"church", "clocktower", "water_tower", "radar":
+		StructureKind.CHURCH, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR:
 			Vantage.fall_all(self)
-		"ammo_cache":
+		StructureKind.AMMO_CACHE:
 			_cook_off()
-		"bridge":
+		StructureKind.BRIDGE:
 			_bridge_down()
 			return
-		"wreck":
+		StructureKind.WRECK:
 			_obliterate()
 			return
-	if skind == "tree":
+	if skind == StructureKind.TREE:
 		# blown over, away from the blast
 		var away := Defs.flat(position - hit_from) if hit_from != Vector3.INF else Vector3.ZERO
 		var fy := Defs.yaw_of(away) if away.length() > 0.2 else world.rng.randf() * TAU
@@ -3966,23 +3971,23 @@ func _destroyed(quiet := false) -> void:
 		world.fx_event([Fx.TREE_FALL, position, fy, eid, variant])
 		world.despawn(self)
 		return
-	if skind in ["house_wall", "roof"]:
+	if skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF]:
 		house_dark()  # a wall down or the roof gone: the rest of the house goes dark
 	if not quiet:
 		world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.0, 0), _main_color(), 14])
 	# (a house's walls are built in lengths of under 3 m, each one a wall that
 	# comes down in its own heap; anything else that small isn't worth one)
-	if not quiet and (size.x > 3.0 or (skind == "house_wall" and size.x > 1.5)) and skind in ["house_wall", "tall_wall", "barracks", "factory", "research", "concrete_wall", "medic_tent", "church"]:
-		if skind != "medic_tent":
+	if not quiet and (size.x > 3.0 or (skind == StructureKind.HOUSE_WALL and size.x > 1.5)) and skind in [StructureKind.HOUSE_WALL, StructureKind.TALL_WALL, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.CONCRETE_WALL, StructureKind.MEDIC_TENT, StructureKind.CHURCH]:
+		if skind != StructureKind.MEDIC_TENT:
 			# (masonry doesn't go up in a flash when it falls: it comes down in
 			# a cloud of its own dust)
 			# (a house wall's size.y names its colours: it's a storey high)
-			_collapse_dust(Vector3(size.x, 3.0 if skind == "house_wall" else _vis_height(), size.z) * 0.5)
+			_collapse_dust(Vector3(size.x, 3.0 if skind == StructureKind.HOUSE_WALL else _vis_height(), size.z) * 0.5)
 		var rub := Vector3(size.x * 0.8, _rubble_of(), 1.6 if size.z < 2.0 else size.z * 0.6)
 		world.call_deferred("spawn", "structure", {"skind": "rubble", "pos": position, "yaw": yaw, "size": rub})
 	if team >= 0 and is_player_building():
 		world.send_msg(team, "alert", "%s destroyed at %s." % [display_name(), Defs.grid_ref(position)], position)
-	if skind == "house_wall":
+	if skind == StructureKind.HOUSE_WALL:
 		_bring_down_floors()
 	world.despawn(self)
 
@@ -3991,7 +3996,7 @@ func _destroyed(quiet := false) -> void:
 ## roof that carries it, rather than leave them standing on air.
 func _bring_down_floors(rammed := false) -> void:
 	for st: Structure in world.structures_near(position, 16.0):
-		if st.gone or st.skind != "roof":
+		if st.gone or st.skind != StructureKind.ROOF:
 			continue
 		var half := Vector2(st.size.x * 0.5 + 0.3, st.size.z * 0.5 + 0.3)
 		if not Defs.point_in_obb(Vector2(position.x, position.z), Vector2(st.position.x, st.position.z), half, st.yaw):
@@ -4009,7 +4014,7 @@ var _walls_had := 0
 func _walls_gone(half: Vector2) -> bool:
 	if _walls_had == 0:
 		for w: Structure in world.structures_near(position, maxf(size.x, size.z)):
-			if w.skind == "house_wall" and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
+			if w.skind == StructureKind.HOUSE_WALL and not w.gone and Defs.point_in_obb(Vector2(w.position.x, w.position.z), Vector2(position.x, position.z), half, yaw):
 				_walls_had += 1
 	_walls_lost += 1
 	return _walls_lost >= maxi(3, ceili(_walls_had * 0.34))
@@ -4061,14 +4066,14 @@ func _storey_model(rng: RandomNumberGenerator) -> void:
 
 ## Builders and repairers call this. amount = work-seconds.
 func add_work(amount: float) -> bool:
-	var old_depth := trench_depth() if skind == "trench" else 0.0
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	if gone or amount <= 0.0:
 		return false
 	if not built:
 		var t: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 10.0
-		if skind == "bridge":
+		if skind == StructureKind.BRIDGE:
 			t = Defs.BUILDINGS.field_bridge.time
-		if skind == "trench":
+		if skind == StructureKind.TRENCH:
 			t *= maxf(0.25, size.x / 6.0)
 			if world.terrain.base[world.terrain.idx_of(position)] == TerrainMap.ROAD:
 				t *= 1.5  # compacted roadbeds take longer to break up
@@ -4078,23 +4083,23 @@ func add_work(amount: float) -> bool:
 		if progress >= 1.0:
 			_complete()
 		_trench_changed(old_depth)
-		if skind == "bridge":
+		if skind == StructureKind.BRIDGE:
 			_bridge_check()
 		return true
 	if burn > 0.0:
 		fuel -= amount * 4.0  # engineers beat the flames out before they patch anything up
 	if hp < max_hp:
 		var t2: float = Defs.BUILDINGS[skind].time if Defs.BUILDINGS.has(skind) else 20.0
-		if skind == "bridge":
+		if skind == StructureKind.BRIDGE:
 			t2 = BridgeModels.repair_time(variant, size.z) / 0.8
 		hp = minf(max_hp, hp + amount * max_hp / (t2 * 0.8))
 		net_dirty = true
 		_trench_changed(old_depth)
-		if skind == "bridge":
+		if skind == StructureKind.BRIDGE:
 			if wrecked and hp >= max_hp:
 				_bridge_up()
 			return true
-		if skind == "fob" and wrecked and raze > 0.0:
+		if skind == StructureKind.FOB and wrecked and raze > 0.0:
 			# (the rubble is cleared back as fast as the walls go up again)
 			raze = maxf(0.0, raze - amount * 2.0 / (t2 * 0.8))
 		if wrecked and hp >= max_hp * 0.5:
@@ -4107,9 +4112,9 @@ func add_work(amount: float) -> bool:
 
 
 func needs_work() -> bool:
-	if skind == "stone_ford":
+	if skind == StructureKind.STONE_FORD:
 		return not built
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		return not built or wrecked  # (a standing bridge carries on, scarred; a fallen one is a job)
 	return not built or hp < max_hp - 1.0
 
@@ -4125,9 +4130,9 @@ func _complete() -> void:
 	_make_body()
 	world.push_props(self, {"built": true, "progress": 1.0})
 	world.rules.on_built(self)
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		_bridge_check()
-	if skind == "stone_ford":
+	if skind == StructureKind.STONE_FORD:
 		# (anybody's to use once it's down: nothing of it to hold or knock down)
 		team = -1
 		net_dirty = true
@@ -4135,7 +4140,6 @@ func _complete() -> void:
 		_ford_check()
 	if world.has_view:
 		_update_visual()
-
 
 
 # --- stone fords ---------------------------------------------------------------------
@@ -4156,7 +4160,7 @@ var _ford_laid := false
 ## same everywhere, from its replicated place and size: the routes and the
 ## going there change with them.
 func _ford_check() -> void:
-	if skind != "stone_ford" or _ford_laid or not built or world == null or world.terrain == null:
+	if skind != StructureKind.STONE_FORD or _ford_laid or not built or world == null or world.terrain == null:
 		return
 	_ford_laid = true
 	var tm: TerrainMap = world.terrain
@@ -4271,7 +4275,7 @@ func _stage_of_bridge() -> int:
 ## `force`, laid or lifted afresh whatever it was: once a peer has laid out its
 ## water, which paints every one of the map's own bridges as standing.
 func _sync_deck(force := false) -> void:
-	if skind != "bridge" or variant == BridgeModels.QUAY or world == null or world.water == null:
+	if skind != StructureKind.BRIDGE or variant == BridgeModels.QUAY or world == null or world.water == null:
 		return
 	var want := _stage_of_bridge()
 	if want == _deck_stage and not force:
@@ -4396,7 +4400,7 @@ func armed_for(t: int) -> bool:
 
 ## Can engineers blow this bridge? A standing one (a quay is the harbour wall).
 func can_demolish() -> bool:
-	return skind == "bridge" and built and not wrecked and not gone and variant != BridgeModels.QUAY
+	return skind == StructureKind.BRIDGE and built and not wrecked and not gone and variant != BridgeModels.QUAY
 
 
 ## (server) An engineer's work laying charges on the bridge. Another side's
@@ -4590,28 +4594,28 @@ func bridge_work_spot(from: Vector3, rng: RandomNumberGenerator) -> Vector3:
 # --- simulation --------------------------------------------------------------------
 
 func sim(dt: float) -> void:
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		_fuse_tick(dt)
 		return
-	if (team < 0 and skind != "town") or not built:
+	if (team < 0 and skind != StructureKind.TOWN) or not built:
 		return
 	_tick_t -= dt
 	match skind:
-		"fob":
+		StructureKind.FOB:
 			_fob_tick()
-		"depot":
+		StructureKind.DEPOT:
 			_hq_tick()
-		"town":
+		StructureKind.TOWN:
 			_town_tick(dt)
-		"barracks", "factory", "research", "helipad", "dock":
+		StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.HELIPAD, StructureKind.DOCK:
 			_prod_tick(dt)
-		"medic_tent":
+		StructureKind.MEDIC_TENT:
 			_tent_tick()
-		"mg_nest", "watchtower", "hmg_nest", "mortar_pit", "at_post":
+		StructureKind.MG_NEST, StructureKind.WATCHTOWER, StructureKind.HMG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST:
 			_mount_tick()
-		"mines":
+		StructureKind.MINES:
 			_mine_tick()
-		"ammo_cache":
+		StructureKind.AMMO_CACHE:
 			_cache_tick()
 
 
@@ -4798,7 +4802,7 @@ func town_rate() -> float:
 func _count_houses() -> void:
 	var n := 0
 	for st in world.structures_near(zone_c, zone_r):
-		if st.skind == "roof" and Defs.flat(st.position - zone_c).length() <= zone_r:
+		if st.skind == StructureKind.ROOF and Defs.flat(st.position - zone_c).length() <= zone_r:
 			n += 1
 	if houses0 < 0:
 		houses0 = n
@@ -4809,7 +4813,7 @@ func _count_houses() -> void:
 
 
 func queue_item(peer: int, item: String) -> void:
-	if not built or skind == "research":
+	if not built or skind == StructureKind.RESEARCH:
 		return
 	var prods: Array = Defs.BUILDINGS[skind].produces[team]
 	if not item in prods or queue.size() >= 6:
@@ -4828,7 +4832,7 @@ func queue_item(peer: int, item: String) -> void:
 
 
 func queue_research(peer: int, item: String) -> void:
-	if not built or skind != "research" or not Defs.UPGRADES.has(item):
+	if not built or skind != StructureKind.RESEARCH or not Defs.UPGRADES.has(item):
 		return
 	var def: Dictionary = Defs.UPGRADES[item]
 	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
@@ -4872,7 +4876,7 @@ func _prod_tick(dt: float) -> void:
 			net_dirty = true
 		return
 	var q: Dictionary = queue[0]
-	if skind != "research":
+	if skind != StructureKind.RESEARCH:
 		var capn := 0
 		if Defs.SQUADS.has(q.item):
 			capn = (Defs.SQUADS[q.item].members as Array).size()
@@ -4898,7 +4902,7 @@ func _prod_tick(dt: float) -> void:
 	var by := int(q.owner)
 	var owner_id := world.acting_owner(by, team)
 	world.battle.fielded(owner_id, team, String(q.item))
-	if skind == "research":
+	if skind == StructureKind.RESEARCH:
 		world.rules.apply_upgrade(team, String(q.item))
 		return
 	var dest := rally if rally != Vector3.INF else exit_pos() + front_dir() * 8.0
@@ -4961,7 +4965,7 @@ func _mount_tick() -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.7
-	if gunner and (gunner.gone or gunner.life != Soldier.Life.ALIVE or gunner.task != "man" or gunner.task_ent != self):
+	if gunner and (gunner.gone or gunner.life != Soldier.Life.ALIVE or gunner.task != SoldierTask.MAN or gunner.task_ent != self):
 		gunner = null
 	if gunner == null:
 		var best: Soldier = null
@@ -4977,7 +4981,7 @@ func _mount_tick() -> void:
 		if best:
 			best.start_man(self)
 			gunner = best
-	var up: bool = skind == "watchtower" and gunner != null and gunner.task_phase == 2
+	var up: bool = skind == StructureKind.WATCHTOWER and gunner != null and gunner.task_phase == 2
 	if up != manned:
 		manned = up
 		net_dirty = true
@@ -5061,12 +5065,12 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_u8(0 if private else int(clampf(queue_frac, 0.0, 1.0) * 255.0))
 	b.put_u8(0 if private else mini(255, inside.size()))
 	b.put_u8(int(clampf(burn, 0.0, 1.0) * 255.0))
-	if skind == "town":
+	if skind == StructureKind.TOWN:
 		b.put_u8(int(clampf(intact, 0.0, 1.0) * 255.0))
 
 
 func read_state(b: StreamPeerBuffer) -> void:
-	var old_depth := trench_depth() if skind == "trench" else 0.0
+	var old_depth := trench_depth() if skind == StructureKind.TRENCH else 0.0
 	hp = b.get_u16() / 65535.0 * max_hp
 	progress = b.get_u8() / 255.0
 	var t := b.get_8()
@@ -5084,7 +5088,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 			print("FIRE client %s %d %s" % [skind, eid, "alight" if nb > 0.0 else "out"])
 		burn = nb
 		_burn_view()
-	if skind == "town":
+	if skind == StructureKind.TOWN:
 		intact = b.get_u8() / 255.0
 	var was_built := built
 	built = (f & 1) != 0
@@ -5104,7 +5108,7 @@ func read_state(b: StreamPeerBuffer) -> void:
 	_trench_changed(old_depth)
 	if built != was_built and world.terrain:
 		world.terrain.structure_changed(self, true)
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		_bridge_check()
 	_ford_check()
 
@@ -5133,7 +5137,7 @@ func _view_process(_dt: float) -> void:
 		_update_wreck_soot()
 	if burn > 0.0 or _fire_fx:
 		_fire_view(_dt)
-	if skind == "roof":
+	if skind == StructureKind.ROOF:
 		_roof_view(_dt)
 		return
 	if _spin != null:
@@ -5142,7 +5146,7 @@ func _view_process(_dt: float) -> void:
 	var lt := world.view_team
 	if team >= 0 and lt >= 0 and team != lt:
 		v = ((seen_mask >> lt) & 1) == 1
-		if skind == "mines":
+		if skind == StructureKind.MINES:
 			v = false
 	if v != _vis_cache:
 		_vis_cache = v
@@ -5180,7 +5184,7 @@ func _damage_view() -> void:
 		return
 	_dmg_state = st
 	if st > 0 and _damage_fx == null and world.fx and world.fx.vfx:
-		_damage_fx = world.fx.vfx.make_burner(1.2 if skind in ["factory", "barracks", "fob", "depot"] else 0.8)
+		_damage_fx = world.fx.vfx.make_burner(1.2 if skind in [StructureKind.FACTORY, StructureKind.BARRACKS, StructureKind.FOB, StructureKind.DEPOT] else 0.8)
 		_damage_fx.position = Vector3(foot.x * 0.3, minf(_vis_height() * 0.8, 4.5), -foot.y * 0.2)
 		add_child(_damage_fx)
 	if _damage_fx:
@@ -5195,24 +5199,24 @@ func fire_kind() -> String:
 	if burnt or not built or gone:
 		return ""
 	match skind:
-		"tree", "crates", "watchtower", "medic_tent", "barracks":
+		StructureKind.TREE, StructureKind.CRATES, StructureKind.WATCHTOWER, StructureKind.MEDIC_TENT, StructureKind.BARRACKS:
 			return skind
-		"car":
+		StructureKind.CAR:
 			return "car" if variant < 6 else ""
-		"wreck", "rubble":
+		StructureKind.WRECK, StructureKind.RUBBLE:
 			return "wreck" if variant >= 6 else ""
-		"low_wall":
+		StructureKind.LOW_WALL:
 			return "hedge" if variant % 3 == 1 else ""
-		"roof":
+		StructureKind.ROOF:
 			if variant % 2 != 0:
 				return ""  # flat roofs are concrete
 			# pitched roofs are tiles on timber; a church's slate on great oak trusses
 			return "church_roof" if BuildingMaterials.house(variant / 2) == "church" else "roof"
-		"bunker":
+		StructureKind.BUNKER:
 			return "log_bunker" if team == 1 else ""
-		"ammo_cache":
+		StructureKind.AMMO_CACHE:
 			return "crates"  # (and when it's burnt through, it cooks off)
-		"camo_net", "barricade":
+		StructureKind.CAMO_NET, StructureKind.BARRICADE:
 			return skind
 	return ""
 
@@ -5243,9 +5247,9 @@ func char_out() -> void:
 		return
 	burnt = true
 	match skind:
-		"tree":
+		StructureKind.TREE:
 			variant |= 16
-		"car":
+		StructureKind.CAR:
 			variant += 6
 	net_dirty = true
 	world.push_props(self, {"burnt": true, "variant": variant})
@@ -5269,7 +5273,7 @@ func house_dark() -> void:
 		went = go_dark()
 	else:
 		for st in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
-			if st.skind in ["house_wall", "roof"] and fl._covers(st.position, 0.45):
+			if st.skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF] and fl._covers(st.position, 0.45):
 				went = st.go_dark() or went
 	if went:
 		world.stat("house_dark")
@@ -5300,7 +5304,7 @@ var _crown_parts: Array = []
 
 
 func _ruin_wall() -> bool:
-	if skind != "house_wall" or not dark:
+	if skind != StructureKind.HOUSE_WALL or not dark:
 		return false
 	if world == null:
 		return true
@@ -6859,7 +6863,10 @@ func _covers(p: Vector3, margin: float) -> bool:
 func _rebuild_model() -> void:
 	if world and world.structure_view:
 		world.structure_view.unbatch(self)
-	if not skind in ["tree", "car", "house_wall", "roof", "bridge"]:
+	if not skind in [StructureKind.TREE, StructureKind.CAR, StructureKind.HOUSE_WALL, StructureKind.ROOF, StructureKind.BRIDGE]:
+		return
+	_finish_job()
+	if model == null:
 		return
 	model.queue_free()
 	_char_mats.clear()
@@ -6875,17 +6882,17 @@ func _rebuild_model() -> void:
 ## (view) Where the flames are: [centre (local), half extents].
 func _fire_box() -> Array:
 	match skind:
-		"tree":
+		StructureKind.TREE:
 			if variant & 1:
 				return [Vector3(0, 2.6, 0), Vector3(1.1, 1.3, 1.1)]
 			return [Vector3(0, 3.8, 0), Vector3(1.4, 2.3, 1.4)]
-		"low_wall":
+		StructureKind.LOW_WALL:
 			return [Vector3(0, 0.6, 0), Vector3(size.x * 0.48, 0.5, 0.35)]
-		"crates":
+		StructureKind.CRATES:
 			return [Vector3(0, 0.7 if variant == 0 else 1.1, 0), Vector3(foot.x * 0.8, 0.6 if variant == 0 else 1.0, foot.y * 0.8)]
-		"watchtower":
+		StructureKind.WATCHTOWER:
 			return [Vector3(0, 3.6, 0), Vector3(1.4, 3.0, 1.4)]
-		"roof":
+		StructureKind.ROOF:
 			if _roof_form.has("pitch") and not _roof_form.has("flat"):
 				# (the fire that's through the roof shows along the ridge, where
 				# the hot gas under it finds its way out first; the slopes burn
@@ -6895,22 +6902,22 @@ func _fire_box() -> Array:
 				var ridge := float(_roof_form.h) + tan(deg_to_rad(float(_roof_form.pitch))) * float(_roof_form.W) * 0.5
 				return [Vector3(0, ridge - 0.3, 0), Vector3(size.x * 0.4, 0.3, size.z * 0.4)]
 			return [Vector3(0, size.y + 1.0, 0), Vector3(size.x * 0.4, 0.9, size.z * 0.4)]
-		"car":
+		StructureKind.CAR:
 			return [Vector3(0, 0.9, 0.3), Vector3(0.75, 0.45, 1.5)]
-		"wreck", "rubble":
-			if skind == "wreck" and _wreck_engine_deck.is_finite():
+		StructureKind.WRECK, StructureKind.RUBBLE:
+			if skind == StructureKind.WRECK and _wreck_engine_deck.is_finite():
 				return [model.transform * _wreck_engine_deck, Vector3(0.55, 0.45, 0.55)]
 			var ws := size if size != Vector3.ONE else Vector3(3.4, 2.0, 6.2)
-			if skind == "rubble":
+			if skind == StructureKind.RUBBLE:
 				ws.y = 0.0  # (its size.y names what it's of, see _rubble_of)
 			return [Vector3(0, ws.y * 0.6, 0), Vector3(ws.x * 0.32, ws.y * 0.35, ws.z * 0.3)]
-		"bunker":
+		StructureKind.BUNKER:
 			return [Vector3(0, 2.7, 0), Vector3(2.4, 0.4, 2.4)]
-		"camo_net":
+		StructureKind.CAMO_NET:
 			return [Vector3(0, 2.0, 0), Vector3(2.6, 0.45, 2.6)]
-		"barricade":
+		StructureKind.BARRICADE:
 			return [Vector3(0, 0.7, 0), Vector3(size.x * 0.45, 0.45, 0.35)]
-		"ammo_cache":
+		StructureKind.AMMO_CACHE:
 			return [Vector3(0, 0.8, 0.15), Vector3(1.1, 0.5, 0.5)]
 	return [Vector3(0, minf(_vis_height(), 3.0) * 0.5, 0), Vector3(foot.x * 0.8, minf(_vis_height(), 3.0) * 0.45, foot.y * 0.8)]
 
@@ -6929,8 +6936,8 @@ func _burn_view() -> void:
 		set_process(true)
 		if _fire_fx == null:
 			var box := _fire_box()
-			var smoke := Vfx.SMOKE_FUEL if skind in ["car", "wreck", "rubble", "barricade"] else (Vfx.SMOKE_LEAVES if skind == "tree" or (skind == "low_wall") else Vfx.SMOKE_WOOD)
-			_fire_fx = world.fx.vfx.make_fire(box[1], smoke, skind == "wreck" and _wreck_engine_deck.is_finite())
+			var smoke := Vfx.SMOKE_FUEL if skind in [StructureKind.CAR, StructureKind.WRECK, StructureKind.RUBBLE, StructureKind.BARRICADE] else (Vfx.SMOKE_LEAVES if skind == StructureKind.TREE or (skind == StructureKind.LOW_WALL) else Vfx.SMOKE_WOOD)
+			_fire_fx = world.fx.vfx.make_fire(box[1], smoke, skind == StructureKind.WRECK and _wreck_engine_deck.is_finite())
 			world.fx.vfx.add_child(_fire_fx)
 			_fire_fx.global_transform = Transform3D(Basis(Vector3.UP, yaw), to_global(box[0]))
 			_fire_fx.set_meta(&"melts", self)  # (its heat melts the snow off it: SnowMelt)
@@ -6948,12 +6955,12 @@ func _burn_view() -> void:
 				fl.set_meta(&"amount", n)
 				_draw_over_roof(_fire_fx)
 		world.fx.vfx.set_fire(_fire_fx, burn)
-		if skind == "roof":
+		if skind == StructureKind.ROOF:
 			_window_fires_view()
 	elif _fire_fx and was > 0:
 		_vents_out()
 		# out: it smoulders a while, then the smoke thins away
-		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == "wreck" else (45.0 if skind in ["rubble", "car"] else 30.0))
+		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == StructureKind.WRECK else (45.0 if skind in [StructureKind.RUBBLE, StructureKind.CAR] else 30.0))
 		_fire_fx = null
 		for wf in _window_fires:
 			world.fx.vfx.smoulder(wf, 25.0, false)
@@ -7039,7 +7046,7 @@ static func _draw_over_roof(n: Node) -> void:
 ## (view) A pitched roof: it chars as a roof does (soot through its tiles,
 ## burnt through in vents), not as a timber hut does.
 func _roof_burns() -> bool:
-	return skind == "roof" and _roof_form.has("pitch") and not _roof_form.has("flat")
+	return skind == StructureKind.ROOF and _roof_form.has("pitch") and not _roof_form.has("flat")
 
 
 func _vents_out() -> void:
@@ -7055,7 +7062,7 @@ func _window_fires_view() -> void:
 		var half := Vector2(size.x * 0.5 + 0.3, size.z * 0.5 + 0.3)
 		var found: Array = []
 		for st: Structure in world.structures_near(position, maxf(size.x, size.z)):
-			if st.skind == "house_wall" and not st.gone and st.variant in [1, 2, 3] \
+			if st.skind == StructureKind.HOUSE_WALL and not st.gone and st.variant in [1, 2, 3] \
 					and Defs.point_in_obb(Vector2(st.position.x, st.position.z), Vector2(position.x, position.z), half, yaw):
 				found.append(st)
 		# (a few of them: the fire breaks out of one window here and another there)
@@ -7092,21 +7099,21 @@ func melt_snow(melted: float) -> void:
 
 ## (view) While it burns it chars, and the char glows with embers.
 func _fire_view(dt: float) -> void:
-	if skind == "roof" and burn > 0.0 and _fire_fx != null:
+	if skind == StructureKind.ROOF and burn > 0.0 and _fire_fx != null:
 		_vents_view()
 	if burn > 0.0:
 		# A wreck (or a car the fire has already gutted) was built burnt out:
 		# rust and ash with soot along its flanks. The fire on it only
 		# blackens it in patches, where its embers glow, instead of painting
 		# the whole shell black again.
-		var most := 0.3 if skind == "wreck" or (skind == "car" and burnt) else 1.0
+		var most := 0.3 if skind == StructureKind.WRECK or (skind == StructureKind.CAR and burnt) else 1.0
 		_char = minf(most, _char + dt * burn / 32.0)
 	if not _wreck_soot and (absf(_char - _char_set) > 0.02 or absf(burn - _glow_set) > 0.04):
 		_apply_char(burn)
 	elif _wreck_soot and (absf(burn - _glow_set) > 0.04 or (burn <= 0.0 and _glow_set > 0.0)):
 		_glow_set = burn
 		_wreck_soot.set_shader_parameter("glow", burn)
-	if burn <= 0.0 and _fire_fx == null and team < 0 and not skind in SMOKE_KINDS and skind != "roof" and recycle_t < 0.0:
+	if burn <= 0.0 and _fire_fx == null and team < 0 and not skind in SMOKE_KINDS and skind != StructureKind.ROOF and recycle_t < 0.0:
 		set_process(false)
 
 
@@ -7132,12 +7139,12 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 			# that never goes into the stock: built in the frame, it was 40-95 ms.
 			# A battle's wreck too: built in the frame, each vehicle knocked out
 			# was a frame of 75-160 ms; meanwhile the vehicle she was stands in.)
-			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look_v if look_v != "" else "#%d" % eid, skind == "wreck")
+			world.structure_view.build_vehicle(self, kind, vteam, vseed, is_burnt, look_v if look_v != "" else "#%d" % eid, skind == StructureKind.WRECK)
 			how = "queued"
-			if skind == "wreck":
+			if skind == StructureKind.WRECK:
 				_borrow_hulk(int(wreck_finish.get("seed", -1)))
 		else:
-			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == "wreck")
+			k = VehicleModels.build(kind, vteam, vseed, is_burnt, skind == StructureKind.WRECK)
 			VehicleModels.stock(look_v, k)
 			how = "built"
 	if k != null:
@@ -7196,7 +7203,7 @@ func _vehicle_ready(k: VehicleModels) -> void:
 ## where it lay (_ruin).
 func _dress_vehicle(wk: VehicleModels) -> void:
 	model.add_child(wk.root)
-	if skind != "wreck":
+	if skind != StructureKind.WRECK:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = eid * 7919 + variant  # (as _build_model's)
@@ -7283,7 +7290,7 @@ func _update_visual() -> void:
 		world.structure_view.unbatch(self)
 	if model == null:
 		return
-	if skind == "trench":
+	if skind == StructureKind.TRENCH:
 		model.position.y = 0.0
 		var site := model.get_node_or_null("Site")
 		var done := model.get_node_or_null("Done")
@@ -7303,7 +7310,7 @@ func _update_visual() -> void:
 			damage.visible = built and trench_depth() < 0.85
 			damage.position.y = -trench_depth()
 		return
-	if skind == "bridge":
+	if skind == StructureKind.BRIDGE:
 		return  # (a bridge going up shows how far across it is: _bridge_ruin)
 	if built:
 		model.position.y = 0.0
@@ -7381,19 +7388,19 @@ func _enemy_side() -> float:
 
 func _vis_height() -> float:
 	match skind:
-		"stone_ford":
+		StructureKind.STONE_FORD:
 			return 0.7
-		"factory":
+		StructureKind.FACTORY:
 			return 6.2
-		"watchtower":
+		StructureKind.WATCHTOWER:
 			return 7.0
-		"barracks", "research":
+		StructureKind.BARRACKS, StructureKind.RESEARCH:
 			return 4.5
-		"fob":
+		StructureKind.FOB:
 			return 3.5
-		"helipad":
+		StructureKind.HELIPAD:
 			return 0.3
-		"rubble":
+		StructureKind.RUBBLE:
 			return 1.0  # (its size.y names what it's of, see _rubble_of)
 	return maxf(1.0, size.y)
 
@@ -7410,7 +7417,7 @@ func _build_scaffold(h: float) -> void:
 	dirt.position.y = 0.03
 	dirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scaffold.add_child(dirt)
-	if skind == "helipad":
+	if skind == StructureKind.HELIPAD:
 		return
 	var ph := h + 0.7
 	var nx := maxi(1, int(ceil(hx * 2.0 / 2.6)))
@@ -7540,8 +7547,8 @@ static var _cloths := {}
 ## flown all season.)
 func _flag_color() -> Color:
 	if team >= 0:
-		return Defs.TEAM_COLORS[team].lerp(Color(0.45, 0.45, 0.42), 0.68 if skind == "research" else 0.35).darkened(0.12)
-	return C_TOWN_FLAG if skind == "town" else Color.WHITE
+		return Defs.TEAM_COLORS[team].lerp(Color(0.45, 0.45, 0.42), 0.68 if skind == StructureKind.RESEARCH else 0.35).darkened(0.12)
+	return C_TOWN_FLAG if skind == StructureKind.TOWN else Color.WHITE
 
 
 func _box(p: Vector3, s: Vector3, c: Color, r := 0.0, shadow := true) -> MeshInstance3D:
@@ -7576,15 +7583,6 @@ func _bx(p: Vector3, s: Vector3, c: Color, r := 0.0, shadow := true) -> void:
 		_box(p, s, c, r, shadow)
 		return
 	_skinned(Res.box(s), Res.mat(c), p, Vector3(0, r, 0), Vector3.ONE, shadow)
-
-
-## _mk for a part nothing goes on to use.
-func _mkb(mesh: Mesh, kind: String, p: Vector3, rot := Vector3.ZERO, col: Variant = null, shadow := true) -> void:
-	if _bake == null:
-		_mk(mesh, kind, p, rot, col, shadow)
-		return
-	var t := Mats.tint_for(kind, col) if col is Color else Color(1, 1, 1)
-	_bake.part(mesh, Mats.get_mat(kind), Mats.place(p, rot), t if t != Color(1, 1, 1) else (null as Variant), shadow)
 
 
 ## The construction kit for this model (see BuildingKit): straight into the
@@ -7788,7 +7786,7 @@ func _shared_model(key: int) -> bool:
 func _share_keep(key: int, before: Dictionary, children: int) -> void:
 	if _shared.has(key) or _shared.size() >= SHARED_MAX:
 		return
-	_share_fail = get_child_count() != children + 1  # (the model)
+	_share_fail = get_child_count() != children + (1 if model.get_parent() == self else 0)  # (the model)
 	var left := {}
 	var after := _share_vars()
 	for prop: StringName in after:
@@ -7802,7 +7800,112 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 	_shared[key] = [Mats.copy_tree(model), left]
 
 
+# --- building a model a slice at a time ----------------------------------------------------
+
+## A model being built a slice of time a frame (SlicedBuild), by StructureView
+## once the battle is on: a roof or a house's wall took 10-50 ms to make, a
+## frame's stutter each time one came into view. It's built off the scene
+## tree (only the main thread may add to that) and put in it once whole.
+## Between its slices the main thread sees no model (it's kept in _job_model
+## meanwhile), so nothing touches it half made; anything that needs it
+## finishes it first (_finish_job).
+var _job: SlicedBuild = null
+var _job_model: Node3D = null
+var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
+var _main_mats := []  # (the main thread's, while the build runs)
+var _sliced_model := false  # built in slices, not yet shown (set_view_active)
+
+
+## Whether this piece's model is worth building in slices: the scenery's,
+## not the cars and wrecks (StructureView builds them a step at a time
+## already), nor one that copies a model already made, nor a side's own works.
+func can_slice_model() -> bool:
+	if not SlicedBuild.allowed() or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
+		return false
+	var share := _share_key()
+	return not (share > 0 and _shared.get(share) != null)
+
+
+## (StructureView) The model built for about `budget_us` more: true once it's
+## whole (then set_view_active shows it as it would a model built at once).
+func build_model_step(budget_us: int) -> bool:
+	if _sliced_model or model != null:
+		return true
+	if _job == null:
+		_job = SlicedBuild.new(_build_model, _job_pause, _job_resume, _job_end)
+	if not _job.slice(budget_us):
+		return false
+	_job = null
+	_job_done()
+	return true
+
+
+## (main thread) The model built in slices off the tree, put in it.
+func _job_done() -> void:
+	_sliced_model = model != null
+	if model != null and model.get_parent() == null:
+		add_child(model)
+
+
+## Finished here and now, if one's under way (anything that needs the model).
+func _finish_job() -> void:
+	if _job != null and not _job.on_thread():
+		var job := _job
+		_job = null
+		job.finish()
+		_job_done()
+
+
+static func _build_settings() -> Array:
+	return [Mats.keep_flat, Mats.for_team, Mats.for_man, _snag, _share_fail, _build_started, _build_stages, Mats.lift_flat]
+
+
+static func _set_build_settings(a: Array) -> void:
+	Mats.lift_flat = a[7]
+	Mats.keep_flat = a[0]
+	Mats.for_team = a[1]
+	Mats.for_man = a[2]
+	_snag = a[3]
+	_share_fail = a[4]
+	_build_started = a[5]
+	_build_stages = a[6]
+
+
+## (the build's thread, handing back) Its half-made model and settings out of
+## the main thread's way.
+func _job_pause() -> void:
+	_job_model = model
+	model = null
+	_job_mats = _build_settings()
+	_set_build_settings(_main_mats)
+
+
+## (the build's thread, taking over) The main thread's settings kept, its own back.
+func _job_resume() -> void:
+	_main_mats = _build_settings()
+	if not _job_mats.is_empty():
+		_set_build_settings(_job_mats)
+		model = _job_model
+		_job_model = null
+	Mats.lift_flat = true  # (the model's built off the tree)
+
+
+## (the build's thread, done) The main thread's settings back.
+func _job_end() -> void:
+	_set_build_settings(_main_mats)
+	_job_mats = []
+
+
+func _exit_tree() -> void:
+	_finish_job()
+
+
 func _build_model() -> void:
+	if _job != null and not _job.on_thread():
+		_finish_job()
+		if model != null:
+			model.queue_free()
+			model = null
 	if _debug_slow:
 		_build_started = Time.get_ticks_usec()
 		_build_stages = ""
@@ -7817,7 +7920,8 @@ func _build_model() -> void:
 	var share_before := _share_vars() if share > 0 and not _shared.has(share) else {}
 	var share_children := get_child_count()
 	model = Node3D.new()
-	add_child(model)
+	if _job == null or not _job.on_thread():
+		add_child(model)  # (built in slices, it's added once it's whole: see build_model_step)
 	# (a host's too, built before its view exists: see Mats.keep_flat)
 	Mats.keep_flat = team < 0 and skind in StructureView.BATCHED_KINDS and world != null and world.has_view
 	# (a side's own works aren't merged into the scenery blocks and their
@@ -7829,7 +7933,7 @@ func _build_model() -> void:
 	# (and the concrete bunker and the research post: their stains, which
 	# merge_static would leave as a draw call each, go into their merged
 	# meshes with the rest)
-	_bake = Mats.Bake.new() if skind in BAKED or (skind == "bunker" and team != 1) or skind == "research" else null
+	_bake = Mats.Bake.new() if skind in BAKED or (skind == StructureKind.BUNKER and team != 1) or skind == StructureKind.RESEARCH else null
 	_body = []
 	_ruined = _ruin_wall()
 	_crown_parts = []
@@ -7838,11 +7942,11 @@ func _build_model() -> void:
 	var bags: Array = []
 	var works_keep: Array = []
 	for p in parts:
-		if skind in ["watchtower", "tree", "trench", "car", "wreck", "low_wall", "roof", "bridge", "dock", "town", "church", "crates", "clocktower", "water_tower", "radar", "roof_ladder"] or skind in WorksModels.OWN_KINDS:
+		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
-		if skind == "bunker" and team != 1:
+		if skind == StructureKind.BUNKER and team != 1:
 			break  # (the pillbox draws its walls from its parts itself, as one pour)
-		if skind == "fob" and p.s.y > 2.0:
+		if skind == StructureKind.FOB and p.s.y > 2.0:
 			continue  # (the command post: HESCO, drawn below)
 		if p.color == C_SAND and p.s.y <= 1.3 and minf(p.s.x, p.s.z) <= 1.0:
 			bags.append(p)
@@ -7850,19 +7954,19 @@ func _build_model() -> void:
 		if p.get("door", false):
 			continue  # (the leaves are their own pieces: they swing open)
 		var col: Color = p.color
-		if skind == "house_wall":
+		if skind == StructureKind.HOUSE_WALL:
 			col = BuildingMaterials.house_color(int(size.y), col)
-		if skind in ["house_wall", "rubble"]:
+		if skind in [StructureKind.HOUSE_WALL, StructureKind.RUBBLE]:
 			col = Res.vary(col, 0.05, rng)
-		if skind == "rubble":
+		if skind == StructureKind.RUBBLE:
 			continue  # (drawn as a heap, below)
-		if skind == "depot":
+		if skind == StructureKind.DEPOT:
 			continue  # (its containers and command post stand where its parts are, below)
-		if skind == "medic_tent":
+		if skind == StructureKind.MEDIC_TENT:
 			continue  # (its tent stands where its part is, below)
-		if skind == "research":
+		if skind == StructureKind.RESEARCH:
 			continue  # (its walls are panels round the glazing's reveal, below)
-		if skind == "house_wall":
+		if skind == StructureKind.HOUSE_WALL:
 			# (what it was tinted, for stains to fade into: see _tone)
 			var drawn := Res.mat(col).albedo_color
 			var pp: Vector3 = p.p
@@ -7885,12 +7989,12 @@ func _build_model() -> void:
 			else:
 				_bx(pp, ps, col, p.r, true)
 			continue
-		_bx(p.p, p.s, col, p.r, skind != "floor")
+		_bx(p.p, p.s, col, p.r, skind != StructureKind.FLOOR)
 	var tc := _flag_color()
 	match skind:
-		"stone_ford":
+		StructureKind.STONE_FORD:
 			_ford_model(rng)
-		"low_wall":
+		StructureKind.LOW_WALL:
 			var p: Dictionary = parts[0]
 			if variant % 3 == 1:
 				# a hedge: one continuous mass of overlapping leaf lumps, a little
@@ -7923,7 +8027,7 @@ func _build_model() -> void:
 				if lm == "brick":
 					for sd: float in [-1.0, 1.0]:
 						BuildingWalls.plinth(lk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, 0.22, lm, p.color)
-		"tall_wall":
+		StructureKind.TALL_WALL:
 			# a compound wall: cast in panels, capped, wire along the top
 			var p: Dictionary = parts[0]
 			var tk := _kit(rng)
@@ -7932,22 +8036,22 @@ func _build_model() -> void:
 				BuildingWalls.joints(tk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, p.s.y, 2.0, p.color)
 			# new bright wire on some compounds, rusted brown on the older ones
 			BuildingWire.topping(tk, p.s.x, top, 1.0, 3, "clean" if rng.randf() < 0.5 else "rust")
-		"house_wall":
+		StructureKind.HOUSE_WALL:
 			_house_wall_detail(rng)
-		"church":
+		StructureKind.CHURCH:
 			_church_model(rng)
-		"clocktower":
+		StructureKind.CLOCKTOWER:
 			# (variant: its masonry, brick or stone, and the tint of it)
 			var brick := variant % 2 == 0
 			var wall: Color = Color(0.56, 0.33, 0.25) if brick else BuildingMaterials.house_color(variant, CHURCH_DRESS)
 			BuildingLandmarks.clock_tower(_kit(rng), Res.vary(wall, 0.04, rng), brick, rng)
-		"water_tower":
+		StructureKind.WATER_TOWER:
 			BuildingLandmarks.water_tower(_kit(rng), rng)
-		"roof_ladder":
+		StructureKind.ROOF_LADDER:
 			# up the back wall (+z) from the ground to over the parapet
 			var lk := _kit(rng).at_point(Vector3(Vantage.roof_ladder_x(self), 0, size.z * 0.5 + 0.2))
 			BuildingRailing.wall_ladder(lk, size.y + 0.2, 0.75, rng)
-		"radar":
+		StructureKind.RADAR:
 			# (the antenna turns on its pedestal: a piece of its own, see _view_process)
 			_spin = Node3D.new()
 			_spin.name = "Spin"
@@ -7955,7 +8059,7 @@ func _build_model() -> void:
 			_spin.rotation.y = rng.randf() * TAU
 			model.add_child(_spin)
 			BuildingLandmarks.radar_mast(_kit(rng), BuildingKit.nodes(_spin, rng), rng)
-		"rubble":
+		StructureKind.RUBBLE:
 			# a heap of broken masonry over the boxes it covers with: where a
 			# house's wall came down (its colour index one up in size.y, see
 			# _rubble_of), what that wall was built of
@@ -7970,7 +8074,7 @@ func _build_model() -> void:
 				brick = Mats.COMMON_BRICK if made == "render" else hcol
 				face = hcol if made == "render" else (null as Variant)
 			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
-		"floor":
+		StructureKind.FLOOR:
 			# a rug in most houses' main room, lying flat
 			# (a ruin's charred, under what fell on it)
 			if size.x > 3.0 and size.z > 3.0 and rng.randf() < 0.65 and variant != 2 and variant != 3:
@@ -7999,22 +8103,22 @@ func _build_model() -> void:
 			# wall its door is in)
 			if variant == 2:
 				BuildingFarm.barn(_kit(home), size, entry, home)
-		"bridge":
+		StructureKind.BRIDGE:
 			_bridge_model(rng)
 			_bridge_shown = _bridge_look()
 			if variant != BridgeModels.QUAY and (wrecked or not built):
 				_bridge_ruin(rng)
-		"dock":
+		StructureKind.DOCK:
 			DockModel.build(model, team, size)
-		"roof":
+		StructureKind.ROOF:
 			if size.y > BuildingStoreys.GROUND + 0.5:
 				_storey_model(rng)
 			_roof_model(rng)
-		"crates":
+		StructureKind.CRATES:
 			# stores stacked as they came off the lorry: framed crates and ammunition
 			# boxes, each load on its pallet, inside the boxes the parts give for cover
 			BuildingCargo.stack(_kit(rng), variant, rng)
-		"car":
+		StructureKind.CAR:
 			# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
 			# (variant 5: a farm's tractor, parked in its yard; 6 on, burnt out)
 			var civ_key: String = "tractor" if variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][_car_kind()]
@@ -8023,12 +8127,12 @@ func _build_model() -> void:
 			else:
 				var ck := VehicleModels.build_car(_car_kind(), parts[0].color, variant >= 6)
 				model.add_child(ck.root)
-		"wreck":
+		StructureKind.WRECK:
 			var kind := vk if vk != "" else ("tank" if variant % 2 == 0 else "old_tank")
 			_vehicle_model(kind, int(wreck_finish.get("team", -1)), int(wreck_finish.get("seed", eid)), wreck_finish.is_empty())
-		"tree":
+		StructureKind.TREE:
 			tree_model(model, eid, variant)
-		"fob":
+		StructureKind.FOB:
 			# command post: a square of tall HESCO cells under a roof of sheets
 			# and bags (WorksModels.command_post), camouflage netting over it all,
 			# the radio mast, stores
@@ -8057,7 +8161,7 @@ func _build_model() -> void:
 				BuildingFittings.drum(fk, Vector3(3.6 + i * 0.65, 0, -3.9), Color(0.3, 0.33, 0.24), false, i * 0.7)
 			_mk(Res.box(Vector3(1.2, 0.9, 0.8)), "paint", Vector3(4.0, 0.45, 3.6), Vector3(0, 0.3, 0), Color(0.33, 0.35, 0.28))
 			_add_label(display_name(), 8.0)
-		"town":
+		StructureKind.TOWN:
 			# the town's supply dump: stores crated on a pallet with more under a
 			# tarp, fuel drums, and a flagpole flying the colours of whoever holds
 			# the place (the town's own while nobody does)
@@ -8079,7 +8183,7 @@ func _build_model() -> void:
 			BuildingFittings.flagpole(tk, Vector3(-0.2, 0, -0.85), 7.2)
 			_flag = _box(Vector3(0.52, 6.62, -0.85), Vector3(1.4, 0.86, 0.04), tc)
 			_add_label(display_name(), 8.4)
-		"barracks":
+		StructureKind.BARRACKS:
 			# a hut of painted weatherboard on a concrete base under a sheeted
 			# gable roof (gutters, downpipes, a stove pipe): framed windows down
 			# both long sides, ledged double doors under a canopy, drums and a
@@ -8133,7 +8237,7 @@ func _build_model() -> void:
 			BuildingFittings.ac_unit(bk, Vector3(size.x * 0.5 + 0.55, 0, -0.8), PI * 0.5, Color(0.55, 0.56, 0.52))
 			var hoist := BuildingFittings.flagpole(bk, Vector3(size.x * 0.4 - 0.55, 3.0 + rise - 0.1, 0), 1.3, Color(0.6, 0.6, 0.58), false)
 			_flag = _box(hoist + Vector3(0.52, -0.25, 0), Vector3(1.0, 0.6, 0.04), tc)
-		"factory":
+		StructureKind.FACTORY:
 			# a sheeted shed on a brick dado under a slab, north lights along
 			# the roof, a roller shutter onto a loading apron between bollards,
 			# glazing high along the sides and back, gutters and downpipes,
@@ -8163,11 +8267,11 @@ func _build_model() -> void:
 				world.fx.vfx.set_burning(stack, 0.0, 0.35)
 			BuildingFittings.flagpole(fk, Vector3(-size.x * 0.4 - 0.66, 5.3, 0), 1.5, Color(0.6, 0.6, 0.58), false)
 			_flag = _box(Vector3(-size.x * 0.4, 6.4, 0), Vector3(1.2, 0.7, 0.04), tc)
-		"medic_tent":
+		StructureKind.MEDIC_TENT:
 			# a field hospital: a frame tent with the red cross, stretchers and
 			# stores at its door (BuildingTents; it stands where its part is)
 			BuildingTents.field_hospital(_kit(rng), size, team, rng)
-		"research":
+		StructureKind.RESEARCH:
 			# a precast block under a slab: ribbon glazing round it, a steel
 			# door, a dish, a guyed mast with the flag, plant on the roof and
 			# a generator by the wall (everything on it casting a shadow: its
@@ -8267,7 +8371,7 @@ func _build_model() -> void:
 			rk.rod(Vector3(-2.15, 7.38, -2.2), Vector3(-2.12, 7.2, -2.2), 0.006, "canvas", line, 3, false)
 			rk.rod(Vector3(-2.12, 6.7, -2.2), Vector3(-2.125, 4.64, -2.2), 0.006, "canvas", line, 3, false)
 			rk.plate(Vector3(0.03, 0.12, 0.03), Vector3(-2.13, 4.6, -2.2), "metal_dark", Color(0.18, 0.18, 0.17))
-		"depot":
+		StructureKind.DEPOT:
 			# a side's headquarters: two containers either side of a yard under a
 			# net, the command post at the back of it, a barrier at the gate
 			# (BuildingDepot; they stand where its parts are)
@@ -8275,11 +8379,11 @@ func _build_model() -> void:
 			BuildingDepot.net(model, team)
 			_flag = _box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
 			_add_label(display_name(), 10.0)
-		"sandbags":
+		StructureKind.SANDBAGS:
 			WorksModels.apron(model, size.x * 0.5 + 0.25, 0.75)
-		"concrete_wall", "hesco", "barricade", "ammo_cache", "camo_net":
+		StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.BARRICADE, StructureKind.AMMO_CACHE, StructureKind.CAMO_NET:
 			works_keep = WorksModels.build(self, model, rng, bags)
-		"trench":
+		StructureKind.TRENCH:
 			# the hole itself is drawn by the TrenchNet; here: the dig site while it's
 			# being dug, and a little kit along the lip once it's done
 			var site := Node3D.new()
@@ -8304,26 +8408,26 @@ func _build_model() -> void:
 				var z := rng.randf_range(-0.35, 0.35)
 				Res.mi(damage, Res.box(Vector3(0.12, 0.08, rng.randf_range(0.4, 0.9))), Res.mat(C_WOOD.darkened(0.3)), Vector3(x, 0.18, z), Vector3(0.15, rng.randf() * TAU, 0.2), false)
 			_make_trench_furnishings()
-		"wire", "mines", "tank_trap":
+		StructureKind.WIRE, StructureKind.MINES, StructureKind.TANK_TRAP:
 			works_keep = WorksModels.build(self, model, rng, bags)
-		"mg_nest", "hmg_nest":
+		StructureKind.MG_NEST, StructureKind.HMG_NEST:
 			_mg_model(rng, bags)
 			if variant != 1:
 				WorksModels.apron(model, foot.x + 0.3, foot.y + 0.3)
 			elif world != null:
 				# the trench it's dug into clears its own parapet and kit from the bay
 				for other in world.structures_near(position, 8.0):
-					if other.skind == "trench" and not other.gone and other.model != null:
+					if other.skind == StructureKind.TRENCH and not other.gone and other.model != null:
 						other.refresh_trench_furnishings()
-		"mortar_pit":
+		StructureKind.MORTAR_PIT:
 			# the floor dug out and trodden flat inside the ring of bags
 			WorksModels.pit_floor(model, 1.7)
 			WorksModels.apron(model, 2.8, 2.8)
 			WorksModels.build(self, model, rng, bags)
-		"at_post":
+		StructureKind.AT_POST:
 			WorksModels.apron(model, foot.x + 0.3, foot.y + 0.3)
 			WorksModels.build(self, model, rng, bags)
-		"bunker":
+		StructureKind.BUNKER:
 			if team == 1:
 				# a log-and-earth dugout: earth banked against the walls up to the
 				# firing slits, a roof of logs under a mound of earth and bags,
@@ -8368,11 +8472,11 @@ func _build_model() -> void:
 				BuildingFittings.whip(bk, Vector3(-1.2, BuildingPillbox.SLAB_TOP, 1.2), 2.4)
 				BuildingPillbox.weather(bk, parts, wc, rng)
 			_box(Vector3(0, 0.02, 0), Vector3(4.4, 0.04, 4.4), Color(0.3, 0.29, 0.27), 0.0, false)
-		"watchtower":
+		StructureKind.WATCHTOWER:
 			for p in parts:
 				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
 			WorksModels.tower(model, rng, bags)
-		"helipad":
+		StructureKind.HELIPAD:
 			# a forward helipad (BuildingAirfield): the pad laid to the ground
 			# under it, its markings and edge lights, the windsock, the fuel
 			# and the fire point
@@ -8388,7 +8492,7 @@ func _build_model() -> void:
 			# windsock flies (the halyard runs 6 cm off the pole)
 			var downwind := Vector3(wind.x, 0, wind.z).normalized()
 			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
-		"tunnel":
+		StructureKind.TUNNEL:
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
 			var hang := WorksModels.tunnel_mouth(model, rng)
 			_flag = _box(hang, Vector3(0.5, 0.3, 0.03), tc)
@@ -8443,7 +8547,6 @@ func _build_model() -> void:
 	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
 
-
 var _trench_furnishing_key := ""
 
 
@@ -8452,9 +8555,9 @@ func _trench_neighbors_key() -> String:
 		return ""
 	var ids: Array[int] = []
 	for other in world.structures_near(position, size.x * 0.5 + 5.0):
-		if other != self and other.skind == "trench" and not other.gone and other.trench_depth() > 0.15:
+		if other != self and other.skind == StructureKind.TRENCH and not other.gone and other.trench_depth() > 0.15:
 			ids.append(other.eid)
-		elif other.skind in ["mg_nest", "hmg_nest"] and other.variant == 1 and not other.gone:
+		elif other.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and other.variant == 1 and not other.gone:
 			ids.append(-other.eid)  # a gun bay dug into the line takes the place of the bay's own kit
 	ids.sort()
 	return str(ids)
@@ -8549,7 +8652,7 @@ const TRENCH_BAGS := [[Color(0.86, 0.82, 0.76), 1.0]]
 
 ## Bags laid in a trench line (its parapet, a gun bay dug into it).
 func _trench_bags() -> bool:
-	return skind in ["trench", "bunker"] or (skind in ["mg_nest", "hmg_nest"] and variant == 1)
+	return skind in [StructureKind.TRENCH, StructureKind.BUNKER] or (skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and variant == 1)
 
 
 ## Stacks individual sandbags to fill each part box the way they're laid in
@@ -8684,7 +8787,7 @@ func _surf_kind(c: Color, mesh: Mesh) -> String:
 	var kind := _plain_surf_kind(c, mesh)
 	# (the Coalition's concrete bunker is painted over in its camouflage, as
 	# pillboxes were; the base's barracks, works and labs keep their own paint)
-	if skind == "bunker" and team == 0:
+	if skind == StructureKind.BUNKER and team == 0:
 		return Camo.painted("precast" if kind == "concrete" else kind, team)
 	return kind
 
@@ -8693,51 +8796,51 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var v := maxf(c.r, maxf(c.g, c.b))
 	var dark_v := v < 0.16
 	match skind:
-		"house_wall":
+		StructureKind.HOUSE_WALL:
 			return _face_surface(BuildingMaterials.house(int(size.y)))
-		"floor":
+		StructureKind.FLOOR:
 			return "floor_tiles" if variant < 2 else "concrete_floor"
-		"rubble":
+		StructureKind.RUBBLE:
 			return "rubble"
-		"low_wall":
+		StructureKind.LOW_WALL:
 			# a stone garden wall is field stone, random rubble (its top is
 			# stones on edge: see BuildingWalls.cock_and_hen)
 			if variant % 3 == 0 and Res.box_size(mesh) != Vector3.ZERO:
 				return "fieldstone"
-		"crates":
+		StructureKind.CRATES:
 			return "wood" if not dark_v else "metal_dark"
-		"car":
+		StructureKind.CAR:
 			if c.b > c.r and v < 0.25:
 				return "glass"
 			return "rubber" if dark_v else "car_paint"
-		"wreck":
+		StructureKind.WRECK:
 			return "burnt"
-		"tree":
+		StructureKind.TREE:
 			return "foliage" if c.g > c.r * 1.2 else "bark"
-		"factory", "depot":
+		StructureKind.FACTORY, StructureKind.DEPOT:
 			if Res.box_size(mesh) != Vector3.ZERO and c.r > 0.2 and absf(c.r - c.g) > 0.05:
 				return "corrugated"
-		"fob":
+		StructureKind.FOB:
 			if Res.box_size(mesh).y > 2.0:
 				return "hesco"
-		"helipad":
+		StructureKind.HELIPAD:
 			return "concrete" if not dark_v else "metal_dark"
-		"medic_tent":
+		StructureKind.MEDIC_TENT:
 			if c.r > 0.7 and c.g < 0.2:
 				return "paint"
-		"barracks":
+		StructureKind.BARRACKS:
 			if mesh is PrismMesh:
 				return "corrugated"
 			if Res.box_size(mesh).y > 2.5:
 				return "wood_painted"
-		"bunker":
+		StructureKind.BUNKER:
 			if team != 1:
 				return "precast"
 			if mesh is SphereMesh or mesh is PrismMesh:
 				return "earth"  # the dugout's mound and banked earth
 			if team == 1 and c.r > c.b * 1.6 and v < 0.5:
 				return "wood_dark"
-		"trench":
+		StructureKind.TRENCH:
 			if Res.box_size(mesh).y > 0.5 and c.r < 0.4 and c.r > c.b * 1.5:
 				return "earth"
 	if dark_v:

@@ -70,16 +70,47 @@ var _log_ms := 0.0
 ## says whose they were.
 var _added := {}
 var _removed := {}
+## (--hitch-log) The whole battle's tally, written as the log's last line (its
+## "summary") when the game closes: each view system's worst single frame and
+## how many frames it took more than SPIKE_MS of, the worst frames, and the
+## meshes read back from the renderer (each one a wait on it) once it was on.
+## tests/hitch-guard.test.mjs holds a battle's to a budget.
+const SPIKE_MS := 16.0
+var _tally := {}  # view system -> [worst ms, battle time of it, frames over SPIKE_MS]
+var _tally_frames := 0
+var _tally_view_worst := Vector2.ZERO  # (ms, battle time)
+var _tally_frame_worst := Vector2.ZERO
+var _tally_over := {33: 0, 50: 0, 100: 0}
+var _tally_t := Vector2(-1.0, 0.0)  # the battle time measured (first, last)
+var _readbacks0 := -1
+var _readbacks_out := 0
 
-## Asking the renderer for its times makes the main thread wait for it to
-## finish the frame. With the renderer on a thread of its own (project.godot's
-## thread model) that wait would throw away the overlap that thread is for, so
-## the times are asked for only every so many frames and the last answer held
-## in between. (FL_RENDER_TIME_EVERY sets the interval, for comparisons.)
+## Asking the renderer for its times from the main thread makes it wait for
+## the renderer to finish the frame: with the renderer on a thread of its own
+## (project.godot's thread model) that was a 9-12 ms stall every time it was
+## asked, twice a second, in Tracy. So the renderer's own thread is asked to
+## read them (call_on_render_thread), when it gets to it, and the main thread
+## goes by the latest it wrote, a frame or so old. Without a render thread the
+## call is made there and then, as before. (FL_RENDER_TIME_EVERY sets how often
+## they're asked for.)
 static var RENDER_TIME_EVERY := maxi(1, int(OS.get_environment("FL_RENDER_TIME_EVERY"))) if OS.has_environment("FL_RENDER_TIME_EVERY") \
-		else (1 if RenderingServer.is_on_render_thread() else 30)
+		else (1 if RenderingServer.is_on_render_thread() else 5)
 var _rcpu := 0.0
 var _gpu := 0.0
+## The latest times the renderer gave (the render thread writes them).
+static var render_cpu_ms := 0.0
+static var render_gpu_ms := 0.0
+
+
+## Asks for the viewport's render times without waiting for them: they turn up
+## in render_cpu_ms and render_gpu_ms.
+static func request_render_times(rid: RID) -> void:
+	RenderingServer.call_on_render_thread(_read_render_times.bind(rid))
+
+
+static func _read_render_times(rid: RID) -> void:
+	render_cpu_ms = RenderingServer.viewport_get_measured_render_time_cpu(rid)
+	render_gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(rid)
 
 var main: Node  # main.gd, for its world
 var measuring := false
@@ -159,6 +190,23 @@ func _init() -> void:
 
 func _exit_tree() -> void:
 	OS.remove_logger(errors)
+	if log_file != null:
+		log_file.store_line(JSON.stringify({"summary": summary()}))
+		log_file.flush()
+		log_file = null
+
+
+## (--hitch-log) The battle's tally so far (see _tally).
+func summary() -> Dictionary:
+	var views := {}
+	for k: String in _tally:
+		var a: Array = _tally[k]
+		views[k] = {"worst_ms": snappedf(a[0], 0.01), "at": snappedf(a[1], 0.1), "over": a[2]}
+	return {"frames": _tally_frames, "from": snappedf(_tally_t.x, 0.1), "to": snappedf(_tally_t.y, 0.1),
+		"spike_ms": SPIKE_MS, "views": views,
+		"view_worst_ms": snappedf(_tally_view_worst.x, 0.01), "view_worst_at": snappedf(_tally_view_worst.y, 0.1),
+		"frame_worst_ms": snappedf(_tally_frame_worst.x, 0.01), "frame_worst_at": snappedf(_tally_frame_worst.y, 0.1),
+		"frames_over_ms": _tally_over, "readbacks": _readbacks_out}
 
 
 func _ready() -> void:
@@ -220,6 +268,17 @@ func _process(_dt: float) -> void:
 		var t: int = w.sim_ticks
 		ticks = t - _ticks0
 		_ticks0 = t
+	if log_file != null and (w == null or w.building or not w.loaded or w.time < 1.0) and ms >= maxf(hitch_ms, 1.0):
+		# (--hitch-log) A slow frame of the loading screen, one line each: the
+		# loading screen should never hold still, so these are stutters too
+		# ("load": true; `at` is ms since the probe began)
+		var lrec := {"load": true, "at": _now_ms, "ms": ms, "compiles": _compiles() - _compiles0, "world": w != null}
+		if w:
+			lrec["building"] = bool(w.building)
+			lrec["loaded"] = bool(w.loaded)
+			lrec["frac"] = snappedf(float(w.get("load_frac")), 0.01)
+		log_file.store_line(JSON.stringify(lrec))
+		log_file.flush()
 	if w and (w.building or not w.loaded or w.time < 1.0):
 		# (the battle is still being built (or, joining, still coming in from the
 		# host), or has only just been: leave its costs for later)
@@ -241,9 +300,9 @@ func _process(_dt: float) -> void:
 	var rcpu := _rcpu
 	var gpu := _gpu
 	if measuring and Engine.get_process_frames() % RENDER_TIME_EVERY == 0:
-		var rid := get_viewport().get_viewport_rid()
-		rcpu = RenderingServer.viewport_get_measured_render_time_cpu(rid)
-		gpu = RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		request_render_times(get_viewport().get_viewport_rid())
+		rcpu = render_cpu_ms
+		gpu = render_gpu_ms
 		_rcpu = rcpu
 		_gpu = gpu
 	f_ms[_fi] = ms
@@ -260,6 +319,7 @@ func _process(_dt: float) -> void:
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	if log_file != null and w:
 		_log_second(w, ms, comp - _compiles0)
+		_tally_frame(w, ms, view)
 	if hitch:
 		_hitch(w, ms, sim, view, rcpu, gpu, ticks, comp - _compiles0, errs - _errors0, nodes - _nodes0)
 		_fview.clear()
@@ -294,6 +354,8 @@ func _take(w: Node3D, ticks: int, hitch: bool) -> void:
 			continue
 		w.vprof[k] = 0
 		_acc[k] = int(_acc.get(k, 0)) + us
+		if ticks >= 0 and log_file != null:
+			_tally_view(k, us / 1000.0, float(w.time))
 		if ticks >= 0 and detail:
 			var vk: Vector2 = view_peaks.get(k, Vector2.ZERO)
 			if us / 1000.0 >= vk.x or _now_s - vk.y > PEAK_S:
@@ -396,6 +458,45 @@ func _hitch(w: Node3D, ms: float, sim: float, view: float, rcpu: float, gpu: flo
 	hitches.append(h)
 	if hitches.size() > HITCH_KEEP:
 		hitches.pop_front()
+
+
+func _tally_view(k: String, ms: float, t: float) -> void:
+	var a: Array = _tally.get(k, [])
+	if a.is_empty():
+		a = [0.0, 0.0, 0]
+		_tally[k] = a
+	if ms > float(a[0]):
+		a[0] = ms
+		a[1] = t
+	if ms > SPIKE_MS:
+		a[2] = int(a[2]) + 1
+
+
+## Mats.readbacks (by its file: this compiles before the game's classes do).
+static var _mats: GDScript = null
+
+
+static func _readbacks_now() -> int:
+	if _mats == null:
+		_mats = load("res://scripts/game/rendering/mats.gd")
+	return int(_mats.get("readbacks"))
+
+
+func _tally_frame(w: Node3D, ms: float, view: float) -> void:
+	var t := float(w.time)
+	if _tally_t.x < 0.0:
+		_tally_t.x = t
+		_readbacks0 = _readbacks_now()
+	_tally_t.y = t
+	_readbacks_out = _readbacks_now() - _readbacks0
+	_tally_frames += 1
+	if view > _tally_view_worst.x:
+		_tally_view_worst = Vector2(view, t)
+	if ms > _tally_frame_worst.x:
+		_tally_frame_worst = Vector2(ms, t)
+	for over: int in _tally_over:
+		if ms > over:
+			_tally_over[over] += 1
 
 
 ## (--hitch-log) Sums a second of frames into one line: battle time, frames,

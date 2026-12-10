@@ -991,9 +991,9 @@ static func _mortar(rng: RandomNumberGenerator) -> Mesh:
 		var o2 := outer[(j * 2 + 2) % n]
 		var i0 := inner[j]
 		var i1 := inner[(j + 1) % BOLLARD_SIDES]
-		VehicleProfiles._tri(vs, ns, o0, o1, i0, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
-		VehicleProfiles._tri(vs, ns, o1, i1, i0, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
-		VehicleProfiles._tri(vs, ns, o1, o2, i1, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
+		VehicleProfiles.tri(vs, ns, o0, o1, i0, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
+		VehicleProfiles.tri(vs, ns, o1, i1, i0, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
+		VehicleProfiles.tri(vs, ns, o1, o2, i1, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
 	return Res.triangles(vs, ns)
 
 
@@ -1152,7 +1152,7 @@ static func _bucket(wear: Dictionary, kind: String, col: Color) -> Array:
 static func _wear_tri(into: Array, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
 	var vs: PackedVector3Array = into[2]
 	var ns: PackedVector3Array = into[3]
-	VehicleProfiles._tri(vs, ns, a, b, c, n, n, n, n)
+	VehicleProfiles.tri(vs, ns, a, b, c, n, n, n, n)
 	into[2] = vs
 	into[3] = ns
 
@@ -1244,8 +1244,8 @@ static func _wrap_rows(rows: Array, r: float) -> ArrayMesh:
 			var nc := Vector3(cos(tc), 0, -sin(tc))
 			var nd := Vector3(cos(td), 0, -sin(td))
 			var f := _facet_out(posmod(i, BOLLARD_SIDES))
-			VehicleProfiles._tri(vs, ns, a, bb, c, na, nb, nc, f)
-			VehicleProfiles._tri(vs, ns, a, c, d, na, nc, nd, f)
+			VehicleProfiles.tri(vs, ns, a, bb, c, na, nb, nc, f)
+			VehicleProfiles.tri(vs, ns, a, c, d, na, nc, nd, f)
 	return Res.triangles(vs, ns)
 
 
@@ -1286,8 +1286,8 @@ static func _band(key: String, spans: Array) -> ArrayMesh:
 			var d := n1 * r + Vector3(0, s[3], 0)
 			var e := n0 * r + Vector3(0, s[3], 0)
 			var f := (n0 + n1).normalized()
-			VehicleProfiles._tri(vs, ns, a, c, d, n0, n1, n1, f)
-			VehicleProfiles._tri(vs, ns, a, d, e, n0, n1, n0, f)
+			VehicleProfiles.tri(vs, ns, a, c, d, n0, n1, n1, f)
+			VehicleProfiles.tri(vs, ns, a, d, e, n0, n1, n0, f)
 	var am := Res.triangles(vs, ns)
 	_bollard_bands[key] = am
 	return am

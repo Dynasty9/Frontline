@@ -11,20 +11,66 @@ static var _atlas: Texture2DArray
 
 static func atlas_texture() -> Texture2DArray:
 	if _atlas == null:
-		var source := preload("res://assets/foliage/fir_impostor.png").get_image()
-		if source.is_compressed():
-			source.decompress()
 		var images: Array[Image] = []
-		for row in 5:
-			for column in 4:
-				var tile := source.get_region(Rect2i(column * 256, row * 256, 256, 256))
-				tile.fix_alpha_edges()
-				tile.generate_mipmaps()
-				images.append(tile)
+		if _atlas_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_atlas_task)
+			_atlas_task = -1
+			images = _atlas_slot[0]
+		else:
+			images = _atlas_images()
 		_atlas = Texture2DArray.new()
 		var error := _atlas.create_from_images(images)
 		assert(error == OK, "Distant tree atlas layers must share size and mipmaps")
 	return _atlas
+
+
+## The atlas's layers: the impostor sheet cut into tiles, their edges bled
+## and mipmapped (a fifth of a second, or more, of the frame the woods came
+## in, the first battle): the menu has them made on a worker (warm_atlas).
+static var _atlas_task := -1
+static var _atlas_slot: Array = [[] as Array[Image]]
+
+
+static func _atlas_images() -> Array[Image]:
+	return _atlas_images_of(_atlas_source())
+
+
+## The impostor sheet, read back (on the main thread).
+static func _atlas_source() -> Image:
+	return (load("res://assets/foliage/fir_impostor.png") as Texture2D).get_image()
+
+
+## (the menu, a frame at a time) True once the atlas is made.
+static func warm_atlas() -> bool:
+	if _atlas != null:
+		return true
+	if OS.has_feature("nothreads"):
+		atlas_texture()
+		return true
+	if _atlas_task < 0:
+		# (read back here, on the main thread; the cutting goes to the worker)
+		var source := _atlas_source()
+		var slot := _atlas_slot
+		_atlas_task = WorkerThreadPool.add_task(func() -> void: slot[0] = DistantForest._atlas_images_of(source), false, "Distant tree atlas")
+		return false
+	if not WorkerThreadPool.is_task_completed(_atlas_task):
+		return false
+	atlas_texture()
+	return true
+
+
+static func _atlas_images_of(source: Image) -> Array[Image]:
+	if source.is_compressed():
+		source.decompress()
+	var images: Array[Image] = []
+	for row in 5:
+		for column in 4:
+			var tile := source.get_region(Rect2i(column * 256, row * 256, 256, 256))
+			tile.fix_alpha_edges()
+			tile.generate_mipmaps()
+			images.append(tile)
+	return images
+
 
 ## `lowland`: the farmland round a map with no mountains, where the woods stand
 ## back from the boundary behind a ragged edge rather than one straight line.

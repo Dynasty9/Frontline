@@ -113,11 +113,6 @@ static func _glacis_grille(k: VehicleModels, p: Node3D, x: float, w: float, a: V
 	VehicleFittings.grille(k, p, Vector3(x, mid.y, mid.x), Vector2(w, d.length() * (t1 - t0)), Vector3(atan2(d.x, d.y) + PI, 0, 0), mat, col, count, false, 4)
 
 
-## A cylinder placed in a local frame t (a part group turned as one).
-static func _tc(k: VehicleModels, p: Node3D, t: Transform3D, r0: float, r1: float, h: float, lp: Vector3, lr: Vector3, mat: String, col: Variant = null, segs := 12, shadow := true) -> Variant:
-	return k._cyl(p, r0, r1, h, t * lp, (t.basis * Basis.from_euler(lr)).get_euler(), mat, col, segs, shadow)
-
-
 ## A rectangular convoy-light cluster set in a housing, facing -Z (or +Z
 ## with face = 1), with a two-bar guard in front: the headlamp insert beside
 ## its amber indicator, or at the rear the red tail lens beside the amber one.
@@ -158,7 +153,6 @@ static func _jerrycan(k: VehicleModels, p: Node3D, pos: Vector3, col: Color, yaw
 	VehicleFittings.jerrycan(k, p, pos + Vector3(0, 0.23, 0), col, Vector3(0, yaw, 0))
 
 
-
 ## A rubber-tyred road wheel (twin discs with the guide gap between them) on
 ## a spinning pivot, the disc painted like the hull.
 static func _road_wheel(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null) -> Node3D:
@@ -173,7 +167,6 @@ static func _idler(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float
 ## A toothed drive sprocket on a spinning pivot.
 static func _sprocket(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float, mat: String, col: Variant = null) -> Node3D:
 	return VehicleWheels.sprocket(k, p, pos, r, w, mat, col, 8, true)
-
 
 
 ## A track: a belt of link plates round the convex hull of its wheels (each
@@ -401,7 +394,6 @@ static func _coax_port(k: VehicleModels, p: Node3D, at: Vector3, radius: float) 
 static func _slats(k: VehicleModels, p: Node3D, c: Vector3, l: float, h: float, along_x: bool, gap := 0.17, mat := "gunmetal_w", col: Variant = null) -> void:
 	var axis := Vector3.RIGHT if along_x else Vector3.BACK
 	VehicleMounts.slats(k, p, c - axis * l * 0.5 - Vector3.UP * h * 0.5, c + axis * l * 0.5 - Vector3.UP * h * 0.5, h, gap, true, mat, col, mat, col)
-
 
 
 ## A track set on one side: road wheels, sprocket, idler, return rollers and

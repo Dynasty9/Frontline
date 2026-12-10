@@ -155,10 +155,24 @@ func apply_preset(p: String, persist := true) -> void:
 	for k in PRESETS[p]:
 		v[k] = PRESETS[p][k]
 	v.light_probes = mini(int(PROBE_PRESETS.get(p, 2)), 1) if OS.has_feature("web") else int(PROBE_PRESETS.get(p, 2))
+	if persist:
+		v.scale = minf(float(v.scale), dense_scale())
 	apply_global()
 	if persist:
 		save()
 	changed.emit()
+
+
+## The render scale a player's preset starts at on a Retina screen: half, so a
+## Mac draws its battle in as many pixels as a PC with the same size of window
+## (macOS doubles every point, and at full scale a MacBook's graphics chip
+## filled four times a PC's pixels: 10 frames a second on High where half
+## scale holds 30), upscaled to the screen. 1 elsewhere. The player can raise
+## it again (Render scale); a test run's preset keeps its own.
+static func dense_scale() -> float:
+	if not OS.has_feature("macos") or DisplayServer.get_name() == "headless":
+		return 1.0
+	return 0.5 if DisplayServer.screen_get_scale(DisplayServer.window_get_current_screen()) >= 1.75 else 1.0
 
 
 ## Effect density multiplier for particle systems.
@@ -235,9 +249,11 @@ func _process(dt: float) -> void:
 			_set_scale(vp, clampf(float(v.scale), 0.5, 1.0))  # (back to the player's own)
 	if not want:
 		return
-	# (read only now and then: each read waits for the renderer, PerfProbe.RENDER_TIME_EVERY)
+	# (the renderer's own thread reads it, so the main thread never waits for
+	# it: PerfProbe.request_render_times; the probe asks every few frames)
 	if Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
-		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+		PerfProbe.request_render_times(rid)
+		var gpu := PerfProbe.render_gpu_ms
 		if gpu > 0.0:
 			_dyn_gpu = gpu if _dyn_gpu <= 0.0 else lerpf(_dyn_gpu, gpu, 1.0 - pow(0.9, PerfProbe.RENDER_TIME_EVERY))
 	if _dyn_gpu <= 0.0:
@@ -265,11 +281,29 @@ func _set_scale(vp: Viewport, sc: float) -> void:
 	vp.scaling_3d_scale = sc
 	var up := 0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else int(v.upscaler)
 	if up == 2:
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2  # FSR 2 brings its own temporal AA
+		# FSR 2 brings its own temporal AA (MetalFX's temporal upscaler isn't
+		# used in its place: it smeared moving men into streaks, and at half a
+		# Retina screen's scale it hung the game)
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	elif up == 1 and sc < 0.99:
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if metalfx() else Viewport.SCALING_3D_MODE_FSR
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+
+
+## The Upscaler setting's names, as this computer has them.
+func upscaler_labels() -> Array:
+	return ["Bilinear", "Apple MetalFX" if metalfx() else LABELS.upscaler[1], LABELS.upscaler[2]]
+
+
+## Whether a Mac's own upscaler (Apple's MetalFX, spatial: made for its
+## graphics chips) takes FSR 1's place. (FL_NO_METALFX=1: FSR 1 all the same,
+## to compare.)
+func metalfx() -> bool:
+	if RenderingServer.get_current_rendering_driver_name() != "metal" or OS.has_environment("FL_NO_METALFX"):
+		return false
+	var rd := RenderingServer.get_rendering_device()
+	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL)
 
 
 ## Each volume slider sets its bus. The slider is squared on the way to

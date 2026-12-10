@@ -181,9 +181,7 @@ func _process(_dt: float) -> void:
 # --- rows ------------------------------------------------------------------------------------
 
 func _section(parent: Control, text: String) -> void:
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	parent.add_child(gap)
+	parent.add_child(UiKit.spacer(4))
 	parent.add_child(UiKit.header(text))
 
 

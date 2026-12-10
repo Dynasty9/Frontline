@@ -373,7 +373,7 @@ func _flip() -> void:
 		# (the GPU's time a frame each way, leaving out each block's first
 		# frames; and the medians, which other programs' bursts don't drag about)
 		if _ab_n[0] > 0 and _ab_n[1] > 0:
-			print("AIR FLIP gpu: off %.3f ms (%d frames), on %.3f ms (%d frames); medians off %.3f, on %.3f" % [_ab_sum[0] / _ab_n[0], _ab_n[0], _ab_sum[1] / _ab_n[1], _ab_n[1], _median(_flip_gpu[0]), _median(_flip_gpu[1])])
+			print("AIR FLIP gpu: off %.3f ms (%d frames), on %.3f ms (%d frames); medians off %.3f, on %.3f" % [_ab_sum[0] / _ab_n[0], _ab_n[0], _ab_sum[1] / _ab_n[1], _ab_n[1], Defs.median(_flip_gpu[0]), Defs.median(_flip_gpu[1])])
 		if shadow and shadow.gpu_n > 0:
 			print("AIR FLIP smoke shadow map gpu: %.3f ms (%d frames)" % [shadow.gpu_sum / shadow.gpu_n, shadow.gpu_n])
 		get_tree().quit()
@@ -391,14 +391,6 @@ func _flip() -> void:
 	if n % _flip_block == 0:
 		_show(state)
 		print("AIR FLIP %s %d" % ["on" if state == 1 else "off", n])
-
-
-static func _median(a: Array) -> float:
-	if a.is_empty():
-		return 0.0
-	var s := a.duplicate()
-	s.sort()
-	return float(s[s.size() >> 1])
 
 
 ## A blast (fx.gd's _explode): smoke and dust in the grid, and close up a

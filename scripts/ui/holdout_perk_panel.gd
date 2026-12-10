@@ -19,18 +19,18 @@ func _init() -> void:
 	v.add_theme_constant_override("separation", 0)
 	add_child(v)
 	v.add_child(UiKit.caps("Holdout", 12, UiKit.ACCENT))
-	v.add_child(_gap(18))
+	v.add_child(UiKit.spacer(18))
 	v.add_child(UiKit.header("Perk trees"))
-	v.add_child(_gap(10))
+	v.add_child(UiKit.spacer(10))
 	var intro := UiKit.label("Every run earns command points: for each wave held, each named enemy destroyed, and for winning, more on the harder levels. Spend them here between runs. Each side has its own.", 13, UiKit.DIM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size = Vector2(520, 0)
 	v.add_child(intro)
-	v.add_child(_gap(12))
+	v.add_child(UiKit.spacer(12))
 	_seg = UiSeg.make(["Coalition", "Rebels"], side)
 	_seg.changed.connect(func(i: int) -> void: side = i; refresh())
 	v.add_child(_seg)
-	v.add_child(_gap(14))
+	v.add_child(UiKit.spacer(14))
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 10)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -51,13 +51,6 @@ func _init() -> void:
 		refresh())
 	row.add_child(reset)
 	v.add_child(row)
-
-
-func _gap(h: float) -> Control:
-	var g := Control.new()
-	g.custom_minimum_size = Vector2(0, h)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return g
 
 
 func open(s: int) -> void:
@@ -102,7 +95,7 @@ func refresh() -> void:
 	bv.add_child(r2)
 	head.add_child(bv)
 	_body.add_child(head)
-	_body.add_child(_gap(4))
+	_body.add_child(UiKit.spacer(4))
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 22)
 	_body.add_child(cols)

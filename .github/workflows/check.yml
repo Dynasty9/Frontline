@@ -89,3 +89,42 @@ jobs:
       - name: Tests
         working-directory: tests
         run: GODOT=~/godot/godot node run.mjs --shard=${{ matrix.shard }}/4
+
+  # A battle's worst frames held to a budget (tests/hitch-guard.test.mjs,
+  # tests/hitch-budget.json): a job of its own, since a timing needs a machine
+  # with nothing else running on it (the shards run several games at once).
+  hitch-guard:
+    name: Hitch guard (worst frames in a battle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/changelog/
+            !/docs/
+            !/web/
+            !/design/
+            !/installer/
+      - uses: ./.github/actions/godot
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Virtual screen
+        run: command -v xvfb-run || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null)
+
+      - name: Hitch guard
+        working-directory: tests
+        run: FL_HITCH_GUARD=1 FL_HITCH_LOG=$RUNNER_TEMP/hitch.jsonl GODOT=~/godot/godot node --test hitch-guard.test.mjs
+
+      - name: Keep the hitch log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitch-log
+          path: ${{ runner.temp }}/hitch*.jsonl

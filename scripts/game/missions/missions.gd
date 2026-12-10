@@ -37,7 +37,7 @@ static func survey(world: World) -> Dictionary:
 		f.ponds.append(pd.c)
 	f["fobs"] = []
 	for st in world.structures:
-		if st.skind == "fob":
+		if st.skind == StructureKind.FOB:
 			f.fobs.append(st)
 	if OS.has_environment("FL_DEBUG_MISSION"):
 		print("SURVEY town=%s" % str(f.town.round()))
@@ -180,11 +180,11 @@ func _houses(w: World, c: Vector3, r: float, roofed := true) -> Array:
 	var roofs := {}
 	if roofed:
 		for st in w.structures:
-			if st.skind == "roof" and Defs.flat(st.position - c).length() < r + 2.0:
+			if st.skind == StructureKind.ROOF and Defs.flat(st.position - c).length() < r + 2.0:
 				roofs[Vector2i(roundi(st.position.x * 4.0), roundi(st.position.z * 4.0))] = true
 	var out := []
 	for st in w.structures:
-		if st.skind == "floor" and Defs.flat(st.position - c).length() < r:
+		if st.skind == StructureKind.FLOOR and Defs.flat(st.position - c).length() < r:
 			if roofed and not roofs.has(Vector2i(roundi(st.position.x * 4.0), roundi(st.position.z * 4.0))):
 				continue
 			out.append(st)

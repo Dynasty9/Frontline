@@ -190,10 +190,15 @@ export class Lobbies {
 		const l = this.byId.get(id);
 		if (!l) return null;
 		const ep = stunEndpoint(body, seenIp);
-		if (ep && l.joins.length < 16) {
-			l.joins.push(ep);
-			this.wake(l);
-		}
+		if (ep && l.joins.length < 16) l.joins.push(ep);
+		// A player behind the host's own router connects to its LAN address
+		// (connectTo), from theirs. The host's game punches towards that too:
+		// its computer's firewall lets in what answers a packet it sent, and a
+		// LAN player's packets come from their LAN address, not the router's.
+		const lan = String(body?.lan ?? '');
+		const lanPort = portIn(body?.lan_port);
+		if (seenIp === l.ip && l.lan && isPrivateV4(lan) && lanPort && l.joins.length < 16) l.joins.push({ ip: lan, port: lanPort });
+		if (l.joins.length) this.wake(l);
 		return { connect: this.connectTo(l, seenIp), lobby: this.view(l) };
 	}
 

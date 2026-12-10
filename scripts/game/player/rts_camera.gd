@@ -571,7 +571,7 @@ func _roof_lift(p: Vector3) -> float:
 		if not ROOFED.has(st.skind):
 			continue
 		var top := st.position.y + st._vis_height() + ROOF_CLEAR
-		if st.skind == "roof":
+		if st.skind == StructureKind.ROOF:
 			top += minf(st.foot.x, st.foot.y) * 0.75  # (a pitched roof's ridge stands over its eaves)
 		if top - p.y <= lift:
 			continue

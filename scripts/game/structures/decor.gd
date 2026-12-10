@@ -167,17 +167,27 @@ var _cur_key := Vector2i.ZERO
 var _cur_node: Node3D
 var _cur_i := 0  # the next of its pieces to make
 var _cur_wires := PackedVector3Array()  # the wires between the poles, kept aside meanwhile
+var _cur_old: Node3D = null  # the chunk it takes over from once it's whole (one built again)
+var _cur_skipped := {}  # its pieces left out as fallen (entry index -> true)
+# Once the battle is on, a chunk's pieces are laid out in slices of time
+# (SlicedBuild), the chunk kept off the scene till it's whole: a single fence
+# bay of barbed wire and scrap, or of security fencing, was 40-90 ms of one
+# frame on the PC (Tracy), and no budget can split a piece from outside it.
+var _cur_slice: SlicedBuild = null
 
 
 func _chunk_begin(key: Vector2i) -> void:
 	# (a chunk new to the view once the battle is on is kept out of sight till
-	# it's whole, then faded in: a damaged one built again just takes over)
+	# it's whole, then faded in: a damaged one built again is built out of
+	# sight too, a frame's worth at a time, the old one standing meanwhile,
+	# and takes over from it in one frame once it's whole)
 	_cur_fade = not _chunks.has(key) and world != null and world.loaded and StructureView._fade_on
-	if _chunks.has(key):
-		(_chunks[key] as Node3D).queue_free()
+	_cur_old = _chunks.get(key) as Node3D
+	_cur_skipped = {}
 	var n := Node3D.new()
-	n.visible = not _cur_fade
-	add_child(n)
+	n.visible = not _cur_fade and _cur_old == null
+	if not _slices():
+		add_child(n)  # (else once it's whole: see _cur_slice)
 	_chunks[key] = n
 	_glow = SurfaceTool.new()
 	_glow.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -205,29 +215,40 @@ func _chunk_run(until: int) -> bool:
 	while not _cur_steps.is_empty():
 		if until >= 0 and Time.get_ticks_usec() >= until:
 			return false
-		(_cur_steps.pop_front() as Callable).call()
+		Mats.steps_block = until < 0
+		var st := Time.get_ticks_usec()
+		var done: Variant = (_cur_steps.front() as Callable).call()
+		Mats.steps_block = false
+		if _debug and Time.get_ticks_usec() - st > 8000:
+			print("DECOR slow step %.1f ms %s" % [(Time.get_ticks_usec() - st) / 1000.0, (_cur_steps.front() as Callable).get_method()])
+		if done is bool and not done:
+			return false  # (its mesh is being made on a worker: Mats.MeshJob)
+		_cur_steps.pop_front()
 		if _cur_steps.is_empty():
 			_cur_open = false
 			_cur_node = null
+			if n.get_parent() == null:
+				add_child(n)
 			_chunk_lights[key] = _lights
+			if is_instance_valid(_cur_old):
+				_cur_old.queue_free()
+				n.visible = true
+			_cur_old = null
 			if _cur_fade:
 				_fade_in(n)
+			_launch_held(key)
 			return true
-	while _cur_i < items.size():
-		if until >= 0 and Time.get_ticks_usec() >= until:
+	if until >= 0 and Time.get_ticks_usec() >= until:
+		return false
+	if _cur_slice != null or (until >= 0 and _cur_i < items.size() and n.get_parent() == null and _slices()):
+		if _cur_slice == null:
+			_cur_slice = SlicedBuild.new(_lay_out.bind(n, items))
+		if not _cur_slice.slice(maxi(until - Time.get_ticks_usec(), 500) if until >= 0 else -1):
 			return false
-		var i: int = items[_cur_i]
-		_cur_i += 1
-		var e: Array = _entries[i]
-		if e[5]:
-			continue
-		var h := Node3D.new()
-		h.position = e[1]
-		h.rotation.y = e[2]
-		n.add_child(h)
-		_at = Transform3D.IDENTITY * h.transform
-		rng.seed = piece_seed(i)  # the same look every rebuild
-		_make(h, e[0], e[3])
+		_cur_slice = null
+	_lay_out(n, items, until)
+	if _cur_i < items.size():
+		return false
 	# The pieces are all laid out: their merged meshes follow, a step at a
 	# time against the same clock (a chunk's merging and shadow proxy, done at
 	# once, were 30-80 ms frames in a battle in Tracy)
@@ -253,6 +274,42 @@ func _chunk_run(until: int) -> bool:
 			gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.add_child(gm))
 	return _chunk_run(until)
+
+
+## The begun chunk's pieces laid out, from the next on, till the clock
+## reads `until` (-1: all of them; in slices, SlicedBuild hands back
+## meanwhile at its own points).
+func _lay_out(n: Node3D, items: Array, until := -1) -> void:
+	while _cur_i < items.size():
+		if until >= 0 and Time.get_ticks_usec() >= until:
+			return
+		var i: int = items[_cur_i]
+		_cur_i += 1
+		var e: Array = _entries[i]
+		if e[5]:
+			_cur_skipped[i] = true
+			continue
+		var h := Node3D.new()
+		h.position = e[1]
+		h.rotation.y = e[2]
+		n.add_child(h)
+		_at = Transform3D.IDENTITY * h.transform
+		rng.seed = piece_seed(i)  # the same look every rebuild
+		var pt := Time.get_ticks_usec()
+		_make(h, e[0], e[3])
+		if _debug and Time.get_ticks_usec() - pt > 8000 and _cur_slice == null:
+			print("DECOR slow piece %.1f ms %s" % [(Time.get_ticks_usec() - pt) / 1000.0, e[0]])
+
+
+## Whether pieces are laid out in slices now (see _cur_slice).
+func _slices() -> bool:
+	return world != null and world.loaded and not world.srv and SlicedBuild.allowed()
+
+
+func _exit_tree() -> void:
+	if _cur_slice != null:
+		_cur_slice.finish()
+		_cur_slice = null
 
 
 ## A chunk's fine stones fade out a little way off (once they're made).
@@ -320,6 +377,7 @@ var _chunk_hi := {}
 const LOADING_BUDGET_US := 12000  # a frame's building behind the loading screen (StructureView's)
 const VISIBLE_BUDGET_US := 6000  # of chunks in view
 const IDLE_BUDGET_US := 2000  # of the rest
+const REBUILD_BUDGET_US := 4000  # of damaged chunks built again
 
 
 ## A frame's building while the battle loads: StructureView's share, till
@@ -408,9 +466,38 @@ func _build_some() -> void:
 		_apply_mood_chunk(_cur_key)
 
 
+## A frame's worth of building the damaged chunks again, out of sight; each
+## takes over from its old self once it's whole (see _chunk_begin).
+func _rebuild_some() -> void:
+	var until := Time.get_ticks_usec() + REBUILD_BUDGET_US
+	while true:
+		if not _cur_open:
+			if _dirty.is_empty():
+				return
+			var key: Vector2i = _dirty.keys()[0]
+			_dirty.erase(key)
+			if _todo.has(key) or not _chunk_items.has(key):
+				continue  # (one not built yet is built without what fell, in its turn)
+			_chunk_begin(key)
+		if not _chunk_run(until):
+			return
+		_todo.erase(_cur_key)
+		_apply_mood_chunk(_cur_key)
+		if Time.get_ticks_usec() >= until:
+			return
+
+
 func _lens(h: Node3D, size: Vector3, p: Vector3) -> void:
 	var xf: Transform3D = h.transform * Transform3D(Basis.IDENTITY, p)
-	_glow.append_from(Res.box(size), 0, xf)
+	# (the box's triangles as Mats keeps them on the CPU: SurfaceTool.append_from
+	# read the box back from the renderer, 20-30 ms a street lamp in a battle)
+	var flat: Array = Mats._flat(Res.box(size), 0)
+	var points: PackedVector3Array = flat[0]
+	var normals: PackedVector3Array = flat[1]
+	var nb := xf.basis.inverse().transposed()
+	for i in points.size():
+		_glow.set_normal((nb * normals[i]).normalized())
+		_glow.add_vertex(xf * points[i])
 	_glow_n += 1
 	_lights.append(xf.origin + Vector3(0, -0.25, 0))
 
@@ -449,14 +536,23 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	var e: Array = _entries[i]
 	if e[5]:
 		return
-	_finish_open()
 	e[5] = true
-	if not _todo.has(e[4]):
-		_dirty[e[4]] = true  # (one still to be built is built without it)
+	var key: Vector2i = e[4]
+	if not _todo.has(key) or (_cur_open and _cur_key == key):
+		_dirty[key] = true  # (one still to be built is built without it)
 	var kind: String = e[0]
 	world.stat("decor_down")
-	# the piece itself falls under physics
+	# the piece itself falls under physics, built from chunk tools of its
+	# own (a chunk part built keeps its own, and goes on from where it was)
 	if world.phys:
+		var keep_bake := _bake
+		var keep_fine := _fine_bake
+		var keep_glow := _glow
+		var keep_glow_n := _glow_n
+		var keep_lights := _lights
+		var keep_at := _at
+		var keep_seed := rng.seed
+		var keep_state := rng.state
 		var h := Node3D.new()
 		add_child(h)
 		rng.seed = piece_seed(i)
@@ -466,13 +562,21 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 		var keep := _wires
 		_wires = PackedVector3Array()
 		_bake = Mats.Bake.new(true)
+		_fine_bake = _bake
 		_at = Transform3D.IDENTITY
 		_make(h, kind, e[3])
 		_bake.commit(h)
-		_bake = null
 		if not _wires.is_empty():
 			h.add_child(_lines_mi(_wires))  # built at the origin, like the piece
 		_wires = keep
+		_bake = keep_bake
+		_fine_bake = keep_fine
+		_glow = keep_glow
+		_glow_n = keep_glow_n
+		_lights = keep_lights
+		_at = keep_at
+		rng.seed = keep_seed
+		rng.state = keep_state
 		var xf := Transform3D(Basis(Vector3.UP, float(e[2])), e[1])
 		var spec: Array = BREAKABLE[kind]
 		var sz: Vector3 = spec[0]
@@ -483,7 +587,16 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 		var spin := dir.cross(Vector3.UP) * (-1.6 if tall else randf_range(-6.0, 6.0))
 		if tall:
 			vel = dir * 1.5 + Vector3.UP * 0.5
-		world.phys.prop(h, xf, vel, spin, sz, float(spec[1]))
+		var fall := [i, h, xf, vel, spin, sz, float(spec[1])]
+		if _chunks.has(key):
+			# (its chunk still draws it standing, till the chunk built again
+			# without it takes over: it falls then, not alongside its double)
+			h.visible = false
+			if not _held.has(key):
+				_held[key] = []
+			(_held[key] as Array).append(fall)
+		else:
+			_fall(fall)
 	# poles take their wires with them
 	if kind == "pole":
 		var pp: Vector3 = e[1]
@@ -495,7 +608,45 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 				wi.append(true)
 				changed = true
 		if changed:
-			_build_wires()
+			if _cur_open:
+				# (the network's wires are kept aside while a chunk is built,
+				# its clotheslines in _wires: see _chunk_begin)
+				var clotheslines := _wires
+				_build_wires()
+				_cur_wires = _wires
+				_wires = clotheslines
+			else:
+				_build_wires()
+
+
+## Fallen pieces waiting for their chunk to be built again without them:
+## chunk key -> [[entry index, model, where it stood, velocity, spin, size, mass]...].
+var _held := {}
+
+
+func _fall(f: Array) -> void:
+	var h: Node3D = f[1]
+	if not is_instance_valid(h):
+		return
+	h.visible = true
+	world.phys.prop(h, f[2], f[3], f[4], f[5], f[6])
+
+
+## The chunk built again: what it left out falls now.
+func _launch_held(key: Vector2i) -> void:
+	var waiting: Array = _held.get(key, [])
+	if waiting.is_empty():
+		return
+	var rest: Array = []
+	for f: Array in waiting:
+		if _cur_skipped.has(f[0]):
+			_fall(f)
+		else:
+			rest.append(f)  # (fell after this build had laid it out: the next one)
+	if rest.is_empty():
+		_held.erase(key)
+	else:
+		_held[key] = rest
 
 
 func _process(dt: float) -> void:
@@ -521,15 +672,10 @@ func _process_inner(dt: float) -> void:
 			var ms := (Time.get_ticks_usec() - t0) / 1000.0
 			if ms > 8.0:
 				print("DECOR slow frame %.1f ms at %.1f s (%d chunks to go)" % [ms, float(world.time), _todo.size()])
-	# rebuild a couple of damaged chunks a frame
-	var n := 0
-	for key in _dirty.keys():
-		if n >= 2:
-			break
-		_dirty.erase(key)
-		_build_chunk(key)
-		_apply_mood_chunk(key)
-		n += 1
+	# damaged chunks built again, a frame's worth at a time (a couple of
+	# whole chunks a frame were 20-60 ms frames when shells fell in a town)
+	if not _dirty.is_empty() or (_cur_open and _cur_old != null):
+		_rebuild_some()
 	# vehicles flatten what they drive over
 	_veh_t -= dt
 	if _veh_t <= 0.0 and world:
