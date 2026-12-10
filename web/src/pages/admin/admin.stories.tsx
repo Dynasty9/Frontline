@@ -336,7 +336,8 @@ export const Player: Story = {
     await expect(canvas.getByRole("button", { name: "Rename…" })).toBeDisabled()
     await userEvent.click(canvas.getByRole("button", { name: "Unhide" }))
     const dialog = await within(document.body).findByRole("dialog")
-    await expect(within(dialog).getByText(/come back/)).toBeVisible()
+    // (the dialog fades in: wait for it rather than catch it half way)
+    await waitFor(() => expect(within(dialog).getByText(/come back/)).toBeVisible())
     await userEvent.click(within(dialog).getByRole("button", { name: "Unhide" }))
     await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull(), { timeout: 3000 })
   },
@@ -352,7 +353,7 @@ export const Lobbies: Story = {
     await expect(await canvas.findByText("Lobby spam")).toBeVisible()
     await userEvent.click(canvas.getAllByRole("button", { name: "Take down…" })[0])
     const dialog = await within(document.body).findByRole("dialog")
-    await expect(within(dialog).getByText(/can't list a battle again for 15 minutes/)).toBeVisible()
+    await waitFor(() => expect(within(dialog).getByText(/can't list a battle again for 15 minutes/)).toBeVisible())
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
   },
 }
