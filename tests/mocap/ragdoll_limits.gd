@@ -47,8 +47,8 @@ func _ready() -> void:
 		if arg.begins_with("--impact-at="): impact_at = float(arg.get_slice("=", 1))
 		if arg.begins_with("--impact-kind="): impact_kind = int(arg.get_slice("=", 1))
 	if sample_pose == "rifle_run":
-		load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-		native_driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+		native_driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 		native_driver.setup(soldier)
 		native_driver.advance(0.0, Vector3.ZERO, false, true)
 	elif sample_pose in ["gameplay_prone", "gameplay_crouch", "gameplay_lean", "gameplay_peek"]:
@@ -58,8 +58,8 @@ func _ready() -> void:
 		soldier.bind_procedural(proxy)
 		proxy.root.hide()
 		proxy.skinned = soldier
-		load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-		proxy.rifle_driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+		proxy.rifle_driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 		proxy.rifle_driver.setup(soldier)
 		unit = Soldier.new()
 		unit.model = proxy
@@ -68,7 +68,7 @@ func _ready() -> void:
 		for child in get_children():
 			if child is StaticBody3D: child.collision_layer = PhysicsFx.L_GROUND
 	elif sample_pose == "prone":
-		load("res://scripts/game/mixamo_clips.gd").install(soldier)
+		load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier)
 		var clip := "mixamo_transition__Rifle_Kneel_To_Prone"
 		soldier.native_player.play(clip)
 		soldier.native_player.seek(1.9, true)
@@ -135,13 +135,13 @@ func _physics_process(dt: float) -> void:
 			mass_center += body.get_child(0).global_position * body.mass
 			total_mass += body.mass
 		mass_center /= total_mass
-		for name in soldier.ragdoll.bodies:
-			var body: RigidBody3D = soldier.ragdoll.bodies[name]
-			var spin: Vector3 = soldier.limb_spin.get(name, Vector3.ZERO)
-			var expected: Vector3 = soldier.last_velocity + soldier.limb_velocity.get(name, Vector3.ZERO) + spin.cross(body.global_basis * body.get_child(0).position)
-			if impact_kind != 2: expected += impulse * (1.0 if impact_kind == 1 or name == "Spine2" else 0.15)
+		for nm in soldier.ragdoll.bodies:
+			var body: RigidBody3D = soldier.ragdoll.bodies[nm]
+			var spin: Vector3 = soldier.limb_spin.get(nm, Vector3.ZERO)
+			var expected: Vector3 = soldier.last_velocity + soldier.limb_velocity.get(nm, Vector3.ZERO) + spin.cross(body.global_basis * body.get_child(0).position)
+			if impact_kind != 2: expected += impulse * (1.0 if impact_kind == 1 or nm == "Spine2" else 0.15)
 			if impact_kind == 1: expected += (Vector3.UP.cross(impulse) * 0.35).cross(body.get_child(0).global_position - mass_center)
-			assert(soldier.ragdoll.bodies[name].linear_velocity.is_equal_approx(expected), "Death kind lost before body initialization: " + name)
+			assert(soldier.ragdoll.bodies[nm].linear_velocity.is_equal_approx(expected), "Death kind lost before body initialization: " + nm)
 			if impact_kind != 1: assert(body.angular_velocity.is_equal_approx(spin))
 		# Battlefield callers replace the viewer's collision layer after build.
 		if proxy == null: soldier.ragdoll.set_collision_layers(16, 1)
@@ -150,13 +150,13 @@ func _physics_process(dt: float) -> void:
 		var initial_gap := 0.0
 		var floor_overlap := 0.0
 		var floor_part := ""
-		for name in soldier.ragdoll.bodies:
-			var shape: CollisionShape3D = soldier.ragdoll.bodies[name].get_child(0)
+		for nm in soldier.ragdoll.bodies:
+			var shape: CollisionShape3D = soldier.ragdoll.bodies[nm].get_child(0)
 			var half: float = shape.shape.height * 0.5 - shape.shape.radius
 			var lowest: float = minf((shape.global_transform * Vector3(0, half, 0)).y, (shape.global_transform * Vector3(0, -half, 0)).y) - shape.shape.radius
 			if -lowest > floor_overlap:
 				floor_overlap = -lowest
-				floor_part = name
+				floor_part = nm
 		var velocity_gap := 0.0
 		if sample_pose in ["gameplay_lean", "gameplay_peek"]:
 			assert(floor_overlap < 0.02, "Cover death started with feet below the floor")
@@ -227,8 +227,8 @@ func _physics_process(dt: float) -> void:
 				separation_time = time - impact_at
 		# Track impact transients separately from the tighter settled bounds.
 		if time > impact_at + 1.0:
-			for name in rag.bodies:
-				settled_skin_offset = maxf(settled_skin_offset, soldier.joint(name).origin.distance_to(rag.bodies[name].global_position))
+			for nm in rag.bodies:
+				settled_skin_offset = maxf(settled_skin_offset, soldier.joint(nm).origin.distance_to(rag.bodies[nm].global_position))
 		for i in SkinnedRagdoll.PARTS.size():
 			for j in range(i + 1, SkinnedRagdoll.PARTS.size()):
 				var a: Array = SkinnedRagdoll.PARTS[i]

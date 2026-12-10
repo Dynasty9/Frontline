@@ -21,7 +21,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	controller_test = "--controller-test" in OS.get_cmdline_user_args()
-	driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	for node in get_children():
 		if node is StaticBody3D and node.position.y < 0.0:
@@ -253,7 +253,7 @@ func _movement_speed(running: bool) -> float:
 func _animate_character(dt: float) -> void:
 	driver.advance(dt, soldier.global_basis.inverse() * body.velocity, crouching, body.is_on_floor())
 
-func _prepare_movement(_dt: float, _input: Vector2) -> void:
+func _prepare_movement(_dt: float, _input_v: Vector2) -> void:
 	pass
 
 func _collision_height() -> float:

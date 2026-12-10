@@ -9,23 +9,23 @@ func test_hits_push_the_body_away_the_same_at_any_frame_rate_and_stay() -> void:
 			fail("A hit bends the body toward the shooter instead of away")
 			return
 	# A distant unit updated once must recover like a nearby unit updated at 60 Hz.
-	var near := ImpactResponse.new()
+	var nearby := ImpactResponse.new()
 	var far := ImpactResponse.new()
-	near.kick(Vector3(2, -1, 0.5))
+	nearby.kick(Vector3(2, -1, 0.5))
 	far.kick(Vector3(2, -1, 0.5))
 	for i in 30:
-		near.step(1.0 / 60.0)
+		nearby.step(1.0 / 60.0)
 	far.step(0.5)
-	if near.offset.distance_to(far.offset) > 0.00001 or near.velocity.distance_to(far.velocity) > 0.00001:
+	if nearby.offset.distance_to(far.offset) > 0.00001 or nearby.velocity.distance_to(far.velocity) > 0.00001:
 		fail("Impact recovery depends on rendering frequency")
 		return
 	for i in 100:
-		near.kick(Vector3(100, 0, 0))
-	if near.velocity.length() > 3.001:
+		nearby.kick(Vector3(100, 0, 0))
+	if nearby.velocity.length() > 3.001:
 		fail("Repeated hits exceed the bounded reaction")
 		return
-	near.step(10.0)
-	if not near.offset.is_finite() or near.offset.length() > 0.001:
+	nearby.step(10.0)
+	if not nearby.offset.is_finite() or nearby.offset.length() > 0.001:
 		fail("A long frame leaves an unstable reaction")
 		return
 	var travel := Vector3(0, 0, -4)

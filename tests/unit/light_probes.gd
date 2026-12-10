@@ -8,7 +8,7 @@ extends UnitTest
 
 
 func test_light_probes_follow_the_setting_reach_the_right_shaders_and_lay() -> void:
-	await run_checks()
+	run_checks()
 
 
 func run_checks() -> void:
@@ -142,7 +142,7 @@ func _check_shaders() -> void:
 	man.free()
 	assert(LightProbes.BAKE_SHADER.contains("shader_type canvas_item;"))
 	# the atlas layout the pixels read is the one the bake writes
-	assert(LightProbes.ATLAS == Vector2i(4096, 1536))
+	check(LightProbes.ATLAS == Vector2i(4096, 1536), "the probe atlas keeps its size")
 	assert(LightProbes.PIXEL.contains("vec2(4096.0, 1536.0)") and LightProbes.PIXEL.contains("layer * 512.0"))
 	# High's decoder carries its weights: 10 inputs x 16 hidden, 16 out
 	assert(LightProbes.PIXEL.contains("const float PROBE_W1[160] = float[160](") and LightProbes.PIXEL.contains("const float PROBE_W2[16]"))
@@ -192,7 +192,7 @@ func _check_cubes() -> void:
 	for box: Array in crown:
 		lp._rasterize(box, 0.0, 0.0, geo, bytes)
 	assert(at.call(20, 4, 20) >> 4 == roundi(LightProbes.FOLIAGE * 15.0) and at.call(20, 0, 20) == 0, "leaves up in the crown, none at the foot")
-	assert(roundi(LightProbes.FOLIAGE * 15.0) != 15 and roundi(LightProbes.FOLIAGE * 15.0) != roundi(LightProbes.ROOF * 15.0))
+	check(roundi(LightProbes.FOLIAGE * 15.0) != 15 and roundi(LightProbes.FOLIAGE * 15.0) != roundi(LightProbes.ROOF * 15.0), "foliage keeps a probe tag of its own, apart from full and roof")
 	tree.burnt = true
 	assert(lp._boxes(tree).is_empty(), "a burnt tree has no leaves")
 	tree.free()

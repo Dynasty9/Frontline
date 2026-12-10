@@ -426,9 +426,9 @@ func _check_last_run() -> Dictionary:
 		if pid == OS.get_process_id() or (rec is Dictionary and not bool(rec.get("clean", false)) and Time.get_unix_time_from_system() - saved < 45.0):
 			continue
 		if not (rec is Dictionary) or bool(rec.get("clean", false)):
-			var perf: Variant = rec.get("perf") if rec is Dictionary else null
-			if perf is Dictionary and float(((perf as Dictionary).get("summary", {}) as Dictionary).get("seconds", 0.0)) >= 60.0:
-				send_perf(perf, "quit", String(rec.get("version", "")))
+			var perf2: Variant = rec.get("perf") if rec is Dictionary else null
+			if perf2 is Dictionary and float(((perf2 as Dictionary).get("summary", {}) as Dictionary).get("seconds", 0.0)) >= 60.0:
+				send_perf(perf2, "quit", String(rec.get("version", "")))
 			DirAccess.remove_absolute(path)
 			continue
 		if run.is_empty() or int(rec.get("saved", 0)) > int(run.get("saved", 0)):
@@ -488,13 +488,13 @@ func _post(route: String, body: Dictionary) -> bool:
 	var id := Crypto.new().generate_random_bytes(8).hex_encode()
 	body["report_id"] = id
 	var made := int(Time.get_unix_time_from_system())
-	var name := "%d-%s.json" % [made, id]
-	var f := FileAccess.open(OUTBOX_DIR.path_join(name + ".tmp"), FileAccess.WRITE)
+	var file := "%d-%s.json" % [made, id]
+	var f := FileAccess.open(OUTBOX_DIR.path_join(file + ".tmp"), FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify({"route": route, "made": made, "body": body}))
 	f.close()
-	if DirAccess.rename_absolute(OUTBOX_DIR.path_join(name + ".tmp"), OUTBOX_DIR.path_join(name)) != OK:
+	if DirAccess.rename_absolute(OUTBOX_DIR.path_join(file + ".tmp"), OUTBOX_DIR.path_join(file)) != OK:
 		return false
 	_trim_outbox()
 	_out_next = 0.0  # (go now, if nothing's waiting out a retry)

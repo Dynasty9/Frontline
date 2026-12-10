@@ -12,7 +12,7 @@ class Field extends World:
 		set_process(false)
 		set_physics_process(false)
 
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 0.0
 
 
@@ -225,7 +225,7 @@ func _replay() -> void:
 	field.settings["replay"] = true
 	var main := FakeMain.new()
 	add_child(main)
-	var rp: Node = load("res://scripts/game/replay_player.gd").new()
+	var rp: Node = load("res://scripts/game/core/replay_player.gd").new()
 	rp.main = main
 	add_child(rp)
 	await _frames(2)

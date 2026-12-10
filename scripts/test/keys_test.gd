@@ -12,6 +12,8 @@ extends Node
 ##   godot --path . -- --host --team=0 --keys-test --offscreen
 ## Nothing is saved: test runs never write the player's bindings.
 
+const KeysScript := preload("res://scripts/autoload/keys.gd")
+
 var world: World
 var _fails := 0
 var _n := 0
@@ -35,7 +37,7 @@ func _wait(t: float) -> void:
 
 static func _key(code: int, down := true) -> InputEventKey:
 	var e := InputEventKey.new()
-	e.keycode = code & KEY_CODE_MASK
+	e.keycode = (code & KEY_CODE_MASK) as Key
 	e.pressed = down
 	e.ctrl_pressed = (code & KEY_MASK_CTRL) != 0
 	e.shift_pressed = (code & KEY_MASK_SHIFT) != 0
@@ -75,9 +77,9 @@ func _run() -> void:
 	var inp := world.input
 	assert(Settings.no_save)
 	# --- names and matching
-	_check("Ctrl + F reads as Ctrl + F", Keys.name_of(KEY_F | KEY_MASK_CTRL) == "Ctrl + F", Keys.name_of(KEY_F | KEY_MASK_CTRL))
-	_check("a typed name parses back", Keys.parse("Ctrl+F") == (KEY_F | KEY_MASK_CTRL) and Keys.parse("Mouse4") == -MOUSE_BUTTON_XBUTTON1)
-	_check("brackets and keypad read plainly", Keys.name_of(KEY_BRACKETLEFT) == "[" and Keys.name_of(KEY_KP_ADD) == "Num +")
+	_check("Ctrl + F reads as Ctrl + F", KeysScript.name_of(KEY_F | KEY_MASK_CTRL) == "Ctrl + F", KeysScript.name_of(KEY_F | KEY_MASK_CTRL))
+	_check("a typed name parses back", KeysScript.parse("Ctrl+F") == (KEY_F | KEY_MASK_CTRL) and KeysScript.parse("Mouse4") == -MOUSE_BUTTON_XBUTTON1)
+	_check("brackets and keypad read plainly", KeysScript.name_of(KEY_BRACKETLEFT) == "[" and KeysScript.name_of(KEY_KP_ADD) == "Num +")
 	_check("F means the fire mission", Keys.action_for(_key(KEY_F), PlayerInput.KEY_ACTIONS) == "fire_mission")
 	_check("Ctrl + F means follow, not the fire mission", Keys.action_for(_key(KEY_F | KEY_MASK_CTRL), PlayerInput.KEY_ACTIONS) == "cam_follow")
 	_check("Shift + R still retreats", Keys.action_for(_key(KEY_R | KEY_MASK_SHIFT), PlayerInput.KEY_ACTIONS) == "retreat")
@@ -292,7 +294,7 @@ func _run() -> void:
 	cp._start_capture("cam_fast", 0)
 	cp._input(_key(KEY_CTRL | KEY_MASK_CTRL))
 	cp._input(_key(KEY_CTRL, false))
-	_check("a modifier on its own can be the key", Keys.get_bind("cam_fast", 0) == KEY_CTRL, Keys.name_of(Keys.get_bind("cam_fast", 0)))
+	_check("a modifier on its own can be the key", Keys.get_bind("cam_fast", 0) == KEY_CTRL, KeysScript.name_of(Keys.get_bind("cam_fast", 0)))
 	cp._start_capture("grenade", 1)
 	cp._input(_key(KEY_ESCAPE))
 	_check("Esc calls it off", Keys.get_bind("grenade", 1) == Keys.NONE and not Keys.capturing)

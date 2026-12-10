@@ -643,7 +643,7 @@ func rect_of(target: String) -> Rect2:
 						return (b as Control).get_global_rect()
 		"fires":
 			var fb: Button = _support_btns.get(arg)
-			if fb != null and is_instance_valid(fb) and fb.is_visible_in_tree():
+			if is_instance_valid(fb) and fb.is_visible_in_tree():
 				return fb.get_global_rect()
 		"top":
 			# the supply figure, or ("top:bar") the whole line it's on
@@ -697,10 +697,6 @@ func _screen_box(pts: Array[Vector3], pad: float) -> Rect2:
 func _k(id: String, both := false) -> String:
 	var s := Keys.label(id, both)
 	return "[b]%s[/b]" % (s.replace("[", "[lb]") if s != "" else "unbound")
-
-
-func _k_pan() -> String:
-	return "%s / %s / %s / %s" % [_k("cam_up"), _k("cam_left"), _k("cam_down"), _k("cam_right")]
 
 
 ## The controls (F1), with the keys as they're bound now: rebuilt when they
@@ -1057,7 +1053,7 @@ func _update_calm(rdt: float) -> void:
 	_reveal_t += rdt
 	var mp: Vector2 = world.input._mouse() if world.input else root.get_global_mouse_position()
 	var vs := root.size
-	var hide := bool(Settings.get_v("hud_hide"))
+	var hidden := bool(Settings.get_v("hud_hide"))
 	# everything up: as the battle opens, on the tactical map, behind a dialog
 	var all_up := _reveal_t < REVEAL_HOLD or tactical or log_panel.visible or menu_panel.visible \
 		or help_panel.visible or (settings_panel != null and settings_panel.visible) or over_panel.visible or (stats_panel != null and stats_panel.visible) or (manual != null and manual.visible)
@@ -1072,7 +1068,7 @@ func _update_calm(rdt: float) -> void:
 	for k: String in reveal:
 		var want := 1.0
 		if not (all_up or bool(awake[k])):
-			if hide:
+			if hidden:
 				want = 0.0
 			elif k == "left" and Settings.get_v("hud_calm"):
 				want = CALM_ALPHA
@@ -1082,7 +1078,7 @@ func _update_calm(rdt: float) -> void:
 			reveal[k] = move_toward(r, want, rdt * (8.0 if want > r else 2.0))
 			changed = true
 	alarms.position = orbat.position
-	alarms.alpha = (1.0 - float(reveal["left"])) if hide else 0.0
+	alarms.alpha = (1.0 - float(reveal["left"])) if hidden else 0.0
 	alarms.tick(rdt)
 	toasts.reveal = float(reveal["right"])
 	if not changed:
@@ -1166,7 +1162,7 @@ func _update_focus() -> void:
 	if inp == null or world.cam == null:
 		return
 	var hit: Array = orbat.hovered()
-	if hit.is_empty() and inp.hover != null and is_instance_valid(inp.hover) and not inp.hover.gone:
+	if hit.is_empty() and is_instance_valid(inp.hover) and not inp.hover.gone:
 		if inp.hover is Soldier and (inp.hover as Soldier).sid != 0:
 			hit = ["sq", (inp.hover as Soldier).sid]
 		elif inp.hover is Vehicle:
@@ -1606,14 +1602,14 @@ func _reveal_report() -> void:
 	tw.tween_property(over_panel, "modulate:a", 1.0, 0.35)
 	tw.tween_property(over_panel, "position:y", y, 0.55)
 	Sfx.ui("ui_whoosh", -12.0, 0.85)
-	if _over_row and is_instance_valid(_over_row):
+	if is_instance_valid(_over_row):
 		UiFx.slide_in(_over_row, 0.0, 0.4, 1.1)
 
 
 ## Under the after-action report: whether this battle went on the player's
 ## service record, and if they're signed out, a way to sign in and keep it.
 func _update_record_note() -> void:
-	if _rec_note == null or not is_instance_valid(_rec_note):
+	if not is_instance_valid(_rec_note):
 		return
 	var st := String(Online.last_record.get("state", ""))
 	_rec_btn.visible = false
@@ -1696,7 +1692,7 @@ func _on_battle_reported(rep: Dictionary) -> void:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(320, 4)
 	bar.max_value = maxf(1.0, Online.next_xp - Online.rank_xp) if Online.next_xp > 0 else 1.0
-	bar.value = (Online.xp - Online.rank_xp) if Online.next_xp > 0 else 1.0
+	bar.value = float(Online.xp - Online.rank_xp) if Online.next_xp > 0 else 1.0
 	bar.add_theme_stylebox_override("background", UiKit.box(Color(1, 1, 1, 0.08), 2, Color(0, 0, 0, 0), 0, 0.0))
 	bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.ACCENT, 2, Color(0, 0, 0, 0), 0, 0.0))
 	_xp_box.add_child(bar)
@@ -1818,7 +1814,7 @@ func _show_stats(tab: String) -> void:
 func _on_report() -> void:
 	if stats_panel and stats_panel.visible:
 		stats_panel.set_report(world.report)
-	if aar_panel != null and is_instance_valid(aar_panel):
+	if is_instance_valid(aar_panel):
 		aar_panel.set_report(world.report)
 
 
@@ -1977,8 +1973,8 @@ const _FIRE_WORDS := ["Strike", "Gun", "Run", "Gunship", "Strafe", "Drone", "Rec
 	"Mortars", "Smoke", "Airstrike", "Bombing", "Rockets", "Missile", "Salvo", "Cluster", "Napalm", "Strike.", "Rocket", "Helicopter"]
 
 
-static func fire_short(name: String) -> String:
-	var tok := name.split(" ")
+static func fire_short(nm: String) -> String:
+	var tok := nm.split(" ")
 	var out := [tok[0]]
 	for i in range(1, tok.size()):
 		var w := String(tok[i])
@@ -1991,7 +1987,8 @@ static func fire_short(name: String) -> String:
 ## minimap. The ready ones are listed; the ones cooling down fold into a last
 ## row (+9 ON COOLDOWN · NEXT 81S) that opens them.
 func _update_support() -> void:
-	var kinds: Array = Defs.supports_for(world.local_team) if world.local_team >= 0 else []
+	# (the ones the doctrine tree hasn't unlocked yet appear when it does)
+	var kinds: Array = Defs.supports_open(world.local_team, world.team_info[world.local_team].get("up", [])) if world.local_team >= 0 else []
 	if not world.mission_info.is_empty():
 		# a mission has what's on call for it, and nothing else
 		var on_call: Array = world.mission_info.get("sup", [])
@@ -2061,7 +2058,7 @@ func _fire_key(b: Button, k: String) -> void:
 
 
 ## A row of the fire support list: its name, and its state at the end.
-func _fire_row(name: String, tip: String, cb: Callable) -> Button:
+func _fire_row(nm: String, tip: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 24)
@@ -2083,7 +2080,7 @@ func _fire_row(name: String, tip: String, cb: Callable) -> Button:
 	row.offset_right = -2
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	var l := UiKit.caps(name, 12, UiKit.TEXT, 600, 1)
+	var l := UiKit.caps(nm, 12, UiKit.TEXT, 600, 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2357,11 +2354,11 @@ func _update_card() -> void:
 				var u: Dictionary = Defs.UPGRADES[k]
 				if not lt in u.teams or k in have:
 					continue
-				var ready := true
+				var is_ready := true
 				for rq in Defs.requires_of(k):
 					if not rq in have:
-						ready = false
-				if not ready:
+						is_ready = false
+				if not is_ready:
 					continue
 				var sid2 := st.eid
 				_button(u.name, str(u.cost), "%s\nCost %d, %ds." % [u.desc, u.cost, int(u.time)], func() -> void: world.send_cmd({"t": "research", "building": sid2, "item": k}))

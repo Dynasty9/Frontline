@@ -37,14 +37,14 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	assert(Mats.get_mat("alpine_stone").get_shader_parameter("stone_texture") is Texture2D, "Natural stones bind their photographic surface in merged batches")
 	var surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
 	assert(int(surveyed.get_meta("width")) == 512)
-	for name in ["mont_blanc", "matterhorn", "jungfrau"]:
-		var heights: PackedFloat32Array = surveyed.get_meta(name)
-		assert(heights.size() == 512 * 512)
-		for value in heights:
+	for nm in ["mont_blanc", "matterhorn", "jungfrau"]:
+		var heights2: PackedFloat32Array = surveyed.get_meta(nm)
+		assert(heights2.size() == 512 * 512)
+		for value in heights2:
 			assert(is_finite(value) and value >= 0.0 and value <= 1.0)
 		for edge in 512:
-			assert(heights[edge] == 0.0 and heights[511 * 512 + edge] == 0.0)
-			assert(heights[edge * 512] == 0.0 and heights[edge * 512 + 511] == 0.0, "Surveyed stamps must join without a vertical cut")
+			assert(heights2[edge] == 0.0 and heights2[511 * 512 + edge] == 0.0)
+			assert(heights2[edge * 512] == 0.0 and heights2[edge * 512 + 511] == 0.0, "Surveyed stamps must join without a vertical cut")
 	var horizon := Atmosphere.backdrop_image(3)
 	assert(horizon.get_size() == Vector2i(512, 512) and horizon.has_mipmaps() and horizon.get_format() == Image.FORMAT_RGF)
 	assert(horizon.get_data() == Atmosphere.backdrop_image(3).get_data(), "Scenery is deterministic for every peer")
@@ -270,12 +270,12 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	assert(forms_a.heights == forms_b.heights, "Baked rock forms place deterministically")
 	assert(Array(forms_a.heights).min() < 75.0 and Array(forms_a.heights).max() > 85.0, "Forms carve valleys and build rock masses, not just recolour ground")
 	assert(Landform.valid(forms_a.heights, 256))
-	for name in ["buttress", "cirque", "saddle"]:
-		var form: PackedFloat32Array = Landform.FORMS.get_meta(name)
+	for nm in ["buttress", "cirque", "saddle"]:
+		var form: PackedFloat32Array = Landform.FORMS.get_meta(nm)
 		assert(form.size() == 33 * 33 and Array(form).min() >= 0.0 and Array(form).max() <= 1.0)
-	for name in ["rock_face_03", "aerial_rocks_02", "aerial_grass_rock"]:
+	for nm in ["rock_face_03", "aerial_rocks_02", "aerial_grass_rock"]:
 		for suffix in ["color_height", "surface"]:
-			var tex: Texture2D = load("res://assets/terrain/%s_%s.png" % [name, suffix])
+			var tex: Texture2D = load("res://assets/terrain/%s_%s.png" % [nm, suffix])
 			var img := tex.get_image()
 			assert(img.get_size() == Vector2i(1024, 1024) and img.has_mipmaps(), "Packed relief textures keep distance filtering")
 			assert(img.get_format() == Image.FORMAT_RGBA8, "Height and roughness alpha must survive import")

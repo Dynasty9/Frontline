@@ -10,8 +10,8 @@ const FACING := Vector3(0, 0, -1)
 const HULL := 4.4
 
 
-func _aps(a: Dictionary, p: Vector3, vel: Vector3, charges := 4, ready := true) -> String:
-	return MissileDefence.aps_verdict(a, CENTRE, FACING, HULL, p, vel, charges, ready)
+func _aps(a: Dictionary, p: Vector3, vel: Vector3, charges := 4, ready_info := true) -> String:
+	return MissileDefence.aps_verdict(a, CENTRE, FACING, HULL, p, vel, charges, ready_info)
 
 
 func test_active_protection_fires_on_what_is_about_to_hit_and_nothing_else() -> void:

@@ -1,0 +1,22 @@
+{
+  "entry": "changelog/unreleased/gunfire-you-can-feel.md",
+  "summary": "Machine-gun nests firing at dusk, before and after: thin fading tracers, heavier strikes, shaped muzzle flashes.",
+  "medium": "motion",
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows",
+  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop, 1600x900 movie writer, 30 fps) on an RTX 3090; before at main 0603698, after at 3c4964f. --scenario=guns --seed=3 --mood=dusk --nohud --focus=-2,16 --zoom=15 --pitch=-28 --cam-yaw=0, seconds 6-18. Halves scaled to 800x450 side by side (before left), VP9, no audio; poster at 12.3 s.",
+  "rationale": "Tracers, flashes and strikes are motion; the same seed and camera before and after shows what changed. Impact sounds and camera jolt can't show in a silent clip and are described in the text.",
+  "source_ref": "claude/gunfire-feel-1796852652",
+  "sources": [
+    {
+      "file": "changelog/unreleased/gunfire-you-can-feel/gunfire-feel-before-after.webm",
+      "sha256": "7fa4505ce473994818a96acf7f5d17505adf2db67c7f9248d719c3e2ddc3540a",
+      "caption": "Machine-gun nests at dusk, before (left) and after (right)"
+    },
+    {
+      "file": "changelog/unreleased/gunfire-you-can-feel/gunfire-feel-before-after.jpg",
+      "sha256": "a31723f776f28a2079dfc92c70aed934d6c23af57fde84f0a1310fa761f57973",
+      "caption": "A thin tracer heading into the trench"
+    }
+  ],
+  "output": null
+}

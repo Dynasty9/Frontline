@@ -35,10 +35,10 @@ func _process(dt: float) -> void:
 	_clock += dt
 	# (the host says only "ready" or how far through the reload she is, so
 	# the salvo is followed from the moment the piece stops being ready)
-	var ready := _ready_now()
-	if _was_ready and not ready:
+	var is_ready := _ready_now()
+	if _was_ready and not is_ready:
 		_fired_at = _clock
-	_was_ready = ready
+	_was_ready = is_ready
 
 
 # --- what the piece reads -----------------------------------------------------------------

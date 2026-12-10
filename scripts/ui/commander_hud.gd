@@ -31,7 +31,7 @@ var _hurt_from := Vector3.ZERO  # (on the map: toward whoever fired it)
 
 
 func _process(dt: float) -> void:
-	if cv != null and cv.s != null and is_instance_valid(cv.s) and dt > 0.0:
+	if cv != null and is_instance_valid(cv.s) and dt > 0.0:
 		# (read off how he moves: what flies him is the host's, as it is every paratrooper's)
 		var at := cv.s.position
 		if _last != Vector3.INF:
@@ -71,7 +71,7 @@ func _news(dt: float) -> void:
 
 
 func _on_draw() -> void:
-	if cv == null or cv.s == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
+	if cv == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
 		return
 	k = face.size.y / 900.0
 	FieldMarks.draw(face, face.size, cv.world, k)
@@ -189,8 +189,8 @@ func _draw_ammo(ci: CanvasItem, size: Vector2) -> void:
 	var count := "%d" % mag
 	var cw := UiKit.mono_w(count, fs(40))
 	UiKit.mono_at(ci, Vector2(right - rw - 10.0 * k - cw, y), count, fs(40), col)
-	var name := String(w.get("name", "rifle"))
-	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(name, fs(11)), y - 44.0 * k), name, fs(11), UiKit.FAINT)
+	var nm := String(w.get("name", "rifle"))
+	UiKit.caps_at(ci, Vector2(right - UiKit.caps_w(nm, fs(11)), y - 44.0 * k), nm, fs(11), UiKit.FAINT)
 	if loading:
 		var bar := Rect2(right - 160.0 * k, y + 10.0 * k, 160.0 * k, 3.0 * k)
 		ci.draw_rect(bar, UiKit.RULE2)

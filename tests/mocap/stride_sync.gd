@@ -2,8 +2,8 @@ extends "res://tests/mocap/skinned_demo.gd"
 
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	var driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	var driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	if soldier.model_asset.ends_with("Soldier.glb"):
 		assert(driver.stride_lengths.walking > 1.5 and driver.stride_lengths.walking < 1.6)
@@ -63,9 +63,9 @@ func _ready() -> void:
 	print("TURN 30Hz max_joint_step=", max_joint_step)
 	assert(max_joint_step < 0.28, "Low-rate turn leg movement regressed")
 	for side in 2:
-		var name := "LeftFoot" if side == 0 else "RightFoot"
+		var bone_name := "LeftFoot" if side == 0 else "RightFoot"
 		soldier.feet[side].locked = true
-		soldier.feet[side].point = soldier.joint(name).origin + Vector3.RIGHT
+		soldier.feet[side].point = soldier.joint(bone_name).origin + Vector3.RIGHT
 	driver.plant_weights = [1.0, 1.0]
 	driver._contacts(2.0, 1.0 / 60.0)
 	assert(not soldier.feet[0].locked and not soldier.feet[1].locked, "Overstretched moving plant did not release")
@@ -89,9 +89,9 @@ func _sliding(driver, velocity: Vector3, bone_suffix := "Foot", locked_only := f
 		driver.advance(1.0 / 60.0, velocity, false, true)
 		for side in 2:
 			var prefix := "Left" if side == 0 else "Right"
-			var name := prefix + ("Foot" if bone_suffix == "Support" else bone_suffix)
-			var at := soldier.joint(name).origin
-			var sole: float = soldier.target_rest[int(soldier.bones[name])].origin.y
+			var bone_name := prefix + ("Foot" if bone_suffix == "Support" else bone_suffix)
+			var at := soldier.joint(bone_name).origin
+			var sole: float = soldier.target_rest[int(soldier.bones[bone_name])].origin.y
 			if bone_suffix == "Support":
 				var forefoot := clampf((velocity.length() - 1.4) / 2.0, 0.0, 1.0)
 				at = at.lerp(soldier.joint(prefix + "ToeBase").origin, forefoot)

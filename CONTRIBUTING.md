@@ -41,7 +41,7 @@ CI runs the same checks on every push and pull request.
 
 - GDScript with tabs. Use typed variables where the type isn't obvious (`var d: float = ...`), because Godot can't infer types through untyped calls.
 - Comments explain **why**, in plain language: what a real soldier, crew or commander would do, and how the code models it. Read the neighbouring code and match it.
-- Data (units, weapons, vehicles, buildings) lives in `scripts/autoload/defs.gd` and `scripts/game/vehicle_roster.gd`. Behaviour lives with the thing that behaves.
+- Data (units, weapons, vehicles, buildings) lives in `scripts/autoload/defs.gd` and `scripts/game/vehicles/vehicle_roster.gd`. Behaviour lives with the thing that behaves.
 - The server is authoritative. Gameplay logic runs on the host (`world.srv`); clients only draw. Anything clients need to see has to be replicated (see `world.gd`, and `write_state` / `read_state` on each entity).
 - Keep things deterministic per seed where you can (use `world.rng`), so a seed reproduces a map and a fight.
 

@@ -76,7 +76,7 @@ func _ready() -> void:
 		targets.append(area)
 	if ResourceLoader.exists("res://assets/local_mocap/mixamo/basic_shooter/rifle aiming idle.fbx"):
 		soldier.pose(0.0, 0.0, "idle")
-		var mixamo: Dictionary = load("res://scripts/game/mixamo_clips.gd").install(soldier)
+		var mixamo: Dictionary = load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier)
 		clip_paths.merge(mixamo)
 	inspector = load("res://tests/mocap/inspection_overlay.gd").new()
 	add_child(inspector)

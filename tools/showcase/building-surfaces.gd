@@ -95,13 +95,13 @@ func _ready() -> void:
 		for frame in 6:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var name := kinds[start] if single else "%s-%02d" % ["components" if components else "buildings", start / per_page]
-		get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
-		print("BUILDING_CAPTURE " + name)
+		var nm := kinds[start] if single else "%s-%02d" % ["components" if components else "buildings", start / per_page]
+		get_viewport().get_texture().get_image().save_png(output.path_join(nm + ".png"))
+		print("BUILDING_CAPTURE " + nm)
 		if review:
-			await _review(name)
+			await _review(nm)
 		elif motion:
-			await _motion(name)
+			await _motion(nm)
 		motion_cells.clear()
 		grid.free()
 	manifest["cameras"] = cameras
@@ -241,16 +241,16 @@ func _subject(kind: String) -> Node3D:
 			# a house with what the town keeps round it (as TownGen places it),
 			# or without, for a matched comparison
 			var yard := _house(9.0, 7.6, 1, false)
-			if kind == "house_yard" and ClassDB.class_exists("Node") and ResourceLoader.exists("res://scripts/game/building_yards.gd"):
+			if kind == "house_yard" and ClassDB.class_exists("Node") and ResourceLoader.exists("res://scripts/game/structures/building_yards.gd"):
 				_yard(yard, 9.0, 7.6)
 			return yard
 		"memorial", "memorial_obelisk":
 			# the town square's war memorial (BuildingSquare), where it exists
 			var mem := Node3D.new()
-			if ResourceLoader.exists("res://scripts/game/building_square.gd"):
+			if ResourceLoader.exists("res://scripts/game/structures/building_square.gd"):
 				var mr := RandomNumberGenerator.new()
 				mr.seed = 7
-				var sq: GDScript = load("res://scripts/game/building_square.gd")
+				var sq: GDScript = load("res://scripts/game/structures/building_square.gd")
 				sq.call("memorial", BuildingKit.nodes(mem, mr), kind == "memorial_obelisk", mr)
 				if kind == "memorial" and sq.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "stall"):
 					# (and the market's stalls along one side)
@@ -260,7 +260,7 @@ func _subject(kind: String) -> Node3D:
 		"church", "church_open":
 			# the parish church as the town builds it (where Structure has one);
 			# open, its roofs off, as when men are inside
-			if (load("res://scripts/game/structure.gd") as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
+			if (load("res://scripts/game/structures/structure.gd") as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
 				return _church(kind == "church")
 			return Node3D.new()
 		"roofscape":
@@ -315,7 +315,7 @@ func _subject(kind: String) -> Node3D:
 			# same houses as plain boxes on one floor): an L on two floors, a
 			# T on one, a flat-roofed block on two, a farmhouse with its wing
 			var street := Node3D.new()
-			var planned := ResourceLoader.exists("res://scripts/game/building_storeys.gd")
+			var planned := ResourceLoader.exists("res://scripts/game/structures/building_storeys.gd")
 			for spec: Array in [[Vector3(-8.5, 0, -9.0), 11.2, 8.0, 1, false, 2, [0, 2, 4.4]], [Vector3(8.5, 0, -9.0), 11.2, 8.0, 2, false, 1, [1, 2, 4.0]],
 					[Vector3(-8.5, 0, 9.0), 8.4, 9.0, 3, true, 2, []], [Vector3(8.5, 0, 9.0), 10.0, 8.0, 4, false, 2, [0, 2, 4.6]]]:
 				var hs := _plan_house(spec[1], spec[2], spec[3], spec[4], spec[5] if planned else 1, spec[6] if planned else [])
@@ -340,8 +340,8 @@ func _subject(kind: String) -> Node3D:
 			rng.seed = 11
 			var k := BuildingKit.nodes(kit_root, rng)
 			k.box(Vector3(17.0, 0.12, 6.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
-			if ResourceLoader.exists("res://scripts/game/building_street.gd"):
-				var street: Variant = load("res://scripts/game/building_street.gd")
+			if ResourceLoader.exists("res://scripts/game/structures/building_street.gd"):
+				var street: Variant = load("res://scripts/game/structures/building_street.gd")
 				street.call("hoarding", k.at_point(Vector3(-5.0, 0, 2.0)), 5.6, rng)
 				street.call("phone_box", k.at_point(Vector3(0.0, 0, 1.6)), Color(0.7, 0.1, 0.08), rng)
 				street.call("post_box", k.at_point(Vector3(1.6, 0, 0.6)))
@@ -354,8 +354,8 @@ func _subject(kind: String) -> Node3D:
 		"playground":
 			# a playground's equipment on its soft surfacing (BuildingPlay, where it exists)
 			var play := Node3D.new()
-			if ResourceLoader.exists("res://scripts/game/building_play.gd"):
-				var bp: GDScript = load("res://scripts/game/building_play.gd")
+			if ResourceLoader.exists("res://scripts/game/structures/building_play.gd"):
+				var bp: GDScript = load("res://scripts/game/structures/building_play.gd")
 				var pr := RandomNumberGenerator.new()
 				pr.seed = 2
 				var pk := BuildingKit.nodes(play, pr)
@@ -408,8 +408,8 @@ func _subject(kind: String) -> Node3D:
 			var lr := RandomNumberGenerator.new()
 			lr.seed = 5
 			var lk := BuildingKit.nodes(line, lr)
-			if ResourceLoader.exists("res://scripts/game/building_utility.gd"):
-				var utility: Variant = load("res://scripts/game/building_utility.gd")
+			if ResourceLoader.exists("res://scripts/game/structures/building_utility.gd"):
+				var utility: Variant = load("res://scripts/game/structures/building_utility.gd")
 				for i in 3:
 					utility.call("pole", lk.at_point(Vector3(-9.0 + i * 9.0, 0, 0)), i == 1, lr)
 			for i in 2:
@@ -456,9 +456,9 @@ func _subject(kind: String) -> Node3D:
 			# and wrapped for silage, the tractor, a hen house and its run; a
 			# water trough, a plough, a harrow, a churn stand, a wheelbarrow
 			var yard := Node3D.new()
-			if not ResourceLoader.exists("res://scripts/game/building_farm.gd"):
+			if not ResourceLoader.exists("res://scripts/game/structures/building_farm.gd"):
 				return yard
-			var farm: GDScript = load("res://scripts/game/building_farm.gd")
+			var farm: GDScript = load("res://scripts/game/structures/building_farm.gd")
 			var r := RandomNumberGenerator.new()
 			r.seed = 5
 			var fk := BuildingKit.nodes(yard, r)
@@ -483,7 +483,7 @@ func _subject(kind: String) -> Node3D:
 			prng.seed = 4
 			var pk := BuildingKit.nodes(pieces, prng)
 			pk.box(Vector3(17.0, 0.12, 8.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
-			var bs: GDScript = load("res://scripts/game/building_street.gd")
+			var bs: GDScript = load("res://scripts/game/structures/building_street.gd")
 			if bs.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "fountain"):
 				bs.call("fountain", pk.at_point(Vector3(-5.0, 0, 0.5)))
 				bs.call("bus_shelter", pk.at_point(Vector3(2.0, 0, 1.8)), prng)
@@ -495,8 +495,8 @@ func _subject(kind: String) -> Node3D:
 		"bales":
 			# round bales as a farm stacks them: straw, and silage in film
 			var row := Node3D.new()
-			if ResourceLoader.exists("res://scripts/game/building_farm.gd"):
-				var farm: GDScript = load("res://scripts/game/building_farm.gd")
+			if ResourceLoader.exists("res://scripts/game/structures/building_farm.gd"):
+				var farm: GDScript = load("res://scripts/game/structures/building_farm.gd")
 				for i in 4:
 					var br := RandomNumberGenerator.new()
 					br.seed = 3 + i
@@ -516,8 +516,8 @@ func _subject(kind: String) -> Node3D:
 			# street lamps, a lantern, a hydrant, a stop sign, a mailbox and the
 			# electricity cabinet, where BuildingKerbside has them
 			var kerb := Node3D.new()
-			if ResourceLoader.exists("res://scripts/game/building_kerbside.gd"):
-				var kb: GDScript = load("res://scripts/game/building_kerbside.gd")
+			if ResourceLoader.exists("res://scripts/game/structures/building_kerbside.gd"):
+				var kb: GDScript = load("res://scripts/game/structures/building_kerbside.gd")
 				var kr := RandomNumberGenerator.new()
 				kr.seed = 5
 				var kk := BuildingKit.nodes(kerb, kr)
@@ -533,10 +533,10 @@ func _subject(kind: String) -> Node3D:
 		"water_tower":
 			# the town's water tower (BuildingLandmarks, where it exists)
 			var wt := Node3D.new()
-			if ResourceLoader.exists("res://scripts/game/building_landmarks.gd"):
+			if ResourceLoader.exists("res://scripts/game/structures/building_landmarks.gd"):
 				var wr := RandomNumberGenerator.new()
 				wr.seed = 9
-				var lm: GDScript = load("res://scripts/game/building_landmarks.gd")
+				var lm: GDScript = load("res://scripts/game/structures/building_landmarks.gd")
 				lm.call("water_tower", BuildingKit.nodes(wt, wr), wr)
 			return wt
 		"house_rooms":
@@ -634,7 +634,7 @@ func _rotated(n: Node3D) -> Node3D:
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
 func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0, at := Transform3D.IDENTITY) -> Node3D:
-	var script: Script = load("res://scripts/game/structure.gd")
+	var script: Script = load("res://scripts/game/structures/structure.gd")
 	for m: Dictionary in script.get_script_method_list():
 		# (and where it will stand, where a build takes that: a ruin lays its
 		# broken brick on the wall photograph's joints in the world)
@@ -652,8 +652,8 @@ func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, 
 func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined := false, roof_id := 0, wall_ids := {}, variants := {}, floor_variant := -1, floor_id := 7) -> Node3D:
 	var root := Node3D.new()
 	var fv := floor_variant if floor_variant >= 0 else (1 if ruined else (2 if BuildingMaterials.house(color) == "timber" else 0))
-	var floor := Structure.preview_model("floor", -1, fv, Vector3(w, 0.06, d), false, floor_id)
-	root.add_child(floor)
+	var floor_v := Structure.preview_model("floor", -1, fv, Vector3(w, 0.06, d), false, floor_id)
+	root.add_child(floor_v)
 	var sides := [[Vector3(0, 0, -d * 0.5), w, 0.0], [Vector3(0, 0, d * 0.5), w, 0.0],
 		[Vector3(-w * 0.5, 0, 0), d - 0.4, PI * 0.5], [Vector3(w * 0.5, 0, 0), d - 0.4, PI * 0.5]]
 	for si in 4:
@@ -778,8 +778,8 @@ func _shop_front(root: Node3D, w: float, d: float, kind: int, i: int, color := -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 40 + i
 	var k := BuildingKit.nodes(root, rng).at_point(Vector3(0, 0, -d * 0.5))
-	if ResourceLoader.exists("res://scripts/game/building_shops.gd"):
-		var shops: GDScript = load("res://scripts/game/building_shops.gd")
+	if ResourceLoader.exists("res://scripts/game/structures/building_shops.gd"):
+		var shops: GDScript = load("res://scripts/game/structures/building_shops.gd")
 		if (shops.get_script_method_list() as Array).any(func(m: Dictionary) -> bool: return m.name == "paint"):
 			shops.call("front", k, w - 0.6, kind, rng, color)
 		else:
@@ -798,7 +798,7 @@ func _shop_front(root: Node3D, w: float, d: float, kind: int, i: int, color := -
 ## a front corner, pots by the door, a bicycle on a side wall, a woodpile on the
 ## back wall, a garden set and a kennel behind.
 func _yard(root: Node3D, w: float, d: float) -> void:
-	var yards: GDScript = load("res://scripts/game/building_yards.gd")
+	var yards: GDScript = load("res://scripts/game/structures/building_yards.gd")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var k := BuildingKit.nodes(root, rng)
@@ -820,7 +820,7 @@ func _yard(root: Node3D, w: float, d: float) -> void:
 ## and the south porch's dwarf walls.
 func _church(roofed := true) -> Node3D:
 	var root := Node3D.new()
-	var script: Script = load("res://scripts/game/structure.gd")
+	var script: Script = load("res://scripts/game/structures/structure.gd")
 	var consts := script.get_script_constant_map()
 	var tw: float = consts["CHURCH_TOWER"]
 	var cl: float = consts["CHURCH_CHANCEL"]

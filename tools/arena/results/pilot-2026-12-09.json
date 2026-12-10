@@ -1,0 +1,432 @@
+{
+  "label": "pilot-2026-12-09",
+  "date": "2026-12-09",
+  "pilot": true,
+  "games": 26,
+  "seeds": [
+    7687,
+    196154
+  ],
+  "settings": {
+    "timeLimit": 300,
+    "mapSize": 1024,
+    "speed": 4
+  },
+  "rows": [
+    {
+      "name": "House AI (recruit)",
+      "model": "",
+      "kind": "house",
+      "sw": 3,
+      "sd": 1,
+      "sl": 0,
+      "gw": 5,
+      "gd": 5,
+      "gl": 1,
+      "points": 10,
+      "elo": 1542,
+      "elo_ci": [
+        1499,
+        1585
+      ],
+      "games": 11,
+      "rank": 1
+    },
+    {
+      "name": "House AI (regular)",
+      "model": "",
+      "kind": "house",
+      "sw": 3,
+      "sd": 1,
+      "sl": 0,
+      "gw": 5,
+      "gd": 5,
+      "gl": 1,
+      "points": 10,
+      "elo": 1538,
+      "elo_ci": [
+        1500,
+        1583
+      ],
+      "games": 11,
+      "rank": 2
+    },
+    {
+      "name": "House AI (veteran)",
+      "model": "",
+      "kind": "house",
+      "sw": 2,
+      "sd": 0,
+      "sl": 2,
+      "gw": 3,
+      "gd": 6,
+      "gl": 2,
+      "points": 6,
+      "elo": 1509,
+      "elo_ci": [
+        1474,
+        1550
+      ],
+      "games": 11,
+      "rank": 3
+    },
+    {
+      "name": "Starter bot",
+      "model": "",
+      "kind": "bot",
+      "sw": 1,
+      "sd": 0,
+      "sl": 3,
+      "gw": 2,
+      "gd": 6,
+      "gl": 3,
+      "points": 3,
+      "elo": 1496,
+      "elo_ci": [
+        1454,
+        1529
+      ],
+      "games": 11,
+      "rank": 4
+    },
+    {
+      "name": "Idle bot",
+      "model": "",
+      "kind": "bot",
+      "sw": 0,
+      "sd": 0,
+      "sl": 4,
+      "gw": 0,
+      "gd": 0,
+      "gl": 8,
+      "points": 0,
+      "elo": 1414,
+      "elo_ci": [
+        1377,
+        1457
+      ],
+      "games": 8,
+      "rank": 5
+    }
+  ],
+  "series": [
+    {
+      "a": "House AI (recruit)",
+      "b": "House AI (regular)",
+      "winner": null,
+      "wins": {
+        "a": 1,
+        "b": 1
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": "b",
+          "how": "time",
+          "t": 301
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 301
+        },
+        {
+          "game": 3,
+          "seed": 196154,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 302
+        }
+      ]
+    },
+    {
+      "a": "House AI (recruit)",
+      "b": "House AI (veteran)",
+      "winner": "a",
+      "wins": {
+        "a": 1,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 301
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 3,
+          "seed": 196154,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 302
+        }
+      ]
+    },
+    {
+      "a": "House AI (recruit)",
+      "b": "Idle bot",
+      "winner": "a",
+      "wins": {
+        "a": 2,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": "a",
+          "how": "time",
+          "t": 303
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 301
+        }
+      ]
+    },
+    {
+      "a": "House AI (recruit)",
+      "b": "Starter bot",
+      "winner": "a",
+      "wins": {
+        "a": 1,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 301
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 3,
+          "seed": 196154,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 301
+        }
+      ]
+    },
+    {
+      "a": "House AI (regular)",
+      "b": "House AI (veteran)",
+      "winner": "a",
+      "wins": {
+        "a": 1,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 301
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 3,
+          "seed": 196154,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 301
+        }
+      ]
+    },
+    {
+      "a": "House AI (regular)",
+      "b": "Idle bot",
+      "winner": "a",
+      "wins": {
+        "a": 2,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 302
+        }
+      ]
+    },
+    {
+      "a": "House AI (regular)",
+      "b": "Starter bot",
+      "winner": "a",
+      "wins": {
+        "a": 1,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 300
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 3,
+          "seed": 196154,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 300
+        }
+      ]
+    },
+    {
+      "a": "House AI (veteran)",
+      "b": "Idle bot",
+      "winner": "a",
+      "wins": {
+        "a": 2,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 301
+        }
+      ]
+    },
+    {
+      "a": "House AI (veteran)",
+      "b": "Starter bot",
+      "winner": "a",
+      "wins": {
+        "a": 1,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": "a",
+          "how": "time",
+          "t": 300
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": null,
+          "how": "draw",
+          "t": 301
+        },
+        {
+          "game": 3,
+          "seed": 196154,
+          "a_team": 0,
+          "winner": null,
+          "how": "draw",
+          "t": 300
+        }
+      ]
+    },
+    {
+      "a": "Starter bot",
+      "b": "Idle bot",
+      "winner": "a",
+      "wins": {
+        "a": 2,
+        "b": 0
+      },
+      "games": [
+        {
+          "game": 1,
+          "seed": 7687,
+          "a_team": 0,
+          "winner": "a",
+          "how": "time",
+          "t": 303
+        },
+        {
+          "game": 2,
+          "seed": 7687,
+          "a_team": 1,
+          "winner": "a",
+          "how": "time",
+          "t": 304
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Play vs AI's adviser (scripts/game/adviser.gd): a new commander who sits
+// Play vs AI's adviser (scripts/game/missions/adviser.gd): a new commander who sits
 // still is pointed at the nearest town in the missions' lettered style, and
 // told quietly when squads stand idle or supply piles up. It runs in the
 // player's own view, so the test plays a skirmish (you against the AI

@@ -172,7 +172,7 @@ func _settle() -> void:
 		await RenderingServer.frame_post_draw
 
 
-func _save(name: String) -> void:
+func _save(nm: String) -> void:
 	if output.is_empty():
 		return
-	get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
+	get_viewport().get_texture().get_image().save_png(output.path_join(nm + ".png"))

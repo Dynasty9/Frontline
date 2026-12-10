@@ -65,10 +65,10 @@ func test_steps_stay_between_low_and_high() -> void:
 func test_settings_from_before_the_check_may_only_be_lowered() -> void:
 	var path := "user://graphics_tuner_test.cfg"
 	for c in [["high", GraphicsTuner.LOWER], ["custom", GraphicsTuner.OFF]]:
-		var cf := ConfigFile.new()
-		cf.set_value("main", "preset", c[0])
-		cf.set_value("main", "cfg_version", 3)
-		cf.save(path)
+		var cf2 := ConfigFile.new()
+		cf2.set_value("main", "preset", c[0])
+		cf2.set_value("main", "cfg_version", 3)
+		cf2.save(path)
 		Settings._load(path)
 		eq(int(Settings.v.auto_graphics), int(c[1]), "a saved %s preset's check" % c[0])
 	var cf := ConfigFile.new()
@@ -94,6 +94,7 @@ class FakeProbe extends Node:
 	var f_view := PackedFloat32Array()
 	var f_rcpu := PackedFloat32Array()
 	var f_gpu := PackedFloat32Array()
+	@warning_ignore("unused_private_class_variable")  # (read by the code under test)
 	var _fi := 1
 
 	func _init() -> void:

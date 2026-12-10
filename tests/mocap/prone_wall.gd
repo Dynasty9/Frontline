@@ -44,8 +44,8 @@ func _physics_process(dt: float) -> void:
 	proxy.pose(dt, Soldier.Life.ALIVE, man.posture, Soldier.Act.IDLE, 0.0, false, false)
 	if time >= 1.0 and time < 3.5:
 		blocked = man.posture == Soldier.Post.CROUCH
-		for name in ["Hips", "Spine", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
-			crossed = maxf(crossed, 0.1 - (soldier.joint(name).origin - barrier.position).dot(barrier.basis.z))
+		for bone_name in ["Hips", "Spine", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+			crossed = maxf(crossed, 0.1 - (soldier.joint(bone_name).origin - barrier.position).dot(barrier.basis.z))
 	if time > 7.5: opened = man.posture == Soldier.Post.PRONE and proxy._native_prone
 	camera.position = Vector3(-3.0, 1.8, 2.8)
 	camera.look_at(Vector3(0, 0.65, 0))

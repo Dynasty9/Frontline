@@ -22,7 +22,6 @@ class Man extends Soldier:
 func test_direct_soldier_decisions_preserve_tree_priority_and_short_circuit() -> void:
 	var world := World.new()
 	var reference := reference_tree()
-	var checks := 0
 	for duty in ["", "smother", "retreat", "man", "pilot", "build"]:
 		for win in ["", "grenade", "shell", "drone", "melee", "scavenge", "mortar", "rocket", "launch drone", "throw grenade"]:
 			var before := Man.new()
@@ -40,7 +39,6 @@ func test_direct_soldier_decisions_preserve_tree_priority_and_short_circuit() ->
 			assert(before.task == after.task and before._sector == after._sector)
 			before.free()
 			after.free()
-			checks += 1
 	world.free()
 
 func reference_tree() -> BT.Branch:

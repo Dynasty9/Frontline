@@ -40,7 +40,7 @@ func _ready() -> void:
 					assert(point.distance_to(tip.global_position) < 0.001, kind + " " + weapon + " rotated socket drifted")
 		holder.free()
 	if "--write-sockets" in OS.get_cmdline_user_args():
-		var file := FileAccess.open("res://scripts/game/vehicle_socket_data.gd", FileAccess.WRITE)
+		var file := FileAccess.open("res://scripts/game/vehicles/vehicle_socket_data.gd", FileAccess.WRITE)
 		file.store_string("class_name VehicleSocketData\nextends RefCounted\n## Generated from procedural model markers; regenerate with vehicle-sockets.tscn.\nconst LAYOUTS := " + JSON.stringify(layouts, "\t", true, true) + "\n")
 	else:
 		for kind: String in layouts:

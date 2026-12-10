@@ -16,7 +16,7 @@ const X90 := Vector3(PI / 2, 0, 0)  # a cylinder lying along Z (barrels, pointin
 
 
 ## Builds the model for `key` into k; false if this file doesn't know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bool:
 	match key:
 		"strider":
 			_strider(k, team, 0)
@@ -25,15 +25,15 @@ static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
 		"strider_gmg":
 			_strider(k, team, 2)
 		"gorgon":
-			_gorgon(k, team, seed)
+			_gorgon(k, team, rng_seed)
 		"mora":
-			_mora(k, team, seed)
+			_mora(k, team, rng_seed)
 		"kuma":
-			_kuma(k, team, seed)
+			_kuma(k, team, rng_seed)
 		"nyx_ac", "nyx_at", "nyx_aa", "nyx_recon":
-			_nyx(k, team, key.substr(4), seed)
+			_nyx(k, team, key.substr(4), rng_seed)
 		"zamak", "zamak_cargo", "zamak_ammo", "zamak_repair", "zamak_medical", "zamak_fuel", "zamak_mrl":
-			_zamak(k, team, key, seed)
+			_zamak(k, team, key, rng_seed)
 		_:
 			return false
 	return true
@@ -224,7 +224,7 @@ static func _strider(k: VehicleModels, team: int, variant: int) -> void:
 	var ws_a := Vector2(-2.52, 1.36)
 	var ws_b := Vector2(-1.88, 1.79)
 	# (armoured glass's green-black, VmCsat.ARMOR_GLASS; a wreck's stays as it was)
-	var glass: Variant = null if k.wreck else VmCsat.ARMOR_GLASS
+	var glass: Variant = (null as Variant) if k.wreck else VmCsat.ARMOR_GLASS
 	for s: float in [-1.0, 1.0]:
 		VehicleMaterials.glaze(k, _plate(k, m, s * 0.45, 0.7, ws_a.lerp(ws_b, 0.2), ws_a.lerp(ws_b, 0.86), 0.03, "glass", glass, -0.008, false), "armor_glass", glass)
 		_plate(k, m, s * 0.45, 0.8, ws_a.lerp(ws_b, 0.13), ws_a.lerp(ws_b, 0.2), 0.035, cam, col, 0.0)
@@ -373,7 +373,7 @@ static func _rcws(k: VehicleModels, p: Node3D, pos: Vector3, gmg: bool, cam: Str
 	for s: float in [-1.0, 1.0]:
 		k._cyl(g, 0.032 * sc, 0.032 * sc, 0.1 * sc, Vector3(s * 0.25, -0.02, 0.0) * sc, Z90, "gunmetal_w", null, 10, false)
 	VehicleMounts.sight(k, g, Vector3(0.34, 0.0, -0.07) * sc, Vector3(0.16, 0.2, 0.3) * sc, [Rect2(Vector2(0, 0.02) * sc, Vector2(0.11, 0.09) * sc)], cam, col)
-	k._cyl(g, 0.035 * sc, 0.035 * sc, 0.02 * sc, Vector3(0.34, -0.07, -0.225) * sc, X90, "glass" if k.wreck else "armor_glass", null if k.wreck else VehicleMounts.OPTIC, 10, false)
+	k._cyl(g, 0.035 * sc, 0.035 * sc, 0.02 * sc, Vector3(0.34, -0.07, -0.225) * sc, X90, "glass" if k.wreck else "armor_glass", (null as Variant) if k.wreck else VehicleMounts.OPTIC, 10, false)
 	k.gun_assembly(g, Vector3(0, 0, -length) * sc)
 	k.mg_tip = k._tip(t, Vector3(0, 0.46, -0.78 if gmg else -1.54) * sc)
 
@@ -431,7 +431,7 @@ static func _running_gear(k: VehicleModels, side: float, x: float, tw: float, rw
 ## front-right, the two-man turret in the middle with the long thin 30 mm
 ## RARDEN and its four-barrel smoke dischargers, the big rear door between
 ## two stowage bins.
-static func _mora(k: VehicleModels, team: int, seed := 0) -> void:
+static func _mora(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
 	var col = pc[1]
@@ -502,7 +502,7 @@ static func _mora(k: VehicleModels, team: int, seed := 0) -> void:
 	var tb := [-0.55, -1.22, 0.55, -1.22, 1.05, -0.72, 1.1, 0.95, 0.85, 1.18, -0.85, 1.18, -1.1, 0.95, -1.05, -0.72]
 	var tt := [-0.42, -0.88, 0.42, -0.88, 0.86, -0.5, 0.93, 0.85, 0.72, 1.04, -0.72, 1.04, -0.93, 0.85, -0.86, -0.5]
 	k._add(t, _armour([_ring(tb, 0.06), _ring(tt, 0.74)], "indep_mora_tur", 0.06), cam, col, Vector3.ZERO)
-	VehicleMarkings.side_number(k, t, VehicleMarkings.tactical_number(seed, TAC), 0.38, Vector3(1.1, 0.06, 0.95), Vector3(1.05, 0.06, -0.72), Vector3(0.86, 0.74, -0.5), Vector3(0.93, 0.74, 0.85), Vector2(0.39, 0.43), VehicleMarkings.STENCIL_AAF)
+	VehicleMarkings.side_number(k, t, VehicleMarkings.tactical_number(rng_seed, TAC), 0.38, Vector3(1.1, 0.06, 0.95), Vector3(1.05, 0.06, -0.72), Vector3(0.86, 0.74, -0.5), Vector3(0.93, 0.74, 0.85), Vector2(0.39, 0.43), VehicleMarkings.STENCIL_AAF)
 	# one gun mask carries the RARDEN and, on its left, the coaxial chain
 	# gun, whose barrel leaves the mask's face through an armoured port
 	VehicleMounts.mantlet(k, t, Vector3(0.66, 0.42, 0.4), Vector3(-0.15, 0.37, -1.18), cam, col)
@@ -533,7 +533,7 @@ static func _mora(k: VehicleModels, team: int, seed := 0) -> void:
 ## cheeks and sides, the EMES sight doghouse and the PERI periscope on the
 ## roof, a remote .50 over the loader, slat cages round the turret bustle and
 ## the hull's back, and the long 120 mm with its thermal sleeve.
-static func _kuma(k: VehicleModels, team: int, seed := 0) -> void:
+static func _kuma(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
 	var col = pc[1]
@@ -602,7 +602,7 @@ static func _kuma(k: VehicleModels, team: int, seed := 0) -> void:
 	k._add(t, _armour([_ring(tb, 0.0), _ring(tt, 0.86)], "indep_kuma_tur", 0.07), cam, col, Vector3.ZERO)
 	# the tactical number on the side armour, ahead of the panel's middle strap
 	# (42 cm figures, on the front module, clear of its corner bolts)
-	VehicleMarkings.side_number(k, t, VehicleMarkings.tactical_number(seed, TAC), 0.42, Vector3(1.79, 0.05, 0.975), Vector3(1.79, 0.05, -1.975), Vector3(1.79, 0.81, -1.975), Vector3(1.79, 0.81, 0.975), Vector2(0.834, 0.49), VehicleMarkings.STENCIL_AAF)
+	VehicleMarkings.side_number(k, t, VehicleMarkings.tactical_number(rng_seed, TAC), 0.42, Vector3(1.79, 0.05, 0.975), Vector3(1.79, 0.05, -1.975), Vector3(1.79, 0.81, -1.975), Vector3(1.79, 0.81, 0.975), Vector2(0.834, 0.49), VehicleMarkings.STENCIL_AAF)
 	# bolt-on armour: the Revolution's passive modules, flame-cut slabs hung
 	# side by side with a finger's gap between them, each held by heavy bolts
 	# at its corners and carrying a lifting lug on its top edge for the crane
@@ -645,7 +645,7 @@ static func _kuma(k: VehicleModels, team: int, seed := 0) -> void:
 	k._box(t, Vector3(0.34, 0.1, 0.34), Vector3(0.48, 0.91, -0.55), cam, col)
 	k._cyl(t, 0.17, 0.17, 0.3, Vector3(0.48, 1.11, -0.55), Vector3.ZERO, cam, col, 14)
 	k._cyl(t, 0.19, 0.19, 0.04, Vector3(0.48, 1.28, -0.55), Vector3.ZERO, "paint", Color(0.24, 0.27, 0.19), 14)
-	k._box(t, Vector3(0.2, 0.12, 0.02), Vector3(0.48, 1.14, -0.72), "glass" if k.wreck else "armor_glass", null if k.wreck else VehicleMounts.OPTIC, Vector3.ZERO, false)
+	k._box(t, Vector3(0.2, 0.12, 0.02), Vector3(0.48, 1.14, -0.72), "glass" if k.wreck else "armor_glass", (null as Variant) if k.wreck else VehicleMounts.OPTIC, Vector3.ZERO, false)
 	VehicleMounts.cupola(k, t, Vector3(0.62, 0.92, 0.25), 0.36, 0.38, 0.12, 5, -0.9, 0.45, cam, col, Vector3(0.12, 0.08, 0.05))
 	VehicleFittings.panel_hatch(k, t, Vector3(-0.62, 0.89, -0.35), Vector3(0.62, 0.06, 0.62), cam, col)
 	VehicleMounts.mast_segment(k, t, Vector3(0.0, 1.08, 1.55), 0.45, 0.03)
@@ -706,7 +706,7 @@ const MODULE_SPARE: Array[Color] = [Color(0.28, 0.31, 0.21), Color(0.22, 0.25, 0
 ## weapon mount at the back of the roof. kind: "ac" (open 20 mm cannon
 ## mount), "at" (twin missile launcher and a .50), "aa" (two four-round
 ## Stinger-class pods and a .50) or "recon" (radar and a periscope mast).
-static func _nyx(k: VehicleModels, team: int, kind: String, seed := 0) -> void:
+static func _nyx(k: VehicleModels, team: int, kind: String, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
 	var col = pc[1]
@@ -752,7 +752,7 @@ static func _nyx(k: VehicleModels, team: int, kind: String, seed := 0) -> void:
 	VmCore.roof_kit(k, m, Vector3(0.22, 1.2, 1.35), PI / 2, Vector2(0.34, 0.6), 0, Color(0.33, 0.35, 0.24))
 	k._team_mark(m, team, Vector3(0.915, 0.95, 0.3), Vector3(0.03, 0.18, 0.5))
 	k._team_mark(m, team, Vector3(-0.915, 0.95, 0.3), Vector3(0.03, 0.18, 0.5))
-	VehicleMarkings.side_number(k, m, VehicleMarkings.tactical_number(seed, TAC), 0.17, Vector3(0.91, 0.7, 1.7), Vector3(0.91, 0.7, -0.9), Vector3(0.88, 1.18, -0.9), Vector3(0.88, 1.18, 1.7), Vector2(0.75, 0.48), VehicleMarkings.STENCIL_AAF)
+	VehicleMarkings.side_number(k, m, VehicleMarkings.tactical_number(rng_seed, TAC), 0.17, Vector3(0.91, 0.7, 1.7), Vector3(0.91, 0.7, -0.9), Vector3(0.88, 1.18, -0.9), Vector3(0.88, 1.18, 1.7), Vector2(0.75, 0.48), VehicleMarkings.STENCIL_AAF)
 	if kind == "recon":
 		# the periscope mast, extended, at the back left
 		k._box(m, Vector3(0.24, 0.1, 0.24), Vector3(-0.5, 1.25, 1.25), "gunmetal_w")
@@ -848,7 +848,7 @@ static func _nyx_m2(k: VehicleModels, p: Node3D, pos: Vector3, cam: String, col:
 ## it, the driver front-left and the engine front-right, the big rear door;
 ## a low turret aft of centre with the 30 mm cannon and a Titan tube on
 ## each side.
-static func _gorgon(k: VehicleModels, team: int, seed := 0) -> void:
+static func _gorgon(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var pc := _paint(team)
 	var cam: String = pc[0]
 	var col = pc[1]
@@ -941,7 +941,7 @@ static func _gorgon(k: VehicleModels, team: int, seed := 0) -> void:
 	k._team_mark(m, team, Vector3(1.345, 1.45, 0.3), Vector3(0.03, 0.26, 0.7))
 	k._team_mark(m, team, Vector3(-1.345, 1.45, 0.3), Vector3(0.03, 0.26, 0.7))
 	# the tactical number on each flank, between the forward bin and the panel
-	VehicleMarkings.side_number(k, m, VehicleMarkings.tactical_number(seed, TAC), 0.38, Vector3(1.335, 1.2, 3.0), Vector3(1.335, 1.2, -3.0), Vector3(1.335, 1.85, -3.0), Vector3(1.335, 1.85, 3.0), Vector2(0.603, 0.46), VehicleMarkings.STENCIL_AAF)
+	VehicleMarkings.side_number(k, m, VehicleMarkings.tactical_number(rng_seed, TAC), 0.38, Vector3(1.335, 1.2, 3.0), Vector3(1.335, 1.2, -3.0), Vector3(1.335, 1.85, -3.0), Vector3(1.335, 1.85, 3.0), Vector2(0.603, 0.46), VehicleMarkings.STENCIL_AAF)
 	# the turret: low and faceted, the 30 mm in its mantlet with the coax
 	# beside it, a Titan tube on each side
 	var t := k._pivot(m, Vector3(0, 2.08, 0.3))
@@ -986,7 +986,7 @@ const ZK_AXLES := [-2.45, 0.9, 2.22]
 
 ## Zamak trucks: the shared chassis and bonneted cab, then the body for
 ## `kind`. Rebel-captured ones (team 1) wear khaki.
-static func _zamak(k: VehicleModels, team: int, kind: String, seed: int) -> void:
+static func _zamak(k: VehicleModels, team: int, kind: String, rng_seed: int) -> void:
 	var pc := _paint(team, true)
 	var cam: String = pc[0]
 	var col = pc[1]
@@ -998,7 +998,7 @@ static func _zamak(k: VehicleModels, team: int, kind: String, seed: int) -> void
 			_zamak_tilt(k, VehicleCargo.tilt_colour(k, k.root, tarp))
 		"zamak_cargo":
 			_zamak_bed(k, cam, col, 0.55)
-			_zamak_cargo(k, tarp, seed)
+			_zamak_cargo(k, tarp, rng_seed)
 		"zamak_ammo":
 			_zamak_bed(k, cam, col, 0.45)
 			_zamak_ammo(k, tarp)
@@ -1133,7 +1133,7 @@ static func _zamak_bed(k: VehicleModels, cam: String, col: Variant, sides: float
 	# sun's, which the renderer doesn't know: lit like an open deck it read
 	# bright past the rolled flap, so it's taken down as the tilt's liner is;
 	# a wreck's stays as it was)
-	var deck: Variant = ((col if col is Color else Color(0.46, 0.42, 0.32)) as Color).darkened(0.45) if tilted and not k.wreck else null
+	var deck: Variant = ((col if col is Color else Color(0.46, 0.42, 0.32)) as Color).darkened(0.45) if tilted and not k.wreck else (null as Variant)
 	VehicleCargo.flatbed(k, m, -0.25, 3.8, 2.5, 1.44, cam, col, sides, 5, sides + 0.25 if sides > 0.0 else 0.0, 0.0, 0.12, cam if deck != null else "", deck, Vector3(0.48, 0.14, 0.16))
 	# under the back: tail lights on their brackets, the bumper bar, pintle, plate
 	for s: float in [-1.0, 1.0]:
@@ -1201,10 +1201,10 @@ static func _zamak_tilt(k: VehicleModels, tarp: Color) -> void:
 
 ## The Rebels' supply truck: drums, crates, a tarpaulined pile, sacks and
 ## jerrycans in the open bed (laid out by seed).
-static func _zamak_cargo(k: VehicleModels, tarp: Color, seed: int) -> void:
+static func _zamak_cargo(k: VehicleModels, tarp: Color, rng_seed: int) -> void:
 	var m := k.root
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	rng.seed = rng_seed
 	# two oil drums at the front left, a crate stack at the front right
 	var drum: Color = [Color(0.25, 0.3, 0.22), Color(0.22, 0.26, 0.32), Color(0.4, 0.2, 0.14)][rng.randi() % 3]
 	for z: float in [0.15, 0.78]:

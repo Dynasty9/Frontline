@@ -180,9 +180,9 @@ func _cluster(ci: CanvasItem, room: Rect2) -> void:
 	var g := gear()
 	part_readout(ci, Vector2(gx, room.position.y + 10.0 * k), "gear", "R" if g < 0 else ("N" if g == 0 else "D%d" % g), "", 26.0,
 		UiKit.ACCENT if g < 0 else UiKit.TEXT)
-	var ready := _weapon_ready()
-	if ready >= 0.0 and not simple:
-		part_lamp(ci, Vector2(gx, room.position.y + 70.0 * k), "gun", true, UiKit.GOOD if ready >= 1.0 else UiKit.WARN)
+	var is_ready := _weapon_ready()
+	if is_ready >= 0.0 and not simple:
+		part_lamp(ci, Vector2(gx, room.position.y + 70.0 * k), "gun", true, UiKit.GOOD if is_ready >= 1.0 else UiKit.WARN)
 	# the lamps, in a row under the small gauges
 	var lamps := [
 		["b/o", UiKit.GOOD, v.world.dark],
@@ -231,8 +231,8 @@ func _belt_line(ci: CanvasItem, size: Vector2) -> void:
 		return
 	var at := part_console(ci, size).position + Vector2(8.0, 10.0) * k
 	part_readout(ci, at, String(Defs.WEAPONS[mg].get("name", "MG")), "%03d" % int(ceilf(maxf(_belt, 0.0))), "rds")
-	var ready := float(tele().mg) >= 1.0
-	part_lamp(ci, at + Vector2(0.0, 62.0 * k), "ready" if ready else "firing", true, UiKit.GOOD if ready else UiKit.WARN)
+	var is_ready := float(tele().mg) >= 1.0
+	part_lamp(ci, at + Vector2(0.0, 62.0 * k), "ready" if is_ready else "firing", true, UiKit.GOOD if is_ready else UiKit.WARN)
 
 
 ## An arc of a sight held in front of the eye: shaded, as `ln` is.
@@ -345,9 +345,9 @@ func _station(ci: CanvasItem, size: Vector2) -> void:
 	var gun_brg := fposmod(-rad_to_deg(v.rotation.y + v.turret_yaw), 360.0)
 	part_readout(ci, at + Vector2(col_w * 2.0, 0.0), "azimuth", "%03d" % (int(round(gun_brg)) % 360), "", 22.0, PHOSPHOR)
 	part_readout(ci, at + Vector2(col_w * 3.0, 0.0), "elevation", "%+05.1f" % rad_to_deg(asin(clampf(v.pilot_aim_dir().y, -1.0, 1.0))), "", 22.0, PHOSPHOR)
-	var ready := float(tele().mg) >= 1.0
+	var is_ready := float(tele().mg) >= 1.0
 	var lamp := at + Vector2(0.0, 62.0 * k)
-	lamp.x += part_lamp(ci, lamp, "armed" if ready else "firing", true, UiKit.GOOD if ready else UiKit.WARN)
+	lamp.x += part_lamp(ci, lamp, "armed" if is_ready else "firing", true, UiKit.GOOD if is_ready else UiKit.WARN)
 	part_lamp(ci, lamp, "beyond effective range", rng > reach)
 	# where the mount points over the hull, seen from above
 	var hc := Vector2(size.x - (MARGIN + 40.0) * k, size.y - (FOOT + 62.0) * k)
@@ -374,7 +374,7 @@ func _launcher(ci: CanvasItem, size: Vector2) -> void:
 	part_eyepiece(ci, size, c, r)
 	var t := tele()
 	var left := int(t.atgm)
-	var ready := left > 0 and float(t.atgm_ready) >= 1.0
+	var is_ready := left > 0 and float(t.atgm_ready) >= 1.0
 	var lock := _locked()
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN]:
 		# (the lower limb stops short of the missile count)
@@ -395,12 +395,12 @@ func _launcher(ci: CanvasItem, size: Vector2) -> void:
 			UiKit.ticks(ci, Rect2(p - Vector2(22.0, 22.0) * k, Vector2(44.0, 44.0) * k), UiKit.BAD, 10.0 * k, 0.0, 2.0)
 		mono_c(ci, above, "LOCK  %04d m" % int(lock.center_point().distance_to(v.turret_pos())), fs(13), UiKit.BAD)
 	else:
-		caps_c(ci, above, "no target" if ready else ("reloading" if left > 0 else "expended"), fs(13), UiKit.DIM if ready else UiKit.WARN)
+		caps_c(ci, above, "no target" if is_ready else ("reloading" if left > 0 else "expended"), fs(13), UiKit.DIM if is_ready else UiKit.WARN)
 	# what's on the rails, under the cross
 	var total := int(v.vdef.atgm[0]) if v.vdef.has("atgm") else maxi(left, 1)
 	var sw := 8.0 * k
 	var py := c.y + r * 0.62
-	UiKit.steps(ci, Vector2(c.x - (total * (sw + 2.0) - 2.0) * 0.5, py), float(left), total, UiKit.GOOD if ready else UiKit.WARN, sw, 16.0 * k)
+	UiKit.steps(ci, Vector2(c.x - (total * (sw + 2.0) - 2.0) * 0.5, py), float(left), total, UiKit.GOOD if is_ready else UiKit.WARN, sw, 16.0 * k)
 	caps_c(ci, Vector2(c.x, py + 34.0 * k), "missiles  %d / %d" % [left, total], fs(11), UiKit.TEXT)
 	mono_c(ci, Vector2(c.x, py + 50.0 * k), "%d - %d m" % [22, int(float(v.vdef.get("atgm_range", 125.0)))], fs(10), UiKit.DIM)
 	_mag(ci, Vector2(c.x + r * 0.3, py + 12.0 * k))
@@ -426,12 +426,12 @@ func _telescope(ci: CanvasItem, size: Vector2) -> void:
 			ci.draw_line(Vector2(x, c.y - (7.0 if i % 2 == 0 else 4.0) * k), Vector2(x, c.y), GLASS_WHITE, 1.0)
 		ci.draw_line(Vector2(c.x + sx * 30.0 * k, c.y), Vector2(c.x + sx * (r - 8.0), c.y), faint, 1.0)
 	# loaded, or the loader still at it
-	var ready := clampf(float(tele().cannon), 0.0, 1.0)
-	var col := UiKit.GOOD if ready >= 1.0 else UiKit.WARN
+	var readiness := clampf(float(tele().cannon), 0.0, 1.0)
+	var col := UiKit.GOOD if readiness >= 1.0 else UiKit.WARN
 	var py := c.y + r * 0.66
-	caps_c(ci, Vector2(c.x, py), "loaded" if ready >= 1.0 else "loading", fs(12), col)
+	caps_c(ci, Vector2(c.x, py), "loaded" if readiness >= 1.0 else "loading", fs(12), col)
 	var sw := 7.0 * k
-	UiKit.steps(ci, Vector2(c.x - (10.0 * (sw + 2.0) - 2.0) * 0.5, py + 8.0 * k), ready * 10.0, 10, col, sw, 8.0 * k)
+	UiKit.steps(ci, Vector2(c.x - (10.0 * (sw + 2.0) - 2.0) * 0.5, py + 8.0 * k), readiness * 10.0, 10, col, sw, 8.0 * k)
 	_mag(ci, Vector2(c.x + r * 0.3, py + 12.0 * k))
 
 

@@ -2,169 +2,145 @@
   "scripts/autoload/defs.gd": {
     "class-variable-name": 8
   },
-  "scripts/autoload/sfx.gd": {
-    "unused-argument": 5
-  },
-  "scripts/game/atmosphere.gd": {
+  "scripts/game/weather/atmosphere.gd": {
     "class-variable-name": 7,
     "function-preload-variable-name": 1,
     "function-variable-name": 1
   },
-  "scripts/game/bridge_models.gd": {
+  "scripts/game/structures/bridge_models.gd": {
     "function-argument-name": 16,
     "function-variable-name": 2
   },
-  "scripts/game/building_airfield.gd": {
+  "scripts/game/structures/building_airfield.gd": {
     "function-argument-name": 6
   },
-  "scripts/game/building_depot.gd": {
+  "scripts/game/structures/building_depot.gd": {
     "function-variable-name": 3
   },
-  "scripts/game/building_fences.gd": {
-    "unused-argument": 2
-  },
-  "scripts/game/building_interiors.gd": {
+  "scripts/game/structures/building_interiors.gd": {
     "function-variable-name": 2
   },
-  "scripts/game/building_landmarks.gd": {
+  "scripts/game/structures/building_landmarks.gd": {
     "function-variable-name": 6
   },
-  "scripts/game/building_railing.gd": {
+  "scripts/game/structures/building_railing.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/building_roofs.gd": {
+  "scripts/game/structures/building_roofs.gd": {
     "function-argument-name": 11
   },
-  "scripts/game/building_storeys.gd": {
+  "scripts/game/structures/building_storeys.gd": {
     "function-argument-name": 2
   },
-  "scripts/game/building_street.gd": {
+  "scripts/game/structures/building_street.gd": {
     "function-variable-name": 3
   },
-  "scripts/game/building_tents.gd": {
+  "scripts/game/structures/building_tents.gd": {
     "function-variable-name": 2
   },
-  "scripts/game/building_weathering.gd": {
+  "scripts/game/structures/building_weathering.gd": {
     "function-argument-name": 2
   },
-  "scripts/game/combat.gd": {
+  "scripts/game/combat/combat.gd": {
     "no-elif-return": 1
   },
-  "scripts/game/cover.gd": {
+  "scripts/game/ai/cover.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/decor.gd": {
+  "scripts/game/structures/decor.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/director.gd": {
+  "scripts/game/player/director.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/drone.gd": {
+  "scripts/game/vehicles/drone.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/fx.gd": {
+  "scripts/game/fx/fx.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/grass.gd": {
+  "scripts/game/map/grass.gd": {
     "class-variable-name": 1,
     "function-variable-name": 1
   },
-  "scripts/game/gunfx.gd": {
+  "scripts/game/fx/gunfx.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/hnav.gd": {
+  "scripts/game/nav/hnav.gd": {
     "class-variable-name": 5
   },
-  "scripts/game/light_probes.gd": {
+  "scripts/game/rendering/light_probes.gd": {
     "unparsed": 1
   },
-  "scripts/game/map_dims.gd": {
+  "scripts/game/core/map_dims.gd": {
     "class-variable-name": 5
   },
-  "scripts/game/mapgen.gd": {
+  "scripts/game/map/mapgen.gd": {
     "function-variable-name": 13
   },
-  "scripts/game/mats.gd": {
+  "scripts/game/rendering/mats.gd": {
     "duplicated-load": 24
   },
-  "scripts/game/nav.gd": {
+  "scripts/game/nav/nav.gd": {
     "class-variable-name": 2
   },
-  "scripts/game/naval_ai.gd": {
+  "scripts/game/ai/naval_ai.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/pet.gd": {
+  "scripts/game/map/pet.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/player_input.gd": {
+  "scripts/game/player/player_input.gd": {
     "unparsed": 1
   },
-  "scripts/game/projectile.gd": {
+  "scripts/game/combat/projectile.gd": {
     "function-argument-name": 1,
-    "function-variable-name": 1,
-    "unused-argument": 2
-  },
-  "scripts/game/replay_player.gd": {
-    "unparsed": 1
-  },
-  "scripts/game/rts_camera.gd": {
-    "unparsed": 1
-  },
-  "scripts/game/rules.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/snow_drift.gd": {
+  "scripts/game/core/replay_player.gd": {
+    "unparsed": 1
+  },
+  "scripts/game/player/rts_camera.gd": {
+    "unparsed": 1
+  },
+  "scripts/game/core/rules.gd": {
+    "function-variable-name": 1
+  },
+  "scripts/game/weather/snow_drift.gd": {
     "class-variable-name": 1
   },
-  "scripts/game/snow_roof.gd": {
+  "scripts/game/weather/snow_roof.gd": {
     "function-variable-name": 2
   },
-  "scripts/game/soldier.gd": {
+  "scripts/game/soldiers/soldier.gd": {
     "function-variable-name": 2
   },
-  "scripts/game/soldier_model.gd": {
-    "unused-argument": 1
-  },
-  "scripts/game/soldier_view_batch.gd": {
-    "unused-argument": 1
-  },
-  "scripts/game/structure.gd": {
+  "scripts/game/structures/structure.gd": {
     "function-argument-name": 14,
-    "function-variable-name": 24,
-    "unused-argument": 1
+    "function-variable-name": 24
   },
-  "scripts/game/terrain.gd": {
+  "scripts/game/map/terrain.gd": {
     "class-variable-name": 3
   },
-  "scripts/game/towngen.gd": {
+  "scripts/game/map/towngen.gd": {
     "function-argument-name": 11,
     "function-variable-name": 13,
     "unnecessary-pass": 1
   },
-  "scripts/game/trench_net.gd": {
+  "scripts/game/structures/trench_net.gd": {
     "class-variable-name": 1
   },
-  "scripts/game/vehicle.gd": {
+  "scripts/game/vehicles/vehicle.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/vehicle_aircraft.gd": {
+  "scripts/game/vehicles/vehicle_aircraft.gd": {
     "function-variable-name": 1
   },
   "scripts/game/vehicles/vm_attack.gd": {
     "function-variable-name": 17
   },
-  "scripts/game/vehicles/vm_core.gd": {
-    "unused-argument": 1
-  },
-  "scripts/game/vehicles/vm_csat.gd": {
-    "unused-argument": 1
-  },
   "scripts/game/vehicles/vm_fighter.gd": {
-    "function-variable-name": 7,
-    "unused-argument": 1
-  },
-  "scripts/game/vehicles/vm_gunship.gd": {
-    "unused-argument": 1
+    "function-variable-name": 7
   },
   "scripts/game/vehicles/vm_nato.gd": {
     "function-variable-name": 2
@@ -172,23 +148,23 @@
   "scripts/game/vehicles/vm_plane.gd": {
     "unparsed": 1
   },
-  "scripts/game/vfx.gd": {
+  "scripts/game/fx/vfx.gd": {
     "unparsed": 1
   },
-  "scripts/game/water_view.gd": {
+  "scripts/game/map/water_view.gd": {
     "class-variable-name": 8
   },
-  "scripts/game/weapon_models.gd": {
+  "scripts/game/soldiers/weapon_models.gd": {
     "function-variable-name": 1
   },
-  "scripts/game/wildlife.gd": {
+  "scripts/game/map/wildlife.gd": {
     "class-variable-name": 4
   },
-  "scripts/game/works_models.gd": {
+  "scripts/game/structures/works_models.gd": {
     "function-argument-name": 6,
     "function-variable-name": 3
   },
-  "scripts/game/world.gd": {
+  "scripts/game/core/world.gd": {
     "unparsed": 1
   },
   "scripts/test/gi_compare.gd": {
@@ -210,9 +186,6 @@
   "scripts/ui/hud_coop.gd": {
     "function-variable-name": 1
   },
-  "scripts/ui/hud_overlay.gd": {
-    "unused-argument": 2
-  },
   "scripts/ui/map_symbols.gd": {
     "unparsed": 1
   },
@@ -233,9 +206,6 @@
   },
   "tests/fixtures/ridge-duel.gd": {
     "constant-name": 1
-  },
-  "tests/fixtures/ssgi-feedback.gd": {
-    "unparsed": 1
   },
   "tests/fixtures/terrain-materials.gd": {
     "function-preload-variable-name": 1
@@ -260,9 +230,6 @@
   },
   "tests/unit/landform.gd": {
     "function-preload-variable-name": 1
-  },
-  "tests/unit/pilot_controls.gd": {
-    "unparsed": 1
   },
   "tests/unit/pilot_hud_wheeled_arty.gd": {
     "unparsed": 1

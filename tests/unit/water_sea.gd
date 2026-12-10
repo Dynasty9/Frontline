@@ -45,7 +45,7 @@ func test_cascades_are_the_same_sea_at_other_sizes() -> void:
 		assert(c.size() == 3 and c[0] > 0.0 and c[2] > 0.0)
 		assert(not sizes.has(c[0]), "No two the same size: they'd only repeat each other")
 		sizes.append(c[0])
-	assert(WaterView.SEA_CASCADES[0][0] == 1.0 and WaterView.SEA_CASCADES[0][1] == 0.0, "The first is the wind's own waves, running before it")
+	check(WaterView.SEA_CASCADES[0][0] == 1.0 and WaterView.SEA_CASCADES[0][1] == 0.0, "The first is the wind's own waves, running before it")
 	var view := WaterView.new(null)
 	var glsl := view.waves_glsl(4)
 	view.free()
@@ -112,11 +112,11 @@ func test_sand_follows_the_same_breakers() -> void:
 	assert(WaterView.SWASH_LOBES.contains("0.76 + 0.24 * sin(along * 0.41 + wave * 2.4) * sin(along * 0.13 + wave * 1.3) + 0.1 * sin(along * 1.3 + wave * 4.1)"), "In the same tongues")
 
 
-func _shader_colour(src: String, name: String) -> Color:
+func _shader_colour(src: String, nm: String) -> Color:
 	var re := RegEx.new()
-	re.compile(name + "[^=;]*= vec3[(]([0-9.]+), ([0-9.]+), ([0-9.]+)[)]")
+	re.compile(nm + "[^=;]*= vec3[(]([0-9.]+), ([0-9.]+), ([0-9.]+)[)]")
 	var m := re.search(src)
-	assert(m != null, "The water's shader gives %s a colour" % name)
+	assert(m != null, "The water's shader gives %s a colour" % nm)
 	return Color(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3)))
 
 

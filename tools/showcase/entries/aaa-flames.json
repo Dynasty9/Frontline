@@ -1,0 +1,42 @@
+{
+  "entry": "changelog/unreleased/aaa-flames.md",
+  "summary": "Flames billow from a white-hot root to torn sooty tips; vehicles burn in pools of fuel; cook-offs burst in a fireball under black smoke.",
+  "medium": "motion",
+  "stage": "Off-screen game recordings and stills on a real GPU (tools/launch.py look): burn scenario seed 3 at dusk (tank, fuel pool) and fire scenario seed 3 (hedge), fixed cameras, matched before/after stills",
+  "rationale": "Fire is motion: a clip shows the flames rolling, the pool and the cook-off; one matched still compares the old candle flames with the new.",
+  "source_ref": "this branch at af7d326 (code) rendered at 10ab300; Godot 4.7.2 Forward+ (Vulkan), NVIDIA RTX 3090, High preset (look)",
+  "before_ref": "main at fafc2d9 rendered with the same command",
+  "capture": {
+    "renderer": "Godot 4.7.2 Forward+ (Vulkan), RTX 3090, High preset (tools/launch.py look)",
+    "vehicles": "--scenario=burn --seed=3 --mood=dusk --focus=0,-12 --zoom=34 --shot-at=14 --nohud (1600x900)",
+    "video": "movie writer on the RTX 3090, 1280x720: burn --mood=dusk --focus=-10,-10 --zoom=14 (11-16 s), burn --mood=dusk --focus=12,-12 --zoom=14 (10-14.5 s), fire --focus=-10,-24 --zoom=18 (10-14 s); 13.5 s, VP9 CRF 37, no audio"
+  },
+  "validation": [
+    "Godot import: no SCRIPT ERROR or Parse Error",
+    "typing and unit tests pass",
+    "RTX 3090 renders: no SCRIPT, SHADER or Parse errors"
+  ],
+  "limitations": [
+    "Six review rounds on the RTX 3090, each judged against real fire, before these were taken."
+  ],
+  "sources": [
+    {
+      "file": "changelog/unreleased/aaa-flames/flames-poster.jpg",
+      "sha256": "dbfaaf1947d46860b3dfc36b46aeee06b9e96febb39ed98fad8c73c2353b731d"
+    },
+    {
+      "file": "changelog/unreleased/aaa-flames/flames.webm",
+      "sha256": "bd907af1b3ab97700a5e75f27adf2c2d0751433b4500a2ce127de7b7ca05e375"
+    },
+    {
+      "file": "changelog/unreleased/aaa-flames/vehicles-after.jpg",
+      "sha256": "17a950a87a77860e5b39f465240769350241163e8f24c97c7fffd0c7c5fe56c3"
+    },
+    {
+      "file": "changelog/unreleased/aaa-flames/vehicles-before.jpg",
+      "sha256": "366cc7c4fde58f10cbb2f7cbca363c23dea6705b9ecb97aa2f7a95b87dccbc56"
+    }
+  ],
+  "output": null,
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows"
+}

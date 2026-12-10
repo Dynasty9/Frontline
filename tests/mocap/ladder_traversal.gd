@@ -80,16 +80,16 @@ func capture() -> void:
 	if subject != null and subject.model != null and subject.model.skinned != null and elapsed > 0.5 and elapsed < 3.5:
 		var skin = subject.model.skinned
 		var phase: float = fmod(skin._activity_clock / skin.native_player.get_animation(skin._activity_clip).length, 1.0)
-		for name in skin.ladder_contacts:
-			var hand: bool = name.ends_with("Hand")
-			var left: bool = name.begins_with("Left")
+		for nm in skin.ladder_contacts:
+			var hand: bool = nm.ends_with("Hand")
+			var left: bool = nm.begins_with("Left")
 			var side := "Left" if left else "Right"
 			var start := (0.9 if left else 0.4) if hand else (0.8 if left else 0.3)
 			var planted_phase := fposmod(phase - start, 1.0)
 			if planted_phase < 0.25 or planted_phase > (0.4 if hand else 0.30): continue
-			var point: Vector3 = skin.joint(name).origin.lerp(skin.joint(side + ("HandMiddle1" if hand else "ToeBase")).origin, 0.65)
+			var point: Vector3 = skin.joint(nm).origin.lerp(skin.joint(side + ("HandMiddle1" if hand else "ToeBase")).origin, 0.65)
 			if not hand: point.y -= 0.045
-			var target: Vector3 = tower.position + Basis(Vector3.UP, tower.yaw) * skin.ladder_contacts[name].point
+			var target: Vector3 = tower.position + Basis(Vector3.UP, tower.yaw) * skin.ladder_contacts[nm].point
 			contact_error = maxf(contact_error, point.distance_to(target))
 			contact_samples += 1
 	if subject == null or captured or elapsed < 4.55: return

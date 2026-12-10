@@ -231,10 +231,10 @@ func _frame(muzzle: Vector3, axis: Vector3, length: float, front: float, centre:
 func _report(kind: String, v: Vehicle) -> void:
 	var vm: VehicleModels = v._vm
 	var bits: Array[String] = []
-	for name: String in ["mg_tip", "gun_tip", "gun_mount", "turret", "elev"]:
-		var n: Node3D = vm.get(name)
+	for nm: String in ["mg_tip", "gun_tip", "gun_mount", "turret", "elev"]:
+		var n: Node3D = vm.get(nm)
 		if n:
-			bits.append("%s=%s" % [name, str(v.to_local(n.global_position)).replace(" ", "")])
+			bits.append("%s=%s" % [nm, str(v.to_local(n.global_position)).replace(" ", "")])
 	var mounts: Variant = vm.get("mg_mounts")
 	if mounts is Array:
 		bits.append("mounts=%d free=%s" % [(mounts as Array).size(), str(vm.get("mg_free"))])
@@ -374,7 +374,7 @@ func _settle() -> void:
 		await RenderingServer.frame_post_draw
 
 
-func _save(name: String) -> void:
+func _save(nm: String) -> void:
 	if output.is_empty():
 		return
-	get_viewport().get_texture().get_image().save_png(output.path_join(name + ".png"))
+	get_viewport().get_texture().get_image().save_png(output.path_join(nm + ".png"))

@@ -1085,10 +1085,10 @@ func _cover_diorama(key: String, side: int) -> Node3D:
 				man_z = 0.55
 			else:
 				for i in 3:
-					var tr := Node3D.new()
-					Structure.tree_model(tr, 11 + i * 5, 0)
-					tr.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
-					g.add_child(tr)
+					var pivot := Node3D.new()
+					Structure.tree_model(pivot, 11 + i * 5, 0)
+					pivot.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
+					g.add_child(pivot)
 				man_z = 0.4
 		"trench":
 			g.add_child(_trench_diorama())

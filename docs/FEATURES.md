@@ -68,7 +68,7 @@ they're doing). The observer bar at the top has pause, speed (0.25x to 4x), dire
 
 ## Photo mode
 
-**F9** (Settings > Controls) opens photo mode in any battle, a replay or while spectating (`scripts/game/photo_mode.gd`,
+**F9** (Settings > Controls) opens photo mode in any battle, a replay or while spectating (`scripts/game/player/photo_mode.gd`,
 its panel `scripts/ui/photo_panel.gd`):
 
 - **The action holds still** in a solo battle or offline, the way the pause key holds it (the director's speed,
@@ -344,7 +344,7 @@ batched debris still run in shaders; explosions, muzzle flashes and fires don't 
 
 ## God mode
 
-The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/god_mode.gd`, its
+The console's `god` command opens an editor over any battle (solo or multiplayer, not a replay) (`scripts/game/player/god_mode.gd`, its
 panel `scripts/ui/god_panel.gd`): pick a side, then a soldier, a squad, a vehicle or a building from the tables (the
 list grouped by production page, bases before defences), and each click puts one down where the cursor points, facing the way R (or Shift + the wheel) has turned it. A right click, or
 Delete, takes the soldier or vehicle under the cursor off the field (a vehicle with whoever rides in it; never one
@@ -531,7 +531,7 @@ fewer stragglers or men running for home; after five minutes the next comes anyw
 - **End:** the report adds the waves held, the bosses destroyed, the level and the points earned (and a new best);
   an endless run ends as "Run over", not failed.
 
-The code: `scripts/game/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
+The code: `scripts/game/missions/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
 `scripts/ui/holdout_perks.gd` and `scripts/ui/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
 
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
@@ -549,15 +549,15 @@ The mission report records optional objectives separately from required completi
   whoever has the most. If everyone leaves, the mission's autopilot (the same one the automated tests use) keeps playing.
 - The end screen says what happened and what it cost (time, objectives, men lost, enemy killed), with **Try Again**.
 
-The code: `scripts/game/mission_director.gd` (the machinery), `scripts/game/missions.gd` (the content),
-`scripts/game/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
+The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/missions.gd` (the content),
+`scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
 Ambush Alley autoplay can call its existing mortar support against spotted, stopped convoy vehicles before extracting; player resources and mission objectives are unchanged.
 
 ### The adviser (Play vs AI)
 
-The **adviser** (Play vs AI, `scripts/game/adviser.gd`) fills the objectives panel when there's no mission:
+The **adviser** (Play vs AI, `scripts/game/missions/adviser.gd`) fills the objectives panel when there's no mission:
 up to two suggestions in the same lettered style ("Take the village of X", the nearest towns nobody holds,
 then the enemy's), ringed on the ground and marked on the minimap in the optional colour. Under them, now and
 then, a quiet word: supply over 400 unspent for 90 s, squads of yours with no orders and nothing to shoot for
@@ -575,7 +575,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
 
 ## The systems
 
-**Soldier AI** (`scripts/game/soldier.gd`, `soldier_brain.gd`, `bt.gd`, `combat.gd`)
+**Soldier AI** (`scripts/game/soldiers/soldier.gd`, `soldier_brain.gd`, `bt.gd`, `combat.gd`)
 - **Priority decisions govern each man** (`soldier_brain.gd`): reflexes come first, most urgent first;
   then, if he's free, the fight. Direct checks avoid dispatching a tree of callbacks for every soldier.
   The action that won is kept on the soldier (`bt_path`) for debugging and the stats.
@@ -602,7 +602,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   no enemy about he just opens it. A blast next to it blows it in. Door state is replicated to every client.
 - **Behind cover with nothing happening** a man is up over the top keeping watch, weapon on the wall - not
   curled up behind it. The first round that cracks past and he's down.
-- **Fighting positions** (`scripts/game/cover.gd`): every wall, sandbag line, car, crate stack, wreck, rubble
+- **Fighting positions** (`scripts/game/ai/cover.gd`): every wall, sandbag line, car, crate stack, wreck, rubble
   heap, window sill, nest and trench generates anchors along its faces - where a man stands, which way he
   faces, how high the barrier is there and what it's made of. How he fights from it follows from the height:
   prone behind a low lip (under 0.6 m), kneeling behind sandbags, a car or a garden wall (to 1.1 m),
@@ -645,7 +645,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
 - FPV drones: soldiers hear them coming, shout, try to shoot them down, and dive at the last second.
 - Downtime: after a quiet spell men get bored. They chat in pairs and rib each other (two-way banter, then a
   laugh), have a smoke, sit down, stretch, check their rifles or scan the horizon. Anything at all ends it.
-- **Who each man is** (`scripts/game/personality.gd`). Every man has a background (Coalition: farm boy, city
+- **Who each man is** (`scripts/game/soldiers/personality.gd`). Every man has a background (Coalition: farm boy, city
   kid, college grad, career soldier, tradesman, reservist; Rebels: shepherd, street kid, student, old fighter,
   shopkeeper, villager) that sets where four inclinations start: *nerve* (how fast fire pins him and he shakes
   it off, when he gives up alone), *drive* (popping up under fire, the breath he takes at a door, running out
@@ -661,7 +661,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   the animals are each player's own, so it happens where one is there to be shot. The personality is one int
   per man from the battle's seed and his id (never the battle's random numbers), shown on your own men's
   detail panel; `FL_DEBUG_SAY=1` prints every line spoken with who said it.
-- **Squad veterancy** (`scripts/game/veterancy.gd`). A squad earns experience from what its men do (8 for an
+- **Squad veterancy** (`scripts/game/soldiers/veterancy.gd`). A squad earns experience from what its men do (8 for an
   enemy put down, 30 for a vehicle knocked out) and 12 for every firefight it comes through, and ranks up at 60,
   160 and 320: Blooded, Veteran, Elite. Each rank: +5% accuracy, +4 suppression before a man is pinned, +3
   resting morale and 10% slower morale drain. The rank is the squad's, so replacements share it. Its side is
@@ -681,7 +681,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   over a man's head for a few seconds (`World.emote`, `Fx.EMOTE`, drawn by `HudOverlay._moods`): a tear (grief),
   a start (fear), a chevron (resolve), a scribble (shaken), a heart (love, when a dog or cat takes to a man) and a
   cross (mercy).
-- **Village dogs and cats** (`scripts/game/pet.gd`). Two to four round every village and town, nobody's side.
+- **Village dogs and cats** (`scripts/game/map/pet.gd`). Two to four round every village and town, nobody's side.
   They wander round home, run from shooting and from vehicles bearing down, and come and sit at the feet of a
   man resting nearby. A man with any heart (farm boys most of all) gives it something now and then; a player's
   own man crouched still beside one for two seconds does too. Three meals (four for a cat) from one man and it
@@ -845,7 +845,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   or the battery behind the lines) put a star shell up, aimed a little upwind so it drifts over the spot.
 - **Watchtowers** see over the hedges and roofs: 85 m, and 115 m with a lookout up it (any idle soldier beside it
   climbs up). Placing one shows both rings; selecting one shows what it sees now.
-- **High places to fight from** (`scripts/game/vantage.gd`): the roof of the parish church's tower behind its
+- **High places to fight from** (`scripts/game/structures/vantage.gd`): the roof of the parish church's tower behind its
   battlements, the gallery of the clock tower that stands on many town squares, the catwalk round the water
   tower's tank, the deck of the radar mast on the highest open ground out of town, and the flat roof of about half
   the flat-roofed houses, by a caged steel ladder up the back wall. Each holds four men, one at the middle of each
@@ -858,7 +858,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   up it (the gunner first, then the riflemen); an AI squad holding ground with a free tower within 40 m puts its
   best shot up it of its own accord. The railings on the radar deck and the water tower's catwalk are an old
   radio mast's: angle-iron posts and rails, each panel laced with flat bar in a zigzag
-  (`scripts/game/building_railing.gd`).
+  (`scripts/game/structures/building_railing.gd`).
 - **Drones.** The Coalition's AR-2 Darter and the Rebels' AR-2 Tayran are cheap quadcopters from the Helipad (from
   the start) that circle where they're sent and show 70 m round them; the armed MQ-12 Falcon and KH-3A Fenghuang see 75 m.
   Selecting a drone or recon vehicle shows its sight ring.
@@ -1369,10 +1369,17 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   beat the flames out first.
 - A fire that's well alight lays a pall of smoke across the ground downwind - a burning vehicle, a roof, a
   grass fire most of all - and nobody sees or aims through it, just as with a smoke screen.
-- The look: tongues of flame that cool from yellow-white through orange to sooty red as they rise, sparks
+- The look: tongues of flame that cool from yellow-white at the root through orange to dull red at their torn
+  tips, billowing and rolling upward as they rise (`flame.gdshaderinc`: domain-warped noise, premultiplied so the
+  hot core adds light and only the cooler, sootier edge hides what's behind it). A burning vehicle's flames burn off
+  into soot at their tips, straight into its black smoke (`Vfx.fuel_flame_mat`); spilt fuel burns as a pool, broad
+  sheets of flame all over it standing on dark wet ground lit in dim wandering patches (burn shader `pool`), not a
+  ring of separate tongues. A round cooking off bursts out of the hatch as a fireball, and the first vents a narrow
+  jet of flame topped with black smoke (`Vfx.jet_flame_mat`); a fuel blast's smoke stays black wherever it goes off.
+  A burning hedge's or tree's leaves char in clumps and ash away rather than standing as black lace. Sparks
   swirling up on the heat, a smoke column leaning off downwind lit orange from below, its look and movement set by
   what's burning (`Vfx.SMOKE_LOOKS`): a vehicle's fuel and tyres put up a dense black column that climbs fast and
-  leans little; a house or timber grey-brown billows; a tree or hedge thick, soft grey-white smoke (the water in
+  leans little; a house or timber grey-brown billows; a tree or hedge a soft grey-white haze (the water in
   green wood boiling off with it); a grass fire thin, pale tan smoke that the wind lays over low, rising off the
   burning front rather than the black ground behind it. As a fire dies its smoke pales to the thin grey of
   smouldering, and the pall over it (`SmokePlumes`) and its shade on the ground follow the same kind; and a flickering light that matters most
@@ -1752,7 +1759,8 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     Defence (Cheetah, Nyx AA); after those, Fire Support (Scorcher, Sandstorm, HEMTT Praetorian), Urban Armour
     Packages (Slammer UP with its active protection, Rhino UP) Unmanned Ground Vehicles (Stomper) and Area Air Defence (Defender). Rebels: Foreign Advisers (BTR, Marid, Kamysh, Qilin AT) and
     Workshop Rockets (Zamak MRL); then Armour Shipments (the old tank, Varsuk) and Air Defence (Tigris); then the
-    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea).
+    Expeditionary Corps (Angara, Angara K, Futura, Sochor, Tempest Kashtan) and Area Air Defence (Rhea). Last, each
+    side's special weapons step (Nuclear Release / CSAT Special Weapons) puts its tactical nuclear strike on call.
   - Air: Army Aviation (Pawnee, Ghost Hawk, Hellcat), then Attack Aviation (the gunship, Blackfoot, the stub-wing
     Ghost Hawk) and Unmanned Aircraft (Falcon); the Rebels' Armed Helicopters (armed Orca), then CSAT Attack
     Aviation (Kajman) and the Drone Programme (Fenghuang).
@@ -1922,6 +1930,38 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
     enemy), **155 mm artillery** (eight heavy shells, visible arcs and a tearing whistle).
   - Rebels: **To-199 Neophron** strafe, **To-201 Shikra** bomb run, **Y-32 Xi'an** gunship orbit, **rocket barrage**
     (sixteen rockets) and **mortar barrage** (twelve rounds).
+  - **Tactical nuclear strike** (`Nuke`, `NukeFx`): the Coalition's **Tactical Nuclear Strike** and the Rebels' **CSAT
+    Tactical Nuclear Strike**, each locked behind the last step of its side's land branch (Nuclear Release / CSAT
+    Special Weapons: 600 supply, two minutes, after Armoured Warfare / Armour Shipments), then 900 supply every
+    fifteen minutes. A ballistic missile from 900 m behind the lines, ten seconds out, with both sides warned at
+    once over the radio and a red ring on the map and the ground (100 m) counting it down. The burst: inside
+    30 m nothing in the open lives and every vehicle and building goes; out to 75 m men take 55-450 damage (a
+    third of it in a trench, under half behind a wall), light vehicles are wrecked and armour battered, buildings
+    holed and flattened, cars thrown, drones knocked down, grass and timber set alight; out to 170 m everyone is
+    suppressed and flinches, and every squad within 340 m loses morale. HQ depots, town dumps and bridges are
+    battered to 40% at worst, never destroyed. It leaves 85 m of fallout for two and a half minutes: anyone on it
+    (not inside a vehicle or below ground) is dosed every two seconds, worst at ground zero and in the first
+    minute. Every squad inside the warning ring or the fallout drops what it's doing and runs straight out
+    (`SquadBrain.nuke_on_us`, drill "nuke"; no assault or dugout keeps it there), then goes back to its order
+    unless that's on hot ground; the danger maps make every route avoid both zones. The AI commander researches it
+    late (tier 4) and fires it only on a dozen or more enemies' worth (armour and strongpoints counting more) with
+    none of its own men, vehicles or bases within 120 m (`CommanderAI._nuke`). The look: a flash that whites out
+    the screen for a blink and lights the field, then one ray-marched volume (`nuke_volume.gdshader`): the fireball
+    swelling and lifting as it cools from white through orange to smoke, turning into a billowing cap that rolls
+    round itself over a glowing underside, the stem it draws up, the base surge of dust and the shock shell racing out,
+    a violet glow in the air round the fireball for its first second or two (the burst's gamma rays ionising it),
+    a low wall of dust thrown up where the shock wave crosses the ground, a smooth veil of ice over the cap for its
+    first seconds and a ragged collar of condensation round the stem, the dust inside the surge settling out over
+    the next quarter-minute, a grey curtain of fallout trailing downwind out of the cap, then a brown pall of dust
+    that hazes and dulls the whole field for a minute or two (`Atmosphere.fallout_haze`), the grass burnt off round
+    ground zero and scorched far beyond it, trees blown down out to 1.6 times the blast ring, the long roll of the
+    bang and the ground shaking when the sound arrives. Inside the blast ring nothing is left standing
+    (`Nuke._raze`): what of a house the blast didn't bring down is swept to low heaps of rubble, cars to burnt-out
+    wrecks. Radiation itself can't be seen, so it's shown as a game shows it: the fallout and the poisoned ground it
+    settles on glow a sickly green (hottest at the middle, cooling over the minutes), the edges of the screen tinge
+    green while the camera is over it, and a Geiger counter ticks faster the hotter it is. Scenario `nuke`: a hamlet
+    round ground zero (houses, parked cars, a few vehicles, trees) to show what it does; `FL_DEBUG_NUKE_CAM=1` flies
+    the changelog clip's camera.
   - Recon: **A-149 Gryphon Recon Pass**, **MQ-4A Greyhawk Overwatch** (Coalition), **Caesar BTT Spotter Flight**,
     **KH-3A Fenghuang Overwatch** (Rebels): see "Reconnaissance and the fog of war". Every aircraft on a run spots
     for its side as it flies.
@@ -3350,7 +3390,7 @@ This is an opt-in evaluation, not a complete production animation library. Autho
 ### Taking a vehicle's controls
 
 Any vehicle on your side can be driven, flown or steered by hand, the supply haulers that otherwise run themselves
-included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
+included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_view.gd`; `scripts/ui/pilot_hud.gd`).
 
 - **Taking and handing back.** Select one vehicle and press M. Its crew drop what they were doing, orders pass it
   by, and nothing fires unless you fire it. F, M or Esc hands it back where it stands (or flies) and the crew carry
@@ -3480,7 +3520,7 @@ included (`scripts/game/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `pilot_vi
 
 ### The commander
 
-Each player has one soldier who is himself: his commander (`scripts/game/commander_body.gd`, `commander_view.gd`,
+Each player has one soldier who is himself: his commander (`scripts/game/player/commander_body.gd`, `commander_view.gd`,
 `scripts/ui/commander_hud.gd`; the seat and the wire are `Pilot`'s, as for a vehicle; his parachute is the
 paratroopers', `paradrop.gd`).
 
@@ -3544,6 +3584,8 @@ paratroopers', `paradrop.gd`).
   times a second.
 
 ## Battle recordings and browser spectators
+
+Every battle is kept as a replay StarCraft's way: its set-up plus every order, ping and hand on the controls (a `.flr` file of a few kilobytes), played again exactly when watched. **Replays** in the menu lists them; watching starts the battle playing in a background process and the viewer follows it with pause, speeds to 16x, a timeline, either side's view and instant seeks to anything already played. A replay plays only in the version it was made in, and says which. See "Replays from orders" in [REPLAYS.md](REPLAYS.md).
 
 Hosts save seekable observer recordings. Unchanged scenery is cached and completed chunks are encoded on a worker so recording does less work on the simulation thread. Listed public battles can broadcast only a few seconds behind play; the website lists broadcasts and seven days of replays when persistent recording storage is enabled. The browser uses the game renderer, with camera controls, pause, speed and a timeline. Private battles stay local. Recordings are not independently verified. See [REPLAYS.md](REPLAYS.md) for the format, deployment and limitations.
 

@@ -40,11 +40,11 @@ func test_shared_names_keep_their_slots() -> void:
 	for what in sources:
 		var slots := _slots(sources[what])
 		var used := {}
-		for name in slots:
-			if Mats.INSTANCE_SLOTS.has(name):
-				eq(slots[name], Mats.INSTANCE_SLOTS[name], "%s shader: %s's slot" % [what, name])
-			check(not used.has(slots[name]), "%s shader: slot %d used once" % [what, slots[name]])
-			used[slots[name]] = true
+		for nm in slots:
+			if Mats.INSTANCE_SLOTS.has(nm):
+				eq(slots[nm], Mats.INSTANCE_SLOTS[nm], "%s shader: %s's slot" % [what, nm])
+			check(not used.has(slots[nm]), "%s shader: slot %d used once" % [what, slots[nm]])
+			used[slots[nm]] = true
 	eq(_slots(Mats.SURFACE_SHADER).get("tint", -1), 0, "the surface shader's tint")
 
 

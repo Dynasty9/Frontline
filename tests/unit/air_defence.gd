@@ -20,7 +20,7 @@ class Field extends World:
 		set_process(false)
 		set_physics_process(false)
 
-	func ground_y(_p: Vector3) -> float:
+	func ground_y(_pos: Vector3) -> float:
 		return 0.0
 
 	func fx_event(ev: Array) -> void:
@@ -232,12 +232,12 @@ func test_a_hot_launch_builds_thrust_and_flies_straight_before_it_steers() -> vo
 
 func test_a_radar_shows_its_side_the_aircraft_and_picks_one_in_the_envelope() -> void:
 	var truck := _vehicle("tempest_sam", 1, Vector3.ZERO)
-	var near := _vehicle("blackfoot", 0, Vector3(0, 20, -30))
+	var nearby := _vehicle("blackfoot", 0, Vector3(0, 20, -30))
 	var mid := _vehicle("blackfoot", 0, Vector3(0, 20, -250))
 	var tank := _vehicle("slammer", 0, Vector3(0, 0, -120))
 	var t: Entity = ad.radar_scan(truck)
 	check(t == mid, "it engages the one 250 m out, not the one inside its minimum range")
-	check(near.radar_mask == 2 and mid.radar_mask == 2, "both are on its side's picture")
+	check(nearby.radar_mask == 2 and mid.radar_mask == 2, "both are on its side's picture")
 	eq(tank.radar_mask, 0, "a tank isn't on anyone's radar")
 	truck.sam_left = 0
 	field.time += 1.0
@@ -247,8 +247,8 @@ func test_a_radar_shows_its_side_the_aircraft_and_picks_one_in_the_envelope() ->
 func test_flares_draw_off_heat_seekers_and_never_a_radar_missile() -> void:
 	var heli := _vehicle("blackfoot", 1, Vector3(0, 20, -90))
 	heli.velocity = Vector3(0, 0, 20)
-	var load := heli.flares_left
-	check(load >= 2, "the gunship carries flares (%d)" % load)
+	var load_v := heli.flares_left
+	check(load_v >= 2, "the gunship carries flares (%d)" % load_v)
 	var fooled := 0
 	for i in 60:
 		var m := _missile("ir", 0, heli)
@@ -256,7 +256,7 @@ func test_flares_draw_off_heat_seekers_and_never_a_radar_missile() -> void:
 		if m._lure != Vector3.INF:
 			fooled += 1
 			check(m._lure.z < heli.position.z and m._lure.y < heli.position.y, "the flares fall away behind and below it")
-	eq(heli.flares_left, load - 1, "one salvo served every missile launched while it burned")
+	eq(heli.flares_left, load_v - 1, "one salvo served every missile launched while it burned")
 	eq(field.events.count(Fx.DECOYS), 1, "and was shown once")
 	check(fooled >= 24 and fooled <= 48, "about six in ten heat-seekers went for it (%d of 60)" % fooled)
 	eq(int(field.stats.get("flare_decoy", 0)), fooled, "each one counted")
@@ -265,7 +265,7 @@ func test_flares_draw_off_heat_seekers_and_never_a_radar_missile() -> void:
 		var m := _missile("radar", 0, heli)
 		ad.missile_away(m)
 		check(m._lure == Vector3.INF, "a radar-guided missile takes no notice")
-	eq(heli.flares_left, load - 2, "(the crew popped them all the same)")
+	eq(heli.flares_left, load_v - 2, "(the crew popped them all the same)")
 	for i in 6:
 		field.time += 10.0
 		ad.missile_away(_missile("ir", 0, heli))
@@ -276,7 +276,7 @@ func test_flares_draw_off_heat_seekers_and_never_a_radar_missile() -> void:
 	ad.missile_away(last)
 	check(last._lure == Vector3.INF and int(field.stats.get("flares_popped", 0)) == before, "and then nothing stands between it and the missile")
 	heli.rearm()
-	eq(heli.flares_left, load, "an ammunition truck gives it a fresh load")
+	eq(heli.flares_left, load_v, "an ammunition truck gives it a fresh load")
 
 
 func test_an_aircraft_without_dispensers_has_no_answer() -> void:

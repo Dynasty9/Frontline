@@ -4,7 +4,7 @@ func _physics_process(_dt: float) -> void: pass
 
 func _ready() -> void:
 	super._ready()
-	var previous := Vector3.ZERO
+	var prev := Vector3.ZERO
 	var traveled := 0.0
 	for frame in 600:
 		var moving := frame >= 180 and frame < 420
@@ -12,8 +12,8 @@ func _ready() -> void:
 		assert(proxy._native_prone, "Prone fell back to procedural motion")
 		assert(not soldier.weapon_stowed, "Captured rifle crawl incorrectly slung the weapon")
 		var hand := soldier.joint("LeftHand").origin
-		if frame > 240 and frame < 400: traveled += hand.distance_to(previous)
-		previous = hand
+		if frame > 240 and frame < 400: traveled += hand.distance_to(prev)
+		prev = hand
 		if frame == 0: assert(proxy.rifle_driver.prone_clip == "mixamo_prone__Crouch_To_Prone", "Prone entry did not use the installed crouch transition")
 		if frame == 360: assert(proxy.rifle_driver.prone_clip.ends_with("Prone_Forward"), "Crawl loop was not selected")
 		if frame == 590: assert(proxy.rifle_driver.prone_clip.ends_with("Prone_Idle"), "Crawl did not settle into idle")

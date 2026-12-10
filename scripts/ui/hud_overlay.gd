@@ -61,6 +61,7 @@ func _draw() -> void:
 	var lt := w.local_team
 	var cpos := cam.global_position
 	var zoom: float = w.cam.dist
+	_nuke_rings(w, cam)
 	# Three levels of detail. Close up: each man's name, what he's doing, what
 	# he says and who he's dealing with. Further out: an icon per man. Zoomed
 	# out: one symbol per squad with its orders, and new orders as they come
@@ -592,6 +593,38 @@ func _dashed_ring(c3: Vector3, r: float, col: Color, alpha: float) -> void:
 		segments.append(pts[i + 1])
 	draw_multiline(segments, Color(0, 0, 0, alpha * 0.4), 4.0, true)
 	draw_multiline(segments, c, 2.0, true)
+
+## A nuclear strike's ground on the ground itself: the ring it's coming down
+## in (red, with the seconds left), then the poisoned ground (amber), so a
+## commander sees where not to send his men without looking at the map.
+func _nuke_rings(w: World, cam: Camera3D) -> void:
+	var zs: Array = w.team_info[maxi(0, w.local_team)].get("nk", [])
+	for z: Array in zs:
+		var warn := int(z[4]) == Nuke.WARN
+		var col := UiKit.BAD if warn else UiKit.WARN
+		var c3 := Vector3(float(z[0]), 0.0, float(z[1]))
+		var r := float(z[2])
+		var pts := PackedVector2Array()
+		var top := Vector2(INF, INF)
+		for i in 49:
+			var ang := TAU * i / 48.0
+			var p := c3 + Vector3(cos(ang) * r, 0, sin(ang) * r)
+			p.y = w.ground_y(p) + 0.4
+			if cam.is_position_behind(p):
+				pts.clear()
+				break
+			var sp := cam.unproject_position(p)
+			pts.append(sp)
+			if sp.y < top.y:
+				top = sp
+		if pts.size() < 2:
+			continue
+		draw_polyline(pts, Color(0, 0, 0, 0.45), 5.0, true)
+		draw_polyline(pts, UiKit.fa(col, 0.9), 2.4, true)
+		var left := float(z[3]) - w.time - (1.0 if warn else 0.0)
+		var txt := ("NUCLEAR STRIKE  %ds" if warn else "FALLOUT  %ds") % int(ceil(maxf(0.0, left)))
+		UiKit.mono_at(self, top + Vector2(-UiKit.mono_w(txt, 12) * 0.5, -8.0), txt, 12, col)
+
 
 ## Each town's ground as a ring in its holder's colours (the town's own while
 ## nobody holds it) when the camera is over it, and whenever someone is
@@ -1454,7 +1487,7 @@ var _plans_drawn := {}
 ## An attack plan on the ground: the objective (OBJ, with the phase under it),
 ## the support-by-fire position with its fire converging on the objective,
 ## and the assault element's route out to the flank and in.
-func _plan_graphics(pl: Array, team: int, a: float, sel: bool) -> void:
+func _plan_graphics(pl: Array, team: int, a: float, _sel: bool) -> void:
 	var cam := hud.world.cam.cam
 	var obj: Vector3 = pl[1]
 	var sbf: Vector3 = pl[2]
@@ -1487,7 +1520,6 @@ func _plan_graphics(pl: Array, team: int, a: float, sel: bool) -> void:
 			draw_polyline(bl, Color(fire.r, fire.g, fire.b, a), 3.0, true)
 			_tag(sp + Vector2(0, 16), "SBF", fire, a)
 	# assault route: out to the flank, then in
-	var g := Vector3.INF
 	var cpts := []
 	for sid in hud.orders:
 		var o2: Array = hud.orders[sid]
@@ -1593,7 +1625,7 @@ func _sectors(cam: Camera3D, a: float) -> void:
 
 
 ## How far the selected units can reach.
-func _ranges(cam: Camera3D) -> void:
+func _ranges(_cam: Camera3D) -> void:
 	var w := hud.world
 	for sid in _sel_sids:
 		var g: Dictionary = _groups.get(sid, {})
@@ -1669,6 +1701,6 @@ func _map_grid(cam: Camera3D, vs: Vector2) -> void:
 			UiKit.mono_at(self, sp, "%s%d" % ["ABCDEFGHIJKLMNOP"[cx], cz + 1], 10, Color(0.75, 0.9, 1.0, 0.45))
 
 
-func _mark(name: String) -> void:
-	hud.world.vp("ovl " + name, _pt)
+func _mark(nm: String) -> void:
+	hud.world.vp("ovl " + nm, _pt)
 	_pt = Time.get_ticks_usec()

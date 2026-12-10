@@ -6,7 +6,7 @@ extends UnitTest
 
 
 func test_lit_windows_are_recorded_as_theyre_built_and_light_the_street() -> void:
-	await run_checks()
+	run_checks()
 
 
 func run_checks() -> void:
@@ -38,15 +38,15 @@ func _check_recorded() -> Array:
 
 func _check_pick(lamps: Array) -> void:
 	# two houses: the near one turned a quarter round, the far one further off
-	var near := _house(1, Vector3(10, 0, 0), PI * 0.5, lamps)
+	var nearby := _house(1, Vector3(10, 0, 0), PI * 0.5, lamps)
 	var far := _house(2, Vector3(40, 0, 0), 0.0, lamps)
-	var picked := WindowLights.pick([far, near], Vector3.ZERO, 8)
+	var picked := WindowLights.pick([far, nearby], Vector3.ZERO, 8)
 	assert(picked.keys() == ["1:0", "2:0"], "the nearest window comes first: %s" % [picked.keys()])
-	assert(WindowLights.pick([far, near], Vector3.ZERO, 1).keys() == ["1:0"])
+	assert(WindowLights.pick([far, nearby], Vector3.ZERO, 1).keys() == ["1:0"])
 	# a house gone dark (hit, or a ruin) lights nothing
-	near.dark = true
-	assert(WindowLights.pick([far, near], Vector3.ZERO, 8).keys() == ["2:0"])
-	near.dark = false
+	nearby.dark = true
+	assert(WindowLights.pick([far, nearby], Vector3.ZERO, 8).keys() == ["2:0"])
+	nearby.dark = false
 	# the light hangs behind the glass and shines out of the room and down
 	var wl := WindowLights.new()
 	add_child(wl)

@@ -52,6 +52,9 @@ extends Node
 ## from source, --no-browser to print its address rather than open it. Test
 ## runs (any --flag) keep no service record unless given --record-battles.
 
+const LinksScript := preload("res://scripts/autoload/links.gd")
+const OrdersSyncScript := preload("res://scripts/autoload/orders_sync.gd")
+
 signal account_changed  # signed in or out, renamed, or the rank or insignia changed
 signal listing_changed  # listed, unlisted, or failed to list
 signal battle_reported(report: Dictionary)  # {gained, rank_before, rank}: what the last battle earned
@@ -93,6 +96,8 @@ var pending: Array = []  # service records not yet on the matchmaker
 ## until it can go up) or "" (nothing to record), and why it's waiting.
 var last_record := {"state": "", "error": ""}
 var _flushing := false
+## Every battle's orders, up to the matchmaker in the game's own time (orders_sync.gd).
+var orders: Node
 
 # the account (callsign "" when signed out)
 var callsign := ""
@@ -187,9 +192,13 @@ func _ready() -> void:
 			website_url = a.substr(14).rstrip("/")
 	_load_account()
 	_load_pending()
+	orders = OrdersSyncScript.new()
+	orders.name = "Orders"
+	orders.enabled = keeps_account
+	add_child(orders)
 	Links.link_opened.connect(_on_link)
 	# started by the website's link (the game had closed since it opened the page)
-	if Links.parse(Links.pending)[0] == "sign-in":
+	if LinksScript.parse(Links.pending)[0] == "sign-in":
 		_on_link.call_deferred(Links.pending)
 		Links.pending = ""
 	if signed_in() and not pending.is_empty() and record_battles:
@@ -321,7 +330,7 @@ func web_sign_in_waiting() -> bool:
 
 ## A frontline:// link: a sign-in from the website is ours (the menu has the rest).
 func _on_link(url: String) -> void:
-	var what: Array = Links.parse(url)
+	var what: Array = LinksScript.parse(url)
 	if what[0] != "sign-in":
 		return
 	if _web_state == "" or what[1] != _web_state or Time.get_unix_time_from_system() > _web_until:
@@ -457,6 +466,8 @@ func _take_session(s: Dictionary) -> void:
 	account_changed.emit()
 	if not pending.is_empty() and not _refreshing:
 		flush_pending.call_deferred()
+	if orders:
+		orders.soon(10.0)
 
 
 func _refresh_session() -> bool:
@@ -516,7 +527,7 @@ func _save_account() -> void:
 			cf.set_value("account", "access_until", _access_until)
 		cf.set_value("account", "email", email)
 		cf.set_value("account", "callsign", callsign)
-		cf.set_value("account", "rank", {"icon": icon, "xp": xp, "rank": rank, "rank_xp": rank_xp, "next_xp": next_xp if next_xp >= 0 else null, "battles": fought, "wins": wins})
+		cf.set_value("account", "rank", {"icon": icon, "xp": xp, "rank": rank, "rank_xp": rank_xp, "next_xp": next_xp if next_xp >= 0 else (null as Variant), "battles": fought, "wins": wins})
 	if _web_state != "":
 		cf.set_value("sign_in", "state", _web_state)
 		cf.set_value("sign_in", "until", _web_until)
@@ -531,6 +542,13 @@ func _save_account() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh))
 
 
+## Whether a file was written sealed (Godot's encrypted files begin "GDEC"):
+## opening a plain one as sealed is an engine error, not just a failure.
+static func _sealed(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	return f != null and f.get_length() >= 4 and f.get_buffer(4) == "GDEC".to_ascii_buffer()
+
+
 ## The saved sign-in: sealed (see _save_account), or as plain text as games
 ## before that kept it (it's sealed the next time it's saved). null if there's
 ## none, or none this copy may use.
@@ -538,7 +556,7 @@ func _read_account() -> ConfigFile:
 	if not keeps_account:
 		return null
 	var cf := ConfigFile.new()
-	if cf.load_encrypted_pass(account_path, _account_key()) == OK:
+	if _sealed(account_path) and cf.load_encrypted_pass(account_path, _account_key()) == OK:
 		return cf
 	cf = ConfigFile.new()
 	if FileAccess.file_exists(account_path) and cf.load(account_path) == OK:
@@ -564,6 +582,8 @@ static func _account_key() -> String:
 ## BattleStats.service_record): straight onto the matchmaker when signed in,
 ## otherwise kept here until they are.
 func record_battle(rec: Dictionary) -> void:
+	if orders:
+		orders.soon()
 	if rec.is_empty() or not record_battles:
 		last_record = {"state": "", "error": ""}
 		record_changed.emit()
@@ -951,15 +971,15 @@ func lan_ip() -> String:
 		var o := a.split(".")
 		if o.size() != 4:
 			continue
-		var rank := 3
+		var rank_v := 3
 		if o[0] == "192" and o[1] == "168":
-			rank = 0
+			rank_v = 0
 		elif o[0] == "10":
-			rank = 1
+			rank_v = 1
 		elif o[0] == "172" and int(o[1]) >= 16 and int(o[1]) <= 31:
-			rank = 2
-		if rank < best_rank:
-			best_rank = rank
+			rank_v = 2
+		if rank_v < best_rank:
+			best_rank = rank_v
 			best = a
 	return best
 

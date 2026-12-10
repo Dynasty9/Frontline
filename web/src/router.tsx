@@ -45,6 +45,7 @@ export const routes: RouteObject[] = [
           // the profile's old address
           { path: "account", element: <Navigate to="/profile" replace /> },
           { path: "changelog", lazy: page(() => import("@/pages/changelog")) },
+          { path: "labs", lazy: page(() => import("@/pages/labs")) },
           // the developers' pages: players, lobbies, battles, reports, keys (the matchmaker checks every call)
           {
             path: "admin",

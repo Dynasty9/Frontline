@@ -135,14 +135,14 @@ func _draw_feed(ci: CanvasItem, size: Vector2) -> void:
 	_text(ci, tl + Vector2(0, lh * 2.0), "GS  %3d KT   VS %+d FPM" % [int(round(_knots())), int(round(climb() * FPM / 10.0) * 10.0)])
 	_text(ci, tl + Vector2(0, lh * 3.0), "POS %s" % _grid(v.position), 13.0, _dim())
 	# top right: clock, link, north
-	var tr := Vector2(r.end.x, r.position.y) + Vector2(-pad.x, pad.y)
+	var top_right := Vector2(r.end.x, r.position.y) + Vector2(-pad.x, pad.y)
 	var secs := v.world.time
-	_text_r(ci, tr, "T+%02d:%02d:%02d" % [int(secs / 3600.0), int(fmod(secs / 60.0, 60.0)), int(fmod(secs, 60.0))])
+	_text_r(ci, top_right, "T+%02d:%02d:%02d" % [int(secs / 3600.0), int(fmod(secs / 60.0, 60.0)), int(fmod(secs, 60.0))])
 	var link := _link()
 	var lt := "LINK %3d%%" % int(round(link * 100.0))
-	_text_r(ci, tr + Vector2(0, lh * 1.2), lt, 12.0, GLASS_WHITE if link > LINK_POOR else UiKit.BAD)
-	_draw_link(ci, tr + Vector2(-UiKit.mono_w(lt, fs(12)) - 44.0 * k, lh * 1.2), link)
-	_draw_north(ci, tr + Vector2(-26.0 * k, lh * 3.4))
+	_text_r(ci, top_right + Vector2(0, lh * 1.2), lt, 12.0, GLASS_WHITE if link > LINK_POOR else UiKit.BAD)
+	_draw_link(ci, top_right + Vector2(-UiKit.mono_w(lt, fs(12)) - 44.0 * k, lh * 1.2), link)
+	_draw_north(ci, top_right + Vector2(-26.0 * k, lh * 3.4))
 	# bottom right: the sensor, and where it looks
 	var br := Vector2(r.end.x - pad.x, size.y - (FOOT + 16.0) * k)
 	var fov := _fov()
@@ -214,8 +214,8 @@ func _draw_weapon(ci: CanvasItem, c: Vector2) -> void:
 	var t := tele()
 	var parts: PackedStringArray = []
 	if v.vdef.has("atgm"):
-		var ready := int(t.atgm) > 0 and float(t.atgm_ready) >= 1.0
-		parts.append("MSL %d %s" % [int(t.atgm), "RDY" if ready else ("RELOAD" if int(t.atgm) > 0 else "EMPTY")])
+		var is_ready := int(t.atgm) > 0 and float(t.atgm_ready) >= 1.0
+		parts.append("MSL %d %s" % [int(t.atgm), "RDY" if is_ready else ("RELOAD" if int(t.atgm) > 0 else "EMPTY")])
 	if String(v.vdef.get("mg", "")) != "":
 		parts.append("GUN " + ("RDY" if float(t.mg) >= 1.0 else "---"))
 	var lock: Entity = v.world.entities.get(int(t.lock))

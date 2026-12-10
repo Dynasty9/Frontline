@@ -98,8 +98,8 @@ func _shot(phase: String, frame: int) -> void:
 		assert(spots.is_empty(), "Undisturbed powder must not inherit a shader warm-up thaw")
 	if phase == "parked-end":
 		# (game classes by path: this fixture compiles before the autoloads they need)
-		var exhaust_reach: float = load("res://scripts/game/snow_melt.gd").EXHAUST_REACH
-		var engine_warm: float = load("res://scripts/game/vehicle.gd").ENGINE_WARM
+		var exhaust_reach: float = load("res://scripts/game/weather/snow_melt.gd").EXHAUST_REACH
+		var engine_warm: float = load("res://scripts/game/vehicles/vehicle.gd").ENGINE_WARM
 		var engine_thaw := 0.0
 		for spot in spots:
 			if int(spot[4]) == -1 - tank.eid:
@@ -109,13 +109,13 @@ func _shot(phase: String, frame: int) -> void:
 				assert(float(spot[0]) < tank.position.x - 3.0, "The patch lies behind the exhaust outlet")
 		assert(engine_thaw >= 0.45, "A long real idle must produce visible slush")
 		assert(tank._engine_run >= engine_warm, "The idle lasts long enough for the warmth to spread through the deck")
-	var prints: int = world.fx.vfx._tread_prints.visible_instance_count if world.fx.vfx._tread_prints else 0
-	records.append({"phase": phase, "frame": frame, "time": world.time, "tank": [tank.position.x, tank.position.y, tank.position.z], "engine_run": tank._engine_run, "spots": spots, "tread_instances": prints})
+	var print_count: int = world.fx.vfx._tread_prints.visible_instance_count if world.fx.vfx._tread_prints else 0
+	records.append({"phase": phase, "frame": frame, "time": world.time, "tank": [tank.position.x, tank.position.y, tank.position.z], "engine_run": tank._engine_run, "spots": spots, "tread_instances": print_count})
 	print("SNOW_SEQUENCE ", JSON.stringify(records[-1]))
 
 func _write_records() -> void:
 	var output := FileAccess.open(prefix + "/records.json", FileAccess.WRITE)
-	output.store_string(JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "camera": str(world.cam.cam.global_transform), "fixed_fps": 24, "playback_fps": 12, "rates": {"rolling": 2, "idle": 50, "reveal": 2}, "source_hashes": {"vfx": FileAccess.get_sha256("res://scripts/game/vfx.gd"), "snow_melt": FileAccess.get_sha256("res://scripts/game/snow_melt.gd"), "fixture": String(get_script().source_code).sha256_text()}, "records": records}, "\t"))
+	output.store_string(JSON.stringify({"renderer": RenderingServer.get_current_rendering_method(), "camera": str(world.cam.cam.global_transform), "fixed_fps": 24, "playback_fps": 12, "rates": {"rolling": 2, "idle": 50, "reveal": 2}, "source_hashes": {"vfx": FileAccess.get_sha256("res://scripts/game/fx/vfx.gd"), "snow_melt": FileAccess.get_sha256("res://scripts/game/weather/snow_melt.gd"), "fixture": String(get_script().source_code).sha256_text()}, "records": records}, "\t"))
 
 
 ## Diagnostic images only: never splice these material overrides into gameplay footage.
@@ -134,7 +134,7 @@ func _diagnostic() -> void:
 		var changed: bool = world.atmo.mood != lighting
 		if changed:
 			world.atmo.apply_mood(lighting)
-		load("res://scripts/game/cloud_shadow.gd").set_sun(world.atmo.sun)
+		load("res://scripts/game/weather/cloud_shadow.gd").set_sun(world.atmo.sun)
 		# Frozen snow after the weather clears, to compare sunny and overcast light.
 		RenderingServer.global_shader_parameter_set("snow_cover", 1.0)
 		var probes = world.atmo.light_probes

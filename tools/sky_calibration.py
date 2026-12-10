@@ -1,9 +1,9 @@
 """How bright Frontline's three skies are, measured offline.
 
 The game draws one of three skies. The physical sky (PhysicalSky.SHADER in
-scripts/game/physical_sky.gd) marches each view ray through Rayleigh, Mie and
+scripts/game/weather/physical_sky.gd) marches each view ray through Rayleigh, Mie and
 ozone air under a thin cloud layer; the painted sky (SKY_SHADER in
-scripts/game/atmosphere.gd) is a gradient with a sun glow, clouds and stars;
+scripts/game/weather/atmosphere.gd) is a gradient with a sun glow, clouds and stars;
 midday's photographed sky (PHOTO_SKY_SHADER) is an HDR panorama turned so its
 sun sits where the game's sun is. The sky is the background, and through its
 radiance cubemap it is also the battlefield's ambient light and reflections,
@@ -55,8 +55,8 @@ import time
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PHYS_GD = os.path.join(ROOT, "scripts", "game", "physical_sky.gd")
-ATMO_GD = os.path.join(ROOT, "scripts", "game", "atmosphere.gd")
+PHYS_GD = os.path.join(ROOT, "scripts", "game", "weather", "physical_sky.gd")
+ATMO_GD = os.path.join(ROOT, "scripts", "game", "weather", "atmosphere.gd")
 HDR = os.path.join(ROOT, "assets", "sky", "kloofendal_partly_cloudy_2k.hdr")
 
 N_PHYS = 1 << 14  # the physical sky marches 16 x 6 steps per direction (within 0.1% of 2^18)

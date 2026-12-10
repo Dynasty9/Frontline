@@ -2,27 +2,28 @@
 
 The game's website. Its pages (`src/pages/`, routed by React Router in `src/router.tsx`):
 
-| Page                           | What's on it                                                                                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                            | Home: the game tour, for everyone; signed in, your progress and the way back into a battle sit just under the footage                                          |
-| `/manual`                      | the Field Manual: how the game fights, chapter by chapter, with figures from its tables, and the way into each catalogue                                       |
-| `/manual/:section/:entry`      | `infantry`, `vehicles`, `buildings`, `support`, `research`: every entry with its figures and the game's 3D model, at its own address (`/manual/vehicles/tank`) |
-| `/play`                        | download first on a new device; launch first after a successful game handoff; Find Match and platform downloads                                                |
-| `/battles`                     | every battle being hosted, each with a **Join** link (`frontline://join/<id>`), and a friend's invite                                                          |
-| `/leaderboards`                | the commanders with the most XP: all time, this month, this week (`?period=`, `?page=`); find a player                                                         |
-| `/player/:callsign`            | anyone's public page: rank, XP, record, place on the board; their career and battles, unless kept back                                                         |
-| `/player/:callsign/battle/:id` | one of their battles: its after-action report (their part, every commander, the two sides)                                                                     |
-| `/ranks`                       | the public rank guide: XP thresholds and unlocks; insignia selection lives in `/profile`                                                                       |
-| `/profile`                     | signed in, your rank and record, your callsign (rename it), your picture, whether your battles are public, the insignia you wear, and signing out everywhere   |
-| `/changelog`                   | every release, with its changes and screenshots                                                                                                                |
+| Page                           | What's on it                                                                                                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                            | Home: the game tour, for everyone; signed in, your progress and the way back into a battle sit just under the footage                                                                                       |
+| `/manual`                      | the Field Manual: how the game fights, chapter by chapter, with figures from its tables, and the way into each catalogue                                                                                    |
+| `/manual/:section/:entry`      | `infantry`, `vehicles`, `buildings`, `support`, `research`: every entry with its figures and the game's 3D model, at its own address (`/manual/vehicles/tank`)                                              |
+| `/play`                        | download first on a new device; launch first after a successful game handoff; Find Match and platform downloads                                                                                             |
+| `/battles`                     | every battle being hosted, each with a **Join** link (`frontline://join/<id>`), and a friend's invite                                                                                                       |
+| `/leaderboards`                | the commanders with the most XP: all time, this month, this week (`?period=`, `?page=`); find a player                                                                                                      |
+| `/player/:callsign`            | anyone's public page: rank, XP, record, place on the board; their career and battles, unless kept back                                                                                                      |
+| `/player/:callsign/battle/:id` | one of their battles: its after-action report (their part, every commander, the two sides)                                                                                                                  |
+| `/ranks`                       | the public rank guide: XP thresholds and unlocks; insignia selection lives in `/profile`                                                                                                                    |
+| `/profile`                     | signed in, your rank and record, your callsign (rename it), your picture, whether your battles are public, the insignia you wear, and signing out everywhere                                                |
+| `/changelog`                   | every release, with its changes and screenshots                                                                                                                                                             |
+| `/labs`                        | Frontline Labs: the AI benchmark's latest round (models' bots against each other and the game's AI), with rating ranges, every pairing and the method; read from `tools/arena/results/` (`src/lib/labs.ts`) |
 
-The header keeps five destinations: **Home**, **Manual**, **Battles**, **Commanders** and **Updates**, plus **Play** and the account menu. Commanders groups the leaderboards and rank guide under a shared secondary navigation, and the Manual its overview and catalogues. GitHub and project links live in the footer. Personal settings and insignia selection live in the profile; the account menu also links the public record.
+The header keeps six destinations: **Home**, **Manual**, **Battles**, **Commanders**, **Updates** and **Labs**, plus **Play** and the account menu. Commanders groups the leaderboards and rank guide under a shared secondary navigation, and the Manual its overview and catalogues. GitHub and project links live in the footer. Personal settings and insignia selection live in the profile; the account menu also links the public record.
 
 Everything public (players, boards, battles) comes from the
 matchmaker's public routes (`src/lib/players.ts`; `matchmaker/src/players.js`), fetched with TanStack Query, so going
 back to a page is instant; the matchmaker and the browser keep each answer for half a minute. A battle's report is
 read the way the game reads it: `src/lib/report.ts` has the game's rating and score formulas (keep them in step with
-`scripts/game/battle_stats.gd`). Signed out, its **Sign in** opens the sign-in dialog over whatever page you're on; so does the ranks page's.
+`scripts/game/core/battle_stats.gd`). Signed out, its **Sign in** opens the sign-in dialog over whatever page you're on; so does the ranks page's.
 Signing in keeps the current page and invitation. GitHub still returns to the allow-listed root callback; this tab saves a local return path alongside the PKCE verifier, validates it, and restores it without changing the game sign-in flow. The
 `frontline://` scheme is registered by the game on its first launch; a link it doesn't know (like `open`) still
 starts it, or brings a running copy to the front. The browser says nothing when no program takes a link, so Launch
@@ -187,7 +188,7 @@ prove the latest deployment succeeded.
 `/battles` lists live broadcasts and recordings; `/watch/:id` embeds the actual Godot observer. Build `Dockerfile.web` with repository-root context to include the browser export at `/game/`. A local Vite build needs the complete source checkout and reports the viewer unavailable until the browser export is installed. See [recording deployment](../docs/REPLAYS.md).
 
 The **Field Manual** (`/manual`) reads the literal game tables in `scripts/autoload/defs.gd` and
-`scripts/game/vehicle_roster.gd` at build time (`src/lib/manual.ts`): soldiers, squads, the weapons something carries,
+`scripts/game/vehicles/vehicle_roster.gd` at build time (`src/lib/manual.ts`): soldiers, squads, the weapons something carries,
 vehicles (built, called in as air support, automatic supply, and the Field Manual's reference garage), buildings,
 fire support and upgrades, with the figures and labels the in-game manual works out (`scripts/ui/field_manual.gd`).
 Keep the source checkout available when building the site; Docker copies these two inputs explicitly. Its unit test

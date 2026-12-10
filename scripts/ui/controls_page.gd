@@ -10,6 +10,8 @@ extends VBoxContainer
 ## Signal (docs/UI.md): ruled rows, action names in capitals, every key in
 ## mono in a square box; the one waiting for a key is filled with the accent.
 
+const KeysScript := preload("res://scripts/autoload/keys.gd")
+
 const COL_W := 136.0
 
 var _search: LineEdit
@@ -214,11 +216,11 @@ func _refresh() -> void:
 				b.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 1, 6.0))
 				continue
 			b.remove_theme_stylebox_override("normal")
-			var nm := Keys.name_of(code)
+			var nm := KeysScript.name_of(code)
 			b.text = nm.to_upper() if nm != "" else "—"
 			var changed: bool = code != d[slot]
 			b.add_theme_color_override("font_color", UiKit.DIM if nm == "" else (UiKit.ACCENT if changed else UiKit.TEXT))
-			var dn := Keys.name_of(d[slot])
+			var dn := KeysScript.name_of(d[slot])
 			b.tooltip_text = ("Default: %s" % (dn if dn != "" else "none")) + "\nClick to change, right-click to clear."
 		# Reset only where there's something to reset (kept in place, so the columns line up)
 		var dflt := Keys.is_default(id)
@@ -293,7 +295,7 @@ func _input(ev: InputEvent) -> void:
 			if key in [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]:
 				_pending_mod = key  # it may be meant on its own (pan faster): see the release
 				return
-			_assign(Keys.code_of(k))
+			_assign(KeysScript.code_of(k))
 		elif key == _pending_mod:
 			# a modifier pressed and let go on its own: that's the key
 			_assign(key)
@@ -302,7 +304,7 @@ func _input(ev: InputEvent) -> void:
 		match mb.button_index:
 			MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2:
 				get_viewport().set_input_as_handled()
-				_assign(Keys.code_of(mb))
+				_assign(KeysScript.code_of(mb))
 			MOUSE_BUTTON_MIDDLE:
 				get_viewport().set_input_as_handled()
 				_say("The middle button turns and grabs the camera: pick another.", true)
@@ -333,12 +335,12 @@ func _assign(code: int) -> void:
 		Keys.binds[c[0]][int(c[1])] = Keys.NONE
 	Keys.set_bind(id, slot, code)
 	if taken.is_empty():
-		_say("“%s” is now %s." % [Keys.title(id), Keys.name_of(code)], false, true)
+		_say("“%s” is now %s." % [Keys.title(id), KeysScript.name_of(code)], false, true)
 	else:
 		var names := []
 		for c in taken:
 			names.append("“%s”" % Keys.title(c[0]))
-		_say("%s was on %s, which has nothing on it now." % [Keys.name_of(code), ", ".join(names)], true, true)
+		_say("%s was on %s, which has nothing on it now." % [KeysScript.name_of(code), ", ".join(names)], true, true)
 
 
 func _clear(id: String, slot: int) -> void:

@@ -7,8 +7,11 @@ extends Control
 ## and a battle's after-action report are loaded by path, the first time
 ## they're opened.
 
+const LinksScript := preload("res://scripts/autoload/links.gd")
+
 var name_edit: LineEdit
 var status: Label
+var replays: ReplayBrowser
 var main_box: VBoxContainer
 var settings_panel: SettingsPanel  # built the first time it's opened (open_settings)
 var manual: Control  # the Field Manual (FieldManual), built the first time it's opened (open_manual)
@@ -184,7 +187,8 @@ func _ready() -> void:
 			func() -> bool: return host_panel != null and host_panel.visible))
 		main_box.add_child(_big("Find Match", "Straight into the best open battle, or host one to be found", _find_match))
 	if not OS.has_feature("web"):
-		main_box.add_child(_big("Replays", "Watch a battle saved on this computer", _open_replay))
+		main_box.add_child(_big("Replays", "Watch any battle you've played again, as it happened", _open_replay,
+			func() -> bool: return replays != null and replays.visible))
 	main_box.add_child(_section("Reference"))
 	main_box.add_child(_big("Field Manual", "Every soldier, weapon, vehicle and work, with its numbers", func() -> void: open_manual(),
 		func() -> bool: return manual != null and manual.visible))
@@ -573,6 +577,8 @@ func _close_panels() -> void:
 	for p: Control in [op_panel, ms_panel, host_panel, account_panel, rec_panel, ins_panel, perk_panel]:
 		if p:
 			p.visible = false
+	if replays:
+		replays.visible = false
 	# going somewhere else in the menu is an answer to the tutorial's offer too
 	if offer_panel and offer_panel.visible:
 		offer_panel.visible = false
@@ -846,7 +852,7 @@ func _mission_solo() -> void:
 		status.text = "Starting simulation..." if local_err == OK else "Could not start the mission (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
-	var err := ERR_CANT_CREATE
+	var err: int = ERR_CANT_CREATE
 	for i in 5:
 		err = Net.host_game(port + i, int(m.side))
 		if err == OK:
@@ -1026,7 +1032,7 @@ func _single_player(side := 0) -> void:
 		status.text = "Starting simulation..." if local_err == OK else "Could not start a local game (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
-	var err := ERR_CANT_CREATE
+	var err: int = ERR_CANT_CREATE
 	for i in 5:
 		err = Net.host_game(port + i, side)
 		if err == OK:
@@ -1045,7 +1051,7 @@ func _observe() -> void:
 		status.text = "Starting simulation..." if local_err == OK else "Could not start (error %d)." % local_err
 		return
 	var port := Net.DEFAULT_PORT
-	var err := ERR_CANT_CREATE
+	var err: int = ERR_CANT_CREATE
 	for i in 5:
 		err = Net.host_game(port + i, -1)
 		if err == OK:
@@ -1316,7 +1322,7 @@ func _rejoin() -> void:
 	_attempt += 1
 	var attempt := _attempt
 	dialog.begin("Rejoining", "%s's battle" % host)
-	var err := FAILED
+	var err: int = FAILED
 	if lobby_id != "":
 		var j: Dictionary = await Online.join_listed(lobby_id, func() -> bool: return attempt == _attempt)
 		if attempt != _attempt:
@@ -1551,7 +1557,7 @@ func _notice_btn(text: String, cb: Callable) -> Button:
 ## anyone out of a game (or a host away from the one they're hosting). A
 ## sign-in from the website is Online's.
 func open_link(url: String) -> void:
-	var what: Array = Links.parse(url)
+	var what: Array = LinksScript.parse(url)
 	if not visible or Net.in_game or what[0] == "sign-in":
 		return
 	if dialog.mode == JoinDialog.Mode.PROGRESS or dialog.mode == JoinDialog.Mode.PASSWORD:
@@ -1566,6 +1572,24 @@ func open_link(url: String) -> void:
 				_find_match()
 		"join":
 			_join_by_id(String(what[1]))
+		"watch":
+			_watch_online(String(what[1]))
+
+
+## A battle from the website, watched: its orders fetched from online, then played again.
+func _watch_online(key: String) -> void:
+	_close_panels()
+	dialog.begin("Watching", "A battle from a link")
+	dialog.step("Fetching the battle")
+	var path: String = await Online.orders.fetch(key)
+	if path.is_empty():
+		dialog.fail("Couldn't fetch that battle", String(Online.orders.error))
+		return
+	var why: String = get_tree().root.get_node("Main").watch_orders(path)
+	if why.is_empty():
+		dialog.close()
+	else:
+		dialog.fail("Can't play that battle", why)
 
 
 ## Join a listed battle by its id. The list asked for is this build's version
@@ -2262,15 +2286,15 @@ func _make_ins_btn() -> Button:
 
 ## An insignia as a picture `px` across ("" for none yet).
 func _ins_rect(id: String, px: int) -> TextureRect:
-	var tr := TextureRect.new()
-	tr.texture = Insignia.texture(id, 128) if id != "" else null
-	tr.custom_minimum_size = Vector2(px, px)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return tr
+	var rect := TextureRect.new()
+	rect.texture = Insignia.texture(id, 128) if id != "" else null
+	rect.custom_minimum_size = Vector2(px, px)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return rect
 
 
 ## The way through a rank as a counted bar of `steps` steps.
@@ -2362,11 +2386,11 @@ func _build_insignia_panel() -> void:
 		fv.add_child(val)
 		figs.add_child(fv)
 		fig[k] = val
-	var sign := UiKit.button("Sign in", "secondary", 0, 30)
-	sign.pressed.connect(func() -> void: Sfx.ui("click"); _open_account())
-	sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(sign)
-	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sign,
+	var sgn := UiKit.button("Sign in", "secondary", 0, 30)
+	sgn.pressed.connect(func() -> void: Sfx.ui("click"); _open_account())
+	sgn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(sgn)
+	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sgn,
 		"figs": figs, "battles": fig["Battles"], "won": fig["Won"], "wearing": fig["Wearing"],
 		"acts": [recb, outb], "bar_row": br}
 	v.add_child(_gap(22))
@@ -2446,14 +2470,14 @@ func _ins_tile(e: Dictionary) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(54, 54)
 	b.focus_mode = Control.FOCUS_NONE
-	var tr := _ins_rect("", 46)
-	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tr.offset_left = 4
-	tr.offset_top = 4
-	tr.offset_right = -4
-	tr.offset_bottom = -4
-	tr.name = "Pic"
-	b.add_child(tr)
+	var tr_v := _ins_rect("", 46)
+	tr_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr_v.offset_left = 4
+	tr_v.offset_top = 4
+	tr_v.offset_right = -4
+	tr_v.offset_bottom = -4
+	tr_v.name = "Pic"
+	b.add_child(tr_v)
 	var lock := LockGlyph.new()
 	lock.name = "Lock"
 	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2632,14 +2656,17 @@ class StepBar extends Range:
 
 
 func _open_replay() -> void:
-	var dialog := FileDialog.new()
-	dialog.title = "Open battle recording"
-	dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
-	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.current_dir = ProjectSettings.globalize_path("user://replays")
-	dialog.dir_selected.connect(func(path: String) -> void:
-		get_tree().root.get_node("Main").open_replay(path)
-		dialog.queue_free())
-	dialog.canceled.connect(dialog.queue_free)
-	add_child(dialog)
-	dialog.popup_centered_ratio(0.7)
+	_close_panels()
+	_close_browser()
+	main_box.visible = false
+	status.text = ""
+	if replays == null:
+		replays = ReplayBrowser.new()
+		replays.visible = false
+		_add_multiplayer_screen(replays)
+		replays.closed.connect(func() -> void:
+			replays.hide()
+			main_box.visible = not _in_lobby())
+	replays.refresh()
+	replays.visible = true
+	UiMotion.arrive(replays, Vector2(0, 1))

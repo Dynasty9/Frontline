@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { usePageTitle } from "@/hooks/use-page-title"
+import { MATCHMAKER_URL } from "@/lib/config"
 import {
   type Battle,
   type Commander,
@@ -114,6 +115,21 @@ function Report({ battle: b, callsign }: { battle: Battle; callsign: string }) {
         <Button asChild className="mt-6 min-h-11">
           <Link to={`/watch/${b.report.replay}`}>Watch replay</Link>
         </Button>
+      )}
+      {b.report.orders && /^[a-f0-9]{32}$/.test(b.report.orders) && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Button asChild className="min-h-11">
+            <a href={`frontline://watch/${b.report.orders}`}>Watch in the game</a>
+          </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <a href={`${MATCHMAKER_URL}/orders/${b.report.orders}/file`} download>
+              Download replay
+            </a>
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            Plays in game version {b.game_version || "it was played in"}.
+          </span>
+        </div>
       )}
       <Part battle={b} callsign={callsign} />
 

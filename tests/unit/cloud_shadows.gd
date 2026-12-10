@@ -26,8 +26,8 @@ func run_checks() -> void:
 func _check_presets() -> void:
 	for p in Settings.PRESETS:
 		assert(Settings.PRESETS[p].has("cloud_shadows"), "preset %s leaves out cloud shadows" % p)
-	assert(not Settings.PRESETS.low.cloud_shadows and not Settings.PRESETS.medium.cloud_shadows)
-	assert(Settings.PRESETS.high.cloud_shadows and Settings.PRESETS.ultra.cloud_shadows)
+	check(not Settings.PRESETS.low.cloud_shadows and not Settings.PRESETS.medium.cloud_shadows, "Low and Medium draw no cloud shadows")
+	check(Settings.PRESETS.high.cloud_shadows and Settings.PRESETS.ultra.cloud_shadows, "High and Ultra draw cloud shadows")
 	assert(bool(Settings.v.cloud_shadows))
 
 
@@ -65,9 +65,9 @@ func _check_marks() -> void:
 		"distant forest": DistantForest.SHADER, "trench walls": TrenchNet.WALL_SHADER, "berms": TrenchNet.BERM_SHADER,
 		"trench floors": TrenchNet.FLOOR_SHADER, "duckboards": TrenchNet.BOARD_SHADER,
 	}
-	for name in sources:
-		var src: String = sources[name]
-		assert(src.contains("// CLOUD_SHADOW") and src.contains("// CLOUD_FRAGMENT "), "the %s shader takes no cloud shade" % name)
+	for nm in sources:
+		var src: String = sources[nm]
+		assert(src.contains("// CLOUD_SHADOW") and src.contains("// CLOUD_FRAGMENT "), "the %s shader takes no cloud shade" % nm)
 
 
 func _check_paths() -> void:

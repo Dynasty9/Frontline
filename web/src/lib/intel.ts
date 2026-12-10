@@ -1,13 +1,13 @@
 // What the front page says about the game. All of it comes from the game:
 // the radio lines are what the missions really say over the net
-// (scripts/game/missions.gd, rules.gd), the names are from the vehicle and
+// (scripts/game/missions/missions.gd, rules.gd), the names are from the vehicle and
 // fire-support tables (vehicle_roster.gd, defs.gd), and the numbers are
 // counted from them. Keep them true when those change: the website-footage
 // skill's check_intel.py (.agents/skills/website-footage) compares all of it
 // with the game, and its --fix rewrites COUNTS.
 
 /** Counted from the game: Defs.VEHICLES plus the vehicle roster, Defs.SUPPORT, and the missions the menu lists. */
-export const COUNTS = { vehicles: 102, support: 20, missions: 7 }
+export const COUNTS = { vehicles: 102, support: 22, missions: 7 }
 
 /** Radio traffic, word for word, from the missions. */
 export const RADIO: [string, string][] = [
@@ -92,7 +92,7 @@ export type Mission = {
   force: string
 }
 
-/** The missions, as the game's menu lists them (scripts/game/missions.gd). */
+/** The missions, as the game's menu lists them (scripts/game/missions/missions.gd). */
 export const MISSIONS: Mission[] = [
   {
     key: "bridgehead",

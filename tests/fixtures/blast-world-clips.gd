@@ -151,7 +151,7 @@ func _cover(camera: Camera3D, caption: Label) -> void:
 		caption.text += "\nActual battlefield · matched camera and effects · normal speed"
 		if frame == capture_fps / 2 or frame == int(4.5 * capture_fps):
 			seed(712)
-			_emit_blast(target + Vector3(0, 0.1, 0 if at_tank else -0.35), 2.0 if at_tank else 1.4, "fuel" if at_tank else "he")
+			_emit_blast(target + Vector3(0, 0.1, 0.0 if at_tank else -0.35), 2.0 if at_tank else 1.4, "fuel" if at_tank else "he")
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(output.path_join("%04d.png" % frame))
 

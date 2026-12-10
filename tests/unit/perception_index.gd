@@ -87,17 +87,17 @@ func test_shared_cells_follow_movement_and_team_changes() -> void:
 	w.soldiers.append(s)
 	w._rebuild_uhash()
 	var origin := Vector2i.ZERO
-	var near := w.scan_neighbours(origin, 0)
-	assert(near.size() == 1 and w.perception_cells[near[0]] == origin)
+	var nearby := w.scan_neighbours(origin, 0)
+	assert(nearby.size() == 1 and w.perception_cells[nearby[0]] == origin)
 	assert(w.scan_neighbours(origin, 1).is_empty())
 	s.position.x = -World.HCELL
 	w._rebuild_uhash()
-	near = w.scan_neighbours(origin, 0)
-	assert(near.size() == 1 and w.perception_cells[near[0]] == Vector2i.LEFT)
+	nearby = w.scan_neighbours(origin, 0)
+	assert(nearby.size() == 1 and w.perception_cells[nearby[0]] == Vector2i.LEFT)
 	s.team = 0
 	w._rebuild_uhash()
 	assert(w.scan_neighbours(origin, 0).is_empty())
-	assert(w.scan_neighbours(origin, 1) == near)
+	assert(w.scan_neighbours(origin, 1) == nearby)
 	w.soldiers.clear()
 	w._rebuild_uhash()
 	assert(w.scan_neighbours(origin, 1).is_empty())

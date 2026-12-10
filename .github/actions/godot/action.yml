@@ -2,7 +2,8 @@ name: Set up Godot and the game
 description: >-
   Builds (or restores) the numeric simulation extension, fetches Godot, and
   imports the project, failing if any script doesn't compile. Each of
-  check.yml's shards starts with this. Leaves Godot at ~/godot/godot.
+  check.yml's shards starts with this. Leaves Godot at ~/godot/godot
+  (on Windows a script running the console build, so output reaches the log).
 
 inputs:
   godot-version:
@@ -30,14 +31,14 @@ runs:
       shell: bash
       run: |
         rustup toolchain install 1.94.0 --profile minimal
-        python3 tools/build_native.py
+        if [ "$RUNNER_OS" = Windows ]; then python tools/build_native.py; else python3 tools/build_native.py; fi
 
     - name: Cache Godot
       id: cache-godot
       uses: actions/cache@v4
       with:
         path: ~/godot
-        key: godot-${{ inputs.godot-version }}
+        key: godot-${{ runner.os }}-${{ inputs.godot-version }}
 
     - name: Download Godot
       if: steps.cache-godot.outputs.cache-hit != 'true'
@@ -46,10 +47,19 @@ runs:
         GODOT_VERSION: ${{ inputs.godot-version }}
       run: |
         mkdir -p ~/godot
-        curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-        unzip -q godot.zip -d ~/godot
+        if [ "$RUNNER_OS" = Windows ]; then
+          curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          unzip -q godot.zip -d ~/godot
+          # (the console build finds the game by its own name beside it, so it
+          # keeps that name and ~/godot/godot runs it)
+          printf '#!/usr/bin/env bash\nexec "$(dirname "$0")/Godot_v%s-stable_win64_console.exe" "$@"\n' "$GODOT_VERSION" > ~/godot/godot
+          chmod +x ~/godot/godot
+        else
+          curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+        fi
         rm godot.zip
-        mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
 
     # The imported textures and sounds (~15 s of the import), by the assets'
     # import settings. Godot checks each source against the md5 it was

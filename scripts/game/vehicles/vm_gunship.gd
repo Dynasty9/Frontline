@@ -44,7 +44,7 @@ class Tilt extends Node3D:
 
 
 ## Builds the model for `key` into k; false if this file doesn't (yet) know it.
-static func build(k: VehicleModels, key: String, team: int, seed: int) -> bool:
+static func build(k: VehicleModels, key: String, team: int, _rng_seed: int) -> bool:
 	match key:
 		"ac130":
 			_ac130(k, team)
@@ -591,8 +591,8 @@ static func _ac130_guns(k: VehicleModels, m: Node3D, st: Array, c: Color) -> voi
 	# to port and down at the target the guns train on
 	for tp in [[Vector3(-0.95, 0.66, -9.15), 0.36], [Vector3(-2.18, 0.86, -5.25), 0.3]]:
 		var tc: Vector3 = tp[0]
-		var tr: float = tp[1]
-		VehicleEquipment.sensor(k, m, tc, Vector3.ONE * tr * 2.0, "paint", Color(0.42, 0.43, 0.44), "ball", Vector3(tr * 0.85, tr * 0.8, tr * 0.55 + 0.08), 2, Vector3(-0.57, PI / 2, 0))
+		var tr_v: float = tp[1]
+		VehicleEquipment.sensor(k, m, tc, Vector3.ONE * tr_v * 2.0, "paint", Color(0.42, 0.43, 0.44), "ball", Vector3(tr_v * 0.85, tr_v * 0.8, tr_v * 0.55 + 0.08), 2, Vector3(-0.57, PI / 2, 0))
 
 
 ## The 40 mm Bofors' long conical flash hider on the barrel from `at` along

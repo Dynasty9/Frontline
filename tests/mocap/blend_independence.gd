@@ -2,24 +2,24 @@ extends "res://tests/mocap/skinned_demo.gd"
 
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	var first = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	var first = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	first.setup(soldier)
 	var other := SkinnedRifleman.new()
 	add_child(other)
 	assert(other.build())
 	other.position.x = 4.0
-	load("res://scripts/game/mixamo_clips.gd").install(other, true)
-	var second = load("res://scripts/game/rifle_animation_controller.gd").new()
-	second.setup(other)
-	assert(first._clip(first.PACK + "walking") == second._clip(second.PACK + "walking"), "Men wearing one model share its clip tables")
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(other, true)
+	var second_ctl = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
+	second_ctl.setup(other)
+	assert(first._clip(first.PACK + "walking") == second_ctl._clip(second_ctl.PACK + "walking"), "Men wearing one model share its clip tables")
 	for velocity in [Vector3(0,0,-2.4), Vector3(0,0,2.4), Vector3(-1.4,0,-1.4), Vector3(1.4,0,1.4)]:
 		for frame in 60:
 			first.advance(1.0 / 60.0, velocity, false, true)
 			var poses: Array[Transform3D] = []
 			for bone in soldier.skeleton.get_bone_count(): poses.append(soldier.skeleton.get_bone_pose(bone))
 			var weights: Array[float] = first.blend_weights.duplicate()
-			second.advance(1.0 / 30.0, -velocity, true, true)
+			second_ctl.advance(1.0 / 30.0, -velocity, true, true)
 			assert(first.blend_weights == weights)
 			for bone in poses.size():
 				assert(soldier.skeleton.get_bone_pose(bone).is_equal_approx(poses[bone]), "Shared clip tables changed another actor")

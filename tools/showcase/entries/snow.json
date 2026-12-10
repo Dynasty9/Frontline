@@ -308,10 +308,10 @@
         "Earlier local breach failure and shutdown leaks reproduce on untouched main; those earlier findings are retained rather than presented as new full-suite validation."
       ],
       "source_hashes": {
-        "scripts/game/vfx.gd": "889a25d965c3a23ff25ac100620fd6c34c3244736478e7beb1597dff69515a41",
-        "scripts/game/snow_melt.gd": "2bcc1c338a087a2a8bac7ce47219f5cba39c4a91044add12d7bc4e0cc72f557c",
-        "scripts/game/snow_drift.gd": "7425b790653af2216d534aff6a323c342366f615cd43fd605ae6ead6f87ac74d",
-        "scripts/game/atmosphere.gd": "e84c2db47ecabbc7b1dcd2259f1eeaccb73ce2e1ffdab0f9f25b93f05356b950",
+        "scripts/game/fx/vfx.gd": "889a25d965c3a23ff25ac100620fd6c34c3244736478e7beb1597dff69515a41",
+        "scripts/game/weather/snow_melt.gd": "2bcc1c338a087a2a8bac7ce47219f5cba39c4a91044add12d7bc4e0cc72f557c",
+        "scripts/game/weather/snow_drift.gd": "7425b790653af2216d534aff6a323c342366f615cd43fd605ae6ead6f87ac74d",
+        "scripts/game/weather/atmosphere.gd": "e84c2db47ecabbc7b1dcd2259f1eeaccb73ce2e1ffdab0f9f25b93f05356b950",
         "tests/fixtures/snow-sequence.gd": "f1d4a217e6e4de22426ff5d3f6882e33463ddbefdfff4c016e9e19c8f71aac71"
       },
       "overcast_diagnostic": {

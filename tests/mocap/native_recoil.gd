@@ -5,8 +5,8 @@ var shots := 0
 
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/mixamo_clips.gd").install(soldier, true)
-	driver = load("res://scripts/game/rifle_animation_controller.gd").new()
+	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
+	driver = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
 	driver.setup(soldier)
 	assert(soldier.native_hit_clip != null and soldier.native_hit_tracks.size() == 5)
 	driver.advance(0.0, Vector3.ZERO, false, true)

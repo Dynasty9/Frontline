@@ -103,7 +103,7 @@ static func draw(ci: CanvasItem, size: Vector2, world: World, k := 1.0) -> void:
 		var base := Vector3(flat.x, e.position.y if e != null and not e.gone else world.ground_y(flat), flat.z)
 		var top := base + Vector3.UP * lift
 		var col := co.color(pg.peer)
-		var mark: Color = CoCommand.PING_COLORS.get(pg.kind, UiKit.TEXT)
+		var mark_v: Color = CoCommand.PING_COLORS.get(pg.kind, UiKit.TEXT)
 		var dm := int(round(Defs.flat(base - eye).length() / 5.0) * 5.0)
 		var r := 11.0 * k * (1.0 + maxf(0.0, 0.25 - age) * 2.0)
 		var behind := cam.is_position_behind(top)
@@ -115,7 +115,7 @@ static func draw(ci: CanvasItem, size: Vector2, world: World, k := 1.0) -> void:
 			ci.draw_line(sp + Vector2(0, r), foot, Color(0, 0, 0, 0.5 * fade), 3.0)
 			ci.draw_line(sp + Vector2(0, r), foot, UiKit.fa(col, 0.9 * fade), 1.5)
 			ci.draw_circle(foot, 2.6, UiKit.fa(col, fade))
-			_badge(ci, sp, pg.kind, col, mark, r, fade)
+			_badge(ci, sp, pg.kind, col, mark_v, r, fade)
 			# who, what and how far, on a dark tab beside the sign (off the line
 			# of the pin, so it never sits on what's marked)
 			var who := "YOU" if pg.peer == world.local_peer else co.pname(pg.peer).to_upper()
@@ -146,7 +146,7 @@ static func draw(ci: CanvasItem, size: Vector2, world: World, k := 1.0) -> void:
 			var tip := ec + dn * (r + 9.0 * k)
 			var nv := Vector2(-dn.y, dn.x)
 			ci.draw_colored_polygon(PackedVector2Array([tip + dn * 6.0 * k, tip + nv * 6.0 * k, tip - nv * 6.0 * k]), UiKit.fa(col, fade))
-			_badge(ci, ec, pg.kind, col, mark, r * pulse, fade)
+			_badge(ci, ec, pg.kind, col, mark_v, r * pulse, fade)
 			var lbl := "%dM" % dm
 			var fs2 := int(10.0 * k + 0.5)
 			UiKit.mono_at(ci, ec + Vector2(-UiKit.mono_w(lbl, fs2) * 0.5, r + 14.0 * k), lbl, fs2, UiKit.fa(col, fade))
@@ -154,12 +154,12 @@ static func draw(ci: CanvasItem, size: Vector2, world: World, k := 1.0) -> void:
 
 ## A mark's sign: a dark disc ringed in the sender's colour, the sign in the
 ## colour of what it means (as the map's own pings are drawn).
-static func _badge(ci: CanvasItem, c: Vector2, kind: String, ring: Color, mark: Color, r: float, a: float) -> void:
+static func _badge(ci: CanvasItem, c: Vector2, kind: String, ring: Color, mark_v: Color, r: float, a: float) -> void:
 	ci.draw_circle(c, r + 2.0, Color(0, 0, 0, 0.45 * a))
 	ci.draw_circle(c, r, Color(0.04, 0.05, 0.05, 0.92 * a))
 	ci.draw_arc(c, r, 0.0, TAU, 28, UiKit.fa(ring, a), 2.2, true)
 	if kind == "danger":
 		var s := r * 0.55
-		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 1.05), c + Vector2(s * 1.05, s * 0.8), c + Vector2(-s * 1.05, s * 0.8)]), UiKit.fa(mark, a))
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 1.05), c + Vector2(s * 1.05, s * 0.8), c + Vector2(-s * 1.05, s * 0.8)]), UiKit.fa(mark_v, a))
 	else:
-		MapSymbols.glyph(ci, String(CoCommand.PING_GLYPH.get(kind, "eye")), c, r * 0.62, mark, a, false)
+		MapSymbols.glyph(ci, String(CoCommand.PING_GLYPH.get(kind, "eye")), c, r * 0.62, mark_v, a, false)

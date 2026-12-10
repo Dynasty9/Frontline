@@ -24,10 +24,10 @@ func _physics_process(dt: float) -> void:
 	proxy.move_yaw = PI
 	filtered_speed = lerpf(filtered_speed, velocity.length(), 1.0 - exp(-dt * 8.0))
 	proxy.pose(dt, Soldier.Life.ALIVE, man.posture, man.act, filtered_speed, true, false)
-	for name in ["Hips", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
-		var point := soldier.joint(name).origin
-		if time > 1.0 and joint_previous.has(name): max_step = maxf(max_step, point.distance_to(joint_previous[name]))
-		joint_previous[name] = point
+	for bone_name in ["Hips", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+		var point := soldier.joint(bone_name).origin
+		if time > 1.0 and joint_previous.has(bone_name): max_step = maxf(max_step, point.distance_to(joint_previous[bone_name]))
+		joint_previous[bone_name] = point
 		max_crossing = maxf(max_crossing, 0.1 - (point - barrier.position).dot(barrier.basis.z))
 	for side in 2:
 		var point := soldier.joint("LeftFoot" if side == 0 else "RightFoot").origin

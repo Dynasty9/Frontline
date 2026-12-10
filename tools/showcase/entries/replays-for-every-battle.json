@@ -1,0 +1,14 @@
+{
+  "entry": "changelog/unreleased/replays-for-every-battle.md",
+  "summary": "Every battle is kept as its set-up plus the players' inputs and plays again exactly from them, watched in the replay viewer while it re-simulates.",
+  "medium": "text",
+  "stage": "Headless solo and hosted battles played by scripts/test/orders_test.gd, replayed with --play-orders --check-replay",
+  "rationale": "The proof is that the replay is the same battle, checked byte for byte at every checkpoint; footage of the viewer is to be recorded on a real GPU, not in the cloud.",
+  "source_ref": "claude/project-thread-hxzpuj",
+  "capture": {
+    "baseline": "6ba5a5b",
+    "method": "A single-player battle with orders, a ping, a 2x speed change, a commander walked by hand, a tank driven by hand and a dropped and restored connection replayed identically at all 12 checkpoints; a hosted battle at all 9; a 145 s battle (22 orders) at all 69. 20 s of hand driving took 95 KB of orders."
+  },
+  "sources": [],
+  "output": null
+}

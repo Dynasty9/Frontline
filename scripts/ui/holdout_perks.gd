@@ -79,8 +79,8 @@ static func _save(c: ConfigFile) -> void:
 	c.save(path)
 
 
-static func _sec(side: int) -> String:
-	return "side_%d" % clampi(side, 0, 1)
+static func _sec(team: int) -> String:
+	return "side_%d" % clampi(team, 0, 1)
 
 
 static func perk(id: String) -> Dictionary:
@@ -90,89 +90,89 @@ static func perk(id: String) -> Dictionary:
 	return {}
 
 
-static func title(id: String, side: int) -> String:
+static func title(id: String, team: int) -> String:
 	var p := perk(id)
-	return String((p.title as Array)[clampi(side, 0, 1)]) if not p.is_empty() else id
+	return String((p.title as Array)[clampi(team, 0, 1)]) if not p.is_empty() else id
 
 
-static func text(id: String, side: int) -> String:
+static func text(id: String, team: int) -> String:
 	var p := perk(id)
-	return String((p.text as Array)[clampi(side, 0, 1)]) if not p.is_empty() else ""
+	return String((p.text as Array)[clampi(team, 0, 1)]) if not p.is_empty() else ""
 
 
-static func points(side: int) -> int:
-	return int(_load().get_value(_sec(side), "points", 0))
+static func points(team: int) -> int:
+	return int(_load().get_value(_sec(team), "points", 0))
 
 
-static func owned(side: int) -> Array:
-	var got: Variant = _load().get_value(_sec(side), "owned", [])
+static func owned(team: int) -> Array:
+	var got: Variant = _load().get_value(_sec(team), "owned", [])
 	return (got as Array).duplicate() if got is Array else []
 
 
 ## The furthest a side has held: [waves held, on what level], for the normal
 ## run and the endless one.
-static func best(side: int, endless: bool) -> Array:
-	var got: Variant = _load().get_value(_sec(side), "best_endless" if endless else "best", [0, 0])
+static func best(team: int, endless: bool) -> Array:
+	var got: Variant = _load().get_value(_sec(team), "best_endless" if endless else "best", [0, 0])
 	return got if got is Array and (got as Array).size() == 2 else [0, 0]
 
 
 ## Why a perk can't be bought now ("" if it can).
-static func cannot(side: int, id: String) -> String:
+static func cannot(team: int, id: String) -> String:
 	var p := perk(id)
 	if p.is_empty():
 		return "No such perk."
-	var have := owned(side)
+	var have := owned(team)
 	if id in have:
 		return "Owned."
 	var tier := int(p.tier)
 	if tier > 0:
 		for q: Dictionary in PERKS:
 			if String(q.branch) == String(p.branch) and int(q.tier) == tier - 1 and not String(q.id) in have:
-				return "Needs %s first." % title(String(q.id), side)
-	if points(side) < int(p.cost):
+				return "Needs %s first." % title(String(q.id), team)
+	if points(team) < int(p.cost):
 		return "Needs %d points." % int(p.cost)
 	return ""
 
 
-static func buy(side: int, id: String) -> bool:
-	if cannot(side, id) != "":
+static func buy(team: int, id: String) -> bool:
+	if cannot(team, id) != "":
 		return false
 	var c := _load()
-	var have := owned(side)
+	var have := owned(team)
 	have.append(id)
-	c.set_value(_sec(side), "owned", have)
-	c.set_value(_sec(side), "points", points(side) - int(perk(id).cost))
+	c.set_value(_sec(team), "owned", have)
+	c.set_value(_sec(team), "points", points(team) - int(perk(id).cost))
 	_save(c)
 	return true
 
 
 ## Every perk handed back for its points.
-static func reset(side: int) -> void:
+static func reset(team: int) -> void:
 	var back := 0
-	for id: String in owned(side):
+	for id: String in owned(team):
 		back += int(perk(id).get("cost", 0))
 	var c := _load()
-	c.set_value(_sec(side), "owned", [])
-	c.set_value(_sec(side), "points", points(side) + back)
+	c.set_value(_sec(team), "owned", [])
+	c.set_value(_sec(team), "points", points(team) + back)
 	_save(c)
 
 
 ## What a run earned: points for the waves held, the named enemies destroyed
 ## and a win, times the level's.
-static func earned(held: int, bosses: int, won: bool, level: int) -> int:
-	var lv: Dictionary = LEVELS[clampi(level, 0, LEVELS.size() - 1)]
+static func earned(held: int, bosses: int, won: bool, at_level: int) -> int:
+	var lv: Dictionary = LEVELS[clampi(at_level, 0, LEVELS.size() - 1)]
 	return roundi((PER_WAVE * held + PER_BOSS * bosses + (FOR_WIN if won else 0)) * float(lv.perk))
 
 
 ## A run over: its points banked, and the best kept. Returns whether it was
 ## a new best.
-static func bank(side: int, pts: int, held: int, level: int, endless: bool) -> bool:
+static func bank(team: int, pts: int, held: int, at_level: int, endless: bool) -> bool:
 	var c := _load()
-	c.set_value(_sec(side), "points", points(side) + pts)
-	var b := best(side, endless)
-	var better := held > int(b[0]) or (held == int(b[0]) and level > int(b[1]))
+	c.set_value(_sec(team), "points", points(team) + pts)
+	var b := best(team, endless)
+	var better := held > int(b[0]) or (held == int(b[0]) and at_level > int(b[1]))
 	if better:
-		c.set_value(_sec(side), "best_endless" if endless else "best", [held, level])
+		c.set_value(_sec(team), "best_endless" if endless else "best", [held, at_level])
 	_save(c)
 	return better and held > 0
 
