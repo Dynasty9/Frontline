@@ -31,7 +31,7 @@ var _hurt_from := Vector3.ZERO  # (on the map: toward whoever fired it)
 
 
 func _process(dt: float) -> void:
-	if cv != null and cv.s != null and is_instance_valid(cv.s) and dt > 0.0:
+	if cv != null and is_instance_valid(cv.s) and dt > 0.0:
 		# (read off how he moves: what flies him is the host's, as it is every paratrooper's)
 		var at := cv.s.position
 		if _last != Vector3.INF:
@@ -71,7 +71,7 @@ func _news(dt: float) -> void:
 
 
 func _on_draw() -> void:
-	if cv == null or cv.s == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
+	if cv == null or not is_instance_valid(cv.s) or not cv.s.is_inside_tree():
 		return
 	k = face.size.y / 900.0
 	FieldMarks.draw(face, face.size, cv.world, k)
