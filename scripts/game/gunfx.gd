@@ -20,7 +20,7 @@ const MUZZLE := {
 	"minigun": [0.17, 0.55, 0.16, 0.03, 1.0, 0.3, 0.9, 0.3, 0.8, 820.0, 0.05],
 	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.5, 850.0, 0.075],
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
-	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.8, 950.0, 0.14],
+	"ac": [0.5, 1.4, 0.5, 0.06, 2.6, 1.3, 2.1, 1.0, 0.8, 950.0, 0.1],
 }
 ## Tracer colours: a burning red for the Coalition's rounds, a hotter orange
 ## for the Rebels' (green Soviet-pattern tracer read as a laser on screen),
@@ -623,7 +623,7 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		# (what the eye holds of it: the ground it covers in most of a frame, a dim
 		# fading trail behind the bright head, so it can be followed from the
 		# gun to where it strikes rather than jumping across the view)
-		var lit := 0.06 * lerpf(0.85, 1.0, dark) * randf_range(0.85, 1.15) * (1.6 if kind == "minigun" else 1.0)
+		var lit := 0.06 * lerpf(1.25, 1.0, dark) * randf_range(0.85, 1.15) * (1.6 if kind == "minigun" else 1.0)
 		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
