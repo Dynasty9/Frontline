@@ -2378,8 +2378,8 @@ func _view_warm_up() -> void:
 			stand_in.model_asset = InfantryAssets.gameplay_model
 			stand_in.visible = false
 			add_child(stand_in)
-			var built := stand_in.build(MocapCharacter.CLIPS, null)
-			while built and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
+			var rigged := stand_in.build(MocapCharacter.CLIPS, null)
+			while rigged and not SoldierModel.MixamoClips.prepare(stand_in, true, WARM_SLICE_US):
 				if not await _warm_frame():
 					break
 			if is_instance_valid(stand_in):
