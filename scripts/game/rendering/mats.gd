@@ -977,15 +977,145 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 ## _emit's work (a mesh per material) as steps to take one at a time, each a
 ## material's mesh and then the shadow proxy, so that whoever has a frame's
 ## budget to keep (decor built during a battle) can spread them over frames.
-static func _emit_steps(root: Node3D, groups: Dictionary) -> Array[Callable]:
+## With `async` (and async_meshes) each step hands its mesh's making to a
+## worker thread (see MeshJob) and says it isn't done (false) till it's made.
+static func _emit_steps(root: Node3D, groups: Dictionary, async := false) -> Array[Callable]:
 	var casters := _shadow_casters(groups)
 	var proxied := casters.size() >= 2
 	var steps: Array[Callable] = []
+	async = async and async_meshes
 	for key: Variant in groups:
-		steps.append(_emit_group.bind(root, groups[key], proxied and key in casters))
+		var p: bool = proxied and key in casters
+		if async:
+			steps.append(MeshJob.new(_group_arrays.bind(groups[key]), _attach_group.bind(root, groups[key], p)).as_step())
+		else:
+			steps.append(_emit_group.bind(root, groups[key], p))
 	if proxied:
-		steps.append(_shadow_proxy.bind(root, groups, casters))
+		if async:
+			steps.append(MeshJob.new(_proxy_arrays.bind(groups, casters), _attach_proxy.bind(root)).as_step())
+		else:
+			steps.append(_shadow_proxy.bind(root, groups, casters))
 	return steps
+
+
+## Whether merged meshes made a step at a time (scenery's decor during a
+## battle) are made on a worker thread: the engine packing a mesh for the
+## graphics card (ArrayMesh.add_surface_from_arrays) was 30-45 ms on the main
+## thread for a chunk's shadow proxy on the PC (Tracy). Only where the
+## renderer has a thread of its own (it takes the worker's calls in turn); not
+## on the browser, nor the dummy renderer (whose mesh lists aren't thread-safe).
+## FL_ASYNC_MESH=0 makes them on the main thread as before.
+static var async_meshes := OS.get_environment("FL_ASYNC_MESH") != "0" \
+	and not OS.has_feature("web") and not OS.has_feature("nothreads") \
+	and int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)) == 2 \
+	and RenderingServer.get_current_rendering_driver_name() != "dummy"
+
+## Set while whoever takes the steps can't wait for a frame (a chunk finished
+## at once): a MeshJob then waits for its worker there and then.
+static var steps_block := false
+
+
+## A merged mesh made on a worker thread: its arrays gathered on the main
+## thread (`make`: [arrays, lods, flags]), the ArrayMesh made on the worker,
+## and then put in the scene on the main thread (`attach`, given the mesh).
+## `step` is called once a frame till it says it's done.
+class MeshJob extends RefCounted:
+	var make: Callable
+	var attach: Callable
+	var _arrays: Array = []
+	var _lods := {}
+	var _flags := 0
+	var _am: ArrayMesh = null
+	var _task := -1
+
+	func _init(with_arrays: Callable, then_attach: Callable) -> void:
+		make = with_arrays
+		attach = then_attach
+
+	## The job as a step (a Callable that keeps it: one made of `step` alone
+	## wouldn't, and the job would be gone before its turn).
+	func as_step() -> Callable:
+		return Mats._job_step.bind(self)
+
+	func step() -> bool:
+		if _task < 0:
+			var a: Array = make.call()
+			_arrays = a[0]
+			_lods = a[1]
+			_flags = a[2]
+			_task = WorkerThreadPool.add_task(_build, false, "merged mesh")
+			if not Mats.steps_block:
+				return false
+		if not Mats.steps_block and not WorkerThreadPool.is_task_completed(_task):
+			return false
+		WorkerThreadPool.wait_for_task_completion(_task)
+		if Mats.bench:
+			Mats._bench_note(_am, _arrays, _lods)
+		attach.call(_am)
+		_arrays = []
+		return true
+
+	func _build() -> void:
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays, [], _lods, _flags)
+		_am = am
+
+
+static func _job_step(job: MeshJob) -> bool:
+	return job.step()
+
+
+## _emit_group's arrays, for a MeshJob.
+static func _group_arrays(g: Dictionary) -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = g.v
+	arrays[Mesh.ARRAY_NORMAL] = g.n
+	arrays[Mesh.ARRAY_COLOR] = g.c
+	if not g.uv.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	return [arrays, _lods_of(arrays, g), 0]
+
+
+## _emit_group's mesh, made, put under `root`.
+static func _attach_group(am: ArrayMesh, root: Node3D, g: Dictionary, proxied: bool) -> void:
+	_remember_lods(am, 0, g)
+	if keep_flat:
+		am.set_meta(&"flat", {0: _flat_of(g)})
+		am.set_meta(&"flat_kept", true)
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	mi.material_override = g.mat if uses_vcolor(g.mat) else vc_variant(g.mat)
+	mi.cast_shadow = g.shadow
+	if proxied:
+		_cast_through_proxy(mi, g.shadow)
+	root.add_child(mi)
+
+
+## _shadow_proxy's arrays, for a MeshJob.
+static func _proxy_arrays(groups: Dictionary, keys: Array) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var lod := {}
+	for key: Variant in keys:
+		_add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
+		v.append_array(groups[key].v)
+		n.append_array(groups[key].n)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	var lods := {}
+	var parts: Array = lod.get("lod", [])
+	if not parts.is_empty():
+		_grow_iota(v.size())
+		lods = lod_surface(arrays, parts, v.size(), _iota)
+	return [arrays, lods, 0]
+
+
+## _shadow_proxy's mesh, made, put under `root`.
+static func _attach_proxy(am: ArrayMesh, root: Node3D) -> void:
+	root.add_child(shadow_proxy_of(am))
 
 
 ## One material's merged mesh, under `root`.
@@ -2361,14 +2491,16 @@ class Bake:
 		groups = {}
 
 	## commit as steps, to be called in order (one or a few a frame): the same
-	## meshes in the end. The bake is spent once they're made.
+	## meshes in the end. The bake is spent once they're made. A step that
+	## returns false isn't done (its mesh is still being made on a worker:
+	## Mats.MeshJob): call it again next frame, or with Mats.steps_block set.
 	func commit_steps(root: Node3D) -> Array[Callable]:
 		Mats._lift_groups(groups, Mats._lift(root))
 		var kept := groups
 		groups = {}
 		if single:
 			return [Mats._emit.bind(root, kept, true)]
-		return Mats._emit_steps(root, kept)
+		return Mats._emit_steps(root, kept, true)
 
 
 ## Set while a model that will stand in the tree is built off it (a piece of

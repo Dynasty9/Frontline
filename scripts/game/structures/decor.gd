@@ -209,7 +209,15 @@ func _chunk_run(until: int) -> bool:
 	while not _cur_steps.is_empty():
 		if until >= 0 and Time.get_ticks_usec() >= until:
 			return false
-		(_cur_steps.pop_front() as Callable).call()
+		Mats.steps_block = until < 0
+		var st := Time.get_ticks_usec()
+		var done: Variant = (_cur_steps.front() as Callable).call()
+		Mats.steps_block = false
+		if _debug and Time.get_ticks_usec() - st > 8000:
+			print("DECOR slow step %.1f ms %s" % [(Time.get_ticks_usec() - st) / 1000.0, (_cur_steps.front() as Callable).get_method()])
+		if done is bool and not done:
+			return false  # (its mesh is being made on a worker: Mats.MeshJob)
+		_cur_steps.pop_front()
 		if _cur_steps.is_empty():
 			_cur_open = false
 			_cur_node = null
@@ -237,7 +245,10 @@ func _chunk_run(until: int) -> bool:
 		n.add_child(h)
 		_at = Transform3D.IDENTITY * h.transform
 		rng.seed = piece_seed(i)  # the same look every rebuild
+		var pt := Time.get_ticks_usec()
 		_make(h, e[0], e[3])
+		if _debug and Time.get_ticks_usec() - pt > 8000:
+			print("DECOR slow piece %.1f ms %s" % [(Time.get_ticks_usec() - pt) / 1000.0, e[0]])
 	# The pieces are all laid out: their merged meshes follow, a step at a
 	# time against the same clock (a chunk's merging and shadow proxy, done at
 	# once, were 30-80 ms frames in a battle in Tracy)
