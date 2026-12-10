@@ -279,14 +279,6 @@ func notify(peer: int, _team: int, text: String) -> void:
 		world.send_msg_to(peer, "warn", text)
 
 
-## Spending comes from a single FOB, so this is what you can actually afford.
-func max_fob_supply(team: int) -> int:
-	var m := 0
-	for f in fobs(team, false):
-		m = maxi(m, int(f.supply))
-	return m
-
-
 # --- economy ------------------------------------------------------------------------
 
 func fobs(team: int, include_wrecked := true) -> Array:

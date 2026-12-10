@@ -568,8 +568,8 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 			var r1: PackedVector3Array = pts[j + 1]
 			var m0: PackedVector3Array = nrm[j]
 			var m1: PackedVector3Array = nrm[j + 1]
-			BuildingWire._tri(v, n, r0[i], r0[i + 1], r1[i + 1], m0[i], m0[i + 1], m1[i + 1])
-			BuildingWire._tri(v, n, r0[i], r1[i + 1], r1[i], m0[i], m1[i + 1], m1[i])
+			Res.tri(v, n, r0[i], r0[i + 1], r1[i + 1], m0[i], m0[i + 1], m1[i + 1])
+			Res.tri(v, n, r0[i], r1[i + 1], r1[i], m0[i], m1[i + 1], m1[i])
 	tk.part(BuildingKit._commit(body_v, body_n), "canvas", Transform3D.IDENTITY, col)
 	tk.part(BuildingKit._commit(hem_v, hem_n), "canvas", Transform3D.IDENTITY, col.darkened(0.3), false)
 	# the eyelets at its corners; cords from the lower two down to the eave

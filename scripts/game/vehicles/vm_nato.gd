@@ -221,16 +221,6 @@ static func _weld(k: VehicleModels, p: Node3D, points: Array, mat: String, r := 
 	VehicleBody.bead(k, p, points, r, mat, null, 6, false)
 
 
-## The points of a plan outline ((x, z) pairs) at height y, closed: a weld
-## round a roof's edge.
-static func _loop(pairs: Array, y: float) -> Array:
-	var pts := []
-	for i in range(0, pairs.size(), 2):
-		pts.append(Vector3(pairs[i], y, pairs[i + 1]))
-	pts.append(pts[0])
-	return pts
-
-
 ## The level outlines ((x, z) pairs) of a loft or solid as its rings, bottom
 ## to top: `levels` alternates outline and height.
 static func _rings(levels: Array) -> Array:
@@ -324,16 +314,6 @@ static func _era(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, c: Vector3
 			VehicleMounts.era_brick(k, p, pt + face.z * th * 0.5, size, rot, cam)
 
 
-## The Euler rotation that turns +Y onto direction d.
-static func _aim(d: Vector3) -> Vector3:
-	var u := d.normalized()
-	if u.dot(Vector3.UP) < -0.9999:
-		return Vector3(PI, 0, 0)
-	if u.dot(Vector3.UP) > 0.9999:
-		return Vector3.ZERO
-	return Basis(Quaternion(Vector3.UP, u)).get_euler()
-
-
 ## A round tube from a to b (roll cages, rails, booms, hoses).
 static func _tube(k: VehicleModels, p: Node3D, a: Vector3, b: Vector3, r: float, mat: String, col: Variant = null, segs := 8, shadow := true) -> Variant:
 	return VehicleFrames.tube(k, p, a, b, r, mat, col, segs, shadow)
@@ -354,17 +334,14 @@ static func _taillight(k: VehicleModels, p: Node3D, pos: Vector3) -> void:
 	VehicleFittings.tail_cluster(k, p, pos)
 
 
-
 ## A jerrycan standing upright, its face toward x (s = side it faces).
 static func _jerry(k: VehicleModels, p: Node3D, pos: Vector3, col := Color(0.3, 0.33, 0.22), rot := Vector3.ZERO) -> void:
 	VehicleFittings.jerrycan(k, p, pos, col, rot)
 
 
-
 ## An ammo can (olive), its long side along z.
 static func _ammo_can(k: VehicleModels, p: Node3D, pos: Vector3, rot := Vector3.ZERO) -> void:
 	VehicleFittings.ammo_can(k, p, pos, STOW, rot)
-
 
 
 ## A whip antenna on a base.
@@ -387,7 +364,6 @@ static func _smoke(k: VehicleModels, p: Node3D, pos: Vector3, s: float, n := 4, 
 ## A tow shackle (a U on its pin) at pos.
 static func _shackle(k: VehicleModels, p: Node3D, pos: Vector3, f := -1.0) -> void:
 	VehicleFittings.tow_shackle(k, p, pos, f, Vector3(0.14, 0.12, 0.1), 0.06)
-
 
 
 ## A static spare wheel (not spinning) lying with its axle along `axis`.
@@ -1349,7 +1325,7 @@ static func _mk_turret(k: VehicleModels, team: int, cam: String, up: bool, rng_s
 	_weld(k, t, [Vector3(-1.4, nose, -0.6), Vector3(-0.3, nose, -2.58), Vector3(0.3, nose, -2.58), Vector3(1.4, nose, -0.6)], cam, 0.014)
 	var wedge_top := [-0.18, -1.62, 0.18, -1.62, 1.1, -0.44, 1.12, -0.3, -1.12, -0.3, -1.1, -0.44]
 	k._add(t, VehicleModels.loft("nato_mk_wedge_plate", wedge_top, wedge_top, 0.796, 0.82), cam, null, Vector3.ZERO)
-	_weld(k, t, _loop(wedge_top, 0.8), cam, 0.012)
+	_weld(k, t, VmCore.loop_y(wedge_top, 0.8), cam, 0.012)
 	if not up:
 		# the wedge's flanks: the modules' joints across them and the rows
 		# of heavy bolts that hold them (reactive armour covers them on the
@@ -1493,7 +1469,7 @@ static func _scorcher(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	# the welds along the roof's chamfered edge and along the crease where the
 	# walls start leaning in, and the gun's number painted big on the walls
 	_weld(k, t, _seated(box, 0.05), cam)
-	_weld(k, t, _loop(b0, 0.7), cam)
+	_weld(k, t, VmCore.loop_y(b0, 0.7), cam)
 	if team >= 0:
 		for s: float in [-1.0, 1.0]:
 			_stencil(k, t, _tac(rng_seed, false), 0.26, Vector3(s * 1.541, 0.98, 2.0), Vector3(0, 0, -s), Vector3(s * 0.991, 0.137, 0))
@@ -2278,7 +2254,7 @@ static func _stomper(k: VehicleModels, team: int) -> void:
 	var tub := _rings([b0, 0.42, b1, 0.9, b2, 1.32])
 	k._add(m, VehicleModels.solid(tub, "nato_crusher_tub", false, 0.03), cam, null, Vector3.ZERO)
 	_weld(k, m, _seated(tub, 0.03), cam)
-	_weld(k, m, _loop(b1, 0.9), cam)
+	_weld(k, m, VmCore.loop_y(b1, 0.9), cam)
 	# side pods over the wheels (batteries / engine), angular, low
 	for s: float in [-1.0, 1.0]:
 		k._add(m, VehicleModels.loft("nato_crusher_pod", [-0.14, -1.3, 0.14, -1.3, 0.14, 1.4, -0.14, 1.4], [-0.1, -1.1, 0.1, -1.1, 0.1, 1.25, -0.1, 1.25], 0.0, 0.34), cam, null, Vector3(s * 0.7, 0.98, 0))

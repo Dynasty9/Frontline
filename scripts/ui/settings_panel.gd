@@ -297,9 +297,7 @@ func _page(parent: Control, rows: Array) -> Control:
 			line.custom_minimum_size = Vector2(0, 1)
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			rule.add_child(line)
-			var under := Control.new()
-			under.custom_minimum_size = Vector2(0, 6)
-			rule.add_child(under)
+			rule.add_child(UiKit.spacer(6))
 			g.add_child(rule)
 			continue
 		if kind == "note":

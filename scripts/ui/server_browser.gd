@@ -703,9 +703,7 @@ func _show_detail() -> void:
 		hl.mouse_filter = Control.MOUSE_FILTER_PASS
 	hr.add_child(hl)
 	_detail.add_child(hr)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 10)
-	_detail.add_child(gap)
+	_detail.add_child(UiKit.spacer(10))
 	var st := status_of(e)
 	_fact("Status", String(st[0]), st[1])
 	if bool(e.get("locked", false)):

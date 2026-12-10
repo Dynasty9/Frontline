@@ -1021,10 +1021,6 @@ static func pack_biome(source: Image, canopy: Image, roads := PackedByteArray())
 	return Image.create_from_data(noise.get_width(), noise.get_height(), false, Image.FORMAT_RGBA8, packed)
 
 
-func canopy_at(p: Vector3) -> float:
-	return canopy_in(canopy_img if woodland else null, p)
-
-
 static func canopy_in(img: Image, p: Vector3) -> float:
 	if img == null:
 		return 0.0

@@ -1,0 +1,56 @@
+@abstract
+class_name ComputeFx
+extends CompositorEffect
+## What the game's compute post effects (cinematic lighting, SSGI, contact
+## shadows) share: whether they can run, building and freeing their GPU objects
+## on the render thread that owns them, and packing values for their shaders.
+
+
+## Whether this renderer can run the passes at all (Forward+ with a device).
+static func supported() -> bool:
+	return RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
+## Builds the passes on the render thread, which owns the GPU objects. The
+## queued call holds only a weak reference: an effect dropped before the
+## render thread gets to it (a settings preview, a test) is skipped instead of
+## crashing on a freed object ("Bad address index").
+static func _queue_setup(fx: Object) -> void:
+	RenderingServer.call_on_render_thread(_setup_if_alive.bind(weakref(fx)))
+
+
+static func _setup_if_alive(ref: WeakRef) -> void:
+	var fx: Object = ref.get_ref()
+	if fx != null:
+		fx.call(&"_setup")
+
+
+## Frees the effect's GPU objects on the render thread, which owns them: with
+## the renderer on a thread of its own, freeing them from the main thread is
+## refused (and they leak).
+static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
+	if RenderingServer.is_on_render_thread():
+		for r in rids:
+			if r.is_valid():
+				device.free_rid(r)
+	else:
+		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
+
+
+## A matrix into a shader's float buffer at `at`, column by column.
+static func _put(h: PackedFloat32Array, at: int, m: Projection) -> void:
+	for c in 4:
+		var col: Vector4 = m[c]
+		h[at + c * 4] = col.x
+		h[at + c * 4 + 1] = col.y
+		h[at + c * 4 + 2] = col.z
+		h[at + c * 4 + 3] = col.w
+
+
+## A storage image uniform.
+func _img(binding: int, tex: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	u.binding = binding
+	u.add_id(tex)
+	return u
