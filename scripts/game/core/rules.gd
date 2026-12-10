@@ -465,7 +465,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 	if builders.is_empty():
 		var bd := 1e9
 		for sq in world.squads.values():
-			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == "build":
+			if not world.can_command_unit(peer, sq.team, sq.owner) or sq.order == SquadOrder.BUILD:
 				continue
 			var eng := false
 			for m in sq.members:
@@ -1143,7 +1143,7 @@ func _prisoners() -> void:
 
 func _captor_ok(s: Soldier) -> bool:
 	var c := s.captor
-	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == "captor" and c.task_ent == s
+	return c != null and not c.gone and c.life == Soldier.Life.ALIVE and c.task == SoldierTask.CAPTOR and c.task_ent == s
 
 
 func _friend_near(s: Soldier, r: float) -> bool:
@@ -1214,7 +1214,7 @@ func take_prisoner(p: Soldier, c: Soldier) -> void:
 func prisoner_arrived(p: Soldier) -> void:
 	var c := p.captor
 	p.captor = null
-	if c and not c.gone and c.task == "captor":
+	if c and not c.gone and c.task == SoldierTask.CAPTOR:
 		c._return_to_hold()
 	var dest := p.prison_dest
 	if dest and dest.skind == StructureKind.TUNNEL:
@@ -1554,7 +1554,7 @@ func team_summary() -> Array:
 					if e.sq == s and int(e.team) < 0:
 						role = "support"
 				pl = s.plan.info() + [role]
-			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == "move" else ("bound" if s.technique == "bound" else s.order))
+			var shown: String = s.shown_order if s.shown_order != "" else ("defend" if not s.then_defend.is_empty() and s.order == SquadOrder.MOVE else ("bound" if s.technique == "bound" else s.order))
 			sq[s.sid] = [shown, s.order_pos, s.facing, s.order_n, pl, int(s.morale) if s.morale >= 0.0 else -1, s.drill, s.vet, roundi(Veterancy.progress(s.vet_xp) * 100.0)]
 		# intelligence: every enemy the team knows about, freshest report each
 		var intel := {}

@@ -3287,7 +3287,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 	var vehs := _command_vehicles(peer, d.get("vehicles", []))
 	# a routed squad runs whatever it's told, until it has rallied
 	for sq in sqs.duplicate():
-		if sq.drill == "rout" and t != "retreat" and t != "unit":
+		if sq.drill == SquadDrill.ROUT and t != "retreat" and t != "unit":
 			sqs.erase(sq)
 			if peer > 0:
 				send_msg_to(peer, "alert", "%s is routing - it won't take orders until it rallies." % sq.display_name())

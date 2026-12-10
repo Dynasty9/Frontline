@@ -145,7 +145,7 @@ static func tick(s: Soldier, dt: float) -> void:
 	# up a tower (Vantage): on the stairs or the ladder the climb has him;
 	# up top he stays at his place, and looks, aims and fires from it
 	var up := false
-	if s.perch >= 0 and s.task == "man":
+	if s.perch >= 0 and s.task == SoldierTask.MAN:
 		up = _perched(s, dt)
 		if not up:
 			return

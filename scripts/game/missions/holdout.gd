@@ -682,7 +682,7 @@ func _drive_enemy(d: MissionDirector) -> void:
 				u.erase("aboard")
 				u.issued = false
 			pos = sq.centroid()
-			if sq.drill == "rout":
+			if sq.drill == SquadDrill.ROUT:
 				# broken, and running for home: once there, they're out of it
 				if pos.z < ESCAPE_Z:
 					for m: Soldier in sq.members.duplicate():
@@ -1009,7 +1009,7 @@ func tick(d: MissionDirector, dt: float) -> void:
 		for id: int in _foes:
 			var e: Entity = w.entities.get(id)
 			if e != null:
-				where.append("%s%s" % [e.position.round(), " rout" if e is Soldier and (e as Soldier).squad and (e as Soldier).squad.drill == "rout" else ""])
+				where.append("%s%s" % [e.position.round(), " rout" if e is Soldier and (e as Soldier).squad and (e as Soldier).squad.drill == SquadDrill.ROUT else ""])
 		print("HOLDOUT t=%d wave=%d %s pending=%d foes=%d %s" % [int(w.time), wave, phase, _pending, _foes.size(), " ".join(where.slice(0, 8))])
 	_heal(d)
 	for i: int in range(_drops.size() - 1, -1, -1):
@@ -1051,7 +1051,7 @@ func _fighting(d: MissionDirector) -> int:
 		var e: Entity = d.world.entities.get(id)
 		if e is Soldier:
 			var sq: Squad = (e as Soldier).squad
-			if sq != null and is_instance_valid(sq) and sq.drill == "rout":
+			if sq != null and is_instance_valid(sq) and sq.drill == SquadDrill.ROUT:
 				continue
 		n += 1
 	return n

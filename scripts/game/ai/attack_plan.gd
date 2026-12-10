@@ -248,7 +248,7 @@ func _arrived(ms: Array, frac := 0.6) -> bool:
 		return true
 	var n := 0
 	for m in ms:
-		if not (m.goal_kind == "slot" and m.is_moving()):
+		if not (m.goal_kind == MoveGoal.SLOT and m.is_moving()):
 			n += 1
 	return n >= ceili(ms.size() * frac)
 

@@ -740,7 +740,7 @@ func prot_at(p: Vector3, threats: Array, h: float) -> float:
 func _claimed(p: Vector3, s: Soldier) -> bool:
 	if s.squad:
 		for o in s.squad.members:
-			if o != s and o.life == Soldier.Life.ALIVE and Defs.flat(o.cover_pos - p).length() < 1.0 and (o.at_cover or o.goal_kind == "cover"):
+			if o != s and o.life == Soldier.Life.ALIVE and Defs.flat(o.cover_pos - p).length() < 1.0 and (o.at_cover or o.goal_kind == MoveGoal.COVER):
 				return true
 	for o in world.soldiers_near(p, 1.3):
 		if o == s or o.team != s.team or o.life != Soldier.Life.ALIVE:
