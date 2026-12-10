@@ -345,10 +345,15 @@ func _draw_power(ci: CanvasItem, at: Vector2) -> void:
 
 
 ## The words she flashes up: the hover hold, and the cautions a pilot has to
-## hear about at once.
+## hear about at once. The hold stands in the status block under the power
+## figures, top left, where nothing on the ground is ever marked (in the middle
+## of the glass it sat on the enemies just under the nose).
 func _draw_captions(ci: CanvasItem, c: Vector2) -> void:
 	if _hover_hold():
-		mono_c(ci, c + Vector2(0, 150.0 * k), "HOVER HOLD", fs(14), PHOSPHOR)
+		var at := c + Vector2(-376.0, -230.0 + 50.0) * k
+		var t := "HOVER HOLD"
+		_box(ci, Rect2(at.x - 5.0 * k, at.y - 15.0 * k, UiKit.mono_w(t, fs(13)) + 10.0 * k, 20.0 * k))
+		UiKit.mono_at(ci, at, t, fs(13), PHOSPHOR)
 	var warn := _warning()
 	if warn != "" and fmod(v.world.time, 0.8) < 0.5:
 		mono_c(ci, c + Vector2(0, -170.0 * k), warn, fs(16), _warning_col(warn))
