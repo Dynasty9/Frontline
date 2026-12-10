@@ -24,3 +24,5 @@ kind = "improved"
   painted in over its first second.
 - The last of the ground (the river banks, the roads and the water) is laid over three frames of the loading
   screen instead of one.
+- The big buildings (depots, churches, factories) are put up a slice at a time behind the loading screen, so a
+  militia depot no longer freezes it for most of a second.
