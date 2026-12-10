@@ -1,0 +1,229 @@
+# Godot built with one maths library for every platform (engine/portable-math.patch:
+# core/math/portable_math.h in place of the system's sin, cos, pow, exp, log,
+# atan2..., and Jolt's cross-platform deterministic mode), then the replay
+# fixture played on Linux and Windows with it and compared bit for bit, as the
+# Cross-platform replays workflow does with stock Godot (docs/REPLAYS.md,
+# "Across computers"). Then the real test: a battle played on Linux with it is
+# replayed on Windows with it, and every fingerprint must match. And a sim
+# benchmark of it against stock Godot built the same way, on the same runner.
+# Runs when the patch or this workflow changes, and by hand.
+name: Portable engine
+
+on:
+  push:
+    paths:
+      - engine/**
+      - .github/workflows/portable-engine.yml
+  workflow_dispatch:
+
+concurrency:
+  group: portable-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_REF: 4.7.2-stable
+  DUMP_TICKS: 300
+  BATTLE_S: 600
+  SCONS_CACHE: ${{ github.workspace }}/.scons-cache
+
+jobs:
+  build-and-play:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            scons: platform=linuxbsd x11=no wayland=no
+            binary: godot-src/bin/godot.linuxbsd.template_debug.x86_64
+          - os: windows-latest
+            scons: platform=windows d3d12=no
+            binary: godot-src/bin/godot.windows.template_debug.x86_64.console.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      # (stock Godot imports the project and builds the native extension; the
+      # import it leaves is the same for any build of 4.7.2)
+      - uses: ./.github/actions/godot
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot
+          ref: ${{ env.GODOT_REF }}
+          path: godot-src
+      - name: Apply the patch
+        shell: bash
+        run: git -C godot-src apply --whitespace=nowarn ../engine/portable-math.patch
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the build cache
+        uses: actions/cache@v4
+        with:
+          path: .scons-cache
+          key: scons-${{ runner.os }}-${{ env.GODOT_REF }}-${{ hashFiles('engine/**') }}
+          restore-keys: scons-${{ runner.os }}-${{ env.GODOT_REF }}-
+      - name: Build Godot
+        shell: bash
+        run: |
+          pip install scons
+          cd godot-src
+          # (no raycast module: its Embree link fails with this toolchain, and the
+          # headless comparison has no occlusion culling to need it)
+          scons ${{ matrix.scons }} target=template_debug vulkan=no opengl3=no accesskit=no sdl=no module_raycast_enabled=no disable_path_overrides=no \
+            debug_symbols=no cache_path="$SCONS_CACHE" -j"$(nproc 2>/dev/null || echo 4)"
+          ls bin
+      - name: Play the fixture with it
+        shell: bash
+        run: |
+          out="$(pwd -W 2>/dev/null || pwd)/dump"
+          ${{ matrix.binary }} --headless --fixed-fps 30 --path . -- --play-orders=tests/fixtures/xplat/battle.flr \
+            --state-dump="$out" --state-dump-ticks=$DUMP_TICKS --quit-after=60 2>&1 | tee play.log | grep -E "ORDERFEED|SCRIPT ERROR|ERROR" | head -40
+          test -s dump/ticks.txt
+          grep "ORDERFEED" play.log > dump/feed.txt || true
+      - name: Play a battle of its own (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p battle
+          ${{ matrix.binary }} --headless --fixed-fps 30 --path . -- --aivai --seed=11 --map-size=2048 \
+            --record-orders="$(pwd)/battle/linux.flr" --quit-after=$BATTLE_S 2>&1 | grep -E "SCRIPT ERROR" | head -20 || true
+          test -s battle/linux.flr
+          grep -c '"@sum"' battle/linux.flr
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: battle-linux
+          path: battle
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dump-${{ runner.os }}
+          path: dump
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-portable-${{ runner.os }}
+          path: godot-src/bin/godot.*
+          retention-days: 7
+
+  compare:
+    needs: build-and-play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dump-*
+          path: dumps
+      - name: Compare Linux with Windows
+        run: |
+          set +e
+          python3 tools/xplat/compare.py dumps/dump-Linux dumps/dump-Windows > compare.txt
+          same=$?
+          {
+            echo "## Portable engine: Linux against Windows"
+            echo
+            if [ $same -eq 0 ]; then
+              echo "The first $DUMP_TICKS ticks of the fixture battle are identical to the bit, map included."
+            else
+              echo '```'
+              head -c 6000 compare.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat compare.txt
+          exit $same
+
+  # The Linux battle, replayed on Windows by the same engine: every fingerprint
+  # (one every 2 s of battle) must match.
+  replay-on-windows:
+    needs: build-and-play
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: godot-portable-Windows
+          path: portable
+      - uses: actions/download-artifact@v4
+        with:
+          name: battle-linux
+          path: battle
+      - name: Replay the Linux battle
+        shell: bash
+        run: |
+          set +e
+          portable/godot.windows.template_debug.x86_64.console.exe --headless --fixed-fps 30 --path . -- \
+            --play-orders=battle/linux.flr --quit-after=$((BATTLE_S + 30)) > replay.log 2>&1
+          grep -E "ORDERFEED|SCRIPT ERROR" replay.log | tail -20
+          line=$(grep -oE "fingerprints=[0-9]+/[0-9]+ drift=[a-z0-9.=]+" replay.log | tail -1)
+          {
+            echo "## A Linux battle replayed on Windows (portable engine)"
+            echo
+            echo "${line:-no result}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$line" | grep -qE "fingerprints=([0-9]+)/\1 drift=never"
+
+  # The sim's speed with the portable maths against stock Godot built the same
+  # way (same flags, same runner, runs taken in turn).
+  benchmark:
+    needs: build-and-play
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/godot
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot
+          ref: ${{ env.GODOT_REF }}
+          path: godot-src
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore the stock build cache
+        uses: actions/cache@v4
+        with:
+          path: .scons-cache
+          key: scons-stock-${{ runner.os }}-${{ env.GODOT_REF }}
+      - name: Build stock Godot the same way
+        run: |
+          pip install scons
+          cd godot-src
+          scons platform=linuxbsd x11=no wayland=no target=template_debug vulkan=no opengl3=no accesskit=no sdl=no module_raycast_enabled=no \
+            disable_path_overrides=no debug_symbols=no cache_path="$SCONS_CACHE" -j"$(nproc)"
+          cp bin/godot.linuxbsd.template_debug.x86_64 ../godot-stock
+      - uses: actions/download-artifact@v4
+        with:
+          name: godot-portable-Linux
+          path: portable
+      - name: Benchmark, in turn
+        run: |
+          chmod +x portable/godot.linuxbsd.template_debug.x86_64 godot-stock
+          for i in 1 2 3 4; do
+            for which in stock portable; do
+              bin=$([ $which = stock ] && echo "$PWD/godot-stock" || echo "$PWD/portable/godot.linuxbsd.template_debug.x86_64")
+              python3 tools/benchmark_scaling.py --godot "$bin" --units 480 --vehicles 20 --mode combat --warmup 10 --duration 30 \
+                --output "bench/$which-$i" > /dev/null 2>&1 || true
+              python3 - "$which" "bench/$which-$i/client.json" <<'PY' | tee -a bench.txt
+          import json, sys
+          try:
+              r = json.load(open(sys.argv[2]))
+          except Exception as e:
+              print(sys.argv[1], "no result", e); raise SystemExit
+          t = r["ticks"]
+          print(f"{sys.argv[1]:9} tick p50 {t['p50_ms']:7.2f} ms  p95 {t['p95_ms']:7.2f} ms  ({t['count']} ticks)")
+          PY
+            done
+          done
+          { echo "## Sim speed: stock against portable"; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: bench
+          retention-days: 7
