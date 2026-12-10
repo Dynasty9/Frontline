@@ -265,11 +265,27 @@ func _set_scale(vp: Viewport, sc: float) -> void:
 	vp.scaling_3d_scale = sc
 	var up := 0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else int(v.upscaler)
 	if up == 2:
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2  # FSR 2 brings its own temporal AA
+		# FSR 2 brings its own temporal AA (and so does MetalFX's temporal one)
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if metalfx(true) else Viewport.SCALING_3D_MODE_FSR2
 	elif up == 1 and sc < 0.99:
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if metalfx(false) else Viewport.SCALING_3D_MODE_FSR
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+
+
+## Whether a Mac's own upscaler (Apple's MetalFX, `temporal` or spatial) takes
+## FSR's place: drawn by the Mac's graphics chip in hardware made for it, it
+## costs a fraction of FSR's compute passes there. (FL_NO_METALFX=1: FSR all
+## the same, to compare.)
+static func upscaler_labels() -> Array:
+	return ["Bilinear", "Apple MetalFX spatial" if metalfx(false) else LABELS.upscaler[1], "Apple MetalFX temporal" if metalfx(true) else LABELS.upscaler[2]]
+
+
+static func metalfx(temporal: bool) -> bool:
+	if RenderingServer.get_current_rendering_driver_name() != "metal" or OS.has_environment("FL_NO_METALFX"):
+		return false
+	var rd := RenderingServer.get_rendering_device()
+	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_METALFX_TEMPORAL if temporal else RenderingDevice.SUPPORTS_METALFX_SPATIAL)
 
 
 ## Each volume slider sets its bus. The slider is squared on the way to
