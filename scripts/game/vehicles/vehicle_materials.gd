@@ -243,6 +243,12 @@ static func preset(material_key: String) -> Dictionary:
 		p["col_b"] = Color(0.17, 0.205, 0.135)
 		p["col_c"] = Color(0.34, 0.29, 0.20)
 		p["col_d"] = Color(0.105, 0.12, 0.095)
+	elif kind == "camo_ru":
+		# (one factory green: the "patches" are only fading and touch-up
+		# paint a shade either side of it, not a disruptive pattern)
+		p["col_b"] = Color(0.235, 0.285, 0.17)
+		p["col_c"] = Color(0.26, 0.305, 0.185)
+		p["col_d"] = Color(0.225, 0.27, 0.16)
 	elif kind == "camo_tank_rebel":
 		p["col_b"] = Color(0.32, 0.285, 0.20)
 		p["col_c"] = Color(0.51, 0.46, 0.34)

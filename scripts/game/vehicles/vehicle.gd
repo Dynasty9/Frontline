@@ -4200,6 +4200,7 @@ func _gunship_tick(dt: float) -> void:
 	if scan_t <= 0.0:
 		scan_t = 0.4
 		_scan()
+		HeliRadar.sweep(self)  # (the fire-control radar, on the gunships that carry one)
 	var want := Vector3(position.x, GS_ALT, position.z)
 	var has_t := _target_ok()
 	if has_t:
@@ -5647,7 +5648,7 @@ func _build_model() -> void:
 				xbl.visible = false
 	wheels = k.wheels
 	if not k.belts.is_empty() and Sfx.enabled:
-		var abrams: bool = vdef.get("model", vkind) == "tank"
+		var abrams: bool = vdef.get("model", vkind) in ["tank", "m1a2_sepv3"]
 		_engine_sound = Sfx.make_loop_player("turbine_engine" if abrams else "tracked_engine", 13.0, -7.0)
 		_track_sound = Sfx.make_loop_player("abrams_tracks" if abrams else "track_links", 10.0 if abrams else 9.0, -12.0)
 		for player: AudioStreamPlayer3D in [_engine_sound, _track_sound]:

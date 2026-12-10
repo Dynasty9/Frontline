@@ -14,7 +14,8 @@ extends RefCounted
 ## salvo, gap, cd, lay, scatter, muzzle}; a SAM launcher's sam_range /
 ## sam_min (m), sam_seeker ("radar": flares don't fool it; "radar_cold": thrown out of its tube before its motor lights), sam_setup (s it
 ## must have stood still) and radar (m: how far it sees aircraft, and only
-## aircraft); flares (salvoes of decoy flares an aircraft carries: see
+## aircraft); fcr (m: an attack helicopter's fire-control radar, which finds
+## vehicles ahead of her nose and aircraft all round: see HeliRadar); flares (salvoes of decoy flares an aircraft carries: see
 ## AirDefence); service "repair" / "ammo" /
 ## "medical"; carry (squad that rides inside); sight (m); alt / orbit for
 ## drones; model (shares another's model).
@@ -122,7 +123,7 @@ static func table() -> Dictionary:
 		Vector3(3.8, 3.6, 15.9), 0, {"sling": 1, "mg": "", "cap": 0, "air": true, "auto": true, "supply": true, "load": 160,
 		"desc": "Twin-rotor heavy lifter: flies twice the supply of the light helicopter to your neediest FOB, ignoring roads."})
 	t["blackfoot"] = _v("AH-99 Blackfoot", 0, 2, "air", "NATO", "Attack helicopter", "RAH-66 Comanche", 400, 36.0, 1000.0, 1, 23.0, 2.3, "attack_heli",
-		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7, "flares": 3,
+		Vector3(2.0, 3.4, 14.3), 0, {"mg": "m197", "cap": 4, "air": true, "fcr": 320.0, "rockets": 4, "atgm": [4, 10.0], "gun_h": 0.7, "flares": 3,
 		"desc": "Stealthy attack helicopter: chin 20 mm, rockets and anti-tank missiles."})
 	t["falcon"] = _v("MQ-12 Falcon", 0, 3, "air", "NATO", "Armed rotary drone", "MQ-8 Fire Scout", 230, 22.0, 300.0, 0, 16.0, 2.0, "uav",
 		Vector3(1.6, 1.8, 7.0), 0, {"hit": 0.7, "mg": "", "cap": 1, "air": true, "atgm": [6, 9.0], "sight": 75.0, "alt": 24.0, "orbit": 22.0, "symbol": ["air", "UAV"],
@@ -134,7 +135,7 @@ static func table() -> Dictionary:
 		Vector3(3.0, 3.6, 19.5), 0, {"sling": 1, "mg": "", "cap": 3, "air": true, "carry": "rifle_squad",
 		"desc": "Three-engined transport: flies a rifle squad in, lands, drops them, flies home - or carries a Humvee, a technical or an APC on its sling."})
 	t["hellcat"] = _v("WY-55 Hellcat", 0, 2, "air", "AAF", "Armed utility helicopter", "AgustaWestland AW159 Wildcat", 320, 30.0, 620.0, 1, 22.0, 2.3, "attack_heli",
-		Vector3(2.0, 3.0, 13.0), 0, {"mg": "minigun", "cap": 3, "air": true, "rockets": 4, "gun_h": 0.9,
+		Vector3(2.0, 3.0, 13.0), 0, {"mg": "minigun", "cap": 3, "air": true, "fcr": 260.0, "rockets": 4, "gun_h": 0.9,
 		"desc": "Wildcat with miniguns and rocket pods: a light gunship for the allied army."})
 	# ---------------------------------------------------------------- Rebels: irregulars (FIA, Syndikat)
 	t["offroad"] = _v("Offroad", 1, 1, "light", "FIA", "Pickup", "Mitsubishi L200-style pickup", 115, 9.0, 260.0, 0, 12.0, 2.0, "car",
@@ -208,7 +209,7 @@ static func table() -> Dictionary:
 		Vector3(2.55, 3.3, 9.0), 1, {"mg": "", "service": "medical", "cap": 2, "desc": "Armoured ambulance: treats the wounded within 11 m."})
 	# ---------------------------------------------------------------- Rebels: air
 	t["kajman"] = _v("Mi-48 Kajman", 1, 2, "air", "CSAT", "Heavy attack helicopter", "Mi-28 cockpit, Ka-52 rotors, Mi-24 cabin", 420, 38.0, 1250.0, 1, 21.0, 2.0, "attack_heli",
-		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8, "flares": 3,
+		Vector3(2.4, 4.0, 16.0), 0, {"mg": "chaingun", "cap": 4, "air": true, "fcr": 300.0, "rockets": 6, "atgm": [8, 9.0], "gun_h": 0.8, "flares": 3,
 		"desc": "Flying tank: coaxial rotors, a 30 mm chin gun, rocket pods and anti-tank missiles."})
 	t["orca"] = _v("PO-30 Orca", 1, 1, "air", "CSAT", "Light utility helicopter", "Kamov Ka-60 Kasatka", 260, 26.0, 520.0, 0, 22.0, 2.4, "lift_heli",
 		Vector3(2.2, 3.4, 13.5), 0, {"sling": 0, "mg": "", "cap": 2, "air": true, "carry": "fighter_cell",
@@ -243,6 +244,44 @@ static func table() -> Dictionary:
 	t["ghosthawk_stub"] = _v("UH-80 Ghost Hawk (Stub Wings)", 0, 2, "air", "NATO", "Armed utility helicopter", "Black Hawk with ESSS stub wings", 330, 32.0, 640.0, 1, 21.0, 2.3, "attack_heli",
 		Vector3(2.4, 3.2, 15.3), 0, {"mg": "minigun", "cap": 3, "air": true, "rockets": 6, "gun_h": 0.9,
 		"desc": "Ghost Hawk with stub wings and rocket pods: a gunship that can still take a door gunner's view."})
+	# ---------------------------------------------------------------- US Army (Coalition)
+	# The US Army's newer vehicles, beside the core roster's Abrams, Bradley
+	# and HMMWV (Defs.VEHICLES): designations as the Army uses them, no
+	# national insignia on the models (VmUsArmy).
+	t["jltv"] = _v("M1278 JLTV", 0, 1, "light", "US Army", "Joint light tactical vehicle", "M1278 Heavy Guns Carrier with a CROWS .50", 155, 16.0, 560.0, 1, 12.5, 1.9, "car",
+		Vector3(2.5, 2.6, 6.2), 0, {"mg": "m2", "gun_h": 3.0, "carry": "mech_team", "cap": 2,
+		"desc": "The Humvee's armoured successor: a remote .50 cal on the roof and a fire team inside, protected against mines and small arms."})
+	t["stryker"] = _v("M1126 Stryker ICV", 0, 2, "armour", "US Army", "8x8 infantry carrier", "M1126 Stryker with an M151 Protector .50", 240, 24.0, 880.0, 1, 11.0, 1.5, "afv",
+		Vector3(2.8, 2.7, 7.0), 1, {"mg": "m2", "gun_h": 2.75, "carry": "rifle_squad", "cap": 3,
+		"desc": "Fast eight-wheeled carrier under ceramic armour tiles: a whole rifle squad and a remote .50 cal to cover them out of the back."})
+	t["stryker_dragoon"] = _v("M1296 Stryker Dragoon", 0, 2, "armour", "US Army", "8x8 infantry fighting vehicle", "M1296 Stryker with an MCT-30 30 mm turret", 280, 26.0, 900.0, 1, 10.5, 1.5, "afv",
+		Vector3(2.8, 2.8, 7.0), 1, {"mg": "ac30", "gun_h": 2.4, "carry": "mech_team", "cap": 3,
+		"desc": "Stryker with an unmanned 30 mm turret: punches through light armour and buildings, a fire team in the back."})
+	t["m1a2_sepv3"] = _v("M1A2 SEPv3 Abrams", 0, 3, "armour", "US Army", "Main battle tank", "M1A2 System Enhancement Package v3 with Trophy", 380, 36.0, 1650.0, 2, 6.5, 1.1, "tank",
+		Vector3(3.4, 2.4, 6.6), 2, {"cannon": true, "mg": "coax", "cap": 4, "tracked": true, "gun_h": 2.2, "aps": {"n": 4, "cd": 1.5, "arc": PI, "elev": 0.95, "p": 0.9},
+		"gun": {"dmg": 170.0, "at": 345.0, "radius": 5.5, "cd": 5.5},
+		"desc": "The newest Abrams: heavier armour, better sights, and a Trophy active protection system - four charges that shoot down rockets and missiles from any side."})
+	# ---------------------------------------------------------------- Russian Army (Rebels)
+	# Regular Russian formations the Rebels' backers commit once the war
+	# turns serious: the Army's current tanks, carriers and armoured cars
+	# (VmRussia), in plain protective green, tactical numbers only.
+	t["tigr"] = _v("Tigr-M", 1, 1, "light", "Russian Army", "Armoured car", "GAZ-233014 Tigr-M with a 12.7 mm Kord", 150, 16.0, 520.0, 1, 12.5, 1.9, "car",
+		Vector3(2.5, 2.5, 5.9), 0, {"mg": "m2", "gun_h": 2.95, "carry": "mech_cell", "cap": 2,
+		"desc": "Big square armoured car: a 12.7 mm Kord behind a shield on the roof, a fighter team inside, safe from rifle fire."})
+	t["btr82a"] = _v("BTR-82A", 1, 2, "armour", "Russian Army", "8x8 armoured personnel carrier", "BTR-82A with the BPPU 30 mm turret", 220, 22.0, 760.0, 1, 10.5, 1.6, "afv",
+		Vector3(2.9, 2.8, 7.6), 1, {"mg": "ac30", "gun_h": 2.4, "carry": "mech_cell", "cap": 3,
+		"desc": "The BTR-80 rebuilt with a stabilised 30 mm cannon: carries a fighter team and tears up light vehicles."})
+	t["bmp3"] = _v("BMP-3", 1, 2, "armour", "Russian Army", "Tracked infantry fighting vehicle", "BMP-3 with a 100 mm gun-launcher and a coaxial 30 mm", 270, 27.0, 900.0, 1, 9.0, 1.4, "afv",
+		Vector3(3.2, 2.4, 7.2), 1, {"mg": "ac30", "gun_h": 2.0, "carry": "mech_cell", "cap": 3, "tracked": true, "atgm": [4, 12.0],
+		"desc": "Three guns in one turret: a 100 mm that also fires guided missiles, a 30 mm cannon and a machine gun, with a fighter team in the back."})
+	t["t72b3"] = _v("T-72B3M", 1, 2, "armour", "Russian Army", "Main battle tank", "T-72B3 (2016) with Kontakt-5 and the Sosna-U sight", 310, 32.0, 1400.0, 2, 7.0, 1.1, "tank",
+		Vector3(3.6, 2.3, 7.0), 2, {"cannon": true, "mg": "coax", "cap": 4, "tracked": true, "gun_h": 2.0,
+		"gun": {"dmg": 165.0, "at": 330.0, "radius": 5.5, "cd": 6.5},
+		"desc": "The Russian Army's workhorse: an old hull with a new thermal sight and heavy reactive armour, and a 125 mm fed by an autoloader."})
+	t["t90m"] = _v("T-90M Proryv", 1, 3, "armour", "Russian Army", "Main battle tank", "T-90M with Relikt armour, the Kalina sight and slat cages", 400, 38.0, 1700.0, 2, 7.0, 1.1, "tank",
+		Vector3(3.6, 2.4, 7.2), 2, {"cannon": true, "mg": "coax", "cap": 4, "tracked": true, "gun_h": 2.0,
+		"gun": {"dmg": 175.0, "at": 350.0, "radius": 5.5, "cd": 6.0},
+		"desc": "Russia's best tank in service: Relikt reactive armour all round its turret, cages against drones, and a longer-reaching 125 mm."})
 	# ---------------------------------------------------------------- area air defence
 	# A missile battery on a truck, under its own radar (see AirDefence): it
 	# out-ranges the gun vehicles three times over and flares don't fool its
