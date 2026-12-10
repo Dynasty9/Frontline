@@ -460,6 +460,8 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			return
 		kind = "he"
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
+	if kind != "frag":
+		Sfx.blast_layers(p, size, sound_bus)
 	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
@@ -494,6 +496,10 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		var reach := 40.0 + 30.0 * size
 		if d < reach:
 			world.cam.shake(size * 0.6 * pow(1.0 - d / reach, 1.5), Sfx.travel_time(p))
+		# and close in, the blast wave's one hard knock before the rocking
+		var near := 18.0 + 16.0 * size
+		if d < near and kind != "frag" and not on_hull:
+			world.cam.kick(p, minf(0.6, 0.28 * size) * pow(1.0 - d / near, 1.6), Sfx.travel_time(p))
 
 
 ## One 30 mm round from an attack plane's gun into the ground, one of seventy

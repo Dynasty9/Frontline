@@ -110,10 +110,14 @@ func test_a_joining_players_street_furniture_is_built_as_it_goes() -> void:
 	later._chunk_begin(first)
 	check(not later._chunk_run(0) and later._cur_open and later._cur_i == 0, "a chunk out of time waits part built")
 	later._order_stale = true
-	var frames := 0
-	while not later._todo.is_empty() and frames < 10000:
+	# (frames, a millisecond apart, till it's done or a minute has gone: a
+	# chunk's merged meshes are made on a worker, and a frame only checks on
+	# them, so ten thousand frames back to back weren't always long enough
+	# for a busy runner's worker to finish)
+	var deadline := Time.get_ticks_msec() + 60000
+	while not later._todo.is_empty() and Time.get_ticks_msec() < deadline:
 		later._build_some()
-		frames += 1
+		OS.delay_usec(1000)
 	check(later._todo.is_empty() and not later._cur_open, "every chunk is built in the end (%d left)" % later._todo.size())
 	for key: Vector2i in whole._chunks:
 		var a := PackedInt32Array()
@@ -165,9 +169,15 @@ func test_a_damaged_chunk_is_built_again_without_a_hitch() -> void:
 	hit._dirty.erase(key)
 	hit._chunk_begin(key)
 	var frames := 0
-	while not hit._chunk_run(Time.get_ticks_usec() + 1) and frames < 10000:
+	# (frames a millisecond apart, each with half a millisecond of building
+	# (a microsecond could be gone before the frame began on a busy runner),
+	# for up to a minute: its merged meshes are made on a worker, which a busy
+	# runner may take a while to get to)
+	var deadline := Time.get_ticks_msec() + 60000
+	while not hit._chunk_run(Time.get_ticks_usec() + 500) and Time.get_ticks_msec() < deadline:
 		check(hit._cur_open and not old.is_queued_for_deletion() and not (hit._chunks[key] as Node3D).visible, "the old chunk stands while the new one is built out of sight (frame %d)" % frames)
 		frames += 1
+		OS.delay_usec(1000)
 	check(frames > 1, "it took more than a frame (%d)" % frames)
 	check(not hit._cur_open, "the chunk is finished in the end")
 	check(old.is_queued_for_deletion() and (hit._chunks[key] as Node3D).visible, "then takes over from the old one")
