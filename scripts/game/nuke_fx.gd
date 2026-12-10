@@ -50,7 +50,7 @@ static func burst(w: World, p: Vector3) -> NukeFx:
 	n.world = w
 	n.gz = p
 	n.name = "NukeFx"
-	var parent: Node = w.fx.vfx if w.fx and w.fx.vfx else w
+	var parent: Node = (w.fx.vfx as Node) if w.fx and w.fx.vfx else (w as Node)
 	parent.add_child(n)
 	return n
 

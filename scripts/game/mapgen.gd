@@ -113,7 +113,7 @@ func generate() -> void:
 	if world.abandoned:
 		return
 	var sites := [[tg.center, minf(85.0 * k, 130.0)], [d0.position, 60.0], [d1.position, 60.0], [f0.position, 55.0], [f1.position, 55.0]]
-	for hamlet in tg.hamlets:
+	for hamlet: Dictionary in tg.hamlets:
 		sites.append([hamlet.c, 42.0])
 	# Campaign routes retain the geology and woodland density they were authored against.
 	world.terrain.landform.generate(int(world.settings.get("seed", 1)), world.roads, world.water, sites, String(world.settings.get("mission", "")) == "")

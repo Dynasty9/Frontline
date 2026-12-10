@@ -488,13 +488,13 @@ func _post(route: String, body: Dictionary) -> bool:
 	var id := Crypto.new().generate_random_bytes(8).hex_encode()
 	body["report_id"] = id
 	var made := int(Time.get_unix_time_from_system())
-	var name := "%d-%s.json" % [made, id]
-	var f := FileAccess.open(OUTBOX_DIR.path_join(name + ".tmp"), FileAccess.WRITE)
+	var file := "%d-%s.json" % [made, id]
+	var f := FileAccess.open(OUTBOX_DIR.path_join(file + ".tmp"), FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify({"route": route, "made": made, "body": body}))
 	f.close()
-	if DirAccess.rename_absolute(OUTBOX_DIR.path_join(name + ".tmp"), OUTBOX_DIR.path_join(name)) != OK:
+	if DirAccess.rename_absolute(OUTBOX_DIR.path_join(file + ".tmp"), OUTBOX_DIR.path_join(file)) != OK:
 		return false
 	_trim_outbox()
 	_out_next = 0.0  # (go now, if nothing's waiting out a retry)
