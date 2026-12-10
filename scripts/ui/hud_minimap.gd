@@ -52,6 +52,8 @@ var _next_sig_ms := 0
 var _static_dirty := true
 var _baking := false
 var _bake_generation := 0
+var _warm_until := 0  # (msec) asked for by warm(), each frame of the loading screen's: long slices till then
+const WARM_SLICE_US := 20000
 # The ground and roads are painted on a worker (a few hundred milliseconds of
 # pixels: a 238 ms frame two seconds into a battle on the PC, in Tracy).
 var _ground_task := -1
@@ -381,7 +383,7 @@ func _bake_static() -> void:
 	var buildings: Array = []
 	for st in structures:
 		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
+		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000):
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
@@ -402,7 +404,7 @@ func _bake_static() -> void:
 				buildings.append(st)
 	for st in buildings:
 		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= 1000:
+		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000):
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
@@ -421,6 +423,21 @@ func _bake_static() -> void:
 	w.vp("minimap baking", slice)
 	if OS.has_environment("FL_DEBUG_MINIMAP"):
 		print("minimap: baked %d structures (%d roofs) over %.1f ms" % [structures.size(), roofs.size(), (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## (the loading screen, once the battle has loaded: main.gd's warm-up) The
+## first bake started and its slices made long (WARM_SLICE_US), so the map is
+## whole as the screen lifts rather than painted over the battle's first
+## frames. True once it is.
+func warm() -> bool:
+	if hud == null or hud.world == null or hud.world.client_loading():
+		return false
+	if _ground != null and _static != null and not _baking and not _static_dirty:
+		return true
+	_warm_until = Time.get_ticks_msec() + 250
+	if not _baking:
+		_bake_static()
+	return false
 
 
 ## Fills a turned rectangle (centre, half extents in metres, heading) on the
