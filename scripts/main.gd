@@ -325,18 +325,21 @@ func _ground_profile(path: String) -> void:
 	# and the mesh under it: how much of the cost is the grid's small far
 	# triangles (shaded in whole 2x2 quads) and its shadow casting
 	var atmo: Atmosphere = world.atmo
-	var trials := [["grid 1 m to 170 m", 1.0, Atmosphere.GROUND_LOD], ["grid 2 m to 170 m", 2.0, Atmosphere.GROUND_LOD],
-		["grid 0.5 m to 90 m", 0.5, 90.0], ["grid 0.5 m to 50 m", 0.5, 50.0], ["no ground shadows", -1.0, 0.0]]
+	# (the grids' reaches against the built ones: less is cheaper)
+	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
+	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
+		["grids to 110/160/220 m", Vector3(110, 160, 220)], ["no ground shadows", Vector3(-1, 0, 0)]]
 	for _pass in GROUND_PROFILE_ROUNDS:
 		for t: Array in trials:
 			var with := await _census_frames()
-			if float(t[1]) < 0.0:
+			var ranges: Vector3 = t[1]
+			if ranges.x < 0.0:
 				atmo.ground_shadow_trial(false)
 			else:
-				atmo.ground_grid_trial(float(t[1]), float(t[2]))
+				atmo.ground_grid_trial(ranges)
 			var without := await _census_frames()
 			atmo.ground_shadow_trial(true)
-			atmo.ground_grid_trial(0.0, 0.0)
+			atmo.ground_grid_trial(Vector3.ZERO)
 			var part: String = t[0]
 			if not diffs.has(part):
 				diffs[part] = []

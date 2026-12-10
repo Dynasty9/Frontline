@@ -732,7 +732,6 @@ var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
 var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
-const GROUND_LOD := 170.0  # beyond this from the camera a chunk is drawn on a coarser grid
 ## Chunks a side in a distant block of ground (see _build_ground), and how far
 ## from the camera a block's middle must be for it to stand in for its chunks:
 ## far enough that none of them is near enough for its fine grid (a chunk's
@@ -924,25 +923,80 @@ static func road_source() -> String:
 	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
 
 
-var _fine_chunks: Array[MeshInstance3D] = []
-var _far_chunks: Array[MeshInstance3D] = []
+## The battlefield's chunks of ground, each drawn on the grid its nearest
+## point from the camera calls for (_ground_lod): 0 the finest, about half a
+## metre, then 1, 2 and 4 m. Small far triangles cost the graphics card whole
+## 2x2 blocks of pixels each; the 0.5 m grid out to 170 m was ~3 ms of a 17 ms
+## frame at 1440p (RTX 3090) for craters a few pixels across.
+var _ground_chunks: Array[MeshInstance3D] = []
+var _chunk_level := PackedInt32Array()
+var _level_meshes: Array[Mesh] = []
+var _lod_eye := Vector3.INF
+var _lod_min := 0  # (the Low preset starts at the 1 m grid)
+## How far (from the camera to a chunk's nearest point) each grid reaches:
+## the 0.5, 1 and 2 m grids; beyond the last, 4 m. Each finer grid's vertices
+## slide onto the next one's over the last GROUND_LOD_BAND of its reach, so
+## a chunk changing grid changes nothing on screen (the shader's lod_eye).
+var ground_lod_ranges := Vector3(56.0, 112.0, 200.0)
+const GROUND_LOD_BAND := 0.3
+## (cells a chunk side on the coarsest grid: see _build_ground)
+var _coarse_cells := 16
 
 
-## For measuring only (main._ground_profile): draws the near ground on a grid
-## of `step` metres out to `fine_end`, or as built when step is 0.
-func ground_grid_trial(step: float, fine_end: float) -> void:
-	if _fine_chunks.is_empty():
+## Picks each chunk's grid for where the camera is. The chunk's nearest point
+## decides it, so every vertex of a chunk on grid k is at least as far as the
+## reach of grid k-1 and has fully slid onto grid k: neighbouring chunks on
+## different grids meet without a crack, and nothing moves when one changes.
+func _ground_lod() -> void:
+	if _ground_chunks.is_empty() or ground_mat == null:
 		return
-	var cs: float = (_fine_chunks[0].get_meta(&"ground_size") as Vector2).x
-	if not has_meta(&"built_fine_mesh"):
-		set_meta(&"built_fine_mesh", _fine_chunks[0].mesh)
-	var mesh: Mesh = get_meta(&"built_fine_mesh") if step <= 0.0 else _grid_mesh(cs, step)
-	var end := GROUND_LOD if step <= 0.0 else fine_end
-	for mi in _fine_chunks:
-		mi.mesh = mesh
-		mi.visibility_range_end = end
-	for mi in _far_chunks:
-		mi.visibility_range_begin = end
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position
+	if eye.distance_squared_to(_lod_eye) < 0.25:
+		return
+	_lod_eye = eye
+	ground_mat.set_shader_parameter("lod_eye", eye)
+	ground_mat.set_shader_parameter("lod_ranges", ground_lod_ranges)
+	var n := GROUND_CHUNKS
+	var cs := GROUND_HALF * 2.0 / n
+	var reach := ground_lod_ranges.z
+	var x0 := clampi(floori((eye.x - reach + GROUND_HALF) / cs), 0, n - 1)
+	var x1 := clampi(floori((eye.x + reach + GROUND_HALF) / cs), 0, n - 1)
+	var z0 := clampi(floori((eye.z - reach + GROUND_HALF) / cs), 0, n - 1)
+	var z1 := clampi(floori((eye.z + reach + GROUND_HALF) / cs), 0, n - 1)
+	for i in _chunk_level.size():
+		# (those left outside the window go back to the coarsest grid)
+		if _chunk_level[i] < 3:
+			var cx := i / n
+			var cz := i % n
+			if cx < x0 or cx > x1 or cz < z0 or cz > z1:
+				_set_chunk_level(i, 3)
+	for cx in range(x0, x1 + 1):
+		for cz in range(z0, z1 + 1):
+			var i := cx * n + cz
+			var mi := _ground_chunks[i]
+			var box := mi.custom_aabb
+			box.position += mi.position
+			var near := eye.clamp(box.position, box.end)
+			var d := eye.distance_to(near)
+			var level := 0 if d < ground_lod_ranges.x else (1 if d < ground_lod_ranges.y else (2 if d < ground_lod_ranges.z else 3))
+			_set_chunk_level(i, maxi(level, _lod_min))
+
+
+func _set_chunk_level(i: int, level: int) -> void:
+	if _chunk_level[i] != level:
+		_chunk_level[i] = level
+		_ground_chunks[i].mesh = _level_meshes[level]
+
+
+## For measuring only (main._ground_profile): the grids' reaches, or as built
+## with Vector3.ZERO.
+func ground_grid_trial(ranges: Vector3) -> void:
+	ground_lod_ranges = Vector3(56.0, 112.0, 200.0) if ranges == Vector3.ZERO else ranges
+	_lod_eye = Vector3.INF
+	_ground_lod()
 
 
 ## For measuring only: whether the ground casts into the sun's shadow maps.
@@ -980,12 +1034,17 @@ func _build_ground(staged := false) -> void:
 	deform_tex = _deform_tiles.texture
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
 	Mats.set_ground_maps(deform_tex, null)
-	var step := 0.5 if int(Settings.get_v("lod")) >= 1 else 1.0
+	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
-	var cm := _grid_mesh(cs, step)
-	# far off, a chunk is drawn on a 2 m grid (the craters there are specks)
-	var far_step := maxf(step, 4.0)
-	var cm_far := _grid_mesh(cs, far_step)
+	# far off, a chunk is drawn on a 4 m grid (the craters there are specks);
+	# nearer, on grids of half, a quarter and an eighth of its spacing, so
+	# every finer grid's vertices fall on the next one's (_ground_lod)
+	var far_step := 4.0
+	_coarse_cells = maxi(1, int(round(cs / far_step)))
+	_level_meshes.clear()
+	for level in 4:
+		var cells := _coarse_cells << (3 - level)
+		_level_meshes.append(_grid_mesh(cs, cs / cells, -1.0, -1.0, level))
 	# Further off still, GROUND_GROUP x GROUND_GROUP chunks are drawn as one
 	# mesh on the same 4 m grid, so the corners meet theirs exactly. Seen from
 	# a tilted-up camera a 3 km map is two thousand and more chunks to the
@@ -1013,27 +1072,26 @@ func _build_ground(staged := false) -> void:
 			block.custom_aabb = _ground_rect_bounds(block.position, cs * nx, cs * nz)
 			block.visibility_range_begin = GROUND_GROUP_LOD
 			add_child(block)
+	_ground_chunks.clear()
+	_chunk_level.clear()
+	_lod_eye = Vector3.INF
 	for cx in GROUND_CHUNKS:
 		for cz in GROUND_CHUNKS:
 			var center := Vector3(-GROUND_HALF + (cx + 0.5) * cs, 0, -GROUND_HALF + (cz + 0.5) * cs)
 			var bounds := _ground_chunk_bounds(center, cs)
 			var block_name := "GroundBlock_%d_%d" % [cx / GROUND_GROUP, cz / GROUND_GROUP]
-			for far in [false, true]:
-				var mi := MeshInstance3D.new()
-				mi.mesh = cm_far if far else cm
-				mi.material_override = ground_mat
-				mi.layers = 5 | Res.GROUND_DECAL_LAYER
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				mi.position = center
-				mi.set_meta(&"ground_size", Vector2(cs, cs))
-				mi.custom_aabb = bounds
-				if far:
-					mi.visibility_range_begin = GROUND_LOD
-				else:
-					mi.visibility_range_end = GROUND_LOD
-				mi.visibility_parent = NodePath("../" + block_name)
-				add_child(mi)
-				(_far_chunks if far else _fine_chunks).append(mi)
+			var mi := MeshInstance3D.new()
+			mi.mesh = _level_meshes[3]
+			mi.material_override = ground_mat
+			mi.layers = 5 | Res.GROUND_DECAL_LAYER
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mi.position = center
+			mi.set_meta(&"ground_size", Vector2(cs, cs))
+			mi.custom_aabb = bounds
+			mi.visibility_parent = NodePath("../" + block_name)
+			add_child(mi)
+			_ground_chunks.append(mi)
+			_chunk_level.append(3)
 	if staged:
 		await world._view_breath("ground: chunks")
 	trench_net = TrenchNet.new(world)
@@ -2020,6 +2078,7 @@ func base_exposure() -> float:
 func _process(_dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	_ground_lod()
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
@@ -2865,7 +2924,9 @@ func _ground_rect_bounds(center: Vector3, size_x: float, size_z: float) -> AABB:
 
 ## A square of ground `size` across in quads of `step` metres, centred on its
 ## origin (or a rectangle, size by size_z in steps of step_z).
-func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> ArrayMesh:
+## With a `level` (0-3), each vertex carries its grid index in UV and the
+## level and spacing in UV2, for the shader's sliding between grids.
+func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, level := -1) -> ArrayMesh:
 	if size_z < 0.0:
 		size_z = size
 		step_z = step
@@ -2904,6 +2965,17 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0) -> Arr
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = nr
 	arr[Mesh.ARRAY_INDEX] = idx
+	if level >= 0:
+		var uv := PackedVector2Array()
+		var uv2 := PackedVector2Array()
+		uv.resize(v.size())
+		uv2.resize(v.size())
+		uv2.fill(Vector2(level, step))
+		for z in nz + 1:
+			for x in n + 1:
+				uv[z * (n + 1) + x] = Vector2(x, z)
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv2
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m

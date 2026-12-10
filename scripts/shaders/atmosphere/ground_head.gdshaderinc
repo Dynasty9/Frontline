@@ -3,6 +3,10 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 uniform bool vertex_lit = false;
+// The camera and the reaches of the 0.5, 1 and 2 m grids (Atmosphere._ground_lod):
+// the main camera's, in the shadow passes too, so the ground casts as it's drawn.
+uniform vec3 lod_eye = vec3(1e9);
+uniform vec3 lod_ranges = vec3(56.0, 112.0, 200.0);
 uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 air_color : source_color = vec3(0.5, 0.6, 0.7);
 uniform float terrain_air = 0.0;
