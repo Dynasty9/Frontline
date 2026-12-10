@@ -2,12 +2,12 @@
   "entry": "changelog/unreleased/tactical-nuclear-strike.md",
   "summary": "A researchable tactical nuclear strike: a ten-second warning for both sides, a fireball, blast and fallout, squads that run from it, and a mushroom cloud.",
   "medium": "motion",
-  "stage": "The nuke scenario (seed 1): a hamlet round ground zero. The clip's camera (FL_DEBUG_NUKE_CAM) starts 230 m out for the flash and shock, pulls back for the cloud and comes down over the ruins; stills from the clip at 0.15, 2, 5 and 12 s after the burst, and an aerial before/after pair",
-  "rationale": "A new effect that is all motion, and what it does to the things it hits: the clip shows the flash and violet ionisation glow, the shock wave over the hamlet, the cloud, the fallout and the ruins under it, with the camera-speckle that stands in for radiation; the before/after pair shows the destruction plainly.",
-  "source_ref": "claude/project-thread-v8c39j (fourth look pass: targets and radiation); Godot 4.7.2 Forward+, High preset, RTX 3090",
+  "stage": "The nuke scenario (seed 1): a hamlet round ground zero. The clip's camera (FL_DEBUG_NUKE_CAM) starts 230 m out for the flash and shock, pulls back for the cloud and comes down over the razed, glowing ground",
+  "rationale": "A new effect that is all motion, and what it does to the things it hits: the clip shows the flash and violet ionisation glow, the shock wave over the hamlet, the cloud, the fallout, and the hamlet razed to rubble under a green glow of radiation.",
+  "source_ref": "claude/project-thread-v8c39j (fifth look pass: razed ground, green radiation glow); Godot 4.7.2 Forward+, High preset, RTX 3090",
   "capture": {
     "renderer": "Godot 4.7.2 Forward+ on an RTX 3090, High preset (tools/launch.py look), 1600x900 at 30 fps",
-    "scenario": "--scenario=nuke --seed=1 --nohud --focus=0,-40 --cam-yaw=0.6 (clip: FL_DEBUG_NUKE_CAM=1 --zoom=230 --pitch=9; before/after: --zoom=200 --pitch=-25 at 9.5 and 54.5 s)",
+    "scenario": "--scenario=nuke --seed=1 --nohud --focus=0,-40 --cam-yaw=0.6, FL_DEBUG_NUKE_CAM=1 --zoom=230 --pitch=9",
     "video": "Movie writer, 30 s, muted, VP9 at 1.5 Mbit/s"
   },
   "validation": [
@@ -18,17 +18,17 @@
   "limitations": [
     "The dust wall is a fairly even band; the billows are soft rather than sharply sculpted.",
     "The collar of condensation is a smooth, thin ring rather than a torn sheet.",
-    "The after shot is hazy: the settling dust and the fallout veil the ruins."
+    "The end of the clip is hazy: the settling dust and the fallout veil the rubble."
   ],
   "sources": [
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke.webm",
-      "sha256": "25553a82896655892a9d8daa586a3be5c7d566ec48a0b2572a5a2c7549001aba",
+      "sha256": "ab9522c54b8f483ddc945bcb3f6fb9ba744cbc119667a55fd0c5d2d2f482ddce",
       "caption": "Half a minute from just before the burst."
     },
     {
       "file": "changelog/unreleased/tactical-nuclear-strike/nuke-poster.jpg",
-      "sha256": "9b5b824dc10a0f23921326fbd59f9817bc0844ba3333fe3e8ff1e75ffe737f52",
+      "sha256": "516bc33c7f1db6f085f23f34a27faed299e9070bb978170c811894618bf5c011",
       "caption": "The clip's poster, six seconds after the burst."
     }
   ],
