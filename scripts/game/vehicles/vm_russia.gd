@@ -219,7 +219,9 @@ static func _t72b3(k: VehicleModels, team: int, rng_seed: int) -> void:
 	VehicleMounts.turret_ring(k, t, Vector3(0, 0.05, 0), 1.08, 1.12, 0.1, c, null, 22)
 	# the cast dome: rings from the ring's skirt up to the roof plate, wider
 	# forward (the armour's cavity) than aft, the roof flattened
-	var dome := [[1.24, 1.42, 1.18, 0.04], [1.3, 1.52, 1.26, 0.2], [1.26, 1.46, 1.24, 0.42], [1.12, 1.28, 1.12, 0.62], [0.86, 0.98, 0.94, 0.76], [0.6, 0.66, 0.74, 0.8]]
+	# (the real dome is nearly a flattened hemisphere: full shoulders up to
+	# a small flat roof 2.23 m off the ground, not a cone)
+	var dome := [[1.24, 1.42, 1.18, 0.04], [1.3, 1.52, 1.26, 0.2], [1.29, 1.5, 1.26, 0.42], [1.2, 1.38, 1.18, 0.6], [1.0, 1.14, 1.04, 0.73], [0.72, 0.8, 0.84, 0.8]]
 	var rings: Array = []
 	for r: Array in dome:
 		rings.append(VmCore._round_ring(r[0], r[1], r[2], r[3], 28, 2.4))
@@ -399,10 +401,14 @@ static func _bmp3(k: VehicleModels, team: int, rng_seed: int) -> void:
 	VehicleMounts.mantlet(k, t, Vector3(0.9, 0.36, 0.24), Vector3(0.12, gy, -0.98), c, null, Vector3.ZERO, Vector2(0.08, 0.2))
 	k.gun_mount = k._pivot(t, Vector3(0, gy, -1.0))
 	var slide := k._pivot(k.gun_mount, Vector3(0, -gy, 1.0))
-	VehicleFittings.barrel(k, slide, Vector3(0, gy, -1.08), Vector3(0, gy, -3.12), 0.085, "paint", GUN)
-	k._cyl(slide, 0.1, 0.1, 0.3, Vector3(0, gy, -2.95), X90, "paint", GUN, 14)
+	# the 100 mm's tube runs out of a thick armoured sleeve that covers its
+	# first metre past the mantlet, and swells to the bore evacuator's
+	# collar near the muzzle
+	VehicleFittings.barrel(k, slide, Vector3(0, gy, -1.08), Vector3(0, gy, -3.12), 0.09, "paint", GUN)
+	k._cyl(slide, 0.13, 0.14, 0.9, Vector3(0, gy, -1.5), X90, "paint", GUN, 18)
+	k._cyl(slide, 0.115, 0.115, 0.34, Vector3(0, gy, -2.9), X90, "paint", GUN, 16)
 	k.gun_tip = k._tip(slide, Vector3(0, gy, -3.14))
-	var ac := VehicleWeapons.autocannon(k, t, Vector3(0.36, gy, -1.08), Vector3(0.36, gy, -3.3), Vector2(0.07, 0.6), Vector2(0.04, 0.035), Vector2(0.055, 0.12), "paint", GUN, 1)
+	var ac := VehicleWeapons.autocannon(k, t, Vector3(0.36, gy, -1.08), Vector3(0.36, gy, -3.3), Vector2(0.085, 0.8), Vector2(0.04, 0.035), Vector2(0.055, 0.12), "paint", GUN, 1)
 	k.mg_tip = k._tip(t, ac)
 	VehicleWeapons.coax(k, t, Vector3(0.6, gy - 0.04, -1.08), 0.3, 0.022)
 	# the gunner's sight box on the left of the roof, the commander's sight
