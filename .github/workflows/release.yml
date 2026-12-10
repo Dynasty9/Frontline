@@ -76,7 +76,13 @@ on:
       - native/**
       - tools/build_native.py
       - .github/workflows/release.yml
-      - .github/scripts/**
+      # the scripts the rehearsal runs (not every CI script: a change to the
+      # lint or the guards needn't export the game for four platforms)
+      - .github/scripts/release.py
+      - .github/scripts/release_json.py
+      - .github/scripts/bake-release.sh
+      - .github/scripts/next-version.sh
+      - .github/scripts/changelog.py
 
 # releases go one at a time, so each numbers itself after the last; a newer
 # push to a pull request replaces its older run

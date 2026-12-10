@@ -472,6 +472,67 @@ sets one up as a listed battle, and friends join it from the server browser). Ea
 | **Ambush Alley** | Rebels | Set up above the lane and destroy at least three convoy vehicles. First damage starts a visible forty-five-second QRF clock; further hits do not reset it. Its Hunter enters on the village road, then advances toward the ambush. Destroying the fourth convoy vehicle is optional; three unlock extraction. Extract sixty percent of surviving fighters before the escape deadline. |
 | **Kingpin** | Coalition | Clear the checkpoint, raid Kassem's house, and pursue him using sighted last-known-position updates. Searching his reported position prompts a street search if he has left, without revealing hidden targets. Extract three quarters of survivors, with ninety- and thirty-second warnings. Keep a Hunter intact as an optional objective. |
 
+| **Holdout** | Either | The wave defence, about forty minutes (and **Holdout: Endless**, with no last wave), played as the Coalition or the Rebels at one of five levels. See below. |
+
+### Holdout, the wave defence
+
+A valley of its own (the small hand-laid arena): FOB Bastion, the HQ, at the south end with a Barracks beside it,
+three lanes running north from it, and on each lane an outpost (a small FOB with a manned gun nest, earth baskets,
+sandbags and a lookout tower). The Rebels come down the lanes in waves: one lane on the first, two on the second,
+all three after. Each wave is bought from points that grow faster than the wave count (fighter cells, PKM and RPG
+teams, then diggers, mortars, FPV teams, technicals, BTRs with their sections, AA technicals and, from wave 8, old
+tanks), and comes on group by group. They march the lane, assault its outpost, and only go on to the HQ once the
+outpost is theirs (vehicles once nothing of ours is left at it). A wave is held when nothing is left of it but two or
+fewer stragglers or men running for home; after five minutes the next comes anyway.
+
+- **Bosses:** every third wave is led by a named vehicle with far more hit points and an escort (Hammer the gun
+  truck, the Ox, Grinder the command BTR with paratroopers behind it, the Iron Column's two tanks); a destroy
+  objective tracks it, and killing it pays 150 supply. The endless run goes round them again, tougher each time.
+- **Battlefield events** from wave 2: mortars or a rocket barrage on an outpost, a smoke screen with a cell coming
+  through it, an FPV drone swarm, a flanking party between the lanes, a strafing run, paratroopers behind the outposts.
+- **Supply** is all at the HQ: 700 to start, wave pay (120 + 15 a wave, +40 for each outpost still held), 2 for each
+  enemy taken down, and a drop each wave (an ammo cache under smoke behind the outposts; the first of ours to reach it
+  brings in its supply, and it stays as a cache). It pays for squads, building and support, as in a battle; outposts
+  being FOBs, you can build round them too.
+- **Outposts** gun their lane, heal men nearby out of a fight, raise the unit cap and pay at every wave's end. One
+  is lost when it's captured like any FOB, and can be taken back. The HQ is a last stand (four times slower to
+  capture); losing it, to capture or to being shelled flat, ends the run (a wreck can still be repaired). The force being wiped out doesn't: the Barracks can still train.
+- **Offers:** before the first wave and after each one, three to pick from (one each of men, kit and fire support
+  where it can): squads or vehicles at the HQ, research upgrades or standing improvements (more wave pay, kill
+  bounty, faster healing, a second drop, a factory), or a support kind on call from then on. Any player on the side
+  may pick; if nobody does, the first is taken when the wave comes. **Next wave now** cuts the break short.
+- **HUD:** the wave, the hostiles left (or the break's countdown) and the waves held as a bar, top centre, on a soft
+  shade, with the level beside it; in a break the intel on the next wave (its lanes, groups on foot, vehicles and who
+  leads it: it's planned when the break begins); while a boss is out its name over a health bar; the offers as cards
+  under it. A wave coming on winds up a siren and puts its title over the screen with its lanes and leader; a wave
+  broken gets a smaller card. Off-screen objective markers keep clear of the strip. Objectives list the HQ, the
+  outposts (lettered W, C, E), the wave, any boss and any drop.
+- **Either side:** the menu's Holdout briefing picks the side (it starts `holdout_r` / `holdout_r_endless`, hidden
+  from the list). As the Rebels the HQ is the Redoubt (outposts Olive, Cistern and Saltpan, barricades for HESCO, PKM
+  gunners), the force is two fighter cells, a PKM team, an RPG team and diggers, and the Coalition attacks: rifle
+  squads, MG, AT, engineer and mortar teams, Humvees, IFVs with their teams and tanks; bosses Reaper (Humvee),
+  Juggernaut (tank), Hydra (command IFV, with a Blackfish drop) and Steel Rain (two tanks); events are artillery, a
+  Gryphon strike, a Greyhawk, a Buzzard strafe and a Blackfish drop. The Rebels' offers are their own (fighter cells,
+  PKM and RPG teams, FPV teams, technicals, BTRs, old tanks, FPV warheads, a workshop, mortars, rockets, the
+  Neophron, Shikra and Xi'an). The radio is Watchman's, not Overlord's.
+- **Levels** (`HoldoutPerks.LEVELS`, setting `holdout_level`): Recruit, Regular, Veteran, Elite, Nightmare scale the
+  wave points (x0.7 to x2.1), the starting supply (900 to 450), the wave pay (x1.2 to x0.7), the bosses' hit points
+  (x0.8 to x1.8) and how soon the second event a wave comes. Each human player on the side past the first adds 40%
+  to the waves (and room for more groups), 25% to a boss.
+- **Perk trees** (`HoldoutPerks`, `scripts/ui/holdout_perks.gd`, kept in `user://holdout.cfg`): a run earns command
+  points for its side (5 a wave held, 10 a boss, 25 a win, times the level: x0.6 to x2.4), banked by each player's
+  own game at the end (not for an autopilot run) and shown in the end report. In the menu's Perk trees panel they buy
+  perks in three branches of four, in order: Logistics (+150 start supply, +20% wave pay, bigger drops and kill pay, a
+  factory from the start), Fortification (wire and mines at the outposts, a heavy MG nest each, +50% HQ and outpost
+  hit points, twice the healing) and Command (an extra squad, four offers, one redraw a break, the side's heavy fire
+  support from the start). Each side has its own points and perks; a reset hands every point back. The host's perks
+  go into the battle as the setting `holdout_perks`. `--holdout-level=N --holdout-perks=a,b` start a run so.
+- **End:** the report adds the waves held, the bosses destroyed, the level and the points earned (and a new best);
+  an endless run ends as "Run over", not failed.
+
+The code: `scripts/game/holdout.gd` (ground, waves, offers, autopilot), `scripts/ui/hud_holdout.gd`,
+`scripts/ui/holdout_perks.gd` and `scripts/ui/holdout_perk_panel.gd` (the menu's perk trees). `FL_DEBUG_HOLDOUT=1` prints the enemy still in the field every 20 s.
+
 The mission report records optional objectives separately from required completion. Hover over the optional count to inspect each result.
 
 - **Objectives** sit top right with the mission clock: each has a letter, and the same letter marks it on the

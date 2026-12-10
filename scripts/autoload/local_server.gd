@@ -234,7 +234,8 @@ func _battle_settings(cfg: Dictionary) -> Dictionary:
 
 ## What a battle may differ in from the battlefield laid out ahead of it:
 ## who plays and who commands the rest. Nothing of the ground hangs on these.
-const AHEAD_FREE := ["players", "ai_teams", "ai_fill", "ai_allies", "ai_difficulty", "ai_difficulty_teams", "fixed_seed"]
+const AHEAD_FREE := ["players", "ai_teams", "ai_fill", "ai_allies", "ai_difficulty", "ai_difficulty_teams", "fixed_seed",
+	"holdout_level", "holdout_perks"]
 
 
 ## Whether a battlefield laid out with settings `mine` is the one a battle

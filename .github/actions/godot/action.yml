@@ -61,6 +61,18 @@ runs:
         fi
         rm godot.zip
 
+    # The imported textures and sounds (~15 s of the import), by the assets'
+    # import settings. Godot checks each source against the md5 it was
+    # imported from and re-imports only what changed, so an older cache is
+    # still safe to start from. Scripts are always compiled afresh: only
+    # .godot/imported is kept, not the editor's file-system cache.
+    - name: Restore imported assets
+      uses: actions/cache@v4
+      with:
+        path: .godot/imported
+        key: godot-imported-${{ inputs.godot-version }}-${{ hashFiles('**/*.import', 'project.godot') }}
+        restore-keys: godot-imported-${{ inputs.godot-version }}-
+
     - name: Import and compile every script
       shell: bash
       run: |

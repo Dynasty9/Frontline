@@ -13,6 +13,10 @@ name: Lint
 #
 # GDScript is held to a baseline (.github/lint/gdlint-baseline.json) that may
 # only fall; the others start clean and stay clean.
+#
+# All four run as steps of one job (one runner instead of four: CI runs out of
+# runners long before it runs out of minutes), and each runs even when an
+# earlier one failed, so a push sees every finding at once.
 
 on:
   push:
@@ -28,52 +32,40 @@ permissions:
   contents: read
 
 jobs:
-  gdscript:
-    name: GDScript (gdlint)
+  lint:
+    name: GDScript, Rust, Python and JavaScript
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install gdtoolkit==4.5.0
-      - name: No script has more findings than its baseline
-        run: python3 .github/scripts/lint_gdscript.py
-
-  python:
-    name: Python (ruff)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install ruff==0.16.9
-      - run: ruff check --output-format github .
-
-  javascript:
-    name: Tests and tools JavaScript (oxlint)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes oxlint@1.88.0 -c .github/lint/oxlintrc.json --deny-warnings tests tools .github/scripts
+      - run: pip install gdtoolkit==4.5.0 ruff==0.16.9
 
-  rust:
-    name: Native extension (rustfmt, clippy)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
+      - name: GDScript (gdlint), no script has more findings than its baseline
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/lint_gdscript.py
+
+      - name: Python (ruff)
+        if: ${{ !cancelled() }}
+        run: ruff check --output-format github .
+
+      - name: Tests and tools JavaScript (oxlint)
+        if: ${{ !cancelled() }}
+        run: npx --yes oxlint@1.88.0 -c .github/lint/oxlintrc.json --deny-warnings tests tools .github/scripts
+
       # rust-toolchain.toml pins the compiler; add its formatter and linter
-      - run: rustup component add rustfmt clippy
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Native extension (rustfmt)
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: |
+          rustup component add rustfmt clippy
+          cargo fmt --check
+      - name: Native extension (clippy)
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo clippy --all-targets --locked -- -D warnings

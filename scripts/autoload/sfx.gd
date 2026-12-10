@@ -173,6 +173,7 @@ func _recipes() -> Array:
 		["click", _click],
 		["squelch", _squelch],
 		["objective", _chime.bind([660.0, 880.0])],
+		["siren", _siren],
 		["objective_done", _chime.bind([660.0, 880.0, 1320.0])],
 		["objective_failed", _chime.bind([520.0, 390.0])],
 		["ping", _pip.bind([1320.0, 1760.0], 0.065)],
@@ -1227,6 +1228,31 @@ func _pip(rng: RandomNumberGenerator, notes: Array, step: float) -> AudioStreamW
 		var f: float = notes[k]
 		var env := minf(1.0, lt * 500.0) * exp(-lt * (16.0 if k == notes.size() - 1 else 34.0))
 		s[i] = (sin(TAU * f * t) * 0.85 + sin(TAU * f * 3.0 * t) * 0.07) * env * 0.3
+	return _wav(s)
+
+
+## A wave coming on (Holdout): a hand-cranked air-raid siren winding up,
+## holding and dying away, heard from across the base (a slap back off the
+## walls behind it).
+func _siren(_rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var dur := 3.2
+	var n := int(dur * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	for i: int in n:
+		var t := float(i) / RATE
+		var up := smoothstep(0.0, 1.1, t)
+		var down := smoothstep(dur - 1.2, dur, t)
+		var f := 220.0 + 430.0 * up - 300.0 * down
+		ph += TAU * f / RATE
+		# the rotor chopping the air: a little flutter on the tone
+		var chop := 0.85 + 0.15 * sin(TAU * 31.0 * t)
+		var env := minf(1.0, t * 6.0) * (1.0 - down * 0.95)
+		s[i] = (sin(ph) + 0.38 * sin(ph * 2.0) + 0.16 * sin(ph * 3.0) + 0.06 * sin(ph * 5.0)) * chop * env * 0.22
+	var back := int(0.17 * RATE)
+	for i: int in range(n - 1, back - 1, -1):
+		s[i] += s[i - back] * 0.3
 	return _wav(s)
 
 
