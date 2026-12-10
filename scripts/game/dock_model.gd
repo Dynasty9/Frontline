@@ -266,7 +266,7 @@ static func _trolley(model: Node3D, rebel: bool, p: Vector3) -> void:
 		"fore": 0.45, "kb": 0.72, "kp": 2.0, "ent": 0.38, "entc": 0.3, "pb": 2.0, "pc": 1.6, "cl": 0.08}
 	var hc := Color(0.52, 0.55, 0.55) if not rebel else Color(0.22, 0.38, 0.5)
 	var base := p + Vector3(0, 0.62, 0)
-	_mk(model, VmBoat._band_mesh("dock_skiff_hull", VmBoat._hull(hp), -9.0, 9.0), "plain" if not rebel else "steel", base, Vector3.ZERO, hc)
+	_mk(model, VmBoat._band_mesh(VmBoat._hull(hp), -9.0, 9.0), "plain" if not rebel else "steel", base, Vector3.ZERO, hc)
 	_mk(model, VmBoat._deck_mesh("dock_skiff_in", VmBoat._hull(hp, 0.02, 0.86), 0.07, 0.0), "plain_dark", base + Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.2, 0.2, 0.2))
 	for z: float in [-0.8, 0.5]:
 		_box(model, Vector3(1.4, 0.04, 0.24), base + Vector3(0, 0.62, z), "wood", null)

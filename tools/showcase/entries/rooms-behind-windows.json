@@ -1,0 +1,35 @@
+{
+  "entry": "changelog/unreleased/rooms-behind-windows.md",
+  "title": "Rooms behind the windows",
+  "version": "unreleased",
+  "kind": "improved",
+  "summary": "House and shop windows now show the room behind the glass: walls, floor and furniture, dim by day and lamp-lit by night, instead of flat dark panes.",
+  "medium": "still",
+  "stage": "Game scenario off-screen in photo mode: --scenario=town --seed=3, the cottage on the scenario's road from standing height in front of it, by day and at night.",
+  "rationale": "The change is how still glass looks, so matched before/after stills from the same camera at standing height show it best: by day, and at night when the rooms are lamp-lit.",
+  "source_ref": "dines/interior-windows (after) against the same branch with the five glass-shading files reset to its main base (before), Godot 4.7.2, Windows, RTX 3090; PNG captures saved as JPEG q82 with PIL.",
+  "sources": [
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-day-before.jpg",
+      "sha256": "e653587ed0d10718adc6641b66a009533066cffefbf83fad85fcffb2a667229a",
+      "caption": "Before: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=day --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); glass as on main (the five shading files at the branch's base)."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-day-after.jpg",
+      "sha256": "caafed70f5f1772b21f1256eefb700bcfa6c6176cebae1774f757d4b2c0037ba",
+      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=day --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-night-before.jpg",
+      "sha256": "d0c78182c856e81aeff42ff2fcfc2c49817557e3e04b527041679e70fa618757",
+      "caption": "Before: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); glass as on main (the five shading files at the branch's base)."
+    },
+    {
+      "file": "changelog/unreleased/rooms-behind-windows/close-night-after.jpg",
+      "sha256": "a439296ca4375562564447bb06ad4e89100609d236b0c12ac691913513e1d74f",
+      "caption": "After: python tools/launch.py look -- --scenario=town --seed=3 --nohud --focus=1,-22 --photo-at=6 --photo-wait=3 --photo-capture --photo-quit (photo mode, 1600x900, Forward+) --mood=night --photo=pos:1:1.6:-16.5,yaw:0,pitch:0,fov:40; the window band cropped x520-1280 y300-727 and scaled to 1600x900 (Lanczos); this branch with the painted rooms (assets/rooms/rooms.jpg)."
+    }
+  ],
+  "output": null,
+  "rendered_on": "RTX 3090, Forward+, High"
+}
