@@ -50,6 +50,7 @@ var _sp: Ring  # sparks
 var _gr: Ring  # grit: earth, stone, sand and splinters flung out fast, smeared by their speed
 var _ch: Ring  # clods, chips, splinters, leaves
 var _ej: Ring  # curved curtains of earth, animated entirely on the GPU
+var _ld: Ring  # the dust a shell leaves hanging over the ground, long after its cloud is gone
 var _br: Ring  # brass, which lies where it falls a good while
 var _mk: Ring  # the marks rounds leave: pocks in walls, holes in the earth
 var _lights: Array = []  # [light, energy]
@@ -95,9 +96,12 @@ func _ready() -> void:
 	_ej = _ring(curtain, ejecta_shader.code, int(180 * maxf(fx, 0.5)), true, 0.15)
 	(_ej.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	_br = _ring(box, "", 700, false, 0.0, box, (_ch.mi.material_override as ShaderMaterial))
+	# (a ring of its own: a barrage's flying earth and smoke would overwrite
+	# the shared puffs' ring in seconds, and the haze would blink out)
+	_ld = _ring(quad, PUFF_SHADER, int(900 * maxf(fx, 0.5)), true, -0.05)
 	var mark_shader: Shader = load("res://scripts/shaders/bullet_mark.gdshader")
 	_mk = _ring(quad, mark_shader.code, int(600 * maxf(fx, 0.5)), true, -0.2)
-	for m in [_fl, _pf]:
+	for m in [_fl, _pf, _ld]:
 		(m.mi.material_override as ShaderMaterial).set_shader_parameter("noise_tex", vfx.noise_tex)
 	copy_lighting()
 	for i in (0 if Vfx.gl else 10):  # (no lights in the browser build: see Fx)
@@ -413,6 +417,9 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 		var velocity := Vector3(cos(azimuth) * radial, up, sin(azimuth) * radial) * randf_range(12.0, 25.0) * (0.55 if kind == "frag" else k) * sqrt(earth)
 		var width := randf_range(0.7, 1.4) * k * (0.55 if kind == "frag" else 1.0) * sqrt(earth)
 		_ej.put(Transform3D(Basis(velocity, Vector3(width, randf_range(1.3, 2.3), gy), Vector3.ZERO), p), earth_color, Color(_t0(), randf_range(0.55, 0.85), randf(), 0.0))
+	if kind == "he" and size >= 0.8:
+		_earth_column(p, size, q, gy, earth_color)
+		_hanging_dust(p, size, q, gy)
 	# Resolve slower clods' landing positions at spawn; scheduling dust on
 	# the same clock keeps it after the landing without a per-frame update.
 	for i in int((7.0 if kind == "frag" else 18.0 * k) * q * earth):
@@ -439,6 +446,112 @@ func blast_fragments(p: Vector3, size: float, kind: String, ground: bool, detail
 			floor_y = ground_y(at)
 		chunk(p + Vector3(0, 0.08, 0), v, Vector3(s, s * 0.7, s * 1.3), t + 3.0, SOIL_GRIT, floor_y, 18.0, 0.3)
 		puff(Vector3(at.x, floor_y + 0.06, at.z), Vector3.UP * 0.35, 0.06 * k, 0.35 * k, 0.9, Color(SOIL.r, SOIL.g, SOIL.b, 0.22), 2.0, 0.0, 0.0, 0.6, t)
+
+
+## How fast earth must leave the ground to climb `height` metres against
+## the drag the ejecta and puff shaders give it (speed fading as exp(-drag t),
+## gravity undamped): found by halving, as there's no closed form, and
+## kept (to a quarter metre) since a barrage asks the same few again and again.
+static var _speeds := {}
+static func _launch_speed(height: float, drag: float) -> float:
+	var key := Vector2i(roundi(height * 4.0), roundi(drag * 100.0))
+	var known: float = _speeds.get(key, -1.0)
+	if known >= 0.0:
+		return known
+	height = key.x * 0.25
+	var lo := 1.0
+	var hi := 120.0
+	for i in 18:
+		var v := (lo + hi) * 0.5
+		# (the top of its climb: where what's left of its speed equals gravity's pull)
+		var t0 := 0.0
+		var t1 := 12.0
+		for j in 14:
+			var t := (t0 + t1) * 0.5
+			if v * exp(-drag * t) > 9.8 * t:
+				t0 = t
+			else:
+				t1 = t
+		var top := v * (1.0 - exp(-drag * t0)) / drag - 4.9 * t0 * t0
+		if top < height:
+			lo = v
+		else:
+			hi = v
+	_speeds[key] = (lo + hi) * 0.5
+	return (lo + hi) * 0.5
+
+
+## A shell bursting in the ground throws its crater up as a column: a dark,
+## dense fountain of earth standing far taller than the dust round its foot
+## (ten metres and more for a field gun's shell), its sheets peeling off as
+## they climb, the top opening and leaning off on the wind. Then it comes
+## back down: the heavy earth first, in sheets off the top, then a long rain
+## of grit and clods pattering down out of it for a second or two. That
+## climb and fall is what tells the eye how much ground went up.
+func _earth_column(p: Vector3, size: float, q: float, gy: float, earth_color: Color) -> void:
+	var k := sqrt(maxf(size, 0.1))
+	# (no two alike: some shells throw a tall narrow spike, some a squat bush)
+	var tall := randf_range(0.8, 1.2)
+	var height := 6.5 * pow(size, 0.95) * tall
+	var lean := Fires.WIND * 0.12 + _jit(0.06)
+	lean.y = 0.0
+	const SHEET_DRAG := 0.55
+	var sheets := int((5.0 + 3.0 * k) * q)
+	for i in sheets:
+		var a := randf() * TAU
+		# the core goes straight up; the sheets round it splay out
+		var splay := randf_range(0.02, 0.14 if i < 3 else 0.32) / tall
+		var dir := (Vector3(cos(a) * splay, 1.0, sin(a) * splay) + lean).normalized()
+		var top := height * (randf_range(0.85, 1.0) if i < 3 else randf_range(0.45, 0.85))
+		var v := dir * _launch_speed(top, SHEET_DRAG) / maxf(dir.y, 0.5)
+		var width := randf_range(0.9, 1.6) * k * (1.15 if i < 3 else 1.0)
+		var life := randf_range(2.3, 3.1) * (0.8 + 0.2 * k)
+		var shade := earth_color * randf_range(0.75, 1.05)
+		shade.a = randf_range(0.8, 0.95)
+		_ej.put(Transform3D(Basis(v, Vector3(width, SHEET_DRAG, gy), Vector3.ZERO), p + _jit(0.2 * k)), shade, Color(_t0(), life, randf(), randf_range(0.45, 0.6)))
+	# Sheets of loose earth climb with it and come down off the top, wider
+	# and softer than the column, and settle as dust where they land.
+	const FALL_DRAG := 0.7
+	for i in int((5.0 + 4.0 * k) * q):
+		var a := randf() * TAU
+		var out := Vector3(cos(a), 0.0, sin(a)) * randf_range(0.6, 2.6) * k
+		var top := height * randf_range(0.5, 0.95)
+		var v := out + Vector3.UP * _launch_speed(top, FALL_DRAG) + lean * 10.0
+		var col := Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, randf_range(0.42, 0.6))
+		puff(p + Vector3(0, 0.4 * k, 0), v, 0.45 * k, randf_range(1.2, 1.9) * k, randf_range(2.4, 3.2), col, FALL_DRAG, 0.0, 9.8, 0.6, randf_range(0.0, 0.08))
+	# And the rain of grit out of it: thrown up with the column, falling back
+	# through and round it, still coming down after the column has thinned.
+	for i in int((26.0 + 22.0 * k) * q):
+		var a := randf() * TAU
+		var out := Vector3(cos(a), 0.0, sin(a)) * randf_range(0.5, 3.5) * k
+		var v := out + Vector3.UP * _launch_speed(height * randf_range(0.4, 1.0), 0.8) + lean * 10.0
+		grit(p + Vector3(0, 0.2, 0) + _jit(0.3 * k), v, randf_range(2.2, 3.4), Color(SOIL_GRIT.r, SOIL_GRIT.g, SOIL_GRIT.b, 0.9), randf_range(0.03, 0.06) * k, 0.06, 0.8, gy, randf_range(0.0, 0.1))
+
+
+## When the column has fallen and the cloud has gone, its finest dust is
+## still in the air: a pale brown veil over the crater that the wind carries
+## off and thins over half a minute. A barrage leaves the field under a haze
+## of it, as the eye expects of ground that has been shelled.
+func _hanging_dust(p: Vector3, size: float, q: float, gy: float) -> void:
+	var k := sqrt(maxf(size, 0.1))
+	var heavy := size >= 2.0
+	for i in int((5.0 + 3.0 * size) * q):
+		var a := randf() * TAU
+		var r := randf_range(0.5, 3.5) * k
+		var at := Vector3(p.x + cos(a) * r, gy + randf_range(0.6, 2.8) * k, p.z + sin(a) * r)
+		var life := randf_range(18.0, 30.0) * (1.2 if heavy else 1.0)
+		var col := Color(SOIL.r * 0.92, SOIL.g * 0.92, SOIL.b * 0.92, randf_range(0.13, 0.2))
+		var late := randf_range(0.6, 1.8)
+		_ld_puff(at, Vector3(cos(a), 0.0, sin(a)) * randf_range(0.3, 0.9) + Vector3.UP * 0.25, 1.4 * k, randf_range(3.8, 5.8) * k * (1.3 if heavy else 1.0), life, col, 0.6, 0.06, late)
+
+
+## A puff in the long-lived dust's own ring (puff() for the rest).
+func _ld_puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, col: Color, drag: float, rise: float, delay: float) -> void:
+	if not Vfx.gl:
+		var a := col.a
+		col = col.srgb_to_linear()
+		col.a = a
+	_ld.put(Transform3D(Basis(v, Vector3(r0, r1, drag), Vector3(rise, 1.0, 0.0)), p), col, Color(_t0() + delay, life, randf(), 0.0))
 
 
 ## The bigger pieces a shell throws out of the ground go off in long arcs,
@@ -1166,6 +1279,7 @@ func prewarm(at: Vector3) -> void:
 	spark(p, Vector3.UP, 0.2, HOT)
 	grit(p, Vector3.UP, 0.2, Color(0.2, 0.2, 0.2, 1.0))
 	_ej.put(Transform3D(Basis(Vector3(1, 3, 0), Vector3(0.2, 2.0, p.y - 1.0), Vector3.ZERO), p), Color(0.2, 0.16, 0.1, 0.1), Color(_t0(), 0.2, 0.0, 0.0))
+	_ld_puff(p, Vector3.ZERO, 0.2, 0.5, 0.2, Color(0.5, 0.5, 0.5, 0.5), 1.0, 0.0, 0.0)
 	chunk(p, Vector3.UP, Vector3(0.05, 0.05, 0.05), 0.2, Color(0.2, 0.2, 0.2), p.y - 1.0)
 	chunk(p, Vector3.UP, Vector3(0.01, 0.01, 0.04), 0.2, BRASS, p.y - 1.0, 10.0, 0.4, 0.0, true)
 
