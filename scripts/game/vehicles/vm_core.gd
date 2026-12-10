@@ -2021,8 +2021,10 @@ static func _shield_face(k: VehicleModels, t: Node3D, yaw: float, apothem: float
 ## deck aft with its louvres, the water-jet's flap in the stern; the small
 ## conical BPU-1 turret over the second axle with the KPVT and its coaxial
 ## PKT, six smoke dischargers across its back.
-static func _btr80(k: VehicleModels, team: int, rng_seed := 0) -> void:
-	var cam := _cam(team)
+## turret: false leaves the turret ring bare for another turret (the
+## BTR-82A's BPPU); paint: the hull's finish in place of the side's own.
+static func _btr80(k: VehicleModels, team: int, rng_seed := 0, turret := true, paint := "") -> void:
+	var cam := _cam(team) if paint == "" else paint
 	var m := k.root
 	var wr := 0.53
 	var axles := [-2.36, -1.01, 0.54, 1.89]
@@ -2164,6 +2166,8 @@ static func _btr80(k: VehicleModels, team: int, rng_seed := 0) -> void:
 		_shackle(k, m, Vector3(s * 0.45, 0.7, 3.44), 1.0)
 	_antenna(k, m, Vector3(0.85, roof, 3.25), 2.4)
 	_antenna(k, m, Vector3(-0.85, roof, 3.25), 1.6)
+	if not turret:
+		return
 	# --- the BPU-1 turret: a low cone, the mantlet, the KPVT and the PKT
 	var t := k._pivot(m, Vector3(0, roof, -1.15))
 	k.turret = t
