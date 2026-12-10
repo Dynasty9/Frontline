@@ -591,7 +591,14 @@ class Build:
 	## Some work done in slices (Sliced) when there's a budget, else at once:
 	## true once it's done.
 	func _piece(work: Callable, now: bool) -> bool:
-		if now or _budget <= 0 or not Sliced.enabled:
+		if now or _budget <= 0 or not SlicedBuild.allowed():
+			if _sliced != null:
+				# (begun in slices and wanted at once now (finish_spares): its
+				# thread finishes it, rather than it being done twice over)
+				while not _sliced.slice(1 << 30):
+					pass
+				_sliced = null
+				return true
 			work.call()
 			return true
 		if _sliced == null:

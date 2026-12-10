@@ -7830,7 +7830,7 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 ## not the cars and wrecks (StructureView builds them a step at a time
 ## already), nor one that copies a model already made, nor a side's own works.
 func can_slice_model() -> bool:
-	if not SlicedBuild.enabled or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
+	if not SlicedBuild.allowed() or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
 		return false
 	var share := _share_key()
 	return not (share > 0 and _shared.get(share) != null)
