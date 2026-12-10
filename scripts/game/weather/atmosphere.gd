@@ -876,7 +876,7 @@ func _build_ground(staged := false) -> void:
 			var nz := mini(GROUND_GROUP, GROUND_CHUNKS - gz * GROUND_GROUP)
 			var shape := Vector2i(nx, nz)
 			if not group_meshes.has(shape):
-				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz))
+				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz), true)
 			var block := MeshInstance3D.new()
 			block.name = "GroundBlock_%d_%d" % [gx, gz]
 			block.mesh = group_meshes[shape]
