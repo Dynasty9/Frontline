@@ -114,7 +114,7 @@ func add(id: String, text: String, kind: String, extra := {}) -> Dictionary:
 		"secs": 0.0, "prog": 0.0, "eids": [], "optional": false, "label": "", "lost_t": 0.0, "grace": 30.0, "frac": 0.75, "track": false}
 	o.merge(extra, true)
 	# a place gets a letter and a marker, unless another objective already marks it
-	if o.pos is Vector3 and o.pos != Vector3.INF and o.get("mark", true):
+	if o.pos is Vector3 and o.pos != Vector3.INF and o.get("mark", true) and String(o.label) == "":
 		o.label = String.chr(65 + _letters)
 		_letters += 1
 	objs.append(o)
@@ -165,6 +165,9 @@ func on_cmd(peer: int, d: Dictionary) -> void:
 			note("tut:" + did, d)
 		return
 	if t == "":
+		return
+	if t == "holdout":
+		content.command(self, peer, d)
 		return
 	note(t, d)
 	# which support, and what's being trained
@@ -278,6 +281,8 @@ func foes_in(c: Vector3, r: float) -> int:
 # --- running it ---------------------------------------------------------------------
 
 func tick(dt: float) -> void:
+	if over == 0:
+		content.tick(self, dt)
 	var i := 0
 	while i < _events.size():
 		if world.time >= float(_events[i][0]):
@@ -435,7 +440,7 @@ func _evaluate(dt: float) -> void:
 		return
 	if deadline > 0.0 and world.time >= deadline:
 		fail(deadline_text if deadline_text != "" else "Out of time.")
-	elif not safe and world.time - start_t > 5.0 and _force_gone():
+	elif not safe and not def.get("lasts", false) and world.time - start_t > 5.0 and _force_gone():
 		fail("Your force has been wiped out.")
 
 
@@ -607,10 +612,12 @@ func info() -> Dictionary:
 			kills += 1
 	return {"key": key, "title": String(def.get("title", key)), "op": String(def.get("op", "")), "side": side, "over": over, "end": end_text,
 		"el": world.time - start_t, "left": (deadline - world.time) if deadline > 0.0 else -1.0, "objs": ol, "sup": support,
-		"focus": focus if focus != Vector3.INF else null, "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}
+		"focus": focus if focus != Vector3.INF else null, "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}.merged(content.info(self))
 
 
 func _prog_text(o: Dictionary) -> String:
+	if o.has("ptext"):
+		return String(o.ptext)  # (the content's own words for it)
 	match String(o.kind):
 		"hold":
 			var left := maxf(0.0, float(o.secs) - float(o.prog))

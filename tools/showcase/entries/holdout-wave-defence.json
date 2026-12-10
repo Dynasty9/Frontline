@@ -1,0 +1,23 @@
+{
+  "entry": "changelog/unreleased/holdout-wave-defence.md",
+  "title": "Holdout: a wave defence mode",
+  "version": "unreleased",
+  "kind": "new",
+  "summary": "New Holdout mission (12 waves) and Holdout: Endless: HQ and three lane outposts, escalating Rebel waves, bosses every third wave, battlefield events, supply drops, and a pick of three offers between waves.",
+  "medium": "motion",
+  "rendered_on": "RTX 3090, Forward+, High",
+  "stage": "python tools/launch.py look --res 1600x900 --engine=--write-movie --engine=build/holdout-ui/take.avi --engine=--fixed-fps --engine=30 -- --mission=holdout --play --quit-after=84; ffmpeg cut 0-6 s and 70-83 s, joined, -an -c:v libvpx-vp9 -crf 34 -b:v 0; poster at 76.2 s of the take",
+  "rationale": "The mode is about its rhythm: a break with offers to pick, then a wave announced with a siren and a title. One clip of the opening break running into wave 1 shows both. How the waves play is covered by tests/holdout.test.mjs.",
+  "source_ref": "claude/project-thread-pjxpc5 at 2dec592 (Godot 4.7.2, Windows, RTX 3090, Forward+ High, 1600x900).",
+  "sources": [
+    {
+      "file": "changelog/unreleased/holdout-wave-defence/holdout-wave.webm",
+      "sha256": "e31ae472d98af4772662cbd4b490b2e9084ed01c16915552e5c24067fd9dfa87"
+    },
+    {
+      "file": "changelog/unreleased/holdout-wave-defence/holdout-wave.jpg",
+      "sha256": "05aaaf0156dc279a055247716db406f290c14e41705e678c9a1b232619214999"
+    }
+  ],
+  "output": null
+}
