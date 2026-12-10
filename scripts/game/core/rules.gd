@@ -85,13 +85,13 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 			var leg := float(sd.get("leg", 420.0))
 			var st0 := pos - dir * leg
 			st0.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st0)) + float(sd.get("alt", 60.0))
-			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
+			world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": st0, "vel": dir * float(sd.get("speed", 90.0)), "target": pos, "fuse": 0.0, "thrower": 0, "mk": mk,
 				"sight": float(sd.sight), "stay": leg})
 			_sup_msg(team, foe, "%s inbound on %s. Watch the map." % [air_name, gr], "Enemy recon plane overhead. They've seen us." if warn else "", pos)
 			return
 		"watch":
 			# an unarmed drone circling high over the spot, its camera on it
-			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
+			world.spawn("projectile", {"ptype": ProjectileKind.AC130, "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "mk": mk, "guns": "none", "sight": float(sd.sight), "stay": float(sd.stay)})
 			_sup_msg(team, foe, "%s on station over %s. Eyes on for %d seconds." % [air_name, gr, int(sd.stay)], "Enemy drone overhead!" if warn else "", pos)
 			return
@@ -113,17 +113,17 @@ func _launch(kind: String, team: int, pos: Vector3, dir: Vector3, by := 0) -> vo
 		"jet":
 			var start := pos - dir * 330.0
 			start.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(start)) + Projectile.JET_ALT
-			world.spawn("projectile", {"ptype": "jet", "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
+			world.spawn("projectile", {"ptype": ProjectileKind.JET, "team": team, "pos": start, "vel": dir * 95.0, "target": pos, "fuse": float(sd.get("bombs", 4)), "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound on %s." % [air_name, gr], "Enemy jet inbound!" if warn else "", pos)
 			return
 		"a10":
 			var st := pos + dir * Projectile.A10_START
 			st.y = maxf(world.terrain.landform.height(pos), world.terrain.landform.height(st)) + Projectile.A10_ALT
-			world.spawn("projectile", {"ptype": "a10", "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
+			world.spawn("projectile", {"ptype": ProjectileKind.A10, "team": team, "pos": st, "vel": dir * Projectile.A10_SPEED, "target": pos, "fuse": 0.0, "thrower": 0, "by": by, "mk": mk})
 			_sup_msg(team, foe, "%s inbound, gun run on %s. Danger close!" % [air_name, gr], "Enemy jet, low! Get down!", pos)
 			return
 		"orbit":
-			world.spawn("projectile", {"ptype": "ac130", "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
+			world.spawn("projectile", {"ptype": ProjectileKind.AC130, "team": team, "pos": pos + Vector3(Projectile.AC_R, Projectile.AC_ALT, 0), "vel": Vector3.ZERO, "target": pos, "fuse": world.rng.randf() * TAU,
 				"thrower": 0, "by": by, "mk": mk, "guns": String(sd.get("guns", "ac130"))})
 			_sup_msg(team, foe, "%s on station over %s. Thirty seconds of fire." % [air_name, gr], "Enemy aircraft overhead!", pos)
 			return
@@ -1420,7 +1420,7 @@ func _debug_vision() -> void:
 	for t in 2:
 		var air := 0
 		for p in world.projectiles:
-			if p.team == t and p.ptype in ["jet", "a10", "ac130"]:
+			if p.team == t and p.ptype in [ProjectileKind.JET, ProjectileKind.A10, ProjectileKind.AC130]:
 				air += 1
 		var sees := 0
 		for e in world.soldiers + world.vehicles:

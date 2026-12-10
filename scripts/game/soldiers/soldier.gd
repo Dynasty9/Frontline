@@ -3011,7 +3011,7 @@ func _try_melee() -> bool:
 
 func _react_grenade(dive_only: bool) -> bool:
 	for g in world.projectiles:
-		if g.ptype != "frag" or g.held_by != null:
+		if g.ptype != ProjectileKind.FRAG or g.held_by != null:
 			continue
 		var d := Defs.flat(g.position - position).length()
 		if d > 7.5:
@@ -4864,7 +4864,7 @@ func _try_mortar() -> bool:
 ## Incoming mortar rounds whistle: duck, or dive if it's landing right here.
 func _react_shells(dive_only: bool) -> bool:
 	for g in world.projectiles:
-		if g.ptype != "mortar" or seen_grenades.has(g.eid):
+		if g.ptype != ProjectileKind.MORTAR or seen_grenades.has(g.eid):
 			continue
 		var rem: float = g.shell_t - g.life_t
 		if rem > 1.6:

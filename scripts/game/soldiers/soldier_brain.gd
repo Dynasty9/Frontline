@@ -108,7 +108,7 @@ static func drone(s: Soldier) -> int:
 static func grenade_close(s: Soldier) -> bool:
 	s.bt_g = null
 	for g in s.world.projectiles:
-		if g.ptype != "frag" or g.held_by != null or g.gone:
+		if g.ptype != ProjectileKind.FRAG or g.held_by != null or g.gone:
 			continue
 		var d := Defs.flat(g.position - s.position).length()
 		if d > 7.5 or s.seen_grenades.has(g.eid):
