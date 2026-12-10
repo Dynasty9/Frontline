@@ -27,6 +27,16 @@ scenarioTests([
     },
   },
   {
+    scenario: "modern_armour",
+    seed: 1,
+    secs: 60,
+    does: "the US Army's and the Russian Army's new armour drive at each other and fight it out with their main guns",
+    check: async (f) => {
+      f.atLeast("cannon", 4, "the tanks fired their guns");
+      f.atLeast("vehicle_destroyed", 1, "and somebody lost a vehicle");
+    },
+  },
+  {
     scenario: "wrecks",
     seed: 1,
     secs: 20,

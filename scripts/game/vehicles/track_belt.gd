@@ -69,7 +69,7 @@ func build(hull: PackedVector2Array, width: float, thickness: float, wheels: Arr
 		var link: Array = VehicleTracks._link(width, thickness, pitch, false, 0.0)
 		_part(shoe, link[0], Transform3D.IDENTITY, steel, rubbed, Vector3.UP)
 		_part(shoe, link[2], Transform3D.IDENTITY, worn)
-		_finish(shoe, count)
+		_finish(shoe, count, "single %.3f %.3f %.3f" % [width, thickness, pitch])
 		return
 	# Otherwise a western double-pin track (the Abrams' and Bradley's): each
 	# shoe's body round its two pins with its two rubber pads; the end
@@ -94,21 +94,33 @@ func build(hull: PackedVector2Array, width: float, thickness: float, wheels: Arr
 	var tip := PackedVector2Array([Vector2(-0.014,-pitch*0.11),Vector2(0.014,-pitch*0.11),Vector2(0.014,pitch*0.11),Vector2(-0.014,pitch*0.11)])
 	var guide := VehicleModels.solid([VehicleModels.ring_y(base,thickness*0.32),VehicleModels.ring_y(tip,thickness*1.15)],"track_horn_%.3f_%.3f" % [pitch,thickness])
 	_part(shoe,guide,Transform3D(Basis.IDENTITY,Vector3(0,0,pitch * 0.5)),steel,rubbed,Vector3.RIGHT)
-	_finish(shoe, count)
+	_finish(shoe, count, "double %.3f %.3f %.3f" % [width, thickness, pitch])
 
 
-## The shoe's material and the multimesh of `count` of them, posed.
-func _finish(shoe: SurfaceTool, count: int) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.metallic = 0.26
-	mat.roughness = 0.83
-	shoe.set_material(mat)
+## Shoe meshes already made, by kind and size (see _finish).
+static var _shoes := {}
+
+
+## The shoe's material and the multimesh of `count` of them, posed. The shoe
+## has lighter versions of its own: a belt is eighty-odd of them, a fifth of
+## an Abrams' triangles, and from a few hundred metres off they were all drawn
+## whole. Every belt of a size shares the one mesh.
+func _finish(shoe: SurfaceTool, count: int, key: String) -> void:
+	var mesh: ArrayMesh = _shoes.get(key)
+	if mesh == null:
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.metallic = 0.26
+		mat.roughness = 0.83
+		shoe.set_material(mat)
+		shoe.index()
+		mesh = ModelLod.with_levels(shoe.commit())
+		_shoes[key] = mesh
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = shoe.commit()
+	multimesh.mesh = mesh
 	multimesh.instance_count = count
 	for i in count:
 		var shade := 0.85 + 0.15 * fposmod(i * 0.618, 1.0)
