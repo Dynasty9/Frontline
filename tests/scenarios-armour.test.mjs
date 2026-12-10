@@ -167,7 +167,9 @@ scenarioTests([
     secs: 20,
     does: "every vehicle both sides field takes the field at once, and each kind of weapon gets used",
     check: async (f) => {
-      f.atLeast("cannon", 10, "the tanks and IFVs fired");
+      // (twenty seconds of every vehicle at once is chaotic: any change to who
+      // dies first moves this by a few rounds, 9 to 12 seen, so it asks for 8)
+      f.atLeast("cannon", 8, "the tanks and IFVs fired");
       f.atLeast("at_hit", 10, "anti-tank weapons hit");
       f.atLeast("veh_atgm", 1, "a guided missile was fired");
       f.atLeast("veh_sam", 1, "an anti-aircraft missile was fired");
