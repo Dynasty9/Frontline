@@ -11,26 +11,9 @@
 # do, so a change that breaks it fails.
 name: Cross-platform replays
 
+# Once a day on main, and by hand (Actions > Cross-platform replays > Run
+# workflow, on any branch): not on pull requests, to keep CI's runners free.
 on:
-  push:
-    branches: [main]
-    paths:
-      - scripts/**
-      - native/**
-      - tests/fixtures/xplat/**
-      - tools/xplat/**
-      - .github/workflows/crossplatform.yml
-      - .github/actions/godot/**
-  # (pull requests only where they change the check or the exact maths: a
-  # Windows runner on every game change is too much while it only reports)
-  pull_request:
-    paths:
-      - scripts/game/xmath.gd
-      - scripts/game/state_dump.gd
-      - tests/fixtures/xplat/**
-      - tools/xplat/**
-      - .github/workflows/crossplatform.yml
-      - .github/actions/godot/**
   schedule:
     - cron: "30 2 * * *"
   workflow_dispatch:
