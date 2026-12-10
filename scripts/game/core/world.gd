@@ -2482,7 +2482,11 @@ func _load_tick_steps() -> void:
 			if _ground_task >= 0 and not WorkerThreadPool.is_task_completed(_ground_task):
 				_load_stage("Shaping the ground", 0.1 + 0.08 * terrain.landform_progress)
 				return
-			_ground_done()
+			# (a part a frame: the carved banks, the roads, the water's meshes)
+			_ground_done(_ground_part)
+			_ground_part += 1
+			if _ground_part < 3:
+				return
 			_load_step = 3
 			_load_stage("Moving in", 0.2)
 		3:
@@ -2675,31 +2679,54 @@ func _ground_job() -> void:
 		w.carve()
 
 
-func _ground_done() -> void:
-	if _ground_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_ground_task)
-		_ground_task = -1
-	var w := _ground_water
-	_ground_water = null
-	_join_kinds = PackedByteArray()
-	_join_landform = PackedFloat32Array()
-	if w and not w.is_empty():
-		water.deck = w.deck
-		water.mask = w.mask
-		water.riprap = w.riprap
-		if water.riprap:
-			water.riprap.water = water
-		water.version += w.version
-		w.show_carved()
-		# (the water was laid out with all the map's own bridges
-		# standing: the ones down since, and those thrown across, as they are)
-		for st: Structure in structures:
-			if st.skind == StructureKind.BRIDGE and not st.gone:
-				st._sync_deck(true)
-	terrain.version += 1
-	_load_mark("ground")
-	_rebuild_roads()
+var _ground_part := 0  # (loading) which part of _ground_done is next
+
+
+## The ground laid (the worker done): `part` 0 the water's carved banks and
+## the bridges' decks, 1 the roads, 2 the water's meshes, each its own frame
+## while loading.
+func _ground_done(part := -1) -> void:
+	var t0 := Time.get_ticks_usec()
+	if part <= 0:
+		if _ground_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_ground_task)
+			_ground_task = -1
+		var w := _ground_water
+		_ground_water = null
+		_join_kinds = PackedByteArray()
+		_join_landform = PackedFloat32Array()
+		if w and not w.is_empty():
+			water.deck = w.deck
+			water.mask = w.mask
+			water.riprap = w.riprap
+			if water.riprap:
+				water.riprap.water = water
+			water.version += w.version
+			w.show_carved()
+			# (the water was laid out with all the map's own bridges
+			# standing: the ones down since, and those thrown across, as they are)
+			for st: Structure in structures:
+				if st.skind == StructureKind.BRIDGE and not st.gone:
+					st._sync_deck(true)
+		terrain.version += 1
+		_load_mark("ground")
+		_ground_part_ms("water, bridges", t0)
+		if part == 0:
+			return
+		t0 = Time.get_ticks_usec()
+	if part < 0 or part == 1:
+		_rebuild_roads()
+		_ground_part_ms("roads", t0)
+		if part == 1:
+			return
+		t0 = Time.get_ticks_usec()
 	_water_view()
+	_ground_part_ms("water view", t0)
+
+
+func _ground_part_ms(what: String, t0: int) -> void:
+	if OS.has_environment("FL_DEBUG_LOAD"):
+		print("LOAD ground: %s %.1f ms" % [what, (Time.get_ticks_usec() - t0) / 1000.0])
 
 
 var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last

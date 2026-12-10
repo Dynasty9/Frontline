@@ -16,3 +16,5 @@ kind = "improved"
   during the battle, which used to stop the game for a moment each time.
 - The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no
   longer stalls while they are prepared.
+- The last of the ground (the river banks, the roads and the water) is laid over three frames of the loading
+  screen instead of one.
