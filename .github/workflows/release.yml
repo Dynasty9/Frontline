@@ -250,6 +250,11 @@ jobs:
         run: |
           sed -i "s/^config\/version=.*/config\/version=\"$VERSION\"/" project.godot
           grep -n '^config/version=' project.godot
+          # the exe's Properties > Details (Windows wants four numbers)
+          v4="${VERSION%%-*}.0"
+          sed -i -e "s/^application\/file_version=.*/application\/file_version=\"$v4\"/" \
+            -e "s/^application\/product_version=.*/application\/product_version=\"$v4\"/" export_presets.cfg
+          grep -n '^application/.*_version=' export_presets.cfg
 
       - name: Import and compile every script
         run: |
