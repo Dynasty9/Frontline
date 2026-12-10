@@ -32,7 +32,12 @@ static var _atlas_slot: Array = [[] as Array[Image]]
 
 
 static func _atlas_images() -> Array[Image]:
-	return _atlas_images_of((load("res://assets/foliage/fir_impostor.png") as Texture2D).get_image())
+	return _atlas_images_of(_atlas_source())
+
+
+## The impostor sheet, read back (on the main thread).
+static func _atlas_source() -> Image:
+	return (load("res://assets/foliage/fir_impostor.png") as Texture2D).get_image()
 
 
 ## (the menu, a frame at a time) True once the atlas is made.
@@ -44,7 +49,7 @@ static func warm_atlas() -> bool:
 		return true
 	if _atlas_task < 0:
 		# (read back here, on the main thread; the cutting goes to the worker)
-		var source := (load("res://assets/foliage/fir_impostor.png") as Texture2D).get_image()
+		var source := _atlas_source()
 		var slot := _atlas_slot
 		_atlas_task = WorkerThreadPool.add_task(func() -> void: slot[0] = DistantForest._atlas_images_of(source), false, "Distant tree atlas")
 		return false
