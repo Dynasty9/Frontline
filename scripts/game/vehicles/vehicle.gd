@@ -134,6 +134,8 @@ var _flight_hold := Vector3.INF
 var atgm_left := 0
 var atgm_t := 0.0
 var sam_left := 0
+var torp_left := 0  # (host) torpedoes still in her tubes (Warship)
+var torp_t := 0.0  # (host) when her tubes may next fire
 var sam_t := 0.0
 # missile defence (see MissileDefence): the charges of an active protection
 # system and when the next can fire; a gun truck's bursts and when its next is due
@@ -509,6 +511,7 @@ func rearm() -> void:
 	atgm_left = int(a[0])
 	var s: Array = vdef.get("sam", [0, 0.0])
 	sam_left = int(s[0])
+	torp_left = Warship.torpedoes(self)
 	flares_left = int(vdef.get("flares", 0))
 	if srv or not _ammo_told:
 		if vdef.has("aps"):
@@ -1083,8 +1086,14 @@ func sim(dt: float) -> void:
 			_scan()
 		_boat_drive(dt)
 		_dismount_check(dt)
-		_turret_tick(dt)
+		# a warship's main battery bombards the shore as she steams (Warship)
+		if vdef.has("art"):
+			_arty_tick(dt)
+		if _lay_yaw == INF or not vdef.has("art"):
+			_turret_tick(dt)
 		_fire_tick()
+		if vdef.has("torpedo") or vdef.has("art"):
+			Warship.tick(self, dt)
 	else:
 		scan_t -= dt
 		if scan_t <= 0.0:
@@ -2170,7 +2179,7 @@ func _arty_tick(dt: float) -> void:
 			if _salvo <= 0:
 				_lay_yaw = INF
 		return
-	if path_pending or (path_i < path.size() and not piloted) or world.time < arty_t:
+	if path_pending or (path_i < path.size() and not piloted and not is_boat()) or world.time < arty_t:
 		return
 	var tp := Vector3.INF
 	if not fire_queue.is_empty():
@@ -2192,6 +2201,11 @@ func _arty_tick(dt: float) -> void:
 func _fire_shell(a: Dictionary) -> void:
 	var fwd := Defs.dir_of(rotation.y + turret_yaw)
 	var from := position + Vector3(0, float(vdef.get("gun_h", 2.2)) + 1.2, 0) + fwd * float(a.get("muzzle", 4.0))
+	var mounts: Array = a.get("mounts", [])
+	if not mounts.is_empty():
+		# a warship's salvo leaves her turrets in turn, each where it stands on her deck
+		var z := float(mounts[_salvo % mounts.size()])
+		from = position + Defs.dir_of(rotation.y) * -z + Vector3(0, float(vdef.get("gun_h", 2.2)) + 0.6, 0) + fwd * float(a.get("muzzle", 4.0))
 	var d := Defs.flat(_salvo_at - from).length()
 	var scatter := float(a.get("scatter", 3.0)) + d * 0.025
 	var ang := world.rng.randf() * TAU
@@ -2201,6 +2215,9 @@ func _fire_shell(a: Dictionary) -> void:
 	world.spawn("projectile", {"ptype": shell, "team": team, "pos": from, "origin": from, "target": tp, "T": 2.6 + d / 45.0, "thrower": eid})
 	if shell == "grad":
 		world.fx_event([Fx.LAUNCH, from, (fwd + Vector3(0, 1.2, 0)).normalized()])
+	elif is_boat():
+		world.fx_event([Fx.NAVAL_GUN, from, fwd, 2.0 if shell == ProjectileKind.NAVAL else 1.0])
+		recoil(-fwd)
 	else:
 		world.fx_event([Fx.MORTAR, from])
 		recoil(-fwd)
@@ -2827,7 +2844,7 @@ func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter, spent := 1.0)
 
 
 func explosion_hit(pos: Vector3, d: Dictionary) -> void:
-	var dist := Defs.flat(position - pos).length()
+	var dist := Warship.blast_dist(self, pos)
 	var bsize := float(d.get("size", 1.0))
 	_last_blast = [pos, bsize, world.time]
 	# a big blast close by shoves it bodily - a pickup a lot, a tank hardly at all
@@ -3339,6 +3356,15 @@ const BOAT_HULLS := {
 	"speedboat_hmg": [1.6, 1.8, 0.85, 1.2, 1.0, 3.0, 1.1, 0.30, 0.5],
 	"patrol_ship": [0.95, 1.1, 1.6, 2.4, 1.7, 2.0, 1.06, 0.30, 0.55],
 	"gun_trawler": [0.35, 0.7, 3.2, 4.0, 3.0, 0.65, 1.8, 0.18, 0.35],
+	# the warships: a torpedo boat as lively as a patrol ship, a cruiser and a
+	# battleship long in answering everything, turning in a circle of about
+	# their own length on twin screws and twin rudders (Warship)
+	"torpedo_boat": [1.3, 1.4, 1.2, 1.8, 1.3, 2.4, 0.95, 0.30, 0.5],
+	"torpedo_boat_csat": [1.3, 1.4, 1.2, 1.8, 1.3, 2.4, 0.95, 0.30, 0.5],
+	"cruiser": [0.45, 0.8, 3.0, 4.5, 2.5, 0.9, 0.7, 0.22, 0.4],
+	"cruiser_csat": [0.45, 0.8, 3.0, 4.5, 2.5, 0.9, 0.7, 0.22, 0.4],
+	"battleship": [0.32, 0.7, 3.8, 5.5, 3.0, 0.7, 0.6, 0.18, 0.35],
+	"battleship_csat": [0.32, 0.7, 3.8, 5.5, 3.0, 0.7, 0.6, 0.18, 0.35],
 }
 
 var _sway := 0.0  # how fast she's sliding sideways through the water (m/s, + to her left)
@@ -4792,6 +4818,8 @@ func _view_process(dt: float) -> void:
 		elevation.x = _elev_v
 		if _vm.elev.rotation != elevation:
 			_vm.elev.rotation = elevation
+	if _vm and not _vm.turrets.is_empty() and shown:
+		Warship.lay_turrets(self, _vm, _elev_v)
 	if rotor:
 		# flight rpm in the air and whenever the crew have her wound up on the
 		# ground (about to lift, troops getting out); ground idle otherwise
