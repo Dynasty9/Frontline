@@ -866,7 +866,7 @@ func _build_menu() -> void:
 func _menu_context() -> void:
 	if _menu_clock == null:
 		return
-	_menu_clock.text = "T+%02d:%02d" % [int(world.time / 60.0), int(world.time) % 60]
+	_menu_clock.text = "T+" + UiKit.clock(world.time)
 	var what: String = String(world.mission_info.get("op", world.mission_info.get("title", ""))) if not world.mission_info.is_empty() else "Battle"
 	var side: String = Defs.TEAM_NAMES[world.local_team] if world.local_team >= 0 else "Observer"
 	_menu_ctx.text = ("%s · %s" % [what, side]).to_upper()
@@ -1388,10 +1388,8 @@ func inspect(e: Entity) -> void:
 ## A line in the message log (L), and (`toast`) a notification top right.
 func add_message(kind: String, text: String, toast := true) -> void:
 	var col: Color = MSG_COLORS.get(kind, Color.WHITE)
-	var mins := int(world.time / 60.0)
-	var secs := int(world.time) % 60
 	var clean := text.replace("[", "(").replace("]", ")") if kind == "chat" else text
-	var line := "[color=#%s][code]%02d:%02d[/code][/color]  [color=#%s]%s[/color]" % [UiKit.FAINT.to_html(false), mins, secs, col.to_html(false), clean]
+	var line := "[color=#%s][code]%s[/code][/color]  [color=#%s]%s[/color]" % [UiKit.FAINT.to_html(false), UiKit.clock(world.time), col.to_html(false), clean]
 	_msgs.append(line)
 	if _msgs.size() > 120:
 		_msgs.pop_front()
