@@ -495,7 +495,7 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 		_dirty[key] = true  # (one still to be built is built without it)
 	var kind: String = e[0]
 	world.stat("decor_down")
-	# the piece itself falls under physics, made with the chunk tools of its
+	# the piece itself falls under physics, built from chunk tools of its
 	# own (a chunk part built keeps its own, and goes on from where it was)
 	if world.phys:
 		var keep_bake := _bake

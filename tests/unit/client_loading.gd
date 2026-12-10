@@ -126,7 +126,7 @@ func test_a_joining_players_street_furniture_is_built_as_it_goes() -> void:
 	later.free()
 
 	# A bench knocked down while its chunk is part built: the chunk goes on
-	# where it was (the fallen piece is made with tools of its own), and is
+	# where it was (the fallen piece is built from tools of its own), and is
 	# built again without it once it's whole. One knocked down in a chunk not
 	# yet begun is simply left out when its turn comes.
 	var hit := Decor.new()
