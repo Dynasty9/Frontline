@@ -155,10 +155,24 @@ func apply_preset(p: String, persist := true) -> void:
 	for k in PRESETS[p]:
 		v[k] = PRESETS[p][k]
 	v.light_probes = mini(int(PROBE_PRESETS.get(p, 2)), 1) if OS.has_feature("web") else int(PROBE_PRESETS.get(p, 2))
+	if persist:
+		v.scale = minf(float(v.scale), dense_scale())
 	apply_global()
 	if persist:
 		save()
 	changed.emit()
+
+
+## The render scale a player's preset starts at on a Retina screen: half, so a
+## Mac draws its battle in as many pixels as a PC with the same size of window
+## (macOS doubles every point, and at full scale a MacBook's graphics chip
+## filled four times a PC's pixels: 10 frames a second on High where half
+## scale holds 30), upscaled to the screen. 1 elsewhere. The player can raise
+## it again (Render scale); a test run's preset keeps its own.
+static func dense_scale() -> float:
+	if not OS.has_feature("macos") or DisplayServer.get_name() == "headless":
+		return 1.0
+	return 0.5 if DisplayServer.screen_get_scale(DisplayServer.window_get_current_screen()) >= 1.75 else 1.0
 
 
 ## Effect density multiplier for particle systems.
@@ -265,27 +279,29 @@ func _set_scale(vp: Viewport, sc: float) -> void:
 	vp.scaling_3d_scale = sc
 	var up := 0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else int(v.upscaler)
 	if up == 2:
-		# FSR 2 brings its own temporal AA (and so does MetalFX's temporal one)
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if metalfx(true) else Viewport.SCALING_3D_MODE_FSR2
+		# FSR 2 brings its own temporal AA (MetalFX's temporal upscaler isn't
+		# used in its place: it smeared moving men into streaks, and at half a
+		# Retina screen's scale it hung the game)
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	elif up == 1 and sc < 0.99:
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if metalfx(false) else Viewport.SCALING_3D_MODE_FSR
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if metalfx() else Viewport.SCALING_3D_MODE_FSR
 	else:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 
 
-## Whether a Mac's own upscaler (Apple's MetalFX, `temporal` or spatial) takes
-## FSR's place: drawn by the Mac's graphics chip in hardware made for it, it
-## costs a fraction of FSR's compute passes there. (FL_NO_METALFX=1: FSR all
-## the same, to compare.)
+## The Upscaler setting's names, as this computer has them.
 static func upscaler_labels() -> Array:
-	return ["Bilinear", "Apple MetalFX spatial" if metalfx(false) else LABELS.upscaler[1], "Apple MetalFX temporal" if metalfx(true) else LABELS.upscaler[2]]
+	return ["Bilinear", "Apple MetalFX" if metalfx() else LABELS.upscaler[1], LABELS.upscaler[2]]
 
 
-static func metalfx(temporal: bool) -> bool:
+## Whether a Mac's own upscaler (Apple's MetalFX, spatial: made for its
+## graphics chips) takes FSR 1's place. (FL_NO_METALFX=1: FSR 1 all the same,
+## to compare.)
+static func metalfx() -> bool:
 	if RenderingServer.get_current_rendering_driver_name() != "metal" or OS.has_environment("FL_NO_METALFX"):
 		return false
 	var rd := RenderingServer.get_rendering_device()
-	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_METALFX_TEMPORAL if temporal else RenderingDevice.SUPPORTS_METALFX_SPATIAL)
+	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL)
 
 
 ## Each volume slider sets its bus. The slider is squared on the way to
