@@ -8,6 +8,7 @@ extends RefCounted
 ## menu never name one: they load these by path, through here.
 
 const WORLD := "res://scripts/game/core/world.gd"
+const TERRAIN := "res://scripts/game/map/terrain.gd"
 const FIELD_MANUAL := "res://scripts/ui/field_manual.gd"
 const STATS_PANEL := "res://scripts/ui/stats_panel.gd"
 

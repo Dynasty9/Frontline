@@ -855,6 +855,15 @@ func _on_game_start(s: Dictionary) -> void:
 			await get_tree().process_frame
 		if not is_instance_valid(cur):
 			return
+		# The battle's biome noise, on a worker while the loading screen draws
+		# (most of a second of the frame that sets the world up otherwise)
+		var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
+		while terrain_script.call("biome_later", s):
+			await get_tree().process_frame
+			if not is_instance_valid(cur):
+				while terrain_script.call("biome_later", s):
+					OS.delay_msec(5)  # (nothing left running on a worker)
+				return
 		cur.set_stage("Surveying the ground", 0.14)
 	if menu:
 		menu.visible = false
