@@ -131,10 +131,10 @@ func _row(e: Dictionary) -> Control:
 	var date := UiKit.mono_label(String(e.date), 12, UiKit.DIM)
 	date.custom_minimum_size.x = 140
 	h.add_child(date)
-	var name := UiKit.caps(String(e.what), 13, UiKit.TEXT, 600)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.clip_text = true
-	h.add_child(name)
+	var what := UiKit.caps(String(e.what), 13, UiKit.TEXT, 600)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	what.clip_text = true
+	h.add_child(what)
 	var who := UiKit.label(String(e.who), 12, UiKit.DIM)
 	who.custom_minimum_size.x = 220
 	who.clip_text = true

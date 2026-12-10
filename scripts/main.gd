@@ -2349,8 +2349,8 @@ func stop_replay_sim() -> void:
 ## be made again) goes too.
 func _forget_watched(folder: String) -> void:
 	var kept: Array = []
-	for name in DirAccess.get_directories_at(WATCHED_DIR):
-		var path := WATCHED_DIR.path_join(name)
+	for dir: String in DirAccess.get_directories_at(WATCHED_DIR):
+		var path := WATCHED_DIR.path_join(dir)
 		if path == folder:
 			_remove_folder(path)
 		else:
@@ -2361,8 +2361,8 @@ func _forget_watched(folder: String) -> void:
 
 
 static func _remove_folder(path: String) -> void:
-	for name in DirAccess.get_files_at(path):
-		DirAccess.remove_absolute(path.path_join(name))
+	for file: String in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
 	DirAccess.remove_absolute(path)
 
 

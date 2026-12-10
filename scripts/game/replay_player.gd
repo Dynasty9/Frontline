@@ -306,7 +306,7 @@ func _refresh() -> void:
 	if sequence < 0 and not manifest.chunks.is_empty():
 		if manifest.get("status") != "live" and not await _download_recording():
 			return
-		await seek(maxf(0, float(manifest.duration) - 1) if manifest.get("status") == "live" and not resim else 0)
+		await seek(maxf(0.0, float(manifest.duration) - 1.0) if manifest.get("status") == "live" and not resim else 0.0)
 
 
 func _download_recording() -> bool:
@@ -316,10 +316,10 @@ func _download_recording() -> bool:
 	download_progress.show()
 	for button in playback_buttons:
 		button.disabled = true
-	var total: int = manifest.chunks.size()
+	var parts: int = manifest.chunks.size()
 	var bytes := 0
-	for i in total:
-		label.text = "Loading replay · %d / %d parts" % [i, total]
+	for i in parts:
+		label.text = "Loading replay · %d / %d parts" % [i, parts]
 		var path := "/chunks/%d" % i
 		var body := await fetch_json(path)
 		bytes += JSON.stringify(body).length()
@@ -332,7 +332,7 @@ func _download_recording() -> bool:
 			return false
 		# Keep compressed data; only the current part is expanded during playback.
 		downloaded[path] = body
-		download_progress.value = 100.0 * (i + 1) / total
+		download_progress.value = 100.0 * (i + 1) / parts
 		await get_tree().process_frame
 	busy = false
 	slider.editable = true

@@ -567,7 +567,7 @@ func _plan(n: int) -> Dictionary:
 	var cap := 26 + 6 * (players - 1)
 	while budget > 0 and tries < 200 and groups.size() < cap:
 		tries += 1
-		var opts := buy.filter(func(b: Dictionary) -> bool: return int(b.from) <= n and int(b.pts) <= budget)
+		var opts := buy.filter(func(o: Dictionary) -> bool: return int(o.from) <= n and int(o.pts) <= budget)
 		if opts.is_empty():
 			break
 		var b: Dictionary = opts[rng.randi() % opts.size()]
@@ -1075,7 +1075,10 @@ func _outposts(d: MissionDirector) -> void:
 				o.ptext = "held"
 		else:
 			var gone: bool = fb == null or not is_instance_valid(fb) or fb.gone
-			d.world.send_msg(d.side, "alert", ("Outpost %s has been razed." % op.name) if gone else ("Outpost %s has fallen. Take it back: it pays, heals and guards the %s lane." % [op.name, String(LANE_NAMES[int(op.lane)]).to_lower()]), null if gone else fb.position)
+			var at: Variant = null  # (where to look: nowhere, once it's razed)
+			if not gone:
+				at = fb.position
+			d.world.send_msg(d.side, "alert", ("Outpost %s has been razed." % op.name) if gone else ("Outpost %s has fallen. Take it back: it pays, heals and guards the %s lane." % [op.name, String(LANE_NAMES[int(op.lane)]).to_lower()]), at)
 			if not o.is_empty():
 				o.state = MissionDirector.FAILED
 				o.ptext = "lost"
