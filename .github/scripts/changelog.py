@@ -89,6 +89,23 @@ def read_entry(path: Path) -> dict:
         "layout_comparison": None,
         "path": path,
     }
+    problems = _field_problems(entry, slug)
+    entry["screenshots"] = _screenshots(meta, path, slug, problems)
+    entry["videos"] = _videos(meta, path, slug, problems)
+    entry["comparisons"] = _comparisons(meta, path, slug, problems)
+    unreleased = path.parent.resolve() == UNRELEASED.resolve()
+    if unreleased and "layout_comparison" in meta:
+        problems.append("layout_comparison is no longer shown to players: put changelog layout reviews in the pull request")
+    entry["layout_comparison"] = _layout_comparison(meta, path, slug, problems)
+    if unreleased:
+        problems += lead_problems(entry, unreleased)
+    if problems:
+        raise EntryError(f"{rel(path)}:\n  - " + "\n  - ".join(problems))
+    return entry
+
+
+def _field_problems(entry: dict, slug: str) -> list[str]:
+    """What is wrong with an entry's file name, title, summary and kind."""
     problems = []
     if not SLUG.match(slug):
         problems.append("the file name must be lower-case words joined by hyphens, like fire-and-smoke.md")
@@ -98,6 +115,12 @@ def read_entry(path: Path) -> dict:
         problems.append("summary is required, at most 320 characters")
     if entry["kind"] not in KINDS:
         problems.append(f"kind must be one of {', '.join(KINDS)}")
+    return problems
+
+
+def _screenshots(meta: dict, path: Path, slug: str, problems: list[str]) -> list[dict]:
+    """The entry's screenshots; what is wrong with them goes in problems."""
+    screenshots = []
     for s in meta.get("screenshots", []):
         f = path.parent / slug / str(s.get("file", ""))
         if not s.get("file") or not f.is_file():
@@ -107,7 +130,13 @@ def read_entry(path: Path) -> dict:
             problems.append(f"{f.name}: screenshots are .jpg, .png or .webp")
         if f.stat().st_size > MAX_IMAGE:
             problems.append(f"{f.name} is {f.stat().st_size // 1000} KB: keep screenshots under {MAX_IMAGE // 1000} KB (a JPEG at quality 80)")
-        entry["screenshots"].append({"file": f.name, "caption": str(s.get("caption", "")).strip()})
+        screenshots.append({"file": f.name, "caption": str(s.get("caption", "")).strip()})
+    return screenshots
+
+
+def _videos(meta: dict, path: Path, slug: str, problems: list[str]) -> list[dict]:
+    """The entry's clips, each with its poster and caption."""
+    out = []
     videos = meta.get("videos", [])
     if not isinstance(videos, list) or any(not isinstance(v, dict) for v in videos):
         problems.append("videos must use [[videos]] tables")
@@ -127,7 +156,13 @@ def read_entry(path: Path) -> dict:
         media["caption"] = str(v.get("caption", "")).strip()
         if not media["caption"]:
             problems.append("videos need a caption describing what the clip shows")
-        entry["videos"].append(media)
+        out.append(media)
+    return out
+
+
+def _comparisons(meta: dict, path: Path, slug: str, problems: list[str]) -> list[dict]:
+    """The entry's before and after picture pairs."""
+    out = []
     comparisons = meta.get("comparisons", [])
     if not isinstance(comparisons, list) or any(not isinstance(c, dict) for c in comparisons):
         problems.append("comparisons must use [[comparisons]] tables")
@@ -153,33 +188,31 @@ def read_entry(path: Path) -> dict:
         pair["caption"] = str(c.get("caption", "")).strip()
         if not pair["caption"]:
             problems.append("comparisons need a caption saying what changed between the two pictures")
-        entry["comparisons"].append(pair)
-    unreleased = path.parent.resolve() == UNRELEASED.resolve()
-    if unreleased and "layout_comparison" in meta:
-        problems.append("layout_comparison is no longer shown to players: put changelog layout reviews in the pull request")
+        out.append(pair)
+    return out
+
+
+def _layout_comparison(meta: dict, path: Path, slug: str, problems: list[str]) -> dict | None:
+    """An older entry's layout review pictures (new entries may not have them)."""
     layout = meta.get("layout_comparison")
-    if layout is not None:
-        if not isinstance(layout, dict):
-            problems.append("layout_comparison must be a table")
-        else:
-            for key in ["before", "after"]:
-                name = layout.get(key, "")
-                if not isinstance(name, str) or not name or any(c in name for c in "/\\:"):
-                    problems.append(f"layout_comparison {key} must be a local image filename")
-                    continue
-                image = path.parent / slug / name
-                if not image.is_file() or image.suffix.lower() not in IMAGE_EXT or image.stat().st_size > MAX_IMAGE:
-                    problems.append(f"layout_comparison {key} is missing, unsupported or oversized")
-            if layout.get("before") == layout.get("after"):
-                problems.append("layout_comparison needs two distinct images")
-            if not str(layout.get("caption", "")).strip():
-                problems.append("layout_comparison needs an explanatory caption")
-            entry["layout_comparison"] = {key: str(layout.get(key, "")) for key in ["before", "after", "caption"]}
-    if unreleased:
-        problems += lead_problems(entry, unreleased)
-    if problems:
-        raise EntryError(f"{rel(path)}:\n  - " + "\n  - ".join(problems))
-    return entry
+    if layout is None:
+        return None
+    if not isinstance(layout, dict):
+        problems.append("layout_comparison must be a table")
+        return None
+    for key in ["before", "after"]:
+        name = layout.get(key, "")
+        if not isinstance(name, str) or not name or any(c in name for c in "/\\:"):
+            problems.append(f"layout_comparison {key} must be a local image filename")
+            continue
+        image = path.parent / slug / name
+        if not image.is_file() or image.suffix.lower() not in IMAGE_EXT or image.stat().st_size > MAX_IMAGE:
+            problems.append(f"layout_comparison {key} is missing, unsupported or oversized")
+    if layout.get("before") == layout.get("after"):
+        problems.append("layout_comparison needs two distinct images")
+    if not str(layout.get("caption", "")).strip():
+        problems.append("layout_comparison needs an explanatory caption")
+    return {key: str(layout.get(key, "")) for key in ["before", "after", "caption"]}
 
 
 def lead_problems(entry: dict, unreleased: bool) -> list[str]:
