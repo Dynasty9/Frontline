@@ -287,6 +287,7 @@ var throw_kind := "frag"
 var mortar_rounds := 0
 var mortar_cd := 0.0
 var hit_dirt_t := 0.0
+var fire_flee_t := 0.0  # (host) not shouting about the heat again before then (SoldierReflexes.flee_fire)
 var _gy := 0.0
 var _gy_t := -1.0
 # the behaviour tree (see SoldierBrain)
@@ -1221,7 +1222,7 @@ func _alive(dt: float) -> void:
 		SoldierTask.RESUPPLY:
 			SoldierSupply.resupply_tick(self, dt)
 		SoldierTask.GRENADE_PICKUP:
-			_gpick_tick(dt)
+			SoldierReflexes.grenade_pickup_tick(self, dt)
 		SoldierTask.SMOTHER:
 			SoldierBrain.smother_tick(self, dt)
 		SoldierTask.GKICK:
@@ -2349,7 +2350,7 @@ func _action_done() -> void:
 		"pickup":
 			var g: Projectile = act_data.get("g")
 			if g and not g.gone and g.held_by == self:
-				var tp := _rethrow_target(g)
+				var tp := SoldierSpecialWeapons.rethrow_target(self, g)
 				_begin_action("rethrow", 0.3, {"g": g, "pos": tp})
 		"rethrow":
 			var g: Projectile = act_data.get("g")
@@ -2380,249 +2381,7 @@ func _action_done() -> void:
 					task = SoldierTask.PILOT
 
 
-func _rethrow_target(g: Projectile) -> Vector3:
-	var src: Entity = world.entity(g.thrower_id)
-	if src and not src.gone and src.team != team:
-		return src.position
-	if squad:
-		var lk: Dictionary = squad.last_known_near(position, 30.0, 10.0)
-		if not lk.is_empty():
-			return lk.pos
-	return position + Defs.dir_of(rotation.y) * 18.0
-
-
-func _try_grenade() -> bool:
-	if frags <= 0 or world.time < grenade_cd or suppression > 70.0 or squad == null or squad.ambush or not may_fire():
-		return false
-	if is_moving():
-		return false
-	grenade_cd = world.time + 2.5
-	var best: Soldier = null
-	var best_n := 0
-	for k: Variant in squad.known.values():
-		var e: Variant = k.e
-		if not (e is Soldier) or e.gone or e.life != Life.ALIVE:
-			continue
-		if world.time - float(k.t) > 6.0:
-			continue
-		var d := Defs.flat(e.position - position).length()
-		if d < 9.0 or d > 27.0:
-			continue
-		var hidden: bool = not (e in vis_targets) or e.posture == Post.CROUCH or e.posture == Post.PRONE
-		if not hidden:
-			continue
-		var n := 1
-		if e.at_cover and e.cover_mat >= Cover.HARD:
-			n += 1  # behind sandbags or stone a rifle won't shift him: a grenade will
-		for o in world.soldiers_near(e.position, 4.0):
-			if o != e and o.team == e.team and o.life == Life.ALIVE:
-				n += 1
-		if n > best_n:
-			best_n = n
-			best = e
-	if best == null or world.rng.randf() > 0.3 + 0.12 * best_n:
-		return false
-	var d2 := Defs.flat(best.position - position).length()
-	var tp := best.position + Vector3(world.rng.randf_range(-1, 1), 0, world.rng.randf_range(-1, 1)) * d2 * 0.07
-	frags -= 1
-	grenade_cd = world.time + world.rng.randf_range(12.0, 20.0)
-	world.stat("frag_auto")
-	var ck := SoldierBrain.cook_time(self, best, d2)
-	if ck > 0.0:
-		# held after the spoon flies, so it goes off before they can throw it back
-		world.stat("frag_cooked")
-		_begin_action("cook", ck, {})
-		_queued_throw = {"pos": tp, "kind": "frag", "fuse": 3.4 - ck - 0.6}
-		if world.rng.randf() < 0.4:
-			say(_pick(Barks.COOK), true)
-		return true
-	_begin_action("throw", 0.6, {"pos": tp, "kind": "frag"})
-	say(line(Personality.FRAG, Barks.FRAG), true)
-	return true
-
-
 var _queued_throw: Dictionary = {}  # the throw that follows cooking it
-
-
-func _try_rocket() -> bool:
-	if rockets <= 0 or world.time < rocket_cd:
-		return false
-	if squad and squad.ambush:
-		return false
-	var tgt: Entity = null
-	for e: Variant in vis_targets:
-		if e is Vehicle and Defs.flat(e.position - position).length() < 75.0 and may_engage(e):
-			tgt = e
-			break
-	if tgt == null and squad:
-		# down in a trench or behind a wall he can't see it himself, but his mates
-		# have called it: he pops up, takes aim and fires
-		var eye := position + Vector3(0, 1.6 + _ground(), 0)
-		for k: Variant in squad.known.values():
-			var ke: Variant = k.e
-			if ke is Vehicle and not ke.gone and world.time - float(k.t) < 6.0 and Defs.flat(ke.position - position).length() < 70.0 and may_engage(ke):
-				if world.combat.clear_line(eye, ke.center_point(), get_exclude() + ke.get_exclude()):
-					tgt = ke
-					break
-	if tgt == null and forced_target is Structure and not forced_target.gone and Defs.flat(forced_target.position - position).length() < 60.0:
-		tgt = forced_target
-	if tgt == null:
-		return false
-	rockets -= 1
-	rocket_cd = world.time + 4.5
-	world.stat("rocket")
-	_begin_action("launch", 0.8, {"target": tgt})
-	say("RPG!" if team == 1 else "Rocket out! Backblast clear!", true)
-	return true
-
-
-## The man with the anti-aircraft launcher: an aircraft in reach, and he
-## shoulders it, waits for the seeker's tone and fires. One tube, a long
-## reload, a few missiles; never at anything on the ground.
-func _try_manpads() -> bool:
-	if manpads <= 0 or world.time < manpads_cd:
-		return false
-	manpads_cd = world.time + 0.5  # (he looks up again in half a second)
-	if squad and squad.ambush:
-		return false
-	var tgt: Entity = AirDefence.of(world).gunner_target(self)
-	if tgt == null or not may_engage(tgt):
-		return false
-	manpads -= 1
-	manpads_cd = world.time + AirDefence.MANPADS_RELOAD
-	_begin_action("launch", AirDefence.MANPADS_AIM, {"target": tgt, "aa": true})
-	say(_pick(Barks.MANPADS[1 if team == 1 else 0]), true)
-	return true
-
-
-func _try_drone() -> bool:
-	if drones_left <= 0 or world.time < drone_cd or drone_ctrl != null or not may_fire():
-		return false
-	drone_cd = world.time + 3.0
-	var tgt: Entity = world.rules.fpv_target(team, position, 230.0)
-	if tgt == null:
-		return false
-	drones_left -= 1
-	drone_cd = world.time + world.rng.randf_range(18.0, 26.0)
-	world.stat("drone_launch")
-	_begin_action("launch_drone", 1.4, {"target": tgt})
-	say("Drone up.", true)
-	return true
-
-
-func _try_melee() -> bool:
-	if world.time < melee_cd or wdef.is_empty():
-		return false
-	for e in world.soldiers_near(position, 1.9):
-		if e.team == team or e.team < 0 or e.life != Life.ALIVE or e.flinging:
-			continue
-		melee_cd = world.time + 1.4
-		world.stat("melee")
-		_begin_action("melee", 0.55, {"target": e})
-		return true
-	return false
-
-
-func _react_grenade(dive_only: bool) -> bool:
-	for g in world.projectiles:
-		if g.ptype != ProjectileKind.FRAG or g.held_by != null:
-			continue
-		var d := Defs.flat(g.position - position).length()
-		if d > 7.5:
-			continue
-		if seen_grenades.has(g.eid):
-			continue
-		if g.flying and g.fuse > 2.2 and d > 4.0:
-			continue
-		if seen_grenades.size() > 24:
-			seen_grenades.clear()  # old rounds are long gone
-		seen_grenades[g.eid] = true
-		say(line(Personality.GRENADE, Barks.GRENADE), true)
-		if not dive_only and d < 3.8 and g.fuse > 1.8 and g.thrown_back < 1 and suppression < 75.0 and world.rng.randf() < 0.25 and not wdef.is_empty():
-			task = SoldierTask.GRENADE_PICKUP
-			world.stat("grenade_pickup")
-			task_ent = g
-			stop_moving()
-			return true
-		_dive_from(g.position)
-		return true
-	return false
-
-
-func _dive_from(p: Vector3) -> void:
-	var d := Defs.flat(position - p)
-	dive_dir = d.normalized() if d.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-	_face_now(dive_dir)
-	dive_t = DIVE_SECONDS
-	act = Act.DIVE
-	world.stat("dive")
-	stop_moving()
-	at_cover = false
-	peek_up = false
-
-
-var _fire_flee_t := 0.0
-
-
-## Too close to a fire: he gets back out of the heat, shouting about it, and
-## finds somewhere else to fight from.
-func flee_fire(from: Vector3) -> void:
-	if life != Life.ALIVE or mounted != null or riding != null or task in _TASKS_CANT_FLEE or act == Act.DIVE:
-		return
-	if world.time < _fire_flee_t:
-		return
-	_fire_flee_t = world.time + 2.5
-	var away := Defs.flat(position - from)
-	away = away.normalized() if away.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-	var dest := world.nav.nearest_walkable(position + away * 7.0)
-	at_cover = false
-	peek_up = false
-	_clear_cover()
-	next_cover_eval = world.time + 2.0
-	go_to(dest, "slot", 2)
-	world.stat("fire_flee")
-	if world.rng.randf() < 0.4:
-		say(_pick(Barks.FIRE), true)
-
-
-func _react_drones() -> void:
-	for d: Variant in world.drones:
-		if d.team == team or d.dead:
-			continue
-		var dist := position.distance_to(d.position)
-		if dist > 45.0:
-			continue
-		if not heard_drones.has(d.eid):
-			if heard_drones.size() > 16:
-				heard_drones.clear()
-			heard_drones[d.eid] = true
-			say(_pick(Barks.DRONE), true)
-		if d.diving and dist < 9.0 and Defs.flat(d.target_pos - position).length() < 5.5 and world.rng.randf() < 0.8:
-			_dive_from(d.position)
-			return
-
-
-func _gpick_tick(dt: float) -> void:
-	var g := task_ent as Projectile
-	if g == null or g.gone or (g.held_by != null and g.held_by != self):
-		task = ""
-		return
-	if g.fuse < 0.7:
-		task = ""
-		_dive_from(g.position)
-		return
-	var to := Defs.flat(g.position - position)
-	act = Act.RUN
-	posture = Post.STAND
-	if to.length() < 0.9:
-		g.pick_up(self)
-		task = ""
-		_begin_action("pickup", 0.2, {"g": g})
-		return
-	var np := position + to.normalized() * minf(to.length(), 5.0 * dt)
-	if world.nav.can_step(position, np):
-		position = np
-	_face(to, dt, 14.0)
 
 
 func resupply(dt: float) -> void:
@@ -3802,7 +3561,7 @@ func _react_shells(dive_only: bool) -> bool:
 		say(line(Personality.INCOMING, Barks.INCOMING), d < 8.0)
 		suppression = minf(100.0, suppression + 20.0)
 		if d < 4.5 and not dive_only:
-			_dive_from(g.target)
+			SoldierReflexes.dive_from(self, g.target)
 			return true
 		hit_dirt_t = 2.5
 	return false
