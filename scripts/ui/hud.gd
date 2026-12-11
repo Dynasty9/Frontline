@@ -1206,6 +1206,34 @@ func show_intents() -> void:
 ## PINNED · DEF E4.
 func squad_state(sid: int, mem: Array) -> Dictionary:
 	var out := {"text": "Holding", "code": "HOLD", "col": UiKit.DIM, "glyph": "", "contact": false, "pinned": false, "wounded": 0, "low_ammo": false, "morale": -1, "mstate": 0, "vet": 0, "vet_p": -1.0}
+	var riding := _count_men(out, mem)
+	var o: Array = orders.get(sid, [])
+	if not o.is_empty():
+		_order_state(out, o)
+	var xo := intent_of(sid)
+	out["xo"] = String(xo[1]) if not xo.is_empty() else ""
+	if not xo.is_empty():
+		out.text = "XO · %s %s  ·  %s" % [String(INTENTS[String(xo[1])][0]), Defs.grid_ref(xo[2]), out.text]
+		out.code = "XO %s · %s" % [INTENT_CODES[String(xo[1])], out.code]
+	if riding:
+		out.text = "Mounted  ·  " + out.text
+		out.code = "MOUNTED · " + out.code
+	if out.pinned:
+		out.text = "PINNED  ·  " + out.text
+		out.code = "PINNED · " + out.code
+		out.col = UiKit.WARN
+	elif out.contact and not String(out.text).begins_with("Attacking"):
+		out.text = "In contact  ·  " + out.text
+		if not String(out.code).begins_with("CONTACT"):
+			out.code = "CONTACT · " + out.code
+		out.col = Color(1.0, 0.72, 0.42)
+	return out
+
+
+## Who in the squad is standing, down, riding, firing, pinned or short of
+## ammunition, into `out` (wounded, contact, pinned, low_ammo). Whether any
+## of them is riding.
+func _count_men(out: Dictionary, mem: Array) -> bool:
 	var alive := 0
 	var pinned := 0
 	var low := 0
@@ -1226,93 +1254,79 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 			low += 1
 	out.pinned = alive > 0 and pinned * 2 >= alive
 	out.low_ammo = alive > 0 and low * 2 >= alive
-	var o: Array = orders.get(sid, [])
-	if not o.is_empty():
-		var g := Defs.grid_ref(o[1])
-		out.code = {"move": "MOV ", "bound": "BOUND ", "ambush": "AMBUSH ", "assault": "ATK ", "defend": "DEF ", "build": "BUILD "}.get(String(o[0]), "") + g
-		out.code = {"retreat": "FALL BACK", "attack": "ENGAGE", "tunnel": "TUNNELS", "contact": "CONTACT", "displace": "DISPLACE", "dugout": "DUGOUT", "rout": "ROUTING"}.get(String(o[0]), out.code)
-		match String(o[0]):
-			"move":
-				out.text = "Moving to " + g
-				out.glyph = "move"
-				out.col = UiKit.TEXT
-			"bound":
-				out.text = "Bounding to " + g
-				out.glyph = "move"
-				out.col = UiKit.TEXT
-			"ambush":
-				out.text = "Ambush at " + g
-				out.glyph = "defend"
-				out.col = MapSymbols.ORDER_COLORS["defend"]
-			"assault":
-				out.text = "Attacking " + g
-				out.glyph = "assault"
-				out.col = MapSymbols.ORDER_COLORS["assault"]
-			"defend":
-				out.text = "Defending " + g
-				out.glyph = "defend"
-				out.col = MapSymbols.ORDER_COLORS["defend"]
-			"retreat":
-				out.text = "Falling back"
-				out.glyph = "retreat"
-				out.col = MapSymbols.ORDER_COLORS["retreat"]
-			"attack":
-				out.text = "Engaging target"
-				out.glyph = "fire"
-				out.col = MapSymbols.ORDER_COLORS["attack"]
-			"build":
-				out.text = "Building at " + g
-				out.glyph = "build"
-				out.col = MapSymbols.ORDER_COLORS["build"]
-			"tunnel":
-				out.text = "In the tunnels"
-				out.glyph = "tunnel"
-			"contact":
-				out.text = "Contact! Returning fire"
-				out.glyph = "fire"
-				out.col = Color(1.0, 0.72, 0.42)
-			"displace":
-				out.text = "Moving out of the shellfire"
-				out.glyph = "move"
-				out.col = Color(1.0, 0.72, 0.42)
-			"dugout":
-				out.text = "Sheltering in a dugout"
-				out.glyph = "defend"
-				out.col = Color(1.0, 0.72, 0.42)
-			"rout":
-				out.text = "ROUTING"
-				out.glyph = "retreat"
-				out.col = UiKit.BAD
-		if String(o[8]) == "withdraw":
-			out.text = "Breaking contact"
-			out.code = "BREAK CONTACT"
-		var pl: Variant = o[6]
-		if pl != null:
-			out.text = plan_text(pl)
-			out.code = plan_code(pl)
-		out.morale = int(o[7])
-		if o.size() > 10:
-			out.vet = int(o[9])
-			out.vet_p = float(o[10]) / 100.0
-		out.mstate = SquadBrain.state(float(o[7]), String(o[8]) == "rout") if int(o[7]) >= 0 else 0
-	var xo := intent_of(sid)
-	out["xo"] = String(xo[1]) if not xo.is_empty() else ""
-	if not xo.is_empty():
-		out.text = "XO · %s %s  ·  %s" % [String(INTENTS[String(xo[1])][0]), Defs.grid_ref(xo[2]), out.text]
-		out.code = "XO %s · %s" % [INTENT_CODES[String(xo[1])], out.code]
-	if riding:
-		out.text = "Mounted  ·  " + out.text
-		out.code = "MOUNTED · " + out.code
-	if out.pinned:
-		out.text = "PINNED  ·  " + out.text
-		out.code = "PINNED · " + out.code
-		out.col = UiKit.WARN
-	elif out.contact and not String(out.text).begins_with("Attacking"):
-		out.text = "In contact  ·  " + out.text
-		if not String(out.code).begins_with("CONTACT"):
-			out.code = "CONTACT · " + out.code
-		out.col = Color(1.0, 0.72, 0.42)
-	return out
+	return riding
+
+
+## What the squad was told to do, into `out`: the words, the code, the glyph
+## and colour; its plan, morale and veterancy from the same order.
+func _order_state(out: Dictionary, o: Array) -> void:
+	var g := Defs.grid_ref(o[1])
+	out.code = {"move": "MOV ", "bound": "BOUND ", "ambush": "AMBUSH ", "assault": "ATK ", "defend": "DEF ", "build": "BUILD "}.get(String(o[0]), "") + g
+	out.code = {"retreat": "FALL BACK", "attack": "ENGAGE", "tunnel": "TUNNELS", "contact": "CONTACT", "displace": "DISPLACE", "dugout": "DUGOUT", "rout": "ROUTING"}.get(String(o[0]), out.code)
+	match String(o[0]):
+		"move":
+			out.text = "Moving to " + g
+			out.glyph = "move"
+			out.col = UiKit.TEXT
+		"bound":
+			out.text = "Bounding to " + g
+			out.glyph = "move"
+			out.col = UiKit.TEXT
+		"ambush":
+			out.text = "Ambush at " + g
+			out.glyph = "defend"
+			out.col = MapSymbols.ORDER_COLORS["defend"]
+		"assault":
+			out.text = "Attacking " + g
+			out.glyph = "assault"
+			out.col = MapSymbols.ORDER_COLORS["assault"]
+		"defend":
+			out.text = "Defending " + g
+			out.glyph = "defend"
+			out.col = MapSymbols.ORDER_COLORS["defend"]
+		"retreat":
+			out.text = "Falling back"
+			out.glyph = "retreat"
+			out.col = MapSymbols.ORDER_COLORS["retreat"]
+		"attack":
+			out.text = "Engaging target"
+			out.glyph = "fire"
+			out.col = MapSymbols.ORDER_COLORS["attack"]
+		"build":
+			out.text = "Building at " + g
+			out.glyph = "build"
+			out.col = MapSymbols.ORDER_COLORS["build"]
+		"tunnel":
+			out.text = "In the tunnels"
+			out.glyph = "tunnel"
+		"contact":
+			out.text = "Contact! Returning fire"
+			out.glyph = "fire"
+			out.col = Color(1.0, 0.72, 0.42)
+		"displace":
+			out.text = "Moving out of the shellfire"
+			out.glyph = "move"
+			out.col = Color(1.0, 0.72, 0.42)
+		"dugout":
+			out.text = "Sheltering in a dugout"
+			out.glyph = "defend"
+			out.col = Color(1.0, 0.72, 0.42)
+		"rout":
+			out.text = "ROUTING"
+			out.glyph = "retreat"
+			out.col = UiKit.BAD
+	if String(o[8]) == "withdraw":
+		out.text = "Breaking contact"
+		out.code = "BREAK CONTACT"
+	var pl: Variant = o[6]
+	if pl != null:
+		out.text = plan_text(pl)
+		out.code = plan_code(pl)
+	out.morale = int(o[7])
+	if o.size() > 10:
+		out.vet = int(o[9])
+		out.vet_p = float(o[10]) / 100.0
+	out.mstate = SquadBrain.state(float(o[7]), String(o[8]) == "rout") if int(o[7]) >= 0 else 0
 
 
 ## A squad's part in an attack plan, as a code.
