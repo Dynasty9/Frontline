@@ -4352,7 +4352,20 @@ func _build_model() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant
 	var bags: Array = []
-	var works_keep: Array = []
+	_draw_parts(rng, bags)
+	var works_keep := _model_of_kind(rng, bags)
+	if not bags.is_empty():
+		SandbagWalls.lay(self, bags, rng)
+	_merge_model(works_keep, own_lod)
+	if share > 0 and not share_before.is_empty():
+		_share_keep(share, share_before, share_children)
+	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
+
+
+## (_build_model) The plain parts drawn as boxes, for the kinds that have no
+## model of their own for them: sandbag runs set aside in `bags`, a house
+## wall's masonry noted for its stains and crown.
+func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
 	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
@@ -4402,6 +4415,12 @@ func _build_model() -> void:
 				_bx(pp, ps, col, p.r, true)
 			continue
 		_bx(p.p, p.s, col, p.r, skind != StructureKind.FLOOR)
+
+
+## (_build_model) The model of the kind itself; returns what the works
+## models want kept out of the merge.
+func _model_of_kind(rng: RandomNumberGenerator, bags: Array) -> Array:
+	var works_keep: Array = []
 	var tc := _flag_color()
 	match skind:
 		StructureKind.STONE_FORD:
@@ -4409,14 +4428,7 @@ func _build_model() -> void:
 		StructureKind.LOW_WALL:
 			_model_low_wall(rng)
 		StructureKind.TALL_WALL:
-			# a compound wall: cast in panels, capped, wire along the top
-			var p: Dictionary = parts[0]
-			var tk := _kit(rng)
-			var top := BuildingWalls.coping(tk, p.s.x, p.s.z, p.s.y, "concrete", p.color)
-			for sd: float in [-1.0, 1.0]:
-				BuildingWalls.joints(tk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, p.s.y, 2.0, p.color)
-			# new bright wire on some compounds, rusted brown on the older ones
-			BuildingWire.topping(tk, p.s.x, top, 1.0, 3, "clean" if rng.randf() < 0.5 else "rust")
+			_model_tall_wall(rng)
 		StructureKind.HOUSE_WALL:
 			HouseModel.walls(self, rng)
 		StructureKind.CHURCH:
@@ -4433,28 +4445,9 @@ func _build_model() -> void:
 			var lk := _kit(rng).at_point(Vector3(Vantage.roof_ladder_x(self), 0, size.z * 0.5 + 0.2))
 			BuildingRailing.wall_ladder(lk, size.y + 0.2, 0.75, rng)
 		StructureKind.RADAR:
-			# (the antenna turns on its pedestal: a piece of its own, see _view_process)
-			_spin = Node3D.new()
-			_spin.name = "Spin"
-			_spin.position = Vector3(0, Vantage.RADAR_DECK + Vantage.RADAR_HUT.y + 0.58, 0)
-			_spin.rotation.y = rng.randf() * TAU
-			model.add_child(_spin)
-			BuildingLandmarks.radar_mast(_kit(rng), BuildingKit.nodes(_spin, rng), rng)
+			_model_radar(rng)
 		StructureKind.RUBBLE:
-			# a heap of broken masonry over the boxes it covers with: where a
-			# house's wall came down (its colour index one up in size.y, see
-			# _rubble_of), what that wall was built of
-			var made := ""
-			var brick := Color(0.5, 0.29, 0.22)
-			var face: Variant = null
-			if size.y >= 1.0:
-				var hci := int(size.y) - 1
-				var hmat := BuildingMaterials.house(hci)
-				var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
-				made = BuildingMaterials.value(hmat, "finish", "")
-				brick = Mats.COMMON_BRICK if made == "render" else hcol
-				face = hcol if made == "render" else (null as Variant)
-			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
+			_model_rubble(rng)
 		StructureKind.FLOOR:
 			_model_floor(rng)
 		StructureKind.BRIDGE:
@@ -4473,14 +4466,7 @@ func _build_model() -> void:
 			# boxes, each load on its pallet, inside the boxes the parts give for cover
 			BuildingCargo.stack(_kit(rng), variant, rng)
 		StructureKind.CAR:
-			# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
-			# (variant 5: a farm's tractor, parked in its yard; 6 on, burnt out)
-			var civ_key: String = "tractor" if variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][_car_kind()]
-			if civ_key in VmCiv.KEYS:
-				_vehicle_model(civ_key, -1, eid, variant >= 6)
-			else:
-				var ck := VehicleModels.build_car(_car_kind(), parts[0].color, variant >= 6)
-				model.add_child(ck.root)
+			_model_car()
 		StructureKind.WRECK:
 			var kind := vk if vk != "" else ("tank" if variant % 2 == 0 else "old_tank")
 			_vehicle_model(kind, int(wreck_finish.get("team", -1)), int(wreck_finish.get("seed", eid)), wreck_finish.is_empty())
@@ -4501,13 +4487,7 @@ func _build_model() -> void:
 		StructureKind.RESEARCH:
 			BaseModels.research(self, rng, tc)
 		StructureKind.DEPOT:
-			# a side's headquarters: two containers either side of a yard under a
-			# net, the command post at the back of it, a barrier at the gate
-			# (BuildingDepot; they stand where its parts are)
-			var hoist := BuildingDepot.compound(_kit(rng), size if size.z > 5.0 else Vector3(17, 3, 11), team, tc, rng)
-			BuildingDepot.net(model, team)
-			_flag = _box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
-			_add_label(display_name(), 10.0)
+			_model_depot(rng, tc)
 		StructureKind.SANDBAGS:
 			WorksModels.apron(model, size.x * 0.5 + 0.25, 0.75)
 		StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.BARRICADE, StructureKind.AMMO_CACHE, StructureKind.CAMO_NET:
@@ -4540,27 +4520,17 @@ func _build_model() -> void:
 				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
 			WorksModels.tower(model, rng, bags)
 		StructureKind.HELIPAD:
-			# a forward helipad (BuildingAirfield): the pad laid to the ground
-			# under it, its markings and edge lights, the windsock, the fuel
-			# and the fire point
-			var ground := Callable()
-			if world != null and not world.terrain.landform.heights.is_empty():
-				var site := Transform3D(Basis(Vector3.UP, yaw), position)
-				var land: Landform = world.terrain.landform
-				var foot_y := position.y
-				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
-			var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
-			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
-			# its flag hangs from the halyard as cloth, out with the wind as the
-			# windsock flies (the halyard runs 6 cm off the pole)
-			var downwind := Vector3(wind.x, 0, wind.z).normalized()
-			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
+			_model_helipad(rng, tc)
 		StructureKind.TUNNEL:
 			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
 			var hang := WorksModels.tunnel_mouth(model, rng)
 			_flag = _box(hang, Vector3(0.5, 0.3, 0.03), tc)
-	if not bags.is_empty():
-		SandbagWalls.lay(self, bags, rng)
+	return works_keep
+
+
+## (_build_model) Skinned, baked and merged into as few meshes as will do,
+## what moves or lies apart kept out; a side's own works get a distant mesh.
+func _merge_model(works_keep: Array, own_lod: bool) -> void:
 	var stage_at := Time.get_ticks_usec() if _debug_slow else 0
 	_skin(model)
 	if stage_at:
@@ -4605,10 +4575,89 @@ func _build_model() -> void:
 		for e: Array in lods:
 			ModelLod.distant_later(e[0], FORT_LOD, e[1])
 	Mats.keep_flat = false
-	if share > 0 and not share_before.is_empty():
-		_share_keep(share, share_before, share_children)
-	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
 
+
+## A compound wall: cast in panels, capped, wire along the top.
+func _model_tall_wall(rng: RandomNumberGenerator) -> void:
+	# a compound wall: cast in panels, capped, wire along the top
+	var p: Dictionary = parts[0]
+	var tk := _kit(rng)
+	var top := BuildingWalls.coping(tk, p.s.x, p.s.z, p.s.y, "concrete", p.color)
+	for sd: float in [-1.0, 1.0]:
+		BuildingWalls.joints(tk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, p.s.y, 2.0, p.color)
+	# new bright wire on some compounds, rusted brown on the older ones
+	BuildingWire.topping(tk, p.s.x, top, 1.0, 3, "clean" if rng.randf() < 0.5 else "rust")
+
+
+## The radar mast, its antenna on a piece of its own that turns.
+func _model_radar(rng: RandomNumberGenerator) -> void:
+	# (the antenna turns on its pedestal: a piece of its own, see _view_process)
+	_spin = Node3D.new()
+	_spin.name = "Spin"
+	_spin.position = Vector3(0, Vantage.RADAR_DECK + Vantage.RADAR_HUT.y + 0.58, 0)
+	_spin.rotation.y = rng.randf() * TAU
+	model.add_child(_spin)
+	BuildingLandmarks.radar_mast(_kit(rng), BuildingKit.nodes(_spin, rng), rng)
+
+
+## A heap of broken masonry where a house's wall came down.
+func _model_rubble(rng: RandomNumberGenerator) -> void:
+	# a heap of broken masonry over the boxes it covers with: where a
+	# house's wall came down (its colour index one up in size.y, see
+	# _rubble_of), what that wall was built of
+	var made := ""
+	var brick := Color(0.5, 0.29, 0.22)
+	var face: Variant = null
+	if size.y >= 1.0:
+		var hci := int(size.y) - 1
+		var hmat := BuildingMaterials.house(hci)
+		var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
+		made = BuildingMaterials.value(hmat, "finish", "")
+		brick = Mats.COMMON_BRICK if made == "render" else hcol
+		face = hcol if made == "render" else (null as Variant)
+	BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
+
+
+## A parked car (or a farm's tractor), burnt out from variant 6 on.
+func _model_car() -> void:
+	# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
+	# (variant 5: a farm's tractor, parked in its yard; 6 on, burnt out)
+	var civ_key: String = "tractor" if variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][_car_kind()]
+	if civ_key in VmCiv.KEYS:
+		_vehicle_model(civ_key, -1, eid, variant >= 6)
+	else:
+		var ck := VehicleModels.build_car(_car_kind(), parts[0].color, variant >= 6)
+		model.add_child(ck.root)
+
+
+## A side's headquarters: containers round a yard under a net.
+func _model_depot(rng: RandomNumberGenerator, tc: Color) -> void:
+	# a side's headquarters: two containers either side of a yard under a
+	# net, the command post at the back of it, a barrier at the gate
+	# (BuildingDepot; they stand where its parts are)
+	var hoist := BuildingDepot.compound(_kit(rng), size if size.z > 5.0 else Vector3(17, 3, 11), team, tc, rng)
+	BuildingDepot.net(model, team)
+	_flag = _box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
+	_add_label(display_name(), 10.0)
+
+
+## A forward helipad laid to the ground, its flag out with the wind.
+func _model_helipad(rng: RandomNumberGenerator, tc: Color) -> void:
+	# a forward helipad (BuildingAirfield): the pad laid to the ground
+	# under it, its markings and edge lights, the windsock, the fuel
+	# and the fire point
+	var ground := Callable()
+	if world != null and not world.terrain.landform.heights.is_empty():
+		var site := Transform3D(Basis(Vector3.UP, yaw), position)
+		var land: Landform = world.terrain.landform
+		var foot_y := position.y
+		ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
+	var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
+	var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
+	# its flag hangs from the halyard as cloth, out with the wind as the
+	# windsock flies (the halyard runs 6 cm off the pole)
+	var downwind := Vector3(wind.x, 0, wind.z).normalized()
+	_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
 
 ## A low wall's model (_build_model).
 func _model_low_wall(rng: RandomNumberGenerator) -> void:
