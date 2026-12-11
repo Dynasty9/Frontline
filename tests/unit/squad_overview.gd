@@ -30,7 +30,7 @@ func test_squad_overview_caches_live_wounded_and_lost_status_without() -> void:
 	assert(overlay._sel_sids.has(7))
 	var squad := Squad.new()
 	squad.members = members.duplicate()
-	assert(squad.has_alive_members() == not squad.alive_members().is_empty())
+	assert(squad.has_alive_members() == (not squad.alive_members().is_empty()))
 	for s in members: s.life = Soldier.Life.DEAD
 	assert(not squad.has_alive_members())
 	members[1].life = Soldier.Life.DOWNED

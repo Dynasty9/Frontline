@@ -43,10 +43,10 @@ func tick(dt: float) -> void:
 			by_sid[s.sid] = []
 		by_sid[s.sid].append(s)
 	var seen := {}
-	for sid in by_sid:
+	for sid: Variant in by_sid:
 		var mem: Array = by_sid[sid]
 		var alive := false
-		for s in mem:
+		for s: Variant in mem:
 			if s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DOWNED:
 				alive = true
 				break
@@ -65,7 +65,7 @@ func tick(dt: float) -> void:
 		elif v.health_frac() < 0.4:
 			va = "BADLY DAMAGED"
 		_note("veh:%d" % v.eid, va, now, seen)
-	for k in _since.keys():
+	for k: Variant in _since.keys():
 		if not seen.has(k):
 			_since.erase(k)
 	queue_redraw()
@@ -84,11 +84,11 @@ func _note(key: String, alarm: String, now: int, seen: Dictionary) -> void:
 func current() -> Array:
 	var now := Time.get_ticks_msec()
 	var out := []
-	for k in _since:
+	for k: Variant in _since:
 		var age := (now - int(_since[k][1])) / 1000.0
 		if age < SHOW_S:
 			out.append([String(k), String(_since[k][0]), age])
-	out.sort_custom(func(a, b) -> bool: return float(a[2]) < float(b[2]))
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[2]) < float(b[2]))
 	return out.slice(0, MAX_ROWS)
 
 
@@ -99,7 +99,7 @@ func _draw() -> void:
 		return
 	var w := hud.world
 	var y := 0.0
-	for it in current():
+	for it: Variant in current():
 		var parts := String(it[0]).split(":")
 		var kind := parts[0]
 		var id := int(parts[1])
@@ -125,7 +125,7 @@ func _draw() -> void:
 			sym = MapSymbols.squad_symbol(mem)
 			mine = w.input.is_mine(mem[0])
 		else:
-			var v = w.entity(id)
+			var v := w.entity(id)
 			if v == null or not (v is Vehicle):
 				continue
 			nm = String(v.display_name())
@@ -144,7 +144,7 @@ func _draw() -> void:
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mb := ev as InputEventMouseButton
-		for r in _rows:
+		for r: Variant in _rows:
 			if (r[0] as Rect2).has_point(mb.position):
 				hud.orbat._pick(String(r[1]), int(r[2]), bool(r[3]), mb.shift_pressed, mb.double_click)
 				accept_event()

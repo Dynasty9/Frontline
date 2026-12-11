@@ -9,6 +9,10 @@ const config: StorybookConfig = {
   framework: "@storybook/react-vite",
   staticDirs: ["../public"],
   core: { disableTelemetry: true },
+  // Storybook bundles every story's components into its preview (and the
+  // changelog's release notes with them), so its chunks run past Vite's usual
+  // 500 kB; the site's own build keeps its limit in vite.config.ts.
+  viteFinal: (vite) => ({ ...vite, build: { ...vite.build, chunkSizeWarningLimit: 2000 } }),
 }
 
 export default config

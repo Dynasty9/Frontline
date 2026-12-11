@@ -337,7 +337,7 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 
 ## The house (its floor) that p is in, or null.
 static func house_at(w: World, p: Vector3) -> Structure:
-	for st in w.structures_near(p, 9.0, true):
+	for st: Variant in w.structures_near(p, 9.0, true):
 		if st.skind != StructureKind.FLOOR or st.gone:
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -st.yaw) * (p - st.position)
@@ -353,7 +353,7 @@ static func house_at(w: World, p: Vector3) -> Structure:
 static func openings(w: World, house: Structure) -> Array:
 	var out := []
 	var reach := maxf(house.size.x, house.size.z) * 0.5 + 1.5
-	for st in w.structures_near(house.position, reach):
+	for st: Variant in w.structures_near(house.position, reach):
 		var gap: bool = st.skind == StructureKind.RUBBLE
 		if st.gone or (not gap and (st.skind != StructureKind.HOUSE_WALL or st.wrecked or not (st.variant in _WALL_VARIANTS))):
 			continue
@@ -385,8 +385,8 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 static func _anyone_inside(s: Soldier, h: Structure) -> Soldier:
 	if s.squad == null:
 		return null
-	for k in s.squad.known.values():
-		var e = k.e
+	for k: Variant in s.squad.known.values():
+		var e: Variant = k.e
 		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and s.world.time - float(k.t) < 30.0 and house_at(s.world, e.position) == h:
 			return e
 	return null
@@ -404,7 +404,7 @@ static func can_breach(s: Soldier) -> bool:
 	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var mine := house_at(s.world, s.position)
-	for contact in s.squad.building_contacts():
+	for contact: Variant in s.squad.building_contacts():
 		var e: Soldier = contact[0]
 		var h: Structure = contact[1]
 		if not is_instance_valid(e) or not is_instance_valid(h) or e.gone or h.gone or e.life != Soldier.Life.ALIVE:
@@ -415,7 +415,7 @@ static func can_breach(s: Soldier) -> bool:
 			continue
 		var best := []
 		var bd := 1e9
-		for o in openings(s.world, h):
+		for o: Variant in openings(s.world, h):
 			var dd := Defs.flat(_stack_spot(s, o) - s.position).length() + (0.0 if o[3] else 3.0)
 			if dd < bd:
 				bd = dd

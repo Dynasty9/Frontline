@@ -277,7 +277,7 @@ void fragment() {
 				// Keep the intact finish and the brick/mortar construction untouched.
 				// Where the fire and the water did most (under the break, round
 				// the windows, into the corners) the wall says in its vertex
-				// colours' alpha (Structure._ruin_lining): 1 left alone. How
+				// colours' alpha (RuinWalls.build_lining): 1 left alone. How
 				// black the smoke left it is in their colour, the paint darkened.
 				vec2 edge_uv = uv + vec2(tnoise(uv * 1.7 + off), tnoise(uv * 2.1 + off + 9.2)) * 0.18;
 				float flakes = (tnoise(edge_uv * 5.7 + off) - 0.5) * 0.18;
@@ -789,7 +789,7 @@ void fragment() {
 		col = texture(photo_color, uv + off * 0.03).rgb * col_a / max(photo_mean, vec3(0.01));
 		if (top_dust > 0.0) {
 			// A ruin's broken brick, laid course by course on the photograph's
-			// own joints (Structure._ruin_bond). Its long faces are the
+			// own joints (RuinWalls.crown_bond). Its long faces are the
 			// photograph, as the wall's are. Where a course broke off on top,
 			// the beds of the bricks under it: the photograph's own bricks at
 			// their own scale, a brick deep across the wall at a time, the

@@ -36,7 +36,7 @@ func _draw(ci: RID, r: Rect2) -> void:
 	var g := r.grow(UiKit.TICK_GAP * 0.5)
 	var p0 := g.position
 	var p1 := g.end
-	for c in [[p0, 1.0, 1.0], [Vector2(p1.x, p0.y), -1.0, 1.0], [Vector2(p0.x, p1.y), 1.0, -1.0], [p1, -1.0, -1.0]]:
+	for c: Variant in [[p0, 1.0, 1.0], [Vector2(p1.x, p0.y), -1.0, 1.0], [Vector2(p0.x, p1.y), 1.0, -1.0], [p1, -1.0, -1.0]]:
 		var o: Vector2 = c[0]
 		var sx: float = c[1]
 		var sy: float = c[2]

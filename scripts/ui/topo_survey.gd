@@ -193,7 +193,7 @@ static func _summit(g: Vector2, lv: float, t: float, r: float) -> Array:
 
 
 static func _clear(g: Vector2, taken: Array) -> bool:
-	for o in taken:
+	for o: Variant in taken:
 		if g.distance_to(o) < APART:
 			return false
 	return true
@@ -214,7 +214,7 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 	var out: Array = []
 	var taken: Array = []
 	# what's already lettered, moved with the ground
-	for o in old:
+	for o: Variant in old:
 		var id: int = o[0]
 		var at: Vector2 = o[2]
 		if o[1]:
@@ -241,7 +241,7 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 	var figs := 0
 	var spots := 0
 	var on_level := {}
-	for m in out:
+	for m: Variant in out:
 		if m[1]:
 			spots += 1
 		else:
@@ -255,7 +255,7 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 		for r in rows:
 			for c in cols:
 				var a := lv[r * cols + c]
-				for nb in [[0, 1], [1, 0]]:
+				for nb: Variant in [[0, 1], [1, 0]]:
 					var r2: int = r + nb[0]
 					var c2: int = c + nb[1]
 					if r2 >= rows or c2 >= cols:
@@ -273,7 +273,7 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 					cand.append([absf(gap - 24.0), g, k])
 		cand.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		var tries := 0
-		for cd in cand:
+		for cd: Variant in cand:
 			if figs >= FIGS or tries >= 90:
 				break
 			if not _clear(cd[1], taken) or int(on_level.get(cd[2], 0)) >= PER_LEVEL:
@@ -300,7 +300,7 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 				if top:
 					peaks.append([v, Vector2(x0 + c * STEP, y0 + r * STEP)])
 		peaks.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-		for pk in peaks:
+		for pk: Variant in peaks:
 			if spots >= SPOTS:
 				break
 			if not _clear(pk[1], taken):

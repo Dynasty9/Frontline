@@ -123,10 +123,10 @@ func shell(region: Rect2, openings: Array[Rect2], depth: float) -> ArrayMesh:
 	var ys: Array[float] = [region.position.y, region.end.y]
 	for hole in openings:
 		assert(region.encloses(hole) and hole.size.x > 0.0 and hole.size.y > 0.0)
-		for x in [hole.position.x, hole.end.x]:
+		for x: Variant in [hole.position.x, hole.end.x]:
 			if x not in xs:
 				xs.append(x)
-		for y in [hole.position.y, hole.end.y]:
+		for y: Variant in [hole.position.y, hole.end.y]:
 			if y not in ys:
 				ys.append(y)
 	xs.sort()

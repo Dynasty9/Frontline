@@ -50,7 +50,7 @@ signal recycled
 # laying out a map, spent before Start is pressed. A battle started as hinted
 # takes it over, forces mustered and all; any other is laid out as before.
 var _hint := {}  # (the launcher) the options the menu would start a battle with
-var _hint_sent = null  # (the launcher) what the standby was last told (null: nothing yet)
+var _hint_sent: Variant = null  # (the launcher) what the standby was last told (null: nothing yet)
 var _hint_seen := ""  # (the child) the hint it last acted on, as written
 var _ahead := {}  # (the child) the settings of the battlefield it has laid out ahead
 var _took_ahead := false  # (the child) its battle is fought on that battlefield
@@ -75,13 +75,13 @@ var relay_pending := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Net.game_start.connect(func(_s) -> void:
+	Net.game_start.connect(func(_s: Variant) -> void:
 		if pid > 0 and not relaying:
 			starting = false
 			connected = true
 			_retries = 0
 			_retry_ms = 0)
-	Net.net_error.connect(func(message) -> void: _debug("network error: " + message))
+	Net.net_error.connect(func(message: Variant) -> void: _debug("network error: " + message))
 	# (a hosted battle's simulation: someone joining finds it at its own pace,
 	# whatever the host had it at alone)
 	Net.player_joined.connect(func(_id: int, _side: int, _name: String) -> void:
@@ -257,10 +257,10 @@ const AHEAD_FREE := ["players", "ai_teams", "ai_fill", "ai_allies", "ai_difficul
 func fits(mine: Dictionary, s: Dictionary) -> bool:
 	if mine.is_empty():
 		return false
-	for key in mine:
+	for key: Variant in mine:
 		if not key in AHEAD_FREE and (not s.has(key) or s[key] != mine[key]):
 			return false
-	for key in s:
+	for key: Variant in s:
 		if not key in AHEAD_FREE and not mine.has(key):
 			return false
 	return true
@@ -277,7 +277,7 @@ func _tend_ahead() -> void:
 	var text := FileAccess.get_file_as_string(session + ".hint")
 	if text == _hint_seen:
 		return
-	var parsed = JSON.parse_string(text)
+	var parsed: Variant = JSON.parse_string(text)
 	if not parsed is Dictionary:
 		return  # (half written: next poll)
 	_hint_seen = text
@@ -318,7 +318,7 @@ func ahead_stale() -> bool:
 	if FileAccess.file_exists(session + ".hint") and FileAccess.get_file_as_string(session + ".hint") != _hint_seen:
 		return true
 	if FileAccess.file_exists(session + ".json"):
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(session + ".json"))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".json"))
 		if parsed is Dictionary:
 			return not fits(_ahead, _as_started(_battle_settings(parsed)))
 	return false
@@ -420,7 +420,7 @@ func start_child(path: String) -> void:
 	session = path
 	# (compiling while the player's copy connects, rather than once it has)
 	_compile()
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
 	if not parsed is Dictionary or int(parsed.get("version", -1)) != Net.NET_VERSION:
 		_fail_child("Incompatible local server configuration")
 		return
@@ -550,7 +550,7 @@ func _process(_dt: float) -> void:
 			else:
 				_tend_ahead()
 		elif FileAccess.file_exists(session + ".speed"):
-			var speed = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
+			var speed: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
 			DirAccess.remove_absolute(session + ".speed")
 			if speed is Dictionary:
 				Engine.time_scale = clampf(float(speed.get("speed", 1.0)), 0.0, 4.0)
@@ -592,7 +592,7 @@ func _process(_dt: float) -> void:
 		Net.net_error.emit(msg)
 		return
 	if FileAccess.file_exists(session + ".ready"):
-		var ready_info = JSON.parse_string(FileAccess.get_file_as_string(session + ".ready"))
+		var ready_info: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".ready"))
 		if not ready_info is Dictionary:
 			return
 		DirAccess.remove_absolute(session + ".ready")

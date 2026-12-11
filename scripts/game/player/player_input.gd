@@ -541,10 +541,10 @@ func _end_sketch() -> void:
 	sketch_pts = PackedVector3Array()
 	if world.coop == null:
 		return
-	var L := 0.0
+	var span := 0.0
 	for i in range(1, pts.size()):
-		L += Defs.flat(pts[i] - pts[i - 1]).length()
-	if pts.size() < 2 or L < 3.0:
+		span += Defs.flat(pts[i] - pts[i - 1]).length()
+	if pts.size() < 2 or span < 3.0:
 		if world.hud:
 			world.hud.flash("Hold Alt and drag with the right button to draw for your side")
 		return
@@ -1434,10 +1434,10 @@ func _marker(p: Vector3, c: Color, radius := 0.8) -> void:
 # --- per frame ----------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("input", _t0)
+		world.vp("input", t0)
 
 
 ## Photo mode puts the commander's hands down (on) and back (off): no clicks
@@ -1448,7 +1448,7 @@ var _suspended := []  # [processing, taking input, [helper, was visible]...]
 
 
 func suspend(on: bool) -> void:
-	if on == not _suspended.is_empty():
+	if on == (not _suspended.is_empty()):
 		return
 	if on:
 		_suspended = [is_processing(), is_processing_unhandled_input(), []]

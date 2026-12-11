@@ -36,7 +36,7 @@ static func axle(k: VehicleModels, parent: Node3D, center: Vector3, width: float
 				VehicleFrames.beam(k, parent, c + Vector3(0, 0.035, -length * 0.5), c, 0.07, 0.01, "metal_dark")
 				VehicleFrames.beam(k, parent, c, c + Vector3(0, 0.035, length * 0.5), 0.07, 0.01, "metal_dark")
 			# The spring's clamp blocks, under the chassis: plain blocks.
-			for z in [-spring_length * 0.4, spring_length * 0.4]:
+			for z: Variant in [-spring_length * 0.4, spring_length * 0.4]:
 				k._add(parent, VehicleEquipment._plate(Vector3(0.1, 0.045, 0.035)), "steel", Color(0.20, 0.21, 0.19), center + Vector3(side * spring_span, radius + 0.07, z))
 
 ## Saddle fuel tank hung from the frame rail: the old tank's centre and size
@@ -88,7 +88,7 @@ static func fuel_tank(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 ## cylinder but for the joints (1.3 tube radii), the knuckle's spindle boss
 ## (1.3 tubes toward the wheel) and the damper eyes. Wheels, pivots and
 ## steering stay with the family.
-static func wishbone(k: VehicleModels, parent: Node3D, lower_in: Vector3, lower_out: Vector3, upper_in: Vector3, upper_out: Vector3, lower := Vector2(0.16, 0.07), upper := Vector2(0.14, 0.07), damper_top := Vector3.ZERO, damper_bottom := Vector3.ZERO, damper_radius := 0.06, upright := true, mat := "gunmetal_w", col: Variant = null, spring_col = null) -> void:
+static func wishbone(k: VehicleModels, parent: Node3D, lower_in: Vector3, lower_out: Vector3, upper_in: Vector3, upper_out: Vector3, lower := Vector2(0.16, 0.07), upper := Vector2(0.14, 0.07), damper_top := Vector3.ZERO, damper_bottom := Vector3.ZERO, damper_radius := 0.06, upright := true, mat := "gunmetal_w", col: Variant = null, spring_col: Variant = null) -> void:
 	_a_arm(k, parent, lower_in, lower_out, lower, mat, col)
 	_a_arm(k, parent, upper_in, upper_out, upper, mat, col)
 	if upright:
@@ -121,7 +121,7 @@ static func _a_arm(k: VehicleModels, parent: Node3D, inner: Vector3, outer: Vect
 
 ## A coil-over damper from its lower eye at `bottom` to its upper at `top`:
 ## the damper body, the bright rod, the spring between its seats.
-static func _coil_over(k: VehicleModels, parent: Node3D, bottom: Vector3, top: Vector3, radius: float, mat: String, col: Variant, spring_col) -> void:
+static func _coil_over(k: VehicleModels, parent: Node3D, bottom: Vector3, top: Vector3, radius: float, mat: String, col: Variant, spring_col: Variant) -> void:
 	var length := bottom.distance_to(top)
 	var d := (top - bottom) / length
 	var across := Vector3.BACK - d * d.dot(Vector3.BACK)

@@ -5,7 +5,7 @@ render_mode specular_schlick_ggx;
 uniform int pattern = 0;
 uniform float plaster_loss = 0.0; // Ruined room linings only; broad loss of the finish.
 uniform bool brick_photo = false;  // plaster: the brick under it is stone_texture's photograph (photo_mean its mean), not drawn
-uniform float top_dust = 0.0;  // weathered photo: a ruin's broken brick (Structure._ruin_crown): its beds and broken ends drawn from the photograph's bricks
+uniform float top_dust = 0.0;  // weathered photo: a ruin's broken brick (RuinWalls.build_crown): its beds and broken ends drawn from the photograph's bricks
 uniform int bed_axis = 0;  // (which way the wall runs in the world: 0 along x, 1 along z)
 uniform float matte = 0.0;  // weathered photo: no rougher than this (charcoal has no sheen to speak of)
 uniform sampler2D photo_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;

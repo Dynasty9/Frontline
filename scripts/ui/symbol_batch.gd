@@ -22,7 +22,7 @@ func begin(atlas: Texture2D) -> void:
 	if atlas != _atlas:
 		_atlas = atlas
 		_kinds.clear()  # (a rebuilt atlas: its cells' UVs may have moved)
-	for k in _kinds:
+	for k: Variant in _kinds:
 		_kinds[k][1] = 0
 	_plain[1] = 0
 
@@ -47,7 +47,7 @@ func add_rect(r: Rect2, col: Color) -> void:
 
 ## Draws the symbols on `ci` (with the atlas), here in its drawing order.
 func draw_symbols(ci: CanvasItem) -> void:
-	for k in _kinds:
+	for k: Variant in _kinds:
 		_flush(ci, _kinds[k], _atlas)
 
 

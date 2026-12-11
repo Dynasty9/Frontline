@@ -44,7 +44,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 		for mesh in character.find_children("*", "MeshInstance3D", true, false):
 			if mesh.skin == null: continue
 			mesh.skin = mesh.skin.duplicate()
-			for bind in mesh.skin.get_bind_count():
+			for bind: Variant in mesh.skin.get_bind_count():
 				mesh.skin.set_bind_name(bind, String(mesh.skin.get_bind_name(bind)).replace("mixamorig_", "").replace("mixamorig:", ""))
 	# The FBX contains old absolute texture paths. Bind the supplied texture
 	# explicitly instead of depending on the artist's original folder layout.
@@ -63,7 +63,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	var library: AnimationLibrary = shared_libraries.get(base) if clips == CLIPS or mixamo else null
 	if library == null:
 		library = AnimationLibrary.new()
-		for key in clips:
+		for key: Variant in clips:
 			var source := (load(base + clips[key]) as PackedScene).instantiate()
 			var players := source.find_children("*", "AnimationPlayer", true, false)
 			if players.is_empty():
@@ -97,7 +97,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 						animation.track_set_key_value(track, k, value)
 			# FBX removes constant tracks. Carry those constants across too, or
 			# fingers/shoulders silently inherit the target mesh's T pose.
-			for bone_name in bone_map:
+			for bone_name: Variant in bone_map:
 				var source_index := source_skeleton.find_bone(bone_name)
 				if source_index < 0: source_index = source_skeleton.find_bone("mixamorig_" + bone_name)
 				if source_index < 0: source_index = source_skeleton.find_bone("mixamorig:" + bone_name)
@@ -122,7 +122,7 @@ func build(clips: Dictionary = CLIPS, mixamo := "--swat-units" in OS.get_cmdline
 	var blend := AnimationNodeBlendSpace1D.new()
 	blend.min_space = 0.0
 	blend.max_space = 3.0
-	for entry in [["idle", 0.0], ["walk", 1.4], ["jog", 3.0]]:
+	for entry: Variant in [["idle", 0.0], ["walk", 1.4], ["jog", 3.0]]:
 		var node := AnimationNodeAnimation.new()
 		node.animation = entry[0]
 		blend.add_blend_point(node, entry[1], -1, entry[0])

@@ -456,7 +456,7 @@ func focus_at(pos: Vector3, camera: Camera3D = null) -> void:
 		var p := camera.global_position
 		var bounds := Rect2(Vector2(p.x, p.z), Vector2.ZERO)
 		var screen := camera.get_viewport().get_visible_rect().size
-		for corner in [Vector2.ZERO, Vector2(screen.x, 0), screen, Vector2(0, screen.y)]:
+		for corner: Variant in [Vector2.ZERO, Vector2(screen.x, 0), screen, Vector2(0, screen.y)]:
 			var point := camera.project_position(corner, camera.far)
 			bounds = bounds.expand(Vector2(point.x, point.z))
 		bounds = bounds.grow(CELL)
@@ -760,7 +760,7 @@ func _requeue_settled() -> void:
 	for id: int in _draw_broken.keys():
 		if now - int(_draw_broken[id]) < SETTLE_MS:
 			continue
-		var st = world.entities.get(id)
+		var st: Variant = world.entities.get(id)
 		if not is_instance_valid(st) or st.gone:
 			_draw_broken.erase(id)
 		elif _batchable(st):
@@ -839,7 +839,7 @@ func _begin_batch(cell: Variant) -> BatchJob:
 	job.home = _home(cell)
 	job.origin = Vector3(job.home.x * DRAW_CELL, 0, job.home.y * DRAW_CELL)
 	var waiting: Dictionary = _draw_waiting.get(cell, {})
-	for id in waiting:
+	for id: Variant in waiting:
 		job.queued[id] = true
 		job.candidates.append(waiting[id])  # (it may have gone meanwhile: _take_triangles checks)
 	_draw_waiting.erase(cell)
@@ -852,7 +852,7 @@ func _begin_batch(cell: Variant) -> BatchJob:
 ## (BatchMeshes), and when they're done it is drawn.
 func _step_batch(job: BatchJob, started: int) -> void:
 	while job.holder == null and job.next < job.candidates.size():
-		var st = job.candidates[job.next]
+		var st: Variant = job.candidates[job.next]
 		job.next += 1
 		_take_triangles(job, st)
 		if started >= 0 and Time.get_ticks_usec() - started > _batch_budget():
@@ -892,8 +892,8 @@ func _step_batch(job: BatchJob, started: int) -> void:
 func _batch_current(job: BatchJob) -> bool:
 	if job.dirty:
 		return false
-	for id in job.members:
-		var st = job.structs[id]
+	for id: Variant in job.members:
+		var st: Variant = job.structs[id]
 		if not is_instance_valid(st) or st.gone or not _batchable(st) or st.model != job.models[id] or _draw_cell(st) != job.home:
 			job.dirty = true
 			return false
@@ -909,7 +909,7 @@ func _drop_batch(job: BatchJob, retry: bool) -> void:
 	if is_instance_valid(job.holder):
 		job.holder.queue_free()
 	if retry:
-		for st in job.candidates:
+		for st: Variant in job.candidates:
 			if is_instance_valid(st) and not st.gone:
 				_queue_draw_batch(st)
 
@@ -919,7 +919,7 @@ func _drop_batch(job: BatchJob, retry: bool) -> void:
 ## worker, or made here and now (`now`, and where there are no threads).
 func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	var making := BatchMeshes.new()
-	for key in job.keys:
+	for key: Variant in job.keys:
 		var group: Dictionary = job.groups[key]
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -940,7 +940,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		var n := PackedVector3Array()
 		var starts := {}
 		var lod := {}
-		for key in keys:
+		for key: Variant in keys:
 			starts[key] = v.size()
 			Mats._add_lod(lod, job.groups[key].get("lod", []), v.size(), 1.0)
 			v.append_array(job.groups[key].v)
@@ -971,7 +971,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 func _hang_meshes(job: BatchJob) -> void:
 	var made := job.making.made
 	for i in job.keys.size():
-		var key = job.keys[i]
+		var key: Variant = job.keys[i]
 		var group: Dictionary = job.groups[key]
 		var instance := MeshInstance3D.new()
 		instance.mesh = made[i]
@@ -985,7 +985,7 @@ func _hang_meshes(job: BatchJob) -> void:
 		var mesh := made[job.keys.size() + k]
 		job.holder.add_child(Mats.shadow_proxy_of(mesh))
 		var starts: Dictionary = job.shadow_starts[k]
-		for key in starts:
+		for key: Variant in starts:
 			job.shadow_at[key] = [mesh, starts[key]]
 	job.making = null
 
@@ -1001,7 +1001,7 @@ func _see_out_meshes(wait := false) -> void:
 
 ## One piece's triangles onto the block's merged meshes, if it's still one
 ## for this block.
-func _take_triangles(job: BatchJob, st) -> void:
+func _take_triangles(job: BatchJob, st: Variant) -> void:
 	var cell := job.home
 	var groups := job.groups
 	var origin := job.origin
@@ -1017,9 +1017,9 @@ func _take_triangles(job: BatchJob, st) -> void:
 	if not suitable:
 		return
 	var ranges := []
-	for material_key in own:
+	for material_key: Variant in own:
 		var count := (own[material_key].v as PackedVector3Array).size()
-		var key = _mesh_key(job, material_key, count)
+		var key: Variant = _mesh_key(job, material_key, count)
 		ranges.append([key, (groups[key].v as PackedVector3Array).size() if groups.has(key) else 0, count])
 		if not groups.has(key):
 			groups[key] = own[material_key]
@@ -1038,9 +1038,9 @@ func _take_triangles(job: BatchJob, st) -> void:
 ## a new one once the last would pass MESH_CAP. A block of trees was one leaf
 ## mesh of 300,000 corners, a 20 ms step to make on its own (and its shadow
 ## another); a piece always goes whole into one, so it can still be blanked out.
-func _mesh_key(job: BatchJob, material_key, count: int):
+func _mesh_key(job: BatchJob, material_key: Variant, count: int) -> Variant:
 	var n: int = job.spill.get(material_key, 0)
-	var key = material_key if n == 0 else "%s#%d" % [material_key, n]
+	var key: Variant = material_key if n == 0 else "%s#%d" % [material_key, n]
 	if job.groups.has(key) and (job.groups[key].v as PackedVector3Array).size() + count > MESH_CAP:
 		n += 1
 		job.spill[material_key] = n
@@ -1052,7 +1052,7 @@ func _mesh_key(job: BatchJob, material_key, count: int):
 func _plan_shadows(job: BatchJob) -> void:
 	var chunk := []
 	var corners := 0
-	for key in job.casters:
+	for key: Variant in job.casters:
 		var count := (job.groups[key].v as PackedVector3Array).size()
 		if not chunk.is_empty() and corners + count > MESH_CAP:
 			job.shadows.append(chunk)
@@ -1070,7 +1070,7 @@ func _finish_batch(job: BatchJob) -> void:
 	var members := job.members
 	var holder := job.holder
 	if job.proxied:
-		for id in members:
+		for id: Variant in members:
 			var extra := []
 			for span: Array in members[id].ranges:
 				if job.shadow_at.has(span[0]):
@@ -1081,7 +1081,7 @@ func _finish_batch(job: BatchJob) -> void:
 		mesh.visible = false
 	holder.visible = true
 	_draw_batches[cell] = {"node": holder, "meshes": job.meshes, "members": members}
-	for id in members:
+	for id: Variant in members:
 		var member: Dictionary = members[id]
 		for span: Array in member.ranges:
 			span[0] = job.surfaces[span[0]]
@@ -1108,7 +1108,7 @@ func unbatch(st: Structure, leaving := false) -> void:
 		var empty := PackedByteArray()
 		empty.resize(int(span[2]) * stride)
 		mesh.surface_update_vertex_region(0, int(span[1]) * stride, empty)
-	for mesh in member.meshes:
+	for mesh: Variant in member.meshes:
 		batch.meshes.erase(mesh)
 		if is_instance_valid(mesh):
 			mesh.visible = true
