@@ -191,6 +191,8 @@ func _draw_content() -> void:
 			var mw := UiKit.text_width(mt, 13) + 24.0
 			var vs := get_viewport_rect().size
 			var r := Rect2(vs.x * 0.5 - mw * 0.5 - position.x, 2, mw, 26)
+			# (and clear of the messages down the right: a long line slides left)
+			r.position.x = minf(r.position.x, vs.x + hud.toasts.offset_left - 10.0 - mw - position.x)
 			if r.position.x < wtot + 10.0:
 				# a narrow screen: under the bar, or under the objectives if it would cover them
 				r.position.y = 42.0

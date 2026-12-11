@@ -2179,18 +2179,19 @@ func mode_text() -> String:
 ## How a fire mission is aimed, in the mode line: what it is, its sheaf and
 ## rounds, and the keys that change them.
 static func fire_mission_text(inp: PlayerInput) -> String:
+	# (kept short: it sits top centre, between the bar and the messages)
 	var what := ""
 	var k := inp.ability.get_slice(":", 1) if inp.ability.contains(":") else ""
 	if k != "":
 		what = String(Defs.SUPPORT.get(k, {}).get("name", k))
 	else:
-		what = {"he": "Mortar fire mission (HE)", "smoke": "Mortar fire mission (smoke)", "illum": "Mortar fire mission (illumination)"}.get(inp.ability.get_slice("_", 1), "Fire mission")
+		what = {"he": "Mortar HE", "smoke": "Mortar smoke", "illum": "Mortar illumination"}.get(inp.ability.get_slice("_", 1), "Fire mission")
 		if inp.ability == "arty_he":
-			what = "Artillery fire mission"
+			what = "Artillery HE"
 	var sheaf := String({FireMission.POINT: "converged", FireMission.AREA: "open", FireMission.LINE: "linear"}.get(inp.fm_sheaf_now(), ""))
 	var keys := "drag: line"
 	if not inp.ability.ends_with("_illum") and k != "barrage" and inp.fm_gun() != "rockets":
-		keys += "  %s: %s" % [Keys.label("fire_mission"), "screen / spot" if k == "smoke" else "open / converged"]
+		keys += "  %s: %s" % [Keys.label("fire_mission"), "screen" if k == "smoke" else "sheaf"]
 	if k == "" and not inp.ability.ends_with("_illum"):
 		keys += "  Shift+wheel: rounds"
 	return "%s · %d rds, %s  -  %s" % [what, inp.fm_rounds_now(), sheaf, keys]

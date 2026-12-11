@@ -1857,8 +1857,8 @@ func scenario(sname: String) -> void:
 			# mortar pit, a mortar team and a self-propelled howitzer behind a
 			# hedge of trees, and across the valley a Rebel trench line, a bunker
 			# behind it and men in the open on its flank. Unless static, a
-			# commander (FireMissionDemo) aims a linear sheaf on the trench, the
-			# howitzer converged on the bunker and the 155s open over the field.
+			# commander (FireMissionDemo) lays the 155s open over the field, the
+			# howitzer converged on the bunker and a linear sheaf on the trench.
 			_woods(Vector3(-70, 0, 60), 9)
 			_woods(Vector3(75, 0, 45), 7)
 			_woods(Vector3(-60, 0, -125), 8)
