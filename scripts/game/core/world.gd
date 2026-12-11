@@ -1017,6 +1017,15 @@ func _exit_tree() -> void:
 		if is_instance_valid(it[0]) and not it[0].is_inside_tree():
 			it[0].free()
 	_graveyard.clear()
+	# a squad and the plan it is part of hold each other: let both go
+	for sq: Squad in squads.values():
+		sq.plan = null
+		sq.ambush_plan = null
+	# and the water's rip rap holds the water that holds it (and through it the
+	# ground: the whole battle's maps, kept to the end otherwise)
+	for wm: WaterMap in [water, _ground_water]:
+		if wm != null and wm.riprap != null:
+			wm.riprap.water = null
 
 
 func entity(id: int) -> Entity:
