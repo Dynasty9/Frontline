@@ -666,6 +666,16 @@ func _go_on_slicing(until: int) -> void:
 		st.set_view_active(st.view_active)  # (built now, but not wanted: kept out of sight)
 
 
+## (FL_DEBUG_SLOW_BUILD) the parts of this frame's work over a millisecond,
+## for the SLOW SCENERY line.
+var _parts := ""
+
+
+func _part(what: String, since: int) -> void:
+	if Structure._debug_slow and Time.get_ticks_usec() - since > 1000:
+		_parts += "; %s %.1f" % [what, (Time.get_ticks_usec() - since) / 1000.0]
+
+
 func _process(_dt: float) -> void:
 	var started := Time.get_ticks_usec()
 	if world.cam:
@@ -706,8 +716,13 @@ func _process(_dt: float) -> void:
 	# battle's pace: the frame is the street furniture's, the grass's and the
 	# light's, which the screen is waiting on then)
 	var budget := LOADING_BUDGET_US + world.load_spare_us if loading and not near_built else 2000
+	var slicing_at := Time.get_ticks_usec()
+	_parts = ""
+	_part("in view", started)
 	if _slicing != null:
 		_go_on_slicing(started + maxi(budget, SLICE_BUDGET_US))
+		_part("slicing", slicing_at)
+	var order_at := Time.get_ticks_usec()
 	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget and _slicing == null:
 		var id := order[head]
 		head += 1
@@ -730,15 +745,24 @@ func _process(_dt: float) -> void:
 	# neighbourhood is: in a town that never happened (a thousand pieces wait
 	# their turn, and every pan starts the list again), so every wall drew on
 	# its own, several draws a wall in each of the four shadow cascades.
+	var part_at := Time.get_ticks_usec()
+	_part("in turn", order_at)
 	if not _hiding.is_empty():
 		_hide_some()
+		_part("hiding", part_at)
 	if not _stale_meshes.is_empty():
+		part_at = Time.get_ticks_usec()
 		_see_out_meshes()
+		_part("old meshes", part_at)
 	if not _draw_broken.is_empty() and Time.get_ticks_msec() >= _settle_next_ms:
 		_settle_next_ms = Time.get_ticks_msec() + 1000
+		part_at = Time.get_ticks_usec()
 		_requeue_settled()
+		_part("requeue", part_at)
 	if not _fading.is_empty():
+		part_at = Time.get_ticks_usec()
 		_fade_step()
+		_part("fading", part_at)
 	var merging := Time.get_ticks_usec()
 	if World.load_prof:
 		World.lacc("scenery view: requesting+building", started)
@@ -746,7 +770,7 @@ func _process(_dt: float) -> void:
 	if World.load_prof:
 		World.lacc("scenery view: merging blocks", merging)
 	if Structure._debug_slow and Time.get_ticks_usec() - started > 15000:
-		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), world.time])
+		print("SLOW SCENERY %.1f ms (merging %.1f ms, %d blocks merging%s) at t=%.2f" % [(Time.get_ticks_usec() - started) / 1000.0, (Time.get_ticks_usec() - merging) / 1000.0, _batch_jobs.size(), _parts, world.time])
 	world.vp("scenery construction", started)
 	var vstart := Time.get_ticks_usec()
 	_build_vehicles()

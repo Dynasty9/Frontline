@@ -553,6 +553,7 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 			nrow.append(Vector3(-dx / (2.0 * e), 1.0, -dz / (2.0 * e)).normalized())
 		pts.append(row)
 		nrm.append(nrow)
+		Mats.breathe()  # (a sheet is some 600 points: a slice may hand back between rows)
 	var body_v := PackedVector3Array()
 	var body_n := PackedVector3Array()
 	var hem_v := PackedVector3Array()
