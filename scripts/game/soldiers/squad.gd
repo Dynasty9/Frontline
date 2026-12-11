@@ -334,16 +334,16 @@ func formation(center: Vector3, face: Vector3, n: int, wide := false) -> Array:
 		var fp: bool = sl.size() > 2 and not (sl[2] as Dictionary).is_empty()
 		var p: Vector3 = sl[0] if fp else world.nav.nearest_walkable(sl[0])
 		if not fp and world.terrain.trench[world.terrain.idx_of(p)] > 0:
-			p = world.onto_fire_step(p, face)
+			p = TrenchSpots.onto_fire_step(world, p, face)
 		out.append(p)
 	if stamp:
 		world.detail("squad formation", stamp)
 	return out
 
 
-## A squad told to hold a trench line mans it (see World.trench_spots).
+## A squad told to hold a trench line mans it (see TrenchSpots.trench_spots).
 func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
-	return world.trench_spots(pos, face, n)
+	return TrenchSpots.trench_spots(world, pos, face, n)
 
 
 ## Any squad-wide order pulls individually commanded men back into the squad.
@@ -406,7 +406,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> v
 	# sent into a trench: onto its fire step, along the bays that face the
 	# way they were told, rather than spread in a ring round the spot (most
 	# of which is the open ground either side of it)
-	var spots := world.trench_spots_at(pos, facing, mems.size())
+	var spots := TrenchSpots.trench_spots_at(world, pos, facing, mems.size())
 	if spots.size() < mems.size():
 		spots.append_array(formation(pos, facing, mems.size() - spots.size()))
 	var slots := _assign(spots, mems)
@@ -760,7 +760,7 @@ func order_work(t: Entity) -> void:
 	for m in members:
 		if m.can_take_orders():
 			m.hold_pos = t.position
-			m.start_build(t)
+			SoldierEngineer.start_build(m, t)
 	if not members.is_empty():
 		members[0].say(_pick(Barks.BUILD), true)
 
@@ -793,7 +793,7 @@ func order_demolish(st: Structure, hold := false) -> void:
 			continue
 		m.hold_pos = st.position
 		if m.udef.get("engineer", false):
-			m.start_demolish(st)
+			SoldierEngineer.start_demolish(m, st)
 			any = true
 		else:
 			m.go_to(world.nav.nearest_walkable(st.charge_cover(m.position)), "slot", 1)
@@ -1096,7 +1096,7 @@ func on_member_down(s: Soldier) -> void:
 		# killed outright beside them: it stays with the men who saw it
 		var spoken: Soldier = null
 		for m in alive_members():
-			if Defs.flat(m.position - s.position).length() < 14.0 and m.on_buddy_killed(s, spoken != null) and spoken == null:
+			if Defs.flat(m.position - s.position).length() < 14.0 and SoldierTemperament.on_buddy_killed(m, s, spoken != null) and spoken == null:
 				spoken = m
 		world.remember(team, Personality.M_LOST, spoken if spoken else s, s.sname)
 
@@ -1298,7 +1298,7 @@ func _rescue_logic() -> void:
 				if d < bd:
 					bd = d
 					rescuer = m
-		rescuer.start_rescue(w)
+		SoldierCasualtyCare.start_rescue(rescuer, w)
 		if not danger.is_empty():
 			world.remember(team, Personality.M_RESCUE, rescuer, w.sname)
 		cands.erase(rescuer)
@@ -1313,7 +1313,7 @@ func _rescue_logic() -> void:
 					ed = d
 					esc = m
 			if esc:
-				esc.start_escort(w, rescuer)
+				SoldierCasualtyCare.start_escort(esc, w, rescuer)
 
 
 func _surrender_logic() -> void:
@@ -1335,7 +1335,7 @@ func _surrender_logic() -> void:
 	if not enemy_close:
 		return
 	if world.rng.randf() < 0.035 * clampf(1.0 - 0.6 * s.nerve_now() - 0.3 * s.disc, 0.25, 2.0):
-		s.surrender()
+		SoldierCaptivity.surrender(s)
 
 
 func _medic_logic() -> void:
@@ -1346,7 +1346,7 @@ func _medic_logic() -> void:
 			continue
 		for m in alive_members():
 			if m != medic and m.hp < m.max_hp * 0.7 and m.task == "":
-				medic.start_heal(m)
+				SoldierCasualtyCare.start_heal(medic, m)
 				return
 
 
@@ -1374,7 +1374,7 @@ func _engineer_logic() -> void:
 					best = v
 					break
 		if best:
-			m.start_build(best)
+			SoldierEngineer.start_build(m, best)
 
 
 # Sets the hot paths test against, built once rather than on every test.

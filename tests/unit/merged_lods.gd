@@ -1,5 +1,5 @@
 extends UnitTest
-## Merged meshes keep levels of detail made of their parts' own (Mats.LOD_LADDER):
+## Merged meshes keep levels of detail made of their parts' own (MergeLods.LOD_LADDER):
 ## a scanned trunk's lighter versions, a crown thinned card by card, a kit
 ## part too thin to see dropped. Each level draws only corners of the merged
 ## mesh, lighter than the one before it, and survives being merged again.
@@ -91,8 +91,8 @@ func test_a_thin_kit_part_goes_from_the_distant_levels() -> void:
 
 
 func test_a_part_thick_enough_is_never_dropped() -> void:
-	eq(Mats._small_part(Res.box(Vector3(3, 3, 0.3)), Transform3D.IDENTITY, 36), null, "a wall 3 m high stays at every level")
-	check(Mats._small_part(Res.box(Vector3(6, 0.1, 0.1)), Transform3D.IDENTITY, 36) != null, "a gutter goes once it's under half a pixel")
+	eq(MergeLods.small_part(Res.box(Vector3(3, 3, 0.3)), Transform3D.IDENTITY, 36), null, "a wall 3 m high stays at every level")
+	check(MergeLods.small_part(Res.box(Vector3(6, 0.1, 0.1)), Transform3D.IDENTITY, 36) != null, "a gutter goes once it's under half a pixel")
 
 
 ## An all-trim material group must disappear without an empty GPU index buffer.

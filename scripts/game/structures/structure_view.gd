@@ -88,15 +88,15 @@ class BatchJob:
 ## AGENTS.md on workers); the frame only hangs the finished meshes up.
 class BatchMeshes:
 	var arrays: Array[Array] = []  # a mesh's surface each
-	var lods: Array[Array] = []  # each one's lod list (Mats.LOD_LADDER), [] for none
-	var iota := PackedInt32Array()  # (Mats._iota as it was: the main thread may grow it meanwhile)
+	var lods: Array[Array] = []  # each one's lod list (MergeLods.LOD_LADDER), [] for none
+	var iota := PackedInt32Array()  # (MergeLods.iota_table as it was: the main thread may grow it meanwhile)
 	var made: Array[ArrayMesh] = []
 	var task := -1
 
 	func run() -> void:
 		for i in arrays.size():
 			var surface := arrays[i]
-			var levels := Mats.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
+			var levels := MergeLods.lod_surface(surface, lods[i], (surface[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), iota)
 			made[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface, [], levels, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
 
 
@@ -893,8 +893,8 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.holder.visible = false
 		world.add_child(job.holder)
 		job.holder.position = job.origin
-		# the block's opaque surfaces cast one shadow together (Mats._shadow_proxy)
-		job.casters = Mats._shadow_casters(job.groups)
+		# the block's opaque surfaces cast one shadow together (ShadowProxies.add_proxy)
+		job.casters = ShadowProxies.casters_of(job.groups)
 		job.proxied = job.casters.size() >= 2
 		job.keys = job.groups.keys()
 		if job.proxied:
@@ -955,7 +955,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		making.arrays.append(arrays)
 		# (a copy of the list: a piece joining the block adds to the group's own)
 		making.lods.append((group.get("lod", []) as Array).duplicate())
-		Mats._grow_iota((group.v as PackedVector3Array).size())
+		MergeLods.grow_iota((group.v as PackedVector3Array).size())
 	# (a shadow proxy: its casters' triangles one after another, with their
 	# normals; where each caster's start noted, so a member leaving the block
 	# can be blanked out of it as out of the meshes it draws with)
@@ -966,11 +966,11 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 		var lod := {}
 		for key: Variant in keys:
 			starts[key] = v.size()
-			Mats._add_lod(lod, job.groups[key].get("lod", []), v.size(), 1.0)
+			MergeLods.add_lod(lod, job.groups[key].get("lod", []), v.size(), 1.0)
 			v.append_array(job.groups[key].v)
 			n.append_array(job.groups[key].n)
 		making.lods.append(lod.get("lod", []))
-		Mats._grow_iota(v.size())
+		MergeLods.grow_iota(v.size())
 		job.shadow_starts.append(starts)
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -983,7 +983,7 @@ func _begin_meshes(job: BatchJob, now: bool) -> BatchMeshes:
 	# tests use isn't safe from two threads at once)
 	for i in making.made.size():
 		making.made[i] = ArrayMesh.new()
-	making.iota = Mats._iota
+	making.iota = MergeLods.iota_table
 	if now or OS.has_feature("nothreads"):
 		making.run()
 	else:
@@ -1007,7 +1007,7 @@ func _hang_meshes(job: BatchJob) -> void:
 		job.surfaces[key] = made[i]
 	for k in job.shadows.size():
 		var mesh := made[job.keys.size() + k]
-		job.holder.add_child(Mats.shadow_proxy_of(mesh))
+		job.holder.add_child(ShadowProxies.shadow_proxy_of(mesh))
 		var starts: Dictionary = job.shadow_starts[k]
 		for key: Variant in starts:
 			job.shadow_at[key] = [mesh, starts[key]]
@@ -1049,7 +1049,7 @@ func _take_triangles(job: BatchJob, st: Variant) -> void:
 			groups[key] = own[material_key]
 		else:
 			# (its lighter versions, where its corners now start)
-			Mats._add_lod(groups[key], own[material_key].get("lod", []), (groups[key].v as PackedVector3Array).size(), 1.0)
+			MergeLods.add_lod(groups[key], own[material_key].get("lod", []), (groups[key].v as PackedVector3Array).size(), 1.0)
 			for attribute: String in ["v", "n", "c", "uv"]:
 				groups[key][attribute].append_array(own[material_key][attribute])
 	job.meshes.append_array(parts)

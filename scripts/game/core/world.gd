@@ -42,10 +42,8 @@ var _snapshot_time := 0.0
 var entities := {}
 var next_eid := 1
 var ready_peers: Array = []
-## (server) What each player who has left commanded, by the peer id they had:
-## {"squads": {sid: true}, "vehicles": {eid: true}}. Teammates or the AI
-## command it meanwhile; it goes back to them if they rejoin.
-var away_forces := {}
+## (server) The players coming, going and coming back, and what's held for them while they're away.
+var players := BattlePlayers.new(self)
 var known := {}  # peer -> {eid: true}: what each client has been told exists
 var _reveal_t := 0.0
 var tick_ms := 0.0
@@ -136,10 +134,10 @@ var rng := RandomNumberGenerator.new()
 ## static outlived the battle, so the next one loaded in the same process
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
-var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
+var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (SoldierTemperament.incident)
 ## (host) What each side's men remember of this battle, newest last: [time,
 ## Personality.M_*, eid of the man it's about, his name, another man's name,
-## times brought up]. They talk about it in quiet moments (Soldier._start_chat).
+## times brought up]. They talk about it in quiet moments (SoldierDowntime.start_chat).
 var memories := [[], []]
 
 
@@ -439,7 +437,6 @@ func build() -> void:
 		orders = BattleOrders.open(self, String(main.args.get("record-orders", BattleOrders.path_for(self))))
 
 
-
 ## (a stage of build, on the host) The ground and all that stands on it, the
 ## routes and the AI commanders. False if the battle was abandoned meanwhile.
 func _build_host() -> bool:
@@ -524,9 +521,9 @@ func _build_host() -> bool:
 		if bool(settings.get("verbose", false)) or OS.has_environment("FL_DEBUG_AI"):
 			print("AI %s: %s" % [Defs.TEAM_NAMES[int(t)], commanders[-1].level])
 	delegation = Delegation.new(self)
-	Net.player_left.connect(_on_player_left)
-	Net.player_joined.connect(_on_player_joined)
-	Net.player_rejoined.connect(_on_player_rejoined)
+	Net.player_left.connect(players.on_left)
+	Net.player_joined.connect(players.on_joined)
+	Net.player_rejoined.connect(players.on_rejoined)
 	await _breathe("Deploying forces", 0.7)
 	return true
 
@@ -1065,131 +1062,6 @@ func ground_y(p: Vector3) -> float:
 	return terrain.deform_at(p) if terrain else 0.0
 
 
-## A machine gun placed on a trench goes into the trench as a gun bay: the spot
-## on the trench line nearest `pos` (not right at its ends) and the heading
-## square to the trench closest to the one asked for. {} if no trench is close.
-func trench_mount_spot(pos: Vector3, yaw: float) -> Dictionary:
-	var best := {}
-	var bd := 1.7
-	for st: Variant in structures_near(pos, 8.0):
-		if st.skind != StructureKind.TRENCH or st.gone:
-			continue
-		var sg := TrenchNet.seg_of(st)
-		var a: Vector3 = Defs.flat(sg[0])
-		var b: Vector3 = Defs.flat(sg[1])
-		var ab := b - a
-		var span := ab.length()
-		if span < 2.0:
-			continue
-		var t := clampf((Defs.flat(pos) - a).dot(ab) / (span * span), 1.2 / span, 1.0 - 1.2 / span)
-		var q := a + ab * t
-		var d := Defs.flat(pos - q).length()
-		if d < bd:
-			bd = d
-			var n := Vector3(-ab.z, 0, ab.x).normalized()
-			if n.dot(Defs.dir_of(yaw)) < 0.0:
-				n = -n
-			best = {"pos": q, "yaw": Defs.yaw_of(n)}
-	return best
-
-
-## A spot the coarse cover grid calls "in the trench" can be a pace outside the
-## cut, standing on its lip, or at the foot of the back wall. A man sent there
-## belongs on the fire step: the nearest point against the wall facing `face`.
-func onto_fire_step(p: Vector3, face: Vector3) -> Vector3:
-	var best := p
-	var bd := 1.6
-	for st: Variant in structures_near(p, 5.0):
-		if st.skind != StructureKind.TRENCH or st.trench_depth() < 0.6:
-			continue
-		var sg := TrenchNet.seg_of(st)
-		var a := Defs.flat(sg[0])
-		var ab := Defs.flat(sg[1]) - a
-		var length := ab.length()
-		if length < 1.2:
-			continue
-		var dir := ab / length
-		var side := Vector3(-dir.z, 0, dir.x)
-		if side.dot(face) < 0.0:
-			side = -side
-		var q := a + dir * clampf(Defs.flat(p - a).dot(dir), 0.6, length - 0.6) + side * (TrenchNet.HALF_W - 0.34)
-		var d := Defs.flat(q - p).length()
-		if d < bd and trench_depth(q) >= 0.6:
-			bd = d
-			best = q
-	return best
-
-
-const TRENCH_ORDER_REACH := 4.0  # how near a trench a move order lands to be taken as into it (m)
-
-
-## A squad told to hold a trench line mans it: a man to every pace and a half
-## of fire step along the bays that face `face` near `pos`, nearest first, in
-## the trench rather than spread in a ring on the ground round it. Clear of a
-## gun bay's own crew. Fewer than n when the line there is short.
-func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
-	var found := []
-	for st: Variant in structures_near(pos, 12.0):
-		if st.skind != StructureKind.TRENCH or st.trench_depth() < 0.85:
-			continue
-		var sg := TrenchNet.seg_of(st)
-		var a := Defs.flat(sg[0])
-		var ab := Defs.flat(sg[1]) - a
-		var length := ab.length()
-		if length < 2.4:
-			continue
-		var dir := ab / length
-		var side := Vector3(-dir.z, 0, dir.x)
-		if absf(side.dot(face)) < 0.7:
-			continue  # running towards the enemy: nobody fires over its side
-		if side.dot(face) < 0.0:
-			side = -side
-		var guns := TrenchFittings.gun_bays(st)
-		var k := 0
-		while 0.8 + k * Cover.SPACING * 1.2 <= length - 0.8:
-			var t := 0.8 + k * Cover.SPACING * 1.2
-			k += 1
-			var q := a + dir * t + side * (TrenchNet.HALF_W - 0.34)
-			var local := t - length * 0.5
-			var clear := true
-			for span: Variant in guns:
-				if local > span[0] - 0.4 and local < span[1] + 0.4:
-					clear = false
-			if clear and Defs.flat(q - pos).length() < 10.0 and trench_depth(q) >= 0.6:
-				found.append([Defs.flat(q - pos).length(), q])
-	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	var out := []
-	for f: Variant in found:
-		if out.size() >= n:
-			break
-		out.append(f[1])
-	return out
-
-
-## A move order given at a trench: its fire-step spots (trench_spots), if
-## the spot clicked is in the trench or right at its edge; none otherwise
-## (an order to the field beside one doesn't pull the squad into it).
-func trench_spots_at(pos: Vector3, face: Vector3, n: int) -> Array:
-	var spots := trench_spots(pos, face, n)
-	if spots.is_empty() or Defs.flat((spots[0] as Vector3) - pos).length() > TRENCH_ORDER_REACH:
-		return []
-	return spots
-
-
-## The nearest dugout within r of p with room left in it, or null.
-func dugout_for(p: Vector3, r: float) -> Structure:
-	var best: Structure = null
-	var bd := r
-	for st: Variant in structures_near(p, r + 4.0):
-		if not TrenchNet.has_dugout(st) or TrenchNet.dugout_room(st) <= 0:
-			continue
-		var d := Defs.flat(TrenchNet.dugout_door(st) - p).length()
-		if d < bd:
-			bd = d
-			best = st
-	return best
-
-
 func trench_depth(p: Vector3, margin := 0.05) -> float:
 	var depth := 0.0
 	for st: Structure in _trenches_at(p):
@@ -1202,251 +1074,11 @@ func in_trench(p: Vector3) -> bool:
 	return trench_depth(p) >= 0.6
 
 
-## True when a shooter at `from` is looking along the trench bay that `p` is in
-## (enfilade): the zig-zag keeps that to one short bay at a time.
-func trench_enfiladed(p: Vector3, from: Vector3) -> bool:
-	var to := Defs.flat(p - from)
-	if to.length() < 1.0:
-		return true
-	to = to.normalized()
-	for st: Variant in structures_near(p, 4.0):
-		if st.skind == StructureKind.TRENCH and st.trench_depth() >= 0.6 and TrenchNet.inside(st, p):
-			var sg := TrenchNet.seg_of(st)
-			var ax := Defs.flat(sg[1] - sg[0]).normalized()
-			return absf(ax.dot(to)) > 0.95
-	return false
-
-
-## Shared by the client's placement ghost and the server's validation.
-## anywhere: as god mode puts one down, with no FOB to build from, no supply
-## road to keep clear and no other FOB to keep its distance from (the ground,
-## the water and what already stands there still count).
+## Why `team` can't put up a `kind` at `pos` facing `yaw`, or "" if it can
+## (BuildSites): the client's placement ghost and the server's validation ask
+## the same. anywhere: as god mode puts one down, with no FOB to build from.
 func placement_error(team: int, kind: String, pos: Vector3, yaw: float, anywhere := false) -> String:
-	if not Defs.BUILDINGS.has(kind):
-		return "Unknown building."
-	var def: Dictionary = Defs.BUILDINGS[kind]
-	if not team in def.teams:
-		return "Your side can't build that."
-	if not Defs.in_map(pos, 8.0):
-		return "Too close to the map edge."
-	var half: Vector2 = def.size * 0.5
-	if kind == "trench":
-		half.x += TrenchNet.HALF_W
-		half.y = maxf(half.y, 2.0)
-	if kind == "field_bridge":
-		return _field_bridge_error(team, pos, yaw)
-	if kind == "stone_ford":
-		return _stone_ford_error(team, pos)
-	if not terrain.landform.fits(pos, half, yaw):
-		return "The ground is too steep or uneven to build here."
-	var c := Vector2(pos.x, pos.z)
-	if not water.is_empty():
-		var b := Basis(Vector3.UP, yaw)
-		for o: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
-			var q: Vector3 = pos + b * o
-			if water.wet_at(q) or water.on_deck(q):
-				return "Can't build in the water." if kind != "dock" else "A dock stands on the shore, its jetty out over the water."
-		if kind == "dock":
-			# its jetty runs out over open water in front of it
-			var f := Defs.dir_of(yaw)
-			var wet_near := false
-			var deep := false
-			for k in range(int(half.y) + 1, int(half.y) + 28, 3):
-				var q: Vector3 = pos + f * float(k)
-				if float(k) <= half.y + 12.0 and water.wet_at(q):
-					wet_near = true
-				if water.deep_at(q):
-					deep = true
-					break
-			if not (wet_near and deep):
-				return "A dock must face open water: put it on the shore with its front to the sea or the river."
-			if not anywhere and ((team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0)):
-				return "Build docks on your own half of the map."
-	elif kind == "dock":
-		return "There's no water on this map."
-	var clear := Defs.clear_of(kind)
-	for st: Variant in structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
-		if st.skind == StructureKind.FLOOR or (kind == "trench" and st.skind == StructureKind.TRENCH) or (st.skind == StructureKind.TRENCH and kind in ["mg_nest", "hmg_nest"]):
-			continue
-		# a net goes up over whatever's to be hidden, and anything can go in under one
-		if kind == "camo_net" or st.skind == StructureKind.CAMO_NET:
-			if kind == "camo_net" and st.skind == StructureKind.CAMO_NET and Defs.flat(st.position - pos).length() < 3.0:
-				return "There's a net here already."
-			continue
-		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
-			return "Blocked by %s." % st.display_name()
-		# a helipad keeps a ring round its pad clear, whichever goes up first:
-		# nothing is built inside it, nor the pad laid where its ring takes in
-		# something already standing (each footprint grown by its own ring)
-		var st_clear := Defs.clear_of(st.skind)
-		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
-			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
-	if anywhere:
-		return ""
-	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
-		var fp := Vector3(pos.x, 0, pos.z)
-		for poly: Variant in roads[team]:
-			var pts: PackedVector3Array = poly
-			for i in range(pts.size() - 1):
-				if Defs.dist_point_segment(fp, Defs.flat(pts[i]), Defs.flat(pts[i + 1])) < half.length() + 3.0:
-					return "That would block your own supply road."
-	if kind == "dock":
-		pass  # (see above: the shore, our half)
-	elif kind == "fob":
-		# a town you hold is a foothold too: a FOB can go up near it
-		var near_own := false
-		for st in structures:
-			if st.skind != StructureKind.FOB and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
-				continue
-			var d := Defs.flat(st.position - pos).length()
-			if st.skind == StructureKind.FOB and d < Defs.FOB_MIN_SPACING:
-				return "Too close to another FOB."
-			if st.team == team and st.built and d < Defs.FOB_EXPAND_RADIUS:
-				near_own = true
-		if not near_own:
-			return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
-	elif not kind in Defs.FIELD_DEFENCES:
-		var ok := false
-		for st in structures:
-			if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
-				ok = true
-				break
-		if not ok:
-			return "Must be within %d m of a working FOB." % int(Defs.BUILD_RADIUS)
-	return ""
-
-
-## The longest field bridge engineers can throw across (m): a Bailey's
-## longest single span, a pontoon bridge as many boats as a company carries.
-const FIELD_BRIDGE_MAX := 60.0
-
-
-## Where a field bridge laid across the water at `pos` would run, `yaw` the way
-## across: [its middle, its length], from a couple of metres up one bank to a
-## couple up the other; [] if there's no bank within reach either way, or the
-## way across meets a bridge already there.
-func field_bridge_span(pos: Vector3, yaw: float) -> Array:
-	if water.is_empty() or not water.wet_at(pos):
-		return []
-	var f := Defs.dir_of(yaw)
-	var reach := PackedFloat32Array()
-	for sd: float in [-1.0, 1.0]:
-		var d := 0.0
-		var dry := -1.0
-		while d < FIELD_BRIDGE_MAX:
-			d += 0.5
-			var q := pos + f * (sd * d)
-			if water.on_deck(q):
-				return []
-			if not water.wet_at(q):
-				dry = d
-				break
-		if dry < 0.0:
-			return []
-		reach.append(dry + 2.0)
-	var length := reach[0] + reach[1]
-	if length > FIELD_BRIDGE_MAX:
-		return []
-	var mid := pos + f * ((reach[1] - reach[0]) * 0.5)
-	return [Vector3(mid.x, 0.0, mid.z), length]
-
-
-## The way across the water at `pos` a field bridge is shortest (square
-## across the stream), as a yaw; INF if there's no way across here.
-func field_bridge_yaw(pos: Vector3) -> float:
-	var best := INF
-	var best_len := INF
-	for i in 24:
-		var y := i * PI / 24.0
-		var sp := field_bridge_span(pos, y)
-		if not sp.is_empty() and float(sp[1]) < best_len - 0.01:
-			best_len = sp[1]
-			best = y
-	return best
-
-
-func _field_bridge_error(team: int, pos: Vector3, yaw: float) -> String:
-	if water.is_empty() or not water.wet_at(pos):
-		return "A field bridge goes across water: click on the river where it's to cross."
-	var sp := field_bridge_span(pos, yaw)
-	if sp.is_empty():
-		return "Too wide to bridge here (%d m at most), or there's a bridge in the way." % int(FIELD_BRIDGE_MAX)
-	var mid: Vector3 = sp[0]
-	var half := Vector2(3.5, float(sp[1]) * 0.5)
-	# (over the river, not along its edge: somewhere under it the water's deep)
-	var deep := false
-	var i := -half.y
-	while i <= half.y and not deep:
-		deep = terrain.base[terrain.idx_of(mid + Defs.dir_of(yaw) * i)] == TerrainMap.WATER
-		i += 1.0
-	if not deep:
-		return "A field bridge goes across the river, not along its edge."
-	if not Defs.in_map(mid, 8.0 + half.y):
-		return "Too close to the map edge."
-	var c := Vector2(mid.x, mid.z)
-	for st: Structure in structures_near(mid, half.y + 16.0):
-		if st.skind == StructureKind.FLOOR:
-			continue
-		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
-			return "Blocked by %s." % st.display_name()
-	# (from a bank you hold: a working FOB near one end of it)
-	for st in structures:
-		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked:
-			for e: float in [-1.0, 1.0]:
-				if Defs.flat(st.position - (mid + Defs.dir_of(yaw) * (e * half.y))).length() < Defs.FOB_EXPAND_RADIUS:
-					return ""
-	return "One end must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
-
-
-## How far from a ford a click still means that ford.
-const FORD_REACH := 18.0
-
-
-## The natural ford nearest `pos` (within FORD_REACH), and the stone ford
-## engineers would lay on it: [its middle, its yaw (square across the
-## stream), its length from bank to bank with an apron up each], or [] if
-## there's no ford here.
-func stone_ford_at(pos: Vector3) -> Array:
-	if water.is_empty():
-		return []
-	var best := Vector3.INF
-	var bd := FORD_REACH
-	for f: Vector3 in water.fords:
-		var d := Defs.flat(f - pos).length()
-		if d < bd:
-			bd = d
-			best = f
-	if best == Vector3.INF:
-		return []
-	var y := field_bridge_yaw(best)
-	if y == INF:
-		return []
-	var sp := field_bridge_span(best, y)
-	return [sp[0], y, float(sp[1]) + 4.0]
-
-
-func _stone_ford_error(team: int, pos: Vector3) -> String:
-	var sf := stone_ford_at(pos)
-	if sf.is_empty():
-		return "A stone ford is laid on a ford: click where the river is shallow enough to wade."
-	var mid: Vector3 = sf[0]
-	var yaw: float = sf[1]
-	var half := Vector2(float(Defs.BUILDINGS.stone_ford.size.x) * 0.5, float(sf[2]) * 0.5)
-	if not Defs.in_map(mid, 8.0 + half.y):
-		return "Too close to the map edge."
-	var c := Vector2(mid.x, mid.z)
-	for st: Structure in structures_near(mid, half.y + 16.0):
-		if st.skind == StructureKind.FLOOR:
-			continue
-		if st.skind == StructureKind.STONE_FORD and Defs.flat(st.position - mid).length() < 1.0:
-			return "This ford is paved already." if st.built else "This ford is being paved already."
-		if Defs.obb_overlap(c, half - Vector2(0.12, 0.12), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12, 0.12), st.yaw):
-			return "Blocked by %s." % st.display_name()
-	for st in structures:
-		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked \
-				and Defs.flat(st.position - mid).length() < Defs.FOB_EXPAND_RADIUS + half.y:
-			return ""
-	return "The ford must be within %d m of a working FOB." % int(Defs.FOB_EXPAND_RADIUS)
+	return BuildSites.error(self, team, kind, pos, yaw, anywhere)
 
 
 func push_props(e: Entity, d: Dictionary) -> void:
@@ -3349,6 +2981,14 @@ func _rpc_cmd(d: Dictionary) -> void:
 ## program's, kept with the battle's orders (BattleOrders) before anything
 ## reads or changes it. Orders the battle gives itself (the AI commanders, a
 ## mission's or the tutorial's autopilot) follow from the seed, so aren't kept.
+## (server) A peer has gone: the connection's own bookkeeping of it.
+func forget_peer(id: int) -> void:
+	ready_peers.erase(id)
+	pilot.peer_left(id)
+	known.erase(id)
+	_unrevealed.erase(id)
+
+
 func log_input(peer: int, d: Dictionary) -> void:
 	if orders:
 		orders.input(self, peer, d)
@@ -3389,10 +3029,10 @@ func take_command(peer: int, sqs: Array, vehs: Array) -> void:
 		return
 	for sq: Variant in sqs:
 		if sq.owner < 0 and can_command_unit(peer, sq.team, sq.owner):
-			give_squad(sq, peer)
+			players.give_squad(sq, peer)
 	for v: Variant in vehs:
 		if v.owner_peer < 0 and can_command_unit(peer, v.team, v.owner_peer):
-			give_vehicle(v, peer)
+			players.give_vehicle(v, peer)
 
 
 func execute_cmd(peer: int, d: Dictionary) -> void:
@@ -3770,208 +3410,6 @@ static func centroid_of(sqs: Array, vehs: Array) -> Vector3:
 		c += v.position
 		n += 1
 	return c / maxf(1, n)
-
-
-func _on_player_joined(id: int, team: int, pname: String) -> void:
-	var reclaim := LocalServer.disconnected_peer if child_rules else 0
-	log_input(id, {"t": "@joined", "team": team, "name": pname, "reclaim": reclaim, "player": Net.players.get(id, {})})
-	if child_rules:
-		LocalServer.disconnected_peer = 0
-	player_joined(id, team, pname, reclaim)
-
-
-## A player has come into the battle; `reclaim`, a local battle's player back
-## under a new connection: what was his (peer `reclaim`) is his again.
-func player_joined(id: int, team: int, pname: String, reclaim: int) -> void:
-	if recording:
-		recording.order(id, {"t": "player_joined", "team": team, "name": pname})
-
-	if reclaim != 0:
-		var old := reclaim
-		for sq: Variant in squads.values():
-			if sq.owner == old:
-				sq.owner = id
-		for e: Entity in entities.values():
-			if e.owner_peer == old:
-				e.owner_peer = id
-				push_props(e, {"owner": id})
-		if mission:
-			mission.owner_changed(old, id)
-		return
-	battle.joined(id, team)
-	if mission:
-		if team == mission.side:
-			mission.player_joined(id)
-		send_msg(-1, "system", "%s joined the mission." % pname)
-		return
-	var f: Structure = null
-	for st: Variant in rules.fobs(team, false):
-		if f == null or st.completed_order < f.completed_order:
-			f = st
-	if f:
-		var fwd := Vector3.FORWARD if team == 0 else Vector3.BACK
-		var side := Vector3.RIGHT * world_rng_side()
-		rules.spawn_squad("rifle_squad" if team == 0 else "fighter_cell", team, id, f.position + fwd * 11.0 + side, f.position + fwd * 18.0 + side)
-		rules.spawn_squad("engineer_team" if team == 0 else "digger_team", team, id, f.position - fwd * 10.0 + side)
-	send_msg(-1, "system", "%s joined the battle on the %s side." % [pname, Defs.TEAM_NAMES[team]])
-
-
-func world_rng_side() -> float:
-	return rng.randf_range(-12.0, 12.0)
-
-
-## Who takes over a side's forces when one of its commanders goes: another
-## player on that side, or else the AI.
-func heir_of(team: int) -> int:
-	var heir := 0
-	for pid: Variant in Net.players:
-		if int(Net.players[pid].team) == team:
-			heir = int(pid)
-	return heir if heir != 0 else -1 - team
-
-
-## Who commands for `peer`: the peer, while they're here; while they're away,
-## whoever took over their forces.
-func acting_owner(peer: int, team: int) -> int:
-	if peer <= 0 or Net.players.has(peer):
-		return peer
-	return heir_of(team)
-
-
-## A squad or vehicle that came for a player who has left (one they had
-## queued, say): it's theirs again if they come back.
-func hold_for(peer: int, e: Variant) -> void:
-	var keep: Dictionary = away_forces.get(peer, {})
-	if keep.is_empty():
-		return
-	if e is Squad:
-		keep.squads[(e as Squad).sid] = true
-	elif e is Vehicle:
-		keep.vehicles[(e as Vehicle).eid] = true
-		for m: Variant in (e as Vehicle).passengers:
-			if is_instance_valid(m) and m.squad:
-				keep.squads[m.squad.sid] = true
-
-
-func give_squad(sq: Squad, to: int) -> void:
-	sq.owner = to
-	for m in sq.members:
-		m.owner_peer = to
-		push_props(m, {"owner": to})
-
-
-func give_vehicle(v: Vehicle, to: int) -> void:
-	v.owner_peer = to
-	push_props(v, {"owner": to})
-
-
-func _on_player_left(id: int, team: int, pname: String) -> void:
-	log_input(id, {"t": "@left", "team": team, "name": pname})
-	player_left(id, team, pname)
-
-
-func player_left(id: int, team: int, pname: String) -> void:
-	if recording:
-		recording.order(id, {"t": "player_left", "team": team, "name": pname})
-	ready_peers.erase(id)
-	pilot.peer_left(id)
-	known.erase(id)
-	_unrevealed.erase(id)
-	if child_rules:
-		return  # the authenticated launcher can reclaim exactly these forces
-	if team < 0:
-		send_msg(-1, "system", "%s left the game." % pname)
-		return
-	var new_owner := heir_of(team)
-	var heir := maxi(new_owner, 0)  # (0: nobody left, the AI takes over)
-	var keep := {"squads": {}, "vehicles": {}}
-	for sq: Variant in squads.values():
-		if sq.owner == id:
-			keep.squads[sq.sid] = true
-			give_squad(sq, new_owner)
-	for v in vehicles:
-		if v.owner_peer == id:
-			keep.vehicles[v.eid] = true
-			give_vehicle(v, new_owner)
-	away_forces[id] = keep
-	if mission:
-		mission.owner_changed(id, new_owner)
-		send_msg(-1, "system", "%s left the mission." % pname)
-		return
-	if heir == 0:
-		var has_ai := false
-		for c: Variant in commanders:
-			if c.team == team:
-				has_ai = true
-		if not has_ai:
-			commanders.append(CommanderAI.new(self, team))
-		send_msg(-1, "system", "%s left. The AI takes over their forces." % pname)
-	else:
-		send_msg(-1, "system", "%s left. %s takes command of their forces." % [pname, String(Net.players[heir].name)])
-
-
-## A player back after a dropped connection, a crash or a restart. Whatever of
-## their force is still fighting comes back to them from whoever held it, and
-## an AI that only stood in for a side left without commanders hands back
-## command too (with all it was holding).
-func _on_player_rejoined(id: int, old_id: int, team: int, pname: String) -> void:
-	if child_rules:
-		_on_player_joined(id, team, pname)
-		return
-	log_input(id, {"t": "@rejoined", "old": old_id, "team": team, "name": pname, "player": Net.players.get(id, {})})
-	player_rejoined(id, old_id, team, pname)
-
-
-func player_rejoined(id: int, old_id: int, team: int, pname: String) -> void:
-	var keep: Dictionary = away_forces.get(old_id, {})
-	away_forces.erase(old_id)
-	battle.rejoined(old_id, id, team)
-	stat("rejoined")
-	if team < 0:
-		send_msg(-1, "system", "%s is back, watching." % pname)
-		return
-	var back := 0
-	for sid: Variant in keep.get("squads", {}):
-		var sq: Squad = squads.get(int(sid))
-		if sq and sq.team == team and sq.has_alive_members():
-			give_squad(sq, id)
-			back += 1
-	for eid: Variant in keep.get("vehicles", {}):
-		var v: Variant = entities.get(int(eid))
-		if v is Vehicle and not v.gone and v.team == team:
-			give_vehicle(v, id)
-			back += 1
-	for i in back:
-		stat("rejoin_returned")
-	# what they had queued is still on its way to them
-	for st in structures:
-		for q: Variant in st.queue:
-			if int(q.owner) == old_id:
-				q.owner = id
-	if mission:
-		mission.player_rejoined(id, back > 0)
-		send_msg(-1, "system", "%s is back in the mission." % pname)
-		return
-	var ai := -1 - team
-	var stood_down := false
-	if not team in settings.get("ai_teams", []):
-		for c: Variant in commanders.duplicate():
-			if c.team == team:
-				commanders.erase(c)
-				stood_down = true
-	if stood_down:
-		for sq: Variant in squads.values():
-			if sq.team == team and sq.owner == ai:
-				give_squad(sq, id)
-		for v in vehicles:
-			if v.team == team and v.owner_peer == ai and not v.is_auto():
-				give_vehicle(v, id)
-		stat("rejoin_ai_stood_down")
-		send_msg(-1, "system", "%s is back and takes command from the AI." % pname)
-	elif back > 0:
-		send_msg(-1, "system", "%s is back and takes command of their forces again." % pname)
-	else:
-		send_msg(-1, "system", "%s is back in the battle." % pname)
 
 
 # --- debugging -----------------------------------------------------------------------------

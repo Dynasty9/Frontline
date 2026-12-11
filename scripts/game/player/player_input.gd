@@ -1374,10 +1374,10 @@ func _bridge_ghost(gp: Vector3) -> Vector3:
 	var cell := Vector2i(roundi(gp.x), roundi(gp.z))
 	if cell != _bridge_cell:
 		_bridge_cell = cell
-		var y := world.field_bridge_yaw(gp)
+		var y := BuildSites.field_bridge_yaw(world, gp)
 		if y != INF:
 			place_yaw = y
-		_bridge_span = world.field_bridge_span(gp, place_yaw)
+		_bridge_span = BuildSites.field_bridge_span(world, gp, place_yaw)
 	if _bridge_span.is_empty():
 		ghost.scale = Vector3.ONE
 		return gp
@@ -1392,7 +1392,7 @@ var _bridge_span: Array = []
 ## (placing a stone ford) Snapped to the ford nearest the cursor, square
 ## across the stream and stretched from bank to bank.
 func _ford_ghost(gp: Vector3) -> Vector3:
-	var sf := world.stone_ford_at(gp)
+	var sf := BuildSites.stone_ford_at(world, gp)
 	if sf.is_empty():
 		ghost.scale = Vector3.ONE
 		return gp
@@ -1627,7 +1627,7 @@ func _update_preview() -> void:
 			continue
 		var p: Vector3 = gp + side * (i - (n - 1) / 2.0) * 13.0
 		# into a trench: its fire step, as Squad.order_move / order_defend place them
-		var dug: Array = world.trench_spots(p, face, cnt) if order_mode == "defend" else world.trench_spots_at(p, face, cnt)
+		var dug: Array = TrenchSpots.trench_spots(world, p, face, cnt) if order_mode == "defend" else TrenchSpots.trench_spots_at(world, p, face, cnt)
 		for q: Vector3 in dug:
 			preview.append([q, 2, {"trench": true}])
 		if dug.size() < cnt:
