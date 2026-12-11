@@ -136,10 +136,10 @@ var rng := RandomNumberGenerator.new()
 ## static outlived the battle, so the next one loaded in the same process
 ## rolled its dice differently from a fresh start.)
 var last_chat := [-99.0, -99.0]
-var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (Soldier._incident)
+var last_incident := [-999.0, -999.0]  # (host) the last bored-soldier incident on each side (SoldierTemperament.incident)
 ## (host) What each side's men remember of this battle, newest last: [time,
 ## Personality.M_*, eid of the man it's about, his name, another man's name,
-## times brought up]. They talk about it in quiet moments (Soldier._start_chat).
+## times brought up]. They talk about it in quiet moments (SoldierDowntime.start_chat).
 var memories := [[], []]
 
 

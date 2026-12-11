@@ -262,7 +262,7 @@ func _beg() -> bool:
 			elif not _asked and Defs.flat(m.position - position).length() < 2.2:
 				# sat at his feet, looking up at him: does he give it anything?
 				_asked = true
-				m.maybe_feed(self)
+				SoldierDowntime.maybe_feed(m, self)
 			return true
 	return false
 

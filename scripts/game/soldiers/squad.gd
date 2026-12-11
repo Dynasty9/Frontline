@@ -1096,7 +1096,7 @@ func on_member_down(s: Soldier) -> void:
 		# killed outright beside them: it stays with the men who saw it
 		var spoken: Soldier = null
 		for m in alive_members():
-			if Defs.flat(m.position - s.position).length() < 14.0 and m.on_buddy_killed(s, spoken != null) and spoken == null:
+			if Defs.flat(m.position - s.position).length() < 14.0 and SoldierTemperament.on_buddy_killed(m, s, spoken != null) and spoken == null:
 				spoken = m
 		world.remember(team, Personality.M_LOST, spoken if spoken else s, s.sname)
 
