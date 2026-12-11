@@ -1,16 +1,19 @@
 extends "res://tests/mocap/skinned_demo.gd"
 
+const MIXAMO_CLIPS_PATH := "res://scripts/game/soldiers/mixamo_clips.gd"
+const RIFLE_ANIMATION_CONTROLLER_PATH := "res://scripts/game/soldiers/rifle_animation_controller.gd"
+
 func _ready() -> void:
 	super._ready()
-	load("res://scripts/game/soldiers/mixamo_clips.gd").install(soldier, true)
-	var first = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
+	load(MIXAMO_CLIPS_PATH).install(soldier, true)
+	var first = load(RIFLE_ANIMATION_CONTROLLER_PATH).new()
 	first.setup(soldier)
 	var other := SkinnedRifleman.new()
 	add_child(other)
 	assert(other.build())
 	other.position.x = 4.0
-	load("res://scripts/game/soldiers/mixamo_clips.gd").install(other, true)
-	var second_ctl = load("res://scripts/game/soldiers/rifle_animation_controller.gd").new()
+	load(MIXAMO_CLIPS_PATH).install(other, true)
+	var second_ctl = load(RIFLE_ANIMATION_CONTROLLER_PATH).new()
 	second_ctl.setup(other)
 	assert(first._clip(first.PACK + "walking") == second_ctl._clip(second_ctl.PACK + "walking"), "Men wearing one model share its clip tables")
 	for velocity in [Vector3(0,0,-2.4), Vector3(0,0,2.4), Vector3(-1.4,0,-1.4), Vector3(1.4,0,1.4)]:

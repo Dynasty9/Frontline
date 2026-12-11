@@ -10,6 +10,10 @@ extends Node
 ## --building-night for the lamps lit and the sun down. Any
 ## structure kind can be named with its side (and variant): barricade:1:0.
 
+const BUILDING_FARM_PATH := "res://scripts/game/structures/building_farm.gd"
+const BUILDING_STREET_PATH := "res://scripts/game/structures/building_street.gd"
+const STRUCTURE_PATH := "res://scripts/game/structures/structure.gd"
+
 const SUBJECTS := ["house_pitched", "house_flat", "house_window", "house_door", "barracks", "factory",
 	"research", "medic_tent", "bunker", "bunker_rebel", "fob", "town", "watchtower", "low_wall_stone",
 	"low_wall_brick", "tall_wall", "bridge", "dock"]
@@ -260,7 +264,7 @@ func _subject(kind: String) -> Node3D:
 		"church", "church_open":
 			# the parish church as the town builds it (where Structure has one);
 			# open, its roofs off, as when men are inside
-			if (load("res://scripts/game/structures/structure.gd") as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
+			if (load(STRUCTURE_PATH) as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
 				return _church(kind == "church")
 			return Node3D.new()
 		"roofscape":
@@ -341,7 +345,7 @@ func _subject(kind: String) -> Node3D:
 			var k := BuildingKit.nodes(kit_root, rng)
 			k.box(Vector3(17.0, 0.12, 6.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
 			if ResourceLoader.exists("res://scripts/game/structures/building_street.gd"):
-				var street: Variant = load("res://scripts/game/structures/building_street.gd")
+				var street: Variant = load(BUILDING_STREET_PATH)
 				street.call("hoarding", k.at_point(Vector3(-5.0, 0, 2.0)), 5.6, rng)
 				street.call("phone_box", k.at_point(Vector3(0.0, 0, 1.6)), Color(0.7, 0.1, 0.08), rng)
 				street.call("post_box", k.at_point(Vector3(1.6, 0, 0.6)))
@@ -458,7 +462,7 @@ func _subject(kind: String) -> Node3D:
 			var yard := Node3D.new()
 			if not ResourceLoader.exists("res://scripts/game/structures/building_farm.gd"):
 				return yard
-			var farm: GDScript = load("res://scripts/game/structures/building_farm.gd")
+			var farm: GDScript = load(BUILDING_FARM_PATH)
 			var r := RandomNumberGenerator.new()
 			r.seed = 5
 			var fk := BuildingKit.nodes(yard, r)
@@ -483,7 +487,7 @@ func _subject(kind: String) -> Node3D:
 			prng.seed = 4
 			var pk := BuildingKit.nodes(pieces, prng)
 			pk.box(Vector3(17.0, 0.12, 8.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
-			var bs: GDScript = load("res://scripts/game/structures/building_street.gd")
+			var bs: GDScript = load(BUILDING_STREET_PATH)
 			if bs.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "fountain"):
 				bs.call("fountain", pk.at_point(Vector3(-5.0, 0, 0.5)))
 				bs.call("bus_shelter", pk.at_point(Vector3(2.0, 0, 1.8)), prng)
@@ -496,7 +500,7 @@ func _subject(kind: String) -> Node3D:
 			# round bales as a farm stacks them: straw, and silage in film
 			var row := Node3D.new()
 			if ResourceLoader.exists("res://scripts/game/structures/building_farm.gd"):
-				var farm: GDScript = load("res://scripts/game/structures/building_farm.gd")
+				var farm: GDScript = load(BUILDING_FARM_PATH)
 				for i in 4:
 					var br := RandomNumberGenerator.new()
 					br.seed = 3 + i
@@ -634,7 +638,7 @@ func _rotated(n: Node3D) -> Node3D:
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
 func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0, at := Transform3D.IDENTITY) -> Node3D:
-	var script: Script = load("res://scripts/game/structures/structure.gd")
+	var script: Script = load(STRUCTURE_PATH)
 	for m: Dictionary in script.get_script_method_list():
 		# (and where it will stand, where a build takes that: a ruin lays its
 		# broken brick on the wall photograph's joints in the world)
@@ -820,7 +824,7 @@ func _yard(root: Node3D, w: float, d: float) -> void:
 ## and the south porch's dwarf walls.
 func _church(roofed := true) -> Node3D:
 	var root := Node3D.new()
-	var script: Script = load("res://scripts/game/structures/structure.gd")
+	var script: Script = load(STRUCTURE_PATH)
 	var consts := script.get_script_constant_map()
 	var tw: float = consts["CHURCH_TOWER"]
 	var cl: float = consts["CHURCH_CHANCEL"]

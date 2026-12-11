@@ -1,10 +1,4 @@
 {
-  "scripts/autoload/defs.gd": {
-    "class-variable-name": 8
-  },
-  "scripts/game/core/map_dims.gd": {
-    "class-variable-name": 5
-  },
   "scripts/game/core/replay_player.gd": {
     "unparsed": 1
   },
@@ -14,39 +8,15 @@
   "scripts/game/core/world.gd": {
     "unparsed": 1
   },
-  "scripts/game/fx/gunfx.gd": {
-    "class-variable-name": 5
-  },
   "scripts/game/fx/vfx.gd": {
     "unparsed": 1
-  },
-  "scripts/game/map/grass.gd": {
-    "class-variable-name": 3
   },
   "scripts/game/map/mapgen.gd": {
     "function-variable-name": 13
   },
-  "scripts/game/map/terrain.gd": {
-    "class-variable-name": 3
-  },
   "scripts/game/map/towngen.gd": {
     "function-argument-name": 11,
     "function-variable-name": 13
-  },
-  "scripts/game/map/water_view.gd": {
-    "class-variable-name": 8
-  },
-  "scripts/game/map/waterside.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/map/wildlife.gd": {
-    "class-variable-name": 4
-  },
-  "scripts/game/nav/hnav.gd": {
-    "class-variable-name": 5
-  },
-  "scripts/game/nav/nav.gd": {
-    "class-variable-name": 2
   },
   "scripts/game/player/player_input.gd": {
     "unparsed": 1
@@ -54,64 +24,15 @@
   "scripts/game/player/rts_camera.gd": {
     "unparsed": 1
   },
-  "scripts/game/rendering/cinematic_fx.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/rendering/contact_shadow_fx.gd": {
-    "class-variable-name": 1
-  },
   "scripts/game/rendering/light_probes.gd": {
     "unparsed": 1
-  },
-  "scripts/game/rendering/mats.gd": {
-    "class-variable-name": 12,
-    "duplicated-load": 24
-  },
-  "scripts/game/rendering/ssgi_fx.gd": {
-    "class-variable-name": 2
   },
   "scripts/game/structures/structure.gd": {
     "function-argument-name": 14,
     "function-variable-name": 24
   },
-  "scripts/game/structures/trench_net.gd": {
-    "class-variable-name": 2
-  },
   "scripts/game/vehicles/vm_plane.gd": {
     "unparsed": 1
-  },
-  "scripts/game/weather/atmosphere.gd": {
-    "class-variable-name": 9
-  },
-  "scripts/game/weather/cloud_shadow.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/weather/physical_sky.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/weather/rainfall.gd": {
-    "class-variable-name": 2
-  },
-  "scripts/game/weather/snow_drift.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/weather/snow_melt.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/weather/snow_roof.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/weather/volumetric_clouds.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/game/weather/wet_lights.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/test/gi_compare.gd": {
-    "class-variable-name": 1
-  },
-  "scripts/test/ui_layout_test.gd": {
-    "duplicated-load": 2
   },
   "scripts/ui/controls_page.gd": {
     "unparsed": 1
@@ -122,26 +43,8 @@
   "scripts/ui/menu.gd": {
     "unparsed": 1
   },
-  "scripts/ui/perf_probe.gd": {
-    "class-variable-name": 1
-  },
   "scripts/ui/settings_panel.gd": {
     "unparsed": 1
-  },
-  "scripts/ui/topo_backdrop.gd": {
-    "class-variable-name": 2
-  },
-  "scripts/ui/ui_kit.gd": {
-    "class-variable-name": 10
-  },
-  "tests/fixtures/environment-views.gd": {
-    "duplicated-load": 2
-  },
-  "tests/mocap/blend_independence.gd": {
-    "duplicated-load": 2
-  },
-  "tests/mocap/ragdoll_limits.gd": {
-    "duplicated-load": 3
   },
   "tests/mocap/viewer.gd": {
     "unparsed": 1
@@ -152,13 +55,7 @@
   "tests/unit/squad_overview.gd": {
     "unparsed": 1
   },
-  "tests/unit/vehicle_approach.gd": {
-    "class-variable-name": 1
-  },
   "tests/unit/wet_lights.gd": {
     "unparsed": 1
-  },
-  "tools/showcase/building-surfaces.gd": {
-    "duplicated-load": 4
   }
 }
