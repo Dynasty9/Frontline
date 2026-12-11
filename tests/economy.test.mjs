@@ -16,9 +16,10 @@ const game = sharedGame();
 // surveyed.
 test("both start FOBs are supplied from the first minute, at the same pace", async () => {
   await game.load({ battle: true, seed: 3 });
+  const { counters } = await game.stats();
+  assert.ok(counters.road_resurveyed >= 2, "both start roads were surveyed before the opening tick");
   await game.step(125);
-  const { counters, report } = await game.stats();
-  assert.ok(counters.road_resurveyed >= 2, "the start roads were laid again once the ground was surveyed");
+  const { report } = await game.stats();
   const got = (side) => {
     const m = new RegExp(`${side} kills=[^\\n]*delivered=([0-9]+)`).exec(String(report));
     assert.ok(m, `the after-action summary gives ${side}'s deliveries: ${JSON.stringify(report)}`);

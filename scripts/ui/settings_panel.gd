@@ -269,8 +269,6 @@ static func _for_web(rows: Array) -> Array:
 func _page(parent: Control, rows: Array) -> Control:
 	if OS.has_feature("web"):
 		rows = _for_web(rows)
-	elif Settings.compatibility:
-		rows = rows.filter(func(r: Array) -> bool: return not Settings.FORWARD_EFFECTS.has(String(r[1])))
 	if OS.get_name() != "macOS":
 		rows = rows.filter(func(r: Array) -> bool: return not (String(r[1]) in ONLY_ON_MAC))
 	var sc := ScrollContainer.new()

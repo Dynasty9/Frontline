@@ -40,18 +40,18 @@ and includes native Windows, Linux and macOS libraries. For a local Apple Silico
 build, use `python3 tools/build_native.py --target aarch64-apple-darwin`, then
 `godot --headless --import`. Do not commit generated binaries.
 
-Macs default to Compatibility to reduce synchronous shader compilation. To compare
-lighting and effects, pass `--rendering-method forward_plus` before the separator.
+Macs use Forward+ on Metal. The root viewport and the project sample count used
+for pipeline preparation follow the same anti-aliasing setting.
 For the visible Black Crossing deployment check, run from the project root:
 
 ```sh
-FL_DEBUG_LOAD=1 godot --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline --stall-limit-ms=1000
+FL_DEBUG_LOAD=1 godot --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline --stall-limit-ms=250 --load-stall-limit-ms=1000 --no-draw-compiles
 ```
 
 Keep the window visible. The check measures wall-clock frame gaps, sends a move
 order, uses the engineer command card to place a barracks, and checks construction
-and the opening road. The optional stall limit applies to the order, preview and
-placement phases. Screenshots are saved outside those phases. Use `--prewarm=ready`
+and the opening road. The two optional limits check command and loading gaps
+separately. `--no-draw-compiles` rejects synchronous 3D pipeline misses. Screenshots are saved outside those phases. Use `--prewarm=ready`
 to wait for the map before Deploy, or add `--cancel-test` to check return to menu.
 
 `--local-server` launches a private headless child using the current executable.

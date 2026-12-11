@@ -606,6 +606,7 @@ func _ground_and_routes() -> void:
 			for base: Structure in rules.fobs(team):
 				if base.road.size() < 2:
 					rules.rebuild_network(team)
+					stat("road_resurveyed")
 					break
 	_routed = true
 	_load_mark("navigation ready")

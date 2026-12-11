@@ -84,6 +84,8 @@ var _sk_last := Vector2.ZERO
 
 func _ready() -> void:
 	place_yaw = 0.0 if world.local_team != 1 else PI
+	if world.has_view and can_command():
+		_prepare_grid()
 
 
 func can_command() -> bool:
@@ -679,8 +681,7 @@ func cancel_modes() -> void:
 		ghost.queue_free()
 		ghost = null
 	if build_grid:
-		build_grid.queue_free()
-		build_grid = null
+		build_grid.hide()
 
 
 func _cycle_fob() -> void:
@@ -1357,7 +1358,17 @@ func start_place(kind: String) -> void:
 	arrow.material_override = Res.mat(Color(1, 1, 1, 0.7), 0.5, 0.0, true)
 	arrow.position = Vector3(0, -h * 0.5 + 0.1, -s.y * 0.5 - 1.0)
 	ghost.add_child(arrow)
+	_prepare_grid()
+	build_grid.show()
+
+
+## Instance the placement shader during loading so the first click only
+## has to reveal it. Reuse the same grid for subsequent orders.
+func _prepare_grid() -> void:
+	if build_grid:
+		return
 	build_grid = MeshInstance3D.new()
+	build_grid.hide()
 	build_grid.mesh = Res.plane(34.0)
 	if _grid_material == null:
 		_grid_material = ShaderMaterial.new()

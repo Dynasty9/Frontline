@@ -9,6 +9,8 @@ var gaps: Array[int] = []
 var stage := ""
 var failed := false
 var frames := Engine.get_frames_drawn()
+var surfaces := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+var pipelines := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
 
 
 func _ready() -> void:
@@ -48,11 +50,22 @@ func _phase(next: String) -> void:
 		push_error("No frames drawn during " + phase)
 		failed = true
 	frames = Engine.get_frames_drawn()
+	var total := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
+	var misses := total - pipelines
+	pipelines = total
+	var prepared := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)) - surfaces
+	surfaces += prepared
+	if get_parent().args.has("no-draw-compiles") and misses > 0:
+		failed = true
 	gaps.sort()
 	if not gaps.is_empty():
-		print("PLAY ", phase, " ms=", Time.get_ticks_msec() - start, " p95=", gaps[int(gaps.size() * 0.95)], " max=", gaps.back(), " drawn=", drawn)
-	var budget := int(get_parent().args.get("stall-limit-ms", 0))
-	if budget > 0 and phase in ["move", "preview", "place"] and not gaps.is_empty() and gaps.back() > budget:
+		print("PLAY ", phase, " ms=", Time.get_ticks_msec() - start, " p95=", gaps[int(gaps.size() * 0.95)], " max=", gaps.back(), " drawn=", drawn, " draw_compiles=", misses, " surface_compiles=", prepared)
+	var budget := 0
+	if phase == "load":
+		budget = int(get_parent().args.get("load-stall-limit-ms", 0))
+	elif phase in ["move", "preview", "place"]:
+		budget = int(get_parent().args.get("stall-limit-ms", 0))
+	if budget > 0 and not gaps.is_empty() and gaps.back() > budget:
 		failed = true
 	gaps.clear()
 	phase = next
@@ -62,6 +75,8 @@ func _phase(next: String) -> void:
 func _play(w: Node) -> void:
 	_phase("idle")
 	print("PLAY seed=", w.settings.seed, " scale=", Settings.ui_factor(), " size=", get_window().size)
+	print("PLAY renderer=", RenderingServer.get_current_rendering_method(), " driver=", RenderingServer.get_current_rendering_driver_name(),
+		" msaa=", get_window().msaa_3d, " fog=", w.atmo.env.volumetric_fog_enabled, " ssr=", w.atmo.env.ssr_enabled, " ssil=", w.atmo.env.ssil_enabled)
 	var opening: Array = w.roads[0].duplicate(true)
 	print("PLAY opening road points=", opening[0].size() if not opening.is_empty() else 0)
 	if opening.is_empty() or opening[0].size() < 2 or not w._road_meshes[0]:

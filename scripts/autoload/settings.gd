@@ -135,15 +135,7 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(apply_ui_scale)
 
 
-# Preserve saved Forward+ preferences while allowing effect fallbacks to
-# see what the current renderer can actually draw.
-const FORWARD_EFFECTS := {"ssil": true, "ssr": true, "vol_fog": true, "gi": true}
-var compatibility := DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "gl_compatibility"
-
-
 func get_v(key: String):
-	if compatibility and FORWARD_EFFECTS.has(key):
-		return false
 	return v.get(key)
 
 
@@ -200,6 +192,9 @@ func apply_global() -> void:
 			aa = 3
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED,
 			Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 7)]
+		# Forward+ prepares pipelines using the project sample count. If it
+		# differs from the viewport, first draws compile them again in-frame.
+		ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", vp.msaa_3d)
 		# (OpenGL, the browser build's renderer, has no screen-space AA, and says so;
 		# asked here, not of Vfx.gl, so the settings don't compile the game's effects)
 		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
