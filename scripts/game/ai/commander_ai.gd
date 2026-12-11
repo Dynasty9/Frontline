@@ -967,7 +967,22 @@ func _economy(sqs: Array) -> void:
 	for sq in sqs:
 		if _is_engineer_squad(sq):
 			engs.append(sq)
-	# keep unfinished sites and damaged buildings staffed
+	var unfinished := _staff_sites(engs)
+	if engs.is_empty() or unfinished >= 2:
+		return
+	var sup: int = r.supply_total(team)  # (spending draws on every FOB: see Rules.spend)
+	var main: Structure = fobs[0]
+	var front := _front_fob()
+	var t := world.time
+	var plan := _build_plan(fobs, main, front, sup, t)
+	if _expand(fobs, sup, t, engs):
+		return
+	_carry_out(plan, sup, engs)
+
+
+## Keeps unfinished sites and damaged buildings staffed: a free engineer
+## squad goes to each one nobody is working on. Returns how many need work.
+func _staff_sites(engs: Array) -> int:
 	var unfinished := []
 	for st in _my_structs():
 		if st.needs_work() and st.skind != StructureKind.DEPOT:
@@ -990,12 +1005,12 @@ func _economy(sqs: Array) -> void:
 				best = sq
 		if best:
 			_cmd({"t": "work", "squads": [best.sid], "target": st.eid})
-	if engs.is_empty() or unfinished.size() >= 2:
-		return
-	var sup: int = r.supply_total(team)  # (spending draws on every FOB: see Rules.spend)
-	var main: Structure = fobs[0]
-	var front := _front_fob()
-	var t := world.time
+	return unfinished.size()
+
+
+## What the engineers could build next, most wanted first: [kind, the
+## structure it goes by, the nearest and farthest it may stand from it].
+func _build_plan(fobs: Array, main: Structure, front: Structure, sup: int, t: float) -> Array:
 	var plan := []
 	if _my_structs("barracks").is_empty():
 		plan.append(["barracks", main, 12.0, 30.0])
@@ -1049,18 +1064,28 @@ func _economy(sqs: Array) -> void:
 	if t > obstacle_t and front:
 		obstacle_t = t + rng.randf_range(80.0, 140.0)
 		plan.append([["wire", "mines", "tank_trap"][rng.randi() % 3], front, 18.0, 34.0])
+	return plan
+
+
+## Another FOB on new ground, or a dock, when it's time: true if one was put down.
+func _expand(fobs: Array, sup: int, t: float, engs: Array) -> bool:
 	if t > expand_t and sup > 300 and fobs.size() < 3 + int(MapDims.HALF / 128.0):  # (more ground, more bases)
 		var spot := _expansion_spot()
 		if spot != Vector3.INF:
 			expand_t = t + expand_mult * rng.randf_range(120.0, 200.0)
 			_place("fob", spot, Defs.yaw_of(_enemy_dir()), engs)
-			return
+			return true
 		expand_t = t + 30.0
 	if NavalAI.dock_wanted(self, sup):
 		var ds := NavalAI.dock_spot(self)
 		if not ds.is_empty():
 			_place("dock", ds[0], ds[1], engs)
-			return
+			return true
+	return false
+
+
+## Puts down the first thing on the plan that can be afforded and has room.
+func _carry_out(plan: Array, sup: int, engs: Array) -> void:
 	for p in plan:
 		if p[0] == "trench_line":
 			if sup > 150 + _fob_reserve() and _dig_line(p[1], float(p[2]), engs):
