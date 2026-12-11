@@ -1273,6 +1273,41 @@ func mortar_blast(p: Vector3, cam_d: float) -> void:
 		puff(Vector3(p.x, gy + 0.15, p.z) + g * 0.4, g * randf_range(2.5, 5.0) + Vector3(0, 0.3, 0), 0.25, randf_range(0.7, 1.2), randf_range(1.8, 2.6), Color(SOIL.r, SOIL.g, SOIL.b, 0.28), 2.8, 0.12)
 
 
+## A warship's gun going off (k 1: a 5-inch; 2: a 16-inch, whose broadside
+## is the biggest thing a battle sees short of a bomb). The propellant comes
+## out of the muzzle as a ball of orange flame several times the barrel's
+## length, rolling forward and up; behind it a huge cloud of brown-grey smoke
+## (old-fashioned cordite smoke is brownish) that hangs and drifts down the
+## wind; the blast flattens the sea under the muzzle in a ring of spray.
+func naval_blast(p: Vector3, dir: Vector3, k: float, cam_d: float) -> void:
+	var fx := Settings.fx_mult()
+	var fwd := Vector3(dir.x, 0.0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.01 else Vector3.FORWARD
+	var up := Vector3.UP
+	var reach := 6.0 * k
+	flame(p, fwd * reach * randf_range(0.9, 1.15), 1.6 * k, 0.09 + 0.04 * k, HOT)
+	flame(p + fwd * reach * 0.3, fwd * reach * 0.6 + up * reach * 0.12, 2.6 * k, 0.12 + 0.05 * k, HOT)
+	flash(p + fwd * reach * 0.4, 2.4 * k, 0.07 + 0.03 * k, HOT)
+	light(p + fwd * reach * 0.4, 6.0 * k, 30.0 * k)
+	if cam_d > 380.0:
+		return
+	var brown := Color(0.5, 0.44, 0.37, 0.7)
+	for i in int(5 * k * fx) + 3:
+		# the fireball's own smoke, rolled out along the line of fire and up
+		var along := randf_range(0.2, 1.0)
+		puff(p + fwd * reach * along * 0.8, (fwd * randf_range(6.0, 14.0) * k + up * randf_range(1.0, 4.0) + _jit(2.0 * k)), 0.8 * k, randf_range(2.6, 4.2) * k,
+			randf_range(5.0, 8.0) * (0.8 + 0.2 * k), brown, 1.6, 0.6, 0.0, 1.0, 0.0, 0.18)
+	for i in int(4 * k * fx) + 2:
+		# the pale gas blown back round the turret
+		puff(p, (-fwd * randf_range(1.0, 3.0) + up * randf_range(1.0, 2.5) + _jit(1.5)), 0.5 * k, randf_range(1.6, 2.8) * k, randf_range(3.0, 5.0),
+			Color(0.66, 0.64, 0.6, 0.4), 2.0, 0.4)
+	# the blast on the sea under the muzzle: a flattened ring of spray
+	var sea := Vector3(p.x, WaterMap.LEVEL + 0.2, p.z) + fwd * reach * 0.5
+	for i in int(8 * k * fx) + 4:
+		var g := Vector3.FORWARD.rotated(up, randf() * TAU)
+		puff(sea + g * 0.6 * k, g * randf_range(5.0, 11.0) * k + up * 0.6, 0.4 * k, randf_range(1.2, 2.2) * k, randf_range(1.2, 2.0),
+			Color(0.86, 0.89, 0.9, 0.45), 3.0, 0.0, 2.0)
+
+
 ## Draws each layer once out of sight, so their shaders are compiled during
 ## loading rather than at the first shot.
 func prewarm(at: Vector3) -> void:

@@ -31,6 +31,7 @@ const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE
 const WP := 31  # a white phosphorus round bursts on the ground: [WP, where] (a mortar's smoke round, Projectile)
 const QUARRY := 32  # a bored man takes a shot at an animal: [QUARRY, eid, his random number, who tells him off (-1 nobody)] (SoldierTemperament.incident)
 const NUKE := 34  # a nuclear burst: [NUKE, ground zero] (Nuke, NukeFx)
+const NAVAL_GUN := 35  # a warship's gun fires: [NAVAL_GUN, muzzle, direction, size (1 a cruiser's 5-inch, 2 a battleship's 16-inch)] (Warship)
 const EMOTE := 33  # a feeling shows over someone's head for a few seconds: [EMOTE, eid, Personality.MOOD_*] (World.emote)
 
 const CANNON_TRACER_SPEED := 950.0
@@ -210,6 +211,13 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		MORTAR:
 			Sfx.play("mortar", ev[1], -2.0)
 			gunfx.mortar_blast(ev[1], _cam_d(ev[1]))
+		NAVAL_GUN:
+			Sfx.play("cannon", ev[1], 4.0 * float(ev[3]), 0.75 if float(ev[3]) > 1.5 else 0.95)
+			gunfx.naval_blast(ev[1], ev[2], float(ev[3]), _cam_d(ev[1]))
+			var nd := _cam_d(ev[1])
+			if world.cam and Settings.get_v("shake") and nd < 60.0 * float(ev[3]):
+				# (the concussion of a heavy gun is felt as much as heard)
+				world.cam.shake(0.09 * float(ev[3]) * (1.0 - nd / (60.0 * float(ev[3]))), Sfx.travel_time(ev[1]))
 		SUPPORT:
 			if world.director:
 				world.director.cue(ev[1], float(ev[2]))

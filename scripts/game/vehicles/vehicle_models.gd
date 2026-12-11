@@ -40,6 +40,7 @@ var engine_vent := Vector3.INF  # Local outlet on models with visible exhaust.
 var front_skirts: Array[Node3D] = []
 var _damaged_plates := {}
 var skirt_plugs: Array[Node3D] = []
+var turrets: Array[Node3D] = []  # a warship's other main-gun turrets, laid with `turret` (Warship.lay_turrets)
 var elev: Node3D  # an artillery barrel or rocket launcher that rises to fire (rotation.x)
 ## More rotors (a tandem's rear one, a coaxial's second, a drone's four or
 ## six): pivots spinning about Y. Each may hold a "Blades" node (shown slow)
@@ -284,7 +285,7 @@ func _same_in(other: Node3D, part: Node3D) -> Node3D:
 static var FAMILIES: Array[Callable] = [
 	VmCore.build, VmGunship.build, VmAttack.build, VmFighter.build,
 	VmNato.build, VmCsat.build, VmIndep.build, VmCiv.build, VmHeli.build, VmPlane.build,
-	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build,
+	VmBoat.build, VmShips.build, VmUsArmy.build, VmRussia.build, VmWarships.build,
 ]
 
 
@@ -364,7 +365,7 @@ func pose_skirts(mask: int) -> void:
 ## Every model key the families build (for the Field Manual's model pages).
 static func family_keys() -> Array[String]:
 	var out: Array[String] = []
-	for ks in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS]:
+	for ks in [VmNato.KEYS, VmCsat.KEYS, VmUsArmy.KEYS, VmRussia.KEYS, VmIndep.KEYS, VmCiv.KEYS, VmHeli.KEYS, plane_keys(), VmBoat.KEYS, VmShips.KEYS, VmWarships.KEYS]:
 		out.append_array(ks)
 	return out
 

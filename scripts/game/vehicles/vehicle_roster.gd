@@ -315,6 +315,47 @@ static func table() -> Dictionary:
 	t["gun_trawler"] = _v("Gun Trawler", 1, 2, "naval", "FIA", "Armed trawler", "Converted fishing trawler, ZU-23-2", 260, 30.0, 1350.0, 0, 5.0, 0.75, "boat",
 		Vector3(5.5, 6.5, 18.0), 2, {"mg": "zu23", "aa": true, "cap": 3, "draft": 1.85, "displacement": true, "gun_h": 4.6, "sight": 85.0,
 		"desc": "A steel fishing boat with a twin 23 mm cannon welded on the foredeck: shreds helicopters, light boats and anything on the beach."})
+	# ---------------------------------------------------------------- warships (the Boat Dock; Warship)
+	# Built to the game's scale, as the guns' ranges are: a cruiser a third of
+	# her real length, a battleship under half, each still several times a
+	# patrol ship, with the guns, mounts, doors and rails on her at full size.
+	# torpedo [torpedoes, s between spreads, torpedoes in a spread]; tube_h how
+	# high her tubes stand above the water. art.mounts: where her turrets stand
+	# along her (model z), each salvo's rounds leaving them in turn.
+	t["torpedo_boat"] = _v("Torpedo Boat", 0, 2, "naval", "NATO", "Fast attack craft", "Norrköping-class torpedo boat", 300, 38.0, 950.0, 1, 17.0, 1.2, "boat",
+		Vector3(6.4, 6.0, 34.0), 2, {"mg": "ac40", "cap": 3, "draft": 1.3, "gun_h": 3.4, "sight": 100.0, "torpedo": [4, 16.0, 2], "tube_h": 2.2,
+		"desc": "A fast, low steel hull with four heavyweight torpedo tubes and a 40 mm gun in the bow. She runs in at forty knots, fires her torpedoes in pairs from 300 m and leaves: one hit sinks anything up to a patrol ship, three a cruiser. Back to her dock for more."})
+	t["torpedo_boat_csat"] = _v("Torpedo Boat", 1, 2, "naval", "CSAT", "Fast attack craft", "Project 206 Shershen torpedo boat", 290, 38.0, 900.0, 1, 17.5, 1.25, "boat",
+		Vector3(6.4, 6.0, 34.0), 2, {"mg": "ac30", "cap": 3, "draft": 1.3, "gun_h": 3.4, "sight": 100.0, "torpedo": [4, 16.0, 2], "tube_h": 2.2, "model": "torpedo_boat",
+		"desc": "CSAT's torpedo boat: four 533 mm tubes, a twin 30 mm gun fore and aft, and the speed to get in and out again. Her torpedoes go in pairs, at a hull 300 m off; one hit sinks a patrol ship."})
+	t["cruiser"] = _v("Guided-Missile Cruiser", 0, 3, "naval", "US Navy", "Guided-missile cruiser", "Ticonderoga-class cruiser", 720, 80.0, 4200.0, 2, 11.0, 0.55, "boat",
+		Vector3(9.0, 15.0, 66.0), 2, {"cannon": true, "mg": "cram20", "aa": true, "cap": 6, "draft": 2.6, "decoy": 0.4, "displacement": true, "gun_h": 5.2, "sight": 120.0, "elev": 0.28,
+		"gun": {"dmg": 140.0, "at": 380.0, "radius": 6.0, "cd": 3.0},
+		"art": {"shell": "arty", "min": 50.0, "max": 300.0, "salvo": 4, "gap": 1.6, "cd": 16.0, "lay": 2.0, "scatter": 4.0, "muzzle": 5.5, "mounts": [-21.0, 22.0]},
+		"sam": [16, 3.0], "sam_range": 320.0, "sam_min": 45.0, "sam_seeker": "radar", "radar": 360.0, "torpedo": [6, 14.0, 2], "tube_h": 3.0,
+		"cram": {"r": 45.0, "cd": 0.7, "p": 0.6, "n": 40},
+		"desc": "Two 5-inch guns that shell the shore 300 m inland or anything afloat, sixteen radar-guided missiles in her deck for any aircraft her radar finds, a Phalanx that shoots down rockets and missiles coming at her, and six torpedoes. Rearms alongside her dock."})
+	t["cruiser_csat"] = _v("Missile Cruiser", 1, 3, "naval", "CSAT", "Missile cruiser", "Slava-class cruiser", 700, 80.0, 4300.0, 2, 10.5, 0.55, "boat",
+		Vector3(9.0, 15.0, 66.0), 2, {"cannon": true, "mg": "cram30", "aa": true, "cap": 6, "draft": 2.6, "decoy": 0.35, "displacement": true, "gun_h": 5.2, "sight": 120.0, "elev": 0.28, "model": "cruiser",
+		"gun": {"dmg": 150.0, "at": 400.0, "radius": 6.5, "cd": 3.4},
+		"art": {"shell": "arty", "min": 50.0, "max": 300.0, "salvo": 4, "gap": 1.6, "cd": 16.0, "lay": 2.0, "scatter": 4.5, "muzzle": 5.5, "mounts": [-21.0, 22.0]},
+		"sam": [16, 3.0], "sam_range": 320.0, "sam_min": 45.0, "sam_seeker": "radar", "radar": 360.0, "torpedo": [6, 14.0, 2], "tube_h": 3.0,
+		"cram": {"r": 45.0, "cd": 0.85, "p": 0.65, "n": 34},
+		"desc": "CSAT's cruiser: twin 130 mm guns fore and aft that shell the shore 300 m inland, sixteen radar-guided missiles for anything flying, Kashtan-style 30 mm guns against rockets and missiles, and six torpedoes. Rearms alongside her dock."})
+	t["battleship"] = _v("Battleship", 0, 3, "naval", "US Navy", "Battleship", "Iowa-class battleship, modernised", 1150, 120.0, 8200.0, 2, 9.0, 0.45, "boat",
+		Vector3(13.0, 22.0, 92.0), 2, {"cannon": true, "mg": "cram20", "aa": true, "cap": 8, "draft": 3.4, "decoy": 0.35, "displacement": true, "gun_h": 6.2, "sight": 130.0, "elev": 0.22,
+		"gun": {"dmg": 260.0, "at": 700.0, "radius": 9.0, "cd": 6.0},
+		"art": {"shell": "naval", "min": 70.0, "max": 380.0, "salvo": 9, "gap": 0.35, "cd": 30.0, "lay": 3.0, "scatter": 7.0, "muzzle": 9.0, "mounts": [-26.0, -15.0, 27.0]},
+		"sam": [8, 4.0], "sam_range": 280.0, "sam_min": 45.0, "sam_seeker": "radar", "radar": 340.0,
+		"cram": {"r": 55.0, "cd": 0.6, "p": 0.65, "n": 60},
+		"desc": "Nine 16-inch guns in three turrets: a broadside of shells that each weigh a tonne, flattening whatever the side has spotted 70-380 m away. Armour no boat's gun gets through, Phalanx mounts against rockets and missiles, a few missiles against aircraft. Only torpedoes really hurt her, and it takes five or six. Slow to turn; rearms alongside her dock."})
+	t["battleship_csat"] = _v("Battleship", 1, 3, "naval", "CSAT", "Battleship", "Project 24 battleship", 1150, 120.0, 8400.0, 2, 8.8, 0.45, "boat",
+		Vector3(13.0, 22.0, 92.0), 2, {"cannon": true, "mg": "cram30", "aa": true, "cap": 8, "draft": 3.4, "decoy": 0.3, "displacement": true, "gun_h": 6.2, "sight": 130.0, "elev": 0.22, "model": "battleship",
+		"gun": {"dmg": 260.0, "at": 700.0, "radius": 9.0, "cd": 6.2},
+		"art": {"shell": "naval", "min": 70.0, "max": 380.0, "salvo": 9, "gap": 0.35, "cd": 30.0, "lay": 3.0, "scatter": 7.5, "muzzle": 9.0, "mounts": [-26.0, -15.0, 27.0]},
+		"sam": [8, 4.0], "sam_range": 280.0, "sam_min": 45.0, "sam_seeker": "radar", "radar": 340.0,
+		"cram": {"r": 55.0, "cd": 0.7, "p": 0.7, "n": 52},
+		"desc": "CSAT's battleship, the Soviet navy's last unbuilt design finished at last: nine 406 mm guns in three turrets that flatten whatever the side has spotted 70-380 m inland, 30 mm rotary guns against rockets and missiles, missiles against aircraft. Only torpedoes really hurt her. Slow to turn; rearms alongside her dock."})
 	# ---------------------------------------------------------------- missile defence (see MissileDefence)
 	# cram {r, cd, p, n}: a counter-rocket, artillery and mortar gun. Halted, it
 	# fires a burst every cd seconds at an enemy shell, rocket or missile inside

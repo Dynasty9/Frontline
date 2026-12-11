@@ -1141,6 +1141,8 @@ func scenario(sname: String) -> void:
 				var tm := int(d.team)
 				if tm < 0 or tm > 1 or d.get("auto", false):
 					continue
+				if String(d.base) == "boat" and (d.size as Vector3).z > 25.0:
+					continue  # (a warship won't fit a 12 m slot, nor sit on dry land: see the fleet scenario)
 				var side := 1.0 if tm == 0 else -1.0
 				var i: int = cols[tm]
 				cols[tm] = i + 1
@@ -1452,6 +1454,69 @@ func scenario(sname: String) -> void:
 					rh.order_move(Vector3(w.coast_x(40.0) - 4.0, 0, 40.0))
 					sb.order_assault(Vector3(w.coast_x(40.0) + 40.0, 0, 40.0))
 					mb.order_assault(Vector3(w.coast_x(20.0) + 25.0, 0, 20.0)))
+		"fleet":
+			# the warships (Warship): a Coalition battleship and cruiser with a
+			# torpedo boat ahead of them steam down the coast; CSAT's cruiser
+			# and two torpedo boats come up it to meet them. Ashore a Rebel
+			# fighter cell holds the beach the Coalition's scouts can see, for
+			# the big ships' guns. A torpedo action and a bombardment.
+			_lay_water()
+			var fw: WaterMap = world.water
+			fw.carve()
+			world.nav.build_boat_grid(fw)
+			var sea := func(z: float, off: float) -> Vector3:
+				return world.nav.nearest_boat(Vector3(fw.coast_x(z) + off, 0, z), 60.0)
+			var fleet := [["battleship", 0, 230.0, 75.0], ["cruiser", 0, 150.0, 70.0], ["torpedo_boat", 0, 80.0, 60.0],
+				["cruiser_csat", 1, -230.0, 75.0], ["torpedo_boat_csat", 1, -140.0, 55.0], ["torpedo_boat_csat", 1, -170.0, 95.0]]
+			var ships := []
+			for f: Array in fleet:
+				var tm := int(f[1])
+				ships.append(world.spawn("vehicle", {"vkind": f[0], "team": tm, "owner": a if tm == 0 else b, "pos": sea.call(float(f[2]), float(f[3])), "yaw": 0.0 if tm == 0 else PI}))
+			# the beach: a Rebel cell dug in on it, a Coalition scout team on
+			# the headland up the coast who can see them
+			var bz := -20.0
+			var cell := r.spawn_squad("fighter_cell", 1, b, Vector3(fw.coast_x(bz) - 22.0, 0, bz))
+			cell.order_defend(Vector3(fw.coast_x(bz) - 22.0, 0, bz), Vector3(1, 0, 0))
+			var scouts := r.spawn_squad("recon_team" if Defs.SQUADS.has("recon_team") else "rifle_squad", 0, a, Vector3(fw.coast_x(60.0) - 30.0, 0, 60.0))
+			scouts.order_defend(Vector3(fw.coast_x(60.0) - 30.0, 0, 60.0), Vector3(0, 0, -1))
+			if not world.settings.get("static", false):
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
+					for v: Vehicle in ships:
+						if is_instance_valid(v) and not v.gone:
+							v.order_assault(sea.call(-60.0 if v.team == 0 else 40.0, 70.0)))
+		"navy":
+			# the AI's navies on their own (NavalAI): each side has a dock and
+			# a FOB full of supply beside it, the sea branch researched, and
+			# only its admiral thinking. What it builds and how it fights them.
+			_lay_water()
+			var nw: WaterMap = world.water
+			nw.carve()
+			world.nav.build_boat_grid(nw)
+			for tm in 2:
+				var z := 150.0 * (1.0 if tm == 0 else -1.0)
+				_spawn("dock", Vector3(nw.coast_x(z) - 9.0, 0, z), -PI * 0.5, tm, {"built": true})
+				_spawn("fob", Vector3(nw.coast_x(z) - 45.0, 0, z), 0.0, tm, {"sname": r.next_fob_name(tm), "supply": 6000.0, "built": true})
+				for k: String in Defs.UPGRADES:
+					var u: Dictionary = Defs.UPGRADES[k]
+					if String(u.get("branch", "")) == "sea" and tm in u.teams and not world.rules.has_upgrade(tm, k):
+						world.rules.apply_upgrade(tm, k)
+			if not world.settings.get("static", false):
+				var admirals := [CommanderAI.new(world, 0), CommanderAI.new(world, 1)]
+				var think := func(again: Callable) -> void:
+					if not is_instance_valid(world) or world.winner >= 0:
+						return
+					for c: CommanderAI in admirals:
+						var sup := 0
+						for st: Structure in c._my_structs("fob", true):
+							sup += int(st.supply)
+						NavalAI.produce(c, sup, 0)
+						var boats := []
+						for v: Vehicle in world.vehicles:
+							if v.team == c.team and not v.gone and v.is_boat():
+								boats.append(v)
+						NavalAI.tick(c, boats)
+					world.get_tree().create_timer(1.0, true, true).timeout.connect(again.bind(again))
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(think.bind(think))
 		"tactics":
 			# a rifle squad sent 120 m up to hold a hamlet, with the enemy
 			# reported about: it bounds there by teams and clears the houses
