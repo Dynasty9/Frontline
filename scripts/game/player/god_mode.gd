@@ -214,8 +214,8 @@ static func execute(w: World, peer: int, d: Dictionary) -> void:
 	# A held battle sends nothing until it runs on (World._simulate flushes
 	# each tick): send what changed now, so the editor sees it at once.
 	if Engine.time_scale <= 0.0:
-		w._flush()
-		w._reveal_pass()
+		w.replication.flush()
+		w.replication.reveal_pass()
 
 
 ## (host) Turns the battle's time of day and weather to `m` for every player

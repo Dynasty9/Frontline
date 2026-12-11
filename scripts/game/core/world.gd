@@ -44,7 +44,8 @@ var next_eid := 1
 var ready_peers: Array = []
 ## (server) The players coming, going and coming back, and what's held for them while they're away.
 var players := BattlePlayers.new(self)
-var known := {}  # peer -> {eid: true}: what each client has been told exists
+## (server) What each client is told, and when (Replication).
+var replication := Replication.new(self)
 var _reveal_t := 0.0
 var tick_ms := 0.0
 ## Battle ticks run so far (SIMULATION_STEP each). Not the engine's physics
@@ -65,16 +66,11 @@ var fob_structures: Array[Structure] = []
 var owned_structures: Array[Structure] = []
 var net_out_bps := 0.0
 var net_in_bps := 0.0
-var _net_out := 0.0
 var _net_in := 0.0
 ## (client) Snapshots taken so far: the connection watch (NetWatch) counts
 ## the host's silence from the last.
 var snaps_in := 0
 var _net_in_t := 0.0
-var _pend_spawn: Array = []
-var _pend_despawn: Array = []
-var _pend_props: Dictionary = {}
-var _pend_fx: Array = []
 var _snap_t := 0.0
 var _team_t := 0.0
 
@@ -158,9 +154,6 @@ var view_team := -1  # whose fog of war we render (spectators can switch)
 var soldiers: Array[Soldier] = []
 var vehicles: Array[Vehicle] = []
 var structures: Array[Structure] = []
-var _dirty_static := {}
-var _static_cursor := 0
-var _unrevealed := {}  # peer -> entities not yet known to that peer
 var projectiles: Array[Projectile] = []
 var smoke_projectiles: Array[Projectile] = []
 var drones: Array = []
@@ -784,7 +777,7 @@ func spawn(kind: String, props: Dictionary) -> Entity:
 	if recording and not recording.stopped:
 		recording.births.append([e.eid, kind, e.get_props().duplicate(true)])
 	if not ready_peers.is_empty():
-		_pend_spawn.append([e.eid, kind])
+		replication.pend_spawn.append([e.eid, kind])
 	if _staged:
 		_answer_window()
 	return e
@@ -846,7 +839,7 @@ func despawn(e: Entity) -> void:
 		return
 	e.gone = true
 	entities.erase(e.eid)
-	for pending: Dictionary in _unrevealed.values():
+	for pending: Dictionary in replication.unrevealed.values():
 		pending.erase(e.eid)
 	if e is Soldier:
 		soldiers.erase(e)
@@ -866,7 +859,7 @@ func despawn(e: Entity) -> void:
 		if recording:
 			recording.dirty_static(e.eid)
 		owned_structures.erase(e)
-		_dirty_static.erase(e.eid)
+		replication.dirty_static.erase(e.eid)
 		sim_structures.erase(e)
 		fob_structures.erase(e)
 		vantages.erase(e)
@@ -884,7 +877,7 @@ func despawn(e: Entity) -> void:
 	if recording and not recording.stopped:
 		recording.deaths.append(e.eid)
 	if srv and not ready_peers.is_empty():
-		_pend_despawn.append(e.eid)
+		replication.pend_despawn.append(e.eid)
 	# Keep the object alive for a while so stale references elsewhere can
 	# still read `gone` instead of touching a freed instance.
 	e.visible = false
@@ -1091,9 +1084,9 @@ func push_props(e: Entity, d: Dictionary) -> void:
 		recording.changed(e.eid, d)
 	if not srv or ready_peers.is_empty():
 		return
-	var cur: Dictionary = _pend_props.get(e.eid, {})
+	var cur: Dictionary = replication.pend_props.get(e.eid, {})
 	cur.merge(d, true)
-	_pend_props[e.eid] = cur
+	replication.pend_props[e.eid] = cur
 
 
 func fx_event(ev: Array) -> void:
@@ -1102,7 +1095,7 @@ func fx_event(ev: Array) -> void:
 	if has_view:
 		fx.play(ev)
 	if srv and not ready_peers.is_empty():
-		_pend_fx.append(ev)
+		replication.pend_fx.append(ev)
 
 
 ## (host) Something worth talking about later happened to one of a side's men.
@@ -1189,7 +1182,7 @@ func _simulate(dt: float) -> void:
 	if orders:
 		orders.tick(self, dt, _local_loading)
 	if _local_loading:
-		_flush()
+		replication.flush()
 		return
 	if tick_hook.is_valid():
 		tick_hook.call()
@@ -1197,7 +1190,7 @@ func _simulate(dt: float) -> void:
 	var tp := _p("terrain + cleanup", t0)
 	if recording:
 		recording.before_tick()
-	_flush()
+	replication.flush()
 	tp = _p("network", tp)
 	nav.update_hier()
 	tp = _p("navigation rebuild", tp)
@@ -1256,14 +1249,14 @@ func _simulate(dt: float) -> void:
 	_snap_t -= dt
 	if _snap_t <= 0.0:
 		_snap_t = 1.0 / 15.0
-		_send_snapshots()
+		replication.send_snapshots()
 	tp = _p("snapshots", tp)
 	_team_t -= dt
 	if _team_t <= 0.0:
 		_team_t = 0.5
 		team_info = rules.team_summary()
 		for p: Variant in ready_peers:
-			var view := view_of(p)
+			var view := replication.view_of(p)
 			if view < 0:
 				rpc_id(p, "_rpc_team", team_info)
 			else:
@@ -1273,7 +1266,7 @@ func _simulate(dt: float) -> void:
 	_reveal_t -= dt
 	if _reveal_t <= 0.0:
 		_reveal_t = 0.4
-		_reveal_pass()
+		replication.reveal_pass()
 	tp = _p("team + reveal", tp)
 	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	prof["TOTAL"] = tick_ms
@@ -1283,8 +1276,8 @@ func _simulate(dt: float) -> void:
 		measured_ticks.append(elapsed)
 		if elapsed > float(measured_worst_tick.get("total_ms", 0.0)):
 			measured_worst_tick = {"time": time, "total_ms": elapsed, "systems_ms": _measured_tick_systems.duplicate()}
-	net_out_bps = lerpf(net_out_bps, _net_out / maxf(dt, 0.001), 0.05)
-	_net_out = 0.0
+	net_out_bps = lerpf(net_out_bps, replication.bytes_out / maxf(dt, 0.001), 0.05)
+	replication.bytes_out = 0.0
 
 
 ## Profiling helper: accumulates a smoothed per-tick cost for a named system.
@@ -1338,224 +1331,11 @@ func _p(key: String, since: int) -> int:
 	return now
 
 
-func _flush() -> void:
-	if ready_peers.is_empty():
-		_pend_spawn.clear()
-		_pend_despawn.clear()
-		_pend_props.clear()
-		_pend_fx.clear()
-		return
-	if not _pend_spawn.is_empty():
-		for p: Variant in ready_peers:
-			var view := view_of(p)
-			var kn: Dictionary = known.get(p, {})
-			var arr := []
-			for it: Variant in _pend_spawn:
-				var e: Entity = entities.get(it[0])
-				if e and not kn.has(e.eid):
-					if can_know(e, view):
-						arr.append(_initial_spawn(e, view))
-						kn[e.eid] = true
-					else:
-						(_unrevealed[p] as Dictionary)[e.eid] = e
-			if not arr.is_empty():
-				rpc_id(p, "_rpc_spawn", arr)
-		_pend_spawn.clear()
-	if not _pend_despawn.is_empty():
-		for p: Variant in ready_peers:
-			var kn: Dictionary = known.get(p, {})
-			var ids := []
-			for id: Variant in _pend_despawn:
-				if kn.has(id):
-					ids.append(id)
-					kn.erase(id)
-			if not ids.is_empty():
-				rpc_id(p, "_rpc_despawn", ids)
-		_pend_despawn.clear()
-	if not _pend_props.is_empty():
-		for p: Variant in ready_peers:
-			var view := view_of(p)
-			var kn: Dictionary = known.get(p, {})
-			var d := {}
-			for id: Variant in _pend_props:
-				if not kn.has(id):
-					continue
-				var props: Dictionary = _pend_props[id]
-				var e: Entity = entities.get(id)
-				if e and view >= 0 and e.team >= 0 and e.team != view and props.has("queue"):
-					props = props.duplicate()
-					props.erase("queue")
-					if props.is_empty():
-						continue
-				d[id] = props
-			if not d.is_empty():
-				rpc_id(p, "_rpc_props", d)
-		_pend_props.clear()
-	if not _pend_fx.is_empty():
-		# Unreliable events must fit a datagram even during a whole platoon's
-		# opening volley. Reserve space for RPC and Variant array headers.
-		var batch: Array = []
-		var bytes := 64
-		for event: Variant in _pend_fx:
-			var size := var_to_bytes(event).size()
-			if bytes + size > 1200 and not batch.is_empty():
-				_to_ready("_rpc_fx", batch)
-				batch = []
-				bytes = 64
-			batch.append(event)
-			bytes += size
-		if not batch.is_empty():
-			_to_ready("_rpc_fx", batch)
-		_pend_fx.clear()
-
-
-func _to_ready(method: StringName, arg: Variant) -> void:
-	for p: Variant in ready_peers:
-		rpc_id(p, method, arg)
-
-
-## Spectators see everything; players only learn about enemy units and
-## buildings their side has actually spotted.
-func view_of(p: int) -> int:
-	return -1 if god_peers.has(p) else team_of_peer(p)
-
-
-func can_know(e: Entity, view: int) -> bool:
-	if view < 0 or e.team < 0 or e.team == view:
-		return true
-	if e is Projectile:
-		return true
-	if e is Structure:
-		return ((e.seen_mask >> view) & 1) == 1
-	return ((e.vis_mask >> view) & 1) == 1
-
-
-func _reveal_pass() -> void:
-	for p: Variant in ready_peers:
-		var view := view_of(p)
-		# (an observer knew everything from the start; a player in god mode
-		# still has what his fog of war hid to be sent)
-		if view < 0 and not god_peers.has(p):
-			continue
-		var arr := []
-		for e: Entity in _take_reveals(p, view):
-			arr.append(_initial_spawn(e, view))
-			if arr.size() >= 80:
-				rpc_id(p, "_rpc_spawn", arr)
-				arr = []
-		if not arr.is_empty():
-			rpc_id(p, "_rpc_spawn", arr)
-
-
-func _take_reveals(peer: int, view: int) -> Array:
-	var out := []
-	var pending: Dictionary = _unrevealed.get(peer, {})
-	var kn: Dictionary = known.get(peer, {})
-	for e: Entity in pending.values():
-		if e.gone or kn.has(e.eid):
-			pending.erase(e.eid)
-		elif can_know(e, view):
-			pending.erase(e.eid)
-			kn[e.eid] = true
-			out.append(e)
-	return out
-
-
-func _initial_spawn(e: Entity, view: int) -> Array:
-	var state := StreamPeerBuffer.new()
-	writing_view = view
-	e.write_state(state)
-	writing_view = -1
-	var props := e.get_props()
-	if view >= 0 and e.team >= 0 and e.team != view:
-		props.erase("queue")
-		props.erase("supply")
-	return [e.eid, e.ekind(), props, state.data_array]
-
-
 func mark_static_dirty(e: Entity) -> void:
 	if recording and not recording.stopped:
 		recording.dirty_static(e.eid)
 	if srv and not e.gone and not ready_peers.is_empty():
-		_dirty_static[e.eid] = e
-
-
-func _snapshot_entities() -> Array:
-	var list := []
-	for e: Variant in soldiers + vehicles + projectiles + drones + pets:
-		if e.gone:
-			continue
-		if e.is_static():
-			if not e.net_dirty and time < e.resend_t:
-				continue
-			e.net_dirty = false
-			e.resend_t = time + 2.5 + randf() * 1.5
-		list.append(e)
-	# Changed buildings go immediately; unchanged scenery is refreshed over
-	# three seconds, rather than scanning the whole map fifteen times a second.
-	var selected := _dirty_static.duplicate()
-	_dirty_static.clear()
-	for i in ceili(structures.size() / 45.0):
-		if structures.is_empty():
-			break
-		_static_cursor %= structures.size()
-		var e: Entity = structures[_static_cursor]
-		_static_cursor += 1
-		selected[e.eid] = e
-	for e: Entity in selected.values():
-		if not e.gone:
-			e.net_dirty = false
-			list.append(e)
-	return list
-
-
-func _send_snapshots() -> void:
-	if ready_peers.is_empty():
-		return
-	var list := _snapshot_entities()
-	var by_view := {}
-	for p: Variant in ready_peers:
-		var v := view_of(p)
-		if not by_view.has(v):
-			by_view[v] = _build_snapshot(list, v)
-		for pk: Variant in by_view[v]:
-			rpc_id(p, "_rpc_snap", pk)
-			_net_out += pk.size()
-
-
-## The team whose snapshot is being written (-1 = full view). Entities use it
-## to hide private details such as an enemy FOB's supply.
-var writing_view := -1
-
-
-func _build_snapshot(list: Array, view: int) -> Array:
-	writing_view = view
-	var packets := []
-	var b := StreamPeerBuffer.new()
-	b.put_float(time)
-	for e: Variant in list:
-		var hidden: bool = view >= 0 and e.team >= 0 and e.team != view and not can_know(e, view)
-		if hidden and e is Structure:
-			continue
-		b.put_u32(e.eid)
-		if hidden:
-			b.put_u8(0)  # zero-length record: this unit is no longer visible to you
-		else:
-			var lp := b.get_position()
-			b.put_u8(0)
-			e.write_state(b)
-			var end := b.get_position()
-			b.seek(lp)
-			b.put_u8(end - lp - 1)
-			b.seek(end)
-		if b.get_position() > 1100:
-			packets.append(b.data_array)
-			b = StreamPeerBuffer.new()
-			b.put_float(time)
-	if b.get_position() > 4:
-		packets.append(b.data_array)
-	writing_view = -1
-	return packets
+		replication.dirty_static[e.eid] = e
 
 
 # --- client RPCs ---------------------------------------------------------------------
@@ -1585,14 +1365,14 @@ func _client_ready() -> void:
 	if not Net.players.has(p):
 		return
 	var t0 := Time.get_ticks_usec()
-	var view := view_of(p)
+	var view := replication.view_of(p)
 	var kn := {}
-	known[p] = kn
-	_unrevealed[p] = {}
+	replication.known[p] = kn
+	replication.unrevealed[p] = {}
 	var recs := []
 	for e: Variant in entities.values():
-		if not can_know(e, view):
-			(_unrevealed[p] as Dictionary)[e.eid] = e
+		if not Replication.can_know(e, view):
+			(replication.unrevealed[p] as Dictionary)[e.eid] = e
 			continue
 		recs.append(_join_rec(e, view))
 		kn[e.eid] = true
@@ -1753,7 +1533,7 @@ func set_mood(m: String) -> bool:
 	if not srv or not Atmosphere.MOODS.has(m) or m == mood:
 		return false
 	take_mood(m)
-	_to_ready("_rpc_mood", m)
+	replication.to_ready("_rpc_mood", m)
 	return true
 
 
@@ -1893,7 +1673,7 @@ var _ground_water: WaterMap  # the water laid out off the main thread, then hand
 ## walls and floors that nothing has touched, and the client starts from the
 ## same defaults.
 func _join_rec(e: Entity, view: int) -> Array:
-	var initial := _initial_spawn(e, view)
+	var initial := replication.initial_spawn(e, view)
 	var d: Dictionary = initial[2]
 	if e is Structure:
 		var def := _struct_defaults()
@@ -2985,8 +2765,8 @@ func _rpc_cmd(d: Dictionary) -> void:
 func forget_peer(id: int) -> void:
 	ready_peers.erase(id)
 	pilot.peer_left(id)
-	known.erase(id)
-	_unrevealed.erase(id)
+	replication.known.erase(id)
+	replication.unrevealed.erase(id)
 
 
 func log_input(peer: int, d: Dictionary) -> void:

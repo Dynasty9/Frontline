@@ -180,7 +180,7 @@ static func fingerprint(world: World) -> int:
 			live.append(e)
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_MD5)
-	for packet: PackedByteArray in world._build_snapshot(live, -1):
+	for packet: PackedByteArray in world.replication.build_snapshot(live, -1):
 		ctx.update(packet)
 	var tail := PackedByteArray()
 	tail.resize(24)
