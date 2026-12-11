@@ -608,7 +608,7 @@ func take_ping(from: int, kind: String, pos: Vector3, eid: int) -> void:
 	if from > 0:
 		for c: Variant in world.commanders:
 			if c.team == team:
-				c.answer_ping(from, kind, e.position if e != null and eid != 0 else pos)
+				c.pings.answer(from, kind, e.position if e != null and eid != 0 else pos)
 
 
 @rpc("authority", "call_remote", "reliable")

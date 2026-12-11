@@ -1248,9 +1248,9 @@ func scenario(sname: String) -> void:
 					hit.call(hit)
 					gh.order_rope(yard)
 					if b < 0:
-						CommanderAI.new(world, 1)._air_assault([oc], hut, Vector3(0, 0, 1))
+						CommanderAI.new(world, 1).air.air_assault([oc], hut, Vector3(0, 0, 1))
 					else:
-						oc.order_rope(hut - Vector3(0, 0, CommanderAI.ROPE_SHORT), hut))
+						oc.order_rope(hut - Vector3(0, 0, CommanderAir.ROPE_SHORT), hut))
 				for k in 10:
 					world.get_tree().create_timer(4.0 + k * 4.0, true, true).timeout.connect(func() -> void:
 						if OS.has_environment("FL_DEBUG_ROPE"):
@@ -1523,11 +1523,11 @@ func scenario(sname: String) -> void:
 						world.execute_cmd(b, {"t": "assault", "squads": [near.sid, far.sid], "pos": Vector3(0, 0, -2), "face": Vector3(0, 0, 1)}))
 				if a < 0:
 					# the Coalition's commander, for its fire missions only: the
-					# squads are the scenario's (CommanderAI._illuminate)
+					# squads are the scenario's (CommanderIllumination.illuminate)
 					var cmdr := CommanderAI.new(world, 0)
 					var look := func(again: Callable) -> void:
 						if is_instance_valid(world) and world.winner < 0:
-							cmdr._illuminate(cmdr._my_squads())
+							cmdr.illumination.illuminate(cmdr._my_squads())
 							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
 					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"fire":
