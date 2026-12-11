@@ -914,8 +914,8 @@ static func build_crown(ruin: Structure, k: BuildingKit, wall_len: float, materi
 	var stone := finish == "stone"
 	var surface := ruin._face_surface(material)
 	# (the common brick behind a render, a face or a room's plaster: the brick
-	# the plaster shows where it's come off, see Mats.COMMON_BRICK)
-	var brick := Res.vary(Mats.COMMON_BRICK, 0.05, bits)
+	# the plaster shows where it's come off, see MaterialPresets.COMMON_BRICK)
+	var brick := Res.vary(MaterialPresets.COMMON_BRICK, 0.05, bits)
 	# (render is a couple of centimetres on its brick)
 	var th := 0.37 if rendered else 0.4
 	# (each leaf a brick deep, or a squared stone's bed)

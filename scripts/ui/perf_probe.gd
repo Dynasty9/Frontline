@@ -69,6 +69,7 @@ var _log_ms := 0.0
 ## script's file, else their class): a stutter that frees a thousand nodes
 ## says whose they were.
 var _added := {}
+var _added_by := {}
 var _removed := {}
 ## (--hitch-log) The whole battle's tally, written as the log's last line (its
 ## "summary") when the game closes: each view system's worst single frame and
@@ -224,8 +225,28 @@ func _ready() -> void:
 	_compiles0 = _compiles()
 	_nodes0 = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	if log_file != null:
-		get_tree().node_added.connect(func(n: Node) -> void: _count_node(_added, n))
+		get_tree().node_added.connect(func(n: Node) -> void:
+			_count_node(_added, n)
+			_count_owner(_added_by, n))
 		get_tree().node_removed.connect(func(n: Node) -> void: _count_node(_removed, n))
+
+
+## Who added it: the nearest of its first few ancestors with a script of
+## its own (by file), else its parent's name, so a row says which system
+## put tens of instances in at once, not only what they were.
+static func _count_owner(d: Dictionary, n: Node) -> void:
+	var up := n.get_parent()
+	var owner_name := String(up.name) if up != null else "?"
+	for i in 4:
+		if up == null:
+			break
+		var sc: Script = up.get_script()
+		if sc != null and sc.resource_path != "":
+			owner_name = sc.resource_path.get_file()
+			break
+		up = up.get_parent()
+	var k := "%s in %s" % [n.get_class(), owner_name]
+	d[k] = int(d.get(k, 0)) + 1
 
 
 static func _count_node(d: Dictionary, n: Node) -> void:
@@ -329,6 +350,7 @@ func _process(_dt: float) -> void:
 	_nodes0 = nodes
 	if not _added.is_empty() or not _removed.is_empty():
 		_added.clear()
+		_added_by.clear()
 		_removed.clear()
 	_acc_ms += ms
 	_acc_sim += sim
@@ -452,6 +474,7 @@ func _hitch(w: Node3D, ms: float, sim: float, view: float, rcpu: float, gpu: flo
 	h.cause = cause_of(h)
 	if log_file != null:
 		h["added"] = _top(_added, 1.0)
+		h["added_by"] = _top(_added_by, 1.0)
 		h["removed"] = _top(_removed, 1.0)
 		log_file.store_line(JSON.stringify(h))
 		log_file.flush()

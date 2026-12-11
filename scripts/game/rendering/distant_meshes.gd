@@ -170,7 +170,7 @@ static func _distant_arrays(groups: Dictionary) -> Array:
 		normals.append_array(group.n)
 		var material: ShaderMaterial = group.mat
 		var base: Color = material.get_shader_parameter("col_a")
-		if int(material.get_shader_parameter("pattern")) == Mats.CAMO:
+		if int(material.get_shader_parameter("pattern")) == MaterialPresets.CAMO:
 			base = base.lerp(material.get_shader_parameter("col_b"), 0.35)
 			# the old two-colour camo never sets a style: unset reads back null
 			var style: Variant = material.get_shader_parameter("camo_style")

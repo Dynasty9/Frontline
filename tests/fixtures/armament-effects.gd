@@ -48,7 +48,7 @@ func _ready() -> void:
 	wall.radius = 3.0
 	wall.position = Vector3(4, 40, 4)
 	wall.yaw = PI * 0.25
-	wall.parts = [wall._part(Vector3.UP * 0.5, Vector3(4, 1, 0.6), Nav.LOW, Nav.LOW)]
+	wall.parts = [StructureParts.part(Vector3.UP * 0.5, Vector3(4, 1, 0.6), Nav.LOW, Nav.LOW)]
 	field._shash_add(wall)
 	var across := Vector3.BACK.rotated(Vector3.UP, wall.yaw)
 	var normal := Vector2(across.x, across.z)

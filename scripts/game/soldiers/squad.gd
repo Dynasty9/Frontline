@@ -72,11 +72,11 @@ var bt_cd := {}
 var ambush := false  # defending and not yet seen: holding fire till they're close
 var ambush_t := 0.0  # the first volley (until then)
 var fired_on_t := -99.0  # the last round at any of its men (frees "return fire": Soldier.may_fire)
-var _rank := {}  # eid -> his place in the marching formation (see _march_offset)
+var _rank := {}  # eid -> his place in the marching formation (see SquadMarch.march_offset)
 var _shape := "wedge"  # the marching formation: "wedge", "tight" or "column"
 var _shape_vote := ""  # the shape the ground called for last time (it changes on a second call)
-var _leap := {}  # eid -> [cover point, until]: veering to cover on the march (see _soft_leap)
-var _leap_next := {}  # eid -> not before (each man's own interval)
+var _leap := {}  # eid -> [cover point, until]: veering to cover on the march (see SquadMarch.soft_leap)
+var leap_next := {}  # eid -> not before (each man's own interval)
 # how it moves and makes ground its own (see Tactics)
 var technique := ""  # "" travelling, "bound" bounding overwatch
 var ow_team := 0  # bounding: which fire team is moving (the other covers it)
@@ -421,19 +421,19 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> v
 	travel_mode = mode
 	if travel:
 		# the leader heads for his spot; the others fall in on him in a
-		# marching formation (see _follow_tick)
+		# marching formation (see SquadMarch.follow_tick)
 		ld.cmd_move(final_slots[ld.eid], mode, facing)
 		_rank.clear()
 		_leap.clear()
-		var head := _travel_heading(ld)
+		var head := SquadMarch.travel_heading(self, ld)
 		var side := head.cross(Vector3.UP)
 		var followers := mems.duplicate()
 		followers.erase(ld)
-		_shape = _ground_shape(ld.position, head)
+		_shape = SquadMarch.ground_shape(self, ld.position, head)
 		_shape_vote = _shape
 		var places := []
 		for k in followers.size():
-			var o := _march_offset(_shape, k)
+			var o := SquadMarch.march_offset(_shape, k)
 			places.append(ld.position + side * o.x - head * o.y)
 		# Each takes the place nearest him, so nobody runs across the group to
 		# reach his (and keeps that rank, whatever shape the ground calls for).
@@ -448,240 +448,12 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> v
 					bi = j
 			_rank[m.eid] = free[bi]
 			free.remove_at(bi)
-		_follow_tick()
+		SquadMarch.follow_tick(self)
 	else:
 		for i in mems.size():
 			mems[i].cmd_move(slots[i], mode, facing)
 	var sayer: Soldier = ld if ld else mems[0]
 	sayer.say(_pick(Barks.MOVE) if owner >= 0 else _pick(Barks.MOVE_TO) % Defs.grid_ref(pos), true)
-
-
-## Followers can receive the new order before the leader takes the first step.
-func _travel_heading(ld: Soldier) -> Vector3:
-	var target: Vector3 = ld.path[ld.path_i] if ld.path_i < ld.path.size() else final_slots.get(ld.eid, order_pos)
-	var to := Defs.flat(target - ld.position)
-	return to.normalized() if to.length_squared() > 0.01 else facing
-
-
-## Travelling in formation, as Company of Heroes squads march: every half
-## second each man re-aims for his place, taken not from where the leader
-## is but from where he'll be a couple of seconds on along his route, turned
-## to the way he'll be heading then. So the men keep up with him rather than
-## trail him, and swing round a bend together.
-## - The shape suits the ground under the leader's feet: a wide wedge in the
-##   open, a tight one among walls and houses, a staggered column on a road.
-## - A place behind a wall or a building isn't run for: he takes the nearest
-##   point to it he can reach from the leader's way (a short search, only
-##   when the straight line's blocked), so the squad squeezes through a gap
-##   and opens out again past it.
-## - Each man's pace is nudged by how far ahead or behind his place he is,
-##   along the line of march, so the shape holds without the stop-start of
-##   men breaking into a run and halting; the leader eases off for laggards.
-## - Each drifts a little about his place, so they don't march like a drill.
-func _follow_tick() -> void:
-	var ld := get_leader()
-	if ld == null:
-		travel = false
-		return
-	var goal: Vector3 = final_slots.get(ld.eid, order_pos)
-	if Defs.flat(goal - ld.position).length() < 9.0 or (not ld.is_moving() and ld.goal_kind != MoveGoal.SLOT):
-		travel = false
-		for m in members:
-			if m != ld and m.can_take_orders() and not m.detached and final_slots.has(m.eid):
-				m.follow_to(final_slots[m.eid], travel_mode, facing)
-		return
-	var head := _travel_heading(ld)
-	var side := head.cross(Vector3.UP)
-	# where he'll be in two seconds, and which way he'll be facing
-	var ahead := _leader_ahead(ld, clampf(ld._speed() * 2.0, 4.0, 12.0))
-	var fp: Vector3 = ahead[0]
-	var fh: Vector3 = ahead[1]
-	var fs := fh.cross(Vector3.UP)
-	var shape := _ground_shape(fp, fh)
-	if shape != _shape:
-		if shape == _shape_vote:
-			_shape = shape  # (twice running: not just a doorway or a patch of road)
-		_shape_vote = shape
-	else:
-		_shape_vote = shape
-	world.stat("march_" + _shape)
-	var max_behind := 0.0
-	var leaping := 0
-	for k: Variant in _leap:
-		if world.time < float(_leap[k][1]):
-			leaping += 1
-	var followers := 0
-	for m in members:
-		if m != ld and m.can_take_orders() and not m.detached and _rank.has(m.eid):
-			followers += 1
-	for m in members:
-		if m == ld or not m.can_take_orders() or m.detached or not _rank.has(m.eid):
-			continue
-		var o := _march_offset(_shape, int(_rank[m.eid])) + _drift_of(m.eid)
-		var ideal := fp + fs * o.x - fh * o.y
-		var tgt := _reachable_place(fp, ideal)
-		var leap := _soft_leap(m, ideal, fh, leaping < maxi(1, followers / 3))
-		if leap != Vector3.INF:
-			# veering to the cover: most of the way to it, a little slower,
-			# but never stopping (the squad's on the move)
-			if not _leap.has(m.eid) or float(_leap[m.eid][1]) <= world.time:
-				leaping += 1
-			tgt = tgt.lerp(leap, 0.8)
-		# his pace: by how far he's ahead of (or behind) his place round the
-		# leader as he stands now, along the way the leader's going
-		var now := ld.position + side * o.x - head * o.y
-		var along := Defs.flat(m.position - now).dot(head)
-		max_behind = maxf(max_behind, -along)
-		var lag := Defs.flat(tgt - m.position).length()
-		var mode := travel_mode
-		if lag > 14.0:
-			mode = 2
-		elif lag > 9.0:
-			mode = maxi(travel_mode, 1)
-		m.set_pace(clampf(1.0 - 0.1 * along, 0.75, 1.3) * (0.9 if leap != Vector3.INF else 1.0))
-		m.follow_to(tgt, mode, facing, 1.5)
-	# don't run off and leave them: ease off for a laggard, walk for a straggler
-	ld.move_mode = 0 if max_behind > 14.0 else travel_mode
-	ld.set_pace(clampf(1.0 - 0.04 * maxf(0.0, max_behind - 4.0), 0.7, 1.0))
-
-
-## Soft leapfrogging, as Company of Heroes squads move (Jurney): on the
-## march a man now and then veers off his place to a bit of cover close by
-## it - a wall, sandbags, a car - and on past it back into his place, never
-## stopping. It's what a soldier does crossing ground where he might be shot
-## at, and it makes the squad look awake. The cover he's making for, or INF.
-## Ahead of him along the march and in plain reach only; a third of the
-## squad at most at once (`may`), and each man not again for 9 to 15 s (his
-## own interval, from who he is: no draw on the battle's random numbers).
-func _soft_leap(m: Soldier, place: Vector3, head: Vector3, may: bool) -> Vector3:
-	var cur: Array = _leap.get(m.eid, [])
-	if not cur.is_empty() and world.time < float(cur[1]):
-		var q: Vector3 = cur[0]
-		if Defs.flat(q - m.position).length() > 1.6 and Defs.flat(q - m.position).dot(head) > -1.0:
-			return q
-		_leap.erase(m.eid)  # (got there, or it's fallen behind him: back to his place)
-		return Vector3.INF
-	if not may or world.time < float(_leap_next.get(m.eid, 0.0)):
-		return Vector3.INF
-	_leap_next[m.eid] = world.time + 9.0 + fmod(float(m.eid) * 2.7183, 6.0)
-	var found := Cover.best_near(world, place, 6.0, place + head * 40.0, [])
-	if found.is_empty():
-		return Vector3.INF
-	var q2: Vector3 = found[0]
-	var rel := Defs.flat(q2 - m.position)
-	if rel.dot(head) < 1.0 or rel.length() > 9.0 or not world.nav._line_free(m.position, q2, false):
-		return Vector3.INF
-	_leap[m.eid] = [q2, world.time + 4.0]
-	world.stat("march_leapfrog")
-	return q2
-
-
-## How far a man has wandered off his exact place in the formation (up to
-## 0.8 m): a slow, smooth wander of his own, worked out from who he is and
-## the clock (so it takes nothing from the battle's random numbers, and a
-## seed replays it exactly).
-func _drift_of(eid: int) -> Vector2:
-	var t := world.time * 0.35
-	var a := float(eid) * 1.618
-	return Vector2(sin(t + a) + 0.5 * sin(t * 2.3 + a * 3.1), cos(t * 0.8 + a * 2.0) + 0.5 * sin(t * 1.7 + a * 0.7)) * 0.55
-
-
-## Where the leader will be `dist` metres on along his route, and the way
-## he'll be heading there.
-func _leader_ahead(ld: Soldier, dist: float) -> Array:
-	var p := Defs.flat(ld.position)
-	var dir := _travel_heading(ld)
-	var left := dist
-	for i in range(ld.path_i, ld.path.size()):
-		var q := Defs.flat(ld.path[i])
-		var seg := q - p
-		var l := seg.length()
-		if l < 0.01:
-			continue
-		dir = seg / l
-		if l >= left:
-			return [p + dir * left, dir]
-		left -= l
-		p = q
-	return [p, dir]
-
-
-## The marching formation's places behind the leader, as (to his right,
-## behind him) in metres: the k-th man's, k counting from 0.
-static func _march_offset(shape: String, k: int) -> Vector2:
-	var row := k / 2 + 1
-	var hand := -1.0 if k % 2 == 0 else 1.0
-	match shape:
-		"column":
-			# a staggered file, both sides of the road in turn
-			return Vector2(hand * 1.2, (k + 1) * 2.4)
-		"tight":
-			return Vector2(hand * row * 1.4, row * 2.0)
-	return Vector2(hand * row * 2.8, row * 2.3)
-
-
-## The formation the ground at p (heading `dir`) calls for: a staggered
-## column on a road, a tight wedge where walls, houses or steep ground hem
-## it in, a wide wedge in the open.
-func _ground_shape(p: Vector3, dir: Vector3) -> String:
-	var t: TerrainMap = world.terrain
-	if t.base[t.idx_of(p)] == TerrainMap.ROAD and t.base[t.idx_of(p + dir * 6.0)] == TerrainMap.ROAD:
-		return "column"
-	var blocked := 0
-	for k in 12:
-		var a := k * TAU / 12.0
-		if world.nav.kind_at(p + Vector3(cos(a), 0, sin(a)) * 5.0) == Nav.SOLID:
-			blocked += 1
-	return "tight" if blocked >= 3 else "wedge"
-
-
-## The place to make for: `ideal` if the leader's way reaches it in a
-## straight line, otherwise the nearest point to it a short search from
-## `from` reaches (64 cells: the far side of a long wall is out of reach,
-## and so he stays on the leader's side of it).
-func _reachable_place(from: Vector3, ideal: Vector3) -> Vector3:
-	var nav: Nav = world.nav
-	if nav.walkable(ideal) and nav._line_free(from, ideal, false):
-		return ideal
-	var g: NavRaster = nav.inf
-	var start := nav.cell_of(from)
-	var aim := nav.cell_of(ideal)
-	if g.is_point_solid(start):
-		return from
-	var best := start
-	var bd := Vector2(start - aim).length_squared()
-	var seen := {start: true}
-	var open: Array[Vector2i] = [start]
-	var steps := 0
-	while not open.is_empty() and steps < 64:
-		# (greedy: always on from the open cell nearest the place)
-		var bi := 0
-		var bo := INF
-		for i in open.size():
-			var dq := Vector2(open[i] - aim).length_squared()
-			if dq < bo:
-				bo = dq
-				bi = i
-		var c: Vector2i = open[bi]
-		open.remove_at(bi)
-		steps += 1
-		if bo < bd:
-			bd = bo
-			best = c
-			if c == aim:
-				break
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				if dx == 0 and dz == 0:
-					continue
-				var q := Vector2i(c.x + dx, c.y + dz)
-				if seen.has(q) or g.is_point_solid(q):
-					continue
-				if dx != 0 and dz != 0 and (g.is_point_solid(Vector2i(c.x + dx, c.y)) or g.is_point_solid(Vector2i(c.x, c.y + dz))):
-					continue
-				seen[q] = true
-				open.append(q)
-	return ideal if best == aim else nav.center(best)
 
 
 ## A standing order for every man in it (Soldier.set_standing): his stance
@@ -971,81 +743,10 @@ func order_assault(pos: Vector3, face: Vector3, deliberate := true) -> void:
 		plan = AttackPlan.make(world, [self], pos, facing)
 		if plan != null:
 			return
-	_next_bound()
+	SquadAssault.next_bound(self)
 	var lead := alive_members()
 	if not lead.is_empty():
 		lead[0].say(_pick(Barks.ADVANCE), true)
-
-
-func _next_bound(leg_max := 14.0) -> void:
-	var mems := []
-	for m in members:
-		if m.can_take_orders() and not m.detached:
-			mems.append(m)
-	if mems.is_empty():
-		return
-	var c := centroid()
-	var to := Defs.flat(order_pos - c)
-	var leg := minf(to.length(), leg_max)
-	var dest := c + to.normalized() * leg if to.length() > 0.5 else order_pos
-	var group := []
-	for i in mems.size():
-		if mems.size() <= 2 or i % 2 == bound_team:
-			group.append(mems[i])
-	var slots := _assign(formation(dest, facing, group.size()), group)
-	for i in group.size():
-		group[i].cmd_move(slots[i], 1, facing)
-	bound_team = 1 - bound_team
-	bound_t = world.time + 12.0
-	if group.size() > 0 and mems.size() > 2 and world.rng.randf() < 0.35:
-		group[0].say(_pick(Barks.BOUND), false)
-
-
-## Fire and movement: in contact the squad keeps closing in short rushes, one
-## fire team dashing to the next cover while the other keeps the enemy's heads
-## down. It only goes to ground when it's pinned or badly cut up.
-func _assault_logic() -> void:
-	if order != SquadOrder.ASSAULT:
-		return
-	if plan != null:
-		plan.tick()
-		return
-	var alive := alive_members()
-	if alive.is_empty():
-		return
-	var contact := in_combat()
-	if contact:
-		contact_t = world.time
-	var supp := 0.0
-	for m in alive:
-		supp += m.supp_value()
-	supp /= alive.size()
-	if contact and (supp > 55.0 or alive.size() * 2 < members.size()):
-		# pinned or bleeding: hold here, return fire, wait for support
-		if world.time > bound_t:
-			bound_t = world.time + 5.0
-			if world.rng.randf() < 0.3:
-				alive[0].say(_pick(Barks.SQUAD_PINNED), true)
-		return
-	var c := centroid()
-	if Defs.flat(order_pos - c).length() < 7.0:
-		order_defend(order_pos, facing)
-		return
-	var moving := false
-	for m in alive:
-		if not m.detached and m.goal_kind == MoveGoal.SLOT and m.is_moving():
-			moving = true
-			break
-	if moving and world.time < bound_t:
-		return
-	if contact:
-		# the covering team lays down fire on what we know while the others rush
-		cover_fire_pos = order_pos
-		var near: Dictionary = _nearest_threat(c, 90.0)
-		if not near.is_empty():
-			cover_fire_pos = near.pos
-		cover_fire_until = world.time + 6.0
-	_next_bound(9.0 if contact else 14.0)
 
 
 func has_mortar() -> bool:
@@ -1114,55 +815,25 @@ func on_build_done(t: Entity) -> void:
 
 # --- tick ---------------------------------------------------------------------------------
 
+## Every half second: keep its roll and what it knows up to date, then
+## decide, then carry out its standing drills (the stamps time each part
+## for the frame breakdown).
 func tick(dt: float) -> void:
 	think_t -= dt
 	if think_t > 0.0:
 		return
 	think_t = 0.5
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
-	var keep: Array[Soldier] = []
-	for m in members:
-		if is_instance_valid(m) and not m.gone and m.squad == self:
-			keep.append(m)
-	members = keep
-	var any := false
-	for m in members:
-		if m.life == Soldier.Life.ALIVE or m.life == Soldier.Life.DOWNED or m.life == Soldier.Life.HIDDEN:
-			any = true
-			break
-	if not any:
-		# wiped out: struck off. It lets go of its dead (their bodies are
-		# cleared away in time, and freed) and of any plan it was part of, so
-		# whatever still holds the squad - an attack the squads beside it carry
-		# on with, ordering every squad in it when it ends - finds nobody here.
-		if plan != null:
-			world.stat("plan_squad_lost")
-		for m in members:
-			m.squad = null
-		members = []
-		plan = null
-		if ambush_plan != null:
-			ambush_plan.done = true
-			ambush_plan = null
-		world.remove_squad(self)
+	_drop_departed()
+	if not _anyone_left():
+		_strike_off()
 		return
-	for id: Variant in known.keys():
-		var k: Dictionary = known[id]
-		if world.time - float(k.t) > 20.0 or k.e.gone:
-			known.erase(id)
-			_combat_cache_t = -1.0
-	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
-		alert_t = world.time
+	_forget_stale_contacts()
 	get_leader()
 	if morale < 0.0:
 		morale = SquadBrain.base_morale(self)
 	SquadBrain.morale_tick(self, 0.5)
-	# a firefight come through: it learns from every one
-	if world.time - fired_on_t < 5.0:
-		_in_fight = true
-	elif _in_fight and world.time - fired_on_t > 30.0 and not in_combat():
-		_in_fight = false
-		Veterancy.gain(self, Veterancy.XP_FIGHT)
+	_note_fights()
 	if stamp:
 		stamp = world.detail("squad upkeep", stamp)
 	if ambush_plan != null:
@@ -1183,26 +854,82 @@ func tick(dt: float) -> void:
 	if stamp:
 		stamp = world.detail("squad tactics", stamp)
 	if drill == SquadDrill.ROUT:
-		_surrender_logic()
+		SquadCare.surrender_tick(self)
 		return
 	if travel and order == SquadOrder.MOVE:
-		_follow_tick()
+		SquadMarch.follow_tick(self)
 	if stamp:
 		stamp = world.detail("squad follow", stamp)
-	_rescue_logic()
-	_surrender_logic()
-	_medic_logic()
+	SquadCare.rescue_tick(self)
+	SquadCare.surrender_tick(self)
+	SquadCare.medic_tick(self)
 	if stamp:
 		stamp = world.detail("squad rescue", stamp)
 	_engineer_logic()
 	if stamp:
 		stamp = world.detail("squad engineers", stamp)
-	_assault_logic()
+	SquadAssault.assault_tick(self)
 	if stamp:
 		stamp = world.detail("squad assault", stamp)
 	SquadBrain.share_ammo(self)
 	if stamp:
 		stamp = world.detail("squad ammo", stamp)
+
+
+## Men freed, despawned or moved to another squad come off its roll.
+func _drop_departed() -> void:
+	var keep: Array[Soldier] = []
+	for m in members:
+		if is_instance_valid(m) and not m.gone and m.squad == self:
+			keep.append(m)
+	members = keep
+
+
+## Anyone still alive, down or hidden away (in a vehicle, a dugout, a tent).
+func _anyone_left() -> bool:
+	for m in members:
+		if m.life == Soldier.Life.ALIVE or m.life == Soldier.Life.DOWNED or m.life == Soldier.Life.HIDDEN:
+			return true
+	return false
+
+
+## Wiped out: struck off. It lets go of its dead (their bodies are cleared
+## away in time, and freed) and of any plan it was part of, so whatever still
+## holds the squad - an attack the squads beside it carry on with, ordering
+## every squad in it when it ends - finds nobody here.
+func _strike_off() -> void:
+	if plan != null:
+		world.stat("plan_squad_lost")
+	for m in members:
+		m.squad = null
+	members = []
+	plan = null
+	if ambush_plan != null:
+		ambush_plan.done = true
+		ambush_plan = null
+	world.remove_squad(self)
+
+
+## Contacts not seen for 20 s are forgotten; anything known or heard lately
+## keeps it alert.
+func _forget_stale_contacts() -> void:
+	for id: Variant in known.keys():
+		var k: Dictionary = known[id]
+		if world.time - float(k.t) > 20.0 or k.e.gone:
+			known.erase(id)
+			_combat_cache_t = -1.0
+	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
+		alert_t = world.time
+
+
+## A firefight come through: it learns from every one (Veterancy).
+func _note_fights() -> void:
+	if world.time - fired_on_t < 5.0:
+		_in_fight = true
+	elif _in_fight and world.time - fired_on_t > 30.0 and not in_combat():
+		_in_fight = false
+		Veterancy.gain(self, Veterancy.XP_FIGHT)
+
 
 
 ## Morale as it shows: 0 steady, 1 shaken, 2 breaking, 3 routed.
@@ -1228,126 +955,6 @@ func pin_at() -> float:
 
 func _pick(arr: Array) -> String:
 	return arr[world.rng.randi() % arr.size()]
-
-
-func _rescue_logic() -> void:
-	for w in members:
-		if w.life != Soldier.Life.DOWNED or not w.carried_by.is_empty():
-			continue
-		if w.rescue_claimed and not w.rescue_claimed.gone and w.rescue_claimed.life == Soldier.Life.ALIVE and w.rescue_claimed.task == SoldierTask.RESCUE and w.rescue_claimed.task_ent == w:
-			if cover_fire_until < world.time + 1.0:
-				var d2 := _nearest_threat(w.position, 55.0)
-				if not d2.is_empty():
-					cover_fire_until = world.time + 3.0
-					cover_fire_pos = d2.pos
-			continue
-		w.rescue_claimed = null
-		var cands := []
-		for m in alive_members():
-			# how much fire a man will run out through for a wounded friend is
-			# his own: more if he cares and dares, less if he doesn't
-			if m == w or m.is_bearer() or m.suppression > 78.0 + 10.0 * (m.drive + m.heart) + (15.0 if m.buddy_id == w.eid else 0.0) or not (m.task == "" or m.task == SoldierTask.ESCORT or m.task == SoldierTask.BUILD):
-				continue
-			if Defs.flat(m.position - w.position).length() > 55.0:
-				continue
-			cands.append(m)
-		if cands.is_empty():
-			continue
-		var danger := _nearest_threat(w.position, 55.0)
-		if not danger.is_empty():
-			var newly := cover_fire_until < world.time
-			cover_fire_until = world.time + 7.0
-			cover_fire_pos = danger.pos
-			if newly:
-				cands[0].say(_pick(Barks.COVER_FIRE), true)
-				for m in alive_members():
-					m.next_cover_eval = world.time + 2.0
-			if not smoked.has(w.eid) or world.time - float(smoked[w.eid]) > 30.0:
-				var thrower: Soldier = null
-				var td := 35.0
-				for m: Variant in cands:
-					var d: float = Defs.flat(m.position - w.position).length()
-					if m.smokes > 0 and d < td:
-						td = d
-						thrower = m
-				if thrower:
-					smoked[w.eid] = world.time
-					var to_enemy := Defs.flat(danger.pos - w.position)
-					var sp: Vector3 = w.position + to_enemy.normalized() * minf(5.0, to_enemy.length() * 0.4)
-					thrower.cmd_throw(sp, "smoke")
-					cands.erase(thrower)
-					if cands.is_empty():
-						continue
-			if newly:
-				continue  # give the covering fire a moment before running out
-		var rescuer: Soldier = null
-		for m: Variant in cands:
-			if m.udef.get("medic", false) and Defs.flat(m.position - w.position).length() < 45.0:
-				rescuer = m
-				break
-		if rescuer == null:
-			# under fire the one who goes is the nearest willing man: a few
-			# metres further off, the one who cares is up first
-			var bd := 1e9
-			for m: Variant in cands:
-				var d: float = Defs.flat(m.position - w.position).length()
-				if not danger.is_empty():
-					d -= 6.0 * (m.heart + 0.5 * m.drive)
-				if m.buddy_id == w.eid:
-					d -= 12.0  # his mate: he's up and running before anyone else
-				if d < bd:
-					bd = d
-					rescuer = m
-		SoldierCasualtyCare.start_rescue(rescuer, w)
-		if not danger.is_empty():
-			world.remember(team, Personality.M_RESCUE, rescuer, w.sname)
-		cands.erase(rescuer)
-		if not danger.is_empty() and not cands.is_empty():
-			var esc: Soldier = null
-			var ed := 1e9
-			for m: Variant in cands:
-				if m.task != "":
-					continue
-				var d: float = Defs.flat(m.position - rescuer.position).length()
-				if d < ed:
-					ed = d
-					esc = m
-			if esc:
-				SoldierCasualtyCare.start_escort(esc, w, rescuer)
-
-
-func _surrender_logic() -> void:
-	var alive := alive_members()
-	if alive.size() != 1 or members.size() < 2:
-		return
-	var s: Soldier = alive[0]
-	# a steady man holds on longer alone; a nervous one sooner puts his hands up
-	if s.task != "" or s.suppression < 45.0 + 20.0 * s.nerve_now() or s.is_bearer():
-		return
-	for o in world.soldiers_near(s.position, 25.0):
-		if o != s and o.team == team and o.life == Soldier.Life.ALIVE:
-			return
-	var enemy_close := false
-	for o in world.soldiers_near(s.position, 40.0):
-		if o.team != team and o.team >= 0 and o.life == Soldier.Life.ALIVE:
-			enemy_close = true
-			break
-	if not enemy_close:
-		return
-	if world.rng.randf() < 0.035 * clampf(1.0 - 0.6 * s.nerve_now() - 0.3 * s.disc, 0.25, 2.0):
-		SoldierCaptivity.surrender(s)
-
-
-func _medic_logic() -> void:
-	if in_combat():
-		return
-	for medic in alive_members():
-		if not medic.udef.get("medic", false) or medic.task != "":
-			continue
-		for m in alive_members():
-			if m != medic and m.hp < m.max_hp * 0.7 and m.task == "":
-				SoldierCasualtyCare.start_heal(medic, m)
-				return
 
 
 func _engineer_logic() -> void:
