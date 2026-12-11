@@ -6,7 +6,7 @@ extends Node
 ## himself (the "pilot" order; "unpilot" hands it back to its crew). The host
 ## still moves it, as it moves everything: his computer sends what his hands
 ## are doing, thirty times a second, each tick numbered, and the host flies
-## those ticks in turn (`Vehicle._pilot_tick`).
+## those ticks in turn (`PilotControls.tick`).
 ##
 ## So that the vehicle answers at once whatever the line is like, his own
 ## computer flies the same ticks itself as he makes them (`PilotDrive`, the
@@ -96,8 +96,7 @@ func take(peer: int, v: Vehicle) -> bool:
 	v.pilot_in.aim_yaw = v.rotation.y + v.turret_yaw
 	v.pilot_in.buttons = PilotInput.HOVER
 	v.pilot_lock = null
-	v._pilot_starve = 0.0
-	v._pilot_bank = 0.0
+	v.pilot_controls.reset()
 	# whatever the crew were about is dropped: the route, the target, the plan
 	v.path = PackedVector3Array()
 	v.path_i = 0
