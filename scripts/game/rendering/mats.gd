@@ -1749,8 +1749,10 @@ static func joined(pieces: Array) -> ArrayMesh:
 				if pu != null:
 					flat_u.append((pu as PackedVector2Array)[i])
 			pv = flat
-			pn = flat_n if pn != null else null
-			pu = flat_u if pu != null else null
+			if pn != null:
+				pn = flat_n
+			if pu != null:
+				pu = flat_u
 		var from := vs.size()
 		vs.append_array(xf * pv)
 		if pn != null:
