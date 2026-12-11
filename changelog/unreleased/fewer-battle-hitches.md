@@ -15,3 +15,4 @@ kind = "improved"
 - Tractors and vans coming into view no longer cause a stutter each, worst on Macs: their cab glass is now put together without waiting on the graphics card.
 - Hovering the cursor over a sandbag wall going up no longer makes the game stutter, most noticeably on Macs.
 - The first barricade, tank trap or bunker put up in a battle no longer costs a stutter as it appears.
+- Tank wrecks with their turrets blown off no longer each cost a stutter as they come into view.

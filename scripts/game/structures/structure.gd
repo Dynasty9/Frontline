@@ -417,6 +417,14 @@ func on_spawned() -> void:
 static var _debug_slow := OS.has_environment("FL_DEBUG_SLOW_BUILD")
 static var _build_started := 0
 static var _build_stages := ""  # (FL_DEBUG_SLOW_BUILD) where the last build's time went
+static var _made_parts := ""  # (FL_DEBUG_SLOW_BUILD) what of its making took time (_made)
+
+
+## (FL_DEBUG_SLOW_BUILD) `what`, begun at `since`, noted among the parts of a
+## model's making when it took over a millisecond.
+static func _made(what: String, since: int) -> void:
+	if _debug_slow and Time.get_ticks_usec() - since > 1000:
+		_made_parts += ", %s %.1f" % [what, (Time.get_ticks_usec() - since) / 1000.0]
 
 
 func set_view_active(value: bool) -> void:
@@ -2507,13 +2515,28 @@ static func _bounds_in(n: Node3D, orientation := Basis.IDENTITY) -> AABB:
 		xf = Transform3D(orientation, Vector3.ZERO) * xf
 		# Models batch many pieces into one mesh. Its box still contains empty
 		# corners, so ground contact must use its vertices, not its box corners.
-		for surface in mi.mesh.get_surface_count():
-			var vertices: PackedVector3Array = mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-			for vertex: Vector3 in vertices:
-				var point := xf * vertex
-				box = AABB(point, Vector3.ZERO) if first else box.expand(point)
-				first = false
+		for vertex: Vector3 in _corners_of(mi.mesh):
+			var point := xf * vertex
+			box = AABB(point, Vector3.ZERO) if first else box.expand(point)
+			first = false
 	return box
+
+
+## Every distinct corner of `mesh`'s surfaces, read back from the renderer
+## once and kept with the mesh: a read-back waits on the render thread (on the
+## MacBook up to a frame each), and a blown turret's dozen meshes are shared
+## by every hulk with its look.
+static func _corners_of(mesh: Mesh) -> PackedVector3Array:
+	if mesh.has_meta(&"corners"):
+		return mesh.get_meta(&"corners")
+	var seen := {}
+	for surface in mesh.get_surface_count():
+		var vertices: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		for vertex: Vector3 in vertices:
+			seen[vertex] = true
+	var out := PackedVector3Array(seen.keys())
+	mesh.set_meta(&"corners", out)
+	return out
 
 
 ## Her ammunition went up: the blast lifted the turret clean off its ring and
@@ -5989,6 +6012,7 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 	var started := Time.get_ticks_usec()
 	var look_v := VehicleModels.look(kind, vteam, vseed, is_burnt)
 	var k := VehicleModels.stocked(look_v) if look_v != "" else null
+	_made("vehicle copied", started)
 	var how := "copied"
 	if k == null:
 		if _streamed and world != null and world.loaded and world.structure_view != null:
@@ -6006,7 +6030,9 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 			VehicleModels.stock(look_v, k)
 			how = "built"
 	if k != null:
+		var dressed := Time.get_ticks_usec()
 		_dress_vehicle(k)
+		_made("dressed", dressed)
 	if OS.has_environment("FL_DEBUG_MODELS"):
 		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look_v if look_v != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
 
@@ -6083,15 +6109,21 @@ func _dress_vehicle(wk: VehicleModels) -> void:
 	if blown:
 		_burn_source = wk.root.transform * (_in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
 	var lost := 0
+	var at := Time.get_ticks_usec()
 	if wk.rotor and _heli_wreck():
 		lost = _break_up(wk, rng)
 	_ruin(wk, rng, lost)
+	_made("ruin", at)
 	if blown:
+		at = Time.get_ticks_usec()
 		_blow_turret(wk, rng)
+		_made("turret blown", at)
 	_wk = wk
 	_battered = 0
 	if batter > 0:
+		at = Time.get_ticks_usec()
 		_batter_view(false)
+		_made("battered", at)
 
 
 ## (view) Lays the char (and the glow of the embers in it) over the model:
@@ -6782,6 +6814,7 @@ func _build_model() -> void:
 	if _debug_slow:
 		_build_started = Time.get_ticks_usec()
 		_build_stages = ""
+		_made_parts = ""
 	lamps.clear()
 	var share := _share_key()
 	if share > 0 and _shared.get(share) != null:
@@ -7025,7 +7058,7 @@ func _build_model() -> void:
 	var stage_at := Time.get_ticks_usec() if _debug_slow else 0
 	_skin(model)
 	if stage_at:
-		_build_stages = "made %.1f, skin %.1f" % [(stage_at - _build_started) / 1000.0, (Time.get_ticks_usec() - stage_at) / 1000.0]
+		_build_stages = "made %.1f%s, skin %.1f" % [(stage_at - _build_started) / 1000.0, " [%s]" % _made_parts.trim_prefix(", ") if _made_parts != "" else "", (Time.get_ticks_usec() - stage_at) / 1000.0]
 		stage_at = Time.get_ticks_usec()
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
