@@ -1012,40 +1012,12 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 		var ii: PackedInt32Array = idx
 		var chains: Dictionary = mesh.get_meta(&"lod_chain", {})
 		if chains.has(si) and not (chains[si] as Array).is_empty():
-			# (its lighter versions, in its flat corners' numbering)
-			var first := PackedInt32Array()
-			first.resize(v.size())
-			first.fill(-1)
-			for k in ii.size():
-				if first[ii[k]] < 0:
-					first[ii[k]] = k
-				if k & 4095 == 4095:
-					breathe()  # (a big part, first merged in a slice: SlicedBuild)
-			lod = [[0, ii.size(), MergeLods.chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
-		var v2 := PackedVector3Array()
-		var n2 := PackedVector3Array()
-		var c2 := PackedColorArray()
-		var uv2 := PackedVector2Array()
-		if hasuv:
-			uv2.resize(ii.size())
-		v2.resize(ii.size())
-		n2.resize(ii.size())
-		if hasc:
-			c2.resize(ii.size())
-		for k in ii.size():
-			var j := ii[k]
-			v2[k] = v[j]
-			n2[k] = n[j]
-			if hasuv:
-				uv2[k] = (uv as PackedVector2Array)[j]
-			if hasc:
-				c2[k] = (c as PackedColorArray)[j]
-			if k & 4095 == 4095:
-				breathe()
-		v = v2
-		n = n2
-		c = c2
-		uv = uv2
+			lod = _chain_lod(mesh, chains[si], ii, v.size())
+		var flat := _unpick(ii, v, n, c, uv, hasuv, hasc)
+		v = flat[0]
+		n = flat[1]
+		c = flat[2]
+		uv = flat[3]
 	if lod == null and mesh.has_meta(&"lod_parts"):
 		lod = (mesh.get_meta(&"lod_parts") as Dictionary).get(si)
 	var out := [v, n, c if hasc else null, uv if hasuv else null, lod]
@@ -1056,6 +1028,47 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 		mesh.set_meta(&"flat", own)
 	return out
 
+
+
+## A mesh's lighter versions (`chain`, in its indexed corners) in its flat
+## corners' numbering, for an index `ii` over `count` corners.
+static func _chain_lod(mesh: Mesh, chain: Variant, ii: PackedInt32Array, count: int) -> Array:
+	# (its lighter versions, in its flat corners' numbering)
+	var first := PackedInt32Array()
+	first.resize(count)
+	first.fill(-1)
+	for k in ii.size():
+		if first[ii[k]] < 0:
+			first[ii[k]] = k
+		if k & 4095 == 4095:
+			breathe()  # (a big part, first merged in a slice: SlicedBuild)
+	return [[0, ii.size(), MergeLods.chain_to_corners(chain, first), float(mesh.get_meta(&"lod_bias", 1.0))]]
+
+
+## An indexed surface's corners laid out as a plain triangle list, by its
+## index `ii`: [vertices, normals, colours, uvs].
+static func _unpick(ii: PackedInt32Array, v: PackedVector3Array, n: PackedVector3Array, c: Variant, uv: Variant, hasuv: bool, hasc: bool) -> Array:
+	var v2 := PackedVector3Array()
+	var n2 := PackedVector3Array()
+	var c2 := PackedColorArray()
+	var uv2 := PackedVector2Array()
+	if hasuv:
+		uv2.resize(ii.size())
+	v2.resize(ii.size())
+	n2.resize(ii.size())
+	if hasc:
+		c2.resize(ii.size())
+	for k in ii.size():
+		var j := ii[k]
+		v2[k] = v[j]
+		n2[k] = n[j]
+		if hasuv:
+			uv2[k] = (uv as PackedVector2Array)[j]
+		if hasc:
+			c2[k] = (c as PackedColorArray)[j]
+		if k & 4095 == 4095:
+			breathe()
+	return [v2, n2, c2, uv2]
 
 ## Lets the meshes under `node` forget the triangles keep_flat had them keep,
 ## once nothing more is to be made of them.
@@ -1130,89 +1143,114 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 	var nb := Transform3D(cx.basis.inverse().transposed(), Vector3.ZERO)
 	for si in mesh.get_surface_count():
 		var sm: ShaderMaterial = mats[si]
-		var vc: bool = uses_vcolor(sm)
-		var vehicle: bool = sm.get_shader_parameter("vehicle_surface") == true
-		var key := str(sm.get_instance_id()) if single else "%d|%d" % [sm.get_instance_id(), shadow]
-		if not groups.has(key):
-			groups[key] = {"mat": sm, "shadow": shadow, "v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "uv": PackedVector2Array()}
-		var g: Dictionary = groups[key]
-		if shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			g.shadow = shadow
+		var g := _group_of(groups, sm, shadow, single)
 		# plain triangle lists, so parts are appended with native array
 		# ops (no index offsetting loop in script)
 		breathe()
 		var fa := _flat(mesh, si)
 		mark("flat")
 		var verts: PackedVector3Array = fa[0]
-		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
-		var lod: Variant = fa[4] if fa.size() > 4 else null
-		if lod == null and sm.get_shader_parameter("leaf_cards") == true:
-			if fa.size() < 6:
-				fa.resize(6)
-				var cards := MergeLods.card_chain(verts)
-				fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
-			lod = fa[5]
-		mark("cards")
-		if lod == null and sm.shader == shader():
-			lod = MergeLods.small_part(mesh, cx, verts.size())
-			mark("small part")
-			if lod != null:
-				MergeLods.add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
-				lod = null
-				mark("added lod")
-		if lod != null:
-			var bs := cx.basis.get_scale().abs()
-			MergeLods.add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
-		mark("lod")
+		_append_lod(g, fa, sm, mesh, cx)
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
 		mark("v n")
-		if vehicle:
-			if fa[3] != null:
-				g.uv.append_array(fa[3])
-			else:
-				var blank := PackedVector2Array()
-				blank.resize(verts.size())
-				blank.fill(Vector2(0.5, 0.5))
-				g.uv.append_array(blank)
-		elif sm.get_shader_parameter("leaf_cards") == true:
-			assert(fa[3] != null, "Photographed foliage keeps its card coordinates through batching")
-			g.uv.append_array(fa[3])
-		elif sm.get_shader_parameter("interior_rooms") == true:
-			# (a window's pane carries the room behind it on its UVs: WindowRooms;
-			# any other glass has none, and shows no room)
-			if fa[3] != null:
-				g.uv.append_array(fa[3])
-			else:
-				var none := PackedVector2Array()
-				none.resize(verts.size())
-				g.uv.append_array(none)
-		if vc and fa[2] != null and (fa[2] as PackedColorArray).size() == verts.size():
-			g.c.append_array(fa[2])
-			if vehicle:
-				g["runs"] = null  # (colours of its own: see _lift_groups)
-		else:
-			# in the scale the merged material reads it back at (see VC_K)
-			var fk := 1.0
-			if vc:
-				var kp: Variant = sm.get_shader_parameter("vcolor_k")
-				fk = 1.0 / float(kp) if kp != null else 1.0
-			elif is_surface(sm.shader):
-				fk = 1.0 / VC_K
-			var cols := PackedColorArray()
-			cols.resize(verts.size())
-			var fill := Color(col.r * fk, col.g * fk, col.b * fk, col.a)
-			cols.fill(fill)
-			g.c.append_array(cols)
-			if vehicle and (not g.has("runs") or g.runs is PackedInt32Array):
-				# each part's colour, run by run (see _lift_groups)
-				if not g.has("runs"):
-					g["runs"] = PackedInt32Array()
-					g["run_c"] = PackedColorArray()
-				g.runs.append(verts.size())
-				g.run_c.append(fill)
+		var vehicle: bool = sm.get_shader_parameter("vehicle_surface") == true
+		_append_uv(g, fa, sm, vehicle, verts.size())
+		_append_colours(g, fa, sm, vehicle, col, verts.size())
 		mark("appended")
 
+
+## The merged mesh that surfaces drawn with `sm` (and, unless `single`, cast
+## as `shadow`) go into, made on first use.
+static func _group_of(groups: Dictionary, sm: ShaderMaterial, shadow: int, single: bool) -> Dictionary:
+	var key := str(sm.get_instance_id()) if single else "%d|%d" % [sm.get_instance_id(), shadow]
+	if not groups.has(key):
+		groups[key] = {"mat": sm, "shadow": shadow, "v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "uv": PackedVector2Array()}
+	var g: Dictionary = groups[key]
+	if shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		g.shadow = shadow
+	return g
+
+
+## A flattened surface's (`fa`) lighter versions onto group `g`: its own, a
+## crown's cards to thin (see LOD_LADDER), or a small part's (small_part).
+static func _append_lod(g: Dictionary, fa: Array, sm: ShaderMaterial, mesh: Mesh, cx: Transform3D) -> void:
+	var verts: PackedVector3Array = fa[0]
+	var lod: Variant = fa[4] if fa.size() > 4 else null
+	if lod == null and sm.get_shader_parameter("leaf_cards") == true:
+		if fa.size() < 6:
+			fa.resize(6)
+			var cards := MergeLods.card_chain(verts)
+			fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
+		lod = fa[5]
+	mark("cards")
+	if lod == null and sm.shader == shader():
+		lod = MergeLods.small_part(mesh, cx, verts.size())
+		mark("small part")
+		if lod != null:
+			MergeLods.add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
+			lod = null
+			mark("added lod")
+	if lod != null:
+		var bs := cx.basis.get_scale().abs()
+		MergeLods.add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
+	mark("lod")
+
+
+## The UVs of a flattened surface (`fa`, `count` corners) onto group `g`, for
+## the materials that read them: vehicles, photographed foliage, windows.
+static func _append_uv(g: Dictionary, fa: Array, sm: ShaderMaterial, vehicle: bool, count: int) -> void:
+	if vehicle:
+		if fa[3] != null:
+			g.uv.append_array(fa[3])
+		else:
+			var blank := PackedVector2Array()
+			blank.resize(count)
+			blank.fill(Vector2(0.5, 0.5))
+			g.uv.append_array(blank)
+	elif sm.get_shader_parameter("leaf_cards") == true:
+		assert(fa[3] != null, "Photographed foliage keeps its card coordinates through batching")
+		g.uv.append_array(fa[3])
+	elif sm.get_shader_parameter("interior_rooms") == true:
+		# (a window's pane carries the room behind it on its UVs: WindowRooms;
+		# any other glass has none, and shows no room)
+		if fa[3] != null:
+			g.uv.append_array(fa[3])
+		else:
+			var none := PackedVector2Array()
+			none.resize(count)
+			g.uv.append_array(none)
+
+
+## The vertex colours of a flattened surface (`fa`, `count` corners) onto
+## group `g`: its own where its material reads them, else the part's tint
+## (`col`) throughout.
+static func _append_colours(g: Dictionary, fa: Array, sm: ShaderMaterial, vehicle: bool, col: Color, count: int) -> void:
+	var vc: bool = uses_vcolor(sm)
+	if vc and fa[2] != null and (fa[2] as PackedColorArray).size() == count:
+		g.c.append_array(fa[2])
+		if vehicle:
+			g["runs"] = null  # (colours of its own: see _lift_groups)
+		return
+	# in the scale the merged material reads it back at (see VC_K)
+	var fk := 1.0
+	if vc:
+		var kp: Variant = sm.get_shader_parameter("vcolor_k")
+		fk = 1.0 / float(kp) if kp != null else 1.0
+	elif is_surface(sm.shader):
+		fk = 1.0 / VC_K
+	var cols := PackedColorArray()
+	cols.resize(count)
+	var fill := Color(col.r * fk, col.g * fk, col.b * fk, col.a)
+	cols.fill(fill)
+	g.c.append_array(cols)
+	if vehicle and (not g.has("runs") or g.runs is PackedInt32Array):
+		# each part's colour, run by run (see _lift_groups)
+		if not g.has("runs"):
+			g["runs"] = PackedInt32Array()
+			g["run_c"] = PackedColorArray()
+		g.runs.append(count)
+		g.run_c.append(fill)
 
 ## A model built a slice at a time (VehicleModels.Sliced, SlicedBuild) while merging: the
 ## merging hands back to the main thread at these points once the slice's time
