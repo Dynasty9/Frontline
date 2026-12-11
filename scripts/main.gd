@@ -1615,8 +1615,8 @@ func _menu_hooks() -> void:
 				# (--rename-text=NAME: as if that had been typed into it)
 				menu._open_insignia(true)
 				if args.has("rename-text"):
-					menu.acct_rename_edit.text = String(args["rename-text"])
-					menu._rename_check()
+					menu.ins_panel.rename_edit.text = String(args["rename-text"])
+					menu.ins_panel.check_rename()
 			"settings":
 				menu.open_settings()
 				menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))
@@ -1643,9 +1643,9 @@ func _menu_hooks() -> void:
 		if menu.browser.pick(String(args["browse-pick"])):
 			set_meta("browse_picked", true)
 	# --open-battle (with --menu-panel=record): open the newest battle's after-action report
-	if args.has("open-battle") and menu and menu.rec_list and menu.rec_list.get_child_count() > 0 and not has_meta("battle_open"):
+	if args.has("open-battle") and menu and menu.rec_panel and menu.rec_panel.list.get_child_count() > 0 and not has_meta("battle_open"):
 		set_meta("battle_open", true)
-		(menu.rec_list.get_child(0) as Button).pressed.emit()
+		(menu.rec_panel.list.get_child(0) as Button).pressed.emit()
 	# --menu-missions[=KEY]: open the Missions panel (on that mission)
 	if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
 		set_meta("ms_open", true)
