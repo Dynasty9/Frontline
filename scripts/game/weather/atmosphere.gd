@@ -873,6 +873,13 @@ const GROUND_CUT_BIT := 16
 
 ## Cut points at even steps down the colour block's own statements (not inside
 ## its inner blocks or #if sections), each behind a bit of ground_skip.
+static func _line_with(lines: PackedStringArray, text: String, after: int) -> int:
+	for i in range(after, lines.size()):
+		if lines[i].contains(text):
+			return i
+	return lines.size()
+
+
 static func _ground_cuts(code: String) -> String:
 	ground_cuts = []
 	var lines := code.split("\n")
@@ -903,6 +910,11 @@ static func _ground_cuts(code: String) -> String:
 			break
 		if not code_part.strip_edges().is_empty():
 			ended = code_part.strip_edges().ends_with(";") or code_part.strip_edges().ends_with("}") or code_part.strip_edges().ends_with("{")
+	# FL_GROUND_CUT_FROM: only from the statement that holds this text on, for
+	# a finer look at one stretch (e.g. "float e = 0.12", the normals)
+	var from := OS.get_environment("FL_GROUND_CUT_FROM")
+	if from != "":
+		spots = spots.filter(func(i: int) -> bool: return i >= _line_with(lines, from, start))
 	if spots.size() < 2 or end < 0:
 		return code
 	var picks: Array[int] = []
