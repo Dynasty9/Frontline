@@ -20,7 +20,7 @@ extends RefCounted
 ##   @idle     ticks the host ran before the battle began (held for its player to load)
 ##   @pilot    a player's hands on a vehicle or his commander (Pilot.take_input)
 ##   @ping     a player marked a spot, which an AI ally answers (CoCommand)
-##   @joined / @left / @rejoined   a player came or went (World.player_joined)
+##   @joined / @left / @rejoined   a player came or went (BattlePlayers.joined)
 ##   @sum      the battle's fingerprint every 2 s (fingerprint): a replay checks
 ##             itself against it as it plays, and says if it ever stops matching
 ##   @at       how far the battle had got (every few seconds: the replay of a
