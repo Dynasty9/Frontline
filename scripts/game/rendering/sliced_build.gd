@@ -50,6 +50,7 @@ func _run(work: Callable) -> void:
 	_tid = OS.get_thread_caller_id()
 	Thread.set_thread_safety_checks_enabled(false)
 	go.wait()
+	_gap_at = 0
 	Mats.slicer_tid = _tid
 	if resume.is_valid():
 		resume.call()
@@ -85,12 +86,15 @@ func finish() -> void:
 ## (the work's thread) Handed back to the main thread once the slice's time is
 ## up. Anyone else (a worker merging something of its own) goes on.
 func check() -> void:
+	if _debug_gaps and OS.get_thread_caller_id() == _tid:
+		_note_gap()
 	if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
 		if pause.is_valid():
 			pause.call()
 		Mats.slicer_tid = 0
 		back.post()
 		go.wait()
+		_gap_at = 0
 		Mats.slicer_tid = _tid
 		if resume.is_valid():
 			resume.call()
@@ -113,9 +117,34 @@ func let_go() -> void:
 
 func take_back() -> void:
 	go.wait()
+	_gap_at = 0
 	Mats.slicer_tid = _tid
 	if resume.is_valid():
 		resume.call()
+
+
+## FL_DEBUG_SLOW_BUILD: a stretch of over 10 ms between two hand-back points
+## (a slice that couldn't end in time) is printed with where it began and
+## ended.
+static var _debug_gaps := OS.has_environment("FL_DEBUG_SLOW_BUILD")
+var _gap_at := 0
+var _gap_from := ""
+
+
+func _note_gap() -> void:
+	var now := Time.get_ticks_usec()
+	var here := _where()
+	if _gap_at > 0 and now - _gap_at > 10000:
+		print("SLICE GAP %.1f ms from %s to %s" % [(now - _gap_at) / 1000.0, _gap_from, here])
+	_gap_at = now
+	_gap_from = here
+
+
+static func _where() -> String:
+	var out: Array[String] = []
+	for f: Dictionary in get_stack().slice(3, 7):
+		out.append("%s:%d %s" % [String(f.source).get_file(), f.line, f.function])
+	return " < ".join(out)
 
 
 ## Whether this is the work's own thread.

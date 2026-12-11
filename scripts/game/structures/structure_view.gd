@@ -716,8 +716,13 @@ func _process(_dt: float) -> void:
 	# battle's pace: the frame is the street furniture's, the grass's and the
 	# light's, which the screen is waiting on then)
 	var budget := LOADING_BUDGET_US + world.load_spare_us if loading and not near_built else 2000
+	var slicing_at := Time.get_ticks_usec()
+	_parts = ""
+	_part("in view", started)
 	if _slicing != null:
 		_go_on_slicing(started + maxi(budget, SLICE_BUDGET_US))
+		_part("slicing", slicing_at)
+	var order_at := Time.get_ticks_usec()
 	while head < order.size() and (count < 4 or loading) and Time.get_ticks_usec() - started < budget and _slicing == null:
 		var id := order[head]
 		head += 1
@@ -741,8 +746,7 @@ func _process(_dt: float) -> void:
 	# their turn, and every pan starts the list again), so every wall drew on
 	# its own, several draws a wall in each of the four shadow cascades.
 	var part_at := Time.get_ticks_usec()
-	_parts = ""
-	_part("building", started)
+	_part("in turn", order_at)
 	if not _hiding.is_empty():
 		_hide_some()
 		_part("hiding", part_at)
