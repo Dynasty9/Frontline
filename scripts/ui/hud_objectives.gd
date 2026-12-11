@@ -150,9 +150,9 @@ func _draw_panel(info: Dictionary) -> void:
 				lost += 1
 			rows.append([])
 			continue
-		var lines: Array = MapSymbols.wrap(String(o[1]), 15, 500, W - 110.0)
+		var lines: Array = MapSymbols.wrap(String(o[1]), 13, 400, W - 110.0)
 		rows.append(lines)
-		h += 6.0 + lines.size() * 20.0
+		h += 6.0 + lines.size() * 17.0
 	if folded > 0:
 		h += 22.0
 	var left := float(info.get("left", -1.0))
@@ -161,11 +161,10 @@ func _draw_panel(info: Dictionary) -> void:
 		h += 24.0
 	# the adviser's word, under its suggestions
 	var word: String = Keys.fill(hud.world.adviser.current()) if adv else ""
-	var word_lines: Array = MapSymbols.wrap(word, 15, 400, W - 26.0) if word != "" else []
+	var word_lines: Array = MapSymbols.wrap(word, 13, 400, W - 26.0) if word != "" else []
 	if not word_lines.is_empty():
-		h += 4.0 + word_lines.size() * 20.0
+		h += 4.0 + word_lines.size() * 17.0
 	need_h = h + y0 - 12.0
-	draw_rect(Rect2(x0 - 8, y0 - 4, W + 16, h + 4), UiKit.PANEL_SOFT)
 	_panel = Rect2(x0 - 8.0, y0 - 4.0, W + 16.0, h + 4.0) if bool(info.get("adviser", false)) else Rect2()
 	# the operation, the mission and the clock (the adviser has no clock)
 	UiKit.caps_at(self, Vector2(x0, y0 + 12), String(info.get("op", "")), 11, UiKit.ACCENT if not adv else UiKit.DIM)
@@ -229,11 +228,11 @@ func _draw_panel(info: Dictionary) -> void:
 					draw_rect(Rect2(mc - Vector2(4, 4), Vector2(8, 8)), mark_col, false, 1.2)
 		var ly := y
 		for ln in lines:
-			UiKit.text(self, Vector2(x0 + 26, ly), String(ln), 15, col, 500 if st == MissionDirector.ACTIVE else 400)
-			ly += 20.0
+			UiKit.text(self, Vector2(x0 + 26, ly), String(ln), 13, col, 500 if st == MissionDirector.ACTIVE else 400)
+			ly += 17.0
 		if st == MissionDirector.DONE or st == MissionDirector.FAILED:
 			# struck through, faintly
-			var tw := minf(UiKit.text_width(String(lines[0]), 15, 500), W - 110.0)
+			var tw := minf(UiKit.text_width(String(lines[0]), 13, 400), W - 110.0)
 			draw_line(Vector2(x0 + 26, y - 4), Vector2(x0 + 26 + tw, y - 4), UiKit.fa(col, 0.6), 1.0)
 		var pt := String(o[6])
 		if pt == "" and bool(o[7]) and st == MissionDirector.ACTIVE and not adv:
@@ -242,7 +241,7 @@ func _draw_panel(info: Dictionary) -> void:
 			var pu := pt.to_upper()
 			var contested := pt.ends_with("contested") or pt == "clear area"
 			UiKit.mono_at(self, Vector2(x0 + W - UiKit.mono_w(pu, 12), y), pu, 12, UiKit.WARN if contested else UiKit.ACCENT)
-		y += 6.0 + lines.size() * 20.0
+		y += 6.0 + lines.size() * 17.0
 	if left >= 0.0:
 		left = maxf(0.0, left)
 		var lc := UiKit.WARN if left > 60.0 else UiKit.BAD
@@ -256,10 +255,10 @@ func _draw_panel(info: Dictionary) -> void:
 		var ry := y - 8.5
 		UiKit.rule(self, Vector2(x0, ry), Vector2(x0 + W, ry))
 		var wy := ry + 20.0
-		draw_rect(Rect2(x0 + 8, wy - 11.0, 2, word_lines.size() * 20.0 - 2.0), UiKit.ACCENT)
+		draw_rect(Rect2(x0 + 8, wy - 11.0, 2, word_lines.size() * 17.0 - 2.0), UiKit.ACCENT)
 		for ln: Variant in word_lines:
-			UiKit.text(self, Vector2(x0 + 26, wy), String(ln), 15, UiKit.DIM, 400)
-			wy += 20.0
+			UiKit.text(self, Vector2(x0 + 26, wy), String(ln), 13, UiKit.DIM, 400)
+			wy += 17.0
 
 
 ## A finished objective that has had its moment: off the list.

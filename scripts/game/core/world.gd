@@ -712,12 +712,6 @@ var _view_staged := false
 
 func _view_breath(after := "") -> void:
 	if _view_staged and is_inside_tree():
-		match after:
-			"sky": build_stage.emit("Preparing terrain materials", 0.10)
-			"ground": build_stage.emit("Preparing light and vegetation", 0.11)
-			"sky and ground": build_stage.emit("Preparing units", 0.12)
-			"unit shade": build_stage.emit("Preparing controls", 0.13)
-			"hud": build_stage.emit("Requesting battlefield", 0.14)
 		if _debug_load and after != "":
 			print("LOAD view: %-24s %5d ms" % [after, (Time.get_ticks_usec() - _breath_us) / 1000])
 		await get_tree().process_frame
@@ -2609,8 +2603,7 @@ func _load_tick_steps() -> void:
 				var took := maxi(1, Time.get_ticks_usec() - c0)
 				_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
 			var left: int = terrain._queue.size() - terrain._qhead
-			if left > 0:
-				_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
+			_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
 			if terrain._queue.is_empty():
 				_load_done()
 
@@ -2806,10 +2799,6 @@ var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
 func _held(what: String, waits: bool) -> bool:
 	if waits:
 		_load_held[what] = Time.get_ticks_msec()
-		var label := "Preparing " + what.get_slice(":", 0)
-		if what == "light probes":
-			label = "Lighting terrain · %d tiles prepared" % atmo.light_probes.laid
-		_load_stage(label, 1.0)
 	return waits
 
 

@@ -1,14 +1,12 @@
 +++
-title = "Clearer orders and a faster start on Mac"
-summary = "Squad orders and objectives are easier to read, and you can cancel a solo deployment. The supply road to your starting base is checked before you take command."
-kind = "improved"
+title = "Smoother first orders and a supply road ready at deployment"
+summary = "The game prepares graphics for your selected anti-aliasing level before the first orders and checks the supply road to your starting base before you take command."
+kind = "fixed"
 
 [[comparisons]]
 before = "before.jpg"
 after = "after.jpg"
-caption = "Black Crossing at the opening second on Mac. The supply road is already laid and objectives sit on a darker panel."
+caption = "The supply road outside the Coalition base on Black Crossing is now visible from the opening second."
 +++
 
-- Setup choices and command buttons are larger. Objectives and orders sit on darker backgrounds.
-- The briefing shows elapsed time and what is being prepared. Choose Cancel or press Esc to return to the menu.
-- The game prepares graphics for the selected anti-aliasing level before the first orders. Macs keep their lighting, fog and reflections.
+Macs keep their lighting, fog and reflections.

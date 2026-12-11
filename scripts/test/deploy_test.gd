@@ -26,27 +26,18 @@ func _process(_dt: float) -> void:
 	last = now
 	var main := get_parent()
 	for cur: Node in main._curtain_layer.get_children():
-		if phase == "load" and main.args.has("cancel-test") and cur._cancel and main.world and main.world._load_step >= 1:
-			_phase("cancel")
-			var escape := InputEventKey.new()
-			escape.keycode = KEY_ESCAPE
-			escape.pressed = true
-			get_viewport().push_input(escape)
 		if stage != cur._stage:
 			stage = cur._stage
 			print("STAGE ", now - start, " ", stage)
 	if phase == "load" and main.world and main.world.loaded and main._curtain_layer.get_child_count() == 0:
 		_play(main.world)
-	if phase == "cancel" and not main.world and main.menu.visible and LocalServer.pid <= 0 and get_tree().multiplayer_poll:
-		_phase("done")
-		get_tree().quit(1 if failed else 0)
 	if now - start > 180000:
 		get_tree().quit(1)
 
 
 func _phase(next: String) -> void:
 	var drawn := Engine.get_frames_drawn() - frames
-	if drawn == 0 and phase != "cancel":
+	if drawn == 0:
 		push_error("No frames drawn during " + phase)
 		failed = true
 	frames = Engine.get_frames_drawn()

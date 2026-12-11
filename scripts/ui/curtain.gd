@@ -58,8 +58,7 @@ var _t := 0.0
 var _progress := 0.0
 var _shown_progress := 0.0
 var _stage := ""
-var _started := Time.get_ticks_msec()
-var _cancel: Button
+var _stage_t := -1.0  # when the stage's name started to type on (-1: drawn whole)
 var _title := ""
 var _lines: Array = []  # [label, value, when the value started to type on]
 var _tip := ""
@@ -87,25 +86,7 @@ func _gui_input(ev: InputEvent) -> void:
 		_skip = true
 
 
-func allow_cancel(back: Callable) -> void:
-	_cancel = UiKit.button("Cancel  (Esc)", "quiet")
-	add_child(_cancel)
-	_cancel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_cancel.offset_left = -210
-	_cancel.offset_right = -20
-	_cancel.offset_top = 16
-	_cancel.offset_bottom = 60
-	_cancel.pressed.connect(func() -> void:
-		_cancel.disabled = true
-		_cancel.text = "Cancelling..."
-		back.call_deferred())
-
-
 func _input(ev: InputEvent) -> void:
-	if _cancel and not _fading and ev.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if not _cancel.disabled:
-			_cancel.pressed.emit()
 	if mode == "intro" and ev is InputEventKey and ev.pressed:
 		_skip = true
 
@@ -151,7 +132,9 @@ func add_line(label: String, value: String) -> void:
 
 
 func set_stage(text: String, frac: float) -> void:
-	_stage = text
+	if text != _stage:
+		_stage = text
+		_stage_t = _born()
 	_progress = clampf(frac, _progress, 1.0)
 	queue_redraw()
 
@@ -176,8 +159,6 @@ func _typed(s: String, at: float) -> String:
 
 ## Fade out, then free.
 func finish(rate := 1.8) -> void:
-	if _cancel:
-		_cancel.hide()
 	_fading = true
 	_fade_rate = rate
 
@@ -328,8 +309,8 @@ func _draw_loading(vs: Vector2) -> void:
 	# the build: its stage in capitals and how far it's got in mono over a row
 	# of counted steps, the next one blinking while it's worked on
 	var py := vs.y - m.y - 10.0
-	UiKit.caps_at(self, Vector2(m.x, py - 10.0), _stage, 14, UiKit.TEXT)
-	var pct := "%ds   %d%%" % [(Time.get_ticks_msec() - _started) / 1000, int(_shown_progress * 100.0)]
+	UiKit.caps_at(self, Vector2(m.x, py - 10.0), _typed(_stage, _stage_t), 11, UiKit.DIM)
+	var pct := "%d%%" % int(_shown_progress * 100.0)
 	UiKit.mono_at(self, Vector2(m.x + cw - UiKit.mono_w(pct, 12), py - 10.0), pct, 12, UiKit.TEXT)
 	var n := int((cw + 2.0) / 9.0)
 	var sw := (cw - 2.0 * (n - 1)) / n

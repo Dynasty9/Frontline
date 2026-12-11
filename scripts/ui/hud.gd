@@ -57,7 +57,7 @@ func layout_minimap() -> void:
 
 ## The narrowest the selection panel gets, and an order in the orders grid.
 const SEL_MIN_W := 300.0
-const CARD_BTN := Vector2(144, 32)
+const CARD_BTN := Vector2(136, 26)
 
 
 ## Where the bottom-left cluster (minimap and layer column) ends on the right.
@@ -428,9 +428,7 @@ func _ready() -> void:
 	card_panel.offset_bottom = -14
 	card_panel.offset_left = -14
 	card_panel.offset_top = -14
-	var card_back := UiKit.box(UiKit.PANEL_SOFT, 0, UiKit.LINE, 0, 0.0)
-	card_back.set_expand_margin_all(6.0)
-	card_panel.add_theme_stylebox_override("panel", card_back)
+	card_panel.add_theme_stylebox_override("panel", UiKit.bare(0.0))
 	root.add_child(card_panel)
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", 4)
@@ -2512,7 +2510,7 @@ func _button(text: String, sub: String, tip: String, cb: Callable) -> Button:
 		kb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(kb)
 	var danger := text in ["Retreat", "Fall back", "Cancel"]
-	var l := UiKit.caps(text, 14, UiKit.BAD if danger else UiKit.TEXT, 600, 0)
+	var l := UiKit.caps(text, 12, UiKit.BAD if danger else UiKit.TEXT, 600, 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.clip_text = true
@@ -2526,7 +2524,7 @@ func _button(text: String, sub: String, tip: String, cb: Callable) -> Button:
 			tag = "T" + sub.trim_prefix("tier ")
 		elif sub.ends_with(" types"):
 			tag = sub.trim_suffix(" types")
-		var sl := UiKit.mono_label(tag, 13, UiKit.DIM)
+		var sl := UiKit.mono_label(tag, 11, UiKit.FAINT)
 		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(sl)

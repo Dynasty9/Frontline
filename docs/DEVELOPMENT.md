@@ -52,7 +52,7 @@ Keep the window visible. The check measures wall-clock frame gaps, sends a move
 order, uses the engineer command card to place a barracks, and checks construction
 and the opening road. The two optional limits check command and loading gaps
 separately. `--no-draw-compiles` rejects synchronous 3D pipeline misses. Screenshots are saved outside those phases. Use `--prewarm=ready`
-to wait for the map before Deploy, or add `--cancel-test` to check return to menu.
+to wait for the map before Deploy.
 
 `--local-server` launches a private headless child using the current executable.
 Desktop solo menu actions do this automatically; `--host` retains the public host
