@@ -523,7 +523,7 @@ func _scorch(c: Vector3, b: float, dist_fn: Callable, near: float, r: float, roo
 		if OS.has_environment("FL_DEBUG_FIRE"):
 			print("FIRE burns %s life=%d task=%s act=%d mounted=%s d=%.1f hp=%.0f" % [s.sname, s.life, s.task, s.act, str(s.mounted != null), d, s.hp])
 		s.take_damage((3.0 + 12.0 * k) * b * (0.6 if roof else 1.0), null, Defs.flat(s.position - c).normalized(), "fire")
-		s.flee_fire(c)
+		SoldierReflexes.flee_fire(s, c)
 		world.stat("fire_burns")
 
 
