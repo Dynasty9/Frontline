@@ -1715,7 +1715,7 @@ func _capture_hooks(view_time: float) -> void:
 		if String(args.get("stats-tab", "")) == "all" and world.hud:
 			var tabs: Array = GameScripts.load_script(GameScripts.STATS_PANEL).TABS
 			var key: String = tabs[_shot_i % tabs.size()][0]
-			for sp: Variant in [world.hud.stats_panel, world.hud.aar_panel]:
+			for sp: Variant in [world.hud.stats_panel, world.hud.over_panel.report]:
 				if sp != null and is_instance_valid(sp) and sp.is_visible_in_tree():
 					sp.show_tab(key)
 		if _shot_i >= count:
@@ -2435,9 +2435,9 @@ func _hud_hooks() -> void:
 	if args.has("stats-tab") and world.hud and world.winner < 0 and not has_meta("stats_open") and world.time > float(args.get("shot-at", 8.0)) - 1.0:
 		set_meta("stats_open", true)
 		world.hud.open_stats(String(args["stats-tab"]))
-	if args.has("stats-tab") and world.hud and world.winner >= 0 and not has_meta("aar_tab") and world.hud.aar_panel != null:
+	if args.has("stats-tab") and world.hud and world.winner >= 0 and not has_meta("aar_tab") and world.hud.over_panel.report != null:
 		set_meta("aar_tab", true)
-		world.hud.aar_panel.show_tab(String(args["stats-tab"]))
+		world.hud.over_panel.report.show_tab(String(args["stats-tab"]))
 
 
 var replay_viewer: Node
