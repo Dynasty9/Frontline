@@ -321,7 +321,7 @@ static func _clear_cab(k: VehicleModels, parent: Node3D, faces: Array, mat: Stri
 	# (joined from the arrays the panes keep: SurfaceTool.append_from read
 	# each back from the renderer, a wait on the render thread apiece)
 	if not glass.is_empty() and not k.burnt:
-		VehicleCab.mesh_glass(k, parent, Mats.joined(glass))
+		VehicleCab.mesh_glass(k, parent, MeshArrays.joined(glass))
 
 
 ## The corners of face i of a loft between two rings (bottom i, i+1, top i+1, i).

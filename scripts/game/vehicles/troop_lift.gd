@@ -64,7 +64,7 @@ func stop() -> void:
 	var v := _v
 	v.sling_target = null
 	v.lift_dest = Vector3.INF
-	v._flight_hold = v.position
+	v.flight_hold = v.position
 	v.fast_rope.wave_off()
 	if v.lift_phase != Phase.ROPES_IN:
 		v.lift_phase = Phase.HOLD if (v.position.y - v.world.ground_y(v.position)) > 0.6 else Phase.GROUNDED
@@ -101,7 +101,7 @@ func tick(dt: float) -> void:
 		Phase.UNLOAD:
 			_unload(dt)
 		Phase.HOLD:
-			v._fly_to(v._flight_hold, dt)
+			v._fly_to(v.flight_hold, dt)
 		Phase.TO_ROPES:
 			# in to the hover the ropes go out from
 			if v.fast_rope.dest == Vector3.INF or not v.can_rope():

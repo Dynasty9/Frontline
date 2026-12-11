@@ -59,7 +59,7 @@ func test_gunners_stand_on_their_vehicles_floor_behind_the_grips_and_pickup() ->
 			var f3 := inv.basis * -mount.global_basis.z
 			var g := Vector2(g3.x, g3.z)
 			var f := Vector2(f3.x, f3.z).normalized()
-			var at := Vehicle.gunner_spot(area, g, f)
+			var at := MountedGuns.gunner_spot(area, g, f)
 			assert(area.grow(0.001).has_point(at), "%s gunner off his floor at %d" % [kind, i * 10])
 			var ahead := (at - g).dot(f)
 			var aside := absf((at - g).cross(f))

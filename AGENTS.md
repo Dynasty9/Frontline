@@ -23,17 +23,19 @@ scripts/game/                  the game itself, one folder per part of it (a new
   structures/                  structure.gd and its views; models/ what each kind looks like (StructureModels maps kind to builder);
                                building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
-  ai/                          commander_ai.gd the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
+  ai/                          commander_ai.gd the AI commander; commander_economy.gd its base building, commander_bridges.gd
+                               its bridges and river crossings, commander_air.gd its air operations, commander_illumination.gd
+                               its star shells, commander_pings.gd its answers to allies' pings; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
   nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
   map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
   fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
-  rendering/                   mats.gd (materials), res.gd (shared meshes), LOD, light probes, post effects, unit shading
+  rendering/                   mats.gd (materials), material_presets.gd (each surface kind's look), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
-  missions/                    missions.gd the missions (content); mission_director.gd runs them; Holdout, tutorial, adviser
+  missions/                    missions.gd picks the mission, *_mission.gd one operation each (MissionScript); mission_director.gd runs them; Holdout, tutorial, adviser
   bots/                        the bot API and what a bot sees
 scripts/ui/                    HUD, minimap, Field Manual, menus
 scripts/test/                  test runs: their exit code (test_run.gd), the test port (test_port.gd), the camera and key tests
@@ -47,6 +49,7 @@ scripts/autoload/errors.gd     error reports from release builds (and crashes, a
 changelog/                     one entry per change, filed under its version at release; CHANGELOG.md is generated
 matchmaker/                    the matchmaking service (Node, no runtime dependencies; deployed on Railway, accounts via Supabase)
 matchmaker/supabase/migrations/   the accounts database's schema, one migration per change; database.yml applies new ones as they merge
+matchmaker/src/routes/         its HTTP routes by area (lobbies, accounts, players, reports, admin); server.js serves them
 web/                           the website (React + Vite + shadcn + React Router, on Railway): src/pages/ its pages (Home,
                                Play, the Field Manual read from the game's tables, live battles with Join links,
                                leaderboards, every player's page and battles, ranks, your profile, the changelog, the developers' /admin), on the

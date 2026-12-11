@@ -88,7 +88,7 @@ static func load_cover(k: VehicleModels, base: Vector3, size: Vector3, col := Co
 			smooth.add_vertex(vertex)
 		smooth.index()
 		smooth.generate_normals()
-		tarp = Mats.commit(smooth)
+		tarp = MeshArrays.commit(smooth)
 		VehicleModels._cache[key + "_smooth"] = tarp
 	k._add(k.root, tarp, mat, col, base)
 	for index: int in [0, 24]:
@@ -305,7 +305,7 @@ static func _box_tarp_mesh(size: Vector3, boxes: Vector3i, lie: int, lean := 0.0
 			VehicleModels._tri(surface, r[0], r[i], r[i + 1], inside)
 	surface.generate_normals()
 	surface.index()
-	return Mats.commit(surface)
+	return MeshArrays.commit(surface)
 
 
 ## A sewn cloth panel in local XY. Edges stay on the frame while the centre
@@ -348,7 +348,7 @@ static func _panel_mesh(size: Vector2) -> ArrayMesh:
 				surface.set_uv(uv)
 				surface.add_vertex(Vector3((uv.x - 0.5) * size.x, (uv.y - 0.5) * size.y, depth))
 	surface.generate_normals()
-	var mesh := Mats.commit(surface)
+	var mesh := MeshArrays.commit(surface)
 	_panels[size] = mesh
 	return mesh
 
@@ -587,7 +587,7 @@ static func _flap_mesh(profile: Array, foot: float, laced := false) -> ArrayMesh
 					surface.add_vertex(quad[i])
 	surface.index()
 	surface.generate_normals()
-	return Mats.commit(surface)
+	return MeshArrays.commit(surface)
 
 
 ## The section sampled from the left hem over the crown to the right about
@@ -955,7 +955,7 @@ static func _arrays_mesh(verts: PackedVector3Array, norms: PackedVector3Array, u
 	var mesh := ArrayMesh.new()
 	if not verts.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(mesh, arrays)
+		MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 
@@ -1504,7 +1504,7 @@ static func _smooth_skin(verts: PackedVector3Array, uvs: PackedVector2Array, idx
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 

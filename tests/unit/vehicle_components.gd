@@ -62,8 +62,8 @@ func test_shared_components_retain_wheel_pivots_spare_orientation_and() -> void:
 	var original := hull.mesh("test_body_skin")
 	var smooth := VehicleBody.skin(original, "test_body_skin")
 	assert(VehicleBody.skin(original, "test_body_skin") == smooth)
-	var old_arrays := Mats._arrays(original, 0)
-	var new_arrays := Mats._arrays(smooth, 0)
+	var old_arrays := MeshArrays.of(original, 0)
+	var new_arrays := MeshArrays.of(smooth, 0)
 	assert(old_arrays[Mesh.ARRAY_VERTEX] == new_arrays[Mesh.ARRAY_VERTEX])
 	assert(original.get_aabb() == smooth.get_aabb())
 	var changed := false

@@ -372,7 +372,7 @@ static func scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: Packed
 		var t := Mats.tint_for(kind, col)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
-		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
 	var b0: float = burn_v.call(x0)
 	var b1: float = burn_v.call(x1)
 	var c00: Color = pack.call(scorch_col(b0 - y0, paint, smoke))
@@ -405,7 +405,7 @@ static func scorch_board(v: PackedVector3Array, n: PackedVector3Array, c: Packed
 		var p: Array = f[0]
 		var nm: Vector3 = f[1]
 		var cc: Array = f[2]
-		var sn := Mats.stored_normal(nm)
+		var sn := MeshArrays.stored_normal(nm)
 		for tri: Array in [[0, 1, 2], [0, 2, 3]]:
 			var a: Vector3 = p[tri[0]]
 			var b: Vector3 = p[tri[1]]
@@ -504,9 +504,9 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 		var t := Mats.tint_for(kind, col)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
-		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
 	var quad := func(p: Array, nm: Vector3, col: Color) -> void:
-		var sn := Mats.stored_normal(nm)
+		var sn := MeshArrays.stored_normal(nm)
 		for tri: Array in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]:
 			var a: Vector3 = tri[0]
 			var b: Vector3 = tri[1]
@@ -550,7 +550,7 @@ static func render_strip(k: BuildingKit, segs: Array, z0: float, dz: float, kind
 	arrays[Mesh.ARRAY_COLOR] = c
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays, true)
+	MeshArrays.keep_arrays(mesh, arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 
@@ -914,8 +914,8 @@ static func build_crown(ruin: Structure, k: BuildingKit, wall_len: float, materi
 	var stone := finish == "stone"
 	var surface := ruin._face_surface(material)
 	# (the common brick behind a render, a face or a room's plaster: the brick
-	# the plaster shows where it's come off, see Mats.COMMON_BRICK)
-	var brick := Res.vary(Mats.COMMON_BRICK, 0.05, bits)
+	# the plaster shows where it's come off, see MaterialPresets.COMMON_BRICK)
+	var brick := Res.vary(MaterialPresets.COMMON_BRICK, 0.05, bits)
 	# (render is a couple of centimetres on its brick)
 	var th := 0.37 if rendered else 0.4
 	# (each leaf a brick deep, or a squared stone's bed)
@@ -1292,11 +1292,11 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 		var t := Color(tint.r * m, tint.g * m * 0.95, tint.b * m * 0.88)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
-		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, 1.0 - clampf(worse, 0.0, 1.0)))
+		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K, 1.0 - clampf(worse, 0.0, 1.0)))
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
-	var facing := Mats.stored_normal(Vector3.BACK)
+	var facing := MeshArrays.stored_normal(Vector3.BACK)
 	for r: Rect2 in BuildingFurnishings.panels(Rect2(-wall_len * 0.5, 0.0, wall_len, RuinWalls.LINED), room_gaps):
 		if r.size.x < 0.005 or r.size.y < 0.005:
 			continue
@@ -1325,7 +1325,7 @@ static func build_lining(ruin: Structure, k: BuildingKit, wall_len: float, gaps:
 		arrays[Mesh.ARRAY_COLOR] = c
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(mesh, arrays, true)
+		MeshArrays.keep_arrays(mesh, arrays, true)
 		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(kind)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 	# the skirting, grimed
 	for run: Vector2 in BuildingWalls.runs(-wall_len * 0.5, wall_len * 0.5, 0.0, 0.1, room_gaps):
@@ -1618,7 +1618,7 @@ static func build_timber(ruin: Structure, k: BuildingKit, wall_len: float, mater
 		arrays[Mesh.ARRAY_COLOR] = group[2]
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(mesh, arrays, true)
+		MeshArrays.keep_arrays(mesh, arrays, true)
 		k.part_with(mesh, Mats.vc_variant(Mats.get_mat(group[3])), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 

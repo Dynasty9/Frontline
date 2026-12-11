@@ -184,7 +184,7 @@ static func foliage_cards(conifer: bool) -> ArrayMesh:
 	var arrays := st.commit_to_arrays()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	_meshes[key] = mesh
 	return mesh
 
@@ -216,7 +216,7 @@ static func alpine_stone(variant: int) -> ArrayMesh:
 		for j: int in [0, 2, 1]:
 			st.add_vertex(corners[faces[i + j]])
 	st.generate_normals()
-	var mesh := Mats.commit(st)  # (its arrays kept: merged without a readback)
+	var mesh := MeshArrays.commit(st)  # (its arrays kept: merged without a readback)
 	_meshes[key] = mesh
 	return mesh
 
@@ -255,7 +255,7 @@ static func quad(s: Vector2) -> QuadMesh:
 
 
 ## A mesh of loose triangles built in script: every three of `vs` a triangle,
-## `ns` the normal at each corner. It keeps its arrays (Mats.keep_arrays) so
+## `ns` the normal at each corner. It keeps its arrays (MeshArrays.keep_arrays) so
 ## merging it never reads it back from the graphics card. Not cached: callers
 ## that build the same piece twice keep their own cache. No triangles, no
 ## surface: an empty mesh rather than an error.
@@ -267,7 +267,7 @@ static func triangles(vs: PackedVector3Array, ns: PackedVector3Array) -> ArrayMe
 	var mesh := ArrayMesh.new()
 	if not vs.is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(mesh, arrays)
+		MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 

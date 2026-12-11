@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/high-smaa-only.md",
+  "summary": "The High preset's antialiasing goes from MSAA 2x + SMAA to SMAA only; saved High setups follow, custom ones keep theirs.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A settings change chosen for speed: on the reference PC (RTX 3090, 1440p High, 480-man battle) dropping the 2x MSAA under SMAA saved 2.1 ms of GPU time a frame. The look difference is limited to thin edges and was accepted by the project owner.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

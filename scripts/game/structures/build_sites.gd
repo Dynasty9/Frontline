@@ -18,41 +18,64 @@ static func error(w: World, team: int, kind: String, pos: Vector3, yaw: float, a
 		return "Your side can't build that."
 	if not Defs.in_map(pos, 8.0):
 		return "Too close to the map edge."
-	var half: Vector2 = def.size * 0.5
-	if kind == "trench":
-		half.x += TrenchNet.HALF_W
-		half.y = maxf(half.y, 2.0)
 	if kind == "field_bridge":
 		return _field_bridge_error(w, team, pos, yaw)
 	if kind == "stone_ford":
 		return _stone_ford_error(w, team, pos)
+	var half: Vector2 = def.size * 0.5
+	if kind == "trench":
+		half.x += TrenchNet.HALF_W
+		half.y = maxf(half.y, 2.0)
 	if not w.terrain.landform.fits(pos, half, yaw):
 		return "The ground is too steep or uneven to build here."
+	var why := _water_error(w, team, kind, pos, yaw, half, anywhere)
+	if why == "":
+		why = _blocked_error(w, kind, pos, yaw, half)
+	if why != "" or anywhere:
+		return why
+	why = _supply_road_error(w, team, kind, pos, half)
+	if why != "":
+		return why
+	if kind == "fob":
+		return _fob_spot_error(w, team, pos)
+	if kind == "dock" or kind in Defs.FIELD_DEFENCES:
+		return ""  # a dock's own rules (the shore, our half) were checked with the water
+	return _fob_reach_error(w, team, pos)
+
+
+## Keeps a footprint (`half` its half size) out of the water; a dock instead
+## sits on the shore facing open water, on our own half unless `anywhere`.
+static func _water_error(w: World, team: int, kind: String, pos: Vector3, yaw: float, half: Vector2, anywhere: bool) -> String:
+	if w.water.is_empty():
+		return "There's no water on this map." if kind == "dock" else ""
+	var b := Basis(Vector3.UP, yaw)
+	for o: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+		var q: Vector3 = pos + b * o
+		if w.water.wet_at(q) or w.water.on_deck(q):
+			return "Can't build in the water." if kind != "dock" else "A dock stands on the shore, its jetty out over the water."
+	if kind != "dock":
+		return ""
+	# its jetty runs out over open water in front of it
+	var f := Defs.dir_of(yaw)
+	var wet_near := false
+	var deep := false
+	for k in range(int(half.y) + 1, int(half.y) + 28, 3):
+		var q: Vector3 = pos + f * float(k)
+		if float(k) <= half.y + 12.0 and w.water.wet_at(q):
+			wet_near = true
+		if w.water.deep_at(q):
+			deep = true
+			break
+	if not (wet_near and deep):
+		return "A dock must face open water: put it on the shore with its front to the sea or the river."
+	if not anywhere and ((team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0)):
+		return "Build docks on your own half of the map."
+	return ""
+
+
+## What already standing there would be in the way of a `kind` with half size `half`.
+static func _blocked_error(w: World, kind: String, pos: Vector3, yaw: float, half: Vector2) -> String:
 	var c := Vector2(pos.x, pos.z)
-	if not w.water.is_empty():
-		var b := Basis(Vector3.UP, yaw)
-		for o: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
-			var q: Vector3 = pos + b * o
-			if w.water.wet_at(q) or w.water.on_deck(q):
-				return "Can't build in the water." if kind != "dock" else "A dock stands on the shore, its jetty out over the water."
-		if kind == "dock":
-			# its jetty runs out over open water in front of it
-			var f := Defs.dir_of(yaw)
-			var wet_near := false
-			var deep := false
-			for k in range(int(half.y) + 1, int(half.y) + 28, 3):
-				var q: Vector3 = pos + f * float(k)
-				if float(k) <= half.y + 12.0 and w.water.wet_at(q):
-					wet_near = true
-				if w.water.deep_at(q):
-					deep = true
-					break
-			if not (wet_near and deep):
-				return "A dock must face open water: put it on the shore with its front to the sea or the river."
-			if not anywhere and ((team == 0 and pos.z < -40.0) or (team == 1 and pos.z > 40.0)):
-				return "Build docks on your own half of the map."
-	elif kind == "dock":
-		return "There's no water on this map."
 	var clear := Defs.clear_of(kind)
 	for st: Variant in w.structures_near(pos, 16.0 + clear + Defs.PAD_CLEAR):
 		if st.skind == StructureKind.FLOOR or (kind == "trench" and st.skind == StructureKind.TRENCH) or (st.skind == StructureKind.TRENCH and kind in ["mg_nest", "hmg_nest"]):
@@ -70,39 +93,46 @@ static func error(w: World, team: int, kind: String, pos: Vector3, yaw: float, a
 		var st_clear := Defs.clear_of(st.skind)
 		if clear + st_clear > 0.0 and Defs.obb_overlap(c, half - Vector2(0.12 - clear, 0.12 - clear), yaw, Vector2(st.position.x, st.position.z), st.foot - Vector2(0.12 - st_clear, 0.12 - st_clear), st.yaw):
 			return "A helipad needs %d m clear all round: %s is too close." % [roundi(Defs.PAD_CLEAR), st.display_name()]
-	if anywhere:
-		return ""
-	if not kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] and team >= 0 and team <= 1:
-		var fp := Vector3(pos.x, 0, pos.z)
-		for poly: Variant in w.roads[team]:
-			var pts: PackedVector3Array = poly
-			for i in range(pts.size() - 1):
-				if Defs.dist_point_segment(fp, Defs.flat(pts[i]), Defs.flat(pts[i + 1])) < half.length() + 3.0:
-					return "That would block your own supply road."
-	if kind == "dock":
-		pass  # (see above: the shore, our half)
-	elif kind == "fob":
-		# a town you hold is a foothold too: a FOB can go up near it
-		var near_own := false
-		for st in w.structures:
-			if st.skind != StructureKind.FOB and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
-				continue
-			var d := Defs.flat(st.position - pos).length()
-			if st.skind == StructureKind.FOB and d < Defs.FOB_MIN_SPACING:
-				return "Too close to another FOB."
-			if st.team == team and st.built and d < Defs.FOB_EXPAND_RADIUS:
-				near_own = true
-		if not near_own:
-			return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
-	elif not kind in Defs.FIELD_DEFENCES:
-		var ok := false
-		for st in w.structures:
-			if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
-				ok = true
-				break
-		if not ok:
-			return "Must be within %d m of a working FOB." % int(Defs.BUILD_RADIUS)
 	return ""
+
+
+## Keeps most buildings off `team`'s own supply roads (field works, mines,
+## wire, nets and FOBs may go on them).
+static func _supply_road_error(w: World, team: int, kind: String, pos: Vector3, half: Vector2) -> String:
+	if kind in ["mines", "wire", "trench", "sandbags", "fob", "camo_net"] or team < 0 or team > 1:
+		return ""
+	var fp := Vector3(pos.x, 0, pos.z)
+	for poly: Variant in w.roads[team]:
+		var pts: PackedVector3Array = poly
+		for i in range(pts.size() - 1):
+			if Defs.dist_point_segment(fp, Defs.flat(pts[i]), Defs.flat(pts[i + 1])) < half.length() + 3.0:
+				return "That would block your own supply road."
+	return ""
+
+
+## A new FOB keeps its distance from every other one, and goes up near one of
+## `team`'s own (a town you hold is a foothold too).
+static func _fob_spot_error(w: World, team: int, pos: Vector3) -> String:
+	var near_own := false
+	for st in w.structures:
+		if st.skind != StructureKind.FOB and st.skind != StructureKind.DEPOT and st.skind != StructureKind.TOWN:
+			continue
+		var d := Defs.flat(st.position - pos).length()
+		if st.skind == StructureKind.FOB and d < Defs.FOB_MIN_SPACING:
+			return "Too close to another FOB."
+		if st.team == team and st.built and d < Defs.FOB_EXPAND_RADIUS:
+			near_own = true
+	if not near_own:
+		return "A new FOB must be within %d m of one of yours, or of a town you hold." % int(Defs.FOB_EXPAND_RADIUS)
+	return ""
+
+
+## Everything else is built from a working FOB of `team`'s close by.
+static func _fob_reach_error(w: World, team: int, pos: Vector3) -> String:
+	for st in w.structures:
+		if st.skind == StructureKind.FOB and st.team == team and st.built and not st.wrecked and Defs.flat(st.position - pos).length() < Defs.BUILD_RADIUS:
+			return ""
+	return "Must be within %d m of a working FOB." % int(Defs.BUILD_RADIUS)
 
 
 ## The longest field bridge engineers can throw across (m): a Bailey's

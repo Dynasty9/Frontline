@@ -398,6 +398,37 @@ def absolutize(arg: str, cwd: Path) -> str:
 
 
 def main() -> int:
+	a, game = _parse_args()
+	if a.list or not a.profile:
+		for name, p in PROFILES.items():
+			print(f"{name:6} {p['about']}")
+		return 0
+	prof = PROFILES[a.profile]
+	godot = find_godot(a.godot)
+	if (a.do_import or not (REPO / ".godot").exists()) and not _import_checkout(godot):
+		return 1
+
+	hidden = bool(prof.get("hidden"))
+	cmd, project, offscreen_flag = _command(a, prof, godot, game)
+	if a.dry_run:
+		print(subprocess.list2cmdline(cmd) if os.name == "nt" else " ".join(cmd))
+		return 0
+
+	low = (a.priority or prof.get("priority", "low")) == "low"
+	proc = _start(cmd, project, hidden and os.name == "nt" and not offscreen_flag, low)
+	try:
+		return proc.wait(timeout=a.timeout)
+	except subprocess.TimeoutExpired:
+		_kill_tree(proc)
+		print(f"launch.py: stopped after {a.timeout:g} s", file=sys.stderr)
+		return 124
+	except KeyboardInterrupt:
+		_kill_tree(proc)
+		return 130
+
+
+def _parse_args() -> tuple[argparse.Namespace, list[str]]:
+	"""This script's options, and the game's own after a "--"."""
 	argv = sys.argv[1:]
 	game: list[str] = []
 	if "--" in argv:
@@ -421,20 +452,23 @@ def main() -> int:
 	ap.add_argument("--window", choices=["hidden", "minimized"], default="hidden")
 	ap.add_argument("--dry-run", action="store_true")
 	a = ap.parse_args(argv)
-	if a.list or not a.profile:
-		for name, p in PROFILES.items():
-			print(f"{name:6} {p['about']}")
-		return 0
-	prof = PROFILES[a.profile]
-	godot = find_godot(a.godot)
-	if a.do_import or not (REPO / ".godot").exists():
-		print("importing the checkout ...", flush=True)
-		r = subprocess.run([godot, "--headless", "--path", str(REPO), "--import"], capture_output=True, text=True)
-		bad = [ln for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln or "Parse Error" in ln]
-		if bad:
-			print("\n".join(bad), file=sys.stderr)
-			return 1
+	return a, game
 
+
+def _import_checkout(godot: str) -> bool:
+	"""Imports the checkout's assets; False (the errors printed) if a script doesn't parse."""
+	print("importing the checkout ...", flush=True)
+	r = subprocess.run([godot, "--headless", "--path", str(REPO), "--import"], capture_output=True, text=True)
+	bad = [ln for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln or "Parse Error" in ln]
+	if bad:
+		print("\n".join(bad), file=sys.stderr)
+		return False
+	return True
+
+
+def _command(a: argparse.Namespace, prof: dict, godot: str, game: list[str]) -> tuple[list[str], Path, bool]:
+	"""The command line for a profile; the project to run in (a shadow of the checkout
+	when the profile overrides settings); whether the game draws offscreen."""
 	hidden = bool(prof.get("hidden"))
 	res = a.res or prof.get("res")
 	w, h = (int(v) for v in (res or "1280x720").lower().split("x"))
@@ -475,13 +509,13 @@ def main() -> int:
 		defaults.append("--offscreen")
 	# the profile's settings first: the game's switches are last-wins, so the caller's own win
 	cmd += ["--", *defaults, *[absolutize(g, cwd) for g in game]]
-	if a.dry_run:
-		print(subprocess.list2cmdline(cmd) if os.name == "nt" else " ".join(cmd))
-		return 0
+	return cmd, project, offscreen_flag
 
-	low = (a.priority or prof.get("priority", "low")) == "low"
+
+def _start(cmd: list[str], project: Path, on_hidden_desktop: bool, low: bool) -> subprocess.Popen | DesktopProcess:
+	"""Starts the game: on a hidden Windows desktop when asked, below normal priority when low."""
 	proc: subprocess.Popen | DesktopProcess
-	if hidden and os.name == "nt" and not offscreen_flag:
+	if on_hidden_desktop:
 		proc = DesktopProcess(cmd, str(project), subprocess.BELOW_NORMAL_PRIORITY_CLASS if low else 0)
 	else:
 		kw: dict = {}
@@ -492,15 +526,7 @@ def main() -> int:
 		proc = subprocess.Popen(cmd, cwd=str(project), **kw)
 	if low and os.name == "nt":
 		threading.Thread(target=_hold_below_normal, args=(proc,), daemon=True).start()
-	try:
-		return proc.wait(timeout=a.timeout)
-	except subprocess.TimeoutExpired:
-		_kill_tree(proc)
-		print(f"launch.py: stopped after {a.timeout:g} s", file=sys.stderr)
-		return 124
-	except KeyboardInterrupt:
-		_kill_tree(proc)
-		return 130
+	return proc
 
 
 if __name__ == "__main__":

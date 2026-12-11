@@ -6,7 +6,7 @@ extends Node
 ## himself (the "pilot" order; "unpilot" hands it back to its crew). The host
 ## still moves it, as it moves everything: his computer sends what his hands
 ## are doing, thirty times a second, each tick numbered, and the host flies
-## those ticks in turn (`Vehicle._pilot_tick`).
+## those ticks in turn (`PilotControls.tick`).
 ##
 ## So that the vehicle answers at once whatever the line is like, his own
 ## computer flies the same ticks itself as he makes them (`PilotDrive`, the
@@ -96,8 +96,7 @@ func take(peer: int, v: Vehicle) -> bool:
 	v.pilot_in.aim_yaw = v.rotation.y + v.turret_yaw
 	v.pilot_in.buttons = PilotInput.HOVER
 	v.pilot_lock = null
-	v._pilot_starve = 0.0
-	v._pilot_bank = 0.0
+	v.pilot_controls.reset()
 	# whatever the crew were about is dropped: the route, the target, the plan
 	v.path = PackedVector3Array()
 	v.path_i = 0
@@ -469,7 +468,7 @@ func _weapons(v: Vehicle) -> PackedFloat32Array:
 	t[3] = 1.0 if now > v.atgm_t else 0.0
 	t[4] = v.sam_left
 	t[5] = 1.0 if now > v.sam_t else 0.0
-	t[6] = 1.0 - clampf(v.rocket_t / 9.0, 0.0, 1.0) if int(v.vdef.get("rockets", 0)) > 0 else -1.0
+	t[6] = 1.0 - clampf(v.rockets.ready_in / RocketPods.RELOAD, 0.0, 1.0) if int(v.vdef.get("rockets", 0)) > 0 else -1.0
 	t[7] = v.smoke_left
 	t[8] = (1.0 - clampf((v.arty_t - now) / maxf(float(v.vdef.art.get("cd", 18.0)), 0.01), 0.0, 1.0) if v._salvo <= 0 else 0.0) if v.vdef.has("art") else -1.0
 	t[9] = v.health_frac()

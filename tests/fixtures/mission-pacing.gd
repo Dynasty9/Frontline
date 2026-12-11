@@ -4,7 +4,7 @@ class RaisedWorld extends World:
 	func ground_y(_pos: Vector3) -> float:
 		return 12.0
 
-class ReviewMissions extends Missions:
+class ReviewBridgehead extends BridgeheadMission:
 	var mortar_calls := 0
 
 	func _enemy_support(_d: MissionDirector, _kind: String, _pos: Vector3) -> void:
@@ -40,96 +40,99 @@ func _ready() -> void:
 	w.has_view = false
 	var d := TestMissionDirector.new()
 	d.world = w
-	var m := ReviewMissions.new()
+	var m := ReviewBridgehead.new()
+	var sky := SkyhookMission.new()
+	var amb := AmbushMission.new()
+	var kp := KingpinMission.new()
 	var tank := Vehicle.new()
 	m.ctx = {"east": Vector3.ZERO, "relief": [tank]}
 	tank.position = Vector3(100, 0, 0)
-	m._bridgehead_relief(d)
+	m._relief(d)
 	assert(d.over == 0, "A distant relief tank must not end the mission")
 	tank.track_broken = true
-	m._bridgehead_relief(d)
+	m._relief(d)
 	assert(d.over == 2, "An immobilised relief force cannot leave the mission waiting forever")
 	d.over = 0
 	tank.track_broken = false
 	tank.position = Vector3(20, 0, 0)
 	d.enemies = 1
-	m._bridgehead_relief(d)
+	m._relief(d)
 	assert(d.over == 0, "Clear the bridgehead before handing it over")
 	d.enemies = 0
 	d.friendly = 0
-	m._bridgehead_relief(d)
+	m._relief(d)
 	assert(d.over == 0, "The player cannot abandon the bridgehead")
 	d.friendly = 1
 	tank.track_broken = true
 	d._events.clear()
-	m._bridgehead_relief(d)
+	m._relief(d)
 	assert(d.over == 0 and d._events.size() == 1, "Let the player see the handover before the report")
 	assert(d._events[0][0] == w.time + 6.0)
 	(d._events[0][1] as Callable).call()
 	assert(d.over == 1, "A tank immobilised after reaching the position still provides relief")
 	d.over = 0
 	tank.hp = 0
-	m._bridgehead_relief(d)
+	m._relief(d)
 	assert(d.over == 2, "Destroyed relief must fail instead of waiting forever")
 	d._events.clear()
 	d.over = 0
 	var delivered := d.add("deliver", "Deliver", "deliver")
 	var column := d.add("column", "Column", "destroy")
 	column.state = MissionDirector.DONE
-	m._skyhook_finish(d)
+	sky._finish(d)
 	assert(d.over == 0, "Destroying armour does not replace the airlift")
 	delivered.state = MissionDirector.DONE
 	column.state = MissionDirector.ACTIVE
-	m._skyhook_finish(d)
+	sky._finish(d)
 	assert(d.over == 0, "Delivery alone does not win")
 	column.state = MissionDirector.DONE
-	m._skyhook_finish(d)
+	sky._finish(d)
 	assert(d.over == 1)
 	d.over = 0
 	tank.hp = tank.max_hp
-	m.ctx = {"convoy": [tank], "kz": Vector3.ZERO}
+	amb.ctx = {"convoy": [tank], "kz": Vector3.ZERO}
 	var qrf := d.add("qrf", "Reaction force", "timer", {"secs": 45.0})
-	m._ambush_contact(d)
+	amb._contact(d)
 	assert(qrf.state == MissionDirector.HIDDEN, "A quiet convoy does not summon the QRF")
 	tank.hp -= 1.0
-	m._ambush_contact(d)
+	amb._contact(d)
 	assert(qrf.state == MissionDirector.ACTIVE, "First damage starts the response clock")
 	qrf.prog = 12.0
-	m._ambush_contact(d)
+	amb._contact(d)
 	assert(qrf.prog == 12.0, "More damage must not restart the response clock")
 	tank.free()
 	qrf.state = MissionDirector.HIDDEN
-	m._ambush_contact(d)
+	amb._contact(d)
 	assert(qrf.state == MissionDirector.ACTIVE, "A destroyed lead vehicle also raises the alarm")
 	var target := Soldier.new()
 	target.eid = 7
 	target.team = d.foe
 	w.entities[target.eid] = target
 	target.position = Vector3(70, 0, 0)
-	m.ctx = {"hvt": target, "hv": Vector3.ZERO}
+	kp.ctx = {"hvt": target, "hv": Vector3.ZERO}
 	var hvt := d.add("hvt", "Target", "destroy", {"pos": Vector3.ZERO})
 	hvt.state = MissionDirector.ACTIVE
-	m._kingpin_watch(d)
+	kp._watch(d)
 	assert(hvt.pos == Vector3.ZERO, "An unseen target must not move the objective marker")
 	target.vis_mask = 1 << d.side
-	m._kingpin_watch(d)
+	kp._watch(d)
 	assert(hvt.pos == target.position, "A sighting updates the last known location")
 	target.vis_mask = 0
 	target.position = Vector3(110, 0, 0)
-	m._kingpin_watch(d)
+	kp._watch(d)
 	assert(hvt.pos == Vector3(70, 0, 0), "Losing sight preserves the last known location")
 	d._events.clear()
 	m.ctx = {"east": Vector3.ZERO, "e": Vector3.RIGHT}
 	d.add("spotters", "Observers", "destroy", {"eids": [target.eid]})
-	m._bridgehead_mortars(d)
+	m._mortars(d)
 	assert(m.mortar_calls == 1 and d._events.size() == 1, "Live observers sustain the mortar threat")
 	target.life = Soldier.Life.SURRENDER
 	d._events.clear()
-	m._bridgehead_mortars(d)
+	m._mortars(d)
 	assert(m.mortar_calls == 1 and d._events.is_empty(), "Neutralising observers cuts off further fire")
 	d.obj("spotters").state = MissionDirector.DONE
 	target.life = Soldier.Life.ALIVE
-	m._bridgehead_mortars(d)
+	m._mortars(d)
 	assert(m.mortar_calls == 1 and d._events.is_empty(), "A completed disruption stays effective if a casualty is later revived")
 	d.objs.clear()
 	d.over = 0

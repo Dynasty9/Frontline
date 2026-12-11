@@ -165,7 +165,7 @@ func _room_side_above(node: Node3D, parent: Transform3D, z_max: float, y: float,
 func _top_at(tris: PackedVector3Array, p: Vector3) -> float:
 	var top := -1.0
 	for i in range(0, tris.size(), 3):
-		var hit = Geometry3D.ray_intersects_triangle(p, Vector3.DOWN, tris[i], tris[i + 1], tris[i + 2])
+		var hit: Variant = Geometry3D.ray_intersects_triangle(p, Vector3.DOWN, tris[i], tris[i + 1], tris[i + 2])
 		if hit != null:
 			top = maxf(top, (hit as Vector3).y)
 	return top
@@ -187,32 +187,32 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 
 	# Every component builds, as nodes and into a bake.
 	var builders := {
-		"face_plaster": func(k: BuildingKit): BuildingWalls.face(k, 3.0, 3.0, "plaster", Color(0.7, 0.65, 0.55), [Rect2(-0.65, 1.0, 1.3, 1.0)], {"band": 2.9}),
-		"face_brick": func(k: BuildingKit): BuildingWalls.face(k, 3.0, 3.0, "brick", Color(0.56, 0.3, 0.21)),
-		"face_stone": func(k: BuildingKit): BuildingWalls.face(k, 3.0, 3.0, "stone", Color(0.6, 0.57, 0.5), [], {"corners": [-1.5, 1.5]}),
-		"face_timber": func(k: BuildingKit): BuildingWalls.face(k, 3.0, 3.0, "timber", Color(0.3, 0.34, 0.22), [], {"corners": [-1.5, 1.5]}),
-		"face_sheet": func(k: BuildingKit): BuildingWalls.face(k, 4.0, 4.0, "corrugated", Color(0.45, 0.46, 0.44)),
-		"face_precast": func(k: BuildingKit): BuildingWalls.face(k, 6.0, 3.0, "precast", Color(0.5, 0.5, 0.5)),
-		"coping": func(k: BuildingKit):
-			for m in ["plaster", "brick", "stone", "concrete", "fieldstone"]:
+		"face_plaster": func(k: BuildingKit) -> void: BuildingWalls.face(k, 3.0, 3.0, "plaster", Color(0.7, 0.65, 0.55), [Rect2(-0.65, 1.0, 1.3, 1.0)], {"band": 2.9}),
+		"face_brick": func(k: BuildingKit) -> void: BuildingWalls.face(k, 3.0, 3.0, "brick", Color(0.56, 0.3, 0.21)),
+		"face_stone": func(k: BuildingKit) -> void: BuildingWalls.face(k, 3.0, 3.0, "stone", Color(0.6, 0.57, 0.5), [], {"corners": [-1.5, 1.5]}),
+		"face_timber": func(k: BuildingKit) -> void: BuildingWalls.face(k, 3.0, 3.0, "timber", Color(0.3, 0.34, 0.22), [], {"corners": [-1.5, 1.5]}),
+		"face_sheet": func(k: BuildingKit) -> void: BuildingWalls.face(k, 4.0, 4.0, "corrugated", Color(0.45, 0.46, 0.44)),
+		"face_precast": func(k: BuildingKit) -> void: BuildingWalls.face(k, 6.0, 3.0, "precast", Color(0.5, 0.5, 0.5)),
+		"coping": func(k: BuildingKit) -> void:
+			for m: String in ["plaster", "brick", "stone", "concrete", "fieldstone"]:
 				BuildingWalls.coping(k, 3.0, 0.4, 1.0, m, BuildingMaterials.color(m)),
-		"window": func(k: BuildingKit): BuildingOpenings.window(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), {"shutters": Color(0.3, 0.4, 0.3), "shutter": "louvred"}),
-		"doorway": func(k: BuildingKit): BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(1.9, 2.2), {"hood": true}),
-		"leaves": func(k: BuildingKit):
-			for style in ["panelled", "ledged", "steel"]:
+		"window": func(k: BuildingKit) -> void: BuildingOpenings.window(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), {"shutters": Color(0.3, 0.4, 0.3), "shutter": "louvred"}),
+		"doorway": func(k: BuildingKit) -> void: BuildingOpenings.doorway(k, Vector3.ZERO, Vector2(1.9, 2.2), {"hood": true}),
+		"leaves": func(k: BuildingKit) -> void:
+			for style: String in ["panelled", "ledged", "steel"]:
 				BuildingOpenings.leaf(k, Vector2(0.9, 2.0), style, Color(0.3, 0.2, 0.15), 1.0),
-		"roller": func(k: BuildingKit): BuildingOpenings.roller_door(k, Vector3.ZERO, Vector2(4.0, 3.5), Color(0.5, 0.5, 0.4)),
-		"louvre": func(k: BuildingKit): BuildingOpenings.louvre(k, Vector3(0, 1, 0), Vector2(0.6, 0.6), Color.GRAY),
-		"ribbon": func(k: BuildingKit): BuildingOpenings.ribbon(k, Vector3(0, 2, 0), Vector2(4, 0.7), 4, Color.DIM_GRAY),
-		"gable": func(k: BuildingKit): BuildingRoofs.gable(k, 9.0, 7.0, 3.0, 28.0, 0.35, "roof_tile", Color(0.5, 0.22, 0.14), {"gutters": true, "downpipes": [[4.2, 1.0]]}),
-		"gable_sheet": func(k: BuildingKit): BuildingRoofs.gable(k, 9.0, 6.0, 3.0, 26.0, 0.35, "roof_sheet", Color(0.45, 0.47, 0.45)),
-		"hip": func(k: BuildingKit): BuildingRoofs.hip(k, 9.0, 7.0, 3.0, 32.0, 0.35, "roof_tile", Color(0.5, 0.22, 0.14), {"gutters": true, "downpipes": [[4.2, 1.0]], "wall_face": 3.7, "wall_face_x": 4.7}),
-		"flat_worn": func(k: BuildingKit): BuildingRoofs.flat(k, 8.0, 7.0, 3.0, {"hatch": true, "wear": k.rng}),
-		"pyramid": func(k: BuildingKit): BuildingRoofs.hip(k, 8.0, 8.0, 3.0, 26.0, 0.35, "roof_tile", Color(0.5, 0.22, 0.14), {"gutters": true}),
-		"flat": func(k: BuildingKit): BuildingRoofs.flat(k, 8.0, 7.0, 3.0, {"hatch": true}),
-		"canopy": func(k: BuildingKit): BuildingRoofs.canopy(k, 2.4, 1.0, "roof_sheet", Color(0.45, 0.47, 0.45)),
-		"sawtooth": func(k: BuildingKit): BuildingRoofs.sawtooth(k, 9.0, 7.0, 3, 0.9, "roof_sheet", Color(0.45, 0.47, 0.45)),
-		"fittings": func(k: BuildingKit):
+		"roller": func(k: BuildingKit) -> void: BuildingOpenings.roller_door(k, Vector3.ZERO, Vector2(4.0, 3.5), Color(0.5, 0.5, 0.4)),
+		"louvre": func(k: BuildingKit) -> void: BuildingOpenings.louvre(k, Vector3(0, 1, 0), Vector2(0.6, 0.6), Color.GRAY),
+		"ribbon": func(k: BuildingKit) -> void: BuildingOpenings.ribbon(k, Vector3(0, 2, 0), Vector2(4, 0.7), 4, Color.DIM_GRAY),
+		"gable": func(k: BuildingKit) -> void: BuildingRoofs.gable(k, 9.0, 7.0, 3.0, 28.0, 0.35, "roof_tile", Color(0.5, 0.22, 0.14), {"gutters": true, "downpipes": [[4.2, 1.0]]}),
+		"gable_sheet": func(k: BuildingKit) -> void: BuildingRoofs.gable(k, 9.0, 6.0, 3.0, 26.0, 0.35, "roof_sheet", Color(0.45, 0.47, 0.45)),
+		"hip": func(k: BuildingKit) -> void: BuildingRoofs.hip(k, 9.0, 7.0, 3.0, 32.0, 0.35, "roof_tile", Color(0.5, 0.22, 0.14), {"gutters": true, "downpipes": [[4.2, 1.0]], "wall_face": 3.7, "wall_face_x": 4.7}),
+		"flat_worn": func(k: BuildingKit) -> void: BuildingRoofs.flat(k, 8.0, 7.0, 3.0, {"hatch": true, "wear": k.rng}),
+		"pyramid": func(k: BuildingKit) -> void: BuildingRoofs.hip(k, 8.0, 8.0, 3.0, 26.0, 0.35, "roof_tile", Color(0.5, 0.22, 0.14), {"gutters": true}),
+		"flat": func(k: BuildingKit) -> void: BuildingRoofs.flat(k, 8.0, 7.0, 3.0, {"hatch": true}),
+		"canopy": func(k: BuildingKit) -> void: BuildingRoofs.canopy(k, 2.4, 1.0, "roof_sheet", Color(0.45, 0.47, 0.45)),
+		"sawtooth": func(k: BuildingKit) -> void: BuildingRoofs.sawtooth(k, 9.0, 7.0, 3, 0.9, "roof_sheet", Color(0.45, 0.47, 0.45)),
+		"fittings": func(k: BuildingKit) -> void:
 			BuildingFittings.gutter(k, Vector3(-2, 2.8, 0), Vector3(2, 2.8, 0), Vector3(0, 0, 1))
 			BuildingFittings.downpipe(k, Vector3(1.8, 2.75, 0.1), Vector3(1.8, 0.1, 0.0))
 			BuildingFittings.hopper(k, Vector3(0, 3, 0))
@@ -232,7 +232,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingFittings.drum(k, Vector3(1, 0, 0), Color.DARK_RED, true, 0.5)
 			BuildingFittings.crate(k, Vector3.ZERO, Vector3(1.0, 0.5, 0.6), Color.SADDLE_BROWN)
 			BuildingFittings.pallet(k, Vector3.ZERO),
-		"wire": func(k: BuildingKit):
+		"wire": func(k: BuildingKit) -> void:
 			BuildingWire.cable(k, Vector3(0, 5, 0), Vector3(8, 4, 0), 0.4)
 			BuildingWire.guy(k, Vector3(0, 5, 0), Vector3(2, 0, 0))
 			BuildingWire.guy(k, Vector3(0, 2, 0), Vector3(1, 0, 1), true, "peg")
@@ -261,13 +261,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# opening between frame and frame, are clear of its dressing.
 	var dk := kit()
 	BuildingOpenings.doorway(dk, Vector3.ZERO, Vector2(1.9, 2.2), {"hood": true})
-	for p in [Vector3(0, 1.0, 0), Vector3(0.7, 1.9, -0.05), Vector3(-0.7, 0.3, -0.05), Vector3(0, 1.0, 0.4)]:
+	for p: Vector3 in [Vector3(0, 1.0, 0), Vector3(0.7, 1.9, -0.05), Vector3(-0.7, 0.3, -0.05), Vector3(0, 1.0, 0.4)]:
 		check(not occupied(dk.sink.root, p), "the doorway is open at %s" % p)
 	check(occupied(dk.sink.root, Vector3(0.9, 1.0, -0.08)), "the doorway has its frame")
 	dk.sink.root.free()
 	var wk := kit()
 	BuildingOpenings.window(wk, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), {"glazing": 0.0, "cracked": 0.0})
-	for p in [Vector3(-0.3, 1.3, -0.1), Vector3(0.3, 1.3, -0.1), Vector3(0, 1.5, 0.05)]:
+	for p: Vector3 in [Vector3(-0.3, 1.3, -0.1), Vector3(0.3, 1.3, -0.1), Vector3(0, 1.5, 0.05)]:
 		check(not occupied(wk.sink.root, p), "the window is clear at %s" % p)
 	check(occupied(wk.sink.root, Vector3(0, 1.5, -0.1)), "the window has its mullion")
 	wk.sink.root.free()
@@ -276,7 +276,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# wall's depth or behind it, none of it out on the pavement.
 	var sfk := kit()
 	BuildingOpenings.shopfront(sfk, Vector3(0, (Structure.SHOP_SILL + Structure.SHOP_HEAD) * 0.5, 0), Vector2(2.2, Structure.SHOP_HEAD - Structure.SHOP_SILL), {"glazing": 0.0, "cracked": 0.0})
-	for p in [Vector3(-0.5, 1.4, -0.05), Vector3(0.5, 1.4, -0.05), Vector3(0, 1.5, 0.1)]:
+	for p: Vector3 in [Vector3(-0.5, 1.4, -0.05), Vector3(0.5, 1.4, -0.05), Vector3(0, 1.5, 0.1)]:
 		check(not occupied(sfk.sink.root, p), "the display window is clear at %s" % p)
 	check(occupied(sfk.sink.root, Vector3(0, 0.35, 0.04)), "the display window has its stall riser")
 	sfk.sink.root.free()
@@ -289,7 +289,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		dsk.sink.root.free()
 	# The years' grime lies on the face, under the eaves' band and above the
 	# plinth, on every part of the wall's body and none of its openings.
-	for v in [0, 1, 2, 3]:
+	for v: int in [0, 1, 2, 3]:
 		var gw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, 1.0, 0.4), v == 2, 77)
 		var gwb := _bounds(gw, Transform3D.IDENTITY)
 		check(gwb.end.y <= 3.05 and gwb.size.x <= 3.6, "a house wall (%d) keeps to its bay and under its eaves (%s)" % [v, gwb])
@@ -304,7 +304,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# Materials: each house material has a surface, and house walls dress in it.
 	for ci in 5:
 		var m := BuildingMaterials.house(ci)
-		check(Mats._preset(BuildingMaterials.surface(m)).has("pattern"), "house material %s has a surface" % m)
+		check(MaterialPresets.of(BuildingMaterials.surface(m)).has("pattern"), "house material %s has a surface" % m)
 	check("brick" in BuildingMaterials.HOUSE and "stone" in BuildingMaterials.HOUSE, "towns have brick and stone houses")
 
 	# Batched scenery keeps to world-space surfaces (StructureView merges
@@ -339,10 +339,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 
 	# Furnishings build as nodes and into a bake.
 	var furnishings := {
-		"curtains": func(k: BuildingKit):
-			for style in ["drapes", "blind", "nets"]:
+		"curtains": func(k: BuildingKit) -> void:
+			for style: String in ["drapes", "blind", "nets"]:
 				BuildingFurnishings.curtains(k, Vector3(0, 1.5, -0.1), Vector2(1.3, 1.0), style, Color(0.5, 0.2, 0.2)),
-		"war": func(k: BuildingKit):
+		"war": func(k: BuildingKit) -> void:
 			var tone := func(_p: Vector2) -> Color: return Color(0.9, 0.85, 0.8)
 			BuildingWeathering.streaks(k, 0.0, 1.0, 1.3, "plaster", tone, k.rng)
 			BuildingWeathering.soot(k, 0.0, 2.0, 1.3, 2.85, "plaster", tone, k.rng, 1.4)
@@ -350,21 +350,21 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingWeathering.boards(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), k.rng)
 			BuildingWeathering.sill_bags(k, Vector3(0, 1.5, 0), Vector2(1.3, 1.0), k.rng)
 			BuildingOpenings.window(k.at_point(Vector3(-4, 0, 0)), Vector3(0, 1.5, 0), Vector2(1.3, 1.0), {"glazing": 1.0, "tape": true}),
-		"shops": func(k: BuildingKit):
+		"shops": func(k: BuildingKit) -> void:
 			for kind in BuildingShops.KINDS.size():
 				var shop_k := k.at_point(Vector3(kind * 8.0, 0, 0))
 				BuildingShops.front(shop_k, 6.8, kind, k.rng)
 				BuildingShops.wares(shop_k.at_point(Vector3(2.4, 0, 0)), kind, k.rng),
-		"roof_patches": func(k: BuildingKit):
+		"roof_patches": func(k: BuildingKit) -> void:
 			BuildingWeathering.tarp(k, k.rng)
 			BuildingWeathering.hole(k.at_point(Vector3(3, 0, 0)), k.rng)
 			BuildingFurnishings.skylight(k.at_point(Vector3(-3, 0, 0)))
 			BuildingFurnishings.skylight(k.at_point(Vector3(-3, 0, 3)), false),
-		"outside": func(k: BuildingKit):
+		"outside": func(k: BuildingKit) -> void:
 			BuildingFurnishings.window_box(k, 0.0, 1.0, 1.1, Color.RED)
 			BuildingFurnishings.lantern(k, Vector3(1.2, 2.05, 0))
 			BuildingFurnishings.aerial(k, Vector3(0, 5, 0)),
-		"yards": func(k: BuildingKit):
+		"yards": func(k: BuildingKit) -> void:
 			BuildingYards.bins(k, 2, BuildingYards.BIN_COLS[0])
 			BuildingYards.woodpile(k.at_point(Vector3(3, 0, 0)), 1.8, k.rng)
 			BuildingYards.garden_set(k.at_point(Vector3(0, 0, 3)), k.rng, true)
@@ -374,9 +374,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingYards.shed(k.at_point(Vector3(-4, 0, 3)), BuildingYards.SHEDS[0], k.rng)
 			BuildingYards.trampoline(k.at_point(Vector3(5, 0, -4)), BuildingYards.PADS[0])
 			BuildingYards.graves(k.at_point(Vector3(-6, 0, -4)), 5, k.rng),
-		"storey": func(k: BuildingKit):
+		"storey": func(k: BuildingKit) -> void:
 			BuildingStoreys.upper(k, 9.0, 7.6, 3.0, 5.8, "brick", BuildingMaterials.color("brick"), Color(0.86, 0.85, 0.8), k.rng),
-		"fixtures": func(k: BuildingKit):
+		"fixtures": func(k: BuildingKit) -> void:
 			BuildingFittings.meter_box(k, Vector3(-1, 0.5, 0))
 			BuildingFittings.meter_box(k.at_point(Vector3(1, 0, 0)), Vector3.ZERO, true)
 			BuildingFittings.tap(k.at_point(Vector3(3, 0, 0)), Vector3(0, 0.55, 0), BuildingFittings.HOSES[0])
@@ -385,7 +385,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingFittings.house_number(k, Vector3(-3, 1.7, 0), 47, BuildingFittings.NUMBERS[0][0], BuildingFittings.NUMBERS[0][1])
 			BuildingFittings.letterbox(k, Vector3(-3, 1.15, 0), BuildingFittings.LETTERBOXES[0])
 			BuildingFittings.doormat(k, Vector3(-5, 0.14, 0.3), BuildingFittings.MATS[0]),
-		"furniture": func(k: BuildingKit):
+		"furniture": func(k: BuildingKit) -> void:
 			BuildingInteriors.wardrobe(k, 0.0, BuildingInteriors.WOODS[0], k.rng)
 			BuildingInteriors.bookcase(k.at_point(Vector3(2, 0, 0)), 0.0, BuildingInteriors.WOODS[1], k.rng)
 			BuildingInteriors.dresser(k.at_point(Vector3(4, 0, 0)), 0.0, BuildingInteriors.WOODS[2], k.rng)
@@ -394,7 +394,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingInteriors.desk(k.at_point(Vector3(12, 0, 0)), 0.0, BuildingInteriors.WOODS[3], k.rng)
 			BuildingInteriors.table(k.at_point(Vector3(0, 0, 5)), Vector3(9.0, 0.06, 7.6), BuildingInteriors.WOODS[0], k.rng)
 			BuildingInteriors.shop(k.at_point(Vector3(0, 0, 16)), Vector3(9.0, 0.06, 10.0), k.rng),
-		"street": func(k: BuildingKit):
+		"street": func(k: BuildingKit) -> void:
 			BuildingStreet.traffic_light(k, 1.0, k.rng)
 			BuildingStreet.phone_box(k.at_point(Vector3(2, 0, 0)), Color(0.7, 0.1, 0.08), k.rng)
 			BuildingStreet.post_box(k.at_point(Vector3(4, 0, 0)))
@@ -402,7 +402,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingStreet.hoarding(k.at_point(Vector3(10, 0, 0)), 5.6, k.rng)
 			BuildingStreet.street_name(k.at_point(Vector3(14, 0, 0)), k.rng)
 			BuildingStreet.belongings(k.at_point(Vector3(16, 0, 0)), k.rng),
-		"farm": func(k: BuildingKit):
+		"farm": func(k: BuildingKit) -> void:
 			BuildingFarm.barn(k, Vector3(13.0, 0.06, 10.0), 0, k.rng)
 			BuildingFarm.wall_tools(k.at_point(Vector3(0, 0, 8)), 3.2, k.rng)
 			BuildingFarm.bales(k.at_point(Vector3(0, 0, 12)), 3, false, k.rng)
@@ -412,7 +412,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			BuildingFarm.churn_stand(k.at_point(Vector3(4, 0, 16)), k.rng)
 			BuildingFarm.hen_house(k.at_point(Vector3(9, 0, 16)), k.rng)
 			BuildingFarm.barrow(k.at_point(Vector3(13, 0, 16)), 1),
-		"inside": func(k: BuildingKit):
+		"inside": func(k: BuildingKit) -> void:
 			BuildingFurnishings.lining(k, 2.8, 3.0, [Rect2(-0.65, 1.0, 1.3, 1.0)], Color(0.8, 0.8, 0.7))
 			BuildingFurnishings.radiator(k, 0.0, 1.0)
 			BuildingFurnishings.picture(k, Vector3(0, 1.6, 0), Vector2(0.5, 0.4), Color.DARK_GREEN)
@@ -447,9 +447,9 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		rk.rng.seed = s
 		BuildingFurnishings.wall_things(rk, 2.8)
 		BuildingFurnishings.radiator(rk, 0.0, 1.0)
-		for z in [0.2, 0.35, 0.5, 0.7]:
-			for y in [0.15, 0.6, 1.0, 1.4, 1.8]:
-				for x in [-1.1, -0.6, -0.2, 0.2, 0.6, 1.1]:
+		for z: float in [0.2, 0.35, 0.5, 0.7]:
+			for y: float in [0.15, 0.6, 1.0, 1.4, 1.8]:
+				for x: float in [-1.1, -0.6, -0.2, 0.2, 0.6, 1.1]:
 					if occupied(rk.sink.root, Vector3(x, y, z)):
 						check(false, "a room's dressing stands at %s (seed %d)" % [Vector3(x, y, z), s])
 		rk.sink.root.free()
@@ -457,14 +457,14 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# A playground's equipment keeps to the room the playground gives it
 	# (the slide's tower is wider than its chute: the layout leaves it the
 	# room either side), and stays a few parts a piece.
-	var plays := {"swing": [func(k: BuildingKit): BuildingPlay.swings(k, Color.BLUE, true), Vector3(3.75, 2.55, 1.85)],
-		"slide": [func(k: BuildingKit): BuildingPlay.slide(k, Color.RED, Color.YELLOW), Vector3(3.9, 2.95, 1.45)],
-		"climber": [func(k: BuildingKit): BuildingPlay.climber(k, Color.GREEN), Vector3(2.4, 1.75, 2.4)],
-		"seesaw": [func(k: BuildingKit): BuildingPlay.seesaw(k, Color.YELLOW), Vector3(3.8, 1.2, 0.7)],
-		"sandbox": [func(k: BuildingKit): BuildingPlay.sandpit(k, k.rng), Vector3(3.0, 0.6, 3.0)],
-		"roundabout": [func(k: BuildingKit): BuildingPlay.roundabout(k, [Color.RED, Color.BLUE]), Vector3(2.3, 1.05, 2.3)],
-		"spring_rider": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 0, k.rng), Vector3(1.35, 1.3, 0.4)],
-		"duck": [func(k: BuildingKit): BuildingPlay.spring_rider(k, 1, k.rng), Vector3(1.35, 1.3, 0.4)]}
+	var plays := {"swing": [func(k: BuildingKit) -> void: BuildingPlay.swings(k, Color.BLUE, true), Vector3(3.75, 2.55, 1.85)],
+		"slide": [func(k: BuildingKit) -> void: BuildingPlay.slide(k, Color.RED, Color.YELLOW), Vector3(3.9, 2.95, 1.45)],
+		"climber": [func(k: BuildingKit) -> void: BuildingPlay.climber(k, Color.GREEN), Vector3(2.4, 1.75, 2.4)],
+		"seesaw": [func(k: BuildingKit) -> void: BuildingPlay.seesaw(k, Color.YELLOW), Vector3(3.8, 1.2, 0.7)],
+		"sandbox": [func(k: BuildingKit) -> void: BuildingPlay.sandpit(k, k.rng), Vector3(3.0, 0.6, 3.0)],
+		"roundabout": [func(k: BuildingKit) -> void: BuildingPlay.roundabout(k, [Color.RED, Color.BLUE]), Vector3(2.3, 1.05, 2.3)],
+		"spring_rider": [func(k: BuildingKit) -> void: BuildingPlay.spring_rider(k, 0, k.rng), Vector3(1.35, 1.3, 0.4)],
+		"duck": [func(k: BuildingKit) -> void: BuildingPlay.spring_rider(k, 1, k.rng), Vector3(1.35, 1.3, 0.4)]}
 	var pg_boxes := {}
 	for pg_kind: String in plays:
 		var pl: Array = plays[pg_kind]
@@ -595,7 +595,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# The town square's war memorial stands within its steps, the soldier (or
 	# the obelisk) on top of it; a market stall keeps to its pitch, its
 	# canopy over a man's head.
-	for obelisk in [false, true]:
+	for obelisk: bool in [false, true]:
 		var mk := kit()
 		BuildingSquare.memorial(mk, obelisk, mk.rng)
 		var mb := _bounds(mk.sink.root, Transform3D.IDENTITY)
@@ -612,7 +612,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# Its wreaths are laid at its foot, in front: none in its stone, the statue
 	# or another wreath, and each stands on the top step leaning back on the
 	# plinth (moved 3 cm down, or back, it would be in the stone).
-	for mwobelisk in [false, true]:
+	for mwobelisk: bool in [false, true]:
 		for mwseed in 3:
 			var mwk := kit()
 			mwk.rng.seed = mwseed
@@ -670,11 +670,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# basin, the bus shelter over its pavement (its stop's flag the top of it),
 	# a planter (its trough a square turned on its corner: its bounds are the
 	# turned square's), a bin, the name board.
-	var spieces := [[func(k: BuildingKit): BuildingStreet.fountain(k), Vector3(5.25, 3.2, 5.25)],
-		[func(k: BuildingKit): BuildingStreet.bus_shelter(k, k.rng), Vector3(4.6, 2.85, 1.8)],
-		[func(k: BuildingKit): BuildingStreet.planter(k, k.rng), Vector3(2.05, 1.25, 2.05)],
-		[func(k: BuildingKit): BuildingStreet.litter_bin(k), Vector3(0.55, 0.95, 0.55)],
-		[func(k: BuildingKit): BuildingStreet.town_sign(k, k.rng), Vector3(2.1, 2.35, 0.2)]]
+	var spieces := [[func(k: BuildingKit) -> void: BuildingStreet.fountain(k), Vector3(5.25, 3.2, 5.25)],
+		[func(k: BuildingKit) -> void: BuildingStreet.bus_shelter(k, k.rng), Vector3(4.6, 2.85, 1.8)],
+		[func(k: BuildingKit) -> void: BuildingStreet.planter(k, k.rng), Vector3(2.05, 1.25, 2.05)],
+		[func(k: BuildingKit) -> void: BuildingStreet.litter_bin(k), Vector3(0.55, 0.95, 0.55)],
+		[func(k: BuildingKit) -> void: BuildingStreet.town_sign(k, k.rng), Vector3(2.1, 2.35, 0.2)]]
 	for sp: Array in spieces:
 		var spk := kit()
 		(sp[0] as Callable).call(spk)
@@ -786,7 +786,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# its foot lies flat within a metre of it inside, and outside no further
 	# than the debris a dark house sheds (BuildingWeathering.spill, out to a
 	# metre and a half and a lath's length). Its parts, its cover, stay whole.
-	for ci in [1, 2, 4, BuildingMaterials.HOUSE.find("timber")]:
+	for ci: int in [1, 2, 4, BuildingMaterials.HOUSE.find("timber")]:
 		for v in 4:
 			var rw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, true)
 			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, false)
@@ -836,7 +836,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# along the wall (no gap down to its body) and nowhere lower than over
 	# the room's plaster (RUIN_LINED), its runs in order, none above the old
 	# top nor below its body.
-	for rnp_ci in [1, 2, 4]:
+	for rnp_ci: int in [1, 2, 4]:
 		for rnp_v in 4:
 			for rnp_l: float in [2.8, 4.6]:
 				var rnp_gaps: Array = [[], [Rect2(-0.65, 1.0, 1.3, 1.0)], [Rect2(-0.95, 0.0, 1.9, 2.2)],
@@ -906,13 +906,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# road no further than its arm, a sign, a hydrant, a mailbox, a cabinet
 	# (the bounds of a turned lantern or sign are a turned square's; a stop
 	# sign's are a little deeper for its post's lean and its turn on the post).
-	var kerbs := [[func(k: BuildingKit): BuildingKerbside.column(k), Vector3(2.0, 6.45, 0.45)],
-		[func(k: BuildingKit): BuildingKerbside.pole_lamp(k), Vector3(1.45, 6.05, 0.65)],
-		[func(k: BuildingKit): BuildingKerbside.lantern_post(k), Vector3(0.75, 4.95, 0.75)],
-		[func(k: BuildingKit): BuildingKerbside.hydrant(k), Vector3(0.55, 0.8, 0.36)],
-		[func(k: BuildingKit): BuildingKerbside.stop_sign(k, k.rng), Vector3(0.85, 2.6, 0.17)],
-		[func(k: BuildingKit): BuildingKerbside.mailbox(k, Color.BLUE, true), Vector3(0.3, 1.42, 0.5)],
-		[func(k: BuildingKit): BuildingKerbside.cabinet(k), Vector3(1.25, 1.5, 0.75)]]
+	var kerbs := [[func(k: BuildingKit) -> void: BuildingKerbside.column(k), Vector3(2.0, 6.45, 0.45)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.pole_lamp(k), Vector3(1.45, 6.05, 0.65)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.lantern_post(k), Vector3(0.75, 4.95, 0.75)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.hydrant(k), Vector3(0.55, 0.8, 0.36)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.stop_sign(k, k.rng), Vector3(0.85, 2.6, 0.17)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.mailbox(k, Color.BLUE, true), Vector3(0.3, 1.42, 0.5)],
+		[func(k: BuildingKit) -> void: BuildingKerbside.cabinet(k), Vector3(1.25, 1.5, 0.75)]]
 	for kb: Array in kerbs:
 		var kbk := kit()
 		(kb[0] as Callable).call(kbk)
@@ -1243,7 +1243,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# comes down it to the ground (the earth wire, a transformer's cable) is
 	# a thin wire stapled flat to it: below its plates nothing stands more
 	# than a couple of centimetres off the pole.
-	for with_tank in [false, true]:
+	for with_tank: bool in [false, true]:
 		var uk := kit()
 		BuildingUtility.pole(uk, with_tank, uk.rng)
 		var ub := _bounds(uk.sink.root, Transform3D.IDENTITY)
@@ -1388,7 +1388,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var timber := BuildingMaterials.HOUSE.find("timber")
 	var n_mat := BuildingMaterials.HOUSE.size()
 	check(BuildingMaterials.house(timber) == "timber" and BuildingMaterials.house(timber + n_mat) == "timber", "a barn is weatherboarded")
-	for ci in [timber, timber + n_mat, timber + n_mat * 2]:
+	for ci: int in [timber, timber + n_mat, timber + n_mat * 2]:
 		for v in 3:
 			var bw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), v == 2, 50 + v)
 			check(bw.get_child_count() > 0, "a barn's wall builds (%d/%d)" % [ci, v])
@@ -1407,8 +1407,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# A second storey is drawn with the roof over it: the roof the same, a
 	# storey higher, the storey on the ground floor's walls (sills and bands
 	# no further out than theirs).
-	for ci in [1, 2, 4]:
-		for flat in [0, 1]:
+	for ci: int in [1, 2, 4]:
+		for flat: int in [0, 1]:
 			var one := Structure.preview_model("roof", -1, ci * 2 + flat, Vector3(9.0, 3.0, 7.6), false, 21)
 			var two := Structure.preview_model("roof", -1, ci * 2 + flat, Vector3(9.0, 5.8, 7.6), false, 21)
 			var b1 := _bounds(one, Transform3D.IDENTITY)
@@ -1436,13 +1436,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# it no further than a dish on its arm, below the gutter; some plain walls
 	# carry one.
 	var reach := {
-		"meter": [func(k: BuildingKit): BuildingFittings.meter_box(k, Vector3(0, 0.5, 0)), Vector2(-0.25, 0.25), 0.3],
-		"gas": [func(k: BuildingKit): BuildingFittings.meter_box(k, Vector3.ZERO, true), Vector2(-0.25, 0.25), 0.3],
-		"tap": [func(k: BuildingKit): BuildingFittings.tap(k, Vector3(0, 0.55, 0), BuildingFittings.HOSES[1]), Vector2(-0.05, 0.6), 0.25],
-		"unit": [func(k: BuildingKit): BuildingFittings.wall_unit(k, Vector3(0, 1.9, 0)), Vector2(-0.42, 0.56), 0.52],
-		"dish": [func(k: BuildingKit): BuildingFittings.wall_dish(k, Vector3(0, 2.1, 0), Vector3(1.0, 0.6, 0)), Vector2(-0.4, 0.4), 0.72],
-		"number": [func(k: BuildingKit): BuildingFittings.house_number(k, Vector3(0, 1.72, 0), 88, Color.BLUE, Color.WHITE), Vector2(-0.15, 0.15), 0.03],
-		"letterbox": [func(k: BuildingKit): BuildingFittings.letterbox(k, Vector3(0, 1.15, 0), Color.RED), Vector2(-0.15, 0.15), 0.14],
+		"meter": [func(k: BuildingKit) -> void: BuildingFittings.meter_box(k, Vector3(0, 0.5, 0)), Vector2(-0.25, 0.25), 0.3],
+		"gas": [func(k: BuildingKit) -> void: BuildingFittings.meter_box(k, Vector3.ZERO, true), Vector2(-0.25, 0.25), 0.3],
+		"tap": [func(k: BuildingKit) -> void: BuildingFittings.tap(k, Vector3(0, 0.55, 0), BuildingFittings.HOSES[1]), Vector2(-0.05, 0.6), 0.25],
+		"unit": [func(k: BuildingKit) -> void: BuildingFittings.wall_unit(k, Vector3(0, 1.9, 0)), Vector2(-0.42, 0.56), 0.52],
+		"dish": [func(k: BuildingKit) -> void: BuildingFittings.wall_dish(k, Vector3(0, 2.1, 0), Vector3(1.0, 0.6, 0)), Vector2(-0.4, 0.4), 0.72],
+		"number": [func(k: BuildingKit) -> void: BuildingFittings.house_number(k, Vector3(0, 1.72, 0), 88, Color.BLUE, Color.WHITE), Vector2(-0.15, 0.15), 0.03],
+		"letterbox": [func(k: BuildingKit) -> void: BuildingFittings.letterbox(k, Vector3(0, 1.15, 0), Color.RED), Vector2(-0.15, 0.15), 0.14],
 	}
 	for nm: String in reach:
 		var fk := kit()
@@ -1469,7 +1469,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var lit_walls := 0
 	var lit_roofs := 0
 	for id in 120:
-		for v in [1, 2]:
+		for v: int in [1, 2]:
 			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(id % 5), 0.4), false, id)
 			var dw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(id % 5), 0.4), false, id, true)
 			if _lit(lw) > 0:
@@ -1662,12 +1662,12 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# The streets' furniture stands on the pavement inside the box a vehicle
 	# or a blast knocks it down as (Decor.BREAKABLE), whatever it drew.
 	var street_kits := {
-		"traffic_light": func(k: BuildingKit): BuildingStreet.traffic_light(k, -1.0, k.rng),
-		"phone_box": func(k: BuildingKit): BuildingStreet.phone_box(k, Color(0.22, 0.3, 0.24), k.rng),
-		"post_box": func(k: BuildingKit): BuildingStreet.post_box(k),
-		"ad_column": func(k: BuildingKit): BuildingStreet.ad_column(k, k.rng),
-		"hoarding": func(k: BuildingKit): BuildingStreet.hoarding(k, 5.0, k.rng),
-		"street_name": func(k: BuildingKit): BuildingStreet.street_name(k, k.rng),
+		"traffic_light": func(k: BuildingKit) -> void: BuildingStreet.traffic_light(k, -1.0, k.rng),
+		"phone_box": func(k: BuildingKit) -> void: BuildingStreet.phone_box(k, Color(0.22, 0.3, 0.24), k.rng),
+		"post_box": func(k: BuildingKit) -> void: BuildingStreet.post_box(k),
+		"ad_column": func(k: BuildingKit) -> void: BuildingStreet.ad_column(k, k.rng),
+		"hoarding": func(k: BuildingKit) -> void: BuildingStreet.hoarding(k, 5.0, k.rng),
+		"street_name": func(k: BuildingKit) -> void: BuildingStreet.street_name(k, k.rng),
 	}
 	for kind: String in street_kits:
 		var size: Vector3 = Decor.BREAKABLE[kind][0]
@@ -1721,12 +1721,12 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# The farmyard's kit stands on the ground inside the box a vehicle or a
 	# blast knocks it down as.
 	var farm_kits := {
-		"trough": func(k: BuildingKit): BuildingFarm.trough(k, k.rng),
-		"plough": func(k: BuildingKit): BuildingFarm.plough(k, k.rng),
-		"harrow": func(k: BuildingKit): BuildingFarm.harrow(k, k.rng),
-		"churn_stand": func(k: BuildingKit): BuildingFarm.churn_stand(k, k.rng),
-		"hen_house": func(k: BuildingKit): BuildingFarm.hen_house(k, k.rng),
-		"barrow": func(k: BuildingKit): BuildingFarm.barrow(k, k.rng.randi()),
+		"trough": func(k: BuildingKit) -> void: BuildingFarm.trough(k, k.rng),
+		"plough": func(k: BuildingKit) -> void: BuildingFarm.plough(k, k.rng),
+		"harrow": func(k: BuildingKit) -> void: BuildingFarm.harrow(k, k.rng),
+		"churn_stand": func(k: BuildingKit) -> void: BuildingFarm.churn_stand(k, k.rng),
+		"hen_house": func(k: BuildingKit) -> void: BuildingFarm.hen_house(k, k.rng),
+		"barrow": func(k: BuildingKit) -> void: BuildingFarm.barrow(k, k.rng.randi()),
 	}
 	for kind: String in farm_kits:
 		var fsize: Vector3 = Decor.BREAKABLE[kind][0]
@@ -1749,7 +1749,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(fsc_k.sink.parts == 1 and fsc_top > 1.15 and fsc_top < 1.35, "a field-stone wall's top is one part (%d) standing up to %.2f" % [fsc_k.sink.parts, fsc_top])
 	var fsc_mi := fsc_k.sink.root.get_child(0) as MeshInstance3D
 	var fsc_mat := Mats.base_of(fsc_mi.material_override) as ShaderMaterial
-	check(int(fsc_mat.get_shader_parameter("pattern")) == Mats.FIELDSTONE and float(fsc_mat.get_shader_parameter("seams")) == 0.0 and fsc_mat.get_shader_parameter("use_vcolor") == true,
+	check(int(fsc_mat.get_shader_parameter("pattern")) == MaterialPresets.FIELDSTONE and float(fsc_mat.get_shader_parameter("seams")) == 0.0 and fsc_mat.get_shader_parameter("use_vcolor") == true,
 		"its stones are field stone, each a stone of its own, shaded by its vertex colours")
 	var fsc_box := fsc_mi.transform * fsc_mi.mesh.get_aabb()
 	check(fsc_box.position.x >= -2.01 and fsc_box.end.x <= 2.01 and fsc_box.size.z <= 0.62 and fsc_box.position.y >= 0.95, "they keep to the wall's length and about its width (%s)" % fsc_box)
@@ -1796,7 +1796,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var fsc_sm := fsc_wm.mesh.surface_get_material(fsc_si) as ShaderMaterial
 				if fsc_wm.material_override is ShaderMaterial:
 					fsc_sm = fsc_wm.material_override
-				if fsc_sm != null and fsc_sm.get_shader_parameter("seams") == 0.0 and fsc_sm.get_shader_parameter("pattern") == Mats.FIELDSTONE:
+				if fsc_sm != null and fsc_sm.get_shader_parameter("seams") == 0.0 and fsc_sm.get_shader_parameter("pattern") == MaterialPresets.FIELDSTONE:
 					fsc_found = true
 	check(fsc_found, "a stone garden wall is topped with field stones on edge")
 	fsc_wall.free()
@@ -1805,8 +1805,8 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var kinds: Array = Defs.BUILDINGS.keys()
 	kinds.append_array(["house_wall", "roof", "floor", "low_wall", "tall_wall", "bridge", "town", "depot", "rubble", "crates", "dock"])
 	for kind: String in kinds:
-		for side in [0, 1]:
-			for v in [0, 1, 2]:
+		for side: int in [0, 1]:
+			for v: int in [0, 1, 2]:
 				var sz := Vector3.ZERO
 				match kind:
 					"house_wall": sz = Vector3(2.8, float(v * 2), 0.4)

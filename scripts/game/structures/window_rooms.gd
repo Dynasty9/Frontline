@@ -146,7 +146,7 @@ static func _commit(key: String, v: Array[Vector3], n: Array[Vector3], uv: Array
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
+	MeshArrays.keep_arrays(m, arrays)
 	_panes[key] = m
 	return m
 

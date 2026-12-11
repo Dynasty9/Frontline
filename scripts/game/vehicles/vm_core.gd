@@ -265,7 +265,7 @@ static func _wheel_disc(spokes: int) -> ArrayMesh:
 			for idx: int in [a, a + segments, b, b, a + segments, b + segments]:
 				surface.add_index(idx)
 	surface.generate_normals()
-	var mesh := Mats.commit(surface)
+	var mesh := MeshArrays.commit(surface)
 	_wheel_discs[spokes] = mesh
 	return mesh
 
@@ -295,7 +295,7 @@ static func _hollow_tyre() -> ArrayMesh:
 			for index: int in [a, b, c, b, d, c]:
 				tyre.add_index(index)
 	tyre.generate_normals()
-	_tyre_mesh = Mats.commit(tyre)
+	_tyre_mesh = MeshArrays.commit(tyre)
 	return _tyre_mesh
 
 
@@ -917,7 +917,7 @@ static func _breakaway_skirt() -> Array[ArrayMesh]:
 		var steel := (outline[i] + outline[j]) * 0.5
 		VehicleModels._tri(shell,rim[i]-half_width,rim[j]-half_width,rim[j]+half_width,steel)
 		VehicleModels._tri(shell,rim[i]-half_width,rim[j]+half_width,rim[i]+half_width,steel)
-	_skirt_meshes.assign([Mats.commit(shell),Mats.commit(fill)])
+	_skirt_meshes.assign([MeshArrays.commit(shell),MeshArrays.commit(fill)])
 	return _skirt_meshes
 
 
@@ -964,7 +964,7 @@ static func _bedroll(k: VehicleModels, parent: Node3D, center: Vector3, length: 
 			for index: int in [0, j + 1, j, slices * sides, slices * sides + j, slices * sides + j + 1]:
 				fabric.add_index(index)
 		fabric.generate_normals()
-		_roll_mesh = Mats.commit(fabric)
+		_roll_mesh = MeshArrays.commit(fabric)
 	# A crew's bedroll is a sleeping bag in a nylon shell, not cotton duck:
 	# in the canvas finish's warm tone the game's sun turned a tan roll the
 	# orange of a terracotta pot, the warmest thing on a tank. (A wreck's
@@ -1931,7 +1931,7 @@ static func _annulus(inner: float, outer: float, height: float, sides := 32) -> 
 				st.add_index(index)
 		base += sides * 2
 	st.generate_normals()
-	var mesh := Mats.commit(st)
+	var mesh := MeshArrays.commit(st)
 	_annuli[key] = mesh
 	return mesh
 

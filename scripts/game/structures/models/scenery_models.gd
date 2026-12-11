@@ -102,7 +102,7 @@ static func rubble(job: StructureModelJob) -> void:
 		var hmat := BuildingMaterials.house(hci)
 		var hcol := BuildingMaterials.house_color(hci, Structure.HOUSE_COLORS[hci % Structure.HOUSE_COLORS.size()])
 		made = BuildingMaterials.value(hmat, "finish", "")
-		brick = Mats.COMMON_BRICK if made == "render" else hcol
+		brick = MaterialPresets.COMMON_BRICK if made == "render" else hcol
 		face = hcol if made == "render" else (null as Variant)
 	BuildingWeathering.heap(st._kit(rng), st.size.x, maxf(1.0, st.size.z), rng, made, brick, face)
 

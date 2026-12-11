@@ -257,7 +257,7 @@ var _path_pending := false
 var _path_revision := 0
 ## Marching in formation, his squad nudges his pace to keep his place: a
 ## little quicker when he's dropped behind it, a little slower when he's
-## got ahead (see Squad._follow_tick). It lapses unless renewed.
+## got ahead (see SquadMarch.follow_tick). It lapses unless renewed.
 var pace := 1.0
 var pace_until := -1.0
 var scan_n := 0
@@ -1136,30 +1136,13 @@ func _fatigue_tick(dt: float) -> void:
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
-	# A removed crossing must not leave a living man walking along the riverbed.
-	if world.water and world.water.too_deep(position):
-		position = world.nav.nearest_walkable(position)
-		position.y = world.ground_y(position)
-		_gy_t = -1.0
-	if world.water and world.water.depth_at(position) > 0.15:
-		dive_t = 0.0
-		posture = Post.STAND
+	_keep_out_of_deep_water()
 	_fatigue_tick(dt)
 	if dazed_t > 0.0:
 		_dazed_tick(dt)
 		return
 	if dive_t > 0.0:
-		dive_t -= dt
-		act = Act.DIVE
-		var np := position + dive_dir * 5.5 * dt
-		if world.nav.can_step(position, np) and (not world.water or world.water.depth_at(np) <= 0.15):
-			position = np
-		position.y = maxf(base_y + _ground(), position.y - dt * 3.0)
-		if dive_t <= 0.0:
-			posture = Post.PRONE
-			act = Act.IDLE
-			at_cover = false
-			next_cover_eval = world.time + 0.8
+		_dive_tick(dt)
 		return
 	if act_t > 0.0:
 		act_t -= dt
@@ -1184,6 +1167,38 @@ func _alive(dt: float) -> void:
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
 			return
+	_task_tick(dt)
+
+
+## A removed crossing must not leave a living man walking along the riverbed,
+## and nobody throws himself flat in water.
+func _keep_out_of_deep_water() -> void:
+	if world.water and world.water.too_deep(position):
+		position = world.nav.nearest_walkable(position)
+		position.y = world.ground_y(position)
+		_gy_t = -1.0
+	if world.water and world.water.depth_at(position) > 0.15:
+		dive_t = 0.0
+		posture = Post.STAND
+
+
+## Throwing himself flat: a short skid along the ground, and he's down.
+func _dive_tick(dt: float) -> void:
+	dive_t -= dt
+	act = Act.DIVE
+	var np := position + dive_dir * 5.5 * dt
+	if world.nav.can_step(position, np) and (not world.water or world.water.depth_at(np) <= 0.15):
+		position = np
+	position.y = maxf(base_y + _ground(), position.y - dt * 3.0)
+	if dive_t <= 0.0:
+		posture = Post.PRONE
+		act = Act.IDLE
+		at_cover = false
+		next_cover_eval = world.time + 0.8
+
+
+## Whatever task he's on this tick (none: he fights as his squad does).
+func _task_tick(dt: float) -> void:
 	match task:
 		"":
 			var fight_dt := _fight_dt(dt)
@@ -3838,27 +3853,69 @@ static func view_grow(distance: float) -> float:
 	return 1.0 + (VIEW_GROW - 1.0) * smoothstep(VIEW_GROW_NEAR, VIEW_GROW_FAR, distance)
 
 
+## Each frame: follow the host's snapshots, show or hide him, choose between the
+## shared distant figure and his own model, and pose the model when it's due.
 func _view_process(dt: float, blend := -1.0) -> void:
 	if not world.has_view:
 		return
-	# a body that has come to rest only needs a look now and then
+	if _corpse_resting(dt):
+		return
+	if not srv:
+		_follow_snapshots(dt, blend)
+	if act == Act.CHUTE and not is_instance_valid(_canopy):
+		_canopy = Paradrop.Canopy.make(self)
+	if not _update_shown():
+		return
+	_update_body(dt)
+	var view_camera := get_viewport().get_camera_3d()
+	_choose_view_lod(view_camera)
+	if view_scale != 1.0:
+		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
+	if view_lod:
+		_stride_distant(dt)
+		return
+	_ensure_model()
+	model.visible = not hide_model
+	# off-screen men are posed a few times a second, distant ones every other
+	# or third frame, close ones every frame
+	_pose_dt += dt
+	var station := crew_mount(true) if life == Life.ALIVE else null
+	var at_pit := station != null and station.skind == StructureKind.MORTAR_PIT
+	var cm := station if not at_pit else null
+	if view_camera != null and cm == null and not _pose_due(view_camera, station):
+		return
+	_pose_skip = 0
+	var pdt := _pose_dt
+	_pose_dt = 0.0
+	_pose_model(pdt, station, at_pit, cm)
+
+
+## A body that has come to rest only needs a look now and then.
+func _corpse_resting(dt: float) -> bool:
 	if model and life == Life.DEAD and model._baked and is_static():
 		_corpse_t -= dt
 		if _corpse_t > 0.0:
-			return
+			return true
 		_corpse_t = 0.4
-	if not srv:
-		if blend < 0.0:
-			blend = 1.0 - exp(-dt * 14.0)
-		if absf(net_pos.y - position.y) > 0.01 or position.distance_to(net_pos) > 0.01:
-			net_smooth(dt, blend)
-		else:
-			var facing := rotation
-			facing.y = lerp_angle(facing.y, net_yaw, blend)
-			if facing != rotation:
-				rotation = facing
-	if act == Act.CHUTE and not is_instance_valid(_canopy):
-		_canopy = Paradrop.Canopy.make(self)
+	return false
+
+
+## A client eases him towards where the host last said he was, and his facing.
+func _follow_snapshots(dt: float, blend: float) -> void:
+	if blend < 0.0:
+		blend = 1.0 - exp(-dt * 14.0)
+	if absf(net_pos.y - position.y) > 0.01 or position.distance_to(net_pos) > 0.01:
+		net_smooth(dt, blend)
+	else:
+		var facing := rotation
+		facing.y = lerp_angle(facing.y, net_yaw, blend)
+		if facing != rotation:
+			rotation = facing
+
+
+## Shown unless he's hidden away or this side can't see him; returns whether
+## he is (a man out of sight forgets his stride).
+func _update_shown() -> bool:
 	var v := life != Life.HIDDEN and seen_by_local()
 	if v != _vis:
 		visible = v
@@ -3867,9 +3924,12 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		_body_pos = Vector3.INF
 		view_lod = false
 		_last_view_pos = position
-		return
-	_update_body(dt)
-	var view_camera := get_viewport().get_camera_3d()
+	return v
+
+
+## How large he's drawn (VIEW_GROW), and whether he's far or out of frame
+## enough to be the shared distant figure rather than his own model.
+func _choose_view_lod(view_camera: Camera3D) -> void:
 	if view_camera != null and world.soldier_view and debug_pose.is_empty():
 		var distance := view_camera.global_position.distance_to(position)
 		view_scale = view_grow(distance)
@@ -3879,57 +3939,58 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	else:
 		view_lod = false
 		view_scale = 1.0
-	if view_scale != 1.0:
-		body_offset = body_offset.scaled_local(Vector3.ONE * view_scale)
-	if view_lod:
-		if model:
-			model.visible = false
-		# The distant figure strides when he actually moves (firing on the move
-		# included) and stands when he stops, whatever he is doing meanwhile.
-		var lod_pos := _body_pos if _body_pos.is_finite() else position
-		if dt > 0.0:
-			_view_speed = lerpf(_view_speed, Defs.flat(lod_pos - _last_view_pos).length() / dt, 1.0 - exp(-dt * 8.0))
-		_last_view_pos = lod_pos
+
+
+## The distant figure strides when he actually moves (firing on the move
+## included) and stands when he stops, whatever he is doing meanwhile.
+func _stride_distant(dt: float) -> void:
+	if model:
+		model.visible = false
+	var lod_pos := _body_pos if _body_pos.is_finite() else position
+	if dt > 0.0:
+		_view_speed = lerpf(_view_speed, Defs.flat(lod_pos - _last_view_pos).length() / dt, 1.0 - exp(-dt * 8.0))
+	_last_view_pos = lod_pos
+
+
+func _ensure_model() -> void:
+	if model != null:
 		return
-	if model == null:
-		var lt := Time.get_ticks_usec()
-		model = SoldierModel.new()
-		add_child(model)
-		model.build(utype, team, eid * 31 + 7)
-		if World.load_prof:
-			World.lacc("models: soldiers (full)", lt)
-	model.visible = not hide_model
-	# off-screen men are posed a few times a second, distant ones every other
-	# or third frame, close ones every frame
-	_pose_dt += dt
-	var station := crew_mount(true) if life == Life.ALIVE else null
-	var at_pit := station != null and station.skind == StructureKind.MORTAR_PIT
-	var cm := station if not at_pit else null
-	if view_camera != null and cm == null:
-		var every := 1
-		var cd := view_camera.global_position.distance_to(position)
-		if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
-			every = 6
-		else:
-			every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
-		_pose_skip += 1
-		# Beyond arm's length he also waits while the frame's posing time is
-		# spent (SoldierViewBatch.may_pose): his time adds up, and his next pose
-		# catches it up. A slower computer poses the middle distance less often
-		# rather than every frame taking longer.
-		if _pose_skip < every or (cd > 25.0 and world.soldier_view != null and not world.soldier_view.may_pose()):
-			if station == null and not model.crew:
-				var offset := body_offset
-				offset.origin.y += _view_vault_lift
-				if not model.transform.is_equal_approx(offset):
-					model.transform = offset
-			return
-	_pose_skip = 0
-	var pdt := _pose_dt
-	_pose_dt = 0.0
-	# He is posed at his own size (his feet planted, his hands on his rifle:
-	# the rigs work in the world's metres, and can't take a scale), and drawn
-	# at view_scale once posed.
+	var lt := Time.get_ticks_usec()
+	model = SoldierModel.new()
+	add_child(model)
+	model.build(utype, team, eid * 31 + 7)
+	if World.load_prof:
+		World.lacc("models: soldiers (full)", lt)
+
+
+## Whether he's posed this frame: every frame close up, every other or third
+## further off, a few times a second out of frame. Beyond arm's length he also
+## waits while the frame's posing time is spent (SoldierViewBatch.may_pose):
+## his time adds up, and his next pose catches it up. A slower computer poses
+## the middle distance less often rather than every frame taking longer.
+## Skipped, the model still follows him.
+func _pose_due(view_camera: Camera3D, station: Structure) -> bool:
+	var every := 1
+	var cd := view_camera.global_position.distance_to(position)
+	if not view_camera.is_position_in_frustum(position + Vector3(0, 1.0, 0)):
+		every = 6
+	else:
+		every = 3 if cd > 90.0 else (2 if cd > 50.0 else 1)
+	_pose_skip += 1
+	if _pose_skip < every or (cd > 25.0 and world.soldier_view != null and not world.soldier_view.may_pose()):
+		if station == null and not model.crew:
+			var offset := body_offset
+			offset.origin.y += _view_vault_lift
+			if not model.transform.is_equal_approx(offset):
+				model.transform = offset
+		return false
+	return true
+
+
+## He is posed at his own size (his feet planted, his hands on his rifle: the
+## rigs work in the world's metres, and can't take a scale), and drawn at
+## view_scale once posed.
+func _pose_model(pdt: float, station: Structure, at_pit: bool, cm: Structure) -> void:
 	var frame_offset := body_offset.orthonormalized()
 	var view_position := (transform * frame_offset).origin
 	var mv := Defs.flat(view_position - _last_view_pos)
@@ -3951,53 +4012,14 @@ func _view_process(dt: float, blend := -1.0) -> void:
 	model.cover_h = cover_h_view() if life == Life.ALIVE else 0.0
 	model.blind = blind_view()
 	if model.skinned != null: model.position.y -= _view_vault_lift
-	var on_gun := false
-	if cm != null:
-		cm.crew_aim(rotation.y, (flags & F_SHOOTING) != 0, pdt)
-		var gr: Array = cm.crew_grips()
-		on_gun = not gr.is_empty() and posture != Post.PRONE and not (cm.variant == 1 and posture == Post.CROUCH)
-		if on_gun:
-			# he's on the gun: behind its grips wherever it's laid, hands on them
-			model.global_transform = cm.crew_stance(position.y)
-			model.crew_r = gr[0]
-			model.crew_l = gr[1]
-	# At the fixed mortar the gunner puts his carried tube down and uses both hands.
-	if at_pit:
-		model.global_transform = station.global_transform.translated_local(Vector3(0, 0, 0.30))
-		model.crew_r = station.to_global(WorksModels.MORTAR_PALM_R)
-		model.crew_l = station.to_global(WorksModels.MORTAR_PALM_L)
-	if model.tube:
-		model.tube.visible = not at_pit
-	model.crew = on_gun or at_pit
+	var on_gun := _pose_at_station(pdt, station, at_pit, cm)
 	if not model.crew and not model.transform.is_equal_approx(frame_offset):
 		model.transform = frame_offset
 	if model.crew:
 		_body_yaw = model.global_rotation.y
 	var view_act := Act.IDLE if at_pit and act == Act.LAUNCH else act
-	if model.skinned != null:
-		var step_eligible := life == Life.ALIVE and not model.crew and act in _ACTS_STEPPING and posture != Post.PRONE
-		_trench_step_hold = maxf(0.0, _trench_step_hold - pdt) if step_eligible else 0.0
-		if step_eligible and sp > 0.15:
-			var stride := mv.normalized() * 0.5
-			var ahead := view_position + stride
-			var behind := view_position - stride
-			var terrain := world.terrain
-			if terrain.trench[terrain.idx_of(ahead)] > 0 or terrain.trench[terrain.idx_of(behind)] > 0:
-				var rise := world.ground_y(ahead) - world.ground_y(behind)
-				if absf(rise) > 0.4:
-					model.trench_step = 1 if rise > 0.0 else -1
-					_trench_step_hold = 0.32
-		if _trench_step_hold <= 0.0:
-			model.trench_step = 0
-		# Keep the knees tucked until the body clears the wall, without changing combat timing.
-		# (A client has no navigation grid to see the wall in: there the vault ends with the
-		# act. Reading it unguarded was a script error every frame a man walked on from a
-		# vault in a solo battle, which stopped his posing.)
-		_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in _ACTS_WALKING and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
-		var lift := maxf(0.0, _ground() + base_y + 0.5 - position.y) if _view_vault else 0.0
-		_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
-		model.position.y += _view_vault_lift
-		if _view_vault: view_act = Act.VAULT
+	if model.skinned != null and _step_and_vault(pdt, mv, sp, view_position, on_gun):
+		view_act = Act.VAULT
 	var ladder_target := task_ent if srv else world.entity(doing_ent)
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == StructureKind.WATCHTOWER and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
@@ -4006,6 +4028,58 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		model.transform = model.transform.scaled_local(Vector3.ONE * view_scale)
 	if world.soldier_view != null:
 		world.soldier_view.posed(Time.get_ticks_usec() - pose_started)
+
+
+## On a crew-served gun he stands behind its grips wherever it's laid, hands on
+## them; at the fixed mortar he puts his carried tube down and uses both hands.
+## Returns whether he's on the gun's grips.
+func _pose_at_station(pdt: float, station: Structure, at_pit: bool, cm: Structure) -> bool:
+	var on_gun := false
+	if cm != null:
+		cm.crew_aim(rotation.y, (flags & F_SHOOTING) != 0, pdt)
+		var gr: Array = cm.crew_grips()
+		on_gun = not gr.is_empty() and posture != Post.PRONE and not (cm.variant == 1 and posture == Post.CROUCH)
+		if on_gun:
+			model.global_transform = cm.crew_stance(position.y)
+			model.crew_r = gr[0]
+			model.crew_l = gr[1]
+	if at_pit:
+		model.global_transform = station.global_transform.translated_local(Vector3(0, 0, 0.30))
+		model.crew_r = station.to_global(WorksModels.MORTAR_PALM_R)
+		model.crew_l = station.to_global(WorksModels.MORTAR_PALM_L)
+	if model.tube:
+		model.tube.visible = not at_pit
+	model.crew = on_gun or at_pit
+	return on_gun
+
+
+## The skinned man's feet: a step up or down a trench's side as he walks it,
+## and his knees tucked until his body clears a wall he's vaulting. Returns
+## whether he's drawn vaulting.
+func _step_and_vault(pdt: float, mv: Vector3, sp: float, view_position: Vector3, on_gun: bool) -> bool:
+	var step_eligible := life == Life.ALIVE and not model.crew and act in _ACTS_STEPPING and posture != Post.PRONE
+	_trench_step_hold = maxf(0.0, _trench_step_hold - pdt) if step_eligible else 0.0
+	if step_eligible and sp > 0.15:
+		var stride := mv.normalized() * 0.5
+		var ahead := view_position + stride
+		var behind := view_position - stride
+		var terrain := world.terrain
+		if terrain.trench[terrain.idx_of(ahead)] > 0 or terrain.trench[terrain.idx_of(behind)] > 0:
+			var rise := world.ground_y(ahead) - world.ground_y(behind)
+			if absf(rise) > 0.4:
+				model.trench_step = 1 if rise > 0.0 else -1
+				_trench_step_hold = 0.32
+	if _trench_step_hold <= 0.0:
+		model.trench_step = 0
+	# Keep the knees tucked until the body clears the wall, without changing combat timing.
+	# (A client has no navigation grid to see the wall in: there the vault ends with the
+	# act. Reading it unguarded was a script error every frame a man walked on from a
+	# vault in a solo battle, which stopped his posing.)
+	_view_vault = model.trench_step == 0 and life == Life.ALIVE and not on_gun and (act == Act.VAULT or (_view_vault and act in _ACTS_WALKING and world.nav != null and world.nav.kind_at(position) == Nav.LOW))
+	var lift := maxf(0.0, _ground() + base_y + 0.5 - position.y) if _view_vault else 0.0
+	_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
+	model.position.y += _view_vault_lift
+	return _view_vault
 
 
 # Sets the hot paths test against, built once rather than on every test.

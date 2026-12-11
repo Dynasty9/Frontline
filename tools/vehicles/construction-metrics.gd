@@ -33,7 +33,7 @@ func _count(node: Node, result: Dictionary) -> void:
 			result.meshes += 1
 			result.surfaces += mesh.get_surface_count()
 			for i in mesh.get_surface_count():
-				var arrays := Mats._arrays(mesh, i)
+				var arrays := MeshArrays.of(mesh, i)
 				if arrays.size() > Mesh.ARRAY_VERTEX and arrays[Mesh.ARRAY_VERTEX] != null:
 					result.vertices += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	for child in node.get_children():

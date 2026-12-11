@@ -265,7 +265,7 @@ func _compare(world: World, recorded: Dictionary) -> void:
 	for e: Entity in world.soldiers + world.vehicles:
 		if not e.gone:
 			live.append(e)
-	var now := _records(world._build_snapshot(live, -1))
+	var now := _records(world.replication.build_snapshot(live, -1))
 	var same := 0
 	var differ := 0
 	var missing := 0
@@ -282,7 +282,7 @@ func _compare(world: World, recorded: Dictionary) -> void:
 	print("ORDERFEED checkpoint t=%.1f same=%d differ=%d missing=%d" % [world.time, same, differ, missing])
 
 
-## Per-entity snapshot bytes from observer packets (World._build_snapshot).
+## Per-entity snapshot bytes from observer packets (Replication.build_snapshot).
 func _records(packets: Array) -> Dictionary:
 	var result := {}
 	for packet: PackedByteArray in packets:

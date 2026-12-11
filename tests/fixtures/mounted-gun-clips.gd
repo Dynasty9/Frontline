@@ -204,7 +204,7 @@ func _framings(v: Vehicle) -> Array:
 ## Whether a man works the vehicle's gun (or, with --crew-views, whether it
 ## has a laid gun at all: a build from before gunners framed the same way).
 func _crewed(v: Vehicle) -> bool:
-	var gunners: Variant = v.get("_gunners")
+	var gunners: Variant = v.mounted_guns.gunners
 	if gunners is Array and not (gunners as Array).is_empty():
 		return true
 	return crew_views and v._vm.mg_mounts.size() > 0 and v._vm.gun_tip == null

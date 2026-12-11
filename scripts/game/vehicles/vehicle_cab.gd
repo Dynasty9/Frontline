@@ -23,12 +23,12 @@ static func mesh_glass(k: VehicleModels, parent: Node3D, mesh: Mesh, pos := Vect
 	var pane := Res.mi(parent, mesh, glass_near, pos, rot, false)
 	pane.name = "CabGlass"
 	pane.visibility_range_end = 100.0
-	pane.visibility_range_end_margin = Mats.LOD_FADE
+	pane.visibility_range_end_margin = DistantMeshes.LOD_FADE
 	pane.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	var distant := Res.mi(parent, mesh, glass_far, pos, rot, false)
 	distant.name = "CabGlassDistant"
 	distant.visibility_range_begin = 100.0
-	distant.visibility_range_begin_margin = Mats.LOD_FADE
+	distant.visibility_range_begin_margin = DistantMeshes.LOD_FADE
 	distant.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 ## A cab's dash, two seats and the wheel, scaled into the cab. `seat_col` and
@@ -152,7 +152,7 @@ static func _rolled(s: Vector3, b: float) -> BevelMesh:
 	var m := BevelMesh.new()
 	m.size = s
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
+	MeshArrays.keep_arrays(m, arrays)
 	_rolls[key] = m
 	return m
 

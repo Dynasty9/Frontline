@@ -96,7 +96,44 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
 	_col = col
-	# the emblem and the wordmark, as on the splash
+	_build_head(col)
+	_build_column(col)
+
+	status = UiKit.label("", 13, UiKit.BAD)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size = Vector2(460, 0)
+	col.add_child(status)
+
+	_build_multiplayer()
+	_build_account()
+	# the join dialog stays over every panel
+	move_child(dialog, -1)
+	_build_version_line()
+
+	Online.account_changed.connect(_on_account)
+	Online.record_changed.connect(_on_account)
+	_build_notices()
+	Updater.changed.connect(_update_notice)
+	_update_notice()
+	_on_account()
+	# (the server browser and the lobby take the menu's place, and the corner)
+	main_box.visibility_changed.connect(_refresh_rejoin)
+	_refresh_rejoin()
+	# a Join or Find Match link from the website: the one we were started with,
+	# and any a second copy hands on while we run
+	# a first launch: the tutorial is offered, once (not over a link from the
+	# website, which is already on its way somewhere)
+	if Settings.tutorial_due() and Links.pending == "":
+		_offer_tutorial.call_deferred()
+	Links.link_opened.connect(open_link)
+	if Links.pending != "":
+		open_link.call_deferred(Links.pending)
+		Links.pending = ""
+	_on_visibility()
+
+
+## The emblem and the wordmark, as on the splash, over a rule and the tag line.
+func _build_head(col: VBoxContainer) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 18)
 	col.add_child(head)
@@ -124,8 +161,10 @@ func _ready() -> void:
 	col.add_child(tag)
 	col.add_child(UiKit.spacer(4))
 
-	# main screen (docs/UI.md, the column): the sections, an entry for each
-	# thing to do, and the callsign at the foot of the column
+
+## The main screen (docs/UI.md, the column): the sections, an entry for each
+## thing to do, and the callsign at the foot of the column.
+func _build_column(col: VBoxContainer) -> void:
 	main_box = VBoxContainer.new()
 	main_box.add_theme_constant_override("separation", 0)
 	main_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -174,16 +213,9 @@ func _ready() -> void:
 	nr.add_child(name_change)
 	main_box.add_child(nr)
 
-	status = UiKit.label("", 13, UiKit.BAD)
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.custom_minimum_size = Vector2(460, 0)
-	col.add_child(status)
 
-	_build_multiplayer()
-	_build_account()
-	# the join dialog stays over every panel
-	move_child(dialog, -1)
-	# the corner: the build and version in mono, faint
+## The corner: the build and version in mono, faint.
+func _build_version_line() -> void:
 	var build := ("ALPHA V%s" % Updater.version) if Updater.is_release() else "DEV BUILD"
 	var vi := Engine.get_version_info()
 	var mk := Keys.label("manual").to_upper()
@@ -200,8 +232,9 @@ func _ready() -> void:
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(foot)
 
-	Online.account_changed.connect(_on_account)
-	Online.record_changed.connect(_on_account)
+
+## The cards in the top right, under the account: a newer release, a battle to rejoin.
+func _build_notices() -> void:
 	notices = VBoxContainer.new()
 	notices.add_theme_constant_override("separation", 8)
 	notices.anchor_left = 1.0
@@ -210,23 +243,6 @@ func _ready() -> void:
 	notices.offset_right = -32
 	notices.offset_top = 100  # under the account
 	add_child(notices)
-	Updater.changed.connect(_update_notice)
-	_update_notice()
-	_on_account()
-	# (the server browser and the lobby take the menu's place, and the corner)
-	main_box.visibility_changed.connect(_refresh_rejoin)
-	_refresh_rejoin()
-	# a Join or Find Match link from the website: the one we were started with,
-	# and any a second copy hands on while we run
-	# a first launch: the tutorial is offered, once (not over a link from the
-	# website, which is already on its way somewhere)
-	if Settings.tutorial_due() and Links.pending == "":
-		_offer_tutorial.call_deferred()
-	Links.link_opened.connect(open_link)
-	if Links.pending != "":
-		open_link.call_deferred(Links.pending)
-		Links.pending = ""
-	_on_visibility()
 
 
 ## The Settings, over the menu: built the first time they're opened.

@@ -6,10 +6,14 @@ class Field extends World:
 	func _ready() -> void:
 		set_process(false)
 		set_physics_process(false)
+class OpenWaterHull extends HullContact:
+	func move_by(step: Vector3, dt: float) -> void:
+		_v.velocity = step
+		_v.position += step * dt
+
 class OpenWaterBoat extends Vehicle:
-	func _move_by(v: Vector3, dt: float) -> void:
-		velocity = v
-		position += v * dt
+	func _init() -> void:
+		hull = OpenWaterHull.new(self)
 
 var field: Field
 var camera: Camera3D
