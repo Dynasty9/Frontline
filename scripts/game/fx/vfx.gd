@@ -682,45 +682,63 @@ func _build_rig(cls: String) -> Node3D:
 	var rig := Node3D.new()
 	add_child(rig)
 	var layers := {}
-	# 1. flash
+	layers["flash"] = _rig_flash(k)
+	if int(c.fl) > 0:
+		_rig_burning(c, k, layers)
+	layers["sparks"] = _rig_sparks(c, k)
+	for key: Variant in layers:
+		layers[key] = part(layers[key])
+		rig.add_child(layers[key])
+	rig.set_meta("layers", layers)
+	rig.set_meta("t", -1000.0)
+	return rig
+
+
+## A blast's flash.
+func _rig_flash(k: float) -> GPUParticles3D:
 	var pm := _pm(Vector3.UP, 0.0, 0.0, 0.0, Vector3.ZERO, 6.5 * k, 8.0 * k)
 	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.3)])
 	pm.color_ramp = _ramp([0.0, 1.0], [Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
 	var fl := _sys(1, 0.09, pm, flash_mat)
 	fl.explosiveness = 1.0
-	layers["flash"] = fl
-	# 2b. heavy rounds: burning fragments flung out in arcs, still alight
-	# where they land
-	if int(c.fl) > 0:
-		pm = _pm(Vector3.UP, 62.0, 6.0 * sqrt(k), 14.0 * sqrt(k), Vector3(0, -9.8, 0), 0.10 * sqrt(k), 0.25 * sqrt(k))
-		pm.angle_min = 0.0
-		pm.angle_max = 0.0
-		pm.damping_min = 0.3
-		pm.damping_max = 0.8
-		pm.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
-		pm.collision_bounce = 0.1
-		pm.collision_friction = 1.0
-		pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.75, 0.75), Vector2(1, 0.0)])
-		var frag := _sys(c.fl, 2.2, pm, blast_flame_mat)
-		frag.explosiveness = 1.0
-		frag.randomness = 0.5
-		frag.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-		layers["flaming"] = frag
-		# and flames licking about the crater a moment after
-		pm = _pm(Vector3.UP, 30.0, 0.3, 1.2, Vector3(0, 1.8, 0) + WIND * 0.6, 0.6 * sqrt(k), 1.15 * sqrt(k))
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		pm.emission_sphere_radius = 0.9 * k
-		pm.angle_min = 0.0
-		pm.angle_max = 0.0
-		pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.25, 1.0), Vector2(1, 0.2)])
-		var ab := _sys(c.ab, 1.0, pm, blast_flame_mat)
-		ab.explosiveness = 0.0
-		ab.randomness = 0.6
-		ab.lifetime = 0.9
-		ab.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-		layers["afterburn"] = ab
-	# 5. sparks / hot fragments
-	pm = _pm(Vector3.UP, 85.0, 12.0 * sqrt(k), 30.0 * sqrt(k), Vector3(0, -9.8, 0), 0.6, 1.3)
+	return fl
+
+
+## Heavy rounds: burning fragments flung out in arcs, still alight where
+## they land, and flames licking about the crater a moment after.
+func _rig_burning(c: Dictionary, k: float, layers: Dictionary) -> void:
+	var pm := _pm(Vector3.UP, 62.0, 6.0 * sqrt(k), 14.0 * sqrt(k), Vector3(0, -9.8, 0), 0.10 * sqrt(k), 0.25 * sqrt(k))
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.3
+	pm.damping_max = 0.8
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
+	pm.collision_bounce = 0.1
+	pm.collision_friction = 1.0
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.75, 0.75), Vector2(1, 0.0)])
+	var frag := _sys(c.fl, 2.2, pm, blast_flame_mat)
+	frag.explosiveness = 1.0
+	frag.randomness = 0.5
+	frag.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	layers["flaming"] = frag
+	# and flames licking about the crater a moment after
+	pm = _pm(Vector3.UP, 30.0, 0.3, 1.2, Vector3(0, 1.8, 0) + WIND * 0.6, 0.6 * sqrt(k), 1.15 * sqrt(k))
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.9 * k
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(0.25, 1.0), Vector2(1, 0.2)])
+	var ab := _sys(c.ab, 1.0, pm, blast_flame_mat)
+	ab.explosiveness = 0.0
+	ab.randomness = 0.6
+	ab.lifetime = 0.9
+	ab.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	layers["afterburn"] = ab
+
+
+## A blast's sparks and hot fragments.
+func _rig_sparks(c: Dictionary, k: float) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 85.0, 12.0 * sqrt(k), 30.0 * sqrt(k), Vector3(0, -9.8, 0), 0.6, 1.3)
 	pm.angle_min = 0.0
 	pm.angle_max = 0.0
 	pm.damping_min = 1.0
@@ -736,13 +754,7 @@ func _build_rig(cls: String) -> Node3D:
 	var sp := _sys(c.sp, 0.9, pm, spark_mat, spm)
 	sp.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	sp.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	layers["sparks"] = sp
-	for key: Variant in layers:
-		layers[key] = part(layers[key])
-		rig.add_child(layers[key])
-	rig.set_meta("layers", layers)
-	rig.set_meta("t", -1000.0)
-	return rig
+	return sp
 
 
 func _get_rig(cls: String) -> Node3D:
@@ -795,6 +807,29 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 	var gy := world.ground_y(p) if world else 0.0
 	var ground := not on_hull and p.y - gy < 1.6
 	var sv := randf() * 100.0
+	_blast_flash(p, size, kind, cls, layers, sv)
+	var cloud := blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, kind, detail, ground)
+	if on_hull:
+		# A short flare leaves the vehicle’s own burner visible through the smoke.
+		cloud.life = 1.8
+		cloud.material.set_shader_parameter("duration", cloud.life)
+	elif kind != "fuel" and detail > 0.3:
+		# the charge itself: fire for an instant, then its dark smoke
+		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
+	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
+	if world and world.fx and world.fx.gunfx:
+		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
+	if layers.has("flaming") and kind == "fuel" and size >= 1.15:
+		_fire_layer(layers.flaming, fx * clampf((size - 0.9) / 2.4, 0.12, 0.4), sv + 6.0)
+	if ground:
+		_blast_on_ground(p, size, kind, gy, layers, fx, detail, sv)
+	if not on_hull and fx >= 0.6 and kind != "frag":
+		_shockwave(p + Vector3(0, 0.3, 0), size)
+
+
+## A blast's flash: the gun effects' analytic flash and glare where there
+## are gun effects, else the rig's own.
+func _blast_flash(p: Vector3, size: float, kind: String, cls: String, layers: Dictionary, sv: float) -> void:
 	(layers.flash as Node3D).position = Vector3(0, 0.9 * float(CLASSES[cls].k), 0)
 	var flash_scale := float(CLASSES[cls].k) * (0.22 if kind == "frag" else (0.55 if kind == "he" else 1.0))
 	pm_set(layers.flash, &"scale_min", 6.5 * flash_scale)
@@ -814,34 +849,22 @@ func explode(p: Vector3, size: float, kind := "he", on_hull := false) -> void:
 			world.fx.gunfx.flash(at, radius * 2.1, flash_life * 2.0, Color(1.0, 0.72, 0.42, 0.22))
 	else:
 		_fire_layer(layers.flash, 1.0, sv)
-	var cloud := blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, kind, detail, ground)
-	if on_hull:
-		# A short flare leaves the vehicle’s own burner visible through the smoke.
-		cloud.life = 1.8
-		cloud.material.set_shader_parameter("duration", cloud.life)
-	elif kind != "fuel" and detail > 0.3:
-		# the charge itself: fire for an instant, then its dark smoke
-		blasts.burst(Vector3(p.x, gy + 0.04, p.z) if ground else p, size, "core_frag" if kind == "frag" else "core", detail, ground, cloud)
-	_fire_layer(layers.sparks, fx * (1.0 if kind == "fuel" else 0.08), sv)
-	if world and world.fx and world.fx.gunfx:
-		world.fx.gunfx.blast_fragments(p, size, kind, ground, detail, cloud)
-	if layers.has("flaming") and kind == "fuel" and size >= 1.15:
-		_fire_layer(layers.flaming, fx * clampf((size - 0.9) / 2.4, 0.12, 0.4), sv + 6.0)
-	if ground:
-		if layers.has("afterburn") and kind == "fuel" and size >= 1.3:
-			_fire_layer(layers.afterburn, fx, sv + 5.0)
-		if kind == "fuel" and size >= 0.9 and detail > 0.35 and not OS.has_environment("FL_NO_PLUMES"):
-			plume(p, size)
-		if Settings.get_v("decals") and not BattleScars.on_ground():
-			# (where the ground keeps its scars the burst's soot is in them: BattleScars.blast)
-			# HE exposes soil; it does not leave the broad black soot of a fuel
-			# fire. A smaller, lighter mark keeps the crater's bowl and rim legible.
-			var mark_size := 0.6 + 0.25 * size if kind == "frag" else (2.4 * size + 1.0 if kind == "fuel" else 1.5 * size + 0.5)
-			var mark_strength := 1.0 if kind == "fuel" else (0.22 if kind == "frag" else 0.35)
-			scorch(Vector3(p.x, gy, p.z), mark_size, mark_strength)
 
-	if not on_hull and fx >= 0.6 and kind != "frag":
-		_shockwave(p + Vector3(0, 0.3, 0), size)
+
+## What a blast on the ground leaves: a fuel blast's fire burning on and its
+## smoke hanging over it, and a scorch mark.
+func _blast_on_ground(p: Vector3, size: float, kind: String, gy: float, layers: Dictionary, fx: float, detail: float, sv: float) -> void:
+	if layers.has("afterburn") and kind == "fuel" and size >= 1.3:
+		_fire_layer(layers.afterburn, fx, sv + 5.0)
+	if kind == "fuel" and size >= 0.9 and detail > 0.35 and not OS.has_environment("FL_NO_PLUMES"):
+		plume(p, size)
+	if Settings.get_v("decals") and not BattleScars.on_ground():
+		# (where the ground keeps its scars the burst's soot is in them: BattleScars.blast)
+		# HE exposes soil; it does not leave the broad black soot of a fuel
+		# fire. A smaller, lighter mark keeps the crater's bowl and rim legible.
+		var mark_size := 0.6 + 0.25 * size if kind == "frag" else (2.4 * size + 1.0 if kind == "fuel" else 1.5 * size + 0.5)
+		var mark_strength := 1.0 if kind == "fuel" else (0.22 if kind == "frag" else 0.35)
+		scorch(Vector3(p.x, gy, p.z), mark_size, mark_strength)
 
 
 func _shockwave(p: Vector3, size: float) -> void:
@@ -1806,8 +1829,23 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var box := Vector3(ext.x, maxf(ext.y * 0.5, 0.4), maxf(ext.z, 0.5))
 	var rot := Basis(Vector3.UP, yaw)
 	var out: Array = []  # [emitter, its offset up from the middle]
-	# the curtain: billowing up off the whole of it, heaviest low down,
-	# spreading as it rises and hanging there
+	out.append([part(_collapse_curtain(box, k, q, dust, thin, rot)), -box.y * 0.3, 1.2])
+	out.append([part(_collapse_front(ext, k, q, dust, thin, rot)), -box.y + 0.5, 1.0])
+	out.append([part(_collapse_grit(box, k, q, dust, rot)), 0.0, 0.0])
+	for o: Variant in out:
+		var ps: GeometryInstance3D = o[0]
+		ps.visibility_aabb = AABB(Vector3(-span - 20.0, -3.0, -span - 20.0), Vector3(span * 2.0 + 40.0, 30.0, span * 2.0 + 40.0))
+		if float(o[2]) > 0.0:
+			baked(ps, DUST_F0, DUST_F1, float(o[2]))
+		add_child(ps)
+		ps.global_position = p + Vector3(0, float(o[1]), 0)
+		set_emitting(ps, true)
+		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
+
+
+## A collapse's curtain of dust: billowing up off the whole of it, heaviest low down,
+## spreading as it rises and hanging there.
+func _collapse_curtain(box: Vector3, k: float, q: float, dust: Color, thin: Color, rot: Basis) -> GPUParticles3D:
 	var pm := _pm(Vector3.UP, 50.0, 0.6, 1.8 + 0.4 * k, Vector3(WIND.x * 0.5, -0.1, WIND.z * 0.5), 2.0 * k, 3.4 * k)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = box
@@ -1824,11 +1862,14 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var curtain := _sys(int((24 + 16 * k) * q) + 8, 10.0, pm, dust_smoke_mat)
 	curtain.explosiveness = 0.8
 	curtain.basis = rot
-	out.append([part(curtain), -box.y * 0.3, 1.2])
-	# the rolling front: the air the falling mass shoves aside carries the
-	# dust out low and fast along the ground, out of the faces most, slowing
-	# as it spreads
-	pm = _pm(Vector3(0, 0.05, 1), 180.0, 1.8 + 0.8 * k, 3.6 + 1.2 * k, Vector3(WIND.x * 0.4, 0.08, WIND.z * 0.4), 1.9 * k, 3.0 * k)
+	return curtain
+
+
+## A collapse's rolling front: the air the falling mass shoves aside carries the
+## dust out low and fast along the ground, out of the faces most, slowing
+## as it spreads.
+func _collapse_front(ext: Vector3, k: float, q: float, dust: Color, thin: Color, rot: Basis) -> GPUParticles3D:
+	var pm := _pm(Vector3(0, 0.05, 1), 180.0, 1.8 + 0.8 * k, 3.6 + 1.2 * k, Vector3(WIND.x * 0.4, 0.08, WIND.z * 0.4), 1.9 * k, 3.0 * k)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(ext.x, 0.2, maxf(ext.z, 0.4))
 	pm.flatness = 0.9
@@ -1841,9 +1882,12 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	var front := _sys(int((30 + 16 * k) * q) + 12, 7.0, pm, dust_smoke_mat)
 	front.explosiveness = 0.95
 	front.basis = rot
-	out.append([part(front), -box.y + 0.5, 1.0])
-	# grit and fragments raining out of it
-	pm = _pm(Vector3.UP, 50.0, 1.5, 4.5, Vector3(0, -9.8, 0), 0.6, 1.4)
+	return front
+
+
+## The grit and fragments raining out of a collapse's dust.
+func _collapse_grit(box: Vector3, k: float, q: float, dust: Color, rot: Basis) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 50.0, 1.5, 4.5, Vector3(0, -9.8, 0), 0.6, 1.4)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = box
 	pm.angle_min = 0.0
@@ -1857,16 +1901,7 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	grit.basis = rot
 	Mats.set_inst(grit, &"density", 2.0)
 	Mats.set_inst(grit, &"heat", 0.0)
-	out.append([part(grit), 0.0, 0.0])
-	for o: Variant in out:
-		var ps: GeometryInstance3D = o[0]
-		ps.visibility_aabb = AABB(Vector3(-span - 20.0, -3.0, -span - 20.0), Vector3(span * 2.0 + 40.0, 30.0, span * 2.0 + 40.0))
-		if float(o[2]) > 0.0:
-			baked(ps, DUST_F0, DUST_F1, float(o[2]))
-		add_child(ps)
-		ps.global_position = p + Vector3(0, float(o[1]), 0)
-		set_emitting(ps, true)
-		get_tree().create_timer(12.0).timeout.connect(ps.queue_free)
+	return grit
 
 
 ## A cook-off's smoke: black from the start, as dark as burning fuel's
@@ -2246,6 +2281,17 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	if grille:
 		smoke = maxf(fire, smoke)
 		Mats.set_inst(s, &"grille_heat", fire)
+	_burn_flames(h, f, e, fire, fx, grille)
+	_burn_brands(h, fire, fx)
+	_burn_smoke(h, s, fire, smoke, fx)
+	_burn_sound(h, fire)
+	h.set_meta("fire", fire)
+	_smoke_glow(h, fire)
+	_show_while_burning(h, f, e, s)
+
+
+## A burning thing's flames and embers, as strong as its fire.
+func _burn_flames(h: Node3D, f: GeometryInstance3D, e: GeometryInstance3D, fire: float, fx: float, grille: bool) -> void:
 	set_emitting(f, fire > 0.02 and not grille and not h.has_meta(&"no_flames"))
 	if is_emitting(f):
 		set_ratio(f, clampf((0.25 + 0.75 * fire) * fx, 0.05, 1.0))
@@ -2255,6 +2301,10 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 	set_emitting(e, fire > 0.2)
 	if is_emitting(e):
 		set_ratio(e, clampf(fire * fx, 0.05, 1.0))
+
+
+## The burning brands a roaring fire throws (Fires._brands).
+func _burn_brands(h: Node3D, fire: float, fx: float) -> void:
 	var br := h.get_node_or_null("Brands") as GeometryInstance3D
 	if br:
 		# (only a fire that's roaring throws them: Fires._brands)
@@ -2262,6 +2312,10 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 		if is_emitting(br):
 			set_ratio(br, clampf((fire - 0.5) * 2.0 * fx, 0.05, 1.0))
 		br.visible = fire > 0.6
+
+
+## A burning thing's smoke: black while it burns, paling as it goes out.
+func _burn_smoke(h: Node3D, s: GeometryInstance3D, fire: float, smoke: float, fx: float) -> void:
 	set_emitting(s, smoke > 0.02)
 	if is_emitting(s) and h.has_meta(&"smoke_kind"):
 		# a fire going out stops pouring soot: what smoulders on after it is
@@ -2285,6 +2339,10 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 			Mats.set_inst(s, &"smoke_density", clampf(smoke * 1.8, 0.0, 1.0))
 		else:
 			set_ratio(s, clampf(smoke * fx, 0.05, 1.0))
+
+
+## A fire's roar, as loud as it burns, and only while it does.
+func _burn_sound(h: Node3D, fire: float) -> void:
 	var snd := h.get_node_or_null("Snd") as AudioStreamPlayer3D
 	if snd and snd.stream:
 		snd.volume_db = linear_to_db(maxf(fire, 0.001)) - 6.0 + 3.0 * float(h.get_meta("k", 1.0))
@@ -2292,8 +2350,11 @@ func set_burning(h: Node3D, fire: float, smoke: float) -> void:
 			snd.play(randf() * 3.0)
 		elif fire <= 0.02 and snd.playing:
 			snd.stop()
-	h.set_meta("fire", fire)
-	_smoke_glow(h, fire)
+
+
+## A fire's parts are shown while it burns or smokes, and hidden once the
+## last of its smoke has drifted away.
+func _show_while_burning(h: Node3D, f: GeometryInstance3D, e: GeometryInstance3D, s: GeometryInstance3D) -> void:
 	if is_emitting(f) or is_emitting(s):
 		f.visible = true
 		e.visible = true
