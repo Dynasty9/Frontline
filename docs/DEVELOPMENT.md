@@ -226,6 +226,8 @@ game/vehicle_roster.gd  the Arma 3 roster (stats, behaviour, tiers, patterns) an
 game/director.gd        observer camera and time controls
 game/battle_stats.gd    the after-action record: kills, losses, supply and production credited to each commander
 ui/stats_panel.gd       the battle statistics / after-action report (Summary, Commanders, Units, Timeline tabs)
+                        ui/stats_page.gd draws a tab; stats_summary, stats_commanders, stats_units and
+                        stats_timeline are the four tabs, stats_tab_bar the tab row
 game/co_command.gd      co-commanders: each player's presence (view, cursor, selection, what's being lined up),
                         pings, sketches and committed actions, relayed by the host to that side only
 ui/hud_coop.gd          co-commanders drawn over the battlefield; ui/hud_coop_roster.gd the Command Net
