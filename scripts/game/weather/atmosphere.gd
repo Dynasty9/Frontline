@@ -264,7 +264,7 @@ func _take_backdrop(wait: bool) -> void:
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
 static func backdrop_image(seed_value: int) -> Image:
-	var forms: Resource = preload("res://assets/terrain/surveyed_alps.res")
+	var Forms: Resource = preload("res://assets/terrain/surveyed_alps.res")
 	var names := ["mont_blanc", "matterhorn", "jungfrau"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 1907
@@ -277,14 +277,14 @@ static func backdrop_image(seed_value: int) -> Image:
 		var direction := Vector2(cos(angle), sin(angle))
 		var reach := (MapDims.HALF + rng.randf_range(650.0, 1050.0)) / maxf(absf(direction.x), absf(direction.y))
 		massifs.append({"center": direction * reach, "radius": radius, "angle": rng.randf() * TAU,
-			"height": rng.randf_range(240.0, 370.0), "data": forms.get_meta(names[rng.randi_range(0, 2)])})
+			"height": rng.randf_range(240.0, 370.0), "data": Forms.get_meta(names[rng.randi_range(0, 2)])})
 	# Lower overlapping ranges close the horizon without joining the main peaks into a wall.
 	for i in 10:
 		var angle := phase + (float(i) + 0.5) * TAU / 10.0
 		var direction := Vector2(cos(angle), sin(angle))
 		var reach := (MapDims.HALF + 1450.0) / maxf(absf(direction.x), absf(direction.y))
 		massifs.append({"center": direction * reach, "radius": rng.randf_range(600.0, 950.0), "angle": rng.randf() * TAU,
-			"height": rng.randf_range(100.0, 190.0), "data": forms.get_meta(names[rng.randi_range(0, 2)])})
+			"height": rng.randf_range(100.0, 190.0), "data": Forms.get_meta(names[rng.randi_range(0, 2)])})
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value + 1907
 	noise.frequency = 0.025
