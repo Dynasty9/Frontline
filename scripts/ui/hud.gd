@@ -723,18 +723,18 @@ func _build_help() -> void:
 			[_kk(["cam_zoom_in", "cam_zoom_out"]), "Zoom (or the wheel)"], [_kk(["cam_turn_left", "cam_turn_right"]), "Turn"], [_kk(["cam_tilt_up", "cam_tilt_down"]), "Tilt"],
 			[["MMB"], "Turn and tilt (Alt: grab)"], [_kk(["cam_reset"]), "Square the view up"], [_kk(["cam_follow"]), "Follow the selection"], [_kk(["cam_mount"]), "Cycle object cameras"],
 			[_kr("view_save_1", "view_save_4"), "Save a view"], [_kr("view_go_1", "view_go_4"), "Go to a view"], [_kk(["cycle_fob"]), "Cycle your FOBs"], [_kk(["jump_alert"]), "Last alert or ping"]]],
-		 ["Command", [[["LMB"], "Select · drag a box"], [["2× LMB"], "Every squad of that type"], [["RMB"], "Move · attack · build · enter"], [["SHIFT+RMB"], "Run there"],
+		["Command", [[["LMB"], "Select · drag a box"], [["2× LMB"], "Every squad of that type"], [["RMB"], "Move · attack · build · enter"], [["SHIFT+RMB"], "Run there"],
 			[["ALT+LMB"], "Command one man"], [_kr("group_set_1", "group_set_9"), "Set a group"], [_kr("group_1", "group_9"), "Recall a group (twice: go there)"],
 			[_kk(["tactical"]), "Tactical map (hold: statistics)"], [_kk(["orbat"]), "Order of battle"], [_kk(["doctrine"]), "Doctrine tree (research)"]]]],
 		[["Orders", [[_kk(["attack_move"]), "Attack-move (Ctrl+RMB)"], [_kk(["defend"]), "Defend an area"], [_kk(["hold"]), "Hold"], [_kk(["retreat"]), "Retreat"],
 			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission"], [_kk(["support"]), "First ready fire support"],
 			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"], [_kk(["pilot_enter"]), "Take a vehicle's controls"],
 			[_kk(["commander_drop"]), "Drop your commander at the cursor"]]],
-		 ["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
+		["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
 			[_kk(["coop_next"]), "Next commander's view"]]]],
 		[["Other", [[_kk(["chat"]), "Chat"], [_kk(["chat_team"]), "Team chat"], [_kk(["log"]), "Message history"], [_kk(["hide_hud"]), "Hide the interface"],
 			[_kk(["perf"]), "Performance overlay"], [_kk(["manual"]), "Field Manual"], [_kk(["console"]), "Console (type why)"], [["ESC"], "Menu and settings"]]],
-		 ["Observer", [[_kk(["director"]), "Director camera"], [_kk(["view_side"]), "Whose eyes to watch through"], [_kk(["pause"]), "Pause"],
+		["Observer", [[_kk(["director"]), "Director camera"], [_kk(["view_side"]), "Whose eyes to watch through"], [_kk(["pause"]), "Pause"],
 			[_kk(["slower", "faster"]), "Slower · faster"]]]],
 	]
 	for col in groups:
@@ -1815,10 +1815,10 @@ func _on_report() -> void:
 # --- per frame -------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("hud", _t0)
+		world.vp("hud", t0)
 
 
 func _view_process(dt: float) -> void:

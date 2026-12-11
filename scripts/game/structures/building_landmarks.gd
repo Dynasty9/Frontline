@@ -113,23 +113,23 @@ static func water_tower(k: BuildingKit, rng: RandomNumberGenerator) -> void:
 ## under the cornice; over that an open gallery behind a parapet, piers at its
 ## corners holding up a slated pyramid roof with a weathervane.
 static func clock_tower(k: BuildingKit, wall: Color, brick: bool, rng: RandomNumberGenerator) -> void:
-	var W := Vantage.CLOCK_W
-	var hw := W * 0.5
-	var G := Vantage.CLOCK_GALLERY
-	var E := Vantage.CLOCK_EAVES
+	var width := Vantage.CLOCK_W
+	var hw := width * 0.5
+	var gallery := Vantage.CLOCK_GALLERY
+	var eaves := Vantage.CLOCK_EAVES
 	var dress := Color(0.74, 0.7, 0.62)
 	var mat := "brick" if brick else "church_stone"
 	var slate := Color(0.3, 0.3, 0.3)
 	# the plinth, the shaft, its bands and its quoins, the cornice
-	k.box(Vector3(W + 0.36, 0.9, W + 0.36), Vector3(0, 0.45, 0), "stone", dress.darkened(0.18))
-	k.box(Vector3(W, G - 1.25, W), Vector3(0, 0.9 + (G - 1.25) * 0.5, 0), mat, wall)
+	k.box(Vector3(width + 0.36, 0.9, width + 0.36), Vector3(0, 0.45, 0), "stone", dress.darkened(0.18))
+	k.box(Vector3(width, gallery - 1.25, width), Vector3(0, 0.9 + (gallery - 1.25) * 0.5, 0), mat, wall)
 	for y: float in [6.0, 11.4]:
-		k.box(Vector3(W + 0.16, 0.22, W + 0.16), Vector3(0, y, 0), "stone", dress)
+		k.box(Vector3(width + 0.16, 0.22, width + 0.16), Vector3(0, y, 0), "stone", dress)
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:
-			k.box(Vector3(0.4, G - 1.3, 0.4), Vector3(cx * (hw - 0.17), 0.9 + (G - 1.3) * 0.5, cz * (hw - 0.17)), "stone", dress.darkened(rng.randf_range(0.0, 0.08)))
-	k.box(Vector3(W + 0.44, 0.38, W + 0.44), Vector3(0, G - 0.19, 0), "stone", dress)
-	k.box(Vector3(W + 0.6, 0.12, W + 0.6), Vector3(0, G - 0.44, 0), "stone", dress.darkened(0.08))
+			k.box(Vector3(0.4, gallery - 1.3, 0.4), Vector3(cx * (hw - 0.17), 0.9 + (gallery - 1.3) * 0.5, cz * (hw - 0.17)), "stone", dress.darkened(rng.randf_range(0.0, 0.08)))
+	k.box(Vector3(width + 0.44, 0.38, width + 0.44), Vector3(0, gallery - 0.19, 0), "stone", dress)
+	k.box(Vector3(width + 0.6, 0.12, width + 0.6), Vector3(0, gallery - 0.44, 0), "stone", dress.darkened(0.08))
 	var faces: Array[BuildingKit] = []
 	for f in 4:
 		var a := f * PI * 0.5
@@ -167,21 +167,21 @@ static func clock_tower(k: BuildingKit, wall: Color, brick: bool, rng: RandomNum
 		fk.bar(Vector3(0, cy, 0.16), Vector3(sin(hr) * 0.46, cy + cos(hr) * 0.46, 0.16), 0.06, 0.015, "metal_dark", Color(0.06, 0.06, 0.06), false)
 		fk.bar(Vector3(0, cy, 0.17), Vector3(sin(mn) * 0.72, cy + cos(mn) * 0.72, 0.17), 0.04, 0.015, "metal_dark", Color(0.06, 0.06, 0.06), false)
 	# the gallery: its parapet with a coping, piers at the corners
-	var P := Vantage.CLOCK_PARAPET
+	var parapet := Vantage.CLOCK_PARAPET
 	for f in 4:
 		var a := f * PI * 0.5
 		var out := Vector3(sin(a), 0, cos(a))
-		k.box(Vector3(W - 0.5, P, 0.22), Vector3(0, G + P * 0.5, 0) + out * (hw - 0.11), mat, wall, Vector3(0, a, 0))
-		k.box(Vector3(W - 0.4, 0.1, 0.34), Vector3(0, G + P + 0.05, 0) + out * (hw - 0.11), "stone", dress, Vector3(0, a, 0))
-	k.plate(Vector3(W - 0.2, 0.04, W - 0.2), Vector3(0, G + 0.02, 0), "stone", dress.darkened(0.3))
+		k.box(Vector3(width - 0.5, parapet, 0.22), Vector3(0, gallery + parapet * 0.5, 0) + out * (hw - 0.11), mat, wall, Vector3(0, a, 0))
+		k.box(Vector3(width - 0.4, 0.1, 0.34), Vector3(0, gallery + parapet + 0.05, 0) + out * (hw - 0.11), "stone", dress, Vector3(0, a, 0))
+	k.plate(Vector3(width - 0.2, 0.04, width - 0.2), Vector3(0, gallery + 0.02, 0), "stone", dress.darkened(0.3))
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:
-			k.box(Vector3(0.48, E - G, 0.48), Vector3(cx * (hw - 0.2), G + (E - G) * 0.5, cz * (hw - 0.2)), "stone", dress)
+			k.box(Vector3(0.48, eaves - gallery, 0.48), Vector3(cx * (hw - 0.2), gallery + (eaves - gallery) * 0.5, cz * (hw - 0.2)), "stone", dress)
 	# the roof: an eaves slab, the slated pyramid, the weathervane
-	k.box(Vector3(W + 0.5, 0.26, W + 0.5), Vector3(0, E + 0.13, 0), "stone", dress)
+	k.box(Vector3(width + 0.5, 0.26, width + 0.5), Vector3(0, eaves + 0.13, 0), "stone", dress)
 	var rr := (hw + 0.4) / cos(PI * 0.25)
-	k.cyl(0.0, rr, 2.4, Vector3(0, E + 0.26 + 1.2, 0), "plain_dark", slate, Vector3(0, PI * 0.25, 0), 4)
-	var tip := Vector3(0, E + 0.26 + 2.4, 0)
+	k.cyl(0.0, rr, 2.4, Vector3(0, eaves + 0.26 + 1.2, 0), "plain_dark", slate, Vector3(0, PI * 0.25, 0), 4)
+	var tip := Vector3(0, eaves + 0.26 + 2.4, 0)
 	var gold := Color(0.72, 0.58, 0.26)
 	k.part(Res.sphere(0.12, 8), "metal", Transform3D(Basis.IDENTITY, tip + Vector3(0, 0.08, 0)), gold, false)
 	k.bar(tip, tip + Vector3(0, 1.5, 0), 0.05, 0.05, "metal", gold, false)
@@ -199,19 +199,19 @@ static func clock_tower(k: BuildingKit, wall: Color, brick: bool, rng: RandomNum
 ## pedestal's head, so the view can turn it).
 static func radar_mast(k: BuildingKit, spin: BuildingKit, rng: RandomNumberGenerator) -> void:
 	var paint := Color(0.42, 0.46, 0.4).lerp(Color(0.5, 0.5, 0.47), rng.randf())
-	var D := Vantage.RADAR_DECK
+	var deck := Vantage.RADAR_DECK
 	var foot := Vantage.RADAR_FOOT
 	var head := Vantage.RADAR_HEAD
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			k.box(Vector3(0.8, 0.5, 0.8), Vector3(sx * foot, 0.25, sz * foot), "concrete", Color(0.55, 0.54, 0.5))
-			k.rod(Vector3(sx * foot, 0.4, sz * foot), Vector3(sx * head, D, sz * head), 0.1, "paint", paint, 8)
+			k.rod(Vector3(sx * foot, 0.4, sz * foot), Vector3(sx * head, deck, sz * head), 0.1, "paint", paint, 8)
 	var at := func(c: int, y: float) -> Vector3:
 		var cx := -1.0 if c < 2 else 1.0
 		var cz := -1.0 if c % 2 == 0 else 1.0
-		var r := lerpf(foot, head, (y - 0.4) / (D - 0.4))
+		var r := lerpf(foot, head, (y - 0.4) / (deck - 0.4))
 		return Vector3(cx * r, y, cz * r)
-	var ys := [0.4, 3.4, 6.4, 9.4, D - 0.2]
+	var ys := [0.4, 3.4, 6.4, 9.4, deck - 0.2]
 	var faces := [[0, 1], [1, 3], [3, 2], [2, 0]]
 	for t in range(1, ys.size()):
 		for f: Array in faces:
@@ -224,20 +224,20 @@ static func radar_mast(k: BuildingKit, spin: BuildingKit, rng: RandomNumberGener
 			k.rod(b1, a0, 0.035, "paint", paint.darkened(0.1), 6, false)
 	# the deck: grating on its frame, and round it a lattice railing (open
 	# where the ladder comes up), as an old radio mast's
-	var H := Vantage.RADAR_HALF
-	k.box(Vector3(H * 2.0, 0.16, H * 2.0), Vector3(0, D - 0.08, 0), "steel", paint.darkened(0.25))
-	var corners := [Vector3(-H, D, -H), Vector3(H, D, -H), Vector3(H, D, H), Vector3(-H, D, H)]
+	var half := Vantage.RADAR_HALF
+	k.box(Vector3(half * 2.0, 0.16, half * 2.0), Vector3(0, deck - 0.08, 0), "steel", paint.darkened(0.25))
+	var corners := [Vector3(-half, deck, -half), Vector3(half, deck, -half), Vector3(half, deck, half), Vector3(-half, deck, half)]
 	for f in 4:
 		var a: Vector3 = corners[f]
 		var b: Vector3 = corners[(f + 1) % 4]
 		if f == 0:
-			BuildingRailing.lattice(k, a, Vector3(-0.38, D, -H), 1.08, paint)
-			BuildingRailing.lattice(k, Vector3(0.38, D, -H), b, 1.08, paint)
+			BuildingRailing.lattice(k, a, Vector3(-0.38, deck, -half), 1.08, paint)
+			BuildingRailing.lattice(k, Vector3(0.38, deck, -half), b, 1.08, paint)
 		else:
 			BuildingRailing.lattice(k, a, b, 1.08, paint)
 	# the ladder up the -z face in its cage
 	var la := Vector3(0, 0.3, -(foot + 0.12))
-	var lb := Vector3(0, D + 0.05, -(head + 0.12))
+	var lb := Vector3(0, deck + 0.05, -(head + 0.12))
 	for sx: float in [-0.22, 0.22]:
 		k.rod(la + Vector3(sx, 0, 0), lb + Vector3(sx, 0, 0), 0.02, "steel", paint, 4, false)
 	var rungs := 38
@@ -249,13 +249,13 @@ static func radar_mast(k: BuildingKit, spin: BuildingKit, rng: RandomNumberGener
 	# the shelter, its door, a vent and the cable down to it; the pedestal
 	var hut := Vantage.RADAR_HUT
 	var white := Color(0.78, 0.78, 0.74)
-	k.box(hut, Vector3(0, D + hut.y * 0.5, 0), "paint", white)
-	k.plate(Vector3(0.02, 1.3, 0.7), Vector3(hut.x * 0.5 + 0.01, D + 0.7, 0), "paint", white.darkened(0.15))
-	k.plate(Vector3(0.02, 0.04, 0.12), Vector3(hut.x * 0.5 + 0.03, D + 0.72, 0.22), "metal_dark", Color(0.12, 0.12, 0.12))
-	k.plate(Vector3(0.5, 0.3, 0.02), Vector3(0, D + 1.1, hut.z * 0.5 + 0.01), "metal_dark", Color(0.2, 0.2, 0.2))
-	k.box(Vector3(hut.x + 0.1, 0.08, hut.z + 0.1), Vector3(0, D + hut.y + 0.04, 0), "paint", white.darkened(0.1))
-	k.cyl(0.3, 0.38, 0.5, Vector3(0, D + hut.y + 0.33, 0), "paint", paint.darkened(0.1), Vector3.ZERO, 12)
-	k.rod(Vector3(0.0, 0.5, 0.0), Vector3(0.0, D - 0.1, 0.0), 0.06, "metal_dark", Color(0.1, 0.1, 0.1), 6, false)
+	k.box(hut, Vector3(0, deck + hut.y * 0.5, 0), "paint", white)
+	k.plate(Vector3(0.02, 1.3, 0.7), Vector3(hut.x * 0.5 + 0.01, deck + 0.7, 0), "paint", white.darkened(0.15))
+	k.plate(Vector3(0.02, 0.04, 0.12), Vector3(hut.x * 0.5 + 0.03, deck + 0.72, 0.22), "metal_dark", Color(0.12, 0.12, 0.12))
+	k.plate(Vector3(0.5, 0.3, 0.02), Vector3(0, deck + 1.1, hut.z * 0.5 + 0.01), "metal_dark", Color(0.2, 0.2, 0.2))
+	k.box(Vector3(hut.x + 0.1, 0.08, hut.z + 0.1), Vector3(0, deck + hut.y + 0.04, 0), "paint", white.darkened(0.1))
+	k.cyl(0.3, 0.38, 0.5, Vector3(0, deck + hut.y + 0.33, 0), "paint", paint.darkened(0.1), Vector3.ZERO, 12)
+	k.rod(Vector3(0.0, 0.5, 0.0), Vector3(0.0, deck - 0.1, 0.0), 0.06, "metal_dark", Color(0.1, 0.1, 0.1), 6, false)
 	# (the antenna, at the pedestal's head: a yoke, the curved reflector tipped
 	# back to the sky, its ribs, the feed out on its boom, a light on top)
 	spin.cyl(0.2, 0.2, 0.3, Vector3(0, 0.15, 0), "paint", paint, Vector3.ZERO, 12)

@@ -515,10 +515,10 @@ func _intent(cam: Camera3D, p: CoCommand.Presence) -> void:
 				var hw := sz.y * 0.5 + (TrenchNet.HALF_W if p.kind == "trench" else 0.0)
 				_ground_poly(cam, [p.s_b + side * hw, p.s_a + side * hw, p.s_a - side * hw, p.s_b - side * hw], col, 1.0, 0.2)
 				# a tick at each length of it, as it will be built
-				var L := Defs.flat(p.s_a - p.s_b).length()
+				var span := Defs.flat(p.s_a - p.s_b).length()
 				var seg := maxf(1.0, sz.x)
 				var k := seg
-				while k < L - 0.5:
+				while k < span - 0.5:
 					var q := p.s_b + dir * k
 					var t0 := _gp(cam, q + side * hw)
 					var t1 := _gp(cam, q - side * hw)

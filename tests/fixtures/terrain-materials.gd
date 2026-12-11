@@ -44,10 +44,10 @@ func _ready() -> void:
 	# CURRENT_RENDERER: the browser's renderer has no texture unit to spare for them)
 	var wear := Atmosphere.GROUND_SHADER.count("uniform sampler2D ground_wear") + Atmosphere.GROUND_SHADER.count("uniform sampler2DArray battle_scars")
 	assert(Atmosphere.GROUND_SHADER.count("uniform sampler") - wear == 12, "Beach detail must reuse the existing terrain sampler budget")
-	var asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
+	var Asphalt: Texture2D = preload("res://assets/town/road_damaged_clean_surface.png")
 	var original := Image.new()
 	assert(original.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/town/road_damaged_clean_surface.png")) == OK)
-	var imported := asphalt.get_image()
+	var imported := Asphalt.get_image()
 	assert(imported.has_mipmaps() and imported.get_size() == Vector2i(1024, 1024))
 	for p in [Vector2i(9, 23), Vector2i(511, 800), Vector2i(901, 107)]:
 		assert(original.get_pixelv(p) == imported.get_pixelv(p), "Asphalt roughness in alpha must survive import")

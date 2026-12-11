@@ -2296,13 +2296,13 @@ func _wing(c: Vector3, b: Basis, axis: float, w: float, d: float, k0: int, n: in
 ## to -z): the tower (Structure "church", its ground stage the west porch),
 ## the nave and the chancel built as a house is - a floor (variant 3:
 ## flagstones, pews, the pulpit, the altar), house walls in the church's
-## stone (`ci`) laid by Structure.church_walls with a door at the west end,
+## stone (`ci`) laid by ChurchModel.walls with a door at the west end,
 ## under the tower, and one in the south side, and a roof each that draws
 ## the walls on up to the eaves; the south porch's dwarf walls are low walls.
 ## Men go in by either door and fight from the windows, and the roofs lift
 ## off for them as a house's does. False if there's no room.
 func _church(c: Vector3, axis: float, ci: int, size: Vector3) -> bool:
-	var half := Vector2(size.x * 0.5 + Structure.CHURCH_PORCH.y + 0.5, size.z * 0.5 + 0.6)
+	var half := Vector2(size.x * 0.5 + ChurchModel.PORCH.y + 0.5, size.z * 0.5 + 0.6)
 	if not _is_free(c, half, axis, 0.6):
 		return false
 	var b := Basis(Vector3.UP, axis)
@@ -2311,15 +2311,15 @@ func _church(c: Vector3, axis: float, ci: int, size: Vector3) -> bool:
 		var p: Vector3 = c + b * Vector3(0, 0, z)
 		return Vector3(p.x, level, p.z)
 	var z0 := -size.z * 0.5
-	var tw := Structure.CHURCH_TOWER
-	var cl := Structure.CHURCH_CHANCEL
+	var tw := ChurchModel.TOWER
+	var cl := ChurchModel.CHANCEL
 	var nl := size.z - tw - cl
 	var cw := size.x - 2.4
-	world.spawn("structure", {"skind": "church", "pos": at.call(z0 + tw * 0.5), "yaw": axis, "size": Vector3(tw, Structure.CHURCH_TOWER_H, tw), "variant": ci})
+	world.spawn("structure", {"skind": "church", "pos": at.call(z0 + tw * 0.5), "yaw": axis, "size": Vector3(tw, ChurchModel.TOWER_H, tw), "variant": ci})
 	for body: Array in [[z0 + tw + nl * 0.5, size.x, nl, size.y - 0.3, false], [size.z * 0.5 - cl * 0.5, cw, cl, size.y - 1.5, true]]:
 		var bc: Vector3 = at.call(body[0])
 		world.spawn("structure", {"skind": "floor", "pos": bc, "yaw": axis, "size": Vector3(body[1], 0.06, body[2]), "variant": 3})
-		for e: Array in Structure.church_walls(body[1], body[2], body[4]):
+		for e: Array in ChurchModel.walls(body[1], body[2], body[4]):
 			var p: Vector2 = e[0]
 			var wp := bc + b * Vector3(p.x, 0, p.y)
 			# its doors shut, as most houses' are (or as the scenario has them)
@@ -2327,14 +2327,14 @@ func _church(c: Vector3, axis: float, ci: int, size: Vector3) -> bool:
 			world.spawn("structure", {"skind": "house_wall", "pos": Vector3(wp.x, level, wp.z), "yaw": axis + float(e[1]), "variant": e[3],
 				"size": Vector3(e[2], float(ci), 0.4), "door": shut})
 			# the south porch's dwarf walls, either side of its mouth
-			var porch := Structure.church_porch(e)
+			var porch := ChurchModel.porch_plan(e)
 			if not porch.is_empty():
 				var pb := Basis(Vector3.UP, float(porch[1]))
 				for sx: float in [-1.0, 1.0]:
 					var q: Vector2 = porch[0]
-					var pp := bc + b * (Vector3(q.x, 0, q.y) + pb * Vector3(sx * (Structure.CHURCH_PORCH.x * 0.5 - 0.25), 0, 0))
+					var pp := bc + b * (Vector3(q.x, 0, q.y) + pb * Vector3(sx * (ChurchModel.PORCH.x * 0.5 - 0.25), 0, 0))
 					world.spawn("structure", {"skind": "low_wall", "pos": Vector3(pp.x, level, pp.z), "yaw": axis + float(porch[1]) + PI * 0.5, "team": -1,
-						"size": Vector3(Structure.CHURCH_PORCH.y, 0.9, 0.5), "variant": 0})
+						"size": Vector3(ChurchModel.PORCH.y, 0.9, 0.5), "variant": 0})
 		world.spawn("structure", {"skind": "roof", "pos": bc, "yaw": axis, "size": Vector3(body[1], body[3], body[2]), "variant": ci * 2})
 	_place([Vector2(c.x, c.z), half - Vector2(0.3, 0.3), axis])
 	world.stat("church")

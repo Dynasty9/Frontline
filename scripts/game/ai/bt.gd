@@ -135,29 +135,3 @@ static func always(k: Branch) -> Branch:
 static func cooldown(secs: float, k: Branch) -> Branch:
 	return Cooldown.new(secs, k)
 
-
-## The tree as indented text (the Field Manual and debugging).
-static func describe(n: Branch, depth := 0) -> String:
-	var pad := "  ".repeat(depth)
-	var kind := "?"
-	if n is Sel:
-		kind = "?"
-	elif n is Seq:
-		kind = "->"
-	elif n is Cond:
-		kind = "if"
-	elif n is Do:
-		kind = "do"
-	elif n is Always:
-		kind = "always"
-	elif n is Cooldown:
-		kind = "every %.0fs" % (n as Cooldown).t
-	var s := "%s%s %s\n" % [pad, kind, n.label]
-	if n is Sel or n is Seq:
-		for k in n.kids:
-			s += describe(k, depth + 1)
-	elif n is Always:
-		s += describe((n as Always).kid, depth + 1)
-	elif n is Cooldown:
-		s += describe((n as Cooldown).kid, depth + 1)
-	return s

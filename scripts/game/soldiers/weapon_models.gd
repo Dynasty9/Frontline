@@ -71,14 +71,14 @@ static func _p(parent: Node3D, mesh: Mesh, kind: String, pos: Vector3, rot := Ve
 ## A tube from a to b.
 static func _rod(parent: Node3D, a: Vector3, b: Vector3, r: float, kind := "gunmetal", tint := Color(1, 1, 1), segs := 6) -> void:
 	var y := b - a
-	var L := y.length()
-	if L < 0.001:
+	var span := y.length()
+	if span < 0.001:
 		return
-	y /= L
+	y /= span
 	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	var z := x.cross(y)
 	var mi := _p(parent, Res.cyl(r, r, 1.0, segs), kind, Vector3.ZERO, Vector3.ZERO, tint)
-	mi.transform = Transform3D(Basis(x, y * L, z), (a + b) * 0.5)
+	mi.transform = Transform3D(Basis(x, y * span, z), (a + b) * 0.5)
 
 
 ## A barrel-like cylinder along -z from z0 to z1 at height y.

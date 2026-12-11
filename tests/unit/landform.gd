@@ -35,10 +35,10 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 			assert(normals[j].dot(vertices[j]) > 0.0, "Stone faces point outward")
 	assert(Res.alpine_stone(0).get_aabb() != Res.alpine_stone(1).get_aabb(), "Stone variants have distinct fractured profiles")
 	assert(Mats.get_mat("alpine_stone").get_shader_parameter("stone_texture") is Texture2D, "Natural stones bind their photographic surface in merged batches")
-	var surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
-	assert(int(surveyed.get_meta("width")) == 512)
+	var Surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
+	assert(int(Surveyed.get_meta("width")) == 512)
 	for nm in ["mont_blanc", "matterhorn", "jungfrau"]:
-		var heights2: PackedFloat32Array = surveyed.get_meta(nm)
+		var heights2: PackedFloat32Array = Surveyed.get_meta(nm)
 		assert(heights2.size() == 512 * 512)
 		for value in heights2:
 			assert(is_finite(value) and value >= 0.0 and value <= 1.0)

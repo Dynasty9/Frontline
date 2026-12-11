@@ -1086,7 +1086,7 @@ func _cover_diorama(key: String, side: int) -> Node3D:
 			else:
 				for i in 3:
 					var pivot := Node3D.new()
-					Structure.tree_model(pivot, 11 + i * 5, 0)
+					TreeModels.tree_model(pivot, 11 + i * 5, 0)
 					pivot.position = Vector3(-1.6 + i * 1.9, 0, -1.2 - (i % 2) * 1.3)
 					g.add_child(pivot)
 				man_z = 0.4
@@ -1249,42 +1249,42 @@ func _crew_diorama(what: String, side: int) -> Node3D:
 ## A short length of fire trench cut into a block of ground, revetted.
 func _trench_diorama() -> Node3D:
 	var g := Node3D.new()
-	var L := 6.0
+	var length := 6.0
 	var hw := TrenchNet.HALF_W
 	var d := -TrenchNet.FLOOR_Y
 	for s: float in [-1.0, 1.0]:
 		var blk := MeshInstance3D.new()
-		blk.mesh = Res.box(Vector3(L, d, 2.0))
+		blk.mesh = Res.box(Vector3(length, d, 2.0))
 		blk.position = Vector3(0, -d * 0.5, s * (hw + 1.0))
 		Mats.apply(blk, "earth")
 		g.add_child(blk)
 		# revetment boards and posts on the trench wall
 		var wall := MeshInstance3D.new()
-		wall.mesh = Res.box(Vector3(L, d * 0.8, 0.05))
+		wall.mesh = Res.box(Vector3(length, d * 0.8, 0.05))
 		wall.position = Vector3(0, -d * 0.55, s * (hw + 0.02))
 		Mats.apply(wall, "wood", Color(0.7, 0.6, 0.48))
 		g.add_child(wall)
 		for i in 5:
 			var post := MeshInstance3D.new()
 			post.mesh = Res.box(Vector3(0.1, d + 0.1, 0.1))
-			post.position = Vector3(-L * 0.5 + 0.6 + i * 1.2, -d * 0.5 + 0.05, s * (hw - 0.03))
+			post.position = Vector3(-length * 0.5 + 0.6 + i * 1.2, -d * 0.5 + 0.05, s * (hw - 0.03))
 			Mats.apply(post, "wood_dark")
 			g.add_child(post)
 	var fl := MeshInstance3D.new()
-	fl.mesh = Res.box(Vector3(L, 0.05, hw * 2.0))
+	fl.mesh = Res.box(Vector3(length, 0.05, hw * 2.0))
 	fl.position = Vector3(0, -d, 0)
 	Mats.apply(fl, "wood", Color(0.55, 0.48, 0.38))
 	g.add_child(fl)
 	# spoil thrown up as a parapet in front, sandbags along it
 	var berm := MeshInstance3D.new()
-	berm.mesh = Res.box(Vector3(L, 0.3, 1.2))
+	berm.mesh = Res.box(Vector3(length, 0.3, 1.2))
 	berm.position = Vector3(0, 0.15, -(hw + 0.7))
 	Mats.apply(berm, "earth")
 	g.add_child(berm)
 	for i in 8:
 		var bag := MeshInstance3D.new()
 		bag.mesh = Res.box(Vector3(0.55, 0.16, 0.32))
-		bag.position = Vector3(-L * 0.5 + 0.5 + i * 0.7, 0.38, -(hw + 0.45))
+		bag.position = Vector3(-length * 0.5 + 0.5 + i * 0.7, 0.38, -(hw + 0.45))
 		bag.rotation.y = (i % 3) * 0.06
 		Mats.apply(bag, "sandbag")
 		g.add_child(bag)

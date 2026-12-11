@@ -261,7 +261,7 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 			var end := buffer.get_position() + length
 			if kind != "structure":
 				var pos := Entity.get_v3(buffer)
-				if not pos.is_finite() or pos.length() > 100000:
+				if not _sane(pos):
 					return false
 			buffer.seek(end)
 	if full:
@@ -506,7 +506,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 			continue
 		if not schema.has(key) or typeof(values[key]) != typeof(schema[key]):
 			return false
-		if values[key] is Vector3 and (not values[key].is_finite() or values[key].length() > 100000):
+		if values[key] is Vector3 and not _sane(values[key]):
 			return false
 		if values[key] is float and not is_finite(values[key]):
 			return false
@@ -523,7 +523,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		if holes.size() > Structure.MAX_HOLES:
 			return false
 		for h in holes:
-			if not h.is_finite() or h.length() > 100.0:
+			if not _sane(h, 100.0):
 				return false
 	if values.has("queue"):
 		for item in values.queue:
@@ -566,7 +566,7 @@ func _valid_fx(event: Variant) -> bool:
 		var value = event[i + 1]
 		if typeof(value) != fields[i] and not (fields[i] == TYPE_FLOAT and value is int):
 			return false
-		if value is Vector3 and (not value.is_finite() or value.length() > 100000):
+		if value is Vector3 and not _sane(value):
 			return false
 	return true
 
@@ -607,11 +607,17 @@ func _valid_roads(roads: Variant) -> bool:
 	return true
 
 
+## A point from a replay file that can be trusted to draw: a real number in
+## every axis, and no further than `reach` metres from the map's centre.
+static func _sane(p: Vector3, reach := 100000.0) -> bool:
+	return p.is_finite() and p.length() <= reach
+
+
 func _valid_points(points: Variant) -> bool:
 	if not points is PackedVector3Array or points.size() > 100000:
 		return false
 	for point in points:
-		if not point.is_finite() or point.length() > 100000:
+		if not _sane(point):
 			return false
 	return true
 
@@ -629,7 +635,7 @@ func _valid_map(value: Dictionary) -> bool:
 	for item in value.decor:
 		if not item is Array or item.size() != 4 or not item[0] is String or not item[1] is Vector3 or not item[2] is float:
 			return false
-		if not item[1].is_finite() or item[1].length() > 100000 or not is_finite(item[2]):
+		if not _sane(item[1]) or not is_finite(item[2]):
 			return false
 		if item[0] in ["walk", "walk_corner", "curb", "junction", "drop", "awning", "fence", "garden", "soft", "drive", "path", "pave", "lot_pave", "bays", "street_wide", "tactile", "buildout"] and not item[3] is Vector3:
 			return false

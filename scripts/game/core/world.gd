@@ -288,7 +288,7 @@ static func view_assets() -> PackedStringArray:
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
 ## battle's loading screen. Then the shapes the trees come in
-## (Structure.warm_tree_shapes) and the sandbag runs of the Rebels'
+## (TreeModels.warm_tree_shapes) and the sandbag runs of the Rebels'
 ## headquarters (BuildingDepot.warm_bags). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
@@ -296,7 +296,7 @@ static func warm_models(budget_us: int) -> bool:
 	VehicleModels.step_spares(budget_us)
 	if not VehicleModels.spares_ready():
 		return false
-	if not Structure.warm_tree_shapes(budget_us):
+	if not TreeModels.warm_tree_shapes(budget_us):
 		return false
 	if not BuildingDepot.warm_bags():
 		return false
@@ -1005,7 +1005,7 @@ func _sweep_graveyard() -> void:
 func _exit_tree() -> void:
 	if orders:
 		orders.end(self, -1)  # (left before the end: the battle stops here)
-	# (the trees' shapes stay for the next battle: Structure.warm_tree_shapes)
+	# (the trees' shapes stay for the next battle: TreeModels.warm_tree_shapes)
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
@@ -1017,6 +1017,15 @@ func _exit_tree() -> void:
 		if is_instance_valid(it[0]) and not it[0].is_inside_tree():
 			it[0].free()
 	_graveyard.clear()
+	# a squad and the plan it is part of hold each other: let both go
+	for sq: Squad in squads.values():
+		sq.plan = null
+		sq.ambush_plan = null
+	# and the water's rip rap holds the water that holds it (and through it the
+	# ground: the whole battle's maps, kept to the end otherwise)
+	for wm: WaterMap in [water, _ground_water]:
+		if wm != null and wm.riprap != null:
+			wm.riprap.water = null
 
 
 func entity(id: int) -> Entity:

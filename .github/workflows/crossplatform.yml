@@ -38,7 +38,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/godot
       - name: Play the battle again from its orders
         shell: bash
@@ -47,7 +47,7 @@ jobs:
             --state-dump="$(pwd -W 2>/dev/null || pwd)/dump" --state-dump-ticks=$DUMP_TICKS 2>&1 | tee play.log | grep -E "ORDERFEED|SCRIPT ERROR"
           grep "ORDERFEED done" play.log > dump/feed.txt
           grep "ORDERFEED drift" play.log >> dump/feed.txt || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dump-${{ runner.os }}
           path: dump
@@ -57,8 +57,8 @@ jobs:
     needs: play
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
         with:
           path: dumps
       - name: Compare Linux with Windows
