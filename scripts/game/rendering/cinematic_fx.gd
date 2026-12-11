@@ -172,17 +172,10 @@ func _setup() -> void:
 
 
 func _compile(pass_name: String, body: String) -> bool:
-	var src := RDShaderSource.new()
-	src.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-	src.source_compute = HEADER + (HEAT_DECL if pass_name in ["heat", "composite"] else "") \
+	var source := HEADER + (HEAT_DECL if pass_name in ["heat", "composite"] else "") \
 		+ (MOTION_DECL if pass_name in ["mvel", "composite"] else "") + body
-	var spirv := rd.shader_compile_spirv_from_source(src)
-	if spirv.compile_error_compute != "":
-		push_error("Cinematic %s pass: %s" % [pass_name, spirv.compile_error_compute])
-		return false
-	var sh := rd.shader_create_from_spirv(spirv, "Cinematic " + pass_name)
+	var sh := _compute_shader(rd, source, "Cinematic " + pass_name, "Cinematic %s pass" % pass_name)
 	if not sh.is_valid():
-		push_error("Cinematic %s pass: the driver refused the shader" % pass_name)
 		return false
 	_shaders[pass_name] = sh
 	_pipes[pass_name] = rd.compute_pipeline_create(sh)
