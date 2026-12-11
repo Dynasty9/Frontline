@@ -40,6 +40,17 @@ static func name_side(w: World, team: int, bot_name: String) -> void:
 func observe(w: World, team: int) -> Dictionary:
 	var r := w.rules
 	var enemy := 1 - team
+	var mine := _own_structures(w, team)
+	var hq: Structure = r.depots[team]
+	var ehq: Structure = r.depots[enemy]
+	return {"t": snappedf(w.time, 0.1), "winner": w.winner, "team": team, "side": Defs.TEAM_NAMES[team], "map_half": MapDims.HALF,
+		"supply": r.supply_total(team), "income": r.income(team), "hq": (_xz(hq.position) as Variant) if hq else null,
+		"enemy_hq": (_xz(ehq.position) as Variant) if ehq else null, "upgrades": r.upgrades[team].keys(),
+		"squads": _own_squads(w, team), "vehicles": _own_vehicles(w, team), "structures": mine, "towns": _towns(r), "support": _support(r, team),
+		"enemy": {"soldiers": _seen_soldiers(w, team), "vehicles": _seen_vehicles(w, team), "structures": _seen[team].values()}}
+
+
+static func _own_squads(w: World, team: int) -> Array:
 	var squads := []
 	for sq: Squad in w.squads.values():
 		if sq.team != team or sq.members.is_empty():
@@ -55,12 +66,22 @@ func observe(w: World, team: int) -> Dictionary:
 		squads.append({"id": sq.sid, "kind": sq.kind, "men": alive.size(), "of": sq.members.size(), "pos": _xz(sq.centroid()),
 			"order": sq.order, "goal": _xz(sq.order_pos), "drill": sq.drill, "morale": roundi(sq.morale), "riding": riding,
 			"building": sq.build_target.eid if is_instance_valid(sq.build_target) and not sq.build_target.gone else 0})
+	return squads
+
+
+static func _own_vehicles(w: World, team: int) -> Array:
 	var vehicles := []
 	for v in w.vehicles:
 		if v.team != team or v.gone or v.hp <= 0.0:
 			continue
 		vehicles.append({"id": v.eid, "kind": v.vkind, "hp": roundi(v.hp), "max_hp": roundi(v.max_hp), "pos": _xz(v.position),
 			"pax": v.passengers.size(), "auto": v.is_auto()})
+	return vehicles
+
+
+## This side's buildings; the enemy's it can see now are noted in _seen.
+func _own_structures(w: World, team: int) -> Array:
+	var enemy := 1 - team
 	var mine := []
 	var seen_now := {}
 	for st in w.structures:
@@ -84,28 +105,40 @@ func observe(w: World, team: int) -> Dictionary:
 		var e: Entity = w.entities.get(eid)
 		if (e == null or e.gone) and not seen_now.has(eid) and _could_see(w, team, _seen[team][eid].pos):
 			_seen[team].erase(eid)
+	return mine
+
+
+static func _seen_soldiers(w: World, team: int) -> Array:
+	var enemy := 1 - team
 	var foes := []
 	for s in w.soldiers:
 		if s.team == enemy and s.life in [Soldier.Life.ALIVE, Soldier.Life.DOWNED] and s.visible_to_team(team):
 			foes.append({"id": s.eid, "type": s.utype, "pos": _xz(s.position), "squad": s.sid})
+	return foes
+
+
+static func _seen_vehicles(w: World, team: int) -> Array:
+	var enemy := 1 - team
 	var foe_veh := []
 	for v in w.vehicles:
 		if v.team == enemy and not v.gone and v.hp > 0.0 and v.visible_to_team(team):
 			foe_veh.append({"id": v.eid, "kind": v.vkind, "pos": _xz(v.position), "hp": roundi(v.hp)})
+	return foe_veh
+
+
+static func _towns(r: Rules) -> Array:
 	var towns := []
 	for tn: Variant in r.towns():
 		towns.append({"id": tn.eid, "name": tn.sname, "pos": _xz(tn.zone_c if tn.zone_c != Vector3.INF else tn.position),
 			"r": snappedf(tn.zone_r, 0.1), "owner": tn.team})
+	return towns
+
+
+static func _support(r: Rules, team: int) -> Array:
 	var support := []
 	for k: Variant in Defs.supports_for(team):
 		support.append({"kind": k, "cost": int(Defs.SUPPORT[k].cost), "ready_in": maxi(0, ceili(r.support_left(team, k)))})
-	var hq: Structure = r.depots[team]
-	var ehq: Structure = r.depots[enemy]
-	return {"t": snappedf(w.time, 0.1), "winner": w.winner, "team": team, "side": Defs.TEAM_NAMES[team], "map_half": MapDims.HALF,
-		"supply": r.supply_total(team), "income": r.income(team), "hq": (_xz(hq.position) as Variant) if hq else null,
-		"enemy_hq": (_xz(ehq.position) as Variant) if ehq else null, "upgrades": r.upgrades[team].keys(),
-		"squads": squads, "vehicles": vehicles, "structures": mine, "towns": towns, "support": support,
-		"enemy": {"soldiers": foes, "vehicles": foe_veh, "structures": _seen[team].values()}}
+	return support
 
 
 ## Whether side `team` has eyes on a spot now (any of its men or vehicles
