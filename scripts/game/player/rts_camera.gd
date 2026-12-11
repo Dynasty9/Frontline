@@ -424,7 +424,7 @@ var _suspended := []  # [processing, taking input] as photo mode found them
 
 
 func suspend(on: bool) -> void:
-	if on == not _suspended.is_empty():
+	if on == (not _suspended.is_empty()):
 		return
 	if on:
 		_suspended = [is_processing(), is_processing_unhandled_input()]
@@ -456,10 +456,10 @@ func _clamp_map(p: Vector3) -> Vector3:
 
 
 func _process(_scaled_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_scaled_dt)
 	if world:
-		world.vp("camera", _t0)
+		world.vp("camera", t0)
 
 
 func _view_process(scaled_dt: float) -> void:

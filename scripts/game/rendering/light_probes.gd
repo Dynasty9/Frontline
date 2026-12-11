@@ -695,7 +695,7 @@ func _boxes(st: Structure) -> Array:
 			return out
 		StructureKind.TREE:
 			if not st.burnt:
-				# the crown, as Structure.tree_model grows it: a fir's cone in two
+				# the crown, as TreeModels.tree_model grows it: a fir's cone in two
 				# tiers, a field tree's broad dome, an orchard tree's small one
 				var v := st.variant & 15
 				if v == 2 or (v != 1 and (st.eid * 2654435761) % 100 < 34):
@@ -1279,10 +1279,10 @@ static func _pixel() -> String:
 
 static func inject_vertex(src: String) -> String:
 	_ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + "varying float probe_v_k;
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW")
+// CLOUD_SHADOW""")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")

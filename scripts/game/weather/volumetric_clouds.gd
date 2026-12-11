@@ -308,7 +308,7 @@ static func _by_mood(atmo: Atmosphere, i: int, table: Dictionary = LAYERS) -> fl
 			return float(put[i])
 	var v := 0.0
 	var w := atmo.weights if not atmo.weights.is_empty() else {atmo.mood: 1.0}
-	for k in w:
+	for k: Variant in w:
 		v += float(w[k]) * float((table.get(k, table.golden) as Array)[i])
 	return v
 

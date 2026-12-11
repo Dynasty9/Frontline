@@ -551,9 +551,11 @@ func _ready() -> void:
 		layer.add_child(menu)
 		# the rest of the game compiles while the title plays, and then a
 		# battle's simulation is started, ready for when one is (not in a
-		# test run unless it asks: --prewarm)
-		GameScripts.compile_in_background()
+		# test run unless it asks: --prewarm; a test's battle loads them at
+		# once anyway, and the engine keeps ~140 of a background load's
+		# objects to the end, reported as leaked at every test's exit)
 		if args.is_empty() or args.has("prewarm"):
+			GameScripts.compile_in_background()
 			LocalServer.want_standby()
 			_warm_view = DisplayServer.get_name() != "headless"
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
@@ -1541,81 +1543,7 @@ func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:
-		if _warm_view:
-			GameScripts.warm_view(WARM_VIEW_US)
-		# --manual=category[,entry[,side]]: open the field manual on a page
-		if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
-			set_meta("manual_open", true)
-			var mp := String(args["manual"]).split(",")
-			menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
-		if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
-			_model_sheet_tick()
-		if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
-			set_meta("op_open", true)
-			menu._open_op(int(args["menu-op"]))
-		# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
-		# notice, as if GitHub had that release (screenshots)
-		if args.has("menu-update") and not has_meta("update_shown") and Engine.get_frames_drawn() > 5:
-			set_meta("update_shown", true)
-			var mu := String(args["menu-update"]).split(",")
-			var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
-			Updater.pretend(mu[0], st)
-		# --menu-panel=browse|host|account|record|rename|settings|insignia|op|perks: the server browser,
-		# the host setup, the sign-in panel, the service record (signed in; rename: the account
-		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
-		if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
-			set_meta("panel_open", true)
-			match String(args["menu-panel"]):
-				"account":
-					menu._open_account()
-				"record":
-					menu._open_record()
-				"rename":
-					# (--rename-text=NAME: as if that had been typed into it)
-					menu._open_insignia(true)
-					if args.has("rename-text"):
-						menu.acct_rename_edit.text = String(args["rename-text"])
-						menu._rename_check()
-				"settings":
-					menu.open_settings()
-					menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))
-				"host":
-					menu._open_host({"mode": String(args.get("host-mode", "coop"))})
-				"insignia":
-					menu._open_insignia()
-				"op":
-					menu._open_op(0)
-				"perks":
-					# (--perk-demo: a made-up profile in a file of its own, some
-					# points earned and spent, for screenshots)
-					if args.has("perk-demo"):
-						HoldoutPerks.path = "user://holdout_demo.cfg"
-						DirAccess.remove_absolute(HoldoutPerks.path)
-						HoldoutPerks.bank(0, 140, 7, 2, false)
-						for id: String in ["supply", "convoys", "wire", "extra", "four"]:
-							HoldoutPerks.buy(0, id)
-					menu._open_perks()
-				_:
-					menu._open_browser()
-		# --browse-pick=TEXT: choose that battle in the server browser once it's listed
-		if args.has("browse-pick") and menu and menu.browser and menu.browser.visible and not has_meta("browse_picked"):
-			if menu.browser.pick(String(args["browse-pick"])):
-				set_meta("browse_picked", true)
-		# --open-battle (with --menu-panel=record): open the newest battle's after-action report
-		if args.has("open-battle") and menu and menu.rec_list and menu.rec_list.get_child_count() > 0 and not has_meta("battle_open"):
-			set_meta("battle_open", true)
-			(menu.rec_list.get_child(0) as Button).pressed.emit()
-		# --menu-missions[=KEY]: open the Missions panel (on that mission)
-		if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
-			set_meta("ms_open", true)
-			if String(args["menu-missions"]) != "1":
-				menu._ms_key = String(args["menu-missions"])
-			menu._open_missions()
-		# (the first frame can take seconds to arrive: count frames drawn, not time)
-		if args.has("menu-shot") and Engine.get_frames_drawn() > 30 and Time.get_ticks_msec() > float(args.get("shot-at", 2.5)) * 1000.0 and not _shot_done:
-			_shot_done = true
-			get_viewport().get_texture().get_image().save_png(String(args["menu-shot"]))
-			TestRun.quit(get_tree())
+		_menu_hooks()
 		return
 	if world.building:
 		return  # (a browser draws the loading screen between its stages: World.build)
@@ -1627,6 +1555,136 @@ func _process(_dt: float) -> void:
 	if not world.srv and not world.has_meta("world_at") and not world.client_loading() and not world.entities.is_empty():
 		world.set_meta("world_at", world.time)
 	var view_time: float = world.time if world.srv else world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	_capture_hooks(view_time)
+	_perf_hooks()
+	_demo_hooks()
+	_focus_hooks()
+	_pilot_hooks()
+	_view_hooks()
+	_photo_hooks(view_time)
+	_hud_hooks()
+	# a client's --quit-after counts from when the host's world reached it and
+	# was built: the host only answers once it has laid out the map (and, with a
+	# window, drawn its first frame - a minute or more off-screen), and a client
+	# counting from its own empty world can give up before it has been sent anything
+	if not world.srv and not world.has_meta("world_at") and world.loaded:
+		world.set_meta("world_at", world.time)
+	var run_t: float = world.time
+	if not world.srv:
+		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
+		var options := _rematch
+		_rematch = {}
+		print("REMATCH at t=%.1f" % world.time)
+		return_to_menu("")
+		var err := LocalServer.launch(options, int(args.get("team", -1)))
+		if err != OK:
+			push_error("Local server launch failed: %d" % err)
+			get_tree().quit(1)
+		return
+	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
+		set_meta("dropped", true)
+		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])
+		return_to_menu("")
+		get_tree().create_timer(float(args.get("rejoin-after", 5.0)), true, false, true).timeout.connect(menu._rejoin)
+		return
+	if _quit_at > 0.0 and run_t >= _quit_at and (world.srv or world.has_meta("world_at") or not LocalServer.connected):
+		_quit_at = -1.0
+		if args.has("dump-structs"):
+			_dump_structs()
+		if world.srv:
+			print("FINAL ", world.debug_stats())
+			print("REPORT ", world.battle.summary())
+		else:
+			_client_summary("")
+		if not world.coop.peers.is_empty() or int(world.coop.stats.get("sent", 0)) > 0:
+			print("COOP ", world.coop.summary())
+		TestRun.quit(get_tree())
+
+
+## Before a battle: the menus and the title as a test or a screenshot asks
+## for them (--manual, --menu-panel, --menu-shot and the rest).
+func _menu_hooks() -> void:
+	if _warm_view:
+		GameScripts.warm_view(WARM_VIEW_US)
+	# --manual=category[,entry[,side]]: open the field manual on a page
+	if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
+		set_meta("manual_open", true)
+		var mp := String(args["manual"]).split(",")
+		menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
+	if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
+		_model_sheet_tick()
+	if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
+		set_meta("op_open", true)
+		menu._open_op(int(args["menu-op"]))
+	# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
+	# notice, as if GitHub had that release (screenshots)
+	if args.has("menu-update") and not has_meta("update_shown") and Engine.get_frames_drawn() > 5:
+		set_meta("update_shown", true)
+		var mu := String(args["menu-update"]).split(",")
+		var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
+		Updater.pretend(mu[0], st)
+	# --menu-panel=browse|host|account|record|rename|settings|insignia|op|perks: the server browser,
+	# the host setup, the sign-in panel, the service record (signed in; rename: the account
+	# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
+	if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
+		set_meta("panel_open", true)
+		match String(args["menu-panel"]):
+			"account":
+				menu._open_account()
+			"record":
+				menu._open_record()
+			"rename":
+				# (--rename-text=NAME: as if that had been typed into it)
+				menu._open_insignia(true)
+				if args.has("rename-text"):
+					menu.acct_rename_edit.text = String(args["rename-text"])
+					menu._rename_check()
+			"settings":
+				menu.open_settings()
+				menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))
+			"host":
+				menu._open_host({"mode": String(args.get("host-mode", "coop"))})
+			"insignia":
+				menu._open_insignia()
+			"op":
+				menu._open_op(0)
+			"perks":
+				# (--perk-demo: a made-up profile in a file of its own, some
+				# points earned and spent, for screenshots)
+				if args.has("perk-demo"):
+					HoldoutPerks.path = "user://holdout_demo.cfg"
+					DirAccess.remove_absolute(HoldoutPerks.path)
+					HoldoutPerks.bank(0, 140, 7, 2, false)
+					for id: String in ["supply", "convoys", "wire", "extra", "four"]:
+						HoldoutPerks.buy(0, id)
+				menu._open_perks()
+			_:
+				menu._open_browser()
+	# --browse-pick=TEXT: choose that battle in the server browser once it's listed
+	if args.has("browse-pick") and menu and menu.browser and menu.browser.visible and not has_meta("browse_picked"):
+		if menu.browser.pick(String(args["browse-pick"])):
+			set_meta("browse_picked", true)
+	# --open-battle (with --menu-panel=record): open the newest battle's after-action report
+	if args.has("open-battle") and menu and menu.rec_list and menu.rec_list.get_child_count() > 0 and not has_meta("battle_open"):
+		set_meta("battle_open", true)
+		(menu.rec_list.get_child(0) as Button).pressed.emit()
+	# --menu-missions[=KEY]: open the Missions panel (on that mission)
+	if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
+		set_meta("ms_open", true)
+		if String(args["menu-missions"]) != "1":
+			menu._ms_key = String(args["menu-missions"])
+		menu._open_missions()
+	# (the first frame can take seconds to arrive: count frames drawn, not time)
+	if args.has("menu-shot") and Engine.get_frames_drawn() > 30 and Time.get_ticks_msec() > float(args.get("shot-at", 2.5)) * 1000.0 and not _shot_done:
+		_shot_done = true
+		get_viewport().get_texture().get_image().save_png(String(args["menu-shot"]))
+		TestRun.quit(get_tree())
+
+
+## The battle recorded or measured for a test: a movement trace, --stats
+## lines, the sampler and level-of-detail audits, the screenshots.
+func _capture_hooks(view_time: float) -> void:
 	# --trace=path.csv: every half second, where each man is and what he's doing
 	# (for plotting squad movement and posture over a fight)
 	if args.has("trace") and world.srv and world.time >= _trace_t:
@@ -1687,6 +1745,10 @@ func _process(_dt: float) -> void:
 			_shot_done = true
 			if not args.has("quit-after"):
 				TestRun.quit(get_tree())
+
+
+## --perf-at: the benchmark report, once the view has settled.
+func _perf_hooks() -> void:
 	if args.has("perf-at"):
 		# Both processes warm up by wall time after loading, even if simulation
 		# is too slow to keep up; otherwise the client exits before the report.
@@ -1841,6 +1903,11 @@ func _process(_dt: float) -> void:
 			# are still in it and measuring their own frames)
 			if not LocalServer.child and not LocalServer.relay and not args.has("quit-after"):
 				TestRun.quit(get_tree())
+
+
+## The demos and pokes a test or a screenshot asks for: effects, smoke,
+## support, research, bot commands, a hovered or clicked spot, a blast.
+func _demo_hooks() -> void:
 	if args.has("fx-demo"):
 		_fx_demo()
 	if args.has("throw-demo"):
@@ -1973,6 +2040,10 @@ func _process(_dt: float) -> void:
 					best_d = d
 			if best:
 				best.take_damage(best.hp + 1.0)
+
+
+## The camera put on a town, a structure or a vehicle (--focus-*).
+func _focus_hooks() -> void:
 	# --focus-town[=dx,dz]: the camera on the middle of town (offset in metres)
 	if args.has("focus-town") and world.cam and world.time > 1.0 and not world.has_meta("town_focused") and world.town_rect.size.x > 0.0:
 		var off := Vector3.ZERO
@@ -2025,6 +2096,11 @@ func _process(_dt: float) -> void:
 						push_error("Unknown camera mount for %s: %s" % [v.vkind, view])
 				world.set_meta("veh_focused", true)
 				break
+
+
+## A vehicle or a man taken over by hand for a test (--pilot, --drop and
+## what the dropped-in man does next).
+func _pilot_hooks() -> void:
 	# --pilot=kind[,n]: the player takes that vehicle's controls (--pilot-at=S,
 	# default 1.5). --pilot-view=Outside|Seat|Sight|Hatch picks the view, and
 	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
@@ -2100,6 +2176,11 @@ func _process(_dt: float) -> void:
 	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
 		world.set_meta("drop_left", true)
 		world.pilot.release()
+
+
+## The view and the commander's hand set up for a test: decor in focus, the
+## manual, test fire, a pan or a follow, a selection, the HUD hidden.
+func _view_hooks() -> void:
 	# --focus-decor=kind[,n]: the camera on the nth piece of street furniture of a kind
 	if args.has("focus-decor") and world.cam and world.time > 1.0 and not world.has_meta("decor_focused") and not world.decor.is_empty():
 		var fd := String(args["focus-decor"]).split(",")
@@ -2198,6 +2279,10 @@ func _process(_dt: float) -> void:
 				world.input.set_standing(kv.get_slice(":", 0), int(kv.get_slice(":", 1)))
 	if args.has("nohud") and world.hud and world.hud.root.visible:
 		world.hud.root.visible = false
+
+
+## The GPU benchmark and photo mode's shots (--gpu-bench, --photo-at).
+func _photo_hooks(view_time: float) -> void:
 	# --gpu-bench[=out.json]: what each graphics setting costs the graphics card,
 	# measured on the battle held still --gpu-bench-at seconds in (scripts/test/gpu_bench.gd)
 	if args.has("gpu-bench") and not has_meta("gpu_bench") and not world.client_loading() and view_time >= float(args.get("gpu-bench-at", 8.0)):
@@ -2261,6 +2346,11 @@ func _process(_dt: float) -> void:
 			set_meta("photo_saved", true)
 	if args.has("photo-quit") and has_meta("photo_saved"):
 		TestRun.quit(get_tree())
+
+
+## The HUD's panels and the battle's end as a test asks for them: the
+## tactical map, panels, god mode, delegation, reports, the stats tabs.
+func _hud_hooks() -> void:
 	if args.has("tactical") and world.hud and not world.hud.tactical and not has_meta("tac"):
 		set_meta("tac", true)
 		world.hud.toggle_tactical()
@@ -2371,43 +2461,6 @@ func _process(_dt: float) -> void:
 	if args.has("stats-tab") and world.hud and world.winner >= 0 and not has_meta("aar_tab") and world.hud.aar_panel != null:
 		set_meta("aar_tab", true)
 		world.hud.aar_panel.show_tab(String(args["stats-tab"]))
-	# a client's --quit-after counts from when the host's world reached it and
-	# was built: the host only answers once it has laid out the map (and, with a
-	# window, drawn its first frame - a minute or more off-screen), and a client
-	# counting from its own empty world can give up before it has been sent anything
-	if not world.srv and not world.has_meta("world_at") and world.loaded:
-		world.set_meta("world_at", world.time)
-	var run_t: float = world.time
-	if not world.srv:
-		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
-	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
-		var options := _rematch
-		_rematch = {}
-		print("REMATCH at t=%.1f" % world.time)
-		return_to_menu("")
-		var err := LocalServer.launch(options, int(args.get("team", -1)))
-		if err != OK:
-			push_error("Local server launch failed: %d" % err)
-			get_tree().quit(1)
-		return
-	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
-		set_meta("dropped", true)
-		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])
-		return_to_menu("")
-		get_tree().create_timer(float(args.get("rejoin-after", 5.0)), true, false, true).timeout.connect(menu._rejoin)
-		return
-	if _quit_at > 0.0 and run_t >= _quit_at and (world.srv or world.has_meta("world_at") or not LocalServer.connected):
-		_quit_at = -1.0
-		if args.has("dump-structs"):
-			_dump_structs()
-		if world.srv:
-			print("FINAL ", world.debug_stats())
-			print("REPORT ", world.battle.summary())
-		else:
-			_client_summary("")
-		if not world.coop.peers.is_empty() or int(world.coop.stats.get("sent", 0)) > 0:
-			print("COOP ", world.coop.summary())
-		TestRun.quit(get_tree())
 
 
 var replay_viewer: Node

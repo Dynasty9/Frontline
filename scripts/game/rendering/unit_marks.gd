@@ -163,7 +163,7 @@ func _process(dt: float) -> void:
 	_n = 0
 	_buf = _tick_buf
 	_tick_buf = PackedFloat32Array()
-	for eid in inp.sel_vehicles:
+	for eid: Variant in inp.sel_vehicles:
 		var sv := world.entity(int(eid)) as Vehicle
 		if sv:
 			hostile_team = maxi(hostile_team, _mark_vehicle(sv, sv.eid == hover_veh, lt, hover_a))

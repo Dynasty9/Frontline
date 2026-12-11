@@ -35,7 +35,7 @@ func setup() -> void:
 static func trees_near(grass: Grass, cell: Vector2i) -> Array[Vector3]:
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var trees: Array[Vector3] = []
-	for tree in grass.atmo.world.structures_near(origin + Vector3(16, 0, 16), 32.0):
+	for tree: Variant in grass.atmo.world.structures_near(origin + Vector3(16, 0, 16), 32.0):
 		if tree.skind == StructureKind.TREE and (int(tree.variant) & 16) == 0:
 			trees.append(tree.position)
 	return trees

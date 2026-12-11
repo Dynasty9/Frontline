@@ -22,7 +22,7 @@ static func make(s: Vector3, b: float) -> BevelMesh:
 			var n := Vector3.ZERO
 			n[a] = sa
 			var pts: Array[Vector3] = []
-			for c in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
+			for c: Variant in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
 				var p := Vector3.ZERO
 				p[a] = sa * h[a]
 				p[u] = float(c[0]) * i[u]
@@ -39,7 +39,7 @@ static func make(s: Vector3, b: float) -> BevelMesh:
 					n2[a] = sa
 					n2[c] = sc
 					var pts2: Array[Vector3] = []
-					for e in [[true, -1.0], [true, 1.0], [false, 1.0], [false, -1.0]]:
+					for e: Variant in [[true, -1.0], [true, 1.0], [false, 1.0], [false, -1.0]]:
 						var p2 := Vector3.ZERO
 						p2[a] = sa * (h[a] if e[0] else i[a])
 						p2[c] = sc * (i[c] if e[0] else h[c])

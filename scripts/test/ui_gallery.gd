@@ -45,7 +45,7 @@ func _ready() -> void:
 	status.position = Vector2(20, 18)
 	status.add_theme_constant_override("separation", 14)
 	scene_ui.add_child(status)
-	for p in [["Sup", "615"], ["Units", "8/26"], ["FOB", "1"]]:
+	for p: Variant in [["Sup", "615"], ["Units", "8/26"], ["FOB", "1"]]:
 		status.add_child(UiKit.caps(p[0], 11, UiKit.FAINT))
 		status.add_child(UiKit.mono_label(p[1], 15, UiKit.TEXT))
 	status.add_child(UiKit.mono_label("T+04:31", 15, UiKit.TEXT))
@@ -59,7 +59,7 @@ func _ready() -> void:
 
 	c1.add_child(UiKit.caps("Frontline · interface kit · %s" % UiKit.THEMES[UiKit.theme_key].name, 12, UiKit.ACCENT))
 	c1.add_child(UiKit.header("Voices"))
-	for v in [["Label", UiKit.caps("Order of battle", 11, UiKit.TEXT)], ["Name", UiKit.caps("Foxtrot 1", 13, UiKit.TEXT, 600, 1)],
+	for v: Variant in [["Label", UiKit.caps("Order of battle", 11, UiKit.TEXT)], ["Name", UiKit.caps("Foxtrot 1", 13, UiKit.TEXT, 600, 1)],
 			["Figure", UiKit.mono_label("615  8/26  T+04:31", 15, UiKit.TEXT)], ["Code", UiKit.mono_label("MOV D8 · 4/5 · AMMO 80%", 12, UiKit.DIM)],
 			["Prose", UiKit.label("Throws smoke at the cursor.", 13, UiKit.DIM)]]:
 		var hb := HBoxContainer.new()
@@ -89,7 +89,7 @@ func _ready() -> void:
 	var tags := HFlowContainer.new()
 	tags.add_theme_constant_override("h_separation", 6)
 	c1.add_child(tags)
-	for t2 in [["You", UiKit.ACCENT], ["Ready", UiKit.GOOD], ["Not ready", UiKit.WARN], ["Defeated", UiKit.BAD], ["Listed", UiKit.INTEL], ["Coalition", Defs.TEAM_COLORS[0]], ["Rebels", Defs.TEAM_COLORS[1]], ["4/8", UiKit.DIM]]:
+	for t2: Variant in [["You", UiKit.ACCENT], ["Ready", UiKit.GOOD], ["Not ready", UiKit.WARN], ["Defeated", UiKit.BAD], ["Listed", UiKit.INTEL], ["Coalition", Defs.TEAM_COLORS[0]], ["Rebels", Defs.TEAM_COLORS[1]], ["4/8", UiKit.DIM]]:
 		tags.add_child(UiKit.chip(t2[0], t2[1]))
 	c1.add_child(UiKit.header("Options"))
 	var g := GridContainer.new()
@@ -138,7 +138,7 @@ func _ready() -> void:
 	keys.custom_minimum_size = Vector2(360, 82)
 	c2.add_child(keys)
 	c2.add_child(UiKit.header("Comms"))
-	for ln in [["04:20", "Bravo 1", "Contact east, two technicals.", UiKit.ACCENT], ["04:31", "▲ Caution", "Supply low · FOB Alpha · 40", UiKit.WARN], ["04:33", "▲ Warning", "HQ under attack · armour F3", UiKit.BAD]]:
+	for ln: Variant in [["04:20", "Bravo 1", "Contact east, two technicals.", UiKit.ACCENT], ["04:31", "▲ Caution", "Supply low · FOB Alpha · 40", UiKit.WARN], ["04:33", "▲ Warning", "HQ under attack · armour F3", UiKit.BAD]]:
 		var hb2 := HBoxContainer.new()
 		var tm := UiKit.mono_label(ln[0], 12, UiKit.FAINT if ln[3] == UiKit.ACCENT else ln[3])
 		tm.custom_minimum_size = Vector2(46, 0)

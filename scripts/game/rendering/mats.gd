@@ -6,6 +6,19 @@ extends RefCounted
 ## move) and get bump-mapped relief, grime near the ground and per-object
 ## variation. Per-instance tint comes from an instance uniform.
 
+const AERIAL_ASPHALT_01_COLOR := preload("res://assets/town/aerial_asphalt_01_color.jpg")
+const BRICK_WALL_001_COLOR := preload("res://assets/town/brick_wall_001_color.jpg")
+const CONCRETE_FLOOR_01_COLOR := preload("res://assets/town/concrete_floor_01_color.jpg")
+const CONCRETE_FLOOR_01_SURFACE := preload("res://assets/town/concrete_floor_01_surface.png")
+const CONCRETE_PAVEMENT_COLOR := preload("res://assets/town/concrete_pavement_color.jpg")
+const CONCRETE_PAVEMENT_SURFACE := preload("res://assets/town/concrete_pavement_surface.png")
+const ROAD_DAMAGED_CLEAN_COLOR := preload("res://assets/town/road_damaged_clean_color.jpg")
+const ROAD_DAMAGED_CLEAN_SURFACE := preload("res://assets/town/road_damaged_clean_surface.png")
+const TREE_BARK_03_COLOR := preload("res://assets/town/tree_bark_03_color.jpg")
+const TREE_BARK_03_SURFACE := preload("res://assets/town/tree_bark_03_surface.png")
+const WEATHERED_PLANKS_COLOR := preload("res://assets/town/weathered_planks_color.jpg")
+const WEATHERED_PLANKS_SURFACE := preload("res://assets/town/weathered_planks_surface.png")
+
 const PLAIN := 0
 const BRICK := 1
 const PLASTER := 2
@@ -767,14 +780,6 @@ static var async_meshes := OS.get_environment("FL_ASYNC_MESH") != "0" \
 	and int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)) == 2 \
 	and RenderingServer.get_current_rendering_driver_name() != "dummy"
 
-## Whether a worker thread may fill a mesh made on the main thread
-## (add_surface_from_arrays). Not on the dummy renderer the tests run on: its
-## list of meshes isn't thread-safe, and a worker looking its mesh up while the
-## main thread made another (the list growing, moved in memory) now and then
-## lost the surface, so a later merge read the mesh back empty. There the main
-## thread fills it as it picks it up.
-static var workers_fill_meshes := RenderingServer.get_current_rendering_driver_name() != "dummy"
-
 ## Set while whoever takes the steps can't wait for a frame (a chunk finished
 ## at once): a MeshJob then waits for its worker there and then.
 static var steps_block := false
@@ -1195,8 +1200,7 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 ## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
 static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
 	_make_distant(arrays, importer, material, unit_normals)
-	if workers_fill_meshes:
-		importer.get_mesh(into)
+	importer.get_mesh(into)
 
 
 static func bake_done(job: Dictionary) -> bool:
@@ -1725,6 +1729,79 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 		mesh.set_meta(&"stored", true)
 
 
+## The meshes of `pieces` ([mesh, Transform3D] each: one-surface triangle
+## lists, unindexed, made in script) joined into one, as SurfaceTool's
+## append_from and commit() join them, but from the arrays they keep
+## (keep_arrays) rather than read back from the renderer. A read-back waits
+## for the render thread: on a graphics card already behind (the MacBook) a
+## few of them were a 75-120 ms frame each time a tractor came into view.
+## A piece that kept none is read back as before.
+static func joined(pieces: Array) -> ArrayMesh:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var with_uv := false
+	for piece: Array in pieces:
+		var mesh: Mesh = piece[0]
+		if mesh.get_surface_count() == 0:
+			continue
+		var src: Array = mesh.get_meta(&"src") if mesh.has_meta(&"src") else _read_back(mesh)
+		var xf: Transform3D = piece[1]
+		var pv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+		var pn: Variant = src[Mesh.ARRAY_NORMAL]
+		var pu: Variant = src[Mesh.ARRAY_TEX_UV]
+		if src[Mesh.ARRAY_INDEX] != null:
+			var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+			var flat := PackedVector3Array()
+			var flat_n := PackedVector3Array()
+			var flat_u := PackedVector2Array()
+			for i in idx:
+				flat.append(pv[i])
+				if pn != null:
+					flat_n.append((pn as PackedVector3Array)[i])
+				if pu != null:
+					flat_u.append((pu as PackedVector2Array)[i])
+			pv = flat
+			if pn != null:
+				pn = flat_n
+			if pu != null:
+				pu = flat_u
+		var from := vs.size()
+		vs.append_array(xf * pv)
+		if pn != null:
+			for n in (pn as PackedVector3Array):
+				ns.append(xf.basis * n)
+		else:
+			ns.resize(vs.size())
+		if pu != null:
+			if not with_uv:
+				uvs.resize(from)
+				with_uv = true
+			uvs.append_array(pu as PackedVector2Array)
+		elif with_uv:
+			uvs.resize(vs.size())
+	if vs.is_empty():
+		return ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	if with_uv:
+		uvs.resize(vs.size())
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(out, arrays)
+	return out
+
+
+static func _read_back(mesh: Mesh) -> Array:
+	readbacks += 1
+	if _readback_debug:
+		_note_readback(mesh, 0)
+	return mesh.surface_get_arrays(0)
+
+
 ## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
 ## into a model never reads it back from the renderer. (With no corners, what
 ## commit() gives.)
@@ -1738,6 +1815,55 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 	return m
 
 
+## A primitive mesh's arrays as the renderer gives them back, worked out
+## here: PrimitiveMesh makes them on the CPU (get_mesh_arrays), and the
+## renderer keeps normals and tangents octahedron-packed in 16 bits a channel,
+## so they're packed and unpacked here the same way. Reading them back waited
+## on the render thread: on the MacBook, a frame behind, up to a frame each
+## time a new shape first went into a model.
+static func stored_arrays(pm: PrimitiveMesh) -> Array:
+	var arrays := pm.get_mesh_arrays()
+	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
+		readbacks += 1
+		return pm.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_NORMAL] != null:
+		var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in ns.size():
+			# (a primitive's normals come back rounded to the 16-bit step, not
+			# truncated as an ArrayMesh's do: stored_normal)
+			var e := ns[i].octahedron_encode() * 65535.0
+			ns[i] = Vector3.octahedron_decode(Vector2(roundi(clampf(e.x, 0.0, 65535.0)) / 65535.0, roundi(clampf(e.y, 0.0, 65535.0)) / 65535.0))
+		arrays[Mesh.ARRAY_NORMAL] = ns
+	if arrays[Mesh.ARRAY_TANGENT] != null:
+		var ts: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+		for i in range(0, ts.size(), 4):
+			var t := stored_tangent(Vector3(ts[i], ts[i + 1], ts[i + 2]), ts[i + 3])
+			ts[i] = t.x
+			ts[i + 1] = t.y
+			ts[i + 2] = t.z
+			ts[i + 3] = t.w
+		arrays[Mesh.ARRAY_TANGENT] = ts
+	return arrays
+
+
+## A primitive's tangent (and its sign) as the renderer stores it and gives
+## it back: as Vector3.octahedron_tangent_encode packs it, 16 bits a
+## channel (the first rounded, the second, which carries the sign, truncated:
+## that's what reads back, checked against every primitive's in
+## tests/unit/primitive_arrays.gd).
+static func stored_tangent(t: Vector3, sign_w: float) -> Vector4:
+	var e := t.octahedron_encode()
+	e.y = maxf(e.y, 1.0 / 32767.0) * 0.5 + 0.5
+	if sign_w < 0.0:
+		e.y = 1.0 - e.y
+	e *= 65535.0
+	var ex := 0 if is_nan(e.x) else roundi(clampf(e.x, 0.0, 65535.0))
+	var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
+	var oy := ey / 65535.0 * 2.0 - 1.0
+	var d := Vector3.octahedron_decode(Vector2(ex / 65535.0, absf(oy)))
+	return Vector4(d.x, d.y, d.z, 1.0 if oy >= 0.0 else -1.0)
+
+
 ## A plain box's arrays as the renderer gives them back: the unit box's,
 ## read back once, its corners scaled. Plain boxes come in thousands of sizes
 ## (BuildingKit.plain), each read back from the graphics card when merged,
@@ -1749,7 +1875,7 @@ static var _unit_box: Array = []
 static func _box_arrays(size: Vector3) -> Array:
 	if _unit_box.is_empty():
 		var unit := BoxMesh.new()
-		_unit_box = unit.surface_get_arrays(0)
+		_unit_box = stored_arrays(unit)
 	var out := _unit_box.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (_unit_box[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	return out
@@ -1780,7 +1906,7 @@ static func _cylinder_arrays(cm: CylinderMesh) -> Array:
 		u.flip_faces = cm.flip_faces
 		u.add_uv2 = cm.add_uv2
 		u.uv2_padding = cm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_cylinders[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
@@ -1806,7 +1932,7 @@ static func _prism_arrays(pm: PrismMesh) -> Array:
 		u.subdivide_width = pm.subdivide_width
 		u.subdivide_height = pm.subdivide_height
 		u.subdivide_depth = pm.subdivide_depth
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_prisms[key] = unit
 	var size := pm.size
 	var out := unit.duplicate()
@@ -1845,7 +1971,7 @@ static func _sphere_arrays(sm: SphereMesh) -> Array:
 		u.flip_faces = sm.flip_faces
 		u.add_uv2 = sm.add_uv2
 		u.uv2_padding = sm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_spheres[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3.ONE * sm.radius), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
@@ -1872,7 +1998,7 @@ static func _torus_arrays(tm: TorusMesh) -> Array:
 		u.flip_faces = tm.flip_faces
 		u.add_uv2 = tm.add_uv2
 		u.uv2_padding = tm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_tori[key] = unit
 	var lo := minf(tm.inner_radius, tm.outer_radius)
 	var tube := (maxf(tm.inner_radius, tm.outer_radius) - lo) * 0.5
@@ -2020,6 +2146,8 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var tm := mesh as TorusMesh
 		if tm.inner_radius != tm.outer_radius:
 			return _torus_arrays(tm)
+	if si == 0 and mesh is PrimitiveMesh and not mesh.has_meta(&"src"):
+		return stored_arrays(mesh as PrimitiveMesh)
 	if si != 0 or not mesh.has_meta(&"src"):
 		readbacks += 1
 		if _readback_debug:
@@ -2443,7 +2571,7 @@ static func _preset(kind: String) -> Dictionary:
 			# photograph in a common brick's colour)
 			# (a room's plaster is never made good in cement patches as a
 			# render is: a ruin's room has none)
-			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": BRICK_WALL_001_COLOR, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
 		"ruin_brick", "ruin_brick_z":
 			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
 			# wall's photograph's joints: its beds and broken ends drawn from
@@ -2453,40 +2581,40 @@ static func _preset(kind: String) -> Dictionary:
 			rb["bed_axis"] = 1 if kind == "ruin_brick_z" else 0
 			return rb
 		"brick":
-			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
+			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": BRICK_WALL_001_COLOR, "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"asphalt":
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ASPHALT, "col_a": Color(1, 1, 1), "rough": 0.88, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": ASPHALT, "col_a": Color(1, 1, 1), "rough": 0.88, "bump": 0.0, "grime": 0.0, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"turf":
 			return {"pattern": TURF, "col_a": Color(1, 1, 1), "rough": 0.98, "bump": 0.0, "grime": 0.0, "scale": 0.5, "photo_color": preload("res://assets/town/leafy_grass_color.jpg"), "photo_surface": preload("res://assets/town/leafy_grass_surface.png")}
 		"pavement":
-			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.555556, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
+			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.555556, "photo_color": CONCRETE_PAVEMENT_COLOR, "photo_surface": CONCRETE_PAVEMENT_SURFACE}
 		"square_paving":
 			# The square: the same concrete in a larger slab, 0.9 by 0.45 m.
-			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
+			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": CONCRETE_PAVEMENT_COLOR, "photo_surface": CONCRETE_PAVEMENT_SURFACE}
 		"road_paint":
 			# Markings on the road: a thin film over the asphalt, worn by traffic.
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"oil":
 			# Oil soaked into the road under parked cars (Decor "bays"): its
 			# merged mesh's vertex alpha is how thick, from the drip's heart to
 			# its rim; the road's own grain shows through it (Mats.paving).
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": OIL, "col_a": Color(0.035, 0.032, 0.028), "col_b": Color(0.11, 0.095, 0.075), "rough": 0.45, "bump": 0.0, "grime": 0.0, "use_vcolor": true, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": OIL, "col_a": Color(0.035, 0.032, 0.028), "col_b": Color(0.11, 0.095, 0.075), "rough": 0.45, "bump": 0.0, "grime": 0.0, "use_vcolor": true, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"tactile":
 			# Blister paving behind a dropped kerb: cast concrete slabs studded
 			# with domes (the pattern draws them; Decor "tactile" lays the slabs).
 			return {"pattern": TACTILE, "col_a": Color(0.6, 0.53, 0.4), "rough": 0.86, "bump": 0.35, "grime": 0.0}
 		"curbstone":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"concrete_floor":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.42, 0.41, 0.38), "col_b": Color(0.3, 0.28, 0.25), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.42, 0.41, 0.38), "col_b": Color(0.3, 0.28, 0.25), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"sandbag":
 			return {"pattern": SANDBAG, "col_a": Color(0.62, 0.55, 0.39), "col_b": Color(0.45, 0.39, 0.26), "rough": 0.95, "bump": 2.2, "grime": 0.6}
 		"wood":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.37, 0.23), "col_b": Color(0.34, 0.24, 0.14), "rough": 0.85, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.37, 0.23), "col_b": Color(0.34, 0.24, 0.14), "rough": 0.85, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"wood_dark":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.33, 0.25, 0.17), "col_b": Color(0.22, 0.16, 0.1), "rough": 0.88, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.33, 0.25, 0.17), "col_b": Color(0.22, 0.16, 0.1), "rough": 0.88, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"bank":
 			# earth thrown up and left a season: settled smooth, gone over with
 			# moss and thin grass (berms, the mound over a dugout)
@@ -2521,17 +2649,17 @@ static func _preset(kind: String) -> Dictionary:
 		"roof_tile":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("roof_tiles"), "col_a": Color(0.5, 0.22, 0.14), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 0.7, "photo_color": preload("res://assets/town/roof_tiles_color.jpg"), "photo_surface": preload("res://assets/town/roof_tiles_surface.png")}
 		"roof_concrete":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.5, 0.47), "rough": 0.95, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 1.0, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.5, 0.47), "rough": 0.95, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 1.0, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"felt":
 			# a flat roof's mineral felt: dull granules too fine to see from a
 			# few metres, the faint mottling of a membrane laid in rolls and
 			# weathered unevenly, no aggregate flecks, no joints
 			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.35, 0.33), "col_b": Color(0.24, 0.25, 0.23), "rough": 0.97, "bump": 0.7, "grime": 0.4, "pitting": 0.0, "seams": 0.0, "scale": 2.2}
 		"fence_wood", "fence_rail":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"fence_painted":
 			# boards under paint gone chalky and thin: the grain shows through
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.8, 0.79, 0.74), "rough": 0.78, "bump": 0.0, "grime": 0.7, "scale": 0.5, "weathering": 0.55, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.8, 0.79, 0.74), "rough": 0.78, "bump": 0.0, "grime": 0.7, "scale": 0.5, "weathering": 0.55, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"galvanised":
 			# hot-dip galvanised tube and wire: dull spangled zinc, white rust in spots
 			return {"pattern": PAINT, "col_a": Color(0.55, 0.56, 0.55), "col_b": Color(0.68, 0.68, 0.65), "rough": 0.55, "metal": 0.35, "bump": 0.2, "grime": 0.4, "rust": 0.12, "scale": 2.5}
@@ -2548,9 +2676,9 @@ static func _preset(kind: String) -> Dictionary:
 			# Structure._ruin_timber): burned to charcoal, cracked across the
 			# grain in blocks a few centimetres across, dull black with no
 			# paint or metal left to shine
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": TREE_BARK_03_COLOR, "photo_surface": TREE_BARK_03_SURFACE}
 		"bark":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": TREE_BARK_03_COLOR, "photo_surface": TREE_BARK_03_SURFACE}
 		"paint":
 			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.38, 0.37, 0.35), "rough": 0.45, "metal": 0.15, "bump": 0.6, "grime": 0.7}
 		"aircraft":
@@ -2646,7 +2774,7 @@ static func _preset(kind: String) -> Dictionary:
 		"pad_concrete":
 			# an old concrete helipad, cracked, spalled and patched (the same
 			# pattern's other half: col_c the newer concrete of its repairs)
-			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "col_a": Color(0.39, 0.37, 0.33), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.45, 0.43, 0.39), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
+			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": CONCRETE_FLOOR_01_COLOR, "col_a": Color(0.39, 0.37, 0.33), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.45, 0.43, 0.39), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
 		"gravel":
 			# crushed stone graded and rolled for a pad's bed, gone dusty
 			return {"pattern": EARTH, "col_a": Color(0.5, 0.46, 0.4), "col_b": Color(0.36, 0.33, 0.28), "rough": 0.96, "bump": 1.2, "grime": 0.0, "scale": 2.2}

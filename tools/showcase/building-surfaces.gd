@@ -10,6 +10,10 @@ extends Node
 ## --building-night for the lamps lit and the sun down. Any
 ## structure kind can be named with its side (and variant): barricade:1:0.
 
+const BUILDING_FARM_PATH := "res://scripts/game/structures/building_farm.gd"
+const BUILDING_STREET_PATH := "res://scripts/game/structures/building_street.gd"
+const STRUCTURE_PATH := "res://scripts/game/structures/structure.gd"
+
 const SUBJECTS := ["house_pitched", "house_flat", "house_window", "house_door", "barracks", "factory",
 	"research", "medic_tent", "bunker", "bunker_rebel", "fob", "town", "watchtower", "low_wall_stone",
 	"low_wall_brick", "tall_wall", "bridge", "dock"]
@@ -260,7 +264,7 @@ func _subject(kind: String) -> Node3D:
 		"church", "church_open":
 			# the parish church as the town builds it (where Structure has one);
 			# open, its roofs off, as when men are inside
-			if (load("res://scripts/game/structures/structure.gd") as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
+			if not _church_api().is_empty():
 				return _church(kind == "church")
 			return Node3D.new()
 		"roofscape":
@@ -341,7 +345,7 @@ func _subject(kind: String) -> Node3D:
 			var k := BuildingKit.nodes(kit_root, rng)
 			k.box(Vector3(17.0, 0.12, 6.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
 			if ResourceLoader.exists("res://scripts/game/structures/building_street.gd"):
-				var street: Variant = load("res://scripts/game/structures/building_street.gd")
+				var street: Variant = load(BUILDING_STREET_PATH)
 				street.call("hoarding", k.at_point(Vector3(-5.0, 0, 2.0)), 5.6, rng)
 				street.call("phone_box", k.at_point(Vector3(0.0, 0, 1.6)), Color(0.7, 0.1, 0.08), rng)
 				street.call("post_box", k.at_point(Vector3(1.6, 0, 0.6)))
@@ -458,7 +462,7 @@ func _subject(kind: String) -> Node3D:
 			var yard := Node3D.new()
 			if not ResourceLoader.exists("res://scripts/game/structures/building_farm.gd"):
 				return yard
-			var farm: GDScript = load("res://scripts/game/structures/building_farm.gd")
+			var farm: GDScript = load(BUILDING_FARM_PATH)
 			var r := RandomNumberGenerator.new()
 			r.seed = 5
 			var fk := BuildingKit.nodes(yard, r)
@@ -483,7 +487,7 @@ func _subject(kind: String) -> Node3D:
 			prng.seed = 4
 			var pk := BuildingKit.nodes(pieces, prng)
 			pk.box(Vector3(17.0, 0.12, 8.0), Vector3(0, -0.06, 0), "pavement", Color(0.62, 0.6, 0.56))
-			var bs: GDScript = load("res://scripts/game/structures/building_street.gd")
+			var bs: GDScript = load(BUILDING_STREET_PATH)
 			if bs.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "fountain"):
 				bs.call("fountain", pk.at_point(Vector3(-5.0, 0, 0.5)))
 				bs.call("bus_shelter", pk.at_point(Vector3(2.0, 0, 1.8)), prng)
@@ -496,7 +500,7 @@ func _subject(kind: String) -> Node3D:
 			# round bales as a farm stacks them: straw, and silage in film
 			var row := Node3D.new()
 			if ResourceLoader.exists("res://scripts/game/structures/building_farm.gd"):
-				var farm: GDScript = load("res://scripts/game/structures/building_farm.gd")
+				var farm: GDScript = load(BUILDING_FARM_PATH)
 				for i in 4:
 					var br := RandomNumberGenerator.new()
 					br.seed = 3 + i
@@ -634,7 +638,7 @@ func _rotated(n: Node3D) -> Node3D:
 ## as a shop's (`shop`) where Structure can build one so; before it could, as
 ## it was then.
 func _wall(v: int, sz: Vector3, shut: bool, id: int, dark: bool, shop := false, ends := 0, at := Transform3D.IDENTITY) -> Node3D:
-	var script: Script = load("res://scripts/game/structures/structure.gd")
+	var script: Script = load(STRUCTURE_PATH)
 	for m: Dictionary in script.get_script_method_list():
 		# (and where it will stand, where a build takes that: a ruin lays its
 		# broken brick on the wall photograph's joints in the world)
@@ -658,11 +662,11 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 		[Vector3(-w * 0.5, 0, 0), d - 0.4, PI * 0.5], [Vector3(w * 0.5, 0, 0), d - 0.4, PI * 0.5]]
 	for si in 4:
 		var s: Array = sides[si]
-		var L: float = s[1]
-		var segs := maxi(1, int(round(L / 2.8)))
-		var seg_len := L / segs
+		var length: float = s[1]
+		var segs := maxi(1, int(round(length / 2.8)))
+		var seg_len := length / segs
 		for k in segs:
-			var off := (k + 0.5) * seg_len - L * 0.5
+			var off := (k + 0.5) * seg_len - length * 0.5
 			var lp: Vector3 = s[0] + (Vector3(off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, off))
 			var yaw: float = s[2] + (PI if si == 0 or si == 2 else 0.0)
 			var variant := 0
@@ -713,11 +717,11 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 	var walls: Array = []  # [local position, yaw, length, variant]
 	for si in 4:
 		var s: Array = sides[si]
-		var L: float = s[1]
-		var segs := maxi(1, int(round(L / 2.8)))
-		var seg_len := L / segs
+		var length: float = s[1]
+		var segs := maxi(1, int(round(length / 2.8)))
+		var seg_len := length / segs
 		for k in segs:
-			var off := (k + 0.5) * seg_len - L * 0.5
+			var off := (k + 0.5) * seg_len - length * 0.5
 			var lp: Vector3 = s[0] + (Vector3(off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, off))
 			if si == 1 and k >= k0 and k < k0 + n:
 				lp.z += wd
@@ -747,10 +751,10 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 		for e in 2:
 			var flush := (e == 0 and k0 == 0) or (e == 1 and k0 + n == bays)
 			var z0 := d * 0.5 - 0.2 if flush else d * 0.5 + 0.2
-			var L := d * 0.5 + wd - 0.2 - z0
-			var segs := maxi(1, int(round(L / 2.8)))
+			var length := d * 0.5 + wd - 0.2 - z0
+			var segs := maxi(1, int(round(length / 2.8)))
 			for k in segs:
-				walls.append([Vector3(x0 if e == 0 else x1, 0, z0 + (k + 0.5) * L / segs), PI * 0.5 + (PI if e == 0 else 0.0), L / segs, 1 if (k + e) % 2 == 0 and L / segs > 2.0 else 0])
+				walls.append([Vector3(x0 if e == 0 else x1, 0, z0 + (k + 0.5) * length / segs), PI * 0.5 + (PI if e == 0 else 0.0), length / segs, 1 if (k + e) % 2 == 0 and length / segs > 2.0 else 0])
 		var wc := Vector3((x0 + x1) * 0.5, 0, d * 0.5 + wd * 0.5)
 		var wf := Structure.preview_model("floor", -1, 0, Vector3(x1 - x0, 0.06, wd), false, 8)
 		wf.position = wc
@@ -815,20 +819,34 @@ func _yard(root: Node3D, w: float, d: float) -> void:
 	Mats.merge_static(root)
 
 
+## Where the church's plan lives and what it's called there: ChurchModel's,
+## or (an older checkout) Structure's; {} where there's none.
+func _church_api() -> Dictionary:
+	if ResourceLoader.exists("res://scripts/game/structures/church_model.gd"):
+		return {"script": load("res://scripts/game/structures/church_model.gd"), "tower": "TOWER", "tower_h": "TOWER_H", "chancel": "CHANCEL",
+			"porch_size": "PORCH", "walls": "walls", "porch": "porch_plan"}
+	var old: Script = load(STRUCTURE_PATH)
+	if old.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
+		return {"script": old, "tower": "CHURCH_TOWER", "tower_h": "CHURCH_TOWER_H", "chancel": "CHURCH_CHANCEL",
+			"porch_size": "CHURCH_PORCH", "walls": "church_walls", "porch": "church_porch"}
+	return {}
+
+
 ## The parish church as MapGen._church lays it out (its tower to -z): the
 ## tower, then the nave and the chancel, each a floor, its walls and its roof,
 ## and the south porch's dwarf walls.
 func _church(roofed := true) -> Node3D:
 	var root := Node3D.new()
-	var script: Script = load("res://scripts/game/structures/structure.gd")
+	var api := _church_api()
+	var script: Script = api.script
 	var consts := script.get_script_constant_map()
-	var tw: float = consts["CHURCH_TOWER"]
-	var cl: float = consts["CHURCH_CHANCEL"]
+	var tw: float = consts[api.tower]
+	var cl: float = consts[api.chancel]
 	var ci := BuildingMaterials.HOUSE.find("church")
 	var size := Vector3(8.0, 6.5, 23.0)
 	var z0 := -size.z * 0.5
 	var nl := size.z - tw - cl
-	var tower := Structure.preview_model("church", -1, ci, Vector3(tw, consts["CHURCH_TOWER_H"], tw), false, 1)
+	var tower := Structure.preview_model("church", -1, ci, Vector3(tw, consts[api.tower_h], tw), false, 1)
 	tower.position.z = z0 + tw * 0.5
 	root.add_child(tower)
 	var id := 400
@@ -837,16 +855,16 @@ func _church(roofed := true) -> Node3D:
 		var fl := Structure.preview_model("floor", -1, 3, Vector3(body[1], 0.06, body[2]), false, id)
 		fl.position = bc
 		root.add_child(fl)
-		for e: Array in script.call("church_walls", body[1], body[2], body[4]):
+		for e: Array in script.call(api.walls, body[1], body[2], body[4]):
 			id += 1
 			var p: Vector2 = e[0]
 			var wall := Structure.preview_model("house_wall", -1, e[3], Vector3(e[2], float(ci), 0.4), int(e[3]) == 2, id)
 			wall.position = bc + Vector3(p.x, 0, p.y)
 			wall.rotation.y = e[1]
 			root.add_child(wall)
-			var porch: Array = script.call("church_porch", e)
+			var porch: Array = script.call(api.porch, e)
 			if not porch.is_empty():
-				var pd: Vector2 = consts["CHURCH_PORCH"]
+				var pd: Vector2 = consts[api.porch_size]
 				for sx: float in [-1.0, 1.0]:
 					var q: Vector2 = porch[0]
 					var dwarf := Structure.preview_model("low_wall", -1, 0, Vector3(pd.y, 0.9, 0.5), false, id + 90 + int(sx))

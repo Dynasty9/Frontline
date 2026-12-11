@@ -28,9 +28,9 @@ var _vs := Vector2.ONE
 func click(at: Vector2) -> bool:
 	if not is_visible_in_tree():
 		return false
-	for c in chips:
+	for c: Variant in chips:
 		if (c[0] as Rect2).has_point(at):
-			var p = hud.world.coop.peers.get(int(c[1]))
+			var p: Variant = hud.world.coop.peers.get(int(c[1]))
 			if p:
 				hud.world.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
 				Sfx.ui("click")
@@ -54,16 +54,16 @@ func _draw() -> void:
 	var dbg := OS.has_environment("FL_DEBUG_COOP")
 	var tp := t0
 	if showing:
-		for p in all:
+		for p: Variant in all:
 			if p.peer != w.cam.shadow:
 				_view_frame(cam, vs, p)
 		if dbg:
 			tp = _mk("coop views", tp)
-		for p in all:
+		for p: Variant in all:
 			_selection(cam, p)
 		if dbg:
 			tp = _mk("coop selection", tp)
-		for p in all:
+		for p: Variant in all:
 			_intent(cam, p)
 		if dbg:
 			tp = _mk("coop intents", tp)
@@ -74,9 +74,9 @@ func _draw() -> void:
 	if dbg:
 		tp = _mk("coop pings", tp)
 	if showing:
-		for p in all:
+		for p: Variant in all:
 			_cursor(cam, vs, p)
-		for p in all:
+		for p: Variant in all:
 			_edge_chip(cam, vs, p)
 		if dbg:
 			tp = _mk("coop cursors", tp)
@@ -199,7 +199,7 @@ func _ground_disc(cam: Camera3D, c: Vector3, r: float, col: Color, alpha: float)
 ## A shape on the ground, filled faintly and outlined. False if it couldn't be drawn.
 func _ground_poly(cam: Camera3D, pts3: Array, col: Color, a: float, fill := 0.16) -> bool:
 	var pts := PackedVector2Array()
-	for p in pts3:
+	for p: Variant in pts3:
 		var sp := _gp(cam, p)
 		if sp == Vector2.INF:
 			return false
@@ -365,7 +365,7 @@ func _edge_chip(cam: Camera3D, vs: Vector2, p: CoCommand.Presence) -> void:
 	# markers for several commanders the same way: stack them along the edge
 	for i in 6:
 		var hit := false
-		for q in _taken:
+		for q: Variant in _taken:
 			if (q as Rect2).grow(3.0).intersects(r):
 				hit = true
 				break
@@ -440,7 +440,7 @@ func _cursor(cam: Camera3D, vs: Vector2, p: CoCommand.Presence) -> void:
 	var a := 1.0 if p.idle < 20 else 0.5
 	var pts := PackedVector2Array()
 	var sh := PackedVector2Array()
-	for v in ARROW:
+	for v: Variant in ARROW:
 		pts.append(sp + v)
 		sh.append(sp + v * 1.12 + Vector2(-0.6, 0.4))
 	MapSymbols.poly(self, sh, Color(0, 0, 0, 0.55 * a))
@@ -470,7 +470,7 @@ func _selection(cam: Camera3D, p: CoCommand.Presence) -> void:
 			continue
 		var c: Vector3 = g["c"]
 		var r := 3.0
-		for s in g["mem"]:
+		for s: Variant in g["mem"]:
 			if s.life == Soldier.Life.ALIVE:
 				r = maxf(r, Defs.flat(s.position - c).length() + 2.4)
 				if close and s.visible and not s.selected:
@@ -479,19 +479,19 @@ func _selection(cam: Camera3D, p: CoCommand.Presence) -> void:
 		if top != Vector2.INF and tags:
 			_badge(top + Vector2(0, -2), p.peer, 9.0, 0.95)
 	for id in p.veh:
-		var v = w.entity(id)
+		var v := w.entity(id)
 		if v is Vehicle and v.visible and not v.gone:
 			var top2 := _ring(cam, v.position, 5.5, col, 0.45, true, 32, 1.3, false)
 			if top2 != Vector2.INF and tags:
 				_badge(top2 + Vector2(0, -2), p.peer, 9.0, 0.95)
 	if p.unit != 0:
-		var u = w.entity(p.unit)
+		var u := w.entity(p.unit)
 		if u is Soldier and u.visible:
 			var top3 := _ring(cam, u.position, 1.4, col, 0.55, false, 20, 1.3, false)
 			if top3 != Vector2.INF:
 				_badge(top3 + Vector2(0, -12), p.peer, 8.0, 0.95)
 	if p.st != 0:
-		var st = w.entity(p.st)
+		var st := w.entity(p.st)
 		if st is Structure and st.visible:
 			_ring(cam, st.position, maxf(3.0, st.radius + 1.0), col, 0.4, true, 36, 1.3, false)
 
@@ -515,10 +515,10 @@ func _intent(cam: Camera3D, p: CoCommand.Presence) -> void:
 				var hw := sz.y * 0.5 + (TrenchNet.HALF_W if p.kind == "trench" else 0.0)
 				_ground_poly(cam, [p.s_b + side * hw, p.s_a + side * hw, p.s_a - side * hw, p.s_b - side * hw], col, 1.0, 0.2)
 				# a tick at each length of it, as it will be built
-				var L := Defs.flat(p.s_a - p.s_b).length()
+				var span := Defs.flat(p.s_a - p.s_b).length()
 				var seg := maxf(1.0, sz.x)
 				var k := seg
-				while k < L - 0.5:
+				while k < span - 0.5:
 					var q := p.s_b + dir * k
 					var t0 := _gp(cam, q + side * hw)
 					var t1 := _gp(cam, q - side * hw)
@@ -619,7 +619,7 @@ func _sel_centre(p: CoCommand.Presence) -> Vector3:
 			c += g["c"]
 			n += 1
 	for id in p.veh:
-		var v = hud.world.entity(id)
+		var v := hud.world.entity(id)
 		if v is Vehicle and not v.gone:
 			c += v.position
 			n += 1
@@ -670,7 +670,7 @@ func _ping_badge(c: Vector2, kind: String, ring: Color, mark: Color, r: float, a
 func _pings(cam: Camera3D, vs: Vector2, co: CoCommand) -> void:
 	var w := hud.world
 	var now := Time.get_ticks_msec()
-	for pg in co.pings:
+	for pg: Variant in co.pings:
 		var age := (now - int(pg.born)) / 1000.0
 		var fade := clampf((float(pg.life) - age) / 1.5, 0.0, 1.0) * clampf(age * 8.0, 0.0, 1.0)
 		if fade <= 0.01:
@@ -727,7 +727,7 @@ func _pings(cam: Camera3D, vs: Vector2, co: CoCommand) -> void:
 func _sketches(cam: Camera3D, co: CoCommand) -> void:
 	var w := hud.world
 	var now := Time.get_ticks_msec()
-	for sk in co.sketches:
+	for sk: Variant in co.sketches:
 		var age := (now - int(sk.born)) / 1000.0
 		var fade := clampf((CoCommand.SKETCH_LIFE - age) / 2.5, 0.0, 1.0)
 		var mine: bool = sk.peer == w.local_peer
@@ -755,7 +755,7 @@ func _stroke(cam: Camera3D, pts: PackedVector3Array, col: Color, a: float, grow:
 		cur.append(sp)
 	if cur.size() > 1:
 		runs.append(cur)
-	for r in runs:
+	for r: Variant in runs:
 		draw_polyline(r, _a(col, 0.16 * a), 11.0, true)
 		draw_polyline(r, Color(0, 0, 0, 0.45 * a), 6.5, true)
 		draw_polyline(r, _a(col, a), 3.5, true)

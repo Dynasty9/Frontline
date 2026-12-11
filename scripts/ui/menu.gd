@@ -2443,7 +2443,9 @@ func _ins_tile(e: Dictionary) -> Button:
 	b.pressed.connect(func() -> void: _pick_insignia(id))
 	# detail is one hover away (docs/UI.md): the name and how it's had, in the foot
 	b.mouse_entered.connect(func() -> void: _ins_hover(id))
-	b.mouse_exited.connect(func() -> void: if _ins_msg.get_meta("hover", "") == id: _ins_msg.text = "")
+	b.mouse_exited.connect(func() -> void:
+		if _ins_msg.get_meta("hover", "") == id:
+			_ins_msg.text = "")
 	_ins_tiles[id] = b
 	_ins_load.append(id)
 	return b

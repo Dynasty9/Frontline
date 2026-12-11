@@ -80,7 +80,7 @@ static func _poll() -> void:
 		if node == null or not node.is_inside_tree():
 			continue
 		var originals: Array = []
-		for o in job[2]:
+		for o: Variant in job[2]:
 			if is_instance_valid(o) and (o as Node).get_parent() == node:
 				originals.append(o)
 		if originals.size() == (job[2] as Array).size():

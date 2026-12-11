@@ -4730,10 +4730,10 @@ func health_frac() -> float:
 # --- view --------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("vehicles", _t0)
+		world.vp("vehicles", t0)
 
 
 func _view_process(dt: float) -> void:

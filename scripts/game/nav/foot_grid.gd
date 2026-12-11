@@ -62,7 +62,7 @@ func kind_at(p: Vector3) -> int:
 
 
 func walkable(p: Vector3) -> bool:
-	var water = terrain.world.water
+	var water: Variant = terrain.world.water
 	return kind_at(p) != Nav.SOLID and (not water or not water.too_deep(p))
 
 
@@ -75,8 +75,8 @@ func _fill(sx: int, sz: int) -> void:
 	var z0 := sz << SHIFT
 	var x1 := mini(x0 + T, n) - 1
 	var z1 := mini(z0 + T, n) - 1
-	var world = terrain.world
-	var water = world.water
+	var world: Variant = terrain.world
+	var water: Variant = world.water
 	var slopes := terrain.slopes
 	for z in range(z0, z1 + 1):
 		for x in range(x0, x1 + 1):
@@ -88,7 +88,7 @@ func _fill(sx: int, sz: int) -> void:
 				k = Nav.SOLID
 			kinds[idx] = k
 	var mid := Vector3((x0 + x1 + 1) * 0.5 - h, 0.0, (z0 + z1 + 1) * 0.5 - h)
-	for st in world.structures_near(mid, T * 0.75 + Nav.PAD_INF):
+	for st: Variant in world.structures_near(mid, T * 0.75 + Nav.PAD_INF):
 		for part: Dictionary in st.nav_parts():
 			var ik: int = part.i
 			if ik == Nav.FREE:
@@ -112,7 +112,7 @@ func _fill(sx: int, sz: int) -> void:
 ## Nav.nearest_walkable, for a man on foot.
 func nearest_walkable(p: Vector3) -> Vector3:
 	var c := cell_of(p)
-	var water = terrain.world.water
+	var water: Variant = terrain.world.water
 	var deep: bool = water != null and water.too_deep(p)
 	if not deep and _kind(c.x, c.y) != Nav.SOLID:
 		return p
@@ -120,7 +120,7 @@ func nearest_walkable(p: Vector3) -> Vector3:
 
 
 func _nearest_free(c: Vector2i, radius: int) -> Vector2i:
-	var water = terrain.world.water
+	var water: Variant = terrain.world.water
 	for r in range(1, radius + 1):
 		for dx in range(-r, r + 1):
 			for dz: int in [-r, r]:
@@ -140,7 +140,7 @@ func _nearest_free(c: Vector2i, radius: int) -> Vector2i:
 func _line_free(a: Vector3, b: Vector3, _vehicle := false, _tracks := false) -> bool:
 	var d := b - a
 	var steps := int(d.length() / 0.5) + 1
-	var water = terrain.world.water
+	var water: Variant = terrain.world.water
 	var mind_trench: bool = terrain.trench[terrain.idx_of(a)] > 0 and terrain.trench[terrain.idx_of(b)] > 0
 	var previous := cell_of(a)
 	var previous_point := a

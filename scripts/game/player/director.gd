@@ -95,10 +95,10 @@ func _real_dt(scaled: float) -> float:
 
 
 func _process(_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	if world:
-		world.vp("director", _t0)
+		world.vp("director", t0)
 
 
 func _view_process(scaled_dt: float) -> void:
@@ -127,7 +127,7 @@ func _pick_shot() -> void:
 	_zoom = randf_range(24.0, 48.0)
 	var now := Time.get_ticks_msec() / 1000.0
 	var live := []
-	for h in hot:
+	for h: Variant in hot:
 		if now - float(h[2]) < 10.0:
 			live.append(h)
 	hot = live
@@ -150,7 +150,7 @@ func _pick_shot() -> void:
 	for i in mini(live.size(), 60):
 		var c: Array = live[randi() % live.size()]
 		var sc := 0.0
-		for h in live:
+		for h: Variant in live:
 			var d := Defs.flat(h[0] - c[0]).length()
 			if d < 25.0:
 				sc += float(h[1]) * (1.0 - d / 25.0) * (1.0 - (now - float(h[2])) / 10.0)

@@ -303,7 +303,7 @@ func _save_rejoin() -> void:
 	if _rejoin_path == "":
 		return
 	var cf := ConfigFile.new()
-	for k in rejoin:
+	for k: Variant in rejoin:
 		cf.set_value("rejoin", k, rejoin[k])
 	cf.save(_rejoin_path)
 
@@ -499,7 +499,7 @@ func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := 
 		# the same player connecting again while we still hold their old link:
 		# it died without a word (a crash, a pulled cable) and ENet won't notice
 		# for a minute or more, so let it go now
-		for pid in _tokens.keys():
+		for pid: Variant in _tokens.keys():
 			if _tokens[pid] == tok and int(pid) != id:
 				_drop_stale(int(pid))
 		_tokens[id] = tok
@@ -510,7 +510,7 @@ func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := 
 		var was: Dictionary = away[tok]
 		away.erase(tok)
 		var col := int(was.col)
-		for pid in players:
+		for pid: Variant in players:
 			if col < 0 or int(players[pid].get("col", -1)) == col:
 				col = _free_color()
 				break
@@ -561,7 +561,7 @@ func _unique_name(pname: String) -> String:
 	if base == "":
 		base = "Player"
 	var taken := {}
-	for pid in players:
+	for pid: Variant in players:
 		taken[String(players[pid].name).to_lower()] = true
 	var out := base
 	var n := 2
@@ -631,7 +631,7 @@ func set_password(pw: String) -> void:
 
 ## (the host's game, its battle's simulation not yet joined: LocalServer.relay)
 ## A lobby choice held until it has (_check_rights). True when held.
-func _held(key: String, value) -> bool:
+func _held(key: String, value: Variant) -> bool:
 	if not LocalServer.relaying or _host_rights:
 		return false
 	if key == "lobby":
@@ -704,7 +704,7 @@ func _pick_join_team() -> int:
 	if locked_side() >= 0:
 		return locked_side()
 	var n := [0, 0]
-	for pid in players:
+	for pid: Variant in players:
 		var t := int(players[pid].team)
 		if t >= 0:
 			n[t] += 1
@@ -744,7 +744,7 @@ func _sync_to_players(skip: int) -> void:
 	else:
 		settings.erase("countdown")
 	var n := _arriving.size()
-	for pid in players:
+	for pid: Variant in players:
 		if pid != 1 and pid != skip:
 			_sync_lobby.rpc_id(pid, players, settings, n, in_game)
 	_sync_lobby(players, settings, n, in_game)
@@ -891,7 +891,7 @@ func configure(values: Dictionary) -> void:
 	_broadcast_lobby()
 
 
-func set_setting(key: String, value) -> void:
+func set_setting(key: String, value: Variant) -> void:
 	if _held("lobby", {key: value}) or _ask_host("set_setting", [key, value]):
 		return
 	if not multiplayer.is_server():
@@ -920,7 +920,7 @@ func _chat_up(text: String) -> void:
 
 ## The host tells everyone in the lobby (system: a join, a leave, not chat).
 func _announce(text: String, system: bool) -> void:
-	for pid in players:
+	for pid: Variant in players:
 		if pid != 1:
 			_lobby_msg.rpc_id(pid, text, system)
 	_lobby_msg(text, system)
@@ -987,7 +987,7 @@ func start_game() -> void:
 	s["players"] = players.duplicate(true)
 	away.clear()
 	# to the players: anyone still at the door gets the game when they're let in
-	for pid in players:
+	for pid: Variant in players:
 		if pid != 1:
 			_start.rpc_id(pid, s)
 	_start(s)

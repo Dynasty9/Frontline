@@ -168,12 +168,12 @@ func _draw_overlay() -> void:
 	var parts := [["game logic (simulation)", sim_ms, Color(1.0, 0.75, 0.35)], ["game view scripts", view_ms, Color(0.4, 0.75, 1.0)],
 		["render CPU", cpu_ms, Color(0.75, 0.55, 1.0)], ["engine / sync / idle", other, Color(0.45, 0.45, 0.45)]]
 	var total := 0.0
-	for pt in parts:
+	for pt: Variant in parts:
 		total += float(pt[1])
 	var bw := 310.0
 	var bx := x
 	var factor := bw / maxf(maxf(total, ft), 16.7)
-	for pt in parts:
+	for pt: Variant in parts:
 		var w2: float = float(pt[1]) * factor
 		canvas.draw_rect(Rect2(bx, y, w2, 10), pt[2])
 		bx += w2
@@ -181,7 +181,7 @@ func _draw_overlay() -> void:
 	# GPU runs alongside the CPU: separate bar on the same scale
 	canvas.draw_rect(Rect2(x, y + 13, gpu_ms * factor, 6), Color(0.45, 1.0, 0.6))
 	y += 36
-	for pt in parts:
+	for pt: Variant in parts:
 		canvas.draw_rect(Rect2(x, y - 9, 9, 9), pt[2])
 		_text(Vector2(x + 14, y), "%s  %.2f ms" % [pt[0], pt[1]], Color(0.9, 0.9, 0.85), 12)
 		y += 16
@@ -220,8 +220,8 @@ func _draw_overlay() -> void:
 		_text(Vector2(x, y), "SIMULATION (host) ms per tick", Color(1.0, 0.85, 0.5), 12)
 		y += 16
 		var keys: Array = w.prof.keys()
-		keys.sort_custom(func(a, b) -> bool: return float(w.prof[a]) > float(w.prof[b]))
-		for k in keys:
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return float(w.prof[a]) > float(w.prof[b]))
+		for k: Variant in keys:
 			var ms: float = w.prof[k]
 			canvas.draw_rect(Rect2(x + 150, y - 9, minf(100.0, ms * 40.0), 8), Color(1.0, 0.75, 0.35, 0.8))
 			_text(Vector2(x, y), "%s" % k, Color(0.85, 0.85, 0.8), 12)
@@ -233,9 +233,9 @@ func _draw_overlay() -> void:
 	_text(Vector2(vx, y), "VIEW scripts ms per frame", Color(0.55, 0.85, 1.0), 12)
 	y += 16
 	var vkeys := view_avg.keys()
-	vkeys.sort_custom(func(a, b) -> bool: return float(view_avg[a]) > float(view_avg[b]))
+	vkeys.sort_custom(func(a: Variant, b: Variant) -> bool: return float(view_avg[a]) > float(view_avg[b]))
 	var vsum := 0.0
-	for k in vkeys:
+	for k: Variant in vkeys:
 		var ms2: float = view_avg[k]
 		vsum += ms2
 		canvas.draw_rect(Rect2(vx + 150, y - 9, minf(110.0, ms2 * 25.0), 8), Color(0.45, 0.75, 1.0, 0.8))
@@ -246,7 +246,7 @@ func _draw_overlay() -> void:
 	_text(Vector2(vx + 105, y), "%.2f" % vsum, Color(1, 1, 1, 0.9), 12)
 	y = maxf(y + 15, y1) + 6
 	var alive := 0
-	for s in w.soldiers:
+	for s: Variant in w.soldiers:
 		if s.life == s.Life.ALIVE:
 			alive += 1
 	_text(Vector2(x, y), "entities %d  (soldiers %d alive / %d, vehicles %d, structures %d, projectiles %d)" % [w.entities.size(), alive, w.soldiers.size(), w.vehicles.size(), w.structures.size(), w.projectiles.size()], Color(0.85, 0.85, 0.8), 11)

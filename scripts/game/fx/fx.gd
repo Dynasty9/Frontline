@@ -851,7 +851,7 @@ func _debris(p: Vector3, col: Color, n: int) -> void:
 func _tree_fall(p: Vector3, yaw: float, id: int, v: int) -> void:
 	var n := Node3D.new()
 	add_child(n)
-	Structure.tree_model(n, id, v)
+	TreeModels.tree_model(n, id, v)
 	var dir := Defs.dir_of(yaw)
 	if world.phys:
 		var k := 0.62 if (v & 15) == 1 else 1.0
@@ -867,10 +867,10 @@ var _later: Array = []  # [when, event, bus]: bursts still waiting for their rou
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("fx", _t0)
+		world.vp("fx", t0)
 
 
 func _view_process(dt: float) -> void:

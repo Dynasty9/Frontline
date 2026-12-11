@@ -60,7 +60,7 @@ static func ground(mg: MapGen) -> void:
 	var f1 := mg._spawn("fob", Vector3(-150, 0, -(h - 40.0)), PI, 1, {"sname": r.next_fob_name(1), "supply": 0.0})
 	r.register_start_fob(f0)
 	r.register_start_fob(f1)
-	for st in [d0, d1, f0, f1]:
+	for st: Variant in [d0, d1, f0, f1]:
 		st.seen_mask = 3
 	mg._spawn("barracks", BARRACKS, 0.0, 0)
 	# the lane itself, from one end of the map to the other: past the end of
@@ -236,7 +236,7 @@ func _fighter_cell(d: MissionDirector, n: int, around: Vector3, first: Vector3, 
 ## The player's own squads (his and any co-commander's), in the world's order.
 func _my_squads(d: MissionDirector) -> Array:
 	var out := []
-	for sq in d.world.squads.values():
+	for sq: Variant in d.world.squads.values():
 		if sq.team == d.side and sq.owner in d.owners:
 			out.append(sq)
 	return out

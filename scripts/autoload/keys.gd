@@ -219,7 +219,7 @@ var _info := {}  # id -> its row in ACTIONS
 
 
 func _ready() -> void:
-	for a in ACTIONS:
+	for a: Variant in ACTIONS:
 		_info[a[0]] = a
 	reset_all(false)
 	_load()
@@ -275,7 +275,7 @@ func reset(id: String) -> void:
 
 
 func reset_all(persist := true) -> void:
-	for a in ACTIONS:
+	for a: Variant in ACTIONS:
 		binds[a[0]] = [int(a[4]), int(a[5])]
 	if persist:
 		save()
@@ -288,7 +288,7 @@ func clashes(id: String, code: int) -> Array:
 	if code == NONE or not _info.has(id):
 		return out
 	var ctx := String(_info[id][3])
-	for a in ACTIONS:
+	for a: Variant in ACTIONS:
 		var other: String = a[0]
 		if other == id or not _clash_ctx(ctx, String(a[3])):
 			continue
@@ -355,9 +355,9 @@ static func _own_mask(key: int) -> int:
 func action_for(ev: InputEvent, ids: Array) -> String:
 	var best := ""
 	var bq := 0
-	for id in ids:
+	for id: Variant in ids:
 		var b: Array = binds.get(id, [])
-		for code in b:
+		for code: Variant in b:
 			var q := quality(ev, int(code))
 			if q > bq:
 				bq = q
@@ -372,7 +372,7 @@ func is_event(ev: InputEvent, id: String) -> bool:
 
 ## Whether an action's key (or button) is held down now, with its modifiers.
 func held(id: String) -> bool:
-	for code in binds.get(id, []):
+	for code: Variant in binds.get(id, []):
 		var c := int(code)
 		if c == NONE:
 			continue
@@ -508,7 +508,7 @@ func save() -> void:
 	if Settings.no_save:
 		return
 	var cf := ConfigFile.new()
-	for a in ACTIONS:
+	for a: Variant in ACTIONS:
 		if not is_default(a[0]):
 			cf.set_value("keys", a[0], binds[a[0]])
 	cf.save(PATH)
@@ -519,6 +519,6 @@ func _load() -> void:
 	if cf.load(PATH) != OK:
 		return
 	for id in (cf.get_section_keys("keys") if cf.has_section("keys") else PackedStringArray()):
-		var v = cf.get_value("keys", id)
+		var v: Variant = cf.get_value("keys", id)
 		if _info.has(id) and v is Array and (v as Array).size() == 2:
 			binds[id] = [int(v[0]), int(v[1])]

@@ -388,10 +388,10 @@ func read_state(b: StreamPeerBuffer) -> void:
 # --- view ---------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("pets", _t0)
+		world.vp("pets", t0)
 
 
 func _view_process(dt: float) -> void:
@@ -447,7 +447,7 @@ static func populate(w: World) -> void:
 	r.seed = int(w.settings.get("seed", 1)) * 7349 + 101
 	var keep := w.next_eid
 	var n := 0
-	for tn in w.rules.town_list:
+	for tn: Variant in w.rules.town_list:
 		if not is_instance_valid(tn) or tn.gone:
 			continue
 		var c: Vector3 = tn.zone_c if tn.zone_c != Vector3.INF else tn.position

@@ -165,15 +165,8 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 		var ar := clampf(a.dot(right), -side, side)
 		target_pitch = -atan(af / G)
 		target_roll = -atan(ar / G)
-		# no big flare close to the ground: the tail would strike it
-		var tail_room := clampf((agl - 0.6) / float(s.tail), 0.0, 1.0)
-		target_pitch = minf(target_pitch, maxf(0.06, asin(tail_room)))
-	var p := VehicleMotion.slew(pitch, pitch_rate, target_pitch, cyclic, cyclic * 3.5, dt, false)
-	pitch = p.x
-	pitch_rate = p.y
-	var r := VehicleMotion.slew(roll, roll_rate, target_roll, cyclic * 1.5, cyclic * 5.0, dt, false)
-	roll = r.x
-	roll_rate = r.y
+		target_pitch = _tail_clear(target_pitch, agl)
+	_tilt_disc(target_pitch, target_roll, cyclic, dt)
 	# The tilt of the disc is what moves her (the collective holds her up).
 	var acceleration := fwd * (-G * tan(pitch)) + right * (-G * tan(roll)) - vel * (drag * spd)
 	vel = Vector3.ZERO if on_gear else vel + acceleration * dt
@@ -195,10 +188,7 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 	v.velocity = Vector3(vel.x, vz, vel.z)
 	v.position += v.velocity * dt
 	ground = maxf(0.0, v.world.ground_y(v.position))
-	if v.position.y < ground + 0.15:
-		v.position.y = ground + 0.15
-		v.velocity.y = maxf(0.0, v.velocity.y)
-		lift = maxf(0.0, lift)
+	_keep_off_ground(v, ground)
 	# Station keeping: once she's sat over the spot, hold it exactly rather
 	# than creep about it by millimetres.
 	var rest := Defs.flat(goal - v.position)
@@ -208,6 +198,32 @@ func _integrate(v: Vehicle, goal: Vector3, dt: float, face: float) -> void:
 		v.velocity.x = 0.0
 		v.velocity.z = 0.0
 	v.speed = Defs.flat(v.velocity).length()
+
+
+## The rotor disc swung toward the pitch and roll wanted, as fast as the
+## cyclic lets it (the disc's tilt is what moves her).
+func _tilt_disc(target_pitch: float, target_roll: float, cyclic: float, dt: float) -> void:
+	var p := VehicleMotion.slew(pitch, pitch_rate, target_pitch, cyclic, cyclic * 3.5, dt, false)
+	pitch = p.x
+	pitch_rate = p.y
+	var r := VehicleMotion.slew(roll, roll_rate, target_roll, cyclic * 1.5, cyclic * 5.0, dt, false)
+	roll = r.x
+	roll_rate = r.y
+
+
+## No big flare close to the ground: the tail would strike it.
+func _tail_clear(target_pitch: float, agl: float) -> float:
+	var tail_room := clampf((agl - 0.6) / float(_spec.tail), 0.0, 1.0)
+	return minf(target_pitch, maxf(0.06, asin(tail_room)))
+
+
+## Sat on the ground at the lowest (wheels or skids just above it), never
+## sinking into it or still pushing down.
+func _keep_off_ground(v: Vehicle, ground: float) -> void:
+	if v.position.y < ground + 0.15:
+		v.position.y = ground + 0.15
+		v.velocity.y = maxf(0.0, v.velocity.y)
+		lift = maxf(0.0, lift)
 
 
 ## Flown by hand (`PilotInput`): the same airframe with a player's hands on
@@ -275,14 +291,8 @@ func _integrate_manual(v: Vehicle, inp: PilotInput, dt: float) -> void:
 				target_pitch = -atan(clampf(-vel.dot(fwd) * KV, -brake_max, accel_max) / G)
 			if inp.strafe == 0.0:
 				target_roll = -atan(clampf(-vel.dot(right) * KV, -side, side) / G)
-		var tail_room := clampf((agl - 0.6) / float(s.tail), 0.0, 1.0)
-		target_pitch = minf(target_pitch, maxf(0.06, asin(tail_room)))
-	var p := VehicleMotion.slew(pitch, pitch_rate, target_pitch, cyclic, cyclic * 3.5, dt, false)
-	pitch = p.x
-	pitch_rate = p.y
-	var r := VehicleMotion.slew(roll, roll_rate, target_roll, cyclic * 1.5, cyclic * 5.0, dt, false)
-	roll = r.x
-	roll_rate = r.y
+		target_pitch = _tail_clear(target_pitch, agl)
+	_tilt_disc(target_pitch, target_roll, cyclic, dt)
 	var acceleration := fwd * (-G * tan(pitch)) + right * (-G * tan(roll)) - vel * (drag * spd)
 	# (the fin: what she's sliding sideways at speed, the air takes off her)
 	acceleration -= right * (vel.dot(right) * 0.8 * fast)
@@ -316,10 +326,7 @@ func _integrate_manual(v: Vehicle, inp: PilotInput, dt: float) -> void:
 		v.position.y = ceiling
 		v.velocity.y = minf(0.0, v.velocity.y)
 		lift = minf(0.0, lift)
-	if v.position.y < ground + 0.15:
-		v.position.y = ground + 0.15
-		v.velocity.y = maxf(0.0, v.velocity.y)
-		lift = maxf(0.0, lift)
+	_keep_off_ground(v, ground)
 	v.speed = Defs.flat(v.velocity).length()
 
 

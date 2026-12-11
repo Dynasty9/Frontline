@@ -288,7 +288,7 @@ static func view_assets() -> PackedStringArray:
 ## The models the opening convoys take (see build), a piece of one at a time
 ## while the menu is up: six trucks were a second and a half of every
 ## battle's loading screen. Then the shapes the trees come in
-## (Structure.warm_tree_shapes) and the sandbag runs of the Rebels'
+## (TreeModels.warm_tree_shapes) and the sandbag runs of the Rebels'
 ## headquarters (BuildingDepot.warm_bags). True once they're all there.
 static func warm_models(budget_us: int) -> bool:
 	for side in 2:
@@ -296,7 +296,7 @@ static func warm_models(budget_us: int) -> bool:
 	VehicleModels.step_spares(budget_us)
 	if not VehicleModels.spares_ready():
 		return false
-	if not Structure.warm_tree_shapes(budget_us):
+	if not TreeModels.warm_tree_shapes(budget_us):
 		return false
 	if not BuildingDepot.warm_bags():
 		return false
@@ -956,8 +956,8 @@ func _debug_rocket_pass() -> void:
 			var o := at - across * 160.0
 			o.y = ground_y(o) + 3.0
 			var tgt := at + across * 18.0
-			var T := (4.5 if kind != "arty" else 6.0) + 178.0 / float({"arty": 110.0}.get(kind, 60.0))
-			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": T, "thrower": 0})
+			var t_total := (4.5 if kind != "arty" else 6.0) + 178.0 / float({"arty": 110.0}.get(kind, 60.0))
+			spawn("projectile", {"ptype": kind, "team": 0, "pos": o, "origin": o, "target": tgt, "T": t_total, "thrower": 0})
 		"grad":
 			# launched just off to one side, so its burn climbs through the frame
 			var o := at - across * 15.0
@@ -1020,7 +1020,7 @@ func _sweep_graveyard() -> void:
 func _exit_tree() -> void:
 	if orders:
 		orders.end(self, -1)  # (left before the end: the battle stops here)
-	# (the trees' shapes stay for the next battle: Structure.warm_tree_shapes)
+	# (the trees' shapes stay for the next battle: TreeModels.warm_tree_shapes)
 	if _ground_task >= 0:
 		# (left while the ground was still being laid out: it works on this world's maps)
 		WorkerThreadPool.wait_for_task_completion(_ground_task)
@@ -1032,6 +1032,15 @@ func _exit_tree() -> void:
 		if is_instance_valid(it[0]) and not it[0].is_inside_tree():
 			it[0].free()
 	_graveyard.clear()
+	# a squad and the plan it is part of hold each other: let both go
+	for sq: Squad in squads.values():
+		sq.plan = null
+		sq.ambush_plan = null
+	# and the water's rip rap holds the water that holds it (and through it the
+	# ground: the whole battle's maps, kept to the end otherwise)
+	for wm: WaterMap in [water, _ground_water]:
+		if wm != null and wm.riprap != null:
+			wm.riprap.water = null
 
 
 func entity(id: int) -> Entity:
@@ -1071,10 +1080,10 @@ func trench_mount_spot(pos: Vector3, yaw: float) -> Dictionary:
 		var a: Vector3 = Defs.flat(sg[0])
 		var b: Vector3 = Defs.flat(sg[1])
 		var ab := b - a
-		var L := ab.length()
-		if L < 2.0:
+		var span := ab.length()
+		if span < 2.0:
 			continue
-		var t := clampf((Defs.flat(pos) - a).dot(ab) / (L * L), 1.2 / L, 1.0 - 1.2 / L)
+		var t := clampf((Defs.flat(pos) - a).dot(ab) / (span * span), 1.2 / span, 1.0 - 1.2 / span)
 		var q := a + ab * t
 		var d := Defs.flat(pos - q).length()
 		if d < bd:
@@ -4027,8 +4036,8 @@ func debug_stats() -> String:
 			if v.vkind != "truck":
 				out += "\n   %s%d t%d pos=%s hp=%d track=%s tgt=%s path=%d/%d" % [v.vkind, v.eid, v.team, str(v.position.round()), int(v.hp), str(v.track_broken), v.target.display_name() if v.target and not v.target.gone else "-", v.path_i, v.path.size()]
 		for s in soldiers:
-			out += "
-   %s %s t%d %s pos=%s post=%s cov=%s at=%s h=%.2f m=%d up=%s bl=%s task=%s goal=%s supp=%d ammo=%d hp=%d tgt=%s vis=%d" % [s.utype, s.sname, s.team, Soldier.Life.keys()[s.life], str(s.position.snapped(Vector3.ONE * 0.1)), Soldier.Post.keys()[s.posture], Soldier.Cov.keys()[s.cover_type], str(s.at_cover), s.cover_h, s.cover_mat, str(s.peek_up), str(s.blind), s.task, s.goal_kind, int(s.suppression), s.total_ammo(), int(s.hp), s.target.display_name() if s.target and not s.target.gone else "-", s.vis_targets.size()]
+			out += """
+   %s %s t%d %s pos=%s post=%s cov=%s at=%s h=%.2f m=%d up=%s bl=%s task=%s goal=%s supp=%d ammo=%d hp=%d tgt=%s vis=%d""" % [s.utype, s.sname, s.team, Soldier.Life.keys()[s.life], str(s.position.snapped(Vector3.ONE * 0.1)), Soldier.Post.keys()[s.posture], Soldier.Cov.keys()[s.cover_type], str(s.at_cover), s.cover_h, s.cover_mat, str(s.peek_up), str(s.blind), s.task, s.goal_kind, int(s.suppression), s.total_ammo(), int(s.hp), s.target.display_name() if s.target and not s.target.gone else "-", s.vis_targets.size()]
 	if settings.get("debug_trucks", false):
 		for v in vehicles:
 			if v.vkind == "truck":

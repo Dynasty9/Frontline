@@ -55,28 +55,28 @@ func test_the_menu_gets_a_battles_view_ready() -> void:
 ## a tree planted afterwards is a copy of one of them, the tree it would have
 ## been had its shape been made when it was first wanted.
 func test_the_menu_makes_the_trees_shapes_and_a_battle_copies_them() -> void:
-	Structure.clear_tree_shapes()
+	TreeModels.clear_tree_shapes()
 	var plain := Node3D.new()
-	Structure.tree_model(plain, 4107, 0)
-	var made_for_it := Structure._tree_shapes.size()
+	TreeModels.tree_model(plain, 4107, 0)
+	var made_for_it := TreeModels._tree_shapes.size()
 	eq(made_for_it, 1, "a tree's shape is made when it's first wanted")
-	Structure.clear_tree_shapes()
-	check(not Structure.warm_tree_shapes(0), "one shape a call at least, not all at once")
-	eq(Structure._tree_shapes.size(), 1, "shapes after a call with no time to spare")
+	TreeModels.clear_tree_shapes()
+	check(not TreeModels.warm_tree_shapes(0), "one shape a call at least, not all at once")
+	eq(TreeModels._tree_shapes.size(), 1, "shapes after a call with no time to spare")
 	var calls := 1
-	while not Structure.warm_tree_shapes(2000) and calls < 1000:
+	while not TreeModels.warm_tree_shapes(2000) and calls < 1000:
 		calls += 1
-	var all := Structure.TREE_KINDS.size() * Structure.TREE_SHAPES
-	eq(Structure._tree_shapes.size(), all, "every living shape made")
+	var all := TreeModels.TREE_KINDS.size() * TreeModels.TREE_SHAPES
+	eq(TreeModels._tree_shapes.size(), all, "every living shape made")
 	for id in [4107, 12, 977, 30001]:
 		for kind in 3:
 			var tree := Node3D.new()
-			Structure.tree_model(tree, id, kind)
+			TreeModels.tree_model(tree, id, kind)
 			check(tree.get_child_count() > 0, "a tree has its parts (id %d, kind %d)" % [id, kind])
 			tree.free()
-	eq(Structure._tree_shapes.size(), all, "trees planted after it are copies: no shape made again")
+	eq(TreeModels._tree_shapes.size(), all, "trees planted after it are copies: no shape made again")
 	var warmed := Node3D.new()
-	Structure.tree_model(warmed, 4107, 0)
+	TreeModels.tree_model(warmed, 4107, 0)
 	eq(warmed.get_child_count(), plain.get_child_count(), "the same tree's parts")
 	for i in mini(warmed.get_child_count(), plain.get_child_count()):
 		var a := warmed.get_child(i) as MeshInstance3D
@@ -86,7 +86,7 @@ func test_the_menu_makes_the_trees_shapes_and_a_battle_copies_them() -> void:
 	plain.free()
 	warmed.free()
 	print("VIEW_WARM tree shapes=%d calls=%d" % [all, calls])
-	Structure.clear_tree_shapes()
+	TreeModels.clear_tree_shapes()
 
 
 ## The Rebels' headquarters is walled with runs of sandbags, each run one

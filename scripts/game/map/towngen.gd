@@ -1600,9 +1600,9 @@ func _churchyard(c: Vector3, axis: float, size: Vector3, cr: RandomNumberGenerat
 	_d("path", at.call(0.0, (front + tower) * 0.5), axis, Vector3(2.2, 0, tower - front + 0.3))
 	# A small landing gives the west doorway a readable approach from above.
 	_d("path", at.call(0.0, tower - 0.6), axis, Vector3(3.6, 0, 1.2))
-	var nl := size.z - Structure.CHURCH_TOWER - Structure.CHURCH_CHANCEL
-	var porch_z := tower + Structure.CHURCH_TOWER + nl / maxi(1, int(round(nl / 2.8))) * 0.5
-	var porch_x := -(size.x * 0.5 + 0.2 + Structure.CHURCH_PORCH.y + 0.8)
+	var nl := size.z - ChurchModel.TOWER - ChurchModel.CHANCEL
+	var porch_z := tower + ChurchModel.TOWER + nl / maxi(1, int(round(nl / 2.8))) * 0.5
+	var porch_x := -(size.x * 0.5 + 0.2 + ChurchModel.PORCH.y + 0.8)
 	# (past the conifer at the front corner)
 	var fork := front + 3.4
 	_d("path", at.call(porch_x, (fork - 0.6 + porch_z) * 0.5), axis, Vector3(1.8, 0, porch_z - fork + 0.9))
@@ -1614,7 +1614,7 @@ func _churchyard(c: Vector3, axis: float, size: Vector3, cr: RandomNumberGenerat
 			if cr.randf() < 0.18:
 				continue
 			var gz := -size.z * 0.5 + 2.0 + i * 2.6
-			if side < 0.0 and gz < porch_z + Structure.CHURCH_PORCH.x * 0.5 + 0.8:
+			if side < 0.0 and gz < porch_z + ChurchModel.PORCH.x * 0.5 + 0.8:
 				continue
 			_d("graves", at.call(side * (size.x * 0.5 + 3.4), gz), axis, cr.randi_range(2, 3))
 	_d("graves", at.call(cr.randf_range(-1.0, 1.0), size.z * 0.5 + 1.5), axis, cr.randi_range(4, 6))
@@ -1819,9 +1819,6 @@ func country_power() -> void:
 			if prev != null and (prev[0] as Vector3).distance_to(p) < 46.0:
 				_d("wire", prev[0], prev[1], [p, pole[1]])
 			prev = pole
-	# run the country lines into the town: join each line's last pole outside
-	# town to the nearest town pole
-	pass
 
 
 ## Hedged fields along the roads: a hedge parallel to the road a little way

@@ -59,10 +59,10 @@ func setup() -> void:
 ## footprint of each structure whose middle is in it, as [middle, half size,
 ## yaw, SOURCES kind, a number of its own], and every footprint nearby, which
 ## nothing may land inside.
-static func sources_near(world, cell: Vector2i) -> Array:
+static func sources_near(world: Variant, cell: Vector2i) -> Array:
 	var origin := Vector3(cell.x * Grass.CHUNK, 0, cell.y * Grass.CHUNK)
 	var out := []
-	for st in world.structures_near(origin + Vector3(16, 0, 16), 40.0):
+	for st: Variant in world.structures_near(origin + Vector3(16, 0, 16), 40.0):
 		var source := _source(st)
 		if not source.is_empty():
 			out.append(source)
@@ -71,7 +71,7 @@ static func sources_near(world, cell: Vector2i) -> Array:
 
 ## A structure as a source of debris: [middle, half size, yaw, kind, tone]
 ## (tone: a number of its own, 0..1, for what it's built of), or [] if it sheds none.
-static func _source(st) -> Array:
+static func _source(st: Variant) -> Array:
 	if st.gone or not SOURCES.has(st.skind):
 		return []
 	var kind: int = SOURCES[st.skind]
@@ -89,9 +89,9 @@ static func _source(st) -> Array:
 
 ## Every source's apron, for the ground (main thread): a house's walls lie on
 ## its floor's edge, so the floor stands for them.
-static func aprons(world) -> Array:
+static func aprons(world: Variant) -> Array:
 	var out := []
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if st.skind == StructureKind.HOUSE_WALL:
 			continue
 		var source := _source(st)
@@ -363,7 +363,7 @@ static func _lump() -> ArrayMesh:
 		if p.y < 0.0:
 			p.y *= 0.5  # (a flat bed)
 		st.add_vertex(p)
-	for i in faces:
+	for i: Variant in faces:
 		st.add_index(i)
 	st.generate_normals()
 	return Mats.commit(st)

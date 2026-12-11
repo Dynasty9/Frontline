@@ -192,7 +192,7 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		if hit.is_empty():
 			_blocked_sight.erase(key)
 			return true
-		elif cacheable:
+		if cacheable:
 			var body = hit.collider
 			if not body is StaticBody3D:
 				cacheable = false

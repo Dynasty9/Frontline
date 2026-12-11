@@ -250,7 +250,7 @@ static func _letter(dt: float, first: bool) -> void:
 
 static func _take(out: Array, at_once: bool) -> void:
 	var seen := {}
-	for r in out:
+	for r: Variant in out:
 		var mk: Mark = null
 		for o: Mark in _marks:
 			if o.id == int(r[0]):
@@ -491,7 +491,7 @@ static func _tactics(aspect: float) -> Array:
 			for attempt in 8:
 				g = Vector2(_tact_rng.randf_range(-0.12, aspect * 0.5 - 0.14), _tact_rng.randf_range(-0.36, 0.34))
 				var clear := true
-				for o in placed:
+				for o: Variant in placed:
 					if g.distance_to(o) < 0.24:
 						clear = false
 				if clear:
@@ -538,7 +538,7 @@ func _draw_tactics(ci: Control, vs: Vector2, aspect: float, lean: Vector2, font:
 	var mid := vs * 0.5
 	var acc := UiKit.ACCENT
 	var cam := camera()
-	for ev in _tactics(aspect):
+	for ev: Variant in _tactics(aspect):
 		var g: Vector2 = ev[1]
 		var age: float = ev[2]
 		var p := (g - cam) * zoom + lean

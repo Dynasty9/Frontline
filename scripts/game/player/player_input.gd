@@ -543,10 +543,10 @@ func _end_sketch() -> void:
 	sketch_pts = PackedVector3Array()
 	if world.coop == null:
 		return
-	var L := 0.0
+	var span := 0.0
 	for i in range(1, pts.size()):
-		L += Defs.flat(pts[i] - pts[i - 1]).length()
-	if pts.size() < 2 or L < 3.0:
+		span += Defs.flat(pts[i] - pts[i - 1]).length()
+	if pts.size() < 2 or span < 3.0:
 		if world.hud:
 			world.hud.flash("Hold Alt and drag with the right button to draw for your side")
 		return
@@ -803,7 +803,9 @@ func _pick_structure(screen: Vector2) -> Structure:
 		_ray_q.collision_mask = Defs.L_COVER
 	_ray_q.from = o
 	_ray_q.to = o + d * (t_g + 1.0)
+	var at := Time.get_ticks_usec()
 	var hit3: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(_ray_q)
+	_slow_part("pick ray", at)
 	if not hit3.is_empty() and hit3.collider is Node:
 		var owner_st := (hit3.collider as Node).get_parent() as Structure
 		if owner_st and _pickable(owner_st):
@@ -1447,10 +1449,10 @@ func _marker(p: Vector3, c: Color, radius := 0.8) -> void:
 # --- per frame ----------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("input", _t0)
+		world.vp("input", t0)
 
 
 ## Photo mode puts the commander's hands down (on) and back (off): no clicks
@@ -1461,7 +1463,7 @@ var _suspended := []  # [processing, taking input, [helper, was visible]...]
 
 
 func suspend(on: bool) -> void:
-	if on == not _suspended.is_empty():
+	if on == (not _suspended.is_empty()):
 		return
 	if on:
 		_suspended = [is_processing(), is_processing_unhandled_input(), []]
@@ -1513,6 +1515,16 @@ func _tab_up() -> void:
 		world.hud.toggle_tactical()
 
 
+## FL_DEBUG_INPUT: a part of the frame's input work over 8 ms is printed (the
+## MacBook showed 37-54 ms "input" frames now and then).
+static var _debug_parts := OS.has_environment("FL_DEBUG_INPUT")
+
+
+func _slow_part(what: String, since: int) -> void:
+	if _debug_parts and Time.get_ticks_usec() - since > 8000:
+		print("INPUT slow %s %.1f ms at %.1f s" % [what, (Time.get_ticks_usec() - since) / 1000.0, Time.get_ticks_msec() / 1000.0])
+
+
 func _view_process(dt: float) -> void:
 	if _tab_down >= 0:
 		if not Keys.held("tactical"):
@@ -1530,13 +1542,19 @@ func _view_process(dt: float) -> void:
 			_end_ping()
 		if sketching and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			_end_sketch()
+	var at := Time.get_ticks_usec()
 	_update_selection()
+	_slow_part("selection", at)
 	_prev_t -= dt
 	if _prev_t <= 0.0:
 		_prev_t = 0.05
+		at = Time.get_ticks_usec()
 		_update_preview()
+		_slow_part("preview", at)
+	at = Time.get_ticks_usec()
 	for v in world.vehicles:
 		v.selected = v.eid in sel_vehicles
+	_slow_part("vehicles marked", at)
 	if place_kind != "" and ghost:
 		var gp := world.cam.ground_point(_mouse())
 		gp = TrenchNet.snap_pos(gp) if place_drag else TrenchNet.snap_foot(gp, place_kind, place_yaw)
@@ -1561,7 +1579,9 @@ func _view_process(dt: float) -> void:
 	_hover_t -= dt
 	if _hover_t <= 0.0:
 		_hover_t = 0.1
+		at = Time.get_ticks_usec()
 		hover = pick(_mouse())
+		_slow_part("hover pick", at)
 	for i in range(_markers.size() - 1, -1, -1):
 		var m: Array = _markers[i]
 		m[1] += dt

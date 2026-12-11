@@ -13,7 +13,7 @@ extends RefCounted
 ## bridges over the river, the harbour, the coast and the river itself.
 static func survey(world: World) -> Dictionary:
 	var f := {"town": Vector3.ZERO, "villages": [], "bridges": [], "footbridges": [], "quay": [], "harbour": Vector3.INF, "fords": [], "ponds": []}
-	for kp in world.key_points:
+	for kp: Variant in world.key_points:
 		match String(kp.kind):
 			"town":
 				f.town = kp.pos
@@ -22,7 +22,7 @@ static func survey(world: World) -> Dictionary:
 			"harbour":
 				f.harbour = kp.pos
 	var w: WaterMap = world.water
-	for br in w.bridges:
+	for br: Variant in w.bridges:
 		var a: Vector3 = br[0]
 		var b: Vector3 = br[1]
 		var d := {"a": a, "b": b, "c": (a + b) * 0.5, "dir": Defs.flat(b - a).normalized(), "len": Defs.flat(b - a).length()}
@@ -33,7 +33,7 @@ static func survey(world: World) -> Dictionary:
 		else:
 			f.bridges.append(d)
 	f.fords = w.fords.duplicate()
-	for pd in w.ponds:
+	for pd: Variant in w.ponds:
 		f.ponds.append(pd.c)
 	f["fobs"] = []
 	for st in world.structures:
@@ -41,12 +41,12 @@ static func survey(world: World) -> Dictionary:
 			f.fobs.append(st)
 	if OS.has_environment("FL_DEBUG_MISSION"):
 		print("SURVEY town=%s" % str(f.town.round()))
-		print("SURVEY villages=%s" % str(f.villages.map(func(v): return v.round())))
-		print("SURVEY bridges=%s" % str(f.bridges.map(func(b): return [b.c.round(), b.dir.snapped(Vector3.ONE * 0.01), roundf(b.len)])))
-		print("SURVEY harbour=%s quay=%s" % [str(f.harbour.round()), str(f.quay.map(func(b): return b.c.round()))])
+		print("SURVEY villages=%s" % str(f.villages.map(func(v: Variant) -> Variant: return v.round())))
+		print("SURVEY bridges=%s" % str(f.bridges.map(func(b: Variant) -> Variant: return [b.c.round(), b.dir.snapped(Vector3.ONE * 0.01), roundf(b.len)])))
+		print("SURVEY harbour=%s quay=%s" % [str(f.harbour.round()), str(f.quay.map(func(b: Variant) -> Variant: return b.c.round()))])
 		if not w.coast.is_empty():
-			print("SURVEY coast x: %s" % str([-300, -200, -100, 0, 100, 200, 300].map(func(z): return roundf(w.coast_x(z)))))
-		print("SURVEY fords=%s ponds=%s" % [str(f.fords.map(func(v): return v.round())), str(f.ponds.map(func(v): return v.round()))])
+			print("SURVEY coast x: %s" % str([-300, -200, -100, 0, 100, 200, 300].map(func(z: Variant) -> Variant: return roundf(w.coast_x(z)))))
+		print("SURVEY fords=%s ponds=%s" % [str(f.fords.map(func(v: Variant) -> Variant: return v.round())), str(f.ponds.map(func(v: Variant) -> Variant: return v.round()))])
 	return f
 
 
@@ -69,7 +69,7 @@ var _now := 0.0  # world time, for the above
 
 func setup(d: MissionDirector) -> void:
 	# supply at the players' FOBs pays for the support on call, and nothing else
-	for fb in d.feat.fobs:
+	for fb: Variant in d.feat.fobs:
 		if fb.team == d.side:
 			fb.supply = 0.0
 	match d.key:
@@ -150,7 +150,7 @@ func _done(d: MissionDirector, id: String) -> bool:
 func _nearest(pts: Array, p: Vector3, ok := Callable()) -> Vector3:
 	var best := Vector3.INF
 	var bd := 1e9
-	for q in pts:
+	for q: Variant in pts:
 		if ok.is_valid() and not ok.call(q):
 			continue
 		var dd := Defs.flat(q - p).length()
@@ -165,7 +165,7 @@ func _nearest(pts: Array, p: Vector3, ok := Callable()) -> Vector3:
 func _lane_bridge(f: Dictionary, zs: float) -> Dictionary:
 	var best: Dictionary = f.bridges[0] if not f.bridges.is_empty() else {}
 	var bs := -1e9
-	for b in f.bridges:
+	for b: Variant in f.bridges:
 		var c: Vector3 = b.c
 		var score := c.z * zs - (0.0 if absf(c.z) > 60.0 else 1000.0)
 		if score > bs:
@@ -188,7 +188,7 @@ func _houses(w: World, c: Vector3, r: float, roofed := true) -> Array:
 			if roofed and not roofs.has(Vector2i(roundi(st.position.x * 4.0), roundi(st.position.z * 4.0))):
 				continue
 			out.append(st)
-	out.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - c).length() < Defs.flat(b.position - c).length())
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return Defs.flat(a.position - c).length() < Defs.flat(b.position - c).length())
 	return out
 
 
@@ -196,7 +196,7 @@ func _houses(w: World, c: Vector3, r: float, roofed := true) -> Array:
 func _road_near(w: World, p: Vector3, skip := PackedVector3Array()) -> PackedVector3Array:
 	var best := PackedVector3Array()
 	var bd := 1e9
-	for pl in w.roads[2]:
+	for pl: Variant in w.roads[2]:
 		if not skip.is_empty() and pl == skip:
 			continue
 		for q in (pl as PackedVector3Array):
@@ -235,11 +235,11 @@ func _walk(d: MissionDirector, p: Vector3) -> Vector3:
 ## Squads of the players' force that can take an order (not all riding).
 func _my_squads(d: MissionDirector) -> Array:
 	var out := []
-	for sq in d.world.squads.values():
+	for sq: Variant in d.world.squads.values():
 		if sq.team != d.side or not (sq.owner in d.owners):
 			continue
 		var up := false
-		for m in sq.alive_members():
+		for m: Variant in sq.alive_members():
 			if m.riding == null:
 				up = true
 		if up:
@@ -264,14 +264,14 @@ func _call(d: MissionDirector, kind: String, pos: Vector3) -> void:
 		d.world.rules.call_support(d.owners[0], d.side, kind, pos)
 
 
-func _live(v) -> bool:
+func _live(v: Variant) -> bool:
 	return v != null and is_instance_valid(v) and not v.gone and v.hp > 0.0
 
 
 ## The enemy's support, called in by the mission (it has no commander to).
 func _enemy_support(d: MissionDirector, kind: String, pos: Vector3) -> void:
 	d.world.rules.support_ready[d.foe][kind] = 0.0
-	for fb in d.feat.fobs:
+	for fb: Variant in d.feat.fobs:
 		if fb.team == d.foe:
 			fb.supply = maxf(fb.supply, 400.0)
 	d.world.rules.call_support(d.ai_owner(d.foe), d.foe, kind, pos)
@@ -280,9 +280,9 @@ func _enemy_support(d: MissionDirector, kind: String, pos: Vector3) -> void:
 ## Off-map support for the players: on call now, paid from this much supply.
 func _support(d: MissionDirector, kinds: Array, supply: float) -> void:
 	d.support = kinds
-	for k in kinds:
+	for k: Variant in kinds:
 		d.world.rules.support_ready[d.side][k] = 0.0
-	for fb in d.feat.fobs:
+	for fb: Variant in d.feat.fobs:
 		if fb.team == d.side:
 			fb.supply = supply
 			fb.net_dirty = true
@@ -300,8 +300,8 @@ func _bridgehead(d: MissionDirector) -> void:
 	var c: Vector3 = br.c
 	var east: Vector3 = br.a if br.a.x > br.b.x else br.b
 	var west: Vector3 = br.b if br.a.x > br.b.x else br.a
-	var nv := _nearest(f.villages, c, func(v) -> bool: return v.x > c.x + 30.0)
-	var fv := _nearest(f.villages, c, func(v) -> bool: return v.x < c.x - 30.0)
+	var nv := _nearest(f.villages, c, func(v: Variant) -> bool: return v.x > c.x + 30.0)
+	var fv := _nearest(f.villages, c, func(v: Variant) -> bool: return v.x < c.x - 30.0)
 	var e := Defs.flat(nv - c).normalized()  # from the bridge out through the village: our way in
 	var n := Vector3(-e.z, 0, e.x)
 	var start := nv + e * 125.0
@@ -417,7 +417,7 @@ func _bridgehead_hold(d: MissionDirector) -> void:
 func _bridgehead_mortars(d: MissionDirector) -> void:
 	if _done(d, "spotters"):
 		return
-	for id in d.obj("spotters").eids:
+	for id: Variant in d.obj("spotters").eids:
 		if d.alive(int(id)):
 			_enemy_support(d, "mortars", ctx.east + ctx.e * 10.0)
 			d.world.stat("mission_mortar_salvo")
@@ -427,7 +427,7 @@ func _bridgehead_mortars(d: MissionDirector) -> void:
 
 func _bridgehead_relief(d: MissionDirector) -> void:
 	var can_arrive := false
-	for tank in ctx.relief:
+	for tank: Variant in ctx.relief:
 		if not _live(tank):
 			continue
 		var arrived: bool = Defs.flat(tank.position - ctx.east).length() < 45.0
@@ -463,7 +463,7 @@ func _drive_bridgehead(d: MissionDirector) -> void:
 	elif stage == "hold" and _active(d, "spotters"):
 		_call(d, "artillery", d.obj("spotters").pos)
 	var i := 0
-	for sq in _my_squads(d):
+	for sq: Variant in _my_squads(d):
 		if _once("sq%d" % sq.sid, stage):
 			var p: Vector3 = at + ctx.n * (i % 3 - 1) * 12.0
 			if stage == "hold":
@@ -471,7 +471,7 @@ func _drive_bridgehead(d: MissionDirector) -> void:
 			else:
 				sq.order_assault(p, -ctx.e)
 		i += 1
-	var ifv = ctx.get("ifv")
+	var ifv: Variant = ctx.get("ifv")
 	if _live(ifv) and _once("ifv", stage):
 		ifv.order_assault(at + ctx.e * (14.0 if stage == "hold" else 0.0))
 
@@ -503,7 +503,7 @@ func _beachhead(d: MissionDirector) -> void:
 		# commanders that gave both rifle squads to one and empty boats to the other.
 		var owner := d.next_owner()
 		var rh := d.vehicle("rhib", p, Defs.yaw_of(Defs.flat(beach - p)), d.side, owner)
-		for kind in loads[i]:
+		for kind: Variant in loads[i]:
 			var sq := w.rules.spawn_squad(kind, d.side, owner, w.nav.nearest_walkable(_walk(d, beach)))
 			for m in sq.members:
 				rh.board(m)
@@ -521,7 +521,7 @@ func _beachhead(d: MissionDirector) -> void:
 		mgen_sandbags(d, post + Vector3(2, 0, (k - 1) * 4.4) + Vector3(0, 0, 2))
 	d.enemy("fighter_cell", h + inland * 14.0 + Vector3(0, 0, 10)).order_defend(h + inland * 12.0, -inland)
 	var aa := []
-	for p in [h + inland * 26.0 + Vector3(0, 0, 30), h + inland * 30.0 + Vector3(0, 0, -24)]:
+	for p: Variant in [h + inland * 26.0 + Vector3(0, 0, 30), h + inland * 30.0 + Vector3(0, 0, -24)]:
 		var v := d.vehicle("aa_tech", _walk(d, p), Defs.yaw_of(-inland), d.foe, d.ai_owner(d.foe))
 		v.order_stop()
 		aa.append(v.eid)
@@ -540,7 +540,7 @@ func _beachhead(d: MissionDirector) -> void:
 	# Reserves wait inland from the start. A player who scouts ahead can find
 	# them; the counterattack must not materialise beside the supporting helicopter.
 	ctx.counter_squads = []
-	for spec in [["fighter_cell", 150.0, -15.0], ["rpg_team", 160.0, -20.0], ["fighter_cell", 155.0, 8.0]]:
+	for spec: Variant in [["fighter_cell", 150.0, -15.0], ["rpg_team", 160.0, -20.0], ["fighter_cell", 155.0, 8.0]]:
 		var p := _walk(d, h + inland * float(spec[1]) + Vector3(0, 0, float(spec[2])))
 		var reserve := d.enemy(String(spec[0]), p)
 		reserve.order_defend(p, -inland)
@@ -594,8 +594,8 @@ func _beachhead_hold(d: MissionDirector) -> void:
 	var src := _walk(d, h + road * 190.0)
 	d.after(20.0, func() -> void:
 		var advancing := false
-		for i in ctx.counter_vehicles.size():
-			var t = ctx.counter_vehicles[i]
+		for i: Variant in ctx.counter_vehicles.size():
+			var t: Variant = ctx.counter_vehicles[i]
 			if _live(t):
 				t.order_assault(h + road * 10.0 + Vector3(0, 0, i * 10.0 - 5.0))
 				advancing = true
@@ -626,8 +626,8 @@ func _drive_beachhead(d: MissionDirector) -> void:
 	var h: Vector3 = ctx.h
 	# each boat to its own stretch of the beach (one that can't put its men
 	# ashore where it stopped tries a little further along)
-	for i in ctx.boats.size():
-		var rh = ctx.boats[i]
+	for i: Variant in ctx.boats.size():
+		var rh: Variant = ctx.boats[i]
 		if _live(rh) and not rh.passengers.is_empty() and _once("rhib%d" % rh.eid, "land", 20.0):
 			var tries := int(_staged.get("rhib_try%d" % i, 0))
 			_staged["rhib_try%d" % i] = tries + 1
@@ -635,15 +635,15 @@ func _drive_beachhead(d: MissionDirector) -> void:
 	# the patrol ship closes the harbour, where its guns reach the AA trucks:
 	# well in, between the two (lying further out and up the coast, it never
 	# got a shot at the southern one)
-	var ship = ctx.ship
+	var ship: Variant = ctx.ship
 	if _live(ship) and _once("ship", "cover", 0.0):
 		ship.order_assault(d.world.nav.nearest_boat(Vector3(d.world.water.coast_x(h.z - 6.0) + 16.0, 0, h.z - 6.0)))
 	# and once an AA truck is spotted it goes in after it, as the briefing
 	# says ("once they're spotted its guns can reach them from the water"),
 	# rather than hope it has a shot from wherever it's lying
 	if _live(ship):
-		for id in ctx.aa:
-			var aa = d.world.entities.get(int(id))
+		for id: Variant in ctx.aa:
+			var aa: Variant = d.world.entities.get(int(id))
 			if d.alive(int(id)) and aa is Vehicle and aa.visible_to_team(d.side) and _once("ship_aa", "aa%d" % int(id), 30.0):
 				ship.order_attack(aa)
 				break
@@ -653,7 +653,7 @@ func _drive_beachhead(d: MissionDirector) -> void:
 		stage = "aa"
 		var aa_pos := Vector3.ZERO
 		var n := 0
-		for id in ctx.aa:
+		for id: Variant in ctx.aa:
 			if d.alive(int(id)):
 				aa_pos += d.world.entities[int(id)].position
 				n += 1
@@ -667,7 +667,7 @@ func _drive_beachhead(d: MissionDirector) -> void:
 	if stage.begins_with("aa") and _done(d, "land"):
 		_call(d, "artillery", at)
 	var i := 0
-	for sq in _my_squads(d):
+	for sq: Variant in _my_squads(d):
 		if _once("sq%d" % sq.sid, stage):
 			sq.order_assault(at + Vector3(0, 0, (i % 3 - 1) * 12.0), Vector3(-1, 0, 0))
 		i += 1
@@ -681,8 +681,8 @@ func _skyhook(d: MissionDirector) -> void:
 	var f := d.feat
 	var br := _lane_bridge(f, -1.0)
 	var c: Vector3 = br.c
-	var nv := _nearest(f.villages, c, func(v) -> bool: return v.x > c.x + 30.0)
-	var fv := _nearest(f.villages, c, func(v) -> bool: return v.x < c.x - 30.0)
+	var nv := _nearest(f.villages, c, func(v: Variant) -> bool: return v.x > c.x + 30.0)
+	var fv := _nearest(f.villages, c, func(v: Variant) -> bool: return v.x < c.x - 30.0)
 	if fv == Vector3.INF:
 		fv = c + Vector3(-130, 0, 0)
 	var e := Defs.flat(nv - c).normalized()
@@ -772,8 +772,8 @@ func _skyhook_finish(d: MissionDirector) -> void:
 
 
 func _drive_skyhook(d: MissionDirector) -> void:
-	var mh = ctx.mh
-	var nyx = ctx.nyx
+	var mh: Variant = ctx.mh
+	var nyx: Variant = ctx.nyx
 	var op: Vector3 = ctx.op
 	if OS.has_environment("FL_DEBUG_MISSION") and _live(mh):
 		print("SKYHOOK t=%.0f mohawk=%s phase=%d cargo=%s nyx=%s" % [d.world.time, str(mh.position.round()), mh.lift_phase, str(mh.sling_cargo != null), str(nyx.position.round()) if _live(nyx) else "dead"])
@@ -791,12 +791,12 @@ func _drive_skyhook(d: MissionDirector) -> void:
 	# and the Nyx is told to go for the nearest of the column (as a player
 	# would right-click it): it finds itself a firing position
 	if _active(d, "column"):
-		var near_v = null
+		var near_v: Variant = null
 		var nd := 1e9
-		for id in d.obj("column").eids:
+		for id: Variant in d.obj("column").eids:
 			if not d.alive(int(id)):
 				continue
-			var v = d.world.entities.get(int(id))
+			var v: Variant = d.world.entities.get(int(id))
 			var dv := Defs.flat(v.position - op).length()
 			if v.weight() < 1:
 				continue  # technicals are for the guns; the missiles are for armour
@@ -812,7 +812,7 @@ func _drive_skyhook(d: MissionDirector) -> void:
 				nyx.order_move(op + Vector3(0, 0, 22))
 			elif nd >= 75.0 and nd < 140.0 and _once("nyx_atk%d" % near_v.eid, "atk", 20.0):
 				nyx.order_attack(near_v)
-	for sq in _my_squads(d):
+	for sq: Variant in _my_squads(d):
 		if _once("sq%d" % sq.sid, "kilo"):
 			sq.order_defend(op + Vector3(0, 0, -10), Vector3(0, 0, -1))
 	if _live(mh) and _done(d, "deliver") and _once("mh", "home", 0.0):
@@ -827,7 +827,7 @@ func _ambush(d: MissionDirector) -> void:
 	var f := d.feat
 	var w := d.world
 	# the village up the lane on the Rebels' side of the map, east of the road
-	var ev := _nearest(f.villages, Vector3(160, 0, -200), func(v) -> bool: return v.x > 60.0 and v.z < 0.0)
+	var ev := _nearest(f.villages, Vector3(160, 0, -200), func(v: Variant) -> bool: return v.x > 60.0 and v.z < 0.0)
 	if ev == Vector3.INF:
 		ev = _nearest(f.villages, Vector3(160, 0, -200))
 	var lane := _road_near(w, ev)
@@ -920,7 +920,7 @@ func _ambush_go(d: MissionDirector) -> void:
 func _ambush_contact(d: MissionDirector) -> void:
 	if int(d.obj("qrf").state) != MissionDirector.HIDDEN:
 		return
-	for v in ctx.convoy:
+	for v: Variant in ctx.convoy:
 		if not _live(v) or v.hp < v.max_hp:
 			d.radio("Lookout: They've called for help. Their reaction force moves in forty-five seconds. Hit the convoy hard, then break contact!", ctx.kz)
 			d.start("qrf", func() -> void: _ambush_qrf(d))
@@ -947,8 +947,8 @@ func _convoy_tick(d: MissionDirector) -> void:
 	_ambush_contact(d)
 	var route: PackedVector3Array = ctx.route
 	var escaped := 0
-	for i in ctx.convoy.size():
-		var v = ctx.convoy[i]
+	for i: Variant in ctx.convoy.size():
+		var v: Variant = ctx.convoy[i]
 		if not _live(v):
 			continue
 		var wi: int = ctx.wp[i]
@@ -974,7 +974,7 @@ func _convoy_tick(d: MissionDirector) -> void:
 func _drive_ambush(d: MissionDirector) -> void:
 	# Use the cell's available mortars against a spotted convoy pinned on the road.
 	if _active(d, "convoy"):
-		for v in ctx.convoy:
+		for v: Variant in ctx.convoy:
 			if _live(v) and ((v.vis_mask >> d.side) & 1) != 0 and absf(v.speed) < 2.0 and Defs.flat(v.position - ctx.ap).length() > 35.0:
 				_call(d, "mortars", v.position)
 				break
@@ -985,7 +985,7 @@ func _drive_ambush(d: MissionDirector) -> void:
 	if _active(d, "exfil"):
 		stage = "exfil"
 	var i := 0
-	for sq in _my_squads(d):
+	for sq: Variant in _my_squads(d):
 		if _once("sq%d" % sq.sid, stage):
 			if stage == "exfil":
 				sq.order_move(ctx.rp + t * (i % 3 - 1) * 8.0, n, 2)
@@ -1005,7 +1005,7 @@ func _kingpin(d: MissionDirector) -> void:
 	# the main street: the road that runs furthest north and south through the town
 	var main := PackedVector3Array()
 	var span := 0.0
-	for pl in w.roads[2]:
+	for pl: Variant in w.roads[2]:
 		var a: PackedVector3Array = pl
 		var zmin := 1e9
 		var zmax := -1e9
@@ -1078,7 +1078,7 @@ func _kingpin(d: MissionDirector) -> void:
 func _kingpin_watch(d: MissionDirector) -> void:
 	if not _active(d, "hvt"):
 		return
-	var h = ctx.hvt
+	var h: Variant = ctx.hvt
 	if is_instance_valid(h) and d.alive(h.eid):
 		var o := d.obj("hvt")
 		if h.visible_to_team(d.side) and Defs.flat(h.position - (o.pos as Vector3)).length() > 20.0:
@@ -1118,7 +1118,7 @@ func _kingpin_out(d: MissionDirector) -> void:
 func _kp_trace(d: MissionDirector) -> void:
 	var w := d.world
 	var line := "KP t=%.0f" % w.time
-	for sq in w.squads.values():
+	for sq: Variant in w.squads.values():
 		var al: Array = sq.alive_members()
 		if al.is_empty():
 			continue
@@ -1127,7 +1127,7 @@ func _kp_trace(d: MissionDirector) -> void:
 	for v in w.vehicles:
 		if not v.gone and v.hp > 0.0:
 			line += " | V%d %s t%d @%s hp=%d" % [v.eid, v.vkind, v.team, str(v.position.round()), int(v.hp)]
-	var h = ctx.get("hvt")
+	var h: Variant = ctx.get("hvt")
 	if h != null and is_instance_valid(h):
 		line += " | HVT @%s life=%d seen=%s" % [str(h.position.round()), h.life, str(h.visible_to_team(d.side))]
 	print(line)
@@ -1151,20 +1151,20 @@ func _drive_kingpin(d: MissionDirector) -> void:
 		# everyone back to the Hunters at a run, the crews of any wreck too
 		# (they count): a run doesn't stop to trade shots
 		var i := 0
-		for sq in _my_squads(d):
+		for sq: Variant in _my_squads(d):
 			if _once("sq%d" % sq.sid, stage, 20.0):
 				sq.order_move(start + Vector3((i % 3 - 1) * 8.0, 0, 0), -south, 2)
 			i += 1
 		# the Hunters hold the street just short of them, guns to the north,
 		# covering the run back and waiting for the technicals
-		for v in ctx.vh:
+		for v: Variant in ctx.vh:
 			if _live(v) and _once("vh%d" % v.eid, stage):
 				v.order_assault(_walk(d, start - south * 40.0))
 		_kp_drone(d, stage, start)
 		return
 	var at := _kp_target(d, stage)
 	var force := []
-	for sq in _my_squads(d):
+	for sq: Variant in _my_squads(d):
 		if sq.kind != "crew":  # a wreck's crew goes back to crew another
 			force.append(sq)
 	_kp_assault(d, force, at, stage)
@@ -1186,7 +1186,7 @@ func _kp_assault(d: MissionDirector, force: Array, at: Vector3, stage: String) -
 	var was: Array = _staged.get("kp_force", ["", -1e9, Vector3.INF])
 	var going := false
 	var c := Vector3.ZERO
-	for sq in force:
+	for sq: Variant in force:
 		c += sq.centroid()
 		if sq.plan != null and not sq.plan.done:
 			going = true
@@ -1207,11 +1207,11 @@ func _kp_assault(d: MissionDirector, force: Array, at: Vector3, stage: String) -
 ## commander gives it to his own share.
 func _kp_order(d: MissionDirector, force: Array, cmd: Dictionary) -> void:
 	var by_owner := {}
-	for sq in force:
+	for sq: Variant in force:
 		if not by_owner.has(sq.owner):
 			by_owner[sq.owner] = []
 		by_owner[sq.owner].append(sq.sid)
-	for o in by_owner:
+	for o: Variant in by_owner:
 		var c := cmd.duplicate()
 		c["squads"] = by_owner[o]
 		d.world.execute_cmd(int(o), c)
@@ -1227,14 +1227,14 @@ func _kp_target(d: MissionDirector, stage: String) -> Vector3:
 	if stage == "cp":
 		var c := Vector3.ZERO
 		var n := 0
-		for id in known:
+		for id: Variant in known:
 			var p: Vector3 = known[id].pos
 			if Defs.flat(p - ctx.cp).length() < 30.0:
 				c += p
 				n += 1
 		return c / n if n > 0 else ctx.cp
 	var hv: Vector3 = ctx.hv
-	var h = ctx.hvt
+	var h: Variant = ctx.hvt
 	if not is_instance_valid(h) or not d.alive(h.eid):
 		return hv
 	var gone: bool = Defs.flat(h.position - hv).length() > 15.0
@@ -1247,8 +1247,8 @@ func _kp_target(d: MissionDirector, stage: String) -> Vector3:
 	# his bodyguard, seen on the move
 	var c2 := Vector3.ZERO
 	var n2 := 0
-	for id in known:
-		var e = known[id].e
+	for id: Variant in known:
+		var e: Variant = known[id].e
 		if is_instance_valid(e) and e.squad == h.squad and Defs.flat((known[id].pos as Vector3) - hv).length() > 15.0:
 			c2 += known[id].pos
 			n2 += 1
@@ -1263,12 +1263,12 @@ func _kp_target(d: MissionDirector, stage: String) -> Vector3:
 ## their feet): eid -> {e, pos, t}, the latest report of each.
 func _kp_known(d: MissionDirector, secs := 30.0) -> Dictionary:
 	var out := {}
-	for sq in d.world.squads.values():
+	for sq: Variant in d.world.squads.values():
 		if sq.team != d.side:
 			continue
-		for id in sq.known:
+		for id: Variant in sq.known:
 			var k: Dictionary = sq.known[id]
-			var e = k.e
+			var e: Variant = k.e
 			if not is_instance_valid(e) or e.gone or not (e is Soldier) or e.life != Soldier.Life.ALIVE or _now - float(k.t) > secs:
 				continue
 			if not out.has(id) or float(k.t) > float(out[id].t):
@@ -1280,8 +1280,8 @@ func _kp_known(d: MissionDirector, secs := 30.0) -> Dictionary:
 ## many of them, or thrown back to its start line: that's when a player calls
 ## for fire, or brings the guns up. Returns where it's fixed on (or INF).
 func _kp_stuck(force: Array) -> Vector3:
-	for sq in force:
-		var p = sq.plan
+	for sq: Variant in force:
+		var p: Variant = sq.plan
 		if p != null and not p.done and String(p.phase) in ["fix", "fallback"]:
 			return p.fire_at
 	return Vector3.INF
@@ -1300,12 +1300,12 @@ func _kp_drone(d: MissionDirector, stage: String, at: Vector3) -> void:
 	if stage == "exfil":
 		# the enemy nearest the rally point: the technicals, or the cells on our heels
 		var bd := 1e9
-		for sq in d.world.squads.values():
+		for sq: Variant in d.world.squads.values():
 			if sq.team != d.side:
 				continue
-			for id in sq.known:
+			for id: Variant in sq.known:
 				var k: Dictionary = sq.known[id]
-				var e = k.e
+				var e: Variant = k.e
 				if not is_instance_valid(e) or e.gone or _now - float(k.t) > 8.0 or (e is Soldier and e.life != Soldier.Life.ALIVE) or (e is Vehicle and e.hp <= 0.0):
 					continue
 				var dd := Defs.flat((k.pos as Vector3) - at).length()
@@ -1314,7 +1314,7 @@ func _kp_drone(d: MissionDirector, stage: String, at: Vector3) -> void:
 					aim = k.pos
 	else:
 		aim = _kp_stuck(_my_squads(d))
-		var h = ctx.hvt
+		var h: Variant = ctx.hvt
 		if stage == "hvt" and is_instance_valid(h) and d.alive(h.eid):
 			var out: bool = Defs.flat(h.position - (ctx.hv as Vector3)).length() > 15.0
 			if out and h.visible_to_team(d.side):
@@ -1346,10 +1346,10 @@ func _kp_hunters(d: MissionDirector, stage: String, at: Vector3, force: Array) -
 	elif stage == "hvt" and not _kp_rpgs(d, at + back * 55.0, 90.0):
 		fb = at + back * 55.0
 	fb = _walk(d, fb)
-	var h = ctx.hvt
+	var h: Variant = ctx.hvt
 	var chase: bool = stage == "hvt" and is_instance_valid(h) and d.alive(h.eid) and h.visible_to_team(d.side) \
 		and Defs.flat(h.position - (ctx.hv as Vector3)).length() > 15.0 and not _kp_rpgs(d, h.position, 90.0)
-	for v in ctx.vh:
+	for v: Variant in ctx.vh:
 		if not _live(v):
 			continue
 		if chase:
@@ -1363,8 +1363,8 @@ func _kp_hunters(d: MissionDirector, stage: String, at: Vector3, force: Array) -
 ## minute, still on his feet) within r of a point?
 func _kp_rpgs(d: MissionDirector, p: Vector3, r: float) -> bool:
 	var known := _kp_known(d, 60.0)
-	for id in known:
-		var e = known[id].e
+	for id: Variant in known:
+		var e: Variant = known[id].e
 		if e.rockets > 0 and Defs.flat((known[id].pos as Vector3) - p).length() < r:
 			return true
 	return false

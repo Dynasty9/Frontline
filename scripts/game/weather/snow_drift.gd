@@ -38,7 +38,7 @@ const KINDS := {"house_wall": 1.0, "tall_wall": 1.0, "concrete_wall": 1.0, "low_
 const THIN := ["house_wall", "tall_wall", "concrete_wall", "low_wall", "fence", "sandbags", "barricade"]
 const WIND := Vector2(0.924, 0.382)  # (Fires.WIND, flat and normalised)
 
-var atmo  # Atmosphere
+var atmo: Variant  # Atmosphere
 var n := 0  # texels across the map
 var data := PackedByteArray()
 var roofed := PackedInt32Array()  # roof count per texel: overlapping roofs stay covered
@@ -59,7 +59,7 @@ var _mesh: PlaneMesh
 var _mat: ShaderMaterial
 
 
-func setup(a) -> void:
+func setup(a: Variant) -> void:
 	atmo = a
 	CELL = 1.0 if MapDims.SIZE <= 1100.0 else 2.0
 	n = int(round(MapDims.SIZE / CELL))
@@ -96,7 +96,7 @@ func tick(dt: float) -> void:
 func _look() -> void:
 	var seen := {}
 	var roofs := {}
-	for st in atmo.world.structures:
+	for st: Variant in atmo.world.structures:
 		if not is_instance_valid(st) or st.gone or not st.built:
 			continue
 		if st.skind == StructureKind.ROOF:
@@ -132,14 +132,14 @@ func _look() -> void:
 			_file(sp, true)
 			_clear.append(was[9])
 			_clear.append(sp[9])
-	for eid in _obst.keys():
+	for eid: Variant in _obst.keys():
 		if not seen.has(eid):
 			var sp: Array = _obst[eid]
 			_obst.erase(eid)
 			_sig.erase(eid)
 			_file(sp, false)
 			_clear.append(sp[9])
-	for eid in _roofs.keys():
+	for eid: Variant in _roofs.keys():
 		if not roofs.has(eid):
 			var sp: Array = _roofs[eid]
 			_roofs.erase(eid)
@@ -148,14 +148,14 @@ func _look() -> void:
 
 
 ## How much of a drift `st` catches (0: none).
-func _kind(st) -> float:
+func _kind(st: Variant) -> float:
 	if st.skind == StructureKind.LOW_WALL and int(st.variant) % 3 == 1:
 		return 1.0  # a hedge: thick, and the snow sifts into it
 	return float(KINDS.get(st.skind, 0.0))
 
 
 ## [x, z, cos yaw, sin yaw, half x, half z, catch, reach, thin, Rect2i of texels, reach upwind, eid]
-func _spec(st, k: float) -> Array:
+func _spec(st: Variant, k: float) -> Array:
 	var h := minf(4.0, float(st._vis_height()))
 	var porous: bool = st.skind == StructureKind.FENCE or (st.skind == StructureKind.LOW_WALL and int(st.variant) % 3 == 1)
 	# (a garden wall or a hedge drifts out a long way for its height; behind a
@@ -174,7 +174,7 @@ func _spec(st, k: float) -> Array:
 	var hi := -lo
 	for corner: Vector2 in [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]:
 		var w := Vector2(p.x + corner.x * c + corner.y * s, p.z - corner.x * s + corner.y * c)
-		for q in [w + WIND * reach, w - WIND * back, w]:
+		for q: Variant in [w + WIND * reach, w - WIND * back, w]:
 			lo = lo.min(q)
 			hi = hi.max(q)
 	var half := MapDims.HALF
@@ -256,9 +256,9 @@ func _work() -> void:
 			var b := _tile_of(r.end - Vector2i.ONE)
 			for tz in range(a.y, b.y + 1):
 				for tx in range(a.x, b.x + 1):
-					for sp in (_by_tile.get(Vector2i(tx, tz), {}) as Dictionary).values():
+					for sp: Variant in (_by_tile.get(Vector2i(tx, tz), {}) as Dictionary).values():
 						near[sp[11]] = sp
-			for sp in near.values():
+			for sp: Variant in near.values():
 				stamp(sp, r)
 			_mark_tiles(r)
 		elif not _stamp.is_empty():
