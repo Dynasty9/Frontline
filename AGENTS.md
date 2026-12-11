@@ -31,7 +31,7 @@ scripts/game/                  the game itself, one folder per part of it (a new
   map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
-  fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
+  fx/                          effects: vfx.gd, fx.gd (GunFx), fires (ground_fires.gd draws grass fires), flares, smoke, battle scars
   rendering/                   mats.gd (materials), material_presets.gd (each surface kind's look), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)

@@ -1323,18 +1323,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ragged line of flame that creeps outward over blackened ground and may spread on downwind for
   a while before it burns itself out. How high it flames follows what there is to burn (`Fires.fuel_at`, sent
-  with the fire): open grass (below `Vfx.GRASS_FLAME_FUEL`) draws no flames at all, only a broken band of
+  with the fire): open grass (below `GroundFires.GRASS_FLAME_FUEL`) draws no flames at all, only a broken band of
   smouldering embers along the front that breathes as the air stirs, a few flecks of burning grass lifting off
   it (not sparks) and pale smoke, and is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
   embers glowing on behind it; grass soaked in fuel from a wreck burns fierce. The ground it has burnt over is
-  drawn on every setting (`Vfx._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
+  drawn on every setting (`GroundFires._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
   glow along the front itself, its edge bulging and dipping where the grass carried the fire better or worse. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
   embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a
   street or a firebreak: a brand that lands on a roof, a tree or a crate stack may set it going, and one in dry grass
   may start a spot fire. Roofs and tall trees throw the most and the furthest, low fires few; rain all but stops
   them. Big fires show the flecks drifting off downwind over their columns, and each brand that comes down is
   drawn floating to where it lands (counters `firebrand`, `fire_spot`, `fire_spot_grass`). A burning roof, tower or
-  hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`GroundFires.embers`, with Decals on): a decal
   of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
   the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
   marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
