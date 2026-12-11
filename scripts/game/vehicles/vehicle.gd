@@ -3871,9 +3871,9 @@ func _snow_view(dt: float, moved: float) -> void:
 	var gun: Node3D = _vm.gun_mount if _vm else null
 	for mi in _snow_meshes:
 		if is_instance_valid(mi):
-			var hull := turret == null or not turret.is_ancestor_of(mi)
+			var on_hull := turret == null or not turret.is_ancestor_of(mi)
 			var on_gun := gun != null and (gun == mi or gun.is_ancestor_of(mi))
-			Mats.set_inst(mi, &"snow_k", Vector4(drawn.y if on_gun else drawn.x, run + sq, deck.x if hull else 10000.0, deck.y if hull else 10000.0))
+			Mats.set_inst(mi, &"snow_k", Vector4(drawn.y if on_gun else drawn.x, run + sq, deck.x if on_hull else 10000.0, deck.y if on_hull else 10000.0))
 
 
 ## How far an engine's warmth has spread through its deck after `secs`
