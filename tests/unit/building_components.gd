@@ -869,7 +869,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	rp.free()
 	# Its glazing stands a hand back in the reveal its wall panels leave, with
 	# the panels' depth to spare behind the glass.
-	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
+	check(ResearchPost.REVEAL >= 0.08 and ResearchPost.REVEAL <= 0.12 and ResearchPost.WALL_T > ResearchPost.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [ResearchPost.REVEAL, ResearchPost.WALL_T])
 	# Its T-walls stand on their feet within their own length; its dish's
 	# frame sits on the deck and the reflector clears it; the reflector's
 	# concave face looks along its boresight, every face of it wound the way
@@ -1511,11 +1511,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# and chancel house walls (the west and south doors, lancets), floors (pews,
 	# the pulpit, the altar) and roofs that build, the roof's gable no higher
 	# than its pitch; the south porch in front of the south door.
-	var church := Structure.preview_model("church", -1, BuildingMaterials.HOUSE.find("church"), Vector3(Structure.CHURCH_TOWER, Structure.CHURCH_TOWER_H, Structure.CHURCH_TOWER), false, 1)
+	var church := Structure.preview_model("church", -1, BuildingMaterials.HOUSE.find("church"), Vector3(ChurchModel.TOWER, ChurchModel.TOWER_H, ChurchModel.TOWER), false, 1)
 	var chb := _bounds(church, Transform3D.IDENTITY)
 	check(church.get_child_count() > 0 and chb.end.y > 24.0 and chb.end.y < 27.5 and chb.size.x < 6.0 and chb.size.z < 6.0 and chb.position.y > -1.2, "the church tower builds, its spire the top of it (%s)" % chb)
 	church.free()
-	var tower_parts: Array = Structure.preview_parts("church", Vector3(Structure.CHURCH_TOWER, Structure.CHURCH_TOWER_H, Structure.CHURCH_TOWER))
+	var tower_parts: Array = Structure.preview_parts("church", Vector3(ChurchModel.TOWER, ChurchModel.TOWER_H, ChurchModel.TOWER))
 	var solid_low := 0
 	var doorway_free := true
 	for tp: Dictionary in tower_parts:
@@ -1523,7 +1523,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		if int(tp.nav) == Nav.SOLID:
 			solid_low += 1
 			# nothing solid across the doorway's line through the west wall
-			if absf(tp.p.x) < Structure.CHURCH_WEST_DOOR * 0.5 + tp.s.x * 0.5 - 0.01 and tp.p.z < 0.0 and lo < 2.0:
+			if absf(tp.p.x) < ChurchModel.WEST_DOOR * 0.5 + tp.s.x * 0.5 - 0.01 and tp.p.z < 0.0 and lo < 2.0:
 				doorway_free = false
 		elif lo < 2.0:
 			doorway_free = false
@@ -1531,7 +1531,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var cci := BuildingMaterials.HOUSE.find("church")
 	check(BuildingMaterials.house(cci) == "church" and BuildingMaterials.house(cci + BuildingMaterials.HOUSE.size()) == "church", "a church is rendered in its own limewash")
 	for body: Array in [[8.0, 14.0, 6.2, false], [5.6, 4.4, 5.0, true]]:
-		var plan := Structure.church_walls(body[0], body[1], body[3])
+		var plan := ChurchModel.walls(body[0], body[1], body[3])
 		var doors := 0
 		for e: Array in plan:
 			var cw := Structure.preview_model("house_wall", -1, e[3], Vector3(e[2], float(cci), 0.4), int(e[3]) == 2, 60 + doors)
@@ -1542,7 +1542,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		check(doors == (0 if body[3] else 2), "a church's nave has its west and south doors, its chancel none (%d)" % doors)
 		var porches := 0
 		for e: Array in plan:
-			if not Structure.church_porch(e).is_empty():
+			if not ChurchModel.porch_plan(e).is_empty():
 				porches += 1
 		check(porches == (0 if body[3] else 1), "the south door has its porch (%d)" % porches)
 		var cr2 := Structure.preview_model("roof", -1, cci * 2, Vector3(body[0], body[2], body[1]), false, 5)

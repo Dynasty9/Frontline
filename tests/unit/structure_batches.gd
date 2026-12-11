@@ -133,7 +133,7 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 		var tree := wall(w, id, Vector3(id * 2, 12, 20))
 		tree.skind = "tree"
 		tree.model.get_child(0).free()
-		Structure.tree_model(tree.model, id, 0)
+		TreeModels.tree_model(tree.model, id, 0)
 		trees.append(tree)
 		view._queue_draw_batch(tree)
 	view._build_draw_batch(Vector2i.ZERO)

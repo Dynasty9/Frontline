@@ -122,8 +122,8 @@
     "function-variable-name": 2
   },
   "scripts/game/structures/structure.gd": {
-    "function-argument-name": 12,
-    "function-variable-name": 24
+    "function-argument-name": 14,
+    "function-variable-name": 23
   },
   "scripts/game/map/terrain.gd": {
     "class-variable-name": 3
