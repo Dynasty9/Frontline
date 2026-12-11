@@ -693,6 +693,7 @@ static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge :
 	var groups := {}
 	var victims: Array = []
 	_collect(root, Transform3D.IDENTITY, groups, victims, keep, deep, remerge, single)
+	mark("collected")
 	_emit(root, groups, single)
 	_free_parts(victims)
 
@@ -717,7 +718,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
-			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], lods2)
+			pack(am2, arrays2, lods2)
 			if bench:
 				_bench_note(am2, arrays2, lods2)
 			_remember_lods(am2, am2.get_surface_count() - 1, g2)
@@ -899,9 +900,10 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	arrays[Mesh.ARRAY_COLOR] = g.c
 	if not g.uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+	pack(am, arrays, lods)
 	if bench:
 		_bench_note(am, arrays, lods)
 	_remember_lods(am, 0, g)
@@ -917,6 +919,37 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	root.add_child(mi)
 
 
+## `arrays` (and their levels of detail) packed into `am` for the renderer.
+## A big mesh built in slices (SlicedBuild) is packed with the main thread let
+## go, its slice over: the packing reads nothing shared, and on the MacBook a
+## barricade's was a 33 ms frame. Only where meshes may be made off the main
+## thread at all (async_meshes: not the dummy renderer, nor the browser).
+const PACK_APART := 2048  # corners, below which packing is too quick to bother
+
+
+## `work` done with the main thread let go, when it's done in a slice (on
+## the slice's thread, where meshes may be made off the main thread): for
+## a wait on the renderer that touches nothing the main thread may change.
+static func apart(work: Callable) -> Variant:
+	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
+	if s == null or not s.has_method(&"let_go"):
+		return work.call()
+	s.call(&"let_go")
+	var out: Variant = work.call()
+	s.call(&"take_back")
+	return out
+
+
+static func pack(am: ArrayMesh, arrays: Array, lods: Dictionary, flags := 0) -> void:
+	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
+	if s == null or not s.has_method(&"let_go") or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < PACK_APART:
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+		return
+	s.call(&"let_go")
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+	s.call(&"take_back")
+
+
 ## A group's levels of detail onto its arrays, made here and now (the main
 ## thread: the iota grown first).
 static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
@@ -925,6 +958,7 @@ static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
 		return {}
 	var count := (g.v as PackedVector3Array).size()
 	_grow_iota(count)
+	mark("iota")
 	return lod_surface(arrays, parts, count, _iota)
 
 
@@ -1036,7 +1070,7 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 		_grow_iota(v.size())
 		lods = lod_surface(arrays, lod, v.size(), _iota)
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	pack(am, arrays, lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	if bench:
 		_bench_note(am, arrays, lods)
 	return shadow_proxy_of(am)
@@ -1387,6 +1421,7 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	if own.has(si):
 		return own[si]
 	var arr := _arrays(mesh, si)
+	mark("arrays")
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var c: Variant = arr[Mesh.ARRAY_COLOR]
@@ -1410,6 +1445,8 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 			for k in ii.size():
 				if first[ii[k]] < 0:
 					first[ii[k]] = k
+				if k & 4095 == 4095:
+					breathe()  # (a big part, first merged in a slice: SlicedBuild)
 			lod = [[0, ii.size(), _chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
 		var v2 := PackedVector3Array()
 		var n2 := PackedVector3Array()
@@ -1429,6 +1466,8 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 				uv2[k] = (uv as PackedVector2Array)[j]
 			if hasc:
 				c2[k] = (c as PackedColorArray)[j]
+			if k & 4095 == 4095:
+				breathe()
 		v = v2
 		n = n2
 		c = c2
@@ -1673,6 +1712,7 @@ static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt
 	if parts.is_empty() or count <= 0 or _no_lod:
 		return lods
 	arrays[Mesh.ARRAY_INDEX] = _iota_of(iota, 0, count)
+	mark("lod index")
 	var last := count
 	for e: float in LOD_LADDER:
 		var idx := PackedInt32Array()
@@ -1822,7 +1862,10 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 ## on the render thread: on the MacBook, a frame behind, up to a frame each
 ## time a new shape first went into a model.
 static func stored_arrays(pm: PrimitiveMesh) -> Array:
-	var arrays := pm.get_mesh_arrays()
+	# (get_mesh_arrays is the renderer's copy, read back: it waits for the
+	# render thread, up to a frame on the MacBook. A slice lets the main
+	# thread go on meanwhile, as packing does: see apart)
+	var arrays: Array = apart(pm.get_mesh_arrays)
 	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
 		readbacks += 1
 		return pm.surface_get_arrays(0)
@@ -2154,9 +2197,9 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 			_note_readback(mesh, si)
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
-	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 	var out := src.duplicate()
 	if mesh.has_meta(&"stored"):
+		mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 		mesh.remove_meta(&"stored")
 		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
@@ -2173,6 +2216,8 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 				last_n = sv
 				stored_n = stored_normal(sv)
 			pn[i] = stored_n
+			if i & 2047 == 2047:
+				breathe()  # (a big part first merged in a slice: SlicedBuild)
 		out[Mesh.ARRAY_NORMAL] = pn
 	if src[Mesh.ARRAY_COLOR] != null:
 		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
@@ -2186,7 +2231,12 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 				last_c = c
 				stored_c = stored_color(c)
 			pc[i] = stored_c
+			if i & 2047 == 2047:
+				breathe()
 		out[Mesh.ARRAY_COLOR] = pc
+	# (flattened once, and kept: see _flat; let go of only now, as the main
+	# thread may merge the same part while a slice hands back above)
+	mesh.remove_meta(&"src")
 	return out
 
 
@@ -2281,6 +2331,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 		# ops (no index offsetting loop in script)
 		breathe()
 		var fa := _flat(mesh, si)
+		mark("flat")
 		var verts: PackedVector3Array = fa[0]
 		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
 		var lod: Variant = fa[4] if fa.size() > 4 else null
@@ -2290,16 +2341,21 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 				var cards := _card_chain(verts)
 				fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
 			lod = fa[5]
+		mark("cards")
 		if lod == null and sm.shader == shader():
 			lod = _small_part(mesh, cx, verts.size())
+			mark("small part")
 			if lod != null:
 				_add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
 				lod = null
+				mark("added lod")
 		if lod != null:
 			var bs := cx.basis.get_scale().abs()
 			_add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
+		mark("lod")
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
+		mark("v n")
 		if vehicle:
 			if fa[3] != null:
 				g.uv.append_array(fa[3])
@@ -2344,6 +2400,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 					g["run_c"] = PackedColorArray()
 				g.runs.append(verts.size())
 				g.run_c.append(fill)
+		mark("appended")
 
 
 ## A model built a slice at a time (VehicleModels.Sliced, SlicedBuild) while merging: the
@@ -2356,6 +2413,16 @@ static var slicer: Object = null
 ## that read `slicer` as the main thread let go of it and freed it crashed
 ## the game (a worker merging a scenery block, in a battle).
 static var slicer_tid := 0
+
+
+## FL_DEBUG_SLOW_BUILD: a waypoint inside a slice, so a slice that overran
+## (SlicedBuild's SLICE GAP) says which stretch of it took the time.
+static func mark(tag: String) -> void:
+	if slicer_tid == 0 or not SlicedBuild._debug_gaps or OS.get_thread_caller_id() != slicer_tid:
+		return
+	var s: Object = slicer
+	if s != null and s.has_method(&"mark"):
+		s.call(&"mark", tag)
 
 
 static func breathe() -> void:
@@ -2396,6 +2463,7 @@ class Bake:
 		mats.fill(mat)
 		Mats._append(groups, mesh, mats, GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 			tint, parent * xf, single)
+		Mats.mark("baked")
 
 	## The merged meshes, added under `root` (as merge_static adds them).
 	func commit(root: Node3D) -> void:

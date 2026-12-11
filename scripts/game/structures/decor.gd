@@ -654,6 +654,10 @@ func _process(dt: float) -> void:
 	_process_inner(dt)
 	if World.load_prof:
 		World.lacc("street furniture (decor)", lt)
+	if world != null and world.loaded:
+		# (counted, so a slow frame of it is named in the hitch log rather
+		# than put down to drawing or the OS)
+		world.vp("street furniture", lt)
 
 
 func _process_inner(dt: float) -> void:
