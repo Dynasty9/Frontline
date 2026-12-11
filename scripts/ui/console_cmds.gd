@@ -604,7 +604,7 @@ func c_pause(_a: PackedStringArray) -> void:
 
 
 ## The battle, if the console's cheats may touch it: any but a replay (the host
-## checks again: GodMode.allowed). Says why not, and null, if not.
+## checks again: GodOrders.allowed). Says why not, and null, if not.
 func _solo_battle() -> Node3D:
 	var w := con.probe.world()
 	if w == null or w.get("god_peers") == null:
