@@ -226,6 +226,25 @@ func c_why(_a: PackedStringArray) -> void:
 	var rest := maxf(0.0, ms - cpu)
 	con.head("The last %.0f seconds: %.0f FPS on average (%.1f ms a frame), 1%% low %.0f FPS, the worst frame %.0f ms." % [ms * float(r.frames) / 1000.0, fps, ms, r.low1, r.worst])
 	con.out("  Each frame: game logic %.1f ms, view scripts %.1f ms, the renderer %.1f ms, the rest %.1f ms (engine, waiting on the GPU or the screen). GPU %s." % [sim, view, rcpu, rest, ("%.1f ms" % gpu) if p.measuring else "not measured"])
+	if not _why_capped(fps):
+		_why_limit(p, w, r)
+	_why_sim(w, r)
+	_why_stutters(p)
+	if p.err_rate >= 1.0:
+		con.bad("- The engine is logging %.0f errors and warnings a second, and each one is slow to write. errors lists them." % p.err_rate)
+	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		con.warn("- Drawing on an integrated graphics chip (%s). If this computer has a separate graphics card, set Frontline to use it (Windows: Settings > Display > Graphics)." % RenderingServer.get_video_adapter_name())
+	if Engine.time_scale > 1.01:
+		con.warn("- The battle is running at %.1fx speed: every frame simulates more." % Engine.time_scale)
+	var nl := _net_line()
+	if nl != "":
+		con.out("- " + nl)
+	con.dim("bench measures each graphics setting (about a minute), graph shows every frame, top the costliest parts, report writes it all to a file.")
+
+
+## Whether the frame rate is held by a cap (the limit in Settings, or vsync),
+## saying which; or vsync halving it.
+func _why_capped(fps: float) -> bool:
 	var refresh := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
 	var vsync := bool(Settings.get_v("vsync"))
 	var capped := false
@@ -237,65 +256,74 @@ func c_why(_a: PackedStringArray) -> void:
 		con.good("- Held at your screen's %.0f Hz by vsync: the most it can show. Any lag you feel is stutters or the network (below)." % refresh)
 	elif vsync and refresh > 0.0 and absf(fps - refresh * 0.5) < refresh * 0.04:
 		con.warn("- Vsync halves the frame rate when a frame misses the screen's refresh (%.0f Hz down to %.0f): set vsync off and it would run at whatever the frames take." % [refresh, fps])
-	# what holds it back
-	if not capped:
-		if p.measuring and gpu > cpu and gpu > ms * 0.7:
-			var vs := _win_px()
-			var sc := float(Settings.get_v("scale"))
-			con.bad("- The graphics card is the limit: %.1f ms to draw each frame. Lower graphics settings help; bench measures which saves the most." % gpu)
-			con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
-		else:
-			var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
-			parts.sort_custom(func(x: Variant, y: Variant) -> bool: return float(x[1]) > float(y[1]))
-			var top: String = parts[0][0]
-			con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
-			match top:
-				"game logic":
-					con.out("  " + _sim_line(w, r))
-				"view scripts":
-					con.out("  Most of it: %s." % _top_text(p.view_avg, 4))
-				"the renderer (CPU)":
-					con.out("  %d draw calls, %d of them for shadows. Shadows, grass and effects multiply them (render has the detail)." % [_draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS), _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)])
-				_:
-					con.out("  Time outside the game's own measures: the engine's physics and animation, the driver, or waiting for the GPU. bench shows whether the graphics settings move it.")
-	# the battle's simulation, which has to keep up with the clock
-	if w and w.srv:
-		var share: float = w.tick_ms * w.sim_hz() / 1000.0
-		if share > 0.9:
-			con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, roundi(w.sim_hz()), share * 100.0])
-		elif share > 0.4:
-			con.warn("- The battle's simulation takes %.0f%% of real time (%.1f ms a tick): %s." % [share * 100.0, w.tick_ms, _top_text(_no_total(w.prof), 3)])
-		if float(r.ticks) > 1.5:
-			con.warn("- %.1f simulation ticks a frame: each frame catches up on more than one tick, which makes frames uneven." % r.ticks)
-	# stutters
+	return capped
+
+
+## What holds the frame rate back: the graphics card, or the processor and
+## which part of the frame takes most of it.
+func _why_limit(p: PerfProbe, w: Node3D, r: Dictionary) -> void:
+	var ms: float = r.ms
+	var sim: float = r.sim
+	var view: float = r.view
+	var rcpu: float = r.rcpu
+	var gpu: float = r.gpu
+	var cpu := sim + view + rcpu
+	var rest := maxf(0.0, ms - cpu)
+	if p.measuring and gpu > cpu and gpu > ms * 0.7:
+		var vs := _win_px()
+		var sc := float(Settings.get_v("scale"))
+		con.bad("- The graphics card is the limit: %.1f ms to draw each frame. Lower graphics settings help; bench measures which saves the most." % gpu)
+		con.out("  It draws %d x %d pixels (the window at %d%% render scale)%s." % [vs.x * sc, vs.y * sc, roundi(sc * 100.0), "; set scale 0.77 renders fewer and scales up" if sc > 0.8 else ""])
+	else:
+		var parts := [["game logic", sim], ["view scripts", view], ["the renderer (CPU)", rcpu], ["the rest", rest]]
+		parts.sort_custom(func(x: Variant, y: Variant) -> bool: return float(x[1]) > float(y[1]))
+		var top: String = parts[0][0]
+		con.bad("- The processor is the limit, and the biggest share of it is %s: %.1f ms of each %.1f ms frame." % [top, parts[0][1], ms])
+		match top:
+			"game logic":
+				con.out("  " + _sim_line(w, r))
+			"view scripts":
+				con.out("  Most of it: %s." % _top_text(p.view_avg, 4))
+			"the renderer (CPU)":
+				con.out("  %d draw calls, %d of them for shadows. Shadows, grass and effects multiply them (render has the detail)." % [_draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW) + _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS), _draws(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)])
+			_:
+				con.out("  Time outside the game's own measures: the engine's physics and animation, the driver, or waiting for the GPU. bench shows whether the graphics settings move it.")
+
+
+## The battle's simulation, which has to keep up with the clock.
+func _why_sim(w: Node3D, r: Dictionary) -> void:
+	if w == null or not w.srv:
+		return
+	var share: float = w.tick_ms * w.sim_hz() / 1000.0
+	if share > 0.9:
+		con.bad("- The battle's simulation can't keep up: %.1f ms a tick, %d ticks a second, %.0f%% of real time. The game slows and stutters to catch up." % [w.tick_ms, roundi(w.sim_hz()), share * 100.0])
+	elif share > 0.4:
+		con.warn("- The battle's simulation takes %.0f%% of real time (%.1f ms a tick): %s." % [share * 100.0, w.tick_ms, _top_text(_no_total(w.prof), 3)])
+	if float(r.ticks) > 1.5:
+		con.warn("- %.1f simulation ticks a frame: each frame catches up on more than one tick, which makes frames uneven." % r.ticks)
+
+
+## The stutters of the last minute, counted by kind.
+func _why_stutters(p: PerfProbe) -> void:
 	var recent := []
 	var now := Time.get_ticks_msec()
 	for h: Variant in p.hitches:
 		if now - int(h.at) < 60000:
 			recent.append(h)
-	if not recent.is_empty():
-		var worst := 0.0
-		var kinds := {}
-		for h: Variant in recent:
-			worst = maxf(worst, float(h.ms))
-			var k := _hitch_kind(h)
-			kinds[k] = int(kinds.get(k, 0)) + 1
-		var ks := kinds.keys()
-		ks.sort_custom(func(x: Variant, y: Variant) -> bool: return int(kinds[x]) > int(kinds[y]))
-		var txt := []
-		for k: Variant in ks:
-			txt.append("%d %s" % [kinds[k], k])
-		con.warn("- %d stutter%s in the last minute (the worst %.0f ms): %s. hitches lists each one." % [recent.size(), "" if recent.size() == 1 else "s", worst, ", ".join(txt)])
-	if p.err_rate >= 1.0:
-		con.bad("- The engine is logging %.0f errors and warnings a second, and each one is slow to write. errors lists them." % p.err_rate)
-	if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
-		con.warn("- Drawing on an integrated graphics chip (%s). If this computer has a separate graphics card, set Frontline to use it (Windows: Settings > Display > Graphics)." % RenderingServer.get_video_adapter_name())
-	if Engine.time_scale > 1.01:
-		con.warn("- The battle is running at %.1fx speed: every frame simulates more." % Engine.time_scale)
-	var nl := _net_line()
-	if nl != "":
-		con.out("- " + nl)
-	con.dim("bench measures each graphics setting (about a minute), graph shows every frame, top the costliest parts, report writes it all to a file.")
+	if recent.is_empty():
+		return
+	var worst := 0.0
+	var kinds := {}
+	for h: Variant in recent:
+		worst = maxf(worst, float(h.ms))
+		var k := _hitch_kind(h)
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	var ks := kinds.keys()
+	ks.sort_custom(func(x: Variant, y: Variant) -> bool: return int(kinds[x]) > int(kinds[y]))
+	var txt := []
+	for k: Variant in ks:
+		txt.append("%d %s" % [kinds[k], k])
+	con.warn("- %d stutter%s in the last minute (the worst %.0f ms): %s. hitches lists each one." % [recent.size(), "" if recent.size() == 1 else "s", worst, ", ".join(txt)])
 
 
 func _sim_line(w: Node3D, r: Dictionary) -> String:
