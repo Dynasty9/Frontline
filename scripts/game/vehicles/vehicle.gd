@@ -78,16 +78,9 @@ var dest_fob: Structure = null
 var src_town: Structure = null  # a town's truck: the town it carries supply from (else it runs from HQ)
 var cargo := 0  # what it's carrying
 var returning := false
-## A lorry that had to find its own way round something on the way out: the
-## road home it came by, to go back on (see _reroute_truck).
-var _road_home := PackedVector3Array()
 var blocked_t := 0.0
 var _stuck_p := Vector3.ZERO
 var _stuck_t := 0.0
-var _prog_i := -1  # (_no_progress: the leg of the route it's on, the nearest it's been to that leg's end, and for how long not nearer)
-var _prog_d := INF
-var _prog_t := 0.0
-var _unstick_t := 0.0
 var driver := VehicleDriver.new(self)  # (host) along its route, the way a driver does
 var hull := HullContact.new(self)  # (host) the hull meeting the world as it moves
 var _route_retry_t := 0.0
@@ -149,7 +142,6 @@ var lift_dest := Vector3.INF
 var lift_phase := TroopLift.Phase.GROUNDED  # (troop helicopter) where she is in her sortie
 var troop_lift := TroopLift.new(self)  # (host) a troop helicopter's sorties
 var uav_dest := Vector3.INF
-var _orbit := 0.0
 var _cradle_age := 1.0
 var _cradle_rise := 0.0
 var _barrel_pitch_rate := 0.0  # visible motion of the gun cradle
@@ -1029,7 +1021,7 @@ func sim(dt: float) -> void:
 	elif b == "supply":
 		var truck_yaw := rotation.y
 		var before_truck := position
-		_truck_tick(dt)
+		truck.tick(dt)
 		if before_truck != position or truck_yaw != rotation.y:
 			hull.settle(before_truck, truck_yaw, false)
 		smash_t -= dt
@@ -1044,7 +1036,7 @@ func sim(dt: float) -> void:
 	elif b == "attack_heli":
 		gunship.tick(dt)
 	elif b == "uav":
-		_uav_tick(dt)
+		uav.tick(dt)
 	elif b == "boat":
 		scan_t -= dt
 		if scan_t <= 0.0:
@@ -1613,37 +1605,10 @@ func order_rope(p: Vector3, assault_to := Vector3.INF) -> void:
 
 # --- drones -----------------------------------------------------------------------------
 
-## A drone circles the spot it's sent to, high up, spotting for its side (and
-## the armed ones fire missiles at what they find).
-func _uav_tick(dt: float) -> void:
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
-		_scan()
-	var alt := float(vdef.get("alt", 20.0))
-	var c := uav_dest if uav_dest != Vector3.INF else Vector3(position.x, 0, position.z)
-	var rad := float(vdef.get("orbit", 16.0))
-	var spd := float(vdef.speed)
-	var to_c := Defs.flat(c - position)
-	var want: Vector3
-	if to_c.length() > rad * 1.6:
-		want = c
-	else:
-		_orbit += dt * spd / maxf(rad, 4.0)
-		want = c + Vector3(cos(_orbit), 0, sin(_orbit)) * rad
-	var fl := Defs.flat(want - position)
-	velocity = velocity.move_toward(fl.normalized() * minf(spd, fl.length() * 1.5), 6.0 * dt)
-	position += velocity * dt
-	position.y = maxf(world.ground_y(position) + 4.0, move_toward(position.y, world.terrain.landform.height(position + velocity * 2.0) + alt, 4.0 * dt))
-	if velocity.length() > 0.3:
-		var p := motion_profile()
-		var next := VehicleMotion.slew(rotation.y, yaw_rate, Defs.yaw_of(velocity), float(p.hull_turn), float(p.hull_accel), dt)
-		rotation.y = next.x
-		yaw_rate = next.y
-	if _target_ok():
-		_turret_tick(dt)
-		_fire_tick()
+var uav := UavFlight.new(self)  # (host) a drone circling where it was sent
 
+
+# --- the main gun ----------------------------------------------------------------------
 
 func _fire_cannon() -> void:
 	var from := barrel_tip()
@@ -2695,134 +2660,7 @@ var supply_heli := SupplyHeli.new(self)  # (host) a supply helicopter's rounds t
 
 # --- trucks ---------------------------------------------------------------------------
 
-func _truck_tick(dt: float) -> void:
-	if route_i >= route.size():
-		if not returning:
-			world.rules.truck_arrived(self)
-			returning = true
-			if _road_home.is_empty():
-				route.reverse()
-			else:
-				route = _road_home
-				_road_home = PackedVector3Array()
-			route_i = 1
-			speed = 0.0
-			return
-		world.rules.truck_home(self)
-		return
-	if _road_blocked():
-		blocked_t += dt
-		speed = 0.0
-		velocity = Vector3.ZERO
-		if blocked_t > 5.0:
-			world.rules.truck_blocked(self)
-		return
-	blocked_t = 0.0
-	if _unstick_t > 0.0:
-		# backing off what it's hung up on before it sets off again
-		_unstick_t -= dt
-		speed = move_toward(speed, -2.6, 8.0 * dt)
-		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
-		hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
-		return
-	_truck_watch(dt)
-	route_i = driver.follow(route, route_i, dt, float(vdef.speed))
-
-
-## The lorry's watchdog. Its road was laid when the FOB went up; since then a
-## wreck may lie across it, a building may stand on it, or the driver may
-## have got himself wedged at a corner. It never looked again: it sat there
-## with its engine running, and the FOB starved. Getting nowhere for a few
-## seconds, the driver backs off and finds his own way round to where the
-## road was taking him.
-func _truck_watch(dt: float) -> void:
-	var circling := _no_progress(route_i, route[mini(route_i, route.size() - 1)], dt)
-	if not circling:
-		if Defs.flat(position - _stuck_p).length() > 1.5:
-			_stuck_p = position
-			_stuck_t = 0.0
-			return
-		_stuck_t += dt
-		if _stuck_t < 4.0:
-			return
-	_stuck_t = 0.0
-	_stuck_p = position
-	if Defs.flat(route[route.size() - 1] - position).length() < _hull_size().z * 0.5 + 2.5:
-		# pulled up against the FOB (or the depot) it was making for, the
-		# spot at the end of its road a cab's length further in: it's there
-		route_i = route.size()
-		world.stat("truck_pulled_up")
-		return
-	world.stat("truck_unstick")
-	driver.note_stuck()
-	_unstick_t = 1.2
-	if not _reroute_truck():
-		# no way through at all (a wreck across a lane between walls): the
-		# side hears its road is cut, and the driver keeps trying
-		world.rules.truck_blocked(self)
-
-
-## Shunting to and fro (a three-point turn that never comes out, backing off
-## and driving back into the same corner) moves it more than the watchdogs
-## look for, and they never fired: a lorry spent three minutes at a FOB's
-## Hesco wall like that. What it isn't doing is getting nearer the end of the
-## leg it's on: ten seconds of that and it's stuck, however much it moves.
-const CIRCLING_T := 10.0
-
-func _no_progress(i: int, nxt: Vector3, dt: float) -> bool:
-	var d := Defs.flat(nxt - position).length()
-	if i != _prog_i or d < _prog_d - 1.0:
-		_prog_i = i
-		_prog_d = d
-		_prog_t = 0.0
-		return false
-	# (only while it's under way: one waiting - for a gun to stow, a column
-	# to close up - is the other watchdogs' business)
-	if absf(speed) > 0.5:
-		_prog_t += dt
-	if _prog_t < CIRCLING_T:
-		return false
-	_prog_t = 0.0
-	_prog_d = d
-	world.stat("veh_circling")
-	return true
-
-
-func _reroute_truck() -> bool:
-	var goal := route[route.size() - 1]
-	var path_v := world.nav.find_path(position, goal, true)
-	if path_v.is_empty():
-		return false
-	if not returning and _road_home.is_empty():
-		_road_home = route.duplicate()
-		_road_home.reverse()
-	var fresh := PackedVector3Array([Defs.flat(position)])
-	fresh.append_array(path_v)
-	route = fresh
-	route_i = 1
-	world.stat("truck_reroute")
-	return true
-
-
-func _road_blocked() -> bool:
-	if route.size() < 2:
-		return false
-	# down the road, not out of the windscreen (it may be swinging round to
-	# turn back), and not among its own base's buildings at either end
-	var nxt := route[clampi(route_i, 0, route.size() - 1)]
-	if Defs.flat(route[route.size() - 1] - position).length() < 14.0 or Defs.flat(route[0] - position).length() < 14.0:
-		return false
-	var dir := Defs.flat(nxt - position)
-	var ahead := position + (dir.normalized() if dir.length() > 0.5 else Defs.dir_of(rotation.y)) * 4.0
-	for st: Variant in world.structures_near(ahead, 3.0):
-		if st.team < 0 or st.gone or st.team == team:
-			continue  # (its own side's buildings by the road don't stop it: the enemy's roadblocks do)
-		if st.skind in [StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.AMMO_CACHE, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT] and Defs.flat(st.position - ahead).length() < st.radius + 1.5:
-			return true
-	for v in world.vehicles_near(ahead, 3.0):
-		if v != self and v.team != team:
-			return true
-	return false
+var truck := SupplyTruck.new(self)  # (host) a supply lorry's runs out to the FOBs and home
 
 
 # --- a player at the controls ------------------------------------------------------------
