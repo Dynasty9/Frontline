@@ -46,8 +46,8 @@ static func bounding_wanted(q: Squad, dest: Vector3, mode: int) -> bool:
 	if q.world.time - q.alert_t < 75.0:
 		return true  # in touch with them lately
 	# something of theirs our side has seen, near where we're going (or ahead of us)
-	for p in [dest, c.lerp(dest, 0.5)]:
-		for e in q.world.units_near(p, 170.0):
+	for p: Variant in [dest, c.lerp(dest, 0.5)]:
+		for e: Variant in q.world.units_near(p, 170.0):
 			if e.team == q.team or e.team < 0 or e.gone:
 				continue
 			if e is Soldier and e.life != Soldier.Life.ALIVE:
@@ -69,7 +69,7 @@ static func _teams(q: Squad) -> Array:
 	for m in q.members:
 		if m.can_take_orders() and not m.detached and m.task == "" and m.mounted == null:
 			mems.append(m)
-	mems.sort_custom(func(x, y) -> bool: return x.eid < y.eid)
+	mems.sort_custom(func(x: Variant, y: Variant) -> bool: return x.eid < y.eid)
 	var a := []
 	var b := []
 	for i in mems.size():
@@ -81,7 +81,7 @@ static func _centroid(ms: Array, fallback: Vector3) -> Vector3:
 	if ms.is_empty():
 		return fallback
 	var c := Vector3.ZERO
-	for m in ms:
+	for m: Variant in ms:
 		c += m.position
 	return c / ms.size()
 
@@ -92,7 +92,7 @@ static func start_bounding(q: Squad) -> void:
 	q.travel = false
 	var t := _teams(q)
 	var ed := SquadBrain.enemy_dir(q)
-	for m in t[1]:
+	for m: Variant in t[1]:
 		m.cmd_halt(ed)  # Bravo goes firm and covers Alpha's first bound
 	_bound_next(q)
 	SquadBrain._say(q, ["Bounding overwatch! Alpha moving, Bravo cover!", "By teams - bound! Watch your sectors!", "Alpha go, Bravo cover!", "Leapfrog it up, one team covering!", "Alpha up, Bravo cover - go!", "Bound it! Cover to cover!", "By teams, move up!", "One moves, one covers - go!"]
@@ -147,7 +147,7 @@ static func overwatch_tick(q: Squad) -> void:
 	var mover: Array = t[q.ow_team]
 	var cover: Array = t[1 - q.ow_team]
 	var moving := false
-	for m in mover:
+	for m: Variant in mover:
 		if m.is_moving():
 			moving = true
 			break
@@ -177,7 +177,7 @@ static func _recon_by_fire(q: Squad, cover: Array) -> void:
 			spot = h[0]
 			break
 	if spot == Vector3.INF:
-		for k in q.known.values():
+		for k: Variant in q.known.values():
 			var age: float = q.world.time - float(k.t)
 			var d2 := Defs.flat(k.pos - c).length()
 			if age > 5.0 and d2 > 25.0 and d2 < 150.0:
@@ -253,7 +253,7 @@ static func can_clear(q: Squad) -> bool:
 		return false
 	if q.world.time - q.alert_t > 150.0 and not _enemy_about(q, 150.0):
 		return false
-	for st in q.world.structures_near(q.order_pos, 22.0):
+	for st: Variant in q.world.structures_near(q.order_pos, 22.0):
 		if st.skind != StructureKind.FLOOR or st.gone or Defs.flat(st.position - q.order_pos).length() > 18.0:
 			continue
 		if q.world.time - float(q.cleared.get(st.eid, -1e9)) < CLEARED_FOR or q.world.time - float(q.clearing.get(st.eid, -1e9)) < CLEARING_FOR:
@@ -268,7 +268,7 @@ static func can_clear(q: Squad) -> bool:
 			continue
 		var door := []
 		var bd := 1e9
-		for o in SoldierBrain.openings(q.world, st):
+		for o: Variant in SoldierBrain.openings(q.world, st):
 			if not o[3]:
 				continue
 			var d := Defs.flat(o[1] - q.centroid()).length()
@@ -285,7 +285,7 @@ static func can_clear(q: Squad) -> bool:
 				cands.append(m)
 		if cands.is_empty():
 			return false
-		cands.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - door[1]).length() < Defs.flat(b.position - door[1]).length())
+		cands.sort_custom(func(a: Variant, b: Variant) -> bool: return Defs.flat(a.position - door[1]).length() < Defs.flat(b.position - door[1]).length())
 		q.bt_clear = [st, door, cands[0], cands[1] if cands.size() > 1 else null]
 		return true
 	return false
@@ -303,7 +303,7 @@ static func start_clear(q: Squad) -> int:
 
 
 static func _enemy_about(q: Squad, r: float) -> bool:
-	for e in q.world.units_near(q.order_pos, r):
+	for e: Variant in q.world.units_near(q.order_pos, r):
 		if e.team != q.team and e.team >= 0 and not e.gone and e.visible_to_team(q.team) and (not (e is Soldier) or e.life == Soldier.Life.ALIVE):
 			return true
 	return false
@@ -338,7 +338,7 @@ static func clear_call_tick(q: Squad) -> void:
 	var h: Structure = hv
 	if s.gone or s.life != Soldier.Life.ALIVE or h.gone:
 		return
-	for e in s.vis_targets:
+	for e: Variant in s.vis_targets:
 		if is_instance_valid(e) and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and SoldierBrain.house_at(q.world, e.position) == h:
 			return
 	s.say(s.line(Personality.CLEAR, Barks.CLEAR[1 if q.team == 1 else 0]), true)
@@ -362,7 +362,7 @@ static func near_ambush(q: Squad, threat: Dictionary) -> bool:
 	if Defs.flat(threat.pos - c).length() > 32.0:
 		return false
 	var them := 0
-	for k in q.known.values():
+	for k: Variant in q.known.values():
 		if q.world.time - float(k.t) < 4.0 and Defs.flat(k.pos - c).length() < 60.0:
 			them += 1
 	if them > alive.size():
@@ -394,7 +394,7 @@ static func straggler_tick(q: Squad) -> void:
 		return
 	var best: Squad = null
 	var bd := 80.0
-	for o in q.world.squads.values():
+	for o: Variant in q.world.squads.values():
 		if o == q or o.owner != q.owner or o.team != q.team or o.kind in ["crew", "r_crew"] or o.drill == SquadDrill.ROUT or o.members.size() >= 9:
 			continue
 		var oa: Array = o.alive_members()
@@ -444,7 +444,7 @@ static func crew_tick(q: Squad) -> void:
 		f.net_dirty = true
 		q.world.send_msg(q.team, "info", "%s is back at %s - they'll crew the next one." % [q.display_name(), f.display_name()], f.position)
 		q.world.stat("crew_home")
-		for m in q.members.duplicate():
+		for m: Variant in q.members.duplicate():
 			if is_instance_valid(m) and not m.gone and m.life == Soldier.Life.ALIVE:
 				q.remove(m)
 				q.world.despawn(m)

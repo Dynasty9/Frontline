@@ -44,17 +44,17 @@ static func _build() -> BT.Branch:
 	return BT.sel("squad", [
 		BT.seq("nuclear strike", [BT.cond("a nuke coming down on us, or its fallout", func(q: Squad) -> bool: return nuke_on_us(q)), BT.act("get clear of it", func(q: Squad) -> int: return clear_nuke(q))]),
 		BT.seq("clearing out", [BT.cond("getting clear", func(q: Squad) -> bool: return q.drill == SquadDrill.NUKE), BT.act("get there, then hold", func(q: Squad) -> int: return nuke_tick(q))]),
-		BT.seq("in the dugouts", [BT.cond("sheltering", func(q) -> bool: return q.drill == SquadDrill.DUGOUT), BT.act("wait it out, then stand to", func(q): return dugout_tick(q))]),
-		BT.seq("routed", [BT.cond("running", func(q) -> bool: return q.drill == SquadDrill.ROUT), BT.act("run, or rally", func(q): return rout_tick(q))]),
-		BT.seq("rout", [BT.cond("nerve gone", func(q): return should_rout(q)), BT.act("run for it", func(q): return start_rout(q))]),
-		BT.seq("take shelter", [BT.cond("shelled, a dugout at hand", func(q): return can_shelter(q)), BT.act("down the dugouts", func(q): return shelter(q))]),
-		BT.seq("indirect fire", [BT.cond("shells landing on us", func(q): return shells_on_us(q)), BT.act("out of the impact area", func(q): return displace(q))]),
-		BT.seq("displacing", [BT.cond("displacing", func(q) -> bool: return q.drill == SquadDrill.DISPLACE), BT.act("get there, then hold", func(q): return displace_tick(q))]),
-		BT.seq("break contact", [BT.cond("outmatched", func(q): return should_break(q)), BT.act("smoke, fall back by bounds", func(q): return start_withdraw(q))]),
-		BT.seq("withdrawing", [BT.cond("withdrawing", func(q) -> bool: return q.drill == SquadDrill.WITHDRAW), BT.act("back by bounds", func(q): return withdraw_tick(q))]),
-		BT.seq("react to contact", [BT.cond("contact on the move", func(q): return contact_on_the_move(q)), BT.act("down, return fire, call it", func(q): return react_to_contact(q))]),
-		BT.seq("carry on", [BT.cond("the upper hand", func(q): return can_resume(q)), BT.act("move on", func(q): return resume(q))]),
-		BT.seq("clear the houses", [BT.cond("houses on our ground", func(q): return Tactics.can_clear(q)), BT.act("stack, kick, clear", func(q): return Tactics.start_clear(q))]),
+		BT.seq("in the dugouts", [BT.cond("sheltering", func(q: Variant) -> bool: return q.drill == SquadDrill.DUGOUT), BT.act("wait it out, then stand to", func(q: Variant) -> Variant: return dugout_tick(q))]),
+		BT.seq("routed", [BT.cond("running", func(q: Variant) -> bool: return q.drill == SquadDrill.ROUT), BT.act("run, or rally", func(q: Variant) -> Variant: return rout_tick(q))]),
+		BT.seq("rout", [BT.cond("nerve gone", func(q: Variant) -> Variant: return should_rout(q)), BT.act("run for it", func(q: Variant) -> Variant: return start_rout(q))]),
+		BT.seq("take shelter", [BT.cond("shelled, a dugout at hand", func(q: Variant) -> Variant: return can_shelter(q)), BT.act("down the dugouts", func(q: Variant) -> Variant: return shelter(q))]),
+		BT.seq("indirect fire", [BT.cond("shells landing on us", func(q: Variant) -> Variant: return shells_on_us(q)), BT.act("out of the impact area", func(q: Variant) -> Variant: return displace(q))]),
+		BT.seq("displacing", [BT.cond("displacing", func(q: Variant) -> bool: return q.drill == SquadDrill.DISPLACE), BT.act("get there, then hold", func(q: Variant) -> Variant: return displace_tick(q))]),
+		BT.seq("break contact", [BT.cond("outmatched", func(q: Variant) -> Variant: return should_break(q)), BT.act("smoke, fall back by bounds", func(q: Variant) -> Variant: return start_withdraw(q))]),
+		BT.seq("withdrawing", [BT.cond("withdrawing", func(q: Variant) -> bool: return q.drill == SquadDrill.WITHDRAW), BT.act("back by bounds", func(q: Variant) -> Variant: return withdraw_tick(q))]),
+		BT.seq("react to contact", [BT.cond("contact on the move", func(q: Variant) -> Variant: return contact_on_the_move(q)), BT.act("down, return fire, call it", func(q: Variant) -> Variant: return react_to_contact(q))]),
+		BT.seq("carry on", [BT.cond("the upper hand", func(q: Variant) -> Variant: return can_resume(q)), BT.act("move on", func(q: Variant) -> Variant: return resume(q))]),
+		BT.seq("clear the houses", [BT.cond("houses on our ground", func(q: Variant) -> Variant: return Tactics.can_clear(q)), BT.act("stack, kick, clear", func(q: Variant) -> Variant: return Tactics.start_clear(q))]),
 	])
 
 
@@ -87,7 +87,7 @@ static func avg_supp(alive: Array) -> float:
 	if alive.is_empty():
 		return 0.0
 	var t := 0.0
-	for m in alive:
+	for m: Variant in alive:
 		t += m.suppression
 	return t / alive.size()
 
@@ -96,7 +96,7 @@ static func avg_supp(alive: Array) -> float:
 static func enemy_dir(q: Squad) -> Vector3:
 	var c := q.centroid()
 	var d := Vector3.ZERO
-	for p in q.threat_points(c, 3):
+	for p: Variant in q.threat_points(c, 3):
 		d += Defs.flat(p - c).normalized()
 	if d.length() < 0.1:
 		return q.facing
@@ -111,8 +111,8 @@ static func _near_fob(q: Squad, r: float) -> bool:
 static func _enemies_near(q: Squad, r: float) -> int:
 	var c := q.centroid()
 	var n := 0
-	for k in q.known.values():
-		var e = k.e
+	for k: Variant in q.known.values():
+		var e: Variant = k.e
 		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and q.world.time - float(k.t) < 12.0 and Defs.flat(k.pos - c).length() < r:
 			n += 1
 	return n
@@ -138,7 +138,7 @@ const STATE_NAMES := ["Steady", "Shaken", "Breaking", "Routed"]
 
 
 static func _armour_threat(q: Squad, alive: Array) -> bool:
-	for m in alive:
+	for m: Variant in alive:
 		if m.rockets > 0 or m.utype in _AT_TYPES:
 			return false  # something to fight it with
 	var c := q.centroid()
@@ -151,7 +151,7 @@ static func _armour_threat(q: Squad, alive: Array) -> bool:
 static func _friends_near(q: Squad, r: float) -> int:
 	var c := q.centroid()
 	var n := 0
-	for o in q.world.squads.values():
+	for o: Variant in q.world.squads.values():
 		if o == q or o.team != q.team or o.drill == SquadDrill.ROUT or not o.has_alive_members():
 			continue
 		if Defs.flat(o.centroid() - c).length() < r:
@@ -187,7 +187,7 @@ static func morale_tick(q: Squad, dt: float) -> void:
 		drain += (supp - 30.0) / 70.0 * 1.4
 	if _armour_threat(q, alive):
 		drain += 0.9
-	var ld = q.leader
+	var ld: Variant = q.leader
 	var led: bool = ld != null and is_instance_valid(ld) and not ld.gone and ld.life == Soldier.Life.ALIVE
 	if not led:
 		drain += 0.2
@@ -275,7 +275,7 @@ static func shells_on_us(q: Squad) -> bool:
 	var c := q.centroid()
 	var keep := []
 	var n := 0
-	for im in q.impacts:
+	for im: Variant in q.impacts:
 		if q.world.time - float(im[1]) < 20.0:
 			keep.append(im)
 			if Defs.flat(im[0] - c).length() < 32.0:
@@ -388,7 +388,7 @@ static func can_shelter(q: Squad) -> bool:
 		return false
 	var c := q.centroid()
 	var n := 0
-	for im in q.impacts:
+	for im: Variant in q.impacts:
 		if q.world.time - float(im[1]) < 20.0 and Defs.flat(im[0] - c).length() < 32.0:
 			n += 1
 	if n < 2 or _enemies_near(q, STAND_TO) > 0:
@@ -456,7 +456,7 @@ static func dugout_tick(q: Squad) -> int:
 	var t := q.world.time
 	var coming := _enemies_near(q, STAND_TO) > 0
 	var lifted := not q.dugout_held and t - q.drill_t > 8.0 and q.world.impacts_near(q.drill_pos, 35.0, 10.0) == 0
-	var st = q.dugout_st
+	var st: Variant = q.dugout_st
 	var open: bool = st != null and is_instance_valid(st) and TrenchNet.has_dugout(st)
 	var below := 0
 	for m in q.members:
@@ -503,7 +503,7 @@ static func stand_to(q: Squad, urgent: bool) -> void:
 static func displace(q: Squad) -> int:
 	var c := q.centroid()
 	var ic := Vector3.ZERO
-	for im in q.impacts:
+	for im: Variant in q.impacts:
 		ic += im[0]
 	ic /= maxf(1.0, q.impacts.size())
 	var ed := enemy_dir(q)
@@ -674,11 +674,11 @@ static func contact_on_the_move(q: Squad) -> bool:
 		return true  # fired on
 	if q.roe() != Soldier.Roe.FREE:
 		return false  # under orders not to start a fight: they carry on past it
-	for id in q.known:
+	for id: Variant in q.known:
 		if q.known_at_order.has(id):
 			continue
 		var k: Dictionary = q.known[id]
-		var e = k.e
+		var e: Variant = k.e
 		if q.world.time - float(k.t) > 2.0 or e.gone or (e is Soldier and e.life != Soldier.Life.ALIVE):
 			continue
 		if Defs.flat(k.pos - c).length() < 220.0:
@@ -729,8 +729,8 @@ static func can_resume(q: Squad) -> bool:
 	if alive.is_empty() or avg_supp(alive) > 18.0:
 		return false
 	var seen := false
-	for k in q.known.values():
-		var e = k.e
+	for k: Variant in q.known.values():
+		var e: Variant = k.e
 		if q.world.time - float(k.t) < 6.0 and not e.gone and not (e is Soldier and e.life != Soldier.Life.ALIVE):
 			seen = true
 			break

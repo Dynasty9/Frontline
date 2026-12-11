@@ -15,7 +15,7 @@ const CELL_H := 34.0  # a man's cell
 
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		for r in _rows:
+		for r: Variant in _rows:
 			if (r[0] as Rect2).has_point(ev.position):
 				var s: Soldier = hud.world.entity(int(r[1])) as Soldier
 				if s:
@@ -50,7 +50,7 @@ func _draw() -> void:
 			return
 		var y := 2.0
 		var rows := 0
-		for sid in inp.sel_squads:
+		for sid: Variant in inp.sel_squads:
 			if not by_sid.has(sid) or rows >= 6:
 				continue
 			rows += 1
@@ -62,7 +62,7 @@ func _draw() -> void:
 			var alive := 0
 			var hurt := 0
 			var mounted := false
-			for s in mem:
+			for s: Variant in mem:
 				if _fit(s):
 					alive += 1
 				elif s.life == Soldier.Life.DOWNED:
@@ -81,7 +81,7 @@ func _draw() -> void:
 		return
 	if not inp.sel_vehicles.is_empty():
 		var y2 := 2.0
-		for id in inp.sel_vehicles:
+		for id: Variant in inp.sel_vehicles:
 			var v: Vehicle = w.entity(id)
 			if v == null:
 				continue
@@ -127,7 +127,7 @@ static func _health_col(f: float) -> Color:
 func _squad_detail(mem: Array) -> void:
 	var cs := Squad.callsign_of(mem[0].team, mem[0].sid) if not mem.is_empty() else ""
 	var alive := 0
-	for s in mem:
+	for s: Variant in mem:
 		if _fit(s):
 			alive += 1
 	var st: Dictionary = hud.squad_state(mem[0].sid, mem)
@@ -176,7 +176,7 @@ func _squad_detail(mem: Array) -> void:
 func _common_doing(mem: Array) -> String:
 	var n := {}
 	var alive := 0
-	for s in mem:
+	for s: Variant in mem:
 		if s.life != Soldier.Life.ALIVE:
 			continue
 		alive += 1
@@ -185,7 +185,7 @@ func _common_doing(mem: Array) -> String:
 			n[d] = int(n.get(d, 0)) + 1
 	var best := ""
 	var bn := 0
-	for d in n:
+	for d: Variant in n:
 		if int(n[d]) > bn:
 			bn = int(n[d])
 			best = d
@@ -282,18 +282,18 @@ func _unit_detail(s: Soldier) -> void:
 func _squad_name(mem: Array) -> String:
 	if mem.is_empty():
 		return "Squad"
-	var sq = hud.world.squads.get(mem[0].sid)
+	var sq: Variant = hud.world.squads.get(mem[0].sid)
 	if sq != null and Defs.SQUADS.has(sq.kind):
 		return Defs.SQUADS[sq.kind].name
 	# clients don't keep squad objects: the closest roster that fits
 	var types := {}
-	for s in mem:
+	for s: Variant in mem:
 		types[s.utype] = true
 	var best := "Squad"
 	var best_d := 99
-	for k in Defs.SQUADS:
+	for k: Variant in Defs.SQUADS:
 		var ok := true
-		for ut in Defs.SQUADS[k].members:
+		for ut: Variant in Defs.SQUADS[k].members:
 			if not types.has(ut):
 				ok = false
 		var d := absi((Defs.SQUADS[k].members as Array).size() - mem.size())
@@ -346,7 +346,7 @@ func _structure_info(st: Structure) -> float:
 		y = _row(y, "Gives", "%d/M · %d AT FULL STRENGTH" % [int(round(st.town_rate())), int(Defs.TOWN_YIELD[k])])
 		if st.team == lt and lt >= 0:
 			var to := "NO FOB IN REACH"
-			for tn in (w.team_info[lt] as Dictionary).get("towns", []):
+			for tn: Variant in (w.team_info[lt] as Dictionary).get("towns", []):
 				if int(tn[0]) == st.eid and String(tn[5]) != "":
 					to = "TRUCKS TO " + String(tn[5]).to_upper()
 			y = _row(y, "Dump", "%d/%d · %s" % [int(st.supply), int(Defs.TOWN_STOCK[k]), to])
@@ -385,7 +385,7 @@ func _structure_info(st: Structure) -> float:
 		return y + 4.0
 	if not st.queue_items.is_empty():
 		var q := []
-		for it in st.queue_items:
+		for it: Variant in st.queue_items:
 			q.append(Defs.item_name(String(it)).to_upper())
 		y = _row(y, "Training", " · ".join(q), UiKit.TEXT)
 		UiKit.steps(self, Vector2(96, y - 10), st.queue_frac * 20.0, 20, UiKit.ACCENT, 6.0, 6.0)

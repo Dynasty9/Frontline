@@ -395,7 +395,7 @@ static func family_keys() -> Array[String]:
 ## and the newer aircraft builders build() asks first (each builds its own keys).
 static func plane_keys() -> Array[String]:
 	var out: Array[String] = []
-	for ks in [VmPlane.KEYS, VmAttack.KEYS, VmFighter.KEYS, VmGunship.KEYS]:
+	for ks: Variant in [VmPlane.KEYS, VmAttack.KEYS, VmFighter.KEYS, VmGunship.KEYS]:
 		out.append_array(ks)
 	return out
 
@@ -839,7 +839,7 @@ static func solid(rings: Array, key: String, smooth := false, bevel := 0.0, beve
 			_tri(st, r0[i], r1[j], r1[i], cen)
 	if smooth:
 		st.set_smooth_group(1)  # keep the flat caps separate from the curved sides
-	for e in [0, rings.size() - 1]:
+	for e: Variant in [0, rings.size() - 1]:
 		var r: PackedVector3Array = rings[e]
 		var other: PackedVector3Array = rings[1 if e == 0 else rings.size() - 2]
 		var inside := _centroid(other)
@@ -936,7 +936,7 @@ static func loft(key: String, bottom: Array, top: Array, y0: float, y1: float, b
 			st.set_smooth_group(1 if k < n0 else group[i])
 			_tri(st, r0[i], r0[j], r1[j], cen)
 			_tri(st, r0[i], r1[j], r1[i], cen)
-	for e in [0, rings.size() - 1]:
+	for e: Variant in [0, rings.size() - 1]:
 		st.set_smooth_group(0xFFFF0 + e)
 		var r: PackedVector3Array = rings[e]
 		var inside := _centroid(rings[1 if e == 0 else rings.size() - 2])

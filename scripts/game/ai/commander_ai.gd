@@ -179,7 +179,7 @@ func _support() -> void:
 		for v in world.vehicles_near(e.position, 14.0):
 			if v.team != team and v.team >= 0:
 				n += 2.5
-		for st in world.structures_near(e.position, 12.0):
+		for st: Variant in world.structures_near(e.position, 12.0):
 			if st.team >= 0 and st.team != team and st.skind in [StructureKind.HMG_NEST, StructureKind.MG_NEST, StructureKind.MORTAR_PIT, StructureKind.AT_POST, StructureKind.BUNKER]:
 				n += 1.5
 		if n > bs:
@@ -269,11 +269,11 @@ func _illuminate(sqs: Array) -> void:
 		if float(_illum_sent[i][1]) < world.time:
 			_illum_sent.remove_at(i)
 	var spots := []  # [where, how recent]
-	for sq in sqs:
-		for h in sq.heard:
+	for sq: Variant in sqs:
+		for h: Variant in sq.heard:
 			if world.time - float(h[1]) < 10.0:
 				spots.append([h[0], float(h[1])])
-		for k in sq.known.values():
+		for k: Variant in sq.known.values():
 			var age := world.time - float(k.t)
 			if age > 1.5 and age < 15.0:
 				spots.append([k.pos, float(k.t)])  # (lost in the dark a moment ago)
@@ -282,12 +282,12 @@ func _illuminate(sqs: Array) -> void:
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	var fd: Dictionary = Defs.FLARE
 	var lead := Fires.WIND * float(fd.drift) * float(fd.life[0]) * 0.35
-	for sp in spots:
+	for sp: Variant in spots:
 		var c: Vector3 = sp[0]
 		if world.flares.burning_near(c, float(fd.lit_r) * 0.6) > 0:
 			continue
 		var sent := false
-		for o in _illum_sent:
+		for o: Variant in _illum_sent:
 			if Defs.flat((o[0] as Vector3) - c).length() < float(fd.lit_r) * 0.6:
 				sent = true
 				break
@@ -303,19 +303,19 @@ func _illuminate(sqs: Array) -> void:
 ## Puts a star shell over `aim`: a mortar team in range first, then a crewed
 ## pit, then the off-map battery if it's ready and the side can spare it.
 func _fire_illum(sqs: Array, aim: Vector3) -> bool:
-	for sq in sqs:
+	for sq: Variant in sqs:
 		if not sq.has_mortar() or not sq.fire_queue.is_empty():
 			continue
 		var d := Defs.flat(sq.centroid() - aim).length()
 		if d > 30.0 and d < 135.0:
 			_cmd({"t": "fire_mission", "squads": [sq.sid], "pos": aim, "kind": "illum"})
 			return true
-	for st in _my_structs("mortar_pit", true):
+	for st: Variant in _my_structs("mortar_pit", true):
 		var d2 := Defs.flat(st.position - aim).length()
 		if st.fire_queue.is_empty() and st.gunner and not st.gunner.gone and d2 > 32.0 and d2 < 155.0:
 			_cmd({"t": "fire_mission", "building": st.eid, "pos": aim, "kind": "illum"})
 			return true
-	for k in Defs.supports_for(team):
+	for k: Variant in Defs.supports_for(team):
 		var sd: Dictionary = Defs.SUPPORT[k]
 		if sd.get("illum", false) and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(sd.cost) + 60:
 			_cmd({"t": "support", "kind": k, "pos": aim, "dir": Vector3.ZERO})
@@ -341,7 +341,7 @@ func _support_kind() -> String:
 	# (nor is a nuclear strike any old fire mission: _nuke)
 	var opts := Defs.supports_for(team).filter(func(k: String) -> bool: return not Defs.SUPPORT[k].get("illum", false) and not Defs.SUPPORT[k].has("drop") and String(Defs.SUPPORT[k].get("fly", "")) != "nuke")
 	_shuffle(opts)
-	for k in opts:
+	for k: Variant in opts:
 		if Defs.SUPPORT[k].get("recon", false) or Defs.SUPPORT[k].get("illum", false):
 			continue  # (recon flights are for finding the enemy: see _recon; star shells for seeing him: _illuminate)
 		if world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 40:
@@ -361,7 +361,7 @@ func _recon() -> void:
 		return
 	_recon_t = t + 20.0
 	var kinds := []
-	for k in Defs.supports_for(team):
+	for k: Variant in Defs.supports_for(team):
 		if Defs.SUPPORT[k].get("recon", false) and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 200 + _fob_reserve():
 			kinds.append(k)
 	var front := _front_fob()
@@ -406,7 +406,7 @@ func _paradrop() -> void:
 		return
 	_para_t = t + 15.0
 	var kind := ""
-	for k in Defs.supports_for(team):
+	for k: Variant in Defs.supports_for(team):
 		if Defs.SUPPORT[k].has("drop") and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 120 + _fob_reserve():
 			kind = k
 			break
@@ -417,7 +417,7 @@ func _paradrop() -> void:
 	var best: Structure = null
 	var bs := -1e9
 	var bdir := Vector3.ZERO
-	for tn in world.rules.towns():
+	for tn: Variant in world.rules.towns():
 		if tn.team == team:
 			continue
 		var d := _dist_from(team, tn.zone_c)
@@ -450,7 +450,7 @@ func drop_zone_ok(c: Vector3, dir: Vector3) -> bool:
 			men += 1
 	if men > 2:
 		return false
-	for st in world.structures_near(c, 55.0):
+	for st: Variant in world.structures_near(c, 55.0):
 		if st.team >= 0 and st.team != team and ((st.seen_mask >> team) & 1) == 1 and st.skind in [StructureKind.HMG_NEST, StructureKind.MG_NEST, StructureKind.BUNKER, StructureKind.WATCHTOWER]:
 			return false
 	for v in world.vehicles:
@@ -469,7 +469,7 @@ func drop_zone_ok(c: Vector3, dir: Vector3) -> bool:
 
 func _idle_count() -> int:
 	var n := 0
-	for sid in roles:
+	for sid: Variant in roles:
 		if String(roles[sid].get("role", "")) in ["idle", "attack"]:
 			n += 1
 	return n
@@ -486,10 +486,10 @@ func _reinforce(fighters: Array) -> void:
 		return
 	var t := world.time
 	var plans := []
-	for sq in fighters:
+	for sq: Variant in fighters:
 		if sq.plan != null and not sq.plan.done and sq.plan.phase == "fix" and not sq.plan in plans:
 			plans.append(sq.plan)
-	for p in plans:
+	for p: Variant in plans:
 		var key: int = p.get_instance_id()
 		if t < float(_helped.get(key, -1e9)) + 40.0:
 			continue
@@ -505,7 +505,7 @@ func _reinforce(fighters: Array) -> void:
 			if kind != "":
 				_cmd({"t": "support", "kind": kind, "pos": tgt, "dir": p.axis})
 		var sent := []
-		for sq in _by_distance(fighters, p.objective):
+		for sq: Variant in _by_distance(fighters, p.objective):
 			if sent.size() >= 2 or Defs.flat(sq.centroid() - p.objective).length() > 220.0:
 				break
 			if sq.plan != null or not roles.get(sq.sid, {}).get("role", "idle") in ["idle", "attack"]:
@@ -539,7 +539,7 @@ func _outposts(fighters: Array) -> void:
 	var ed := _enemy_dir()
 	var held := []
 	var idle := 0
-	for sq in fighters:
+	for sq: Variant in fighters:
 		var r: Dictionary = roles.get(sq.sid, {})
 		var role := String(r.get("role", "idle"))
 		if role == "outpost":
@@ -560,16 +560,16 @@ func _outposts(fighters: Array) -> void:
 		return
 	var best: Dictionary = {}
 	var bs := -1e9
-	for kp in world.key_points:
+	for kp: Variant in world.key_points:
 		var p: Vector3 = kp.pos
 		var ahead := Defs.flat(p - front.position).dot(ed)
 		if ahead < 25.0 or ahead > 190.0:
 			continue
 		var taken := false
-		for h in held:
+		for h: Variant in held:
 			if Defs.flat(h - p).length() < 40.0:
 				taken = true
-		for f in world.rules.fobs(1 - team):
+		for f: Variant in world.rules.fobs(1 - team):
 			if Defs.flat(f.position - p).length() < 90.0:
 				taken = true  # right under their base
 		if taken:
@@ -581,7 +581,7 @@ func _outposts(fighters: Array) -> void:
 			best = kp
 	if best.is_empty():
 		return
-	for sq in _by_distance(fighters, best.pos):
+	for sq: Variant in _by_distance(fighters, best.pos):
 		var role2 := String(roles.get(sq.sid, {}).get("role", "idle"))
 		if role2 != "idle" or sq.plan != null or sq.drill != "" or sq.alive_members().size() < 2:
 			continue
@@ -607,7 +607,7 @@ func _towns(fighters: Array) -> void:
 	var enemy := 1 - team
 	var on := {}  # town eid -> squads sent to it
 	var busy := 0
-	for sq in fighters:
+	for sq: Variant in fighters:
 		var r: Dictionary = roles.get(sq.sid, {})
 		if String(r.get("role", "")) != "town":
 			continue
@@ -629,7 +629,7 @@ func _towns(fighters: Array) -> void:
 		busy += 1
 	var best: Structure = null
 	var bs := -1e9
-	for tn in all:
+	for tn: Variant in all:
 		var ours: bool = tn.team == team
 		var threatened: bool = ours and tn.cap_team == enemy and tn.cap_prog > 0.0
 		if ours and not threatened:
@@ -648,7 +648,7 @@ func _towns(fighters: Array) -> void:
 			best = tn
 	if best == null or (busy >= 1 + fighters.size() / 3 and best.team != team):
 		return
-	for sq in _by_distance(fighters, best.zone_c):
+	for sq: Variant in _by_distance(fighters, best.zone_c):
 		var role := String(roles.get(sq.sid, {}).get("role", "idle"))
 		if not role in ["idle", "outpost"] or sq.plan != null or sq.drill != "" or sq.alive_members().size() < 2:
 			continue
@@ -662,7 +662,7 @@ func _towns(fighters: Array) -> void:
 ## How far p is from a side's nearest FOB or its HQ.
 func _dist_from(side: int, p: Vector3) -> float:
 	var best := 1e9
-	for f in world.rules.fobs(side):
+	for f: Variant in world.rules.fobs(side):
 		best = minf(best, Defs.flat(f.position - p).length())
 	var hq: Structure = world.rules.depots[side]
 	if hq and not hq.gone:
@@ -682,7 +682,7 @@ func _radio(d: Dictionary) -> void:
 	if verb == "" or world.time < _radio_t:
 		return
 	var names := []
-	for id in d.get("squads", []):
+	for id: Variant in d.get("squads", []):
 		names.append(Squad.callsign_of(team, int(id)))
 	if not d.get("vehicles", []).is_empty():
 		names.append("armour" if team == 0 else "the trucks")
@@ -696,7 +696,7 @@ func _radio(d: Dictionary) -> void:
 
 func _my_squads() -> Array:
 	var out := []
-	for sq in world.squads.values():
+	for sq: Variant in world.squads.values():
 		if sq.owner == peer and sq.team == team:
 			out.append(sq)
 	return out
@@ -752,7 +752,7 @@ func _bridges(sqs: Array) -> void:
 	if skill < 0.5:
 		return  # (a green commander doesn't think of it)
 	var engs := []
-	for sq in sqs:
+	for sq: Variant in sqs:
 		if _is_engineer_squad(sq) and sq.alive_members().size() >= 2:
 			engs.append(sq)
 	var settled := not _my_structs("barracks", true).is_empty()
@@ -761,19 +761,19 @@ func _bridges(sqs: Array) -> void:
 	var spare := engs.size() >= 2
 	if not spare and not engs.is_empty():
 		spare = true
-		for st in _my_structs():
+		for st: Variant in _my_structs():
 			if st.needs_work() and st.skind != StructureKind.DEPOT:
 				spare = false
 				break
 	var rigging := false
-	for sq in engs:
+	for sq: Variant in engs:
 		rigging = rigging or _blowing(sq)
 	for st: Structure in world.structures:
 		if st.skind != StructureKind.BRIDGE or st.gone or st.variant == BridgeModels.QUAY or not st.built:
 			continue
 		var home := 1e9
 		var home_p := Vector3.ZERO
-		for f in world.rules.fobs(team):
+		for f: Variant in world.rules.fobs(team):
 			var d := Defs.flat(f.position - st.position).length()
 			if d < home:
 				home = d
@@ -801,7 +801,7 @@ func _bridges(sqs: Array) -> void:
 			elif v.team >= 0 and v.visible_to_team(team):
 				coming += 3 if signf(along.dot(v.position - st.position)) != ours else 0
 		var staffed := false
-		for sq in engs:
+		for sq: Variant in engs:
 			if sq.build_target == st:
 				staffed = true
 		if st.can_demolish():
@@ -861,7 +861,7 @@ func _cross_river(sqs: Array, goal: Vector3) -> void:
 		if st.skind == StructureKind.BRIDGE and st.team == team and not st.built:
 			return  # (one going up already)
 	var engs := []
-	for sq in sqs:
+	for sq: Variant in sqs:
 		if _is_engineer_squad(sq):
 			engs.append(sq)
 	var front := _front_fob()
@@ -948,7 +948,7 @@ func _enemy_dir() -> Vector3:
 func _front_fob() -> Structure:
 	var best: Structure = null
 	var bz := -1e9
-	for f in world.rules.fobs(team):
+	for f: Variant in world.rules.fobs(team):
 		var z: float = -f.position.z if team == 0 else f.position.z
 		if z > bz:
 			bz = z
@@ -987,16 +987,16 @@ func _staff_sites(engs: Array) -> int:
 	for st in _my_structs():
 		if st.needs_work() and st.skind != StructureKind.DEPOT:
 			unfinished.append(st)
-	for st in unfinished:
+	for st: Variant in unfinished:
 		var staffed := false
-		for sq in engs:
+		for sq: Variant in engs:
 			if sq.build_target == st:
 				staffed = true
 		if staffed:
 			continue
 		var best: Squad = null
 		var bd := 1e9
-		for sq in engs:
+		for sq: Variant in engs:
 			if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
 				continue
 			var d: float = Defs.flat(sq.centroid() - st.position).length()
@@ -1028,7 +1028,7 @@ func _build_plan(fobs: Array, main: Structure, front: Structure, sup: int, t: fl
 	for v in world.vehicles:
 		if v.team != team and v.team >= 0 and v.vkind != "truck" and v.visible_to_team(team):
 			enemy_armor = true
-	for f in fobs:
+	for f: Variant in fobs:
 		if _count_near(f, "sandbags", 24.0) < 4 and t > 40.0:
 			plan.append(["sandbags", f, 9.0, 20.0])
 		# chest-high walls across the front: HESCO for the Coalition, the Rebels
@@ -1055,7 +1055,7 @@ func _build_plan(fobs: Array, main: Structure, front: Structure, sup: int, t: fl
 	# nets over the heavy weapons, so the enemy's eyes and his aircraft have
 	# to come close to find them
 	if t > 260.0:
-		for st in _my_structs("mortar_pit", true) + _my_structs("at_post", true) + _my_structs("hmg_nest", true):
+		for st: Variant in _my_structs("mortar_pit", true) + _my_structs("at_post", true) + _my_structs("hmg_nest", true):
 			if _count_near(st, "camo_net", 2.5) == 0:
 				plan.append(["camo_net_over", st, 0.0, 0.0])
 				break
@@ -1122,17 +1122,17 @@ func _dig_line(f: Structure, dist: float, engs: Array) -> bool:
 	var c := f.position + fwd * (dist + rng.randf_range(-2.0, 3.0))
 	var half := rng.randf_range(13.0, 18.0)
 	var items := []
-	for it in TrenchNet.layout(c - side * half, c + side * half, true, 6.0, 9):
+	for it: Variant in TrenchNet.layout(c - side * half, c + side * half, true, 6.0, 9):
 		if world.placement_error(team, "trench", it[0], it[1]) == "":
 			items.append(it)
 	if items.size() < 3:
 		return false
 	var mid := TrenchNet.snap_pos(c)
-	for it in TrenchNet.layout(mid, mid - fwd * (dist - 8.0), false, 6.0, 2):
+	for it: Variant in TrenchNet.layout(mid, mid - fwd * (dist - 8.0), false, 6.0, 2):
 		if world.placement_error(team, "trench", it[0], it[1]) == "":
 			items.append(it)
 	var best: Squad = null
-	for sq in engs:
+	for sq: Variant in engs:
 		if _blowing(sq) and engs.size() > 1:
 			continue  # (rigging a bridge: another team digs)
 		if best == null or Defs.flat(sq.centroid() - c).length() < Defs.flat(best.centroid() - c).length():
@@ -1148,7 +1148,7 @@ func _sling_ops(lifters: Array, front: Structure) -> void:
 	if front == null or world.time < float(get_meta("sling_t", 0.0)):
 		return
 	set_meta("sling_t", world.time + 6.0)
-	for h in lifters:
+	for h: Variant in lifters:
 		if h.sling_cargo != null:
 			if h.lift_phase == 1 and h.lift_dest == Vector3.INF and h.position.y > 10.0:
 				h.order_move(front.position - _enemy_dir() * 14.0 + Vector3(rng.randf_range(-12, 12), 0, 0))
@@ -1198,7 +1198,7 @@ func _count_near(f: Structure, kind: String, r: float) -> int:
 	if f == null:
 		return 0
 	var n := 0
-	for st in world.structures_near(f.position, r):
+	for st: Variant in world.structures_near(f.position, r):
 		if st.team == team and st.skind == kind:
 			n += 1
 	return n
@@ -1207,7 +1207,7 @@ func _count_near(f: Structure, kind: String, r: float) -> int:
 func _place(kind: String, pos: Vector3, yaw: float, engs: Array) -> void:
 	var best: Squad = null
 	var bd := 1e9
-	for sq in engs:
+	for sq: Variant in engs:
 		if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
 			continue
 		var d: float = Defs.flat(sq.centroid() - pos).length()
@@ -1224,16 +1224,16 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 	# machine guns go into the trench line when there is one: a bay facing the enemy
 	if kind in ["mg_nest", "hmg_nest"]:
 		var cands := []
-		for st in world.structures_near(center, rmax + 6.0):
+		for st: Variant in world.structures_near(center, rmax + 6.0):
 			if st.skind == StructureKind.TRENCH and st.team == team and st.built and absf(Defs.dir_of(st.yaw).dot(fwd)) < 0.5:
 				cands.append(st)
 		_shuffle(cands)
-		for st in cands:
+		for st: Variant in cands:
 			var spot: Dictionary = world.trench_mount_spot(st.position, Defs.yaw_of(fwd))
 			if spot.is_empty():
 				continue
 			var taken := false
-			for o in world.structures_near(spot.pos, 9.0):
+			for o: Variant in world.structures_near(spot.pos, 9.0):
 				if o.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST]:
 					taken = true
 					break
@@ -1261,7 +1261,7 @@ func _expansion_spot() -> Vector3:
 	var fwd := _enemy_dir()
 	# a town we hold out beyond our bases gets a FOB beside it, on our side of
 	# it: its lorry has a short run, and the men holding it a base at their backs
-	for tn in world.rules.towns(team):
+	for tn: Variant in world.rules.towns(team):
 		if _dist_from(team, tn.zone_c) < 110.0 or Defs.flat(tn.zone_c - front.position).dot(fwd) > 60.0:
 			continue
 		for i in 10:
@@ -1298,7 +1298,7 @@ func _pick_vehicle(enemy_armor: int) -> String:
 	var opts: Array = Defs.BUILDINGS.factory.produces[team]
 	var picks := []
 	var total := 0.0
-	for k in opts:
+	for k: Variant in opts:
 		if r.tier_needed(team, k) != "":
 			continue
 		var d: Dictionary = Defs.VEHICLES[k]
@@ -1325,7 +1325,7 @@ func _pick_vehicle(enemy_armor: int) -> String:
 	if picks.is_empty():
 		return String(opts[0])
 	var x := rng.randf() * total
-	for p in picks:
+	for p: Variant in picks:
 		x -= float(p[1])
 		if x <= 0.0:
 			return String(p[0])
@@ -1365,7 +1365,7 @@ var _enemy_aps := 0  # their vehicles in sight that carry an active protection s
 ## An unlocked helipad item of a kind: "supply", "attack_heli", "lift_heli", "uav".
 func _air_pick(kind: String) -> String:
 	var opts := []
-	for k in Defs.BUILDINGS.helipad.produces[team]:
+	for k: Variant in Defs.BUILDINGS.helipad.produces[team]:
 		var d: Dictionary = Defs.VEHICLES[k]
 		if world.rules.tier_needed(team, k) != "":
 			continue
@@ -1397,8 +1397,8 @@ func _aa_team_wanted(counts: Dictionary) -> bool:
 		return false
 	var key := "aa_team" if team == Defs.ARMY else "igla_team"
 	var have := int(counts.get(key, 0))
-	for b in _my_structs("barracks", true):
-		for q in b.queue:
+	for b: Variant in _my_structs("barracks", true):
+		for q: Variant in b.queue:
 			if String(q.item) == key:
 				have += 1  # (one in training counts: the next look mustn't order it again)
 	return have < mini(3, int(ceil(threat * 0.5)))
@@ -1419,7 +1419,7 @@ func _production(sqs: Array) -> void:
 	sup -= NavalAI.produce(self, sup, 0)
 	var eng_n := 0
 	var counts := {}
-	for sq in sqs:
+	for sq: Variant in sqs:
 		counts[sq.kind] = int(counts.get(sq.kind, 0)) + 1
 		if _is_engineer_squad(sq):
 			eng_n += 1
@@ -1463,7 +1463,7 @@ func _production(sqs: Array) -> void:
 	if sqs.size() < 3:
 		saving = 0
 		room = 0
-	for b in _my_structs("barracks", true):
+	for b: Variant in _my_structs("barracks", true):
 		if b.queue.size() >= 2 or not r.has_cap(team, 6 + room):
 			continue
 		var key := _pick_squad(counts, eng_n, enemy_armor)
@@ -1474,7 +1474,7 @@ func _production(sqs: Array) -> void:
 				world.stat("ai_aa_team")
 			sup -= int(def.cost)
 			counts[key] = int(counts.get(key, 0)) + 1
-	for hp in _my_structs("helipad", true):
+	for hp: Variant in _my_structs("helipad", true):
 		if not hp.queue.is_empty():
 			continue
 		var n := {"supply": 0, "attack_heli": 0, "lift": 0, "uav": 0}
@@ -1505,10 +1505,10 @@ func _production(sqs: Array) -> void:
 	# due; the air and the sea only once there is a Helipad or a Dock to use them
 	var has_pad := not _my_structs("helipad", true).is_empty()
 	var has_dock := not _my_structs("dock", true).is_empty()
-	for rs in _my_structs("research", true):
+	for rs: Variant in _my_structs("research", true):
 		if not rs.queue.is_empty():
 			continue
-		for k in Defs.UPGRADES:
+		for k: Variant in Defs.UPGRADES:
 			var u: Dictionary = Defs.UPGRADES[k]
 			if not r.can_research(team, k):
 				continue
@@ -1562,18 +1562,18 @@ func _military(sqs: Array) -> void:
 	if fobs.is_empty():
 		return
 	var t := world.time
-	for sid in roles.keys():
+	for sid: Variant in roles.keys():
 		if not world.squads.has(sid):
 			roles.erase(sid)
 	var fighters := []
-	for sq in sqs:
+	for sq: Variant in sqs:
 		if _is_engineer_squad(sq) and sq.kind in ["engineer_team", "digger_team"]:
 			continue
 		if not sq.has_alive_members() or sq.kind in ["crew", "r_crew"]:
 			continue  # (a crew that bailed out is on its way back to the vehicle park)
 		fighters.append(sq)
 	# retreat battered squads
-	for sq in fighters:
+	for sq: Variant in fighters:
 		var alive: int = sq.alive_members().size()
 		var total: int = maxi(1, sq.members.size())
 		if alive * 1.0 / total < retreat_at and roles.get(sq.sid, {}).get("role", "") != "retreat":
@@ -1584,7 +1584,7 @@ func _military(sqs: Array) -> void:
 	var own_hq: Structure = r.depots[team]
 	if own_hq and not own_hq.gone:
 		guard.append(own_hq)
-	for f in guard:
+	for f: Variant in guard:
 		var threat := 0
 		for s in world.soldiers_near(f.position, 45.0):
 			if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE and s.visible_to_team(team):
@@ -1592,7 +1592,7 @@ func _military(sqs: Array) -> void:
 		if threat >= 2 and t > defense_t:
 			defense_t = t + defend_gap
 			var sent := 0
-			for sq in _by_distance(fighters, f.position):
+			for sq: Variant in _by_distance(fighters, f.position):
 				if sent >= defenders_n or Defs.flat(sq.centroid() - f.position).length() > 120.0:
 					break
 				roles[sq.sid] = {"role": "defend", "t": t}
@@ -1600,19 +1600,19 @@ func _military(sqs: Array) -> void:
 				sent += 1
 	# garrison: one squad per FOB
 	var defenders := {}
-	for sq in fighters:
+	for sq: Variant in fighters:
 		var role: Dictionary = roles.get(sq.sid, {})
 		if role.get("role", "") == "garrison" and role.has("fob"):
 			defenders[role.fob] = sq
-	for f in fobs:
+	for f: Variant in fobs:
 		if defenders.has(f.eid):
 			continue
-		for sq in _by_distance(fighters, f.position):
+		for sq: Variant in _by_distance(fighters, f.position):
 			if roles.has(sq.sid) and roles[sq.sid].role != "idle":
 				continue
 			roles[sq.sid] = {"role": "garrison", "t": t, "fob": f.eid}
 			var bunker: Structure = null
-			for st in world.structures_near(f.position, 30.0):
+			for st: Variant in world.structures_near(f.position, 30.0):
 				if st.team == team and st.skind == StructureKind.BUNKER and st.built:
 					bunker = st
 			if bunker:
@@ -1628,7 +1628,7 @@ func _military(sqs: Array) -> void:
 	if attack_target == null or attack_target.gone or attack_target.team == team:
 		attack_target = _pick_target()
 	var attackers := []
-	for sq in fighters:
+	for sq: Variant in fighters:
 		var role2: String = roles.get(sq.sid, {}).get("role", "idle")
 		if role2 == "attack":
 			# an attack under way is left to run: re-sending the wave order used to
@@ -1685,7 +1685,7 @@ func _military(sqs: Array) -> void:
 			if Defs.flat(bv.position - spot).length() > 14.0 and bv.path_i >= bv.path.size():
 				_cmd({"t": "move", "vehicles": [bv.eid], "pos": spot})
 	# drones circle over whatever we're attacking, or ahead of the front
-	for dv in drones:
+	for dv: Variant in drones:
 		var over: Vector3 = attack_target.position if attack_target else (fbase.position + _enemy_dir() * 45.0 if fbase else dv.position)
 		if Defs.flat(dv.uav_dest - over).length() > 25.0:
 			_cmd({"t": "move", "vehicles": [dv.eid], "pos": over})
@@ -1694,7 +1694,7 @@ func _military(sqs: Array) -> void:
 		if t - last_wave_t > wave_gap:
 			last_wave_t = t
 			var ids := []
-			for sq in attackers:
+			for sq: Variant in attackers:
 				if _try_tunnel(sq, attack_target.position):
 					continue
 				roles[sq.sid] = {"role": "attack", "t": t}
@@ -1708,7 +1708,7 @@ func _military(sqs: Array) -> void:
 			var vids := []
 			# (helicopters stay out of air defence we know is covering the objective)
 			var denied := AirDefence.of(world).covered(team, attack_target.position)
-			for v in vehs:
+			for v: Variant in vehs:
 				if denied and v.is_heli():
 					world.stat("ai_heli_held_back")
 					continue
@@ -1720,14 +1720,14 @@ func _military(sqs: Array) -> void:
 		var f2 := _front_fob()
 		if f2:
 			var vids2 := []
-			for v in vehs:
+			for v: Variant in vehs:
 				if v.path_i >= v.path.size() and Defs.flat(v.position - f2.position).length() > 30.0:
 					vids2.append(v.eid)
 			if not vids2.is_empty():
 				_cmd({"t": "move", "vehicles": vids2, "pos": f2.position + _enemy_dir() * 15.0})
 	# lay an ambush on a road they use (their supply trucks, their squads)
 	var lying := 0
-	for sid in roles.keys():
+	for sid: Variant in roles.keys():
 		if roles[sid].role != "ambush":
 			continue
 		var asq: Squad = world.squads.get(sid)
@@ -1743,7 +1743,7 @@ func _military(sqs: Array) -> void:
 		var site := _ambush_site()
 		if not site.is_empty():
 			var free := []
-			for sq in attackers:
+			for sq: Variant in attackers:
 				if roles.get(sq.sid, {}).get("role", "idle") == "idle" and sq.plan == null and sq.drill == "" and sq.alive_members().size() >= 3:
 					free.append(sq)
 			if free.size() >= 2 or (free.size() == 1 and fighters.size() >= 4):
@@ -1780,7 +1780,7 @@ func _try_tunnel(sq: Squad, dest: Vector3) -> bool:
 	var ed := 40.0
 	var exit: Structure = null
 	var xd := 1e9
-	for tn in tunnels:
+	for tn: Variant in tunnels:
 		var d1: float = Defs.flat(tn.position - c).length()
 		if d1 < ed:
 			ed = d1
@@ -1799,7 +1799,7 @@ func _try_tunnel(sq: Squad, dest: Vector3) -> bool:
 
 
 func _tunnel_progress() -> void:
-	for sid in roles.keys():
+	for sid: Variant in roles.keys():
 		var r: Dictionary = roles[sid]
 		if r.role != "tunnel":
 			continue
@@ -1832,14 +1832,14 @@ func _tunnel_progress() -> void:
 
 func _centroid(sqs: Array) -> Vector3:
 	var c := Vector3.ZERO
-	for sq in sqs:
+	for sq: Variant in sqs:
 		c += sq.centroid()
 	return c / maxf(1, sqs.size())
 
 
 func _by_distance(sqs: Array, p: Vector3) -> Array:
 	var arr := sqs.duplicate()
-	arr.sort_custom(func(a, b) -> bool: return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
+	arr.sort_custom(func(a: Variant, b: Variant) -> bool: return Defs.flat(a.centroid() - p).length() < Defs.flat(b.centroid() - p).length())
 	return arr
 
 
@@ -1868,7 +1868,7 @@ func _pick_target() -> Structure:
 			bd = dh
 			best = hq
 	# a town of theirs is a softer target than a base, and worth as much to us
-	for tn in world.rules.towns(1 - team):
+	for tn: Variant in world.rules.towns(1 - team):
 		var d2: float = Defs.flat(tn.zone_c - from).length() * 0.8
 		if d2 < bd:
 			bd = d2
@@ -1914,11 +1914,11 @@ func _ambush_site() -> Array:
 			if Defs.flat(p - a).normalized().dot(Defs.flat(b - p).normalized()) < 0.9:
 				continue
 			var clear := true
-			for f in world.rules.fobs(enemy) + world.rules.fobs(team):
+			for f: Variant in world.rules.fobs(enemy) + world.rules.fobs(team):
 				if Defs.flat(f.position - p).length() < 70.0:
 					clear = false
 					break
-			for d in world.rules.depots:
+			for d: Variant in world.rules.depots:
 				if d and Defs.flat(d.position - p).length() < 120.0:
 					clear = false
 			if not clear:
@@ -1972,7 +1972,7 @@ func answer_ping(from: int, kind: String, pos: Vector3) -> void:
 		return
 	_ping_t = world.time
 	var free := []
-	for sq in _by_distance(_my_squads(), pos):
+	for sq: Variant in _by_distance(_my_squads(), pos):
 		if free.size() >= 2 or Defs.flat(sq.centroid() - pos).length() > 380.0:
 			break
 		var role := String(roles.get(sq.sid, {}).get("role", "idle"))
@@ -1985,7 +1985,7 @@ func answer_ping(from: int, kind: String, pos: Vector3) -> void:
 		world.stat("ai_ping_unanswered")
 		return
 	var ids := []
-	for sq in free:
+	for sq: Variant in free:
 		roles[sq.sid] = {"role": "ping", "t": world.time, "pos": pos, "kind": kind}
 		ids.append(sq.sid)
 	var face := Defs.flat(pos - _centroid(free)).normalized()
@@ -1999,7 +1999,7 @@ func answer_ping(from: int, kind: String, pos: Vector3) -> void:
 	else:
 		_cmd({"t": "assault", "squads": ids, "pos": world.nav.nearest_walkable(pos - face * 12.0), "face": face})
 	var names := []
-	for id in ids:
+	for id: Variant in ids:
 		names.append(Squad.callsign_of(team, int(id)))
 	var what := {"attack": "attacking", "enemy": "going after them at", "defend": "digging in at", "help": "on the way to you at"}
 	world.send_msg(team, "radio", "%s: %s %s %s." % [hq, ", ".join(names), what[kind], Defs.grid_ref(pos)], pos)
@@ -2010,7 +2010,7 @@ func answer_ping(from: int, kind: String, pos: Vector3) -> void:
 ## been knocked about.
 func _ping_roles() -> void:
 	var t := world.time
-	for sid in roles.keys():
+	for sid: Variant in roles.keys():
 		var r: Dictionary = roles[sid]
 		if String(r.get("role", "")) != "ping":
 			continue

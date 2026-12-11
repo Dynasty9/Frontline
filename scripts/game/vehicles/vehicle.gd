@@ -116,7 +116,7 @@ var flight: HelicopterFlight
 # own judgement stands down until he lets go
 var piloted := false  # (replicated)
 var pilot_peer := 0  # who (host; replicated as a property)
-var rider = null  # (host) his commander, aboard at her controls (untyped: may be freed)
+var rider: Variant = null  # (host) his commander, aboard at her controls (untyped: may be freed)
 var pilot_in := PilotInput.new()  # what his hands are doing this tick
 var pilot_queue: Array[PilotInput] = []  # (host) his ticks as they arrive, not yet flown
 var pilot_local := false  # (the pilot's own computer) moved here ahead of the host's word
@@ -340,7 +340,7 @@ func _pax_changed() -> void:
 		return
 	var by := {}
 	var order := []
-	for s in passengers:
+	for s: Variant in passengers:
 		if not is_instance_valid(s) or s.gone:
 			continue
 		if not by.has(s.sid):
@@ -348,7 +348,7 @@ func _pax_changed() -> void:
 			order.append(s.sid)
 		by[s.sid] += 1
 	var out := []
-	for sid in order:
+	for sid: Variant in order:
 		var sq: Squad = world.squads.get(sid)
 		out.append([sid, by[sid], sq.display_name() if sq else ""])
 	if out == pax:
@@ -769,7 +769,7 @@ func seats() -> int:
 
 func seats_free() -> int:
 	var n := 0
-	for s in passengers:
+	for s: Variant in passengers:
 		if is_instance_valid(s) and not s.gone:
 			n += 1
 	return seats() - n
@@ -829,7 +829,7 @@ func dismount(n := 0, sid := 0) -> void:
 	if passengers.is_empty():
 		return
 	var out := []
-	for s in passengers:
+	for s: Variant in passengers:
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN and (sid == 0 or s.sid == sid):
 			out.append(s)
 	if n > 0 and n < out.size():
@@ -849,7 +849,7 @@ func dismount(n := 0, sid := 0) -> void:
 		side = up.cross(Vector3.UP)
 	var sqs := []
 	var i := 0
-	for s in out:
+	for s: Variant in out:
 		s.riding = null
 		var at := position + back * 3.6 + side * (i - 1.5) * 1.3
 		if is_boat():
@@ -860,14 +860,14 @@ func dismount(n := 0, sid := 0) -> void:
 			sqs.append(s.squad)
 		i += 1
 	# (men who died aboard, or were freed, go from the list too)
-	for s in passengers.duplicate():
+	for s: Variant in passengers.duplicate():
 		if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
 			passengers.erase(s)
 	keep_aboard = partial and not passengers.is_empty()
 	_pax_changed()
 	world.stat("dismount_part" if partial else "dismount")
 	var fwd := Defs.dir_of(rotation.y)
-	for sq in sqs:
+	for sq: Variant in sqs:
 		var lead: Soldier = sq.get_leader()
 		if lead:
 			if partial:
@@ -897,7 +897,7 @@ func _dismount_check(dt: float) -> void:
 	var arrived := path_i >= path.size() and speed < 0.6
 	var close := false
 	if assault:
-		for e in world.units_near(position, 70.0):
+		for e: Variant in world.units_near(position, 70.0):
 			if e.team != team and e.team >= 0 and e.visible_to_team(team) and (not (e is Soldier) or e.life == Soldier.Life.ALIVE):
 				close = true
 				break
@@ -1803,7 +1803,7 @@ func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
 				continue
 			if _squeeze_t > 0.0 and st.eid == _squeeze_eid:
 				continue
-			for part in st.nav_parts():
+			for part: Variant in st.nav_parts():
 				# (a hull grazing a wall isn't stopped by it: only one that
 				# would go a hand's breadth into it)
 				if part.v != Nav.SOLID or Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= HULL_GRAZE:
@@ -1848,7 +1848,7 @@ func _smash() -> void:
 	var hs := _hull_size()
 	var half := Vector2(hs.x * 0.5, hs.z * 0.5 + 0.3)
 	var c := Vector2(position.x, position.z)
-	for st in world.structures_near(position, 5.0):
+	for st: Variant in world.structures_near(position, 5.0):
 		if st.gone or not st.smashable:
 			continue
 		if st.team == team and st.is_player_building():
@@ -1960,7 +1960,7 @@ func _scan() -> void:
 		if plane != null and 160.0 - Defs.flat(plane.position - position).length() > bs:
 			best = plane
 	if best == null and vdef.cannon:
-		for st in world.structures_near(position, 55.0):
+		for st: Variant in world.structures_near(position, 55.0):
 			# (an HQ can't be shot down, only overrun: a gun that shelled it
 			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
 			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
@@ -2314,7 +2314,7 @@ func _landing_spot(p: Vector3) -> Vector3:
 			if not Defs.in_map(q, 8.0) or world.nav.vkind_at(q, is_tracked()) != Nav.FREE or not world.terrain.landform.fits(q, Vector2(5, 5), 0.0):
 				continue
 			var clear := true
-			for st in world.structures_near(q, 6.0):
+			for st: Variant in world.structures_near(q, 6.0):
 				if not st.gone and st.skind != StructureKind.FLOOR and Defs.flat(st.position - q).length() < st.radius + 4.0:
 					clear = false
 					break
@@ -2433,7 +2433,7 @@ var _rope_home := false  # ropes in after a full stick: fly home, as after a lan
 func can_rope() -> bool:
 	if base() != "lift_heli" or is_auto() or gone or hp <= 0.0 or crashing != 0 or sling_cargo != null:
 		return false
-	for s in passengers:
+	for s: Variant in passengers:
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			return true
 	return false
@@ -2508,7 +2508,7 @@ func _rope_work(dt: float) -> void:
 			_rope_t = ROPE_GAP
 			for i in ropes:
 				var next: Soldier = null
-				for s in passengers:
+				for s: Variant in passengers:
 					if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 						next = s
 						break
@@ -2521,7 +2521,7 @@ func _rope_work(dt: float) -> void:
 				world.stat("fast_rope_man")
 			_pax_changed()
 		if not can_rope():
-			for s in passengers.duplicate():
+			for s: Variant in passengers.duplicate():
 				if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
 					passengers.erase(s)
 			lift_phase = 10
@@ -2589,7 +2589,7 @@ func _rope_tick(dt: float) -> void:
 ## Everyone's down: the squads get on with what they came for.
 func _rope_formed_up() -> void:
 	var fwd := Defs.dir_of(rotation.y)
-	for sq in _rope_sqs:
+	for sq: Variant in _rope_sqs:
 		if not is_instance_valid(sq) or not sq.has_alive_members():
 			continue
 		if rope_assault != Vector3.INF:
@@ -2603,7 +2603,7 @@ func _rope_formed_up() -> void:
 
 ## Shot down with men on the ropes: they fall from wherever they'd got to.
 func _rope_cut() -> void:
-	for row in _roping:
+	for row: Variant in _roping:
 		var s: Soldier = row[0]
 		if is_instance_valid(s) and not s.gone and s.roped == self:
 			s.rope_fall(velocity)
@@ -2801,7 +2801,7 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 # --- damage --------------------------------------------------------------------------
 
 ## `spent`: the share of its punch the round still has (Ballistics.dmg_k).
-func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter, spent := 1.0) -> int:
+func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter: Variant, spent := 1.0) -> int:
 	if _shooter is Entity and is_instance_valid(_shooter) and _shooter.team != team:
 		fired_on_t = world.time
 	var armor := int(vdef.armor)
@@ -2932,7 +2932,7 @@ func _discharge(to: Vector3) -> void:
 	world.fx_event([Fx.SOUND, "launch", position])
 
 
-func take_damage(amount: float, _src) -> void:
+func take_damage(amount: float, _src: Variant) -> void:
 	if gone or not srv or hp <= 0.0:
 		return
 	if _src == null or (_src is Entity and is_instance_valid(_src) and _src.team != team):
@@ -3099,7 +3099,7 @@ func _destroyed() -> void:
 func _wreck_out(hard := 0.0) -> void:
 	var heli := is_heli()
 	var was: Array = world.battle.blame_hit(hit_by) if world.battle else []
-	for s in _aboard():
+	for s: Variant in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(position + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5)))
@@ -3158,7 +3158,7 @@ func _wreck_out(hard := 0.0) -> void:
 	_bail_out(-hp)
 	var w := world
 	world.despawn(self)
-	var wst = w.spawn("structure", props)
+	var wst := w.spawn("structure", props)
 	if props.has("toss"):
 		w.get_tree().create_timer(3.0).timeout.connect(wst.finish_toss)
 
@@ -3266,7 +3266,7 @@ func _crash_tick(dt: float) -> void:
 func _ditch(hard: float) -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in _aboard():
+	for s: Variant in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
@@ -3295,7 +3295,7 @@ func into_river() -> void:
 func _sink(alert := "%s sunk at %s!") -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in _aboard():
+	for s: Variant in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
@@ -4253,7 +4253,7 @@ func _heli_tick(dt: float) -> void:
 				return
 			heli_dest = null
 			var low := 1e9
-			for f in world.rules.fobs(team):
+			for f: Variant in world.rules.fobs(team):
 				var need: float = f.supply + Defs.flat(f.position - position).length() * 0.5
 				if need < low:
 					low = need
@@ -4423,7 +4423,7 @@ func _road_blocked() -> bool:
 		return false
 	var dir := Defs.flat(nxt - position)
 	var ahead := position + (dir.normalized() if dir.length() > 0.5 else Defs.dir_of(rotation.y)) * 4.0
-	for st in world.structures_near(ahead, 3.0):
+	for st: Variant in world.structures_near(ahead, 3.0):
 		if st.team < 0 or st.gone or st.team == team:
 			continue  # (its own side's buildings by the road don't stop it: the enemy's roadblocks do)
 		if st.skind in [StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.AMMO_CACHE, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT] and Defs.flat(st.position - ahead).length() < st.radius + 1.5:
@@ -4865,7 +4865,7 @@ func _view_process(dt: float) -> void:
 		var camera := get_viewport().get_camera_3d()
 		var nearby := visible and (not camera or camera.global_position.distance_squared_to(drawn.origin) < 100.0 * 100.0)
 		var continuous := on_ground and delta_pos.length_squared() < 4.0
-		for belt in _vm.belts:
+		for belt: Variant in _vm.belts:
 			var step: float = distance + dyaw * belt.position.x if continuous else 0.0
 			if nearby or always_animate_tracks:
 				belt.advance(step, world.ground_y)
@@ -4891,7 +4891,7 @@ func _view_process(dt: float) -> void:
 		var fwd := Defs.dir_of(rotation.y)
 		var spd := mv.dot(fwd)
 		if spd != 0.0 and absf(spd) < 2.0:
-			for w in wheels:
+			for w: Variant in wheels:
 				w.rotation.x -= spd / 0.42
 		_steer_wheels(dt, spd)
 	if _vm and not _vm.antennas.is_empty() and dt > 0.0 and shown:
@@ -5515,7 +5515,7 @@ func _steer_wheels(dt: float, step: float) -> void:
 		_steer_k.clear()
 		var wb := _wheelbase()
 		var inv := global_transform.affine_inverse()
-		for w in wheels:
+		for w: Variant in wheels:
 			var lz: float = (inv * (w as Node3D).global_position).z if (w as Node3D).is_inside_tree() else 0.0
 			_steer_k.append(clampf((-lz - wb * 0.1) / (wb * 0.4), 0.0, 1.0))
 	var yr := wrapf(rotation.y - _last_yaw, -PI, PI) / dt
@@ -5644,7 +5644,7 @@ func _build_model() -> void:
 			dust.position = Vector3(0, 0.2, _hull_size().z * 0.5)
 			add_child(dust)
 		else:
-			for belt in k.belts:
+			for belt: Variant in k.belts:
 				belt.dust = world.fx.vfx.make_dust(0.80, true)
 				belt.add_child(belt.dust)
 	if world.fx and world.fx.vfx:

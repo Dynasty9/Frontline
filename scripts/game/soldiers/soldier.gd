@@ -203,7 +203,7 @@ var view_scale := 1.0
 ## FL_DEBUG_UNIT_VIEW=0: men drawn at their own size and colours, for before/after pictures.
 static var view_plain := OS.get_environment("FL_DEBUG_UNIT_VIEW") == "0"
 var debug_pose: Array = []  # test gallery: [posture, act, life, view speed] frozen
-var riding = null  # the vehicle he's sitting in (untyped: may be freed)
+var riding: Variant = null  # the vehicle he's sitting in (untyped: may be freed)
 # A player's commander (Pilot, CommanderBody): the one man on the field a
 # player moves with his own hands, not his brain.
 var ctl_peer := 0  # whose hands he's in (0: his own man; replicated as a property)
@@ -244,7 +244,7 @@ var calm_t := 0.0
 var idle_act := 0
 var idle_until := 0.0
 var idle_next := 0.0
-var chat_with = null  # untyped: the other man may be freed
+var chat_with: Variant = null  # untyped: the other man may be freed
 var _banter: Array = []  # [time, text]
 var _laugh_until := 0.0
 var peek_up := false
@@ -946,7 +946,7 @@ func _threats() -> Array:
 
 func _threat_dir(threats: Array) -> Vector3:
 	var d := Vector3.ZERO
-	for t in threats:
+	for t: Variant in threats:
 		d += Defs.flat(t - position).normalized()
 	if d.length() < 0.01:
 		return hold_face
@@ -1342,9 +1342,9 @@ func _scan_work() -> void:
 	var exclude := get_exclude()
 	var cache_sight := _path_pending or not is_moving()
 	_near_d2 = INF
-	for it in arr:
+	for it: Variant in arr:
 		_near_d2 = minf(_near_d2, float(it[0]))
-	for it in arr:
+	for it: Variant in arr:
 		if checked >= 7:
 			break
 		checked += 1
@@ -1378,7 +1378,7 @@ func _scan_work() -> void:
 				best = e
 	if phase:
 		world.detail("scan LOS", phase)
-	for d in world.drones:
+	for d: Variant in world.drones:
 		if d.team == team or d.dead:
 			continue
 		var dd := position.distance_to(d.position)
@@ -2380,7 +2380,7 @@ func _start_chat(mate: Soldier) -> void:
 		mate.buddy_id = eid
 		world.stat("buddies")
 	var dur := 3.5 + ex.size() * 2.8
-	for s in [self, mate]:
+	for s: Variant in [self, mate]:
 		s.chat_with = mate if s == self else self
 		s.idle_act = Act.IDLE_CHAT
 		s.idle_until = world.time + dur
@@ -2885,8 +2885,8 @@ func _try_grenade() -> bool:
 	grenade_cd = world.time + 2.5
 	var best: Soldier = null
 	var best_n := 0
-	for k in squad.known.values():
-		var e = k.e
+	for k: Variant in squad.known.values():
+		var e: Variant = k.e
 		if not (e is Soldier) or e.gone or e.life != Life.ALIVE:
 			continue
 		if world.time - float(k.t) > 6.0:
@@ -2936,7 +2936,7 @@ func _try_rocket() -> bool:
 	if squad and squad.ambush:
 		return false
 	var tgt: Entity = null
-	for e in vis_targets:
+	for e: Variant in vis_targets:
 		if e is Vehicle and Defs.flat(e.position - position).length() < 75.0 and may_engage(e):
 			tgt = e
 			break
@@ -2944,8 +2944,8 @@ func _try_rocket() -> bool:
 		# down in a trench or behind a wall he can't see it himself, but his mates
 		# have called it: he pops up, takes aim and fires
 		var eye := position + Vector3(0, 1.6 + _ground(), 0)
-		for k in squad.known.values():
-			var ke = k.e
+		for k: Variant in squad.known.values():
+			var ke: Variant = k.e
 			if ke is Vehicle and not ke.gone and world.time - float(k.t) < 6.0 and Defs.flat(ke.position - position).length() < 70.0 and may_engage(ke):
 				if world.combat.clear_line(eye, ke.center_point(), get_exclude() + ke.get_exclude()):
 					tgt = ke
@@ -3072,7 +3072,7 @@ func flee_fire(from: Vector3) -> void:
 
 
 func _react_drones() -> void:
-	for d in world.drones:
+	for d: Variant in world.drones:
 		if d.team == team or d.dead:
 			continue
 		var dist := position.distance_to(d.position)
@@ -3155,7 +3155,7 @@ func _seek_resupply() -> bool:
 	var fd := Defs.flat(f.position - position).length() if f else INF
 	# a forward ammo cache, if there's one nearer than the FOB
 	var cache: Structure = null
-	for st in world.structures_near(position, minf(fd, 70.0)):
+	for st: Variant in world.structures_near(position, minf(fd, 70.0)):
 		if st.skind == StructureKind.AMMO_CACHE and st.team == team and st.built and not st.gone:
 			var d := Defs.flat(st.position - position).length()
 			if d < fd:
@@ -3410,7 +3410,7 @@ func unit_order(d: Dictionary) -> void:
 			cmd_move(world.nav.nearest_walkable(q), int(d.get("mode", 0)), face)
 			leash = 5.0
 		"attack":
-			var t = world.entities.get(int(d.get("target", 0)))
+			var t: Variant = world.entities.get(int(d.get("target", 0)))
 			if not (t is Entity) or not t.is_hostile_to(team):
 				return
 			var w := cur_weapon()
@@ -3431,7 +3431,7 @@ func unit_order(d: Dictionary) -> void:
 			if f:
 				cmd_retreat(world.nav.nearest_walkable(f.position + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4))))
 		"man":
-			var st = world.entities.get(int(d.get("target", 0)))
+			var st: Variant = world.entities.get(int(d.get("target", 0)))
 			if st is Structure and st.team == team and st.built and st.is_mount() and (st.gunner == null or st.gunner.gone or st.gunner.mounted != st):
 				start_man(st)
 				st.gunner = self
@@ -3553,7 +3553,7 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 		say(line(Personality.PINNED, Barks.PINNED))
 
 
-func take_damage(amount: float, src, _dir: Vector3, kind := "bullet") -> void:
+func take_damage(amount: float, src: Variant, _dir: Vector3, kind := "bullet") -> void:
 	if life == Life.DEAD or life == Life.HIDDEN:
 		return
 	if world.battle:
@@ -3851,7 +3851,7 @@ func _downed(dt: float) -> void:
 		dragged_by = null
 	if not carried_by.is_empty():
 		var ok := false
-		for b in carried_by:
+		for b: Variant in carried_by:
 			if is_instance_valid(b) and not b.gone and b.life == Life.ALIVE:
 				ok = true
 		if not ok:
@@ -3914,7 +3914,7 @@ func _dead(_dt: float) -> void:
 	if not carried_by.is_empty():
 		act = Act.CARRIED
 		var ok := false
-		for b in carried_by:
+		for b: Variant in carried_by:
 			if is_instance_valid(b) and not b.gone and b.life == Life.ALIVE:
 				ok = true
 		if not ok:
@@ -4266,7 +4266,7 @@ func _work_spot(st: Entity) -> Vector3:
 				if not world.nav.walkable(p):
 					continue
 				var occupied := false
-				for other in workers:
+				for other: Variant in workers:
 					if other != self and other.task == SoldierTask.BUILD and other.task_ent == st and Defs.flat(other.task_pos - p).length() < 0.9:
 						occupied = true
 						break
@@ -4279,9 +4279,9 @@ func _work_spot(st: Entity) -> Vector3:
 		return st.bridge_work_spot(position, world.rng)
 	if st is Structure and not st.cover_pts.is_empty():
 		var arr := []
-		for p in st.cover_pts:
+		for p: Variant in st.cover_pts:
 			arr.append([Defs.flat(p - position).length(), p])
-		arr.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+		arr.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
 		var n := mini(5, arr.size())
 		return arr[world.rng.randi() % n][1]
 	var r: float = st.radius + 0.8 if st is Structure else 2.6
@@ -5098,7 +5098,7 @@ func muzzle_world() -> Vector3:
 ## The crew-served gun this man is working (server: his mount once he's on
 ## it; clients: what he's reported manning, once he's in place behind it).
 func crew_mount(include_mortar_pit := false) -> Structure:
-	var st = mounted if srv else world.entity(doing_ent)
+	var st := mounted if srv else world.entity(doing_ent)
 	if st is Structure and not st.gone:
 		var manned: bool = st.skind in _MG_NESTS or (include_mortar_pit and st.skind == StructureKind.MORTAR_PIT)
 		if manned and Defs.flat(position - st.mount_pos()).length() < 0.8:
@@ -5313,7 +5313,7 @@ func _view_process(dt: float, blend := -1.0) -> void:
 		_view_vault_lift = move_toward(_view_vault_lift, lift, pdt * 4.0)
 		model.position.y += _view_vault_lift
 		if _view_vault: view_act = Act.VAULT
-	var ladder_target = task_ent if srv else world.entity(doing_ent)
+	var ladder_target := task_ent if srv else world.entity(doing_ent)
 	model.ladder = ladder_target if is_instance_valid(ladder_target) and ladder_target is Structure and ladder_target.skind == StructureKind.WATCHTOWER and view_act == Act.CLIMB else null
 	var pose_started := Time.get_ticks_usec()
 	model.pose(pdt, life, posture, view_act, _view_speed, back, (flags & F_SHOOTING) != 0)

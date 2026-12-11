@@ -90,7 +90,7 @@ class Blast:
 
 func _ready() -> void:
 	_shader = load("res://scripts/shaders/blast_flipbook.gdshader")
-	for kind in CAPACITY:
+	for kind: Variant in CAPACITY:
 		var maps := []
 		for suffix: String in ["positive", "negative", "motion", "bounds"]:
 			# Low/medium effects never sample optical flow. Leave those two
@@ -280,7 +280,7 @@ func burst(p: Vector3, size: float, kind: String, detail: float, ground := true,
 ## a seed]: the shade each throws (SmokeShadow).
 func clouds() -> Array:
 	var out := []
-	for key in CAPACITY:
+	for key: Variant in CAPACITY:
 		for b: Blast in _pools[key]:
 			if b.mesh.visible and _clock - b.start < b.life:
 				out.append([b.mesh.global_position, b.mesh.scale.x, _clock - b.start, b.life, b.opacity, b.fuel, float(b.generation % 17) * 0.29])
@@ -311,7 +311,7 @@ func apply_lighting() -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
-	for key in CAPACITY:
+	for key: Variant in CAPACITY:
 		for b: Blast in _pools[key]:
 			if not b.mesh.visible:
 				continue
