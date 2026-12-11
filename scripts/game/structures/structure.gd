@@ -417,6 +417,14 @@ func on_spawned() -> void:
 static var _debug_slow := OS.has_environment("FL_DEBUG_SLOW_BUILD")
 static var _build_started := 0
 static var _build_stages := ""  # (FL_DEBUG_SLOW_BUILD) where the last build's time went
+static var _made_parts := ""  # (FL_DEBUG_SLOW_BUILD) what of its making took time (_made)
+
+
+## (FL_DEBUG_SLOW_BUILD) `what`, begun at `since`, noted among the parts of a
+## model's making when it took over a millisecond.
+static func _made(what: String, since: int) -> void:
+	if _debug_slow and Time.get_ticks_usec() - since > 1000:
+		_made_parts += ", %s %.1f" % [what, (Time.get_ticks_usec() - since) / 1000.0]
 
 
 func set_view_active(value: bool) -> void:
@@ -1949,13 +1957,28 @@ static func _bounds_in(n: Node3D, orientation := Basis.IDENTITY) -> AABB:
 		xf = Transform3D(orientation, Vector3.ZERO) * xf
 		# Models batch many pieces into one mesh. Its box still contains empty
 		# corners, so ground contact must use its vertices, not its box corners.
-		for surface in mi.mesh.get_surface_count():
-			var vertices: PackedVector3Array = mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-			for vertex: Vector3 in vertices:
-				var point := xf * vertex
-				box = AABB(point, Vector3.ZERO) if first else box.expand(point)
-				first = false
+		for vertex: Vector3 in _corners_of(mi.mesh):
+			var point := xf * vertex
+			box = AABB(point, Vector3.ZERO) if first else box.expand(point)
+			first = false
 	return box
+
+
+## Every distinct corner of `mesh`'s surfaces, read back from the renderer
+## once and kept with the mesh: a read-back waits on the render thread (on the
+## MacBook up to a frame each), and a blown turret's dozen meshes are shared
+## by every hulk with its look.
+static func _corners_of(mesh: Mesh) -> PackedVector3Array:
+	if mesh.has_meta(&"corners"):
+		return mesh.get_meta(&"corners")
+	var seen := {}
+	for surface in mesh.get_surface_count():
+		var vertices: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		for vertex: Vector3 in vertices:
+			seen[vertex] = true
+	var out := PackedVector3Array(seen.keys())
+	mesh.set_meta(&"corners", out)
+	return out
 
 
 ## Her ammunition went up: the blast lifted the turret clean off its ring and
@@ -2522,6 +2545,7 @@ func _ford_model(rng: RandomNumberGenerator) -> void:
 	for i in xfs.size():
 		mm.set_instance_transform(i, xfs[i])
 		mm.set_instance_color(i, cols[i])
+	mm.custom_aabb = Structure.bounds_of(mm.mesh, xfs)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	var mat := StandardMaterial3D.new()
@@ -3890,6 +3914,7 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 	var started := Time.get_ticks_usec()
 	var look_v := VehicleModels.look(kind, vteam, vseed, is_burnt)
 	var k := VehicleModels.stocked(look_v) if look_v != "" else null
+	_made("vehicle copied", started)
 	var how := "copied"
 	if k == null:
 		if _streamed and world != null and world.loaded and world.structure_view != null:
@@ -3907,7 +3932,9 @@ func _vehicle_model(kind: String, vteam: int, vseed: int, is_burnt: bool) -> voi
 			VehicleModels.stock(look_v, k)
 			how = "built"
 	if k != null:
+		var dressed := Time.get_ticks_usec()
 		_dress_vehicle(k)
+		_made("dressed", dressed)
 	if OS.has_environment("FL_DEBUG_MODELS"):
 		print("MODELBUILD %s %s eid=%d at %.0f,%.0f %s %.1f ms" % [skind, look_v if look_v != "" else kind, eid, position.x, position.z, how, (Time.get_ticks_usec() - started) / 1000.0])
 
@@ -3984,15 +4011,21 @@ func _dress_vehicle(wk: VehicleModels) -> void:
 	if blown:
 		_burn_source = wk.root.transform * (_in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
 	var lost := 0
+	var at := Time.get_ticks_usec()
 	if wk.rotor and _heli_wreck():
 		lost = _break_up(wk, rng)
 	_ruin(wk, rng, lost)
+	_made("ruin", at)
 	if blown:
+		at = Time.get_ticks_usec()
 		_blow_turret(wk, rng)
+		_made("turret blown", at)
 	_wk = wk
 	_battered = 0
 	if batter > 0:
+		at = Time.get_ticks_usec()
 		_batter_view(false)
+		_made("battered", at)
 
 
 ## (view) Lays the char (and the glow of the embers in it) over the model:
@@ -4119,6 +4152,17 @@ var _pick_model := AABB()
 var _pick_scaffold := AABB()
 
 
+## What `mesh` placed at each of `xfs` covers (a MultiMesh's custom_aabb,
+## worked out here rather than asked of the renderer).
+static func bounds_of(mesh: Mesh, xfs: Array[Transform3D]) -> AABB:
+	var box := mesh.get_aabb()
+	var out := AABB()
+	for i in xfs.size():
+		var a := xfs[i] * box
+		out = a if i == 0 else out.merge(a)
+	return out
+
+
 ## The bounds of the meshes shown under `n`, in the frame `xf` maps n's into:
 ## decals, labels and particles don't count (a decal's box is the volume it
 ## projects through, far bigger than the mark it leaves).
@@ -4129,7 +4173,11 @@ static func _drawn_box(n: Node, xf: Transform3D) -> AABB:
 			continue
 		var cx: Transform3D = xf * (c as Node3D).transform
 		if c is MeshInstance3D or c is MultiMeshInstance3D:
-			var a := cx * (c as VisualInstance3D).get_aabb()
+			# (a MultiMesh's own bounds are asked of the renderer, a wait on the
+			# render thread: on the MacBook 23-30 ms a hover over a sandbag wall
+			# going up. The ones built here say theirs: custom_aabb.)
+			var mm: MultiMesh = (c as MultiMeshInstance3D).multimesh if c is MultiMeshInstance3D else null
+			var a := cx * (mm.custom_aabb if mm != null and mm.custom_aabb.size != Vector3.ZERO else (c as VisualInstance3D).get_aabb())
 			if a.size != Vector3.ZERO:
 				out = a if out.size == Vector3.ZERO else out.merge(a)
 		var sub := _drawn_box(c, cx)
@@ -4568,6 +4616,10 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 ## Between its slices the main thread sees no model (it's kept in _job_model
 ## meanwhile), so nothing touches it half made; anything that needs it
 ## finishes it first (_finish_job).
+## A side's works with nothing that moves or is worked each frame, built in
+## slices as scenery is (can_slice_model): a barricade going up was a 40-65 ms
+## frame on the MacBook, most of it packing its merged meshes for the renderer.
+const STILL_WORKS: Array[String] = [StructureKind.BARRICADE, StructureKind.SANDBAGS, StructureKind.HESCO, StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.WIRE]
 var _job: SlicedBuild = null
 var _job_model: Node3D = null
 var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
@@ -4577,9 +4629,13 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 
 ## Whether this piece's model is worth building in slices: the scenery's,
 ## not the cars and wrecks (StructureView builds them a step at a time
-## already), nor one that copies a model already made, nor a side's own works.
+## already), nor one that copies a model already made. Of a side's own works
+## only the plain ones (STILL_WORKS): a gun pit's or a post's view works its
+## parts every frame, and must have them all there at once.
 func can_slice_model() -> bool:
-	if not SlicedBuild.allowed() or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
+	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
+		return false
+	if team >= 0 and not skind in STILL_WORKS:
 		return false
 	var share := _share_key()
 	return not (share > 0 and _shared.get(share) != null)
@@ -4668,6 +4724,7 @@ func _build_model() -> void:
 	if _debug_slow:
 		_build_started = Time.get_ticks_usec()
 		_build_stages = ""
+		_made_parts = ""
 	lamps.clear()
 	var share := _share_key()
 	if share > 0 and _shared.get(share) != null:
@@ -4911,7 +4968,7 @@ func _build_model() -> void:
 	var stage_at := Time.get_ticks_usec() if _debug_slow else 0
 	_skin(model)
 	if stage_at:
-		_build_stages = "made %.1f, skin %.1f" % [(stage_at - _build_started) / 1000.0, (Time.get_ticks_usec() - stage_at) / 1000.0]
+		_build_stages = "made %.1f%s, skin %.1f" % [(stage_at - _build_started) / 1000.0, " [%s]" % _made_parts.trim_prefix(", ") if _made_parts != "" else "", (Time.get_ticks_usec() - stage_at) / 1000.0]
 		stage_at = Time.get_ticks_usec()
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
@@ -5516,6 +5573,7 @@ func _bag_walls(list: Array, rng: RandomNumberGenerator, parent: Node3D = null) 
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
 		mm.set_instance_color(i, cols[i])
+	mm.custom_aabb = Structure.bounds_of(mm.mesh, xf)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = Mats.get_mat("bag")

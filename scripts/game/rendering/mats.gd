@@ -1729,6 +1729,79 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 		mesh.set_meta(&"stored", true)
 
 
+## The meshes of `pieces` ([mesh, Transform3D] each: one-surface triangle
+## lists, unindexed, made in script) joined into one, as SurfaceTool's
+## append_from and commit() join them, but from the arrays they keep
+## (keep_arrays) rather than read back from the renderer. A read-back waits
+## for the render thread: on a graphics card already behind (the MacBook) a
+## few of them were a 75-120 ms frame each time a tractor came into view.
+## A piece that kept none is read back as before.
+static func joined(pieces: Array) -> ArrayMesh:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var with_uv := false
+	for piece: Array in pieces:
+		var mesh: Mesh = piece[0]
+		if mesh.get_surface_count() == 0:
+			continue
+		var src: Array = mesh.get_meta(&"src") if mesh.has_meta(&"src") else _read_back(mesh)
+		var xf: Transform3D = piece[1]
+		var pv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+		var pn: Variant = src[Mesh.ARRAY_NORMAL]
+		var pu: Variant = src[Mesh.ARRAY_TEX_UV]
+		if src[Mesh.ARRAY_INDEX] != null:
+			var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+			var flat := PackedVector3Array()
+			var flat_n := PackedVector3Array()
+			var flat_u := PackedVector2Array()
+			for i in idx:
+				flat.append(pv[i])
+				if pn != null:
+					flat_n.append((pn as PackedVector3Array)[i])
+				if pu != null:
+					flat_u.append((pu as PackedVector2Array)[i])
+			pv = flat
+			if pn != null:
+				pn = flat_n
+			if pu != null:
+				pu = flat_u
+		var from := vs.size()
+		vs.append_array(xf * pv)
+		if pn != null:
+			for n in (pn as PackedVector3Array):
+				ns.append(xf.basis * n)
+		else:
+			ns.resize(vs.size())
+		if pu != null:
+			if not with_uv:
+				uvs.resize(from)
+				with_uv = true
+			uvs.append_array(pu as PackedVector2Array)
+		elif with_uv:
+			uvs.resize(vs.size())
+	if vs.is_empty():
+		return ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	if with_uv:
+		uvs.resize(vs.size())
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(out, arrays)
+	return out
+
+
+static func _read_back(mesh: Mesh) -> Array:
+	readbacks += 1
+	if _readback_debug:
+		_note_readback(mesh, 0)
+	return mesh.surface_get_arrays(0)
+
+
 ## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
 ## into a model never reads it back from the renderer. (With no corners, what
 ## commit() gives.)
@@ -1742,6 +1815,55 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 	return m
 
 
+## A primitive mesh's arrays as the renderer gives them back, worked out
+## here: PrimitiveMesh makes them on the CPU (get_mesh_arrays), and the
+## renderer keeps normals and tangents octahedron-packed in 16 bits a channel,
+## so they're packed and unpacked here the same way. Reading them back waited
+## on the render thread: on the MacBook, a frame behind, up to a frame each
+## time a new shape first went into a model.
+static func stored_arrays(pm: PrimitiveMesh) -> Array:
+	var arrays := pm.get_mesh_arrays()
+	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
+		readbacks += 1
+		return pm.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_NORMAL] != null:
+		var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in ns.size():
+			# (a primitive's normals come back rounded to the 16-bit step, not
+			# truncated as an ArrayMesh's do: stored_normal)
+			var e := ns[i].octahedron_encode() * 65535.0
+			ns[i] = Vector3.octahedron_decode(Vector2(roundi(clampf(e.x, 0.0, 65535.0)) / 65535.0, roundi(clampf(e.y, 0.0, 65535.0)) / 65535.0))
+		arrays[Mesh.ARRAY_NORMAL] = ns
+	if arrays[Mesh.ARRAY_TANGENT] != null:
+		var ts: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+		for i in range(0, ts.size(), 4):
+			var t := stored_tangent(Vector3(ts[i], ts[i + 1], ts[i + 2]), ts[i + 3])
+			ts[i] = t.x
+			ts[i + 1] = t.y
+			ts[i + 2] = t.z
+			ts[i + 3] = t.w
+		arrays[Mesh.ARRAY_TANGENT] = ts
+	return arrays
+
+
+## A primitive's tangent (and its sign) as the renderer stores it and gives
+## it back: as Vector3.octahedron_tangent_encode packs it, 16 bits a
+## channel (the first rounded, the second, which carries the sign, truncated:
+## that's what reads back, checked against every primitive's in
+## tests/unit/primitive_arrays.gd).
+static func stored_tangent(t: Vector3, sign_w: float) -> Vector4:
+	var e := t.octahedron_encode()
+	e.y = maxf(e.y, 1.0 / 32767.0) * 0.5 + 0.5
+	if sign_w < 0.0:
+		e.y = 1.0 - e.y
+	e *= 65535.0
+	var ex := 0 if is_nan(e.x) else roundi(clampf(e.x, 0.0, 65535.0))
+	var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
+	var oy := ey / 65535.0 * 2.0 - 1.0
+	var d := Vector3.octahedron_decode(Vector2(ex / 65535.0, absf(oy)))
+	return Vector4(d.x, d.y, d.z, 1.0 if oy >= 0.0 else -1.0)
+
+
 ## A plain box's arrays as the renderer gives them back: the unit box's,
 ## read back once, its corners scaled. Plain boxes come in thousands of sizes
 ## (BuildingKit.plain), each read back from the graphics card when merged,
@@ -1753,7 +1875,7 @@ static var _unit_box: Array = []
 static func _box_arrays(size: Vector3) -> Array:
 	if _unit_box.is_empty():
 		var unit := BoxMesh.new()
-		_unit_box = unit.surface_get_arrays(0)
+		_unit_box = stored_arrays(unit)
 	var out := _unit_box.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (_unit_box[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	return out
@@ -1784,7 +1906,7 @@ static func _cylinder_arrays(cm: CylinderMesh) -> Array:
 		u.flip_faces = cm.flip_faces
 		u.add_uv2 = cm.add_uv2
 		u.uv2_padding = cm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_cylinders[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
@@ -1810,7 +1932,7 @@ static func _prism_arrays(pm: PrismMesh) -> Array:
 		u.subdivide_width = pm.subdivide_width
 		u.subdivide_height = pm.subdivide_height
 		u.subdivide_depth = pm.subdivide_depth
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_prisms[key] = unit
 	var size := pm.size
 	var out := unit.duplicate()
@@ -1849,7 +1971,7 @@ static func _sphere_arrays(sm: SphereMesh) -> Array:
 		u.flip_faces = sm.flip_faces
 		u.add_uv2 = sm.add_uv2
 		u.uv2_padding = sm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_spheres[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3.ONE * sm.radius), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
@@ -1876,7 +1998,7 @@ static func _torus_arrays(tm: TorusMesh) -> Array:
 		u.flip_faces = tm.flip_faces
 		u.add_uv2 = tm.add_uv2
 		u.uv2_padding = tm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_tori[key] = unit
 	var lo := minf(tm.inner_radius, tm.outer_radius)
 	var tube := (maxf(tm.inner_radius, tm.outer_radius) - lo) * 0.5
@@ -2024,6 +2146,8 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var tm := mesh as TorusMesh
 		if tm.inner_radius != tm.outer_radius:
 			return _torus_arrays(tm)
+	if si == 0 and mesh is PrimitiveMesh and not mesh.has_meta(&"src"):
+		return stored_arrays(mesh as PrimitiveMesh)
 	if si != 0 or not mesh.has_meta(&"src"):
 		readbacks += 1
 		if _readback_debug:

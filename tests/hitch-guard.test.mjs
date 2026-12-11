@@ -90,15 +90,32 @@ async function battle(log) {
   const virtual = process.platform === "linux" && !process.env.DISPLAY;
   const [cmd, args] = virtual ? ["xvfb-run", ["-a", "-s", "-screen 0 1280x720x24", godot, ...game]] : [godot, game];
   const out = [];
+  // (a battle that hangs is stopped well before the job's own timeout, and
+  // what the game printed last is shown, so the hang can be found)
+  const limit_s = budget.battle_s + 420;
+  let stuck = false;
   const code = await new Promise((resolve) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const timer = setTimeout(() => {
+      stuck = true;
+      try {
+        process.kill(-p.pid, "SIGKILL");
+      } catch {
+        p.kill("SIGKILL");
+      }
+    }, limit_s * 1000);
     p.stdout.on("data", (d) => out.push(d));
     p.stderr.on("data", (d) => out.push(d));
-    p.on("close", resolve);
+    p.on("close", (c, signal) => {
+      clearTimeout(timer);
+      resolve(c ?? signal);
+    });
   });
   const text = Buffer.concat(out).toString();
-  assert.doesNotMatch(text, /SCRIPT ERROR|Parse Error/, "the battle ran without script errors");
-  assert.equal(code, 0, "the game quit cleanly");
+  const tail = () => `\n--- the game's last output ---\n${text.split("\n").slice(-80).join("\n")}`;
+  assert.ok(!stuck, `the battle was still going after ${limit_s} s, so it was stopped (hung?)${tail()}`);
+  assert.doesNotMatch(text, /SCRIPT ERROR|Parse Error/, `the battle ran without script errors${tail()}`);
+  assert.equal(code, 0, `the game quit cleanly${tail()}`);
   const summary = summaryOf(fs.readFileSync(log, "utf8"));
   assert.ok(summary && summary.frames > 1000, "the battle was measured");
   const worst = Object.entries(summary.views).sort((a, b) => b[1].worst_ms - a[1].worst_ms).slice(0, 8);
