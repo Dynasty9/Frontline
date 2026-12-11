@@ -3933,7 +3933,7 @@ func _captive(dt: float) -> void:
 		_move_tick(dt, 1.7)
 
 
-# --- fast-roping (see Vehicle._rope_work) ------------------------------------------------
+# --- fast-roping (see FastRope.work) ------------------------------------------------
 
 var roped: Vehicle = null  # the helicopter whose rope he's sliding down
 
