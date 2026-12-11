@@ -667,6 +667,19 @@ func _drop_stale(pid: int) -> void:
 	_cut.call_deferred(pid)
 
 
+## Whether a player's link can still carry a message. When several leave at
+## once, the others' links are already closing while the first one's leave
+## is handled, and ENet refuses (loudly) to send on a closing link.
+func _linked(pid: int) -> bool:
+	var mp := multiplayer.multiplayer_peer
+	if not mp is ENetMultiplayerPeer:
+		return true
+	if not pid in multiplayer.get_peers():
+		return false
+	var pp: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(pid)
+	return pp != null and pp.get_state() == ENetPacketPeer.STATE_CONNECTED
+
+
 func _cut(pid: int) -> void:
 	var mp := multiplayer.multiplayer_peer
 	if mp is ENetMultiplayerPeer and pid in multiplayer.get_peers():
@@ -745,7 +758,7 @@ func _sync_to_players(skip: int) -> void:
 		settings.erase("countdown")
 	var n := _arriving.size()
 	for pid: Variant in players:
-		if pid != 1 and pid != skip:
+		if pid != 1 and pid != skip and _linked(pid):
 			_sync_lobby.rpc_id(pid, players, settings, n, in_game)
 	_sync_lobby(players, settings, n, in_game)
 
@@ -921,7 +934,7 @@ func _chat_up(text: String) -> void:
 ## The host tells everyone in the lobby (system: a join, a leave, not chat).
 func _announce(text: String, system: bool) -> void:
 	for pid: Variant in players:
-		if pid != 1:
+		if pid != 1 and _linked(pid):
 			_lobby_msg.rpc_id(pid, text, system)
 	_lobby_msg(text, system)
 

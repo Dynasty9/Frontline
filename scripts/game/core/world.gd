@@ -2343,7 +2343,8 @@ func _rpc_join_end() -> void:
 func _ask_for_battlefield() -> void:
 	for i in 2:
 		await get_tree().process_frame
-	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
+	# (gone already: the link dropped and this game is on its own again)
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer() or multiplayer.is_server():
 		return
 	_client_ready.rpc_id(1)
 	var line := multiplayer.multiplayer_peer as ENetMultiplayerPeer
