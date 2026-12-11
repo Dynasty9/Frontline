@@ -62,6 +62,7 @@ func _draw() -> void:
 	var cpos := cam.global_position
 	var zoom: float = w.cam.dist
 	_nuke_rings(w, cam)
+	_fire_mission_marks(w, cam)
 	# Three levels of detail. Close up: each man's name, what he's doing, what
 	# he says and who he's dealing with. Further out: an icon per man. Zoomed
 	# out: one symbol per squad with its orders, and new orders as they come
@@ -231,6 +232,62 @@ func _ground_poly(pts: Array, col: Color) -> void:
 	out.append(out[0])
 	draw_polyline(out, col, 2.0, true)
 	MapSymbols.poly(self, out, Color(col.r, col.g, col.b, 0.12))
+
+## A point on the ground itself (hills included), a little above it.
+func _on_ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, hud.world.ground_y(p) + 0.15, p.z)
+
+
+## An ellipse on the ground round `c`: `a` metres along `fwd`, `b` across it;
+## `fill` > 0 shades it in.
+func _ground_ellipse(c: Vector3, fwd: Vector3, a: float, b: float, col: Color, width := 1.6, fill := 0.0) -> void:
+	var cam := hud.world.cam.cam
+	var f := Vector3(fwd.x, 0.0, fwd.z).normalized() if Vector3(fwd.x, 0.0, fwd.z).length() > 0.001 else Vector3(0, 0, -1)
+	var sd := Vector3(-f.z, 0.0, f.x)
+	var pts := PackedVector2Array()
+	for i in 41:
+		var t := TAU * i / 40.0
+		var q := _on_ground(c + f * cos(t) * a + sd * sin(t) * b)
+		if cam.is_position_behind(q):
+			return
+		pts.append(cam.unproject_position(q))
+	if fill > 0.0:
+		MapSymbols.poly(self, pts, Color(col.r, col.g, col.b, fill))
+	draw_polyline(pts, Color(0, 0, 0, col.a * 0.45), width + 2.0, true)
+	draw_polyline(pts, col, width, true)
+
+
+## A dashed line over the ground from `a` to `b`.
+func _ground_dashes(a: Vector3, b: Vector3, col: Color, dash := 4.0) -> void:
+	var cam := hud.world.cam.cam
+	var ln := Defs.flat(b - a).length()
+	var n := clampi(int(ln / dash), 1, 120)
+	var seg := PackedVector2Array()
+	for i in range(0, n, 2):
+		var p := _on_ground(a.lerp(b, float(i) / float(n)))
+		var q := _on_ground(a.lerp(b, float(mini(i + 1, n)) / float(n)))
+		if cam.is_position_behind(p) or cam.is_position_behind(q):
+			continue
+		seg.append(cam.unproject_position(p))
+		seg.append(cam.unproject_position(q))
+	if seg.size() >= 2:
+		draw_multiline(seg, col, 1.6, true)
+
+
+## A ring of `r` metres round `c`, dashed, following the ground.
+func _ground_dashed_ring(c: Vector3, r: float, col: Color) -> void:
+	var cam := hud.world.cam.cam
+	var seg := PackedVector2Array()
+	var n := clampi(int(TAU * r / 5.0), 24, 96)
+	for i in range(0, n, 2):
+		var p := _on_ground(c + Vector3(cos(TAU * i / n) * r, 0.0, sin(TAU * i / n) * r))
+		var q := _on_ground(c + Vector3(cos(TAU * (i + 1) / n) * r, 0.0, sin(TAU * (i + 1) / n) * r))
+		if cam.is_position_behind(p) or cam.is_position_behind(q):
+			return
+		seg.append(cam.unproject_position(p))
+		seg.append(cam.unproject_position(q))
+	draw_multiline(seg, col, 1.4, true)
+
 
 func _ground_arrow(a: Vector3, b: Vector3, col: Color) -> void:
 	var cam := hud.world.cam.cam
@@ -593,6 +650,36 @@ func _dashed_ring(c3: Vector3, r: float, col: Color, alpha: float) -> void:
 		segments.append(pts[i + 1])
 	draw_multiline(segments, Color(0, 0, 0, alpha * 0.4), 4.0, true)
 	draw_multiline(segments, c, 2.0, true)
+
+## Our own artillery in the air: where each round was aimed, a ring that
+## closes as it comes down and the seconds to splash, so a commander can
+## hold his men back and watch the fall of shot (the real impact isn't shown:
+## nobody knows that till it lands).
+func _fire_mission_marks(w: World, cam: Camera3D) -> void:
+	var lt := w.local_team
+	var shown := {}
+	for p: Projectile in w.projectiles:
+		if not is_instance_valid(p) or p.aim_at == Vector3.INF or (p.team != lt and lt >= 0) or not p.is_shell():
+			continue
+		var left := p.shell_t - p.life_t
+		if left <= 0.0:
+			continue
+		var c := _on_ground(p.aim_at)
+		if cam.is_position_behind(c):
+			continue
+		var k := clampf(left / maxf(p.shell_t, 0.1), 0.0, 1.0)
+		var col := UiKit.BAD if left <= FireMission.SPLASH_LEAD else UiKit.WARN
+		_ground_ellipse(p.aim_at, Vector3(0, 0, -1), 1.2 + 4.0 * k, 1.2 + 4.0 * k, Color(col.r, col.g, col.b, 0.75), 1.4)
+		# one countdown to a cluster: the soonest round there
+		var cell := Vector2i(floori(p.aim_at.x / 14.0), floori(p.aim_at.z / 14.0))
+		if not shown.has(cell) or float((shown[cell] as Array)[0]) > left:
+			shown[cell] = [left, c]
+	for cell: Vector2i in shown:
+		var left2 := float((shown[cell] as Array)[0])
+		var sp := cam.unproject_position((shown[cell] as Array)[1] as Vector3)
+		var hot := left2 <= FireMission.SPLASH_LEAD
+		UiKit.mono_at(self, sp + Vector2(10, -10), "SPLASH" if hot else "%d S" % ceili(left2), 11, UiKit.BAD if hot else UiKit.WARN)
+
 
 ## A nuclear strike's ground on the ground itself: the ring it's coming down
 ## in (red, with the seconds left), then the poisoned ground (amber), so a

@@ -453,6 +453,9 @@ FL_DEBUG_FLARE_AT=X,Z,T (env)                         a flare bursts over (X, Z)
 --scenario=aps                                        a Slammer UP and an Angara shot at with rockets and missiles: singles are shot
                                                       down, a volley, the Angara's rear and roof and an empty tray get through,
                                                       and an ammo truck reloads the Slammer (aps_intercept, aps_leak_*)
+--scenario=firemission                                fire missions aimed through the player's own controls: a mortar pit's linear
+                                                      sheaf on a trench, a howitzer converged on a bunker, the 155s open over a field
+                                                      (fm_splash, fm_complete; headless, the same missions as orders)
 --scenario=cram                                       a Praetorian and a Kashtan under mortars, 155s, a rocket barrage and a rocket
                                                       truck's ripples (cram_intercept, cram_leak), then an ammo truck
 --scenario=sling                                      a Mohawk carries a Humvee and a Taru a BTR on their slings

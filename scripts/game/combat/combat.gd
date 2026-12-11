@@ -454,21 +454,57 @@ func fire_rocket(s: Soldier, t: Entity) -> void:
 	world.fx_event([Fx.LAUNCH, from, dir, s.eid])
 
 
-## Mortar round: lands on a high arc after a delay, scattered by range.
-func fire_mortar(src: Soldier, from: Vector3, tgt: Vector3, kind: String) -> void:
+## Mortar round: aimed by the firing table (FireMission), it comes down on a
+## high arc after the charge's time of flight, off by the gun's aiming error
+## for this mission and its dispersion round to round. `fm`: the fire
+## mission it belongs to ([id, first, last] from its queue; empty for a round
+## the crew fire on their own).
+func fire_mortar(src: Soldier, from: Vector3, tgt: Vector3, kind: String, gun := "mortar", fm: Array = []) -> void:
 	var d := Defs.flat(tgt - from).length()
-	var scatter := 1.2 + d * 0.03
-	var ang := world.rng.randf() * TAU
-	var r := sqrt(world.rng.randf()) * scatter
-	var tp := Vector3(tgt.x + cos(ang) * r, 0.05, tgt.z + sin(ang) * r)
-	var flight := 2.4 + d / 40.0
+	var along := Defs.flat(tgt - from)
+	var err := FireMission.errors(gun, d)
+	var bias := lay(src.eid, from, tgt, gun, int(fm[0]) if fm.size() > 0 else 0)
+	var tp := FireMission.fall(world.rng, tgt, along, Vector2(err.x, err.y), bias)
+	tp.y = 0.05
+	var flight := FireMission.time_of_flight(gun, d)
 	if kind == "illum":
 		tp = world.flares.burst_point(tp)  # (a star shell bursts high over the spot)
 		flight += 2.0
+	var first := fm.size() > 1 and bool(fm[1])
 	world.spawn("projectile", {"ptype": {"smoke": "mortar_smoke", "illum": "mortar_illum"}.get(kind, "mortar"), "team": src.team, "pos": from,
-		"origin": from, "target": tp, "T": flight, "thrower": src.eid})
+		"origin": from, "target": tp, "T": flight, "thrower": src.eid, "aim": Vector3(tgt.x, 0.0, tgt.z), "splash": first})
 	world.fx_event([Fx.MORTAR, from])
 	world.stat("mortar_round")
+	if first:
+		src.say("Shot, over!", true)
+		world.send_msg(src.team, "info", "Mortars: shot, over. Time of flight %d." % int(roundf(flight)), tgt)
+	if fm.size() > 2 and bool(fm[2]):
+		src.say("Rounds complete!", true)
+		world.stat("fm_complete")
+
+
+var _missions := 0
+var _lays: Dictionary = {}  # gun (its eid) -> [where, when, aiming error, mission] of its last lay
+
+
+## A number for a new fire mission: every round of it shares one lay.
+func next_mission() -> int:
+	_missions += 1
+	return _missions
+
+
+## The aiming error gun `key` fires mission `mission` with at `at`: the one it
+## laid this mission with, or a new lay (smaller on ground it has just fired
+## on: FireMission.mission_bias). Mission 0: a round the crew fire on their own.
+func lay(key: int, from: Vector3, at: Vector3, gun: String, mission: int) -> Vector3:
+	var last: Array = _lays.get(key, [])
+	if mission != 0 and last.size() == 4 and int(last[3]) == mission:
+		return last[2]
+	var err := FireMission.errors(gun, Defs.flat(at - from).length())
+	var prev: Array = [last[0], last[1], last[2]] if last.size() == 4 else []
+	var bias := FireMission.mission_bias(world.rng, prev, at, world.time, err.z, Defs.flat(at - from))
+	_lays[key] = [at, world.time, bias, mission]
+	return bias
 
 
 ## AT post: guided missile (Coalition) or recoilless round (Rebels).

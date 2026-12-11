@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/artillery-fire-missions.md",
+  "summary": "FireMission firing tables: high-angle charges, real times of flight, range/deflection dispersion with a shared mission bias and registration; point, open and line sheaves, rounds per mission, an aiming preview and splash countdown rings for mortars, pits, howitzers, rocket artillery and support batteries.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Placeholder until the firemission stage is recorded at High on the PC GPU (the PC is offline); the entry then leads with one WebM of a pit's line sheaf on a trench, a howitzer's converged rounds on a bunker and a 155 battery's open sheaf with its countdown rings.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

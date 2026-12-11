@@ -2735,7 +2735,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		return
 	if String(d.get("t", "")) == "demo_support":
 		if _demo_ok(peer):
-			rules.demo_support(String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO))
+			rules.demo_support(String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO), _support_lay(d))
 		return
 	var team := team_of_peer(peer)
 	if not team in [0, 1] or winner >= 0:
@@ -2964,22 +2964,26 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				coop.deed(peer, "Laid %d × %s" % [laid, String(Defs.BUILDINGS[String(d.kind)].name)], at)
 		"fire_mission":
 			var kind := String(d.get("kind", "he"))
+			# how to lay it: a converged, open or linear sheaf, how many rounds (FireMission)
+			var fm := {"sheaf": String(d.get("sheaf", "")), "rounds": int(d.get("rounds", 0))}
+			if d.get("to") is Vector3:
+				fm["to"] = d.to
 			var pit = entities.get(int(d.get("building", 0)))
 			if pit is Structure and pit.team == team:
-				pit.queue_fire(d.pos, kind, peer)
+				pit.queue_fire(d.pos, kind, peer, fm)
 			for av in vehs:
 				if av.vdef.has("art") and av.fire_queue.size() < 3:
-					var ad: Dictionary = av.vdef.art
+					var gid := FireMission.gun_of_art(av.vdef.art)
 					var dist: float = Defs.flat((d.pos as Vector3) - av.position).length()
-					if dist < float(ad.get("min", 40.0)) or dist > float(ad.get("max", 240.0)):
-						send_msg(team, "info", "%s: out of range (%d-%d m)." % [av.display_name(), int(ad.get("min", 40.0)), int(ad.get("max", 240.0))], av.position)
+					if not FireMission.in_range(gid, dist):
+						send_msg(team, "info", "%s: out of range (%d-%d m)." % [av.display_name(), int(FireMission.gun(gid).min), int(FireMission.gun(gid).max)], av.position)
 						continue
 					take_command(peer, [], [av])
-					av.fire_queue.append(d.pos)
+					av.fire_queue.append(FireMission.queue(combat.next_mission(), gid, d.pos, "he", fm))
 					av.arty_t = minf(av.arty_t, time)
 			take_command(peer, sqs, [])
 			for sq in sqs:
-				sq.order_fire_mission(d.pos, kind)
+				sq.order_fire_mission(d.pos, kind, fm)
 		"work":
 			var tgt: Entity = entities.get(int(d.get("target", 0)))
 			# (a bridge is anybody's to mend or finish, whoever began it)
@@ -3037,7 +3041,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			for sq in sqs:
 				sq.order_throw(d.pos, String(d.get("kind", "frag")))
 		"support":
-			if rules.call_support(peer, team, String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO)):
+			if rules.call_support(peer, team, String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO), _support_lay(d)):
 				coop.deed(peer, "Called in %s" % String(Defs.SUPPORT[String(d.kind)].name), d.pos, true)
 		"train", "research", "cancel", "rally", "tunnel_exit":
 			var st = entities.get(int(d.get("building", 0)))
@@ -3076,6 +3080,17 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 
 ## Observer demo strikes: the host's own observer, or anyone watching an
 ## AI-only battle (never someone spectating a real match).
+## How a battery's fire mission in a support call is laid: its sheaf and,
+## for a line, where the line ends (Rules._battery_mission).
+static func _support_lay(d: Dictionary) -> Dictionary:
+	var fm := {}
+	if d.has("sheaf"):
+		fm["sheaf"] = String(d.sheaf)
+	if d.get("to") is Vector3:
+		fm["to"] = d.to
+	return fm
+
+
 func _demo_ok(peer: int) -> bool:
 	if team_of_peer(peer) >= 0:
 		return false

@@ -35,7 +35,8 @@ test("shelled, a squad goes down its dugout and stands to when the barrage lifts
   await game.load({ scenario: "trenches", seed: 3, static: true });
   await game.step(8);
   await shellTheLine();
-  await game.step(14);
+  // (the mortar battery's rounds are ten seconds in the air, three volleys)
+  await game.step(18);
   let { counters } = await game.stats();
   assert.ok(counters.dugout_shelter >= 1, `a squad took shelter (${counters.dugout_shelter ?? 0})`);
   assert.ok(counters.dugout_in >= 2, `men went down the stairs (${counters.dugout_in ?? 0})`);
@@ -69,7 +70,8 @@ test("an order calls the men up out of the dugout", async () => {
   await game.load({ scenario: "trenches", seed: 3, static: true });
   await game.step(8);
   await shellTheLine();
-  await game.step(14);
+  // (the mortar battery's rounds are ten seconds in the air, three volleys)
+  await game.step(18);
   const { squads } = await game.query("squads", { team: 1 });
   const sq = squads.find((s) => s.drill === "dugout");
   assert.ok(sq, "a squad is sheltering");
@@ -87,7 +89,8 @@ test("sent below by its commander, a squad stays down until ordered out", async 
   await game.step(10);
   // find a dugout the way a player would: shell a squad, note where it goes, then try again by order
   await shellTheLine();
-  await game.step(14);
+  // (the mortar battery's rounds are ten seconds in the air, three volleys)
+  await game.step(18);
   const { squads } = await game.query("squads", { team: 1 });
   const sq = squads.find((s) => s.drill === "dugout");
   assert.ok(sq, "a squad found a dugout");

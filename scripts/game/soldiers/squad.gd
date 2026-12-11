@@ -756,13 +756,13 @@ func has_mortar() -> bool:
 	return false
 
 
-func order_fire_mission(p: Vector3, kind_v: String) -> void:
+## `fm`: how to lay it ("sheaf", "to" the far end of a line, "rounds"; see
+## FireMission.queue). Star shells go up two, one after the other.
+func order_fire_mission(p: Vector3, kind_v: String, fm: Dictionary = {}) -> void:
 	if not has_mortar():
 		return
 	fire_queue.clear()
-	# (star shells go up two at a time, one after the other as the first burns)
-	for i in 2 if kind_v == "illum" else 4:
-		fire_queue.append([p, kind_v])
+	fire_queue.append_array(FireMission.queue(world.combat.next_mission(), "mortar", p, kind_v, fm))
 	for m in alive_members():
 		if int(m.udef.get("mortar", 0)) > 0:
 			m.say("Fire mission, %s. Copy!" % {"smoke": "smoke", "illum": "illum"}.get(kind_v, "HE"), true)

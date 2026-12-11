@@ -60,6 +60,15 @@ var rmb_ctrl := false
 var ab_drag := false  # support call being dragged out for its direction
 var ab_start := Vector2.ZERO
 var ab_gp := Vector3.ZERO
+## How the next fire mission is laid (FireMission): the sheaf ("" the gun's
+## own: converged for guns and mortars, open for rockets and the batteries
+## behind the lines; a drag always lays a line) and the rounds (0 the gun's own).
+var fm_sheaf := ""
+var fm_rounds := 0
+## Fire-mission abilities: which gun aims them (FireMission.GUNS), by ability.
+const FM_ABILITIES := {"mortar_he": "mortar", "mortar_smoke": "mortar", "mortar_illum": "mortar", "pit_he": "pit", "pit_smoke": "pit", "pit_illum": "pit", "arty_he": ""}
+## A drag longer than this (px) lays a line rather than a click's sheaf.
+const FM_DRAG_PX := 18.0
 var preview: Array = []  # [[pos, cover level], ...] where the selection would end up
 var preview_face := Vector3.FORWARD
 ## Where each selected vehicle would end up while a facing is dragged out:
@@ -176,7 +185,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 						return
 					_confirm_place(mb.shift_pressed)
 					return
-				if ability.begins_with("support:") or ability.begins_with("demo:"):
+				if ability.begins_with("support:") or ability.begins_with("demo:") or FM_ABILITIES.has(ability):
 					ab_drag = true
 					ab_start = mb.position
 					ab_gp = world.cam.ground_point(mb.position)
@@ -200,7 +209,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elif pinging:
 				_end_ping()
 			elif ab_drag:
-				_call_support()
+				if FM_ABILITIES.has(ability):
+					var to := fm_line_end()
+					ab_drag = false
+					_use_ability_at(ab_gp, to)
+				else:
+					_call_support()
 				ab_drag = false
 			elif rmb and rmb_left:
 				_end_order(mb.position)
@@ -235,6 +249,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_end_sketch()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed and rmb and not rmb_left:
 			_end_order(mb.position)
+		elif aiming_fire_mission() and mb.pressed and mb.shift_pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+			# Shift + the wheel: more or fewer rounds
+			fm_step_rounds(1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT else -1)
 		elif place_kind != "" and mb.pressed and mb.shift_pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
 			# (a Mac turns Shift + the wheel into a sideways scroll: up comes as left)
 			var up := mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT
@@ -402,6 +419,10 @@ func _key(ev: InputEvent) -> void:
 			if not sel_squads.is_empty() and _has_engineers():
 				ability = "rig_bridge"
 		"fire_mission":
+			if aiming_fire_mission():
+				# pressed again while aiming: the other sheaf
+				fm_toggle_sheaf()
+				return
 			if selection_has_mortar():
 				ability = "mortar_he"
 			elif selection_has_arty():
@@ -651,7 +672,9 @@ func _call_support() -> void:
 	var k := ability.get_slice(":", 1)
 	var dir := support_dir()
 	if ability.begins_with("demo:"):
-		world.send_cmd({"t": "demo_support", "kind": k, "pos": ab_gp, "dir": dir})
+		var dcmd := {"t": "demo_support", "kind": k, "pos": ab_gp, "dir": dir}
+		dcmd.merge(battery_lay())
+		world.send_cmd(dcmd)
 		# frame the show: aircraft need room to be seen coming in
 		var want: float = float({"a10": 80.0, "wipeout": 80.0, "airstrike": 80.0, "ac130": 105.0, "blackfish": 100.0}.get(k, 0.0))
 		if world.cam and float(want) > world.cam.target_dist:
@@ -660,11 +683,108 @@ func _call_support() -> void:
 		if world.director:
 			world.director.active = false
 	else:
-		world.send_cmd({"t": "support", "kind": k, "pos": ab_gp, "dir": dir})
+		var cmd := {"t": "support", "kind": k, "pos": ab_gp, "dir": dir}
+		cmd.merge(battery_lay())
+		world.send_cmd(cmd)
 	_marker(ab_gp, Color(1.0, 0.45, 0.3))
 	Sfx.ui("click")
 	if not Input.is_key_pressed(KEY_SHIFT):
 		ability = ""
+
+
+# --- fire missions -------------------------------------------------------------
+
+## Aiming a fire mission: a mortar's, a pit's, a gun's or a battery's.
+func aiming_fire_mission() -> bool:
+	return FM_ABILITIES.has(ability) or ((ability.begins_with("support:") or ability.begins_with("demo:")) and FireMission.BATTERIES.has(ability.get_slice(":", 1)))
+
+
+## The gun the fire mission being aimed is fired by (FireMission.GUNS; ""
+## for a battery behind the lines, or a vehicle with no gun selected).
+func fm_gun() -> String:
+	var g := String(FM_ABILITIES.get(ability, ""))
+	if ability == "arty_he":
+		for id: int in sel_vehicles:
+			var v := world.entity(id) as Vehicle
+			if v and v.vdef.has("art"):
+				return FireMission.gun_of_art(v.vdef.art)
+	return g
+
+
+## Where a fire mission being dragged out ends (INF: not dragged far enough to be a line).
+func fm_line_end() -> Vector3:
+	if not ab_drag or _mouse().distance_to(ab_start) <= FM_DRAG_PX:
+		return Vector3.INF
+	var g2 := world.cam.ground_point(_mouse())
+	return g2 if Defs.flat(g2 - ab_gp).length() > 2.0 else Vector3.INF
+
+
+## The sheaf the mission being aimed will be laid in.
+func fm_sheaf_now() -> String:
+	if ab_drag and fm_line_end() != Vector3.INF:
+		return FireMission.LINE
+	if ability.begins_with("support:") or ability.begins_with("demo:"):
+		var k := ability.get_slice(":", 1)
+		var asked := fm_sheaf if fm_sheaf != "" else String(FireMission.BATTERIES.get(k, {}).get("sheaf", FireMission.AREA))
+		# (a battery's smoke, only clicked, screens across the line of fire: Rules._battery_mission)
+		return FireMission.AREA if k == "barrage" else asked
+	if ability.ends_with("_illum"):
+		return FireMission.POINT
+	return FireMission.sheaf_of(fm_gun(), fm_sheaf, false)
+
+
+## Rounds the mission being aimed will fire.
+func fm_rounds_now() -> int:
+	if ability.begins_with("support:") or ability.begins_with("demo:"):
+		var b: Dictionary = FireMission.BATTERIES.get(ability.get_slice(":", 1), {})
+		return int(b.get("guns", 1)) * int(b.get("rounds", 1))
+	if ability.ends_with("_illum"):
+		return 2
+	return FireMission.rounds_of(fm_gun(), fm_rounds)
+
+
+## The fire-mission key pressed again while aiming: converged <-> open (a
+## battery's smoke: a screen across the line of fire <-> on one spot).
+func fm_toggle_sheaf() -> void:
+	var k := ability.get_slice(":", 1) if ability.contains(":") else ""
+	if k == "barrage" or (k == "" and (fm_gun() == "rockets" or ability.ends_with("_illum"))):
+		return  # (rockets only ever fall on an area; star shells go up over one spot)
+	var now := fm_sheaf_now()
+	if k == "smoke":
+		fm_sheaf = FireMission.POINT if now == FireMission.LINE else FireMission.LINE
+	else:
+		fm_sheaf = FireMission.AREA if now == FireMission.POINT else FireMission.POINT
+	Sfx.ui("click")
+
+
+func fm_step_rounds(step: int) -> void:
+	if not FM_ABILITIES.has(ability) or ability.ends_with("_illum"):
+		return
+	var g := FireMission.gun(fm_gun())
+	fm_rounds = clampi(fm_rounds_now() + step, 1, int(g.most))
+	Sfx.ui("click")
+
+
+## A fire_mission command's laying: its target, sheaf, rounds and, for a
+## line, where the line ends.
+func fm_command(gp: Vector3, to: Vector3) -> Dictionary:
+	var cmd := {"t": "fire_mission", "pos": gp, "rounds": fm_rounds_now()}
+	if to != Vector3.INF:
+		cmd["sheaf"] = FireMission.LINE
+		cmd["to"] = to
+	else:
+		cmd["sheaf"] = fm_sheaf_now()
+	return cmd
+
+
+## A battery's laying for a support call (empty for anything else).
+func battery_lay() -> Dictionary:
+	if not FireMission.BATTERIES.has(ability.get_slice(":", 1)):
+		return {}
+	var to := fm_line_end()
+	if to != Vector3.INF:
+		return {"sheaf": FireMission.LINE, "to": to}
+	return {"sheaf": fm_sheaf_now()}
 
 
 func cancel_modes() -> void:
@@ -1187,7 +1307,11 @@ func selection_has_arty() -> bool:
 
 
 func _use_ability() -> void:
-	var gp := world.cam.ground_point(_mouse())
+	_use_ability_at(world.cam.ground_point(_mouse()), Vector3.INF)
+
+
+## `to`: a fire mission dragged out into a line ends there (INF: clicked).
+func _use_ability_at(gp: Vector3, to: Vector3) -> void:
 	if ability == "blow_bridge" or ability == "rig_bridge":
 		var br := bridge_at(gp)
 		if br == null or (ability == "rig_bridge" and br.armed_for(world.local_team)):
@@ -1203,13 +1327,17 @@ func _use_ability() -> void:
 		ability = ""
 		return
 	var round_kind := ability.get_slice("_", 1)  # he, smoke or illum
+	var fm := fm_command(gp, to)
 	match ability:
 		"mortar_he", "mortar_smoke", "mortar_illum":
-			world.send_cmd({"t": "fire_mission", "squads": sel_squads, "pos": gp, "kind": round_kind})
+			fm.merge({"squads": sel_squads, "kind": round_kind})
+			world.send_cmd(fm)
 		"pit_he", "pit_smoke", "pit_illum":
-			world.send_cmd({"t": "fire_mission", "building": sel_structure, "pos": gp, "kind": round_kind})
+			fm.merge({"building": sel_structure, "kind": round_kind})
+			world.send_cmd(fm)
 		"arty_he":
-			world.send_cmd({"t": "fire_mission", "vehicles": sel_vehicles, "pos": gp, "kind": "he"})
+			fm.merge({"vehicles": sel_vehicles, "kind": "he"})
+			world.send_cmd(fm)
 		"support":
 			pass
 		_:

@@ -2169,14 +2169,16 @@ func burn_for(h: Node3D, fire_s: float, smoke_s: float) -> void:
 ## each frame over the way it came (Projectile._trail_along), so it lies as
 ## one fine line however far a frame carries the shell, and not as a string
 ## of pale discs.
-func make_shell_trail(heavy := false) -> GeometryInstance3D:
+## `k` scales how thick the trail is: 1 for a gunship's round or a missile's
+## re-entry, much less for a field gun's shell (a base-bleed wisp at most).
+func make_shell_trail(heavy := false, k := 1.0) -> GeometryInstance3D:
 	var pm := _pm(Vector3.UP, 180.0, 0.02, 0.12, WIND * 0.3 + Vector3(0, 0.15, 0), 0.55 if not heavy else 0.75, 0.7 if not heavy else 0.95)
 	pm.damping_min = 1.0
 	pm.damping_max = 2.0
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(0.02, 0.02, 0.02)
 	pm.scale_curve = _curve([Vector2(0, 0.5), Vector2(1, 2.2)])
-	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.8, 0.8, 0.79, 0.0), Color(0.78, 0.78, 0.77, 0.2 if heavy else 0.16), Color(0.82, 0.82, 0.82, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.05, 1.0], [Color(0.8, 0.8, 0.79, 0.0), Color(0.78, 0.78, 0.77, (0.2 if heavy else 0.16) * k), Color(0.82, 0.82, 0.82, 0.0)])
 	var life := 1.4 if heavy else 1.0
 	var rate := (100.0 if gl else 560.0) * maxf(0.5, Settings.fx_mult())
 	var p := _sys(int(rate * life), life, pm, smoke_mat)
