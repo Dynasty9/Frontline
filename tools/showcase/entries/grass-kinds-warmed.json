@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/grass-kinds-warmed.md",
+  "summary": "Grass, reeds, bushes, stones, woodland floor, clutter and waterside kinds are each drawn once during loading so their pipelines are compiled before play.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A one-off freeze removed: nothing to show in a clip. Found on the MacBook with --hitch-log on a 240 s 2048 m AI battle, seed 3: a 291 ms frame with 2 shader compiles as grass.gd added patches at t=75.6.",
+  "source_ref": "claude/project-thread-p2fdeq",
+  "sources": [],
+  "output": null
+}
