@@ -893,8 +893,8 @@ func _step_batch(job: BatchJob, started: int) -> void:
 		job.holder.visible = false
 		world.add_child(job.holder)
 		job.holder.position = job.origin
-		# the block's opaque surfaces cast one shadow together (Mats._shadow_proxy)
-		job.casters = Mats._shadow_casters(job.groups)
+		# the block's opaque surfaces cast one shadow together (ShadowProxies.add_proxy)
+		job.casters = ShadowProxies.casters_of(job.groups)
 		job.proxied = job.casters.size() >= 2
 		job.keys = job.groups.keys()
 		if job.proxied:
@@ -1007,7 +1007,7 @@ func _hang_meshes(job: BatchJob) -> void:
 		job.surfaces[key] = made[i]
 	for k in job.shadows.size():
 		var mesh := made[job.keys.size() + k]
-		job.holder.add_child(Mats.shadow_proxy_of(mesh))
+		job.holder.add_child(ShadowProxies.shadow_proxy_of(mesh))
 		var starts: Dictionary = job.shadow_starts[k]
 		for key: Variant in starts:
 			job.shadow_at[key] = [mesh, starts[key]]

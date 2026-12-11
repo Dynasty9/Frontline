@@ -467,9 +467,9 @@ func _drum_shadow(n: Node3D) -> void:
 			mi.free()
 		elif mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			casts = true
-			Mats._cast_through_proxy(mi, mi.cast_shadow)
+			ShadowProxies.cast_through_proxy(mi, mi.cast_shadow)
 	if casts:
-		var proxy := Mats.shadow_proxy_of(drum_shadow_mesh(r, box.size.x))
+		var proxy := ShadowProxies.shadow_proxy_of(drum_shadow_mesh(r, box.size.x))
 		proxy.position = box.get_center()
 		n.add_child(proxy)
 
