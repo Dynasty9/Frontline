@@ -1136,30 +1136,13 @@ func _fatigue_tick(dt: float) -> void:
 func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
-	# A removed crossing must not leave a living man walking along the riverbed.
-	if world.water and world.water.too_deep(position):
-		position = world.nav.nearest_walkable(position)
-		position.y = world.ground_y(position)
-		_gy_t = -1.0
-	if world.water and world.water.depth_at(position) > 0.15:
-		dive_t = 0.0
-		posture = Post.STAND
+	_keep_out_of_deep_water()
 	_fatigue_tick(dt)
 	if dazed_t > 0.0:
 		_dazed_tick(dt)
 		return
 	if dive_t > 0.0:
-		dive_t -= dt
-		act = Act.DIVE
-		var np := position + dive_dir * 5.5 * dt
-		if world.nav.can_step(position, np) and (not world.water or world.water.depth_at(np) <= 0.15):
-			position = np
-		position.y = maxf(base_y + _ground(), position.y - dt * 3.0)
-		if dive_t <= 0.0:
-			posture = Post.PRONE
-			act = Act.IDLE
-			at_cover = false
-			next_cover_eval = world.time + 0.8
+		_dive_tick(dt)
 		return
 	if act_t > 0.0:
 		act_t -= dt
@@ -1184,6 +1167,38 @@ func _alive(dt: float) -> void:
 		_think()
 		if act_t > 0.0 or dive_t > 0.0 or life != Life.ALIVE:
 			return
+	_task_tick(dt)
+
+
+## A removed crossing must not leave a living man walking along the riverbed,
+## and nobody throws himself flat in water.
+func _keep_out_of_deep_water() -> void:
+	if world.water and world.water.too_deep(position):
+		position = world.nav.nearest_walkable(position)
+		position.y = world.ground_y(position)
+		_gy_t = -1.0
+	if world.water and world.water.depth_at(position) > 0.15:
+		dive_t = 0.0
+		posture = Post.STAND
+
+
+## Throwing himself flat: a short skid along the ground, and he's down.
+func _dive_tick(dt: float) -> void:
+	dive_t -= dt
+	act = Act.DIVE
+	var np := position + dive_dir * 5.5 * dt
+	if world.nav.can_step(position, np) and (not world.water or world.water.depth_at(np) <= 0.15):
+		position = np
+	position.y = maxf(base_y + _ground(), position.y - dt * 3.0)
+	if dive_t <= 0.0:
+		posture = Post.PRONE
+		act = Act.IDLE
+		at_cover = false
+		next_cover_eval = world.time + 0.8
+
+
+## Whatever task he's on this tick (none: he fights as his squad does).
+func _task_tick(dt: float) -> void:
 	match task:
 		"":
 			var fight_dt := _fight_dt(dt)
