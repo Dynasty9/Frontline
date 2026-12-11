@@ -159,8 +159,8 @@ var _lay_yaw := INF  # where the gun is laid (turret yaw), INF: on the target
 var _svc_t := 0.0
 # troop-carrying helicopters and drones: where they've been sent
 var lift_dest := Vector3.INF
-var lift_phase := 0  # 0 ground, 1 climb, 2 cruise, 3 land, 4 unload, 5/6 sling, 7 hold, 8/9/10 fast-rope
-var lift_t := 0.0
+var lift_phase := TroopLift.Phase.GROUNDED  # (troop helicopter) where she is in her sortie
+var troop_lift := TroopLift.new(self)  # (host) a troop helicopter's sorties
 var uav_dest := Vector3.INF
 var _orbit := 0.0
 var _cradle_age := 1.0
@@ -631,10 +631,7 @@ func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 		gs_dest = Vector3(p.x, 0.0, p.z)
 		return
 	if base() == "lift_heli":
-		lift_dest = _landing_spot(p)
-		fast_rope.wave_off()
-		if lift_phase in [3, 4, 7]:
-			lift_phase = 2 if (position.y - world.ground_y(position)) > 3.0 else 1
+		troop_lift.order_move(p)
 		return
 	if base() == "uav":
 		uav_dest = Vector3(p.x, 0.0, p.z)
@@ -1000,12 +997,7 @@ func order_stop() -> void:
 	_route_retry_t = 0.0
 	world.nav.cancel_path(eid)
 	if base() == "lift_heli" and not is_auto():
-		sling_target = null
-		lift_dest = Vector3.INF
-		_flight_hold = position
-		fast_rope.wave_off()
-		if lift_phase != 10:
-			lift_phase = 7 if (position.y - world.ground_y(position)) > 0.6 else 0
+		troop_lift.stop()
 	if base() == "uav":
 		uav_dest = Vector3(position.x, 0.0, position.z)
 	if base() == "attack_heli":
@@ -1061,7 +1053,7 @@ func sim(dt: float) -> void:
 		if vdef.get("supply", false):
 			_heli_tick(dt)
 		else:
-			_lift_tick(dt)
+			troop_lift.tick(dt)
 	elif b == "attack_heli":
 		_gunship_tick(dt)
 	elif b == "uav":
@@ -2292,9 +2284,6 @@ func _flight_ground(p: Vector3) -> float:
 	return maxf(0.0, world.ground_y(p)) + 0.15
 
 
-const LIFT_ALT := 16.0
-
-
 ## Somewhere to put down near p: open ground, nothing built on it.
 func _landing_spot(p: Vector3) -> Vector3:
 	for ring: float in [0.0, 6.0, 11.0, 16.0]:
@@ -2329,105 +2318,6 @@ func can_rope() -> bool:
 ## attack that from the foot of the ropes.
 func order_rope(p: Vector3, assault_to := Vector3.INF) -> void:
 	fast_rope.order(p, assault_to)
-
-
-## Lifts off when sent somewhere, flies there, puts down on clear ground and
-## the troops pile out; then it flies home to the pad. Door gunners fire at
-## whatever they can see on the way.
-func _lift_tick(dt: float) -> void:
-	sling.tick(dt)
-	fast_rope.tick(dt)
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
-		_scan()
-	if _target_ok() and (position.y - world.ground_y(position)) > 3.0:
-		_turret_tick(dt)  # traverse before the door gunner can fire
-		_fire_tick()
-	match lift_phase:
-		0:
-			_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-			var tasked := lift_dest != Vector3.INF and Defs.flat(lift_dest - position).length() > 0.7
-			_spool(dt, tasked)
-			if tasked:
-				lift_phase = 1
-		1:
-			if sling_target == null and lift_dest == Vector3.INF and fast_rope.dest == Vector3.INF:
-				# nowhere to go yet: climb out and wait up there
-				_spool(dt, true)
-				_fly_to(Vector3(position.x, world.ground_y(position) + LIFT_ALT, position.z), dt)
-			elif _lift_off(dt):
-				lift_phase = 5 if sling_target != null else (8 if fast_rope.dest != Vector3.INF else 2)
-		2:
-			# out over the ground at cruise height, then down the approach
-			# into a low hover over the spot (or the drop height for a load)
-			if _fly_to(_hover_over(lift_dest), dt):
-				sling.hold_t = 0.0
-				lift_phase = 3
-		3:
-			if sling_cargo != null:
-				# lower the load onto the ground, hold it there until it has
-				# stopped swinging, then let go
-				if _fly_to(Vector3(lift_dest.x, _flight_ground(lift_dest) + sling_hang(), lift_dest.z), dt):
-					sling.hold_t += dt
-					if (sling.hold_t > 1.2 and sling.swing.length() < 0.4) or sling.hold_t > 6.0:
-						sling.release()
-						lift_dest = Vector3.INF
-						lift_phase = 1
-				return
-			var touchdown := Vector3(lift_dest.x, _flight_ground(lift_dest), lift_dest.z)
-			if _fly_to(touchdown, dt):
-				lift_dest = Vector3.INF
-				if not passengers.is_empty():
-					dismount()
-					lift_t = 3.0
-					lift_phase = 4
-				else:
-					lift_phase = 0
-		5:
-			var tv := sling_target
-			if tv == null or tv.gone or not can_sling(tv):
-				sling_target = null
-				lift_phase = 1
-				return
-			# straight in and down the approach to a hover over the load
-			if _fly_to(tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE + 3.0, 0), dt):
-				sling.hold_t = 0.0
-				lift_phase = 6
-		6:
-			var tv := sling_target
-			if tv == null or tv.gone or not can_sling(tv):
-				sling_target = null
-				lift_phase = 1
-				return
-			var hover := tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE, 0)
-			if _fly_to(hover, dt):
-				sling.hold_t += dt
-				if sling.hold_t > 1.5:
-					sling.hook(tv)
-			else:
-				sling.hold_t = 0.0
-		4:
-			_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-			_spool(dt, true)
-			lift_t -= dt
-			if lift_t <= 0.0:
-				lift_phase = 0
-				var home := heli_home if heli_home and not heli_home.gone and heli_home.team == team else null
-				if home and Defs.flat(home.position - position).length() > 20.0:
-					lift_dest = _landing_spot(home.position)
-		7:
-			_fly_to(_flight_hold, dt)
-		8:
-			# in to the hover the ropes go out from
-			if fast_rope.dest == Vector3.INF or not can_rope():
-				fast_rope.dest = Vector3.INF
-				lift_phase = 1
-			elif _fly_to(fast_rope.hover(), dt):
-				fast_rope.ropes_out()
-		9, 10:
-			_fly_to(fast_rope.hover(), dt)
-			fast_rope.work(dt)
 
 
 # --- drones -----------------------------------------------------------------------------
