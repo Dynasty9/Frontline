@@ -654,11 +654,15 @@ a `push_error`, or a script error. After each test the runner frees what it left
 `Engine.time_scale`, and puts back every global class's small static settings it changed (`MapDims`, `Nav.N`,
 `HNav.C`...), so tests don't see each other. `tests/unit.test.mjs` reports each as a test of its own. The
 slow few files (`SLOW` in `tests/lib/unit.mjs`: every vehicle's materials, every gun's crew...) run in a second Godot,
-`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first):
+`tests/unit-slow.test.mjs`, beside the rest; a file that grows slow joins them (`--skip=` keeps it out of the first).
+Both run with the renderer on the main thread (`--render-thread safe`): headless, Godot's stand-in renderer keeps its
+meshes in lists that two threads can't share, and with a render thread a test now and then lost a mesh or crashed.
+That turns building in slices off, so the files that check it (`SLICED`) run in a third Godot with the render thread
+on, `tests/unit-sliced.test.mjs`:
 
 ```
-cd tests && node --test unit.test.mjs unit-slow.test.mjs   # all of them, under a minute each side
-FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not)
+cd tests && node --test unit.test.mjs unit-slow.test.mjs unit-sliced.test.mjs   # all of them
+FL_UNIT=hnav,landform node --test unit.test.mjs         # the files named (slow or not; SLICED: unit-sliced.test.mjs)
 FL_UNIT_GREP=corridor node --test unit.test.mjs         # the tests whose names have that in them
 godot --headless --path . res://scripts/test/unit_runner.tscn -- --only=landform --grep=crater   # (straight)
 ```
