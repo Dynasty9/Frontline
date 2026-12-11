@@ -310,16 +310,16 @@ func _phases(hz: int) -> void:
 	lift.position.y = 16.0
 	lift.velocity = Vector3(10, 0, 0)
 	lift.order_stop()
-	var hold := lift._flight_hold
+	var hold := lift.flight_hold
 	for i in hz * 20:
 		lift.troop_lift.tick(dt)
 	_check("stop order settles in hover", lift.lift_phase == 7 and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.free()
 	var attack := _vehicle("pawnee", 22.0)
-	attack.gs_dest = Vector3(50, 0, 30)
+	attack.gunship.dest = Vector3(50, 0, 30)
 	for i in hz * 30:
-		attack._gunship_tick(dt)
-	_check("attack helicopter reaches and holds destination", Defs.flat(attack.position - attack.gs_dest).length() < 0.1 and attack.speed < 0.01)
+		attack.gunship.tick(dt)
+	_check("attack helicopter reaches and holds destination", Defs.flat(attack.position - attack.gunship.dest).length() < 0.1 and attack.speed < 0.01)
 	attack.free()
 	var supply := _vehicle("huron", 0.15)
 	var home := Structure.new()
@@ -335,23 +335,23 @@ func _phases(hz: int) -> void:
 	var initial_supply := fob.supply
 	visited = {}
 	for i in hz * 100:
-		visited[supply.heli_phase] = true
-		supply._heli_tick(dt)
-		if visited.has(6) and supply.heli_phase == 0:
+		visited[supply.supply_heli.phase] = true
+		supply.supply_heli.tick(dt)
+		if visited.has(SupplyHeli.Phase.LAND_HOME) and supply.supply_heli.phase == SupplyHeli.Phase.ON_PAD:
 			break
-	_check("supply flies all eight mission phases", visited.has_all([0, 1, 2, 3, 4, 5, 6, 7]))
-	_check("supply delivers once and returns home", fob.supply == initial_supply + int(supply.vdef.get("load", 80)) and supply.heli_phase == 0 and supply.position.distance_to(Vector3(0, 0.15, 0)) < 0.7)
+	_check("supply flies all eight mission phases", visited.has_all(SupplyHeli.Phase.values()))
+	_check("supply delivers once and returns home", fob.supply == initial_supply + int(supply.vdef.get("load", 80)) and supply.supply_heli.phase == SupplyHeli.Phase.ON_PAD and supply.position.distance_to(Vector3(0, 0.15, 0)) < 0.7)
 	# A blast can raise the lip under a pad after the descent was planned.
 	supply.position = Vector3(9, 5, 0)
 	supply.velocity = Vector3.ZERO
-	supply.heli_phase = 3
-	supply._flight_hold = Vector3(9, 0.15, 0)
+	supply.supply_heli.phase = SupplyHeli.Phase.LAND_OUT
+	supply.flight_hold = Vector3(9, 0.15, 0)
 	field.floor_height = 0.8
 	for i in hz * 20:
-		supply._heli_tick(dt)
-		if supply.heli_phase == 7:
+		supply.supply_heli.tick(dt)
+		if supply.supply_heli.phase == SupplyHeli.Phase.UNLOAD:
 			break
-	_check("supply landing adapts to newly raised ground", supply.heli_phase == 7 and supply.position.y >= 0.94999)
+	_check("supply landing adapts to newly raised ground", supply.supply_heli.phase == SupplyHeli.Phase.UNLOAD and supply.position.y >= 0.94999)
 	field.floor_height = 0.0
 	rules.destinations.clear()
 	supply.free()
@@ -486,7 +486,7 @@ func _retask(hz: int) -> void:
 	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift.sling.swing.z > 0.0)
 	lift.velocity = Vector3(5, 0, 0)
 	lift.order_stop()
-	var hold := lift._flight_hold
+	var hold := lift.flight_hold
 	for i in hz * 20:
 		lift.troop_lift.tick(dt)
 	_check("stop retains live sling cargo in stable hover", lift.sling_cargo == cargo and cargo.slung_by == lift and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)

@@ -98,9 +98,6 @@ var assault_dest := Vector3.INF
 var _dis_t := 0.0
 # helicopters
 var heli_home: Structure = null
-var heli_dest: Structure = null
-var heli_phase := 0
-var heli_t := 0.0
 var rotor: Node3D
 var flight: HelicopterFlight
 # a player at the controls (see Pilot): he drives, lays and fires; the crew's
@@ -117,7 +114,7 @@ var pilot_controls := PilotControls.new(self)  # (host) his ticks flown, his tri
 var _pred_off := Vector3.ZERO  # (pilot's computer) a correction from the host, still being eased in
 var flight_pitch := 0.0
 var flight_roll := 0.0
-var _flight_hold := Vector3.INF
+var flight_hold := Vector3.INF  # (heli) the spot she hovers over or settles onto
 
 # view
 # missiles: ATGMs at armour, SAMs at aircraft (counts refilled by ammo trucks)
@@ -618,7 +615,7 @@ func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 		return
 	if base() == "attack_heli":
 		forced_target = null
-		gs_dest = Vector3(p.x, 0.0, p.z)
+		gunship.dest = Vector3(p.x, 0.0, p.z)
 		return
 	if base() == "lift_heli":
 		troop_lift.order_move(p)
@@ -964,7 +961,7 @@ func order_attack(t: Entity) -> void:
 	_col_cap = INF
 	forced_target = t
 	if base() == "attack_heli":
-		gs_dest = Vector3(t.position.x, 0.0, t.position.z)
+		gunship.dest = Vector3(t.position.x, 0.0, t.position.z)
 		return
 	var d := Defs.flat(t.position - position)
 	if d.length() > 45.0:
@@ -991,7 +988,7 @@ func order_stop() -> void:
 	if base() == "uav":
 		uav_dest = Vector3(position.x, 0.0, position.z)
 	if base() == "attack_heli":
-		gs_dest = Vector3(position.x, 0.0, position.z)
+		gunship.dest = Vector3(position.x, 0.0, position.z)
 	path = PackedVector3Array()
 	path_i = 0
 	forced_target = null
@@ -1041,11 +1038,11 @@ func sim(dt: float) -> void:
 			hull.smash()
 	elif b == "lift_heli":
 		if vdef.get("supply", false):
-			_heli_tick(dt)
+			supply_heli.tick(dt)
 		else:
 			troop_lift.tick(dt)
 	elif b == "attack_heli":
-		_gunship_tick(dt)
+		gunship.tick(dt)
 	elif b == "uav":
 		_uav_tick(dt)
 	elif b == "boat":
@@ -2689,148 +2686,11 @@ func _ground_h(p: Vector3) -> float:
 	return base_h - position.y + (world.terrain.deform_at(p) - base_h) * 0.85
 
 
-# --- attack helicopter ------------------------------------------------------------------
+# --- attack and supply helicopters --------------------------------------------------
 
-const GS_ALT := 14.0
-var gs_dest := Vector3.INF
-var gs_orbit := 0.0
-var rocket_t := 6.0
-
-
-## Flies straight to its orders, then circles whatever it is fighting at
-## 60-75 m, nose on the target: chain gun bursts and rocket salvos.
-func _gunship_tick(dt: float) -> void:
-	scan_t -= dt
-	rocket_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.4
-		_scan()
-		HeliRadar.sweep(self)  # (the fire-control radar, on the gunships that carry one)
-	var want := Vector3(position.x, GS_ALT, position.z)
-	var has_t := _target_ok()
-	if has_t:
-		var tp := target.position
-		var to := Defs.flat(position - tp)
-		var ang := atan2(to.z, to.x) + dt * 0.22
-		var rad := clampf(to.length(), 60.0, 75.0)
-		want = tp + Vector3(cos(ang), 0.0, sin(ang)) * rad
-		if gs_dest != Vector3.INF and Defs.flat(tp - gs_dest).length() > 110.0:
-			want = gs_dest
-	elif gs_dest != Vector3.INF:
-		want = gs_dest
-	want.y = world.ground_y(want) + (GS_ALT if hp > max_hp * 0.25 else GS_ALT * 0.7)
-	# On the way there she flies nose first; near the firing position the
-	# pilot swings the nose onto the target and holds it there, side-stepping.
-	var face := INF
-	if has_t and Defs.flat(want - position).length() < 30.0:
-		face = Defs.yaw_of(Defs.flat(target.position - position))
-	_fly_to(want, dt, face)
-	_turret_tick(dt)
-	_fire_tick()
-	_ripple_tick()
-	if has_t and rocket_t <= 0.0 and _aim_err() < 0.35 and may_engage(target):
-		var dist := Defs.flat(target.position - position).length()
-		var worth := target is Vehicle or target is Structure
-		if target is Soldier:
-			var n := 0
-			for o in world.soldiers_near(target.position, 6.0):
-				if o.team == target.team and o.life == Soldier.Life.ALIVE:
-					n += 1
-			worth = n >= 3
-		if worth and dist < 100.0 and int(vdef.get("rockets", 4)) > 0:
-			rocket_t = 9.0
-			_rocket_salvo()
-
-
-## A salvo of rockets ripples off the pods, left and right in turn a tenth of a
-## second or so apart, as the pilot holds the trigger: not all at once. Where
-## each goes is settled as the salvo starts (the same draws as ever), so a
-## target that dies part way through still gets the rest of it.
-const RIPPLE := 0.12
-var _ripple: Array = []  # [when, which pod side (+1/-1), aim point] rockets still to leave
-
-
-## `at`: where a pilot laid them (the nose's line on the ground), else the target.
-func _rocket_salvo(at := Vector3.INF) -> void:
-	for i in int(vdef.get("rockets", 4)):
-		var aim: Vector3 = (at if at.is_finite() else target.center_point()) + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5))
-		_ripple.append([world.time + i * RIPPLE, 1.0 if i % 2 == 0 else -1.0, aim])
-	_ripple_tick()
-
-
-## (host) Fires the rockets of a salvo whose time has come.
-func _ripple_tick() -> void:
-	while not _ripple.is_empty() and world.time >= float(_ripple[0][0]) - 0.001:
-		var r: Array = _ripple.pop_front()
-		var fwd := Defs.dir_of(rotation.y)
-		var side := fwd.cross(Vector3.UP)
-		var from := position + Vector3(0, 1.2, 0) + side * float(r[1]) * 1.1 + fwd * 1.0
-		var v := ((r[2] as Vector3) - from).normalized() * 75.0
-		world.spawn("projectile", {"ptype": ProjectileKind.ROCKET, "team": team, "pos": from, "vel": v, "thrower": eid})
-		world.fx_event([Fx.LAUNCH, from, v.normalized()])
-		last_fire_t = world.time
-
-
-# --- helicopters ------------------------------------------------------------------------
-
-func _heli_tick(dt: float) -> void:
-	var home := heli_home if heli_home and not heli_home.gone and heli_home.team == team else null
-	match heli_phase:
-		0:  # waiting on the pad, then pick the FOB that needs supply most
-			_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-			heli_t -= dt
-			_spool(dt, false)
-			if heli_t > 0.0:
-				return
-			heli_dest = null
-			var low := 1e9
-			for f: Variant in world.rules.fobs(team):
-				var need: float = f.supply + Defs.flat(f.position - position).length() * 0.5
-				if need < low:
-					low = need
-					heli_dest = f
-			if heli_dest == null:
-				heli_t = 5.0
-				return
-			heli_phase = 1
-		1, 4:  # lift off into the hover
-			if _lift_off(dt):
-				heli_phase += 1
-		2, 5:  # climb out, cruise, and down the approach into a hover over the pad
-			var goal: Vector3
-			if heli_phase == 2:
-				if heli_dest == null or heli_dest.gone or heli_dest.team != team:
-					heli_phase = 5
-					return
-				goal = heli_dest.position + Vector3(9.0, 0, 0)
-			else:
-				goal = home.position if home else world.rules.depots[team].position + Vector3(0, 0, -12)
-			if _fly_to(_hover_over(goal), dt):
-				_flight_hold = Vector3(goal.x, _flight_ground(goal), goal.z)
-				heli_phase += 1
-		3, 6:  # land
-			_flight_hold.y = _flight_ground(_flight_hold)
-			if _fly_to(_flight_hold, dt):
-				if heli_phase == 3:
-					heli_t = 3.0
-					heli_phase = 7
-				else:
-					heli_phase = 0
-					heli_t = 12.0
-		7:  # unloading
-			_flight_hold.y = _flight_ground(_flight_hold)
-			_fly_to(_flight_hold, dt)
-			_spool(dt, true)
-			heli_t -= dt
-			if heli_t <= 0.0:
-				if heli_dest and not heli_dest.gone and heli_dest.team == team:
-					var load_v := int(vdef.get("load", 80))
-					heli_dest.supply += load_v
-					heli_dest.net_dirty = true
-					world.fx_event([Fx.DELIVER, heli_dest.position + Vector3(0, 4, 0), load_v, team])
-					world.stat("heli_delivered")
-					world.rules.note_income(team, load_v)
-				heli_phase = 4
+var gunship := Gunship.new(self)  # (host) an attack helicopter flying her orders and her fights
+var rockets := RocketPods.new(self)  # (host) salvos rippling off the pods
+var supply_heli := SupplyHeli.new(self)  # (host) a supply helicopter's rounds to the FOBs
 
 
 # --- trucks ---------------------------------------------------------------------------
