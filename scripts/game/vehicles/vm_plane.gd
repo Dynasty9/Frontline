@@ -148,7 +148,7 @@ static func body(k: VehicleModels, p: Node3D, key: String, st: Array, mat: Strin
 	var kk := "pl_" + key
 	var rings := []
 	if not _mc.has(kk):
-		for s in st:
+		for s: Variant in st:
 			rings.append(sec(s, n))
 	return k._add(p, skin(rings, kk, crease), mat, col, pos)
 
@@ -157,7 +157,7 @@ static func body(k: VehicleModels, p: Node3D, key: String, st: Array, mat: Strin
 static func body2(k: VehicleModels, p: Node3D, key: String, st: Array, mat: String, col: Variant, n := 16, crease := 40.0) -> void:
 	body(k, p, key, st, mat, col, n, crease)
 	var ms := []
-	for s in st:
+	for s: Variant in st:
 		ms.append(_mx(s))
 	body(k, p, key + "_L", ms, mat, col, n, crease)
 
@@ -376,11 +376,11 @@ static func stripe(k: VehicleModels, p: Node3D, key: String, st: Array, z0: floa
 	var rings := []
 	if not _mc.has(kk):
 		var zs: Array = [z0]
-		for s in st:
+		for s: Variant in st:
 			if float(s[0]) > z0 + 0.05 and float(s[0]) < z1 - 0.05:
 				zs.append(float(s[0]))
 		zs.append(z1)
-		for z in zs:
+		for z: Variant in zs:
 			var q := st_at(st, z)
 			var r := PackedVector3Array()
 			for i in steps:
@@ -485,13 +485,13 @@ static func glow(k: VehicleModels, p: Node3D, pts: Array, size: float, col := Co
 	var holder: Node3D = p
 	if pts.size() > 1:
 		var c := Vector3.ZERO
-		for v in pts:
+		for v: Variant in pts:
 			c += v
 		c /= pts.size()
 		holder = k._pivot(p, c)
 		holder.name = "Afterburner"
 		var cp: Array = []
-		for v in pts:
+		for v: Variant in pts:
 			cp.append((v as Vector3) - c)
 		pts = cp
 	for i in pts.size():
@@ -528,7 +528,7 @@ static func nozzle(k: VehicleModels, p: Node3D, pos: Vector3, r: float, length: 
 ## `as_rotor` it is a k.rotors rotor instead (spinning about its local y, as
 ## vehicle.gd turns a drone's rotors), on a fixed mount that lays that y along
 ## the fuselage; its blur starts hidden. A pusher's spinner points aft.
-static func prop(k: VehicleModels, p: Node3D, key: String, pos: Vector3, r: float, nb: int, chord: float, spin_r: float, rot := Vector3.ZERO, pusher := false, bcol := Color(0.15, 0.15, 0.15), tipcol = null, as_rotor := false) -> Node3D:
+static func prop(k: VehicleModels, p: Node3D, key: String, pos: Vector3, r: float, nb: int, chord: float, spin_r: float, rot := Vector3.ZERO, pusher := false, bcol := Color(0.15, 0.15, 0.15), tipcol: Variant = null, as_rotor := false) -> Node3D:
 	var pv: Node3D
 	if as_rotor:
 		var mount := k._pivot(p, pos)
@@ -1642,7 +1642,7 @@ static func _xian(k: VehicleModels, team: int) -> void:
 	if crew:
 		g = [[-7.75, 2.0, 0.3, 0.12, 0.05, 2.6], [-7.3, 2.02, 0.48, 0.5, 0.05, 2.6], [-6.6, 2.06, 0.55, 0.82, 0.05, 2.6], [-6.0, 2.1, 0.52, 0.78, 0.05, 2.6], [-5.6, 2.12, 0.35, 0.6, 0.05, 2.6]]
 		p = [[-5.6, 2.62, 0.35, 0.3, 0.05, 2.6], [-5.1, 2.64, 0.55, 0.72, 0.05, 2.6], [-4.4, 2.68, 0.6, 0.82, 0.05, 2.6], [-3.7, 2.72, 0.56, 0.7, 0.05, 2.6], [-3.2, 2.74, 0.36, 0.5, 0.05, 2.6]]
-	for cp in [[g, "g", -7.25, -6.0, -6.6], [p, "p", -5.05, -3.75, -4.4]]:
+	for cp: Variant in [[g, "g", -7.25, -6.0, -6.6], [p, "p", -5.05, -3.75, -4.4]]:
 		var cs: Array = cp[0]
 		var glass: Variant = body(k, m, "xi_can" + String(cp[1]) + ck, cs, "glass", null, 18, 30.0)
 		band(k, m, "xi_bow0" + String(cp[1]) + ck, cs, float(cp[2]), 0.08, 0.02, camo_mat, c2, 18)
@@ -1666,7 +1666,7 @@ static func _xian(k: VehicleModels, team: int) -> void:
 		VehicleDoors.closed(k, m, _flank(st, -2.2, -0.2, 1.1, 2.8, s), square, [Vector2(0.08, 0.2), Vector2(0.08, 0.8)], Vector2(0.85, 0.55), camo_mat, c, "light", 2)
 		VehicleGlazing.polygon(k, m, _flank(st, -1.45, -0.95, 2.32, 2.68, s), square, false, null, 0.012, 1, 0.012)
 		VehicleGlazing.polygon(k, m, _flank(st, 1.55, 2.05, 2.32, 2.68, s), square, false, null, 0.012, 1)
-	for a in [-PI / 2 - 0.75, -PI / 2 + 0.75]:
+	for a: Variant in [-PI / 2 - 0.75, -PI / 2 + 0.75]:
 		stripe(k, m, "xi_ramp%.2f" % a, st, 4.2, 7.6, a - 0.02, a + 0.02, "gunmetal_w", null, 0.01, 3)
 	stripe(k, m, "xi_rampx", st, 4.18, 4.26, -PI / 2 - 0.75, -PI / 2 + 0.75, "gunmetal_w", null, 0.01, 10)
 	# the wings, a lift fan in each, ailerons outboard

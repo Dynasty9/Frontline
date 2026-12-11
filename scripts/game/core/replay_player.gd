@@ -150,7 +150,7 @@ func fetch_json(path: String) -> Dictionary:
 		var file := source.path_join("index.json" if path.is_empty() else path.trim_prefix("/chunks/") + ".json")
 		if not FileAccess.file_exists(file) or FileAccess.get_file_as_bytes(file).size() > 12 * 1024 * 1024:
 			return {}
-		var value2 = JSON.parse_string(FileAccess.get_file_as_string(file))
+		var value2: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
 		return value2 if value2 is Dictionary else {}
 	var request := HTTPRequest.new()
 	request.timeout = 20
@@ -163,7 +163,7 @@ func fetch_json(path: String) -> Dictionary:
 	request.queue_free()
 	if result[0] != HTTPRequest.RESULT_SUCCESS or result[1] != 200:
 		return {}
-	var value = JSON.parse_string((result[3] as PackedByteArray).get_string_from_utf8())
+	var value: Variant = JSON.parse_string((result[3] as PackedByteArray).get_string_from_utf8())
 	return value if value is Dictionary else {}
 
 func decode(body: Dictionary) -> Dictionary:
@@ -175,7 +175,7 @@ func decode(body: Dictionary) -> Dictionary:
 	if raw.size() != size:
 		return {}
 	# Objects are never deserialized: recordings contain only data, not scripts.
-	var value = bytes_to_var(raw)
+	var value: Variant = bytes_to_var(raw)
 	if not value is Dictionary or value.get("format") != 1 or not _supports_replay_protocol(value.get("protocol")):
 		return {}
 	if not manifest.is_empty() and value.protocol != manifest.get("protocol"):
@@ -190,7 +190,7 @@ func decode(body: Dictionary) -> Dictionary:
 	if protocol == 13:
 		_upgrade_legacy_snapshots(value.checkpoint)
 	var previous: float = value.checkpoint.time
-	for state in value.frames:
+	for state: Variant in value.frames:
 		if not state is Dictionary or not _valid_state(state, false, protocol) or state.time < previous:
 			return {}
 		if protocol == 13:
@@ -230,17 +230,17 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 	# (the weather: recordings from before it could change mid-battle have none)
 	if state.has("mood") and not (state.mood is String and Atmosphere.MOODS.has(state.mood)):
 		return false
-	var records = state.get("entities" if full else "spawn")
+	var records: Variant = state.get("entities" if full else "spawn")
 	if not records is Array or records.size() > 100000:
 		return false
-	for rec in records:
+	for rec: Variant in records:
 		if not rec is Array or rec.size() != 3 or not rec[0] is int or not rec[1] in World.ENT_KINDS or not rec[2] is Dictionary:
 			return false
 		if rec[0] <= 0 or not _valid_props(rec[1], rec[2], true):
 			return false
 		record_kinds[rec[0]] = rec[1]
 		record_lengths[rec[0]] = {"soldier": 31, "vehicle": 28 if protocol == 13 else 34, "structure": 15 if rec[2].get("skind") == "town" else 14, "projectile": 14, "drone": 16, "pet": 16}[rec[1]]
-	for packet in state.snapshots:
+	for packet: Variant in state.snapshots:
 		if not packet is PackedByteArray or packet.size() < 4 or packet.size() > 2048:
 			return false
 		var buffer := StreamPeerBuffer.new()
@@ -268,15 +268,15 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 		return true
 	if not state.get("despawn") is Array or not state.get("props") is Dictionary or not state.get("fx") is Array:
 		return false
-	for id in state.despawn:
+	for id: Variant in state.despawn:
 		if not id is int:
 			return false
-	for id in state.props:
+	for id: Variant in state.props:
 		if not id is int or not state.props[id] is Dictionary:
 			return false
 		if record_kinds.has(id) and not _valid_props(record_kinds[id], state.props[id], false):
 			return false
-	for event in state.fx:
+	for event: Variant in state.fx:
 		if not _valid_fx(event):
 			return false
 	return true
@@ -351,7 +351,7 @@ func seek(target: float) -> void:
 	label.text = "Loading battlefield…"
 	target = clampf(target, 0, float(manifest.duration))
 	var wanted := 0
-	for entry in manifest.chunks:
+	for entry: Variant in manifest.chunks:
 		if float(entry.start) <= target:
 			wanted = int(entry.sequence)
 	var next := decode(await fetch_json("/chunks/%d" % wanted))
@@ -384,7 +384,7 @@ func seek(target: float) -> void:
 		frame += 1
 	world.time = position
 	loading_backdrop.hide()
-	for e in world.entities.values():
+	for e: Variant in world.entities.values():
 		if e.net_init:
 			e.position = e.net_pos
 			e.rotation.y = e.net_yaw
@@ -403,7 +403,7 @@ func _apply(state: Dictionary, full: bool, effects: bool) -> void:
 		world._rpc_spawn(state.spawn)
 		world._rpc_props(state.props)
 		world._rpc_despawn(state.despawn)
-	for packet in state.snapshots:
+	for packet: Variant in state.snapshots:
 		world._rpc_snap(packet)
 	world.team_info = state.team
 	world.mission_info = state.mission
@@ -480,7 +480,7 @@ func _verdict() -> String:
 
 func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 	if prop_types.is_empty():
-		for prototype in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new(), Pet.new()]:
+		for prototype: Variant in [Soldier.new(), Vehicle.new(), Structure.new(), Projectile.new(), Drone.new(), Pet.new()]:
 			prop_types[prototype.ekind()] = prototype.get_props()
 			prototype.free()
 		# (a vehicle with a player at its controls; a player's commander, in his hands)
@@ -498,9 +498,9 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 		prop_types.structure["ends"] = 0  # (a house's long wall: which ends are corners it closes)
 		prop_types.structure["holes"] = PackedVector3Array()  # (a house wall's shell holes)
 	var schema: Dictionary = prop_types.get(kind, {})
-	for key in values:
+	for key: Variant in values:
 		if key == "toss":
-			var toss = values[key]
+			var toss: Variant = values[key]
 			if toss != null and (not toss is Array or toss.size() != 4 or not toss[0] is Vector3 or not toss[1] is float or not toss[2] is Vector3 or not toss[3] is Vector3):
 				return false
 			continue
@@ -526,7 +526,7 @@ func _valid_props(kind: String, values: Dictionary, full: bool) -> bool:
 			if not _sane(h, 100.0):
 				return false
 	if values.has("queue"):
-		for item in values.queue:
+		for item: Variant in values.queue:
 			if not item is String or item.length() > 100:
 				return false
 	if full and not values.get("pos") is Vector3:
@@ -563,7 +563,7 @@ func _valid_fx(event: Variant) -> bool:
 	if event.size() < fields.size() + 1 or event.size() > 8:
 		return false
 	for i in fields.size():
-		var value = event[i + 1]
+		var value: Variant = event[i + 1]
 		if typeof(value) != fields[i] and not (fields[i] == TYPE_FLOAT and value is int):
 			return false
 		if value is Vector3 and not _sane(value):
@@ -598,10 +598,10 @@ func _exit_tree() -> void:
 func _valid_roads(roads: Variant) -> bool:
 	if not roads is Array or roads.size() != 3:
 		return false
-	for group in roads:
+	for group: Variant in roads:
 		if not group is Array or group.size() > 10000:
 			return false
-		for line in group:
+		for line: Variant in group:
 			if not _valid_points(line):
 				return false
 	return true
@@ -616,7 +616,7 @@ static func _sane(p: Vector3, reach := 100000.0) -> bool:
 func _valid_points(points: Variant) -> bool:
 	if not points is PackedVector3Array or points.size() > 100000:
 		return false
-	for point in points:
+	for point: Variant in points:
 		if not _sane(point):
 			return false
 	return true
@@ -632,7 +632,7 @@ func _valid_map(value: Dictionary) -> bool:
 		return false
 	if not value.get("town") is Rect2 or not value.get("decor") is Array or value.decor.size() > 100000 or not value.get("water") is Dictionary:
 		return false
-	for item in value.decor:
+	for item: Variant in value.decor:
 		if not item is Array or item.size() != 4 or not item[0] is String or not item[1] is Vector3 or not item[2] is float:
 			return false
 		if not _sane(item[1]) or not is_finite(item[2]):
@@ -651,16 +651,16 @@ func _valid_map(value: Dictionary) -> bool:
 	for key: String in ["rivers", "ponds", "fords", "bridges"]:
 		if not water.get(key) is Array or water[key].size() > 10000:
 			return false
-	for river in water.rivers:
+	for river: Variant in water.rivers:
 		if not river is Dictionary or not _valid_points(river.get("pts")) or not river.get("w") is float:
 			return false
-	for pond in water.ponds:
+	for pond: Variant in water.ponds:
 		if not pond is Dictionary or not pond.get("c") is Vector3 or not pond.get("r") is float or not pond.get("s") is float:
 			return false
-	for ford in water.fords:
+	for ford: Variant in water.fords:
 		if not ford is Vector3:
 			return false
-	for bridge in water.bridges:
+	for bridge: Variant in water.bridges:
 		if not bridge is Array or bridge.size() != 4 or not bridge[0] is Vector3 or not bridge[1] is Vector3 or not bridge[2] is float or not bridge[3] is String:
 			return false
 	return true
