@@ -302,8 +302,7 @@ static func _pane(k: VehicleModels, parent: Node3D, key: String, c: Array, insid
 ## instances per window). `extra` adds already placed glass meshes, each
 ## [mesh, Transform3D], to the sheet.
 static func _clear_cab(k: VehicleModels, parent: Node3D, faces: Array, mat: String, col: Variant = null, extra: Array = []) -> void:
-	var st := SurfaceTool.new()
-	var panes := 0
+	var glass := []
 	for f: Array in faces:
 		var surface := VehicleSurface.quad(f[0], f[1])
 		var holes: Array[Rect2] = []
@@ -317,13 +316,12 @@ static func _clear_cab(k: VehicleModels, parent: Node3D, faces: Array, mat: Stri
 			var seal := minf(0.014, shortest * 0.045)
 			VehicleBody.boundary(k, parent, surface, outline, 0.012, seal, false, 0)
 			VehicleBody._seal(k, parent, surface, outline, 0.012 - seal, seal * 0.42, 0, "metal_dark", null, VehicleBody.SEAL_ALL)
-			st.append_from(VehicleGlazing._crowned(surface.patch(outline, 0.012 * 0.6, 0.0, 0)), 0, Transform3D.IDENTITY)
-			panes += 1
-	for e: Array in extra:
-		st.append_from(e[0], 0, e[1])
-		panes += 1
-	if panes > 0 and not k.burnt:
-		VehicleCab.mesh_glass(k, parent, st.commit())
+			glass.append([VehicleGlazing._crowned(surface.patch(outline, 0.012 * 0.6, 0.0, 0)), Transform3D.IDENTITY])
+	glass.append_array(extra)
+	# (joined from the arrays the panes keep: SurfaceTool.append_from read
+	# each back from the renderer, a wait on the render thread apiece)
+	if not glass.is_empty() and not k.burnt:
+		VehicleCab.mesh_glass(k, parent, Mats.joined(glass))
 
 
 ## The corners of face i of a loft between two rings (bottom i, i+1, top i+1, i).

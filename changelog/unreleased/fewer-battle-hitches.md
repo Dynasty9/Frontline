@@ -12,3 +12,4 @@ kind = "improved"
 - The minimap no longer freezes the game for a quarter of a second as a battle begins: its map is now painted in the background.
 - A small stutter about once a second when playing on your own, from the game checking in with its simulation, is gone.
 - Street corners and fences being put up in the distance no longer cost a stutter each: they are now built a little at a time, in the background.
+- Tractors and vans coming into view no longer cause a stutter each, worst on Macs: their cab glass is now put together without waiting on the graphics card.

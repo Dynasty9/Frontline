@@ -1700,6 +1700,77 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 		mesh.set_meta(&"stored", true)
 
 
+## The meshes of `pieces` ([mesh, Transform3D] each: one-surface triangle
+## lists, unindexed, made in script) joined into one, as SurfaceTool's
+## append_from and commit() join them, but from the arrays they keep
+## (keep_arrays) rather than read back from the renderer. A read-back waits
+## for the render thread: on a graphics card already behind (the MacBook) a
+## few of them were a 75-120 ms frame each time a tractor came into view.
+## A piece that kept none is read back as before.
+static func joined(pieces: Array) -> ArrayMesh:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var with_uv := false
+	for piece: Array in pieces:
+		var mesh: Mesh = piece[0]
+		if mesh.get_surface_count() == 0:
+			continue
+		var src: Array = mesh.get_meta(&"src") if mesh.has_meta(&"src") else _read_back(mesh)
+		var xf: Transform3D = piece[1]
+		var pv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+		var pn: Variant = src[Mesh.ARRAY_NORMAL]
+		var pu: Variant = src[Mesh.ARRAY_TEX_UV]
+		if src[Mesh.ARRAY_INDEX] != null:
+			var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+			var flat := PackedVector3Array()
+			var flat_n := PackedVector3Array()
+			var flat_u := PackedVector2Array()
+			for i in idx:
+				flat.append(pv[i])
+				if pn != null:
+					flat_n.append((pn as PackedVector3Array)[i])
+				if pu != null:
+					flat_u.append((pu as PackedVector2Array)[i])
+			pv = flat
+			pn = flat_n if pn != null else null
+			pu = flat_u if pu != null else null
+		var from := vs.size()
+		vs.append_array(xf * pv)
+		if pn != null:
+			for n in (pn as PackedVector3Array):
+				ns.append(xf.basis * n)
+		else:
+			ns.resize(vs.size())
+		if pu != null:
+			if not with_uv:
+				uvs.resize(from)
+				with_uv = true
+			uvs.append_array(pu as PackedVector2Array)
+		elif with_uv:
+			uvs.resize(vs.size())
+	if vs.is_empty():
+		return ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	if with_uv:
+		uvs.resize(vs.size())
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(out, arrays)
+	return out
+
+
+static func _read_back(mesh: Mesh) -> Array:
+	readbacks += 1
+	if _readback_debug:
+		_note_readback(mesh, 0)
+	return mesh.surface_get_arrays(0)
+
+
 ## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
 ## into a model never reads it back from the renderer. (With no corners, what
 ## commit() gives.)
