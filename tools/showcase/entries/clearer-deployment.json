@@ -2,18 +2,18 @@
   "entry": "changelog/unreleased/clearer-deployment.md",
   "medium": "still",
   "stage": "Black Crossing, Coalition, opening FOB camera at T+00:01",
-  "rationale": "The same opening view shows the larger objective panel and the completed supply route under the same lighting.",
+  "rationale": "The same opening camera shows the starting supply route before the first truck leaves.",
   "source_ref": "codex/frontline-deployment-and-readability",
   "rendered_on": "Apple M5 Max, High, Metal Forward+ on both sides",
   "capture": {
     "baseline": "9675b21d",
-    "after": "dc1f6b05",
+    "after": "757388fb",
     "method": "Godot 4.7.2 --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline. Baseline with the timing probe and GDScript fallback, after with the native extension."
   },
   "sources": [
     {
       "file": "changelog/unreleased/clearer-deployment/after.jpg",
-      "sha256": "ec611f048ed8374a47747e0929b1d800651f9eb54b57703a3226375ebf7f29d3"
+      "sha256": "848bfa8da4507596b905a16db61f33fdf83f7b1884800983fe445b9238988a19"
     },
     {
       "file": "changelog/unreleased/clearer-deployment/before.jpg",
