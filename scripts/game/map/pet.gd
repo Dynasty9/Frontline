@@ -185,41 +185,63 @@ func _think() -> void:
 	# the shooting: away from it, fast, and back when it's quiet
 	var scare := _scare()
 	if scare != Vector3.INF:
-		_flee_from = scare
-		var away := Defs.flat(position - scare)
-		if away.length() < 0.1:
-			away = Vector3(_randf() - 0.5, 0, _randf() - 0.5)
-		_goal = position + away.normalized() * (18.0 + 10.0 * _randf())
-		_goal = world.nav.nearest_walkable(_goal) if world.nav else _goal
-		_set_st(ST_FLEE, 5.0 + 4.0 * _randf())
-		_offer_t = 0.0
+		_flee(scare)
 		return
 	if st == ST_FLEE and _st_t > 0.0:
 		return
 	if st == ST_EAT and _st_t > 0.0:
 		return
 	var f := friend()
-	if f != null:
-		if f.life == Soldier.Life.DEAD or f.life == Soldier.Life.HIDDEN:
-			_mourn(f)
-			return
-		if f.riding == null and Defs.flat(f.position - position).length() < 90.0:
-			# at his heels: a little behind him and to one side
-			var back := Basis(Vector3.UP, f.rotation.y) * Vector3(0.9 if (eid & 1) == 0 else -0.9, 0, 1.8)
-			_goal = f.position + back
-			_set_st(ST_FOLLOW, 1.0)
-			_offered()
-			return
-		# he's gone off in a vehicle, or too far: it waits where it lost him, and forgets him slowly
-		fond[friend_id] = float(fond.get(friend_id, 0.0)) - 0.004
-		if float(fond[friend_id]) < 0.4:
-			_lose_friend()
-		else:
-			_set_st(ST_IDLE, 1.0)
-			return
+	if f != null and _keep_to(f):
+		return
 	if _offered():
 		return
-	# someone resting nearby: it goes over and hopes
+	if _beg():
+		return
+	_offer_by = -1
+	# its own business: a wander round its village, a sit, a lie down
+	if _st_t > 0.0 and (st == ST_IDLE or st == ST_WANDER):
+		return
+	_own_business()
+
+
+## Off away from the shooting at `scare`, fast, for a few seconds.
+func _flee(scare: Vector3) -> void:
+	_flee_from = scare
+	var away := Defs.flat(position - scare)
+	if away.length() < 0.1:
+		away = Vector3(_randf() - 0.5, 0, _randf() - 0.5)
+	_goal = position + away.normalized() * (18.0 + 10.0 * _randf())
+	_goal = world.nav.nearest_walkable(_goal) if world.nav else _goal
+	_set_st(ST_FLEE, 5.0 + 4.0 * _randf())
+	_offer_t = 0.0
+
+
+## With a friend: mourning him, at his heels, or waiting where it lost him.
+## False once it has forgotten him (it goes about its own business then).
+func _keep_to(f: Soldier) -> bool:
+	if f.life == Soldier.Life.DEAD or f.life == Soldier.Life.HIDDEN:
+		_mourn(f)
+		return true
+	if f.riding == null and Defs.flat(f.position - position).length() < 90.0:
+		# at his heels: a little behind him and to one side
+		var back := Basis(Vector3.UP, f.rotation.y) * Vector3(0.9 if (eid & 1) == 0 else -0.9, 0, 1.8)
+		_goal = f.position + back
+		_set_st(ST_FOLLOW, 1.0)
+		_offered()
+		return true
+	# he's gone off in a vehicle, or too far: it waits where it lost him, and forgets him slowly
+	fond[friend_id] = float(fond.get(friend_id, 0.0)) - 0.004
+	if float(fond[friend_id]) < 0.4:
+		_lose_friend()
+		return false
+	_set_st(ST_IDLE, 1.0)
+	return true
+
+
+## Begging: someone resting nearby, it goes over and hopes; sat at his feet,
+## it looks up at him. False when there's no one to beg from.
+func _beg() -> bool:
 	if st != ST_BEG or _st_t <= 0.0:
 		var man := _resting_man()
 		if man != null and (species == DOG or (_rand() & 3) == 0):
@@ -231,7 +253,7 @@ func _think() -> void:
 			if species == DOG and _bark_t <= 0.0:
 				_bark_t = 12.0 + 10.0 * _randf()
 				world.say(self, ["Woof!", "Wuff!", "*whines*", "Arf!"][_rand() & 3])
-			return
+			return true
 	if st == ST_BEG and _st_t > 0.0:
 		var m := world.entity(_offer_by) as Soldier
 		if m != null and m.life == Soldier.Life.ALIVE and Defs.flat(m.position - home).length() < WANDER_R * 2.0:
@@ -241,11 +263,12 @@ func _think() -> void:
 				# sat at his feet, looking up at him: does he give it anything?
 				_asked = true
 				SoldierDowntime.maybe_feed(m, self)
-			return
-	_offer_by = -1
-	# its own business: a wander round its village, a sit, a lie down
-	if _st_t > 0.0 and (st == ST_IDLE or st == ST_WANDER):
-		return
+			return true
+	return false
+
+
+## A wander round its village, or a sit or lie down where it is.
+func _own_business() -> void:
 	if (_rand() & 0xFF) < (90 if species == DOG else 60):
 		var a := _randf() * TAU
 		var r := WANDER_R * sqrt(_randf())

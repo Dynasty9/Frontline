@@ -496,31 +496,9 @@ func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := 
 		icon = ""
 	tok = tok.substr(0, 64)
 	if tok != "":
-		# the same player connecting again while we still hold their old link:
-		# it died without a word (a crash, a pulled cable) and ENet won't notice
-		# for a minute or more, so let it go now
-		for pid: Variant in _tokens.keys():
-			if _tokens[pid] == tok and int(pid) != id:
-				_drop_stale(int(pid))
-		_tokens[id] = tok
+		_take_token(id, tok)
 	if in_game and tok != "" and away.has(tok):
-		# a player back in the battle they left: their own place, even when
-		# the battle is closed to newcomers or its seats have filled, and no
-		# password asked (they were let in before)
-		var was: Dictionary = away[tok]
-		away.erase(tok)
-		var col := int(was.col)
-		for pid: Variant in players:
-			if col < 0 or int(players[pid].get("col", -1)) == col:
-				col = _free_color()
-				break
-		var back := _unique_name(pname)
-		players[id] = {"name": back, "team": int(was.team), "ready": true, "col": col, "icon": icon, "rank": rank}
-		_sync_to_players(id)
-		var rs: Dictionary = settings.duplicate(true)
-		rs["players"] = players.duplicate(true)
-		_start.rpc_id(id, rs)
-		player_rejoined.emit(id, int(was.peer), int(was.team), back)
+		_rejoin(id, tok, pname, icon, rank)
 		return
 	# (spaces either end are a slip of the copy and paste, not the password)
 	if password != "" and pw.strip_edges() != password.strip_edges():
@@ -540,11 +518,7 @@ func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := 
 		# drop-in: put them on a side and hand them the running game
 		var side := LocalServer.requested_team() if LocalServer.child else _pick_join_team()
 		players[id] = {"name": clean, "team": side, "ready": true, "col": _free_color(), "icon": icon, "rank": rank}
-		# everyone else learns who they are; they get the whole game at once
-		_sync_to_players(id)
-		var s: Dictionary = settings.duplicate(true)
-		s["players"] = players.duplicate(true)
-		_start.rpc_id(id, s)
+		_hand_battle(id)
 		player_joined.emit(id, side, clean)
 		return
 	players[id] = {"name": clean, "team": _pick_join_team(), "ready": false, "col": _free_color(), "icon": icon, "rank": rank}
@@ -552,6 +526,42 @@ func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := 
 		_put_on_team(id, team)
 	_broadcast_lobby()
 	_announce("%s joined." % clean, true)
+
+
+## The same player connecting again while we still hold their old link: it
+## died without a word (a crash, a pulled cable) and ENet won't notice for a
+## minute or more, so let it go now.
+func _take_token(id: int, tok: String) -> void:
+	for pid: Variant in _tokens.keys():
+		if _tokens[pid] == tok and int(pid) != id:
+			_drop_stale(int(pid))
+	_tokens[id] = tok
+
+
+## A player back in the battle they left: their own place, even when the
+## battle is closed to newcomers or its seats have filled, and no password
+## asked (they were let in before).
+func _rejoin(id: int, tok: String, pname: String, icon: String, rank: int) -> void:
+	var was: Dictionary = away[tok]
+	away.erase(tok)
+	var col := int(was.col)
+	for pid: Variant in players:
+		if col < 0 or int(players[pid].get("col", -1)) == col:
+			col = _free_color()
+			break
+	var back := _unique_name(pname)
+	players[id] = {"name": back, "team": int(was.team), "ready": true, "col": col, "icon": icon, "rank": rank}
+	_hand_battle(id)
+	player_rejoined.emit(id, int(was.peer), int(was.team), back)
+
+
+## A player let into the running battle: everyone else learns who they are;
+## they get the whole game at once.
+func _hand_battle(id: int) -> void:
+	_sync_to_players(id)
+	var s: Dictionary = settings.duplicate(true)
+	s["players"] = players.duplicate(true)
+	_start.rpc_id(id, s)
 
 
 ## A callsign no one else in the battle has: with two "Commander"s in one
