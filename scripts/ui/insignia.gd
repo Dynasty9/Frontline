@@ -134,7 +134,7 @@ static func dump(dir: String) -> int:
 	for r in MAX_RANK + 1:
 		ranks.append({"rank": r, "name": rank_name(r), "xp": rank_xp(r)})
 	var groups := []
-	for g in GROUPS:
+	for g: Variant in GROUPS:
 		groups.append({"key": g[0], "title": g[1], "blurb": g[2]})
 	var items := []
 	for e: Dictionary in CATALOG:

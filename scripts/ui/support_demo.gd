@@ -40,11 +40,11 @@ func prepare(kind: String) -> void:
 func replay() -> void:
 	_active = false
 	process_mode = Node.PROCESS_MODE_DISABLED
-	for e in entities.values():
+	for e: Variant in entities.values():
 		despawn(e)
 	# Despawn defers detaching entities; let that finish before releasing them.
 	await get_tree().process_frame
-	for entry in _graveyard:
+	for entry: Variant in _graveyard:
 		entry[0].free()
 	_graveyard.clear()
 	fires = Fires.new(self)
@@ -76,7 +76,7 @@ func _physics_process(dt: float) -> void:
 		return
 	time += dt
 	_rebuild_uhash()
-	for p in projectiles.duplicate():
+	for p: Variant in projectiles.duplicate():
 		if not p.gone:
 			p.sim(dt)
 	fires.tick(dt)

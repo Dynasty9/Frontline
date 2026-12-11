@@ -31,18 +31,18 @@ enum Recess { DUGOUT, FUNK_HOLE, SHELF }
 
 ## How this section's walls are held up: mostly planks, every third section
 ## corrugated iron (a line is revetted a bay at a time, with what came up).
-static func revetment(st) -> int:
+static func revetment(st: Variant) -> int:
 	return Revet.IRON if posmod(st.eid, 3) == 0 else Revet.TIMBER
 
 
 ## What fills a section's rear recess (see TrenchNet.has_recess).
-static func recess(st) -> int:
+static func recess(st: Variant) -> int:
 	return TrenchNet.recess_kind(st)
 
 
 ## A section running across the enemy's front is a fire bay, with a parapet to
 ## fire over; one running towards him (a communication trench, a traverse) is not.
-static func fire_bay(st) -> bool:
+static func fire_bay(st: Variant) -> bool:
 	if st.size.x < 5.0:
 		return false
 	var axis: Vector3 = Basis(Vector3.UP, st.yaw) * Vector3.RIGHT
@@ -52,12 +52,12 @@ static func fire_bay(st) -> bool:
 
 ## Stretches of the section (local x, [from, to]) taken up by a machine-gun
 ## bay dug into it: its own bags stand there, not the bay's parapet and kit.
-static func gun_bays(st) -> Array:
+static func gun_bays(st: Variant) -> Array:
 	var out := []
 	if st.world == null:
 		return out
 	var inv := Basis(Vector3.UP, st.yaw).inverse()
-	for other in st.world.structures_near(st.position, st.size.x * 0.5 + 3.0):
+	for other: Variant in st.world.structures_near(st.position, st.size.x * 0.5 + 3.0):
 		if other.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and other.variant == 1 and not other.gone:
 			var local: Vector3 = inv * (other.position - st.position)
 			if absf(local.z) < 1.5 and absf(local.x) < st.size.x * 0.5 + 1.8:
@@ -66,14 +66,14 @@ static func gun_bays(st) -> Array:
 
 
 static func _clear(spans: Array, x: float, half := 0.0) -> bool:
-	for span in spans:
+	for span: Variant in spans:
 		if x + half > span[0] and x - half < span[1]:
 			return false
 	return true
 
 
 ## Height of the ground at a point of the section's model, above its origin.
-static func grade(st, local: Vector3) -> float:
+static func grade(st: Variant, local: Vector3) -> float:
 	if st.world == null:
 		return 0.0
 	return st.world.terrain.landform.height(st.position + Basis(Vector3.UP, st.yaw) * Vector3(local.x, 0, local.z)) - st.position.y
@@ -81,7 +81,7 @@ static func grade(st, local: Vector3) -> float:
 
 ## Fits the finished section out: walls, parapet, ladders, kit and its recess.
 ## Returns the sandbags to lay (Structure._bag_walls).
-static func furnish(st, done: Node3D, rng: RandomNumberGenerator) -> Array:
+static func furnish(st: Variant, done: Node3D, rng: RandomNumberGenerator) -> Array:
 	var bags: Array = []
 	var fsgn: float = st._enemy_side()
 	match revetment(st):
@@ -111,7 +111,7 @@ static func furnish(st, done: Node3D, rng: RandomNumberGenerator) -> Array:
 
 ## Where the panels go along each wall: [x of the panel's middle, side], skipping
 ## the opening of a rear recess and anywhere a joining trench has cut the wall away.
-static func _panels(st) -> Array:
+static func _panels(st: Variant) -> Array:
 	var out := []
 	var count := maxi(1, floori(st.size.x / PANEL))
 	var rear: float = -st._enemy_side()
@@ -128,9 +128,9 @@ static func _panels(st) -> Array:
 
 ## Corrugated iron, two lapped sheets a panel, held against the cut by round
 ## pickets driven into the floor; sheets dented and rusting at different rates.
-static func _iron(st, done: Node3D, rng: RandomNumberGenerator) -> void:
+static func _iron(st: Variant, done: Node3D, rng: RandomNumberGenerator) -> void:
 	var basis := Basis(Vector3.UP, st.yaw)
-	for panel in _panels(st):
+	for panel: Variant in _panels(st):
 		var middle: float = panel[0]
 		var side: float = panel[1]
 		var point: Vector3 = st.position + basis * Vector3(middle, 0, side * TrenchNet.HALF_W)
@@ -154,7 +154,7 @@ static func _iron(st, done: Node3D, rng: RandomNumberGenerator) -> void:
 ## The front lip faced with sandbags: a low wall two bags high, laid in runs
 ## of about a metre so it beds into the lie of the spoil, set back from the
 ## edge so the cut doesn't crumble under it.
-static func _parapet(st, bags: Array, rng: RandomNumberGenerator, fsgn: float, guns: Array) -> void:
+static func _parapet(st: Variant, bags: Array, rng: RandomNumberGenerator, fsgn: float, guns: Array) -> void:
 	var half: float = st.size.x * 0.5 - 0.35
 	var z := fsgn * (TrenchNet.HALF_W + 0.42)
 	var runs := maxi(1, ceili(half * 2.0 / 1.1))
@@ -170,7 +170,7 @@ static func _parapet(st, bags: Array, rng: RandomNumberGenerator, fsgn: float, g
 
 ## A ladder for going over, ammunition boxes on the fire step and the
 ## telephone line along the back wall.
-static func _bay_kit(st, done: Node3D, rng: RandomNumberGenerator, fsgn: float, guns: Array) -> void:
+static func _bay_kit(st: Variant, done: Node3D, rng: RandomNumberGenerator, fsgn: float, guns: Array) -> void:
 	var kx: float = st.size.x * 0.5 - 1.2
 	var spots: Array[float] = []
 	for i in 4:
@@ -198,7 +198,7 @@ static func _bay_kit(st, done: Node3D, rng: RandomNumberGenerator, fsgn: float, 
 
 ## A trench ladder: two rails and the rungs, foot on the duckboards, top on
 ## the parapet.
-static func _ladder(st, done: Node3D, rng: RandomNumberGenerator, x: float, fsgn: float) -> void:
+static func _ladder(st: Variant, done: Node3D, rng: RandomNumberGenerator, x: float, fsgn: float) -> void:
 	var g := grade(st, Vector3(x, 0, fsgn * 0.5))
 	var foot := Vector3(x, g - 1.05, fsgn * 0.22)
 	var head := Vector3(x + rng.randf_range(-0.05, 0.05), g + 0.42, fsgn * (TrenchNet.HALF_W + 0.16))
@@ -213,7 +213,7 @@ static func _ladder(st, done: Node3D, rng: RandomNumberGenerator, x: float, fsgn
 
 
 ## The field telephone line, run along the back wall on pegs, sagging between them.
-static func _phone_line(st, done: Node3D, side: float) -> void:
+static func _phone_line(st: Variant, done: Node3D, side: float) -> void:
 	var half: float = st.size.x * 0.5 - 0.25
 	var z := side * (TrenchNet.HALF_W - 0.1)
 	var pts := PackedVector3Array()
@@ -239,7 +239,7 @@ static func _phone_line(st, done: Node3D, side: float) -> void:
 ## gas blanket rolled up over the door and a threshold board worn by boots.
 ## The dugout itself is mined deep under the ground behind, so nothing of it
 ## shows above the surface.
-static func _dugout(st, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
+static func _dugout(st: Variant, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
 	var g := grade(st, Vector3(0, 0, rear * 1.5))
 	var wood := Color(0.36, 0.28, 0.19)
 	var door_z := rear * 1.76
@@ -256,7 +256,7 @@ static func _dugout(st, done: Node3D, rng: RandomNumberGenerator, rear: float) -
 
 ## A funk hole: a resting bay scraped under the back wall, a few boards over
 ## it on bearers, a groundsheet on the floor.
-static func _funk_hole(st, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
+static func _funk_hole(st: Variant, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
 	var g := grade(st, Vector3(0, 0, rear * 1.4))
 	var wood := Res.mat(Structure.C_WOOD.darkened(0.25))
 	Res.mi(done, Res.box(Vector3(1.2, 0.1, 0.48)), wood, Vector3(0, g - 0.7, rear * 1.55), Vector3.ZERO, false)
@@ -271,7 +271,7 @@ static func _funk_hole(st, done: Node3D, rng: RandomNumberGenerator, rear: float
 
 
 ## A shelf cut into the back of the recess, stores on it.
-static func _shelf(st, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
+static func _shelf(st: Variant, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
 	var g := grade(st, Vector3(0, 0, rear * 1.4))
 	var wood := Res.mat(Structure.C_WOOD.darkened(0.25))
 	Res.mi(done, Res.box(Vector3(1.2, 0.1, 0.48)), wood, Vector3(0, g - 0.7, rear * 1.55), Vector3.ZERO, false)
@@ -281,7 +281,7 @@ static func _shelf(st, done: Node3D, rng: RandomNumberGenerator, rear: float) ->
 	_litter(st, done, rng, rear)
 
 
-static func _litter(st, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
+static func _litter(st: Variant, done: Node3D, rng: RandomNumberGenerator, rear: float) -> void:
 	for i in 3:
 		var p := Vector3(rng.randf_range(-0.5, 0.5), 0, rear * rng.randf_range(1.0, 1.6))
 		p.y = grade(st, p) - 1.13

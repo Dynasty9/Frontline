@@ -189,7 +189,7 @@ func enter() -> bool:
 	grain = float(_param(post, "grain")) if a.post_layer.visible else 0.0
 	show_fog = false
 	lens_fx = {}
-	for k in LENS_KEYS:
+	for k: Variant in LENS_KEYS:
 		lens_fx[k] = bool(a.look_v(k))
 	supersample = can_supersample()
 	cam.near = NEAR
@@ -266,7 +266,7 @@ func exit() -> void:
 		world.input.suspend(false)
 	if world.hud and is_instance_valid(world.hud):
 		world.hud.visible = bool(_saved.hud)
-	for lv in _saved.layers:
+	for lv: Variant in _saved.layers:
 		if is_instance_valid(lv[0]):
 			lv[0].visible = bool(lv[1])
 	var d := world.director
@@ -536,7 +536,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 
 func _any_look_button() -> bool:
-	for b in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+	for b: Variant in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		if Input.is_mouse_button_pressed(b):
 			return true
 	return false
@@ -620,7 +620,7 @@ func _undo_capture() -> void:
 	if vp:
 		vp.scaling_3d_scale = float(_capture_undo[0])
 		vp.scaling_3d_mode = _capture_undo[1]
-	for cl in _capture_undo[2]:
+	for cl: Variant in _capture_undo[2]:
 		if is_instance_valid(cl):
 			cl.visible = true
 	_capture_undo = []

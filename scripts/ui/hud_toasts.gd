@@ -55,7 +55,7 @@ func push(kind: String, text: String) -> void:
 	# naming them, rather than one line each or a bare count
 	var said := _subject_split(text) if kind in MERGE_KINDS else []
 	if not said.is_empty():
-		for it in items:
+		for it: Variant in items:
 			if it[0] != kind or float(it[9]) >= MERGE_S or (it[7] as Array).is_empty() or String(it[8]) != String(said[1]):
 				continue
 			var who: Array = it[7]
@@ -66,7 +66,7 @@ func push(kind: String, text: String) -> void:
 			it[2] = 0.0
 			queue_redraw()
 			return
-	for it in items:
+	for it: Variant in items:
 		# (a message in the chat stands on its own, however often it's said)
 		if it[0] == kind and kind != "chat" and (it[1] == text or it[5] == tpl):
 			it[6] = int(it[6]) + 1
@@ -143,7 +143,7 @@ func _draw() -> void:
 func _draw_content() -> void:
 	var y := 0.0
 	var w := size.x
-	for it in items:
+	for it: Variant in items:
 		var kind: String = it[0]
 		var age: float = it[2]
 		# arrive at once, leave quickly; an alert flickers as it lands
@@ -183,7 +183,7 @@ func _draw_content() -> void:
 			UiKit.caps_at(self, Vector2(TIME_W, by + 15), from, 12, UiKit.fa(fc, a))
 			var ly := by + 15.0
 			var tc: Color = lc if level else (Hud.MSG_COLORS.get(kind, UiKit.TEXT) if kind in ["intel", "ping"] else UiKit.TEXT)
-			for ln in lines:
+			for ln: Variant in lines:
 				UiKit.text_f(self, UiKit.font(400 if not level else 500), Vector2(TIME_W + FROM_W, ly), String(ln), 13, UiKit.fa(tc, a))
 				ly += 17.0
 		y += h + 4.0

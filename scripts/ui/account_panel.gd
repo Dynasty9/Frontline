@@ -91,12 +91,12 @@ func _ready() -> void:
 	password = LineEdit.new()
 	password.placeholder_text = "8 characters or more"
 	password.secret = true
-	password.text_submitted.connect(func(_t) -> void: _submit())
+	password.text_submitted.connect(func(_t: Variant) -> void: _submit())
 	callsign = LineEdit.new()
 	callsign.placeholder_text = "What other players see"
 	callsign.max_length = 20
-	callsign.text_submitted.connect(func(_t) -> void: _submit())
-	for f in [[email, "Email"], [password, "Password"], [callsign, "Callsign"]]:
+	callsign.text_submitted.connect(func(_t: Variant) -> void: _submit())
+	for f: Variant in [[email, "Email"], [password, "Password"], [callsign, "Callsign"]]:
 		v.add_child(_field(f[0], String(f[1])))
 	v.add_child(UiKit.spacer(4))
 	_row = HBoxContainer.new()

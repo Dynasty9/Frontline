@@ -184,7 +184,7 @@ func _light_rooms(glow: float) -> void:
 static func open_rooms(structures: Array, focus: Vector3, n: int) -> Array:
 	var roofs: Array = []
 	var walls: Array = []
-	for st in structures:
+	for st: Variant in structures:
 		var s := st as Structure
 		if s == null or s.gone or s.dark or s.model == null:
 			continue
@@ -237,7 +237,7 @@ static func flicker(t: float, phase: float) -> float:
 ## -> [world transform of the model, lamp] (a lamp as BuildingKit.lamp records it).
 static func pick(structures: Array, focus: Vector3, n: int) -> Dictionary:
 	var scored := []
-	for st in structures:
+	for st: Variant in structures:
 		var s := st as Structure
 		if s == null or s.lamps.is_empty() or s.dark or not s.view_active or s.model == null or not s.model.is_visible_in_tree():
 			continue

@@ -373,7 +373,7 @@ func _check_battle_panels() -> void:
 	view.toggle_menu()
 	var settings := view.open_settings()
 	_check("settings starts with only the graphics page", settings._pages.keys() == ["graphics"])
-	for key in settings._tab_btns:
+	for key: Variant in settings._tab_btns:
 		settings._show_tab(key)
 		_check("settings opens the %s page" % key, settings._pages[key].visible)
 	settings.closed.emit()
