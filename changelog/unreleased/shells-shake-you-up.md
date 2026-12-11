@@ -1,0 +1,13 @@
++++
+title = "Shells that stun you, glow from inside and throw up what they land in"
+summary = "A shell bursting close to your commander on foot knocks his head, blurs and drains his sight and leaves his ears ringing. Bursts throw up the ground they land in, from black mud to white snow, and their dust glows from the fire inside it for a moment."
+kind = "improved"
++++
+
+- **Stunned by a near miss.** On foot, a shell or grenade going off close by knocks your view, blurs it and drains its
+  colour (worst at the edges), muffles the battle as if through cotton and leaves a ringing in your ears that fades
+  over a few seconds. The closer and heavier the burst, the worse. Turning off camera shake also turns off the blur.
+- **What the ground is made of.** A burst in mud throws black, wet earth and leaves little dust hanging; dry ground
+  throws pale dust and leaves much more of it; snow goes up white over a dark core of frozen earth; roads and rubble
+  throw grey grit and masonry dust. Rain soaks the ground and makes it throw mud.
+- **Lit from inside.** For the first moments a shell's dust glows orange from the fire inside it, most of all at night.
