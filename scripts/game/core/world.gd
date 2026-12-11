@@ -400,92 +400,8 @@ func build() -> void:
 		await _view_breath()
 		await _build_view_base()
 		await _view_breath("sky and ground")
-	if srv:
-		if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
-			perception = ClassDB.instantiate("PerceptionSearch")
-		nav = Nav.new()
-		_load_mark("navigation grids ready")
-		nav.terrain = terrain
-		combat = Combat.new(self)
-		rules = Rules.new(self)
-		battle = BattleStats.new(self)
-		fires = Fires.new(self)
-		leftovers = Leftovers.new(self)
-		if String(settings.get("scenario", "")) != "":
-			if settings.scenario == "stress" and settings.get("stress_generated", false):
-				await MapGen.new(self).generate()
-				for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
-					despawn(unit)
-				for squad in squads.values():
-					remove_squad(squad)
-				StressBattle.populate(self)
-			else:
-				MapGen.new(self).scenario(String(settings.scenario))
-		elif String(settings.get("mission", "")) != "":
-			var mgen := MapGen.new(self)
-			if MissionList.arena(String(settings.mission)) > 0:
-				Missions.ground(String(settings.mission), mgen)
-			else:
-				await mgen.generate()
-			if ahead:
-				# (a mission's forces and works go onto its ground before the
-				# routes are worked out round them: it's held with the ground
-				# laid out, and the rest follows its battle)
-				if abandoned:
-					return
-				await _hold_for_battle()
-			mission = MissionDirector.new(self, String(settings.mission), mgen)
-			mission.setup()
-			set_mission_info(mission.info())
-		else:
-			var gen := MapGen.new(self)
-			await gen.generate()
-			if ahead:
-				if not abandoned:
-					await _ground_and_routes()
-				if abandoned:
-					return  # (main.gd frees it: see _lay_out_ahead)
-				await _hold_for_battle()
-				gen.muster()
-		_load_mark("map generated")
-		if String(settings.get("scenario", "")) == "":
-			Pet.populate(self)
-		if not _staged and LocalServer.child:
-			# A local server's player is sent the battlefield now, as it was laid
-			# out, and lays out its own ground and builds its view while this one
-			# settles the ground and works out the routes: seconds the copy has
-			# no use for, that it waited out before. Everything it's sent is
-			# final by now (the rest is the host's own: cover, routes, the AI),
-			# and the battle stays held till it has loaded (_local_loading).
-			_pump = multiplayer.poll
-			multiplayer.poll()
-			# Then it stays on the line until the player has all of it. A reliable
-			# message waits on the other end's word that it came, and a host busy
-			# with the routes for a second or more at a time had its unanswered
-			# pieces sent again later and later each time, until the map came
-			# in seconds after the routes were done.
-			var until := Time.get_ticks_msec() + 3000
-			while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
-				multiplayer.poll()
-				OS.delay_msec(1)
-		if not _routed:
-			await _ground_and_routes()
-		_pump = Callable()
-		for p in _join_held:
-			if p in ready_peers:
-				_join_finish(p)
-		_join_held.clear()
-		if OS.has_environment("FL_DEBUG_HPA"):
-			nav.benchmark(rng)
-		for t in settings.get("ai_teams", []):
-			commanders.append(CommanderAI.new(self, int(t)))
-			if bool(settings.get("verbose", false)) or OS.has_environment("FL_DEBUG_AI"):
-				print("AI %s: %s" % [Defs.TEAM_NAMES[int(t)], commanders[-1].level])
-		delegation = Delegation.new(self)
-		Net.player_left.connect(_on_player_left)
-		Net.player_joined.connect(_on_player_joined)
-		Net.player_rejoined.connect(_on_player_rejoined)
-		await _breathe("Deploying forces", 0.7)
+	if srv and not await _build_host():
+		return
 	if not srv and not settings.get("replay", false):
 		# The battlefield is asked for once the view is built (its sky, its
 		# camera and its interface, a second and more in one go) and this copy
@@ -495,66 +411,7 @@ func build() -> void:
 		# battlefield came in a minute late, all at once.
 		_ask_for_battlefield.call_deferred()
 	if has_view:
-		cam = RtsCamera.new()
-		cam.name = "Cam"
-		cam.world = self
-		if settings.get("replay", false):
-			cam.edge_pan = false
-		add_child(cam)
-		structure_view = StructureView.new()
-		structure_view.world = self
-		add_child(structure_view)
-		await _view_breath("camera, scenery view")
-		unit_marks = UnitMarks.new()
-		unit_marks.world = self
-		add_child(unit_marks)
-		for st: Structure in structures:
-			structure_view.add(st)
-		soldier_view.prime_kinds()
-		await _view_breath("unit marks, men's poses")
-		unit_shade = UnitShade.new()
-		unit_shade.world = self
-		add_child(unit_shade)
-		if not srv and String(settings.get("mission", "")) == "" and String(settings.get("scenario", "")) == "":
-			# A battle opens with the same squads on each side (MapGen.generate):
-			# their men's distant poses are made now, on the workers, while the
-			# host is still laying out the map, rather than once they've arrived,
-			# when the loading screen waited out the last of them.
-			for squad: String in START_SQUADS:
-				var team := int(Defs.SQUADS[squad].get("team", 0))
-				for unit: String in Defs.SQUADS[squad].members:
-					soldier_view.prepare(unit, team)
-		if srv or settings.get("replay", false):
-			_view_warm_up()
-		# (a client's waits for the battlefield to have come: _rpc_join_end)
-		await _view_breath("unit shade")
-		director = Director.new()
-		director.name = "Director"
-		director.world = self
-		add_child(director)
-		fog = FogView.new()
-		fog.name = "FogView"
-		fog.world = self
-		add_child(fog)
-		input = PlayerInput.new()
-		input.name = "Input"
-		input.world = self
-		add_child(input)
-		await _view_breath("director, fog, input")
-		hud = Hud.new()
-		hud.name = "Hud"
-		hud.world = self
-		add_child(hud)
-		await _view_breath("hud")
-		photo = PhotoMode.new()
-		photo.name = "Photo"
-		photo.world = self
-		add_child(photo)
-		god = GodMode.new()
-		god.name = "God"
-		god.world = self
-		add_child(god)
-		_try_focus()
+		await _build_view()
 	if Adviser.wanted(self):
 		adviser = Adviser.new(self)
 	if _staged or _view_staged:
@@ -581,6 +438,162 @@ func build() -> void:
 	if srv and main != null and not main.args.has("play-orders") and (recording or LocalServer.child or LocalServer.relay or Online.record_battles or main.args.has("record-orders")):
 		orders = BattleOrders.open(self, String(main.args.get("record-orders", BattleOrders.path_for(self))))
 
+
+
+## (a stage of build, on the host) The ground and all that stands on it, the
+## routes and the AI commanders. False if the battle was abandoned meanwhile.
+func _build_host() -> bool:
+	if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
+		perception = ClassDB.instantiate("PerceptionSearch")
+	nav = Nav.new()
+	_load_mark("navigation grids ready")
+	nav.terrain = terrain
+	combat = Combat.new(self)
+	rules = Rules.new(self)
+	battle = BattleStats.new(self)
+	fires = Fires.new(self)
+	leftovers = Leftovers.new(self)
+	if String(settings.get("scenario", "")) != "":
+		if settings.scenario == "stress" and settings.get("stress_generated", false):
+			await MapGen.new(self).generate()
+			for unit: Entity in soldiers.duplicate() + vehicles.duplicate():
+				despawn(unit)
+			for squad in squads.values():
+				remove_squad(squad)
+			StressBattle.populate(self)
+		else:
+			MapGen.new(self).scenario(String(settings.scenario))
+	elif String(settings.get("mission", "")) != "":
+		var mgen := MapGen.new(self)
+		if MissionList.arena(String(settings.mission)) > 0:
+			Missions.ground(String(settings.mission), mgen)
+		else:
+			await mgen.generate()
+		if ahead:
+			# (a mission's forces and works go onto its ground before the
+			# routes are worked out round them: it's held with the ground
+			# laid out, and the rest follows its battle)
+			if abandoned:
+				return false
+			await _hold_for_battle()
+		mission = MissionDirector.new(self, String(settings.mission), mgen)
+		mission.setup()
+		set_mission_info(mission.info())
+	else:
+		var gen := MapGen.new(self)
+		await gen.generate()
+		if ahead:
+			if not abandoned:
+				await _ground_and_routes()
+			if abandoned:
+				return false  # (main.gd frees it: see _lay_out_ahead)
+			await _hold_for_battle()
+			gen.muster()
+	_load_mark("map generated")
+	if String(settings.get("scenario", "")) == "":
+		Pet.populate(self)
+	if not _staged and LocalServer.child:
+		# A local server's player is sent the battlefield now, as it was laid
+		# out, and lays out its own ground and builds its view while this one
+		# settles the ground and works out the routes: seconds the copy has
+		# no use for, that it waited out before. Everything it's sent is
+		# final by now (the rest is the host's own: cover, routes, the AI),
+		# and the battle stays held till it has loaded (_local_loading).
+		_pump = multiplayer.poll
+		multiplayer.poll()
+		# Then it stays on the line until the player has all of it. A reliable
+		# message waits on the other end's word that it came, and a host busy
+		# with the routes for a second or more at a time had its unanswered
+		# pieces sent again later and later each time, until the map came
+		# in seconds after the routes were done.
+		var until := Time.get_ticks_msec() + 3000
+		while not _join_held.is_empty() and _join_had.size() < _join_held.size() and Time.get_ticks_msec() < until:
+			multiplayer.poll()
+			OS.delay_msec(1)
+	if not _routed:
+		await _ground_and_routes()
+	_pump = Callable()
+	for p in _join_held:
+		if p in ready_peers:
+			_join_finish(p)
+	_join_held.clear()
+	if OS.has_environment("FL_DEBUG_HPA"):
+		nav.benchmark(rng)
+	for t in settings.get("ai_teams", []):
+		commanders.append(CommanderAI.new(self, int(t)))
+		if bool(settings.get("verbose", false)) or OS.has_environment("FL_DEBUG_AI"):
+			print("AI %s: %s" % [Defs.TEAM_NAMES[int(t)], commanders[-1].level])
+	delegation = Delegation.new(self)
+	Net.player_left.connect(_on_player_left)
+	Net.player_joined.connect(_on_player_joined)
+	Net.player_rejoined.connect(_on_player_rejoined)
+	await _breathe("Deploying forces", 0.7)
+	return true
+
+
+## (a stage of build, with a window) The camera, the scenery and unit views,
+## the fog, the input and the interface.
+func _build_view() -> void:
+	cam = RtsCamera.new()
+	cam.name = "Cam"
+	cam.world = self
+	if settings.get("replay", false):
+		cam.edge_pan = false
+	add_child(cam)
+	structure_view = StructureView.new()
+	structure_view.world = self
+	add_child(structure_view)
+	await _view_breath("camera, scenery view")
+	unit_marks = UnitMarks.new()
+	unit_marks.world = self
+	add_child(unit_marks)
+	for st: Structure in structures:
+		structure_view.add(st)
+	soldier_view.prime_kinds()
+	await _view_breath("unit marks, men's poses")
+	unit_shade = UnitShade.new()
+	unit_shade.world = self
+	add_child(unit_shade)
+	if not srv and String(settings.get("mission", "")) == "" and String(settings.get("scenario", "")) == "":
+		# A battle opens with the same squads on each side (MapGen.generate):
+		# their men's distant poses are made now, on the workers, while the
+		# host is still laying out the map, rather than once they've arrived,
+		# when the loading screen waited out the last of them.
+		for squad: String in START_SQUADS:
+			var team := int(Defs.SQUADS[squad].get("team", 0))
+			for unit: String in Defs.SQUADS[squad].members:
+				soldier_view.prepare(unit, team)
+	if srv or settings.get("replay", false):
+		_view_warm_up()
+	# (a client's waits for the battlefield to have come: _rpc_join_end)
+	await _view_breath("unit shade")
+	director = Director.new()
+	director.name = "Director"
+	director.world = self
+	add_child(director)
+	fog = FogView.new()
+	fog.name = "FogView"
+	fog.world = self
+	add_child(fog)
+	input = PlayerInput.new()
+	input.name = "Input"
+	input.world = self
+	add_child(input)
+	await _view_breath("director, fog, input")
+	hud = Hud.new()
+	hud.name = "Hud"
+	hud.world = self
+	add_child(hud)
+	await _view_breath("hud")
+	photo = PhotoMode.new()
+	photo.name = "Photo"
+	photo.world = self
+	add_child(photo)
+	god = GodMode.new()
+	god.name = "God"
+	god.world = self
+	add_child(god)
+	_try_focus()
 
 var _routed := false  # the cover and the routes are worked out (_ground_and_routes)
 
