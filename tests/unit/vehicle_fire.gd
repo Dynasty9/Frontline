@@ -1,5 +1,5 @@
 extends UnitTest
-## A badly hit vehicle may catch fire (Vehicle._maybe_catch_fire): the fire
+## A badly hit vehicle may catch fire (VehicleFire): the fire
 ## eats it unless the crew, its automatic extinguisher or the engineers put it
 ## out.
 
@@ -28,7 +28,7 @@ func _caught(world: World, kind: String, n: int) -> int:
 	for i in n:
 		var v := _vehicle(world, kind)
 		v.hp = v.max_hp * 0.2
-		v._maybe_catch_fire(v.max_hp * 0.1)
+		v.fire.maybe_catch(v.max_hp * 0.1)
 		if v.on_fire:
 			lit += 1
 		v.free()
@@ -43,7 +43,7 @@ func test_soft_skins_go_up_more_readily_than_tanks() -> void:
 	check(tanks * 2 < trucks, "tanks caught as readily as technicals (%d to %d)" % [tanks, trucks])
 	var whole := _vehicle(world, "technical")
 	for i in 50:
-		whole._maybe_catch_fire(10.0)
+		whole.fire.maybe_catch(10.0)
 	check(not whole.on_fire, "a vehicle barely scratched caught fire")
 	whole.free()
 	world.free()
@@ -62,7 +62,7 @@ func test_the_fire_eats_a_hull_unless_put_out() -> void:
 			for t in 60:  # two seconds
 				if not v.on_fire:
 					break
-				v._engine_fire(1.0 / 30.0)
+				v.fire.tick(1.0 / 30.0)
 			if not v.on_fire:
 				out[k] += 1
 			else:
