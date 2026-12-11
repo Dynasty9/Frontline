@@ -1024,6 +1024,27 @@ func scenario(sname: String) -> void:
 				for sq in sqa:
 					ids.append(sq.sid)
 				world.execute_cmd(a, {"t": "assault", "squads": ids, "pos": Vector3(-2, 0, -42), "face": Vector3(0, 0, -1)})
+		"mgsection":
+			# a machine-gun section halts 70 m from a fighter cell crossing
+			# open ground: the gunner carries the gun onto the sandbags beside
+			# his place, sets it up and opens fire on his own, and the cell is
+			# pinned flat in the grass
+			_spawn("sandbags", Vector3(4, 0, 30), 0.0, 0, {"size": Vector3(4, 1, 0.9)})
+			r.spawn_squad("fighter_cell", 1, b, Vector3(40, 0, -36), Vector3(14, 0, -36))
+			var gun := r.spawn_squad("mg_section", 0, a, Vector3(0, 0, 40))
+			if not world.settings.get("static", false):
+				gun.order_defend(Vector3(0, 0, 34), Vector3(0, 0, -1))
+		"snipers":
+			# a sniper pair lying up at the edge of a wood, and an enemy patrol
+			# - a fighter cell and its PKM - crossing the field 90 m off: the
+			# sniper picks the gunner and the leader first, and nobody over
+			# there can tell where the shots are coming from
+			for i in 7:
+				_try("tree", Vector3(-14 + i * 4.5, 0, 52 + (i % 2) * 3.0), 0.0, -1)
+			var pair := r.spawn_squad("sniper_team", 0, a, Vector3(0, 0, 48))
+			pair.order_defend(Vector3(0, 0, 47), Vector3(0, 0, -1))
+			r.spawn_squad("fighter_cell", 1, b, Vector3(-40, 0, -42), Vector3(40, 0, -42))
+			r.spawn_squad("pkm_team", 1, b, Vector3(-46, 0, -44), Vector3(34, 0, -44))
 		"solo":
 			# one squad attacks on its own: fire team Alpha fixes, Bravo flanks
 			_spawn("sandbags", Vector3(0, 0, -36), 0.0, 1)

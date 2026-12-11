@@ -1312,7 +1312,7 @@ func _danger_maps() -> void:
 		for s in world.soldiers:
 			if s.team == t or s.team < 0 or s.life != Soldier.Life.ALIVE or not s.visible_to_team(t):
 				continue
-			var w := 2.0 if s.utype in ["mg_gunner", "pkm"] else 1.0
+			var w := 2.0 if s.utype in Soldier.MG_TYPES else 1.0
 			_threat(dm, s.position, 42.0, w)
 		for v in world.vehicles:
 			if v.team == t or v.team < 0 or v.is_auto() or not v.visible_to_team(t):
@@ -1474,6 +1474,8 @@ func _vis_ent(e: Entity, cells: Array) -> void:
 	var k := Vector2i(floori(e.position.x / VC), floori(e.position.z / VC))
 	# under a camouflage net it takes a closer look (half the range) to make it out
 	var hide := 1.0 if (e is Vehicle and e.is_air()) else world.terrain.net_cover(e.position)
+	if e is Soldier and (e as Soldier).udef.get("ghillie", false):
+		hide *= (e as Soldier).hide_k()  # (a sniper's pair in their ghillies: it takes a close look)
 	for t in 2:
 		if e.team == t:
 			m |= 1 << t

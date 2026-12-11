@@ -5,6 +5,8 @@ extends RefCounted
 ## collision shapes of walls, crates, cars, wrecks, windows and vehicles.
 
 const MASK := 2 | 4
+const SUPP_R := 3.0
+const MG_COVER_R := 9.0  # how far off his place a tripod gunner goes to set the gun down on cover (m)  # how wide of its line a round cracks past near enough to make a man duck (m)
 
 var world: World
 var _space: PhysicsDirectSpaceState3D
@@ -257,7 +259,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			# set his sights or held over for a range he guessed: far enough
 			# out, the round falls short of a man or sails over him (a flak
 			# gun's radar ranges its mark for it)
-			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle else Ballistics.RANGE_ERR_EYE)
+			p *= Ballistics.drop_k(cart, dist, _tall(tgt), Ballistics.RANGE_ERR_SIGHT if shooter is Vehicle or w.has("aim") else Ballistics.RANGE_ERR_EYE)
 		p *= tgt.hit_factor()
 		if shooter is Soldier:
 			p *= 1.0 - shooter.suppression * 0.0065
@@ -333,6 +335,8 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 				dmg *= 2.5
 			tgt.take_damage(dmg, shooter, dir, "bullet")
 			impact = 2
+			if w.has("aim") and shooter is Soldier:
+				(shooter as Soldier).sniped(tgt as Soldier)
 		elif tgt is Drone:
 			tgt.shot_down()
 			impact = 3
@@ -361,11 +365,12 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 		# (the burst is seen when the grenade the eye follows out gets there)
 		var seen := GunFx.flight_time(String(w.get("look", w.snd)), muzzle.distance_to(end))
 		explode(hep, {"dmg": float(w.dmg) * 1.6, "radius": float(w.he), "fling": 4.0, "at": 0.0, "src": shooter, "team": shooter.team, "size": 0.38, "struct_mult": 1.5, "veh_mult": 0.1, "seen_after": seen, "vfx": "ac"})
-	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null)
+	_suppress(muzzle, end, shooter.team, float(w.supp), tgt if hit else null, float(w.get("supp_r", SUPP_R)))
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
 		_reveal[shooter.eid] = now + 1.5
-		for s in world.soldiers_near(shooter.position, 75.0):
+		# (a sniper's single crack echoes off everything: only men near him can tell where it came from)
+		for s in world.soldiers_near(shooter.position, float(w.get("reveal", 75.0))):
 			if s.team != shooter.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
 				s.squad.report(shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
@@ -401,15 +406,17 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 		return
 
 
-func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity) -> void:
+## Every man a round cracks past within `r` of its line takes some of its
+## `amount` of suppression, the more the nearer it went by.
+func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity, r := SUPP_R) -> void:
 	var mid := (a + b) * 0.5
-	var half := a.distance_to(b) * 0.5 + 3.0
+	var half := a.distance_to(b) * 0.5 + r
 	for s in world.soldiers_near(mid, half):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:
 			continue
 		var d := Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a, b)
-		if d < 3.0:
-			s.add_suppression(amount * (1.0 - d / 3.0), a)
+		if d < r:
+			s.add_suppression(amount * (1.0 - d / r), a)
 
 
 func melee_hit(a: Soldier, b) -> void:
@@ -619,8 +626,11 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 		return {}
 	# Men can use cover near their assigned place without vaulting away from the squad.
 	var grouped := s.squad != null and not s.detached and not prone
+	# a tripod gun goes down on something: a wall, sandbags, a trench's
+	# parapet, a crater's lip - he'll carry it a few metres off his place for one
+	var gun := s.cur_weapon().has("deploy")
 	if grouped:
-		radius = minf(radius, 3.0)
+		radius = clampf(radius, 3.0, MG_COVER_R) if gun else minf(radius, 3.0)
 	var cands := []
 	var r2 := radius * radius
 	for st in world.structures_near(anchor, radius + 4.0):
@@ -695,6 +705,13 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 				sc += 3.5
 			Soldier.Cov.HIDE:
 				sc += 4.0 if (prone or unarmed) else 0.0
+		if gun:
+			# the gun has to sit on the cover and fire over it: a low wall or a
+			# parapet is everything; a corner or a hiding place is no use to it
+			if int(ev.type) == Soldier.Cov.LOW and ev.fire:
+				sc += 5.0 if float(ev.h) > 0.0 else 2.0
+			elif int(ev.type) != Soldier.Cov.LOW:
+				sc -= 6.0
 		if prone and float(ev.h) > 0.0 and Cover.stance(float(ev.h)) == Cover.PRONE:
 			sc += 1.5  # crawling: a low lip is just the thing
 		sc -= Defs.flat(p - anchor).length() * 0.35

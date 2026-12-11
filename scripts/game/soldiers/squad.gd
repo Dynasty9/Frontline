@@ -90,6 +90,7 @@ var clear_call: Array = []  # [man, time, house]: he calls "Clear!" once he's ha
 var ambush_plan = null  # AmbushPlan it's carrying out (untyped: may be dropped)
 var halt_then: Array = []
 
+
 const CALLSIGNS := [["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"],
 	["Lion", "Hawk", "Wolf", "Viper", "Scorpion", "Falcon", "Jackal", "Cobra"]]
 
@@ -752,6 +753,14 @@ func order_assault(pos: Vector3, face: Vector3, deliberate := true) -> void:
 func has_mortar() -> bool:
 	for m in alive_members():
 		if int(m.udef.get("mortar", 0)) > 0:
+			return true
+	return false
+
+
+## A machine gun among its men (a section's tripod gun, or a team's LMG).
+func has_mg() -> bool:
+	for m in alive_members():
+		if m.utype in Soldier.MG_TYPES:
 			return true
 	return false
 

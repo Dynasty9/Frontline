@@ -17,6 +17,8 @@ const MUZZLE := {
 	"rifle": [0.1, 0.3, 0.11, 0.035, 0.8, 0.22, 1.0, 1.0, 0.3, 800.0, 0.045],
 	"smg": [0.09, 0.22, 0.09, 0.03, 0.6, 0.18, 0.85, 0.65, 0.15, 420.0, 0.04],
 	"mg": [0.14, 0.42, 0.15, 0.04, 1.0, 0.35, 1.0, 0.85, 0.65, 780.0, 0.055],
+	# a sniper's magnum: a big flash and a puff of dust off the muzzle brake, no tracer (match rounds)
+	"sniper": [0.16, 0.5, 0.2, 0.04, 1.3, 0.6, 1.2, 1.4, 0.0, 860.0, 0.045],
 	"minigun": [0.17, 0.55, 0.16, 0.03, 1.0, 0.3, 0.9, 0.3, 0.8, 820.0, 0.05],
 	"hmg": [0.26, 0.8, 0.28, 0.045, 1.8, 0.7, 1.6, 1.3, 0.5, 850.0, 0.075],
 	"gmg": [0.22, 0.38, 0.24, 0.05, 1.3, 0.8, 0.0, 1.0, 0.0, 240.0, 0.04],
@@ -746,7 +748,7 @@ func round_flight(from: Vector3, to: Vector3, kind: String, team: int, cam_d: fl
 		# fading trail behind the bright head, so it can be followed from the
 		# gun to where it strikes rather than jumping across the view)
 		var lit := 0.06 * lerpf(1.25, 1.0, dark) * randf_range(0.85, 1.15) * (1.6 if kind == "minigun" else 1.0)
-		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun"] else 0.0
+		var ign := 6.0 if kind in ["rifle", "mg", "hmg", "minigun", "sniper"] else 0.0
 		var cart: Array = Ballistics.CARTRIDGES.get(Ballistics.sound_cart(kind), [])
 		if cart.is_empty() or dist < ARC_MIN:
 			if not cart.is_empty():

@@ -81,18 +81,24 @@ static func squad_symbol(mem: Array) -> Array:
 		return _SYM_AA
 	if kinds & 16 and mem.size() <= 2:
 		return _SYM_MG
+	if kinds & 64:
+		return _SYM_MG  # (a section's tripod gun, its assistant and a rifleman)
 	if kinds & 32:
 		return _SYM_UAS
+	if kinds & 128:
+		return _SYM_SNP
 	return _SYM_INF
 
 const _SQUAD_KIND_BITS := {"mortar_gunner": 1, "r_mortar": 1, "engineer": 2, "digger": 2, "at_soldier": 4, "rpg": 4,
-	"aa_soldier": 8, "igla": 8, "mg_gunner": 16, "pkm": 16, "fpv_op": 32}
+	"aa_soldier": 8, "igla": 8, "mg_gunner": 16, "pkm": 16, "fpv_op": 32, "gpmg_gunner": 64, "pk_gunner": 64,
+	"sniper": 128, "r_sniper": 128}
 const _SYM_MORT := ["inf", "MORT"]
 const _SYM_ENG := ["inf", "ENG"]
 const _SYM_AT := ["inf", "AT"]
 const _SYM_AA := ["inf", "AA"]
 const _SYM_MG := ["inf", "MG"]
 const _SYM_UAS := ["inf", "UAS"]
+const _SYM_SNP := ["inf", "SNP"]
 const _SYM_INF := ["inf", ""]
 
 

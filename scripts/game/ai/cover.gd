@@ -76,7 +76,7 @@ static func pen_class(w: Dictionary) -> int:
 		return 3
 	if snd in ["mg", "minigun"]:
 		return 2
-	if snd == "rifle":
+	if snd == "rifle" or snd == "sniper":
 		return 1
 	return 0
 

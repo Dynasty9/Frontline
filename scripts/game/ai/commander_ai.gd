@@ -205,6 +205,11 @@ func _support() -> void:
 
 var _nuke_t := 0.0
 const NUKE_MIN := 12.0  # how big a target (counted as _support counts) is worth a nuclear strike
+## Sniper teams: the kinds, how far short of the objective their hide is (m:
+## inside their reach, outside the defenders' sight), and how many the AI keeps.
+const SNIPER_KINDS := ["sniper_team", "r_sniper_team"]
+const SNIPER_STANDOFF := 105.0
+const SNIPERS_MAX := 2
 
 
 ## A tactical nuclear strike, once the doctrine tree has it and there's supply
@@ -813,9 +818,13 @@ func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
 			return "rifle_squad"
 		if roll < 0.62 and int(counts.get("mortar_team", 0)) < 2:
 			return "mortar_team"
-		if roll < 0.75:
+		if roll < 0.7:
 			return "mg_team"
-		return "at_team" if roll < 0.87 else "rifle_squad"
+		if roll < 0.78 and int(counts.get("mg_section", 0)) < 2:
+			return "mg_section"
+		if roll < 0.84 and int(counts.get("sniper_team", 0)) < SNIPERS_MAX:
+			return "sniper_team"
+		return "at_team" if roll < 0.92 else "rifle_squad"
 	if eng_n < 1 or (eng_n < 2 and world.time > 400.0):
 		return "digger_team"
 	var roll2 := rng.randf()
@@ -825,9 +834,13 @@ func _pick_squad(counts: Dictionary, eng_n: int, enemy_armor: int) -> String:
 		return "fighter_cell"
 	if roll2 < 0.48 and int(counts.get("r_mortar_team", 0)) < 2:
 		return "r_mortar_team"
-	if roll2 < 0.62:
+	if roll2 < 0.58:
 		return "pkm_team"
-	if roll2 < 0.8:
+	if roll2 < 0.66 and int(counts.get("r_mg_section", 0)) < 2:
+		return "r_mg_section"
+	if roll2 < 0.72 and int(counts.get("r_sniper_team", 0)) < SNIPERS_MAX:
+		return "r_sniper_team"
+	if roll2 < 0.86:
 		return "fpv_team"
 	return "rpg_team"
 
@@ -899,6 +912,7 @@ func _military(sqs: Array) -> void:
 				var spot: Vector3 = f.position + _enemy_dir() * 9.0 + Vector3(rng.randf_range(-6, 6), 0, 0)
 				_cmd({"t": "defend", "squads": [sq.sid], "pos": spot, "face": _enemy_dir()})
 			break
+	_overwatch(fighters)
 	_reinforce(fighters)
 	_towns(fighters)
 	_outposts(fighters)
@@ -1031,7 +1045,7 @@ func _military(sqs: Array) -> void:
 				for sq in free:
 					var s := -Defs.flat(sq.centroid() - site[0]).length() * 0.05
 					for m in sq.alive_members():
-						if m.utype in ["mg_gunner", "pkm"]:
+						if m.utype in Soldier.MG_TYPES:
 							s += 6.0
 						elif m.rockets > 0:
 							s += 3.0
@@ -1043,6 +1057,57 @@ func _military(sqs: Array) -> void:
 					AmbushPlan.make(world, best, site[0], site[1], site[2])
 					world.stat("ai_ambush")
 	_tunnel_progress()
+
+
+## Sniper teams don't go in with the waves: each takes up a hide in overwatch,
+## SNIPER_STANDOFF short of what the side is attacking (or out in front of the
+## front FOB while nothing is), on the best-concealed and highest ground near
+## there, facing the enemy - and moves on when the fight does.
+func _overwatch(fighters: Array) -> void:
+	var t := world.time
+	var front := _front_fob()
+	if front == null:
+		return
+	var ed := _enemy_dir()
+	var aim: Vector3 = attack_target.position if attack_target and not attack_target.gone else front.position + ed * 70.0
+	var n := 0
+	for sq: Squad in fighters:
+		if not sq.kind in SNIPER_KINDS:
+			continue
+		var role: Dictionary = roles.get(sq.sid, {})
+		var rk := String(role.get("role", "idle"))
+		if rk != "idle" and rk != "overwatch" and rk != "attack":
+			continue  # (answering a threat, falling back: the waves' rules)
+		if rk == "overwatch" and t - float(role.t) < 60.0 and Defs.flat((role.aim as Vector3) - aim).length() < 30.0:
+			n += 1
+			continue
+		var from := Defs.flat(aim - front.position)
+		var dir := from.normalized() if from.length() > 1.0 else ed
+		var base: Vector3 = aim - dir * minf(SNIPER_STANDOFF, maxf(20.0, from.length() - 10.0))
+		var spot := _hide_near(base + dir.cross(Vector3.UP) * (n - 0.5) * 24.0, dir)
+		roles[sq.sid] = {"role": "overwatch", "t": t, "aim": aim}
+		_cmd({"t": "defend", "squads": [sq.sid], "pos": spot, "face": dir})
+		world.stat("ai_sniper_overwatch")
+		n += 1
+
+
+## The best hide within a few dozen metres of `p` for men watching `dir`:
+## concealed (in a wood, long grass, a hedge), with cover, and high.
+func _hide_near(p: Vector3, dir: Vector3) -> Vector3:
+	var best := world.nav.nearest_walkable(p)
+	var bs := -1e9
+	var across := dir.cross(Vector3.UP)
+	for i in 9:
+		for j in 3:
+			var q: Vector3 = p + across * (i - 4) * 6.0 - dir * j * 8.0
+			if not Defs.in_map(q, 10.0) or not world.nav.walkable(q):
+				continue
+			var s := (1.0 - world.terrain.concealment(q)) * 4.0 + float(world.terrain.cov[world.terrain.idx_of(q)]) * 0.6 \
+				+ world.ground_y(q) * 0.15 - j * 0.3
+			if s > bs:
+				bs = s
+				best = q
+	return best
 
 
 ## Rebels: if a squad is near one tunnel entrance and another entrance is much
