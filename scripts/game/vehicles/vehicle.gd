@@ -171,15 +171,13 @@ var model: Node3D
 var impact_response := ImpactResponse.new()
 var knock_v := Vector3.ZERO  # shoved by a blast: slides it across the ground (server)
 var _last_blast: Array = []  # [pos, size, time] of the last explosion that hit it
-# sling loads (see _sling_tick): a lift helicopter carrying a vehicle on a cable
+# sling loads (see SlingLoad): a lift helicopter carrying a vehicle on a cable
 var sling_cargo: Vehicle = null  # (heli) what's hanging under it
 var sling_target: Vehicle = null  # (heli) what it's going to pick up
 var slung_by: Vehicle = null  # (cargo) the helicopter carrying it
 var sling_eid := 0  # (heli, replicated) the load's entity, for the cables
-var _sling_t := 0.0
-var _swing := Vector3.ZERO  # (heli) where the load hangs, off plumb under the hook
-var _swing_v := Vector3.ZERO
-var _hook_v := Vector3.ZERO  # (heli) the hook's velocity last tick, for the swing
+var sling := SlingLoad.new(self)  # (heli, host) hooking, carrying and setting down the load
+var _sling_view: SlingView = null
 # the rotor (host): its speed as a share of flight rpm, and how long it's sat
 # with nothing to do (see _spool)
 var rotor_rpm := 0.35
@@ -430,9 +428,9 @@ func _build_camera_mounts() -> void:
 		_camera_mount(&"Cabin side", model, Vector3(size.x * 1.4, size.y * 0.75, size.z * 0.28), Vector3(0, size.y * 0.5, -size.z * 0.16))
 		if int(vdef.get("sling", -1)) >= 0:
 			# Frame the rotor against the sky and keep the load and its shadow below.
-			_camera_mount(&"Sling load", model, Vector3(-size.z * 1.12, -size.z * 0.10, -size.z * 0.70), Vector3.DOWN * SLING_ROPE * 0.26, true)
+			_camera_mount(&"Sling load", model, Vector3(-size.z * 1.12, -size.z * 0.10, -size.z * 0.70), Vector3.DOWN * SlingLoad.ROPE * 0.26, true)
 			# Looking past the landing gear shows when the load clears its shadow.
-			_camera_mount(&"Cargo door", model, Vector3(-size.x * 0.65, size.y * 0.44, size.z * 0.07), Vector3.DOWN * SLING_ROPE * 0.97)
+			_camera_mount(&"Cargo door", model, Vector3(-size.x * 0.65, size.y * 0.44, size.z * 0.07), Vector3.DOWN * SlingLoad.ROPE * 0.97)
 	elif is_boat():
 		_camera_mount(&"Bow", model, Vector3(size.x * 0.32, size.y * 1.15, -size.z * 0.68), Vector3(0, size.y * 0.55, 0))
 		_camera_mount(&"Waterline", model, Vector3(size.z * 0.82, size.y * 2.4, size.z * 0.97), Vector3(0, size.y * 0.4, -size.z * 0.13), true)
@@ -905,23 +903,15 @@ func _dismount_check(dt: float) -> void:
 		dismount()
 
 
-## Can this helicopter lift that vehicle on its sling?
+## Can this helicopter lift that vehicle on its sling? (See SlingLoad.)
 func can_sling(v: Vehicle) -> bool:
-	return base() == "lift_heli" and int(vdef.get("sling", -1)) >= 0 and v != null and v != self and not v.gone and v.team == team \
-		and not v.is_heli() and not v.is_boat() and not v.is_auto() and v.weight() <= int(vdef.sling) and v.slung_by == null and sling_cargo == null
+	return sling.can_carry(v)
 
 
 ## Go and pick that vehicle up on the sling (it's hooked from the hover, then
 ## waits, hanging, for the order to take it somewhere).
 func order_sling(v: Vehicle) -> void:
-	if not can_sling(v) or lift_phase in [9, 10]:
-		return
-	fast_rope.dest = Vector3.INF
-	sling_target = v
-	lift_dest = Vector3.INF
-	_sling_t = 0.0
-	lift_phase = 5 if (position.y - world.ground_y(position)) > 3.0 else 1
-	world.stat("sling_order")
+	sling.order(v)
 
 
 ## (server) Plans the way to where it's going afresh, from here: the road it
@@ -1032,7 +1022,7 @@ func sim(dt: float) -> void:
 		position.y = world.terrain.landform.height(position)
 	if slung_by != null:
 		if not is_instance_valid(slung_by) or slung_by.gone or slung_by.sling_cargo != self:
-			_drop_from_sling()
+			SlingLoad.drop(self)
 		return  # hanging under a helicopter: it does nothing of its own
 	if crashing != 0:
 		_crash_tick(dt)
@@ -2255,7 +2245,7 @@ func _fly_to(goal: Vector3, dt: float, face := INF) -> bool:
 
 ## How far a load on the sling hangs below the helicopter (0 without one).
 func sling_hang() -> float:
-	return 0.0 if sling_cargo == null else SLING_ROPE + _cargo_h()
+	return sling.hang()
 
 
 ## A low hover over the spot, where she stops before setting down (with a
@@ -2323,94 +2313,6 @@ func _landing_spot(p: Vector3) -> Vector3:
 	return Vector3(p.x, 0.0, p.z)
 
 
-const SLING_ROPE := 7.0  # from the hook under the helicopter to the top of the load
-
-
-## Height of the ground under the load (where it would sit if let go).
-func _cargo_h() -> float:
-	return 0.0 if sling_cargo == null else sling_cargo._hull_size().y
-
-
-func _hook(v: Vehicle) -> void:
-	sling_target = null
-	sling_cargo = v
-	sling_eid = v.eid
-	v.slung_by = self
-	v.path = PackedVector3Array()
-	v.path_i = 0
-	v.speed = 0.0
-	v.velocity = Vector3.ZERO
-	v.assault = false
-	_swing = Vector3.ZERO
-	_swing_v = Vector3.ZERO
-	_hook_v = Defs.flat(velocity)
-	lift_phase = 1
-	world.stat("sling_hooked")
-	if not is_auto():
-		world.send_msg(team, "info", "%s has %s on the sling." % [display_name(), v.display_name()], position)
-
-
-## Set the load down where it hangs (on the ground under it).
-func _release_sling() -> void:
-	var v := sling_cargo
-	sling_cargo = null
-	sling_eid = 0
-	if v == null or v.gone:
-		return
-	v.slung_by = null
-	v.position = world.nav.nearest_walkable(Vector3(v.position.x, 0, v.position.z), true, v.is_tracked())
-	v.position.y = world.terrain.landform.height(v.position)
-	v.velocity = Vector3.ZERO
-	world.stat("sling_delivered")
-	if not is_auto():
-		world.send_msg(team, "info", "%s set down at %s." % [v.display_name(), Defs.grid_ref(v.position)], v.position)
-
-
-## (cargo) The helicopter's gone (shot down, say): it falls.
-func _drop_from_sling() -> void:
-	var h := position.y - world.ground_y(position)
-	slung_by = null
-	position = world.nav.nearest_walkable(Vector3(position.x, 0, position.z), true, is_tracked())
-	position.y = world.terrain.landform.height(position)
-	velocity = Vector3.ZERO
-	if h > 3.0:
-		take_damage(max_hp * clampf(h / 30.0, 0.15, 0.9), null)
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.5, 0), Color(0.3, 0.28, 0.24), 10])
-		world.fx_event([Fx.SOUND, "thud", position])
-	world.stat("sling_dropped")
-
-
-## (heli) The load hangs under the hook as a pendulum: it lags when she
-## accelerates, swings forward when she flares to stop, and trails back in
-## the airflow in cruise, then the swing slowly dies away.
-func _sling_tick(dt: float) -> void:
-	var v := sling_cargo
-	if v == null:
-		return
-	if v.gone:
-		sling_cargo = null
-		sling_eid = 0
-		return
-	var length := SLING_ROPE + v._hull_size().y * 0.5
-	var hook_v := Defs.flat(velocity)
-	if dt > 0.0:
-		var hook_a := (hook_v - _hook_v) / dt
-		var w2 := 9.81 / length
-		var air := -hook_v * (hook_v.length() * 0.008)
-		_swing_v += (-_swing * w2 - hook_a + air - _swing_v * (0.6 * sqrt(w2))) * dt
-		_swing += _swing_v * dt
-		var most := length * 0.45
-		if _swing.length() > most:
-			_swing = _swing.limit_length(most)
-			_swing_v -= _swing.normalized() * maxf(0.0, _swing_v.dot(_swing.normalized()))
-	_hook_v = hook_v
-	var off := _swing.length()
-	var rise := length - sqrt(maxf(0.0, length * length - off * off))
-	v.position = position + Vector3(_swing.x, -SLING_ROPE - v._hull_size().y + rise, _swing.z)
-	v.rotation.y = lerp_angle(v.rotation.y, rotation.y, 1.0 - exp(-dt * 0.8))
-	v.velocity = velocity + _swing_v
-
-
 # --- fast-roping ---------------------------------------------------------------------
 
 var ropes := 0  # (replicated) how many ropes are out
@@ -2433,7 +2335,7 @@ func order_rope(p: Vector3, assault_to := Vector3.INF) -> void:
 ## the troops pile out; then it flies home to the pad. Door gunners fire at
 ## whatever they can see on the way.
 func _lift_tick(dt: float) -> void:
-	_sling_tick(dt)
+	sling.tick(dt)
 	fast_rope.tick(dt)
 	scan_t -= dt
 	if scan_t <= 0.0:
@@ -2460,16 +2362,16 @@ func _lift_tick(dt: float) -> void:
 			# out over the ground at cruise height, then down the approach
 			# into a low hover over the spot (or the drop height for a load)
 			if _fly_to(_hover_over(lift_dest), dt):
-				_sling_t = 0.0
+				sling.hold_t = 0.0
 				lift_phase = 3
 		3:
 			if sling_cargo != null:
 				# lower the load onto the ground, hold it there until it has
 				# stopped swinging, then let go
 				if _fly_to(Vector3(lift_dest.x, _flight_ground(lift_dest) + sling_hang(), lift_dest.z), dt):
-					_sling_t += dt
-					if (_sling_t > 1.2 and _swing.length() < 0.4) or _sling_t > 6.0:
-						_release_sling()
+					sling.hold_t += dt
+					if (sling.hold_t > 1.2 and sling.swing.length() < 0.4) or sling.hold_t > 6.0:
+						sling.release()
 						lift_dest = Vector3.INF
 						lift_phase = 1
 				return
@@ -2489,8 +2391,8 @@ func _lift_tick(dt: float) -> void:
 				lift_phase = 1
 				return
 			# straight in and down the approach to a hover over the load
-			if _fly_to(tv.position + Vector3(0, tv._hull_size().y + SLING_ROPE + 3.0, 0), dt):
-				_sling_t = 0.0
+			if _fly_to(tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE + 3.0, 0), dt):
+				sling.hold_t = 0.0
 				lift_phase = 6
 		6:
 			var tv := sling_target
@@ -2498,13 +2400,13 @@ func _lift_tick(dt: float) -> void:
 				sling_target = null
 				lift_phase = 1
 				return
-			var hover := tv.position + Vector3(0, tv._hull_size().y + SLING_ROPE, 0)
+			var hover := tv.position + Vector3(0, tv._hull_size().y + SlingLoad.ROPE, 0)
 			if _fly_to(hover, dt):
-				_sling_t += dt
-				if _sling_t > 1.5:
-					_hook(tv)
+				sling.hold_t += dt
+				if sling.hold_t > 1.5:
+					sling.hook(tv)
 			else:
-				_sling_t = 0.0
+				sling.hold_t = 0.0
 		4:
 			_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
 			_spool(dt, true)
@@ -2883,7 +2785,7 @@ func _destroyed() -> void:
 	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
 		var load_v := sling_cargo
 		sling_cargo = null
-		load_v._drop_from_sling()
+		SlingLoad.drop(load_v)
 	fast_rope.cut()
 	if slung_by != null and is_instance_valid(slung_by):
 		slung_by.sling_cargo = null
@@ -4326,7 +4228,7 @@ func _pilot_move(inp: PilotInput, dt: float) -> void:
 	var before := position
 	PilotDrive.step(self, inp, dt)
 	if is_air():
-		_sling_tick(dt)
+		sling.tick(dt)
 	elif not is_boat():
 		var crushes := is_tracked() and not is_light()
 		if before != position or hull_yaw != rotation.y:
@@ -4727,7 +4629,20 @@ func _view_process(dt: float) -> void:
 		if st != _burn_state:
 			_burn_state = st
 			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
-	_sling_view()
+	_sling_cables()
+	_fast_ropes(dt)
+
+
+## (view) The sling's cables, once she's carried a load (see SlingView).
+func _sling_cables() -> void:
+	if _sling_view == null and sling_eid != 0:
+		_sling_view = SlingView.new(self)
+	if _sling_view != null:
+		_sling_view.process()
+
+
+## (view) The fast ropes, once she's rigged them (see FastRopeView).
+func _fast_ropes(dt: float) -> void:
 	if _rope_view == null and ropes > 0:
 		_rope_view = FastRopeView.new(self)
 	if _rope_view != null:
@@ -4916,51 +4831,6 @@ func heat_sources(hh: HeatHaze) -> void:
 		hh.add(ex.origin + ax * (w * 1.9), w, ax, 2.6, hot * (1.0 if rotor else 0.75), 3.0, 0.22, 1.6)
 
 
-var _cables: MultiMeshInstance3D
-
-
-## The lower straps meet the body of the load below its highest point.
-## Their width and shading stay visible when looking down from the cargo door.
-func _sling_view() -> void:
-	var load_vehicle := world.entity(sling_eid) as Vehicle if sling_eid != 0 else null
-	if load_vehicle == null or not visible:
-		if _cables:
-			_cables.visible = false
-		return
-	if _cables == null:
-		var spans := MultiMesh.new()
-		spans.transform_format = MultiMesh.TRANSFORM_3D
-		spans.use_colors = true
-		spans.mesh = Res.cyl(0.5, 0.5, 1.0, 8)
-		spans.instance_count = 5
-		spans.set_instance_color(0, Color(0.19, 0.20, 0.19))
-		for i in range(1, 5):
-			spans.set_instance_color(i, Color(0.40, 0.34, 0.19))
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.roughness = 0.95
-		_cables = MultiMeshInstance3D.new()
-		_cables.multimesh = spans
-		_cables.material_override = mat
-		_cables.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_cables)
-	_cables.visible = true
-	var body_v := load_vehicle.model if load_vehicle.model else load_vehicle
-	var relative := global_transform.affine_inverse() * body_v.global_transform
-	var size := load_vehicle._hull_size()
-	var hook := to_local(body_v.global_position + Vector3.UP * (size.y + 2.4))
-	_sling_span(0, model.transform * _vm.sling_eye, hook, 0.055, 0.055)
-	for i in 4:
-		var x := size.x * (0.37 if (i & 1) else -0.37)
-		var z := size.z * (0.34 if (i & 2) else -0.34)
-		var end := relative * Vector3(x, size.y * 0.40, z)
-		_sling_span(i + 1, hook, end, 0.09, 0.04)
-
-
-func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> void:
-	var span := b - a
-	var orient := Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(width, span.length(), depth))
-	_cables.multimesh.set_instance_transform(i, Transform3D(orient, (a + b) * 0.5))
 
 
 var spray: GeometryInstance3D
