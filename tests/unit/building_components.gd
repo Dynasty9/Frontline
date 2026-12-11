@@ -869,7 +869,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	rp.free()
 	# Its glazing stands a hand back in the reveal its wall panels leave, with
 	# the panels' depth to spare behind the glass.
-	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
+	check(ResearchPost.REVEAL >= 0.08 and ResearchPost.REVEAL <= 0.12 and ResearchPost.WALL_T > ResearchPost.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [ResearchPost.REVEAL, ResearchPost.WALL_T])
 	# Its T-walls stand on their feet within their own length; its dish's
 	# frame sits on the deck and the reflector clears it; the reflector's
 	# concave face looks along its boresight, every face of it wound the way
