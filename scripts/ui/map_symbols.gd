@@ -279,8 +279,8 @@ static func poly(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
 		area += a.x * b.y - b.x * a.y
 	if absf(area) < 0.5:
 		if OS.has_environment("FL_DEBUG_POLY"):
-			print("degenerate polygon ", pts, "
-", get_stack())
+			print("degenerate polygon ", pts, """
+""", get_stack())
 		return
 	ci.draw_colored_polygon(pts, col)
 

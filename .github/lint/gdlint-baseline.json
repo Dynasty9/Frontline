@@ -1,15 +1,6 @@
 {
-  "scripts/game/core/replay_player.gd": {
-    "unparsed": 1
-  },
   "scripts/game/core/rules.gd": {
     "function-variable-name": 1
-  },
-  "scripts/game/core/world.gd": {
-    "unparsed": 1
-  },
-  "scripts/game/fx/vfx.gd": {
-    "unparsed": 1
   },
   "scripts/game/map/mapgen.gd": {
     "function-variable-name": 13
@@ -18,44 +9,8 @@
     "function-argument-name": 11,
     "function-variable-name": 13
   },
-  "scripts/game/player/player_input.gd": {
-    "unparsed": 1
-  },
-  "scripts/game/player/rts_camera.gd": {
-    "unparsed": 1
-  },
-  "scripts/game/rendering/light_probes.gd": {
-    "unparsed": 1
-  },
   "scripts/game/structures/structure.gd": {
-    "function-argument-name": 9,
+    "function-argument-name": 7,
     "function-variable-name": 21
-  },
-  "scripts/game/vehicles/vm_plane.gd": {
-    "unparsed": 1
-  },
-  "scripts/ui/controls_page.gd": {
-    "unparsed": 1
-  },
-  "scripts/ui/map_symbols.gd": {
-    "unparsed": 1
-  },
-  "scripts/ui/menu.gd": {
-    "unparsed": 1
-  },
-  "scripts/ui/settings_panel.gd": {
-    "unparsed": 1
-  },
-  "tests/mocap/viewer.gd": {
-    "unparsed": 1
-  },
-  "tests/unit/pilot_hud_wheeled_arty.gd": {
-    "unparsed": 1
-  },
-  "tests/unit/squad_overview.gd": {
-    "unparsed": 1
-  },
-  "tests/unit/wet_lights.gd": {
-    "unparsed": 1
   }
 }
