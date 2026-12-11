@@ -93,7 +93,7 @@ func wave_off() -> void:
 	dest = Vector3.INF
 	if v.lift_phase == TroopLift.Phase.TO_ROPES:
 		v.lift_phase = TroopLift.Phase.HOLD
-		v._flight_hold = v.position
+		v.flight_hold = v.position
 	elif v.lift_phase == TroopLift.Phase.ROPING:
 		v.lift_phase = TroopLift.Phase.ROPES_IN
 		_t = RIG
@@ -151,7 +151,7 @@ func work(dt: float) -> void:
 			v.lift_dest = v._landing_spot(home.position)
 			v.lift_phase = TroopLift.Phase.CRUISE
 	else:
-		v._flight_hold = v.position
+		v.flight_hold = v.position
 		v.lift_phase = TroopLift.Phase.HOLD
 
 

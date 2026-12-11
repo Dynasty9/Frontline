@@ -1854,7 +1854,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Coalition: battle tank, **IFV** (tracked, 25 mm with airburst rounds, carries a four-man fire team), **Humvee**
   (.50 cal), supply helicopter, **attack helicopter** (circles its target with a 30 mm chain gun firing explosive
   rounds, plus rocket salvos that ripple off the pods left and right in turn, about an eighth of a second apart,
-  as the pilot holds the trigger: `Vehicle._rocket_salvo`, each rocket's aim settled as the salvo starts).
+  as the pilot holds the trigger: `RocketPods.salvo`, each rocket's aim settled as the salvo starts).
 - Rebels: old tank, **BTR** (eight-wheeled APC, 14.5 mm, carries a fighter cell), technical, **AA technical** (twin
   23 mm that tears helicopters and drones apart), FPV operators with kamikaze drones, RPG teams.
 - **Mechanised infantry**: IFVs and BTRs come off the line loaded. The troops ride inside and dismount when the

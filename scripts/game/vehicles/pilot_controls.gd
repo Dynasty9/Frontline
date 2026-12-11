@@ -39,7 +39,7 @@ func reset() -> void:
 ## she's flown on with the controls let go.
 func tick(dt: float) -> void:
 	var v := _v
-	v.rocket_t -= dt
+	v.rockets.ready_in -= dt
 	v.target = null
 	v.forced_target = null
 	_bank = minf(_bank + 1.0, BANK)
@@ -68,7 +68,7 @@ func tick(dt: float) -> void:
 		if v.vdef.has("service"):
 			v._service_tick(dt)
 	_fire(v.pilot_in)
-	v._ripple_tick()  # (a salvo she let go still ripples off the pods)
+	v.rockets.tick()  # (a salvo she let go still ripples off the pods)
 	v.world.pilot.flown(v)
 
 
@@ -139,13 +139,12 @@ func _fire(inp: PilotInput) -> void:
 			_mg(mg, dir)
 	if inp.has(PilotInput.FIRE2):
 		if gunship and int(v.vdef.get("rockets", 0)) > 0:
-			if v.rocket_t <= 0.0:
-				v.rocket_t = 9.0
+			if v.rockets.ready_in <= 0.0:
 				var nose := Defs.dir_of(v.rotation.y)
 				var from := v.position + Vector3(0, 1.2, 0)
 				# (rockets go where the nose points, and fall where that line meets the ground)
 				var fall: Vector3 = _sight(from, (nose + Vector3(0, tan(v.flight_pitch) - 0.08, 0)).normalized(), 220.0)[0]
-				v._rocket_salvo(fall)
+				v.rockets.salvo(fall)
 				v.world.stat("pilot_rockets")
 		elif has_cannon and mg != "":
 			_mg(mg, dir)
