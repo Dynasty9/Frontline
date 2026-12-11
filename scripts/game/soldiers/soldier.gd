@@ -257,7 +257,7 @@ var _path_pending := false
 var _path_revision := 0
 ## Marching in formation, his squad nudges his pace to keep his place: a
 ## little quicker when he's dropped behind it, a little slower when he's
-## got ahead (see Squad._follow_tick). It lapses unless renewed.
+## got ahead (see SquadMarch.follow_tick). It lapses unless renewed.
 var pace := 1.0
 var pace_until := -1.0
 var scan_n := 0
