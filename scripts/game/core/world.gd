@@ -2730,8 +2730,8 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		recording.order(peer, d)
 	if not srv:
 		return
-	if String(d.get("t", "")) in GodMode.ORDERS:
-		GodMode.execute(self, peer, d)
+	if String(d.get("t", "")) in GodOrders.ORDERS:
+		GodOrders.execute(self, peer, d)
 		return
 	if String(d.get("t", "")) == "demo_support":
 		if _demo_ok(peer):
