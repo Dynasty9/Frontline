@@ -96,6 +96,28 @@ func check() -> void:
 			resume.call()
 
 
+## (the work's thread) Lets the main thread go on, the slice over, while the
+## work does something that touches nothing shared: Mats.pack, packing a big
+## merged mesh for the renderer (30-45 ms on the main thread on the PC, all of
+## a barricade's slow frame on the MacBook). take_back() waits for the next
+## slice. Only between pause and resume does the main thread see the shared
+## settings as its own, so nothing here may touch them.
+func let_go() -> void:
+	if not on_thread():
+		return
+	if pause.is_valid():
+		pause.call()
+	Mats.slicer_tid = 0
+	back.post()
+
+
+func take_back() -> void:
+	go.wait()
+	Mats.slicer_tid = _tid
+	if resume.is_valid():
+		resume.call()
+
+
 ## Whether this is the work's own thread.
 func on_thread() -> bool:
 	return OS.get_thread_caller_id() == _tid

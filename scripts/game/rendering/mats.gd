@@ -717,7 +717,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
-			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], lods2)
+			pack(am2, arrays2, lods2)
 			if bench:
 				_bench_note(am2, arrays2, lods2)
 			_remember_lods(am2, am2.get_surface_count() - 1, g2)
@@ -901,7 +901,7 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 		arrays[Mesh.ARRAY_TEX_UV] = g.uv
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+	pack(am, arrays, lods)
 	if bench:
 		_bench_note(am, arrays, lods)
 	_remember_lods(am, 0, g)
@@ -915,6 +915,24 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	if proxied:
 		_cast_through_proxy(mi, g.shadow)
 	root.add_child(mi)
+
+
+## `arrays` (and their levels of detail) packed into `am` for the renderer.
+## A big mesh built in slices (SlicedBuild) is packed with the main thread let
+## go, its slice over: the packing reads nothing shared, and on the MacBook a
+## barricade's was a 33 ms frame. Only where meshes may be made off the main
+## thread at all (async_meshes: not the dummy renderer, nor the browser).
+const PACK_APART := 2048  # corners, below which packing is too quick to bother
+
+
+static func pack(am: ArrayMesh, arrays: Array, lods: Dictionary, flags := 0) -> void:
+	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
+	if s == null or not s.has_method(&"let_go") or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < PACK_APART:
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+		return
+	s.call(&"let_go")
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+	s.call(&"take_back")
 
 
 ## A group's levels of detail onto its arrays, made here and now (the main
@@ -1036,7 +1054,7 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 		_grow_iota(v.size())
 		lods = lod_surface(arrays, lod, v.size(), _iota)
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	pack(am, arrays, lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	if bench:
 		_bench_note(am, arrays, lods)
 	return shadow_proxy_of(am)
