@@ -217,7 +217,27 @@ func _ready() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	add_child(vb)
-	# title bar: name, side filter, search, close
+	_build_title_bar(vb)
+	# body: categories | list | detail
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(body)
+	_build_categories(body)
+	_build_list(body)
+	_build_detail(body)
+	if visible:
+		_show_page("infantry", _side)
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
+	# the model view and the list take what the page can spare (a small screen,
+	# or a big interface scale, keeps room for the text)
+	resized.connect(func() -> void:
+		_svc.custom_minimum_size.y = clampf(size.y * 0.5, 180.0, 420.0)
+		_list_sc.custom_minimum_size.x = clampf(size.x * 0.25, 220.0, 300.0))
+
+
+## The title bar: name, side filter, search, close.
+func _build_title_bar(vb: VBoxContainer) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	vb.add_child(top)
@@ -248,11 +268,10 @@ func _ready() -> void:
 	var close := UiKit.button("Close", "secondary", 84, 32)
 	close.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close)
-	# body: categories | list | detail
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(body)
+
+
+## The category column: one row a category, with its (filtered) count.
+func _build_categories(body: HBoxContainer) -> void:
 	var csc := ScrollContainer.new()
 	csc.custom_minimum_size = Vector2(170, 0)
 	csc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -282,6 +301,10 @@ func _ready() -> void:
 		b2.pressed.connect(func() -> void: _show_page(ck, _side))
 		cats.add_child(b2)
 		_cat_btns[ck] = b2
+
+
+## The entry list, under a header naming the category and its count.
+func _build_list(body: HBoxContainer) -> void:
 	var lc := VBoxContainer.new()
 	lc.add_theme_constant_override("separation", 6)
 	body.add_child(lc)
@@ -297,6 +320,10 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 0)
 	sc.add_child(_list)
+
+
+## The detail column: model view, name and chips, description, figures.
+func _build_detail(body: HBoxContainer) -> void:
 	var det := VBoxContainer.new()
 	det.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	det.add_theme_constant_override("separation", 8)
@@ -335,14 +362,6 @@ func _ready() -> void:
 	_rel = UiKit.label("", 13, UiKit.DIM)
 	_rel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dv.add_child(_rel)
-	if visible:
-		_show_page("infantry", _side)
-	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
-	# the model view and the list take what the page can spare (a small screen,
-	# or a big interface scale, keeps room for the text)
-	resized.connect(func() -> void:
-		_svc.custom_minimum_size.y = clampf(size.y * 0.5, 180.0, 420.0)
-		_list_sc.custom_minimum_size.x = clampf(size.x * 0.25, 220.0, 300.0))
 
 
 ## Opens on a page: a category, optionally an entry, optionally one side.
