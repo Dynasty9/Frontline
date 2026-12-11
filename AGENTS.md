@@ -49,6 +49,7 @@ scripts/autoload/errors.gd     error reports from release builds (and crashes, a
 changelog/                     one entry per change, filed under its version at release; CHANGELOG.md is generated
 matchmaker/                    the matchmaking service (Node, no runtime dependencies; deployed on Railway, accounts via Supabase)
 matchmaker/supabase/migrations/   the accounts database's schema, one migration per change; database.yml applies new ones as they merge
+matchmaker/src/routes/         its HTTP routes by area (lobbies, accounts, players, reports, admin); server.js serves them
 web/                           the website (React + Vite + shadcn + React Router, on Railway): src/pages/ its pages (Home,
                                Play, the Field Manual read from the game's tables, live battles with Join links,
                                leaderboards, every player's page and battles, ranks, your profile, the changelog, the developers' /admin), on the

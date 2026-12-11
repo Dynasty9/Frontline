@@ -137,7 +137,7 @@ pages (`/admin/reports`, below), or give the same `ERRORS_TOKEN`.
 
 ## Admin
 
-The website's `/admin` pages are the developers' (`src/admin.js`, and the `/admin/*` routes in `src/server.js`):
+The website's `/admin` pages are the developers' (`src/admin.js`, and the `/admin/*` routes in `src/routes/admin.js`):
 the state of things at a glance, every player with their email and sign-ins, every battle on the record, the live
 lobbies with their hosts' addresses, the crash and performance reports, the error tally, battle broadcasts, releases,
 API keys and an audit log. Who gets in:
