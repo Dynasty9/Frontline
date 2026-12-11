@@ -5,16 +5,33 @@
 // They're split between two Godots, unit.test.mjs and unit-slow.test.mjs, so
 // the slow few (building every vehicle's materials, crewing every gun) run
 // beside the rest rather than after them. A file that grows slow joins SLOW.
+// The few that check building in slices on a thread of its own (SLICED) run
+// in a third, unit-sliced.test.mjs, with the render thread left on: the
+// others run with the renderer on the main thread, where slicing is off.
 
 import assert from "node:assert/strict";
 import { run } from "./scene.mjs";
 
 export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
+export const SLICED = ["vehicle_stock", "client_loading", "decor_box_grid"];
 
-/** Runs the unit test files `args` pick (--only=, --skip=), as subtests of `t`. */
-export async function unitTests(t, args) {
+/** FL_UNIT's files (unset: null) that `pick` keeps. */
+export function named(pick) {
+  return process.env.FL_UNIT ? process.env.FL_UNIT.split(",").filter(pick) : null;
+}
+
+/** Runs the unit test files `args` pick (--only=, --skip=), as subtests of `t`.
+ * renderThread keeps Godot's own render thread (SlicedBuild needs it). */
+export async function unitTests(t, args, { renderThread = false } = {}) {
   if (process.env.FL_UNIT_GREP) args.push(`--grep=${process.env.FL_UNIT_GREP}`);
-  const { code, output } = await run("res://scripts/test/unit_runner.tscn", { args, timeout: 590_000 });
+  // (the renderer on the main thread: headless, Godot's stand-in renderer
+  // keeps its meshes in lists that aren't safe from two threads, and with a
+  // render thread of its own a mesh made on the main thread while the render
+  // thread filled another now and then lost one, or crashed the run. The unit
+  // tests check what's built, not the render thread, so they don't need it,
+  // all but SLICED's)
+  const engine = renderThread ? [] : ["--render-thread", "safe"];
+  const { code, output } = await run("res://scripts/test/unit_runner.tscn", { engine, args, timeout: 590_000 });
   const results = [];
   let running = null;
   for (const line of output.split("\n")) {
