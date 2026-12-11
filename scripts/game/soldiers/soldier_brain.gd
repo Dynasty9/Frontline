@@ -83,7 +83,7 @@ static func busy(s: Soldier) -> bool:
 
 
 static func scavenge(s: Soldier) -> int:
-	s._scavenge()
+	SoldierSupply.scavenge(s)
 	return BT.FAIL
 
 

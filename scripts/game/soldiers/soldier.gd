@@ -962,7 +962,7 @@ func sim(dt: float) -> void:
 			Life.DEAD:
 				_dead(dt)
 			Life.SURRENDER, Life.CAPTIVE:
-				_captive(dt)
+				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
 				_hidden(dt)
 	_posture_sanity(dt)
@@ -1191,7 +1191,7 @@ func _alive(dt: float) -> void:
 		SoldierTask.RESCUE:
 			SoldierCasualtyCare.rescue_tick(self, dt)
 		SoldierTask.ESCORT:
-			_escort_tick(dt)
+			SoldierCasualtyCare.escort_tick(self, dt)
 		SoldierTask.HEAL:
 			SoldierCasualtyCare.heal_tick(self, dt)
 		SoldierTask.BUILD:
@@ -1209,7 +1209,7 @@ func _alive(dt: float) -> void:
 		SoldierTask.LIMP:
 			_limp_tick(dt)
 		SoldierTask.CAPTOR:
-			_captor_tick(dt)
+			SoldierCaptivity.captor_tick(self, dt)
 		SoldierTask.MAN:
 			_man_tick(dt)
 		SoldierTask.TUNNEL:
@@ -1219,7 +1219,7 @@ func _alive(dt: float) -> void:
 		SoldierTask.BOARD:
 			_board_tick(dt)
 		SoldierTask.RESUPPLY:
-			_resupply_tick(dt)
+			SoldierSupply.resupply_tick(self, dt)
 		SoldierTask.GRENADE_PICKUP:
 			_gpick_tick(dt)
 		SoldierTask.SMOTHER:
@@ -1483,7 +1483,7 @@ func _fight_think_work() -> void:
 		if not out_said:
 			out_said = true
 			say("Out of ammo!", true)
-		if _seek_resupply():
+		if SoldierSupply.seek_resupply(self):
 			return
 	if goal_kind == MoveGoal.SLOT and is_moving():
 		return
@@ -2625,93 +2625,6 @@ func _gpick_tick(dt: float) -> void:
 	_face(to, dt, 14.0)
 
 
-func _scavenge() -> void:
-	if wdef.is_empty() or world.time < scav_t or int(wdef.ammo) >= 9000:
-		return
-	if total_ammo() >= int(wdef.ammo * 0.65):
-		return
-	scav_t = world.time + 1.5
-	for s in world.soldiers_near(position, 3.2):
-		if s.life == Life.DEAD and s.loot > 0:
-			var need := int(wdef.ammo) - total_ammo()
-			var take := mini(need, s.loot)
-			s.loot -= take
-			reserve += take
-			out_said = false
-			world.stat("scavenge")
-			low_ammo_said = false
-			if world.rng.randf() < 0.6:
-				say(_pick(Barks.SCAVENGE))
-			if mag <= 0:
-				_start_reload()
-			return
-
-
-func _seek_resupply() -> bool:
-	if world.time < resupply_t:
-		return false
-	resupply_t = world.time + 6.0
-	var best: Soldier = null
-	var bd := 25.0
-	for s in world.soldiers_near(position, 25.0):
-		if s.life == Life.DEAD and s.loot > 0:
-			var d := Defs.flat(s.position - position).length()
-			if d < bd:
-				bd = d
-				best = s
-	if best:
-		task = SoldierTask.RESUPPLY
-		world.stat("resupply_body")
-		task_ent = best
-		go_to(best.position, "task", 1)
-		return true
-	var f: Structure = world.rules.nearest_fob(team, position)
-	var fd := Defs.flat(f.position - position).length() if f else INF
-	# a forward ammo cache, if there's one nearer than the FOB
-	var cache: Structure = null
-	for st: Variant in world.structures_near(position, minf(fd, 70.0)):
-		if st.skind == StructureKind.AMMO_CACHE and st.team == team and st.built and not st.gone:
-			var d := Defs.flat(st.position - position).length()
-			if d < fd:
-				fd = d
-				cache = st
-	if cache:
-		task = SoldierTask.RESUPPLY
-		task_ent = cache
-		go_to(cache.position + Defs.flat(position - cache.position).normalized() * 2.2 + Vector3(world.rng.randf_range(-1, 1), 0, world.rng.randf_range(-1, 1)), "task", 1)
-		say("Back to the ammo cache!", true)
-		world.stat("resupply_cache")
-		return true
-	if f and fd < 90.0:
-		task = SoldierTask.RESUPPLY
-		task_ent = f
-		go_to(f.position + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4)), "task", 1)
-		say("Falling back for ammo!", true)
-		world.stat("resupply_fob")
-		return true
-	return false
-
-
-func _resupply_tick(dt: float) -> void:
-	var t := task_ent
-	if t == null or t.gone:
-		task = ""
-		return
-	if _move_tick(dt, _speed()):
-		_choose_act(true)
-		return
-	act = Act.IDLE
-	if t is Soldier:
-		if t.loot > 0:
-			var take := mini(int(wdef.ammo) - total_ammo(), t.loot)
-			t.loot -= take
-			reserve += take
-			say("Got ammo.")
-		_return_to_hold()
-	elif total_ammo() >= int(wdef.ammo) - 5:
-		_return_to_hold()
-
-
 func resupply(dt: float) -> void:
 	if wdef.is_empty() or int(wdef.ammo) >= 9000:
 		return
@@ -3326,26 +3239,6 @@ func _dazed_tick(dt: float) -> void:
 		next_cover_eval = 0.0
 
 
-func surrender() -> void:
-	if life != Life.ALIVE:
-		return
-	_release_all()
-	life = Life.SURRENDER
-	world.stat("surrender")
-	act = Act.HANDSUP
-	posture = Post.STAND
-	stop_moving()
-	world.fx_event([Fx.RIFLE_DROP, position + Vector3(0, 1.2, 0), Defs.dir_of(rotation.y + PI * 0.5)])
-	say(line(Personality.SURRENDER, Barks.SURRENDER), true)
-	if squad:
-		squad.remove(self)
-	wdef = {}
-	mag = 0
-	reserve = 0
-	world.send_msg(team, "alert", "%s has surrendered at %s." % [sname, Defs.grid_ref(position)], position)
-	world.send_msg(1 - team, "info", "An enemy soldier is surrendering at %s." % Defs.grid_ref(position), position)
-
-
 # --- downed / dead / captive / hidden -------------------------------------------------------
 
 func _downed(dt: float) -> void:
@@ -3438,13 +3331,6 @@ func _dead(_dt: float) -> void:
 	act = Act.IDLE
 	if world.time - dead_t > DEAD_LIFE and not stretcher_claimed:
 		world.despawn(self)
-
-
-func _captive(dt: float) -> void:
-	act = Act.HANDSUP
-	posture = Post.STAND
-	if life == Life.CAPTIVE and is_moving():
-		_move_tick(dt, 1.7)
 
 
 # --- fast-roping (see FastRope.work) ------------------------------------------------
@@ -3591,84 +3477,6 @@ func _limp_tick(dt: float) -> void:
 
 
 # --- squad tasks -----------------------------------------------------------------------------
-
-
-func start_escort(w: Soldier, rescuer: Soldier) -> void:
-	_clear_task()
-	task = SoldierTask.ESCORT
-	world.stat("escort")
-	task_ent = w
-	task_ent2 = rescuer
-
-
-func _escort_tick(dt: float) -> void:
-	var r := task_ent2 as Soldier
-	var w := task_ent as Soldier
-	if r == null or r.gone or r.life != Life.ALIVE or r.task != SoldierTask.RESCUE or r.task_phase == 2 or w == null or w.gone:
-		task = ""
-		backwards = false
-		at_cover = false
-		next_cover_eval = 0.0
-		return
-	var thr := _threat_dir(_threats())
-	var side := thr.cross(Vector3.UP).normalized()
-	if side.dot(Defs.flat(position - r.position)) < 0.0:
-		side = -side
-	var want := r.position + side * 1.6 + thr * 0.9
-	var to := Defs.flat(want - position)
-	var spd := 4.4 if to.length() > 3.0 else 1.3
-	var np := position + to.normalized() * minf(to.length(), spd * dt)
-	if to.length() > 0.2 and world.nav.can_step(position, np):
-		position = np
-	backwards = to.length() > 0.2 and to.normalized().dot(thr) < 0.0
-	_face(thr, dt, 8.0)
-	_weapon_tick(dt, false, FireMode.ESCORT)
-	if world.time - last_shot_t < 0.35:
-		act = Act.SHOOT
-	else:
-		act = Act.WALK if to.length() > 0.2 else Act.IDLE
-
-
-func start_captor(p: Soldier) -> void:
-	_clear_task()
-	task = SoldierTask.CAPTOR
-	world.stat("captor")
-	task_ent = p
-	task_phase = 0
-	go_to(p.position, "task", 1)
-
-
-func _captor_tick(dt: float) -> void:
-	var p := task_ent as Soldier
-	if p == null or p.gone or (p.life != Life.SURRENDER and p.life != Life.CAPTIVE) or p.captor != self:
-		_return_to_hold()
-		return
-	posture = Post.STAND
-	match task_phase:
-		0:
-			if Defs.flat(p.position - position).length() < 2.6:
-				task_phase = 1
-				world.rules.take_prisoner(p, self)
-				say(_pick(Barks.ESCORT), true)
-				return
-			if not is_moving():
-				go_to(p.position, "task", 1)
-			_move_tick(dt, 4.0)
-			act = Act.RUN
-		1:
-			var d := Defs.flat(p.position - position)
-			if d.length() > 2.3:
-				var np := position + d.normalized() * minf(d.length() - 2.0, 1.9 * dt)
-				if world.nav.can_step(position, np):
-					position = np
-				else:
-					var next := position.lerp(p.position, 0.02)
-					if world.nav.can_step(position, next):
-						position = next
-				act = Act.WALK
-			else:
-				act = Act.SHOOT if world.rng.randf() < 0.0 else Act.IDLE
-			_face(d, dt, 8.0)
 
 
 func start_man(st: Structure) -> void:

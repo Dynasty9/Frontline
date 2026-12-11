@@ -4,7 +4,7 @@ extends RefCounted
 ## it: a rescuer runs to a man who's down, drags him back out of the line of
 ## fire and patches him up; a medic tends a walking wounded; two bearers carry
 ## a casualty on a stretcher to the medical tent (one drags him alone if the
-## other falls). Each is his task, ticked from Soldier.sim; the state lives on
+## other falls); a mate covers a rescuer as he drags a man back. Each is his task, ticked from Soldier.sim; the state lives on
 ## the Soldier (task, task_ent, task_phase, dragged_by, carried_by...).
 
 
@@ -249,3 +249,39 @@ static func end_stretcher(s: Soldier, delivered: bool) -> void:
 	s.backwards = false
 	if s.home and not s.home.gone:
 		s.go_to(s.home.exit_pos() + Vector3(s.world.rng.randf_range(-2, 2), 0, s.world.rng.randf_range(-2, 2)), "slot", 0)
+
+
+static func start_escort(s: Soldier, w: Soldier, rescuer: Soldier) -> void:
+	s._clear_task()
+	s.task = SoldierTask.ESCORT
+	s.world.stat("escort")
+	s.task_ent = w
+	s.task_ent2 = rescuer
+
+
+static func escort_tick(s: Soldier, dt: float) -> void:
+	var r := s.task_ent2 as Soldier
+	var w := s.task_ent as Soldier
+	if r == null or r.gone or r.life != Soldier.Life.ALIVE or r.task != SoldierTask.RESCUE or r.task_phase == 2 or w == null or w.gone:
+		s.task = ""
+		s.backwards = false
+		s.at_cover = false
+		s.next_cover_eval = 0.0
+		return
+	var thr := s._threat_dir(s._threats())
+	var side := thr.cross(Vector3.UP).normalized()
+	if side.dot(Defs.flat(s.position - r.position)) < 0.0:
+		side = -side
+	var want := r.position + side * 1.6 + thr * 0.9
+	var to := Defs.flat(want - s.position)
+	var spd := 4.4 if to.length() > 3.0 else 1.3
+	var np := s.position + to.normalized() * minf(to.length(), spd * dt)
+	if to.length() > 0.2 and s.world.nav.can_step(s.position, np):
+		s.position = np
+	s.backwards = to.length() > 0.2 and to.normalized().dot(thr) < 0.0
+	s._face(thr, dt, 8.0)
+	s._weapon_tick(dt, false, Soldier.FireMode.ESCORT)
+	if s.world.time - s.last_shot_t < 0.35:
+		s.act = Soldier.Act.SHOOT
+	else:
+		s.act = Soldier.Act.WALK if to.length() > 0.2 else Soldier.Act.IDLE

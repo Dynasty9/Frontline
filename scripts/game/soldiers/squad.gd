@@ -1313,7 +1313,7 @@ func _rescue_logic() -> void:
 					ed = d
 					esc = m
 			if esc:
-				esc.start_escort(w, rescuer)
+				SoldierCasualtyCare.start_escort(esc, w, rescuer)
 
 
 func _surrender_logic() -> void:
@@ -1335,7 +1335,7 @@ func _surrender_logic() -> void:
 	if not enemy_close:
 		return
 	if world.rng.randf() < 0.035 * clampf(1.0 - 0.6 * s.nerve_now() - 0.3 * s.disc, 0.25, 2.0):
-		s.surrender()
+		SoldierCaptivity.surrender(s)
 
 
 func _medic_logic() -> void:
