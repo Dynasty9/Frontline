@@ -26,6 +26,7 @@
   "paradrop.test.mjs": 26,
   "path-wait.test.mjs": 51,
   "perf-report.test.mjs": 20,
+  "premade-maps.test.mjs": 45,
   "replay-orders.test.mjs": 200,
   "replay.test.mjs": 67,
   "ridge-duel.test.mjs": 119,

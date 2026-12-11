@@ -62,10 +62,13 @@ try:
     # the characters go beside the game, not in it
     presets = root / "export_presets.cfg"
     text = presets.read_text()
-    web = re.search(r'name="Web".*?include_filter="assets/infantry/\*\.zip"', text, re.S)
-    assert web and "[preset." not in web[0], "The Web preset no longer includes the characters by name"
+    web = re.search(r'name="Web".*?include_filter="([^"]*)"', text, re.S)
+    assert web and "[preset." not in web[0], "The Web preset has no include filter"
+    kept = [f.strip() for f in web[1].split(",")]
+    assert "assets/infantry/*.zip" in kept, "The Web preset no longer includes the characters by name"
+    kept.remove("assets/infantry/*.zip")
     changed[presets] = text
-    presets.write_text(text[: web.end() - len('assets/infantry/*.zip"')] + '"' + text[web.end() :])
+    presets.write_text(text[: web.start(1)] + ", ".join(kept) + text[web.end(1) :])
     godot("--import")
     godot("--export-release", "Web", str(out / "index.html"))
 finally:

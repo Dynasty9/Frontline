@@ -1,0 +1,79 @@
+{
+	"name": "Port Ilan",
+	"concept": "A harbour city cut in two by its canal. Each side holds a bank of the city; three road bridges and two footbridges join them. Fight it block by block, out round the docks on the seafront and the villages to the west.",
+	"size": 1024,
+	"seed": 4101,
+	"symmetry": "mirror",
+	"hq_x": -60,
+	"fob": [-30, 466],
+	"detail": 0.3,
+	"coast": {"x": 340, "s": 1.7},
+	"rivers": [
+		{"pts": [[-540, 0], [420, 0]], "w": 24}
+	],
+	"towns": [
+		{"c": [0, 112], "blocks": [4, 2], "pair": true, "names": ["Ilan Old Town", "Ilan Harbourside"]}
+	],
+	"villages": [
+		{"c": [-330, 180], "d": [1, 0], "len": 60, "pair": true, "names": ["Sarovo", "Merith"]}
+	],
+	"roads": [
+		{"role": "main", "pair": true, "pts": [[-60, 530], [-60, 470], [-40, 400], [-10, 300], [0, 240], [0, 208]]},
+		{"role": "lane", "straight": true, "bridge": "bridge", "pts": [[0, 16], [0, -16]]},
+		{"role": "lane", "straight": true, "bridge": "arch", "pts": [[-80, 32], [-80, -32]]},
+		{"role": "lane", "straight": true, "bridge": "truss", "pts": [[80, 32], [80, -32]]},
+		{"role": "cross", "pair": true, "pts": [[176, 112], [240, 98], [300, 68], [335, 56]]},
+		{"role": "lane", "pair": true, "pts": [[262, 88], [266, 200], [266, 300], [262, 440], [258, 530]]},
+		{"role": "lane", "pair": true, "pts": [[-176, 112], [-230, 150], [-290, 180], [-330, 180], [-370, 180], [-430, 230], [-490, 290], [-530, 320]]}
+	],
+	"quays": [
+		{"c": [0, 56], "pair": true}
+	],
+	"footbridges": [
+		{"a": [-330, 18], "b": [-330, -18], "kind": "suspension"},
+		{"a": [-160, 30], "b": [-160, -30]},
+		{"a": [160, 30], "b": [160, -30]}
+	],
+	"relief": [
+		{"kind": "hill", "c": [-400, 360], "r": 170, "h": 32, "pair": true},
+		{"kind": "hill", "c": [180, 330], "r": 110, "h": 16, "pair": true},
+		{"kind": "ridge", "pts": [[-520, 60], [-470, 200], [-480, 500]], "w": 90, "h": 22, "pair": true}
+	],
+	"woods": [
+		{"c": [-200, 310], "n": 18, "r": 22, "pair": true},
+		{"c": [-430, 110], "n": 14, "r": 18, "pair": true},
+		{"c": [160, 400], "n": 12, "r": 16, "pair": true},
+		{"c": [-150, 440], "n": 10, "r": 14, "pair": true}
+	],
+	"hedges": [
+		{"a": [-260, 230], "b": [-180, 230], "pair": true},
+		{"a": [-180, 230], "b": [-180, 280], "pair": true},
+		{"a": [-400, 240], "b": [-350, 290], "pair": true},
+		{"a": [200, 250], "b": [280, 250], "pair": true},
+		{"a": [280, 250], "b": [280, 300], "pair": true}
+	],
+	"positions": [
+		{"c": [-210, 34], "pair": true},
+		{"c": [210, 34], "pair": true},
+		{"c": [-120, 250], "pair": true}
+	],
+	"crates": [
+		{"c": [300, 130], "pair": true},
+		{"c": [215, 150], "pair": true}
+	],
+	"wrecks": [
+		{"c": [60, 250], "pair": true},
+		{"c": [-250, 100], "pair": true}
+	],
+	"stops": [
+		{"kind": "fuel", "c": [-50, 330], "pair": true},
+		{"kind": "store", "c": [245, 220], "pair": true},
+		{"kind": "billboard", "c": [-250, 140], "pair": true},
+		{"kind": "billboard", "c": [25, 262], "pair": true}
+	],
+	"farms": 4,
+	"fields": 4,
+	"trees": 18,
+	"foothill_woods": 0.3,
+	"church": true
+}

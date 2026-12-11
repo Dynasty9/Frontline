@@ -1055,7 +1055,7 @@ func _build_ground(staged := false) -> void:
 	_level_meshes.clear()
 	for level in 4:
 		var cells := _coarse_cells << (3 - level)
-		_level_meshes.append(_grid_mesh(cs, cs / cells, -1.0, -1.0, level))
+		_level_meshes.append(_grid_mesh(cs, cs / cells, -1.0, -1.0, level, true))
 	# Further off still, GROUND_GROUP x GROUND_GROUP chunks are drawn as one
 	# mesh on the same 4 m grid, so the corners meet theirs exactly. Seen from
 	# a tilted-up camera a 3 km map is two thousand and more chunks to the
@@ -1071,7 +1071,7 @@ func _build_ground(staged := false) -> void:
 			var nz := mini(GROUND_GROUP, GROUND_CHUNKS - gz * GROUND_GROUP)
 			var shape := Vector2i(nx, nz)
 			if not group_meshes.has(shape):
-				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz))
+				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz), -1, true)
 			var block := MeshInstance3D.new()
 			block.name = "GroundBlock_%d_%d" % [gx, gz]
 			block.mesh = group_meshes[shape]
@@ -2857,7 +2857,7 @@ func _ground_rect_bounds(center: Vector3, size_x: float, size_z: float) -> AABB:
 ## origin (or a rectangle, size by size_z in steps of step_z).
 ## With a `level` (0-3), each vertex carries its grid index in UV and the
 ## level and spacing in UV2, for the shader's sliding between grids.
-func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, level := -1) -> ArrayMesh:
+func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, level := -1, skirt := false) -> ArrayMesh:
 	if size_z < 0.0:
 		size_z = size
 		step_z = step
@@ -2891,20 +2891,51 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, level 
 			idx[k + 4] = d
 			idx[k + 5] = c
 			k += 6
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_NORMAL] = nr
-	arr[Mesh.ARRAY_INDEX] = idx
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
 	if level >= 0:
-		var uv := PackedVector2Array()
-		var uv2 := PackedVector2Array()
 		uv.resize(v.size())
 		uv2.resize(v.size())
 		uv2.fill(Vector2(level, step))
 		for z in nz + 1:
 			for x in n + 1:
 				uv[z * (n + 1) + x] = Vector2(x, z)
+	if skirt:
+		# A chunk beside a block of the distant ground doesn't meet it exactly
+		# along their shared edge (the block's edge runs straight between its
+		# coarser points), so on steep ground a thin crack of sky showed
+		# through. Each edge hangs a curtain of ground down below itself
+		# (SKIRT_DEPTH, see ground.gdshaderinc) that fills the crack; where the
+		# edges meet it is out of sight underground. (Its lower edge carries
+		# its upper edge's grid place, so it slides between grids with it.)
+		var edges: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+		for x in n + 1:
+			edges[0].append(x)
+			edges[1].append(nz * (n + 1) + x)
+		for z in nz + 1:
+			edges[2].append(z * (n + 1))
+			edges[3].append(z * (n + 1) + n)
+		for edge: PackedInt32Array in edges:
+			var base := v.size()
+			for i: int in edge:
+				v.append(Vector3(v[i].x, -1.0, v[i].z))
+				nr.append(Vector3.UP)
+				if level >= 0:
+					uv.append(uv[i])
+					uv2.append(uv2[i])
+			for j: int in edge.size() - 1:
+				var a := edge[j]
+				var b := edge[j + 1]
+				var c := base + j
+				var d := c + 1
+				# both faces: it's seen from either side, whichever edge is higher
+				idx.append_array(PackedInt32Array([a, b, c, b, d, c, a, c, b, b, c, d]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nr
+	arr[Mesh.ARRAY_INDEX] = idx
+	if level >= 0:
 		arr[Mesh.ARRAY_TEX_UV] = uv
 		arr[Mesh.ARRAY_TEX_UV2] = uv2
 	var m := ArrayMesh.new()

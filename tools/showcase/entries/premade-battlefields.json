@@ -1,0 +1,42 @@
+{
+  "entry": "changelog/unreleased/premade-battlefields.md",
+  "summary": "Three battlefields laid out by hand for Play vs AI (Port Ilan, Dravik Valley, Halmen Pass), and Holdout now fought at Ostrevo Bend.",
+  "medium": "motion",
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows",
+  "stage": "Game capture with python tools/launch.py look (High, Forward+, hidden desktop, 1600x900, fixed 30 fps) and --engine=--write-movie, --nohud --quit-after=14, one take per place (all four re-filmed at 2e751c8, after the fix for thin cracks in steep ground): --aivai --seed=3 --mood=day --map=port_ilan --focus=0,0 --zoom=330 --pitch=-35 --cam-yaw=-0.8 --pan=4,0; --map=dravik_valley --focus=380,480 --zoom=190 --pitch=-30 --cam-yaw=0.9 --pan=4,0; --map=halmen_pass --focus=90,-60 --zoom=330 --pitch=-22 --cam-yaw=3.14 --pan=3,0; --mission=holdout --seed=3 --focus=0,185 --zoom=230 --pitch=-30 --cam-yaw=0.7 --pan=3,0 (the mission sets its own weather). Frames 256-387 of each take joined with 12-frame crossfades (16.4 s), VP9 CRF 36, no audio, through Playwright's ffmpeg; the poster is frame 316 of the Port Ilan take. The four stills are --screenshot renders (--shot-at=11) with the same preset and framing (Halmen Pass's from 2e751c8, the other three from bac10e4), shown in the pull request only; frames with score popups were left out.",
+  "rationale": "New places are best shown as a player first sees them: one clip moving through all four from a high oblique view, each long enough to read its layout (the city on both canal banks and its bridges, a village among hedged fields, the town in the pass, the old-town street behind Holdout's HQ).",
+  "source_ref": "claude/project-thread-5lv6vo at 2e751c8 (Godot 4.7.2, Windows, RTX 3090, Forward+ High, 1600x900)",
+  "sources": [
+    {
+      "file": "changelog/unreleased/premade-battlefields/premade-battlefields.webm",
+      "sha256": "508d22bdf577c666971f77408df5bea4883b0685e568589938baedce0c55d15a",
+      "caption": "The four places one after another: Port Ilan, Dravik Valley, Halmen Pass, Ostrevo Bend"
+    },
+    {
+      "file": "changelog/unreleased/premade-battlefields/premade-battlefields.jpg",
+      "sha256": "57a51b160b4ff09141a6dd9fd0f294640885b855457f885f268b24a260df45f8",
+      "caption": "Port Ilan's city on both banks of the canal (poster, a frame of the clip)"
+    },
+    {
+      "file": "changelog/unreleased/premade-battlefields/port-ilan.jpg",
+      "sha256": "10f1db364fbc5252e6473c7728d886602f6906dd1d71f1d9d7a6f6cfdd16768f",
+      "caption": "Port Ilan: a street grid on each bank of the canal, its road bridges and footbridges, the sea beyond (pull request still)"
+    },
+    {
+      "file": "changelog/unreleased/premade-battlefields/dravik-valley.jpg",
+      "sha256": "aac4740e25def5a00f41649eafad8601f148bea3e45217a2615ef5976363ec74",
+      "caption": "Dravik Valley: a village along the road among hedged fields, the river beyond (pull request still)"
+    },
+    {
+      "file": "changelog/unreleased/premade-battlefields/halmen-pass.jpg",
+      "sha256": "fabbb54c62d8d54247017fae79a359e2955e75645fe775fbb6451f0fb506aeb6",
+      "caption": "Halmen Pass: the town and its church in the pass (pull request still)"
+    },
+    {
+      "file": "changelog/unreleased/premade-battlefields/ostrevo-bend.jpg",
+      "sha256": "d41607ade7899aca36e5ad4edd00d221d3909d3210cca4c226c6386baae0a7a6",
+      "caption": "Ostrevo Bend: the old-town street behind Holdout's HQ and the three ways over the river (pull request still)"
+    }
+  ],
+  "output": null
+}

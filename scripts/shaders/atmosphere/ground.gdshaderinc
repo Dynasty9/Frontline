@@ -13,8 +13,14 @@ float dfm(vec2 p) {
 
 // GROUND_LOD_BAND: the share of a grid's reach over which its vertices slide onto the next grid
 const float LOD_BAND = 0.3;
+// How far the chunks' edge curtains hang below the ground (Atmosphere._grid_mesh):
+// more than the most a distant block's coarse edge strays from a chunk's beside it.
+const float SKIRT_DEPTH = 6.0;
 
 void vertex() {
+	// (the curtain's lower edge comes marked with a height of -1)
+	float skirt = VERTEX.y < -0.5 ? SKIRT_DEPTH : 0.0;
+	VERTEX.y = -skirt;
 	// A battlefield chunk's grid (UV2: its level and spacing; UV: the vertex's
 	// index on it). Over the last part of each grid's reach every other vertex
 	// slides onto its neighbour (odd columns back, odd rows on), which folds

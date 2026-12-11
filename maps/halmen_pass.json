@@ -1,0 +1,59 @@
+{
+	"name": "Halmen Pass",
+	"concept": "Two mountain valleys meet in a narrow pass with a border town in its throat. The road winds up each valley past a reservoir and a village; the radar masts on the shoulders see everything. Hold the heights or be seen from them.",
+	"size": 1024,
+	"seed": 9917,
+	"symmetry": "rotate",
+	"hq_x": 60,
+	"fob": [90, 466],
+	"detail": 0.5,
+	"towns": [
+		{"c": [0, 0], "blocks": [1, 1], "taper": false, "name": "Halmen"}
+	],
+	"villages": [
+		{"c": [-300, 250], "d": [1, 0], "pair": true, "names": ["Garin", "Kopane"]}
+	],
+	"ponds": [
+		{"c": [-420, 400], "r": 42, "s": 3, "pair": true}
+	],
+	"roads": [
+		{"role": "main", "pair": true, "pts": [[60, 530], [60, 470], [100, 380], [70, 260], [20, 150], [0, 56]]},
+		{"role": "cross", "pair": true, "pts": [[-56, 0], [-120, 60], [-200, 170], [-270, 240], [-300, 250], [-330, 250], [-400, 280], [-470, 330], [-530, 360]]}
+	],
+	"relief": [
+		{"kind": "ridge", "pts": [[-640, 300], [-470, 120], [-310, -10], [-330, -260], [-480, -520], [-650, -620]], "w": 200, "h": 120, "open": true, "pair": true},
+		{"kind": "hill", "c": [-390, -130], "r": 170, "h": 90, "pair": true},
+		{"kind": "hill", "c": [330, 230], "r": 120, "h": 55, "pair": true},
+		{"kind": "hill", "c": [440, 390], "r": 110, "h": 50, "pair": true},
+		{"kind": "hill", "c": [-150, 420], "r": 110, "h": 40, "pair": true}
+	],
+	"radar": [
+		{"c": [-300, 60], "pair": true}
+	],
+	"woods": [
+		{"c": [-180, 330], "n": 16, "r": 22, "pair": true},
+		{"c": [220, 470], "n": 14, "r": 20, "pair": true},
+		{"c": [-480, 220], "n": 12, "r": 18, "pair": true}
+	],
+	"hedges": [
+		{"a": [-260, 300], "b": [-190, 300], "pair": true},
+		{"a": [140, 420], "b": [140, 470], "pair": true}
+	],
+	"positions": [
+		{"c": [-40, 120], "pair": true},
+		{"c": [60, 170], "pair": true},
+		{"c": [-240, 150], "pair": true}
+	],
+	"wrecks": [
+		{"c": [40, 220], "pair": true}
+	],
+	"stops": [
+		{"kind": "fuel", "c": [62, 325], "pair": true},
+		{"kind": "billboard", "c": [-140, 130], "pair": true}
+	],
+	"farms": 3,
+	"fields": 3,
+	"trees": 30,
+	"foothill_woods": 1.0,
+	"church": true
+}

@@ -42,6 +42,8 @@ const LANES := [
 	[Vector3(170, 0, -250), Vector3(180, 0, -150), Vector3(166, 0, -60), Vector3(150, 0, 20), Vector3(132, 0, 96), Vector3(72, 0, 156), Vector3(14, 0, 184)],
 ]
 const LANE_NAMES := ["West", "Centre", "East"]
+## The premade place it's fought over (PremadeMap).
+const MAP := "ostrevo_bend"
 ## The outposts, a little off each lane.
 const OUTPOSTS := [Vector3(-134, 0, 40), Vector3(18, 0, 44), Vector3(134, 0, 40)]
 const OUTPOST_LABELS := ["W", "C", "E"]
@@ -251,6 +253,14 @@ static func ground(mg: MapGen, side: int) -> void:
 		roads.append(mg._smooth(lane))
 	w.roads[2] = roads
 	w._rebuild_roads()
+	# the place itself: Ostrevo Bend (maps/ostrevo_bend.json), its river across
+	# the lanes between the outposts and the town, each lane over it on a
+	# bridge of its own, and its hills and woods (PremadeGround.dress)
+	var sites := [[HQ, 70.0], [Vector3(0, 0, h - 14.0), 40.0], [Vector3(0, 0, -(h - 14.0)), 40.0]]
+	for c: Vector3 in OUTPOSTS:
+		sites.append([c, 36.0])
+	sites.append([Vector3(0, 0, -70), 44.0])
+	PremadeGround.dress(mg, PremadeMap.find(MAP), ["arch", "bridge", "bailey"], sites)
 	# the outposts: a small FOB each, a gun nest looking up the lane behind
 	# the side's own walls, and a lookout tower
 	var wall := String(kd.wall)
