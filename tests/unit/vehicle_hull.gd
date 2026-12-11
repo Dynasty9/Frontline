@@ -36,17 +36,17 @@ func test_a_lorry_stops_against_a_fob_and_can_work_free() -> void:
 	# driving nose first at it, clear of it: stopped where it was
 	var start := Vector3(0, 0, -(2.3 + half_len + 0.4))
 	v.position = start + Vector3(0, 0, 1.0)
-	assert(v._resolve_hull(start, 0.0, false), "the cab doesn't go into the FOB")
+	assert(v.hull.resolve(start, 0.0, false), "the cab doesn't go into the FOB")
 	var held := Defs.obb_depth(Vector2(v.position.x, v.position.z), Vector2(v._hull_size().x, v._hull_size().z) * 0.5, 0.0, Vector2.ZERO, Vector2(2.3, 2.3), 0.0)
-	assert(v.position.z < start.z + 1.0 and held <= Vehicle.HULL_GRAZE, "held short of it, grazing at most (%.2f m in)" % held)
+	assert(v.position.z < start.z + 1.0 and held <= HullContact.GRAZE, "held short of it, grazing at most (%.2f m in)" % held)
 	# already a little way in (put down there): along it, or out, but not in
 	var inside := Vector3(0, 0, -(2.3 + half_len - 0.3))
 	v.position = inside + Vector3(0.6, 0, 0)
-	assert(not v._resolve_hull(inside, 0.0, false), "it may slide along the FOB's side")
+	assert(not v.hull.resolve(inside, 0.0, false), "it may slide along the FOB's side")
 	v.position = inside - Vector3(0, 0, 0.5)
-	assert(not v._resolve_hull(inside, 0.0, false), "or back out of it")
+	assert(not v.hull.resolve(inside, 0.0, false), "or back out of it")
 	v.position = inside + Vector3(0, 0, 0.5)
-	assert(v._resolve_hull(inside, 0.0, false), "but no further in")
+	assert(v.hull.resolve(inside, 0.0, false), "but no further in")
 	v.free()
 	w.free()
 

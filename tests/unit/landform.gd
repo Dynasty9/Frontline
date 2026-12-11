@@ -393,7 +393,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	truck.vkind = "supply"
 	truck.position = Vector3(-13, 0, 0)
 	world.nav.terrain_changed(world.terrain.idx_of(Vector3(-11, 0, 0)))
-	truck._move_by(Vector3(2, 0, 0), 1.0)
+	truck.hull.move_by(Vector3(2, 0, 0), 1.0)
 	assert(truck.position.x <= -12.0, "Supply trucks cannot bypass an impassable mountain slope")
 	# Give the hull a real elevated plateau, rather than a knife-edge ridge.
 	var plateau := World.new()
@@ -409,7 +409,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	truck.world = plateau
 	truck.position = Vector3(0, 12, 0)
 	plateau.nav.terrain_changed(plateau.terrain.idx_of(Vector3(0, 0, 2)))
-	truck._move_by(Vector3(0, 0, 2), 1.0)
+	truck.hull.move_by(Vector3(0, 0, 2), 1.0)
 	assert(truck.position.z > 1.9 and is_equal_approx(truck.position.y, 12.0), "Vehicles traverse level elevated ground")
 	truck.free()
 	plateau.free()

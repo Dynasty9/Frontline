@@ -84,12 +84,12 @@ func _move(inp: PilotInput, dt: float) -> void:
 	elif not v.is_boat():
 		var crushes := v.is_tracked() and not v.is_light()
 		if before != v.position or hull_yaw != v.rotation.y:
-			v._settle_hull(before, hull_yaw, crushes)
+			v.hull.settle(before, hull_yaw, crushes)
 		if not crushes:
 			v.smash_t -= dt
 			if v.smash_t <= 0.0:
 				v.smash_t = 0.15
-				v._smash()
+				v.hull.smash()
 
 
 ## What the sight is on: the first thing along the gun's line, out to
