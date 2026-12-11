@@ -321,20 +321,9 @@ func _screen(it: Dictionary) -> void:
 ## its attack if it has one. When that fight is over, back to the waiting
 ## place.
 func _reserve(it: Dictionary) -> void:
-	var team: int = it.team
 	var sqs := _squads(it)
 	if it.phase == "committed":
-		var calm: bool = _enemy_count(team, it.target, 55.0) == 0
-		var planning := false
-		for sq: Variant in sqs:
-			if sq.plan != null:
-				planning = true
-		var waited := world.time - float(it.t)
-		if (calm and not planning and waited > 30.0) or waited > 300.0:
-			it.phase = "ready"
-			it.t = world.time
-			_deploy(it, it.pos)
-			world.send_msg(team, "radio", "XO: %s back in reserve at %s." % [", ".join(_names(it)), Defs.grid_ref(it.pos)], it.pos)
+		_reserve_stand_down(it, sqs)
 		return
 	for sq: Variant in sqs:
 		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
@@ -343,11 +332,35 @@ func _reserve(it: Dictionary) -> void:
 	_keep_vehicles(it)
 	if world.time - float(it.t) < 6.0:
 		return
-	# who needs help?
+	var best := _needs_help(it)
+	if best != null:
+		_commit_reserve(it, sqs, best)
+
+
+## A committed reserve goes back to its waiting place once its fight is over
+## (no enemy near the target, nobody still in an attack, and half a minute
+## gone), or after five minutes whatever.
+func _reserve_stand_down(it: Dictionary, sqs: Array) -> void:
+	var calm: bool = _enemy_count(it.team, it.target, 55.0) == 0
+	var planning := false
+	for sq: Variant in sqs:
+		if sq.plan != null:
+			planning = true
+	var waited := world.time - float(it.t)
+	if (calm and not planning and waited > 30.0) or waited > 300.0:
+		it.phase = "ready"
+		it.t = world.time
+		_deploy(it, it.pos)
+		world.send_msg(it.team, "radio", "XO: %s back in reserve at %s." % [", ".join(_names(it)), Defs.grid_ref(it.pos)], it.pos)
+
+
+## Which squad of ours near the reserve needs it most (null if none does
+## enough): pinned, bleeding, stuck at the fix of an attack, or half gone.
+func _needs_help(it: Dictionary) -> Squad:
 	var best: Squad = null
 	var bs := -1e9
 	for f: Variant in world.squads.values():
-		if f.team != team or of_squad.get(f.sid, 0) == it.id or not f.has_alive_members():
+		if f.team != it.team or of_squad.get(f.sid, 0) == it.id or not f.has_alive_members():
 			continue
 		var fc: Vector3 = f.centroid()
 		var d := Defs.flat(fc - it.pos).length()
@@ -368,8 +381,12 @@ func _reserve(it: Dictionary) -> void:
 		if s > bs:
 			bs = s
 			best = f
-	if best == null:
-		return
+	return best
+
+
+## Sends the reserve's fresh squads and its vehicles to `best`: into its attack
+## if it has one, or an assault of their own on the nearest threat to it.
+func _commit_reserve(it: Dictionary, sqs: Array, best: Squad) -> void:
 	var tgt: Vector3 = best.centroid()
 	var th: Dictionary = best._nearest_threat(tgt, 120.0)
 	if not th.is_empty():
@@ -398,7 +415,7 @@ func _reserve(it: Dictionary) -> void:
 	for v: Variant in _vehicles(it):
 		v.order_assault(tgt)
 	it.target = tgt
-	world.send_msg(team, "radio", "XO: reserve committed - %s moving up to support %s at %s." % [", ".join(_names(it)), best.callsign(), Defs.grid_ref(tgt)], tgt)
+	world.send_msg(it.team, "radio", "XO: reserve committed - %s moving up to support %s at %s." % [", ".join(_names(it)), best.callsign(), Defs.grid_ref(tgt)], tgt)
 	world.stat("delegate_reserve_committed")
 
 
