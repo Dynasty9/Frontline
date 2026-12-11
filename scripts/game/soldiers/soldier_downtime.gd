@@ -240,7 +240,7 @@ static func aid_tick(s: Soldier, dt: float) -> void:
 	if s.task_phase == 0:
 		if Defs.flat(w.position - s.position).length() < 1.4:
 			s.task_phase = 1
-			s.task_t = s.heal_time() * 0.8
+			s.task_t = SoldierCasualtyCare.heal_time(s) * 0.8
 			s.stop_moving()
 			s.say(String(Personality.MERCY_LINES[Personality.below(s.vrand(), Personality.MERCY_LINES.size())]), true)
 			s.world.emote(s, Personality.MOOD_MERCY)

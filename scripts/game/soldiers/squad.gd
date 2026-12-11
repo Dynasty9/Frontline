@@ -760,7 +760,7 @@ func order_work(t: Entity) -> void:
 	for m in members:
 		if m.can_take_orders():
 			m.hold_pos = t.position
-			m.start_build(t)
+			SoldierEngineer.start_build(m, t)
 	if not members.is_empty():
 		members[0].say(_pick(Barks.BUILD), true)
 
@@ -793,7 +793,7 @@ func order_demolish(st: Structure, hold := false) -> void:
 			continue
 		m.hold_pos = st.position
 		if m.udef.get("engineer", false):
-			m.start_demolish(st)
+			SoldierEngineer.start_demolish(m, st)
 			any = true
 		else:
 			m.go_to(world.nav.nearest_walkable(st.charge_cover(m.position)), "slot", 1)
@@ -1298,7 +1298,7 @@ func _rescue_logic() -> void:
 				if d < bd:
 					bd = d
 					rescuer = m
-		rescuer.start_rescue(w)
+		SoldierCasualtyCare.start_rescue(rescuer, w)
 		if not danger.is_empty():
 			world.remember(team, Personality.M_RESCUE, rescuer, w.sname)
 		cands.erase(rescuer)
@@ -1346,7 +1346,7 @@ func _medic_logic() -> void:
 			continue
 		for m in alive_members():
 			if m != medic and m.hp < m.max_hp * 0.7 and m.task == "":
-				medic.start_heal(m)
+				SoldierCasualtyCare.start_heal(medic, m)
 				return
 
 
@@ -1374,7 +1374,7 @@ func _engineer_logic() -> void:
 					best = v
 					break
 		if best:
-			m.start_build(best)
+			SoldierEngineer.start_build(m, best)
 
 
 # Sets the hot paths test against, built once rather than on every test.
