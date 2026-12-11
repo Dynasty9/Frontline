@@ -1828,17 +1828,7 @@ func _view_process(dt: float) -> void:
 	_inspect_t -= rdt
 	if log_panel.visible:
 		_fit_log()
-	var spectator := world.local_team < 0
-	obs_bar.visible = spectator and world.director != null and not world.settings.get("replay", false)
-	if obs_bar.visible:
-		var d := world.director
-		var spd: float = d.speed()
-		obs_speed.text = "PAUSED" if spd <= 0.0 else ("%sX" % (str(spd) if spd < 1.0 else str(int(spd))))
-		obs_pause.text = "PLAY" if spd <= 0.0 else "PAUSE"
-		obs_pause.disabled = not d.can_control_time()
-		obs_dir.set_pressed_no_signal(d.active)
-		obs_view.text = "VIEW: " + (["Both sides", Defs.TEAM_NAMES[0], Defs.TEAM_NAMES[1]][world.view_team + 1]).to_upper()
-		_place_obs_bar()
+	_update_obs_bar()
 	_track_orders()
 	_update_focus()
 	_update_calm(rdt)
@@ -1851,20 +1841,8 @@ func _view_process(dt: float) -> void:
 		if _stats_t >= 2.0:
 			_stats_t = 0.0
 			world.request_report()
-	# the order of battle fits its contents, down to the support buttons at
-	# most, below however many FOB and town lines there are
-	orbat.position.y = maxf(100.0, top.position.y + top.content_h + 8.0) if world.local_team >= 0 else 100.0
-	var limit := minimap_panel.position.y - 10.0
-	if support_box.get_child_count() > 0:
-		limit = support_box.global_position.y - 10.0
-	var want := HudOrbat.HEAD_H if not orbat.open else orbat.content_h()
-	orbat.size = Vector2(HudOrbat.W, clampf(want, HudOrbat.HEAD_H, maxf(HudOrbat.HEAD_H, limit - orbat.position.y)))
-	# on a narrow screen (a big interface scale) the command card gives up
-	# columns before the selection panel beside it is squeezed
-	var room := root.size.x - minimap_right() - 10.0 - SEL_MIN_W - 12.0 - 14.0
-	var cols := clampi(int((room - 15.0) / (CARD_BTN.x + 12.0)), 2, 3)
-	if card.columns != cols:
-		card.columns = cols
+	_fit_orbat()
+	_fit_card_columns()
 	var has_sel := world.input != null and (world.input.has_units() or world.input.sel_structure != 0 or (_inspect_t > 0.0 and _inspect != null and not _inspect.gone))
 	sel_panel.visible = has_sel
 	_slow_t -= rdt
@@ -1872,23 +1850,7 @@ func _view_process(dt: float) -> void:
 	if slow:
 		_slow_t = 0.1
 	if has_sel and slow:
-		sel_info.queue_redraw()
-		sel_info.custom_minimum_size.y = sel_info.need_h
-		# (above the observer bar when that's down here)
-		var sb := 14.0 + (obs_bar.size.y + 8.0 if obs_bar.visible and _obs_low else 0.0)
-		sel_panel.offset_bottom = -sb
-		sel_panel.offset_top = -sb - sel_info.need_h - 22.0
-		# fit between the minimap and the command card, centred in the free space
-		var vw := root.size.x
-		var left := minimap_right() + 10.0
-		var right := vw - 14.0 - (card_panel.size.x + 12.0 if card_panel.visible else 0.0)
-		var w := clampf(right - left, SEL_MIN_W, 580.0)
-		var x0 := left + maxf(0.0, (right - left - w) * 0.5)
-		sel_panel.anchor_left = 0.0
-		sel_panel.anchor_right = 0.0
-		sel_panel.offset_left = x0
-		sel_panel.offset_right = x0 + w
-		sel_info.custom_minimum_size.x = w - 22.0
+		_fit_sel_panel()
 	card_panel.visible = card.get_child_count() > 0
 	_card_active()
 	if menu_panel.visible:
@@ -1903,6 +1865,76 @@ func _view_process(dt: float) -> void:
 		orbat.queue_redraw()
 		layers_ui.queue_redraw()
 		coop_roster.queue_redraw()
+	_place_notices()
+	toasts.tick(rdt)
+	radio.tick(rdt)
+	_place_radio()
+	minimap.refresh_layers()
+	if world.cam:
+		overlay.refresh_for_view(rdt, world.cam.cam)
+	pointer_overlay.queue_redraw()
+	coop.queue_redraw()
+
+
+## The observer's bar (speed, pause, director, view), shown to spectators.
+func _update_obs_bar() -> void:
+	var spectator := world.local_team < 0
+	obs_bar.visible = spectator and world.director != null and not world.settings.get("replay", false)
+	if obs_bar.visible:
+		var d := world.director
+		var spd: float = d.speed()
+		obs_speed.text = "PAUSED" if spd <= 0.0 else ("%sX" % (str(spd) if spd < 1.0 else str(int(spd))))
+		obs_pause.text = "PLAY" if spd <= 0.0 else "PAUSE"
+		obs_pause.disabled = not d.can_control_time()
+		obs_dir.set_pressed_no_signal(d.active)
+		obs_view.text = "VIEW: " + (["Both sides", Defs.TEAM_NAMES[0], Defs.TEAM_NAMES[1]][world.view_team + 1]).to_upper()
+		_place_obs_bar()
+
+
+func _fit_orbat() -> void:
+	# the order of battle fits its contents, down to the support buttons at
+	# most, below however many FOB and town lines there are
+	orbat.position.y = maxf(100.0, top.position.y + top.content_h + 8.0) if world.local_team >= 0 else 100.0
+	var limit := minimap_panel.position.y - 10.0
+	if support_box.get_child_count() > 0:
+		limit = support_box.global_position.y - 10.0
+	var want := HudOrbat.HEAD_H if not orbat.open else orbat.content_h()
+	orbat.size = Vector2(HudOrbat.W, clampf(want, HudOrbat.HEAD_H, maxf(HudOrbat.HEAD_H, limit - orbat.position.y)))
+
+
+func _fit_card_columns() -> void:
+	# on a narrow screen (a big interface scale) the command card gives up
+	# columns before the selection panel beside it is squeezed
+	var room := root.size.x - minimap_right() - 10.0 - SEL_MIN_W - 12.0 - 14.0
+	var cols := clampi(int((room - 15.0) / (CARD_BTN.x + 12.0)), 2, 3)
+	if card.columns != cols:
+		card.columns = cols
+
+
+## The selection panel: as tall as its info, between the minimap and the command card.
+func _fit_sel_panel() -> void:
+	sel_info.queue_redraw()
+	sel_info.custom_minimum_size.y = sel_info.need_h
+	# (above the observer bar when that's down here)
+	var sb := 14.0 + (obs_bar.size.y + 8.0 if obs_bar.visible and _obs_low else 0.0)
+	sel_panel.offset_bottom = -sb
+	sel_panel.offset_top = -sb - sel_info.need_h - 22.0
+	# fit between the minimap and the command card, centred in the free space
+	var vw := root.size.x
+	var left := minimap_right() + 10.0
+	var right := vw - 14.0 - (card_panel.size.x + 12.0 if card_panel.visible else 0.0)
+	var w := clampf(right - left, SEL_MIN_W, 580.0)
+	var x0 := left + maxf(0.0, (right - left - w) * 0.5)
+	sel_panel.anchor_left = 0.0
+	sel_panel.anchor_right = 0.0
+	sel_panel.offset_left = x0
+	sel_panel.offset_right = x0 + w
+	sel_info.custom_minimum_size.x = w - 22.0
+
+
+## The command net and the notifications down the right, clear of the
+## performance overlay, the objectives and the observer's bar.
+func _place_notices() -> void:
 	# keep notifications clear of the performance overlay
 	var perf_big := int(Settings.get_v("perf")) >= 2
 	if perf_big != (toasts.anchor_left == 0.0):
@@ -1944,8 +1976,9 @@ func _view_process(dt: float) -> void:
 		if toasts.offset_top != ty or toasts.offset_bottom != tb:
 			toasts.offset_top = ty
 			toasts.offset_bottom = tb
-	toasts.tick(rdt)
-	radio.tick(rdt)
+
+
+func _place_radio() -> void:
 	# the command net sits just above whatever is along the bottom
 	var rb := -14.0
 	if sel_panel.visible:
@@ -1954,12 +1987,6 @@ func _view_process(dt: float) -> void:
 	if radio.offset_bottom != rb - 8.0:
 		radio.offset_bottom = rb - 8.0
 		radio.offset_top = rb - 8.0 - 70.0
-	minimap.refresh_layers()
-	if world.cam:
-		overlay.refresh_for_view(rdt, world.cam.cam)
-	pointer_overlay.queue_redraw()
-	coop.queue_redraw()
-
 
 ## A fire mission's name, short: its designation and what it does
 ## ("A-10C Thunderbolt II Gun Run" is A-10C GUN RUN); the full name is its tooltip.
