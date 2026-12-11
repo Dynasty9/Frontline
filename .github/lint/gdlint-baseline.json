@@ -10,7 +10,7 @@
     "function-variable-name": 13
   },
   "scripts/game/structures/structure.gd": {
-    "function-argument-name": 9,
+    "function-argument-name": 7,
     "function-variable-name": 21
   }
 }

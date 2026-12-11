@@ -240,7 +240,7 @@ void fragment() {
 	if (pattern == 1 || pattern == 2) {
 		// brick (pattern 2 = plaster with chipped areas showing brick: laid as
 		// a brick wall's photograph lays its own, 14 courses to the metre and
-		// the joint 12 mm up, Structure.BRICK_BED, so where plaster has come
+		// the joint 12 mm up, RuinWalls.BRICK_BED, so where plaster has come
 		// off a wall whose broken top is that brick the courses run on into it)
 		vec2 bs = pattern == 2 ? vec2(0.2, 1.0 / 14.0) : vec2(0.25, 0.085);
 		float kb = keep(bs.y, px);
