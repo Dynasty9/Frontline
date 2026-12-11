@@ -216,7 +216,7 @@ static func light(start: String, t: float) -> Dictionary:
 	if (a == "night") != (b == "night"):
 		var blue := blue_hour(sp.x)
 		if blue > 0.0:
-			for key in BLUE_HOUR:
+			for key: Variant in BLUE_HOUR:
 				d[key] = (d[key] as Color).lerp(BLUE_HOUR[key], blue * BLUE_HOUR_MAX)
 		lift = twilight_lift(sp.x)
 	var dark := float(weights.get("night", 0.0))

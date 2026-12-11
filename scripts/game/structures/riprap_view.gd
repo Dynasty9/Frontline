@@ -54,7 +54,7 @@ var _tm: TerrainMap
 ## With `later` (a battle still loading) where they go is worked out on a
 ## worker and they're raised when that's done (warming says while it isn't):
 ## four tenths of a second of the loading screen it was, in one frame.
-func build(world, rr: RipRap, deform_tex: Texture2DArray, later := false) -> void:
+func build(world: Variant, rr: RipRap, deform_tex: Texture2DArray, later := false) -> void:
 	_drop_laying()
 	for c in get_children():
 		c.queue_free()

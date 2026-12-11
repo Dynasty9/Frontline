@@ -757,7 +757,7 @@ static func _sheet(size: Vector2, nx: int, nz: int, heights: PackedFloat32Array,
 ## dome, wraps the tread and tucks its elastic hem in behind the tyre. `col`
 ## is the vinyl's; `band` a ring printed on the face (a dealer's or maker's
 ## band), none when null. Leaves wrecks bare (the vinyl melts away).
-static func wheel_cover(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, rot: Vector3, col: Color, band = null) -> void:
+static func wheel_cover(k: VehicleModels, parent: Node3D, pos: Vector3, radius: float, width: float, rot: Vector3, col: Color, band: Variant = null) -> void:
 	if k.wreck or k.burnt:
 		return
 	var out := (Basis.from_euler(rot) * Vector3.UP).normalized()

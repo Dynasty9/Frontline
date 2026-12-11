@@ -41,7 +41,7 @@ static func loft(rings: Array, segs := 10, caps := 3) -> BodyMesh:
 		return _cache[key]
 	var nr := rings.size()
 	var p: Array[PackedVector3Array] = []
-	for r in rings:
+	for r: Variant in rings:
 		var row := PackedVector3Array()
 		for i in segs:
 			row.append(_pt(r, TAU * i / segs))
@@ -53,7 +53,7 @@ static func loft(rings: Array, segs := 10, caps := 3) -> BodyMesh:
 		for i in segs:
 			var j := (i + 1) % segs
 			_quad(v, n, p[k][i], p[k][j], p[k + 1][j], p[k + 1][i], nm[k][i], nm[k][j], nm[k + 1][j], nm[k + 1][i])
-	for e in [0, nr - 1]:
+	for e: Variant in [0, nr - 1]:
 		if not (caps & (1 if e == 0 else 2)):
 			continue
 		var c := _centre(rings[e])
@@ -73,7 +73,7 @@ static func plate(rings: Array, a0: float, a1: float, segs: int, thick: float) -
 	var nr := rings.size()
 	var o: Array[PackedVector3Array] = []
 	var ii: Array[PackedVector3Array] = []
-	for r in rings:
+	for r: Variant in rings:
 		var ro := PackedVector3Array()
 		var ri := PackedVector3Array()
 		for j in segs + 1:
@@ -93,11 +93,11 @@ static func plate(rings: Array, a0: float, a1: float, segs: int, thick: float) -
 			var inn := ii[k][j] - o[k][j]
 			_quad(v, n, ii[k][j], ii[k][j + 1], ii[k + 1][j + 1], ii[k + 1][j], inn, inn, inn, inn, true)
 		# the two side edges
-		for e in [0, segs]:
+		for e: Variant in [0, segs]:
 			var side := (o[k][e] - o[k][1 if e == 0 else segs - 1]).normalized()
 			_quad(v, n, o[k][e], ii[k][e], ii[k + 1][e], o[k + 1][e], side, z, z, z, true)
 	# the top and bottom edges
-	for e in [0, nr - 1]:
+	for e: Variant in [0, nr - 1]:
 		for j in segs:
 			var up := (o[e][j] - o[1 if e == 0 else nr - 2][j]).normalized()
 			_quad(v, n, o[e][j], o[e][j + 1], ii[e][j + 1], ii[e][j], up, z, z, z, true)

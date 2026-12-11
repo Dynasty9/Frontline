@@ -174,7 +174,7 @@ func _view_process(dt: float) -> void:
 	if v != _vis:
 		visible = v
 		_vis = v
-	for r in rotors:
+	for r: Variant in rotors:
 		r.rotation.y += dt * 60.0
 	model.rotation.x = lerpf(model.rotation.x, -0.6 if diving else -0.15, 1.0 - exp(-dt * 5.0))
 
@@ -185,7 +185,7 @@ func _build_model() -> void:
 	var dark := Res.mat(Color(0.12, 0.12, 0.12))
 	Res.mi(model, Res.box(Vector3(0.18, 0.08, 0.3)), dark, Vector3.ZERO, Vector3.ZERO, false)
 	Res.mi(model, Res.cyl(0.05, 0.05, 0.28, 8), Res.mat(Color(0.35, 0.33, 0.25)), Vector3(0, -0.06, -0.05), Vector3(PI / 2, 0, 0), false)
-	for a in [PI * 0.25, PI * 0.75, PI * 1.25, PI * 1.75]:
+	for a: Variant in [PI * 0.25, PI * 0.75, PI * 1.25, PI * 1.75]:
 		var off := Vector3(cos(a), 0, sin(a)) * 0.2
 		var arm := Res.mi(model, Res.box(Vector3(0.03, 0.02, 0.28)), dark, off * 0.5, Vector3(0, -a + PI * 0.5, 0), false)
 		arm.rotation.y = atan2(off.x, off.z)
