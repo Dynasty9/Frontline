@@ -92,13 +92,11 @@ var _unstick_t := 0.0
 var _unstick_dir := 1.0
 var _unstick_from := Vector3.INF  # where it last backed off from
 var _unstick_way := -1.0  # backing off (-1), or pulling forward out of it (1)
-## Hung up again and again in one spot (see _note_stuck): what it last ran
-## into, and how long it may squeeze past that one thing regardless.
+## Hung up again and again in one spot (see _note_stuck): how often, and
+## where (HullContact lets it squeeze past what it keeps meeting).
 var _stuck_n := 0
 var _stuck_at := Vector3.INF
-var _last_block := 0
-var _squeeze_eid := 0
-var _squeeze_t := 0.0
+var hull := HullContact.new(self)  # (host) the hull meeting the world as it moves
 var _route_retry_t := 0.0
 var _route_retries := 0
 var assault := false  # attack-move: halt to shoot whenever there's a target
@@ -1020,7 +1018,7 @@ func sim(dt: float) -> void:
 		return  # shot down: she's just falling
 	cannon_t -= dt
 	mg_t -= dt
-	_squeeze_t -= dt
+	hull.tick(dt)
 	if on_fire:
 		fire.tick(dt)
 		if gone:
@@ -1043,11 +1041,11 @@ func sim(dt: float) -> void:
 		var before_truck := position
 		_truck_tick(dt)
 		if before_truck != position or truck_yaw != rotation.y:
-			_settle_hull(before_truck, truck_yaw, false)
+			hull.settle(before_truck, truck_yaw, false)
 		smash_t -= dt
 		if smash_t <= 0.0:
 			smash_t = 0.15
-			_smash()
+			hull.smash()
 	elif b == "lift_heli":
 		if vdef.get("supply", false):
 			_heli_tick(dt)
@@ -1078,7 +1076,7 @@ func sim(dt: float) -> void:
 		_drive(dt)
 		var crushes := is_tracked() and not is_light()
 		if before_drive != position or hull_yaw != rotation.y:
-			_settle_hull(before_drive, hull_yaw, crushes)
+			hull.settle(before_drive, hull_yaw, crushes)
 		if b == "tank" and _target_ok():
 			var available := maxf(0.0, float(motion_profile().traverse) - absf(_traverse)) * dt
 			var correction := clampf(wrapf(rotation.y - hull_yaw, -PI, PI), -available, available)
@@ -1095,7 +1093,7 @@ func sim(dt: float) -> void:
 		smash_t -= dt
 		if not crushes and smash_t <= 0.0:
 			smash_t = 0.15
-			_smash()
+			hull.smash()
 	var laid := _salvo > 0 or (vdef.has("art") and world.time - last_fire_t < 4.0)
 	if vdef.has("sam_setup"):
 		# a missile battery raises its canisters as the last thing in setting up
@@ -1529,7 +1527,7 @@ func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_revers
 	var rate: float = float(h[0]) if absf(want) > absf(speed) and signf(want) == signf(speed + want * 0.001) else float(h[1])
 	speed = move_toward(speed, want, rate * dt)
 	rotation.y += yaw_rate * dt
-	_move_by(Defs.dir_of(rotation.y) * speed, dt)
+	hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
 	return i
 
 
@@ -1540,62 +1538,7 @@ func _coast(dt: float) -> void:
 	# bleeding it off here first held it to a creep of a degree a second)
 	if not (face_yaw != INF and is_tracked() and not track_broken and absf(wrapf(face_yaw - rotation.y, -PI, PI)) >= 0.12):
 		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
-	_move_by(Defs.dir_of(rotation.y) * speed, dt)
-
-
-func _move_by(v: Vector3, dt: float) -> void:
-	velocity = v
-	var np := position + velocity * dt
-	if world.nav == null:
-		# (a pilot's own computer, moving her ahead of the host's word: it has
-		# no map of what's in the way, and the host says what she runs into)
-		np.y = WaterMap.LEVEL if is_boat() else world.terrain.landform.height(np)
-		if Defs.in_map(np, 4.0):
-			position = np
-		return
-	if is_boat():
-		np.y = WaterMap.LEVEL
-		_grounded = not world.nav.boat_ok(np)
-		if not _grounded:
-			position = np
-		else:
-			# aground / against the bank: it takes the way off her
-			speed *= 0.4
-			_sway *= 0.4
-			yaw_rate *= 0.5
-		return
-	np.y = world.terrain.landform.height(np)
-	if world.nav.can_step(position, np, true, is_tracked()) or _in_blocked_cell(np):
-		position = np
-	else:
-		# scrape along whatever we hit instead of stopping dead
-		var sx := position + Vector3(velocity.x * dt, 0, 0)
-		var sz := position + Vector3(0, 0, velocity.z * dt)
-		if absf(velocity.x) > absf(velocity.z) and world.nav.can_step(position, sx, true, is_tracked()):
-			position = sx
-		elif world.nav.can_step(position, sz, true, is_tracked()):
-			position = sz
-		elif world.nav.can_step(position, sx, true, is_tracked()):
-			position = sx
-		speed *= 0.6
-
-
-## Standing in a cell the vehicle grid calls blocked (shoved there by a
-## blast, a building put up round it, a wreck left beside it), every step
-## from it is into blocked cells too, and it could never move again: it
-## sat there for the rest of the battle. It may drive while it's in one,
-## as long as it stays on the map, off ground too steep for it and out of
-## deep water; the hull sweep
-## (_settle_hull) still keeps it out of the walls themselves.
-func _in_blocked_cell(np: Vector3) -> bool:
-	if world.nav.vkind_at(position, is_tracked()) != Nav.SOLID or not Defs.in_map(np, 4.0):
-		return false
-	# (ground too steep for it is still too steep: that's not shoved into)
-	var t: TerrainMap = world.terrain
-	if not t.vehicle_slopes.is_empty() and t.vehicle_slopes[t.idx_of(np)] > (Nav.TRACK_SLOPE if is_tracked() else Nav.WHEEL_SLOPE):
-		return false
-	var water: WaterMap = world.terrain.world.water
-	return water == null or not water.too_deep(np)
+	hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
 
 
 func _drive(dt: float) -> void:
@@ -1710,137 +1653,10 @@ func _note_stuck() -> void:
 	else:
 		_stuck_n = 1
 		_stuck_at = position
-	if _stuck_n >= 3 and _last_block != 0:
-		_squeeze_eid = _last_block
-		_squeeze_t = 6.0
+	if _stuck_n >= 3 and hull.last_block != 0:
+		hull.squeeze_past()
 		_stuck_n = 0
 		world.stat("veh_squeeze")
-
-
-## After a tick's move: the whole hull, not just its middle, has to fit where
-## it went. The route keeps the middle of a vehicle a pad's width off every
-## wall (Nav.PAD_VEH), but a lorry is three times as long as that: steering
-## round a corner or nosing up to a building, the cab or the tailboard went
-## through the wall, and wedged there. Only heavy tracked hulls were swept;
-## now every ground vehicle is (`crush`: it flattens what it meets).
-func _settle_hull(before: Vector3, before_yaw: float, crush: bool) -> void:
-	var end_p := position
-	var end_yaw := rotation.y
-	var end_speed := speed
-	var end_turn := yaw_rate
-	if _resolve_hull(before, before_yaw, crush) and before != end_p and before_yaw != end_yaw:
-		# Turning and moving at once, the hull caught something (the end
-		# of a bridge's parapet, a wall's corner): a driver still has the
-		# turn on the spot, or the straight move, whichever clears it.
-		# Stopping dead for the pair of them, he never got either and
-		# sat there nosed against it.
-		var held_p := position
-		var held_yaw := rotation.y
-		position = before
-		rotation.y = end_yaw
-		if not _resolve_hull(before, before_yaw, crush):
-			yaw_rate = end_turn
-		else:
-			position = end_p
-			rotation.y = before_yaw
-			if not _resolve_hull(before, before_yaw, crush):
-				speed = end_speed
-			else:
-				position = held_p
-				rotation.y = held_yaw
-
-
-## Sweep the corners as well as the centre. A long tick, reversing or pivoting
-## can all put a track into a wall before the vehicle's navigation cell changes.
-const HULL_GRAZE := 0.12
-
-func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
-	var size := _hull_size()
-	var half := Vector2(size.x, size.z) * 0.5
-	var travel := position.distance_to(start)
-	var nearby := world.structures_near((position + start) * 0.5, half.length() + travel * 0.5)
-	if nearby.is_empty():
-		return false
-	var turn := wrapf(rotation.y - start_yaw, -PI, PI)
-	var steps := maxi(1, ceili((travel + absf(turn) * half.length()) / 0.5))
-	var previous := start
-	var previous_yaw := start_yaw
-	var crushed: Array[Structure] = []
-	for i in range(1, steps + 1):
-		var t := float(i) / steps
-		var next := start.lerp(position, t)
-		var c := Vector2(next.x, next.z)
-		var heading := start_yaw + turn * t
-		crushed.clear()
-		for st: Structure in nearby:
-			if st.gone or not Defs.obb_overlap(c, half, heading, Vector2(st.position.x, st.position.z), st.foot, st.yaw):
-				continue
-			var friendly := st.team == team and st.is_player_building()
-			if st.smashable and not st.indestructible and not friendly:
-				# (on wheels it doesn't roll over it: it shoves it down, as
-				# _smash has it, or the route takes it round)
-				if crush and st.skind != StructureKind.RUBBLE:
-					crushed.append(st)
-				continue
-			if _squeeze_t > 0.0 and st.eid == _squeeze_eid:
-				continue
-			for part: Variant in st.nav_parts():
-				# (a hull grazing a wall isn't stopped by it: only one that
-				# would go a hand's breadth into it)
-				if part.v != Nav.SOLID or Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= HULL_GRAZE:
-					continue
-				if crush and not st.indestructible and not friendly and st.skind in [StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT, StructureKind.DOCK]:
-					crushed.append(st)
-					break
-				# A vehicle already into a solid (put down there, swung into it
-				# turning, a building gone up round it) may work its way out,
-				# or along it, so long as it gets no further in. (Moving its
-				# middle away from the solid's was all it was allowed, and a
-				# lorry with its tailboard in the corner of the FOB it had
-				# come to, its road running past the FOB, could do neither:
-				# it sat there.)
-				var old := Vector2(previous.x, previous.z)
-				var was := Defs.obb_depth(old, half, previous_yaw, part.c, part.h, part.yaw)
-				if was > HULL_GRAZE and Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= was + 0.001:
-					continue
-				_last_block = st.eid
-				position = previous
-				rotation.y = previous_yaw
-				speed = 0.0
-				yaw_rate = 0.0
-				velocity = Vector3.ZERO
-				return true
-		for st in crushed:
-			if st.smashable:
-				st.smash(self)
-			else:
-				st.take_damage(st.hp, self)
-			world.stat("smash")
-		previous = next
-		previous_yaw = heading
-	return false
-
-
-const WALLS := ["tall_wall", "house_wall", "concrete_wall"]
-
-func _smash() -> void:
-	if speed < 0.5 and weight() < 2:
-		return
-	var hs := _hull_size()
-	var half := Vector2(hs.x * 0.5, hs.z * 0.5 + 0.3)
-	var c := Vector2(position.x, position.z)
-	for st: Variant in world.structures_near(position, 5.0):
-		if st.gone or not st.smashable:
-			continue
-		if st.team == team and st.is_player_building():
-			continue
-		if Defs.obb_overlap(c, half, rotation.y, Vector2(st.position.x, st.position.z), st.foot, st.yaw):
-			if is_light() and st.skind in WALLS:
-				continue
-			st.smash(self)
-			world.stat("smash")
-			if is_light() and int(vdef.armor) == 0:
-				take_damage(15.0, null)  # a pickup doesn't ram walls for free
 
 
 func _scan() -> void:
@@ -2735,7 +2551,7 @@ func _hull_tick(dt: float, throttle: float, helm: float, carried := true) -> voi
 	# bank it just holds her there)
 	if carried and _current != Vector3.ZERO and world.nav.boat_ok(position + (through + _current) * dt):
 		through += _current
-	_move_by(through, dt)
+	hull.move_by(through, dt)
 
 
 ## The coxswain: helm and engines to take her on for `to` at `want` m/s
@@ -3568,7 +3384,7 @@ func _truck_tick(dt: float) -> void:
 		_unstick_t -= dt
 		speed = move_toward(speed, -2.6, 8.0 * dt)
 		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
-		_move_by(Defs.dir_of(rotation.y) * speed, dt)
+		hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
 		return
 	_truck_watch(dt)
 	route_i = _follow(route, route_i, dt, float(vdef.speed))
