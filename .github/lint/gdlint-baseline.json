@@ -12,8 +12,5 @@
   "scripts/game/structures/structure.gd": {
     "function-argument-name": 9,
     "function-variable-name": 21
-  },
-  "tools/showcase/building-surfaces.gd": {
-    "unparsed": 1
   }
 }

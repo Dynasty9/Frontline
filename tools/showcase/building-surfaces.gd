@@ -264,11 +264,7 @@ func _subject(kind: String) -> Node3D:
 		"church", "church_open":
 			# the parish church as the town builds it (where Structure has one);
 			# open, its roofs off, as when men are inside
-<<<<<<< HEAD
-			if (load(STRUCTURE_PATH) as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
-=======
 			if not _church_api().is_empty():
->>>>>>> claude/lint-names-1796950233
 				return _church(kind == "church")
 			return Node3D.new()
 		"roofscape":
@@ -829,7 +825,7 @@ func _church_api() -> Dictionary:
 	if ResourceLoader.exists("res://scripts/game/structures/church_model.gd"):
 		return {"script": load("res://scripts/game/structures/church_model.gd"), "tower": "TOWER", "tower_h": "TOWER_H", "chancel": "CHANCEL",
 			"porch_size": "PORCH", "walls": "walls", "porch": "porch_plan"}
-	var old: Script = load("res://scripts/game/structures/structure.gd")
+	var old: Script = load(STRUCTURE_PATH)
 	if old.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):
 		return {"script": old, "tower": "CHURCH_TOWER", "tower_h": "CHURCH_TOWER_H", "chancel": "CHURCH_CHANCEL",
 			"porch_size": "CHURCH_PORCH", "walls": "church_walls", "porch": "church_porch"}
@@ -841,12 +837,8 @@ func _church_api() -> Dictionary:
 ## and the south porch's dwarf walls.
 func _church(roofed := true) -> Node3D:
 	var root := Node3D.new()
-<<<<<<< HEAD
-	var script: Script = load(STRUCTURE_PATH)
-=======
 	var api := _church_api()
 	var script: Script = api.script
->>>>>>> claude/lint-names-1796950233
 	var consts := script.get_script_constant_map()
 	var tw: float = consts[api.tower]
 	var cl: float = consts[api.chancel]
