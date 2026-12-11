@@ -7,7 +7,10 @@ as published, and the installers: Frontline-windows-setup.exe and
 Frontline-macos.dmg. The download URLs are GitHub's fixed ones for the release's
 tag. `assets` are the zips, which is what the game's updater downloads and
 checks against these checksums; `installers` are what the website offers first,
-and releases from before the installers have none.
+and releases from before the installers have none. `patches` are the same
+zips cut into pieces (tools/patch_pack.mjs: a manifest and a pack for each
+platform), from which the updater fetches only what a player's copy lacks; a
+platform whose pieces weren't built has none, and its players get the zip.
 """
 
 import hashlib
@@ -29,7 +32,7 @@ def main() -> None:
     def download(name: str) -> dict:
         path = os.path.join(build_dir, name)
         with open(path, "rb") as f:
-            digest = hashlib.sha256(f.read()).hexdigest()
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
         return {
             "name": name,
             "url": f"https://github.com/{repo}/releases/download/{tag}/{name}",
@@ -38,6 +41,11 @@ def main() -> None:
         }
 
     assets = {p: download(f"Frontline-{p}.zip") for p in PLATFORMS}
+    patches = {
+        p: {"manifest": download(f"Frontline-{p}.manifest.json"), "pack": download(f"Frontline-{p}.pack")}
+        for p in PLATFORMS
+        if all(os.path.exists(os.path.join(build_dir, f"Frontline-{p}.{part}")) for part in ("manifest.json", "pack"))
+    }
     installers = {p: download(name) for p, name in INSTALLERS.items() if os.path.exists(os.path.join(build_dir, name))}
     json.dump(
         {
@@ -48,6 +56,7 @@ def main() -> None:
             "url": f"https://github.com/{repo}/releases/tag/{tag}",
             "assets": assets,
             "installers": installers,
+            "patches": patches,
         },
         sys.stdout,
         indent=2,

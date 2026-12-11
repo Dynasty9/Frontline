@@ -40,7 +40,8 @@ tests/                         the tests (Node, no dependencies): unit/ logic ch
                                scenes that check themselves, the rest drive the game through its test port (lib/game.mjs)
 scripts/autoload/online.gd     the matchmaker client: battle list, Find Match, hole punching, LAN beacons, optional account
 scripts/autoload/links.gd      frontline:// links from the website: registering the scheme, handing a link to a running copy
-scripts/autoload/updater.gd    the game's version, and updating itself to the latest release
+scripts/autoload/updater.gd    the game's version, and updating itself to the latest release: by patch (update_patch.gd, from the
+                               pieces tools/patch_pack.mjs cuts every release into), else the whole download
 scripts/autoload/errors.gd     error reports from release builds (and crashes, at the next launch) to the matchmaker
 changelog/                     one entry per change, filed under its version at release; CHANGELOG.md is generated
 matchmaker/                    the matchmaking service (Node, no runtime dependencies; deployed on Railway, accounts via Supabase)

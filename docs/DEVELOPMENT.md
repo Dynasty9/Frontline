@@ -963,7 +963,23 @@ aside and puts the new one in its place, then offers a restart (the old file is 
 it does the same with the whole app: the new `Frontline.app` is unpacked beside the old one, the folders are
 swapped, and the restart goes through `open -n`. Where it can't (a folder it can't write to, or a Mac app run
 straight from Downloads, which macOS runs from a read-only copy), the menu links to the website instead.
-`--platform-test` checks the installing, both ways, on any system. To try an update from source without touching
+`--platform-test` checks the installing, both ways, on any system.
+
+An update is a patch whenever it can be (`scripts/autoload/update_patch.gd`). Every release also publishes each
+platform's zip cut into pieces, `Frontline-<platform>.manifest.json` and `Frontline-<platform>.pack`
+(`tools/patch_pack.mjs`, run by the release workflow; `release.json` lists them under `patches`). The pieces are cut
+where the content says (a rolling hash), so a game that grew in one place still shares everything else with the
+release before. The updater reads the manifest of the release it is and of the one it wants, checks its own files
+against the first (SHA-256), copies the pieces it has from disk and fetches the others out of the pack with ranged
+requests, then puts them together into a zip like the release's own, checks every file against the new manifest, and
+installs that as it would the download. From v2.5.0 to v2.6.0 that was 10 MB in 7 requests rather than 358 MB. Any
+release with a manifest patches to any later one; nothing is built per pair of versions. It takes the whole zip
+instead when the release it is has no manifest (those from before patches), its files aren't the released ones, the
+patch would be nearly as big as the download, a request fails or a rebuilt file's checksum is wrong.
+`FL_DEBUG_ONLINE=1` prints which it did and how much it fetched, `--update-whole` never patches, and
+`node tools/patch_pack.mjs compare OLD_MANIFEST NEW_MANIFEST` says what an update between two releases fetches (the
+Release run's summary shows it for the release before). `tests/update-patch.test.mjs` has the game go through whole
+updates against a local stand-in for GitHub. To try an update from source without touching
 Godot itself: `--game-version=0.0.1` pretends to be an old release, `--update-target=PATH` swaps a stand-in
 file instead of the running executable, and `--update-api=URL` reads the release from elsewhere (a local JSON file
 with a higher `tag_name`). `--menu-update=0.1.2,ready` shows the notice for screenshots (`available`, `downloading`,
