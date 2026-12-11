@@ -95,12 +95,12 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		var glass := 0 if burnt else 1
 		# --- missiles, each in the conversion its old helper takes ---------------
 		# VmPlane.missile (2.85 m Sidewinder on its rail)
-		var L := 2.85
+		var length := 2.85
 		var r := 0.064
 		var k := kit(burnt)
-		VehicleAircraft.missile(k, k.root, Vector3.ZERO, L * 0.97, r, GREY, VehicleAircraft.seeker(L * 0.1, r * 0.42),
-			[VehicleAircraft.fin_set(-0.37 * L, -0.29 * L, r * 1.6), VehicleAircraft.fin_set(0.375 * L, 0.485 * L, r * 2.5)],
-			Vector2(-0.3 * L, 0.08), Vector3(0.07, 0.07, L * 0.6), 0.05 * L)
+		VehicleAircraft.missile(k, k.root, Vector3.ZERO, length * 0.97, r, GREY, VehicleAircraft.seeker(length * 0.1, r * 0.42),
+			[VehicleAircraft.fin_set(-0.37 * length, -0.29 * length, r * 1.6), VehicleAircraft.fin_set(0.375 * length, 0.485 * length, r * 2.5)],
+			Vector2(-0.3 * length, 0.08), Vector3(0.07, 0.07, length * 0.6), 0.05 * length)
 		assert(glass_count(k) == glass, "missile seeker glass follows the wreck state")
 		check_part(k, env(Vector3(-0.1626, -0.1626, -1.4078), Vector3(0.1626, 0.1626, 1.3823)), "plane missile")
 		# VmFighter._aim9x
@@ -116,19 +116,19 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		assert(glass_count(k) == 0)
 		check_part(k, env(Vector3(-0.1619, -0.1619, -1.83), Vector3(0.1619, 0.1619, 1.83)), "aim120")
 		# VmHeli._missile (a Hellfire): a lighter blunt cone, tail fins only
-		L = 1.62
+		length = 1.62
 		r = 0.085
 		k = kit(burnt)
-		VehicleAircraft.missile(k, k.root, Vector3.ZERO, L * 0.94, r, DRAB, VehicleAircraft.cone(L * 0.14),
-			[VehicleAircraft.fin_set(0.34 * L, 0.46 * L, r * 0.7)], Vector2.ZERO, Vector3.ZERO, 0.0, "paint", DRAB.lightened(0.15))
+		VehicleAircraft.missile(k, k.root, Vector3.ZERO, length * 0.94, r, DRAB, VehicleAircraft.cone(length * 0.14),
+			[VehicleAircraft.fin_set(0.34 * length, 0.46 * length, r * 0.7)], Vector2.ZERO, Vector3.ZERO, 0.0, "paint", DRAB.lightened(0.15))
 		assert(glass_count(k) == 0)
 		check_part(k, env(Vector3(-0.1064, -0.1064, -0.7776), Vector3(0.1064, 0.1064, 0.7614)), "heli missile")
 		# VmPlane.agm (a Maverick on its adapter rail): long low wings
-		L = 2.49
+		length = 2.49
 		r = 0.152
 		k = kit(burnt)
-		VehicleAircraft.missile(k, k.root, Vector3.ZERO, L, r, GREY, VehicleAircraft.seeker(L * 0.1, r * 0.62),
-			[VehicleAircraft.fin_set(-0.09 * L, 0.33 * L, r * 0.8), VehicleAircraft.fin_set(0.4 * L, 0.5 * L, r)], Vector2.ZERO, Vector3(0.08, 0.06, L * 0.5), 0.0)
+		VehicleAircraft.missile(k, k.root, Vector3.ZERO, length, r, GREY, VehicleAircraft.seeker(length * 0.1, r * 0.62),
+			[VehicleAircraft.fin_set(-0.09 * length, 0.33 * length, r * 0.8), VehicleAircraft.fin_set(0.4 * length, 0.5 * length, r)], Vector2.ZERO, Vector3(0.08, 0.06, length * 0.5), 0.0)
 		assert(glass_count(k) == glass)
 		check_part(k, env(Vector3(-0.2192, -0.2192, -1.2457), Vector3(0.2192, 0.2192, 1.245)), "agm")
 		# VmAttack._falchion: the centre moved to the old body's middle, so
@@ -140,12 +140,12 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		check_part(k, env(Vector3(-0.1083, -0.1083, -1.4193), Vector3(0.1083, 0.134, 1.5)), "falchion")
 		# --- store pods ----------------------------------------------------------
 		# VmAttack._sniper (2.39 m, r 0.16, on its adapter)
-		L = 2.39
+		length = 2.39
 		r = 0.16
-		var st := [[-0.5 * L, 0, r * 0.2, r * 0.2, r * 0.2], [-0.47 * L, 0, r * 0.72, r * 0.72, r * 0.72], [-0.42 * L, 0, r * 0.95, r * 0.95, r * 0.95],
-			[-0.36 * L, 0, r, r, r], [0.3 * L, 0, r, r, r], [0.45 * L, 0, r * 0.8, r * 0.8, r * 0.8], [0.5 * L, 0, r * 0.45, r * 0.45, r * 0.45]]
+		var st := [[-0.5 * length, 0, r * 0.2, r * 0.2, r * 0.2], [-0.47 * length, 0, r * 0.72, r * 0.72, r * 0.72], [-0.42 * length, 0, r * 0.95, r * 0.95, r * 0.95],
+			[-0.36 * length, 0, r, r, r], [0.3 * length, 0, r, r, r], [0.45 * length, 0, r * 0.8, r * 0.8, r * 0.8], [0.5 * length, 0, r * 0.45, r * 0.45, r * 0.45]]
 		k = kit(burnt)
-		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "paint", GREY, [-0.36 * L], VehicleAircraft.POD_TARGETING, 0, [], Vector3(0.1, 0.08, L * 0.5))
+		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "paint", GREY, [-0.36 * length], VehicleAircraft.POD_TARGETING, 0, [], Vector3(0.1, 0.08, length * 0.5))
 		assert(glass_count(k) == glass, "targeting window glass follows the wreck state")
 		check_part(k, env(Vector3(-0.1632, -0.1632, -1.195), Vector3(0.1632, 0.23, 1.195)), "attack sniper")
 		# VmFighter._sniper: the faceted head ahead of -0.85, no adapter (lugs show)
@@ -157,11 +157,11 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		assert(glass_count(k) == glass)
 		check_part(k, env(Vector3(-0.15, -0.1605, -1.19), Vector3(0.15, 0.1462, 1.2), 0.008, 0.04), "fighter sniper")
 		# VmAttack._ecm_pod (ALQ-131: deep and narrow, bay seams, adapter)
-		L = 2.84
-		st = [[-0.5 * L, 0, 0.05, 0.08, 0.1, 2, 2], [-0.46 * L, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [-0.4 * L, 0, 0.14, 0.22, 0.26, 2.6, 2.6],
-			[0.38 * L, 0, 0.14, 0.22, 0.26, 2.6, 2.6], [0.46 * L, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [0.5 * L, 0, 0.05, 0.08, 0.1, 2, 2]]
+		length = 2.84
+		st = [[-0.5 * length, 0, 0.05, 0.08, 0.1, 2, 2], [-0.46 * length, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [-0.4 * length, 0, 0.14, 0.22, 0.26, 2.6, 2.6],
+			[0.38 * length, 0, 0.14, 0.22, 0.26, 2.6, 2.6], [0.46 * length, 0, 0.11, 0.17, 0.21, 2.2, 2.2], [0.5 * length, 0, 0.05, 0.08, 0.1, 2, 2]]
 		k = kit(burnt)
-		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "paint", LIGHT, [-0.4 * L, -0.15 * L, 0.15 * L, 0.38 * L], VehicleAircraft.POD_ECM, 0, [], Vector3(0.1, 0.08, L * 0.4))
+		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "paint", LIGHT, [-0.4 * length, -0.15 * length, 0.15 * length, 0.38 * length], VehicleAircraft.POD_ECM, 0, [], Vector3(0.1, 0.08, length * 0.4))
 		check_part(k, env(Vector3(-0.15, -0.27, -1.42), Vector3(0.15, 0.29, 1.42)), "alq131")
 		# VmFighter._alq184: radome joints at both ends, antenna fairings under
 		r = 0.17
@@ -171,12 +171,12 @@ func test_aircraft_stores_engine_faces_pylons_and_hub_caps_fold_keep_their() -> 
 		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "paint", LIGHT, [-1.45, 1.45], VehicleAircraft.POD_ECM, 0, [-1.1, 1.1])
 		check_part(k, env(Vector3(-0.17, -0.224, -1.95), Vector3(0.17, 0.1717, 1.95), 0.006, 0.04), "alq184")
 		# VmPlane.drop_tank (4.6 m, r 0.35): three tail fins, the barrel's seams
-		L = 4.6
+		length = 4.6
 		r = 0.35
-		st = [[-0.5 * L, 0, 0, 0, 0], [-0.42 * L, 0, r * 0.5, r * 0.5, r * 0.5], [-0.25 * L, 0, r * 0.92, r * 0.92, r * 0.92], [-0.05 * L, 0, r, r, r],
-			[0.15 * L, 0, r, r, r], [0.35 * L, 0, r * 0.75, r * 0.75, r * 0.75], [0.5 * L, 0, r * 0.1, r * 0.1, r * 0.1]]
+		st = [[-0.5 * length, 0, 0, 0, 0], [-0.42 * length, 0, r * 0.5, r * 0.5, r * 0.5], [-0.25 * length, 0, r * 0.92, r * 0.92, r * 0.92], [-0.05 * length, 0, r, r, r],
+			[0.15 * length, 0, r, r, r], [0.35 * length, 0, r * 0.75, r * 0.75, r * 0.75], [0.5 * length, 0, r * 0.1, r * 0.1, r * 0.1]]
 		k = kit(burnt)
-		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "aircraft", GREY, [-0.05 * L, 0.15 * L], VehicleAircraft.POD_TANK, 3)
+		VehicleAircraft.pod(k, k.root, Vector3.ZERO, st, "aircraft", GREY, [-0.05 * length, 0.15 * length], VehicleAircraft.POD_TANK, 3)
 		check_part(k, env(Vector3(-0.4411, -0.5075, -2.3), Vector3(0.4411, 0.35, 2.3), 0.006, 0.04), "drop tank")
 		# VmCore._fuel_tank (the Black Hawk's 230-gallon tank on its adapter)
 		k = kit(burnt)

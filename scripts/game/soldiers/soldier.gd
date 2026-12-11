@@ -4746,9 +4746,9 @@ func _descend_tick(dt: float) -> bool:
 		position.y = world.ground_y(position)
 		return false
 	_down_t -= dt
-	var T := Vantage.climb_time(st) / Vantage.DOWN_FASTER
+	var t_total := Vantage.climb_time(st) / Vantage.DOWN_FASTER
 	if _down_t > 0.0:
-		_climb_pose(st, _down_t / T, _down_i)
+		_climb_pose(st, _down_t / t_total, _down_i)
 		return true
 	_down = null
 	base_y = 0.0
@@ -5140,10 +5140,10 @@ var _corpse_t := 0.0
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("soldiers", _t0)
+		world.vp("soldiers", t0)
 
 
 ## How much larger a man is drawn this far from the camera (VIEW_GROW).

@@ -867,10 +867,10 @@ var _later: Array = []  # [when, event, bus]: bursts still waiting for their rou
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("fx", _t0)
+		world.vp("fx", t0)
 
 
 func _view_process(dt: float) -> void:

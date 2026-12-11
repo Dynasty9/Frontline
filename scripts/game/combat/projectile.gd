@@ -652,11 +652,11 @@ func lure(at: Vector3) -> void:
 ## 200, a SAM truck's 420: AirDefence.MISSILES), `flares` how many salvoes of
 ## decoy flares it carries, `abort` the share of its hp below which it breaks
 ## off its run and goes home (0: it presses on until it's shot down).
-func mark_air_target(hp_: float, flares := 0, abort := 0.5) -> void:
-	if not srv or hp_ <= 0.0:
+func mark_air_target(hp_frac: float, flares := 0, abort := 0.5) -> void:
+	if not srv or hp_frac <= 0.0:
 		return
-	air_hp = hp_
-	air_max = hp_
+	air_hp = hp_frac
+	air_max = hp_frac
 	air_abort = abort
 	flares_left = flares
 	var ad := AirDefence.of(world)
@@ -810,10 +810,10 @@ func _read_flight() -> void:
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("projectiles", _t0)
+		world.vp("projectiles", t0)
 
 
 func _view_process(dt: float) -> void:

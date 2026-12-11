@@ -658,11 +658,11 @@ func _house(w: float, d: float, color: int, flat: bool, roofed := true, ruined :
 		[Vector3(-w * 0.5, 0, 0), d - 0.4, PI * 0.5], [Vector3(w * 0.5, 0, 0), d - 0.4, PI * 0.5]]
 	for si in 4:
 		var s: Array = sides[si]
-		var L: float = s[1]
-		var segs := maxi(1, int(round(L / 2.8)))
-		var seg_len := L / segs
+		var length: float = s[1]
+		var segs := maxi(1, int(round(length / 2.8)))
+		var seg_len := length / segs
 		for k in segs:
-			var off := (k + 0.5) * seg_len - L * 0.5
+			var off := (k + 0.5) * seg_len - length * 0.5
 			var lp: Vector3 = s[0] + (Vector3(off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, off))
 			var yaw: float = s[2] + (PI if si == 0 or si == 2 else 0.0)
 			var variant := 0
@@ -713,11 +713,11 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 	var walls: Array = []  # [local position, yaw, length, variant]
 	for si in 4:
 		var s: Array = sides[si]
-		var L: float = s[1]
-		var segs := maxi(1, int(round(L / 2.8)))
-		var seg_len := L / segs
+		var length: float = s[1]
+		var segs := maxi(1, int(round(length / 2.8)))
+		var seg_len := length / segs
 		for k in segs:
-			var off := (k + 0.5) * seg_len - L * 0.5
+			var off := (k + 0.5) * seg_len - length * 0.5
 			var lp: Vector3 = s[0] + (Vector3(off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, off))
 			if si == 1 and k >= k0 and k < k0 + n:
 				lp.z += wd
@@ -747,10 +747,10 @@ func _plan_house(w: float, d: float, color: int, flat: bool, storeys: int, wing:
 		for e in 2:
 			var flush := (e == 0 and k0 == 0) or (e == 1 and k0 + n == bays)
 			var z0 := d * 0.5 - 0.2 if flush else d * 0.5 + 0.2
-			var L := d * 0.5 + wd - 0.2 - z0
-			var segs := maxi(1, int(round(L / 2.8)))
+			var length := d * 0.5 + wd - 0.2 - z0
+			var segs := maxi(1, int(round(length / 2.8)))
 			for k in segs:
-				walls.append([Vector3(x0 if e == 0 else x1, 0, z0 + (k + 0.5) * L / segs), PI * 0.5 + (PI if e == 0 else 0.0), L / segs, 1 if (k + e) % 2 == 0 and L / segs > 2.0 else 0])
+				walls.append([Vector3(x0 if e == 0 else x1, 0, z0 + (k + 0.5) * length / segs), PI * 0.5 + (PI if e == 0 else 0.0), length / segs, 1 if (k + e) % 2 == 0 and length / segs > 2.0 else 0])
 		var wc := Vector3((x0 + x1) * 0.5, 0, d * 0.5 + wd * 0.5)
 		var wf := Structure.preview_model("floor", -1, 0, Vector3(x1 - x0, 0.06, wd), false, 8)
 		wf.position = wc

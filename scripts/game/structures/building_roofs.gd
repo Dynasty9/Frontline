@@ -30,16 +30,16 @@ const MORTAR := Color(0.66, 0.64, 0.6)
 ##   weeds                      a generator: grass grows in the gutters (BuildingWeathering.gutter_weeds)
 ##   wall_face                  half-depth to the walls' outer faces
 ##   gable_inset                how far in from x = ±L/2 the gables stand (0.12)
-static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float, overhang: float, covering: String, col: Color, opts := {}) -> float:
+static func gable(k: BuildingKit, length: float, width: float, eave: float, pitch: float, overhang: float, covering: String, col: Color, opts := {}) -> float:
 	var t := deg_to_rad(pitch)
 	var tn := tan(t)
-	var face: float = opts.get("wall_face", W * 0.5)
+	var face: float = opts.get("wall_face", width * 0.5)
 	var ov := overhang
 	var kind := BuildingMaterials.surface(covering)
 	var th: float = BuildingMaterials.value(covering, "thickness", 0.09)
 	var trim_col: Color = opts.get("trim", Color(0.3, 0.24, 0.18))
 	var trim_kind: String = BuildingMaterials.trim(covering)
-	var run := L + ov * 2.0
+	var run := length + ov * 2.0
 	var reach := face + ov  # ridge to the eave's edge, level
 	var lift := th * 0.5 / cos(t)  # the covering's middle above its underside, straight up
 	var edge := eave - ov * tn  # the underside at the eave's edge
@@ -58,7 +58,7 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 	var gm: String = opts.get("gable_material", "plaster")
 	var gc: Color = opts.get("gable_col", BuildingMaterials.color(gm))
 	for e: float in [-1.0, 1.0]:
-		k.prism(Vector3(face * 2.0, face * tn, 0.25), Vector3(e * (L * 0.5 - gi), eave + face * tn * 0.5 - 0.005, 0), BuildingMaterials.surface(gm), gc, Vector3(0, PI * 0.5, 0))
+		k.prism(Vector3(face * 2.0, face * tn, 0.25), Vector3(e * (length * 0.5 - gi), eave + face * tn * 0.5 - 0.005, 0), BuildingMaterials.surface(gm), gc, Vector3(0, PI * 0.5, 0))
 	# a tiled roof's verges: the tiles run on past the barge boards up each
 	# gable, bedded on mortar that shows as a pale line under their edge
 	var eaves: String = BuildingMaterials.value(covering, "eaves", "fascia")
@@ -109,11 +109,11 @@ static func gable(k: BuildingKit, L: float, W: float, eave: float, pitch: float,
 ## (none, a pyramid, over a square house), the ends triangles; round tiles over
 ## the hips and the ridge, a fascia, gutters and downpipes all round. Returns
 ## the covering's rise above the eaves. opts as for gable() (no gables).
-static func hip(k: BuildingKit, L: float, W: float, eave: float, pitch: float, overhang: float, covering: String, col: Color, opts := {}) -> float:
+static func hip(k: BuildingKit, length: float, width: float, eave: float, pitch: float, overhang: float, covering: String, col: Color, opts := {}) -> float:
 	var t := deg_to_rad(pitch)
 	var tn := tan(t)
-	var fz: float = opts.get("wall_face", W * 0.5)
-	var fx: float = maxf(opts.get("wall_face_x", L * 0.5), fz)
+	var fz: float = opts.get("wall_face", width * 0.5)
+	var fx: float = maxf(opts.get("wall_face_x", length * 0.5), fz)
 	var ov := overhang
 	var kind := BuildingMaterials.surface(covering)
 	var th: float = BuildingMaterials.value(covering, "thickness", 0.09)
@@ -255,40 +255,40 @@ static func _laps(k: BuildingKit, run: float, slope: float, c: Vector3, ang: flo
 ##   scuppers       how many (2)                        wall_face  half-depth to the walls' faces (W/2 + 0.2)
 ##   hatch          a roof hatch
 ##   deck           what the deck is covered in, its colour (BuildingMaterials.deck_color; the bare deck)
-static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> void:
+static func flat(k: BuildingKit, length: float, width: float, y: float, opts := {}) -> void:
 	var material: String = opts.get("material", "plaster")
 	var col: Color = opts.get("col", BuildingMaterials.color(material))
 	var deck: Color = opts.get("deck", BuildingMaterials.color("roof_concrete"))
-	k.box(Vector3(L + 0.1, 0.2, W + 0.1), Vector3(0, y + 0.1, 0), "roof_concrete", deck)
+	k.box(Vector3(length + 0.1, 0.2, width + 0.1), Vector3(0, y + 0.1, 0), "roof_concrete", deck)
 	var ph: float = opts.get("parapet", 0.55)
 	if ph <= 0.0:
-		k.plate(Vector3(L + 0.16, 0.07, W + 0.16), Vector3(0, y + 0.22, 0), "concrete", Color(0.5, 0.49, 0.46), Vector3.ZERO, true)
+		k.plate(Vector3(length + 0.16, 0.07, width + 0.16), Vector3(0, y + 0.22, 0), "concrete", Color(0.5, 0.49, 0.46), Vector3.ZERO, true)
 		return
 	var pt := 0.18
 	var wk := BuildingMaterials.surface(material)
 	for e: float in [-1.0, 1.0]:
-		k.box(Vector3(L + 0.1, ph, pt), Vector3(0, y + 0.2 + ph * 0.5 - 0.005, e * (W * 0.5 - 0.04)), wk, col)
-		k.box(Vector3(pt, ph, W + 0.1), Vector3(e * (L * 0.5 - 0.04), y + 0.2 + ph * 0.5 - 0.005, 0), wk, col)
+		k.box(Vector3(length + 0.1, ph, pt), Vector3(0, y + 0.2 + ph * 0.5 - 0.005, e * (width * 0.5 - 0.04)), wk, col)
+		k.box(Vector3(pt, ph, width + 0.1), Vector3(e * (length * 0.5 - 0.04), y + 0.2 + ph * 0.5 - 0.005, 0), wk, col)
 	var top := y + 0.2 + ph - 0.005
 	for e: float in [-1.0, 1.0]:
-		BuildingWalls.coping(k.at_point(Vector3(0, 0, e * (W * 0.5 - 0.04))), L + 0.1, pt, top, material, col)
-		BuildingWalls.coping(k.at_point(Vector3(e * (L * 0.5 - 0.04), 0, 0), Vector3(0, PI * 0.5, 0)), W - 0.26, pt, top, material, col)
+		BuildingWalls.coping(k.at_point(Vector3(0, 0, e * (width * 0.5 - 0.04))), length + 0.1, pt, top, material, col)
+		BuildingWalls.coping(k.at_point(Vector3(e * (length * 0.5 - 0.04), 0, 0), Vector3(0, PI * 0.5, 0)), width - 0.26, pt, top, material, col)
 	var n: int = opts.get("scuppers", 2)
-	var face: float = opts.get("wall_face", W * 0.5 + 0.2)
+	var face: float = opts.get("wall_face", width * 0.5 + 0.2)
 	for i in n:
-		var x := (-0.5 + (i + 0.5) / n) * L * 0.8
-		var sz := W * 0.5 + 0.08
+		var x := (-0.5 + (i + 0.5) / n) * length * 0.8
+		var sz := width * 0.5 + 0.08
 		k.plate(Vector3(0.16, 0.09, 0.42), Vector3(x, y + 0.26, sz), "paint", BuildingFittings.IRON, Vector3(-0.08, 0, 0), true)
 		if i == 0:
 			BuildingFittings.hopper(k, Vector3(x, y + 0.02, face + 0.17))
 			BuildingFittings.downpipe(k, Vector3(x, y - 0.18, face + 0.12), Vector3(x, 0.12, face + 0.06))
 	if opts.get("hatch", false):
-		var hp := Vector3(L * 0.3, y + 0.2, -W * 0.25)
+		var hp := Vector3(length * 0.3, y + 0.2, -width * 0.25)
 		k.box(Vector3(0.8, 0.28, 0.8), hp + Vector3(0, 0.14, 0), wk, col)
 		k.plate(Vector3(0.88, 0.04, 0.88), hp + Vector3(0, 0.3, 0), "metal_dark", Color(0.3, 0.32, 0.3), Vector3.ZERO, true)
 	var wear: RandomNumberGenerator = opts.get("wear", null)
 	if wear != null:
-		flat_wear(k, L - 0.26, W - 0.26, y + 0.2, wear, deck)
+		flat_wear(k, length - 0.26, width - 0.26, y + 0.2, wear, deck)
 
 
 ## Years on a flat roof `L` by `W` inside its parapets, its deck at `y`: dark
@@ -300,14 +300,14 @@ static func flat(k: BuildingKit, L: float, W: float, y: float, opts := {}) -> vo
 ## are of the same stuff, newer. `vents`: the odd vent pipe through it (a roof
 ## whose plant is laid out by its builder has its own); `surface` the deck's
 ## (a felted roof's stains are felt).
-static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true, surface := "roof_concrete", tide := false) -> void:
+static func flat_wear(k: BuildingKit, span: float, wide: float, y: float, rng: RandomNumberGenerator, cover := Color(0.52, 0.5, 0.47), vents := true, surface := "roof_concrete", tide := false) -> void:
 	# the deck as a face: x along, face y toward -z, out of it up
 	var deck := k.at_point(Vector3(0, y, 0), Vector3(-PI * 0.5, 0, 0))
 	var tint := Mats.tint_for(surface, cover)
 	var white := func(_p: Vector2) -> Color: return tint
 	for i in rng.randi_range(1, 3):
 		var r := rng.randf_range(0.6, 1.4)
-		var c := Vector2(rng.randf_range(-L * 0.5 + r, L * 0.5 - r), rng.randf_range(-W * 0.5 + r, W * 0.5 - r))
+		var c := Vector2(rng.randf_range(-span * 0.5 + r, span * 0.5 - r), rng.randf_range(-wide * 0.5 + r, wide * 0.5 - r))
 		var ph := rng.randf() * TAU
 		var tone: Color = Color(0.5, 0.5, 0.48) if rng.randf() < 0.6 else Color(0.52, 0.6, 0.4)
 		# (on a membrane, grey-brown silt rather than algae)
@@ -335,14 +335,14 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 		BuildingWeathering.stain(deck, Rect2(c - Vector2(r, r * 0.8), Vector2(r * 2.0, r * 1.6)), surface, white, tone, band, 18 if tide else 11, 15 if tide else 11)
 	for i in rng.randi_range(0, 2):
 		var s := Vector2(rng.randf_range(0.8, 2.0), rng.randf_range(0.6, 1.4))
-		var p := Vector3(rng.randf_range(-L * 0.5 + s.x * 0.6, L * 0.5 - s.x * 0.6), 0.004 + i * 0.002, rng.randf_range(-W * 0.5 + s.y * 0.6, W * 0.5 - s.y * 0.6))
+		var p := Vector3(rng.randf_range(-span * 0.5 + s.x * 0.6, span * 0.5 - s.x * 0.6), 0.004 + i * 0.002, rng.randf_range(-wide * 0.5 + s.y * 0.6, wide * 0.5 - s.y * 0.6))
 		k.plate(Vector3(s.x, 0.006, s.y), Vector3(p.x, y + p.y, p.z), surface, cover.darkened(0.3).lightened(rng.randf_range(0.0, 0.2)), Vector3(0, rng.randf_range(-0.08, 0.08) + (PI * 0.5 if rng.randf() < 0.3 else 0.0), 0))
 	if rng.randf() < 0.6:
 		# moss along the foot of one parapet
-		var along := L if rng.randf() < 0.5 else W
-		var turn := 0.0 if along == L else PI * 0.5
+		var along := span if rng.randf() < 0.5 else wide
+		var turn := 0.0 if along == span else PI * 0.5
 		var e := 1.0 if rng.randf() < 0.5 else -1.0
-		var off := (W if along == L else L) * 0.5
+		var off := (wide if along == span else span) * 0.5
 		var moss := deck.at_point(Vector3(0, 0, 0), Vector3(0, 0, turn))
 		var lo := rng.randf_range(-0.4, 0.1) * along
 		var hi := lo + rng.randf_range(0.3, 0.6) * along
@@ -352,7 +352,7 @@ static func flat_wear(k: BuildingKit, L: float, W: float, y: float, rng: RandomN
 	if not vents:
 		return
 	for i in rng.randi_range(0, 2):
-		BuildingFittings.flue(k, Vector3(rng.randf_range(-L * 0.4, L * 0.4), y, rng.randf_range(-W * 0.4, W * 0.4)), 0.05, rng.randf_range(0.4, 0.7))
+		BuildingFittings.flue(k, Vector3(rng.randf_range(-span * 0.4, span * 0.4), y, rng.randf_range(-wide * 0.4, wide * 0.4)), 0.05, rng.randf_range(0.4, 0.7))
 
 
 ## A single-pitch roof centred on the kit's origin, `width` along x and
@@ -389,11 +389,11 @@ static func canopy(k: BuildingKit, width: float, depth: float, covering: String,
 ## How high the sheet of a run of north lights (as `sawtooth` lays them,
 ## centred on x = 0) stands over the roof under it at `x`: up each tooth's
 ## slope, nothing in the valleys between.
-static func sawtooth_rise(L: float, teeth: int, rise: float, x: float) -> float:
-	var p := L / teeth
+static func sawtooth_rise(length: float, teeth: int, rise: float, x: float) -> float:
+	var p := length / teeth
 	var sl := p * 0.78
-	var u := fposmod(x + L * 0.5, p)
-	if x < -L * 0.5 or x > L * 0.5 or u > sl:
+	var u := fposmod(x + length * 0.5, p)
+	if x < -length * 0.5 or x > length * 0.5 or u > sl:
 		return 0.0
 	return rise * u / sl
 
@@ -401,32 +401,32 @@ static func sawtooth_rise(L: float, teeth: int, rise: float, x: float) -> float:
 ## A run of north lights over a roof whose top is at the kit's origin, `L`
 ## along x and `W` across: each tooth a sheeted slope up to a glazed upright
 ## face, triangular ends, a valley gutter between teeth.
-static func sawtooth(k: BuildingKit, L: float, W: float, teeth: int, rise: float, covering: String, col: Color, frame_col := Color(0.3, 0.32, 0.3), lit := false) -> void:
-	var p := L / teeth
+static func sawtooth(k: BuildingKit, span: float, width: float, teeth: int, rise: float, covering: String, col: Color, frame_col := Color(0.3, 0.32, 0.3), lit := false) -> void:
+	var p := span / teeth
 	var sl := p * 0.78
 	var kind := BuildingMaterials.surface(covering)
 	var ang := atan2(rise, sl)
 	for i in teeth:
-		var x0 := -L * 0.5 + i * p
+		var x0 := -span * 0.5 + i * p
 		var ln := Vector2(sl, rise).length()
-		k.box(Vector3(ln, 0.04, W), Vector3(x0 + sl * 0.5, rise * 0.5 + 0.02, 0), kind, col, Vector3(0, 0, ang))
+		k.box(Vector3(ln, 0.04, width), Vector3(x0 + sl * 0.5, rise * 0.5 + 0.02, 0), kind, col, Vector3(0, 0, ang))
 		if BuildingMaterials.value(covering, "laps", 0.0) > 0.0:
-			for j in int(W / 0.95):
-				var z := -W * 0.5 + (j + 1) * W / (int(W / 0.95) + 1)
+			for j in int(width / 0.95):
+				var z := -width * 0.5 + (j + 1) * width / (int(width / 0.95) + 1)
 				k.plate(Vector3(ln, 0.012, 0.03), Vector3(x0 + sl * 0.5 - sin(ang) * 0.025, rise * 0.5 + 0.02 + cos(ang) * 0.025, z), "plain_dark", col.darkened(0.3), Vector3(0, 0, ang))
 		var tri := PackedVector2Array([Vector2(0, 0), Vector2(sl, 0), Vector2(sl, rise)])
 		for e: float in [-1.0, 1.0]:
-			k.part(BuildingKit.extrusion("tooth|%.2f|%.2f" % [sl, rise], tri, 0.06), kind, Transform3D(Basis.IDENTITY, Vector3(x0, 0, e * (W * 0.5 - 0.03))), col.darkened(0.08))
+			k.part(BuildingKit.extrusion("tooth|%.2f|%.2f" % [sl, rise], tri, 0.06), kind, Transform3D(Basis.IDENTITY, Vector3(x0, 0, e * (width * 0.5 - 0.03))), col.darkened(0.08))
 		# the glazed face, its bars and rails
 		var gx := x0 + sl
-		k.plate(Vector3(0.012, rise - 0.08, W - 0.1), Vector3(gx + 0.01, rise * 0.5, 0), "window_lit" if lit else "glass", BuildingOpenings.GLASS)
-		k.part(BuildingKit.shape("northlight|%.2f|%.2f" % [rise, W], func() -> Array:
+		k.plate(Vector3(0.012, rise - 0.08, width - 0.1), Vector3(gx + 0.01, rise * 0.5, 0), "window_lit" if lit else "glass", BuildingOpenings.GLASS)
+		k.part(BuildingKit.shape("northlight|%.2f|%.2f" % [rise, width], func() -> Array:
 			var out: Array = []
 			for sy: float in [0.03, rise - 0.03]:
-				out.append(BuildingKit.piece(Vector3(0.07, 0.06, W), Vector3(0, sy, 0)))
-			var bars := maxi(2, int(W / 1.1))
+				out.append(BuildingKit.piece(Vector3(0.07, 0.06, width), Vector3(0, sy, 0)))
+			var bars := maxi(2, int(width / 1.1))
 			for j in bars + 1:
-				out.append(BuildingKit.piece(Vector3(0.05, rise - 0.08, 0.04), Vector3(0, rise * 0.5, -W * 0.5 + 0.05 + j * (W - 0.1) / bars)))
+				out.append(BuildingKit.piece(Vector3(0.05, rise - 0.08, 0.04), Vector3(0, rise * 0.5, -width * 0.5 + 0.05 + j * (width - 0.1) / bars)))
 			return out), "metal_dark", Transform3D(Basis.IDENTITY, Vector3(gx + 0.02, 0, 0)), frame_col)
 		if i < teeth - 1:
-			k.plate(Vector3(p - sl, 0.06, W), Vector3(gx + (p - sl) * 0.5, 0.03, 0), "steel", col.darkened(0.25))
+			k.plate(Vector3(p - sl, 0.06, width), Vector3(gx + (p - sl) * 0.5, 0.03, 0), "steel", col.darkened(0.25))
