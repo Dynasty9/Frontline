@@ -195,7 +195,7 @@ func _process(dt: float) -> void:
 		phase_label = "CRUISE"
 	else:
 		phase_label = "HOVER"
-	helicopter._lift_tick(dt)
+	helicopter.troop_lift.tick(dt)
 	helicopter._view_process(dt)
 	_trail_t -= dt
 	if _trail_t <= 0.0:

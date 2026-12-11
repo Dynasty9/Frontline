@@ -48,7 +48,7 @@ func reference_tree() -> BT.Branch:
 		BT.seq("busy", [
 			BT.cond("busy", func(s): return SoldierBrain.busy(s)),
 			BT.always(BT.sel("save himself", [
-				BT.act("dive from a grenade", func(s): return SoldierBrain.ok(s._react_grenade(true))),
+				BT.act("dive from a grenade", func(s): return SoldierBrain.ok(SoldierReflexes.react_grenade(s, true))),
 				BT.act("dive from a shell", func(s): return SoldierBrain.ok(s._react_shells(true))),
 			])),
 		]),
@@ -65,7 +65,7 @@ func reference_tree() -> BT.Branch:
 			]),
 			BT.act("shell incoming", func(s): return SoldierBrain.ok(s._react_shells(false))),
 			BT.act("drone diving", func(s): return SoldierBrain.drone(s)),
-			BT.seq("melee", [BT.cond("hands free", func(s): return s.task != "man" and s.task != "pilot"), BT.act("hand to hand", func(s): return SoldierBrain.ok(s._try_melee()))]),
+			BT.seq("melee", [BT.cond("hands free", func(s): return s.task != "man" and s.task != "pilot"), BT.act("hand to hand", func(s): return SoldierBrain.ok(SoldierSpecialWeapons.try_melee(s)))]),
 		]),
 		BT.seq("duty", [
 			BT.always(BT.act("scavenge", func(s): return SoldierBrain.scavenge(s))),
@@ -73,9 +73,9 @@ func reference_tree() -> BT.Branch:
 			BT.always(BT.sel("fight", [
 				BT.seq("clear a house", [BT.cond("enemy in a house", func(s): return SoldierBrain.can_breach(s)), BT.act("stack on the door", func(s): return SoldierBrain.breach(s))]),
 				BT.act("mortar", func(s): return SoldierBrain.ok(s._try_mortar())),
-				BT.act("launcher", func(s): return SoldierBrain.ok(s._try_rocket())),
-				BT.act("drone", func(s): return SoldierBrain.ok(s._try_drone())),
-				BT.act("grenade", func(s): return SoldierBrain.ok(s._try_grenade())),
+				BT.act("launcher", func(s): return SoldierBrain.ok(SoldierSpecialWeapons.try_rocket(s))),
+				BT.act("drone", func(s): return SoldierBrain.ok(SoldierSpecialWeapons.try_drone(s))),
+				BT.act("grenade", func(s): return SoldierBrain.ok(SoldierSpecialWeapons.try_grenade(s))),
 				BT.act("hold", func(s): return SoldierBrain.hold(s)),
 			])),
 			BT.act("watch his sector", func(s): return SoldierBrain.sector(s)),

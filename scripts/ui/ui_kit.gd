@@ -620,6 +620,21 @@ static func chip(txt: String, col: Color) -> PanelContainer:
 	return p
 
 
+## A work area's actions along its foot (docs/UI.md): the way back quiet on
+## the left, the rest on the right, the main one last.
+static func actions(back: Button, rest: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(back)
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(fill)
+	for b: Button in rest:
+		row.add_child(b)
+	return row
+
+
 # --- numbers as the reports write them: the after-action report, the end of a
 # battle and the menu's service record (kept here, with no game in them, so the
 # menu can show the record without compiling the battle's classes)

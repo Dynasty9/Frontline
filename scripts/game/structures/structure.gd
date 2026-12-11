@@ -2810,9 +2810,9 @@ func _tent_tick() -> void:
 		var cas: Soldier = world.rules.find_casualty(team, position, 120.0)
 		if cas:
 			var partner: Soldier = idle[1] if idle.size() > 1 else null
-			idle[0].start_stretcher(cas, partner, self, true)
+			SoldierCasualtyCare.start_stretcher(idle[0], cas, partner, self, true)
 			if partner:
-				partner.start_stretcher(cas, idle[0], self, false)
+				SoldierCasualtyCare.start_stretcher(partner, cas, idle[0], self, false)
 			cas.stretcher_claimed = true
 
 

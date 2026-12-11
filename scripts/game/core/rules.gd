@@ -1116,7 +1116,7 @@ func _prisoners() -> void:
 						c = null
 					if c:
 						s.captor = c
-						c.start_captor(s)
+						SoldierCaptivity.start_captor(c, s)
 			Soldier.Life.CAPTIVE:
 				if not _captor_ok(s):
 					s.captor = null
