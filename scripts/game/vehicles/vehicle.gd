@@ -2441,7 +2441,7 @@ func explosion_hit(pos: Vector3, d: Dictionary) -> void:
 		if pw > 0.0:
 			var away := Defs.flat(position - pos)
 			away = away.normalized() if away.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-			knock_v += away * pw * float(_toss_class()[0])
+			knock_v += away * pw * float(knockout.toss_class()[0])
 	var at: float = d.get("at", 0.0)
 	var armor := int(vdef.armor)
 	var dmg := 0.0
@@ -2556,7 +2556,7 @@ func take_damage(amount: float, _src: Variant) -> void:
 		_alert_t = world.time + 20.0
 		world.send_msg(team, "alert", "%s under fire at %s!" % [display_name(), Defs.grid_ref(position)], position)
 	if hp <= 0.0:
-		_destroyed()
+		knockout.destroyed()
 
 
 # --- on fire --------------------------------------------------------------------------
@@ -2579,110 +2579,9 @@ func scorch(heat: float) -> void:
 	fire.scorch(heat)
 
 
-func _destroyed() -> void:
-	on_fire = false
-	world.stat("vehicle_destroyed")
-	if world.battle:
-		world.battle.vehicle_destroyed(self)
-	# the squad whose man knocked it out learns from it
-	if hit_by.size() > 3 and int(hit_by[1]) != team and int(hit_by[3]) > 0:
-		var killer := world.entity(int(hit_by[3]))
-		if killer is Soldier and killer.squad != null:
-			Veterancy.gain(killer.squad, Veterancy.XP_VEHICLE)
-	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
-		var load_v := sling_cargo
-		sling_cargo = null
-		SlingLoad.drop(load_v)
-	fast_rope.cut()
-	if slung_by != null and is_instance_valid(slung_by):
-		slung_by.sling_cargo = null
-		slung_by.sling_eid = 0
-	if is_boat():
-		_sink()
-		return
-	if base() == "supply":
-		world.rules.truck_lost(self)
-	else:
-		world.send_msg(team, "alert", "%s destroyed at %s." % [display_name(), Defs.grid_ref(position)], position)
-	if is_heli():
-		world.send_msg(team, "alert", "%s shot down at %s!" % [display_name(), Defs.grid_ref(position)], position)
-		world.send_msg(1 - team, "info", "Enemy %s shot down!" % display_name().to_lower(), position)
-		if flight and position.y - maxf(0.0, world.ground_y(position)) > 2.5:
-			crash.begin()
-			return
-	_wreck_out()
+# --- knocked out ------------------------------------------------------------------------
 
-
-## What's left of her: whoever was inside scrambles out of the burning wreck
-## (not all of them: the men who knocked it out get the ones who don't), the
-## fuel goes up, and the burnt-out hull stays where she died. `hard` is how
-## hard a helicopter hit the ground (0 for one destroyed sitting on it, up to
-## 1.5 for a spin-in): it decides who walks away and what's hurt under her.
-func _wreck_out(hard := 0.0) -> void:
-	var heli := is_heli()
-	var was: Array = world.battle.blame_hit(hit_by) if world.battle else []
-	for s: Variant in _aboard():
-		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
-			s.riding = null
-			s.unhide(position + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5)))
-			s.take_damage(world.rng.randf_range(30.0, 150.0) * ((0.5 + hard) if heli else 1.0), null, Vector3.UP, "explosion")
-	passengers.clear()
-	rider = null
-	var ground := Vector3(position.x, world.ground_y(position), position.z)
-	if heli and hard > 0.0 and world.combat:
-		# she comes down on whatever's under her, and her fuel goes up
-		world.combat._explode(ground + Vector3(0, 0.6, 0), {"dmg": 90.0 + 60.0 * hard, "radius": 4.0 + 2.5 * hard, "fling": 9.0, "at": 60.0,
-			"team": team, "size": 1.6 + 0.6 * hard, "vfx": "fuel", "struct_mult": 1.5})
-	elif is_tracked() and weight() >= 2:
-		world.fx_event(Fx.tank_knockout(to_global(Vector3(0, 1.6, 1.2))))
-	else:
-		world.fx_event([Fx.EXPLODE, position + Vector3(0, 1.0, 0), 2.0, "fuel"])
-	if world.battle:
-		world.battle.end_blame(was)
-	if world.fires and not is_boat():
-		# her tanks split and the fuel runs out burning into the grass round her
-		world.fires.fuel_spill(ground, 1.0 + (0.6 * hard if heli else 0.25 * weight()))
-	world.fx_event([Fx.DEBRIS, position + Vector3(0, 1.5, 0), Color(0.15, 0.15, 0.14), 24 if heli else 16])
-	for s in world.soldiers_near(position, 7.0):
-		s.flinch_from(position, Defs.flat(s.position - position).length(), 7.0)
-	var p := Vector3(position.x, 0.0, position.z)
-	var y := rotation.y
-	var hs := _hull_size()
-	var props := {"skind": "wreck", "pos": p, "yaw": y, "vk": vkind, "size": Vector3(hs.x, maxf(hs.y, 1.2), hs.z),
-		"variant": 9 if heli else (6 if weight() >= 2 else 8)}
-	# every wreck is built in its own paint and burnt out over it (Structure._ruin)
-	props["wreck_finish"] = {"team": team, "seed": eid, "since": world.time}
-	if heli:
-		# a helicopter's wreck lies where she hit, on her side after a spin-in,
-		# in her own paint with the fire's soot spreading over it (and broken
-		# up: WreckModel.break_up)
-		props["tilt"] = crash.tilt if crashing != 0 else Vector2(world.rng.randf_range(-0.04, 0.04), world.rng.randf_range(-0.06, 0.06))
-	else:
-		var plan := _toss_plan(p, y)
-		if has_tank_model():
-			props["bent_skirts"] = bent_skirts
-			props["wreck_turret_yaw"] = turret_yaw
-		if (has_tank_model() or String(vdef.get("cat", "")) == "armour") and bool(vdef.get("cannon", false)):
-			# A hit that sets her ammunition off lifts the turret clean off its
-			# ring and throws it down beside her (WreckModel.blow_turret): the
-			# harder she was hit, the likelier.
-			var odds := 0.15 + 0.45 * clampf(-hp / maxf(max_hp, 1.0), 0.0, 1.0)
-			if brew_up_next > 0 or (brew_up_next == 0 and world.rng.randf() < odds):
-				props["turret_off"] = true
-				world.stat("turret_blown_off")
-				world.fx_event([Fx.EXPLODE, position + Vector3(0, hs.y + 0.4, 0), 2.2, "fuel"])
-			brew_up_next = 0
-		props["pos"] = plan[0]
-		props["yaw"] = plan[1]
-		props["tilt"] = plan[2]
-		if (plan[3] as Vector3).length() > 0.3:
-			props["toss"] = [position, y, plan[3], plan[4]]
-	_bail_out(-hp)
-	var w := world
-	world.despawn(self)
-	var wst := w.spawn("structure", props)
-	if props.has("toss"):
-		w.get_tree().create_timer(3.0).timeout.connect(wst.finish_toss)
+var knockout := VehicleKnockout.new(self)  # (server) the wreck, the crew bailing out, a load or men on the ropes falling
 
 
 # --- going down -------------------------------------------------------------------------
@@ -3179,84 +3078,6 @@ func _back_off(dt: float) -> void:
 			path_i = 0
 		_stuck_t = 0.0
 		_stuck_p = position
-
-
-## The crew - those who live through it - bail out of the hatches, burnt and
-## shaken, and run for the nearest FOB to crew another (Tactics.crew_tick).
-## A catastrophic kill (ammunition going up) leaves few.
-func _bail_out(overkill: float) -> void:
-	if is_heli() or is_auto() or base() in ["supply", "uav", "ugv", "attack_heli", "lift_heli", "boat"]:
-		return
-	var n: int = int(vdef.get("crew", {"tank": 3, "afv": 3, "car": 2, "spaa": 2}.get(base(), 2)))
-	var p_live := 0.2 if overkill > max_hp * 0.35 else 0.6
-	var sq: Squad = null
-	for i in n:
-		if world.rng.randf() > p_live:
-			continue
-		if sq == null:
-			sq = world.new_squad(team, owner_peer, "crew" if team == 0 else "r_crew")
-		var off := Defs.dir_of(rotation.y + PI * 0.5) * (1.7 if i % 2 == 0 else -1.7) + Defs.dir_of(rotation.y) * (i - 1) * 1.3
-		var sp := world.nav.nearest_walkable(position + off)
-		var s: Soldier = world.spawn("soldier", {"utype": "crewman" if team == 0 else "r_crewman", "team": team, "owner": owner_peer, "pos": sp,
-			"yaw": rotation.y, "squad": sq.sid, "name": world.rules.random_name(team)})
-		sq.add(s)
-		s.hp = s.max_hp * world.rng.randf_range(0.35, 0.85)  # burnt, cut, concussed
-	if sq == null:
-		world.stat("crew_lost")
-		return
-	sq.order_pos = position
-	sq.bt_cd["refund"] = int(float(vdef.get("cost", 0)) * 0.12 * sq.members.size() / maxf(1.0, n))
-	sq.bt_cd["crew_n"] = sq.order_n
-	(sq.members[0] as Soldier).say("Bail out! Bail out!" if team == 0 else "Out! Get out, it's burning!", true)
-	if not is_auto():
-		world.send_msg(team, "alert", "%s crew bailed out - %d of %d made it." % [display_name(), sq.members.size(), n], position)
-	world.stat("crew_bailout")
-	Tactics.crew_tick(sq)
-
-
-## How a blast moves this kind of vehicle: [shove (m/s per unit of blast),
-## launch speed range, throw speed range, chance of landing on its side or roof].
-func _toss_class() -> Array:
-	match weight():
-		2:
-			return [0.3, Vector2(0.8, 2.2), Vector2(0.2, 0.8), 0.0]
-		1:
-			return [0.9, Vector2(1.5, 4.5), Vector2(0.5, 2.5), 0.15]
-	return [2.2, Vector2(3.0, 9.0), Vector2(2.0, 6.0), 0.45]
-
-
-## Where the wreck ends up and how it gets there: [pos, yaw, tilt (pitch, roll),
-## launch velocity, spin]. Killed by a blast it's thrown away from it - a pickup
-## can land on its side or its roof; killed otherwise it just stops.
-func _toss_plan(p: Vector3, y: float) -> Array:
-	var rng := world.rng
-	if _last_blast.is_empty() or world.time - float(_last_blast[2]) > 0.6:
-		return [p, y, Vector2(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.04, 0.04)), Vector3.ZERO, Vector3.ZERO]
-	var cls := _toss_class()
-	var bp: Vector3 = _last_blast[0]
-	var bsize: float = _last_blast[1]
-	var away := Defs.flat(p - bp)
-	var dist := away.length()
-	away = away.normalized() if dist > 0.1 else Defs.dir_of(rng.randf() * TAU)
-	var pw := clampf(bsize * (1.0 - dist / (5.0 + bsize * 3.0)) / 2.6, 0.12, 1.0)
-	var up: float = lerpf((cls[1] as Vector2).x, (cls[1] as Vector2).y, pw)
-	var out: float = lerpf((cls[2] as Vector2).x, (cls[2] as Vector2).y, pw)
-	var t_air := 2.0 * up / 19.6
-	var dest := p + away * out * t_air
-	if not Defs.in_map(dest, 4.0) or not world.nav.walkable(dest):
-		dest = p
-	var pitch := rng.randf_range(-0.06, 0.06)
-	var roll := rng.randf_range(-0.07, 0.07)
-	var r := rng.randf()
-	var flip := float(cls[3]) * pw
-	if r < flip:
-		roll = PI
-	elif r < flip * 2.0:
-		roll = PI * 0.5 * (1.0 if rng.randf() < 0.5 else -1.0)
-	var dyaw := rng.randf_range(-1.0, 1.0) * pw
-	var axis := away.cross(Vector3.UP).normalized()
-	var spin := -axis * (absf(roll) + 0.6) / maxf(t_air, 0.35) + Vector3.UP * dyaw / maxf(t_air, 0.35)
-	return [dest, y + dyaw, Vector2(pitch, roll), away * out + Vector3.UP * up, spin]
 
 
 ## A blast close by rocks the hull on its suspension.

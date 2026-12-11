@@ -103,7 +103,7 @@ func tick(dt: float) -> void:
 		if v.world.water != null and v.world.terrain != null and v.world.water.deep_at(v.position) and not v.world.water.on_deck(v.position):
 			_ditch(hard)
 			return
-		v._wreck_out(hard)
+		v.knockout.wreck_out(hard)
 
 
 ## Down in deep water: she breaks up and sinks, and whoever gets out swims

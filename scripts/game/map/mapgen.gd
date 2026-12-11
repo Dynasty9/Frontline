@@ -777,7 +777,7 @@ func scenario(sname: String) -> void:
 				var wv: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": i % 2, "owner": a if i % 2 == 0 else b, "pos": Vector3(-24 + i * 12.0, 0, 0), "yaw": 0.3})
 				wv.brew_up_next = -1  # (the turrets stay on: the shelling throws them)
 				wv.hp = 0.0
-				wv._destroyed()
+				wv.knockout.destroyed()
 				for st: Structure in world.structures:
 					if st.skind == StructureKind.WRECK and not st in made and not st.wreck_finish.is_empty():
 						made.append(st)

@@ -71,7 +71,7 @@ func scorch(heat: float) -> void:
 		v.hp -= v.max_hp * float(row[1]) * heat
 		if v.hp <= 0.0:
 			v.world.stat("vehicle_burnt_out")
-			v._destroyed()
+			v.knockout.destroyed()
 			return
 	if v.world.rng.randf() < float(row[0]) * heat:
 		v.world.stat("vehicle_fire_caught")
@@ -104,7 +104,7 @@ func tick(dt: float) -> void:
 	v.hp -= v.max_hp * EATS * clampf(_t / 6.0, 0.3, 1.0) * dt
 	if v.hp <= 0.0:
 		v.world.stat("vehicle_burnt_out")
-		v._destroyed()
+		v.knockout.destroyed()
 
 
 func out(how: String) -> void:
