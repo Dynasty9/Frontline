@@ -566,7 +566,7 @@ static func _offroad(k: VehicleModels, team: int, rng_seed: int, v: String) -> v
 		# flared arches in black plastic
 		_flare(k, m, "civ_off_ff%d" % int(s), zf, wr, ar - 0.01, ar + 0.07, s * hw - 0.03, s * hw + 0.04, 0.27, PI - 0.27, "plain_dark", TRIM, 7)
 		_flare(k, m, "civ_off_fr%d" % int(s), zr, wr, ar - 0.01, ar + 0.07, s * hw - 0.03, s * hw + 0.04, 0.27, PI - 0.27, "plain_dark", TRIM, 7)
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			k._wheel(m, Vector3(s * 0.765, wr, z), wr, 0.27, rim_mat, rim)
 		# tall tail lights on the bed corners
 		_lamp(k, m, Vector3(0.1, 0.32, 0.05), Vector3(s * (hw - 0.05), 1.05, 2.505), TAIL)
@@ -762,7 +762,7 @@ static func _mb4wd(k: VehicleModels, team: int, rng_seed: int, v: String) -> voi
 		_xbody(k, m, "civ_mb_wing%d" % int(s), [-2.0, 0.76, -1.9, 0.68, -0.84, 0.6, -0.84, 1.06, -1.98, 1.06], x0, x0 + 0.35, 0.03, [[zf, wr, ar]], fin, col, 5, [], ROLL_BOXY)
 		_flare(k, m, "civ_mb_ff%d" % int(s), zf, wr, ar - 0.01, ar + 0.07, s * 0.92 - 0.04, s * 0.92 + 0.05, 0.3, PI - 0.15, "plain_dark", TRIM, 5)
 		_flare(k, m, "civ_mb_fr%d" % int(s), zr, wr, ar - 0.01, ar + 0.07, s * hw - 0.03, s * hw + 0.05, 0.38, PI - 0.38, "plain_dark", TRIM, 5)
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			k._wheel(m, Vector3(s * 0.79, wr, z), wr, 0.29, "gunmetal_w", Color(0.25, 0.25, 0.24))
 		# hood latches, indicator on the wing, exposed hinges, the door's
 		# shut lines and handle, a black mirror, rock rails
@@ -879,7 +879,7 @@ static func _mb4wd(k: VehicleModels, team: int, rng_seed: int, v: String) -> voi
 ## The plain MB 4WD's top: dark canvas over the bars, clear side and rear
 ## curtains; or, on most bought new (chosen by `paint`, the parked car's
 ## look), the factory hardtop in the body's paint.
-static func _mb_top(k: VehicleModels, rng_seed := 0, paint = null, fin := "car_paint") -> void:
+static func _mb_top(k: VehicleModels, rng_seed := 0, paint: Variant = null, fin := "car_paint") -> void:
 	var m := k.root
 	var lo := _ring([-0.83, -0.52, 0.83, -0.52, 0.83, 1.97, -0.83, 1.97], 1.12)
 	var hi := _ring([-0.78, -0.5, 0.78, -0.5, 0.78, 1.9, -0.78, 1.9], 1.82)
@@ -995,7 +995,7 @@ static func _truck(k: VehicleModels, team: int, rng_seed: int, v: String) -> voi
 	# grey beam under the bed)
 	VehicleRunningGear.frame(k, m, Vector3(0, 0.88, 0.05), 0.45, 5.3, Vector2(0.09, 0.22), [-2.45, -0.95, 0.6, 2.55])
 	VehicleWheelArches.tub(k, m, Vector3(0, 1.0, zf), Vector3(1.3, 0.5, 1.05))
-	for z in [zf, zr]:
+	for z: Variant in [zf, zr]:
 		k._cyl(m, 0.07, 0.07, 1.5, Vector3(0, wr, z), Vector3(0, 0, PI / 2), "gunmetal_w", null, 8)
 		k._add(m, Res.sphere(0.17, 10), "gunmetal_w", null, Vector3(0.12, wr, z), Vector3.ZERO, Vector3(1.0, 1.0, 0.8))
 		_rod(k, m, Vector3(-0.42, wr + 0.05, z), Vector3(-0.42, 0.85, z), 0.05, "gunmetal_w", null, 6)
@@ -1046,7 +1046,7 @@ static func _truck(k: VehicleModels, team: int, rng_seed: int, v: String) -> voi
 		# black flares on the front arch, mudflaps
 		_flare(k, m, "civ_tr_ff%d" % int(s), zf, wr, ar - 0.01, ar + 0.06, s * hw - 0.03, s * hw + 0.05, 0.3, PI - 0.25, "plain_dark", TRIM, 7)
 		VehicleFittings.mudflap(k, m, Vector3(s * 0.86, 0.42, zr + 0.62), Vector2(0.3, 0.4))
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			k._wheel(m, Vector3(s * 0.86, wr, z), wr, 0.32, "paint", Color(0.42, 0.43, 0.42))
 		# the rear wheel's mudguard under the bed
 		_flare(k, m, "civ_tr_fr%d" % int(s), zr, wr, wr + 0.06, wr + 0.1, s * 0.86 - 0.19, s * 0.86 + 0.19, 0.15, PI - 0.15, "plain_dark", TRIM, 6)
@@ -1173,7 +1173,7 @@ static func _van(k: VehicleModels, team: int, rng_seed: int, v: String) -> void:
 	if v == "transport":
 		wins.append_array([[-1.05, 0.3], [0.5, 1.45], [1.65, 2.75]])
 	for s: float in [-1.0, 1.0]:
-		for w in wins:
+		for w: Variant in wins:
 			var za: float = w[0]
 			var zb: float = w[1]
 			var zt := za + (0.5 if za < -1.5 else 0.0)
@@ -1187,7 +1187,7 @@ static func _van(k: VehicleModels, team: int, rng_seed: int, v: String) -> void:
 		_mirror(k, m, s, Vector3(s * 0.96, 1.45, -1.95), 0.12, Vector3(0.08, 0.32, 0.18), "plain_dark", TRIM)
 		# a black rubbing strip, the flares' lips, the tall tail lights
 		k._box(m, Vector3(0.02, 0.12, 4.8), Vector3(s * (hw + 0.006), 0.5, 0.05), "plain_dark", TRIM)
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			_flare(k, m, "civ_van_fl%d%d" % [int(s), int(z)], z, wr, ar - 0.01, ar + 0.035, s * hw - 0.03, s * hw + 0.02, 0.4, PI - 0.4, "plain_dark", TRIM, 6)
 			k._wheel(m, Vector3(s * 0.85, wr, z), wr, 0.235, "steel", Color(0.5, 0.51, 0.5))
 		_lamp(k, m, Vector3(0.1, 0.5, 0.05), Vector3(s * (hw - 0.06), 0.82, 2.955), TAIL)
@@ -1447,7 +1447,7 @@ static func _quad(k: VehicleModels, rng_seed: int) -> void:
 	# tubular racks front and back (powder-coated steel tube: matte, worn
 	# bright where loads are strapped down)
 	var tube := "plain" if k.wreck else "paint"
-	for r in [[-0.95, -0.42], [0.42, 0.96]]:
+	for r: Variant in [[-0.95, -0.42], [0.42, 0.96]]:
 		var z0: float = r[0]
 		var z1: float = r[1]
 		var y := 0.9
@@ -1457,7 +1457,7 @@ static func _quad(k: VehicleModels, rng_seed: int) -> void:
 			var z := lerpf(z0, z1, i / 4.0)
 			_rod(k, m, Vector3(-0.44, y, z), Vector3(0.44, y, z), 0.014, tube, dark, 6)
 		for x: float in [-0.3, 0.3]:
-			for z in [z0 + 0.05, z1 - 0.05]:
+			for z: Variant in [z0 + 0.05, z1 - 0.05]:
 				_rod(k, m, Vector3(x, 0.84, z), Vector3(x, y, z), 0.014, tube, dark, 6)
 	# handlebars and the pod with its headlight, grips, levers
 	_rod(k, m, Vector3(0, 0.7, -0.32), Vector3(0, 1.0, -0.4), 0.025, "gunmetal_w", null, 6)
@@ -1563,7 +1563,7 @@ static func _hatch(k: VehicleModels, rng_seed: int, sport: bool, team := -1) -> 
 			_slab(k, m, Vector3(s * (hw + 0.002), 0.78 + dy, -1.4), Vector3(s * (hw + 0.002), 0.92 + dy, 1.9), 0.014, 0.008, "car_paint", col.darkened(0.3), Vector3.UP)
 	for f: int in [1, 3]:
 		var a: bool = f == 1
-		for w in [[0.04, 0.42], [0.47, 0.75], [0.79, 0.9]]:
+		for w: Variant in [[0.04, 0.42], [0.47, 0.75], [0.79, 0.9]]:
 			var u0: float = w[0] if a else 1.0 - float(w[1])
 			var u1: float = w[1] if a else 1.0 - float(w[0])
 			_pane(k, m, "%s_sw%d_%d" % [key, f, int(u0 * 100)], _face(lo, hi, f), inside, u0, u1, 0.07, 0.9, 0.0, 0.012, "glass")
@@ -1586,7 +1586,7 @@ static func _hatch(k: VehicleModels, rng_seed: int, sport: bool, team := -1) -> 
 			# black sill mouldings between the arches (the Sport has skirts)
 			k._box(m, Vector3(0.03, 0.09, 1.86), Vector3(s * (hw + 0.002), 0.355 + dy, 0.015), "plain_dark", TRIM)
 	for s: float in [-1.0, 1.0]:
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			if sport:
 				k._wheel(m, Vector3(s * 0.765, wr, z), wr, 0.215, "gunmetal_w", Color(0.18, 0.18, 0.18))
 			else:
@@ -1856,7 +1856,7 @@ static func _suv(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	_pane(k, m, gk + "_roof", [hi[0], hi[1], hi[2], hi[3]], inside, 0.18, 0.82, 0.1, 0.7, 0.0, 0.006, "glass")
 	for f: int in [1, 3]:
 		var a: bool = f == 1
-		for w in [[0.03, 0.43], [0.47, 0.8]]:
+		for w: Variant in [[0.03, 0.43], [0.47, 0.8]]:
 			var u0: float = w[0] if a else 1.0 - float(w[1])
 			var u1: float = w[1] if a else 1.0 - float(w[0])
 			_pane(k, m, (gk + "_sw%d_%d") % [f, int(u0 * 100)], _face(lo, hi, f), inside, u0, u1, 0.1, 0.88, 0.0, 0.012, "glass")
@@ -1875,7 +1875,7 @@ static func _suv(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	var lip := 1.22 if k.wreck else _prof_top(prof, 2.39) + 0.003
 	_gap(k, m, [Vector3(-0.58, lip, 2.39), Vector3(-0.58, 1.15 + lift, tz.call(1.15 + lift)), Vector3(-0.58, 0.76 + lift, tz.call(0.76 + lift)), Vector3(0.58, 0.76 + lift, tz.call(0.76 + lift)), Vector3(0.58, 1.15 + lift, tz.call(1.15 + lift)), Vector3(0.58, lip, 2.39)])
 	for s: float in [-1.0, 1.0]:
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			k._wheel(m, Vector3(s * 0.835, wr, z), wr, 0.26, "steel", rim)
 			# (an SUV's arches carry a broad black moulding, standing out
 			# from the body, that a saloon's lack)

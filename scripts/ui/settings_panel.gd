@@ -92,7 +92,7 @@ func _ready() -> void:
 	off.content_margin_right = 2
 	off.content_margin_top = 6
 	off.content_margin_bottom = 6
-	for t in [["graphics", "Graphics"], ["lighting", "Lighting & Look"], ["display", "Display"], ["interface", "Interface"], ["controls", "Controls"], ["audio", "Audio"]]:
+	for t: Variant in [["graphics", "Graphics"], ["lighting", "Lighting & Look"], ["display", "Display"], ["interface", "Interface"], ["controls", "Controls"], ["audio", "Audio"]]:
 		var b2 := Button.new()
 		b2.text = String(t[1]).to_upper()
 		b2.toggle_mode = true
@@ -257,7 +257,7 @@ const ONLY_ON_MAC := ["scroll_mode"]
 
 static func _for_web(rows: Array) -> Array:
 	var out := []
-	for r in rows:
+	for r: Variant in rows:
 		if String(r[1]) in NOT_ON_WEB:
 			continue
 		if r[0] == "head" and not out.is_empty() and out.back()[0] == "head":
@@ -283,7 +283,7 @@ func _page(parent: Control, rows: Array) -> Control:
 	g.add_theme_constant_override("v_separation", 8)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(g)
-	for r in rows:
+	for r: Variant in rows:
 		var kind: String = r[0]
 		var key: String = r[1]
 		if kind == "head":
@@ -309,7 +309,7 @@ func _page(parent: Control, rows: Array) -> Control:
 					c = sg
 				else:
 					var ob := OptionButton.new()
-					for item in r[3]:
+					for item: Variant in r[3]:
 						ob.add_item(item)
 					ob.custom_minimum_size = Vector2(240, 28)
 					ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -333,7 +333,7 @@ func _page(parent: Control, rows: Array) -> Control:
 				vl.custom_minimum_size = Vector2(46, 0)
 				var deg: bool = r.size() > 5 and r[5] == "deg"
 				hb.set_meta("deg", deg)
-				sl.value_changed.connect(func(v) -> void:
+				sl.value_changed.connect(func(v: Variant) -> void:
 					vl.text = _slider_text(v, deg)
 					if not sl.has_meta("held"):
 						_apply(key, v))
@@ -398,7 +398,7 @@ static func _short(items: Array) -> bool:
 	if items.size() > 5:
 		return false
 	var w := 0.0
-	for it in items:
+	for it: Variant in items:
 		w += UiKit.caps_w(String(it), 11) + 21.0
 	return w <= 400.0
 
@@ -416,14 +416,14 @@ func _show_tab(key: String) -> void:
 			_pages[key] = _page(_stack, _tab_rows(key))
 		_sync()
 	_tab = key
-	for k in _pages:
+	for k: Variant in _pages:
 		_pages[k].visible = k == key
 		_tab_btns[k].button_pressed = k == key
 	if _presets_row:
 		_presets_row.visible = key != "controls"
 
 
-func _apply(key: String, v) -> void:
+func _apply(key: String, v: Variant) -> void:
 	if _syncing:
 		return
 	Settings.set_v(key, v)
@@ -447,9 +447,9 @@ func _sync() -> void:
 	if al:
 		var st := int(Settings.get_v("auto_graphics"))
 		al.text = "CHECKED IN YOUR NEXT BATTLE" if st == GraphicsTuner.TUNE or st == GraphicsTuner.LOWER else ""
-	for key in _rows:
+	for key: Variant in _rows:
 		var c: Control = _rows[key]
-		var v = Settings.get_v(key)
+		var v: Variant = Settings.get_v(key)
 		if c is OptionButton or (c is UiSeg and not c.has_meta("check")):
 			var i := maxi(0, UiKit.THEME_KEYS.find(String(v))) if key == "ui_theme" else int(v)
 			if c is OptionButton:

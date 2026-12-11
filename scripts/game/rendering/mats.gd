@@ -213,20 +213,20 @@ static func _carrying(m: Material, vals: Dictionary) -> Material:
 	var keys := vals.keys()
 	keys.sort()
 	var key := str(base.get_instance_id())
-	for k in keys:
+	for k: Variant in keys:
 		key += "|%s=%s" % [k, vals[k]]
 	var w: WeakRef = _derived.get(key)
 	var d: ShaderMaterial = w.get_ref() if w else null
 	if d == null:
 		d = base.duplicate() as ShaderMaterial
-		for k in keys:
+		for k: Variant in keys:
 			d.set_shader_parameter(k, vals[k])
 		d.set_meta(&"inst_base", base)
 		_derived[key] = weakref(d)
 		# a copy lives as long as something draws with it (smoke seeds and
 		# splash times are new every time): forget the ones nothing uses
 		if _derived.size() > _prune_at:
-			for k2 in _derived.keys():
+			for k2: Variant in _derived.keys():
 				if (_derived[k2] as WeakRef).get_ref() == null:
 					_derived.erase(k2)
 			_prune_at = maxi(1024, _derived.size() * 2)
@@ -239,7 +239,7 @@ static func set_shared(m: ShaderMaterial, param: StringName, value: Variant) -> 
 	m.set_shader_parameter(param, value)
 	if not per_material:
 		return
-	for w in _derived.values():
+	for w: Variant in _derived.values():
 		var d: ShaderMaterial = (w as WeakRef).get_ref()
 		if d and d.get_meta(&"inst_base") == m:
 			d.set_shader_parameter(param, value)
@@ -341,7 +341,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	var p := _preset(kind)
 	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
-	for k in p:
+	for k: Variant in p:
 		m.set_shader_parameter(k, p[k])
 	if _crater_tex:
 		m.set_shader_parameter("crater_tex", _crater_tex)
@@ -406,7 +406,7 @@ static func paving(kind: String) -> ShaderMaterial:
 ## so do the pavements, kerbs and the square, so a town reads wet from above.
 static func set_street_wet(value: float) -> void:
 	for kind in STREET_WET:
-		for m in [paving(kind), get_mat(kind)]:
+		for m: Variant in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
 
@@ -443,7 +443,7 @@ static func street_mats() -> Array[ShaderMaterial]:
 	for m: ShaderMaterial in bases:
 		out.append(m)
 	if per_material:
-		for w in _derived.values():
+		for w: Variant in _derived.values():
 			var d: ShaderMaterial = (w as WeakRef).get_ref()
 			if d and bases.has(d.get_meta(&"inst_base")):
 				out.append(d)
@@ -459,10 +459,10 @@ static func street_mats() -> Array[ShaderMaterial]:
 static func set_ground_wear(wear: Texture2D) -> void:
 	_wear_tex = wear
 	var mats: Array = _paving.values()
-	for v in _vc_cache.values():
+	for v: Variant in _vc_cache.values():
 		if v.get_shader_parameter("crater_cut") == true:
 			mats.append(v)
-	for m in mats:
+	for m: Variant in mats:
 		set_shared(m, &"ground_wear", wear)
 
 
@@ -472,10 +472,10 @@ static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 	if trench:
 		_trench_tex = trench
 	var mats: Array = _cache.values() + _paving.values()
-	for v in _vc_cache.values():
+	for v: Variant in _vc_cache.values():
 		if v.shader == shader() or v.get_shader_parameter("crater_cut") == true:
 			mats.append(v)
-	for m in mats:
+	for m: Variant in mats:
 		set_shared(m, &"crater_half", MapDims.HALF)
 		if crater:
 			set_shared(m, &"crater_tex", crater)
@@ -705,7 +705,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		var am2 := ArrayMesh.new()
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var flat := {}
-		for key in groups:
+		for key: Variant in groups:
 			var g2: Dictionary = groups[key]
 			var arrays2 := []
 			arrays2.resize(Mesh.ARRAY_MAX)
@@ -981,7 +981,7 @@ static func _proxy_eligible(g: Dictionary) -> bool:
 ## The groups that would cast through a proxy, by key.
 static func _shadow_casters(groups: Dictionary) -> Array:
 	var out := []
-	for key in groups:
+	for key: Variant in groups:
 		if _proxy_eligible(groups[key]):
 			out.append(key)
 	return out
@@ -1014,7 +1014,7 @@ static func _shadow_proxy(root: Node3D, groups: Dictionary, keys: Array) -> Mesh
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var lod := {}
-	for key in keys:
+	for key: Variant in keys:
 		_add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
@@ -1076,7 +1076,7 @@ const DISTANT_SHADOW_LOD_BIAS := 0.1
 ## (Nothing holds on to a part once it's merged: whatever a model goes on to
 ## use - a flag that changes colour, a door that swings - it keeps out.)
 static func _free_parts(victims: Array) -> void:
-	for v in victims:
+	for v: Variant in victims:
 		v.get_parent().remove_child(v)
 		(v as MeshInstance3D).mesh = null
 		v.queue_free()
@@ -1389,12 +1389,12 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	var arr := _arrays(mesh, si)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var c = arr[Mesh.ARRAY_COLOR]
-	var uv = arr[Mesh.ARRAY_TEX_UV]
+	var c: Variant = arr[Mesh.ARRAY_COLOR]
+	var uv: Variant = arr[Mesh.ARRAY_TEX_UV]
 	var hasuv: bool = uv != null and (uv as PackedVector2Array).size() == v.size()
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
-	var idx = arr[Mesh.ARRAY_INDEX]
-	var lod = null
+	var idx: Variant = arr[Mesh.ARRAY_INDEX]
+	var lod: Variant = null
 	# (a mesh merged here with levels of its own is already flat: its index
 	# is only there for the levels, corner k drawn as corner k (lod_surface),
 	# so it needs no unpicking, a loop over every corner in script)
@@ -2233,7 +2233,7 @@ static func _collect(node: Node, xf: Transform3D, groups: Dictionary, victims: A
 			var ok := true
 			var foreign := 0
 			for si0 in mi.mesh.get_surface_count():
-				var m0 = mi.material_override if mi.material_override else mi.get_active_material(si0)
+				var m0 := mi.material_override if mi.material_override else mi.get_active_material(si0)
 				var sm0 := base_of(m0) as ShaderMaterial
 				var vc0: bool = sm0 != null and uses_vcolor(sm0)
 				if sm0 == null or not (is_surface(sm0.shader) or sm0 == _foliage or (vc0 and (is_surface(sm0.shader) or sm0.shader == foliage().shader))) or (vc0 and not remerge):
@@ -2328,7 +2328,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			# in the scale the merged material reads it back at (see VC_K)
 			var fk := 1.0
 			if vc:
-				var kp = sm.get_shader_parameter("vcolor_k")
+				var kp: Variant = sm.get_shader_parameter("vcolor_k")
 				fk = 1.0 / float(kp) if kp != null else 1.0
 			elif is_surface(sm.shader):
 				fk = 1.0 / VC_K
