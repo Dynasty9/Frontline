@@ -231,7 +231,7 @@ func _t0() -> float:
 
 
 func _process(dt: float) -> void:
-	var _t0u := Time.get_ticks_usec()
+	var t0u := Time.get_ticks_usec()
 	_dt = dt
 	now += dt
 	for m in _mats:
@@ -257,7 +257,7 @@ func _process(dt: float) -> void:
 				l.visible = false
 			else:
 				l.light_energy = e[1]
-	world.vp("gunfx", _t0u)
+	world.vp("gunfx", t0u)
 
 
 func _air() -> AirLights:

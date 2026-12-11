@@ -1029,13 +1029,13 @@ func _leaf(r: float, p: Vector3, col: Color, shadow := true) -> void:
 ## A straight member between two local points (legs, braces, chains, rails).
 func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, shadow := true) -> void:
 	var d := b - a
-	var L := d.length()
-	if L < 0.001:
+	var span := d.length()
+	if span < 0.001:
 		return
-	var y := d / L
+	var y := d / span
 	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 	var z := x.cross(y)
-	_m(Res.box(Vector3(t, L, t)), kind, Vector3.ZERO, col, Vector3.ZERO, shadow, false, Transform3D(Basis(x, y, z), (a + b) * 0.5))
+	_m(Res.box(Vector3(t, span, t)), kind, Vector3.ZERO, col, Vector3.ZERO, shadow, false, Transform3D(Basis(x, y, z), (a + b) * 0.5))
 
 
 func _make(h: Node3D, kind: String, ex) -> void:

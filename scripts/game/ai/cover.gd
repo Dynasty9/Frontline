@@ -188,14 +188,14 @@ static func _trench(st) -> void:
 	var sg := TrenchNet.seg_of(st)
 	var a := Defs.flat(sg[0])
 	var ab := Defs.flat(sg[1]) - a
-	var L := ab.length()
-	if L < 0.5:
+	var span := ab.length()
+	if span < 0.5:
 		return
-	var dir := ab / L
+	var dir := ab / span
 	var side := Vector3(-dir.z, 0, dir.x)
-	var n := maxi(1, int(L / SPACING))
+	var n := maxi(1, int(span / SPACING))
 	for k in n:
-		var c := a + dir * ((float(k) + 0.5) / n * L)
+		var c := a + dir * ((float(k) + 0.5) / n * span)
 		for s: float in [-1.0, 1.0]:
 			var wp: Vector3 = c + side * s * (TrenchNet.HALF_W - 0.34)
 			if TrenchNet.inside(st, wp + side * s * 0.5):

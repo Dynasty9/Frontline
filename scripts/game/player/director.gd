@@ -95,10 +95,10 @@ func _real_dt(scaled: float) -> float:
 
 
 func _process(_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	if world:
-		world.vp("director", _t0)
+		world.vp("director", t0)
 
 
 func _view_process(scaled_dt: float) -> void:

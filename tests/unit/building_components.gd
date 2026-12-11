@@ -1454,10 +1454,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		fk.sink.root.free()
 	var fitted := 0
 	for s in 240:
-		var L: float = [2.6, 2.8, 3.3][s % 3]
-		var pw := Structure.preview_model("house_wall", -1, 0, Vector3(L, float(s % 5), 0.4), false, 900 + s)
+		var run: float = [2.6, 2.8, 3.3][s % 3]
+		var pw := Structure.preview_model("house_wall", -1, 0, Vector3(run, float(s % 5), 0.4), false, 900 + s)
 		var pb := _bounds(pw, Transform3D.IDENTITY)
-		check(pb.end.y <= 3.05, "a plain wall's fittings keep below its eaves (%s, %s)" % [L, pb])
+		check(pb.end.y <= 3.05, "a plain wall's fittings keep below its eaves (%s, %s)" % [run, pb])
 		if pb.end.z > 0.6:
 			fitted += 1
 		pw.free()
@@ -1616,23 +1616,23 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# way), on the floor and under the ceiling; the table and chairs keep to
 	# the middle of the room.
 	for s2 in 60:
-		var L: float = [2.33, 2.6, 2.8, 3.1, 3.5][s2 % 5]
+		var run: float = [2.33, 2.6, 2.8, 3.1, 3.5][s2 % 5]
 		var ak := kit()
 		ak.rng.seed = s2
-		BuildingInteriors.against_wall(ak, L, ak.rng)
+		BuildingInteriors.against_wall(ak, run, ak.rng)
 		var ab := _bounds(ak.sink.root, Transform3D.IDENTITY)
-		check(ak.sink.root.get_child_count() > 0, "something stands against a %.2f m wall" % L)
-		check(ab.position.x >= -L * 0.5 + BuildingInteriors.REACH - 0.06 and ab.end.x <= L * 0.5 - BuildingInteriors.REACH + 0.06, "it keeps in from the wall's ends (%.2f: %s)" % [L, ab])
-		check(ab.position.z >= -0.01 and ab.end.z <= BuildingInteriors.REACH + 0.02 and ab.position.y >= 0.0 and ab.end.y <= 2.6, "it keeps within reach of the wall, under the ceiling (%.2f: %s)" % [L, ab])
+		check(ak.sink.root.get_child_count() > 0, "something stands against a %.2f m wall" % run)
+		check(ab.position.x >= -run * 0.5 + BuildingInteriors.REACH - 0.06 and ab.end.x <= run * 0.5 - BuildingInteriors.REACH + 0.06, "it keeps in from the wall's ends (%.2f: %s)" % [run, ab])
+		check(ab.position.z >= -0.01 and ab.end.z <= BuildingInteriors.REACH + 0.02 and ab.position.y >= 0.0 and ab.end.y <= 2.6, "it keeps within reach of the wall, under the ceiling (%.2f: %s)" % [run, ab])
 		ak.sink.root.free()
 		# (and a shop's wall the same: its shelving, its cooler, its rack)
 		var swk := kit()
 		swk.rng.seed = s2
-		BuildingInteriors.shop_wall(swk, L, swk.rng)
+		BuildingInteriors.shop_wall(swk, run, swk.rng)
 		var swb := _bounds(swk.sink.root, Transform3D.IDENTITY)
-		check(swk.sink.root.get_child_count() > 0, "a shop's %.2f m wall is fitted out" % L)
-		check(swb.position.x >= -L * 0.5 + BuildingInteriors.REACH - 0.06 and swb.end.x <= L * 0.5 - BuildingInteriors.REACH + 0.06, "a shop's fittings keep in from the wall's ends (%.2f: %s)" % [L, swb])
-		check(swb.position.z >= -0.01 and swb.end.z <= BuildingInteriors.REACH + 0.02 and swb.position.y >= 0.0 and swb.end.y <= 2.6, "a shop's fittings keep within reach of the wall, under the ceiling (%.2f: %s)" % [L, swb])
+		check(swk.sink.root.get_child_count() > 0, "a shop's %.2f m wall is fitted out" % run)
+		check(swb.position.x >= -run * 0.5 + BuildingInteriors.REACH - 0.06 and swb.end.x <= run * 0.5 - BuildingInteriors.REACH + 0.06, "a shop's fittings keep in from the wall's ends (%.2f: %s)" % [run, swb])
+		check(swb.position.z >= -0.01 and swb.end.z <= BuildingInteriors.REACH + 0.02 and swb.position.y >= 0.0 and swb.end.y <= 2.6, "a shop's fittings keep within reach of the wall, under the ceiling (%.2f: %s)" % [run, swb])
 		swk.sink.root.free()
 		var tk := kit()
 		tk.rng.seed = s2
@@ -1710,13 +1710,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				check(pb.end.y <= BuildingFarm.LOW + BuildingFarm.FLOOR + 0.02, "what stands by a barn's wall keeps under its tools (%s, %.2f m out)" % [pb, off])
 		bnk.sink.root.free()
 	for s7 in 30:
-		var L7: float = [2.6, 3.2, 2.33][s7 % 3]
+		var len7: float = [2.6, 3.2, 2.33][s7 % 3]
 		var wall_tk := kit()
 		wall_tk.rng.seed = s7
-		BuildingFarm.wall_tools(wall_tk, L7, wall_tk.rng)
+		BuildingFarm.wall_tools(wall_tk, len7, wall_tk.rng)
 		var wall_tb := _bounds(wall_tk.sink.root, Transform3D.IDENTITY)
-		check(wall_tb.position.y >= BuildingFarm.TOOLS - 0.01 and wall_tb.end.y <= 2.6 and wall_tb.position.z >= -0.01 and wall_tb.end.z <= 0.25, "a barn's tools hang on its wall above what stands against it (%.2f: %s)" % [L7, wall_tb])
-		check(wall_tb.position.x >= -L7 * 0.5 + 0.63 and wall_tb.end.x <= L7 * 0.5 - 0.63, "they keep in from the wall's ends (%.2f: %s)" % [L7, wall_tb])
+		check(wall_tb.position.y >= BuildingFarm.TOOLS - 0.01 and wall_tb.end.y <= 2.6 and wall_tb.position.z >= -0.01 and wall_tb.end.z <= 0.25, "a barn's tools hang on its wall above what stands against it (%.2f: %s)" % [len7, wall_tb])
+		check(wall_tb.position.x >= -len7 * 0.5 + 0.63 and wall_tb.end.x <= len7 * 0.5 - 0.63, "they keep in from the wall's ends (%.2f: %s)" % [len7, wall_tb])
 		wall_tk.sink.root.free()
 	# The farmyard's kit stands on the ground inside the box a vehicle or a
 	# blast knocks it down as.

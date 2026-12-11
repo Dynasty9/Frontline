@@ -1548,29 +1548,29 @@ static func _sandstorm(k: VehicleModels, team: int) -> void:
 	# the launcher box: hinged at its rear end, the pods' tubes facing forward
 	var e := k._pivot(t, Vector3(0, 0.34, 1.3))
 	k.elev = e
-	var L := 3.8
-	var H := 0.86
+	var length := 3.8
+	var height := 0.86
 	# (an armoured box of welded plate: its edges ground off like the hull's)
-	k._add(e, VehicleMounts._bevel(Vector3(2.2, H, L), 0.03), cam, null, Vector3(0, H * 0.5, -L * 0.5))
+	k._add(e, VehicleMounts._bevel(Vector3(2.2, height, length), 0.03), cam, null, Vector3(0, height * 0.5, -length * 0.5))
 	k._box(e, Vector3(2.0, 0.3, 0.36), Vector3(0, 0.35, 0.18), "gunmetal_w")
 	for s: float in [-1.0, 1.0]:
 		# each pod's face standing proud of the box on its end plate: six tube
 		# mouths in two rows behind the frangible covers
-		VehicleWeapons.missile_face(k, e, Vector3(s * 0.54, H * 0.5, -L - 0.03), Vector2(1.0, H - 0.1), 2, 3, 0.12, "gunmetal_w", null, Vector3.ZERO, true, Vector2(0.31, 0.38), 0.04)
+		VehicleWeapons.missile_face(k, e, Vector3(s * 0.54, height * 0.5, -length - 0.03), Vector2(1.0, height - 0.1), 2, 3, 0.12, "gunmetal_w", null, Vector3.ZERO, true, Vector2(0.31, 0.38), 0.04)
 		# ribs down the sides, the boom-hoists along the top edges
 		for i in 4:
-			k._box(e, Vector3(0.04, H - 0.06, 0.08), Vector3(s * 1.11, H * 0.5, -0.45 - i * 0.98), "gunmetal_w", null, Vector3.ZERO, false)
-		VehicleMounts.boom_box(k, e, Vector3(0.12, 0.12, L - 0.3), Vector3(s * 0.95, H + 0.06, -L * 0.5), cam)
-		k._cyl(e, 0.07, 0.07, 0.14, Vector3(s * 0.95, H + 0.1, -L + 0.1), Vector3(0, 0, PI / 2), "gunmetal_w", null, 10)
-		k._box(e, Vector3(0.04, 0.2, 0.04), Vector3(s * 0.95, H - 0.04, -L + 0.06), "gunmetal_w", null, Vector3.ZERO, false)
-	k._box(e, Vector3(0.04, 0.03, L - 0.2), Vector3(0, H + 0.01, -L * 0.5), "gunmetal_w", null, Vector3.ZERO, false)
+			k._box(e, Vector3(0.04, height - 0.06, 0.08), Vector3(s * 1.11, height * 0.5, -0.45 - i * 0.98), "gunmetal_w", null, Vector3.ZERO, false)
+		VehicleMounts.boom_box(k, e, Vector3(0.12, 0.12, length - 0.3), Vector3(s * 0.95, height + 0.06, -length * 0.5), cam)
+		k._cyl(e, 0.07, 0.07, 0.14, Vector3(s * 0.95, height + 0.1, -length + 0.1), Vector3(0, 0, PI / 2), "gunmetal_w", null, 10)
+		k._box(e, Vector3(0.04, 0.2, 0.04), Vector3(s * 0.95, height - 0.04, -length + 0.06), "gunmetal_w", null, Vector3.ZERO, false)
+	k._box(e, Vector3(0.04, 0.03, length - 0.2), Vector3(0, height + 0.01, -length * 0.5), "gunmetal_w", null, Vector3.ZERO, false)
 	# each pod's lid over its tubes: a raised cover plate with the lifting
 	# straps' stiffeners across it, the biggest face the RTS camera sees
 	for s: float in [-1.0, 1.0]:
-		VehicleMounts.applique(k, e, Vector3(s * 0.5, H + 0.02, -L * 0.5), Vector3(0.78, L - 0.5, 0.04), Vector3(-PI / 2, 0, 0), cam, null, Vector2i(2, 6))
+		VehicleMounts.applique(k, e, Vector3(s * 0.5, height + 0.02, -length * 0.5), Vector3(0.78, length - 0.5, 0.04), Vector3(-PI / 2, 0, 0), cam, null, Vector2i(2, 6))
 		for i in 3:
-			k._box(e, Vector3(0.74, 0.035, 0.06), Vector3(s * 0.5, H + 0.055, -0.75 - i * 1.15), cam, null, Vector3.ZERO, false)
-	k.gun_tip = k._tip(e, Vector3(0, H * 0.5, -L - 0.1))
+			k._box(e, Vector3(0.74, 0.035, 0.06), Vector3(s * 0.5, height + 0.055, -0.75 - i * 1.15), cam, null, Vector3.ZERO, false)
+	k.gun_tip = k._tip(e, Vector3(0, height * 0.5, -length - 0.1))
 	_team_mark(k, e, team, Vector3(1.105, 0.5, -2.0), Vector3(0.02, 0.26, 0.9))
 	_team_mark(k, e, team, Vector3(-1.105, 0.5, -2.0), Vector3(0.02, 0.26, 0.9))
 

@@ -36,11 +36,11 @@ static func dock_wanted(c, sup: int) -> bool:
 static func dock_spot(c) -> Array:
 	var w: WaterMap = c.world.water
 	var front: Structure = c._front_fob()
-	var H := MapDims.HALF
+	var half := MapDims.HALF
 	var yaw := -PI * 0.5  # front (the jetty) to the east: the sea
 	var best := []
 	var bd := 1e9
-	var zs := range(int(H * 0.12), int(H - 70.0), 12)
+	var zs := range(int(half * 0.12), int(half - 70.0), 12)
 	for zi in zs:
 		var z := float(zi) * (1.0 if c.team == 0 else -1.0)
 		var p := TrenchNet.snap_pos(Vector3(w.coast_x(z) - 10.0, 0, z))

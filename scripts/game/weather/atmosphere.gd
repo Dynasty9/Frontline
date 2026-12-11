@@ -2007,13 +2007,13 @@ func base_exposure() -> float:
 
 
 func _process(_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	_ground_lod()
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
-		world.vp("atmosphere", _t0)
+		world.vp("atmosphere", t0)
 
 
 ## The battle somewhere else, heard now and then: a far-off gun (Sfx far_gun_*)

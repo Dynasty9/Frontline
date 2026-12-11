@@ -1815,10 +1815,10 @@ func _on_report() -> void:
 # --- per frame -------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("hud", _t0)
+		world.vp("hud", t0)
 
 
 func _view_process(dt: float) -> void:

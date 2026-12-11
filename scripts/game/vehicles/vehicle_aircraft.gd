@@ -1089,70 +1089,70 @@ const _MK84 := [Vector2(-0.5, 0.087), Vector2(-0.459, 0.42), Vector2(-0.387, 0.7
 ## Registers nothing.
 static func bomb(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, kit := BOMB_GP, col: Variant = null, mat := "paint") -> void:
 	var m := k._pivot(parent, center)
-	var L := length
+	var span := length
 	var r := radius
 	var c: Color = col if col is Color else BOMB_OLIVE
 	var segs := 16 if r >= 0.2 else 14
 	var jdam := kit == BOMB_JDAM
 	var st: Array = _MK84 if jdam else _MK80
 	# the case from the fuze well's face to its tail
-	var nose := -L * 0.5 + r * 0.2
-	var prof := [Vector2(0, nose), Vector2(r * _case_radius(st, nose / L), nose)]
+	var nose := -span * 0.5 + r * 0.2
+	var prof := [Vector2(0, nose), Vector2(r * _case_radius(st, nose / span), nose)]
 	for q: Vector2 in st:
-		if q.x * L > nose + 0.003:
-			prof.append(Vector2(r * q.y, q.x * L))
+		if q.x * span > nose + 0.003:
+			prof.append(Vector2(r * q.y, q.x * span))
 	if jdam:
-		prof.append(Vector2(0, L * 0.5))
+		prof.append(Vector2(0, span * 0.5))
 	else:
-		prof.append_array([Vector2(r * 0.44, L * 0.462), Vector2(0, L * 0.462)])
+		prof.append_array([Vector2(r * 0.44, span * 0.462), Vector2(0, span * 0.462)])
 	k._add(m, VehicleProfiles.revolve(prof, segs, 50.0), mat, c, Vector3.ZERO)
 	var t := clampf(r * 0.08, 0.006, 0.016)
 	if kit == BOMB_LGB:
 		# the guidance group: the seeker in its gimbal ring, the computer
 		# section narrowing back over the case's nose, four canards
-		var front := -L * 0.64
+		var front := -span * 0.64
 		var dome := r * 0.5
-		var group := [Vector2(dome * 0.98, front), Vector2(r * 0.72, front + r * 0.04), Vector2(r * 0.75, front + L * 0.03), Vector2(r * 0.7, -L * 0.55), Vector2(r * 0.6, -L * 0.49), Vector2(r * 0.56, -L * 0.47), Vector2(r * 0.3, -L * 0.47)]
+		var group := [Vector2(dome * 0.98, front), Vector2(r * 0.72, front + r * 0.04), Vector2(r * 0.75, front + span * 0.03), Vector2(r * 0.7, -span * 0.55), Vector2(r * 0.6, -span * 0.49), Vector2(r * 0.56, -span * 0.47), Vector2(r * 0.3, -span * 0.47)]
 		k._add(m, VehicleProfiles.revolve(group, segs, 40.0), mat, GUIDANCE_GREY, Vector3.ZERO)
 		VehicleBody.cylinder(k, m, dome * 1.04, dome * 1.04, 0.012, Vector3(0, 0, front + 0.004), X90, "gunmetal_w", null, segs, false)
 		if not k.burnt:
 			var glass := [Vector2(0, front - dome * 0.8), Vector2(dome * 0.5, front - dome * 0.69), Vector2(dome * 0.87, front - dome * 0.4), Vector2(dome, front)]
 			k._add(m, VehicleProfiles.revolve(glass, segs, 60.0), "glass", null, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
-		var canard := _fin(r * 0.66, r * 1.2, -L * 0.59, -L * 0.515, -L * 0.555, -L * 0.515, t * 0.8)
+		var canard := _fin(r * 0.66, r * 1.2, -span * 0.59, -span * 0.515, -span * 0.555, -span * 0.515, t * 0.8)
 		for i in 4:
 			k._add(m, canard, mat, GUIDANCE_GREY, Vector3.ZERO, Vector3(0, 0, PI / 4 + PI / 2 * float(i)), Vector3.ONE, false)
 	else:
 		# the nose fuze standing in its well
-		var fuze := [Vector2(0, -L * 0.5), Vector2(r * 0.05, -L * 0.5 + r * 0.04), Vector2(r * 0.09, -L * 0.5 + r * 0.11), Vector2(r * 0.12, nose - 0.002), Vector2(r * 0.12, nose + 0.004)]
+		var fuze := [Vector2(0, -span * 0.5), Vector2(r * 0.05, -span * 0.5 + r * 0.04), Vector2(r * 0.09, -span * 0.5 + r * 0.11), Vector2(r * 0.12, nose - 0.002), Vector2(r * 0.12, nose + 0.004)]
 		k._add(m, VehicleProfiles.revolve(fuze, 8, 50.0), "steel", Color(0.5, 0.47, 0.38), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	# the yellow band of a live bomb behind the nose
-	var bz := -L * (0.322 if jdam else 0.2)
+	var bz := -span * (0.322 if jdam else 0.2)
 	var bw := 0.06 if jdam else 0.05
-	var band_r := r * maxf(_case_radius(st, (bz - bw * 0.5) / L), _case_radius(st, (bz + bw * 0.5) / L)) * 1.012
+	var band_r := r * maxf(_case_radius(st, (bz - bw * 0.5) / span), _case_radius(st, (bz + bw * 0.5) / span)) * 1.012
 	k._add(m, _band(band_r, bz, bw, segs), "paint", Color(0.62, 0.55, 0.22), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	# the suspension lugs on the back
-	var spacing := minf(0.762 if r >= 0.2 else 0.356, L * 0.4)
+	var spacing := minf(0.762 if r >= 0.2 else 0.356, span * 0.4)
 	for z: float in [-spacing * 0.5, spacing * 0.5]:
-		var top := r * _case_radius(st, z / L)
+		var top := r * _case_radius(st, z / span)
 		k._box(m, Vector3(0.05, 0.011, 0.07), Vector3(0, top + 0.004, z), "steel", null, Vector3.ZERO, false)
 		k._box(m, Vector3(0.011, 0.03, 0.045), Vector3(0, top + 0.022, z), "steel", null, Vector3.ZERO, false)
 	var dark := c.darkened(0.08)
 	if jdam:
 		# the strake kit on its two bands, the tail kit's joint and fins
-		for z: float in [-L * 0.18, L * 0.05]:
-			k._add(m, _band(r * _case_radius(st, z / L) * 1.008, z, 0.035, segs), mat, c.darkened(0.15), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
-		var strake := _fin(r * 0.96, r * 1.37, -L * 0.167, L * 0.039, -L * 0.13, L * 0.03, 0.012)
+		for z: float in [-span * 0.18, span * 0.05]:
+			k._add(m, _band(r * _case_radius(st, z / span) * 1.008, z, 0.035, segs), mat, c.darkened(0.15), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+		var strake := _fin(r * 0.96, r * 1.37, -span * 0.167, span * 0.039, -span * 0.13, span * 0.03, 0.012)
 		for roll: float in [PI / 2, -PI / 2, PI]:
 			k._add(m, strake, mat, c.darkened(0.1), Vector3.ZERO, Vector3(0, 0, roll), Vector3.ONE, false)
-		k._add(m, _band(r * 0.9, L * 0.242, 0.03, segs), "gunmetal_w", null, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
-		var tail := _fin(r * 0.7, r * 1.87, L * 0.374, L * 0.497, L * 0.433, L * 0.497, clampf(r * 0.07, 0.008, 0.016))
+		k._add(m, _band(r * 0.9, span * 0.242, 0.03, segs), "gunmetal_w", null, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+		var tail := _fin(r * 0.7, r * 1.87, span * 0.374, span * 0.497, span * 0.433, span * 0.497, clampf(r * 0.07, 0.008, 0.016))
 		for i in 4:
 			k._add(m, tail, mat, dark, Vector3.ZERO, Vector3(0, 0, PI / 4 + PI / 2 * float(i)), Vector3.ONE, false)
 	else:
 		# the fin assembly's joint ring on the tail cone, its four fins
-		k._add(m, _band(r * _case_radius(st, 0.26) * 1.006, L * 0.26, 0.006, segs), "paint", c.darkened(0.35), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+		k._add(m, _band(r * _case_radius(st, 0.26) * 1.006, span * 0.26, 0.006, segs), "paint", c.darkened(0.35), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 		var lgb := kit == BOMB_LGB
-		var fin := _fin(r * 0.48, r * (1.6 if lgb else 1.35), L * (0.31 if lgb else 0.33), L * 0.49, L * (0.42 if lgb else 0.42), L * (0.51 if lgb else 0.49), t)
+		var fin := _fin(r * 0.48, r * (1.6 if lgb else 1.35), span * (0.31 if lgb else 0.33), span * 0.49, span * (0.42 if lgb else 0.42), span * (0.51 if lgb else 0.49), t)
 		for i in 4:
 			k._add(m, fin, mat, dark, Vector3.ZERO, Vector3(0, 0, PI / 4 + PI / 2 * float(i)), Vector3.ONE, false)
 	k._fold(m)

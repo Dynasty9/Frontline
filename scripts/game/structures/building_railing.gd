@@ -15,23 +15,23 @@ const GALV := Color(0.56, 0.58, 0.57)
 ## at least every `post_every` metres.
 static func lattice(k: BuildingKit, a: Vector3, b: Vector3, h: float, col: Color, post_every := 1.2) -> void:
 	var run := b - a
-	var L := run.length()
-	if L < 0.05:
+	var span := run.length()
+	if span < 0.05:
 		return
-	var along := run / L
-	var bays := maxi(1, ceili(L / post_every))
+	var along := run / span
+	var bays := maxi(1, ceili(span / post_every))
 	var knee := h * 0.52
 	var up := Vector3.UP
 	for i in bays + 1:
-		var p := a + along * (L * i / bays)
+		var p := a + along * (span * i / bays)
 		k.bar(p, p + up * h, 0.05, 0.05, "steel", col)
 	k.bar(a + up * h, b + up * h, 0.065, 0.03, "steel", col)
 	k.bar(a + up * knee, b + up * knee, 0.05, 0.012, "steel", col)
 	k.bar(a + up * 0.06, b + up * 0.06, 0.012, 0.12, "steel", col.darkened(0.1), false)
 	# the lacing: a zigzag in each band of each bay, the bays' zigzags meeting at the posts
 	for i in bays:
-		var p0 := a + along * (L * i / bays)
-		var bl := L / bays
+		var p0 := a + along * (span * i / bays)
+		var bl := span / bays
 		var n := maxi(2, int(round(bl / 0.32)))
 		for band: Array in [[0.12, knee], [knee, h]]:
 			var lo: float = band[0]

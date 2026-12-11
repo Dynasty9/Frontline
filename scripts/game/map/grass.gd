@@ -189,10 +189,10 @@ func request_rebuild(delay := 1.0) -> void:
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if atmo.world:
-		atmo.world.vp("grass", _t0)
+		atmo.world.vp("grass", t0)
 
 
 func _view_process(dt: float) -> void:
