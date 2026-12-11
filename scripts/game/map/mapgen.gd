@@ -27,7 +27,7 @@ func _place(e: Array) -> void:
 		_placed_big.append(e)
 		return
 	var key := Vector2i(floori(e[0].x / GRID), floori(e[0].y / GRID))
-	var a = _placed_at.get(key)
+	var a: Variant = _placed_at.get(key)
 	if a == null:
 		a = []
 		_placed_at[key] = a
@@ -49,7 +49,7 @@ func _keep_clear(e: Array) -> void:
 		_clear_big.append(e)
 		return
 	var key := Vector2i(floori(e[0].x / GRID), floori(e[0].y / GRID))
-	var a = _clear_at.get(key)
+	var a: Variant = _clear_at.get(key)
 	if a == null:
 		a = []
 		_clear_at[key] = a
@@ -79,11 +79,11 @@ func generate() -> void:
 	r.register_start_fob(f0)
 	r.register_start_fob(f1)
 	_fobs = [f0, f1]
-	for st in [d0, d1, f0, f1]:
+	for st: Variant in [d0, d1, f0, f1]:
 		st.seen_mask = 3  # start locations are common knowledge
-	for p in [d0.position, d1.position]:
+	for p: Variant in [d0.position, d1.position]:
 		_keep_clear([Vector2(p.x, p.z), 26.0])
-	for f in [f0, f1]:
+	for f: Variant in [f0, f1]:
 		_keep_clear([Vector2(f.position.x, f.position.z), 30.0])
 	# keep the lane between HQ and starting FOB open
 	for t in 2:
@@ -145,7 +145,7 @@ func generate() -> void:
 	tg.finish(false)
 	# the ground worth fighting for, for the AI commanders
 	world.key_points.append({"pos": tg.center, "kind": "town"})
-	for hm in tg.hamlets:
+	for hm: Variant in tg.hamlets:
 		world.key_points.append({"pos": hm.c, "kind": "village"})
 	await world._breathe("Hedges, woods and old trenches", 0.48)
 	if world.abandoned:
@@ -211,21 +211,21 @@ func muster() -> void:
 	var r := world.rules
 	var owners := [[], []]
 	var pl: Dictionary = world.settings.get("players", {})
-	for id in pl:
+	for id: Variant in pl:
 		var t := int(pl[id].team)
 		if t >= 0:
 			owners[t].append(int(id))
-	for t in world.settings.get("ai_teams", []):
+	for t: Variant in world.settings.get("ai_teams", []):
 		owners[int(t)].append(-1 - int(t))
 	# a side a program commands (BotApi) musters what an AI commander would
-	for t in world.settings.get("bot_sides", []):
+	for t: Variant in world.settings.get("bot_sides", []):
 		if not -1 - int(t) in owners[int(t)]:
 			owners[int(t)].append(-1 - int(t))
 	for t in 2:
 		var f: Structure = _fobs[t]
 		var fwd := Vector3.FORWARD if t == 0 else Vector3.BACK
 		var i := 0
-		for o in owners[t]:
+		for o: Variant in owners[t]:
 			var side: Vector3 = Vector3.RIGHT * (i * 14.0 - (owners[t].size() - 1) * 7.0)
 			# (World.START_SQUADS: the view makes their men's poses ahead)
 			r.spawn_squad(World.START_SQUADS[0 if t == 0 else 2], t, o, f.position + fwd * 11.0 + side, f.position + fwd * 18.0 + side)
@@ -239,7 +239,7 @@ func muster() -> void:
 ## (mirrored between the sides, so neither gets more cover to fight from);
 ## on the west side the lane runs on over the river to a farming village on
 ## the far bank (the bridge comes with it - see _roads_meet_water).
-func _lanes(tg) -> void:
+func _lanes(tg: Variant) -> void:
 	var H := MapDims.HALF
 	if H < 300.0:
 		return
@@ -262,7 +262,7 @@ func _lanes(tg) -> void:
 			var vx: float = lerpf(j.x, east_x if side > 0.0 else river_x, rng.randf_range(0.5, 0.62))
 			var v := TrenchNet.snap_pos(Vector3(vx, 0, z + rng.randf_range(-20.0, 20.0)))
 			# not in a pond
-			for pd in w.ponds:
+			for pd: Variant in w.ponds:
 				if Defs.flat(v - pd.c).length() < float(pd.r) + 45.0:
 					v.z += signf(v.z - pd.c.z) * (float(pd.r) + 50.0 - absf(v.z - pd.c.z))
 			var d := Vector3(side, 0, 0)
@@ -287,7 +287,7 @@ func _lanes(tg) -> void:
 ## its main street, flying the colours of whoever holds it - nobody, to begin
 ## with - and a name. (Their own random numbers: the rest of the map comes out
 ## the same with them or without.)
-func _towns(tg) -> void:
+func _towns(tg: Variant) -> void:
 	var nr := RandomNumberGenerator.new()
 	nr.seed = int(world.settings.get("seed", 1)) * 7919 + 101
 	var names := []
@@ -295,7 +295,7 @@ func _towns(tg) -> void:
 		var l: Array = (Defs.TOWN_NAMES[k] as Array).duplicate()
 		for i in range(l.size() - 1, 0, -1):
 			var j := nr.randi() % (i + 1)
-			var t = l[i]
+			var t: Variant = l[i]
 			l[i] = l[j]
 			l[j] = t
 		names.append(l)
@@ -306,7 +306,7 @@ func _towns(tg) -> void:
 		tg.decor.erase(tg.square_flag)
 		_town_dump(tg.square + Vector3(-q.x * 7.4, 0, q.z * 2.6), Defs.yaw_of(Vector3(-q.x, 0, 0)), 1, String(names[1][0]), tg.center + q * 6.0)
 	var vi := 0
-	for hm in tg.hamlets:
+	for hm: Variant in tg.hamlets:
 		var spot := _dump_spot(tg, hm.c, hm.d)
 		_town_dump(spot[0], float(spot[1]), 0, String(names[0][vi % names[0].size()]), hm.c)
 		vi += 1
@@ -324,7 +324,7 @@ func _town_dump(p: Vector3, yaw: float, k: int, nm: String, zc: Vector3) -> Stru
 ## Where a village's dump goes: on the verge of its street, as near the
 ## middle as there's room, clear of the lamps and the bench, its front to the
 ## road (where the lorry pulls up). [pos, yaw]
-func _dump_spot(tg, c: Vector3, d: Vector3) -> Array:
+func _dump_spot(tg: Variant, c: Vector3, d: Vector3) -> Array:
 	var n := Vector3(-d.z, 0, d.x)
 	var half := Vector2(1.8, 1.2)
 	for off: float in [4.7, 6.6, 8.4]:
@@ -335,7 +335,7 @@ func _dump_spot(tg, c: Vector3, d: Vector3) -> Array:
 				if not _is_free(p, half, yaw, 0.3, false) or tg._road_dist(p, off) < off - 0.6:
 					continue
 				var crowded := false
-				for e in tg.decor:
+				for e: Variant in tg.decor:
 					if String(e[0]) in ["lamp", "bench", "pole", "bus_stop", "hydrant", "mailbox", "bin", "sign_town", "sign_stop"] and Defs.flat((e[1] as Vector3) - p).length() < 2.8:
 						crowded = true
 						break
@@ -423,7 +423,7 @@ func _roads_meet_water(tg) -> void:
 		lane_kinds[j] = t
 	var main_kind := "truss" if kinds.randf() < 0.5 else "bridge"
 	var lanes := 0
-	for pl in roads:
+	for pl: Variant in roads:
 		var pts: PackedVector3Array = pl
 		var kind := main_kind if pts == tg.cross_road else lane_kinds[lanes % lane_kinds.size()]
 		var run_a := Vector3.INF
@@ -451,7 +451,7 @@ func _roads_meet_water(tg) -> void:
 	_spawn_bridges()
 	if OS.has_environment("FL_DEBUG_WATER"):
 		print("WATER coast x=%.0f river x0=%.0f fords=%s ponds=%s bridges=%s" % [float(w.coast.x), (w.rivers[0].pts as PackedVector3Array)[60].x,
-			str(w.fords), str(w.ponds.map(func(p): return p.c)), str(w.bridges.map(func(b): return [(b[0] + b[1]) * 0.5, b[3]]))])
+			str(w.fords), str(w.ponds.map(func(p: Variant) -> Variant: return p.c)), str(w.bridges.map(func(b: Variant) -> Variant: return [(b[0] + b[1]) * 0.5, b[3]]))])
 
 
 ## The bridges --scenario=bridges lays across its river, south to north (the
@@ -489,7 +489,7 @@ static func _bridge_river_x(z: float) -> float:
 
 
 func _spawn_bridges() -> void:
-	for br in world.water.bridges:
+	for br: Variant in world.water.bridges:
 		var a: Vector3 = br[0]
 		var b: Vector3 = br[1]
 		var d := Defs.flat(b - a)
@@ -509,7 +509,7 @@ func _footbridges(kinds: RandomNumberGenerator) -> void:
 	var H := MapDims.HALF
 	var taken: Array[Vector3] = []
 	taken.assign(w.fords)
-	for br in w.bridges:
+	for br: Variant in w.bridges:
 		if String(br[3]) != "quay":
 			taken.append(((br[0] as Vector3) + (br[1] as Vector3)) * 0.5)
 	for side: float in [-1.0, 1.0]:
@@ -736,7 +736,7 @@ func scenario(sname: String) -> void:
 				for m: Soldier in sq.members:
 					m.roe = Soldier.Roe.HOLD
 				sq.order_stop()
-			for vk in [["ifv", Vector3(-16, 0, -10)], ["tank", Vector3(14, 0, -2)]]:
+			for vk: Variant in [["ifv", Vector3(-16, 0, -10)], ["tank", Vector3(14, 0, -2)]]:
 				var mv: Vehicle = world.spawn("vehicle", {"vkind": vk[0], "team": 0, "owner": a, "pos": vk[1], "yaw": 0.3})
 				mv.roe = Soldier.Roe.HOLD
 				mv.order_stop()
@@ -802,7 +802,7 @@ func scenario(sname: String) -> void:
 			for tm in 2:
 				var x := -46.0
 				var z := 10.0 - tm * 18.0
-				for k in WORKS:
+				for k: Variant in WORKS:
 					if not tm in Defs.BUILDINGS[k].teams:
 						continue
 					var w: float = Defs.BUILDINGS[k].size.x
@@ -831,7 +831,7 @@ func scenario(sname: String) -> void:
 			_spawn("camo_net", Vector3(-6, 0, -22), 0.0, 1, {"built": true})
 			var hid := r.spawn_squad("fighter_cell", 1, b, Vector3(-6, 0, -22))
 			var open := r.spawn_squad("fighter_cell", 1, b, Vector3(16, 0, -22))
-			for q in [eyes, hid, open]:
+			for q: Variant in [eyes, hid, open]:
 				q.order_defend(q.centroid(), Vector3(0, 0, -1 if q == eyes else 1))
 			if OS.has_environment("FL_DEBUG_WORKS"):
 				world.get_tree().create_timer(2.5, true, true).timeout.connect(func() -> void:
@@ -928,7 +928,7 @@ func scenario(sname: String) -> void:
 				var mq: Squad = r.spawn_squad(k, 0, a, ifv2.position)
 				for m in mq.members:
 					ifv2.board(m)
-			for v in [ifv1, ifv2]:
+			for v: Variant in [ifv1, ifv2]:
 				v.order_stop()
 				v.keep_aboard = true  # (halted, a carrier would let them out at once)
 			r.spawn_squad("fighter_cell", 1, b, Vector3(0, 0, -110), Vector3(0, 0, -100))
@@ -1124,7 +1124,7 @@ func scenario(sname: String) -> void:
 				[[P.STAND, A.KICK, 0, 0.0], [P.PRONE, A.SMOTHER, 0, 0.0], [P.STAND, A.COOK, 0, 0.0], [P.CROUCH, A.COOK, 0, 0.0], [P.STAND, A.THROW, 0, 0.0], [P.CROUCH, A.SHOOT, 0, 1.2, Soldier.F_SHOOTING, 0, -1.4]],
 			]
 			for gi in gaits.size():
-				for ci in gaits[gi].size():
+				for ci: Variant in gaits[gi].size():
 					world.spawn("soldier", {"utype": "rifleman", "team": 0 if ci % 2 == 0 else 1, "owner": a, "pos": Vector3(-7.5 + ci * 3.0, 0, -8.0 - gi * 4.0), "yaw": 2.3, "name": "G%d%d" % [gi, ci], "dpose": gaits[gi][ci]})
 			for ri in rows.size():
 				var row: Array = rows[ri]
@@ -1136,7 +1136,7 @@ func scenario(sname: String) -> void:
 			# middle: ground vehicles push in, artillery stays back and shoots,
 			# helicopters and drones fly over (a test of every behaviour)
 			var cols := [0, 0]
-			for k in Defs.VEHICLES:
+			for k: Variant in Defs.VEHICLES:
 				var d: Dictionary = Defs.VEHICLES[k]
 				var tm := int(d.team)
 				if tm < 0 or tm > 1 or d.get("auto", false):
@@ -1200,10 +1200,10 @@ func scenario(sname: String) -> void:
 		"sling":
 			# sling loads: a Mohawk picks up a Humvee and carries it 150 m; a
 			# Taru does the same with a BTR
-			var mh = world.spawn("vehicle", {"vkind": "mohawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 40), "yaw": PI})
+			var mh := world.spawn("vehicle", {"vkind": "mohawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 40), "yaw": PI})
 			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(-20, 0, 10), "yaw": PI})
-			var tr_v = world.spawn("vehicle", {"vkind": "taru_lift", "team": 1, "owner": b, "pos": Vector3(170, 0, -60), "yaw": 0.0})
-			var bt = world.spawn("vehicle", {"vkind": "btr", "team": 1, "owner": b, "pos": Vector3(170, 0, -30), "yaw": 0.0})
+			var tr_v := world.spawn("vehicle", {"vkind": "taru_lift", "team": 1, "owner": b, "pos": Vector3(170, 0, -60), "yaw": 0.0})
+			var bt := world.spawn("vehicle", {"vkind": "btr", "team": 1, "owner": b, "pos": Vector3(170, 0, -30), "yaw": 0.0})
 			if not world.settings.get("static", false):
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					mh.order_sling(hv)
@@ -1227,13 +1227,13 @@ func scenario(sname: String) -> void:
 				_spawn("tall_wall", yard + out * 9.0, i * PI * 0.5, -1, {"size": Vector3(14, 2.6, 0.5)})
 				_try("tree", yard + out * 13.0 + out.cross(Vector3.UP) * 6.0, 0.0, -1)
 				_try("tree", yard + out * 14.0 - out.cross(Vector3.UP) * 5.0, 0.0, -1)
-			var gh = world.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
+			var gh := world.spawn("vehicle", {"vkind": "ghosthawk", "team": 0, "owner": a, "pos": Vector3(-20, 0, 60), "yaw": 0.0})
 			gh.embark_new_squad()
 			var hut := Vector3(190, 0, 70)
 			_house(hut, 8.0, 6.0, 0.0, 1.0, false, 0.0)
-			var oc = world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(190, 0, -70), "yaw": PI})
+			var oc := world.spawn("vehicle", {"vkind": "orca", "team": 1, "owner": b, "pos": Vector3(190, 0, -70), "yaw": PI})
 			oc.embark_new_squad()
-			var hb = world.spawn("vehicle", {"vkind": "hummingbird", "team": 0, "owner": a, "pos": Vector3(-150, 0, 60), "yaw": 0.0})
+			var hb := world.spawn("vehicle", {"vkind": "hummingbird", "team": 0, "owner": a, "pos": Vector3(-150, 0, 60), "yaw": 0.0})
 			hb.embark_new_squad()
 			if not world.settings.get("static", false):
 				var hit := func(again: Callable) -> void:
@@ -1279,7 +1279,7 @@ func scenario(sname: String) -> void:
 			_spawn_bridges()
 			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-4, 0, 82), Vector3(-30, 0, 78))
 			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 66), "yaw": -PI * 0.5})
-			var tk = world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(8, 0, 88), "yaw": -PI * 0.5})
+			var tk := world.spawn("vehicle", {"vkind": "tank", "team": 0, "owner": a, "pos": Vector3(8, 0, 88), "yaw": -PI * 0.5})
 			if not world.settings.get("static", false):
 				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					sq.order_move(Vector3(-80, 0, 75), Vector3(-1, 0, 0))
@@ -1297,7 +1297,7 @@ func scenario(sname: String) -> void:
 			var sq := r.spawn_squad("rifle_squad", 0, a, Vector3(-2, 0, 12), Vector3(-30, 0, 6))
 			var fixers := r.spawn_squad("engineer_team", 0, a, Vector3(-2, 0, -12))
 			var layers := r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, 66))
-			var lost = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx - 6.0, 0.06, 0.0), "yaw": -PI * 0.5})
+			var lost := world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(cx - 6.0, 0.06, 0.0), "yaw": -PI * 0.5})
 			var hv: Vehicle = world.spawn("vehicle", {"vkind": "humvee", "team": 0, "owner": a, "pos": Vector3(8, 0, 80), "yaw": -PI * 0.5})
 			lost.order_stop()
 			var span: Structure = null
@@ -1350,7 +1350,7 @@ func scenario(sname: String) -> void:
 			span.charge_team = 1
 			span.armed = true
 			if not world.settings.get("static", false):
-				world.get_tree().create_timer(1.0, true, true).timeout.connect(func():
+				world.get_tree().create_timer(1.0, true, true).timeout.connect(func() -> void:
 					eng.order_move(Vector3(-70, 0, -2), Vector3(-1, 0, 0))
 					sq.order_move(Vector3(-76, 0, 6), Vector3(-1, 0, 0)))
 		"stone_ford":
@@ -1434,13 +1434,13 @@ func scenario(sname: String) -> void:
 					cut += " %d:%.2f/%.2f" % [up, world.ground_y(q) - WaterMap.LEVEL, world.terrain.landform.height(q) - WaterMap.LEVEL]
 				print("NAVALSC beach above the sea (m up the sand: cut/uncut)" + cut)
 			dk.built = true
-			var rh = world.spawn("vehicle", {"vkind": "rhib", "team": 0, "owner": a, "pos": world.nav.nearest_boat(Vector3(w.coast_x(dz) + 30.0, 0, dz - 10.0)), "yaw": PI})
+			var rh := world.spawn("vehicle", {"vkind": "rhib", "team": 0, "owner": a, "pos": world.nav.nearest_boat(Vector3(w.coast_x(dz) + 30.0, 0, dz - 10.0)), "yaw": PI})
 			var rq := r.spawn_squad("rifle_squad", 0, a, Vector3(w.coast_x(dz) - 20.0, 0, dz))
 			for m in rq.members:
 				rh.board(m)
 			world.spawn("vehicle", {"vkind": "patrol_ship", "team": 0, "owner": a, "pos": world.nav.nearest_boat(Vector3(w.coast_x(30.0) + 60.0, 0, 30.0)), "yaw": PI})
-			var sb = world.spawn("vehicle", {"vkind": "speedboat_hmg", "team": 1, "owner": b, "pos": world.nav.nearest_boat(Vector3(w.coast_x(-90.0) + 50.0, 0, -90.0)), "yaw": 0.0})
-			var mb = world.spawn("vehicle", {"vkind": "motorboat", "team": 1, "owner": b, "pos": world.nav.nearest_boat(Vector3(w.coast_x(-110.0) + 30.0, 0, -110.0)), "yaw": 0.0})
+			var sb := world.spawn("vehicle", {"vkind": "speedboat_hmg", "team": 1, "owner": b, "pos": world.nav.nearest_boat(Vector3(w.coast_x(-90.0) + 50.0, 0, -90.0)), "yaw": 0.0})
+			var mb := world.spawn("vehicle", {"vkind": "motorboat", "team": 1, "owner": b, "pos": world.nav.nearest_boat(Vector3(w.coast_x(-110.0) + 30.0, 0, -110.0)), "yaw": 0.0})
 			var bq := r.spawn_squad("fighter_cell", 1, b, Vector3(w.coast_x(-30.0) - 18.0, 0, -30.0))
 			bq.order_defend(Vector3(w.coast_x(-30.0) - 18.0, 0, -30.0), Vector3(1, 0, 0))
 			if not world.settings.get("static", false):
@@ -1464,7 +1464,7 @@ func scenario(sname: String) -> void:
 			_spawn("low_wall", Vector3(14, 0, -45), 0.0, -1, {"size": Vector3(4, 1, 0.5)})
 			var tq := r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, -2))
 			var tm := r.spawn_squad("mg_team", 0, a, Vector3(6, 0, 0))
-			for q2 in [tq, tm]:
+			for q2: Variant in [tq, tm]:
 				q2.alert_t = 1.0  # shots heard up ahead
 				q2.heard.append([Vector3(-20, 0, -110), 1.0])
 			if not world.settings.get("static", false):
@@ -1548,8 +1548,8 @@ func scenario(sname: String) -> void:
 			cell.order_defend(Vector3(-14, 0, -24), Vector3(0, 0, 1))
 			r.spawn_squad("rifle_squad", 0, a, Vector3(0, 0, 30), Vector3(0, 0, 0))
 			# the upwind edge of the wood: the wind carries it through the trees
-			var trees: Array = world.structures.filter(func(st) -> bool: return st.skind == StructureKind.TREE)
-			trees.sort_custom(func(p, q) -> bool: return p.position.dot(Fires.WIND) < q.position.dot(Fires.WIND))
+			var trees: Array = world.structures.filter(func(st: Variant) -> bool: return st.skind == StructureKind.TREE)
+			trees.sort_custom(func(p: Variant, q: Variant) -> bool: return p.position.dot(Fires.WIND) < q.position.dot(Fires.WIND))
 			for i in mini(2, trees.size()):
 				world.fires.ignite(trees[i], 0.6)
 			for st in world.structures:
@@ -1628,7 +1628,7 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(0.8, true, true).timeout.connect(again.bind(again))
 			world.get_tree().create_timer(1.0, true, true).timeout.connect(salvo.bind(salvo))
 			# (on the flank the barrage doesn't reach, so its burnt ground stays to be seen)
-			world.get_tree().create_timer(40.0, true, true).timeout.connect(func():
+			world.get_tree().create_timer(40.0, true, true).timeout.connect(func() -> void:
 				if is_instance_valid(world) and world.winner < 0:
 					for at: Vector3 in [Vector3(22, 0, 2), Vector3(25, 0, 9), Vector3(19, 0, 13)]:
 						at.y = world.ground_y(at)
@@ -1683,7 +1683,7 @@ func scenario(sname: String) -> void:
 			sqb.append(r.spawn_squad("mg_team", 0, a, Vector3(0, 0, 4)))
 			if not world.settings.get("static", false):
 				var ids2 := []
-				for sq in sqb:
+				for sq: Variant in sqb:
 					ids2.append(sq.sid)
 				world.execute_cmd(a, {"t": "assault", "squads": ids2, "pos": Vector3(0, 0, -30), "face": Vector3(0, 0, -1)})
 		"towers":
@@ -1905,7 +1905,7 @@ func _crew(st: Structure, owner: int) -> void:
 
 
 func _trench_line(a: Vector3, b: Vector3, team: int, zig := true) -> void:
-	for it in TrenchNet.layout(a, b, zig):
+	for it: Variant in TrenchNet.layout(a, b, zig):
 		_spawn("trench", it[0], it[1], team, {"size": Vector3(it[2], 3.0, 3.2)})
 
 
@@ -1952,21 +1952,21 @@ func _is_free(pos: Vector3, half: Vector2, yaw: float, margin := 0.6, use_clear 
 	var c := Vector2(pos.x, pos.z)
 	if use_clear:
 		var hl := half.length()
-		for cl in _clear_big:
+		for cl: Variant in _clear_big:
 			if c.distance_to(cl[0]) < cl[1] + hl:
 				return false
 		# (the rest are no bigger than BIG: only those filed within reach can be in the way)
 		var reach := hl + BIG + 1.0
 		for gx in range(floori((c.x - reach) / GRID), floori((c.x + reach) / GRID) + 1):
 			for gz in range(floori((c.y - reach) / GRID), floori((c.y + reach) / GRID) + 1):
-				var a = _clear_at.get(Vector2i(gx, gz))
+				var a: Variant = _clear_at.get(Vector2i(gx, gz))
 				if a == null:
 					continue
-				for cl in a:
+				for cl: Variant in a:
 					if c.distance_to(cl[0]) < cl[1] + hl:
 						return false
 	var h := half + Vector2(margin, margin)
-	for p in _placed_big:
+	for p: Variant in _placed_big:
 		if c.distance_to(p[0]) > h.length() + p[1].length() + 1.0:
 			continue
 		if Defs.obb_overlap(c, h, yaw, p[0], p[1], p[2]):
@@ -1974,10 +1974,10 @@ func _is_free(pos: Vector3, half: Vector2, yaw: float, margin := 0.6, use_clear 
 	var reach2 := h.length() + BIG + 2.0
 	for gx in range(floori((c.x - reach2) / GRID), floori((c.x + reach2) / GRID) + 1):
 		for gz in range(floori((c.y - reach2) / GRID), floori((c.y + reach2) / GRID) + 1):
-			var a = _placed_at.get(Vector2i(gx, gz))
+			var a: Variant = _placed_at.get(Vector2i(gx, gz))
 			if a == null:
 				continue
-			for p in a:
+			for p: Variant in a:
 				if c.distance_to(p[0]) > h.length() + p[1].length() + 1.0:
 					continue
 				if Defs.obb_overlap(c, h, yaw, p[0], p[1], p[2]):
@@ -2400,10 +2400,10 @@ func _old_position(c: Vector3) -> void:
 	if rng.randf() < 0.5:
 		var n := rng.randi_range(2, 4)
 		var items := TrenchNet.layout(c, c + dir * n * 6.0, rng.randf() < 0.6)
-		for it in items:
+		for it: Variant in items:
 			if not _is_free(it[0], Vector2(float(it[2]) * 0.5 + TrenchNet.HALF_W, 1.6), it[1]):
 				return
-		for it in items:
+		for it: Variant in items:
 			_spawn("trench", it[0], it[1], -1, {"size": Vector3(it[2], 3.0, 3.2)})
 	else:
 		for i in rng.randi_range(2, 4):

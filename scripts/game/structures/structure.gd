@@ -95,11 +95,11 @@ var bearer_t := 0.0
 var _tick_t := 0.0
 var label_h := 0.0  # height of the name plate the HUD draws over FOBs and depots (0: none)
 var tilt := Vector2.ZERO  # wrecks and tossed cars can lie at an angle: (pitch, roll)
-var toss = null  # [from pos, from yaw, velocity, spin] while it's flying (clients animate it)
+var toss: Variant = null  # [from pos, from yaw, velocity, spin] while it's flying (clients animate it)
 var vk := ""  # what a wreck used to be
 var wreck_turret_yaw := INF
 var wreck_finish := {}
-var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (_blow_turret)
+var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (WreckModel.blow_turret)
 var cook_left := 0  # (server, a burning wreck) rounds still to cook off in it (Fires.cook)
 var cook_big := 0.0  # (server) the chance one of them goes up whole rather than popping
 var recycle_t := -1.0  # (a battle's wreck) when it began to settle into the ground and go (Leftovers), -1 standing
@@ -250,7 +250,7 @@ func apply_props(d: Dictionary) -> void:
 		wreck_turret_yaw = d.wreck_turret_yaw
 		bent_skirts = d.get("bent_skirts", 0)
 	if d.has("wreck_finish"):
-		wreck_finish = d.wreck_finish  # (built in its own paint, burnt out over it: _ruin)
+		wreck_finish = d.wreck_finish  # (built in its own paint, burnt out over it: WreckModel.ruin)
 	if d.has("turret_off"):
 		turret_off = d.turret_off
 	if d.has("batter_t"):
@@ -465,10 +465,10 @@ func set_view_active(value: bool) -> void:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			wf.visible = value
-	for v in _vents:
+	for v: Variant in _vents:
 		if is_instance_valid(v[0]):
 			v[0].visible = value
 	if is_instance_valid(_damage_fx):
@@ -523,7 +523,7 @@ func on_despawn() -> void:
 		# blown apart or burnt away: what was alight smoulders where it stood
 		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		world.fx.vfx.smoulder(wf, 20.0, false)
 	_window_fires.clear()
 	_vents_out()
@@ -909,7 +909,7 @@ func _parts_bunker() -> void:
 func nav_parts() -> Array:
 	var out := []
 	var b := Basis(Vector3.UP, yaw)
-	for p in parts:
+	for p: Variant in parts:
 		if p.nav == Nav.FREE and p.veh == Nav.FREE:
 			continue
 		var wc: Vector3 = position + b * p.p
@@ -928,7 +928,7 @@ func _compute_cover_pts() -> void:
 
 func _inside_any_part(wp: Vector3) -> bool:
 	var b := Basis(Vector3.UP, yaw)
-	for p in parts:
+	for p: Variant in parts:
 		if not p.col or p.nav == Nav.FREE:
 			continue
 		var wc: Vector3 = position + b * p.p
@@ -945,7 +945,7 @@ func _make_body() -> void:
 	body.collision_mask = 0
 	body.set_meta("eid", eid)
 	var any := false
-	for p in parts:
+	for p: Variant in parts:
 		if not p.col:
 			continue
 		var cs := CollisionShape3D.new()
@@ -1213,7 +1213,7 @@ func _trench_changed(old_depth: float) -> void:
 		_update_visual()
 
 
-func take_damage(amount: float, _source = null) -> void:
+func take_damage(amount: float, _source: Variant = null) -> void:
 	if indestructible or gone or not srv:
 		return
 	if skind == StructureKind.FOB and wrecked:
@@ -1364,7 +1364,7 @@ static func _mark_layer(n: Node) -> void:
 		_mark_layer(ch)
 
 
-func smash(_by) -> void:
+func smash(_by: Variant) -> void:
 	if indestructible or not smashable or gone:
 		return
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.8, 0), _main_color(), 8])
@@ -1645,7 +1645,7 @@ func door_blocks(p: Vector3, dir: Vector3) -> bool:
 
 
 func _swing_leaves(kicked: bool) -> void:
-	for lf in _door_leaves:
+	for lf: Variant in _door_leaves:
 		var pv: Node3D = lf[0]
 		if not is_instance_valid(pv):
 			continue
@@ -1837,282 +1837,6 @@ func _level_debris() -> void:
 		d.transform = model.transform.affine_inverse()
 
 
-## A helicopter doesn't come down in one piece. Her blades shatter as they
-## strike the ground: stubs at the hub, others snapped part way and bent down,
-## some flung clear (they lie in the grass with the rest: _ruin). The tail rotor
-## is usually gone. Upright after a heavy landing, her undercarriage has folded
-## under her and she sits on her belly. Her fire takes hold in the engines,
-## just under and behind the rotor head. Returns how many blades were flung.
-func _break_up(wk: VehicleModels, rng: RandomNumberGenerator) -> int:
-	wk.rotor.rotation = Vector3(rng.randf_range(-0.16, 0.16), rng.randf_range(0.0, TAU), rng.randf_range(-0.16, 0.16))
-	var holders: Array[Node3D] = [wk.blades]
-	for xr: Node3D in wk.rotors:
-		xr.rotation.y = rng.randf_range(0.0, TAU)
-		var b := xr.get_node_or_null("Blades") as Node3D
-		if b:
-			holders.append(b)
-	# Rolled onto her side, the turning blades beat themselves to pieces on the
-	# ground: only stubs are left. Upright, they droop and sag to the ground.
-	var rolled := absf(tilt.y) > 0.6
-	var lost := 0
-	for holder in holders:
-		if holder == null:
-			continue
-		for c in holder.get_children():
-			var blade := c as Node3D
-			if blade == null or blade is MeshInstance3D:
-				continue
-			var fate := rng.randf()
-			if fate < (0.55 if rolled else 0.25):
-				blade.scale = Vector3(1, 1, rng.randf_range(0.1, 0.25))  # a stub at the hub
-			elif fate < (0.55 if rolled else 0.8):
-				# snapped part way along and bent down where it struck
-				blade.scale = Vector3(1, 1, rng.randf_range(0.4, 0.75))
-				blade.rotate_object_local(Vector3.RIGHT, rng.randf_range(0.35, 0.8))  # (+ about X tips the span down)
-				blade.rotate_object_local(Vector3.BACK, rng.randf_range(-0.35, 0.35))
-			else:
-				blade.visible = false  # flung clear
-				lost += 1
-	if wk.tail_rotor and rng.randf() < 0.7:
-		wk.tail_rotor.visible = false
-		lost += 1
-	if not rolled:
-		wk.root.position.y -= clampf(size.y * 0.22, 0.35, 0.9)
-	var hub := Transform3D.IDENTITY
-	var n: Node3D = wk.rotor
-	while n != null and n != wk.root:
-		hub = n.transform * hub
-		n = n.get_parent() as Node3D
-	_burn_source = wk.root.transform * (hub.origin + Vector3(0, -0.7, 0.9))
-	return lost
-
-
-## A vehicle burnt out: built in its own paint, with the fire's burn laid
-## over it, spreading from where the fire took hold over the half minute it
-## burns (VehicleModels.scorch_finish): char, heat-greyed steel, rust down the
-## sides, ash on top, blistered paint where the fire stopped. The tyres burn
-## away and a wheeled hull sits down on its rims. The ground under it is
-## scorched black, and pieces torn off it lie round it (more for a helicopter,
-## with `blades` lengths of rotor blade among them).
-func _ruin(wk: VehicleModels, rng: RandomNumberGenerator, blades := 0) -> void:
-	var mk := vk if vk != "" else ("tank" if variant % 2 == 0 else "old_tank")  # (as _build_model's)
-	var tracked := Defs.VEHICLES.has(mk) and bool(Defs.VEHICLES[mk].get("tracked", false))
-	if not tracked and not _heli_wreck() and not wk.wheels.is_empty():
-		var axle := 0.0
-		for w: Node3D in wk.wheels:
-			axle += _in_root(wk, w).origin.y
-		axle /= float(wk.wheels.size())
-		# (the rim is about half the tyre: the hull drops by the rest, unevenly)
-		wk.root.position.y -= clampf(axle * 0.42, 0.0, 0.6)
-		wk.root.rotation.x += rng.randf_range(-0.035, 0.035)
-		wk.root.rotation.z += rng.randf_range(-0.04, 0.04)
-	if not wreck_finish.is_empty():
-		if not _burn_source.is_finite() and not _wreck_engine_deck.is_finite():
-			_burn_source = wk.root.transform * Vector3(rng.randf_range(-0.08, 0.08) * size.x, size.y * 0.65, rng.randf_range(-0.12, 0.12) * size.z)
-		# A vehicle that brews up burns out end to end: the burn reaches the
-		# hull's farthest corner from where the fire started, whichever end that is.
-		var from := _burn_source if _burn_source.is_finite() else _wreck_engine_deck
-		var ends_v: Array[Vector3] = []
-		for cx: float in [-0.5, 0.5]:
-			for cy: float in [0.0, 1.0]:
-				for cz: float in [-0.5, 0.5]:
-					ends_v.append(Vector3(cx * size.x, cy * size.y, cz * size.z))
-		if wk.gun_tip:
-			ends_v.append(wk.root.transform * _in_root(wk, wk.gun_tip).origin)  # (and out along the gun: its paint burns off too)
-		var far := 0.0
-		for e in ends_v:
-			far = maxf(far, ((e - from) * Vector3(1.0, 0.74, 1.0)).length())
-		_wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5)
-		_wreck_soot = wk.scorch_finish()
-	var debris := Node3D.new()
-	debris.name = "Debris"
-	model.add_child(debris)
-	if world.fx and world.fx.vfx and world.fx.vfx.scorch_tex:
-		# the ground it burnt on, black and ashen a few metres out all round
-		# it (a scorch's black heart is about half its size): two laid one
-		# over the other, the blacker the nearer the hull
-		for grow: float in [1.8, 1.3]:
-			var burnt_ground := Decal.new()
-			burnt_ground.texture_albedo = world.fx.vfx.scorch_tex
-			burnt_ground.cull_mask = Res.GROUND_DECAL_LAYER
-			burnt_ground.size = Vector3(size.x * grow + 9.0 * (grow - 0.8), 4.0, size.z * grow + 9.0 * (grow - 0.8))
-			burnt_ground.upper_fade = 0.3
-			burnt_ground.lower_fade = 0.3
-			burnt_ground.rotation.y = rng.randf_range(-0.25, 0.25) + (PI if rng.randf() < 0.5 else 0.0)
-			burnt_ground.modulate = Color(1, 1, 1, 0.95)
-			debris.add_child(burnt_ground)
-	var spread := maxf(3.5, size.z * 0.65)
-	var turn := Basis(Vector3.UP, rotation.y)
-	if world.atmo and world.atmo.grass:
-		# and the grass round it burnt flat, all along it
-		var along := turn * Vector3(0, 0, size.z * 0.3)
-		for end: float in [-1.0, 0.0, 1.0]:
-			world.atmo.grass.scar(position + along * end, size.x * 0.5 + 4.5, 1.5)
-	for i in clampi(int(size.z * 0.6), 3, 8) + blades:
-		# lengths of broken blade, and torn, crumpled bits of skin and kit
-		# half sunk into the ground (one end up where they dug in)
-		var piece_of_blade := i < blades
-		var s := Vector3(rng.randf_range(0.28, 0.42), 0.05, rng.randf_range(0.8, 2.4)) if piece_of_blade \
-			else Vector3(rng.randf_range(0.25, 0.8), rng.randf_range(0.04, 0.2), rng.randf_range(0.25, 0.9))
-		var a := rng.randf() * TAU
-		var at := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(size.x * 0.8, spread)
-		at.y = world.ground_y(position + turn * at) - position.y - s.y * 0.2
-		var mi := MeshInstance3D.new()
-		mi.mesh = Res.box(s)
-		mi.position = at
-		mi.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.45, 0.45))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		debris.add_child(mi)
-		Mats.apply(mi, "burnt_debris", Color(1, 1, 1))
-	_level_debris()
-
-
-## `n`'s place in the model, as a transform in `wk.root`'s space.
-static func _in_root(wk: VehicleModels, n: Node3D) -> Transform3D:
-	var xf := n.transform
-	var up := n.get_parent() as Node3D
-	while up != null and up != wk.root:
-		xf = up.transform * xf
-		up = up.get_parent() as Node3D
-	return xf
-
-
-## The box round everything drawn under `n`, in its own space.
-static func _bounds_in(n: Node3D, orientation := Basis.IDENTITY) -> AABB:
-	var box := AABB()
-	var first := true
-	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or mi.has_meta(&"shadow_proxy"):
-			continue
-		var xf := mi.transform
-		var up := mi.get_parent() as Node3D
-		while up != null and up != n:
-			xf = up.transform * xf
-			up = up.get_parent() as Node3D
-		xf = Transform3D(orientation, Vector3.ZERO) * xf
-		# Models batch many pieces into one mesh. Its box still contains empty
-		# corners, so ground contact must use its vertices, not its box corners.
-		for vertex: Vector3 in _corners_of(mi.mesh):
-			var point := xf * vertex
-			box = AABB(point, Vector3.ZERO) if first else box.expand(point)
-			first = false
-	return box
-
-
-## Every distinct corner of `mesh`'s surfaces, read back from the renderer
-## once and kept with the mesh: a read-back waits on the render thread (on the
-## MacBook up to a frame each), and a blown turret's dozen meshes are shared
-## by every hulk with its look.
-static func _corners_of(mesh: Mesh) -> PackedVector3Array:
-	if mesh.has_meta(&"corners"):
-		return mesh.get_meta(&"corners")
-	var seen := {}
-	for surface in mesh.get_surface_count():
-		var vertices: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-		for vertex: Vector3 in vertices:
-			seen[vertex] = true
-	var out := PackedVector3Array(seen.keys())
-	mesh.set_meta(&"corners", out)
-	return out
-
-
-## Her ammunition went up: the blast lifted the turret clean off its ring and
-## threw it down a few metres away, upside down, on its side or dug in nose
-## first, its gun bent. Where it sat there's a black hole in the hull roof.
-## It was burning when it went, so the burn reaches it where it fell.
-func _blow_turret(wk: VehicleModels, rng: RandomNumberGenerator) -> void:
-	var t := wk.turret
-	var debris := model.get_node_or_null("Debris") as Node3D
-	if t == null or debris == null:
-		return
-	# Thin radio whips snap in the cook-off; they cannot prop up inverted armour.
-	for whip: Node3D in wk.antennas:
-		if t.is_ancestor_of(whip):
-			whip.scale.y *= 0.12
-			whip.rotation.x += 0.55
-	var seat := _in_root(wk, t)
-	var box := _bounds_in(t)
-	var aim := seat.basis.inverse() * (_in_root(wk, wk.gun_tip).origin - seat.origin) if wk.gun_tip else Vector3.ZERO  # (the gun, in the turret's own space)
-	# the ring it sat on, gaping and black
-	var ring := clampf(minf(box.size.x, box.size.z) * 0.34, 0.45, 1.15)
-	var hole := MeshInstance3D.new()
-	hole.mesh = Res.cyl(ring, ring, 0.1, 20)
-	hole.position = seat.origin + Vector3(0, 0.02, 0)
-	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wk.root.add_child(hole)
-	Mats.apply(hole, "burnt", Color(0.12, 0.11, 0.1))
-	if wk.gun_mount:
-		wk.gun_mount.rotation.x = rng.randf_range(-0.45, 0.25)  # (bent up or down where it hit)
-		if t.is_ancestor_of(wk.gun_mount):
-			# the barrel snapped where it struck the ground, the stump bent further
-			wk.gun_mount.scale.z *= rng.randf_range(0.35, 0.65)
-			wk.gun_mount.rotation.z += rng.randf_range(-0.2, 0.2)
-	# the light fittings on it (sights, boxes, the machine gun, the hatches) are
-	# blown off it in the blast: what's left is the bare, buckled casting
-	for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh and mi.mesh.get_aabb().size.length() < 0.6 and rng.randf() < 0.6:
-			mi.visible = false
-	t.get_parent().remove_child(t)
-	debris.add_child(t)
-	# thrown off to one side, a little ahead or behind
-	var side := -1.0 if rng.randf() < 0.5 else 1.0
-	var gap := rng.randf_range(0.8, 2.8)
-	var spot := Vector3(0.0, 0.0, rng.randf_range(-0.35, 0.25) * size.z)
-	var fate := rng.randf()
-	var tilt_at := Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, PI + rng.randf_range(-0.18, 0.18))  # upside down
-	if fate >= 0.8:
-		tilt_at = Vector3(rng.randf_range(0.3, 0.55), tilt_at.y, rng.randf_range(-0.3, 0.3))  # dug in, nose first
-	elif fate >= 0.45:
-		tilt_at = Vector3(rng.randf_range(-0.2, 0.2), tilt_at.y, side * rng.randf_range(1.15, 1.45))  # on its side
-	var b := Basis.from_euler(tilt_at)
-	if (b * aim).x * side < -1.0:
-		# (its gun points away from the hull, not back across it)
-		tilt_at.y += PI
-		b = Basis.from_euler(tilt_at)
-	# Orient the visible geometry before combining its bounds. Rotating the one large
-	# turret box includes empty corners below the gun and leaves it floating.
-	var resting_box := _bounds_in(t, b)
-	var lo := resting_box.position.y
-	var inner := resting_box.position.x if side > 0.0 else -resting_box.end.x
-	spot.x = side * (size.x * 0.5 + gap - inner)
-	var turn := Basis(Vector3.UP, rotation.y)
-	spot.y = world.ground_y(position + turn * spot) - position.y - lo - 0.18  # (bedded into the ground a little)
-	t.transform = Transform3D(b, spot)
-	_loose_turret = t
-	_turret_seat = debris.transform.affine_inverse() * wk.root.transform * seat
-	_turret_rest = t.transform
-	# the burn reaches it where it lies
-	var from := _burn_source if _burn_source.is_finite() else _wreck_engine_deck
-	if from.is_finite() and _wreck_soot:
-		var lie := (debris.transform * t.transform).origin  # (in the model's space, as `from` is)
-		var reach := ((lie - from) * Vector3(1.0, 0.74, 1.0)).length() + box.size.length() * 0.5
-		_wreck_reach = maxf(_wreck_reach, clampf(reach * 1.12 / 2.56, 1.0, 4.5))
-	if _wreck_soot:
-		# The ammunition went up inside it: it comes down burnt through, not in
-		# its paint. It takes a burn of its own, the whole of it charred at once.
-		_turret_soot = _wreck_soot.duplicate() as ShaderMaterial
-		for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
-			if not mi is VehicleModels.ImpactPlate:
-				mi.material_overlay = _turret_soot
-		if t is MeshInstance3D and not t is VehicleModels.ImpactPlate:
-			(t as MeshInstance3D).material_overlay = _turret_soot
-
-	_update_turret_pose()
-
-
-# --- a wreck shot apart, and recycled --------------------------------------------
-#
-# A hulk that's still being hit doesn't just soak it up: a heavy blow tears the
-# turret off its ring if it was still on, snaps the aerials and throws wheels
-# and road wheels clear (battered); more, and the hull itself is caved in and
-# sits down lower, the gun bent, the rest of the running gear strewn about
-# (gutted); and the blow after that blows what's left apart. Each step comes
-# from the hit points it has left, on the host, and goes to the players as two
-# props (batter, batter_t); the model takes each step from the wreck's own seed,
-# so every player, a late joiner and a replay break it up the same way.
-
-
-## (server) Hit and still standing: worse than it was?
 func _batter_hit() -> void:
 	var stage := 2 if hp < max_hp * 0.35 else (1 if hp < max_hp * 0.7 else 0)
 	if stage <= batter:
@@ -2153,7 +1877,7 @@ func _batter_view(_animate: bool) -> void:
 			if wk.turret and not is_instance_valid(_loose_turret) and debris and wk.turret.is_inside_tree():
 				# (thrown now, not when she was knocked out: _update_turret_pose)
 				_turret_t0 = batter_t
-				_blow_turret(wk, rng)
+				WreckModel.blow_turret(self, wk, rng)
 			for whip: Node3D in wk.antennas:
 				if is_instance_valid(whip):
 					whip.scale.y *= 0.15
@@ -2171,25 +1895,11 @@ func _batter_view(_animate: bool) -> void:
 				var wheel := w as Node3D
 				if wheel == null or not is_instance_valid(wheel) or wheel.get_parent() == debris or rng.randf() > share:
 					continue
-				_throw_clear(wk, wheel, debris, rng)
+				WreckModel.throw_clear(self, wk, wheel, debris, rng)
 	if _wreck_soot and not wreck_finish.is_empty():
 		_update_wreck_soot()  # (the burn reaches what was thrown, where it lies)
 
 
-## (view) A part torn off the hull lands a few metres off, on its side.
-func _throw_clear(wk: VehicleModels, part: Node3D, debris: Node3D, rng: RandomNumberGenerator) -> void:
-	var at := model.transform * wk.root.transform * _in_root(wk, part)  # (the debris lies in the wreck's own space)
-	var out := Vector3(at.origin.x, 0.0, at.origin.z)
-	out = out.normalized() if out.length() > 0.2 else Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
-	var spot := at.origin + out * rng.randf_range(1.2, 4.0)
-	spot.y = world.ground_y(to_global(spot)) - global_position.y + 0.15
-	part.get_parent().remove_child(part)
-	debris.add_child(part)
-	part.transform = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, PI * 0.5 + rng.randf_range(-0.25, 0.25))), spot)
-
-
-## (view) A wreck being recycled settles into the ground over Leftovers.SINK_S
-## seconds, slowly and then faster, from when it began (recycle_t) alone.
 func _sink_view() -> void:
 	if model == null or recycle_t < 0.0:
 		return
@@ -2303,7 +2013,7 @@ func _destroyed(quiet := false) -> void:
 			world.rules.on_fob_changed(team)
 			return
 		StructureKind.TUNNEL:
-			for s in inside:
+			for s: Variant in inside:
 				if is_instance_valid(s) and not s.gone:
 					s.unhide(position + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)))
 			inside.clear()
@@ -3159,7 +2869,7 @@ func town_rate() -> float:
 
 func _count_houses() -> void:
 	var n := 0
-	for st in world.structures_near(zone_c, zone_r):
+	for st: Variant in world.structures_near(zone_c, zone_r):
 		if st.skind == StructureKind.ROOF and Defs.flat(st.position - zone_c).length() <= zone_r:
 			n += 1
 	if houses0 < 0:
@@ -3195,11 +2905,11 @@ func queue_research(peer: int, item: String) -> void:
 	var def: Dictionary = Defs.UPGRADES[item]
 	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
 		return
-	for rq in Defs.requires_of(item):
+	for rq: Variant in Defs.requires_of(item):
 		if not world.rules.has_upgrade(team, String(rq)):
 			world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(rq))])
 			return
-	for q in queue:
+	for q: Variant in queue:
 		if q.item == item:
 			return
 	if not world.rules.spend(team, position, def.cost):
@@ -3221,7 +2931,7 @@ func cancel_last(_peer: int) -> void:
 
 func _queue_changed() -> void:
 	queue_items = []
-	for q in queue:
+	for q: Variant in queue:
 		queue_items.append(q.item)
 	net_dirty = true
 	world.push_props(self, {"queue": queue_items})
@@ -3275,7 +2985,7 @@ func _prod_tick(dt: float) -> void:
 			if spawn_at == Vector3.INF:
 				spawn_at = position + front_dir() * (size.z * 0.5 + 16.0)
 			dest = rally if rally != Vector3.INF else spawn_at + front_dir() * 14.0
-		var v = world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
+		var v := world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
 		if heli:
 			v.heli_home = self
 			if not v.vdef.get("supply", false):
@@ -3294,7 +3004,7 @@ func _tent_tick() -> void:
 		return
 	_tick_t = 1.0
 	var keep := []
-	for b in bearers:
+	for b: Variant in bearers:
 		if is_instance_valid(b) and not b.gone and b.life != Soldier.Life.DEAD and b.team == team:
 			keep.append(b)
 	bearers = keep
@@ -3306,7 +3016,7 @@ func _tent_tick() -> void:
 			s.home = self
 			bearers.append(s)
 	var idle := []
-	for b in bearers:
+	for b: Variant in bearers:
 		if b.life == Soldier.Life.ALIVE and b.task == "":
 			idle.append(b)
 	if idle.size() >= 2 or (idle.size() == 1 and bearers.size() == 1):
@@ -3351,7 +3061,7 @@ func _mine_tick() -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.2
-	for u in world.units_near(position, 2.6):
+	for u: Variant in world.units_near(position, 2.6):
 		if u.team == team or u.team < 0:
 			continue
 		if u is Soldier and u.life != Soldier.Life.ALIVE:
@@ -3622,7 +3332,7 @@ func char_out() -> void:
 ## Every wall standing round its floor and the roof over it go dark.
 func house_dark() -> void:
 	var fl: Structure = null
-	for st in world.structures_near(position, 8.0, true):
+	for st: Variant in world.structures_near(position, 8.0, true):
 		if (st as Structure)._covers(position, 0.45):
 			fl = st
 			break
@@ -3630,7 +3340,7 @@ func house_dark() -> void:
 	if fl == null:
 		went = go_dark()
 	else:
-		for st in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
+		for st: Variant in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
 			if st.skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF] and fl._covers(st.position, 0.45):
 				went = st.go_dark() or went
 	if went:
@@ -3652,7 +3362,7 @@ func _ruin_wall() -> bool:
 		return false
 	if world == null:
 		return true
-	for st in world.structures_near(position, 8.0, true):
+	for st: Variant in world.structures_near(position, 8.0, true):
 		if (st as Structure)._covers(position, 0.45):
 			return st.variant == 1
 	return false
@@ -3780,7 +3490,7 @@ func _burn_view() -> void:
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == StructureKind.WRECK else (45.0 if skind in [StructureKind.RUBBLE, StructureKind.CAR] else 30.0))
 		_fire_fx = null
-		for wf in _window_fires:
+		for wf: Variant in _window_fires:
 			world.fx.vfx.smoulder(wf, 25.0, false)
 		_window_fires.clear()
 
@@ -3822,7 +3532,7 @@ func _vents_view() -> void:
 			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
 			at.y = y
 			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
-	for v in _vents:
+	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
 		if open <= 0.0:
 			continue
@@ -3843,7 +3553,7 @@ func _vents_view() -> void:
 ## [centre, radius now] for each vent open.
 func _vent_holes() -> Array:
 	var out: Array = []
-	for v in _vents:
+	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
 		if open > 0.0:
 			var g := to_global(v[2])
@@ -3868,7 +3578,7 @@ func _roof_burns() -> bool:
 
 
 func _vents_out() -> void:
-	for v in _vents:
+	for v: Variant in _vents:
 		if v[0] != null and is_instance_valid(v[0]):
 			world.fx.vfx.smoulder(v[0], 25.0, false)
 	_vents.clear()
@@ -3892,7 +3602,7 @@ func _window_fires_view() -> void:
 			world.fx.vfx.add_child(wf)
 			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
 			_window_fires.append(wf)
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
@@ -4020,8 +3730,8 @@ func _vehicle_ready(k: VehicleModels) -> void:
 
 
 ## The model under `model`, and a wreck laid as it fell: the turret where it
-## stopped or knocked askew, a helicopter broken up (see _break_up), burnt out
-## where it lay (_ruin).
+## stopped or knocked askew, a helicopter broken up (see WreckModel.break_up), burnt out
+## where it lay (WreckModel.ruin).
 func _dress_vehicle(wk: VehicleModels) -> void:
 	model.add_child(wk.root)
 	if skind != StructureKind.WRECK:
@@ -4044,16 +3754,16 @@ func _dress_vehicle(wk: VehicleModels) -> void:
 	if wk.engine_deck.is_finite():
 		_wreck_engine_deck = wk.root.transform * wk.engine_deck
 	if blown:
-		_burn_source = wk.root.transform * (_in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
+		_burn_source = wk.root.transform * (WreckModel.in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
 	var lost := 0
 	var at := Time.get_ticks_usec()
 	if wk.rotor and _heli_wreck():
-		lost = _break_up(wk, rng)
-	_ruin(wk, rng, lost)
+		lost = WreckModel.break_up(self, wk, rng)
+	WreckModel.ruin(self, wk, rng, lost)
 	_made("ruin", at)
 	if blown:
 		at = Time.get_ticks_usec()
-		_blow_turret(wk, rng)
+		WreckModel.blow_turret(self, wk, rng)
 		_made("turret blown", at)
 	_wk = wk
 	_battered = 0
@@ -4097,7 +3807,7 @@ func _apply_char(glow: float) -> void:
 		var open := _vent_holes()
 		for i in mini(open.size(), 4):
 			holes_v[i] = open[i]
-	for cm in _char_mats:
+	for cm: Variant in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
 			m.set_shader_parameter("scorch", minf(1.0, _char * 1.8))  # leaves go long before the wood
@@ -4273,7 +3983,7 @@ func _build_scaffold(h: float) -> void:
 		var z := -hz + i * (hz * 2.0 / nz)
 		posts.append(Vector3(-hx, 0, z))
 		posts.append(Vector3(hx, 0, z))
-	for p in posts:
+	for p: Variant in posts:
 		var pole := MeshInstance3D.new()
 		pole.mesh = Res.cyl(0.05, 0.06, ph, 5)
 		pole.material_override = wood
@@ -4792,7 +4502,7 @@ func _build_model() -> void:
 	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant
 	var bags: Array = []
 	var works_keep: Array = []
-	for p in parts:
+	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
 		if skind == StructureKind.BUNKER and team != 1:
@@ -4961,7 +4671,7 @@ func _build_model() -> void:
 				WorksModels.apron(model, foot.x + 0.3, foot.y + 0.3)
 			elif world != null:
 				# the trench it's dug into clears its own parapet and kit from the bay
-				for other in world.structures_near(position, 8.0):
+				for other: Variant in world.structures_near(position, 8.0):
 					if other.skind == StructureKind.TRENCH and not other.gone and other.model != null:
 						other.refresh_trench_furnishings()
 		StructureKind.MORTAR_PIT:
@@ -5008,7 +4718,7 @@ func _build_model() -> void:
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
 	var lods: Array = []  # [node, what stays out of its distant mesh]
-	for lf in _door_leaves:
+	for lf: Variant in _door_leaves:
 		keep.append(lf[0])
 	if _spin != null:
 		keep.append(_spin)
@@ -5016,7 +4726,7 @@ func _build_model() -> void:
 	if not _mg.is_empty():
 		# the gun turns and kicks: each moving piece is its own single mesh
 		keep.append(_mg.root)
-		for n in [_mg.root, _mg.traverse, _mg.elev, _mg.body]:
+		for n: Variant in [_mg.root, _mg.traverse, _mg.elev, _mg.body]:
 			Mats.merge_static(n, [], false, false, true)
 	# (a wreck's debris stays its own mesh: it lies level however the wreck lies)
 	for nm: String in ["Site", "Done", "Damage", "Debris"]:
@@ -5450,7 +5160,7 @@ func _trench_neighbors_key() -> String:
 	if world == null:
 		return ""
 	var ids: Array[int] = []
-	for other in world.structures_near(position, size.x * 0.5 + 5.0):
+	for other: Variant in world.structures_near(position, size.x * 0.5 + 5.0):
 		if other != self and other.skind == StructureKind.TRENCH and not other.gone and other.trench_depth() > 0.15:
 			ids.append(other.eid)
 		elif other.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and other.variant == 1 and not other.gone:
@@ -5565,7 +5275,7 @@ func _bag_walls(list: Array, rng: RandomNumberGenerator, parent: Node3D = null) 
 	var lot := rng.randi() % pal.size()  # most of a wall's bags come from one lot
 	var xf: Array[Transform3D] = []
 	var cols: Array[Color] = []
-	for p in list:
+	for p: Variant in list:
 		var s: Vector3 = p.s
 		var along_x := s.x >= s.z
 		var length := s.x if along_x else s.z
@@ -5745,7 +5455,7 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var best := "paint"
 	var bd := 1e9
 	var cn := Vector3(c.r, c.g, c.b) / v
-	for r in SURF_REFS:
+	for r: Variant in SURF_REFS:
 		var rc: Color = r[0]
 		var rv := maxf(rc.r, maxf(rc.g, rc.b))
 		var d := (Vector3(rc.r, rc.g, rc.b) / rv).distance_squared_to(cn) + 0.25 * (v - rv) * (v - rv)

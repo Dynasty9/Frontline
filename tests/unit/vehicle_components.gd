@@ -58,7 +58,7 @@ func test_shared_components_retain_wheel_pivots_spare_orientation_and() -> void:
 		assert(bounds2.size.z < 2.25 and bounds2.size.y < 1.25, "Shoes must follow the supplied envelope")
 		k.root.free()
 	# Smoothing changes shading only: window fits and collision envelopes stay put.
-	var hull := LoftedHull.new([[-1, 0, 1, 1, 1, 1, 1], [1, 0, 1, 1, 1, 1, 1]], 16)
+	var hull := VmHeli.Hull.new([[-1, 0, 1, 1, 1, 1, 1], [1, 0, 1, 1, 1, 1, 1]], 16)
 	var original := hull.mesh("test_body_skin")
 	var smooth := VehicleBody.skin(original, "test_body_skin")
 	assert(VehicleBody.skin(original, "test_body_skin") == smooth)

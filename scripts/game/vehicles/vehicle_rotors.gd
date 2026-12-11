@@ -162,7 +162,7 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		mount.basis = bs
 		blade(k, mount, r0, r, c, tip, bc)
 		if not k.wreck:
-			k._fold(mount)  # (a wreck's blades stay apart, to be broken: Structure._break_up)
+			k._fold(mount)  # (a wreck's blades stay apart, to be broken: WreckModel.break_up)
 		# Forked grips, vertical hinge pins and pitch links remain with the hub
 		# when the explicit blades switch to the existing blur disc.
 		# (A rotor head is painted or dull titanium and its bearings are black

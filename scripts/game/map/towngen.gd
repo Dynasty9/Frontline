@@ -75,13 +75,13 @@ var farmsteads: Array = []  # {"base", "t", "n"} of each farm (its gate, along t
 var _playgrounds: Array = []  # [middle, n, d, W, depth] of each playground, for playground_riders()
 
 
-func _init(m) -> void:
+func _init(m: Variant) -> void:
 	mg = m
 	world = m.world
 	rng = m.rng
 
 
-func _d(kind: String, p: Vector3, yaw := 0.0, extra = null) -> void:
+func _d(kind: String, p: Vector3, yaw := 0.0, extra: Variant = null) -> void:
 	if kind == "fence" and (extra as Vector3).x > 2.2:
 		var size: Vector3 = extra
 		var count := ceili(size.x / 2.2)
@@ -179,9 +179,9 @@ func plan_town(c: Vector3) -> void:
 	var k := rng.randi_range(4, 6)
 	for i in k:
 		pieces.append([c + (ring[i][0] as Vector3) * S, c + (ring[i][1] as Vector3) * S, false])
-	for pc in pieces:
+	for pc: Variant in pieces:
 		var d: Vector3 = ((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()
-		for e in [[pc[0], d], [pc[1], -d]]:
+		for e: Variant in [[pc[0], d], [pc[1], -d]]:
 			var key := _key(e[0])
 			if not node_dirs.has(key):
 				node_dirs[key] = {}
@@ -257,7 +257,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 	cross_road.append_array(_straight(w_end, e_end).slice(1))
 	cross_road.append_array(mg._smooth(east).slice(1))
 	var roads := [main_road, cross_road]
-	for pc in pieces:
+	for pc: Variant in pieces:
 		if not pc[2]:
 			roads.append(_straight(pc[0], pc[1]))
 	return roads
@@ -268,7 +268,7 @@ func build_roads(hq0: Vector3, hq1: Vector3) -> Array:
 func streetscape() -> void:
 	# sidewalks and curbs along both sides of every piece of street
 	# (the main streets' kerbs and pavements a parking lane further out: see PARK_LANE)
-	for pc in pieces:
+	for pc: Variant in pieces:
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
@@ -288,7 +288,7 @@ func streetscape() -> void:
 			if ex > 0.0:
 				_pave(a + d * L * 0.5 + n * (CURB + ex * 0.5), yaw, Vector3(L, 0.0, ex))
 	# corners and junctions
-	for key in node_dirs:
+	for key: Variant in node_dirs:
 		var dirs: Dictionary = node_dirs[key]
 		var p := Vector3(key.x, 0, key.y)
 		if dirs.size() >= 2 and not (dirs.size() == 2 and (dirs.has(Vector2i(1, 0)) and dirs.has(Vector2i(-1, 0)) or dirs.has(Vector2i(0, 1)) and dirs.has(Vector2i(0, -1)))):
@@ -376,7 +376,7 @@ func _lane_lines(zebras: Array[Vector3]) -> void:
 
 func _street_lights() -> void:
 	var flip := 1.0
-	for pc in pieces:
+	for pc: Variant in pieces:
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
@@ -399,7 +399,7 @@ func _street_lights() -> void:
 ## Wooden utility poles down one side of each main street (and some side
 ## streets), wired pole to pole; houses get a drop from the nearest pole.
 func _town_poles() -> void:
-	for pc in pieces:
+	for pc: Variant in pieces:
 		if not pc[2] and rng.randf() < 0.4:
 			continue
 		if _core(pc):
@@ -409,12 +409,12 @@ func _town_poles() -> void:
 		var d := (b - a).normalized()
 		var n := _perp(d) * (1.0 if pc[2] else -1.0)
 		var L := a.distance_to(b)
-		var prev = null
+		var prev: Variant = null
 		var t := 3.5
 		while t < L - 2.0:
 			var p := a + d * t + n * (4.55 + _wide(pc))
 			var clash := false
-			for e in decor:
+			for e: Variant in decor:
 				if e[0] == "lamp" and (e[1] as Vector3).distance_to(p) < 2.5:
 					clash = true
 					break
@@ -434,7 +434,7 @@ func _town_poles() -> void:
 
 
 func _street_bits() -> void:
-	for pc in pieces:
+	for pc: Variant in pieces:
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
@@ -445,7 +445,7 @@ func _street_bits() -> void:
 			_d("hydrant", a + d * (L * 0.5 + rng.randf_range(-4, 4)) + n * (4.3 + _wide(pc)), yaw_along(d))
 		# side streets stop at the main street
 		if not pc[2]:
-			for e in [[b, d], [a, -d]]:
+			for e: Variant in [[b, d], [a, -d]]:
 				var node: Vector3 = e[0]
 				var dir: Vector3 = e[1]
 				if (node_dirs.get(_key(node), {}) as Dictionary).size() >= 3:
@@ -458,7 +458,7 @@ func _street_bits() -> void:
 		_d("sign_town", end + right2 * (5.0 + PARK_LANE), Defs.yaw_of(d4))
 	# a bus stop on one of the main street's outer stretches
 	var outer := []
-	for pc in pieces:
+	for pc: Variant in pieces:
 		if pc[2] and not _core(pc):
 			outer.append(pc)
 	if not outer.is_empty():
@@ -481,11 +481,11 @@ func lots() -> void:
 	_square(pc_, q)
 	# then every street's lots, main streets first so the corner houses face them
 	var order := pieces.duplicate()
-	order.sort_custom(func(x, y) -> bool: return int(x[2]) > int(y[2]))
+	order.sort_custom(func(x: Variant, y: Variant) -> bool: return int(x[2]) > int(y[2]))
 	# the middle of town first: the main streets' inner stretches built up
 	# as a high street, shop by shop shoulder to shoulder; the yards behind
 	# them once they all stand, so none runs into the next street's backs
-	for pc in order:
+	for pc: Variant in order:
 		if _core(pc):
 			for s: float in [-1.0, 1.0]:
 				_terrace(pc, _perp(((pc[1] as Vector3) - (pc[0] as Vector3)).normalized()) * s)
@@ -499,7 +499,7 @@ func lots() -> void:
 		specials[i] = specials[j]
 		specials[j] = t
 	var lot_i := 0
-	for pc in order:
+	for pc: Variant in order:
 		if _core(pc):
 			continue
 		var a: Vector3 = pc[0]
@@ -1314,7 +1314,7 @@ func _street_furniture() -> void:
 		if w >= 3.0:
 			put.call("hoarding", front + n * float(v[4]), Defs.yaw_of(-n), snappedf(w, 0.1), 0.3)
 	# street names at the junctions, on whichever corner has room
-	for key in node_dirs:
+	for key: Variant in node_dirs:
 		var dirs: Dictionary = node_dirs[key]
 		if dirs.size() < 3:
 			continue
@@ -1350,10 +1350,10 @@ func _street_furniture() -> void:
 
 ## Every house within reach of a pole gets its service wire.
 func _drops() -> void:
-	for fp in _fronts:
-		var best = null
+	for fp: Variant in _fronts:
+		var best: Variant = null
 		var bd := 26.0
-		for pl in poles:
+		for pl: Variant in poles:
 			var dd: float = Defs.flat((pl[0] as Vector3) - fp).length()
 			if Defs.flat(fp - (pl[0] as Vector3)).dot(pl[2]) < 0.5:
 				continue  # across the street: that house is fed from its own side
@@ -1385,7 +1385,7 @@ func _road_dist(p: Vector3, upto := INF) -> float:
 	var best := 1e9
 	var q := Vector3(p.x, 0, p.z)
 	if upto == INF:
-		for poly in world.roads[2]:
+		for poly: Variant in world.roads[2]:
 			var pts: PackedVector3Array = poly
 			for i in range(0, pts.size() - 1):
 				best = minf(best, Defs.dist_point_segment(q, pts[i], pts[i + 1]))
@@ -1394,7 +1394,7 @@ func _road_dist(p: Vector3, upto := INF) -> float:
 	var r := upto + 1.0
 	for gx in range(floori((p.x - r) / ROAD_CELL), floori((p.x + r) / ROAD_CELL) + 1):
 		for gz in range(floori((p.z - r) / ROAD_CELL), floori((p.z + r) / ROAD_CELL) + 1):
-			var segs = _road_at.get(Vector2i(gx, gz))
+			var segs: Variant = _road_at.get(Vector2i(gx, gz))
 			if segs == null:
 				continue
 			var ends: PackedVector3Array = segs
@@ -1416,7 +1416,7 @@ func _road_grid() -> void:
 		return
 	_road_was = roads.duplicate(true)
 	_road_at.clear()
-	for poly in roads:
+	for poly: Variant in roads:
 		var pts: PackedVector3Array = poly
 		for i in range(0, pts.size() - 1):
 			var a := pts[i]
@@ -1435,7 +1435,7 @@ func _road_grid() -> void:
 ## A handful of houses either side of the straight run of the road through
 ## each village.
 func hamlet_houses() -> void:
-	for hm in hamlets:
+	for hm: Variant in hamlets:
 		_hamlet(hm)
 
 
@@ -1470,7 +1470,7 @@ func farms(k: int) -> void:
 		if rect.grow(16.0).has_point(Vector2(p.x, p.z)) or not Defs.in_map(p, 22.0):
 			continue
 		var by_village := false
-		for hm in hamlets:
+		for hm: Variant in hamlets:
 			if p.distance_to(hm.c) < 45.0:
 				by_village = true
 		if by_village:
@@ -1649,7 +1649,7 @@ func farmyards() -> void:
 	if not cells.is_empty():
 		for e: Array in decor:
 			var p: Vector3 = e[1]
-			var here = cells.get(Vector2i(floori(p.x / 84.0), floori(p.z / 84.0)))
+			var here: Variant = cells.get(Vector2i(floori(p.x / 84.0), floori(p.z / 84.0)))
 			if here != null:
 				for f: Array in here:
 					if Defs.flat(p - (f[0] as Vector3)).length() < 42.0:
@@ -1783,7 +1783,7 @@ func square_posts() -> void:
 ## (for square_posts: room for a post at `p`, clear of what's built and of the
 ## scenery standing round it)
 func _post_room(p: Vector3) -> bool:
-	for st in world.structures_near(p, 8.0):
+	for st: Variant in world.structures_near(p, 8.0):
 		var half := Vector2(st.size.x, st.size.z) * 0.5 + Vector2(0.3, 0.3)
 		if Defs.point_in_obb(Vector2(p.x, p.z), Vector2(st.position.x, st.position.z), half, float(st.yaw)):
 			return false
@@ -1796,11 +1796,11 @@ func _post_room(p: Vector3) -> bool:
 
 ## A power line along each country road on the verge, pole every ~34 m.
 func country_power() -> void:
-	for poly in [main_road, cross_road]:
+	for poly: Variant in [main_road, cross_road]:
 		var side := 1.0 if rng.randf() < 0.5 else -1.0
 		var along := 0.0
 		var next := 10.0
-		var prev = null
+		var prev: Variant = null
 		for i in range(1, poly.size()):
 			var seg: float = Defs.flat(poly[i] - poly[i - 1]).length()
 			along += seg
@@ -2086,13 +2086,13 @@ func _kerb_free(a: Vector3, d: Vector3, n: Vector3, from: float, to: float, keep
 ## the rest of the decor, so every older piece keeps its look (the kerbs it
 ## drops keep their places in the list).
 func crossings() -> void:
-	for pc in pieces:
+	for pc: Variant in pieces:
 		if pc[2]:
 			continue
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
-		for e in [[b, d], [a, -d]]:
+		for e: Variant in [[b, d], [a, -d]]:
 			var node: Vector3 = e[0]
 			var dir: Vector3 = e[1]
 			if (node_dirs.get(_key(node), {}) as Dictionary).size() >= 3:
@@ -2120,7 +2120,7 @@ func crossings() -> void:
 ## mesh panels hung with scrim round the back of the town's supply dump. Put
 ## after the rest of the decor, so every older piece keeps its look.
 func military_fences(depots: Array, dumps: Array) -> void:
-	for dp in depots:
+	for dp: Variant in depots:
 		var st: Structure = dp
 		var b := Basis(Vector3.UP, st.yaw)
 		var c := st.position
@@ -2134,7 +2134,7 @@ func military_fences(depots: Array, dumps: Array) -> void:
 		_fence_line(c + b * Vector3(-15.0, 0, 8.5), c + b * Vector3(15.0, 0, 8.5), high, sec)
 		_fence_line(c + b * Vector3(15.0, 0, 8.5), c + b * Vector3(15.0, 0, 4.5), high, sec)
 	var panels := BuildingFences.code(BuildingFences.PANELS)
-	for dp in dumps:
+	for dp: Variant in dumps:
 		var st: Structure = dp
 		var b := Basis(Vector3.UP, st.yaw)
 		var c := st.position
@@ -2165,9 +2165,9 @@ func _fence_line(a: Vector3, b: Vector3, height: float, c: int) -> void:
 func _road_width_at(p: Vector3) -> float:
 	var best := 1e9
 	var q := Vector3(p.x, 0, p.z)
-	for k in world.roads.size():
+	for k: Variant in world.roads.size():
 		var half: float = [4.5, 3.5, 3.0, 2.5][mini(k, 3)]
-		for poly in world.roads[k]:
+		for poly: Variant in world.roads[k]:
 			var pts: PackedVector3Array = poly
 			for i in range(0, pts.size() - 1):
 				best = minf(best, Defs.dist_point_segment(q, pts[i], pts[i + 1]) - half)

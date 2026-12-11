@@ -92,7 +92,7 @@ func _sample_report(values: Array[float]) -> Dictionary:
 ## run leaves out of the picture (every frame, since the view keeps building),
 ## to tell what each costs the renderer by difference.
 func _debug_hide(what: PackedStringArray) -> void:
-	var atmo = world.get("atmo")
+	var atmo: Variant = world.get("atmo")
 	if atmo == null:
 		return
 	if "shadows" in what and atmo.sun:
@@ -104,14 +104,14 @@ func _debug_hide(what: PackedStringArray) -> void:
 	if "wildlife" in what and atmo.wildlife:
 		atmo.wildlife.visible = false
 	if "ground" in what:
-		for child in atmo.get_children():
+		for child: Variant in atmo.get_children():
 			if child.has_meta(&"ground_size"):
 				child.visible = false
 	if "scenery" in what:
 		for child in world.get_children():
 			if child.has_meta(&"scenery_block"):
 				child.visible = false
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if is_instance_valid(st):
 				st.visible = false
 
@@ -123,7 +123,7 @@ func _scenery_triangles() -> Dictionary:
 	var out := {}
 	var cam := get_viewport().get_camera_3d()
 	var planes: Array[Plane] = cam.get_frustum() if cam else ([] as Array[Plane])
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if not is_instance_valid(st) or st.model == null or not st.view_active:
 			continue
 		var row: Array = out.get(st.skind, [0, 0, 0, 0])
@@ -133,7 +133,7 @@ func _scenery_triangles() -> Dictionary:
 			if plane.distance_to(st.global_position) > 30.0:
 				seen = false
 				break
-		for mi in st.model.find_children("*", "MeshInstance3D", true, false):
+		for mi: Variant in st.model.find_children("*", "MeshInstance3D", true, false):
 			var mesh := (mi as MeshInstance3D).mesh as ArrayMesh
 			if mesh == null:
 				continue
@@ -406,7 +406,7 @@ func _ready() -> void:
 		if OS.has_environment("FL_PHYSICS_HZ"):
 			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
 	if OS.has_feature("web"):
-		var manual_key = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
+		var manual_key: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
 		if manual_key is String and not manual_key.is_empty():
 			args["web-manual"] = manual_key
 	if args.has("web-manual"):
@@ -588,7 +588,7 @@ func _ready() -> void:
 		for kv in String(args["set"]).split(","):
 			var pair := kv.split(":")
 			if pair.size() == 2:
-				var cur = Settings.v.get(pair[0])
+				var cur: Variant = Settings.v.get(pair[0])
 				if cur is bool:
 					Settings.v[pair[0]] = pair[1] == "true"
 				elif cur is float:
@@ -634,7 +634,7 @@ func _ready() -> void:
 	if args.has("play-orders"):
 		_add_order_feed()
 	if OS.has_feature("web"):
-		var replay_url = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
+		var replay_url: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
 		if replay_url is String and not replay_url.is_empty():
 			args["replay"] = replay_url
 	if args.has("orders-test"):
@@ -852,7 +852,7 @@ func _test_login() -> void:
 
 
 func _dump_structs() -> void:
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if not st.skind in ["floor", "tree"]:
 			print("STRUCT %s t%d pos=%s yaw=%.2f size=%s built=%s wrecked=%s" % [st.skind, st.team, str(st.position.snapped(Vector3.ONE * 0.1)), st.yaw, str(st.size), str(st.built), str(st.wrecked)])
 
@@ -925,7 +925,7 @@ func _mission_text(s: Dictionary) -> Array:
 		what = "Observe: two AI commanders fight for the town"
 	else:
 		var humans := 0
-		for id in pl:
+		for id: Variant in pl:
 			if int(pl[id].team) >= 0:
 				humans += 1
 		what = ("Command the %s against the AI" % Defs.TEAM_NAMES[team]) if humans <= 1 else ("%d commanders, %s" % [humans, "co-op" if s.get("ai_fill", true) else "head to head"])
@@ -1075,10 +1075,10 @@ func _test_script(path: String) -> Script:
 ## (tests) How many men and vehicles we command.
 func _mine() -> int:
 	var n := 0
-	for s in world.soldiers:
+	for s: Variant in world.soldiers:
 		if s.owner_peer == world.local_peer and s.life != s.Life.DEAD:
 			n += 1
-	for v in world.vehicles:
+	for v: Variant in world.vehicles:
 		if v.owner_peer == world.local_peer and not v.gone:
 			n += 1
 	return n
@@ -1106,7 +1106,7 @@ func _shot_demo() -> void:
 	var snd: String = String(args["shot-demo"]) if String(args["shot-demo"]) != "1" else guns[(_sd_i / 21) % guns.size()]
 	var every := float(args.get("shot-demo-every", 0.09 if snd in ["mg", "hmg", "minigun", "ac"] else 0.13))
 	_sd_next = world.time + every
-	var fx = world.fx
+	var fx: Variant = world.fx
 	var kinds := [fx.HIT_DIRT, fx.HIT_STONE, fx.HIT_SAND, fx.HIT_WOOD, fx.HIT_LEAVES, fx.HIT_METAL, fx.HIT_FLESH]
 	var c: Vector3 = world.cam.focus_pos
 	var pick: Array = range(kinds.size()) if every > 0.5 else [_sd_i % kinds.size(), (_sd_i + 3) % kinds.size()]
@@ -1204,7 +1204,7 @@ var _pit_id := 0
 ## Test helper: lay a trench line by "dragging", build a mortar pit, then call a fire mission.
 func _bot_defense() -> void:
 	var fob: Node3D = null
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if st.skind == "fob" and st.team == world.local_team:
 			fob = st
 	if fob == null:
@@ -1227,7 +1227,7 @@ func _bot_defense() -> void:
 				print("BOT: mortar pit ordered at ", p)
 				break
 	elif _def_step == 2:
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "mortar_pit" and st.team == world.local_team and st.built and st.gunner != null:
 				_pit_id = st.eid
 				_def_step = 3
@@ -1243,7 +1243,7 @@ var _bot_step := 0
 func _bot_cmds() -> void:
 	var mine := {}
 	var eng := []
-	for s in world.soldiers:
+	for s: Variant in world.soldiers:
 		if s.owner_peer == world.local_peer and s.sid != 0:
 			mine[s.sid] = true
 			if Defs.UNITS[s.utype].get("engineer", false) and not s.sid in eng:
@@ -1251,7 +1251,7 @@ func _bot_cmds() -> void:
 	if _bot_step == 0 and world.time > 4.0 and not mine.is_empty():
 		_bot_step = 1
 		var riflemen := []
-		for sid in mine:
+		for sid: Variant in mine:
 			if not sid in eng:
 				riflemen.append(sid)
 		world.send_cmd({"t": "move", "squads": riflemen, "pos": Vector3(0, 0, 40), "face": Vector3.FORWARD})
@@ -1259,7 +1259,7 @@ func _bot_cmds() -> void:
 	elif _bot_step == 1 and world.time > 6.0:
 		_bot_step = 2
 		var fob: Node3D = null
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "fob" and st.team == world.local_team:
 				fob = st
 		if fob:
@@ -1285,7 +1285,7 @@ func _bot_cmds() -> void:
 		print("BOT: assault sent")
 	elif _bot_step == 5 and world.time > 24.0:
 		_bot_step = 6
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.owner_peer == world.local_peer and s.life == s.Life.ALIVE:
 				world.send_cmd({"t": "unit", "soldier": s.eid, "o": "move", "pos": s.position + Vector3(6, 0, 0), "face": Vector3.ZERO})
 				world.send_cmd({"t": "unit", "soldier": s.eid, "o": "throw", "pos": s.position + Vector3(10, 0, -15), "kind": "smoke"})
@@ -1293,8 +1293,8 @@ func _bot_cmds() -> void:
 				break
 	elif _bot_step == 6 and world.time > 30.0:
 		_bot_step = 7
-		for sid in mine:
-			var sq = world.squads.get(sid) if world.srv else null
+		for sid: Variant in mine:
+			var sq: Variant = world.squads.get(sid) if world.srv else null
 			if sq:
 				print("BOT: squad %d order=%s" % [sid, sq.order])
 		world.send_cmd({"t": "retreat", "squads": mine.keys()})
@@ -1425,7 +1425,7 @@ func _on_net_error(msg: String) -> void:
 func _client_summary(extra: String) -> void:
 	var counts := {}
 	var enemy := 0
-	for e in world.entities.values():
+	for e: Variant in world.entities.values():
 		counts[e.ekind()] = int(counts.get(e.ekind(), 0)) + 1
 		if e.team >= 0 and e.team != world.local_team:
 			enemy += 1
@@ -1670,11 +1670,11 @@ func _capture_hooks(view_time: float) -> void:
 			_trace_f = FileAccess.open(String(args["trace"]), FileAccess.WRITE)
 			_trace_f.store_line("t,eid,team,sid,x,z,yaw,life,posture,act,task,goal,cover,supp,phase,role")
 			var sf := FileAccess.open(String(args["trace"]) + ".structs", FileAccess.WRITE)
-			for st in world.structures:
+			for st: Variant in world.structures:
 				if not st.gone:
 					sf.store_line("%s,%.2f,%.2f,%.2f,%.2f,%.2f" % [st.skind, st.position.x, st.position.z, st.yaw, st.size.x, st.size.z])
 			sf.close()
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.gone:
 				continue
 			var ph := ""
@@ -1683,7 +1683,7 @@ func _capture_hooks(view_time: float) -> void:
 				var inf: Array = s.squad.plan.info()
 				ph = str(inf[0])
 				role = "asl"
-				for el in s.squad.plan.support:
+				for el: Variant in s.squad.plan.support:
 					if el.sq == s.squad:
 						role = "sup"
 			_trace_f.store_line("%.1f,%d,%d,%d,%.2f,%.2f,%.2f,%d,%d,%d,%s,%s,%d,%d,%s,%s" % [world.time, s.eid, s.team, s.squad.sid if s.squad else -1, s.position.x, s.position.z, s.rotation.y, s.life, s.posture, s.act, s.task, s.goal_kind, (s.cover_type if s.at_cover else -1), int(s.suppression), ph, role])
@@ -1715,7 +1715,7 @@ func _capture_hooks(view_time: float) -> void:
 		if String(args.get("stats-tab", "")) == "all" and world.hud:
 			var tabs: Array = GameScripts.load_script(GameScripts.STATS_PANEL).TABS
 			var key: String = tabs[_shot_i % tabs.size()][0]
-			for sp in [world.hud.stats_panel, world.hud.aar_panel]:
+			for sp: Variant in [world.hud.stats_panel, world.hud.aar_panel]:
 				if sp != null and is_instance_valid(sp) and sp.is_visible_in_tree():
 					sp.show_tab(key)
 		if _shot_i >= count:
@@ -1780,7 +1780,7 @@ func _perf_hooks() -> void:
 			# all of this every frame until something kills the run
 			_perf_t0 = 0
 			var alive := 0
-			for s in world.soldiers:
+			for s: Variant in world.soldiers:
 				if s.life != s.Life.DEAD:
 					alive += 1
 			print("PERF fps=%.1f server_tick_ms=%.2f entities=%d soldiers_alive=%d total_soldiers=%d vehicles=%d" % [fps, world.tick_ms, world.entities.size(), alive, world.soldiers.size(), world.vehicles.size()])
@@ -1821,7 +1821,7 @@ func _perf_hooks() -> void:
 			if not samples.is_empty():
 				samples.sort()
 				var means := {}
-				for key in world.measured_systems:
+				for key: Variant in world.measured_systems:
 					means[key] = float(world.measured_systems[key]) / samples.size()
 				print("PERF ticks=%d p50_ms=%.2f p95_ms=%.2f max_ms=%.2f means_ms=%s" % [samples.size(), samples[samples.size() / 2], samples[mini(samples.size() - 1, ceili(samples.size() * 0.95) - 1)], samples.back(), JSON.stringify(means)])
 			if world.nav:
@@ -1847,7 +1847,7 @@ func _perf_hooks() -> void:
 				var dead_mi := 0
 				var dead_n := 0
 				var baked := 0
-				for so in world.soldiers:
+				for so: Variant in world.soldiers:
 					if so.life == so.Life.DEAD and so.model:
 						dead_n += 1
 						if so.model._baked:
@@ -1861,7 +1861,7 @@ func _perf_hooks() -> void:
 								st2.append(cc)
 				print("CORPSES n=%d baked=%d meshes=%d" % [dead_n, baked, dead_mi])
 				var why := {}
-				for so in world.soldiers:
+				for so: Variant in world.soldiers:
 					if so.life == so.Life.DEAD and so.model and not so.model._baked:
 						var k := "act=%s rag=%s done=%s vis=%s still=%d" % [so.Act.keys()[so.act], str(so.model.ragdoll != null), str(so.model.ragdoll_done), str(so.visible), so.model._still]
 						why[k] = int(why.get(k, 0)) + 1
@@ -1902,7 +1902,7 @@ func _demo_hooks() -> void:
 		set_meta("modeled", true)
 		var x := -12.0
 		for mk in String(args["model-test"]).split(","):
-			var vm = GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").build(mk, 0, 7)
+			var vm: Variant = GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").build(mk, 0, 7)
 			world.add_child(vm.root)
 			vm.root.position = world.cam.focus_pos + Vector3(x, float(args.get("model-y", 1.5)), 0)
 			x += 24.0
@@ -1920,7 +1920,7 @@ func _demo_hooks() -> void:
 			if rk != "" and Defs.UPGRADES.has(rk):
 				world.rules.apply_upgrade(rt, rk)
 		if args.has("research-q"):
-			for st in world.structures:
+			for st: Variant in world.structures:
 				if st.skind == "research" and st.team == rt and st.built:
 					for rk in String(args["research-q"]).split(","):
 						st.queue_research(world.local_peer, rk)
@@ -1942,7 +1942,7 @@ func _demo_hooks() -> void:
 			near = Vector3(float(hn[0]), 0, float(hn[1]))
 		var best_d := INF
 		var best_p := Vector2(-1, -1)
-		for e in (world.vehicles if hv == "vehicle" else world.soldiers):
+		for e: Variant in (world.vehicles if hv == "vehicle" else world.soldiers):
 			if (e.team == world.local_team) == (hv == "enemy") or not e.visible or e.gone:
 				continue
 			if hv != "vehicle" and (e.sid == 0 or e.life != 0):
@@ -1995,7 +1995,7 @@ func _demo_hooks() -> void:
 			if ba[0] == "f" and world.cam:
 				bp = world.cam.focus_pos + Vector3(float(ba[1]), 0.3, 0)
 			elif ba[0].begins_with("v:"):
-				for v in world.vehicles:
+				for v: Variant in world.vehicles:
 					if v.vkind == ba[0].substr(2):
 						bp = Vector3(v.position.x + float(ba[1]), 0.3, v.position.z)
 						break
@@ -2008,9 +2008,9 @@ func _demo_hooks() -> void:
 		if world.time >= float(dn[3]):
 			set_meta("destroyed_near", true)
 			var at := Vector3(float(dn[0]), 0, float(dn[1]))
-			var best = null  # (untyped: the launch doesn't compile game classes)
+			var best: Variant = null  # (untyped: the launch doesn't compile game classes)
 			var best_d := INF
-			for st in world.structures_near(at, 30.0):
+			for st: Variant in world.structures_near(at, 30.0):
 				var d: float = Vector2(st.position.x - at.x, st.position.z - at.z).length()
 				if not st.gone and st.skind == dn[2] and d < best_d:
 					best = st
@@ -2037,7 +2037,7 @@ func _focus_hooks() -> void:
 	if args.has("focus-struct") and world.cam and world.time > 1.0 and not world.has_meta("struct_focused"):
 		var fs := String(args["focus-struct"]).split(",")
 		var want2 := int(fs[1]) if fs.size() > 1 else 0
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == fs[0]:
 				if want2 == 0:
 					world.cam.focus(st.position)
@@ -2053,7 +2053,7 @@ func _focus_hooks() -> void:
 	if args.has("focus-vehicle") and world.cam and world.time > float(args.get("focus-vehicle-at", 1.0)) and not world.has_meta("veh_focused"):
 		var pick := String(args["focus-vehicle"]).split(",")
 		var remaining := maxi(0, int(pick[1])) if pick.size() > 1 else 0
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.vkind == pick[0]:
 				if remaining > 0:
 					remaining -= 1
@@ -2086,7 +2086,7 @@ func _pilot_hooks() -> void:
 	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
 		var seat := String(args["pilot"]).split(",")
 		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.vkind == seat[0] and v.team == world.local_team:
 				if skip > 0:
 					skip -= 1
@@ -2139,7 +2139,7 @@ func _pilot_hooks() -> void:
 	# the key does; --drop-leave=S: the player hands back what he has then (the
 	# vehicle, or with none his commander, for the map)
 	if args.has("drop-board") and world.has_meta("drop_set") and not world.has_meta("drop_boarded") and world.time > float(args["drop-board"]) and world.pilot.cview.s != null:
-		var beside = world.pilot.cview.boardable()
+		var beside: Variant = world.pilot.cview.boardable()
 		if beside != null:
 			world.set_meta("drop_boarded", true)
 			world.pilot.request(beside)
@@ -2162,7 +2162,7 @@ func _view_hooks() -> void:
 	if args.has("focus-decor") and world.cam and world.time > 1.0 and not world.has_meta("decor_focused") and not world.decor.is_empty():
 		var fd := String(args["focus-decor"]).split(",")
 		var want := int(fd[1]) if fd.size() > 1 else 0
-		for e in world.decor:
+		for e: Variant in world.decor:
 			if String(e[0]) == fd[0]:
 				if want == 0:
 					world.cam.focus(e[1])
@@ -2184,12 +2184,12 @@ func _view_hooks() -> void:
 	if args.has("test-fire") and world.srv and world.time > 2.0 and world.time >= _tf_t:
 		_tf_t = world.time + float(args.get("test-fire-every", 0.09))
 		var tf_drop := 2.4 if String(args["test-fire"]) == "ground" else 0.0
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.life != s.Life.ALIVE or s.cur_weapon().is_empty():
 				continue
 			s.mag = maxi(s.mag, 5)
 			s._shoot(s.eye_pos() + Defs.dir_of(s.rotation.y) * 40.0 + Vector3(0, -tf_drop, 0), null, false, false)
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			var vmg: String = v.vdef.get("mg", "")
 			if v.gone or vmg == "":
 				continue
@@ -2205,8 +2205,8 @@ func _view_hooks() -> void:
 		var want3 := int(fw[1]) if fw.size() > 1 else 0
 		var sids: Array = world.squads.keys()
 		sids.sort()
-		for sid in sids:
-			var sq = world.squads[sid]
+		for sid: Variant in sids:
+			var sq: Variant = world.squads[sid]
 			if sq.team != int(fw[0]) or sq.members.is_empty():
 				continue
 			if want3 > 0:
@@ -2214,7 +2214,7 @@ func _view_hooks() -> void:
 				continue
 			var c := Vector3.ZERO
 			var n := 0
-			for m in sq.members:
+			for m: Variant in sq.members:
 				if is_instance_valid(m) and m.life == m.Life.ALIVE:
 					c += m.position
 					n += 1
@@ -2226,7 +2226,7 @@ func _view_hooks() -> void:
 			break
 	# --focus-fob=team: keep the camera on that side's first FOB (base screenshots)
 	if args.has("focus-fob") and world.cam and world.time > 1.0 and not world.has_meta("fob_focused"):
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "fob" and st.team == int(args["focus-fob"]):
 				world.cam.focus(st.position + Vector3(0, 0, -8.0 if st.team == 0 else 8.0))
 				world.focused = true
@@ -2240,14 +2240,14 @@ func _view_hooks() -> void:
 	if args.has("select-first") and world.input and world.time > 1.0 and world.input.sel_squads.is_empty() and world.input.sel_vehicles.is_empty():
 		if String(args["select-first"]).begins_with("veh"):
 			var skip := int(String(args["select-first"]).trim_prefix("veh"))  # (veh1: the second)
-			for v in world.vehicles:
+			for v: Variant in world.vehicles:
 				if v.owner_peer == world.local_peer and not v.gone:
 					skip -= 1
 					if skip < 0:
 						world.input.sel_vehicles.append(v.eid)
 						break
 		else:
-			for s in world.soldiers:
+			for s: Variant in world.soldiers:
 				if s.owner_peer == world.local_peer and s.sid != 0:
 					world.input.sel_squads.append(s.sid)
 					break
@@ -2355,10 +2355,10 @@ func _hud_hooks() -> void:
 			"settings":
 				world.hud.open_settings()._show_tab(String(args.get("settings-tab", "interface")))
 	if args.has("select-all") and world.input and world.time > float(args.get("shot-at", 8.0)) - 1.5 and world.input.sel_squads.is_empty():
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.owner_peer == world.local_peer and s.sid != 0 and not s.sid in world.input.sel_squads:
 				world.input.sel_squads.append(s.sid)
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
 	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked, one
@@ -2389,11 +2389,11 @@ func _hud_hooks() -> void:
 		for spot in String(args["select-near"]).split(";"):
 			var sc := String(spot).split(",")
 			var at := Vector2(float(sc[0]), float(sc[1]))
-			for s in world.soldiers:
+			for s: Variant in world.soldiers:
 				if s.owner_peer == world.local_peer and s.sid != 0 and Vector2(s.position.x, s.position.z).distance_to(at) < 6.0 and not s.sid in world.input.sel_squads:
 					world.input.sel_squads.append(s.sid)
 					break
-			for v in world.vehicles:
+			for v: Variant in world.vehicles:
 				if v.owner_peer == world.local_peer and Vector2(v.position.x, v.position.z).distance_to(at) < 6.0 and not v.eid in world.input.sel_vehicles:
 					world.input.sel_vehicles.append(v.eid)
 					break
@@ -2407,11 +2407,11 @@ func _hud_hooks() -> void:
 		var dsq := []
 		var dvs := []
 		var here := Vector3.ZERO
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.owner_peer == world.local_peer and s.sid != 0 and not s.sid in dsq:
 				dsq.append(s.sid)
 				here = s.position
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.is_auto():
 				dvs.append(v.eid)
 		var dface := Vector3(float(dp[3]), 0, float(dp[4])) if dp.size() > 4 else Vector3.ZERO
