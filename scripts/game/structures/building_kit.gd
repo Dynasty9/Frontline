@@ -121,6 +121,7 @@ func lamp(c: Vector3, size: Vector2, mullions := 1, transom := 0.7) -> void:
 ## A mesh under the surface `kind`, placed by `xf` in the kit's frame, tinted
 ## to `col` (or the surface's own colour), casting a shadow or not.
 func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow := true) -> void:
+	Mats.mark("kit part")
 	sink.parts += 1
 	if paint >= 0:
 		kind = Camo.painted(kind, paint)
@@ -133,7 +134,9 @@ func part(mesh: Mesh, kind: String, xf: Transform3D, col: Variant = null, shadow
 		var m := 1.0 - soot * lerpf(0.72, 1.0, clampf((placed.origin.y - 0.2) / 1.8, 0.0, 1.0))
 		tint = Color(tint.r * m, tint.g * m * 0.93, tint.b * m * 0.84, tint.a)
 	if sink.bake != null:
-		sink.bake.part(mesh, Mats.get_mat(kind), placed, tint if tint != Color(1, 1, 1) else (null as Variant), shadow, sink.at)
+		var mat := Mats.get_mat(kind)
+		Mats.mark("kit mat")
+		sink.bake.part(mesh, mat, placed, tint if tint != Color(1, 1, 1) else (null as Variant), shadow, sink.at)
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

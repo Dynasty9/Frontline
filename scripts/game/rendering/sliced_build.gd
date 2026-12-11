@@ -129,15 +129,24 @@ func take_back() -> void:
 static var _debug_gaps := OS.has_environment("FL_DEBUG_SLOW_BUILD")
 var _gap_at := 0
 var _gap_from := ""
+var _marks: Array[String] = []
 
 
 func _note_gap() -> void:
 	var now := Time.get_ticks_usec()
 	var here := _where()
 	if _gap_at > 0 and now - _gap_at > 10000:
-		print("SLICE GAP %.1f ms from %s to %s" % [(now - _gap_at) / 1000.0, _gap_from, here])
+		print("SLICE GAP %.1f ms from %s to %s [%s]" % [(now - _gap_at) / 1000.0, _gap_from, here, ", ".join(_marks)])
 	_gap_at = now
 	_gap_from = here
+	_marks.clear()
+
+
+## (the work's thread, FL_DEBUG_SLOW_BUILD) A waypoint (Mats.mark), printed
+## with how far into the stretch it came if the stretch overruns.
+func mark(tag: String) -> void:
+	if _gap_at > 0 and _marks.size() < 64:
+		_marks.append("%s +%.1f" % [tag, (Time.get_ticks_usec() - _gap_at) / 1000.0])
 
 
 static func _where() -> String:

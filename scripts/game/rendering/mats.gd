@@ -693,6 +693,7 @@ static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge :
 	var groups := {}
 	var victims: Array = []
 	_collect(root, Transform3D.IDENTITY, groups, victims, keep, deep, remerge, single)
+	mark("collected")
 	_emit(root, groups, single)
 	_free_parts(victims)
 
@@ -899,6 +900,7 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	arrays[Mesh.ARRAY_COLOR] = g.c
 	if not g.uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
 	pack(am, arrays, lods)
@@ -943,6 +945,7 @@ static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
 		return {}
 	var count := (g.v as PackedVector3Array).size()
 	_grow_iota(count)
+	mark("iota")
 	return lod_surface(arrays, parts, count, _iota)
 
 
@@ -1695,6 +1698,7 @@ static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt
 	if parts.is_empty() or count <= 0 or _no_lod:
 		return lods
 	arrays[Mesh.ARRAY_INDEX] = _iota_of(iota, 0, count)
+	mark("lod index")
 	var last := count
 	for e: float in LOD_LADDER:
 		var idx := PackedInt32Array()
@@ -2303,6 +2307,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 		# ops (no index offsetting loop in script)
 		breathe()
 		var fa := _flat(mesh, si)
+		mark("flat")
 		var verts: PackedVector3Array = fa[0]
 		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
 		var lod: Variant = fa[4] if fa.size() > 4 else null
@@ -2312,16 +2317,21 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 				var cards := _card_chain(verts)
 				fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
 			lod = fa[5]
+		mark("cards")
 		if lod == null and sm.shader == shader():
 			lod = _small_part(mesh, cx, verts.size())
+			mark("small part")
 			if lod != null:
 				_add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
 				lod = null
+				mark("added lod")
 		if lod != null:
 			var bs := cx.basis.get_scale().abs()
 			_add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
+		mark("lod")
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
+		mark("v n")
 		if vehicle:
 			if fa[3] != null:
 				g.uv.append_array(fa[3])
@@ -2366,6 +2376,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 					g["run_c"] = PackedColorArray()
 				g.runs.append(verts.size())
 				g.run_c.append(fill)
+		mark("appended")
 
 
 ## A model built a slice at a time (VehicleModels.Sliced, SlicedBuild) while merging: the
@@ -2378,6 +2389,16 @@ static var slicer: Object = null
 ## that read `slicer` as the main thread let go of it and freed it crashed
 ## the game (a worker merging a scenery block, in a battle).
 static var slicer_tid := 0
+
+
+## FL_DEBUG_SLOW_BUILD: a waypoint inside a slice, so a slice that overran
+## (SlicedBuild's SLICE GAP) says which stretch of it took the time.
+static func mark(tag: String) -> void:
+	if slicer_tid == 0 or not SlicedBuild._debug_gaps or OS.get_thread_caller_id() != slicer_tid:
+		return
+	var s: Object = slicer
+	if s != null and s.has_method(&"mark"):
+		s.call(&"mark", tag)
 
 
 static func breathe() -> void:
@@ -2418,6 +2439,7 @@ class Bake:
 		mats.fill(mat)
 		Mats._append(groups, mesh, mats, GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 			tint, parent * xf, single)
+		Mats.mark("baked")
 
 	## The merged meshes, added under `root` (as merge_static adds them).
 	func commit(root: Node3D) -> void:
