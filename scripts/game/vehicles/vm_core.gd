@@ -2393,7 +2393,7 @@ static func _apache(k: VehicleModels, team: int) -> void:
 	var b := _airframe(k)
 	var mat := "aircraft"
 	var col: Color = HELO_DRAB if team != 1 else HELO_SAND
-	var h := LoftedHull.new([
+	var h := VmHeli.Hull.new([
 		[-6.05, 1.28, 0.16, 0.16, 0.16],
 		[-5.8, 1.32, 0.4, 0.38, 0.4],
 		[-5.25, 1.4, 0.48, 0.55, 0.5, 0.9, 1.0],
@@ -2437,7 +2437,7 @@ static func _apache(k: VehicleModels, team: int) -> void:
 	VehicleAircraft.wire_cutter(k, b, Vector3(0.025 * 1.6, (Vector3(0, 0.66, -5.62) - Vector3(0, 0.84, -5.3)).length(), 0.025 * 3), (Vector3(0, 0.84, -5.3) + Vector3(0, 0.66, -5.62)) * 0.5, VehicleFrames.aim(Vector3(0, 0.66, -5.62) - Vector3(0, 0.84, -5.3)).get_euler())
 	# --- the engines either side of the gearbox fairing: the nacelles on
 	# their pylons, the dark intakes, the exhaust suppressors turned out
-	var eng := LoftedHull.new([[-1.45, 2.58, 0.24, 0.24, 0.24], [-1.25, 2.58, 0.36, 0.36, 0.36], [0.9, 2.58, 0.38, 0.38, 0.36], [1.5, 2.58, 0.3, 0.3, 0.28]], 12, 2.2)
+	var eng := VmHeli.Hull.new([[-1.45, 2.58, 0.24, 0.24, 0.24], [-1.25, 2.58, 0.36, 0.36, 0.36], [0.9, 2.58, 0.38, 0.38, 0.36], [1.5, 2.58, 0.3, 0.3, 0.28]], 12, 2.2)
 	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
@@ -2508,7 +2508,7 @@ static func _blackhawk(k: VehicleModels, team: int) -> void:
 	var mat := "aircraft"
 	var col: Color = HELO_DRAB if team != 1 else HELO_SAND
 	var dark := Color(0.06, 0.06, 0.06)
-	var h := LoftedHull.new([
+	var h := VmHeli.Hull.new([
 		[-7.0, 1.28, 0.12, 0.12, 0.14],
 		[-6.8, 1.3, 0.55, 0.42, 0.5],
 		[-6.35, 1.38, 0.88, 0.7, 0.72],
@@ -2557,7 +2557,7 @@ static func _blackhawk(k: VehicleModels, team: int) -> void:
 	# dark intakes and the exhaust suppressors turned out, the IR jammer
 	k._add(b, VehicleModels.loft("core_uh_top", [-0.8, -3.7, 0.8, -3.7, 1.0, -3.0, 1.0, 0.8, 0.62, 1.7, -0.62, 1.7, -1.0, 0.8, -1.0, -3.0],
 		[-0.42, -3.2, 0.42, -3.2, 0.58, -2.7, 0.58, 0.5, 0.34, 1.3, -0.34, 1.3, -0.58, 0.5, -0.58, -2.7], 2.45, 3.1), mat, col, Vector3.ZERO)
-	var eng := LoftedHull.new([[-2.85, 2.82, 0.22, 0.22, 0.22], [-2.65, 2.82, 0.36, 0.34, 0.32], [0.2, 2.82, 0.38, 0.36, 0.32], [0.7, 2.82, 0.3, 0.28, 0.26]], 12, 2.4)
+	var eng := VmHeli.Hull.new([[-2.85, 2.82, 0.22, 0.22, 0.22], [-2.65, 2.82, 0.36, 0.34, 0.32], [0.2, 2.82, 0.38, 0.36, 0.32], [0.7, 2.82, 0.3, 0.28, 0.26]], 12, 2.4)
 	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:

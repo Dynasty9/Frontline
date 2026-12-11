@@ -247,7 +247,7 @@ func _ready() -> void:
 
 	# the edge scrims: the ink fading in from the screen's edges, so the HUD
 	# reads over the battlefield without a box round anything
-	for e in [["top", 96.0, 0.0], ["left", 400.0, 640.0], ["right", 560.0, 320.0], ["bottom", 250.0, 0.0]]:
+	for e: Variant in [["top", 96.0, 0.0], ["left", 400.0, 640.0], ["right", 560.0, 320.0], ["bottom", 250.0, 0.0]]:
 		var sc := UiScrim.make(e[0], e[1], e[2])
 		_scrims[e[0]] = sc
 		root.add_child(sc)
@@ -568,7 +568,7 @@ func _place_obs_bar() -> void:
 	if key == _obs_place:
 		return
 	_obs_place = key
-	for p in [obs_bar, demo_panel]:
+	for p: Variant in [obs_bar, demo_panel]:
 		var c: Control = p
 		c.anchor_left = 1.0 if _obs_low else 0.5
 		c.anchor_right = c.anchor_left
@@ -664,7 +664,7 @@ func rect_of(target: String) -> Rect2:
 					pts.append(s.global_position + Vector3(0, 0.9, 0))
 			return _screen_box(pts, 26.0)
 		"struct":
-			var st = world.entities.get(int(arg))
+			var st: Variant = world.entities.get(int(arg))
 			if st is Structure and not st.gone:
 				var at: Array[Vector3] = [st.global_position + Vector3(0, 1.5, 0)]
 				return _screen_box(at, 54.0)
@@ -743,15 +743,15 @@ func _build_help() -> void:
 		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cv.custom_minimum_size.x = 280
 		cols.add_child(cv)
-		for g in col:
+		for g: Variant in col:
 			cv.add_child(UiKit.header(String(g[0])))
-			for row in g[1]:
+			for row: Variant in g[1]:
 				var keys: Array = row[0]
 				if keys.is_empty():
 					continue
 				var hb := HBoxContainer.new()
 				hb.add_theme_constant_override("separation", 4)
-				for k in keys:
+				for k: Variant in keys:
 					hb.add_child(_key_box(String(k)))
 				var l := UiKit.label(String(row[1]), 13, UiKit.DIM)
 				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -763,7 +763,7 @@ func _build_help() -> void:
 				cv.add_child(hb)
 			cv.add_child(UiKit.spacer(8))
 	vb.add_child(UiKit.header("How it works"))
-	for line in ["Cover pips under the cursor: green hard, lime medium, yellow soft, red open. The tick shows where he'll fire from.",
+	for line: Variant in ["Cover pips under the cursor: green hard, lime medium, yellow soft, red open. The tick shows where he'll fire from.",
 			"Supply runs by truck down each FOB's road. Cut the road and the FOBs beyond it starve.",
 			"Towns: men in the ring with none of theirs take it. It fills its dump and trucks it to your nearest FOB.",
 			"Minimap: click to look, right-click to send the selection. The wedge is your view; orange rings are firefights.",
@@ -776,7 +776,7 @@ func _build_help() -> void:
 ## The keys bound to these actions ("" ones left out).
 func _kk(ids: Array) -> Array:
 	var out := []
-	for id in ids:
+	for id: Variant in ids:
 		var k := Keys.label(String(id))
 		if k != "":
 			out.append(k.to_upper())
@@ -848,7 +848,7 @@ func _build_menu() -> void:
 	top_rule.color = UiKit.LINE
 	top_rule.custom_minimum_size = Vector2(0, 1)
 	vb.add_child(top_rule)
-	for it in [["Resume", "Esc", func() -> void: menu_panel.visible = false, false],
+	for it: Variant in [["Resume", "Esc", func() -> void: menu_panel.visible = false, false],
 			["Battle statistics", Keys.label("tactical"), func() -> void: menu_panel.visible = false; open_stats(), false],
 			["Settings", "", func() -> void: menu_panel.visible = false; open_settings(), false],
 			["Field manual", Keys.label("manual"), func() -> void: menu_panel.visible = false; open_manual(), false],
@@ -1025,7 +1025,7 @@ func _track_orders() -> void:
 	var seen := {}
 	for t in mini(2, world.team_info.size()):
 		var sq: Dictionary = (world.team_info[t] as Dictionary).get("sq", {})
-		for sid in sq:
+		for sid: Variant in sq:
 			var o: Array = sq[sid]
 			var id := int(sid)
 			seen[id] = true
@@ -1040,7 +1040,7 @@ func _track_orders() -> void:
 					if aw != "" and t == world.local_team and world.input and id in world.input.sel_squads:
 						radio.ack(Squad.callsign_of(t, id), aw)
 			orders[id] = [String(o[0]), o[1], o[2], int(o[3]), t, came, o[4] if o.size() > 4 else null, int(o[5]) if o.size() > 5 else -1, String(o[6]) if o.size() > 6 else "", int(o[7]) if o.size() > 7 else 0, int(o[8]) if o.size() > 8 else 0]
-	for id in orders.keys():
+	for id: Variant in orders.keys():
 		if not seen.has(id):
 			orders.erase(id)
 
@@ -1180,7 +1180,7 @@ func intent_of(id: int, veh := false) -> Array:
 	var lt := world.local_team
 	if lt < 0 or lt >= world.team_info.size():
 		return []
-	for it in (world.team_info[lt] as Dictionary).get("dg", []):
+	for it: Variant in (world.team_info[lt] as Dictionary).get("dg", []):
 		if id in (it[5] if veh else it[4]):
 			return it
 	return []
@@ -1189,10 +1189,10 @@ func intent_of(id: int, veh := false) -> Array:
 ## Is any of the selection carrying out an intent for the XO?
 func selection_delegated() -> bool:
 	var inp := world.input
-	for sid in inp.sel_squads:
+	for sid: Variant in inp.sel_squads:
 		if not intent_of(sid).is_empty():
 			return true
-	for eid in inp.sel_vehicles:
+	for eid: Variant in inp.sel_vehicles:
 		if not intent_of(eid, true).is_empty():
 			return true
 	return false
@@ -1213,7 +1213,7 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 	var pinned := 0
 	var low := 0
 	var riding := false
-	for s in mem:
+	for s: Variant in mem:
 		if s.life == Soldier.Life.DOWNED:
 			out.wounded += 1
 		if s.life != Soldier.Life.ALIVE and s.life != Soldier.Life.HIDDEN:
@@ -1289,7 +1289,7 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 		if String(o[8]) == "withdraw":
 			out.text = "Breaking contact"
 			out.code = "BREAK CONTACT"
-		var pl = o[6]
+		var pl: Variant = o[6]
 		if pl != null:
 			out.text = plan_text(pl)
 			out.code = plan_code(pl)
@@ -1567,7 +1567,7 @@ func _end_sequence(w: int) -> void:
 	# the player's own rating, if they fought
 	var r: Dictionary = world.report
 	if world.local_team >= 0 and not r.is_empty():
-		for c in r.get("players", []):
+		for c: Variant in r.get("players", []):
 			if int(c.id) == world.local_peer:
 				var rv := BattleStats.rating(c, (r.sides as Array)[world.local_team])
 				ban.rating = rv
@@ -1732,7 +1732,7 @@ func _mission_head(vb: VBoxContainer) -> String:
 	var optional_done := 0
 	var optional_all := 0
 	var optional_lines := PackedStringArray()
-	for o in info.get("objs", []):
+	for o: Variant in info.get("objs", []):
 		if bool(o[7]):
 			optional_all += 1
 			var completed := int(o[2]) == MissionDirector.DONE
@@ -2013,7 +2013,7 @@ func _update_support() -> void:
 	if not world.mission_info.is_empty():
 		# a mission has what's on call for it, and nothing else
 		var on_call: Array = world.mission_info.get("sup", [])
-		kinds = kinds.filter(func(k): return k in on_call)
+		kinds = kinds.filter(func(k: Variant) -> Variant: return k in on_call)
 	var key := ",".join(kinds)
 	var rebuild := key != _support_key
 	if rebuild:
@@ -2023,7 +2023,7 @@ func _update_support() -> void:
 		_support_btns.clear()
 		if not kinds.is_empty():
 			support_box.add_child(UiKit.header("Fires", "%02d" % kinds.size()))
-		for k in kinds:
+		for k: Variant in kinds:
 			var kk: String = k
 			var b := _fire_row(fire_short(String(Defs.SUPPORT[k].name)), "%s\n%s" % [Defs.SUPPORT[k].name, Defs.SUPPORT[k].desc], func() -> void:
 				world.input.cancel_modes()
@@ -2037,7 +2037,7 @@ func _update_support() -> void:
 	var sup: Dictionary = world.team_info[world.local_team].get("sup", {}) if world.local_team >= 0 else {}
 	var first := true
 	var cooling := []
-	for k in kinds:
+	for k: Variant in kinds:
 		var b: Button = _support_btns.get(k)
 		if b == null:
 			continue
@@ -2060,7 +2060,7 @@ func _update_support() -> void:
 			_fire_key(b, "")
 			cooling.append([left, b])
 	# the ones cooling down: shown when opened, or a couple when few are ready
-	cooling.sort_custom(func(a, c) -> bool: return float(a[0]) < float(c[0]))
+	cooling.sort_custom(func(a: Variant, c: Variant) -> bool: return float(a[0]) < float(c[0]))
 	var show_n := cooling.size() if _fires_open else maxi(0, 2 - (kinds.size() - cooling.size()))
 	for i in cooling.size():
 		(cooling[i][1] as Button).visible = i < show_n
@@ -2146,7 +2146,7 @@ func _build_demo_panel() -> void:
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
 	vb.add_child(g)
-	for k in Defs.DEMO_SUPPORT:
+	for k: Variant in Defs.DEMO_SUPPORT:
 		var b := Button.new()
 		b.text = String(Defs.SUPPORT[k].name)
 		b.tooltip_text = String(Defs.SUPPORT[k].desc)
@@ -2233,7 +2233,7 @@ func _update_card() -> void:
 		prio = inp.standing_for("prio", soldiers)
 		key += ":%d,%d,%d" % [stance, roe, prio]
 		if key.begins_with("units:veh"):
-			for id in inp.sel_vehicles:
+			for id: Variant in inp.sel_vehicles:
 				var sv := world.entity(int(id)) as Vehicle
 				if sv:
 					key += ":%d%s" % [sv.smoke_left if sv.has_smoke() else -1, str(sv.pax)]
@@ -2271,7 +2271,7 @@ func _update_card() -> void:
 	elif key.begins_with("units:") and _card_page == "intent":
 		card_title.text = "Delegate · the XO carries it out"
 		_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
-		for ik in INTENTS:
+		for ik: Variant in INTENTS:
 			if ik == "ambush" and inp.sel_squads.is_empty():
 				continue
 			var row: Array = INTENTS[ik]
@@ -2304,7 +2304,7 @@ func _update_card() -> void:
 		else:
 			card_title.text = "Build %s" % ("base" if _card_page == "base" else "defences")
 			_button("Back", "‹", "Back to orders.", func() -> void: _card_page = "main")
-			for kind in Defs.BUILD_MENU[lt]:
+			for kind: Variant in Defs.BUILD_MENU[lt]:
 				if (kind in BASE_KINDS) != (_card_page == "base"):
 					continue
 				var d: Dictionary = Defs.BUILDINGS[kind]
@@ -2333,7 +2333,7 @@ func _update_card() -> void:
 			var items: Array = def.produces[lt]
 			var have: Array = world.team_info[lt].get("up", [])
 			var cats := []
-			for item in items:
+			for item: Variant in items:
 				var c := _prod_cat(item)
 				if not c in cats:
 					cats.append(c)
@@ -2341,10 +2341,10 @@ func _update_card() -> void:
 			if cats.size() > 1 and items.size() > 9 and page == "":
 				# a long list: pick a category first
 				card_title.text = "Train · RMB sets the rally point"
-				for c in cats:
+				for c: Variant in cats:
 					var n := 0
 					var open_n := 0
-					for item in items:
+					for item: Variant in items:
 						if _prod_cat(item) == c:
 							n += 1
 							if Defs.locked_by(lt, item, have) == "":
@@ -2355,7 +2355,7 @@ func _update_card() -> void:
 				card_title.text = ("Train %s · RMB sets the rally point" % String(PROD_CATS[page][0]).to_lower()) if page != "" else "Train · RMB sets the rally point"
 				if page != "":
 					_button("Back", "‹", "Back to the categories.", func() -> void: _card_page = "main")
-				for item in items:
+				for item: Variant in items:
 					if page != "" and _prod_cat(item) != page:
 						continue
 					var d2: Dictionary = Defs.SQUADS[item] if Defs.SQUADS.has(item) else Defs.VEHICLES[item]
@@ -2371,12 +2371,12 @@ func _update_card() -> void:
 			card_title.text = "Research · the doctrine tree"
 			_button("Doctrine", Keys.label("doctrine"), "The whole tree: land, air, sea and the infantry's kit, what each step needs and what it unlocks.", func() -> void: toggle_doctrine())
 			var have: Array = world.team_info[lt].get("up", [])
-			for k in Defs.UPGRADES:
+			for k: Variant in Defs.UPGRADES:
 				var u: Dictionary = Defs.UPGRADES[k]
 				if not lt in u.teams or k in have:
 					continue
 				var is_ready := true
-				for rq in Defs.requires_of(k):
+				for rq: Variant in Defs.requires_of(k):
 					if not rq in have:
 						is_ready = false
 				if not is_ready:
@@ -2421,7 +2421,7 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 	var pax: Array = []
 	var men := 0
 	var with_pax := 0
-	for id in inp.sel_vehicles:
+	for id: Variant in inp.sel_vehicles:
 		var v := world.entity(int(id)) as Vehicle
 		if v == null or v.gone:
 			continue
@@ -2436,7 +2436,7 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 		if not v.pax.is_empty():
 			with_pax += 1
 			pax = v.pax
-			for row in v.pax:
+			for row: Variant in v.pax:
 				men += int(row[1])
 	if smokes >= 0:
 		var sb := _button("Smoke", Keys.label("smoke"), "Fire the smoke dischargers now: a wall of smoke towards the nearest threat (or the way the turret points). %d salvo%s left; the crew also fire them on their own at a missile launch." % [smokes, "" if smokes == 1 else "es"], func() -> void: inp.pop_smoke())
@@ -2461,7 +2461,7 @@ func _vehicle_orders(inp: PlayerInput) -> void:
 		var half := (men + 1) / 2
 		_button("Drop %d" % half, "", "Drop a fire team: %d of the %d get out and hold by the vehicle, the rest stay aboard until you dismount them or it moves on." % [half, men], func() -> void: world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles, "n": half}))
 	if pax.size() >= 2:
-		for row in pax:
+		for row: Variant in pax:
 			var sq_id := int(row[0])
 			var nm := String(row[2]) if String(row[2]) != "" else "squad"
 			_button("Drop " + nm, str(int(row[1])), "Only %s gets out (%d men); the others stay aboard." % [nm, int(row[1])], func() -> void: world.send_cmd({"t": "dismount", "vehicles": inp.sel_vehicles, "squad": sq_id}))

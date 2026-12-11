@@ -64,7 +64,7 @@ static var _theme: Theme
 
 static func theme_names() -> Array:
 	var out := []
-	for k in THEME_KEYS:
+	for k: Variant in THEME_KEYS:
 		out.append(String(THEMES[k].name))
 	return out
 
@@ -125,10 +125,10 @@ const _STYLE_SLOTS := ["panel", "normal", "hover", "pressed", "hover_pressed", "
 static func _recolour(node: Node, pairs: Array, seen: Dictionary) -> void:
 	if node is Control:
 		var c := node as Control
-		for n in _COLOUR_SLOTS:
+		for n: Variant in _COLOUR_SLOTS:
 			if c.has_theme_color_override(n):
 				c.add_theme_color_override(n, _swap(c.get_theme_color(n), pairs))
-		for n in _STYLE_SLOTS:
+		for n: Variant in _STYLE_SLOTS:
 			if c.has_theme_stylebox_override(n):
 				var sb := c.get_theme_stylebox(n) as StyleBoxFlat
 				if sb and not seen.has(sb):
@@ -146,7 +146,7 @@ static func _recolour(node: Node, pairs: Array, seen: Dictionary) -> void:
 
 ## The new theme's colour for one of the old theme's (at the alpha it was used at).
 static func _swap(c: Color, pairs: Array) -> Color:
-	for pr in pairs:
+	for pr: Variant in pairs:
 		var o: Color = pr[0]
 		if absf(c.r - o.r) + absf(c.g - o.g) + absf(c.b - o.b) < 0.006 and (not pr[2] or absf(c.a - o.a) < 0.005):
 			var n: Color = pr[1]
@@ -776,7 +776,7 @@ static func text_width(s: String, size := 13, weight := 400) -> float:
 	var d: Dictionary = _tw.get(k, {})
 	if d.is_empty():
 		_tw[k] = d
-	var w = d.get(s)
+	var w: Variant = d.get(s)
 	if w == null:
 		_tw_n += 1
 		if _tw_n > 6000:
@@ -819,7 +819,7 @@ static func fit_center(c: Control, want: Vector2, margin := 16.0) -> void:
 	_fit(c)
 
 
-static func _fit(c) -> void:
+static func _fit(c: Variant) -> void:
 	if not is_instance_valid(c):
 		return
 	UiMotion.finish_arrive(c)

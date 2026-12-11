@@ -330,7 +330,7 @@ func _key(ev: InputEvent) -> void:
 		"support":
 			if world.local_team >= 0:
 				var sup: Dictionary = world.team_info[world.local_team].get("sup", {})
-				for sk in Defs.supports_open(world.local_team, world.team_info[world.local_team].get("up", [])):
+				for sk: Variant in Defs.supports_open(world.local_team, world.team_info[world.local_team].get("up", [])):
 					if float(sup.get(sk, Defs.support_from(sk))) <= world.time:
 						cancel_modes()
 						ability = "support:" + String(sk)
@@ -362,7 +362,7 @@ func _key(ev: InputEvent) -> void:
 				order_mode = "rope"
 		"pilot_enter":
 			# into the seat of the one vehicle picked out (see Pilot)
-			var seat = world.entities.get(int(sel_vehicles[0])) if sel_vehicles.size() == 1 and sel_squads.is_empty() else null
+			var seat: Variant = world.entities.get(int(sel_vehicles[0])) if sel_vehicles.size() == 1 and sel_squads.is_empty() else null
 			if seat is Vehicle and can_command() and seat.team == world.local_team:
 				world.pilot.request(seat)
 				Sfx.ui("click")
@@ -488,7 +488,7 @@ func _key(ev: InputEvent) -> void:
 					world.hud.flash("No other commanders on your side")
 			else:
 				_coop_i = (_coop_i + 1) % all.size()
-				var p = all[_coop_i]
+				var p: Variant = all[_coop_i]
 				world.cam.glide_to(p.focus, p.dist, p.yaw, p.tilt)
 				if world.hud:
 					world.hud.flash("%s's view" % Net.player_name(p.peer))
@@ -592,7 +592,7 @@ func standing_for(kind: String, soldiers: Array) -> int:
 			elif v != x:
 				return -1
 	if kind != "stance" and sel_unit == 0:
-		for id in sel_vehicles:
+		for id: Variant in sel_vehicles:
 			var veh := world.entity(int(id)) as Vehicle
 			if veh == null or veh.gone:
 				continue
@@ -720,13 +720,13 @@ func camera_subject() -> Entity:
 func selection_centre() -> Vector3:
 	var c := Vector3.ZERO
 	var n := 0
-	for s in selected_soldiers():
+	for s: Variant in selected_soldiers():
 		if s.life == Soldier.Life.DEAD:
 			continue
 		c += s.position
 		n += 1
-	for id in sel_vehicles:
-		var v = world.entity(id)
+	for id: Variant in sel_vehicles:
+		var v := world.entity(id)
 		if v and not v.gone:
 			c += v.position
 			n += 1
@@ -739,8 +739,8 @@ func pick(screen: Vector2) -> Entity:
 	var cam := world.cam.cam
 	var best: Entity = null
 	var bd := 20.0
-	for arr in [world.soldiers, world.vehicles]:
-		for e in arr:
+	for arr: Variant in [world.soldiers, world.vehicles]:
+		for e: Variant in arr:
 			if e.gone or not e.visible:
 				continue
 			# (the dead lie where they fell, often right by a building: clicking
@@ -829,7 +829,7 @@ func _pick_structure(screen: Vector2) -> Structure:
 			near_exit = span.y
 	var best: Structure = null
 	var best_a := INF
-	for hit in hits:
+	for hit: Variant in hits:
 		var st: Structure = hit[0]
 		var a: float = st.foot.x * st.foot.y
 		if float(hit[1]) <= near_exit and a < best_a:
@@ -912,7 +912,7 @@ func _click_select(screen: Vector2, add: bool, dbl: bool) -> void:
 	if e is Soldier and is_mine(e) and e.sid != 0:
 		if dbl:
 			var kind_sids := _same_kind_on_screen(e)
-			for sid in kind_sids:
+			for sid: Variant in kind_sids:
 				if not sid in sel_squads:
 					sel_squads.append(sid)
 		elif e.sid in sel_squads and add:
@@ -1025,7 +1025,7 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		_unit_order(screen, gp, shift, face_in)
 		return
 	if not has_units():
-		var st = world.entity(sel_structure)
+		var st := world.entity(sel_structure)
 		if st is Structure and st.team == world.local_team and Defs.BUILDINGS.get(st.skind, {}).has("produces"):
 			world.send_cmd({"t": "rally", "building": sel_structure, "pos": gp})
 			_marker(gp, Color(0.4, 1.0, 0.4))
@@ -1094,8 +1094,8 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 			return
 	if tgt is Vehicle and tgt.team == lt and not sel_vehicles.is_empty() and sel_squads.is_empty():
 		# a lift helicopter picks up one of our vehicles on its sling
-		for id in sel_vehicles:
-			var hv = world.entity(id)
+		for id: Variant in sel_vehicles:
+			var hv := world.entity(id)
 			if hv is Vehicle and hv.base() == "lift_heli" and int(hv.vdef.get("sling", -1)) >= tgt.weight() and not tgt.is_heli() and not tgt.is_boat() and tgt != hv:
 				world.send_cmd({"t": "sling", "vehicles": [hv.eid], "target": tgt.eid})
 				# Show the order just outside the load, where the hull cannot hide it.
@@ -1115,11 +1115,11 @@ func _order(screen: Vector2, shift: bool, face_in := Vector3.ZERO, kind := "") -
 		return
 	var c := Vector3.ZERO
 	var n := 0
-	for s in selected_soldiers():
+	for s: Variant in selected_soldiers():
 		c += s.position
 		n += 1
-	for id in sel_vehicles:
-		var v = world.entity(id)
+	for id: Variant in sel_vehicles:
+		var v := world.entity(id)
 		if v:
 			c += v.position
 			n += 1
@@ -1162,7 +1162,7 @@ func order_at(gp: Vector3) -> void:
 
 ## Engineers in the selection (they'd rather repair a damaged vehicle than ride in it).
 func _has_engineers() -> bool:
-	for s in selected_soldiers():
+	for s: Variant in selected_soldiers():
 		if s.udef.get("engineer", false):
 			return true
 	return false
@@ -1171,16 +1171,16 @@ func _has_engineers() -> bool:
 ## Is a troop helicopter with men aboard among the selection (one that could
 ## put them down its ropes)?
 func selection_can_rope() -> bool:
-	for id in sel_vehicles:
-		var v = world.entity(id)
+	for id: Variant in sel_vehicles:
+		var v := world.entity(id)
 		if v is Vehicle and v.base() == "lift_heli" and not v.pax.is_empty():
 			return true
 	return false
 
 
 func selection_has_arty() -> bool:
-	for id in sel_vehicles:
-		var v = world.entity(id)
+	for id: Variant in sel_vehicles:
+		var v := world.entity(id)
 		if v is Vehicle and v.vdef.has("art"):
 			return true
 	return false
@@ -1225,7 +1225,7 @@ func _use_ability() -> void:
 ## The standing bridge whose deck is under a point on the ground, if any (one
 ## engineers could blow).
 func bridge_at(gp: Vector3) -> Structure:
-	for st in world.structures_near(gp, 40.0):
+	for st: Variant in world.structures_near(gp, 40.0):
 		if st is Structure and st.can_demolish() and st.box_dist(gp) < 1.5:
 			return st
 	return null
@@ -1249,7 +1249,7 @@ static func has_mortar(soldiers: Array) -> bool:
 
 func _clear_line() -> void:
 	line_items.clear()
-	for g in _line_ghosts:
+	for g: Variant in _line_ghosts:
 		g.visible = false
 
 
@@ -1259,7 +1259,7 @@ func _update_line(gp: Vector3) -> void:
 	line_items.clear()
 	var lay := line_layout(place_kind, place_a, gp, not Input.is_key_pressed(KEY_ALT))
 	if lay.is_empty():
-		for g in _line_ghosts:
+		for g: Variant in _line_ghosts:
 			g.visible = false
 		ghost.visible = true
 		return
@@ -1292,7 +1292,7 @@ func _update_line(gp: Vector3) -> void:
 		g.rotation.y = y
 		g.material_override = Res.mat(Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.25, 0.35), 0.5, 0.0, true)
 	var good := 0
-	for it in line_items:
+	for it: Variant in line_items:
 		if it[2]:
 			good += 1
 	ghost_err = "" if good > 0 else "Can't build any of these here."
@@ -1321,7 +1321,7 @@ static func line_layout(kind: String, a: Vector3, b: Vector3, zig := true) -> Ar
 
 func _confirm_line(keep: bool) -> void:
 	var items := []
-	for it in line_items:
+	for it: Variant in line_items:
 		if it[2]:
 			items.append([it[0], it[1], it[3]] if place_kind == "trench" else [it[0], it[1]])
 	if items.is_empty():
@@ -1463,7 +1463,7 @@ func suspend(on: bool) -> void:
 		pinging = false
 		sketching = false
 		sketch_pts = PackedVector3Array()
-		for m in _markers:
+		for m: Variant in _markers:
 			if is_instance_valid(m[0]):
 				m[0].queue_free()
 		_markers.clear()
@@ -1475,14 +1475,14 @@ func suspend(on: bool) -> void:
 			v.selected = false
 		var helpers: Array = _line_ghosts.duplicate()
 		helpers.append_array([ghost, build_grid])
-		for h in helpers:
+		for h: Variant in helpers:
 			if h != null and is_instance_valid(h):
 				_suspended[2].append([h, h.visible])
 				h.visible = false
 		return
 	set_process(bool(_suspended[0]))
 	set_process_unhandled_input(bool(_suspended[1]))
-	for hv in _suspended[2]:
+	for hv: Variant in _suspended[2]:
 		if is_instance_valid(hv[0]):
 			hv[0].visible = bool(hv[1])
 	_suspended = []
@@ -1600,13 +1600,13 @@ func _update_preview() -> void:
 	var mems := selected_soldiers()
 	var c := Vector3.ZERO
 	var counts := {}
-	for s in mems:
+	for s: Variant in mems:
 		if s.life != Soldier.Life.ALIVE:
 			continue
 		c += s.position
 		counts[s.sid] = int(counts.get(s.sid, 0)) + 1
 	var total := 0
-	for k in counts:
+	for k: Variant in counts:
 		total += int(counts[k])
 	if total == 0:
 		return
@@ -1631,7 +1631,7 @@ func _update_preview() -> void:
 		for q: Vector3 in dug:
 			preview.append([q, 2, {"trench": true}])
 		if dug.size() < cnt:
-			for sl in world.terrain.slots(p, face, cnt - dug.size(), order_mode == "defend"):
+			for sl: Variant in world.terrain.slots(p, face, cnt - dug.size(), order_mode == "defend"):
 				preview.append(sl)
 
 
@@ -1683,7 +1683,7 @@ func _update_selection() -> void:
 	if sel_structure != 0 and world.entity(sel_structure) == null:
 		sel_structure = 0
 	if sel_unit != 0:
-		var su = world.entity(sel_unit)
+		var su := world.entity(sel_unit)
 		if not (su is Soldier) or su.life != Soldier.Life.ALIVE or not is_mine(su):
 			sel_unit = 0
 	# Clearing an empty selection need only visit the men marked last frame.

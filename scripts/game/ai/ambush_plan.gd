@@ -99,7 +99,7 @@ func _engaged(alive: Array) -> bool:
 	if SquadBrain.avg_supp(alive) > 15.0 or world.time - sq.last_cas_t < 5.0:
 		return true
 	var c := sq.centroid()
-	for k in sq.known.values():
+	for k: Variant in sq.known.values():
 		if world.time - float(k.t) < 4.0 and Defs.flat(k.pos - c).length() < 70.0:
 			return true
 	return false
@@ -119,7 +119,7 @@ func _occupy(alive: Array) -> void:
 			line.append(m)
 	if line.size() >= 4:
 		# the man furthest from the gun's end watches the far approach
-		line.sort_custom(func(a, b) -> bool: return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
+		line.sort_custom(func(a: Variant, b: Variant) -> bool: return Defs.flat(a.position - kz).dot(road) * mg_end < Defs.flat(b.position - kz).dot(road) * mg_end)
 		guard = line.pop_front()
 	var face := -side
 	var lc: Vector3 = world.nav.nearest_walkable(kz + side * STANDOFF)
@@ -156,7 +156,7 @@ func _wait(alive: Array) -> void:
 	var inside := 0
 	var vehicle := false
 	var close := false
-	for e in world.units_near(kz, KZ_HALF + 30.0):
+	for e: Variant in world.units_near(kz, KZ_HALF + 30.0):
 		if e.team == sq.team or e.team < 0 or e.gone:
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
@@ -168,7 +168,7 @@ func _wait(alive: Array) -> void:
 			inside += 1
 			if e is Vehicle:
 				vehicle = true
-		for m in alive:
+		for m: Variant in alive:
 			if Defs.flat(e.position - m.position).length() < 14.0:
 				close = true  # walked right into one of us
 	if found or close or vehicle or inside >= 2 or (inside >= 1 and world.time - quiet_t > 4.0 and quiet_t > 0.0):
@@ -201,7 +201,7 @@ func _spring(inside: int) -> void:
 ## they can bring their weight down.
 func _fire() -> void:
 	var live := 0
-	for e in world.units_near(kz, KZ_HALF + 25.0):
+	for e: Variant in world.units_near(kz, KZ_HALF + 25.0):
 		if e.team != sq.team and e.team >= 0 and not e.gone and (not (e is Soldier) or e.life == Soldier.Life.ALIVE) and not (e is Vehicle and e.is_air()):
 			live += 1
 	if live > 0:

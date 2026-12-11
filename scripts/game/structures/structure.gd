@@ -95,7 +95,7 @@ var bearer_t := 0.0
 var _tick_t := 0.0
 var label_h := 0.0  # height of the name plate the HUD draws over FOBs and depots (0: none)
 var tilt := Vector2.ZERO  # wrecks and tossed cars can lie at an angle: (pitch, roll)
-var toss = null  # [from pos, from yaw, velocity, spin] while it's flying (clients animate it)
+var toss: Variant = null  # [from pos, from yaw, velocity, spin] while it's flying (clients animate it)
 var vk := ""  # what a wreck used to be
 var wreck_turret_yaw := INF
 var wreck_finish := {}
@@ -465,10 +465,10 @@ func set_view_active(value: bool) -> void:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			wf.visible = value
-	for v in _vents:
+	for v: Variant in _vents:
 		if is_instance_valid(v[0]):
 			v[0].visible = value
 	if is_instance_valid(_damage_fx):
@@ -523,7 +523,7 @@ func on_despawn() -> void:
 		# blown apart or burnt away: what was alight smoulders where it stood
 		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		world.fx.vfx.smoulder(wf, 20.0, false)
 	_window_fires.clear()
 	_vents_out()
@@ -909,7 +909,7 @@ func _parts_bunker() -> void:
 func nav_parts() -> Array:
 	var out := []
 	var b := Basis(Vector3.UP, yaw)
-	for p in parts:
+	for p: Variant in parts:
 		if p.nav == Nav.FREE and p.veh == Nav.FREE:
 			continue
 		var wc: Vector3 = position + b * p.p
@@ -928,7 +928,7 @@ func _compute_cover_pts() -> void:
 
 func _inside_any_part(wp: Vector3) -> bool:
 	var b := Basis(Vector3.UP, yaw)
-	for p in parts:
+	for p: Variant in parts:
 		if not p.col or p.nav == Nav.FREE:
 			continue
 		var wc: Vector3 = position + b * p.p
@@ -945,7 +945,7 @@ func _make_body() -> void:
 	body.collision_mask = 0
 	body.set_meta("eid", eid)
 	var any := false
-	for p in parts:
+	for p: Variant in parts:
 		if not p.col:
 			continue
 		var cs := CollisionShape3D.new()
@@ -1213,7 +1213,7 @@ func _trench_changed(old_depth: float) -> void:
 		_update_visual()
 
 
-func take_damage(amount: float, _source = null) -> void:
+func take_damage(amount: float, _source: Variant = null) -> void:
 	if indestructible or gone or not srv:
 		return
 	if skind == StructureKind.FOB and wrecked:
@@ -1364,7 +1364,7 @@ static func _mark_layer(n: Node) -> void:
 		_mark_layer(ch)
 
 
-func smash(_by) -> void:
+func smash(_by: Variant) -> void:
 	if indestructible or not smashable or gone:
 		return
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.8, 0), _main_color(), 8])
@@ -1645,7 +1645,7 @@ func door_blocks(p: Vector3, dir: Vector3) -> bool:
 
 
 func _swing_leaves(kicked: bool) -> void:
-	for lf in _door_leaves:
+	for lf: Variant in _door_leaves:
 		var pv: Node3D = lf[0]
 		if not is_instance_valid(pv):
 			continue
@@ -2013,7 +2013,7 @@ func _destroyed(quiet := false) -> void:
 			world.rules.on_fob_changed(team)
 			return
 		StructureKind.TUNNEL:
-			for s in inside:
+			for s: Variant in inside:
 				if is_instance_valid(s) and not s.gone:
 					s.unhide(position + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)))
 			inside.clear()
@@ -2869,7 +2869,7 @@ func town_rate() -> float:
 
 func _count_houses() -> void:
 	var n := 0
-	for st in world.structures_near(zone_c, zone_r):
+	for st: Variant in world.structures_near(zone_c, zone_r):
 		if st.skind == StructureKind.ROOF and Defs.flat(st.position - zone_c).length() <= zone_r:
 			n += 1
 	if houses0 < 0:
@@ -2905,11 +2905,11 @@ func queue_research(peer: int, item: String) -> void:
 	var def: Dictionary = Defs.UPGRADES[item]
 	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
 		return
-	for rq in Defs.requires_of(item):
+	for rq: Variant in Defs.requires_of(item):
 		if not world.rules.has_upgrade(team, String(rq)):
 			world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(rq))])
 			return
-	for q in queue:
+	for q: Variant in queue:
 		if q.item == item:
 			return
 	if not world.rules.spend(team, position, def.cost):
@@ -2931,7 +2931,7 @@ func cancel_last(_peer: int) -> void:
 
 func _queue_changed() -> void:
 	queue_items = []
-	for q in queue:
+	for q: Variant in queue:
 		queue_items.append(q.item)
 	net_dirty = true
 	world.push_props(self, {"queue": queue_items})
@@ -2985,7 +2985,7 @@ func _prod_tick(dt: float) -> void:
 			if spawn_at == Vector3.INF:
 				spawn_at = position + front_dir() * (size.z * 0.5 + 16.0)
 			dest = rally if rally != Vector3.INF else spawn_at + front_dir() * 14.0
-		var v = world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
+		var v := world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
 		if heli:
 			v.heli_home = self
 			if not v.vdef.get("supply", false):
@@ -3004,7 +3004,7 @@ func _tent_tick() -> void:
 		return
 	_tick_t = 1.0
 	var keep := []
-	for b in bearers:
+	for b: Variant in bearers:
 		if is_instance_valid(b) and not b.gone and b.life != Soldier.Life.DEAD and b.team == team:
 			keep.append(b)
 	bearers = keep
@@ -3016,7 +3016,7 @@ func _tent_tick() -> void:
 			s.home = self
 			bearers.append(s)
 	var idle := []
-	for b in bearers:
+	for b: Variant in bearers:
 		if b.life == Soldier.Life.ALIVE and b.task == "":
 			idle.append(b)
 	if idle.size() >= 2 or (idle.size() == 1 and bearers.size() == 1):
@@ -3061,7 +3061,7 @@ func _mine_tick() -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.2
-	for u in world.units_near(position, 2.6):
+	for u: Variant in world.units_near(position, 2.6):
 		if u.team == team or u.team < 0:
 			continue
 		if u is Soldier and u.life != Soldier.Life.ALIVE:
@@ -3332,7 +3332,7 @@ func char_out() -> void:
 ## Every wall standing round its floor and the roof over it go dark.
 func house_dark() -> void:
 	var fl: Structure = null
-	for st in world.structures_near(position, 8.0, true):
+	for st: Variant in world.structures_near(position, 8.0, true):
 		if (st as Structure)._covers(position, 0.45):
 			fl = st
 			break
@@ -3340,7 +3340,7 @@ func house_dark() -> void:
 	if fl == null:
 		went = go_dark()
 	else:
-		for st in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
+		for st: Variant in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
 			if st.skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF] and fl._covers(st.position, 0.45):
 				went = st.go_dark() or went
 	if went:
@@ -3362,7 +3362,7 @@ func _ruin_wall() -> bool:
 		return false
 	if world == null:
 		return true
-	for st in world.structures_near(position, 8.0, true):
+	for st: Variant in world.structures_near(position, 8.0, true):
 		if (st as Structure)._covers(position, 0.45):
 			return st.variant == 1
 	return false
@@ -3490,7 +3490,7 @@ func _burn_view() -> void:
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == StructureKind.WRECK else (45.0 if skind in [StructureKind.RUBBLE, StructureKind.CAR] else 30.0))
 		_fire_fx = null
-		for wf in _window_fires:
+		for wf: Variant in _window_fires:
 			world.fx.vfx.smoulder(wf, 25.0, false)
 		_window_fires.clear()
 
@@ -3532,7 +3532,7 @@ func _vents_view() -> void:
 			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
 			at.y = y
 			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
-	for v in _vents:
+	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
 		if open <= 0.0:
 			continue
@@ -3553,7 +3553,7 @@ func _vents_view() -> void:
 ## [centre, radius now] for each vent open.
 func _vent_holes() -> Array:
 	var out: Array = []
-	for v in _vents:
+	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
 		if open > 0.0:
 			var g := to_global(v[2])
@@ -3578,7 +3578,7 @@ func _roof_burns() -> bool:
 
 
 func _vents_out() -> void:
-	for v in _vents:
+	for v: Variant in _vents:
 		if v[0] != null and is_instance_valid(v[0]):
 			world.fx.vfx.smoulder(v[0], 25.0, false)
 	_vents.clear()
@@ -3602,7 +3602,7 @@ func _window_fires_view() -> void:
 			world.fx.vfx.add_child(wf)
 			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
 			_window_fires.append(wf)
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
@@ -3807,7 +3807,7 @@ func _apply_char(glow: float) -> void:
 		var open := _vent_holes()
 		for i in mini(open.size(), 4):
 			holes_v[i] = open[i]
-	for cm in _char_mats:
+	for cm: Variant in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
 			m.set_shader_parameter("scorch", minf(1.0, _char * 1.8))  # leaves go long before the wood
@@ -3983,7 +3983,7 @@ func _build_scaffold(h: float) -> void:
 		var z := -hz + i * (hz * 2.0 / nz)
 		posts.append(Vector3(-hx, 0, z))
 		posts.append(Vector3(hx, 0, z))
-	for p in posts:
+	for p: Variant in posts:
 		var pole := MeshInstance3D.new()
 		pole.mesh = Res.cyl(0.05, 0.06, ph, 5)
 		pole.material_override = wood
@@ -4502,7 +4502,7 @@ func _build_model() -> void:
 	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant
 	var bags: Array = []
 	var works_keep: Array = []
-	for p in parts:
+	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
 		if skind == StructureKind.BUNKER and team != 1:
@@ -4671,7 +4671,7 @@ func _build_model() -> void:
 				WorksModels.apron(model, foot.x + 0.3, foot.y + 0.3)
 			elif world != null:
 				# the trench it's dug into clears its own parapet and kit from the bay
-				for other in world.structures_near(position, 8.0):
+				for other: Variant in world.structures_near(position, 8.0):
 					if other.skind == StructureKind.TRENCH and not other.gone and other.model != null:
 						other.refresh_trench_furnishings()
 		StructureKind.MORTAR_PIT:
@@ -4718,7 +4718,7 @@ func _build_model() -> void:
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
 	var lods: Array = []  # [node, what stays out of its distant mesh]
-	for lf in _door_leaves:
+	for lf: Variant in _door_leaves:
 		keep.append(lf[0])
 	if _spin != null:
 		keep.append(_spin)
@@ -4726,7 +4726,7 @@ func _build_model() -> void:
 	if not _mg.is_empty():
 		# the gun turns and kicks: each moving piece is its own single mesh
 		keep.append(_mg.root)
-		for n in [_mg.root, _mg.traverse, _mg.elev, _mg.body]:
+		for n: Variant in [_mg.root, _mg.traverse, _mg.elev, _mg.body]:
 			Mats.merge_static(n, [], false, false, true)
 	# (a wreck's debris stays its own mesh: it lies level however the wreck lies)
 	for nm: String in ["Site", "Done", "Damage", "Debris"]:
@@ -5160,7 +5160,7 @@ func _trench_neighbors_key() -> String:
 	if world == null:
 		return ""
 	var ids: Array[int] = []
-	for other in world.structures_near(position, size.x * 0.5 + 5.0):
+	for other: Variant in world.structures_near(position, size.x * 0.5 + 5.0):
 		if other != self and other.skind == StructureKind.TRENCH and not other.gone and other.trench_depth() > 0.15:
 			ids.append(other.eid)
 		elif other.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and other.variant == 1 and not other.gone:
@@ -5275,7 +5275,7 @@ func _bag_walls(list: Array, rng: RandomNumberGenerator, parent: Node3D = null) 
 	var lot := rng.randi() % pal.size()  # most of a wall's bags come from one lot
 	var xf: Array[Transform3D] = []
 	var cols: Array[Color] = []
-	for p in list:
+	for p: Variant in list:
 		var s: Vector3 = p.s
 		var along_x := s.x >= s.z
 		var length := s.x if along_x else s.z
@@ -5455,7 +5455,7 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var best := "paint"
 	var bd := 1e9
 	var cn := Vector3(c.r, c.g, c.b) / v
-	for r in SURF_REFS:
+	for r: Variant in SURF_REFS:
 		var rc: Color = r[0]
 		var rv := maxf(rc.r, maxf(rc.g, rc.b))
 		var d := (Vector3(rc.r, rc.g, rc.b) / rv).distance_squared_to(cn) + 0.25 * (v - rv) * (v - rv)

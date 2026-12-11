@@ -53,7 +53,7 @@ var _last_life := -1
 var _fall_t := 9.0
 var _still := 0
 var _baked := false
-var ragdoll = null  # Ragdoll while the physics has the body
+var ragdoll: Variant = null  # Ragdoll while the physics has the body
 var ragdoll_done := false  # the body lies where the physics left it
 var over_wall := false  # up over the barrier he's behind, weapon on the top
 var cover_h := 0.0  # height of the barrier he's at (0: none)
@@ -539,7 +539,7 @@ static func _at(table: Array, y: float, g := 0.0, sq := 2.2) -> PackedFloat32Arr
 ## Every row of a table as a ring.
 static func _rings(table: Array, g := 0.0, sq := 2.2) -> Array:
 	var out := []
-	for row in table:
+	for row: Variant in table:
 		out.append(_at(table, float(row[0]), g, sq))
 	return out
 
@@ -683,7 +683,7 @@ func _kit_coalition(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> v
 	_p(thigh_r, Res.box(Vector3(0.05, 0.13, 0.11)), "canvas_l", pouch.darkened(0.05), Vector3(0.105, -0.1, 0.01), Vector3(0, 0, 0.05))
 	_p(thigh_l, Res.box(Vector3(0.04, 0.13, 0.12)), "suit", (k.pants as Color).darkened(0.08), Vector3(-0.09, -0.22, 0.0), Vector3(0, 0, -0.06))
 	# knee pads
-	for sh in [shin_l, shin_r]:
+	for sh: Variant in [shin_l, shin_r]:
 		_p(sh, BodyMesh.plate([_rg(0.075, 0.074, 0.08, 0.07), _rg(0.0, 0.08, 0.09, 0.07), _rg(-0.08, 0.072, 0.08, 0.07)], -PI * 0.86, -PI * 0.14, 8, 0.024), "armor", web)
 	# a subdued unit patch on the left sleeve
 	_p(arm_l, Res.box(Vector3(0.012, 0.05, 0.06)), "plain", Defs.TEAM_COLORS[0].lerp(Color(0.3, 0.3, 0.3), 0.72).darkened(0.4), Vector3(-0.068, -0.15, 0))
@@ -722,7 +722,7 @@ func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 		var z := _front(_at(TORSO, 0.47, 0.0, 2.3), x)
 		_p(torso, Res.box(Vector3(0.08, 0.09, 0.02)), tk, top.darkened(0.04), Vector3(x, 0.465, z - 0.004), Vector3(0.12, sx * 0.35, 0))
 		_p(torso, Res.box(Vector3(0.086, 0.028, 0.026)), tk, top.darkened(0.1), Vector3(x, 0.51, z - 0.008), Vector3(0.12, sx * 0.35, 0))
-	for fa in [forearm_l, forearm_r]:
+	for fa: Variant in [forearm_l, forearm_r]:
 		if not k.rolled:
 			_p(fa, BodyMesh.loft([_at(FOREARM, -0.165, 0.007), _at(FOREARM, -0.2, 0.007)], 10), tk, top.darkened(0.06))
 	if medic or rng.randf() < 0.45:
@@ -743,11 +743,11 @@ func _kit_rebel(k: Dictionary, medic: bool, rng: RandomNumberGenerator) -> void:
 	_p(hips, Res.cyl(0.045, 0.045, 0.13, 8), "canvas_l", pouch, Vector3(-0.17, -0.02, 0.1))
 	_p(hips, Res.box(Vector3(0.075, 0.09, 0.05)), "canvas_l", pouch, Vector3(0.16, 0.03, 0.09), Vector3(0, 2.2, 0))
 	# cargo pockets, and knee pads on some
-	for th in [thigh_l, thigh_r]:
+	for th: Variant in [thigh_l, thigh_r]:
 		var sx := -1.0 if th == thigh_l else 1.0
 		_p(th, Res.box(Vector3(0.04, 0.13, 0.12)), "suit", (k.pants as Color).darkened(0.08), Vector3(sx * 0.09, -0.22, 0.0), Vector3(0, 0, sx * 0.06))
 	if rng.randf() < 0.35:
-		for sh in [shin_l, shin_r]:
+		for sh: Variant in [shin_l, shin_r]:
 			_p(sh, BodyMesh.plate([_rg(0.07, 0.072, 0.078, 0.07), _rg(0.0, 0.078, 0.086, 0.07), _rg(-0.07, 0.07, 0.078, 0.07)], -PI * 0.84, -PI * 0.16, 8, 0.02), "armor", web)
 
 
