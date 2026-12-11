@@ -559,7 +559,7 @@ func _open_op(side: int) -> void:
 
 func _pick_side(side: int) -> void:
 	_op_side = side
-	for k in _side_cards:
+	for k: Variant in _side_cards:
 		_set_row(_side_cards[k], k == side)
 	_mark_items()
 
@@ -670,7 +670,7 @@ func _build_mission_panel() -> void:
 	v.add_child(UiKit.spacer(18))
 	v.add_child(UiKit.header("Operations", "%d" % MissionList.playable().size()))
 	v.add_child(UiKit.spacer(4))
-	for m in MissionList.playable():
+	for m: Variant in MissionList.playable():
 		# the side it's fought from by its marker, the operation as a code
 		var op := String(m.op).to_upper().replace("OPERATION ", "OP ")
 		var card := _choice_row(String(m.title), op, Defs.TEAM_COLORS[int(m.side)], "%d MIN" % int(m.mins))
@@ -721,7 +721,7 @@ func _open_missions() -> void:
 func _pick_mission(key: String) -> void:
 	_ms_key = key
 	_hint_battle()
-	for k in _ms_cards:
+	for k: Variant in _ms_cards:
 		_set_row(_ms_cards[k], k == key)
 	for c in _ms_detail.get_children():
 		c.queue_free()
@@ -736,7 +736,7 @@ func _pick_mission(key: String) -> void:
 	_ms_detail.add_child(br)
 	_ms_detail.add_child(UiKit.spacer(4))
 	# the facts: a label in faint capitals, its value in mono
-	for kv in [["Side", Defs.TEAM_NAMES[int(m.side)].to_upper()], ["Force", m.force], ["Area", m.area],
+	for kv: Variant in [["Side", Defs.TEAM_NAMES[int(m.side)].to_upper()], ["Force", m.force], ["Area", m.area],
 			["Conditions", Curtain.MOOD_TEXT.get(String(m.mood), "")]]:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 12)
@@ -850,7 +850,7 @@ func _make_name_edit() -> LineEdit:
 	name_edit.custom_minimum_size = Vector2(220, 30)
 	# signed out it's any name you like; signed in it's locked to the account's
 	# (_on_account), so a stray keystroke never renames anyone
-	name_edit.text_changed.connect(func(t) -> void: Net.my_name = t if t.strip_edges() != "" else "Commander")
+	name_edit.text_changed.connect(func(t: Variant) -> void: Net.my_name = t if t.strip_edges() != "" else "Commander")
 	return name_edit
 
 
@@ -1014,7 +1014,7 @@ func _build_multiplayer() -> void:
 	dialog.password_entered.connect(_on_password)
 	Net.password_needed.connect(_on_password_needed)
 	Net.lobby_updated.connect(_on_lobby_updated)
-	Net.game_start.connect(func(_s) -> void:
+	Net.game_start.connect(func(_s: Variant) -> void:
 		# straight into a battle (dropping in, or the host starting): whatever
 		# we were doing is done, and afterwards it's back to the menu proper,
 		# not the screen we left from
@@ -1547,7 +1547,7 @@ func _join_by_id(id: String) -> void:
 	if not r.ok:
 		dialog.fail("Couldn't join", String(r.error))
 		return
-	for l in r.data.get("lobbies", []):
+	for l: Variant in r.data.get("lobbies", []):
 		if l is Dictionary and String(l.get("id", "")) == id:
 			_join_entry(l)
 			return
@@ -1859,8 +1859,8 @@ func _build_callsign(v: VBoxContainer) -> void:
 	acct_rename_edit.custom_minimum_size = Vector2(300, 32)
 	acct_rename_edit.add_theme_font_override("font", UiKit.mono())
 	acct_rename_edit.add_theme_font_size_override("font_size", 16)
-	acct_rename_edit.text_changed.connect(func(_t) -> void: _rename_check())
-	acct_rename_edit.text_submitted.connect(func(_t) -> void: _rename())
+	acct_rename_edit.text_changed.connect(func(_t: Variant) -> void: _rename_check())
+	acct_rename_edit.text_submitted.connect(func(_t: Variant) -> void: _rename())
 	fr.add_child(acct_rename_edit)
 	acct_rename_len = UiKit.mono_label("", 11, UiKit.FAINT)
 	acct_rename_len.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -2269,6 +2269,22 @@ func _build_insignia_panel() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ins_panel.add_child(v)
+	_build_account_head(v)
+	v.add_child(UiKit.spacer(22))
+	_build_callsign(v)
+
+	_build_collection(v)
+	_ins_gap = Control.new()
+	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_ins_gap.visible = false
+	v.add_child(_ins_gap)
+	v.add_child(UiKit.spacer(12))
+	_build_insignia_foot(v)
+
+
+## The account's title line and its head: the insignia worn, large; the
+## callsign; the rank and the way to the next; the career in three figures.
+func _build_account_head(v: VBoxContainer) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 4)
 	v.add_child(top)
@@ -2333,11 +2349,11 @@ func _build_insignia_panel() -> void:
 	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sgn,
 		"figs": figs, "battles": fig["Battles"], "won": fig["Won"], "wearing": fig["Wearing"],
 		"acts": [recb, outb], "bar_row": br}
-	v.add_child(UiKit.spacer(22))
-	_build_callsign(v)
 
-	# the collection: one header with the count, each group a line of capitals
-	# and what it's for, then its patches
+
+## The collection: one header with the count, each group a line of capitals
+## and what it's for, then its patches.
+func _build_collection(v: VBoxContainer) -> void:
 	_ins_sec = VBoxContainer.new()
 	_ins_sec.add_theme_constant_override("separation", 0)
 	_ins_sec.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2355,7 +2371,7 @@ func _build_insignia_panel() -> void:
 	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	for g in Insignia.GROUPS:
+	for g: Variant in Insignia.GROUPS:
 		if list.get_child_count() > 0:
 			list.add_child(UiKit.spacer(12))
 		var gh := HBoxContainer.new()
@@ -2379,13 +2395,11 @@ func _build_insignia_panel() -> void:
 		for e: Dictionary in Insignia.all():
 			if Insignia.group(String(e.id)) == g[0]:
 				flow.add_child(_ins_tile(e))
-	_ins_gap = Control.new()
-	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_ins_gap.visible = false
-	v.add_child(_ins_gap)
-	v.add_child(UiKit.spacer(12))
-	# the foot: Close, and the insignia under the hand (its name and what
-	# unlocks it) or what just happened
+
+
+## The foot: Close, and the insignia under the hand (its name and what
+## unlocks it) or what just happened.
+func _build_insignia_foot(v: VBoxContainer) -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	v.add_child(foot)
@@ -2401,7 +2415,6 @@ func _build_insignia_panel() -> void:
 	_ins_msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ins_msg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(_ins_msg)
-
 
 ## One insignia in the collection. Its picture is drawn a few frames later
 ## (_process), so opening the collection never stalls the menu.
@@ -2431,7 +2444,9 @@ func _ins_tile(e: Dictionary) -> Button:
 	b.pressed.connect(func() -> void: _pick_insignia(id))
 	# detail is one hover away (docs/UI.md): the name and how it's had, in the foot
 	b.mouse_entered.connect(func() -> void: _ins_hover(id))
-	b.mouse_exited.connect(func() -> void: if _ins_msg.get_meta("hover", "") == id: _ins_msg.text = "")
+	b.mouse_exited.connect(func() -> void:
+		if _ins_msg.get_meta("hover", "") == id:
+			_ins_msg.text = "")
 	_ins_tiles[id] = b
 	_ins_load.append(id)
 	return b
@@ -2518,7 +2533,7 @@ func _refresh_insignia() -> void:
 		t.tooltip_text = "%s\n%s\n%s" % [String(e.n), String(e.d), how]
 	var n_have := 0
 	var n_all := 0
-	for g in Insignia.GROUPS:
+	for g: Variant in Insignia.GROUPS:
 		(_ins_counts[g[0]] as Label).text = "%d/%d" % [int(have.get(g[0], 0)), int(total.get(g[0], 0))]
 		n_have += int(have.get(g[0], 0))
 		n_all += int(total.get(g[0], 0))
@@ -2583,7 +2598,7 @@ class StepBar extends Range:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		value_changed.connect(func(_v) -> void: queue_redraw())
+		value_changed.connect(func(_v: Variant) -> void: queue_redraw())
 		changed.connect(queue_redraw)
 
 	func _get_minimum_size() -> Vector2:

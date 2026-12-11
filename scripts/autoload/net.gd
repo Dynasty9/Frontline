@@ -159,6 +159,7 @@ func _hosting(team: int) -> void:
 	settings = DEFAULT_SETTINGS.duplicate()
 	password = ""
 	_turned_away.clear()
+	_waiting_for_host.clear()
 	_arriving.clear()
 	arriving = 0
 	_tokens.clear()
@@ -302,7 +303,7 @@ func _save_rejoin() -> void:
 	if _rejoin_path == "":
 		return
 	var cf := ConfigFile.new()
-	for k in rejoin:
+	for k: Variant in rejoin:
 		cf.set_value("rejoin", k, rejoin[k])
 	cf.save(_rejoin_path)
 
@@ -404,7 +405,12 @@ func _on_connected() -> void:
 	_dbg("connected to the host, registering as %s" % my_name)
 	# (players pick their side in the lobby; only a test client says one now.
 	# The token says who we are if we've been here before)
-	_register.rpc_id(1, my_name, join_password, join_team, my_icon, my_rank, token, LocalServer.token, NET_VERSION)
+	var offer := join_password
+	if LocalServer.relaying:
+		# (our own battle's simulation: the password chosen while it started
+		# goes with us, so it's there before anyone else can be let in)
+		offer = String(LocalServer.relay_pending.get("password", ""))
+	_register.rpc_id(1, my_name, offer, join_team, my_icon, my_rank, token, LocalServer.token, NET_VERSION)
 
 
 func _on_conn_failed() -> void:
@@ -442,14 +448,42 @@ func _rejoin_host() -> String:
 func _register(pname: String, pw: String, team := -2, icon := "", rank := -1, tok := "", private_token := "", version := NET_VERSION) -> void:
 	if not multiplayer.is_server():
 		return
-	var id := multiplayer.get_remote_sender_id()
+	_admit(multiplayer.get_remote_sender_id(), pname, pw, team, icon, rank, tok, private_token, version)
+
+
+## (the host, a hosted battle's simulation: LocalServer.relay) Those who came
+## through the host's port before the host's own game had: [id, then
+## _register's arguments], let in (or asked for the password) once it has.
+var _waiting_for_host: Array[Array] = []
+
+
+func _let_in_waiting() -> void:
+	var waiting := _waiting_for_host
+	_waiting_for_host = []
+	var peers := multiplayer.get_peers()
+	for w: Array in waiting:
+		if int(w[0]) in peers:
+			callv("_admit", w)
+
+
+## `id` asks to be let in, as _register.
+func _admit(id: int, pname: String, pw: String, team := -2, icon := "", rank := -1, tok := "", private_token := "", version := NET_VERSION) -> void:
 	if version != NET_VERSION or not LocalServer.authorize(private_token, version):
 		_turn_away(id, "Incompatible game version or private session.")
 		return
 	if LocalServer.relay and private_token != "" and private_token == LocalServer.token:
-		# the host's own game: the lobby is theirs, and no password asked
+		# the host's own game: the lobby is theirs, and no password asked;
+		# the one it brings (chosen while this simulation started) is the lobby's
 		settings["host_peer"] = id
+		if pw.strip_edges() != "":
+			password = pw
 		pw = password
+		_let_in_waiting.call_deferred()
+	elif LocalServer.relay and int(settings.get("host_peer", 0)) == 0:
+		# someone through the host's port before the host's own game: they
+		# wait for it, and for the password it brings
+		_waiting_for_host.append([id, pname, pw, team, icon, rank, tok, private_token, version])
+		return
 	if LocalServer.child:
 		team = LocalServer.requested_team()
 	_arriving.erase(id)
@@ -462,31 +496,9 @@ func _register(pname: String, pw: String, team := -2, icon := "", rank := -1, to
 		icon = ""
 	tok = tok.substr(0, 64)
 	if tok != "":
-		# the same player connecting again while we still hold their old link:
-		# it died without a word (a crash, a pulled cable) and ENet won't notice
-		# for a minute or more, so let it go now
-		for pid in _tokens.keys():
-			if _tokens[pid] == tok and int(pid) != id:
-				_drop_stale(int(pid))
-		_tokens[id] = tok
+		_take_token(id, tok)
 	if in_game and tok != "" and away.has(tok):
-		# a player back in the battle they left: their own place, even when
-		# the battle is closed to newcomers or its seats have filled, and no
-		# password asked (they were let in before)
-		var was: Dictionary = away[tok]
-		away.erase(tok)
-		var col := int(was.col)
-		for pid in players:
-			if col < 0 or int(players[pid].get("col", -1)) == col:
-				col = _free_color()
-				break
-		var back := _unique_name(pname)
-		players[id] = {"name": back, "team": int(was.team), "ready": true, "col": col, "icon": icon, "rank": rank}
-		_sync_to_players(id)
-		var rs: Dictionary = settings.duplicate(true)
-		rs["players"] = players.duplicate(true)
-		_start.rpc_id(id, rs)
-		player_rejoined.emit(id, int(was.peer), int(was.team), back)
+		_rejoin(id, tok, pname, icon, rank)
 		return
 	# (spaces either end are a slip of the copy and paste, not the password)
 	if password != "" and pw.strip_edges() != password.strip_edges():
@@ -506,11 +518,7 @@ func _register(pname: String, pw: String, team := -2, icon := "", rank := -1, to
 		# drop-in: put them on a side and hand them the running game
 		var side := LocalServer.requested_team() if LocalServer.child else _pick_join_team()
 		players[id] = {"name": clean, "team": side, "ready": true, "col": _free_color(), "icon": icon, "rank": rank}
-		# everyone else learns who they are; they get the whole game at once
-		_sync_to_players(id)
-		var s: Dictionary = settings.duplicate(true)
-		s["players"] = players.duplicate(true)
-		_start.rpc_id(id, s)
+		_hand_battle(id)
 		player_joined.emit(id, side, clean)
 		return
 	players[id] = {"name": clean, "team": _pick_join_team(), "ready": false, "col": _free_color(), "icon": icon, "rank": rank}
@@ -520,6 +528,42 @@ func _register(pname: String, pw: String, team := -2, icon := "", rank := -1, to
 	_announce("%s joined." % clean, true)
 
 
+## The same player connecting again while we still hold their old link: it
+## died without a word (a crash, a pulled cable) and ENet won't notice for a
+## minute or more, so let it go now.
+func _take_token(id: int, tok: String) -> void:
+	for pid: Variant in _tokens.keys():
+		if _tokens[pid] == tok and int(pid) != id:
+			_drop_stale(int(pid))
+	_tokens[id] = tok
+
+
+## A player back in the battle they left: their own place, even when the
+## battle is closed to newcomers or its seats have filled, and no password
+## asked (they were let in before).
+func _rejoin(id: int, tok: String, pname: String, icon: String, rank: int) -> void:
+	var was: Dictionary = away[tok]
+	away.erase(tok)
+	var col := int(was.col)
+	for pid: Variant in players:
+		if col < 0 or int(players[pid].get("col", -1)) == col:
+			col = _free_color()
+			break
+	var back := _unique_name(pname)
+	players[id] = {"name": back, "team": int(was.team), "ready": true, "col": col, "icon": icon, "rank": rank}
+	_hand_battle(id)
+	player_rejoined.emit(id, int(was.peer), int(was.team), back)
+
+
+## A player let into the running battle: everyone else learns who they are;
+## they get the whole game at once.
+func _hand_battle(id: int) -> void:
+	_sync_to_players(id)
+	var s: Dictionary = settings.duplicate(true)
+	s["players"] = players.duplicate(true)
+	_start.rpc_id(id, s)
+
+
 ## A callsign no one else in the battle has: with two "Commander"s in one
 ## lobby, nobody can tell which is which.
 func _unique_name(pname: String) -> String:
@@ -527,7 +571,7 @@ func _unique_name(pname: String) -> String:
 	if base == "":
 		base = "Player"
 	var taken := {}
-	for pid in players:
+	for pid: Variant in players:
 		taken[String(players[pid].name).to_lower()] = true
 	var out := base
 	var n := 2
@@ -597,7 +641,7 @@ func set_password(pw: String) -> void:
 
 ## (the host's game, its battle's simulation not yet joined: LocalServer.relay)
 ## A lobby choice held until it has (_check_rights). True when held.
-func _held(key: String, value) -> bool:
+func _held(key: String, value: Variant) -> bool:
 	if not LocalServer.relaying or _host_rights:
 		return false
 	if key == "lobby":
@@ -631,6 +675,19 @@ func _drop_stale(pid: int) -> void:
 	# and the link itself goes once this frame's messages are out: cut now,
 	# ENet would keep a peer it can't send to until its next poll
 	_cut.call_deferred(pid)
+
+
+## Whether a player's link can still carry a message. When several leave at
+## once, the others' links are already closing while the first one's leave
+## is handled, and ENet refuses (loudly) to send on a closing link.
+func _linked(pid: int) -> bool:
+	var mp := multiplayer.multiplayer_peer
+	if not mp is ENetMultiplayerPeer:
+		return true
+	if not pid in multiplayer.get_peers():
+		return false
+	var pp: ENetPacketPeer = (mp as ENetMultiplayerPeer).get_peer(pid)
+	return pp != null and pp.get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 func _cut(pid: int) -> void:
@@ -670,7 +727,7 @@ func _pick_join_team() -> int:
 	if locked_side() >= 0:
 		return locked_side()
 	var n := [0, 0]
-	for pid in players:
+	for pid: Variant in players:
 		var t := int(players[pid].team)
 		if t >= 0:
 			n[t] += 1
@@ -710,8 +767,8 @@ func _sync_to_players(skip: int) -> void:
 	else:
 		settings.erase("countdown")
 	var n := _arriving.size()
-	for pid in players:
-		if pid != 1 and pid != skip:
+	for pid: Variant in players:
+		if pid != 1 and pid != skip and _linked(pid):
 			_sync_lobby.rpc_id(pid, players, settings, n, in_game)
 	_sync_lobby(players, settings, n, in_game)
 
@@ -857,7 +914,7 @@ func configure(values: Dictionary) -> void:
 	_broadcast_lobby()
 
 
-func set_setting(key: String, value) -> void:
+func set_setting(key: String, value: Variant) -> void:
 	if _held("lobby", {key: value}) or _ask_host("set_setting", [key, value]):
 		return
 	if not multiplayer.is_server():
@@ -886,8 +943,8 @@ func _chat_up(text: String) -> void:
 
 ## The host tells everyone in the lobby (system: a join, a leave, not chat).
 func _announce(text: String, system: bool) -> void:
-	for pid in players:
-		if pid != 1:
+	for pid: Variant in players:
+		if pid != 1 and _linked(pid):
 			_lobby_msg.rpc_id(pid, text, system)
 	_lobby_msg(text, system)
 
@@ -953,7 +1010,7 @@ func start_game() -> void:
 	s["players"] = players.duplicate(true)
 	away.clear()
 	# to the players: anyone still at the door gets the game when they're let in
-	for pid in players:
+	for pid: Variant in players:
 		if pid != 1:
 			_start.rpc_id(pid, s)
 	_start(s)

@@ -622,7 +622,7 @@ static func jerrycan(k: VehicleModels, parent: Node3D, center: Vector3, col: Col
 		VehicleFrames.path(k, mount, [Vector3(x, -0.20, -0.14), Vector3(x, 0.15, -0.14), Vector3(x, 0.15, 0.14), Vector3(x, -0.20, 0.14), Vector3(x, -0.20, -0.14)], 0.005, "paint", col.darkened(0.12), 6)
 	# Three parallel carrying bars leave real finger openings above the shoulder;
 	# their feet are welded into it.
-	for x in [-width * 0.27, 0.0, width * 0.27]:
+	for x: Variant in [-width * 0.27, 0.0, width * 0.27]:
 		VehicleFrames.path(k, mount, [Vector3(x, 0.225, -0.025), Vector3(x, 0.27, 0.005), Vector3(x, 0.27, 0.105), Vector3(x, 0.225, 0.135)], 0.010, "paint", col, 6, true, 0)
 	VehicleFrames.cyl(k, mount, 0.035, 0.039, 0.018, Vector3(0, 0.24, -0.10), Vector3.ZERO, "gunmetal_w", null, 12, false, 1)
 	k._box(mount, Vector3(0.018, 0.012, 0.07), Vector3(0, 0.255, -0.10), "gunmetal_w", null, Vector3.ZERO, false)
@@ -1172,7 +1172,7 @@ static func nav_light(k: VehicleModels, parent: Node3D, center: Vector3, size: V
 ## against; zero takes the run's horizontal normal pointing away from the
 ## parent's centre line. Pegs reach 4 cm into the face; clips stand 1.1 wire
 ## radii behind the wire.
-static func tow_cable(k: VehicleModels, parent: Node3D, supports: Array, radius: float, slack := 0.0, clips := -1, outward := Vector3.ZERO, mat := "steel", col = Color(0.20, 0.21, 0.19)) -> void:
+static func tow_cable(k: VehicleModels, parent: Node3D, supports: Array, radius: float, slack := 0.0, clips := -1, outward := Vector3.ZERO, mat := "steel", col: Variant = Color(0.20, 0.21, 0.19)) -> void:
 	if supports.size() < 2 or radius <= 0.0:
 		return
 	var points: Array[Vector3] = []
@@ -1573,7 +1573,7 @@ static func _foot_flange(k: VehicleModels, parent: Node3D, at: Vector3, half: fl
 ## collars and lose every lens. `mat` / `col` dress the bar. Lamps stay inside
 ## the old boxes but for the beacon collars (10% wider), the work bar's fins
 ## (1.2 cm behind) and brackets (6 mm out at the ends).
-static func light_bar(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, lenses: Array, style := "emergency", lens_size := Vector3.ZERO, face := -1.0, mat := "plain", col = Color(0.12, 0.12, 0.12)) -> void:
+static func light_bar(k: VehicleModels, parent: Node3D, center: Vector3, size: Vector3, lenses: Array, style := "emergency", lens_size := Vector3.ZERO, face := -1.0, mat := "plain", col: Variant = Color(0.12, 0.12, 0.12)) -> void:
 	var count := lenses.size()
 	if count == 0:
 		return

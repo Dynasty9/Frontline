@@ -11,7 +11,9 @@ name: Release
 # (Frontline-windows.zip, Frontline-macos.zip, Frontline-linux.zip and
 # Frontline-web.zip), and the installers that most players download instead:
 # Frontline-windows-setup.exe, and Frontline-macos.dmg (made on a Mac runner,
-# since only macOS makes disk images; see installer/). It files every waiting
+# since only macOS makes disk images; see installer/), and each platform's zip
+# again as pieces (Frontline-<platform>.manifest.json and .pack), from which
+# the game's updater fetches only what changed. It files every waiting
 # entry under changelog/vX.Y.Z/, and bakes the changelog and the
 # release (version, download links, checksums) into the website and the
 # matchmaker, as one commit on a branch of its own, release/vX.Y.Z. It uploads
@@ -76,6 +78,7 @@ on:
       - native/**
       - tools/build_native.py
       - tools/brand_windows_template.mjs
+      - tools/patch_pack.mjs
       - .github/workflows/release.yml
       # the scripts the rehearsal runs (not every CI script: a change to the
       # lint or the guards needn't export the game for four platforms)
@@ -102,7 +105,7 @@ jobs:
       release: ${{ steps.plan.outputs.release }}
       version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -187,12 +190,12 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build simulation extension
         run: |
           rustup toolchain install 1.94.0 --profile minimal
           python tools/build_native.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.os }}
           path: |
@@ -209,19 +212,19 @@ jobs:
       GODOT_VERSION: 4.7.2
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # the changelog looks up which pull request added each entry
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: native-*
           merge-multiple: true
 
       - name: Cache Godot and export templates
         id: cache-godot
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/godot
@@ -302,6 +305,34 @@ jobs:
           zip -q -j build/Frontline-macos.zip LICENSE
           ls -la build
 
+      # What lets the game update itself without fetching all of this again:
+      # each platform's zip cut into pieces, a manifest of them and a pack to
+      # fetch the changed ones from (tools/patch_pack.mjs has the how and why).
+      - name: Cut the downloads into pieces for patching
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for p in windows macos linux; do
+            node tools/patch_pack.mjs build build/Frontline-$p.zip build $p "$VERSION"
+          done
+          ls -la build/*.pack build/*.manifest.json
+          # for the record: what the last release's players will fetch
+          last=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)
+          if [ -n "$last" ]; then
+            mkdir -p "$RUNNER_TEMP/last"
+            {
+              echo "## Updating from $last"
+              echo
+              for p in windows macos linux; do
+                if gh release download "$last" --repo "$GITHUB_REPOSITORY" --pattern "Frontline-$p.manifest.json" --dir "$RUNNER_TEMP/last" 2> /dev/null; then
+                  echo "- $(node tools/patch_pack.mjs compare "$RUNNER_TEMP/last/Frontline-$p.manifest.json" build/Frontline-$p.manifest.json)"
+                else
+                  echo "- $p: $last has no manifest to patch from, so its players fetch the whole download this once"
+                fi
+              done
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       # NSIS runs on Linux and makes a Windows setup wizard (installer/windows.nsi)
       - name: Make the Windows installer
         run: |
@@ -315,12 +346,23 @@ jobs:
           ls -la build/Frontline-windows-setup.exe
 
       - name: Hand the build to the Mac installer and the release
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: export
           path: |
             build/Frontline-*.zip
             build/Frontline-windows-setup.exe
+          retention-days: 1
+          compression-level: 0
+
+      # (an artifact of their own: the Mac installer's job needn't fetch them)
+      - name: Hand the pieces to the release
+        uses: actions/upload-artifact@v7
+        with:
+          name: patches
+          path: |
+            build/Frontline-*.pack
+            build/Frontline-*.manifest.json
           retention-days: 1
           compression-level: 0
 
@@ -331,11 +373,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: installer
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: export
           path: build
@@ -343,7 +385,7 @@ jobs:
       - name: Make the Mac installer
         run: bash installer/macos-dmg.sh build/Frontline-macos.zip build/Frontline-macos.dmg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-installer
           path: build/Frontline-macos.dmg
@@ -360,22 +402,25 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # the changelog looks up which pull request added each entry
           fetch-depth: 0
 
       # the run's artifacts so far: the export and the disk image
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           merge-multiple: true
           path: build
 
       - name: Keep the downloads as workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Frontline-${{ env.VERSION }}
-          path: build/Frontline-*
+          # (not the packs: they hold what the zips do, over again)
+          path: |
+            build/Frontline-*
+            !build/Frontline-*.pack
           retention-days: 14
           compression-level: 0
 

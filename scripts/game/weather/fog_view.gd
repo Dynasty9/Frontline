@@ -244,7 +244,7 @@ func _update_terrain_mask(k: float, o: float) -> void:
 			_visibility_cache[key] = PackedInt32Array(pixels.keys())
 	if used.size() != _visibility_cache.size():
 		changed = true
-		for key in _visibility_cache.keys():
+		for key: Variant in _visibility_cache.keys():
 			if not used.has(key):
 				_visibility_cache.erase(key)
 	if changed or _terrain_mask == null:

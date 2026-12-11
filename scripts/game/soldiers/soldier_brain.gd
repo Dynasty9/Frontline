@@ -337,7 +337,7 @@ static func cook_time(s: Soldier, target: Entity, d: float) -> float:
 
 ## The house (its floor) that p is in, or null.
 static func house_at(w: World, p: Vector3) -> Structure:
-	for st in w.structures_near(p, 9.0, true):
+	for st: Variant in w.structures_near(p, 9.0, true):
 		if st.skind != StructureKind.FLOOR or st.gone:
 			continue
 		var l: Vector3 = Basis(Vector3.UP, -st.yaw) * (p - st.position)
@@ -353,7 +353,7 @@ static func house_at(w: World, p: Vector3) -> Structure:
 static func openings(w: World, house: Structure) -> Array:
 	var out := []
 	var reach := maxf(house.size.x, house.size.z) * 0.5 + 1.5
-	for st in w.structures_near(house.position, reach):
+	for st: Variant in w.structures_near(house.position, reach):
 		var gap: bool = st.skind == StructureKind.RUBBLE
 		if st.gone or (not gap and (st.skind != StructureKind.HOUSE_WALL or st.wrecked or not (st.variant in _WALL_VARIANTS))):
 			continue
@@ -385,8 +385,8 @@ static func _stack_spot(s: Soldier, o: Array) -> Vector3:
 static func _anyone_inside(s: Soldier, h: Structure) -> Soldier:
 	if s.squad == null:
 		return null
-	for k in s.squad.known.values():
-		var e = k.e
+	for k: Variant in s.squad.known.values():
+		var e: Variant = k.e
 		if e is Soldier and not e.gone and e.life == Soldier.Life.ALIVE and s.world.time - float(k.t) < 30.0 and house_at(s.world, e.position) == h:
 			return e
 	return null
@@ -404,7 +404,7 @@ static func can_breach(s: Soldier) -> bool:
 	if cl != null and is_instance_valid(cl) and cl != s and not cl.gone and cl.life == Soldier.Life.ALIVE and cl.task == SoldierTask.BREACH:
 		return false
 	var mine := house_at(s.world, s.position)
-	for contact in s.squad.building_contacts():
+	for contact: Variant in s.squad.building_contacts():
 		var e: Soldier = contact[0]
 		var h: Structure = contact[1]
 		if not is_instance_valid(e) or not is_instance_valid(h) or e.gone or h.gone or e.life != Soldier.Life.ALIVE:
@@ -415,7 +415,7 @@ static func can_breach(s: Soldier) -> bool:
 			continue
 		var best := []
 		var bd := 1e9
-		for o in openings(s.world, h):
+		for o: Variant in openings(s.world, h):
 			var dd := Defs.flat(_stack_spot(s, o) - s.position).length() + (0.0 if o[3] else 3.0)
 			if dd < bd:
 				bd = dd
@@ -513,133 +513,158 @@ static func breach_tick(s: Soldier, dt: float) -> void:
 	var n: Vector3 = o[2]
 	match s.task_phase:
 		0:
-			# to the door, low and fast the last few metres
-			var moving := s._move_tick(dt, s._speed())
-			s._weapon_tick(dt, moving, Soldier.FireMode.NORMAL)
-			if Defs.flat(s.task_pos - s.position).length() < 5.0:
-				s.posture = Soldier.Post.CROUCH
-			s._choose_act(moving)
-			if _anyone_inside(s, h) == null and not s.bt_clear:
-				end_breach(s)  # they've gone, or they're dead
-				return
-			# (right up against the wall the last few centimetres don't matter)
-			var near := Defs.flat(s.task_pos - s.position).length() < 0.9
-			if not moving and not near:
-				if s.world.time - s.task_t > 20.0:
-					end_breach(s)
-					return
-				s.go_to(s.task_pos, "task", 1)
-				return
-			if near:
-				s.stop_moving()
-				s.task_phase = 1
-				# the breath before the door: a cautious man takes a longer one
-				s.bt_wait = s.world.time + s.world.rng.randf_range(0.5, 0.9) * (1.0 - 0.35 * s.drive)
+			_breach_to_door(s, dt, h)
 		1:
-			# stacked beside the door, back to the wall: a breath, pin out
-			s.posture = Soldier.Post.CROUCH
-			s.act = Soldier.Act.IDLE
-			s._face(Defs.flat(c - s.position).normalized(), dt, 8.0)
-			if s.world.time < s.bt_wait:
-				return
-			s.task_phase = 2
-			var e := _anyone_inside(s, h)
-			# (nobody cooks a grenade with a shut door still to kick in)
-			var shut := wall.door_shut
-			if s.bt_clear and (e == null or s.frags <= 0):
-				s.bt_nofrag = true  # nobody known to be in there: in with the rifle up
-			var ck := 0.0 if shut or s.bt_nofrag else cook_time(s, e, 3.0)
-			if ck > 0.0:
-				s.bt_cook_t0 = s.world.time
-				s._begin_action("cook", ck, {})
-			s.task_pos2 = s.world.nav.nearest_walkable(c + n * (0.8 if shut else 1.25))
-			s.go_to(s.task_pos2, "task", 1)
+			_breach_stack(s, dt, wall, h, c, n)
 		2:
-			# step into the doorway and throw it in
-			var moving2 := s._move_tick(dt, s._speed())
-			s.posture = Soldier.Post.STAND
-			s._choose_act(moving2)
-			if not moving2 or Defs.flat(s.task_pos2 - s.position).length() < 0.5:
-				s.stop_moving()
-				if wall.door_shut:
-					# kick the door in, then the frag
-					s._begin_action("door_kick", 0.45, {"door": wall, "pos": c})
-					s.world.stat("breach_door_kick")
-					return
-				if s.bt_nofrag:
-					s.task_phase = 4
-					s.bt_wait = s.world.time + s.world.rng.randf_range(0.2, 0.5)
-					return
-				var fuse := 3.4
-				if s.bt_cook_t0 >= 0.0:
-					fuse = maxf(1.3, 3.4 - (s.world.time - s.bt_cook_t0))
-				s.frags -= 1
-				s.world.stat("breach_frag_in")
-				s.task_phase = 3
-				s.bt_wait = s.world.time + 4.5
-				s._begin_action("throw_in", 0.4, {"pos": _room_target(s, h), "kind": "frag", "fuse": fuse})
-				s.say(s.line(Personality.FRAG_IN, Barks.FRAG_IN), true)
+			_breach_throw(s, dt, wall, h, c)
 		3:
-			# back against the wall beside the door till it goes off
-			var back := Defs.flat(s.position - s.task_pos).length()
-			if s.bt_breach_g != null and back > 0.9 and not s.is_moving():
-				s.go_to(s.task_pos, "task", 2)
-			elif back <= 0.9 and s.is_moving():
-				s.stop_moving()
-			var moving3 := s._move_tick(dt, s._speed())
-			s.posture = Soldier.Post.CROUCH
-			s._choose_act(moving3)
-			var g: Projectile = s.bt_breach_g
-			var bang := s.bt_breach_g != null and (not is_instance_valid(g) or g.gone)
-			if bang or s.world.time > s.bt_wait:
-				s.task_phase = 4
-				s.bt_wait = s.world.time + s.world.rng.randf_range(0.15, 0.4)
+			_breach_wait_bang(s, dt)
 		4:
-			# in, while they're still reeling - and a mate right behind him
-			s.posture = Soldier.Post.CROUCH
-			if s.world.time < s.bt_wait:
-				return
-			if s.bt_reordered:
-				# the squad's moving on: after them
-				end_breach(s)
-				s.go_to(s.hold_pos, "slot", 1)
-				return
-			var inside := s.world.nav.nearest_walkable(c - n * 2.2)
-			s.say(s.line(Personality.ENTER, Barks.ENTER), true)
-			if s.squad:
-				# (whether he went in after a man seen inside or to check it)
-				s.squad.clear_call = [s, s.world.time + 2.5, h]
+			_breach_enter(s, h, c, n)
+
+
+## (breach_tick) To the door, low and fast the last few metres; stacked by it, a breath.
+static func _breach_to_door(s: Soldier, dt: float, h: Structure) -> void:
+	# to the door, low and fast the last few metres
+	var moving := s._move_tick(dt, s._speed())
+	s._weapon_tick(dt, moving, Soldier.FireMode.NORMAL)
+	if Defs.flat(s.task_pos - s.position).length() < 5.0:
+		s.posture = Soldier.Post.CROUCH
+	s._choose_act(moving)
+	if _anyone_inside(s, h) == null and not s.bt_clear:
+		end_breach(s)  # they've gone, or they're dead
+		return
+	# (right up against the wall the last few centimetres don't matter)
+	var near := Defs.flat(s.task_pos - s.position).length() < 0.9
+	if not moving and not near:
+		if s.world.time - s.task_t > 20.0:
 			end_breach(s)
-			s.hold_pos = inside
-			s.hold_face = -n
-			s.leash = 2.5
-			s.at_cover = false
-			s.next_cover_eval = 0.0
-			s.go_to(inside, "slot", 2)
-			s.world.stat("room_entry")
-			if not s.bt_clear:
-				s.world.remember(s.team, Personality.M_CLEARED, s)
-			var buddy: Soldier = null
-			var bd := 14.0
-			if s.squad:
-				for m in s.squad.members:
-					if m == s or m.life != Soldier.Life.ALIVE or m.task != "" or m.mounted != null:
-						continue
-					# his mate goes in behind him if he's anywhere near
-					var d := Defs.flat(m.position - c).length() - (6.0 if m.eid == s.buddy_id else 0.0)
-					if d < bd:
-						bd = d
-						buddy = m
-			if buddy:
-				var along := Vector3(n.z, 0, -n.x)
-				var p2 := s.world.nav.nearest_walkable(c - n * 2.0 + along * 1.4)
-				buddy.hold_pos = p2
-				buddy.hold_face = -n
-				buddy.leash = 2.5
-				buddy.at_cover = false
-				buddy.next_cover_eval = 0.0
-				buddy.go_to(p2, "slot", 2)
-				buddy.say(buddy.line(Personality.FOLLOW, Barks.FOLLOW), true)
+			return
+		s.go_to(s.task_pos, "task", 1)
+		return
+	if near:
+		s.stop_moving()
+		s.task_phase = 1
+		# the breath before the door: a cautious man takes a longer one
+		s.bt_wait = s.world.time + s.world.rng.randf_range(0.5, 0.9) * (1.0 - 0.35 * s.drive)
+
+
+## (breach_tick) Stacked beside the door: the pin out, then into the doorway.
+static func _breach_stack(s: Soldier, dt: float, wall: Structure, h: Structure, c: Vector3, n: Vector3) -> void:
+	# stacked beside the door, back to the wall: a breath, pin out
+	s.posture = Soldier.Post.CROUCH
+	s.act = Soldier.Act.IDLE
+	s._face(Defs.flat(c - s.position).normalized(), dt, 8.0)
+	if s.world.time < s.bt_wait:
+		return
+	s.task_phase = 2
+	var e := _anyone_inside(s, h)
+	# (nobody cooks a grenade with a shut door still to kick in)
+	var shut := wall.door_shut
+	if s.bt_clear and (e == null or s.frags <= 0):
+		s.bt_nofrag = true  # nobody known to be in there: in with the rifle up
+	var ck := 0.0 if shut or s.bt_nofrag else cook_time(s, e, 3.0)
+	if ck > 0.0:
+		s.bt_cook_t0 = s.world.time
+		s._begin_action("cook", ck, {})
+	s.task_pos2 = s.world.nav.nearest_walkable(c + n * (0.8 if shut else 1.25))
+	s.go_to(s.task_pos2, "task", 1)
+
+
+## (breach_tick) In the doorway: the door kicked in, or the frag thrown in.
+static func _breach_throw(s: Soldier, dt: float, wall: Structure, h: Structure, c: Vector3) -> void:
+	# step into the doorway and throw it in
+	var moving2 := s._move_tick(dt, s._speed())
+	s.posture = Soldier.Post.STAND
+	s._choose_act(moving2)
+	if not moving2 or Defs.flat(s.task_pos2 - s.position).length() < 0.5:
+		s.stop_moving()
+		if wall.door_shut:
+			# kick the door in, then the frag
+			s._begin_action("door_kick", 0.45, {"door": wall, "pos": c})
+			s.world.stat("breach_door_kick")
+			return
+		if s.bt_nofrag:
+			s.task_phase = 4
+			s.bt_wait = s.world.time + s.world.rng.randf_range(0.2, 0.5)
+			return
+		var fuse := 3.4
+		if s.bt_cook_t0 >= 0.0:
+			fuse = maxf(1.3, 3.4 - (s.world.time - s.bt_cook_t0))
+		s.frags -= 1
+		s.world.stat("breach_frag_in")
+		s.task_phase = 3
+		s.bt_wait = s.world.time + 4.5
+		s._begin_action("throw_in", 0.4, {"pos": _room_target(s, h), "kind": "frag", "fuse": fuse})
+		s.say(s.line(Personality.FRAG_IN, Barks.FRAG_IN), true)
+
+
+## (breach_tick) Back against the wall beside the door till the frag goes off.
+static func _breach_wait_bang(s: Soldier, dt: float) -> void:
+	# back against the wall beside the door till it goes off
+	var back := Defs.flat(s.position - s.task_pos).length()
+	if s.bt_breach_g != null and back > 0.9 and not s.is_moving():
+		s.go_to(s.task_pos, "task", 2)
+	elif back <= 0.9 and s.is_moving():
+		s.stop_moving()
+	var moving3 := s._move_tick(dt, s._speed())
+	s.posture = Soldier.Post.CROUCH
+	s._choose_act(moving3)
+	var g: Projectile = s.bt_breach_g
+	var bang := s.bt_breach_g != null and (not is_instance_valid(g) or g.gone)
+	if bang or s.world.time > s.bt_wait:
+		s.task_phase = 4
+		s.bt_wait = s.world.time + s.world.rng.randf_range(0.15, 0.4)
+
+
+## (breach_tick) In, with a mate right behind him.
+static func _breach_enter(s: Soldier, h: Structure, c: Vector3, n: Vector3) -> void:
+	# in, while they're still reeling - and a mate right behind him
+	s.posture = Soldier.Post.CROUCH
+	if s.world.time < s.bt_wait:
+		return
+	if s.bt_reordered:
+		# the squad's moving on: after them
+		end_breach(s)
+		s.go_to(s.hold_pos, "slot", 1)
+		return
+	var inside := s.world.nav.nearest_walkable(c - n * 2.2)
+	s.say(s.line(Personality.ENTER, Barks.ENTER), true)
+	if s.squad:
+		# (whether he went in after a man seen inside or to check it)
+		s.squad.clear_call = [s, s.world.time + 2.5, h]
+	end_breach(s)
+	s.hold_pos = inside
+	s.hold_face = -n
+	s.leash = 2.5
+	s.at_cover = false
+	s.next_cover_eval = 0.0
+	s.go_to(inside, "slot", 2)
+	s.world.stat("room_entry")
+	if not s.bt_clear:
+		s.world.remember(s.team, Personality.M_CLEARED, s)
+	var buddy: Soldier = null
+	var bd := 14.0
+	if s.squad:
+		for m in s.squad.members:
+			if m == s or m.life != Soldier.Life.ALIVE or m.task != "" or m.mounted != null:
+				continue
+			# his mate goes in behind him if he's anywhere near
+			var d := Defs.flat(m.position - c).length() - (6.0 if m.eid == s.buddy_id else 0.0)
+			if d < bd:
+				bd = d
+				buddy = m
+	if buddy:
+		var along := Vector3(n.z, 0, -n.x)
+		var p2 := s.world.nav.nearest_walkable(c - n * 2.0 + along * 1.4)
+		buddy.hold_pos = p2
+		buddy.hold_face = -n
+		buddy.leash = 2.5
+		buddy.at_cover = false
+		buddy.next_cover_eval = 0.0
+		buddy.go_to(p2, "slot", 2)
+		buddy.say(buddy.line(Personality.FOLLOW, Barks.FOLLOW), true)
 
 
 # Sets the hot paths test against, built once rather than on every test.

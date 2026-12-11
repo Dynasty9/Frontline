@@ -228,7 +228,7 @@ func drop(peer: int, pos: Vector3) -> bool:
 	if world.water != null and world.water.too_deep(pos):
 		world.send_msg_to(peer, "alert", "Can't drop there: deep water.")
 		return false
-	var pl = Net.players.get(peer)
+	var pl: Variant = Net.players.get(peer)
 	var who := String(pl.get("name", "")) if pl is Dictionary else ""
 	# He jumps as the paratroopers do, from their height (Paradrop.fall flies
 	# him down), with no aircraft to throw him forward: straight out over the
@@ -498,7 +498,7 @@ func body_telemetry() -> Dictionary:
 
 @rpc("authority", "call_remote", "unreliable_ordered", CHANNEL)
 func _rpc_body(eid: int, kit: PackedFloat32Array) -> void:
-	if not world.srv and body != null and is_instance_valid(body) and body.eid == eid:
+	if not world.srv and is_instance_valid(body) and body.eid == eid:
 		_body_tele = kit
 
 
@@ -527,7 +527,7 @@ func body_changed(s: Soldier) -> void:
 func _sync_view() -> void:
 	if cview == null:
 		return
-	var want: Soldier = body if vehicle == null and body != null and is_instance_valid(body) and not body.gone else null
+	var want: Soldier = body if vehicle == null and is_instance_valid(body) and not body.gone else null
 	if cview.s == want:
 		return
 	if cview.s != null:

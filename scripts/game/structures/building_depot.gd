@@ -44,57 +44,57 @@ const SPREADERS := [Vector2(-1.7, -3.5), Vector2(1.7, -3.5), Vector2(0.0, -0.2)]
 ## in its -z side, with a shutter, an air conditioner beside it and a cable
 ## run up to the roof, for a container fitted out as a signals office.
 static func container(k: BuildingKit, col: Color, office := false) -> void:
-	var L := CONTAINER.x
-	var H := CONTAINER.y
-	var W := CONTAINER.z
+	var length := CONTAINER.x
+	var height := CONTAINER.y
+	var width := CONTAINER.z
 	var frame := col.darkened(0.18)
 	# the box: its sides corrugated (the ribs run up them), the roof too
-	k.box(Vector3(L - 0.2, H - 0.22, W - 0.06), Vector3(0, H * 0.5, 0), "corrugated", col)
-	k.box(Vector3(L - 0.16, 0.05, W - 0.1), Vector3(0, H - 0.07, 0), "car_paint", col.darkened(0.08))
+	k.box(Vector3(length - 0.2, height - 0.22, width - 0.06), Vector3(0, height * 0.5, 0), "corrugated", col)
+	k.box(Vector3(length - 0.16, 0.05, width - 0.1), Vector3(0, height - 0.07, 0), "car_paint", col.darkened(0.08))
 	# the frame: corner posts, top and bottom rails, the castings
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			k.box(Vector3(0.14, H - 0.2, 0.14), Vector3(sx * (L * 0.5 - 0.07), H * 0.5, sz * (W * 0.5 - 0.07)), "steel", frame)
-			for y: float in [0.06, H - 0.06]:
-				k.box(Vector3(0.18, 0.12, 0.17), Vector3(sx * (L * 0.5 - 0.09), y, sz * (W * 0.5 - 0.085)), "metal_dark", frame.darkened(0.25), Vector3.ZERO, false)
-		k.box(Vector3(0.12, 0.14, W - 0.3), Vector3(sx * (L * 0.5 - 0.06), H - 0.07, 0), "steel", frame)
-		k.box(Vector3(0.12, 0.16, W - 0.3), Vector3(sx * (L * 0.5 - 0.06), 0.08, 0), "steel", frame)
+			k.box(Vector3(0.14, height - 0.2, 0.14), Vector3(sx * (length * 0.5 - 0.07), height * 0.5, sz * (width * 0.5 - 0.07)), "steel", frame)
+			for y: float in [0.06, height - 0.06]:
+				k.box(Vector3(0.18, 0.12, 0.17), Vector3(sx * (length * 0.5 - 0.09), y, sz * (width * 0.5 - 0.085)), "metal_dark", frame.darkened(0.25), Vector3.ZERO, false)
+		k.box(Vector3(0.12, 0.14, width - 0.3), Vector3(sx * (length * 0.5 - 0.06), height - 0.07, 0), "steel", frame)
+		k.box(Vector3(0.12, 0.16, width - 0.3), Vector3(sx * (length * 0.5 - 0.06), 0.08, 0), "steel", frame)
 	for sz: float in [-1.0, 1.0]:
-		k.box(Vector3(L - 0.3, 0.12, 0.1), Vector3(0, H - 0.06, sz * (W * 0.5 - 0.05)), "steel", frame)
-		k.box(Vector3(L - 0.3, 0.16, 0.12), Vector3(0, 0.08, sz * (W * 0.5 - 0.06)), "steel", frame)
+		k.box(Vector3(length - 0.3, 0.12, 0.1), Vector3(0, height - 0.06, sz * (width * 0.5 - 0.05)), "steel", frame)
+		k.box(Vector3(length - 0.3, 0.16, 0.12), Vector3(0, 0.08, sz * (width * 0.5 - 0.06)), "steel", frame)
 		# the forklift pockets
 		for px: float in [-1.0, 1.0]:
-			k.plate(Vector3(0.36, 0.1, 0.01), Vector3(px * 1.0, 0.08, sz * (W * 0.5 - 0.0)), "plain_dark", Color(0.06, 0.06, 0.06))
+			k.plate(Vector3(0.36, 0.1, 0.01), Vector3(px * 1.0, 0.08, sz * (width * 0.5 - 0.0)), "plain_dark", Color(0.06, 0.06, 0.06))
 	# the doors at +x: two leaves, four locking bars down them on their cams
-	var door := k.at_point(Vector3(L * 0.5 - 0.1, 0, 0), Vector3(0, PI * 0.5, 0))
+	var door := k.at_point(Vector3(length * 0.5 - 0.1, 0, 0), Vector3(0, PI * 0.5, 0))
 	for sd: float in [-1.0, 1.0]:
-		door.box(Vector3(W * 0.5 - 0.18, H - 0.34, 0.04), Vector3(sd * (W * 0.25 - 0.02), H * 0.5, 0.02), "corrugated", col.lightened(0.03))
+		door.box(Vector3(width * 0.5 - 0.18, height - 0.34, 0.04), Vector3(sd * (width * 0.25 - 0.02), height * 0.5, 0.02), "corrugated", col.lightened(0.03))
 		for b: float in [0.3, 0.75]:
-			var bx := sd * (W * 0.25 - 0.02) + sd * (b - 0.5) * (W * 0.5 - 0.3)
-			door.rod(Vector3(bx, 0.22, 0.07), Vector3(bx, H - 0.22, 0.07), 0.018, "steel", frame.lightened(0.1), 6, false)
+			var bx := sd * (width * 0.25 - 0.02) + sd * (b - 0.5) * (width * 0.5 - 0.3)
+			door.rod(Vector3(bx, 0.22, 0.07), Vector3(bx, height - 0.22, 0.07), 0.018, "steel", frame.lightened(0.1), 6, false)
 			door.box(Vector3(0.05, 0.1, 0.05), Vector3(bx, 0.3, 0.08), "steel", frame, Vector3.ZERO, false)
-			door.box(Vector3(0.05, 0.1, 0.05), Vector3(bx, H - 0.3, 0.08), "steel", frame, Vector3.ZERO, false)
+			door.box(Vector3(0.05, 0.1, 0.05), Vector3(bx, height - 0.3, 0.08), "steel", frame, Vector3.ZERO, false)
 			door.box(Vector3(0.18, 0.03, 0.03), Vector3(bx + sd * 0.08, 1.15, 0.1), "steel", frame.lightened(0.15), Vector3(0, 0, sd * 0.2), false)
-	door.plate(Vector3(0.36, 0.14, 0.01), Vector3(-0.42, H - 0.42, 0.045), "paint", Color(0.86, 0.85, 0.8))
+	door.plate(Vector3(0.36, 0.14, 0.01), Vector3(-0.42, height - 0.42, 0.045), "paint", Color(0.86, 0.85, 0.8))
 	# its number stencilled high on a side
-	k.plate(Vector3(1.1, 0.16, 0.01), Vector3(L * 0.5 - 1.0, H - 0.42, -(W * 0.5 + 0.0)), "paint", Color(0.88, 0.87, 0.82).lerp(col, 0.25))
+	k.plate(Vector3(1.1, 0.16, 0.01), Vector3(length * 0.5 - 1.0, height - 0.42, -(width * 0.5 + 0.0)), "paint", Color(0.88, 0.87, 0.82).lerp(col, 0.25))
 	if not office:
 		return
 	# a signals office: a window with its shutter half down, the air
 	# conditioner beside it, a cable run up the side to the aerials on the roof
-	var side := k.at_point(Vector3(-0.6, 0, -W * 0.5), Vector3(0, PI, 0))
+	var side := k.at_point(Vector3(-0.6, 0, -width * 0.5), Vector3(0, PI, 0))
 	side.box(Vector3(1.2, 0.9, 0.06), Vector3(0, 1.55, 0.0), "plain_dark", Color(0.08, 0.09, 0.1))
 	side.box(Vector3(1.1, 0.8, 0.02), Vector3(0, 1.55, 0.02), "glass", Color(0.25, 0.3, 0.32), Vector3.ZERO, false)
 	side.box(Vector3(1.32, 0.08, 0.1), Vector3(0, 2.03, 0.03), "steel", frame)
 	side.box(Vector3(1.32, 0.06, 0.12), Vector3(0, 1.07, 0.04), "steel", frame)
 	side.box(Vector3(1.24, 0.34, 0.03), Vector3(0, 1.84, 0.06), "corrugated", col.darkened(0.08))
-	BuildingFittings.ac_unit(k, Vector3(1.7, 0.0, -W * 0.5 - 0.35), PI, Color(0.7, 0.7, 0.67))
-	k.box(Vector3(0.12, H - 0.3, 0.06), Vector3(-1.7, H * 0.5, -W * 0.5 - 0.04), "metal_dark", Color(0.18, 0.18, 0.18))
-	BuildingFittings.whip(k, Vector3(-2.2, H, -0.6), 3.2)
-	BuildingFittings.whip(k, Vector3(-1.4, H, 0.7), 2.6, Vector3(-0.04, 0, 0.05))
-	k.cyl(0.05, 0.05, 0.4, Vector3(-2.6, H + 0.2, 0.6), "metal_dark", STEEL, Vector3.ZERO, 6)
+	BuildingFittings.ac_unit(k, Vector3(1.7, 0.0, -width * 0.5 - 0.35), PI, Color(0.7, 0.7, 0.67))
+	k.box(Vector3(0.12, height - 0.3, 0.06), Vector3(-1.7, height * 0.5, -width * 0.5 - 0.04), "metal_dark", Color(0.18, 0.18, 0.18))
+	BuildingFittings.whip(k, Vector3(-2.2, height, -0.6), 3.2)
+	BuildingFittings.whip(k, Vector3(-1.4, height, 0.7), 2.6, Vector3(-0.04, 0, 0.05))
+	k.cyl(0.05, 0.05, 0.4, Vector3(-2.6, height + 0.2, 0.6), "metal_dark", STEEL, Vector3.ZERO, 6)
 	# its steps up to the door
-	k.box(Vector3(0.6, 0.2, 1.0), Vector3(L * 0.5 + 0.35, 0.1, 0), "steel", STEEL.lightened(0.05))
+	k.box(Vector3(0.6, 0.2, 1.0), Vector3(length * 0.5 + 0.35, 0.1, 0), "steel", STEEL.lightened(0.05))
 
 
 ## A command post of precast concrete `size` (x by y by z): a lip of slab
@@ -161,7 +161,7 @@ static var _bag: ArrayMesh
 ## own lean and shade of hessian.
 static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberGenerator) -> void:
 	if _bag == null:
-		_bag = Structure._pillow()
+		_bag = SandbagWalls.pillow()
 	var courses := maxi(1, roundi(h / 0.14))
 	var ch := h / courses
 	for c in courses:
@@ -187,7 +187,7 @@ static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberG
 ## anyone sees from a command post's height.
 static func bag_run(n: int, courses: int, v := 0) -> ArrayMesh:
 	if _bag == null:
-		_bag = Structure._pillow()
+		_bag = SandbagWalls.pillow()
 	return BuildingKit.shape("hq_bags|%d|%d|%d" % [n, courses, v], func() -> Array:
 		var r := RandomNumberGenerator.new()
 		r.seed = 7717 + v * 131 + n * 7 + courses

@@ -4,9 +4,11 @@ extends Node
 ## latest release when it starts: every release bakes its version, download
 ## links and checksums into the matchmaker (GET /release) and the website, so
 ## all three agree. GitHub's API is the fallback if the matchmaker can't be
-## reached. If that's newer, it downloads the release's zip for
-## this platform in the background, checks it against the SHA-256 GitHub
-## publishes for it, and swaps the executable: the running one is renamed aside
+## reached. If that's newer, it fetches it in the background: as a patch when
+## it can (only the parts of the release this copy doesn't already have, a
+## few megabytes from one daily release to the next: update_patch.gd), else
+## the release's whole zip for this platform, checked against the SHA-256
+## GitHub publishes for it. Either way it then swaps the executable: the running one is renamed aside
 ## (Windows lets you rename a running program, though not overwrite it) and the
 ## new one takes its name. On a Mac the game is an app, which is a folder
 ## (Frontline.app: the program, the game it runs, and a signature over both),
@@ -30,6 +32,7 @@ extends Node
 ## --update-api=URL reads the release from elsewhere (either form), and
 ## --update-target=PATH swaps that file instead of the running executable (so
 ## a run from source can go through a whole update without touching Godot).
+## --update-whole never patches. FL_DEBUG_ONLINE prints what an update fetched.
 
 signal changed
 
@@ -38,6 +41,13 @@ enum State { NONE, AVAILABLE, DOWNLOADING, READY, FAILED }
 const LATEST_RELEASE_API := "https://api.github.com/repos/Dynasty9/Frontline/releases/latest"
 const WEBSITE_URL := "https://web-production-5a4c1.up.railway.app"
 const DOWNLOAD := "user://update.zip"
+const Patch := preload("res://scripts/autoload/update_patch.gd")
+## A patch that would fetch more than this share of the whole download isn't
+## worth its extra requests: take the zip instead.
+const PATCH_WORTH := 0.7
+## Nor is one that needs more requests than this (the changes are scattered
+## through the whole game: a new engine, say).
+const PATCH_MAX_REQUESTS := 300
 ## How long the menu counts down before it restarts into an installed update.
 const AUTO_RESTART_S := 5.0
 ## How often a game that's been left open looks for a release again.
@@ -52,7 +62,11 @@ var error := ""
 var _api := ""  # --update-api, else the matchmaker's /release, then GitHub's
 var _target := ""  # the executable an update replaces ("" when it can't)
 var _asset := {}  # this platform's zip in the latest release: url, digest, size
+var _patch := {}  # the same release as pieces: manifest, digest, pack ({} if it has none)
 var _req: HTTPRequest
+var _patch_wanted := 0  # bytes the patch under way fetches (0: none under way)
+var _patch_got := 0  # ...and how many of them have arrived
+var _use_patches := true  # --update-whole turns them off
 ## Restart into an installed update by itself (the menu's countdown); the
 ## player's Later turns it off until the next launch.
 var auto_restart := true
@@ -75,6 +89,8 @@ func _ready() -> void:
 			_api = a.substr(13)
 		elif a.begins_with("--update-target="):
 			_target = a.substr(16)
+		elif a == "--update-whole":
+			_use_patches = false
 	if _target == "" and OS.has_feature("template"):
 		_target = OS.get_executable_path()
 	_clean_up()
@@ -96,6 +112,9 @@ func is_release() -> bool:
 
 ## How far the download has got, 0 to 1.
 func progress() -> float:
+	if _patch_wanted > 0:
+		var arriving := _req.get_downloaded_bytes() if _req != null else 0
+		return clampf(float(_patch_got + arriving) / float(_patch_wanted), 0.0, 1.0)
 	if _req == null or _req.get_body_size() <= 0:
 		return 0.0
 	return clampf(float(_req.get_downloaded_bytes()) / float(_req.get_body_size()), 0.0, 1.0)
@@ -105,7 +124,7 @@ func progress() -> float:
 func check() -> void:
 	var sources := [_api] if _api != "" else [Online.base_url + "/release", LATEST_RELEASE_API]
 	var rel := {}
-	for url in sources:
+	for url: Variant in sources:
 		rel = parse_release(await _get_json(String(url)))
 		if not rel.is_empty():
 			break
@@ -114,6 +133,7 @@ func check() -> void:
 		return
 	latest = String(rel.version)
 	_asset = rel.asset
+	_patch = rel.get("patch", {})
 	state = State.AVAILABLE
 	_debug("v%s is out (this is v%s); %s" % [latest, version, "installing" if can_install() else "can't install it here"])
 	changed.emit()
@@ -158,9 +178,11 @@ func _get_json(url: String) -> Variant:
 	return JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
 
 
-## {version, asset: {url, digest, size}} from either the matchmaker's
-## release.json or GitHub's release API ({} if it's neither). The asset is
-## the zip for this platform, or for `plat` ({} if the release has none).
+## {version, asset: {url, digest, size}, patch: {manifest, digest, pack}} from
+## either the matchmaker's release.json or GitHub's release API ({} if it's
+## neither). The asset is the zip for this platform, or for `plat` ({} if the
+## release has none); the patch is the same release cut into pieces
+## (update_patch.gd; {} for a release from before those).
 static func parse_release(d: Variant, plat := "") -> Dictionary:
 	if not d is Dictionary:
 		return {}
@@ -173,13 +195,29 @@ static func parse_release(d: Variant, plat := "") -> Dictionary:
 		var a: Variant = (r.assets as Dictionary).get(plat)
 		if a is Dictionary:
 			asset = {"url": String(a.get("url", "")), "digest": "sha256:" + String(a.get("sha256", "")), "size": int(a.get("size", 0))}
-		return {"version": String(r.version), "asset": asset}
+		var patch := {}
+		var p: Variant = (r.patches as Dictionary).get(plat) if r.get("patches") is Dictionary else null
+		if p is Dictionary and p.get("manifest") is Dictionary and p.get("pack") is Dictionary:
+			patch = {"manifest": String(p.manifest.get("url", "")), "digest": "sha256:" + String(p.manifest.get("sha256", "")), "pack": String(p.pack.get("url", ""))}
+		return {"version": String(r.version), "asset": asset, "patch": patch}
 	if r.has("tag_name") and r.get("assets") is Array:
 		# GitHub's: a list of files, and the checksum as "sha256:..."
-		for a in r.assets:
-			if a is Dictionary and String(a.get("name", "")) == "Frontline-%s.zip" % plat:
+		var manifest := {}
+		var pack := ""
+		for a: Variant in r.assets:
+			if not a is Dictionary:
+				continue
+			var file := String(a.get("name", ""))
+			if file == "Frontline-%s.zip" % plat:
 				asset = {"url": String(a.get("browser_download_url", "")), "digest": String(a.get("digest", "")), "size": int(a.get("size", 0))}
-		return {"version": String(r.tag_name).trim_prefix("v"), "asset": asset}
+			elif file == "Frontline-%s.manifest.json" % plat:
+				manifest = a
+			elif file == "Frontline-%s.pack" % plat:
+				pack = String(a.get("browser_download_url", ""))
+		var patch := {}
+		if not manifest.is_empty() and pack != "":
+			patch = {"manifest": String(manifest.get("browser_download_url", "")), "digest": String(manifest.get("digest", "")), "pack": pack}
+		return {"version": String(r.tag_name).trim_prefix("v"), "asset": asset, "patch": patch}
 	return {}
 
 
@@ -198,13 +236,20 @@ static func platform() -> String:
 func download() -> void:
 	if state == State.DOWNLOADING or state == State.READY:
 		return
+	state = State.DOWNLOADING
+	changed.emit()
+	var zip := ProjectSettings.globalize_path(DOWNLOAD)
+	var patched := await _fetch_patch(zip)
+	_patch_wanted = 0
+	if patched:
+		# every file in it was checked against the release's manifest as it was put together
+		_installed(install(zip, "", _target), zip)
+		return
 	_req = HTTPRequest.new()
 	_req.download_file = DOWNLOAD
 	_req.use_threads = true
 	_req.timeout = 900.0
 	add_child(_req)
-	state = State.DOWNLOADING
-	changed.emit()
 	var err := _req.request(String(_asset.url))
 	var res: Array = [HTTPRequest.RESULT_CANT_CONNECT, 0]
 	if err == OK:
@@ -214,8 +259,11 @@ func download() -> void:
 	if int(res[0]) != HTTPRequest.RESULT_SUCCESS or int(res[1]) != 200:
 		_fail("The download didn't finish. It'll try again next time the game starts.")
 		return
-	var zip := ProjectSettings.globalize_path(DOWNLOAD)
-	var problem := install(zip, String(_asset.digest), _target)
+	_debug("fetched the whole download, %d bytes" % int(_asset.size))
+	_installed(install(zip, String(_asset.digest), _target), zip)
+
+
+func _installed(problem: String, zip: String) -> void:
 	DirAccess.remove_absolute(zip)
 	if problem != "":
 		_fail(problem)
@@ -223,6 +271,98 @@ func download() -> void:
 	_debug("v%s installed over %s" % [latest, _target])
 	state = State.READY
 	changed.emit()
+
+
+## Fetch the release as a patch: the pieces of it this copy doesn't have, put
+## together with the ones it does into `zip`, which then holds what the whole
+## download would (update_patch.gd). False when that can't be done or isn't
+## worth it, and the whole download is the way: a release without pieces, an
+## installation that isn't a release's own files, a patch nearly as big as the
+## download, a request that failed, a file that came out wrong.
+func _fetch_patch(zip: String) -> bool:
+	if not _use_patches or _patch.is_empty() or _target == "" or String(_patch.manifest) == "" or String(_patch.pack) == "":
+		return false
+	var got: Array = await _fetch(String(_patch.manifest))
+	var text: PackedByteArray = got[1]
+	var digest := String(_patch.digest)
+	if int(got[0]) != 200 or (digest.begins_with("sha256:") and _sha256(text) != digest.substr(7)):
+		_debug("no patch: the release's manifest didn't arrive whole")
+		return false
+	var fresh := Patch.parse_manifest(text.get_string_from_utf8())
+	if fresh.is_empty() or String(fresh.get("version", "")) != latest:
+		_debug("no patch: the release's manifest isn't one this build can follow")
+		return false
+	# what this copy is made of, by the manifest of its own release
+	var old := fresh
+	if latest != version:
+		var url := Patch.manifest_url_for(String(_patch.manifest), latest, version)
+		got = await _fetch(url) if url != "" else [0, PackedByteArray()]
+		old = Patch.parse_manifest((got[1] as PackedByteArray).get_string_from_utf8()) if int(got[0]) == 200 else {}
+		if old.is_empty() or String(old.get("version", "")) != version:
+			_debug("no patch: v%s has no manifest to patch from" % version)
+			return false
+	var planning := Thread.new()
+	planning.start(Patch.plan.bind(old, fresh, _target))
+	while planning.is_alive():
+		await get_tree().process_frame
+	var plan: Dictionary = planning.wait_to_finish()
+	var requests: Array = plan.requests
+	var whole := int(_asset.get("size", 0))
+	if requests.size() > PATCH_MAX_REQUESTS or (whole > 0 and int(plan.download) > PATCH_WORTH * whole):
+		_debug("no patch: it would fetch %d bytes in %d requests, the whole download is %d" % [int(plan.download), requests.size(), whole])
+		return false
+	_patch_got = 0
+	_patch_wanted = maxi(int(plan.download), 1)
+	var fetched := {}
+	for r: Array in requests:
+		var body := PackedByteArray()
+		for attempt in 2:
+			got = await _fetch(String(_patch.pack), "bytes=%d-%d" % [int(r[0]), int(r[1]) - 1])
+			body = got[1]
+			if int(got[0]) == 206 and body.size() == int(r[1]) - int(r[0]):
+				break
+		# (a server that ignores ranges answers 200 with the whole pack: no use)
+		if int(got[0]) != 206 or not Patch.take(fresh, r, body, fetched):
+			_debug("no patch: a part of the pack didn't arrive")
+			return false
+		_patch_got += body.size()
+	var building := Thread.new()
+	building.start(Patch.assemble.bind(fresh, plan.have, fetched, zip))
+	while building.is_alive():
+		await get_tree().process_frame
+	var problem: String = building.wait_to_finish()
+	if problem != "":
+		_debug("no patch: " + problem)
+		return false
+	_debug("patched from v%s: fetched %d bytes in %d requests, reused %d of %d" % [version, int(plan.download), requests.size(), int(plan.reused), int(plan.total)])
+	return true
+
+
+## One GET, held in memory: [status (0 if it never answered), body]. `range`
+## asks for part of the file ("bytes=0-99"), which answers 206.
+func _fetch(url: String, byte_range := "") -> Array:
+	var req := HTTPRequest.new()
+	req.timeout = 120.0
+	req.use_threads = true
+	req.accept_gzip = false  # the sizes asked for are the sizes wanted
+	add_child(req)
+	if byte_range != "":
+		_req = req  # the one whose arriving bytes progress() counts
+	var headers := PackedStringArray(["Range: " + byte_range]) if byte_range != "" else PackedStringArray()
+	var res: Array = [HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray()]
+	if req.request(url, headers) == OK:
+		res = await req.request_completed
+	if _req == req:
+		_req = null
+	req.queue_free()
+	return [int(res[1]) if int(res[0]) == HTTPRequest.RESULT_SUCCESS else 0, res[3]]
+
+
+static func _sha256(data: PackedByteArray) -> String:
+	var sum := HashingContext.new()
+	sum.start(HashingContext.HASH_SHA256)
+	sum.update(data)
+	return sum.finish().hex_encode()
 
 
 ## Check the zip, unpack the game from it beside `target` and swap it in. ""

@@ -58,7 +58,7 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 	var nr := rings.size()
 	var n := (rings[0] as PackedVector3Array).size()
 	var cen: Array[Vector3] = []
-	for r in rings:
+	for r: Variant in rings:
 		cen.append(VehicleModels._centroid(r))
 	var fn := PackedVector3Array()
 	fn.resize((nr - 1) * n)
@@ -103,7 +103,7 @@ static func _skin(rings: Array, key: String, crease := 30.0, caps := true, inwar
 			VehicleProfiles.tri(vs, ns, r0[j], r0[j1], r1[j1], na, nb, nc, f)
 			VehicleProfiles.tri(vs, ns, r0[j], r1[j1], r1[j], na, nc, nd, f)
 	if caps:
-		for e in [0, nr - 1]:
+		for e: Variant in [0, nr - 1]:
 			var r: PackedVector3Array = rings[e]
 			var out: Vector3 = cen[e] - cen[1 if e == 0 else nr - 2]
 			var c0: Vector3 = cen[e]
@@ -202,7 +202,7 @@ static func _rows(st: Array, sub: int, sub_ring := 1) -> Array:
 			out.append([z0 + h * t, pts])
 	out.append([st[ns - 1][0], (st[ns - 1][1] as Array).duplicate()])
 	if sub_ring > 1:
-		for r in out:
+		for r: Variant in out:
 			r[1] = _dense(r[1], sub_ring)
 	return out
 
@@ -268,7 +268,7 @@ static func _ring(half: Array, z: float, y0: float, j0 := 0, j1 := -1, xo := 0.0
 ## sd is -1.
 static func _loop(pts: Array, z: float, y0: float, sd := 1.0) -> PackedVector3Array:
 	var r := PackedVector3Array()
-	for p in pts:
+	for p: Variant in pts:
 		r.append(Vector3(sd * (p as Vector2).x, y0 + (p as Vector2).y, z))
 	return r
 
@@ -291,7 +291,7 @@ static func _hband(k: VehicleModels, p: Node3D, key: String, rows: Array, y0: fl
 	if not _mc.has("ft_" + key):
 		var half: Array = rows[i][1]
 		var big := []
-		for q in half:
+		for q: Variant in half:
 			var v: Vector2 = q
 			big.append(v + v.normalized() * grow if v.length() > 1e-3 else v)
 		var z: float = rows[i][0]
@@ -344,7 +344,7 @@ static func _inset(r: PackedVector3Array, d: float) -> PackedVector3Array:
 ## A hollow intake mouth or jet pipe: the outer skin from the lip loop back
 ## to the `back` loop, the lip's rim th thick, the inner wall and a dark face
 ## at the back. dir -1 opens forward (an intake), 1 aft (a jet pipe).
-static func _duct(k: VehicleModels, p: Node3D, _key: String, lip: PackedVector3Array, back: PackedVector3Array, th: float, mat: String, col: Variant, inner_col, dir := -1.0, crease := 40.0, outer := true) -> void:
+static func _duct(k: VehicleModels, p: Node3D, _key: String, lip: PackedVector3Array, back: PackedVector3Array, th: float, mat: String, col: Variant, inner_col: Variant, dir := -1.0, crease := 40.0, outer := true) -> void:
 	VehicleAircraft.duct(k, p, lip, back, th, mat, col, inner_col, dir, crease, outer)
 
 
@@ -493,7 +493,7 @@ static func _wrap(v: Vector3, secs: Array, n: Vector3, lift: float) -> Vector3:
 ## A surface's sections mirrored across x = 0 (the left wing or fin).
 static func _msecs(secs: Array) -> Array:
 	var o := []
-	for q in secs:
+	for q: Variant in secs:
 		var le: Vector3 = q[0]
 		o.append([Vector3(-le.x, le.y, le.z), q[1], q[2]])
 	return o
@@ -548,7 +548,7 @@ static func _lines(k: VehicleModels, p: Node3D, key: String, segs: Array, w: flo
 	if not _mc.has(kk):
 		var vs := PackedVector3Array()
 		var ns := PackedVector3Array()
-		for sg in segs:
+		for sg: Variant in segs:
 			var nn: Vector3 = (sg[2] as Vector3).normalized()
 			var a := _project(sg[0], nn, 0.004, proj)
 			var b := _project(sg[1], nn, 0.004, proj)
@@ -635,7 +635,7 @@ static func _f16_half(top: float, bot: float, w: float, e: float, ey: float) -> 
 ## superiority grey with low-visibility markings.
 static func _f16(k: VehicleModels, team: int) -> void:
 	var m := k.root
-	var A := "aircraft"
+	var ac_mat := "aircraft"
 	var top := Color(0.43, 0.46, 0.49) if team != 1 else Color(0.5, 0.47, 0.4)  # FS 36270
 	var bot := Color(0.57, 0.59, 0.61) if team != 1 else Color(0.6, 0.57, 0.5)  # FS 36375
 	var dark := Color(0.33, 0.35, 0.37) if team != 1 else Color(0.36, 0.33, 0.28)  # FS 36118 markings
@@ -648,7 +648,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	# --- fuselage: radome, the round body, strakes flaring into the wing root
 	# [s, crown, keel, half-width, strake edge's half-span, its height]
 	var fs := []
-	for q in [[0.0, 0.015, -0.015, 0.015, 0.015, 0.0], [0.12, 0.08, -0.08, 0.08, 0.08, 0.0], [0.45, 0.185, -0.18, 0.18, 0.18, 0.0],
+	for q: Variant in [[0.0, 0.015, -0.015, 0.015, 0.015, 0.0], [0.12, 0.08, -0.08, 0.08, 0.08, 0.0], [0.45, 0.185, -0.18, 0.18, 0.18, 0.0],
 			[1.0, 0.3, -0.29, 0.29, 0.29, 0.0], [1.6, 0.385, -0.37, 0.375, 0.375, 0.0], [2.2, 0.45, -0.43, 0.44, 0.44, 0.0],
 			[2.9, 0.5, -0.48, 0.48, 0.48, 0.0], [3.5, 0.53, -0.5, 0.5, 0.52, -0.04], [4.3, 0.55, -0.52, 0.52, 0.62, -0.06],
 			[5.2, 0.57, -0.54, 0.54, 0.74, -0.06], [6.2, 0.58, -0.56, 0.56, 0.88, -0.05], [7.2, 0.6, -0.58, 0.58, 1.02, -0.04],
@@ -658,18 +658,18 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	var rows := _rows(fs, 2, 3)
 	var hp := ["hull", rows, y0]
 	var ir := 10  # the radome joint's row (station 5, s 2.2)
-	_hull(k, m, "f16_radome", rows, y0, A, top.lerp(bot, 0.35), 0, -1, 0, ir, 40.0)
-	_hull(k, m, "f16_up", rows, y0, A, top, 0, 12, ir, -1, 40.0)
-	_hull(k, m, "f16_lo", rows, y0, A, bot, 12, -1, ir, -1, 40.0)
+	_hull(k, m, "f16_radome", rows, y0, ac_mat, top.lerp(bot, 0.35), 0, -1, 0, ir, 40.0)
+	_hull(k, m, "f16_up", rows, y0, ac_mat, top, 0, 12, ir, -1, 40.0)
+	_hull(k, m, "f16_lo", rows, y0, ac_mat, bot, 12, -1, ir, -1, 40.0)
 	_hband(k, m, "f16_rj", rows, y0, ir, 0.025, 0.004, line)
 	_hband(k, m, "f16_j1", rows, y0, 26, 0.02, 0.004, line, 0, 12)
 	_hband(k, m, "f16_j2", rows, y0, 32, 0.02, 0.004, line)
 	# the cockpit sill the canopy sits on, the dorsal spine behind it
 	VmPlane.body(k, m, "ft_f16_sill", [[z0 + 3.0, y0 + 0.3, 0.36, 0.12, 0.3, 2.4, 2.0], [z0 + 3.6, y0 + 0.33, 0.48, 0.12, 0.34, 2.6, 2.0],
-		[z0 + 6.2, y0 + 0.36, 0.52, 0.1, 0.4, 2.6, 2.0], [z0 + 7.6, y0 + 0.38, 0.44, 0.1, 0.4, 2.4, 2.0], [z0 + 8.6, y0 + 0.4, 0.3, 0.08, 0.35, 2.2, 2.0]], A, top, 24)
+		[z0 + 6.2, y0 + 0.36, 0.52, 0.1, 0.4, 2.6, 2.0], [z0 + 7.6, y0 + 0.38, 0.44, 0.1, 0.4, 2.4, 2.0], [z0 + 8.6, y0 + 0.4, 0.3, 0.08, 0.35, 2.2, 2.0]], ac_mat, top, 24)
 	VmPlane.body(k, m, "ft_f16_spine", [[z0 + 5.8, y0 + 0.42, 0.4, 0.5, 0.1, 2.3, 2.0], [z0 + 7.0, y0 + 0.43, 0.36, 0.34, 0.1, 2.4, 2.0],
 		[z0 + 8.5, y0 + 0.43, 0.32, 0.25, 0.1, 2.5, 2.0], [z0 + 10.2, y0 + 0.43, 0.27, 0.2, 0.1, 2.4, 2.0], [z0 + 11.4, y0 + 0.42, 0.16, 0.16, 0.1, 2.2, 2.0],
-		[z0 + 12.3, y0 + 0.42, 0.04, 0.08, 0.05, 2.0, 2.0]], A, top, 20)
+		[z0 + 12.3, y0 + 0.42, 0.04, 0.08, 0.05, 2.0, 2.0]], ac_mat, top, 20)
 	# the frameless bubble canopy (its bow behind the seat), the sill rails
 	var cst := [[z0 + 3.05, y0 + 0.44, 0.26, 0.02, 0.05], [z0 + 3.35, y0 + 0.44, 0.39, 0.32, 0.05, 2.1], [z0 + 3.85, y0 + 0.44, 0.45, 0.6, 0.05, 2.2],
 		[z0 + 4.5, y0 + 0.44, 0.47, 0.74, 0.05, 2.3], [z0 + 5.15, y0 + 0.44, 0.47, 0.75, 0.05, 2.3], [z0 + 5.8, y0 + 0.44, 0.44, 0.64, 0.05, 2.3],
@@ -679,47 +679,47 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	if k.wreck or k.burnt:
 		_glaze(k, bubble, Color(0.3, 0.26, 0.16), 0.6)
 	VmPlane.cockpit(k, m, "ft_f16", cst, bubble, [z0 + 5.05], Color(0.36, 0.29, 0.15))
-	VmPlane.band(k, m, "ft_f16_bow", cst, z0 + 5.95, 0.07, 0.015, A, top.darkened(0.15), 24)
-	VmPlane.stripe(k, m, "ft_f16_rail", cst, z0 + 3.1, z0 + 7.05, -0.06, 0.1, A, top.darkened(0.2), 0.01, 4)
-	VmPlane.stripe(k, m, "ft_f16_railL", cst, z0 + 3.1, z0 + 7.05, PI - 0.1, PI + 0.06, A, top.darkened(0.2), 0.01, 4)
+	VmPlane.band(k, m, "ft_f16_bow", cst, z0 + 5.95, 0.07, 0.015, ac_mat, top.darkened(0.15), 24)
+	VmPlane.stripe(k, m, "ft_f16_rail", cst, z0 + 3.1, z0 + 7.05, -0.06, 0.1, ac_mat, top.darkened(0.2), 0.01, 4)
+	VmPlane.stripe(k, m, "ft_f16_railL", cst, z0 + 3.1, z0 + 7.05, PI - 0.1, PI + 0.06, ac_mat, top.darkened(0.2), 0.01, 4)
 
 	# --- the ventral intake: a hollow raked mouth, the splitter above it, the
 	# duct fairing running back under the fuselage
 	var ist := [[z0 + 5.0, y0 - 0.84, 0.53, 0.27, 0.27, 3.0, 2.2], [z0 + 6.4, y0 - 0.82, 0.57, 0.3, 0.29, 3.0, 2.3],
 		[z0 + 8.0, y0 - 0.8, 0.6, 0.3, 0.3, 3.0, 2.4], [z0 + 9.5, y0 - 0.74, 0.6, 0.28, 0.3, 2.8, 2.6],
 		[z0 + 11.0, y0 - 0.62, 0.56, 0.2, 0.26, 2.6, 2.6], [z0 + 12.3, y0 - 0.5, 0.48, 0.1, 0.12, 2.4, 2.4]]
-	VmPlane.body(k, m, "ft_f16_int", ist, A, bot, 24)
+	VmPlane.body(k, m, "ft_f16_int", ist, ac_mat, bot, 24)
 	var lip := VmPlane.sec([z0 + 4.42, y0 - 0.85, 0.5, 0.25, 0.27, 3.0, 2.2, 0.0, 0.7, 0.0], 24)
-	_duct(k, m, "f16_mouth", lip, VmPlane.sec(ist[0], 24), 0.045, A, bot, bot.darkened(0.55))
-	k._box(m, Vector3(0.04, 0.12, 0.75), Vector3(0, y0 - 0.56, z0 + 5.0), A, bot)
+	_duct(k, m, "f16_mouth", lip, VmPlane.sec(ist[0], 24), 0.045, ac_mat, bot, bot.darkened(0.55))
+	k._box(m, Vector3(0.04, 0.12, 0.75), Vector3(0, y0 - 0.56, z0 + 5.0), ac_mat, bot)
 
 	# --- wing: leading-edge flaps the full span, flaperons inboard
 	var ws := [[Vector3(0.7, y0 - 0.03, z0 + 7.6 - 0.35 * t40), 11.68 - 7.6 + 0.35 * t40, 0.18],
 		[Vector3(1.15, y0 - 0.03, z0 + 7.6 + 0.1 * t40), 11.68 - 7.6 - 0.1 * t40, 0.165],
 		[Vector3(3.4, y0 - 0.03, z0 + 7.6 + 2.35 * t40), 11.68 - 7.6 - 2.35 * t40, 0.09],
 		[Vector3(4.57, y0 - 0.03, z0 + 7.6 + 3.52 * t40), 11.68 - 7.6 - 3.52 * t40, 0.045]]
-	_surf(k, m, "f16_wing", ws, A, top, [[], [[0.12, 0.8], [0.13, 0.74]], [[0.13], [0.14]]])
+	_surf(k, m, "f16_wing", ws, ac_mat, top, [[], [[0.12, 0.8], [0.13, 0.74]], [[0.13], [0.14]]])
 	# all-moving tailerons, 10 degrees down
 	_surf(k, m, "f16_tail", [[Vector3(0.95, y0 - 0.04, z0 + 11.9 - 0.05 * t40), 2.19, 0.1],
-		[Vector3(2.79, y0 - 0.04 - 1.84 * tan(deg_to_rad(10.0)), z0 + 11.9 + 1.79 * t40), 0.72, 0.035]], A, top)
+		[Vector3(2.79, y0 - 0.04 - 1.84 * tan(deg_to_rad(10.0)), z0 + 11.9 + 1.79 * t40), 0.72, 0.035]], ac_mat, top)
 	# the fin with its rudder, the squadron band round its tip, the base
 	# housing behind it, the antenna cap
 	var fin := [[Vector3(0, y0 + 0.5, z0 + 9.9), 3.2, 0.17], [Vector3(0, y0 + 0.62, z0 + 10.03), 3.1, 0.16],
 		[Vector3(0, y0 + 2.46, z0 + 12.0), 1.49, 0.08], [Vector3(0, y0 + 3.07, z0 + 12.66), 0.95, 0.05]]
-	_surf(k, m, "f16_fin", fin, A, top, [[], [[0.8], [0.62]], []], false)
-	_surf(k, m, "f16_finband", [[Vector3(0, y0 + 2.6, z0 + 12.145), 1.376, 0.085], [Vector3(0, y0 + 2.98, z0 + 12.555), 1.04, 0.066]], A, dark, [], false)
+	_surf(k, m, "f16_fin", fin, ac_mat, top, [[], [[0.8], [0.62]], []], false)
+	_surf(k, m, "f16_finband", [[Vector3(0, y0 + 2.6, z0 + 12.145), 1.376, 0.085], [Vector3(0, y0 + 2.98, z0 + 12.555), 1.04, 0.066]], ac_mat, dark, [], false)
 	VmPlane.body(k, m, "ft_f16_finbase", [[z0 + 12.3, y0 + 0.56, 0.12, 0.18, 0.05, 2.2, 2.0], [z0 + 12.9, y0 + 0.6, 0.2, 0.2, 0.08, 2.4, 2.0],
-		[z0 + 13.8, y0 + 0.6, 0.2, 0.17, 0.1, 2.4, 2.0], [z0 + 14.05, y0 + 0.6, 0.15, 0.1, 0.1, 2.2, 2.0]], A, top, 16)
+		[z0 + 13.8, y0 + 0.6, 0.2, 0.17, 0.1, 2.4, 2.0], [z0 + 14.05, y0 + 0.6, 0.15, 0.1, 0.1, 2.2, 2.0]], ac_mat, top, 16)
 	k._box(m, Vector3(0.06, 0.1, 0.5), Vector3(0, y0 + 3.08, z0 + 13.32), "paint", dark.darkened(0.2), Vector3.ZERO, false)
 	# ventral fins, canted out under the strake shelves
 	for sd: float in [1.0, -1.0]:
 		var vf := _slab("f16_vfin" + ("L" if sd < 0.0 else ""), Vector3(sd * 0.5, y0 - 0.5, z0 + 10.9), Vector3(sd * 0.5, y0 - 0.5, z0 + 12.5),
 			Vector3(sd * 0.64, y0 - 1.02, z0 + 12.6), Vector3(sd * 0.64, y0 - 1.02, z0 + 11.6), 0.035)
-		_put(k, m, vf, A, bot)
+		_put(k, m, vf, ac_mat, bot)
 	# split speedbrakes at the ends of the strake shelves
 	var sb := [[z0 + 12.9, y0 - 0.03, 0.27, 0.08, 0.08, 2.0, 2.0, 0.84], [z0 + 13.5, y0 - 0.03, 0.25, 0.08, 0.08, 2.0, 2.0, 0.84],
 		[z0 + 13.95, y0 - 0.03, 0.17, 0.025, 0.025, 2.0, 2.0, 0.84]]
-	VmPlane.body2(k, m, "ft_f16_sb", sb, A, top, 14)
+	VmPlane.body2(k, m, "ft_f16_sb", sb, ac_mat, top, 14)
 
 	# --- the F110's nozzle: actuator ring, petals, the pipe inside
 	var nz := Vector3(0, y0, z0 + 13.3)
@@ -744,7 +744,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	k.gun_tip = k.mg_tip
 	# The receptacle door sits on the crown of the dorsal spine (about y0 + 0.728
 	# there), so it shows rather than sinking into the curved skin.
-	VehicleAircraft.refuel_receptacle(k, m, Vector3(0, y0 + 0.732, z0 + 7.7), Vector2(0.4, 0.2), Vector3.UP, Vector3.FORWARD, false, 0.0, 0.63, A, dark, Callable(), dark)
+	VehicleAircraft.refuel_receptacle(k, m, Vector3(0, y0 + 0.732, z0 + 7.7), Vector2(0.4, 0.2), Vector3.UP, Vector3.FORWARD, false, 0.0, 0.63, ac_mat, dark, Callable(), dark)
 	VmPlane.antenna(k, m, Vector3(0, y0 + 0.66, z0 + 8.9), 0.16, false, dark)
 	VmPlane.antenna(k, m, Vector3(0, y0 - 1.1, z0 + 6.9), 0.16, true, dark)
 	VmPlane.nav_lights(k, m, Vector3(0.54, y0 - 0.7, z0 + 5.75), 0.06)
@@ -776,7 +776,7 @@ static func _f16(k: VehicleModels, team: int) -> void:
 
 	# --- stores
 	for sd: float in [1.0, -1.0]:
-		for e in [[2.1, "tank"], [3.0, "gbu"], [3.95, "aim9"]]:
+		for e: Variant in [[2.1, "tank"], [3.0, "gbu"], [3.95, "aim9"]]:
 			var x: float = e[0]
 			var w := VmPlane.surf_at(ws, x)
 			var le: Vector3 = w[0]
@@ -793,26 +793,26 @@ static func _f16(k: VehicleModels, team: int) -> void:
 		# the tip launcher and its AMRAAM
 		var tw := VmPlane.surf_at(ws, 4.57)
 		var tle: Vector3 = tw[0]
-		k._box(m, Vector3(0.09, 0.12, 2.9), Vector3(sd * 4.63, tle.y, z0 + 11.0), A, top)
+		k._box(m, Vector3(0.09, 0.12, 2.9), Vector3(sd * 4.63, tle.y, z0 + 11.0), ac_mat, top)
 		_aim120(k, m, Vector3(sd * 4.76, tle.y - 0.03, z0 + 10.75))
 	# Sniper pod on the right intake station, the ALQ-184 on the centreline
-	k._box(m, Vector3(0.1, 0.22, 0.9), Vector3(0.5, y0 - 1.0, z0 + 6.9), A, bot, Vector3(0, 0, 0.6))
+	k._box(m, Vector3(0.1, 0.22, 0.9), Vector3(0.5, y0 - 1.0, z0 + 6.9), ac_mat, bot, Vector3(0, 0, 0.6))
 	_sniper(k, m, Vector3(0.66, y0 - 1.13, z0 + 6.8))
 	_alq184(k, m, VmPlane.pylon(k, m, Vector3(0, y0 - 1.03, z0 + 9.6), 1.4, 0.18, bot, 0.17))
 
 	# --- markings: low-vis star-and-bar on the intake and the wings, the wing's
 	# tail code and serial on the fin
 	for sd: float in [1.0, -1.0]:
-		var L := "L" if sd < 0.0 else ""
-		_insignia(k, m, "f16_ins" + L, Vector3(sd * 0.585, y0 - 0.84, z0 + 7.3), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.2, team, dark, bot)
+		var length := "L" if sd < 0.0 else ""
+		_insignia(k, m, "f16_ins" + length, Vector3(sd * 0.585, y0 - 0.84, z0 + 7.3), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.2, team, dark, bot)
 		if team == 0:
-			_text(k, m, "f16_tc" + L, "WW", Vector3(0, y0 + 1.25, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.42, dark, fp)
-			_text(k, m, "f16_sn" + L, "00" + VmPlane.number(k, "68", 2, 10, 8), Vector3(0, y0 + 1.04, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.12, dark, fp)
+			_text(k, m, "f16_tc" + length, "WW", Vector3(0, y0 + 1.25, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.42, dark, fp)
+			_text(k, m, "f16_sn" + length, "00" + VmPlane.number(k, "68", 2, 10, 8), Vector3(0, y0 + 1.04, z0 + 12.1), Vector3(sd, 0, 0), Vector3(0, 0, -sd), 0.12, dark, fp)
 	# (upright toward the nose, seen from above or below: the US star on top of
 	# the left wing and under the right, CSAT's above and below both)
 	var iw := VmPlane.surf_at(ws, 3.2)
 	var ile: Vector3 = iw[0]
-	for sd in ([-1.0, 1.0] if team == 1 else [-1.0]):
+	for sd: Variant in ([-1.0, 1.0] if team == 1 else [-1.0]):
 		var wp := ["surf", _msecs(ws) if sd < 0.0 else ws]
 		_insignia(k, m, "f16_wins", Vector3(sd * 3.2, ile.y, ile.z + float(iw[1]) * 0.5), Vector3.UP, Vector3.RIGHT, 0.3, team, dark, top, wp)
 		_insignia(k, m, "f16_wins2", Vector3(-sd * 3.2, ile.y, ile.z + float(iw[1]) * 0.5), Vector3.DOWN, Vector3.LEFT, 0.3, team, dark, bot, ["surf", ws if sd < 0.0 else _msecs(ws)])
@@ -828,10 +828,10 @@ static func _f16(k: VehicleModels, team: int) -> void:
 	_awheel(k, g, na, 0.23, 0.15)
 	k._box(g, Vector3(0.05, 0.03, 0.08), na + Vector3(0, 0.33, -0.06), "paint", Color(0.85, 0.85, 0.8), Vector3.ZERO, false)
 	for sd: float in [1.0, -1.0]:
-		var L := "L" if sd < 0.0 else ""
+		var length := "L" if sd < 0.0 else ""
 		var dn := Vector3(sd * 0.5, -0.85, 0)
 		_gear_door(k, g, Vector3(sd * 0.16, y0 - 1.1, z0 + 5.4), Vector3(sd * 0.16, y0 - 1.1, z0 + 6.55),
-			Vector3(sd * 0.2, y0 - 1.45, z0 + 6.5), Vector3(sd * 0.2, y0 - 1.45, z0 + 5.45), 0.025, A, bot)
+			Vector3(sd * 0.2, y0 - 1.45, z0 + 6.5), Vector3(sd * 0.2, y0 - 1.45, z0 + 5.45), 0.025, ac_mat, bot)
 		var ma := Vector3(sd * 1.18, yg + 0.36, z0 + 9.3)
 		var tp := _project(Vector3(sd * 0.8, y0 - 0.5, z0 + 9.1), Vector3.DOWN, -0.02, hp)
 		_leg(k, g, tp, ma + Vector3(-sd * 0.14, 0, 0), 0.075)
@@ -840,8 +840,8 @@ static func _f16(k: VehicleModels, team: int) -> void:
 		# the main door hangs from the strake outboard of the well
 		var h0 := _project(Vector3(sd * 1.0, y0 - 0.5, z0 + 8.15), Vector3.DOWN, 0.0, hp)
 		var h1 := _project(Vector3(sd * 1.0, y0 - 0.5, z0 + 9.95), Vector3.DOWN, 0.0, hp)
-		_gear_door(k, g, h0, h1, h1 + Vector3(sd * 0.22, -0.62, 0), h0 + Vector3(sd * 0.22, -0.62, 0), 0.03, A, bot)
-		_decal(k, g, "f16_well" + L, _rect2(Vector2.ZERO, Vector2(1.8, 0.34)), Vector3(sd * 0.82, y0 - 0.3, z0 + 9.05), dn, Vector3(0, 0, 1), Color(0.3, 0.3, 0.3), 0.012, hp)
+		_gear_door(k, g, h0, h1, h1 + Vector3(sd * 0.22, -0.62, 0), h0 + Vector3(sd * 0.22, -0.62, 0), 0.03, ac_mat, bot)
+		_decal(k, g, "f16_well" + length, _rect2(Vector2.ZERO, Vector2(1.8, 0.34)), Vector3(sd * 0.82, y0 - 0.3, z0 + 9.05), dn, Vector3(0, 0, 1), Color(0.3, 0.3, 0.3), 0.012, hp)
 
 
 ## GBU-31(V)1 JDAM: a Mk 84 2,000 lb bomb (olive, yellow nose band) with
@@ -902,7 +902,7 @@ static func _bw_half(q: Array) -> Array:
 ## the bomb run. Two-tone dark ghost grey, low-visibility Navy markings.
 static func _blackwasp(k: VehicleModels, team: int) -> void:
 	var m := k.root
-	var A := "aircraft"
+	var ac_mat := "aircraft"
 	var top := Color(0.31, 0.33, 0.36) if team != 1 else Color(0.44, 0.41, 0.35)
 	var low := Color(0.4, 0.42, 0.45) if team != 1 else Color(0.52, 0.49, 0.42)
 	var dark := Color(0.22, 0.23, 0.25) if team != 1 else Color(0.3, 0.28, 0.24)
@@ -913,7 +913,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	# --- fuselage: [z, crown, shoulder x y, chine x y half-thickness, LEX
 	# underside corner x y, side wall foot x y, belly corner x y, keel]
 	var st := []
-	for q in [[-8.6, 0.01, 0.006, 0.008, 0.02, -0.02, 0.002, 0.016, -0.024, 0.012, -0.028, 0.004, -0.032, -0.033],
+	for q: Variant in [[-8.6, 0.01, 0.006, 0.008, 0.02, -0.02, 0.002, 0.016, -0.024, 0.012, -0.028, 0.004, -0.032, -0.033],
 			[-8.2, 0.12, 0.07, 0.1, 0.2, -0.04, 0.004, 0.16, -0.08, 0.12, -0.12, 0.05, -0.15, -0.155],
 			[-7.4, 0.33, 0.2, 0.28, 0.48, -0.06, 0.005, 0.39, -0.18, 0.3, -0.3, 0.12, -0.36, -0.37],
 			[-6.4, 0.5, 0.3, 0.43, 0.7, -0.06, 0.006, 0.575, -0.25, 0.45, -0.44, 0.18, -0.52, -0.53],
@@ -931,8 +931,8 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 		st.append([float(q[0]), _bw_half(q)])
 	var rows := _rows(st, 3)
 	var hp := ["hull", rows, y0]
-	_hull(k, m, "bw_up", rows, y0, A, top, 0, 3, 0, -1, 16.0)
-	_hull(k, m, "bw_lo", rows, y0, A, low, 3, 7, 0, -1, 16.0)
+	_hull(k, m, "bw_up", rows, y0, ac_mat, top, 0, 3, 0, -1, 16.0)
+	_hull(k, m, "bw_lo", rows, y0, ac_mat, low, 3, 7, 0, -1, 16.0)
 
 	# the F-22-style one-piece canopy, gold-coated, its sill frame
 	var cst := [[-5.7, y0 + 0.5, 0.1, 0.02, 0.04], [-5.3, y0 + 0.5, 0.33, 0.24, 0.04, 2.0], [-4.7, y0 + 0.5, 0.45, 0.5, 0.04, 2.1],
@@ -954,8 +954,8 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 		k._add(m, Res.sphere(0.22, 12), "cloth", Color(0.21, 0.23, 0.19), Vector3(0, y0 + 0.71, -3.66), Vector3.ZERO, Vector3(1.0, 0.92, 0.76))
 		k._add(m, Res.sphere(0.145, 14), "paint", Color(0.27, 0.29, 0.23), Vector3(0, y0 + 0.92, -3.71))
 		k._add(m, Res.sphere(0.134, 12), "glass", null, Vector3(0, y0 + 0.93, -3.77), Vector3.ZERO, Vector3(1.0, 0.60, 0.80))
-	VmPlane.stripe(k, m, "ft_bw_rail", cst, -5.65, -1.55, -0.05, 0.1, A, dark, 0.01, 4)
-	VmPlane.stripe(k, m, "ft_bw_railL", cst, -5.65, -1.55, PI - 0.1, PI + 0.05, A, dark, 0.01, 4)
+	VmPlane.stripe(k, m, "ft_bw_rail", cst, -5.65, -1.55, -0.05, 0.1, ac_mat, dark, 0.01, 4)
+	VmPlane.stripe(k, m, "ft_bw_railL", cst, -5.65, -1.55, PI - 0.1, PI + 0.05, ac_mat, dark, 0.01, 4)
 
 	# --- intakes and engine nacelles: caret mouths raked in two planes, the
 	# ducts turning round into the engines, the nozzles
@@ -965,17 +965,17 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	var nrows := _rows(ns, 2)
 	var lipz := [-3.35, -3.15, -3.0, -3.05, -3.25, -3.42, -3.6, -3.7, -3.8, -3.85, -3.7, -3.52]
 	for sd: float in [1.0, -1.0]:
-		var L := "L" if sd < 0.0 else ""
+		var length := "L" if sd < 0.0 else ""
 		var rings := []
-		if not _mc.has("ft_bw_nac" + L):
-			for r in nrows:
+		if not _mc.has("ft_bw_nac" + length):
+			for r: Variant in nrows:
 				rings.append(_loop(r[1], r[0], y0, sd))
-		_put(k, m, _skin(rings, "bw_nac" + L, 40.0), A, low)
+		_put(k, m, _skin(rings, "bw_nac" + length, 40.0), ac_mat, low)
 		var lip := PackedVector3Array()
 		for i in 12:
 			var v: Vector2 = nrows[0][1][i]
 			lip.append(Vector3(sd * v.x, y0 + v.y, lipz[i]))
-		_duct(k, m, "bw_in" + L, lip, _loop(nrows[0][1], nrows[0][0], y0, sd), 0.04, A, low, low.darkened(0.42), -1.0, 30.0)
+		_duct(k, m, "bw_in" + length, lip, _loop(nrows[0][1], nrows[0][0], y0, sd), 0.04, ac_mat, low, low.darkened(0.42), -1.0, 30.0)
 		# the nozzle: a hollow can, short sawtooth teeth round its lip, the
 		# flame holder deep inside
 		var nc := Vector3(sd * 0.66, y0 - 0.2, 6.4)
@@ -985,7 +985,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 			var a := TAU * float(i) / 24.0
 			nl.append(nc + Vector3(cos(a) * 0.43, sin(a) * 0.43, 0.66))
 			nb.append(nc + Vector3(cos(a) * 0.47, sin(a) * 0.47, 0.0))
-		_duct(k, m, "bw_noz" + L, nl, nb, 0.025, "gunmetal_w", top.darkened(0.3), Color(0.3, 0.27, 0.24), 1.0)
+		_duct(k, m, "bw_noz" + length, nl, nb, 0.025, "gunmetal_w", top.darkened(0.3), Color(0.3, 0.27, 0.24), 1.0)
 		_petals(k, m, "bw_teeth", nc + Vector3(0, 0, 0.62), 16, 0.433, 0.422, 0.2, 0.96, 0.3, 0.022, top.darkened(0.3))
 		_burner(k, m, nc + Vector3(0, 0, 0.02), 0.4)
 	VmPlane.glow(k, m, [Vector3(-0.66, y0 - 0.2, 7.45), Vector3(0.66, y0 - 0.2, 7.45)], 1.25)
@@ -993,15 +993,15 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	# --- wing: trapezoid, LE flaps, flaperons inboard, ailerons outboard
 	var ws := [[Vector3(1.4, y0 + 0.07, -1.635), 6.7, 0.3], [Vector3(1.75, y0 + 0.052, -1.341), 6.31, 0.29],
 		[Vector3(4.2, y0 - 0.076, 0.714), 3.62, 0.17], [Vector3(6.0, y0 - 0.17, 2.25), 1.62, 0.08], [Vector3(6.2, y0 - 0.18, 2.42), 1.4, 0.07]]
-	_surf(k, m, "bw_wing", ws, A, top, [[], [[0.1, 0.8], [0.12, 0.76]], [[0.12, 0.76], [0.14, 0.72]], [[0.14], [0.14]]], true, 28.0)
+	_surf(k, m, "bw_wing", ws, ac_mat, top, [[], [[0.1, 0.8], [0.12, 0.76]], [[0.12, 0.76], [0.14, 0.72]], [[0.14], [0.14]]], true, 28.0)
 	# diamond stabilators on the tail shelves
-	_surf(k, m, "bw_stab", [[Vector3(0.85, y0 + 0.0, 3.86), 3.55, 0.15], [Vector3(1.0, y0 + 0.0, 4.0), 3.4, 0.14], [Vector3(3.55, y0 - 0.02, 6.3), 0.85, 0.04]], A, top, [], true, 28.0)
+	_surf(k, m, "bw_stab", [[Vector3(0.85, y0 + 0.0, 3.86), 3.55, 0.15], [Vector3(1.0, y0 + 0.0, 4.0), 3.4, 0.14], [Vector3(3.55, y0 - 0.02, 6.3), 0.85, 0.04]], ac_mat, top, [], true, 28.0)
 	# twin fins canted 22 degrees out, rudders
 	var cv := Vector3(sin(deg_to_rad(22.0)), cos(deg_to_rad(22.0)), 0)
 	var fr := Vector3(1.0, y0 + 0.42, 1.4)
 	var fin := [[fr - cv * 0.25 + Vector3(0, 0, -0.1), 3.3, 0.16], [fr, 3.1, 0.15], [fr + cv * 2.1 + Vector3(0, 0, 2.1 * 0.78), 1.55, 0.07],
 		[fr + cv * 2.6 + Vector3(0, 0, 2.6 * 0.78), 1.15, 0.05]]
-	_surf(k, m, "bw_fin", fin, A, top, [[], [[0.72], [0.66]], []], true, 28.0)
+	_surf(k, m, "bw_fin", fin, ac_mat, top, [[], [[0.72], [0.66]], []], true, 28.0)
 
 	# --- details: the gun port in the right LEX, the EOTS window under the
 	# nose, the tail hook, antennas, lights
@@ -1013,7 +1013,7 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	k.mg_tip = k._tip(m, gun + Vector3(0, 0.02, -0.25))
 	k.gun_tip = k.mg_tip
 	var eo := []
-	for q in [[-6.75, 0.02, 0.02], [-6.6, 0.15, 0.1], [-6.15, 0.14, 0.09], [-5.98, 0.02, 0.02]]:
+	for q: Variant in [[-6.75, 0.02, 0.02], [-6.6, 0.15, 0.1], [-6.15, 0.14, 0.09], [-5.98, 0.02, 0.02]]:
 		var ring := PackedVector3Array()
 		for i in 6:
 			var a := TAU * float(i) / 6.0
@@ -1087,28 +1087,28 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	var pn := Vector3(0.73, 0.68, 0)
 	_lines(k, m, "bw_probe", _outline([Vector3(0.36, y0 + 0.3, -6.3), Vector3(0.6, y0 + 0.12, -6.3), Vector3(0.66, y0 + 0.08, -5.2), Vector3(0.42, y0 + 0.28, -5.2)], pn), 0.014, line, hp)
 	for sd: float in [1.0, -1.0]:
-		for q in [[-7.05, 0.22, 0.75], [-6.9, 0.32, -0.6]]:
+		for q: Variant in [[-7.05, 0.22, 0.75], [-6.9, 0.32, -0.6]]:
 			var an := Vector3(sd * absf(float(q[2])), signf(float(q[2])) * 0.6, 0)
 			_decal(k, m, "bw_ads%d%s" % [int(float(q[0]) * -100.0), "L" if sd < 0.0 else ""], _circle2(0.025, 8), Vector3(sd * float(q[1]), y0 + 0.05 * signf(float(q[2])), float(q[0])), an, Vector3(0, 0, 1), Color(0.15, 0.15, 0.15), 0.005, hp)
 	# radar-absorbent dark caps on the fin tips
 	var ta: Vector3 = fr + cv * 2.45 + Vector3(0, 0, 2.45 * 0.78 - 0.006)
 	var tb: Vector3 = fr + cv * 2.62 + Vector3(0, 0, 2.62 * 0.78 - 0.006)
-	_surf(k, m, "bw_fintip", [[ta, 1.282, 0.07], [tb, 1.15, 0.06]], A, dark, [], true, 28.0)
+	_surf(k, m, "bw_fintip", [[ta, 1.282, 0.07], [tb, 1.15, 0.06]], ac_mat, dark, [], true, 28.0)
 
 	# --- markings: low-visibility Navy star-and-bar, the air wing's tail
 	# code, the modex on the nose
 	for sd: float in [1.0, -1.0]:
-		var L := "L" if sd < 0.0 else ""
-		_insignia(k, m, "bw_ins" + L, Vector3(sd * 1.244, y0 - 0.34, 0.3), Vector3(sd * 0.969, -0.247, 0), Vector3(0, 0, -sd), 0.2, team, dark, low)
+		var length := "L" if sd < 0.0 else ""
+		_insignia(k, m, "bw_ins" + length, Vector3(sd * 1.244, y0 - 0.34, 0.3), Vector3(sd * 0.969, -0.247, 0), Vector3(0, 0, -sd), 0.2, team, dark, low)
 		if team == 0:
 			var fp := ["surf", fin if sd > 0.0 else _msecs(fin)]
 			var fn := Vector3(sd * cv.y, -cv.x, 0)
 			var to := Vector3(sd * (fr.x + cv.x * 0.62), fr.y + cv.y * 0.62, 3.15)
-			_text(k, m, "bw_tc" + L, "NH", to, fn, Vector3(0, 0, -sd), 0.4, dark, fp)
-			_text(k, m, "bw_mx" + L, "1" + VmPlane.number(k, "00", 2, 1, 9), Vector3(sd * 0.6, y0 + 0.18, -5.0), Vector3(sd * 0.73, 0.68, 0), Vector3(0, 0, -sd), 0.2, dark, hp)
+			_text(k, m, "bw_tc" + length, "NH", to, fn, Vector3(0, 0, -sd), 0.4, dark, fp)
+			_text(k, m, "bw_mx" + length, "1" + VmPlane.number(k, "00", 2, 1, 9), Vector3(sd * 0.6, y0 + 0.18, -5.0), Vector3(sd * 0.73, 0.68, 0), Vector3(0, 0, -sd), 0.2, dark, hp)
 	var iw := VmPlane.surf_at(ws, 3.6)
 	var ile: Vector3 = iw[0]
-	for sd in ([-1.0, 1.0] if team == 1 else [-1.0]):
+	for sd: Variant in ([-1.0, 1.0] if team == 1 else [-1.0]):
 		_insignia(k, m, "bw_wins", Vector3(sd * 3.6, ile.y, ile.z + float(iw[1]) * 0.45), Vector3.UP, Vector3.RIGHT, 0.32, team, dark, top, ["surf", _msecs(ws) if sd < 0.0 else ws])
 		_insignia(k, m, "bw_wins2", Vector3(-sd * 3.6, ile.y, ile.z + float(iw[1]) * 0.45), Vector3.DOWN, Vector3.LEFT, 0.32, team, dark, low, ["surf", ws if sd < 0.0 else _msecs(ws)])
 	VmPlane.wing_marks(k, m, team, ws, 5.0, 0.45)
@@ -1125,15 +1125,15 @@ static func _blackwasp(k: VehicleModels, team: int) -> void:
 	VmPlane.rod(k, g, na + Vector3(0, 0.25, -0.1), Vector3(0, yg + 0.12, -5.85), 0.03, "paint", WHITE, 6)
 	VmPlane.rod(k, g, _project(Vector3(0, y0, -4.45), Vector3.DOWN, -0.02, hp), na + Vector3(0, 0.75, 0.05), 0.04, "paint", WHITE, 6)
 	for sd: float in [1.0, -1.0]:
-		var L := "L" if sd < 0.0 else ""
+		var length := "L" if sd < 0.0 else ""
 		var d0 := _project(Vector3(sd * 0.19, y0, -5.85), Vector3.DOWN, 0.0, hp)
 		var d1 := _project(Vector3(sd * 0.19, y0, -4.45), Vector3.DOWN, 0.0, hp)
-		_gear_door(k, g, d0, d1, d1 + Vector3(sd * 0.04, -0.5, 0), d0 + Vector3(sd * 0.04, -0.5, 0), 0.025, A, low)
+		_gear_door(k, g, d0, d1, d1 + Vector3(sd * 0.04, -0.5, 0), d0 + Vector3(sd * 0.04, -0.5, 0), 0.025, ac_mat, low)
 		var ma := Vector3(sd * 1.45, yg + 0.38, 0.9)
 		_leg(k, g, Vector3(sd * 0.95, yb - 0.005, 0.4), ma + Vector3(-sd * 0.16, 0, 0), 0.085)
 		VmPlane.rod(k, g, Vector3(sd * 0.75, yb - 0.005, -0.2), ma + Vector3(-sd * 0.14, 0.55, -0.05), 0.04, "paint", WHITE, 6)
 		_awheel(k, g, ma, 0.38, 0.26)
 		_gear_door(k, g, Vector3(sd * 0.64, yb - 0.01, -0.35), Vector3(sd * 0.64, yb - 0.01, 1.35),
-			Vector3(sd * 0.58, yb - 0.62, 1.3), Vector3(sd * 0.58, yb - 0.62, -0.3), 0.03, A, low)
-		_decal(k, g, "bw_well" + L, _rect2(Vector2.ZERO, Vector2(0.46, 1.7)), Vector3(sd * 0.88, y0 - 0.68, 0.5), Vector3.DOWN, Vector3(1, 0, 0), Color(0.3, 0.3, 0.3), 0.012)
+			Vector3(sd * 0.58, yb - 0.62, 1.3), Vector3(sd * 0.58, yb - 0.62, -0.3), 0.03, ac_mat, low)
+		_decal(k, g, "bw_well" + length, _rect2(Vector2.ZERO, Vector2(0.46, 1.7)), Vector3(sd * 0.88, y0 - 0.68, 0.5), Vector3.DOWN, Vector3(1, 0, 0), Color(0.3, 0.3, 0.3), 0.012)
 	_decal(k, g, "bw_nwell", _rect2(Vector2.ZERO, Vector2(0.36, 1.4)), Vector3(0, y0, -5.15), Vector3.DOWN, Vector3(1, 0, 0), Color(0.3, 0.3, 0.3), 0.012, hp)

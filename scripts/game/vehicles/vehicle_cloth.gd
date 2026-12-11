@@ -96,7 +96,7 @@ static func load_cover(k: VehicleModels, base: Vector3, size: Vector3, col := Co
 		for j in rim.size() - 1:
 			VehicleEquipment._rod(k, k.root, base + rim[j], base + rim[j + 1], 0.009, mat, col.darkened(0.16), 6, false, 3)
 	var last := rings[0].size() - 1
-	for side in [0, last]:
+	for side: Variant in [0, last]:
 		VehicleEquipment._rod(k, k.root, base + rings[0][side], base + rings[24][side], 0.009, mat, col.darkened(0.16), 6, false, 3)
 	# (a wreck's lashings stay the round cords they always were)
 	for index in lashings:

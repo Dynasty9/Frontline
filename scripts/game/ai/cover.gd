@@ -72,7 +72,7 @@ static func pen_class(w: Dictionary) -> int:
 	return 0
 
 
-static func mat_of(st) -> int:
+static func mat_of(st: Variant) -> int:
 	match String(st.skind):
 		"low_wall":
 			return SOFT if st.variant % 3 == 1 else HARD  # a hedge, or stone / brick
@@ -90,7 +90,7 @@ static func mat_of(st) -> int:
 
 
 ## Fills st.anc_* with the fighting positions round its parts.
-static func build(st) -> void:
+static func build(st: Variant) -> void:
 	st.anc_p = PackedVector3Array()
 	st.anc_n = PackedVector3Array()
 	st.anc_h = PackedFloat32Array()
@@ -101,7 +101,7 @@ static func build(st) -> void:
 		_trench(st)
 		return
 	var b := Basis(Vector3.UP, st.yaw)
-	for p in st.parts:
+	for p: Variant in st.parts:
 		if not p.cover or not p.col:
 			continue
 		var s: Vector3 = p.s
@@ -172,7 +172,7 @@ static func build(st) -> void:
 					_add(st, st.position + b * (base + pr * (nl * (hd + off) + tl * t)), wn, top, OVER)
 
 
-static func _add(st, wp: Vector3, n: Vector3, h: float, kind: int) -> void:
+static func _add(st: Variant, wp: Vector3, n: Vector3, h: float, kind: int) -> void:
 	wp.y = 0.0
 	if not Defs.in_map(wp, 2.0) or st._inside_any_part(wp):
 		return
@@ -184,18 +184,18 @@ static func _add(st, wp: Vector3, n: Vector3, h: float, kind: int) -> void:
 
 ## Down in a trench a man stands on the fire step against whichever wall
 ## faces the enemy, rifle over the parapet: a row of positions along each wall.
-static func _trench(st) -> void:
+static func _trench(st: Variant) -> void:
 	var sg := TrenchNet.seg_of(st)
 	var a := Defs.flat(sg[0])
 	var ab := Defs.flat(sg[1]) - a
-	var L := ab.length()
-	if L < 0.5:
+	var span := ab.length()
+	if span < 0.5:
 		return
-	var dir := ab / L
+	var dir := ab / span
 	var side := Vector3(-dir.z, 0, dir.x)
-	var n := maxi(1, int(L / SPACING))
+	var n := maxi(1, int(span / SPACING))
 	for k in n:
-		var c := a + dir * ((float(k) + 0.5) / n * L)
+		var c := a + dir * ((float(k) + 0.5) / n * span)
 		for s: float in [-1.0, 1.0]:
 			var wp: Vector3 = c + side * s * (TrenchNet.HALF_W - 0.34)
 			if TrenchNet.inside(st, wp + side * s * 0.5):
@@ -209,11 +209,11 @@ static func _trench(st) -> void:
 ## Can a man get to this spot? Fighting positions sit half a metre off a
 ## wall, often inside a nav cell padded out by it; the path finishes those
 ## with a short direct step (see Nav.find_path), so a free cell close by is enough.
-static func reachable(world, p: Vector3) -> bool:
+static func reachable(world: Variant, p: Vector3) -> bool:
 	return world.nav.walkable(p) or Defs.flat(world.nav.nearest_walkable(p) - p).length() < 1.6
 
 
-static func _blocked_near(world, from: Vector3, to: Vector3) -> bool:
+static func _blocked_near(world: Variant, from: Vector3, to: Vector3) -> bool:
 	var r: Dictionary = world.combat.ray(from, to)
 	return not r.is_empty() and from.distance_to(r.position) < 3.5
 
@@ -221,7 +221,7 @@ static func _blocked_near(world, from: Vector3, to: Vector3) -> bool:
 ## How anchor i of st serves against the threats (enemy eye points): {} if it
 ## gives no protection from any of them. "fire" is whether he can shoot back
 ## from it (over the top or round the edge) at at least one of them.
-static func evaluate(world, st, i: int, threats: Array, prone := false) -> Dictionary:
+static func evaluate(world: Variant, st: Variant, i: int, threats: Array, prone := false) -> Dictionary:
 	var p: Vector3 = st.anc_p[i]
 	var n: Vector3 = st.anc_n[i]
 	var h: float = st.anc_h[i]
@@ -237,7 +237,7 @@ static func evaluate(world, st, i: int, threats: Array, prone := false) -> Dicti
 	var prot := 0
 	var fire := 0
 	var td := Vector3.ZERO
-	for th in threats:
+	for th: Variant in threats:
 		var to := Defs.flat(th - p)
 		if to.length() < 0.5:
 			continue
@@ -267,7 +267,7 @@ static func evaluate(world, st, i: int, threats: Array, prone := false) -> Dicti
 		"mat": anchor_mat(st, i), "st": st, "ai": i}
 
 
-static func anchor_mat(st, i: int) -> int:
+static func anchor_mat(st: Variant, i: int) -> int:
 	# A pace back, less of the man is sheltered from flanks and near misses.
 	return maxi(SOFT, mat_of(st) - 1) if st.anc_k[i] == STACK else mat_of(st)
 
@@ -275,13 +275,13 @@ static func anchor_mat(st, i: int) -> int:
 ## The best anchor within r of p to fight from against a threat at `from`,
 ## as [pos, terrain cover level, info] - or [] if none faces that way.
 ## Shared by the server's formation slots and the client's move preview.
-static func best_near(world, p: Vector3, r: float, from: Vector3, taken: Array, group_center := Vector3.INF, group_radius := 0.0, search: Dictionary = {}) -> Array:
+static func best_near(world: Variant, p: Vector3, r: float, from: Vector3, taken: Array, group_center := Vector3.INF, group_radius := 0.0, search: Dictionary = {}) -> Array:
 	var best := []
 	var bs := -1e9
-	for st in world.structures_near(p, r + 2.0):
+	for st: Variant in world.structures_near(p, r + 2.0):
 		if not st.provides_cover():
 			continue
-		for i in st.anc_p.size():
+		for i: Variant in st.anc_p.size():
 			var m := anchor_mat(st, i)
 			var q: Vector3 = st.anc_p[i]
 			var d := Defs.flat(q - p).length()
@@ -298,7 +298,7 @@ static func best_near(world, p: Vector3, r: float, from: Vector3, taken: Array, 
 				sc -= 2.5
 			elif k == OVER and stance(st.anc_h[i]) == PRONE:
 				sc -= 0.5
-			for occupied in world.terrain.occupied_count(q, 1.15, taken, search):
+			for occupied: Variant in world.terrain.occupied_count(q, 1.15, taken, search):
 				sc -= 100.0 if group_center != Vector3.INF else 6.0
 			if sc > bs:
 				bs = sc

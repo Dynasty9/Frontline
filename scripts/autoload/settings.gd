@@ -133,11 +133,11 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(apply_ui_scale)
 
 
-func get_v(key: String):
+func get_v(key: String) -> Variant:
 	return v.get(key)
 
 
-func set_v(key: String, value) -> void:
+func set_v(key: String, value: Variant) -> void:
 	v[key] = value
 	if PRESETS.has(preset) and PRESETS[preset].has(key) and PRESETS[preset][key] != value:
 		preset = "custom"
@@ -152,7 +152,7 @@ func apply_preset(p: String, persist := true) -> void:
 	if not PRESETS.has(p):
 		return
 	preset = p
-	for k in PRESETS[p]:
+	for k: Variant in PRESETS[p]:
 		v[k] = PRESETS[p][k]
 	v.light_probes = mini(int(PROBE_PRESETS.get(p, 2)), 1) if OS.has_feature("web") else int(PROBE_PRESETS.get(p, 2))
 	if persist:
@@ -310,7 +310,7 @@ func metalfx() -> bool:
 ## decibels, so its travel feels even: halfway sounds about half as loud
 ## (a straight line would stay loud until the very end).
 func _apply_audio() -> void:
-	for k in VOLUME_BUS:
+	for k: Variant in VOLUME_BUS:
 		var bi := AudioServer.get_bus_index(VOLUME_BUS[k])
 		if bi < 0:
 			continue
@@ -460,7 +460,7 @@ func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("main", "preset", preset)
 	cf.set_value("main", "cfg_version", 3)
-	for k in v:
+	for k: Variant in v:
 		cf.set_value("main", k, v[k])
 	cf.save(PATH)
 
@@ -470,7 +470,7 @@ func _load(path := PATH) -> void:
 	if cf.load(path) != OK:
 		return
 	preset = String(cf.get_value("main", "preset", preset))
-	for k in v:
+	for k: Variant in v:
 		v[k] = cf.get_value("main", k, v[k])
 	# settings from before there was a tutorial belong to someone who has
 	# been playing: he isn't stopped at the menu to be offered one

@@ -189,10 +189,10 @@ func request_rebuild(delay := 1.0) -> void:
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if atmo.world:
-		atmo.world.vp("grass", _t0)
+		atmo.world.vp("grass", t0)
 
 
 func _view_process(dt: float) -> void:
@@ -336,7 +336,7 @@ func _stream(pos: Vector3) -> void:
 	_bounds.clear()
 	for key: Vector2i in _built.keys():
 		if absi(key.x - center.x) > REACH + 2 or absi(key.y - center.y) > REACH + 2:
-			for node in _built[key]:
+			for node: Variant in _built[key]:
 				node.queue_free()
 			_built.erase(key)
 	for key: Vector2i in _stale.keys():
@@ -462,8 +462,8 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 
 func _clear() -> void:
 	_bounds.clear()
-	for k in _built:
-		for node in _built[k]:
+	for k: Variant in _built:
+		for node: Variant in _built[k]:
 			node.hide()
 			node.queue_free()
 	_built.clear()
@@ -525,7 +525,7 @@ func _blocked_job() -> BlockedJob:
 					j.boxes.append([Vector2(at.x, at.z), pit[1], float(st.yaw)])
 			j.boxes.append([Vector2(st.position.x, st.position.z), cleared, float(st.yaw)])
 	# sidewalks, squares, gardens and the like
-	for e in w.decor:
+	for e: Variant in w.decor:
 		if not String(e[0]) in ["walk", "walk_corner", "walk_crossing", "pave", "junction", "soft", "lot_pave", "drive", "path", "garden", "yard", "street_wide"]:
 			continue
 		var s3: Vector3 = e[3][0] if e[0] == "walk_crossing" else e[3]
@@ -552,7 +552,7 @@ func _blocked_job() -> BlockedJob:
 ## few metres in from it and on past its ends. The walls of one line (on the
 ## same 45 degree heading, within a few metres of one another) make one track,
 ## on the side picked from where the line is.
-static func field_tracks(w, roads: Array = []) -> Array:
+static func field_tracks(w: Variant, roads: Array = []) -> Array:
 	return lay_field_tracks(field_walls(w), _town_of(w), roads)
 
 
@@ -663,9 +663,9 @@ static func lay_field_tracks(walls: Dictionary, town: Rect2, roads: Array) -> Ar
 ## where there's no base near; where the base is too near for a track, just
 ## the way and the length (x, z) of the paths men have worn on foot from the
 ## pad's edge to it.
-static func _pad_track(w, pad) -> PackedVector3Array:
-	var base = null
-	for st in w.structures_near(pad.position, 90.0):
+static func _pad_track(w: Variant, pad: Variant) -> PackedVector3Array:
+	var base: Variant = null
+	for st: Variant in w.structures_near(pad.position, 90.0):
 		if st.team == pad.team and st.skind in [StructureKind.FOB, StructureKind.DEPOT] and not st.gone:
 			if base == null or Defs.flat(st.position - pad.position).length() < Defs.flat(base.position - pad.position).length():
 				base = st
@@ -803,7 +803,7 @@ class BlockedJob:
 
 	func run() -> void:
 		blocked.resize(MapDims.N * MapDims.N)
-		for b in boxes:
+		for b: Variant in boxes:
 			var c: Vector2 = b[0]
 			var h: Vector2 = b[1]
 			var yaw: float = b[2]
@@ -827,7 +827,7 @@ class BlockedJob:
 			while i >= 0:
 				blocked[i] = 1
 				i = riprap.find(1, i + 1)
-		for poly in roads:
+		for poly: Variant in roads:
 			var pts: PackedVector3Array = poly
 			for i in range(pts.size() - 1):
 				var a := pts[i]
@@ -971,7 +971,7 @@ static func road_field(polys: Array, size: int, gravel := [], square := false) -
 	field.resize(size * size * 2)
 	var half := float(size) * 0.5
 	var factor := float(size) / MapDims.SIZE
-	for poly in polys + gravel:
+	for poly: Variant in polys + gravel:
 		var kind := 255 if gravel.has(poly) else 0
 		var pts: PackedVector3Array = poly
 		for i in pts.size() - 1:

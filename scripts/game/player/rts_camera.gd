@@ -170,6 +170,50 @@ func shake(amount: float, delay := 0.0) -> void:
 	_shake = minf(1.2, _shake + amount)
 
 
+## A heavy burst close by hits the view once, hard, before it rocks: the
+## blast wave arriving. The view is knocked down and away from the burst and
+## springs back within a third of a second (a stiff spring, well damped).
+## `amount` ~ metres of knock at the default height; `delay` (s) lets it
+## arrive with the bang rather than the flash.
+var _knock := Vector2.ZERO
+var _knock_v := Vector2.ZERO
+var _knocks: Array = []  # [when, impulse] not yet arrived
+
+
+func kick(from: Vector3, amount: float, delay := 0.0) -> void:
+	var away := focus_pos - from
+	away.y = 0.0
+	var right := cam.global_basis.x if cam else Vector3.RIGHT
+	right.y = 0.0
+	var side := 0.0
+	if away.length() > 0.1 and right.length() > 0.01:
+		side = clampf(away.normalized().dot(right.normalized()), -1.0, 1.0)
+	var impulse := Vector2(side * 0.6, -1.0) * amount * 9.0
+	if delay > 0.02:
+		_knocks.append([_shake_clock + delay, impulse])
+	else:
+		_knock_v += impulse
+
+
+func _tick_knock(dt: float) -> void:
+	for i in range(_knocks.size() - 1, -1, -1):
+		if float(_knocks[i][0]) <= _shake_clock:
+			_knock_v += _knocks[i][1] as Vector2
+			_knocks.remove_at(i)
+	if _knock == Vector2.ZERO and _knock_v == Vector2.ZERO:
+		return
+	# (in small steps: the spring is stiff, and a slow frame mustn't fling it)
+	var steps := clampi(ceili(dt / 0.008), 1, 8)
+	var h := dt / float(steps)
+	for i in steps:
+		_knock_v += (-_knock * 170.0 - _knock_v * 17.0) * h
+		_knock += _knock_v * h
+	_knock = _knock.limit_length(1.2)
+	if _knock.length() < 0.001 and _knock_v.length() < 0.01:
+		_knock = Vector2.ZERO
+		_knock_v = Vector2.ZERO
+
+
 ## The view's shake this frame: sideways, up and roll (radians), from smooth
 ## noise scaled by trauma squared. Zoomed out it moves further, so a jolt reads
 ## the same on screen at any height.
@@ -336,7 +380,7 @@ func toggle_shadow(peer: int) -> void:
 	if shadow == peer:
 		stop_shadow()
 		return
-	var p = world.coop.peers.get(peer) if world.coop else null
+	var p: Variant = world.coop.peers.get(peer) if world.coop else null
 	if p == null:
 		return
 	stop_follow()
@@ -380,7 +424,7 @@ var _suspended := []  # [processing, taking input] as photo mode found them
 
 
 func suspend(on: bool) -> void:
-	if on == not _suspended.is_empty():
+	if on == (not _suspended.is_empty()):
 		return
 	if on:
 		_suspended = [is_processing(), is_processing_unhandled_input()]
@@ -390,6 +434,9 @@ func suspend(on: bool) -> void:
 		_vel = Vector2.ZERO
 		_shake = 0.0
 		_kicks.clear()
+		_knocks.clear()
+		_knock = Vector2.ZERO
+		_knock_v = Vector2.ZERO
 		return
 	set_process(bool(_suspended[0]))
 	set_process_unhandled_input(bool(_suspended[1]))
@@ -409,10 +456,10 @@ func _clamp_map(p: Vector3) -> Vector3:
 
 
 func _process(_scaled_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_scaled_dt)
 	if world:
-		world.vp("camera", _t0)
+		world.vp("camera", t0)
 
 
 func _view_process(scaled_dt: float) -> void:
@@ -483,7 +530,7 @@ func _view_process(scaled_dt: float) -> void:
 		if follow:
 			focus_pos = focus_pos.lerp(_follow_at, 1.0 - exp(-dt * 3.5))
 	if shadow != 0:
-		var sp = world.coop.peers.get(shadow) if world.coop else null
+		var sp: Variant = world.coop.peers.get(shadow) if world.coop else null
 		if sp == null:
 			stop_shadow()
 		else:
@@ -504,6 +551,7 @@ func _view_process(scaled_dt: float) -> void:
 				_shake = minf(1.2, _shake + _kicks[i].y)
 				_kicks.remove_at(i)
 	_shake = maxf(0.0, _shake - dt * 1.6)
+	_tick_knock(dt)
 	_apply()
 	if _zoom_anchor != Vector3.INF:
 		# keep the spot that was under the cursor there while the zoom eases in
@@ -631,9 +679,9 @@ func _apply() -> void:
 	var jolt := _shake_offsets()
 	# (a metre of jolt at the default height, more when zoomed out, so it shows)
 	var reach := 1.6 * clampf(dist / 55.0, 0.4, 2.5)  # (the noise swings about ±0.5)
-	cam.h_offset = jolt.x * reach
-	cam.v_offset = jolt.y * reach
-	cam.rotation.z = jolt.z * 0.05
+	cam.h_offset = (jolt.x + _knock.x) * reach
+	cam.v_offset = (jolt.y + _knock.y) * reach
+	cam.rotation.z = jolt.z * 0.05 + _knock.x * 0.02
 
 
 func _unhandled_input(ev: InputEvent) -> void:

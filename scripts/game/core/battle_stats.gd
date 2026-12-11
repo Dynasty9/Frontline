@@ -110,6 +110,20 @@ func add(owner: int, team: int, field: String, n := 1.0) -> void:
 		r[field] += n
 
 
+## A side's loss of a man, vehicle or building: counted under `field`, and
+## what it cost added to the value it has lost.
+func _loss(owner: int, team: int, field: String, val: float) -> void:
+	add(owner, team, field)
+	add(owner, team, "val_lost", val)
+
+
+## The other side of a loss: the player who caused it scores it under
+## `field`, and its value under what they've destroyed.
+func _score(owner: int, team: int, field: String, val: float) -> void:
+	add(owner, team, field)
+	add(owner, team, "val_killed", val)
+
+
 func _unit_add(key: String, field: String, n := 1) -> void:
 	if units.has(key):
 		units[key][field] = int(units[key][field]) + n
@@ -196,8 +210,7 @@ func soldier_died(s: Soldier) -> void:
 	if s.life == Soldier.Life.CAPTIVE or s.team < 0 or s.is_bearer():
 		return
 	var val := man_value(s)
-	add(s.owner_peer, s.team, "lost")
-	add(s.owner_peer, s.team, "val_lost", val)
+	_loss(s.owner_peer, s.team, "lost", val)
 	if s.sid != 0:
 		_unit_add("s%d" % s.sid, "lost")
 	if heroes.has(s.eid):
@@ -205,8 +218,7 @@ func soldier_died(s: Soldier) -> void:
 	var w: Array = s.hit_by
 	if w.is_empty():
 		return
-	add(int(w[0]), int(w[1]), "kills")
-	add(int(w[0]), int(w[1]), "val_killed", val)
+	_score(int(w[0]), int(w[1]), "kills", val)
 	_unit_add(String(w[2]), "kills")
 	_hero(w, "kills")
 
@@ -233,12 +245,10 @@ func revived(s: Soldier) -> void:
 
 func prisoner(p: Soldier, captor: Soldier) -> void:
 	var val := man_value(p)
-	add(p.owner_peer, p.team, "captured")
-	add(p.owner_peer, p.team, "val_lost", val)
+	_loss(p.owner_peer, p.team, "captured", val)
 	if p.sid != 0:
 		_unit_add("s%d" % p.sid, "lost")
-	add(captor.owner_peer, captor.team, "prisoners")
-	add(captor.owner_peer, captor.team, "val_killed", val)
+	_score(captor.owner_peer, captor.team, "prisoners", val)
 
 
 ## What a man cost: his squad's price shared between its members.
@@ -262,8 +272,7 @@ func vehicle_destroyed(v: Vehicle) -> void:
 	if v.team < 0 or v.team > 1:
 		return
 	var val := float(v.vdef.get("cost", 0))
-	add(v.owner_peer, v.team, "veh_lost")
-	add(v.owner_peer, v.team, "val_lost", val)
+	_loss(v.owner_peer, v.team, "veh_lost", val)
 	var u: Dictionary = units.get("v%d" % v.eid, {})
 	if not u.is_empty():
 		u.t1 = world.time
@@ -272,8 +281,7 @@ func vehicle_destroyed(v: Vehicle) -> void:
 	var w: Array = v.hit_by
 	if w.is_empty():
 		return
-	add(int(w[0]), int(w[1]), "veh_kills")
-	add(int(w[0]), int(w[1]), "val_killed", val)
+	_score(int(w[0]), int(w[1]), "veh_kills", val)
 	_unit_add(String(w[2]), "veh_kills")
 	_hero(w, "veh")
 
@@ -294,15 +302,13 @@ func building_destroyed(st: Structure) -> void:
 	if st.team < 0 or st.team > 1:
 		return
 	var val := float(Defs.BUILDINGS.get(st.skind, {}).get("cost", 0))
-	add(st.owner_peer, st.team, "bld_lost")
-	add(st.owner_peer, st.team, "val_lost", val)
+	_loss(st.owner_peer, st.team, "bld_lost", val)
 	if st.skind == StructureKind.FOB:
 		_event(st.team, "fob", "FOB %s wrecked" % st.sname)
 	var w: Array = st.hit_by
 	if w.is_empty():
 		return
-	add(int(w[0]), int(w[1]), "bld_kills")
-	add(int(w[0]), int(w[1]), "val_killed", val)
+	_score(int(w[0]), int(w[1]), "bld_kills", val)
 
 
 func built(st: Structure) -> void:

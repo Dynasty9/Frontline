@@ -190,7 +190,7 @@ static func ladder(k: VehicleModels, parent: Node3D, bottom: Vector3, width: flo
 		var lo := Vector3(side * width * 0.45, -0.06, depth * 0.32)
 		var hi := lo + Vector3(0, (count - 1) * pitch + 0.24, 0)
 		beam(k, mount, lo, hi, 0.025, 0.035, mat, col)
-		for at in [lo, hi]:
+		for at: Variant in [lo, hi]:
 			tube(k, mount, at, at + Vector3(0, 0, depth * 0.3), 0.018, mat, col, 6, false)
 	k._fold(mount)
 

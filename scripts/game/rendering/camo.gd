@@ -87,10 +87,10 @@ static func cloth_preset(name: String) -> Dictionary:
 ## One pattern from a weighted list, or "" for plain cloth.
 static func pick(table: Array, rng: RandomNumberGenerator) -> String:
 	var total := 0
-	for e in table:
+	for e: Variant in table:
 		total += int(e[1])
 	var r := rng.randi() % total
-	for e in table:
+	for e: Variant in table:
 		r -= int(e[1])
 		if r < 0:
 			return String(e[0])

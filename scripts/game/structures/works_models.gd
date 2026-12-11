@@ -38,23 +38,23 @@ const OWN_KINDS := ["wire", "tank_trap", "mines", "concrete_wall", "hesco", "bar
 
 ## Builds the model of a work into `model`. Returns the nodes to leave out of
 ## the static merge (meshes shared between every copy). Sandbags go into
-## `bags` (see Structure._bag_walls).
-static func build(st, model: Node3D, rng: RandomNumberGenerator, bags: Array) -> Array:
+## `bags` (see SandbagWalls.lay).
+static func build(st: Variant, model: Node3D, rng: RandomNumberGenerator, bags: Array) -> Array:
 	var rebel: bool = st.team == 1
-	var L: float = st.size.x
+	var length: float = st.size.x
 	match String(st.skind):
 		"wire":
-			return _wire(model, L, rebel, rng)
+			return _wire(model, length, rebel, rng)
 		"tank_trap":
 			_hedgehog(model, rebel, rng)
 		"mines":
 			_minefield(model, rebel, rng)
 		"concrete_wall":
-			_twalls(model, L, rng)
+			_twalls(model, length, rng)
 		"hesco":
-			_hesco(model, L, rng)
+			_hesco(model, length, rng)
 		"barricade":
-			_barricade(model, L, rng, bags)
+			_barricade(model, length, rng, bags)
 		"ammo_cache":
 			_ammo_cache(model, rebel, rng, bags)
 		"camo_net":
@@ -146,8 +146,8 @@ static func pit_floor(model: Node3D, r: float) -> void:
 ## `half` from its middle, `h` high (up to the slits) and running out `depth`
 ## from the wall, rounded over and dying away at the corners. `all_sides`:
 ## round the back too, either side of the door.
-static func berms(model: Node3D, half: float, h: float, depth: float, all_sides: bool, structure = null) -> void:
-	var terrain_world = null
+static func berms(model: Node3D, half: float, h: float, depth: float, all_sides: bool, structure: Variant = null) -> void:
+	var terrain_world: Variant = null
 	if structure != null and structure.world != null and not structure.world.terrain.landform.heights.is_empty():
 		terrain_world = structure.world
 	var foundation := Transform3D(Basis(Vector3.UP, structure.yaw), structure.position) if structure != null else Transform3D.IDENTITY
@@ -156,21 +156,21 @@ static func berms(model: Node3D, half: float, h: float, depth: float, all_sides:
 
 
 ## Furnish only ground that remains outside the combined excavation.
-static func trench_backed(st, local_point: Vector3, half_span := 0.0) -> bool:
+static func trench_backed(st: Variant, local_point: Vector3, half_span := 0.0) -> bool:
 	if st.world == null:
 		return true
 	var basis := Basis(Vector3.UP, st.yaw)
-	for offset in [-half_span, 0.0, half_span]:
+	for offset: Variant in [-half_span, 0.0, half_span]:
 		var point: Vector3 = st.position + basis * (local_point + Vector3.RIGHT * offset)
 		# Clear the whole joining footprint when digging starts, including its shallow ramps.
-		for other in st.world._trenches_at(point):
+		for other: Variant in st.world._trenches_at(point):
 			if other != st and not other.gone and other.trench_depth() > 0.15 and TrenchNet.inside(other, point):
 				return false
 	return true
 
 
 ## Boards hold loose soil behind the posts; gaps leave intact clay cuts exposed.
-static func trench_shoring(st, parent: Node3D, rng: RandomNumberGenerator) -> void:
+static func trench_shoring(st: Variant, parent: Node3D, rng: RandomNumberGenerator) -> void:
 	var count := maxi(1, floori(st.size.x / 1.8))
 	var basis := Basis(Vector3.UP, st.yaw)
 	for side: float in [-1.0, 1.0]:
@@ -237,7 +237,7 @@ static func roof_soil(variant: int) -> ArrayMesh:
 				directions.append(Vector3(-dx, 1, -dz).normalized())
 			if (points[0] as Vector3).y <= -0.139 and (points[1] as Vector3).y <= -0.139 and (points[2] as Vector3).y <= -0.139 and (points[3] as Vector3).y <= -0.139:
 				continue
-			for triangle in [[0, 1, 2], [0, 2, 3]]:
+			for triangle: Variant in [[0, 1, 2], [0, 2, 3]]:
 				Res.tri(vertices, normals, points[triangle[0]], points[triangle[1]], points[triangle[2]], directions[triangle[0]], directions[triangle[1]], directions[triangle[2]])
 	var mesh := _commit(vertices, normals)
 	_meshes[key] = mesh
@@ -260,7 +260,7 @@ static func _bank_point(angle: float, t: float, half: float, h: float, depth: fl
 
 ## Foundations follow immutable geology, so trench spawn order cannot change their shape.
 ## The shared cut mask removes bank material wherever a new passage is excavated.
-static func _bank_ground_point(angle: float, t: float, half: float, h: float, depth: float, all_sides: bool, world, foundation: Transform3D) -> Vector3:
+static func _bank_ground_point(angle: float, t: float, half: float, h: float, depth: float, all_sides: bool, world: Variant, foundation: Transform3D) -> Vector3:
 	var point := _bank_point(angle, t, half, h, depth, all_sides)
 	if world != null:
 		var ground: float = world.terrain.landform.height(foundation * point) - foundation.origin.y
@@ -268,7 +268,7 @@ static func _bank_ground_point(angle: float, t: float, half: float, h: float, de
 	return point
 
 
-static func _bank_mesh(half: float, h: float, depth: float, all_sides: bool, world = null, foundation := Transform3D.IDENTITY) -> ArrayMesh:
+static func _bank_mesh(half: float, h: float, depth: float, all_sides: bool, world: Variant = null, foundation := Transform3D.IDENTITY) -> ArrayMesh:
 	var key := "bank%.2f,%.2f,%.2f,%s" % [half, h, depth, all_sides]
 	if world == null and _meshes.has(key):
 		return _meshes[key]
@@ -347,8 +347,8 @@ static func tower(model: Node3D, rng: RandomNumberGenerator, bags: Array) -> voi
 ## barbed tape, every loop a little kinked and squashed where it was clipped to
 ## its neighbour; a barbed strand strained along the top of each row of
 ## pickets. One mesh per length and pattern, shared by every stretch of wire.
-static func _concertina(L: float, v: int) -> ArrayMesh:
-	var key := "concertina%.2f/%d" % [L, v]
+static func _concertina(length: float, v: int) -> ArrayMesh:
+	var key := "concertina%.2f/%d" % [length, v]
 	if _meshes.has(key):
 		return _meshes[key]
 	var rng := RandomNumberGenerator.new()
@@ -359,7 +359,7 @@ static func _concertina(L: float, v: int) -> ArrayMesh:
 	var coils := [Vector3(0, r * 0.95, -0.29), Vector3(0, r * 0.95, 0.29), Vector3(0, r * 0.95 + 0.5, 0.0)]
 	for ci in coils.size():
 		var c: Vector3 = coils[ci]
-		var loops := int(L / 0.24) + (ci % 2)
+		var loops := int(length / 0.24) + (ci % 2)
 		var steps := loops * 18
 		var ph := rng.randf() * TAU
 		var pts := PackedVector3Array()
@@ -367,11 +367,11 @@ static func _concertina(L: float, v: int) -> ArrayMesh:
 		for i in steps + 1:
 			var t := float(i) / steps
 			var a := ph + t * loops * TAU
-			var x := -L * 0.5 + 0.06 + t * (L - 0.12)
+			var x := -length * 0.5 + 0.06 + t * (length - 0.12)
 			var rr := r * (1.0 + 0.08 * sin(a * 3.0 + kink) + 0.04 * sin(t * 37.0 + ci))
 			# the loops lean along the run as it's pulled out, and the coil sags
 			# a little between the points where it's pegged down
-			var sag := 0.035 * sin(t * PI * 2.0 * maxf(1.0, L / 2.5)) if ci == 2 else 0.0
+			var sag := 0.035 * sin(t * PI * 2.0 * maxf(1.0, length / 2.5)) if ci == 2 else 0.0
 			# concertina's loops are clipped to their neighbours at four points
 			# round the coil, so pulled out they lean alternately one way and the
 			# other and cross: from the side, a chain of diamonds, not a spring
@@ -386,16 +386,16 @@ static func _concertina(L: float, v: int) -> ArrayMesh:
 		var pts2 := PackedVector3Array()
 		for i in 33:
 			var t := float(i) / 32.0
-			pts2.append(Vector3(-L * 0.5 + 0.1 + t * (L - 0.2), 1.02 - 0.03 * sin(t * PI * 2.0), sz))
+			pts2.append(Vector3(-length * 0.5 + 0.1 + t * (length - 0.2), 1.02 - 0.03 * sin(t * PI * 2.0), sz))
 		BuildingWire.barbed_wire(vv, nn, pts2, 0.11, rng)
 	var m := _commit(vv, nn)
 	_meshes[key] = m
 	return m
 
 
-static func _wire(model: Node3D, L: float, rebel: bool, rng: RandomNumberGenerator) -> Array:
+static func _wire(model: Node3D, length: float, rebel: bool, rng: RandomNumberGenerator) -> Array:
 	var coil := MeshInstance3D.new()
-	coil.mesh = _concertina(L, rng.randi() % 3)
+	coil.mesh = _concertina(length, rng.randi() % 3)
 	model.add_child(coil)
 	# the Coalition's dull issue wire; the Rebels' has been out in the rain for years
 	Mats.apply(coil, "wire_rust" if rebel else "wire_military")
@@ -410,9 +410,9 @@ static func _wire(model: Node3D, L: float, rebel: bool, rng: RandomNumberGenerat
 	# driven in at a slight lean, the strand wired to their tops
 	for row in 2:
 		var sz := -0.62 if row == 0 else 0.62
-		var n := maxi(2, int(round(L / 2.4)) + 1)
+		var n := maxi(2, int(round(length / 2.4)) + 1)
 		for i in n:
-			var x := -L * 0.5 + 0.15 + (L - 0.3) * float(i) / (n - 1) + (0.35 if row == 1 and i < n - 1 else 0.0)
+			var x := -length * 0.5 + 0.15 + (length - 0.3) * float(i) / (n - 1) + (0.35 if row == 1 and i < n - 1 else 0.0)
 			var lean := Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.06, 0.06) + (-0.05 if row == 0 else 0.05))
 			var top := Vector3(x, 1.08, sz) + lean
 			if rebel:
@@ -424,7 +424,7 @@ static func _wire(model: Node3D, L: float, rebel: bool, rng: RandomNumberGenerat
 				_beam(model, c + Vector3(0, 0, 0.02), ax, Vector3(0, 0, 1), Vector3(0.04, 0.012, 1.2), "paint", OD_DARK)
 	# the ground trampled bare along the line
 	var scuff := _mk(model, Res.dome(1.0, 12), "earth", Vector3(0, -0.01, 0), Vector3.ZERO, Color(0.27, 0.22, 0.15), false)
-	scuff.scale = Vector3(L * 0.5 + 0.3, 0.05, 0.8)
+	scuff.scale = Vector3(length * 0.5 + 0.3, 0.05, 0.8)
 	return [coil]
 
 
@@ -436,9 +436,9 @@ static func _wire(model: Node3D, L: float, rebel: bool, rng: RandomNumberGenerat
 ## gusseted and bolted at the crossing for the Coalition; lengths of old rail
 ## welded together, rusted brown, for the Rebels.
 static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -> void:
-	var L := 2.2
+	var length := 2.2
 	var th := acos(1.0 / sqrt(3.0))
-	var c := Vector3(0, L * 0.5 * cos(th) - 0.04, 0)
+	var c := Vector3(0, length * 0.5 * cos(th) - 0.04, 0)
 	var phi0 := rng.randf() * TAU
 	var col: Color = Color(0.36, 0.23, 0.14) if rebel else Color(0.3, 0.29, 0.26)
 	var kind := "rust_steel" if rebel else "steel"
@@ -454,15 +454,15 @@ static func _hedgehog(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 		var up: Vector3 = ax.cross(side)
 		if rebel:
 			# a rail: head, web and foot
-			_beam(model, c + up * 0.065, ax, side, Vector3(0.07, 0.045, L), kind, col)
-			_beam(model, c, ax, side, Vector3(0.018, 0.1, L), kind, col)
-			_beam(model, c - up * 0.065, ax, side, Vector3(0.14, 0.014, L), kind, col)
+			_beam(model, c + up * 0.065, ax, side, Vector3(0.07, 0.045, length), kind, col)
+			_beam(model, c, ax, side, Vector3(0.018, 0.1, length), kind, col)
+			_beam(model, c - up * 0.065, ax, side, Vector3(0.14, 0.014, length), kind, col)
 		else:
 			# an angle: two flanges at right angles, the corner on the axis
-			_beam(model, c + side * 0.06, ax, side, Vector3(0.12, 0.014, L), kind, col)
-			_beam(model, c + up * 0.06, ax, side, Vector3(0.014, 0.12, L), kind, col)
+			_beam(model, c + side * 0.06, ax, side, Vector3(0.12, 0.014, length), kind, col)
+			_beam(model, c + up * 0.06, ax, side, Vector3(0.014, 0.12, length), kind, col)
 		# the end that bears on the ground has bitten into it
-		var foot := c - ax * L * 0.5
+		var foot := c - ax * length * 0.5
 		var mound := _mk(model, Res.dome(0.2, 8), "earth", Vector3(foot.x, -0.02, foot.z), Vector3.ZERO, Color(0.24, 0.19, 0.13), false)
 		mound.scale = Vector3(1.0, 0.35, 1.0)
 	# gussets where the beams cross, bolted through
@@ -520,7 +520,7 @@ static func _minefield(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -
 	var h := 1.42
 	var corners := [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]
 	var tops: Array[Vector3] = []
-	for c in corners:
+	for c: Variant in corners:
 		var top: Vector3 = c + Vector3(rng.randf_range(-0.04, 0.04), 0.82, rng.randf_range(-0.04, 0.04))
 		tops.append(top)
 		if rebel:
@@ -571,12 +571,12 @@ static func _sign_mesh() -> ArrayMesh:
 ## foot with a haunch either side where they meet, lifting loops cast into the
 ## top, set side by side with a hand's-width of daylight between them and
 ## never quite square.
-static func _twalls(model: Node3D, L: float, rng: RandomNumberGenerator) -> void:
-	var n := maxi(1, int(round(L / 1.35)))
-	var w := L / n
+static func _twalls(model: Node3D, length: float, rng: RandomNumberGenerator) -> void:
+	var n := maxi(1, int(round(length / 1.35)))
+	var w := length / n
 	for i in n:
 		var holder := Node3D.new()
-		holder.position = Vector3(-L * 0.5 + (i + 0.5) * w, 0, rng.randf_range(-0.015, 0.015))
+		holder.position = Vector3(-length * 0.5 + (i + 0.5) * w, 0, rng.randf_range(-0.015, 0.015))
 		holder.rotation = Vector3(rng.randf_range(-0.006, 0.006), rng.randf_range(-0.012, 0.012), 0)
 		model.add_child(holder)
 		var ww := w - 0.04
@@ -588,7 +588,7 @@ static func _twalls(model: Node3D, L: float, rng: RandomNumberGenerator) -> void
 		_mk(holder, Res.box(Vector3(ww, 0.05, 0.22)), "precast", Vector3(0, 2.625, 0), Vector3.ZERO, tone.darkened(0.04))
 		for sd: float in [-1.0, 1.0]:
 			_mk(holder, _haunch(ww), "precast", Vector3(0, 0.3, sd * 0.13), Vector3(0, -sd * PI * 0.5, 0), tone)
-		for lx in [-ww * 0.28, ww * 0.28]:
+		for lx: Variant in [-ww * 0.28, ww * 0.28]:
 			_mk(holder, Res.torus(0.022, 0.06), "steel", Vector3(lx, 2.64, 0), Vector3(PI * 0.5, 0, 0), RUST, false)
 		# a painted serial on a few of them
 		if rng.randf() < 0.45:
@@ -625,13 +625,13 @@ static func _haunch(w: float) -> Mesh:
 ## geotextile, filled with earth till its sides bulge between the corners;
 ## spiral coil joints pin each cell to the next. Earth heaped along the foot,
 ## the odd weed growing out of the fill.
-static func _hesco(model: Node3D, L: float, rng: RandomNumberGenerator, h := 1.37, skip := -1) -> void:
+static func _hesco(model: Node3D, length: float, rng: RandomNumberGenerator, h := 1.37, skip := -1) -> void:
 	var cw := 1.1
-	var n := maxi(1, int(round(L / cw)))
+	var n := maxi(1, int(round(length / cw)))
 	var d := 1.06
 	var cell := _bulge_box(Vector3(cw - 0.03, h, d), 0.055, false)
 	for i in n:
-		var x := -L * 0.5 + (i + 0.5) * cw
+		var x := -length * 0.5 + (i + 0.5) * cw
 		if i == skip:
 			continue  # (a cell left out: a way in)
 		var tint := Color(0.53, 0.48, 0.36) * rng.randf_range(0.9, 1.06)
@@ -644,15 +644,15 @@ static func _hesco(model: Node3D, L: float, rng: RandomNumberGenerator, h := 1.3
 			wd.scale = Vector3(1.0, 0.7, 1.0)
 			Mats.set_inst(wd, &"tint", Color(0.3, 0.33, 0.16))
 		# the top edges of the cage
-		for sz in [-d * 0.5, d * 0.5]:
+		for sz: Variant in [-d * 0.5, d * 0.5]:
 			_rod(model, Vector3(x - cw * 0.5 + 0.02, h + 0.005, sz), Vector3(x + cw * 0.5 - 0.02, h + 0.005, sz), 0.009, "wire", null, 4, false)
 	# coil joints at every corner where the cells meet, and at the ends
 	for i in n + 1:
-		var x := -L * 0.5 + i * cw
-		for sz in [-d * 0.5, d * 0.5]:
+		var x := -length * 0.5 + i * cw
+		for sz: Variant in [-d * 0.5, d * 0.5]:
 			_rod(model, Vector3(x, 0.0, sz), Vector3(x, h + 0.02, sz), 0.016, "wire", Color(0.34, 0.34, 0.32), 5, false)
 	var apron_v := _mk(model, Res.dome(1.0, 14), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.24, 0.16), false)
-	apron_v.scale = Vector3(L * 0.5 + 0.25, 0.12, d * 0.5 + 0.3)
+	apron_v.scale = Vector3(length * 0.5 + 0.25, 0.12, d * 0.5 + 0.3)
 
 
 ## The FOB's command post, `model` at its middle: a square of HESCO cells four
@@ -724,7 +724,7 @@ static func _bulge_box(s: Vector3, b: float, lid := true) -> ArrayMesh:
 				Res.tri(v, n, a[0], bb[0], c[0], a[1], bb[1], c[1])
 				Res.tri(v, n, a[0], c[0], dd[0], a[1], c[1], dd[1])
 	# the top (the bulged sides' rim, a flat lid inside it) and the bottom
-	for top in [true, false]:
+	for top: Variant in [true, false]:
 		if top and not lid:
 			continue
 		var y: float = s.y if top else 0.0
@@ -742,17 +742,17 @@ static func _bulge_box(s: Vector3, b: float, lid := true) -> ArrayMesh:
 ## A barricade thrown up from whatever was to hand, chest high: oil drums filled
 ## with earth, stacks of tyres, a sheet of roofing propped against a heap of
 ## rubble, broken concrete, pallets, and sacks along the back and over the top.
-static func _barricade(model: Node3D, L: float, rng: RandomNumberGenerator, bags: Array) -> void:
-	var x := -L * 0.5 + 0.05
+static func _barricade(model: Node3D, length: float, rng: RandomNumberGenerator, bags: Array) -> void:
+	var x := -length * 0.5 + 0.05
 	var last := -1
-	while x < L * 0.5 - 0.35:
+	while x < length * 0.5 - 0.35:
 		# drums most often, then tyres; never the same thing twice running
 		var r := rng.randf()
 		var k := 0 if r < 0.32 else (1 if r < 0.57 else (2 if r < 0.72 else (3 if r < 0.86 else 4)))
 		if k == last:
 			k = (k + 1 + rng.randi() % 4) % 5
 		last = k
-		var room := L * 0.5 - x
+		var room := length * 0.5 - x
 		var holder := Node3D.new()
 		holder.position = Vector3(0, 0, rng.randf_range(-0.12, 0.1))
 		model.add_child(holder)
@@ -781,14 +781,14 @@ static func _barricade(model: Node3D, L: float, rng: RandomNumberGenerator, bags
 			e.p = hxf * ((e.p as Vector3) - Vector3(mx, 0, 0))
 			e.r = float(e.r) + holder.rotation.y
 	# sacks along the back, holding it all up
-	bags.append({"p": Vector3(0, 0.3, 0.3), "s": Vector3(L - 0.2, 0.6, 0.4), "r": 0.0})
+	bags.append({"p": Vector3(0, 0.3, 0.3), "s": Vector3(length - 0.2, 0.6, 0.4), "r": 0.0})
 	# rubble kicked about at its foot
 	for i in 7:
-		var p := Vector3(rng.randf_range(-L * 0.5, L * 0.5), 0.05, rng.randf_range(-0.75, -0.45))
+		var p := Vector3(rng.randf_range(-length * 0.5, length * 0.5), 0.05, rng.randf_range(-0.75, -0.45))
 		_mk(model, Res.box(Vector3(rng.randf_range(0.12, 0.3), rng.randf_range(0.06, 0.14), rng.randf_range(0.1, 0.25))), "rubble" if i % 2 == 0 else "brick", p,
 			Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), null, false)
 	var apron_v := _mk(model, Res.dome(1.0, 12), "earth", Vector3(0, -0.02, 0), Vector3.ZERO, Color(0.3, 0.25, 0.18), false)
-	apron_v.scale = Vector3(L * 0.5 + 0.2, 0.1, 0.75)
+	apron_v.scale = Vector3(length * 0.5 + 0.2, 0.1, 0.75)
 
 
 ## Two oil drums side by side, a sandbag on each, sometimes a third lying across them.
@@ -966,7 +966,7 @@ static func _camo_net(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 	Camo.dress_net(net, 1 if rebel else 0)
 	model.add_child(net)
 	var pk := "wood_dark" if rebel else "steel"
-	var pc = (null as Variant) if rebel else Color(0.45, 0.46, 0.42)
+	var pc: Variant = (null as Variant) if rebel else Color(0.45, 0.46, 0.42)
 	_rod(model, Vector3(0, 0, 0), Vector3(0, 2.55, 0), 0.03, pk, pc, 6)
 	# a spreader at the top so the pole doesn't punch through
 	_mk(model, Res.cyl(0.16, 0.16, 0.02, 8), "metal_dark", Vector3(0, 2.56, 0), Vector3.ZERO, null, false)
@@ -983,17 +983,17 @@ static func _camo_net(model: Node3D, rebel: bool, rng: RandomNumberGenerator) ->
 ## over the centre pole, held at `eave` by corner poles `pole` out, sagging
 ## between them and draped down to `hem` (knee height) at its edges. UV runs
 ## 0..1 corner to corner (the netting shader frays its edge).
-static func net_mesh(v: int, S := 3.6, pole := 2.5, top := 2.6, eave := 1.8, hem := 0.35) -> ArrayMesh:
-	var key := "net%d|%s|%s|%s|%s|%s" % [v, S, pole, top, eave, hem]
+static func net_mesh(v: int, net_size := 3.6, pole := 2.5, top := 2.6, eave := 1.8, hem := 0.35) -> ArrayMesh:
+	var key := "net%d|%s|%s|%s|%s|%s" % [v, net_size, pole, top, eave, hem]
 	if _meshes.has(key):
 		return _meshes[key]
-	var N := int(clampf(S * 5.5, 20.0, 32.0))
+	var num := int(clampf(net_size * 5.5, 20.0, 32.0))
 	var pos: Array = []
-	for j in N + 1:
+	for j in num + 1:
 		var row: Array = []
-		for i in N + 1:
-			var x := (float(i) / N * 2.0 - 1.0) * S
-			var z := (float(j) / N * 2.0 - 1.0) * S
+		for i in num + 1:
+			var x := (float(i) / num * 2.0 - 1.0) * net_size
+			var z := (float(j) / num * 2.0 - 1.0) * net_size
 			var d := maxf(absf(x), absf(z))
 			# how far along a side from its corner pole (0 at a corner, 1 mid-side)
 			var mid := 1.0 - minf(absf(x), absf(z)) / maxf(d, 0.01)
@@ -1002,7 +1002,7 @@ static func net_mesh(v: int, S := 3.6, pole := 2.5, top := 2.6, eave := 1.8, hem
 				var f := d / pole
 				y = lerpf(top, eave, pow(f, 0.8)) - 0.32 * f * mid
 			else:
-				var g := (d - pole) / (S - pole)
+				var g := (d - pole) / (net_size - pole)
 				y = lerpf(eave - 0.32 * mid, hem + 0.25 * mid, pow(g, 0.7))
 			y += 0.08 * sin(x * 2.1 + v * 1.7) * sin(z * 1.7 - v) + 0.04 * sin(x * 5.3 + z * 4.1 + v)
 			row.append(Vector3(x, y, z))
@@ -1011,18 +1011,18 @@ static func net_mesh(v: int, S := 3.6, pole := 2.5, top := 2.6, eave := 1.8, hem
 	var nn := PackedVector3Array()
 	var uu := PackedVector2Array()
 	var nrm: Array = []
-	for j in N + 1:
+	for j in num + 1:
 		var row2: Array = []
-		for i in N + 1:
-			var du: Vector3 = pos[j][mini(i + 1, N)] - pos[j][maxi(i - 1, 0)]
-			var dv: Vector3 = pos[mini(j + 1, N)][i] - pos[maxi(j - 1, 0)][i]
+		for i in num + 1:
+			var du: Vector3 = pos[j][mini(i + 1, num)] - pos[j][maxi(i - 1, 0)]
+			var dv: Vector3 = pos[mini(j + 1, num)][i] - pos[maxi(j - 1, 0)][i]
 			var q := dv.cross(du).normalized()
 			row2.append(q if q.y >= 0.0 else -q)
 		nrm.append(row2)
-	for j in N:
-		for i in N:
+	for j in num:
+		for i in num:
 			var q := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
-			for tri in [[0, 1, 2], [0, 2, 3]]:
+			for tri: Variant in [[0, 1, 2], [0, 2, 3]]:
 				var k0: Array = q[tri[0]]
 				var k1: Array = q[tri[1]]
 				var k2: Array = q[tri[2]]
@@ -1031,10 +1031,10 @@ static func net_mesh(v: int, S := 3.6, pole := 2.5, top := 2.6, eave := 1.8, hem
 				var c: Vector3 = pos[k2[1]][k2[0]]
 				var na: Vector3 = nrm[k0[1]][k0[0]]
 				var order: Array = [k0, k2, k1] if (b - a).cross(c - a).dot(na) > 0.0 else [k0, k1, k2]
-				for k in order:
+				for k: Variant in order:
 					vv.append(pos[k[1]][k[0]])
 					nn.append(nrm[k[1]][k[0]])
-					uu.append(Vector2(float(k[0]) / N, float(k[1]) / N))
+					uu.append(Vector2(float(k[0]) / num, float(k[1]) / num))
 	var m := _commit(vv, nn, uu)
 	_meshes[key] = m
 	return m
@@ -1075,7 +1075,7 @@ static func _mortar(model: Node3D, rebel: bool, rng: RandomNumberGenerator) -> v
 	_rod(model, collar, yoke, 0.03, "gunmetal_w", null, 6)
 	_rod(model, yoke + Vector3(-0.17, 0, 0), yoke + Vector3(0.17, 0, 0), 0.025, "gunmetal_w", null, 6)
 	var feet := [Vector3(-0.36, 0.0, -0.62), Vector3(0.36, 0.0, -0.62)]
-	for f in feet:
+	for f: Variant in feet:
 		_rod(model, yoke + Vector3(signf(f.x) * 0.15, 0, 0), f, 0.022, "paint", tube_col, 6)
 		_mk(model, Res.cyl(0.04, 0.05, 0.03, 8), "gunmetal_w", f + Vector3(0, 0.015, 0))
 	var mid: Vector3 = (feet[0] + feet[1]) * 0.5 + Vector3(0, 0.32, 0.02)
@@ -1221,3 +1221,141 @@ static func tunnel_mouth(root: Node3D, rng: RandomNumberGenerator) -> Vector3:
 	k.cyl(0.05, 0.06, 0.16, post + Vector3(-0.08, 0.0, 0), "metal_dark", Color(0.3, 0.25, 0.15), Vector3.ZERO, 8, false)
 	k.cyl(0.035, 0.035, 0.08, post + Vector3(-0.08, 0.02, 0), "glass", Color(0.9, 0.75, 0.4), Vector3.ZERO, 8, false)
 	return Vector3(0.95, 1.5, 0.0)
+
+
+# --- a structure kind's works, built through StructureModels -----------------------
+
+static func trench(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	# the hole itself is drawn by the TrenchNet; here: the dig site while it's
+	# being dug, and a little kit along the lip once it's done
+	var site := Node3D.new()
+	site.name = "Site"
+	st.model.add_child(site)
+	for sz: float in [-0.75, 0.75]:
+		var tape := Res.mi(site, Res.box(Vector3(st.size.x, 0.03, 0.05)), Res.mat(Color(0.85, 0.82, 0.7)), Vector3(0, 0.3, sz), Vector3.ZERO, false)
+		tape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for x: float in [-st.size.x * 0.5, 0.0, st.size.x * 0.5]:
+			Res.mi(site, Res.box(Vector3(0.05, 0.4, 0.05)), Res.mat(Structure.C_WOOD), Vector3(x, 0.2, sz), Vector3.ZERO, false)
+	var scrape := Res.mi(site, Res.box(Vector3(st.size.x, 0.04, 1.4)), Res.mat(Color(0.16, 0.12, 0.08)), Vector3(0, 0.02, 0), Vector3.ZERO, false)
+	scrape.name = "Scrape"
+	for i in 3:
+		var pile := Res.mi(site, Res.sphere(0.55, 8), Res.mat(Res.vary(Color(0.24, 0.19, 0.13), 0.05, rng)), Vector3((i - 1) * st.size.x * 0.33, 0.0, 1.35 * (1.0 if i % 2 == 0 else -1.0)), Vector3.ZERO, false)
+		pile.scale = Vector3(1.4, 0.55, 0.9)
+		pile.name = "Pile%d" % i
+	var damage := Node3D.new()
+	damage.name = "Damage"
+	st.model.add_child(damage)
+	for i in 5:
+		var x := rng.randf_range(-st.size.x * 0.35, st.size.x * 0.35)
+		var z := rng.randf_range(-0.35, 0.35)
+		Res.mi(damage, Res.box(Vector3(0.12, 0.08, rng.randf_range(0.4, 0.9))), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 0.18, z), Vector3(0.15, rng.randf() * TAU, 0.2), false)
+	st._make_trench_furnishings()
+
+
+## A bunker's model (_build_model).
+
+
+## A bunker's model (_build_model).
+static func bunker(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	var bags := job.bags
+	if st.team == 1:
+		# a log-and-earth dugout: earth banked against the walls up to the
+		# firing slits, a roof of logs under a mound of earth and bags,
+		# log posts at the corners and a lintel log over every slit
+		for i in 9:
+			var lgg := Res.mi(st.model, Res.cyl(0.15, 0.16, 6.3, 7), Res.mat(Structure.C_WOOD.darkened(0.25)), Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0))
+			lgg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var soil_variant := posmod(st.eid, 4)
+		var mound := st._mk(WorksModels.roof_soil(soil_variant), "bank", Vector3(0, 2.6, 0), Vector3.ZERO, Color(0.29, 0.27, 0.17))
+		mound.material_override = TrenchNet.bank_material()
+		for x: float in [-2.85, 2.85]:
+			for z: float in [-2.85, 2.85]:
+				Res.mi(st.model, Res.cyl(0.16, 0.18, 2.5, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 1.25, z))
+		Res.mi(st.model, Res.cyl(0.13, 0.13, 3.0, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2))
+		for sx: float in [-1.0, 1.0]:
+			Res.mi(st.model, Res.cyl(0.13, 0.13, 2.2, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0))
+		WorksModels.berms(st.model, 2.8, 1.0, 2.0, true, st)
+		for i in 6:
+			var x := -2.0 + i * 0.8
+			var y := 2.6 + WorksModels.roof_soil_height(Vector2(x, -2.2), soil_variant) + 0.08
+			bags.append({"p": Vector3(x, y, -2.2), "s": Vector3(0.75, 0.2, 0.45), "r": rng.randf_range(-0.09, 0.09)})
+	else:
+		# reinforced concrete, cast in place (BuildingPillbox): the walls
+		# drawn from their parts as one pour with chamfered corners; the
+		# roof slab over them, its observation cupola, hatch and vent; a
+		# splayed embrasure at every slit; earth banked up to the slits,
+		# the steel doors open at the back, a whip aerial; the grime of a
+		# season and the bullet strikes round the slits
+		var bk := st._kit(rng)
+		if st.team == 0:
+			bk.paint = st.team  # (the Coalition's painted over in its camouflage)
+		var wc := BuildingPillbox.CONCRETE
+		BuildingPillbox.walls(bk, st.parts, wc)
+		BuildingPillbox.roof(bk, BuildingPillbox.WEATHERED, rng)
+		BuildingPillbox.embrasure(bk.on_face(Vector3(0, 0, -BuildingPillbox.HALF), Vector3.FORWARD), 2.6, wc)
+		for sx: float in [-1.0, 1.0]:
+			BuildingPillbox.embrasure(bk.on_face(Vector3(sx * BuildingPillbox.HALF, 0, 0), Vector3(sx, 0, 0)), 1.8, wc)
+		WorksModels.berms(st.model, 2.8, 0.95, 2.0, false, st)
+		var rear := bk.on_face(Vector3(0, 0, BuildingPillbox.HALF), Vector3.BACK)
+		BuildingPillbox.door(rear, 2.0, 1.9)
+		BuildingPillbox.step_irons(rear, 2.2)
+		BuildingFittings.whip(bk, Vector3(-1.2, BuildingPillbox.SLAB_TOP, 1.2), 2.4)
+		BuildingPillbox.weather(bk, st.parts, wc, rng)
+	st._box(Vector3(0, 0.02, 0), Vector3(4.4, 0.04, 4.4), Color(0.3, 0.29, 0.27), 0.0, false)
+
+
+## A run of sandbags: the bags laid by Structure, on an apron of trodden earth.
+static func sandbags(job: StructureModelJob) -> void:
+	apron(job.st.model, job.st.size.x * 0.5 + 0.25, 0.75)
+
+
+## The works build() makes whole (walls, HESCO, barricades, caches, nets, wire,
+## mines, tank traps): what it keeps out of the merge goes into job.keep.
+static func works(job: StructureModelJob) -> void:
+	job.keep = build(job.st, job.st.model, job.rng, job.bags)
+
+
+## A machine-gun nest: the gun on its mount in a ring of bags, on an apron of
+## its own, or dug into a trench, which then clears its own parapet and kit
+## from the bay.
+static func mg_nest(job: StructureModelJob) -> void:
+	var st := job.st
+	st._mg_model(job.rng, job.bags)
+	if st.variant != 1:
+		apron(st.model, st.foot.x + 0.3, st.foot.y + 0.3)
+	elif st.world != null:
+		for other: Variant in st.world.structures_near(st.position, 8.0):
+			if other.skind == StructureKind.TRENCH and not other.gone and other.model != null:
+				other.refresh_trench_furnishings()
+
+
+## A mortar pit: the floor dug out and trodden flat inside the ring of bags.
+static func mortar_pit(job: StructureModelJob) -> void:
+	pit_floor(job.st.model, 1.7)
+	apron(job.st.model, 2.8, 2.8)
+	build(job.st, job.st.model, job.rng, job.bags)
+
+
+## An anti-tank post on its apron.
+static func at_post(job: StructureModelJob) -> void:
+	apron(job.st.model, job.st.foot.x + 0.3, job.st.foot.y + 0.3)
+	build(job.st, job.st.model, job.rng, job.bags)
+
+
+## A watchtower: its timbers from the parts, then the rest of it.
+static func watchtower(job: StructureModelJob) -> void:
+	var st := job.st
+	for p: Variant in st.parts:
+		st._box(p.p, p.s, Structure.C_WOOD if p.s.y > 1.0 else Structure.C_WOOD.lightened(0.05), p.r)
+	tower(st.model, job.rng, job.bags)
+
+
+## A tunnel: a dug shaft, shored, sandbagged, a sheet propped over it, and
+## the side's flag hung from it.
+static func tunnel(job: StructureModelJob) -> void:
+	var hang := tunnel_mouth(job.st.model, job.rng)
+	job.st._flag = job.st._box(hang, Vector3(0.5, 0.3, 0.03), job.flag_color)

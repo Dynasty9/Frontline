@@ -14,7 +14,7 @@ const ORDER = HumanoidRig.ORDER
 const SPEC = HumanoidRig.SPEC
 const LIMITS = HumanoidRig.LIMITS
 
-var model  # SoldierModel
+var model: Variant  # SoldierModel
 var bodies := {}
 var _prev := {}
 var _curr := {}
@@ -25,14 +25,14 @@ var done := false
 
 ## kind: 0 a bullet (impulse at the chest), 1 a blast (the whole body thrown),
 ## 2 he just slumps (bled out).
-func setup(m, impulse: Vector3, kind: int, mat: PhysicsMaterial, layer: int, mask: int, travel := Vector3.ZERO) -> void:
+func setup(m: Variant, impulse: Vector3, kind: int, mat: PhysicsMaterial, layer: int, mask: int, travel := Vector3.ZERO) -> void:
 	model = m
 	m.ragdoll = self
 	if m.gun:
 		m.gun.visible = false
 	# 1. bodies in the rest pose (every joint straight) around the pelvis as it is now
 	var rest := {}
-	for n in ORDER:
+	for n: Variant in ORDER:
 		var node: Node3D = m.get(n)
 		var spec: Array = SPEC[n]
 		var xf: Transform3D
@@ -71,7 +71,7 @@ func setup(m, impulse: Vector3, kind: int, mat: PhysicsMaterial, layer: int, mas
 		add_child(b)
 		bodies[n] = b
 	# 2. joints, set up in the rest pose so the limits are anatomical
-	for n in ORDER:
+	for n: Variant in ORDER:
 		var spec2: Array = SPEC[n]
 		if spec2[0] == "":
 			continue
@@ -91,7 +91,7 @@ func setup(m, impulse: Vector3, kind: int, mat: PhysicsMaterial, layer: int, mas
 		j.node_a = j.get_path_to(bodies[spec2[0]])
 		j.node_b = j.get_path_to(bodies[n])
 	# 3. now into the pose he was actually in, moving the way he was hit
-	for n in ORDER:
+	for n: Variant in ORDER:
 		var b2: RigidBody3D = bodies[n]
 		var node2: Node3D = m.get(n)
 		b2.global_transform = node2.global_transform
@@ -111,7 +111,7 @@ func capture() -> void:
 	if done:
 		return
 	var vmax := 0.0
-	for n in ORDER:
+	for n: Variant in ORDER:
 		var b: RigidBody3D = bodies[n]
 		_prev[n] = _curr[n]
 		_curr[n] = b.global_transform
@@ -128,7 +128,7 @@ func update(dt: float, alpha: float) -> void:
 		_free()
 		return
 	t += dt
-	for n in ORDER:
+	for n: Variant in ORDER:
 		var node: Node3D = model.get(n)
 		node.global_transform = (_prev[n] as Transform3D).interpolate_with(_curr[n], alpha)
 	if (t > 1.2 and _calm > 0.5) or t > 7.0:
@@ -142,7 +142,7 @@ func finish() -> void:
 	if OS.has_environment("FL_DEBUG_RAG"):
 		print("RAG end t=%.2f hips=%s calm=%.2f" % [t, str((_curr["hips"] as Transform3D).origin.snapped(Vector3.ONE * 0.1)), _calm])
 	if is_instance_valid(model):
-		for n in ORDER:
+		for n: Variant in ORDER:
 			(model.get(n) as Node3D).global_transform = _curr[n]
 		model.ragdoll = null
 		model.ragdoll_done = true
@@ -153,7 +153,7 @@ func finish() -> void:
 func push(from: Vector3, power: float) -> void:
 	if done:
 		return
-	for n in ORDER:
+	for n: Variant in ORDER:
 		var b: RigidBody3D = bodies[n]
 		var d := b.global_position - from
 		var f := power / maxf(1.0, d.length())

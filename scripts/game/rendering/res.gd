@@ -86,6 +86,7 @@ static func box(s: Vector3) -> Mesh:
 	else:
 		m = BevelMesh.make(s, clampf(mn * 0.16, 0.0025, 0.035))
 	_meshes[key] = m
+	Mats.mark("new box")
 	return m
 
 
@@ -150,6 +151,7 @@ static func cyl(top: float, bottom: float, h: float, segs := 10) -> CylinderMesh
 	m.radial_segments = segs
 	m.rings = 1
 	_meshes[key] = m
+	Mats.mark("new cyl")
 	return m
 
 

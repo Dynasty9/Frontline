@@ -36,11 +36,11 @@ var bound_t := 0.0
 var contact_t := -99.0
 var alert_t := -99.0  # the last time the squad knew of (or heard) an enemy
 # command and cohesion
-var leader = null  # untyped: the man may be freed
+var leader: Variant = null  # untyped: the man may be freed
 var travel := false  # long move: the leader leads, the rest keep their place in the group
 var travel_mode := 0
 var final_slots := {}  # eid -> where each man ends up
-var plan = null  # AttackPlan this squad is part of (untyped: shared between squads)
+var plan: Variant = null  # AttackPlan this squad is part of (untyped: shared between squads)
 var breach_by: Soldier = null  # the man clearing a house for the squad (see SoldierBrain)
 # battle drills and morale (see SquadBrain)
 var morale := -1.0  # 0-100 (set from the side's base on the first tick)
@@ -64,7 +64,7 @@ var displace_cd := 0.0
 var pre_order: Array = []  # what it was doing before it displaced: [order, pos, facing, mode]
 var dugout_cd := 0.0
 var dugout_spots := {}  # eid -> where each man was before he went down the dugout
-var dugout_st = null  # the trench section whose dugout it is sheltering in (Structure)
+var dugout_st: Variant = null  # the trench section whose dugout it is sheltering in (Structure)
 var dugout_held := false  # sent below by its commander: it stays there until told otherwise
 var ammo_t := 0.0
 var bt_path := ""
@@ -208,7 +208,7 @@ func in_combat() -> bool:
 		return _combat_cache
 	_combat_cache_t = world.time
 	_combat_cache = false
-	for k in known.values():
+	for k: Variant in known.values():
 		if world.time - float(k.t) < 8.0:
 			_combat_cache = true
 			return true
@@ -242,8 +242,8 @@ func building_contacts() -> Array:
 		return _building_contacts
 	_buildings_t = world.time
 	_building_contacts.clear()
-	for k in known.values():
-		var e = k.e
+	for k: Variant in known.values():
+		var e: Variant = k.e
 		if not is_instance_valid(e) or not (e is Soldier) or e.gone or e.life != Soldier.Life.ALIVE or world.time - float(k.t) > 25.0:
 			continue
 		var house := SoldierBrain.house_at(world, e.position)
@@ -267,7 +267,7 @@ func threat_points(origin: Vector3, n: int) -> Array:
 		var p: Vector3 = k.pos
 		var diff := p - origin
 		_insert_threat(arr, n, diff.x * diff.x + diff.z * diff.z, p)
-	for h in heard:
+	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin
 			_insert_threat(arr, n, diff.x * diff.x + diff.z * diff.z + 400.0, h[0])
@@ -293,7 +293,7 @@ func _insert_threat(out: Array, n: int, distance: float, point: Vector3) -> void
 func last_known_near(p: Vector3, r: float, max_age: float) -> Dictionary:
 	var best := {}
 	var bd := r
-	for k in known.values():
+	for k: Variant in known.values():
 		if world.time - float(k.t) > max_age:
 			continue
 		var e: Entity = k.e
@@ -309,7 +309,7 @@ func last_known_near(p: Vector3, r: float, max_age: float) -> Dictionary:
 func _nearest_threat(p: Vector3, r: float) -> Dictionary:
 	var best := {}
 	var bd := r
-	for k in known.values():
+	for k: Variant in known.values():
 		if world.time - float(k.t) > 10.0:
 			continue
 		var e: Entity = k.e
@@ -328,22 +328,22 @@ func _nearest_threat(p: Vector3, r: float) -> Dictionary:
 func formation(center: Vector3, face: Vector3, n: int, wide := false) -> Array:
 	var stamp := Time.get_ticks_usec() if world.measure_details else 0
 	var out := []
-	for sl in world.terrain.slots(center, face, n, wide):
+	for sl: Variant in world.terrain.slots(center, face, n, wide):
 		# a fighting position stays exactly where it is (it's beside a wall
 		# by design); anything else is nudged onto open ground
 		var fp: bool = sl.size() > 2 and not (sl[2] as Dictionary).is_empty()
 		var p: Vector3 = sl[0] if fp else world.nav.nearest_walkable(sl[0])
 		if not fp and world.terrain.trench[world.terrain.idx_of(p)] > 0:
-			p = world.onto_fire_step(p, face)
+			p = TrenchSpots.onto_fire_step(world, p, face)
 		out.append(p)
 	if stamp:
 		world.detail("squad formation", stamp)
 	return out
 
 
-## A squad told to hold a trench line mans it (see World.trench_spots).
+## A squad told to hold a trench line mans it (see TrenchSpots.trench_spots).
 func trench_spots(pos: Vector3, face: Vector3, n: int) -> Array:
-	return world.trench_spots(pos, face, n)
+	return TrenchSpots.trench_spots(world, pos, face, n)
 
 
 ## Any squad-wide order pulls individually commanded men back into the squad.
@@ -373,7 +373,7 @@ func _regroup() -> void:
 func _assign(slots: Array, mems: Array) -> Array:
 	var out := []
 	var free := slots.duplicate()
-	for m in mems:
+	for m: Variant in mems:
 		var bi := 0
 		var bd := 1e9
 		for i in free.size():
@@ -406,7 +406,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> v
 	# sent into a trench: onto its fire step, along the bays that face the
 	# way they were told, rather than spread in a ring round the spot (most
 	# of which is the open ground either side of it)
-	var spots := world.trench_spots_at(pos, facing, mems.size())
+	var spots := TrenchSpots.trench_spots_at(world, pos, facing, mems.size())
 	if spots.size() < mems.size():
 		spots.append_array(formation(pos, facing, mems.size() - spots.size()))
 	var slots := _assign(spots, mems)
@@ -438,7 +438,7 @@ func order_move(pos: Vector3, face: Vector3, mode := 0, tactical_v := true) -> v
 		# Each takes the place nearest him, so nobody runs across the group to
 		# reach his (and keeps that rank, whatever shape the ground calls for).
 		var free := range(places.size())
-		for m in followers:
+		for m: Variant in followers:
 			var bi := 0
 			var bd := INF
 			for j in free.size():
@@ -507,7 +507,7 @@ func _follow_tick() -> void:
 	world.stat("march_" + _shape)
 	var max_behind := 0.0
 	var leaping := 0
-	for k in _leap:
+	for k: Variant in _leap:
 		if world.time < float(_leap[k][1]):
 			leaping += 1
 	var followers := 0
@@ -1096,7 +1096,7 @@ func on_member_down(s: Soldier) -> void:
 		# killed outright beside them: it stays with the men who saw it
 		var spoken: Soldier = null
 		for m in alive_members():
-			if Defs.flat(m.position - s.position).length() < 14.0 and m.on_buddy_killed(s, spoken != null) and spoken == null:
+			if Defs.flat(m.position - s.position).length() < 14.0 and SoldierTemperament.on_buddy_killed(m, s, spoken != null) and spoken == null:
 				spoken = m
 		world.remember(team, Personality.M_LOST, spoken if spoken else s, s.sname)
 
@@ -1146,7 +1146,7 @@ func tick(dt: float) -> void:
 			ambush_plan = null
 		world.remove_squad(self)
 		return
-	for id in known.keys():
+	for id: Variant in known.keys():
 		var k: Dictionary = known[id]
 		if world.time - float(k.t) > 20.0 or k.e.gone:
 			known.erase(id)
@@ -1265,7 +1265,7 @@ func _rescue_logic() -> void:
 			if not smoked.has(w.eid) or world.time - float(smoked[w.eid]) > 30.0:
 				var thrower: Soldier = null
 				var td := 35.0
-				for m in cands:
+				for m: Variant in cands:
 					var d: float = Defs.flat(m.position - w.position).length()
 					if m.smokes > 0 and d < td:
 						td = d
@@ -1281,7 +1281,7 @@ func _rescue_logic() -> void:
 			if newly:
 				continue  # give the covering fire a moment before running out
 		var rescuer: Soldier = null
-		for m in cands:
+		for m: Variant in cands:
 			if m.udef.get("medic", false) and Defs.flat(m.position - w.position).length() < 45.0:
 				rescuer = m
 				break
@@ -1289,7 +1289,7 @@ func _rescue_logic() -> void:
 			# under fire the one who goes is the nearest willing man: a few
 			# metres further off, the one who cares is up first
 			var bd := 1e9
-			for m in cands:
+			for m: Variant in cands:
 				var d: float = Defs.flat(m.position - w.position).length()
 				if not danger.is_empty():
 					d -= 6.0 * (m.heart + 0.5 * m.drive)
@@ -1305,7 +1305,7 @@ func _rescue_logic() -> void:
 		if not danger.is_empty() and not cands.is_empty():
 			var esc: Soldier = null
 			var ed := 1e9
-			for m in cands:
+			for m: Variant in cands:
 				if m.task != "":
 					continue
 				var d: float = Defs.flat(m.position - rescuer.position).length()
@@ -1361,7 +1361,7 @@ func _engineer_logic() -> void:
 			continue
 		var best: Entity = null
 		var bd := 60.0 if is_eng else 18.0
-		for st in world.structures_near(m.position, bd):
+		for st: Variant in world.structures_near(m.position, bd):
 			if st.team != team or not st.needs_work() or st.skind == StructureKind.DEPOT:
 				continue
 			var d: float = Defs.flat(st.position - m.position).length()

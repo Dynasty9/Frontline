@@ -208,10 +208,10 @@ func _ready() -> void:
 		refresh_me.call_deferred()
 	Net.session_closed.connect(_on_session_closed)
 	Net.lobby_updated.connect(_changed)
-	Net.game_start.connect(func(_s) -> void: _changed())
-	Net.player_left.connect(func(_i, _t, _n) -> void: _changed())
-	Net.player_joined.connect(func(_i, _t, _n) -> void: _changed())
-	Net.player_rejoined.connect(func(_i, _o, _t, _n) -> void: _changed())
+	Net.game_start.connect(func(_s: Variant) -> void: _changed())
+	Net.player_left.connect(func(_i: Variant, _t: Variant, _n: Variant) -> void: _changed())
+	Net.player_joined.connect(func(_i: Variant, _t: Variant, _n: Variant) -> void: _changed())
+	Net.player_rejoined.connect(func(_i: Variant, _o: Variant, _t: Variant, _n: Variant) -> void: _changed())
 
 
 ## The battle we host changed: tell the matchmaker and the LAN soon.
@@ -721,7 +721,7 @@ func probe(port: int) -> Dictionary:
 	out.ip = String(first[0])
 	out.port = int(first[1])
 	var ports := {}
-	for v in seen.values():
+	for v: Variant in seen.values():
 		ports[v[1]] = true
 	if ports.size() > 1:
 		out.nat = "strict"
@@ -767,12 +767,12 @@ func _stun_servers() -> Array:
 	if not _stun_ips.is_empty():
 		return _stun_ips
 	var ids := []
-	for s in STUN_SERVERS:
+	for s: Variant in STUN_SERVERS:
 		ids.append(IP.resolve_hostname_queue_item(String(s[0]), IP.TYPE_IPV4))
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 3000:
 		var waiting := false
-		for id in ids:
+		for id: Variant in ids:
 			if IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING:
 				waiting = true
 		if not waiting:
@@ -905,7 +905,7 @@ func _poll_loop(id: String) -> void:
 		if lobby_id != id:
 			return
 		if r.ok:
-			for j in r.data.get("joins", []):
+			for j: Variant in r.data.get("joins", []):
 				if j is Dictionary:
 					if OS.has_environment("FL_DEBUG_ONLINE"):
 						print("ONLINE punching towards %s:%d" % [String(j.get("ip", "")), int(j.get("port", 0))])
@@ -928,7 +928,7 @@ func _heartbeat(id: String) -> void:
 func _state() -> Dictionary:
 	var teams := [0, 0]
 	var specs := 0
-	for id in Net.players:
+	for id: Variant in Net.players:
 		var t := int(Net.players[id].team)
 		if t >= 0:
 			teams[t] += 1
@@ -1018,7 +1018,7 @@ func _process(_dt: float) -> void:
 		return
 	if not _stun_ep.is_empty() and now >= _ka_t:
 		_ka_t = now + KEEPALIVE_S
-		for s in _stun_ips:
+		for s: Variant in _stun_ips:
 			_send_from_port(door, enet, String(s[0]), int(s[1]))
 	for i in range(_punches.size() - 1, -1, -1):
 		var p: Array = _punches[i]
@@ -1184,7 +1184,7 @@ func _lan_hear(now: float) -> void:
 		if old.is_empty() or _beacon_differs(old, d):
 			changed = true
 		lan_games[key] = d
-	for k in lan_games.keys():
+	for k: Variant in lan_games.keys():
 		if now - float(lan_games[k].seen) > LAN_FORGET_S:
 			lan_games.erase(k)
 			changed = true

@@ -296,8 +296,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		gw.free()
 
 	# Shared shapes: windows of one size share one frame mesh.
-	check(BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7) == BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7), "window frames are cached")
-	check(BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled") == BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled"), "door leaves are cached")
+	var frame := BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7)
+	check(BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7) == frame, "window frames are cached")
+	var leaf := BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled")
+	check(BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled") == leaf, "door leaves are cached")
 
 	# Materials: each house material has a surface, and house walls dress in it.
 	for ci in 5:
@@ -790,12 +792,12 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, false)
 			var rwb := _bounds(rw, Transform3D.IDENTITY)
 			var lwb := _bounds(lw, Transform3D.IDENTITY)
-			check(rwb.end.y <= Structure.RUIN_TOP + 0.05 and rwb.end.y >= Structure.RUIN_CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
+			check(rwb.end.y <= RuinWalls.TOP + 0.05 and rwb.end.y >= RuinWalls.CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
 			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
 			# (and nothing hangs or stands off its room face higher than the
 			# wall still stands everywhere, RUIN_LOW, but the charred joist
 			# stubs in their pockets near its old top)
-			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
+			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, RuinWalls.LOW + 0.01, RuinWalls.TOP - 0.3)
 			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
 			# (and what it dropped outside, more than a stride off its face,
 			# lies on the ground: nothing out there higher than a knee)
@@ -811,7 +813,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	for tmb_v in 4:
 		var tmb_w := Structure.preview_model("house_wall", -1, tmb_v, Vector3(2.8, float(tmb_ci), 0.4), false, 170 + tmb_v, true)
 		# (a shop's front stands whole, its plate on the head of its window)
-		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else Structure.RUIN_LOW) + 0.1)
+		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else RuinWalls.LOW) + 0.1)
 		check(tmb_tops.y > 0 and tmb_tops.x <= 0.1, "a burned weatherboarded wall stands as its frame and boards (%d: tops up to %.2f deep, %d of them)" % [tmb_v, tmb_tops.x, int(tmb_tops.y)])
 		tmb_w.free()
 	# ... along its courses: brick at its bed joints (a fourteenth of a metre
@@ -819,13 +821,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# course heights in turn, from where its body stops to where it stood.
 	for foot: float in [0.0, 0.31, 12.47]:
 		for finish: String in ["brick", "stone"]:
-			var lv := Structure._ruin_courses(finish, foot)
-			var ok := lv[0] == Structure.RUIN_CUT and lv[lv.size() - 1] == Structure.RUIN_TOP and lv.size() >= 5
+			var lv := RuinWalls.courses(finish, foot)
+			var ok := lv[0] == RuinWalls.CUT and lv[lv.size() - 1] == RuinWalls.TOP and lv.size() >= 5
 			for i in range(1, lv.size() - 1):
 				var y: float = lv[i] + foot
 				ok = ok and lv[i] > lv[i - 1]
 				if finish == "brick":
-					ok = ok and absf((y - Structure.BRICK_BED) * 14.0 - roundf((y - Structure.BRICK_BED) * 14.0)) < 0.01
+					ok = ok and absf((y - RuinWalls.BRICK_BED) * 14.0 - roundf((y - RuinWalls.BRICK_BED) * 14.0)) < 0.01
 				else:
 					var o := fposmod(y, 0.86)
 					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
@@ -845,12 +847,12 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				rnp_st.dark = true
 				var rnp_rng := RandomNumberGenerator.new()
 				rnp_rng.seed = 300 + rnp_ci * 10 + rnp_v
-				var rnp_runs: Array = rnp_st._ruin_profile(rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
+				var rnp_runs: Array = RuinWalls.crown_profile(rnp_st, rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
 				rnp_st.free()
 				var rnp_ok := true
 				var rnp_ends := {1: -INF, -1: -INF}
 				for rnp_r: Array in rnp_runs:
-					rnp_ok = rnp_ok and float(rnp_r[3]) <= Structure.RUIN_TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= Structure.RUIN_CUT - 0.001
+					rnp_ok = rnp_ok and float(rnp_r[3]) <= RuinWalls.TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= RuinWalls.CUT - 0.001
 					for rnp_leaf: int in [1, -1]:
 						if int(rnp_r[5]) == rnp_leaf or int(rnp_r[5]) == 0:
 							rnp_ok = rnp_ok and float(rnp_r[0]) >= float(rnp_ends[rnp_leaf]) - 0.001
@@ -858,7 +860,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var rnp_x := -rnp_l * 0.5 + 0.01
 				while rnp_x < rnp_l * 0.5 - 0.01:
 					for rnp_side: int in [1, -1]:
-						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
+						rnp_ok = rnp_ok and RuinWalls.crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= RuinWalls.LINED + 0.04
 					rnp_x += 0.05
 				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
 	# A research post's dress keeps to its block and the ground beside it: the
@@ -869,7 +871,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	rp.free()
 	# Its glazing stands a hand back in the reveal its wall panels leave, with
 	# the panels' depth to spare behind the glass.
-	check(Structure.REVEAL >= 0.08 and Structure.REVEAL <= 0.12 and Structure.WALL_T > Structure.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [Structure.REVEAL, Structure.WALL_T])
+	check(ResearchPost.REVEAL >= 0.08 and ResearchPost.REVEAL <= 0.12 and ResearchPost.WALL_T > ResearchPost.REVEAL + 0.08, "a research post's glazing stands back in its reveal (%.2f in a %.2f wall)" % [ResearchPost.REVEAL, ResearchPost.WALL_T])
 	# Its T-walls stand on their feet within their own length; its dish's
 	# frame sits on the deck and the reflector clears it; the reflector's
 	# concave face looks along its boresight, every face of it wound the way
@@ -1452,10 +1454,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		fk.sink.root.free()
 	var fitted := 0
 	for s in 240:
-		var L: float = [2.6, 2.8, 3.3][s % 3]
-		var pw := Structure.preview_model("house_wall", -1, 0, Vector3(L, float(s % 5), 0.4), false, 900 + s)
+		var run: float = [2.6, 2.8, 3.3][s % 3]
+		var pw := Structure.preview_model("house_wall", -1, 0, Vector3(run, float(s % 5), 0.4), false, 900 + s)
 		var pb := _bounds(pw, Transform3D.IDENTITY)
-		check(pb.end.y <= 3.05, "a plain wall's fittings keep below its eaves (%s, %s)" % [L, pb])
+		check(pb.end.y <= 3.05, "a plain wall's fittings keep below its eaves (%s, %s)" % [run, pb])
 		if pb.end.z > 0.6:
 			fitted += 1
 		pw.free()
@@ -1511,11 +1513,11 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# and chancel house walls (the west and south doors, lancets), floors (pews,
 	# the pulpit, the altar) and roofs that build, the roof's gable no higher
 	# than its pitch; the south porch in front of the south door.
-	var church := Structure.preview_model("church", -1, BuildingMaterials.HOUSE.find("church"), Vector3(Structure.CHURCH_TOWER, Structure.CHURCH_TOWER_H, Structure.CHURCH_TOWER), false, 1)
+	var church := Structure.preview_model("church", -1, BuildingMaterials.HOUSE.find("church"), Vector3(ChurchModel.TOWER, ChurchModel.TOWER_H, ChurchModel.TOWER), false, 1)
 	var chb := _bounds(church, Transform3D.IDENTITY)
 	check(church.get_child_count() > 0 and chb.end.y > 24.0 and chb.end.y < 27.5 and chb.size.x < 6.0 and chb.size.z < 6.0 and chb.position.y > -1.2, "the church tower builds, its spire the top of it (%s)" % chb)
 	church.free()
-	var tower_parts: Array = Structure.preview_parts("church", Vector3(Structure.CHURCH_TOWER, Structure.CHURCH_TOWER_H, Structure.CHURCH_TOWER))
+	var tower_parts: Array = Structure.preview_parts("church", Vector3(ChurchModel.TOWER, ChurchModel.TOWER_H, ChurchModel.TOWER))
 	var solid_low := 0
 	var doorway_free := true
 	for tp: Dictionary in tower_parts:
@@ -1523,7 +1525,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		if int(tp.nav) == Nav.SOLID:
 			solid_low += 1
 			# nothing solid across the doorway's line through the west wall
-			if absf(tp.p.x) < Structure.CHURCH_WEST_DOOR * 0.5 + tp.s.x * 0.5 - 0.01 and tp.p.z < 0.0 and lo < 2.0:
+			if absf(tp.p.x) < ChurchModel.WEST_DOOR * 0.5 + tp.s.x * 0.5 - 0.01 and tp.p.z < 0.0 and lo < 2.0:
 				doorway_free = false
 		elif lo < 2.0:
 			doorway_free = false
@@ -1531,7 +1533,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	var cci := BuildingMaterials.HOUSE.find("church")
 	check(BuildingMaterials.house(cci) == "church" and BuildingMaterials.house(cci + BuildingMaterials.HOUSE.size()) == "church", "a church is rendered in its own limewash")
 	for body: Array in [[8.0, 14.0, 6.2, false], [5.6, 4.4, 5.0, true]]:
-		var plan := Structure.church_walls(body[0], body[1], body[3])
+		var plan := ChurchModel.walls(body[0], body[1], body[3])
 		var doors := 0
 		for e: Array in plan:
 			var cw := Structure.preview_model("house_wall", -1, e[3], Vector3(e[2], float(cci), 0.4), int(e[3]) == 2, 60 + doors)
@@ -1542,7 +1544,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		check(doors == (0 if body[3] else 2), "a church's nave has its west and south doors, its chancel none (%d)" % doors)
 		var porches := 0
 		for e: Array in plan:
-			if not Structure.church_porch(e).is_empty():
+			if not ChurchModel.porch_plan(e).is_empty():
 				porches += 1
 		check(porches == (0 if body[3] else 1), "the south door has its porch (%d)" % porches)
 		var cr2 := Structure.preview_model("roof", -1, cci * 2, Vector3(body[0], body[2], body[1]), false, 5)
@@ -1614,23 +1616,23 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# way), on the floor and under the ceiling; the table and chairs keep to
 	# the middle of the room.
 	for s2 in 60:
-		var L: float = [2.33, 2.6, 2.8, 3.1, 3.5][s2 % 5]
+		var run: float = [2.33, 2.6, 2.8, 3.1, 3.5][s2 % 5]
 		var ak := kit()
 		ak.rng.seed = s2
-		BuildingInteriors.against_wall(ak, L, ak.rng)
+		BuildingInteriors.against_wall(ak, run, ak.rng)
 		var ab := _bounds(ak.sink.root, Transform3D.IDENTITY)
-		check(ak.sink.root.get_child_count() > 0, "something stands against a %.2f m wall" % L)
-		check(ab.position.x >= -L * 0.5 + BuildingInteriors.REACH - 0.06 and ab.end.x <= L * 0.5 - BuildingInteriors.REACH + 0.06, "it keeps in from the wall's ends (%.2f: %s)" % [L, ab])
-		check(ab.position.z >= -0.01 and ab.end.z <= BuildingInteriors.REACH + 0.02 and ab.position.y >= 0.0 and ab.end.y <= 2.6, "it keeps within reach of the wall, under the ceiling (%.2f: %s)" % [L, ab])
+		check(ak.sink.root.get_child_count() > 0, "something stands against a %.2f m wall" % run)
+		check(ab.position.x >= -run * 0.5 + BuildingInteriors.REACH - 0.06 and ab.end.x <= run * 0.5 - BuildingInteriors.REACH + 0.06, "it keeps in from the wall's ends (%.2f: %s)" % [run, ab])
+		check(ab.position.z >= -0.01 and ab.end.z <= BuildingInteriors.REACH + 0.02 and ab.position.y >= 0.0 and ab.end.y <= 2.6, "it keeps within reach of the wall, under the ceiling (%.2f: %s)" % [run, ab])
 		ak.sink.root.free()
 		# (and a shop's wall the same: its shelving, its cooler, its rack)
 		var swk := kit()
 		swk.rng.seed = s2
-		BuildingInteriors.shop_wall(swk, L, swk.rng)
+		BuildingInteriors.shop_wall(swk, run, swk.rng)
 		var swb := _bounds(swk.sink.root, Transform3D.IDENTITY)
-		check(swk.sink.root.get_child_count() > 0, "a shop's %.2f m wall is fitted out" % L)
-		check(swb.position.x >= -L * 0.5 + BuildingInteriors.REACH - 0.06 and swb.end.x <= L * 0.5 - BuildingInteriors.REACH + 0.06, "a shop's fittings keep in from the wall's ends (%.2f: %s)" % [L, swb])
-		check(swb.position.z >= -0.01 and swb.end.z <= BuildingInteriors.REACH + 0.02 and swb.position.y >= 0.0 and swb.end.y <= 2.6, "a shop's fittings keep within reach of the wall, under the ceiling (%.2f: %s)" % [L, swb])
+		check(swk.sink.root.get_child_count() > 0, "a shop's %.2f m wall is fitted out" % run)
+		check(swb.position.x >= -run * 0.5 + BuildingInteriors.REACH - 0.06 and swb.end.x <= run * 0.5 - BuildingInteriors.REACH + 0.06, "a shop's fittings keep in from the wall's ends (%.2f: %s)" % [run, swb])
+		check(swb.position.z >= -0.01 and swb.end.z <= BuildingInteriors.REACH + 0.02 and swb.position.y >= 0.0 and swb.end.y <= 2.6, "a shop's fittings keep within reach of the wall, under the ceiling (%.2f: %s)" % [run, swb])
 		swk.sink.root.free()
 		var tk := kit()
 		tk.rng.seed = s2
@@ -1708,13 +1710,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				check(pb.end.y <= BuildingFarm.LOW + BuildingFarm.FLOOR + 0.02, "what stands by a barn's wall keeps under its tools (%s, %.2f m out)" % [pb, off])
 		bnk.sink.root.free()
 	for s7 in 30:
-		var L7: float = [2.6, 3.2, 2.33][s7 % 3]
+		var len7: float = [2.6, 3.2, 2.33][s7 % 3]
 		var wall_tk := kit()
 		wall_tk.rng.seed = s7
-		BuildingFarm.wall_tools(wall_tk, L7, wall_tk.rng)
+		BuildingFarm.wall_tools(wall_tk, len7, wall_tk.rng)
 		var wall_tb := _bounds(wall_tk.sink.root, Transform3D.IDENTITY)
-		check(wall_tb.position.y >= BuildingFarm.TOOLS - 0.01 and wall_tb.end.y <= 2.6 and wall_tb.position.z >= -0.01 and wall_tb.end.z <= 0.25, "a barn's tools hang on its wall above what stands against it (%.2f: %s)" % [L7, wall_tb])
-		check(wall_tb.position.x >= -L7 * 0.5 + 0.63 and wall_tb.end.x <= L7 * 0.5 - 0.63, "they keep in from the wall's ends (%.2f: %s)" % [L7, wall_tb])
+		check(wall_tb.position.y >= BuildingFarm.TOOLS - 0.01 and wall_tb.end.y <= 2.6 and wall_tb.position.z >= -0.01 and wall_tb.end.z <= 0.25, "a barn's tools hang on its wall above what stands against it (%.2f: %s)" % [len7, wall_tb])
+		check(wall_tb.position.x >= -len7 * 0.5 + 0.63 and wall_tb.end.x <= len7 * 0.5 - 0.63, "they keep in from the wall's ends (%.2f: %s)" % [len7, wall_tb])
 		wall_tk.sink.root.free()
 	# The farmyard's kit stands on the ground inside the box a vehicle or a
 	# blast knocks it down as.

@@ -180,7 +180,7 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		return false
 	var blockers := {}
 	var cacheable := true
-	for pt in pts:
+	for pt: Variant in pts:
 		# A line through smoke is closed whatever stands along it, so it costs
 		# no ray. (In a firefight most closed lines are smoke: a screen thrown
 		# across the front hides every man behind it from every man in front.)
@@ -192,12 +192,12 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 		if hit.is_empty():
 			_blocked_sight.erase(key)
 			return true
-		elif cacheable:
+		if cacheable:
 			var body = hit.collider
 			if not body is StaticBody3D:
 				cacheable = false
 				continue
-			var shape = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
+			var shape: Variant = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
 			if not shape is CollisionShape3D or not shape.shape is BoxShape3D:
 				cacheable = false
 				continue
@@ -207,8 +207,8 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 	# Smoke still needs fresh checks as its clouds grow and drift.
 	if cacheable and not blockers.is_empty():
 		if not _blocked_sight.has(key) and _blocked_sight.size() >= 4096:
-			var oldest = null
-			for old in _blocked_sight:
+			var oldest: Variant = null
+			for old: Variant in _blocked_sight:
 				oldest = old
 				break
 			_blocked_sight.erase(oldest)
@@ -220,8 +220,8 @@ func can_see_from(eye: Vector3, e: Entity, ex: Array, cache_obstruction := true)
 
 func _blockers_unchanged(blockers: Array) -> bool:
 	for blocker: Array in blockers:
-		var body = blocker[0]
-		var shape = blocker[1]
+		var body: Variant = blocker[0]
+		var shape: Variant = blocker[1]
 		if not is_instance_valid(body) or not is_instance_valid(shape) or not shape.is_inside_tree():
 			return false
 		if not body.can_process() or (body.collision_layer & MASK) == 0 or shape.disabled or shape.get_parent() != body:
@@ -267,7 +267,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			p *= world.terrain.hit_mul(tgt.position, muzzle, (tgt as Soldier).posture == Soldier.Post.PRONE)
 			# a man in a trench is only really exposed to fire from along his bay
 			# (enfilade); from the front the parapet takes most of it
-			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
+			if world.in_trench(tgt.position) and not TrenchSpots.trench_enfiladed(world, tgt.position, muzzle):
 				p *= 0.45
 		if Paradrop.flying(tgt) and not w.get("aa", false):
 			p *= 0.4
@@ -540,7 +540,7 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 	if d.get("top", false) and r >= 3.5:
 		world.note_heavy_impact(pos)
 	var fling: float = d.get("fling", 8.0)
-	var src = d.get("src")
+	var src: Variant = d.get("src")
 	var fr := r * 2.4
 	var blast_in_trench := world.terrain.in_trench(pos)
 	for s in world.soldiers_near(pos, fr):
@@ -574,7 +574,7 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			s.flinch_from(pos, dist, fr)
 	for v in world.vehicles_near(pos, r + 4.0):
 		v.explosion_hit(pos, d)
-	for st in world.structures_near(pos, r + 1.0):
+	for st: Variant in world.structures_near(pos, r + 1.0):
 		if st.gone:
 			continue
 		# (a bridge is long and narrow: how far the burst was from it, not its middle)
@@ -589,13 +589,13 @@ func _explode(pos: Vector3, d: Dictionary) -> void:
 			# a hand grenade only scars it)
 			st.hole_from = pos if float(d.get("struct_mult", 1.0)) >= 1.5 else Vector3.INF
 			st.take_damage(dmg * f2 * mult * float(d.get("struct_mult", 1.0)), src)
-	for dr in world.drones.duplicate():
+	for dr: Variant in world.drones.duplicate():
 		if dr.position.distance_to(pos) < r and not dr.dead:
 			dr.shot_down()
 	# heavy blasts throw cars and crates across the ground
 	var bsize := float(d.get("size", 1.0))
 	if bsize >= 1.6:
-		for st in world.structures_near(pos, r + 6.0):
+		for st: Variant in world.structures_near(pos, r + 6.0):
 			if not st.gone and st.skind in [StructureKind.CAR, StructureKind.CRATES]:
 				st.toss_from(pos, bsize)
 	# the flash and the burning fragments may set what's close alight
@@ -626,7 +626,7 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 	for st in world.structures_near(anchor, radius + 4.0):
 		if not st.provides_cover() or st.burn > 0.0:
 			continue  # (nobody gets down behind something that's on fire)
-		for i in st.anc_p.size():
+		for i: Variant in st.anc_p.size():
 			var p: Vector3 = st.anc_p[i]
 			var d2 := Defs.flat(p - anchor).length_squared()
 			if d2 <= r2 and not world.fires.hot_at(p):
@@ -651,18 +651,18 @@ func find_cover(s: Soldier, anchor: Vector3, radius: float, threats: Array, pron
 					cands.append([d3 + Defs.flat(p2 - s.position).length_squared() * 0.3 + 4.0, null, p2])
 	if cands.is_empty():
 		return {}
-	cands.sort_custom(func(a, b) -> bool: return a[0] < b[0])
+	cands.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
 	var best := {}
 	var best_s := -1e9
 	var w := s.cur_weapon()
 	var rng_w: float = float(w.get("range", 50.0)) if not w.is_empty() else 50.0
 	var unarmed := w.is_empty() or s.is_bearer()
 	var evals := 0
-	for c in cands:
+	for c: Variant in cands:
 		if evals >= 20:
 			break
 		var ev: Dictionary
-		var st = c[1]
+		var st: Variant = c[1]
 		var candidate: Vector3 = st.anc_p[c[2]] if st != null else c[2]
 		if grouped and not world.terrain.group_spot(candidate, anchor, radius, st.anc_n[c[2]] if st != null else Vector3.ZERO):
 			continue
@@ -724,7 +724,7 @@ func prot_at(p: Vector3, threats: Array, h: float) -> float:
 		return 0.0
 	var g := world.ground_y(p)
 	var n := 0
-	for th in threats:
+	for th: Variant in threats:
 		var r := ray(p + Vector3(0, g + h, 0), th)
 		if not r.is_empty() and p.distance_to(r.position) < 3.5:
 			n += 1

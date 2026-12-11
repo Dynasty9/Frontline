@@ -29,7 +29,7 @@ const FIREBRAND := 29  # a burning ember carried off a fire on the wind: [FIREBR
 const COOK_OFF := 30  # a round cooking off in a burning wreck: [COOK_OFF, pos, strength 0..1, seconds of flame jet (0 none)] (Fires.cook)
 const COLLAPSE := 28  # masonry comes down in a cloud of its own dust: [COLLAPSE, pos, half extents, yaw, colour]
 const WP := 31  # a white phosphorus round bursts on the ground: [WP, where] (a mortar's smoke round, Projectile)
-const QUARRY := 32  # a bored man takes a shot at an animal: [QUARRY, eid, his random number, who tells him off (-1 nobody)] (Soldier._incident)
+const QUARRY := 32  # a bored man takes a shot at an animal: [QUARRY, eid, his random number, who tells him off (-1 nobody)] (SoldierTemperament.incident)
 const NUKE := 34  # a nuclear burst: [NUKE, ground zero] (Nuke, NukeFx)
 const NAVAL_GUN := 35  # a warship's gun fires: [NAVAL_GUN, muzzle, direction, size (1 a cruiser's 5-inch, 2 a battleship's 16-inch)] (Warship)
 const EMOTE := 33  # a feeling shows over someone's head for a few seconds: [EMOTE, eid, Personality.MOOD_*] (World.emote)
@@ -168,11 +168,11 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 		EMOTE:
 			_emote(int(ev[1]), int(ev[2]))
 		DIE:
-			var ds = world.entity(int(ev[1]))
+			var ds := world.entity(int(ev[1]))
 			if ds is Soldier and world.phys:
 				world.phys.ragdoll(ds, ev[2], int(ev[3]), ev[4] if ev.size() > 4 else Vector3.ZERO)
 		UNIT_HIT:
-			var victim = world.entity(int(ev[1]))
+			var victim := world.entity(int(ev[1]))
 			if victim is Soldier and victim.model and victim.visible:
 				victim.model.motion.react(victim.global_basis.inverse() * (ev[2] as Vector3), float(ev[3]))
 				if victim.model.skinned:
@@ -248,7 +248,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 				vfx.collapse(ev[1], ev[2])
 		SINK:
 			# (on a client the boat's already been cleared away by now)
-			var sv = world.entity(int(ev[1]))
+			var sv: Variant = world.entity(int(ev[1]))
 			if sv == null:
 				sv = world.gone_entity(int(ev[1]))
 			if sv is Vehicle and _visible_at(ev[2]):
@@ -261,7 +261,7 @@ func play(ev: Array, blast_bus := &"Effects") -> void:
 func _muzzle_of(ev: Array, idx: int, fallback: Vector3, main_gun: bool) -> Vector3:
 	if ev.size() <= idx:
 		return fallback
-	var src = world.entity(int(ev[idx]))
+	var src := world.entity(int(ev[idx]))
 	if src == null:
 		return fallback
 	var mp := Vector3.INF
@@ -308,7 +308,7 @@ func _cam_d(p: Vector3) -> float:
 ## A round fired from `from` (the muzzle on this screen) to `to`, where it
 ## struck `impact` (HIT_*): its recoil on whoever fired it, the flash and
 ## smoke at the gun, the round in flight, and what it does when it gets there.
-func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src) -> void:
+func _shot(from: Vector3, to: Vector3, impact: int, sound: String, src: Variant) -> void:
 	# A vehicle's gun may look and sound heavier than the class it fires as:
 	# a 25 or 30 mm cannon barks and flashes like a cannon (its weapon's "look").
 	var snd := sound
@@ -395,7 +395,7 @@ func _hit_sound(impact: int, p: Vector3, cal: float, cam_d: float, delay: float)
 
 ## The weapon that fired kicks: the rifle back into his shoulder and its
 ## muzzle up, the mounted gun on its pintle, the turret on its ring.
-func _kick(src, snd: String) -> void:
+func _kick(src: Variant, snd: String) -> void:
 	if src is Soldier:
 		var s: Soldier = src
 		if s.model == null:
@@ -468,6 +468,8 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 			return
 		kind = "he"
 	Sfx.play("small_boom" if kind == "frag" else ("big_boom" if size >= 2.2 else ("explosion" if size >= 0.8 else "small_boom")), p, 4.0 if size >= 2.2 else (2.0 if size >= 1.3 else 0.0), 1.0, sound_bus)
+	if kind != "frag":
+		Sfx.blast_layers(p, size, sound_bus)
 	_light(p, 4.5 * size, 12.0 + 9.0 * size, clampf(0.6 * sqrt(size), 0.35, 1.2) if above_ground < 1.6 else 0.0)
 	if world.atmo:
 		world.atmo.heat.blast(p, size)  # (the air shimmers round it for a moment)
@@ -502,6 +504,10 @@ func _explode(p: Vector3, size: float, kind := "he", sound_bus := &"Effects", on
 		var reach := 40.0 + 30.0 * size
 		if d < reach:
 			world.cam.shake(size * 0.6 * pow(1.0 - d / reach, 1.5), Sfx.travel_time(p))
+		# and close in, the blast wave's one hard knock before the rocking
+		var near := 18.0 + 16.0 * size
+		if d < near and kind != "frag" and not on_hull:
+			world.cam.kick(p, minf(0.6, 0.28 * size) * pow(1.0 - d / near, 1.6), Sfx.travel_time(p))
 
 
 ## One 30 mm round from an attack plane's gun into the ground, one of seventy
@@ -604,7 +610,7 @@ func _sabot(from: Vector3, dir: Vector3) -> void:
 		gunfx.chunk(from + dir * 3.0 + out * 0.05, v, Vector3(0.06, 0.025, 0.4), randf_range(5.0, 8.0), Color(0.58, 0.59, 0.6), gy, randf_range(25.0, 40.0), 2.4, 0.0, true)
 
 
-func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
+func _cannon(from: Vector3, to: Vector3, src: Variant, report_bus := &"Effects") -> void:
 	var dir := (to - from).normalized()
 	var v: Vehicle = src if src is Vehicle else null
 	if v == null:
@@ -640,7 +646,7 @@ func _cannon(from: Vector3, to: Vector3, src, report_bus := &"Effects") -> void:
 
 ## A rocket or missile fired: its launcher's back-blast, and the man who
 ## fired it rocked by it.
-func _launch(from: Vector3, dir: Vector3, src) -> void:
+func _launch(from: Vector3, dir: Vector3, src: Variant) -> void:
 	if src is Soldier and (src as Soldier).model:
 		(src as Soldier).model.fire_kick(1.6)
 	var cd := _cam_d(from)
@@ -734,7 +740,7 @@ var _said := {}  # text -> [pos, msec]: one bubble per shout per area
 ## finds one in front of him, or holds his fire: the nearest in his arc a
 ## hunter would shoot (game) or anything at all (anyone else), one round, a
 ## word about it, and his sergeant's a moment later.
-func _quarry(s, r: int, rebuker: int) -> void:
+func _quarry(s: Variant, r: int, rebuker: int) -> void:
 	var wl: Wildlife = world.atmo.wildlife if world.atmo else null
 	if not (s is Soldier) or wl == null or wl.level <= 0 or s.life != Soldier.Life.ALIVE or not s.is_visible_in_tree():
 		return
@@ -769,7 +775,7 @@ func _emote(id: int, kind: int) -> void:
 	if e == null or not e.seen_by_local():
 		return
 	var now := Time.get_ticks_msec()
-	for m in moods:
+	for m: Variant in moods:
 		if m[0] == id:
 			m[1] = kind
 			m[2] = now
@@ -793,7 +799,7 @@ func _say(id: int, text: String) -> void:
 		return
 	# long lines stay up long enough to read
 	var dur := clampf(1.4 + text.length() * 0.055, 2.0, 5.0)
-	for b in talk:
+	for b: Variant in talk:
 		if b[0] == id:
 			b[1] = text
 			b[2] = now
@@ -853,7 +859,7 @@ func _debris(p: Vector3, col: Color, n: int) -> void:
 func _tree_fall(p: Vector3, yaw: float, id: int, v: int) -> void:
 	var n := Node3D.new()
 	add_child(n)
-	Structure.tree_model(n, id, v)
+	TreeModels.tree_model(n, id, v)
 	var dir := Defs.dir_of(yaw)
 	if world.phys:
 		var k := 0.62 if (v & 15) == 1 else 1.0
@@ -869,10 +875,10 @@ var _later: Array = []  # [when, event, bus]: bursts still waiting for their rou
 
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("fx", _t0)
+		world.vp("fx", t0)
 
 
 func _view_process(dt: float) -> void:
@@ -884,7 +890,7 @@ func _view_process(dt: float) -> void:
 		if _clock >= float(l[0]):
 			_later.remove_at(i)
 			play(l[1], l[2])
-	for l in _lights:
+	for l: Variant in _lights:
 		if l.light_energy > 0.0:
 			l.light_energy = maxf(0.0, l.light_energy * exp(-dt * 7.0) - dt * 2.0)
 	var now_ms := Time.get_ticks_msec()

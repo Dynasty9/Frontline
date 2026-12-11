@@ -116,7 +116,7 @@ var flight: HelicopterFlight
 # own judgement stands down until he lets go
 var piloted := false  # (replicated)
 var pilot_peer := 0  # who (host; replicated as a property)
-var rider = null  # (host) his commander, aboard at her controls (untyped: may be freed)
+var rider: Variant = null  # (host) his commander, aboard at her controls (untyped: may be freed)
 var pilot_in := PilotInput.new()  # what his hands are doing this tick
 var pilot_queue: Array[PilotInput] = []  # (host) his ticks as they arrive, not yet flown
 var pilot_local := false  # (the pilot's own computer) moved here ahead of the host's word
@@ -342,7 +342,7 @@ func _pax_changed() -> void:
 		return
 	var by := {}
 	var order := []
-	for s in passengers:
+	for s: Variant in passengers:
 		if not is_instance_valid(s) or s.gone:
 			continue
 		if not by.has(s.sid):
@@ -350,7 +350,7 @@ func _pax_changed() -> void:
 			order.append(s.sid)
 		by[s.sid] += 1
 	var out := []
-	for sid in order:
+	for sid: Variant in order:
 		var sq: Squad = world.squads.get(sid)
 		out.append([sid, by[sid], sq.display_name() if sq else ""])
 	if out == pax:
@@ -637,7 +637,7 @@ func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 		return
 	if base() == "lift_heli":
 		lift_dest = _landing_spot(p)
-		_rope_wave_off()
+		fast_rope.wave_off()
 		if lift_phase in [3, 4, 7]:
 			lift_phase = 2 if (position.y - world.ground_y(position)) > 3.0 else 1
 		return
@@ -772,7 +772,7 @@ func seats() -> int:
 
 func seats_free() -> int:
 	var n := 0
-	for s in passengers:
+	for s: Variant in passengers:
 		if is_instance_valid(s) and not s.gone:
 			n += 1
 	return seats() - n
@@ -832,7 +832,7 @@ func dismount(n := 0, sid := 0) -> void:
 	if passengers.is_empty():
 		return
 	var out := []
-	for s in passengers:
+	for s: Variant in passengers:
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN and (sid == 0 or s.sid == sid):
 			out.append(s)
 	if n > 0 and n < out.size():
@@ -852,7 +852,7 @@ func dismount(n := 0, sid := 0) -> void:
 		side = up.cross(Vector3.UP)
 	var sqs := []
 	var i := 0
-	for s in out:
+	for s: Variant in out:
 		s.riding = null
 		var at := position + back * 3.6 + side * (i - 1.5) * 1.3
 		if is_boat():
@@ -863,14 +863,14 @@ func dismount(n := 0, sid := 0) -> void:
 			sqs.append(s.squad)
 		i += 1
 	# (men who died aboard, or were freed, go from the list too)
-	for s in passengers.duplicate():
+	for s: Variant in passengers.duplicate():
 		if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
 			passengers.erase(s)
 	keep_aboard = partial and not passengers.is_empty()
 	_pax_changed()
 	world.stat("dismount_part" if partial else "dismount")
 	var fwd := Defs.dir_of(rotation.y)
-	for sq in sqs:
+	for sq: Variant in sqs:
 		var lead: Soldier = sq.get_leader()
 		if lead:
 			if partial:
@@ -900,7 +900,7 @@ func _dismount_check(dt: float) -> void:
 	var arrived := path_i >= path.size() and speed < 0.6
 	var close := false
 	if assault:
-		for e in world.units_near(position, 70.0):
+		for e: Variant in world.units_near(position, 70.0):
 			if e.team != team and e.team >= 0 and e.visible_to_team(team) and (not (e is Soldier) or e.life == Soldier.Life.ALIVE):
 				close = true
 				break
@@ -919,7 +919,7 @@ func can_sling(v: Vehicle) -> bool:
 func order_sling(v: Vehicle) -> void:
 	if not can_sling(v) or lift_phase in [9, 10]:
 		return
-	rope_dest = Vector3.INF
+	fast_rope.dest = Vector3.INF
 	sling_target = v
 	lift_dest = Vector3.INF
 	_sling_t = 0.0
@@ -1016,7 +1016,7 @@ func order_stop() -> void:
 		sling_target = null
 		lift_dest = Vector3.INF
 		_flight_hold = position
-		_rope_wave_off()
+		fast_rope.wave_off()
 		if lift_phase != 10:
 			lift_phase = 7 if (position.y - world.ground_y(position)) > 0.6 else 0
 	if base() == "uav":
@@ -1812,7 +1812,7 @@ func _resolve_hull(start: Vector3, start_yaw: float, crush := true) -> bool:
 				continue
 			if _squeeze_t > 0.0 and st.eid == _squeeze_eid:
 				continue
-			for part in st.nav_parts():
+			for part: Variant in st.nav_parts():
 				# (a hull grazing a wall isn't stopped by it: only one that
 				# would go a hand's breadth into it)
 				if part.v != Nav.SOLID or Defs.obb_depth(c, half, heading, part.c, part.h, part.yaw) <= HULL_GRAZE:
@@ -1857,7 +1857,7 @@ func _smash() -> void:
 	var hs := _hull_size()
 	var half := Vector2(hs.x * 0.5, hs.z * 0.5 + 0.3)
 	var c := Vector2(position.x, position.z)
-	for st in world.structures_near(position, 5.0):
+	for st: Variant in world.structures_near(position, 5.0):
 		if st.gone or not st.smashable:
 			continue
 		if st.team == team and st.is_player_building():
@@ -1969,7 +1969,7 @@ func _scan() -> void:
 		if plane != null and 160.0 - Defs.flat(plane.position - position).length() > bs:
 			best = plane
 	if best == null and vdef.cannon:
-		for st in world.structures_near(position, 55.0):
+		for st: Variant in world.structures_near(position, 55.0):
 			# (an HQ can't be shot down, only overrun: a gun that shelled it
 			# would shell it for ever. A wrecked FOB it carries on at, to raze it.)
 			if st.team < 0 or st.team == team or st.indestructible or not st.is_player_building() or st.skind in [StructureKind.MINES, StructureKind.WIRE, StructureKind.TANK_TRAP, StructureKind.TRENCH, StructureKind.CAMO_NET, StructureKind.HESCO, StructureKind.BARRICADE]:
@@ -2331,7 +2331,7 @@ func _landing_spot(p: Vector3) -> Vector3:
 			if not Defs.in_map(q, 8.0) or world.nav.vkind_at(q, is_tracked()) != Nav.FREE or not world.terrain.landform.fits(q, Vector2(5, 5), 0.0):
 				continue
 			var clear := true
-			for st in world.structures_near(q, 6.0):
+			for st: Variant in world.structures_near(q, 6.0):
 				if not st.gone and st.skind != StructureKind.FLOOR and Defs.flat(st.position - q).length() < st.radius + 4.0:
 					clear = false
 					break
@@ -2430,207 +2430,20 @@ func _sling_tick(dt: float) -> void:
 
 # --- fast-roping ---------------------------------------------------------------------
 
-const ROPE_AGL := 12.0  # the hover the ropes go out from, skids above the ground
-const ROPE_SLIDE := 5.5  # how fast a man comes down the rope (m/s)
-const ROPE_GAP := 1.2  # between one man on a rope and the next, so two at most share it
-const ROPE_RIG := 1.0  # kicking the ropes out before the first man goes, and hauling them in after
-
-var rope_dest := Vector3.INF  # (heli) where she's been sent to put her men down the ropes
-var rope_assault := Vector3.INF  # (heli) what they attack from the foot of the ropes (INF: they hold there)
 var ropes := 0  # (replicated) how many ropes are out
-var _rope_at := Vector3.INF  # the ground under the hover (kept once the order's been spent)
-var _roping: Array = []  # the men on the ropes: [soldier, rope]
-var _rope_sqs: Array = []  # the squads with men on the ground, so far
-var _rope_t := 0.0
-var _rope_home := false  # ropes in after a full stick: fly home, as after a landing
+var fast_rope := FastRope.new(self)  # (host) putting her men down the ropes
+var _rope_view: FastRopeView = null
 
 
-## Has she anyone aboard to put down the ropes? (Any troop helicopter can:
-## the ropes are part of her kit.)
+## Has she anyone aboard to put down the ropes? (See FastRope.)
 func can_rope() -> bool:
-	if base() != "lift_heli" or is_auto() or gone or hp <= 0.0 or crashing != 0 or sling_cargo != null:
-		return false
-	for s in passengers:
-		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
-			return true
-	return false
+	return fast_rope.can_rope()
 
 
-## Fast-rope the men aboard at p: fly there, hold a hover at rope height, and
-## they slide down two ropes, one from each door, the next man following
-## before the last is off. No clear ground is needed, only somewhere to stand
-## at the bottom, so it works in streets, yards and woods where she can't put
-## down - but she hangs there, a still target, until the last man is off.
-## With `assault_to` they attack that from the foot of the ropes.
+## Fast-rope the men aboard at p (see FastRope): with `assault_to` they
+## attack that from the foot of the ropes.
 func order_rope(p: Vector3, assault_to := Vector3.INF) -> void:
-	if not can_rope() or lift_phase in [9, 10]:
-		return
-	rope_dest = world.nav.nearest_walkable(Vector3(p.x, 0.0, p.z))
-	rope_assault = assault_to
-	_rope_at = rope_dest
-	sling_target = null
-	lift_dest = Vector3.INF
-	lift_phase = 8 if (position.y - world.ground_y(position)) > 3.0 else 1
-	world.stat("fast_rope_order")
-
-
-func _rope_hover() -> Vector3:
-	return Vector3(_rope_at.x, _flight_ground(_rope_at) + ROPE_AGL, _rope_at.z)
-
-
-## Where a rope is made fast: the bar over the cabin door on that side.
-func _rope_top_local(i: int) -> Vector3:
-	var hs := _hull_size()
-	return Vector3((hs.x * 0.5 + 0.25) * (1.0 if (i & 1) == 0 else -1.0), minf(hs.y * 0.62, 2.3), -hs.z * 0.04)
-
-
-func _rope_top(i: int) -> Vector3:
-	return position + Basis(Vector3.UP, rotation.y) * _rope_top_local(i)
-
-
-## In the hover: the ropes are kicked out of both doors.
-func _ropes_out() -> void:
-	lift_phase = 9
-	ropes = 2
-	_rope_t = ROPE_RIG
-	_rope_home = false
-	_rope_sqs.clear()
-	world.push_props(self, {"ropes": ropes})
-	world.stat("fast_rope_start")
-	if not is_auto():
-		world.send_msg(team, "info", "%s fast-roping at %s." % [display_name(), Defs.grid_ref(position)], position)
-
-
-## Told to go elsewhere (or to stop) before the last man is out: nobody else
-## leaves the cabin, but the pilot holds the hover until the men already on
-## the ropes are down. The rest stay aboard.
-func _rope_wave_off() -> void:
-	rope_dest = Vector3.INF
-	if lift_phase == 8:
-		lift_phase = 7
-		_flight_hold = position
-	elif lift_phase == 9:
-		lift_phase = 10
-		_rope_t = ROPE_RIG
-		_rope_home = false
-		world.stat("fast_rope_waved_off")
-
-
-## (hover) One man onto each rope every ROPE_GAP seconds until the cabin is
-## empty; then, the last of them down, the ropes come in and she's free.
-func _rope_work(dt: float) -> void:
-	if lift_phase == 9:
-		_rope_t -= dt
-		if _rope_t <= 0.0:
-			_rope_t = ROPE_GAP
-			for i in ropes:
-				var next: Soldier = null
-				for s in passengers:
-					if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
-						next = s
-						break
-				if next == null:
-					break
-				passengers.erase(next)
-				var top := _rope_top(i)
-				next.rope_out(self, Vector3(top.x, top.y - 1.9, top.z), rotation.y + (PI * 0.5 if (i & 1) == 0 else -PI * 0.5))
-				_roping.append([next, i])
-				world.stat("fast_rope_man")
-			_pax_changed()
-		if not can_rope():
-			for s in passengers.duplicate():
-				if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
-					passengers.erase(s)
-			lift_phase = 10
-			_rope_t = ROPE_RIG
-			_rope_home = true
-			rope_dest = Vector3.INF
-		return
-	# ropes clear: haul them in and go
-	if not _roping.is_empty():
-		return
-	if ropes > 0:
-		ropes = 0
-		world.push_props(self, {"ropes": 0})
-		_rope_formed_up()
-	_rope_t -= dt
-	if _rope_t > 0.0:
-		return
-	if lift_dest != Vector3.INF:
-		lift_phase = 2
-	elif _rope_home:
-		lift_phase = 1
-		var home := heli_home if heli_home and not heli_home.gone and heli_home.team == team else null
-		if home and Defs.flat(home.position - position).length() > 20.0:
-			lift_dest = _landing_spot(home.position)
-			lift_phase = 2
-	else:
-		_flight_hold = position
-		lift_phase = 7
-
-
-## The men on the ropes come down under the doors, braking for the ground. A
-## man hit on the rope lets go.
-func _rope_tick(dt: float) -> void:
-	if _roping.is_empty():
-		return
-	for k in range(_roping.size() - 1, -1, -1):
-		var s: Soldier = _roping[k][0]
-		if not is_instance_valid(s) or s.gone or s.roped != self:
-			_roping.remove_at(k)
-			continue
-		if s.life != Soldier.Life.ALIVE:
-			_roping.remove_at(k)
-			s.rope_fall(velocity)
-			world.stat("fast_rope_fell")
-			continue
-		var top := _rope_top(int(_roping[k][1]))
-		var foot := Vector3(top.x, 0.0, top.z)
-		foot.y = world.ground_y(foot)
-		var y := s.position.y - minf(ROPE_SLIDE, 1.6 + (s.position.y - foot.y) * 1.5) * dt
-		if y > foot.y + 0.05:
-			s.position = Vector3(foot.x, y, foot.z)
-			continue
-		_roping.remove_at(k)
-		s.rope_land(foot)
-		world.stat("fast_roped")
-		# the first of a squad down cover the rest from where they landed
-		if s.squad and not s.squad in _rope_sqs:
-			_rope_sqs.append(s.squad)
-			var lead: Soldier = s.squad.get_leader()
-			if lead and lead.life == Soldier.Life.ALIVE:
-				lead.say("Off the rope! Move, move!" if team == 0 else "Down! Spread out!", true)
-			s.squad.order_defend(_rope_at + Defs.dir_of(rotation.y) * 5.0, Defs.dir_of(rotation.y))
-
-
-## Everyone's down: the squads get on with what they came for.
-func _rope_formed_up() -> void:
-	var fwd := Defs.dir_of(rotation.y)
-	for sq in _rope_sqs:
-		if not is_instance_valid(sq) or not sq.has_alive_members():
-			continue
-		if rope_assault != Vector3.INF:
-			sq.order_assault(rope_assault, Defs.flat(rope_assault - _rope_at).normalized())
-		else:
-			sq.order_defend(_rope_at + fwd * 5.0, fwd)
-	_rope_sqs.clear()
-	rope_assault = Vector3.INF
-	world.stat("fast_rope_done")
-
-
-## Shot down with men on the ropes: they fall from wherever they'd got to.
-func _rope_cut() -> void:
-	for row in _roping:
-		var s: Soldier = row[0]
-		if is_instance_valid(s) and not s.gone and s.roped == self:
-			s.rope_fall(velocity)
-			world.stat("fast_rope_fell")
-	_roping.clear()
-	_rope_sqs.clear()
-	rope_dest = Vector3.INF
-	if ropes > 0:
-		ropes = 0
-		world.push_props(self, {"ropes": 0})
+	fast_rope.order(p, assault_to)
 
 
 ## Lifts off when sent somewhere, flies there, puts down on clear ground and
@@ -2638,7 +2451,7 @@ func _rope_cut() -> void:
 ## whatever they can see on the way.
 func _lift_tick(dt: float) -> void:
 	_sling_tick(dt)
-	_rope_tick(dt)
+	fast_rope.tick(dt)
 	scan_t -= dt
 	if scan_t <= 0.0:
 		scan_t = 0.5
@@ -2654,12 +2467,12 @@ func _lift_tick(dt: float) -> void:
 			if tasked:
 				lift_phase = 1
 		1:
-			if sling_target == null and lift_dest == Vector3.INF and rope_dest == Vector3.INF:
+			if sling_target == null and lift_dest == Vector3.INF and fast_rope.dest == Vector3.INF:
 				# nowhere to go yet: climb out and wait up there
 				_spool(dt, true)
 				_fly_to(Vector3(position.x, world.ground_y(position) + LIFT_ALT, position.z), dt)
 			elif _lift_off(dt):
-				lift_phase = 5 if sling_target != null else (8 if rope_dest != Vector3.INF else 2)
+				lift_phase = 5 if sling_target != null else (8 if fast_rope.dest != Vector3.INF else 2)
 		2:
 			# out over the ground at cruise height, then down the approach
 			# into a low hover over the spot (or the drop height for a load)
@@ -2722,14 +2535,14 @@ func _lift_tick(dt: float) -> void:
 			_fly_to(_flight_hold, dt)
 		8:
 			# in to the hover the ropes go out from
-			if rope_dest == Vector3.INF or not can_rope():
-				rope_dest = Vector3.INF
+			if fast_rope.dest == Vector3.INF or not can_rope():
+				fast_rope.dest = Vector3.INF
 				lift_phase = 1
-			elif _fly_to(_rope_hover(), dt):
-				_ropes_out()
+			elif _fly_to(fast_rope.hover(), dt):
+				fast_rope.ropes_out()
 		9, 10:
-			_fly_to(_rope_hover(), dt)
-			_rope_work(dt)
+			_fly_to(fast_rope.hover(), dt)
+			fast_rope.work(dt)
 
 
 # --- drones -----------------------------------------------------------------------------
@@ -2769,7 +2582,7 @@ func _uav_tick(dt: float) -> void:
 func _fire_cannon() -> void:
 	var from := barrel_tip()
 	var aim := target.center_point()
-	if target is Soldier and world.terrain.in_trench(target.position) and not world.terrain.in_trench(position) and not world.trench_enfiladed(target.position, from):
+	if target is Soldier and world.terrain.in_trench(target.position) and not world.terrain.in_trench(position) and not TrenchSpots.trench_enfiladed(world, target.position, from):
 		# a flat-trajectory round can't drop into a trench: it bursts on the lip
 		# in front of the man, unless we're looking straight down the bay
 		var to := Defs.flat(target.position - from).normalized()
@@ -2818,7 +2631,7 @@ func _cannon_round(from: Vector3, aim: Vector3) -> void:
 # --- damage --------------------------------------------------------------------------
 
 ## `spent`: the share of its punch the round still has (Ballistics.dmg_k).
-func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter, spent := 1.0) -> int:
+func bullet_hit(p: Vector3, dir: Vector3, w: Dictionary, _shooter: Variant, spent := 1.0) -> int:
 	if _shooter is Entity and is_instance_valid(_shooter) and _shooter.team != team:
 		fired_on_t = world.time
 	var armor := int(vdef.armor)
@@ -2949,7 +2762,7 @@ func _discharge(to: Vector3) -> void:
 	world.fx_event([Fx.SOUND, "launch", position])
 
 
-func take_damage(amount: float, _src) -> void:
+func take_damage(amount: float, _src: Variant) -> void:
 	if gone or not srv or hp <= 0.0:
 		return
 	if _src == null or (_src is Entity and is_instance_valid(_src) and _src.team != team):
@@ -3088,7 +2901,7 @@ func _destroyed() -> void:
 		var load_v := sling_cargo
 		sling_cargo = null
 		load_v._drop_from_sling()
-	_rope_cut()
+	fast_rope.cut()
 	if slung_by != null and is_instance_valid(slung_by):
 		slung_by.sling_cargo = null
 		slung_by.sling_eid = 0
@@ -3116,7 +2929,7 @@ func _destroyed() -> void:
 func _wreck_out(hard := 0.0) -> void:
 	var heli := is_heli()
 	var was: Array = world.battle.blame_hit(hit_by) if world.battle else []
-	for s in _aboard():
+	for s: Variant in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(position + Vector3(world.rng.randf_range(-2.5, 2.5), 0, world.rng.randf_range(-2.5, 2.5)))
@@ -3150,7 +2963,7 @@ func _wreck_out(hard := 0.0) -> void:
 	if heli:
 		# a helicopter's wreck lies where she hit, on her side after a spin-in,
 		# in her own paint with the fire's soot spreading over it (and broken
-		# up: Structure._break_up)
+		# up: WreckModel.break_up)
 		props["tilt"] = _crash_tilt if crashing != 0 else Vector2(world.rng.randf_range(-0.04, 0.04), world.rng.randf_range(-0.06, 0.06))
 	else:
 		var plan := _toss_plan(p, y)
@@ -3159,7 +2972,7 @@ func _wreck_out(hard := 0.0) -> void:
 			props["wreck_turret_yaw"] = turret_yaw
 		if (has_tank_model() or String(vdef.get("cat", "")) == "armour") and bool(vdef.get("cannon", false)):
 			# A hit that sets her ammunition off lifts the turret clean off its
-			# ring and throws it down beside her (Structure._blow_turret): the
+			# ring and throws it down beside her (WreckModel.blow_turret): the
 			# harder she was hit, the likelier.
 			var odds := 0.15 + 0.45 * clampf(-hp / maxf(max_hp, 1.0), 0.0, 1.0)
 			if brew_up_next > 0 or (brew_up_next == 0 and world.rng.randf() < odds):
@@ -3175,7 +2988,7 @@ func _wreck_out(hard := 0.0) -> void:
 	_bail_out(-hp)
 	var w := world
 	world.despawn(self)
-	var wst = w.spawn("structure", props)
+	var wst := w.spawn("structure", props)
 	if props.has("toss"):
 		w.get_tree().create_timer(3.0).timeout.connect(wst.finish_toss)
 
@@ -3283,7 +3096,7 @@ func _crash_tick(dt: float) -> void:
 func _ditch(hard: float) -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in _aboard():
+	for s: Variant in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
@@ -3312,7 +3125,7 @@ func into_river() -> void:
 func _sink(alert := "%s sunk at %s!") -> void:
 	var shore := world.nav.nearest_walkable(position)
 	var near := Defs.flat(shore - position).length() < 60.0
-	for s in _aboard():
+	for s: Variant in _aboard():
 		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
 			s.riding = null
 			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
@@ -4279,7 +4092,7 @@ func _heli_tick(dt: float) -> void:
 				return
 			heli_dest = null
 			var low := 1e9
-			for f in world.rules.fobs(team):
+			for f: Variant in world.rules.fobs(team):
 				var need: float = f.supply + Defs.flat(f.position - position).length() * 0.5
 				if need < low:
 					low = need
@@ -4449,7 +4262,7 @@ func _road_blocked() -> bool:
 		return false
 	var dir := Defs.flat(nxt - position)
 	var ahead := position + (dir.normalized() if dir.length() > 0.5 else Defs.dir_of(rotation.y)) * 4.0
-	for st in world.structures_near(ahead, 3.0):
+	for st: Variant in world.structures_near(ahead, 3.0):
 		if st.team < 0 or st.gone or st.team == team:
 			continue  # (its own side's buildings by the road don't stop it: the enemy's roadblocks do)
 		if st.skind in [StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.AMMO_CACHE, StructureKind.BARRACKS, StructureKind.FACTORY, StructureKind.RESEARCH, StructureKind.MEDIC_TENT] and Defs.flat(st.position - ahead).length() < st.radius + 1.5:
@@ -4756,10 +4569,10 @@ func health_frac() -> float:
 # --- view --------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("vehicles", _t0)
+		world.vp("vehicles", t0)
 
 
 func _view_process(dt: float) -> void:
@@ -4893,7 +4706,7 @@ func _view_process(dt: float) -> void:
 		var camera := get_viewport().get_camera_3d()
 		var nearby := visible and (not camera or camera.global_position.distance_squared_to(drawn.origin) < 100.0 * 100.0)
 		var continuous := on_ground and delta_pos.length_squared() < 4.0
-		for belt in _vm.belts:
+		for belt: Variant in _vm.belts:
 			var step: float = distance + dyaw * belt.position.x if continuous else 0.0
 			if nearby or always_animate_tracks:
 				belt.advance(step, world.ground_y)
@@ -4919,7 +4732,7 @@ func _view_process(dt: float) -> void:
 		var fwd := Defs.dir_of(rotation.y)
 		var spd := mv.dot(fwd)
 		if spd != 0.0 and absf(spd) < 2.0:
-			for w in wheels:
+			for w: Variant in wheels:
 				w.rotation.x -= spd / 0.42
 		_steer_wheels(dt, spd)
 	if _vm and not _vm.antennas.is_empty() and dt > 0.0 and shown:
@@ -4943,7 +4756,10 @@ func _view_process(dt: float) -> void:
 			_burn_state = st
 			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
 	_sling_view()
-	_rope_view(dt)
+	if _rope_view == null and ropes > 0:
+		_rope_view = FastRopeView.new(self)
+	if _rope_view != null:
+		_rope_view.process(dt)
 
 
 ## (view) The camera's view this frame, shared by every vehicle (its planes
@@ -5175,239 +4991,6 @@ func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> 
 	_cables.multimesh.set_instance_transform(i, Transform3D(orient, (a + b) * 0.5))
 
 
-const ROPE_THICK := 0.065  # a 40 mm fast rope, drawn a little heavy so it reads from the air
-const ROPE_TAIL := 3.0  # spare rope lying on the ground at the foot, so it never lifts clear
-const ROPE_HANG := 18  # (view) pieces the hanging rope is drawn in
-const ROPE_LIE := 16  # (view) and the rope lying on the ground
-const ROPE_SHADER := """shader_type spatial;
-// Eight-strand plaited rope: the strands cross in a diamond weave, olive with
-// a paler fleck, and the hollows between them sit darker.
-uniform vec3 strand : source_color = vec3(0.23, 0.25, 0.15);
-uniform vec3 fleck : source_color = vec3(0.42, 0.42, 0.29);
-varying float along;
-void vertex() {
-	// the pieces are stretched to length, so the weave is counted in metres
-	along = (UV.y * 2.0 - 0.5) * length(MODEL_MATRIX[1].xyz);
-}
-void fragment() {
-	float u = UV.x * 8.0;
-	float v = along * 22.0;
-	float a = abs(fract(u + v) - 0.5);
-	float b = abs(fract(u - v) - 0.5);
-	float weave = smoothstep(0.05, 0.3, min(a, b));
-	float over = step(0.5, fract((u + v) * 0.5));
-	vec3 woven = mix(strand * 0.45, mix(strand, fleck, over * 0.55), weave);
-	// too far off to pick out a strand: one even colour, not a shimmer
-	float far = clamp(fwidth(v) * 2.5, 0.0, 1.0);
-	ALBEDO = mix(woven, mix(strand, fleck, 0.2) * 0.85, far);
-	ROUGHNESS = 0.95;
-}
-"""
-
-var _rope_lines: MultiMeshInstance3D
-var _rope_bars: Array[MeshInstance3D] = []
-var _rope_len := 0.0  # (view) how much rope has run out of the door
-var _rope_run := 0.0  # (view) how fast it's running out
-var _rope_drop := -1.0  # (view) how far the cast-off ropes have fallen (-1: still made fast)
-var _rope_drop_v := 0.0
-var _rope_lie_t := 0.0  # (view) how long they've lain where they fell
-var _rope_tops: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  # (view) where each was made fast when it was let go
-var _rope_vt := 0.0  # (view) her own clock for the sway, so it runs as smooth as the picture
-var _rope_pts := PackedVector3Array()
-var _rope_pins := PackedVector3Array()
-
-
-## (view) The fast ropes. Each is kicked out of its door as a coil and runs out
-## under its own weight until the tail is on the ground; then it hangs from
-## the bar over the door, bowed and stirred by the downwash, pulled straight
-## through the hands and boots of the men on it and loose below the lowest of
-## them. Nobody hauls a fast rope back in: the crew chief pulls the pin, it
-## falls where it hung and lies there.
-func _rope_view(dt: float) -> void:
-	if ropes <= 0 and _rope_len <= 0.0:
-		return
-	if _rope_lines == null:
-		_rope_build()
-	var out := ropes > 0
-	if out and _rope_drop >= 0.0:
-		# rigged again over the old ropes: start a fresh pair
-		_rope_drop = -1.0
-		_rope_len = 0.0
-		_rope_run = 0.0
-	var full := 0.0
-	for i in 2:
-		if out:
-			_rope_tops[i] = to_global(_rope_top_local(i))
-		full = maxf(full, _rope_tops[i].y - world.ground_y(_rope_tops[i]) + ROPE_TAIL)
-	if out:
-		if _rope_len <= 0.0:
-			_rope_lines.global_transform = Transform3D(Basis.IDENTITY, global_position)
-			_rope_lines.scale = Vector3.ONE
-		# the coil falls away from the door: slow for the first metre, then it runs
-		_rope_run = minf(_rope_run + 14.0 * dt, 22.0)
-		_rope_len = minf(_rope_len + _rope_run * dt, full)
-	elif _rope_drop < 0.0:
-		_rope_drop = 0.0
-		_rope_drop_v = 0.0
-		_rope_lie_t = 0.0
-		_rope_len = maxf(_rope_len, 0.01)
-	else:
-		_rope_drop_v += 9.8 * dt
-		_rope_drop += _rope_drop_v * dt
-		if _rope_drop > full:
-			# down: it lies a while, then it's lost in the grass
-			_rope_lie_t += dt
-			if _rope_lie_t > 14.0:
-				_rope_len = 0.0
-				_rope_lines.visible = false
-				return
-	for bar in _rope_bars:
-		bar.visible = out
-	_rope_lines.visible = true
-	var thick := ROPE_THICK * clampf(14.0 - _rope_lie_t, 0.0, 1.0)
-	var org := _rope_lines.global_position
-	var mm := _rope_lines.multimesh
-	_rope_vt += dt
-	for i in 2:
-		_rope_shape(i, _rope_vt)
-		var at := i * (ROPE_HANG + ROPE_LIE)
-		for k in ROPE_HANG + ROPE_LIE:
-			var a := _rope_pts[k]
-			var span := _rope_pts[k + 1] - a
-			var l := span.length()
-			if l < 0.004:
-				mm.set_instance_transform(at + k, Transform3D(Basis.from_scale(Vector3.ZERO), a - org))
-				continue
-			var orient := Basis(Quaternion(Vector3.UP, span / l)).scaled_local(Vector3(thick, l + 0.012, thick))
-			mm.set_instance_transform(at + k, Transform3D(orient, a + span * 0.5 - org))
-
-
-func _rope_build() -> void:
-	var spans := MultiMesh.new()
-	spans.transform_format = MultiMesh.TRANSFORM_3D
-	spans.mesh = Res.cyl(0.5, 0.5, 1.0, 8)
-	spans.instance_count = 2 * (ROPE_HANG + ROPE_LIE)
-	var sh := Shader.new()
-	sh.code = ROPE_SHADER
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	_rope_lines = MultiMeshInstance3D.new()
-	_rope_lines.multimesh = spans
-	_rope_lines.material_override = mat
-	# drawn in the world, not on her: a rope that's been let go stays where it
-	# fell when she flies off
-	_rope_lines.top_level = true
-	add_child(_rope_lines)
-	_rope_pts.resize(ROPE_HANG + ROPE_LIE + 1)
-	# the bar each rope is made fast to, swung out over the door
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.09, 0.1, 0.1)
-	steel.roughness = 0.6
-	steel.metallic = 0.5
-	for i in 2:
-		var tip := _rope_top_local(i)
-		var root := Vector3(tip.x * 0.55, tip.y + 0.12, tip.z)
-		var arm := tip - root
-		var bar := MeshInstance3D.new()
-		bar.mesh = Res.cyl(0.035, 0.035, 1.0, 6)
-		bar.material_override = steel
-		bar.transform = Transform3D(Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1.0, arm.length() + 0.1, 1.0)), (root + tip) * 0.5)
-		add_child(bar)
-		_rope_bars.append(bar)
-
-
-## (view) The line rope `i` takes, top to tail, into _rope_pts: ROPE_HANG
-## pieces in the air and ROPE_LIE on the ground.
-func _rope_shape(i: int, t: float) -> void:
-	var top := _rope_tops[i]
-	var gy := world.ground_y(top)
-	var side := (global_transform.basis.x * (1.0 if (i & 1) == 0 else -1.0)).slide(Vector3.UP).normalized()
-	var fore := Vector3.UP.cross(side)
-	var ph := float(i) * 2.4 + float(eid) * 0.7
-	var paid := _rope_len
-	if _rope_drop >= 0.0:
-		top.y = maxf(top.y - _rope_drop, gy + 0.03)
-	var hang := minf(paid, top.y - gy)  # rope in the air
-	var lie := paid - hang  # rope on the ground
-	var end := Vector3(top.x, top.y - hang, top.z)
-	# What holds it: the bar, the hands and boots of each man on it (highest
-	# first), and the ground under the tail.
-	_rope_pins.clear()
-	_rope_pins.append(top)
-	if _rope_drop < 0.0:
-		var men: Array = world.soldiers_near(Vector3(top.x, gy, top.z), 1.2)
-		var last_y := top.y
-		for pass_n in 2:
-			var best: Soldier = null
-			for s: Soldier in men:
-				if s.act != Soldier.Act.ROPE or s.life != Soldier.Life.ALIVE or s.global_position.y + 1.5 >= last_y - 0.2:
-					continue
-				if best == null or s.global_position.y > best.global_position.y:
-					best = s
-			if best == null:
-				break
-			var f := best.global_transform.basis.z.slide(Vector3.UP).normalized() * -1.0
-			var p := best.global_position
-			if p.y + 1.5 < end.y:
-				break
-			_rope_pins.append(p + f * 0.3 + Vector3.UP * 1.5)
-			_rope_pins.append(Vector3(p.x, maxf(p.y + 0.42, end.y), p.z) + f * 0.2)
-			last_y = p.y + 0.42
-	_rope_pins.append(end)
-	# Loose rope bows out between the things that hold it and swings in the
-	# downwash; rope with a man's weight on it only shivers. A tail still in
-	# the air has nothing to hold it and whips.
-	var grounded := lie > 0.0
-	var falling := _rope_drop >= 0.0
-	var total := 0.0
-	for k in _rope_pins.size() - 1:
-		total += _rope_pins[k].distance_to(_rope_pins[k + 1])
-	var seg := 0
-	var from := 0.0
-	var last := _rope_pins.size() - 2
-	for k in ROPE_HANG + 1:
-		var d := total * float(k) / float(ROPE_HANG)
-		while seg < last and d > from + _rope_pins[seg].distance_to(_rope_pins[seg + 1]):
-			from += _rope_pins[seg].distance_to(_rope_pins[seg + 1])
-			seg += 1
-		var a := _rope_pins[seg]
-		var b := _rope_pins[seg + 1]
-		var l := maxf(a.distance_to(b), 0.001)
-		var u := clampf((d - from) / l, 0.0, 1.0)
-		var p := a.lerp(b, u)
-		var loaded := seg < last and _rope_pins.size() > 2
-		var free := seg == last and not grounded
-		var amp := 0.012 if loaded else minf(l * 0.035, 0.42)
-		var bow := sin(u * PI)
-		var whip := 0.0
-		if free:
-			# pinned at the top only: the swing grows all the way down
-			bow = u * u * 1.6
-			whip = u * minf(l * 0.05, 0.5)
-		if falling:
-			# let go: it crumples as it comes down
-			bow = sin(u * PI * 3.0 + ph) * 0.6
-			amp = minf(l * 0.05, 0.3)
-		var sway := sin(t * 1.7 + ph) * 0.55 + sin(t * 2.9 + ph * 1.7) * 0.25
-		var cross := sin(t * 2.3 + ph * 0.6 + u * 2.6) * 0.5
-		p += side * (amp * bow * (0.55 + sway) + whip * sin(t * 4.3 + ph + u * 3.0))
-		p += fore * (amp * bow * cross * (2.0 if free else 1.0))
-		p.y = maxf(p.y, gy + 0.03)
-		_rope_pts[k] = p
-	# The tail on the ground: it lands in a loose curl out from under the door,
-	# and a rope that's been let go piles more of itself on top.
-	var turn := 0.0
-	var here := _rope_pts[ROPE_HANG]
-	var step := lie / float(ROPE_LIE)
-	var tight := 2.2 / maxf(lie, 2.0) + 0.55
-	for k in ROPE_LIE:
-		turn += step * tight * (1.0 + 0.5 * sin(float(k) * 1.9 + ph))
-		var dir := side * cos(turn + ph) + fore * sin(turn + ph)
-		here += dir * step
-		here.y = world.ground_y(here) + 0.03 + (0.02 if (k & 1) == 1 else 0.0)
-		_rope_pts[ROPE_HANG + 1 + k] = here
-
-
 var spray: GeometryInstance3D
 var _sheets: Array = []  # (view) the spray her bow throws out as it drives into a wave, port and starboard
 var _slam_wait := 0.0
@@ -5543,7 +5126,7 @@ func _steer_wheels(dt: float, step: float) -> void:
 		_steer_k.clear()
 		var wb := _wheelbase()
 		var inv := global_transform.affine_inverse()
-		for w in wheels:
+		for w: Variant in wheels:
 			var lz: float = (inv * (w as Node3D).global_position).z if (w as Node3D).is_inside_tree() else 0.0
 			_steer_k.append(clampf((-lz - wb * 0.1) / (wb * 0.4), 0.0, 1.0))
 	var yr := wrapf(rotation.y - _last_yaw, -PI, PI) / dt
@@ -5672,7 +5255,7 @@ func _build_model() -> void:
 			dust.position = Vector3(0, 0.2, _hull_size().z * 0.5)
 			add_child(dust)
 		else:
-			for belt in k.belts:
+			for belt: Variant in k.belts:
 				belt.dust = world.fx.vfx.make_dust(0.80, true)
 				belt.add_child(belt.dust)
 	if world.fx and world.fx.vfx:

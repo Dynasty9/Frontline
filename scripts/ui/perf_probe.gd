@@ -212,7 +212,7 @@ func summary() -> Dictionary:
 func _ready() -> void:
 	process_priority = 1000
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for a in [f_ms, f_sim, f_view, f_rcpu, f_gpu]:
+	for a: Variant in [f_ms, f_sim, f_view, f_rcpu, f_gpu]:
 		a.resize(RING)
 	f_ms.fill(16.7)
 	f_ticks.resize(RING)
@@ -348,7 +348,7 @@ func _process(_dt: float) -> void:
 ## window's sums, and frame by frame (`detail`) into the systems' worst frames
 ## and, for a stutter, into its record.
 func _take(w: Node3D, ticks: int, hitch: bool) -> void:
-	for k in w.vprof:
+	for k: Variant in w.vprof:
 		var us: int = w.vprof[k]
 		if us == 0:
 			continue
@@ -362,7 +362,7 @@ func _take(w: Node3D, ticks: int, hitch: bool) -> void:
 				view_peaks[k] = Vector2(us / 1000.0, _now_s)
 		if hitch:
 			_fview[k] = us
-	for k in w.prof_raw:
+	for k: Variant in w.prof_raw:
 		var pm: float = w.prof_raw[k]
 		if pm == 0.0:
 			continue
@@ -401,9 +401,9 @@ func _restart() -> void:
 static func _drop(w: Node3D) -> void:
 	w.sim_usec = 0
 	w.vp_usec = 0
-	for k in w.vprof:
+	for k: Variant in w.vprof:
 		w.vprof[k] = 0
-	for k in w.prof_raw:
+	for k: Variant in w.prof_raw:
 		w.prof_raw[k] = 0.0
 
 
@@ -419,10 +419,10 @@ func _close_window() -> void:
 	err_rate = (errs - _err_win0) / maxf(0.001, _win_t)
 	_err_win0 = errs
 	view_avg.clear()
-	for k in _acc:
+	for k: Variant in _acc:
 		view_avg[k] = _acc[k] / n / 1000.0
 	sim_avg.clear()
-	for k in _sim_acc:
+	for k: Variant in _sim_acc:
 		sim_avg[k] = float(_sim_acc[k]) / maxf(1.0, _acc_ticks)
 	_acc.clear()
 	_sim_acc.clear()
@@ -519,9 +519,9 @@ func _log_second(w: Node3D, ms: float, compiles: int) -> void:
 ## The biggest three of {key: amount}, as [[key, ms]...] (amount * scale = ms).
 static func _top(d: Dictionary, scale: float) -> Array:
 	var out := []
-	for k in d:
+	for k: Variant in d:
 		out.append([k, float(d[k]) * scale])
-	out.sort_custom(func(a, b) -> bool: return float(a[1]) > float(b[1]))
+	out.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[1]) > float(b[1]))
 	return out.slice(0, 3)
 
 

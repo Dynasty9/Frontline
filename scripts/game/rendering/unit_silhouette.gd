@@ -96,7 +96,7 @@ static var _shader: Shader
 static var _mats := {}
 static var _ground_tex: Texture2D
 static var _ground_grid := Vector3.ZERO
-static var _ground_of: Landform
+static var _ground_of := 0  # (the landform's instance id: holding the landform itself kept a battle's ground alive after it)
 static var _ground_points := -1
 const SHAPE_NODE := "UnitShape"
 
@@ -130,9 +130,10 @@ static func material(team: int, view_team: int, vehicle: bool) -> ShaderMaterial
 ## with the battle's terrain: built once a landform has its heights.
 static func set_ground(form: Landform) -> void:
 	var points := form.n if form != null and not form.heights.is_empty() else 0
-	if form == _ground_of and points == _ground_points:
+	var form_id := form.get_instance_id() if form != null else 0
+	if form_id == _ground_of and points == _ground_points:
 		return
-	_ground_of = form
+	_ground_of = form_id
 	_ground_points = points
 	if points == 0:
 		_ground_tex = null
@@ -187,7 +188,8 @@ static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
 	var any := false
 	for part: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var coarse := part as MeshInstance3D
-		if coarse.visibility_range_begin <= 0.0 or coarse.mesh == null:
+		# (not the far model's shadow, which is never seen: Mats.attach_distance_lod)
+		if coarse.visibility_range_begin <= 0.0 or coarse.mesh == null or coarse.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			continue
 		var shape := MeshInstance3D.new()
 		shape.name = SHAPE_NODE
