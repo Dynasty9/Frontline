@@ -230,7 +230,17 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 	# (the weather: recordings from before it could change mid-battle have none)
 	if state.has("mood") and not (state.mood is String and Atmosphere.MOODS.has(state.mood)):
 		return false
-	var records: Variant = state.get("entities" if full else "spawn")
+	if not _valid_records(state.get("entities" if full else "spawn"), protocol):
+		return false
+	for packet: Variant in state.snapshots:
+		if not _valid_packet(packet):
+			return false
+	return full or _valid_changes(state)
+
+
+## The entity records (a full state's entities, or a step's spawns): each
+## [id, kind, props], noted in record_kinds/record_lengths for the packets.
+func _valid_records(records: Variant, protocol: int) -> bool:
 	if not records is Array or records.size() > 100000:
 		return false
 	for rec: Variant in records:
@@ -240,32 +250,40 @@ func _valid_state(state: Dictionary, full: bool, protocol: int = Net.NET_VERSION
 			return false
 		record_kinds[rec[0]] = rec[1]
 		record_lengths[rec[0]] = {"soldier": 31, "vehicle": 28 if protocol == 13 else 34, "structure": 15 if rec[2].get("skind") == "town" else 14, "projectile": 14, "drone": 16, "pet": 16}[rec[1]]
-	for packet: Variant in state.snapshots:
-		if not packet is PackedByteArray or packet.size() < 4 or packet.size() > 2048:
+	return true
+
+
+## One snapshot packet: its time, then for each entity its id, its length
+## (the one its kind has) and, for all but structures, a position on the map.
+func _valid_packet(packet: Variant) -> bool:
+	if not packet is PackedByteArray or packet.size() < 4 or packet.size() > 2048:
+		return false
+	var buffer := StreamPeerBuffer.new()
+	buffer.data_array = packet
+	if not is_finite(buffer.get_float()):
+		return false
+	while buffer.get_position() < packet.size():
+		if buffer.get_available_bytes() < 5:
 			return false
-		var buffer := StreamPeerBuffer.new()
-		buffer.data_array = packet
-		if not is_finite(buffer.get_float()):
+		var id := buffer.get_u32()
+		var length := buffer.get_u8()
+		var kind: String = record_kinds.get(id, "")
+		var expected: int = record_lengths.get(id, 0)
+		if expected == 0 or length != expected or length > buffer.get_available_bytes():
+			if OS.has_environment("FL_DEBUG_REPLAY"):
+				print("REPLAY packet kind=%s id=%d length=%d expected=%d available=%d" % [kind, id, length, expected, buffer.get_available_bytes()])
 			return false
-		while buffer.get_position() < packet.size():
-			if buffer.get_available_bytes() < 5:
+		var end := buffer.get_position() + length
+		if kind != "structure":
+			var pos := Entity.get_v3(buffer)
+			if not _sane(pos):
 				return false
-			var id := buffer.get_u32()
-			var length := buffer.get_u8()
-			var kind: String = record_kinds.get(id, "")
-			var expected: int = record_lengths.get(id, 0)
-			if expected == 0 or length != expected or length > buffer.get_available_bytes():
-				if OS.has_environment("FL_DEBUG_REPLAY"):
-					print("REPLAY packet kind=%s id=%d length=%d expected=%d available=%d" % [kind, id, length, expected, buffer.get_available_bytes()])
-				return false
-			var end := buffer.get_position() + length
-			if kind != "structure":
-				var pos := Entity.get_v3(buffer)
-				if not _sane(pos):
-					return false
-			buffer.seek(end)
-	if full:
-		return true
+		buffer.seek(end)
+	return true
+
+
+## A step's changes beyond its spawns: who's gone, props changed, effects.
+func _valid_changes(state: Dictionary) -> bool:
 	if not state.get("despawn") is Array or not state.get("props") is Dictionary or not state.get("fx") is Array:
 		return false
 	for id: Variant in state.despawn:
