@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## Who carries whom stays on the vehicles (Vehicle.sling_target, sling_cargo,
 ## slung_by, and sling_eid for the clients' cables); the helicopter flies the
-## pick-up and the set-down as phases of Vehicle._lift_tick. How the cables
+## pick-up and the set-down as phases of TroopLift. How the cables
 ## look is SlingView.
 
 const ROPE := 7.0  # from the hook under the helicopter to the top of the load
@@ -33,13 +33,13 @@ func can_carry(c: Vehicle) -> bool:
 ## hanging, for the order to take it somewhere).
 func order(c: Vehicle) -> void:
 	var v := _v
-	if not can_carry(c) or v.lift_phase in [9, 10]:
+	if not can_carry(c) or v.troop_lift.roping():
 		return
 	v.fast_rope.dest = Vector3.INF
 	v.sling_target = c
 	v.lift_dest = Vector3.INF
 	hold_t = 0.0
-	v.lift_phase = 5 if (v.position.y - v.world.ground_y(v.position)) > 3.0 else 1
+	v.lift_phase = TroopLift.Phase.TO_LOAD if (v.position.y - v.world.ground_y(v.position)) > 3.0 else TroopLift.Phase.CLIMB
 	v.world.stat("sling_order")
 
 
@@ -62,7 +62,7 @@ func hook(c: Vehicle) -> void:
 	swing = Vector3.ZERO
 	_swing_v = Vector3.ZERO
 	_hook_v = Defs.flat(v.velocity)
-	v.lift_phase = 1
+	v.lift_phase = TroopLift.Phase.CLIMB
 	v.world.stat("sling_hooked")
 	if not v.is_auto():
 		v.world.send_msg(v.team, "info", "%s has %s on the sling." % [v.display_name(), c.display_name()], v.position)

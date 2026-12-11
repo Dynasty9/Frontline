@@ -304,7 +304,7 @@ func _phases(hz: int) -> void:
 	var visited := {}
 	for i in hz * 60:
 		visited[lift.lift_phase] = true
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("lift completes climb cruise and landing", visited.has_all([0, 1, 2, 3]) and lift.lift_phase == 0)
 	_check("lift lands at destination", lift.position.distance_to(Vector3(45, 0.15, -30)) < 0.2)
 	lift.position.y = 16.0
@@ -312,7 +312,7 @@ func _phases(hz: int) -> void:
 	lift.order_stop()
 	var hold := lift._flight_hold
 	for i in hz * 20:
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("stop order settles in hover", lift.lift_phase == 7 and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.free()
 	var attack := _vehicle("pawnee", 22.0)
@@ -457,13 +457,13 @@ func _trajectory(hz: int) -> Vector3:
 func _retask(hz: int) -> void:
 	var dt := 1.0 / hz
 	var lift := _vehicle("ghosthawk", 6.0)
-	lift.lift_phase = 3
+	lift.lift_phase = TroopLift.Phase.LAND
 	lift.lift_dest = Vector3.ZERO
 	lift.velocity = Vector3(0, -3, 0)
 	var old := lift.velocity
 	lift.order_move(Vector3(50, 0, 50))
 	_check("new order cancels landing without changing momentum", lift.lift_phase == 2 and lift.velocity == old)
-	lift._lift_tick(dt)
+	lift.troop_lift.tick(dt)
 	_check("landing retask climbs smoothly", absf(lift.velocity.y - old.y) <= 4.0 * dt + 0.0001)
 	lift.free()
 	lift = _vehicle("ghosthawk", 16.0)
@@ -474,7 +474,7 @@ func _retask(hz: int) -> void:
 	var visited := {}
 	for i in hz * 40:
 		visited[lift.lift_phase] = true
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 		if lift.sling_cargo == cargo and lift.position.y > 15.9:
 			break
 	_check("sling pickup approaches and hooks from hover", visited.has_all([5, 6]) and lift.sling_cargo == cargo and cargo.slung_by == lift)
@@ -488,13 +488,13 @@ func _retask(hz: int) -> void:
 	lift.order_stop()
 	var hold := lift._flight_hold
 	for i in hz * 20:
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("stop retains live sling cargo in stable hover", lift.sling_cargo == cargo and cargo.slung_by == lift and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.order_move(Vector3(50, 0, 50))
 	var swing_at_release := 99.0
 	for i in hz * 60:
 		var before := lift.sling.swing.length()
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 		if lift.sling_cargo == null:
 			swing_at_release = before
 			break
