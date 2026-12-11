@@ -240,7 +240,7 @@ func _think() -> void:
 			elif not _asked and Defs.flat(m.position - position).length() < 2.2:
 				# sat at his feet, looking up at him: does he give it anything?
 				_asked = true
-				m.maybe_feed(self)
+				SoldierDowntime.maybe_feed(m, self)
 			return
 	_offer_by = -1
 	# its own business: a wander round its village, a sit, a lie down
