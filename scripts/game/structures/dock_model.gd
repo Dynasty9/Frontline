@@ -633,3 +633,8 @@ static func _crates(model: Node3D, rebel: bool, p: Vector3, rng: RandomNumberGen
 		_box(model, Vector3(1.6, 0.04, 1.4), p + Vector3(0.35, 1.05, 0.35), "canvas", Color(0.28, 0.32, 0.22), Vector3(0.12, 0.3, 0.08))
 		for i in 3:
 			_mk(model, Res.capsule(0.2, 0.7, 8), "canvas", p + Vector3(-1.0 + i * 0.1, 0.2, -0.5 + i * 0.4), Vector3(PI / 2, rng.randf() * PI, 0), Color(0.55, 0.5, 0.38))
+
+
+## A dock structure's model (StructureModels).
+static func dock(job: StructureModelJob) -> void:
+	build(job.st.model, job.st.team, job.st.size)

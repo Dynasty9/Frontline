@@ -1221,3 +1221,141 @@ static func tunnel_mouth(root: Node3D, rng: RandomNumberGenerator) -> Vector3:
 	k.cyl(0.05, 0.06, 0.16, post + Vector3(-0.08, 0.0, 0), "metal_dark", Color(0.3, 0.25, 0.15), Vector3.ZERO, 8, false)
 	k.cyl(0.035, 0.035, 0.08, post + Vector3(-0.08, 0.02, 0), "glass", Color(0.9, 0.75, 0.4), Vector3.ZERO, 8, false)
 	return Vector3(0.95, 1.5, 0.0)
+
+
+# --- a structure kind's works, built through StructureModels -----------------------
+
+static func trench(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	# the hole itself is drawn by the TrenchNet; here: the dig site while it's
+	# being dug, and a little kit along the lip once it's done
+	var site := Node3D.new()
+	site.name = "Site"
+	st.model.add_child(site)
+	for sz: float in [-0.75, 0.75]:
+		var tape := Res.mi(site, Res.box(Vector3(st.size.x, 0.03, 0.05)), Res.mat(Color(0.85, 0.82, 0.7)), Vector3(0, 0.3, sz), Vector3.ZERO, false)
+		tape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for x: float in [-st.size.x * 0.5, 0.0, st.size.x * 0.5]:
+			Res.mi(site, Res.box(Vector3(0.05, 0.4, 0.05)), Res.mat(Structure.C_WOOD), Vector3(x, 0.2, sz), Vector3.ZERO, false)
+	var scrape := Res.mi(site, Res.box(Vector3(st.size.x, 0.04, 1.4)), Res.mat(Color(0.16, 0.12, 0.08)), Vector3(0, 0.02, 0), Vector3.ZERO, false)
+	scrape.name = "Scrape"
+	for i in 3:
+		var pile := Res.mi(site, Res.sphere(0.55, 8), Res.mat(Res.vary(Color(0.24, 0.19, 0.13), 0.05, rng)), Vector3((i - 1) * st.size.x * 0.33, 0.0, 1.35 * (1.0 if i % 2 == 0 else -1.0)), Vector3.ZERO, false)
+		pile.scale = Vector3(1.4, 0.55, 0.9)
+		pile.name = "Pile%d" % i
+	var damage := Node3D.new()
+	damage.name = "Damage"
+	st.model.add_child(damage)
+	for i in 5:
+		var x := rng.randf_range(-st.size.x * 0.35, st.size.x * 0.35)
+		var z := rng.randf_range(-0.35, 0.35)
+		Res.mi(damage, Res.box(Vector3(0.12, 0.08, rng.randf_range(0.4, 0.9))), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 0.18, z), Vector3(0.15, rng.randf() * TAU, 0.2), false)
+	st._make_trench_furnishings()
+
+
+## A bunker's model (_build_model).
+
+
+## A bunker's model (_build_model).
+static func bunker(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	var bags := job.bags
+	if st.team == 1:
+		# a log-and-earth dugout: earth banked against the walls up to the
+		# firing slits, a roof of logs under a mound of earth and bags,
+		# log posts at the corners and a lintel log over every slit
+		for i in 9:
+			var lgg := Res.mi(st.model, Res.cyl(0.15, 0.16, 6.3, 7), Res.mat(Structure.C_WOOD.darkened(0.25)), Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0))
+			lgg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var soil_variant := posmod(st.eid, 4)
+		var mound := st._mk(WorksModels.roof_soil(soil_variant), "bank", Vector3(0, 2.6, 0), Vector3.ZERO, Color(0.29, 0.27, 0.17))
+		mound.material_override = TrenchNet.bank_material()
+		for x: float in [-2.85, 2.85]:
+			for z: float in [-2.85, 2.85]:
+				Res.mi(st.model, Res.cyl(0.16, 0.18, 2.5, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(x, 1.25, z))
+		Res.mi(st.model, Res.cyl(0.13, 0.13, 3.0, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2))
+		for sx: float in [-1.0, 1.0]:
+			Res.mi(st.model, Res.cyl(0.13, 0.13, 2.2, 7), Res.mat(Structure.C_WOOD.darkened(0.3)), Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0))
+		WorksModels.berms(st.model, 2.8, 1.0, 2.0, true, st)
+		for i in 6:
+			var x := -2.0 + i * 0.8
+			var y := 2.6 + WorksModels.roof_soil_height(Vector2(x, -2.2), soil_variant) + 0.08
+			bags.append({"p": Vector3(x, y, -2.2), "s": Vector3(0.75, 0.2, 0.45), "r": rng.randf_range(-0.09, 0.09)})
+	else:
+		# reinforced concrete, cast in place (BuildingPillbox): the walls
+		# drawn from their parts as one pour with chamfered corners; the
+		# roof slab over them, its observation cupola, hatch and vent; a
+		# splayed embrasure at every slit; earth banked up to the slits,
+		# the steel doors open at the back, a whip aerial; the grime of a
+		# season and the bullet strikes round the slits
+		var bk := st._kit(rng)
+		if st.team == 0:
+			bk.paint = st.team  # (the Coalition's painted over in its camouflage)
+		var wc := BuildingPillbox.CONCRETE
+		BuildingPillbox.walls(bk, st.parts, wc)
+		BuildingPillbox.roof(bk, BuildingPillbox.WEATHERED, rng)
+		BuildingPillbox.embrasure(bk.on_face(Vector3(0, 0, -BuildingPillbox.HALF), Vector3.FORWARD), 2.6, wc)
+		for sx: float in [-1.0, 1.0]:
+			BuildingPillbox.embrasure(bk.on_face(Vector3(sx * BuildingPillbox.HALF, 0, 0), Vector3(sx, 0, 0)), 1.8, wc)
+		WorksModels.berms(st.model, 2.8, 0.95, 2.0, false, st)
+		var rear := bk.on_face(Vector3(0, 0, BuildingPillbox.HALF), Vector3.BACK)
+		BuildingPillbox.door(rear, 2.0, 1.9)
+		BuildingPillbox.step_irons(rear, 2.2)
+		BuildingFittings.whip(bk, Vector3(-1.2, BuildingPillbox.SLAB_TOP, 1.2), 2.4)
+		BuildingPillbox.weather(bk, st.parts, wc, rng)
+	st._box(Vector3(0, 0.02, 0), Vector3(4.4, 0.04, 4.4), Color(0.3, 0.29, 0.27), 0.0, false)
+
+
+## A run of sandbags: the bags laid by Structure, on an apron of trodden earth.
+static func sandbags(job: StructureModelJob) -> void:
+	apron(job.st.model, job.st.size.x * 0.5 + 0.25, 0.75)
+
+
+## The works build() makes whole (walls, HESCO, barricades, caches, nets, wire,
+## mines, tank traps): what it keeps out of the merge goes into job.keep.
+static func works(job: StructureModelJob) -> void:
+	job.keep = build(job.st, job.st.model, job.rng, job.bags)
+
+
+## A machine-gun nest: the gun on its mount in a ring of bags, on an apron of
+## its own, or dug into a trench, which then clears its own parapet and kit
+## from the bay.
+static func mg_nest(job: StructureModelJob) -> void:
+	var st := job.st
+	st._mg_model(job.rng, job.bags)
+	if st.variant != 1:
+		apron(st.model, st.foot.x + 0.3, st.foot.y + 0.3)
+	elif st.world != null:
+		for other: Variant in st.world.structures_near(st.position, 8.0):
+			if other.skind == StructureKind.TRENCH and not other.gone and other.model != null:
+				other.refresh_trench_furnishings()
+
+
+## A mortar pit: the floor dug out and trodden flat inside the ring of bags.
+static func mortar_pit(job: StructureModelJob) -> void:
+	pit_floor(job.st.model, 1.7)
+	apron(job.st.model, 2.8, 2.8)
+	build(job.st, job.st.model, job.rng, job.bags)
+
+
+## An anti-tank post on its apron.
+static func at_post(job: StructureModelJob) -> void:
+	apron(job.st.model, job.st.foot.x + 0.3, job.st.foot.y + 0.3)
+	build(job.st, job.st.model, job.rng, job.bags)
+
+
+## A watchtower: its timbers from the parts, then the rest of it.
+static func watchtower(job: StructureModelJob) -> void:
+	var st := job.st
+	for p: Variant in st.parts:
+		st._box(p.p, p.s, Structure.C_WOOD if p.s.y > 1.0 else Structure.C_WOOD.lightened(0.05), p.r)
+	tower(st.model, job.rng, job.bags)
+
+
+## A tunnel: a dug shaft, shored, sandbagged, a sheet propped over it, and
+## the side's flag hung from it.
+static func tunnel(job: StructureModelJob) -> void:
+	var hang := tunnel_mouth(job.st.model, job.rng)
+	job.st._flag = job.st._box(hang, Vector3(0.5, 0.3, 0.03), job.flag_color)
