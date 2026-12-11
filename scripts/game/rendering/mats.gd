@@ -1428,6 +1428,8 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 			for k in ii.size():
 				if first[ii[k]] < 0:
 					first[ii[k]] = k
+				if k & 4095 == 4095:
+					breathe()  # (a big part, first merged in a slice: SlicedBuild)
 			lod = [[0, ii.size(), _chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
 		var v2 := PackedVector3Array()
 		var n2 := PackedVector3Array()
@@ -1447,6 +1449,8 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 				uv2[k] = (uv as PackedVector2Array)[j]
 			if hasc:
 				c2[k] = (c as PackedColorArray)[j]
+			if k & 4095 == 4095:
+				breathe()
 		v = v2
 		n = n2
 		c = c2
