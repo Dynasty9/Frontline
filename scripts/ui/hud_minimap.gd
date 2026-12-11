@@ -383,7 +383,7 @@ func _bake_static() -> void:
 	var buildings: Array = []
 	for st in structures:
 		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000):
+		if visited % 128 == 0 and _slice_spent(slice):
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
@@ -391,11 +391,11 @@ func _bake_static() -> void:
 			continue
 		match st.skind:
 			"tree":
-				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_TREE)
+				_dot(img, st.position, C_TREE, k)
 			"rubble":
-				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_RUBBLE)
+				_dot(img, st.position, C_RUBBLE, k)
 			"wreck":
-				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_WRECK)
+				_dot(img, st.position, C_WRECK, k)
 			"bridge":
 				_stamp(img, st.position, st.foot, st.yaw, C_ROAD, k)
 			"roof":
@@ -404,7 +404,7 @@ func _bake_static() -> void:
 				buildings.append(st)
 	for st in buildings:
 		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000):
+		if visited % 128 == 0 and _slice_spent(slice):
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
@@ -423,6 +423,17 @@ func _bake_static() -> void:
 	w.vp("minimap baking", slice)
 	if OS.has_environment("FL_DEBUG_MINIMAP"):
 		print("minimap: baked %d structures (%d roofs) over %.1f ms" % [structures.size(), roofs.size(), (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## Whether this frame's slice of the bake has had its time: long slices while
+## the loading screen asks for them (warm), else a millisecond.
+func _slice_spent(slice: int) -> bool:
+	return Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000)
+
+
+## A small thing (a tree, rubble, a wreck) as a 2-pixel dot where it stands.
+func _dot(img: Image, c: Vector3, col: Color, k: float) -> void:
+	img.fill_rect(Rect2i(int((c.x + MapDims.HALF) * k), int((c.z + MapDims.HALF) * k), 2, 2), col)
 
 
 ## (the loading screen, once the battle has loaded: main.gd's warm-up) The
