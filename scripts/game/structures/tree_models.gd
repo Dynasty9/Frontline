@@ -153,15 +153,15 @@ static func _scan(path: String) -> Mesh:
 		mesh = load(path)
 		_scans[path] = mesh
 		# its lighter versions go with it into the blocks it's merged into
-		# (Mats.LOD_LADDER); a crown's leaf cards are thinned card by card there
+		# (MergeLods.LOD_LADDER); a crown's leaf cards are thinned card by card there
 		# instead, as the import's simplified leaves are torn cards
 		if not path.ends_with("leaves.res"):
-			Mats.carry_lods(mesh, _bark_chains(mesh, path, -1), BARK_LOD_BIAS)
+			MergeLods.carry_lods(mesh, _bark_chains(mesh, path, -1), BARK_LOD_BIAS)
 	return mesh
 
 
 ## A tree's bark is mostly inside its crown: its lighter versions may show
-## well before they would on a bare trunk (Mats.carry_lods' bias), and its
+## well before they would on a bare trunk (MergeLods.carry_lods' bias), and its
 ## boughs, all of them inside the crown, go altogether once even the lightest
 ## would be under a pixel.
 const BARK_LOD_BIAS := 0.2
@@ -170,7 +170,7 @@ const BARK_LOD_BIAS := 0.2
 static func _bark_chains(mesh: Mesh, path: String, after: int) -> Dictionary:
 	var chains := {}
 	for si in mesh.get_surface_count():
-		var chain := Mats.engine_lods(mesh, si, after)
+		var chain := MergeLods.engine_lods(mesh, si, after)
 		if path.ends_with("branches.res") and not chain.is_empty():
 			chain.append([float(chain[-1][0]) * 2.0, PackedInt32Array()])
 		chains[si] = chain
@@ -204,7 +204,7 @@ static func _scan_lod(path: String, lod: int) -> Mesh:
 			arrays[Mesh.ARRAY_INDEX] = picked
 		reduced.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	# (the lighter versions after this one: the same vertices)
-	Mats.carry_lods(reduced, _bark_chains(full, path, lod), BARK_LOD_BIAS)
+	MergeLods.carry_lods(reduced, _bark_chains(full, path, lod), BARK_LOD_BIAS)
 	_scans[key] = reduced
 	return reduced
 
