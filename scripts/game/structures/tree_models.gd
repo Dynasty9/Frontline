@@ -330,3 +330,8 @@ static func _leaves(bake: Mats.Bake, p: Vector3, r: float, squash: float, col: C
 	if _snag:
 		return
 	bake.part(Res.foliage_cards(false), Mats.leaf_cards(false), Mats.place(p, Vector3.ZERO, Vector3(r, r * squash, r)), col)
+
+
+## A tree structure's model (StructureModels).
+static func tree(job: StructureModelJob) -> void:
+	tree_model(job.st.model, job.st.eid, job.st.variant)

@@ -326,3 +326,12 @@ static func throw_clear(wreck: Structure, wk: VehicleModels, part: Node3D, debri
 
 ## (view) A wreck being recycled settles into the ground over Leftovers.SINK_S
 ## seconds, slowly and then faster, from when it began (recycle_t) alone.
+
+
+## A wreck structure's model: the vehicle it was, built burnt out in its own
+## paint (or an old hulk on the map, a tank of one generation or the other),
+## then dressed by the builders above once it's made.
+static func build_wreck(job: StructureModelJob) -> void:
+	var st := job.st
+	var kind := st.vk if st.vk != "" else ("tank" if st.variant % 2 == 0 else "old_tank")
+	st._vehicle_model(kind, int(st.wreck_finish.get("team", -1)), int(st.wreck_finish.get("seed", st.eid)), st.wreck_finish.is_empty())

@@ -1540,7 +1540,7 @@ static func build_entries() -> Array:
 		if v.has("carry"):
 			st2.append(["Carries", "%s (%d men)" % [String(Defs.SQUADS[v.carry].name), Defs.SQUADS[v.carry].members.size()], -1.0])
 		if String(v.get("base", "")) == "lift_heli" and v.has("carry") and not v.get("auto", false):
-			st2.append(["Fast-rope", "hovers %d m up and the men slide down two ropes" % int(Vehicle.ROPE_AGL), -1.0])
+			st2.append(["Fast-rope", "hovers %d m up and the men slide down two ropes" % int(FastRope.AGL), -1.0])
 		if v.has("service"):
 			st2.append(["Service", {"repair": "repairs vehicles within 13 m", "ammo": "rearms men and vehicles within 13 m", "medical": "treats the wounded within 11 m"}.get(String(v.service), String(v.service)), -1.0])
 		if v.has("sight"):
