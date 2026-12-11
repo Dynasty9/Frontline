@@ -31,7 +31,7 @@ scripts/game/                  the game itself, one folder per part of it (a new
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
   fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
-  rendering/                   mats.gd (materials), res.gd (shared meshes), LOD, light probes, post effects, unit shading
+  rendering/                   mats.gd (materials), material_presets.gd (each surface kind's look), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
   missions/                    missions.gd the missions (content); mission_director.gd runs them; Holdout, tutorial, adviser

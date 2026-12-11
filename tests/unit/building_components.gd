@@ -304,7 +304,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# Materials: each house material has a surface, and house walls dress in it.
 	for ci in 5:
 		var m := BuildingMaterials.house(ci)
-		check(Mats._preset(BuildingMaterials.surface(m)).has("pattern"), "house material %s has a surface" % m)
+		check(MaterialPresets.of(BuildingMaterials.surface(m)).has("pattern"), "house material %s has a surface" % m)
 	check("brick" in BuildingMaterials.HOUSE and "stone" in BuildingMaterials.HOUSE, "towns have brick and stone houses")
 
 	# Batched scenery keeps to world-space surfaces (StructureView merges
@@ -1749,7 +1749,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	check(fsc_k.sink.parts == 1 and fsc_top > 1.15 and fsc_top < 1.35, "a field-stone wall's top is one part (%d) standing up to %.2f" % [fsc_k.sink.parts, fsc_top])
 	var fsc_mi := fsc_k.sink.root.get_child(0) as MeshInstance3D
 	var fsc_mat := Mats.base_of(fsc_mi.material_override) as ShaderMaterial
-	check(int(fsc_mat.get_shader_parameter("pattern")) == Mats.FIELDSTONE and float(fsc_mat.get_shader_parameter("seams")) == 0.0 and fsc_mat.get_shader_parameter("use_vcolor") == true,
+	check(int(fsc_mat.get_shader_parameter("pattern")) == MaterialPresets.FIELDSTONE and float(fsc_mat.get_shader_parameter("seams")) == 0.0 and fsc_mat.get_shader_parameter("use_vcolor") == true,
 		"its stones are field stone, each a stone of its own, shaded by its vertex colours")
 	var fsc_box := fsc_mi.transform * fsc_mi.mesh.get_aabb()
 	check(fsc_box.position.x >= -2.01 and fsc_box.end.x <= 2.01 and fsc_box.size.z <= 0.62 and fsc_box.position.y >= 0.95, "they keep to the wall's length and about its width (%s)" % fsc_box)
@@ -1796,7 +1796,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var fsc_sm := fsc_wm.mesh.surface_get_material(fsc_si) as ShaderMaterial
 				if fsc_wm.material_override is ShaderMaterial:
 					fsc_sm = fsc_wm.material_override
-				if fsc_sm != null and fsc_sm.get_shader_parameter("seams") == 0.0 and fsc_sm.get_shader_parameter("pattern") == Mats.FIELDSTONE:
+				if fsc_sm != null and fsc_sm.get_shader_parameter("seams") == 0.0 and fsc_sm.get_shader_parameter("pattern") == MaterialPresets.FIELDSTONE:
 					fsc_found = true
 	check(fsc_found, "a stone garden wall is topped with field stones on edge")
 	fsc_wall.free()

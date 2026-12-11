@@ -112,7 +112,7 @@ static func vent(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outl
 	# metal and a car's radiator keep the dark core. (A wreck's stays dark.)
 	var core := Color(0.025, 0.028, 0.026)
 	if not w and VehicleMaterials.profile(material, k.surface_family) in ["armor", "aircraft", "marine", "service"]:
-		var paint: Color = col if col is Color else Mats._preset(VehicleMaterials.key(material, k.surface_family)).get("col_a", Color(0.3, 0.3, 0.28))
+		var paint: Color = col if col is Color else MaterialPresets.of(VehicleMaterials.key(material, k.surface_family)).get("col_a", Color(0.3, 0.3, 0.28))
 		core = Color(paint.r * 0.3, paint.g * 0.3, paint.b * 0.3)
 	k._add(parent, surface.patch(outline, -0.025, 0.012), "plain_dark", core, Vector3.ZERO)
 	VehicleBody.boundary(k, parent, surface, outline, 0.0, rim * 0.7, true, 0, material, col)

@@ -194,17 +194,17 @@ static func preset(material_key: String) -> Dictionary:
 	var vehicle_family := material_key.get_slice("/", 1)
 	var kind := material_key.get_slice("/", 2)
 	var finish := profile(kind, vehicle_family)
-	var p := Mats._preset(kind.trim_prefix("cast_")).duplicate()
+	var p := MaterialPresets.of(kind.trim_prefix("cast_")).duplicate()
 	# Nonslip is explicitly assigned to walking surfaces, with the same tint
 	# basis as the plain painted parts it replaces.
 	if kind in ["nonslip", "tread", "rotor", "mirror", "headlamp", "signal_lens"]:
-		p = Mats._preset("plain").duplicate()
+		p = MaterialPresets.of("plain").duplicate()
 	if kind == "armor_glass":
-		p = Mats._preset("glass").duplicate()
+		p = MaterialPresets.of("glass").duplicate()
 	if finish == "wood":
-		p["pattern"] = Mats.WOOD
-	if int(p.get("pattern", 0)) not in [Mats.CAMO, Mats.WOOD, Mats.TRACK]:
-		p["pattern"] = Mats.PLAIN
+		p["pattern"] = MaterialPresets.WOOD
+	if int(p.get("pattern", 0)) not in [MaterialPresets.CAMO, MaterialPresets.WOOD, MaterialPresets.TRACK]:
+		p["pattern"] = MaterialPresets.PLAIN
 	p.merge({"vehicle_surface": true, "local_space": true, "surface_detail": true, "surface_wear": 0.0, "surface_tone": 0.0, "surface_roughness": 0.8, "surface_corrosion": 0.0, "surface_coat": 0.0, "surface_specular": 0.4, "surface_finish": 0, "surface_weather": 0.0, "surface_grain": 0.0, "surface_coat_roughness": 0.22, "rust": 0.0}, true)
 	var settings: Dictionary = PROFILES[finish]
 	for setting: String in settings:

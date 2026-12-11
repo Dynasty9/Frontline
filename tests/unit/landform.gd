@@ -475,7 +475,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 		var surface: Texture2D = Mats.get_mat(kind).get_shader_parameter("photo_surface")
 		assert(photo != null and surface != null, "Town scans ship with colour and normal/roughness maps")
 		assert(photo.get_image().has_mipmaps() and surface.get_image().has_mipmaps(), "Town scans filter with distance")
-	assert(Mats.paving("asphalt").get_shader_parameter("pattern") == Mats.ASPHALT, "Junction shader preserves its asphalt pattern")
+	assert(Mats.paving("asphalt").get_shader_parameter("pattern") == MaterialPresets.ASPHALT, "Junction shader preserves its asphalt pattern")
 	assert(Mats.paving("asphalt").get_shader_parameter("crater_cut") == true, "Asphalt junctions retain crater cutouts")
 	assert(Mats.paving("pavement").get_shader_parameter("grime") == 0.0, "Horizontal paving must not inherit ground-height wall grime")
 
