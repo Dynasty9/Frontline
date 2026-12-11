@@ -1273,10 +1273,10 @@ static func _pixel() -> String:
 
 static func inject_vertex(src: String) -> String:
 	_ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + "varying float probe_v_k;
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW")
+// CLOUD_SHADOW""")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")

@@ -1946,7 +1946,9 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 		ps.global_position = p
 		set_emitting(ps, true)
 		if ps.name == &"Jet":
-			get_tree().create_timer(jet).timeout.connect(func() -> void: if is_instance_valid(ps): set_emitting(ps, false))
+			get_tree().create_timer(jet).timeout.connect(func() -> void:
+				if is_instance_valid(ps):
+					set_emitting(ps, false))
 		get_tree().create_timer(life).timeout.connect(ps.queue_free)
 
 
@@ -2641,10 +2643,10 @@ func set_smoke_screen(h: Node3D, r: float) -> void:
 # --- per-frame ---------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(dt)
 	if world:
-		world.vp("vfx", _t0)
+		world.vp("vfx", t0)
 
 
 func _view_process(dt: float) -> void:

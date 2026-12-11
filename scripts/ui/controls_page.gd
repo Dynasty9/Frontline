@@ -72,7 +72,9 @@ func _ready() -> void:
 	sc.add_child(_list)
 	_build()
 	Keys.changed.connect(_refresh)
-	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): _stop_capture())
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree():
+			_stop_capture())
 	_refresh()
 
 
@@ -358,7 +360,9 @@ func _on_reset_all() -> void:
 		# a second press within three seconds does it
 		_reset_armed = now
 		_reset_all.text = "CLICK AGAIN TO RESET"
-		get_tree().create_timer(3.0).timeout.connect(func() -> void: if is_instance_valid(_reset_all): _reset_all.text = "RESET ALL")
+		get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			if is_instance_valid(_reset_all):
+				_reset_all.text = "RESET ALL")
 		return
 	_reset_armed = 0
 	_reset_all.text = "RESET ALL"

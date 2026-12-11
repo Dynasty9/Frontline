@@ -124,7 +124,9 @@ func _ready() -> void:
 	Settings.changed.connect(_sync)
 	# a new window size changes how far the interface can grow
 	get_viewport().size_changed.connect(_sync)
-	visibility_changed.connect(func() -> void: if visible: _sync())
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_sync())
 
 
 func _tab_rows(key: String) -> Array:

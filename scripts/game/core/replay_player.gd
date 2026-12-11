@@ -577,7 +577,7 @@ var _photo_hold := []  # [speed, following live] while held
 
 
 func photo_hold(on: bool) -> void:
-	if on == not _photo_hold.is_empty():
+	if on == (not _photo_hold.is_empty()):
 		return
 	if on:
 		_photo_hold = [speed, follow_live]
