@@ -36,10 +36,12 @@ const PACKED := 3
 
 ## A manifest from its text, {} unless it's one this build can follow.
 static func parse_manifest(text: String) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(text)
-	if not parsed is Dictionary:
+	# (JSON.new: a page that isn't JSON at all, a server's error page say, is
+	# refused quietly rather than reported as an engine error)
+	var json := JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
 		return {}
-	var m: Dictionary = parsed
+	var m: Dictionary = json.data
 	if int(m.get("format", 0)) != FORMAT or not m.get("files") is Array or not m.get("chunks") is Array or not m.get("pack") is Dictionary:
 		return {}
 	var chunks: Array = m.chunks
