@@ -54,6 +54,7 @@ const PARAMS := 40  # floats in the parameter block (ten vec4s, std140)
 const CAM_FLOATS := 84  # five matrices and a vec4 (CAM_DECL)
 const USAGE := RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
 const RGBA16F := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+const R16F := RenderingDevice.DATA_FORMAT_R16_SFLOAT
 ## Rays per pixel and steps along each, by quality (Medium, High).
 const RAYS := [4, 6]
 const STEPS := [6, 8]
@@ -272,7 +273,8 @@ func _run(pass_name: String, groups: Vector2i) -> void:
 ## The half-resolution images, kept with the view's render buffers (they go
 ## when the view is resized and come back at the new size). Two of the
 ## surface and history images, so last frame's can be read while this
-## frame's is written.
+## frame's is written. "dist" is this frame's surface distances alone, for the
+## gather's rays to march through.
 const IMAGES := ["gbuf_0", "gbuf_1", "rad", "raw", "hist_0", "hist_1", "filt"]
 
 
@@ -286,6 +288,9 @@ func _textures(buffers: RenderSceneBuffersRD, hs: Vector2i, size: Vector2i) -> D
 		if not buffers.has_texture(CTX, n):
 			buffers.create_texture(CTX, n, RGBA16F, USAGE, RenderingDevice.TEXTURE_SAMPLES_1, hs, 1, 1, true, false)
 		out[n] = buffers.get_texture(CTX, n)
+	if not buffers.has_texture(CTX, "dist"):
+		buffers.create_texture(CTX, "dist", R16F, USAGE, RenderingDevice.TEXTURE_SAMPLES_1, hs, 1, 1, true, false)
+	out["dist"] = buffers.get_texture(CTX, "dist")
 	if not buffers.has_texture(CTX, "opaque"):
 		buffers.create_texture(CTX, "opaque", RGBA16F, USAGE, RenderingDevice.TEXTURE_SAMPLES_1, size, 1, 1, true, false)
 	out["opaque"] = buffers.get_texture(CTX, "opaque")
@@ -322,8 +327,9 @@ func _build_sets(color: RID, depth: RID, normal: RID, t: Dictionary) -> void:
 		var hist: RID = t["hist_" + cur]
 		var hist_prev: RID = t["hist_" + prev]
 		_sets["prep_" + cur] = _uniforms("prep", [_smp(1, color, true), _smp(2, depth, true), _smp(3, normal, true),
-			_img(4, gb), _img(5, t["rad"]), _smp(6, t["filt"], false), _smp(7, t["opaque"], true), _smp(8, gb_prev, true)])
-		_sets["gather_" + cur] = _uniforms("gather", [_smp(1, gb, true), _smp(2, t["rad"], true), _img(3, t["raw"])])
+			_img(4, gb), _img(5, t["rad"]), _smp(6, t["filt"], false), _smp(7, t["opaque"], true), _smp(8, gb_prev, true), _img(9, t["dist"])])
+		_sets["gather_" + cur] = _uniforms("gather", [_smp(1, gb, true), _smp(2, t["rad"], true), _img(3, t["raw"]),
+			_smp(4, t["dist"], true)])
 		_sets["temporal_" + cur] = _uniforms("temporal", [_smp(1, gb, true), _smp(2, t["raw"], true), _smp(3, gb_prev, true),
 			_smp(4, hist_prev, false), _img(5, hist)])
 		_sets["denoise_" + cur] = _uniforms("denoise", [_smp(1, gb, true), _smp(2, hist, true), _img(3, t["filt"])])

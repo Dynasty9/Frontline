@@ -8,6 +8,9 @@ layout(rgba16f, set = 0, binding = 5) uniform restrict writeonly image2D rad_img
 layout(set = 0, binding = 6) uniform sampler2D prev_filt_tex;
 layout(set = 0, binding = 7) uniform sampler2D opaque_tex;
 layout(set = 0, binding = 8) uniform sampler2D prev_gbuf_tex;
+// the distance alone, again: the gather's rays march through this, a quarter
+// of the bytes per step of the whole surface record (the same 16-bit value)
+layout(r16f, set = 0, binding = 9) uniform restrict writeonly image2D dist_img;
 
 // Reprojection can land on a surface uncovered by a moving hull or camera.
 // Validate each bilinear tap: checking only the nearest depth still lets a
@@ -60,6 +63,7 @@ void main() {
 	}
 	if (bd <= 1e-7) {
 		imageStore(gbuf_img, h, vec4(0.0, 0.0, 0.0, 0.0));  // the sky: nothing to light, nothing to bounce
+		imageStore(dist_img, h, vec4(0.0));
 		imageStore(rad_img, h, vec4(0.0));
 		return;
 	}
@@ -70,6 +74,7 @@ void main() {
 		wn = vec3(0.0, 1.0, 0.0);
 	}
 	imageStore(gbuf_img, h, vec4(wn, -v.z));
+	imageStore(dist_img, h, vec4(-v.z));
 	vec3 c = sum * 0.25;
 	// whether the sun reaches it: steps towards the sun through the
 	// depth buffer, as far as a house's shadow falls. (The engine's shadow

@@ -3,6 +3,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(set = 0, binding = 1) uniform sampler2D gbuf_tex;
 layout(set = 0, binding = 2) uniform sampler2D rad_tex;
 layout(rgba16f, set = 0, binding = 3) uniform restrict writeonly image2D raw_img;
+layout(set = 0, binding = 4) uniform sampler2D dist_tex;  // gbuf's .w alone
 
 void main() {
 	ivec2 h = ivec2(gl_GlobalInvocationID.xy);
@@ -71,11 +72,12 @@ void main() {
 				break;
 			}
 			ivec2 qp = clamp(ivec2(quv * P.size.zw), ivec2(0), hs - 1);
-			vec4 sg = texelFetch(gbuf_tex, qp, 0);
-			if (sg.w <= 0.0) {
+			// (the march reads the distance alone; the facing only on a hit)
+			float sw = texelFetch(dist_tex, qp, 0).r;
+			if (sw <= 0.0) {
 				continue;  // the sky in front of it
 			}
-			float behind = -q.z - sg.w;
+			float behind = -q.z - sw;
 			// the ray has gone behind a surface, and not so far that it passed
 			// behind it unseen: it hit that surface. (How deep counts grows with
 			// how far the ray has gone, for steps that lengthen and walls seen
@@ -90,7 +92,7 @@ void main() {
 				if (mover && hr.a > 1.5) {
 					break;  // (as if it went on into the open sky)
 				}
-				vec3 sn = normalize(to_view * sg.xyz);
+				vec3 sn = normalize(to_view * texelFetch(gbuf_tex, qp, 0).xyz);
 				float facing = clamp(-dot(sn, d) * 4.0, 0.0, 1.0);
 				sum += hr.rgb * facing;
 				hit += facing;
