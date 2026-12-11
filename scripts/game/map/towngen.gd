@@ -1819,9 +1819,6 @@ func country_power() -> void:
 			if prev != null and (prev[0] as Vector3).distance_to(p) < 46.0:
 				_d("wire", prev[0], prev[1], [p, pole[1]])
 			prev = pole
-	# run the country lines into the town: join each line's last pole outside
-	# town to the nearest town pole
-	pass
 
 
 ## Hedged fields along the roads: a hedge parallel to the road a little way

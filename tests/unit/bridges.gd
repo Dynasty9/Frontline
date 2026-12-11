@@ -5,12 +5,12 @@ extends UnitTest
 
 
 ## A bridge of `variant` as long as a lane's over the river, built as nodes.
-func _build(variant: int, L := 32.0) -> Node3D:
+func _build(variant: int, span := 32.0) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41 + variant
-	BridgeModels.build(BuildingKit.nodes(root, rng), variant, BridgeModels.HALF_WIDTH[variant] * 2.0, L, rng)
+	BridgeModels.build(BuildingKit.nodes(root, rng), variant, BridgeModels.HALF_WIDTH[variant] * 2.0, span, rng)
 	return root
 
 
@@ -29,9 +29,9 @@ func test_every_kind_has_its_name_and_width() -> void:
 
 func test_every_kind_builds() -> void:
 	for v in range(BridgeModels.ARCH, BridgeModels.KINDS.size()):
-		for L: float in [22.0, 34.0, 48.0]:
-			var root := _build(v, L)
-			var what := "%s %.0f m" % [BridgeModels.KINDS[v], L]
+		for span: float in [22.0, 34.0, 48.0]:
+			var root := _build(v, span)
+			var what := "%s %.0f m" % [BridgeModels.KINDS[v], span]
 			var count := 0
 			for child in root.get_children():
 				var mi := child as MeshInstance3D
@@ -48,10 +48,10 @@ func test_every_kind_builds() -> void:
 ## to the height of a lorry's cab (a truss's bracing is overhead, higher).
 func test_the_way_over_is_clear() -> void:
 	for v in range(BridgeModels.ARCH, BridgeModels.KINDS.size()):
-		var L := 32.0
-		var root := _build(v, L)
+		var span := 32.0
+		var root := _build(v, span)
 		var half: float = 0.5 if BridgeModels.is_foot(v) else 1.3
-		var lane := AABB(Vector3(-half, 0.12, -L * 0.5 + 1.0), Vector3(half * 2.0, 2.6 if BridgeModels.is_foot(v) else 3.6, L - 2.0))
+		var lane := AABB(Vector3(-half, 0.12, -span * 0.5 + 1.0), Vector3(half * 2.0, 2.6 if BridgeModels.is_foot(v) else 3.6, span - 2.0))
 		for child in root.get_children():
 			var mi := child as MeshInstance3D
 			if mi != null and mi.mesh != null:
@@ -64,9 +64,9 @@ func test_the_way_over_is_clear() -> void:
 ## at both ends and in the middle of the span.
 func test_the_deck_runs_bank_to_bank() -> void:
 	for v in range(BridgeModels.ARCH, BridgeModels.KINDS.size()):
-		var L := 32.0
-		var root := _build(v, L)
-		for z: float in [-L * 0.5 + 0.6, 0.0, L * 0.5 - 0.6]:
+		var span := 32.0
+		var root := _build(v, span)
+		for z: float in [-span * 0.5 + 0.6, 0.0, span * 0.5 - 0.6]:
 			var under := false
 			var probe := AABB(Vector3(-0.1, -0.2, z - 0.1), Vector3(0.2, 0.2, 0.2))
 			for child in root.get_children():
