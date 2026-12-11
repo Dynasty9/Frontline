@@ -363,7 +363,7 @@ func _drop_run(dt: float) -> void:
 
 ## (server) Anti-aircraft fire finding a transport: it is a marked aircraft
 ## like any sortie (air_hit), and Paradrop counts what went down with it.
-func aircraft_hit(dmg: float, src) -> void:
+func aircraft_hit(dmg: float, src: Variant) -> void:
 	air_hit(dmg, src if src is Entity else null)
 
 
@@ -687,7 +687,7 @@ func air_hit(dmg: float, src: Entity = null) -> bool:
 
 ## What the radio calls it: the aircraft's name from the support it flies.
 func air_name() -> String:
-	for k in Defs.SUPPORT:
+	for k: Variant in Defs.SUPPORT:
 		var sd: Dictionary = Defs.SUPPORT[k]
 		if mk != "" and String(sd.get("model", "")) == mk:
 			return String(sd.name).get_slice(" ", 0) + " " + String(sd.name).get_slice(" ", 1)
@@ -834,7 +834,7 @@ func _view_process(dt: float) -> void:
 			if _ballute:
 				_ballute_view(dt)
 		if _vm:
-			for pv in _vm.wheels:
+			for pv: Variant in _vm.wheels:
 				(pv as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)  # the propeller
 		return
 	if ptype == ProjectileKind.A10:
@@ -846,7 +846,7 @@ func _view_process(dt: float) -> void:
 	if is_shell():
 		if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25] and not _visual_launch_bound:
 			_visual_launch_bound = true
-			var aircraft = world.entity(thrower_id)
+			var aircraft := world.entity(thrower_id)
 			if aircraft is Projectile:
 				var muzzle: Vector3 = aircraft.muzzle_world(ptype)
 				if muzzle != Vector3.INF:
@@ -1275,7 +1275,7 @@ static func _flame_mat(i: int) -> ShaderMaterial:
 		var sh := Shader.new()
 		sh.code = Mats.code(FLAME_SHADER)
 		# the white-hot core, and the orange plume round it
-		for c in [[Color(1.0, 0.82, 0.55), 9.0], [Color(1.0, 0.5, 0.16), 3.5]]:
+		for c: Variant in [[Color(1.0, 0.82, 0.55), 9.0], [Color(1.0, 0.5, 0.16), 3.5]]:
 			var m := ShaderMaterial.new()
 			m.shader = sh
 			m.set_shader_parameter("col", c[0])
@@ -2007,7 +2007,7 @@ func _ac130(_dt: float) -> void:
 			world.despawn(self)
 		return
 	var gset: Dictionary = GUNSETS.get(guns, AC_GUNS)
-	for g in gset:
+	for g: Variant in gset:
 		var gd: Dictionary = gset[g]
 		if not _next.has(g):
 			_next[g] = [life_t + world.rng.randf_range(0.0, float(gd.every)), 0]
@@ -2075,7 +2075,7 @@ func muzzle_world(weapon: String) -> Vector3:
 ## sight, faster than the frame rate can show a blade: each shows its blur
 ## disc alone, as the eye sees a running propeller (the blades would strobe).
 static func _blur_props(vm: VehicleModels) -> void:
-	for pv in vm.wheels:
+	for pv: Variant in vm.wheels:
 		var blades := (pv as Node3D).get_node_or_null("Blades") as Node3D
 		if blades and (pv as Node3D).get_node_or_null("Blur") != null:
 			blades.visible = false
@@ -2088,7 +2088,7 @@ func _ac130_view(dt: float) -> void:
 	# banked left into the turn, the guns on the target
 	model.global_basis = flight_basis(_ac_pos(life_t + 0.1) - _ac_pos(life_t), _ac_bank(life_t))
 	if _vm:
-		for w in _vm.wheels:
+		for w: Variant in _vm.wheels:
 			(w as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 40.0)
 	if _drone:
 		var d := world.cam.cam.global_position.distance_to(position) if world.cam else 200.0

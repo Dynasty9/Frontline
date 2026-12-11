@@ -234,18 +234,24 @@ func ours(e: Entity) -> bool:
 	return e.team == side and e.owner_peer in owners
 
 
+## In the air (3 m or more over the ground): a helicopter there, and the men
+## riding in it, don't hold ground.
+func _airborne(p: Vector3) -> bool:
+	return p.y - world.ground_y(p) >= 3.0
+
+
 ## Men and vehicles of the players' force inside a circle (helicopters in the
 ## air don't hold ground).
 func ours_in(c: Vector3, r: float) -> int:
 	var n := 0
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.HIDDEN and s.riding != null)):
-			if is_instance_valid(s.riding) and s.riding.position.y - world.ground_y(s.riding.position) >= 3.0:
+		if ours(s) and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.HIDDEN and s.riding != null)):
+			if is_instance_valid(s.riding) and _airborne(s.riding.position):
 				continue
 			if Defs.flat(where(s) - c).length() <= r:
 				n += 1
 	for v in world.vehicles:
-		if v.team == side and v.owner_peer in owners and not v.gone and v.hp > 0.0 and v.position.y - world.ground_y(v.position) < 3.0:
+		if ours(v) and not v.gone and v.hp > 0.0 and not _airborne(v.position):
 			if Defs.flat(v.position - c).length() <= r:
 				n += 1
 	return n
@@ -256,7 +262,7 @@ func ours_in(c: Vector3, r: float) -> int:
 func afoot_in(c: Vector3, r: float) -> int:
 	var n := 0
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners and s.life == Soldier.Life.ALIVE and s.riding == null:
+		if ours(s) and s.life == Soldier.Life.ALIVE and s.riding == null:
 			if Defs.flat(s.position - c).length() <= r:
 				n += 1
 	return n
@@ -267,12 +273,12 @@ func foes_in(c: Vector3, r: float) -> int:
 	var n := 0
 	for s in world.soldiers:
 		if s.team == foe and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
-			if is_instance_valid(s.riding) and s.riding.position.y - world.ground_y(s.riding.position) >= 3.0:
+			if is_instance_valid(s.riding) and _airborne(s.riding.position):
 				continue
 			if Defs.flat(where(s) - c).length() <= r:
 				n += 1
 	for v in world.vehicles:
-		if v.team == foe and not v.gone and v.hp > 0.0 and v.position.y - world.ground_y(v.position) < 3.0 and not v.is_auto():
+		if v.team == foe and not v.gone and v.hp > 0.0 and not _airborne(v.position) and not v.is_auto():
 			if Defs.flat(v.position - c).length() <= r:
 				n += 1
 	return n
@@ -392,7 +398,7 @@ func _evaluate(dt: float) -> void:
 				var tot := 0
 				var inn := 0
 				for s in world.soldiers:
-					if s.team != side or not (s.owner_peer in owners):
+					if not ours(s):
 						continue
 					if s.life != Soldier.Life.ALIVE and not (s.life == Soldier.Life.HIDDEN and s.riding != null):
 						continue
@@ -487,7 +493,7 @@ func _centroid(ids: Array) -> Vector3:
 ## Who has fought in it, both sides (for the casualty and kill counts).
 func _census() -> void:
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners:
+		if ours(s):
 			_ours[s.eid] = true
 		elif s.team == foe:
 			_theirs[s.eid] = true
@@ -504,7 +510,7 @@ func _down(eid: int) -> bool:
 ## ship or a helicopter on its own can't take ground).
 func _force_gone() -> bool:
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
+		if ours(s) and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
 			return false
 	return true
 

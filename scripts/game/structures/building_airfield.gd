@@ -727,7 +727,7 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	# upper, the upper laid over the lower's joints and a bag short here and
 	# there, a bag on the round of each corner, each tied off at whichever
 	# end, filled and slumped a little differently, and in whatever cloth
-	# came (Structure._pillow, the game's own bag)
+	# came (SandbagWalls.pillow, the game's own bag)
 	var bag := _bag_mesh()
 	var placed: Array[Transform3D] = []
 	const OUT := 0.48  # (the row's line, out from the pit's edge: on the crest)
@@ -789,7 +789,7 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 
 
 ## A filled sandbag in a unit box (its length along x): the game's bag
-## (Structure._pillow's shape: pressed flat top and bottom, slumped, the neck
+## (SandbagWalls.pillow's shape: pressed flat top and bottom, slumped, the neck
 ## at +x narrower and lower), with the welt of its seam round its edge (its
 ## tied neck is _bag_necks'). One mesh for every bag.
 static func _bag_mesh() -> ArrayMesh:

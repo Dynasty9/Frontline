@@ -73,7 +73,7 @@ func _ready() -> void:
 	col.size = Vector3((MapDims.HALF + 132.0) * 2.0, 20, (MapDims.HALF + 132.0) * 2.0)
 	col.position = Vector3(0, -10.0, 0)
 	add_child(col)
-	for kind in SMALL_KINDS:
+	for kind: Variant in SMALL_KINDS:
 		_small[kind] = [[], 0]
 	for i in 8:
 		var w := MeshInstance3D.new()
@@ -93,9 +93,9 @@ func prewarm(at: Vector3) -> void:
 	for cls: String in ["s", "m", "l"]:
 		var rig := _get_rig(cls)
 		rig.global_position = p
-		for key in rig.get_meta("layers"):
+		for key: Variant in rig.get_meta("layers"):
 			_fire_layer(rig.get_meta("layers")[key], 1.0, 0.0)
-	for kind in SMALL_KINDS:
+	for kind: Variant in SMALL_KINDS:
 		puff(kind, p)
 	plume(p, 1.0)
 	plume(p + Vector3(20, 0, 0), 2.4)
@@ -128,16 +128,16 @@ func prewarm(at: Vector3) -> void:
 	# drift up out of the ground as stray puffs
 	get_tree().create_timer(0.6).timeout.connect(func() -> void:
 		for cls: String in ["s", "m", "l"]:
-			for r in _rigs[cls]:
+			for r: Variant in _rigs[cls]:
 				if r.has_meta("shown"):
 					continue
-				for key in r.get_meta("layers"):
+				for key: Variant in r.get_meta("layers"):
 					(r.get_meta("layers")[key] as GeometryInstance3D).visible = false
-		for kind in SMALL_KINDS:
-			for e in _small[kind][0]:
+		for kind: Variant in SMALL_KINDS:
+			for e: Variant in _small[kind][0]:
 				(e as GeometryInstance3D).visible = false
-		for cls in _plumes:
-			for e in _plumes[cls]:
+		for cls: Variant in _plumes:
+			for e: Variant in _plumes[cls]:
 				e[1] = 9999.0
 				for key: String in ["col", "haze"]:
 					var ps: GeometryInstance3D = (e[0] as Node3D).get_meta(key)
@@ -460,7 +460,7 @@ func apply_lighting() -> void:
 	var zn: Color = mood.zenith
 	var amb := _desat(hz.lerp(zn, 0.4), 0.55)
 	# (and the copies of it carrying a smoke's own density, in the browser build)
-	for material in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
+	for material: Variant in [smoke_mat, spray_mat, flare_smoke_mat, dust_smoke_mat, dust_haze_mat, screen_volume_mat]:
 		Mats.set_shared(material, &"sun_dir", sd)
 		Mats.set_shared(material, &"sun_col", sc)
 		Mats.set_shared(material, &"sun_energy", at.sun.light_energy * at.by_mood(SMOKE_SUN, 0.75))
@@ -484,7 +484,7 @@ func _desat(c: Color, k: float) -> Color:
 
 func _curve(pts: Array) -> CurveTexture:
 	var c := Curve.new()
-	for p in pts:
+	for p: Variant in pts:
 		c.add_point(p)
 	var t := CurveTexture.new()
 	t.curve = c
@@ -737,7 +737,7 @@ func _build_rig(cls: String) -> Node3D:
 	sp.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	sp.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
 	layers["sparks"] = sp
-	for key in layers:
+	for key: Variant in layers:
 		layers[key] = part(layers[key])
 		rig.add_child(layers[key])
 	rig.set_meta("layers", layers)
@@ -750,7 +750,7 @@ func _get_rig(cls: String) -> Node3D:
 	var now := _rig_clock
 	var life := RIG_LIFE
 	var oldest: Node3D = null
-	for r in arr:
+	for r: Variant in arr:
 		if now - float(r.get_meta("t")) > life + 0.5:
 			return r
 		if oldest == null or float(r.get_meta("t")) < float(oldest.get_meta("t")):
@@ -1383,7 +1383,7 @@ func _grass_flecks(ext: Vector3, aabb: AABB) -> GPUParticles3D:
 ## (view) The hot air over every fire that's alight and in sight, for the heat
 ## haze (HeatHaze).
 func heat_sources(hh: HeatHaze) -> void:
-	for b in _burners:
+	for b: Variant in _burners:
 		if not is_instance_valid(b):
 			continue
 		var h: Node3D = b
@@ -1407,7 +1407,7 @@ func burning() -> Array:
 ## SmokePlumes, SmokeShadow).
 func fire_sources() -> Array:
 	var out := []
-	for b in _burners:
+	for b: Variant in _burners:
 		if is_instance_valid(b) and (b as Node3D).is_inside_tree():
 			var f := float(b.get_meta("fire", 0.0))
 			if f > 0.02:
@@ -1817,7 +1817,7 @@ func collapse_dust(p: Vector3, ext: Vector3, yaw: float, col: Color) -> void:
 	Mats.set_inst(grit, &"density", 2.0)
 	Mats.set_inst(grit, &"heat", 0.0)
 	out.append([part(grit), 0.0, 0.0])
-	for o in out:
+	for o: Variant in out:
 		var ps: GeometryInstance3D = o[0]
 		ps.visibility_aabb = AABB(Vector3(-span - 20.0, -3.0, -span - 20.0), Vector3(span * 2.0 + 40.0, 30.0, span * 2.0 + 40.0))
 		if float(o[2]) > 0.0:
@@ -2173,7 +2173,7 @@ func _smoke_glow(h: Node3D, fire: float) -> void:
 ## Every fire's light on its smoke at once (for the off/on comparison).
 func set_fire_glow(k: float) -> void:
 	fire_glow_k = k
-	for b in _burners:
+	for b: Variant in _burners:
 		if is_instance_valid(b):
 			_smoke_glow(b, float(b.get_meta("fire", 0.0)))
 
@@ -2380,7 +2380,7 @@ func _tick_sinking(dt: float) -> void:
 		if is_instance_valid(m):
 			m.transform = Transform3D(Basis.from_euler(Vector3(pitch, 0.0, roll)), Vector3(0, y, 0)) * (sk[2] as Transform3D)
 		# the fire burns till the water reaches it
-		var b = sk[8]
+		var b: Variant = sk[8]
 		if b != null and is_instance_valid(b) and (b as Node3D).global_position.y < WaterMap.LEVEL + 0.4:
 			set_burning(b, 0.0, 0.0)
 			sk[8] = null
@@ -2798,12 +2798,12 @@ func _view_process(dt: float) -> void:
 	_rig_check_t -= dt
 	if _rig_check_t <= 0.0:
 		_rig_check_t = 0.5
-		for cls in _rigs:
+		for cls: Variant in _rigs:
 			var life := RIG_LIFE + 1.0
-			for r in _rigs[cls]:
+			for r: Variant in _rigs[cls]:
 				if _rig_clock - float(r.get_meta("t")) > life and r.has_meta("shown"):
 					r.remove_meta("shown")
-					for key in r.get_meta("layers"):
+					for key: Variant in r.get_meta("layers"):
 						(r.get_meta("layers")[key] as GeometryInstance3D).visible = false
 
 
@@ -2963,15 +2963,15 @@ func plume(p: Vector3, size: float) -> void:
 	var life: float = spec[2]
 	var ground := Vector3(p.x, world.ground_y(p) + 0.4 if world and p.y > -5.0 else p.y, p.z)
 	# another hit right next to a plume still going: feed that one
-	for e in _plumes.L + _plumes.M:
+	for e: Variant in _plumes.L + _plumes.M:
 		if float(e[1]) < float(e[2]) and (e[0] as Node3D).global_position.distance_to(ground) < 7.0:
 			e[1] = minf(float(e[1]), float(e[2]) * 0.25)
 			e[2] = maxf(float(e[2]), emit)
 			return
 	var arr: Array = _plumes[cls]
-	var pick = null
-	var oldest = null
-	for e in arr:
+	var pick: Variant = null
+	var oldest: Variant = null
+	for e: Variant in arr:
 		if float(e[1]) > float(e[2]) + float(e[3]):
 			pick = e
 			break
@@ -3009,9 +3009,9 @@ func plume(p: Vector3, size: float) -> void:
 ## (SmokeShadow).
 func plume_columns() -> Array:
 	var out := []
-	for cls in _plumes:
+	for cls: Variant in _plumes:
 		var big := float(PLUMES[cls][0])
-		for e in _plumes[cls]:
+		for e: Variant in _plumes[cls]:
 			var node: Node3D = e[0]
 			var t := float(e[1])
 			var emit := float(e[2])
@@ -3027,8 +3027,8 @@ func plume_columns() -> Array:
 
 func _tick_plumes(dt: float) -> void:
 	var fx := clampf(Settings.fx_mult(), 0.1, 1.0)
-	for cls in _plumes:
-		for e in _plumes[cls]:
+	for cls: Variant in _plumes:
+		for e: Variant in _plumes[cls]:
 			e[1] = float(e[1]) + dt
 			var t: float = e[1]
 			var emit: float = e[2]

@@ -73,7 +73,7 @@ static func piece_seed(i: int) -> int:
 ## camera sees is built before the battle is shown, the rest of the map's over
 ## the frames after it (see _build_some). A host builds it all at once, as
 ## part of laying out its map.
-func build(w, entries: Array, lazy := false) -> void:
+func build(w: Variant, entries: Array, lazy := false) -> void:
 	world = w
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.albedo_color = Color(1.0, 0.92, 0.75)
@@ -115,7 +115,7 @@ func build(w, entries: Array, lazy := false) -> void:
 	if OS.has_environment("FL_DEBUG_FENCES"):
 		# where to find a few bays of each kind of fence (and gates), to frame them
 		var seen := {}
-		for e in _entries:
+		for e: Variant in _entries:
 			if e[0] == "fence" and e[3] is Vector3:
 				var c := int((e[3] as Vector3).z)
 				var key := "%d%s" % [BuildingFences.style_of(c), "g" if c & BuildingFences.GATE else ""]
@@ -123,7 +123,7 @@ func build(w, entries: Array, lazy := false) -> void:
 				if seen[key] <= 3:
 					print("FENCE %s at %s yaw %.2f" % [key, str((e[1] as Vector3).round()), float(e[2])])
 		var steep: Array = []
-		for e in _entries:
+		for e: Variant in _entries:
 			if e[0] == "fence" and e[3] is Vector3:
 				var ax := Basis(Vector3.UP, float(e[2])).x * (e[3] as Vector3).x * 0.5
 				var rise := absf(world.terrain.landform.height((e[1] as Vector3) + ax) - world.terrain.landform.height((e[1] as Vector3) - ax))
@@ -134,9 +134,9 @@ func build(w, entries: Array, lazy := false) -> void:
 		var mis := 0
 		var surfs := 0
 		var counts := {}
-		for e in _entries:
+		for e: Variant in _entries:
 			counts[e[0]] = counts.get(e[0], 0) + 1
-		for c in _chunks.values():
+		for c: Variant in _chunks.values():
 			for m in (c as Node).get_children():
 				if m is MeshInstance3D and (m as MeshInstance3D).mesh:
 					mis += 1
@@ -508,7 +508,7 @@ func _lens(h: Node3D, size: Vector3, p: Vector3) -> void:
 ## it (taking their wires down), benches and bins tumble.
 func blast(p: Vector3, size: float) -> void:
 	var r := 1.5 + size * 2.6
-	for i in _near(p, r):
+	for i: Variant in _near(p, r):
 		var e: Array = _entries[i]
 		var d := Defs.flat((e[1] as Vector3) - p)
 		var dist := d.length()
@@ -523,10 +523,10 @@ func _near(p: Vector3, r: float) -> Array:
 	var out := []
 	for cx in range(floori((p.x - r) / 8.0), floori((p.x + r) / 8.0) + 1):
 		for cz in range(floori((p.z - r) / 8.0), floori((p.z + r) / 8.0) + 1):
-			var a = _hash.get(Vector2i(cx, cz))
+			var a: Variant = _hash.get(Vector2i(cx, cz))
 			if a == null:
 				continue
-			for i in a:
+			for i: Variant in a:
 				if not _entries[i][5]:
 					out.append(i)
 	return out
@@ -601,7 +601,7 @@ func _knock(i: int, vel: Vector3, dir: Vector3) -> void:
 	if kind == "pole":
 		var pp: Vector3 = e[1]
 		var changed := false
-		for wi in _wire_items:
+		for wi: Variant in _wire_items:
 			if wi.size() > 4:
 				continue
 			if Defs.flat((wi[0] as Vector3) - pp).length() < 0.6 or Defs.flat((wi[1] as Vector3) - pp).length() < 0.6:
@@ -686,7 +686,7 @@ func _process_inner(dt: float) -> void:
 		_veh_t = 0.1
 		if _vpos.size() > 64:
 			_vpos.clear()
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.gone or v.is_air() or not v.model:
 				continue
 			var was: Vector3 = _vpos.get(v, v.position)
@@ -695,7 +695,7 @@ func _process_inner(dt: float) -> void:
 				continue
 			var hs: Vector3 = v._hull_size()
 			var fwd := Defs.dir_of(v.rotation.y)
-			for i in _near(v.position, maxf(hs.x, hs.z) * 0.6):
+			for i: Variant in _near(v.position, maxf(hs.x, hs.z) * 0.6):
 				var e: Array = _entries[i]
 				var rel := Defs.flat((e[1] as Vector3) - v.position)
 				if absf(rel.dot(fwd)) < hs.z * 0.55 and absf(rel.dot(fwd.cross(Vector3.UP))) < hs.x * 0.55 + 0.2:
@@ -805,7 +805,7 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 		for c: Vector2 in [c0, c1, c2]:
 			lay.call(c, top, Vector3.ZERO)
 	if back > 0.0:
-		for edge in [[Vector2(back, 0.0), Vector2(back, back), Vector3(1, 0, 0)], [Vector2(0.0, back), Vector2(back, back), Vector3(0, 0, 1)]]:
+		for edge: Variant in [[Vector2(back, 0.0), Vector2(back, back), Vector3(1, 0, 0)], [Vector2(0.0, back), Vector2(back, back), Vector3(0, 0, 1)]]:
 			var e0: Vector2 = edge[0]
 			var e1: Vector2 = edge[1]
 			var axis: Vector3 = edge[2]
@@ -814,7 +814,7 @@ func _fan_mesh(outline: PackedVector2Array, top: float, at: Callable, back: floa
 			var quad := [[e0, top], [e1, top], [e1, 0.0], [e0, top], [e1, 0.0], [e0, 0.0]]
 			if not facing.call(e0, top, e1, top, e1, 0.0, out):
 				quad = [[e0, top], [e1, 0.0], [e1, top], [e0, top], [e0, 0.0], [e1, 0.0]]
-			for q in quad:
+			for q: Variant in quad:
 				lay.call(q[0], q[1], out)
 	return Res.triangles(PackedVector3Array(vertices), PackedVector3Array(normals))
 
@@ -835,7 +835,7 @@ static func _grid_arrays(grid: BoxMesh) -> Array:
 		kept = box_grid(grid.size, grid.subdivide_width, grid.subdivide_depth)
 		_grids[key] = kept
 	var out := []
-	for a in kept:
+	for a: Variant in kept:
 		out.append(a.duplicate() if a != null else null)
 	return out
 
@@ -1136,7 +1136,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			if rng.randf() < 0.9:
 				_stain(Vector3(rng.randf_range(-0.4, 0.4), 0.0, middle + rng.randf_range(-0.1, 0.1)), Vector2(rng.randf_range(2.3, 2.9), rng.randf_range(0.75, 0.95)), rng.randf_range(0.16, 0.26))
 			_stain(Vector3(rng.randf_range(-0.3, 0.3), 0.0, -lane_side * 0.82), Vector2(bay.x * 0.55, rng.randf_range(0.22, 0.32)), rng.randf_range(0.22, 0.34))
-			for i in [0, 1, 1, 2, 2, 3][rng.randi() % 6]:
+			for i: Variant in [0, 1, 1, 2, 2, 3][rng.randi() % 6]:
 				var r := rng.randf_range(0.12, 0.38)
 				var end := 1.0 if rng.randf() < 0.5 else -1.0
 				_stain(Vector3(end * rng.randf_range(0.5, 1.8), 0.0, middle + rng.randf_range(-0.3, 0.3)), Vector2(r * rng.randf_range(0.8, 1.4), r * rng.randf_range(0.7, 1.1)), rng.randf_range(0.65, 1.0))
@@ -1436,7 +1436,7 @@ func _bench(o: Vector3) -> void:
 
 ## A bay of fence (BuildingFences: the style, its run's variant and flags are
 ## packed in extra.z), climbing with the ground between its two posts.
-func _fence(ex) -> void:
+func _fence(ex: Variant) -> void:
 	var f: Vector3 = ex
 	var y0 := 0.0
 	var y1 := 0.0
@@ -1451,7 +1451,7 @@ func _fence(ex) -> void:
 
 func _build_wires() -> void:
 	_wires = PackedVector3Array()
-	for wi in _wire_items:
+	for wi: Variant in _wire_items:
 		if wi.size() > 4:
 			continue  # its pole is down
 		var args: Array = wi[3]
@@ -1488,7 +1488,7 @@ func _lines_mi(v: PackedVector3Array) -> MeshInstance3D:
 	return mi
 
 
-func _wire(a: Vector3, yaw_a: float, ex) -> void:
+func _wire(a: Vector3, yaw_a: float, ex: Variant) -> void:
 	var b: Vector3 = ex[0]
 	var yaw_b := float(ex[1])
 	var ba := Basis(Vector3.UP, yaw_a)
@@ -1565,11 +1565,11 @@ func _apply_mood() -> void:
 		_halo_mat.set_shader_parameter("k", _halo)
 	if was_on == (lit > 0.0) and had_halo == (_halo > 0.0):
 		# (on still, or off still: only brighter or dimmer)
-		for key in _light_nodes:
+		for key: Variant in _light_nodes:
 			for l: OmniLight3D in _light_nodes[key]:
 				l.light_energy = lit
 		return
-	for key in _chunk_lights:
+	for key: Variant in _chunk_lights:
 		_apply_mood_chunk(key)
 
 
@@ -1592,12 +1592,12 @@ func _halo_quad() -> MeshInstance3D:
 
 
 func _apply_mood_chunk(key: Vector2i) -> void:
-	for l in _light_nodes.get(key, []):
+	for l: Variant in _light_nodes.get(key, []):
 		(l as Node).queue_free()
 	_light_nodes[key] = []
 	if _lit <= 0.0:
 		return
-	for p in _chunk_lights.get(key, []):
+	for p: Variant in _chunk_lights.get(key, []):
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.8, 0.55)
 		l.light_energy = _lit

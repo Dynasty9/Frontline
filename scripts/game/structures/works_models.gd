@@ -38,7 +38,7 @@ const OWN_KINDS := ["wire", "tank_trap", "mines", "concrete_wall", "hesco", "bar
 
 ## Builds the model of a work into `model`. Returns the nodes to leave out of
 ## the static merge (meshes shared between every copy). Sandbags go into
-## `bags` (see Structure._bag_walls).
+## `bags` (see SandbagWalls.lay).
 static func build(st: Variant, model: Node3D, rng: RandomNumberGenerator, bags: Array) -> Array:
 	var rebel: bool = st.team == 1
 	var length: float = st.size.x

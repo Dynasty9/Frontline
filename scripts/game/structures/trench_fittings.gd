@@ -80,7 +80,7 @@ static func grade(st: Variant, local: Vector3) -> float:
 
 
 ## Fits the finished section out: walls, parapet, ladders, kit and its recess.
-## Returns the sandbags to lay (Structure._bag_walls).
+## Returns the sandbags to lay (SandbagWalls.lay).
 static func furnish(st: Variant, done: Node3D, rng: RandomNumberGenerator) -> Array:
 	var bags: Array = []
 	var fsgn: float = st._enemy_side()

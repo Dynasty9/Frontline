@@ -75,7 +75,7 @@ const LIST := [
 
 
 static func find(key: String) -> Dictionary:
-	for m in LIST:
+	for m: Variant in LIST:
 		if m.key == key:
 			return m
 	return LIST[LIST.size() - 1]
@@ -89,10 +89,10 @@ static func arena(key: String) -> int:
 
 
 static func playable() -> Array:
-	return LIST.filter(func(m) -> bool: return not m.get("hidden", false))
+	return LIST.filter(func(m: Variant) -> bool: return not m.get("hidden", false))
 
 
 ## Those of them that can be hosted for friends (one marked "solo" is laid out
 ## for a single commander).
 static func hostable() -> Array:
-	return playable().filter(func(m) -> bool: return not m.get("solo", false))
+	return playable().filter(func(m: Variant) -> bool: return not m.get("solo", false))

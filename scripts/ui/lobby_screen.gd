@@ -296,7 +296,7 @@ func _settings_panel() -> Control:
 	_fill_seg = _switch(v, "fill", "AI fills empty side", "The AI takes a side nobody plays.", func(on: bool) -> void: Net.set_setting("ai_fill", on))
 	_ally_seg = _switch(v, "ally", "AI with the players", "An AI commander fights alongside the players too.", func(on: bool) -> void: Net.set_setting("ai_allies", on))
 	var lv := []
-	for k in Defs.AI_LEVEL_KEYS:
+	for k: Variant in Defs.AI_LEVEL_KEYS:
 		lv.append(String(Defs.AI_LEVELS[k].name))
 	_ai_seg = UiSeg.make(lv, 1)
 	for i in Defs.AI_LEVEL_KEYS.size():
@@ -437,7 +437,7 @@ func refresh() -> void:
 	# the sides
 	var on_side := [[], []]
 	var specs: Array = []
-	for id in Net.players:
+	for id: Variant in Net.players:
 		var t := int(Net.players[id].team)
 		if t >= 0:
 			on_side[t].append(id)
@@ -451,7 +451,7 @@ func refresh() -> void:
 			c.queue_free()
 		var ids: Array = on_side[t]
 		ids.sort()
-		for id in ids:
+		for id: Variant in ids:
 			rows.add_child(_player_row(int(id), Net.players[id], host, now))
 		var players_here := locked < 0 or locked == t
 		if not (ai[t] as Array).is_empty():
@@ -482,7 +482,7 @@ func refresh() -> void:
 
 	# spectators, arrivals
 	var names: Array = []
-	for id in specs:
+	for id: Variant in specs:
 		names.append(String(Net.players[id].name) + (" (you)" if id == me else ""))
 	_strip_spec.text = ", ".join(names) if not names.is_empty() else "Nobody"
 	_strip_spec.add_theme_color_override("font_color", UiKit.DIM if not names.is_empty() else UiKit.FAINT)
@@ -705,13 +705,13 @@ func _open_row(text: String, note: String, code: String) -> Control:
 func _spot_arrivals(now: float) -> void:
 	var me := multiplayer.get_unique_id()
 	var fresh := false
-	for id in Net.players:
+	for id: Variant in Net.players:
 		if not _known.has(id):
 			if not _fresh and id != me:
 				_arrived[id] = now
 				fresh = true
 			_known[id] = true
-	for id in _known.keys():
+	for id: Variant in _known.keys():
 		if not Net.players.has(id):
 			_known.erase(id)
 	_fresh = false
@@ -755,7 +755,7 @@ func _refresh_settings(host: bool, mode: String, mk: String) -> void:
 	(_set_rows.list as Control).visible = host and Online.hosting()
 	_on_off("list", _list_seg, Online.want_listed)
 	# the host changes them; everyone else reads them
-	for key in _set_codes:
+	for key: Variant in _set_codes:
 		var row: Control = _set_rows[key]
 		var h: HBoxContainer = row.get_child(0)
 		h.get_child(1).visible = host
