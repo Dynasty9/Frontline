@@ -602,6 +602,15 @@ func _ground_and_routes() -> void:
 		return
 	var tn := Time.get_ticks_msec()
 	nav.finalize()
+	# The first survey uses the unfinished grid. Retry missing supply links
+	# now, before the opening view, instead of when the first truck leaves.
+	if String(settings.get("scenario", "")) == "" and String(settings.get("mission", "")) == "":
+		for team: int in 2:
+			for base: Structure in rules.fobs(team):
+				if base.road.size() < 2:
+					rules.rebuild_network(team)
+					stat("road_resurveyed")
+					break
 	_routed = true
 	_load_mark("navigation ready")
 	print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
@@ -1499,8 +1508,8 @@ func _water_view(air_later := false) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_roads(r: Array) -> void:
 	roads = r
-	# (while loading, they're laid with the rest of the ground: _ground_done)
-	if loaded:
+	# A late survey can arrive after the ribbons were laid but before loaded.
+	if loaded or _ground_part >= 2:
 		_rebuild_roads()
 
 
@@ -1895,6 +1904,10 @@ func _load_tick_steps() -> void:
 			# mission's opening view is sent after its entities.)
 			if not focused and String(settings.get("mission", "")) == "":
 				_try_focus()
+			# With the curtain up, draw the opening view as its models arrive.
+			# Waiting for the last entity compiles every first draw in one frame.
+			if focused and LocalServer.pid > 0:
+				visible = true
 			if _load_i >= _load_q.size():
 				_load_q.clear()
 				_load_i = 0

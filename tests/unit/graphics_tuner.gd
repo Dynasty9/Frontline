@@ -22,6 +22,15 @@ func after_each() -> void:
 	Settings.preset = _preset
 
 
+func test_pipeline_sample_count_tracks_the_selected_antialiasing() -> void:
+	for aa: int in [6, 7, 1]:
+		Settings.v.aa = aa
+		Settings.apply_global()
+		eq(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d"), Settings.get_tree().root.msaa_3d, "pipeline samples for AA %d" % aa)
+	Settings.v.aa = _v.aa
+	Settings.apply_global()
+
+
 func test_the_guess_goes_by_the_graphics_chip_and_the_screen() -> void:
 	eq(GraphicsTuner.guess(BUILT_IN, "Apple M1", RETINA, "forward_plus"), "low", "an M1 filling a Retina screen")
 	eq(GraphicsTuner.guess(BUILT_IN, "Apple M2", FULL_HD, "forward_plus"), "medium", "an M2 on a 1080p monitor")

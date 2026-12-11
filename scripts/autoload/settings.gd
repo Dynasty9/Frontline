@@ -190,6 +190,9 @@ func apply_global() -> void:
 			aa = 3
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED,
 			Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 7)]
+		# Forward+ prepares pipelines using the project sample count. If it
+		# differs from the viewport, first draws compile them again in-frame.
+		ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", vp.msaa_3d)
 		# (OpenGL, the browser build's renderer, has no screen-space AA, and says so;
 		# asked here, not of Vfx.gl, so the settings don't compile the game's effects)
 		if RenderingServer.get_current_rendering_method() != "gl_compatibility":

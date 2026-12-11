@@ -376,6 +376,8 @@ func _ready() -> void:
 			# the first battle's, kept: LocalServer.release)
 			_rematch = options
 			LocalServer.want_standby()
+		if args.has("deploy-test"):
+			add_child(GameScripts.load_script("res://scripts/test/deploy_test.gd").new())
 		var err := LocalServer.launch(options, int(args.get("team", -1)))
 		if err != OK:
 			push_error("Local server launch failed: %d" % err)

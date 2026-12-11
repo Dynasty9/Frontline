@@ -62,6 +62,7 @@ jolt_physics_3d/limits/world_boundary_shape_size=8192.0
 
 driver/threads/thread_model=2
 driver/threads/thread_model.web=1
+driver/threads/thread_model.macos=1
 limits/global_shader_variables/buffer_size=2097152
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
