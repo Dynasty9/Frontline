@@ -380,7 +380,7 @@ func _muzzle() -> Vector3:
 
 
 func lays() -> bool:
-	return v != null and is_instance_valid(v) and not v.is_air() and not v.vdef.has("art") and armed(v)
+	return is_instance_valid(v) and not v.is_air() and not v.vdef.has("art") and armed(v)
 
 
 ## How far along a line of sight the first thing on it is - the ground, a

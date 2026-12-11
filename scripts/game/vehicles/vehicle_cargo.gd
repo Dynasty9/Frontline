@@ -191,7 +191,7 @@ static func _ring(radius: float, wire: float, slices := 10, sides := 4) -> Torus
 ## it stays within the deck's width plus 4 cm a side and z0..z1 but for 3 cm
 ## of tailgate hinges. Loads, benches, canopy and bows, lamps, bumper and
 ## mudguards stay with the caller.
-static func flatbed(k: VehicleModels, parent: Node3D, z0: float, z1: float, width: float, floor_y: float, mat: String, col: Variant = null, sides := 0.0, posts := 0, headboard := 0.0, guard := 0.0, deck := 0.12, deck_mat := "", deck_col = null, subframe := Vector3.ZERO, board := 0.05) -> void:
+static func flatbed(k: VehicleModels, parent: Node3D, z0: float, z1: float, width: float, floor_y: float, mat: String, col: Variant = null, sides := 0.0, posts := 0, headboard := 0.0, guard := 0.0, deck := 0.12, deck_mat := "", deck_col: Variant = null, subframe := Vector3.ZERO, board := 0.05) -> void:
 	var length := z1 - z0
 	var zc := (z0 + z1) * 0.5
 	var hw := width * 0.5

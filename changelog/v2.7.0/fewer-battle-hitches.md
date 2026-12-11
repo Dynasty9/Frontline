@@ -12,3 +12,8 @@ kind = "improved"
 - The minimap no longer freezes the game for a quarter of a second as a battle begins: its map is now painted in the background.
 - A small stutter about once a second when playing on your own, from the game checking in with its simulation, is gone.
 - Street corners and fences being put up in the distance no longer cost a stutter each: they are now built a little at a time, in the background.
+- Tractors and vans coming into view no longer cause a stutter each, worst on Macs: their cab glass is now put together without waiting on the graphics card.
+- Hovering the cursor over a sandbag wall going up no longer makes the game stutter, most noticeably on Macs.
+- The first barricade, tank trap or bunker put up in a battle no longer costs a stutter as it appears.
+- Tank wrecks with their turrets blown off no longer each cost a stutter as they come into view.
+- Barricades, sandbag walls, HESCO, tank traps and wire going up now appear over a few frames instead of costing a stutter each.

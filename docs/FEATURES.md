@@ -1842,10 +1842,10 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   AI commander's troop helicopters rope their sections in 60 m short of the objective when they join an attack,
   rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
   before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
-  from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
+  from a count sent with the helicopter's properties (`FastRope`; counters
   `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`). A man on the rope is `Soldier.Act.ROPE`,
   with a pose of his own (hands on the rope, boots clamped round it, rifle slung). The ropes are view only
-  (`Vehicle._rope_view`, `_rope_shape`): each runs out under its own weight, hangs from a bar over the door as a
+  (`FastRopeView`): each runs out under its own weight, hangs from a bar over the door as a
   curve pinned at the bar, at the hands and boots of each man on it and at the ground, bowed and swaying where
   it is slack and straight where it carries a man, with 3 m of tail curled on the ground; cast off, it falls,
   lies where it fell for a few seconds and goes.

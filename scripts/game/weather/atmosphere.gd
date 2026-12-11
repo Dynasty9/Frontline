@@ -264,7 +264,7 @@ func _take_backdrop(wait: bool) -> void:
 
 ## Surveyed ridge groups are composed around the battle with gaps between their massifs.
 static func backdrop_image(seed_value: int) -> Image:
-	var forms: Resource = preload("res://assets/terrain/surveyed_alps.res")
+	var Forms: Resource = preload("res://assets/terrain/surveyed_alps.res")
 	var names := ["mont_blanc", "matterhorn", "jungfrau"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 1907
@@ -277,14 +277,14 @@ static func backdrop_image(seed_value: int) -> Image:
 		var direction := Vector2(cos(angle), sin(angle))
 		var reach := (MapDims.HALF + rng.randf_range(650.0, 1050.0)) / maxf(absf(direction.x), absf(direction.y))
 		massifs.append({"center": direction * reach, "radius": radius, "angle": rng.randf() * TAU,
-			"height": rng.randf_range(240.0, 370.0), "data": forms.get_meta(names[rng.randi_range(0, 2)])})
+			"height": rng.randf_range(240.0, 370.0), "data": Forms.get_meta(names[rng.randi_range(0, 2)])})
 	# Lower overlapping ranges close the horizon without joining the main peaks into a wall.
 	for i in 10:
 		var angle := phase + (float(i) + 0.5) * TAU / 10.0
 		var direction := Vector2(cos(angle), sin(angle))
 		var reach := (MapDims.HALF + 1450.0) / maxf(absf(direction.x), absf(direction.y))
 		massifs.append({"center": direction * reach, "radius": rng.randf_range(600.0, 950.0), "angle": rng.randf() * TAU,
-			"height": rng.randf_range(100.0, 190.0), "data": forms.get_meta(names[rng.randi_range(0, 2)])})
+			"height": rng.randf_range(100.0, 190.0), "data": Forms.get_meta(names[rng.randi_range(0, 2)])})
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value + 1907
 	noise.frequency = 0.025
@@ -713,7 +713,7 @@ var _blank_mask: ImageTexture
 
 ## Every shader that draws the ground surface skips the trench holes.
 func set_trench_mask(t: Texture2D) -> void:
-	for m in [ground_mat, road_mat]:
+	for m: Variant in [ground_mat, road_mat]:
 		if m:
 			Mats.set_shared(m, &"trench_mask", t)
 	Mats.set_ground_maps(null, t)
@@ -991,7 +991,7 @@ func _set_chunk_level(i: int, level: int) -> void:
 		_ground_chunks[i].mesh = _level_meshes[level]
 
 
-## For measuring only (main._ground_profile): the grids' reaches, or as built
+## For measuring only (PerfRun._ground_profile): the grids' reaches, or as built
 ## with Vector3.ZERO.
 func ground_grid_trial(ranges: Vector3) -> void:
 	ground_lod_ranges = Vector3(56.0, 112.0, 200.0) if ranges == Vector3.ZERO else ranges
@@ -999,7 +999,7 @@ func ground_grid_trial(ranges: Vector3) -> void:
 	_ground_lod()
 
 
-## For measuring only (main._ground_profile): [name, ground_skip bit] of every
+## For measuring only (PerfRun._ground_profile): [name, ground_skip bit] of every
 ## part and cut of the ground shader that can be switched off.
 func ground_profile_bits() -> Array:
 	var bits: Array = []
@@ -1306,7 +1306,7 @@ func by_mood(table: Dictionary, other: float) -> float:
 	if weights.size() <= 1:
 		return float(table.get(mood, other))
 	var v := 0.0
-	for m in weights:
+	for m: Variant in weights:
 		v += float(weights[m]) * float(table.get(m, other))
 	return v
 
@@ -1834,7 +1834,7 @@ const TONES := {
 ## moods are while the clock runs.
 func _tone(i: int) -> Vector3:
 	var v := Vector3.ZERO
-	for m in weights:
+	for m: Variant in weights:
 		var t: Array = TONES.get(m, [Vector3.ONE, Vector3.ONE])
 		v += (t[i] as Vector3) * float(weights[m])
 	if v == Vector3.ZERO:
@@ -2007,13 +2007,13 @@ func base_exposure() -> float:
 
 
 func _process(_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	_ground_lod()
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
-		world.vp("atmosphere", _t0)
+		world.vp("atmosphere", t0)
 
 
 ## The battle somewhere else, heard now and then: a far-off gun (Sfx far_gun_*)
@@ -2297,7 +2297,7 @@ func _light_shadows_tick(dt: float) -> void:
 
 
 func _fade_shadows(dt: float) -> void:
-	for k in _shadow_fades.keys():
+	for k: Variant in _shadow_fades.keys():
 		if not is_instance_valid(k):
 			_shadow_fades.erase(k)
 			continue
@@ -2344,7 +2344,7 @@ func _debug_flip(path: String, what: StringName) -> void:
 ## alike don't trade the shadow back and forth as their flames flicker.
 static func pick_shadowed(lights: Array, focus: Vector3, n: int, keep: Array = []) -> Array[OmniLight3D]:
 	var scored := []
-	for node in lights:
+	for node: Variant in lights:
 		var l := node as OmniLight3D
 		if l == null or l.light_energy < 0.4 or not l.is_visible_in_tree():
 			continue
@@ -3094,7 +3094,7 @@ func _surface_ready(tm: TerrainMap) -> bool:
 ## New shell holes go up to the GPU (a few times a second at most).
 func _update_deform(dt: float) -> void:
 	_deform_t -= dt
-	var tm = world.terrain
+	var tm := world.terrain
 	if tm == null or tm.deform_img == null:
 		return
 	# (before anything is baked from it, or drawn: a client's world is out of
@@ -3216,7 +3216,7 @@ static func road_arrays(polys: Array, team: int, wides: Array, bridges: Array) -
 	var uv: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 	var wide: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var any := false
-	for poly in polys:
+	for poly: Variant in polys:
 		var src: PackedVector3Array = poly
 		# drop near-duplicate points
 		var pts := PackedVector3Array()

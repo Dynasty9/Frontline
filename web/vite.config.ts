@@ -9,4 +9,8 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
   },
+  // The changelog page carries every release's notes as data (changelog.json,
+  // about 1 MB) in its own lazily loaded chunk; the code chunks stay well under
+  // Vite's usual 500 kB.
+  build: { chunkSizeWarningLimit: 1500 },
 })

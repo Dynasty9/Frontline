@@ -50,7 +50,7 @@ signal recycled
 # laying out a map, spent before Start is pressed. A battle started as hinted
 # takes it over, forces mustered and all; any other is laid out as before.
 var _hint := {}  # (the launcher) the options the menu would start a battle with
-var _hint_sent = null  # (the launcher) what the standby was last told (null: nothing yet)
+var _hint_sent: Variant = null  # (the launcher) what the standby was last told (null: nothing yet)
 var _hint_seen := ""  # (the child) the hint it last acted on, as written
 var _ahead := {}  # (the child) the settings of the battlefield it has laid out ahead
 var _took_ahead := false  # (the child) its battle is fought on that battlefield
@@ -75,13 +75,13 @@ var relay_pending := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Net.game_start.connect(func(_s) -> void:
+	Net.game_start.connect(func(_s: Variant) -> void:
 		if pid > 0 and not relaying:
 			starting = false
 			connected = true
 			_retries = 0
 			_retry_ms = 0)
-	Net.net_error.connect(func(message) -> void: _debug("network error: " + message))
+	Net.net_error.connect(func(message: Variant) -> void: _debug("network error: " + message))
 	# (a hosted battle's simulation: someone joining finds it at its own pace,
 	# whatever the host had it at alone)
 	Net.player_joined.connect(func(_id: int, _side: int, _name: String) -> void:
@@ -257,10 +257,10 @@ const AHEAD_FREE := ["players", "ai_teams", "ai_fill", "ai_allies", "ai_difficul
 func fits(mine: Dictionary, s: Dictionary) -> bool:
 	if mine.is_empty():
 		return false
-	for key in mine:
+	for key: Variant in mine:
 		if not key in AHEAD_FREE and (not s.has(key) or s[key] != mine[key]):
 			return false
-	for key in s:
+	for key: Variant in s:
 		if not key in AHEAD_FREE and not mine.has(key):
 			return false
 	return true
@@ -277,7 +277,7 @@ func _tend_ahead() -> void:
 	var text := FileAccess.get_file_as_string(session + ".hint")
 	if text == _hint_seen:
 		return
-	var parsed = JSON.parse_string(text)
+	var parsed: Variant = JSON.parse_string(text)
 	if not parsed is Dictionary:
 		return  # (half written: next poll)
 	_hint_seen = text
@@ -318,7 +318,7 @@ func ahead_stale() -> bool:
 	if FileAccess.file_exists(session + ".hint") and FileAccess.get_file_as_string(session + ".hint") != _hint_seen:
 		return true
 	if FileAccess.file_exists(session + ".json"):
-		var parsed = JSON.parse_string(FileAccess.get_file_as_string(session + ".json"))
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".json"))
 		if parsed is Dictionary:
 			return not fits(_ahead, _as_started(_battle_settings(parsed)))
 	return false
@@ -420,7 +420,7 @@ func start_child(path: String) -> void:
 	session = path
 	# (compiling while the player's copy connects, rather than once it has)
 	_compile()
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
 	if not parsed is Dictionary or int(parsed.get("version", -1)) != Net.NET_VERSION:
 		_fail_child("Incompatible local server configuration")
 		return
@@ -530,30 +530,7 @@ func _process(_dt: float) -> void:
 		return
 	_next_poll = now + 200
 	if child or relay:
-		# On Windows is_process_running only knows children spawned by this
-		# process. Observe advancing content with a monotonic clock: filesystem
-		# timestamps can be cached or jump when the wall clock is corrected.
-		var lease := FileAccess.get_file_as_string(session + ".heartbeat") if FileAccess.file_exists(session + ".heartbeat") else ""
-		if lease != _lease_value or _lease_seen_ms == 0:
-			_lease_value = lease
-			_lease_seen_ms = now
-		# (one in standby has nothing to lose: it goes as soon as its
-		# launcher stops writing, one that crashed or was killed)
-		if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > (60000 if _waiting else 600000):
-			_debug("child exit: launcher lease expired or stopped")
-			get_tree().quit()
-		elif FileAccess.file_exists(session + ".recycle"):
-			_stand_by_again()
-		elif _waiting:
-			if FileAccess.file_exists(session + ".json"):
-				start_child(session)
-			else:
-				_tend_ahead()
-		elif FileAccess.file_exists(session + ".speed"):
-			var speed = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
-			DirAccess.remove_absolute(session + ".speed")
-			if speed is Dictionary:
-				Engine.time_scale = clampf(float(speed.get("speed", 1.0)), 0.0, 4.0)
+		_poll_as_child(now)
 		return
 	_tend_standby(now)
 	if pid <= 0:
@@ -579,26 +556,22 @@ func _process(_dt: float) -> void:
 		_retry_ms = 0
 		Net.join_team = _team
 		if Net.join_game("127.0.0.1", _port) != OK and not reconnect():
-			stop()
-			Net.net_error.emit("Could not reconnect to the local simulation.")
+			_give_up("Could not reconnect to the local simulation.")
 		return
 	if Time.get_ticks_msec() - _started_ms > 600000:
-		stop()
-		Net.net_error.emit("The local simulation did not become ready within ten minutes.")
+		_give_up("The local simulation did not become ready within ten minutes.")
 		return
 	if FileAccess.file_exists(session + ".error"):
 		var msg := FileAccess.get_file_as_string(session + ".error")
-		stop()
-		Net.net_error.emit(msg)
+		_give_up(msg)
 		return
 	if FileAccess.file_exists(session + ".ready"):
-		var ready_info = JSON.parse_string(FileAccess.get_file_as_string(session + ".ready"))
+		var ready_info: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".ready"))
 		if not ready_info is Dictionary:
 			return
 		DirAccess.remove_absolute(session + ".ready")
 		if int(ready_info.get("version", -1)) != Net.NET_VERSION:
-			stop()
-			Net.net_error.emit("The local simulation version does not match the game.")
+			_give_up("The local simulation version does not match the game.")
 			return
 		Net.join_team = _team
 		if relaying:
@@ -608,24 +581,57 @@ func _process(_dt: float) -> void:
 		var err := Net.join_game("127.0.0.1", _port)
 		_debug("connecting port=%d result=%d%s" % [int(ready_info.port), err, " (its battlefield laid out ahead)" if ready_info.get("ahead", false) else ""])
 		if err != OK:
-			stop()
-			Net.net_error.emit("Could not connect to the local simulation.")
+			_give_up("Could not connect to the local simulation.")
+
+
+## (the sidecar itself, or the relay) Its launcher's lease, and what the
+## launcher has asked of it through the session files: stop, stand by again,
+## start the battle it was laid out ahead for, or change speed.
+func _poll_as_child(now: int) -> void:
+	# On Windows is_process_running only knows children spawned by this
+	# process. Observe advancing content with a monotonic clock: filesystem
+	# timestamps can be cached or jump when the wall clock is corrected.
+	var lease := FileAccess.get_file_as_string(session + ".heartbeat") if FileAccess.file_exists(session + ".heartbeat") else ""
+	if lease != _lease_value or _lease_seen_ms == 0:
+		_lease_value = lease
+		_lease_seen_ms = now
+	# (one in standby has nothing to lose: it goes as soon as its
+	# launcher stops writing, one that crashed or was killed)
+	if FileAccess.file_exists(session + ".stop") or now - _lease_seen_ms > (60000 if _waiting else 600000):
+		_debug("child exit: launcher lease expired or stopped")
+		get_tree().quit()
+	elif FileAccess.file_exists(session + ".recycle"):
+		_stand_by_again()
+	elif _waiting:
+		if FileAccess.file_exists(session + ".json"):
+			start_child(session)
+		else:
+			_tend_ahead()
+	elif FileAccess.file_exists(session + ".speed"):
+		var speed: Variant = JSON.parse_string(FileAccess.get_file_as_string(session + ".speed"))
+		DirAccess.remove_absolute(session + ".speed")
+		if speed is Dictionary:
+			Engine.time_scale = clampf(float(speed.get("speed", 1.0)), 0.0, 4.0)
+
+
+## The local simulation can't go on: stop it and say why.
+func _give_up(msg: String) -> void:
+	stop()
+	Net.net_error.emit(msg)
 
 
 ## (the launcher) The hosted battle's simulation is up: its line joined to
 ## the public port, and the host's game joins it there.
 func _open_door(ready_info: Dictionary) -> void:
 	if door == null or door.open(int(ready_info.get("tunnel", 0))) != OK:
-		stop()
-		Net.net_error.emit("Could not connect to the battle's simulation.")
+		_give_up("Could not connect to the battle's simulation.")
 		return
 	_port = door.port
 	starting = false  # (a lobby may wait as long as it likes)
 	var err := Net.join_game("127.0.0.1", _port)
 	_debug("relay door open on %d, joining: %d" % [_port, err])
 	if err != OK:
-		stop()
-		Net.net_error.emit("Could not join the battle's simulation.")
+		_give_up("Could not join the battle's simulation.")
 		return
 	if Online.want_listed:
 		Online.list_game()

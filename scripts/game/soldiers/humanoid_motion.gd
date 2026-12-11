@@ -15,7 +15,7 @@ func react(direction: Vector3, strength: float) -> void:
 	hit.kick(Vector3(d.z, d.x * 0.35, -d.x) * clampf(strength, 0.0, 1.0) * 3.0)
 
 
-func apply(m, dt: float, speed: float, posture: int, act: int) -> void:
+func apply(m: Variant, dt: float, speed: float, posture: int, act: int) -> void:
 	var reaction := hit.step(dt)
 	# The Field Manual poses previews before attaching them to its viewport.
 	var yaw: float = m.global_rotation.y if m.is_inside_tree() else m.rotation.y

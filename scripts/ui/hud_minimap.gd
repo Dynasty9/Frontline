@@ -178,8 +178,8 @@ func _enemy_near(p: Vector3, r: float) -> Entity:
 	var w := hud.world
 	var best: Entity = null
 	var bd := r
-	for arr in [w.soldiers, w.vehicles]:
-		for e in arr:
+	for arr: Variant in [w.soldiers, w.vehicles]:
+		for e: Variant in arr:
 			if e.gone or not e.visible or not e.is_hostile_to(w.local_team) or not e.seen_by_local():
 				continue
 			if e is Soldier and (e.life == Soldier.Life.DEAD or e.life == Soldier.Life.HIDDEN):
@@ -381,9 +381,9 @@ func _bake_static() -> void:
 	# a second pass once every roof is known.
 	var roofs := {}
 	var buildings: Array = []
-	for st in structures:
+	for st: Variant in structures:
 		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000):
+		if visited % 128 == 0 and _slice_spent(slice):
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
@@ -391,20 +391,20 @@ func _bake_static() -> void:
 			continue
 		match st.skind:
 			"tree":
-				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_TREE)
+				_dot(img, st.position, C_TREE, k)
 			"rubble":
-				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_RUBBLE)
+				_dot(img, st.position, C_RUBBLE, k)
 			"wreck":
-				img.fill_rect(Rect2i(int((st.position.x + MapDims.HALF) * k), int((st.position.z + MapDims.HALF) * k), 2, 2), C_WRECK)
+				_dot(img, st.position, C_WRECK, k)
 			"bridge":
 				_stamp(img, st.position, st.foot, st.yaw, C_ROAD, k)
 			"roof":
 				roofs[Vector2i(roundi(st.position.x), roundi(st.position.z))] = true
 			"floor", "tall_wall":
 				buildings.append(st)
-	for st in buildings:
+	for st: Variant in buildings:
 		visited += 1
-		if visited % 128 == 0 and Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000):
+		if visited % 128 == 0 and _slice_spent(slice):
 			w.vp("minimap baking", slice)
 			await get_tree().process_frame
 			slice = Time.get_ticks_usec()
@@ -423,6 +423,17 @@ func _bake_static() -> void:
 	w.vp("minimap baking", slice)
 	if OS.has_environment("FL_DEBUG_MINIMAP"):
 		print("minimap: baked %d structures (%d roofs) over %.1f ms" % [structures.size(), roofs.size(), (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## Whether this frame's slice of the bake has had its time: long slices while
+## the loading screen asks for them (warm), else a millisecond.
+func _slice_spent(slice: int) -> bool:
+	return Time.get_ticks_usec() - slice >= (WARM_SLICE_US if Time.get_ticks_msec() < _warm_until else 1000)
+
+
+## A small thing (a tree, rubble, a wreck) as a 2-pixel dot where it stands.
+func _dot(img: Image, c: Vector3, col: Color, k: float) -> void:
+	img.fill_rect(Rect2i(int((c.x + MapDims.HALF) * k), int((c.z + MapDims.HALF) * k), 2, 2), col)
 
 
 ## (the loading screen, once the battle has loaded: main.gd's warm-up) The
@@ -581,7 +592,7 @@ func _label(c: Vector2, s: String, fs: int, col: Color) -> void:
 ## A mission's objectives, by their letters.
 func _draw_objectives(w: World) -> void:
 	# (or, in Play vs AI, the adviser's suggestions)
-	for o in HudObjectives.shown(w).get("objs", []):
+	for o: Variant in HudObjectives.shown(w).get("objs", []):
 		if int(o[2]) != MissionDirector.ACTIVE or o[4] == null:
 			continue
 		var op := _pt(o[4])
@@ -671,7 +682,7 @@ func _draw_fighting(w: World, sc: float) -> void:
 		if not _fight.has(key):
 			_fight[key] = s.position
 	var ph := fmod(Time.get_ticks_msec() / 1000.0 * 1.4, 1.0)
-	for key in _fight:
+	for key: Variant in _fight:
 		var p := _pt(_fight[key])
 		_ink.draw_arc(p, (3.5 + ph * 5.0) * sc, 0, TAU, 14, Color(C_FIGHT.r, C_FIGHT.g, C_FIGHT.b, 0.85 * (1.0 - ph)), 1.6, true)
 		_ink.draw_circle(p, 1.6 * sc, Color(C_FIGHT.r, C_FIGHT.g, C_FIGHT.b, 0.5))
@@ -713,7 +724,7 @@ func _draw_units(w: World, sc: float) -> void:
 		if v.selected:
 			_ink.draw_arc(vp, 8.5 * sc, 0, TAU, 20, Color(1, 1, 1, 0.9), 1.4, true)
 		MapSymbols.nato(_ink, vp, 11.0 * sc, v.team == w.local_team or w.local_team < 0, v.team, vs2[0])
-	for d in w.drones:
+	for d: Variant in w.drones:
 		if d.visible:
 			_ink.draw_circle(_pt(d.position), 2.0, Color(1, 1, 0.3))
 
@@ -724,7 +735,7 @@ func _draw_intel(w: World, sc: float) -> void:
 	var t := w.view_team
 	if t < 0 or t >= w.team_info.size():
 		return
-	for it in (w.team_info[t] as Dictionary).get("intel", []):
+	for it: Variant in (w.team_info[t] as Dictionary).get("intel", []):
 		var age := float(it[2])
 		if age < 3.0:
 			continue  # in sight: drawn as a unit
@@ -765,7 +776,7 @@ func _draw_aircraft(w: World, sc: float) -> void:
 ## Alerts and intelligence reports, pulsing until they expire.
 func _draw_pings(w: World) -> void:
 	var now := w.time
-	for pg in w.pings:
+	for pg: Variant in w.pings:
 		if pg[1] < now:
 			continue
 		var pp := _pt(pg[0])
@@ -782,12 +793,12 @@ func _draw_coop(w: World, sc: float) -> void:
 		return
 	if bool(Settings.get_v("coop_show")):
 		var groups: Dictionary = hud.overlay._groups
-		for p in co.list():
+		for p: Variant in co.list():
 			var col := co.color(p.peer)
 			var a := 1.0 if p.idle < 45 else 0.5
 			if p.s_quad.size() == 4:
 				var pts := PackedVector2Array()
-				for q in p.s_quad:
+				for q: Variant in p.s_quad:
 					pts.append(_pt(q))
 				var eye := _pt(p.eye())
 				_ink.draw_line(eye, pts[3], Color(col.r, col.g, col.b, 0.32 * a), 1.0, true)
@@ -801,12 +812,12 @@ func _draw_coop(w: World, sc: float) -> void:
 				var ini := co.initials(p.peer).substr(0, 1)
 				var fs := 8 if sc < 1.1 else 9
 				_ink.draw_string(UiKit.mono(500), eye + Vector2(-UiKit.mono_w(ini, fs) * 0.5, fs * 0.36), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, HudCoop.INK)
-			for sid in p.sq:
+			for sid: Variant in p.sq:
 				var g: Dictionary = groups.get(sid, {})
 				if not g.is_empty() and int(g["n"]) > 0:
 					_ink.draw_arc(_pt(g["c"]), 4.8 * sc, 0.0, TAU, 16, Color(col.r, col.g, col.b, 0.95), 1.4, true)
-			for id in p.veh:
-				var v = w.entity(id)
+			for id: Variant in p.veh:
+				var v := w.entity(id)
 				if v is Vehicle and v.visible:
 					_ink.draw_arc(_pt(v.position), 8.5 * sc, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.95), 1.4, true)
 			if p.cur_on:
@@ -816,7 +827,7 @@ func _draw_coop(w: World, sc: float) -> void:
 				arrow.append(arrow[0])
 				_ink.draw_polyline(arrow, Color(0, 0, 0, 0.7 * a), 1.0, true)
 	var now := Time.get_ticks_msec()
-	for pg in co.pings:
+	for pg: Variant in co.pings:
 		var age := (now - int(pg.born)) / 1000.0
 		var fade := clampf((float(pg.life) - age) / 1.5, 0.0, 1.0)
 		var pp := _pt(co.ping_pos(pg))
@@ -827,7 +838,7 @@ func _draw_coop(w: World, sc: float) -> void:
 		_ink.draw_circle(pp, 3.4 * sc, Color(0, 0, 0, 0.7 * fade))
 		_ink.draw_circle(pp, 2.5 * sc, Color(mark.r, mark.g, mark.b, fade))
 	# lines drawn for the side, and the one being drawn now
-	for sk in co.sketches:
+	for sk: Variant in co.sketches:
 		var sage := (now - int(sk.born)) / 1000.0
 		var grow := 1.0 if sk.peer == w.local_peer else clampf(sage / 0.6, 0.0, 1.0)
 		_sketch_line(sk.pts, co.color(sk.peer), clampf((CoCommand.SKETCH_LIFE - sage) / 2.5, 0.0, 1.0), grow)
@@ -867,7 +878,7 @@ func _draw_view(w: World) -> void:
 	# the camera's own ground_point walks the terrain, four long rays a frame
 	# that were most of the minimap's cost)
 	var level := cam.focus_pos.y
-	for sp in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
+	for sp: Variant in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
 		var o := cam.cam.project_ray_origin(sp)
 		var d := cam.cam.project_ray_normal(sp)
 		d.y = minf(d.y, -RtsCamera.MIN_RAY_DIP)

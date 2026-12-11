@@ -34,7 +34,7 @@ static func _paths_for(gameplay: bool) -> Dictionary:
 		return _paths[gameplay]
 	var paths := files().duplicate()
 	if gameplay:
-		for key in paths.keys():
+		for key: Variant in paths.keys():
 			if key in [STEP_UP, STEP_DOWN]: continue
 			if not key.begins_with("mixamo_gestures__") and not key.begins_with("mixamo_injured__") and not key.begins_with("mixamo_prone__") and not key.begins_with("mixamo_basic_shooter__") and not key.begins_with("mixamo_activities__") and not key.begins_with("mixamo_transition__") and not key.begins_with("mixamo_rifle_locomotion__walk_crouching_"): paths.erase(key)
 	_paths[gameplay] = paths
@@ -104,13 +104,13 @@ static func install(actor: SkinnedRifleman, gameplay := false) -> Dictionary:
 		for part: String in ["Shoulder", "Arm", "ForeArm", "Hand"]:
 			var index: int = actor.bones[side + part]
 			actor.native_rifle_arms[index] = actor.skeleton.get_bone_pose_rotation(index)
-	for name in actor.bones:
+	for name: Variant in actor.bones:
 		if "Hand" in name and not name.ends_with("Hand"):
 			var index: int = actor.bones[name]
 			actor.native_fingers[index] = actor.skeleton.get_bone_pose_rotation(index)
 	actor.native_support_basis = (actor.joint("RightHand") * aim_socket).basis.inverse() * actor.joint("LeftHand").basis
 	actor._socket_ready = false
-	for key in paths:
+	for key: Variant in paths:
 		if "reloading" not in key: continue
 		actor.native_player.play(key, 0.0)
 		actor.native_player.advance(0.0)

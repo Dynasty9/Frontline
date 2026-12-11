@@ -160,7 +160,7 @@ static func _picket(k: BuildingKit, length: float, height: float, v: int, posts:
 	var h := height
 	var build := func(lk: float) -> ArrayMesh:
 		var pieces := []
-		for y in [h * 0.2, h * 0.7]:
+		for y: Variant in [h * 0.2, h * 0.7]:
 			pieces.append(BuildingKit.piece(Vector3(lk, 0.07, 0.03), Vector3(0, y, 0.035)))
 		var n := maxi(2, int(lk / 0.13))
 		var drop := -1 if damage == 0 else (damage * 5) % n
@@ -227,7 +227,7 @@ static func _close_board(k: BuildingKit, length: float, height: float, v: int, p
 	k.plate(Vector3(length, 0.022, 0.13), Vector3(0, height - 0.01, 0.01), "fence_rail", col.darkened(0.12), Vector3.ZERO, true)
 	k.plate(Vector3(length, 0.05, 0.02), Vector3(0, height - 0.05, -0.03), "fence_rail", col.darkened(0.06))
 	# arris rails behind, the boards nailed to them
-	for y in [0.4, height - 0.35] + ([height * 0.5] if height > 1.5 else []):
+	for y: Variant in [0.4, height - 0.35] + ([height * 0.5] if height > 1.5 else []):
 		k.part(BuildingKit.plain(Vector3(length, 0.07, 0.07)), "fence_rail", Transform3D(Basis(Vector3.RIGHT, PI * 0.25), Vector3(0, y, 0.035)), col.darkened(0.15), false)
 	_weeds(k, length, 0.45)
 
@@ -286,7 +286,7 @@ static func _paling(k: BuildingKit, length: float, height: float, v: int, posts:
 		return _join(pieces)
 	_panel(k, "paling%d|%.2f" % [shape, h], length, build, "fence_wood", col)
 	# the paling's held in pairs of wire twisted round each stake
-	for y in [0.15, h - 0.15] + ([h * 0.5] if h > 1.1 else []):
+	for y: Variant in [0.15, h - 0.15] + ([h * 0.5] if h > 1.1 else []):
 		k.rod(Vector3(-length * 0.5, y, 0.012), Vector3(length * 0.5, y - 0.01, 0.012), 0.0035, "galvanised", Color(0.36, 0.35, 0.33), 3, false)
 	_weeds(k, length, 0.75)
 
@@ -308,7 +308,7 @@ static func _railings(k: BuildingKit, length: float, height: float, v: int, post
 		k.cyl(0.0, 0.035, 0.07, Vector3(x, base + h + 0.095, 0), "fence_metal", col, Vector3(0, PI * 0.25, 0), 4)
 	var build := func(lk: float) -> ArrayMesh:
 		var pieces := []
-		for y in [0.07, h - 0.13]:
+		for y: Variant in [0.07, h - 0.13]:
 			pieces.append(BuildingKit.piece(Vector3(lk, 0.04, 0.014), Vector3(0, y, 0)))
 		var n := maxi(2, int(lk / 0.115))
 		for i in n:
@@ -328,7 +328,7 @@ static func _bow_top(k: BuildingKit, length: float, height: float, v: int, posts
 	var build := func(lk: float) -> ArrayMesh:
 		var pieces := []
 		var top := h - 0.2
-		for y in [0.07, top]:
+		for y: Variant in [0.07, top]:
 			pieces.append(BuildingKit.piece(Vector3(lk, 0.03, 0.012), Vector3(0, y, 0)))
 		var n := maxi(2, int(lk / 0.13))
 		var s := lk / n
@@ -384,7 +384,7 @@ static func _security(k: BuildingKit, length: float, height: float, posts: Array
 		for sd: float in [-1.0, 1.0]:
 			k.beam(Vector3(x, height - 0.02, 0.04), Vector3(x, height + 0.42, 0.04 + sd * 0.42), 0.04, 0.006, "galvanised", col.darkened(0.1))
 	# the line, tension and stretcher wires, and the mesh between them
-	for y in [0.06, height * 0.5, height - 0.04]:
+	for y: Variant in [0.06, height * 0.5, height - 0.04]:
 		k.rod(Vector3(-length * 0.5, y, 0.012), Vector3(length * 0.5, y, 0.012), 0.0035, "wire", null, 3, false)
 	mesh_panel(k, length, 0.02, height, Vector3(0, 0, 0.01), col, false)
 	# three barbed strands up each arm
@@ -447,21 +447,21 @@ static func _panels(k: BuildingKit, length: float, height: float, v: int, posts:
 	var w := length - 0.06
 	var h := height - 0.15
 	# the frame of round tube, the welded mesh inside it
-	for y in [0.0, h]:
+	for y: Variant in [0.0, h]:
 		pk.rod(Vector3(-w * 0.5, y, 0), Vector3(w * 0.5, y, 0), 0.021, "galvanised", col, 6)
-	for x in [-w * 0.5, w * 0.5]:
+	for x: Variant in [-w * 0.5, w * 0.5]:
 		pk.rod(Vector3(x, -0.13, 0), Vector3(x, h, 0), 0.021, "galvanised", col, 6)
 	mesh_panel(pk, w, 0.0, h, Vector3.ZERO, col, true)
 	# the feet the panel legs stand in, a coupler clamping each joint
 	for x in posts:
 		k.box(Vector3(0.7, 0.14, 0.2), Vector3(x, 0.07, 0), "concrete", Color(0.5, 0.49, 0.46), Vector3(0, k.rng.randf_range(-0.08, 0.08), 0))
-		for y in [0.45, h - 0.2]:
+		for y: Variant in [0.45, h - 0.2]:
 			k.box(Vector3(0.1, 0.06, 0.06), Vector3(x, y + 0.13, 0), "steel", Color(0.4, 0.4, 0.38))
 	# olive drab scrim lashed on to screen the compound
 	if v % 2 == 0 and k.rng.randf() < 0.8:
 		pk.plate(Vector3(w - 0.04, h - 0.08, 0.004), Vector3(0, h * 0.5 + 0.02, -0.03), "canvas", Res.vary(OD, 0.06, k.rng), Vector3(0, 0, k.rng.randf_range(-0.01, 0.01)), true)
-		for x in [-w * 0.45, 0.0, w * 0.45]:
-			for y in [0.06, h - 0.06]:
+		for x: Variant in [-w * 0.45, 0.0, w * 0.45]:
+			for y: Variant in [0.06, h - 0.06]:
 				pk.plate(Vector3(0.012, 0.05, 0.03), Vector3(x, y, -0.02), "canvas", Color(0.22, 0.22, 0.17))
 	if k.rng.randf() < 0.3:
 		# a stay out the back to a foot of its own, a sandbag on it
@@ -528,9 +528,9 @@ static func _gate(k: BuildingKit, style: int, v: int, length: float, height: flo
 			var col: Color = RAIL_PAINT[v % RAIL_PAINT.size()] if style == RAILINGS else (Color(0.12, 0.26, 0.15) if style == BOW_TOP else LINK_COLOURS[v % LINK_COLOURS.size()])
 			if style == RAILINGS and height < 0.95:
 				h = height + 0.15
-			for y in [0.02, h]:
+			for y: Variant in [0.02, h]:
 				g.box(Vector3(w, 0.035, 0.02), Vector3(w * 0.5, y, 0), "fence_metal", col)
-			for x in [0.02, w - 0.02]:
+			for x: Variant in [0.02, w - 0.02]:
 				g.box(Vector3(0.035, h, 0.02), Vector3(x, h * 0.5, 0), "fence_metal", col)
 			if style == CHAIN_LINK:
 				mesh_panel(g, w - 0.04, 0.02, h, Vector3(w * 0.5, 0, 0), col, false)
@@ -548,11 +548,11 @@ static func _gate(k: BuildingKit, style: int, v: int, length: float, height: flo
 				# a field gate: five bars, a brace, the heel and head stiles
 				for i in 5:
 					g.box(Vector3(w, 0.09, 0.04), Vector3(w * 0.5, 0.15 + i * (h - 0.2) / 4.0, 0), "fence_rail", col)
-				for x in [0.04, w - 0.04]:
+				for x: Variant in [0.04, w - 0.04]:
 					g.box(Vector3(0.08, h + 0.05, 0.06), Vector3(x, h * 0.5 + 0.05, 0), "fence_wood", col)
 				g.beam(Vector3(0.06, 0.15, 0.04), Vector3(w - 0.06, h, 0.04), 0.09, 0.035, "fence_rail", col.darkened(0.08))
 				return
-			for y in [h * 0.18, h * 0.78]:
+			for y: Variant in [h * 0.18, h * 0.78]:
 				g.box(Vector3(w - 0.02, 0.08, 0.025), Vector3(w * 0.5, y, 0.03), kind, col.darkened(0.06))
 			g.beam(Vector3(0.05, h * 0.18, 0.03), Vector3(w - 0.05, h * 0.78, 0.03), 0.07, 0.022, kind, col.darkened(0.06))
 			if style == CLOSE_BOARD:

@@ -104,7 +104,7 @@ func build(clips: Dictionary = MocapCharacter.CLIPS, role_prop: Node3D = null, u
 	visual.rotation.y = PI if model_asset.ends_with(".fbx") else 0.0
 	if model_asset.ends_with("Swat.fbx"):
 		for mesh in visual.find_children("*", "MeshInstance3D", true, false):
-			for surface in mesh.mesh.get_surface_count():
+			for surface: Variant in mesh.mesh.get_surface_count():
 				var material: StandardMaterial3D = mesh.mesh.surface_get_material(surface).duplicate()
 				# FBX imports the supplied normal maps with zero strength.
 				material.albedo_color *= uniform_tint
@@ -393,7 +393,7 @@ func _seat_weapon(dt: float, authored_gun: Node3D = null, minimum_muzzle_y := -I
 	for iteration in 3:
 		var shifted := false
 		var support2 := gun_pose * Vector3(0, 0.055, 0.26) - finger_offset
-		for side in (["Left", "Right"] if support_held else ["Right"]):
+		for side: Variant in (["Left", "Right"] if support_held else ["Right"]):
 			var shoulder := joint(side + "Arm").origin
 			var elbow := joint(side + "ForeArm").origin
 			var wrist := joint(side + "Hand").origin
@@ -450,7 +450,7 @@ func capture_motion(dt: float) -> void:
 		limb_spin.clear()
 		return
 	var skeleton_world := skeleton.global_transform
-	for part in SkinnedRagdoll.PARTS:
+	for part: Variant in SkinnedRagdoll.PARTS:
 		_sample_motion(part[0], skeleton_world * skeleton.get_bone_global_pose(int(bones[part[0]])), dt)
 	_sample_motion("weapon", weapon.global_transform, dt)
 	if magazine.mesh != null and magazine.mesh.visible:
@@ -481,12 +481,12 @@ func _sample_motion(nm: String, pose_v: Transform3D, dt: float) -> void:
 	motion_poses[nm] = pose_v
 
 
-func bind_procedural(model) -> void:
+func bind_procedural(model: Variant) -> void:
 	var old_l: Vector3 = model.arm_l.rotation
 	var old_r: Vector3 = model.arm_r.rotation
 	model.arm_l.rotation.z = -PI * 0.5
 	model.arm_r.rotation.z = PI * 0.5
-	for key in MocapRetarget.MAP:
+	for key: Variant in MocapRetarget.MAP:
 		var nm: String = MocapRetarget.MAP[key]
 		var node: Node3D = model.get(key)
 		var rest := global_basis.inverse() * node.global_basis
@@ -497,7 +497,7 @@ func bind_procedural(model) -> void:
 	_sling_socket = (global_transform * target_rest[int(bones["Spine2"])]).affine_inverse() * slung
 
 
-func pose_procedural(model, dt: float, posture := -1) -> void:
+func pose_procedural(model: Variant, dt: float, posture := -1) -> void:
 	if dead: return
 	# A posture change must blend from the corrected skin, including contact IK.
 	# A slide changes the whole body even when the gameplay posture remains crouched.
@@ -505,7 +505,7 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 	if magazine != null: magazine.update(0.0, false)
 	last_velocity = (global_position - _last_position) / maxf(dt, 0.001)
 	_last_position = global_position
-	for state in feet: state.locked = false
+	for state: Variant in feet: state.locked = false
 	# Contact IK leaves local counter-rotations on feet and spine. Clear those
 	# before transferring a crouch/prone pose, so the soles follow the shins.
 	for bone_name: String in ["Spine", "Spine1", "Neck", "LeftShoulder", "RightShoulder", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"]:
@@ -516,10 +516,10 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 		skeleton.set_bone_pose_position(i, skeleton.get_bone_rest(i).origin)
 	# Weapon grips must not inherit the last reload's open fingers.
 	if model.crew or (model.gun.visible and not model.weapon_slung):
-		for index in native_fingers:
+		for index: Variant in native_fingers:
 			skeleton.set_bone_pose_rotation(index, native_fingers[index])
 	# Unsupported sample actions retain the gameplay pose on this same skin.
-	for key in MocapRetarget.MAP:
+	for key: Variant in MocapRetarget.MAP:
 		var nm: String = MocapRetarget.MAP[key]
 		var index: int = bones[nm]
 		var node: Node3D = model.get(key)
@@ -530,7 +530,7 @@ func pose_procedural(model, dt: float, posture := -1) -> void:
 		set_world(index, p)
 	if posture in [Soldier.Post.LEAN_L, Soldier.Post.LEAN_R] and model.gun.visible and not model.weapon_slung and not model.crew:
 		# Keep the captured rifle hold while the torso leans around cover.
-		for index in native_rifle_arms:
+		for index: Variant in native_rifle_arms:
 			skeleton.set_bone_pose_rotation(index, native_rifle_arms[index])
 	_apply_hit(dt)
 	_blend_pose(dt)
@@ -601,7 +601,7 @@ func finish_equipment(dt: float, stow: bool, urgent := false) -> void:
 	native_player.seek(native_player.get_animation(clip).length * (1.0 - fraction if stow else fraction), true)
 	# Keep the gameplay legs and torso; only the arms reach for the sling.
 	var weight := 0.0 if urgent else smoothstep(0.0, 0.15, fraction) * (1.0 - smoothstep(0.75, 1.0, fraction))
-	for bone_name in bones:
+	for bone_name: Variant in bones:
 		var i: int = bones[bone_name]
 		var arm: bool = "Arm" in bone_name or "Hand" in bone_name or "Shoulder" in bone_name
 		var target := skeleton.get_bone_pose(i)
@@ -633,7 +633,7 @@ func revive() -> void:
 	_pose_mode = -1
 	_transition_time = _transition_duration
 	_socket_ready = false
-	for state in feet: state.locked = false
+	for state: Variant in feet: state.locked = false
 
 
 func reset_motion() -> void:
@@ -643,7 +643,7 @@ func reset_motion() -> void:
 	_ladder_draw = false
 	if weapon != null: equip_previous = global_transform.affine_inverse() * weapon.global_transform
 	foot_offsets = [Vector2.ZERO, Vector2.ZERO]
-	for foot in feet: foot.locked = false
+	for foot: Variant in feet: foot.locked = false
 	motion_poses.clear()
 	limb_velocity.clear()
 	limb_spin.clear()
@@ -701,7 +701,7 @@ func _apply_hit(dt: float) -> void:
 		var t := minf(native_hit_time, native_hit_clip.length)
 		var weight := native_hit_strength * smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(native_hit_clip.length - 0.12, native_hit_clip.length, t))
 		# Add the captured flinch without replacing locomotion, grips or planted feet.
-		for entry in native_hit_tracks:
+		for entry: Variant in native_hit_tracks:
 			var rot: Quaternion = native_hit_clip.rotation_track_interpolate(entry[1], t)
 			var delta: Quaternion = entry[2].inverse() * rot
 			skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion.IDENTITY.slerp(delta, weight))
@@ -789,7 +789,7 @@ func pose_activity(dt: float, clip: String, throw_time := -1.0, prone_throw := f
 			set_world(int(bones["Hips"]), hips)
 	if throw_time >= 0.0 and not full_body_throw:
 		var native_hips := skeleton.get_bone_pose(int(bones["Hips"])).basis
-		for bone_name in bones:
+		for bone_name: Variant in bones:
 			if bone_name == "Hips" or "Leg" in bone_name or "Foot" in bone_name or "Toe" in bone_name or (prone_throw and ("Spine" in bone_name or bone_name in ["Neck", "Head"])):
 				var index: int = bones[bone_name]
 				skeleton.set_bone_pose(index, lower[index])

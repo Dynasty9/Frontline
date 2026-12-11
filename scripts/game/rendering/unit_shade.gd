@@ -113,7 +113,7 @@ func _init() -> void:
 func _materials(streets: bool) -> void:
 	_mats.clear()
 	if world.atmo:
-		for m in [world.atmo.ground_mat, world.atmo.road_mat]:
+		for m: Variant in [world.atmo.ground_mat, world.atmo.road_mat]:
 			if m:
 				_mats.append(m)
 	if not streets:

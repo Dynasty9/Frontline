@@ -57,7 +57,34 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	add_child(v)
-	# the title, and how busy it is out there
+	_build_title(v)
+	_build_filters(v)
+	# the table, and the chosen battle beside it (a rule between, no boxes)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# At narrow sizes the table can scroll sideways without taking its
+	# footer off screen; the filters and direct-connect fields wrap.
+	var body_scroll := UiKit.scroll_content(v, body)
+	body_scroll.custom_minimum_size.y = 180
+	_build_table(body)
+	body.add_child(VSeparator.new())
+	_build_details(body)
+	_build_direct(v)
+
+	_tick = Timer.new()
+	_tick.wait_time = 1.0
+	_tick.timeout.connect(_on_tick)
+	add_child(_tick)
+	visibility_changed.connect(_on_visibility)
+	Online.lan_changed.connect(_merge)
+	_heads_text()
+	_show_detail()
+	_on_visibility()
+
+
+## The title, and how busy it is out there.
+func _build_title(v: VBoxContainer) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 22)
 	v.add_child(top)
@@ -70,7 +97,9 @@ func _ready() -> void:
 	_n_battles = _figure(top, "Battles")
 	_n_players = _figure(top, "Players")
 
-	# search and filters: the mode is one choice, what to hide any of three
+
+## Search and filters: the mode is one choice, what to hide any of three.
+func _build_filters(v: VBoxContainer) -> void:
 	var fr := HFlowContainer.new()
 	fr.add_theme_constant_override("h_separation", 26)
 	fr.add_theme_constant_override("v_separation", 8)
@@ -105,14 +134,9 @@ func _ready() -> void:
 	rf.pressed.connect(refresh)
 	fr.add_child(rf)
 
-	# the table, and the chosen battle beside it (a rule between, no boxes)
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 22)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# At narrow sizes the table can scroll sideways without taking its
-	# footer off screen; the filters and direct-connect fields wrap.
-	var body_scroll := UiKit.scroll_content(v, body)
-	body_scroll.custom_minimum_size.y = 180
+
+## The table of battles: its sortable headers and its rows.
+func _build_table(body: HBoxContainer) -> void:
 	var tcol := VBoxContainer.new()
 	tcol.add_theme_constant_override("separation", 0)
 	tcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -167,7 +191,9 @@ func _ready() -> void:
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lv.add_child(_empty)
 
-	body.add_child(VSeparator.new())
+
+## The chosen battle's details, and Join.
+func _build_details(body: HBoxContainer) -> void:
 	var dv := VBoxContainer.new()
 	dv.add_theme_constant_override("separation", 10)
 	dv.custom_minimum_size = Vector2(330, 0)
@@ -190,7 +216,9 @@ func _ready() -> void:
 	_join_btn.pressed.connect(func() -> void: Sfx.ui("click"); _join_selected())
 	dv.add_child(_join_btn)
 
-	# connect by address (one line of fields), or host instead
+
+## Connect by address (one line of fields), or host instead.
+func _build_direct(v: VBoxContainer) -> void:
 	v.add_child(_hrule(UiKit.LINE))
 	var bot := HFlowContainer.new()
 	bot.add_theme_constant_override("h_separation", 12)
@@ -232,17 +260,6 @@ func _ready() -> void:
 	var back := UiKit.button("Back", "secondary", 90, 30)
 	back.pressed.connect(func() -> void: closed.emit())
 	bot.add_child(back)
-
-	_tick = Timer.new()
-	_tick.wait_time = 1.0
-	_tick.timeout.connect(_on_tick)
-	add_child(_tick)
-	visibility_changed.connect(_on_visibility)
-	Online.lan_changed.connect(_merge)
-	_heads_text()
-	_show_detail()
-	_on_visibility()
-
 
 ## A figure on the title line: its name in faint capitals, the number in mono.
 func _figure(parent: Control, label: String) -> Label:

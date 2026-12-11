@@ -575,7 +575,7 @@ static func _mouth(pitch: Vector2, mouth: float) -> float:
 ## `forward` is the way its mouth (the front cover) looks, -Z by default; a
 ## tube angled out of its mount (the Afghanit's) passes its own, and `up`
 ## the side its umbilical runs along (squared to the tube).
-static func launch_tube(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, mat := "paint", col: Variant = null, collar_col = null, forward := Vector3.FORWARD, up := Vector3.UP) -> void:
+static func launch_tube(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, mat := "paint", col: Variant = null, collar_col: Variant = null, forward := Vector3.FORWARD, up := Vector3.UP) -> void:
 	var aimed := not forward.normalized().is_equal_approx(Vector3.FORWARD) or not up.normalized().is_equal_approx(Vector3.UP)
 	var m := _framed(k, parent, center, center + forward, up) if aimed else k._pivot(parent, center)
 	var half := length * 0.5

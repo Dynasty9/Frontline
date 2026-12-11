@@ -6,6 +6,8 @@ extends SceneTree
 ## --capture-no-light-shadows isolates material response; label that take as a lighting fixture.
 ## Use --fixed-fps to define playback timing. Capture is separate from benchmarking.
 
+const TRENCH_NET_PATH := "res://scripts/game/structures/trench_net.gd"
+
 func _initialize() -> void:
 	call_deferred("capture")
 
@@ -183,7 +185,7 @@ func capture() -> void:
 		views = []
 		# (TrenchNet by path: a class named here would compile before the
 		# autoloads it leans on exist)
-		var trench_net = load("res://scripts/game/structures/trench_net.gd")
+		var trench_net = load(TRENCH_NET_PATH)
 		for team in 2:
 			var fobs: Array = world.rules.fobs(team)
 			if fobs.is_empty():
@@ -387,7 +389,7 @@ func capture() -> void:
 	if "--capture-set=trench-fittings" in OS.get_cmdline_user_args():
 		# one close view of each kind of fitting, found in the scenario's own lines
 		var fittings = load("res://scripts/game/structures/trench_fittings.gd")
-		var net = load("res://scripts/game/structures/trench_net.gd")
+		var net = load(TRENCH_NET_PATH)
 		var found := {}
 		for st in world.structures:
 			if st.gone or not st.built:
@@ -810,9 +812,9 @@ func _dugout_shelter(world, prefix: String) -> void:
 			squad = sq
 	assert(squad != null, "a squad holds the line at (-18, -28)")
 	var c: Vector3 = squad.centroid()
-	var st = world.dugout_for(c, 20.0)
+	var st = TrenchSpots.dugout_for(world, c, 20.0)
 	assert(st != null, "with a dugout at hand")
-	var door: Vector3 = load("res://scripts/game/structures/trench_net.gd").dugout_door(st)
+	var door: Vector3 = load(TRENCH_NET_PATH).dugout_door(st)
 	world.cam.dist = 13.0
 	world.cam.target_dist = 13.0
 	world.cam.pitch_deg = -40.0

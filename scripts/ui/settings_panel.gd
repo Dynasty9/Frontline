@@ -92,7 +92,7 @@ func _ready() -> void:
 	off.content_margin_right = 2
 	off.content_margin_top = 6
 	off.content_margin_bottom = 6
-	for t in [["graphics", "Graphics"], ["lighting", "Lighting & Look"], ["display", "Display"], ["interface", "Interface"], ["controls", "Controls"], ["audio", "Audio"]]:
+	for t: Variant in [["graphics", "Graphics"], ["lighting", "Lighting & Look"], ["display", "Display"], ["interface", "Interface"], ["controls", "Controls"], ["audio", "Audio"]]:
 		var b2 := Button.new()
 		b2.text = String(t[1]).to_upper()
 		b2.toggle_mode = true
@@ -124,7 +124,9 @@ func _ready() -> void:
 	Settings.changed.connect(_sync)
 	# a new window size changes how far the interface can grow
 	get_viewport().size_changed.connect(_sync)
-	visibility_changed.connect(func() -> void: if visible: _sync())
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_sync())
 
 
 func _tab_rows(key: String) -> Array:
@@ -255,7 +257,7 @@ const ONLY_ON_MAC := ["scroll_mode"]
 
 static func _for_web(rows: Array) -> Array:
 	var out := []
-	for r in rows:
+	for r: Variant in rows:
 		if String(r[1]) in NOT_ON_WEB:
 			continue
 		if r[0] == "head" and not out.is_empty() and out.back()[0] == "head":
@@ -281,35 +283,14 @@ func _page(parent: Control, rows: Array) -> Control:
 	g.add_theme_constant_override("v_separation", 8)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(g)
-	for r in rows:
+	for r: Variant in rows:
 		var kind: String = r[0]
 		var key: String = r[1]
 		if kind == "head":
-			# a section: its name in faint capitals and a rule running on from it
-			var hl := UiKit.caps(String(r[2]), 11, UiKit.FAINT)
-			hl.custom_minimum_size = Vector2(0, 30)
-			hl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-			g.add_child(hl)
-			var rule := VBoxContainer.new()
-			rule.alignment = BoxContainer.ALIGNMENT_END
-			var line := ColorRect.new()
-			line.color = UiKit.LINE
-			line.custom_minimum_size = Vector2(0, 1)
-			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			rule.add_child(line)
-			rule.add_child(UiKit.spacer(6))
-			g.add_child(rule)
+			_heading(g, String(r[2]))
 			continue
 		if kind == "note":
-			# a quiet line under the setting above it (shown when it has something to say)
-			var gap := Control.new()
-			g.add_child(gap)
-			var nl := UiKit.label("", 12, UiKit.FAINT)
-			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			nl.custom_minimum_size = Vector2(220, 0)
-			nl.set_meta("gap", gap)
-			g.add_child(nl)
-			_rows[key] = nl
+			_rows[key] = _note(g)
 			continue
 		var lbl := UiKit.caps(r[2], 12, UiKit.DIM)
 		lbl.custom_minimum_size = Vector2(250, 26)
@@ -328,7 +309,7 @@ func _page(parent: Control, rows: Array) -> Control:
 					c = sg
 				else:
 					var ob := OptionButton.new()
-					for item in r[3]:
+					for item: Variant in r[3]:
 						ob.add_item(item)
 					ob.custom_minimum_size = Vector2(240, 28)
 					ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -352,8 +333,8 @@ func _page(parent: Control, rows: Array) -> Control:
 				vl.custom_minimum_size = Vector2(46, 0)
 				var deg: bool = r.size() > 5 and r[5] == "deg"
 				hb.set_meta("deg", deg)
-				sl.value_changed.connect(func(v) -> void:
-					vl.text = ("%d°" % int(v)) if deg else "%d%%" % int(round(v * 100.0))
+				sl.value_changed.connect(func(v: Variant) -> void:
+					vl.text = _slider_text(v, deg)
 					if not sl.has_meta("held"):
 						_apply(key, v))
 				if key == "ui_scale":
@@ -375,13 +356,49 @@ func _page(parent: Control, rows: Array) -> Control:
 	return sc
 
 
+## A section heading across both columns: its name in faint capitals and a
+## rule running on from it.
+static func _heading(g: GridContainer, text: String) -> void:
+	var hl := UiKit.caps(text, 11, UiKit.FAINT)
+	hl.custom_minimum_size = Vector2(0, 30)
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	g.add_child(hl)
+	var rule := VBoxContainer.new()
+	rule.alignment = BoxContainer.ALIGNMENT_END
+	var line := ColorRect.new()
+	line.color = UiKit.LINE
+	line.custom_minimum_size = Vector2(0, 1)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.add_child(line)
+	rule.add_child(UiKit.spacer(6))
+	g.add_child(rule)
+
+
+## A quiet line under the setting above it (shown when it has something to
+## say), with an empty cell before it in the label column.
+static func _note(g: GridContainer) -> Label:
+	var gap := Control.new()
+	g.add_child(gap)
+	var nl := UiKit.label("", 12, UiKit.FAINT)
+	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nl.custom_minimum_size = Vector2(220, 0)
+	nl.set_meta("gap", gap)
+	g.add_child(nl)
+	return nl
+
+
+## A slider's value as shown beside it: degrees, or a percentage.
+static func _slider_text(v: float, deg: bool) -> String:
+	return ("%d°" % int(v)) if deg else "%d%%" % int(round(v * 100.0))
+
+
 ## Whether a choice is short enough to lay out as segments: five or fewer,
 ## and narrow enough to sit beside its label.
 static func _short(items: Array) -> bool:
 	if items.size() > 5:
 		return false
 	var w := 0.0
-	for it in items:
+	for it: Variant in items:
 		w += UiKit.caps_w(String(it), 11) + 21.0
 	return w <= 400.0
 
@@ -399,14 +416,14 @@ func _show_tab(key: String) -> void:
 			_pages[key] = _page(_stack, _tab_rows(key))
 		_sync()
 	_tab = key
-	for k in _pages:
+	for k: Variant in _pages:
 		_pages[k].visible = k == key
 		_tab_btns[k].button_pressed = k == key
 	if _presets_row:
 		_presets_row.visible = key != "controls"
 
 
-func _apply(key: String, v) -> void:
+func _apply(key: String, v: Variant) -> void:
 	if _syncing:
 		return
 	Settings.set_v(key, v)
@@ -430,13 +447,11 @@ func _sync() -> void:
 	if al:
 		var st := int(Settings.get_v("auto_graphics"))
 		al.text = "CHECKED IN YOUR NEXT BATTLE" if st == GraphicsTuner.TUNE or st == GraphicsTuner.LOWER else ""
-	for key in _rows:
+	for key: Variant in _rows:
 		var c: Control = _rows[key]
-		var v = Settings.get_v(key)
+		var v: Variant = Settings.get_v(key)
 		if c is OptionButton or (c is UiSeg and not c.has_meta("check")):
-			var i := int(v) if key != "ui_theme" else 0
-			if key == "ui_theme":
-				i = maxi(0, UiKit.THEME_KEYS.find(String(v)))
+			var i := maxi(0, UiKit.THEME_KEYS.find(String(v))) if key == "ui_theme" else int(v)
 			if c is OptionButton:
 				(c as OptionButton).select(i)
 			else:
@@ -448,7 +463,9 @@ func _sync() -> void:
 			if key == "ui_scale":
 				sl.max_value = Settings.ui_scale_max()  # as far as this window allows
 			sl.value = float(v)
-			(c.get_meta("val") as Label).text = ("%d°" % int(v)) if c.get_meta("deg", false) else "%d%%" % int(round(sl.value * 100.0))
+			# degrees read the setting as stored, percentages the slider's snapped value
+			var deg: bool = c.get_meta("deg", false)
+			(c.get_meta("val") as Label).text = _slider_text(float(v) if deg else sl.value, deg)
 		elif key == "ui_note":
 			# in the menus a big scale stops where they fill the window: say so,
 			# or the slider looks as if it does nothing

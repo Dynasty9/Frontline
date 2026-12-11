@@ -143,7 +143,7 @@ static func blade(k: VehicleModels, parent: Node3D, root: float, radius: float, 
 	k._add(parent, VehicleModels.solid(stripe, key + "_tip"), "rotor", Color(0.48, 0.47, 0.39), Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
 	k._box(parent, Vector3(chord * 0.95, chord * 0.18, chord * 0.5), Vector3(0, 0, root + chord * 0.15), "gunmetal_w")
 
-static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, main_v := true, phase := 0.0, droop := 0.02, hub := 0.28, tip := 0, bcol = null) -> Node3D:
+static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c: float, main_v := true, phase := 0.0, droop := 0.02, hub := 0.28, tip := 0, bcol: Variant = null) -> Node3D:
 	var rp := k._pivot(p, pos)
 	var bl := k._pivot(rp, Vector3.ZERO)
 	# The hub's drums keep their facets (a rotor head's round edge is what the
@@ -162,7 +162,7 @@ static func main(k: VehicleModels, p: Node3D, pos: Vector3, nb: int, r: float, c
 		mount.basis = bs
 		blade(k, mount, r0, r, c, tip, bc)
 		if not k.wreck:
-			k._fold(mount)  # (a wreck's blades stay apart, to be broken: Structure._break_up)
+			k._fold(mount)  # (a wreck's blades stay apart, to be broken: WreckModel.break_up)
 		# Forked grips, vertical hinge pins and pitch links remain with the hub
 		# when the explicit blades switch to the existing blur disc.
 		# (A rotor head is painted or dull titanium and its bearings are black

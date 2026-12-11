@@ -140,7 +140,7 @@ const OCC_HEIGHT := 1.8
 const OCC_VEHICLE := 0.75  # how much of the sky a hull's footprint shuts out under it
 const OCC_MAN := 0.35  # a man standing; less crouched or lying
 
-var atmo  # Atmosphere
+var atmo: Variant  # Atmosphere
 var world: World
 var quality := 0  # 0 off, 1 low (AO only, nearest height), 2 high
 
@@ -193,7 +193,7 @@ static func level() -> int:
 	return clampi(int(Settings.get_v("light_probes")), 0, 2)
 
 
-func setup(a) -> void:
+func setup(a: Variant) -> void:
 	atmo = a
 	world = a.world
 	name = "LightProbes"
@@ -420,7 +420,7 @@ func _bench() -> void:
 		for i in 2:
 			var a: Array = b[i]
 			a.sort()
-			print("PROBES BENCH parity %d: median %.3f ms, mean %.3f ms over %d frames" % [i, a[a.size() / 2], a.reduce(func(x, y): return x + y, 0.0) / a.size(), a.size()])
+			print("PROBES BENCH parity %d: median %.3f ms, mean %.3f ms over %d frames" % [i, a[a.size() / 2], a.reduce(func(x: Variant, y: Variant) -> Variant: return x + y, 0.0) / a.size(), a.size()])
 		print("PROBES BENCH atlas pass (ms, tiles traced so far, tiles lit by fires so far, tiles relit for the sun so far): ", b[2])
 		get_tree().quit()
 
@@ -650,9 +650,9 @@ func _lay(t: int) -> void:
 			geo[z * TILE + x] = lf.height(Vector3(ox + (x + 0.5) * _vsz, 0, oz + (z + 0.5) * _vsz))
 	var any := false
 	var c := Vector3(ox + tw * 0.5, 0, oz + tw * 0.5)
-	for st in world.structures_near(c, tw * 0.75 + 6.0):
+	for st: Variant in world.structures_near(c, tw * 0.75 + 6.0):
 		var s: Structure = st
-		for box in _boxes(s):
+		for box: Variant in _boxes(s):
 			var took := _rasterize(box, ox, oz, geo, bytes)
 			if took:
 				any = true
@@ -693,7 +693,7 @@ func _boxes(st: Structure) -> Array:
 			return out
 		StructureKind.TREE:
 			if not st.burnt:
-				# the crown, as Structure.tree_model grows it: a fir's cone in two
+				# the crown, as TreeModels.tree_model grows it: a fir's cone in two
 				# tiers, a field tree's broad dome, an orchard tree's small one
 				var v := st.variant & 15
 				if v == 2 or (v != 1 and (st.eid * 2654435761) % 100 < 34):
@@ -1273,10 +1273,10 @@ static func _pixel() -> String:
 
 static func inject_vertex(src: String) -> String:
 	_ensure_globals()
-	var out := src.replace("// CLOUD_SHADOW", _pixel() + "varying float probe_v_k;
+	var out := src.replace("// CLOUD_SHADOW", _pixel() + """varying float probe_v_k;
 varying vec3 probe_v_e;
 varying vec3 probe_v_t;
-// CLOUD_SHADOW")
+// CLOUD_SHADOW""")
 	# at the end of vertex(), where the blade stands where it's drawn
 	var at := out.find("void vertex() {")
 	assert(at >= 0, "a shader reading the probes per vertex has a vertex()")

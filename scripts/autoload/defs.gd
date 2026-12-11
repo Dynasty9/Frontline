@@ -352,7 +352,7 @@ const DEMO_SUPPORT := ["a10", "wipeout", "ac130", "blackfish", "airstrike", "buz
 func _init() -> void:
 	var roster := VehicleRoster.table()
 	VEHICLES.merge(roster)
-	for k in roster:
+	for k: Variant in roster:
 		var d: Dictionary = roster[k]
 		var team := int(d.team)
 		if team < 0 or team > 1:
@@ -374,7 +374,7 @@ func supports_open(team: int, have: Array) -> Array:
 
 func supports_for(team: int) -> Array:
 	var out := []
-	for k in SUPPORT:
+	for k: Variant in SUPPORT:
 		if int(SUPPORT[k].team) == team and team >= 0:
 			out.append(k)
 	return out
@@ -536,16 +536,16 @@ func unlocked_by(team: int, item: String) -> String:
 	if team < 0 or team > 1:
 		return ""
 	if (_unlocks[0] as Dictionary).is_empty() and (_unlocks[1] as Dictionary).is_empty():
-		for k in UPGRADES:
-			for t in UPGRADES[k].teams:
-				for it in UPGRADES[k].get("unlocks", []):
+		for k: Variant in UPGRADES:
+			for t: Variant in UPGRADES[k].teams:
+				for it: Variant in UPGRADES[k].get("unlocks", []):
 					_unlocks[int(t)][String(it)] = k
 	return String((_unlocks[team] as Dictionary).get(item, ""))
 
 
 ## What a step of the tree needs researched first ([] if nothing).
 func requires_of(key: String) -> Array:
-	var r = UPGRADES.get(key, {}).get("requires", [])
+	var r: Variant = UPGRADES.get(key, {}).get("requires", [])
 	if r is String:
 		return [r]
 	return r as Array
@@ -604,7 +604,7 @@ func obb_overlap(c1: Vector2, h1: Vector2, r1: float, c2: Vector2, h2: Vector2, 
 	var a1 := _axes(r1)
 	var a2 := _axes(r2)
 	var d := c2 - c1
-	for ax in [a1[0], a1[1], a2[0], a2[1]]:
+	for ax: Variant in [a1[0], a1[1], a2[0], a2[1]]:
 		var p1: float = h1.x * absf(a1[0].dot(ax)) + h1.y * absf(a1[1].dot(ax))
 		var p2: float = h2.x * absf(a2[0].dot(ax)) + h2.y * absf(a2[1].dot(ax))
 		if absf(d.dot(ax)) > p1 + p2:

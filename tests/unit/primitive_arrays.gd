@@ -58,3 +58,46 @@ func test_prisms_match_the_renderers() -> void:
 		# (stored as the renderer packs them: within its 16-bit steps of the exact one)
 		check(worst_n < 1e-3, "%s: normals off by %f" % [what, worst_n])
 		eq(a[Mesh.ARRAY_INDEX], b[Mesh.ARRAY_INDEX], what + ": triangles")
+
+
+## Every primitive's arrays worked out on the CPU (Mats.stored_arrays: no
+## read-back, no wait on the render thread) are what the renderer gives back.
+func test_primitives_worked_out_here_match_the_renderers() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(0.3, 1.2, 2.0)
+	var flipped := BoxMesh.new()
+	flipped.flip_faces = true
+	var cyl := CylinderMesh.new()
+	cyl.radial_segments = 9
+	cyl.top_radius = 0.2
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.rings = 2
+	var dome := SphereMesh.new()
+	dome.radius = 0.3
+	dome.height = 0.3
+	dome.is_hemisphere = true
+	dome.radial_segments = 10
+	dome.rings = 3
+	var prism := PrismMesh.new()
+	prism.size = Vector3(1, 2, 3)
+	prism.left_to_right = 0.2
+	var torus := TorusMesh.new()
+	torus.rings = 12
+	var shapes: Array[PrimitiveMesh] = [box, flipped, cyl, cone, dome, SphereMesh.new(), prism, torus, QuadMesh.new(), CapsuleMesh.new(), PlaneMesh.new()]
+	for m: PrimitiveMesh in shapes:
+		var want := m.surface_get_arrays(0)
+		var got := Mats.stored_arrays(m)
+		var what := "%s %s" % [m.get_class(), m.get_instance_id()]
+		for a in Mesh.ARRAY_MAX:
+			check((want[a] == null) == (got[a] == null), "%s: array %d there in one only" % [what, a])
+			if want[a] == null or got[a] == null:
+				continue
+			var w: Array = Array(want[a])
+			var g: Array = Array(got[a])
+			eq(g.size(), w.size(), "%s: array %d's size" % [what, a])
+			var worst := 0.0
+			for i in mini(w.size(), g.size()):
+				var d: float = (w[i] - g[i]).length() if (w[i] is Vector3 or w[i] is Vector2) else absf(float(w[i]) - float(g[i]))
+				worst = maxf(worst, d)
+			check(worst < 1e-6, "%s: array %d off by %f" % [what, a, worst])

@@ -15,7 +15,7 @@ func _ready() -> void:
 	Settings.no_save = true
 	var atmo := Atmosphere.new()
 	atmo.env = Environment.new()
-	for mood in Atmosphere.MOODS:
+	for mood: Variant in Atmosphere.MOODS:
 		atmo.mood = mood
 		atmo._d = Atmosphere.MOODS[mood]
 		var previous := INF
@@ -71,9 +71,9 @@ func _ready() -> void:
 	w.free()
 	atmo.free()
 	MapSymbols.build_atlas(self)
-	for friendly in [true, false]:
+	for friendly: Variant in [true, false]:
 		for team: int in [0, 1, -1]:
-			for glyph in MapSymbols.NATO_GLYPHS:
+			for glyph: Variant in MapSymbols.NATO_GLYPHS:
 				var solid := MapSymbols._nato_key(friendly, team, glyph)
 				var subtle := MapSymbols._nato_key(friendly, team, glyph, true)
 				check(MapSymbols._cells.has(solid) and MapSymbols._cells.has(subtle), "both map and world variants exist for %s" % glyph)

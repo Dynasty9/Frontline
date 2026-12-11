@@ -6,6 +6,19 @@ extends RefCounted
 ## move) and get bump-mapped relief, grime near the ground and per-object
 ## variation. Per-instance tint comes from an instance uniform.
 
+const AERIAL_ASPHALT_01_COLOR := preload("res://assets/town/aerial_asphalt_01_color.jpg")
+const BRICK_WALL_001_COLOR := preload("res://assets/town/brick_wall_001_color.jpg")
+const CONCRETE_FLOOR_01_COLOR := preload("res://assets/town/concrete_floor_01_color.jpg")
+const CONCRETE_FLOOR_01_SURFACE := preload("res://assets/town/concrete_floor_01_surface.png")
+const CONCRETE_PAVEMENT_COLOR := preload("res://assets/town/concrete_pavement_color.jpg")
+const CONCRETE_PAVEMENT_SURFACE := preload("res://assets/town/concrete_pavement_surface.png")
+const ROAD_DAMAGED_CLEAN_COLOR := preload("res://assets/town/road_damaged_clean_color.jpg")
+const ROAD_DAMAGED_CLEAN_SURFACE := preload("res://assets/town/road_damaged_clean_surface.png")
+const TREE_BARK_03_COLOR := preload("res://assets/town/tree_bark_03_color.jpg")
+const TREE_BARK_03_SURFACE := preload("res://assets/town/tree_bark_03_surface.png")
+const WEATHERED_PLANKS_COLOR := preload("res://assets/town/weathered_planks_color.jpg")
+const WEATHERED_PLANKS_SURFACE := preload("res://assets/town/weathered_planks_surface.png")
+
 const PLAIN := 0
 const BRICK := 1
 const PLASTER := 2
@@ -200,20 +213,20 @@ static func _carrying(m: Material, vals: Dictionary) -> Material:
 	var keys := vals.keys()
 	keys.sort()
 	var key := str(base.get_instance_id())
-	for k in keys:
+	for k: Variant in keys:
 		key += "|%s=%s" % [k, vals[k]]
 	var w: WeakRef = _derived.get(key)
 	var d: ShaderMaterial = w.get_ref() if w else null
 	if d == null:
 		d = base.duplicate() as ShaderMaterial
-		for k in keys:
+		for k: Variant in keys:
 			d.set_shader_parameter(k, vals[k])
 		d.set_meta(&"inst_base", base)
 		_derived[key] = weakref(d)
 		# a copy lives as long as something draws with it (smoke seeds and
 		# splash times are new every time): forget the ones nothing uses
 		if _derived.size() > _prune_at:
-			for k2 in _derived.keys():
+			for k2: Variant in _derived.keys():
 				if (_derived[k2] as WeakRef).get_ref() == null:
 					_derived.erase(k2)
 			_prune_at = maxi(1024, _derived.size() * 2)
@@ -226,7 +239,7 @@ static func set_shared(m: ShaderMaterial, param: StringName, value: Variant) -> 
 	m.set_shader_parameter(param, value)
 	if not per_material:
 		return
-	for w in _derived.values():
+	for w: Variant in _derived.values():
 		var d: ShaderMaterial = (w as WeakRef).get_ref()
 		if d and d.get_meta(&"inst_base") == m:
 			d.set_shader_parameter(param, value)
@@ -328,7 +341,7 @@ static func get_mat(kind: String) -> ShaderMaterial:
 	var p := _preset(kind)
 	if p.get("interior_rooms", false) and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		m.set_shader_parameter("room_atlas", load(WindowRooms.ATLAS))
-	for k in p:
+	for k: Variant in p:
 		m.set_shader_parameter(k, p[k])
 	if _crater_tex:
 		m.set_shader_parameter("crater_tex", _crater_tex)
@@ -393,7 +406,7 @@ static func paving(kind: String) -> ShaderMaterial:
 ## so do the pavements, kerbs and the square, so a town reads wet from above.
 static func set_street_wet(value: float) -> void:
 	for kind in STREET_WET:
-		for m in [paving(kind), get_mat(kind)]:
+		for m: Variant in [paving(kind), get_mat(kind)]:
 			set_shared(m, &"wet", value)
 			set_shared(vc_variant(m), &"wet", value)
 
@@ -430,7 +443,7 @@ static func street_mats() -> Array[ShaderMaterial]:
 	for m: ShaderMaterial in bases:
 		out.append(m)
 	if per_material:
-		for w in _derived.values():
+		for w: Variant in _derived.values():
 			var d: ShaderMaterial = (w as WeakRef).get_ref()
 			if d and bases.has(d.get_meta(&"inst_base")):
 				out.append(d)
@@ -446,10 +459,10 @@ static func street_mats() -> Array[ShaderMaterial]:
 static func set_ground_wear(wear: Texture2D) -> void:
 	_wear_tex = wear
 	var mats: Array = _paving.values()
-	for v in _vc_cache.values():
+	for v: Variant in _vc_cache.values():
 		if v.get_shader_parameter("crater_cut") == true:
 			mats.append(v)
-	for m in mats:
+	for m: Variant in mats:
 		set_shared(m, &"ground_wear", wear)
 
 
@@ -459,10 +472,10 @@ static func set_ground_maps(crater: Texture2DArray, trench: Texture2D) -> void:
 	if trench:
 		_trench_tex = trench
 	var mats: Array = _cache.values() + _paving.values()
-	for v in _vc_cache.values():
+	for v: Variant in _vc_cache.values():
 		if v.shader == shader() or v.get_shader_parameter("crater_cut") == true:
 			mats.append(v)
-	for m in mats:
+	for m: Variant in mats:
 		set_shared(m, &"crater_half", MapDims.HALF)
 		if crater:
 			set_shared(m, &"crater_tex", crater)
@@ -680,6 +693,7 @@ static func merge_static(root: Node3D, keep: Array = [], deep := true, remerge :
 	var groups := {}
 	var victims: Array = []
 	_collect(root, Transform3D.IDENTITY, groups, victims, keep, deep, remerge, single)
+	mark("collected")
 	_emit(root, groups, single)
 	_free_parts(victims)
 
@@ -692,7 +706,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 		var am2 := ArrayMesh.new()
 		var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var flat := {}
-		for key in groups:
+		for key: Variant in groups:
 			var g2: Dictionary = groups[key]
 			var arrays2 := []
 			arrays2.resize(Mesh.ARRAY_MAX)
@@ -704,7 +718,7 @@ static func _emit(root: Node3D, groups: Dictionary, single: bool) -> void:
 			if keep_flat:
 				flat[am2.get_surface_count()] = _flat_of(g2)
 			var lods2 := _lods_of(arrays2, g2)
-			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays2, [], lods2)
+			pack(am2, arrays2, lods2)
 			if bench:
 				_bench_note(am2, arrays2, lods2)
 			_remember_lods(am2, am2.get_surface_count() - 1, g2)
@@ -857,7 +871,7 @@ static func _proxy_arrays(groups: Dictionary, keys: Array) -> Array:
 	var n := PackedVector3Array()
 	var lod := {}
 	for key: Variant in keys:
-		_add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
+		MergeLods.add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
 	var arrays := []
@@ -867,8 +881,8 @@ static func _proxy_arrays(groups: Dictionary, keys: Array) -> Array:
 	var lods := {}
 	var parts: Array = lod.get("lod", [])
 	if not parts.is_empty():
-		_grow_iota(v.size())
-		lods = lod_surface(arrays, parts, v.size(), _iota)
+		MergeLods.grow_iota(v.size())
+		lods = MergeLods.lod_surface(arrays, parts, v.size(), MergeLods.iota_table)
 	return [arrays, lods, 0]
 
 
@@ -886,9 +900,10 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	arrays[Mesh.ARRAY_COLOR] = g.c
 	if not g.uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+	mark("emit group")
 	var am := ArrayMesh.new()
 	var lods := _lods_of(arrays, g)
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+	pack(am, arrays, lods)
 	if bench:
 		_bench_note(am, arrays, lods)
 	_remember_lods(am, 0, g)
@@ -904,6 +919,37 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 	root.add_child(mi)
 
 
+## `arrays` (and their levels of detail) packed into `am` for the renderer.
+## A big mesh built in slices (SlicedBuild) is packed with the main thread let
+## go, its slice over: the packing reads nothing shared, and on the MacBook a
+## barricade's was a 33 ms frame. Only where meshes may be made off the main
+## thread at all (async_meshes: not the dummy renderer, nor the browser).
+const PACK_APART := 2048  # corners, below which packing is too quick to bother
+
+
+## `work` done with the main thread let go, when it's done in a slice (on
+## the slice's thread, where meshes may be made off the main thread): for
+## a wait on the renderer that touches nothing the main thread may change.
+static func apart(work: Callable) -> Variant:
+	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
+	if s == null or not s.has_method(&"let_go"):
+		return work.call()
+	s.call(&"let_go")
+	var out: Variant = work.call()
+	s.call(&"take_back")
+	return out
+
+
+static func pack(am: ArrayMesh, arrays: Array, lods: Dictionary, flags := 0) -> void:
+	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
+	if s == null or not s.has_method(&"let_go") or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < PACK_APART:
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+		return
+	s.call(&"let_go")
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+	s.call(&"take_back")
+
+
 ## A group's levels of detail onto its arrays, made here and now (the main
 ## thread: the iota grown first).
 static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
@@ -911,8 +957,9 @@ static func _lods_of(arrays: Array, g: Dictionary) -> Dictionary:
 	if parts.is_empty():
 		return {}
 	var count := (g.v as PackedVector3Array).size()
-	_grow_iota(count)
-	return lod_surface(arrays, parts, count, _iota)
+	MergeLods.grow_iota(count)
+	mark("iota")
+	return MergeLods.lod_surface(arrays, parts, count, MergeLods.iota_table)
 
 
 ## A merged mesh remembers its surfaces' lod lists, so merging it again
@@ -968,7 +1015,7 @@ static func _proxy_eligible(g: Dictionary) -> bool:
 ## The groups that would cast through a proxy, by key.
 static func _shadow_casters(groups: Dictionary) -> Array:
 	var out := []
-	for key in groups:
+	for key: Variant in groups:
 		if _proxy_eligible(groups[key]):
 			out.append(key)
 	return out
@@ -1001,8 +1048,8 @@ static func _shadow_proxy(root: Node3D, groups: Dictionary, keys: Array) -> Mesh
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var lod := {}
-	for key in keys:
-		_add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
+	for key: Variant in keys:
+		MergeLods.add_lod(lod, groups[key].get("lod", []), v.size(), 1.0)
 		v.append_array(groups[key].v)
 		n.append_array(groups[key].n)
 	var mi := shadow_proxy_node(v, n, false, lod.get("lod", []))
@@ -1020,10 +1067,10 @@ static func shadow_proxy_node(v: PackedVector3Array, n: PackedVector3Array, dyna
 	arrays[Mesh.ARRAY_NORMAL] = n
 	var lods := {}
 	if not lod.is_empty():
-		_grow_iota(v.size())
-		lods = lod_surface(arrays, lod, v.size(), _iota)
+		MergeLods.grow_iota(v.size())
+		lods = MergeLods.lod_surface(arrays, lod, v.size(), MergeLods.iota_table)
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
+	pack(am, arrays, lods, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE if dynamic else 0)
 	if bench:
 		_bench_note(am, arrays, lods)
 	return shadow_proxy_of(am)
@@ -1063,7 +1110,7 @@ const DISTANT_SHADOW_LOD_BIAS := 0.1
 ## (Nothing holds on to a part once it's merged: whatever a model goes on to
 ## use - a flag that changes colour, a door that swings - it keeps out.)
 static func _free_parts(victims: Array) -> void:
-	for v in victims:
+	for v: Variant in victims:
 		v.get_parent().remove_child(v)
 		(v as MeshInstance3D).mesh = null
 		v.queue_free()
@@ -1374,14 +1421,15 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	if own.has(si):
 		return own[si]
 	var arr := _arrays(mesh, si)
+	mark("arrays")
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var c = arr[Mesh.ARRAY_COLOR]
-	var uv = arr[Mesh.ARRAY_TEX_UV]
+	var c: Variant = arr[Mesh.ARRAY_COLOR]
+	var uv: Variant = arr[Mesh.ARRAY_TEX_UV]
 	var hasuv: bool = uv != null and (uv as PackedVector2Array).size() == v.size()
 	var hasc: bool = c != null and (c as PackedColorArray).size() == v.size()
-	var idx = arr[Mesh.ARRAY_INDEX]
-	var lod = null
+	var idx: Variant = arr[Mesh.ARRAY_INDEX]
+	var lod: Variant = null
 	# (a mesh merged here with levels of its own is already flat: its index
 	# is only there for the levels, corner k drawn as corner k (lod_surface),
 	# so it needs no unpicking, a loop over every corner in script)
@@ -1397,7 +1445,9 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 			for k in ii.size():
 				if first[ii[k]] < 0:
 					first[ii[k]] = k
-			lod = [[0, ii.size(), _chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
+				if k & 4095 == 4095:
+					breathe()  # (a big part, first merged in a slice: SlicedBuild)
+			lod = [[0, ii.size(), MergeLods.chain_to_corners(chains[si], first), float(mesh.get_meta(&"lod_bias", 1.0))]]
 		var v2 := PackedVector3Array()
 		var n2 := PackedVector3Array()
 		var c2 := PackedColorArray()
@@ -1416,6 +1466,8 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 				uv2[k] = (uv as PackedVector2Array)[j]
 			if hasc:
 				c2[k] = (c as PackedColorArray)[j]
+			if k & 4095 == 4095:
+				breathe()
 		v = v2
 		n = n2
 		c = c2
@@ -1445,267 +1497,6 @@ static func drop_flat(node: Node) -> void:
 			mi.mesh.remove_meta(&"flat_kept")
 
 
-# --- levels of detail through merges ----------------------------------------------------
-
-## A merged mesh is drawn as one, so the engine can't pick a lighter version of
-## each part in it the way it does for a model of its own: a wood merged into
-## a block drew every leaf card and every scanned bough at full detail out to
-## the horizon, and cast them all again into the sun's shadow maps. So merged
-## meshes are given levels of detail of their own, made of their parts' own:
-## a scanned trunk or bough brings the lighter versions its import baked, and
-## a crown of leaf cards thins out card by card (a whole card at a time, so
-## none is left a torn triangle). Each level is a list of the merged corners
-## to draw, so the mesh holds its vertices once and the engine picks a level
-## for the eye and the shadow maps alike, as it does for any mesh.
-##
-## What a group (or a part's flat triangles) carries for it, under "lod": a
-## list of [first corner, corners, chain, scale], in order, where the chain
-## lists the part's lighter versions as [how far off it is from the full part
-## (in the part's own units), its corners (counted from its first)], lightest
-## last, and scale is how much the part was scaled in the merge. A part with no
-## chain is drawn whole at every level.
-
-## The levels a merged mesh gets: how far each may stray from the full mesh,
-## in metres. The engine draws a level once that much shrinks under a pixel
-## or so (Settings' mesh LOD threshold): at 1080p a pixel is some 0.15 m at
-## 120 m and 0.6 m at 450 m, so these are distances, not counts.
-const LOD_LADDER: Array[float] = [0.12, 0.25, 0.5, 1.0, 2.0]
-## A crown thinned card by card: the share of its cards each step keeps, and
-## how far off that counts as, in cards' widths. A crown is a cloud of cut-out
-## leaves: with a third of its cards gone at a pixel a card it reads the same
-## (a lighter step taking only from the cards the one before it kept).
-const CARD_KEEP: Array[float] = [0.62, 0.4, 0.24]
-const CARD_ERROR: Array[float] = [0.25, 0.5, 1.0]
-
-## FL_DEBUG_NO_LOD: merged meshes without their levels, to compare.
-static var _no_lod := OS.has_environment("FL_DEBUG_NO_LOD")
-
-## 0, 1, 2...: a run of corners drawn in order is a slice of it, made without
-## a loop. Grown on the main thread only (workers only read it).
-static var _iota := PackedInt32Array()
-
-
-## Corners first .. first + count - 1, in order, sliced from `iota`.
-static func _iota_of(iota: PackedInt32Array, first: int, count: int) -> PackedInt32Array:
-	if first + count <= iota.size():
-		return iota.slice(first, first + count)
-	var out := PackedInt32Array()
-	out.resize(count)
-	for i in count:
-		out[i] = first + i
-	return out
-
-
-## The iota long enough for merges of up to `count` corners (main thread).
-static func _grow_iota(count: int) -> void:
-	if _iota.size() >= count:
-		return
-	var n := maxi(count, 1 << 17)
-	var old := _iota.size()
-	_iota.resize(n)
-	for i in range(old, n):
-		_iota[i] = i
-
-
-## The lighter versions an imported mesh's surface came with, as a chain (see
-## above) in its own vertices' numbering: [[edge length, indices], ...].
-static func engine_lods(mesh: Mesh, si: int, after := -1) -> Array:
-	var surface: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), si)
-	var lods: Array = surface.get("lods", [])
-	var out := []
-	if lods.is_empty():
-		return out
-	var full: PackedByteArray = surface.get("index_data", PackedByteArray())
-	var count := int(surface.get("index_count", 0))
-	var wide := count > 0 and full.size() >= count * 4
-	for li in range(after + 1, lods.size()):
-		var data: PackedByteArray = lods[li]["index_data"]
-		var picked := PackedInt32Array()
-		picked.resize(data.size() >> (2 if wide else 1))
-		for i in picked.size():
-			picked[i] = data.decode_u32(i * 4) if wide else data.decode_u16(i * 2)
-		out.append([float(lods[li]["edge_length"]), picked])
-	return out
-
-
-## Has a mesh's lighter versions (engine_lods, by surface) go with its
-## triangles when it's merged (see _flat). `bias` scales how far off they
-## count as: below 1 for a part mostly hidden (a tree's bark under its crown),
-## whose lighter versions can show sooner.
-static func carry_lods(mesh: Mesh, chains: Dictionary, bias := 1.0) -> void:
-	mesh.set_meta(&"lod_chain", chains)
-	if bias != 1.0:
-		mesh.set_meta(&"lod_bias", bias)
-
-
-## A chain in a mesh's vertex numbering, as a chain of its flat corners:
-## `first` holds, for each vertex, the first corner that was it.
-static func _chain_to_corners(chain: Array, first: PackedInt32Array) -> Array:
-	var out := []
-	for entry: Array in chain:
-		var src: PackedInt32Array = entry[1]
-		var mapped := PackedInt32Array()
-		mapped.resize(src.size())
-		for i in src.size():
-			mapped[i] = first[src[i]]
-		out.append([entry[0], mapped])
-	return out
-
-
-## A crown of leaf cards (flat triangles) thinned out card by card: a chain.
-## A card is the triangles that share corners; each keeps a fixed draw, so the
-## cards a lighter step keeps are among those the step before it kept.
-static func _card_chain(v: PackedVector3Array) -> Array:
-	var tris := v.size() / 3
-	if tris < 8:
-		return []
-	# each corner's place to the first triangle that had it, then joined
-	var parent := PackedInt32Array()
-	parent.resize(tris)
-	for t in tris:
-		parent[t] = t
-	var seen := {}
-	for t in tris:
-		for k in 3:
-			var p := v[t * 3 + k]
-			if seen.has(p):
-				var a := _root_of(parent, int(seen[p]))
-				var b := _root_of(parent, t)
-				if a != b:
-					parent[maxi(a, b)] = mini(a, b)
-			else:
-				seen[p] = t
-	var span := 0.0
-	var cards := 0
-	var card_of := PackedInt32Array()
-	card_of.resize(tris)
-	var number := {}
-	for t in tris:
-		var r := _root_of(parent, t)
-		if not number.has(r):
-			number[r] = cards
-			cards += 1
-		card_of[t] = int(number[r])
-	if cards < 6:
-		return []
-	# a card's width: the mean of each triangle's longest side
-	for t in tris:
-		var a := v[t * 3]
-		var b := v[t * 3 + 1]
-		var c := v[t * 3 + 2]
-		span += maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
-	span /= tris
-	var chain := []
-	for s in CARD_KEEP.size():
-		var keep := CARD_KEEP[s]
-		var picked := PackedInt32Array()
-		for t in tris:
-			# (a fixed draw for each card)
-			if float(hash(card_of[t] * 7919 + 13) % 1000) / 1000.0 < keep:
-				picked.append(t * 3)
-				picked.append(t * 3 + 1)
-				picked.append(t * 3 + 2)
-		chain.append([span * CARD_ERROR[s], picked])
-	return chain
-
-
-static func _root_of(parent: PackedInt32Array, t: int) -> int:
-	while parent[t] != t:
-		t = parent[t]
-	return t
-
-
-## A model built of kit parts (a house's sills, gutters and window frames, a
-## wreck's fittings, a fence's rails) has no lighter versions of its parts,
-## but a part thinner than a fraction of a pixel adds nothing to the picture:
-## it goes from the levels where that's so. Its thickness is its middle
-## extent (a gutter's depth, not its length; a wall's height, not its
-## thickness), doubled, so it goes at under half a pixel. A part that would
-## never go (thicker than the last level allows) carries nothing.
-const SMALL_PART_K := 2.0
-static var _nothing := PackedInt32Array()
-
-
-static func _small_part(mesh: Mesh, cx: Transform3D, corners: int) -> Variant:
-	var size := mesh.get_aabb().size
-	var a := cx.basis.x.length() * size.x
-	var b := cx.basis.y.length() * size.y
-	var c := cx.basis.z.length() * size.z
-	var mid := maxf(minf(a, b), minf(maxf(a, b), c))
-	var err := mid * SMALL_PART_K
-	if err > LOD_LADDER[LOD_LADDER.size() - 1] or corners == 0:
-		return null
-	return [[0, corners, [[err, _nothing]], 1.0]]
-
-
-## A part's lod list placed at `offset` corners into a group and scaled by
-## `scale`, onto the group's.
-static func _add_lod(g: Dictionary, parts: Array, offset: int, scale: float) -> void:
-	if parts.is_empty():
-		return
-	var mine: Array = g.get("lod", [])
-	for p: Array in parts:
-		mine.append([int(p[0]) + offset, p[1], p[2], float(p[3]) * scale])
-	g["lod"] = mine
-
-
-## The levels of a merged surface of `count` corners from its lod list:
-## `arrays` given every corner in order as its indices (levels need them), and
-## the levels returned for add_surface_from_arrays ({} for none). Runs on a
-## worker for StructureView's blocks: typed values and no whole-number
-## division only (AGENTS.md); `iota` is the one it was handed (a copy of
-## _iota taken on the main thread, which may grow it meanwhile).
-static func lod_surface(arrays: Array, parts: Array, count: int, iota: PackedInt32Array) -> Dictionary:
-	var lods := {}
-	if parts.is_empty() or count <= 0 or _no_lod:
-		return lods
-	arrays[Mesh.ARRAY_INDEX] = _iota_of(iota, 0, count)
-	var last := count
-	for e: float in LOD_LADDER:
-		var idx := PackedInt32Array()
-		# (corners drawn whole are gathered into runs, appended a run at a time)
-		var run := 0
-		for p: Array in parts:
-			var chain: Array = p[2]
-			var s: float = p[3]
-			var src := PackedInt32Array()
-			var found := false
-			for entry: Array in chain:
-				var err: float = entry[0]
-				if err * s <= e:
-					src = entry[1]
-					found = true
-			if not found:
-				continue
-			var first: int = p[0]
-			if first > run:
-				idx.append_array(_iota_of(iota, run, first - run))
-			if not src.is_empty():
-				var shifted := PackedInt32Array()
-				shifted.resize(src.size())
-				for k in src.size():
-					shifted[k] = src[k] + first
-					if k & 4095 == 4095:
-						breathe()
-				idx.append_array(shifted)
-			var n: int = p[1]
-			run = first + n
-			breathe()
-		if run < count:
-			idx.append_array(_iota_of(iota, run, count - run))
-		# (a level only where it saves something worth a switch)
-		if idx.size() < last - (last >> 4):
-			# RenderingServer rejects an empty index buffer. A zero-area triangle
-			# keeps the vanished level valid without drawing any surface.
-			if idx.is_empty():
-				idx = PackedInt32Array([0, 0, 0])
-			lods[e] = idx
-			last = idx.size()
-	if lods.is_empty():
-		arrays[Mesh.ARRAY_INDEX] = null
-	return lods
-
-
 ## Has `mesh` (made in script from `arrays`, its one surface) remember them,
 ## so merging it never has to read it back from the renderer (see _arrays).
 ## `stored`: its normals and colours were made as the renderer stores them
@@ -1714,6 +1505,79 @@ static func keep_arrays(mesh: ArrayMesh, arrays: Array, stored := false) -> void
 	mesh.set_meta(&"src", arrays)
 	if stored:
 		mesh.set_meta(&"stored", true)
+
+
+## The meshes of `pieces` ([mesh, Transform3D] each: one-surface triangle
+## lists, unindexed, made in script) joined into one, as SurfaceTool's
+## append_from and commit() join them, but from the arrays they keep
+## (keep_arrays) rather than read back from the renderer. A read-back waits
+## for the render thread: on a graphics card already behind (the MacBook) a
+## few of them were a 75-120 ms frame each time a tractor came into view.
+## A piece that kept none is read back as before.
+static func joined(pieces: Array) -> ArrayMesh:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var with_uv := false
+	for piece: Array in pieces:
+		var mesh: Mesh = piece[0]
+		if mesh.get_surface_count() == 0:
+			continue
+		var src: Array = mesh.get_meta(&"src") if mesh.has_meta(&"src") else _read_back(mesh)
+		var xf: Transform3D = piece[1]
+		var pv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+		var pn: Variant = src[Mesh.ARRAY_NORMAL]
+		var pu: Variant = src[Mesh.ARRAY_TEX_UV]
+		if src[Mesh.ARRAY_INDEX] != null:
+			var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+			var flat := PackedVector3Array()
+			var flat_n := PackedVector3Array()
+			var flat_u := PackedVector2Array()
+			for i in idx:
+				flat.append(pv[i])
+				if pn != null:
+					flat_n.append((pn as PackedVector3Array)[i])
+				if pu != null:
+					flat_u.append((pu as PackedVector2Array)[i])
+			pv = flat
+			if pn != null:
+				pn = flat_n
+			if pu != null:
+				pu = flat_u
+		var from := vs.size()
+		vs.append_array(xf * pv)
+		if pn != null:
+			for n in (pn as PackedVector3Array):
+				ns.append(xf.basis * n)
+		else:
+			ns.resize(vs.size())
+		if pu != null:
+			if not with_uv:
+				uvs.resize(from)
+				with_uv = true
+			uvs.append_array(pu as PackedVector2Array)
+		elif with_uv:
+			uvs.resize(vs.size())
+	if vs.is_empty():
+		return ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	if with_uv:
+		uvs.resize(vs.size())
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	keep_arrays(out, arrays)
+	return out
+
+
+static func _read_back(mesh: Mesh) -> Array:
+	readbacks += 1
+	if _readback_debug:
+		_note_readback(mesh, 0)
+	return mesh.surface_get_arrays(0)
 
 
 ## What `st`.commit() makes, keeping its arrays (keep_arrays), so merging it
@@ -1729,6 +1593,58 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 	return m
 
 
+## A primitive mesh's arrays as the renderer gives them back, worked out
+## here: PrimitiveMesh makes them on the CPU (get_mesh_arrays), and the
+## renderer keeps normals and tangents octahedron-packed in 16 bits a channel,
+## so they're packed and unpacked here the same way. Reading them back waited
+## on the render thread: on the MacBook, a frame behind, up to a frame each
+## time a new shape first went into a model.
+static func stored_arrays(pm: PrimitiveMesh) -> Array:
+	# (get_mesh_arrays is the renderer's copy, read back: it waits for the
+	# render thread, up to a frame on the MacBook. A slice lets the main
+	# thread go on meanwhile, as packing does: see apart)
+	var arrays: Array = apart(pm.get_mesh_arrays)
+	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
+		readbacks += 1
+		return pm.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_NORMAL] != null:
+		var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in ns.size():
+			# (a primitive's normals come back rounded to the 16-bit step, not
+			# truncated as an ArrayMesh's do: stored_normal)
+			var e := ns[i].octahedron_encode() * 65535.0
+			ns[i] = Vector3.octahedron_decode(Vector2(roundi(clampf(e.x, 0.0, 65535.0)) / 65535.0, roundi(clampf(e.y, 0.0, 65535.0)) / 65535.0))
+		arrays[Mesh.ARRAY_NORMAL] = ns
+	if arrays[Mesh.ARRAY_TANGENT] != null:
+		var ts: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+		for i in range(0, ts.size(), 4):
+			var t := stored_tangent(Vector3(ts[i], ts[i + 1], ts[i + 2]), ts[i + 3])
+			ts[i] = t.x
+			ts[i + 1] = t.y
+			ts[i + 2] = t.z
+			ts[i + 3] = t.w
+		arrays[Mesh.ARRAY_TANGENT] = ts
+	return arrays
+
+
+## A primitive's tangent (and its sign) as the renderer stores it and gives
+## it back: as Vector3.octahedron_tangent_encode packs it, 16 bits a
+## channel (the first rounded, the second, which carries the sign, truncated:
+## that's what reads back, checked against every primitive's in
+## tests/unit/primitive_arrays.gd).
+static func stored_tangent(t: Vector3, sign_w: float) -> Vector4:
+	var e := t.octahedron_encode()
+	e.y = maxf(e.y, 1.0 / 32767.0) * 0.5 + 0.5
+	if sign_w < 0.0:
+		e.y = 1.0 - e.y
+	e *= 65535.0
+	var ex := 0 if is_nan(e.x) else roundi(clampf(e.x, 0.0, 65535.0))
+	var ey := 0 if is_nan(e.y) else int(clampf(e.y, 0.0, 65535.0))
+	var oy := ey / 65535.0 * 2.0 - 1.0
+	var d := Vector3.octahedron_decode(Vector2(ex / 65535.0, absf(oy)))
+	return Vector4(d.x, d.y, d.z, 1.0 if oy >= 0.0 else -1.0)
+
+
 ## A plain box's arrays as the renderer gives them back: the unit box's,
 ## read back once, its corners scaled. Plain boxes come in thousands of sizes
 ## (BuildingKit.plain), each read back from the graphics card when merged,
@@ -1740,7 +1656,7 @@ static var _unit_box: Array = []
 static func _box_arrays(size: Vector3) -> Array:
 	if _unit_box.is_empty():
 		var unit := BoxMesh.new()
-		_unit_box = unit.surface_get_arrays(0)
+		_unit_box = stored_arrays(unit)
 	var out := _unit_box.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(size), Vector3.ZERO) * (_unit_box[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	return out
@@ -1771,7 +1687,7 @@ static func _cylinder_arrays(cm: CylinderMesh) -> Array:
 		u.flip_faces = cm.flip_faces
 		u.add_uv2 = cm.add_uv2
 		u.uv2_padding = cm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_cylinders[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
@@ -1797,7 +1713,7 @@ static func _prism_arrays(pm: PrismMesh) -> Array:
 		u.subdivide_width = pm.subdivide_width
 		u.subdivide_height = pm.subdivide_height
 		u.subdivide_depth = pm.subdivide_depth
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_prisms[key] = unit
 	var size := pm.size
 	var out := unit.duplicate()
@@ -1836,7 +1752,7 @@ static func _sphere_arrays(sm: SphereMesh) -> Array:
 		u.flip_faces = sm.flip_faces
 		u.add_uv2 = sm.add_uv2
 		u.uv2_padding = sm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_spheres[key] = unit
 	var out := unit.duplicate()
 	out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(Vector3.ONE * sm.radius), Vector3.ZERO) * (unit[Mesh.ARRAY_VERTEX] as PackedVector3Array)
@@ -1863,7 +1779,7 @@ static func _torus_arrays(tm: TorusMesh) -> Array:
 		u.flip_faces = tm.flip_faces
 		u.add_uv2 = tm.add_uv2
 		u.uv2_padding = tm.uv2_padding
-		unit = u.surface_get_arrays(0)
+		unit = stored_arrays(u)
 		_unit_tori[key] = unit
 	var lo := minf(tm.inner_radius, tm.outer_radius)
 	var tube := (maxf(tm.inner_radius, tm.outer_radius) - lo) * 0.5
@@ -2011,15 +1927,17 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 		var tm := mesh as TorusMesh
 		if tm.inner_radius != tm.outer_radius:
 			return _torus_arrays(tm)
+	if si == 0 and mesh is PrimitiveMesh and not mesh.has_meta(&"src"):
+		return stored_arrays(mesh as PrimitiveMesh)
 	if si != 0 or not mesh.has_meta(&"src"):
 		readbacks += 1
 		if _readback_debug:
 			_note_readback(mesh, si)
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
-	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 	var out := src.duplicate()
 	if mesh.has_meta(&"stored"):
+		mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 		mesh.remove_meta(&"stored")
 		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
@@ -2036,6 +1954,8 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 				last_n = sv
 				stored_n = stored_normal(sv)
 			pn[i] = stored_n
+			if i & 2047 == 2047:
+				breathe()  # (a big part first merged in a slice: SlicedBuild)
 		out[Mesh.ARRAY_NORMAL] = pn
 	if src[Mesh.ARRAY_COLOR] != null:
 		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
@@ -2049,7 +1969,12 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 				last_c = c
 				stored_c = stored_color(c)
 			pc[i] = stored_c
+			if i & 2047 == 2047:
+				breathe()
 		out[Mesh.ARRAY_COLOR] = pc
+	# (flattened once, and kept: see _flat; let go of only now, as the main
+	# thread may merge the same part while a slice hands back above)
+	mesh.remove_meta(&"src")
 	return out
 
 
@@ -2096,7 +2021,7 @@ static func _collect(node: Node, xf: Transform3D, groups: Dictionary, victims: A
 			var ok := true
 			var foreign := 0
 			for si0 in mi.mesh.get_surface_count():
-				var m0 = mi.material_override if mi.material_override else mi.get_active_material(si0)
+				var m0 := mi.material_override if mi.material_override else mi.get_active_material(si0)
 				var sm0 := base_of(m0) as ShaderMaterial
 				var vc0: bool = sm0 != null and uses_vcolor(sm0)
 				if sm0 == null or not (is_surface(sm0.shader) or sm0 == _foliage or (vc0 and (is_surface(sm0.shader) or sm0.shader == foliage().shader))) or (vc0 and not remerge):
@@ -2144,25 +2069,31 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 		# ops (no index offsetting loop in script)
 		breathe()
 		var fa := _flat(mesh, si)
+		mark("flat")
 		var verts: PackedVector3Array = fa[0]
 		# its lighter versions, or a crown's cards to thin (see LOD_LADDER)
 		var lod: Variant = fa[4] if fa.size() > 4 else null
 		if lod == null and sm.get_shader_parameter("leaf_cards") == true:
 			if fa.size() < 6:
 				fa.resize(6)
-				var cards := _card_chain(verts)
+				var cards := MergeLods.card_chain(verts)
 				fa[5] = [[0, verts.size(), cards, 1.0]] if not cards.is_empty() else []
 			lod = fa[5]
+		mark("cards")
 		if lod == null and sm.shader == shader():
-			lod = _small_part(mesh, cx, verts.size())
+			lod = MergeLods.small_part(mesh, cx, verts.size())
+			mark("small part")
 			if lod != null:
-				_add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
+				MergeLods.add_lod(g, lod, (g.v as PackedVector3Array).size(), 1.0)
 				lod = null
+				mark("added lod")
 		if lod != null:
 			var bs := cx.basis.get_scale().abs()
-			_add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
+			MergeLods.add_lod(g, lod, (g.v as PackedVector3Array).size(), maxf(bs.x, maxf(bs.y, bs.z)))
+		mark("lod")
 		g.v.append_array(cx * verts)
 		g.n.append_array(nb * (fa[1] as PackedVector3Array))
+		mark("v n")
 		if vehicle:
 			if fa[3] != null:
 				g.uv.append_array(fa[3])
@@ -2191,7 +2122,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 			# in the scale the merged material reads it back at (see VC_K)
 			var fk := 1.0
 			if vc:
-				var kp = sm.get_shader_parameter("vcolor_k")
+				var kp: Variant = sm.get_shader_parameter("vcolor_k")
 				fk = 1.0 / float(kp) if kp != null else 1.0
 			elif is_surface(sm.shader):
 				fk = 1.0 / VC_K
@@ -2207,6 +2138,7 @@ static func _append(groups: Dictionary, mesh: Mesh, mats: Array, shadow: int, ti
 					g["run_c"] = PackedColorArray()
 				g.runs.append(verts.size())
 				g.run_c.append(fill)
+		mark("appended")
 
 
 ## A model built a slice at a time (VehicleModels.Sliced, SlicedBuild) while merging: the
@@ -2219,6 +2151,16 @@ static var slicer: Object = null
 ## that read `slicer` as the main thread let go of it and freed it crashed
 ## the game (a worker merging a scenery block, in a battle).
 static var slicer_tid := 0
+
+
+## FL_DEBUG_SLOW_BUILD: a waypoint inside a slice, so a slice that overran
+## (SlicedBuild's SLICE GAP) says which stretch of it took the time.
+static func mark(tag: String) -> void:
+	if slicer_tid == 0 or not SlicedBuild._debug_gaps or OS.get_thread_caller_id() != slicer_tid:
+		return
+	var s: Object = slicer
+	if s != null and s.has_method(&"mark"):
+		s.call(&"mark", tag)
 
 
 static func breathe() -> void:
@@ -2259,6 +2201,7 @@ class Bake:
 		mats.fill(mat)
 		Mats._append(groups, mesh, mats, GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 			tint, parent * xf, single)
+		Mats.mark("baked")
 
 	## The merged meshes, added under `root` (as merge_static adds them).
 	func commit(root: Node3D) -> void:
@@ -2434,7 +2377,7 @@ static func _preset(kind: String) -> Dictionary:
 			# photograph in a common brick's colour)
 			# (a room's plaster is never made good in cement patches as a
 			# render is: a ruin's room has none)
-			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
+			return {"plaster_loss": 0.04 if kind == "ruin_plaster" else 0.0, "masonry": 1.0, "salts": 1.0, "patches": 0.0 if kind == "ruin_plaster" else 1.0, "photo_color": preload("res://assets/town/plastered_wall_color.jpg"), "photo_surface": preload("res://assets/town/plastered_wall_surface.png"), "brick_photo": true, "stone_texture": BRICK_WALL_001_COLOR, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "pattern": PLASTER, "col_a": Color(0.74, 0.69, 0.6), "col_b": Color(0.6, 0.57, 0.5), "col_c": COMMON_BRICK, "col_d": Color(0.45, 0.42, 0.37), "rough": 0.92, "bump": 1.2, "grime": 0.7}
 		"ruin_brick", "ruin_brick_z":
 			# a ruin's broken brick (Structure._ruin_crown), laid on the brick
 			# wall's photograph's joints: its beds and broken ends drawn from
@@ -2444,40 +2387,40 @@ static func _preset(kind: String) -> Dictionary:
 			rb["bed_axis"] = 1 if kind == "ruin_brick_z" else 0
 			return rb
 		"brick":
-			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": preload("res://assets/town/brick_wall_001_color.jpg"), "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
+			return {"masonry": 0.9, "salts": 0.8, "pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("brick_wall_001"), "col_a": Color(0.56, 0.3, 0.21), "col_b": Color(0.62, 0.58, 0.52), "col_c": Color(0.42, 0.24, 0.17), "rough": 0.9, "bump": 0.0, "grime": 0.6, "scale": 1.0, "weathering": 0.5, "photo_color": BRICK_WALL_001_COLOR, "photo_surface": preload("res://assets/town/brick_wall_001_surface.png")}
 		"concrete":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.51, 0.48), "col_b": Color(0.36, 0.35, 0.32), "rough": 0.9, "bump": 0.0, "grime": 0.8, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"asphalt":
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ASPHALT, "col_a": Color(1, 1, 1), "rough": 0.88, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": ASPHALT, "col_a": Color(1, 1, 1), "rough": 0.88, "bump": 0.0, "grime": 0.0, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"turf":
 			return {"pattern": TURF, "col_a": Color(1, 1, 1), "rough": 0.98, "bump": 0.0, "grime": 0.0, "scale": 0.5, "photo_color": preload("res://assets/town/leafy_grass_color.jpg"), "photo_surface": preload("res://assets/town/leafy_grass_surface.png")}
 		"pavement":
-			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.555556, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
+			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.555556, "photo_color": CONCRETE_PAVEMENT_COLOR, "photo_surface": CONCRETE_PAVEMENT_SURFACE}
 		"square_paving":
 			# The square: the same concrete in a larger slab, 0.9 by 0.45 m.
-			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": preload("res://assets/town/concrete_pavement_color.jpg"), "photo_surface": preload("res://assets/town/concrete_pavement_surface.png")}
+			return {"pattern": PAVEMENT, "col_a": Color(0.52, 0.51, 0.48), "rough": 0.93, "bump": 0.0, "grime": 0.0, "scale": 0.37037, "photo_color": CONCRETE_PAVEMENT_COLOR, "photo_surface": CONCRETE_PAVEMENT_SURFACE}
 		"road_paint":
 			# Markings on the road: a thin film over the asphalt, worn by traffic.
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": ROAD_PAINT, "col_a": Color(0.82, 0.82, 0.79), "rough": 0.6, "bump": 0.0, "grime": 0.0, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"oil":
 			# Oil soaked into the road under parked cars (Decor "bays"): its
 			# merged mesh's vertex alpha is how thick, from the drip's heart to
 			# its rim; the road's own grain shows through it (Mats.paving).
-			return {"street_detail": preload("res://assets/town/road_damaged_clean_color.jpg"), "pattern": OIL, "col_a": Color(0.035, 0.032, 0.028), "col_b": Color(0.11, 0.095, 0.075), "rough": 0.45, "bump": 0.0, "grime": 0.0, "use_vcolor": true, "photo_color": preload("res://assets/town/aerial_asphalt_01_color.jpg"), "photo_surface": preload("res://assets/town/road_damaged_clean_surface.png")}
+			return {"street_detail": ROAD_DAMAGED_CLEAN_COLOR, "pattern": OIL, "col_a": Color(0.035, 0.032, 0.028), "col_b": Color(0.11, 0.095, 0.075), "rough": 0.45, "bump": 0.0, "grime": 0.0, "use_vcolor": true, "photo_color": AERIAL_ASPHALT_01_COLOR, "photo_surface": ROAD_DAMAGED_CLEAN_SURFACE}
 		"tactile":
 			# Blister paving behind a dropped kerb: cast concrete slabs studded
 			# with domes (the pattern draws them; Decor "tactile" lays the slabs).
 			return {"pattern": TACTILE, "col_a": Color(0.6, 0.53, 0.4), "rough": 0.86, "bump": 0.35, "grime": 0.0}
 		"curbstone":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.47, 0.465, 0.45), "col_b": Color(0.52, 0.51, 0.48), "rough": 0.94, "bump": 0.0, "grime": 0.0, "pitting": 0.1, "seams": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"concrete_floor":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.42, 0.41, 0.38), "col_b": Color(0.3, 0.28, 0.25), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.42, 0.41, 0.38), "col_b": Color(0.3, 0.28, 0.25), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "weathering": 0.5, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"sandbag":
 			return {"pattern": SANDBAG, "col_a": Color(0.62, 0.55, 0.39), "col_b": Color(0.45, 0.39, 0.26), "rough": 0.95, "bump": 2.2, "grime": 0.6}
 		"wood":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.37, 0.23), "col_b": Color(0.34, 0.24, 0.14), "rough": 0.85, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.37, 0.23), "col_b": Color(0.34, 0.24, 0.14), "rough": 0.85, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"wood_dark":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.33, 0.25, 0.17), "col_b": Color(0.22, 0.16, 0.1), "rough": 0.88, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.33, 0.25, 0.17), "col_b": Color(0.22, 0.16, 0.1), "rough": 0.88, "bump": 0.0, "grime": 0.5, "scale": 0.5, "weathering": 0.5, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"bank":
 			# earth thrown up and left a season: settled smooth, gone over with
 			# moss and thin grass (berms, the mound over a dugout)
@@ -2512,17 +2455,17 @@ static func _preset(kind: String) -> Dictionary:
 		"roof_tile":
 			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("roof_tiles"), "col_a": Color(0.5, 0.22, 0.14), "rough": 0.9, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 0.7, "photo_color": preload("res://assets/town/roof_tiles_color.jpg"), "photo_surface": preload("res://assets/town/roof_tiles_surface.png")}
 		"roof_concrete":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.5, 0.47), "rough": 0.95, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 1.0, "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "photo_surface": preload("res://assets/town/concrete_floor_01_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "col_a": Color(0.52, 0.5, 0.47), "rough": 0.95, "bump": 0.0, "grime": 0.0, "scale": 0.5, "local_space": true, "weathering": 1.0, "photo_color": CONCRETE_FLOOR_01_COLOR, "photo_surface": CONCRETE_FLOOR_01_SURFACE}
 		"felt":
 			# a flat roof's mineral felt: dull granules too fine to see from a
 			# few metres, the faint mottling of a membrane laid in rolls and
 			# weathered unevenly, no aggregate flecks, no joints
 			return {"pattern": CONCRETE, "col_a": Color(0.34, 0.35, 0.33), "col_b": Color(0.24, 0.25, 0.23), "rough": 0.97, "bump": 0.7, "grime": 0.4, "pitting": 0.0, "seams": 0.0, "scale": 2.2}
 		"fence_wood", "fence_rail":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.5, 0.43, 0.33), "rough": 0.94, "bump": 0.0, "grime": 0.0, "scale": 0.5, "grain_horizontal": kind == "fence_rail", "weathering": 0.5, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"fence_painted":
 			# boards under paint gone chalky and thin: the grain shows through
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.8, 0.79, 0.74), "rough": 0.78, "bump": 0.0, "grime": 0.7, "scale": 0.5, "weathering": 0.55, "photo_color": preload("res://assets/town/weathered_planks_color.jpg"), "photo_surface": preload("res://assets/town/weathered_planks_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("weathered_planks"), "col_a": Color(0.8, 0.79, 0.74), "rough": 0.78, "bump": 0.0, "grime": 0.7, "scale": 0.5, "weathering": 0.55, "photo_color": WEATHERED_PLANKS_COLOR, "photo_surface": WEATHERED_PLANKS_SURFACE}
 		"galvanised":
 			# hot-dip galvanised tube and wire: dull spangled zinc, white rust in spots
 			return {"pattern": PAINT, "col_a": Color(0.55, 0.56, 0.55), "col_b": Color(0.68, 0.68, 0.65), "rough": 0.55, "metal": 0.35, "bump": 0.2, "grime": 0.4, "rust": 0.12, "scale": 2.5}
@@ -2539,9 +2482,9 @@ static func _preset(kind: String) -> Dictionary:
 			# Structure._ruin_timber): burned to charcoal, cracked across the
 			# grain in blocks a few centimetres across, dull black with no
 			# paint or metal left to shine
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.05, 0.045, 0.04), "rough": 0.97, "matte": 0.97, "bump": 0.0, "grime": 0.0, "scale": 3.2, "weathering": 0.3, "photo_color": TREE_BARK_03_COLOR, "photo_surface": TREE_BARK_03_SURFACE}
 		"bark":
-			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": preload("res://assets/town/tree_bark_03_color.jpg"), "photo_surface": preload("res://assets/town/tree_bark_03_surface.png")}
+			return {"pattern": WEATHERED_PHOTO, "photo_mean": PHOTO_MEAN.get_meta("tree_bark_03"), "col_a": Color(0.32, 0.25, 0.18), "col_b": Color(0.18, 0.14, 0.1), "rough": 0.95, "bump": 0.0, "grime": 0.2, "scale": 0.65, "weathering": 0.5, "photo_color": TREE_BARK_03_COLOR, "photo_surface": TREE_BARK_03_SURFACE}
 		"paint":
 			return {"pattern": PAINT, "col_a": Color(0.6, 0.6, 0.6), "col_b": Color(0.38, 0.37, 0.35), "rough": 0.45, "metal": 0.15, "bump": 0.6, "grime": 0.7}
 		"aircraft":
@@ -2637,7 +2580,7 @@ static func _preset(kind: String) -> Dictionary:
 		"pad_concrete":
 			# an old concrete helipad, cracked, spalled and patched (the same
 			# pattern's other half: col_c the newer concrete of its repairs)
-			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": preload("res://assets/town/concrete_floor_01_color.jpg"), "col_a": Color(0.39, 0.37, 0.33), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.45, 0.43, 0.39), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
+			return {"pattern": PAD_CONCRETE, "photo_mean": PHOTO_MEAN.get_meta("concrete_floor_01"), "photo_color": CONCRETE_FLOOR_01_COLOR, "col_a": Color(0.39, 0.37, 0.33), "col_b": Color(0.72, 0.7, 0.62), "col_c": Color(0.45, 0.43, 0.39), "col_d": Color(0.6, 0.53, 0.43), "rough": 0.92, "bump": 0.8, "grime": 0.0, "local_space": true}
 		"gravel":
 			# crushed stone graded and rolled for a pad's bed, gone dusty
 			return {"pattern": EARTH, "col_a": Color(0.5, 0.46, 0.4), "col_b": Color(0.36, 0.33, 0.28), "rough": 0.96, "bump": 1.2, "grime": 0.0, "scale": 2.2}

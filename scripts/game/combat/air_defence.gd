@@ -418,7 +418,7 @@ func air_threat(team: int) -> float:
 ## .sighted) with p inside its reach.
 func covered(team: int, p: Vector3) -> bool:
 	var seen: Dictionary = world.rules.sighted[team]
-	for id in seen:
+	for id: Variant in seen:
 		var sg: Array = seen[id]
 		var v := sg[0] as Vehicle
 		if v == null or not is_instance_valid(v) or v.gone or v.team == team or v.is_heli():

@@ -65,7 +65,7 @@ func _ready() -> void:
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row(v, "name", "Name", _name)
 	var names: Array = []
-	for m in MODES:
+	for m: Variant in MODES:
 		names.append(String(m[1]))
 	_mode_seg = UiSeg.make(names, 0)
 	_mode_seg.changed.connect(func(i: int) -> void: Sfx.ui("click"); _pick_mode(String(MODES[i][0])))
@@ -77,7 +77,7 @@ func _ready() -> void:
 	_ms_opt = OptionButton.new()
 	_ms_opt.custom_minimum_size = Vector2(0, 28)
 	_ms_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for m in MissionList.hostable():
+	for m: Variant in MissionList.hostable():
 		_ms_opt.add_item("%s  ·  %s, %d min" % [String(m.title), Defs.TEAM_NAMES[int(m.side)], int(m.mins)])
 		_ms_opt.set_item_metadata(_ms_opt.item_count - 1, String(m.key))
 	_ms_opt.item_selected.connect(func(i: int) -> void: _mission = String(_ms_opt.get_item_metadata(i)); _sync())
@@ -102,7 +102,7 @@ func _ready() -> void:
 	v.add_child(UiKit.spacer(6))
 	v.add_child(UiKit.header("Access"))
 	names = []
-	for a in ACCESS:
+	for a: Variant in ACCESS:
 		names.append(String(a[1]))
 	_access_seg = UiSeg.make(names, 0)
 	_access_seg.changed.connect(func(i: int) -> void: _pick_access(String(ACCESS[i][0])))

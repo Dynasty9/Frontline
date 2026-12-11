@@ -44,7 +44,7 @@ const TRACERS := 48
 const REACH := 320.0
 const STEADY := 24
 
-var world
+var world: Variant
 ## (FL_DEBUG_AIR_FLIP_LIGHTS turns it off and on for comparisons;
 ## FL_DEBUG_AIR_LIGHTS_OFF leaves it off, for "before" recordings)
 var on := not OS.has_environment("FL_DEBUG_AIR_LIGHTS_OFF")
@@ -74,7 +74,7 @@ var _cand := PackedFloat32Array()
 var _taken := PackedByteArray()
 
 
-func setup(w) -> void:
+func setup(w: Variant) -> void:
 	world = w
 	name = "AirLights"
 	_buf.resize(MAX * 3 * 4)
@@ -182,7 +182,7 @@ func _find_steady(cam: Vector3) -> void:
 	if near.size() > STEADY:
 		near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 		near.resize(STEADY)
-	for e in near:
+	for e: Variant in near:
 		_steady.append(e[1])
 
 
@@ -216,7 +216,7 @@ func flashes() -> Array:
 func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 	_nc = 0
 	_weakest = -1
-	for f in _flashes:
+	for f: Variant in _flashes:
 		var p: Vector3 = f[0]
 		var e := float(f[2])
 		_offer(p, p, float(f[3]), (f[1] as Color) * e, e, false, false, cam, fwd)
@@ -227,12 +227,12 @@ func _pick(cam: Vector3, fwd: Vector3, gun_now: float) -> void:
 		var e := steady_energy(l as OmniLight3D)
 		# (a fire's own glow says so: glass with it burning behind glows, Mats)
 		_offer(p, p, (l as OmniLight3D).omni_range, l.light_color.srgb_to_linear() * e, e, false, false, cam, fwd, l.is_in_group(&"probe_light"))
-	for m in _motors:
+	for m: Variant in _motors:
 		var num := m[0] as Node3D
 		if num.is_visible_in_tree():
 			var p := num.global_position
 			_offer(p, p, float(m[3]), m[1], float(m[2]), false, false, cam, fwd)
-	for t in _tracers:
+	for t: Variant in _tracers:
 		var age := gun_now - float(t[5])
 		var run := float(t[4]) * age
 		var total := float(t[2])

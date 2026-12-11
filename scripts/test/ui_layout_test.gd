@@ -2,6 +2,8 @@ extends Node
 ## Real UI layout without a battle or the matchmaker. The Node test wrapper
 ## runs this in CI; --ui-layout-shots=DIR also renders the populated screens.
 
+const MENU := preload("res://scripts/ui/menu.gd")
+
 var stage: Control
 var hud: Hud
 var battle: World
@@ -104,7 +106,7 @@ func _run() -> void:
 	hud._build_help()
 	hud._menu_context()
 	# Use the menu's own screen positioning without constructing its backdrop.
-	var menu := preload("res://scripts/ui/menu.gd").new()
+	var menu := MENU.new()
 	menu.size = stage.size
 	var browser := ServerBrowser.new()
 	browser.visible = false
@@ -312,7 +314,7 @@ func _run() -> void:
 
 
 func _check_title_panels() -> void:
-	var menu := preload("res://scripts/ui/menu.gd").new()
+	var menu := MENU.new()
 	add_child(menu)
 	_check("title waits to build optional menu panels", menu.op_panel == null and menu.ms_panel == null
 		and menu.lobby == null and menu.browser == null and menu.host_panel == null and menu.ins_panel == null and menu.rec_panel == null and menu.account_panel == null)
@@ -326,7 +328,7 @@ func _check_title_panels() -> void:
 	menu.host_panel.closed.emit()
 	_check("closing host setup restores the account card", menu.acct_card.visible)
 	menu._open_insignia()
-	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu._ins_tiles.is_empty())
+	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu.ins_panel._tiles.is_empty())
 	menu._open_op(-1)
 	_check("watching reuses the operation panel", menu.op_panel == operation and operation.visible and not menu.ins_panel.visible and menu._op_side == -1)
 	menu._open_browser()
@@ -373,7 +375,7 @@ func _check_battle_panels() -> void:
 	view.toggle_menu()
 	var settings := view.open_settings()
 	_check("settings starts with only the graphics page", settings._pages.keys() == ["graphics"])
-	for key in settings._tab_btns:
+	for key: Variant in settings._tab_btns:
 		settings._show_tab(key)
 		_check("settings opens the %s page" % key, settings._pages[key].visible)
 	settings.closed.emit()
@@ -386,7 +388,7 @@ func _screenshots(folder: String) -> void:
 	Settings.v.ui_scale = 4.0
 	Settings.v.reduce_motion = true
 	Settings.set_ui_menu(true)
-	var menu := preload("res://scripts/ui/menu.gd").new()
+	var menu := MENU.new()
 	add_child(menu)
 	_players("coop")
 	menu._show_lobby()

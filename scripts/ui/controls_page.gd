@@ -37,7 +37,7 @@ func _ready() -> void:
 	_search.clear_button_enabled = true
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.custom_minimum_size = Vector2(0, 32)
-	_search.text_changed.connect(func(_t) -> void: _filter())
+	_search.text_changed.connect(func(_t: Variant) -> void: _filter())
 	top.add_child(_search)
 	_reset_all = Button.new()
 	_reset_all.text = "RESET ALL"
@@ -72,7 +72,9 @@ func _ready() -> void:
 	sc.add_child(_list)
 	_build()
 	Keys.changed.connect(_refresh)
-	visibility_changed.connect(func() -> void: if not is_visible_in_tree(): _stop_capture())
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree():
+			_stop_capture())
 	_refresh()
 
 
@@ -83,18 +85,18 @@ func _exit_tree() -> void:
 # --- the list --------------------------------------------------------------------------------
 
 func _build() -> void:
-	for cat in Keys.CATEGORIES:
+	for cat: Variant in Keys.CATEGORIES:
 		var head := _band(_head_row(cat, true))
 		_list.add_child(head)
 		_cat_heads[cat] = head
-		for a in Keys.ACTIONS:
+		for a: Variant in Keys.ACTIONS:
 			if a[2] != cat:
 				continue
 			_list.add_child(_action_row(a))
 	var mh := _band(_head_row("Mouse", false))
 	_list.add_child(mh)
 	_cat_heads["Mouse"] = mh
-	for m in Keys.MOUSE:
+	for m: Variant in Keys.MOUSE:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 8)
 		var l := UiKit.caps(m[0], 12, UiKit.DIM)
@@ -149,7 +151,7 @@ func _head_row(cat: String, cols: bool) -> Control:
 	hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hl.size_flags_vertical = Control.SIZE_FILL
 	hb.add_child(hl)
-	for t in (["KEY", "2ND KEY"] if cols else ["", ""]):
+	for t: Variant in (["KEY", "2ND KEY"] if cols else ["", ""]):
 		var cl := UiKit.mono_label(t, 10, UiKit.FAINT)
 		cl.custom_minimum_size = Vector2(COL_W, 0)
 		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -203,7 +205,7 @@ func _action_row(a: Array) -> Control:
 
 ## Every row's keys as they are now: the one being rebound waits, changed ones stand out.
 func _refresh() -> void:
-	for id in _rows:
+	for id: Variant in _rows:
 		var rw: Dictionary = _rows[id]
 		var d := Keys.defaults(id)
 		for slot in 2:
@@ -232,7 +234,7 @@ func _refresh() -> void:
 func _filter() -> void:
 	var q := _search.text.strip_edges().to_lower() if _search else ""
 	var shown := {}
-	for id in _rows:
+	for id: Variant in _rows:
 		var rw: Dictionary = _rows[id]
 		var hay := ("%s %s %s %s" % [Keys.title(id), rw.cat, Keys.label(id, true), id]).to_lower()
 		var on := q == "" or q in hay
@@ -245,7 +247,7 @@ func _filter() -> void:
 			r.visible = on2
 			if on2:
 				shown["Mouse"] = true
-	for cat in _cat_heads:
+	for cat: Variant in _cat_heads:
 		(_cat_heads[cat] as Control).visible = shown.has(cat)
 	# every other row shaded, starting again under each heading
 	var odd := false
@@ -331,14 +333,14 @@ func _assign(code: int) -> void:
 	if Keys.get_bind(id, 1 - slot) == code:
 		Keys.binds[id][1 - slot] = Keys.NONE
 	var taken := Keys.clashes(id, code)
-	for c in taken:
+	for c: Variant in taken:
 		Keys.binds[c[0]][int(c[1])] = Keys.NONE
 	Keys.set_bind(id, slot, code)
 	if taken.is_empty():
 		_say("“%s” is now %s." % [Keys.title(id), KeysScript.name_of(code)], false, true)
 	else:
 		var names := []
-		for c in taken:
+		for c: Variant in taken:
 			names.append("“%s”" % Keys.title(c[0]))
 		_say("%s was on %s, which has nothing on it now." % [KeysScript.name_of(code), ", ".join(names)], true, true)
 
@@ -358,7 +360,9 @@ func _on_reset_all() -> void:
 		# a second press within three seconds does it
 		_reset_armed = now
 		_reset_all.text = "CLICK AGAIN TO RESET"
-		get_tree().create_timer(3.0).timeout.connect(func() -> void: if is_instance_valid(_reset_all): _reset_all.text = "RESET ALL")
+		get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			if is_instance_valid(_reset_all):
+				_reset_all.text = "RESET ALL")
 		return
 	_reset_armed = 0
 	_reset_all.text = "RESET ALL"

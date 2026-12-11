@@ -37,6 +37,8 @@ var menu: Control
 ## it doesn't compile them: they compile behind the title (GameScripts).
 var world: Node3D
 var probe: PerfProbe
+## --perf-at: the measured stretch of a battle and its report (PerfRun).
+var perf := PerfRun.new(self)
 var console: Console
 var args := {}
 var _quit_at := -1.0
@@ -50,17 +52,6 @@ var _shot_done := false
 var _selected_near := false  # (--select-near done)
 var _god_opened := false  # (--god done)
 var _shot_i := 0
-var _perf_t0 := 0
-var _perf_frames := 0
-var _perf_started := false
-var _perf_ready_ms := -1
-var _perf_frame_us := 0
-var _perf_frame_samples: Array[float] = []
-var _perf_physics: Array[float] = []
-var _perf_render_cpu: Array[float] = []
-var _perf_render_gpu: Array[float] = []
-var _perf_process: Array[float] = []
-var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
 ## While the menu is up, what any battle's view needs is got ready behind it
@@ -69,314 +60,6 @@ var _warm_view := false
 const WARM_VIEW_US := 2000
 var _curtain_layer: CanvasLayer
 var _model_callback: JavaScriptObject
-
-
-func _sample_report(values: Array[float]) -> Dictionary:
-	if values.is_empty():
-		return {"count": 0}
-	var sorted := values.duplicate()
-	sorted.sort()
-	# how many frames miss 60 FPS (and by how much): a steady frame rate is
-	# judged by its slow frames, not its median
-	var over := {"16.7": 0, "20": 0, "33.3": 0, "50": 0}
-	for v: float in sorted:
-		for limit: String in over:
-			if v > float(limit):
-				over[limit] += 1
-	return {"count": sorted.size(), "p50_ms": sorted[sorted.size() / 2],
-		"p95_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.95) - 1)],
-		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back(), "over_ms": over}
-
-
-## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
-## run leaves out of the picture (every frame, since the view keeps building),
-## to tell what each costs the renderer by difference.
-func _debug_hide(what: PackedStringArray) -> void:
-	var atmo = world.get("atmo")
-	if atmo == null:
-		return
-	if "shadows" in what and atmo.sun:
-		atmo.sun.shadow_enabled = false
-	if "grass" in what and atmo.grass:
-		atmo.grass.visible = false
-	if "forest" in what and atmo.forest:
-		atmo.forest.visible = false
-	if "wildlife" in what and atmo.wildlife:
-		atmo.wildlife.visible = false
-	if "ground" in what:
-		for child in atmo.get_children():
-			if child.has_meta(&"ground_size"):
-				child.visible = false
-	if "scenery" in what:
-		for child in world.get_children():
-			if child.has_meta(&"scenery_block"):
-				child.visible = false
-		for st in world.structures:
-			if is_instance_valid(st):
-				st.visible = false
-
-
-## FL_DEBUG_SCENERY: the triangles of the scenery that's built, by kind (the
-## full-detail meshes, before any level of detail): [pieces, triangles, of
-## which in shadow casters, in view of the camera].
-func _scenery_triangles() -> Dictionary:
-	var out := {}
-	var cam := get_viewport().get_camera_3d()
-	var planes: Array[Plane] = cam.get_frustum() if cam else ([] as Array[Plane])
-	for st in world.structures:
-		if not is_instance_valid(st) or st.model == null or not st.view_active:
-			continue
-		var row: Array = out.get(st.skind, [0, 0, 0, 0])
-		row[0] += 1
-		var seen := true
-		for plane in planes:
-			if plane.distance_to(st.global_position) > 30.0:
-				seen = false
-				break
-		for mi in st.model.find_children("*", "MeshInstance3D", true, false):
-			var mesh := (mi as MeshInstance3D).mesh as ArrayMesh
-			if mesh == null:
-				continue
-			var tris := 0
-			for i in mesh.get_surface_count():
-				var n := mesh.surface_get_array_index_len(i)
-				tris += (n if n > 0 else mesh.surface_get_array_len(i)) / 3
-			row[1] += tris
-			if (mi as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				row[2] += tris
-			if seen:
-				row[3] += tris
-		out[st.skind] = row
-	return out
-
-
-## The last frame's objects, triangles and draw calls, for the scene, the
-## shadow maps and the interface apart: which of them a change saves on.
-func _render_passes() -> Dictionary:
-	var rid := get_viewport().get_viewport_rid()
-	var passes := {}
-	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW],
-			["canvas", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]]:
-		passes[row[0]] = {
-			"objects": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
-			"primitives": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
-			"draw_calls": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
-	return passes
-
-
-## --draw-census: which parts of the scene the draw calls go on. After the
-## benchmark's report, hides the drawn instances of one owner (the nearest
-## script above them: soldier batches, trees, buildings...) at a time for a few
-## frames and writes how many scene and shadow draw calls each was worth,
-## and how much of the graphics card's time (gpu_ms; FL_CENSUS_BY_GPU sorts
-## by it, FL_CENSUS_SHADOWS takes away only the owner's shadows).
-## Diagnostic only: the battle carries on underneath, so it is approximate.
-func _draw_census(path: String) -> void:
-	await get_tree().create_timer(4.0).timeout  # (after the benchmark's screenshot)
-	if world == null:
-		return
-	var by_owner := {}
-	var stack: Array[Node] = [world]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree():
-			var o: Node = n.get_parent()
-			while o and o.get_script() == null:
-				o = o.get_parent()
-			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
-			if o and key == "structure.gd":
-				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
-			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
-				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
-			elif o == world:
-				# (the world's own children: merged scenery blocks, roads, craters...)
-				var top: Node = n
-				while top.get_parent() != world:
-					top = top.get_parent()
-				key += ":" + ("scenery_block" if top.has_meta(&"scenery_block") else String(top.name).rstrip("0123456789@").lstrip("@"))
-			if not by_owner.has(key):
-				by_owner[key] = []
-			(by_owner[key] as Array).append(n)
-		for c in n.get_children():
-			stack.append(c)
-	# FL_CENSUS_SHADOWS: take away only an owner's shadows (what its casting
-	# costs), not the owner itself
-	var shadows_only := OS.has_environment("FL_CENSUS_SHADOWS")
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	for i in 3:
-		await get_tree().process_frame
-	var all := _render_passes()
-	var rows := []
-	# (and what each owner would draw by our own reckoning: the surfaces of its
-	# instances inside the camera's view and visibility range, for a renderer
-	# that counts nothing, such as a dummy one)
-	var cam := get_viewport().get_camera_3d()
-	var planes: Array[Plane] = cam.get_frustum() if cam else []
-	var eye := cam.global_position if cam else Vector3.ZERO
-	for key: String in by_owner:
-		var nodes: Array = by_owner[key]
-		var in_view := 0
-		var surfaces := 0
-		var casters := 0
-		for n: Variant in nodes:
-			if not is_instance_valid(n) or not (n as Node).is_inside_tree():
-				continue
-			var gi := n as GeometryInstance3D
-			var box := gi.global_transform * gi.get_aabb()
-			var seen := true
-			for plane: Plane in planes:
-				var c := box.get_center()
-				if plane.distance_to(c) > plane.normal.abs().dot(box.size * 0.5):
-					seen = false
-					break
-			if seen and gi.visibility_range_end > 0.0 and eye.distance_to(box.get_center()) > gi.visibility_range_end + gi.visibility_range_end_margin:
-				seen = false
-			if not seen:
-				continue
-			in_view += 1
-			var mesh: Mesh = null
-			if gi is MeshInstance3D:
-				mesh = (gi as MeshInstance3D).mesh
-			elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
-				mesh = (gi as MultiMeshInstance3D).multimesh.mesh
-			var k := mesh.get_surface_count() if mesh else 1
-			surfaces += k
-			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				casters += k
-		# (each owner against a frame of its own just before: the battle goes on
-		# underneath, and one total taken at the start drifts)
-		var gpu_with := await _census_frames()
-		all = _render_passes()
-		var was := {}
-		for n: Variant in nodes:
-			if is_instance_valid(n):
-				if shadows_only:
-					was[n] = (n as GeometryInstance3D).cast_shadow
-				else:
-					was[n] = (n as Node3D).visible
-				if shadows_only:
-					(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				else:
-					(n as Node3D).visible = false
-		var gpu_without := await _census_frames()
-		var without := _render_passes()
-		for n: Variant in was:
-			if is_instance_valid(n):
-				if shadows_only:
-					(n as GeometryInstance3D).cast_shadow = was[n]
-				else:
-					(n as Node3D).visible = was[n]
-		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
-			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
-			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
-			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives),
-			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives),
-			"gpu_ms": snappedf(gpu_with - gpu_without, 0.01)})
-		for i in 2:
-			await get_tree().process_frame
-	var by_shadow := OS.has_environment("FL_CENSUS_BY_SHADOW")  # (the shadow pass's triangles first: what to give lighter shadows)
-	var by_gpu := OS.has_environment("FL_CENSUS_BY_GPU")  # (the graphics card's time first: what the frame waits on)
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if by_gpu:
-			return float(a.gpu_ms) > float(b.gpu_ms)
-		if by_shadow:
-			return int(a.shadow_primitives) > int(b.shadow_primitives)
-		return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		var sv: Object = world.get("structure_view")
-		var merging := {}
-		if sv:
-			for k: String in ["_draw_batches", "_draw_broken", "_draw_waiting", "_batch_jobs", "_draw_members", "pending", "_pending_cells"]:
-				merging[k] = (sv.get(k) as Dictionary).size()
-			if sv.has_method("unmerged_reasons"):
-				merging["unmerged"] = sv.call("unmerged_reasons")
-		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
-	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
-
-
-## --ground-profile (with FL_GROUND_PROFILE set, so the ground shader has its
-## parts behind bits: the atmosphere's GROUND_PARTS): what each part of the ground
-## shader costs the graphics card. Each part is switched off for a few frames,
-## against the frames just before with it on, over a few rounds; the median
-## difference is written out. Diagnostic only: the battle goes on underneath.
-func _ground_profile(path: String) -> void:
-	await get_tree().create_timer(4.0).timeout
-	if world == null or world.atmo == null or world.atmo.ground_mat == null:
-		return
-	var mat: ShaderMaterial = world.atmo.ground_mat
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	var diffs := {}
-	for _pass in GROUND_PROFILE_ROUNDS:
-		# (named through the world: the menu's scripts mustn't name the game's classes, GameScripts)
-		var bits: Array = world.atmo.call(&"ground_profile_bits")
-		for b: Array in bits:
-			mat.set_shader_parameter("ground_skip", 0)
-			var with := await _census_frames()
-			mat.set_shader_parameter("ground_skip", 1 << int(b[1]))
-			var without := await _census_frames()
-			var part: String = b[0]
-			if not diffs.has(part):
-				diffs[part] = []
-			(diffs[part] as Array).append(with - without)
-	mat.set_shader_parameter("ground_skip", 0)
-	# and the mesh under it: how much of the cost is the grid's small far
-	# triangles (shaded in whole 2x2 quads) and its shadow casting
-	var atmo: Node = world.atmo
-	# (the grids' reaches against the built ones: less is cheaper)
-	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
-	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
-		["grids to 110/160/220 m", Vector3(110, 160, 220)], ["no ground shadows", Vector3(-1, 0, 0)]]
-	for _pass in GROUND_PROFILE_ROUNDS:
-		for t: Array in trials:
-			var with := await _census_frames()
-			var ranges: Vector3 = t[1]
-			if ranges.x < 0.0:
-				atmo.call(&"ground_shadow_trial", false)
-			else:
-				atmo.call(&"ground_grid_trial", ranges)
-			var without := await _census_frames()
-			atmo.call(&"ground_shadow_trial", true)
-			atmo.call(&"ground_grid_trial", Vector3.ZERO)
-			var part: String = t[0]
-			if not diffs.has(part):
-				diffs[part] = []
-			(diffs[part] as Array).append(with - without)
-	var rows := []
-	for part: String in diffs:
-		var d: Array = diffs[part]
-		d.sort()
-		rows.append({"part": part, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
-	# (in the order they were taken: the cuts read down the shader)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))
-	print("GROUND PROFILE ", JSON.stringify(rows))
-
-
-const GROUND_PROFILE_ROUNDS := 3
-
-
-## A few frames let pass for a change to reach the renderer, then the
-## graphics card's mean time a frame over the next few (ms).
-func _census_frames() -> float:
-	for i in 3:
-		await get_tree().process_frame
-	var sum := 0.0
-	for i in CENSUS_GPU_FRAMES:
-		await get_tree().process_frame
-		sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	return sum / CENSUS_GPU_FRAMES
-
-
-const CENSUS_GPU_FRAMES := 8
-
-
-func _frame_change_report(values: Array[float]) -> Dictionary:
-	var changes: Array[float] = []
-	for i in range(1, values.size()):
-		changes.append(absf(values[i] - values[i - 1]))
-	return _sample_report(changes)
 
 
 func _ready() -> void:
@@ -406,7 +89,7 @@ func _ready() -> void:
 		if OS.has_environment("FL_PHYSICS_HZ"):
 			Engine.physics_ticks_per_second = int(OS.get_environment("FL_PHYSICS_HZ"))
 	if OS.has_feature("web"):
-		var manual_key = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
+		var manual_key: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('manual') || ''")
 		if manual_key is String and not manual_key.is_empty():
 			args["web-manual"] = manual_key
 	if args.has("web-manual"):
@@ -551,9 +234,11 @@ func _ready() -> void:
 		layer.add_child(menu)
 		# the rest of the game compiles while the title plays, and then a
 		# battle's simulation is started, ready for when one is (not in a
-		# test run unless it asks: --prewarm)
-		GameScripts.compile_in_background()
+		# test run unless it asks: --prewarm; a test's battle loads them at
+		# once anyway, and the engine keeps ~140 of a background load's
+		# objects to the end, reported as leaked at every test's exit)
 		if args.is_empty() or args.has("prewarm"):
+			GameScripts.compile_in_background()
 			LocalServer.want_standby()
 			_warm_view = DisplayServer.get_name() != "headless"
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
@@ -586,7 +271,7 @@ func _ready() -> void:
 		for kv in String(args["set"]).split(","):
 			var pair := kv.split(":")
 			if pair.size() == 2:
-				var cur = Settings.v.get(pair[0])
+				var cur: Variant = Settings.v.get(pair[0])
 				if cur is bool:
 					Settings.v[pair[0]] = pair[1] == "true"
 				elif cur is float:
@@ -632,7 +317,7 @@ func _ready() -> void:
 	if args.has("play-orders"):
 		_add_order_feed()
 	if OS.has_feature("web"):
-		var replay_url = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
+		var replay_url: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('replay') || ''")
 		if replay_url is String and not replay_url.is_empty():
 			args["replay"] = replay_url
 	if args.has("orders-test"):
@@ -850,7 +535,7 @@ func _test_login() -> void:
 
 
 func _dump_structs() -> void:
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if not st.skind in ["floor", "tree"]:
 			print("STRUCT %s t%d pos=%s yaw=%.2f size=%s built=%s wrecked=%s" % [st.skind, st.team, str(st.position.snapped(Vector3.ONE * 0.1)), st.yaw, str(st.size), str(st.built), str(st.wrecked)])
 
@@ -923,7 +608,7 @@ func _mission_text(s: Dictionary) -> Array:
 		what = "Observe: two AI commanders fight for the town"
 	else:
 		var humans := 0
-		for id in pl:
+		for id: Variant in pl:
 			if int(pl[id].team) >= 0:
 				humans += 1
 		what = ("Command the %s against the AI" % Defs.TEAM_NAMES[team]) if humans <= 1 else ("%d commanders, %s" % [humans, "co-op" if s.get("ai_fill", true) else "head to head"])
@@ -1073,10 +758,10 @@ func _test_script(path: String) -> Script:
 ## (tests) How many men and vehicles we command.
 func _mine() -> int:
 	var n := 0
-	for s in world.soldiers:
+	for s: Variant in world.soldiers:
 		if s.owner_peer == world.local_peer and s.life != s.Life.DEAD:
 			n += 1
-	for v in world.vehicles:
+	for v: Variant in world.vehicles:
 		if v.owner_peer == world.local_peer and not v.gone:
 			n += 1
 	return n
@@ -1104,7 +789,7 @@ func _shot_demo() -> void:
 	var snd: String = String(args["shot-demo"]) if String(args["shot-demo"]) != "1" else guns[(_sd_i / 21) % guns.size()]
 	var every := float(args.get("shot-demo-every", 0.09 if snd in ["mg", "hmg", "minigun", "ac"] else 0.13))
 	_sd_next = world.time + every
-	var fx = world.fx
+	var fx: Variant = world.fx
 	var kinds := [fx.HIT_DIRT, fx.HIT_STONE, fx.HIT_SAND, fx.HIT_WOOD, fx.HIT_LEAVES, fx.HIT_METAL, fx.HIT_FLESH]
 	var c: Vector3 = world.cam.focus_pos
 	var pick: Array = range(kinds.size()) if every > 0.5 else [_sd_i % kinds.size(), (_sd_i + 3) % kinds.size()]
@@ -1202,7 +887,7 @@ var _pit_id := 0
 ## Test helper: lay a trench line by "dragging", build a mortar pit, then call a fire mission.
 func _bot_defense() -> void:
 	var fob: Node3D = null
-	for st in world.structures:
+	for st: Variant in world.structures:
 		if st.skind == "fob" and st.team == world.local_team:
 			fob = st
 	if fob == null:
@@ -1225,7 +910,7 @@ func _bot_defense() -> void:
 				print("BOT: mortar pit ordered at ", p)
 				break
 	elif _def_step == 2:
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "mortar_pit" and st.team == world.local_team and st.built and st.gunner != null:
 				_pit_id = st.eid
 				_def_step = 3
@@ -1241,7 +926,7 @@ var _bot_step := 0
 func _bot_cmds() -> void:
 	var mine := {}
 	var eng := []
-	for s in world.soldiers:
+	for s: Variant in world.soldiers:
 		if s.owner_peer == world.local_peer and s.sid != 0:
 			mine[s.sid] = true
 			if Defs.UNITS[s.utype].get("engineer", false) and not s.sid in eng:
@@ -1249,7 +934,7 @@ func _bot_cmds() -> void:
 	if _bot_step == 0 and world.time > 4.0 and not mine.is_empty():
 		_bot_step = 1
 		var riflemen := []
-		for sid in mine:
+		for sid: Variant in mine:
 			if not sid in eng:
 				riflemen.append(sid)
 		world.send_cmd({"t": "move", "squads": riflemen, "pos": Vector3(0, 0, 40), "face": Vector3.FORWARD})
@@ -1257,7 +942,7 @@ func _bot_cmds() -> void:
 	elif _bot_step == 1 and world.time > 6.0:
 		_bot_step = 2
 		var fob: Node3D = null
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "fob" and st.team == world.local_team:
 				fob = st
 		if fob:
@@ -1283,7 +968,7 @@ func _bot_cmds() -> void:
 		print("BOT: assault sent")
 	elif _bot_step == 5 and world.time > 24.0:
 		_bot_step = 6
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.owner_peer == world.local_peer and s.life == s.Life.ALIVE:
 				world.send_cmd({"t": "unit", "soldier": s.eid, "o": "move", "pos": s.position + Vector3(6, 0, 0), "face": Vector3.ZERO})
 				world.send_cmd({"t": "unit", "soldier": s.eid, "o": "throw", "pos": s.position + Vector3(10, 0, -15), "kind": "smoke"})
@@ -1291,8 +976,8 @@ func _bot_cmds() -> void:
 				break
 	elif _bot_step == 6 and world.time > 30.0:
 		_bot_step = 7
-		for sid in mine:
-			var sq = world.squads.get(sid) if world.srv else null
+		for sid: Variant in mine:
+			var sq: Variant = world.squads.get(sid) if world.srv else null
 			if sq:
 				print("BOT: squad %d order=%s" % [sid, sq.order])
 		world.send_cmd({"t": "retreat", "squads": mine.keys()})
@@ -1423,7 +1108,7 @@ func _on_net_error(msg: String) -> void:
 func _client_summary(extra: String) -> void:
 	var counts := {}
 	var enemy := 0
-	for e in world.entities.values():
+	for e: Variant in world.entities.values():
 		counts[e.ekind()] = int(counts.get(e.ekind(), 0)) + 1
 		if e.team >= 0 and e.team != world.local_team:
 			enemy += 1
@@ -1518,81 +1203,7 @@ func _process(_dt: float) -> void:
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:
-		if _warm_view:
-			GameScripts.warm_view(WARM_VIEW_US)
-		# --manual=category[,entry[,side]]: open the field manual on a page
-		if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
-			set_meta("manual_open", true)
-			var mp := String(args["manual"]).split(",")
-			menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
-		if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
-			_model_sheet_tick()
-		if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
-			set_meta("op_open", true)
-			menu._open_op(int(args["menu-op"]))
-		# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
-		# notice, as if GitHub had that release (screenshots)
-		if args.has("menu-update") and not has_meta("update_shown") and Engine.get_frames_drawn() > 5:
-			set_meta("update_shown", true)
-			var mu := String(args["menu-update"]).split(",")
-			var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
-			Updater.pretend(mu[0], st)
-		# --menu-panel=browse|host|account|record|rename|settings|insignia|op|perks: the server browser,
-		# the host setup, the sign-in panel, the service record (signed in; rename: the account
-		# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
-		if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
-			set_meta("panel_open", true)
-			match String(args["menu-panel"]):
-				"account":
-					menu._open_account()
-				"record":
-					menu._open_record()
-				"rename":
-					# (--rename-text=NAME: as if that had been typed into it)
-					menu._open_insignia(true)
-					if args.has("rename-text"):
-						menu.acct_rename_edit.text = String(args["rename-text"])
-						menu._rename_check()
-				"settings":
-					menu.open_settings()
-					menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))
-				"host":
-					menu._open_host({"mode": String(args.get("host-mode", "coop"))})
-				"insignia":
-					menu._open_insignia()
-				"op":
-					menu._open_op(0)
-				"perks":
-					# (--perk-demo: a made-up profile in a file of its own, some
-					# points earned and spent, for screenshots)
-					if args.has("perk-demo"):
-						HoldoutPerks.path = "user://holdout_demo.cfg"
-						DirAccess.remove_absolute(HoldoutPerks.path)
-						HoldoutPerks.bank(0, 140, 7, 2, false)
-						for id: String in ["supply", "convoys", "wire", "extra", "four"]:
-							HoldoutPerks.buy(0, id)
-					menu._open_perks()
-				_:
-					menu._open_browser()
-		# --browse-pick=TEXT: choose that battle in the server browser once it's listed
-		if args.has("browse-pick") and menu and menu.browser and menu.browser.visible and not has_meta("browse_picked"):
-			if menu.browser.pick(String(args["browse-pick"])):
-				set_meta("browse_picked", true)
-		# --open-battle (with --menu-panel=record): open the newest battle's after-action report
-		if args.has("open-battle") and menu and menu.rec_list and menu.rec_list.get_child_count() > 0 and not has_meta("battle_open"):
-			set_meta("battle_open", true)
-			(menu.rec_list.get_child(0) as Button).pressed.emit()
-		# --menu-missions[=KEY]: open the Missions panel (on that mission)
-		if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
-			set_meta("ms_open", true)
-			if String(args["menu-missions"]) != "1":
-				menu._ms_key = String(args["menu-missions"])
-			menu._open_missions()
-		# (the first frame can take seconds to arrive: count frames drawn, not time)
-		if args.has("menu-shot") and Engine.get_frames_drawn() > 30 and Time.get_ticks_msec() > float(args.get("shot-at", 2.5)) * 1000.0 and not _shot_done:
-			_shot_done = true
-			get_viewport().get_texture().get_image().save_png(String(args["menu-shot"]))
-			TestRun.quit(get_tree())
+		_menu_hooks()
 		return
 	if world.building:
 		return  # (a browser draws the loading screen between its stages: World.build)
@@ -1604,6 +1215,136 @@ func _process(_dt: float) -> void:
 	if not world.srv and not world.has_meta("world_at") and not world.client_loading() and not world.entities.is_empty():
 		world.set_meta("world_at", world.time)
 	var view_time: float = world.time if world.srv else world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	_capture_hooks(view_time)
+	perf.tick()
+	_demo_hooks()
+	_focus_hooks()
+	_pilot_hooks()
+	_view_hooks()
+	_photo_hooks(view_time)
+	_hud_hooks()
+	# a client's --quit-after counts from when the host's world reached it and
+	# was built: the host only answers once it has laid out the map (and, with a
+	# window, drawn its first frame - a minute or more off-screen), and a client
+	# counting from its own empty world can give up before it has been sent anything
+	if not world.srv and not world.has_meta("world_at") and world.loaded:
+		world.set_meta("world_at", world.time)
+	var run_t: float = world.time
+	if not world.srv:
+		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
+	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
+		var options := _rematch
+		_rematch = {}
+		print("REMATCH at t=%.1f" % world.time)
+		return_to_menu("")
+		var err := LocalServer.launch(options, int(args.get("team", -1)))
+		if err != OK:
+			push_error("Local server launch failed: %d" % err)
+			get_tree().quit(1)
+		return
+	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
+		set_meta("dropped", true)
+		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])
+		return_to_menu("")
+		get_tree().create_timer(float(args.get("rejoin-after", 5.0)), true, false, true).timeout.connect(menu._rejoin)
+		return
+	if _quit_at > 0.0 and run_t >= _quit_at and (world.srv or world.has_meta("world_at") or not LocalServer.connected):
+		_quit_at = -1.0
+		if args.has("dump-structs"):
+			_dump_structs()
+		if world.srv:
+			print("FINAL ", world.debug_stats())
+			print("REPORT ", world.battle.summary())
+		else:
+			_client_summary("")
+		if not world.coop.peers.is_empty() or int(world.coop.stats.get("sent", 0)) > 0:
+			print("COOP ", world.coop.summary())
+		TestRun.quit(get_tree())
+
+
+## Before a battle: the menus and the title as a test or a screenshot asks
+## for them (--manual, --menu-panel, --menu-shot and the rest).
+func _menu_hooks() -> void:
+	if _warm_view:
+		GameScripts.warm_view(WARM_VIEW_US)
+	# --manual=category[,entry[,side]]: open the field manual on a page
+	if args.has("manual") and menu and not has_meta("manual_open") and Time.get_ticks_msec() > 800:
+		set_meta("manual_open", true)
+		var mp := String(args["manual"]).split(",")
+		menu.open_manual(mp[0], mp[1] if mp.size() > 1 else "", int(mp[2]) if mp.size() > 2 else -1)
+	if args.has("model-sheet") and menu and Engine.get_frames_drawn() > 20:
+		_model_sheet_tick()
+	if args.has("menu-op") and menu and not has_meta("op_open") and Engine.get_frames_drawn() > 5:
+		set_meta("op_open", true)
+		menu._open_op(int(args["menu-op"]))
+	# --menu-update=X.Y.Z[,available|downloading|ready|failed]: the update
+	# notice, as if GitHub had that release (screenshots)
+	if args.has("menu-update") and not has_meta("update_shown") and Engine.get_frames_drawn() > 5:
+		set_meta("update_shown", true)
+		var mu := String(args["menu-update"]).split(",")
+		var st: int = ["available", "downloading", "ready", "failed"].find(mu[1] if mu.size() > 1 else "available") + 1
+		Updater.pretend(mu[0], st)
+	# --menu-panel=browse|host|account|record|rename|settings|insignia|op|perks: the server browser,
+	# the host setup, the sign-in panel, the service record (signed in; rename: the account
+	# page with its callsign rename open), the settings, the insignia, Play vs AI's new operation
+	if args.has("menu-panel") and menu and not has_meta("panel_open") and Engine.get_frames_drawn() > 5:
+		set_meta("panel_open", true)
+		match String(args["menu-panel"]):
+			"account":
+				menu._open_account()
+			"record":
+				menu._open_record()
+			"rename":
+				# (--rename-text=NAME: as if that had been typed into it)
+				menu._open_insignia(true)
+				if args.has("rename-text"):
+					menu.ins_panel.rename_edit.text = String(args["rename-text"])
+					menu.ins_panel.check_rename()
+			"settings":
+				menu.open_settings()
+				menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))
+			"host":
+				menu._open_host({"mode": String(args.get("host-mode", "coop"))})
+			"insignia":
+				menu._open_insignia()
+			"op":
+				menu._open_op(0)
+			"perks":
+				# (--perk-demo: a made-up profile in a file of its own, some
+				# points earned and spent, for screenshots)
+				if args.has("perk-demo"):
+					HoldoutPerks.path = "user://holdout_demo.cfg"
+					DirAccess.remove_absolute(HoldoutPerks.path)
+					HoldoutPerks.bank(0, 140, 7, 2, false)
+					for id: String in ["supply", "convoys", "wire", "extra", "four"]:
+						HoldoutPerks.buy(0, id)
+				menu._open_perks()
+			_:
+				menu._open_browser()
+	# --browse-pick=TEXT: choose that battle in the server browser once it's listed
+	if args.has("browse-pick") and menu and menu.browser and menu.browser.visible and not has_meta("browse_picked"):
+		if menu.browser.pick(String(args["browse-pick"])):
+			set_meta("browse_picked", true)
+	# --open-battle (with --menu-panel=record): open the newest battle's after-action report
+	if args.has("open-battle") and menu and menu.rec_panel and menu.rec_panel.list.get_child_count() > 0 and not has_meta("battle_open"):
+		set_meta("battle_open", true)
+		(menu.rec_panel.list.get_child(0) as Button).pressed.emit()
+	# --menu-missions[=KEY]: open the Missions panel (on that mission)
+	if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
+		set_meta("ms_open", true)
+		if String(args["menu-missions"]) != "1":
+			menu._ms_key = String(args["menu-missions"])
+		menu._open_missions()
+	# (the first frame can take seconds to arrive: count frames drawn, not time)
+	if args.has("menu-shot") and Engine.get_frames_drawn() > 30 and Time.get_ticks_msec() > float(args.get("shot-at", 2.5)) * 1000.0 and not _shot_done:
+		_shot_done = true
+		get_viewport().get_texture().get_image().save_png(String(args["menu-shot"]))
+		TestRun.quit(get_tree())
+
+
+## The battle recorded or measured for a test: a movement trace, --stats
+## lines, the sampler and level-of-detail audits, the screenshots.
+func _capture_hooks(view_time: float) -> void:
 	# --trace=path.csv: every half second, where each man is and what he's doing
 	# (for plotting squad movement and posture over a fight)
 	if args.has("trace") and world.srv and world.time >= _trace_t:
@@ -1612,11 +1353,11 @@ func _process(_dt: float) -> void:
 			_trace_f = FileAccess.open(String(args["trace"]), FileAccess.WRITE)
 			_trace_f.store_line("t,eid,team,sid,x,z,yaw,life,posture,act,task,goal,cover,supp,phase,role")
 			var sf := FileAccess.open(String(args["trace"]) + ".structs", FileAccess.WRITE)
-			for st in world.structures:
+			for st: Variant in world.structures:
 				if not st.gone:
 					sf.store_line("%s,%.2f,%.2f,%.2f,%.2f,%.2f" % [st.skind, st.position.x, st.position.z, st.yaw, st.size.x, st.size.z])
 			sf.close()
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.gone:
 				continue
 			var ph := ""
@@ -1625,7 +1366,7 @@ func _process(_dt: float) -> void:
 				var inf: Array = s.squad.plan.info()
 				ph = str(inf[0])
 				role = "asl"
-				for el in s.squad.plan.support:
+				for el: Variant in s.squad.plan.support:
 					if el.sq == s.squad:
 						role = "sup"
 			_trace_f.store_line("%.1f,%d,%d,%d,%.2f,%.2f,%.2f,%d,%d,%d,%s,%s,%d,%d,%s,%s" % [world.time, s.eid, s.team, s.squad.sid if s.squad else -1, s.position.x, s.position.z, s.rotation.y, s.life, s.posture, s.act, s.task, s.goal_kind, (s.cover_type if s.at_cover else -1), int(s.suppression), ph, role])
@@ -1657,167 +1398,18 @@ func _process(_dt: float) -> void:
 		if String(args.get("stats-tab", "")) == "all" and world.hud:
 			var tabs: Array = GameScripts.load_script(GameScripts.STATS_PANEL).TABS
 			var key: String = tabs[_shot_i % tabs.size()][0]
-			for sp in [world.hud.stats_panel, world.hud.aar_panel]:
+			for sp: Variant in [world.hud.stats_panel, world.hud.aar_panel]:
 				if sp != null and is_instance_valid(sp) and sp.is_visible_in_tree():
 					sp.show_tab(key)
 		if _shot_i >= count:
 			_shot_done = true
 			if not args.has("quit-after"):
 				TestRun.quit(get_tree())
-	if args.has("perf-at"):
-		# Both processes warm up by wall time after loading, even if simulation
-		# is too slow to keep up; otherwise the client exits before the report.
-		if _perf_ready_ms < 0 and not world.client_loading() and not world._local_loading:
-			_perf_ready_ms = Time.get_ticks_msec()
-		if _perf_t0 > 0:
-			var frame_now := Time.get_ticks_usec()
-			if _perf_frame_us > 0:
-				_perf_frame_samples.append((frame_now - _perf_frame_us) / 1000.0)
-				if world.has_view and Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
-					var viewport := get_viewport().get_viewport_rid()
-					_perf_render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
-					_perf_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
-					_perf_process.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-					_perf_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-			_perf_frame_us = frame_now
-		if _perf_started and OS.has_environment("FL_DEBUG_HIDE"):
-			_debug_hide(OS.get_environment("FL_DEBUG_HIDE").split(","))
-		var pt := float(args["perf-at"])
-		if _perf_ready_ms >= 0 and Time.get_ticks_msec() - _perf_ready_ms >= pt * 1000.0 and not _perf_started:
-			_perf_started = true
-			Engine.time_scale = 1.0
-			_perf_t0 = Time.get_ticks_msec()
-			_perf_frames = Engine.get_frames_drawn()
-			_perf_frame_us = Time.get_ticks_usec()
-			_perf_frame_samples.clear()
-			_perf_render_cpu.clear()
-			_perf_render_gpu.clear()
-			_perf_process.clear()
-			_perf_physics.clear()
-			if world.has_view:
-				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-				if _anatomy == null:
-					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
-					_anatomy.world = world
-					add_child(_anatomy)
-				_anatomy.clear()
-				_anatomy.recording = true
-			world.measured_ticks.clear()
-			world.measured_systems.clear()
-			world.measured_worst_tick.clear()
-			world.measured_details.clear()
-			world.measured_detail_max.clear()
-			world.measured_views.clear()
-			world.measure_ticks = true
-			world.measure_details = args.has("perf-details")
-			if world.nav:
-				world.nav.profile_paths = true
-		elif _perf_t0 > 0 and Time.get_ticks_msec() - _perf_t0 > maxf(1.0, float(args.get("perf-duration", 10))) * 1000.0:
-			var fps := float(Engine.get_frames_drawn() - _perf_frames) / ((Time.get_ticks_msec() - _perf_t0) / 1000.0)
-			# report once: with the clock cleared, a failure below can't repeat
-			# all of this every frame until something kills the run
-			_perf_t0 = 0
-			var alive := 0
-			for s in world.soldiers:
-				if s.life != s.Life.DEAD:
-					alive += 1
-			print("PERF fps=%.1f server_tick_ms=%.2f entities=%d soldiers_alive=%d total_soldiers=%d vehicles=%d" % [fps, world.tick_ms, world.entities.size(), alive, world.soldiers.size(), world.vehicles.size()])
-			print("PERF systems_ms=", JSON.stringify(world.prof))
-			print("PERF nested_total_ms=", JSON.stringify(world.measured_details))
-			var report := {"rendered": DisplayServer.get_name() != "headless", "fps": fps,
-				"worker_threads": ProjectSettings.get_setting("threading/worker_pool/max_threads"),
-				"render_thread_mode": ProjectSettings.get_setting("rendering/driver/threads/thread_model"),
-				"detailed_timing": world.measure_details, "frames": _sample_report(_perf_frame_samples),
-				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
-				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
-				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
-				"worst_frames": _anatomy.worst if _anatomy != null else [],
-				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
-				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
-				"loading_ms": world.loading_ms.duplicate(),
-				"path_queue_peak": world.nav.path_queue_peak if world.nav else 0,
-				"path_cache_hits": world.nav.path_cache_hits if world.nav else 0,
-				"path_wait_max_ms": world.nav.path_wait_max_ms if world.nav else 0,
-				"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
-				"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
-				"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-				"render_passes": _render_passes(),
-				"scenery_triangles": _scenery_triangles() if OS.has_environment("FL_DEBUG_SCENERY") else {},
-				"soldiers_alive": alive, "systems_total_ms": world.measured_systems.duplicate(), "worst_tick": world.measured_worst_tick.duplicate(true),
-				"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
-				"events_since_start": world.stats.duplicate()}
-			print("BENCHMARK ", JSON.stringify(report))
-			if args.has("perf-json"):
-				var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
-				if report_file:
-					report_file.store_string(JSON.stringify(report, "\t"))
-				if args.has("draw-census") and world.has_view:
-					_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
-				elif args.has("ground-profile") and world.has_view:
-					_ground_profile(String(args["perf-json"]).get_basename() + ".ground.json")
-			var samples: Array[float] = world.measured_ticks
-			if not samples.is_empty():
-				samples.sort()
-				var means := {}
-				for key in world.measured_systems:
-					means[key] = float(world.measured_systems[key]) / samples.size()
-				print("PERF ticks=%d p50_ms=%.2f p95_ms=%.2f max_ms=%.2f means_ms=%s" % [samples.size(), samples[samples.size() / 2], samples[mini(samples.size() - 1, ceili(samples.size() * 0.95) - 1)], samples.back(), JSON.stringify(means)])
-			if world.nav:
-				print("PERF paths=%d total_path_ms=%.2f max_path_ms=%.2f grid_searches=%d" % [world.nav.path_calls, world.nav.path_usec / 1000.0, world.nav.path_max_usec / 1000.0, world.nav.path_fallbacks])
-			if OS.has_environment("FL_DEBUG_NODES"):
-				var counts := {}
-				var owners := {}
-				var stack: Array = [world]
-				while not stack.is_empty():
-					var n: Node = stack.pop_back()
-					var cls := n.get_class()
-					if n is VisualInstance3D and (n as VisualInstance3D).is_visible_in_tree():
-						counts[cls] = int(counts.get(cls, 0)) + 1
-						# who owns it: the nearest ancestor with a script
-						var o: Node = n.get_parent()
-						while o and o.get_script() == null:
-							o = o.get_parent()
-						var on := (o.get_script() as Script).resource_path.get_file() if o else "?"
-						owners[on] = int(owners.get(on, 0)) + 1
-					for c in n.get_children():
-						stack.append(c)
-				print("VISIBLE INSTANCES ", counts)
-				var dead_mi := 0
-				var dead_n := 0
-				var baked := 0
-				for so in world.soldiers:
-					if so.life == so.Life.DEAD and so.model:
-						dead_n += 1
-						if so.model._baked:
-							baked += 1
-						var st2: Array = [so.model]
-						while not st2.is_empty():
-							var nn: Node = st2.pop_back()
-							if nn is MeshInstance3D and (nn as MeshInstance3D).is_visible_in_tree():
-								dead_mi += 1
-							for cc in nn.get_children():
-								st2.append(cc)
-				print("CORPSES n=%d baked=%d meshes=%d" % [dead_n, baked, dead_mi])
-				var why := {}
-				for so in world.soldiers:
-					if so.life == so.Life.DEAD and so.model and not so.model._baked:
-						var k := "act=%s rag=%s done=%s vis=%s still=%d" % [so.Act.keys()[so.act], str(so.model.ragdoll != null), str(so.model.ragdoll_done), str(so.visible), so.model._still]
-						why[k] = int(why.get(k, 0)) + 1
-				print("UNBAKED ", why)
-				print("BY OWNER ", owners)
-			# a headless run draws nothing, so there's no picture to keep (asking
-			# for one only gets an error), just the numbers above
-			var img: Image = get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
-			if img:
-				img.save_png(String(args.get("perf-shot", "user://perf.png")))
-			world.measure_ticks = false
-			world.measure_details = false
-			if world.nav:
-				world.nav.profile_paths = false
-			# (a hosted battle's simulation, measured, carries on: its players
-			# are still in it and measuring their own frames)
-			if not LocalServer.child and not LocalServer.relay and not args.has("quit-after"):
-				TestRun.quit(get_tree())
+
+
+## The demos and pokes a test or a screenshot asks for: effects, smoke,
+## support, research, bot commands, a hovered or clicked spot, a blast.
+func _demo_hooks() -> void:
 	if args.has("fx-demo"):
 		_fx_demo()
 	if args.has("throw-demo"):
@@ -1835,7 +1427,7 @@ func _process(_dt: float) -> void:
 		set_meta("modeled", true)
 		var x := -12.0
 		for mk in String(args["model-test"]).split(","):
-			var vm = GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").build(mk, 0, 7)
+			var vm: Variant = GameScripts.load_script("res://scripts/game/vehicles/vehicle_models.gd").build(mk, 0, 7)
 			world.add_child(vm.root)
 			vm.root.position = world.cam.focus_pos + Vector3(x, float(args.get("model-y", 1.5)), 0)
 			x += 24.0
@@ -1853,7 +1445,7 @@ func _process(_dt: float) -> void:
 			if rk != "" and Defs.UPGRADES.has(rk):
 				world.rules.apply_upgrade(rt, rk)
 		if args.has("research-q"):
-			for st in world.structures:
+			for st: Variant in world.structures:
 				if st.skind == "research" and st.team == rt and st.built:
 					for rk in String(args["research-q"]).split(","):
 						st.queue_research(world.local_peer, rk)
@@ -1875,7 +1467,7 @@ func _process(_dt: float) -> void:
 			near = Vector3(float(hn[0]), 0, float(hn[1]))
 		var best_d := INF
 		var best_p := Vector2(-1, -1)
-		for e in (world.vehicles if hv == "vehicle" else world.soldiers):
+		for e: Variant in (world.vehicles if hv == "vehicle" else world.soldiers):
 			if (e.team == world.local_team) == (hv == "enemy") or not e.visible or e.gone:
 				continue
 			if hv != "vehicle" and (e.sid == 0 or e.life != 0):
@@ -1928,7 +1520,7 @@ func _process(_dt: float) -> void:
 			if ba[0] == "f" and world.cam:
 				bp = world.cam.focus_pos + Vector3(float(ba[1]), 0.3, 0)
 			elif ba[0].begins_with("v:"):
-				for v in world.vehicles:
+				for v: Variant in world.vehicles:
 					if v.vkind == ba[0].substr(2):
 						bp = Vector3(v.position.x + float(ba[1]), 0.3, v.position.z)
 						break
@@ -1941,15 +1533,19 @@ func _process(_dt: float) -> void:
 		if world.time >= float(dn[3]):
 			set_meta("destroyed_near", true)
 			var at := Vector3(float(dn[0]), 0, float(dn[1]))
-			var best = null  # (untyped: the launch doesn't compile game classes)
+			var best: Variant = null  # (untyped: the launch doesn't compile game classes)
 			var best_d := INF
-			for st in world.structures_near(at, 30.0):
+			for st: Variant in world.structures_near(at, 30.0):
 				var d: float = Vector2(st.position.x - at.x, st.position.z - at.z).length()
 				if not st.gone and st.skind == dn[2] and d < best_d:
 					best = st
 					best_d = d
 			if best:
 				best.take_damage(best.hp + 1.0)
+
+
+## The camera put on a town, a structure or a vehicle (--focus-*).
+func _focus_hooks() -> void:
 	# --focus-town[=dx,dz]: the camera on the middle of town (offset in metres)
 	if args.has("focus-town") and world.cam and world.time > 1.0 and not world.has_meta("town_focused") and world.town_rect.size.x > 0.0:
 		var off := Vector3.ZERO
@@ -1966,7 +1562,7 @@ func _process(_dt: float) -> void:
 	if args.has("focus-struct") and world.cam and world.time > 1.0 and not world.has_meta("struct_focused"):
 		var fs := String(args["focus-struct"]).split(",")
 		var want2 := int(fs[1]) if fs.size() > 1 else 0
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == fs[0]:
 				if want2 == 0:
 					world.cam.focus(st.position)
@@ -1982,7 +1578,7 @@ func _process(_dt: float) -> void:
 	if args.has("focus-vehicle") and world.cam and world.time > float(args.get("focus-vehicle-at", 1.0)) and not world.has_meta("veh_focused"):
 		var pick := String(args["focus-vehicle"]).split(",")
 		var remaining := maxi(0, int(pick[1])) if pick.size() > 1 else 0
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.vkind == pick[0]:
 				if remaining > 0:
 					remaining -= 1
@@ -2002,6 +1598,11 @@ func _process(_dt: float) -> void:
 						push_error("Unknown camera mount for %s: %s" % [v.vkind, view])
 				world.set_meta("veh_focused", true)
 				break
+
+
+## A vehicle or a man taken over by hand for a test (--pilot, --drop and
+## what the dropped-in man does next).
+func _pilot_hooks() -> void:
 	# --pilot=kind[,n]: the player takes that vehicle's controls (--pilot-at=S,
 	# default 1.5). --pilot-view=Outside|Seat|Sight|Hatch picks the view, and
 	# --pilot-hold=throttle:1,steer:0.3,aim:1.2,pitch:0.1,fire,hover holds the
@@ -2010,7 +1611,7 @@ func _process(_dt: float) -> void:
 	if args.has("pilot") and world.pilot and world.time > float(args.get("pilot-at", 1.5)) and not world.has_meta("pilot_asked"):
 		var seat := String(args["pilot"]).split(",")
 		var skip := maxi(0, int(seat[1])) if seat.size() > 1 else 0
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.vkind == seat[0] and v.team == world.local_team:
 				if skip > 0:
 					skip -= 1
@@ -2063,7 +1664,7 @@ func _process(_dt: float) -> void:
 	# the key does; --drop-leave=S: the player hands back what he has then (the
 	# vehicle, or with none his commander, for the map)
 	if args.has("drop-board") and world.has_meta("drop_set") and not world.has_meta("drop_boarded") and world.time > float(args["drop-board"]) and world.pilot.cview.s != null:
-		var beside = world.pilot.cview.boardable()
+		var beside: Variant = world.pilot.cview.boardable()
 		if beside != null:
 			world.set_meta("drop_boarded", true)
 			world.pilot.request(beside)
@@ -2077,11 +1678,16 @@ func _process(_dt: float) -> void:
 	if args.has("drop-leave") and world.has_meta("drop_set") and not world.has_meta("drop_left") and world.time > float(args["drop-leave"]):
 		world.set_meta("drop_left", true)
 		world.pilot.release()
+
+
+## The view and the commander's hand set up for a test: decor in focus, the
+## manual, test fire, a pan or a follow, a selection, the HUD hidden.
+func _view_hooks() -> void:
 	# --focus-decor=kind[,n]: the camera on the nth piece of street furniture of a kind
 	if args.has("focus-decor") and world.cam and world.time > 1.0 and not world.has_meta("decor_focused") and not world.decor.is_empty():
 		var fd := String(args["focus-decor"]).split(",")
 		var want := int(fd[1]) if fd.size() > 1 else 0
-		for e in world.decor:
+		for e: Variant in world.decor:
 			if String(e[0]) == fd[0]:
 				if want == 0:
 					world.cam.focus(e[1])
@@ -2103,12 +1709,12 @@ func _process(_dt: float) -> void:
 	if args.has("test-fire") and world.srv and world.time > 2.0 and world.time >= _tf_t:
 		_tf_t = world.time + float(args.get("test-fire-every", 0.09))
 		var tf_drop := 2.4 if String(args["test-fire"]) == "ground" else 0.0
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.life != s.Life.ALIVE or s.cur_weapon().is_empty():
 				continue
 			s.mag = maxi(s.mag, 5)
 			s._shoot(s.eye_pos() + Defs.dir_of(s.rotation.y) * 40.0 + Vector3(0, -tf_drop, 0), null, false, false)
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			var vmg: String = v.vdef.get("mg", "")
 			if v.gone or vmg == "":
 				continue
@@ -2124,8 +1730,8 @@ func _process(_dt: float) -> void:
 		var want3 := int(fw[1]) if fw.size() > 1 else 0
 		var sids: Array = world.squads.keys()
 		sids.sort()
-		for sid in sids:
-			var sq = world.squads[sid]
+		for sid: Variant in sids:
+			var sq: Variant = world.squads[sid]
 			if sq.team != int(fw[0]) or sq.members.is_empty():
 				continue
 			if want3 > 0:
@@ -2133,7 +1739,7 @@ func _process(_dt: float) -> void:
 				continue
 			var c := Vector3.ZERO
 			var n := 0
-			for m in sq.members:
+			for m: Variant in sq.members:
 				if is_instance_valid(m) and m.life == m.Life.ALIVE:
 					c += m.position
 					n += 1
@@ -2145,7 +1751,7 @@ func _process(_dt: float) -> void:
 			break
 	# --focus-fob=team: keep the camera on that side's first FOB (base screenshots)
 	if args.has("focus-fob") and world.cam and world.time > 1.0 and not world.has_meta("fob_focused"):
-		for st in world.structures:
+		for st: Variant in world.structures:
 			if st.skind == "fob" and st.team == int(args["focus-fob"]):
 				world.cam.focus(st.position + Vector3(0, 0, -8.0 if st.team == 0 else 8.0))
 				world.focused = true
@@ -2159,14 +1765,14 @@ func _process(_dt: float) -> void:
 	if args.has("select-first") and world.input and world.time > 1.0 and world.input.sel_squads.is_empty() and world.input.sel_vehicles.is_empty():
 		if String(args["select-first"]).begins_with("veh"):
 			var skip := int(String(args["select-first"]).trim_prefix("veh"))  # (veh1: the second)
-			for v in world.vehicles:
+			for v: Variant in world.vehicles:
 				if v.owner_peer == world.local_peer and not v.gone:
 					skip -= 1
 					if skip < 0:
 						world.input.sel_vehicles.append(v.eid)
 						break
 		else:
-			for s in world.soldiers:
+			for s: Variant in world.soldiers:
 				if s.owner_peer == world.local_peer and s.sid != 0:
 					world.input.sel_squads.append(s.sid)
 					break
@@ -2175,6 +1781,10 @@ func _process(_dt: float) -> void:
 				world.input.set_standing(kv.get_slice(":", 0), int(kv.get_slice(":", 1)))
 	if args.has("nohud") and world.hud and world.hud.root.visible:
 		world.hud.root.visible = false
+
+
+## The GPU benchmark and photo mode's shots (--gpu-bench, --photo-at).
+func _photo_hooks(view_time: float) -> void:
 	# --gpu-bench[=out.json]: what each graphics setting costs the graphics card,
 	# measured on the battle held still --gpu-bench-at seconds in (scripts/test/gpu_bench.gd)
 	if args.has("gpu-bench") and not has_meta("gpu_bench") and not world.client_loading() and view_time >= float(args.get("gpu-bench-at", 8.0)):
@@ -2238,6 +1848,11 @@ func _process(_dt: float) -> void:
 			set_meta("photo_saved", true)
 	if args.has("photo-quit") and has_meta("photo_saved"):
 		TestRun.quit(get_tree())
+
+
+## The HUD's panels and the battle's end as a test asks for them: the
+## tactical map, panels, god mode, delegation, reports, the stats tabs.
+func _hud_hooks() -> void:
 	if args.has("tactical") and world.hud and not world.hud.tactical and not has_meta("tac"):
 		set_meta("tac", true)
 		world.hud.toggle_tactical()
@@ -2265,10 +1880,10 @@ func _process(_dt: float) -> void:
 			"settings":
 				world.hud.open_settings()._show_tab(String(args.get("settings-tab", "interface")))
 	if args.has("select-all") and world.input and world.time > float(args.get("shot-at", 8.0)) - 1.5 and world.input.sel_squads.is_empty():
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.owner_peer == world.local_peer and s.sid != 0 and not s.sid in world.input.sel_squads:
 				world.input.sel_squads.append(s.sid)
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.eid in world.input.sel_vehicles:
 				world.input.sel_vehicles.append(v.eid)
 	# --god=KIND:KEY (squad:fighter_cell): god mode open, that unit picked, one
@@ -2299,11 +1914,11 @@ func _process(_dt: float) -> void:
 		for spot in String(args["select-near"]).split(";"):
 			var sc := String(spot).split(",")
 			var at := Vector2(float(sc[0]), float(sc[1]))
-			for s in world.soldiers:
+			for s: Variant in world.soldiers:
 				if s.owner_peer == world.local_peer and s.sid != 0 and Vector2(s.position.x, s.position.z).distance_to(at) < 6.0 and not s.sid in world.input.sel_squads:
 					world.input.sel_squads.append(s.sid)
 					break
-			for v in world.vehicles:
+			for v: Variant in world.vehicles:
 				if v.owner_peer == world.local_peer and Vector2(v.position.x, v.position.z).distance_to(at) < 6.0 and not v.eid in world.input.sel_vehicles:
 					world.input.sel_vehicles.append(v.eid)
 					break
@@ -2317,11 +1932,11 @@ func _process(_dt: float) -> void:
 		var dsq := []
 		var dvs := []
 		var here := Vector3.ZERO
-		for s in world.soldiers:
+		for s: Variant in world.soldiers:
 			if s.owner_peer == world.local_peer and s.sid != 0 and not s.sid in dsq:
 				dsq.append(s.sid)
 				here = s.position
-		for v in world.vehicles:
+		for v: Variant in world.vehicles:
 			if v.owner_peer == world.local_peer and not v.is_auto():
 				dvs.append(v.eid)
 		var dface := Vector3(float(dp[3]), 0, float(dp[4])) if dp.size() > 4 else Vector3.ZERO
@@ -2348,43 +1963,6 @@ func _process(_dt: float) -> void:
 	if args.has("stats-tab") and world.hud and world.winner >= 0 and not has_meta("aar_tab") and world.hud.aar_panel != null:
 		set_meta("aar_tab", true)
 		world.hud.aar_panel.show_tab(String(args["stats-tab"]))
-	# a client's --quit-after counts from when the host's world reached it and
-	# was built: the host only answers once it has laid out the map (and, with a
-	# window, drawn its first frame - a minute or more off-screen), and a client
-	# counting from its own empty world can give up before it has been sent anything
-	if not world.srv and not world.has_meta("world_at") and world.loaded:
-		world.set_meta("world_at", world.time)
-	var run_t: float = world.time
-	if not world.srv:
-		run_t = world.time - float(world.get_meta("world_at", CLIENT_WAIT))
-	if not _rematch.is_empty() and not world.srv and world.has_meta("world_at") and run_t >= float(args["rematch"]):
-		var options := _rematch
-		_rematch = {}
-		print("REMATCH at t=%.1f" % world.time)
-		return_to_menu("")
-		var err := LocalServer.launch(options, int(args.get("team", -1)))
-		if err != OK:
-			push_error("Local server launch failed: %d" % err)
-			get_tree().quit(1)
-		return
-	if args.has("drop-at") and not world.srv and world.has_meta("world_at") and not has_meta("dropped") and run_t >= float(args["drop-at"]):
-		set_meta("dropped", true)
-		print("DROP at t=%.1f mine=%d" % [world.time, _mine()])
-		return_to_menu("")
-		get_tree().create_timer(float(args.get("rejoin-after", 5.0)), true, false, true).timeout.connect(menu._rejoin)
-		return
-	if _quit_at > 0.0 and run_t >= _quit_at and (world.srv or world.has_meta("world_at") or not LocalServer.connected):
-		_quit_at = -1.0
-		if args.has("dump-structs"):
-			_dump_structs()
-		if world.srv:
-			print("FINAL ", world.debug_stats())
-			print("REPORT ", world.battle.summary())
-		else:
-			_client_summary("")
-		if not world.coop.peers.is_empty() or int(world.coop.stats.get("sent", 0)) > 0:
-			print("COOP ", world.coop.summary())
-		TestRun.quit(get_tree())
 
 
 var replay_viewer: Node

@@ -83,12 +83,12 @@ func _run() -> void:
 		check(main.world.terrain.landform.heights == saved_landform, "seek restores exact terrain elevations")
 		_check_wrecks(wreck_props, target)
 		var states: Array = [player.chunk.checkpoint]
-		for state in player.chunk.frames:
+		for state: Variant in player.chunk.frames:
 			if float(state.time) <= target:
 				states.append(state)
 		var positions := {}
-		for state in states:
-			for packet in state.snapshots:
+		for state: Variant in states:
+			for packet: Variant in state.snapshots:
 				var buffer := StreamPeerBuffer.new()
 				buffer.data_array = packet
 				buffer.get_float()
@@ -99,7 +99,7 @@ func _run() -> void:
 					if main.world.entities.get(id) is Soldier:
 						positions[id] = Entity.get_v3(buffer)
 					buffer.seek(start + length)
-		for id in positions:
+		for id: Variant in positions:
 			check(main.world.entities[id].net_pos.is_equal_approx(positions[id]), "soldier state matches recording after seek")
 		check(not main.world.srv and main.world.local_team == -1, "viewer has no authority")
 	if not wreck_props.is_empty():
@@ -112,7 +112,7 @@ func _run() -> void:
 		_check_wrecks(wreck_props, 15.0)
 		for props: Dictionary in wreck_props.values():
 			check(player._valid_props("structure", props, true), "accepts produced wreck properties")
-		for bad in [{"team": 0, "seed": 1}, {"team": 5, "seed": 1, "since": 2.0}, {"team": 0, "seed": 1, "since": INF}]:
+		for bad: Variant in [{"team": 0, "seed": 1}, {"team": 5, "seed": 1, "since": 2.0}, {"team": 0, "seed": 1, "since": INF}]:
 			check(not player._valid_props("structure", {"wreck_finish": bad}, false), "rejects malformed wreck finish")
 	var first: Dictionary = player.decode(await player.fetch_json("/chunks/0"))
 	check(not first.commands.is_empty() and first.commands[0].command.t == "move", "tick-ordered commands recorded")
@@ -149,7 +149,7 @@ func _check_capture(world: World) -> void:
 	for record: Array in cached.entities:
 		records[record[0]] = record
 	var live := []
-	for e in world.entities.values():
+	for e: Variant in world.entities.values():
 		if not e.gone:
 			live.append(e)
 			check(records.get(e.eid) == [e.eid, e.ekind(), e.get_props()], "cached checkpoint props match live entity %d" % e.eid)
@@ -169,8 +169,8 @@ func _packet_records(packets: Array) -> Dictionary:
 
 
 func _check_wrecks(expected: Dictionary, at: float) -> void:
-	for id in expected:
-		var wreck = main.world.entities.get(id)
+	for id: Variant in expected:
+		var wreck: Variant = main.world.entities.get(id)
 		if at < 4.0:
 			check(wreck == null, "rewind before destruction removes wreck")
 			continue

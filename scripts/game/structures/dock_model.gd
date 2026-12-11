@@ -140,7 +140,7 @@ static func _ground(model: Node3D, rebel: bool, w: float, d: float, sx: float, s
 		_box(model, Vector3(w * 0.5 - x1 - 0.4, 0.012, 0.12), Vector3((x1 + w * 0.5) * 0.5, top, -d * 0.5 + 0.7), "paint", Color(0.8, 0.66, 0.12), Vector3.ZERO, false)
 	else:
 		# old broken slabs, a gravel patch, planks laid over the mud
-		for q in [[2.0, 1.5, 2.2, 1.6], [-0.5, 3.5, 1.8, 1.4], [4.5, -2.6, 2.0, 1.5], [1.5, -3.4, 1.4, 1.2]]:
+		for q: Variant in [[2.0, 1.5, 2.2, 1.6], [-0.5, 3.5, 1.8, 1.4], [4.5, -2.6, 2.0, 1.5], [1.5, -3.4, 1.4, 1.2]]:
 			_box(model, Vector3(q[2], 0.12, q[3]), Vector3(q[0], top - 0.01, q[1]), "concrete", Color(0.4, 0.39, 0.36), Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.4, 0.4), rng.randf_range(-0.03, 0.03)))
 		for i in 5:
 			_box(model, Vector3(0.28, 0.05, 2.6), Vector3(x1 + 0.6 + i * 0.32, top + 0.02, d * 0.5 - 2.2), "wood", Color(0.42, 0.33, 0.22), Vector3(0, rng.randf_range(-0.05, 0.05), 0))
@@ -154,7 +154,7 @@ static func _ground(model: Node3D, rebel: bool, w: float, d: float, sx: float, s
 static func _quay(model: Node3D, rebel: bool, w: float, zq: float, sx: float, sw: float, jx: float, jw: float, rng: RandomNumberGenerator) -> void:
 	var x0 := sx - sw * 0.5 - 0.3
 	var x1 := sx + sw * 0.5 + 0.3
-	for run in [[-w * 0.5, x0], [x1, w * 0.5]]:
+	for run: Variant in [[-w * 0.5, x0], [x1, w * 0.5]]:
 		var a: float = run[0]
 		var b: float = run[1]
 		var l := b - a
@@ -313,7 +313,7 @@ static func _shed(model: Node3D, rebel: bool, d: float, zq: float, sx: float, rn
 			var za := z0 + 0.1 + i * (l - 0.1) / n
 			var zb := za + (l - 0.1) / n
 			var skip := false
-			for g in gaps:
+			for g: Variant in gaps:
 				if int(g[0]) == int(e) and absf((za + zb) * 0.5 - z0 - float(g[1])) < 0.6:
 					skip = true
 			if skip:
@@ -329,7 +329,7 @@ static func _shed(model: Node3D, rebel: bool, d: float, zq: float, sx: float, rn
 		var c := sheet if not rebel else sheet.lerp(Color(0.5, 0.26, 0.12), rng.randf() * 0.7)
 		_box(model, Vector3(hw * 2.0 / nb2 + 0.04, eave - 0.05, 0.03), Vector3(xa + hw / nb2, eave * 0.5, z1 + 0.02), "corrugated", c)
 	# the gables: the back one clad, the front one clad above the opening
-	for zz in [z1 + 0.02, z0 - 0.02]:
+	for zz: Variant in [z1 + 0.02, z0 - 0.02]:
 		var gm := _xsec(model, "dock_gable", [-hw - 0.05, eave, hw + 0.05, eave, 0.0, ridge], -0.015, [-hw - 0.05, eave, hw + 0.05, eave, 0.0, ridge], 0.015, "corrugated", sheet.darkened(0.06))
 		gm.position = Vector3(sx, 0, zz)
 	# the roof: two slopes of sheet with an overhang, a ridge capping, lap lines
@@ -346,7 +346,7 @@ static func _shed(model: Node3D, rebel: bool, d: float, zq: float, sx: float, rn
 	if rebel:
 		# a tarpaulin weighted down over a hole in the roof, rust weeping down the walls
 		_box(model, Vector3(1.6, 0.03, 2.2), Vector3(sx + 1.2, (eave + ridge) * 0.5 + 0.06, z0 + l * 0.6), "canvas", Color(0.24, 0.32, 0.4), Vector3(0, 0, -slope))
-		for q in [[0.6, 0.0], [-0.6, 0.6]]:
+		for q: Variant in [[0.6, 0.0], [-0.6, 0.6]]:
 			_mk(model, Res.capsule(0.12, 0.5, 8), "bark", Vector3(sx + 1.2 + float(q[0]) * 0.5, (eave + ridge) * 0.5 + 0.18 - float(q[0]) * 0.2, z0 + l * 0.6 + float(q[1])), Vector3(PI / 2, 0, -slope), Color(0.3, 0.25, 0.2))
 	# the gutter along the eaves, a downpipe
 	var gk := BuildingKit.nodes(model)
@@ -358,7 +358,7 @@ static func _shed(model: Node3D, rebel: bool, d: float, zq: float, sx: float, rn
 	var bx := sx + hw - 0.45
 	var bz := z0 + l * 0.62
 	_box(model, Vector3(0.7, 0.06, 2.2), Vector3(bx, 0.9, bz), "wood", Color(0.45, 0.35, 0.22))
-	for q in [[-0.3, -1.0], [0.3, -1.0], [-0.3, 1.0], [0.3, 1.0]]:
+	for q: Variant in [[-0.3, -1.0], [0.3, -1.0], [-0.3, 1.0], [0.3, 1.0]]:
 		_box(model, Vector3(0.06, 0.88, 0.06), Vector3(bx + float(q[0]), 0.44, bz + float(q[1])), "steel", Color(0.3, 0.3, 0.3))
 	_box(model, Vector3(0.6, 0.04, 2.0), Vector3(bx, 0.3, bz), "wood", Color(0.4, 0.3, 0.2))
 	_box(model, Vector3(0.14, 0.14, 0.24), Vector3(bx - 0.2, 1.0, bz - 0.8), "steel", Color(0.2, 0.3, 0.45) if not rebel else Color(0.3, 0.28, 0.25))
@@ -551,7 +551,7 @@ static func _fuel(model: Node3D, rebel: bool, w: float, d: float, zq: float, jx:
 		_rod(model, Vector3(fx - 2.1, 0.1, fz - 0.65), Vector3(jx - jw * 0.5 - 0.12, 0.06, zq + 1.2), 0.05, "paint", Color(0.55, 0.45, 0.12), 8, true)
 		# drums on a spill pallet
 		_box(model, Vector3(1.4, 0.18, 1.4), Vector3(fx - 0.6, 0.09, fz - 2.3), "plain", Color(0.75, 0.62, 0.12))
-		for q in [[-0.33, -0.33], [0.33, -0.33], [-0.33, 0.33], [0.33, 0.33]]:
+		for q: Variant in [[-0.33, -0.33], [0.33, -0.33], [-0.33, 0.33], [0.33, 0.33]]:
 			_drum(model, Vector3(fx - 0.6 + float(q[0]), 0.18, fz - 2.3 + float(q[1])), Color(0.26, 0.32, 0.24))
 		_drum(model, Vector3(fx + 0.9, 0.0, fz - 2.2), Color(0.2, 0.3, 0.45))
 		# a fire point: extinguishers on a stand, a sand bin
@@ -613,11 +613,11 @@ static func _flagpole(model: Node3D, team: int, p: Vector3) -> void:
 ## Rebels' piled anyhow under a tarpaulin.
 static func _crates(model: Node3D, rebel: bool, p: Vector3, rng: RandomNumberGenerator) -> void:
 	if not rebel:
-		for s in [[0.0, 0.0], [0.0, 1.35], [1.25, 0.2]]:
+		for s: Variant in [[0.0, 0.0], [0.0, 1.35], [1.25, 0.2]]:
 			var b := p + Vector3(s[0], 0.0, s[1])
 			_box(model, Vector3(1.2, 0.14, 1.0), b + Vector3(0, 0.07, 0), "wood", Color(0.55, 0.45, 0.3))
 			for lv in 2:
-				for q in [[-0.3, -0.25], [0.3, -0.25], [-0.3, 0.25], [0.3, 0.25]]:
+				for q: Variant in [[-0.3, -0.25], [0.3, -0.25], [-0.3, 0.25], [0.3, 0.25]]:
 					if lv == 1 and s[0] > 0.5 and q[1] > 0.0:
 						continue
 					_crate(model, b + Vector3(q[0], 0.14 + lv * 0.42, q[1]), Vector3(0.58, 0.4, 0.48), 0.0, "wood_painted", Color(0.3, 0.33, 0.23))
@@ -626,10 +626,15 @@ static func _crates(model: Node3D, rebel: bool, p: Vector3, rng: RandomNumberGen
 		_box(model, Vector3(0.95, 0.9, 0.95), p + Vector3(-1.4, 0.6, 0.6), "canvas_white", Color(0.75, 0.75, 0.72))
 	else:
 		var spots := [[0.0, 0.0, 0.2], [0.75, -0.1, -0.3], [0.3, 0.75, 0.5], [1.2, 0.8, 0.1], [-0.6, 0.6, -0.2]]
-		for q in spots:
+		for q: Variant in spots:
 			var s := Vector3(rng.randf_range(0.6, 0.9), rng.randf_range(0.4, 0.6), rng.randf_range(0.5, 0.7))
 			_crate(model, p + Vector3(q[0], 0.03, q[1]), s, q[2], "wood", Color(0.5, 0.4, 0.27).lerp(Color(0.35, 0.3, 0.22), rng.randf()))
 		_crate(model, p + Vector3(0.1, 0.55, 0.05), Vector3(0.7, 0.45, 0.55), 0.35, "wood", Color(0.46, 0.37, 0.25))
 		_box(model, Vector3(1.6, 0.04, 1.4), p + Vector3(0.35, 1.05, 0.35), "canvas", Color(0.28, 0.32, 0.22), Vector3(0.12, 0.3, 0.08))
 		for i in 3:
 			_mk(model, Res.capsule(0.2, 0.7, 8), "canvas", p + Vector3(-1.0 + i * 0.1, 0.2, -0.5 + i * 0.4), Vector3(PI / 2, rng.randf() * PI, 0), Color(0.55, 0.5, 0.38))
+
+
+## A dock structure's model (StructureModels).
+static func dock(job: StructureModelJob) -> void:
+	build(job.st.model, job.st.team, job.st.size)

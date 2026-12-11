@@ -165,7 +165,7 @@ func _ready() -> void:
 	_test_elevated_objectives()
 	var report := StatsPanel.new()
 	report.report = {"t": 209.0}
-	var page := StatsPanel._Summary.new()
+	var page := StatsSummary.new()
 	page.p = report
 	assert(not page.begin(), "A populated report must wait for its page width before drawing")
 	page.free()

@@ -380,7 +380,7 @@ func toggle_shadow(peer: int) -> void:
 	if shadow == peer:
 		stop_shadow()
 		return
-	var p = world.coop.peers.get(peer) if world.coop else null
+	var p: Variant = world.coop.peers.get(peer) if world.coop else null
 	if p == null:
 		return
 	stop_follow()
@@ -424,7 +424,7 @@ var _suspended := []  # [processing, taking input] as photo mode found them
 
 
 func suspend(on: bool) -> void:
-	if on == not _suspended.is_empty():
+	if on == (not _suspended.is_empty()):
 		return
 	if on:
 		_suspended = [is_processing(), is_processing_unhandled_input()]
@@ -456,10 +456,10 @@ func _clamp_map(p: Vector3) -> Vector3:
 
 
 func _process(_scaled_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_scaled_dt)
 	if world:
-		world.vp("camera", _t0)
+		world.vp("camera", t0)
 
 
 func _view_process(scaled_dt: float) -> void:
@@ -530,7 +530,7 @@ func _view_process(scaled_dt: float) -> void:
 		if follow:
 			focus_pos = focus_pos.lerp(_follow_at, 1.0 - exp(-dt * 3.5))
 	if shadow != 0:
-		var sp = world.coop.peers.get(shadow) if world.coop else null
+		var sp: Variant = world.coop.peers.get(shadow) if world.coop else null
 		if sp == null:
 			stop_shadow()
 		else:

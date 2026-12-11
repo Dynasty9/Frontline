@@ -4,7 +4,7 @@ class_name ModelLod
 ##
 ## The game makes its models in code, in dozens of places, and each has its own
 ## level of detail: a vehicle's distant stand-in (Mats.attach_distance_lod),
-## merged scenery's lighter versions (Mats.LOD_LADDER), the grass's, the
+## merged scenery's lighter versions (MergeLods.LOD_LADDER), the grass's, the
 ## riprap's and the ground's distances, the far-off men drawn as one batch.
 ## Nothing made a new model have one. tests/unit/model_lod.gd now does: every
 ## vehicle, parked car, wreck and building kind is built and must have nearly
@@ -80,7 +80,7 @@ static func _poll() -> void:
 		if node == null or not node.is_inside_tree():
 			continue
 		var originals: Array = []
-		for o in job[2]:
+		for o: Variant in job[2]:
 			if is_instance_valid(o) and (o as Node).get_parent() == node:
 				originals.append(o)
 		if originals.size() == (job[2] as Array).size():

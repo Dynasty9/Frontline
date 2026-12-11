@@ -55,7 +55,7 @@ func _process(dt: float) -> void:
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		var h := ""
-		for k in _rects:
+		for k: Variant in _rects:
 			if (_rects[k] as Rect2).has_point(ev.position):
 				h = k
 		if h != _hover:
@@ -70,7 +70,7 @@ func _gui_input(ev: InputEvent) -> void:
 			return
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
-		for k in _rects:
+		for k: Variant in _rects:
 			if (_rects[k] as Rect2).has_point(mb.position):
 				_start(String(k))
 				return
@@ -113,7 +113,7 @@ func _state(key: String, lt: int) -> String:
 		return "done"
 	if _progress(key, lt) >= 0.0:
 		return "busy"
-	for rq in Defs.requires_of(key):
+	for rq: Variant in Defs.requires_of(key):
 		if not rq in have:
 			return "locked"
 	return "ready"
@@ -144,7 +144,7 @@ func _layout(lt: int) -> void:
 		var br := String(Defs.BRANCHES[bi][0])
 		var per_col := {}
 		var rows := 0
-		for k in Defs.UPGRADES:
+		for k: Variant in Defs.UPGRADES:
 			var u: Dictionary = Defs.UPGRADES[k]
 			if not lt in u.teams or String(u.get("branch", "inf")) != br:
 				continue
@@ -159,7 +159,7 @@ func _layout(lt: int) -> void:
 func _panel_rect() -> Rect2:
 	var rows := 0
 	var lanes := 0
-	for r in _lane_rows:
+	for r: Variant in _lane_rows:
 		rows += int(r)
 		if int(r) > 0:
 			lanes += 1
@@ -189,7 +189,7 @@ func _draw() -> void:
 	var have: Array = info.get("up", [])
 	var total := 0
 	var done := 0
-	for k in Defs.UPGRADES:
+	for k: Variant in Defs.UPGRADES:
 		if lt in Defs.UPGRADES[k].teams:
 			total += 1
 			if k in have:
@@ -225,7 +225,7 @@ func _draw() -> void:
 		UiKit.caps_at(self, Vector2(x0, y + 16.0), String(Defs.BRANCHES[bi][1]), 13, UiKit.TEXT)
 		var nb := 0
 		var nd := 0
-		for k in _place:
+		for k: Variant in _place:
 			if int(_place[k][0]) == bi:
 				nb += 1
 				if k in have:
@@ -233,14 +233,14 @@ func _draw() -> void:
 		UiKit.mono_at(self, Vector2(x0, y + 34.0), "%d/%d" % [nd, nb], 11, UiKit.GOOD if nd == nb else UiKit.FAINT)
 		draw_line(Vector2(x0 + LANE_W - 14.0, y + 2.0), Vector2(x0 + LANE_W - 14.0, y + lh - 2.0), UiKit.RULE2, 1.0)
 		y += lh + ROW_GAP + LANE_GAP
-	for k in _place:
+	for k: Variant in _place:
 		var pl: Array = _place[k]
 		var nx := x0 + LANE_W + int(pl[1]) * (NODE_W + COL_GAP)
 		var ny: float = float(lane_y[int(pl[0])]) + int(pl[2]) * (NODE_H + ROW_GAP)
 		_rects[k] = Rect2(nx, ny, NODE_W, NODE_H)
 	# what each step needs, as rules from its right edge to the next one's left
-	for k in _rects:
-		for rq in Defs.requires_of(k):
+	for k: Variant in _rects:
+		for rq: Variant in Defs.requires_of(k):
 			if not _rects.has(rq):
 				continue
 			var a: Rect2 = _rects[rq]
@@ -252,7 +252,7 @@ func _draw() -> void:
 			var col := UiKit.fa(UiKit.ACCENT, 0.7) if lit else UiKit.RULE2
 			draw_polyline(PackedVector2Array([p0, Vector2(mx, p0.y), Vector2(mx, p1.y), p1]), col, 1.0)
 			draw_rect(Rect2(p1 - Vector2(3, 2), Vector2(3, 4)), col)
-	for k in _rects:
+	for k: Variant in _rects:
 		_node(String(k), _rects[k], lt, have)
 	# the foot: the step under the hand, in full; else how to read the tree
 	var fy := pr.end.y - FOOT_H + 18.0
@@ -264,7 +264,7 @@ func _draw() -> void:
 		var lines := MapSymbols.wrap(String(u.desc), 13, 400, pr.size.x - 40.0)
 		UiKit.text(self, Vector2(x0, fy + 2.0), String(lines[0]) if not lines.is_empty() else "", 13, UiKit.TEXT, 400)
 		var un: Array = []
-		for it in u.get("unlocks", []):
+		for it: Variant in u.get("unlocks", []):
 			un.append(Defs.item_name(String(it)))
 		if not un.is_empty():
 			UiKit.mono_at(self, Vector2(x0, fy + 24.0), ("UNLOCKS  " + "  ·  ".join(un)).to_upper(), 10, UiKit.ACCENT)
@@ -317,7 +317,7 @@ func _node(key: String, r: Rect2, lt: int, have: Array) -> void:
 			cc = UiKit.ACCENT
 		"locked":
 			var need := []
-			for rq in Defs.requires_of(key):
+			for rq: Variant in Defs.requires_of(key):
 				if not rq in have:
 					need.append(String(Defs.UPGRADES[rq].name))
 			code = "NEEDS " + ", ".join(need).to_upper()
@@ -334,7 +334,7 @@ func _node(key: String, r: Rect2, lt: int, have: Array) -> void:
 		line = String(u.desc)
 	else:
 		var shown := 0
-		for it in un:
+		for it: Variant in un:
 			var nm := Defs.item_name(String(it))
 			var cand := nm if line == "" else line + "  ·  " + nm
 			var more := "  +%d" % (un.size() - shown - 1) if shown < un.size() - 1 else ""

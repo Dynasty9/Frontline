@@ -44,7 +44,7 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 	var material := PhysicsMaterial.new()
 	material.friction = 0.8
 	material.bounce = 0.02
-	for part in PARTS:
+	for part: Variant in PARTS:
 		var nm: String = part[0]
 		poses[nm] = actor.joint(nm)
 		var follow: String = "Spine2" if nm == "Hips" else ("Head" if nm == "Spine2" else part[2])
@@ -82,7 +82,7 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		add_child(body)
 		body.global_transform = rest
 		bodies[nm] = body
-	for part in PARTS:
+	for part: Variant in PARTS:
 		if part[1] == "":
 			continue
 		var nm: String = part[0]
@@ -151,17 +151,17 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 
 	# Connected capsules meet at the joint and intentionally overlap there.
 	# Every other pair must collide so limbs cannot pass through the torso.
-	for part in PARTS:
+	for part: Variant in PARTS:
 		if part[1] != "": bodies[part[0]].add_collision_exception_with(bodies[part[1]])
 	var blast_center := Vector3.ZERO
 	var total_mass := 0.0
-	for nm in bodies:
+	for nm: Variant in bodies:
 		var body: RigidBody3D = bodies[nm]
 		blast_center += (poses[nm] * body.get_child(0).position) * body.mass
 		total_mass += body.mass
 	blast_center /= total_mass
 	var blast_spin := Vector3.UP.cross(impulse) * 0.35 if kind == 1 else Vector3.ZERO
-	for nm in bodies:
+	for nm: Variant in bodies:
 		var body: RigidBody3D = bodies[nm]
 		body.global_transform = poses[nm]
 		body.linear_velocity = ImpactResponse.death_velocity(travel, impulse, kind, "torso" if nm == "Spine2" else nm)
@@ -192,7 +192,7 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 	weapon_body.linear_velocity += actor.limb_velocity.get("weapon", Vector3.ZERO) + weapon_body.angular_velocity.cross(weapon_body.global_basis * shape.position)
 	if kind == 1: weapon_body.angular_velocity += Vector3(1.2, 0.7, 0.4)
 	# Ignore the initial grip overlap; restore each collision after separation.
-	for body in bodies.values(): weapon_body.add_collision_exception_with(body)
+	for body: Variant in bodies.values(): weapon_body.add_collision_exception_with(body)
 	if actor.shovel != null and actor.shovel.visible:
 		tool_body = RigidBody3D.new()
 		tool_body.mass = 1.8
@@ -211,7 +211,7 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		actor.shovel.reparent(tool_body)
 		tool_body.linear_velocity = ImpactResponse.death_velocity(travel, impulse * 0.7, kind, "tool") + actor.limb_velocity.get("tool", Vector3.ZERO)
 		tool_body.angular_velocity = actor.limb_spin.get("tool", Vector3.ZERO)
-		for body in bodies.values(): tool_body.add_collision_exception_with(body)
+		for body: Variant in bodies.values(): tool_body.add_collision_exception_with(body)
 		tool_body.add_collision_exception_with(weapon_body)
 	if actor.magazine.mesh != null and actor.magazine.mesh.visible and actor.magazine.detached_weight > 0.001:
 		var mesh: MeshInstance3D = actor.magazine.mesh
@@ -239,14 +239,14 @@ func build(character: SkinnedRifleman, travel: Vector3, impulse: Vector3, kind :
 		magazine_body.angular_velocity = actor.limb_spin.get("magazine", Vector3.ZERO)
 		magazine_body.linear_velocity = ImpactResponse.death_velocity(travel, impulse, kind, "magazine") + actor.limb_velocity.get("magazine", Vector3.ZERO) + magazine_body.angular_velocity.cross(magazine_body.global_basis * magazine_shape.position)
 		magazine_body.add_collision_exception_with(weapon_body)
-		for body in bodies.values(): magazine_body.add_collision_exception_with(body)
+		for body: Variant in bodies.values(): magazine_body.add_collision_exception_with(body)
 	if OS.has_environment("FL_DEBUG_MOCAP"):
 		print("SKIN_RAGDOLL handoff_error=", handoff_error)
 
 
 func draw() -> void:
 	if done or not is_instance_valid(actor): return
-	for part in PARTS:
+	for part: Variant in PARTS:
 		var body: RigidBody3D = bodies[part[0]]
 		var index: int = actor.bones[part[0]]
 		var pose := body.global_transform
@@ -319,7 +319,7 @@ func finish() -> void:
 func set_collision_layers(layer: int, mask: int) -> void:
 	collision_layer = layer
 	collision_mask = mask
-	for body in bodies.values():
+	for body: Variant in bodies.values():
 		body.collision_layer = layer
 		body.collision_mask = mask | layer
 	weapon_body.collision_layer = layer

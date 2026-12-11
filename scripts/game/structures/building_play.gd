@@ -1220,8 +1220,10 @@ static func _pour(g: Geo, w: float, depth: float, layout: Array, side: float, po
 			var p := Vector2(lerpf(-half.x, half.x, float(i) / nx), lerpf(-half.y, half.y, float(j) / nz))
 			pts.append(Vector3(p.x, POUR_TOP, p.y * side))
 			cols.append(_pour_at(p, pour[0], half, wear, spill, paths))
+		Mats.breathe()  # (a playground's floor is some thousands of points: a slice may hand back a row at a time)
 	var cell := Vector2(half.x * 2.0 / nx, half.y * 2.0 / nz)
 	for j in nz:
+		Mats.breathe()
 		for i in nx:
 			var a := j * (nx + 1) + i
 			var c := a + nx + 2

@@ -6,7 +6,8 @@ signal shot_fired(beat: int, muzzle: Vector3, contact: Vector3, ground: bool, fl
 const FPS := 30
 const SIM_HZ := 60
 const Contest := preload("res://tests/fixtures/ridge-contest.gd")
-const ImpactPlate := VehicleModels.ImpactPlate
+# gdlint:ignore = constant-name
+const ImpactPlate := VehicleModels.ImpactPlate  # (a class, named as one)
 
 class Field extends "res://tests/fixtures/effects-field.gd":
 	var noise := FastNoiseLite.new()

@@ -727,7 +727,7 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 	# upper, the upper laid over the lower's joints and a bag short here and
 	# there, a bag on the round of each corner, each tied off at whichever
 	# end, filled and slumped a little differently, and in whatever cloth
-	# came (Structure._pillow, the game's own bag)
+	# came (SandbagWalls.pillow, the game's own bag)
 	var bag := _bag_mesh()
 	var placed: Array[Transform3D] = []
 	const OUT := 0.48  # (the row's line, out from the pit's edge: on the crest)
@@ -789,7 +789,7 @@ static func bladder(k: BuildingKit, c: Vector3, yaw: float, rng: RandomNumberGen
 
 
 ## A filled sandbag in a unit box (its length along x): the game's bag
-## (Structure._pillow's shape: pressed flat top and bottom, slumped, the neck
+## (SandbagWalls.pillow's shape: pressed flat top and bottom, slumped, the neck
 ## at +x narrower and lower), with the welt of its seam round its edge (its
 ## tied neck is _bag_necks'). One mesh for every bag.
 static func _bag_mesh() -> ArrayMesh:
@@ -990,17 +990,17 @@ static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array,
 ## welded round their edges, so it rises steep from its flange to a top that
 ## is all but flat, its corners rounded, the fabric a little slack and
 ## creased on top.
-static func _pillow(L: float, W: float, H: float) -> ArrayMesh:
-	var key := "pillow|%.2f|%.2f|%.2f" % [L, W, H]
+static func _pillow(length: float, width: float, ht: float) -> ArrayMesh:
+	var key := "pillow|%.2f|%.2f|%.2f" % [length, width, ht]
 	if _meshes.has(key):
 		return _meshes[key]
 	const NX := 20
 	const NZ := 12
 	var height := func(x: float, z: float) -> float:
-		return _pillow_height(L, W, H, x, z)
+		return _pillow_height(length, width, ht, x, z)
 	var at := func(i: int, j: int) -> Vector3:
-		var x := -L * 0.5 + L * i / NX
-		var z := -W * 0.5 + W * j / NZ
+		var x := -length * 0.5 + length * i / NX
+		var z := -width * 0.5 + width * j / NZ
 		return Vector3(x, float(height.call(x, z)), z)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -1021,14 +1021,14 @@ static func _pillow(L: float, W: float, H: float) -> ArrayMesh:
 
 
 ## How high the pillow tank (_pillow) stands at `x`, `z` from its middle.
-static func _pillow_height(L: float, W: float, H: float, x: float, z: float) -> float:
+static func _pillow_height(span: float, width: float, height: float, x: float, z: float) -> float:
 	const ROUND := 0.32
 	const BULGE := 0.42
-	var q := Vector2(absf(x) - (L * 0.5 - ROUND), absf(z) - (W * 0.5 - ROUND))
+	var q := Vector2(absf(x) - (span * 0.5 - ROUND), absf(z) - (width * 0.5 - ROUND))
 	var sd := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - ROUND
 	var t := clampf(-sd / BULGE, 0.0, 1.0)
-	var slack := 1.0 - 0.025 * sin(x * 5.3 + 0.7) * sin(z * 6.1 + 1.3) * t - 0.035 * t * (1.0 - absf(x) / (L * 0.5))
-	return H * pow(sin(t * PI * 0.5), 0.6) * slack
+	var slack := 1.0 - 0.025 * sin(x * 5.3 + 0.7) * sin(z * 6.1 + 1.3) * t - 0.035 * t * (1.0 - absf(x) / (span * 0.5))
+	return height * pow(sin(t * PI * 0.5), 0.6) * slack
 
 
 ## A fuel pump skid at `c`, as a forward refuelling point sets up beside its
