@@ -942,13 +942,25 @@ func _mission_text(s: Dictionary) -> Array:
 	return [what, rows]
 
 
+func _cancel_deploy(cur: Curtain) -> void:
+	# A partial view owns multiplayer polling and workers reading its map.
+	# Let those finish before releasing the child and freeing the world.
+	while is_instance_valid(cur) and world and (world.building or
+			(world._ground_task >= 0 and not WorkerThreadPool.is_task_completed(world._ground_task))):
+		await get_tree().process_frame
+	if is_instance_valid(cur) and not cur.is_queued_for_deletion():
+		return_to_menu("Deployment cancelled.")
+
+
 func _on_game_start(s: Dictionary) -> void:
 	var cur: Curtain = null
 	if _curtains:
 		cur = _curtain("loading")
+		if LocalServer.pid > 0:
+			cur.allow_cancel(_cancel_deploy.bind(cur))
 		var mt := _mission_text(s)
 		cur.brief(int(s.get("seed", 1)), String(mt[0]), mt[1], String(mt[2]) if mt.size() > 2 else "", String(mt[3]) if mt.size() > 3 else "")
-		cur.set_stage("Preparing the battlefield", 0.02)
+		cur.set_stage("Loading battle scripts", 0.02)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		# Starting immediately after launch must not block the curtain on script compilation.
@@ -956,10 +968,11 @@ func _on_game_start(s: Dictionary) -> void:
 			if not is_instance_valid(cur):
 				return
 			await get_tree().process_frame
-		if not is_instance_valid(cur):
+		if not is_instance_valid(cur) or cur.is_queued_for_deletion():
 			return
 		# The battle's biome noise, on a worker while the loading screen draws
 		# (most of a second of the frame that sets the world up otherwise)
+		cur.set_stage("Sampling the terrain", 0.08)
 		var terrain_script := GameScripts.load_script(GameScripts.TERRAIN)
 		while terrain_script.call("biome_later", s):
 			await get_tree().process_frame
@@ -967,7 +980,9 @@ func _on_game_start(s: Dictionary) -> void:
 				while terrain_script.call("biome_later", s):
 					OS.delay_msec(5)  # (nothing left running on a worker)
 				return
-		cur.set_stage("Surveying the ground", 0.14)
+		if cur.is_queued_for_deletion():
+			return
+		cur.set_stage("Preparing the view", 0.09)
 	if menu:
 		menu.visible = false
 	Settings.set_ui_menu(false)
@@ -1349,12 +1364,18 @@ func _warm_up(cur: Curtain) -> void:
 	var f0 := Engine.get_frames_drawn()
 	var t0 := Time.get_ticks_msec()
 	# (the minimap asked first, so its bake starts with the warm-up's first frame)
-	while world and ((not _minimap_warm(world) and Time.get_ticks_msec() - t0 < MINIMAP_WAIT_MS)
-			or world.client_loading() or bool(world.get("view_warming")) or Engine.get_frames_drawn() < f0 + WARM_UP_FRAMES or Time.get_ticks_msec() - t0 < WARM_UP_MS):
+	while world:
+		var map_ready := _minimap_warm(world)
+		var elapsed := Time.get_ticks_msec() - t0
+		# A covered Mac window can process events but draw no frames.
+		var drawn := Engine.get_frames_drawn() - f0
+		if not world.client_loading() and not world.view_warming and elapsed >= WARM_UP_MS:
+			if (map_ready and drawn >= WARM_UP_FRAMES) or elapsed >= MINIMAP_WAIT_MS:
+				break
 		if not is_instance_valid(cur):
 			return
-		var k := clampf(float(Engine.get_frames_drawn() - f0) / WARM_UP_FRAMES, 0.0, 1.0)
-		cur.set_stage("Final checks" if k > 0.6 else "Deploying forces", 0.72 + 0.28 * k)
+		var k := clampf(float(drawn) / WARM_UP_FRAMES, 0.0, 1.0)
+		cur.set_stage("Preparing minimap" if not map_ready else "Rendering first frames", 0.72 + 0.26 * k)
 		await get_tree().process_frame
 	if is_instance_valid(cur):
 		cur.set_stage("Ready", 1.0)
