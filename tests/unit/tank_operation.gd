@@ -19,9 +19,13 @@ class SlopingField extends World:
 	func ground_y(p: Vector3) -> float:
 		return 6.0 + p.x * 0.12 - p.z * 0.24
 
+class TurningDriver extends VehicleDriver:
+	func drive(_dt: float) -> void:
+		_v.rotation.y += 0.02
+
 class TurningTank extends Vehicle:
-	func _drive(_dt: float) -> void:
-		rotation.y += 0.02
+	func _init() -> void:
+		driver = TurningDriver.new(self)
 
 
 func test_tank_traverse_accelerates_settles_and_reacquires_before_firing() -> void:

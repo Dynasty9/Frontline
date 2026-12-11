@@ -87,15 +87,8 @@ var _stuck_t := 0.0
 var _prog_i := -1  # (_no_progress: the leg of the route it's on, the nearest it's been to that leg's end, and for how long not nearer)
 var _prog_d := INF
 var _prog_t := 0.0
-var _stuck_yaw := 0.0
 var _unstick_t := 0.0
-var _unstick_dir := 1.0
-var _unstick_from := Vector3.INF  # where it last backed off from
-var _unstick_way := -1.0  # backing off (-1), or pulling forward out of it (1)
-## Hung up again and again in one spot (see _note_stuck): how often, and
-## where (HullContact lets it squeeze past what it keeps meeting).
-var _stuck_n := 0
-var _stuck_at := Vector3.INF
+var driver := VehicleDriver.new(self)  # (host) along its route, the way a driver does
 var hull := HullContact.new(self)  # (host) the hull meeting the world as it moves
 var _route_retry_t := 0.0
 var _route_retries := 0
@@ -931,7 +924,7 @@ func _request_ground_path(destination: Vector3, care: float) -> void:
 		path_pending = false
 		if gone or hp <= 0.0:
 			return
-		path = _fillet(_approach_route(points))
+		path = driver.fillet(_approach_route(points))
 		path_i = 0
 		if points.is_empty() and Defs.flat(destination - position).length() > 4.0:
 			# no way there from here just now (hemmed in by wrecks, a wall
@@ -1073,7 +1066,7 @@ func sim(dt: float) -> void:
 				VehicleBrain.think(self)
 		var hull_yaw := rotation.y
 		var before_drive := position
-		_drive(dt)
+		driver.drive(dt)
 		var crushes := is_tracked() and not is_light()
 		if before_drive != position or hull_yaw != rotation.y:
 			hull.settle(before_drive, hull_yaw, crushes)
@@ -1108,30 +1101,11 @@ func sim(dt: float) -> void:
 
 # --- driving ----------------------------------------------------------------------------
 #
-# A vehicle follows its route the way a driver does: it steers for a point some
-# way down the road (further the faster it goes), slows for the bends ahead and
-# brakes to stop where it's going. Wheeled vehicles steer like cars - a real
-# turning circle from their wheelbase and steering lock, no turning on the spot;
-# tracked ones skid-steer - they can pivot where they stand, but turn wider the
-# faster they go. Weight decides how hard they accelerate and brake and how
-# fast they can take a bend. A spot close behind is backed into rather than
-# reached by driving round in a circle, and a vehicle keeps its distance behind
-# another on its line rather than driving into it.
+# A vehicle follows its route the way a driver does (VehicleDriver), from what
+# kind of vehicle it is: how it handles, its wheelbase and steering lock.
 
 var yaw_rate := 0.0  # how fast it's turning (rad/s, + to the left)
 var _rev := false  # backing up to where it's going
-## The turn plan: how it sets about the route it has (decided once a route,
-## as Company of Heroes 3 does, rather than tick by tick, so it never flips
-## between going forward and backing up). "fwd" drives off (a tracked hull
-## pivots for a sharp turn), "rev" backs into a spot close behind it, and
-## "kturn" turns a wheeled vehicle round where there isn't room for one
-## sweep: back with the wheel over so the nose swings round, then forward
-## on full lock, as many times as it takes.
-var _plan := "fwd"
-var _plan_sig := Vector4.INF  # (the route it was made for: its ends)
-var _kt_back := false  # backing, in a turn
-var _kt_d := 0.0  # how far this leg has backed
-var _kt_legs := 0
 
 
 ## Resolve one handling/actuator profile per vehicle, outside the tick hot path.
@@ -1155,44 +1129,6 @@ func _max_steer() -> float:
 	return 0.62 if weight() == 0 else 0.5
 
 
-## The point `ld` metres from the vehicle along pts (from index i on), or the last point.
-func _lookahead(pts: PackedVector3Array, i: int, ld: float) -> Vector3:
-	var prev := Defs.flat(position)
-	for j in range(i, pts.size()):
-		var q := Defs.flat(pts[j])
-		var dq := q.distance_to(Defs.flat(position))
-		if dq >= ld:
-			var dp := prev.distance_to(Defs.flat(position))
-			var k := clampf((ld - dp) / maxf(dq - dp, 0.001), 0.0, 1.0)
-			return prev.lerp(q, k)
-		prev = q
-	return Defs.flat(pts[pts.size() - 1])
-
-
-## How fast it may close on a vehicle ahead going the same way (m/s): it
-## follows at a gap rather than run into the back of it.
-func _traffic_limit(fwd: Vector3, vmax: float) -> float:
-	var lim := vmax
-	var look := 6.0 + absf(speed) * 1.8
-	var side := fwd.cross(Vector3.UP)
-	var me := _hull_size()
-	for v in world.vehicles_near(position + fwd * look * 0.5, look):
-		if v == self or v.gone or v.is_air() or (v.position.y - world.ground_y(v.position)) > 1.0:
-			continue
-		if Defs.dir_of(v.rotation.y).dot(fwd) < 0.3 or absf(v.speed) < 0.8:
-			continue  # oncoming, or standing: steered round (see _avoid)
-		var rel := Defs.flat(v.position - position)
-		var ahead := rel.dot(fwd)
-		if ahead <= 0.0:
-			continue
-		var oh: Vector3 = v._hull_size()
-		if absf(rel.dot(side)) > (me.x + oh.x) * 0.5 + 0.8:
-			continue
-		var gap := ahead - (me.z + oh.z) * 0.5
-		lim = minf(lim, maxf(absf(v.speed) * 0.9, (gap - 2.5) * 0.9))
-	return lim
-
-
 var _avoid_cap := INF
 ## (scratch for _scan, kept to spare an allocation each look round)
 var _scan_cands: Array[Entity] = []
@@ -1200,463 +1136,6 @@ var _scan_cands: Array[Entity] = []
 var _scan_blocked := {}
 const SCAN_RAYS := 8
 const SCAN_BLOCKED_HOLD := 1.0
-
-
-## The turn plan for a route (see _plan): which way round it sets off.
-func _plan_turn(pts: PackedVector3Array, i: int) -> String:
-	if approach == VehicleApproach.REV:
-		return "rev"  # backing in, front plate towards the facing it was given
-	var off := wrapf(Defs.yaw_of(_lookahead(pts, i, 6.0) - Defs.flat(position)) - rotation.y, -PI, PI)
-	if absf(off) < 1.4:
-		return "fwd"
-	# close behind (the whole route, not just the spot): back into it, as a
-	# driver would, rather than drive round in a loop. Further off, it turns
-	# round and drives there: backing a long way is slow and blind. (Told
-	# which way to face, that's been weighed already: see _approach_route.)
-	if absf(off) > 1.9 and _route_left(pts, i) <= 15.0 and approach == "":
-		return "rev"
-	if is_tracked() or _sweep_clear(signf(off), absf(off)):
-		return "fwd"  # (a tracked hull pivots; a wheeled one has room to come round)
-	if _room_across() < _ground_turn_radius():
-		# a lane or a bridge too narrow to turn in at all: back along it
-		# (until there's room: see _follow)
-		return "rev"
-	return "kturn"
-
-
-## How much room it has across its heading (m): how far its centre could
-## go to either side, added together (looked at out to 8 m each way).
-func _room_across() -> float:
-	var side := Defs.dir_of(rotation.y + PI * 0.5)
-	var room := 0.0
-	for hand: float in [-1.0, 1.0]:
-		var d := 0.0
-		while d < 8.0 and world.nav.can_step(position, position + side * hand * (d + 0.5), true, is_tracked()):
-			d += 0.5
-		room += d
-	return room
-
-
-## The legs of a turn: backing until the nose has swung round far enough,
-## or it's backed a turning circle's worth, or there's no more room behind;
-## then forward on full lock until it's facing the way it's going (the
-## plan's done), or the way ahead is blocked (another leg). After a
-## fifth, it gives the turn up and backs the way it's going.
-func _turn_legs(err: float, dt: float) -> void:
-	var fwd := Defs.dir_of(rotation.y)
-	var half := _hull_size().z * 0.5
-	if _kt_back:
-		_kt_d += absf(speed) * dt
-		if absf(err) < 0.7 or _kt_d > _ground_turn_radius() * 1.3 or not world.nav.can_step(position, position - fwd * (half + 0.5), true, is_tracked()):
-			_kt_back = false
-			_kt_d = 0.0
-			_stuck_t = 0.0  # (each leg of a turn is the turn going on, not stuck)
-	elif absf(err) < 0.8:
-		_plan = "fwd"
-	elif not world.nav.can_step(position, position + fwd * (half + 0.5), true, is_tracked()):
-		_kt_legs += 1
-		if _kt_legs > 4:
-			_plan = "rev"
-		else:
-			world.stat("veh_kturn_leg")
-			_kt_back = true
-			_kt_d = 0.0
-			_stuck_t = 0.0
-
-
-## How tight it can turn (m): a wheeled vehicle on full lock; a tracked
-## one turns on the spot, but at speed takes a bend at a few metres.
-func _ground_turn_radius() -> float:
-	if is_tracked():
-		return 2.5
-	return _wheelbase() / tan(_max_steer())
-
-
-## Whether it has room to come round `angle` radians (towards `hand`: + to
-## port) in one forward sweep on full lock.
-func _sweep_clear(hand: float, angle: float) -> bool:
-	var r := _ground_turn_radius()
-	var yaw := rotation.y
-	var p := position
-	var gone_t := 0.0
-	while gone_t < angle:
-		var step := minf(1.0 / r, angle - gone_t)
-		yaw += hand * step
-		var q := p + Defs.dir_of(yaw) * step * r
-		if not world.nav.can_step(p, q, true, is_tracked()):
-			return false
-		p = q
-		gone_t += step
-	return true
-
-
-## How far along the route there is still to go.
-func _route_left(pts: PackedVector3Array, i: int) -> float:
-	var l := 0.0
-	var p := Defs.flat(position)
-	for j in range(i, pts.size()):
-		l += p.distance_to(Defs.flat(pts[j]))
-		p = Defs.flat(pts[j])
-	return l
-
-
-## The route with its corners rounded to the arc it can drive (a little
-## wider than its tightest turn), wherever that arc is clear: a driver
-## starts his turn before the corner and comes out of it on the new line,
-## rather than drive to the corner, stop the turn short and swing wide. A
-## corner with no room for the arc (or a hairpin) stays a corner, where it
-## slows and turns as it can.
-func _fillet(pts: PackedVector3Array) -> PackedVector3Array:
-	if pts.size() < 2 or is_boat():
-		return pts
-	var r := _ground_turn_radius() * 1.1
-	var tracks := is_tracked()
-	var out := PackedVector3Array()
-	var a := Defs.flat(position)
-	for k in pts.size():
-		var b := Defs.flat(pts[k])
-		if k == pts.size() - 1:
-			out.append(pts[k])
-			break
-		var c := Defs.flat(pts[k + 1])
-		var lab := a.distance_to(b)
-		var lbc := b.distance_to(c)
-		var keep := true
-		if lab > 0.5 and lbc > 0.5:
-			var u1 := (b - a) / lab
-			var u2 := (c - b) / lbc
-			var th := acos(clampf(u1.dot(u2), -1.0, 1.0))
-			if th > 0.2 and th < 2.6:
-				var tn := tan(th * 0.5)
-				var rr := minf(r, 0.45 * minf(lab, lbc) / tn)
-				if rr >= r * 0.6:
-					var p1 := b - u1 * rr * tn
-					var p2 := b + u2 * rr * tn
-					var cen := b + (u2 - u1).normalized() * (rr / cos(th * 0.5))
-					var a1 := atan2(p1.z - cen.z, p1.x - cen.x)
-					var sweep := wrapf(atan2(p2.z - cen.z, p2.x - cen.x) - a1, -PI, PI)
-					var steps := maxi(2, ceili(absf(sweep) * rr / 2.0))
-					var arc := PackedVector3Array([p1])
-					for s in range(1, steps):
-						var ang := a1 + sweep * float(s) / steps
-						arc.append(cen + Vector3(cos(ang), 0.0, sin(ang)) * rr)
-					arc.append(p2)
-					var clear := true
-					for j in range(1, arc.size()):
-						if not world.nav.can_step(arc[j - 1], arc[j], true, tracks):
-							clear = false
-							break
-					if clear:
-						out.append_array(arc)
-						keep = false
-		if keep:
-			out.append(pts[k])
-		a = b
-	return out
-
-
-## The furthest point along the route, short of ld, it can drive straight
-## at. Rounding a building or the shoulder of a hill, the point well down the
-## road is round the corner: steering for it puts the hull across the
-## corner, where it scrapes along until it's wedged with the route on the far
-## side. A driver steers for the corner first, and turns at it.
-func _clear_lookahead(pts: PackedVector3Array, i: int, ld: float) -> Vector3:
-	var d := ld
-	while d > 2.5:
-		d *= 0.6
-		var p := _lookahead(pts, i, d)
-		if world.nav.can_step(position, p, true, is_tracked()):
-			return p
-	return Defs.flat(pts[i])
-
-
-## A vehicle standing in the way, or coming the other way, is driven round:
-## the point it steers for moves off to the side - right of an oncoming one,
-## the roomier side of a standing one - far enough to clear it, and it slows
-## while it passes.
-func _avoid(la: Vector3, fwd: Vector3) -> Vector3:
-	_avoid_cap = INF
-	var side := fwd.cross(Vector3.UP)  # (to the right)
-	var me := _hull_size()
-	var look := 8.0 + absf(speed) * 1.5
-	var best := INF
-	var out := la
-	for v in world.vehicles_near(position + fwd * look * 0.5, look):
-		if v == self or v.gone or v.is_air() or (v.position.y - world.ground_y(v.position)) > 1.0:
-			continue
-		var rel := Defs.flat(v.position - position)
-		var ahead := rel.dot(fwd)
-		if ahead <= 0.5 or ahead > look or ahead > best:
-			continue
-		var standing: bool = absf(v.speed) < 0.8
-		if not standing and Defs.dir_of(v.rotation.y).dot(fwd) > 0.3:
-			continue  # going our way: followed instead
-		var lat := rel.dot(side)
-		var clear: float = (me.x + v._hull_size().x) * 0.5 + 1.0
-		if absf(lat) > clear:
-			continue
-		var go := 1.0
-		if standing:
-			go = -signf(lat) if absf(lat) > 0.3 else 1.0
-			var past := position + fwd * ahead + side * go * clear
-			# (a boat's room is open water - which is no way at all for anything on wheels)
-			if (not world.nav.boat_ok(past)) if is_boat() else world.nav.vkind_at(past, is_tracked()) == Nav.SOLID:
-				go = -go
-			_avoid_cap = 3.0
-		best = ahead
-		out = Defs.flat(position) + fwd * maxf(ahead, 4.0) + side * (lat + go * clear)
-	return out
-
-
-## Drives along pts from index i (see above); returns the index it has got to,
-## pts.size() once it's there.
-func _follow(pts: PackedVector3Array, i: int, dt: float, vmax: float, may_reverse := true, lane := 0.0) -> int:
-	var n := pts.size()
-	var h: Array = _handling()
-	if i >= n:
-		_coast(dt)
-		return i
-	# past the points it has reached (or driven by)
-	while i < n - 1:
-		var pi := Defs.flat(pts[i])
-		var seg := Defs.flat(pts[i + 1]) - pi
-		if Defs.flat(position).distance_to(pi) < 2.5:
-			i += 1
-		elif seg.length() > 0.01 and (Defs.flat(position) - pi).dot(seg) > 0.0 and world.nav.can_step(position, pts[i + 1], true, is_tracked()):
-			# (by it, and the next is in plain view: drifted wide at a corner,
-			# the corner is still to be got round, not cut across)
-			i += 1
-		else:
-			break
-	var to_end := Defs.flat(pts[n - 1] - position).length()
-	if i >= n - 1 and to_end < 1.8:
-		_coast(dt)
-		return n if absf(speed) < 0.4 else i
-	if i >= n - 1 and not is_tracked() and not is_boat() and to_end < _ground_turn_radius():
-		# the spot's within its turning circle and off to the side: steering
-		# for it on full lock only circles it for ever. A driver stops where
-		# he is, near enough.
-		var off_end := absf(wrapf(Defs.yaw_of(Defs.flat(pts[n - 1] - position)) - rotation.y - (PI if _rev else 0.0), -PI, PI))
-		if off_end > 1.1:
-			_coast(dt)
-			return n if absf(speed) < 0.4 else i
-	vmax *= world.terrain.speed_mul(position, true, is_tracked())
-	if _foot_mode >= 0:
-		vmax = minf(vmax, Soldier.SPEEDS[_foot_mode] * world.terrain.speed_mul(position, false))
-	# a long vehicle looks further down the road (and doesn't weave at a crawl)
-	var ld0 := maxf(4.0, _wheelbase() * 1.4)
-	var ld := clampf(ld0 + absf(speed) * 0.9, ld0, 16.0)
-	var la := _lookahead(pts, i, ld)
-	if lane != 0.0:
-		# keep to the right-hand side of the road
-		var rd := _lookahead(pts, i, ld + 2.5) - la
-		if rd.length() > 0.1:
-			la += rd.normalized().cross(Vector3.UP) * lane
-	if not world.nav.can_step(position, la, true, is_tracked()):
-		la = _clear_lookahead(pts, i, ld)
-	if may_reverse:
-		# (a route is known by its first two points: a column's grows at the far end)
-		var sig := Vector4(pts[0].x, pts[0].z, pts[mini(1, n - 1)].x, pts[mini(1, n - 1)].z)
-		if sig != _plan_sig:
-			_plan_sig = sig
-			_plan = _plan_turn(pts, i)
-			_kt_back = false
-			_kt_d = 0.0
-			_kt_legs = 0
-	else:
-		_plan = "fwd"
-	_rev = _plan == "rev" or (_plan == "kturn" and _kt_back)
-	if not _rev:
-		la = _avoid(la, Defs.dir_of(rotation.y))
-	var to := la - Defs.flat(position)
-	var err := wrapf(Defs.yaw_of(to) - rotation.y, -PI, PI)
-	if _plan == "rev" and may_reverse and _route_left(pts, i) > 15.0 and approach != VehicleApproach.REV:
-		# backing out of somewhere too tight to turn: turn round as soon as
-		# there's room (looked for once a second)
-		_kt_d += dt
-		if _kt_d > 1.0:
-			_kt_d = 0.0
-			_plan = _plan_turn(pts, i)
-			_kt_back = false
-			_kt_legs = 0
-	if _plan == "kturn":
-		_turn_legs(err, dt)
-	_rev = _plan == "rev" or (_plan == "kturn" and _kt_back)
-	var swing := _plan == "kturn" and _kt_back  # (backing with the nose swinging round)
-	var e := wrapf(err - PI, -PI, PI) if _rev else err  # measured from the way it's travelling
-	# the arc that runs through the point it's steering for - but a point
-	# abaft the beam is steered for as hard as one abeam: sin(e) dwindles
-	# back to nothing as it comes round dead astern, and a driver (or a
-	# coxswain) with where he's going right behind him puts the wheel over
-	# and comes round, rather than keep on away from it
-	var kappa := 2.0 * (sin(e) if absf(e) < PI * 0.5 else signf(e)) / maxf(to.length(), 1.0)
-	var v_t: float = vmax * (float(h[3]) if _rev else 1.0)
-	# slow for the bend ahead, and to stop where it's going
-	var far := _lookahead(pts, i, 18.0) - Defs.flat(position)
-	var bend := absf(wrapf(Defs.yaw_of(far) - rotation.y - (PI if _rev else 0.0), -PI, PI))
-	var k_ahead := maxf(absf(kappa), 2.0 * sin(minf(bend, PI * 0.5)) / 18.0)
-	v_t = minf(v_t, sqrt(float(h[2]) / maxf(k_ahead, 0.0005)))
-	v_t = minf(v_t, sqrt(2.0 * float(h[1]) * maxf(0.0, to_end - 1.5)) + 0.3)
-	var pivot := false
-	if is_tracked():
-		# skid steer: pivot on the spot for a sharp turn, wider turns at speed
-		if absf(e) > 0.9:
-			pivot = true
-			v_t = minf(v_t, 0.8)
-		var ymax: float = float(motion_profile().hull_turn) * (1.0 - 0.45 * clampf(absf(speed) / maxf(vmax, 0.1), 0.0, 1.0))
-		var turn := clampf(signf(e) * float(motion_profile().hull_turn) * 0.75 if pivot else kappa * absf(speed), -ymax, ymax)
-		yaw_rate = move_toward(yaw_rate, turn, float(motion_profile().hull_accel) * dt)
-	else:
-		# steered wheels: no tighter than full lock; slow right down for a hairpin
-		var wb := _wheelbase()
-		var kmax := tan(_max_steer()) / wb
-		if absf(e) > 1.0:
-			# the road doubles back: round on full lock, as fast as the tyres hold it
-			v_t = minf(v_t, sqrt(float(h[2]) / kmax))
-		var turn := clampf(kappa, -kmax, kmax) * absf(speed)
-		if swing:
-			# backing on full lock the way that brings the nose round to it
-			turn = signf(err) * kmax * absf(speed)
-			v_t = minf(v_t, 2.5)
-		yaw_rate = move_toward(yaw_rate, turn, float(motion_profile().hull_accel) * dt)
-		# A wheeled hull cannot pivot as its speed crosses zero.
-		yaw_rate = clampf(yaw_rate, -kmax * absf(speed), kmax * absf(speed))
-	if not _rev:
-		v_t = minf(minf(v_t, minf(_avoid_cap, _col_cap)), _traffic_limit(Defs.dir_of(rotation.y), v_t))
-	var want := -v_t if _rev else v_t
-	var rate: float = float(h[0]) if absf(want) > absf(speed) and signf(want) == signf(speed + want * 0.001) else float(h[1])
-	speed = move_toward(speed, want, rate * dt)
-	rotation.y += yaw_rate * dt
-	hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
-	return i
-
-
-## Rolling to a stop where it is.
-func _coast(dt: float) -> void:
-	speed = move_toward(speed, 0.0, float(_handling()[1]) * dt)
-	# (unless the hull is pivoting to a facing: _face drives the turn, and
-	# bleeding it off here first held it to a creep of a degree a second)
-	if not (face_yaw != INF and is_tracked() and not track_broken and absf(wrapf(face_yaw - rotation.y, -PI, PI)) >= 0.12):
-		yaw_rate = move_toward(yaw_rate, 0.0, 2.0 * dt)
-	hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
-
-
-func _drive(dt: float) -> void:
-	if col_head != null:
-		_column_tick()
-	if _route_retry_t > 0.0 and path.is_empty() and not path_pending and not track_broken:
-		_route_retry_t -= dt
-		if _route_retry_t <= 0.0:
-			_request_ground_path(path_destination, 0.5)
-	if track_broken or path_i >= path.size() or brain_hold:
-		_coast(dt)
-		_stuck_t = 0.0
-		_face(dt)
-		return
-	# attack-move: halt for steady shots - but close in on men dug into a trench,
-	# whom a round from range just bursts over
-	var halt := 65.0 if vdef.cannon else 50.0
-	if _target_ok() and target is Soldier and world.terrain.in_trench(target.position) and hp > max_hp * 0.45:
-		halt = 32.0
-	if assault and _target_ok() and Defs.flat(target.position - position).length() < halt:
-		_coast(dt)
-		_stuck_t = 0.0
-		_face(dt)
-		return
-	# watchdog: hung up on something -> back off, turn, and plan again
-	_stuck_t += dt
-	if _unstick_t > 0.0:
-		_unstick_t -= dt
-		speed = move_toward(speed, 2.6 * _unstick_way, 8.0 * dt)
-		yaw_rate = move_toward(yaw_rate, _unstick_dir * float(motion_profile().hull_turn) * 0.5, float(motion_profile().hull_accel) * dt)
-		if not is_tracked():
-			var limit := absf(speed) * tan(_max_steer()) / _wheelbase()
-			yaw_rate = clampf(yaw_rate, -limit, limit)
-		rotation.y += yaw_rate * dt
-		velocity = Defs.dir_of(rotation.y) * speed
-		var bp := position + velocity * dt
-		if world.nav.can_step(position, bp, true, is_tracked()):
-			position = bp
-		if _unstick_t <= 0.0:
-			_request_ground_path(path[path.size() - 1], 0.0)
-			path_i = 0
-			_stuck_t = 0.0
-			_stuck_p = position
-		return
-	var circling := _no_progress(path_i, path[mini(path_i, path.size() - 1)], dt)
-	if _stuck_t > 3.0 or circling:
-		# (a tank pivoting on the spot is going somewhere, if not anywhere yet)
-		if circling or Defs.flat(position - _stuck_p).length() < 1.2 and absf(wrapf(rotation.y - _stuck_yaw, -PI, PI)) < 0.5:
-			world.stat("veh_unstick")
-			_note_stuck()
-			_unstick_t = 1.6
-			# Backing off, the driver swings the nose round towards where the
-			# route goes on (the first leg of a three-point turn), not
-			# whichever way: the other way only wedges it again further round.
-			# If the last try got it nowhere (that way is blocked too), the
-			# other way.
-			var on := Defs.flat(path[mini(path_i, path.size() - 1)] - position)
-			var off := wrapf(Defs.yaw_of(on) - rotation.y, -PI, PI) if on.length() > 0.5 else 0.0
-			if Defs.flat(position - _unstick_from).length() < 0.5:
-				_unstick_dir = -_unstick_dir
-			elif absf(off) > 0.15:
-				_unstick_dir = signf(off)
-			else:
-				_unstick_dir = 1.0 if world.rng.randf() < 0.5 else -1.0
-			_unstick_from = position
-			# (backing in, hung up, it pulls forward out of it: backing off
-			# further only presses it harder into what it's backed against)
-			_unstick_way = 1.0 if _rev else -1.0
-		_stuck_t = 0.0
-		_stuck_p = position
-		_stuck_yaw = rotation.y
-	path_i = _follow(path, path_i, dt, float(vdef.speed))
-	# shove soldiers out of the way
-	var front := position + Defs.dir_of(rotation.y) * 2.5
-	for s in world.soldiers_near(front, 2.6):
-		if s.life == Soldier.Life.HIDDEN or s.flinging:
-			continue
-		var push := Defs.flat(s.position - position)
-		var side := Defs.dir_of(rotation.y).cross(Vector3.UP)
-		var dir := side if push.dot(side) > 0.0 else -side
-		var np: Vector3 = s.position + dir * 3.0 * dt
-		if world.nav.walkable(np):
-			s.position = np
-
-
-## Standing still: a tracked hull turns on the spot to put its front plate
-## (the thickest armour) towards the threat the crew's watching (see VehicleBrain).
-func _face(dt: float) -> void:
-	if face_yaw == INF or track_broken or not is_tracked() or absf(speed) > 0.5:
-		return
-	var e := wrapf(face_yaw - rotation.y, -PI, PI)
-	if absf(e) < 0.12:
-		return
-	var next := VehicleMotion.slew(rotation.y, yaw_rate, face_yaw,
-		float(motion_profile().hull_turn) * 0.6, float(motion_profile().hull_accel), dt)
-	var step := wrapf(next.x - rotation.y, -PI, PI)
-	yaw_rate = next.y
-	rotation.y += step
-	if base() != "tank":
-		turret_yaw -= step  # tanks stabilize across every driving manoeuvre in sim()
-
-
-## The watchdogs' last resort. A route keeps a vehicle's middle a pad's width
-## off a building, and a long hull swung across a corner can still touch it:
-## backing off and planning again finds the same way past, and it touches
-## again. The third time in one spot, it's let squeeze past the one thing it
-## keeps meeting for a few seconds, as a driver would scrape by, rather than
-## sit there for the rest of the battle.
-func _note_stuck() -> void:
-	if _stuck_at != Vector3.INF and Defs.flat(position - _stuck_at).length() < 4.0:
-		_stuck_n += 1
-	else:
-		_stuck_n = 1
-		_stuck_at = position
-	if _stuck_n >= 3 and hull.last_block != 0:
-		hull.squeeze_past()
-		_stuck_n = 0
-		world.stat("veh_squeeze")
 
 
 func _scan() -> void:
@@ -2615,7 +2094,7 @@ func _passage_speed(pts: PackedVector3Array, i: int) -> float:
 	var d := 16.0
 	var far := speed * speed / (2.0 * stop) + 16.0
 	while d < far * 1.5 and d <= 128.0:
-		var bend := absf(wrapf(Defs.yaw_of(_lookahead(pts, i, d) - me) - heading, -PI, PI))
+		var bend := absf(wrapf(Defs.yaw_of(driver.lookahead(pts, i, d) - me) - heading, -PI, PI))
 		# (the curve through it from here - round hard over for one abaft her beam)
 		var kappa := 1.0 / _turn_radius() if bend > PI * 0.5 else 2.0 * sin(bend) / d
 		var v_bend := sqrt(float(k[5]) / maxf(kappa, 0.0005))
@@ -2644,7 +2123,7 @@ func _under_way(dt: float, cap := INF) -> int:
 	var to_end := me.distance_to(Defs.flat(pts[n - 1]))
 	if i >= n - 1 and to_end < reach and Defs.flat(velocity).length() < 0.6:
 		return n
-	var la := _lookahead(pts, i, _boat_ld())
+	var la := driver.lookahead(pts, i, _boat_ld())
 	if not world.nav.boat_line(position, la):
 		la = Defs.flat(pts[i])  # (where her route rounds a point of land she doesn't cut the corner over it)
 	# close behind her she backs into it, rather than come about for it
@@ -2658,8 +2137,8 @@ func _under_way(dt: float, cap := INF) -> int:
 	if _rev:
 		want = -minf(want, float(vdef.speed) * 0.3)
 	else:
-		la = _avoid(la, fwd)
-		want = minf(minf(minf(want, cap), _avoid_cap), _traffic_limit(fwd, want))
+		la = driver.avoid(la, fwd)
+		want = minf(minf(minf(want, cap), _avoid_cap), driver.traffic_limit(fwd, want))
 	_con(dt, la, want)
 	return i
 
@@ -2797,14 +2276,14 @@ func _rejoin() -> void:
 ## water. With the shore in the way of coming round that side, the coxswain
 ## brings her round the other way, out to sea, if that way's clear.
 func _choose_about() -> void:
-	var err := wrapf(Defs.yaw_of(_lookahead(path, path_i, _boat_ld()) - Defs.flat(position)) - rotation.y, -PI, PI)
+	var err := wrapf(Defs.yaw_of(driver.lookahead(path, path_i, _boat_ld()) - Defs.flat(position)) - rotation.y, -PI, PI)
 	# (close behind her she backs into it instead: see _under_way)
 	if absf(err) < PI * 0.5 or _rev or (absf(err) > 2.1 and Defs.flat(path[path.size() - 1] - position).length() < _back_in()):
 		_about = 0.0
 	elif _about == 0.0:
 		# round towards her course a few turning circles on - not the point
 		# she's just missed, which may lie dead astern and either way round
-		var course := _lookahead(path, path_i, _turn_radius() * 3.0)
+		var course := driver.lookahead(path, path_i, _turn_radius() * 3.0)
 		var ce := wrapf(Defs.yaw_of(course - Defs.flat(position)) - rotation.y, -PI, PI)
 		var s := signf(ce) if absf(ce) < 3.0 else signf(err)
 		_about = s
@@ -2876,7 +2355,7 @@ func _back_off(dt: float) -> void:
 	var r := _turn_radius()
 	var aim := 0.0
 	if not path.is_empty():
-		aim = wrapf(Defs.yaw_of(_lookahead(path, 0, r * 2.0) - Defs.flat(position)) - rotation.y, -PI, PI)
+		aim = wrapf(Defs.yaw_of(driver.lookahead(path, 0, r * 2.0) - Defs.flat(position)) - rotation.y, -PI, PI)
 	var backed := Defs.flat(position - _astern_from).length()
 	if backed > r * 1.5 or (backed > maxf(3.0, r * 0.3) and absf(aim) < 0.7) or _astern_t <= 0.0:
 		_astern_stop = true
@@ -3387,7 +2866,7 @@ func _truck_tick(dt: float) -> void:
 		hull.move_by(Defs.dir_of(rotation.y) * speed, dt)
 		return
 	_truck_watch(dt)
-	route_i = _follow(route, route_i, dt, float(vdef.speed))
+	route_i = driver.follow(route, route_i, dt, float(vdef.speed))
 
 
 ## The lorry's watchdog. Its road was laid when the FOB went up; since then a
@@ -3415,7 +2894,7 @@ func _truck_watch(dt: float) -> void:
 		world.stat("truck_pulled_up")
 		return
 	world.stat("truck_unstick")
-	_note_stuck()
+	driver.note_stuck()
 	_unstick_t = 1.2
 	if not _reroute_truck():
 		# no way through at all (a wreck across a lane between walls): the
