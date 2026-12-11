@@ -2910,10 +2910,10 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(team)
 	b.put_u8(int(clampf(cap_prog, 0.0, 100.0)))
 	b.put_8(cap_team)
-	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
+	var private: bool = world.replication.writing_view >= 0 and world.replication.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
 	# (64: rigged to blow by the side this goes to, and only that side)
-	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.replication.writing_view < 0 or world.replication.writing_view == charge_team)
 	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
