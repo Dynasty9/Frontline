@@ -3358,7 +3358,7 @@ Delta 1 - take objective, D4. Wilco.").
   its way. The squads' symbols carry an XO tab, and the order of battle and squad card read "XO HOLD Â· DEF E5".
 - The intents are commands like any other (`delegate` and `take_back` through `World.execute_cmd`), so a client
   delegates exactly as the host does; each side's intents reach its players in the team summary.
-- **An AI ally answers your pings** (`CommanderAI.answer_ping`): with an AI commander on your side, an "attack here"
+- **An AI ally answers your pings** (`CommanderPings.answer`): with an AI commander on your side, an "attack here"
   or "enemy spotted" ping gets up to two of its free squads (not a garrison, nor one already in an attack)
   sent in, two as a deliberate attack; "defend here" gets them dug in there; "need support" sends them to you.
   It says who's coming on the net, or that nobody is free; the squads go back to the company after a few minutes.

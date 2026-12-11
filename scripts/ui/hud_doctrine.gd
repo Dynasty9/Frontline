@@ -171,8 +171,7 @@ func _panel_rect() -> Rect2:
 
 
 func _draw() -> void:
-	var w := hud.world
-	var lt := w.local_team
+	var lt := hud.world.local_team
 	if lt < 0:
 		return
 	_layout(lt)
@@ -180,13 +179,24 @@ func _draw() -> void:
 	var pr := _panel_rect()
 	draw_rect(pr, UiKit.fa(UiKit.INK, 0.9))
 	UiKit.ticks(self, pr, UiKit.RULE2, UiKit.TICK_ARM, 0.0)
+	var have: Array = hud.world.team_info[lt].get("up", [])
+	var kl := _draw_head(pr, lt, have)
+	_draw_lanes(pr, have)
+	_draw_links(have)
+	for k: Variant in _rects:
+		_node(String(k), _rects[k], lt, have)
+	_draw_foot(pr, kl)
+
+
+## The head: the word, the side, what there is to spend, the posts at work,
+## and the key that closes it. Returns that key's label.
+func _draw_head(pr: Rect2, lt: int, have: Array) -> String:
+	var w := hud.world
 	var x0 := pr.position.x + 20.0
 	var y0 := pr.position.y + 26.0
-	# the head: the word, the side, what there is to spend, the posts at work
 	var hx := x0 + UiKit.caps_at(self, Vector2(x0, y0), "Doctrine", 17, UiKit.TEXT)
 	hx += 12.0 + UiKit.caps_at(self, Vector2(hx + 12.0, y0), Defs.TEAM_NAMES[lt], 11, Defs.TEAM_COLORS[lt].lightened(0.35))
 	var info: Dictionary = w.team_info[lt]
-	var have: Array = info.get("up", [])
 	var total := 0
 	var done := 0
 	for k: Variant in Defs.UPGRADES:
@@ -212,7 +222,13 @@ func _draw() -> void:
 		rx -= kw + 12.0
 	UiKit.mono_at(self, Vector2(rx - UiKit.mono_w(right, 11), y0), right, 11, UiKit.DIM if posts > 0 else UiKit.WARN)
 	UiKit.rule(self, Vector2(x0, y0 + 12.5), Vector2(pr.end.x - 20.0, y0 + 12.5))
-	# the lanes
+	return kl
+
+
+## The lanes, one a branch: its name and how much of it is done; and where
+## each step's box goes (_rects).
+func _draw_lanes(pr: Rect2, have: Array) -> void:
+	var x0 := pr.position.x + 20.0
 	_rects.clear()
 	var y := pr.position.y + HEAD_H
 	var lane_y := []
@@ -238,7 +254,10 @@ func _draw() -> void:
 		var nx := x0 + LANE_W + int(pl[1]) * (NODE_W + COL_GAP)
 		var ny: float = float(lane_y[int(pl[0])]) + int(pl[2]) * (NODE_H + ROW_GAP)
 		_rects[k] = Rect2(nx, ny, NODE_W, NODE_H)
-	# what each step needs, as rules from its right edge to the next one's left
+
+
+## What each step needs, as rules from its right edge to the next one's left.
+func _draw_links(have: Array) -> void:
 	for k: Variant in _rects:
 		for rq: Variant in Defs.requires_of(k):
 			if not _rects.has(rq):
@@ -252,9 +271,11 @@ func _draw() -> void:
 			var col := UiKit.fa(UiKit.ACCENT, 0.7) if lit else UiKit.RULE2
 			draw_polyline(PackedVector2Array([p0, Vector2(mx, p0.y), Vector2(mx, p1.y), p1]), col, 1.0)
 			draw_rect(Rect2(p1 - Vector2(3, 2), Vector2(3, 4)), col)
-	for k: Variant in _rects:
-		_node(String(k), _rects[k], lt, have)
-	# the foot: the step under the hand, in full; else how to read the tree
+
+
+## The foot: the step under the hand, in full; else how to read the tree.
+func _draw_foot(pr: Rect2, kl: String) -> void:
+	var x0 := pr.position.x + 20.0
 	var fy := pr.end.y - FOOT_H + 18.0
 	UiKit.rule(self, Vector2(x0, fy - 12.5), Vector2(pr.end.x - 20.0, fy - 12.5))
 	if _flash_t > 0.0:
