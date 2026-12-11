@@ -2752,7 +2752,7 @@ func _uav_tick(dt: float) -> void:
 func _fire_cannon() -> void:
 	var from := barrel_tip()
 	var aim := target.center_point()
-	if target is Soldier and world.terrain.in_trench(target.position) and not world.terrain.in_trench(position) and not world.trench_enfiladed(target.position, from):
+	if target is Soldier and world.terrain.in_trench(target.position) and not world.terrain.in_trench(position) and not TrenchSpots.trench_enfiladed(world, target.position, from):
 		# a flat-trajectory round can't drop into a trench: it bursts on the lip
 		# in front of the man, unless we're looking straight down the bay
 		var to := Defs.flat(target.position - from).normalized()

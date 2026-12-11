@@ -890,10 +890,10 @@ func _cross_river(sqs: Array, goal: Vector3) -> void:
 			var p := front.position + Defs.dir_of(k * TAU / 24.0) * r
 			if world.terrain.base[world.terrain.idx_of(p)] != TerrainMap.WATER:
 				continue  # (from the deep water out: a span from the shallows runs along the bank)
-			var y := world.field_bridge_yaw(p)
+			var y := BuildSites.field_bridge_yaw(world, p)
 			if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
 				continue
-			var sp := world.field_bridge_span(p, y)
+			var sp := BuildSites.field_bridge_span(world, p, y)
 			var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
 			if score < best_score:
 				best_score = score
@@ -1229,7 +1229,7 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 				cands.append(st)
 		_shuffle(cands)
 		for st: Variant in cands:
-			var spot: Dictionary = world.trench_mount_spot(st.position, Defs.yaw_of(fwd))
+			var spot: Dictionary = TrenchSpots.trench_mount_spot(world, st.position, Defs.yaw_of(fwd))
 			if spot.is_empty():
 				continue
 			var taken := false
