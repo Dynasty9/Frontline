@@ -57,8 +57,5 @@
   },
   "tests/unit/wet_lights.gd": {
     "unparsed": 1
-  },
-  "tools/showcase/building-surfaces.gd": {
-    "unparsed": 1
   }
 }
