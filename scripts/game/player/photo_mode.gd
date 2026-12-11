@@ -30,6 +30,12 @@ const MAX_RISE := 260.0  # ...and no further up than this
 const MAP_MARGIN := 120.0  # how far past the map's edge it may wander
 const PITCH_LIMIT := 85.0  # degrees up or down
 const ROLL_LIMIT := 45.0  # degrees either way
+# What entering saves and leaving puts back, besides the camera itself: the
+# environment's grade, the post pass's lens effects, the depth of field.
+const ADJUST_PROPS: Array[StringName] = [&"adjustment_enabled", &"adjustment_brightness", &"adjustment_contrast", &"adjustment_saturation"]
+const POST_PARAMS: Array[StringName] = [&"vignette", &"grain", &"tint"]
+const DOF_PROPS: Array[StringName] = [&"dof_blur_far_enabled", &"dof_blur_far_distance", &"dof_blur_far_transition", &"dof_blur_near_enabled",
+	&"dof_blur_near_distance", &"dof_blur_near_transition", &"dof_blur_amount"]
 const ROLL_RATE := 35.0  # degrees a second
 const LOOK_RATE := 0.0032  # radians a pixel of mouse, at a 50 degree lens (finer zoomed in)
 const NEAR := 0.1  # the lens goes close: grass and a rifle a pace off stay drawn
@@ -134,11 +140,10 @@ func enter() -> bool:
 	_saved = {
 		"cam": cam.transform, "fov": cam.fov, "near": cam.near, "h": cam.h_offset, "v": cam.v_offset,
 		"mood": a.mood, "battle_mood": world.mood, "exposure": a.env.tonemap_exposure,
-		"adjust": [a.env.adjustment_enabled, a.env.adjustment_brightness, a.env.adjustment_contrast, a.env.adjustment_saturation],
+		"adjust": ADJUST_PROPS.map(func(k: StringName) -> Variant: return a.env.get(k)),
 		"post": a.post_layer.visible,
-		"shader": [post.get_shader_parameter("vignette"), post.get_shader_parameter("grain"), post.get_shader_parameter("tint")],
-		"dof": [ca.dof_blur_far_enabled, ca.dof_blur_far_distance, ca.dof_blur_far_transition, ca.dof_blur_near_enabled,
-			ca.dof_blur_near_distance, ca.dof_blur_near_transition, ca.dof_blur_amount],
+		"shader": POST_PARAMS.map(func(k: StringName) -> Variant: return post.get_shader_parameter(k)),
+		"dof": DOF_PROPS.map(func(k: StringName) -> Variant: return ca.get(k)),
 		"fog": world.fog.hidden if world.fog else false,
 		"hud": world.hud.visible if world.hud else false,
 		"director": world.director.active if world.director else false,
@@ -227,24 +232,14 @@ func exit() -> void:
 		if a.mood != back:
 			a.apply_mood(back)
 		a.env.tonemap_exposure = float(_saved.exposure)
-		a.env.adjustment_enabled = bool(_saved.adjust[0])
-		a.env.adjustment_brightness = float(_saved.adjust[1])
-		a.env.adjustment_contrast = float(_saved.adjust[2])
-		a.env.adjustment_saturation = float(_saved.adjust[3])
 		a.post_layer.visible = bool(_saved.post)
 		var post := a.post_rect.material as ShaderMaterial
-		post.set_shader_parameter("vignette", _saved.shader[0])
-		post.set_shader_parameter("grain", _saved.shader[1])
-		post.set_shader_parameter("tint", _saved.shader[2])
-		var ca := a.cam_attr
-		var d2: Array = _saved.dof
-		ca.dof_blur_far_enabled = bool(d2[0])
-		ca.dof_blur_far_distance = float(d2[1])
-		ca.dof_blur_far_transition = float(d2[2])
-		ca.dof_blur_near_enabled = bool(d2[3])
-		ca.dof_blur_near_distance = float(d2[4])
-		ca.dof_blur_near_transition = float(d2[5])
-		ca.dof_blur_amount = float(d2[6])
+		for i in ADJUST_PROPS.size():
+			a.env.set(ADJUST_PROPS[i], _saved.adjust[i])
+		for i in POST_PARAMS.size():
+			post.set_shader_parameter(POST_PARAMS[i], _saved.shader[i])
+		for i in DOF_PROPS.size():
+			a.cam_attr.set(DOF_PROPS[i], _saved.dof[i])
 		a.look_override = _saved.look_override
 		a._apply_cinematic()
 	if not _compatibility():
