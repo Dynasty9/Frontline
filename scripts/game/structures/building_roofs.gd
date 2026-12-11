@@ -220,7 +220,7 @@ static func _half_tube(r0: float, r1: float, ln: float, segs: int) -> ArrayMesh:
 		for j: int in [0, 1, 2, 0, 2, 3]:
 			st.set_normal(nrm[j])
 			st.add_vertex(quad[j])
-	var m := Mats.commit(st)  # (its arrays kept: merged without a readback)
+	var m := MeshArrays.commit(st)  # (its arrays kept: merged without a readback)
 	_tubes[key] = m
 	return m
 

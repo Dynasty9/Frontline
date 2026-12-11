@@ -312,7 +312,7 @@ static func _crown(length: float, width: float, col: Color, layout: int) -> Arra
 	arrays[Mesh.ARRAY_COLOR] = c
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 

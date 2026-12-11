@@ -327,7 +327,7 @@ static func _log() -> ArrayMesh:
 	_limb(st, rng, Vector3(-0.12, 0.1, 0.1), Vector3(0.02, 0.5, 0.55), 0.2, 0.12)
 	_limb(st, rng, Vector3(0.22, 0.05, -0.1), Vector3(0.36, 0.4, -0.42), 0.16, 0.1)
 	st.generate_normals()
-	return Mats.commit(st)
+	return MeshArrays.commit(st)
 
 
 ## A tangle of wrack a unit across, as the tide drops it: straps of weed
@@ -346,7 +346,7 @@ static func _tangle() -> ArrayMesh:
 		_strap(st, rng, Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.1), a, rng.randf_range(0.34, 0.55) if long else rng.randf_range(0.12, 0.3),
 			rng.randf_range(0.06, 0.11), frond % 3 == 0)
 	st.generate_normals()
-	return Mats.commit(st)
+	return MeshArrays.commit(st)
 
 
 ## One strap of weed from p along heading a: a ribbon that wanders, humps
@@ -435,7 +435,7 @@ static func _pad() -> ArrayMesh:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(v.x, v.z))
 			st.add_vertex(v)
-	return Mats.commit(st)
+	return MeshArrays.commit(st)
 
 
 ## A water lily's flower a unit across: two whorls of pointed petals cupped
@@ -461,7 +461,7 @@ static func _flower() -> ArrayMesh:
 				st.set_normal((Vector3.UP + out * 0.5).normalized())
 				st.set_uv(Vector2(5.0, up[index]))
 				st.add_vertex(points[index])
-	return Mats.commit(st)
+	return MeshArrays.commit(st)
 
 
 static var LILY_SHADER: String = preload("res://scripts/shaders/waterside/lily_shader.gdshaderinc").code

@@ -75,7 +75,7 @@ static func _headlamp_reflector() -> ArrayMesh:
 				var angle := TAU * (segment + corner.y) / 16.0
 				surface.add_vertex(Vector3(cos(angle) * r, 0.09 + 0.13 * r * r, sin(angle) * r))
 	surface.generate_normals()
-	_lamp_reflector = Mats.commit(surface)
+	_lamp_reflector = MeshArrays.commit(surface)
 	return _lamp_reflector
 
 
@@ -582,7 +582,7 @@ static func _mirror_glass(size: Vector2) -> ArrayMesh:
 				surface.set_uv(uv)
 				surface.add_vertex(Vector3(xy.x * size.x / 2, xy.y * size.y / 2, minf(size.x, size.y) * 0.035 * (1 - xy.x * xy.x) * (1 - xy.y * xy.y)))
 	surface.generate_normals()
-	var mesh := Mats.commit(surface)
+	var mesh := MeshArrays.commit(surface)
 	_mirror_faces[size] = mesh
 	return mesh
 

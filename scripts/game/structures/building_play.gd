@@ -72,12 +72,12 @@ class Geo:
 	var cols := PackedColorArray()
 	## Made of shaded() triangles alone: its colours and its normals (all
 	## straight up) are given as the renderer stores them, so merging it
-	## needn't convert them corner by corner (Mats.keep_arrays).
+	## needn't convert them corner by corner (MeshArrays.keep_arrays).
 	var stored := false
-	static var _up := Mats.stored_normal(Vector3.UP)  # (straight up, as the renderer stores it)
+	static var _up := MeshArrays.stored_normal(Vector3.UP)  # (straight up, as the renderer stores it)
 
 	## A triangle facing up whose corners carry their own colours (each
-	## from Mats.stored_color).
+	## from MeshArrays.stored_color).
 	func shaded(a: Vector3, b: Vector3, d: Vector3, ca: Color, cb: Color, cd: Color) -> void:
 		stored = true
 		var flip := (b - a).cross(d - a).y > 0.0
@@ -323,7 +323,7 @@ class Geo:
 			arrays[Mesh.ARRAY_COLOR] = cols
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(m, arrays, stored)
+		MeshArrays.keep_arrays(m, arrays, stored)
 		return m
 
 
@@ -1433,7 +1433,7 @@ static func _pour_at(p: Vector2, zone: Color, half: Vector2, wear: PackedFloat32
 	if worn > 0.0:
 		worn *= (0.75 + 0.5 * _vn(p * 1.7 + Vector2(9.0, 3.0))) * (1.0 - 0.65 * fresh)
 	var m := Color(clampf(c.r / 0.7, 0.0, 1.0), clampf(c.g / 0.7, 0.0, 1.0), clampf(c.b / 0.7, 0.0, 1.0), clampf(1.0 - worn, 0.0, 1.0))
-	return Mats.stored_color(m if Mats.per_material else m.srgb_to_linear())
+	return MeshArrays.stored_color(m if Mats.per_material else m.srgb_to_linear())
 
 
 ## How deep the grit and dead leaves lie at `p` on a floor `half` either

@@ -23,7 +23,7 @@ func test_shared_rotors_retain_blade_switches_tandem_pivots_and_matte() -> void:
 			continue
 		profiles += 1
 		var mesh: ArrayMesh = VehicleModels._cache[key]
-		var arrays := Mats._arrays(mesh, 0)
+		var arrays := MeshArrays.of(mesh, 0)
 		for vector: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
 			assert(vector.is_finite() and vector.length() > 0.9)
 	assert(profiles > 10)

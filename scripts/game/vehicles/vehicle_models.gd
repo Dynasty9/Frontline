@@ -825,12 +825,12 @@ static func solid(rings: Array, key: String, smooth := false, bevel := 0.0, beve
 			_tri(st, r[0], r[i], r[i + 1], inside)
 	if smooth:
 		st.generate_normals()
-	# (what st.commit() makes, keeping the arrays: see Mats.keep_arrays)
+	# (what st.commit() makes, keeping the arrays: see MeshArrays.keep_arrays)
 	var arrays := st.commit_to_arrays()
 	var m := ArrayMesh.new()
 	if arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_VERTEX] != null and not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(m, arrays)
+		MeshArrays.keep_arrays(m, arrays)
 	_cache[key] = m
 	return m
 
@@ -925,7 +925,7 @@ static func loft(key: String, bottom: Array, top: Array, y0: float, y1: float, b
 	var mesh := ArrayMesh.new()
 	if arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_VERTEX] != null and not (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		Mats.keep_arrays(mesh, arrays)
+		MeshArrays.keep_arrays(mesh, arrays)
 	_cache[skey] = mesh
 	return mesh
 

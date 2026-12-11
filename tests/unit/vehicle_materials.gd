@@ -31,7 +31,7 @@ func test_all_vehicle_models_use_shared_local_space_surface_maps() -> void:
 		car.root.free()
 	# A non-finite hood vertex destroys texture projection and its normal.
 	var hood: ArrayMesh = VehicleModels._cache["boat_pwc_hood"]
-	var hood_arrays := Mats._arrays(hood, 0)
+	var hood_arrays := MeshArrays.of(hood, 0)
 	for attribute in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
 		for vector: Vector3 in hood_arrays[attribute]:
 			assert(vector.is_finite(), "Water scooter hood must have finite vertices and normals")
@@ -122,7 +122,7 @@ func _audit(node: Node, wreck: bool) -> void:
 				maps[texture.resource_path] = true
 				var wear: Variant = material.get_shader_parameter("surface_paint_wear")
 				if wear != null and float(wear) > 0:
-					var arrays := Mats._arrays(mi.mesh, i)
+					var arrays := MeshArrays.of(mi.mesh, i)
 					assert(arrays[Mesh.ARRAY_TEX_UV] != null, "Baking must preserve body-piece edge coordinates")
 					assert(arrays[Mesh.ARRAY_TEX_UV].size() == arrays[Mesh.ARRAY_VERTEX].size())
 				if wreck:

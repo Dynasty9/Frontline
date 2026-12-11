@@ -124,7 +124,7 @@ static func _crowned(mesh: ArrayMesh) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = ns
 	var result := ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(result, arrays)
+	MeshArrays.keep_arrays(result, arrays)
 	return result
 
 
