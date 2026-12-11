@@ -134,10 +134,7 @@ func _pick_shot() -> void:
 	_subject = null
 	if live.is_empty():
 		# quiet battlefield: drift over a random squad or building
-		var pool := []
-		for s in world.soldiers:
-			if s.life == Soldier.Life.ALIVE and s.visible:
-				pool.append(s)
+		var pool := _seen_soldiers()
 		if pool.is_empty():
 			_target = world.cam.focus_pos
 			return
@@ -145,6 +142,38 @@ func _pick_shot() -> void:
 		_target = Defs.flat(_subject.position)
 		_zoom = randf_range(30.0, 55.0)
 		return
+	_target = Defs.flat(_hottest(live, now))
+	# follow a soldier near the action for a more personal shot
+	var near := []
+	for s: Variant in _seen_soldiers():
+		if Defs.flat(s.position - _target).length() < 18.0:
+			near.append(s)
+	# Missed rounds can land far beyond the fighters. A replay should show
+	# the people fighting, even when the hottest impacts are on empty ground.
+	if near.is_empty() and world.settings.get("replay", false):
+		var closest: Soldier = null
+		var distance := INF
+		for s: Variant in _seen_soldiers():
+			var d: float = s.position.distance_squared_to(_target)
+			if d < distance:
+				distance = d
+				closest = s
+		if closest:
+			near.append(closest)
+	if not near.is_empty() and (world.settings.get("replay", false) or randf() < 0.6):
+		_subject = near[randi() % near.size()]
+		_zoom = randf_range(18.0, 32.0)
+
+
+## The soldiers alive and in view.
+func _seen_soldiers() -> Array:
+	return world.soldiers.filter(func(s: Variant) -> bool: return s.life == Soldier.Life.ALIVE and s.visible)
+
+
+## Where the action is hottest: of up to 60 recent events picked at random,
+## the one with the most (and freshest) others round it, a new place over the
+## one the camera is on.
+func _hottest(live: Array, now: float) -> Vector3:
 	var best := Vector3.ZERO
 	var bs := -1.0
 	for i in mini(live.size(), 60):
@@ -160,25 +189,4 @@ func _pick_shot() -> void:
 		if sc > bs:
 			bs = sc
 			best = c[0]
-	_target = Defs.flat(best)
-	# follow a soldier near the action for a more personal shot
-	var near := []
-	for s in world.soldiers:
-		if s.life == Soldier.Life.ALIVE and s.visible and Defs.flat(s.position - _target).length() < 18.0:
-			near.append(s)
-	# Missed rounds can land far beyond the fighters. A replay should show
-	# the people fighting, even when the hottest impacts are on empty ground.
-	if near.is_empty() and world.settings.get("replay", false):
-		var closest: Soldier = null
-		var distance := INF
-		for s in world.soldiers:
-			if s.life == Soldier.Life.ALIVE and s.visible:
-				var d: float = s.position.distance_squared_to(_target)
-				if d < distance:
-					distance = d
-					closest = s
-		if closest:
-			near.append(closest)
-	if not near.is_empty() and (world.settings.get("replay", false) or randf() < 0.6):
-		_subject = near[randi() % near.size()]
-		_zoom = randf_range(18.0, 32.0)
+	return best
