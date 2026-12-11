@@ -96,7 +96,7 @@ func tick() -> void:
 		if age >= life and is_instance_valid(v[4]):
 			for emitter: GeometryInstance3D in (v[4] as Node3D).get_children():
 				Vfx.set_emitting(emitter, false)
-	for id in views.keys():
+	for id: Variant in views.keys():
 		if not live.has(id):
 			(views[id][0] as Node3D).queue_free()
 			views.erase(id)

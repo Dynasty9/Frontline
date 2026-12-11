@@ -447,7 +447,7 @@ static func populate(w: World) -> void:
 	r.seed = int(w.settings.get("seed", 1)) * 7349 + 101
 	var keep := w.next_eid
 	var n := 0
-	for tn in w.rules.town_list:
+	for tn: Variant in w.rules.town_list:
 		if not is_instance_valid(tn) or tn.gone:
 			continue
 		var c: Vector3 = tn.zone_c if tn.zone_c != Vector3.INF else tn.position

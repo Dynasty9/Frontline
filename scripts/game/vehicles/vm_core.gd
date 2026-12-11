@@ -349,7 +349,7 @@ static func _idler(k: VehicleModels, p: Node3D, pos: Vector3, r: float, w: float
 ## sits on the road wheels, with its guide horns visible in the gaps.
 static func _belt(k: VehicleModels, p: Node3D, x: float, w: float, circles: Array, th := 0.08, rests_on_wheels := false) -> void:
 	var pts := PackedVector2Array()
-	for c in circles:
+	for c: Variant in circles:
 		var cv: Vector3 = c
 		var rr := cv.z + th * 0.5
 		# Include the bottom tangent. An inscribed polygon between samples
@@ -615,7 +615,7 @@ static func _abrams(k: VehicleModels, team: int, rng_seed: int) -> void:
 		rw.append(-2.2 + i * 0.72)
 	for s: float in [-1.0, 1.0]:
 		var circles := []
-		for z in rw:
+		for z: Variant in rw:
 			_road_wheel(k, m, Vector3(s * tx, 0.39, z), 0.32, tw * 0.86, cam, null, DISHED_PRESSING)
 			circles.append(Vector3(z, 0.39, 0.32))
 		_idler(k, m, Vector3(s * tx, 0.6, -2.96), 0.27, tw * 0.8, cam)
@@ -1196,7 +1196,7 @@ static func _t55(k: VehicleModels, team: int, rng_seed: int) -> void:
 	VehicleFittings.panel_hatch(k, m, Vector3(-0.72, roof + 0.025, -1.75), Vector3(0.62, 0.05, 0.56), cam, null, -1.0)
 	for i in 2:
 		_periscope(k, m, Vector3(-0.86 + i * 0.28, roof + 0.05, -2.08), (i - 0.5) * 0.4)
-	for e in [[-0.9, 0.34, true], [-0.63, 0.34, false], [0.9, 0.34, true]]:
+	for e: Variant in [[-0.9, 0.34, true], [-0.63, 0.34, false], [0.9, 0.34, true]]:
 		var c2 := ga.lerp(gb, float(e[1]))
 		var lp2 := Vector3(float(e[0]), c2.y + 0.16, c2.x + 0.06)
 		k._cyl(k.root, 0.012, 0.012, 0.18, lp2 + Vector3(0, -0.1, 0.02), Vector3.ZERO, "gunmetal_w", null, 4, false)
@@ -1232,7 +1232,7 @@ static func _t55(k: VehicleModels, team: int, rng_seed: int) -> void:
 	k.engine_vent = Vector3(-1.45, 1.49, 1.35)
 	# the left fender: stowage boxes, the spare parts box, the oil tank; the
 	# exhaust louvre on the hull side above it, sooted round
-	for e in [[-1.6, 0.85], [-0.55, 0.95], [0.55, 0.6]]:
+	for e: Variant in [[-1.6, 0.85], [-0.55, 0.95], [0.55, 0.6]]:
 		VehicleEquipment.storage(k, m, Vector3(-1.52, 1.475, float(e[0])), Vector3(0.26, 0.34, float(e[1])), cam, null, Vector3(0, 0.02, 0))
 		_bx(k, m, Vector3(0.02, 0.06, 0.08), Vector3(-1.665, 1.555, float(e[0])), "gunmetal_w", null, Vector3.ZERO, false)
 	VehicleRunningGear.fuel_tank(k, m, Vector3(-1.5, 1.475, 2.4), Vector3(0.34, 0.34, 0.8), -1.0, cam)
@@ -1245,7 +1245,7 @@ static func _t55(k: VehicleModels, team: int, rng_seed: int) -> void:
 	_bx(k, m, Vector3(0.02, 0.17, 0.6), Vector3(-1.385, 1.385, 1.35), "plain", Color(0.07, 0.07, 0.065), Vector3.ZERO, false)
 	VehicleBody.soot(k, m, Vector3(-1.375, 1.385, 1.62), Vector3.BACK, Vector3(0.04, 1.0, 0), Vector3(-1.0, 0.04, 0), 0.9, 0.18)
 	# rust streaks down the hull sides and the glacis corners
-	for e in [[1.385, 1.22, -0.4, 0.32], [-1.385, 1.25, -0.9, 0.36], [1.385, 1.2, 2.2, 0.26], [-1.385, 1.18, 2.7, 0.3]]:
+	for e: Variant in [[1.385, 1.22, -0.4, 0.32], [-1.385, 1.25, -0.9, 0.36], [1.385, 1.2, 2.2, 0.26], [-1.385, 1.18, 2.7, 0.3]]:
 		_bx(k, m, Vector3(0.012, float(e[3]), 0.04), Vector3(float(e[0]), float(e[1]), float(e[2])), "paint", RUST, Vector3.ZERO, false)
 	# --- the engine deck: the louvred grilles, the access plates, the
 	# radiator grille across the back
@@ -1356,7 +1356,7 @@ static func _t55(k: VehicleModels, team: int, rng_seed: int) -> void:
 			var a := -1.0 + i * 0.52
 			rp.append(Vector3(s * sin(PI / 2 + a) * 1.18 * 0.98, 0.36, -cos(PI / 2 + a) * 1.16 * 0.98 - 0.0))
 		_path(k, t, rp, 0.016, "gunmetal_w", null, 6)
-		for q in [rp[0], rp[4]]:
+		for q: Variant in [rp[0], rp[4]]:
 			_tube(k, t, q, (q as Vector3) * Vector3(0.93, 1.0, 0.93), 0.016, "gunmetal_w", null, 6, false)
 		_eye(k, t, Vector3(s * 0.6, 0.7, -0.62), s * 0.5)
 		k._team_mark(t, team, Vector3(s * 1.155, 0.26, 0.15), Vector3(0.02, 0.18, 0.5))
@@ -1526,7 +1526,7 @@ static func _hilux(k: VehicleModels, team: int, rng_seed: int, aa: bool) -> void
 		# (on its two brackets up to the sill: on its own it hung in the air)
 		for z: float in [-0.95, 0.2]:
 			_bx(k, m, Vector3(0.04, 0.08, 0.06), Vector3(s * 0.8, 0.49, z), "gunmetal_w", null, Vector3.ZERO, false)
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			k._wheel(m, Vector3(s * 0.76, wr, z), wr, 0.27, "steel", Color(0.58, 0.58, 0.55))
 		# tail lights up the bed's corners, set in its back face
 		VehicleFittings.signal_lens(k, m, Vector3(s * (hw - 0.05), 1.0, 2.44), Vector2(0.1, 0.3), Color(0.5, 0.06, 0.05))
@@ -1552,7 +1552,7 @@ static func _hilux(k: VehicleModels, team: int, rng_seed: int, aa: bool) -> void
 	# brushed-on sand camouflage on some: blotches down the flanks
 	if (h >> 7) % 3 == 0 and not k.burnt:
 		var bc := Color(0.55, 0.47, 0.33) if col.v < 0.6 else Color(0.42, 0.36, 0.26)
-		for e in [[1, -0.4, 0.8, 0.5], [1, 0.5, 0.92, 0.42], [-1, -0.1, 0.75, 0.6], [-1, 1.7, 0.98, 0.5], [1, 1.9, 0.98, 0.36]]:
+		for e: Variant in [[1, -0.4, 0.8, 0.5], [1, 0.5, 0.92, 0.42], [-1, -0.1, 0.75, 0.6], [-1, 1.7, 0.98, 0.5], [1, 1.9, 0.98, 0.36]]:
 			if k.wreck:
 				var sx := float(e[0]) * (hw + 0.007)
 				for j in 2:
@@ -1754,7 +1754,7 @@ static func _humvee(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	_bx(k, m, Vector3(1.9, 0.5, 4.0), Vector3(0, 0.92, 0.0), "plain_dark")
 	# the wheels, their mud flaps
 	for s: float in [-1.0, 1.0]:
-		for z in [zf, zr]:
+		for z: Variant in [zf, zr]:
 			k._wheel(m, Vector3(s * 0.9, wr, z), wr, 0.36, cam)
 		VehicleFittings.mudflap(k, m, Vector3(s * 0.9, 0.42, zf + 0.68), Vector2(0.36, 0.42))
 		VehicleFittings.mudflap(k, m, Vector3(s * 0.9, 0.42, zr + 0.66), Vector2(0.36, 0.42))
@@ -1790,18 +1790,18 @@ static func _humvee(k: VehicleModels, team: int, rng_seed := 0) -> void:
 	var inside := Vector3(0, 1.6, 0.1)
 	if not k.burnt:
 		# the split windscreen, thick armoured glass in heavy frames
-		for e in [[0.05, 0.47], [0.53, 0.95]]:
+		for e: Variant in [[0.05, 0.47], [0.53, 0.95]]:
 			VehicleMaterials.glaze(k, VmCiv._pane(k, m, "core_hmv_ws%d" % int(float(e[0]) * 100), VmCiv._face(r0, r1, 0), inside, float(e[0]), float(e[1]), 0.12, 0.88, 0.0, 0.02, "glass", ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
 		# the door windows, small and square; the cab's back window
 		for f: int in [1, 3]:
-			for e in [[0.12, 0.36], [0.6, 0.84]]:
+			for e: Variant in [[0.12, 0.36], [0.6, 0.84]]:
 				var u0 := float(e[0]) if f == 1 else 1.0 - float(e[1])
 				VehicleMaterials.glaze(k, VmCiv._pane(k, m, "core_hmv_sw%d_%d" % [f, int(u0 * 100)], VmCiv._face(r0, r1, f), inside, u0, u0 + 0.24, 0.2, 0.78, 0.0, 0.02, "glass", ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
 		VehicleMaterials.glaze(k, VmCiv._pane(k, m, "core_hmv_bw", VmCiv._face(r0, r1, 2), inside, 0.32, 0.68, 0.35, 0.8, 0.0, 0.02, "glass", ARMOR_GLASS), "armor_glass", ARMOR_GLASS)
 	# the doors: heavy armoured slabs proud of the body, their seams, hinges
 	# and the big latch handles
 	for s: float in [-1.0, 1.0]:
-		for e in [[-0.78, 0.04], [0.06, 0.88]]:
+		for e: Variant in [[-0.78, 0.04], [0.06, 0.88]]:
 			var z0 := float(e[0])
 			var z1 := float(e[1])
 			var surface := VehicleSurface.quad([Vector3(s * (hw + 0.005), 0.69, z0 + 0.02), Vector3(s * (hw + 0.005), 0.69, z1 - 0.02), Vector3(s * (hw + 0.005), 1.31, z1 - 0.02), Vector3(s * (hw + 0.005), 1.31, z0 + 0.02)], Vector3(0, 1.0, (z0 + z1) * 0.5))
@@ -2045,7 +2045,7 @@ static func _btr80(k: VehicleModels, team: int, rng_seed := 0, turret := true, p
 	_weld(k, m, _seated(r3, 1.38, 0.01, 0.0), cam)
 	# the wheels on their axles, the wells' dark liners, mud flaps
 	for s: float in [-1.0, 1.0]:
-		for z in axles:
+		for z: Variant in axles:
 			k._wheel(m, Vector3(s * 1.2, wr, z), wr, 0.38, cam)
 			_bx(k, m, Vector3(0.5, 0.03, 1.14), Vector3(s * 1.2, 1.09, z), "plain_dark", null, Vector3.ZERO, false)
 			_bx(k, m, Vector3(0.24, 0.22, 0.2), Vector3(s * 0.9, wr, z), "gunmetal_w")
@@ -2217,7 +2217,7 @@ static func _bradley(k: VehicleModels, team: int, rng_seed := 0) -> void:
 		rw.append(-1.9 + i * 0.76)
 	for s: float in [-1.0, 1.0]:
 		var circles := []
-		for z in rw:
+		for z: Variant in rw:
 			_road_wheel(k, m, Vector3(s * tx, 0.34, z), 0.27, tw * 0.86, cam)
 			circles.append(Vector3(z, 0.34, 0.27))
 		_sprocket(k, m, Vector3(s * tx, 0.64, -2.62), 0.27, tw * 0.8, cam)

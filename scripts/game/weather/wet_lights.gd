@@ -42,7 +42,7 @@ const FLASH_MIN := 20.0
 const K := 2.5
 const BULB := 3.0
 
-var world
+var world: Variant
 ## (FL_DEBUG_WET_LIGHTS_OFF leaves it off, for "before" renders)
 var on := not OS.has_environment("FL_DEBUG_WET_LIGHTS_OFF")
 var count := 0  # how many lights the wet ground reflected last frame (for tests)
@@ -66,7 +66,7 @@ const CANDS := MAX * 3
 const VALS := 12  # three texels of four values each
 
 
-func setup(w) -> void:
+func setup(w: Variant) -> void:
 	world = w
 	name = "WetLights"
 	_buf.resize(MAX * VALS)

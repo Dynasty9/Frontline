@@ -598,7 +598,7 @@ static func _hunter(k: VehicleModels, team: int, arm: String, rng_seed := 0) -> 
 	k._box(m, Vector3(1.2, 0.5, 1.95), Vector3(0, 0.95, -2.0), "gunmetal_w")
 	k._box(m, Vector3(1.3, 0.2, 5.6), Vector3(0, 1.0, -0.1), "gunmetal_w")
 	for s: float in [-1.0, 1.0]:
-		for z in [fz, rz]:
+		for z: Variant in [fz, rz]:
 			k._wheel(m, Vector3(s * 0.98, wr, z), wr, 0.44)
 			# the double wishbones, the coil-over leaning in behind them
 			VehicleRunningGear.wishbone(k, m, Vector3(s * 0.302, 0.485, z), Vector3(s * 0.798, 0.555, z), Vector3(s * 0.322, 0.868, z - 0.04), Vector3(s * 0.778, 0.813, z - 0.04), Vector2(0.16, 0.07), Vector2(0.14, 0.07), Vector3(s * 0.453, 1.133, z + 0.24), Vector3(s * 0.667, 0.627, z + 0.24), 0.075)
@@ -721,7 +721,7 @@ static func _prowler(k: VehicleModels, team: int, arm: String) -> void:
 	# --- the chassis tub, belly plate and suspension
 	k._add(m, VehicleModels.loft("nato_dagor_tub", [-0.5, -1.95, 0.5, -1.95, 0.5, 2.1, -0.5, 2.1], [-0.6, -2.05, 0.6, -2.05, 0.6, 2.2, -0.6, 2.2], 0.42, 0.78), cam, null, Vector3.ZERO)
 	for s: float in [-1.0, 1.0]:
-		for z in [fz, rz]:
+		for z: Variant in [fz, rz]:
 			k._wheel(m, Vector3(s * 0.79, wr, z), wr, 0.32)
 			# the long-travel wishbones, each coil-over on the axle's outer side
 			var dz: float = 0.18 if z > 0 else -0.18
@@ -842,7 +842,7 @@ static func _prowler(k: VehicleModels, team: int, arm: String) -> void:
 ## lower and upper wishbones going in to the hull, a mud flap behind the last.
 static func _axles(k: VehicleModels, m: Node3D, x: float, zs: Array, r: float, w: float) -> void:
 	for s: float in [-1.0, 1.0]:
-		for z in zs:
+		for z: Variant in zs:
 			k._wheel(m, Vector3(s * x, r, z), r, w)
 			VehicleRunningGear.wishbone(k, m, Vector3(s * (x - 0.608), r - 0.109, z), Vector3(s * (x - 0.192), r - 0.051, z), Vector3(s * (x - 0.589), r + 0.263, z - 0.05), Vector3(s * (x - 0.211), r + 0.217, z - 0.05), Vector2(0.16, 0.08), Vector2(0.14, 0.07))
 		var zl: float = zs[zs.size() - 1]
@@ -1271,7 +1271,7 @@ static func _mk_hull(k: VehicleModels, team: int, cam: String, era: bool) -> voi
 	VehicleDoors.leaf(k, m, Vector3(1.0, 1.85 - sill, 0.08), Vector3(0.2, (1.85 + sill) * 0.5, 3.8), cam, null, Vector3.ZERO, 2)
 	VehicleDoors.lever(k, m, Vector3(0.55, 1.415, 3.84), Vector3.BACK, Vector3.DOWN, 0.165, 0.05)
 	VehicleGlazing.rectangle(k, m, Vector2(0.24, 0.14), Vector3(0.2, 1.62, 3.85), Vector3.ZERO, false, null, 0.04)
-	for y in ([0.88, 1.7] if k.wreck else [1.19, 1.7]):
+	for y: Variant in ([0.88, 1.7] if k.wreck else [1.19, 1.7]):
 		VehicleDoors.hinge(k, m, Vector3(-0.32, y, 3.82), Vector3.BACK, Vector3.UP, 0.04, "gunmetal_w")
 	# (the fold-down tread held level by a stay at each end, back under it to
 	# the sloping tail plate: on its own it stuck out like a shelf)
@@ -1869,7 +1869,7 @@ static func _hemtt_chassis(k: VehicleModels, team: int, paint: Color, detailed :
 	var wr := 0.63
 	var axles := [-3.8, -2.3, 2.15, 3.65]
 	for s: float in [-1.0, 1.0]:
-		for z in axles:
+		for z: Variant in axles:
 			if detailed:
 				_hemtt_wheel(k, Vector3(s * 0.98, wr, z))
 			else:
@@ -2072,7 +2072,7 @@ static func _hemtt(k: VehicleModels, team: int, body: String, rng_seed := 0) -> 
 				var loads := [[-0.55, -1.7, 1.0, 0.9, 1.0, 0], [0.55, -1.7, 1.0, 0.7, 1.0, 1], [-0.55, -0.55, 1.0, 1.0, 1.1, 2], [0.55, -0.55, 1.0, 0.8, 1.0, 0],
 						[-0.55, 0.65, 1.0, 0.75, 1.1, 1], [0.55, 0.65, 1.0, 1.05, 1.1, 3], [-0.55, 1.95, 1.0, 0.9, 1.2, 0], [0.55, 1.95, 1.0, 0.6, 1.2, 2],
 						[-0.55, 3.3, 1.0, 1.0, 1.2, 3], [0.55, 3.3, 1.0, 0.8, 1.2, 1], [0.0, 4.45, 2.0, 0.55, 0.8, 2]]
-				for l in loads:
+				for l: Variant in loads:
 					if int(l[5]) == 2:
 						VehicleCloth.load_cover(k, Vector3(l[0], 1.38, l[1]), Vector3(l[2], l[3], l[4]))
 					else:

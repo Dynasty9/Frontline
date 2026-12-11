@@ -38,13 +38,13 @@ static func is_drop(kind: String) -> bool:
 
 
 ## A transport on a drop run (alive, whoever's it is).
-static func is_plane(e) -> bool:
+static func is_plane(e: Variant) -> bool:
 	return e is Projectile and (e as Projectile).drop != "" and not (e as Projectile).gone
 
 
 ## Something in the air that anti-aircraft weapons engage: a helicopter, or a
 ## transport on its drop run.
-static func flying(e) -> bool:
+static func flying(e: Variant) -> bool:
 	return (e is Vehicle and (e as Vehicle).is_air()) or is_plane(e)
 
 
@@ -268,14 +268,14 @@ static func _touch_down(s: Soldier) -> void:
 
 ## (host) A transport has taken all it can (Projectile.air_hit): it goes down,
 ## and the men still aboard go with it.
-static func plane_down(p: Projectile, src) -> void:
+static func plane_down(p: Projectile, src: Variant) -> void:
 	if p.gone or p.drop == "":
 		return
 	if OS.has_environment("FL_DEBUG_PARA"):
 		print("PARA t=%.1f transport down, %d aboard" % [p.world.time, p.aboard])
 	var w := p.world
 	var sd_name := String(p.mk).capitalize()
-	for k in Defs.SUPPORT:
+	for k: Variant in Defs.SUPPORT:
 		if String(Defs.SUPPORT[k].get("model", "")) == p.mk and Defs.SUPPORT[k].has("drop"):
 			sd_name = String(Defs.SUPPORT[k].name).get_slice(" ", 0) + " " + String(Defs.SUPPORT[k].name).get_slice(" ", 1)
 	w.stat("para_plane_down")

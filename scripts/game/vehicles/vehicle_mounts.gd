@@ -270,7 +270,7 @@ static func boom_box(k: VehicleModels, parent: Node3D, size: Vector3, center: Ve
 ## `frame_mat` / `frame_col` finish the posts and rails: a cage bolted on in
 ## the field is painted with the tank, frame and all, so a family passes its
 ## paint there too (the default is the bare dark steel it has always been).
-static func slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical := false, mat := "gunmetal_w", col: Variant = null, frame_mat := "gunmetal_w", frame_col = null) -> void:
+static func slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical := false, mat := "gunmetal_w", col: Variant = null, frame_mat := "gunmetal_w", frame_col: Variant = null) -> void:
 	# (a wreck's cage keeps the bare frame it has always had: wrecks are drawn
 	# on their own)
 	if k.wreck:
@@ -324,7 +324,7 @@ static func _flat_bar(k: VehicleModels, parent: Node3D, from: Vector3, to: Vecto
 ## A wreck's slat cage, as it has always been drawn (see slats).
 static func _wreck_slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, height: float, spacing: float, vertical: bool, mat: String, col: Variant) -> void:
 	var frame_mat := "gunmetal_w"
-	var frame_col = null
+	var frame_col: Variant = null
 	var along := (b - a).normalized()
 	var normal := along.cross(Vector3.UP).normalized()
 	for end: Vector3 in [a, b]:

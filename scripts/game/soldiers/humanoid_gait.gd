@@ -20,11 +20,11 @@ static func _ensure_library() -> void:
 		if gait == "run":
 			thigh = [1.0, 0.65, 0.0, -0.7, -1.0, -0.6, 0.25, 0.85, 1.0]
 			knee = [0.3, 0.15, 0.08, 0.2, 0.65, 1.0, 0.85, 0.5, 0.3]
-		for values in [thigh, knee]:
+		for values: Variant in [thigh, knee]:
 			var track := clip.add_track(Animation.TYPE_VALUE)
 			clip.track_set_path(track, NodePath("thigh" if track == 0 else "knee"))
 			clip.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC)
-			for i in values.size():
+			for i: Variant in values.size():
 				clip.track_insert_key(track, float(i) / 8.0, float(values[i]))
 		library.add_animation(gait, clip)
 

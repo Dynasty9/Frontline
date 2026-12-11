@@ -20,7 +20,7 @@ static func walls(house: Structure, rng: RandomNumberGenerator) -> void:
 	var crown: Array = []
 	if house._ruined:
 		BuildingWalls.face(k, wall_len, RuinWalls.CUT, material, wall, gaps, {})
-		crown = house._ruin_profile(wall_len, material, wall, gaps, rng)
+		crown = RuinWalls.crown_profile(house, wall_len, material, wall, gaps, rng)
 	else:
 		BuildingWalls.face(k, wall_len, 3.0, material, wall, gaps, {"band": 2.9})
 	for e in 2:
@@ -120,7 +120,7 @@ static func walls(house: Structure, rng: RandomNumberGenerator) -> void:
 	if not barn:
 		var paint: Color = BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()]
 		if house._ruined:
-			house._ruin_lining(room, wall_len, gaps, paint, BuildingMaterials.value(material, "finish", "") == "stone")
+			RuinWalls.build_lining(house, room, wall_len, gaps, paint, BuildingMaterials.value(material, "finish", "") == "stone")
 			# (what fell on the floor along its foot, a stream of its own)
 			var fell := RandomNumberGenerator.new()
 			fell.seed = rng.seed ^ 0x3a5e7d
@@ -279,7 +279,7 @@ static func walls(house: Structure, rng: RandomNumberGenerator) -> void:
 						var near := 1.0 - u if sx > 0.0 else u
 						return pow(near, 1.3) * pow(v, 0.7) * 1.25, 4, 4, 6 if sx > 0.0 else 5)
 	if house._ruined:
-		house._ruin_crown(house._kit(rng), wall_len, material, wall, crown, null if barn else BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()], rng, gaps)
+		RuinWalls.build_crown(house, house._kit(rng), wall_len, material, wall, crown, null if barn else BuildingFurnishings.INTERIORS[(ci * 4 + 1) % BuildingFurnishings.INTERIORS.size()], rng, gaps)
 	fixtures(house, k, rng, wall_len, barn, ivied, lamp_side)
 	# a ruined or shelled house sheds debris at the foot of its walls, and a
 	# shot-out window its glass on the ground under it (a stream of its own,

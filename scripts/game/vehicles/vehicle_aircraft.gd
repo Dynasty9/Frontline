@@ -13,7 +13,7 @@ static func rocket_pod(k: VehicleModels, parent: Node3D, center: Vector3, radius
 	k._add(parent, VehicleProfiles.revolve(profile, 20), material, col, center)
 	# The face plate closes the recess; its back looks into the hollow pod.
 	VehicleBody.cylinder(k, parent, r * 0.9, r * 0.9, 0.012, center + Vector3(0, 0, front + 0.035), Vector3(PI / 2, 0, 0), "metal_dark", null, 20, false, false, true)
-	for z in [-ln * 0.34, ln * 0.28]:
+	for z: Variant in [-ln * 0.34, ln * 0.28]:
 		var band := [Vector2(r, z - 0.018), Vector2(r + 0.008, z - 0.014), Vector2(r + 0.008, z + 0.014), Vector2(r, z + 0.018)]
 		k._add(parent, VehicleProfiles.revolve(band, 20), "metal_dark", null, center)
 		k._box(parent, Vector3(r * 0.26, r * 0.08, 0.045), center + Vector3(0, r + 0.01, z), "steel", Color(0.18, 0.19, 0.18))
@@ -46,7 +46,7 @@ static func rocket_pod(k: VehicleModels, parent: Node3D, center: Vector3, radius
 
 ## Double-wall duct between authored loops. The rim is open; a dark engine face
 ## sits at the back, rather than painting a disc over the mouth.
-static func duct(k: VehicleModels, parent: Node3D, lip: PackedVector3Array, back: PackedVector3Array, thickness: float, material: String, col: Variant, inner_col, facing := -1.0, crease := 40.0, outer := true) -> void:
+static func duct(k: VehicleModels, parent: Node3D, lip: PackedVector3Array, back: PackedVector3Array, thickness: float, material: String, col: Variant, inner_col: Variant, facing := -1.0, crease := 40.0, outer := true) -> void:
 	assert(lip.size() == back.size() and lip.size() >= 3)
 	if outer:
 		k._add(parent, VehicleProfiles.loft([lip, back], crease, false), material, col, Vector3.ZERO)
@@ -302,7 +302,7 @@ static func _fin_section(y: float, front: float, rear: float, thickness: float) 
 ## body; without one, the two suspension lugs the rail would grip stand on
 ## the spine. Seams mark the guidance section and the motor's joint, and the
 ## motor ends in a sooted nozzle. The seeker's glass is left off wrecks.
-static func missile(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, col: Variant = null, nose := Vector3.ZERO, surfaces: Array = [], band := Vector2.ZERO, rail := Vector3.ZERO, rail_z := 0.0, mat := "paint", nose_col = null) -> void:
+static func missile(k: VehicleModels, parent: Node3D, center: Vector3, length: float, radius: float, col: Variant = null, nose := Vector3.ZERO, surfaces: Array = [], band := Vector2.ZERO, rail := Vector3.ZERO, rail_z := 0.0, mat := "paint", nose_col: Variant = null) -> void:
 	var m := k._pivot(parent, center)
 	var r := radius
 	var front := -length * 0.5
@@ -406,7 +406,7 @@ static func pod(k: VehicleModels, parent: Node3D, center: Vector3, stations: Arr
 	var cuts: Array[float] = [z0]
 	var sorted := joints.duplicate()
 	sorted.sort()
-	for z in sorted:
+	for z: Variant in sorted:
 		if float(z) > z0 + 0.02 and float(z) < z1 - 0.02:
 			cuts.append(float(z))
 	cuts.append(z1)
@@ -456,7 +456,7 @@ static func pod(k: VehicleModels, parent: Node3D, center: Vector3, stations: Arr
 		var qf := VmPlane.st_at(stations, zf)
 		VehicleFittings.filler(k, m, Vector3(axis.x, float(qf[1]) + float(qf[3]) + 0.002, zf), clampf(rmax * 0.12, 0.025, 0.05), Vector3.UP, "gunmetal_w")
 	if kind == POD_ECM:
-		for z in fairings:
+		for z: Variant in fairings:
 			var q := VmPlane.st_at(stations, float(z))
 			k._add(m, Res.sphere(float(q[2]) * 0.53, 10), mat, _shade(col, -0.1), Vector3(float(q[7]), float(q[1]) - float(q[4]), float(z)), Vector3.ZERO, Vector3(1, 0.6, 1.6), false)
 	if fins > 0:
@@ -674,7 +674,7 @@ static func _fan(count: int, r0: float, r1: float, chord: float, thickness: floa
 ## strut's clevis then sit on forged fittings that run from a few centimetres
 ## inside the skin out to them, so the gear hangs from the airframe. Registers
 ## nothing.
-static func trailing_gear(k: VehicleModels, parent: Node3D, pivot: Vector3, strut_top: Vector3, axle: Vector3, wheel: Vector2, beam_radius: float, strut_radius: float, mat := "gunmetal_w", col: Variant = null, fairing := Vector3.ZERO, fairing_mat := "paint", fairing_col = null, hub: Node3D = null, hub_radius := 0.0, hub_segments := 8, hull := Vector2.ZERO) -> void:
+static func trailing_gear(k: VehicleModels, parent: Node3D, pivot: Vector3, strut_top: Vector3, axle: Vector3, wheel: Vector2, beam_radius: float, strut_radius: float, mat := "gunmetal_w", col: Variant = null, fairing := Vector3.ZERO, fairing_mat := "paint", fairing_col: Variant = null, hub: Node3D = null, hub_radius := 0.0, hub_segments := 8, hull := Vector2.ZERO) -> void:
 	var side := signf(axle.x - pivot.x)
 	if side == 0.0:
 		side = 1.0 if axle.x >= 0.0 else -1.0

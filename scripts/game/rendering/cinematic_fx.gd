@@ -130,7 +130,7 @@ func _init() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
 		var rids: Array[RID] = []
-		for k in _shaders:
+		for k: Variant in _shaders:
 			rids.append(_shaders[k] as RID)  # (its pipeline and uniform sets go with it)
 		rids.append_array([_sampler, _ubo, _adapt, _heat_buf, _motion_buf])
 		_free_rids(rd, rids)
@@ -140,7 +140,7 @@ func _setup() -> void:
 	rd = RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	for k in PASSES:
+	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
 	var ss := RDSamplerState.new()

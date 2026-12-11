@@ -319,7 +319,7 @@ square-edged, its inside lining a little higher (`RUIN_LINED`); each of its part
 drawn in (`_crown_parts`), and its broken crown is that part's own masonry carried on up in the same surface and
 colour, so the break reads as the same wall and not as lumps laid on it.
 
-`_ruin_profile` works out the break. A masonry wall is two leaves, the face's and the room's, with a core between,
+`RuinWalls.crown_profile` works out the break. A masonry wall is two leaves, the face's and the room's, with a core between,
 and each leaf breaks on its own: its runs are `[x0, x1, base, top, colour, leaf]`, `leaf` 1 for the face's, -1 for
 the room's and 0 for both (a corner's end, a brick or a stone long, is bonded through and stands as the face does;
 where a wall runs on into its next length its end is two leaves and the core, as anywhere along it).
@@ -334,17 +334,17 @@ leaf back as masonry breaks (a few courses at most from one column to the next, 
 both neighbours, a stone never). The room's leaf breaks a few courses above or below the face's, the difference
 wandering along the wall; it's common brick, so in a stone house it breaks along a brick's courses. Neither leaf
 breaks lower than `RUIN_LOW` (2.25 m, over the cupboards, clocks and lamps that hang or stand on it) or an
-opening's head, and a shop's front stands whole under its fascia. Last, `_ruin_bond` lays each brick leaf course by
+opening's head, and a shop's front stands whole under its fascia. Last, `RuinWalls.crown_bond` lays each brick leaf course by
 course as a bricklayer's bond breaks: every course ends on one of its own perpend joints (now and then mid-brick, a
 half brick) and none reaches out past the course it stands on, so the top steps a course and a half brick at a time
 and every edge falls on the photograph's joints. Where those joints are is read off the brick photograph itself
 (`Structure.BRICK_PERPENDS`, fourteen courses of five, its bed joints at `BRICK_BED`), placed by where the wall stands
-in the world (`_bond_frame`; a wall that isn't square to the world, as the photograph is laid, gets a regular bond).
+in the world (`RuinWalls.bond_frame`; a wall that isn't square to the world, as the photograph is laid, gets a regular bond).
 A preview takes where its caller will stand it (`preview_model(..., at)`) so the studio's walls line up as a town's.
 
-A weatherboarded wall doesn't break, it burns (`_ruin_burn`): its break is a line the fire reached, a tenth of a
+A weatherboarded wall doesn't break, it burns (`RuinWalls.crown_burn`): its break is a line the fire reached, a tenth of a
 metre at a time, from the same knots, wandering up and down along the wall, held to the same floor (`RUIN_LOW`, an
-opening's head). `_ruin_timber` draws what a timber frame looks like after the fire, not the wall's body carried
+opening's head). `RuinWalls.build_timber` draws what a timber frame looks like after the fire, not the wall's body carried
 on up. Above its body it's hollow, a frame with a skin either side: its studs (one at each end, either side of an
 opening, about 0.6 m apart between, a second row behind the plaster of a house's rooms) charred (the `charred`
 surface: timber cracked to charcoal, matte) and standing each to its own height, some above the boards, some burned
@@ -363,7 +363,7 @@ down from the inner skin's line, and the skin itself is smoked dark all over. St
 charcoal greyed with ash in places, the `charred` surface cracked in blocks a few centimetres across. A burned
 barn's tools burned or fell with its frame, and it sheds charred ends of its boards and flakes of its paint.
 
-`_ruin_crown` builds it. The face's leaf is the wall's own masonry (under render, the common brick it was laid on,
+`RuinWalls.build_crown` builds it. The face's leaf is the wall's own masonry (under render, the common brick it was laid on,
 set in by the render's thickness), the room's is common brick (`Mats.COMMON_BRICK`, the same brick the plaster
 shader shows where plaster has come off, from the brick wall's photograph laid where it lays it, so the courses run
 on from the flaking plaster into the break), and broken brick is the `ruin_brick` surface (`ruin_brick_z` for a wall
@@ -389,7 +389,7 @@ face; hairline cracks run down a hand or two from the bottoms of a few bites and
 others (`BuildingWeathering.stain`); now and then a sheet of it peels off, standing off the face over its own
 shadow, and a flake still hangs on at the edge here and there. Inside, the room's plaster stands to
 `RUIN_LINED` (2.2 m, everywhere under the room's leaf), the room's leaf flush with it above. It is a few grids
-(`_ruin_lining`) whose vertex colours carry two things to the plaster shader: in their alpha where the fire and
+(`RuinWalls.build_lining`) whose vertex colours carry two things to the plaster shader: in their alpha where the fire and
 water did most (under the break, round the openings, into the house's corners), where it breaks more of the plaster
 off and little mid-wall, each break's edge a pale ridge with a thin shadow on the masonry beside it; in their colour
 the paint darkened by the smoke, which the shader lays on the masonry where the plaster's gone too (the paint's own
