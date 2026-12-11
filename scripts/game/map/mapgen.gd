@@ -777,7 +777,7 @@ func scenario(sname: String) -> void:
 				var wv: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": i % 2, "owner": a if i % 2 == 0 else b, "pos": Vector3(-24 + i * 12.0, 0, 0), "yaw": 0.3})
 				wv.brew_up_next = -1  # (the turrets stay on: the shelling throws them)
 				wv.hp = 0.0
-				wv._destroyed()
+				wv.knockout.destroyed()
 				for st: Structure in world.structures:
 					if st.skind == StructureKind.WRECK and not st in made and not st.wreck_finish.is_empty():
 						made.append(st)
@@ -1376,9 +1376,9 @@ func scenario(sname: String) -> void:
 			# down the far bank for it he fires it in their faces, a rifle squad
 			# covering the bank. When the Rebels have pulled back and it's been
 			# quiet a while, he has it mended. (Only his bridge work runs: the squads
-			# are the scenario's, CommanderAI._bridges.)
+			# are the scenario's, CommanderBridges.tick.)
 			_bridge_river()
-			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderAI._bridges)
+			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderBridges.tick)
 			# (and a FOB by the river: the crossing is on his side of the map)
 			_spawn("fob", Vector3(30, 0, 24), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
 			r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, -10))
@@ -1397,7 +1397,7 @@ func scenario(sname: String) -> void:
 					var cmdr := CommanderAI.new(world, 0)
 					var look := func(again: Callable) -> void:
 						if is_instance_valid(world) and world.winner < 0:
-							cmdr._bridges(cmdr._my_squads())
+							cmdr.bridges.tick(cmdr._my_squads())
 							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
 					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"bridge_cross":
@@ -1405,7 +1405,7 @@ func scenario(sname: String) -> void:
 			# meaning to attack across it, finds no way over and has his
 			# engineers throw a field bridge across from the FOB by the bank.
 			# (Only his crossing runs: the squads are the scenario's,
-			# CommanderAI._cross_river.)
+			# CommanderBridges.cross_river.)
 			_bridge_river(false)
 			_spawn("fob", Vector3(0, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "supply": 600.0, "built": true})
 			r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, 22))
@@ -1413,7 +1413,7 @@ func scenario(sname: String) -> void:
 				var cmdr := CommanderAI.new(world, 0)
 				var look := func(again: Callable) -> void:
 					if is_instance_valid(world) and world.winner < 0:
-						cmdr._cross_river(cmdr._my_squads(), Vector3(-170, 0, 30))
+						cmdr.bridges.cross_river(cmdr._my_squads(), Vector3(-170, 0, 30))
 						world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
 				world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"naval":

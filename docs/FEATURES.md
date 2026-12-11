@@ -1170,7 +1170,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
   charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
   there in time. Both sides are told. Other soldiers walk over without finding them.
-  The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
+  The AI commander holds the rivers on its side of the map the same way (`CommanderBridges.tick`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
   from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
   minutes apart, leaving the charges armed rather than lit (a reserved demolition: `Structure.armed`). Laying charges
@@ -1180,7 +1180,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
   recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
   When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
-  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderBridges.cross_river`, looked at
   every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
   a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
   has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
@@ -1828,7 +1828,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
-  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`Vehicle._maybe_catch_fire`):
+  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`VehicleFire`):
   likelier the harder the hit and the thinner the armour (a truck or technical readily, a tank seldom). Men riding in
   the back pile out at once, and the fire eats the hull - about a quarter of its strength in half a minute - until it
   brews up or is put out: the crew fights it with hand extinguishers (sometimes in time), a modern IFV's or tank's
@@ -3424,7 +3424,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   once the turret has come round it sits on the sight's. Not for aircraft or for guns laid by range.
 - **Hand-laid fire on men.** A main gun's round bursts on the first enemy whose body is in its path
   (`Vehicle._cannon_round`), for a crew's shot and a player's, rather than flying on through him to the ground
-  behind. A machine gun the player has laid on a man hits more often than a crew's (`PILOT_MG_ACC`: the aim is his),
+  behind. A machine gun the player has laid on a man hits more often than a crew's (`PilotControls.MG_ACC`: the aim is his),
   out as far as the sight shows men (the gun's range times `Vision.PILOT_REACH_MG`), the odds thinning with range.
 - **What a crew with a player sees** (`Vision.piloted_eyes`). The commander's head out of the hatch watches
   `PILOT_ROUND` (3) times the vehicle's usual sight all round, and the gunner's magnified sight sees down the gun's
@@ -3459,7 +3459,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   a scope with the sight line up it, the sweep going round every three seconds, and a blip for each aircraft
   within one and a half missile ranges that the side can see (hostile ones as red squares), fading until the
   sweep comes round. The optical sight has lead rings and spokes. The seeker rings the hostile aircraft nearest
-  the sight line that a missile would take ("tone", by the host's own rule in `Vehicle._pilot_missile`) and boxes
+  the sight line that a missile would take ("tone", by the host's own rule in `PilotControls._missile`) and boxes
   the one a missile is flying at; the panel gives that target's range, height and speed, and a pip per missile.
 - **Cars and trucks** (`hud_wheeled.gd`). Seat: a dial cluster (tachometer, speedometer, fuel, temperature,
   volts, gear, lamps); trucks, vans and haulers get a lorry's plain panel (speed, fuel, temperature, brake air).

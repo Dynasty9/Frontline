@@ -252,7 +252,7 @@ static func cock_and_hen(k: BuildingKit, length: float, width: float, y: float, 
 static func _crown(length: float, width: float, col: Color, layout: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%.2f|%.2f|%d" % [length, width, layout])
-	var p: Dictionary = Mats._preset("fieldstone_cap")
+	var p: Dictionary = MaterialPresets.of("fieldstone_cap")
 	var ca: Color = p.col_a
 	var cb: Color = p.col_b
 	var cc: Color = p.col_c

@@ -157,11 +157,11 @@ var coop_roster: HudCoopRoster  # ...and listed top right
 var alert_label: Label
 var _alert_t := 0.0
 var over_panel: HudAfterAction  # the end of the battle: the banner, then the after-action report
-var help_panel: PanelContainer
+var help_panel: HudControls  # the controls (F1)
 var veil: TopoBackdrop  # the living map, see-through, behind the menus and the end of the battle
 var _veil_wave := -1.0  # seconds since the battle ended (its wave wakes the map from the middle)
 var _theme_rev := 0
-var menu_panel: PanelContainer
+var menu_panel: HudPauseMenu  # the pause dialog (Esc)
 var settings_panel: SettingsPanel
 var manual: Control
 var doctrine: HudDoctrine  # the research tree (its key, or the Research Post)
@@ -178,8 +178,6 @@ var _msgs: Array = []
 var _scrims := {}  # edge -> UiScrim: the HUD sits on the scene with no boxes (docs/UI.md, Scrim)
 var _fires_open := false  # the fire support list showing every mission, not just the ready ones
 var _fires_more: Button  # its last row: how many more are cooling down (click to show them)
-var _menu_clock: Label  # the pause dialog's battle clock
-var _menu_ctx: Label  # ...and what battle this is
 
 
 func _input(event: InputEvent) -> void:
@@ -383,7 +381,7 @@ func _ready() -> void:
 		if _theme_rev != UiKit.theme_rev:
 			_theme_rev = UiKit.theme_rev
 			if help_panel and help_panel.get_child_count() > 0:
-				_build_help())  # its headings are in the theme's accent
+				help_panel.build())  # its headings are in the theme's accent
 	root.resized.connect(layout_minimap)  # the window, or the interface scale, changed
 	root.resized.connect(func() -> void:
 		var k := MapSymbols.atlas_k_for(Settings.ui_factor())
@@ -478,10 +476,12 @@ func _ready() -> void:
 	over_panel.hud = self
 	over_panel.world = world
 	_center_panel(Vector2(440, 220), over_panel)
-	help_panel = _center_panel(Vector2(1000, 640))
-	menu_panel = _center_panel(Vector2(340, 316))  # sized to its rows when it opens (_fit_menu)
+	help_panel = _center_panel(Vector2(1000, 640), HudControls.new())
+	menu_panel = HudPauseMenu.new()
+	menu_panel.hud = self
+	_center_panel(Vector2(340, 316), menu_panel)  # sized to its rows when it opens (HudPauseMenu.fit)
 	Keys.changed.connect(_keys_changed)
-	_build_menu()
+	menu_panel.build()
 	world.report_updated.connect(_on_report)
 	doctrine = HudDoctrine.new()
 	doctrine.hud = self
@@ -690,122 +690,10 @@ func _screen_box(pts: Array[Vector3], pad: float) -> Rect2:
 	return box.grow(pad) if any else Rect2()
 
 
-## A key for the help text, as it's bound now ("unbound" if it isn't).
-func _k(id: String, both := false) -> String:
-	var s := Keys.label(id, both)
-	return "[b]%s[/b]" % (s.replace("[", "[lb]") if s != "" else "unbound")
-
-
-## The controls (F1), with the keys as they're bound now: rebuilt when they
-## change. A key reference (docs/UI.md): [KEY] and what it does, in groups;
-## the how-it-works lives in the Field Manual, with a few lines of it here.
-func _build_help() -> void:
-	for c in help_panel.get_children():
-		c.queue_free()
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	UiKit.scroll_content(help_panel, vb)
-	var head := HBoxContainer.new()
-	vb.add_child(head)
-	var t := UiKit.caps("Controls", 12, UiKit.ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
-	head.add_child(UiKit.mono_label("CHANGE ANY KEY: SETTINGS › CONTROLS", 11, UiKit.FAINT))
-	var cols := HFlowContainer.new()
-	cols.add_theme_constant_override("h_separation", 28)
-	cols.add_theme_constant_override("v_separation", 14)
-	vb.add_child(cols)
-	var groups := [
-		[["Camera", [[_kk(["cam_up", "cam_left", "cam_down", "cam_right"]), "Pan (or the screen's edge)"], [_kk(["cam_fast"]), "Pan faster"],
-			[_kk(["cam_zoom_in", "cam_zoom_out"]), "Zoom (or the wheel)"], [_kk(["cam_turn_left", "cam_turn_right"]), "Turn"], [_kk(["cam_tilt_up", "cam_tilt_down"]), "Tilt"],
-			[["MMB"], "Turn and tilt (Alt: grab)"], [_kk(["cam_reset"]), "Square the view up"], [_kk(["cam_follow"]), "Follow the selection"], [_kk(["cam_mount"]), "Cycle object cameras"],
-			[_kr("view_save_1", "view_save_4"), "Save a view"], [_kr("view_go_1", "view_go_4"), "Go to a view"], [_kk(["cycle_fob"]), "Cycle your FOBs"], [_kk(["jump_alert"]), "Last alert or ping"]]],
-		["Command", [[["LMB"], "Select · drag a box"], [["2× LMB"], "Every squad of that type"], [["RMB"], "Move · attack · build · enter"], [["SHIFT+RMB"], "Run there"],
-			[["ALT+LMB"], "Command one man"], [_kr("group_set_1", "group_set_9"), "Set a group"], [_kr("group_1", "group_9"), "Recall a group (twice: go there)"],
-			[_kk(["tactical"]), "Tactical map (hold: statistics)"], [_kk(["orbat"]), "Order of battle"], [_kk(["doctrine"]), "Doctrine tree (research)"]]]],
-		[["Orders", [[_kk(["attack_move"]), "Attack-move (Ctrl+RMB)"], [_kk(["defend"]), "Defend an area"], [_kk(["hold"]), "Hold"], [_kk(["retreat"]), "Retreat"],
-			[_kk(["grenade"]), "Grenade"], [_kk(["smoke"]), "Smoke"], [_kk(["fire_mission"]), "Mortar fire mission"], [_kk(["support"]), "First ready fire support"],
-			[_kk(["rotate_build"]), "Rotate a building (Shift+wheel: 45°)"], [_kk(["pilot_enter"]), "Take a vehicle's controls"],
-			[_kk(["commander_drop"]), "Drop your commander at the cursor"]]],
-		["Co-commanders", [[["ALT+LMB"] if Keys.label("ping") == "" else _kk(["ping"]), "Ping (hold: the wheel)"], [["ALT+RMB"], "Draw on the map"],
-			[_kk(["coop_next"]), "Next commander's view"]]]],
-		[["Other", [[_kk(["chat"]), "Chat"], [_kk(["chat_team"]), "Team chat"], [_kk(["log"]), "Message history"], [_kk(["hide_hud"]), "Hide the interface"],
-			[_kk(["perf"]), "Performance overlay"], [_kk(["manual"]), "Field Manual"], [_kk(["console"]), "Console (type why)"], [["ESC"], "Menu and settings"]]],
-		["Observer", [[_kk(["director"]), "Director camera"], [_kk(["view_side"]), "Whose eyes to watch through"], [_kk(["pause"]), "Pause"],
-			[_kk(["slower", "faster"]), "Slower · faster"]]]],
-	]
-	for col in groups:
-		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 3)
-		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cv.custom_minimum_size.x = 280
-		cols.add_child(cv)
-		for g: Variant in col:
-			cv.add_child(UiKit.header(String(g[0])))
-			for row: Variant in g[1]:
-				var keys: Array = row[0]
-				if keys.is_empty():
-					continue
-				var hb := HBoxContainer.new()
-				hb.add_theme_constant_override("separation", 4)
-				for k: Variant in keys:
-					hb.add_child(_key_box(String(k)))
-				var l := UiKit.label(String(row[1]), 13, UiKit.DIM)
-				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				var sp := Control.new()
-				sp.custom_minimum_size = Vector2(6, 0)
-				hb.add_child(sp)
-				hb.add_child(l)
-				cv.add_child(hb)
-			cv.add_child(UiKit.spacer(8))
-	vb.add_child(UiKit.header("How it works"))
-	for line: Variant in ["Cover pips under the cursor: green hard, lime medium, yellow soft, red open. The tick shows where he'll fire from.",
-			"Supply runs by truck down each FOB's road. Cut the road and the FOBs beyond it starve.",
-			"Towns: men in the ring with none of theirs take it. It fills its dump and trucks it to your nearest FOB.",
-			"Minimap: click to look, right-click to send the selection. The wedge is your view; orange rings are firefights.",
-			"Win: take or destroy every enemy FOB. The Field Manual (%s) has the rest." % (Keys.label("manual") if Keys.label("manual") != "" else "Esc › Field manual")]:
-		var l2 := UiKit.label(line, 13, UiKit.DIM)
-		l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vb.add_child(l2)
-
-
-## The keys bound to these actions ("" ones left out).
-func _kk(ids: Array) -> Array:
-	var out := []
-	for id: Variant in ids:
-		var k := Keys.label(String(id))
-		if k != "":
-			out.append(k.to_upper())
-	return out
-
-
-## A run of numbered keys as one, "F5–F8".
-func _kr(first: String, last: String) -> Array:
-	var a := Keys.label(first)
-	var b := Keys.label(last)
-	if a == "" or b == "":
-		return _kk([first, last])
-	return ["%s–%s" % [a.to_upper(), b.to_upper()]]
-
-
-## A key in its box, for the key reference.
-static func _key_box(k: String) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := UiKit.box(Color(0, 0, 0, 0), 0, UiKit.RULE2, 1, 0.0)
-	sb.content_margin_left = 5
-	sb.content_margin_right = 5
-	sb.content_margin_top = 1
-	sb.content_margin_bottom = 1
-	p.add_theme_stylebox_override("panel", sb)
-	p.add_child(UiKit.mono_label(k, 11, UiKit.TEXT))
-	return p
-
-
 ## Everything on screen that names a key, again after a key has been changed.
 func _keys_changed() -> void:
 	if help_panel.get_child_count() > 0:
-		_build_help()
+		help_panel.build()
 	_card_key = ""
 	_support_key = ""
 	if obs_pause:
@@ -822,92 +710,6 @@ func _keys_changed() -> void:
 func _kt(id: String) -> String:
 	var s := Keys.label(id)
 	return ("  (%s)" % s) if s != "" else ""
-
-
-func _build_menu() -> void:
-	var vb := VBoxContainer.new()
-	_menu_vb = vb
-	vb.add_theme_constant_override("separation", 0)
-	UiKit.scroll_content(menu_panel, vb)
-	var head := HBoxContainer.new()
-	vb.add_child(head)
-	var t := UiKit.caps("Paused" if world.director and world.director.can_control_time() else "Menu", 12, UiKit.ACCENT)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(t)
-	_menu_clock = UiKit.mono_label("", 12, UiKit.DIM)
-	head.add_child(_menu_clock)
-	_menu_ctx = UiKit.mono_label("", 12, UiKit.FAINT)
-	_menu_ctx.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # one line, so the dialog fits its rows
-	_menu_ctx.custom_minimum_size.x = 1.0
-	vb.add_child(_menu_ctx)
-	vb.add_child(UiKit.spacer(14))
-	var top_rule := ColorRect.new()
-	top_rule.color = UiKit.LINE
-	top_rule.custom_minimum_size = Vector2(0, 1)
-	vb.add_child(top_rule)
-	for it: Variant in [["Resume", "Esc", func() -> void: menu_panel.visible = false, false],
-			["Battle statistics", Keys.label("tactical"), func() -> void: menu_panel.visible = false; open_stats(), false],
-			["Settings", "", func() -> void: menu_panel.visible = false; open_settings(), false],
-			["Field manual", Keys.label("manual"), func() -> void: menu_panel.visible = false; open_manual(), false],
-			["Controls", Keys.label("help"), func() -> void: menu_panel.visible = false; toggle_help(), false],
-			["Leave battle", "", _leave, true]]:
-		vb.add_child(list_item(String(it[0]), String(it[1]), it[2], bool(it[3])))
-	_fit_menu()
-
-
-## The pause dialog's context: the battle's clock and what battle it is.
-func _menu_context() -> void:
-	if _menu_clock == null:
-		return
-	_menu_clock.text = "T+" + UiKit.clock(world.time)
-	var what: String = String(world.mission_info.get("op", world.mission_info.get("title", ""))) if not world.mission_info.is_empty() else "Battle"
-	var side: String = Defs.TEAM_NAMES[world.local_team] if world.local_team >= 0 else "Observer"
-	_menu_ctx.text = ("%s · %s" % [what, side]).to_upper()
-
-
-## A line of a dialog's list (docs/UI.md, Dialog): capitals on a rule; under
-## the cursor it fills with the accent. `key` shows at its end; `danger` is in red.
-static func list_item(text: String, key: String, cb: Callable, danger := false) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 36)
-	b.focus_mode = Control.FOCUS_ALL
-	var n := UiKit.box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, 0.0)
-	n.border_color = UiKit.LINE
-	n.border_width_bottom = 1
-	n.content_margin_left = 10
-	var h := UiKit.box(UiKit.ACCENT, 0, UiKit.ACCENT, 0, 0.0)
-	h.content_margin_left = 10
-	for st: String in ["normal", "disabled"]:
-		b.add_theme_stylebox_override(st, n)
-	for st: String in ["hover", "pressed", "hover_pressed", "focus"]:
-		b.add_theme_stylebox_override(st, h)
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 10
-	row.offset_right = -10
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(row)
-	var l := UiKit.caps(text, 14, UiKit.BAD if danger else UiKit.TEXT, 600, 1)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(l)
-	var k: Label = null
-	if key != "":
-		k = UiKit.mono_label(key.to_upper(), 11, UiKit.FAINT)
-		k.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(k)
-	var lit := func(on: bool) -> void:
-		l.add_theme_color_override("font_color", UiKit.ON_ACCENT if on else (UiKit.BAD if danger else UiKit.TEXT))
-		if k:
-			k.add_theme_color_override("font_color", UiKit.ON_ACCENT if on else UiKit.FAINT)
-	b.mouse_entered.connect(lit.bind(true))
-	b.mouse_exited.connect(lit.bind(false))
-	b.focus_entered.connect(lit.bind(true))
-	b.focus_exited.connect(lit.bind(false))
-	b.pressed.connect(func() -> void: Sfx.ui("click"); cb.call())
-	return b
 
 
 func _leave() -> void:
@@ -959,8 +761,8 @@ func toggle_menu() -> void:
 		return
 	menu_panel.visible = not menu_panel.visible
 	if menu_panel.visible:
-		_menu_context()
-		_fit_menu()
+		menu_panel.show_context()
+		menu_panel.fit()
 		UiMotion.arrive(menu_panel, Vector2(0, 1))
 
 
@@ -974,7 +776,7 @@ func open_settings() -> SettingsPanel:
 
 func open_help() -> void:
 	if help_panel.get_child_count() == 0:
-		_build_help()
+		help_panel.build()
 	help_panel.show()
 
 
@@ -1206,6 +1008,34 @@ func show_intents() -> void:
 ## PINNED · DEF E4.
 func squad_state(sid: int, mem: Array) -> Dictionary:
 	var out := {"text": "Holding", "code": "HOLD", "col": UiKit.DIM, "glyph": "", "contact": false, "pinned": false, "wounded": 0, "low_ammo": false, "morale": -1, "mstate": 0, "vet": 0, "vet_p": -1.0}
+	var riding := _count_men(out, mem)
+	var o: Array = orders.get(sid, [])
+	if not o.is_empty():
+		_order_state(out, o)
+	var xo := intent_of(sid)
+	out["xo"] = String(xo[1]) if not xo.is_empty() else ""
+	if not xo.is_empty():
+		out.text = "XO · %s %s  ·  %s" % [String(INTENTS[String(xo[1])][0]), Defs.grid_ref(xo[2]), out.text]
+		out.code = "XO %s · %s" % [INTENT_CODES[String(xo[1])], out.code]
+	if riding:
+		out.text = "Mounted  ·  " + out.text
+		out.code = "MOUNTED · " + out.code
+	if out.pinned:
+		out.text = "PINNED  ·  " + out.text
+		out.code = "PINNED · " + out.code
+		out.col = UiKit.WARN
+	elif out.contact and not String(out.text).begins_with("Attacking"):
+		out.text = "In contact  ·  " + out.text
+		if not String(out.code).begins_with("CONTACT"):
+			out.code = "CONTACT · " + out.code
+		out.col = Color(1.0, 0.72, 0.42)
+	return out
+
+
+## Who in the squad is standing, down, riding, firing, pinned or short of
+## ammunition, into `out` (wounded, contact, pinned, low_ammo). Whether any
+## of them is riding.
+func _count_men(out: Dictionary, mem: Array) -> bool:
 	var alive := 0
 	var pinned := 0
 	var low := 0
@@ -1226,93 +1056,79 @@ func squad_state(sid: int, mem: Array) -> Dictionary:
 			low += 1
 	out.pinned = alive > 0 and pinned * 2 >= alive
 	out.low_ammo = alive > 0 and low * 2 >= alive
-	var o: Array = orders.get(sid, [])
-	if not o.is_empty():
-		var g := Defs.grid_ref(o[1])
-		out.code = {"move": "MOV ", "bound": "BOUND ", "ambush": "AMBUSH ", "assault": "ATK ", "defend": "DEF ", "build": "BUILD "}.get(String(o[0]), "") + g
-		out.code = {"retreat": "FALL BACK", "attack": "ENGAGE", "tunnel": "TUNNELS", "contact": "CONTACT", "displace": "DISPLACE", "dugout": "DUGOUT", "rout": "ROUTING"}.get(String(o[0]), out.code)
-		match String(o[0]):
-			"move":
-				out.text = "Moving to " + g
-				out.glyph = "move"
-				out.col = UiKit.TEXT
-			"bound":
-				out.text = "Bounding to " + g
-				out.glyph = "move"
-				out.col = UiKit.TEXT
-			"ambush":
-				out.text = "Ambush at " + g
-				out.glyph = "defend"
-				out.col = MapSymbols.ORDER_COLORS["defend"]
-			"assault":
-				out.text = "Attacking " + g
-				out.glyph = "assault"
-				out.col = MapSymbols.ORDER_COLORS["assault"]
-			"defend":
-				out.text = "Defending " + g
-				out.glyph = "defend"
-				out.col = MapSymbols.ORDER_COLORS["defend"]
-			"retreat":
-				out.text = "Falling back"
-				out.glyph = "retreat"
-				out.col = MapSymbols.ORDER_COLORS["retreat"]
-			"attack":
-				out.text = "Engaging target"
-				out.glyph = "fire"
-				out.col = MapSymbols.ORDER_COLORS["attack"]
-			"build":
-				out.text = "Building at " + g
-				out.glyph = "build"
-				out.col = MapSymbols.ORDER_COLORS["build"]
-			"tunnel":
-				out.text = "In the tunnels"
-				out.glyph = "tunnel"
-			"contact":
-				out.text = "Contact! Returning fire"
-				out.glyph = "fire"
-				out.col = Color(1.0, 0.72, 0.42)
-			"displace":
-				out.text = "Moving out of the shellfire"
-				out.glyph = "move"
-				out.col = Color(1.0, 0.72, 0.42)
-			"dugout":
-				out.text = "Sheltering in a dugout"
-				out.glyph = "defend"
-				out.col = Color(1.0, 0.72, 0.42)
-			"rout":
-				out.text = "ROUTING"
-				out.glyph = "retreat"
-				out.col = UiKit.BAD
-		if String(o[8]) == "withdraw":
-			out.text = "Breaking contact"
-			out.code = "BREAK CONTACT"
-		var pl: Variant = o[6]
-		if pl != null:
-			out.text = plan_text(pl)
-			out.code = plan_code(pl)
-		out.morale = int(o[7])
-		if o.size() > 10:
-			out.vet = int(o[9])
-			out.vet_p = float(o[10]) / 100.0
-		out.mstate = SquadBrain.state(float(o[7]), String(o[8]) == "rout") if int(o[7]) >= 0 else 0
-	var xo := intent_of(sid)
-	out["xo"] = String(xo[1]) if not xo.is_empty() else ""
-	if not xo.is_empty():
-		out.text = "XO · %s %s  ·  %s" % [String(INTENTS[String(xo[1])][0]), Defs.grid_ref(xo[2]), out.text]
-		out.code = "XO %s · %s" % [INTENT_CODES[String(xo[1])], out.code]
-	if riding:
-		out.text = "Mounted  ·  " + out.text
-		out.code = "MOUNTED · " + out.code
-	if out.pinned:
-		out.text = "PINNED  ·  " + out.text
-		out.code = "PINNED · " + out.code
-		out.col = UiKit.WARN
-	elif out.contact and not String(out.text).begins_with("Attacking"):
-		out.text = "In contact  ·  " + out.text
-		if not String(out.code).begins_with("CONTACT"):
-			out.code = "CONTACT · " + out.code
-		out.col = Color(1.0, 0.72, 0.42)
-	return out
+	return riding
+
+
+## What the squad was told to do, into `out`: the words, the code, the glyph
+## and colour; its plan, morale and veterancy from the same order.
+func _order_state(out: Dictionary, o: Array) -> void:
+	var g := Defs.grid_ref(o[1])
+	out.code = {"move": "MOV ", "bound": "BOUND ", "ambush": "AMBUSH ", "assault": "ATK ", "defend": "DEF ", "build": "BUILD "}.get(String(o[0]), "") + g
+	out.code = {"retreat": "FALL BACK", "attack": "ENGAGE", "tunnel": "TUNNELS", "contact": "CONTACT", "displace": "DISPLACE", "dugout": "DUGOUT", "rout": "ROUTING"}.get(String(o[0]), out.code)
+	match String(o[0]):
+		"move":
+			out.text = "Moving to " + g
+			out.glyph = "move"
+			out.col = UiKit.TEXT
+		"bound":
+			out.text = "Bounding to " + g
+			out.glyph = "move"
+			out.col = UiKit.TEXT
+		"ambush":
+			out.text = "Ambush at " + g
+			out.glyph = "defend"
+			out.col = MapSymbols.ORDER_COLORS["defend"]
+		"assault":
+			out.text = "Attacking " + g
+			out.glyph = "assault"
+			out.col = MapSymbols.ORDER_COLORS["assault"]
+		"defend":
+			out.text = "Defending " + g
+			out.glyph = "defend"
+			out.col = MapSymbols.ORDER_COLORS["defend"]
+		"retreat":
+			out.text = "Falling back"
+			out.glyph = "retreat"
+			out.col = MapSymbols.ORDER_COLORS["retreat"]
+		"attack":
+			out.text = "Engaging target"
+			out.glyph = "fire"
+			out.col = MapSymbols.ORDER_COLORS["attack"]
+		"build":
+			out.text = "Building at " + g
+			out.glyph = "build"
+			out.col = MapSymbols.ORDER_COLORS["build"]
+		"tunnel":
+			out.text = "In the tunnels"
+			out.glyph = "tunnel"
+		"contact":
+			out.text = "Contact! Returning fire"
+			out.glyph = "fire"
+			out.col = Color(1.0, 0.72, 0.42)
+		"displace":
+			out.text = "Moving out of the shellfire"
+			out.glyph = "move"
+			out.col = Color(1.0, 0.72, 0.42)
+		"dugout":
+			out.text = "Sheltering in a dugout"
+			out.glyph = "defend"
+			out.col = Color(1.0, 0.72, 0.42)
+		"rout":
+			out.text = "ROUTING"
+			out.glyph = "retreat"
+			out.col = UiKit.BAD
+	if String(o[8]) == "withdraw":
+		out.text = "Breaking contact"
+		out.code = "BREAK CONTACT"
+	var pl: Variant = o[6]
+	if pl != null:
+		out.text = plan_text(pl)
+		out.code = plan_code(pl)
+	out.morale = int(o[7])
+	if o.size() > 10:
+		out.vet = int(o[9])
+		out.vet_p = float(o[10]) / 100.0
+	out.mstate = SquadBrain.state(float(o[7]), String(o[8]) == "rout") if int(o[7]) >= 0 else 0
 
 
 ## A squad's part in an attack plan, as a code.
@@ -1540,7 +1356,7 @@ func _view_process(dt: float) -> void:
 	card_panel.visible = card.get_child_count() > 0
 	_card_active()
 	if menu_panel.visible:
-		_menu_context()
+		menu_panel.show_context()
 	var bs: UiScrim = _scrims["bottom"]
 	var want_b := 1.0 if (sel_panel.visible or card_panel.visible) else 0.55
 	if absf(bs.strength - want_b) > 0.01:
@@ -1793,7 +1609,7 @@ func _fire_row(nm: String, tip: String, cb: Callable) -> Button:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(l)
 	# the support key, boxed like every key on screen, on the first ready row
-	var kb := _key_box("")
+	var kb := HudControls.key_box("")
 	kb.visible = false
 	kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	kb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2162,7 +1978,7 @@ func _standing_row(label: String, action: String, items: Array, sel: int, tip: S
 	row.add_theme_constant_override("separation", 7)
 	row.tooltip_text = tip
 	if Keys.label(action) != "":
-		var kb := _key_box(Keys.label(action).to_upper())
+		var kb := HudControls.key_box(Keys.label(action).to_upper())
 		kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(kb)
 	var l := UiKit.caps(label, 12, UiKit.TEXT, 600, 1)
@@ -2218,7 +2034,7 @@ func _button(text: String, sub: String, tip: String, cb: Callable) -> Button:
 	var is_key := sub != "" and not sub.is_valid_int() and sub != "Build" and sub != "‹" and not sub.begins_with("tier ") and not sub.ends_with(" types")
 	var kb: PanelContainer = null
 	if is_key:
-		kb = _key_box(sub.to_upper())
+		kb = HudControls.key_box(sub.to_upper())
 		kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		kb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(kb)
@@ -2279,16 +2095,3 @@ func _card_active() -> void:
 		kb.add_theme_stylebox_override("panel", sb)
 		(kb.get_child(0) as Label).add_theme_color_override("font_color", UiKit.ON_ACCENT if on else UiKit.TEXT)
 		(b.get_meta("name") as Label).add_theme_color_override("font_color", UiKit.ACCENT if on else UiKit.TEXT)
-
-
-var _menu_vb: VBoxContainer
-
-
-## The pause dialog fits its rows exactly: the last one ends at the bottom edge,
-## with no empty ink under it.
-func _fit_menu() -> void:
-	if _menu_vb == null:
-		return
-	var sb := menu_panel.get_theme_stylebox("panel")
-	var h := _menu_vb.get_combined_minimum_size().y + (sb.get_minimum_size().y if sb else 0.0)
-	UiKit.fit_center(menu_panel, Vector2(340, ceilf(h)))
