@@ -2,19 +2,18 @@
   "entry": "changelog/unreleased/clearer-deployment.md",
   "medium": "still",
   "stage": "Black Crossing, Coalition, opening FOB camera at T+00:01",
-  "rationale": "The same opening view shows the new Mac lighting, the objective panel and the supply route.",
+  "rationale": "The same opening view shows the larger objective panel and the completed supply route under the same lighting.",
   "source_ref": "codex/frontline-deployment-and-readability",
-  "rendered_on": "Apple M5 Max, High, Forward+ before and Compatibility after",
-  "compatibility_reason": "The change to the default renderer is specific to macOS. Both images show the default on the same Mac.",
+  "rendered_on": "Apple M5 Max, High, Metal Forward+ on both sides",
   "capture": {
     "baseline": "9675b21d",
-    "after": "6739b3d6 (game changes captured before rebase)",
+    "after": "dc1f6b05",
     "method": "Godot 4.7.2 --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline. Baseline with the timing probe and GDScript fallback, after with the native extension."
   },
   "sources": [
     {
       "file": "changelog/unreleased/clearer-deployment/after.jpg",
-      "sha256": "4ae05c6833035fc8b843b3c3c367e851b40115e637ffe095910601e168cb28d1"
+      "sha256": "ec611f048ed8374a47747e0929b1d800651f9eb54b57703a3226375ebf7f29d3"
     },
     {
       "file": "changelog/unreleased/clearer-deployment/before.jpg",
