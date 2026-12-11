@@ -692,3 +692,13 @@ static func lamp(bridge: Structure, p: Vector3) -> void:
 
 
 ## Where the doors hang in a doorway wall (local z: just inside its outer face).
+
+
+## A bridge structure's model: built whole, then cut where it's down or not
+## across yet (a quay is never either).
+static func build_bridge(job: StructureModelJob) -> void:
+	var st := job.st
+	build_for(st, job.rng)
+	st._bridge_shown = st._bridge_look()
+	if st.variant != QUAY and (st.wrecked or not st.built):
+		cut(st, job.rng)

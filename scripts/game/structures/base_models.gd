@@ -7,7 +7,11 @@ extends RefCounted
 
 
 ## A forward operating base's model (_build_model).
-static func fob(base: Structure, rng: RandomNumberGenerator, tc: Color, bags: Array) -> void:
+static func fob(job: StructureModelJob) -> void:
+	var base := job.st
+	var rng := job.rng
+	var tc := job.flag_color
+	var bags := job.bags
 	# command post: a square of tall HESCO cells under a roof of sheets
 	# and bags (WorksModels.command_post), camouflage netting over it all,
 	# the radio mast, stores
@@ -42,7 +46,10 @@ static func fob(base: Structure, rng: RandomNumberGenerator, tc: Color, bags: Ar
 
 
 ## A town centre's model (_build_model).
-static func town(base: Structure, rng: RandomNumberGenerator, tc: Color) -> void:
+static func town(job: StructureModelJob) -> void:
+	var base := job.st
+	var rng := job.rng
+	var tc := job.flag_color
 	# the town's supply dump: stores crated on a pallet with more under a
 	# tarp, fuel drums, and a flagpole flying the colours of whoever holds
 	# the place (the town's own while nobody does)
@@ -70,7 +77,10 @@ static func town(base: Structure, rng: RandomNumberGenerator, tc: Color) -> void
 
 
 ## A barracks's model (_build_model).
-static func barracks(base: Structure, rng: RandomNumberGenerator, tc: Color) -> void:
+static func barracks(job: StructureModelJob) -> void:
+	var base := job.st
+	var rng := job.rng
+	var tc := job.flag_color
 	# a hut of painted weatherboard on a concrete base under a sheeted
 	# gable roof (gutters, downpipes, a stove pipe): framed windows down
 	# both long sides, ledged double doors under a canopy, drums and a
@@ -130,7 +140,10 @@ static func barracks(base: Structure, rng: RandomNumberGenerator, tc: Color) -> 
 
 
 ## A vehicle factory's model (_build_model).
-static func factory(base: Structure, rng: RandomNumberGenerator, tc: Color) -> void:
+static func factory(job: StructureModelJob) -> void:
+	var base := job.st
+	var rng := job.rng
+	var tc := job.flag_color
 	# a sheeted shed on a brick dado under a slab, north lights along
 	# the roof, a roller shutter onto a loading apron between bollards,
 	# glazing high along the sides and back, gutters and downpipes,
@@ -166,7 +179,10 @@ static func factory(base: Structure, rng: RandomNumberGenerator, tc: Color) -> v
 
 
 ## A research post's model (_build_model).
-static func research(base: Structure, rng: RandomNumberGenerator, tc: Color) -> void:
+static func research(job: StructureModelJob) -> void:
+	var base := job.st
+	var rng := job.rng
+	var tc := job.flag_color
 	# a precast block under a slab: ribbon glazing round it, a steel
 	# door, a dish, a guyed mast with the flag, plant on the roof and
 	# a generator by the wall (everything on it casting a shadow: its
@@ -269,3 +285,47 @@ static func research(base: Structure, rng: RandomNumberGenerator, tc: Color) -> 
 
 
 ## A trench's model (_build_model).
+
+
+static func depot(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	var tc := job.flag_color
+	# a side's headquarters: two containers either side of a yard under a
+	# net, the command post at the back of it, a barrier at the gate
+	# (BuildingDepot; they stand where its parts are)
+	var hoist := BuildingDepot.compound(st._kit(rng), st.size if st.size.z > 5.0 else Vector3(17, 3, 11), st.team, tc, rng)
+	BuildingDepot.net(st.model, st.team)
+	st._flag = st._box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
+	st._add_label(st.display_name(), 10.0)
+
+
+## A forward helipad laid to the ground, its flag out with the wind.
+
+
+## A forward helipad laid to the ground, its flag out with the wind.
+static func helipad(job: StructureModelJob) -> void:
+	var st := job.st
+	var rng := job.rng
+	var tc := job.flag_color
+	# a forward helipad (BuildingAirfield): the pad laid to the ground
+	# under it, its markings and edge lights, the windsock, the fuel
+	# and the fire point
+	var ground := Callable()
+	if st.world != null and not st.world.terrain.landform.heights.is_empty():
+		var site := Transform3D(Basis(Vector3.UP, st.yaw), st.position)
+		var land: Landform = st.world.terrain.landform
+		var foot_y := st.position.y
+		ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
+	var wind := Basis(Vector3.UP, -st.yaw) * Fires.WIND
+	var hoist := BuildingAirfield.helipad(st._kit(rng), st.size, st.team, rng, wind, ground)
+	# its flag hangs from the halyard as cloth, out with the wind as the
+	# windsock flies (the halyard runs 6 cm off the pole)
+	var downwind := Vector3(wind.x, 0, wind.z).normalized()
+	st._flag = Res.mi(st.model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
+
+
+## A field hospital: a frame tent with the red cross, stretchers and stores
+## at its door (BuildingTents; it stands where its part is).
+static func medic_tent(job: StructureModelJob) -> void:
+	BuildingTents.field_hospital(job.st._kit(job.rng), job.st.size, job.st.team, job.rng)
