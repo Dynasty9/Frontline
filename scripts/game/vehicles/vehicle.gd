@@ -142,7 +142,6 @@ var lift_dest := Vector3.INF
 var lift_phase := TroopLift.Phase.GROUNDED  # (troop helicopter) where she is in her sortie
 var troop_lift := TroopLift.new(self)  # (host) a troop helicopter's sorties
 var uav_dest := Vector3.INF
-var _orbit := 0.0
 var _cradle_age := 1.0
 var _cradle_rise := 0.0
 var _barrel_pitch_rate := 0.0  # visible motion of the gun cradle
@@ -1037,7 +1036,7 @@ func sim(dt: float) -> void:
 	elif b == "attack_heli":
 		gunship.tick(dt)
 	elif b == "uav":
-		_uav_tick(dt)
+		uav.tick(dt)
 	elif b == "boat":
 		scan_t -= dt
 		if scan_t <= 0.0:
@@ -1606,37 +1605,10 @@ func order_rope(p: Vector3, assault_to := Vector3.INF) -> void:
 
 # --- drones -----------------------------------------------------------------------------
 
-## A drone circles the spot it's sent to, high up, spotting for its side (and
-## the armed ones fire missiles at what they find).
-func _uav_tick(dt: float) -> void:
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
-		_scan()
-	var alt := float(vdef.get("alt", 20.0))
-	var c := uav_dest if uav_dest != Vector3.INF else Vector3(position.x, 0, position.z)
-	var rad := float(vdef.get("orbit", 16.0))
-	var spd := float(vdef.speed)
-	var to_c := Defs.flat(c - position)
-	var want: Vector3
-	if to_c.length() > rad * 1.6:
-		want = c
-	else:
-		_orbit += dt * spd / maxf(rad, 4.0)
-		want = c + Vector3(cos(_orbit), 0, sin(_orbit)) * rad
-	var fl := Defs.flat(want - position)
-	velocity = velocity.move_toward(fl.normalized() * minf(spd, fl.length() * 1.5), 6.0 * dt)
-	position += velocity * dt
-	position.y = maxf(world.ground_y(position) + 4.0, move_toward(position.y, world.terrain.landform.height(position + velocity * 2.0) + alt, 4.0 * dt))
-	if velocity.length() > 0.3:
-		var p := motion_profile()
-		var next := VehicleMotion.slew(rotation.y, yaw_rate, Defs.yaw_of(velocity), float(p.hull_turn), float(p.hull_accel), dt)
-		rotation.y = next.x
-		yaw_rate = next.y
-	if _target_ok():
-		_turret_tick(dt)
-		_fire_tick()
+var uav := UavFlight.new(self)  # (host) a drone circling where it was sent
 
+
+# --- the main gun ----------------------------------------------------------------------
 
 func _fire_cannon() -> void:
 	var from := barrel_tip()
