@@ -820,6 +820,10 @@ const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
 ## ShaderBudget's test).
 static func ground_source() -> String:
 	var code := MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	# FL_GROUND_NO_WET_STREAKS (measuring only): the ground built without the
+	# wet lights' reflections, to time what their code alone costs it dry
+	if OS.has_environment("FL_GROUND_NO_WET_STREAKS"):
+		code = code.replace("EMISSION += wet_light_streaks(wpos, n, CAMERA_POSITION_WORLD, ROUGHNESS, wet_k);", "")
 	return profiled_ground(code) if OS.has_environment("FL_GROUND_PROFILE") else code
 
 
