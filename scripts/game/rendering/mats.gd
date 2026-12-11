@@ -767,14 +767,6 @@ static var async_meshes := OS.get_environment("FL_ASYNC_MESH") != "0" \
 	and int(ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1)) == 2 \
 	and RenderingServer.get_current_rendering_driver_name() != "dummy"
 
-## Whether a worker thread may fill a mesh made on the main thread
-## (add_surface_from_arrays). Not on the dummy renderer the tests run on: its
-## list of meshes isn't thread-safe, and a worker looking its mesh up while the
-## main thread made another (the list growing, moved in memory) now and then
-## lost the surface, so a later merge read the mesh back empty. There the main
-## thread fills it as it picks it up.
-static var workers_fill_meshes := RenderingServer.get_current_rendering_driver_name() != "dummy"
-
 ## Set while whoever takes the steps can't wait for a frame (a chunk finished
 ## at once): a MeshJob then waits for its worker there and then.
 static var steps_block := false
@@ -1195,8 +1187,7 @@ static func bake_groups_later(groups: Dictionary, unit_normals := false) -> Dict
 ## bake_result only picks it up): made on the main thread, a tank's was 4-6 ms.
 static func _make_distant_mesh(arrays: Array, importer: ImporterMesh, material: ShaderMaterial, unit_normals: bool, into: ArrayMesh) -> void:
 	_make_distant(arrays, importer, material, unit_normals)
-	if workers_fill_meshes:
-		importer.get_mesh(into)
+	importer.get_mesh(into)
 
 
 static func bake_done(job: Dictionary) -> bool:
