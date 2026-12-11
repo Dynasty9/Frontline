@@ -792,12 +792,12 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 			var lw := Structure.preview_model("house_wall", -1, v, Vector3(2.8, float(ci), 0.4), false, 70 + v + ci * 10, false)
 			var rwb := _bounds(rw, Transform3D.IDENTITY)
 			var lwb := _bounds(lw, Transform3D.IDENTITY)
-			check(rwb.end.y <= Structure.RUIN_TOP + 0.05 and rwb.end.y >= Structure.RUIN_CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
+			check(rwb.end.y <= RuinWalls.TOP + 0.05 and rwb.end.y >= RuinWalls.CUT + 0.1 and rwb.size.x <= lwb.size.x + 0.05 and rwb.position.y >= lwb.position.y - 0.01, "a ruin's wall breaks off along its top (%d, %d: %s)" % [ci, v, rwb])
 			check(rwb.position.z >= minf(lwb.position.z, -1.0) and rwb.end.z <= maxf(lwb.end.z, 2.4), "what fell from a ruin's wall lies at its foot (%d, %d: %s)" % [ci, v, rwb])
 			# (and nothing hangs or stands off its room face higher than the
 			# wall still stands everywhere, RUIN_LOW, but the charred joist
 			# stubs in their pockets near its old top)
-			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, Structure.RUIN_LOW + 0.01, Structure.RUIN_TOP - 0.3)
+			var rfit := _room_side_above(rw, Transform3D.IDENTITY, -0.212, RuinWalls.LOW + 0.01, RuinWalls.TOP - 0.3)
 			check(rfit == 0, "what hangs on a ruin's wall in the room stands on what's left of it (%d, %d: %d faces above)" % [ci, v, rfit])
 			# (and what it dropped outside, more than a stride off its face,
 			# lies on the ground: nothing out there higher than a knee)
@@ -813,7 +813,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	for tmb_v in 4:
 		var tmb_w := Structure.preview_model("house_wall", -1, tmb_v, Vector3(2.8, float(tmb_ci), 0.4), false, 170 + tmb_v, true)
 		# (a shop's front stands whole, its plate on the head of its window)
-		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else Structure.RUIN_LOW) + 0.1)
+		var tmb_tops := _tops_above(tmb_w, Transform3D.IDENTITY, (Structure.SHOP_HEAD if tmb_v == 3 else RuinWalls.LOW) + 0.1)
 		check(tmb_tops.y > 0 and tmb_tops.x <= 0.1, "a burned weatherboarded wall stands as its frame and boards (%d: tops up to %.2f deep, %d of them)" % [tmb_v, tmb_tops.x, int(tmb_tops.y)])
 		tmb_w.free()
 	# ... along its courses: brick at its bed joints (a fourteenth of a metre
@@ -821,13 +821,13 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 	# course heights in turn, from where its body stops to where it stood.
 	for foot: float in [0.0, 0.31, 12.47]:
 		for finish: String in ["brick", "stone"]:
-			var lv := Structure._ruin_courses(finish, foot)
-			var ok := lv[0] == Structure.RUIN_CUT and lv[lv.size() - 1] == Structure.RUIN_TOP and lv.size() >= 5
+			var lv := RuinWalls.courses(finish, foot)
+			var ok := lv[0] == RuinWalls.CUT and lv[lv.size() - 1] == RuinWalls.TOP and lv.size() >= 5
 			for i in range(1, lv.size() - 1):
 				var y: float = lv[i] + foot
 				ok = ok and lv[i] > lv[i - 1]
 				if finish == "brick":
-					ok = ok and absf((y - Structure.BRICK_BED) * 14.0 - roundf((y - Structure.BRICK_BED) * 14.0)) < 0.01
+					ok = ok and absf((y - RuinWalls.BRICK_BED) * 14.0 - roundf((y - RuinWalls.BRICK_BED) * 14.0)) < 0.01
 				else:
 					var o := fposmod(y, 0.86)
 					ok = ok and (absf(o) < 0.01 or absf(o - 0.86) < 0.01 or absf(o - 0.34) < 0.01 or absf(o - 0.56) < 0.01)
@@ -852,7 +852,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var rnp_ok := true
 				var rnp_ends := {1: -INF, -1: -INF}
 				for rnp_r: Array in rnp_runs:
-					rnp_ok = rnp_ok and float(rnp_r[3]) <= Structure.RUIN_TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= Structure.RUIN_CUT - 0.001
+					rnp_ok = rnp_ok and float(rnp_r[3]) <= RuinWalls.TOP + 0.001 and float(rnp_r[3]) > float(rnp_r[2]) and float(rnp_r[2]) >= RuinWalls.CUT - 0.001
 					for rnp_leaf: int in [1, -1]:
 						if int(rnp_r[5]) == rnp_leaf or int(rnp_r[5]) == 0:
 							rnp_ok = rnp_ok and float(rnp_r[0]) >= float(rnp_ends[rnp_leaf]) - 0.001
@@ -860,7 +860,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				var rnp_x := -rnp_l * 0.5 + 0.01
 				while rnp_x < rnp_l * 0.5 - 0.01:
 					for rnp_side: int in [1, -1]:
-						rnp_ok = rnp_ok and Structure._crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= Structure.RUIN_LINED + 0.04
+						rnp_ok = rnp_ok and RuinWalls.crown_low(rnp_runs, rnp_x - 0.005, rnp_x + 0.005, rnp_side) >= RuinWalls.LINED + 0.04
 					rnp_x += 0.05
 				check(rnp_ok, "a ruin's wall stands in two leaves end to end, over the room's plaster (%d, %d, %.1f)" % [rnp_ci, rnp_v, rnp_l])
 	# A research post's dress keeps to its block and the ground beside it: the
