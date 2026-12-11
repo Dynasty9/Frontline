@@ -110,7 +110,7 @@ func can_pause() -> bool:
 
 
 func _replay() -> Node:
-	if replay != null and is_instance_valid(replay):
+	if is_instance_valid(replay):
 		return replay
 	if world.settings.get("replay", false):
 		var m := get_tree().root.get_node_or_null("Main") if is_inside_tree() else null
@@ -151,7 +151,7 @@ func enter() -> bool:
 	# the battle holds still, the way the pause key holds it
 	held = ""
 	var rp := _replay()
-	if rp != null and rp.has_method("photo_hold"):
+	if rp != null:
 		rp.photo_hold(true)
 		held = "replay"
 	elif can_pause():
@@ -251,9 +251,9 @@ func exit() -> void:
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_shape", 1)))
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_quality", 1)),
 			bool(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_use_jitter", false)))
-	if world.fog and is_instance_valid(world.fog):
+	if is_instance_valid(world.fog):
 		world.fog.set_hidden(bool(_saved.fog))
-	if world.cam and is_instance_valid(world.cam):
+	if is_instance_valid(world.cam):
 		var cam := world.cam.cam
 		cam.transform = _saved.cam
 		cam.fov = float(_saved.fov)
@@ -262,15 +262,15 @@ func exit() -> void:
 		cam.v_offset = float(_saved.v)
 		world.cam.suspend(false)
 		world.cam.user_moved = bool(_saved.user_moved)
-	if world.input and is_instance_valid(world.input):
+	if is_instance_valid(world.input):
 		world.input.suspend(false)
-	if world.hud and is_instance_valid(world.hud):
+	if is_instance_valid(world.hud):
 		world.hud.visible = bool(_saved.hud)
 	for lv: Variant in _saved.layers:
 		if is_instance_valid(lv[0]):
 			lv[0].visible = bool(lv[1])
 	var d := world.director
-	if d and is_instance_valid(d):
+	if is_instance_valid(d):
 		d.active = bool(_saved.director)
 	match held:
 		"replay":
@@ -279,7 +279,7 @@ func exit() -> void:
 				rp.photo_hold(false)
 		"director":
 			var i := int(_saved.speed_i)
-			if d and is_instance_valid(d):
+			if is_instance_valid(d):
 				d.set_speed_index(i)
 				if d.speed_i != i:
 					# (it can no longer say: never leave a battle stopped that we stopped)
@@ -287,7 +287,7 @@ func exit() -> void:
 					Engine.time_scale = maxf(0.0001, Director.SPEEDS[i]) if i > 0 else 0.0
 	held = ""
 	Input.mouse_mode = _saved.mouse
-	if panel and is_instance_valid(panel):
+	if is_instance_valid(panel):
 		panel.queue_free()
 	panel = null
 	changed.emit()
