@@ -1217,7 +1217,7 @@ turret (the ZU-23s' `el`), is the mount as it stands, receivers, boxes and all. 
 hull pintles). At rest nothing moves, so the sockets fixture and every part's place are unchanged. Wrecks and
 fixed-wing aircraft get no mounts.
 
-`Vehicle._lay_guns` (view) lays each mount on `aim_point()`: the target on the host, the replicated aim on a
+`MountedGuns.tick` (view) lays each mount on `aim_point()`: the target on the host, the replicated aim on a
 client. Elevation runs -0.3 to 0.85 rad (to 1.3 for AA weapons, from -1.1 for a helicopter in the air; a coax
 keeps to the main gun's -0.16 to 0.31); a free mount also traverses within `mg_arc` (1.2 rad), out of its own
 side only. `mg_kick` runs the gun back along its axis by `Fx.MOUNT_KICK` per round with a little muzzle jump,
@@ -1241,7 +1241,7 @@ remote or turret gun). A free mount on an aircraft more than half a metre off th
 VmHeli's `_minigun` is one assembly now (housing, motor, barrels, and with `door` the spade grips, trigger and
 feed chute), so a door gun swings whole.
 
-`Vehicle._build_gunners` gives every mount with hands a `SoldierModel` of the vehicle's side ("rifleman" or
+`MountedGuns.build_gunners` gives every mount with hands a `SoldierModel` of the vehicle's side ("rifleman" or
 "fighter"), its `host_world` set so it wears the skinned character like the infantry; `_pose_gunners` stands it
 behind the grips each frame (crouched for helicopters and boats) with its hands IK'd onto them, posing close ones
 every frame and distant ones every few, and hiding them past 260 m. The gunners are view-only, part of the
@@ -1249,7 +1249,7 @@ model, and go with it.
 
 A builder says where its gunner stands with `k.gunner_floor = {on, y, area}`: `on` the node his floor belongs to,
 `y` his feet's height in its space, `area` a Rect2 over its x and z. On a floor (a pickup's bed, a jeep's tub) he
-stands `Vehicle.GUNNER_REACH` behind the grips, the grips `GUNNER_CHEST` above his feet, clamped to the area, and
+stands `MountedGuns.GUNNER_REACH` behind the grips, the grips `GUNNER_CHEST` above his feet, clamped to the area, and
 where the area runs out behind the grips (the gun swung back over his spot) he steps round the receiver to its
 roomier side. An area of no size is one spot on `on`: a man in a hatch (the Humvee's turret, the Prowler's ring),
 turning with it. Without one he stands behind the grips at arm's length, wherever they are. A gun worked from a
