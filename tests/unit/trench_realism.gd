@@ -111,7 +111,7 @@ func test_trenches_excavate_collapse_repair_and_replicate_consistently() -> void
 		man.position = Vector3(-4 + i, 0, 30)
 		man.task = "build"
 		man.task_ent = st
-		man.task_pos = man._work_spot(st)
+		man.task_pos = SoldierEngineer.work_spot(man, st)
 		for previous in workers:
 			check(man.task_pos == Vector3.INF or man.task_pos.distance_to(previous.task_pos) > 0.9, "Workers reserve distinct digging positions")
 		workers.append(man)

@@ -304,7 +304,7 @@ func _phases(hz: int) -> void:
 	var visited := {}
 	for i in hz * 60:
 		visited[lift.lift_phase] = true
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("lift completes climb cruise and landing", visited.has_all([0, 1, 2, 3]) and lift.lift_phase == 0)
 	_check("lift lands at destination", lift.position.distance_to(Vector3(45, 0.15, -30)) < 0.2)
 	lift.position.y = 16.0
@@ -312,7 +312,7 @@ func _phases(hz: int) -> void:
 	lift.order_stop()
 	var hold := lift._flight_hold
 	for i in hz * 20:
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("stop order settles in hover", lift.lift_phase == 7 and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.free()
 	var attack := _vehicle("pawnee", 22.0)
@@ -366,7 +366,7 @@ func _phases(hz: int) -> void:
 ## autorotating down to a heavy landing, and the wreck lies where she hit.
 func _crashes() -> void:
 	var dt := 1.0 / 30.0
-	for mode: int in [Vehicle.CRASH_SPIN, Vehicle.CRASH_AUTOROTATE]:
+	for mode: int in [HeliCrash.SPIN, HeliCrash.AUTOROTATE]:
 		var v := _vehicle("ghosthawk", 16.0, true)
 		v.eid = 900 + mode
 		v.velocity = Vector3(0, 0, -15)
@@ -396,7 +396,7 @@ func _crashes() -> void:
 		var down := not is_instance_valid(v) or v.gone
 		_check("she comes down within seconds (mode %d)" % mode, down and t > 1.0 and t < 8.0)
 		_check("she carries her speed down with her (mode %d)" % mode, Defs.flat(last - shot_at).length() > 8.0)
-		if mode == Vehicle.CRASH_SPIN:
+		if mode == HeliCrash.SPIN:
 			_check("with the tail gone she spins against the rotor's torque", spin > 3.0)
 		else:
 			_check("autorotating, she glides down steeply rather than dropping", sink < 9.5 and spin < 1.0)
@@ -407,7 +407,7 @@ func _crashes() -> void:
 				wreck = st
 		_check("her wreck lies where she hit, not under where she was shot (mode %d)" % mode, wreck != null)
 		if wreck:
-			_check("a spin-in leaves her on her side, a heavy landing slumped upright (mode %d)" % mode, absf(wreck.tilt.y) > 1.1 if mode == Vehicle.CRASH_SPIN else absf(wreck.tilt.y) < 0.3)
+			_check("a spin-in leaves her on her side, a heavy landing slumped upright (mode %d)" % mode, absf(wreck.tilt.y) > 1.1 if mode == HeliCrash.SPIN else absf(wreck.tilt.y) < 0.3)
 			_check("her wreck keeps her paint, to burn and blacken (mode %d)" % mode, not wreck.wreck_finish.is_empty())
 			_check("and the clients are sent it, to build her the same (mode %d)" % mode, wreck.get_props().get("wreck_finish", {}) == wreck.wreck_finish)
 			field.despawn(wreck)
@@ -457,13 +457,13 @@ func _trajectory(hz: int) -> Vector3:
 func _retask(hz: int) -> void:
 	var dt := 1.0 / hz
 	var lift := _vehicle("ghosthawk", 6.0)
-	lift.lift_phase = 3
+	lift.lift_phase = TroopLift.Phase.LAND
 	lift.lift_dest = Vector3.ZERO
 	lift.velocity = Vector3(0, -3, 0)
 	var old := lift.velocity
 	lift.order_move(Vector3(50, 0, 50))
 	_check("new order cancels landing without changing momentum", lift.lift_phase == 2 and lift.velocity == old)
-	lift._lift_tick(dt)
+	lift.troop_lift.tick(dt)
 	_check("landing retask climbs smoothly", absf(lift.velocity.y - old.y) <= 4.0 * dt + 0.0001)
 	lift.free()
 	lift = _vehicle("ghosthawk", 16.0)
@@ -474,27 +474,27 @@ func _retask(hz: int) -> void:
 	var visited := {}
 	for i in hz * 40:
 		visited[lift.lift_phase] = true
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 		if lift.sling_cargo == cargo and lift.position.y > 15.9:
 			break
 	_check("sling pickup approaches and hooks from hover", visited.has_all([5, 6]) and lift.sling_cargo == cargo and cargo.slung_by == lift)
 	var swing := 0.0
 	for i in hz * 3:
 		lift._fly_to(lift.position + Vector3(0, 0, -200), dt)
-		lift._sling_tick(dt)
-		swing = maxf(swing, lift._swing.length())
-	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift._swing.z > 0.0)
+		lift.sling.tick(dt)
+		swing = maxf(swing, lift.sling.swing.length())
+	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift.sling.swing.z > 0.0)
 	lift.velocity = Vector3(5, 0, 0)
 	lift.order_stop()
 	var hold := lift._flight_hold
 	for i in hz * 20:
-		lift._lift_tick(dt)
+		lift.troop_lift.tick(dt)
 	_check("stop retains live sling cargo in stable hover", lift.sling_cargo == cargo and cargo.slung_by == lift and lift.position.distance_to(hold) < 0.1 and lift.velocity.length() < 0.01)
 	lift.order_move(Vector3(50, 0, 50))
 	var swing_at_release := 99.0
 	for i in hz * 60:
-		var before := lift._swing.length()
-		lift._lift_tick(dt)
+		var before := lift.sling.swing.length()
+		lift.troop_lift.tick(dt)
 		if lift.sling_cargo == null:
 			swing_at_release = before
 			break

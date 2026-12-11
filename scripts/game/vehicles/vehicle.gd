@@ -159,8 +159,8 @@ var _lay_yaw := INF  # where the gun is laid (turret yaw), INF: on the target
 var _svc_t := 0.0
 # troop-carrying helicopters and drones: where they've been sent
 var lift_dest := Vector3.INF
-var lift_phase := 0  # 0 ground, 1 climb, 2 cruise, 3 land, 4 unload, 5/6 sling, 7 hold, 8/9/10 fast-rope
-var lift_t := 0.0
+var lift_phase := TroopLift.Phase.GROUNDED  # (troop helicopter) where she is in her sortie
+var troop_lift := TroopLift.new(self)  # (host) a troop helicopter's sorties
 var uav_dest := Vector3.INF
 var _orbit := 0.0
 var _cradle_age := 1.0
@@ -171,15 +171,13 @@ var model: Node3D
 var impact_response := ImpactResponse.new()
 var knock_v := Vector3.ZERO  # shoved by a blast: slides it across the ground (server)
 var _last_blast: Array = []  # [pos, size, time] of the last explosion that hit it
-# sling loads (see _sling_tick): a lift helicopter carrying a vehicle on a cable
+# sling loads (see SlingLoad): a lift helicopter carrying a vehicle on a cable
 var sling_cargo: Vehicle = null  # (heli) what's hanging under it
 var sling_target: Vehicle = null  # (heli) what it's going to pick up
 var slung_by: Vehicle = null  # (cargo) the helicopter carrying it
 var sling_eid := 0  # (heli, replicated) the load's entity, for the cables
-var _sling_t := 0.0
-var _swing := Vector3.ZERO  # (heli) where the load hangs, off plumb under the hook
-var _swing_v := Vector3.ZERO
-var _hook_v := Vector3.ZERO  # (heli) the hook's velocity last tick, for the swing
+var sling := SlingLoad.new(self)  # (heli, host) hooking, carrying and setting down the load
+var _sling_view: SlingView = null
 # the rotor (host): its speed as a share of flight rpm, and how long it's sat
 # with nothing to do (see _spool)
 var rotor_rpm := 0.35
@@ -430,9 +428,9 @@ func _build_camera_mounts() -> void:
 		_camera_mount(&"Cabin side", model, Vector3(size.x * 1.4, size.y * 0.75, size.z * 0.28), Vector3(0, size.y * 0.5, -size.z * 0.16))
 		if int(vdef.get("sling", -1)) >= 0:
 			# Frame the rotor against the sky and keep the load and its shadow below.
-			_camera_mount(&"Sling load", model, Vector3(-size.z * 1.12, -size.z * 0.10, -size.z * 0.70), Vector3.DOWN * SLING_ROPE * 0.26, true)
+			_camera_mount(&"Sling load", model, Vector3(-size.z * 1.12, -size.z * 0.10, -size.z * 0.70), Vector3.DOWN * SlingLoad.ROPE * 0.26, true)
 			# Looking past the landing gear shows when the load clears its shadow.
-			_camera_mount(&"Cargo door", model, Vector3(-size.x * 0.65, size.y * 0.44, size.z * 0.07), Vector3.DOWN * SLING_ROPE * 0.97)
+			_camera_mount(&"Cargo door", model, Vector3(-size.x * 0.65, size.y * 0.44, size.z * 0.07), Vector3.DOWN * SlingLoad.ROPE * 0.97)
 	elif is_boat():
 		_camera_mount(&"Bow", model, Vector3(size.x * 0.32, size.y * 1.15, -size.z * 0.68), Vector3(0, size.y * 0.55, 0))
 		_camera_mount(&"Waterline", model, Vector3(size.z * 0.82, size.y * 2.4, size.z * 0.97), Vector3(0, size.y * 0.4, -size.z * 0.13), true)
@@ -633,10 +631,7 @@ func order_move(p: Vector3, foot_mode := -1, face := INF) -> void:
 		gs_dest = Vector3(p.x, 0.0, p.z)
 		return
 	if base() == "lift_heli":
-		lift_dest = _landing_spot(p)
-		fast_rope.wave_off()
-		if lift_phase in [3, 4, 7]:
-			lift_phase = 2 if (position.y - world.ground_y(position)) > 3.0 else 1
+		troop_lift.order_move(p)
 		return
 	if base() == "uav":
 		uav_dest = Vector3(p.x, 0.0, p.z)
@@ -905,23 +900,15 @@ func _dismount_check(dt: float) -> void:
 		dismount()
 
 
-## Can this helicopter lift that vehicle on its sling?
+## Can this helicopter lift that vehicle on its sling? (See SlingLoad.)
 func can_sling(v: Vehicle) -> bool:
-	return base() == "lift_heli" and int(vdef.get("sling", -1)) >= 0 and v != null and v != self and not v.gone and v.team == team \
-		and not v.is_heli() and not v.is_boat() and not v.is_auto() and v.weight() <= int(vdef.sling) and v.slung_by == null and sling_cargo == null
+	return sling.can_carry(v)
 
 
 ## Go and pick that vehicle up on the sling (it's hooked from the hover, then
 ## waits, hanging, for the order to take it somewhere).
 func order_sling(v: Vehicle) -> void:
-	if not can_sling(v) or lift_phase in [9, 10]:
-		return
-	fast_rope.dest = Vector3.INF
-	sling_target = v
-	lift_dest = Vector3.INF
-	_sling_t = 0.0
-	lift_phase = 5 if (position.y - world.ground_y(position)) > 3.0 else 1
-	world.stat("sling_order")
+	sling.order(v)
 
 
 ## (server) Plans the way to where it's going afresh, from here: the road it
@@ -1010,12 +997,7 @@ func order_stop() -> void:
 	_route_retry_t = 0.0
 	world.nav.cancel_path(eid)
 	if base() == "lift_heli" and not is_auto():
-		sling_target = null
-		lift_dest = Vector3.INF
-		_flight_hold = position
-		fast_rope.wave_off()
-		if lift_phase != 10:
-			lift_phase = 7 if (position.y - world.ground_y(position)) > 0.6 else 0
+		troop_lift.stop()
 	if base() == "uav":
 		uav_dest = Vector3(position.x, 0.0, position.z)
 	if base() == "attack_heli":
@@ -1032,10 +1014,10 @@ func sim(dt: float) -> void:
 		position.y = world.terrain.landform.height(position)
 	if slung_by != null:
 		if not is_instance_valid(slung_by) or slung_by.gone or slung_by.sling_cargo != self:
-			_drop_from_sling()
+			SlingLoad.drop(self)
 		return  # hanging under a helicopter: it does nothing of its own
 	if crashing != 0:
-		_crash_tick(dt)
+		crash.tick(dt)
 		return  # shot down: she's just falling
 	cannon_t -= dt
 	mg_t -= dt
@@ -1071,7 +1053,7 @@ func sim(dt: float) -> void:
 		if vdef.get("supply", false):
 			_heli_tick(dt)
 		else:
-			_lift_tick(dt)
+			troop_lift.tick(dt)
 	elif b == "attack_heli":
 		_gunship_tick(dt)
 	elif b == "uav":
@@ -2255,7 +2237,7 @@ func _fly_to(goal: Vector3, dt: float, face := INF) -> bool:
 
 ## How far a load on the sling hangs below the helicopter (0 without one).
 func sling_hang() -> float:
-	return 0.0 if sling_cargo == null else SLING_ROPE + _cargo_h()
+	return sling.hang()
 
 
 ## A low hover over the spot, where she stops before setting down (with a
@@ -2302,9 +2284,6 @@ func _flight_ground(p: Vector3) -> float:
 	return maxf(0.0, world.ground_y(p)) + 0.15
 
 
-const LIFT_ALT := 16.0
-
-
 ## Somewhere to put down near p: open ground, nothing built on it.
 func _landing_spot(p: Vector3) -> Vector3:
 	for ring: float in [0.0, 6.0, 11.0, 16.0]:
@@ -2323,94 +2302,6 @@ func _landing_spot(p: Vector3) -> Vector3:
 	return Vector3(p.x, 0.0, p.z)
 
 
-const SLING_ROPE := 7.0  # from the hook under the helicopter to the top of the load
-
-
-## Height of the ground under the load (where it would sit if let go).
-func _cargo_h() -> float:
-	return 0.0 if sling_cargo == null else sling_cargo._hull_size().y
-
-
-func _hook(v: Vehicle) -> void:
-	sling_target = null
-	sling_cargo = v
-	sling_eid = v.eid
-	v.slung_by = self
-	v.path = PackedVector3Array()
-	v.path_i = 0
-	v.speed = 0.0
-	v.velocity = Vector3.ZERO
-	v.assault = false
-	_swing = Vector3.ZERO
-	_swing_v = Vector3.ZERO
-	_hook_v = Defs.flat(velocity)
-	lift_phase = 1
-	world.stat("sling_hooked")
-	if not is_auto():
-		world.send_msg(team, "info", "%s has %s on the sling." % [display_name(), v.display_name()], position)
-
-
-## Set the load down where it hangs (on the ground under it).
-func _release_sling() -> void:
-	var v := sling_cargo
-	sling_cargo = null
-	sling_eid = 0
-	if v == null or v.gone:
-		return
-	v.slung_by = null
-	v.position = world.nav.nearest_walkable(Vector3(v.position.x, 0, v.position.z), true, v.is_tracked())
-	v.position.y = world.terrain.landform.height(v.position)
-	v.velocity = Vector3.ZERO
-	world.stat("sling_delivered")
-	if not is_auto():
-		world.send_msg(team, "info", "%s set down at %s." % [v.display_name(), Defs.grid_ref(v.position)], v.position)
-
-
-## (cargo) The helicopter's gone (shot down, say): it falls.
-func _drop_from_sling() -> void:
-	var h := position.y - world.ground_y(position)
-	slung_by = null
-	position = world.nav.nearest_walkable(Vector3(position.x, 0, position.z), true, is_tracked())
-	position.y = world.terrain.landform.height(position)
-	velocity = Vector3.ZERO
-	if h > 3.0:
-		take_damage(max_hp * clampf(h / 30.0, 0.15, 0.9), null)
-		world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.5, 0), Color(0.3, 0.28, 0.24), 10])
-		world.fx_event([Fx.SOUND, "thud", position])
-	world.stat("sling_dropped")
-
-
-## (heli) The load hangs under the hook as a pendulum: it lags when she
-## accelerates, swings forward when she flares to stop, and trails back in
-## the airflow in cruise, then the swing slowly dies away.
-func _sling_tick(dt: float) -> void:
-	var v := sling_cargo
-	if v == null:
-		return
-	if v.gone:
-		sling_cargo = null
-		sling_eid = 0
-		return
-	var length := SLING_ROPE + v._hull_size().y * 0.5
-	var hook_v := Defs.flat(velocity)
-	if dt > 0.0:
-		var hook_a := (hook_v - _hook_v) / dt
-		var w2 := 9.81 / length
-		var air := -hook_v * (hook_v.length() * 0.008)
-		_swing_v += (-_swing * w2 - hook_a + air - _swing_v * (0.6 * sqrt(w2))) * dt
-		_swing += _swing_v * dt
-		var most := length * 0.45
-		if _swing.length() > most:
-			_swing = _swing.limit_length(most)
-			_swing_v -= _swing.normalized() * maxf(0.0, _swing_v.dot(_swing.normalized()))
-	_hook_v = hook_v
-	var off := _swing.length()
-	var rise := length - sqrt(maxf(0.0, length * length - off * off))
-	v.position = position + Vector3(_swing.x, -SLING_ROPE - v._hull_size().y + rise, _swing.z)
-	v.rotation.y = lerp_angle(v.rotation.y, rotation.y, 1.0 - exp(-dt * 0.8))
-	v.velocity = velocity + _swing_v
-
-
 # --- fast-roping ---------------------------------------------------------------------
 
 var ropes := 0  # (replicated) how many ropes are out
@@ -2427,105 +2318,6 @@ func can_rope() -> bool:
 ## attack that from the foot of the ropes.
 func order_rope(p: Vector3, assault_to := Vector3.INF) -> void:
 	fast_rope.order(p, assault_to)
-
-
-## Lifts off when sent somewhere, flies there, puts down on clear ground and
-## the troops pile out; then it flies home to the pad. Door gunners fire at
-## whatever they can see on the way.
-func _lift_tick(dt: float) -> void:
-	_sling_tick(dt)
-	fast_rope.tick(dt)
-	scan_t -= dt
-	if scan_t <= 0.0:
-		scan_t = 0.5
-		_scan()
-	if _target_ok() and (position.y - world.ground_y(position)) > 3.0:
-		_turret_tick(dt)  # traverse before the door gunner can fire
-		_fire_tick()
-	match lift_phase:
-		0:
-			_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-			var tasked := lift_dest != Vector3.INF and Defs.flat(lift_dest - position).length() > 0.7
-			_spool(dt, tasked)
-			if tasked:
-				lift_phase = 1
-		1:
-			if sling_target == null and lift_dest == Vector3.INF and fast_rope.dest == Vector3.INF:
-				# nowhere to go yet: climb out and wait up there
-				_spool(dt, true)
-				_fly_to(Vector3(position.x, world.ground_y(position) + LIFT_ALT, position.z), dt)
-			elif _lift_off(dt):
-				lift_phase = 5 if sling_target != null else (8 if fast_rope.dest != Vector3.INF else 2)
-		2:
-			# out over the ground at cruise height, then down the approach
-			# into a low hover over the spot (or the drop height for a load)
-			if _fly_to(_hover_over(lift_dest), dt):
-				_sling_t = 0.0
-				lift_phase = 3
-		3:
-			if sling_cargo != null:
-				# lower the load onto the ground, hold it there until it has
-				# stopped swinging, then let go
-				if _fly_to(Vector3(lift_dest.x, _flight_ground(lift_dest) + sling_hang(), lift_dest.z), dt):
-					_sling_t += dt
-					if (_sling_t > 1.2 and _swing.length() < 0.4) or _sling_t > 6.0:
-						_release_sling()
-						lift_dest = Vector3.INF
-						lift_phase = 1
-				return
-			var touchdown := Vector3(lift_dest.x, _flight_ground(lift_dest), lift_dest.z)
-			if _fly_to(touchdown, dt):
-				lift_dest = Vector3.INF
-				if not passengers.is_empty():
-					dismount()
-					lift_t = 3.0
-					lift_phase = 4
-				else:
-					lift_phase = 0
-		5:
-			var tv := sling_target
-			if tv == null or tv.gone or not can_sling(tv):
-				sling_target = null
-				lift_phase = 1
-				return
-			# straight in and down the approach to a hover over the load
-			if _fly_to(tv.position + Vector3(0, tv._hull_size().y + SLING_ROPE + 3.0, 0), dt):
-				_sling_t = 0.0
-				lift_phase = 6
-		6:
-			var tv := sling_target
-			if tv == null or tv.gone or not can_sling(tv):
-				sling_target = null
-				lift_phase = 1
-				return
-			var hover := tv.position + Vector3(0, tv._hull_size().y + SLING_ROPE, 0)
-			if _fly_to(hover, dt):
-				_sling_t += dt
-				if _sling_t > 1.5:
-					_hook(tv)
-			else:
-				_sling_t = 0.0
-		4:
-			_fly_to(Vector3(position.x, _flight_ground(position), position.z), dt)
-			_spool(dt, true)
-			lift_t -= dt
-			if lift_t <= 0.0:
-				lift_phase = 0
-				var home := heli_home if heli_home and not heli_home.gone and heli_home.team == team else null
-				if home and Defs.flat(home.position - position).length() > 20.0:
-					lift_dest = _landing_spot(home.position)
-		7:
-			_fly_to(_flight_hold, dt)
-		8:
-			# in to the hover the ropes go out from
-			if fast_rope.dest == Vector3.INF or not can_rope():
-				fast_rope.dest = Vector3.INF
-				lift_phase = 1
-			elif _fly_to(fast_rope.hover(), dt):
-				fast_rope.ropes_out()
-		9, 10:
-			_fly_to(fast_rope.hover(), dt)
-			fast_rope.work(dt)
 
 
 # --- drones -----------------------------------------------------------------------------
@@ -2883,7 +2675,7 @@ func _destroyed() -> void:
 	if sling_cargo != null and is_instance_valid(sling_cargo) and not sling_cargo.gone:
 		var load_v := sling_cargo
 		sling_cargo = null
-		load_v._drop_from_sling()
+		SlingLoad.drop(load_v)
 	fast_rope.cut()
 	if slung_by != null and is_instance_valid(slung_by):
 		slung_by.sling_cargo = null
@@ -2899,7 +2691,7 @@ func _destroyed() -> void:
 		world.send_msg(team, "alert", "%s shot down at %s!" % [display_name(), Defs.grid_ref(position)], position)
 		world.send_msg(1 - team, "info", "Enemy %s shot down!" % display_name().to_lower(), position)
 		if flight and position.y - maxf(0.0, world.ground_y(position)) > 2.5:
-			_go_down()
+			crash.begin()
 			return
 	_wreck_out()
 
@@ -2947,7 +2739,7 @@ func _wreck_out(hard := 0.0) -> void:
 		# a helicopter's wreck lies where she hit, on her side after a spin-in,
 		# in her own paint with the fire's soot spreading over it (and broken
 		# up: WreckModel.break_up)
-		props["tilt"] = _crash_tilt if crashing != 0 else Vector2(world.rng.randf_range(-0.04, 0.04), world.rng.randf_range(-0.06, 0.06))
+		props["tilt"] = crash.tilt if crashing != 0 else Vector2(world.rng.randf_range(-0.04, 0.04), world.rng.randf_range(-0.06, 0.06))
 	else:
 		var plan := _toss_plan(p, y)
 		if has_tank_model():
@@ -2978,120 +2770,14 @@ func _wreck_out(hard := 0.0) -> void:
 
 # --- going down -------------------------------------------------------------------------
 #
-# A helicopter that's shot down falls; she doesn't vanish. With the tail rotor
-# or the controls shot away she winds up into a spin against the main rotor's
-# torque, rolling and pitching about, and comes down hard, still carrying her
-# speed. With only the engines gone the pilot drops the collective and
-# autorotates: nose down to keep the rotor turning, a steep glide, a flare at
-# the bottom and a heavy landing that some of the men inside walk away from.
-# Either way she breaks up and burns where her fall takes her, on whatever is
-# under her; over deep water she ditches and sinks.
+# A helicopter shot down falls, spinning in or autorotating (HeliCrash), and
+# breaks up where her fall takes her; a boat (or a vehicle on a falling
+# bridge) founders and sinks.
 
-const CRASH_SPIN := 1
-const CRASH_AUTOROTATE := 2
-var crashing := 0  # (host) 0 flying, or how she's coming down
+var crashing := 0  # (host) 0 flying, or how she's coming down (HeliCrash.SPIN or AUTOROTATE)
 var crash_mode_next := 0  # (tests and showcase stages) how the next shoot-down goes; 0 at random
 var brew_up_next := 0  # (tests and showcase stages) 1: her ammunition goes up when she's knocked out, -1: it doesn't; 0 by chance
-var _crash_t := 0.0
-var _crash_tilt := Vector2.ZERO  # (pitch, roll) the wreck comes to rest at
-
-
-func _go_down() -> void:
-	var agl := position.y - maxf(0.0, world.ground_y(position))
-	# too low to settle into autorotation: she just falls
-	crashing = CRASH_SPIN if world.rng.randf() < 0.55 or agl < 8.0 else CRASH_AUTOROTATE
-	if crash_mode_next != 0:
-		crashing = crash_mode_next
-	_crash_t = 0.0
-	yaw_rate = flight.yaw_rate
-	target = null
-	forced_target = null
-	world.stat("heli_going_down")
-
-
-func _crash_tick(dt: float) -> void:
-	if dt <= 0.0:
-		return
-	_crash_t += dt
-	var t := _crash_t
-	var agl := position.y - maxf(0.0, world.ground_y(position))
-	var flat := Defs.flat(velocity)
-	var ph := float(eid % 13)
-	if crashing == CRASH_SPIN:
-		# the airframe winds up against the rotor's torque (the rotor turns
-		# anticlockwise seen from above, so she spins the other way)
-		yaw_rate = move_toward(yaw_rate, -4.2, 2.4 * dt)
-		# the rotor still holds her up a little, less and less
-		var holding := clampf(0.8 - t * 0.3, 0.2, 0.8)
-		velocity.y -= 9.81 * (1.0 - holding) * dt
-		# the tilted disc drags her round in a widening corkscrew
-		flat = flat * exp(-0.35 * dt) + Defs.dir_of(rotation.y + 1.3) * (2.5 * minf(1.0, t) * dt)
-		var shake := minf(1.0, t / 1.2)
-		flight_pitch = (-0.18 + sin(t * 2.6 + ph) * 0.22) * shake
-		flight_roll = sin(t * 1.9 + ph * 0.7) * 0.45 * shake
-	else:
-		# autorotation: nose down for airspeed, a steady steep glide, and a
-		# flare near the ground that trades the speed for a softer landing
-		yaw_rate = move_toward(yaw_rate, 0.25, 0.5 * dt)
-		var fwd := Defs.dir_of(rotation.y)
-		var along := flat.dot(fwd)
-		var drift := flat - fwd * along
-		if agl > 7.0:
-			along = move_toward(along, 13.0, 3.0 * dt)
-			velocity.y = move_toward(velocity.y, -8.5, 5.0 * dt)
-			flight_pitch = lerpf(flight_pitch, -0.2, 1.0 - exp(-dt * 2.0))
-		else:
-			along = move_toward(along, 2.0, 7.0 * dt)
-			velocity.y = move_toward(velocity.y, -3.2, 9.0 * dt)
-			flight_pitch = lerpf(flight_pitch, 0.32, 1.0 - exp(-dt * 4.0))
-		flat = fwd * along + drift * exp(-1.5 * dt)
-		flight_roll = lerpf(flight_roll, sin(t * 1.3 + ph) * 0.1, 1.0 - exp(-dt * 3.0))
-	rotation.y = wrapf(rotation.y + yaw_rate * dt, -PI, PI)
-	velocity = Vector3(flat.x, velocity.y, flat.z)
-	var np := position + velocity * dt
-	if Defs.in_map(np, 6.0):
-		position = np
-	else:
-		position.y = np.y
-		velocity.x = 0.0
-		velocity.z = 0.0
-	speed = Defs.flat(velocity).length()
-	flags = F_CRASH | F_SPOOL
-	var ground := maxf(0.0, world.ground_y(position))
-	if position.y <= ground + 0.3 or _crash_t > 15.0:
-		position.y = ground + 0.3
-		var hard := clampf((-velocity.y + speed * 0.25) / 12.0, 0.15, 1.5)
-		if crashing == CRASH_SPIN:
-			# rolled right over onto her side, nose dug in
-			_crash_tilt = Vector2(world.rng.randf_range(-0.25, 0.0), (1.0 if world.rng.randf() < 0.5 else -1.0) * world.rng.randf_range(1.2, 1.5))
-		else:
-			# slumped where the undercarriage gave way, nose down
-			_crash_tilt = Vector2(world.rng.randf_range(-0.16, -0.04), (1.0 if world.rng.randf() < 0.5 else -1.0) * world.rng.randf_range(0.08, 0.22))
-		world.stat("heli_crashed")
-		if world.water != null and world.terrain != null and world.water.deep_at(position) and not world.water.on_deck(position):
-			_ditch(hard)
-			return
-		_wreck_out(hard)
-
-
-## Down in deep water: she breaks up and sinks, and whoever gets out swims
-## for the nearest bank (if it's near enough to make).
-func _ditch(hard: float) -> void:
-	var shore := world.nav.nearest_walkable(position)
-	var near := Defs.flat(shore - position).length() < 60.0
-	for s: Variant in _aboard():
-		if is_instance_valid(s) and not s.gone and s.life == Soldier.Life.HIDDEN:
-			s.riding = null
-			s.unhide(world.nav.nearest_walkable(shore + Vector3(world.rng.randf_range(-3, 3), 0, world.rng.randf_range(-3, 3))))
-			s.take_damage(world.rng.randf_range(30.0, 110.0) * (0.5 + hard) if near else 999.0, null, Vector3.UP, "explosion")
-	passengers.clear()
-	rider = null
-	var sea := Vector3(position.x, 0.0, position.z)
-	world.fx_event([Fx.EXPLODE, sea + Vector3(0, 1.2, 0), 1.4, "fuel"])  # (above the water: fire, not spray)
-	world.fx_event([Fx.DEBRIS, sea + Vector3(0, 0.8, 0), Color(0.3, 0.3, 0.3), 14])
-	world.fx_event([Fx.SINK, eid, sea])
-	world.stat("heli_ditched")
-	world.despawn(self)
+var crash := HeliCrash.new(self)  # (host) a helicopter shot down, on her way to the ground
 
 
 ## (server) The span she was on dropped into the river under her: she goes
@@ -4326,7 +4012,7 @@ func _pilot_move(inp: PilotInput, dt: float) -> void:
 	var before := position
 	PilotDrive.step(self, inp, dt)
 	if is_air():
-		_sling_tick(dt)
+		sling.tick(dt)
 	elif not is_boat():
 		var crushes := is_tracked() and not is_light()
 		if before != position or hull_yaw != rotation.y:
@@ -4727,7 +4413,20 @@ func _view_process(dt: float) -> void:
 		if st != _burn_state:
 			_burn_state = st
 			world.fx.vfx.set_burning(burner, [0.0, 0.0, 0.0, 0.8][st], [0.0, 0.25, 0.6, 1.0][st])
-	_sling_view()
+	_sling_cables()
+	_fast_ropes(dt)
+
+
+## (view) The sling's cables, once she's carried a load (see SlingView).
+func _sling_cables() -> void:
+	if _sling_view == null and sling_eid != 0:
+		_sling_view = SlingView.new(self)
+	if _sling_view != null:
+		_sling_view.process()
+
+
+## (view) The fast ropes, once she's rigged them (see FastRopeView).
+func _fast_ropes(dt: float) -> void:
 	if _rope_view == null and ropes > 0:
 		_rope_view = FastRopeView.new(self)
 	if _rope_view != null:
@@ -4916,51 +4615,6 @@ func heat_sources(hh: HeatHaze) -> void:
 		hh.add(ex.origin + ax * (w * 1.9), w, ax, 2.6, hot * (1.0 if rotor else 0.75), 3.0, 0.22, 1.6)
 
 
-var _cables: MultiMeshInstance3D
-
-
-## The lower straps meet the body of the load below its highest point.
-## Their width and shading stay visible when looking down from the cargo door.
-func _sling_view() -> void:
-	var load_vehicle := world.entity(sling_eid) as Vehicle if sling_eid != 0 else null
-	if load_vehicle == null or not visible:
-		if _cables:
-			_cables.visible = false
-		return
-	if _cables == null:
-		var spans := MultiMesh.new()
-		spans.transform_format = MultiMesh.TRANSFORM_3D
-		spans.use_colors = true
-		spans.mesh = Res.cyl(0.5, 0.5, 1.0, 8)
-		spans.instance_count = 5
-		spans.set_instance_color(0, Color(0.19, 0.20, 0.19))
-		for i in range(1, 5):
-			spans.set_instance_color(i, Color(0.40, 0.34, 0.19))
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.roughness = 0.95
-		_cables = MultiMeshInstance3D.new()
-		_cables.multimesh = spans
-		_cables.material_override = mat
-		_cables.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_cables)
-	_cables.visible = true
-	var body_v := load_vehicle.model if load_vehicle.model else load_vehicle
-	var relative := global_transform.affine_inverse() * body_v.global_transform
-	var size := load_vehicle._hull_size()
-	var hook := to_local(body_v.global_position + Vector3.UP * (size.y + 2.4))
-	_sling_span(0, model.transform * _vm.sling_eye, hook, 0.055, 0.055)
-	for i in 4:
-		var x := size.x * (0.37 if (i & 1) else -0.37)
-		var z := size.z * (0.34 if (i & 2) else -0.34)
-		var end := relative * Vector3(x, size.y * 0.40, z)
-		_sling_span(i + 1, hook, end, 0.09, 0.04)
-
-
-func _sling_span(i: int, a: Vector3, b: Vector3, width: float, depth: float) -> void:
-	var span := b - a
-	var orient := Basis(Quaternion(Vector3.UP, span.normalized())).scaled_local(Vector3(width, span.length(), depth))
-	_cables.multimesh.set_instance_transform(i, Transform3D(orient, (a + b) * 0.5))
 
 
 var spray: GeometryInstance3D

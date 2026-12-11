@@ -150,17 +150,17 @@ func _ready() -> void:
 		["", "Saved transport", MissionDirector.DONE, "protect", null, 30, "", true],
 		["", "Lost transport", MissionDirector.FAILED, "protect", null, 30, "", true],
 		["", "Remaining target", MissionDirector.ACTIVE, "destroy", null, 30, "", true]]}
-	var hud := Hud.new()
-	hud.world = w
+	var after := HudAfterAction.new()
+	after.world = w
 	var header := VBoxContainer.new()
-	var facts := hud._mission_head(header)
+	var facts := after._mission_head(header)
 	assert("OBJECTIVES 1/1" in facts, "Optional challenges do not inflate required completion")
 	var bonus: Label = header.get_child(header.get_child_count() - 1)
 	assert(bonus.text == "OPTIONAL OBJECTIVES 1/3", "The report distinguishes completed, failed and unfinished optional objectives")
 	assert("Complete: Saved transport" in bonus.tooltip_text and "Not completed: Remaining target" in bonus.tooltip_text)
 	assert(bonus.mouse_filter == Control.MOUSE_FILTER_PASS, "Optional results can be inspected on hover")
 	header.free()
-	hud.free()
+	after.free()
 	w.free()
 	_test_elevated_objectives()
 	var report := StatsPanel.new()

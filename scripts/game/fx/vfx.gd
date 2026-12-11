@@ -1153,8 +1153,23 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	var fuel := smoke_kind == SMOKE_FUEL
 	var area := maxf(ext.x * ext.z * 4.0, 0.4)
 	var k := clampf(sqrt(area) * 0.5, 0.45, 2.6)
-	var fsz := clampf(0.75 + 0.5 * minf(ext.x, ext.z) + 0.35 * ext.y, 0.8, 2.6)
 	var aabb := AABB(Vector3(-ext.x - 16.0, -ext.y - 2.0, -ext.z - 16.0), Vector3(ext.x * 2.0 + 32.0, ext.y + 48.0, ext.z * 2.0 + 32.0))
+	_fire_flames(h, ext, fuel, area, aabb, ground)
+	if k >= 1.0 and not engine_grille and not ground:
+		_fire_brands(h, ext, area)
+	_fire_smoke(h, ext, smoke_kind, k, area, engine_grille, aabb)
+	_fire_glow(h, ext, k)
+	_fire_sound(h, smoke_kind, k)
+	h.set_meta("fire", 0.0)
+	h.set_meta("k", k)
+	h.set_meta("ext", ext)  # (the heat haze over it: heat_sources)
+	_burners.append(h)
+	return h
+
+
+## A fire's flames, and the sparks (or, on the ground, burning grass) it throws up.
+func _fire_flames(h: Node3D, ext: Vector3, fuel: bool, area: float, aabb: AABB, ground: bool) -> void:
+	var fsz := clampf(0.75 + 0.5 * minf(ext.x, ext.z) + 0.35 * ext.y, 0.8, 2.6)
 	# flames: rising on their own heat, leaning a little with the wind
 	var pm := _pm(Vector3.UP, 14.0, 0.4, 1.5, Vector3(0, 2.4, 0) + WIND * 0.7, fsz * 0.7, fsz * 1.2)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -1182,36 +1197,44 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 		h.add_child(part(_grass_flecks(ext, aabb)))
 	else:
 		h.add_child(part(_sparks(ext, area, aabb)))
-	if k >= 1.0 and not engine_grille and not ground:		# a big fire lofts burning flecks high up its column, where the wind
-		# takes them: they float off downwind well beyond the flames, glowing
-		# and winking out, some still alight when they come down (the ones
-		# that start fires are Fires._brands')
-		pm = _pm(Vector3.UP, 20.0, 3.0, 6.0, Vector3(0, -0.35, 0) + WIND * 2.4, 0.7, 1.3)
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		pm.emission_box_extents = ext * 0.6
-		pm.angle_min = 0.0
-		pm.angle_max = 0.0
-		pm.damping_min = 0.5
-		pm.damping_max = 0.9
-		pm.turbulence_enabled = true
-		pm.turbulence_noise_strength = 3.0
-		pm.turbulence_noise_scale = 4.0
-		pm.turbulence_influence_min = 0.08
-		pm.turbulence_influence_max = 0.2
-		pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.6, 0.85), Vector2(1, 0.0)])
-		pm.color_ramp = _ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.9), Color(1, 0.35, 0.12, 0.6), Color(0.8, 0.2, 0.05, 0)])
-		var bq := QuadMesh.new()
-		bq.size = Vector2(0.05, 0.09)
-		var br := _sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, spark_mat, bq)
-		br.one_shot = false
-		br.explosiveness = 0.0
-		br.randomness = 0.8
-		br.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-		br.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-		br.position.y = ext.y
-		br.visibility_aabb = AABB(Vector3(-ext.x - 10.0, -ext.y - 4.0, -ext.z - 10.0), Vector3(ext.x * 2.0 + 70.0, ext.y + 30.0, ext.z * 2.0 + 70.0))
-		br.name = "Brands"
-		h.add_child(part(br))
+
+
+## A big fire lofts burning flecks high up its column, where the wind
+## takes them: they float off downwind well beyond the flames, glowing
+## and winking out, some still alight when they come down (the ones
+## that start fires are Fires._brands')
+func _fire_brands(h: Node3D, ext: Vector3, area: float) -> void:
+	var pm := _pm(Vector3.UP, 20.0, 3.0, 6.0, Vector3(0, -0.35, 0) + WIND * 2.4, 0.7, 1.3)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = ext * 0.6
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.5
+	pm.damping_max = 0.9
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 3.0
+	pm.turbulence_noise_scale = 4.0
+	pm.turbulence_influence_min = 0.08
+	pm.turbulence_influence_max = 0.2
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(0.6, 0.85), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.35, 0.75, 1.0], [Color(1, 1, 1, 1), Color(1, 0.65, 0.35, 0.9), Color(1, 0.35, 0.12, 0.6), Color(0.8, 0.2, 0.05, 0)])
+	var bq := QuadMesh.new()
+	bq.size = Vector2(0.05, 0.09)
+	var br := _sys(clampi(int(4 + area * 0.6), 4, 18), 6.5, pm, spark_mat, bq)
+	br.one_shot = false
+	br.explosiveness = 0.0
+	br.randomness = 0.8
+	br.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	br.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	br.position.y = ext.y
+	br.visibility_aabb = AABB(Vector3(-ext.x - 10.0, -ext.y - 4.0, -ext.z - 10.0), Vector3(ext.x * 2.0 + 70.0, ext.y + 30.0, ext.z * 2.0 + 70.0))
+	br.name = "Brands"
+	h.add_child(part(br))
+
+
+## A fire's smoke, as what is burning makes it (SMOKE_LOOKS).
+func _fire_smoke(h: Node3D, ext: Vector3, smoke_kind: int, k: float, area: float, engine_grille: bool, aabb: AABB) -> void:
+	var fuel := smoke_kind == SMOKE_FUEL
 	# smoke: thick where it boils off the top of the flames, which light it from
 	# below, and moving and coloured as what's burning makes it (SMOKE_LOOKS)
 	var look: Dictionary = SMOKE_LOOKS[smoke_kind]
@@ -1227,7 +1250,7 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	# instead of rising one by one like balls of wool)
 	var slow := clampf(k, 0.5, 1.0)
 	var lean := 1.15 * float(look.lean)
-	pm = _pm(Vector3.UP, 14.0, 0.8 * slow * rise, 2.0 * slow * rise, Vector3(WIND.x * lean, 0.38 * float(look.lift), WIND.z * lean), 1.5 * width, 2.6 * width)
+	var pm := _pm(Vector3.UP, 14.0, 0.8 * slow * rise, 2.0 * slow * rise, Vector3(WIND.x * lean, 0.38 * float(look.lift), WIND.z * lean), 1.5 * width, 2.6 * width)
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	if fuel:
 		# A steady updraft keeps the youngest smoke moving together.
@@ -1289,6 +1312,10 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	Mats.set_inst(smk, &"soot", float(look.soot))
 	h.set_meta(&"smoke_kind", smoke_kind)
 	h.add_child(part(smk))
+
+
+## The light a fire casts round it (set_burning and _view_process light it).
+func _fire_glow(h: Node3D, ext: Vector3, k: float) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.52, 0.18)
 	l.omni_range = 5.0 + 2.5 * k + ext.y
@@ -1299,17 +1326,16 @@ func make_fire(ext: Vector3, smoke_kind := SMOKE_WOOD, engine_grille := false, g
 	l.add_to_group(&"fx_light")
 	l.add_to_group(&"probe_light")  # (its glow lights the probes round it: LightProbes)
 	h.add_child(l)
+
+
+## A fire's crackle and roar, playing only while it burns.
+func _fire_sound(h: Node3D, smoke_kind: int, k: float) -> void:
 	var audible_radius := (6.0 + 3.0 * k) if smoke_kind == SMOKE_FUEL else (3.0 + 2.0 * k)
 	var snd := Sfx.make_loop_player("fire", audible_radius, -40.0)
 	snd.autoplay = false  # (only while it burns: see set_burning)
 	snd.max_distance = 115.0 if smoke_kind == SMOKE_FUEL else 70.0
 	snd.name = "Snd"
 	h.add_child(snd)
-	h.set_meta("fire", 0.0)
-	h.set_meta("k", k)
-	h.set_meta("ext", ext)  # (the heat haze over it: heat_sources)
-	_burners.append(h)
-	return h
 
 
 ## Sparks and burning flecks a fire carries up and swirls about on its heat:
@@ -1546,9 +1572,27 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	add_child(h)
 	# (on the ground where it burns, which may be a hillside)
 	h.global_position = Vector3(p.x, p.y + 0.25, p.z)
-	# the ground itself: a glowing line where the flames meet the grass and
-	# black, ember-flecked ground behind it (drawn on every setting: without
-	# it the flames stand on green grass)
+	_ground_fire_bed(h, p, r, fuel, flames)
+	_ground_fire_flames(h, r, fuel, oily)
+	_ground_fire_smoke(h, r, fuel, oily)
+	# (its light from the height of the flames, not from the ground they burn
+	# on, where it only grazed the grass round it: a burning field lights the
+	# ground well out round it)
+	var glow := h.get_node("Glow") as OmniLight3D
+	glow.position.y = 1.0 + r * 0.08
+	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
+	set_fire(h, 1.0)
+	var embers: Decal = null
+	ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
+	if Settings.get_v("decals"):
+		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
+	_ground_fires.append([h, 0.0, life, r, 0, embers])
+
+
+## A grass fire's ground itself: a glowing line where the flames meet the
+## grass and black, ember-flecked ground behind it (drawn on every setting:
+## without it the flames stand on green grass).
+func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool) -> void:
 	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
 	# the flames, flecks and the grass it clears lean that way with it)
 	var drive := _fire_drive(p)
@@ -1563,6 +1607,11 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	h.set_meta(&"pace", randf_range(0.35, 0.75) + 0.25 * fuel)
 	h.add_child(burn)
 	h.set_meta(&"burn", burn)
+
+
+## A grass fire's flames: a ring of small tongues along its front, or over
+## spilt fuel a pool of broad sheets of flame.
+func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 	var fl := h.get_node("Fire") as GeometryInstance3D
 	pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
 	pm_set(fl, &"emission_ring_axis", Vector3.UP)
@@ -1606,6 +1655,10 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 		fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
 		fl.set_meta(&"amount", fl.get(&"amount"))
 		fl.set(&"lifetime", 0.3 + 0.3 * fuel)
+
+
+## A grass fire's smoke, off its burning front.
+func _ground_fire_smoke(h: Node3D, r: float, fuel: float, oily: bool) -> void:
 	var sm := h.get_node("Smoke") as GeometryInstance3D
 	sm.position = Vector3(0, 0.3, 0)
 	# (off the burning front, not the black ground inside it: _process moves
@@ -1632,18 +1685,6 @@ func ground_fire(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
 	# (thin over open grass; brush and scrub, with more to burn and more of
 	# it green, put up more, and browner)
 	Mats.set_inst(sm, &"smoke_density", 1.0 if oily else float(SMOKE_LOOKS[SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
-	# (its light from the height of the flames, not from the ground they burn
-	# on, where it only grazed the grass round it: a burning field lights the
-	# ground well out round it)
-	var glow := h.get_node("Glow") as OmniLight3D
-	glow.position.y = 1.0 + r * 0.08
-	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
-	set_fire(h, 1.0)
-	var embers: Decal = null
-	ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
-	if Settings.get_v("decals"):
-		embers = _ember_decal(Vector3(p.x, 0.0, p.z), r)
-	_ground_fires.append([h, 0.0, life, r, 0, embers])
 
 
 ## Which way a grass fire at p runs fastest, and how much faster than it
@@ -1852,93 +1893,12 @@ func _sooty(smk: GeometryInstance3D) -> void:
 ## venting through its hatches does, before it dies back into the fire.
 func cook_off(p: Vector3, k: float, jet: float) -> void:
 	var q := Settings.fx_mult()
-	var pm := _pm(Vector3.UP, 55.0, 6.0 * k + 3.0, 14.0 * k + 5.0, Vector3(0, -9.8, 0), 0.6, 1.2)
-	pm.angle_min = 0.0
-	pm.angle_max = 0.0
-	pm.damping_min = 0.4
-	pm.damping_max = 1.0
-	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
-	pm.color_ramp = _ramp([0.0, 0.3, 1.0], [Color(1, 1, 1, 1), Color(1, 0.75, 0.4, 1), Color(1, 0.4, 0.15, 0)])
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.04, 0.3)
-	var sp := _sys(int((14 + 30 * k) * q) + 4, 1.1, pm, spark_mat, sq)
-	sp.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	sp.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-	sp.explosiveness = 1.0
-	pm = _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
-	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
-	# (burning propellant and the stowage round it: smoke as black as burning
-	# fuel's, lit orange from inside only at its root, never a pale cloud)
-	pm.color_ramp = _cookoff_smoke_ramp()
-	pm.scale_min *= FUEL_GROW
-	pm.scale_max *= FUEL_GROW
-	var sm := _sys(int(4 + 6 * k), 2.6, pm, flare_smoke_mat)
-	baked(sm, 16.0, 50.0)
-	_sooty(sm)
-	var parts: Array[GeometryInstance3D] = [part(sp), part(sm)]
+	var parts: Array[GeometryInstance3D] = [part(_cookoff_sparks(k, q, sq)), part(_cookoff_smoke(k))]
 	var life := 4.0
 	if jet > 0.0:
-		# the jet: flame driven hard out of the hatch by the burning charges,
-		# a narrow column several metres high, with sparks thrown up its core
-		# (narrow and fast, a torch's flame rather than a bonfire's: tongues
-		# no wider than the hatch, thrown up hard and swelling only near the
-		# top, where the column slows and rolls over into its smoke)
-		pm = _pm(Vector3.UP, 5.0, 12.0, 17.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.7, 1.1)
-		pm.angle_min = 0.0
-		pm.angle_max = 0.0
-		pm.damping_min = 1.2
-		pm.damping_max = 2.0
-		pm.scale_curve = _curve([Vector2(0, 0.8), Vector2(0.5, 0.9), Vector2(1, 1.3)])
-		var fl := _sys(int(56 * q) + 14, 0.55, pm, jet_flame_mat)
-		fl.one_shot = false
-		fl.explosiveness = 0.0
-		fl.randomness = 0.3
-		Mats.set_inst(fl, &"seed", randf() * 100.0)
-		var jf := part(fl)
-		jf.name = "Jet"
-		parts.append(jf)
-		# its cap: black smoke thrown up with the flame, rolling out at the
-		# top of the column several metres over the hull
-		pm = _pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(WIND.x, 0.8, WIND.z), 1.2, 2.0)
-		pm.damping_min = 2.0
-		pm.damping_max = 3.0
-		pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
-		pm.color_ramp = _cookoff_smoke_ramp()
-		pm.scale_min *= FUEL_GROW
-		pm.scale_max *= FUEL_GROW
-		var cap := _sys(int(10 * q) + 4, 2.2, pm, flare_smoke_mat)
-		cap.one_shot = false
-		cap.explosiveness = 0.0
-		baked(cap, 16.0, 50.0)
-		_sooty(cap)
-		var jc := part(cap)
-		jc.name = "Jet"
-		parts.append(jc)
-		# and the moment it goes: a blinding fireball bursting out of the
-		# hatch, the first thing anyone sees of a cook-off, from any angle
-		pm = _pm(Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, 2.0, 0), 1.8, 2.8)
-		pm.angle_min = 0.0
-		pm.angle_max = 0.0
-		pm.damping_min = 3.0
-		pm.damping_max = 5.0
-		pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.2)])
-		var ball := _sys(int(10 * q) + 6, 0.45, pm, jet_flame_mat)
-		ball.explosiveness = 0.9
-		Mats.set_inst(ball, &"seed", randf() * 100.0)
-		parts.append(part(ball))
-		pm = _pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + WIND, 0.6, 1.1)
-		pm.angle_min = 0.0
-		pm.angle_max = 0.0
-		pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
-		pm.color_ramp = _ramp([0.0, 1.0], [Color(1, 1, 1, 1), Color(1, 0.5, 0.2, 0)])
-		var js := _sys(int(36 * q) + 8, 1.0, pm, spark_mat, sq)
-		js.one_shot = false
-		js.explosiveness = 0.0
-		js.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-		js.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
-		var jsp := part(js)
-		jsp.name = "Jet"
-		parts.append(jsp)
+		parts.append_array(_cookoff_jet(q, sq))
 		life = jet + 3.0
 	for ps in parts:
 		ps.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 30, 24))
@@ -1950,6 +1910,103 @@ func cook_off(p: Vector3, k: float, jet: float) -> void:
 				if is_instance_valid(ps):
 					set_emitting(ps, false))
 		get_tree().create_timer(life).timeout.connect(ps.queue_free)
+
+
+## The sparks a cook-off throws out when it goes.
+func _cookoff_sparks(k: float, q: float, sq: QuadMesh) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 55.0, 6.0 * k + 3.0, 14.0 * k + 5.0, Vector3(0, -9.8, 0), 0.6, 1.2)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 0.4
+	pm.damping_max = 1.0
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 0.3, 1.0], [Color(1, 1, 1, 1), Color(1, 0.75, 0.4, 1), Color(1, 0.4, 0.15, 0)])
+	var sp := _sys(int((14 + 30 * k) * q) + 4, 1.1, pm, spark_mat, sq)
+	sp.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	sp.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	sp.explosiveness = 1.0
+	return sp
+
+
+## A cook-off's smoke: burning propellant and stowage, as black as fuel smoke.
+func _cookoff_smoke(k: float) -> GPUParticles3D:
+	var pm := _pm(Vector3.UP, 40.0, 1.0, 2.5, Vector3(WIND.x * 0.8, 0.6, WIND.z * 0.8), 0.7 + k, 1.2 + 1.5 * k)
+	pm.scale_curve = _curve([Vector2(0, 0.4), Vector2(1, 1.6)])
+	# (burning propellant and the stowage round it: smoke as black as burning
+	# fuel's, lit orange from inside only at its root, never a pale cloud)
+	pm.color_ramp = _cookoff_smoke_ramp()
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var sm := _sys(int(4 + 6 * k), 2.6, pm, flare_smoke_mat)
+	baked(sm, 16.0, 50.0)
+	_sooty(sm)
+	return sm
+
+
+## A cook-off's jet: flame driven hard out of the hatch by the burning charges,
+## a narrow column several metres high, with sparks thrown up its core
+## (narrow and fast, a torch's flame rather than a bonfire's: tongues
+## no wider than the hatch, thrown up hard and swelling only near the
+## top, where the column slows and rolls over into its smoke)
+func _cookoff_jet(q: float, sq: QuadMesh) -> Array[GeometryInstance3D]:
+	var parts: Array[GeometryInstance3D] = []
+	var pm := _pm(Vector3.UP, 5.0, 12.0, 17.0, Vector3(0, -1.0, 0) + WIND * 1.2, 0.7, 1.1)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 1.2
+	pm.damping_max = 2.0
+	pm.scale_curve = _curve([Vector2(0, 0.8), Vector2(0.5, 0.9), Vector2(1, 1.3)])
+	var fl := _sys(int(56 * q) + 14, 0.55, pm, jet_flame_mat)
+	fl.one_shot = false
+	fl.explosiveness = 0.0
+	fl.randomness = 0.3
+	Mats.set_inst(fl, &"seed", randf() * 100.0)
+	var jf := part(fl)
+	jf.name = "Jet"
+	parts.append(jf)
+	# its cap: black smoke thrown up with the flame, rolling out at the
+	# top of the column several metres over the hull
+	pm = _pm(Vector3.UP, 6.0, 8.0, 11.0, Vector3(WIND.x, 0.8, WIND.z), 1.2, 2.0)
+	pm.damping_min = 2.0
+	pm.damping_max = 3.0
+	pm.scale_curve = _curve([Vector2(0, 0.3), Vector2(0.35, 1.0), Vector2(1, 2.2)])
+	pm.color_ramp = _cookoff_smoke_ramp()
+	pm.scale_min *= FUEL_GROW
+	pm.scale_max *= FUEL_GROW
+	var cap := _sys(int(10 * q) + 4, 2.2, pm, flare_smoke_mat)
+	cap.one_shot = false
+	cap.explosiveness = 0.0
+	baked(cap, 16.0, 50.0)
+	_sooty(cap)
+	var jc := part(cap)
+	jc.name = "Jet"
+	parts.append(jc)
+	# and the moment it goes: a blinding fireball bursting out of the
+	# hatch, the first thing anyone sees of a cook-off, from any angle
+	pm = _pm(Vector3.UP, 70.0, 2.0, 5.0, Vector3(0, 2.0, 0), 1.8, 2.8)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.damping_min = 3.0
+	pm.damping_max = 5.0
+	pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 1.2)])
+	var ball := _sys(int(10 * q) + 6, 0.45, pm, jet_flame_mat)
+	ball.explosiveness = 0.9
+	Mats.set_inst(ball, &"seed", randf() * 100.0)
+	parts.append(part(ball))
+	pm = _pm(Vector3.UP, 12.0, 10.0, 18.0, Vector3(0, -6.0, 0) + WIND, 0.6, 1.1)
+	pm.angle_min = 0.0
+	pm.angle_max = 0.0
+	pm.scale_curve = _curve([Vector2(0, 1.0), Vector2(1, 0.0)])
+	pm.color_ramp = _ramp([0.0, 1.0], [Color(1, 1, 1, 1), Color(1, 0.5, 0.2, 0)])
+	var js := _sys(int(36 * q) + 8, 1.0, pm, spark_mat, sq)
+	js.one_shot = false
+	js.explosiveness = 0.0
+	js.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	js.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	var jsp := part(js)
+	jsp.name = "Jet"
+	parts.append(jsp)
+	return parts
 
 
 var _hole_tex: ImageTexture
@@ -2656,12 +2713,29 @@ func _view_process(dt: float) -> void:
 		_tick_brands(dt)
 	if not _sinking.is_empty() or not _flotsam.is_empty():
 		_tick_sinking(dt)
+	_tick_late_clods(dt)
+	_tick_waves(dt)
+	_tick_decals(dt)
+	_tick_embers(dt)
+	_tick_timed_burns(dt)
+	_tick_burners()
+	_tick_smoulders(dt)
+	_tick_ground_fires(dt)
+	_hide_old_rigs(dt)
+
+
+## Clods thrown up by a blast land once the debris comes down.
+func _tick_late_clods(dt: float) -> void:
 	for i in range(_late_clods.size() - 1, -1, -1):
 		var lc: Array = _late_clods[i]
 		lc[2] -= dt
 		if lc[2] <= 0.0:
 			_add_clods(lc[0], lc[1])
 			_late_clods.remove_at(i)
+
+
+## Shockwave rings grow and fade, back to their pool.
+func _tick_waves(dt: float) -> void:
 	for i in range(_waves.size() - 1, -1, -1):
 		var w: Array = _waves[i]
 		w[1] += dt
@@ -2674,6 +2748,10 @@ func _view_process(dt: float) -> void:
 			continue
 		mi.scale = Vector3.ONE * (0.5 + 9.0 * float(w[2]) * sqrt(k))
 		Mats.set_inst(mi, &"wave_t", k)
+
+
+## Scorch decals fade over their last half minute.
+func _tick_decals(dt: float) -> void:
 	for i in range(_decals.size() - 1, -1, -1):
 		var d: Array = _decals[i]
 		d[1] += dt
@@ -2683,6 +2761,10 @@ func _view_process(dt: float) -> void:
 		if a <= 0.0:
 			dc.queue_free()
 			_decals.remove_at(i)
+
+
+## Burnt-out fires' embers cool and go.
+func _tick_embers(dt: float) -> void:
 	for i in range(_embers.size() - 1, -1, -1):
 		var em: Array = _embers[i]
 		em[1] = float(em[1]) + dt
@@ -2696,6 +2778,10 @@ func _view_process(dt: float) -> void:
 		# (cooling: bright at first, the last of it a dull red speckle)
 		dc_e.emission_energy = EMBER_GLOW * cool * cool * cool * ember_flicker(_rig_clock, float(em[2]))
 		dc_e.modulate.a = minf(1.0, cool * 3.0)
+
+
+## Fires set to burn for a while (burn_for) die down, then their smoke.
+func _tick_timed_burns(dt: float) -> void:
 	for i in range(_timed.size() - 1, -1, -1):
 		var tb: Array = _timed[i]
 		if not is_instance_valid(tb[0]):
@@ -2708,6 +2794,10 @@ func _view_process(dt: float) -> void:
 		if tb[1] > tb[2] + tb[3] + 8.0:
 			tb[0].queue_free()
 			_timed.remove_at(i)
+
+
+## Fire lights flicker, and fires due out go out.
+func _tick_burners() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	# FL_DEBUG_STEADY_FIRE: fires hold one brightness, so pictures taken one
 	# after another compare like with like
@@ -2728,6 +2818,10 @@ func _view_process(dt: float) -> void:
 			h.remove_meta("off_at")
 			for nm: String in ["Fire", "Embers", "Smoke"]:
 				(h.get_node(nm) as GeometryInstance3D).visible = false
+
+
+## Smouldering fires smoke less and less, then go.
+func _tick_smoulders(dt: float) -> void:
 	for i in range(_smoulders.size() - 1, -1, -1):
 		var sm: Array = _smoulders[i]
 		var hs: Node3D = sm[0]
@@ -2744,6 +2838,10 @@ func _view_process(dt: float) -> void:
 			_smoulders.remove_at(i)
 		elif is_emitting(hs.get_node("Smoke") as GeometryInstance3D):
 			set_burning(hs, 0.0, 0.0)
+
+
+## Grass fires' fronts creep outward and burn out into smoulders.
+func _tick_ground_fires(dt: float) -> void:
 	for i in range(_ground_fires.size() - 1, -1, -1):
 		var gf: Array = _ground_fires[i]
 		var hg: Node3D = gf[0]
@@ -2795,6 +2893,10 @@ func _view_process(dt: float) -> void:
 			set_fire(hg, 0.4)
 		if world and world.atmo and world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
 			world.atmo.grass.scar(hg.global_position + lean3, ring * (1.0 + lean.length() / maxf(ring, 0.01) * 0.6) + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
+
+
+## Every half second, explosion rigs done playing are hidden.
+func _hide_old_rigs(dt: float) -> void:
 	_rig_check_t -= dt
 	if _rig_check_t <= 0.0:
 		_rig_check_t = 0.5
