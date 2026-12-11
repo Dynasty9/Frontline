@@ -473,13 +473,13 @@ func _tally_view(k: String, ms: float, t: float) -> void:
 
 
 ## MeshArrays.readbacks (by its file: this compiles before the game's classes do).
-static var _mats: GDScript = null
+static var _mesh_arrays: GDScript = null
 
 
 static func _readbacks_now() -> int:
-	if _mats == null:
-		_mats = load("res://scripts/game/rendering/mats.gd")
-	return int(_mats.get("readbacks"))
+	if _mesh_arrays == null:
+		_mesh_arrays = load("res://scripts/game/rendering/mesh_arrays.gd")
+	return int(_mesh_arrays.get("readbacks"))
 
 
 func _tally_frame(w: Node3D, ms: float, view: float) -> void:
