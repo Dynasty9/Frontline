@@ -211,7 +211,7 @@ func _hold(it: Dictionary) -> void:
 		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
 		if sq.plan != null or sq.drill != "" or sq.ambush_plan != null:
 			continue
-		if sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - slot).length() > 12.0:
+		if _off_post(sq, slot):
 			if sq.then_defend.is_empty() or Defs.flat((sq.then_defend[0] as Vector3) - slot).length() > 12.0:
 				_defend(sq, slot, it.face)
 				world.stat("delegate_reoccupy")
@@ -310,7 +310,7 @@ func _screen(it: Dictionary) -> void:
 			continue
 		if sq.plan != null or sq.drill != "" or not sq.then_defend.is_empty():
 			continue
-		if sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - slot).length() > 12.0:
+		if _off_post(sq, slot):
 			_defend(sq, slot, face)
 	_keep_vehicles(it)
 	_report_contact(it, it.pos, 120.0)
@@ -337,8 +337,9 @@ func _reserve(it: Dictionary) -> void:
 			world.send_msg(team, "radio", "XO: %s back in reserve at %s." % [", ".join(_names(it)), Defs.grid_ref(it.pos)], it.pos)
 		return
 	for sq in sqs:
-		if sq.plan == null and sq.drill == "" and sq.then_defend.is_empty() and (sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - (it.slot.get(sq.sid, it.pos) as Vector3)).length() > 12.0):
-			_defend(sq, it.slot.get(sq.sid, it.pos), it.face)
+		var slot: Vector3 = it.slot.get(sq.sid, it.pos)
+		if sq.plan == null and sq.drill == "" and sq.then_defend.is_empty() and _off_post(sq, slot):
+			_defend(sq, slot, it.face)
 	_keep_vehicles(it)
 	if world.time - float(it.t) < 6.0:
 		return
@@ -481,6 +482,12 @@ func _battered(it: Dictionary, sq: Squad) -> bool:
 	world.send_msg(int(it.team), "radio", "XO: %s is too cut up to carry on - pulling back to refit. Back under your command." % sq.callsign(), sq.centroid())
 	world.stat("delegate_refit")
 	return true
+
+
+## Whether a squad isn't defending its post: under another order, or
+## defending somewhere more than 12 m from it.
+static func _off_post(sq: Squad, slot: Vector3) -> bool:
+	return sq.order != SquadOrder.DEFEND or Defs.flat(sq.order_pos - slot).length() > 12.0
 
 
 func _defend(sq: Squad, p: Vector3, face: Vector3) -> void:
