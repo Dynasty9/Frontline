@@ -5665,6 +5665,10 @@ func _share_keep(key: int, before: Dictionary, children: int) -> void:
 ## Between its slices the main thread sees no model (it's kept in _job_model
 ## meanwhile), so nothing touches it half made; anything that needs it
 ## finishes it first (_finish_job).
+## A side's works with nothing that moves or is worked each frame, built in
+## slices as scenery is (can_slice_model): a barricade going up was a 40-65 ms
+## frame on the MacBook, most of it packing its merged meshes for the renderer.
+const STILL_WORKS: Array[String] = [StructureKind.BARRICADE, StructureKind.SANDBAGS, StructureKind.HESCO, StructureKind.TANK_TRAP, StructureKind.CONCRETE_WALL, StructureKind.WIRE]
 var _job: SlicedBuild = null
 var _job_model: Node3D = null
 var _job_mats := []  # Mats' and the builders' settings of the build under way, kept aside between its slices
@@ -5674,9 +5678,13 @@ var _sliced_model := false  # built in slices, not yet shown (set_view_active)
 
 ## Whether this piece's model is worth building in slices: the scenery's,
 ## not the cars and wrecks (StructureView builds them a step at a time
-## already), nor one that copies a model already made, nor a side's own works.
+## already), nor one that copies a model already made. Of a side's own works
+## only the plain ones (STILL_WORKS): a gun pit's or a post's view works its
+## parts every frame, and must have them all there at once.
 func can_slice_model() -> bool:
-	if not SlicedBuild.allowed() or model != null or srv or team >= 0 or skind in [StructureKind.CAR, StructureKind.WRECK]:
+	if not SlicedBuild.allowed() or model != null or srv or skind in [StructureKind.CAR, StructureKind.WRECK]:
+		return false
+	if team >= 0 and not skind in STILL_WORKS:
 		return false
 	var share := _share_key()
 	return not (share > 0 and _shared.get(share) != null)
