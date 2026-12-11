@@ -132,6 +132,26 @@ func _make_flare() -> Array:
 	add_child(root)
 	var hang := Node3D.new()
 	root.add_child(hang)
+	var chute := _flare_chute(hang)
+	# shroud lines from the canopy's rim down to the charge
+	var end := Vector3(0, -line_l, 0)
+	_flare_lines(hang, end)
+	var charge := Res.mi(hang, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 12.0, true), end)
+	charge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := _flare_light(hang, end)
+	var glow := _flare_glow(hang, end)
+	var pivot: Node3D = null
+	var smoke: GeometryInstance3D = null
+	if world.fx and world.fx.vfx:
+		pivot = world.fx.vfx.make_flare_trail()
+		pivot.position = end
+		hang.add_child(pivot)
+		smoke = pivot.get_child(0) as GeometryInstance3D
+	return [root, hang, l, glow, pivot, charge, chute, smoke]
+
+
+## The canopy, its cloth lit from under by the charge.
+func _flare_chute(hang: Node3D) -> MeshInstance3D:
 	var chute := MeshInstance3D.new()
 	chute.mesh = canopy()
 	if _flare_cloth_shader == null:
@@ -143,8 +163,11 @@ func _make_flare() -> Array:
 	Mats.set_inst(chute, &"glow", 0.0)
 	chute.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (its own light is under it)
 	hang.add_child(chute)
-	# shroud lines from the canopy's rim down to the charge
-	var end := Vector3(0, -line_l, 0)
+	return chute
+
+
+## Eight shroud lines from the canopy's rim down to the charge at `end`.
+func _flare_lines(hang: Node3D, end: Vector3) -> void:
 	if _flare_line_mat == null:
 		# (a lit grey, a little thicker than real cord: one a pixel thin
 		# flickers to dashes as it swings)
@@ -160,8 +183,10 @@ func _make_flare() -> Array:
 		var line := Res.mi(hang, Res.cyl(0.009, 0.009, seg.length(), 4), _flare_line_mat, rim + seg * 0.5)
 		line.quaternion = Quaternion(Vector3.UP, seg.normalized())
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var charge := Res.mi(hang, Res.cyl(0.045, 0.045, 0.22, 8), Res.mat(Color(1.0, 0.98, 0.95), 0.5, 12.0, true), end)
-	charge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The charge's light, hung just under it.
+func _flare_light(hang: Node3D, end: Vector3) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_color = FLARE_COLOR
 	l.omni_range = FLARE_RANGE
@@ -181,6 +206,11 @@ func _make_flare() -> Array:
 	l.add_to_group(Atmosphere.LIGHT_GROUP)
 	l.position = end + Vector3(0, -0.3, 0)  # (just under the charge: its own lines and can don't shadow everything)
 	hang.add_child(l)
+	return l
+
+
+## The bright point of the burning charge.
+func _flare_glow(hang: Node3D, end: Vector3) -> MeshInstance3D:
 	var glow := MeshInstance3D.new()
 	if world.fx and world.fx.vfx:
 		glow.mesh = world.fx.vfx.quad
@@ -195,15 +225,7 @@ func _make_flare() -> Array:
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glow.position = end
 	hang.add_child(glow)
-	var pivot: Node3D = null
-	var smoke: GeometryInstance3D = null
-	if world.fx and world.fx.vfx:
-		pivot = world.fx.vfx.make_flare_trail()
-		pivot.position = end
-		hang.add_child(pivot)
-		smoke = pivot.get_child(0) as GeometryInstance3D
-	return [root, hang, l, glow, pivot, charge, chute, smoke]
-
+	return glow
 
 ## The canopy's cloth, lit by the charge hanging under it (glow, set as it
 ## burns): seen from below, the inside of the dome bright, brightest at the
