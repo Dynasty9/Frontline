@@ -556,44 +556,9 @@ func _define_parts() -> void:
 		StructureKind.TALL_WALL:
 			parts = [_part(Vector3(0, 1.3, 0), Vector3(L, 2.6, 0.5), Nav.SOLID, Nav.LOW, true, true, C_CONCRETE)]
 		StructureKind.CHURCH:
-			# a parish church's west tower (its nave and chancel are house walls,
-			# floors and roofs: see MapGen._church): its ground stage the west
-			# porch - walls north, south and west, the west doorway open, the
-			# nave's west door at its east side - and above it solid
-			var tc := Color(0.6, 0.58, 0.53)
-			var hw := L * 0.5
-			var wt := ChurchModel.TOWER_WALL
-			var dw := ChurchModel.WEST_DOOR
-			var st := ChurchModel.STAGE
-			var pw := hw - wt - dw * 0.5
-			parts = []
-			for sx: float in [-1.0, 1.0]:
-				parts.append(_part(Vector3(sx * (hw - wt * 0.5), st * 0.5, 0), Vector3(wt, st, size.z), Nav.SOLID, Nav.SOLID, true, true, tc))
-				parts.append(_part(Vector3(sx * (dw * 0.5 + pw * 0.5), st * 0.5, -hw + wt * 0.5), Vector3(pw, st, wt), Nav.SOLID, Nav.SOLID, true, true, tc))
-			parts.append(_part(Vector3(0, (st + ChurchModel.DOOR_H) * 0.5, -hw + wt * 0.5), Vector3(dw, st - ChurchModel.DOOR_H, wt), Nav.FREE, Nav.FREE, false, true, tc))
-			parts.append(_part(Vector3(0, st + (size.y - st) * 0.5, 0), Vector3(L, size.y - st, size.z), Nav.FREE, Nav.FREE, false, true, tc))
-			# the battlements round the leads: what a man up there (Vantage)
-			# fights from behind, waist high to the merlons' tops
-			for f in 4:
-				var a := f * PI * 0.5
-				var out := Vector3(sin(a), 0, cos(a))
-				parts.append(_part(out * (hw - 0.05) + Vector3(0, size.y + 0.3 + 0.42, 0), Vector3(L + 0.3, 0.85, 0.3), Nav.FREE, Nav.FREE, false, true, tc, a))
+			_parts_church(L)
 		StructureKind.CLOCKTOWER:
-			# the shaft, solid to the gallery floor; the gallery's parapet; the
-			# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
-			var W := Vantage.CLOCK_W
-			var G := Vantage.CLOCK_GALLERY
-			var P := Vantage.CLOCK_PARAPET
-			var E := Vantage.CLOCK_EAVES
-			parts = [_part(Vector3(0, G * 0.5, 0), Vector3(W + 0.3, G, W + 0.3), Nav.SOLID, Nav.SOLID, true, true, C_STONE)]
-			for f in 4:
-				var a := f * PI * 0.5
-				var out := Vector3(sin(a), 0, cos(a))
-				parts.append(_part(out * (W * 0.5 - 0.11) + Vector3(0, G + P * 0.5, 0), Vector3(W - 0.5, P, 0.22), Nav.FREE, Nav.FREE, false, true, C_STONE, a))
-			for cx: float in [-1.0, 1.0]:
-				for cz: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(cx * (W * 0.5 - 0.2), G + (E - G) * 0.5, cz * (W * 0.5 - 0.2)), Vector3(0.48, E - G, 0.48), Nav.FREE, Nav.FREE, false, true, C_STONE))
-			parts.append(_part(Vector3(0, E + 1.0, 0), Vector3(W + 0.5, 2.0, W + 0.5), Nav.FREE, Nav.FREE, false, true, C_STONE))
+			_parts_clocktower()
 		StructureKind.WATER_TOWER:
 			# the tank (the legs are thin: the piers are what's in the way on the ground)
 			var tb := Vantage.WATER_CATWALK - 0.2
@@ -619,45 +584,7 @@ func _define_parts() -> void:
 				for sz: float in [-1.0, 1.0]:
 					parts.append(_part(Vector3(sx * Vantage.RADAR_FOOT, 0.35, sz * Vantage.RADAR_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
 		StructureKind.HOUSE_WALL:
-			var c: Color = HOUSE_COLORS[int(size.y) % HOUSE_COLORS.size()]
-			var th := 0.4
-			match variant:
-				1:
-					var w := 1.3
-					var pier := (L - w) * 0.5
-					parts = [
-						_part(Vector3(-L * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(L * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(0, 0.5, 0), Vector3(w, 1.0, th), Nav.LOW, Nav.LOW, true, true, c),
-						_part(Vector3(0, 2.5, 0), Vector3(w, 1.0, th), Nav.FREE, Nav.FREE, false, true, c),
-					]
-				2:
-					var w := 1.9
-					var pier := (L - w) * 0.5
-					parts = [
-						_part(Vector3(-L * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(L * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(0, 2.6, 0), Vector3(w, 0.8, th), Nav.FREE, Nav.FREE, false, true, c),
-					]
-					if door_shut:
-						# the shut doors: no-one sees or shoots through them (men still
-						# path through the doorway - see open_door)
-						var dp := _part(Vector3(0, 1.05, DOOR_Z), Vector3(w, 2.1, 0.08), Nav.FREE, Nav.FREE, false, true, c)
-						dp["door"] = true
-						parts.append(dp)
-				3:
-					# a shop's display window: nearly the whole bay glazed over a low
-					# stall riser (cover for a man kneeling), the fascia over it
-					var w := shop_window_w(L)
-					var pier := (L - w) * 0.5
-					parts = [
-						_part(Vector3(-L * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(L * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(0, SHOP_SILL * 0.5, 0), Vector3(w, SHOP_SILL, th), Nav.LOW, Nav.LOW, true, true, c),
-						_part(Vector3(0, (3.0 + SHOP_HEAD) * 0.5, 0), Vector3(w, 3.0 - SHOP_HEAD, th), Nav.FREE, Nav.FREE, false, true, c),
-					]
-				_:
-					parts = [_part(Vector3(0, 1.5, 0), Vector3(L, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
+			_parts_house_wall(L)
 		StructureKind.FLOOR:
 			# (a ruin's tiles under the ash and soot of the fire)
 			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.2, 0.195, 0.188) if variant == 1 else Color(0.45, 0.42, 0.38))]
@@ -666,40 +593,7 @@ func _define_parts() -> void:
 			# jetty runs out over the water in front
 			parts = [_part(Vector3(-size.x * 0.5 + 2.9, 1.85, 0.35), Vector3(4.9, 3.7, size.z - 1.3), Nav.SOLID, Nav.SOLID, true, true, C_STEEL)]
 		StructureKind.BRIDGE:
-			# a road bridge (a deck between parapet walls) or a harbour quay
-			# (an open concrete deck); size.x wide, size.z long
-			var W := size.x
-			var Lz := size.z
-			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
-			var foot_v := BridgeModels.is_foot(variant)
-			if variant != BridgeModels.QUAY and not built:
-				parts = []  # (not across yet: the far bank is still to reach)
-				return
-			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot_v else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
-			# the solid sides a man can shelter behind: a concrete bridge's
-			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
-			# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
-			var side := {BridgeModels.GIRDER: [0.36, 0.9], BridgeModels.ARCH: [0.5, 1.05], BridgeModels.TRUSS: [0.4, 0.75], BridgeModels.BAILEY: [0.6, 1.15]}
-			if side.has(variant):
-				var t: float = side[variant][0]
-				var h: float = side[variant][1]
-				for sx: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
-			if wrecked and variant != BridgeModels.QUAY:
-				# the middle spans down in the river: what's left is a stub out
-				# from each bank, deck and sides alike
-				var gap := Lz * BridgeModels.GAP
-				var stubs: Array = []
-				for p in parts:
-					var hl: float = p.s.z * 0.5
-					if hl <= gap + 0.3:
-						continue
-					for sz: float in [-1.0, 1.0]:
-						var q: Dictionary = p.duplicate()
-						q.s = Vector3(p.s.x, p.s.y, hl - gap)
-						q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
-						stubs.append(q)
-				parts = stubs
+			_parts_bridge()
 		StructureKind.ROOF:
 			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
 		StructureKind.RUBBLE:
@@ -777,21 +671,7 @@ func _define_parts() -> void:
 		StructureKind.CAMO_NET:
 			parts = []  # a net on poles: it hides what's under it, it stops nothing
 		StructureKind.TRENCH:
-			# the earth either side of the hole and the spoil heaped on its lips:
-			# from the duckboards up to the top of the parapet, that's what stops bullets
-			var depth := trench_depth()
-			var h := depth * 1.28
-			var y := -depth + h * 0.5
-			var rear := -_enemy_side()
-			parts = [_part(Vector3(0, y, -rear * 1.2), Vector3(L, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT)]
-			if TrenchNet.has_recess(self):
-				for side: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(side * (L + 1.5) * 0.25, y, rear * 1.2), Vector3((L - 1.5) * 0.5, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
-				parts.append(_part(Vector3(0, y, rear * 2.4), Vector3(1.5, h, 0.85), Nav.LOW, Nav.LOW, true, true, C_DIRT))
-				if built and trench_depth() >= 0.85 and TrenchFittings.recess(self) != TrenchFittings.Recess.SHELF:
-					parts.append(_part(Vector3(0, 0.3, rear * 1.4), Vector3(1.5, 0.12, 1.1), Nav.FREE, Nav.FREE, true, true, C_WOOD))
-			else:
-				parts.append(_part(Vector3(0, y, rear * 1.2), Vector3(L, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
+			_parts_trench(L)
 		StructureKind.WIRE:
 			parts = [_part(Vector3(0, 0.45, 0), Vector3(L, 0.9, 1.2), Nav.SLOW, Nav.FREE, false, false, Color(0.4, 0.4, 0.4))]
 		StructureKind.MINES, StructureKind.STONE_FORD:
@@ -808,16 +688,7 @@ func _define_parts() -> void:
 					_part(Vector3(1.7, 0.5, -0.4), Vector3(0.8, 1.0, 2.0), Nav.LOW, Nav.LOW, true, true, C_SAND),
 				]
 		StructureKind.WATCHTOWER:
-			for x: float in [-1.2, 1.2]:
-				for z: float in [-1.2, 1.2]:
-					parts.append(_part(Vector3(x, 2.1, z), Vector3(0.25, 4.2, 0.25), Nav.SOLID, Nav.LOW, false, false, C_WOOD))
-			parts.append(_part(Vector3(0, 4.1, 0), Vector3(3.0, 0.25, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			parts.append(_part(Vector3(0, 4.7, -1.45), Vector3(3.0, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			# Leave the ladder opening clear so a climber can step onto the platform.
-			for x: float in [-0.95, 0.95]:
-				parts.append(_part(Vector3(x, 4.7, 1.45), Vector3(1.1, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			parts.append(_part(Vector3(-1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			parts.append(_part(Vector3(1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
+			_parts_watchtower()
 		StructureKind.HMG_NEST:
 			if variant == 1:
 				parts = _trench_bay_parts()
@@ -838,29 +709,193 @@ func _define_parts() -> void:
 				_part(Vector3(-1.6, 0.45, -0.5), Vector3(0.7, 0.9, 1.4), Nav.LOW, Nav.LOW, true, true, C_SAND),
 			]
 		StructureKind.BUNKER:
-			var wc: Color = C_CONCRETE.darkened(0.22) if team != 1 else Color(0.42, 0.31, 0.2)  # weathered, stained
-			var h := 2.2
-			var t := 0.6
-			var hz := 2.8 - t * 0.5
-			# front wall with a wide firing slit (1.1 m - 1.65 m)
-			parts.append(_part(Vector3(-2.05, h * 0.5, -hz), Vector3(1.5, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(2.05, h * 0.5, -hz), Vector3(1.5, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(0, 0.55, -hz), Vector3(2.6, 1.1, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(0, 1.925, -hz), Vector3(2.6, 0.55, t), Nav.FREE, Nav.FREE, false, true, wc))
-			# side walls with slits
-			for sx: float in [-1.0, 1.0]:
-				parts.append(_part(Vector3(sx * hz, h * 0.5, -1.55), Vector3(t, h, 1.3), Nav.SOLID, Nav.SOLID, true, true, wc))
-				parts.append(_part(Vector3(sx * hz, h * 0.5, 1.55), Vector3(t, h, 1.3), Nav.SOLID, Nav.SOLID, true, true, wc))
-				parts.append(_part(Vector3(sx * hz, 0.55, 0), Vector3(t, 1.1, 1.8), Nav.SOLID, Nav.SOLID, true, true, wc))
-				parts.append(_part(Vector3(sx * hz, 1.925, 0), Vector3(t, 0.55, 1.8), Nav.FREE, Nav.FREE, false, true, wc))
-			# back wall with a door
-			parts.append(_part(Vector3(-1.9, h * 0.5, hz), Vector3(1.8, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(1.9, h * 0.5, hz), Vector3(1.8, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(0, 2.05, hz), Vector3(2.0, 0.3, t), Nav.FREE, Nav.FREE, false, true, wc))
-			# roof: stops fragments from above
-			parts.append(_part(Vector3(0, h + 0.18, 0), Vector3(5.8, 0.36, 5.8), Nav.FREE, Nav.FREE, false, true, wc.darkened(0.12)))
+			_parts_bunker()
 		StructureKind.TUNNEL, StructureKind.HELIPAD:
 			parts = []
+
+
+## A church tower's parts (cover, collision, pathing): see _define_parts.
+func _parts_church(length: float) -> void:
+	# a parish church's west tower (its nave and chancel are house walls,
+	# floors and roofs: see MapGen._church): its ground stage the west
+	# porch - walls north, south and west, the west doorway open, the
+	# nave's west door at its east side - and above it solid
+	var tc := Color(0.6, 0.58, 0.53)
+	var hw := length * 0.5
+	var wt := ChurchModel.TOWER_WALL
+	var dw := ChurchModel.WEST_DOOR
+	var st := ChurchModel.STAGE
+	var pw := hw - wt - dw * 0.5
+	parts = []
+	for sx: float in [-1.0, 1.0]:
+		parts.append(_part(Vector3(sx * (hw - wt * 0.5), st * 0.5, 0), Vector3(wt, st, size.z), Nav.SOLID, Nav.SOLID, true, true, tc))
+		parts.append(_part(Vector3(sx * (dw * 0.5 + pw * 0.5), st * 0.5, -hw + wt * 0.5), Vector3(pw, st, wt), Nav.SOLID, Nav.SOLID, true, true, tc))
+	parts.append(_part(Vector3(0, (st + ChurchModel.DOOR_H) * 0.5, -hw + wt * 0.5), Vector3(dw, st - ChurchModel.DOOR_H, wt), Nav.FREE, Nav.FREE, false, true, tc))
+	parts.append(_part(Vector3(0, st + (size.y - st) * 0.5, 0), Vector3(length, size.y - st, size.z), Nav.FREE, Nav.FREE, false, true, tc))
+	# the battlements round the leads: what a man up there (Vantage)
+	# fights from behind, waist high to the merlons' tops
+	for f in 4:
+		var a := f * PI * 0.5
+		var out := Vector3(sin(a), 0, cos(a))
+		parts.append(_part(out * (hw - 0.05) + Vector3(0, size.y + 0.3 + 0.42, 0), Vector3(length + 0.3, 0.85, 0.3), Nav.FREE, Nav.FREE, false, true, tc, a))
+
+
+## A clock tower's parts: see _define_parts.
+func _parts_clocktower() -> void:
+	# the shaft, solid to the gallery floor; the gallery's parapet; the
+	# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
+	var W := Vantage.CLOCK_W
+	var G := Vantage.CLOCK_GALLERY
+	var P := Vantage.CLOCK_PARAPET
+	var E := Vantage.CLOCK_EAVES
+	parts = [_part(Vector3(0, G * 0.5, 0), Vector3(W + 0.3, G, W + 0.3), Nav.SOLID, Nav.SOLID, true, true, C_STONE)]
+	for f in 4:
+		var a := f * PI * 0.5
+		var out := Vector3(sin(a), 0, cos(a))
+		parts.append(_part(out * (W * 0.5 - 0.11) + Vector3(0, G + P * 0.5, 0), Vector3(W - 0.5, P, 0.22), Nav.FREE, Nav.FREE, false, true, C_STONE, a))
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			parts.append(_part(Vector3(cx * (W * 0.5 - 0.2), G + (E - G) * 0.5, cz * (W * 0.5 - 0.2)), Vector3(0.48, E - G, 0.48), Nav.FREE, Nav.FREE, false, true, C_STONE))
+	parts.append(_part(Vector3(0, E + 1.0, 0), Vector3(W + 0.5, 2.0, W + 0.5), Nav.FREE, Nav.FREE, false, true, C_STONE))
+
+
+## A house wall's parts, by its opening (variant): see _define_parts.
+func _parts_house_wall(length: float) -> void:
+	var c: Color = HOUSE_COLORS[int(size.y) % HOUSE_COLORS.size()]
+	var th := 0.4
+	match variant:
+		1:
+			var w := 1.3
+			var pier := (length - w) * 0.5
+			parts = [
+				_part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+				_part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+				_part(Vector3(0, 0.5, 0), Vector3(w, 1.0, th), Nav.LOW, Nav.LOW, true, true, c),
+				_part(Vector3(0, 2.5, 0), Vector3(w, 1.0, th), Nav.FREE, Nav.FREE, false, true, c),
+			]
+		2:
+			var w := 1.9
+			var pier := (length - w) * 0.5
+			parts = [
+				_part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+				_part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+				_part(Vector3(0, 2.6, 0), Vector3(w, 0.8, th), Nav.FREE, Nav.FREE, false, true, c),
+			]
+			if door_shut:
+				# the shut doors: no-one sees or shoots through them (men still
+				# path through the doorway - see open_door)
+				var dp := _part(Vector3(0, 1.05, DOOR_Z), Vector3(w, 2.1, 0.08), Nav.FREE, Nav.FREE, false, true, c)
+				dp["door"] = true
+				parts.append(dp)
+		3:
+			# a shop's display window: nearly the whole bay glazed over a low
+			# stall riser (cover for a man kneeling), the fascia over it
+			var w := shop_window_w(length)
+			var pier := (length - w) * 0.5
+			parts = [
+				_part(Vector3(-length * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+				_part(Vector3(length * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
+				_part(Vector3(0, SHOP_SILL * 0.5, 0), Vector3(w, SHOP_SILL, th), Nav.LOW, Nav.LOW, true, true, c),
+				_part(Vector3(0, (3.0 + SHOP_HEAD) * 0.5, 0), Vector3(w, 3.0 - SHOP_HEAD, th), Nav.FREE, Nav.FREE, false, true, c),
+			]
+		_:
+			parts = [_part(Vector3(0, 1.5, 0), Vector3(length, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
+
+
+## A bridge's or quay's parts, and a blown bridge's stubs: see _define_parts.
+func _parts_bridge() -> void:
+	# a road bridge (a deck between parapet walls) or a harbour quay
+	# (an open concrete deck); size.x wide, size.z long
+	var W := size.x
+	var Lz := size.z
+	# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
+	var foot_v := BridgeModels.is_foot(variant)
+	if variant != BridgeModels.QUAY and not built:
+		parts = []  # (not across yet: the far bank is still to reach)
+		return
+	parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot_v else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
+	# the solid sides a man can shelter behind: a concrete bridge's
+	# parapets, a stone bridge's, a truss's bottom chords and kerbs,
+	# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
+	var side := {BridgeModels.GIRDER: [0.36, 0.9], BridgeModels.ARCH: [0.5, 1.05], BridgeModels.TRUSS: [0.4, 0.75], BridgeModels.BAILEY: [0.6, 1.15]}
+	if side.has(variant):
+		var t: float = side[variant][0]
+		var h: float = side[variant][1]
+		for sx: float in [-1.0, 1.0]:
+			parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
+	if wrecked and variant != BridgeModels.QUAY:
+		# the middle spans down in the river: what's left is a stub out
+		# from each bank, deck and sides alike
+		var gap := Lz * BridgeModels.GAP
+		var stubs: Array = []
+		for p in parts:
+			var hl: float = p.s.z * 0.5
+			if hl <= gap + 0.3:
+				continue
+			for sz: float in [-1.0, 1.0]:
+				var q: Dictionary = p.duplicate()
+				q.s = Vector3(p.s.x, p.s.y, hl - gap)
+				q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
+				stubs.append(q)
+		parts = stubs
+
+
+## A trench's parts: see _define_parts.
+func _parts_trench(length: float) -> void:
+	# the earth either side of the hole and the spoil heaped on its lips:
+	# from the duckboards up to the top of the parapet, that's what stops bullets
+	var depth := trench_depth()
+	var h := depth * 1.28
+	var y := -depth + h * 0.5
+	var rear := -_enemy_side()
+	parts = [_part(Vector3(0, y, -rear * 1.2), Vector3(length, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT)]
+	if TrenchNet.has_recess(self):
+		for side: float in [-1.0, 1.0]:
+			parts.append(_part(Vector3(side * (length + 1.5) * 0.25, y, rear * 1.2), Vector3((length - 1.5) * 0.5, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
+		parts.append(_part(Vector3(0, y, rear * 2.4), Vector3(1.5, h, 0.85), Nav.LOW, Nav.LOW, true, true, C_DIRT))
+		if built and trench_depth() >= 0.85 and TrenchFittings.recess(self) != TrenchFittings.Recess.SHELF:
+			parts.append(_part(Vector3(0, 0.3, rear * 1.4), Vector3(1.5, 0.12, 1.1), Nav.FREE, Nav.FREE, true, true, C_WOOD))
+	else:
+		parts.append(_part(Vector3(0, y, rear * 1.2), Vector3(length, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
+
+
+## A watchtower's parts: see _define_parts.
+func _parts_watchtower() -> void:
+	for x: float in [-1.2, 1.2]:
+		for z: float in [-1.2, 1.2]:
+			parts.append(_part(Vector3(x, 2.1, z), Vector3(0.25, 4.2, 0.25), Nav.SOLID, Nav.LOW, false, false, C_WOOD))
+	parts.append(_part(Vector3(0, 4.1, 0), Vector3(3.0, 0.25, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
+	parts.append(_part(Vector3(0, 4.7, -1.45), Vector3(3.0, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
+	# Leave the ladder opening clear so a climber can step onto the platform.
+	for x: float in [-0.95, 0.95]:
+		parts.append(_part(Vector3(x, 4.7, 1.45), Vector3(1.1, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
+	parts.append(_part(Vector3(-1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
+	parts.append(_part(Vector3(1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
+
+
+## A concrete bunker's parts: see _define_parts.
+func _parts_bunker() -> void:
+	var wc: Color = C_CONCRETE.darkened(0.22) if team != 1 else Color(0.42, 0.31, 0.2)  # weathered, stained
+	var h := 2.2
+	var t := 0.6
+	var hz := 2.8 - t * 0.5
+	# front wall with a wide firing slit (1.1 m - 1.65 m)
+	parts.append(_part(Vector3(-2.05, h * 0.5, -hz), Vector3(1.5, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
+	parts.append(_part(Vector3(2.05, h * 0.5, -hz), Vector3(1.5, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
+	parts.append(_part(Vector3(0, 0.55, -hz), Vector3(2.6, 1.1, t), Nav.SOLID, Nav.SOLID, true, true, wc))
+	parts.append(_part(Vector3(0, 1.925, -hz), Vector3(2.6, 0.55, t), Nav.FREE, Nav.FREE, false, true, wc))
+	# side walls with slits
+	for sx: float in [-1.0, 1.0]:
+		parts.append(_part(Vector3(sx * hz, h * 0.5, -1.55), Vector3(t, h, 1.3), Nav.SOLID, Nav.SOLID, true, true, wc))
+		parts.append(_part(Vector3(sx * hz, h * 0.5, 1.55), Vector3(t, h, 1.3), Nav.SOLID, Nav.SOLID, true, true, wc))
+		parts.append(_part(Vector3(sx * hz, 0.55, 0), Vector3(t, 1.1, 1.8), Nav.SOLID, Nav.SOLID, true, true, wc))
+		parts.append(_part(Vector3(sx * hz, 1.925, 0), Vector3(t, 0.55, 1.8), Nav.FREE, Nav.FREE, false, true, wc))
+	# back wall with a door
+	parts.append(_part(Vector3(-1.9, h * 0.5, hz), Vector3(1.8, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
+	parts.append(_part(Vector3(1.9, h * 0.5, hz), Vector3(1.8, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
+	parts.append(_part(Vector3(0, 2.05, hz), Vector3(2.0, 0.3, t), Nav.FREE, Nav.FREE, false, true, wc))
+	# roof: stops fragments from above
+	parts.append(_part(Vector3(0, h + 0.18, 0), Vector3(5.8, 0.36, 5.8), Nav.FREE, Nav.FREE, false, true, wc.darkened(0.12)))
 
 
 func nav_parts() -> Array:
