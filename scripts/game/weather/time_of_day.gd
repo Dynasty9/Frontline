@@ -158,11 +158,50 @@ static func light(start: String, t: float) -> Dictionary:
 	if not runs(start):
 		return still(start)
 	var h := hour(start, t)
+	var sp := sun_at(h)
+	var pair := _mood_pair(h, sp)
+	var a: String = pair[0]
+	var b: String = pair[1]
+	var k: float = pair[2]
+	var weights := {a: 1.0} if a == b else {a: 1.0 - k, b: k}
+	var lift := 0.0
+	var da: Dictionary = moods[a]
+	var db: Dictionary = moods[b]
+	var d := {}
+	for key: String in ["zenith", "horizon", "fog"]:
+		d[key] = _mix(da[key], db[key], k)
+	for key: String in ["fog_d", "ambient", "clouds", "exposure"]:
+		d[key] = _mixf(float(da[key]), float(db[key]), k)
+	var sun_moods := _sun_moods(a, b, k)
+	var sa: String = sun_moods[0]
+	var sb: String = sun_moods[1]
+	var ks: float = sun_moods[2]
+	var sun_col := _sun_colour(a, b, sa, sb, ks, sp.x)
+	var sun_e := _mixf(float(moods[sa].energy), float(moods[sb].energy), ks)
+	var sun_soft := _mixf(float(moods[sa].soft), float(moods[sb].soft), ks)
+	var up := _place_light(d, sp, sun_col, sun_e, sun_soft)
+	if (a == "night") != (b == "night"):
+		var blue := blue_hour(sp.x)
+		if blue > 0.0:
+			for key: Variant in BLUE_HOUR:
+				d[key] = (d[key] as Color).lerp(BLUE_HOUR[key], blue * BLUE_HOUR_MAX)
+		lift = twilight_lift(sp.x)
+	var night: Dictionary = moods.night
+	var dark := float(weights.get("night", 0.0))
+	d.tint = _mix(sun_col, night.sun, dark)
+	return {"hour": h, "mood": a if k < 0.5 else b, "weights": weights, "d": d, "sun": sp, "sun_moods": [sa, sb, ks], "up": up, "lift": lift,
+		"sun_energy": sun_e, "photo": smoothstep(PHOTO.x, PHOTO.y, float(weights.get("day", 0.0))), "rim_azim": _rim_azim(sp.y, dark, float(night.azim)) + 180.0}
+
+
+## The two moods the light at hour `h` (sun at `sp`) lies between and how
+## far from the first: [mood, mood, share]. Across the night's edge the share
+## follows the sun's height (twilight); one mood alone has a share of 0.
+static func _mood_pair(h: float, sp: Vector2) -> Array:
+	var moods: Dictionary = Atmosphere.MOODS
 	var bl := blend(h)
 	var a: String = bl[0]
 	var b: String = bl[1]
 	var k: float = bl[2]
-	var sp := sun_at(h)
 	if (a == "night") != (b == "night"):
 		k = twilight(sp.x, float(moods[b if a == "night" else a].elev))
 		if a == "night":
@@ -173,15 +212,12 @@ static func light(start: String, t: float) -> Dictionary:
 	elif k >= 1.0:
 		a = b
 		k = 0.0
-	var weights := {a: 1.0} if a == b else {a: 1.0 - k, b: k}
-	var lift := 0.0
-	var da: Dictionary = moods[a]
-	var db: Dictionary = moods[b]
-	var d := {}
-	for key: String in ["zenith", "horizon", "fog"]:
-		d[key] = _mix(da[key], db[key], k)
-	for key: String in ["fog_d", "ambient", "clouds", "exposure"]:
-		d[key] = _mixf(float(da[key]), float(db[key]), k)
+	return [a, b, k]
+
+
+## The daylight moods the sun's own colour and strength come from, for the
+## light between moods `a` and `b` at share `k`: [mood, mood, share].
+static func _sun_moods(a: String, b: String, k: float) -> Array:
 	# the sun takes its colour and strength from the daylight moods alone:
 	# nothing of the moonlight's blue in a sunset
 	var sa := a if a != "night" else b
@@ -190,46 +226,51 @@ static func light(start: String, t: float) -> Dictionary:
 		sa = "dawn"
 		sb = "dawn"
 	var ks := k if sa != sb else 0.0
+	return [sa, sb, ks]
+
+
+## The sun's colour between its moods `sa` and `sb`, going redder as it sinks
+## (`elev`) when the light is crossing to or from the night.
+static func _sun_colour(a: String, b: String, sa: String, sb: String, ks: float, elev: float) -> Color:
+	var moods: Dictionary = Atmosphere.MOODS
 	var sun_col: Color = _mix(moods[sa].sun, moods[sb].sun, ks)
 	if sa == sb and (a == "night") != (b == "night"):
-		var low := 1.0 - smoothstep(-1.0, float(moods[sa].elev), sp.x)
+		var low := 1.0 - smoothstep(-1.0, float(moods[sa].elev), elev)
 		if low > 0.0:
 			sun_col = sun_col.lerp(LOW_SUN, low * LOW_SUN_MAX)
-	var sun_e := _mixf(float(moods[sa].energy), float(moods[sb].energy), ks)
-	var sun_soft := _mixf(float(moods[sa].soft), float(moods[sb].soft), ks)
+	return sun_col
+
+
+## Puts the light in `d` (elev, azim, sun, energy, soft): the sun while it is
+## up, else the moon. Returns how far up the light's body is (0..1).
+static func _place_light(d: Dictionary, sp: Vector2, sun_col: Color, sun_e: float, sun_soft: float) -> float:
+	var night: Dictionary = Atmosphere.MOODS.night
 	var sun_up := smoothstep(SUN_UP.x, SUN_UP.y, sp.x)
 	var moon_up := 1.0 - smoothstep(MOON_UP.x, MOON_UP.y, sp.x)
-	var night: Dictionary = moods.night
-	var by_moon := sun_up <= 0.0 and moon_up > 0.0
-	if by_moon:
+	if sun_up <= 0.0 and moon_up > 0.0:
 		d.elev = night.elev
 		d.azim = night.azim
 		d.sun = night.sun
 		d.energy = float(night.energy) * moon_up if moon_up < 1.0 else night.energy
 		d.soft = night.soft
-	else:
-		d.elev = sp.x
-		d.azim = sp.y
-		d.sun = sun_col
-		d.energy = sun_e * sun_up if sun_up < 1.0 else sun_e
-		d.soft = sun_soft
-	if (a == "night") != (b == "night"):
-		var blue := blue_hour(sp.x)
-		if blue > 0.0:
-			for key: Variant in BLUE_HOUR:
-				d[key] = (d[key] as Color).lerp(BLUE_HOUR[key], blue * BLUE_HOUR_MAX)
-		lift = twilight_lift(sp.x)
-	var dark := float(weights.get("night", 0.0))
-	d.tint = _mix(sun_col, night.sun, dark)
-	# the fill light swings round with the light, not across in one go
-	var rim := sp.y
-	if dark >= 1.0:
-		rim = float(night.azim)
-	elif dark > 0.0:
-		rim = rad_to_deg(lerp_angle(deg_to_rad(sp.y), deg_to_rad(float(night.azim)), dark))
-	return {"hour": h, "mood": a if k < 0.5 else b, "weights": weights, "d": d, "sun": sp, "sun_moods": [sa, sb, ks], "up": moon_up if by_moon else sun_up, "lift": lift,
-		"sun_energy": sun_e, "photo": smoothstep(PHOTO.x, PHOTO.y, float(weights.get("day", 0.0))), "rim_azim": rim + 180.0}
+		return moon_up
+	d.elev = sp.x
+	d.azim = sp.y
+	d.sun = sun_col
+	d.energy = sun_e * sun_up if sun_up < 1.0 else sun_e
+	d.soft = sun_soft
+	return sun_up
 
+
+## Where the fill light's opposite sits, for the sun at azimuth `sun_azim` and
+## the night's share `dark` of the light: it swings round with the light, not
+## across in one go.
+static func _rim_azim(sun_azim: float, dark: float, night_azim: float) -> float:
+	if dark >= 1.0:
+		return night_azim
+	if dark > 0.0:
+		return rad_to_deg(lerp_angle(deg_to_rad(sun_azim), deg_to_rad(night_azim), dark))
+	return sun_azim
 
 ## How far the sky has gone from a day mood's (its sun at `key` degrees) to
 ## the night's, for a sun at `elev`: 0 at the mood's own sun, 1 from
