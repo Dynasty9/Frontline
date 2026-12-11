@@ -2269,6 +2269,22 @@ func _build_insignia_panel() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	ins_panel.add_child(v)
+	_build_account_head(v)
+	v.add_child(UiKit.spacer(22))
+	_build_callsign(v)
+
+	_build_collection(v)
+	_ins_gap = Control.new()
+	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_ins_gap.visible = false
+	v.add_child(_ins_gap)
+	v.add_child(UiKit.spacer(12))
+	_build_insignia_foot(v)
+
+
+## The account's title line and its head: the insignia worn, large; the
+## callsign; the rank and the way to the next; the career in three figures.
+func _build_account_head(v: VBoxContainer) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 4)
 	v.add_child(top)
@@ -2333,11 +2349,11 @@ func _build_insignia_panel() -> void:
 	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sgn,
 		"figs": figs, "battles": fig["Battles"], "won": fig["Won"], "wearing": fig["Wearing"],
 		"acts": [recb, outb], "bar_row": br}
-	v.add_child(UiKit.spacer(22))
-	_build_callsign(v)
 
-	# the collection: one header with the count, each group a line of capitals
-	# and what it's for, then its patches
+
+## The collection: one header with the count, each group a line of capitals
+## and what it's for, then its patches.
+func _build_collection(v: VBoxContainer) -> void:
 	_ins_sec = VBoxContainer.new()
 	_ins_sec.add_theme_constant_override("separation", 0)
 	_ins_sec.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2379,13 +2395,11 @@ func _build_insignia_panel() -> void:
 		for e: Dictionary in Insignia.all():
 			if Insignia.group(String(e.id)) == g[0]:
 				flow.add_child(_ins_tile(e))
-	_ins_gap = Control.new()
-	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_ins_gap.visible = false
-	v.add_child(_ins_gap)
-	v.add_child(UiKit.spacer(12))
-	# the foot: Close, and the insignia under the hand (its name and what
-	# unlocks it) or what just happened
+
+
+## The foot: Close, and the insignia under the hand (its name and what
+## unlocks it) or what just happened.
+func _build_insignia_foot(v: VBoxContainer) -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	v.add_child(foot)
@@ -2401,7 +2415,6 @@ func _build_insignia_panel() -> void:
 	_ins_msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ins_msg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(_ins_msg)
-
 
 ## One insignia in the collection. Its picture is drawn a few frames later
 ## (_process), so opening the collection never stalls the menu.
