@@ -1033,7 +1033,7 @@ func _take_triangles(job: BatchJob, st: Variant) -> void:
 		return
 	var own := {}
 	var parts := []
-	Mats._collect(st.model, Transform3D(Basis.IDENTITY, -origin) * st.transform * st.model.transform, own, parts, [], true, true, false)
+	Mats.collect(st.model, Transform3D(Basis.IDENTITY, -origin) * st.transform * st.model.transform, own, parts, [], true, true, false)
 	var suitable := not own.is_empty()
 	for group: Dictionary in own.values():
 		if group.mat.get_shader_parameter("local_space") == true or not (Mats.is_surface(group.mat.shader) or group.mat.shader == Mats.foliage().shader):

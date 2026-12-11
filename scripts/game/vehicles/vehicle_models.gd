@@ -647,9 +647,9 @@ class Build:
 				else:
 					_stage = 3
 			3:
-				if not Mats.bake_done(_job):
+				if not DistantMeshes.bake_done(_job):
 					return false
-				Mats.attach_distance_lod(n, 100.0, _lod[1], Mats.bake_result(_job))
+				DistantMeshes.attach_distance_lod(n, 100.0, _lod[1], DistantMeshes.bake_result(_job))
 				_holder_done(true)
 		return true
 
@@ -690,14 +690,14 @@ class Build:
 	## What the holder's distant mesh is made of, and its making started (on a
 	## worker), or with `now` made and attached.
 	func _gather(n: Node3D, now: bool) -> void:
-		_lod = Mats.distance_lod_parts(n, [k.blur] if k.blur else [])
+		_lod = DistantMeshes.distance_lod_parts(n, [k.blur] if k.blur else [])
 		Mats.drop_flat(n)
 		if _lod.is_empty():
 			return
 		if now:
-			Mats.attach_distance_lod(n, 100.0, _lod[1], Mats._bake_groups(_lod[0], true))
+			DistantMeshes.attach_distance_lod(n, 100.0, _lod[1], DistantMeshes._bake_groups(_lod[0], true))
 		else:
-			_job = Mats.bake_groups_later(_lod[0], true)
+			_job = DistantMeshes.bake_groups_later(_lod[0], true)
 
 	## Stops where it is (finishing a slice of work, or waiting out a distant
 	## mesh in the works, if any).
@@ -706,7 +706,7 @@ class Build:
 			pass
 		_sliced = null
 		if _stage == 3:
-			Mats.bake_result(_job)
+			DistantMeshes.bake_result(_job)
 		done = true
 		if is_instance_valid(k.root):
 			k.root.free()

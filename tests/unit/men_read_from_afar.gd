@@ -50,8 +50,8 @@ func test_vehicles_and_scenery_keep_their_own_colours() -> void:
 			check(not Mats.is_man(mi.get_active_material(si)), "a tank's surface is lifted as a man's")
 	k.root.free()
 	check(not Mats.is_man(Mats.get_mat("concrete")), "the scenery's concrete is lifted")
-	check(not Mats.is_man(Mats.distant_material()), "the scenery's distant material is lifted")
-	check(Mats.is_man(Mats.distant_man_material()), "the men's distant poses are lifted")
+	check(not Mats.is_man(DistantMeshes.distant_material()), "the scenery's distant material is lifted")
+	check(Mats.is_man(DistantMeshes.distant_man_material()), "the men's distant poses are lifted")
 
 
 func test_the_shaders_drawn_only_on_men_carry_the_lift() -> void:
@@ -68,8 +68,8 @@ func test_each_side_has_its_own_key_colour() -> void:
 	check(coalition.z > coalition.x, "the Coalition's key is cool")
 	check(rebels.x > rebels.z, "the Rebels' key is warm")
 	check(Mats.man_key(-1).x < 0.0, "a man of no side carries none")
-	var key0: Variant = Mats.distant_man_material(0).get_shader_parameter(&"man_key")
-	var key1: Variant = Mats.distant_man_material(1).get_shader_parameter(&"man_key")
+	var key0: Variant = DistantMeshes.distant_man_material(0).get_shader_parameter(&"man_key")
+	var key1: Variant = DistantMeshes.distant_man_material(1).get_shader_parameter(&"man_key")
 	check(key0 != key1, "the sides' distant poses are keyed apart")
 
 
