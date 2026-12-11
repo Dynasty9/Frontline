@@ -529,49 +529,21 @@ func _save_account() -> void:
 	if _web_state != "":
 		cf.set_value("sign_in", "state", _web_state)
 		cf.set_value("sign_in", "until", _web_until)
-	# Sealed with a key of this computer's, so the file copied elsewhere signs
-	# nobody in, and written beside the old one and then moved over it, so a
-	# game closed mid-write can't leave half a file (and the player signed out).
-	var fresh := account_path + ".new"
-	if cf.save_encrypted_pass(fresh, _account_key()) != OK:
-		return
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(fresh), ProjectSettings.globalize_path(account_path)) != OK:
-		cf.save_encrypted_pass(account_path, _account_key())
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh))
+	AccountFile.write(account_path, cf)
 
 
-## Whether a file was written sealed (Godot's encrypted files begin "GDEC"):
-## opening a plain one as sealed is an engine error, not just a failure.
-static func _sealed(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.READ)
-	return f != null and f.get_length() >= 4 and f.get_buffer(4) == "GDEC".to_ascii_buffer()
-
-
-## The saved sign-in: sealed (see _save_account), or as plain text as games
-## before that kept it (it's sealed the next time it's saved). null if there's
-## none, or none this copy may use.
+## The saved sign-in (see AccountFile.read); null if there's none, or none
+## this copy may use.
 func _read_account() -> ConfigFile:
 	if not keeps_account:
 		return null
-	var cf := ConfigFile.new()
-	if _sealed(account_path) and cf.load_encrypted_pass(account_path, _account_key()) == OK:
-		return cf
-	cf = ConfigFile.new()
-	if FileAccess.file_exists(account_path) and cf.load(account_path) == OK:
-		return cf
-	return null
+	return AccountFile.read(account_path)
 
 
 ## The refresh token in the saved sign-in ("" if none).
 func _saved_refresh() -> String:
 	var cf := _read_account()
 	return "" if cf == null else String(cf.get_value("account", "refresh_token", ""))
-
-
-## What the saved sign-in is sealed with: this computer's id, so the file is
-## no use on another one.
-static func _account_key() -> String:
-	return "frontline-account:" + OS.get_unique_id()
 
 
 # --- the service record ---------------------------------------------------------------------
