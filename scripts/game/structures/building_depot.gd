@@ -161,7 +161,7 @@ static var _bag: ArrayMesh
 ## own lean and shade of hessian.
 static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberGenerator) -> void:
 	if _bag == null:
-		_bag = Structure._pillow()
+		_bag = SandbagWalls.pillow()
 	var courses := maxi(1, roundi(h / 0.14))
 	var ch := h / courses
 	for c in courses:
@@ -187,7 +187,7 @@ static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberG
 ## anyone sees from a command post's height.
 static func bag_run(n: int, courses: int, v := 0) -> ArrayMesh:
 	if _bag == null:
-		_bag = Structure._pillow()
+		_bag = SandbagWalls.pillow()
 	return BuildingKit.shape("hq_bags|%d|%d|%d" % [n, courses, v], func() -> Array:
 		var r := RandomNumberGenerator.new()
 		r.seed = 7717 + v * 131 + n * 7 + courses
