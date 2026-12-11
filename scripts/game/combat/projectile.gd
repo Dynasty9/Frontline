@@ -975,17 +975,13 @@ func _build_model() -> void:
 		ProjectileKind.GRAD:
 			_build_grad()
 		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.ARTY:
-			# drawn a little larger than life so the arc reads from the air; a
-			# mortar bomb leaves no smoke behind it, a heavy shell's base-bleed
-			# only the faintest wisp
-			var big := ptype == ProjectileKind.ARTY
-			if big:
+			# drawn a little larger than life so the arc reads from the air;
+			# neither a mortar bomb nor a shell leaves smoke behind it (a trail
+			# at a shell's speed piles up into a thick white streak)
+			if ptype == ProjectileKind.ARTY:
 				_build_shell(1.7)
 			else:
 				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == ProjectileKind.MORTAR else Color(0.55, 0.58, 0.52))
-			if big and world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_shell_trail(true, 0.3)
-				model.add_child(trail)
 		ProjectileKind.NUKE:
 			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
 			_build_shell(5.0)
