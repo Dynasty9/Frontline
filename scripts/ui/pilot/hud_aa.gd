@@ -11,7 +11,7 @@ extends "res://scripts/ui/pilot/hud_armour.gd"
 
 const SWEEP_S := 3.0  # seconds for the aerial to go round once
 const SCAN_EVERY := 0.25  # how often the plot is brought up to date
-## What the seeker will take, as the host judges a launch (Vehicle._pilot_missile).
+## What the seeker will take, as the host judges a launch (PilotControls._missile).
 const SEEKER_CONE := 0.09
 const SEEKER_NEAR := 22.0
 ## The lead rings: a crossing aircraft at this speed (km/h) is held on its ring.

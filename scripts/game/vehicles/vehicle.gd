@@ -122,8 +122,7 @@ var pilot_queue: Array[PilotInput] = []  # (host) his ticks as they arrive, not 
 var pilot_local := false  # (the pilot's own computer) moved here ahead of the host's word
 var pilot_pitch := 0.0  # how high his sight is laid
 var pilot_lock: Entity = null  # (host) what his missile sight has hold of
-var _pilot_starve := 0.0
-var _pilot_bank := 0.0  # (host) ticks of his it may still fly: one earned a tick, a few kept in hand
+var pilot_controls := PilotControls.new(self)  # (host) his ticks flown, his triggers on the weapons
 var _pred_off := Vector3.ZERO  # (pilot's computer) a correction from the host, still being eased in
 var flight_pitch := 0.0
 var flight_roll := 0.0
@@ -1038,7 +1037,7 @@ func sim(dt: float) -> void:
 	_stabilization_rate = 0.0
 	var b := base()
 	if piloted:
-		_pilot_tick(dt)
+		pilot_controls.tick(dt)
 	elif b == "supply":
 		var truck_yaw := rotation.y
 		var before_truck := position
@@ -3696,158 +3695,6 @@ func pilot_aim_dir() -> Vector3:
 	return Basis(Vector3.UP, rotation.y + turret_yaw) * Vector3(0.0, sin(pitch), -cos(pitch))
 
 
-## One tick with a player at the controls (the host): fly the ticks of his
-## that have arrived, then whatever his triggers ask of the weapons.
-##
-## Each of his ticks is flown once, exactly as his own computer flew it, so
-## the two agree on where she is. They don't arrive one a tick: the line and
-## his frame rate bunch them. None waiting, she holds where she is for the
-## moment; several, and the host flies up to three to catch up - but never,
-## over time, more than one a tick (`_pilot_bank`), so nobody drives faster
-## by sending more. Nothing heard for half a second and the hands come off:
-## she's flown on with the controls let go.
-const PILOT_CATCH_UP := 3
-const PILOT_BANK := 20.0
-
-func _pilot_tick(dt: float) -> void:
-	rocket_t -= dt
-	target = null
-	forced_target = null
-	_pilot_bank = minf(_pilot_bank + 1.0, PILOT_BANK)
-	var flown := 0
-	while not pilot_queue.is_empty() and _pilot_bank >= 1.0 and flown < PILOT_CATCH_UP:
-		pilot_in = pilot_queue.pop_front()
-		_pilot_bank -= 1.0
-		flown += 1
-		_pilot_move(pilot_in, dt)
-	if flown > 0:
-		_pilot_starve = 0.0
-	else:
-		_pilot_starve += dt
-		if _pilot_starve > 0.5:
-			if pilot_in.buttons != PilotInput.HOVER or pilot_in.throttle != 0.0 or pilot_in.steer != 0.0 or pilot_in.strafe != 0.0 or pilot_in.lift != 0.0:
-				pilot_in = pilot_in.copy()
-				pilot_in.throttle = 0.0
-				pilot_in.steer = 0.0
-				pilot_in.strafe = 0.0
-				pilot_in.lift = 0.0
-				pilot_in.buttons = PilotInput.HOVER
-			_pilot_move(pilot_in, dt)
-	if not is_air() and not is_boat():
-		if vdef.has("art"):
-			_arty_tick(dt)
-		if vdef.has("service"):
-			_service_tick(dt)
-	_pilot_fire(pilot_in)
-	_ripple_tick()  # (a salvo she let go still ripples off the pods)
-	world.pilot.flown(self)
-
-
-## One of his ticks, flown: she moves as his hands have her, and meets what
-## only the host knows is in the way.
-func _pilot_move(inp: PilotInput, dt: float) -> void:
-	var hull_yaw := rotation.y
-	var before := position
-	PilotDrive.step(self, inp, dt)
-	if is_air():
-		sling.tick(dt)
-	elif not is_boat():
-		var crushes := is_tracked() and not is_light()
-		if before != position or hull_yaw != rotation.y:
-			_settle_hull(before, hull_yaw, crushes)
-		if not crushes:
-			smash_t -= dt
-			if smash_t <= 0.0:
-				smash_t = 0.15
-				_smash()
-
-
-## What the sight is on: the first thing along the gun's line, out to
-## `reach` - a wall, a hull, the ground, or an enemy soldier standing in it
-## (men are no bodies a ray can strike: `Combat.man_on_line`). The gunner's
-## sight is magnified, so a man far down the line is as easy to lay on as a
-## near one. [where, what (an Entity or null)]
-const PILOT_ASSIST := 0.6
-const PILOT_SPREAD := 0.004
-
-func _pilot_sight(from: Vector3, dir: Vector3, reach: float) -> Array:
-	var end := from + dir * reach
-	var what: Entity = null
-	var r := world.combat.ray(from, end, get_exclude())
-	if not r.is_empty():
-		end = r.position
-		what = world.combat.ent_of(r.get("collider"))
-	var man: Array = world.combat.man_on_line(from, dir, from.distance_to(end), team, PILOT_ASSIST, PILOT_SPREAD)
-	if not man.is_empty():
-		what = man[1]
-		end = what.center_point()
-	return [end, what]
-
-
-## The triggers. The guns keep their own rates of fire and reloads; what a
-## player adds is the choice of when, and at what.
-func _pilot_fire(inp: PilotInput) -> void:
-	if inp.has(PilotInput.SMOKE):
-		pop_smoke()
-	var dir := pilot_aim_dir()
-	var has_cannon := bool(vdef.get("cannon", false))
-	var mg: String = vdef.get("mg", "")
-	var gunship := base() == "attack_heli"
-	if inp.has(PilotInput.FIRE):
-		if vdef.has("art"):
-			if _salvo <= 0 and world.time >= arty_t and fire_queue.is_empty():
-				fire_queue.append(pilot_fall_of_shot())
-				world.stat("pilot_arty")
-		elif has_cannon:
-			if cannon_t <= 0.0:
-				var from := barrel_tip()
-				# (the round bursts on what the sight is on, a man in the open
-				# included, rather than flying on through him)
-				_cannon_round(from, _pilot_sight(from, dir, 900.0)[0])
-				cannon_t = cannon_interval()
-				world.stat("pilot_cannon")
-		elif mg != "":
-			_pilot_mg(mg, dir)
-	if inp.has(PilotInput.FIRE2):
-		if gunship and int(vdef.get("rockets", 0)) > 0:
-			if rocket_t <= 0.0:
-				rocket_t = 9.0
-				var nose := Defs.dir_of(rotation.y)
-				var from := position + Vector3(0, 1.2, 0)
-				# (rockets go where the nose points, and fall where that line meets the ground)
-				var fall: Vector3 = _pilot_sight(from, (nose + Vector3(0, tan(flight_pitch) - 0.08, 0)).normalized(), 220.0)[0]
-				_rocket_salvo(fall)
-				world.stat("pilot_rockets")
-		elif has_cannon and mg != "":
-			_pilot_mg(mg, dir)
-	if inp.has(PilotInput.MISSILE):
-		_pilot_missile(dir)
-
-
-## A machine gun laid by hand: the gunner has put the sight on the man
-## himself, so a round goes where a crew's would if they'd laid it as well
-## (`fire_bullet`'s odds are a crew's aim as well as the gun's spread), and
-## out as far as his sight shows him men (`Vision.piloted_eyes`), the odds
-## thinning with the range.
-const PILOT_MG_ACC := 1.8
-
-func _pilot_mg(mg: String, dir: Vector3) -> void:
-	if mg_t > 0.0:
-		return
-	var w: Dictionary = Defs.WEAPONS[mg]
-	var muzzle := weapon_muzzle("mg")
-	var seen := _pilot_sight(muzzle, dir, float(w.range) * Vision.PILOT_REACH_MG)
-	var hit: Entity = seen[1]
-	if hit != null and (hit.gone or not hit.is_hostile_to(team)):
-		hit = null
-	if hit is Soldier:
-		world.stat("pilot_mg_on_man")
-	world.combat.fire_bullet(self, muzzle, seen[0], hit, w, PILOT_MG_ACC if hit is Soldier else 1.0)
-	last_fire_t = world.time
-	mg_t = float(w.interval)
-	world.stat("pilot_mg")
-
-
 ## Where a self-propelled gun's round falls for the sight as it's laid: the
 ## higher the sight, the longer the range (between the piece's shortest and
 ## longest), on the turret's bearing.
@@ -3858,53 +3705,6 @@ func pilot_fall_of_shot() -> Vector3:
 	var f := clampf(inverse_lerp(-0.16, 0.31, pilot_pitch), 0.0, 1.0)
 	var p := position + Defs.dir_of(rotation.y + turret_yaw) * lerpf(near, far, f)
 	return Vector3(p.x, 0.0, p.z)
-
-
-## A guided missile needs something to guide on: the hostile vehicle (an
-## aircraft, for a SAM), bunker or post nearest the sight line, close to it
-## and in plain view.
-func _pilot_missile(dir: Vector3) -> void:
-	var from := turret_pos()
-	var best: Entity = null
-	var best_off := 0.09
-	var sam := sam_left > 0 and world.time > sam_t
-	var atgm := atgm_left > 0 and world.time > atgm_t
-	if not sam and not atgm:
-		return
-	var reach := maxf(float(vdef.get("sam_range", 160.0)) if sam else 0.0, float(vdef.get("atgm_range", 125.0)) if atgm else 0.0)
-	var marks: Array = world.units_near(position, reach)
-	marks.append_array(world.structures_near(position, reach))
-	for e: Entity in marks:
-		if e == self or e.gone or not e.is_hostile_to(team) or not e.visible_to_team(team):
-			continue
-		var air := e is Vehicle and (e as Vehicle).is_air() or e is Drone
-		var ok := false
-		if air:
-			ok = sam
-		elif atgm:
-			ok = e is Vehicle or (e is Structure and (e as Structure).skind in [StructureKind.BUNKER, StructureKind.MG_NEST, StructureKind.HMG_NEST, StructureKind.AT_POST, StructureKind.WATCHTOWER])
-		if not ok:
-			continue
-		var to := e.center_point() - from
-		var d := to.length()
-		if d < 22.0 or d > float(vdef.get("sam_range", 160.0) if air else vdef.get("atgm_range", 125.0)):
-			continue
-		var off := dir.angle_to(to)
-		if off < best_off:
-			best_off = off
-			best = e
-	pilot_lock = best
-	if best == null:
-		return
-	if best is Vehicle and (best as Vehicle).is_air() or best is Drone:
-		_launch("sam", best)
-		sam_left -= 1
-		sam_t = world.time + float((vdef.sam as Array)[1])
-	else:
-		_launch("atgm", best)
-		atgm_left -= 1
-		atgm_t = world.time + float((vdef.atgm as Array)[1])
-	world.stat("pilot_missile")
 
 
 # --- replication -------------------------------------------------------------------------

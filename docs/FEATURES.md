@@ -3424,7 +3424,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   once the turret has come round it sits on the sight's. Not for aircraft or for guns laid by range.
 - **Hand-laid fire on men.** A main gun's round bursts on the first enemy whose body is in its path
   (`Vehicle._cannon_round`), for a crew's shot and a player's, rather than flying on through him to the ground
-  behind. A machine gun the player has laid on a man hits more often than a crew's (`PILOT_MG_ACC`: the aim is his),
+  behind. A machine gun the player has laid on a man hits more often than a crew's (`PilotControls.MG_ACC`: the aim is his),
   out as far as the sight shows men (the gun's range times `Vision.PILOT_REACH_MG`), the odds thinning with range.
 - **What a crew with a player sees** (`Vision.piloted_eyes`). The commander's head out of the hatch watches
   `PILOT_ROUND` (3) times the vehicle's usual sight all round, and the gunner's magnified sight sees down the gun's
@@ -3459,7 +3459,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   a scope with the sight line up it, the sweep going round every three seconds, and a blip for each aircraft
   within one and a half missile ranges that the side can see (hostile ones as red squares), fading until the
   sweep comes round. The optical sight has lead rings and spokes. The seeker rings the hostile aircraft nearest
-  the sight line that a missile would take ("tone", by the host's own rule in `Vehicle._pilot_missile`) and boxes
+  the sight line that a missile would take ("tone", by the host's own rule in `PilotControls._missile`) and boxes
   the one a missile is flying at; the panel gives that target's range, height and speed, and a pip per missile.
 - **Cars and trucks** (`hud_wheeled.gd`). Seat: a dial cluster (tachometer, speedometer, fuel, temperature,
   volts, gear, lamps); trucks, vans and haulers get a lorry's plain panel (speed, fuel, temperature, brake air).
