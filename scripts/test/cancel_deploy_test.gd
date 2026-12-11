@@ -1,5 +1,5 @@
 extends Node
-## godot scripts/test/cancel_deploy_test.tscn -- --local-server --team=0 --curtain
+## godot scripts/test/cancel_deploy_test.tscn -- --local-server --team=0 --curtain --prewarm=10
 ## Press Escape once the client's ground worker has started.
 
 var pressed_at := -1
