@@ -253,6 +253,15 @@ func _ground(p: Vector3) -> float:
 ## This frame's capsules, sorted into the grid's cells. Returns how many the
 ## shaders hold (a capsule in two cells counting twice).
 func _capsules(origin: Vector2) -> int:
+	var n := _place_capsules(origin)
+	var total := _lay_out_cells(n)
+	_fill_cells(n)
+	return total
+
+
+## Each near man and vehicle's capsule and the box of cells it reaches
+## (_u_at, _u_size, _u_box), up to MAX. Returns how many.
+func _place_capsules(origin: Vector2) -> int:
 	var n := 0
 	for k in _near.size():
 		if n >= MAX:
@@ -294,6 +303,12 @@ func _capsules(origin: Vector2) -> int:
 		_u_box[n * 4 + 2] = z0
 		_u_box[n * 4 + 3] = z1
 		n += 1
+	return n
+
+
+## Each cell's room in the shaders' arrays (_count, _fill, _cells) for `n`
+## capsules. Returns how many the shaders hold.
+func _lay_out_cells(n: int) -> int:
 	# count each cell's capsules, then lay them out cell by cell
 	_count.fill(0)
 	for i in n:
@@ -310,6 +325,11 @@ func _capsules(origin: Vector2) -> int:
 	for c in GRID * GRID / 4:
 		var q := c * 4
 		_cells[c] = Vector4(_fill[q] * 256 + _count[q], _fill[q + 1] * 256 + _count[q + 1], _fill[q + 2] * 256 + _count[q + 2], _fill[q + 3] * 256 + _count[q + 3])
+	return total
+
+
+## The `n` capsules into their cells' room in the shaders' arrays.
+func _fill_cells(n: int) -> void:
 	# _fill now walks forward as each cell is filled; _count is what's left of its room
 	for i in n:
 		for z in range(_u_box[i * 4 + 2], _u_box[i * 4 + 3] + 1):
@@ -321,7 +341,6 @@ func _capsules(origin: Vector2) -> int:
 				_size[_fill[c]] = _u_size[i]
 				_fill[c] += 1
 				_count[c] -= 1
-	return total
 
 
 ## The shaders' side: the arrays, and how much of the sky's light the men and
