@@ -3279,10 +3279,10 @@ class Batch:
 	static var force := -1
 	var levels: Array[Level] = []
 	var mi: Array[MultiMeshInstance3D] = []
-	var len_ := 1.0
+	var body_len := 1.0
 
 	func _init(meshes: Array, mats: Array, size: int, length: float) -> void:
-		len_ = length
+		body_len = length
 		for lv in meshes.size():
 			var l := Level.new(meshes[lv], mats[lv], size)
 			levels.append(l)
@@ -3294,7 +3294,7 @@ class Batch:
 	func put(o: Vector3, b: Basis, s: float, c: Color) -> void:
 		var lv := force
 		if lv < 0:
-			var l := len_ * s * Batch.reach
+			var l := body_len * s * Batch.reach
 			var d2 := o.distance_squared_to(Batch.eye)
 			lv = 0 if d2 < l * l * (LOD_NEAR * LOD_NEAR) else (1 if d2 < l * l * (LOD_MID * LOD_MID) else 2)
 		levels[mini(lv, levels.size() - 1)].put(o, b, s, c)
