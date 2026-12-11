@@ -12,11 +12,14 @@ extends RefCounted
 static var N := 1024
 static var H := 512.0
 
-# (RIPRAP and FORD are never a cell's base kind, which stays what it was
-# under the stones: kind_at reads them from their own layers, like trenches
-# and craters)
-enum {GROUND, ROAD, WOODS, MUD, CRATER, RUBBLE, TRENCH, WATER, SHALLOW, RIPRAP, FORD}
-const KIND_NAMES := ["Open ground", "Road", "Woods", "Mud", "Crater", "Rubble", "Trench", "Deep water", "Shallows", "Rip rap", "Stone ford"]
+# (RIPRAP, FORD and BOG are never a cell's base kind, which stays what it was
+# under the stones or the peat: kind_at reads them from their own layers, like
+# trenches and craters)
+enum {GROUND, ROAD, WOODS, MUD, CRATER, RUBBLE, TRENCH, WATER, SHALLOW, RIPRAP, FORD, BOG}
+const KIND_NAMES := ["Open ground", "Road", "Woods", "Mud", "Crater", "Rubble", "Trench", "Deep water", "Shallows", "Rip rap", "Stone ford", "Bog"]
+## A bog layer value from which the peat is soft going (WaterMap.paint_bogs:
+## below it, the firm, soggy fringe the view draws round a bog).
+const BOG_SOFT := 96
 
 # cover levels as stored (+1 so they fit a byte): 0 exposed, 1 none, 2 light, 3 heavy
 const EXPOSED := -1
@@ -40,6 +43,7 @@ var trench := PackedByteArray()  # inside a dug trench
 var netted := PackedByteArray()  # under a camouflage net
 var riprap := PackedByteArray()  # stone armouring a bank (RipRap.paint, from the water's shapes on every peer)
 var ford := PackedByteArray()  # >0 a ford's bed paved with stone by engineers (StoneFord.mark, every peer)
+var bog := PackedByteArray()  # how deep into a fen's bog (WaterMap.paint_bogs, every peer): BOG_SOFT and up is bog
 var biome_img: Image
 var _dirs: Array[Vector2] = []
 var version := 0  # bumps whenever cover / kinds change (UI caches)
@@ -61,7 +65,7 @@ var landform_progress := 0.0
 func _init(w) -> void:
 	world = w
 	landform = Landform.new(N)
-	for a in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap, ford]:
+	for a in [base, crater, rubble, woods, cdir, solid, trench, netted, riprap, ford, bog]:
 		a.resize(N * N)
 	cov.resize(N * N)
 	cov.fill(1)
@@ -349,6 +353,7 @@ func _ray_height(p: Vector3) -> float:
 ## it comes out the same every time for the same seed. Nothing writes to the
 ## image; the mud is copied in and out.
 static var _biome_seed := -1
+static var _biome_dry := false  # (made for a desert: no mud)
 static var _biome_last: Image = null
 static var _mud_last := PackedByteArray()
 
@@ -356,10 +361,12 @@ static var _mud_last := PackedByteArray()
 ## Same noise the ground shader paints with, so mud is where the mud looks like it is.
 func _make_biome() -> void:
 	var s := int(world.settings.get("seed", 1)) % 100000
+	var dry := Biomes.dry(Biomes.of(world.settings))
 	# (the same seed on another size of map is other ground)
-	if not (s == _biome_seed and _biome_last != null and _mud_last.size() == base.size()):
-		var made := _biome_for(s, N, MapDims.BIOME)
+	if not (s == _biome_seed and dry == _biome_dry and _biome_last != null and _mud_last.size() == base.size()):
+		var made := _biome_for(s, N, MapDims.BIOME, dry)
 		_biome_seed = s
+		_biome_dry = dry
 		_biome_last = made.image
 		_mud_last = made.mud
 	biome_img = _biome_last
@@ -374,7 +381,8 @@ class Biome:
 	var mud := PackedByteArray()
 
 
-static func _biome_for(s: int, n: int, size: int) -> Biome:
+## (`dry`: a desert, where no mud lies)
+static func _biome_for(s: int, n: int, size: int, dry := false) -> Biome:
 	var made := Biome.new()
 	var noise := FastNoiseLite.new()
 	noise.seed = s
@@ -384,6 +392,8 @@ static func _biome_for(s: int, n: int, size: int) -> Biome:
 	noise.fractal_octaves = 4
 	made.image = noise.get_seamless_image(size, size, false, false, 0.1, true)
 	made.mud.resize(n * n)
+	if dry:
+		return made
 	var bo := (size >> 1) - (n >> 1)
 	if made.image.get_format() == Image.FORMAT_L8:
 		# (the noise's bytes read as they lie, a row at a time, not a million
@@ -407,6 +417,7 @@ static func _biome_for(s: int, n: int, size: int) -> Biome:
 static var _biome_job := -1
 static var _biome_made: Array[Biome] = [null]  # (the worker's slot)
 static var _biome_job_seed := -1
+static var _biome_job_dry := false
 
 
 ## (main.gd, as a battle's loading screen comes up) Starts making the
@@ -425,6 +436,7 @@ static func biome_later(settings: Dictionary) -> bool:
 		_biome_made[0] = null
 		if made != null:
 			_biome_seed = _biome_job_seed
+			_biome_dry = _biome_job_dry
 			_biome_last = made.image
 			_mud_last = made.mud
 		return false
@@ -434,12 +446,14 @@ static func biome_later(settings: Dictionary) -> bool:
 	if not n in MapDims.SIZES:
 		return false
 	var s := int(settings.get("seed", 1)) % 100000
-	if s == _biome_seed and _biome_last != null and _mud_last.size() == n * n:
+	var dry := Biomes.dry(Biomes.of(settings))
+	if s == _biome_seed and dry == _biome_dry and _biome_last != null and _mud_last.size() == n * n:
 		return false
 	_biome_job_seed = s
+	_biome_job_dry = dry
 	var slot := _biome_made
 	slot[0] = null
-	_biome_job = WorkerThreadPool.add_task(func() -> void: slot[0] = TerrainMap._biome_for(s, n, n), false, "The battle's biome noise")
+	_biome_job = WorkerThreadPool.add_task(func() -> void: slot[0] = TerrainMap._biome_for(s, n, n, dry), false, "The battle's biome noise")
 	return true
 
 
@@ -467,6 +481,8 @@ func kind_at(p: Vector3) -> int:
 		return RUBBLE
 	if riprap[i] > 0 and base[i] != ROAD:
 		return RIPRAP
+	if bog[i] >= BOG_SOFT and base[i] != ROAD:
+		return BOG
 	if woods[i] > 0 and base[i] != ROAD:
 		return WOODS
 	return base[i]
@@ -523,6 +539,10 @@ func _surface_speed(p: Vector3, vehicle: bool, tracked: bool) -> float:
 			return 0.6 if vehicle else 0.82
 		WOODS:
 			return 0.65 if vehicle else 0.9
+		BOG:
+			# peat that quakes underfoot: a man wades through the reeds and
+			# tussocks; tracks churn and sink to the hull, wheels to the axles
+			return (0.32 if tracked else 0.18) if vehicle else 0.66
 		CRATER:
 			return 0.65 if vehicle else 0.85
 		RUBBLE:
@@ -556,6 +576,10 @@ func hit_mul(target: Vector3, shooter: Vector3, prone := false) -> float:
 			return 0.6
 		WOODS:
 			return 0.75
+		BOG:
+			# among the reeds and tussocks a man is hard to pick out, and
+			# lying in them he's gone; but it's no cover
+			return 0.65 if prone else 0.82
 		RUBBLE:
 			return 0.85
 		ROAD:
@@ -587,6 +611,8 @@ func concealment(p: Vector3) -> float:
 		return 0.85 * c
 	if rubble[i] == 0 and woods[i] > 0 and base[i] != ROAD:
 		return 0.6 * c
+	if bog[i] >= BOG_SOFT and base[i] != ROAD:
+		return 0.7 * c  # (reed beds taller than a man)
 	return c
 
 
@@ -611,6 +637,8 @@ func _surface_weight(idx: int, vehicle: bool) -> float:
 		return 1.15 if vehicle else 1.6  # (a way across now, and a good one)
 	if riprap[idx] > 0 and base[idx] != ROAD:
 		return 3.2 if vehicle else 1.45  # (round by the bank's top if there's a way)
+	if bog[idx] >= BOG_SOFT and base[idx] != ROAD:
+		return 6.0 if vehicle else 1.6  # (a driver keeps to the causeways; a man goes round if it's not far)
 	match base[idx]:
 		ROAD:
 			return 0.6 if vehicle else 0.85

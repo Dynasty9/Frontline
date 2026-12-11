@@ -193,7 +193,7 @@ func test_no_grass_grows_on_a_beachs_sand() -> void:
 
 ## Crabs: every per-kind table has a row for them, and there's a crab to draw.
 func test_crabs_have_their_place_among_the_wildlife() -> void:
-	var kinds := Wildlife.BEAR + 1
+	var kinds := Wildlife.EAGLE_M + 1
 	for table: Array in [Wildlife.CAPS, Wildlife.HIT_R, Wildlife.REST_Y, Wildlife.REST_ROLL, Wildlife.LOD_LEN]:
 		eq(table.size(), kinds, "A row for every kind of creature")
 	var mesh := WildlifeModels.crab_mesh()
@@ -204,7 +204,7 @@ func test_crabs_have_their_place_among_the_wildlife() -> void:
 
 
 func test_sanderlings_have_their_feathers() -> void:
-	var kinds := Wildlife.SANDERLING + 1
-	check(Wildlife.FEATHER.size() == kinds, "Every small bird sheds feathers of its own colour when it's hit")
-	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.SANDERLING), "And has its row in the bird shader's palette")
+	var kinds := Wildlife.BLUE_HERON + 1
+	check(Wildlife.FEATHER.size() == kinds, "Every bird sheds feathers of its own colour when it's hit")
+	check(Wildlife.BIRD_SHADER.contains("PAL[%d]" % (kinds * 6)) and Wildlife.BIRD_SHADER.contains("0, %d);" % Wildlife.BLUE_HERON), "And has its row in the bird shader's palette")
 

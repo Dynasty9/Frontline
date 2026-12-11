@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/new-countries.md",
+  "summary": "Four new countries to fight in besides the mountain valley (marsh, steppe, pine forest, desert), picked in battle setup, host setup and the lobby. Marsh bogs slow vehicles and hide men; herons, cranes and eagles join the wildlife.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "Text for now: the clip is being recorded on the reference PC (RTX 3090, Forward+, High) after three rounds of review stills there; it will replace this record as a video when it lands.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

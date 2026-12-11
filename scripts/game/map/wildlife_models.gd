@@ -110,7 +110,9 @@ static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float
 ## breast, above the middle), the tail's length, and how high the body rides
 ## (a duck sits in the water), and how long its legs show (it stands on them,
 ## the body that much off the ground; in the air the shader draws them up).
-static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: float, bill: float, neck: Vector2, tail: float, lift: float, legs := 0.0) -> ArrayMesh:
+## `fingers`: a big soaring bird's hand ends in that many long primaries,
+## spread apart like fingers (an eagle's), rather than in one point.
+static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: float, bill: float, neck: Vector2, tail: float, lift: float, legs := 0.0, fingers := 0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := ln * 0.5
@@ -140,8 +142,9 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.22], [bz, head * 0.36, head * 0.22, hy - head * 0.15], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.15]], 5, P_BILL, P_BILL)
 	# the tail
 	var ty := y + bw * 0.15
+	var tw := bw * (2.4 if fingers > 0 else 0.85)  # (an eagle's broad fan of a tail)
 	for sx: float in [1.0, -1.0]:
-		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * bw * 0.85, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
+		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_TIP, 0.0], [Vector3(sx * tw, ty, h * 0.5 + tail), P_TIP, 0.0], [Vector3(0.0, ty, h * 0.55 + tail), P_TIP, 0.0]], Vector3.UP)
 	# the wings: inner half and outer, swept back to the tip
 	var wy := y + bw * 0.45
 	for sx: float in [1.0, -1.0]:
@@ -149,9 +152,185 @@ static func bird_mesh(ln: float, bw: float, span: float, chord: float, head: flo
 		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
 		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.45)
 		var eb := Vector3(sx * span * 0.27, wy, chord * 0.62)
+		if fingers > 0:
+			_fingered_wing(st, sx, span, chord, wy, rf, rb, ef, eb, bw * 0.6, fingers)
+			continue
 		var tip := Vector3(sx * span * 0.5, wy, chord * 0.2)
 		var tb := Vector3(sx * span * 0.45, wy, chord * 0.7)
-		for tri in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
+		for tri: Array in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
+				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
+			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
+	return st.commit()
+
+
+## A wader's neck: one smooth tube through the points (in the bird's middle
+## plane, so the same sideways axis serves every ring and it never twists),
+## UV x how far along it each ring is, for the shader's folding.
+static func _neck_tube(st: SurfaceTool, pts: Array[Vector3], rad: PackedFloat32Array) -> void:
+	var sides: int = [8, 6, 4][lod]
+	var n := pts.size()
+	var rings: Array = []
+	for i in n:
+		var ax := (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var up := Vector3.RIGHT.cross(ax).normalized()
+		var r: Array[Vector3] = []
+		for k in sides:
+			var ang := TAU * k / sides
+			r.append(Vector3.RIGHT * cos(ang) + up * sin(ang))
+		rings.append(r)
+	for i in n - 1:
+		var ua := Vector2(float(i) / (n - 1), 0.0)
+		var ub := Vector2(float(i + 1) / (n - 1), 0.0)
+		var ra: Array[Vector3] = rings[i]
+		var rb: Array[Vector3] = rings[i + 1]
+		for k in sides:
+			var k1 := (k + 1) % sides
+			for v: Array in [[pts[i], ra[k], rad[i], ua], [pts[i + 1], rb[k], rad[i + 1], ub], [pts[i + 1], rb[k1], rad[i + 1], ub],
+					[pts[i], ra[k], rad[i], ua], [pts[i + 1], rb[k1], rad[i + 1], ub], [pts[i], ra[k1], rad[i], ua]]:
+				st.set_uv(v[3])
+				st.set_uv2(Vector2(0.0, float(P_HEAD) / 8.0))
+				st.set_normal(v[1])
+				st.add_vertex((v[0] as Vector3) + (v[1] as Vector3) * float(v[2]))
+
+
+## An eagle's wing: a broad, square arm and hand of even depth, the hand
+## ending in long primaries spread apart like fingers, the outer ones shortest,
+## each slanting a little back from the one before (in plain colours, far off, a
+## blunt square end).
+static func _fingered_wing(st: SurfaceTool, sx: float, span: float, chord: float, wy: float, rf: Vector3, rb: Vector3, ef: Vector3, eb: Vector3, shoulder: float, fingers: int) -> void:
+	var hand := span * 0.4
+	var hf := Vector3(sx * hand, wy, -chord * 0.42)
+	var hb := Vector3(sx * hand, wy, chord * 0.52)
+	for tri: Array in [[rf, ef, rb], [ef, eb, rb], [ef, hf, eb], [hf, hb, eb]]:
+		_flat(st, [[tri[0], P_WING, 1.0], [tri[1], P_WING, 1.0], [tri[2], P_WING, 1.0]], Vector3.UP, shoulder)
+	if lod == 2:
+		var tf := Vector3(sx * span * 0.5, wy, -chord * 0.3)
+		var tb := Vector3(sx * span * 0.48, wy, chord * 0.4)
+		for tri: Array in [[hf, tf, hb], [tf, tb, hb]]:
+			_flat(st, [[tri[0], P_TIP, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_TIP, 1.0]], Vector3.UP, shoulder)
+		return
+	# (the hand's trailing half ends square, the fingers are the leading half
+	# of it, fanned)
+	var cut := Vector3(sx * hand, wy, chord * 0.1)
+	var cut_out := Vector3(sx * (hand + span * 0.035), wy, chord * 0.42)
+	for tri: Array in [[cut, cut_out, hb]]:
+		_flat(st, [[tri[0], P_WING, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_WING, 1.0]], Vector3.UP, shoulder)
+	var gap := 0.52 / fingers
+	for k in fingers:
+		var f := (k + 0.5) / fingers
+		var z0 := lerpf(-chord * 0.42, chord * 0.1, f)
+		var half := chord * gap * 0.42
+		# (the middle ones longest, the first and the last a little shorter)
+		var reach := span * 0.1 * (1.0 - 0.6 * pow(absf(f - 0.4) * 1.6, 2.0))
+		var back := chord * lerpf(-0.05, 0.3, f)
+		var a := Vector3(sx * hand, wy, z0 - half)
+		var b := Vector3(sx * hand, wy, z0 + half)
+		var mid := Vector3(sx * (hand + reach * 0.6), wy, z0 + back * 0.6)
+		var tip := Vector3(sx * (hand + reach), wy, z0 + back + half * 0.2)
+		for tri: Array in [[a, mid, b], [mid, tip, b]]:
+			_flat(st, [[tri[0], P_TIP, 1.0], [tri[1], P_TIP, 1.0], [tri[2], P_TIP, 1.0]], Vector3.UP, shoulder)
+
+
+## Where a wader's neck leaves its body (y, z: the bird shader folds the neck
+## about it in flight, its NECK_HERON / NECK_CRANE).
+const NECK_HERON := Vector2(0.73, -0.13)
+const NECK_CRANE := Vector2(0.9, -0.17)
+
+
+## A wading bird, a grey heron or a common crane, standing: long legs (UV y:
+## the hip's height, and UV2 x 0.25, which the bird shader swings them back by
+## to trail behind in flight), a long neck (UV x: how far along it, which the
+## shader folds a heron's back onto its shoulders by, or stretches a crane's
+## out ahead, in flight), a dagger bill, broad wings folded along the back and,
+## on a crane, the drooping black plumes over its tail.
+static func wader_mesh(crane: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var neck0 := NECK_CRANE if crane else NECK_HERON
+	var ln := 0.72 if crane else 0.62
+	var bw := 0.125 if crane else 0.1
+	var span := 2.1 if crane else 1.8
+	var chord := 0.44 if crane else 0.38
+	var h := ln * 0.5
+	var y := neck0.x - bw * 0.55  # (the body's middle)
+	var hip := y - bw * 0.6
+	# the legs: thighs hidden in the feathers, the long bare shank, toes splayed
+	for sx: float in [1.0, -1.0]:
+		var top := Vector3(sx * bw * 0.3, hip, h * 0.1)
+		var ankle := Vector3(sx * bw * 0.34, hip * 0.48, h * 0.14)
+		var ft := Vector3(sx * bw * 0.36, 0.02, h * 0.08)
+		var up := Vector2(0.0, hip)
+		var lr := 0.018 if crane else 0.012
+		_stick(st, top, ankle, lr, lr * 0.7, P_BILL, P_BILL, 0.25, up, up)
+		_stick(st, ankle, ft, lr * 0.7, lr * 0.62, P_BILL, P_BILL, 0.25, up, up)
+		if lod == 0:
+			for toe: Vector3 in [Vector3(0.0, 0.0, -0.1), Vector3(sx * 0.06, 0.0, -0.07), Vector3(-sx * 0.02, 0.0, 0.05)]:
+				_stick(st, ft, ft + toe, 0.007, 0.005, P_BILL, P_BILL, 0.25, up, up)
+	# the body, a little higher at the breast
+	_loft(st, [[-h * 0.62, 0.0, 0.0, y + 0.03], [-h * 0.5, bw * 0.72, bw * 0.75, y + 0.03], [-h * 0.2, bw, bw * 0.98, y + 0.01],
+		[h * 0.22, bw * 0.88, bw * 0.82, y - 0.01], [h * 0.58, bw * 0.45, bw * 0.38, y], [h * 0.8, 0.0, 0.0, y + 0.01]], 8, P_BACK, P_BELLY)
+	# the neck: a heron's in its S, a crane's straight up and a little forward
+	var b := Vector3(0.0, neck0.x, neck0.y)
+	var pts: Array[Vector3] = []
+	if crane:
+		pts = [b, b + Vector3(0.0, 0.17, -0.06), b + Vector3(0.0, 0.33, -0.11), b + Vector3(0.0, 0.44, -0.15)]
+	else:
+		pts = [b, b + Vector3(0.0, 0.1, -0.07), b + Vector3(0.0, 0.21, -0.03), b + Vector3(0.0, 0.33, -0.09), b + Vector3(0.0, 0.39, -0.16)]
+	# (drawn through those points in a smooth curve, thick at the shoulders and
+	# slender up to the head, so it bends rather than kinks)
+	var steps: int = [10, 7, 4][lod]
+	var curve := Curve3D.new()
+	for q in pts:
+		curve.add_point(q)
+	for i in pts.size():
+		var prv: Vector3 = pts[maxi(i - 1, 0)]
+		var nxt: Vector3 = pts[mini(i + 1, pts.size() - 1)]
+		curve.set_point_in(i, (prv - nxt) / 6.0)
+		curve.set_point_out(i, (nxt - prv) / 6.0)
+	var neck_r := 0.032 if crane else 0.028
+	var ring: Array[Vector3] = []
+	var rad := PackedFloat32Array()
+	for i in steps + 1:
+		var f := float(i) / steps
+		ring.append(curve.sample_baked(curve.get_baked_length() * f, true))
+		rad.append(lerpf(bw * 0.55, neck_r, sqrt(f)))
+	_neck_tube(st, ring, rad)
+	var hd := pts.back() as Vector3
+	var head := 0.04 if crane else 0.036
+	var hz := hd.z - head * 0.3
+	var hy := hd.y + head * 0.2
+	_loft(st, [[hz - head, 0.0, 0.0, hy - head * 0.1], [hz - head * 0.7, head * 0.7, head * 0.7, hy], [hz, head, head, hy],
+		[hz + head * 0.8, head * 0.75, head * 0.8, hy - head * 0.1], [hz + head * 1.1, 0.0, 0.0, hy - head * 0.2]], 7, P_HEAD, P_HEAD, Vector2(INF, INF), 0.0, 1.0)
+	if lod == 0:
+		for sx: float in [1.0, -1.0]:
+			var e := Vector3(sx * head * 0.78, hy + head * 0.18, hz - head * 0.35)
+			_stick(st, e - Vector3(sx * head * 0.08, 0.0, 0.0), e + Vector3(sx * head * 0.1, 0.0, 0.0), head * 0.18, head * 0.15, P_TIP, P_TIP, 0.0, Vector2(1.0, 0.0), Vector2(1.0, 0.0))
+	# the bill: a heron's a long yellow dagger, a crane's shorter and grey
+	var bill := 0.11 if crane else 0.13
+	var bz := hz - head * 0.8
+	_loft(st, [[bz - bill, 0.0, 0.0, hy - head * 0.3], [bz - bill * 0.5, head * 0.2, head * 0.18, hy - head * 0.22], [bz, head * 0.36, head * 0.3, hy - head * 0.12], [bz + head * 0.3, 0.0, 0.0, hy - head * 0.1]],
+		5, P_BILL, P_BILL, Vector2(INF, INF), 0.0, 1.0)
+	# the tail, and a crane's bustle of black plumes drooping over it
+	var ty := y + bw * 0.1
+	for sx: float in [1.0, -1.0]:
+		_flat(st, [[Vector3(0.0, ty, h * 0.45), P_WING, 0.0], [Vector3(sx * bw * 0.7, ty - 0.01, h * 0.72), P_WING, 0.0], [Vector3(0.0, ty - 0.02, h * 0.88), P_WING, 0.0]], Vector3.UP)
+		if crane:
+			# (the bustle: the long curled inner feathers, falling over the tail
+			# like a shawl)
+			for k: float in [0.0, 0.5]:
+				_flat(st, [[Vector3(sx * bw * (0.25 + k * 0.4), y + bw * 0.7, h * (0.1 + k * 0.2)), P_TIP, 0.0],
+					[Vector3(sx * bw * (1.05 - k * 0.2), y - bw * 0.1, h * 0.85), P_TIP, 0.0],
+					[Vector3(sx * bw * (0.15 + k * 0.3), y - bw * (0.9 + k * 0.2), h * (1.4 - k * 0.15)), P_TIP, 0.0]], Vector3(sx, 0.6, 0.0).normalized())
+	# the wings, broad and long-fingered, folded along the back on the ground
+	var wy := y + bw * 0.5
+	for sx: float in [1.0, -1.0]:
+		var rf := Vector3(sx * bw * 0.6, wy, -chord * 0.5)
+		var rb := Vector3(sx * bw * 0.6, wy, chord * 0.5)
+		var ef := Vector3(sx * span * 0.27, wy, -chord * 0.48)
+		var eb := Vector3(sx * span * 0.27, wy, chord * 0.55)
+		var tip := Vector3(sx * span * 0.5, wy, chord * 0.05)
+		var tb := Vector3(sx * span * 0.47, wy, chord * 0.5)
+		for tri: Array in [[[rf, P_WING], [ef, P_WING], [rb, P_WING]], [[ef, P_WING], [eb, P_WING], [rb, P_WING]],
 				[[ef, P_WING], [tip, P_TIP], [eb, P_WING]], [[tip, P_TIP], [tb, P_TIP], [eb, P_WING]]]:
 			_flat(st, [[tri[0][0], tri[0][1], 1.0], [tri[1][0], tri[1][1], 1.0], [tri[2][0], tri[2][1], 1.0]], Vector3.UP, bw * 0.6)
 	return st.commit()

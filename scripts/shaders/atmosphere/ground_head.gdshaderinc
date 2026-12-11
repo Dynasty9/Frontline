@@ -41,6 +41,11 @@ uniform vec3 sun_tint : source_color = vec3(1.0);
 uniform float bump = 0.85;
 uniform float snow_line = 10000.0;
 uniform float wet = 0.0;
+uniform float land_damp = 0.0;  // how much wetter (or drier, below 0) the country's turf is than the valley's (Biomes.MOISTURE)
+uniform float land_straw = 0.0;  // how far its cured grass goes to gold (Biomes.STRAW)
+uniform float land_sand = 0.0;  // how much of its ground is sand rather than turf (Biomes.SAND)
+uniform float land_dry = 0.0;  // 1: no mud lies about it, nor water in its hollows (Biomes.DRY)
+const float BOG_POOL = 0.56;  // (Grass.BOG_POOL)
 global uniform float snow_cover;  // how deep the snow weather lies, 0..1 (Atmosphere._snow_tick)
 uniform sampler2D trench_mask : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
@@ -48,7 +53,7 @@ uniform sampler2DArray deform_tex : filter_linear, repeat_disable;
 uniform sampler2D water_mask : hint_default_transparent, filter_linear, repeat_disable;
 // (the browser's renderer has no texture unit to spare for it: no field tracks or debris there)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-uniform sampler2D ground_wear : hint_default_black, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
+uniform sampler2D ground_wear : hint_default_transparent, filter_linear, repeat_disable;  // (Grass.BlockedJob.wear)
 // (the grass's scar map: blue the earth shelling has turned over, alpha its soot, BattleScars)
 uniform sampler2DArray battle_scars : filter_linear, repeat_disable;
 #endif

@@ -363,6 +363,25 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 		ids[int(id)] = true
 	var out := []
 	match what:
+		"land":
+			# the country the battle's fought over and what's on it (Biomes)
+			var tm := w.terrain
+			var bog := 0
+			var mud := 0
+			for i in tm.bog.size():
+				if tm.bog[i] >= TerrainMap.BOG_SOFT and tm.base[i] != TerrainMap.ROAD:
+					bog += 1
+				if tm.base[i] == TerrainMap.MUD:
+					mud += 1
+			var trees := 0
+			var pines := 0
+			for st in w.structures:
+				if st.skind == StructureKind.TREE:
+					trees += 1
+					if (int(st.variant) & 15) == 2:
+						pines += 1
+			return {"biome": Biomes.of(w.settings), "bog": bog, "mud": mud, "trees": trees, "pines": pines, "peak": snappedf(tm.landform.peak, 0.1),
+				"ponds": w.water.ponds.size(), "rivers": w.water.rivers.size(), "bogs": w.water.bogs.size(), "lowland": Atmosphere.is_lowland(w.settings)}
 		"world":
 			return {"t": w.time, "winner": w.winner, "seed": int(w.settings.get("seed", 0)), "scenario": String(w.settings.get("scenario", "")),
 				"mission": String(w.settings.get("mission", "")), "soldiers": w.soldiers.size(), "vehicles": w.vehicles.size(),
