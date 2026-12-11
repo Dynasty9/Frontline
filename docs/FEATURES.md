@@ -1828,7 +1828,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
-  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`Vehicle._maybe_catch_fire`):
+  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`VehicleFire`):
   likelier the harder the hit and the thinner the armour (a truck or technical readily, a tank seldom). Men riding in
   the back pile out at once, and the fire eats the hull - about a quarter of its strength in half a minute - until it
   brews up or is put out: the crew fights it with hand extinguishers (sometimes in time), a modern IFV's or tank's
