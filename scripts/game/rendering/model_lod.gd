@@ -4,7 +4,7 @@ class_name ModelLod
 ##
 ## The game makes its models in code, in dozens of places, and each has its own
 ## level of detail: a vehicle's distant stand-in (Mats.attach_distance_lod),
-## merged scenery's lighter versions (Mats.LOD_LADDER), the grass's, the
+## merged scenery's lighter versions (MergeLods.LOD_LADDER), the grass's, the
 ## riprap's and the ground's distances, the far-off men drawn as one batch.
 ## Nothing made a new model have one. tests/unit/model_lod.gd now does: every
 ## vehicle, parked car, wreck and building kind is built and must have nearly

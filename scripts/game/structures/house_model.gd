@@ -4,7 +4,9 @@ extends RefCounted
 ## their frames, sills and shutters, the fixtures on them, damage and ruin) and
 ## its roof. Built into the house's own Structure (`house`), from
 ## Structure._build_model.
-static func walls(house: Structure, rng: RandomNumberGenerator) -> void:
+static func walls(job: StructureModelJob) -> void:
+	var house := job.st
+	var rng := job.rng
 	var wall_len := house.size.x
 	var ci := int(house.size.y)
 	var material := BuildingMaterials.house(ci)
@@ -358,7 +360,12 @@ static func fixtures(house: Structure, k: BuildingKit, rng: RandomNumberGenerato
 ## the gables in its walls' render, brick or stone and often a chimney; or
 ## flat, behind a coped parapet with a scupper and downpipe, the plant on it
 ## (a water tank, an air conditioner, a dish).
-static func roof(house: Structure, rng: RandomNumberGenerator) -> void:
+static func roof(job: StructureModelJob) -> void:
+	var house := job.st
+	var rng := job.rng
+	# (a roof over more than the ground floor: the storeys under it first)
+	if house.size.y > BuildingStoreys.GROUND + 0.5:
+		house._storey_model(rng)
 	var ci: int = house.variant / 2
 	var material := BuildingMaterials.house(ci)
 	if material == "church":
