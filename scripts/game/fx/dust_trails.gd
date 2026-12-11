@@ -18,7 +18,7 @@ const SEG_LEN := 36.0
 ## Seconds a stretch hangs after the last vehicle went along it.
 const LIFE := 34.0
 
-var world
+var world: Variant
 var _shader: Shader
 var _wisps: Texture3D
 var _wind := Vector2.ONE
@@ -29,7 +29,7 @@ var light_k := 1.0
 var _debug_k := float(OS.get_environment("FL_DEBUG_DUST")) if OS.has_environment("FL_DEBUG_DUST") else 1.0  # thicken them, to see where they lie
 
 
-func setup(w, wisps: Texture3D) -> void:
+func setup(w: Variant, wisps: Texture3D) -> void:
 	world = w
 	name = "DustTrails"
 	_wisps = wisps
@@ -42,7 +42,7 @@ func setup(w, wisps: Texture3D) -> void:
 ## how much]): each carries on its stretch, thickens one it's driving along, or
 ## starts one.
 func feed(movers: Array) -> void:
-	for m in movers:
+	for m: Variant in movers:
 		var p: Vector3 = m[0]
 		var was: Vector3 = m[1]
 		var k := float(m[2])
@@ -51,7 +51,7 @@ func feed(movers: Array) -> void:
 			continue
 		dir = dir.normalized()
 		var best: Array = []
-		for sg in _s:
+		for sg: Variant in _s:
 			if not (sg[0] as FogVolume).visible:
 				continue
 			var a: Vector3 = sg[2]
@@ -78,7 +78,7 @@ func feed(movers: Array) -> void:
 ## The shade each stretch of dust throws (SmokeShadow): a long low blob
 ## along the road. Dust is pale and thin: a strip a little darker, no more.
 func shadow_casters(sh: SmokeShadow) -> void:
-	for sg in _s:
+	for sg: Variant in _s:
 		var v: FogVolume = sg[0]
 		if not v.visible:
 			continue
@@ -115,7 +115,7 @@ func _start(at: Vector3) -> Array:
 	else:
 		# (all in use: the oldest goes)
 		sg = _s[0]
-		for q in _s:
+		for q: Variant in _s:
 			if float(q[4]) > float(sg[4]):
 				sg = q
 		sg[2] = at
@@ -131,7 +131,7 @@ func tick(dt: float, on: bool) -> void:
 	if not on:
 		return
 	var w3 := Vector3(_wind.x, 0.0, _wind.y)
-	for sg in _s:
+	for sg: Variant in _s:
 		var v: FogVolume = sg[0]
 		if not v.visible:
 			continue
@@ -167,7 +167,7 @@ func tick(dt: float, on: bool) -> void:
 ## How many stretches hang (for --stats).
 func count() -> int:
 	var n := 0
-	for sg in _s:
+	for sg: Variant in _s:
 		if (sg[0] as FogVolume).visible:
 			n += 1
 	return n

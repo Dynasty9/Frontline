@@ -115,9 +115,9 @@ func _ready() -> void:
 	_synth_rng.seed = 1944
 	_last_us = Time.get_ticks_usec()
 	if OS.has_feature("nothreads"):
-		for inst in INSTRUMENTS:
+		for inst: Variant in INSTRUMENTS:
 			_rendered[inst] = []
-			for nn in INSTRUMENTS[inst][1]:
+			for nn: Variant in INSTRUMENTS[inst][1]:
 				_to_render.append([inst, nn])
 	else:
 		_task = WorkerThreadPool.add_task(_render_all, false, "Music synthesis")
@@ -283,7 +283,7 @@ func _new_pass() -> void:
 			_sting_victory()
 		"defeat":
 			_sting_defeat()
-	_events.sort_custom(func(a, b) -> bool: return float(a[0]) < float(b[0]))
+	_events.sort_custom(func(a: Variant, b: Variant) -> bool: return float(a[0]) < float(b[0]))
 
 
 func _start(e: Array, late: float) -> void:
@@ -298,7 +298,7 @@ func _start(e: Array, late: float) -> void:
 		return
 	var hz := 440.0 * pow(2.0, (int(e[2]) - 69) / 12.0)
 	var best: Array = list[0]
-	for s in list:
+	for s: Variant in list:
 		if absf(log(hz / float(s[0]))) < absf(log(hz / float(best[0]))):
 			best = s
 	var v := _free_voice()
@@ -333,7 +333,7 @@ func dump(dir: String) -> void:
 	while _task >= 0 or not _ready_ok:
 		await get_tree().process_frame
 	DirAccess.make_dir_recursive_absolute(dir)
-	for inst in _samples:
+	for inst: Variant in _samples:
 		var list: Array = _samples[inst]
 		for k in list.size():
 			(list[k][1] as AudioStreamWAV).save_to_wav(dir.path_join("music_%s_%s.wav" % [inst, INSTRUMENTS[inst][1][k]]))
@@ -405,7 +405,7 @@ func _score_battle() -> void:
 				_n(at + k * 0.5, "spicc", bass, 0.45, 0.6, 1, 0.0, 0.1)
 		for bar in int(beats / 4.0):
 			var b0 := at + bar * 4.0
-			for h in [[0.0, 0.95], [0.75, 0.45], [2.0, 0.75], [3.5, 0.55]]:
+			for h: Variant in [[0.0, 0.95], [0.75, 0.45], [2.0, 0.75], [3.5, 0.55]]:
 				_n(b0 + float(h[0]), "drum", "D1", 4.0, float(h[1]), 2, 0.0, 0.5)
 			_n(b0 + 1.0, "snare", "C4", 1.0, 0.25, 2)
 			_n(b0 + 3.0, "snare", "C4", 1.0, 0.3, 2)
@@ -460,13 +460,13 @@ func _b(beats: float) -> float:
 
 ## One note: `at` and `dur` in beats, `note` a name ("F#4") or a MIDI number;
 ## `fade` (swelling in) and `rel` (dying away) in seconds.
-func _n(at: float, inst: String, note, dur: float, vel: float, layer := 0, fade := 0.0, rel := 0.3) -> void:
+func _n(at: float, inst: String, note: Variant, dur: float, vel: float, layer := 0, fade := 0.0, rel := 0.3) -> void:
 	var m: int = note if note is int else _midi(String(note))
 	_events.append([_b(at), inst, m, _b(dur), vel, layer, fade, rel])
 
 
 func _chord_notes(at: float, inst: String, notes: String, dur: float, vel: float, fade: float, rel: float, layer := 0) -> void:
-	for m in _notes(notes):
+	for m: Variant in _notes(notes):
 		_n(at, inst, m, dur, vel, layer, fade, rel)
 
 
@@ -521,7 +521,7 @@ func _choir(at: float, prog: String, vel: float) -> void:
 	for tok in prog.split(" ", false):
 		var c := _chord_at(tok)
 		var v := _notes(CHORDS[c[0]][1])
-		for m in [v[0] + 12, v[1] + 12]:
+		for m: Variant in [v[0] + 12, v[1] + 12]:
 			_n(t, "choir", m, float(c[1]) + 0.2, vel, 0, 0.6, 1.2)
 		t += float(c[1])
 
@@ -534,7 +534,7 @@ func _march(at: float, bars: int, vel: float) -> void:
 		var hits := [[0.0, 1.0], [1.0, 0.45], [2.0, 0.7], [2.5, 0.5], [2.75, 0.5], [3.0, 0.85]]
 		if bar % 4 == 3:
 			hits = [[0.0, 1.0], [1.0, 0.45], [2.0, 0.7], [3.0, 0.5], [3.25, 0.6], [3.5, 0.75], [3.75, 0.9]]
-		for h in hits:
+		for h: Variant in hits:
 			_n(b0 + float(h[0]), "snare", "C4", 1.0, vel * float(h[1]))
 
 
@@ -568,9 +568,9 @@ static func _midi(nn: String) -> int:
 
 func _render_all() -> void:
 	var out := {}
-	for inst in INSTRUMENTS:
+	for inst: Variant in INSTRUMENTS:
 		var list := []
-		for nn in INSTRUMENTS[inst][1]:
+		for nn: Variant in INSTRUMENTS[inst][1]:
 			list.append(_render(String(inst), _midi(String(nn))))
 		out[inst] = list
 	_rendered = out
@@ -624,7 +624,7 @@ func _vowel(f0: float) -> PackedFloat32Array:
 	for h in range(1, mini(60, int(9500.0 / f0)) + 1):
 		var f := h * f0
 		var g := 0.03 / h
-		for fm in [[730.0, 90.0, 1.0], [1090.0, 110.0, 0.5], [2440.0, 160.0, 0.22]]:
+		for fm: Variant in [[730.0, 90.0, 1.0], [1090.0, 110.0, 0.5], [2440.0, 160.0, 0.22]]:
 			g += float(fm[2]) / (1.0 + pow((f - float(fm[0])) / float(fm[1]), 2.0))
 		a.append(g / pow(h, 0.3))
 	return a
@@ -672,7 +672,7 @@ func _held(f0: float, amps: PackedFloat32Array, detune: Array, vib_cents: float,
 	var depth := PackedFloat32Array()
 	var phase := PackedFloat32Array()
 	var lfo_off := PackedInt32Array()
-	for d in detune:
+	for d: Variant in detune:
 		var k := roundi(f0 * (pow(2.0, float(d) / 1200.0) - 1.0) * LOOP_S)
 		if k == 0 and float(d) != 0.0:
 			k = 1 if float(d) > 0.0 else -1
@@ -792,7 +792,7 @@ func _timp(f0: float) -> AudioStreamWAV:
 	var n := int(3.0 * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
-	for md in [[1.0, 1.0, 1.6], [1.504, 0.55, 2.6], [1.742, 0.35, 3.4], [2.0, 0.28, 4.0], [2.245, 0.18, 5.0], [2.494, 0.12, 6.0]]:
+	for md: Variant in [[1.0, 1.0, 1.6], [1.504, 0.55, 2.6], [1.742, 0.35, 3.4], [2.0, 0.28, 4.0], [2.245, 0.18, 5.0], [2.494, 0.12, 6.0]]:
 		var ph := 0.0
 		for i in n:
 			var t := float(i) / RATE

@@ -19,7 +19,7 @@ const LIFE := 55.0
 ## How close (m) a blast must fall to a young plume to feed it.
 const MERGE := 14.0
 
-var world
+var world: Variant
 var _shader: Shader
 var _wisps: Texture3D
 var _wind := Vector2.ONE
@@ -36,7 +36,7 @@ var glow_k := 1.0  # (FL_DEBUG_AIR_FLIP_GLOW turns the light in the smoke off an
 var _debug_k := float(OS.get_environment("FL_DEBUG_PLUMES")) if OS.has_environment("FL_DEBUG_PLUMES") else 1.0  # thicken them, to see where they hang
 
 
-func setup(w, wisps: Texture3D) -> void:
+func setup(w: Variant, wisps: Texture3D) -> void:
 	world = w
 	name = "SmokePlumes"
 	_wisps = wisps
@@ -56,7 +56,7 @@ func blast(p: Vector3, size: float) -> void:
 	_flash_age = 0.0
 	if size < 0.7:
 		return
-	for pl in _p:
+	for pl: Variant in _p:
 		if not pl[7] and float(pl[4]) < 15.0 and Defs.flat(p - (pl[2] as Vector3)).length() < MERGE:
 			pl[6] = minf(1.6, float(pl[6]) + 0.25 * size)
 			pl[3] = maxf(float(pl[3]), size)
@@ -81,7 +81,7 @@ func _start(p: Vector3, size: float, life: float, strength: float, fire: bool) -
 	else:
 		# (all in use: the one nearest its end goes)
 		pl = _p[0]
-		for q in _p:
+		for q: Variant in _p:
 			if float(q[5]) - float(q[4]) < float(pl[5]) - float(pl[4]):
 				pl = q
 		pl[2] = p
@@ -119,7 +119,7 @@ func tick(dt: float, on: bool) -> void:
 	# (and by day the sun and sky swamp it: the pall hardly shows it)
 	if flash > 0.0 and world.get("fx") and world.fx and world.fx.gunfx:
 		flash *= lerpf(AirLights.DAY_K, 1.0, world.fx.gunfx.darkness())
-	for pl in _p:
+	for pl: Variant in _p:
 		var v: FogVolume = pl[0]
 		if not v.visible:
 			continue
@@ -182,7 +182,7 @@ func tick(dt: float, on: bool) -> void:
 func shadow_casters(sh: SmokeShadow) -> void:
 	var theta := atan2(_wind.y, _wind.x)
 	var w3 := Vector3(_wind.x, 0.0, _wind.y)
-	for pl in _p:
+	for pl: Variant in _p:
 		var v: FogVolume = pl[0]
 		if not v.visible:
 			continue
@@ -203,7 +203,7 @@ func shadow_casters(sh: SmokeShadow) -> void:
 func _fires() -> void:
 	if world.fx == null or world.fx.vfx == null:
 		return
-	for f in world.fx.vfx.fire_sources():
+	for f: Variant in world.fx.vfx.fire_sources():
 		var at: Vector3 = f[0]
 		var heat := float(f[1])
 		var big := float(f[2])
@@ -215,7 +215,7 @@ func _fires() -> void:
 		var plume: Array = Vfx.SMOKE_LOOKS[kind].plume
 		var k := (0.2 + 0.4 * heat) * minf(big, 2.0) * 0.5 * float(plume[2])
 		var found := false
-		for pl in _p:
+		for pl: Variant in _p:
 			if pl[7] and (pl[0] as FogVolume).visible and Defs.flat(at - (pl[2] as Vector3)).length() < 5.0:
 				pl[5] = float(pl[4]) + 6.0  # (burning on: it lasts a while past the last look)
 				pl[6] = k
@@ -246,14 +246,14 @@ func _colour(pl: Array, kind: int) -> void:
 ## the thin air needs.
 func set_sun(energy: float) -> void:
 	_sun_k = clampf(0.9 / maxf(energy, 0.01), 0.25, 1.0)
-	for pl in _p:
+	for pl: Variant in _p:
 		(pl[1] as ShaderMaterial).set_shader_parameter("sun_k", _sun_k)
 
 
 ## How many plumes are hanging (for --stats).
 func count() -> int:
 	var n := 0
-	for pl in _p:
+	for pl: Variant in _p:
 		if (pl[0] as FogVolume).visible:
 			n += 1
 	return n

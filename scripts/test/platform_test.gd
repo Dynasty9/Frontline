@@ -70,7 +70,7 @@ static func _links() -> void:
 		[["--uri=\"https://example.com/\"", "--path"], "", "another kind of link is left alone"],
 		[["--headless", "--path", "."], "", "no link at all"],
 	]
-	for c in cases:
+	for c: Variant in cases:
 		var got := LinksScript.link_in(PackedStringArray(c[0]))
 		_check(String(c[2]), got == String(c[1]), "%s -> %s" % [str(c[0]), got])
 	_check("a Mac's link is read for what it asks", LinksScript.parse(LinksScript.link_in(PackedStringArray(["--uri=\"frontline://join/abc\""]))) == ["join", "abc"])
@@ -130,7 +130,7 @@ static func _read(path: String) -> PackedByteArray:
 static func _zip(path: String, files: Dictionary) -> void:
 	var z := ZIPPacker.new()
 	z.open(path)
-	for name in files:
+	for name: Variant in files:
 		z.start_file(String(name))
 		if not String(name).ends_with("/"):
 			z.write_file(files[name])

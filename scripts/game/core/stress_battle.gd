@@ -20,7 +20,7 @@ static func populate(w: World) -> void:
 		var spec: Dictionary = Defs.SQUADS[key]
 		var owner := -1 - team
 		if w.settings.get("scenario_player", false):
-			for peer in Net.players:
+			for peer: Variant in Net.players:
 				if int(Net.players[peer].team) == team:
 					owner = int(peer)
 					break
@@ -34,7 +34,7 @@ static func populate(w: World) -> void:
 		if team == 1:
 			z = -z
 		var pos := Vector3(x, 0, z)
-		for ut in spec.members:
+		for ut: Variant in spec.members:
 			if made >= count:
 				break
 			var j := sq.members.size()

@@ -228,7 +228,7 @@ func drop(peer: int, pos: Vector3) -> bool:
 	if world.water != null and world.water.too_deep(pos):
 		world.send_msg_to(peer, "alert", "Can't drop there: deep water.")
 		return false
-	var pl = Net.players.get(peer)
+	var pl: Variant = Net.players.get(peer)
 	var who := String(pl.get("name", "")) if pl is Dictionary else ""
 	# He jumps as the paratroopers do, from their height (Paradrop.fall flies
 	# him down), with no aircraft to throw him forward: straight out over the

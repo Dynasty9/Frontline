@@ -72,22 +72,22 @@ static func catalog(side: int, kind: String) -> Array:
 	var out := []
 	match kind:
 		"soldier":
-			for k in Defs.UNITS:
+			for k: Variant in Defs.UNITS:
 				if int(Defs.UNITS[k].get("team", -1)) == side and not k in SKIP_UNITS:
 					out.append(k)
 		"squad":
-			for k in Defs.SQUADS:
+			for k: Variant in Defs.SQUADS:
 				if int(Defs.SQUADS[k].get("team", -1)) == side:
 					out.append(k)
 		"vehicle":
-			for k in Defs.VEHICLES:
+			for k: Variant in Defs.VEHICLES:
 				var vd: Dictionary = Defs.VEHICLES[k]
 				if int(vd.get("team", -1)) == side and not vd.get("auto", false) and not String(vd.get("base", "")) in SKIP_BASES:
 					out.append(k)
 		"building":
 			# in the build menu's order (bases first, then defences)
 			if side >= 0 and side < Defs.BUILD_MENU.size():
-				for k in Defs.BUILD_MENU[side]:
+				for k: Variant in Defs.BUILD_MENU[side]:
 					if Defs.BUILDINGS.has(k):
 						out.append(k)
 	return out
@@ -342,7 +342,7 @@ static func _refuse(w: World, peer: int, why: String) -> void:
 static func _men(w: World, sq: Squad, members: Array, p: Vector3, heading: float, face: Vector3) -> void:
 	var right := Vector3(-face.z, 0.0, face.x)
 	var i := 0
-	for ut in members:
+	for ut: Variant in members:
 		var off := right * float(i % 3 - 1) * 1.4 - face * float(i / 3) * 1.4
 		var at := w.nav.nearest_walkable(p + off)
 		var s: Soldier = w.spawn("soldier", {"utype": ut, "team": sq.team, "owner": sq.owner, "pos": at, "yaw": heading,
@@ -425,7 +425,7 @@ static func research(w: World, peer: int, k_key: String, asked := -1) -> int:
 		return 0
 	var want := []
 	if k_key == "all":
-		for k in Defs.UPGRADES:
+		for k: Variant in Defs.UPGRADES:
 			if side in Defs.UPGRADES[k].teams:
 				want.append(k)
 	elif Defs.UPGRADES.has(k_key) and side in Defs.UPGRADES[k_key].teams:
@@ -436,7 +436,7 @@ static func research(w: World, peer: int, k_key: String, asked := -1) -> int:
 	# and every step those need first
 	var i := 0
 	while i < want.size():
-		for r in Defs.requires_of(String(want[i])):
+		for r: Variant in Defs.requires_of(String(want[i])):
 			if not want.has(r) and Defs.UPGRADES.has(r) and side in Defs.UPGRADES[r].teams:
 				want.append(r)
 		i += 1
@@ -445,11 +445,11 @@ static func research(w: World, peer: int, k_key: String, asked := -1) -> int:
 	var moved := true
 	while moved:
 		moved = false
-		for k in want:
+		for k: Variant in want:
 			if w.rules.has_upgrade(side, String(k)):
 				continue
 			var is_ready := true
-			for r in Defs.requires_of(String(k)):
+			for r: Variant in Defs.requires_of(String(k)):
 				if not w.rules.has_upgrade(side, String(r)):
 					is_ready = false
 			if is_ready:
@@ -474,7 +474,7 @@ static func remove(w: World, e: Variant) -> bool:
 		var v: Vehicle = e
 		if v.piloted:
 			return false
-		for m in v.passengers.duplicate():
+		for m: Variant in v.passengers.duplicate():
 			if is_instance_valid(m) and not m.gone:
 				w.despawn(m)
 		v.passengers.clear()

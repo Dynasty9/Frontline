@@ -61,7 +61,7 @@ static func _lathe(key: String, prof: Array, segs := 24, crease := 50.0) -> Arra
 ## metre above the centre and rake.x per metre towards side `sd`.
 static func _hring(z: float, cx: float, cy: float, half: Array, rake := Vector2.ZERO, sd := 1.0) -> PackedVector3Array:
 	var pts: Array[Vector2] = []
-	for q in half:
+	for q: Variant in half:
 		pts.append(q as Vector2)
 	for i in range(half.size() - 2, 0, -1):
 		var q: Vector2 = half[i]
@@ -479,7 +479,7 @@ static func _a10_tail(k: VehicleModels, m: Node3D, c: Color, team: int, rng_seed
 		[Vector3(fx, 3.3, 6.1), 1.98, 0.13], [Vector3(fx, 3.62, 6.28), 1.78, 0.11], [Vector3(fx, 3.82, 6.62), 1.36, 0.08]]
 	for sd: float in [-1.0, 1.0]:
 		var ms := []
-		for s in fs:
+		for s: Variant in fs:
 			var le: Vector3 = s[0]
 			ms.append([Vector3(sd * le.x, le.y, le.z), s[1], s[2]])
 		VmPlane.surf(k, m, "at_a10_fin" + ("L" if sd < 0.0 else ""), ms, ac_mat, c, [0.6, 0.6, 0.6, 0.6, 0.6], false)
@@ -652,7 +652,7 @@ static func _a10_details(k: VehicleModels, m: Node3D, st: Array, ws: Array, c: C
 	sdis.append(Vector3(2.7, 1.74, 8.0))
 	sdis.append(Vector3(2.92, 3.7, 8.1))
 	for sd: float in [-1.0, 1.0]:
-		for te in sdis:
+		for te: Variant in sdis:
 			var t: Vector3 = te * Vector3(sd, 1, 1)
 			VmPlane.rod(k, m, t + Vector3(0, 0, -0.05), t + Vector3(0, 0, 0.14), 0.006, "plain_dark", null, 4, -1.0, false)
 	# antennas: UHF/VHF blades on the spine and belly, the IFF and TACAN, a GPS dome
@@ -730,7 +730,7 @@ static func _wst(fs: Array, z: float) -> Array:
 ## layer); `lower` keeps only the belly below the chines (the light underside).
 static func _fbody(k: VehicleModels, p: Node3D, key: String, st: Array, mat: String, col: Variant, grow := 0.0, lower := false) -> void:
 	var rings := []
-	for s in st:
+	for s: Variant in st:
 		var g := grow
 		var h: Array
 		if lower:
@@ -799,12 +799,12 @@ static func _wip_cockpit(k: VehicleModels, m: Node3D, c: Color) -> void:
 	var cs := [[-6.3, 1.72, 0.3, 0.02], [-5.85, 1.74, 0.41, 0.28], [-5.25, 1.76, 0.47, 0.5], [-4.5, 1.78, 0.49, 0.62],
 		[-3.6, 1.79, 0.46, 0.58], [-2.8, 1.79, 0.38, 0.42], [-2.15, 1.79, 0.26, 0.18]]
 	var rings := []
-	for s in cs:
+	for s: Variant in cs:
 		rings.append(_hring(float(s[0]), 0.0, float(s[1]), _canopy_half(float(s[2]), float(s[3]))))
 	# (a faint gold in the glass: the radar-reflective coating of a stealthy canopy)
 	var hood: Variant = k._add(m, VmPlane.skin(rings, "at_wip_can", 18.0), "glass", Color(0.15, 0.13, 0.08), Vector3.ZERO)
 	var cst := []
-	for s in cs:
+	for s: Variant in cs:
 		cst.append([float(s[0]), float(s[1]), float(s[2]), float(s[3]), 0.02])
 	VmPlane.cockpit(k, m, "at_wip", cst, hood, [-4.1], Color(0.34, 0.3, 0.2))
 	# frames: the armoured pane's bow, a hoop over the middle
@@ -988,7 +988,7 @@ static func _wip_tail(k: VehicleModels, m: Node3D, c: Color) -> Array:
 		[Vector3(fx + tan(cant) * hgt, ty + hgt, 7.28), 0.95, 0.08]]
 	for sd: float in [-1.0, 1.0]:
 		var ms := []
-		for s in fins:
+		for s: Variant in fins:
 			var le: Vector3 = s[0]
 			ms.append([Vector3(sd * le.x, le.y, le.z), s[1], s[2]])
 		VmPlane.surf(k, m, "at_wip_fin" + ("L" if sd < 0.0 else ""), ms, ac_mat, c, [0.64, 0.64], false)

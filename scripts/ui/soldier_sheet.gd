@@ -111,7 +111,7 @@ func _count(n: Node) -> Array:
 			var m: Mesh = (c as MeshInstance3D).mesh
 			for si in m.get_surface_count():
 				var a := m.surface_get_arrays(si)
-				var idx = a[Mesh.ARRAY_INDEX]
+				var idx: Variant = a[Mesh.ARRAY_INDEX]
 				tris += ((idx as PackedInt32Array).size() if idx != null and not (idx as PackedInt32Array).is_empty() else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 		var sub := _count(c)
 		tris += int(sub[0])

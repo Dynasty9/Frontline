@@ -88,14 +88,14 @@ func refresh() -> void:
 	var query := text.substr(start, caret - start).to_lower()
 	var candidates: Array = console.cmds.names() if before.is_empty() else console.cmds.complete(before[0].to_lower(), before.slice(1))
 	var ranked: Array = []
-	for candidate in candidates:
+	for candidate: Variant in candidates:
 		var rank := score(String(candidate).to_lower(), query)
 		if rank >= 0:
 			ranked.append([rank, String(candidate)])
-	ranked.sort_custom(func(a: Array, b: Array): return a[1] < b[1] if a[0] == b[0] else a[0] < b[0])
+	ranked.sort_custom(func(a: Array, b: Array) -> Variant: return a[1] < b[1] if a[0] == b[0] else a[0] < b[0])
 	options.clear()
 	list.clear()
-	for match_row in ranked:
+	for match_row: Variant in ranked:
 		var word: String = match_row[1]
 		options.append(word)
 		var command: Array = console.cmds.find(word) if before.is_empty() or before[0].to_lower() == "help" else []

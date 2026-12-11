@@ -261,7 +261,7 @@ static func barbs(v: PackedVector3Array, n: PackedVector3Array, pts: PackedVecto
 		var d1 := (s * cos(a) + u * sin(a)) * size
 		var d2 := (s * -sin(a) + u * cos(a)) * size
 		var p := pts[i]
-		for d in [d1, d2]:
+		for d: Variant in [d1, d2]:
 			var tip0: Vector3 = p + d
 			var tip1: Vector3 = p - d
 			var w: Vector3 = t * size * 0.35

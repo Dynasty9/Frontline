@@ -28,7 +28,7 @@ func bind(model: SoldierModel, actor: MocapCharacter) -> bool:
 	model.arm_r.rotation.z = PI * 0.5
 	var source_space := actor.global_transform.affine_inverse() * actor.skeleton.global_transform
 	var target_space := model.global_transform.affine_inverse()
-	for key in HumanoidRig.ORDER:
+	for key: Variant in HumanoidRig.ORDER:
 		var index := actor.skeleton.find_bone(MAP[key])
 		if index < 0:
 			push_error("Missing retarget bone " + MAP[key])

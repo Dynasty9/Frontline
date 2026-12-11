@@ -134,7 +134,7 @@ static func refresh() -> void:
 		return
 	_on = on
 	var alive: Array = []
-	for e in _shaders:
+	for e: Variant in _shaders:
 		var sh: Shader = (e[0] as WeakRef).get_ref()
 		if sh:
 			sh.code = shader(String(e[1]), int(e[2]), on)

@@ -107,7 +107,7 @@ func setup(character: SkinnedRifleman) -> void:
 	# man wearing this model: seeking through them all (some 450 seeks) once a
 	# man was a hitch each time soldiers came close.
 	var measured: Dictionary = _setups.get(actor.model_asset, {})
-	for clip in LOCOMOTION:
+	for clip: Variant in LOCOMOTION:
 		if clip == "rifle_aiming_idle":
 			if measured.is_empty():
 				_sample(clip, 0.0)
@@ -134,7 +134,7 @@ func setup(character: SkinnedRifleman) -> void:
 				phase_offsets[clip] = float(frame) / 32.0
 	has_crouch_pack = CROUCH_DIRECTIONS.all(func(direction: String) -> bool: return actor.native_player.has_animation(CROUCH_PACK + direction))
 	if has_crouch_pack:
-		for direction in CROUCH_DIRECTIONS:
+		for direction: Variant in CROUCH_DIRECTIONS:
 			var clip: String = CROUCH_PACK + direction
 			var animation := actor.native_player.get_animation(clip)
 			var travel: Vector3 = animation.get_meta("root_travel", Vector3.ZERO)
@@ -157,7 +157,7 @@ func setup(character: SkinnedRifleman) -> void:
 		# hitch the first time someone crouches or reloads)
 		var common: Array[String] = [PACK + "reloading", "mixamo_activities__Rifle_Stand_To_Kneel", "mixamo_activities__Rifle_Kneel_To_Stand"]
 		if has_crouch_pack:
-			for direction in CROUCH_DIRECTIONS: common.append(CROUCH_PACK + direction)
+			for direction: Variant in CROUCH_DIRECTIONS: common.append(CROUCH_PACK + direction)
 		for clip in common:
 			if actor.native_player.has_animation(clip): _clip(clip)
 	else:
@@ -166,7 +166,7 @@ func setup(character: SkinnedRifleman) -> void:
 		crouch_offsets.assign(measured.crouch)
 	if not foot_path_cache.has(actor.model_asset):
 		var paths := {}
-		for clip in LOCOMOTION:
+		for clip: Variant in LOCOMOTION:
 			var points := PackedVector3Array()
 			var length := actor.native_player.get_animation(PACK + clip).length
 			for frame in 64:
@@ -249,7 +249,7 @@ func reset() -> void:
 	contact_offsets = [Vector3.ZERO, Vector3.ZERO]
 	contact_weights = [0.0, 0.0]
 	slope_normals = [Vector3.UP, Vector3.UP]
-	for foot in actor.feet: foot.locked = false
+	for foot: Variant in actor.feet: foot.locked = false
 	plant_ready = [true, true]
 	plant_weights = [0.0, 0.0]
 
@@ -521,7 +521,7 @@ func advance(dt: float, velocity: Vector3, crouching: bool, grounded: bool, relo
 		_contacts(speed, dt)
 	else:
 		pivot_foot = -1
-		for foot in actor.feet: foot.locked = false
+		for foot: Variant in actor.feet: foot.locked = false
 		plant_ready = [true, true]
 		plant_weights = [0.0, 0.0]
 		contacts_sampled = false

@@ -285,7 +285,7 @@ func _count(key: String) -> void:
 ## One line for the tests: the counters and what each co-commander was last doing.
 func summary() -> String:
 	var out := str(stats)
-	for p in list():
+	for p: Variant in list():
 		out += " | %s(%d) %s sq=%d veh=%d idle=%d at %s" % [pname(p.peer), p.peer, Mode.keys()[clampi(p.mode, 0, Mode.size() - 1)],
 			p.sq.size(), p.veh.size(), p.idle, Defs.grid_ref(p.focus)]
 	return out
@@ -296,7 +296,7 @@ func list() -> Array:
 	var ids := peers.keys()
 	ids.sort()
 	var out := []
-	for id in ids:
+	for id: Variant in ids:
 		out.append(peers[id])
 	return out
 
@@ -359,7 +359,7 @@ func _capture() -> Presence:
 	p.dist = cam.target_dist
 	p.tilt = cam.tilt
 	var vs := get_viewport().get_visible_rect().size
-	for sp in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
+	for sp: Variant in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
 		p.quad.append(cam.ground_point(sp))
 	var mp := inp._mouse()
 	# what's being lined up sits on the ground under the mouse, as his own preview
@@ -423,7 +423,7 @@ func _sees(viewer: int, team: int) -> bool:
 
 func _relay(from: int, data: PackedByteArray) -> void:
 	var ft := world.team_of_peer(from)
-	for p in world.ready_peers:
+	for p: Variant in world.ready_peers:
 		if p != from and _sees(p, ft):
 			_rpc_presence_of.rpc_id(p, from, data)
 			_count("relayed")
@@ -474,7 +474,7 @@ func _rpc_gone(peer: int) -> void:
 func _on_player_left(id: int, _team: int, _pname: String) -> void:
 	peers.erase(id)
 	_ping_log.erase(id)
-	for p in world.ready_peers:
+	for p: Variant in world.ready_peers:
 		if p != id:
 			_rpc_gone.rpc_id(p, id)
 	if world.cam and world.cam.shadow == id:
@@ -482,7 +482,7 @@ func _on_player_left(id: int, _team: int, _pname: String) -> void:
 
 
 func _prune(now: int) -> void:
-	for id in peers.keys():
+	for id: Variant in peers.keys():
 		if now - (peers[id] as Presence).rx > int(STALE * 1000.0):
 			peers.erase(id)
 			if world.cam and world.cam.shadow == id:
@@ -510,7 +510,7 @@ func _smooth(dt: float) -> void:
 	var k := 1.0 - exp(-dt * 14.0)
 	sel_sq.clear()
 	sel_veh.clear()
-	for p in peers.values():
+	for p: Variant in peers.values():
 		var pr: Presence = p
 		for sid in pr.sq:
 			sel_sq[sid] = pr.peer
@@ -598,7 +598,7 @@ func take_ping(from: int, kind: String, pos: Vector3, eid: int) -> void:
 		eid = 0
 	elif e == null:
 		eid = 0
-	for p in world.ready_peers:
+	for p: Variant in world.ready_peers:
 		if p != from and _sees(p, team):
 			_rpc_ping.rpc_id(p, from, kind, pos, eid)
 	if from != world.local_peer and world.has_view and _sees(world.local_peer, team):
@@ -606,7 +606,7 @@ func take_ping(from: int, kind: String, pos: Vector3, eid: int) -> void:
 	# an AI commander on his side (the lobby's AI ally) answers "attack here",
 	# "defend here" and "need support" with squads of its own
 	if from > 0:
-		for c in world.commanders:
+		for c: Variant in world.commanders:
 			if c.team == team:
 				c.answer_ping(from, kind, e.position if e != null and eid != 0 else pos)
 
@@ -722,7 +722,7 @@ func _sketch_from(from: int, pts: PackedVector2Array) -> void:
 			return
 		pts[i] = Vector2(clampf(q.x, -MapDims.HALF, MapDims.HALF), clampf(q.y, -MapDims.HALF, MapDims.HALF))
 	var team := world.team_of_peer(from)
-	for p in world.ready_peers:
+	for p: Variant in world.ready_peers:
 		if p != from and _sees(p, team):
 			_rpc_sketch.rpc_id(p, from, pts)
 	if from != world.local_peer and world.has_view and _sees(world.local_peer, team):
@@ -770,7 +770,7 @@ func deed(peer: int, text: String, pos: Vector3, loud := false) -> void:
 	if peer <= 0:
 		return
 	var team := world.team_of_peer(peer)
-	for p in world.ready_peers:
+	for p: Variant in world.ready_peers:
 		if p != peer and _sees(p, team):
 			_rpc_deed.rpc_id(p, peer, text, pos, loud)
 	if peer != world.local_peer and _sees(world.local_peer, team):
@@ -886,7 +886,7 @@ func _puppet_presence(i: int) -> Presence:
 	p.quad = _view_quad(p.focus, p.yaw, p.dist, 0.0)
 	p.cur = p.focus + right * sin(t * 0.7) * 11.0 + fwd * (cos(t * 0.53) * 7.0 + 4.0)
 	p.cur_on = true
-	for sq in (world.squads.values() if world.srv else []):
+	for sq: Variant in (world.squads.values() if world.srv else []):
 		if sq.owner == p.peer:
 			p.sq.append(sq.sid)
 	if p.sq.is_empty():

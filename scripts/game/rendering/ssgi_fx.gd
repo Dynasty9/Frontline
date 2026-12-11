@@ -118,7 +118,7 @@ class Snap extends CompositorEffect:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
 		var rids: Array[RID] = []
-		for k in _shaders:
+		for k: Variant in _shaders:
 			rids.append(_shaders[k] as RID)
 		rids.append_array([_sampler, _nearest, _ubo, _cam_buf])
 		_free_rids(rd, rids)
@@ -128,7 +128,7 @@ func _setup() -> void:
 	rd = RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	for k in PASSES:
+	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
 	var ss := RDSamplerState.new()

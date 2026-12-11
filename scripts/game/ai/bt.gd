@@ -27,7 +27,7 @@ class Sel extends Branch:
 		kids = k
 
 	func tick(a: Object) -> int:
-		for k in kids:
+		for k: Variant in kids:
 			var r: int = k.tick(a)
 			if r != FAIL:
 				return r
@@ -43,7 +43,7 @@ class Seq extends Branch:
 		kids = k
 
 	func tick(a: Object) -> int:
-		for k in kids:
+		for k: Variant in kids:
 			var r: int = k.tick(a)
 			if r != OK:
 				return r

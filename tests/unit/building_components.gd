@@ -847,7 +847,7 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 				rnp_st.dark = true
 				var rnp_rng := RandomNumberGenerator.new()
 				rnp_rng.seed = 300 + rnp_ci * 10 + rnp_v
-				var rnp_runs: Array = rnp_st._ruin_profile(rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
+				var rnp_runs: Array = RuinWalls.crown_profile(rnp_st, rnp_l, BuildingMaterials.house(rnp_ci), Color(0.5, 0.4, 0.3), rnp_gaps, rnp_rng)
 				rnp_st.free()
 				var rnp_ok := true
 				var rnp_ends := {1: -INF, -1: -INF}

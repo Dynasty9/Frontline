@@ -124,7 +124,7 @@ func progress() -> float:
 func check() -> void:
 	var sources := [_api] if _api != "" else [Online.base_url + "/release", LATEST_RELEASE_API]
 	var rel := {}
-	for url in sources:
+	for url: Variant in sources:
 		rel = parse_release(await _get_json(String(url)))
 		if not rel.is_empty():
 			break
@@ -204,7 +204,7 @@ static func parse_release(d: Variant, plat := "") -> Dictionary:
 		# GitHub's: a list of files, and the checksum as "sha256:..."
 		var manifest := {}
 		var pack := ""
-		for a in r.assets:
+		for a: Variant in r.assets:
 			if not a is Dictionary:
 				continue
 			var file := String(a.get("name", ""))

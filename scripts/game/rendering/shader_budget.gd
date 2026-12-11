@@ -225,7 +225,7 @@ static func audit(root: Node) -> Array:
 			if mesh != null:
 				for s in mesh.get_surface_count():
 					mats.append(mesh.surface_get_material(s))
-		for m in mats:
+		for m: Variant in mats:
 			var mat: Material = m
 			while mat != null:
 				if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
@@ -233,7 +233,7 @@ static func audit(root: Node) -> Array:
 					if not shaders.has(sh):
 						shaders[sh] = str(n.get_path())
 				mat = mat.next_pass
-	for e in CloudShadow._shaders:
+	for e: Variant in CloudShadow._shaders:
 		var sh: Shader = (e[0] as WeakRef).get_ref()
 		if sh != null and not shaders.has(sh):
 			shaders[sh] = "CloudShadow.make"
