@@ -81,6 +81,10 @@ var _sets := {}
 var _set_key := []
 var _said := false
 var _snapped := false  # whether this frame's opaque picture was taken
+## Passes a measuring run leaves out (FL_SSGI_SKIP=gather,composite): the
+## picture is wrong, but on a GPU-bound machine with no GPU timer (Metal) the
+## frame time it saves is what that pass costs.
+static var skip: PackedStringArray = OS.get_environment("FL_SSGI_SKIP").split(",", false)
 
 
 func _init() -> void:
@@ -256,6 +260,8 @@ func _cam_header(render_data: RenderData, view: Array, fresh: bool, frame: int) 
 
 
 func _run(pass_name: String, groups: Vector2i) -> void:
+	if not skip.is_empty() and skip.has(pass_name.get_slice("_", 0)):
+		return
 	var cl := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(cl, _pipes[pass_name.get_slice("_", 0)])
 	rd.compute_list_bind_uniform_set(cl, _sets[pass_name], 0)
@@ -288,7 +294,7 @@ func _textures(buffers: RenderSceneBuffersRD, hs: Vector2i, size: Vector2i) -> D
 
 ## (render thread, before the transparent things are drawn: see Snap)
 func _snap(render_data: RenderData) -> void:
-	if not _ready_rd or not enabled:
+	if not _ready_rd or not enabled or (not skip.is_empty() and skip.has("snap")):
 		return
 	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
 	if buffers == null:
