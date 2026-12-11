@@ -1954,10 +1954,7 @@ func _fight_tick_work(dt: float) -> void:
 	SoldierDowntime.tick(self, dt, moving)
 
 
-# --- downtime -------------------------------------------------------------------------
-
-
-# --- who he is: what he does with a quiet moment, a kill, a friend lost ----------------
+# (his quiet moments: SoldierDowntime; how a fight changes him: SoldierTemperament)
 
 
 func _choose_act(moving: bool) -> void:
