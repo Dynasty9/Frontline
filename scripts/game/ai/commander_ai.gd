@@ -890,10 +890,10 @@ func _cross_river(sqs: Array, goal: Vector3) -> void:
 			var p := front.position + Defs.dir_of(k * TAU / 24.0) * r
 			if world.terrain.base[world.terrain.idx_of(p)] != TerrainMap.WATER:
 				continue  # (from the deep water out: a span from the shallows runs along the bank)
-			var y := world.field_bridge_yaw(p)
+			var y := BuildSites.field_bridge_yaw(world, p)
 			if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
 				continue
-			var sp := world.field_bridge_span(p, y)
+			var sp := BuildSites.field_bridge_span(world, p, y)
 			var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
 			if score < best_score:
 				best_score = score
@@ -1150,16 +1150,16 @@ func _sling_ops(lifters: Array, front: Structure) -> void:
 	set_meta("sling_t", world.time + 6.0)
 	for h: Variant in lifters:
 		if h.sling_cargo != null:
-			if h.lift_phase == 1 and h.lift_dest == Vector3.INF and h.position.y > 10.0:
+			if h.lift_phase == TroopLift.Phase.CLIMB and h.lift_dest == Vector3.INF and h.position.y > 10.0:
 				h.order_move(front.position - _enemy_dir() * 14.0 + Vector3(rng.randf_range(-12, 12), 0, 0))
 				world.stat("ai_sling_carry")
 			continue
-		if h.sling_target == null and h.lift_phase == 1 and h.lift_dest == Vector3.INF and h.position.y > 10.0:
+		if h.sling_target == null and h.lift_phase == TroopLift.Phase.CLIMB and h.lift_dest == Vector3.INF and h.position.y > 10.0:
 			# load delivered: home to the pad
 			var home: Structure = h.heli_home if h.heli_home and not h.heli_home.gone else front
 			h.order_move(home.position)
 			continue
-		if h.sling_target != null or h.lift_phase != 0:
+		if h.sling_target != null or h.lift_phase != TroopLift.Phase.GROUNDED:
 			continue
 		var best: Vehicle = null
 		var bd := 220.0
@@ -1186,7 +1186,7 @@ const ROPE_SHORT := 60.0  # how far short of the objective the ropes go down
 func _air_assault(vehs: Array, objective: Vector3, dir: Vector3) -> Array:
 	var ids := []
 	for v: Vehicle in vehs:
-		if v.can_rope() and not v.lift_phase in [9, 10]:
+		if v.can_rope() and not v.troop_lift.roping():
 			ids.append(v.eid)
 	if not ids.is_empty():
 		_cmd({"t": "rope", "vehicles": ids, "pos": objective - dir * ROPE_SHORT, "assault": objective})
@@ -1229,7 +1229,7 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 				cands.append(st)
 		_shuffle(cands)
 		for st: Variant in cands:
-			var spot: Dictionary = world.trench_mount_spot(st.position, Defs.yaw_of(fwd))
+			var spot: Dictionary = TrenchSpots.trench_mount_spot(world, st.position, Defs.yaw_of(fwd))
 			if spot.is_empty():
 				continue
 			var taken := false

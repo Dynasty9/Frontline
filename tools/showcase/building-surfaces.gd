@@ -822,8 +822,8 @@ func _yard(root: Node3D, w: float, d: float) -> void:
 ## Where the church's plan lives and what it's called there: ChurchModel's,
 ## or (an older checkout) Structure's; {} where there's none.
 func _church_api() -> Dictionary:
-	if ResourceLoader.exists("res://scripts/game/structures/church_model.gd"):
-		return {"script": load("res://scripts/game/structures/church_model.gd"), "tower": "TOWER", "tower_h": "TOWER_H", "chancel": "CHANCEL",
+	if ResourceLoader.exists("res://scripts/game/structures/models/church_model.gd"):
+		return {"script": load("res://scripts/game/structures/models/church_model.gd"), "tower": "TOWER", "tower_h": "TOWER_H", "chancel": "CHANCEL",
 			"porch_size": "PORCH", "walls": "walls", "porch": "porch_plan"}
 	var old: Script = load(STRUCTURE_PATH)
 	if old.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "church_walls"):

@@ -287,6 +287,7 @@ var throw_kind := "frag"
 var mortar_rounds := 0
 var mortar_cd := 0.0
 var hit_dirt_t := 0.0
+var fire_flee_t := 0.0  # (host) not shouting about the heat again before then (SoldierReflexes.flee_fire)
 var _gy := 0.0
 var _gy_t := -1.0
 # the behaviour tree (see SoldierBrain)
@@ -962,7 +963,7 @@ func sim(dt: float) -> void:
 			Life.DEAD:
 				_dead(dt)
 			Life.SURRENDER, Life.CAPTIVE:
-				_captive(dt)
+				SoldierCaptivity.captive_tick(self, dt)
 			Life.HIDDEN:
 				_hidden(dt)
 	_posture_sanity(dt)
@@ -1189,15 +1190,15 @@ func _alive(dt: float) -> void:
 			if fight_dt > 0.0:
 				_fight_tick(fight_dt)
 		SoldierTask.RESCUE:
-			_rescue_tick(dt)
+			SoldierCasualtyCare.rescue_tick(self, dt)
 		SoldierTask.ESCORT:
-			_escort_tick(dt)
+			SoldierCasualtyCare.escort_tick(self, dt)
 		SoldierTask.HEAL:
-			_heal_tick(dt)
+			SoldierCasualtyCare.heal_tick(self, dt)
 		SoldierTask.BUILD:
-			_build_tick(dt)
+			SoldierEngineer.build_tick(self, dt)
 		SoldierTask.DEMOLISH:
-			_demolish_tick(dt)
+			SoldierEngineer.demolish_tick(self, dt)
 		SoldierTask.MOURN:
 			SoldierDowntime.mourn_tick(self, dt)
 		SoldierTask.FEED:
@@ -1205,11 +1206,11 @@ func _alive(dt: float) -> void:
 		SoldierTask.AID:
 			SoldierDowntime.aid_tick(self, dt)
 		SoldierTask.STRETCHER:
-			_stretcher_tick(dt)
+			SoldierCasualtyCare.stretcher_tick(self, dt)
 		SoldierTask.LIMP:
 			_limp_tick(dt)
 		SoldierTask.CAPTOR:
-			_captor_tick(dt)
+			SoldierCaptivity.captor_tick(self, dt)
 		SoldierTask.MAN:
 			_man_tick(dt)
 		SoldierTask.TUNNEL:
@@ -1219,9 +1220,9 @@ func _alive(dt: float) -> void:
 		SoldierTask.BOARD:
 			_board_tick(dt)
 		SoldierTask.RESUPPLY:
-			_resupply_tick(dt)
+			SoldierSupply.resupply_tick(self, dt)
 		SoldierTask.GRENADE_PICKUP:
-			_gpick_tick(dt)
+			SoldierReflexes.grenade_pickup_tick(self, dt)
 		SoldierTask.SMOTHER:
 			SoldierBrain.smother_tick(self, dt)
 		SoldierTask.GKICK:
@@ -1483,7 +1484,7 @@ func _fight_think_work() -> void:
 		if not out_said:
 			out_said = true
 			say("Out of ammo!", true)
-		if _seek_resupply():
+		if SoldierSupply.seek_resupply(self):
 			return
 	if goal_kind == MoveGoal.SLOT and is_moving():
 		return
@@ -2349,7 +2350,7 @@ func _action_done() -> void:
 		"pickup":
 			var g: Projectile = act_data.get("g")
 			if g and not g.gone and g.held_by == self:
-				var tp := _rethrow_target(g)
+				var tp := SoldierSpecialWeapons.rethrow_target(self, g)
 				_begin_action("rethrow", 0.3, {"g": g, "pos": tp})
 		"rethrow":
 			var g: Projectile = act_data.get("g")
@@ -2380,336 +2381,7 @@ func _action_done() -> void:
 					task = SoldierTask.PILOT
 
 
-func _rethrow_target(g: Projectile) -> Vector3:
-	var src: Entity = world.entity(g.thrower_id)
-	if src and not src.gone and src.team != team:
-		return src.position
-	if squad:
-		var lk: Dictionary = squad.last_known_near(position, 30.0, 10.0)
-		if not lk.is_empty():
-			return lk.pos
-	return position + Defs.dir_of(rotation.y) * 18.0
-
-
-func _try_grenade() -> bool:
-	if frags <= 0 or world.time < grenade_cd or suppression > 70.0 or squad == null or squad.ambush or not may_fire():
-		return false
-	if is_moving():
-		return false
-	grenade_cd = world.time + 2.5
-	var best: Soldier = null
-	var best_n := 0
-	for k: Variant in squad.known.values():
-		var e: Variant = k.e
-		if not (e is Soldier) or e.gone or e.life != Life.ALIVE:
-			continue
-		if world.time - float(k.t) > 6.0:
-			continue
-		var d := Defs.flat(e.position - position).length()
-		if d < 9.0 or d > 27.0:
-			continue
-		var hidden: bool = not (e in vis_targets) or e.posture == Post.CROUCH or e.posture == Post.PRONE
-		if not hidden:
-			continue
-		var n := 1
-		if e.at_cover and e.cover_mat >= Cover.HARD:
-			n += 1  # behind sandbags or stone a rifle won't shift him: a grenade will
-		for o in world.soldiers_near(e.position, 4.0):
-			if o != e and o.team == e.team and o.life == Life.ALIVE:
-				n += 1
-		if n > best_n:
-			best_n = n
-			best = e
-	if best == null or world.rng.randf() > 0.3 + 0.12 * best_n:
-		return false
-	var d2 := Defs.flat(best.position - position).length()
-	var tp := best.position + Vector3(world.rng.randf_range(-1, 1), 0, world.rng.randf_range(-1, 1)) * d2 * 0.07
-	frags -= 1
-	grenade_cd = world.time + world.rng.randf_range(12.0, 20.0)
-	world.stat("frag_auto")
-	var ck := SoldierBrain.cook_time(self, best, d2)
-	if ck > 0.0:
-		# held after the spoon flies, so it goes off before they can throw it back
-		world.stat("frag_cooked")
-		_begin_action("cook", ck, {})
-		_queued_throw = {"pos": tp, "kind": "frag", "fuse": 3.4 - ck - 0.6}
-		if world.rng.randf() < 0.4:
-			say(_pick(Barks.COOK), true)
-		return true
-	_begin_action("throw", 0.6, {"pos": tp, "kind": "frag"})
-	say(line(Personality.FRAG, Barks.FRAG), true)
-	return true
-
-
 var _queued_throw: Dictionary = {}  # the throw that follows cooking it
-
-
-func _try_rocket() -> bool:
-	if rockets <= 0 or world.time < rocket_cd:
-		return false
-	if squad and squad.ambush:
-		return false
-	var tgt: Entity = null
-	for e: Variant in vis_targets:
-		if e is Vehicle and Defs.flat(e.position - position).length() < 75.0 and may_engage(e):
-			tgt = e
-			break
-	if tgt == null and squad:
-		# down in a trench or behind a wall he can't see it himself, but his mates
-		# have called it: he pops up, takes aim and fires
-		var eye := position + Vector3(0, 1.6 + _ground(), 0)
-		for k: Variant in squad.known.values():
-			var ke: Variant = k.e
-			if ke is Vehicle and not ke.gone and world.time - float(k.t) < 6.0 and Defs.flat(ke.position - position).length() < 70.0 and may_engage(ke):
-				if world.combat.clear_line(eye, ke.center_point(), get_exclude() + ke.get_exclude()):
-					tgt = ke
-					break
-	if tgt == null and forced_target is Structure and not forced_target.gone and Defs.flat(forced_target.position - position).length() < 60.0:
-		tgt = forced_target
-	if tgt == null:
-		return false
-	rockets -= 1
-	rocket_cd = world.time + 4.5
-	world.stat("rocket")
-	_begin_action("launch", 0.8, {"target": tgt})
-	say("RPG!" if team == 1 else "Rocket out! Backblast clear!", true)
-	return true
-
-
-## The man with the anti-aircraft launcher: an aircraft in reach, and he
-## shoulders it, waits for the seeker's tone and fires. One tube, a long
-## reload, a few missiles; never at anything on the ground.
-func _try_manpads() -> bool:
-	if manpads <= 0 or world.time < manpads_cd:
-		return false
-	manpads_cd = world.time + 0.5  # (he looks up again in half a second)
-	if squad and squad.ambush:
-		return false
-	var tgt: Entity = AirDefence.of(world).gunner_target(self)
-	if tgt == null or not may_engage(tgt):
-		return false
-	manpads -= 1
-	manpads_cd = world.time + AirDefence.MANPADS_RELOAD
-	_begin_action("launch", AirDefence.MANPADS_AIM, {"target": tgt, "aa": true})
-	say(_pick(Barks.MANPADS[1 if team == 1 else 0]), true)
-	return true
-
-
-func _try_drone() -> bool:
-	if drones_left <= 0 or world.time < drone_cd or drone_ctrl != null or not may_fire():
-		return false
-	drone_cd = world.time + 3.0
-	var tgt: Entity = world.rules.fpv_target(team, position, 230.0)
-	if tgt == null:
-		return false
-	drones_left -= 1
-	drone_cd = world.time + world.rng.randf_range(18.0, 26.0)
-	world.stat("drone_launch")
-	_begin_action("launch_drone", 1.4, {"target": tgt})
-	say("Drone up.", true)
-	return true
-
-
-func _try_melee() -> bool:
-	if world.time < melee_cd or wdef.is_empty():
-		return false
-	for e in world.soldiers_near(position, 1.9):
-		if e.team == team or e.team < 0 or e.life != Life.ALIVE or e.flinging:
-			continue
-		melee_cd = world.time + 1.4
-		world.stat("melee")
-		_begin_action("melee", 0.55, {"target": e})
-		return true
-	return false
-
-
-func _react_grenade(dive_only: bool) -> bool:
-	for g in world.projectiles:
-		if g.ptype != ProjectileKind.FRAG or g.held_by != null:
-			continue
-		var d := Defs.flat(g.position - position).length()
-		if d > 7.5:
-			continue
-		if seen_grenades.has(g.eid):
-			continue
-		if g.flying and g.fuse > 2.2 and d > 4.0:
-			continue
-		if seen_grenades.size() > 24:
-			seen_grenades.clear()  # old rounds are long gone
-		seen_grenades[g.eid] = true
-		say(line(Personality.GRENADE, Barks.GRENADE), true)
-		if not dive_only and d < 3.8 and g.fuse > 1.8 and g.thrown_back < 1 and suppression < 75.0 and world.rng.randf() < 0.25 and not wdef.is_empty():
-			task = SoldierTask.GRENADE_PICKUP
-			world.stat("grenade_pickup")
-			task_ent = g
-			stop_moving()
-			return true
-		_dive_from(g.position)
-		return true
-	return false
-
-
-func _dive_from(p: Vector3) -> void:
-	var d := Defs.flat(position - p)
-	dive_dir = d.normalized() if d.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-	_face_now(dive_dir)
-	dive_t = DIVE_SECONDS
-	act = Act.DIVE
-	world.stat("dive")
-	stop_moving()
-	at_cover = false
-	peek_up = false
-
-
-var _fire_flee_t := 0.0
-
-
-## Too close to a fire: he gets back out of the heat, shouting about it, and
-## finds somewhere else to fight from.
-func flee_fire(from: Vector3) -> void:
-	if life != Life.ALIVE or mounted != null or riding != null or task in _TASKS_CANT_FLEE or act == Act.DIVE:
-		return
-	if world.time < _fire_flee_t:
-		return
-	_fire_flee_t = world.time + 2.5
-	var away := Defs.flat(position - from)
-	away = away.normalized() if away.length() > 0.1 else Defs.dir_of(world.rng.randf() * TAU)
-	var dest := world.nav.nearest_walkable(position + away * 7.0)
-	at_cover = false
-	peek_up = false
-	_clear_cover()
-	next_cover_eval = world.time + 2.0
-	go_to(dest, "slot", 2)
-	world.stat("fire_flee")
-	if world.rng.randf() < 0.4:
-		say(_pick(Barks.FIRE), true)
-
-
-func _react_drones() -> void:
-	for d: Variant in world.drones:
-		if d.team == team or d.dead:
-			continue
-		var dist := position.distance_to(d.position)
-		if dist > 45.0:
-			continue
-		if not heard_drones.has(d.eid):
-			if heard_drones.size() > 16:
-				heard_drones.clear()
-			heard_drones[d.eid] = true
-			say(_pick(Barks.DRONE), true)
-		if d.diving and dist < 9.0 and Defs.flat(d.target_pos - position).length() < 5.5 and world.rng.randf() < 0.8:
-			_dive_from(d.position)
-			return
-
-
-func _gpick_tick(dt: float) -> void:
-	var g := task_ent as Projectile
-	if g == null or g.gone or (g.held_by != null and g.held_by != self):
-		task = ""
-		return
-	if g.fuse < 0.7:
-		task = ""
-		_dive_from(g.position)
-		return
-	var to := Defs.flat(g.position - position)
-	act = Act.RUN
-	posture = Post.STAND
-	if to.length() < 0.9:
-		g.pick_up(self)
-		task = ""
-		_begin_action("pickup", 0.2, {"g": g})
-		return
-	var np := position + to.normalized() * minf(to.length(), 5.0 * dt)
-	if world.nav.can_step(position, np):
-		position = np
-	_face(to, dt, 14.0)
-
-
-func _scavenge() -> void:
-	if wdef.is_empty() or world.time < scav_t or int(wdef.ammo) >= 9000:
-		return
-	if total_ammo() >= int(wdef.ammo * 0.65):
-		return
-	scav_t = world.time + 1.5
-	for s in world.soldiers_near(position, 3.2):
-		if s.life == Life.DEAD and s.loot > 0:
-			var need := int(wdef.ammo) - total_ammo()
-			var take := mini(need, s.loot)
-			s.loot -= take
-			reserve += take
-			out_said = false
-			world.stat("scavenge")
-			low_ammo_said = false
-			if world.rng.randf() < 0.6:
-				say(_pick(Barks.SCAVENGE))
-			if mag <= 0:
-				_start_reload()
-			return
-
-
-func _seek_resupply() -> bool:
-	if world.time < resupply_t:
-		return false
-	resupply_t = world.time + 6.0
-	var best: Soldier = null
-	var bd := 25.0
-	for s in world.soldiers_near(position, 25.0):
-		if s.life == Life.DEAD and s.loot > 0:
-			var d := Defs.flat(s.position - position).length()
-			if d < bd:
-				bd = d
-				best = s
-	if best:
-		task = SoldierTask.RESUPPLY
-		world.stat("resupply_body")
-		task_ent = best
-		go_to(best.position, "task", 1)
-		return true
-	var f: Structure = world.rules.nearest_fob(team, position)
-	var fd := Defs.flat(f.position - position).length() if f else INF
-	# a forward ammo cache, if there's one nearer than the FOB
-	var cache: Structure = null
-	for st: Variant in world.structures_near(position, minf(fd, 70.0)):
-		if st.skind == StructureKind.AMMO_CACHE and st.team == team and st.built and not st.gone:
-			var d := Defs.flat(st.position - position).length()
-			if d < fd:
-				fd = d
-				cache = st
-	if cache:
-		task = SoldierTask.RESUPPLY
-		task_ent = cache
-		go_to(cache.position + Defs.flat(position - cache.position).normalized() * 2.2 + Vector3(world.rng.randf_range(-1, 1), 0, world.rng.randf_range(-1, 1)), "task", 1)
-		say("Back to the ammo cache!", true)
-		world.stat("resupply_cache")
-		return true
-	if f and fd < 90.0:
-		task = SoldierTask.RESUPPLY
-		task_ent = f
-		go_to(f.position + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4)), "task", 1)
-		say("Falling back for ammo!", true)
-		world.stat("resupply_fob")
-		return true
-	return false
-
-
-func _resupply_tick(dt: float) -> void:
-	var t := task_ent
-	if t == null or t.gone:
-		task = ""
-		return
-	if _move_tick(dt, _speed()):
-		_choose_act(true)
-		return
-	act = Act.IDLE
-	if t is Soldier:
-		if t.loot > 0:
-			var take := mini(int(wdef.ammo) - total_ammo(), t.loot)
-			t.loot -= take
-			reserve += take
-			say("Got ammo.")
-		_return_to_hold()
-	elif total_ammo() >= int(wdef.ammo) - 5:
-		_return_to_hold()
 
 
 func resupply(dt: float) -> void:
@@ -3326,26 +2998,6 @@ func _dazed_tick(dt: float) -> void:
 		next_cover_eval = 0.0
 
 
-func surrender() -> void:
-	if life != Life.ALIVE:
-		return
-	_release_all()
-	life = Life.SURRENDER
-	world.stat("surrender")
-	act = Act.HANDSUP
-	posture = Post.STAND
-	stop_moving()
-	world.fx_event([Fx.RIFLE_DROP, position + Vector3(0, 1.2, 0), Defs.dir_of(rotation.y + PI * 0.5)])
-	say(line(Personality.SURRENDER, Barks.SURRENDER), true)
-	if squad:
-		squad.remove(self)
-	wdef = {}
-	mag = 0
-	reserve = 0
-	world.send_msg(team, "alert", "%s has surrendered at %s." % [sname, Defs.grid_ref(position)], position)
-	world.send_msg(1 - team, "info", "An enemy soldier is surrendering at %s." % Defs.grid_ref(position), position)
-
-
 # --- downed / dead / captive / hidden -------------------------------------------------------
 
 func _downed(dt: float) -> void:
@@ -3438,13 +3090,6 @@ func _dead(_dt: float) -> void:
 	act = Act.IDLE
 	if world.time - dead_t > DEAD_LIFE and not stretcher_claimed:
 		world.despawn(self)
-
-
-func _captive(dt: float) -> void:
-	act = Act.HANDSUP
-	posture = Post.STAND
-	if life == Life.CAPTIVE and is_moving():
-		_move_tick(dt, 1.7)
 
 
 # --- fast-roping (see FastRope.work) ------------------------------------------------
@@ -3591,480 +3236,6 @@ func _limp_tick(dt: float) -> void:
 
 
 # --- squad tasks -----------------------------------------------------------------------------
-
-func start_rescue(w: Soldier) -> void:
-	_clear_task()
-	task = SoldierTask.RESCUE
-	task_ent = w
-	task_phase = 0
-	w.rescue_claimed = self
-	posture = Post.STAND
-	go_to(w.position, "task", 2)
-	world.stat("rescue")
-
-
-func _rescue_tick(dt: float) -> void:
-	var w := task_ent as Soldier
-	if w == null or w.gone or w.life != Life.DOWNED or (w.dragged_by != null and w.dragged_by != self) or not w.carried_by.is_empty():
-		_end_rescue()
-		return
-	match task_phase:
-		0:
-			posture = Post.STAND
-			if Defs.flat(w.position - position).length() < 1.2:
-				task_phase = 1
-				w.dragged_by = self
-				task_pos = _safe_spot(w)
-				world.stat("drag")
-				go_to(task_pos, "task", 0)
-				if path.is_empty():
-					task_phase = 2
-					task_t = heal_time()
-				say(line(Personality.RESCUE, Barks.RESCUE), true)
-				return
-			if not is_moving() or w.position.distance_to(goal) > 1.5:
-				go_to(w.position, "task", 2)
-			_move_tick(dt, 4.8)
-			act = Act.RUN
-		1:
-			backwards = true
-			posture = Post.STAND
-			var moved := _move_tick(dt, 1.15)
-			var f := -_last_dir
-			_face(f, dt, 12.0)
-			w.position = position + Defs.dir_of(rotation.y) * 1.05
-			w.position.y = world.ground_y(w.position)
-			w.rotation.y = rotation.y
-			act = Act.DRAG
-			if not moved:
-				task_phase = 2
-				task_t = heal_time()
-				backwards = false
-		2:
-			act = Act.HEAL
-			posture = Post.CROUCH
-			w.dragged_by = null
-			_face(Defs.flat(w.position - position), dt, 8.0)
-			task_t -= dt
-			if task_t <= 0.0:
-				w.revive()
-				world.stat("patched_up")
-				_end_rescue()
-
-
-func heal_time() -> float:
-	var t := 8.0 / float(udef.get("heal", 1.0))
-	if world.rules.has_upgrade(team, "medicine"):
-		t *= 0.67
-	return t
-
-
-func _end_rescue() -> void:
-	var w := task_ent as Soldier
-	if w:
-		if w.dragged_by == self:
-			w.dragged_by = null
-		if w.rescue_claimed == self:
-			w.rescue_claimed = null
-	task = ""
-	task_ent = null
-	backwards = false
-	at_cover = false
-	next_cover_eval = 0.0
-
-
-func _safe_spot(w: Soldier) -> Vector3:
-	var threats := _threats()
-	var away := -_threat_dir(threats)
-	var anchor := w.position + away * 11.0
-	if squad and squad.members.size() > 0:
-		var c := squad.order_pos
-		if Defs.flat(c - w.position).length() < 22.0 and Defs.flat(c - w.position).dot(away) > 0.0:
-			anchor = c
-	anchor = world.nav.nearest_walkable(anchor)
-	var res: Dictionary = world.combat.find_cover(self, anchor, 8.0, threats, true)
-	if not res.is_empty():
-		return res.pos
-	return anchor
-
-
-func start_escort(w: Soldier, rescuer: Soldier) -> void:
-	_clear_task()
-	task = SoldierTask.ESCORT
-	world.stat("escort")
-	task_ent = w
-	task_ent2 = rescuer
-
-
-func _escort_tick(dt: float) -> void:
-	var r := task_ent2 as Soldier
-	var w := task_ent as Soldier
-	if r == null or r.gone or r.life != Life.ALIVE or r.task != SoldierTask.RESCUE or r.task_phase == 2 or w == null or w.gone:
-		task = ""
-		backwards = false
-		at_cover = false
-		next_cover_eval = 0.0
-		return
-	var thr := _threat_dir(_threats())
-	var side := thr.cross(Vector3.UP).normalized()
-	if side.dot(Defs.flat(position - r.position)) < 0.0:
-		side = -side
-	var want := r.position + side * 1.6 + thr * 0.9
-	var to := Defs.flat(want - position)
-	var spd := 4.4 if to.length() > 3.0 else 1.3
-	var np := position + to.normalized() * minf(to.length(), spd * dt)
-	if to.length() > 0.2 and world.nav.can_step(position, np):
-		position = np
-	backwards = to.length() > 0.2 and to.normalized().dot(thr) < 0.0
-	_face(thr, dt, 8.0)
-	_weapon_tick(dt, false, FireMode.ESCORT)
-	if world.time - last_shot_t < 0.35:
-		act = Act.SHOOT
-	else:
-		act = Act.WALK if to.length() > 0.2 else Act.IDLE
-
-
-func start_heal(w: Soldier) -> void:
-	_clear_task()
-	task = SoldierTask.HEAL
-	task_ent = w
-	task_phase = 0
-	go_to(w.position, "task", 0)
-
-
-func _heal_tick(dt: float) -> void:
-	var w := task_ent as Soldier
-	if w == null or w.gone or w.life != Life.ALIVE or w.hp >= w.max_hp:
-		task = ""
-		return
-	if task_phase == 0:
-		if Defs.flat(w.position - position).length() < 1.4:
-			task_phase = 1
-			task_t = heal_time() * 0.6
-			stop_moving()
-		else:
-			if not is_moving():
-				go_to(w.position, "task", 0)
-			_move_tick(dt, _speed())
-			_choose_act(true)
-		return
-	act = Act.HEAL
-	posture = Post.CROUCH
-	_face(Defs.flat(w.position - position), dt, 8.0)
-	task_t -= dt
-	if task_t <= 0.0:
-		w.hp = w.max_hp
-		task = ""
-
-
-func start_build(st: Entity) -> void:
-	_clear_task()
-	task = SoldierTask.BUILD
-	task_ent = st
-	task_phase = 0
-	task_pos = _work_spot(st)
-	if task_pos != Vector3.INF:
-		go_to(task_pos, "task", 1)
-
-
-func _work_spot(st: Entity) -> Vector3:
-	if st is Structure and st.skind == StructureKind.TRENCH:
-		var orient := Basis(Vector3.UP, st.yaw)
-		var count := maxi(1, floori(st.size.x / 1.5))
-		var best := Vector3.INF
-		var best_dist := INF
-		var workers: Array = world.soldiers  # reservations include crews still walking to the site
-		for i in count:
-			for side: float in [-1.0, 1.0]:
-				var p: Vector3 = st.position + orient * Vector3((i + 0.5) * st.size.x / count - st.size.x * 0.5, 0, side * (0.55 if st.trench_depth() >= 0.6 else 1.1))
-				if not world.nav.walkable(p):
-					continue
-				var occupied := false
-				for other: Variant in workers:
-					if other != self and other.task == SoldierTask.BUILD and other.task_ent == st and Defs.flat(other.task_pos - p).length() < 0.9:
-						occupied = true
-						break
-				var distance := Defs.flat(position - p).length_squared()
-				if not occupied and distance < best_dist:
-					best = p
-					best_dist = distance
-		return best
-	if st is Structure and st.skind == StructureKind.BRIDGE:
-		return st.bridge_work_spot(position, world.rng)
-	if st is Structure and not st.cover_pts.is_empty():
-		var arr := []
-		for p: Variant in st.cover_pts:
-			arr.append([Defs.flat(p - position).length(), p])
-		arr.sort_custom(func(a: Variant, b: Variant) -> bool: return a[0] < b[0])
-		var n := mini(5, arr.size())
-		return arr[world.rng.randi() % n][1]
-	var r: float = st.radius + 0.8 if st is Structure else 2.6
-	var d := Defs.flat(position - st.position)
-	if d.length() < 0.1:
-		d = Vector3.FORWARD
-	return world.nav.nearest_walkable(st.position + d.normalized().rotated(Vector3.UP, world.rng.randf_range(-0.8, 0.8)) * r)
-
-
-func _build_tick(dt: float) -> void:
-	var st := task_ent
-	var done := not is_instance_valid(st) or st.gone
-	if not done:
-		if st is Structure:
-			done = not st.needs_work()
-		elif st is Vehicle:
-			done = not st.needs_repair()
-	if done:
-		task = ""
-		if squad:
-			squad.on_build_done(st)
-		return
-	if st is Structure and st.skind == StructureKind.TRENCH and st.trench_depth() >= 0.6 and task_pos != Vector3.INF:
-		var local := Basis(Vector3.UP, st.yaw).inverse() * (task_pos - st.position)
-		if absf(local.z) > 0.8:
-			task_pos = _work_spot(st)
-	if task_pos == Vector3.INF:
-		task_t -= dt
-		if task_t <= 0.0:
-			task_t = 1.0
-			task_pos = _work_spot(st)
-		act = Act.IDLE
-		return
-	if suppression > 55.0:
-		posture = Post.CROUCH
-		act = Act.IDLE
-		_weapon_tick(dt, false, FireMode.NORMAL)
-		return
-	if is_moving():
-		_move_tick(dt, _speed())
-		_choose_act(true)
-		return
-	if Defs.flat(position - task_pos).length() > (0.55 if st is Structure and st.skind == StructureKind.TRENCH else 1.6):
-		go_to(task_pos, "task", 1)
-		return
-	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
-		_weapon_tick(dt, false, FireMode.NORMAL)
-		_choose_act(false)
-		return
-	_settle_y(dt)
-	var work_face := Defs.flat(st.position - position)
-	if st is Structure and st.skind == StructureKind.TRENCH:
-		var axis := Basis(Vector3.UP, st.yaw) * Vector3.RIGHT
-		work_face -= axis * work_face.dot(axis)
-	_face(work_face, dt, 8.0)
-	act = Act.BUILD
-	posture = Post.STAND if st is Structure and st.skind == StructureKind.TRENCH else Post.CROUCH
-	var rate := float(udef.get("build", 1.0))
-	if st is Structure:
-		st.add_work(rate * dt)
-	elif st is Vehicle:
-		st.repair(rate * dt)
-	build_snd_t -= dt
-	if build_snd_t <= 0.0:
-		build_snd_t = world.rng.randf_range(0.5, 0.9)
-		world.fx_event([Fx.SOUND, "build", position])
-
-
-## Out onto a bridge to lay charges under its middle spans (Squad.order_demolish).
-func start_demolish(st: Structure) -> void:
-	_clear_task()
-	task = SoldierTask.DEMOLISH
-	task_ent = st
-	task_phase = 0
-	task_pos = world.nav.nearest_walkable(st.charge_spot(position, world.rng))
-	go_to(task_pos, "task", 1)
-
-
-func _demolish_tick(dt: float) -> void:
-	var st := task_ent as Structure
-	if st == null or not is_instance_valid(st) or not st.can_demolish() or st.fuse_t >= 0.0 or (st.armed and st.charge_team == team):
-		task = ""
-		if squad:
-			squad.on_charges_set(st)
-		return
-	if suppression > 55.0:
-		posture = Post.CROUCH
-		act = Act.IDLE
-		_weapon_tick(dt, false, FireMode.NORMAL)
-		return
-	if is_moving():
-		_move_tick(dt, _speed())
-		_choose_act(true)
-		return
-	if Defs.flat(position - task_pos).length() > 1.6:
-		go_to(task_pos, "task", 1)
-		return
-	if _target_valid(target) and Defs.flat(target.position - position).length() < 18.0:
-		_weapon_tick(dt, false, FireMode.NORMAL)
-		_choose_act(false)
-		return
-	_settle_y(dt)
-	# (kneeling at the rail, lowering the charges onto the pier below)
-	_face(Basis(Vector3.UP, st.yaw) * Vector3.RIGHT * signf((Basis(Vector3.UP, st.yaw).inverse() * (position - st.position)).x + 0.001), dt, 8.0)
-	act = Act.BUILD
-	posture = Post.CROUCH
-	if not st.add_charge(float(udef.get("build", 1.0)) * dt, team, squad != null and squad.demolish_hold):
-		task = ""
-		if squad:
-			squad.on_charges_set(st)
-		return
-	build_snd_t -= dt
-	if build_snd_t <= 0.0:
-		build_snd_t = world.rng.randf_range(0.6, 1.0)
-		world.fx_event([Fx.SOUND, "build", position])
-
-
-func start_stretcher(cas: Soldier, partner: Soldier, tent: Structure, front: bool) -> void:
-	_clear_task()
-	task = SoldierTask.STRETCHER
-	task_ent = cas
-	task_ent2 = partner
-	task_phase = 0
-	home = tent
-	is_front = front
-	world.stat("stretcher_job")
-	var off := Vector3(1.1 if front else -1.1, 0, 0)
-	go_to(cas.position + off, "task", 1)
-
-
-func _stretcher_valid(cas: Soldier) -> bool:
-	if cas == null or cas.gone or cas.life == Life.HIDDEN:
-		return false
-	if cas.life != Life.DOWNED and cas.life != Life.DEAD:
-		return false
-	if cas.dragged_by != null:
-		return false
-	return true
-
-
-func _stretcher_tick(dt: float) -> void:
-	var cas := task_ent as Soldier
-	var partner := task_ent2 as Soldier
-	var partner_ok := partner != null and not partner.gone and partner.life == Life.ALIVE and partner.task == SoldierTask.STRETCHER and partner.task_ent == cas
-	if home == null or home.gone or not _stretcher_valid(cas):
-		_end_stretcher(false)
-		return
-	posture = Post.STAND
-	match task_phase:
-		0:
-			if is_moving():
-				_move_tick(dt, 4.4)
-				act = Act.RUN
-				return
-			if Defs.flat(cas.position - position).length() > 1.8:
-				go_to(cas.position, "task", 1)
-				return
-			task_phase = 1
-			task_t = 1.4
-		1:
-			act = Act.PICKUP
-			task_t -= dt
-			if partner_ok and partner.task_phase == 0 and task_t > -8.0:
-				return
-			if task_t > 0.0:
-				return
-			if is_front or not partner_ok:
-				task_phase = 2
-				cas.carried_by = [self]
-				if partner_ok:
-					cas.carried_by.append(partner)
-					partner.task_phase = 3
-				go_to(home.exit_pos(), "task", 0)
-				say("Lift on three!" if partner_ok else "I've got him!", true)
-		2:
-			var solo := not partner_ok
-			var moved := _move_tick(dt, 0.95 if solo else 1.9)
-			if solo:
-				backwards = true
-				act = Act.DRAG
-				_face(-_last_dir, dt, 10.0)
-				cas.position = position + Defs.dir_of(rotation.y) * 1.5 + Vector3(0, -0.55, 0)
-				cas.rotation.y = rotation.y
-				if cas.carried_by.size() > 1:
-					cas.carried_by = [self]
-					say("Bearer down! I'll drag him!", true)
-			else:
-				backwards = false
-				act = Act.CARRY
-				cas.position = position - _last_dir * 1.15
-				cas.position.y = world.ground_y(cas.position)
-				cas.rotation.y = Defs.yaw_of(-_last_dir)
-			if not moved:
-				var c := cas
-				_end_stretcher(true)
-				if partner_ok:
-					partner._end_stretcher(true)
-				c.enter_tent(home)
-		3:
-			if not partner_ok or partner.task_phase != 2:
-				task_phase = 2
-				cas.carried_by = [self]
-				go_to(home.exit_pos(), "task", 0)
-				return
-			var md := Defs.dir_of(partner.rotation.y)
-			var want := partner.position - md * 2.3
-			var next := position.lerp(want, 1.0 - exp(-dt * 10.0))
-			if world.nav.can_step(position, next):
-				position = next
-			position.y = world.ground_y(position)
-			rotation.y = partner.rotation.y
-			act = Act.CARRY
-
-
-func _end_stretcher(delivered: bool) -> void:
-	var cas := task_ent as Soldier
-	if cas and not cas.gone:
-		cas.carried_by.erase(self)
-		if cas.carried_by.is_empty() and not delivered:
-			cas.stretcher_claimed = false
-			cas.position.y = world.ground_y(cas.position)
-	task = ""
-	task_ent = null
-	task_ent2 = null
-	backwards = false
-	if home and not home.gone:
-		go_to(home.exit_pos() + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)), "slot", 0)
-
-
-func start_captor(p: Soldier) -> void:
-	_clear_task()
-	task = SoldierTask.CAPTOR
-	world.stat("captor")
-	task_ent = p
-	task_phase = 0
-	go_to(p.position, "task", 1)
-
-
-func _captor_tick(dt: float) -> void:
-	var p := task_ent as Soldier
-	if p == null or p.gone or (p.life != Life.SURRENDER and p.life != Life.CAPTIVE) or p.captor != self:
-		_return_to_hold()
-		return
-	posture = Post.STAND
-	match task_phase:
-		0:
-			if Defs.flat(p.position - position).length() < 2.6:
-				task_phase = 1
-				world.rules.take_prisoner(p, self)
-				say(_pick(Barks.ESCORT), true)
-				return
-			if not is_moving():
-				go_to(p.position, "task", 1)
-			_move_tick(dt, 4.0)
-			act = Act.RUN
-		1:
-			var d := Defs.flat(p.position - position)
-			if d.length() > 2.3:
-				var np := position + d.normalized() * minf(d.length() - 2.0, 1.9 * dt)
-				if world.nav.can_step(position, np):
-					position = np
-				else:
-					var next := position.lerp(p.position, 0.02)
-					if world.nav.can_step(position, next):
-						position = next
-				act = Act.WALK
-			else:
-				act = Act.SHOOT if world.rng.randf() < 0.0 else Act.IDLE
-			_face(d, dt, 8.0)
 
 
 func start_man(st: Structure) -> void:
@@ -4390,7 +3561,7 @@ func _react_shells(dive_only: bool) -> bool:
 		say(line(Personality.INCOMING, Barks.INCOMING), d < 8.0)
 		suppression = minf(100.0, suppression + 20.0)
 		if d < 4.5 and not dive_only:
-			_dive_from(g.target)
+			SoldierReflexes.dive_from(self, g.target)
 			return true
 		hit_dirt_t = 2.5
 	return false

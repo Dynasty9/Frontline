@@ -1,17 +1,15 @@
 extends UnitTest
 func test_shared_smoothing_coefficient_preserves_movement_across_uneven() -> void:
-	var main = load("res://scripts/main.gd").new()
 	var empty: Array[float] = []
 	var single: Array[float] = [16.0]
 	var steady: Array[float] = [16.0, 16.0]
-	assert(main._frame_change_report(empty) == {"count": 0})
-	assert(main._frame_change_report(single) == {"count": 0})
+	assert(PerfRun.frame_change_report(empty) == {"count": 0})
+	assert(PerfRun.frame_change_report(single) == {"count": 0})
 	var samples: Array[float] = [10.0, 30.0, 10.0, 30.0]
-	var changes: Dictionary = main._frame_change_report(samples)
+	var changes: Dictionary = PerfRun.frame_change_report(samples)
 	assert(changes.count == 3 and changes.p50_ms == 20.0 and changes.max_ms == 20.0)
 	assert(samples == [10.0, 30.0, 10.0, 30.0], "Reporting must preserve frame order")
-	assert(main._frame_change_report(steady).max_ms == 0.0)
-	main.free()
+	assert(PerfRun.frame_change_report(steady).max_ms == 0.0)
 	var normal := Entity.new()
 	var shared := Entity.new()
 	for entity in [normal, shared]:
