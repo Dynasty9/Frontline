@@ -104,37 +104,17 @@ func _row(cm: Dictionary, side: Dictionary, y: float, w: float, name_w: float, c
 	for col: Array in cols:
 		var cw := float(col[2])
 		var ck: String = col[0]
-		var s := ""
-		match ck:
-			"rating":
-				if not total:
-					var rv := BattleStats.rating(cm, side)
-					var shown := p.num(key + "r", rv, d + 0.1, 1.1)
-					var rc := UiKit.rating_col(shown)
-					UiFx.ring(self, Vector2(x + 14, cy - 5), 12.0, 2.0, shown / 100.0, rc, ink)
-					big(x + 34, cy + 1, "%d" % int(round(shown)), 19, rc)
-					cap(x + 62, cy - 1, UiKit.rating_word(rv), 10, UiKit.FAINT, HORIZONTAL_ALIGNMENT_LEFT, cw - 64.0, 1)
-				x += cw
-				continue
-			"score":
-				s = UiKit.fmt_num(p.num(key + "s", float(BattleStats.score(cm)), d + 0.1))
-			"kills":
-				s = UiKit.fmt_num(p.num(key + "k", float(cm.kills), d + 0.1))
-			"lost":
-				s = UiKit.fmt_num(p.num(key + "l", float(cm.lost) + float(cm.captured), d + 0.1))
-			"kd":
-				s = StatsPanel.kd(cm)
-			"veh":
-				s = "%d / %d" % [int(cm.veh_kills), int(cm.veh_lost)]
-			"acc":
-				var ac := StatsPanel.accuracy(cm)
-				s = ("%d%%" % int(round(p.num(key + "a", ac * 100.0, d + 0.1)))) if ac >= 0.0 else "-"
-			"ex":
-				s = StatsPanel.exchange(cm)
-			"spent":
-				s = UiKit.fmt_num(p.num(key + "p", float(cm.spent), d + 0.1))
-			"fielded":
-				s = UiKit.fmt_num(float(cm.squads) + float(cm.vehicles))
+		if ck == "rating":
+			if not total:
+				var rv := BattleStats.rating(cm, side)
+				var shown := p.num(key + "r", rv, d + 0.1, 1.1)
+				var rc := UiKit.rating_col(shown)
+				UiFx.ring(self, Vector2(x + 14, cy - 5), 12.0, 2.0, shown / 100.0, rc, ink)
+				big(x + 34, cy + 1, "%d" % int(round(shown)), 19, rc)
+				cap(x + 62, cy - 1, UiKit.rating_word(rv), 10, UiKit.FAINT, HORIZONTAL_ALIGNMENT_LEFT, cw - 64.0, 1)
+			x += cw
+			continue
+		var s := _cell_text(ck, cm, key, d)
 		if total:
 			fig(x, cy, s, 13, UiKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT, cw - 10.0)
 		else:
@@ -142,6 +122,31 @@ func _row(cm: Dictionary, side: Dictionary, y: float, w: float, name_w: float, c
 		x += cw
 	settle()
 	return y + ROW_H
+
+## A figure column's text for a commander's row (`d`: the row's appearance
+## delay, for numbers that count up).
+func _cell_text(ck: String, cm: Dictionary, key: String, d: float) -> String:
+	match ck:
+		"score":
+			return UiKit.fmt_num(p.num(key + "s", float(BattleStats.score(cm)), d + 0.1))
+		"kills":
+			return UiKit.fmt_num(p.num(key + "k", float(cm.kills), d + 0.1))
+		"lost":
+			return UiKit.fmt_num(p.num(key + "l", float(cm.lost) + float(cm.captured), d + 0.1))
+		"kd":
+			return StatsPanel.kd(cm)
+		"veh":
+			return "%d / %d" % [int(cm.veh_kills), int(cm.veh_lost)]
+		"acc":
+			var ac := StatsPanel.accuracy(cm)
+			return ("%d%%" % int(round(p.num(key + "a", ac * 100.0, d + 0.1)))) if ac >= 0.0 else "-"
+		"ex":
+			return StatsPanel.exchange(cm)
+		"spent":
+			return UiKit.fmt_num(p.num(key + "p", float(cm.spent), d + 0.1))
+		"fielded":
+			return UiKit.fmt_num(float(cm.squads) + float(cm.vehicles))
+	return ""
 
 ## The picked commander: their rating taken apart, and everything they did.
 func _detail(y0: float, w: float) -> float:
