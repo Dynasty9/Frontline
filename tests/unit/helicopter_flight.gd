@@ -481,9 +481,9 @@ func _retask(hz: int) -> void:
 	var swing := 0.0
 	for i in hz * 3:
 		lift._fly_to(lift.position + Vector3(0, 0, -200), dt)
-		lift._sling_tick(dt)
-		swing = maxf(swing, lift._swing.length())
-	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift._swing.z > 0.0)
+		lift.sling.tick(dt)
+		swing = maxf(swing, lift.sling.swing.length())
+	_check("the load lags behind on its cable as she accelerates", swing > 0.2 and lift.sling.swing.z > 0.0)
 	lift.velocity = Vector3(5, 0, 0)
 	lift.order_stop()
 	var hold := lift._flight_hold
@@ -493,7 +493,7 @@ func _retask(hz: int) -> void:
 	lift.order_move(Vector3(50, 0, 50))
 	var swing_at_release := 99.0
 	for i in hz * 60:
-		var before := lift._swing.length()
+		var before := lift.sling.swing.length()
 		lift._lift_tick(dt)
 		if lift.sling_cargo == null:
 			swing_at_release = before
