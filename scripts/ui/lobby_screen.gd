@@ -61,7 +61,41 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 14)
 	add_child(v)
 
-	# the battle: what it is, what it's called, who hosts it, and its figures
+	_build_header(v)
+
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# The roster and settings may be taller than a short window. Keep the
+	# Leave / Ready / Start line outside the scrolling part.
+	UiKit.scroll_content(v, body)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 14)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(left)
+
+	# the two sides
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 28)
+	sides.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(sides)
+	for t in 2:
+		sides.add_child(_side_column(t))
+	_build_watching(left)
+	_build_chat(left)
+
+	body.add_child(VSeparator.new())
+	body.add_child(_settings_panel())
+
+	_build_footer(v)
+
+	Net.lobby_updated.connect(refresh)
+	Net.lobby_chat.connect(_on_chat)
+	Online.listing_changed.connect(refresh)
+
+
+## The battle: what it is, what it's called, who hosts it, and its figures.
+func _build_header(v: VBoxContainer) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 24)
 	v.add_child(top)
@@ -82,26 +116,9 @@ func _ready() -> void:
 	_figs.size_flags_vertical = Control.SIZE_SHRINK_END
 	top.add_child(_figs)
 
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 22)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# The roster and settings may be taller than a short window. Keep the
-	# Leave / Ready / Start line outside the scrolling part.
-	UiKit.scroll_content(v, body)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 14)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(left)
 
-	# the two sides
-	var sides := HBoxContainer.new()
-	sides.add_theme_constant_override("separation", 28)
-	sides.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(sides)
-	for t in 2:
-		sides.add_child(_side_column(t))
-
-	# spectators, and players on their way in
+## Spectators, and players on their way in.
+func _build_watching(left: VBoxContainer) -> void:
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", 10)
 	left.add_child(strip)
@@ -128,7 +145,9 @@ func _ready() -> void:
 	_spec_btn.pressed.connect(func() -> void: Sfx.ui("click"); Net.request_team.rpc_id(1, -1 if _my_team() >= 0 else _default_side()))
 	strip.add_child(_spec_btn)
 
-	# the chat, as a log: the time, who, what they said, and a line to type on
+
+## The chat, as a log: the time, who, what they said, and a line to type on.
+func _build_chat(left: VBoxContainer) -> void:
 	var cv := VBoxContainer.new()
 	cv.add_theme_constant_override("separation", 6)
 	cv.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -151,10 +170,9 @@ func _ready() -> void:
 		_chat_edit.text = "")
 	cv.add_child(_chat_edit)
 
-	body.add_child(VSeparator.new())
-	body.add_child(_settings_panel())
 
-	# leave, and who we're waiting for
+## Leave, who we're waiting for, Ready and Start.
+func _build_footer(v: VBoxContainer) -> void:
 	var rule := ColorRect.new()
 	rule.color = UiKit.LINE
 	rule.custom_minimum_size = Vector2(0, 1)
@@ -193,11 +211,6 @@ func _ready() -> void:
 		Net.request_start()
 		Sfx.ui("click"))
 	bot.add_child(_start_btn)
-
-	Net.lobby_updated.connect(refresh)
-	Net.lobby_chat.connect(_on_chat)
-	Online.listing_changed.connect(refresh)
-
 
 ## A side: its marker (a square in its colour, its name, how many are on it,
 ## a rule running on), what it is this battle, and its seats.
