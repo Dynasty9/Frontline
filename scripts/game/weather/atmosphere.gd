@@ -991,7 +991,7 @@ func _set_chunk_level(i: int, level: int) -> void:
 		_ground_chunks[i].mesh = _level_meshes[level]
 
 
-## For measuring only (main._ground_profile): the grids' reaches, or as built
+## For measuring only (PerfRun._ground_profile): the grids' reaches, or as built
 ## with Vector3.ZERO.
 func ground_grid_trial(ranges: Vector3) -> void:
 	ground_lod_ranges = Vector3(56.0, 112.0, 200.0) if ranges == Vector3.ZERO else ranges
@@ -999,7 +999,7 @@ func ground_grid_trial(ranges: Vector3) -> void:
 	_ground_lod()
 
 
-## For measuring only (main._ground_profile): [name, ground_skip bit] of every
+## For measuring only (PerfRun._ground_profile): [name, ground_skip bit] of every
 ## part and cut of the ground shader that can be switched off.
 func ground_profile_bits() -> Array:
 	var bits: Array = []

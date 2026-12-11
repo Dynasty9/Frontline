@@ -267,7 +267,7 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 			p *= world.terrain.hit_mul(tgt.position, muzzle, (tgt as Soldier).posture == Soldier.Post.PRONE)
 			# a man in a trench is only really exposed to fire from along his bay
 			# (enfilade); from the front the parapet takes most of it
-			if world.in_trench(tgt.position) and not world.trench_enfiladed(tgt.position, muzzle):
+			if world.in_trench(tgt.position) and not TrenchSpots.trench_enfiladed(world, tgt.position, muzzle):
 				p *= 0.45
 		if Paradrop.flying(tgt) and not w.get("aa", false):
 			p *= 0.4

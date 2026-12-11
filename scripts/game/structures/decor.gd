@@ -1045,35 +1045,14 @@ func _beam(a: Vector3, b: Vector3, t: float, kind: String, col: Variant = null, 
 func _make(h: Node3D, kind: String, ex) -> void:
 	match kind:
 		"road_gravel":
-			var coarse := _bake
-			_bake = _fine_bake
-			for i in 28:
-				var p := Vector3(rng.randf_range(-2.4, 2.4), 0, rng.randf_range(-0.28, 0.28))
-				var r := rng.randf_range(0.025, 0.065)
-				var shape := Vector3(1.3, 0.45, 0.9) * r
-				p.y = world.ground_y(_at * p) - _at.origin.y + shape.y * 0.2
-				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.36, 0.35, 0.32), 0.18, rng), Vector3.ZERO, false, false,
-					Mats.place(p, Vector3(0.1, rng.randf() * TAU, -0.15), shape))
-			_bake = coarse
+			_make_road_gravel()
 		"road_marker":
 			_m(Res.box(Vector3(0.12, 0.95, 0.16)), "paint", Vector3(0, 0.475, 0), Color(0.73, 0.72, 0.65))
 			_m(Res.box(Vector3(0.125, 0.22, 0.165)), "metal_dark", Vector3(0, 0.73, 0), Color(0.06, 0.065, 0.06))
 			for side: float in [-1.0, 1.0]:
 				_m(Res.box(Vector3(0.01, 0.1, 0.07)), "paint", Vector3(side * 0.067, 0.73, 0), Color(0.82, 0.25, 0.06) if side > 0 else Color(0.85, 0.86, 0.78), Vector3.ZERO, false)
 		"alpine_stones":
-			var factor := float(ex)
-			var coarse := _bake
-			for i in 16:
-				var fine := i >= 6
-				_bake = _fine_bake if fine else coarse
-				var p := Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-1.8, 1.8)) * factor
-				var r := rng.randf_range(0.08, 0.20) if fine else rng.randf_range(0.28, 0.85)
-				r *= factor
-				var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
-				p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
-				_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
-					Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
-			_bake = coarse
+			_make_alpine_stones(ex)
 		"alpine_scrub":
 			var factor := float(ex)
 			for i in rng.randi_range(3, 6):
@@ -1102,44 +1081,9 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# (2 mm thick: its sides mustn't draw an outline on the road)
 			_m(Res.box(Vector3(s.x, 0.002, s.z)), "asphalt", Vector3(0, 0.04, 0), null, Vector3.ZERO, false, true)
 		"zebra":
-			var wd := float(ex)
-			var n := maxi(6, roundi(wd / 0.9))  # (stripes about as wide as the gaps between them, however wide the street)
-			# The centre line stops short of a crossing: the same asphalt as the
-			# road (it's laid in world space, so it joins without a seam) over it.
-			# (2 mm thick: its sides mustn't show as lines on the road)
-			_m(Res.box(Vector3(6.6, 0.002, 0.5)), "asphalt", Vector3(0, 0.035, 0), null, Vector3.ZERO, false, true)
-			for i in n:
-				var z := -wd * 0.5 + (i + 0.5) * wd / n
-				_m(Res.box(Vector3(2.6, 0.01, wd / n * 0.5)), "road_paint", Vector3(0, 0.044, z), Color(0.95, 0.95, 0.93), Vector3.ZERO, false, true)
+			_make_zebra(ex)
 		"bays":
-			# A parking bay in a main street's parking lane (TownGen.kerbside),
-			# the lane's width: the line across its near end, and its far end too
-			# when it's the last of its run, from the lane's own line (`ex.y` says
-			# which side that is) to a hand short of the kerb. (The paint is older
-			# than the zebras', and some lines older than others.) Every car that
-			# has parked here ran its wheels over the end of the line by the lane,
-			# so it's worn most there; and they have dripped oil, a faint stain
-			# spread down the bay where they stand and darker drips under their
-			# engines, and the grit and leaves the rain washes to the kerb lie in
-			# the gutter along it.
-			var bay: Vector3 = ex
-			var paint := Color(0.74, 0.73, 0.69)
-			var lane_side := bay.y * TownGen.BAY_W * 0.5
-			for x: float in ([-0.5, 0.5] if bay.z > 0.5 else [-0.5]):
-				var age := rng.randf_range(0.0, 0.25)
-				var run_over := rng.randf_range(0.3, 0.65)
-				var wear := func(v: Vector3) -> float:
-					var t := clampf(1.0 - absf(v.z + bay.y * 0.125 - lane_side) / 1.4, 0.0, 1.0)
-					return age + run_over * t * t
-				_worn_paint(Vector3(0.1, 0.01, TownGen.BAY_W - 0.25), Transform3D(Basis.IDENTITY, Vector3(bay.x * x, 0.044, bay.y * 0.125)), paint, wear, true)
-			var middle := -bay.y * 0.1  # (a car stands nearer the kerb than the lane)
-			if rng.randf() < 0.9:
-				_stain(Vector3(rng.randf_range(-0.4, 0.4), 0.0, middle + rng.randf_range(-0.1, 0.1)), Vector2(rng.randf_range(2.3, 2.9), rng.randf_range(0.75, 0.95)), rng.randf_range(0.16, 0.26))
-			_stain(Vector3(rng.randf_range(-0.3, 0.3), 0.0, -lane_side * 0.82), Vector2(bay.x * 0.55, rng.randf_range(0.22, 0.32)), rng.randf_range(0.22, 0.34))
-			for i: Variant in [0, 1, 1, 2, 2, 3][rng.randi() % 6]:
-				var r := rng.randf_range(0.12, 0.38)
-				var end := 1.0 if rng.randf() < 0.5 else -1.0
-				_stain(Vector3(end * rng.randf_range(0.5, 1.8), 0.0, middle + rng.randf_range(-0.3, 0.3)), Vector2(r * rng.randf_range(0.8, 1.4), r * rng.randf_range(0.7, 1.1)), rng.randf_range(0.65, 1.0))
+			_make_bays(ex)
 		"lane_edge":
 			# the solid line down a main street marking its parking lane off from
 			# the traffic (TownGen._lane_lines), as worn as the bays' paint, and
@@ -1156,47 +1100,9 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# lane lines'
 			_m(Res.box(Vector3(float(ex), 0.01, 0.3)), "road_paint", Vector3(0, 0.044, 0), Color(0.86, 0.86, 0.82), Vector3.ZERO, false, true)
 		"tactile":
-			# blistered paving behind a dropped kerb at a zebra (TownGen.
-			# crossings): buff slabs 0.4 m square on the lowered pavement, each
-			# studded with six rows of six domes (Mats "tactile" draws them, on
-			# a grid fixed in the world: the slabs are laid on that grid, at
-			# most a few centimetres off where the pad was put, so every slab
-			# has its rows whole)
-			var pad: Vector3 = ex
-			var nx := maxi(1, roundi(pad.x / 0.4))
-			var nz := maxi(1, roundi(pad.z / 0.4))
-			var corner := _at * Vector3(-pad.x * 0.5, 0.0, -pad.z * 0.5)
-			var snap := Vector3(roundf(corner.x * 15.0) / 15.0 - corner.x, 0.0, roundf(corner.z * 15.0) / 15.0 - corner.z)
-			var shift := _at.basis.inverse() * snap
-			shift.y = 0.0
-			for i in nx:
-				for j in nz:
-					var c := Vector3((i + 0.5) * pad.x / nx - pad.x * 0.5, 0.0, (j + 0.5) * pad.z / nz - pad.z * 0.5) + shift
-					var tone := Res.vary(Color(0.6, 0.53, 0.4), 0.025, rng)
-					_m(Res.box(Vector3(pad.x / nx - 0.012, 0.016, pad.z / nz - 0.012)), "tactile", c + Vector3(0, 0.038, 0), tone, Vector3.ZERO, false, true)
+			_make_tactile(ex)
 		"buildout":
-			# a kerb build-out across a main street's parking lane at the end of
-			# a run of bays (TownGen._buildouts): the pavement brought out to
-			# the lane's line and kerbed on its three sides (`ex.z` says which
-			# way, in its frame, the road lies), and in it the street tree's pit
-			# under a cast-iron grate of bars
-			var bo: Vector3 = ex
-			_m(Res.box(Vector3(bo.x, 0.12, bo.y)), "pavement", Vector3(0, 0.06, 0), null, Vector3.ZERO, false, true)
-			_m(Res.box(Vector3(bo.x, 0.17, 0.18)), "curbstone", Vector3(0, 0.085, bo.z * (bo.y * 0.5 - 0.09)), null, Vector3.ZERO, false, true)
-			for x: float in [-1.0, 1.0]:
-				_m(Res.box(Vector3(0.18, 0.17, bo.y - 0.18)), "curbstone", Vector3(x * (bo.x * 0.5 - 0.09), 0.085, -bo.z * 0.09), null, Vector3.ZERO, false, true)
-			_m(Res.box(Vector3(1.0, 0.01, 1.0)), "earth", Vector3(0, 0.118, 0), Color(0.16, 0.12, 0.08), Vector3.ZERO, false)
-			var iron := Color(0.14, 0.13, 0.12)
-			for e: float in [-0.48, 0.48]:
-				_m(Res.box(Vector3(1.0, 0.025, 0.05)), "steel", Vector3(0, 0.125, e), iron, Vector3.ZERO, false)
-				_m(Res.box(Vector3(0.05, 0.025, 1.0)), "steel", Vector3(e, 0.125, 0), iron, Vector3.ZERO, false)
-			for i in 7:
-				var z := -0.36 + i * 0.12
-				if absf(z) < 0.2:
-					for x: float in [-0.3, 0.3]:
-						_m(Res.box(Vector3(0.26, 0.02, 0.035)), "steel", Vector3(x, 0.124, z), iron, Vector3.ZERO, false)
-				else:
-					_m(Res.box(Vector3(0.9, 0.02, 0.035)), "steel", Vector3(0, 0.124, z), iron, Vector3.ZERO, false)
+			_make_buildout(ex)
 		"sign_park":
 			# (BuildingKerbside)
 			BuildingKerbside.parking_sign(BuildingKit.baked(_bake, rng, _at))
@@ -1204,15 +1110,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# (BuildingKerbside)
 			BuildingKerbside.pay_station(BuildingKit.baked(_bake, rng, _at))
 		"lamp":
-			# a street lamp (BuildingKerbside): a village's on a wooden pole, or a
-			# town's steel column; its lens glows where its head hangs
-			var lk := BuildingKit.baked(_bake, rng, _at)
-			if ex == 1:
-				BuildingKerbside.pole_lamp(lk)
-				_lens(h, Vector3(0.36, 0.04, 0.36), Vector3(1.0, 5.33, 0))
-			else:
-				BuildingKerbside.column(lk)
-				_lens(h, Vector3(0.52, 0.04, 0.24), Vector3(1.44, 6.05, 0))
+			_make_lamp(h, ex)
 		"lamp_deco":
 			# the square's lanterns (BuildingKerbside)
 			BuildingKerbside.lantern_post(BuildingKit.baked(_bake, rng, _at))
@@ -1245,15 +1143,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			# a cast-iron bollard where the square meets the streets (BuildingFittings)
 			BuildingFittings.bollard(BuildingKit.baked(_bake, rng, _at), Vector3.ZERO)
 		"fountain":
-			# the square's fountain (BuildingStreet), its water drawn on its own
-			BuildingStreet.fountain(BuildingKit.baked(_bake, rng, _at))
-			var water := StandardMaterial3D.new()
-			water.albedo_color = Color(0.1, 0.18, 0.19)
-			water.roughness = 0.05
-			water.metallic_specular = 0.9
-			Res.mi(h, Res.cyl(2.25, 2.25, 0.04, 24), water, Vector3(0, 0.44, 0), Vector3.ZERO, false)
-			Res.mi(h, Res.cyl(0.92, 0.92, 0.03, 20), water, Vector3(0, 1.88, 0), Vector3.ZERO, false)
-			Res.mi(h, Res.cyl(0.46, 0.46, 0.03, 16), water, Vector3(0, 2.68, 0), Vector3.ZERO, false)
+			_make_fountain(h)
 		"statue":
 			# the war memorial (BuildingSquare): a bronze soldier on his
 			# pedestal, or (1) an obelisk
@@ -1282,15 +1172,7 @@ func _make(h: Node3D, kind: String, ex) -> void:
 		"fence":
 			_fence(ex)
 		"garden":
-			var g: Vector3 = ex
-			_m(Res.box(Vector3(g.x, 0.05, g.z)), "earth", Vector3(0, 0.025, 0), null, Vector3.ZERO, false)
-			var rows := maxi(1, int(g.z / 0.75))
-			var per := maxi(1, int(g.x / 0.55))
-			var leaf: Color = [Color(0.3, 0.5, 0.2), Color(0.42, 0.55, 0.22), Color(0.25, 0.42, 0.25)][rng.randi() % 3]
-			for r in rows:
-				for k in per:
-					if rng.randf() < 0.85:
-						_leaf(rng.randf_range(0.15, 0.24), Vector3(-g.x * 0.5 + (k + 0.5) * g.x / per, 0.13, -g.z * 0.5 + (r + 0.5) * g.z / rows), leaf, false)
+			_make_garden(ex)
 		"clothesline":
 			for x: float in [-2.0, 2.0]:
 				_m(Res.box(Vector3(0.07, 1.9, 0.07)), "wood", Vector3(x, 0.95, 0))
@@ -1300,61 +1182,11 @@ func _make(h: Node3D, kind: String, ex) -> void:
 				for i in rng.randi_range(2, 3):
 					_m(Res.box(Vector3(rng.randf_range(0.4, 0.7), rng.randf_range(0.5, 0.75), 0.02)), "fabric", Vector3(-1.4 + i * 1.1 + rng.randf_range(-0.2, 0.2), 1.45, z), CANVAS[rng.randi() % CANVAS.size()].lightened(0.25), Vector3.ZERO, false)
 		"bins", "pots", "woodpile", "garden_set", "kennel", "bike", "shed", "trampoline", "graves":
-			# what people keep round their houses (BuildingYards)
-			var yk := BuildingKit.baked(_bake, rng, _at)
-			match kind:
-				"bins":
-					BuildingYards.bins(yk, int(ex) / 10, BuildingYards.BIN_COLS[int(ex) % 10 % BuildingYards.BIN_COLS.size()])
-				"pots":
-					BuildingYards.pots(yk, int(ex), rng)
-				"woodpile":
-					BuildingYards.woodpile(yk, float(ex), rng)
-				"garden_set":
-					BuildingYards.garden_set(yk, rng, int(ex) == 1)
-				"kennel":
-					BuildingYards.kennel(yk, [Color(0.45, 0.32, 0.2), Color(0.25, 0.35, 0.25), Color(0.6, 0.55, 0.45)][rng.randi() % 3])
-				"bike":
-					BuildingYards.bicycle(yk, BuildingYards.BIKE_COLS[int(ex) % BuildingYards.BIKE_COLS.size()])
-				"graves":
-					BuildingYards.graves(yk, int(ex), rng)
-				"shed":
-					BuildingYards.shed(yk, BuildingYards.SHEDS[int(ex) % BuildingYards.SHEDS.size()], rng)
-				"trampoline":
-					BuildingYards.trampoline(yk, BuildingYards.PADS[int(ex) % BuildingYards.PADS.size()])
+			_make_yard_item(kind, ex)
 		"traffic_light", "phone_box", "post_box", "ad_column", "hoarding", "street_name", "belongings":
-			# the street's furniture beyond its lamps and poles (BuildingStreet)
-			var sk := BuildingKit.baked(_bake, rng, _at)
-			match kind:
-				"traffic_light":
-					BuildingStreet.traffic_light(sk, float(ex), rng)
-				"phone_box":
-					BuildingStreet.phone_box(sk, [Color(0.7, 0.1, 0.08), Color(0.22, 0.3, 0.24), Color(0.42, 0.44, 0.46)][int(ex) % 3], rng)
-				"post_box":
-					BuildingStreet.post_box(sk)
-				"ad_column":
-					BuildingStreet.ad_column(sk, rng)
-				"hoarding":
-					BuildingStreet.hoarding(sk, float(ex), rng)
-				"street_name":
-					BuildingStreet.street_name(sk, rng)
-				"belongings":
-					BuildingStreet.belongings(sk, rng)
+			_make_street_item(kind, ex)
 		"trough", "plough", "harrow", "churn_stand", "hen_house", "barrow":
-			# a farmyard's kit (BuildingFarm)
-			var fk := BuildingKit.baked(_bake, rng, _at)
-			match kind:
-				"trough":
-					BuildingFarm.trough(fk, rng)
-				"plough":
-					BuildingFarm.plough(fk, rng)
-				"harrow":
-					BuildingFarm.harrow(fk, rng)
-				"churn_stand":
-					BuildingFarm.churn_stand(fk, rng)
-				"hen_house":
-					BuildingFarm.hen_house(fk, rng)
-				"barrow":
-					BuildingFarm.barrow(fk, int(ex) if ex != null else 0)
+			_make_farm_item(kind, ex)
 		"mailbox":
 			# a farm's or a cottage's mailbox on its post (BuildingKerbside)
 			BuildingKerbside.mailbox(BuildingKit.baked(_bake, rng, _at), [Color(0.2, 0.35, 0.25), Color(0.6, 0.15, 0.12), Color(0.15, 0.25, 0.45), Color(0.12, 0.12, 0.12)][rng.randi() % 4], rng.randf() < 0.3)
@@ -1412,16 +1244,236 @@ func _make(h: Node3D, kind: String, ex) -> void:
 			var pv: Vector3 = ex
 			_m(Res.box(Vector3(pv.x, 0.1, pv.z)), "square_paving", Vector3(0, 0.05, 0), Color(0.56, 0.535, 0.49), Vector3.ZERO, false, true)
 		"lot_pave":
-			var lp: Vector3 = ex
-			_m(Res.box(Vector3(lp.x, 0.04, lp.z)), "asphalt", Vector3(0, 0.025, 0), null, Vector3.ZERO, false, true)
-			var slots := int(lp.x / 2.6)
-			for i in slots + 1:
-				var x := -lp.x * 0.5 + i * 2.6 + (lp.x - slots * 2.6) * 0.5
-				_m(Res.box(Vector3(0.08, 0.005, 4.6)), "road_paint", Vector3(x, 0.05, lp.y * 2.6), Color(0.94, 0.94, 0.9), Vector3.ZERO, false, true)
-			# kerbed on its three open sides; the side on the street is the way in
-			for side: float in [-1.0, 1.0]:
-				_m(Res.box(Vector3(0.15, 0.12, lp.z)), "curbstone", Vector3(side * (lp.x * 0.5 - 0.075), 0.06, 0), null, Vector3.ZERO, false, true)
-			_m(Res.box(Vector3(lp.x, 0.12, 0.15)), "curbstone", Vector3(0, 0.06, lp.y * (lp.z * 0.5 - 0.075)), null, Vector3.ZERO, false, true)
+			_make_lot_pave(ex)
+
+
+func _make_road_gravel() -> void:
+	var coarse := _bake
+	_bake = _fine_bake
+	for i in 28:
+		var p := Vector3(rng.randf_range(-2.4, 2.4), 0, rng.randf_range(-0.28, 0.28))
+		var r := rng.randf_range(0.025, 0.065)
+		var shape := Vector3(1.3, 0.45, 0.9) * r
+		p.y = world.ground_y(_at * p) - _at.origin.y + shape.y * 0.2
+		_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.36, 0.35, 0.32), 0.18, rng), Vector3.ZERO, false, false,
+			Mats.place(p, Vector3(0.1, rng.randf() * TAU, -0.15), shape))
+	_bake = coarse
+
+
+func _make_alpine_stones(ex: Variant) -> void:
+	var factor := float(ex)
+	var coarse := _bake
+	for i in 16:
+		var fine := i >= 6
+		_bake = _fine_bake if fine else coarse
+		var p := Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-1.8, 1.8)) * factor
+		var r := rng.randf_range(0.08, 0.20) if fine else rng.randf_range(0.28, 0.85)
+		r *= factor
+		var shape := Vector3(1.7, 0.35, 1.1) if i % 3 == 0 else Vector3(1.0, 0.8, 0.9)
+		p.y = world.ground_y(_at * p) - _at.origin.y + r * shape.y * 0.25
+		_m(Res.alpine_stone(i), "alpine_stone", Vector3.ZERO, Res.vary(Color(0.32, 0.335, 0.35), 0.12, rng), Vector3.ZERO, false, false,
+			Mats.place(p, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, 0.15), shape * r))
+	_bake = coarse
+
+
+func _make_zebra(ex: Variant) -> void:
+	var wd := float(ex)
+	var n := maxi(6, roundi(wd / 0.9))  # (stripes about as wide as the gaps between them, however wide the street)
+	# The centre line stops short of a crossing: the same asphalt as the
+	# road (it's laid in world space, so it joins without a seam) over it.
+	# (2 mm thick: its sides mustn't show as lines on the road)
+	_m(Res.box(Vector3(6.6, 0.002, 0.5)), "asphalt", Vector3(0, 0.035, 0), null, Vector3.ZERO, false, true)
+	for i in n:
+		var z := -wd * 0.5 + (i + 0.5) * wd / n
+		_m(Res.box(Vector3(2.6, 0.01, wd / n * 0.5)), "road_paint", Vector3(0, 0.044, z), Color(0.95, 0.95, 0.93), Vector3.ZERO, false, true)
+
+
+func _make_bays(ex: Variant) -> void:
+	# A parking bay in a main street's parking lane (TownGen.kerbside),
+	# the lane's width: the line across its near end, and its far end too
+	# when it's the last of its run, from the lane's own line (`ex.y` says
+	# which side that is) to a hand short of the kerb. (The paint is older
+	# than the zebras', and some lines older than others.) Every car that
+	# has parked here ran its wheels over the end of the line by the lane,
+	# so it's worn most there; and they have dripped oil, a faint stain
+	# spread down the bay where they stand and darker drips under their
+	# engines, and the grit and leaves the rain washes to the kerb lie in
+	# the gutter along it.
+	var bay: Vector3 = ex
+	var paint := Color(0.74, 0.73, 0.69)
+	var lane_side := bay.y * TownGen.BAY_W * 0.5
+	for x: float in ([-0.5, 0.5] if bay.z > 0.5 else [-0.5]):
+		var age := rng.randf_range(0.0, 0.25)
+		var run_over := rng.randf_range(0.3, 0.65)
+		var wear := func(v: Vector3) -> float:
+			var t := clampf(1.0 - absf(v.z + bay.y * 0.125 - lane_side) / 1.4, 0.0, 1.0)
+			return age + run_over * t * t
+		_worn_paint(Vector3(0.1, 0.01, TownGen.BAY_W - 0.25), Transform3D(Basis.IDENTITY, Vector3(bay.x * x, 0.044, bay.y * 0.125)), paint, wear, true)
+	var middle := -bay.y * 0.1  # (a car stands nearer the kerb than the lane)
+	if rng.randf() < 0.9:
+		_stain(Vector3(rng.randf_range(-0.4, 0.4), 0.0, middle + rng.randf_range(-0.1, 0.1)), Vector2(rng.randf_range(2.3, 2.9), rng.randf_range(0.75, 0.95)), rng.randf_range(0.16, 0.26))
+	_stain(Vector3(rng.randf_range(-0.3, 0.3), 0.0, -lane_side * 0.82), Vector2(bay.x * 0.55, rng.randf_range(0.22, 0.32)), rng.randf_range(0.22, 0.34))
+	for i: Variant in [0, 1, 1, 2, 2, 3][rng.randi() % 6]:
+		var r := rng.randf_range(0.12, 0.38)
+		var end := 1.0 if rng.randf() < 0.5 else -1.0
+		_stain(Vector3(end * rng.randf_range(0.5, 1.8), 0.0, middle + rng.randf_range(-0.3, 0.3)), Vector2(r * rng.randf_range(0.8, 1.4), r * rng.randf_range(0.7, 1.1)), rng.randf_range(0.65, 1.0))
+
+
+func _make_tactile(ex: Variant) -> void:
+	# blistered paving behind a dropped kerb at a zebra (TownGen.
+	# crossings): buff slabs 0.4 m square on the lowered pavement, each
+	# studded with six rows of six domes (Mats "tactile" draws them, on
+	# a grid fixed in the world: the slabs are laid on that grid, at
+	# most a few centimetres off where the pad was put, so every slab
+	# has its rows whole)
+	var pad: Vector3 = ex
+	var nx := maxi(1, roundi(pad.x / 0.4))
+	var nz := maxi(1, roundi(pad.z / 0.4))
+	var corner := _at * Vector3(-pad.x * 0.5, 0.0, -pad.z * 0.5)
+	var snap := Vector3(roundf(corner.x * 15.0) / 15.0 - corner.x, 0.0, roundf(corner.z * 15.0) / 15.0 - corner.z)
+	var shift := _at.basis.inverse() * snap
+	shift.y = 0.0
+	for i in nx:
+		for j in nz:
+			var c := Vector3((i + 0.5) * pad.x / nx - pad.x * 0.5, 0.0, (j + 0.5) * pad.z / nz - pad.z * 0.5) + shift
+			var tone := Res.vary(Color(0.6, 0.53, 0.4), 0.025, rng)
+			_m(Res.box(Vector3(pad.x / nx - 0.012, 0.016, pad.z / nz - 0.012)), "tactile", c + Vector3(0, 0.038, 0), tone, Vector3.ZERO, false, true)
+
+
+func _make_buildout(ex: Variant) -> void:
+	# a kerb build-out across a main street's parking lane at the end of
+	# a run of bays (TownGen._buildouts): the pavement brought out to
+	# the lane's line and kerbed on its three sides (`ex.z` says which
+	# way, in its frame, the road lies), and in it the street tree's pit
+	# under a cast-iron grate of bars
+	var bo: Vector3 = ex
+	_m(Res.box(Vector3(bo.x, 0.12, bo.y)), "pavement", Vector3(0, 0.06, 0), null, Vector3.ZERO, false, true)
+	_m(Res.box(Vector3(bo.x, 0.17, 0.18)), "curbstone", Vector3(0, 0.085, bo.z * (bo.y * 0.5 - 0.09)), null, Vector3.ZERO, false, true)
+	for x: float in [-1.0, 1.0]:
+		_m(Res.box(Vector3(0.18, 0.17, bo.y - 0.18)), "curbstone", Vector3(x * (bo.x * 0.5 - 0.09), 0.085, -bo.z * 0.09), null, Vector3.ZERO, false, true)
+	_m(Res.box(Vector3(1.0, 0.01, 1.0)), "earth", Vector3(0, 0.118, 0), Color(0.16, 0.12, 0.08), Vector3.ZERO, false)
+	var iron := Color(0.14, 0.13, 0.12)
+	for e: float in [-0.48, 0.48]:
+		_m(Res.box(Vector3(1.0, 0.025, 0.05)), "steel", Vector3(0, 0.125, e), iron, Vector3.ZERO, false)
+		_m(Res.box(Vector3(0.05, 0.025, 1.0)), "steel", Vector3(e, 0.125, 0), iron, Vector3.ZERO, false)
+	for i in 7:
+		var z := -0.36 + i * 0.12
+		if absf(z) < 0.2:
+			for x: float in [-0.3, 0.3]:
+				_m(Res.box(Vector3(0.26, 0.02, 0.035)), "steel", Vector3(x, 0.124, z), iron, Vector3.ZERO, false)
+		else:
+			_m(Res.box(Vector3(0.9, 0.02, 0.035)), "steel", Vector3(0, 0.124, z), iron, Vector3.ZERO, false)
+
+
+func _make_lamp(h: Node3D, ex: Variant) -> void:
+	# a street lamp (BuildingKerbside): a village's on a wooden pole, or a
+	# town's steel column; its lens glows where its head hangs
+	var lk := BuildingKit.baked(_bake, rng, _at)
+	if ex == 1:
+		BuildingKerbside.pole_lamp(lk)
+		_lens(h, Vector3(0.36, 0.04, 0.36), Vector3(1.0, 5.33, 0))
+	else:
+		BuildingKerbside.column(lk)
+		_lens(h, Vector3(0.52, 0.04, 0.24), Vector3(1.44, 6.05, 0))
+
+
+func _make_fountain(h: Node3D) -> void:
+	# the square's fountain (BuildingStreet), its water drawn on its own
+	BuildingStreet.fountain(BuildingKit.baked(_bake, rng, _at))
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color(0.1, 0.18, 0.19)
+	water.roughness = 0.05
+	water.metallic_specular = 0.9
+	Res.mi(h, Res.cyl(2.25, 2.25, 0.04, 24), water, Vector3(0, 0.44, 0), Vector3.ZERO, false)
+	Res.mi(h, Res.cyl(0.92, 0.92, 0.03, 20), water, Vector3(0, 1.88, 0), Vector3.ZERO, false)
+	Res.mi(h, Res.cyl(0.46, 0.46, 0.03, 16), water, Vector3(0, 2.68, 0), Vector3.ZERO, false)
+
+
+func _make_garden(ex: Variant) -> void:
+	var g: Vector3 = ex
+	_m(Res.box(Vector3(g.x, 0.05, g.z)), "earth", Vector3(0, 0.025, 0), null, Vector3.ZERO, false)
+	var rows := maxi(1, int(g.z / 0.75))
+	var per := maxi(1, int(g.x / 0.55))
+	var leaf: Color = [Color(0.3, 0.5, 0.2), Color(0.42, 0.55, 0.22), Color(0.25, 0.42, 0.25)][rng.randi() % 3]
+	for r in rows:
+		for k in per:
+			if rng.randf() < 0.85:
+				_leaf(rng.randf_range(0.15, 0.24), Vector3(-g.x * 0.5 + (k + 0.5) * g.x / per, 0.13, -g.z * 0.5 + (r + 0.5) * g.z / rows), leaf, false)
+
+
+func _make_yard_item(kind: String, ex: Variant) -> void:
+	# what people keep round their houses (BuildingYards)
+	var yk := BuildingKit.baked(_bake, rng, _at)
+	match kind:
+		"bins":
+			BuildingYards.bins(yk, int(ex) / 10, BuildingYards.BIN_COLS[int(ex) % 10 % BuildingYards.BIN_COLS.size()])
+		"pots":
+			BuildingYards.pots(yk, int(ex), rng)
+		"woodpile":
+			BuildingYards.woodpile(yk, float(ex), rng)
+		"garden_set":
+			BuildingYards.garden_set(yk, rng, int(ex) == 1)
+		"kennel":
+			BuildingYards.kennel(yk, [Color(0.45, 0.32, 0.2), Color(0.25, 0.35, 0.25), Color(0.6, 0.55, 0.45)][rng.randi() % 3])
+		"bike":
+			BuildingYards.bicycle(yk, BuildingYards.BIKE_COLS[int(ex) % BuildingYards.BIKE_COLS.size()])
+		"graves":
+			BuildingYards.graves(yk, int(ex), rng)
+		"shed":
+			BuildingYards.shed(yk, BuildingYards.SHEDS[int(ex) % BuildingYards.SHEDS.size()], rng)
+		"trampoline":
+			BuildingYards.trampoline(yk, BuildingYards.PADS[int(ex) % BuildingYards.PADS.size()])
+
+
+func _make_street_item(kind: String, ex: Variant) -> void:
+	# the street's furniture beyond its lamps and poles (BuildingStreet)
+	var sk := BuildingKit.baked(_bake, rng, _at)
+	match kind:
+		"traffic_light":
+			BuildingStreet.traffic_light(sk, float(ex), rng)
+		"phone_box":
+			BuildingStreet.phone_box(sk, [Color(0.7, 0.1, 0.08), Color(0.22, 0.3, 0.24), Color(0.42, 0.44, 0.46)][int(ex) % 3], rng)
+		"post_box":
+			BuildingStreet.post_box(sk)
+		"ad_column":
+			BuildingStreet.ad_column(sk, rng)
+		"hoarding":
+			BuildingStreet.hoarding(sk, float(ex), rng)
+		"street_name":
+			BuildingStreet.street_name(sk, rng)
+		"belongings":
+			BuildingStreet.belongings(sk, rng)
+
+
+func _make_farm_item(kind: String, ex: Variant) -> void:
+	# a farmyard's kit (BuildingFarm)
+	var fk := BuildingKit.baked(_bake, rng, _at)
+	match kind:
+		"trough":
+			BuildingFarm.trough(fk, rng)
+		"plough":
+			BuildingFarm.plough(fk, rng)
+		"harrow":
+			BuildingFarm.harrow(fk, rng)
+		"churn_stand":
+			BuildingFarm.churn_stand(fk, rng)
+		"hen_house":
+			BuildingFarm.hen_house(fk, rng)
+		"barrow":
+			BuildingFarm.barrow(fk, int(ex) if ex != null else 0)
+
+
+func _make_lot_pave(ex: Variant) -> void:
+	var lp: Vector3 = ex
+	_m(Res.box(Vector3(lp.x, 0.04, lp.z)), "asphalt", Vector3(0, 0.025, 0), null, Vector3.ZERO, false, true)
+	var slots := int(lp.x / 2.6)
+	for i in slots + 1:
+		var x := -lp.x * 0.5 + i * 2.6 + (lp.x - slots * 2.6) * 0.5
+		_m(Res.box(Vector3(0.08, 0.005, 4.6)), "road_paint", Vector3(x, 0.05, lp.y * 2.6), Color(0.94, 0.94, 0.9), Vector3.ZERO, false, true)
+	# kerbed on its three open sides; the side on the street is the way in
+	for side: float in [-1.0, 1.0]:
+		_m(Res.box(Vector3(0.15, 0.12, lp.z)), "curbstone", Vector3(side * (lp.x * 0.5 - 0.075), 0.06, 0), null, Vector3.ZERO, false, true)
+	_m(Res.box(Vector3(lp.x, 0.12, 0.15)), "curbstone", Vector3(0, 0.06, lp.y * (lp.z * 0.5 - 0.075)), null, Vector3.ZERO, false, true)
 
 
 func _bench(o: Vector3) -> void:

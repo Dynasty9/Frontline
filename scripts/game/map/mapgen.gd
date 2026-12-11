@@ -859,7 +859,7 @@ func scenario(sname: String) -> void:
 				_crew(st, a if int(row[i][1]) == 0 else b)
 			_trench_line(Vector3(-18, 0, 16), Vector3(18, 0, 16), 0, false)
 			for i in 4:
-				var sp := world.trench_mount_spot(Vector3(-13.5 + i * 9.0, 0, 16), PI)
+				var sp := TrenchSpots.trench_mount_spot(world, Vector3(-13.5 + i * 9.0, 0, 16), PI)
 				if sp.is_empty():
 					continue
 				var bay := _spawn(["mg_nest", "hmg_nest"][i % 2], sp.pos, float(sp.yaw), 0 if i < 2 else 1, {"built": true, "variant": 1})
@@ -968,7 +968,7 @@ func scenario(sname: String) -> void:
 			_trench_line(Vector3(-12, 0, -28), Vector3(-12, 0, -52), 1, false)
 			_trench_line(Vector3(12, 0, -28), Vector3(12, 0, -52), 1, false)
 			# a gun bay in the front line, and a sandbagged .50 behind it
-			var bay2 := world.trench_mount_spot(Vector3(-22, 0, -28), PI)
+			var bay2 := TrenchSpots.trench_mount_spot(world, Vector3(-22, 0, -28), PI)
 			if not bay2.is_empty():
 				_spawn("mg_nest", bay2.pos, float(bay2.yaw), 1, {"variant": 1})
 			_spawn("hmg_nest", Vector3(24, 0, -33), PI, 1)

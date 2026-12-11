@@ -7,9 +7,9 @@ extends RefCounted
 ## streets, yards and woods where she can't put down - but she hangs there, a
 ## still target, until the last man is off.
 ##
-## The helicopter flies the phases (Vehicle._lift_tick: 8 in to the hover, 9
-## men on the ropes, 10 ropes coming in); this holds the order and works the
-## ropes. How the ropes look is FastRopeView.
+## The helicopter flies the phases (TroopLift: TO_ROPES in to the hover,
+## ROPING men on the ropes, ROPES_IN the ropes coming in); this holds the
+## order and works the ropes. How the ropes look is FastRopeView.
 
 const AGL := 12.0  # the hover the ropes go out from, skids above the ground
 const SLIDE := 5.5  # how fast a man comes down the rope (m/s)
@@ -46,14 +46,14 @@ func can_rope() -> bool:
 ## they attack that from the foot of the ropes.
 func order(p: Vector3, assault_to := Vector3.INF) -> void:
 	var v := _v
-	if not can_rope() or v.lift_phase in [9, 10]:
+	if not can_rope() or v.troop_lift.roping():
 		return
 	dest = v.world.nav.nearest_walkable(Vector3(p.x, 0.0, p.z))
 	assault = assault_to
 	_at = dest
 	v.sling_target = null
 	v.lift_dest = Vector3.INF
-	v.lift_phase = 8 if (v.position.y - v.world.ground_y(v.position)) > 3.0 else 1
+	v.lift_phase = TroopLift.Phase.TO_ROPES if (v.position.y - v.world.ground_y(v.position)) > 3.0 else TroopLift.Phase.CLIMB
 	v.world.stat("fast_rope_order")
 
 
@@ -74,7 +74,7 @@ func _top(i: int) -> Vector3:
 ## In the hover: the ropes are kicked out of both doors.
 func ropes_out() -> void:
 	var v := _v
-	v.lift_phase = 9
+	v.lift_phase = TroopLift.Phase.ROPING
 	v.ropes = 2
 	_t = RIG
 	_home = false
@@ -91,11 +91,11 @@ func ropes_out() -> void:
 func wave_off() -> void:
 	var v := _v
 	dest = Vector3.INF
-	if v.lift_phase == 8:
-		v.lift_phase = 7
+	if v.lift_phase == TroopLift.Phase.TO_ROPES:
+		v.lift_phase = TroopLift.Phase.HOLD
 		v._flight_hold = v.position
-	elif v.lift_phase == 9:
-		v.lift_phase = 10
+	elif v.lift_phase == TroopLift.Phase.ROPING:
+		v.lift_phase = TroopLift.Phase.ROPES_IN
 		_t = RIG
 		_home = false
 		v.world.stat("fast_rope_waved_off")
@@ -105,7 +105,7 @@ func wave_off() -> void:
 ## then, the last of them down, the ropes come in and she's free.
 func work(dt: float) -> void:
 	var v := _v
-	if v.lift_phase == 9:
+	if v.lift_phase == TroopLift.Phase.ROPING:
 		_t -= dt
 		if _t <= 0.0:
 			_t = GAP
@@ -127,7 +127,7 @@ func work(dt: float) -> void:
 			for s: Variant in v.passengers.duplicate():
 				if not is_instance_valid(s) or s.gone or s.life != Soldier.Life.HIDDEN:
 					v.passengers.erase(s)
-			v.lift_phase = 10
+			v.lift_phase = TroopLift.Phase.ROPES_IN
 			_t = RIG
 			_home = true
 			dest = Vector3.INF
@@ -143,16 +143,16 @@ func work(dt: float) -> void:
 	if _t > 0.0:
 		return
 	if v.lift_dest != Vector3.INF:
-		v.lift_phase = 2
+		v.lift_phase = TroopLift.Phase.CRUISE
 	elif _home:
-		v.lift_phase = 1
-		var home := v.heli_home if v.heli_home and not v.heli_home.gone and v.heli_home.team == v.team else null
-		if home and Defs.flat(home.position - v.position).length() > 20.0:
+		v.lift_phase = TroopLift.Phase.CLIMB
+		var home := v.troop_lift.home_pad()
+		if home:
 			v.lift_dest = v._landing_spot(home.position)
-			v.lift_phase = 2
+			v.lift_phase = TroopLift.Phase.CRUISE
 	else:
 		v._flight_hold = v.position
-		v.lift_phase = 7
+		v.lift_phase = TroopLift.Phase.HOLD
 
 
 ## The men on the ropes come down under the doors, braking for the ground. A

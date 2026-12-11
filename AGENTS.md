@@ -20,7 +20,8 @@ scripts/game/                  the game itself, one folder per part of it (a new
   soldiers/                    the soldier (soldier*.gd: simulation, behaviour tree soldier_brain.gd, procedural model), squads
                                (squad_brain.gd: drills, morale; tactics.gd), rigs, mocap, ragdolls, personality, veterancy
   vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
-  structures/                  structure.gd and its views; building_*.gd shared building construction: BuildingKit, materials, walls,
+  structures/                  structure.gd and its views; models/ what each kind looks like (StructureModels maps kind to builder);
+                               building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
   ai/                          commander_ai.gd the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
