@@ -4223,6 +4223,7 @@ func _ford_model(rng: RandomNumberGenerator) -> void:
 	for i in xfs.size():
 		mm.set_instance_transform(i, xfs[i])
 		mm.set_instance_color(i, cols[i])
+	mm.custom_aabb = Structure.bounds_of(mm.mesh, xfs)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	var mat := StandardMaterial3D.new()
@@ -7360,6 +7361,17 @@ var _pick_model := AABB()
 var _pick_scaffold := AABB()
 
 
+## What `mesh` placed at each of `xfs` covers (a MultiMesh's custom_aabb,
+## worked out here rather than asked of the renderer).
+static func bounds_of(mesh: Mesh, xfs: Array[Transform3D]) -> AABB:
+	var box := mesh.get_aabb()
+	var out := AABB()
+	for i in xfs.size():
+		var a := xfs[i] * box
+		out = a if i == 0 else out.merge(a)
+	return out
+
+
 ## The bounds of the meshes shown under `n`, in the frame `xf` maps n's into:
 ## decals, labels and particles don't count (a decal's box is the volume it
 ## projects through, far bigger than the mark it leaves).
@@ -7370,7 +7382,11 @@ static func _drawn_box(n: Node, xf: Transform3D) -> AABB:
 			continue
 		var cx: Transform3D = xf * (c as Node3D).transform
 		if c is MeshInstance3D or c is MultiMeshInstance3D:
-			var a := cx * (c as VisualInstance3D).get_aabb()
+			# (a MultiMesh's own bounds are asked of the renderer, a wait on the
+			# render thread: on the MacBook 23-30 ms a hover over a sandbag wall
+			# going up. The ones built here say theirs: custom_aabb.)
+			var mm: MultiMesh = (c as MultiMeshInstance3D).multimesh if c is MultiMeshInstance3D else null
+			var a := cx * (mm.custom_aabb if mm != null and mm.custom_aabb.size != Vector3.ZERO else (c as VisualInstance3D).get_aabb())
 			if a.size != Vector3.ZERO:
 				out = a if out.size == Vector3.ZERO else out.merge(a)
 		var sub := _drawn_box(c, cx)
@@ -8712,6 +8728,7 @@ func _bag_walls(list: Array, rng: RandomNumberGenerator, parent: Node3D = null) 
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
 		mm.set_instance_color(i, cols[i])
+	mm.custom_aabb = Structure.bounds_of(mm.mesh, xf)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = Mats.get_mat("bag")
