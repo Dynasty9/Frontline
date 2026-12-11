@@ -615,7 +615,7 @@ func info() -> Dictionary:
 			kills += 1
 	return {"key": key, "title": String(def.get("title", key)), "op": String(def.get("op", "")), "side": side, "over": over, "end": end_text,
 		"el": world.time - start_t, "left": (deadline - world.time) if deadline > 0.0 else -1.0, "objs": ol, "sup": support,
-		"focus": focus if focus != Vector3.INF else null, "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}.merged(content.info(self))
+		"focus": focus if focus != Vector3.INF else (null as Variant), "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}.merged(content.info(self))
 
 
 func _prog_text(o: Dictionary) -> String:

@@ -296,8 +296,10 @@ func test_shared_building_construction_keeps_openings_open_shapes_shared() -> vo
 		gw.free()
 
 	# Shared shapes: windows of one size share one frame mesh.
-	check(BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7) == BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7), "window frames are cached")
-	check(BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled") == BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled"), "door leaves are cached")
+	var frame := BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7)
+	check(BuildingOpenings.frame_shape(1.3, 1.0, 1, 0.7) == frame, "window frames are cached")
+	var leaf := BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled")
+	check(BuildingOpenings.leaf_shape(Vector2(0.88, 2.06), "panelled") == leaf, "door leaves are cached")
 
 	# Materials: each house material has a surface, and house walls dress in it.
 	for ci in 5:
