@@ -12,6 +12,16 @@ var _rain_snd: AudioStreamPlayer
 
 ## `deform`: the ground's deformation layers (splashes land on dug ground).
 func _init(deform: Texture2DArray) -> void:
+	_make_rain()
+	_make_splashes(deform)
+	if Sfx.enabled:
+		_rain_snd = Sfx.make_ambience("rain", -11.0)
+		add_child(_rain_snd)
+
+
+
+## The falling rain round the camera.
+func _make_rain() -> void:
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(55, 1, 55)
@@ -42,6 +52,10 @@ func _init(deform: Texture2DArray) -> void:
 		rain.amount = int(rain.amount * 0.35)  # (CPU particles in the browser: see Vfx.part)
 	_rain = Vfx.part(rain)
 	add_child(_rain)
+
+
+## The splashes on the ground the camera looks at.
+func _make_splashes(deform: Texture2DArray) -> void:
 	var sp := ParticleProcessMaterial.new()
 	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	sp.emission_box_extents = Vector3(40, 0.02, 40)
@@ -73,10 +87,6 @@ func _init(deform: Texture2DArray) -> void:
 		splash.amount = int(splash.amount * 0.35)
 	_splash = Vfx.part(splash)
 	add_child(_splash)
-	if Sfx.enabled:
-		_rain_snd = Sfx.make_ambience("rain", -11.0)
-		add_child(_rain_snd)
-
 
 ## Keeps the rain over the camera and the splashes round what it looks at.
 func follow(world: World) -> void:
