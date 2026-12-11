@@ -408,7 +408,7 @@ static func _grating(size: Vector2, depth: float) -> ArrayMesh:
 	var arrays := st.commit_to_arrays()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	_gratings[key] = mesh
 	return mesh
 

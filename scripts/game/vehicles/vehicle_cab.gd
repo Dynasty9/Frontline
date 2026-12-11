@@ -152,7 +152,7 @@ static func _rolled(s: Vector3, b: float) -> BevelMesh:
 	var m := BevelMesh.new()
 	m.size = s
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
+	MeshArrays.keep_arrays(m, arrays)
 	_rolls[key] = m
 	return m
 

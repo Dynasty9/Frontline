@@ -472,7 +472,7 @@ func _tally_view(k: String, ms: float, t: float) -> void:
 		a[2] = int(a[2]) + 1
 
 
-## Mats.readbacks (by its file: this compiles before the game's classes do).
+## MeshArrays.readbacks (by its file: this compiles before the game's classes do).
 static var _mats: GDScript = null
 
 

@@ -227,7 +227,7 @@ static func _hardware(width: float, t: float, s: float, pads: bool, side: float)
 	for e: float in edges:
 		tool.append_from(pin, 0, Transform3D(Basis(Vector3.FORWARD, e * PI / 2), Vector3(e * (width * 0.47 + minf(0.012, width * 0.025)), t * 0.06, -s * 0.47)))
 	tool.append_from(_horn(Vector3(0, t * 0.38, 0), PackedVector2Array([Vector2(minf(0.036, width * 0.065), s * 0.27), Vector2(minf(0.014, width * 0.025), s * 0.11)]), t * 0.8), 0, Transform3D.IDENTITY)
-	return Mats.commit(tool)
+	return MeshArrays.commit(tool)
 
 
 ## Faces a box in _solid can leave out, buried in what it stands against.

@@ -947,7 +947,7 @@ func _paving_mesh(box: Mesh, local: Transform3D, lowered := Vector2.INF, rows :=
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 
@@ -978,7 +978,7 @@ func _worn_paint(size: Vector3, local: Transform3D, col: Color, wear: Callable, 
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var worn := ArrayMesh.new()
 	worn.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(worn, arrays)
+	MeshArrays.keep_arrays(worn, arrays)
 	_bake.part(worn, Mats.vc_variant(Mats.paving("road_paint")), local, null, false, _at)
 
 
@@ -1022,7 +1022,7 @@ func _stain(c: Vector3, radius: Vector2, strength: float) -> void:
 	arrays[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	_bake.part(mesh, Mats.paving("oil"), Transform3D(Basis.IDENTITY, c), null, false, _at)
 
 

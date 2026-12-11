@@ -366,7 +366,7 @@ static func _lump() -> ArrayMesh:
 	for i: Variant in faces:
 		st.add_index(i)
 	st.generate_normals()
-	return Mats.commit(st)
+	return MeshArrays.commit(st)
 
 
 ## A unit box with its corners knocked off unevenly.
@@ -393,7 +393,7 @@ static func _block() -> ArrayMesh:
 		for p: Vector3 in [a, d, b, a, e, d]:
 			st.set_normal(n)
 			st.add_vertex(p)
-	return Mats.commit(st)
+	return MeshArrays.commit(st)
 
 
 const SHADER := """
