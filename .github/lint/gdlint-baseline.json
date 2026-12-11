@@ -28,8 +28,8 @@
     "unparsed": 1
   },
   "scripts/game/structures/structure.gd": {
-    "function-argument-name": 14,
-    "function-variable-name": 24
+    "function-argument-name": 9,
+    "function-variable-name": 21
   },
   "scripts/game/vehicles/vm_plane.gd": {
     "unparsed": 1
@@ -56,6 +56,9 @@
     "unparsed": 1
   },
   "tests/unit/wet_lights.gd": {
+    "unparsed": 1
+  },
+  "tools/showcase/building-surfaces.gd": {
     "unparsed": 1
   }
 }
