@@ -4452,7 +4452,7 @@ func _build_model() -> void:
 				var hmat := BuildingMaterials.house(hci)
 				var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
 				made = BuildingMaterials.value(hmat, "finish", "")
-				brick = Mats.COMMON_BRICK if made == "render" else hcol
+				brick = MaterialPresets.COMMON_BRICK if made == "render" else hcol
 				face = hcol if made == "render" else (null as Variant)
 			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
 		StructureKind.FLOOR:

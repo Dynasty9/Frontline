@@ -17,7 +17,7 @@ func test_house_glass_shows_a_room_behind_it() -> void:
 	check(Mats.get_mat("window_lit").get_shader_parameter("interior_rooms") == true, "lit glass shows its lamp-lit room")
 	check(Mats.get_mat("armor_glass").get_shader_parameter("interior_rooms") != true, "a vehicle's ballistic glass has no room behind it")
 	check(Mats.get_mat("glass_blind").get_shader_parameter("interior_rooms") != true, "closed blind glass keeps its slats, not an interior room")
-	check(Mats.get_mat("glass_blind").get_shader_parameter("pattern") == Mats.WOOD, "blind glass retains its slat pattern")
+	check(Mats.get_mat("glass_blind").get_shader_parameter("pattern") == MaterialPresets.WOOD, "blind glass retains its slat pattern")
 	# the painted rooms: a picture of 16 rooms by day over the same by night,
 	# given to house glass, drawn on desktops (the browser has no texture to spare)
 	var atlas := load(WindowRooms.ATLAS) as Texture2D
