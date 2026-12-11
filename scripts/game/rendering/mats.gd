@@ -1408,6 +1408,7 @@ static func _flat(mesh: Mesh, si: int) -> Array:
 	if own.has(si):
 		return own[si]
 	var arr := _arrays(mesh, si)
+	mark("arrays")
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var c: Variant = arr[Mesh.ARRAY_COLOR]
@@ -2180,9 +2181,9 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 			_note_readback(mesh, si)
 		return mesh.surface_get_arrays(si)
 	var src: Array = mesh.get_meta(&"src")
-	mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 	var out := src.duplicate()
 	if mesh.has_meta(&"stored"):
+		mesh.remove_meta(&"src")  # (flattened once, and kept: see _flat)
 		mesh.remove_meta(&"stored")
 		return out  # (its normals and colours made as the renderer keeps them: see keep_arrays)
 	if src[Mesh.ARRAY_NORMAL] != null:
@@ -2199,6 +2200,8 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 				last_n = sv
 				stored_n = stored_normal(sv)
 			pn[i] = stored_n
+			if i & 2047 == 2047:
+				breathe()  # (a big part first merged in a slice: SlicedBuild)
 		out[Mesh.ARRAY_NORMAL] = pn
 	if src[Mesh.ARRAY_COLOR] != null:
 		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
@@ -2212,7 +2215,12 @@ static func _arrays(mesh: Mesh, si: int) -> Array:
 				last_c = c
 				stored_c = stored_color(c)
 			pc[i] = stored_c
+			if i & 2047 == 2047:
+				breathe()
 		out[Mesh.ARRAY_COLOR] = pc
+	# (flattened once, and kept: see _flat; let go of only now, as the main
+	# thread may merge the same part while a slice hands back above)
+	mesh.remove_meta(&"src")
 	return out
 
 
