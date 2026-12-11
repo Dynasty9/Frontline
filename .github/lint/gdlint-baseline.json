@@ -10,7 +10,10 @@
     "function-variable-name": 13
   },
   "scripts/game/structures/structure.gd": {
-    "function-argument-name": 14,
-    "function-variable-name": 24
+    "function-argument-name": 9,
+    "function-variable-name": 21
+  },
+  "tools/showcase/building-surfaces.gd": {
+    "unparsed": 1
   }
 }

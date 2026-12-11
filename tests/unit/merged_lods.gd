@@ -30,7 +30,7 @@ func _levels(mesh: ArrayMesh, si: int) -> Array:
 func test_a_merged_tree_has_levels_for_its_bark_and_crown() -> void:
 	var kept := Mats.keep_flat
 	Mats.keep_flat = true
-	var tree: Node3D = Structure._tree_shape(0, false, false, 5)
+	var tree: Node3D = TreeModels._tree_shape(0, false, false, 5)
 	Mats.keep_flat = kept
 	var surfaces := 0
 	for c in tree.get_children():
@@ -47,7 +47,7 @@ func test_a_merged_tree_has_levels_for_its_bark_and_crown() -> void:
 func test_levels_survive_a_second_merge() -> void:
 	var kept := Mats.keep_flat
 	Mats.keep_flat = true
-	var tree: Node3D = Structure._tree_shape(0, true, false, 7)
+	var tree: Node3D = TreeModels._tree_shape(0, true, false, 7)
 	var block := Node3D.new()
 	for x: float in [0.0, 20.0]:
 		for c in tree.get_children():

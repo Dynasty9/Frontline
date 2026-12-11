@@ -693,7 +693,7 @@ func _boxes(st: Structure) -> Array:
 			return out
 		StructureKind.TREE:
 			if not st.burnt:
-				# the crown, as Structure.tree_model grows it: a fir's cone in two
+				# the crown, as TreeModels.tree_model grows it: a fir's cone in two
 				# tiers, a field tree's broad dome, an orchard tree's small one
 				var v := st.variant & 15
 				if v == 2 or (v != 1 and (st.eid * 2654435761) % 100 < 34):
