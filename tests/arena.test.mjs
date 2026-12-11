@@ -111,7 +111,7 @@ test("a bot plays a battle against the built-in AI through the runner, faster th
   // kept as its orders, it plays again exactly: every soldier and vehicle as recorded at every checkpoint
   const head = JSON.parse(fs.readFileSync(r.orders, "utf8").split("\n")[0]);
   assert.deepEqual(head.names, ["House AI (recruit)", "Starter"], "the orders say who played each side");
-  const again = execFileSync(process.env.GODOT || "godot", ["--headless", "--fixed-fps", "30", "--path", ROOT, "--", `--play-orders=${r.orders}`, `--check-replay=${path.join(dir, "replay")}`], { encoding: "utf8", timeout: 240_000 });
+  const again = execFileSync(process.env.GODOT || "godot", ["--headless", "--render-thread", "safe", "--fixed-fps", "30", "--path", ROOT, "--", `--play-orders=${r.orders}`, `--check-replay=${path.join(dir, "replay")}`], { encoding: "utf8", timeout: 240_000 });
   assert.match(again, /ORDERFEED done checkpoints=\d+ diverged_at=never orders_given=(\d+)\/\1/, again.split("\n").filter((l) => l.includes("ORDERFEED")).join("\n"));
   fs.rmSync(dir, { recursive: true, force: true });
 });

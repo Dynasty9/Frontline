@@ -551,9 +551,11 @@ func _ready() -> void:
 		layer.add_child(menu)
 		# the rest of the game compiles while the title plays, and then a
 		# battle's simulation is started, ready for when one is (not in a
-		# test run unless it asks: --prewarm)
-		GameScripts.compile_in_background()
+		# test run unless it asks: --prewarm; a test's battle loads them at
+		# once anyway, and the engine keeps ~140 of a background load's
+		# objects to the end, reported as leaked at every test's exit)
 		if args.is_empty() or args.has("prewarm"):
+			GameScripts.compile_in_background()
 			LocalServer.want_standby()
 			_warm_view = DisplayServer.get_name() != "headless"
 	# --menu-cursor=X,Y: hold the cursor there, the map leaning after it (fractions of the screen; screenshots)
