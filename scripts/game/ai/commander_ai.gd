@@ -12,10 +12,8 @@ var think_t := 4.0
 var attack_target: Structure = null
 var roles := {}  # sid -> {"role": String, "t": float}
 var last_wave_t := 0.0
-var expand_t := 150.0
 var ambush_t := 160.0
 var defense_t := 0.0
-var obstacle_t := 240.0
 var next_vehicle := ""
 var _back_t := 0.0
 var _recon_t := 150.0
@@ -43,6 +41,9 @@ var outpost_gap := 15.0  # s between sending squads forward to the ground betwee
 var expand_mult := 1.0  # the wait before the next FOB, against a regular's
 var _fire_t := 0.0
 var _adapt_t := 300.0
+## What it does with its engineers: building the bases, and the bridges.
+var economy: CommanderEconomy
+var bridges: CommanderBridges
 
 
 func _init(w: World, t: int) -> void:
@@ -53,6 +54,8 @@ func _init(w: World, t: int) -> void:
 	think_t = 3.0 + t
 	level = Defs.ai_level_of(w.settings, t)
 	_apply_skill(float(Defs.AI_LEVELS[level].skill))
+	economy = CommanderEconomy.new(self)
+	bridges = CommanderBridges.new(self)
 
 
 ## Shapes the commander from its skill (0 recruit, 1 regular, 2 veteran),
@@ -143,11 +146,11 @@ func tick(dt: float) -> void:
 	_illuminate(sqs)
 	_recon()
 	_paradrop()
-	_bridges(sqs)
+	bridges.tick(sqs)
 	var aim := _pick_target()
 	if aim:
-		_cross_river(sqs, aim.zone_c if aim.skind == StructureKind.TOWN else aim.position)
-	_economy(sqs)
+		bridges.cross_river(sqs, aim.zone_c if aim.skind == StructureKind.TOWN else aim.position)
+	economy.tick(sqs)
 	_production(sqs)
 	_military(sqs)
 	_ping_roles()
@@ -362,7 +365,7 @@ func _recon() -> void:
 	_recon_t = t + 20.0
 	var kinds := []
 	for k: Variant in Defs.supports_for(team):
-		if Defs.SUPPORT[k].get("recon", false) and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 200 + _fob_reserve():
+		if Defs.SUPPORT[k].get("recon", false) and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 200 + economy.fob_reserve():
 			kinds.append(k)
 	var front := _front_fob()
 	if kinds.is_empty() or front == null:
@@ -407,7 +410,7 @@ func _paradrop() -> void:
 	_para_t = t + 15.0
 	var kind := ""
 	for k: Variant in Defs.supports_for(team):
-		if Defs.SUPPORT[k].has("drop") and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 120 + _fob_reserve():
+		if Defs.SUPPORT[k].has("drop") and world.rules.support_left(team, k) <= 0.0 and world.rules.supply_total(team) >= int(Defs.SUPPORT[k].cost) + 120 + economy.fob_reserve():
 			kind = k
 			break
 	var hq: Structure = world.rules.depots[team]
@@ -715,230 +718,11 @@ func _my_structs(kind := "", built_only := false) -> Array:
 	return out
 
 
-## How near our bases a bridge has to be (and nearer ours than the enemy's:
-## on our side of the map) for us to look after it: blow it in the enemy's
-## face, mend it when it's ours to use again.
-const BRIDGE_WATCH := 500.0
-## Seen this near a bridge, on the far side from us, the enemy is coming over it.
-const BRIDGE_THREAT := 120.0
-## A fallen bridge is mended once no enemy has been seen this near it for this long.
-const BRIDGE_QUIET := 30.0
-## When each fallen bridge near us last had the enemy about it (eid -> time).
-var _bridge_hot := {}
-## When engineers were last sent to rig a bridge: a team called away to the
-## base's work isn't sent straight back out.
-var _bridge_rig_t := -1e9
-## Seconds between sending engineers out to rig bridges.
-const BRIDGE_RIG_GAP := 120.0
-
-
-## Engineers sent to blow a bridge (Squad.order_demolish), still at it.
-func _blowing(sq: Squad) -> bool:
-	var st := sq.build_target as Structure
-	return st != null and st.skind == StructureKind.BRIDGE and st.can_demolish()
-
-
-## The bridges on our side of the map, near our bases, as a commander holding
-## a river line uses them. Once the base is up (a barracks built) and there
-## are engineers to spare from it, they rig each in turn to blow (one team at
-## a time, two minutes apart) and leave the charges held, a reserved demolition: the work takes them
-## half a minute and more, too long to start with the enemy already in rifle
-## range. When the enemy comes at a rigged bridge from the far side (his
-## armour, or a few of his men, seen close by) it's fired, unless our own men
-## are still on it. One the enemy's coming at that isn't rigged yet is blown
-## outright if engineers are free. One that's down, with no enemy about it for
-## a while, is mended, so our own side can use it again.
-func _bridges(sqs: Array) -> void:
-	if skill < 0.5:
-		return  # (a green commander doesn't think of it)
-	var engs := []
-	for sq: Variant in sqs:
-		if _is_engineer_squad(sq) and sq.alive_members().size() >= 2:
-			engs.append(sq)
-	var settled := not _my_structs("barracks", true).is_empty()
-	# (engineers to spare for it: a second team to keep the base building, or
-	# nothing of the base's waiting on the one there is)
-	var spare := engs.size() >= 2
-	if not spare and not engs.is_empty():
-		spare = true
-		for st: Variant in _my_structs():
-			if st.needs_work() and st.skind != StructureKind.DEPOT:
-				spare = false
-				break
-	var rigging := false
-	for sq: Variant in engs:
-		rigging = rigging or _blowing(sq)
-	for st: Structure in world.structures:
-		if st.skind != StructureKind.BRIDGE or st.gone or st.variant == BridgeModels.QUAY or not st.built:
-			continue
-		var home := 1e9
-		var home_p := Vector3.ZERO
-		for f: Variant in world.rules.fobs(team):
-			var d := Defs.flat(f.position - st.position).length()
-			if d < home:
-				home = d
-				home_p = f.position
-		home = minf(home, _dist_from(team, st.position))
-		if home > BRIDGE_WATCH or home >= _dist_from(1 - team, st.position):
-			continue
-		var along := Basis(Vector3.UP, st.yaw) * Vector3(0, 0, 1)
-		var ours := signf(along.dot(home_p - st.position))
-		var coming := 0
-		var friends := false
-		var span := st.size.z * 0.5 + 2.0
-		for s in world.soldiers_near(st.position, BRIDGE_THREAT):
-			if s.life != Soldier.Life.ALIVE:
-				continue
-			if s.team == team:
-				friends = friends or Defs.flat(s.position - st.position).length() < span
-			elif s.team >= 0 and s.visible_to_team(team):
-				coming += 1 if signf(along.dot(s.position - st.position)) != ours else 0
-		for v in world.vehicles_near(st.position, BRIDGE_THREAT):
-			if v.gone or v.is_air():
-				continue
-			if v.team == team:
-				friends = friends or Defs.flat(v.position - st.position).length() < span
-			elif v.team >= 0 and v.visible_to_team(team):
-				coming += 3 if signf(along.dot(v.position - st.position)) != ours else 0
-		var staffed := false
-		for sq: Variant in engs:
-			if sq.build_target == st:
-				staffed = true
-		if st.can_demolish():
-			var ours_armed: bool = st.armed and st.charge_team == team
-			if coming >= 3 and ours_armed:
-				if not friends:
-					world.stat("ai_bridge_fire")
-					_cmd({"t": "detonate", "target": st.eid})
-			elif coming >= 3 and not staffed and st.fuse_t < 0.0:
-				var best := _nearest_free(engs, st.position, 200.0)
-				if best:
-					world.stat("ai_bridge_blow")
-					_cmd({"t": "demolish", "squads": [best.sid], "target": st.eid})
-			elif settled and spare and not ours_armed and not staffed and not rigging and coming == 0 \
-					and world.time - _bridge_rig_t > BRIDGE_RIG_GAP:
-				var rigger := _nearest_free(engs, st.position, BRIDGE_WATCH)
-				if rigger:
-					rigging = true
-					_bridge_rig_t = world.time
-					world.stat("ai_bridge_rig")
-					_cmd({"t": "demolish", "squads": [rigger.sid], "target": st.eid, "hold": true})
-			continue
-		if not st.wrecked:
-			continue
-		if coming > 0 or _enemy_near(st.position, BRIDGE_THREAT * 0.5):
-			_bridge_hot[st.eid] = world.time
-			continue
-		if staffed or world.time - float(_bridge_hot.get(st.eid, -1e9)) < BRIDGE_QUIET:
-			continue
-		var fixer := _nearest_free(engs, st.position, BRIDGE_WATCH)
-		if fixer:
-			world.stat("ai_bridge_mend")
-			_cmd({"t": "work", "squads": [fixer.sid], "target": st.eid})
-
-
-## When the way to the enemy was last looked at for a river in it.
-var _cross_t := -1e9
-## Seconds between those looks (a route across the map is a long search).
-const CROSS_EVERY := 30.0
-## A road round that's this much longer than the straight line is no road.
-const CROSS_DETOUR := 1.6
-
-
-## The way from our front FOB to where we mean to attack cut by a river (its
-## bridges down, or none near): his engineers throw a field bridge across at
-## the narrowest place near the FOB that heads the right way, as an army
-## brings up its bridging train for an assault crossing. One at a time, and
-## only when the base can spare the supply.
-func _cross_river(sqs: Array, goal: Vector3) -> void:
-	if skill < 0.5 or world.time - _cross_t < CROSS_EVERY or world.water == null or world.water.is_empty():
-		return
-	_cross_t = world.time
-	var cost := int(Defs.BUILDINGS.field_bridge.cost)
-	if world.rules.supply_total(team) < cost + _fob_reserve():
-		return
-	for st: Structure in world.structures:
-		if st.skind == StructureKind.BRIDGE and st.team == team and not st.built:
-			return  # (one going up already)
-	var engs := []
-	for sq: Variant in sqs:
-		if _is_engineer_squad(sq):
-			engs.append(sq)
-	var front := _front_fob()
-	if engs.is_empty() or front == null:
-		return
-	var from := world.nav.nearest_walkable(front.position, true)
-	var straight := Defs.flat(goal - from).length()
-	if straight < 150.0:
-		return
-	var route := world.nav.find_path(from, goal, true, team)
-	if not route.is_empty():
-		var length := 0.0
-		for i in route.size() - 1:
-			length += Defs.flat(route[i + 1] - route[i]).length()
-		var end_gap := Defs.flat(route[route.size() - 1] - goal).length()
-		if length < straight * CROSS_DETOUR and end_gap < 40.0:
-			return  # (there's a way)
-	# the narrowest water near the FOB, the crossing that leads most nearly
-	# towards the goal
-	var best := Vector3.INF
-	var best_yaw := 0.0
-	var best_score := INF
-	var r := 24.0
-	while r < Defs.FOB_EXPAND_RADIUS + 30.0:
-		for k in 24:
-			var p := front.position + Defs.dir_of(k * TAU / 24.0) * r
-			if world.terrain.base[world.terrain.idx_of(p)] != TerrainMap.WATER:
-				continue  # (from the deep water out: a span from the shallows runs along the bank)
-			var y := world.field_bridge_yaw(p)
-			if y == INF or world.placement_error(team, "field_bridge", p, y) != "":
-				continue
-			var sp := world.field_bridge_span(p, y)
-			var score := Defs.flat(goal - p).length() + float(sp[1]) * 2.0
-			if score < best_score:
-				best_score = score
-				best = p
-				best_yaw = y
-		r += 12.0
-	if best == Vector3.INF:
-		return
-	world.stat("ai_field_bridge")
-	_place("field_bridge", best, best_yaw, engs)
-
-
-## The nearest engineers within reach not already on a job of their own.
-func _nearest_free(engs: Array, p: Vector3, reach: float) -> Squad:
-	var best: Squad = null
-	var bd := reach
-	for sq: Squad in engs:
-		if sq.build_target != null and is_instance_valid(sq.build_target) and not sq.build_target.gone \
-				and (sq.build_target.needs_work() or _blowing(sq)):
-			continue
-		var d := Defs.flat(sq.centroid() - p).length()
-		if d < bd:
-			bd = d
-			best = sq
-	return best
-
-
 func _is_engineer_squad(sq: Squad) -> bool:
 	for m in sq.members:
 		if m.udef.get("engineer", false) and m.life == Soldier.Life.ALIVE:
 			return true
 	return false
-
-
-## What's held back for the next FOB while one is due (more bases mean more
-## supply trucks: whoever expands first pulls ahead).
-func _fob_reserve() -> int:
-	return 260 if _expansion_due() else 0
-
-
-## Time for another FOB: one more every five minutes or so, up to what the
-## map has room for.
-func _expansion_due() -> bool:
-	var n: int = world.rules.fobs(team).size()
-	return world.time > expand_t and n < 3 + int(MapDims.HALF / 128.0) and n < 2 + int(world.time / 360.0)
 
 
 func _enemy_dir() -> Vector3:
@@ -954,191 +738,6 @@ func _front_fob() -> Structure:
 			bz = z
 			best = f
 	return best
-
-
-# --- economy ----------------------------------------------------------------------
-
-func _economy(sqs: Array) -> void:
-	var r := world.rules
-	var fobs: Array = r.fobs(team)
-	if fobs.is_empty():
-		return
-	var engs := []
-	for sq in sqs:
-		if _is_engineer_squad(sq):
-			engs.append(sq)
-	var unfinished := _staff_sites(engs)
-	if engs.is_empty() or unfinished >= 2:
-		return
-	var sup: int = r.supply_total(team)  # (spending draws on every FOB: see Rules.spend)
-	var main: Structure = fobs[0]
-	var front := _front_fob()
-	var t := world.time
-	var plan := _build_plan(fobs, main, front, sup, t)
-	if _expand(fobs, sup, t, engs):
-		return
-	_carry_out(plan, sup, engs)
-
-
-## Keeps unfinished sites and damaged buildings staffed: a free engineer
-## squad goes to each one nobody is working on. Returns how many need work.
-func _staff_sites(engs: Array) -> int:
-	var unfinished := []
-	for st in _my_structs():
-		if st.needs_work() and st.skind != StructureKind.DEPOT:
-			unfinished.append(st)
-	for st: Variant in unfinished:
-		var staffed := false
-		for sq: Variant in engs:
-			if sq.build_target == st:
-				staffed = true
-		if staffed:
-			continue
-		var best: Squad = null
-		var bd := 1e9
-		for sq: Variant in engs:
-			if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
-				continue
-			var d: float = Defs.flat(sq.centroid() - st.position).length()
-			if d < bd:
-				bd = d
-				best = sq
-		if best:
-			_cmd({"t": "work", "squads": [best.sid], "target": st.eid})
-	return unfinished.size()
-
-
-## What the engineers could build next, most wanted first: [kind, the
-## structure it goes by, the nearest and farthest it may stand from it].
-func _build_plan(fobs: Array, main: Structure, front: Structure, sup: int, t: float) -> Array:
-	var plan := []
-	if _my_structs("barracks").is_empty():
-		plan.append(["barracks", main, 12.0, 30.0])
-	elif _my_structs("medic_tent").is_empty() and t > 70.0:
-		plan.append(["medic_tent", main, 10.0, 28.0])
-	elif _my_structs("factory").is_empty() and (t > 220.0 or sup > 500):
-		plan.append(["factory", main, 14.0, 36.0])
-	elif team == Defs.REBELS and _count_near(front, "tunnel", 40.0) == 0 and _my_structs("tunnel").size() < fobs.size() + 1 and t > 120.0:
-		plan.append(["tunnel", front, 10.0, 30.0])
-	elif _my_structs("research").is_empty() and t > 330.0 and sup > 300:
-		plan.append(["research", main, 12.0, 34.0])
-	elif _my_structs("helipad").is_empty() and not _my_structs("factory").is_empty() and t > 450.0 and sup > 350:
-		plan.append(["helipad", main, 14.0, 36.0])
-	var enemy_armor := false
-	for v in world.vehicles:
-		if v.team != team and v.team >= 0 and v.vkind != "truck" and v.visible_to_team(team):
-			enemy_armor = true
-	for f: Variant in fobs:
-		if _count_near(f, "sandbags", 24.0) < 4 and t > 40.0:
-			plan.append(["sandbags", f, 9.0, 20.0])
-		# chest-high walls across the front: HESCO for the Coalition, the Rebels
-		# whatever they can drag together
-		var wall := "hesco" if team == Defs.ARMY else "barricade"
-		if _count_near(f, wall, 26.0) < 3 and t > (140.0 if team == Defs.ARMY else 90.0):
-			plan.append([wall, f, 10.0, 20.0])
-		if f == front and _count_near(f, "ammo_cache", 45.0) < 1 and t > 200.0:
-			plan.append(["ammo_cache", f, 14.0, 26.0])
-		if _count_near(f, "mg_nest", 30.0) < 1 and t > 100.0:
-			plan.append(["mg_nest", f, 9.0, 18.0])
-		if _count_near(f, "trench", 34.0) < 6 and t > 110.0:
-			plan.append(["trench_line", f, 17.0, 0.0])
-		if _count_near(f, "hmg_nest", 30.0) < 1 and t > 170.0:
-			plan.append(["hmg_nest", f, 9.0, 18.0])
-		if f == front and _count_near(f, "mortar_pit", 35.0) < 1 and t > 240.0:
-			plan.append(["mortar_pit", f, 8.0, 18.0])
-		if f == front and _count_near(f, "bunker", 30.0) < 1 and t > 320.0:
-			plan.append(["bunker", f, 10.0, 22.0])
-		if enemy_armor and _count_near(f, "at_post", 35.0) < 1:
-			plan.append(["at_post", f, 10.0, 22.0])
-		if _count_near(f, "watchtower", 30.0) < 1 and t > 260.0:
-			plan.append(["watchtower", f, 8.0, 18.0])
-	# nets over the heavy weapons, so the enemy's eyes and his aircraft have
-	# to come close to find them
-	if t > 260.0:
-		for st: Variant in _my_structs("mortar_pit", true) + _my_structs("at_post", true) + _my_structs("hmg_nest", true):
-			if _count_near(st, "camo_net", 2.5) == 0:
-				plan.append(["camo_net_over", st, 0.0, 0.0])
-				break
-	if team == Defs.REBELS and front and t > 200.0 and _my_structs("tunnel").size() < 2 + maxi(0, fobs.size() - 1) and _count_near(front, "tunnel", 30.0) > 0:
-		plan.append(["tunnel", front, 45.0, 66.0])
-	if t > obstacle_t and front:
-		obstacle_t = t + rng.randf_range(80.0, 140.0)
-		plan.append([["wire", "mines", "tank_trap"][rng.randi() % 3], front, 18.0, 34.0])
-	return plan
-
-
-## Another FOB on new ground, or a dock, when it's time: true if one was put down.
-func _expand(fobs: Array, sup: int, t: float, engs: Array) -> bool:
-	if t > expand_t and sup > 300 and fobs.size() < 3 + int(MapDims.HALF / 128.0):  # (more ground, more bases)
-		var spot := _expansion_spot()
-		if spot != Vector3.INF:
-			expand_t = t + expand_mult * rng.randf_range(120.0, 200.0)
-			_place("fob", spot, Defs.yaw_of(_enemy_dir()), engs)
-			return true
-		expand_t = t + 30.0
-	if NavalAI.dock_wanted(self, sup):
-		var ds := NavalAI.dock_spot(self)
-		if not ds.is_empty():
-			_place("dock", ds[0], ds[1], engs)
-			return true
-	return false
-
-
-## Puts down the first thing on the plan that can be afforded and has room.
-func _carry_out(plan: Array, sup: int, engs: Array) -> void:
-	for p in plan:
-		if p[0] == "trench_line":
-			if sup > 150 + _fob_reserve() and _dig_line(p[1], float(p[2]), engs):
-				return
-			continue
-		if p[0] == "camo_net_over":
-			var under: Structure = p[1]
-			if sup > int(Defs.BUILDINGS.camo_net.cost) + 60 + _fob_reserve() and world.placement_error(team, "camo_net", under.position, under.yaw) == "":
-				world.stat("ai_camo_net")
-				_place("camo_net", under.position, under.yaw, engs)
-				return
-			continue
-		var def: Dictionary = Defs.BUILDINGS[p[0]]
-		if not team in def.teams or sup < int(def.cost) + 40 + _fob_reserve():
-			continue
-		var anchor: Structure = p[1]
-		if anchor == null:
-			continue
-		var pos := _find_spot(String(p[0]), anchor.position, float(p[2]), float(p[3]))
-		if pos != Vector3.INF:
-			# square to the front like everything else on the build grid
-			var yaw := TrenchNet.snap_yaw(Defs.yaw_of(_enemy_dir()))
-			_place(String(p[0]), pos, yaw, engs)
-			return
-
-
-## A zig-zag fire trench across the FOB's front, and a communication trench
-## running back from its middle.
-func _dig_line(f: Structure, dist: float, engs: Array) -> bool:
-	if f == null:
-		return false
-	var fwd := _enemy_dir()
-	var side := fwd.cross(Vector3.UP)
-	var c := f.position + fwd * (dist + rng.randf_range(-2.0, 3.0))
-	var half := rng.randf_range(13.0, 18.0)
-	var items := []
-	for it: Variant in TrenchNet.layout(c - side * half, c + side * half, true, 6.0, 9):
-		if world.placement_error(team, "trench", it[0], it[1]) == "":
-			items.append(it)
-	if items.size() < 3:
-		return false
-	var mid := TrenchNet.snap_pos(c)
-	for it: Variant in TrenchNet.layout(mid, mid - fwd * (dist - 8.0), false, 6.0, 2):
-		if world.placement_error(team, "trench", it[0], it[1]) == "":
-			items.append(it)
-	var best: Squad = null
-	for sq: Variant in engs:
-		if _blowing(sq) and engs.size() > 1:
-			continue  # (rigging a bridge: another team digs)
-		if best == null or Defs.flat(sq.centroid() - c).length() < Defs.flat(best.centroid() - c).length():
-			best = sq
-	_cmd({"t": "build_many", "kind": "trench", "items": items, "squads": [best.sid] if best else []})
-	return true
 
 
 ## Sling loads: an idle lift helicopter picks up a vehicle that's sitting
@@ -1192,93 +791,6 @@ func _air_assault(vehs: Array, objective: Vector3, dir: Vector3) -> Array:
 		_cmd({"t": "rope", "vehicles": ids, "pos": objective - dir * ROPE_SHORT, "assault": objective})
 		world.stat("ai_fast_rope")
 	return ids
-
-
-func _count_near(f: Structure, kind: String, r: float) -> int:
-	if f == null:
-		return 0
-	var n := 0
-	for st: Variant in world.structures_near(f.position, r):
-		if st.team == team and st.skind == kind:
-			n += 1
-	return n
-
-
-func _place(kind: String, pos: Vector3, yaw: float, engs: Array) -> void:
-	var best: Squad = null
-	var bd := 1e9
-	for sq: Variant in engs:
-		if sq.build_target != null and not sq.build_target.gone and (sq.build_target.needs_work() or _blowing(sq)):
-			continue
-		var d: float = Defs.flat(sq.centroid() - pos).length()
-		if d < bd:
-			bd = d
-			best = sq
-	if best == null and not engs.is_empty():
-		best = engs[0]
-	_cmd({"t": "build", "kind": kind, "pos": pos, "yaw": yaw, "squads": [best.sid] if best else []})
-
-
-func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vector3:
-	var fwd := _enemy_dir()
-	# machine guns go into the trench line when there is one: a bay facing the enemy
-	if kind in ["mg_nest", "hmg_nest"]:
-		var cands := []
-		for st: Variant in world.structures_near(center, rmax + 6.0):
-			if st.skind == StructureKind.TRENCH and st.team == team and st.built and absf(Defs.dir_of(st.yaw).dot(fwd)) < 0.5:
-				cands.append(st)
-		_shuffle(cands)
-		for st: Variant in cands:
-			var spot: Dictionary = world.trench_mount_spot(st.position, Defs.yaw_of(fwd))
-			if spot.is_empty():
-				continue
-			var taken := false
-			for o: Variant in world.structures_near(spot.pos, 9.0):
-				if o.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST]:
-					taken = true
-					break
-			if not taken and world.placement_error(team, kind, spot.pos, float(spot.yaw)) == "":
-				return spot.pos
-	for i in 20:
-		var a := rng.randf_range(-PI, PI)
-		if kind in ["sandbags", "hesco", "barricade", "ammo_cache", "mg_nest", "hmg_nest", "wire", "mines", "tank_trap", "watchtower", "trench", "bunker", "at_post"] or rmin >= 40.0:
-			a = rng.randf_range(-1.1, 1.1)
-		elif kind in ["barracks", "factory", "medic_tent", "research", "mortar_pit"]:
-			a = rng.randf_range(PI * 0.5, PI * 1.5)
-		var dir := fwd.rotated(Vector3.UP, a)
-		var p := center + dir * rng.randf_range(rmin, rmax)
-		var yaw := TrenchNet.snap_yaw(Defs.yaw_of(fwd))
-		p = TrenchNet.snap_foot(p, kind, yaw)
-		if world.placement_error(team, kind, p, yaw) == "":
-			return p
-	return Vector3.INF
-
-
-func _expansion_spot() -> Vector3:
-	var front := _front_fob()
-	if front == null:
-		return Vector3.INF
-	var fwd := _enemy_dir()
-	# a town we hold out beyond our bases gets a FOB beside it, on our side of
-	# it: its lorry has a short run, and the men holding it a base at their backs
-	for tn: Variant in world.rules.towns(team):
-		if _dist_from(team, tn.zone_c) < 110.0 or Defs.flat(tn.zone_c - front.position).dot(fwd) > 60.0:
-			continue
-		for i in 10:
-			var bdir := (-fwd).rotated(Vector3.UP, rng.randf_range(-1.2, 1.2))
-			var bp: Vector3 = tn.zone_c + bdir * rng.randf_range(tn.zone_r * 0.6, tn.zone_r + 25.0)
-			bp = Vector3(snappedf(bp.x, 0.5), 0, snappedf(bp.z, 0.5))
-			if world.placement_error(team, "fob", bp, Defs.yaw_of(fwd)) == "" and not _enemy_near(bp, 40.0):
-				world.stat("ai_town_fob")
-				return bp
-	for i in 24:
-		var dir := fwd.rotated(Vector3.UP, rng.randf_range(-0.9, 0.9))
-		var p := front.position + dir * rng.randf_range(60.0, 105.0)
-		p.x = clampf(p.x, -MapDims.HALF + 23.0, MapDims.HALF - 23.0)
-		p = Vector3(snappedf(p.x, 0.5), 0, snappedf(p.z, 0.5))
-		if world.placement_error(team, "fob", p, Defs.yaw_of(fwd)) == "" and not _enemy_near(p, 40.0):
-			return p
-	return Vector3.INF
 
 
 func _enemy_near(p: Vector3, r: float) -> bool:
@@ -1445,7 +957,7 @@ func _production(sqs: Array) -> void:
 			next_vehicle = _pick_vehicle(enemy_armor)
 		saving = int(Defs.VEHICLES[next_vehicle].cost)
 		room = int(Defs.VEHICLES[next_vehicle].cap)
-		if sup >= saving + _fob_reserve() and r.has_cap(team, room):
+		if sup >= saving + economy.fob_reserve() and r.has_cap(team, room):
 			_cmd({"t": "train", "building": factories[0].eid, "item": next_vehicle})
 			sup -= saving
 			saving = 0
@@ -1454,7 +966,7 @@ func _production(sqs: Array) -> void:
 	# a FOB further forward comes before more men, once one's due - and so
 	# does the factory (on a big map the barracks would otherwise spend every
 	# last round of supply on infantry, and no armour would ever roll out)
-	saving += _fob_reserve()
+	saving += economy.fob_reserve()
 	if factories.is_empty() and _my_structs("factory").is_empty() and world.time > 200.0:
 		saving += int(Defs.BUILDINGS.factory.cost)
 	elif NavalAI.dock_wanted(self, 9999) and world.time > 600.0:

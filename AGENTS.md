@@ -22,7 +22,8 @@ scripts/game/                  the game itself, one folder per part of it (a new
   vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
   structures/                  structure.gd and its views; building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
-  ai/                          commander_ai.gd the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
+  ai/                          commander_ai.gd the AI commander; commander_economy.gd its base building, commander_bridges.gd
+                               its bridges and river crossings; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
   nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
   map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds

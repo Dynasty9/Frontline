@@ -1170,7 +1170,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
   charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
   there in time. Both sides are told. Other soldiers walk over without finding them.
-  The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
+  The AI commander holds the rivers on its side of the map the same way (`CommanderBridges.tick`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
   from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
   minutes apart, leaving the charges armed rather than lit (a reserved demolition: `Structure.armed`). Laying charges
@@ -1180,7 +1180,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
   recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
   When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
-  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderBridges.cross_river`, looked at
   every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
   a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
   has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
