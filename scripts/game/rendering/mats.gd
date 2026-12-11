@@ -271,7 +271,7 @@ static func man_key(team: int) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
-## kind: a preset name (see _preset). Returns a shared material.
+## kind: a preset name (see MaterialPresets.of). Returns a shared material.
 static func get_mat(kind: String) -> ShaderMaterial:
 	var key := kind + "#man%d" % for_team if for_man else kind
 	if _cache.has(key):
