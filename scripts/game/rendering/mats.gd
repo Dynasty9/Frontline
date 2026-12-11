@@ -927,6 +927,19 @@ static func _emit_group(root: Node3D, g: Dictionary, proxied: bool) -> void:
 const PACK_APART := 2048  # corners, below which packing is too quick to bother
 
 
+## `work` done with the main thread let go, when it's done in a slice (on
+## the slice's thread, where meshes may be made off the main thread): for
+## a wait on the renderer that touches nothing the main thread may change.
+static func apart(work: Callable) -> Variant:
+	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
+	if s == null or not s.has_method(&"let_go"):
+		return work.call()
+	s.call(&"let_go")
+	var out: Variant = work.call()
+	s.call(&"take_back")
+	return out
+
+
 static func pack(am: ArrayMesh, arrays: Array, lods: Dictionary, flags := 0) -> void:
 	var s: Object = slicer if slicer_tid != 0 and async_meshes and OS.get_thread_caller_id() == slicer_tid else null
 	if s == null or not s.has_method(&"let_go") or (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() < PACK_APART:
@@ -1849,7 +1862,10 @@ static func commit(st: SurfaceTool) -> ArrayMesh:
 ## on the render thread: on the MacBook, a frame behind, up to a frame each
 ## time a new shape first went into a model.
 static func stored_arrays(pm: PrimitiveMesh) -> Array:
-	var arrays := pm.get_mesh_arrays()
+	# (get_mesh_arrays is the renderer's copy, read back: it waits for the
+	# render thread, up to a frame on the MacBook. A slice lets the main
+	# thread go on meanwhile, as packing does: see apart)
+	var arrays: Array = apart(pm.get_mesh_arrays)
 	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
 		readbacks += 1
 		return pm.surface_get_arrays(0)
