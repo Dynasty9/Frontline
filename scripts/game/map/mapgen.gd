@@ -2132,9 +2132,9 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 	var level := world.terrain.landform.height(c)
 	for si in 4:
 		var s: Array = sides[si]
-		var L: float = s[1]
-		var segs := maxi(1, int(round(L / 2.8)))
-		var seg_len := L / segs
+		var length: float = s[1]
+		var segs := maxi(1, int(round(length / 2.8)))
+		var seg_len := length / segs
 		var door_i := rng.randi() % segs if si == door_side else -1
 		# (an end shared with a neighbour: laid once, by whichever is built first)
 		var end_bit := 1 if si == 2 else (2 if si == 3 else 0)
@@ -2142,7 +2142,7 @@ func _house(c: Vector3, w: float, d: float, axis: float, street_side: float, yar
 			continue
 		var blind := (party & end_bit) != 0
 		for k in segs:
-			var local_off := (k + 0.5) * seg_len - L * 0.5
+			var local_off := (k + 0.5) * seg_len - length * 0.5
 			var lp: Vector3 = s[0] + (Vector3(local_off, 0, 0) if s[2] == 0.0 else Vector3(0, 0, local_off))
 			if si == 1 and k >= wk0 and k < wk0 + wk:
 				lp.z += wd  # (out at the wing's far end)
@@ -2347,11 +2347,11 @@ func _church(c: Vector3, axis: float, ci: int, size: Vector3) -> bool:
 func _radar_site(town: Vector3, bases: Array) -> void:
 	var rr := RandomNumberGenerator.new()
 	rr.seed = int(world.settings.get("seed", 1)) * 6151 + 313
-	var H := MapDims.HALF
+	var half := MapDims.HALF
 	var best := Vector3.INF
 	var best_h := -INF
 	for i in 80:
-		var p := TrenchNet.snap_pos(Vector3(rr.randf_range(-(H - 40.0), H - 40.0), 0, rr.randf_range(-(H - 70.0), H - 70.0)))
+		var p := TrenchNet.snap_pos(Vector3(rr.randf_range(-(half - 40.0), half - 40.0), 0, rr.randf_range(-(half - 70.0), half - 70.0)))
 		if Defs.flat(p - town).length() < 110.0:
 			continue
 		var near_base := false
