@@ -69,123 +69,10 @@ static func build(k: VehicleModels, key: String, team: int, rng_seed: int) -> bo
 
 # --- hulls -----------------------------------------------------------------------
 
-## A lofted fuselage. Stations [z, cy, rx, ry_top, ry_bottom, top_scale,
-## bottom_scale] run front to back; each is a convex superellipse section of n
-## points round (0, cy): p = 2 an ellipse, larger boxier; top/bottom_scale
-## narrow the roof or the belly. n = 6 with phase 0 gives the chined, faceted
-## section of a stealth airframe. Vertex t = 0 is the right flank at cy,
-## t = n / 4 the roof, n / 2 the left flank, 3n / 4 the belly; fractional t
-## lies on the facet between two vertices.
-class Hull:
-	extends RefCounted
-	var st: Array
-	var n := 12
-	var p := 2.0
-	var ph := 0.0
-
-	func _init(stations: Array, pts := 12, power := 2.0, phase := 0.0) -> void:
-		st = stations
-		n = pts
-		p = power
-		ph = phase
-
-	static func _full(s: Array) -> Array:
-		var o := s.duplicate()
-		while o.size() < 7:
-			o.append(1.0)
-		return o
-
-	## The section's parameters at z (linear between stations).
-	func at(z: float) -> Array:
-		if z <= float(st[0][0]):
-			return _full(st[0])
-		for i in st.size() - 1:
-			var b: Array = st[i + 1]
-			if z <= float(b[0]):
-				var fa := _full(st[i])
-				var fb := _full(b)
-				var f := (z - float(fa[0])) / maxf(float(fb[0]) - float(fa[0]), 1e-5)
-				var o := []
-				for j in 7:
-					o.append(lerpf(float(fa[j]), float(fb[j]), f))
-				return o
-		return _full(st[st.size() - 1])
-
-	func vert(prm: Array, i: int) -> Vector2:
-		var a := ph + TAU * float(posmod(i, n)) / float(n)
-		var c := cos(a)
-		var s := sin(a)
-		var x := signf(c) * pow(absf(c), 2.0 / p) * float(prm[2])
-		var y := signf(s) * pow(absf(s), 2.0 / p)
-		x *= 1.0 + (float(prm[5]) - 1.0) * maxf(s, 0.0) + (float(prm[6]) - 1.0) * maxf(-s, 0.0)
-		return Vector2(x, float(prm[1]) + y * (float(prm[3]) if s > 0.0 else float(prm[4])))
-
-	func _enorm(prm: Array, i: int) -> Vector2:
-		var a := vert(prm, i)
-		var b := vert(prm, i + 1)
-		var d := b - a
-		var nn := Vector2(d.y, -d.x).normalized()
-		if nn.dot((a + b) * 0.5 - Vector2(0, float(prm[1]))) < 0.0:
-			nn = -nn
-		return nn
-
-	## The surface point at (z, t), pushed out along the facet normal by grow.
-	func pt(z: float, t: float, grow := 0.0) -> Vector3:
-		var prm := at(z)
-		var i := floori(t)
-		var f := t - i
-		var v := vert(prm, i).lerp(vert(prm, i + 1), f)
-		var nn: Vector2
-		if f < 0.002:
-			nn = (_enorm(prm, i - 1) + _enorm(prm, i)).normalized()
-		elif f > 0.998:
-			nn = (_enorm(prm, i) + _enorm(prm, i + 1)).normalized()
-		else:
-			nn = _enorm(prm, i)
-		v += nn * grow
-		return Vector3(v.x, v.y, z)
-
-	func ring(z: float, grow := 0.0) -> PackedVector3Array:
-		var r := PackedVector3Array()
-		for i in n:
-			r.append(pt(z, float(i), grow))
-		return r
-
-	func mesh(key: String, grow := 0.0) -> ArrayMesh:
-		var rings := []
-		for s: Array in st:
-			rings.append(ring(float(s[0]), grow))
-		return VehicleModels.solid(rings, key)
-
-	## A panel laid on the hull between z0..z1 and t0..t1, standing grow
-	## proud and depth deep (sx = -1 mirrors it to the left).
-	func patch(key: String, z0: float, z1: float, t0: float, t1: float, grow := 0.012, depth := 0.03, sx := 1.0) -> ArrayMesh:
-		var zs := [z0]
-		for s: Array in st:
-			if float(s[0]) > z0 + 0.01 and float(s[0]) < z1 - 0.01:
-				zs.append(float(s[0]))
-		zs.append(z1)
-		var ts := [t0]
-		for i in range(ceili(t0 + 0.01), floori(t1 - 0.01) + 1):
-			ts.append(float(i))
-		ts.append(t1)
-		var rings := []
-		for z: float in zs:
-			var r := PackedVector3Array()
-			for t: float in ts:
-				var q := pt(z, t, grow)
-				r.append(Vector3(q.x * sx, q.y, q.z))
-			for j in range(ts.size() - 1, -1, -1):
-				var q2 := pt(z, ts[j], -depth)
-				r.append(Vector3(q2.x * sx, q2.y, q2.z))
-			rings.append(r)
-		return VehicleModels.solid(rings, key)
-
-
 ## The hull as a solid.
 ## `joins`: the panel joints' stations (z), where the hull's own every other
 ## station would fall wrongly (a nose given extra stations to round it).
-static func _hull(k: VehicleModels, p: Node3D, h: Hull, key: String, mat: String, col: Variant = null, grow := 0.0, joins: Array = []) -> Variant:
+static func _hull(k: VehicleModels, p: Node3D, h: LoftedHull, key: String, mat: String, col: Variant = null, grow := 0.0, joins: Array = []) -> Variant:
 	var mesh := h.mesh(key, grow)
 	if h.n >= 10:
 		mesh = VehicleBody.skin(mesh, key)
@@ -213,7 +100,7 @@ static func _hull(k: VehicleModels, p: Node3D, h: Hull, key: String, mat: String
 
 
 ## A patch on the hull, on the right (sx 1), the left (-1) or both (0).
-static func _patch(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, mat: String, col: Variant = null, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
+static func _patch(k: VehicleModels, p: Node3D, h: LoftedHull, key: String, z0: float, z1: float, t0: float, t1: float, mat: String, col: Variant = null, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
 	for s: float in ([1.0, -1.0] if sx == 0.0 else [sx]):
 		if mat == "glass":
 			_pane(k, p, h, key, z0, z1, t0, t1, col, grow, depth, s)
@@ -234,7 +121,7 @@ static func _patch(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float,
 ## One pane of glass laid on the hull between z0..z1 and t0..t1 on one side
 ## (sx 1 or -1), in its rubber seal: the glass part (VmPlane.cockpit clears
 ## it over a crew).
-static func _pane(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, col: Variant = null, grow := 0.012, depth := 0.03, sx := 1.0) -> Variant:
+static func _pane(k: VehicleModels, p: Node3D, h: LoftedHull, key: String, z0: float, z1: float, t0: float, t1: float, col: Variant = null, grow := 0.012, depth := 0.03, sx := 1.0) -> Variant:
 	var pkey := "%s%s" % [key, "r" if sx > 0.0 else "l"]
 	var mesh := h.patch(pkey, z0, z1, t0, t1, grow, depth, sx)
 	# (on a round hull the pane is curved glass, its reflection sliding
@@ -253,7 +140,7 @@ static func _pane(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, 
 ## `round`: a section of eight or more points (the Little Bird's egg, the
 ## Ghost Hawk's faceted nose), whose roof only comes down: its widest points
 ## stay where they are, so the sills under the glass keep the hull's line.
-static func _sunk(h: Hull, z0: float, z1: float, keep: float, rounded := false) -> Hull:
+static func _sunk(h: LoftedHull, z0: float, z1: float, keep: float, rounded := false) -> LoftedHull:
 	var lowered := func(z: float) -> Array:
 		var q := h.at(z)
 		q[0] = z
@@ -277,7 +164,7 @@ static func _sunk(h: Hull, z0: float, z1: float, keep: float, rounded := false) 
 	var st: Array = []
 	for mk: Array in marks:
 		st.append(lowered.call(float(mk[0])) if mk[1] else h.at(float(mk[0])))
-	return Hull.new(st, h.n, h.p, h.ph)
+	return LoftedHull.new(st, h.n, h.p, h.ph)
 
 
 ## A two-pilot flight deck under the clear windscreen `ws`, the pilots side
@@ -323,7 +210,7 @@ static func _pedestal(k: VehicleModels, p: Node3D, cst: Array, seat: float, floo
 
 ## The hull's skin between z0..z1 and t0..t1 as a surface (q.x along z, q.y
 ## across t), mirrored to the left for sx -1, facing out of its middle.
-static func _skin(h: Hull, z0: float, z1: float, t0: float, t1: float, sx: float) -> VehicleSurface:
+static func _skin(h: LoftedHull, z0: float, z1: float, t0: float, t1: float, sx: float) -> VehicleSurface:
 	var mid := h.pt((z0 + z1) * 0.5, (t0 + t1) * 0.5)
 	var out := h.pt((z0 + z1) * 0.5, (t0 + t1) * 0.5, 0.01) - mid
 	return VehicleSurface.new(func(q: Vector2) -> Vector3:
@@ -334,7 +221,7 @@ static func _skin(h: Hull, z0: float, z1: float, t0: float, t1: float, sx: float
 ## A sliding door's rail laid along the hull between z0..z1 and t0..t1, on the
 ## right (sx 1), the left (-1) or both (0): its flanges stand grow proud of
 ## the skin and it is seated depth into it.
-static func _door_rail(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, t0: float, t1: float, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
+static func _door_rail(k: VehicleModels, p: Node3D, h: LoftedHull, z0: float, z1: float, t0: float, t1: float, grow := 0.012, depth := 0.03, sx := 0.0) -> void:
 	for s: float in ([1.0, -1.0] if sx == 0.0 else [sx]):
 		VehicleDoors.slide_rail(k, p, _skin(h, z0, z1, t0, t1, s), z1 - z0, grow, depth)
 
@@ -350,7 +237,7 @@ static func _door_rail(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: floa
 ## the door. The seats' webbing is kit-seeded: a crew re-slings a torn seat in
 ## whatever webbing the depot has. Wrecks keep their doors shut. `dark` is
 ## the cabin's lining as it shows in the doorway's shade.
-static func _cabin(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float, z1: float, t0: float, t1: float, floor_t: float, pan: Vector3, seats: int, web: Color, sx := 0.0, dark := Color(0.05, 0.05, 0.055)) -> void:
+static func _cabin(k: VehicleModels, p: Node3D, h: LoftedHull, key: String, z0: float, z1: float, t0: float, t1: float, floor_t: float, pan: Vector3, seats: int, web: Color, sx := 0.0, dark := Color(0.05, 0.05, 0.055)) -> void:
 	_patch(k, p, h, key + "_dark", z0, z1, t0, t1, "plain_dark", dark, 0.006, 0.02, sx)
 	if floor_t > t0:
 		_patch(k, p, h, key + "_floor", z0, z1, t0, floor_t, "nonslip", Color(0.2, 0.205, 0.2), 0.009, 0.02, sx)
@@ -380,7 +267,7 @@ static func _cabin(k: VehicleModels, p: Node3D, h: Hull, key: String, z0: float,
 ## its outer part, all standing just proud of the pane. Every helicopter's
 ## windscreen has them, and they give the glass its scale. Wrecks are left as
 ## they were.
-static func _wipers(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, t0: float, t1: float, at := [0.36, 0.64], reach := 0.72) -> void:
+static func _wipers(k: VehicleModels, p: Node3D, h: LoftedHull, z0: float, z1: float, t0: float, t1: float, at := [0.36, 0.64], reach := 0.72) -> void:
 	if k.wreck or k.burnt:
 		return
 	var pane := _skin(h, z0, z1, t0, t1, 1.0)
@@ -470,7 +357,7 @@ static func _cowl_top(k: VehicleModels, p: Node3D, outline: Array, y: float, ins
 ## the outline overhangs the hull's narrowing flank, the skirt's foot is
 ## pulled in onto the flank, so it slopes down into the side like a cowling's
 ## lower panel instead of hanging in the air.
-static func _skirt(k: VehicleModels, p: Node3D, h: Hull, key: String, outline: Array, y0: float, drop: float, mat: String, col: Variant = null, x := 0.0) -> void:
+static func _skirt(k: VehicleModels, p: Node3D, h: LoftedHull, key: String, outline: Array, y0: float, drop: float, mat: String, col: Variant = null, x := 0.0) -> void:
 	var flank := _flank_skin(h, 1.0)
 	var foot := PackedVector3Array()
 	var head := PackedVector3Array()
@@ -535,7 +422,7 @@ static func _insignia_style(team: int, aaf := false) -> int:
 ## A hull's flank on the right (side 1) or left (-1): a point moved across
 ## onto the facets at its station and height, found by halving the section
 ## between the belly and the roof (its height climbs steadily between them).
-static func _flank_skin(h: Hull, side: float) -> Callable:
+static func _flank_skin(h: LoftedHull, side: float) -> Callable:
 	var lo0 := (-PI / 2 - h.ph) * float(h.n) / TAU + 0.01
 	var hi0 := (PI / 2 - h.ph) * float(h.n) / TAU - 0.01
 	return func(q: Vector3) -> Vector3:
@@ -553,7 +440,7 @@ static func _flank_skin(h: Hull, side: float) -> Callable:
 
 ## A hull's roof: a point moved down onto the facets at its station and x,
 ## found by halving the section between its two flanks.
-static func _roof_skin(h: Hull) -> Callable:
+static func _roof_skin(h: LoftedHull) -> Callable:
 	var a0 := -h.ph * float(h.n) / TAU
 	var a1 := (PI - h.ph) * float(h.n) / TAU
 	return func(q: Vector3) -> Vector3:
@@ -583,7 +470,7 @@ static func _tube_skin(a: Vector3, b: Vector3, ra: float, rb: float) -> Callable
 ## right, -1 left), centred at station z, height y, reading toward the nose;
 ## `divisions` splits big triangles to follow the hull's curve (lettering
 ## comes in pieces already).
-static func _flank_paint(k: VehicleModels, p: Node3D, h: Hull, z: float, y: float, layers: Array, sx := 0.0, divisions := 2) -> void:
+static func _flank_paint(k: VehicleModels, p: Node3D, h: LoftedHull, z: float, y: float, layers: Array, sx := 0.0, divisions := 2) -> void:
 	for sd: float in ([1.0, -1.0] if sx == 0.0 else [sx]):
 		VehicleAircraft.paint(k, p, VehicleAircraft.face(Vector3(sd, y, z), Vector3(sd, 0, 0), Vector3(0, 0, -sd), _flank_skin(h, sd)), layers, "aircraft", divisions, 0.006)
 
@@ -599,7 +486,7 @@ static func _fin_paint(k: VehicleModels, p: Node3D, half: float, z: float, y: fl
 ## height y, `length` long and `width` wide at its broadest, darkening the
 ## hull's paint (mat, col) under it, `lift` off the skin (more where a
 ## painted patch already stands on it).
-static func _flank_soot(k: VehicleModels, p: Node3D, h: Hull, z: float, y: float, length: float, width: float, mat: String, col: Variant, lift := 0.004) -> void:
+static func _flank_soot(k: VehicleModels, p: Node3D, h: LoftedHull, z: float, y: float, length: float, width: float, mat: String, col: Variant, lift := 0.004) -> void:
 	for sd: float in [1.0, -1.0]:
 		VehicleAircraft.paint(k, p, VehicleAircraft.face(Vector3(sd, y, z), Vector3(sd, 0, 0), Vector3.BACK, _flank_skin(h, sd)), VehicleAircraft.soot(length, width, mat, col), mat, 0, lift)
 
@@ -619,7 +506,7 @@ static func _number(k: VehicleModels, fixed: String, places: Array, salt := 0) -
 ## stain in the paint's own finish (not soot-black), up to `length` long.
 ## Where each runs, its length and width come from the airframe's seed, so
 ## no two of a kind weep alike (scenery and wrecks share one set).
-static func _weep(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, y: float, count: int, length: float, mat: String, col: Variant = null, lift := 0.004) -> void:
+static func _weep(k: VehicleModels, p: Node3D, h: LoftedHull, z0: float, z1: float, y: float, count: int, length: float, mat: String, col: Variant = null, lift := 0.004) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([k.kit_seed, 29, roundi(z0 * 10.0)])
 	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
@@ -865,7 +752,7 @@ static func _little_bird(k: VehicleModels, team: int, rng_seed: int, v: int) -> 
 		mat = "car_paint"
 		col = [Color(0.2, 0.3, 0.42), Color(0.75, 0.72, 0.65), Color(0.34, 0.17, 0.14), Color(0.55, 0.52, 0.45)][rng_seed % 4]
 	var dark := Color(0.07, 0.07, 0.07)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-2.2, 1.1, 0.04, 0.04, 0.04],
 		[-2.08, 1.12, 0.36, 0.36, 0.33],
 		[-1.85, 1.17, 0.56, 0.58, 0.52],
@@ -887,7 +774,7 @@ static func _little_bird(k: VehicleModels, team: int, rng_seed: int, v: int) -> 
 	# the old single sheet.
 	var crew := not (k.wreck or k.burnt)
 	if crew:
-		var pit: Hull = _sunk(h, -1.98, -0.97, 0.22, true)
+		var pit: LoftedHull = _sunk(h, -1.98, -0.97, 0.22, true)
 		_hull(k, m, pit, "heli_lb_pit_body", mat, col, 0.0, [-0.95, 0.35])
 		# (the cockpit's floor under the bubble in the dark of the cockpit,
 		# not the hull's paint lit as if outside)
@@ -1051,7 +938,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	var mat: String = pc[0]
 	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-7.0, 1.22, 0.1, 0.1, 0.12],
 		[-6.6, 1.27, 0.62, 0.42, 0.52],
 		[-5.9, 1.4, 0.95, 0.66, 0.76],
@@ -1072,7 +959,7 @@ static func _ghost_hawk(k: VehicleModels, team: int, stub: bool) -> void:
 	# under those panes and they are clear; the door windows stay tinted.
 	# Wrecks keep the solid hull and the old glass.
 	var crew := not (k.wreck or k.burnt)
-	var pit: Hull = _sunk(h, -6.45, -4.5, 0.3, true) if crew else h
+	var pit: LoftedHull = _sunk(h, -6.45, -4.5, 0.3, true) if crew else h
 	_hull(k, m, pit, "heli_gh_body" + ("_pit" if crew else ""), mat, col)
 	if crew:
 		# (the sunk sill under the windscreen in the cockpit's dark, not a
@@ -1233,7 +1120,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	var mat: String = pc[0]
 	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-7.95, 1.72, 0.32, 0.3, 0.42],
 		[-7.6, 1.78, 0.95, 0.74, 0.98],
 		[-7.0, 1.87, 1.2, 1.15, 1.15],
@@ -1330,7 +1217,7 @@ static func _huron(k: VehicleModels, team: int) -> void:
 	k._add(m, VehicleModels.loft("heli_hu_apyl", [-0.9, 3.2, 0.9, 3.2, 1.02, 4.0, 1.02, 7.98, -1.02, 7.98, -1.02, 4.0],
 		[-0.5, 5.0, 0.5, 5.0, 0.58, 5.4, 0.58, 6.9, -0.58, 6.9, -0.58, 5.4], 3.1, 5.02, 0.08), mat, col, Vector3.ZERO)
 	_cowl_top(k, m, [-0.5, 5.0, 0.5, 5.0, 0.58, 5.4, 0.58, 6.9, -0.58, 6.9, -0.58, 5.4], 5.02, 0.08, [5.55, 6.45], _patchwork(k, 3, 2), mat, col)
-	var eng := Hull.new([[3.3, 3.55, 0.32, 0.32, 0.32], [3.6, 3.55, 0.47, 0.47, 0.47], [6.25, 3.55, 0.47, 0.47, 0.47], [6.95, 3.55, 0.33, 0.33, 0.33]], 8, 2.2, PI / 8)
+	var eng := LoftedHull.new([[3.3, 3.55, 0.32, 0.32, 0.32], [3.6, 3.55, 0.47, 0.47, 0.47], [6.25, 3.55, 0.47, 0.47, 0.47], [6.95, 3.55, 0.33, 0.33, 0.33]], 8, 2.2, PI / 8)
 	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
@@ -1368,7 +1255,7 @@ static func _blackfoot(k: VehicleModels, team: int) -> void:
 	var mat: String = pc[0]
 	var col: Variant = pc[1]
 	var dark := Color(0.06, 0.06, 0.06)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-6.55, 1.02, 0.05, 0.05, 0.05],
 		[-6.1, 1.05, 0.42, 0.36, 0.34],
 		[-5.3, 1.1, 0.66, 0.62, 0.46],
@@ -1479,7 +1366,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 		lo = ["aircraft", CSAT_SAND]
 		hi = ["aircraft", CSAT_SAND.darkened(0.12)]
 	var dark := Color(0.06, 0.06, 0.06)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-9.8, 1.65, 0.3, 0.3, 0.4],
 		[-9.4, 1.68, 0.95, 0.78, 0.92],
 		[-8.8, 1.72, 1.25, 1.02, 1.08],
@@ -1581,7 +1468,7 @@ static func _mohawk(k: VehicleModels, team: int) -> void:
 		[-0.6, -5.05, 0.6, -5.05, 0.82, -4.35, 0.82, 0.9, 0.5, 1.8, -0.5, 1.8, -0.82, 0.9, -0.82, -4.35], 2.8, 3.6, 0.22, 0.0, true), hi[0], hi[1], Vector3.ZERO)
 	_skirt(k, m, h, "heli_mo_rskirt", [-0.95, -5.5, 0.95, -5.5, 1.15, -4.7, 1.15, 1.2, 0.8, 2.3, -0.8, 2.3, -1.15, 1.2, -1.15, -4.7], 2.8, 0.3, hi[0], hi[1])
 	_cowl_top(k, m, [-0.6, -5.05, 0.6, -5.05, 0.82, -4.35, 0.82, 0.9, 0.5, 1.8, -0.5, 1.8, -0.82, 0.9, -0.82, -4.35], 3.6, 0.22, [-4.0, -3.1, -1.9, -0.9], _patchwork(k, 5, 1), hi[0], hi[1])
-	var eng := Hull.new([[-4.75, 3.25, 0.3, 0.3, 0.3], [-4.55, 3.25, 0.38, 0.4, 0.36], [-1.9, 3.25, 0.38, 0.4, 0.36], [-1.3, 3.25, 0.3, 0.32, 0.28]], 10, 2.4)
+	var eng := LoftedHull.new([[-4.75, 3.25, 0.3, 0.3, 0.3], [-4.55, 3.25, 0.38, 0.4, 0.36], [-1.9, 3.25, 0.38, 0.4, 0.36], [-1.3, 3.25, 0.3, 0.32, 0.28]], 10, 2.4)
 	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
@@ -1634,7 +1521,7 @@ static func _hellcat(k: VehicleModels, team: int) -> void:
 		mat = "camo_tank_rebel"
 		col = null
 	var dark := Color(0.06, 0.06, 0.06)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-5.5, 1.35, 0.18, 0.18, 0.24],
 		[-5.15, 1.38, 0.62, 0.5, 0.58],
 		[-4.5, 1.48, 0.92, 0.76, 0.72],
@@ -1789,7 +1676,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	if team != 1:
 		mat = "aircraft"
 		col = NATO_GREY
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-8.35, 1.35, 0.12, 0.12, 0.12],
 		[-8.0, 1.38, 0.5, 0.45, 0.48],
 		[-7.2, 1.42, 0.62, 0.6, 0.6],
@@ -1832,7 +1719,7 @@ static func _kajman(k: VehicleModels, team: int) -> void:
 	k._add(m, VehicleModels.loft("heli_kj_top", [-0.6, -3.0, 0.6, -3.0, 0.75, -2.3, 0.75, 0.8, 0.45, 1.4, -0.45, 1.4, -0.75, 0.8, -0.75, -2.3],
 		[-0.35, -2.6, 0.35, -2.6, 0.48, -2.0, 0.48, 0.4, 0.25, 1.0, -0.25, 1.0, -0.48, 0.4, -0.48, -2.0], 2.5, 3.32, 0.08), mat, col, Vector3.ZERO)
 	_cowl_top(k, m, [-0.35, -2.6, 0.35, -2.6, 0.48, -2.0, 0.48, 0.4, 0.25, 1.0, -0.25, 1.0, -0.48, 0.4, -0.48, -2.0], 3.32, 0.08, [-1.95, -0.85, 0.3], _patchwork(k, 4, 1), mat, col)
-	var eng := Hull.new([[-3.1, 2.95, 0.3, 0.3, 0.3], [-2.85, 2.95, 0.42, 0.42, 0.42], [0.3, 2.95, 0.42, 0.42, 0.4], [0.75, 2.95, 0.34, 0.34, 0.32]], 10, 2.2)
+	var eng := LoftedHull.new([[-3.1, 2.95, 0.3, 0.3, 0.3], [-2.85, 2.95, 0.42, 0.42, 0.42], [0.3, 2.95, 0.42, 0.42, 0.4], [0.75, 2.95, 0.34, 0.34, 0.32]], 10, 2.2)
 	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
@@ -1909,7 +1796,7 @@ static func _orca(k: VehicleModels, team: int, armed: bool) -> void:
 		col = null
 	elif team != 1:
 		col = NATO_GREY
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-5.6, 1.25, 0.06, 0.06, 0.08],
 		[-5.3, 1.27, 0.45, 0.4, 0.45],
 		[-4.7, 1.32, 0.8, 0.7, 0.7],
@@ -2045,7 +1932,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 		mat = "aircraft"
 		col = NATO_GREY
 	# the spine
-	var sp := Hull.new([
+	var sp := LoftedHull.new([
 		[-5.7, 3.45, 0.6, 0.55, 0.58],
 		[-4.2, 3.45, 0.66, 0.62, 0.6],
 		[1.6, 3.45, 0.66, 0.62, 0.6],
@@ -2056,7 +1943,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	_hull(k, m, sp, "heli_ta_spine", mat, col)
 	_patch(k, m, sp, "heli_ta_keel", -4.0, 4.5, 5.35, 5.65, "gunmetal_w", null, 0.012, 0.03, 1.0)
 	# the cab, glazed all round its nose
-	var cab := Hull.new([
+	var cab := LoftedHull.new([
 		[-8.3, 3.0, 0.1, 0.1, 0.1],
 		[-8.05, 3.0, 0.68, 0.6, 0.6],
 		[-7.45, 3.05, 0.98, 0.86, 0.84],
@@ -2092,7 +1979,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 		[-0.3, -3.9, 0.3, -3.9, 0.4, -3.2, 0.4, 0.4, 0.22, 0.95, -0.22, 0.95, -0.4, 0.4, -0.4, -3.2], 3.95, 4.62, 0.07), mat, col, Vector3.ZERO)
 	_skirt(k, m, sp, "heli_ta_rskirt", [-0.55, -4.4, 0.55, -4.4, 0.62, -3.6, 0.62, 0.8, 0.4, 1.4, -0.4, 1.4, -0.62, 0.8, -0.62, -3.6], 3.95, 0.22, mat, col)
 	_cowl_top(k, m, [-0.3, -3.9, 0.3, -3.9, 0.4, -3.2, 0.4, 0.4, 0.22, 0.95, -0.22, 0.95, -0.4, 0.4, -0.4, -3.2], 4.62, 0.07, [-3.0, -1.6, -0.4], _patchwork(k, 4, 1), mat, col)
-	var eng := Hull.new([[-3.7, 4.36, 0.26, 0.26, 0.26], [-3.45, 4.36, 0.36, 0.36, 0.36], [-0.7, 4.36, 0.36, 0.36, 0.36], [-0.2, 4.36, 0.27, 0.27, 0.27]], 10, 2.2)
+	var eng := LoftedHull.new([[-3.7, 4.36, 0.26, 0.26, 0.26], [-3.45, 4.36, 0.36, 0.36, 0.36], [-0.7, 4.36, 0.36, 0.36, 0.36], [-0.2, 4.36, 0.27, 0.27, 0.27]], 10, 2.2)
 	for s: float in [-1.0, 1.0]:
 		var cowling_rings := []
 		for station: Array in eng.st:
@@ -2130,7 +2017,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 			k._box(m, Vector3(0.1, 0.12, 0.38), axle + Vector3(-s * 0.05, 0.28, 0), "gunmetal_w")
 			k._wheel(m, axle, 0.42, 0.3)
 	# the transport pod on its four hooks
-	var pod := Hull.new([
+	var pod := LoftedHull.new([
 		[-3.45, 1.6, 1.0, 0.8, 0.8],
 		[-3.2, 1.6, 1.25, 1.0, 1.0],
 		[2.95, 1.6, 1.25, 1.0, 1.0],
@@ -2202,7 +2089,7 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 	var dark := Color(0.06, 0.06, 0.06)
 	# (the Fire Scout's nose is a smooth blunt dome over its avionics bay: a
 	# quarter ellipse in six stations, where three made a faceted golf ball)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-2.9, 1.26, 0.068, 0.065, 0.062],
 		[-2.875, 1.262, 0.164, 0.155, 0.149],
 		[-2.83, 1.265, 0.267, 0.252, 0.243],
@@ -2217,7 +2104,7 @@ static func _falcon(k: VehicleModels, team: int) -> void:
 	], 14, 2.1)
 	if k.wreck:
 		# (a wreck keeps the old nose: wrecks are drawn as they were)
-		h = Hull.new([[-2.9, 1.26, 0.16, 0.15, 0.15], [-2.78, 1.27, 0.4, 0.37, 0.36]] + h.st.slice(5), 14, 2.1)
+		h = LoftedHull.new([[-2.9, 1.26, 0.16, 0.15, 0.15], [-2.78, 1.27, 0.4, 0.37, 0.36]] + h.st.slice(5), 14, 2.1)
 	_hull(k, m, h, "heli_fa_body" if k.wreck else "heli_fa_round_body", mat, col, 0.0, [-2.45, -0.6])
 	# panel seams and access hatches (no windows: nobody aboard)
 	for z: float in [-2.2, -1.05, 0.25]:
@@ -2315,7 +2202,7 @@ static func _darter(k: VehicleModels, team: int) -> void:
 	var mat := "aircraft"
 	var col: Color = Color(0.36, 0.37, 0.32) if team != 1 else CSAT_SAND
 	var dark := Color(0.08, 0.08, 0.08)
-	var h := Hull.new([
+	var h := LoftedHull.new([
 		[-0.19, 0.2, 0.05, 0.025, 0.03],
 		[-0.13, 0.2, 0.1, 0.055, 0.05],
 		[0.1, 0.205, 0.11, 0.06, 0.05],

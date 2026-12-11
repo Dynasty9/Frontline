@@ -67,9 +67,30 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 	world.stat("nuke_burst")
 	var was: Array = world.battle.blame(by, team)
 	world.note_heavy_impact(p)
-	# the men: the fireball takes everyone it reaches in the open; in the blast
-	# ring something solid between him and the flash (a wall, a trench) is the
-	# difference between thrown down and torn apart
+	_hit_men(p)
+	_hit_vehicles(p, team, by)
+	_hit_buildings(p)
+	_raze.call_deferred(p)  # (after what the blast brought down has fallen)
+	for dr: Drone in world.drones.duplicate():
+		if not dr.dead and Defs.flat(dr.position - p).length() < BLAST_R * 1.5:
+			dr.shot_down()
+	_set_alight(p)
+	world.terrain.add_crater(p, 6.0)
+	_shake_squads(p)
+	world.battle.end_blame(was)
+	# what everyone sees and hears (NukeFx), and the ground it leaves poisoned
+	world.fx_event([Fx.NUKE, Vector3(p.x, world.ground_y(p), p.z)])
+	for i in range(zones.size() - 1, -1, -1):
+		if int(zones[i][4]) == WARN and Defs.flat(zones[i][0] - gz).length() < 1.0:
+			zones.remove_at(i)
+	zones.append([gz, FALLOUT_R, world.time, world.time + FALLOUT_T, FALLOUT, team, by])
+	world.send_msg(-1, "alert", "Nuclear detonation at %s. Fallout: keep clear for %d minutes." % [Defs.grid_ref(p), int(ceil(FALLOUT_T / 60.0))], p)
+
+
+## The men: the fireball takes everyone it reaches in the open; in the blast
+## ring something solid between him and the flash (a wall, a trench) is the
+## difference between thrown down and torn apart.
+func _hit_men(p: Vector3) -> void:
 	for s in world.soldiers_near(p, SHOCK_R):
 		if s.life == Soldier.Life.HIDDEN or s.life == Soldier.Life.DEAD:
 			continue
@@ -93,8 +114,11 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 		if s.life == Soldier.Life.ALIVE:
 			s.add_suppression(100.0 * (1.0 - d / SHOCK_R) + 20.0, p)
 			s.flinch_from(p, d, SHOCK_R)
-	# the vehicles: inside the fireball nothing survives; in the blast ring
-	# the light ones go over and burn, armour is battered
+
+
+## The vehicles: inside the fireball nothing survives; in the blast ring
+## the light ones go over and burn, armour is battered.
+func _hit_vehicles(p: Vector3, team: int, by: int) -> void:
 	for v in world.vehicles_near(p, BLAST_R + 6.0):
 		if v.gone:
 			continue
@@ -103,7 +127,10 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 			v.take_damage(v.max_hp * 4.0 + 5000.0, null)
 		else:
 			v.explosion_hit(p, {"dmg": 2200.0, "radius": BLAST_R, "veh_mult": 1.0, "size": 6.0, "team": team, "by": by})
-	# the buildings: flattened in the fireball, holed and burning in the blast ring
+
+
+## The buildings: flattened in the fireball, holed and burning in the blast ring.
+func _hit_buildings(p: Vector3) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R * TREE_REACH + 4.0):
 		if st.gone:
 			continue
@@ -126,33 +153,26 @@ func detonate(p: Vector3, team: int, by: int) -> void:
 	for st: Structure in world.structures_near(p, BLAST_R):
 		if not st.gone and st.skind in [StructureKind.CAR, StructureKind.CRATES]:
 			st.toss_from(p, 22.0)  # (thrown as a shell's blast throws them a few metres off)
-	_raze.call_deferred(p)  # (after what the blast brought down has fallen)
-	for dr: Drone in world.drones.duplicate():
-		if not dr.dead and Defs.flat(dr.position - p).length() < BLAST_R * 1.5:
-			dr.shot_down()
-	# the heat: whatever will burn catches, and the grass round the fireball
+
+
+## The heat: whatever will burn catches, and the grass round the fireball.
+func _set_alight(p: Vector3) -> void:
 	world.fires.blast(p, 2.2, BLAST_R)
 	for i in 6:
 		var a := TAU * (float(i) + world.rng.randf() * 0.6) / 6.0
 		var fp := p + Vector3(cos(a), 0, sin(a)) * world.rng.randf_range(FIREBALL_R * 0.8, BLAST_R * 0.8)
 		if world.fires._grass_at(fp):
 			world.fires.start_patch(fp, world.rng.randf_range(3.0, 5.0), world.rng.randf_range(25.0, 45.0), 0)
-	world.terrain.add_crater(p, 6.0)
-	# every squad within sight of it is shaken, whoever's it is
+
+
+## Every squad within sight of it is shaken, whoever's it is.
+func _shake_squads(p: Vector3) -> void:
 	for sq: Squad in world.squads.values():
 		if sq.members.is_empty() or sq.morale < 0.0:
 			continue
 		var dq := Defs.flat(sq.centroid() - p).length()
 		if dq < SHOCK_R * 2.0:
 			sq.morale = maxf(0.0, sq.morale - lerpf(35.0, 10.0, dq / (SHOCK_R * 2.0)))
-	world.battle.end_blame(was)
-	# what everyone sees and hears (NukeFx), and the ground it leaves poisoned
-	world.fx_event([Fx.NUKE, Vector3(p.x, world.ground_y(p), p.z)])
-	for i in range(zones.size() - 1, -1, -1):
-		if int(zones[i][4]) == WARN and Defs.flat(zones[i][0] - gz).length() < 1.0:
-			zones.remove_at(i)
-	zones.append([gz, FALLOUT_R, world.time, world.time + FALLOUT_T, FALLOUT, team, by])
-	world.send_msg(-1, "alert", "Nuclear detonation at %s. Fallout: keep clear for %d minutes." % [Defs.grid_ref(p), int(ceil(FALLOUT_T / 60.0))], p)
 
 
 ## Inside the blast ring nothing is left standing: whatever of a house the
