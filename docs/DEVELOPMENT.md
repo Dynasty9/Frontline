@@ -36,7 +36,23 @@ on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
-and includes native Windows/Linux libraries. Do not commit generated binaries.
+and includes native Windows, Linux and macOS libraries. For a local Apple Silicon
+build, use `python3 tools/build_native.py --target aarch64-apple-darwin`, then
+`godot --headless --import`. Do not commit generated binaries.
+
+Macs default to Compatibility to reduce synchronous shader compilation. To compare
+lighting and effects, pass `--rendering-method forward_plus` before the separator.
+For the visible Black Crossing deployment check, run from the project root:
+
+```sh
+FL_DEBUG_LOAD=1 godot --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline --stall-limit-ms=1000
+```
+
+Keep the window visible. The check measures wall-clock frame gaps, sends a move
+order, uses the engineer command card to place a barracks, and checks construction
+and the opening road. The optional stall limit applies to the order, preview and
+placement phases. Screenshots are saved outside those phases. Use `--prewarm=ready`
+to wait for the map before Deploy, or add `--cancel-test` to check return to menu.
 
 `--local-server` launches a private headless child using the current executable.
 Desktop solo menu actions do this automatically; `--host` retains the public host

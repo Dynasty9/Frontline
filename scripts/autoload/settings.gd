@@ -125,6 +125,8 @@ func _ready() -> void:
 	# (not everyone on High), and its first battles check that it fits. A
 	# browser keeps its own defaults (above): it can't say what it's drawing on.
 	if fresh and not _test_launch() and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
+		if dense_scale() < 1.0:
+			v.resolution = RESOLUTIONS.find(Vector2i(2560, 1440))  # 1280 x 720 points
 		apply_preset(GraphicsTuner.guess_here())
 		v.auto_graphics = GraphicsTuner.TUNE
 		save()
@@ -133,7 +135,15 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(apply_ui_scale)
 
 
+# Preserve saved Forward+ preferences while allowing effect fallbacks to
+# see what the current renderer can actually draw.
+const FORWARD_EFFECTS := {"ssil": true, "ssr": true, "vol_fog": true, "gi": true}
+var compatibility := DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
 func get_v(key: String):
+	if compatibility and FORWARD_EFFECTS.has(key):
+		return false
 	return v.get(key)
 
 
@@ -326,14 +336,14 @@ func _notification(what: int) -> void:
 
 
 ## The interface's size. At 100% it grows with the window, taking the same
-## share of it at any resolution (a 1600 x 900 window draws it at 1.125x,
-## 1080p at 1.35x, 1440p at 1.8x, 4K at 2.7x), and the player's scale goes on
+## share of it at any resolution (a 1600 x 900 window draws it at 1.29x,
+## 1080p at 1.54x, 1440p at 2.06x, 4K at 3.09x), and the player's scale goes on
 ## top. It stops growing once it would no longer fit: the battle interface
 ## still works on a 960 x 540 screen's worth of room, but the menus need a
-## full 1280 x 900, so they only grow until they fill the window.
-const UI_REF_H := 800.0
+## full 1280 x 800, so they only grow until they fill the window.
+const UI_REF_H := 700.0
 const UI_MIN_BATTLE := Vector2(960, 540)
-const UI_MIN_MENU := Vector2(1280, 900)
+const UI_MIN_MENU := Vector2(1280, 800)
 const UI_SCALE_MIN := 0.6
 
 var ui_menu := true  # main.gd: false while a battle is on

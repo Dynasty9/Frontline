@@ -318,6 +318,10 @@ func _check_title_panels() -> void:
 		and menu.lobby == null and menu.browser == null and menu.host_panel == null and menu.ins_panel == null and menu.rec_panel == null and menu.account_panel == null)
 	menu._open_op(0)
 	var operation := menu.op_panel
+	await _settle()
+	_check("weather choices have readable targets", menu._mood_segs[0].get_child(0).size.y >= 36)
+	_check("opponent targets are readable", menu._ai_seg.get_child(0).size.y >= 36)
+	_check("tooltips use a readable size", UiKit.theme().get_font_size("font_size", "TooltipLabel") >= 16)
 	_check("operation opens under the join dialog", operation.visible and operation.get_index() < menu.dialog.get_index())
 	menu._open_missions()
 	_check("missions replace the operation", menu.ms_panel.visible and not operation.visible and not menu.acct_card.visible)

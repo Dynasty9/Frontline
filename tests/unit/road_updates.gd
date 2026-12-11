@@ -82,8 +82,10 @@ func test_road_updates_paint_only_changed_geometry_and_preserve_road() -> void:
 	var town_mesh: MeshInstance3D = w._road_meshes[2]
 	w._rebuild_roads()
 	assert(view.calls.size() == 2, "Unchanged roads must retain their mesh")
-	w.roads[0].append(first)
-	w._rebuild_roads()
+	# A local host can finish its routes after this client laid the roads.
+	w.loaded = false
+	w._ground_part = 2
+	w._rpc_roads([[moved, first], [], w.roads[2]])
 	assert(view.calls.size() == 3 and w._road_meshes[2] == town_mesh, "Only the changed team's road mesh is rebuilt")
 	w.roads[0].clear()
 	w._rebuild_roads()

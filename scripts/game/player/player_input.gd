@@ -1332,6 +1332,9 @@ func _confirm_line(keep: bool) -> void:
 		cancel_modes()
 
 
+static var _grid_material: ShaderMaterial
+
+
 func start_place(kind: String) -> void:
 	if not can_command():
 		return
@@ -1356,10 +1359,11 @@ func start_place(kind: String) -> void:
 	ghost.add_child(arrow)
 	build_grid = MeshInstance3D.new()
 	build_grid.mesh = Res.plane(34.0)
-	var gm := ShaderMaterial.new()
-	gm.shader = Shader.new()
-	gm.shader.code = GRID_SHADER
-	build_grid.material_override = gm
+	if _grid_material == null:
+		_grid_material = ShaderMaterial.new()
+		_grid_material.shader = Shader.new()
+		_grid_material.shader.code = GRID_SHADER
+	build_grid.material_override = _grid_material
 	build_grid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(build_grid)
 

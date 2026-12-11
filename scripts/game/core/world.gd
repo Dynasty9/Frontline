@@ -599,6 +599,14 @@ func _ground_and_routes() -> void:
 		return
 	var tn := Time.get_ticks_msec()
 	nav.finalize()
+	# The first survey uses the unfinished grid. Retry missing supply links
+	# now, before the opening view, instead of when the first truck leaves.
+	if String(settings.get("scenario", "")) == "" and String(settings.get("mission", "")) == "":
+		for team: int in 2:
+			for base: Structure in rules.fobs(team):
+				if base.road.size() < 2:
+					rules.rebuild_network(team)
+					break
 	_routed = true
 	_load_mark("navigation ready")
 	print("Hierarchical nav: %s infantry, %s vehicles (%d ms)" % [nav.hnav_i.stats(), nav.hnav_v.stats(), Time.get_ticks_msec() - tn])
@@ -703,6 +711,12 @@ var _view_staged := false
 
 func _view_breath(after := "") -> void:
 	if _view_staged and is_inside_tree():
+		match after:
+			"sky": build_stage.emit("Preparing terrain materials", 0.10)
+			"ground": build_stage.emit("Preparing light and vegetation", 0.11)
+			"sky and ground": build_stage.emit("Preparing units", 0.12)
+			"unit shade": build_stage.emit("Preparing controls", 0.13)
+			"hud": build_stage.emit("Requesting battlefield", 0.14)
 		if _debug_load and after != "":
 			print("LOAD view: %-24s %5d ms" % [after, (Time.get_ticks_usec() - _breath_us) / 1000])
 		await get_tree().process_frame
@@ -2157,8 +2171,8 @@ func _water_view(air_later := false) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _rpc_roads(r: Array) -> void:
 	roads = r
-	# (while loading, they're laid with the rest of the ground: _ground_done)
-	if loaded:
+	# A late survey can arrive after the ribbons were laid but before loaded.
+	if loaded or _ground_part >= 2:
 		_rebuild_roads()
 
 
@@ -2552,6 +2566,10 @@ func _load_tick_steps() -> void:
 			# mission's opening view is sent after its entities.)
 			if not focused and String(settings.get("mission", "")) == "":
 				_try_focus()
+			# With the curtain up, draw the opening view as its models arrive.
+			# Waiting for the last entity compiles every first draw in one frame.
+			if focused and LocalServer.pid > 0:
+				visible = true
 			if _load_i >= _load_q.size():
 				_load_q.clear()
 				_load_i = 0
@@ -2581,7 +2599,8 @@ func _load_tick_steps() -> void:
 				var took := maxi(1, Time.get_ticks_usec() - c0)
 				_cover_batch = clampi(int(_cover_batch * (LOAD_SLICE_US / 3.0) / took), 128, 1 << 16)
 			var left: int = terrain._queue.size() - terrain._qhead
-			_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
+			if left > 0:
+				_load_stage("Taking cover", 0.9 + 0.1 * (1.0 - float(left) / _load_cells))
 			if terrain._queue.is_empty():
 				_load_done()
 
@@ -2777,6 +2796,10 @@ var _load_held := {}  # (FL_DEBUG_LOAD) what the load waited on, and when last
 func _held(what: String, waits: bool) -> bool:
 	if waits:
 		_load_held[what] = Time.get_ticks_msec()
+		var label := "Preparing " + what.get_slice(":", 0)
+		if what == "light probes":
+			label = "Lighting terrain · %d tiles prepared" % atmo.light_probes.laid
+		_load_stage(label, 1.0)
 	return waits
 
 

@@ -152,6 +152,10 @@ func _process(dt: float) -> void:
 		for s: Soldier in world.soldiers:
 			if s.sid == hover_sid and not s.selected:
 				hostile_team = maxi(hostile_team, _mark_man(s, true, lt, hover_a))
+	# Submit both selection passes during deployment, without selecting a
+	# soldier. The zero-area ring draws no pixels but warms the pipeline.
+	if _n == 0 and not world.loaded and world.visible and world.cam:
+		_put(Transform3D(Basis.from_scale(Vector3.ZERO), world.cam.focus_pos), Color.TRANSPARENT)
 	_flush(_rings.multimesh)
 	_ring_buf = _buf
 	_buf = PackedFloat32Array()
