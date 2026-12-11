@@ -2755,14 +2755,14 @@ func _prod_tick(dt: float) -> void:
 	# (ordered by someone who has since left: whoever took over their forces
 	# gets it, and it goes back to them if they rejoin)
 	var by := int(q.owner)
-	var owner_id := world.acting_owner(by, team)
+	var owner_id := world.players.acting_owner(by, team)
 	world.battle.fielded(owner_id, team, String(q.item))
 	if skind == StructureKind.RESEARCH:
 		world.rules.apply_upgrade(team, String(q.item))
 		return
 	var dest := rally if rally != Vector3.INF else exit_pos() + front_dir() * 8.0
 	if Defs.SQUADS.has(q.item):
-		world.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
+		world.players.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
 	else:
 		var heli: bool = Defs.VEHICLES.has(q.item) and Defs.VEHICLES[q.item].get("air", false)
 		var spawn_at: Vector3 = position if heli else world.nav.nearest_walkable(exit_pos() + front_dir() * 2.0, true)
@@ -2782,7 +2782,7 @@ func _prod_tick(dt: float) -> void:
 		else:
 			v.embark_new_squad()
 			v.order_move(dest)
-		world.hold_for(by, v)
+		world.players.hold_for(by, v)
 	world.send_msg(team, "info", "%s ready." % Defs.item_name(String(q.item)), null)
 
 
@@ -2810,9 +2810,9 @@ func _tent_tick() -> void:
 		var cas: Soldier = world.rules.find_casualty(team, position, 120.0)
 		if cas:
 			var partner: Soldier = idle[1] if idle.size() > 1 else null
-			idle[0].start_stretcher(cas, partner, self, true)
+			SoldierCasualtyCare.start_stretcher(idle[0], cas, partner, self, true)
 			if partner:
-				partner.start_stretcher(cas, idle[0], self, false)
+				SoldierCasualtyCare.start_stretcher(partner, cas, idle[0], self, false)
 			cas.stretcher_claimed = true
 
 

@@ -21,7 +21,7 @@ func _process(dt: float) -> void:
 		var at := Vector3(40, 0, 40)
 		var work = world.spawn("structure", {"skind":"sandbags", "team":0, "pos":at + Vector3(0,0,-2), "built":false, "progress":0.0})
 		worker = world.spawn("soldier", {"utype":"rifleman", "team":0, "pos":at})
-		worker.start_build(work)
+		SoldierEngineer.start_build(worker, work)
 		smoker = world.spawn("soldier", {"utype":"rifleman", "team":0, "pos":at + Vector3(4,0,0)})
 		smoker.hold_pos = smoker.position
 		smoker.calm_t = 30.0

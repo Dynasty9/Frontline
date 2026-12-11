@@ -402,7 +402,7 @@ static func can_shelter(q: Squad) -> bool:
 			moving += 1
 	if moving * 2 > alive.size():
 		return false
-	return q.world.dugout_for(c, DUGOUT_REACH) != null
+	return TrenchSpots.dugout_for(q.world, c, DUGOUT_REACH) != null
 
 
 ## Down the dugouts, all but one: the man furthest forward stays at the
@@ -412,7 +412,7 @@ static func can_shelter(q: Squad) -> bool:
 static func shelter(q: Squad, st: Structure = null, held := false) -> int:
 	var c := q.centroid()
 	if st == null:
-		st = q.world.dugout_for(c, DUGOUT_REACH)
+		st = TrenchSpots.dugout_for(q.world, c, DUGOUT_REACH)
 	if st == null:
 		return BT.FAIL
 	var alive := q.alive_members()

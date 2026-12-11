@@ -402,7 +402,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		return null
 	var bay := 0
 	if kind in ["mg_nest", "hmg_nest"]:
-		var spot := world.trench_mount_spot(pos, yaw)
+		var spot := TrenchSpots.trench_mount_spot(world, pos, yaw)
 		if not spot.is_empty():
 			pos = spot.pos
 			yaw = float(spot.yaw)
@@ -419,7 +419,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 	if kind == "field_bridge":
 		# a Bailey launched across (the Coalition's) or a pontoon bridge
 		# floated across (the Rebels'), from bank to bank
-		var sp := world.field_bridge_span(pos, yaw)
+		var sp := BuildSites.field_bridge_span(world, pos, yaw)
 		var v := BridgeModels.BAILEY if team == 0 else BridgeModels.PONTOON
 		pos = sp[0]
 		# (launched from the bank our side holds: its near end, -z, toward our FOBs)
@@ -437,7 +437,7 @@ func try_place(peer: int, team: int, kind: String, pos: Vector3, yaw: float, sqs
 		props["size"] = Vector3(BridgeModels.HALF_WIDTH[v] * 2.0, 0.0, float(sp[1]))
 	if kind == "stone_ford":
 		# (laid on the ford nearest the click, square across the stream)
-		var sf := world.stone_ford_at(pos)
+		var sf := BuildSites.stone_ford_at(world, pos)
 		pos = sf[0]
 		yaw = sf[1]
 		props["yaw"] = yaw
@@ -969,7 +969,7 @@ func spawn_squad(key: String, team: int, owner: int, pos: Vector3, dest := Vecto
 func rejoin_squad(s: Soldier) -> void:
 	var owner := s.owner_peer
 	if owner > 0 and not Net.players.has(owner):
-		owner = world.acting_owner(owner, s.team)
+		owner = world.players.acting_owner(owner, s.team)
 		s.owner_peer = owner
 		world.push_props(s, {"owner": owner})
 	var best: Squad = null
@@ -1116,7 +1116,7 @@ func _prisoners() -> void:
 						c = null
 					if c:
 						s.captor = c
-						c.start_captor(s)
+						SoldierCaptivity.start_captor(c, s)
 			Soldier.Life.CAPTIVE:
 				if not _captor_ok(s):
 					s.captor = null
