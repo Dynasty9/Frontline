@@ -812,7 +812,7 @@ func _dugout_shelter(world, prefix: String) -> void:
 			squad = sq
 	assert(squad != null, "a squad holds the line at (-18, -28)")
 	var c: Vector3 = squad.centroid()
-	var st = world.dugout_for(c, 20.0)
+	var st = TrenchSpots.dugout_for(world, c, 20.0)
 	assert(st != null, "with a dugout at hand")
 	var door: Vector3 = load(TRENCH_NET_PATH).dugout_door(st)
 	world.cam.dist = 13.0
