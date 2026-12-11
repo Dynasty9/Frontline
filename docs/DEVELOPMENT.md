@@ -197,7 +197,7 @@ game/terrain.gd         ground types, cover map, craters, speed / hit / concealm
 game/trench_net.gd      the dug trench network (mask, walls, spoil, duckboards)
 game/mapgen.gd          procedural battlefield + test scenarios
 game/mission_director.gd   a mission on the server: objectives, scripted events, the end, co-op ownership
-game/missions.gd        the missions' content: placing each by the map's features, its objectives and events
+game/missions/*_mission.gd each operation's content: placing it by the map's features, its objectives and events
 game/mission_list.gd    the missions' catalogue (names, sides, briefings), apart so the menu needn't compile the game
 ui/hud_objectives.gd    a mission's objectives panel, clock and banners
 game/towngen.gd         the town's street plan and lots, hamlet, farms, fields, power lines
@@ -512,7 +512,7 @@ FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, 
 FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
---mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot: each mission's drive())
 --mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
                                                       waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
                                                       reports what a player's screen would

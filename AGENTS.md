@@ -34,7 +34,7 @@ scripts/game/                  the game itself, one folder per part of it (a new
   rendering/                   mats.gd (materials), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
-  missions/                    missions.gd the missions (content); mission_director.gd runs them; Holdout, tutorial, adviser
+  missions/                    missions.gd picks the mission, *_mission.gd one operation each (MissionScript); mission_director.gd runs them; Holdout, tutorial, adviser
   bots/                        the bot API and what a bot sees
 scripts/ui/                    HUD, minimap, Field Manual, menus
 scripts/test/                  test runs: their exit code (test_run.gd), the test port (test_port.gd), the camera and key tests
