@@ -3133,7 +3133,7 @@ func _wreck_out(hard := 0.0) -> void:
 	if heli:
 		# a helicopter's wreck lies where she hit, on her side after a spin-in,
 		# in her own paint with the fire's soot spreading over it (and broken
-		# up: Structure._break_up)
+		# up: WreckModel.break_up)
 		props["tilt"] = _crash_tilt if crashing != 0 else Vector2(world.rng.randf_range(-0.04, 0.04), world.rng.randf_range(-0.06, 0.06))
 	else:
 		var plan := _toss_plan(p, y)
@@ -3142,7 +3142,7 @@ func _wreck_out(hard := 0.0) -> void:
 			props["wreck_turret_yaw"] = turret_yaw
 		if (has_tank_model() or String(vdef.get("cat", "")) == "armour") and bool(vdef.get("cannon", false)):
 			# A hit that sets her ammunition off lifts the turret clean off its
-			# ring and throws it down beside her (Structure._blow_turret): the
+			# ring and throws it down beside her (WreckModel.blow_turret): the
 			# harder she was hit, the likelier.
 			var odds := 0.15 + 0.45 * clampf(-hp / maxf(max_hp, 1.0), 0.0, 1.0)
 			if brew_up_next > 0 or (brew_up_next == 0 and world.rng.randf() < odds):
