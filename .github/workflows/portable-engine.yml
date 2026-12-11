@@ -44,11 +44,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # (stock Godot imports the project and builds the native extension; the
       # import it leaves is the same for any build of 4.7.2)
       - uses: ./.github/actions/godot
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: godotengine/godot
           ref: ${{ env.GODOT_REF }}
@@ -56,11 +56,11 @@ jobs:
       - name: Apply the patch
         shell: bash
         run: git -C godot-src apply --whitespace=nowarn ../engine/portable-math.patch
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Restore the build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .scons-cache
           key: scons-${{ runner.os }}-${{ env.GODOT_REF }}-${{ hashFiles('engine/**') }}
@@ -92,18 +92,18 @@ jobs:
             --record-orders="$(pwd)/battle/linux.flr" --quit-after=$BATTLE_S 2>&1 | grep -E "SCRIPT ERROR" | head -20 || true
           test -s battle/linux.flr
           grep -c '"@sum"' battle/linux.flr
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux'
         with:
           name: battle-linux
           path: battle
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dump-${{ runner.os }}
           path: dump
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: godot-portable-${{ runner.os }}
           path: godot-src/bin/godot.*
@@ -113,8 +113,8 @@ jobs:
     needs: build-and-play
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
         with:
           pattern: dump-*
           path: dumps
@@ -144,13 +144,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/godot
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: godot-portable-Windows
           path: portable
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: battle-linux
           path: battle
@@ -176,18 +176,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/godot
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: godotengine/godot
           ref: ${{ env.GODOT_REF }}
           path: godot-src
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Restore the stock build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .scons-cache
           key: scons-stock-${{ runner.os }}-${{ env.GODOT_REF }}
@@ -198,7 +198,7 @@ jobs:
           scons platform=linuxbsd x11=no wayland=no target=template_debug vulkan=no opengl3=no accesskit=no sdl=no module_raycast_enabled=no \
             disable_path_overrides=no debug_symbols=no cache_path="$SCONS_CACHE" -j"$(nproc)"
           cp bin/godot.linuxbsd.template_debug.x86_64 ../godot-stock
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: godot-portable-Linux
           path: portable
@@ -222,7 +222,7 @@ jobs:
             done
           done
           { echo "## Sim speed: stock against portable"; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: benchmark
           path: bench
