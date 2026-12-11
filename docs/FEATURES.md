@@ -548,7 +548,7 @@ The mission report records optional objectives separately from required completi
   whoever has the most. If everyone leaves, the mission's autopilot (the same one the automated tests use) keeps playing.
 - The end screen says what happened and what it cost (time, objectives, men lost, enemy killed), with **Try Again**.
 
-The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/missions.gd` (the content),
+The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/*_mission.gd` (the content, one operation each),
 `scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
