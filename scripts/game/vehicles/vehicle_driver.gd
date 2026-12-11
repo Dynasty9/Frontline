@@ -33,6 +33,10 @@ var _unstick_way := -1.0  # backing off (-1), or pulling forward out of it (1)
 ## where (HullContact lets it squeeze past what it keeps meeting).
 var _stuck_n := 0
 var _stuck_at := Vector3.INF
+var unstick_t := 0.0  # backing off what it's hung up on (driver or a lorry's watchdog), for this long yet
+var _prog_i := -1  # (no_progress: the leg of the route it's on, the nearest it's been to that leg's end, and for how long not nearer)
+var _prog_d := INF
+var _prog_t := 0.0
 var _v: Vehicle
 
 
@@ -457,8 +461,8 @@ func drive(dt: float) -> void:
 		return
 	# watchdog: hung up on something -> back off, turn, and plan again
 	veh._stuck_t += dt
-	if veh._unstick_t > 0.0:
-		veh._unstick_t -= dt
+	if unstick_t > 0.0:
+		unstick_t -= dt
 		veh.speed = move_toward(veh.speed, 2.6 * _unstick_way, 8.0 * dt)
 		veh.yaw_rate = move_toward(veh.yaw_rate, _unstick_dir * float(veh.motion_profile().hull_turn) * 0.5, float(veh.motion_profile().hull_accel) * dt)
 		if not veh.is_tracked():
@@ -469,19 +473,19 @@ func drive(dt: float) -> void:
 		var bp := veh.position + veh.velocity * dt
 		if veh.world.nav.can_step(veh.position, bp, true, veh.is_tracked()):
 			veh.position = bp
-		if veh._unstick_t <= 0.0:
+		if unstick_t <= 0.0:
 			veh._request_ground_path(veh.path[veh.path.size() - 1], 0.0)
 			veh.path_i = 0
 			veh._stuck_t = 0.0
 			veh._stuck_p = veh.position
 		return
-	var circling := veh._no_progress(veh.path_i, veh.path[mini(veh.path_i, veh.path.size() - 1)], dt)
+	var circling := no_progress(veh.path_i, veh.path[mini(veh.path_i, veh.path.size() - 1)], dt)
 	if veh._stuck_t > 3.0 or circling:
 		# (a tank pivoting on the spot is going somewhere, if not anywhere yet)
 		if circling or Defs.flat(veh.position - veh._stuck_p).length() < 1.2 and absf(wrapf(veh.rotation.y - _stuck_yaw, -PI, PI)) < 0.5:
 			veh.world.stat("veh_unstick")
 			note_stuck()
-			veh._unstick_t = 1.6
+			unstick_t = 1.6
 			# Backing off, the driver swings the nose round towards where the
 			# route goes on (the first leg of a three-point turn), not
 			# whichever way: the other way only wedges it again further round.
@@ -551,3 +555,30 @@ func note_stuck() -> void:
 		veh.hull.squeeze_past()
 		_stuck_n = 0
 		veh.world.stat("veh_squeeze")
+
+
+## Shunting to and fro (a three-point turn that never comes out, backing off
+## and driving back into the same corner) moves it more than the watchdogs
+## look for, and they never fired: a lorry spent three minutes at a FOB's
+## Hesco wall like that. What it isn't doing is getting nearer the end of the
+## leg it's on: ten seconds of that and it's stuck, however much it moves.
+const CIRCLING_T := 10.0
+
+func no_progress(i: int, nxt: Vector3, dt: float) -> bool:
+	var veh := _v
+	var d := Defs.flat(nxt - veh.position).length()
+	if i != _prog_i or d < _prog_d - 1.0:
+		_prog_i = i
+		_prog_d = d
+		_prog_t = 0.0
+		return false
+	# (only while it's under way: one waiting - for a gun to stow, a column
+	# to close up - is the other watchdogs' business)
+	if absf(veh.speed) > 0.5:
+		_prog_t += dt
+	if _prog_t < CIRCLING_T:
+		return false
+	_prog_t = 0.0
+	_prog_d = d
+	veh.world.stat("veh_circling")
+	return true
