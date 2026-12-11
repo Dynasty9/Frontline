@@ -47,44 +47,14 @@ var acct_line: Label  # battles waiting to go on the record (only when there are
 var acct_xp: Label
 var acct_primary: Button
 var acct_secondary: Button
-var rec_panel: PanelContainer  # the service record: career totals and every battle
-var rec_title: Label
-var rec_tiles: GridContainer
-var rec_list: VBoxContainer
-var rec_msg: Label
-var rec_more: Button
-var rec_view: Control  # one battle's after-action report (StatsPanel), opened from the record
+var rec_panel: ServiceRecord  # the service record: career totals and every battle
 var name_change: Button  # beside the menu's callsign, signed in: opens the rename in the account
-# the account page's callsign: the setting, and the rename that takes its place
-var acct_sec: VBoxContainer  # the callsign's section (signed in only)
-var acct_row: HBoxContainer  # the setting: the callsign, what it's for, Change
-var acct_callsign: Label
-var acct_note: Label  # under the callsign: what it's for, or that it was just renamed
-var acct_change: Button
-var acct_rename: VBoxContainer  # the rename: the new callsign, what changing it does, and the go-ahead
-var acct_rename_edit: LineEdit
-var acct_rename_from: Label  # RENAME RAVEN TO, over the field
-var acct_rename_len: Label  # 6/20
-var acct_rename_msg: Label  # the rule, or what's wrong with the name typed
-var acct_rename_go: Button
-var _rec_before := ""  # the oldest battle shown (for "older battles")
-var _rec_n := 0  # the latest load (an older answer arriving late is dropped)
 # the rank and the insignia: the one worn on the account card, and the collection
 var ins_btn: Button
 var ins_tex: TextureRect
 var rank_label: Label
 var rank_bar: Range  # (a StepBar)
-var ins_panel: PanelContainer
-var _ins_head: Dictionary = {}  # the collection's header: icon, name, rank, bar, xp, record
-var _ins_tiles := {}  # id -> the tile's button
-var _ins_counts := {}  # group -> its "7/50" count in the group's header
-var _ins_msg: Label
-var _ins_sec: VBoxContainer  # the collection, which steps aside while the callsign is being changed
-var _ins_total: Label  # the collection's count: unlocked of all
-var _ins_gap: Control  # holds the foot down while the collection steps aside
-var _ins_foot: HBoxContainer
-var _ins_load: Array = []  # tiles still waiting for their picture (a few are drawn each frame)
-var _ins_pending := ""  # an insignia being put on, until the matchmaker answers
+var ins_panel: AccountPage  # the account page: the callsign, the rank, the insignia to wear
 var _mm_busy := false  # Find Match is working through battles
 var _mm_tries: Array = []  # lobby ids it has tried this time
 var _attempt := 0  # bumps with every join (or host) attempt, so stale answers and timeouts do nothing
@@ -103,10 +73,6 @@ const MOODS := [["random", "Random"], ["dawn", "Dawn"], ["day", "Midday"], ["gol
 	["overcast", "Overcast"], ["hazy", "Hazy"], ["rain", "Rain"], ["rain_dusk", "Dusk rain"], ["rain_night", "Night rain"], ["snow", "Snow"]]
 const MOOD_ROW := 6
 const ITEM_W := 520.0  # the column's entries (and the rules beside its section names)
-## Ranks as codes (SSG III), from the names Insignia gives them in full.
-const RANK_CODES := {"Recruit": "RCT", "Private": "PVT", "Corporal": "CPL", "Sergeant": "SGT", "Staff Sergeant": "SSG",
-	"Master Sergeant": "MSG", "Lieutenant": "LT", "Captain": "CPT", "Major": "MAJ", "Colonel": "COL", "Brigadier General": "BG",
-	"Major General": "MG", "Lieutenant General": "LTG", "General": "GEN", "General of the Army": "GA"}
 
 
 func _ready() -> void:
@@ -455,22 +421,7 @@ func _build_op_panel() -> void:
 	back.pressed.connect(func() -> void: op_panel.visible = false)
 	var go := UiKit.primary_button("Deploy", 200, 40, 15)
 	go.pressed.connect(func() -> void: Sfx.ui("click"); _deploy())
-	v.add_child(_actions(back, [go]))
-
-
-## A work area's actions along its foot (docs/UI.md): the way back quiet on
-## the left, the rest on the right, the main one last.
-func _actions(back: Button, rest: Array) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(back)
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(fill)
-	for b: Button in rest:
-		row.add_child(b)
-	return row
+	v.add_child(UiKit.actions(back, [go]))
 
 
 ## A row of a choice (docs/UI.md, Row): a square marker in its colour, filled
@@ -600,11 +551,12 @@ func _deploy() -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (visible and ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE):
 		return
-	if ins_panel and ins_panel.visible and acct_rename and acct_rename.visible:
-		_show_rename(false)  # (Esc backs out of the rename before it shuts the page)
+	if ins_panel and ins_panel.visible and ins_panel.renaming():
+		ins_panel.show_rename(false)  # (Esc backs out of the rename before it shuts the page)
 		get_viewport().set_input_as_handled()
 		return
-	for p: Control in [rec_view, account_panel, ins_panel, rec_panel, host_panel, ms_panel, op_panel]:
+	var report: Control = rec_panel.report if rec_panel else null
+	for p: Control in [report, account_panel, ins_panel, rec_panel, host_panel, ms_panel, op_panel]:
 		if p and p.visible:
 			p.visible = false
 			get_viewport().set_input_as_handled()
@@ -639,7 +591,7 @@ func _offer_tutorial() -> void:
 		skip.pressed.connect(func() -> void: Sfx.ui("click"); _answer_tutorial(false))
 		var go := UiKit.primary_button("Begin", 180, 40, 15)
 		go.pressed.connect(func() -> void: Sfx.ui("click"); _answer_tutorial(true))
-		v.add_child(_actions(skip, [go]))
+		v.add_child(UiKit.actions(skip, [go]))
 	_close_panels()
 	offer_panel.visible = true
 	_settle(offer_panel)
@@ -705,7 +657,7 @@ func _build_mission_panel() -> void:
 	var go := UiKit.primary_button("Play solo", 180, 40, 15)
 	go.pressed.connect(func() -> void: Sfx.ui("click"); _mission_solo())
 	rest.append(go)
-	v.add_child(_actions(back, rest))
+	v.add_child(UiKit.actions(back, rest))
 
 
 func _open_missions() -> void:
@@ -1648,7 +1600,7 @@ func _build_account() -> void:
 	rank_label = UiKit.mono_label("", 11, UiKit.DIM)
 	rank_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	rk.add_child(rank_label)
-	rank_bar = _xp_bar(10)
+	rank_bar = AccountPage.xp_bar(10)
 	rank_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rk.add_child(rank_bar)
 	acct_xp = UiKit.mono_label("", 11, UiKit.FAINT)
@@ -1741,246 +1693,19 @@ func _on_account() -> void:
 	ins_tex.modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
 	ins_btn.tooltip_text = ("Your account: your callsign and insignia (wearing %s)." % String(Insignia.find(Online.icon).get("n", ""))) if on else "Insignia: sign in to earn ranks and choose one."
 	acct_name.tooltip_text = "Your account: your callsign and insignia" if on else ""
-	rank_label.text = _rank_code(Online.rank) if on else ""
-	rank_label.tooltip_text = ("%s  \u00b7  rank %d of %d  \u00b7  %s" % [Insignia.rank_name(Online.rank), Online.rank, Insignia.MAX_RANK, _xp_text()]) if on else ""
-	acct_xp.text = _xp_text() if on else ""
+	rank_label.text = AccountPage.rank_code(Online.rank) if on else ""
+	rank_label.tooltip_text = ("%s  \u00b7  rank %d of %d  \u00b7  %s" % [Insignia.rank_name(Online.rank), Online.rank, Insignia.MAX_RANK, AccountPage.xp_text()]) if on else ""
+	acct_xp.text = AccountPage.xp_text() if on else ""
 	acct_xp.tooltip_text = rank_label.tooltip_text
 	rank_label.get_parent().visible = on
-	_set_bar(rank_bar)
+	AccountPage.set_bar(rank_bar)
 	if ins_panel and ins_panel.visible:
-		_refresh_insignia()
+		ins_panel.refresh()
 	if rec_panel and rec_panel.visible and not on:
 		rec_panel.visible = false
 
 
-## A rank as a code: SSG III for Staff Sergeant III, GEN for General.
-static func _rank_code(r: int) -> String:
-	var n := Insignia.rank_name(r)
-	var grade := ""
-	var sp := n.rfind(" ")
-	if sp > 0 and n.substr(sp + 1) in ["I", "II", "III", "IV", "V"]:
-		grade = n.substr(sp)
-		n = n.substr(0, sp)
-	return String(RANK_CODES.get(n, n.to_upper())) + grade
-
-
 # --- the service record ------------------------------------------------------------------
-
-## Every battle fought signed in: the career's totals over the top, the
-## battles newest first; open one for its after-action report.
-func _build_record_panel() -> void:
-	rec_panel = _side_panel(1300, -330, 340)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	rec_panel.add_child(v)
-	v.add_child(UiKit.caps("Service record", 12, UiKit.ACCENT))
-	v.add_child(UiKit.spacer(6))
-	rec_title = UiKit.caps("", 22, UiKit.TEXT, 600, 2)
-	v.add_child(rec_title)
-	v.add_child(UiKit.spacer(16))
-	# the career: a label over its figure, no boxes
-	rec_tiles = GridContainer.new()
-	rec_tiles.columns = 3
-	rec_tiles.add_theme_constant_override("h_separation", 24)
-	rec_tiles.add_theme_constant_override("v_separation", 14)
-	v.add_child(rec_tiles)
-	v.add_child(UiKit.spacer(22))
-	v.add_child(UiKit.header("Battles"))
-	v.add_child(UiKit.spacer(4))
-	var sc := ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(sc)
-	var lv := VBoxContainer.new()
-	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lv.add_theme_constant_override("separation", 6)
-	sc.add_child(lv)
-	rec_list = VBoxContainer.new()
-	rec_list.add_theme_constant_override("separation", 0)
-	lv.add_child(rec_list)
-	rec_more = UiKit.button("Older battles", "quiet")
-	rec_more.pressed.connect(func() -> void: Sfx.ui("click"); _load_battles(false))
-	rec_more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	lv.add_child(rec_more)
-	rec_msg = UiKit.label("", 13, UiKit.DIM)
-	rec_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(rec_msg)
-	v.add_child(UiKit.spacer(10))
-	var close := UiKit.button("Close", "quiet")
-	close.pressed.connect(func() -> void: rec_panel.visible = false)
-	v.add_child(_actions(close, []))
-
-
-## The callsign on the account page, as a setting: what it is and what it's
-## for, and Change. Change opens the rename in its place: the new name
-## checked as it's typed, then what renaming keeps and what it changes, side
-## by side, then the go-ahead naming the new callsign. A callsign is how other
-## players know you, and the old one is free for anyone the moment it's let
-## go, so it's never changed by accident.
-func _build_callsign(v: VBoxContainer) -> void:
-	acct_sec = VBoxContainer.new()
-	acct_sec.add_theme_constant_override("separation", 0)
-	v.add_child(acct_sec)
-	acct_sec.add_child(UiKit.header("Callsign"))
-	# the setting: the name in mono, what it's for, Change on the right
-	acct_row = HBoxContainer.new()
-	acct_row.add_theme_constant_override("separation", 16)
-	acct_row.custom_minimum_size = Vector2(0, 52)
-	acct_sec.add_child(acct_row)
-	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 2)
-	rv.alignment = BoxContainer.ALIGNMENT_CENTER
-	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	acct_row.add_child(rv)
-	acct_callsign = UiKit.mono_label("", 16, UiKit.TEXT)
-	rv.add_child(acct_callsign)
-	acct_note = UiKit.label("", 12, UiKit.FAINT)
-	acct_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rv.add_child(acct_note)
-	acct_change = UiKit.button("Change", "secondary", 96, 30)
-	acct_change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	acct_change.pressed.connect(func() -> void: Sfx.ui("click"); _show_rename(true))
-	acct_row.add_child(acct_change)
-
-	# the rename, in the setting's place
-	acct_rename = VBoxContainer.new()
-	acct_rename.add_theme_constant_override("separation", 0)
-	acct_rename.visible = false
-	acct_sec.add_child(acct_rename)
-	acct_rename.add_child(UiKit.spacer(12))
-	acct_rename_from = UiKit.caps("", 11, UiKit.FAINT)
-	acct_rename.add_child(acct_rename_from)
-	acct_rename.add_child(UiKit.spacer(2))
-	var fr := HBoxContainer.new()
-	fr.add_theme_constant_override("separation", 12)
-	acct_rename.add_child(fr)
-	acct_rename_edit = LineEdit.new()
-	acct_rename_edit.max_length = 20
-	acct_rename_edit.custom_minimum_size = Vector2(300, 32)
-	acct_rename_edit.add_theme_font_override("font", UiKit.mono())
-	acct_rename_edit.add_theme_font_size_override("font_size", 16)
-	acct_rename_edit.text_changed.connect(func(_t: Variant) -> void: _rename_check())
-	acct_rename_edit.text_submitted.connect(func(_t: Variant) -> void: _rename())
-	fr.add_child(acct_rename_edit)
-	acct_rename_len = UiKit.mono_label("", 11, UiKit.FAINT)
-	acct_rename_len.size_flags_vertical = Control.SIZE_SHRINK_END
-	fr.add_child(acct_rename_len)
-	acct_rename_msg = UiKit.mono_label("", 11, UiKit.FAINT)
-	acct_rename.add_child(UiKit.spacer(4))
-	acct_rename.add_child(acct_rename_msg)
-	acct_rename.add_child(UiKit.spacer(16))
-	# what renaming does: what stays with you, and what changes (the caution)
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 28)
-	acct_rename.add_child(cols)
-	cols.add_child(_rename_col("Stays with you", UiKit.DIM, [
-		"Your rank and experience",
-		"Your insignia",
-		"Your service record",
-	]))
-	cols.add_child(_rename_col("▲ Changes", UiKit.WARN, [
-		"Every player sees the new name, in battle and on the leaderboards.",
-		"Your page on the website moves. Links to the old one stop working.",
-		"Your old callsign is released. Anyone can take it.",
-	]))
-	acct_rename.add_child(UiKit.spacer(18))
-	var cancel := UiKit.button("Cancel", "quiet")
-	cancel.pressed.connect(func() -> void: Sfx.ui("click"); _show_rename(false))
-	acct_rename_go = UiKit.primary_button("Rename", 190, 36, 13)
-	acct_rename_go.pressed.connect(func() -> void: Sfx.ui("click"); _rename())
-	acct_rename.add_child(_actions(cancel, [acct_rename_go]))
-
-
-## One side of what renaming does: a label in its colour over a line each.
-func _rename_col(title: String, col: Color, lines: Array) -> VBoxContainer:
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override("separation", 5)
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c.size_flags_stretch_ratio = 0.6 if col != UiKit.WARN else 1.0
-	c.add_child(UiKit.caps(title, 11, col))
-	var r := ColorRect.new()
-	r.color = UiKit.fa(col, 0.35)
-	r.custom_minimum_size = Vector2(0, 1)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(r)
-	for t: String in lines:
-		var l := UiKit.label(t, 12, UiKit.TEXT if col == UiKit.WARN else UiKit.DIM)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		c.add_child(l)
-	return c
-
-
-## The setting as it stands: the callsign, and a line under it (what it's for,
-## or what just happened to it).
-func _refresh_callsign(note := "", good := false) -> void:
-	acct_callsign.text = Online.callsign
-	acct_note.text = note if note != "" else "How other players know you. No one else can take it while it's yours."
-	acct_note.add_theme_color_override("font_color", UiKit.GOOD if good else UiKit.FAINT)
-
-
-## The rename open (or shut): it takes the setting's place, and the
-## collection steps aside while it's open, so only the decision is on screen.
-func _show_rename(on: bool) -> void:
-	on = on and Online.signed_in()
-	acct_rename.visible = on
-	acct_row.visible = not on
-	if _ins_sec:
-		_ins_sec.visible = not on
-		_ins_gap.visible = on
-		_ins_foot.visible = not on  # (one way out while it's open: Cancel, or Esc)
-	if on:
-		acct_rename_from.text = "RENAME %s TO" % Online.callsign.to_upper()
-		acct_rename_edit.text = Online.callsign
-		_rename_check()
-		acct_rename_edit.grab_focus()
-		acct_rename_edit.select_all()
-		UiFx.slide_in(acct_rename, 4.0, 0.12)
-	elif acct_rename_edit and acct_rename_edit.has_focus():
-		acct_rename_edit.release_focus()
-
-
-## The go-ahead only for a name that could be one (the matchmaker's rule:
-## 3-20 letters, digits, spaces, _ . or -) and isn't the one you have; it
-## names the callsign you'd become, so the click says what it does.
-func _rename_check() -> String:
-	var want := acct_rename_edit.text.strip_edges()
-	var why := ""
-	if want.length() < 3:
-		why = "AT LEAST 3 CHARACTERS"
-	else:
-		for c in want:
-			if not (c in " _.-" or (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")):
-				why = "LETTERS, DIGITS, SPACES, _ . - ONLY"
-				break
-	var same := want == Online.callsign
-	acct_rename_go.disabled = same or why != ""
-	acct_rename_go.text = "RENAME" if acct_rename_go.disabled else "RENAME TO %s" % want.to_upper()
-	acct_rename_len.text = "%d/20" % want.length()
-	acct_rename_msg.text = why if why != "" else ("YOUR CALLSIGN NOW" if same else "3-20 · LETTERS, DIGITS, SPACES, _ . -")
-	acct_rename_msg.add_theme_color_override("font_color", UiKit.BAD if why != "" else UiKit.FAINT)
-	return why
-
-
-func _rename() -> void:
-	if not Online.signed_in() or acct_rename_go.disabled:
-		return
-	var want := acct_rename_edit.text.strip_edges()
-	var was := Online.callsign
-	acct_rename_go.disabled = true
-	acct_rename_go.text = "RENAMING..."
-	acct_rename_edit.editable = false
-	var r: Dictionary = await Online.rename(want)
-	acct_rename_edit.editable = true
-	if r.ok:
-		# (account_changed has put the new name everywhere)
-		_show_rename(false)
-		_refresh_callsign("Renamed from %s. Other players see %s from your next battle." % [was, Online.callsign], true)
-		_say("You are now %s." % Online.callsign)
-	else:
-		_rename_check()
-		acct_rename_msg.text = String(r.error).to_upper()
-		acct_rename_msg.add_theme_color_override("font_color", UiKit.BAD)
-
 
 func _sign_out() -> void:
 	Online.sign_out()
@@ -1994,213 +1719,13 @@ func _open_record() -> void:
 		return
 	_close_panels()
 	if rec_panel == null:
-		_build_record_panel()
+		rec_panel = ServiceRecord.new()
+		_attach_side_panel(rec_panel, 1300, -330, 340)
 	rec_panel.visible = true
 	_settle(rec_panel)
 	UiFx.slide_in(rec_panel, 40.0, 0.32)
 	Sfx.ui("ui_whoosh", -16.0)
-	rec_title.text = Online.callsign.to_upper()
-	_rec_tiles({})
-	_load_battles(true)
-	var n := _rec_n
-	var r: Dictionary = await Online.career()
-	if n != _rec_n or not rec_panel.visible:
-		return
-	if r.ok:
-		_rec_tiles(r.data.get("career", {}))
-
-
-## The career at a glance: battles, won, kills, K/D, average rating, time.
-func _rec_tiles(c: Dictionary) -> void:
-	for ch in rec_tiles.get_children():
-		ch.queue_free()
-	var n := int(c.get("battles", 0))
-	var won := int(c.get("victories", 0))
-	var lost := float(c.get("lost", 0))
-	var kills := float(c.get("kills", 0))
-	var rv := float(c.get("rating", 0))
-	# [label, value (-1: none yet), how to write it, a word under it]
-	var tiles := [
-		["BATTLES", float(n), func(v: float) -> String: return "%d" % int(round(v)), ""],
-		["WON", float(won), func(v: float) -> String: return "%d \u00b7 %d%%" % [int(round(v)), int(round(100.0 * v / maxf(1.0, n)))], ""],
-		["KILLS", kills, func(v: float) -> String: return UiKit.fmt_num(v), ""],
-		["K/D", kills / maxf(1.0, lost), func(v: float) -> String: return "%.1f" % v, ""],
-		["AVG RATING", rv, func(v: float) -> String: return "%d" % int(round(v)), UiKit.rating_word(rv) if n > 0 else ""],
-		["TIME IN BATTLE", float(c.get("seconds", 0)), func(v: float) -> String: return UiKit.fmt_time(v), ""],
-	]
-	for i in tiles.size():
-		var t: Array = tiles[i]
-		var tv := VBoxContainer.new()
-		tv.add_theme_constant_override("separation", 0)
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var lh := HBoxContainer.new()
-		lh.add_theme_constant_override("separation", 8)
-		tv.add_child(lh)
-		lh.add_child(UiKit.caps(String(t[0]), 11, UiKit.FAINT))
-		if String(t[3]) != "":
-			lh.add_child(UiKit.caps(String(t[3]), 11, UiKit.rating_col(rv)))
-		var val := UiKit.mono_label("", 24, UiKit.rating_col(rv) if t[0] == "AVG RATING" and n > 0 else UiKit.TEXT)
-		tv.add_child(val)
-		if c.is_empty() or n == 0:
-			val.text = "-"
-		else:
-			UiFx.count(val, float(t[1]), t[2], 1.0, 0.1 + i * 0.07)
-		rec_tiles.add_child(tv)
-
-
-func _load_battles(fresh: bool) -> void:
-	if fresh:
-		_rec_n += 1
-		_rec_before = ""
-		for ch in rec_list.get_children():
-			ch.queue_free()
-	var n := _rec_n
-	rec_more.visible = false
-	rec_msg.add_theme_color_override("font_color", UiKit.DIM)
-	rec_msg.text = "Loading your battles..."
-	var r: Dictionary = await Online.battles(_rec_before)
-	if n != _rec_n or not rec_panel.visible:
-		return
-	if not r.ok:
-		rec_msg.add_theme_color_override("font_color", UiKit.BAD)
-		rec_msg.text = String(r.error)
-		return
-	var bs: Array = r.data.get("battles", [])
-	for i in bs.size():
-		var row := _record_row(bs[i])
-		rec_list.add_child(row)
-		UiMotion.arrive(row, Vector2(0, 1), mini(i, 7) * UiMotion.STAGGER, UiMotion.TRAVEL_SM)
-	if not bs.is_empty():
-		_rec_before = String(bs.back().get("played_at", ""))
-	rec_more.visible = bool(r.data.get("more", false))
-	var waiting := Online.pending.size()
-	rec_msg.text = ""
-	if rec_list.get_child_count() == 0 and bs.is_empty():
-		rec_msg.text = "No battles on your record yet. Every battle you fight while signed in goes on it."
-	if waiting > 0:
-		rec_msg.text += ("  " if rec_msg.text != "" else "") + "%d more waiting to go up (they will when the matchmaker can be reached)." % waiting
-
-
-## One battle on the record, a ruled row: the side it was fought on (its
-## marker), how it ended, what it was and when, and how you did in figures.
-## Open it for its after-action report.
-func _record_row(b: Dictionary) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 48)
-	btn.focus_mode = Control.FOCUS_NONE
-	var won := String(b.get("result", "")) == "victory"
-	var side := clampi(int(b.get("side", 0)), 0, 1)
-	var side_col: Color = Defs.TEAM_COLORS[side]
-	var hv := UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, Color(0, 0, 0, 0), 0, 0.0)
-	for st: String in ["normal", "disabled", "focus"]:
-		btn.add_theme_stylebox_override(st, UiKit.bare())
-	for st: String in ["hover", "pressed", "hover_pressed"]:
-		btn.add_theme_stylebox_override(st, hv)
-	btn.draw.connect(func() -> void:
-		var y := btn.size.y
-		btn.draw_rect(Rect2(0, y - 1.0, btn.size.x, 1.0), UiKit.LINE)
-		btn.draw_rect(Rect2(8, roundf(y * 0.5) - 4.0, 9, 9), side_col))
-	btn.tooltip_text = "Open the after-action report"
-	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 30
-	h.offset_right = -10
-	h.add_theme_constant_override("separation", 16)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(h)
-	var res := UiKit.caps("Victory" if won else "Defeat", 11, UiKit.GOOD if won else UiKit.BAD)
-	res.custom_minimum_size = Vector2(62, 0)
-	res.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.add_child(res)
-	var left := VBoxContainer.new()
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	left.add_theme_constant_override("separation", 1)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(left)
-	left.add_child(UiKit.caps(String(b.get("title", "Battle")), 14, UiKit.TEXT, 600, 1))
-	left.add_child(UiKit.mono_label("%s  \u00b7  %s  \u00b7  %s" % [_when(String(b.get("played_at", ""))).to_upper().replace(",", ""),
-		Defs.TEAM_NAMES[side].to_upper(), UiKit.fmt_time(float(b.get("duration_s", 0)))], 11, UiKit.FAINT))
-	var kv := VBoxContainer.new()
-	kv.alignment = BoxContainer.ALIGNMENT_CENTER
-	kv.add_theme_constant_override("separation", 1)
-	h.add_child(kv)
-	var kl := UiKit.mono_label("%d KILLED \u00b7 %d LOST" % [int(b.get("kills", 0)), int(b.get("lost", 0))], 12, UiKit.TEXT)
-	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	kv.add_child(kl)
-	var vk := int(b.get("veh_kills", 0))
-	var sub := UiKit.mono_label(("%d VEHICLES" % vk) if vk > 0 else ("SCORE %s" % UiKit.fmt_num(float(b.get("score", 0)))), 11, UiKit.FAINT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	kv.add_child(sub)
-	var rv := float(b.get("rating", 0))
-	var rt := VBoxContainer.new()
-	rt.alignment = BoxContainer.ALIGNMENT_CENTER
-	rt.add_theme_constant_override("separation", 0)
-	rt.custom_minimum_size = Vector2(70, 0)
-	h.add_child(rt)
-	var rl := UiKit.mono_label("%d" % int(round(rv)), 20, UiKit.rating_col(rv))
-	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rt.add_child(rl)
-	var rw := UiKit.caps(UiKit.rating_word(rv), 10, UiKit.FAINT)
-	rw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	rt.add_child(rw)
-	for c in h.get_children():
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var id := String(b.get("id", ""))
-	var heading := "%s  \u00b7  %s  \u00b7  %s" % [String(b.get("title", "Battle")), _when(String(b.get("played_at", ""))), "Victory" if won else "Defeat"]
-	btn.pressed.connect(func() -> void: Sfx.ui("click"); _open_battle(id, heading))
-	return btn
-
-
-func _open_battle(id: String, heading: String) -> void:
-	rec_msg.add_theme_color_override("font_color", UiKit.DIM)
-	rec_msg.text = "Opening the report..."
-	var r: Dictionary = await Online.battle(id)
-	if not r.ok:
-		rec_msg.add_theme_color_override("font_color", UiKit.BAD)
-		rec_msg.text = String(r.error)
-		return
-	rec_msg.text = ""
-	var b: Dictionary = r.data.get("battle", {})
-	var rep: Dictionary = b.get("report", {})
-	if rep.is_empty() or (rep.get("players", []) as Array).is_empty():
-		rec_msg.text = "That battle's report wasn't kept."
-		return
-	if rec_view == null:
-		_make_rec_view()
-	rec_view.fixed_sub = heading
-	rec_view.show_tab("summary")
-	rec_view.set_report(rep)
-	rec_view.visible = true
-
-
-## A battle's report opens over everything, the menu dimmed behind it (just
-## above the record it's opened from). It's the battle's own after-action report
-## (StatsPanel), so it's built the first time one's opened: GameScripts.
-func _make_rec_view() -> void:
-	var dim := ColorRect.new()
-	dim.color = UiKit.fa(UiKit.INK, 0.6)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.visible = false
-	add_child(dim)
-	move_child(dim, rec_panel.get_index() + 1)
-	rec_view = GameScripts.load_script(GameScripts.STATS_PANEL).new()
-	rec_view.title = "AFTER-ACTION REPORT"
-	rec_view.visible = false
-	rec_view.closed.connect(func() -> void: rec_view.visible = false)
-	rec_view.visibility_changed.connect(func() -> void: dim.visible = rec_view.visible)
-	add_child(rec_view)
-	move_child(rec_view, dim.get_index() + 1)
-	UiKit.fit_center(rec_view, Vector2(1180, 820), 30.0)
-
-
-## "16 Oct 2026, 21:04" in this computer's time, from the matchmaker's UTC.
-func _when(iso: String) -> String:
-	if iso.length() < 19:
-		return iso
-	var t := Time.get_unix_time_from_datetime_string(iso.substr(0, 19)) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60
-	var d := Time.get_datetime_dict_from_unix_time(t)
-	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-	return "%d %s %d, %02d:%02d" % [int(d.day), months[clampi(int(d.month) - 1, 0, 11)], int(d.year), int(d.hour), int(d.minute)]
+	rec_panel.open()
 
 
 # --- the insignia ----------------------------------------------------------------------
@@ -2213,7 +1738,7 @@ func _make_ins_btn() -> Button:
 	ins_btn.add_theme_stylebox_override("normal", UiKit.bare(2.0))
 	ins_btn.add_theme_stylebox_override("hover", UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, UiKit.RULE2, 1, 2.0))
 	ins_btn.add_theme_stylebox_override("pressed", UiKit.box(UiKit.fa(UiKit.TEXT, 0.05), 0, UiKit.ACCENT, 1, 2.0))
-	ins_tex = _ins_rect(Insignia.DEFAULT, 36)
+	ins_tex = AccountPage.ins_rect(Insignia.DEFAULT, 36)
 	ins_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ins_tex.offset_left = 2
 	ins_tex.offset_top = 2
@@ -2224,390 +1749,23 @@ func _make_ins_btn() -> Button:
 	return ins_btn
 
 
-## An insignia as a picture `px` across ("" for none yet).
-func _ins_rect(id: String, px: int) -> TextureRect:
-	var rect := TextureRect.new()
-	rect.texture = Insignia.texture(id, 128) if id != "" else null
-	rect.custom_minimum_size = Vector2(px, px)
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return rect
-
-
-## The way through a rank as a counted bar of `steps` steps.
-func _xp_bar(steps: int, sw := 5.0, h := 6.0) -> StepBar:
-	var bar := StepBar.new()
-	bar.count = steps
-	bar.step_w = sw
-	bar.step_h = h
-	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	return bar
-
-
-## How far through the rank the player is (full at the top rank).
-func _set_bar(bar: Range) -> void:
-	var top := Online.next_xp < 0
-	bar.max_value = 1.0 if top else maxf(1.0, Online.next_xp - Online.rank_xp)
-	bar.value = (1.0 if top else float(Online.xp - Online.rank_xp)) if Online.signed_in() else 0.0
-
-
-func _xp_text() -> String:
-	if Online.next_xp < 0:
-		return "%s XP \u00b7 TOP RANK" % Insignia.thousands(Online.xp)
-	return "%s/%s XP" % [Insignia.thousands(Online.xp - Online.rank_xp), Insignia.thousands(Online.next_xp - Online.rank_xp)]
-
-
-## The account page, opened from your insignia or name top right. Who you are
-## and how far you've come at the head, with the account's own actions (the
-## record, signing out) beside it; then your callsign, as a setting; then the
-## insignia to wear. Signed out it's just the collection, and the way in.
-func _build_insignia_panel() -> void:
-	ins_panel = _side_panel(1300, -330, 340)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	ins_panel.add_child(v)
-	_build_account_head(v)
-	v.add_child(UiKit.spacer(22))
-	_build_callsign(v)
-
-	_build_collection(v)
-	_ins_gap = Control.new()
-	_ins_gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_ins_gap.visible = false
-	v.add_child(_ins_gap)
-	v.add_child(UiKit.spacer(12))
-	_build_insignia_foot(v)
-
-
-## The account's title line and its head: the insignia worn, large; the
-## callsign; the rank and the way to the next; the career in three figures.
-func _build_account_head(v: VBoxContainer) -> void:
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 4)
-	v.add_child(top)
-	var kicker := UiKit.caps("Account", 12, UiKit.ACCENT)
-	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kicker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(kicker)
-	var recb := UiKit.button("Service record", "quiet", 0, 26)
-	recb.pressed.connect(func() -> void: Sfx.ui("click"); _open_record())
-	top.add_child(recb)
-	var outb := UiKit.button("Sign out", "quiet", 0, 26)
-	outb.pressed.connect(func() -> void: Sfx.ui("click"); _sign_out())
-	top.add_child(outb)
-	v.add_child(UiKit.spacer(14))
-
-	# the head: the insignia worn, large; the callsign; the rank and the way
-	# to the next; the career in three figures
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 22)
-	v.add_child(head)
-	var big := _ins_rect(Insignia.DEFAULT, 104)
-	head.add_child(big)
-	var hv := VBoxContainer.new()
-	hv.add_theme_constant_override("separation", 0)
-	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hv.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_child(hv)
-	var nm := UiKit.caps("", 26, UiKit.TEXT, 600, 2)
-	hv.add_child(nm)
-	var rk := UiKit.caps("", 12, UiKit.ACCENT)
-	hv.add_child(rk)
-	hv.add_child(UiKit.spacer(8))
-	var br := HBoxContainer.new()
-	br.add_theme_constant_override("separation", 10)
-	hv.add_child(br)
-	var bar := _xp_bar(30, 7.0, 8.0)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	br.add_child(bar)
-	var xpl := UiKit.mono_label("", 11, UiKit.DIM)
-	xpl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	br.add_child(xpl)
-	var rec := UiKit.label("", 12, UiKit.FAINT)
-	rec.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hv.add_child(rec)
-	hv.add_child(UiKit.spacer(10))
-	var figs := HBoxContainer.new()
-	figs.add_theme_constant_override("separation", 30)
-	hv.add_child(figs)
-	var fig := {}
-	for k: String in ["Battles", "Won", "Wearing"]:
-		var fv := VBoxContainer.new()
-		fv.add_theme_constant_override("separation", 0)
-		fv.add_child(UiKit.caps(k, 11, UiKit.FAINT))
-		var val := UiKit.mono_label("", 14, UiKit.TEXT) if k != "Wearing" else UiKit.caps("", 14, UiKit.TEXT)
-		fv.add_child(val)
-		figs.add_child(fv)
-		fig[k] = val
-	var sgn := UiKit.button("Sign in", "secondary", 0, 30)
-	sgn.pressed.connect(func() -> void: Sfx.ui("click"); _open_account())
-	sgn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(sgn)
-	_ins_head = {"icon": big, "name": nm, "rank": rk, "bar": bar, "xp": xpl, "record": rec, "sign": sgn,
-		"figs": figs, "battles": fig["Battles"], "won": fig["Won"], "wearing": fig["Wearing"],
-		"acts": [recb, outb], "bar_row": br}
-
-
-## The collection: one header with the count, each group a line of capitals
-## and what it's for, then its patches.
-func _build_collection(v: VBoxContainer) -> void:
-	_ins_sec = VBoxContainer.new()
-	_ins_sec.add_theme_constant_override("separation", 0)
-	_ins_sec.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(_ins_sec)
-	_ins_sec.add_child(UiKit.spacer(20))
-	var ih := UiKit.header("Insignia", "0/0")
-	_ins_total = ih.get_node("Count")
-	_ins_sec.add_child(ih)
-	_ins_sec.add_child(UiKit.spacer(10))
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_ins_sec.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 6)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	for g: Variant in Insignia.GROUPS:
-		if list.get_child_count() > 0:
-			list.add_child(UiKit.spacer(12))
-		var gh := HBoxContainer.new()
-		gh.add_theme_constant_override("separation", 8)
-		gh.add_child(UiKit.caps(String(g[1]), 11, UiKit.DIM))
-		var cnt := UiKit.mono_label("0/0", 11, UiKit.FAINT)
-		gh.add_child(cnt)
-		_ins_counts[g[0]] = cnt
-		var gb := UiKit.label(String(g[2]), 12, UiKit.FAINT)
-		gb.clip_text = true
-		gb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		gb.tooltip_text = String(g[2])
-		gb.mouse_filter = Control.MOUSE_FILTER_PASS
-		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gh.add_child(gb)
-		list.add_child(gh)
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", 6)
-		flow.add_theme_constant_override("v_separation", 6)
-		list.add_child(flow)
-		for e: Dictionary in Insignia.all():
-			if Insignia.group(String(e.id)) == g[0]:
-				flow.add_child(_ins_tile(e))
-
-
-## The foot: Close, and the insignia under the hand (its name and what
-## unlocks it) or what just happened.
-func _build_insignia_foot(v: VBoxContainer) -> void:
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 10)
-	v.add_child(foot)
-	_ins_foot = foot
-	var close := UiKit.button("Close", "quiet")
-	close.pressed.connect(func() -> void: ins_panel.visible = false)
-	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foot.add_child(close)
-	_ins_msg = UiKit.label("", 12, UiKit.DIM)
-	_ins_msg.clip_text = true
-	_ins_msg.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_ins_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ins_msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ins_msg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foot.add_child(_ins_msg)
-
-## One insignia in the collection. Its picture is drawn a few frames later
-## (_process), so opening the collection never stalls the menu.
-func _ins_tile(e: Dictionary) -> Button:
-	var id := String(e.id)
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(54, 54)
-	b.focus_mode = Control.FOCUS_NONE
-	var tr_v := _ins_rect("", 46)
-	tr_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tr_v.offset_left = 4
-	tr_v.offset_top = 4
-	tr_v.offset_right = -4
-	tr_v.offset_bottom = -4
-	tr_v.name = "Pic"
-	b.add_child(tr_v)
-	var lock := LockGlyph.new()
-	lock.name = "Lock"
-	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lock.anchor_left = 1.0
-	lock.anchor_right = 1.0
-	lock.offset_left = -16
-	lock.offset_top = 4
-	lock.offset_right = -4
-	lock.offset_bottom = 19
-	b.add_child(lock)
-	b.pressed.connect(func() -> void: _pick_insignia(id))
-	# detail is one hover away (docs/UI.md): the name and how it's had, in the foot
-	b.mouse_entered.connect(func() -> void: _ins_hover(id))
-	b.mouse_exited.connect(func() -> void:
-		if _ins_msg.get_meta("hover", "") == id:
-			_ins_msg.text = "")
-	_ins_tiles[id] = b
-	_ins_load.append(id)
-	return b
-
-
 func _open_insignia(rename := false) -> void:
 	_close_panels()
 	if ins_panel == null:
-		_build_insignia_panel()
-	_ins_msg.text = ""
-	_refresh_insignia()
-	_refresh_callsign()
-	_show_rename(rename)
+		ins_panel = AccountPage.new()
+		_attach_side_panel(ins_panel, 1300, -330, 340)
+		ins_panel.record_wanted.connect(_open_record)
+		ins_panel.sign_out_wanted.connect(_sign_out)
+		ins_panel.sign_in_wanted.connect(_open_account)
+		ins_panel.worn_changed.connect(_on_account)
+		ins_panel.said.connect(_say)
+	ins_panel.open(rename)
 	ins_panel.visible = true
 	_settle(ins_panel)
 	UiFx.slide_in(ins_panel, 40.0, 0.32)
 	Sfx.ui("ui_whoosh", -16.0)
 	if Online.signed_in():
 		Online.refresh_me()
-
-
-func _process(_dt: float) -> void:
-	# the collection's pictures, a few each frame while it's open
-	if ins_panel and ins_panel.visible and not _ins_load.is_empty():
-		for i in mini(8, _ins_load.size()):
-			var id: String = _ins_load.pop_front()
-			var t: Button = _ins_tiles[id]
-			(t.get_node("Pic") as TextureRect).texture = Insignia.texture(id, 128)
-
-
-## The collection as it stands: what's unlocked, what's worn.
-func _refresh_insignia() -> void:
-	var on := Online.signed_in()
-	var rank := Online.rank if on else 0
-	var worn := _ins_pending if _ins_pending != "" else (Online.icon if on else "")
-	var h := _ins_head
-	(h.icon as TextureRect).texture = Insignia.texture(worn if worn != "" else Insignia.DEFAULT, 128)
-	(h.icon as TextureRect).modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
-	(h.sign as Button).visible = not on
-	for b: Button in h.acts:
-		b.visible = on
-	(h.bar_row as Control).visible = on
-	(h.figs as Control).visible = on
-	(h.record as Label).visible = not on
-	acct_sec.visible = on
-	if on:
-		(h.name as Label).text = Online.callsign
-		(h.rank as Label).text = "%s  \u00b7  RANK %d OF %d" % [Insignia.rank_name(rank).to_upper(), rank, Insignia.MAX_RANK]
-		(h.xp as Label).text = _xp_text() + ("" if Online.next_xp < 0 else "  \u00b7  %s TO %s" % [Insignia.thousands(Online.next_xp - Online.xp), _rank_code(rank + 1)])
-		(h.battles as Label).text = "%d" % Online.fought
-		(h.won as Label).text = "%d" % Online.wins
-		(h.wearing as Label).text = String(Insignia.find(worn).get("n", "")).to_upper()
-		if not acct_rename.visible:
-			acct_callsign.text = Online.callsign
-	else:
-		(h.name as Label).text = "Not signed in"
-		(h.rank as Label).text = ""
-		(h.record as Label).text = "Sign in and play: every battle earns XP, and a win half as much again. Fifty ranks from Recruit to General of the Army, each with its own patch."
-	_set_bar(h.bar as Range)
-	var have := {}
-	var total := {}
-	for e: Dictionary in Insignia.all():
-		var id := String(e.id)
-		var g := Insignia.group(id)
-		var open := Insignia.unlocked(id, rank)
-		total[g] = int(total.get(g, 0)) + 1
-		if open:
-			have[g] = int(have.get(g, 0)) + 1
-		var t: Button = _ins_tiles[id]
-		var sel := id == worn
-		# square tiles on a hairline: the one worn edged in the accent, the
-		# locked ones sunk into the ink
-		var bg := UiKit.fa(UiKit.TEXT, 0.03) if open else UiKit.fa(UiKit.INK, 0.5)
-		var edge := UiKit.ACCENT if sel else (UiKit.LINE if open else UiKit.fa(UiKit.LINE, 0.5))
-		var hov := UiKit.boxc(UiKit.fa(UiKit.TEXT, 0.07 if open else 0.04), 0, UiKit.ACCENT if sel else (UiKit.RULE2 if open else UiKit.LINE), 2 if sel else 1, 0.0)
-		t.add_theme_stylebox_override("normal", UiKit.boxc(bg, 0, edge, 2 if sel else 1, 0.0))
-		t.add_theme_stylebox_override("hover", hov)
-		t.add_theme_stylebox_override("pressed", hov)
-		(t.get_node("Pic") as TextureRect).modulate = Color.WHITE if open else Color(0.5, 0.5, 0.5, 0.55)
-		(t.get_node("Lock") as Control).visible = not open
-		var how := "Wearing it." if sel else Insignia.unlock_text(id)
-		if open and not sel:
-			how += " Click to wear it." if on else " Sign in to wear it."
-		t.tooltip_text = "%s\n%s\n%s" % [String(e.n), String(e.d), how]
-	var n_have := 0
-	var n_all := 0
-	for g: Variant in Insignia.GROUPS:
-		(_ins_counts[g[0]] as Label).text = "%d/%d" % [int(have.get(g[0], 0)), int(total.get(g[0], 0))]
-		n_have += int(have.get(g[0], 0))
-		n_all += int(total.get(g[0], 0))
-	_ins_total.text = "%d/%d UNLOCKED" % [n_have, n_all]
-
-
-func _ins_hover(id: String) -> void:
-	var e := Insignia.find(id)
-	var on := Online.signed_in()
-	var how := "Wearing it." if on and id == Online.icon else Insignia.unlock_text(id)
-	if on and id != Online.icon and Insignia.unlocked(id, Online.rank):
-		how = "Click to wear it."
-	_ins_msg.text = "%s  \u00b7  %s" % [String(e.n).to_upper(), how]
-	_ins_msg.set_meta("hover", id)
-
-
-## Put an insignia on: shown at once, and taken back if the matchmaker says no.
-func _pick_insignia(id: String) -> void:
-	var e := Insignia.find(id)
-	_ins_msg.set_meta("hover", "")  # (what the click did stays when the hand moves on)
-	if not Online.signed_in():
-		_ins_msg.text = "Sign in to wear an insignia. Every account starts with the ten starter patches."
-		return
-	if not Insignia.unlocked(id, Online.rank):
-		_ins_msg.text = "%s: %s" % [String(e.n), Insignia.unlock_text(id)]
-		return
-	if id == Online.icon or _ins_pending != "":
-		return
-	Sfx.ui("click")
-	_ins_pending = id
-	_ins_msg.text = "Wearing %s." % String(e.n)
-	_refresh_insignia()
-	var r: Dictionary = await Online.set_icon(id)
-	_ins_pending = ""
-	if not r.ok:
-		_ins_msg.text = String(r.error)
-	_refresh_insignia()
-	_on_account()
-
-
-## A small padlock on the insignia not yet unlocked: square, like everything
-## else (a shackle over a body with a slot for the key), on a dark edge.
-class LockGlyph extends Control:
-	func _draw() -> void:
-		var w := size.x
-		var h := size.y
-		var body := Rect2(w * 0.1, h * 0.46, w * 0.8, h * 0.5)
-		var arch := PackedVector2Array([Vector2(w * 0.28, h * 0.46), Vector2(w * 0.28, h * 0.12), Vector2(w * 0.72, h * 0.12), Vector2(w * 0.72, h * 0.46)])
-		draw_polyline(arch, Color(0, 0, 0, 0.85), 4.0)
-		draw_polyline(arch, UiKit.DIM, 2.0)
-		draw_rect(body.grow(1.0), Color(0, 0, 0, 0.85))
-		draw_rect(body, UiKit.DIM)
-		draw_rect(Rect2(w * 0.45, h * 0.6, w * 0.1, h * 0.2), UiKit.INK)
-
-
-## A counted bar that only shows (docs/UI.md, Meter): `count` square steps
-## filled with the accent to the value, as far through a rank as the player is.
-class StepBar extends Range:
-	var count := 10
-	var step_w := 5.0
-	var step_h := 6.0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_PASS
-		value_changed.connect(func(_v: Variant) -> void: queue_redraw())
-		changed.connect(queue_redraw)
-
-	func _get_minimum_size() -> Vector2:
-		return Vector2(count * (step_w + 2.0) - 2.0, step_h)
-
-	func _draw() -> void:
-		var span := max_value - min_value
-		var frac := 0.0 if span <= 0.0 else (value - min_value) / span
-		UiKit.steps(self, Vector2(0, (size.y - step_h) * 0.5), frac * count, count, UiKit.ACCENT, step_w, step_h)
 
 
 func _open_replay() -> void:

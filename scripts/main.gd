@@ -37,6 +37,8 @@ var menu: Control
 ## it doesn't compile them: they compile behind the title (GameScripts).
 var world: Node3D
 var probe: PerfProbe
+## --perf-at: the measured stretch of a battle and its report (PerfRun).
+var perf := PerfRun.new(self)
 var console: Console
 var args := {}
 var _quit_at := -1.0
@@ -50,17 +52,6 @@ var _shot_done := false
 var _selected_near := false  # (--select-near done)
 var _god_opened := false  # (--god done)
 var _shot_i := 0
-var _perf_t0 := 0
-var _perf_frames := 0
-var _perf_started := false
-var _perf_ready_ms := -1
-var _perf_frame_us := 0
-var _perf_frame_samples: Array[float] = []
-var _perf_physics: Array[float] = []
-var _perf_render_cpu: Array[float] = []
-var _perf_render_gpu: Array[float] = []
-var _perf_process: Array[float] = []
-var _anatomy: Node = null  # frame_anatomy.gd: the frame split by the engine's phases
 var _battle_pending := false  # the rank's battle clock starts once the world is running
 var _curtains := false  # intro and loading screens (normal launches; tests skip them)
 ## While the menu is up, what any battle's view needs is got ready behind it
@@ -69,314 +60,6 @@ var _warm_view := false
 const WARM_VIEW_US := 2000
 var _curtain_layer: CanvasLayer
 var _model_callback: JavaScriptObject
-
-
-func _sample_report(values: Array[float]) -> Dictionary:
-	if values.is_empty():
-		return {"count": 0}
-	var sorted := values.duplicate()
-	sorted.sort()
-	# how many frames miss 60 FPS (and by how much): a steady frame rate is
-	# judged by its slow frames, not its median
-	var over := {"16.7": 0, "20": 0, "33.3": 0, "50": 0}
-	for v: float in sorted:
-		for limit: String in over:
-			if v > float(limit):
-				over[limit] += 1
-	return {"count": sorted.size(), "p50_ms": sorted[sorted.size() / 2],
-		"p95_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.95) - 1)],
-		"p99_ms": sorted[mini(sorted.size() - 1, ceili(sorted.size() * 0.99) - 1)], "max_ms": sorted.back(), "over_ms": over}
-
-
-## FL_DEBUG_HIDE=shadows,ground,grass,scenery,forest,wildlife: what a measured
-## run leaves out of the picture (every frame, since the view keeps building),
-## to tell what each costs the renderer by difference.
-func _debug_hide(what: PackedStringArray) -> void:
-	var atmo: Variant = world.get("atmo")
-	if atmo == null:
-		return
-	if "shadows" in what and atmo.sun:
-		atmo.sun.shadow_enabled = false
-	if "grass" in what and atmo.grass:
-		atmo.grass.visible = false
-	if "forest" in what and atmo.forest:
-		atmo.forest.visible = false
-	if "wildlife" in what and atmo.wildlife:
-		atmo.wildlife.visible = false
-	if "ground" in what:
-		for child: Variant in atmo.get_children():
-			if child.has_meta(&"ground_size"):
-				child.visible = false
-	if "scenery" in what:
-		for child in world.get_children():
-			if child.has_meta(&"scenery_block"):
-				child.visible = false
-		for st: Variant in world.structures:
-			if is_instance_valid(st):
-				st.visible = false
-
-
-## FL_DEBUG_SCENERY: the triangles of the scenery that's built, by kind (the
-## full-detail meshes, before any level of detail): [pieces, triangles, of
-## which in shadow casters, in view of the camera].
-func _scenery_triangles() -> Dictionary:
-	var out := {}
-	var cam := get_viewport().get_camera_3d()
-	var planes: Array[Plane] = cam.get_frustum() if cam else ([] as Array[Plane])
-	for st: Variant in world.structures:
-		if not is_instance_valid(st) or st.model == null or not st.view_active:
-			continue
-		var row: Array = out.get(st.skind, [0, 0, 0, 0])
-		row[0] += 1
-		var seen := true
-		for plane in planes:
-			if plane.distance_to(st.global_position) > 30.0:
-				seen = false
-				break
-		for mi: Variant in st.model.find_children("*", "MeshInstance3D", true, false):
-			var mesh := (mi as MeshInstance3D).mesh as ArrayMesh
-			if mesh == null:
-				continue
-			var tris := 0
-			for i in mesh.get_surface_count():
-				var n := mesh.surface_get_array_index_len(i)
-				tris += (n if n > 0 else mesh.surface_get_array_len(i)) / 3
-			row[1] += tris
-			if (mi as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				row[2] += tris
-			if seen:
-				row[3] += tris
-		out[st.skind] = row
-	return out
-
-
-## The last frame's objects, triangles and draw calls, for the scene, the
-## shadow maps and the interface apart: which of them a change saves on.
-func _render_passes() -> Dictionary:
-	var rid := get_viewport().get_viewport_rid()
-	var passes := {}
-	for row: Array in [["scene", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadows", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW],
-			["canvas", RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]]:
-		passes[row[0]] = {
-			"objects": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
-			"primitives": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
-			"draw_calls": RenderingServer.viewport_get_render_info(rid, row[1], RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)}
-	return passes
-
-
-## --draw-census: which parts of the scene the draw calls go on. After the
-## benchmark's report, hides the drawn instances of one owner (the nearest
-## script above them: soldier batches, trees, buildings...) at a time for a few
-## frames and writes how many scene and shadow draw calls each was worth,
-## and how much of the graphics card's time (gpu_ms; FL_CENSUS_BY_GPU sorts
-## by it, FL_CENSUS_SHADOWS takes away only the owner's shadows).
-## Diagnostic only: the battle carries on underneath, so it is approximate.
-func _draw_census(path: String) -> void:
-	await get_tree().create_timer(4.0).timeout  # (after the benchmark's screenshot)
-	if world == null:
-		return
-	var by_owner := {}
-	var stack: Array[Node] = [world]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is GeometryInstance3D and (n as GeometryInstance3D).is_visible_in_tree():
-			var o: Node = n.get_parent()
-			while o and o.get_script() == null:
-				o = o.get_parent()
-			var key := (o.get_script() as Script).resource_path.get_file() if o else "?"
-			if o and key == "structure.gd":
-				key += ":" + String(o.get("skind"))  # (scenery by kind: trees, roofs, walls...)
-			elif o and OS.get_environment("FL_CENSUS_DETAIL") == key:
-				key += ":" + str(o.get_path_to(n)).replace("@", "").rstrip("0123456789") + ":" + n.get_class()
-			elif o == world:
-				# (the world's own children: merged scenery blocks, roads, craters...)
-				var top: Node = n
-				while top.get_parent() != world:
-					top = top.get_parent()
-				key += ":" + ("scenery_block" if top.has_meta(&"scenery_block") else String(top.name).rstrip("0123456789@").lstrip("@"))
-			if not by_owner.has(key):
-				by_owner[key] = []
-			(by_owner[key] as Array).append(n)
-		for c in n.get_children():
-			stack.append(c)
-	# FL_CENSUS_SHADOWS: take away only an owner's shadows (what its casting
-	# costs), not the owner itself
-	var shadows_only := OS.has_environment("FL_CENSUS_SHADOWS")
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	for i in 3:
-		await get_tree().process_frame
-	var all := _render_passes()
-	var rows := []
-	# (and what each owner would draw by our own reckoning: the surfaces of its
-	# instances inside the camera's view and visibility range, for a renderer
-	# that counts nothing, such as a dummy one)
-	var cam := get_viewport().get_camera_3d()
-	var planes: Array[Plane] = cam.get_frustum() if cam else []
-	var eye := cam.global_position if cam else Vector3.ZERO
-	for key: String in by_owner:
-		var nodes: Array = by_owner[key]
-		var in_view := 0
-		var surfaces := 0
-		var casters := 0
-		for n: Variant in nodes:
-			if not is_instance_valid(n) or not (n as Node).is_inside_tree():
-				continue
-			var gi := n as GeometryInstance3D
-			var box := gi.global_transform * gi.get_aabb()
-			var seen := true
-			for plane: Plane in planes:
-				var c := box.get_center()
-				if plane.distance_to(c) > plane.normal.abs().dot(box.size * 0.5):
-					seen = false
-					break
-			if seen and gi.visibility_range_end > 0.0 and eye.distance_to(box.get_center()) > gi.visibility_range_end + gi.visibility_range_end_margin:
-				seen = false
-			if not seen:
-				continue
-			in_view += 1
-			var mesh: Mesh = null
-			if gi is MeshInstance3D:
-				mesh = (gi as MeshInstance3D).mesh
-			elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
-				mesh = (gi as MultiMeshInstance3D).multimesh.mesh
-			var k := mesh.get_surface_count() if mesh else 1
-			surfaces += k
-			if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				casters += k
-		# (each owner against a frame of its own just before: the battle goes on
-		# underneath, and one total taken at the start drifts)
-		var gpu_with := await _census_frames()
-		all = _render_passes()
-		var was := {}
-		for n: Variant in nodes:
-			if is_instance_valid(n):
-				if shadows_only:
-					was[n] = (n as GeometryInstance3D).cast_shadow
-				else:
-					was[n] = (n as Node3D).visible
-				if shadows_only:
-					(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				else:
-					(n as Node3D).visible = false
-		var gpu_without := await _census_frames()
-		var without := _render_passes()
-		for n: Variant in was:
-			if is_instance_valid(n):
-				if shadows_only:
-					(n as GeometryInstance3D).cast_shadow = was[n]
-				else:
-					(n as Node3D).visible = was[n]
-		rows.append({"owner": key, "instances": nodes.size(), "in_view": in_view, "surfaces_in_view": surfaces, "casting_surfaces": casters,
-			"scene_draws": int(all.scene.draw_calls) - int(without.scene.draw_calls),
-			"shadow_draws": int(all.shadows.draw_calls) - int(without.shadows.draw_calls),
-			"scene_primitives": int(all.scene.primitives) - int(without.scene.primitives),
-			"shadow_primitives": int(all.shadows.primitives) - int(without.shadows.primitives),
-			"gpu_ms": snappedf(gpu_with - gpu_without, 0.01)})
-		for i in 2:
-			await get_tree().process_frame
-	var by_shadow := OS.has_environment("FL_CENSUS_BY_SHADOW")  # (the shadow pass's triangles first: what to give lighter shadows)
-	var by_gpu := OS.has_environment("FL_CENSUS_BY_GPU")  # (the graphics card's time first: what the frame waits on)
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if by_gpu:
-			return float(a.gpu_ms) > float(b.gpu_ms)
-		if by_shadow:
-			return int(a.shadow_primitives) > int(b.shadow_primitives)
-		return int(a.scene_draws) + int(a.shadow_draws) + int(a.surfaces_in_view) > int(b.scene_draws) + int(b.shadow_draws) + int(b.surfaces_in_view))
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		var sv: Object = world.get("structure_view")
-		var merging := {}
-		if sv:
-			for k: String in ["_draw_batches", "_draw_broken", "_draw_waiting", "_batch_jobs", "_draw_members", "pending", "_pending_cells"]:
-				merging[k] = (sv.get(k) as Dictionary).size()
-			if sv.has_method("unmerged_reasons"):
-				merging["unmerged"] = sv.call("unmerged_reasons")
-		f.store_string(JSON.stringify({"all": all, "owners": rows, "scenery_merging": merging}, "\t"))
-	print("DRAW CENSUS ", JSON.stringify(rows.slice(0, 12)))
-
-
-## --ground-profile (with FL_GROUND_PROFILE set, so the ground shader has its
-## parts behind bits: the atmosphere's GROUND_PARTS): what each part of the ground
-## shader costs the graphics card. Each part is switched off for a few frames,
-## against the frames just before with it on, over a few rounds; the median
-## difference is written out. Diagnostic only: the battle goes on underneath.
-func _ground_profile(path: String) -> void:
-	await get_tree().create_timer(4.0).timeout
-	if world == null or world.atmo == null or world.atmo.ground_mat == null:
-		return
-	var mat: ShaderMaterial = world.atmo.ground_mat
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	var diffs := {}
-	for _pass in GROUND_PROFILE_ROUNDS:
-		# (named through the world: the menu's scripts mustn't name the game's classes, GameScripts)
-		var bits: Array = world.atmo.call(&"ground_profile_bits")
-		for b: Array in bits:
-			mat.set_shader_parameter("ground_skip", 0)
-			var with := await _census_frames()
-			mat.set_shader_parameter("ground_skip", 1 << int(b[1]))
-			var without := await _census_frames()
-			var part: String = b[0]
-			if not diffs.has(part):
-				diffs[part] = []
-			(diffs[part] as Array).append(with - without)
-	mat.set_shader_parameter("ground_skip", 0)
-	# and the mesh under it: how much of the cost is the grid's small far
-	# triangles (shaded in whole 2x2 quads) and its shadow casting
-	var atmo: Node = world.atmo
-	# (the grids' reaches against the built ones: less is cheaper)
-	# (no further than 220 m: past that a chunk can be in a block, GROUND_GROUP_LOD)
-	var trials := [["grids to 40/80/150 m", Vector3(40, 80, 150)], ["grids to 80/140/200 m", Vector3(80, 140, 200)],
-		["grids to 110/160/220 m", Vector3(110, 160, 220)], ["no ground shadows", Vector3(-1, 0, 0)]]
-	for _pass in GROUND_PROFILE_ROUNDS:
-		for t: Array in trials:
-			var with := await _census_frames()
-			var ranges: Vector3 = t[1]
-			if ranges.x < 0.0:
-				atmo.call(&"ground_shadow_trial", false)
-			else:
-				atmo.call(&"ground_grid_trial", ranges)
-			var without := await _census_frames()
-			atmo.call(&"ground_shadow_trial", true)
-			atmo.call(&"ground_grid_trial", Vector3.ZERO)
-			var part: String = t[0]
-			if not diffs.has(part):
-				diffs[part] = []
-			(diffs[part] as Array).append(with - without)
-	var rows := []
-	for part: String in diffs:
-		var d: Array = diffs[part]
-		d.sort()
-		rows.append({"part": part, "gpu_ms": snappedf(float(d[d.size() / 2]), 0.01), "rounds": d.map(func(x: float) -> float: return snappedf(x, 0.01))})
-	# (in the order they were taken: the cuts read down the shader)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"gpu_ms_with_all": await _census_frames(), "parts": rows}, "\t"))
-	print("GROUND PROFILE ", JSON.stringify(rows))
-
-
-const GROUND_PROFILE_ROUNDS := 3
-
-
-## A few frames let pass for a change to reach the renderer, then the
-## graphics card's mean time a frame over the next few (ms).
-func _census_frames() -> float:
-	for i in 3:
-		await get_tree().process_frame
-	var sum := 0.0
-	for i in CENSUS_GPU_FRAMES:
-		await get_tree().process_frame
-		sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	return sum / CENSUS_GPU_FRAMES
-
-
-const CENSUS_GPU_FRAMES := 8
-
-
-func _frame_change_report(values: Array[float]) -> Dictionary:
-	var changes: Array[float] = []
-	for i in range(1, values.size()):
-		changes.append(absf(values[i] - values[i - 1]))
-	return _sample_report(changes)
 
 
 func _ready() -> void:
@@ -1533,7 +1216,7 @@ func _process(_dt: float) -> void:
 		world.set_meta("world_at", world.time)
 	var view_time: float = world.time if world.srv else world.time - float(world.get_meta("world_at", CLIENT_WAIT))
 	_capture_hooks(view_time)
-	_perf_hooks()
+	perf.tick()
 	_demo_hooks()
 	_focus_hooks()
 	_pilot_hooks()
@@ -1615,8 +1298,8 @@ func _menu_hooks() -> void:
 				# (--rename-text=NAME: as if that had been typed into it)
 				menu._open_insignia(true)
 				if args.has("rename-text"):
-					menu.acct_rename_edit.text = String(args["rename-text"])
-					menu._rename_check()
+					menu.ins_panel.rename_edit.text = String(args["rename-text"])
+					menu.ins_panel.check_rename()
 			"settings":
 				menu.open_settings()
 				menu.settings_panel._show_tab(String(args.get("settings-tab", "interface")))
@@ -1643,9 +1326,9 @@ func _menu_hooks() -> void:
 		if menu.browser.pick(String(args["browse-pick"])):
 			set_meta("browse_picked", true)
 	# --open-battle (with --menu-panel=record): open the newest battle's after-action report
-	if args.has("open-battle") and menu and menu.rec_list and menu.rec_list.get_child_count() > 0 and not has_meta("battle_open"):
+	if args.has("open-battle") and menu and menu.rec_panel and menu.rec_panel.list.get_child_count() > 0 and not has_meta("battle_open"):
 		set_meta("battle_open", true)
-		(menu.rec_list.get_child(0) as Button).pressed.emit()
+		(menu.rec_panel.list.get_child(0) as Button).pressed.emit()
 	# --menu-missions[=KEY]: open the Missions panel (on that mission)
 	if args.has("menu-missions") and menu and not has_meta("ms_open") and Engine.get_frames_drawn() > 5:
 		set_meta("ms_open", true)
@@ -1721,164 +1404,6 @@ func _capture_hooks(view_time: float) -> void:
 		if _shot_i >= count:
 			_shot_done = true
 			if not args.has("quit-after"):
-				TestRun.quit(get_tree())
-
-
-## --perf-at: the benchmark report, once the view has settled.
-func _perf_hooks() -> void:
-	if args.has("perf-at"):
-		# Both processes warm up by wall time after loading, even if simulation
-		# is too slow to keep up; otherwise the client exits before the report.
-		if _perf_ready_ms < 0 and not world.client_loading() and not world._local_loading:
-			_perf_ready_ms = Time.get_ticks_msec()
-		if _perf_t0 > 0:
-			var frame_now := Time.get_ticks_usec()
-			if _perf_frame_us > 0:
-				_perf_frame_samples.append((frame_now - _perf_frame_us) / 1000.0)
-				if world.has_view and Engine.get_process_frames() % PerfProbe.RENDER_TIME_EVERY == 0:
-					var viewport := get_viewport().get_viewport_rid()
-					_perf_render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
-					_perf_render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
-					_perf_process.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-					_perf_physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
-			_perf_frame_us = frame_now
-		if _perf_started and OS.has_environment("FL_DEBUG_HIDE"):
-			_debug_hide(OS.get_environment("FL_DEBUG_HIDE").split(","))
-		var pt := float(args["perf-at"])
-		if _perf_ready_ms >= 0 and Time.get_ticks_msec() - _perf_ready_ms >= pt * 1000.0 and not _perf_started:
-			_perf_started = true
-			Engine.time_scale = 1.0
-			_perf_t0 = Time.get_ticks_msec()
-			_perf_frames = Engine.get_frames_drawn()
-			_perf_frame_us = Time.get_ticks_usec()
-			_perf_frame_samples.clear()
-			_perf_render_cpu.clear()
-			_perf_render_gpu.clear()
-			_perf_process.clear()
-			_perf_physics.clear()
-			if world.has_view:
-				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-				if _anatomy == null:
-					_anatomy = preload("res://scripts/ui/frame_anatomy.gd").new()
-					_anatomy.world = world
-					add_child(_anatomy)
-				_anatomy.clear()
-				_anatomy.recording = true
-			world.measured_ticks.clear()
-			world.measured_systems.clear()
-			world.measured_worst_tick.clear()
-			world.measured_details.clear()
-			world.measured_detail_max.clear()
-			world.measured_views.clear()
-			world.measure_ticks = true
-			world.measure_details = args.has("perf-details")
-			if world.nav:
-				world.nav.profile_paths = true
-		elif _perf_t0 > 0 and Time.get_ticks_msec() - _perf_t0 > maxf(1.0, float(args.get("perf-duration", 10))) * 1000.0:
-			var fps := float(Engine.get_frames_drawn() - _perf_frames) / ((Time.get_ticks_msec() - _perf_t0) / 1000.0)
-			# report once: with the clock cleared, a failure below can't repeat
-			# all of this every frame until something kills the run
-			_perf_t0 = 0
-			var alive := 0
-			for s: Variant in world.soldiers:
-				if s.life != s.Life.DEAD:
-					alive += 1
-			print("PERF fps=%.1f server_tick_ms=%.2f entities=%d soldiers_alive=%d total_soldiers=%d vehicles=%d" % [fps, world.tick_ms, world.entities.size(), alive, world.soldiers.size(), world.vehicles.size()])
-			print("PERF systems_ms=", JSON.stringify(world.prof))
-			print("PERF nested_total_ms=", JSON.stringify(world.measured_details))
-			var report := {"rendered": DisplayServer.get_name() != "headless", "fps": fps,
-				"worker_threads": ProjectSettings.get_setting("threading/worker_pool/max_threads"),
-				"render_thread_mode": ProjectSettings.get_setting("rendering/driver/threads/thread_model"),
-				"detailed_timing": world.measure_details, "frames": _sample_report(_perf_frame_samples),
-				"frame_changes": _frame_change_report(_perf_frame_samples), "ticks": _sample_report(world.measured_ticks),
-				"render_cpu": _sample_report(_perf_render_cpu), "render_gpu": _sample_report(_perf_render_gpu), "process_cpu": _sample_report(_perf_process), "physics_cpu": _sample_report(_perf_physics),
-				"anatomy_ms": _anatomy.report() if _anatomy != null else {},
-				"worst_frames": _anatomy.worst if _anatomy != null else [],
-				"static_memory_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
-				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "map_m": int(world.settings.get("map_size", 1024)),
-				"loading_ms": world.loading_ms.duplicate(),
-				"path_queue_peak": world.nav.path_queue_peak if world.nav else 0,
-				"path_cache_hits": world.nav.path_cache_hits if world.nav else 0,
-				"path_wait_max_ms": world.nav.path_wait_max_ms if world.nav else 0,
-				"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
-				"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
-				"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-				"render_passes": _render_passes(),
-				"scenery_triangles": _scenery_triangles() if OS.has_environment("FL_DEBUG_SCENERY") else {},
-				"soldiers_alive": alive, "systems_total_ms": world.measured_systems.duplicate(), "worst_tick": world.measured_worst_tick.duplicate(true),
-				"nested_total_ms": world.measured_details.duplicate(), "nested_max_ms": world.measured_detail_max.duplicate(), "views_total_ms": world.measured_views.duplicate(),
-				"events_since_start": world.stats.duplicate()}
-			print("BENCHMARK ", JSON.stringify(report))
-			if args.has("perf-json"):
-				var report_file := FileAccess.open(String(args["perf-json"]), FileAccess.WRITE)
-				if report_file:
-					report_file.store_string(JSON.stringify(report, "\t"))
-				if args.has("draw-census") and world.has_view:
-					_draw_census(String(args["perf-json"]).get_basename() + ".draws.json")
-				elif args.has("ground-profile") and world.has_view:
-					_ground_profile(String(args["perf-json"]).get_basename() + ".ground.json")
-			var samples: Array[float] = world.measured_ticks
-			if not samples.is_empty():
-				samples.sort()
-				var means := {}
-				for key: Variant in world.measured_systems:
-					means[key] = float(world.measured_systems[key]) / samples.size()
-				print("PERF ticks=%d p50_ms=%.2f p95_ms=%.2f max_ms=%.2f means_ms=%s" % [samples.size(), samples[samples.size() / 2], samples[mini(samples.size() - 1, ceili(samples.size() * 0.95) - 1)], samples.back(), JSON.stringify(means)])
-			if world.nav:
-				print("PERF paths=%d total_path_ms=%.2f max_path_ms=%.2f grid_searches=%d" % [world.nav.path_calls, world.nav.path_usec / 1000.0, world.nav.path_max_usec / 1000.0, world.nav.path_fallbacks])
-			if OS.has_environment("FL_DEBUG_NODES"):
-				var counts := {}
-				var owners := {}
-				var stack: Array = [world]
-				while not stack.is_empty():
-					var n: Node = stack.pop_back()
-					var cls := n.get_class()
-					if n is VisualInstance3D and (n as VisualInstance3D).is_visible_in_tree():
-						counts[cls] = int(counts.get(cls, 0)) + 1
-						# who owns it: the nearest ancestor with a script
-						var o: Node = n.get_parent()
-						while o and o.get_script() == null:
-							o = o.get_parent()
-						var on := (o.get_script() as Script).resource_path.get_file() if o else "?"
-						owners[on] = int(owners.get(on, 0)) + 1
-					for c in n.get_children():
-						stack.append(c)
-				print("VISIBLE INSTANCES ", counts)
-				var dead_mi := 0
-				var dead_n := 0
-				var baked := 0
-				for so: Variant in world.soldiers:
-					if so.life == so.Life.DEAD and so.model:
-						dead_n += 1
-						if so.model._baked:
-							baked += 1
-						var st2: Array = [so.model]
-						while not st2.is_empty():
-							var nn: Node = st2.pop_back()
-							if nn is MeshInstance3D and (nn as MeshInstance3D).is_visible_in_tree():
-								dead_mi += 1
-							for cc in nn.get_children():
-								st2.append(cc)
-				print("CORPSES n=%d baked=%d meshes=%d" % [dead_n, baked, dead_mi])
-				var why := {}
-				for so: Variant in world.soldiers:
-					if so.life == so.Life.DEAD and so.model and not so.model._baked:
-						var k := "act=%s rag=%s done=%s vis=%s still=%d" % [so.Act.keys()[so.act], str(so.model.ragdoll != null), str(so.model.ragdoll_done), str(so.visible), so.model._still]
-						why[k] = int(why.get(k, 0)) + 1
-				print("UNBAKED ", why)
-				print("BY OWNER ", owners)
-			# a headless run draws nothing, so there's no picture to keep (asking
-			# for one only gets an error), just the numbers above
-			var img: Image = get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
-			if img:
-				img.save_png(String(args.get("perf-shot", "user://perf.png")))
-			world.measure_ticks = false
-			world.measure_details = false
-			if world.nav:
-				world.nav.profile_paths = false
-			# (a hosted battle's simulation, measured, carries on: its players
-			# are still in it and measuring their own frames)
-			if not LocalServer.child and not LocalServer.relay and not args.has("quit-after"):
 				TestRun.quit(get_tree())
 
 

@@ -251,7 +251,7 @@ func _find_spot(kind: String, center: Vector3, rmin: float, rmax: float) -> Vect
 				cands.append(st)
 		ai._shuffle(cands)
 		for st: Variant in cands:
-			var spot: Dictionary = world.trench_mount_spot(st.position, Defs.yaw_of(fwd))
+			var spot: Dictionary = TrenchSpots.trench_mount_spot(world, st.position, Defs.yaw_of(fwd))
 			if spot.is_empty():
 				continue
 			var taken := false

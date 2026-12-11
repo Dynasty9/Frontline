@@ -16,7 +16,9 @@ class_name ChurchModel
 ## stands open, its oak doors folded back against the walls inside, and at
 ## the far side of it is the nave's west door (ChurchModel.walls).
 ## Above that it is solid: men take cover against it.
-static func build(church: Structure, rng: RandomNumberGenerator) -> void:
+static func build(job: StructureModelJob) -> void:
+	var church := job.st
+	var rng := job.rng
 	var k := church._kit(rng)
 	k.sink.cast_all = true
 	var tw := church.size.x

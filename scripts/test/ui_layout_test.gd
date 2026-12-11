@@ -328,7 +328,7 @@ func _check_title_panels() -> void:
 	menu.host_panel.closed.emit()
 	_check("closing host setup restores the account card", menu.acct_card.visible)
 	menu._open_insignia()
-	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu._ins_tiles.is_empty())
+	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu.ins_panel._tiles.is_empty())
 	menu._open_op(-1)
 	_check("watching reuses the operation panel", menu.op_panel == operation and operation.visible and not menu.ins_panel.visible and menu._op_side == -1)
 	menu._open_browser()
