@@ -10,8 +10,9 @@ var _aircraft: Projectile
 var _following_drop := false
 
 
-func _build_environment() -> void:
-	# The manual supplies the survey floor and lights; a sortie needs no full map renderer.
+## (World's sky, ground and soldier batch) The manual supplies the survey
+## floor and lights; a sortie needs no full map renderer.
+func _build_view_base() -> void:
 	pass
 
 

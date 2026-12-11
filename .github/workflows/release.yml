@@ -11,7 +11,9 @@ name: Release
 # (Frontline-windows.zip, Frontline-macos.zip, Frontline-linux.zip and
 # Frontline-web.zip), and the installers that most players download instead:
 # Frontline-windows-setup.exe, and Frontline-macos.dmg (made on a Mac runner,
-# since only macOS makes disk images; see installer/). It files every waiting
+# since only macOS makes disk images; see installer/), and each platform's zip
+# again as pieces (Frontline-<platform>.manifest.json and .pack), from which
+# the game's updater fetches only what changed. It files every waiting
 # entry under changelog/vX.Y.Z/, and bakes the changelog and the
 # release (version, download links, checksums) into the website and the
 # matchmaker, as one commit on a branch of its own, release/vX.Y.Z. It uploads
@@ -76,6 +78,7 @@ on:
       - native/**
       - tools/build_native.py
       - tools/brand_windows_template.mjs
+      - tools/patch_pack.mjs
       - .github/workflows/release.yml
       # the scripts the rehearsal runs (not every CI script: a change to the
       # lint or the guards needn't export the game for four platforms)
@@ -302,6 +305,34 @@ jobs:
           zip -q -j build/Frontline-macos.zip LICENSE
           ls -la build
 
+      # What lets the game update itself without fetching all of this again:
+      # each platform's zip cut into pieces, a manifest of them and a pack to
+      # fetch the changed ones from (tools/patch_pack.mjs has the how and why).
+      - name: Cut the downloads into pieces for patching
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for p in windows macos linux; do
+            node tools/patch_pack.mjs build build/Frontline-$p.zip build $p "$VERSION"
+          done
+          ls -la build/*.pack build/*.manifest.json
+          # for the record: what the last release's players will fetch
+          last=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)
+          if [ -n "$last" ]; then
+            mkdir -p "$RUNNER_TEMP/last"
+            {
+              echo "## Updating from $last"
+              echo
+              for p in windows macos linux; do
+                if gh release download "$last" --repo "$GITHUB_REPOSITORY" --pattern "Frontline-$p.manifest.json" --dir "$RUNNER_TEMP/last" 2> /dev/null; then
+                  echo "- $(node tools/patch_pack.mjs compare "$RUNNER_TEMP/last/Frontline-$p.manifest.json" build/Frontline-$p.manifest.json)"
+                else
+                  echo "- $p: $last has no manifest to patch from, so its players fetch the whole download this once"
+                fi
+              done
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       # NSIS runs on Linux and makes a Windows setup wizard (installer/windows.nsi)
       - name: Make the Windows installer
         run: |
@@ -321,6 +352,17 @@ jobs:
           path: |
             build/Frontline-*.zip
             build/Frontline-windows-setup.exe
+          retention-days: 1
+          compression-level: 0
+
+      # (an artifact of their own: the Mac installer's job needn't fetch them)
+      - name: Hand the pieces to the release
+        uses: actions/upload-artifact@v4
+        with:
+          name: patches
+          path: |
+            build/Frontline-*.pack
+            build/Frontline-*.manifest.json
           retention-days: 1
           compression-level: 0
 
@@ -375,7 +417,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Frontline-${{ env.VERSION }}
-          path: build/Frontline-*
+          # (not the packs: they hold what the zips do, over again)
+          path: |
+            build/Frontline-*
+            !build/Frontline-*.pack
           retention-days: 14
           compression-level: 0
 

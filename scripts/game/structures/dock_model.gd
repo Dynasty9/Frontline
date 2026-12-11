@@ -79,7 +79,7 @@ static func _beam(model: Node3D, a: Vector3, b: Vector3, w: float, h: float, kin
 
 ## A solid between two outlines in the x-y plane (same point count), at z0 and z1.
 static func _xsec(model: Node3D, key: String, a: Array, z0: float, b: Array, z1: float, kind: String, col: Variant = null) -> MeshInstance3D:
-	return _mk(model, VehicleModels.solid([VmBoat._rz(a, z0), VmBoat._rz(b, z1)], key), kind, Vector3.ZERO, Vector3.ZERO, col)
+	return _mk(model, VehicleModels.solid([VmCore.ring_z(a, z0), VmCore.ring_z(b, z1)], key), kind, Vector3.ZERO, Vector3.ZERO, col)
 
 
 ## The bed's height at z (the quay's edge at zq).

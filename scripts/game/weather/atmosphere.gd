@@ -732,7 +732,6 @@ var _scenery_material: ShaderMaterial
 var _terrain_probe: ReflectionProbe
 var GROUND_HALF := MapDims.HALF + 8.0
 var GROUND_CHUNKS := ceili(GROUND_HALF * 2.0 / 64.0)
-const GROUND_LOD := 170.0  # beyond this from the camera a chunk is drawn on a coarser grid
 ## Chunks a side in a distant block of ground (see _build_ground), and how far
 ## from the camera a block's middle must be for it to stand in for its chunks:
 ## far enough that none of them is near enough for its fine grid (a chunk's
@@ -820,11 +819,201 @@ const GROUND_FLAGS := CloudShadow.OWN_LIGHT | CloudShadow.PROBES
 ## The ground's and the roads' shaders as CloudShadow.make is given them (and
 ## ShaderBudget's test).
 static func ground_source() -> String:
-	return MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	var code := MapDims.shader(GROUND_SHADER.replace("// BACKDROP_HEIGHT", BACKDROP_HEIGHT).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL))
+	return profiled_ground(code) if OS.has_environment("FL_GROUND_PROFILE") else code
+
+
+## The ground shader's costly parts, each behind a bit of a `ground_skip`
+## uniform, to time what each costs the graphics card (main.gd's
+## --ground-profile): [name, the line that opens it, which of its
+## occurrences]. Only for measuring: the bits change how the ground looks.
+const GROUND_PARTS := [
+	["all colour", "\tif (!IN_SHADOW_PASS) {", 0],
+	["meadow", "\t\tif (meadow_turf > 0.001) {", 0],
+	["mud", "\t\tif (mud_cover > 0.001) {", 0],
+	["hollows", "\t\tif (hollow > 0.001) {", 0],
+	["rock reads", "\t\tif (rocky) {", 0],
+	["gullies", "\t\tif (gully_face > 0.001) {", 0],
+	["stony shoulders", "\t\tif (terrain_detail && stony > 0.001) {", 0],
+	["woodland litter", "\t\tif (terrain_detail) {", 0],
+	["fans", "\t\tif (terrain_detail && fan > 0.001) {", 0],
+	["roads", "\t\tif (woodland_ready && edge < ", 0],
+	["field tracks", "\t\tif (woodland_ready && edge < ", 0],  # (the second: the first has its bit by now)
+	["shell scars", "\t\tif (scars_ready && edge < ", 0],
+	["crater normals", "\t\tif (!outside) {", 0],
+	["sun light extras", "\tif (LIGHT_IS_DIRECTIONAL && cloud_is_sun(LIGHT, VIEW_MATRIX)) {", 0],
+]
+
+
+static func profiled_ground(code: String) -> String:
+	var out := code.replace("void fragment() {", "uniform int ground_skip = 0;\n\nvoid fragment() {")
+	for i in GROUND_PARTS.size():
+		var line: String = GROUND_PARTS[i][1]
+		var at := -1
+		for k in int(GROUND_PARTS[i][2]) + 1:
+			at = out.find(line, at + 1)
+			if at < 0:
+				break
+		if at < 0:
+			push_warning("ground profile: no %s" % GROUND_PARTS[i][0])
+			continue
+		var cond_at := out.find("if (", at) + 4
+		out = out.substr(0, cond_at) + "(ground_skip & %d) == 0 && " % (1 << i) + out.substr(cond_at)
+	return _ground_cuts(out)
+
+
+## The colour work's cut points (--ground-profile): [name, bit]. Switched on,
+## a cut skips the rest of the ground's colour work from there (each opens a
+## block to the colour block's end: a fragment can't return), so what it
+## saves is what everything after it costs.
+static var ground_cuts: Array = []
+const GROUND_CUT_COUNT := 12
+const GROUND_CUT_BIT := 16
+
+
+## Cut points at even steps down the colour block's own statements (not inside
+## its inner blocks or #if sections), each behind a bit of ground_skip.
+static func _ground_cuts(code: String) -> String:
+	ground_cuts = []
+	var lines := code.split("\n")
+	var start := -1
+	for i in lines.size():
+		if lines[i].contains("!IN_SHADOW_PASS) {") and lines[i].contains("ground_skip"):
+			start = i
+			break
+	if start < 0:
+		return code
+	var depth := 1
+	var pre := 0
+	var spots: Array[int] = []
+	var ended := true
+	var end := -1
+	for i in range(start + 1, lines.size()):
+		var line := lines[i].strip_edges()
+		if line.begins_with("#if"):
+			pre += 1
+		elif line.begins_with("#endif"):
+			pre -= 1
+		if depth == 1 and pre == 0 and ended and not line.is_empty() and not line.begins_with("//") and not line.begins_with("#") and not line.begins_with("}"):
+			spots.append(i)
+		var code_part := line.split("//")[0]
+		depth += code_part.count("{") - code_part.count("}")
+		if depth <= 0:
+			end = i
+			break
+		if not code_part.strip_edges().is_empty():
+			ended = code_part.strip_edges().ends_with(";") or code_part.strip_edges().ends_with("}") or code_part.strip_edges().ends_with("{")
+	if spots.size() < 2 or end < 0:
+		return code
+	var picks: Array[int] = []
+	for k in GROUND_CUT_COUNT:
+		var at: int = spots[int(float(k) * spots.size() / GROUND_CUT_COUNT)]
+		if not at in picks:
+			picks.append(at)
+	lines.insert(end, "\t\t" + "}".repeat(picks.size()))
+	for k in range(picks.size() - 1, -1, -1):
+		var at := picks[k]
+		var bit := GROUND_CUT_BIT + k
+		ground_cuts.push_front(["cut %d (line %d): %s" % [k, at - start, lines[at].strip_edges().left(48)], bit])
+		lines.insert(at, "\t\tif ((ground_skip & %d) == 0) {" % (1 << bit))
+	return "\n".join(lines)
 
 
 static func road_source() -> String:
 	return Mats.code(MapDims.shader(ROAD_SHADER.replace("// STREET_SURFACE", Mats.ASPHALT_SHADER).replace("// RAIN_DROPS", Mats.RAIN_DROPS + WetLights.GLSL + WetLights.MIRROR_GLSL)))
+
+
+## The battlefield's chunks of ground, each drawn on the grid its nearest
+## point from the camera calls for (_ground_lod): 0 the finest, about half a
+## metre, then 1, 2 and 4 m. Small far triangles cost the graphics card whole
+## 2x2 blocks of pixels each; the 0.5 m grid out to 170 m was ~3 ms of a 17 ms
+## frame at 1440p (RTX 3090) for craters a few pixels across.
+var _ground_chunks: Array[MeshInstance3D] = []
+var _chunk_level := PackedInt32Array()
+var _level_meshes: Array[Mesh] = []
+var _lod_eye := Vector3.INF
+var _lod_min := 0  # (the Low preset starts at the 1 m grid)
+## How far (from the camera to a chunk's nearest point) each grid reaches:
+## the 0.5, 1 and 2 m grids; beyond the last, 4 m. Each finer grid's vertices
+## slide onto the next one's over the last GROUND_LOD_BAND of its reach, so
+## a chunk changing grid changes nothing on screen (the shader's lod_eye).
+var ground_lod_ranges := Vector3(56.0, 112.0, 200.0)
+const GROUND_LOD_BAND := 0.3
+## (cells a chunk side on the coarsest grid: see _build_ground)
+var _coarse_cells := 16
+
+
+## Picks each chunk's grid for where the camera is. The chunk's nearest point
+## decides it, so every vertex of a chunk on grid k is at least as far as the
+## reach of grid k-1 and has fully slid onto grid k: neighbouring chunks on
+## different grids meet without a crack, and nothing moves when one changes.
+func _ground_lod() -> void:
+	if _ground_chunks.is_empty() or ground_mat == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var eye := cam.global_position
+	if eye.distance_squared_to(_lod_eye) < 0.25:
+		return
+	_lod_eye = eye
+	ground_mat.set_shader_parameter("lod_eye", eye)
+	ground_mat.set_shader_parameter("lod_ranges", ground_lod_ranges)
+	var n := GROUND_CHUNKS
+	var cs := GROUND_HALF * 2.0 / n
+	var reach := ground_lod_ranges.z
+	var x0 := clampi(floori((eye.x - reach + GROUND_HALF) / cs), 0, n - 1)
+	var x1 := clampi(floori((eye.x + reach + GROUND_HALF) / cs), 0, n - 1)
+	var z0 := clampi(floori((eye.z - reach + GROUND_HALF) / cs), 0, n - 1)
+	var z1 := clampi(floori((eye.z + reach + GROUND_HALF) / cs), 0, n - 1)
+	for i in _chunk_level.size():
+		# (those left outside the window go back to the coarsest grid)
+		if _chunk_level[i] < 3:
+			var cx := i / n
+			var cz := i % n
+			if cx < x0 or cx > x1 or cz < z0 or cz > z1:
+				_set_chunk_level(i, 3)
+	for cx in range(x0, x1 + 1):
+		for cz in range(z0, z1 + 1):
+			var i := cx * n + cz
+			var mi := _ground_chunks[i]
+			var box := mi.custom_aabb
+			box.position += mi.position
+			var near := eye.clamp(box.position, box.end)
+			var d := eye.distance_to(near)
+			var level := 0 if d < ground_lod_ranges.x else (1 if d < ground_lod_ranges.y else (2 if d < ground_lod_ranges.z else 3))
+			_set_chunk_level(i, maxi(level, _lod_min))
+
+
+func _set_chunk_level(i: int, level: int) -> void:
+	if _chunk_level[i] != level:
+		_chunk_level[i] = level
+		_ground_chunks[i].mesh = _level_meshes[level]
+
+
+## For measuring only (main._ground_profile): the grids' reaches, or as built
+## with Vector3.ZERO.
+func ground_grid_trial(ranges: Vector3) -> void:
+	ground_lod_ranges = Vector3(56.0, 112.0, 200.0) if ranges == Vector3.ZERO else ranges
+	_lod_eye = Vector3.INF
+	_ground_lod()
+
+
+## For measuring only (main._ground_profile): [name, ground_skip bit] of every
+## part and cut of the ground shader that can be switched off.
+func ground_profile_bits() -> Array:
+	var bits: Array = []
+	for i in GROUND_PARTS.size():
+		bits.append([GROUND_PARTS[i][0], i])
+	bits.append_array(ground_cuts)
+	return bits
+
+
+## For measuring only: whether the ground casts into the sun's shadow maps.
+func ground_shadow_trial(on: bool) -> void:
+	for n in get_children():
+		if n is MeshInstance3D and (n as MeshInstance3D).material_override == ground_mat:
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_ground(staged := false) -> void:
@@ -856,12 +1045,17 @@ func _build_ground(staged := false) -> void:
 	deform_tex = _deform_tiles.texture
 	ground_mat.set_shader_parameter("deform_tex", deform_tex)
 	Mats.set_ground_maps(deform_tex, null)
-	var step := 0.5 if int(Settings.get_v("lod")) >= 1 else 1.0
+	_lod_min = 0 if int(Settings.get_v("lod")) >= 1 else 1
 	var cs := GROUND_HALF * 2.0 / GROUND_CHUNKS
-	var cm := _grid_mesh(cs, step, -1.0, -1.0, true)
-	# far off, a chunk is drawn on a 2 m grid (the craters there are specks)
-	var far_step := maxf(step, 4.0)
-	var cm_far := _grid_mesh(cs, far_step, -1.0, -1.0, true)
+	# far off, a chunk is drawn on a 4 m grid (the craters there are specks);
+	# nearer, on grids of half, a quarter and an eighth of its spacing, so
+	# every finer grid's vertices fall on the next one's (_ground_lod)
+	var far_step := 4.0
+	_coarse_cells = maxi(1, int(round(cs / far_step)))
+	_level_meshes.clear()
+	for level in 4:
+		var cells := _coarse_cells << (3 - level)
+		_level_meshes.append(_grid_mesh(cs, cs / cells, -1.0, -1.0, level, true))
 	# Further off still, GROUND_GROUP x GROUND_GROUP chunks are drawn as one
 	# mesh on the same 4 m grid, so the corners meet theirs exactly. Seen from
 	# a tilted-up camera a 3 km map is two thousand and more chunks to the
@@ -877,7 +1071,7 @@ func _build_ground(staged := false) -> void:
 			var nz := mini(GROUND_GROUP, GROUND_CHUNKS - gz * GROUND_GROUP)
 			var shape := Vector2i(nx, nz)
 			if not group_meshes.has(shape):
-				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz), true)
+				group_meshes[shape] = _grid_mesh(cs * nx, far_step * float(nx), cs * nz, far_step * float(nz), -1, true)
 			var block := MeshInstance3D.new()
 			block.name = "GroundBlock_%d_%d" % [gx, gz]
 			block.mesh = group_meshes[shape]
@@ -889,26 +1083,26 @@ func _build_ground(staged := false) -> void:
 			block.custom_aabb = _ground_rect_bounds(block.position, cs * nx, cs * nz)
 			block.visibility_range_begin = GROUND_GROUP_LOD
 			add_child(block)
+	_ground_chunks.clear()
+	_chunk_level.clear()
+	_lod_eye = Vector3.INF
 	for cx in GROUND_CHUNKS:
 		for cz in GROUND_CHUNKS:
 			var center := Vector3(-GROUND_HALF + (cx + 0.5) * cs, 0, -GROUND_HALF + (cz + 0.5) * cs)
 			var bounds := _ground_chunk_bounds(center, cs)
 			var block_name := "GroundBlock_%d_%d" % [cx / GROUND_GROUP, cz / GROUND_GROUP]
-			for far in [false, true]:
-				var mi := MeshInstance3D.new()
-				mi.mesh = cm_far if far else cm
-				mi.material_override = ground_mat
-				mi.layers = 5 | Res.GROUND_DECAL_LAYER
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				mi.position = center
-				mi.set_meta(&"ground_size", Vector2(cs, cs))
-				mi.custom_aabb = bounds
-				if far:
-					mi.visibility_range_begin = GROUND_LOD
-				else:
-					mi.visibility_range_end = GROUND_LOD
-				mi.visibility_parent = NodePath("../" + block_name)
-				add_child(mi)
+			var mi := MeshInstance3D.new()
+			mi.mesh = _level_meshes[3]
+			mi.material_override = ground_mat
+			mi.layers = 5 | Res.GROUND_DECAL_LAYER
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mi.position = center
+			mi.set_meta(&"ground_size", Vector2(cs, cs))
+			mi.custom_aabb = bounds
+			mi.visibility_parent = NodePath("../" + block_name)
+			add_child(mi)
+			_ground_chunks.append(mi)
+			_chunk_level.append(3)
 	if staged:
 		await world._view_breath("ground: chunks")
 	trench_net = TrenchNet.new(world)
@@ -948,11 +1142,9 @@ func _build_post() -> void:
 	post_layer.add_child(post_rect)
 
 
-# --- rain: streaks around the camera, splashes, lightning and thunder ---------
+# --- rain (Rainfall), lightning and thunder ------------------------------------
 
-var _rain: GeometryInstance3D  # (GPU or CPU particles: see Vfx.part)
-var _splash: GeometryInstance3D
-var _rain_snd: AudioStreamPlayer
+var _rainfall: Rainfall
 var lightning: Lightning
 var _bolt_t := 12.0
 var _flashing := false
@@ -961,85 +1153,18 @@ var _flashing := false
 func _setup_rain() -> void:
 	var want := is_rain(mood) and world.has_view
 	if not want:
-		if _rain:
-			_rain.queue_free()
-			_splash.queue_free()
-			_rain = null
-			_splash = null
-		if _rain_snd:
-			_rain_snd.queue_free()
-			_rain_snd = null
+		if _rainfall:
+			_rainfall.queue_free()
+			_rainfall = null
 		if lightning:
 			lightning.queue_free()
 			lightning = null
 			_flash_light(0.0)
 		return
-	if _rain:
+	if _rainfall:
 		return
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(55, 1, 55)
-	pm.direction = Vector3(0.12, -1, 0.05)
-	pm.spread = 2.0
-	pm.initial_velocity_min = 26.0
-	pm.initial_velocity_max = 32.0
-	pm.gravity = Vector3.ZERO
-	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
-	var rain := GPUParticles3D.new()
-	rain.amount = int(4500 * Settings.fx_mult())
-	rain.lifetime = 1.6
-	rain.preprocess = 1.6
-	rain.process_material = pm
-	var q := QuadMesh.new()
-	q.size = Vector2(0.025, 0.65)
-	rain.draw_pass_1 = q
-	var rm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = RAIN_SHADER
-	rm.shader = sh
-	rain.material_override = rm
-	rain.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	rain.local_coords = false
-	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rain.visibility_aabb = AABB(Vector3(-70, -60, -70), Vector3(140, 80, 140))
-	if Vfx.gl:
-		rain.amount = int(rain.amount * 0.35)  # (CPU particles in the browser: see Vfx.part)
-	_rain = Vfx.part(rain)
-	add_child(_rain)
-	var sp := ParticleProcessMaterial.new()
-	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	sp.emission_box_extents = Vector3(40, 0.02, 40)
-	sp.direction = Vector3.UP
-	sp.spread = 40.0
-	sp.initial_velocity_min = 0.6
-	sp.initial_velocity_max = 1.4
-	sp.gravity = Vector3(0, -9.8, 0)
-	sp.scale_min = 0.6
-	sp.scale_max = 1.2
-	var splash := GPUParticles3D.new()
-	splash.amount = int(2500 * Settings.fx_mult())
-	splash.lifetime = 0.25
-	splash.process_material = sp
-	var sq := QuadMesh.new()
-	sq.size = Vector2(0.08, 0.08)
-	splash.draw_pass_1 = sq
-	var smat := ShaderMaterial.new()
-	var splash_shader := Shader.new()
-	splash_shader.code = MapDims.shader(SPLASH_SHADER)
-	smat.shader = splash_shader
-	smat.set_shader_parameter("deform_tex", deform_tex)
-	smat.set_shader_parameter("water_level", WaterMap.LEVEL)
-	splash.material_override = smat
-	splash.local_coords = false
-	splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	splash.visibility_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 517, 100))
-	if Vfx.gl:
-		splash.amount = int(splash.amount * 0.35)
-	_splash = Vfx.part(splash)
-	add_child(_splash)
-	if Sfx.enabled:
-		_rain_snd = Sfx.make_ambience("rain", -11.0)
-		add_child(_rain_snd)
+	_rainfall = Rainfall.new(deform_tex)
+	add_child(_rainfall)
 	lightning = Lightning.new(world)
 	add_child(lightning)
 	if OS.has_environment("FL_LIGHTNING_EVERY"):
@@ -1047,13 +1172,7 @@ func _setup_rain() -> void:
 
 
 func _rain_tick(dt: float) -> void:
-	var f := world.cam.focus_pos
-	_rain.global_position = world.cam.cam.global_position + Vector3(0, 15, 0)
-	_splash.global_position = Vector3(f.x, 0, f.z)
-	# Individual splash vertices find the ground; distant droplets are subpixel.
-	var nearby := world.cam.cam.global_position.distance_to(Vector3(f.x, world.ground_y(f), f.z)) < 140.0
-	Vfx.set_emitting(_splash, nearby)
-	_splash.visible = nearby
+	_rainfall.follow(world)
 	# lightning every half a minute or so (FL_LIGHTNING_EVERY=S for a look at it)
 	_bolt_t -= dt
 	if _bolt_t <= 0.0:
@@ -1095,11 +1214,6 @@ func _flash_light(k: float) -> void:
 	rim.light_specular = 0.6
 	sky_mat.set_shader_parameter("flash", Vector4(from.x, from.y, from.z, k))
 
-
-static var RAIN_SHADER: String = preload("res://scripts/shaders/atmosphere/rain_shader.gdshaderinc").code
-
-
-static var SPLASH_SHADER: String = preload("res://scripts/shaders/atmosphere/splash_shader.gdshaderinc").code
 
 
 # --- snow: flakes drifting down around the camera ------------------------------
@@ -1895,6 +2009,7 @@ func base_exposure() -> float:
 func _process(_dt: float) -> void:
 	var _t0 := Time.get_ticks_usec()
 	_view_process(_dt)
+	_ground_lod()
 	if _vc_on:
 		_vclouds_step(_dt)
 	if world:
@@ -2042,7 +2157,7 @@ func _view_process(_dt: float) -> void:
 	# (a world put together by hand, as a test fixture's, may have no flares)
 	if world.flares and (not world.flares.list.is_empty() or (flare_views and not flare_views.views.is_empty())):
 		_flares_tick()
-	if _rain:
+	if _rainfall:
 		_rain_tick(_dt / maxf(0.0001, Engine.time_scale) if Engine.time_scale > 0.001 else 0.016)
 	if _snowfall:
 		_snowfall.follow(world.cam.cam)
@@ -2740,7 +2855,9 @@ func _ground_rect_bounds(center: Vector3, size_x: float, size_z: float) -> AABB:
 
 ## A square of ground `size` across in quads of `step` metres, centred on its
 ## origin (or a rectangle, size by size_z in steps of step_z).
-func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, skirt := false) -> ArrayMesh:
+## With a `level` (0-3), each vertex carries its grid index in UV and the
+## level and spacing in UV2, for the shader's sliding between grids.
+func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, level := -1, skirt := false) -> ArrayMesh:
 	if size_z < 0.0:
 		size_z = size
 		step_z = step
@@ -2774,12 +2891,23 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, skirt 
 			idx[k + 4] = d
 			idx[k + 5] = c
 			k += 6
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	if level >= 0:
+		uv.resize(v.size())
+		uv2.resize(v.size())
+		uv2.fill(Vector2(level, step))
+		for z in nz + 1:
+			for x in n + 1:
+				uv[z * (n + 1) + x] = Vector2(x, z)
 	if skirt:
-		# A fine chunk beside a coarse one doesn't meet it exactly along their
-		# shared edge (the coarse edge runs straight between its 4 m points), so
-		# on steep ground a thin crack of sky showed through. Each edge hangs a
-		# curtain of ground down below itself (SKIRT_DEPTH, see ground.gdshaderinc)
-		# that fills the crack; where the edges meet it is out of sight underground.
+		# A chunk beside a block of the distant ground doesn't meet it exactly
+		# along their shared edge (the block's edge runs straight between its
+		# coarser points), so on steep ground a thin crack of sky showed
+		# through. Each edge hangs a curtain of ground down below itself
+		# (SKIRT_DEPTH, see ground.gdshaderinc) that fills the crack; where the
+		# edges meet it is out of sight underground. (Its lower edge carries
+		# its upper edge's grid place, so it slides between grids with it.)
 		var edges: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 		for x in n + 1:
 			edges[0].append(x)
@@ -2792,6 +2920,9 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, skirt 
 			for i: int in edge:
 				v.append(Vector3(v[i].x, -1.0, v[i].z))
 				nr.append(Vector3.UP)
+				if level >= 0:
+					uv.append(uv[i])
+					uv2.append(uv2[i])
 			for j: int in edge.size() - 1:
 				var a := edge[j]
 				var b := edge[j + 1]
@@ -2804,6 +2935,9 @@ func _grid_mesh(size: float, step: float, size_z := -1.0, step_z := -1.0, skirt 
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = nr
 	arr[Mesh.ARRAY_INDEX] = idx
+	if level >= 0:
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv2
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m

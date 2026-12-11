@@ -1,0 +1,22 @@
+{
+  "entry": "changelog/unreleased/shells-that-hit-hard.md",
+  "summary": "A mortar bomb, a heavy shell and a grenade bursting on open ground, before and after: earth columns, falling dirt, hanging dust.",
+  "medium": "motion",
+  "rendered_on": "NVIDIA GeForce RTX 3090, Forward+ (High preset), Windows",
+  "stage": "Game capture, tools/launch.py look (High preset, Forward+, hidden desktop, 1600x900 movie writer) on an RTX 3090; before at main 7454b03e, after at 05f73198. --scenario=smoke --seed=3 --nohud --focus=-24,-14 --zoom=34 --pitch=-14, seconds 0-9. Halves scaled to 800x450 side by side (before left), VP9, no audio; poster at 3.8 s.",
+  "rationale": "The column climbing and falling and the dust hanging are motion; the same seed and camera before and after shows what changed. The deeper bang and the view's knock can't show in a silent clip and are described in the text.",
+  "source_ref": "claude/project-thread-cwgngv",
+  "sources": [
+    {
+      "file": "changelog/unreleased/shells-that-hit-hard/shells-before-after.webm",
+      "sha256": "cf76a134be46c191c607a9e9ad43a1f97dd40a7335690d0eb1dff2b3ebf1fa76",
+      "caption": "Before (left) and after (right)"
+    },
+    {
+      "file": "changelog/unreleased/shells-that-hit-hard/shells-before-after.jpg",
+      "sha256": "91531ee24c3931160750c2d90cde3b5b81fbca0c7e4c717617f9a3ac09dc6e8f",
+      "caption": "The heavy shell's column at its tallest"
+    }
+  ],
+  "output": null
+}
