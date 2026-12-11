@@ -586,12 +586,12 @@ func _terrace(pc: Array, n: Vector3) -> void:
 	var a: Vector3 = pc[0]
 	var b: Vector3 = pc[1]
 	var d := (b - a).normalized()
-	var L := a.distance_to(b)
+	var length := a.distance_to(b)
 	var wide := _wide(pc)
 	# (the end walls' faces on the back of the pavement of the street crossing
 	# at a corner)
 	var t0 := WALK + _arm(a, n) + 0.2 if _has_dir(a, n) else 0.5
-	var t1 := L - (WALK + _arm(b, n) + 0.2) if _has_dir(b, n) else L - 0.5
+	var t1 := length - (WALK + _arm(b, n) + 0.2) if _has_dir(b, n) else length - 0.5
 	var axis := atan2(n.x, n.z)  # (local +z away from the street, as a house's)
 	# (which of a house's ends, -x or +x, comes first along the street)
 	var first_end := 1 if Vector3(n.z, 0, -n.x).dot(d) > 0.0 else 2
@@ -697,9 +697,9 @@ func _back_yards() -> void:
 			_d("bins", front + n * (back + 0.6) + d * (w * 0.5 - 0.7) * (1.0 if rng.randf() < 0.5 else -1.0), axis, rng.randi_range(1, 2) * 10 + rng.randi() % BuildingYards.BIN_COLS.size())
 
 
-func _lot_free(front: Vector3, n: Vector3, d: Vector3, W: float) -> bool:
+func _lot_free(front: Vector3, n: Vector3, d: Vector3, width: float) -> bool:
 	var lc := front + n * _depth * 0.5
-	return mg._is_free(lc, Vector2(W * 0.5 - 0.4, _depth * 0.5 - 0.4), yaw_along(d), 0.0, false)
+	return mg._is_free(lc, Vector2(width * 0.5 - 0.4, _depth * 0.5 - 0.4), yaw_along(d), 0.0, false)
 
 
 ## Where the house just built put its wing ([centre, half size, yaw], or
@@ -756,17 +756,17 @@ func _plan(at: Vector3, w: float, dep: float, room: float, shop: bool, farm := f
 	return plan
 
 
-func _lot_house(front: Vector3, n: Vector3, d: Vector3, W: float, shop: bool) -> void:
+func _lot_house(front: Vector3, n: Vector3, d: Vector3, width: float, shop: bool) -> void:
 	var axis := atan2(n.x, n.z)  # local +z points away from the street
-	var w := clampf(W - rng.randf_range(1.8, 3.0), 6.5, 13.0)
+	var w := clampf(width - rng.randf_range(1.8, 3.0), 6.5, 13.0)
 	var setback := rng.randf_range(0.2, 0.5) if shop else rng.randf_range(1.2, 2.4)
 	var dep := rng.randf_range(9.0, 10.5) if shop else rng.randf_range(7.0, 8.6)
 	dep = minf(dep, _depth - setback - 0.6)
 	var side := 0.0
-	var drive := not shop and W >= 12.5 and rng.randf() < 0.4
+	var drive := not shop and width >= 12.5 and rng.randf() < 0.4
 	if drive:
-		w = minf(w, W - 4.4)
-		side = (W - w) * 0.5 - 0.7
+		w = minf(w, width - 4.4)
+		side = (width - w) * 0.5 - 0.7
 		if rng.randf() < 0.5:
 			side = -side
 	var hc := front + n * (setback + dep * 0.5) + d * side
@@ -777,7 +777,7 @@ func _lot_house(front: Vector3, n: Vector3, d: Vector3, W: float, shop: bool) ->
 		return
 	_wing_at = plan.get("built_wing", [])
 	_fronts.append(hc - n * dep * 0.5 + Vector3(0, 2.85, 0))
-	_d("yard", front + n * (_depth * 0.5), axis, Vector3(W - 0.3, 0.015, _depth - 0.3))
+	_d("yard", front + n * (_depth * 0.5), axis, Vector3(width - 0.3, 0.015, _depth - 0.3))
 	# A narrow apron connects side doors without paving over the entire garden.
 	# (and along the back either side of a wing, not under it)
 	var lx := Vector3(n.z, 0, -n.x)  # (the house's own x)
@@ -794,8 +794,8 @@ func _lot_house(front: Vector3, n: Vector3, d: Vector3, W: float, shop: bool) ->
 				_d("drive", hc + n * edge * (dep * 0.5 + 0.3) + lx * ((sp.x + sp.y) * 0.5), axis, Vector3(sp.y - sp.x, 0, 0.6))
 	var gate := side
 	if not entrances.is_empty():
-		gate = _approach(front, n, d, entrances[0], side, setback, W)
-	var drive_x := -signf(side) * (W * 0.5 - 1.8) if drive else INF
+		gate = _approach(front, n, d, entrances[0], side, setback, width)
+	var drive_x := -signf(side) * (width * 0.5 - 1.8) if drive else INF
 	var yaw_d := yaw_along(d)
 	if shop:
 		var shop_kind := rng.randi() % 5
@@ -804,19 +804,19 @@ func _lot_house(front: Vector3, n: Vector3, d: Vector3, W: float, shop: bool) ->
 	# the garden behind: hedge (or a wall) along the back, fences down the sides
 	var back := front + n * _depth
 	var kind := rng.randf()
-	var segs := maxi(1, int(round(W / 4.0)))
-	var sl := W / segs
+	var segs := maxi(1, int(round(width / 4.0)))
+	var sl := width / segs
 	for k in segs:
 		if rng.randf() < 0.12:
 			continue
-		var bp := back + d * ((k + 0.5) * sl - W * 0.5) - n * 0.5
+		var bp := back + d * ((k + 0.5) * sl - width * 0.5) - n * 0.5
 		if kind < 0.7:
 			mg._try("low_wall", bp, yaw_d, -1, {"size": Vector3(sl, 1.0, 0.5), "variant": 1})
 		elif kind < 0.88:
 			mg._try("low_wall", bp, yaw_d, -1, {"size": Vector3(sl, 1.0, 0.5), "variant": 0})
 	var fences := _house_fences(front, rng.randi() % 3)
 	for e: float in [-1.0, 1.0]:
-		var sp := front + d * (W * 0.5 * e) + n * (_depth * 0.5 + (setback + dep) * 0.5)
+		var sp := front + d * (width * 0.5 * e) + n * (_depth * 0.5 + (setback + dep) * 0.5)
 		var flen := _depth - (setback + dep)
 		var key := _key(sp)
 		if flen > 1.5 and not _fence_keys.has(key):
@@ -825,9 +825,9 @@ func _lot_house(front: Vector3, n: Vector3, d: Vector3, W: float, shop: bool) ->
 	if not shop:
 		# a low front fence with a gate, a mailbox, a tree or a vegetable patch behind
 		if rng.randf() < 0.55:
-			_front_fence(front, n, d, W, gate, drive_x, fences[0], fences[1])
+			_front_fence(front, n, d, width, gate, drive_x, fences[0], fences[1])
 		if rng.randf() < 0.4:
-			_d("mailbox", front + n * 0.5 + d * (W * 0.5 - 1.2), axis)
+			_d("mailbox", front + n * 0.5 + d * (width * 0.5 - 1.2), axis)
 		var yard := _depth - setback - dep
 		if yard > 3.0:
 			var yc := front + n * (setback + dep + yard * 0.5)
@@ -835,18 +835,18 @@ func _lot_house(front: Vector3, n: Vector3, d: Vector3, W: float, shop: bool) ->
 			# (where a wing stands in the garden: the tree the other side of
 			# it, no vegetable patch or washing line)
 			if r < 0.4:
-				var off := rng.randf_range(-W * 0.3, W * 0.3)
+				var off := rng.randf_range(-width * 0.3, width * 0.3)
 				mg._try("tree", yc + d * (-off if _in_wing(yc + d * off, 1.0) else off), 0.0, -1)
 			elif r < 0.65:
-				var gp := yc + d * rng.randf_range(-W * 0.2, W * 0.2)
-				var gs := Vector3(minf(W - 3.0, 6.0), 0, minf(yard - 1.0, 3.0))
+				var gp := yc + d * rng.randf_range(-width * 0.2, width * 0.2)
+				var gs := Vector3(minf(width - 3.0, 6.0), 0, minf(yard - 1.0, 3.0))
 				if not _in_wing(gp, gs.x * 0.5):
 					_d("garden", gp, yaw_d, gs)
 			elif r < 0.85 and not _in_wing(yc, 2.0):
 				_d("clothesline", yc, yaw_d)
-		_yard_life(front, n, d, W, hc, w, dep, setback, entrances)
+		_yard_life(front, n, d, width, hc, w, dep, setback, entrances)
 	if drive:
-		var dc := front + n * (setback + 2.6) + d * (-signf(side) * (W * 0.5 - 1.8))
+		var dc := front + n * (setback + 2.6) + d * (-signf(side) * (width * 0.5 - 1.8))
 		var apron := FRONT - WALK if _curb_crossing(front + d * drive_x, n, d, 2.6) else 0.0
 		_d("drive", front + n * (setback + 2.6 - apron) * 0.5 + d * drive_x, axis, Vector3(2.6, 0, setback + 2.6 + apron))
 		if rng.randf() < 0.75:
@@ -883,15 +883,15 @@ func _shop_wares(hc: Vector3, n: Vector3, w: float, dep: float, shop_kind: int, 
 ## side wall, a woodpile against the back wall, a table and chairs out the back,
 ## a kennel in a corner of the garden. Drawn from a stream of their own (seeded
 ## from where the lot is), so the map is the same as it was. All set dressing.
-func _yard_life(front: Vector3, n: Vector3, d: Vector3, W: float, hc: Vector3, w: float, dep: float, setback: float, entrances: Array[Vector3]) -> void:
+func _yard_life(front: Vector3, n: Vector3, d: Vector3, width: float, hc: Vector3, w: float, dep: float, setback: float, entrances: Array[Vector3]) -> void:
 	var main_decor := decor
 	decor = _yard_decor
-	_place_yard_life(front, n, d, W, hc, w, dep, setback, entrances)
+	_place_yard_life(front, n, d, width, hc, w, dep, setback, entrances)
 	_yard_decor = decor
 	decor = main_decor
 
 
-func _place_yard_life(front: Vector3, n: Vector3, d: Vector3, W: float, hc: Vector3, w: float, dep: float, setback: float, entrances: Array[Vector3]) -> void:
+func _place_yard_life(front: Vector3, n: Vector3, d: Vector3, width: float, hc: Vector3, w: float, dep: float, setback: float, entrances: Array[Vector3]) -> void:
 	var life := RandomNumberGenerator.new()
 	life.seed = int(absf(front.x) * 13.0) * 7919 + int(absf(front.z) * 13.0) * 31 + 17
 	var axis := atan2(n.x, n.z)
@@ -905,7 +905,7 @@ func _place_yard_life(front: Vector3, n: Vector3, d: Vector3, W: float, hc: Vect
 		_d("bins", hc - n * (dep * 0.5 + 0.75) + d * corner * (w * 0.5 - 0.5), axis + PI, life.randi_range(1, 2) * 10 + life.randi() % BuildingYards.BIN_COLS.size())
 	if life.randf() < 0.35:
 		_d("pots", door + out * 0.62 + along * 1.4, atan2(out.x, out.z), life.randi_range(1, 3))
-	if life.randf() < 0.25 and (W - w) * 0.5 > 0.9:
+	if life.randf() < 0.25 and (width - w) * 0.5 > 0.9:
 		var sd := -corner
 		_d("bike", hc + d * sd * (w * 0.5 + 0.2) + n * life.randf_range(-dep * 0.25, dep * 0.25), atan2(d.x * sd, d.z * sd), life.randi() % BuildingYards.BIKE_COLS.size())
 	var back := hc + n * (dep * 0.5 + 0.2)
@@ -920,7 +920,7 @@ func _place_yard_life(front: Vector3, n: Vector3, d: Vector3, W: float, hc: Vect
 		_d_clear("garden_set", back + n * 1.7 - d * corner * w * 0.22, set_yaw, 1 if life.randf() < 0.4 else 0, 0.9)
 		has_set = true
 	if yard > 4.0 and life.randf() < 0.15:
-		_d_clear("kennel", front + n * (_depth - 1.2) + d * corner * (W * 0.5 - 1.1), axis + PI + life.randf_range(-0.4, 0.4), null, 0.6)
+		_d_clear("kennel", front + n * (_depth - 1.2) + d * corner * (width * 0.5 - 1.1), axis + PI + life.randf_range(-0.4, 0.4), null, 0.6)
 		has_kennel = true
 	# a shed at the bottom of the garden (in the corner the kennel isn't in),
 	# its door to the house; a trampoline on a lawn with room for it (drawn
@@ -928,7 +928,7 @@ func _place_yard_life(front: Vector3, n: Vector3, d: Vector3, W: float, hc: Vect
 	var shed_side := corner if not has_kennel else -corner
 	var has_shed := false
 	if yard > 4.2 and life.randf() < 0.4 and not (shed_side != corner and has_set and yard < 5.4):
-		_d_clear("shed", front + n * (_depth - 2.0) + d * shed_side * (W * 0.5 - 1.7), axis + PI, life.randi() % BuildingYards.SHEDS.size(), 1.3)
+		_d_clear("shed", front + n * (_depth - 2.0) + d * shed_side * (width * 0.5 - 1.7), axis + PI, life.randi() % BuildingYards.SHEDS.size(), 1.3)
 		has_shed = true
 	if yard > 4.4 and not has_set and not has_shed and life.randf() < 0.3:
 		_d_clear("trampoline", back + n * (yard * 0.5), 0.0, life.randi() % BuildingYards.PADS.size(), 1.7)
@@ -1079,28 +1079,28 @@ func _square(c: Vector3, q: Vector3) -> void:
 	_d("transformer", c + Vector3(q.x * 9.0, 0, q.z * 9.0), 0.0)
 
 
-func _playground(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
-	if not _lot_free(front, n, d, W):
+func _playground(front: Vector3, n: Vector3, d: Vector3, width: float) -> void:
+	if not _lot_free(front, n, d, width):
 		return
 	var yaw := yaw_along(d)
 	var c := front + n * _depth * 0.5
-	_reserve(c, Vector2(W * 0.5, _depth * 0.5), yaw)
+	_reserve(c, Vector2(width * 0.5, _depth * 0.5), yaw)
 	# (its floor; y says whether into the lot runs along its +z or -z)
-	_d("soft", c, yaw, Vector3(W - 1.0, n.dot(_perp(d)), _depth - 1.0))
+	_d("soft", c, yaw, Vector3(width - 1.0, n.dot(_perp(d)), _depth - 1.0))
 	# a green railing all round, with the gate on the street
 	var bow := BuildingFences.BOW_TOP
-	_d("fence", front + n * 0.3 + d * (-W * 0.25 - 0.5), yaw, Vector3(W * 0.5 - 1.6, 1.0, bow))
-	_d("fence", front + n * 0.3 + d * (W * 0.25 + 0.5), yaw, Vector3(W * 0.5 - 1.6, 1.0, bow))
-	_d("fence", front + n * (_depth - 0.3), yaw, Vector3(W - 0.4, 1.0, bow))
+	_d("fence", front + n * 0.3 + d * (-width * 0.25 - 0.5), yaw, Vector3(width * 0.5 - 1.6, 1.0, bow))
+	_d("fence", front + n * 0.3 + d * (width * 0.25 + 0.5), yaw, Vector3(width * 0.5 - 1.6, 1.0, bow))
+	_d("fence", front + n * (_depth - 0.3), yaw, Vector3(width - 0.4, 1.0, bow))
 	for e: float in [-1.0, 1.0]:
-		_d("fence", front + d * (W * 0.5 - 0.3) * e + n * _depth * 0.5, yaw_along(n), Vector3(_depth - 0.6, 1.0, bow))
-	var lx := W * 0.5 - 3.2
-	for piece: Array in playground_layout(W, _depth):
+		_d("fence", front + d * (width * 0.5 - 0.3) * e + n * _depth * 0.5, yaw_along(n), Vector3(_depth - 0.6, 1.0, bow))
+	var lx := width * 0.5 - 3.2
+	for piece: Array in playground_layout(width, _depth):
 		if piece[0] != "spring_rider":
 			_d(piece[0], c + d * (piece[1] as Vector2).x + n * (piece[1] as Vector2).y, _play_yaw(piece[2], d, n))
-	_playgrounds.append([c, n, d, W, _depth])
-	_d("bench", front + n * 1.4 + d * (W * 0.25), Defs.yaw_of(n))
-	_d("bench", front + n * 1.4 - d * (W * 0.25), Defs.yaw_of(n))
+	_playgrounds.append([c, n, d, width, _depth])
+	_d("bench", front + n * 1.4 + d * (width * 0.25), Defs.yaw_of(n))
+	_d("bench", front + n * 1.4 - d * (width * 0.25), Defs.yaw_of(n))
 	_d("bin", front + n * 1.2)
 	mg._try("tree", c + d * (lx + 1.6) + n * (_depth * 0.5 - 1.6), 0.0, -1)
 	mg._try("tree", c - d * (lx + 1.6) + n * (_depth * 0.5 - 1.6), 0.0, -1)
@@ -1113,8 +1113,8 @@ func _playground(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
 ## benches, the seesaw between, spring riders where there's room. On a
 ## narrow or shallow lot the rows close up and the dome stands off along the
 ## street rather than in the roundabout.
-static func playground_layout(W: float, depth: float) -> Array:
-	var lx := W * 0.5 - 3.2
+static func playground_layout(width: float, depth: float) -> Array:
+	var lx := width * 0.5 - 3.2
 	var front := -depth * 0.5 + 2.1  # clear of the benches inside the gate
 	var back := depth * 0.5 - 0.55  # clear of the back railing
 	var swing := Vector2(-lx + 0.8, minf(3.5, back - 0.9))
@@ -1163,59 +1163,59 @@ func playground_riders() -> void:
 				i += 1
 
 
-func _park(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
-	if not _lot_free(front, n, d, W):
+func _park(front: Vector3, n: Vector3, d: Vector3, width: float) -> void:
+	if not _lot_free(front, n, d, width):
 		return
 	var yaw := yaw_along(d)
 	var c := front + n * _depth * 0.5
-	_reserve(c, Vector2(W * 0.5, _depth * 0.5), yaw)
+	_reserve(c, Vector2(width * 0.5, _depth * 0.5), yaw)
 	_d("path", c, yaw_along(n), Vector3(_depth, 0, 1.6))
-	_d("path", c, yaw, Vector3(W - 1.0, 0, 1.6))
+	_d("path", c, yaw, Vector3(width - 1.0, 0, 1.6))
 	_d("statue", c, yaw, 1)
 	for e: float in [-1.0, 1.0]:
 		_d("bench", c + d * 3.2 * e + n * 1.6, Defs.yaw_of(-n))
-		_d("lamp_deco", c + d * (W * 0.5 - 1.5) * e - n * (_depth * 0.5 - 1.5))
+		_d("lamp_deco", c + d * (width * 0.5 - 1.5) * e - n * (_depth * 0.5 - 1.5))
 	for i in rng.randi_range(4, 6):
-		var tp := c + d * rng.randf_range(-W * 0.42, W * 0.42) + n * rng.randf_range(-_depth * 0.4, _depth * 0.4)
+		var tp := c + d * rng.randf_range(-width * 0.42, width * 0.42) + n * rng.randf_range(-_depth * 0.4, _depth * 0.4)
 		if absf((tp - c).dot(d)) > 1.6 and absf((tp - c).dot(n)) > 1.6:
 			mg._try("tree", tp, 0.0, -1)
-	var segs := maxi(1, int(round(W / 4.0)))
+	var segs := maxi(1, int(round(width / 4.0)))
 	for k in segs:
 		if k == segs / 2:
 			continue
-		mg._try("low_wall", front + n * 0.5 + d * ((k + 0.5) * W / segs - W * 0.5), yaw, -1, {"size": Vector3(W / segs, 1.0, 0.5), "variant": 1})
+		mg._try("low_wall", front + n * 0.5 + d * ((k + 0.5) * width / segs - width * 0.5), yaw, -1, {"size": Vector3(width / segs, 1.0, 0.5), "variant": 1})
 	_d("bin", front + n * 1.0 + d * 1.6)
 
 
-func _parking(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
-	if not _lot_free(front, n, d, W):
+func _parking(front: Vector3, n: Vector3, d: Vector3, width: float) -> void:
+	if not _lot_free(front, n, d, width):
 		return
-	_vacant.append([front, n, d, W, 10.6])
+	_vacant.append([front, n, d, width, 10.6])
 	var c := front + n * 5.5
-	var size := Vector3(W - 1.0, 0, 11.0)
-	_reserve(c, Vector2(W * 0.5, 5.6), yaw_along(d))
-	_d("lot_pave", c, yaw_along(d), Vector3(W - 1.0, signf(n.dot(_perp(d))), 11.0))
+	var size := Vector3(width - 1.0, 0, 11.0)
+	_reserve(c, Vector2(width * 0.5, 5.6), yaw_along(d))
+	_d("lot_pave", c, yaw_along(d), Vector3(width - 1.0, signf(n.dot(_perp(d))), 11.0))
 	_pave(c, yaw_along(d), size)
-	var slots := int((W - 1.0) / 2.6)
+	var slots := int((width - 1.0) / 2.6)
 	for i in slots:
 		if rng.randf() < 0.5:
-			var cp := c + d * ((i + 0.5) * 2.6 - (W - 1.0) * 0.5) + n * 2.4
+			var cp := c + d * ((i + 0.5) * 2.6 - (width - 1.0) * 0.5) + n * 2.4
 			mg._try("car", cp, atan2(n.x, n.z) + rng.randf_range(-0.05, 0.05), -1, {"variant": rng.randi() % 5})
 
 
-func _allotment(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
-	if not _lot_free(front, n, d, W):
+func _allotment(front: Vector3, n: Vector3, d: Vector3, width: float) -> void:
+	if not _lot_free(front, n, d, width):
 		return
 	var yaw := yaw_along(d)
 	var c := front + n * _depth * 0.5
-	_reserve(c, Vector2(W * 0.5, _depth * 0.5), yaw)
+	_reserve(c, Vector2(width * 0.5, _depth * 0.5), yaw)
 	for i in 2:
-		_d("garden", c + n * (-3.0 + i * 5.0) + d * rng.randf_range(-1, 1), yaw, Vector3(W - 3.0, 0, 3.6))
+		_d("garden", c + n * (-3.0 + i * 5.0) + d * rng.randf_range(-1, 1), yaw, Vector3(width - 3.0, 0, 3.6))
 	# allotment holders keep the street out with chain-link
-	_d("fence", front + n * 0.3, yaw, Vector3(W - 0.6, 1.5, BuildingFences.code(BuildingFences.CHAIN_LINK, int(absf(front.x + front.z)) % 2)))
-	mg._try("crates", c + d * (W * 0.5 - 1.8) + n * (_depth * 0.5 - 1.5), yaw, -1, {"variant": 0})
+	_d("fence", front + n * 0.3, yaw, Vector3(width - 0.6, 1.5, BuildingFences.code(BuildingFences.CHAIN_LINK, int(absf(front.x + front.z)) % 2)))
+	mg._try("crates", c + d * (width * 0.5 - 1.8) + n * (_depth * 0.5 - 1.5), yaw, -1, {"variant": 0})
 	if rng.randf() < 0.6:
-		mg._try("tree", c - d * (W * 0.5 - 1.8) + n * (_depth * 0.5 - 1.8), 0.0, -1)
+		mg._try("tree", c - d * (width * 0.5 - 1.8) + n * (_depth * 0.5 - 1.8), 0.0, -1)
 
 
 func _ruin_lot(front: Vector3, n: Vector3, d: Vector3, W: float) -> void:
@@ -1916,11 +1916,11 @@ func kerbside() -> void:
 		var a: Vector3 = pc[0]
 		var b: Vector3 = pc[1]
 		var d := (b - a).normalized()
-		var L := a.distance_to(b)
+		var length := a.distance_to(b)
 		for s: float in [-1.0, 1.0]:
 			var n := _perp(d) * s  # (s = 1: the right-hand side going along d)
 			var t := _mouth(a, d, n) + kr.randf_range(0.0, 1.0)
-			var t1 := L - _mouth(b, -d, n)
+			var t1 := length - _mouth(b, -d, n)
 			var runs: Array[Vector2] = []
 			while t + BAY_L <= t1:
 				# as many bays as fit before the next no-parking spot, four at
@@ -1935,7 +1935,7 @@ func kerbside() -> void:
 				_bay_run(a, d, n, s, t, count, kr)
 				runs.append(Vector2(t, t + count * BAY_L))
 				t += count * BAY_L + (BUILD_L + 0.2 if kr.randf() < 0.5 else kr.randf_range(0.6, 1.5))
-			_buildouts(a, d, n, L, runs, keep_off, kr)
+			_buildouts(a, d, n, length, runs, keep_off, kr)
 
 
 ## The kerb build-outs at the ends of a kerb's runs of bays (`runs`, [from,
@@ -1944,12 +1944,12 @@ func kerbside() -> void:
 ## an iron grate in each, as a high street's parking is framed. Where there's
 ## room: clear of the next run, a junction's corner, a zebra, a driveway, a
 ## hydrant and the bus stop. Most of them have their tree.
-func _buildouts(a: Vector3, d: Vector3, n: Vector3, L: float, runs: Array[Vector2], keep_off: Array, kr: RandomNumberGenerator) -> void:
+func _buildouts(a: Vector3, d: Vector3, n: Vector3, span: float, runs: Array[Vector2], keep_off: Array, kr: RandomNumberGenerator) -> void:
 	# (from the end of a junction's corner, or a metre short of a bend's or
 	# the town's end)
 	var lo := WALK + _arm(a, n) + 0.1 if _has_dir(a, n) else 1.0
-	var b := a + d * L
-	var hi := L - (WALK + _arm(b, n) + 0.1 if _has_dir(b, n) else 1.0)
+	var b := a + d * span
+	var hi := span - (WALK + _arm(b, n) + 0.1 if _has_dir(b, n) else 1.0)
 	var yaw_d := yaw_along(d)
 	var out := signf(Basis(Vector3.UP, yaw_d).z.dot(-n))
 	var depth := PARK_LANE - 0.25

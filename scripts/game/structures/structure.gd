@@ -549,8 +549,8 @@ const SHOP_SILL := 0.7
 const SHOP_HEAD := 2.35
 
 
-static func shop_window_w(L: float) -> float:
-	return maxf(1.3, L - 0.6)
+static func shop_window_w(length: float) -> float:
+	return maxf(1.3, length - 0.6)
 
 
 func _define_parts() -> void:
@@ -1456,62 +1456,62 @@ const HOUSE_TRIMS := [Color(0.77, 0.76, 0.7), Color(0.32, 0.23, 0.16), Color(0.2
 ## each end - or (variant 1) a harbour quay: a massive concrete wall down to
 ## the seabed with bollards, fenders and a ladder.
 func _bridge_model(rng: RandomNumberGenerator) -> void:
-	var W := size.x
-	var L := size.z
+	var width := size.x
+	var length := size.z
 	if variant >= BridgeModels.ARCH:
-		BridgeModels.build(BuildingKit.nodes(model, rng), variant, W, L, rng)
+		BridgeModels.build(BuildingKit.nodes(model, rng), variant, width, length, rng)
 		return
 	var conc := Color(0.6, 0.58, 0.54)
 	var dark_v := Color(0.42, 0.41, 0.39)
 	if variant == 1:
 		# the quay: a block of concrete from the seabed up, a lip round the top
-		_mk(Res.box(Vector3(W, 3.5, L)), "concrete", Vector3(0, -1.72, 0), Vector3.ZERO, conc)
-		_mk(Res.box(Vector3(W + 0.3, 0.25, L + 0.3)), "concrete", Vector3(0, -0.02, 0), Vector3.ZERO, conc.lightened(0.06))
-		_mk(Res.box(Vector3(W - 1.2, 0.02, L - 1.2)), "concrete_floor", Vector3(0, 0.115, 0), Vector3.ZERO, Color(0.5, 0.49, 0.46), false)
+		_mk(Res.box(Vector3(width, 3.5, length)), "concrete", Vector3(0, -1.72, 0), Vector3.ZERO, conc)
+		_mk(Res.box(Vector3(width + 0.3, 0.25, length + 0.3)), "concrete", Vector3(0, -0.02, 0), Vector3.ZERO, conc.lightened(0.06))
+		_mk(Res.box(Vector3(width - 1.2, 0.02, length - 1.2)), "concrete_floor", Vector3(0, 0.115, 0), Vector3.ZERO, Color(0.5, 0.49, 0.46), false)
 		for sx: float in [-1.0, 1.0]:
-			var n := int(L / 5.0)
+			var n := int(length / 5.0)
 			for i in n:
-				var z := -L * 0.5 + (i + 0.5) * L / n
+				var z := -length * 0.5 + (i + 0.5) * length / n
 				# bollards on the edge, tyre fenders on the wall
-				_mk(Res.cyl(0.16, 0.2, 0.42, 10), "metal_dark", Vector3(sx * (W * 0.5 - 0.45), 0.31, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
-				_mk(Res.cyl(0.22, 0.22, 0.06, 10), "metal_dark", Vector3(sx * (W * 0.5 - 0.45), 0.53, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
-				var ty := Res.mi(model, Res.torus(0.18, 0.42), Res.mat(Color(0.05, 0.05, 0.05)), Vector3(sx * (W * 0.5 + 0.22), -0.55, z + 1.2), Vector3(0, 0, PI * 0.5), false)
+				_mk(Res.cyl(0.16, 0.2, 0.42, 10), "metal_dark", Vector3(sx * (width * 0.5 - 0.45), 0.31, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
+				_mk(Res.cyl(0.22, 0.22, 0.06, 10), "metal_dark", Vector3(sx * (width * 0.5 - 0.45), 0.53, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
+				var ty := Res.mi(model, Res.torus(0.18, 0.42), Res.mat(Color(0.05, 0.05, 0.05)), Vector3(sx * (width * 0.5 + 0.22), -0.55, z + 1.2), Vector3(0, 0, PI * 0.5), false)
 				ty.scale = Vector3(1.0, 1.0, 1.0)
 		# a ladder down the far end, a lamp and a mooring post at the head
 		for i in 9:
-			_mk(Res.box(Vector3(0.5, 0.04, 0.05)), "metal", Vector3(0, -0.2 - i * 0.32, -L * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
+			_mk(Res.box(Vector3(0.5, 0.04, 0.05)), "metal", Vector3(0, -0.2 - i * 0.32, -length * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
 		for sx: float in [-0.28, 0.28]:
-			_mk(Res.box(Vector3(0.05, 3.0, 0.05)), "metal", Vector3(sx, -1.4, -L * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
-		_lamp(Vector3(W * 0.5 - 0.6, 0.1, L * 0.5 - 2.0))
+			_mk(Res.box(Vector3(0.05, 3.0, 0.05)), "metal", Vector3(sx, -1.4, -length * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
+		_lamp(Vector3(width * 0.5 - 0.6, 0.1, length * 0.5 - 2.0))
 		return
 	# the deck: a thick slab, asphalt down the middle between kerbed footways
-	_mk(Res.box(Vector3(W, 0.55, L)), "concrete", Vector3(0, -0.25, 0), Vector3.ZERO, conc)
-	_mk(Res.box(Vector3(W - 2.0, 0.02, L)), "asphalt", Vector3(0, 0.035, 0), Vector3.ZERO, null, false)
+	_mk(Res.box(Vector3(width, 0.55, length)), "concrete", Vector3(0, -0.25, 0), Vector3.ZERO, conc)
+	_mk(Res.box(Vector3(width - 2.0, 0.02, length)), "asphalt", Vector3(0, 0.035, 0), Vector3.ZERO, null, false)
 	for sx: float in [-1.0, 1.0]:
-		_mk(Res.box(Vector3(0.62, 0.16, L)), "concrete", Vector3(sx * (W * 0.5 - 0.67), 0.08, 0), Vector3.ZERO, conc.lightened(0.05), false)
+		_mk(Res.box(Vector3(0.62, 0.16, length)), "concrete", Vector3(sx * (width * 0.5 - 0.67), 0.08, 0), Vector3.ZERO, conc.lightened(0.05), false)
 		# parapet wall with its coping, drain holes along the foot
-		_mk(Res.box(Vector3(0.36, 0.9, L - 1.0)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.45, 0), Vector3.ZERO, conc)
-		BuildingWalls.coping(BuildingKit.nodes(model, rng).at_point(Vector3(sx * (W * 0.5 - 0.18), 0, 0), Vector3(0, PI * 0.5, 0)), L - 0.96, 0.36, 0.9, "concrete", conc.lightened(0.04))
+		_mk(Res.box(Vector3(0.36, 0.9, length - 1.0)), "concrete", Vector3(sx * (width * 0.5 - 0.18), 0.45, 0), Vector3.ZERO, conc)
+		BuildingWalls.coping(BuildingKit.nodes(model, rng).at_point(Vector3(sx * (width * 0.5 - 0.18), 0, 0), Vector3(0, PI * 0.5, 0)), length - 0.96, 0.36, 0.9, "concrete", conc.lightened(0.04))
 		# the girder under the edge, stained by the weather
-		_mk(Res.box(Vector3(0.5, 0.75, L)), "concrete", Vector3(sx * (W * 0.5 - 0.9), -0.88, 0), Vector3.ZERO, dark_v)
+		_mk(Res.box(Vector3(0.5, 0.75, length)), "concrete", Vector3(sx * (width * 0.5 - 0.9), -0.88, 0), Vector3.ZERO, dark_v)
 		# a white line along the edge of the carriageway
-		_mk(Res.box(Vector3(0.12, 0.01, L)), "road_paint", Vector3(sx * (W * 0.5 - 1.15), 0.048, 0), Vector3.ZERO, Color(0.8, 0.79, 0.74), false)
+		_mk(Res.box(Vector3(0.12, 0.01, length)), "road_paint", Vector3(sx * (width * 0.5 - 1.15), 0.048, 0), Vector3.ZERO, Color(0.8, 0.79, 0.74), false)
 	# the piers: a wall of concrete under the deck, a cutwater upstream and down
-	var spans := maxi(2, int(round(L / 9.0)))
+	var spans := maxi(2, int(round(length / 9.0)))
 	for i in range(1, spans):
-		var z := -L * 0.5 + i * L / spans
-		_mk(Res.box(Vector3(W * 0.82, 2.6, 1.1)), "concrete", Vector3(0, -2.0, z), Vector3.ZERO, dark_v)
-		_mk(Res.box(Vector3(W * 0.9, 0.35, 1.4)), "concrete", Vector3(0, -0.68, z), Vector3.ZERO, conc)
+		var z := -length * 0.5 + i * length / spans
+		_mk(Res.box(Vector3(width * 0.82, 2.6, 1.1)), "concrete", Vector3(0, -2.0, z), Vector3.ZERO, dark_v)
+		_mk(Res.box(Vector3(width * 0.9, 0.35, 1.4)), "concrete", Vector3(0, -0.68, z), Vector3.ZERO, conc)
 		for sx: float in [-1.0, 1.0]:
-			_mk(Res.cyl(0.55, 0.55, 2.6, 8), "concrete", Vector3(sx * W * 0.41, -2.0, z), Vector3.ZERO, dark_v)
+			_mk(Res.cyl(0.55, 0.55, 2.6, 8), "concrete", Vector3(sx * width * 0.41, -2.0, z), Vector3.ZERO, dark_v)
 	# the abutments, into the banks at either end
 	for sz: float in [-1.0, 1.0]:
-		_mk(Res.box(Vector3(W - 2.0, 0.008, 0.06)), "metal_dark", Vector3(0, 0.048, sz * (L * 0.5 - 0.4)), Vector3.ZERO, null, false)
-		_mk(Res.box(Vector3(W + 0.8, 1.6, 1.4)), "concrete", Vector3(0, -0.85, sz * (L * 0.5 - 0.6)), Vector3.ZERO, dark_v)
+		_mk(Res.box(Vector3(width - 2.0, 0.008, 0.06)), "metal_dark", Vector3(0, 0.048, sz * (length * 0.5 - 0.4)), Vector3.ZERO, null, false)
+		_mk(Res.box(Vector3(width + 0.8, 1.6, 1.4)), "concrete", Vector3(0, -0.85, sz * (length * 0.5 - 0.6)), Vector3.ZERO, dark_v)
 		for sx: float in [-1.0, 1.0]:
-			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.55, sz * (L * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
-	_lamp(Vector3(W * 0.5 - 0.2, 0.95, L * 0.5 - 1.2))
-	_lamp(Vector3(-(W * 0.5 - 0.2), 0.95, -(L * 0.5 - 1.2)))
+			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (width * 0.5 - 0.18), 0.55, sz * (length * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
+	_lamp(Vector3(width * 0.5 - 0.2, 0.95, length * 0.5 - 1.2))
+	_lamp(Vector3(-(width * 0.5 - 0.2), 0.95, -(length * 0.5 - 1.2)))
 
 
 ## (view) A bridge that isn't whole: built as if it were, then cut. Brought
@@ -2527,11 +2527,11 @@ func _ford_check() -> void:
 	var hx := size.x * 0.5
 	var hz := size.z * 0.5
 	var r := Vector2(hx, hz).length() + 1.0
-	var H := TerrainMap.H
+	var map_h := TerrainMap.H
 	var n := TerrainMap.N
-	for z in range(maxi(0, floori(position.z - r + H)), mini(n - 1, floori(position.z + r + H)) + 1):
-		for x in range(maxi(0, floori(position.x - r + H)), mini(n - 1, floori(position.x + r + H)) + 1):
-			var d := Vector2(x - H + 0.5 - position.x, z - H + 0.5 - position.z)
+	for z in range(maxi(0, floori(position.z - r + map_h)), mini(n - 1, floori(position.z + r + map_h)) + 1):
+		for x in range(maxi(0, floori(position.x - r + map_h)), mini(n - 1, floori(position.x + r + map_h)) + 1):
+			var d := Vector2(x - map_h + 0.5 - position.x, z - map_h + 0.5 - position.z)
 			if absf(d.dot(ax)) > hx or absf(d.dot(az)) > hz:
 				continue
 			var i := z * n + x
@@ -3479,10 +3479,10 @@ func _update_wreck_soot() -> void:
 
 
 func _process(_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	if world:
-		world.vp("structures", _t0)
+		world.vp("structures", t0)
 
 
 func _view_process(_dt: float) -> void:
