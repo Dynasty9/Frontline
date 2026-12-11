@@ -4,6 +4,234 @@ Every release of Frontline, newest first. The game updates itself; downloads, an
 are on [the website](https://web-production-5a4c1.up.railway.app/changelog/). Each change is written up in [`changelog/`](changelog/) as part of
 the pull request that makes it.
 
+## v2.7.0: Attack helicopters see the battlefield through their helmet sight and radar
+
+*11 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.7.0)
+
+### New
+
+#### Attack helicopters see the battlefield through their helmet sight and radar
+
+Fly or gun an attack helicopter and every friendly and enemy unit your side knows of is marked on your helmet display as you look around, enemies ranked and numbered for the gun. The heavy gunships carry a fire-control radar that finds enemy vehicles ahead and shows them to your whole side.
+
+[Watch: From the pilot's seat and then through the gunner's sight: enemies in diamonds, numbered for the gun, friends in circles, the radar page bottom right.](https://web-production-5a4c1.up.railway.app/changelog/#v2.7.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.7.0/attack-helicopter-targeting/attack-helicopter-targeting.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Friends and enemies on the glass:** as you look round from the seat or lay the gun through the sight, each unit
+  your side knows of is marked where it stands: a diamond round an enemy, a circle round a friend, and inside it
+  what it is (tank, wheeled vehicle, air defence, helicopter, drone, boat or infantry squad).
+- **Next to shoot:** enemies are numbered in the order a gunship's fire-control computer would take them, air
+  defence first, then other helicopters, then armour, and the first is boxed. Put the sight near one to read
+  what it is and how far off it is.
+- **Don't shoot your own:** a friend in your sight inside gun range flashes FRIENDLY.
+- **Where to look:** a box at the foot of the glass shows where you're looking against the nose and where the enemy
+  is; dots round the reticle light up on the side to turn to when your next target is out of view.
+- **Fire-control radar:** the Attack Helicopter, Blackfoot, Kajman and Hellcat carry a mast radar. In the air it
+  finds enemy vehicles in a wide sector ahead of the nose, and aircraft all round, even ones nobody else can see,
+  and passes them to the rest of your side. Its page sits bottom right, the scan bar sweeping across it.
+
+</details>
+
+#### US Army and Russian Army vehicles
+
+Nine modern vehicles join the factories: the Coalition gets the Stryker, the Stryker Dragoon, the JLTV and the M1A2 SEPv3 Abrams, and the Rebels' Russian backers bring the Tigr, the BTR-82A, the BMP-3, the T-72B3 and the T-90M.
+
+[Watch: The US column (M1A2 SEPv3, Stryker Dragoon, Stryker, JLTV) and the Russian column (T-90M, T-72B3, BMP-3, BTR-82A, Tigr) meet head on in the modern_armour scenario.](https://web-production-5a4c1.up.railway.app/changelog/#v2.7.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.7.0/us-and-russian-army-vehicles/us-and-russian-armour-clash.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **US Army (Coalition):** the JLTV, a light armoured truck with a remote .50, from the start; the eight-wheeled
+  Stryker carrying a rifle squad, and the Stryker Dragoon with its 30 mm turret, with Mechanised Infantry; the
+  M1A2 SEPv3 Abrams, with an active protection system that knocks down incoming rockets and missiles, with Urban
+  Armour Packages.
+- **Russian Army (Rebels):** the Tigr armoured car with a heavy machine gun, from the start; the BTR-82A with its
+  30 mm cannon and the amphibious BMP-3, with a 100 mm launcher for guided missiles as well as its cannon, with
+  Foreign Advisers; the T-72B3 with Armour Shipments; the T-90M, with its slat cages and Relikt armour, with
+  Expeditionary Corps.
+- Russian vehicles wear plain Russian green with white tactical numbers, no national markings.
+- The AI builds them like any other vehicle once they are researched.
+- Tank and Bradley tracks now have lighter versions for the distance, so a column of tanks costs less to draw.
+- A new `modern_armour` scenario puts the two armies' columns head to head.
+
+</details>
+
+### Improved
+
+#### Smoother battles on Mac, with grass back on High
+
+Retina Macs now draw the battle at half scale and sharpen it back up with Apple's own upscaler, for a far higher frame rate at full screen. Grass shows again on High on a Mac.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Retina screens:** a Mac doubles every point on screen, so the game was filling four times the pixels a PC fills
+  for the same size of window. Picking a preset on a Retina Mac now starts the render scale at 50%, upscaled to
+  the screen. On a MacBook Pro (M4 Pro) at full screen, High at full scale ran about 10 frames a second; Medium at half scale
+  runs about 27. You
+  can still raise Render scale yourself.
+- **Apple MetalFX:** on a Mac the Upscaler setting offers Apple MetalFX in place of AMD FSR 1. It looks a little
+  crisper at the same speed.
+- **Grass on High:** the grass failed to draw on a Mac at High and above, leaving pale, flat blades. It's back.
+
+</details>
+
+#### Fewer stutters as towns come into view and get shelled
+
+Houses, roofs and street furniture are now built a little each frame instead of all at once, so panning over a town or shelling one no longer makes the game stutter.
+
+<details>
+<summary>Explore this change</summary>
+
+- Roofs and house walls coming into view used to cost a stutter each; they're now built over a few frames and appear when they're whole.
+- Lamps, fences and benches knocked down by shells no longer make the whole street corner rebuild in one go: the street is rebuilt out of sight and swaps in, and the fallen pieces topple as it does.
+- Street lamps no longer cause a stutter each as a town comes into view.
+- Fixed a rare crash while scenery was being put together during a battle.
+- The performance readout no longer makes the game wait for the graphics card twice a second (a small stutter each time, even with the readout hidden).
+- The minimap no longer freezes the game for a quarter of a second as a battle begins: its map is now painted in the background.
+- A small stutter about once a second when playing on your own, from the game checking in with its simulation, is gone.
+- Street corners and fences being put up in the distance no longer cost a stutter each: they are now built a little at a time, in the background.
+- Tractors and vans coming into view no longer cause a stutter each, worst on Macs: their cab glass is now put together without waiting on the graphics card.
+- Hovering the cursor over a sandbag wall going up no longer makes the game stutter, most noticeably on Macs.
+- The first barricade, tank trap or bunker put up in a battle no longer costs a stutter as it appears.
+- Tank wrecks with their turrets blown off no longer each cost a stutter as they come into view.
+- Barricades, sandbag walls, HESCO, tank traps and wire going up now appear over a few frames instead of costing a stutter each.
+
+</details>
+
+#### The ground costs the graphics card less
+
+Ground far from the camera is now drawn on a coarser mesh, blending smoothly from fine to coarse so nothing pops. On an RTX 3090 at 1440p High, the far ground's fine mesh was costing about 3 ms of a 17 ms frame. Wheels and distant vehicles also cast cheaper shadows.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Ground mesh:** the battlefield was drawn on a half-metre mesh out to 170 m. Far away, each of its triangles is
+  a pixel or two tall, and the graphics card shades whole 2x2 blocks of pixels for every one. The ground now uses
+  0.5, 1, 2 and 4 m meshes by distance, and the finer mesh's points slide onto the coarser one over a band, so
+  the ground never jumps or cracks where one meets the next. Craters keep their full detail close up.
+- **Shadows:** each wheel casts a simple drum's shadow instead of its full model, and distant vehicles cast a
+  cheaper shadow of their far-off model.
+
+</details>
+
+#### The loading screen keeps moving
+
+Parts of a battle's loading that used to freeze the loading screen for a second or more now happen in the background, so it keeps animating while the battlefield is prepared.
+
+<details>
+<summary>Explore this change</summary>
+
+- The light and shade across the mountains is worked out in the background now. It used to freeze the loading
+  screen for about a second and a half in every battle, and the game for a moment when the weather was changed.
+- The pattern of mud and grass across the battlefield is made in the background as the loading screen comes up,
+  instead of freezing it for about a second.
+- The soldiers' models, read in while the menu is up, are kept until the battle has loaded instead of being read
+  from disk a second time partway through the loading screen.
+- Joining a battle, the sky, the ground, the camera and the interface are set up a piece at a time, so the
+  loading screen keeps moving instead of stopping for two seconds and more as the battle begins to load.
+- The battle's smoke, fire and crater textures and the distant woods are prepared while the menu is up, instead of
+  holding up the loading screen.
+- The soldiers' animations are fitted to them a few at a time behind the loading screen, instead of in one go
+  that froze it for almost half a second.
+- The battlefield's old trenches are traced in the background as the battle loads, and so is every trench dug
+  during the battle, which used to stop the game for a moment each time.
+- The battle's graphics get ready behind the loading screen as the last of it loads, so the moment it lifts no
+  longer stalls while they are prepared.
+- The minimap is drawn behind the loading screen, so it is whole the moment the battle appears instead of being
+  painted in over its first second.
+- The last of the ground (the river banks, the roads and the water) is laid over three frames of the loading
+  screen instead of one.
+- The country round the battlefield is laid out a slice a frame as a battle loads, and the air over the rivers is
+  worked out in a frame of its own.
+- The big buildings (depots, churches, factories) are put up a slice at a time behind the loading screen, so a
+  militia depot no longer freezes it for most of a second.
+
+</details>
+
+#### Shells that hit hard: earth columns, hanging dust, a deeper bang
+
+A shell bursting in the ground now throws up a tall column of dark earth that rains back down, leaves dust hanging over the field for half a minute, and lands with a deep thump you feel, a patter of falling dirt and a jolt to the view.
+
+[Watch: A mortar bomb, a heavy shell and a grenade on open ground, before (left) and after (right): dark columns of earth climb and rain back down, and dust hangs where they landed.](https://web-production-5a4c1.up.railway.app/changelog/#v2.7.0) ([Direct WEBM](https://raw.githubusercontent.com/Dynasty9/Frontline/main/changelog/v2.7.0/shells-that-hit-hard/shells-before-after.webm))
+
+<details>
+<summary>Explore this change</summary>
+
+- **Earth columns.** Mortar bombs throw earth six or seven metres up, field-gun shells ten, heavy shells and bombs
+  fifteen: a dark fountain whose sheets peel off as it climbs and lean off on the wind, then fall back as a curtain
+  of dirt and a rain of grit and clods. No two shells throw quite the same shape.
+- **Dust that hangs.** The finest dust stays in the air over each crater and drifts off downwind, thinning over
+  twenty to thirty seconds, so a barrage leaves the field under a brown haze.
+- **A deeper bang.** Under the crack of a shell is a low thump you feel more than hear. Close by, the earth it threw
+  can be heard pattering down after it; further off, the roll of it comes back off the hills. A heavy burst close
+  to you drowns out the wind and birds for a moment.
+- **A knock to the view.** A heavy burst close to where you're looking knocks the view down and away from it, once,
+  before the shake.
+
+</details>
+
+#### Updates download only what changed
+
+The game used to download itself all over again for every update, about 350 MB each time. Now it fetches only the parts that changed, usually around 10 MB from one day's release to the next.
+
+<details>
+<summary>Explore this change</summary>
+
+- An update keeps everything your copy already has and downloads just the new parts, so it's ready in seconds on
+  most connections instead of minutes.
+- It works across several releases at once: skip a week and you still fetch only what's different.
+- This update itself still arrives as a full download, since the release you have now wasn't published in
+  parts. Every one after that is small.
+- If anything about a small update doesn't check out, the game quietly falls back to the full download, as before.
+
+</details>
+
+#### No stutter as works, fences and street furniture appear
+
+Barricades going up, and the fences, railings, tarps and playgrounds that fill in as you move through a town, no longer cost a stutter, most noticeably on Macs.
+
+<details>
+<summary>Explore this change</summary>
+
+- A barricade or other large work finishing used to hold up a frame while its model was handed to the graphics card; that now happens while the game carries on.
+- Street furniture filling in as you move (fences, railings, tarps, playground floors) could hold up a frame for 45-60 ms on a MacBook; those pieces are now built a little at a time.
+- A new shape used for the first time in a battle no longer stops the game while the graphics card hands its corners back.
+
+</details>
+
+### Fixed
+
+#### A password-protected hosted battle keeps strangers out from the start
+
+For a moment after a password-protected battle was hosted, someone could slip in without the password. The password now holds from the moment the battle opens.
+
+<details>
+<summary>Explore this change</summary>
+
+- **No gap at the door:** a hosted battle runs in a process of its own behind your game, and it used to learn your
+  password only once your game had joined it. Anyone who came in during those first moments got in without one.
+  Your game now brings the password with it, and anyone who arrives before it waits and is then asked for it.
+
+</details>
+
+#### Join a friend's battle on the same home network
+
+Joining an online battle hosted by someone behind the same router no longer fails when the host's computer has a firewall. Your orders also reach the host a frame sooner.
+
+<details>
+<summary>Explore this change</summary>
+
+- **Same network:** when you join a listed battle from the same home network as its host, you connect straight to
+  the host's computer. A firewall on that computer (Windows asks about one the first time) could turn you away
+  with "Couldn't join". The host's game now opens the way for you first, as it already did for players elsewhere.
+- **Snappier orders online:** what you do in a frame (an order, a ping on the map) leaves for the host as the frame
+  ends, instead of waiting for the next one. At 30 frames a second that's up to 33 ms sooner.
+
+</details>
+
 ## v2.6.0: Holdout: play as the Rebels, five difficulty levels and perk trees
 
 *10 December 2026* · [Release on GitHub](https://github.com/Dynasty9/Frontline/releases/tag/v2.6.0)
