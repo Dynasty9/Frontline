@@ -29,10 +29,10 @@ func _process(dt: float) -> void:
 	leader.path = PackedVector3Array([start + Vector3.RIGHT * 12.0])
 	leader.path_i = 0
 	leader._path_pending = false
-	squad._follow_tick()
+	SquadMarch.follow_tick(squad)
 	# (their places are taken from where he'll be a couple of seconds on, so
 	# they fall in behind that point, on the new heading)
-	var ahead: Vector3 = squad._leader_ahead(leader, clampf(leader._speed() * 2.0, 4.0, 12.0))[0]
+	var ahead: Vector3 = SquadMarch.leader_ahead(squad, leader, clampf(leader._speed() * 2.0, 4.0, 12.0))[0]
 	assert(ahead.x > start.x, "the leader's point ahead lies round the corner")
 	for m in followers:
 		assert(m.hold_pos.x < ahead.x, "followers must turn with the planned corner")
