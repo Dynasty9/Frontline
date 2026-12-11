@@ -144,7 +144,7 @@ func check_batched_tints() -> void:
 		var before := view.get_texture().get_image()
 		var groups := {}
 		var parts := []
-		Mats._collect(holder, holder.transform, groups, parts, [], true, true)
+		Mats.collect(holder, holder.transform, groups, parts, [], true, true)
 		holder.free()
 		holder = Node3D.new()
 		view.add_child(holder)

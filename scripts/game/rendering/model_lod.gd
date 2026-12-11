@@ -3,7 +3,7 @@ class_name ModelLod
 ## keeps it that way.
 ##
 ## The game makes its models in code, in dozens of places, and each has its own
-## level of detail: a vehicle's distant stand-in (Mats.attach_distance_lod),
+## level of detail: a vehicle's distant stand-in (DistantMeshes.attach_distance_lod),
 ## merged scenery's lighter versions (MergeLods.LOD_LADDER), the grass's, the
 ## riprap's and the ground's distances, the far-off men drawn as one batch.
 ## Nothing made a new model have one. tests/unit/model_lod.gd now does: every
@@ -31,12 +31,12 @@ static var _polling := false
 
 
 ## Gives the merged meshes directly under `node` a distant stand-in from
-## `distance` out (Mats.attach_distance_lod), made on a worker: one surface in
+## `distance` out (DistantMeshes.attach_distance_lod), made on a worker: one surface in
 ## its materials' own colours, simplified, with lighter versions of its own.
 ## The meshes must have kept their triangles (Mats.keep_flat), which they
 ## forget here. `keep`: what stays as it is near and far (a flag, a door).
 static func distant_later(node: Node3D, distance: float, keep: Array = []) -> void:
-	var lod := Mats.distance_lod_parts(node, keep)
+	var lod := DistantMeshes.distance_lod_parts(node, keep)
 	# (a mesh drawn in a material with no plain colour to stand in for it, a
 	# vertex-coloured one, stays as it is near and far)
 	var plain := true
@@ -51,14 +51,14 @@ static func distant_later(node: Node3D, distance: float, keep: Array = []) -> vo
 				if m == null or m.get_shader_parameter("col_a") == null:
 					more.append(o)
 					break
-		lod = Mats.distance_lod_parts(node, more)
+		lod = DistantMeshes.distance_lod_parts(node, more)
 	Mats.drop_flat(node)
 	if lod.is_empty():
 		return
 	if bake_now:
-		Mats.attach_distance_lod(node, distance, lod[1], Mats._bake_groups(lod[0], true))
+		DistantMeshes.attach_distance_lod(node, distance, lod[1], DistantMeshes._bake_groups(lod[0], true))
 		return
-	_jobs.append([node, distance, lod[1], Mats.bake_groups_later(lod[0], true)])
+	_jobs.append([node, distance, lod[1], DistantMeshes.bake_groups_later(lod[0], true)])
 	if not _polling:
 		_polling = true
 		(Engine.get_main_loop() as SceneTree).process_frame.connect(_poll)
@@ -71,11 +71,11 @@ static func _poll() -> void:
 	var i := 0
 	while i < _jobs.size():
 		var job: Array = _jobs[i]
-		if not Mats.bake_done(job[3]):
+		if not DistantMeshes.bake_done(job[3]):
 			i += 1
 			continue
 		_jobs.remove_at(i)
-		var mesh := Mats.bake_result(job[3])
+		var mesh := DistantMeshes.bake_result(job[3])
 		var node: Node3D = job[0] if is_instance_valid(job[0]) else null
 		if node == null or not node.is_inside_tree():
 			continue
@@ -84,7 +84,7 @@ static func _poll() -> void:
 			if is_instance_valid(o) and (o as Node).get_parent() == node:
 				originals.append(o)
 		if originals.size() == (job[2] as Array).size():
-			Mats.attach_distance_lod(node, float(job[1]), originals, mesh)
+			DistantMeshes.attach_distance_lod(node, float(job[1]), originals, mesh)
 	if _jobs.is_empty() and _polling:
 		_polling = false
 		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_poll)
