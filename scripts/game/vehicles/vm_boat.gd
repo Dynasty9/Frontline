@@ -216,7 +216,7 @@ static func _deck_mesh(key: String, sts: Array, inset: float, t: float) -> Array
 	for st in sts:
 		var ys := _top(st)
 		var x := maxf(_beam(st) - inset, 0.02)
-		rings.append(_rz([x, ys - 0.03, x, ys + t, -x, ys + t, -x, ys - 0.03], st[0]))
+		rings.append(VmCore.ring_z([x, ys - 0.03, x, ys + t, -x, ys + t, -x, ys - 0.03], st[0]))
 	return VehicleModels.solid(rings, key)
 
 
@@ -228,14 +228,6 @@ static func _strip(key: String, pts: Array, hw: float, hh: float) -> ArrayMesh:
 		var c: Vector3 = q
 		rings.append(PackedVector3Array([Vector3(c.x - hw, c.y - hh, c.z), Vector3(c.x + hw, c.y - hh, c.z), Vector3(c.x + hw, c.y + hh, c.z), Vector3(c.x - hw, c.y + hh, c.z)]))
 	return VehicleModels.solid(rings, key)
-
-
-## A ring across z from [x, y, x, y, ...].
-static func _rz(xy: Array, z: float) -> PackedVector3Array:
-	var r := PackedVector3Array()
-	for i in range(0, xy.size(), 2):
-		r.append(Vector3(xy[i], xy[i + 1], z))
-	return r
 
 
 ## A ring at height y from [x, z, x, z, ...].
@@ -581,7 +573,7 @@ static func _zodiac(k: VehicleModels, team: int) -> void:
 		var hw := 0.7 * sqrt(1.0 - f * f) - 0.08
 		var ky := 0.2 * f * f
 		var top := 0.21 + 0.12 * f * f
-		rings.append(_rz([0.05, ky, hw * 0.8, ky + 0.07, hw, top, -hw, top, -hw * 0.8, ky + 0.07, -0.05, ky], z))
+		rings.append(VmCore.ring_z([0.05, ky, hw * 0.8, ky + 0.07, hw, top, -hw, top, -hw * 0.8, ky + 0.07, -0.05, ky], z))
 	k._add(m, VehicleModels.solid(rings, "boat_crrc_floor"), tm, tc.lightened(0.04), Vector3.ZERO)
 	# aluminium floorboards: bare treadplate, scuffed dull and grey with salt
 	# and boots, a shade lighter than the black of the tubes (in the tubes'
@@ -852,7 +844,7 @@ static func _motorboat(k: VehicleModels, rng_seed: int, team := -1) -> void:
 	var sr := []
 	for st in aft:
 		var x := maxf(_hw(st[1], sole) - t - 0.012, 0.02)
-		sr.append(_rz([x, sole - 0.01, x, sole + 0.01, -x, sole + 0.01, -x, sole - 0.01], st[0]))
+		sr.append(VmCore.ring_z([x, sole - 0.01, x, sole + 0.01, -x, sole + 0.01, -x, sole - 0.01], st[0]))
 	k._add(m, VehicleModels.solid(sr, "boat_mb_sole"), "nonslip", Color(0.7, 0.7, 0.68), Vector3.ZERO)
 	# two fenders stowed on the sole, a VHF whip on the console
 	for f in [[-0.62, 1.45, 0.25], [-0.46, 1.5, 0.0]]:
@@ -1176,7 +1168,7 @@ static func _surc(k: VehicleModels, team: int, csat: bool) -> void:
 		for st in aft:
 			var ys := _top(st)
 			var x := _beam(st)
-			wr.append(_rz([s * x, ys - 0.03, s * (x - 0.09), ys + 0.6, s * (x - 0.16), ys + 0.6, s * (x - 0.07), ys - 0.03], st[0]))
+			wr.append(VmCore.ring_z([s * x, ys - 0.03, s * (x - 0.09), ys + 0.6, s * (x - 0.16), ys + 0.6, s * (x - 0.07), ys - 0.03], st[0]))
 			cap.append(Vector3(s * (x - 0.125), ys + 0.61, st[0]))
 		k._add(m, _faired(wr), hm, hc, Vector3.ZERO)
 		k._add(m, _strip("boat_surc_cap%d" % int(s), cap, 0.06, 0.015), "gunmetal_w", null, Vector3.ZERO)
@@ -1401,7 +1393,7 @@ static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 		for st in _hull(p, _u(p, 1.2), _u(p, -0.45)):
 			var ys := _top(st)
 			var x := _beam(st)
-			lip.append(_rz([s * (x + 0.002), ys - 0.01, s * (x - 0.01), ys + 0.05, s * (x - 0.05), ys + 0.05, s * (x - 0.05), ys - 0.01], st[0]))
+			lip.append(VmCore.ring_z([s * (x + 0.002), ys - 0.01, s * (x - 0.01), ys + 0.05, s * (x - 0.05), ys + 0.05, s * (x - 0.05), ys - 0.01], st[0]))
 		k._add(m, VehicleModels.solid(lip, "boat_pwc_lip%d" % int(s)), "plain_dark", Color(0.2, 0.2, 0.21), Vector3.ZERO)
 		# sponsons near the stern
 		var sst := _station(p, 0.12)
@@ -1421,7 +1413,7 @@ static func _scooter(k: VehicleModels, rng_seed: int) -> void:
 	var ped := []
 	for q in [[-0.5, 0.26, 0.66], [-0.2, 0.27, 0.68], [0.6, 0.27, 0.68], [0.98, 0.24, 0.64], [1.1, 0.18, 0.56]]:
 		var w: float = q[1]
-		ped.append(_rz([w, 0.36, w + 0.01, 0.5, w - 0.04, q[2], -w + 0.04, q[2], -w - 0.01, 0.5, -w, 0.36], q[0]))
+		ped.append(VmCore.ring_z([w, 0.36, w + 0.01, 0.5, w - 0.04, q[2], -w + 0.04, q[2], -w - 0.01, 0.5, -w, 0.36], q[0]))
 	k._add(m, _moulded(ped, "boat_pwc_ped", 40.0), hm, liv, Vector3.ZERO)
 	var seat1 := []
 	for q in [[-0.47, 0.15, 0.74], [-0.39, 0.215, 0.785], [0.12, 0.225, 0.795], [0.24, 0.2, 0.775]]:
@@ -1500,7 +1492,7 @@ static func _moulded(rings: Array, key: String, crease: float) -> ArrayMesh:
 ## A saddle cross-section ring: half-width w, from y0 up to y1, rounded.
 static func _cushion(w: float, y0: float, y1: float, z: float) -> PackedVector3Array:
 	var h := y1 - y0
-	return _rz([w * 0.9, y0, w, y0 + h * 0.35, w * 0.93, y0 + h * 0.7, w * 0.72, y0 + h * 0.93, w * 0.35, y1,
+	return VmCore.ring_z([w * 0.9, y0, w, y0 + h * 0.35, w * 0.93, y0 + h * 0.7, w * 0.72, y0 + h * 0.93, w * 0.35, y1,
 		-w * 0.35, y1, -w * 0.72, y0 + h * 0.93, -w * 0.93, y0 + h * 0.7, -w, y0 + h * 0.35, -w * 0.9, y0], z)
 
 

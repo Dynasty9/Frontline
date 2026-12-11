@@ -209,7 +209,7 @@ static func _deck_mesh(key: String, sts: Array, inset: float, t: float) -> Array
 	for st in sts:
 		var d: float = st[2]
 		var x := maxf(VmBoat._hw(st[1], d) - inset, 0.02)
-		rings.append(VmBoat._rz([x, d - 0.04, x, d + t, -x, d + t, -x, d - 0.04], st[0]))
+		rings.append(VmCore.ring_z([x, d - 0.04, x, d + t, -x, d + t, -x, d - 0.04], st[0]))
 	return VehicleModels.solid(rings, key)
 
 
@@ -630,7 +630,7 @@ static func _mk38(k: VehicleModels, m: Node3D, pos: Vector3, col: Color) -> Node
 		k._cyl(tv, 0.09, 0.09, 0.06, Vector3(sx * 0.43, 0.58, 0.04), Vector3(0, 0, PI / 2), "gunmetal_w", null, 12, false)
 	# the cradle housing: chamfered section, its nose tapering round the barrel
 	var sec := func(z: float, f: float) -> PackedVector3Array:
-		return VmBoat._rz([0.27 * f, 0.38, 0.27 * f, 0.7, 0.19 * f, 0.79, -0.19 * f, 0.79, -0.27 * f, 0.7, -0.27 * f, 0.38], z)
+		return VmCore.ring_z([0.27 * f, 0.38, 0.27 * f, 0.7, 0.19 * f, 0.79, -0.19 * f, 0.79, -0.27 * f, 0.7, -0.27 * f, 0.38], z)
 	k._add(tv, VehicleModels.solid([sec.call(-0.66, 0.55), sec.call(-0.5, 1.0), sec.call(0.62, 1.0), sec.call(0.72, 0.9)], "ship_mk38_house"), cm, col, Vector3.ZERO)
 	for z: float in [-0.2, 0.25]:
 		_bx(k, tv, Vector3(0.56, 0.012, 0.02), Vector3(0, 0.795, z), "gunmetal_w", null, Vector3.ZERO, false)

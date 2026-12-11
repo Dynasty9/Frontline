@@ -156,6 +156,8 @@ func test_a_vehicle_is_shaped_by_its_coarse_meshes() -> void:
 	var coarse := 0
 	var close := 0
 	for n in k.root.find_children("*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue  # (the far model's shadow: drawn into the shadow maps only)
 		if (n as MeshInstance3D).visibility_range_begin > 0.0:
 			coarse += 1
 		elif (n as MeshInstance3D).mesh != null:
