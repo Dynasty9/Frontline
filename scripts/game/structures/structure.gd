@@ -1451,155 +1451,6 @@ func _tone(p: Vector2) -> Color:
 const HOUSE_TRIMS := [Color(0.77, 0.76, 0.7), Color(0.32, 0.23, 0.16), Color(0.23, 0.34, 0.28), Color(0.74, 0.73, 0.67), Color(0.36, 0.38, 0.43)]
 
 
-## A concrete road bridge on piers - deck, kerbed footways, parapet walls,
-## the girders and pier heads under it, abutments into the banks, a lamp at
-## each end - or (variant 1) a harbour quay: a massive concrete wall down to
-## the seabed with bollards, fenders and a ladder.
-func _bridge_model(rng: RandomNumberGenerator) -> void:
-	var width := size.x
-	var length := size.z
-	if variant >= BridgeModels.ARCH:
-		BridgeModels.build(BuildingKit.nodes(model, rng), variant, width, length, rng)
-		return
-	var conc := Color(0.6, 0.58, 0.54)
-	var dark_v := Color(0.42, 0.41, 0.39)
-	if variant == 1:
-		# the quay: a block of concrete from the seabed up, a lip round the top
-		_mk(Res.box(Vector3(width, 3.5, length)), "concrete", Vector3(0, -1.72, 0), Vector3.ZERO, conc)
-		_mk(Res.box(Vector3(width + 0.3, 0.25, length + 0.3)), "concrete", Vector3(0, -0.02, 0), Vector3.ZERO, conc.lightened(0.06))
-		_mk(Res.box(Vector3(width - 1.2, 0.02, length - 1.2)), "concrete_floor", Vector3(0, 0.115, 0), Vector3.ZERO, Color(0.5, 0.49, 0.46), false)
-		for sx: float in [-1.0, 1.0]:
-			var n := int(length / 5.0)
-			for i in n:
-				var z := -length * 0.5 + (i + 0.5) * length / n
-				# bollards on the edge, tyre fenders on the wall
-				_mk(Res.cyl(0.16, 0.2, 0.42, 10), "metal_dark", Vector3(sx * (width * 0.5 - 0.45), 0.31, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
-				_mk(Res.cyl(0.22, 0.22, 0.06, 10), "metal_dark", Vector3(sx * (width * 0.5 - 0.45), 0.53, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
-				var ty := Res.mi(model, Res.torus(0.18, 0.42), Res.mat(Color(0.05, 0.05, 0.05)), Vector3(sx * (width * 0.5 + 0.22), -0.55, z + 1.2), Vector3(0, 0, PI * 0.5), false)
-				ty.scale = Vector3(1.0, 1.0, 1.0)
-		# a ladder down the far end, a lamp and a mooring post at the head
-		for i in 9:
-			_mk(Res.box(Vector3(0.5, 0.04, 0.05)), "metal", Vector3(0, -0.2 - i * 0.32, -length * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
-		for sx: float in [-0.28, 0.28]:
-			_mk(Res.box(Vector3(0.05, 3.0, 0.05)), "metal", Vector3(sx, -1.4, -length * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
-		_lamp(Vector3(width * 0.5 - 0.6, 0.1, length * 0.5 - 2.0))
-		return
-	# the deck: a thick slab, asphalt down the middle between kerbed footways
-	_mk(Res.box(Vector3(width, 0.55, length)), "concrete", Vector3(0, -0.25, 0), Vector3.ZERO, conc)
-	_mk(Res.box(Vector3(width - 2.0, 0.02, length)), "asphalt", Vector3(0, 0.035, 0), Vector3.ZERO, null, false)
-	for sx: float in [-1.0, 1.0]:
-		_mk(Res.box(Vector3(0.62, 0.16, length)), "concrete", Vector3(sx * (width * 0.5 - 0.67), 0.08, 0), Vector3.ZERO, conc.lightened(0.05), false)
-		# parapet wall with its coping, drain holes along the foot
-		_mk(Res.box(Vector3(0.36, 0.9, length - 1.0)), "concrete", Vector3(sx * (width * 0.5 - 0.18), 0.45, 0), Vector3.ZERO, conc)
-		BuildingWalls.coping(BuildingKit.nodes(model, rng).at_point(Vector3(sx * (width * 0.5 - 0.18), 0, 0), Vector3(0, PI * 0.5, 0)), length - 0.96, 0.36, 0.9, "concrete", conc.lightened(0.04))
-		# the girder under the edge, stained by the weather
-		_mk(Res.box(Vector3(0.5, 0.75, length)), "concrete", Vector3(sx * (width * 0.5 - 0.9), -0.88, 0), Vector3.ZERO, dark_v)
-		# a white line along the edge of the carriageway
-		_mk(Res.box(Vector3(0.12, 0.01, length)), "road_paint", Vector3(sx * (width * 0.5 - 1.15), 0.048, 0), Vector3.ZERO, Color(0.8, 0.79, 0.74), false)
-	# the piers: a wall of concrete under the deck, a cutwater upstream and down
-	var spans := maxi(2, int(round(length / 9.0)))
-	for i in range(1, spans):
-		var z := -length * 0.5 + i * length / spans
-		_mk(Res.box(Vector3(width * 0.82, 2.6, 1.1)), "concrete", Vector3(0, -2.0, z), Vector3.ZERO, dark_v)
-		_mk(Res.box(Vector3(width * 0.9, 0.35, 1.4)), "concrete", Vector3(0, -0.68, z), Vector3.ZERO, conc)
-		for sx: float in [-1.0, 1.0]:
-			_mk(Res.cyl(0.55, 0.55, 2.6, 8), "concrete", Vector3(sx * width * 0.41, -2.0, z), Vector3.ZERO, dark_v)
-	# the abutments, into the banks at either end
-	for sz: float in [-1.0, 1.0]:
-		_mk(Res.box(Vector3(width - 2.0, 0.008, 0.06)), "metal_dark", Vector3(0, 0.048, sz * (length * 0.5 - 0.4)), Vector3.ZERO, null, false)
-		_mk(Res.box(Vector3(width + 0.8, 1.6, 1.4)), "concrete", Vector3(0, -0.85, sz * (length * 0.5 - 0.6)), Vector3.ZERO, dark_v)
-		for sx: float in [-1.0, 1.0]:
-			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (width * 0.5 - 0.18), 0.55, sz * (length * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
-	_lamp(Vector3(width * 0.5 - 0.2, 0.95, length * 0.5 - 1.2))
-	_lamp(Vector3(-(width * 0.5 - 0.2), 0.95, -(length * 0.5 - 1.2)))
-
-
-## (view) A bridge that isn't whole: built as if it were, then cut. Brought
-## down, its middle (BridgeModels.GAP of its length either side of the
-## centre) is gone, and the spans that held it lie broken in the river, their
-## ends still on the stubs they fell from. Going up, it's out from the near
-## bank (-z) as far as the work has got. A member that runs the bridge's
-## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
-## railing) is cut where the gap is and what's left of it kept, each piece its
-## own, drawn in to fit; a short one is kept or not by where it stands.
-func _bridge_ruin(rng: RandomNumberGenerator) -> void:
-	var L := size.z
-	var W := size.x
-	var lo: float
-	var hi: float
-	if not built:
-		lo = -L * 0.5 + 2.0 + clampf(progress, 0.0, 1.0) * (L - 2.0)
-		hi = INF
-	else:
-		lo = -L * BridgeModels.GAP
-		hi = L * BridgeModels.GAP
-	for c in model.get_children():
-		var n3 := c as Node3D
-		if n3 == null:
-			continue
-		var mi := c as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			# (a lamp and its light: kept or not by where it stands)
-			if n3.position.z > lo and n3.position.z < hi:
-				model.remove_child(n3)
-				n3.queue_free()
-			continue
-		var bb: AABB = mi.transform * mi.mesh.get_aabb()
-		var z0 := bb.position.z
-		var z1 := bb.end.z
-		if z1 <= lo or z0 >= hi:
-			continue
-		if z1 - z0 < 3.0:
-			var zc := (z0 + z1) * 0.5
-			if zc > lo and zc < hi:
-				model.remove_child(mi)
-				mi.queue_free()
-			continue
-		# the long member: drawn in to what's left of it each side
-		var right: MeshInstance3D = null
-		if z1 > hi + 0.3:
-			right = mi.duplicate() as MeshInstance3D
-			model.add_child(right)
-			var k := (z1 - hi) / (z1 - z0)
-			right.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, hi - z0 * k)) * mi.transform
-			var tint: Variant = Mats.get_inst(mi, &"tint")
-			if tint != null:
-				Mats.set_inst(right, &"tint", tint)
-		if z0 < lo - 0.3:
-			var k := (lo - z0) / (z1 - z0)
-			mi.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, z0 * (1.0 - k))) * mi.transform
-		else:
-			model.remove_child(mi)
-			mi.queue_free()
-	if not built:
-		return
-	# the fallen spans: a slab broken off each stub, its end still up on the
-	# stub and the rest down in the river, and the wreckage between
-	var col := BridgeModels.color_of(variant)
-	var kind := "wood" if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else ("metal_dark" if variant in [BridgeModels.TRUSS, BridgeModels.BAILEY, BridgeModels.FOOT] else "concrete")
-	var thick := 0.25 if BridgeModels.is_foot(variant) else 0.5
-	var drop := 2.2
-	for sz: float in [-1.0, 1.0]:
-		var span := hi * rng.randf_range(0.75, 0.95)
-		var pitch: float = -atan2(drop, span) * sz
-		var roll := rng.randf_range(-0.12, 0.12)
-		_mk(Res.box(Vector3(W * rng.randf_range(0.8, 0.95), thick, span)), kind, Vector3(rng.randf_range(-0.3, 0.3), -drop * 0.5 - thick * 0.5, sz * (hi - span * 0.5 + 0.3)), Vector3(pitch, 0, roll), col.darkened(0.08))
-	for i in rng.randi_range(3, 5):
-		var at := Vector3(rng.randf_range(-0.4, 0.4) * W, -LEVEL_UNDER, rng.randf_range(-0.8, 0.8) * hi)
-		var e := Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.3, 0.7), rng.randf_range(0.6, 2.2))
-		_mk(Res.box(e), kind, at, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), col.darkened(rng.randf_range(0.05, 0.25)))
-
-
-## (a fallen bridge's wreckage) How far under the deck it lies: in the river
-## (whose surface is half a metre down), only its tops showing.
-const LEVEL_UNDER := 1.0
-
-
-func _lamp(p: Vector3) -> void:
-	BuildingFittings.lamp(BuildingKit.nodes(model), p, Vector3(-signf(p.x), 0, 0), 4.6)
-
-
-## Where the doors hang in a doorway wall (local z: just inside its outer face).
 const DOOR_Z := 0.08
 
 
@@ -3848,7 +3699,7 @@ func _update_visual() -> void:
 			damage.position.y = -trench_depth()
 		return
 	if skind == StructureKind.BRIDGE:
-		return  # (a bridge going up shows how far across it is: _bridge_ruin)
+		return  # (a bridge going up shows how far across it is: BridgeModels.cut)
 	if built:
 		model.position.y = 0.0
 		model.scale = Vector3.ONE
@@ -4607,10 +4458,10 @@ func _build_model() -> void:
 		StructureKind.FLOOR:
 			_model_floor(rng)
 		StructureKind.BRIDGE:
-			_bridge_model(rng)
+			BridgeModels.build_for(self, rng)
 			_bridge_shown = _bridge_look()
 			if variant != BridgeModels.QUAY and (wrecked or not built):
-				_bridge_ruin(rng)
+				BridgeModels.cut(self, rng)
 		StructureKind.DOCK:
 			DockModel.build(model, team, size)
 		StructureKind.ROOF:
