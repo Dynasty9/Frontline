@@ -68,7 +68,7 @@ jobs:
       - name: Build Godot
         shell: bash
         run: |
-          pip install scons
+          pip install scons zstandard
           cd godot-src
           # (no raycast module: its Embree link fails with this toolchain, and the
           # headless comparison has no occlusion culling to need it)
@@ -193,7 +193,7 @@ jobs:
           key: scons-stock-${{ runner.os }}-${{ env.GODOT_REF }}
       - name: Build stock Godot the same way
         run: |
-          pip install scons
+          pip install scons zstandard
           cd godot-src
           scons platform=linuxbsd x11=no wayland=no target=template_debug vulkan=no opengl3=no accesskit=no sdl=no module_raycast_enabled=no \
             disable_path_overrides=no debug_symbols=no cache_path="$SCONS_CACHE" -j"$(nproc)"
