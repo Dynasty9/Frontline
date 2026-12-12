@@ -6,9 +6,11 @@ class Sight extends Combat:
 	var physics: PhysicsDirectSpaceState3D
 	func space() -> PhysicsDirectSpaceState3D:
 		return physics
-	func ray(a: Vector3, b: Vector3, ex: Array = []) -> Dictionary:
+	# (every look that goes to the physics aims the query first: once for each
+	# line asked about, once for each target a standing man looks at)
+	func _aim(a: Vector3, b: Vector3, ex: Array) -> void:
 		queries += 1
-		return super.ray(a, b, ex)
+		super._aim(a, b, ex)
 	func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 		smoke_checks += 1
 		return super.smoke_blocks(a, b)

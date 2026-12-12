@@ -233,6 +233,11 @@ var _prone_settle := 0.0
 var _prone_retry := 0.0
 static var _prone_step_shape: CapsuleShape3D
 var _prone_step_query: PhysicsShapeQueryParameters3D
+# The physics fills these in place for every man's prone checks (they are only
+# asked "anything there?" and "how far does it get?"), rather than each check
+# handing back a new array.
+static var _prone_overlap := PhysicsIntersectShapeResult3D.new()
+static var _prone_sweep := PhysicsCastMotionResult3D.new()
 var motion_velocity := Vector3.ZERO
 var _death_velocity := Vector3.ZERO
 var _supp_t := -99.0  # last near miss: heads stay down a moment after the cracks stop
@@ -1017,7 +1022,8 @@ func _room_for_prone() -> bool:
 func _prone_clear_at(at: Vector3) -> bool:
 	_prone_query.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.1))
 	_prone_query.transform.origin += at - global_position
-	return get_world_3d().direct_space_state.intersect_shape(_prone_query, 1).is_empty()
+	_prone_overlap.max_intersections = 1
+	return not get_world_3d().direct_space_state.intersect_shape_into(_prone_query, _prone_overlap)
 
 
 func _cancel_prone_backstep() -> void:
@@ -1040,8 +1046,10 @@ func _prone_step_clear(to: Vector3) -> bool:
 	_prone_step_query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.7)
 	_prone_step_query.motion = to - global_position
 	var space := get_world_3d().direct_space_state
-	if not space.intersect_shape(_prone_step_query, 1).is_empty(): return false
-	return space.cast_motion(_prone_step_query)[0] >= 1.0
+	_prone_overlap.max_intersections = 1
+	if space.intersect_shape_into(_prone_step_query, _prone_overlap): return false
+	space.cast_motion_into(_prone_step_query, _prone_sweep)
+	return _prone_sweep.safe_fraction >= 1.0
 
 
 ## Take a short backward step before lying down; never teleport out of cover.
@@ -1811,7 +1819,7 @@ func _barrier_ahead(dir: Vector3) -> bool:
 	if world.time > _bar_t:
 		_bar_t = world.time + 0.2
 		var a := position + Vector3(0, 0.45, 0)
-		_bar = not world.combat.ray(a, a + dir * 0.9).is_empty()
+		_bar = world.combat.line_blocked(a, a + dir * 0.9)
 	return _bar
 
 

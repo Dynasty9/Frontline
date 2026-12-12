@@ -151,7 +151,7 @@ static func can_smother(s: Soldier) -> bool:
 	for o in s.world.soldiers_near(g.position, 4.5):
 		if o == s or o.team != s.team or not (o.life == Soldier.Life.ALIVE or o.life == Soldier.Life.DOWNED):
 			continue
-		if not s.world.combat.ray(from, o.center_point()).is_empty():
+		if s.world.combat.line_blocked(from, o.center_point()):
 			continue  # a wall between him and it
 		at_risk += 1
 		if o.life == Soldier.Life.DOWNED or o.dragged_by != null or o.task in _TASKS_CARING or o.mounted != null:
