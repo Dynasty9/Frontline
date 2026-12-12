@@ -696,6 +696,26 @@ Timed (combat stress, 480 + 20, 2 km, seed 3, 15 s, both checkouts outside the
 project, 3 pairs): the reveal 0.81 / 0.76 / 0.72 -> 0.57 / 0.54 / 0.51 ms a
 tick.
 
+## Threat points pass over far or worse contacts first (12 December 2026)
+
+`Squad.threat_points` (every man's sector check, through `sector_threats`, and
+the squad brain's `enemy_dir`) looked at each known contact's man (gone?
+alive?) before working out how far off he was, then handed every survivor to
+`_insert_threat`, which threw away all but the nearest three. A squad in a
+fight knows of dozens. Now a contact over 120 m off, or no nearer than the
+three already found, is passed over on its distance alone, exactly as
+`_insert_threat` would have, before its man is looked at. Same points, same
+order (tests/unit/threat_points.gd compares it with the old way over 40
+squads, ties included); fingerprints of attack, breach, tank, tactics and a
+160-man stress fight match `main`.
+
+Timed (combat stress, 480 + 20, 2 km, seed 3, 15 s, both checkouts outside the
+project, 3 pairs): `_sector_dir` 1.22 / 1.31 / 1.21 -> 1.04 / 0.99 / 0.98 ms a
+tick.
+
+Checked and dropped: walking the hash's cells in `soldiers_near` directly
+rather than through `units_near` saved about 3% of its time, under the noise.
+
 ## Smoke clouds copied into flat lists (12 December 2026)
 
 Every sight line in a fight asks whether smoke closes it: about 340 lines a
