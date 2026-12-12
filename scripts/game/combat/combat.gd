@@ -402,9 +402,8 @@ func _through_hits(shooter: Entity, hp: Vector3, end: Vector3, w: Dictionary, dm
 
 
 func _suppress(a: Vector3, b: Vector3, team: int, amount: float, hit_tgt: Entity) -> void:
-	var mid := (a + b) * 0.5
-	var half := a.distance_to(b) * 0.5 + 3.0
-	for s in world.soldiers_near(mid, half):
+	# (a man within 3 m of the line is within 3 m of it on the ground too)
+	for s in world.soldiers_by_line(a, b, 3.0):
 		if s.team == team or s.life != Soldier.Life.ALIVE or s == hit_tgt:
 			continue
 		var d := Defs.dist_point_segment(s.position + Vector3(0, 1.0, 0), a, b)
