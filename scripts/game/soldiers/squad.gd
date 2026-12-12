@@ -256,17 +256,24 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	var arr := []
 	if n <= 0:
 		return arr
+	# (Every man's sector check asks this, and a squad in a fight knows of
+	# dozens: one too far off, or no nearer than the n already found, is passed
+	# over before its man is looked at, as _insert_threat would pass it over.)
+	var now := world.time
 	for k: Dictionary in known.values():
-		if world.time - float(k.t) > 15.0:
+		if now - float(k.t) > 15.0:
+			continue
+		var p: Vector3 = k.pos
+		var diff := p - origin
+		var distance := diff.x * diff.x + diff.z * diff.z
+		if distance > 120.0 * 120.0 or (arr.size() >= n and distance >= float(arr.back()[0])):
 			continue
 		var e: Entity = k.e
 		if e.gone:
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
 			continue
-		var p: Vector3 = k.pos
-		var diff := p - origin
-		_insert_threat(arr, n, diff.x * diff.x + diff.z * diff.z, p)
+		_insert_threat(arr, n, distance, p)
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin

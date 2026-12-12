@@ -679,3 +679,23 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## Threat points pass over far or worse contacts first (12 December 2026)
+
+`Squad.threat_points` (every man's sector check, through `sector_threats`, and
+the squad brain's `enemy_dir`) looked at each known contact's man (gone?
+alive?) before working out how far off he was, then handed every survivor to
+`_insert_threat`, which threw away all but the nearest three. A squad in a
+fight knows of dozens. Now a contact over 120 m off, or no nearer than the
+three already found, is passed over on its distance alone, exactly as
+`_insert_threat` would have, before its man is looked at. Same points, same
+order (tests/unit/threat_points.gd compares it with the old way over 40
+squads, ties included); fingerprints of attack, breach, tank, tactics and a
+160-man stress fight match `main`.
+
+Timed (combat stress, 480 + 20, 2 km, seed 3, 15 s, both checkouts outside the
+project, 3 pairs): `_sector_dir` 1.22 / 1.31 / 1.21 -> 1.04 / 0.99 / 0.98 ms a
+tick.
+
+Checked and dropped: walking the hash's cells in `soldiers_near` directly
+rather than through `units_near` saved about 3% of its time, under the noise.
