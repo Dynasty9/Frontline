@@ -31,6 +31,8 @@ func _draw() -> void:
 		_facing_arrow(inp, cam)
 	if inp.place_kind != "" and inp.ghost_err != "":
 		UiKit.caps_at(self, mp + Vector2(18, 26), inp.ghost_err, 12, UiKit.BAD)
+	elif inp.aiming_fire_mission():
+		_fire_mission_preview(inp, mp)
 	elif inp.ability.begins_with("support:") or inp.ability.begins_with("demo:"):
 		_support_preview(inp, mp)
 	elif inp.ability == "blow_bridge" or inp.ability == "rig_bridge":
@@ -309,6 +311,127 @@ func _support_preview(inp: Variant, mp: Vector2) -> void:
 			_ground_ring(gp, float(sd.get("r", 14.0)), red)
 	var cost := int(sd.get("cost", 0))
 	_hint(mp, String(sd.get("name", k)), ("%d SUP" % cost) if inp.ability.begins_with("support:") else "DEMO", UiKit.BAD)
+
+
+## The guns a fire mission being aimed would be fired by: [where, gun] each
+## (FireMission.GUNS); empty for a battery behind the lines.
+func _fm_guns(inp: PlayerInput) -> Array:
+	var out: Array = []
+	var w := hud.world
+	if inp.ability.begins_with("mortar_"):
+		for s: Soldier in inp.selected_soldiers():
+			if int(s.udef.get("mortar", 0)) > 0 and s.life == Soldier.Life.ALIVE:
+				out.append([s.position, "mortar"])
+	elif inp.ability.begins_with("pit_"):
+		var st := w.entity(inp.sel_structure) as Structure
+		if st and not st.gone:
+			out.append([st.position, "pit"])
+	elif inp.ability == "arty_he":
+		for id: int in inp.sel_vehicles:
+			var v := w.entity(id) as Vehicle
+			if v and not v.gone and v.vdef.has("art"):
+				out.append([v.position, FireMission.gun_of_art(v.vdef.art)])
+	return out
+
+
+## Aiming a fire mission, everything a fire direction centre would tell the
+## observer, drawn where it will happen: each gun's reach and its line to the
+## target, where every round is aimed (the sheaf), the ground most of them
+## will fall in (twice the probable error, longer in range than across), and
+## in figures the range, bearing in mils, charge and elevation and time of flight.
+func _fire_mission_preview(inp: PlayerInput, mp: Vector2) -> void:
+	var w := hud.world
+	var at: Vector3 = w.cam.ground_point(inp.ab_start if inp.ab_drag else mp)
+	var to := inp.fm_line_end()
+	var sheaf := inp.fm_sheaf_now()
+	var n := inp.fm_rounds_now()
+	var k := inp.ability.get_slice(":", 1) if inp.ability.contains(":") else ""
+	var guns := _fm_guns(inp)
+	var from := Vector3.INF
+	var gid := ""
+	var ok := true
+	var err := Vector3.ZERO
+	var open := 12.0
+	var longest := 60.0
+	var tof := 0.0
+	if k != "":
+		# a battery far behind our lines: its rounds come in along the axis of advance
+		var back := Vector3(0, 0, 1) if w.local_team != 1 else Vector3(0, 0, -1)
+		if inp.ability.begins_with("demo:"):
+			back = -inp.support_dir()
+		from = at + back * 400.0
+		err = FireMission.battery_errors(k)
+		var rr := float(Defs.SUPPORT.get(k, {}).get("r", 14.0))
+		open = rr * 0.75
+		longest = rr * 2.8
+		tof = float(FireMission.BATTERIES[k].tof)
+		if sheaf == FireMission.LINE and to == Vector3.INF:
+			to = at + Vector3(-back.z, 0, back.x) * rr
+	else:
+		var best := INF
+		for g: Array in guns:
+			var gp: Vector3 = g[0]
+			var d := Defs.flat(at - gp).length()
+			var in_r := FireMission.in_range(String(g[1]), d)
+			var gcol := Color(UiKit.WARN.r, UiKit.WARN.g, UiKit.WARN.b, 0.55) if in_r else Color(UiKit.BAD.r, UiKit.BAD.g, UiKit.BAD.b, 0.7)
+			# its reach: the nearest it can fire (a mortar's steepest) and the farthest
+			_ground_dashed_ring(gp, float(FireMission.gun(String(g[1])).min), Color(gcol.r, gcol.g, gcol.b, 0.3))
+			_ground_dashed_ring(gp, float(FireMission.gun(String(g[1])).max), gcol)
+			_ground_dashes(gp, at, gcol)
+			if d < best:
+				best = d
+				from = gp
+				gid = String(g[1])
+		if gid == "":
+			_hint(mp, "Fire mission", "NO GUN SELECTED", UiKit.BAD)
+			return
+		var rng_m := Defs.flat(at - from).length()
+		ok = FireMission.in_range(gid, rng_m)
+		err = FireMission.errors(gid, rng_m)
+		open = float(FireMission.gun(gid).open)
+		longest = float(FireMission.gun(gid).line)
+		tof = FireMission.time_of_flight(gid, clampf(rng_m, float(FireMission.gun(gid).min), float(FireMission.gun(gid).max)))
+	var along := Defs.flat(at - from)
+	var pts := FireMission.sheaf_points(sheaf, at, to if to != Vector3.INF else at, n, open, longest)
+	var col := UiKit.WARN if ok else UiKit.BAD
+	if inp.ability.ends_with("smoke") or inp.ability.ends_with("illum") or k == "smoke":
+		col = UiKit.TEXT if ok else UiKit.BAD
+	# where most rounds fall: twice the probable error each way, the gun's own
+	# spread and an unregistered gun's aiming error together
+	var ra := 2.0 * sqrt(err.x * err.x + err.z * err.z)
+	var rb := 2.0 * sqrt(err.y * err.y + 0.36 * err.z * err.z)
+	if sheaf == FireMission.LINE:
+		var a := pts[0]
+		var b := pts[pts.size() - 1]
+		var lc := Color(col.r, col.g, col.b, 0.9)
+		_ground_dashes(a, b, lc, 2.0)
+	var drawn := {}
+	for p: Vector3 in pts:
+		var key := Vector2i(roundi(p.x * 2.0), roundi(p.z * 2.0))
+		if drawn.has(key):
+			continue
+		drawn[key] = true
+		_ground_ellipse(p, along, ra, rb, Color(col.r, col.g, col.b, 0.55), 1.2, 0.07)
+		var c := _on_ground(p)
+		if not w.cam.cam.is_position_behind(c):
+			var sp := w.cam.cam.unproject_position(c)
+			draw_line(sp + Vector2(-4, 0), sp + Vector2(4, 0), col, 1.6, true)
+			draw_line(sp + Vector2(0, -4), sp + Vector2(0, 4), col, 1.6, true)
+	var sheaf_name := String({FireMission.POINT: "CONVERGED", FireMission.AREA: "OPEN", FireMission.LINE: "LINEAR"}.get(sheaf, ""))
+	var what := "%s · %d RDS · %s" % [String(Defs.SUPPORT.get(k, {}).get("name", k)) if k != "" else String(HudPointerOverlay.ABILITY_LABELS.get(inp.ability, "Fire mission")), n, sheaf_name]
+	var code := ""
+	if k != "":
+		# (the battery is kilometres back: its range and bearing are the fire direction centre's business)
+		code = ("TOF %d S · %d SUP" % [int(roundf(tof)), int(Defs.SUPPORT.get(k, {}).get("cost", 0))]) if inp.ability.begins_with("support:") else "TOF %d S · DEMO" % int(roundf(tof))
+	elif not ok:
+		code = "OUT OF RANGE %d-%d M" % [int(FireMission.gun(gid).min), int(FireMission.gun(gid).max)]
+	else:
+		var rng2 := Defs.flat(at - from).length()
+		var el := ""
+		if FireMission.gun(gid).has("charges"):
+			el = " · CH %d EL %04d" % [FireMission.charge_for(gid, rng2) + 1, int(roundf(FireMission.elevation(gid, rng2) / TAU * FireMission.MILS))]
+		code = "%d M · AZ %04d%s · TOF %d S" % [int(rng2), FireMission.azimuth_mils(from, at), el, int(roundf(tof))]
+	_hint(mp, what, code, col)
 
 
 ## A cursor hint (docs/UI.md, Codes): what the click will do in capitals, and
