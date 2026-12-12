@@ -23,7 +23,7 @@ on:
       - .github/workflows/tracy.yml
 
 env:
-  GODOT_REF: 4.7.2-stable
+  GODOT_REF: 4.8-stable
   TRACY_REF: v0.13.0
   # bump to rebuild with the same versions (a change to the build flags)
   BUILD_REV: "1"
@@ -55,7 +55,7 @@ jobs:
           sudo apt-get install -y -qq build-essential pkg-config cmake libx11-dev libxcursor-dev libxinerama-dev \
             libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev \
             libwayland-dev libdbus-1-dev libfontconfig-dev libspeechd-dev
-          pip install scons
+          pip install scons zstandard
           git clone -q --depth 1 -b "$TRACY_REF" https://github.com/wolfpld/tracy.git ~/tracy
           git clone -q --depth 1 -b "$GODOT_REF" https://github.com/godotengine/godot.git ~/godot-src
           cd ~/godot-src
@@ -93,7 +93,7 @@ jobs:
       - name: Build Godot and Tracy's tools
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          pip install scons
+          pip install scons zstandard
           git clone -q --depth 1 -b "$TRACY_REF" https://github.com/wolfpld/tracy.git ~/tracy
           git clone -q --depth 1 -b "$GODOT_REF" https://github.com/godotengine/godot.git ~/godot-src
           cd ~/godot-src
