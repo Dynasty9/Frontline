@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/distant-leaves-stay-open.md",
+  "summary": "Godot 4.8's alpha-test-coverage mipmaps on the alpha-cut leaf textures (fir, broadleaf, fern, nettle, long grass), at each shader's cut, so distant leaves stop filling in.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A matched before and after of a forest edge at 150-300 m is the right evidence, but it has to be rendered on the reference PC (RTX 3090, Forward+, High), which was not reachable when this was made. Text until that before and after is recorded.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
