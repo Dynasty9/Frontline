@@ -1,0 +1,603 @@
+class_name SeaHud
+extends Control
+## Helm and chart share targets, turret states and commands. Badges are
+## clickable, with the player's current keyboard bindings as shortcuts.
+
+const INK := SeaPort.INK
+const GRAY := SeaPort.GRAY
+var view: SeaView
+var chart := SeaTactical.new()
+var modal: ColorRect
+var keys: Dictionary[Rect2, String] = {}
+var hints: Dictionary[Rect2, String] = {}
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UiKit.theme()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	chart.view = view
+	add_child(chart)
+	resized.connect(func() -> void: chart.expand(chart.full))
+
+
+func update() -> void:
+	queue_redraw()
+	chart.queue_redraw()
+
+
+func _has_point(point: Vector2) -> bool:
+	for box: Rect2 in keys:
+		if box.has_point(point):
+			return true
+	return false
+
+
+func _get_tooltip(point: Vector2) -> String:
+	for box: Rect2 in hints:
+		if box.has_point(point):
+			return hints[box]
+	return ""
+
+
+func _gui_input(e: InputEvent) -> void:
+	if not e is InputEventMouseButton or e.button_index != MOUSE_BUTTON_LEFT or not e.pressed:
+		return
+	for box: Rect2 in keys:
+		if box.has_point(e.position):
+			accept_event()
+			_click(keys[box],e.shift_pressed)
+			return
+
+
+func _click(key: String, shift: bool) -> void:
+	match key:
+		"menu": pause()
+		"score": result()
+		"rate":
+			view.mode.rate = 1.0 if view.mode.rate >= 4.0 else view.mode.rate * 2.0
+		"hold": view.order(SeaBattle.Cmd.HOLD)
+		"patrol": view.order(SeaBattle.Cmd.PATROL)
+		"withdraw": view.order(SeaBattle.Cmd.WITHDRAW)
+		_:
+			if key.begins_with("ship"):
+				var index := key.trim_prefix("ship").to_int()
+				var s := view.mode.battle.ships[index]
+				if s.team == view.mode.side or view.mode.side < 0 or view.ending > 0:
+					view.select_ship(index)
+				else:
+					view.target(index)
+			else:
+				view.action_pressed(key,shift)
+
+
+func _draw() -> void:
+	keys.clear()
+	hints.clear()
+	if chart.full:
+		draw_rect(Rect2(Vector2.ZERO,size),UiKit.fa(INK,0.9))
+		_chart_panels()
+	else:
+		SeaPort.shade(self,0,size.x,0,120)
+		SeaPort.shade(self,0,size.x,size.y,-192)
+		_contacts()
+		if view.lens != SeaView.Lens.SALVO:
+			_sight()
+		_ship()
+		_weapons()
+		_reports()
+	_score()
+	if view.timer > 0:
+		var at := Vector2(size.x*0.5, size.y-20.0 if chart.full else size.y*0.71)
+		_center(at,view.message.to_upper(),15,UiKit.WARN)
+	elif not chart.full and view.current().hp <= 0 and view.ending == 0:
+		_center(Vector2(size.x*0.5,size.y*0.71),"SHIP LOST    ·    SELECT AN ALLY ON THE CHART",15,UiKit.WARN)
+
+
+func _center(p: Vector2, title: String, fs: int, color: Color, face: Font = null) -> void:
+	var font := UiKit.cond(650,1) if face == null else face
+	UiKit.text_f(self,font,p - Vector2(360,0),title,fs,color,HORIZONTAL_ALIGNMENT_CENTER,720)
+
+
+func _box(rect: Rect2, id: String, help_text: String, active := false) -> void:
+	var over := rect.has_point(get_local_mouse_position()) and modal == null
+	draw_rect(rect,UiKit.fa(INK,0.95 if active or over else 0.72))
+	draw_rect(rect,UiKit.ACCENT if active or over else UiKit.RULE2,false,1.0)
+	keys[rect] = id
+	hints[rect] = help_text
+
+
+func _key(p: Vector2, w: float, label: String, id: String, active := false, hint := "") -> void:
+	var binding := Keys.label(id) if Keys.has(id) else ""
+	_box(Rect2(p,Vector2(w,28)),id,(binding+"   "+hint).strip_edges(),active)
+	_center(p+Vector2(w*0.5,19),label.to_upper(),12,UiKit.ACCENT if active else UiKit.TEXT)
+
+
+func _score() -> void:
+	var b := view.mode.battle
+	var m := view.mode
+	var x := size.x*0.5
+	var small := size.x < 1100
+	var title := "REPLAY" if m.replay else ("TIER X   /   SEA CONTROL" if b.fleet else "DUEL")
+	if m.listening:
+		title += "    /    LAN"
+	UiKit.caps_at(self,Vector2(18,27),title,14,UiKit.ACCENT)
+	if not m.listening and view.ending == 0:
+		_key(Vector2(43 + UiKit.caps_w(title,14),10),46,"%d×" % m.rate,"rate",m.rate != 1.0,"Cycle speed    1× / 2× / 4×")
+	var mine := maxi(m.side,0)
+	for i: int in 2:
+		var col := chart.team_color(i)
+		var dir := -1 if i == mine else 1
+		var p := Vector2(x + dir * (94 if b.fleet else 65),30)
+		if b.fleet:
+			_center(p, "%d" % b.score[i],20,col,UiKit.mono(600))
+			p.x += dir * 36
+		for s: SeaShip in b.ships:
+			if s.team == i:
+				draw_rect(Rect2(p-Vector2(8,15),Vector2(16,6)),col if s.hp>0 else UiKit.fa(col,0.23))
+				p.x += dir * 19
+	var clock := UiKit.clock(ceilf(SeaBattle.TIME_LIMIT-b.time))
+	if b.fleet:
+		for j: int in 3:
+			var pos := Vector2(x + (j-1)*35,22)
+			var col := UiKit.WARN if b.contested[j] else chart.team_color(b.zone_owner[j])
+			var shape := PackedVector2Array([pos+Vector2.UP*15,pos+Vector2.RIGHT*15,pos+Vector2.DOWN*15,pos+Vector2.LEFT*15])
+			draw_colored_polygon(shape,UiKit.fa(col,0.32) if b.zone_owner[j]>=0 else INK)
+			shape.append(shape[0])
+			draw_polyline(shape,col,1.3,true)
+			_center(pos+Vector2.DOWN*4,"ABC"[j],12,col)
+	_center(Vector2(x,57 if b.fleet else 30),clock,17,UiKit.TEXT,UiKit.mono())
+	var edge := size.x-16
+	var labels := [["menu","Menu"],["help","?" if small else "Help"],["log","Hits"],["tactical","Back" if chart.full else "Chart"]]
+	for item: Array in labels:
+		var w := 57.0 if small else 70.0
+		edge -= w
+		# Keep the click targets below the default FPS readout, even on the chart.
+		_key(Vector2(edge,32),w,item[1],item[0],item[0]=="tactical" and chart.full)
+		edge -= 4
+	if view.ending > 0:
+		_key(Vector2(18,45),120,"Results","score",true)
+
+
+static func hp_color(s: SeaShip) -> Color:
+	return UiKit.INTEL if s.hp > s.spec.hp*0.45 else (UiKit.WARN if s.hp>s.spec.hp*0.21 else UiKit.BAD)
+
+
+func _bar(p: Vector2, w: float, s: SeaShip, color: Color, repair := false) -> void:
+	var height := 7 if repair else 4
+	draw_rect(Rect2(p-Vector2.ONE,Vector2(w+2,height+2)),INK)
+	if repair:
+		draw_rect(Rect2(p,Vector2(w*minf(s.spec.hp,s.hp+s.recoverable)/s.spec.hp,height)),UiKit.fa(color,0.35))
+	draw_rect(Rect2(p,Vector2(w*s.hp/s.spec.hp,height)),color)
+
+
+func _ship() -> void:
+	var s := view.current()
+	var spec := s.spec
+	var top := size.y-143
+	var w := minf(240,size.x*0.208)
+	var f := 18 if spec.title.length()<16 else 13
+	UiKit.caps_at(self,Vector2(18,top-21),"%s   /   %s   /   %d   /   WoWS %s" % [SeaRegister.NAVIES[spec.navy],spec.role,spec.year,SeaRegister.TIERS[spec.tier]],12,UiKit.ACCENT)
+	UiKit.caps_at(self,Vector2(18,top),spec.title,f,UiKit.TEXT)
+	_bar(Vector2(18,top+11),w,s,hp_color(s),true)
+	UiKit.mono_at(self,Vector2(18,top+38),"%s / %s HP" % [UiKit.fmt_num(s.hp),UiKit.fmt_num(spec.hp)],13,UiKit.TEXT)
+	var throttle: String = ["ASTERN","STOP","¼","½","¾","FULL"][s.throttle+1]
+	UiKit.mono_at(self,Vector2(18,top+70),"%04.1f kn" % s.knots,21,UiKit.TEXT)
+	UiKit.caps_at(self,Vector2(128,top+69),throttle,14,UiKit.ACCENT)
+	var x := 19.0 + w*0.5
+	var y := top+88.0
+	draw_line(Vector2(18,y),Vector2(18+w,y),GRAY,1.0)
+	for i: int in range(-2,3):
+		draw_line(Vector2(x+w*i*0.25,y-4),Vector2(x+w*i*0.25,y+4),GRAY,1.0)
+	var tiller := Vector2(x-s.rudder*w*0.5,y)
+	draw_rect(Rect2(tiller-Vector2(3,5),Vector2(6,10)),UiKit.ACCENT)
+	if view.captain():
+		_key(Vector2(18,size.y-42),w*0.63,"Crew" if view.driving() else "Take helm","pilot_exit",not view.driving(),"Switch between crew and manual helm")
+	if view.mode.battle.fleet or view.mode.side<0:
+		_key(Vector2(23+w*0.63,size.y-42),w*0.35,"Next","sea_cycle",false,"Next ship")
+	var trouble := PackedStringArray()
+	if s.grounded: trouble.append("Grounded  ·  Engines astern")
+	if s.engine>0: trouble.append("Engine hit")
+	if s.steering>0: trouble.append("Rudder hit")
+	if s.total_fire()>0: trouble.append("%d fires" % s.total_fire())
+	if s.floods[0]+s.floods[1]>0: trouble.append("Flooding")
+	for i: int in trouble.size():
+		UiKit.caps_at(self,Vector2(18,top-43-18*i),trouble[i],14,UiKit.BAD)
+	if s.spotted and s.hp>0:
+		UiKit.caps_at(self,Vector2(18,top-43-18*trouble.size()),"◆   Detected",13,UiKit.WARN)
+
+
+func _indices(s: SeaShip) -> Array:
+	return range(s.spec.torpedo_start, s.spec.mounts.size()) if s.selected_tubes else range(s.spec.main_count)
+
+
+func readiness() -> String:
+	var s := view.current()
+	if s.hp <= 0: return "Ship lost"
+	if s.target < 0 and not s.free_aim: return "Searching for a target"
+	if view.mode.battle.guns.solution(view.mode.battle,s,s.selected_tubes).distance_to(s.pos) > s.range_m():
+		return "Out of range"
+	var charged := 0
+	var eta := INF
+	for i: int in _indices(s):
+		if s.ready(i):
+			charged += 1
+		elif s.bearing[i]:
+			eta = minf(eta,s.loads[i])
+	if charged:
+		return "%d ready" % charged
+	if eta < INF:
+		return "Reloading  %.1f s" % eta
+	return "Guns turning or masked" if not s.selected_tubes else "Turn broadside for tubes"
+
+
+func _weapons() -> void:
+	var s := view.current()
+	var x := size.x*0.5
+	var leader := "Replay" if view.mode.replay else ("Spectator" if view.mode.side < 0 else "Crew steering")
+	if s.owner != 0 and s.owner != view.mode.peer and view.mode.side >= 0:
+		leader = "Ally at helm"
+	var status := readiness()
+	var labels := PackedStringArray()
+	if not view.driving():
+		labels.append(leader)
+	labels.append("Tubes" if s.selected_tubes else s.main_shell().kind)
+	labels.append(status)
+	_center(Vector2(x,size.y-140),"   /   ".join(labels).to_upper(),14,UiKit.ACCENT)
+	var ids := _indices(s)
+	var step := 42.0
+	for j: int in ids.size():
+		var i: int = ids[j]
+		var px := x + (j - ids.size() * 0.5) * step
+		var wait := maxf(s.loads[i],s.disabled[i])
+		var color := UiKit.GOOD if s.ready(i) else (UiKit.BAD if s.disabled[i] > 0 else (UiKit.ACCENT if wait>0 else GRAY))
+		var badge := "%d" % ceili(wait) if wait>0 else ("●" if s.ready(i) else "—")
+		draw_rect(Rect2(px+2,size.y-131,step-4,23),UiKit.fa(INK,0.74))
+		_center(Vector2(px+step*0.5,size.y-116),badge,12,color,UiKit.mono(600))
+		var frac := 1.0 - clampf(s.loads[i]/s.spec.mounts[i].reload,0,1)
+		draw_rect(Rect2(px+2,size.y-110,(step-4)*frac,2),color)
+	var options: Array = []
+	if view.driving():
+		for i: int in s.spec.shells.size():
+			options.append(["sea_first" if i==0 else "sea_second",s.spec.shells[i].kind,i==s.ammo and not s.selected_tubes,0.0])
+		if not s.spec.torpedo.is_empty():
+			options.append(["sea_tubes","Tubes",s.selected_tubes,0.0])
+		options.append(["pilot_missile","D. control",s.guard>0,s.control_cd])
+		options.append(["sea_repair","Repair ×%d" % s.repair_left,s.healing>0,s.repair_cd])
+		if s.spec.role == SeaRegister.DD:
+			options.append(["pilot_smoke","Smoke ×%d" % s.smoke_left,false,s.smoke_cd])
+	var w := minf(86,(size.x - maxf(470,2*chart.size.x+84)) / maxf(1,options.size()))
+	for i: int in options.size():
+		var item: Array = options[i]
+		var center := x + (i - (options.size()-1)*0.5) * w
+		var name_key := String(item[0])
+		var clock := "%d s" % ceili(item[3]) if item[3]>0.0 else Keys.label(name_key)
+		_box(Rect2(center-w*0.5+2,size.y-98,w-4,48),name_key,tip(name_key),item[2])
+		_center(Vector2(center,size.y-80),clock,12,UiKit.ACCENT if item[2] else GRAY,UiKit.mono())
+		_center(Vector2(center,size.y-60),String(item[1]).to_upper(),12,UiKit.TEXT)
+	var tools := [["pilot_zoom","Sight", view.lens==SeaView.Lens.SIGHT],["pilot_view","Salvo cam",view.lens==SeaView.Lens.SALVO]]
+	if view.driving():
+		tools.push_front(["pilot_mark","Target",false])
+		tools.push_front(["pilot_fire","Fire",false])
+		tools.append(["sea_auto","Auto",s.auto_fire])
+	elif view.captain():
+		_key(Vector2(x-85,size.y-89),170,"Take helm   "+Keys.label("pilot_exit"),"pilot_exit",true)
+	for i: int in tools.size():
+		var entry: Array = tools[i]
+		_key(Vector2(x+(i-tools.size()*0.5)*90+2,size.y-42),86,entry[1],entry[0],entry[2],tip(entry[0]))
+
+
+func _contacts() -> void:
+	var eye := view.camera
+	var s := view.current()
+	var sight := view.lens == SeaView.Lens.SIGHT
+	var labels: Array[Rect2] = []
+	for model: SeaModel in view.models:
+		var ship := model.ship
+		if not model.visible or ship.hp <= 0 or ship == s:
+			continue
+		var peak := model.position + Vector3.UP * (ship.spec.hull().bridge_height + ship.spec.freeboard + 24)
+		if eye.is_position_behind(peak):
+			continue
+		var q := eye.unproject_position(peak)
+		if not Rect2(0,72,size.x,size.y-152).has_point(q):
+			continue
+		var picked := ship.index == s.target and not s.free_aim
+		var color := chart.team_color(ship.team)
+		var dist := s.pos.distance_to(ship.pos)
+		var caption := "%s   %.1f km" % [ship.spec.role,dist*0.001]
+		if view.mode.battle.chart.blocked(s.pos,ship.pos):
+			caption += "  ·  land"
+		q.y = maxf(118,q.y - (28 if picked else 10))
+		var anchor := q
+		var width := maxf(140, UiKit.caps_w(ship.spec.title,15) + 10.0)
+		q.x = clampf(q.x, width*0.5, size.x-width*0.5)
+		var rect := Rect2(q-Vector2(width*0.5,49),Vector2(width,53))
+		for old: Rect2 in labels:
+			if rect.intersects(old):
+				if old.position.y > 122.0:
+					rect.position.y = old.position.y - 55.0
+				else:
+					rect.position.x = old.end.x + 3.0 if old.end.x+width+3.0 < size.x else old.position.x-width-3.0
+		labels.append(rect)
+		q = rect.position + Vector2(width*0.5,49)
+		if q.distance_squared_to(anchor) > 64:
+			draw_line(q,anchor,UiKit.fa(color,0.63),1.25,true)
+		var w := 104.0 if picked else 66.0
+		_center(q-Vector2(0,35),ship.spec.title.to_upper(),15 if picked else 12,color)
+		_bar(q-Vector2(w*0.5,28),w,ship,color)
+		_center(q-Vector2(0,7),caption,12,UiKit.TEXT,UiKit.mono())
+		if not picked:
+			keys[rect] = "ship%d" % ship.index
+			hints[rect] = "Track " + ship.spec.title
+		if picked and not sight:
+			draw_polyline([q+Vector2(-6,1),q+Vector2(0,6),q+Vector2(6,1)],color,2.0,true)
+	var danger := INF
+	for r: SeaGuns.Round in view.mode.battle.guns.rounds:
+		if r.shell or (not r.visible and view.mode.side>=0 and view.mode.battle.ships[r.shooter].team!=view.mode.side):
+			continue
+		var team := view.mode.battle.ships[r.shooter].team
+		var d := s.pos.distance_to(r.pos)
+		if d<1700 and team != s.team and (s.pos-r.pos).dot(r.velocity)>0:
+			danger = minf(danger,d)
+		var point := r.pos + Vector3.UP*3 + r.velocity*view.mode.acc
+		if eye.is_position_behind(point):
+			continue
+		var hit := eye.unproject_position(point)
+		# A torpedo crossing the camera plane can project so far off-screen
+		# that floats lose the few pixels that make up the marker.
+		if not Rect2(Vector2.ZERO,size).grow(9).has_point(hit):
+			continue
+		var triangle := PackedVector2Array([hit+Vector2(-4,-9),hit,hit+Vector2(4,-9)])
+		draw_colored_polygon(triangle,chart.team_color(team))
+	if danger<INF:
+		_center(Vector2(size.x*0.5,86),"TORPEDOES INBOUND     %d m" % danger,16,UiKit.BAD)
+
+
+func _sight() -> void:
+	var s := view.current()
+	if s.hp<=0 or (not s.free_aim and s.target<0):
+		return
+	var cam := view.camera
+	var b := view.mode.battle
+	var aim := b.guns.solution(b,s,s.selected_tubes)
+	var dist := s.pos.distance_to(aim)
+	var seconds := dist/(float(s.spec.torpedo[2])*SeaSpec.TRAVEL) if s.selected_tubes else s.main_shell().flight(dist)
+	var point := aim
+	var magnified := view.lens == SeaView.Lens.SIGHT
+	# The optical sight tracks the ship. Offset the cross by the captain's
+	# correction, not by the built-in lead, so a turret can be lined up.
+	if magnified and not s.free_aim:
+		point = view.models[s.target].position + cam.basis.x * s.correction.x
+		point.y = aim.y
+	if cam.is_position_behind(point):
+		return
+	var at := cam.unproject_position(point)
+	var col := UiKit.GOOD if readiness().ends_with("ready") else UiKit.WARN
+	if magnified:
+		var step := minf(29.0,size.x*0.023)
+		for i: int in range(-14,15):
+			if i == 0:
+				continue
+			var tick := at + Vector2(i*step,0)
+			draw_line(tick,tick+Vector2.DOWN * (14 if i%5==0 else 6),UiKit.TEXT,1.1,true)
+			if i%5==0:
+				UiKit.mono_at(self,tick+Vector2(-4,30),str(absi(i)),11,UiKit.TEXT)
+		draw_line(at-Vector2(step*14,0),at+Vector2(step*14,0),UiKit.fa(UiKit.TEXT,0.56),1.0,true)
+		var info := "Fixed aim" if s.free_aim else ("Lead assist    ·    %+.0f m    /    %+.0f m" % [s.correction.x,s.correction.y])
+		_center(Vector2(size.x*0.5,size.y*0.62),info.to_upper(),13,UiKit.TEXT)
+		if view.driving():
+			_center(Vector2(size.x*0.5,size.y*0.62+24),"RIGHT DRAG   ADJUST     ·     %s   TRACK / RESET" % Keys.label("pilot_mark"),12,GRAY)
+	draw_arc(at,9,0,TAU,32,INK,3.0,true)
+	draw_arc(at,9,0,TAU,32,col,1.2,true)
+	for axis: Vector2 in [Vector2.RIGHT,Vector2.UP]:
+		draw_line(at-axis*16,at+axis*16,col,1.2,true)
+	UiKit.mono_at(self,at+Vector2(17,23),"%.1f s" % seconds,13,UiKit.TEXT)
+	if not magnified:
+		UiKit.caps_at(self,at+Vector2(-47,23),"Aim" if s.free_aim else "Lead",12,col)
+
+
+func _reports() -> void:
+	var s := view.current()
+	var x := size.x-19
+	var y := 87.0
+	UiKit.text_f(self,UiKit.mono(),Vector2(x-230,y),"%s  DMG   /   %d HITS" % [UiKit.fmt_num(s.damage_done),s.hits + s.torpedo_hits],13,UiKit.TEXT,HORIZONTAL_ALIGNMENT_RIGHT,230)
+	var counts := {}
+	for i: int in range(s.logbook.size()-1,-1,-1):
+		var hit: Array = s.logbook[i]
+		if view.mode.battle.time - hit[0] > 8:
+			break
+		var line := ("+" if hit[1]==s.index else "-") + String(hit[4])
+		var value: Vector2i = counts.get(line,Vector2i.ZERO)
+		counts[line] = value + Vector2i(1,int(hit[5]))
+	for label: String in counts:
+		var value: Vector2i = counts[label]
+		var text := "%d × %s    %s%s" % [value.x,label.substr(1),label[0],UiKit.fmt_num(value.y)]
+		y += 25
+		var color := UiKit.ACCENT if label[0]=="+" else UiKit.BAD
+		UiKit.text_f(self,UiKit.cond(620,1),Vector2(x-250,y),text.to_upper(),14,color,HORIZONTAL_ALIGNMENT_RIGHT,250)
+		if y>192: break
+
+
+func _chart_panels() -> void:
+	var b := view.mode.battle
+	var left := maxf(16,chart.position.x-278)
+	var right := chart.position.x+chart.size.x+19
+	var w := minf(258,chart.position.x-36)
+	for i: int in 2:
+		var team := maxi(0,view.mode.side) if i==0 else 1-maxi(0,view.mode.side)
+		var x := left if i==0 else right
+		var y := 109.0
+		UiKit.caps_at(self,Vector2(x,94),"Your fleet" if i==0 else "Enemy fleet",15,chart.team_color(team))
+		for s: SeaShip in b.ships:
+			if s.team != team: continue
+			var show_ship := b.visible_to(s,view.mode.side)
+			var rect := Rect2(x,y,w,56)
+			if show_ship:
+				_box(rect,"ship%d" % s.index, "Select ship" if i==0 else "Focus fire",s.index in [view.focus,view.current().target])
+			UiKit.caps_at(self,Vector2(x+11,y+18),s.spec.title,14 if s.spec.title.length()<=16 else 11,UiKit.TEXT)
+			var status := "Unspotted" if not show_ship else ("Sunk" if s.hp<=0 else UiKit.fmt_num(s.hp)+" HP")
+			UiKit.mono_at(self,Vector2(x+11,y+38),"%s %s   ·   %s" % [s.spec.role,SeaRegister.TIERS[s.spec.tier],status],12,GRAY)
+			if show_ship: _bar(Vector2(x+9,y+45),w-18,s,chart.team_color(team))
+			y += 62.0
+	var pilot := view.current()
+	if view.captain():
+		_key(Vector2(left,320),w,"Crew takes over" if view.driving() else "Take helm","pilot_exit",true)
+		_key(Vector2(left,354),w,"Hold position","hold", not pilot.manual and pilot.orders==SeaShip.Orders.HOLD)
+		_key(Vector2(left,388),w,"Patrol","patrol",not pilot.manual and pilot.orders==SeaShip.Orders.PATROL)
+		_key(Vector2(left,422),w,"Withdraw","withdraw",not pilot.manual and pilot.orders==SeaShip.Orders.WITHDRAW)
+	var lines := ["Click ally   ·   Select","Double-click   ·   Take helm","Click enemy   ·   Focus fire","Right click   ·   Course","Shift + right   ·   Add waypoint","Alt + click   ·   Fixed aim"]
+	for i: int in lines.size():
+		UiKit.text(self,Vector2(right,331+22*i),lines[i],13,UiKit.TEXT)
+	UiKit.caps_at(self,Vector2(left,482),"Range   %.1f km" % (pilot.range_m()*0.001),13,UiKit.ACCENT)
+	UiKit.caps_at(self,Vector2(left,503),"Detection   %.1f km" % (pilot.spec.detect*0.001),13,UiKit.INTEL)
+
+
+static func tip(id: String) -> String:
+	match id:
+		"pilot_missile": return "Damage control. Stop fires and leaks and restore disabled equipment."
+		"sea_repair": return "Recover the faded part of the health bar over 28 seconds."
+		"pilot_smoke": return "Lay a smoke screen that breaks line of sight."
+		"sea_auto": return "Fire the selected weapon as soon as it bears."
+		"pilot_fire": return "Fire the ready mounts. Hold Shift for just one."
+		"pilot_mark": return "Track the next spotted enemy and reset corrections."
+		"pilot_zoom": return "Track the target through the gun sight. Right drag corrects the lead and height."
+		"pilot_view": return "Follow your latest airborne shell or torpedo."
+		"sea_tubes": return "Switch between tubes and main battery. Turn to open a launcher’s firing sector."
+		_: return "Main battery. AP pierces armor. HE can start fires. SAP strikes plating."
+
+
+func dismiss() -> void:
+	if modal:
+		modal.hide()
+		modal.queue_free()
+		modal = null
+	view.mode.paused = false
+
+
+func _page(title: String, frame: Vector2) -> VBoxContainer:
+	dismiss()
+	show()
+	view.mode.paused = not view.mode.listening
+	modal = ColorRect.new()
+	add_child(modal)
+	return SeaPort.panel_page(modal,title,frame,dismiss)
+
+
+func pause() -> void:
+	var page := _page("Sea Battles", Vector2(402,336))
+	var state := "Paused" if view.mode.paused else "LAN match continues"
+	page.add_child(UiKit.label(state,15,GRAY))
+	SeaPort._button(page,"Resume",dismiss)
+	SeaPort._button(page,"Controls & objectives",help)
+	SeaPort._button(page,"Hit report",logbook)
+	if view.ending > 0:
+		SeaPort._button(page,"Battle results",result)
+	SeaPort._button(page,"Return to Port",_leave)
+
+
+func _leave() -> void:
+	if view.ending > 0 or view.mode.replay:
+		view.mode.open_port({})
+		return
+	var page := _page("Leave battle?", Vector2(408,199))
+	var txt := "This ends the match for everyone." if view.mode.listening and view.mode.server else "Return to Port and leave this match."
+	page.add_child(UiKit.label(txt,15,GRAY))
+	SeaPort._button(page,"Keep playing",dismiss)
+	SeaPort._button(page,"Leave battle",func() -> void: view.mode.open_port({}))
+
+
+func help() -> void:
+	var page := _page("Controls  /  Sea Battles",Vector2(704,651))
+	var box := VBoxContainer.new()
+	UiKit.scroll_content(page,box)
+	var b := view.mode.battle
+	box.add_child(UiKit.label("Sink every enemy ship or win on points at 15 minutes.",16))
+	if b.fleet:
+		box.add_child(UiKit.label("Hold sectors A, B and C. Earn %d points every 5 seconds per sector. First to 1,000 wins." % SeaBattle.POINTS,14,GRAY))
+	box.add_child(UiKit.header("Helm and fire control"))
+	var table := GridContainer.new()
+	table.columns = 2
+	table.add_theme_constant_override("h_separation",22)
+	table.add_theme_constant_override("v_separation",7)
+	box.add_child(table)
+	for pair: Array in [
+		[Keys.label("drive_fwd")+" / "+Keys.label("drive_back"),"One engine step ahead or astern. " + Keys.label("drive_brake") + " orders stop."],
+		[Keys.label("drive_left")+" / "+Keys.label("drive_right"),"Hold for port or starboard. Release to center the rudder."],
+		[Keys.label("pilot_fire"),"Fire ready mounts. Shift fires one. Green is ready, a dash is masked."],
+		[Keys.label("pilot_mark"),"Track next enemy and reset aim. Fire control predicts its course."],
+		[Keys.label("pilot_zoom")+" / Wheel","Switch to binoculars or change magnification."],
+		["Right drag","Orbit. In binoculars, adjust the shot left or right and up or down."],
+		["Alt + click","Lay guns on a fixed point. Aim ahead of a moving target."],
+		[Keys.label("sea_first")+" / "+Keys.label("sea_second")+" / "+Keys.label("sea_tubes"),"Main shell, alternate shell or torpedo tubes. Turn to unmask mounts."],
+		[Keys.label("sea_auto")+" / "+Keys.label("pilot_view"),"Toggle automatic fire or follow a live round to impact."],
+		[Keys.label("pilot_missile")+" / "+Keys.label("sea_repair")+" / "+Keys.label("pilot_smoke"),"Damage control, repair party or destroyer smoke screen."],
+		[Keys.label("sea_cycle")+" / "+Keys.label("pilot_exit"),"Select the next ship or switch between its crew and helm."],
+		[Keys.label("tactical"),"Orders chart. Select an ally. Right click to steer or click an enemy."],
+		[Keys.label("log")+" / "+Keys.label("hide_hud"),"Hit reports or hide the interface."]
+	]:
+		table.add_child(UiKit.mono_label(pair[0],13,UiKit.ACCENT))
+		table.add_child(UiKit.label(pair[1],14))
+	box.add_child(UiKit.header("Gunnery"))
+	box.add_child(UiKit.label("Aim AP at a broadside waterline. HE can start fires. SAP can pierce light plating.",14))
+	box.add_child(UiKit.label("Turn toward incoming shells to angle the belt. Turn across the target to fire aft guns.",14))
+
+
+func logbook() -> void:
+	var s := view.current()
+	var page := _page(s.spec.title + "  /  Hit report",Vector2(811,590))
+	page.add_child(UiKit.label("Last 48 impacts in travel order. Angles are measured from the plate normal.",14,GRAY))
+	var box := VBoxContainer.new()
+	UiKit.scroll_content(page,box)
+	box.add_theme_constant_override("separation",8)
+	if s.logbook.is_empty():
+		box.add_child(UiKit.label("No impacts yet.",14))
+	for i: int in range(s.logbook.size()-1,-1,-1):
+		var r: Array = s.logbook[i]
+		var outgoing: bool = r[1] == s.index
+		var key: int = r[2] if outgoing else r[1]
+		var ammo := "Secondary" if r[7] else str(r[3])
+		var striked := "%s    %s %s   ·   %s   ·   %s   ·   %s HP" % [UiKit.clock(r[0]),
+			"Hit" if outgoing else "From",view.models[key].ship.spec.title,ammo,r[4],UiKit.fmt_num(r[5])]
+		box.add_child(UiKit.caps(striked,15,UiKit.INTEL if outgoing else UiKit.BAD))
+		var path := UiKit.label(r[6],14)
+		path.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(path)
+		box.add_child(HSeparator.new())
+
+
+func result() -> void:
+	var mode := view.mode
+	var b := mode.battle
+	var won := b.winner
+	var title := "Draw" if won == SeaBattle.DRAW else ("Victory" if won==mode.side else "Defeat")
+	if mode.side<0 and won != SeaBattle.DRAW:
+		title = ("Blue" if won==0 else "Red") + " fleet wins"
+	var page := _page(title, Vector2(778,438 if b.fleet else 297))
+	var team := maxi(mode.side,0)
+	page.add_child(UiKit.label("%s   ·   %s elapsed   ·   %d to %d" % [b.reason,UiKit.clock(b.time),b.score[team],b.score[1-team]],16))
+	var box := VBoxContainer.new()
+	UiKit.scroll_content(page,box)
+	var stats := GridContainer.new()
+	stats.columns = 7
+	stats.add_theme_constant_override("h_separation",19)
+	stats.add_theme_constant_override("v_separation",13)
+	box.add_child(stats)
+	for word: String in ["Ship","Hull","Damage","Hits / guns","Torp.","Citadels","Sunk"]:
+		stats.add_child(UiKit.caps(word,13,GRAY))
+	for s: SeaShip in b.ships:
+		var label := UiKit.label(s.spec.title,15,chart.team_color(s.team),600)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stats.add_child(label)
+		var hp := UiKit.fmt_num(s.hp) if s.hp>0 else "Sunk"
+		for data: String in [hp, UiKit.fmt_num(s.damage_done),"%d / %d" % [s.hits,s.shots],str(s.torpedo_hits),str(s.citadels),str(s.kills)]:
+			stats.add_child(UiKit.mono_label(data,13,UiKit.TEXT))
+	var actions := HBoxContainer.new()
+	page.add_child(actions)
+	SeaPort._button(actions,"Hit report",logbook)
+	if mode.server and not mode.listening and mode.recorded:
+		SeaPort._button(actions,"Watch replay",func() -> void: mode.watch_last())
+	var port := UiKit.primary_button("Return to Port",157,38)
+	actions.add_child(port)
+	port.pressed.connect(_leave)

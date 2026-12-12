@@ -3,6 +3,7 @@
 The long version: how each system works and why. For the short version, see the [README](../README.md).
 
 - [Full controls reference](#full-controls-reference)
+- [Sea Battles](SEA_BATTLES.md) · [Inspect 93 modeled ships, weapons and armor in Port](SEA_BATTLES.md#inspect-a-ship) · [Ship sources](SEA_BATTLES.md#ship-sources)
 - [Watching the AI](#watching-the-ai)
 - [Multiplayer in detail](#multiplayer-in-detail)
 - [In a browser](#in-a-browser)

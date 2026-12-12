@@ -11,6 +11,7 @@ extends PanelContainer
 signal closed
 
 var embedded := false  # the website supplies the roster and details around the model
+var _open_port := Callable()
 var _home_view := Vector3.ZERO
 var _studio_clock := 0.0
 var _web_reduce_motion := false
@@ -192,8 +193,9 @@ var _idle_t := 0.0
 
 
 ## The full-screen manual shared by the title menu and the battle HUD.
-static func create_overlay(parent: Node) -> FieldManual:
+static func create_overlay(parent: Node, open_port := Callable()) -> FieldManual:
 	var panel := FieldManual.new()
+	panel._open_port = open_port
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.offset_left = 40
 	panel.offset_right = -40
@@ -250,6 +252,12 @@ func _build_title_bar(vb: VBoxContainer) -> void:
 	sub.clip_text = true  # gives way first when the interface is scaled up
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(sub)
+	if _open_port.is_valid():
+		var warships := UiKit.button("Warships in Port", "secondary", 135, 32)
+		warships.pressed.connect(func() -> void:
+			closed.emit()
+			_open_port.call())
+		top.add_child(warships)
 	# the side filter: tabs, the one in force underlined in the accent
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 16)

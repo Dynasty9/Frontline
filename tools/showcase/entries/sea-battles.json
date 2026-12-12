@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/sea-battles.md",
+  "summary": "Take the helm of a WWII ship, inspect its fitted weapons and armor overlay and lead a fleet in Sea Battles.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "The RTX 3090 reference PC was unavailable to record the gameplay clip. The text explains how to inspect the new fleet and command a battle.",
+  "source_ref": "codex/sea-fleet",
+  "sources": [],
+  "output": null
+}

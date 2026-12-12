@@ -1,0 +1,98 @@
+class_name SeaOrbit
+extends RefCounted
+## Port and the linked comparison panels share one gesture and motion model.
+## Offsets are in ship metres relative to the selected view's pivot.
+
+const TOP := 1.5707
+const HOME := Vector2(-2.0,0.16)
+var angles := HOME
+var zoom := 1.0
+var pan := Vector3.ZERO
+var goal := HOME
+var scale_to := 1.0
+var pivot := Vector3.ZERO
+var floor_angle := 0.018
+var drag := MOUSE_BUTTON_NONE
+var panning := false
+var speed := 20.0
+
+
+func preset(view: Vector2, immediate := false) -> void:
+	drag = MOUSE_BUTTON_NONE
+	goal = view
+	scale_to = 1.0
+	pivot = Vector3.ZERO
+	speed = 16.0
+	if immediate:
+		step(0.0,true)
+
+
+func moving() -> bool:
+	return angles != goal or zoom != scale_to or pan != pivot
+
+
+func step(dt: float, reduced: bool) -> bool:
+	goal.y = clampf(goal.y,floor_angle,TOP)
+	if not moving():
+		return false
+	var t := 1.0 if reduced else 1.0 - exp(-speed * dt)
+	var delta := Vector2(angle_difference(angles.x,goal.x), goal.y-angles.y)
+	angles = goal if delta.length_squared()<1e-8 or reduced else angles+delta*t
+	zoom = scale_to if absf(zoom-scale_to)<1e-5 else lerpf(zoom,scale_to,t)
+	pan = pivot if pan.distance_squared_to(pivot)<1e-5 else pan.lerp(pivot,t)
+	return true
+
+
+func direction() -> Vector3:
+	return Vector3(sin(angles.x)*cos(angles.y),sin(angles.y),cos(angles.x)*cos(angles.y))
+
+
+## Moving the eye and the pivot by the same ratio about the picked point
+## keeps that point under the pointer throughout the zoom.
+func dolly(ratio: float, anchor: Vector3) -> void:
+	var z := clampf(scale_to*ratio,0.065,1.65)
+	if z == scale_to:
+		return
+	pivot = anchor.lerp(pivot,z/scale_to)
+	if ratio > 1 and z > 0.75:
+		pivot *= clampf((1.0-z) / maxf(0.001,1.0-maxf(0.75,scale_to)),0,1)
+	scale_to = z
+	speed = 24.0
+
+
+func input(e: InputEvent, cam: Camera3D, metres_per_pixel: float, pick: Callable) -> void:
+	if e is InputEventMouseButton:
+		var b := e as InputEventMouseButton
+		if b.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			if b.pressed:
+				dolly(pow(1.18, b.factor if b.button_index == MOUSE_BUTTON_WHEEL_DOWN else -b.factor),pick.call())
+		elif b.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_RIGHT]:
+			if b.pressed and b.double_click and b.button_index == MOUSE_BUTTON_LEFT:
+				drag = MOUSE_BUTTON_NONE
+				pivot = pick.call()
+				scale_to = minf(scale_to,0.22)
+				speed = 16.0
+			elif b.pressed:
+				drag = b.button_index
+				panning = drag == MOUSE_BUTTON_MIDDLE or b.shift_pressed
+				goal = angles
+				speed = 52.0
+			elif b.button_index == drag:
+				drag = MOUSE_BUTTON_NONE
+				# A flick coasts briefly. Holding still before release cancels it.
+				if not panning and not UiMotion.reduced():
+					var lag := Vector2(angle_difference(angles.x,goal.x), goal.y-angles.y)
+					goal += (lag*1.6).limit_length(0.26)
+					speed = 14.0
+	elif e is InputEventMouseMotion and drag:
+		if not e.button_mask & (1 << (int(drag)-1)):
+			drag = MOUSE_BUTTON_NONE
+		elif panning:
+			pivot += (cam.basis.y * e.relative.y - cam.basis.x * e.relative.x)*metres_per_pixel
+		else:
+			goal += e.relative * Vector2(-0.006,0.0045)
+	elif e is InputEventMagnifyGesture and e.factor > 0:
+		dolly(1.0/e.factor,pick.call())
+	elif e is InputEventPanGesture:
+		dolly(exp(clampf(e.delta.y,-5,5)*0.08),pick.call())
+	goal.y = clampf(goal.y,floor_angle,TOP)
