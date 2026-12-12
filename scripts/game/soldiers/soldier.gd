@@ -1937,8 +1937,8 @@ func _is_waiting() -> bool:
 
 ## At a halt and sure not to fire for the next two ticks: ducked below his
 ## cover till his next look over it, his gun not ready for another round,
-## or nothing he would shoot at (no target, no covering fire, no machine gun
-## raking where they were last seen). Most men in a firefight are like this
+## or nothing he would shoot at (no target and no enemy in view to take on,
+## no covering fire, no machine gun raking where they were last seen). Most men in a firefight are like this
 ## most of the time, and on every tick they cost as much as the men firing.
 ## Every second tick, on the time gathered meanwhile, the round still goes
 ## when it's due; he only comes up, settles or turns a tick later.
@@ -1954,7 +1954,7 @@ func _holding_fire() -> bool:
 		return true
 	if at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN) and not peek_up and peek_t > soon:
 		return true
-	return target == null and forced_target == null and cf_until <= world.time \
+	return target == null and forced_target == null and vis_targets.is_empty() and cf_until <= world.time \
 		and (squad == null or squad.cover_fire_until <= world.time) \
 		and gun_override.is_empty() and utype not in _MG_TYPES
 

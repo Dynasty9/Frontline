@@ -87,3 +87,18 @@ func test_a_man_about_to_fire_is_on_every_tick() -> void:
 	man.path = [Vector3.ZERO, Vector3.ONE]
 	man.path_i = 0
 	eq(man._fight_every(), 1, "a man on the move is on every tick")
+
+
+## Nobody in his sights yet, but an enemy in view: he may take him on any
+## tick, so he stays on every tick.
+func test_a_man_who_sees_an_enemy_is_on_every_tick() -> void:
+	var world := World.new()
+	world.time = 50.0
+	var man := _man(world, 1)
+	var enemy: Soldier = man.target
+	man.target = null
+	man.vis_targets.append(enemy)
+	eq(man._fight_every(), 1, "an enemy in view")
+	man.free()
+	enemy.free()
+	world.free()

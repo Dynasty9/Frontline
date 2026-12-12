@@ -684,21 +684,23 @@ copy outside, the difference went away.
 
 In the combat stress battle (480 men) about 190 men a tick ran their full fight
 tick though only about 8 of them fired: most were ducked below their cover
-till their next look over it, between bursts, or seeing only enemies they
-would not shoot at. A man at a halt who can't fire for the next two ticks now
-runs it every second tick (`ALERT_EVERY`) on the time gathered meanwhile
-(`Soldier._holding_fire`). A round, or his look over the wall, still comes on
-the tick it would have; he only settles, turns or changes posture a tick
-later. That changes the random draws, so fights no longer match main step for
-step (the same seed still gives the same fight).
+till their next look over it, or between bursts. A man at a halt who can't
+fire for the next two ticks now runs it every second tick (`ALERT_EVERY`) on
+the time gathered meanwhile (`Soldier._holding_fire`). A round, or his look
+over the wall, still comes on the tick it would have; he only settles, turns
+or changes posture a tick later. A man with an enemy in view stays on every
+tick, since he may take him on at any tick. That changes the random draws, so
+fights no longer match main step for step (the same seed still gives the same
+fight).
 
 | combat, 480 men | main | this |
 | --- | --- | --- |
-| `_fight_tick` (nested, 2 runs) | 10.3 / 10.6 ms | 8.1 / 8.3 ms |
-| soldiers (`perf_ab.py`, 5 rounds) | 24.5 ms | 22.9 ms (faster in 4 of 5) |
-| tick total | 34.7 ms | 32.5 ms |
+| `_fight_tick` (nested, 3 runs) | 9.7 / 9.7 / 9.4 ms | 7.7 / 7.9 / 7.7 ms |
+| soldiers (same runs) | 25.5 / 25.7 / 24.9 ms | 23.8 / 24.1 / 23.6 ms |
 
 Idle is unchanged (idle men are already on the quiet tier). Over 18 seeded
 fights (6 stress at 160 men for 45 s, 12 `attack` for 90 s) shots, hits, hit
 rate, men killed and downed, peeks and routs all stayed within one standard
-error of main's.
+error of main's. The delegated yard attack (`attack`, 150 s) clears the yard
+(at most one defender left) in 19 of 24 seeds on main and 19 of 24 here, but
+not the same 19: seed 3 now leaves two.

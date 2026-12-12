@@ -48,6 +48,9 @@ func test_anything_happening_puts_him_back_on_every_tick_at_once() -> void:
 		"squad covering fire": func(m: Soldier) -> void: m.squad.cover_fire_until = m.world.time + 5.0,
 		"moving off": func(m: Soldier) -> void: m._path_pending = true,
 	}
+	# a man at a halt with nobody to shoot at and his rifle out of action
+	# for the next few ticks: woken at once, then stepped every second tick
+	var holding := ["reloading", "just fired"]
 	for what in stimuli:
 		var man := _quiet_man(world)
 		eq(man._fight_dt(dt), 0.0, "%s: his first quiet tick is skipped" % what)
@@ -56,7 +59,11 @@ func test_anything_happening_puts_him_back_on_every_tick_at_once() -> void:
 		check(not man._is_quiet(), "%s: no longer quiet" % what)
 		check(is_equal_approx(man._fight_dt(dt), dt * 2.0), "%s: runs the next tick, on the skipped tick's time too" % what)
 		world.time += dt
-		check(is_equal_approx(man._fight_dt(dt), dt), "%s: and every tick after" % what)
+		if what in holding:
+			# (he can't fire for a while yet: every second tick, see holding_fire.gd)
+			eq(man._fight_every(), Soldier.ALERT_EVERY, "%s: and every second tick after, till he can fire" % what)
+		else:
+			check(is_equal_approx(man._fight_dt(dt), dt), "%s: and every tick after" % what)
 		man.free()
 	world.free()
 
