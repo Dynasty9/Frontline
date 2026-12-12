@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/shade-keeps-its-colour.md",
+  "summary": "Godot 4.8's multi-bounce occlusion (rendering/lights_and_shadows/multi_bounce_occlusion/enabled) turned on, so SSAO and material AO darken creases less and tint them by the surface.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A matched before and after of a trench line and a street at High is the right evidence, but it has to be rendered on the reference PC (RTX 3090, Forward+, High), which was not reachable when this was made. Text until that before and after is recorded.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
