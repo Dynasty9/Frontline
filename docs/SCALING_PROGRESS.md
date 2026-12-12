@@ -679,3 +679,26 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## Suppression looks along the round's line (12 December 2026)
+
+A round's suppression (`Combat._suppress`) asked `soldiers_near` for every man
+in a circle round the whole of its flight (radius half its length plus 3 m: up
+to 44 m for a long burst) and then kept those within 3 m of the line. It now
+asks `World.soldiers_by_line`, which walks only the spatial hash's cells within
+3 m of the line on the ground, column by column, in the order `soldiers_near`
+lists them. Every man within 3 m of the line in three dimensions is within 3 m
+of it on the ground, so nobody is missed, and the men are rattled in the same
+order: fingerprints of attack, breach, tank, tactics and a 160-man stress fight
+match `main` at every check (tests/unit/suppression_line.gd checks the order
+over 45 lines through 400 men).
+
+Timed directly (combat stress, 480 + 20, 2 km, seed 3, 15 s, two alternating
+pairs, both checkouts outside the project): `_suppress` 0.58 / 0.73 -> 0.26 /
+0.28 ms a tick. Whole-tick pairs on this 4-core VM wander by 1 to 2 ms between
+runs, more than this saves, so `tools/perf_ab.py` (6 rounds) showed soldiers
+19.92 -> 19.39 ms, faster in 3 of 6: noise.
+
+Tried and dropped: telling each squad near a firer of him once rather than once
+for each of its men standing together (`fire_bullet`'s reveal). The reveal
+pass cost 0.58-0.72 ms a tick before and 0.61-0.67 after: nothing measurable.
