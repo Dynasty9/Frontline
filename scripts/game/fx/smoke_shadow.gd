@@ -40,8 +40,8 @@ const S_SCALE := 16.0
 ## Most blobs drawn at once.
 const MAX_PUFFS := 384
 
-var world
-var air  # AirLayers
+var world: Variant
+var air: Variant  # AirLayers
 var viewport: SubViewport
 var _mm: MultiMesh
 ## The blobs as the multimesh takes them, all in one go: for each, its 2D
@@ -73,7 +73,7 @@ var gpu_n := 0
 var _noise: NoiseTexture2D
 
 
-func setup(w, a) -> void:
+func setup(w: Variant, a: Variant) -> void:
 	world = w
 	air = a
 	name = "SmokeShadow"
@@ -134,7 +134,7 @@ static func map_span(distance: float) -> float:
 	return lerpf(SPANS[1], SPANS[2], smoothstep(160.0, 200.0, distance))
 
 
-func tick(_dt: float) -> void:
+func tick(dt: float) -> void:
 	if world.cam == null or air.atmo == null or air.atmo.sun == null:
 		return
 	var to_sun: Vector3 = air.atmo.sun.global_transform.basis.z.normalized()
@@ -170,22 +170,30 @@ func tick(_dt: float) -> void:
 		gpu_sum += RenderingServer.viewport_get_measured_render_time_gpu(viewport.get_viewport_rid())
 		gpu_n += 1
 	if _dump != "":
-		_dump_t += _dt
-		if _dump_t >= 1.0:
-			_dump_t = 0.0
-			var img := viewport.get_texture().get_image()
-			if img:
-				img.save_exr(_dump)
-				var lo := 1e9
-				var hi := 0.0
-				var sum := 0.0
-				for y in range(0, MAP, 4):
-					for x in range(0, MAP, 4):
-						var v := img.get_pixel(x, y).r
-						lo = minf(lo, v)
-						hi = maxf(hi, v)
-						sum += v
-				print("SMOKE SHADOW map: %d blobs, depth min %.4f mean %.4f max %.3f, corner %s" % [_n, lo, sum / float((MAP / 4) * (MAP / 4)), hi, img.get_pixel(0, 0)])
+		_dump_map(dt)
+
+
+## Debug (FL_DEBUG_SMOKE_SHADOW=<file.exr>): once a second, saves the shadow
+## map there and prints how deep its shade runs.
+func _dump_map(dt: float) -> void:
+	_dump_t += dt
+	if _dump_t < 1.0:
+		return
+	_dump_t = 0.0
+	var img := viewport.get_texture().get_image()
+	if img == null:
+		return
+	img.save_exr(_dump)
+	var lo := 1e9
+	var hi := 0.0
+	var sum := 0.0
+	for y in range(0, MAP, 4):
+		for x in range(0, MAP, 4):
+			var v := img.get_pixel(x, y).r
+			lo = minf(lo, v)
+			hi = maxf(hi, v)
+			sum += v
+	print("SMOKE SHADOW map: %d blobs, depth min %.4f mean %.4f max %.3f, corner %s" % [_n, lo, sum / float((MAP / 4) * (MAP / 4)), hi, img.get_pixel(0, 0)])
 
 
 ## A blob of smoke: centred at c, sa metres along `theta` (the angle of its
@@ -252,7 +260,7 @@ func _gather() -> void:
 	# spread. All of it scales with the screen's size r: a full screen
 	# (r 6.5) is about 0.9 deep straight down through its thick end, so
 	# overhead it lets through about two fifths of the sun there.
-	for p in world.smoke_projectiles:
+	for p: Variant in world.smoke_projectiles:
 		if not is_instance_valid(p) or p.smoke_r <= 0.3:
 			continue
 		var r: float = p.smoke_r
@@ -261,11 +269,11 @@ func _gather() -> void:
 		var low := Vector3.UP * (-0.17 * r)
 		puff(base + low - w3 * (0.02 * r), 0.31 * r, 0.3 * r, 0.2 * r, _wind_theta, 0.144 * r, seed_v)
 		puff(base + low + w3 * (0.78 * r), 0.21 * r, 0.43 * r, 0.2 * r, _wind_theta, 0.098 * r, seed_v + 3.1)
-	var vfx = world.fx.vfx if world.fx else null
+	var vfx: Variant = world.fx.vfx if world.fx else null
 	if vfx:
 		# a shell's cloud: thrown up at once, hanging a few seconds as it settles
 		if vfx.blasts:
-			for b in vfx.blasts.clouds():
+			for b: Variant in vfx.blasts.clouds():
 				var age: float = b[2]
 				var life: float = b[3]
 				var sk: float = b[1]
@@ -276,7 +284,7 @@ func _gather() -> void:
 				var grow := 0.6 + 0.4 * smoothstep(0.0, life * 0.5, age)
 				puff(b[0] + Vector3.UP * hh * grow, span * 0.17 * grow, span * 0.17 * grow, hh * 0.55, 0.0, (1.6 if fuel else 1.1) * float(b[4]) * env, float(b[6]))
 		# what's burning: the column of smoke rising off it, leaning downwind
-		for f in vfx.fire_sources():
+		for f: Variant in vfx.fire_sources():
 			var at: Vector3 = f[0]
 			var heat: float = f[1]
 			var big: float = minf(float(f[2]), 2.6)
@@ -285,7 +293,7 @@ func _gather() -> void:
 			var tall := (4.0 + 3.0 * big) * float(look.plume[3])
 			puff(at + Vector3.UP * tall + w3 * tall * 0.7, 1.5 + 1.3 * big, 1.2 + 0.9 * big, 1.5 + 1.0 * big, _wind_theta, (0.35 + 0.5 * heat) * float(look.shade), at.x * 0.13 + at.z * 0.07)
 		# a strike's pillar of black smoke
-		for c in vfx.plume_columns():
+		for c: Variant in vfx.plume_columns():
 			var at: Vector3 = c[0]
 			var t: float = c[1]
 			var amount: float = c[2]

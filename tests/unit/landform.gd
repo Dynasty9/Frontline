@@ -35,10 +35,10 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 			assert(normals[j].dot(vertices[j]) > 0.0, "Stone faces point outward")
 	assert(Res.alpine_stone(0).get_aabb() != Res.alpine_stone(1).get_aabb(), "Stone variants have distinct fractured profiles")
 	assert(Mats.get_mat("alpine_stone").get_shader_parameter("stone_texture") is Texture2D, "Natural stones bind their photographic surface in merged batches")
-	var surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
-	assert(int(surveyed.get_meta("width")) == 512)
+	var Surveyed: Resource = preload("res://assets/terrain/surveyed_alps.res")
+	assert(int(Surveyed.get_meta("width")) == 512)
 	for nm in ["mont_blanc", "matterhorn", "jungfrau"]:
-		var heights2: PackedFloat32Array = surveyed.get_meta(nm)
+		var heights2: PackedFloat32Array = Surveyed.get_meta(nm)
 		assert(heights2.size() == 512 * 512)
 		for value in heights2:
 			assert(is_finite(value) and value >= 0.0 and value <= 1.0)
@@ -393,7 +393,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	truck.vkind = "supply"
 	truck.position = Vector3(-13, 0, 0)
 	world.nav.terrain_changed(world.terrain.idx_of(Vector3(-11, 0, 0)))
-	truck._move_by(Vector3(2, 0, 0), 1.0)
+	truck.hull.move_by(Vector3(2, 0, 0), 1.0)
 	assert(truck.position.x <= -12.0, "Supply trucks cannot bypass an impassable mountain slope")
 	# Give the hull a real elevated plateau, rather than a knife-edge ridge.
 	var plateau := World.new()
@@ -409,7 +409,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 	truck.world = plateau
 	truck.position = Vector3(0, 12, 0)
 	plateau.nav.terrain_changed(plateau.terrain.idx_of(Vector3(0, 0, 2)))
-	truck._move_by(Vector3(0, 0, 2), 1.0)
+	truck.hull.move_by(Vector3(0, 0, 2), 1.0)
 	assert(truck.position.z > 1.9 and is_equal_approx(truck.position.y, 12.0), "Vehicles traverse level elevated ground")
 	truck.free()
 	plateau.free()
@@ -475,7 +475,7 @@ func test_landforms_agree_across_generation_combat_movement_and_map() -> void:
 		var surface: Texture2D = Mats.get_mat(kind).get_shader_parameter("photo_surface")
 		assert(photo != null and surface != null, "Town scans ship with colour and normal/roughness maps")
 		assert(photo.get_image().has_mipmaps() and surface.get_image().has_mipmaps(), "Town scans filter with distance")
-	assert(Mats.paving("asphalt").get_shader_parameter("pattern") == Mats.ASPHALT, "Junction shader preserves its asphalt pattern")
+	assert(Mats.paving("asphalt").get_shader_parameter("pattern") == MaterialPresets.ASPHALT, "Junction shader preserves its asphalt pattern")
 	assert(Mats.paving("asphalt").get_shader_parameter("crater_cut") == true, "Asphalt junctions retain crater cutouts")
 	assert(Mats.paving("pavement").get_shader_parameter("grime") == 0.0, "Horizontal paving must not inherit ground-height wall grime")
 

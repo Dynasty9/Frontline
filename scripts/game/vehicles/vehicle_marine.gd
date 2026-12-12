@@ -38,7 +38,7 @@ static func propeller(k: VehicleModels, parent: Node3D, pos: Vector3, radius: fl
 		var basis := Basis(Vector3.BACK, TAU * i / float(blades)) * Basis(Vector3.RIGHT, 0.58)
 		var front := PackedVector3Array()
 		var back := PackedVector3Array()
-		for p in profile:
+		for p: Variant in profile:
 			front.append(basis * Vector3(p.y * radius, p.x * radius, radius * 0.025))
 			back.append(basis * Vector3(p.y * radius, p.x * radius, -radius * 0.025))
 		k._add(parent, VehicleProfiles.loft([back, front], 45.0, true), mat, col, pos)
@@ -198,7 +198,7 @@ static func bow_eye(k: VehicleModels, parent: Node3D, center: Vector3, inner: fl
 ## colour right through, so it scuffs but never chips like the hull's paint);
 ## its lines are laid rope. (A wreck's keep the plain finish and the cloth
 ## that burns away, as they always had.)
-static func fender(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, rotation := Vector3.ZERO, col := Color(0.86, 0.86, 0.83), cap = null, line := Vector3.INF, style := "cylinder", mat := "coated", line_col := Color(0.5, 0.45, 0.35)) -> void:
+static func fender(k: VehicleModels, parent: Node3D, center: Vector3, radius: float, length: float, rotation := Vector3.ZERO, col := Color(0.86, 0.86, 0.83), cap: Variant = null, line := Vector3.INF, style := "cylinder", mat := "coated", line_col := Color(0.5, 0.45, 0.35)) -> void:
 	assert(style in ["cylinder", "tyre"])
 	var basis := Basis.from_euler(rotation)
 	var up := basis.y if basis.y.dot(Vector3.UP) >= 0.0 else -basis.y

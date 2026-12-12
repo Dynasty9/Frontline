@@ -13,7 +13,7 @@ const WADE := LEVEL - MAX_WADE_DEPTH  # a bed above this is shallow enough to wa
 const COAST_REACH := 50.0  # furthest headland plus the strip of beach above the water
 const RIVER_FLOW := 0.45  # how fast a river runs in mid-stream (m/s)
 
-var world
+var world: Variant
 var _tm: TerrainMap  # the world's ground, typed: the queries below run for every man every tick
 var coast := {}  # {"x": mean shoreline x (the sea is east of it), "s": seed}
 var rivers: Array = []  # [{"pts": PackedVector3Array, "w": width}]
@@ -26,7 +26,7 @@ var mask: Image  # (view) R depth, G shore, B sea (vs fresh water), A water
 var version := 0
 
 
-func _init(w) -> void:
+func _init(w: Variant) -> void:
 	world = w
 	_tm = w.terrain
 
@@ -62,7 +62,7 @@ func coast_x(z: float) -> float:
 ## water is drawn: see water_view.gd), fastest in mid-stream and slack under
 ## the banks; the sea and the ponds lie still.
 func current_at(p: Vector3) -> Vector3:
-	for r in rivers:
+	for r: Variant in rivers:
 		var pts: PackedVector3Array = r.pts
 		var hw: float = float(r.w) * 0.5
 		var best := hw
@@ -327,7 +327,7 @@ class Raster:
 ## band on the worker threads, and returns the samples it changed (paint:
 ## whose kind changed; carve, with a view: that were lowered).
 func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArray) -> PackedInt32Array:
-	var tm = world.terrain
+	var tm: Variant = world.terrain
 	var n := MapDims.N * res
 	var h := MapDims.HALF
 	var listing: bool = not carving or tm.deform_img != null
@@ -344,7 +344,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 		x0 = maxi(0, floori((float(coast.x) - COAST_REACH + h) * res))
 	var rpts: Array = []
 	var rhw := PackedFloat64Array()
-	for r in rivers:
+	for r: Variant in rivers:
 		rpts.append(r.pts)
 		rhw.append(float(r.w) * 0.5)
 	var fps := PackedVector3Array()
@@ -353,7 +353,7 @@ func _pass(res: int, carving: bool, span: PackedByteArray, quays: PackedByteArra
 	var pc := PackedVector3Array()
 	var pr := PackedFloat64Array()
 	var pz := PackedFloat64Array()
-	for p in ponds:
+	for p: Variant in ponds:
 		pc.append(p.c)
 		pr.append(float(p.r))
 		pz.append(float(p.s))
@@ -424,7 +424,7 @@ func _decks(res: int, pad: float, quays := false) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(n * n)
 	out.fill(0)
-	for br in bridges:
+	for br: Variant in bridges:
 		if quays and not (br.size() > 3 and br[3] == "quay"):
 			continue
 		var a: Vector3 = br[0]
@@ -441,7 +441,7 @@ func _decks(res: int, pad: float, quays := false) -> PackedByteArray:
 
 
 func _quay(wx: float, wz: float) -> bool:
-	for br in bridges:
+	for br: Variant in bridges:
 		if br.size() > 3 and br[3] == "quay":
 			var a: Vector3 = br[0]
 			var b: Vector3 = br[1]
@@ -457,7 +457,7 @@ func deck_y(p: Vector3) -> float:
 
 
 func _in_bridge(wx: float, wz: float, pad := 0.0) -> bool:
-	for br in bridges:
+	for br: Variant in bridges:
 		var a: Vector3 = br[0]
 		var b: Vector3 = br[1]
 		var abx := b.x - a.x
@@ -477,7 +477,7 @@ func _in_bridge(wx: float, wz: float, pad := 0.0) -> bool:
 ## (view) the water's mask: R how deep (0-1 over 3 m), G sand or mud along the
 ## shore, B the sea (salt, surf) rather than fresh water, A water.
 func paint_kinds() -> void:
-	var tm = world.terrain
+	var tm: Variant = world.terrain
 	if tm == null or is_empty():
 		return
 	var n := MapDims.N
@@ -557,7 +557,7 @@ func set_deck(c: Vector3, half: Vector2, yaw: float, on: bool) -> int:
 
 ## The riverbeds, the sea floor and the banks, carved into the ground heights.
 func carve() -> void:
-	var tm = world.terrain
+	var tm: Variant = world.terrain
 	if tm == null or is_empty():
 		return
 	var changed := _pass(TerrainMap.DRES, true, _decks(TerrainMap.DRES, 0.6), PackedByteArray())
@@ -592,7 +592,7 @@ var _carved := PackedInt32Array()
 ## the main thread only, which reads the image as it draws: a carve on a
 ## worker (World._ground_job) leaves this for whoever takes its work over.
 func show_carved() -> void:
-	var tm = world.terrain
+	var tm: Variant = world.terrain
 	var img: Image = tm.deform_img if tm != null else null
 	if img == null or _carved.is_empty():
 		_carved = PackedInt32Array()
@@ -660,7 +660,7 @@ func too_deep(p: Vector3) -> bool:
 ## cells of shallows, and laying it out asks about every one.
 func fords_too_deep() -> PackedInt32Array:
 	var out := PackedInt32Array()
-	var tm = world.terrain
+	var tm: Variant = world.terrain
 	var base: PackedByteArray = tm.base
 	var dh: PackedFloat32Array = tm.dh
 	var n: int = TerrainMap.N

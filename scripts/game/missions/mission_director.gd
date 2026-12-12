@@ -55,7 +55,7 @@ func _init(w: World, mission_key: String, gen: MapGen) -> void:
 	foe = 1 - side
 	safe = bool(def.get("safe", false))
 	var pl: Dictionary = world.settings.get("players", {})
-	for id in pl:
+	for id: Variant in pl:
 		if int(pl[id].team) == side:
 			owners.append(int(id))
 	if owners.is_empty():
@@ -73,7 +73,7 @@ func setup() -> void:
 	content.setup(self)
 	if OS.has_environment("FL_DEBUG_MISSION"):
 		print("MISSION %s side=%d owners=%s autopilot=%s focus=%s" % [key, side, str(owners), str(autopilot), str(focus)])
-		for k in content.ctx:
+		for k: Variant in content.ctx:
 			if content.ctx[k] is Vector3:
 				print("MISSION   %s = %s" % [k, str((content.ctx[k] as Vector3).round())])
 
@@ -122,7 +122,7 @@ func add(id: String, text: String, kind: String, extra := {}) -> Dictionary:
 
 
 func obj(id: String) -> Dictionary:
-	for o in objs:
+	for o: Variant in objs:
 		if o.id == id:
 			return o
 	return {}
@@ -145,7 +145,7 @@ const REPORTS := ["pan", "turn", "zoom", "select"]
 ## Notes something a player did.
 func note(what: String, d := {}) -> void:
 	noted[what] = int(noted.get(what, 0)) + 1
-	for o in objs:
+	for o: Variant in objs:
 		if int(o.state) == ACTIVE and String(o.kind) == "do" and String(o.get("want", "")) == what:
 			var ok: Callable = o.get("check", Callable())
 			if not ok.is_valid() or ok.call(d):
@@ -189,7 +189,7 @@ func start(id: String, done := Callable(), failed := Callable()) -> void:
 	if failed.is_valid():
 		o["on_fail"] = failed
 	dirty = true
-	var ping = o.pos if o.pos is Vector3 and o.pos != Vector3.INF else null
+	var ping: Variant = o.pos if o.pos is Vector3 and o.pos != Vector3.INF else null
 	world.send_msg(side, "intel", ("New objective: %s" % o.text) if not o.optional else ("Optional: %s" % o.text), ping)
 
 
@@ -213,7 +213,7 @@ func fail(text: String) -> void:
 
 
 func alive(eid: int) -> bool:
-	var e = world.entities.get(eid)
+	var e: Variant = world.entities.get(eid)
 	if e == null or not is_instance_valid(e) or e.gone:
 		return false
 	if e is Soldier:
@@ -234,18 +234,24 @@ func ours(e: Entity) -> bool:
 	return e.team == side and e.owner_peer in owners
 
 
+## In the air (3 m or more over the ground): a helicopter there, and the men
+## riding in it, don't hold ground.
+func _airborne(p: Vector3) -> bool:
+	return p.y - world.ground_y(p) >= 3.0
+
+
 ## Men and vehicles of the players' force inside a circle (helicopters in the
 ## air don't hold ground).
 func ours_in(c: Vector3, r: float) -> int:
 	var n := 0
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.HIDDEN and s.riding != null)):
-			if is_instance_valid(s.riding) and s.riding.position.y - world.ground_y(s.riding.position) >= 3.0:
+		if ours(s) and (s.life == Soldier.Life.ALIVE or (s.life == Soldier.Life.HIDDEN and s.riding != null)):
+			if is_instance_valid(s.riding) and _airborne(s.riding.position):
 				continue
 			if Defs.flat(where(s) - c).length() <= r:
 				n += 1
 	for v in world.vehicles:
-		if v.team == side and v.owner_peer in owners and not v.gone and v.hp > 0.0 and v.position.y - world.ground_y(v.position) < 3.0:
+		if ours(v) and not v.gone and v.hp > 0.0 and not _airborne(v.position):
 			if Defs.flat(v.position - c).length() <= r:
 				n += 1
 	return n
@@ -256,7 +262,7 @@ func ours_in(c: Vector3, r: float) -> int:
 func afoot_in(c: Vector3, r: float) -> int:
 	var n := 0
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners and s.life == Soldier.Life.ALIVE and s.riding == null:
+		if ours(s) and s.life == Soldier.Life.ALIVE and s.riding == null:
 			if Defs.flat(s.position - c).length() <= r:
 				n += 1
 	return n
@@ -267,12 +273,12 @@ func foes_in(c: Vector3, r: float) -> int:
 	var n := 0
 	for s in world.soldiers:
 		if s.team == foe and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
-			if is_instance_valid(s.riding) and s.riding.position.y - world.ground_y(s.riding.position) >= 3.0:
+			if is_instance_valid(s.riding) and _airborne(s.riding.position):
 				continue
 			if Defs.flat(where(s) - c).length() <= r:
 				n += 1
 	for v in world.vehicles:
-		if v.team == foe and not v.gone and v.hp > 0.0 and v.position.y - world.ground_y(v.position) < 3.0 and not v.is_auto():
+		if v.team == foe and not v.gone and v.hp > 0.0 and not _airborne(v.position) and not v.is_auto():
 			if Defs.flat(v.position - c).length() <= r:
 				n += 1
 	return n
@@ -311,7 +317,7 @@ func tick(dt: float) -> void:
 
 func _evaluate(dt: float) -> void:
 	_census()
-	for o in objs.duplicate():
+	for o: Variant in objs.duplicate():
 		if over != 0:
 			return
 		if int(o.state) != ACTIVE:
@@ -392,7 +398,7 @@ func _evaluate(dt: float) -> void:
 				var tot := 0
 				var inn := 0
 				for s in world.soldiers:
-					if s.team != side or not (s.owner_peer in owners):
+					if not ours(s):
 						continue
 					if s.life != Soldier.Life.ALIVE and not (s.life == Soldier.Life.HIDDEN and s.riding != null):
 						continue
@@ -447,7 +453,7 @@ func _lost_ground(o: Dictionary, f: int, e: int, dt: float) -> bool:
 ## The ids in the list whose entities are still alive, in order.
 func _alive_ids(eids: Array) -> Array:
 	var left := []
-	for id in eids:
+	for id: Variant in eids:
 		if alive(int(id)):
 			left.append(int(id))
 	return left
@@ -476,7 +482,7 @@ func _failed(o: Dictionary) -> void:
 
 func _centroid(ids: Array) -> Vector3:
 	var c := Vector3.ZERO
-	for id in ids:
+	for id: Variant in ids:
 		var e: Entity = world.entities[id]
 		c += e.position
 	c /= float(ids.size())
@@ -487,14 +493,14 @@ func _centroid(ids: Array) -> Vector3:
 ## Who has fought in it, both sides (for the casualty and kill counts).
 func _census() -> void:
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners:
+		if ours(s):
 			_ours[s.eid] = true
 		elif s.team == foe:
 			_theirs[s.eid] = true
 
 
 func _down(eid: int) -> bool:
-	var e = world.entities.get(eid)
+	var e: Variant = world.entities.get(eid)
 	if e == null or not is_instance_valid(e) or e.gone:
 		return true
 	return e.life == Soldier.Life.DEAD or e.life == Soldier.Life.SURRENDER or e.life == Soldier.Life.CAPTIVE
@@ -504,7 +510,7 @@ func _down(eid: int) -> bool:
 ## ship or a helicopter on its own can't take ground).
 func _force_gone() -> bool:
 	for s in world.soldiers:
-		if s.team == side and s.owner_peer in owners and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
+		if ours(s) and (s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN):
 			return false
 	return true
 
@@ -514,7 +520,7 @@ func _finish(ok: bool, text: String) -> void:
 		return
 	over = 1 if ok else 2
 	end_text = text
-	for o in objs:
+	for o: Variant in objs:
 		if int(o.state) == ACTIVE and ok and String(o.kind) in ["protect", "guard"]:
 			o.state = DONE
 	_census()
@@ -537,12 +543,12 @@ func player_joined(id: int) -> void:
 		return
 	owners.append(id)
 	var count := {}
-	for sq in world.squads.values():
+	for sq: Variant in world.squads.values():
 		if sq.team == side and sq.owner in owners:
 			count[sq.owner] = int(count.get(sq.owner, 0)) + 1
 	var big := 0
 	var bn := 0
-	for o in count:
+	for o: Variant in count:
 		if int(count[o]) > bn:
 			bn = int(count[o])
 			big = int(o)
@@ -564,14 +570,14 @@ func player_rejoined(id: int, got_back: bool) -> void:
 ## Moves units from one owner to another: all of them (every = 1) or every other one (2).
 func _hand_over(from: int, to: int, every: int) -> void:
 	var i := 0
-	for sq in world.squads.values():
+	for sq: Variant in world.squads.values():
 		if sq.owner != from:
 			continue
 		i += 1
 		if i % every != 0:
 			continue
 		sq.owner = to
-		for m in sq.members:
+		for m: Variant in sq.members:
 			m.owner_peer = to
 			world.push_props(m, {"owner": to})
 	i = 0
@@ -600,22 +606,22 @@ func owner_changed(old: int, new_owner: int) -> void:
 
 func info() -> Dictionary:
 	var ol := []
-	for o in objs:
+	for o: Variant in objs:
 		if int(o.state) == HIDDEN:
 			continue
-		var p = o.pos if o.pos is Vector3 and o.pos != Vector3.INF and o.get("mark", true) else null
+		var p: Variant = o.pos if o.pos is Vector3 and o.pos != Vector3.INF and o.get("mark", true) else null
 		ol.append([String(o.label), String(o.text), int(o.state), String(o.kind), p, float(o.r), _prog_text(o), bool(o.optional), o.get("coach", {})])
 	var lost := 0
-	for id in _ours:
+	for id: Variant in _ours:
 		if _down(int(id)):
 			lost += 1
 	var kills := 0
-	for id in _theirs:
+	for id: Variant in _theirs:
 		if _down(int(id)):
 			kills += 1
 	return {"key": key, "title": String(def.get("title", key)), "op": String(def.get("op", "")), "side": side, "over": over, "end": end_text,
 		"el": world.time - start_t, "left": (deadline - world.time) if deadline > 0.0 else -1.0, "objs": ol, "sup": support,
-		"focus": focus if focus != Vector3.INF else null, "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}.merged(content.info(self))
+		"focus": focus if focus != Vector3.INF else (null as Variant), "fyaw": focus_yaw, "lost": [lost, _ours.size()], "kills": kills}.merged(content.info(self))
 
 
 func _prog_text(o: Dictionary) -> String:

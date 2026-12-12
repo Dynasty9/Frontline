@@ -454,7 +454,7 @@ static func _cowl_top(k: VehicleModels, p: Node3D, outline: Array, y: float, ins
 			for q in piece:
 				swapped.append(Vector2(q.y, q.x))
 			shade.append_array(VehicleAircraft._fill(swapped))
-	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var base: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	var layers: Array = []
 	if shade.size() >= 3:
 		layers.append([shade, Color(base.r * 0.8, base.g * 0.8, base.b * 0.8), mat])
@@ -622,7 +622,7 @@ static func _number(k: VehicleModels, fixed: String, places: Array, salt := 0) -
 static func _weep(k: VehicleModels, p: Node3D, h: Hull, z0: float, z1: float, y: float, count: int, length: float, mat: String, col: Variant = null, lift := 0.004) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([k.kit_seed, 29, roundi(z0 * 10.0)])
-	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var base: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	for sd: float in [1.0, -1.0]:
 		for i in count:
 			var z := lerpf(z0, z1, (float(i) + rng.randf_range(0.15, 0.85)) / float(count))
@@ -2156,7 +2156,7 @@ static func _taru(k: VehicleModels, team: int) -> void:
 	for i: int in _patchwork(k, 5, 23):
 		var lane: float = [0.56, -0.86][i % 2]
 		refit.append_array(VehicleAircraft._fill(PackedVector2Array([Vector2(bounds[i], lane), Vector2(bounds[i + 1], lane), Vector2(bounds[i + 1], lane + 0.3), Vector2(bounds[i], lane + 0.3)])))
-	var pbase: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var pbase: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	var pod_layers: Array = []
 	if refit.size() >= 3:
 		pod_layers.append([refit, pbase.darkened(0.16), mat])

@@ -113,7 +113,7 @@ static func _mesh(data: Array) -> ArrayMesh:
 		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(data[2])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 ## A rectangular domain with rectangular apertures. Split only at authored
@@ -123,10 +123,10 @@ func shell(region: Rect2, openings: Array[Rect2], depth: float) -> ArrayMesh:
 	var ys: Array[float] = [region.position.y, region.end.y]
 	for hole in openings:
 		assert(region.encloses(hole) and hole.size.x > 0.0 and hole.size.y > 0.0)
-		for x in [hole.position.x, hole.end.x]:
+		for x: Variant in [hole.position.x, hole.end.x]:
 			if x not in xs:
 				xs.append(x)
-		for y in [hole.position.y, hole.end.y]:
+		for y: Variant in [hole.position.y, hole.end.y]:
 			if y not in ys:
 				ys.append(y)
 	xs.sort()
@@ -142,7 +142,7 @@ func shell(region: Rect2, openings: Array[Rect2], depth: float) -> ArrayMesh:
 			if empty:
 				continue
 			var outline := PackedVector2Array([Vector2(xs[i], ys[j]), Vector2(xs[i + 1], ys[j]), Vector2(xs[i + 1], ys[j + 1]), Vector2(xs[i], ys[j + 1])])
-			var arrays := Mats._arrays(patch(outline, 0.0, depth), 0)
+			var arrays := MeshArrays.of(patch(outline, 0.0, depth), 0)
 			(data[0] as Array).append_array(arrays[Mesh.ARRAY_VERTEX])
 			(data[1] as Array).append_array(arrays[Mesh.ARRAY_NORMAL])
 			(data[2] as Array).append_array(arrays[Mesh.ARRAY_TEX_UV])

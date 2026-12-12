@@ -87,11 +87,11 @@ func _ready() -> void:
 	_no_save = Settings.no_save
 	Settings.no_save = true
 	_battle_time = float(world.get("time"))
-	for key in DYNAMIC:
+	for key: Variant in DYNAMIC:
 		if bool(_orig.get(key, false)) and (only.is_empty() or key in only):
 			_unmeasured.append({"key": key, "reason": DYNAMIC[key], "requires": "advancing_battle_clock"})
 	var bench: Array = (load("res://scripts/ui/console_cmds.gd") as Script).get_script_constant_map()["BENCH"]
-	for b in bench + EXTRA:
+	for b: Variant in bench + EXTRA:
 		var key: String = b[0]
 		if DYNAMIC.has(key) or key.begins_with("(") or not Settings.v.has(key) or (not only.is_empty() and not key in only and key != CONTROL):
 			continue
@@ -101,7 +101,7 @@ func _ready() -> void:
 				_plan.append(b)
 		elif cur != b[1]:
 			_plan.append(b)
-	for pr in PROBES:
+	for pr: Variant in PROBES:
 		if String(pr[0]) in only and _probe(pr[0]) != null:
 			_orig[pr[0]] = true
 			_plan.append([pr[0], false, pr[1]])
@@ -231,7 +231,7 @@ func _probe(key: String) -> Object:
 
 
 func _done() -> void:
-	for pr in PROBES:
+	for pr: Variant in PROBES:
 		if _orig.has(pr[0]):
 			_put(pr[0], true)
 			_orig.erase(pr[0])
@@ -239,23 +239,23 @@ func _done() -> void:
 	Settings.apply_global()
 	Settings.changed.emit()
 	var restored := true
-	for k in _orig:
+	for k: Variant in _orig:
 		if Settings.v[k] != _orig[k]:
 			restored = false
 	Settings.no_save = _no_save
 	# the control: halving the pixels must stand well clear of the noise
 	var noise := 0.0
 	var control := {}
-	for r in _results:
+	for r: Variant in _results:
 		noise = maxf(noise, float(r.spread_ms))
 		if r.key == CONTROL:
 			control = r
 	var sound: bool = not control.is_empty() and float(control.cost_ms) > maxf(1.0, 3.0 * float(control.spread_ms))
 	_results.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.cost_ms) > float(b.cost_ms))
 	print("GPUBENCH what each setting costs, the most first (baseline %.2f ms, %s):" % [Defs.median(_base), _gpu_name()])
-	for r in _results:
+	for r: Variant in _results:
 		print("GPUBENCH   %s %+7.2f ms  spread %.2f" % [String(r.label).trim_suffix(" off").trim_suffix(" on Low").rpad(34), r.cost_ms, r.spread_ms])
-	for r in _unmeasured:
+	for r: Variant in _unmeasured:
 		print("GPUBENCH %s NOT MEASURED: %s" % [r.key, r.reason])
 	if DisplayServer.get_name() == "headless":
 		print("GPUBENCH headless: no GPU time to read, so this run only checked itself")

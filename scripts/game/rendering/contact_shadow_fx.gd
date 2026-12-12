@@ -83,16 +83,8 @@ func _setup() -> void:
 	rd = RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	var src := RDShaderSource.new()
-	src.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-	src.source_compute = MARCH
-	var spirv := rd.shader_compile_spirv_from_source(src)
-	if spirv.compile_error_compute != "":
-		push_error("Contact shadows: " + spirv.compile_error_compute)
-		return
-	_shader = rd.shader_create_from_spirv(spirv, "Contact shadows")
+	_shader = _compute_shader(rd, MARCH, "Contact shadows", "Contact shadows")
 	if not _shader.is_valid():
-		push_error("Contact shadows: the driver refused the shader")
 		return
 	_pipe = rd.compute_pipeline_create(_shader)
 	var sn := RDSamplerState.new()

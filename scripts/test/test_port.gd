@@ -268,7 +268,7 @@ func _flares(w: World) -> Array:
 ## AI commander), and seed, play, autoplay, static, verbose...
 func _load_args(req: Dictionary) -> Variant:
 	var a := {}
-	for k in req:
+	for k: Variant in req:
 		var key := String(k).replace("_", "-")
 		if key in ["cmd", "id", "names"]:
 			continue
@@ -341,12 +341,12 @@ func _decode(v: Variant) -> Variant:
 			var p: Array = v.v3
 			return Vector3(float(p[0]), 0.0, float(p[1])) if p.size() == 2 else Vector3(float(p[0]), float(p[1]), float(p[2]))
 		var out := {}
-		for k in v:
+		for k: Variant in v:
 			out[k] = _decode(v[k])
 		return out
 	if v is Array:
 		var out := []
-		for x in v:
+		for x: Variant in v:
 			out.append(_decode(x))
 		return out
 	return v
@@ -371,7 +371,7 @@ func _query(w: World, req: Dictionary) -> Dictionary:
 				"mission_info": _plain(w.mission_info), "ai": _ai(w),
 				"key_points": w.key_points.map(func(k: Dictionary) -> Dictionary: return {"kind": k.kind, "pos": _xz(k.pos)})}
 		"squads":
-			for sq in w.squads.values():
+			for sq: Variant in w.squads.values():
 				if (team == -9 or sq.team == team) and (kind == "" or sq.kind == kind) and (ids.is_empty() or ids.has(sq.sid)):
 					var alive: Array = sq.alive_members()
 					out.append({"id": sq.sid, "kind": sq.kind, "name": sq.display_name(), "team": sq.team, "owner": sq.owner, "order": sq.order,
@@ -424,12 +424,12 @@ func _xz(p: Vector3) -> Array:
 func _plain(v: Variant) -> Variant:
 	if v is Dictionary:
 		var out := {}
-		for k in v:
+		for k: Variant in v:
 			out[str(k)] = _plain(v[k])
 		return out
 	if v is Array:
 		var out := []
-		for x in v:
+		for x: Variant in v:
 			out.append(_plain(x))
 		return out
 	if v is Vector3:
@@ -449,7 +449,7 @@ func _hash(w: World) -> String:
 	parts.append("%.4f|%d|%d" % [w.time, w.next_eid, w.rng.state])
 	var eids: Array = w.entities.keys()
 	eids.sort()
-	for eid in eids:
+	for eid: Variant in eids:
 		var e: Entity = w.entities[eid]
 		var s := "%d:%s:%d:%.3f,%.3f,%.3f:%.2f" % [eid, e.ekind(), e.team, e.position.x, e.position.y, e.position.z, e.hp]
 		if e is Soldier:
@@ -457,7 +457,7 @@ func _hash(w: World) -> String:
 		elif e is Structure:
 			s += ":%s:%.2f:%s" % [str(e.built), e.progress, str(e.wrecked)]
 		parts.append(s)
-	for sq in w.squads.values():
+	for sq: Variant in w.squads.values():
 		parts.append("s%d:%d:%s:%.2f" % [sq.sid, sq.members.size(), sq.drill, sq.morale])
 	return "\n".join(parts).md5_text()
 

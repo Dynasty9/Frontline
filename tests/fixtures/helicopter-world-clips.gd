@@ -97,7 +97,7 @@ func _ready() -> void:
 			var p := a + toward * (12.0 if i == 0 else -14.0) + across * (-28.0 if i == 0 else 0.0)
 			var h := _helicopter(p + Vector3(0, 16.0, 0), Defs.yaw_of(across))
 			h.velocity = across * 15.0
-			h.lift_phase = 2
+			h.lift_phase = TroopLift.Phase.CRUISE
 			h.lift_dest = _ground(p + across * 400.0)
 			# (the shoot-down is the same on both builds; how she comes down
 			# is chosen only where the build knows the difference)

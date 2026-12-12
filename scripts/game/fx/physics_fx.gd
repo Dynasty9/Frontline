@@ -18,7 +18,7 @@ const MAX_CHUNKS := 90
 const GROUND_TILE := 32
 const GROUND_RADIUS := 6
 
-var world
+var world: Variant
 var ground: StaticBody3D
 var _ground_tiles := {}
 var _ground_dirty := {}
@@ -37,7 +37,7 @@ var _chunks_moved := true  # (a chunk came, went, moved or shrank: refill the in
 var _tosses: Array = []  # [body, model, owner, final local transform, prev, curr, t, offset, blend from, wreck flight time, launch position]
 
 
-func _init(w) -> void:
+func _init(w: Variant) -> void:
 	world = w
 
 
@@ -100,11 +100,11 @@ func _update_ground_tiles() -> void:
 					wanted[key] = true
 					if not _ground_tiles.has(key):
 						_ground_dirty[key] = true
-		for key in _ground_tiles.keys():
+		for key: Variant in _ground_tiles.keys():
 			if not wanted.has(key):
 				(_ground_tiles[key].body as StaticBody3D).queue_free()
 				_ground_tiles.erase(key)
-		for key in _ground_dirty.keys():
+		for key: Variant in _ground_dirty.keys():
 			if not wanted.has(key):
 				_ground_dirty.erase(key)
 	for i in mini(2, _ground_dirty.size()):
@@ -193,7 +193,7 @@ func ragdoll(s: Soldier, impulse: Vector3, kind: int, travel := Vector3.ZERO) ->
 	# Duplicate death effects must not consume a slot or freeze another corpse.
 	if s.model.skinned and s.model.skinned.dead: return
 	while ragdolls.size() >= MAX_RAGDOLLS:
-		var old = ragdolls.pop_front()
+		var old: Variant = ragdolls.pop_front()
 		if is_instance_valid(old):
 			old.finish()
 	if s.model.skinned:
@@ -224,10 +224,10 @@ func blast_chunks(p: Vector3, size: float) -> void:
 		_chunk(p + Vector3(cos(a) * 0.6, 0.4, sin(a) * 0.6), Vector3(s, s * 0.7, s * 0.85), col, v, randf_range(14.0, 30.0), i)
 	# and whatever else was lying close by gets thrown about
 	var r := 2.0 + size * 3.0
-	for rd in ragdolls:
+	for rd: Variant in ragdolls:
 		if is_instance_valid(rd) and not rd.done and rd.bodies.has("torso") and (rd.bodies.torso as RigidBody3D).global_position.distance_to(p) < r:
 			rd.push(p, size * 4.0)
-	for c in _chunks:
+	for c: Variant in _chunks:
 		var b: RigidBody3D = c[0]
 		if b.global_position.distance_to(p) < r:
 			b.freeze = false
@@ -372,7 +372,7 @@ func toss(who: Node3D, model: Node3D, from_xf: Transform3D, vel: Vector3, spin: 
 	b.linear_velocity = vel
 	b.angular_velocity = spin
 	model.global_transform = from_xf
-	# Vehicle._toss_plan fixes both the horizontal endpoint and the flight
+	# VehicleKnockout._toss_plan fixes both the horizontal endpoint and the flight
 	# time. Settle during descent, before the model appears parked.
 	var flight := 2.0 * vel.y / 19.6 if who is Structure and who.skind == StructureKind.WRECK else 0.0
 	_tosses.append([b, model, who, final_local, b.global_transform, b.global_transform, 0.0, off, from_xf, flight, from_xf.origin])
@@ -416,18 +416,18 @@ func prop(model: Node3D, from_xf: Transform3D, vel: Vector3, spin: Vector3, size
 # --- stepping --------------------------------------------------------------------------
 
 func _physics_process(_dt: float) -> void:
-	for r in ragdolls:
+	for r: Variant in ragdolls:
 		if is_instance_valid(r):
 			r.capture()
-	for c in _chunks:
+	for c: Variant in _chunks:
 		var b: RigidBody3D = c[0]
 		c[2] = c[3]
 		c[3] = b.global_transform
-	for e in _tosses:
+	for e: Variant in _tosses:
 		var b2: RigidBody3D = e[0]
 		e[4] = e[5]
 		e[5] = b2.global_transform
-	for pr in _props:
+	for pr: Variant in _props:
 		var b3: RigidBody3D = pr[0]
 		if not b3.freeze:
 			pr[2] = pr[3]
@@ -440,12 +440,26 @@ func _process(dt: float) -> void:
 	world.vp("cosmetic terrain collision", terrain_started)
 	var bodies_started := Time.get_ticks_usec()
 	var a := Engine.get_physics_interpolation_fraction()
+	_tick_ragdolls(dt, a)
+	_tick_chunks(dt)
+	_draw_chunks()
+	_tick_props(dt, a)
+	_tick_tosses(dt, a)
+	world.vp("cosmetic bodies", bodies_started)
+
+
+## Ragdolls: each steps its own bones, and finished ones go.
+func _tick_ragdolls(dt: float, a: float) -> void:
 	for i in range(ragdolls.size() - 1, -1, -1):
-		var r = ragdolls[i]
+		var r: Variant = ragdolls[i]
 		if not is_instance_valid(r) or r.done:
 			ragdolls.remove_at(i)
 			continue
 		r.update(dt, a)
+
+
+## Broken chunks: those at rest stop being simulated, and old ones go.
+func _tick_chunks(dt: float) -> void:
 	for i in range(_chunks.size() - 1, -1, -1):
 		var c: Array = _chunks[i]
 		var b: RigidBody3D = c[0]
@@ -461,8 +475,11 @@ func _process(dt: float) -> void:
 			if float(c[4]) - float(c[5]) >= 2.0:
 				b.queue_free()
 				_chunks.remove_at(i)
-	_draw_chunks()
-	for pr in _props:
+
+
+## Props knocked flying follow their bodies until they settle.
+func _tick_props(dt: float, a: float) -> void:
+	for pr: Variant in _props:
 		var b4: RigidBody3D = pr[0]
 		if b4.freeze:
 			continue
@@ -471,11 +488,15 @@ func _process(dt: float) -> void:
 		if float(pr[4]) > 1.0 and (b4.sleeping or b4.linear_velocity.length() < 0.05) or float(pr[4]) > 8.0:
 			b4.freeze = true
 			(pr[1] as Node3D).global_transform = b4.global_transform * (pr[5] as Transform3D).affine_inverse()
+
+
+## Things a vehicle tossed aside fly, then settle onto where the battle has them.
+func _tick_tosses(dt: float, a: float) -> void:
 	for i in range(_tosses.size() - 1, -1, -1):
 		var e: Array = _tosses[i]
 		var b2: RigidBody3D = e[0]
 		var model: Node3D = e[1]
-		var who = e[2]
+		var who: Variant = e[2]
 		# (a despawned prop stays valid a while, out of the tree: a road bulldozed it)
 		if not is_instance_valid(who) or not is_instance_valid(model) or not (who as Node).is_inside_tree():
 			b2.queue_free()
@@ -509,4 +530,3 @@ func _process(dt: float) -> void:
 				model.transform = e[3]
 				b2.queue_free()
 				_tosses.remove_at(i)
-	world.vp("cosmetic bodies", bodies_started)

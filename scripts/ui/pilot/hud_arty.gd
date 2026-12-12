@@ -277,31 +277,9 @@ func _pantel(ci: CanvasItem, size: Vector2) -> void:
 	var zi := clampi(view.zoom_i, 0, PilotView.SIGHT_FOV.size() - 1)
 	var fov := deg_to_rad(float(PilotView.SIGHT_FOV[zi]))
 	var per_mil := (size.y * 0.5) / tan(fov * 0.5) * (TAU / circle())
-	var step: int = TICK_STEPS[TICK_STEPS.size() - 1]
-	for s: int in TICK_STEPS:
-		if s * per_mil >= 9.0 * k:
-			step = s
-			break
-	var gap := 10.0 * k
-	var lab := fs(11)
+	var step := _mil_step(per_mil)
 	for axis in 2:
-		var along := Vector2.RIGHT if axis == 0 else Vector2.DOWN
-		var across := Vector2.DOWN if axis == 0 else Vector2.RIGHT
-		var most := r * (0.86 if axis == 0 else 0.6)
-		ci.draw_line(c + along * gap, c + along * most, GLASS_WHITE, 1.0)
-		ci.draw_line(c - along * gap, c - along * most, GLASS_WHITE, 1.0)
-		var n := int(most / (step * per_mil))
-		for i in range(1, n + 1):
-			var long := i % 5 == 0
-			for sgn: float in [-1.0, 1.0]:
-				var p := c + along * (sgn * i * step * per_mil)
-				ci.draw_line(p - across * (7.0 if long else 3.5) * k, p + across * (7.0 if long else 3.5) * k, GLASS_WHITE, 1.0)
-				if long and i % 10 == 0 or (long and n < 12):
-					var text := "%d" % (i * step)
-					if axis == 0:
-						mono_c(ci, p + Vector2(0.0, -11.0 * k), text, lab, GLASS_WHITE)
-					else:
-						UiKit.mono_at(ci, p + Vector2(11.0 * k, lab * 0.36), text, lab, GLASS_WHITE)
+		_mil_axis(ci, c, r, axis, step, per_mil)
 	# the centre: a small open cross
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		ci.draw_line(c + d * 2.0 * k, c + d * 6.0 * k, GLASS_WHITE, 1.5)
@@ -313,6 +291,38 @@ func _pantel(ci: CanvasItem, size: Vector2) -> void:
 	var at := c + Vector2(r * 0.24, -r * 0.7)
 	part_fields(ci, at, names)
 	UiKit.mono_at(ci, at + Vector2(0.0, 20.0 * k), "1 div = %d mil" % step, fs(11), GLASS_WHITE)
+
+
+## The finest graduation (in mils) still 9 px apart at this magnification.
+func _mil_step(per_mil: float) -> int:
+	for s: int in TICK_STEPS:
+		if s * per_mil >= 9.0 * k:
+			return s
+	return TICK_STEPS[TICK_STEPS.size() - 1]
+
+
+## One arm of the cross (axis 0: across, 1: down), graduated every `step` mils
+## both ways out from the centre, every fifth long and the long ones numbered.
+func _mil_axis(ci: CanvasItem, c: Vector2, r: float, axis: int, step: int, per_mil: float) -> void:
+	var gap := 10.0 * k
+	var lab := fs(11)
+	var along := Vector2.RIGHT if axis == 0 else Vector2.DOWN
+	var across := Vector2.DOWN if axis == 0 else Vector2.RIGHT
+	var most := r * (0.86 if axis == 0 else 0.6)
+	ci.draw_line(c + along * gap, c + along * most, GLASS_WHITE, 1.0)
+	ci.draw_line(c - along * gap, c - along * most, GLASS_WHITE, 1.0)
+	var n := int(most / (step * per_mil))
+	for i in range(1, n + 1):
+		var long := i % 5 == 0
+		for sgn: float in [-1.0, 1.0]:
+			var p := c + along * (sgn * i * step * per_mil)
+			ci.draw_line(p - across * (7.0 if long else 3.5) * k, p + across * (7.0 if long else 3.5) * k, GLASS_WHITE, 1.0)
+			if long and i % 10 == 0 or (long and n < 12):
+				var text := "%d" % (i * step)
+				if axis == 0:
+					mono_c(ci, p + Vector2(0.0, -11.0 * k), text, lab, GLASS_WHITE)
+				else:
+					UiKit.mono_at(ci, p + Vector2(11.0 * k, lab * 0.36), text, lab, GLASS_WHITE)
 
 
 ## The azimuth scale in mils: a strip centred on the bearing the piece is laid

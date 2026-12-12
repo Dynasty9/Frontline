@@ -110,7 +110,7 @@ func _draw_content() -> void:
 		var ai := ai_code(w, lt)
 		if ai != "":
 			items.append(["AI", ai, ""])
-		for it in items:
+		for it: Variant in items:
 			x += _sep(x) + 14.0
 			x += _caps(x, y0, it[0], 11, UiKit.FAINT) + 6.0
 			x += _mono(x, y0 + 1, it[1], 15, UiKit.TEXT)
@@ -122,7 +122,7 @@ func _draw_content() -> void:
 		# FOB lines: quiet unless something is wrong
 		var y := 50.0
 		var fw := 0.0  # the widest FOB line (the towns go in a column beside them)
-		for f in ti.get("fobs", []):
+		for f: Variant in ti.get("fobs", []):
 			var stx: String = f[3]
 			var ok := stx == "OK" or stx == "Truck en route"
 			var c := UiKit.GOOD if stx == "OK" else (UiKit.WARN if ok else UiKit.BAD)
@@ -143,8 +143,8 @@ func _draw_content() -> void:
 		y = 50.0
 		var rows := []
 		var summed := []
-		for tn in tl:
-			var st0 = w.entity(int(tn[0]))
+		for tn: Variant in tl:
+			var st0 := w.entity(int(tn[0]))
 			var bad: bool = (st0 is Structure and st0.cap_team >= 0 and st0.cap_team != lt and st0.cap_prog > 0.0) or not String(tn[3]) in ["OK", "Truck en route"]
 			if bad and rows.size() < 3:
 				rows.append(tn)
@@ -156,7 +156,7 @@ func _draw_content() -> void:
 		for tn: Array in rows:
 			var tst: String = tn[3]
 			var tok := tst == "OK" or tst == "Truck en route"
-			var st = w.entity(int(tn[0]))
+			var st := w.entity(int(tn[0]))
 			var taking: bool = st is Structure and st.cap_team >= 0 and st.cap_team != lt and st.cap_prog > 0.0
 			_flag_mark(Vector2(tx, y - 10), Defs.TEAM_COLORS[lt])
 			var lx := tx + 13.0 + _caps(tx + 13.0, y, String(tn[1]), 12, UiKit.TEXT if tok and not taking else UiKit.BAD)
@@ -176,7 +176,7 @@ func _draw_content() -> void:
 		if not summed.is_empty():
 			var s_inc := 0
 			var s_stock := 0
-			for tn in summed:
+			for tn: Variant in summed:
 				s_inc += int(tn[4])
 				s_stock += int(tn[2])
 			_flag_mark(Vector2(tx, y - 10), Defs.TEAM_COLORS[lt])

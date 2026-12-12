@@ -28,7 +28,7 @@ const OMNI := 8  # direction index meaning "protects from every side"
 const HEAVY_KINDS := ["tall_wall", "house_wall", "concrete_wall", "sandbags", "hesco", "barricade", "mg_nest", "hmg_nest", "mortar_pit",
 	"at_post", "bunker", "wreck", "fob", "barracks", "factory", "research", "depot", "medic_tent"]
 
-var world
+var world: Variant
 var base := PackedByteArray()  # GROUND / ROAD / MUD / WOODS
 var crater := PackedByteArray()  # >0 inside a crater
 var rubble := PackedByteArray()
@@ -629,7 +629,7 @@ func _surface_weight(idx: int, vehicle: bool) -> float:
 func paint_roads(polys: Array, half_w := 2.2) -> void:
 	# (a cell that's road already is passed over while the ground is fresh: see _fresh)
 	var keep: bool = _fresh and not (world.nav and world.nav.hnav_i and world.nav.hnav_i.built)
-	for poly in polys:
+	for poly: Variant in polys:
 		var pts: PackedVector3Array = poly
 		for k in range(pts.size() - 1):
 			var a := pts[k]
@@ -699,7 +699,7 @@ var _fresh := true
 
 ## A structure appeared, finished building, or was destroyed: queue the cells
 ## around it for a cover recompute (a few thousand cells per frame).
-func structure_changed(st, added := true) -> void:
+func structure_changed(st: Variant, added := true) -> void:
 	if _foot != null:
 		_foot.clear()
 	if st.skind == StructureKind.TREE:
@@ -719,7 +719,7 @@ func structure_changed(st, added := true) -> void:
 	var extent := _rotated_extent(st.foot, st.yaw)
 	var bounds := Rect2(center_v - extent, extent * 2.0)
 	var basis := Basis(Vector3.UP, st.yaw)
-	for part in st.parts:
+	for part: Variant in st.parts:
 		if not part.cover:
 			continue
 		var pos: Vector3 = st.position + basis * part.p
@@ -771,10 +771,10 @@ func _tree_woods(p: Vector3, delta: int) -> void:
 
 ## A net went up, came down or was finished: the ground under every net round
 ## it is worked out again from the nets that stand there now.
-func _nets_changed(st, added: bool) -> void:
+func _nets_changed(st: Variant, added: bool) -> void:
 	var r: float = st.radius + 0.5
 	var nets: Array = []
-	for o in world.structures_near(st.position, r + 8.0):
+	for o: Variant in world.structures_near(st.position, r + 8.0):
 		if o.skind == StructureKind.CAMO_NET and o.built and not o.gone and (o != st or added):
 			nets.append(o)
 	if added and st.built and not st in nets:
@@ -783,7 +783,7 @@ func _nets_changed(st, added: bool) -> void:
 		for x in range(maxi(0, floori(st.position.x - r + H)), mini(N - 1, floori(st.position.x + r + H)) + 1):
 			var c := Vector2(x - H + 0.5, z - H + 0.5)
 			var on := 0
-			for o in nets:
+			for o: Variant in nets:
 				if Defs.point_in_obb(c, Vector2(o.position.x, o.position.z), o.foot - Vector2(0.3, 0.3), o.yaw):
 					on = 1
 					break
@@ -827,7 +827,7 @@ func tick(budget := 2500) -> void:
 	# weighing each again was most of a second of a host's loading. A cell
 	# never weighed (a scenario's), or one changed once the routes' graphs are
 	# built (a repair is queued by the telling), is told as before.
-	var nav = world.nav
+	var nav: Variant = world.nav
 	var tell_all: bool = not _nav_weighed or _nav_hold or nav == null or nav.hnav_i == null or nav.hnav_i.built
 	for job: CoverJob in jobs:
 		var out := job.out
@@ -1064,11 +1064,11 @@ func _lay_out(cells: PackedInt32Array) -> CoverLay:
 			continue
 		var bx := w / nb + bx0
 		var bz := w % nb + bx0
-		var a = buckets.get(Vector2i(bx, bz))
+		var a: Variant = buckets.get(Vector2i(bx, bz))
 		if a == null:
 			continue
 		var list := PackedInt32Array()  # its structures standing, as slots, in its order
-		for st in a:
+		for st: Variant in a:
 			if not is_instance_valid(st) or st.gone:
 				continue
 			var reach: float = st.radius + 1.7
@@ -1127,7 +1127,7 @@ func _lay_out(cells: PackedInt32Array) -> CoverLay:
 ## cells round it in cover - its cover parts (high enough to hide behind) with
 ## each one's centre, turn, half size and level, a rubble heap's or a
 ## bunker's footprint, a trench's ends.
-func _add_slot(lay: CoverLay, st) -> void:
+func _add_slot(lay: CoverLay, st: Variant) -> void:
 	lay.slots += 1
 	lay.pos.append(st.position)
 	lay.rad.append(st.radius)
@@ -1146,7 +1146,7 @@ func _add_slot(lay: CoverLay, st) -> void:
 	if k != C_NONE:
 		var b := Basis(Vector3.UP, st.yaw)
 		var heavy: bool = st.skind in HEAVY_KINDS
-		for part in st.parts:
+		for part: Variant in st.parts:
 			if not part.cover:
 				continue
 			var top: float = part.p.y + part.s.y * 0.5
@@ -1192,7 +1192,7 @@ func _refresh_cell(i: int) -> void:
 
 ## _refresh_cell for each of `cells`, in turn (the same, without two calls a cell).
 func refresh_cells(cells: PackedInt32Array) -> void:
-	var nav = world.nav
+	var nav: Variant = world.nav
 	for i in cells:
 		var lvl: int = cov[i] - 1
 		var d: int = cdir[i]
@@ -1458,7 +1458,7 @@ func occupied_count(p: Vector3, radius: float, taken: Array, search: Dictionary)
 func group_spot(p: Vector3, c: Vector3, radius: float, normal := Vector3.ZERO) -> bool:
 	# Wall anchors sit inside padded nav cells; approach from their outward side.
 	var approach := p - normal * 0.8
-	var nav = foot_nav()
+	var nav: Variant = foot_nav()
 	return Defs.flat(p - c).length_squared() <= radius * radius and nav.walkable(approach) and nav._line_free(c, approach, false)
 
 
@@ -1467,7 +1467,7 @@ func group_spot(p: Vector3, c: Vector3, radius: float, normal := Vector3.ZERO) -
 ## from what it does have (FootGrid). An order's preview is drawn there, and
 ## must place the squad as the host will.
 var _foot: FootGrid
-func foot_nav():
+func foot_nav() -> Variant:
 	if world.nav != null:
 		return world.nav
 	if _foot == null:
@@ -1480,7 +1480,7 @@ func foot_nav():
 func slots(c: Vector3, face: Vector3, n: int, wide := false) -> Array:
 	if face.length() < 0.1:
 		face = Vector3.FORWARD
-	var nav = foot_nav()
+	var nav: Variant = foot_nav()
 	c = nav.nearest_walkable(c)
 	if nav.kind_at(c) != Nav.FREE:
 		# A click on a vaultable wall belongs beside it, on the sheltered side.

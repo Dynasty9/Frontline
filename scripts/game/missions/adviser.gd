@@ -110,6 +110,8 @@ func tick() -> void:
 
 # --- where to go ------------------------------------------------------------------------
 
+## The towns to take next, as the objectives the adviser shows: retired once
+## enough are ours, none without a FOB to set out from.
 func _suggest(ti: Dictionary) -> void:
 	if _towns.is_empty():
 		for st: Variant in world.structures:
@@ -119,7 +121,22 @@ func _suggest(ti: Dictionary) -> void:
 	for tn: Variant in _towns:
 		if is_instance_valid(tn) and tn.team == team:
 			held += 1
-	# a suggested town that's ours now is shown done a moment, then makes way
+	_settle_picks()
+	if held >= RETIRE_TOWNS:
+		# Keep valid acknowledgements for their remaining display time,
+		# but retire active suggestions before considering any new ones.
+		for eid: int in _picked.keys():
+			if not _taken.has(eid):
+				_picked.erase(eid)
+	elif not _pick_towns(ti):
+		objs = []
+		return
+	objs = _town_objectives()
+
+
+## A suggested town that's ours now is shown done a moment, then makes way;
+## one gone, or lost again, stops being shown done.
+func _settle_picks() -> void:
 	for eid: int in _picked.keys():
 		var tn: Variant = world.entities.get(int(eid))
 		if tn == null or not is_instance_valid(tn):
@@ -135,54 +152,54 @@ func _suggest(ti: Dictionary) -> void:
 		if world.time - float(_taken[eid]) > 8.0:
 			_taken.erase(eid)
 			_picked.erase(eid)
-	if held >= RETIRE_TOWNS:
-		# Keep valid acknowledgements for their remaining display time,
-		# but retire active suggestions before considering any new ones.
-		for eid: int in _picked.keys():
-			if not _taken.has(eid):
-				_picked.erase(eid)
-	else:
-		# from home: the middle of our FOBs (where the force comes from)
-		var home := Vector3.ZERO
-		var nf := 0
-		for f: Array in ti.get("fobs", []):
-			var fe: Variant = world.entities.get(int(f[0]))
-			if fe != null and is_instance_valid(fe):
-				home += fe.position
-				nf += 1
-		if nf == 0:
-			objs = []
-			return
-		home /= float(nf)
-		# the nearest towns not ours: nobody's first, then the enemy's
-		var cands := []
-		for tn: Variant in _towns:
-			if not is_instance_valid(tn) or tn.team == team or _picked.has(tn.eid):
-				continue
-			var dd := Defs.flat(tn.position - home).length() + (0.0 if tn.team < 0 else 250.0)
-			cands.append([dd, tn])
-		cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-		var used := {}
-		for eid: int in _picked:
-			used[String(_picked[eid])] = true
-		for c: Array in cands:
-			if _picked.size() >= 2:
-				break
-			var letter := "A" if not used.has("A") else "B"
-			used[letter] = true
-			_picked[c[1].eid] = letter
-			world.stat("adviser_suggest")
+
+
+## Up to two towns to take, lettered A and B: the nearest not ours to the
+## middle of our FOBs (where the force comes from), nobody's before the
+## enemy's. False if we have no FOB to measure from.
+func _pick_towns(ti: Dictionary) -> bool:
+	var home := Vector3.ZERO
+	var nf := 0
+	for f: Array in ti.get("fobs", []):
+		var fe: Variant = world.entities.get(int(f[0]))
+		if fe != null and is_instance_valid(fe):
+			home += fe.position
+			nf += 1
+	if nf == 0:
+		return false
+	home /= float(nf)
+	var cands := []
+	for tn: Variant in _towns:
+		if not is_instance_valid(tn) or tn.team == team or _picked.has(tn.eid):
+			continue
+		var dd := Defs.flat(tn.position - home).length() + (0.0 if tn.team < 0 else 250.0)
+		cands.append([dd, tn])
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var used := {}
+	for eid: int in _picked:
+		used[String(_picked[eid])] = true
+	for c: Array in cands:
+		if _picked.size() >= 2:
+			break
+		var letter := "A" if not used.has("A") else "B"
+		used[letter] = true
+		_picked[c[1].eid] = letter
+		world.stat("adviser_suggest")
+	return true
+
+
+## The picked towns as objectives, in letter order: "take the town of X" (also
+## once it's taken), or "take X from the enemy" while they hold it.
+func _town_objectives() -> Array:
 	var out := []
 	for eid: int in _picked:
 		var tn: Structure = world.entities[eid]
 		var what := "town" if tn.variant == 1 else "village"
 		var text := ("Take the %s of %s" % [what, tn.sname]) if tn.team < 0 or _taken.has(eid) else ("Take %s from the enemy" % tn.sname)
-		if _taken.has(eid):
-			text = "Take the %s of %s" % [what, tn.sname]
 		var st := MissionDirector.DONE if _taken.has(eid) else MissionDirector.ACTIVE
 		out.append([String(_picked[eid]), text, st, "clear", tn.position, 40.0, "", true])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return String(a[0]) < String(b[0]))
-	objs = out
+	return out
 
 
 # --- what to build ----------------------------------------------------------------------

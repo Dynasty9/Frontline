@@ -85,7 +85,7 @@ func _ready() -> void:
 		_slider(vb, "blur", "Blur", 0.0, 1.0, 0.05)
 	_section(vb, "Light")
 	var names := []
-	for m in PhotoMode.MOODS:
+	for m: Variant in PhotoMode.MOODS:
 		var i := SettingsPanel.MOODS.find(m)
 		names.append(SettingsPanel.MOOD_NAMES[i] if i >= 0 else String(m).capitalize())
 	_option(vb, "mood", "Time of day", names)
@@ -226,7 +226,7 @@ func _option(parent: Control, key: String, text: String, items: Array) -> void:
 	var hb := _row(parent, key, text)
 	var ob := OptionButton.new()
 	ob.focus_mode = Control.FOCUS_NONE
-	for it in items:
+	for it: Variant in items:
 		ob.add_item(String(it))
 	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ob.custom_minimum_size = Vector2(0, 26)
@@ -255,7 +255,7 @@ func _lens_row() -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", -1)
 	var looks := UiSeg.boxes(9.0)
-	for it in LENS:
+	for it: Variant in LENS:
 		var b := UiSeg.button(String(it[1]), looks)
 		b.tooltip_text = String(it[2])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -277,7 +277,7 @@ func _keys() -> GridContainer:
 	g.add_theme_constant_override("v_separation", 2)
 	var move := " ".join(PackedStringArray([Keys.label("cam_up"), Keys.label("cam_left"), Keys.label("cam_down"), Keys.label("cam_right")]))
 	var n := 0
-	for kv in [
+	for kv: Variant in [
 		[move, "Move"],
 		[_pair("photo_rise", "photo_sink"), "Up · down"],
 		[_pair("photo_roll_left", "photo_roll_right"), "Roll"],
@@ -306,7 +306,7 @@ func _keys() -> GridContainer:
 
 func _pair(a: String, b: String, extra := "") -> String:
 	var parts := PackedStringArray()
-	for s in [Keys.label(a), Keys.label(b) if b != "" else "", extra]:
+	for s: Variant in [Keys.label(a), Keys.label(b) if b != "" else "", extra]:
 		if s != "":
 			parts.append(s)
 	return " / ".join(parts)
@@ -343,7 +343,7 @@ static func figure(key: String, v: float) -> String:
 
 func _sync() -> void:
 	_syncing = true
-	for key in _rows:
+	for key: Variant in _rows:
 		var c: Control = _rows[key][0]
 		var v: Variant = photo.get(key)
 		if c is UiSteps:

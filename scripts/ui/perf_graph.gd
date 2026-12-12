@@ -51,7 +51,7 @@ func _draw() -> void:
 	draw_rect(g, Color(0, 0, 0, 0.35))
 	# the scale: the smallest that holds most frames, so a spike stands out rather than flattening the rest
 	var gmax: float = SCALES[SCALES.size() - 1]
-	for s in SCALES:
+	for s: Variant in SCALES:
 		if s >= maxf(p.median_ms * 2.2, 20.0):
 			gmax = s
 			break
@@ -102,12 +102,12 @@ func _draw() -> void:
 		draw_multiline(_s3, COLS[3], cw + 0.35)
 	if p.measuring and n > 1:
 		draw_polyline(_gpu, GPU_COL, 1.2)
-	for x in clipped:
+	for x: Variant in clipped:
 		draw_rect(Rect2(x - cw, g.position.y, cw * 2.0, 3.0), HITCH_COL)
 	UiKit.text(self, Vector2(12, 20), "FRAMES", 13, UiKit.ACCENT, 600)
 	UiKit.text(self, Vector2(74, 20), "the last %.0f s, newest on the right" % (span / 1000.0), 12, UiKit.DIM)
 	# the stutters
-	for h in p.hitches:
+	for h: Variant in p.hitches:
 		var back: int = p.frames - 1 - int(h.n)
 		if back < n:
 			var hx := g.end.x - (back + 0.5) * cw

@@ -149,7 +149,7 @@ func _run() -> void:
 	inp.cancel_modes()
 	Input.parse_input_event(_key(KEY_QUOTELEFT | KEY_MASK_SHIFT))
 	Input.parse_input_event(_key(KEY_QUOTELEFT | KEY_MASK_SHIFT, false))
-	await _until(func(): return con.is_open)
+	await _until(func() -> Variant: return con.is_open)
 	_check("~ opens the console", con.is_open and Keys.console_open)
 	con._set_line("")
 	_check("empty prompt lists every command", con._suggest.options.size() == con.cmds.names().size())
@@ -271,7 +271,7 @@ func _run() -> void:
 	_check("and leaves the battle's menu shut", not world.hud.menu_panel.visible)
 	Input.parse_input_event(_key(KEY_QUOTELEFT))
 	Input.parse_input_event(_key(KEY_QUOTELEFT, false))
-	await _until(func(): return con.is_open)
+	await _until(func() -> Variant: return con.is_open)
 	Input.parse_input_event(_key(KEY_QUOTELEFT))
 	Input.parse_input_event(_key(KEY_QUOTELEFT, false))
 	await _until(func() -> bool: return not con.is_open)
@@ -301,7 +301,7 @@ func _run() -> void:
 	cp._search.text = "smoke"
 	cp._filter()
 	var shown := 0
-	for id in cp._rows:
+	for id: Variant in cp._rows:
 		if (cp._rows[id].row as Control).visible:
 			shown += 1
 	_check("search finds the action", shown >= 1 and (cp._rows["smoke"].row as Control).visible and not (cp._rows["hold"].row as Control).visible, "%d shown" % shown)

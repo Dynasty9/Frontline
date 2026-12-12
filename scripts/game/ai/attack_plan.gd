@@ -46,11 +46,11 @@ var _tick_t := -1.0
 var _smoked := false
 
 
-static func make(w, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
+static func make(w: Variant, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
 	if OS.has_environment("FL_NO_PLAN"):
 		return null
 	var live := []
-	for sq in sqs:
+	for sq: Variant in sqs:
 		if sq.alive_members().size() > 0:
 			live.append(sq)
 	if live.is_empty():
@@ -60,14 +60,14 @@ static func make(w, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
 	p.team = live[0].team
 	p.objective = obj
 	var c := Vector3.ZERO
-	for sq in live:
+	for sq: Variant in live:
 		c += sq.centroid()
 	c /= live.size()
 	var d := Defs.flat(obj - c)
 	p.axis = d.normalized() if d.length() > 1.0 else (face if face.length() > 0.1 else Vector3.FORWARD)
 	if live.size() >= 2:
 		# the squad with the most firepower (or the one nearest the axis) is the base of fire
-		var best = live[0]
+		var best: Variant = live[0]
 		var bs := -1e9
 		for sq in live:
 			var sc := 0.0
@@ -89,7 +89,7 @@ static func make(w, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
 		_split_fire_teams(sq)
 		p.support.append({"sq": sq, "team": 0})
 		p.assault.append({"sq": sq, "team": 1})
-	for e in p.support + p.assault:
+	for e: Variant in p.support + p.assault:
 		e.sq.plan = p
 	p._start_n = p._members(p.assault).size()
 	p._choose_ground(c)
@@ -98,9 +98,9 @@ static func make(w, sqs: Array, obj: Vector3, face: Vector3) -> AttackPlan:
 
 ## Alpha: the automatic weapons and half the riflemen (the base of fire).
 ## Bravo: the leader and the rest (the assault). Medics and AT go with Bravo.
-static func _split_fire_teams(sq) -> void:
+static func _split_fire_teams(sq: Variant) -> void:
 	var alive: Array = sq.alive_members()
-	var ld = sq.get_leader()
+	var ld: Variant = sq.get_leader()
 	var a := []
 	var b := []
 	for m in alive:
@@ -108,25 +108,25 @@ static func _split_fire_teams(sq) -> void:
 			a.append(m)
 		elif m == ld or m.utype in ["medic", "r_medic", "at_soldier", "rpg"]:
 			b.append(m)
-	for m in alive:
+	for m: Variant in alive:
 		if m in a or m in b:
 			continue
 		if a.size() <= b.size():
 			a.append(m)
 		else:
 			b.append(m)
-	for m in a:
+	for m: Variant in a:
 		m.fteam = 0
-	for m in b:
+	for m: Variant in b:
 		m.fteam = 1
 
 
 func _members(elems: Array) -> Array:
 	var out := []
-	for e in elems:
+	for e: Variant in elems:
 		if e.sq.plan != self:
 			continue
-		for m in e.sq.alive_members():
+		for m: Variant in e.sq.alive_members():
 			if m.detached or not m.can_take_orders() and m.task != "":
 				continue
 			if int(e.team) >= 0 and m.fteam != int(e.team):
@@ -139,7 +139,7 @@ func _centroid(ms: Array) -> Vector3:
 	if ms.is_empty():
 		return objective
 	var c := Vector3.ZERO
-	for m in ms:
+	for m: Variant in ms:
 		c += m.position
 	return c / ms.size()
 
@@ -169,8 +169,8 @@ func _choose_ground(start: Vector3) -> void:
 			sc += 2.0
 		sc += float(world.terrain.cover_vs(mid, objective))
 		# keep away from where we know the enemy is shooting from
-		for e in support + assault:
-			for k in e.sq.known.values():
+		for e: Variant in support + assault:
+			for k: Variant in e.sq.known.values():
 				var kp: Vector3 = k.pos
 				if Defs.flat(kp - objective).length() < 50.0:
 					sc -= 8.0 / maxf(4.0, Defs.flat(kp - cand).length()) * 4.0
@@ -210,14 +210,14 @@ func _choose_ground(start: Vector3) -> void:
 
 func _fire_target() -> Vector3:
 	var pts := []
-	for e in support + assault:
-		for k in e.sq.known.values():
+	for e: Variant in support + assault:
+		for k: Variant in e.sq.known.values():
 			if Defs.flat((k.pos as Vector3) - objective).length() < 45.0 and world.time - float(k.t) < 30.0:
 				pts.append(k.pos)
 	if pts.is_empty():
 		return objective + Vector3(0, 0.5, 0)
 	var c := Vector3.ZERO
-	for p in pts:
+	for p: Variant in pts:
 		c += p
 	return c / pts.size()
 
@@ -227,10 +227,10 @@ func _place(ms: Array, at: Vector3, face: Vector3, mode: int, wide := true) -> v
 		return
 	var slots: Array = world.terrain.slots(at, face, ms.size(), wide)
 	var free := []
-	for sl in slots:
+	for sl: Variant in slots:
 		var fp: bool = sl.size() > 2 and not (sl[2] as Dictionary).is_empty()
 		free.append(sl[0] if fp else world.nav.nearest_walkable(sl[0]))
-	for m in ms:
+	for m: Variant in ms:
 		var bi := 0
 		var bd := 1e9
 		for i in free.size():
@@ -247,7 +247,7 @@ func _arrived(ms: Array, frac := 0.6) -> bool:
 	if ms.is_empty():
 		return true
 	var n := 0
-	for m in ms:
+	for m: Variant in ms:
 		if not (m.goal_kind == MoveGoal.SLOT and m.is_moving()):
 			n += 1
 	return n >= ceili(ms.size() * frac)
@@ -257,15 +257,15 @@ func _say(key: String, ms: Array, lines: Array) -> void:
 	if _said.has(key) or ms.is_empty():
 		return
 	_said[key] = true
-	var who = ms[0]
-	for m in ms:
+	var who: Variant = ms[0]
+	for m: Variant in ms:
 		if (m.flags & Soldier.F_LEADER) != 0:
 			who = m
 	who.say(lines[world.rng.randi() % lines.size()], true)
 
 
 func _contact() -> bool:
-	for e in support + assault:
+	for e: Variant in support + assault:
 		if e.sq.in_combat():
 			return true
 	return false
@@ -286,101 +286,130 @@ func tick() -> void:
 	fire_at = _fire_target()
 	match phase:
 		"plan":
-			if phase_t == 0.0:
-				phase_t = t
-				var lr := "right" if side > 0.0 else "left"
-				var whole: bool = int(support[0].team) < 0
-				_say("plan", sup + asl, [
-					("%s, base of fire on the objective! %s, with me, we go %s!" % [_name(support), _name(assault), lr]) if whole else ("Alpha, base of fire! Bravo on me, we flank %s!" % lr),
-					"Listen up: guns set up there and fix them, the rest of us hook round the %s!" % lr,
-					"Support by fire from that position. Assault team, %s flank, on me!" % lr])
-				for m in sup + asl:
-					m.stop_moving()
-			elif t - phase_t > 2.0:
-				# outnumbered: an attack would be suicide - fix them from cover and wait for help
-				var foes := _known_defenders()
-				if foes > 0 and (sup.size() + asl.size()) < foes * 1.4:
-					_set_phase("fix")
-					_say("fix", sup + asl, ["Too many of them! We hold here and fix them, need support!", "They outnumber us! Go firm, keep them pinned!", "Can't take that alone. Base of fire, everyone, call it in!", "Way too many! Go firm and call for help!", "We can't push that! Fix them where they are!", "Outgunned! Hold, suppress, get us support!", "Not with what we've got! Base of fire, call it up!"])
-					_place(sup + asl, _centroid(sup + asl), axis, 1 if _contact() else 0, true)
-					return
-				_set_phase("move")
-				var mode := 1 if _contact() else 0
-				_place(sup, sbf, Defs.flat(fire_at - sbf).normalized(), mode, true)
-				_place(asl, ap, Defs.flat(objective - ap).normalized(), 0, true)
+			_tick_plan(sup, asl, t)
 		"move":
-			# now we can see what we're up against
-			var foes3 := _known_defenders()
-			if foes3 > 0 and (sup.size() + asl.size()) < foes3 * 1.2 and not _said.has("fix"):
-				_set_phase("fix")
-				_say("fix", sup + asl, ["Too many of them! Go firm, keep them pinned!", "Contact, too many! Base of fire, everyone!", "Can't take that alone. Hold and suppress!", "Outnumbered! Hold here, pour it on!", "Can't push that! Keep them busy!", "Too strong! Pin them, stay put!", "Hold! Fire on them, nobody moves!"])
-				_place(sup + asl, _centroid(sup + asl), axis, 2, true)
-				return
-			if not support_set and (_arrived(sup) or t - phase_t > 40.0):
-				support_set = true
-				_say("set", sup, ["Base of fire set!", "Guns up! Firing!", "Alpha set, engaging!", "Set! Suppressing!", "Support's set, firing!", "Guns in, putting rounds down!", "We're set! Keep your heads down, Bravo!", "Fire base up!", "Base set! Go when ready!", "Set! Rounds on target!"])
-			if support_set:
-				_suppress(sup, fire_at)
-			if support_set and (_arrived(asl) or t - phase_t > 50.0):
-				_set_phase("assault")
-				_rush_t = 0.0
-				_say("go", asl, ["Assault! Go, go, go!", "Bravo, move! Covering fire!", "On my mark... move!", "Assault team, move!", "Up! Into them!", "Go! While they're down!", "Move, move, move!", "Bravo, assault!", "Get in there, go!", "Now! Assault!"])
+			_tick_move(sup, asl, t)
 		"assault":
-			var ac := _centroid(asl)
-			var to_obj := Defs.flat(objective - ac).length()
-			# support shifts its fire beyond the objective as the assault closes, then lifts
-			if to_obj > 24.0:
-				_suppress(sup, fire_at)
-			elif to_obj > 11.0:
-				if not shifted:
-					shifted = true
-					_say("shift", sup, ["Shift fire! Shift fire!", "Shifting! Watch the friendlies!", "Lift and shift!", "Shift! Friendlies on the objective!", "Lift fire! Shift left!", "Shifting fire, watch your lanes!", "Fire off the objective - shift!", "Cease on the objective! Shift!"])
-				_suppress(sup, objective + Defs.flat(objective - ac).normalized() * 18.0 - axis.cross(Vector3.UP) * side * 8.0)
-			# cut up or pinned: back to the assault position, fight from there
-			var supp := 0.0
-			for m in asl:
-				supp += m.supp_value()
-			supp /= maxf(1.0, asl.size())
-			_pinned_t = _pinned_t + 0.5 if supp > 70.0 else 0.0
-			if asl.size() * 10 < _start_n * 4 or _pinned_t > 10.0:
-				_set_phase("fallback")
-				_say("fallback", asl, ["Fall back to the assault position!", "Too hot! Back, back!", "Pull back! Regroup!", "Back to the start line!", "Get out, pull back!", "Fall back! Regroup on me!", "Too much! Back to cover!", "Retreat to the assault position, move!", "Back, back, back!"])
-				_place(asl, ap, Defs.flat(objective - ap).normalized(), 2, true)
-				return
-			if to_obj < 7.0 or (to_obj < 20.0 and _enemy_near_objective() == 0):
-				_clear_t += 0.5
-				if _clear_t > 2.0 or to_obj < 7.0:
-					_finish(true)
-					return
-			else:
-				_clear_t = 0.0
-			_rushes(asl, to_obj)
+			_tick_assault(sup, asl)
 		"fix":
-			_suppress(sup + asl, fire_at)
-			# reinforced, or they've been whittled down: go
-			var foes2 := _known_defenders()
-			if foes2 == 0 or (sup.size() + asl.size()) >= foes2 * 1.4:
-				_said.erase("plan")
-				_set_phase("plan")
-				phase_t = 0.0
-			elif t - phase_t > 120.0:
-				_finish(false)
+			_tick_fix(sup, asl, t)
 		"fallback":
-			_suppress(sup, fire_at)
-			_suppress(asl, fire_at)
-			if t - phase_t > 20.0:
-				var supp2 := 0.0
-				for m in asl:
-					supp2 += m.supp_value()
-				supp2 /= maxf(1.0, asl.size())
-				if supp2 < 40.0 and asl.size() * 10 >= _start_n * 4:
-					_set_phase("assault")
-					shifted = false
-					_said.erase("shift")
-					_say("again", asl, ["Again! Move!", "Second try, go!", "They're down, go now!", "Go again! Now!", "One more time, go!", "Up and at them!", "Again! While they reload!", "Second push, move!", "Now's our chance! Go!"])
-				elif t - phase_t > 60.0:
-					_finish(false)
+			_tick_fallback(sup, asl, t)
 
+
+## Planning: the leader gives his orders, then (unless they're outnumbered,
+## when they go firm and fix the enemy instead) both teams move off.
+func _tick_plan(sup: Array, asl: Array, t: float) -> void:
+	if phase_t == 0.0:
+		phase_t = t
+		var lr := "right" if side > 0.0 else "left"
+		var whole: bool = int(support[0].team) < 0
+		_say("plan", sup + asl, [
+			("%s, base of fire on the objective! %s, with me, we go %s!" % [_name(support), _name(assault), lr]) if whole else ("Alpha, base of fire! Bravo on me, we flank %s!" % lr),
+			"Listen up: guns set up there and fix them, the rest of us hook round the %s!" % lr,
+			"Support by fire from that position. Assault team, %s flank, on me!" % lr])
+		for m: Variant in sup + asl:
+			m.stop_moving()
+	elif t - phase_t > 2.0:
+		# outnumbered: an attack would be suicide - fix them from cover and wait for help
+		var foes := _known_defenders()
+		if foes > 0 and (sup.size() + asl.size()) < foes * 1.4:
+			_set_phase("fix")
+			_say("fix", sup + asl, ["Too many of them! We hold here and fix them, need support!", "They outnumber us! Go firm, keep them pinned!", "Can't take that alone. Base of fire, everyone, call it in!", "Way too many! Go firm and call for help!", "We can't push that! Fix them where they are!", "Outgunned! Hold, suppress, get us support!", "Not with what we've got! Base of fire, call it up!"])
+			_place(sup + asl, _centroid(sup + asl), axis, 1 if _contact() else 0, true)
+			return
+		_set_phase("move")
+		var mode := 1 if _contact() else 0
+		_place(sup, sbf, Defs.flat(fire_at - sbf).normalized(), mode, true)
+		_place(asl, ap, Defs.flat(objective - ap).normalized(), 0, true)
+
+
+## Moving up: the base of fire sets and opens up, and the assault team goes
+## once it's at its start point (or has taken too long).
+func _tick_move(sup: Array, asl: Array, t: float) -> void:
+	# now we can see what we're up against
+	var foes3 := _known_defenders()
+	if foes3 > 0 and (sup.size() + asl.size()) < foes3 * 1.2 and not _said.has("fix"):
+		_set_phase("fix")
+		_say("fix", sup + asl, ["Too many of them! Go firm, keep them pinned!", "Contact, too many! Base of fire, everyone!", "Can't take that alone. Hold and suppress!", "Outnumbered! Hold here, pour it on!", "Can't push that! Keep them busy!", "Too strong! Pin them, stay put!", "Hold! Fire on them, nobody moves!"])
+		_place(sup + asl, _centroid(sup + asl), axis, 2, true)
+		return
+	if not support_set and (_arrived(sup) or t - phase_t > 40.0):
+		support_set = true
+		_say("set", sup, ["Base of fire set!", "Guns up! Firing!", "Alpha set, engaging!", "Set! Suppressing!", "Support's set, firing!", "Guns in, putting rounds down!", "We're set! Keep your heads down, Bravo!", "Fire base up!", "Base set! Go when ready!", "Set! Rounds on target!"])
+	if support_set:
+		_suppress(sup, fire_at)
+	if support_set and (_arrived(asl) or t - phase_t > 50.0):
+		_set_phase("assault")
+		_rush_t = 0.0
+		_say("go", asl, ["Assault! Go, go, go!", "Bravo, move! Covering fire!", "On my mark... move!", "Assault team, move!", "Up! Into them!", "Go! While they're down!", "Move, move, move!", "Bravo, assault!", "Get in there, go!", "Now! Assault!"])
+
+
+## The assault: the base of fire shifts and lifts as the assault team closes,
+## which falls back if it's cut up or pinned and takes the objective once it's clear.
+func _tick_assault(sup: Array, asl: Array) -> void:
+	var ac := _centroid(asl)
+	var to_obj := Defs.flat(objective - ac).length()
+	# support shifts its fire beyond the objective as the assault closes, then lifts
+	if to_obj > 24.0:
+		_suppress(sup, fire_at)
+	elif to_obj > 11.0:
+		if not shifted:
+			shifted = true
+			_say("shift", sup, ["Shift fire! Shift fire!", "Shifting! Watch the friendlies!", "Lift and shift!", "Shift! Friendlies on the objective!", "Lift fire! Shift left!", "Shifting fire, watch your lanes!", "Fire off the objective - shift!", "Cease on the objective! Shift!"])
+		_suppress(sup, objective + Defs.flat(objective - ac).normalized() * 18.0 - axis.cross(Vector3.UP) * side * 8.0)
+	# cut up or pinned: back to the assault position, fight from there
+	var supp := 0.0
+	for m: Variant in asl:
+		supp += m.supp_value()
+	supp /= maxf(1.0, asl.size())
+	_pinned_t = _pinned_t + 0.5 if supp > 70.0 else 0.0
+	if asl.size() * 10 < _start_n * 4 or _pinned_t > 10.0:
+		_set_phase("fallback")
+		_say("fallback", asl, ["Fall back to the assault position!", "Too hot! Back, back!", "Pull back! Regroup!", "Back to the start line!", "Get out, pull back!", "Fall back! Regroup on me!", "Too much! Back to cover!", "Retreat to the assault position, move!", "Back, back, back!"])
+		_place(asl, ap, Defs.flat(objective - ap).normalized(), 2, true)
+		return
+	if to_obj < 7.0 or (to_obj < 20.0 and _enemy_near_objective() == 0):
+		_clear_t += 0.5
+		if _clear_t > 2.0 or to_obj < 7.0:
+			_finish(true)
+			return
+	else:
+		_clear_t = 0.0
+	_rushes(asl, to_obj)
+
+
+## Too few to attack: fix the enemy from cover, and plan again once
+## reinforced or once they've been whittled down.
+func _tick_fix(sup: Array, asl: Array, t: float) -> void:
+	_suppress(sup + asl, fire_at)
+	# reinforced, or they've been whittled down: go
+	var foes2 := _known_defenders()
+	if foes2 == 0 or (sup.size() + asl.size()) >= foes2 * 1.4:
+		_said.erase("plan")
+		_set_phase("plan")
+		phase_t = 0.0
+	elif t - phase_t > 120.0:
+		_finish(false)
+
+
+## Fallen back to the assault position: go again once the fire slackens,
+## or give it up.
+func _tick_fallback(sup: Array, asl: Array, t: float) -> void:
+	_suppress(sup, fire_at)
+	_suppress(asl, fire_at)
+	if t - phase_t > 20.0:
+		var supp2 := 0.0
+		for m: Variant in asl:
+			supp2 += m.supp_value()
+		supp2 /= maxf(1.0, asl.size())
+		if supp2 < 40.0 and asl.size() * 10 >= _start_n * 4:
+			_set_phase("assault")
+			shifted = false
+			_said.erase("shift")
+			_say("again", asl, ["Again! Move!", "Second try, go!", "They're down, go now!", "Go again! Now!", "One more time, go!", "Up and at them!", "Again! While they reload!", "Second push, move!", "Now's our chance! Go!"])
+		elif t - phase_t > 60.0:
+			_finish(false)
 
 func _set_phase(p: String) -> void:
 	phase = p
@@ -395,7 +424,7 @@ func _set_phase(p: String) -> void:
 
 
 func _suppress(ms: Array, at: Vector3) -> void:
-	for m in ms:
+	for m: Variant in ms:
 		m.cf_until = world.time + 1.5
 		m.cf_pos = at
 
@@ -403,8 +432,8 @@ func _suppress(ms: Array, at: Vector3) -> void:
 ## How many enemies we know are holding the objective.
 func _known_defenders() -> int:
 	var seen := {}
-	for e in support + assault:
-		for id in e.sq.known:
+	for e: Variant in support + assault:
+		for id: Variant in e.sq.known:
 			var k: Dictionary = e.sq.known[id]
 			if Defs.flat((k.pos as Vector3) - objective).length() < 30.0 and world.time - float(k.t) < 25.0 and k.e is Soldier and not k.e.gone and k.e.life == Soldier.Life.ALIVE:
 				seen[id] = true
@@ -413,7 +442,7 @@ func _known_defenders() -> int:
 
 func _enemy_near_objective() -> int:
 	var n := 0
-	for s in world.soldiers_near(objective, 18.0):
+	for s: Variant in world.soldiers_near(objective, 18.0):
 		if s.team != team and s.team >= 0 and s.life == Soldier.Life.ALIVE:
 			n += 1
 	return n
@@ -442,7 +471,7 @@ func _rushes(asl: Array, to_obj: float) -> void:
 	var dir := Defs.flat(objective - mc).normalized()
 	# open ground ahead and they're shooting: smoke first
 	if not _smoked and to_obj > 22.0 and _enemy_near_objective() > 0:
-		for m in asl:
+		for m: Variant in asl:
 			if m.smokes > 0:
 				_smoked = true
 				var sp := ac_pos(asl).lerp(objective, 0.45)
@@ -451,12 +480,12 @@ func _rushes(asl: Array, to_obj: float) -> void:
 				_rush_t = t + 3.0
 				return
 	_place(mover, mc + dir * leg, dir, 2, false)
-	for m in mover:
+	for m: Variant in mover:
 		m.cf_until = 0.0
 	_rush_t = t + 6.0
 	# last bound: grenades first
 	if to_obj < 26.0:
-		for m in mover:
+		for m: Variant in mover:
 			if m.frags > 0 and _enemy_near_objective() > 0:
 				m.cmd_throw(objective + Vector3(world.rng.randf_range(-4, 4), 0, world.rng.randf_range(-4, 4)), "frag")
 				break
@@ -476,27 +505,27 @@ func _finish(won: bool) -> void:
 	if OS.has_environment("FL_DEBUG_PLAN"):
 		print("PLAN t=%.1f %s %s" % [world.time, _name(support + assault), "WON" if won else "FAILED"])
 	var sqs := []
-	for e in support + assault:
+	for e: Variant in support + assault:
 		if not e.sq in sqs and e.sq.plan == self:
 			sqs.append(e.sq)
-	for sq in sqs:
+	for sq: Variant in sqs:
 		sq.plan = null
 	if won:
 		_say("won", _members(assault) + _members(support), ["Objective secure! Consolidate!", "Clear! Set up security, three-sixty!", "We've got it! Dig in!", "It's ours! Dig in!", "Objective taken! Security out!", "We hold it! Reload, redistribute!", "Clear! Watch for the counterattack!", "Got it! Set up a perimeter!", "Taken! Ammo and casualty count!"])
 		var i := 0
 		var lat := axis.cross(Vector3.UP)
-		for sq in sqs:
+		for sq: Variant in sqs:
 			sq.order_defend(objective + lat * (i - (sqs.size() - 1) * 0.5) * 12.0, axis)
 			i += 1
 	else:
-		for sq in sqs:
+		for sq: Variant in sqs:
 			sq.order_defend(sq.centroid(), axis)
 
 
 ## A fresh squad sent to help: it joins the assault and moves up to the men
 ## already in contact. With the odds evened the plan re-forms and goes in.
-func join(sq) -> void:
-	for e in support + assault:
+func join(sq: Variant) -> void:
+	for e: Variant in support + assault:
 		if e.sq == sq:
 			return
 	sq.order_assault(objective, axis, false)

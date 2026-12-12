@@ -41,7 +41,7 @@ static func structure_sight(st: Structure) -> float:
 ## gets each eye's share of its sight that's left in the dark, in step with the
 ## eyes (Defs.NIGHT_SIGHT: men and posts, vehicles by their thermal sights;
 ## drones, aircraft and their photographs see by their sensors).
-static func observers(w: World, team: int, marks: Array = [], structures = null, night = null) -> PackedVector4Array:
+static func observers(w: World, team: int, marks: Array = [], structures: Variant = null, night: Variant = null) -> PackedVector4Array:
 	var out := PackedVector4Array()
 	var men: float = Defs.NIGHT_SIGHT[clampi(team, 0, 1)]
 	for s in w.soldiers:
@@ -67,7 +67,7 @@ static func observers(w: World, team: int, marks: Array = [], structures = null,
 			out.append(Vector4(v.position.x, v.position.y + 2.0, v.position.z, float(v.vdef.get("sight", VEHICLE))))
 			if night != null:
 				night.append(share)
-	for st in (w.owned_structures if structures == null else structures):
+	for st: Variant in (w.owned_structures if structures == null else structures):
 		if st.team != team or st.gone or not st.built:
 			continue
 		var r := structure_sight(st)
@@ -76,7 +76,7 @@ static func observers(w: World, team: int, marks: Array = [], structures = null,
 			out.append(Vector4(c.x, c.y + (5.5 if st.skind == StructureKind.WATCHTOWER else 2.0), c.z, r))
 			if night != null:
 				night.append(men)
-	for d in w.drones:
+	for d: Variant in w.drones:
 		if d.team == team and not d.gone:
 			out.append(Vector4(d.position.x, d.position.y, d.position.z, FPV))
 			if night != null:
@@ -89,7 +89,7 @@ static func observers(w: World, team: int, marks: Array = [], structures = null,
 				out.append(Vector4(eye.x, p.position.y, eye.y, eye.z))
 				if night != null:
 					night.append(1.0)
-	for m in marks:
+	for m: Variant in marks:
 		out.append(Vector4(m.x, w.terrain.landform.peak + 100.0, m.y, m.z))
 		if night != null:
 			night.append(1.0)
@@ -149,7 +149,7 @@ static func night_share(w: World, team: int, vehicle := false) -> float:
 	return Defs.NIGHT_SIGHT_VEHICLE if vehicle else float(Defs.NIGHT_SIGHT[clampi(team, 0, 1)])
 
 
-static func eyes(w: World, team: int, marks: Array = [], structures = null) -> PackedVector3Array:
+static func eyes(w: World, team: int, marks: Array = [], structures: Variant = null) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for eye in observers(w, team, marks, structures):
 		out.append(Vector3(eye.x, eye.z, eye.w))

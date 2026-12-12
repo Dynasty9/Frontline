@@ -39,7 +39,7 @@ func _draw() -> void:
 		_hint(mp, ABILITY_LABELS.get(inp.ability, "Grenade"), _grid_at(mp), UiKit.WARN)
 	elif inp.place_drag and not inp.line_items.is_empty():
 		var ok := 0
-		for it in inp.line_items:
+		for it: Variant in inp.line_items:
 			if it[2]:
 				ok += 1
 		_hint(mp, "%d × %s" % [ok, Defs.BUILDINGS[inp.place_kind].name], "%d SUP" % (ok * int(Defs.BUILDINGS[inp.place_kind].cost)), UiKit.GOOD)
@@ -69,7 +69,7 @@ func _bridge_hint(inp: PlayerInput, mp: Vector2) -> void:
 
 ## Company of Heroes style cover pips where each man will end up, a facing
 ## arrow while dragging, and what the ground under the cursor is worth.
-func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
+func _cover_preview(inp: Variant, cam: Camera3D, mp: Vector2) -> void:
 	var cols := [Color(1.0, 0.36, 0.3), Color(0.82, 0.82, 0.8), Color(1.0, 0.8, 0.28), Color(0.42, 0.95, 0.45)]
 	# fighting positions by what they're made of: soft (hides you), medium, hard, fortified
 	var mat_cols := [Color(1.0, 0.8, 0.28), Color(0.74, 0.92, 0.36), Color(0.42, 0.95, 0.45), Color(0.42, 0.95, 0.45)]
@@ -77,7 +77,7 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 	var gp: Vector3 = w.cam.ground_point(inp.rmb_start if inp.rmb else mp)
 	var near_info := {}
 	var near_d := 3.0
-	for sl in inp.preview:
+	for sl: Variant in inp.preview:
 		var p: Vector3 = sl[0] + Vector3(0, 0.12, 0)
 		if cam.is_position_behind(p):
 			continue
@@ -136,7 +136,7 @@ func _cover_preview(inp, cam: Camera3D, mp: Vector2) -> void:
 ## The facing being dragged out: a broad arrow laid flat on the ground from
 ## the spot the order was given, so it reads in perspective as the way the
 ## line will face rather than a cursor trail.
-func _facing_arrow(inp, cam: Camera3D) -> void:
+func _facing_arrow(inp: Variant, cam: Camera3D) -> void:
 	var face: Vector3 = inp.drag_face()
 	if face.length() < 0.1:
 		return
@@ -169,10 +169,10 @@ func _facing_arrow(inp, cam: Camera3D) -> void:
 ## ground, the front plate drawn heavy with a chevron (the way it will face),
 ## the way there as a dashed line whose chevrons point the way the hull will
 ## be moving, and a word on how it gets there.
-func _vehicle_preview(inp, cam: Camera3D) -> void:
+func _vehicle_preview(inp: Variant, cam: Camera3D) -> void:
 	var w := hud.world
 	var col: Color = UiKit.ACCENT
-	for g in inp.veh_preview:
+	for g: Variant in inp.veh_preview:
 		var v: Vehicle = g[0]
 		if not is_instance_valid(v):
 			continue
@@ -263,7 +263,7 @@ func _shield(c: Vector2, col: Color, lvl: int) -> void:
 ## Where the support will land: rings, the strafing strip or the bombing line,
 ## the gunship's orbit, and an arrow for the run-in direction; for a recon
 ## flight, the ground it will see.
-func _support_preview(inp, mp: Vector2) -> void:
+func _support_preview(inp: Variant, mp: Vector2) -> void:
 	var w := hud.world
 	var k: String = inp.ability.get_slice(":", 1)
 	var sd: Dictionary = Defs.SUPPORT.get(k, {})
@@ -373,7 +373,7 @@ func _vehicle_card(v: Vehicle, mp: Vector2) -> void:
 	var d: Dictionary = Defs.VEHICLES.get(v.vkind, {})
 	var role := String(d.get("role", ""))
 	var men := 0
-	for pk in v.pax:
+	for pk: Variant in v.pax:
 		men += int(pk[1]) if pk is Array and pk.size() > 1 else 0
 	var code := _vehicle_code(v)
 	var wd := maxf(maxf(UiKit.caps_w(nm, 14) + UiKit.caps_w(sub, 11) + 40.0, UiKit.caps_w(role, 11) + 24.0), 236.0)
@@ -451,7 +451,7 @@ func _squad_card(sid: int, man: Soldier, at: Vector2) -> void:
 	var alive := 0
 	var hurt := 0
 	var ammo := 0.0
-	for s in mem:
+	for s: Variant in mem:
 		if s.life == Soldier.Life.DOWNED:
 			hurt += 1
 		elif s.life == Soldier.Life.ALIVE or s.life == Soldier.Life.HIDDEN:

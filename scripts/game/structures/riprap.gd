@@ -53,7 +53,7 @@ static func plan(w: WaterMap) -> RipRap:
 
 
 func _index() -> void:
-	for r in water.rivers:
+	for r: Variant in water.rivers:
 		var pts: PackedVector3Array = r.pts
 		for si in pts.size() - 1:
 			_sa.append(pts[si])
@@ -102,7 +102,7 @@ func _add(c: Vector3, r: float, kind: int) -> void:
 ## turn from one to the next is sharpest, and the outer bank lies away from the
 ## middle of the turn.
 func _bends() -> void:
-	for r in water.rivers:
+	for r: Variant in water.rivers:
 		var pts: PackedVector3Array = r.pts
 		var hw: float = float(r.w) * 0.5
 		for i in range(1, pts.size() - 1):
@@ -125,7 +125,7 @@ func _bends() -> void:
 ## Both banks where a ford comes up out of the river.
 func _fords() -> void:
 	for f: Vector3 in water.fords:
-		for r in water.rivers:
+		for r: Variant in water.rivers:
 			var pts: PackedVector3Array = r.pts
 			var hw: float = float(r.w) * 0.5
 			var near := -1
@@ -150,7 +150,7 @@ func _fords() -> void:
 ## bank either side of the deck; and the shore for a stretch either side of a
 ## harbour's quay.
 func _bridges() -> void:
-	for br in water.bridges:
+	for br: Variant in water.bridges:
 		var a: Vector3 = br[0]
 		var b: Vector3 = br[1]
 		var hw: float = float(br[2])
@@ -192,7 +192,7 @@ func into(pi: int, x: float, z: float) -> float:
 		var dx := x - a.x - abx * t
 		var dz := z - a.z - abz * t
 		best = maxf(best, _shw[s] - sqrt(dx * dx + dz * dz))
-	for p in water.ponds:
+	for p: Variant in water.ponds:
 		var c: Vector3 = p.c
 		var pr: float = float(p.r)
 		var ps: float = float(p.s)

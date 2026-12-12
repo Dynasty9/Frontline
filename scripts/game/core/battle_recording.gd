@@ -44,11 +44,11 @@ func _static_state() -> Dictionary:
 		var records2 := []
 		var entities := []
 		for id in range(block * 64, (block + 1) * 64):
-			var e = world.entities.get(id)
+			var e: Variant = world.entities.get(id)
 			if e is Structure and not e.gone:
 				records2.append([id, e.ekind(), e.get_props().duplicate(true)])
 				entities.append(e)
-		static_blocks[block] = {"entities": records2, "snapshots": world._build_snapshot(entities, -1)}
+		static_blocks[block] = {"entities": records2, "snapshots": world.replication.build_snapshot(entities, -1)}
 	dirty_blocks.clear()
 	var records := []
 	var packets := []
@@ -84,12 +84,12 @@ func capture() -> Dictionary:
 	var scenery := _static_state()
 	var records: Array = scenery.entities
 	var entities: Array = []
-	for e in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
+	for e: Variant in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
 		if not e.gone:
 			records.append([e.eid, e.ekind(), e.get_props().duplicate(true)])
 			entities.append(e)
 	var packets: Array = scenery.snapshots
-	packets.append_array(world._build_snapshot(entities, -1))
+	packets.append_array(world.replication.build_snapshot(entities, -1))
 	var result := {"time": world.time, "entities": records, "snapshots": packets,
 		"team": world.team_info.duplicate(true), "mission": world.mission_info.duplicate(true), "winner": world.winner,
 		"report": world.report.duplicate(true), "roads": world.roads.duplicate(true), "mood": world.mood}
@@ -118,10 +118,10 @@ func after_tick() -> void:
 	var include_static := world.time >= static_at
 	if include_static:
 		static_at = world.time + 1.0
-	for e in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
+	for e: Variant in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
 		if not e.gone and (not e.is_static() or include_static):
 			moving.append(e)
-	var packets := world._build_snapshot(moving, -1)
+	var packets := world.replication.build_snapshot(moving, -1)
 	if include_static:
 		packets.append_array(_static_state().snapshots)
 	frames.append({"time": world.time, "spawn": births, "despawn": deaths, "props": props,
@@ -230,7 +230,7 @@ func _upload() -> void:
 			replay_id = String(data.get("id", ""))
 			replay_token = String(data.get("token", ""))
 	if not replay_id.is_empty():
-		var body = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("%d.json" % uploaded)))
+		var body: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("%d.json" % uploaded)))
 		var r: Dictionary = await Online._request(HTTPClient.METHOD_POST, "/replays/%s/chunks" % replay_id, body,
 			PackedStringArray(["Authorization: Bearer " + replay_token]), 30.0, false)
 		if r.get("ok", false):

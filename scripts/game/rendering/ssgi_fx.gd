@@ -118,7 +118,7 @@ class Snap extends CompositorEffect:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and rd != null:
 		var rids: Array[RID] = []
-		for k in _shaders:
+		for k: Variant in _shaders:
 			rids.append(_shaders[k] as RID)
 		rids.append_array([_sampler, _nearest, _ubo, _cam_buf])
 		_free_rids(rd, rids)
@@ -128,7 +128,7 @@ func _setup() -> void:
 	rd = RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	for k in PASSES:
+	for k: Variant in PASSES:
 		if not _compile(k, String(PASSES[k])):
 			return
 	var ss := RDSamplerState.new()
@@ -151,16 +151,8 @@ func _setup() -> void:
 
 
 func _compile(pass_name: String, body: String) -> bool:
-	var src := RDShaderSource.new()
-	src.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-	src.source_compute = HEADER + body
-	var spirv := rd.shader_compile_spirv_from_source(src)
-	if spirv.compile_error_compute != "":
-		push_error("Bounce light %s pass: %s" % [pass_name, spirv.compile_error_compute])
-		return false
-	var sh := rd.shader_create_from_spirv(spirv, "Bounce light " + pass_name)
+	var sh := _compute_shader(rd, HEADER + body, "Bounce light " + pass_name, "Bounce light %s pass" % pass_name)
 	if not sh.is_valid():
-		push_error("Bounce light %s pass: the driver refused the shader" % pass_name)
 		return false
 	_shaders[pass_name] = sh
 	_pipes[pass_name] = rd.compute_pipeline_create(sh)

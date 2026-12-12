@@ -39,7 +39,7 @@ func check_shadow_proxies(w: World, view: StructureView) -> void:
 	assert(shadows.size() == 1 and shadows[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "A merged house casts one shadow")
 	for c: MeshInstance3D in house.get_children():
 		if not c.has_meta(&"shadow_proxy"):
-			assert(c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and Mats.shadow_of(c) == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "The meshes the eye sees cast through the proxy")
+			assert(c.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and ShadowProxies.shadow_of(c) == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "The meshes the eye sees cast through the proxy")
 	var triangles: int = (shadows[0].mesh as ArrayMesh).surface_get_array_len(0)
 	assert(triangles == 3 * 36, "The proxy holds every caster's triangles")
 	Mats.merge_static(house, [], true, true)
@@ -133,7 +133,7 @@ func test_static_structure_batches_preserve_placement_and_restore_originals() ->
 		var tree := wall(w, id, Vector3(id * 2, 12, 20))
 		tree.skind = "tree"
 		tree.model.get_child(0).free()
-		Structure.tree_model(tree.model, id, 0)
+		TreeModels.tree_model(tree.model, id, 0)
 		trees.append(tree)
 		view._queue_draw_batch(tree)
 	view._build_draw_batch(Vector2i.ZERO)

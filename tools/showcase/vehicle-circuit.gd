@@ -283,7 +283,7 @@ func _headland() -> void:
 		tree.position = ORIGIN + p
 		tree.rotation.y = a
 		tree.scale *= 0.63 + 0.24 * sin(a)
-		Structure.tree_model(tree, i + 27, 2)
+		TreeModels.tree_model(tree, i + 27, 2)
 
 ## Stage the background along the actual route so traffic passes behind the subject between cuts.
 func _stage_traffic() -> void:
