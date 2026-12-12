@@ -10,6 +10,7 @@ so at real speed both builds measure the same stretch of the battle.)
     python tools/perf_ab.py --base origin/main
     python tools/perf_ab.py --base origin/main --mode combat --rounds 7
     python tools/perf_ab.py --base /path/to/other/checkout --system soldiers --system squads
+    python tools/perf_ab.py --base /path/to/old/checkout --base-godot /path/to/old/godot   (an engine upgrade)
 
 --base is a git ref (checked out once into <temp>/frontline_perf_ab/<commit>, with this
 checkout's native library copied in) or the path of another checkout. The
@@ -72,6 +73,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base", required=True, help="git ref or checkout path to compare against")
     p.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
+    p.add_argument("--base-godot", help="run the base build on this Godot instead (to measure an engine upgrade)")
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--mode", choices=["idle", "march", "combat"], default="idle")
     p.add_argument("--units", type=int, default=480)
@@ -84,15 +86,16 @@ def main() -> None:
     p.add_argument("extra", nargs="*", help="after --: more arguments for the game")
     a = p.parse_args()
     base = base_checkout(a.base)
-    for tree in (base, ROOT):
-        subprocess.run([a.godot, "--headless", "--path", str(tree), "--import"], capture_output=True, timeout=1800)
+    godot = {"base": a.base_godot or a.godot, "this": a.godot}
+    for name, tree in (("base", base), ("this", ROOT)):
+        subprocess.run([godot[name], "--headless", "--path", str(tree), "--import"], capture_output=True, timeout=1800)
     systems = a.system or ["soldiers", "tick total", "tick p50"]
     res = {"base": [], "this": []}
     for r in range(a.rounds):
         # alternate who goes first, so a drift in the machine falls on both alike
         order = [("base", base), ("this", ROOT)] if r % 2 == 0 else [("this", ROOT), ("base", base)]
         for name, tree in order:
-            res[name].append(run(a.godot, tree, a, a.extra))
+            res[name].append(run(godot[name], tree, a, a.extra))
         print(f"round {r + 1}/{a.rounds}: " + "  ".join(
             f"{s} {res['base'][-1].get(s, 0):.2f} -> {res['this'][-1].get(s, 0):.2f}" for s in systems), flush=True)
     print(f"\n{a.mode}, {a.units} men, {a.rounds} rounds (ms per tick; median ± typical deviation)")
