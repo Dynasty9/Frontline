@@ -68,7 +68,7 @@ def work_dir(arg: str | None) -> Path:
 def find_godot(arg: str | None) -> str:
     g = arg or os.environ.get("GODOT") or shutil.which("godot") or shutil.which("godot4")
     if not g or not Path(g).exists() and not shutil.which(g):
-        sys.exit("No Godot: pass --godot PATH or set GODOT to the Godot 4.7 editor binary.")
+        sys.exit("No Godot: pass --godot PATH or set GODOT to the Godot 4.8 editor binary.")
     return g
 
 

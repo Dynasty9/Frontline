@@ -1,6 +1,6 @@
 """Bake surveyed Alpine ridge stamps from pinned Mapzen Terrarium tiles.
 
-Requires Pillow, NumPy and GODOT pointing to Godot 4.7. Downloads are cached;
+Requires Pillow, NumPy and GODOT pointing to Godot 4.8. Downloads are cached;
 the game only needs assets/terrain/surveyed_alps.res. See its LICENSE.md.
 """
 from pathlib import Path

@@ -36,7 +36,7 @@ body:
     id: version
     attributes:
       label: Godot version and OS
-      placeholder: Godot 4.7.2, Windows 11
+      placeholder: Godot 4.8, Windows 11
   - type: textarea
     id: shots
     attributes:

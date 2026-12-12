@@ -35,6 +35,9 @@ import { ROOT } from "./lib/game.mjs";
 const BASELINE = path.join(import.meta.dirname, "typing-baseline.json");
 const WARNINGS = path.join(import.meta.dirname, "warnings-baseline.json");
 const CODE = "UNTYPED_DECLARATION";
+// (Godot 4.8's language server gives the warning's code in the diagnostic's
+// own code field; 4.7 put it in brackets at the end of the message.)
+const untypedDeclaration = (d) => d.code === CODE || d.message.includes(`(${CODE})`);
 
 function scripts(dir) {
   const out = [];
@@ -129,10 +132,10 @@ test("no script has a warning, or more untyped declarations than its baseline", 
       lsp.send({ method: "textDocument/didOpen", params: { textDocument: { uri, languageId: "gdscript", version: 1, text } } });
       const { params } = await lsp.wait((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri);
       lsp.send({ method: "textDocument/didClose", params: { textDocument: { uri } } });
-      const other = params.diagnostics.filter((d) => !d.message.includes(`(${CODE})`));
+      const other = params.diagnostics.filter((d) => !untypedDeclaration(d));
       if (other.length) others[rel] = other.map((d) => `${rel}:${d.range.start.line + 1}: ${d.severity === 1 ? "error: " : ""}${d.message}`);
       if (!rel.startsWith("scripts/")) continue; // (the typing baseline holds the game's own scripts)
-      const untyped = params.diagnostics.filter((d) => d.message.includes(`(${CODE})`));
+      const untyped = params.diagnostics.filter(untypedDeclaration);
       if (untyped.length) found[rel] = untyped.length;
       lines[rel] = untyped.map((d) => `${rel}:${d.range.start.line + 1}: ${d.message}`);
     }

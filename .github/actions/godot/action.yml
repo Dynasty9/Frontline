@@ -8,7 +8,7 @@ description: >-
 inputs:
   godot-version:
     description: The Godot release to test against
-    default: 4.7.2
+    default: "4.8"
 
 runs:
   using: composite
@@ -49,7 +49,8 @@ runs:
         mkdir -p ~/godot
         if [ "$RUNNER_OS" = Windows ]; then
           curl -sSL --retry 4 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
-          unzip -q godot.zip -d ~/godot
+          # (Windows runners have no unzip: 7-Zip, with a Windows path)
+          7z x -y -bd -o"$(cygpath -w ~/godot)" godot.zip > /dev/null
           # (the console build finds the game by its own name beside it, so it
           # keeps that name and ~/godot/godot runs it)
           printf '#!/usr/bin/env bash\nexec "$(dirname "$0")/Godot_v%s-stable_win64_console.exe" "$@"\n' "$GODOT_VERSION" > ~/godot/godot
