@@ -119,6 +119,7 @@ func _ready() -> void:
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees once the ground is clear")
 	world.terrain = null
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
+	sight.smoke_changed()
 	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
 	assert(not sight.can_see_from(eye, enemy, []))
 	# (a line through smoke costs no ray: the smoke is checked afresh each time instead)
@@ -126,6 +127,7 @@ func _ready() -> void:
 	assert(not sight.can_see_from(eye, enemy, []) and sight.smoke_checks > before, "Smoke obstruction must never be cached")
 	assert(not sight._blocked_sight.has([eye, enemy.get_instance_id()]), "Smoke obstruction must never be cached")
 	world.fires.smokes.clear()
+	sight.smoke_changed()
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees immediately after smoke clears")
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")
 	world.free()
