@@ -1887,7 +1887,8 @@ var _quiet_n := -1
 
 ## A man waiting in a fight - his squad in contact, rounds about, but nobody
 ## in his own sights, nothing cracking past him just now, and nothing to do
-## with his hands - runs his fight tick every second tick.
+## with his hands - runs his fight tick every second tick. So does a man at a
+## halt who can't fire for the next two ticks anyway (see _holding_fire).
 const ALERT_EVERY := 2
 const ALERT_NEAR := 30.0  # an enemy this close, seen or not, and he's on every tick
 var _near_d2 := INF  # the nearest enemy he could have seen at his last look, squared
@@ -1915,7 +1916,7 @@ func _fight_dt(dt: float) -> float:
 ## QUIET_EVERY ticks for a man with nothing to react to.
 func _fight_every() -> int:
 	if not _is_waiting():
-		return 1
+		return ALERT_EVERY if _holding_fire() else 1
 	if suppression <= 0.0 and (squad == null or not squad.in_combat()):
 		return QUIET_EVERY
 	# (close to, round a corner or through a wall from them, every moment counts)
@@ -1932,6 +1933,30 @@ func _is_waiting() -> bool:
 		and door_wait <= 0.0 and slide_t <= 0.0 and not vaulting \
 		and cf_until <= world.time and world.time - last_shot_t > 2.0 \
 		and (squad == null or squad.cover_fire_until <= world.time)
+
+
+## At a halt and sure not to fire for the next two ticks: ducked below his
+## cover till his next look over it, his gun not ready for another round,
+## or nothing he would shoot at (no target, no covering fire, no machine gun
+## raking where they were last seen). Most men in a firefight are like this
+## most of the time, and on every tick they cost as much as the men firing.
+## Every second tick, on the time gathered meanwhile, the round still goes
+## when it's due; he only comes up, settles or turns a tick later.
+func _holding_fire() -> bool:
+	if mounted != null or riding != null or is_moving() \
+			or _prone_back_goal != Vector3.INF or _prone_settle > 0.0 \
+			or door_wait > 0.0 or slide_t > 0.0 or vaulting or hit_dirt_t > 0.0:
+		return false
+	var soon := 2.0 * World.SIMULATION_STEP
+	if reload_t > 0.0 and reload_t <= soon:
+		return false
+	if fire_t > soon:
+		return true
+	if at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN) and not peek_up and peek_t > soon:
+		return true
+	return target == null and forced_target == null and cf_until <= world.time \
+		and (squad == null or squad.cover_fire_until <= world.time) \
+		and gun_override.is_empty() and utype not in _MG_TYPES
 
 
 func _is_quiet() -> bool:

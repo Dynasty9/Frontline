@@ -679,3 +679,26 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## Men who can't fire soon step every second tick (12 December 2026)
+
+In the combat stress battle (480 men) about 190 men a tick ran their full fight
+tick though only about 8 of them fired: most were ducked below their cover
+till their next look over it, between bursts, or seeing only enemies they
+would not shoot at. A man at a halt who can't fire for the next two ticks now
+runs it every second tick (`ALERT_EVERY`) on the time gathered meanwhile
+(`Soldier._holding_fire`). A round, or his look over the wall, still comes on
+the tick it would have; he only settles, turns or changes posture a tick
+later. That changes the random draws, so fights no longer match main step for
+step (the same seed still gives the same fight).
+
+| combat, 480 men | main | this |
+| --- | --- | --- |
+| `_fight_tick` (nested, 2 runs) | 10.3 / 10.6 ms | 8.1 / 8.3 ms |
+| soldiers (`perf_ab.py`, 5 rounds) | 24.5 ms | 22.9 ms (faster in 4 of 5) |
+| tick total | 34.7 ms | 32.5 ms |
+
+Idle is unchanged (idle men are already on the quiet tier). Over 18 seeded
+fights (6 stress at 160 men for 45 s, 12 `attack` for 90 s) shots, hits, hit
+rate, men killed and downed, peeks and routs all stayed within one standard
+error of main's.
