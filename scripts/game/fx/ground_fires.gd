@@ -1,0 +1,327 @@
+class_name GroundFires
+extends RefCounted
+## Grass fires as they look (Vfx owns the nodes; Fires decides where they
+## spread): a front of low flames creeping out over black ground, its smoke,
+## and the embers left glowing where it has burnt. Vfx starts one for each
+## burning patch and ticks them every frame.
+
+## How much there must be to burn (Fires.fuel_at) for a grass fire to stand up
+## in flames: open grass (0.3) smoulders along a glowing line, scrub and
+## undergrowth (0.55 up) and grass soaked in fuel (0.8 up) flame.
+const GRASS_FLAME_FUEL := 0.45
+## How much there is to burn (Fires.fuel_at) where a wreck's fuel has run out
+## over the ground (Fires.fuel_spill starts those at 0.8 up).
+const SPILL_FUEL := 0.78
+## Embers: ground a grass fire has burnt over smoulders for a while after the
+## flames have gone by, glowing through the ash in cracks and spots that
+## flicker and die away as they cool. At night that glow is what's left of a
+## burnt field: a dull red scatter where the fire went, brightest just behind
+## its front. A decal of glowing cracks over the burn (emissive only, ground
+## only), growing with the fire and fading out EMBER_LIFE seconds after it's
+## done. By day the sun swamps it, as it does a real one. Looks only.
+const EMBER_LIFE := 75.0
+## How brightly fresh embers glow (the decal's emission energy).
+const EMBER_GLOW := 1.5
+
+## The effects these fires are part of: their nodes are its children, and
+## its fires, materials and particle helpers make them.
+var vfx: Vfx
+var embers: Array = []  # [decal, age, flicker seed, life]: fires that have gone out, cooling
+var _ground_fires: Array = []  # [holder, t, life, radius, scars done, embers (Decal or null)]
+var _burn_shader: Shader
+
+
+func _init(owner: Vfx) -> void:
+	vfx = owner
+
+
+## A patch of embers `d` across at p (ground only), not yet glowing.
+func ember_decal(p: Vector3, d: float) -> Decal:
+	var dc := Decal.new()
+	dc.texture_albedo = vfx.ember_mask
+	dc.texture_emission = vfx.ember_tex
+	dc.emission_energy = 0.0
+	dc.albedo_mix = 1.0
+	dc.cull_mask = Res.GROUND_DECAL_LAYER
+	dc.upper_fade = 0.4
+	dc.lower_fade = 0.4
+	dc.distance_fade_enabled = true
+	dc.distance_fade_begin = 170.0
+	dc.distance_fade_length = 40.0
+	dc.size = Vector3(d, 1.0, d)
+	vfx.add_child(dc)
+	dc.global_position = p
+	dc.rotation.y = randf() * TAU
+	return dc
+
+
+## How embers flicker as the air over them stirs: two slow waves out of step,
+## one per patch.
+static func ember_flicker(t: float, seed_k: float) -> float:
+	return 0.78 + 0.14 * sin(t * 2.3 + seed_k * 6.0) + 0.08 * sin(t * 5.7 + seed_k * 13.0)
+
+
+## A grass fire `r` across at p, burning `life` seconds: a ring of low flames
+## creeping outward over black ground, pale smoke, and the grass gone after.
+## A grass fire (Fires.start_patch); `fuel` 0..1 how much there is to burn
+## there, which sets how high it flames: a low creeping line over open grass,
+## flames over a man's height through scrub and undergrowth.
+func start(p: Vector3, r: float, life: float, fuel := 0.5) -> void:
+	if _ground_fires.size() >= 24:
+		var old: Array = _ground_fires.pop_front()
+		vfx.smoulder(old[0], 8.0, false)
+		if old[5] != null and is_instance_valid(old[5]):
+			embers.append([old[5], 0.0, randf(), EMBER_LIFE])
+	# (burning fuel run out over the grass from a wreck smokes as black as
+	# the wreck does: Fires.fuel_spill)
+	var oily := fuel >= SPILL_FUEL
+	var h := vfx.make_fire(Vector3(r * 0.5, 0.25, r * 0.5), Vfx.SMOKE_FUEL if oily else Vfx.SMOKE_GRASS, false, true)
+	# Short open grass doesn't stand up in flames you'd see from above: it
+	# goes in a line of glowing, smoking embers creeping out through the
+	# stalks, a lick of flame here and there too small to pick out. Drawn as
+	# a field of tiny flames it only glittered, so there the front is the
+	# glowing line on the ground (BURN_SHADER's "bed") and the flecks lifting
+	# off it, and only scrub and undergrowth, or grass soaked in fuel, burn
+	# with flames standing up out of them.
+	var flames := fuel >= GRASS_FLAME_FUEL
+	if not flames:
+		h.set_meta(&"no_flames", true)
+	vfx.add_child(h)
+	# (on the ground where it burns, which may be a hillside)
+	h.global_position = Vector3(p.x, p.y + 0.25, p.z)
+	_ground_fire_bed(h, p, r, fuel, flames)
+	_ground_fire_flames(h, r, fuel, oily)
+	_ground_fire_smoke(h, r, fuel, oily)
+	# (its light from the height of the flames, not from the ground they burn
+	# on, where it only grazed the grass round it: a burning field lights the
+	# ground well out round it)
+	var glow := h.get_node("Glow") as OmniLight3D
+	glow.position.y = 1.0 + r * 0.08
+	glow.omni_range = maxf(glow.omni_range, (7.0 + r * 1.4) * (0.6 + 0.4 * fuel))
+	vfx.set_fire(h, 1.0)
+	var ember: Decal = null
+	vfx.ground_scorch(Vector3(p.x, 0.0, p.z), r * 2.3)
+	if Settings.get_v("decals"):
+		ember = ember_decal(Vector3(p.x, 0.0, p.z), r)
+	_ground_fires.append([h, 0.0, life, r, 0, ember])
+
+
+## A grass fire's ground itself: a glowing line where the flames meet the
+## grass and black, ember-flecked ground behind it (drawn on every setting:
+## without it the flames stand on green grass).
+func _ground_fire_bed(h: Node3D, p: Vector3, r: float, fuel: float, flames: bool) -> void:
+	# (it runs out further downwind and uphill: BURN_SHADER's "drive", and
+	# the flames, flecks and the grass it clears lean that way with it)
+	var drive := _fire_drive(p)
+	var burn := _burn_disc(r * 1.4, h.global_position)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"fuel", fuel)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"bed", 0.0 if flames else 1.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"pool", 1.0 if fuel >= SPILL_FUEL else 0.0)
+	(burn.material_override as ShaderMaterial).set_shader_parameter(&"drive", drive)
+	h.set_meta(&"drive", drive)
+	# (and each at its own pace: some take hold at once and run, some smoulder
+	# a while before they get going; scrub and brush slower than dry grass)
+	h.set_meta(&"pace", randf_range(0.35, 0.75) + 0.25 * fuel)
+	h.add_child(burn)
+	h.set_meta(&"burn", burn)
+
+
+## A grass fire's flames: a ring of small tongues along its front, or over
+## spilt fuel a pool of broad sheets of flame.
+func _ground_fire_flames(h: Node3D, r: float, fuel: float, oily: bool) -> void:
+	var fl := h.get_node("Fire") as GeometryInstance3D
+	Vfx.pm_set(fl, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
+	Vfx.pm_set(fl, &"emission_ring_axis", Vector3.UP)
+	Vfx.pm_set(fl, &"emission_ring_height", 0.1)
+	Vfx.pm_set(fl, &"emission_ring_radius", r * 0.4)
+	Vfx.pm_set(fl, &"emission_ring_inner_radius", r * 0.25)
+	# many small short-lived tongues bent over by the wind rather than a few
+	# tall ones climbing on their own heat, as high as there is fuel to feed
+	# them: ankle to knee high in grass, above a man in brush
+	# (their sizes stay as set here, a spread from small to tall, rather than
+	# set_burning's narrow band, which stood them in rows of even tongues)
+	fl.set_meta(&"own_sizes", true)
+	if oily:
+		# Spilt fuel burns as a pool, not a front: all over the wet ground at
+		# once, in a few broad sheets of flame that merge and roll up
+		# together, waist to head high, leaning with the wind and feeding the
+		# black smoke (the same flame as the wreck's own: fuel_flame_mat).
+		# Not a ring of separate tongues, which read as birthday candles.
+		h.set_meta(&"pool", true)
+		Vfx.pm_set(fl, &"emission_ring_inner_radius", 0.0)
+		Mats.set_material(fl, vfx.fuel_flame_mat)
+		Vfx.pm_set(fl, &"scale_min", 0.8)
+		Vfx.pm_set(fl, &"scale_max", 2.1)
+		Vfx.pm_set(fl, &"initial_velocity_min", 0.3)
+		Vfx.pm_set(fl, &"initial_velocity_max", 1.0)
+		Vfx.pm_set(fl, &"gravity", Vector3(0, 1.4, 0) + Fires.WIND * 0.7)
+		Vfx.pm_set(fl, &"scale_curve", vfx._curve([Vector2(0, 0.45), Vector2(0.25, 1.0), Vector2(0.7, 0.85), Vector2(1, 0.25)]))
+		fl.set(&"amount", clampi(int(r * 9.0), 10, 36))
+		fl.set_meta(&"amount", fl.get(&"amount"))
+		fl.set(&"lifetime", 1.2)
+	else:
+		Mats.set_material(fl, vfx.grass_flame_mat)
+		Vfx.pm_set(fl, &"scale_min", 0.05 + 0.3 * fuel)
+		Vfx.pm_set(fl, &"scale_max", 0.2 + 0.85 * fuel)
+		Vfx.pm_set(fl, &"initial_velocity_min", 0.1)
+		Vfx.pm_set(fl, &"initial_velocity_max", 0.2 + 0.4 * fuel)
+		Vfx.pm_set(fl, &"gravity", Vector3(0, 0.4 + 0.9 * fuel, 0) + Fires.WIND * 1.1)
+		# (enough flames for the whole front once it has spread out: while it is
+		# still small only part of them burn, see _process, so the edge stays a
+		# line of fire at every size rather than thinning into separate tongues)
+		fl.set(&"amount", clampi(int(r * 40.0), 32, 140))
+		fl.set_meta(&"amount", fl.get(&"amount"))
+		fl.set(&"lifetime", 0.3 + 0.3 * fuel)
+
+
+## A grass fire's smoke, off its burning front.
+func _ground_fire_smoke(h: Node3D, r: float, fuel: float, oily: bool) -> void:
+	var sm := h.get_node("Smoke") as GeometryInstance3D
+	sm.position = Vector3(0, 0.3, 0)
+	# (off the burning front, not the black ground inside it: _process moves
+	# the ring out with the front)
+	Vfx.pm_set(sm, &"emission_shape", ParticleProcessMaterial.EMISSION_SHAPE_RING)
+	Vfx.pm_set(sm, &"emission_ring_axis", Vector3.UP)
+	Vfx.pm_set(sm, &"emission_ring_height", 0.2)
+	Vfx.pm_set(sm, &"emission_ring_radius", r * 0.4)
+	Vfx.pm_set(sm, &"emission_ring_inner_radius", r * 0.3)
+	# (spilt fuel's black smoke climbs off it in a column, as the wreck's does,
+	# and is no broader than the burning pool: the wreck still shows under it)
+	Vfx.pm_set(sm, &"scale_min", (1.9 if oily else 2.4) * Vfx.DUST_GROW)
+	Vfx.pm_set(sm, &"scale_max", (2.8 if oily else 4.0) * Vfx.DUST_GROW)
+	if oily:
+		# (few and broad, ragged wisps drawn in towards the wreck's column,
+		# not a scatter of small black balls round it)
+		sm.set(&"amount", maxi(8, int(int(sm.get(&"amount")) * 0.45)))
+		sm.set_meta(&"amount", sm.get(&"amount"))
+		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 2.4)]))
+	else:
+		# (small where it leaves the grass, opening out into a broad drifting
+		# haze as the wind lays it over: the puffs overlap into one veil)
+		Vfx.pm_set(sm, &"scale_curve", vfx._curve([Vector2(0, 0.3), Vector2(0.3, 1.0), Vector2(1, 3.2)]))
+	# (thin over open grass; brush and scrub, with more to burn and more of
+	# it green, put up more, and browner)
+	Mats.set_inst(sm, &"smoke_density", 1.0 if oily else float(Vfx.SMOKE_LOOKS[Vfx.SMOKE_GRASS].dens) * (0.7 + 0.6 * fuel))
+
+
+## Which way a grass fire at p runs fastest, and how much faster than it
+## backs (BURN_SHADER's "drive"): with the wind, and up a slope, where the
+## flames lean over the grass ahead and dry it before they reach it. Looks
+## only: where it spreads to is Fires'.
+func _fire_drive(p: Vector3) -> Vector2:
+	var d := Vector2(Fires.WIND.x, Fires.WIND.z).normalized() * 0.22
+	if vfx.world:
+		var h := 2.0
+		var gx: float = vfx.world.ground_y(p + Vector3(h, 0, 0)) - vfx.world.ground_y(p - Vector3(h, 0, 0))
+		var gz: float = vfx.world.ground_y(p + Vector3(0, 0, h)) - vfx.world.ground_y(p - Vector3(0, 0, h))
+		# (a one-in-five slope about as much again as the wind)
+		d += Vector2(gx, gz) / (2.0 * h) * 1.1
+	return d.limit_length(0.4)
+
+
+## The ground under a grass fire, out to `r` round `centre` (draped over the
+## ground there): charred black inside the fire's front, a ragged glowing line
+## along the front itself, embers dying out behind it. BURN_SHADER draws it
+## from the front's radius, which the fire sets as it spreads.
+func _burn_disc(r: float, centre: Vector3) -> MeshInstance3D:
+	const RINGS := 7
+	const SEGS := 28
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ri in RINGS:
+		for si in SEGS:
+			var quad_v: Array[Vector2] = []
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var a := float(si + c.x) * TAU / float(SEGS)
+				var d := r * float(ri + c.y) / float(RINGS)
+				quad_v.append(Vector2(cos(a), sin(a)) * d)
+			for q: Vector2 in quad_v:
+				var y := 0.0
+				if vfx.world:
+					y = vfx.world.ground_y(centre + Vector3(q.x, 0.0, q.y)) - centre.y
+				st.add_vertex(Vector3(q.x, y + 0.06, q.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _burn_shader == null:
+		_burn_shader = Shader.new()
+		_burn_shader.code = Vfx.BURN_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _burn_shader
+	m.set_shader_parameter(&"noise_tex", vfx.noise_tex)
+	m.set_shader_parameter(&"front", 0.0)
+	m.set_shader_parameter(&"seed", randf() * 10.0)
+	mi.material_override = m
+	return mi
+
+
+## Burnt-out fires' embers cool and go.
+func tick_embers(dt: float, clock: float) -> void:
+	for i in range(embers.size() - 1, -1, -1):
+		var em: Array = embers[i]
+		em[1] = float(em[1]) + dt
+		var dc_e: Decal = em[0]
+		var cool := 1.0 - float(em[1]) / float(em[3])
+		if cool <= 0.0 or not is_instance_valid(dc_e):
+			if is_instance_valid(dc_e):
+				dc_e.queue_free()
+			embers.remove_at(i)
+			continue
+		# (cooling: bright at first, the last of it a dull red speckle)
+		dc_e.emission_energy = EMBER_GLOW * cool * cool * cool * ember_flicker(clock, float(em[2]))
+		dc_e.modulate.a = minf(1.0, cool * 3.0)
+
+
+## Grass fires' fronts creep outward and burn out into smoulders.
+func tick(dt: float, clock: float) -> void:
+	for i in range(_ground_fires.size() - 1, -1, -1):
+		var gf: Array = _ground_fires[i]
+		var hg: Node3D = gf[0]
+		gf[1] = float(gf[1]) + dt
+		var u := float(gf[1]) / float(gf[2])
+		var r: float = gf[3]
+		var ember: Decal = gf[5] if gf[5] != null and is_instance_valid(gf[5]) else null
+		if u >= 1.0 or not is_instance_valid(hg):
+			_ground_fires.remove_at(i)
+			if is_instance_valid(hg):
+				vfx.smoulder(hg, 12.0, false)
+			if ember:
+				embers.append([ember, 0.0, randf(), EMBER_LIFE])
+			continue
+		# the fire front creeps outward, leaving black ground and no grass
+		var gfl := hg.get_node("Fire") as GeometryInstance3D
+		var ring := r * (0.4 + 0.6 * pow(u, float(hg.get_meta(&"pace", 0.5))))
+		var lean: Vector2 = hg.get_meta(&"drive", Vector2.ZERO) * ring * 0.55
+		var lean3 := Vector3(lean.x, 0.0, lean.y)
+		if ember:
+			# the burnt ground behind the front glows, coming up as it's burnt over
+			ember.size = Vector3(ring * 2.2, 1.0, ring * 2.2)
+			ember.emission_energy = EMBER_GLOW * smoothstep(0.0, 0.25, u) * ember_flicker(clock, float(i) * 0.37)
+		Vfx.pm_set(gfl, &"emission_ring_radius", ring)
+		var burn: MeshInstance3D = hg.get_meta(&"burn", null)
+		if burn:
+			var bm := burn.material_override as ShaderMaterial
+			bm.set_shader_parameter(&"front", ring)
+			bm.set_shader_parameter(&"heat", 1.0 - smoothstep(0.75, 1.0, u) * 0.7)
+		# the same flames to the metre of front as it lengthens
+		var heat := 1.0 if int(gf[4]) == 0 else 0.4
+		Vfx.set_ratio(gfl, clampf((0.25 + 0.75 * heat) * maxf(0.7, Settings.fx_mult()) * ring / r, 0.05, 1.0))
+		# (the band the ragged front wanders through, BURN_SHADER)
+		Vfx.pm_set(gfl, &"emission_ring_radius", ring * 1.15)
+		# (a pool of spilt fuel burns all over until it's gone, not at a front)
+		Vfx.pm_set(gfl, &"emission_ring_inner_radius", 0.0 if hg.has_meta(&"pool") else ring * 0.7)
+		gfl.position = lean3
+		var gem := hg.get_node("Embers") as GeometryInstance3D
+		gem.position = lean3
+		var gsm := hg.get_node("Smoke") as GeometryInstance3D
+		gsm.position = Vector3(lean3.x, gsm.position.y, lean3.z)
+		Vfx.pm_set(gsm, &"emission_ring_radius", ring * 1.05)
+		Vfx.pm_set(gsm, &"emission_ring_inner_radius", ring * 0.75)
+		Vfx.pm_set(gem, &"emission_ring_radius", ring * 1.1)
+		Vfx.pm_set(gem, &"emission_ring_inner_radius", ring * 0.8)
+		hg.set_meta("ext", Vector3(ring, 0.25, ring))  # (the heat haze spreads with it)
+		if u > 0.8 and int(gf[4]) == 0:
+			gf[4] = 1
+			vfx.set_fire(hg, 0.4)
+		if vfx.world and vfx.world.atmo and vfx.world.atmo.grass and int(gf[1] / 3.0) != int((float(gf[1]) - dt) / 3.0):
+			vfx.world.atmo.grass.scar(hg.global_position + lean3, ring * (1.0 + lean.length() / maxf(ring, 0.01) * 0.6) + 0.7, 1.0)  # (out over the singed edge, BURN_SHADER)
