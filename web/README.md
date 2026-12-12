@@ -140,7 +140,7 @@ they fall back to the pictures themselves.
 The text the page quotes (the counts, the missions, the radio traffic, the vehicle names) lives in
 `src/lib/intel.ts`, taken from the game's own tables.
 
-The checked-in [footage recipe](../.agents/skills/website-footage/shots.json) defines each scenario, seed, camera and cut. From the repository root, with Godot 4.7 on PATH or in `GODOT`, Python with Pillow and NumPy, and FFmpeg, re-render a clip by name:
+The checked-in [footage recipe](../.agents/skills/website-footage/shots.json) defines each scenario, seed, camera and cut. From the repository root, with Godot 4.8 on PATH or in `GODOT`, Python with Pillow and NumPy, and FFmpeg, re-render a clip by name:
 
 ```sh
 python3 .agents/skills/website-footage/scripts/record.py --render reel
