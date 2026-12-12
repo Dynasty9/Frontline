@@ -20,7 +20,7 @@ The front page (web/) shows the game with footage recorded in the game itself, a
 
 ## What you need
 
-- Use the **Godot 4.7 editor binary** from `--godot PATH` or `GODOT`. On macOS, record natively with `--embedded --debug --ignore-error-breaks`. Use `--headless` for imports and simulation-only tests. Open a visible window for live viewing or input tests that need one.
+- Use the **Godot 4.8 editor binary** from `--godot PATH` or `GODOT`. On macOS, record natively with `--embedded --debug --ignore-error-breaks`. Use `--headless` for imports and simulation-only tests. Open a visible window for live viewing or input tests that need one.
 - **Python 3** with Pillow and numpy; **Node 22.12+** for the website's checks.
 - **An encoder**: ffmpeg on the PATH, or Windows (Media Foundation via `scripts/encode_mf.ps1`; nothing to install).
 - **The takes folder**: `--work DIR`, else `FRONTLINE_FOOTAGE_DIR`, else `<system temp>/frontline-footage`. Takes live in `WORK/takes/` (100-500 MB each, about 3 GB in all) and are kept between sessions on purpose: an output can only be rebuilt from the takes it was cut from, and each take's `NAME.json` records when and at which commit it was recorded. Don't put them in a session scratchpad, and don't delete them because they look stale. If they're gone, rebuilding any output means re-recording its takes and choosing all its cuts again.
@@ -39,7 +39,7 @@ It fixes the counts (`check_intel.py --fix`), re-renders every clip and still th
 
 ## Re-render a finished clip
 
-From the repository root with Godot 4.7 on PATH or in `GODOT`:
+From the repository root with Godot 4.8 on PATH or in `GODOT`:
 
 ```sh
 python3 .agents/skills/website-footage/scripts/record.py --render reel

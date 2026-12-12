@@ -23,7 +23,7 @@ on:
       - .github/workflows/tracy.yml
 
 env:
-  GODOT_REF: 4.7.2-stable
+  GODOT_REF: 4.8-stable
   TRACY_REF: v0.13.0
   # bump to rebuild with the same versions (a change to the build flags)
   BUILD_REV: "1"

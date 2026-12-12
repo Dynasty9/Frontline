@@ -8,7 +8,7 @@ description: >-
 inputs:
   godot-version:
     description: The Godot release to test against
-    default: 4.7.2
+    default: "4.8"
 
 runs:
   using: composite

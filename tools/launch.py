@@ -41,7 +41,7 @@ A relative output path after `--` (`--screenshot=build/x.png`) is made absolute
 against the folder you ran this from, since Godot changes into the project folder.
 
 Options (before `--`):
-    --godot PATH        the Godot 4.7 executable (else $GODOT, `godot` on the PATH,
+    --godot PATH        the Godot 4.8 executable (else $GODOT, `godot` on the PATH,
                         or build/tools/godot here or in the main checkout)
     --res WxH           window size for rendered profiles
     --preset NAME       graphics preset (low, medium, high, ultra, cinematic)
@@ -157,12 +157,12 @@ def find_godot(arg: str | None) -> str:
 			roots.append((REPO / common).resolve().parent)
 	except OSError:
 		pass
-	pattern = "Godot_v4.7*_console.exe" if os.name == "nt" else "Godot_v4.7*"
+	pattern = "Godot_v4.8*_console.exe" if os.name == "nt" else "Godot_v4.8*"
 	for root in roots:
 		found = sorted((root / "build" / "tools" / "godot").glob(pattern))
 		if found:
 			return str(found[-1])
-	sys.exit("No Godot: pass --godot PATH or set GODOT to your Godot 4.7 executable (the _console.exe on Windows).")
+	sys.exit("No Godot: pass --godot PATH or set GODOT to your Godot 4.8 executable (the _console.exe on Windows).")
 
 
 # -- the shadow project ------------------------------------------------------

@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  GODOT_REF: 4.7.2-stable
+  GODOT_REF: 4.8-stable
   DUMP_TICKS: 300
   BATTLE_S: 600
   SCONS_CACHE: ${{ github.workspace }}/.scons-cache
@@ -46,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # (stock Godot imports the project and builds the native extension; the
-      # import it leaves is the same for any build of 4.7.2)
+      # import it leaves is the same for any build of 4.8)
       - uses: ./.github/actions/godot
       - uses: actions/checkout@v7
         with:
