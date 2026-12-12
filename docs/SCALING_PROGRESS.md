@@ -679,3 +679,19 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## A shot gives its firer away to each enemy squad once (12 December 2026)
+
+`Combat.fire_bullet` (at most every 1.5 s a firer) listed everyone within
+75 m of the firer with `soldiers_near`, then went through the list for the
+living enemies with a squad and told each one's squad. `World.enemy_squads_near`
+does it in one look over the cells: a man on the firer's side (or on none) is
+passed over before he is measured, and each squad is told once (a second
+`report` of the same man in the same moment changes nothing), in the order its
+first man came. tests/unit/enemy_squads_near.gd checks the squads and their
+order against the old way over 60 shots; fingerprints of attack, breach, tank,
+tactics and a 160-man stress fight match `main`.
+
+Timed (combat stress, 480 + 20, 2 km, seed 3, 15 s, both checkouts outside the
+project, 3 pairs): the reveal 0.81 / 0.76 / 0.72 -> 0.57 / 0.54 / 0.51 ms a
+tick.
