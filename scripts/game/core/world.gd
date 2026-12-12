@@ -2476,6 +2476,37 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 	return out
 
 
+## The squads of the living men, not on `team` (nor on no side), within r of
+## p: each once, in the order soldiers_near(p, r) would first list one of its
+## men. A shot gives the firer away to every such squad (Combat.fire_bullet):
+## one look over the cells, with a man on the firer's side passed over before
+## he is measured, rather than a list of everyone in reach to go through after.
+func enemy_squads_near(p: Vector3, r: float, team: int) -> Array[Squad]:
+	var out: Array[Squad] = []
+	var x0 := floori((p.x - r) / HCELL)
+	var x1 := floori((p.x + r) / HCELL)
+	var z0 := floori((p.z - r) / HCELL)
+	var z1 := floori((p.z + r) / HCELL)
+	var r2 := r * r
+	for x: int in range(x0, x1 + 1):
+		for z: int in range(z0, z1 + 1):
+			var a: Variant = _uhash.get(Vector2i(x, z))
+			if a == null:
+				continue
+			for e: Entity in a:
+				if e.gone or e.team == team or e.team < 0 or not (e is Soldier):
+					continue
+				var s := e as Soldier
+				if s.squad == null or s.life != Soldier.Life.ALIVE:
+					continue
+				var ep := e.position
+				var dx := ep.x - p.x
+				var dz := ep.z - p.z
+				if dx * dx + dz * dz <= r2 and not out.has(s.squad):
+					out.append(s.squad)
+	return out
+
+
 func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
 	var out: Array[Soldier] = []
 	for e: Variant in units_near(p, r):

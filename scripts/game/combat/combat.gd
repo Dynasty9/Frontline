@@ -365,9 +365,9 @@ func fire_bullet(shooter: Entity, muzzle: Vector3, aim: Vector3, tgt: Entity, w:
 	var now := world.time
 	if now > float(_reveal.get(shooter.eid, 0.0)):
 		_reveal[shooter.eid] = now + 1.5
-		for s in world.soldiers_near(shooter.position, 75.0):
-			if s.team != shooter.team and s.team >= 0 and s.squad and s.life == Soldier.Life.ALIVE:
-				s.squad.report(shooter)
+		# (telling a squad twice changes nothing, so each is told once)
+		for sq: Squad in world.enemy_squads_near(shooter.position, 75.0, shooter.team):
+			sq.report(shooter)
 	world.fx_event([Fx.SHOT, muzzle, end, impact, String(w.snd), shooter.eid])
 
 
