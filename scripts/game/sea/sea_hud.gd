@@ -345,6 +345,10 @@ func _contacts() -> void:
 		if eye.is_position_behind(point):
 			continue
 		var hit := eye.unproject_position(point)
+		# A torpedo crossing the camera plane can project so far off-screen
+		# that floats lose the few pixels that make up the marker.
+		if not Rect2(Vector2.ZERO,size).grow(9).has_point(hit):
+			continue
 		var triangle := PackedVector2Array([hit+Vector2(-4,-9),hit,hit+Vector2(4,-9)])
 		draw_colored_polygon(triangle,chart.team_color(team))
 	if danger<INF:
