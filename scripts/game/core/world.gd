@@ -2484,6 +2484,40 @@ func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
 	return out
 
 
+## Soldiers (not hidden) in the cells within `w` of the line a-b on the ground:
+## every man within w of the line is among them, with some farther off (the
+## caller measures). A round's crack along its path asks only the cells it
+## passes, not all those in a circle round the whole of it. They come in the
+## order soldiers_near round the line's middle lists them, so what the caller
+## does to each man happens in the same order.
+func soldiers_by_line(a: Vector3, b: Vector3, w: float) -> Array[Soldier]:
+	var out: Array[Soldier] = []
+	# (a little over w, so a man right on the edge of a cell is never missed)
+	var pad := w + 0.01
+	var dx := b.x - a.x
+	for x in range(floori((minf(a.x, b.x) - pad) / HCELL), floori((maxf(a.x, b.x) + pad) / HCELL) + 1):
+		# the part of the line that comes within pad of this column of cells
+		var t0 := 0.0
+		var t1 := 1.0
+		if absf(dx) > 0.000001:
+			var u0 := (x * HCELL - pad - a.x) / dx
+			var u1 := ((x + 1) * HCELL + pad - a.x) / dx
+			t0 = maxf(0.0, minf(u0, u1))
+			t1 = minf(1.0, maxf(u0, u1))
+			if t0 > t1:
+				continue
+		var za := a.z + (b.z - a.z) * t0
+		var zb := a.z + (b.z - a.z) * t1
+		for z in range(floori((minf(za, zb) - pad) / HCELL), floori((maxf(za, zb) + pad) / HCELL) + 1):
+			var cell: Variant = _uhash.get(Vector2i(x, z))
+			if cell == null:
+				continue
+			for e: Entity in cell:
+				if not e.gone and e is Soldier:
+					out.append(e)
+	return out
+
+
 # shut doors (server): 1.5 m cells round each doorway -> the doors there
 var door_cells := {}
 
