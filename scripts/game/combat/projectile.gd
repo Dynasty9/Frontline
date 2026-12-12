@@ -21,7 +21,13 @@ var smothered_by: Soldier = null  # a man lying on it (see SoldierBrain)
 var handler: Soldier = null  # the one man dealing with it (throwing it back, kicking it, lying on it)
 var flying := true
 var thrown_back := 0
-var smoke_r := 0.0
+## How far its cloud reaches round it (m); sight lines ask Combat's copy of it,
+## so a change is told to Combat (smoke_changed).
+var smoke_r := 0.0:
+	set(v):
+		smoke_r = v
+		if world != null and world.combat != null:
+			world.combat.smoke_changed()
 var smoke_t := 0.0
 var life_t := 0.0
 var origin := Vector3.ZERO

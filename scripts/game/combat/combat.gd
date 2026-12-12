@@ -60,53 +60,66 @@ func ground_blocks(a: Vector3, b: Vector3) -> bool:
 ## Every sight line asks this, a few hundred a tick in a big fight with a
 ## dozen screens out, so the test is written out here (Defs.seg_sphere's sums,
 ## in the same order) and a cloud nowhere near the line's box is passed over
-## on a few comparisons. Most lines asked about in a smoky fight are closed by
-## the same cloud as the last one (a screen across the front hides every man
-## behind it from every man in front), so that cloud is tried first: the answer
-## is the same whichever cloud is found to close the line.
-var _smoke_hit := -1  # the cloud that closed the last closed line: a smoke round's place in the list, or -2 - a fire's
+## on a few comparisons. The clouds are copied out of the smoke rounds and the
+## fires into flat lists the first time a line is asked about after one of them
+## changed (a round's cloud grows or thins once a tick, on its own step; see
+## smoke_changed), so a line asks no round for its place or its size: in a
+## smoky fight that was most of the cost. Most lines asked about in a smoky
+## fight are closed by the same cloud as the last one (a screen across the
+## front hides every man behind it from every man in front), so that cloud is
+## tried first: the answer is the same whichever cloud is found to close it.
+var _smoke_hit := -1  # the cloud that closed the last closed line, as its place in the lists below
+var _smoke_c := PackedVector3Array()  # each cloud's middle
+var _smoke_r := PackedFloat32Array()  # and its radius
+var _smoke_stale := true
+var _smoke_tick := -1  # the sim tick and the physics frame the lists were made on
+var _smoke_frame := -1
+
+
+## A smoke round's cloud or a fire's smoke has grown, thinned, moved, come or
+## gone: the next line asked about copies the clouds out afresh.
+func smoke_changed() -> void:
+	_smoke_stale = true
+
+
+func _smoke_lists() -> void:
+	_smoke_stale = false
+	_smoke_tick = world.sim_ticks
+	_smoke_frame = Engine.get_physics_frames()
+	_smoke_c.clear()
+	_smoke_r.clear()
+	for p: Projectile in world.smoke_projectiles:
+		var r := p.smoke_r
+		if r > 0.8:
+			_smoke_c.append(p.position + Vector3(0, 1.4, 0))
+			_smoke_r.append(r)
+	# the smoke rolling off a big fire is as good as a screen
+	for sm: Array in world.fires.smokes:
+		_smoke_c.append(sm[0])
+		_smoke_r.append(sm[1])
 
 
 func smoke_blocks(a: Vector3, b: Vector3) -> bool:
+	if _smoke_stale or _smoke_tick != world.sim_ticks or _smoke_frame != Engine.get_physics_frames():
+		_smoke_lists()
 	var ab := b - a
 	var l2 := ab.length_squared()
 	var lo := a.min(b)
 	var hi := a.max(b)
-	var rounds: Array = world.smoke_projectiles
-	var smokes: Array = world.fires.smokes
+	var n := _smoke_r.size()
 	var first := _smoke_hit
-	if first >= 0 and first < rounds.size():
-		var p: Projectile = rounds[first]
-		var r := p.smoke_r
-		if r > 0.8:
-			var c := p.position + Vector3(0, 1.4, 0)
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				return true
-	elif first <= -2 and -2 - first < smokes.size():
-		var sm: Array = smokes[-2 - first]
-		var c: Vector3 = sm[0]
-		var r: float = sm[1]
+	if first >= 0 and first < n:
+		var c := _smoke_c[first]
+		var r := _smoke_r[first]
 		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
 			return true
 	var i := 0
-	for p: Projectile in rounds:
-		var r := p.smoke_r
-		if r > 0.8 and i != first:
-			var c := p.position + Vector3(0, 1.4, 0)
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				_smoke_hit = i
-				return true
+	for c: Vector3 in _smoke_c:
+		var r := _smoke_r[i]
+		if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and i != first and _seg_dist(c, a, ab, l2) < r:
+			_smoke_hit = i
+			return true
 		i += 1
-	# the smoke rolling off a big fire is as good as a screen
-	i = -2
-	for sm: Array in smokes:
-		if i != first:
-			var c: Vector3 = sm[0]
-			var r: float = sm[1]
-			if not (c.x + r < lo.x or c.x - r > hi.x or c.z + r < lo.z or c.z - r > hi.z or c.y + r < lo.y or c.y - r > hi.y) and _seg_dist(c, a, ab, l2) < r:
-				_smoke_hit = i
-				return true
-		i -= 1
 	return false
 
 

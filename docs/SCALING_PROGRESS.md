@@ -679,3 +679,18 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## Smoke clouds copied into flat lists (12 December 2026)
+
+Every sight line in a fight asks whether smoke closes it: about 340 lines a
+tick in the combat stress battle, most of them through one of a dozen smoke
+screens and a handful of burning houses. Each one read every smoke round's
+place and cloud size off the round itself. `Combat.smoke_blocks` now reads
+them from two flat lists (cloud middles and radii) that it copies out the first
+time a line is asked about after a cloud changed: a round's cloud growing or
+thinning (its `smoke_r` setter tells Combat), a round coming or going, the
+fires' smoke being redrawn, or a new tick. Fights match main tick for tick.
+
+| combat, 480 men (nested, 3 runs each) | main | this |
+| --- | --- | --- |
+| `scan LOS` | 2.66 / 2.66 / 2.65 ms | 2.28 / 2.17 / 2.22 ms |
