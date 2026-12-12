@@ -2444,8 +2444,10 @@ func _apply_ssgi() -> void:
 
 ## Contact shadows: a compositor pass, so Forward+ only, and the light model
 ## that applies them is Cloud shadows on everything's (CloudShadow).
+## FL_NO_CONTACT_FX leaves them off whatever the setting, to set Godot's own
+## (rendering/lights_and_shadows/contact_shadow/enabled) against them.
 func _apply_contact() -> void:
-	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted()
+	var want := bool(Settings.get_v("contact_shadows")) and CloudShadow.wanted() and not OS.has_environment("FL_NO_CONTACT_FX")
 	if want and contact == null and world.has_view and ContactShadowFx.supported():
 		contact = ContactShadowFx.new()
 		_add_effect(contact)

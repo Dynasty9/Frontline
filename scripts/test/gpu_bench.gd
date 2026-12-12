@@ -45,6 +45,9 @@ const PROBES := [
 	["wet_lights", "Wet-road reflections off"],  # (WetLights: the lights smeared down wet roads)
 	["unit_shade", "Shade under men and vehicles off"],  # (UnitShade: the ground's shade round what stands on it)
 	["mesh_lod", "Levels of detail off"],  # (every mesh drawn whole: the viewport's LOD threshold at 0)
+	# (Godot 4.8's screen-space contact shadows on the sun; only there when the
+	# run turns them on: tools/launch.py --setting rendering/lights_and_shadows/contact_shadow/enabled=true)
+	["engine_contact", "Engine contact shadows on the sun off"],
 ]
 const CONTROL := "scale"
 ## Do not toggle these in a frozen scene and mistake the settled frames for
@@ -212,6 +215,16 @@ class LodSwitch:
 
 var _lod_switch: LodSwitch
 
+## Godot's own contact shadows on the sun switched, as a probe.
+class SunContactSwitch:
+	var sun: Light3D
+	var on := true:
+		set(v):
+			on = v
+			sun.shadow_contact_shadows_allow = v
+
+var _sun_contact: SunContactSwitch
+
 
 func _probe(key: String) -> Object:
 	match key:
@@ -227,6 +240,16 @@ func _probe(key: String) -> Object:
 			return air.get("wet_lights") if air else null
 		"unit_shade":
 			return world.get("unit_shade")
+		"engine_contact":
+			var atmo: Object = world.get("atmo")
+			var sun: Light3D = atmo.get("sun") if atmo else null
+			if sun == null or not ProjectSettings.get_setting("rendering/lights_and_shadows/contact_shadow/enabled", false):
+				return null
+			if _sun_contact == null:
+				_sun_contact = SunContactSwitch.new()
+				_sun_contact.sun = sun
+				_sun_contact.on = sun.shadow_contact_shadows_allow
+			return _sun_contact
 	return null
 
 
