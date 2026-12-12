@@ -28,6 +28,8 @@ var origin := Vector3.ZERO
 var target := Vector3.ZERO
 var shell_t := 3.0
 var tgt_id := 0
+var aim_at := Vector3.INF  # an artillery round: the spot it was aimed at (its sheaf's), for the firing side's impact marks
+var splash_call := false  # (host) the first round of a fire mission: the radio calls "splash" as it comes down
 var shot_down := false  # (server) broken up in the air by a defence (MissileDefence), not by what it hit
 var _whistled := false
 # aircraft
@@ -109,11 +111,18 @@ func apply_props(d: Dictionary) -> void:
 		drop = d.drop
 	if d.has("land"):
 		land = d.land
+	if d.has("aim"):
+		aim_at = d.aim
+	if d.has("splash"):
+		splash_call = d.splash
 
 
 func get_props() -> Dictionary:
-	return {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
+	var d := {"ptype": ptype, "team": team, "pos": position, "vel": vel, "thrower": thrower_id, "fuse": fuse,
 		"origin": origin, "target": target, "T": shell_t, "tgt": tgt_id, "mk": mk, "guns": guns, "sight": sight, "stay": stay, "fire": fire_at, "drop": drop}
+	if aim_at != Vector3.INF:
+		d["aim"] = aim_at  # (only an artillery round has one: replays can't keep an infinite vector)
+	return d
 
 
 func on_spawned() -> void:
@@ -479,7 +488,9 @@ func _rocket(dt: float) -> void:
 func shell_pos(k: float) -> Vector3:
 	if ptype in [ProjectileKind.AC105, ProjectileKind.AC40, ProjectileKind.AC25]:
 		return origin.lerp(target, k)  # straight down from the gunship
-	var apex := 10.0 + Defs.flat(target - origin).length() * (0.25 if ptype != ProjectileKind.ARTY else 0.32)
+	# a shell flies under gravity alone, so how long it's up says how high it
+	# went (FireMission); a rocket's motor and a missile fly their own arcs
+	var apex := 10.0 + Defs.flat(target - origin).length() * 0.25 if ptype == ProjectileKind.GRAD or ptype == ProjectileKind.NUKE else FireMission.apex_of(shell_t)
 	return origin.lerp(target, k) + Vector3(0, apex * 4.0 * k * (1.0 - k), 0)
 
 
@@ -490,6 +501,11 @@ func is_shell() -> bool:
 ## Mortar shells follow a fixed high arc to their (already scattered) impact point.
 func _shell() -> void:
 	var k := life_t / maxf(0.1, shell_t)
+	if splash_call and shell_t - life_t <= FireMission.SPLASH_LEAD:
+		# the fire direction centre's warning to the observer: watch for it now
+		splash_call = false
+		world.send_msg(team, "info", "Splash, over.", aim_at if aim_at != Vector3.INF else target)
+		world.stat("fm_splash")
 	if k < 1.0:
 		var next := shell_pos(k)
 		var ground := world.terrain.ray_ground(position, next)
@@ -959,15 +975,13 @@ func _build_model() -> void:
 		ProjectileKind.GRAD:
 			_build_grad()
 		ProjectileKind.MORTAR, ProjectileKind.MORTAR_SMOKE, ProjectileKind.MORTAR_ILLUM, ProjectileKind.ARTY:
-			# drawn a little larger than life, trailing wisps, so the arc reads from the air
-			var big := ptype == ProjectileKind.ARTY
-			if big:
+			# drawn a little larger than life so the arc reads from the air;
+			# neither a mortar bomb nor a shell leaves smoke behind it (a trail
+			# at a shell's speed piles up into a thick white streak)
+			if ptype == ProjectileKind.ARTY:
 				_build_shell(1.7)
 			else:
 				_build_mortar_bomb(Color(0.2, 0.23, 0.15) if ptype == ProjectileKind.MORTAR else Color(0.55, 0.58, 0.52))
-			if world.fx and world.fx.vfx:
-				trail = world.fx.vfx.make_shell_trail(big)
-				model.add_child(trail)
 		ProjectileKind.NUKE:
 			# the re-entry vehicle: a long cone, drawn big, glowing from the way down
 			_build_shell(5.0)
