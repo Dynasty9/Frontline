@@ -45,6 +45,8 @@ var mission: OptionButton
 var enemy: Button
 var rival_id := ""
 var seats: OptionButton
+var chosen_mission := 0
+var chosen_seats := 0
 var fleet: Button
 var escorts: Array = ["","","",""]
 var names: Array[String] = ["",""]
@@ -204,8 +206,16 @@ func _ready() -> void:
 	enemy.resized.connect(_fit_rival)
 	fleet = _button(bottom,"Escorts",_fleet_editor,105)
 	seats = _select(bottom, ["Solo","Watch AI","LAN co-op","LAN versus"], 135)
-	for field: OptionButton in [mission, seats]:
-		field.item_selected.connect(func(_i: int) -> void: _options())
+	# Inspecting a duel-only ship can temporarily rule out a fleet or co-op.
+	# Only the player's selections should change these preferences.
+	mission.allow_reselect = true
+	mission.item_selected.connect(func(i: int) -> void:
+		chosen_mission = i
+		_options())
+	seats.allow_reselect = true
+	seats.item_selected.connect(func(i: int) -> void:
+		chosen_seats = i
+		_options())
 	primary = UiKit.primary_button("Battle stations", 200, 48, 17)
 	primary.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	primary.pressed.connect(_start)
@@ -213,7 +223,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	var start: String = mode.args.get("ship", mode.setup.get("ship", SeaRegister.DEFAULT))
-	mission.selected = int(mode.args.has("duel") or not mode.setup.get("fleet", true))
+	chosen_mission = int(mode.args.has("duel") or not mode.setup.get("fleet", true))
 	if mode.setup.get("escorts",[]).size() == 4:
 		escorts = mode.setup.escorts.duplicate()
 	var rival: String = mode.args.get("opponent",mode.setup.get("opponent",""))
@@ -642,16 +652,14 @@ func _options() -> void:
 	_fit_rival()
 	var heritage := SeaRegister.HERITAGE in [id,rival.id]
 	mission.set_item_disabled(0,heritage)
-	if heritage:
-		mission.select(1)
+	mission.select(1 if heritage else chosen_mission)
 	var duel := mission.selected == 1
 	fleet.disabled = duel or selected != id
 	names[0] = _group(id,0)
 	names[1] = _group(rival.id,1)
 	seats.set_item_disabled(2,duel or OS.has_feature("web"))
 	seats.set_item_disabled(3,OS.has_feature("web"))
-	if duel and seats.selected == 2:
-		seats.select(0)
+	seats.select(0 if seats.is_item_disabled(chosen_seats) else chosen_seats)
 	primary.text = ["BATTLE STATIONS","WATCH BATTLE","HOST CO-OP","HOST VERSUS"][seats.selected]
 	message = String(SeaRegister.SPECIAL.get(id,""))
 	if seats.selected >= 2:
