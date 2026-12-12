@@ -58,7 +58,10 @@ try:
             if 'importer="texture"' in text and settings.with_suffix("").stat().st_size > SMALL:
                 assert "process/size_limit=0" in text, f"{settings} already limits its size"
                 changed[settings] = text
-                settings.write_text(text.replace("process/size_limit=0", f"process/size_limit={THUMBNAIL}"))
+                # Each blast atlas contains 16 columns of frames. Four pixels
+                # per frame leave rectangular smoke behind a ship's guns.
+                limit = 512 if folder == "assets/vfx" else THUMBNAIL
+                settings.write_text(text.replace("process/size_limit=0", f"process/size_limit={limit}"))
     # the characters go beside the game, not in it
     presets = root / "export_presets.cfg"
     text = presets.read_text()

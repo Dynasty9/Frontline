@@ -153,7 +153,8 @@ func _score() -> void:
 	for item: Array in labels:
 		var w := 57.0 if small else 70.0
 		edge -= w
-		_key(Vector2(edge,10),w,item[1],item[0],item[0]=="tactical" and chart.full)
+		# Keep the click targets below the default FPS readout, even on the chart.
+		_key(Vector2(edge,32),w,item[1],item[0],item[0]=="tactical" and chart.full)
 		edge -= 4
 	if view.ending > 0:
 		_key(Vector2(18,45),120,"Results","score",true)
@@ -396,7 +397,7 @@ func _sight() -> void:
 func _reports() -> void:
 	var s := view.current()
 	var x := size.x-19
-	var y := 71.0
+	var y := 87.0
 	UiKit.text_f(self,UiKit.mono(),Vector2(x-230,y),"%s  DMG   /   %d HITS" % [UiKit.fmt_num(s.damage_done),s.hits + s.torpedo_hits],13,UiKit.TEXT,HORIZONTAL_ALIGNMENT_RIGHT,230)
 	var counts := {}
 	for i: int in range(s.logbook.size()-1,-1,-1):
