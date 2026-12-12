@@ -24,12 +24,40 @@ if (!templatePath || !iconPath || !version) {
 	process.exit(2);
 }
 
+// Godot 4.8's templates keep a COFF symbol table after their sections, and a
+// .gnu_debuglink section (named through that table's strings) after .reloc.
+// pe-library refuses both ("Binary with symbols is not supported", "After
+// Resource section, sections except for relocation are not supported").
+// Windows reads neither: the debugger's link and the table are cut off, and
+// the header no longer counts them.
+function withoutSymbols(buf) {
+	const pe = buf.readUInt32LE(0x3c);
+	const symbols = buf.readUInt32LE(pe + 12);
+	if (symbols === 0) return buf;
+	let sections = buf.readUInt16LE(pe + 6);
+	const opt = pe + 24;
+	const table = opt + buf.readUInt16LE(pe + 20);
+	let end = symbols;
+	// the trailing sections named "/n" (an offset into the dropped strings)
+	while (sections > 0 && buf[table + 40 * (sections - 1)] === 0x2f) {
+		const s = table + 40 * (sections - 1);
+		buf.writeUInt32LE(buf.readUInt32LE(s + 12), opt + 56); // SizeOfImage: up to where it began
+		if (buf.readUInt32LE(s + 16) > 0) end = Math.min(end, buf.readUInt32LE(s + 20));
+		buf.fill(0, s, s + 40);
+		sections--;
+	}
+	buf.writeUInt16LE(sections, pe + 6);
+	buf.writeUInt32LE(0, pe + 12);
+	buf.writeUInt32LE(0, pe + 16);
+	return buf.subarray(0, end);
+}
+
 // Windows wants four numbers; "1.42.0-pr.7" becomes 1.42.0.0
 const nums = version.split("-")[0].split(".").map((n) => parseInt(n, 10) || 0);
 while (nums.length < 4) nums.push(0);
 const version4 = nums.slice(0, 4).join(".");
 
-const exe = PE.NtExecutable.from(readFileSync(templatePath), { ignoreCert: true });
+const exe = PE.NtExecutable.from(withoutSymbols(readFileSync(templatePath)), { ignoreCert: true });
 const res = PE.NtExecutableResource.from(exe);
 
 const RT_GROUP_ICON = 14;
