@@ -298,7 +298,8 @@ func _lay_out(n: Node3D, items: Array, until := -1) -> void:
 		var pt := Time.get_ticks_usec()
 		_make(h, e[0], e[3])
 		if _debug and Time.get_ticks_usec() - pt > 8000 and _cur_slice == null:
-			print("DECOR slow piece %.1f ms %s" % [(Time.get_ticks_usec() - pt) / 1000.0, e[0]])
+			print("DECOR slow piece %.1f ms %s at %.1f s (%s, piece %d of %d%s)" % [(Time.get_ticks_usec() - pt) / 1000.0, e[0], float(world.time),
+				"in the tree" if n.get_parent() != null else "out of the tree", _cur_i, items.size(), ", rebuilt" if _cur_old != null else ""])
 
 
 ## Whether pieces are laid out in slices now (see _cur_slice).
