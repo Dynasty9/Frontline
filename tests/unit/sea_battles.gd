@@ -1,0 +1,506 @@
+extends UnitTest
+
+
+func test_roster_has_real_tiers_and_three_wartime_roles_per_fleet() -> void:
+	var roles := {}
+	for id: String in SeaRegister.SHIPS:
+		var spec := SeaSpec.of(id)
+		check(spec.year == 1915 if id == SeaRegister.HERITAGE else spec.year >= 1939 and spec.year <= 1945, id)
+		check(spec.hp > 0 and spec.radius > spec.length and spec.traverse > 0.0, id)
+		check(spec.main_count >= 2 and spec.shells.size() >= 1, id)
+		eq(spec.mounts.size() == spec.torpedo_start, spec.torpedo.is_empty(), id)
+		var shape := spec.hull()
+		for plate: SeaArmor.Plate in shape.fixed:
+			check(plate.normal.length() > 0.99, id + " / " + plate.title)
+		for shell: SeaSpec.Shell in spec.shells:
+			check(shell.damage > 0 and shell.velocity > 0 and shell.penetration(8000) > 0, id + " / " + shell.kind)
+		if not SeaRegister.SPECIAL.has(id):
+			roles[spec.navy + spec.category()] = true
+	for navy: String in ["DE", "UK", "US", "JP", "FR", "IT", "SU"]:
+		for role: String in ["BB", "CA", "DD"]:
+			check(roles.has(navy + role), navy + role)
+	eq(SeaSpec.of("yamato").tier, 10)
+	eq(SeaSpec.of("bismarck").tier, 8)
+	eq(SeaSpec.of("missouri").tier, 9)
+	eq(SeaSpec.of("wisconsin").family, SeaSpec.of("missouri").family)
+	eq(SeaSpec.of("zara").torpedo.size(), 0)
+	eq(SeaSpec.of("mutsu").torpedo.size(), 0)
+	eq(SeaSpec.of("gneisenau").barrel_count(), 9)
+	eq(SeaSpec.of("aviere").barrel_count(), 4)
+	eq(SeaSpec.of("oktyabrskaya_revolutsiya").secondary_count, 10)
+	eq(SeaSpec.of("shimakaze").torpedo[0], 5)
+
+
+func _guns(id: String, angle: float) -> int:
+	var spec := SeaSpec.of(id)
+	var count := 0
+	for i: int in spec.main_count:
+		if spec.mounts[i].covers(deg_to_rad(angle)):
+			count += spec.mounts[i].barrels
+	return count
+
+
+func test_sister_ships_share_a_class_without_losing_their_wartime_refits() -> void:
+	for id: String in ["kongo","haruna","hiei","kirishima"]:
+		var s := SeaSpec.of(id)
+		check(s.matches_name("KONGO") and s.matches_name("kongō"), id)
+		eq(s.tier, 5)
+		eq(_guns(id, 29), 4)
+		eq(_guns(id, 30), 8)
+		eq(_guns(id, 147), 8)
+		eq(_guns(id, 148), 4)
+		eq(s.secondary_count, {"kongo":14, "haruna":16}.get(id,18))
+	eq(SeaSpec.of("atago").barrel_count(), 10)
+	eq(SeaSpec.of("maya").barrel_count(), 8)
+	eq(SeaSpec.of("maya").secondary_count, 6)
+	eq(SeaSpec.of("maya").hull().magazines.size(), 4)
+	for id: String in ["ashigara","haguro","nachi","myoko"]:
+		var s := SeaSpec.of(id)
+		check(s.matches_name("Myoko"), id)
+		eq(s.mounts.size() - s.torpedo_start, 2 if id in ["ashigara","haguro"] else 4)
+	eq(SeaSpec.of("yukikaze").torpedo[2], 76)
+	eq(SeaSpec.of("littorio").family, SeaSpec.of("roma").family)
+
+
+func test_denmark_strait_mounts_ranges_and_shells() -> void:
+	var b := SeaSpec.of("bismarck")
+	var w := SeaSpec.of("prince_of_wales")
+	for side: int in [-1, 1]:
+		for row: Array in [[34,4,6], [35,8,6], [36,8,6], [40,8,6], [41,8,6], [42,8,10], [43,8,10],
+				[137,8,10], [138,8,10], [139,6,10], [140,6,10], [142,6,10], [143,6,4], [146,4,4]]:
+			eq(_guns(b.id, side * row[0]), row[1])
+			eq(_guns(w.id, side * row[0]), row[2])
+	eq(b.layout.aa.size(),22)
+	eq(b.secondary_count, 14)
+	eq(w.secondary_count, 8)
+	eq(SeaSpec.of("tirpitz").mounts.size(), b.mounts.size() + 2)
+	eq(_guns("richelieu", 0), 8)
+	for i: int in 4:
+		var pos := Vector3(0, [6.1695,9.39,9.513,6.2085][i], [-71.0385,-53.298,56.388,74.6325][i])
+		check(b.mounts[i].pos.distance_to(pos) < 0.0001, "Measured main turret")
+		eq(b.mounts[i].station, "HP_GGM_%d" % (i+1))
+	check(is_equal_approx(b.shells[0].flight(12000), 6.2) and is_equal_approx(w.shells[0].flight(12000), 6.8), "Flight")
+	check(is_equal_approx(b.shells[0].fuse, 0.033) and is_equal_approx(w.shells[0].fuse, 0.015), "Fuse")
+	eq(b.dispersion(12000).x, 180.0)
+	eq(w.dispersion(12000).x, 149.0)
+	check(b.shells[0].overmatches(25) and not w.shells[0].overmatches(32), "Bow plating")
+	check(SeaSpec.of("yamato").shells[0].overmatches(32) and not SeaSpec.of("missouri").shells[0].overmatches(32), "32 mm plating")
+
+
+func test_port_tabs_keep_their_size_when_hovered_or_selected() -> void:
+	var row := HBoxContainer.new()
+	for title: String in SeaPort.TITLES:
+		var button := SeaPort.tab(row,title,row.hide,76)
+		var rest := button.get_theme_stylebox("normal").get_minimum_size()
+		for state: String in ["hover","pressed","hover_pressed","disabled"]:
+			eq(button.get_theme_stylebox(state).get_minimum_size(),rest,title + " / " + state)
+	row.free()
+
+
+func test_orbit_zooms_about_the_pointer_and_takes_the_short_turn() -> void:
+	var orbit := SeaOrbit.new()
+	var bow := Vector3(1,4,-70)
+	orbit.dolly(0.4,bow)
+	check(orbit.step(1.0/60,false),"Camera in motion")
+	check(orbit.zoom > 0.4 and orbit.zoom < 1.0,"Smooth zoom")
+	check(orbit.pan.is_equal_approx(bow*(1.0-orbit.zoom)),"Anchor held during dolly")
+	orbit.step(0.0,true)
+	eq(orbit.zoom,0.4)
+	check(not orbit.moving(),"Reduced motion snaps")
+	orbit.preset(Vector2(PI-0.02,0.3),true)
+	orbit.preset(Vector2(-PI+0.02,0.4))
+	orbit.step(1.0/60,false)
+	check(orbit.angles.x > PI-0.02,"Cross north without spinning around")
+	orbit.dolly(0.001,bow)
+	eq(orbit.scale_to,0.065)
+	orbit.dolly(100.0,bow)
+	eq(orbit.pivot,Vector3.ZERO,"Zooming out recovers the full ship")
+
+
+func test_hovering_another_warship_does_not_install_its_armor() -> void:
+	var s := SeaSpec.of("fletcher")
+	var previous := s.armor
+	s.armor = null
+	var preview := SeaExterior.Preview.new(s)
+	preview.join()
+	while not preview.advance(true,false):
+		pass
+	check(preview.armor != null and preview.art.parts.has("@hull"),"Preload hull and fittings")
+	check(s.armor == null,"Moving through the roster need not keep every armor mesh")
+	check(preview.advance(true) and s.armor == preview.armor,"Equip only on selection")
+	s.armor = previous
+
+
+func test_weapon_inspector_reuses_the_fit_and_filters_pinned_weapons() -> void:
+	var model := SeaModel.new(SeaPort.docked("gneisenau"))
+	add_child(model)
+	model.animate(0.0,Transform3D.IDENTITY,0.0,0.0)
+	var mask := SeaInspection.new(model)
+	add_child(mask)
+	var main := model.ship.spec.mounts[0]
+	eq(main.barrels,3,"Wartime fit")
+	eq(mask.parts.size(),model.ship.spec.mounts.size()+model.aa.size())
+	eq(mask.parts[main].get_child(0).mesh,model.mount_nodes[0].get_child(0).mesh)
+	var card := SeaMountCard.new()
+	add_child(card)
+	card.use(mask)
+	eq(card.gun.get_child(0).mesh,mask.parts[main].get_child(0).mesh)
+	card._pin()
+	check(mask.pinned and mask.selected == main,"Pin the current weapon")
+	mask.filter(SeaSpec.Battery.AA)
+	check(not mask.pinned and mask.selected == null,"Discard pins outside the filter")
+	card.use(mask)
+	card._cycle(1)
+	check(mask.pinned and mask.selected.type == SeaSpec.Battery.AA,"Cycle only visible mounts")
+	card.free()
+	model.inspect(SeaArmor.EXTERIOR,false)
+	mask.fit(model)
+	check(mask.parts.is_empty() and not mask.pinned,"No stale weapon selection on armor")
+	eq(mask.shapes.get_child(-1).mesh,model.cutaway.get_child(-1).mesh,"One plate mesh for isolate and overlay")
+	mask.free()
+	model.free()
+
+
+func test_bismarck_matches_local_pc_exports() -> void:
+	if not SeaCompare.available():
+		return
+	var compare := SeaCompare.new()
+	add_child(compare)
+	compare.open(compare.queue_free, "broadside")
+	eq(compare.failure, "")
+	eq(compare.total, 4540)
+	eq(compare.matched, compare.total)
+	eq(compare.rated, 3951)
+	eq(compare.points.size(), 40)
+	eq(compare.stations, 40)
+	eq(compare.guns.size(), 8)
+	for node: Node3D in compare.guns:
+		near(node.rotation.y, PI / 2, 0.0001, "Moving PC steel and artwork")
+	compare.free()
+
+
+func test_comparison_preserves_wartime_guns() -> void:
+	if not SeaCompare.available("gneisenau"):
+		return
+	var pair := SeaCompare.new("gneisenau")
+	add_child(pair)
+	pair.open(pair.queue_free,"turrets")
+	eq(pair.failure,"")
+	eq(pair.views.size(),2)
+	eq(pair.focus,"turrets")
+	eq(pair.views[0].get_camera_3d().transform,pair.views[1].get_camera_3d().transform)
+	eq(pair.exterior.barrels[0].mesh.resource_name,"GGM058_280mm54_5_C34")
+	check(pair.views[1].find_child("HP_GGM_1 (GGM060_380mm_SKC_34)",true,false) != null,"Stock twin")
+	pair.free()
+
+
+func test_pc_mounts_keep_individual_armor_and_pitch_limits() -> void:
+	var s := SeaSpec.of("richelieu")
+	eq(s.mounts[0].model, s.mounts[1].model)
+	for i: int in 2:
+		var aft := 0
+		for p: SeaArmor.Plate in s.hull().turrets[i]:
+			if p.tag == "TurretAft" and p.code >> 16 == 1:
+				aft = p.mm
+		eq(aft, 270 if i == 0 else 260)
+	var bow := SeaSpec.of("wisconsin").mounts[0]
+	for side: int in [-1,1]:
+		near(rad_to_deg(bow.elevate(deg_to_rad(side * 135), -0.2)), -2.0, 0.001)
+		near(rad_to_deg(bow.elevate(deg_to_rad(side * 145), -0.2)), 2.0, 0.001)
+
+
+func test_trace_uses_rotating_plates_and_inner_layers() -> void:
+	var b := SeaSpec.of("bismarck")
+	var start := Vector3(50,-0.8,1)
+	var hits := b.hull().trace(b, start, Vector3.LEFT, [])
+	eq(hits[0].plate.mm, 320)
+	eq(hits[1].plate.title, "Deck slope")
+	eq(hits[1].plate.mm, 110)
+	eq(hits[2].plate.tag, "Cit_Bulge")
+	eq(hits[2].plate.mm, 45)
+	var shot := b.hull().resolve(b, SeaSpec.of("prince_of_wales").shells[0], start, Vector3.LEFT, hits, 12000, RandomNumberGenerator.new())
+	check(shot.result != SeaArmor.VITAL, "A belt penetration alone cannot penetrate the turtleback")
+	start = b.mounts[0].pos + Vector3(20, 1, 0)
+	eq(b.hull().trace(b, start, Vector3.LEFT, [], SeaArmor.GUNS)[0].plate.mm, 220)
+	eq(b.hull().trace(b, start, Vector3.LEFT, [-PI * 0.5], SeaArmor.GUNS)[0].plate.mm, 360)
+
+
+func test_battle_commands_fire_from_independent_mounts() -> void:
+	var b := SeaBattle.new("bismarck", "prince_of_wales", false, 7)
+	var ship := b.ships[0]
+	check(b.issue(41, 0, 0, SeaBattle.Cmd.TAKE), "Helm")
+	check(not b.issue(41, 0, 1, SeaBattle.Cmd.TAKE), "No enemy helm")
+	check(not b.issue(42, 0, 0, SeaBattle.Cmd.AMMO, Vector3.ONE), "No stolen orders")
+	check(not b.issue(41, 0, 0, SeaBattle.Cmd.AIM, Vector3.INF), "Invalid sight")
+	ship.disabled[0] = 19
+	check(b.issue(41, 0, 0, SeaBattle.Cmd.ONE), "Fire one")
+	eq(ship.shots, 2)
+	check(ship.loads[1] > 0 and ship.loads[0] == 0 and ship.loads[2] == 0, "Independent turrets")
+	check(ship.damage_control(), "Damage control")
+	check(not ship.damage_control(), "Cooldown")
+	check(b.issue(41, 0, 0, SeaBattle.Cmd.FIRE), "Broadside")
+	for i: int in 300:
+		b.step()
+	check(b.guns.rounds.size() == 0, "Every shot landed")
+	check(ship.shots >= 4 and b.ships[1].shots >= 4, "Both sides fired")
+	var clone := SeaShip.new(ship.spec.id, 0, 0, Vector3.ZERO, 0)
+	clone.read_state(ship.state(true), b.time)
+	eq(clone.state(true), ship.state(true))
+	for participant: SeaShip in b.ships:
+		participant.hp = 0
+	b.adjudicate()
+	eq(b.winner, SeaBattle.DRAW)
+
+
+func test_screens_shoals_and_arming() -> void:
+	var b := SeaBattle.new("fletcher", "shimakaze", true, 23)
+	var s := b.ships[0]
+	check(b.issue(1, 0, 0, SeaBattle.Cmd.SMOKE), "Smoke laid")
+	b.update_contacts()
+	check(not b.visible_to(s, 1), "Smoke covers destroyer")
+	b.ships[3].pos = s.pos + Vector3(1000, 0, 0)
+	b.update_contacts()
+	check(b.visible_to(s, 1), "Close contact")
+	var c := b.chart.islands[0].center
+	check(not b.chart.clear_keel(c, c, 20, 10), "Island collision")
+	check(b.chart.blocked(c + Vector3.LEFT * 4000, c + Vector3.RIGHT * 4000), "Island blocks sight")
+	var t := SeaBattle.new("shimakaze", "yamato", false, 5)
+	var dd := t.ships[0]
+	var bb := t.ships[1]
+	bb.pos = dd.pos + Vector3.RIGHT * 500
+	bb.knots = 0
+	bb.velocity = Vector3.ZERO
+	bb.yaw = 0
+	bb.update_pose(0)
+	bb.previous = bb.pose
+	dd.yaw = 0
+	dd.update_pose(0)
+	dd.manual = true
+	dd.selected_tubes = true
+	t.guns.lay(t, dd, true)
+	check(t.guns.salvo(t, dd, true), "Bank fires")
+	eq(t.guns.rounds.size(), 5)
+	var bank := dd.spec.torpedo_start
+	for j: int in t.guns.rounds.size():
+		var tip := dd.spec.mounts[bank].muzzle(j, dd.train[bank], 0)
+		check(t.guns.rounds[j].pos.is_equal_approx(dd.pose * tip), "Torpedo exits its own tube")
+	for i: int in 125:
+		t.guns.advance(t)
+	eq(dd.torpedo_hits, 5)
+	check(bb.hp > 0 and bb.hp < bb.spec.hp, "Belt protection")
+
+
+func test_packaged_sections_match_the_replay_and_network_fingerprint() -> void:
+	var folder := "res://assets/sea/sections/"
+	var names := DirAccess.get_files_at(folder)
+	names.sort()
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	for file: String in names:
+		if file.ends_with(".json"):
+			digest.update(FileAccess.get_file_as_bytes(folder + file))
+	eq(digest.finish().hex_encode(), SeaLayout._index.sections, "Update the fleet digest when changing a section")
+	eq(SeaLayout.key(), "fl1-" + FileAccess.get_sha256(SeaLayout.BOOK))
+
+
+func test_sister_ships_reuse_weapons_and_have_distinct_detailed_exteriors() -> void:
+	var b := SeaSpec.of("bismarck")
+	var t := SeaSpec.of("tirpitz")
+	var first := SeaExterior.for_ship(b)
+	var second := SeaExterior.for_ship(t)
+	for part: String in ["@hull", "@tops", "@wire", "@rails", "@equipment", "@fittings", "@forecastle"]:
+		check(first.parts[part].get_surface_count() > 0 and second.parts[part].get_surface_count() > 0, part)
+		check(first.parts[part] != second.parts[part], part + " follows the individual plan")
+	var common := b.mounts[b.main_count].model
+	eq(common, t.mounts[t.main_count].model, "Twin 150 mm")
+	check(first.parts[common] == second.parts[common], "Shared hood")
+	check(first.parts[common + "/tubes"] == second.parts[common + "/tubes"], "Shared cradle")
+	check(SeaExterior.for_ship(b) == first, "One exterior per hull")
+
+
+func test_gun_cradles_and_origins_agree_in_the_rendered_model() -> void:
+	for id: String in ["prince_of_wales", "tirpitz", "yamato", "kirov", "fletcher"]:
+		var ship := SeaShip.new(id, 0, 0, Vector3.ZERO, 0)
+		var model := SeaModel.new(ship)
+		for i: int in ship.spec.main_count:
+			var m := ship.spec.mounts[i]
+			ship.train[i] = -1.42
+			ship.raise_gun[i] = 0.14
+			model.animate(0.1, ship.pose, 0.1, 40)
+			var cradle := model.barrels[i].transform
+			for j: int in m.barrels:
+				var local := m.tip(j, 0) - m.cradle()
+				var tip := model.mount_nodes[i].transform * cradle * local
+				check(tip.distance_to(m.muzzle(j, ship.train[i], ship.raise_gun[i])) < 0.002, id + " gun tip")
+		check(ModelLod.bare(model)[1] == 0, id + " LOD")
+		model.free()
+
+
+func test_sections_use_local_armor_at_magazines_and_machinery() -> void:
+	var view := SeaSection.new()
+	var b := SeaShip.new("bismarck", 0, 0, Vector3.ZERO, 0)
+	view.select_hull(b)
+	check(view.lines.has("Casemate belt/320") and view.lines.has("Deck slope/110"), "Bismarck amidships")
+	check(view.lines.has("Armored deck/80") and not view.lines.has("Magazine/0"), "Machinery deck")
+	view.fraction = b.spec.mounts[0].pos.z / b.spec.length
+	view.select_hull(b)
+	check(view.lines.has("Magazine/0") and view.lines.has("Armored deck/100"), "Forward magazine")
+	check(view.lines.has("Barbette/150") and view.lines.has("Barbette/340"), "Upper and lower barbette")
+	var y := SeaShip.new("yamato", 0, 0, Vector3.ZERO, 0)
+	view.fraction = (y.spec.hull().fore + 4) / y.spec.length
+	view.select_hull(y)
+	check(view.lines.has("Citadel slope/340") and view.lines.has("Transverse bulkhead/350"), "Forward citadel")
+	view.free()
+
+
+func test_all_ships_build_their_own_exterior_and_fitted_weapons() -> void:
+	var missing := {"nagato":4,"wisconsin":2,"shimakaze":2,"baltimore":1,"north_carolina":4}
+	var total := 0
+	var hulls := {}
+	var models := {}
+	var hidden := 0
+	eq(SeaRegister.SHIPS.size(),93)
+	for id: String in SeaRegister.SHIPS:
+		var s := SeaSpec.of(id)
+		var art := SeaExterior.for_ship(s)
+		var plan := art.plan
+		check(art.parts.has("@hull") and art.parts.has("@tops") and art.parts.has("@equipment"), id + " exterior")
+		for field: String in ["decks", "spars", "gear", "wall"]:
+			check(not plan[field].is_empty(), id + " has " + field)
+		eq(plan.funnels.size(),s.stacks.size(),id+" uptakes")
+		var aa := SeaOrdnance.stations(s)
+		hulls[s.layout.drawing] = true
+		for weapon: SeaSpec.Mount in s.mounts+aa:
+			if weapon.hidden:
+				hidden += 1
+			else:
+				check(art.parts.has(weapon.model), id + " " + weapon.station)
+				if weapon.type in [SeaSpec.Battery.MAIN, SeaSpec.Battery.SECONDARY]:
+					check(art.parts.has(weapon.model + "/tubes"), id + " gun cradle")
+				models[weapon.model] = true
+				total += 1
+			eq(weapon.fire.size(),weapon.barrels,id+" bore count")
+		var count := 0
+		for group: Array in SeaRegister.AA.get(id,SeaRegister.AA[s.family]):
+			count += int(group[2])
+		var pending := 0
+		for pair: Vector2i in s.unplaced:
+			pending += s.unplaced[pair]
+		eq(pending,int(missing.get(id,0)),id+" AA inventory without a measured station")
+		eq(aa.size()+pending,count,id+" fitted AA")
+		check(s.hull().boilers.size.z>0,id+" boiler room")
+	eq(hulls.size(),85)
+	eq(total,2796)
+	eq(models.size(),211)
+	eq(hidden,2)
+
+
+func test_every_flagship_fires_a_broadside_and_gets_three_distinct_roles() -> void:
+	for id: String in SeaRegister.SHIPS:
+		var roles := {}
+		for escort: String in SeaBattle.division(id, true):
+			roles[SeaSpec.of(escort).category()] = true
+			check(escort == id or not SeaRegister.SPECIAL.has(escort), id + " / automatic escort")
+		eq(roles.size(), 1 if id == SeaRegister.HERITAGE else 3, id)
+		var b := SeaBattle.new(id, "bismarck", false, 15)
+		var ship := b.ships[0]
+		var target := b.ships[1]
+		target.pos = ship.pos + Vector3.RIGHT * 900
+		for s: SeaShip in b.ships:
+			s.yaw = 0.0
+			s.velocity = Vector3.ZERO
+			s.update_pose(0.0)
+			s.previous = s.pose
+		ship.target = 1
+		b.guns.lay(b, ship, true)
+		check(b.guns.salvo(b, ship, false), id + " / salvo")
+		for tick: int in 40:
+			if b.guns.rounds.is_empty():
+				break
+			b.guns.advance(b)
+		check(b.guns.rounds.is_empty() and ship.hits > 0, id + " / impact")
+
+
+func test_escort_choices_respect_role_and_operating_navy() -> void:
+	var picks := ["admiral_hipper", "z_39", "edinburgh", "jervis"]
+	var b := SeaBattle.new("bismarck", "hood", true, 9, picks)
+	eq(b.ships[1].spec.id, picks[0])
+	eq(b.ships[2].spec.id, picks[1])
+	eq(b.ships[4].spec.id, picks[2])
+	eq(b.ships[5].spec.id, picks[3])
+	eq(SeaBattle.division("haida", true), ["haida", "king_george_v", "uganda"])
+	eq(SeaBattle.division("bismarck", true, ["laffey", "admiral_hipper"]), SeaBattle.division("bismarck", true))
+
+
+func test_replay_rejects_incompatible_ships_and_invalid_orders() -> void:
+	var cfg := {"layout":SeaLayout.key(), "ship":"wisconsin", "opponent":"yamato", "seed":1, "fleet":true, "escorts":["baltimore","johnston"]}
+	var take := [0, 1, 0, 0, SeaBattle.Cmd.TAKE, Vector3.ZERO]
+	var fire := [20, 1, 0, 0, SeaBattle.Cmd.FIRE, Vector3.ZERO]
+	check(SeaMode.valid_record([SeaMode.VERSION, cfg, [take,fire]]), "Journal")
+	var invalid := cfg.duplicate()
+	invalid.layout = "another PC build"
+	check(not SeaMode.valid_record([SeaMode.VERSION, invalid, []]), "Changed armor data")
+	check(not SeaMode.valid_record([SeaMode.VERSION+1, cfg, []]), "Unknown version")
+	check(not SeaMode.valid_record([SeaMode.VERSION, cfg, [fire,take]]), "Tick reversal")
+	fire[5] = Vector3.INF
+	check(not SeaMode.valid_record([SeaMode.VERSION, cfg, [fire]]), "Invalid vector")
+	cfg.escorts = ["imaginary"]
+	check(not SeaMode.valid_record([SeaMode.VERSION, cfg, []]), "Unknown ship")
+	cfg.escorts = []
+	cfg.ship = 7
+	check(not SeaMode.valid_record([SeaMode.VERSION, cfg, []]), "Invalid flagship")
+
+
+func test_destroyer_changes_course_without_crossing_the_headland() -> void:
+	var b := SeaBattle.new("giulio_cesare", "warspite", true, 7)
+	var dd := b.ships[2]
+	eq(dd.spec.id, "aviere")
+	# Her first change of target used to send her back through the same
+	# shoal every time the crew tried to back off it.
+	for i: int in 135 * 30:
+		b.step()
+		if dd.grounded:
+			check(false, "Aviere grounded after %d s" % b.time)
+			return
+	check(dd.pos.z < 2800.0, "The destroyer made way toward the zones")
+
+
+func test_classes_have_distinct_gun_spacing_and_secondary_armor() -> void:
+	# In firing order, including the off-center triple mounts.
+	var fixtures := [["bismarck",-3.75,0],["iowa",-3.1485,0],["yamato",-3.054,0],
+			["king_george_v",2.4405,2.439],["richelieu",1.95,2.931],["dunkerque",-1.689,-2.469]]
+	for row: Array in fixtures:
+		var m := SeaSpec.of(row[0]).mounts[0]
+		check(is_equal_approx(m.trunnion(1).x - m.trunnion(0).x, row[1]), str(row[0]))
+		if m.barrels == 4:
+			check(is_equal_approx(m.trunnion(2).x - m.trunnion(1).x, row[2]), str(row[0]))
+	var b := SeaSpec.of("bismarck")
+	var top := b.mounts[0].pos + Vector3.UP * 12
+	eq(b.hull().trace(b, top, Vector3.DOWN, [], SeaArmor.GUNS)[0].plate.mm, 130)
+	top.z -= b.mounts[0].radius * 0.65
+	eq(b.hull().trace(b, top, Vector3.DOWN, [], SeaArmor.GUNS)[0].plate.mm, 150)
+	var iowa := SeaSpec.of("iowa")
+	var at := iowa.mounts[iowa.main_count].pos + Vector3.UP * 12
+	eq(iowa.hull().trace(iowa, at, Vector3.DOWN, [], SeaArmor.GUNS)[0].plate.mm,64)
+	var roma := SeaSpec.of("roma")
+	for i: int in range(roma.main_count, roma.torpedo_start):
+		var m := roma.mounts[i]
+		if m.mm == 152:
+			check(roma.hull().turrets[i].is_empty(), "Unrated secondary mount")
+
+
+func test_main_barrels_clear_the_ship_at_rest_and_at_the_sector_limits() -> void:
+	for id: String in SeaRegister.SHIPS:
+		var spec := SeaSpec.of(id)
+		for i: int in spec.main_count:
+			var m := spec.mounts[i]
+			for angle: float in [m.rest, m.low, -m.low, m.high, -m.high]:
+				if angle != m.rest and not m.covers(angle):
+					continue
+				var dir := Vector3.FORWARD.rotated(Vector3.UP,angle)
+				for j: int in m.barrels:
+					var start := m.muzzle(j,angle,0) - dir * m.tube_length
+					for h: SeaArmor.Strike in spec.hull().trace(spec,start,dir,[],SeaArmor.GUNS | SeaArmor.WORKS):
+						if h.plate.mount != i and h.t < m.tube_length:
+							check(false, "%s turret %d crosses %s at %.0f°" % [id,i+1,h.plate.title,rad_to_deg(angle)])
+							return

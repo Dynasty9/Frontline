@@ -6,3 +6,7 @@
 *.wav binary
 *.mp4 binary
 changelog/**/native-tour.json text eol=lf
+
+# Keep numerical drawings collapsed in review.
+assets/sea/sections/*.json linguist-generated=true
+assets/sea/plans/*.json linguist-generated=true

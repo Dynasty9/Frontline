@@ -281,6 +281,29 @@ graphics card, which waits on it each time. Merged-away parts let go of their me
 its mesh had the renderer bring it up to date first: tens of thousands at once froze the first frame of a battle
 for ten seconds and more).
 
+## Sea Battles
+
+The [player guide and ship sources](SEA_BATTLES.md) describe the wartime fits and differences from World of Warships. `main.gd` loads `scripts/game/sea/sea_mode.gd` on entering Port or a sea match. This mode uses the existing ENet lobby, key bindings and water surface shader. It does not build a land world, spawn a base or change the coastal boat rules.
+
+* `SeaRegister` holds per-ship profiles and shared hull families. `SeaSpec` expands them into mounts and `SeaArmor` surfaces. Positions are metres in the local frame, with the bow at negative Z, starboard at positive X and the waterline at Y = 0.
+* `SeaLayout` equips each ship from `assets/sea/fleet.json`. Each row in `sections/*.json` starts with a material and layer code and a signed axis (1–3 for X–Z). Each subsequent group of five integers gives the distance along that axis and two endpoints in the other axes, in cyclic order, all in millimetres. A negative axis reverses the endpoints. Joining adjacent pairs rebuilds the plates. Thicknesses and barbette assignments come from the individual fit.
+* LAN and replays use the SHA-256 of the register prefixed with `fl1-`. Its `sections` field is the SHA-256 of the concatenated section files in bytewise filename order. Recompute it with `LC_ALL=C sh -c 'cat assets/sea/sections/*.json' | shasum -a 256` when changing any plate drawing. A unit test checks this field. Cosmetic changes under `plans/` leave it alone.
+* `SeaBattle`, `SeaShip` and `SeaGuns` advance at 30 Hz. `SeaChart` covers 40.96 km per side with analytic coasts. Ship travel uses 5.22× knot conversion. Ballistics use 2.61× initial speed for the flight clock and physical velocity for fuse travel. Reload and traverse are in game seconds.
+* `SeaMode` accepts orders on the host, sends team-filtered snapshots every four ticks and records the seed, fleet and orders in `user://sea-battle.flsea`. Bump its `VERSION` when a rules or data change would invalidate replay determinism. Land snapshots retain their format.
+* `SeaView` owns the camera and switches between `SeaPort` and `SeaHud`. The simulation runs without a renderer. The [local comparison](SEA_BATTLES.md#compare-ships-in-a-source-checkout) loads optional stock exports on demand. Frontline always renders its own models in Port and battle.
+
+Each `assets/sea/plans/<id>.json` measures the exterior in metres. A deck row starts with height and continues with X, Z and the edge treatment (0 open, 1 rail, 2 shield). Spar rows give two endpoints and a radius. Equipment and wall rows give the fitting name, position and dimensions, followed by optional yaw, pitch and roll in degrees and a turret index. `SeaFittings`, `SeaOrdnance` and `SeaHardware` build the meshes. `SeaExterior.Preview` divides this into four independent batches. Port uploads on the main thread and checks a 5.5 ms budget between meshes. A single-threaded browser builds one batch per frame. Port preloads on hover, keeps three ships ready and cancels obsolete requests.
+
+```sh
+python3 tools/launch.py live -- --sea-port
+python3 tools/launch.py live -- --scenario=sea --duel --play --ship=warspite --seed=3
+python3 tools/launch.py sim -- --scenario=sea --ship=yamato --opponent=wisconsin --seed=3 --stats=60 --quit-after=900
+FL_UNIT=sea_battles node --test tests/unit.test.mjs
+node --test tests/sea-battles.test.mjs
+```
+
+Ship IDs are the keys in `SeaRegister.SHIPS`. Launch flags include `--escorts=prinz_eugen,z_23,belfast,cossack` (own pair, enemy pair, in BB/cruiser/DD order with the lead role omitted), `--camera=sight`, `--camera=chart`, `--record-sea`, `--sea-replay` and `--listen` with optional `--coop`. A direct scenario launch watches both fleets unless given `--play`.
+
 ## Automated test modes
 
 `--perf-at=N` measures ten wall-clock seconds at normal speed after reaching N simulation
