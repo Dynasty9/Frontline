@@ -679,3 +679,23 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## Ground concealment for the contact list in one pass, and a dry-ground check first (12 December 2026)
+
+`_rebuild_uhash` called `terrain.concealment(pos)` for every living man every
+tick (about a third of the rebuild's script time, measured alone: 234 of 741 us
+at 480 men) and `is_moving()` for each. The man's own factor (0.7 when he has
+lain quiet in cover) is now set in the loop, `is_moving` is written out, and
+`TerrainMap.conceal_contacts` multiplies every man's factor by his ground's
+concealment in one loop over the packed contact list, with the same two
+operands, so every factor is bit-for-bit what it was
+(tests/unit/conceal_contacts.gd checks 2000 points over every mix of ground).
+
+`Soldier._keep_out_of_deep_water` asked `too_deep` and then `depth_at` of
+every man every tick; it now asks `wet_at` once and returns on dry ground,
+where both of those answer no.
+
+Fingerprints of attack, breach, tank, tactics and a 160-man stress fight match
+`main`. Timed with both checkouts outside the project (480 + 20, 2 km, seed 3,
+15 s): spatial hash 1.60 -> 1.44 ms idle (3 pairs) and 1.24 -> 1.10 ms in
+combat (2 pairs); soldiers 10.40 -> 10.08 ms idle, faster in every pair.

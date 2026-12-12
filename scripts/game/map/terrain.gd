@@ -590,6 +590,30 @@ func concealment(p: Vector3) -> float:
 	return c
 
 
+## concealment() of every man's ground at once, for the perception's contact
+## list: `values` holds x, z and a factor for each contact, `meta` its id,
+## side and kind (0 a man). Each man's factor is multiplied by his ground's.
+## (Every man every tick: the sums written out rather than two calls a man.)
+func conceal_contacts(meta: PackedInt32Array, values: PackedFloat64Array) -> PackedFloat64Array:
+	var n := N
+	var h := H
+	for j: int in range(0, values.size(), 3):
+		if meta[j + 2] != 0:
+			continue
+		var i := clampi(floori(values[j + 1] + h), 0, n - 1) * n + clampi(floori(values[j] + h), 0, n - 1)
+		var c := 0.5 if netted[i] > 0 else 1.0
+		if trench[i] > 0:
+			c = 0.7 * c
+		elif base[i] >= WATER:
+			pass
+		elif crater[i] > 0:
+			c = 0.85 * c
+		elif rubble[i] == 0 and woods[i] > 0 and base[i] != ROAD:
+			c = 0.6 * c
+		values[j + 2] = c * values[j + 2]
+	return values
+
+
 ## Under a camouflage net: whatever's there is seen at half the range.
 func net_cover(p: Vector3) -> float:
 	return 0.5 if netted[idx_of(p)] > 0 else 1.0

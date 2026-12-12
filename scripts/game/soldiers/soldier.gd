@@ -1173,11 +1173,14 @@ func _alive(dt: float) -> void:
 ## A removed crossing must not leave a living man walking along the riverbed,
 ## and nobody throws himself flat in water.
 func _keep_out_of_deep_water() -> void:
-	if world.water and world.water.too_deep(position):
+	# (dry ground, where nearly every man stands, is neither: one look answers both)
+	if world.water == null or not world.water.wet_at(position):
+		return
+	if world.water.too_deep(position):
 		position = world.nav.nearest_walkable(position)
 		position.y = world.ground_y(position)
 		_gy_t = -1.0
-	if world.water and world.water.depth_at(position) > 0.15:
+	if world.water.depth_at(position) > 0.15:
 		dive_t = 0.0
 		posture = Post.STAND
 
