@@ -23,7 +23,7 @@ const MAX_PLAYERS := 8
 const READY_COUNTDOWN_S := 25.0
 ## Bump when what host and client send each other changes, so the matchmaker
 ## only pairs players who can understand each other.
-const NET_VERSION := 19
+const NET_VERSION := 20
 ## Each commander's colour: his cursor, his view and his pings on his
 ## teammates' screens. Handed out in the lobby so it stays the same all battle
 ## (and "I'm the pink one" works over voice). Clear of the sides' blue and red.
@@ -731,6 +731,10 @@ func _pick_join_team() -> int:
 		var t := int(players[pid].team)
 		if t >= 0:
 			n[t] += 1
+	# At sea, versus players replace the AI captains on the smaller side.
+	# A co-op fleet is handled by locked_side() above.
+	if settings.get("scenario") == "sea":
+		return 0 if n[0] <= n[1] else 1
 	if n[0] > 0 and n[1] == 0:
 		return 0
 	if n[1] > 0 and n[0] == 0:

@@ -48,7 +48,9 @@ func _supports_replay_protocol(protocol: Variant) -> bool:
 	# dogs and cats, a kind of entity of their own), so an older
 	# recording plays as it was. This is a replay-only adapter, not
 	# permission for old clients to join a current multiplayer game.
-	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 19 and (protocol == 13 or protocol == 14 or protocol == 15 or protocol == 16 or protocol == 17 or protocol == 18)))
+	# 20 added the sea mode. Its orders and mobile armor are separate from
+	# the land entity stream and don't change an archived vehicle record.
+	return (protocol is int or protocol is float) and (protocol == Net.NET_VERSION or (Net.NET_VERSION == 20 and protocol >= 13 and protocol <= 19 and int(protocol) == protocol))
 
 func _ready() -> void:
 	layer = 30

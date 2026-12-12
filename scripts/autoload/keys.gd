@@ -33,11 +33,11 @@ const PHOTO_CTX := "photo"
 ## driving keys or its flying keys (never both: she drives or she flies), and
 ## a man on foot has none of them.
 const PILOT_CTX := "pilot"
-const HANDS := {"pilot": ["pilot", "drive", "fly"], "drive": ["drive", "pilot"], "fly": ["fly", "pilot"], "foot": ["foot"], "photo": ["photo"]}
+const HANDS := {"pilot": ["pilot", "drive", "fly", "sea"], "drive": ["drive", "pilot", "sea"], "sea": ["pilot", "drive", "sea"], "fly": ["fly", "pilot"], "foot": ["foot"], "photo": ["photo"]}
 
 ## The categories in the order they're listed.
 const CATEGORIES := ["Camera", "Saved views", "Orders", "Abilities & fire support", "Building", "Control groups",
-	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Interface", "Photo mode", "God mode", "Observer"]
+	"Co-commanders", "On foot", "Driving", "Flying", "Vehicle weapons and view", "Sea Battles", "Interface", "Photo mode", "God mode", "Observer"]
 
 ## [id, label, category, context, default, default (second), what it does]
 const ACTIONS := [
@@ -136,6 +136,12 @@ const ACTIONS := [
 	["fly_turn_right", "Turn right", "Flying", "fly", KEY_E, NONE, ""],
 	["fly_free_look", "Free look (hold)", "Flying", "fly", KEY_ALT, NONE, "Look round without the nose following; let go and it turns to where you look."],
 	["fly_hover", "Hover hold on / off", "Flying", "fly", KEY_H, NONE, "On: let go of the keys and she comes to a stop and stays there."],
+	["sea_first", "First shell", "Sea Battles", "sea", KEY_1, NONE, "Select main guns and the first available shell."],
+	["sea_second", "Second shell", "Sea Battles", "sea", KEY_2, NONE, "Select the second shell, if carried."],
+	["sea_tubes", "Torpedo tubes", "Sea Battles", "sea", KEY_3, NONE, "Toggle tubes and main guns."],
+	["sea_repair", "Repair party", "Sea Battles", "sea", KEY_H, NONE, "Restore recoverable hull damage."],
+	["sea_auto", "Fire at will", "Sea Battles", "sea", KEY_B, NONE, "Let ready mounts of the selected battery fire automatically."],
+	["sea_cycle", "Next ship", "Sea Battles", "sea", KEY_C, NONE, "Follow the next friendly ship. An observer can follow either fleet."],
 	["pilot_fire", "Fire the main armament", "Vehicle weapons and view", "pilot", -MOUSE_BUTTON_LEFT, NONE, "The gun where there is one; otherwise the machine gun. Self-propelled guns fire where the sight is laid."],
 	["pilot_fire2", "Fire the second weapon", "Vehicle weapons and view", "pilot", -MOUSE_BUTTON_RIGHT, NONE, "The coaxial machine gun; a gunship's rockets."],
 	["pilot_missile", "Launch a missile", "Vehicle weapons and view", "pilot", KEY_R, -MOUSE_BUTTON_MIDDLE, "At the vehicle, aircraft or bunker nearest the sight."],

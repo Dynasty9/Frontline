@@ -173,6 +173,8 @@ func _build_column(col: VBoxContainer) -> void:
 	main_box.add_child(_section("Command"))
 	main_box.add_child(_big("Play vs AI", "Command one side against the AI commander", func() -> void: _open_op(0),
 		func() -> bool: return op_panel != null and op_panel.visible and _op_side >= 0))
+	main_box.add_child(_big("Sea Battles", "Visit Port, take the helm or command a fleet at sea",
+		func() -> void: get_tree().current_scene.call("open_sea_port")))
 	main_box.add_child(_big("Missions", "Short operations with objectives, alone or in co-op", _open_missions,
 		func() -> bool: return ms_panel != null and ms_panel.visible))
 	main_box.add_child(_big("Watch AI Battle", "Two AI commanders fight; the camera finds the action", func() -> void: _open_op(-1),
@@ -259,7 +261,7 @@ func open_settings() -> void:
 ## compiled (which this waits for, in the first seconds after the launch).
 func open_manual(cat := "", key := "", side := -1) -> void:
 	if manual == null:
-		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self)
+		manual = GameScripts.load_script(GameScripts.FIELD_MANUAL).create_overlay(self, Callable(get_tree().current_scene, "open_sea_port"))
 		_cover_menu(manual)
 	manual.open(cat, key, side)
 

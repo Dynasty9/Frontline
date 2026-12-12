@@ -135,7 +135,7 @@ func _run(req: Dictionary) -> bool:
 		return false
 	match cmd:
 		"step":
-			if not _world_ok():
+			if not _world_ok() and not main.sea and not main.args.has("join"):
 				_reply(req, {"ok": false, "error": "no game loaded"})
 				return false
 			_steps = int(req.ticks) if req.has("ticks") else roundi(float(req.get("seconds", 0.0)) * TPS)
@@ -154,6 +154,9 @@ func _run(req: Dictionary) -> bool:
 			_names = req.get("names", [])
 			_view = BotView.new()
 			main.start_local(a)
+			if main.sea and main.sea.battle:
+				_reply(req, _sea({}))
+				return false
 			if _world_ok() and main.world != _old_world:
 				_reply(req, _loaded())
 				return false
@@ -176,6 +179,8 @@ func _run(req: Dictionary) -> bool:
 ## The commands that answer at once.
 func _answer(cmd: String, req: Dictionary) -> Variant:
 	match cmd:
+		"sea":
+			return _sea(req)
 		"hello":
 			# native: the numeric extension (tools/build_native.py) is loaded. Without
 			# it the game falls back on GDScript perception and AStar3D routes, as it
@@ -308,8 +313,32 @@ func _loaded() -> Dictionary:
 
 
 func _stepped() -> Dictionary:
+	if main.sea or (main.world == null and main.args.has("join")):
+		return _sea({})
 	var w: World = main.world
 	return {"t": w.time, "ticks": Engine.get_physics_frames() - _phys0, "winner": w.winner}
+
+
+## A naval order goes through the same ownership checks and network RPC
+## as a captain's click. Observe just what this player's chart can show.
+func _sea(req: Dictionary) -> Dictionary:
+	var sea: SeaMode = main.sea
+	if sea == null or sea.battle == null:
+		return {"mine":-1}
+	var b := sea.battle
+	var result := {"t":b.time,"tick":b.tick,"side":sea.side,"seed":sea.setup.seed,"winner":b.winner,"score":Array(b.score)}
+	if req.has("order"):
+		var op := int(SeaBattle.Cmd.get(String(req.order).to_upper(),-1))
+		result.sent = sea.command(int(req.get("ship",b.owns(sea.peer))),op,_decode(req.get("point",Vector3.ZERO)))
+	result.mine = b.owns(sea.peer)
+	result.ships = {}
+	for s: SeaShip in b.ships:
+		if b.visible_to(s,sea.side):
+			var state := {"hp":roundi(s.hp),"id":s.spec.id,"pos":_xz(s.pos)}
+			if sea.side < 0 or s.team == sea.side or b.winner != SeaBattle.ONGOING:
+				state.merge({"shots":s.shots,"damage":roundi(s.damage_done),"helm":s.manual,"target":s.target,"hits":s.hits,"ammo":s.ammo})
+			result.ships[s.index] = state
+	return result
 
 
 ## A battle is loaded once it's built (with a window it's built over several

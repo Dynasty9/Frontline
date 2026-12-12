@@ -36,6 +36,7 @@ var menu: Control
 ## The battle (World). This file names none of the game's classes, so loading
 ## it doesn't compile them: they compile behind the title (GameScripts).
 var world: Node3D
+var sea: Node3D
 var probe: PerfProbe
 ## --perf-at: the measured stretch of a battle and its report (PerfRun).
 var perf := PerfRun.new(self)
@@ -223,7 +224,7 @@ func _ready() -> void:
 	# isn't built: the menu and the screens it opens are a second or more of
 	# compiling and building at every start, and a test run starts many games
 	# (loaded, not preloaded, so this file doesn't compile them either)
-	if not args.has("test-port"):
+	if not args.has("test-port") or args.has("join"):
 		menu = load("res://scripts/ui/menu.gd").new()
 		var layer := CanvasLayer.new()
 		layer.layer = 10
@@ -335,6 +336,8 @@ func _ready() -> void:
 		var why := watch_orders(String(args.watch))
 		if not why.is_empty():
 			push_error(why)
+	elif args.has("sea-port") or args.has("sea-replay"):
+		open_sea_port()
 	elif args.has("local-server"):
 		var options := {"ai_fill": not args.has("scenario"), "fixed_seed": int(args.get("seed", 3)), "stress_units": int(args.get("units", 500)), "stress_mode": String(args.get("stress-mode", "combat")), "stress_scenery": int(args.get("scenery", 200))}
 		options["map_size"] = int(args.get("map-size", 1024))
@@ -441,6 +444,15 @@ const SCENARIO_MOODS := {"flares": "night", "fire": "dusk", "burn": "dusk"}
 ## opens --port as before, for a client to join). --seed fixes the map and the
 ## fight, for a scenario as for the rest.
 func start_local(a: Dictionary) -> void:
+	var naval := String(a.get("scenario", "")) == "sea"
+	if (naval and world) or (not naval and sea):
+		return_to_menu("")
+	if naval:
+		var status: int = _sea_mode().start_local(a)
+		if status != OK:
+			push_error("Unable to start Sea Battles. " + error_string(status))
+			TestRun.quit(get_tree())
+		return
 	var team := -1
 	if a.has("play"):
 		team = int(MissionList.find(String(a.mission)).get("side", 0)) if a.has("mission") else 0
@@ -618,7 +630,24 @@ func _mission_text(s: Dictionary) -> Array:
 	return [what, rows]
 
 
+func _sea_mode() -> Node3D:
+	if menu:
+		menu.visible = false
+	if sea == null:
+		sea = GameScripts.load_script("res://scripts/game/sea/sea_mode.gd").new()
+		sea.name = "Sea"
+		add_child(sea)
+	return sea
+
+
+func open_sea_port() -> void:
+	_sea_mode().open_port(args)
+
+
 func _on_game_start(s: Dictionary) -> void:
+	if String(s.get("scenario", "")) == "sea":
+		_sea_mode().start(s, args)
+		return
 	var cur: Curtain = null
 	if _curtains:
 		cur = _curtain("loading")
@@ -913,6 +942,10 @@ func _client_summary(extra: String) -> void:
 
 
 func return_to_menu(msg: String) -> void:
+	if sea:
+		sea.name = "OldSea"
+		sea.queue_free()
+		sea = null
 	if is_instance_valid(replay_viewer):
 		replay_viewer.queue_free()
 		replay_viewer = null
@@ -952,6 +985,8 @@ func _exit_tree() -> void:
 
 
 func _process(_dt: float) -> void:
+	if sea:
+		return
 	if args.has("startup-trace") and Time.get_ticks_msec() < 9000:
 		print("FRAME t=%d ms frames=%d dt=%.0f ms" % [Time.get_ticks_msec(), Engine.get_frames_drawn(), _dt * 1000.0])
 	if world == null:

@@ -2129,7 +2129,7 @@ func _show_while_burning(h: Node3D, f: GeometryInstance3D, e: GeometryInstance3D
 ## A shell in the water: a white column thrown up and falling back, a crown
 ## of spray blown out low, and on the surface a ring of foam running outward
 ## from a boil where the column came down.
-func splash(p: Vector3, size: float) -> void:
+func splash(p: Vector3, size: float, plume_scale := 1.0) -> void:
 	var k := clampf(size, 0.4, 2.6)
 	var lift := sqrt(k)
 	# Slow spray fills the base while faster sheets rise, narrow and fall into the foam.
@@ -2152,6 +2152,9 @@ func splash(p: Vector3, size: float) -> void:
 	ring.color_ramp = _ramp([0.0, 0.1, 1.0], [Color(0.9, 0.93, 0.92, 0.0), Color(0.9, 0.93, 0.92, 0.55), Color(0.88, 0.9, 0.9, 0.0)])
 	var r := _sys(int(16 * k), 2.6, ring, spray_mat)
 	for ps: GeometryInstance3D in [part(c), part(s), part(r)]:
+		if plume_scale != 1.0:
+			ps.set(&"local_coords", true)
+			ps.scale = Vector3.ONE * plume_scale
 		add_child(ps)
 		ps.global_position = p + Vector3(0, 0.1, 0)
 		set_emitting(ps, true)
@@ -2163,7 +2166,7 @@ func splash(p: Vector3, size: float) -> void:
 
 
 func water_view() -> WaterView:
-	return world.atmo.water_view if world.atmo else null
+	return world.atmo.water_view if world and world.atmo else null
 
 
 ## Spray thrown off the bows of a boat going hard (continuous; emitting follows speed).
