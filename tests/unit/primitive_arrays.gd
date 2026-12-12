@@ -1,6 +1,6 @@
 extends UnitTest
 ## Spheres and tori merged into a model are worked out in script from a unit
-## shape read back once (Mats._sphere_arrays, _torus_arrays), not each read
+## shape read back once (MeshArrays._sphere_arrays, _torus_arrays), not each read
 ## back from the renderer: they must come out as the renderer gives them.
 
 
@@ -24,14 +24,14 @@ func test_spheres_and_tori_match_the_renderers() -> void:
 		s.height = r * 2.0
 		s.radial_segments = 8
 		s.rings = 4
-		_same(Mats._sphere_arrays(s), s.surface_get_arrays(0), "sphere %s" % r)
+		_same(MeshArrays._sphere_arrays(s), s.surface_get_arrays(0), "sphere %s" % r)
 	for d: Array in [[0.03, 0.05, 8, 6], [0.4, 0.25, 12, 4], [1.0, 3.0, 16, 8]]:
 		var t := TorusMesh.new()
 		t.inner_radius = d[0]
 		t.outer_radius = d[1]
 		t.rings = d[2]
 		t.ring_segments = d[3]
-		_same(Mats._torus_arrays(t), t.surface_get_arrays(0), "torus %s" % str(d))
+		_same(MeshArrays._torus_arrays(t), t.surface_get_arrays(0), "torus %s" % str(d))
 
 
 func test_prisms_match_the_renderers() -> void:
@@ -41,7 +41,7 @@ func test_prisms_match_the_renderers() -> void:
 		p.left_to_right = d[1]
 		p.subdivide_width = d[2]
 		p.subdivide_depth = d[3]
-		var a := Mats._prism_arrays(p)
+		var a := MeshArrays._prism_arrays(p)
 		var b := p.surface_get_arrays(0)
 		var what := "prism %s" % str(d)
 		var va: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -60,7 +60,7 @@ func test_prisms_match_the_renderers() -> void:
 		eq(a[Mesh.ARRAY_INDEX], b[Mesh.ARRAY_INDEX], what + ": triangles")
 
 
-## Every primitive's arrays worked out on the CPU (Mats.stored_arrays: no
+## Every primitive's arrays worked out on the CPU (MeshArrays.stored_arrays: no
 ## read-back, no wait on the render thread) are what the renderer gives back.
 func test_primitives_worked_out_here_match_the_renderers() -> void:
 	var box := BoxMesh.new()
@@ -87,7 +87,7 @@ func test_primitives_worked_out_here_match_the_renderers() -> void:
 	var shapes: Array[PrimitiveMesh] = [box, flipped, cyl, cone, dome, SphereMesh.new(), prism, torus, QuadMesh.new(), CapsuleMesh.new(), PlaneMesh.new()]
 	for m: PrimitiveMesh in shapes:
 		var want := m.surface_get_arrays(0)
-		var got := Mats.stored_arrays(m)
+		var got := MeshArrays.stored_arrays(m)
 		var what := "%s %s" % [m.get_class(), m.get_instance_id()]
 		for a in Mesh.ARRAY_MAX:
 			check((want[a] == null) == (got[a] == null), "%s: array %d there in one only" % [what, a])

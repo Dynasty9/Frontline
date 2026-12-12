@@ -178,7 +178,7 @@ buildings or the map edge may never get built.
 | `save_bot` | save a bot's source as `tools/arena/entries/local/<name>/bot.mjs` |
 | `test_bot` | play a whole battle between a saved bot and an opponent (a built-in AI level, `starter`, `idle` or another saved bot) and get the result, the score, refused orders and the end of the bot's log |
 
-It needs `GODOT` set to a Godot 4.7 executable and the project imported once
+It needs `GODOT` set to a Godot 4.8 executable and the project imported once
 (`godot --headless --path . --import`).
 
 ## Running matches

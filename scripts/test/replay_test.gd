@@ -154,7 +154,7 @@ func _check_capture(world: World) -> void:
 			live.append(e)
 			check(records.get(e.eid) == [e.eid, e.ekind(), e.get_props()], "cached checkpoint props match live entity %d" % e.eid)
 	check(records.size() == live.size(), "checkpoint drops despawned structures")
-	check(_packet_records(cached.snapshots) == _packet_records(world._build_snapshot(live, -1)), "cached checkpoint bytes match complete observer snapshot")
+	check(_packet_records(cached.snapshots) == _packet_records(world.replication.build_snapshot(live, -1)), "cached checkpoint bytes match complete observer snapshot")
 
 func _packet_records(packets: Array) -> Dictionary:
 	var result := {}

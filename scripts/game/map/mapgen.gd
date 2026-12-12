@@ -777,7 +777,7 @@ func scenario(sname: String) -> void:
 				var wv: Vehicle = world.spawn("vehicle", {"vkind": "tank", "team": i % 2, "owner": a if i % 2 == 0 else b, "pos": Vector3(-24 + i * 12.0, 0, 0), "yaw": 0.3})
 				wv.brew_up_next = -1  # (the turrets stay on: the shelling throws them)
 				wv.hp = 0.0
-				wv._destroyed()
+				wv.knockout.destroyed()
 				for st: Structure in world.structures:
 					if st.skind == StructureKind.WRECK and not st in made and not st.wreck_finish.is_empty():
 						made.append(st)
@@ -1250,9 +1250,9 @@ func scenario(sname: String) -> void:
 					hit.call(hit)
 					gh.order_rope(yard)
 					if b < 0:
-						CommanderAI.new(world, 1)._air_assault([oc], hut, Vector3(0, 0, 1))
+						CommanderAI.new(world, 1).air.air_assault([oc], hut, Vector3(0, 0, 1))
 					else:
-						oc.order_rope(hut - Vector3(0, 0, CommanderAI.ROPE_SHORT), hut))
+						oc.order_rope(hut - Vector3(0, 0, CommanderAir.ROPE_SHORT), hut))
 				for k in 10:
 					world.get_tree().create_timer(4.0 + k * 4.0, true, true).timeout.connect(func() -> void:
 						if OS.has_environment("FL_DEBUG_ROPE"):
@@ -1378,9 +1378,9 @@ func scenario(sname: String) -> void:
 			# down the far bank for it he fires it in their faces, a rifle squad
 			# covering the bank. When the Rebels have pulled back and it's been
 			# quiet a while, he has it mended. (Only his bridge work runs: the squads
-			# are the scenario's, CommanderAI._bridges.)
+			# are the scenario's, CommanderBridges.tick.)
 			_bridge_river()
-			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderAI._bridges)
+			_spawn("barracks", Vector3(40, 0, 70), 0.0, 0, {"built": true})  # (his base is up: CommanderBridges.tick)
 			# (and a FOB by the river: the crossing is on his side of the map)
 			_spawn("fob", Vector3(30, 0, 24), 0.0, 0, {"sname": r.next_fob_name(0), "built": true})
 			r.spawn_squad("engineer_team", 0, a, Vector3(-8, 0, -10))
@@ -1399,7 +1399,7 @@ func scenario(sname: String) -> void:
 					var cmdr := CommanderAI.new(world, 0)
 					var look := func(again: Callable) -> void:
 						if is_instance_valid(world) and world.winner < 0:
-							cmdr._bridges(cmdr._my_squads())
+							cmdr.bridges.tick(cmdr._my_squads())
 							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
 					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"bridge_cross":
@@ -1407,7 +1407,7 @@ func scenario(sname: String) -> void:
 			# meaning to attack across it, finds no way over and has his
 			# engineers throw a field bridge across from the FOB by the bank.
 			# (Only his crossing runs: the squads are the scenario's,
-			# CommanderAI._cross_river.)
+			# CommanderBridges.cross_river.)
 			_bridge_river(false)
 			_spawn("fob", Vector3(0, 0, 30), 0.0, 0, {"sname": r.next_fob_name(0), "supply": 600.0, "built": true})
 			r.spawn_squad("engineer_team", 0, a, Vector3(-6, 0, 22))
@@ -1415,7 +1415,7 @@ func scenario(sname: String) -> void:
 				var cmdr := CommanderAI.new(world, 0)
 				var look := func(again: Callable) -> void:
 					if is_instance_valid(world) and world.winner < 0:
-						cmdr._cross_river(cmdr._my_squads(), Vector3(-170, 0, 30))
+						cmdr.bridges.cross_river(cmdr._my_squads(), Vector3(-170, 0, 30))
 						world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
 				world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"naval":
@@ -1588,11 +1588,11 @@ func scenario(sname: String) -> void:
 						world.execute_cmd(b, {"t": "assault", "squads": [near.sid, far.sid], "pos": Vector3(0, 0, -2), "face": Vector3(0, 0, 1)}))
 				if a < 0:
 					# the Coalition's commander, for its fire missions only: the
-					# squads are the scenario's (CommanderAI._illuminate)
+					# squads are the scenario's (CommanderIllumination.illuminate)
 					var cmdr := CommanderAI.new(world, 0)
 					var look := func(again: Callable) -> void:
 						if is_instance_valid(world) and world.winner < 0:
-							cmdr._illuminate(cmdr._my_squads())
+							cmdr.illumination.illuminate(cmdr._my_squads())
 							world.get_tree().create_timer(2.0, true, true).timeout.connect(again.bind(again))
 					world.get_tree().create_timer(2.0, true, true).timeout.connect(look.bind(look))
 		"fire":
@@ -1917,6 +1917,35 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(18.0, true, true).timeout.connect(func() -> void:
 					if is_instance_valid(world) and is_instance_valid(at_truck) and not at_truck.gone:
 						at_truck.order_move(Vector3(-20, 0, 9)))
+		"firemission":
+			# fire missions to watch being aimed and coming down: a Coalition
+			# mortar pit, a mortar team and a self-propelled howitzer behind a
+			# hedge of trees, and across the valley a Rebel trench line, a bunker
+			# behind it and men in the open on its flank. Unless static, a
+			# commander (FireMissionDemo) lays the 155s open over the field, the
+			# howitzer converged on the bunker and a linear sheaf on the trench.
+			_woods(Vector3(-70, 0, 60), 9)
+			_woods(Vector3(75, 0, 45), 7)
+			_woods(Vector3(-60, 0, -125), 8)
+			_trench_line(Vector3(-30, 0, -88), Vector3(30, 0, -88), 1)
+			_spawn("bunker", Vector3(8, 0, -112), PI, 1)
+			_spawn("sandbags", Vector3(-48, 0, -66), 0.2, 1)
+			var pit := _spawn("mortar_pit", Vector3(0, 0, 40), 0.0, 0)
+			r.spawn_squad("rifle_squad", 0, a, Vector3(4, 0, 44))
+			r.spawn_squad("mortar_team", 0, a, Vector3(-22, 0, 36))
+			var how: Vehicle = world.spawn("vehicle", {"vkind": "scorcher", "team": 0, "owner": a, "pos": Vector3(34, 0, 62), "yaw": 0.0})
+			how.order_stop()
+			how.set_standing("roe", 2)
+			world.terrain.tick(1 << 30)
+			for i in 3:
+				var dq := r.spawn_squad("fighter_cell", 1, b, Vector3(-20 + i * 20, 0, -94))
+				dq.order_defend(Vector3(-20 + i * 20, 0, -88), Vector3(0, 0, 1))
+			var fq := r.spawn_squad("fighter_cell", 1, b, Vector3(-50, 0, -70))
+			fq.order_defend(Vector3(-50, 0, -70), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				var demo := FireMissionDemo.new()
+				demo.setup(world, pit, how, fq)
+				world.add_child(demo)
 		"cram":
 			# counter-rocket, artillery and mortar guns: a Praetorian gun truck
 			# guards a squad's position while the Rebels' off-map mortars, the

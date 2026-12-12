@@ -72,7 +72,6 @@ const PENDING_PATH := "user://pending_battles.json"
 const MAX_PENDING := 10
 ## How long a sign-in on the website can take before the game stops waiting for it.
 const WEB_SIGN_IN_S := 1800
-const STUN_SERVERS := [["stun.cloudflare.com", 3478], ["stun.l.google.com", 19302]]
 const HEARTBEAT_S := 15.0
 ## Routers forget an idle UDP mapping after 30 s or more; a byte every 15 s
 ## keeps the hosting port's public face the one we told the matchmaker.
@@ -129,7 +128,6 @@ var _battle_open := false
 # this machine's network, as STUN saw it from the hosting port
 var nat := ""  # open, cone, strict, unknown ("" before the first check)
 var _stun_ep := {}  # {"ip", "port"}: the hosting port's public face
-var _stun_ips: Array = []  # [[ip, port]] of the STUN servers, resolved once
 
 # the listing while hosting
 var want_listed := false
@@ -531,49 +529,21 @@ func _save_account() -> void:
 	if _web_state != "":
 		cf.set_value("sign_in", "state", _web_state)
 		cf.set_value("sign_in", "until", _web_until)
-	# Sealed with a key of this computer's, so the file copied elsewhere signs
-	# nobody in, and written beside the old one and then moved over it, so a
-	# game closed mid-write can't leave half a file (and the player signed out).
-	var fresh := account_path + ".new"
-	if cf.save_encrypted_pass(fresh, _account_key()) != OK:
-		return
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(fresh), ProjectSettings.globalize_path(account_path)) != OK:
-		cf.save_encrypted_pass(account_path, _account_key())
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(fresh))
+	AccountFile.write(account_path, cf)
 
 
-## Whether a file was written sealed (Godot's encrypted files begin "GDEC"):
-## opening a plain one as sealed is an engine error, not just a failure.
-static func _sealed(path: String) -> bool:
-	var f := FileAccess.open(path, FileAccess.READ)
-	return f != null and f.get_length() >= 4 and f.get_buffer(4) == "GDEC".to_ascii_buffer()
-
-
-## The saved sign-in: sealed (see _save_account), or as plain text as games
-## before that kept it (it's sealed the next time it's saved). null if there's
-## none, or none this copy may use.
+## The saved sign-in (see AccountFile.read); null if there's none, or none
+## this copy may use.
 func _read_account() -> ConfigFile:
 	if not keeps_account:
 		return null
-	var cf := ConfigFile.new()
-	if _sealed(account_path) and cf.load_encrypted_pass(account_path, _account_key()) == OK:
-		return cf
-	cf = ConfigFile.new()
-	if FileAccess.file_exists(account_path) and cf.load(account_path) == OK:
-		return cf
-	return null
+	return AccountFile.read(account_path)
 
 
 ## The refresh token in the saved sign-in ("" if none).
 func _saved_refresh() -> String:
 	var cf := _read_account()
 	return "" if cf == null else String(cf.get_value("account", "refresh_token", ""))
-
-
-## What the saved sign-in is sealed with: this computer's id, so the file is
-## no use on another one.
-static func _account_key() -> String:
-	return "frontline-account:" + OS.get_unique_id()
 
 
 # --- the service record ---------------------------------------------------------------------
@@ -673,120 +643,12 @@ func _save_pending() -> void:
 
 # --- STUN -------------------------------------------------------------------------------
 
-## Which address and port this machine's router shows the internet for local
-## UDP `port`, asked of two public STUN servers. The same answer from both
-## means the router keeps one public port per socket and can be punched
-## through ("cone"); different answers mean it picks a new port for every
-## destination ("strict"). Borrows the port, so it must run before ENet binds
-## it. {ok, ip, port, nat}
+## This machine's public face for local UDP `port` (see Stun.probe), unless
+## STUN is switched off. {ok, ip, port, nat}
 func probe(port: int) -> Dictionary:
-	var out := {"ok": false, "ip": "", "port": 0, "nat": "unknown"}
 	if not stun_enabled:
-		return out
-	var servers: Array = await _stun_servers()
-	if servers.is_empty():
-		return out
-	var udp := PacketPeerUDP.new()
-	if udp.bind(port) != OK:
-		return out
-	var reqs := []
-	var tx := {}  # transaction id (hex) -> server index
-	for i in servers.size():
-		var r := PackedByteArray([0x00, 0x01, 0x00, 0x00, 0x21, 0x12, 0xA4, 0x42])
-		for k in 12:
-			r.append(randi() % 256)
-		reqs.append(r)
-		tx[r.slice(8, 20).hex_encode()] = i
-	var seen := {}  # server index -> [ip, port]
-	var t0 := Time.get_ticks_msec()
-	var resend := 0
-	while Time.get_ticks_msec() - t0 < 1600 and seen.size() < servers.size():
-		if Time.get_ticks_msec() >= resend:
-			# it's UDP: ask again every few hundred ms until each one answers
-			resend = Time.get_ticks_msec() + 350
-			for i in servers.size():
-				if not seen.has(i):
-					udp.set_dest_address(String(servers[i][0]), int(servers[i][1]))
-					udp.put_packet(reqs[i])
-		while udp.get_available_packet_count() > 0:
-			var m := _stun_parse(udp.get_packet())
-			if not m.is_empty() and tx.has(m.tx):
-				seen[tx[m.tx]] = [m.ip, m.port]
-		await get_tree().process_frame
-	udp.close()
-	if seen.is_empty():
-		return out
-	var first: Array = seen.values()[0]
-	out.ok = true
-	out.ip = String(first[0])
-	out.port = int(first[1])
-	var ports := {}
-	for v: Variant in seen.values():
-		ports[v[1]] = true
-	if ports.size() > 1:
-		out.nat = "strict"
-	elif out.ip in IP.get_local_addresses() and out.port == port:
-		out.nat = "open"
-	elif seen.size() > 1:
-		out.nat = "cone"
-	return out
-
-
-## A STUN binding success: {tx, ip, port} from its (XOR-)MAPPED-ADDRESS, or {}.
-func _stun_parse(p: PackedByteArray) -> Dictionary:
-	const COOKIE := [0x21, 0x12, 0xA4, 0x42]
-	if p.size() < 20 or p[0] != 0x01 or p[1] != 0x01 or p[4] != 0x21 or p[5] != 0x12 or p[6] != 0xA4 or p[7] != 0x42:
-		return {}
-	var end := mini(p.size(), 20 + ((p[2] << 8) | p[3]))
-	var tid := p.slice(8, 20).hex_encode()
-	var plain := {}
-	var i := 20
-	while i + 4 <= end:
-		var kind := (p[i] << 8) | p[i + 1]
-		var n := (p[i + 2] << 8) | p[i + 3]
-		var v := i + 4
-		if v + n > end:
-			break
-		# IPv4 only: what ENet is given to punch towards
-		if (kind == 0x0020 or kind == 0x0001) and n >= 8 and p[v + 1] == 0x01:
-			var port := (p[v + 2] << 8) | p[v + 3]
-			var ip := [p[v + 4], p[v + 5], p[v + 6], p[v + 7]]
-			if kind == 0x0020:
-				port ^= 0x2112
-				for k in 4:
-					ip[k] = int(ip[k]) ^ int(COOKIE[k])
-			var d := {"tx": tid, "ip": "%d.%d.%d.%d" % ip, "port": port}
-			if kind == 0x0020:
-				return d
-			plain = d
-		i = v + ((n + 3) & ~3)
-	return plain
-
-
-func _stun_servers() -> Array:
-	if not _stun_ips.is_empty():
-		return _stun_ips
-	var ids := []
-	for s: Variant in STUN_SERVERS:
-		ids.append(IP.resolve_hostname_queue_item(String(s[0]), IP.TYPE_IPV4))
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 3000:
-		var waiting := false
-		for id: Variant in ids:
-			if IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING:
-				waiting = true
-		if not waiting:
-			break
-		await get_tree().process_frame
-	var out := []
-	for i in ids.size():
-		if IP.get_resolve_item_status(ids[i]) == IP.RESOLVER_STATUS_DONE:
-			var a := IP.get_resolve_item_address(ids[i])
-			if a != "":
-				out.append([a, int(STUN_SERVERS[i][1])])
-		IP.erase_resolve_item(ids[i])
-	_stun_ips = out
-	return out
+		return Stun.failed()
+	return await Stun.probe(get_tree(), port)
 
 
 # --- hosting a listed battle ---------------------------------------------------------------
@@ -1018,7 +880,7 @@ func _process(_dt: float) -> void:
 		return
 	if not _stun_ep.is_empty() and now >= _ka_t:
 		_ka_t = now + KEEPALIVE_S
-		for s: Variant in _stun_ips:
+		for s: Variant in Stun.resolved:
 			_send_from_port(door, enet, String(s[0]), int(s[1]))
 	for i in range(_punches.size() - 1, -1, -1):
 		var p: Array = _punches[i]

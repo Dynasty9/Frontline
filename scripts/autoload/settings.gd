@@ -26,7 +26,7 @@ const PRESETS := {
 	"medium": {"shadows": 2, "ssao": true, "ao_q": 1, "ssil": false, "ssgi": 0, "gi": false, "vol_fog": false, "glow": true, "aa": 2, "scale": 1.0,
 		"upscaler": 1, "dyn_res": false, "grass": 1, "wildlife": 1, "effects": 1, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": false, "terrain_reflections": false, "alpine_haze": false, "lod": 1, "aniso": 2, "water": 1, "mountain_clouds": 2, "cloud_shadows": false, "contact_shadows": false,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
-	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
+	"high": {"shadows": 2, "ssao": true, "ao_q": 2, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 5, "scale": 1.0,
 		"upscaler": 1, "dyn_res": false, "grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
 		"shadow_fit": true, "light_shadows": 0, "phys_sky": false, "lens": false, "shafts": false, "local_exp": false, "eye_adapt": false, "film": false, "heat_haze": false, "motion_blur": 0, "time_passes": false, "vol_clouds": false},
 	"ultra": {"shadows": 3, "ssao": true, "ao_q": 3, "ssil": true, "ssgi": 2, "gi": true, "vol_fog": true, "glow": true, "aa": 0, "scale": 1.0,
@@ -84,7 +84,7 @@ const FPS_CAPS := [0, 60, 120, 144, 240]
 
 var preset := "high"
 var v := {
-	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 6, "scale": 1.0,
+	"shadows": 2, "ssao": true, "ssil": true, "ssgi": 1, "gi": false, "vol_fog": true, "glow": true, "aa": 5, "scale": 1.0,
 	"grass": 2, "wildlife": 2, "effects": 2, "decals": true, "ragdolls": true, "post": true, "dof": false,
 	"vsync": true, "fps_cap": 0, "perf": 1, "ping": false, "shake": true, "ui_scale": 1.0, "mood": "random", "ai_difficulty": "regular", "labels": true, "lyr_units": true, "lyr_orders": false, "lyr_intel": true, "lyr_vision": true, "lyr_ranges": false, "orbat": true,
 	"ao_q": 2, "upscaler": 1, "dyn_res": false, "sharpen": 0.2, "ssr": true, "terrain_reflections": false, "alpine_haze": true, "lod": 1, "aniso": 3, "water": 2, "mountain_clouds": 3, "cloud_shadows": true, "contact_shadows": true,
@@ -190,6 +190,9 @@ func apply_global() -> void:
 			aa = 3
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_DISABLED,
 			Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 7)]
+		# Forward+ prepares pipelines using the project sample count. If it
+		# differs from the viewport, first draws compile them again in-frame.
+		ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", vp.msaa_3d)
 		# (OpenGL, the browser build's renderer, has no screen-space AA, and says so;
 		# asked here, not of Vfx.gl, so the settings don't compile the game's effects)
 		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
@@ -493,6 +496,12 @@ func _load(path := PATH) -> void:
 	for k in CINEMATIC_KEYS:
 		if not cf.has_section_key("main", k) and PRESETS.has(preset):
 			v[k] = PRESETS[preset][k]
+	# High drew with MSAA 2x under its SMAA until December 2026: some 2 ms a
+	# frame at 1440p on an RTX 3090 for edges SMAA alone keeps nearly as clean.
+	# A saved High takes the new antialiasing (a High with MSAA 2x can only be
+	# from before: choosing it since makes the setup custom).
+	if preset == "high" and int(v.aa) == 6:
+		v.aa = PRESETS.high.aa
 	# cloud shadows on everything came later too: a preset takes its own, a
 	# custom setup the default
 	if not cf.has_section_key("main", "cloud_shadows") and PRESETS.has(preset):

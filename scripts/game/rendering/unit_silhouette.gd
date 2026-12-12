@@ -176,7 +176,7 @@ static func may_be_hidden(tm: TerrainMap, pos: Vector3, eye: Vector3) -> bool:
 
 ## Gives a vehicle's model its shape (or with `mat` null, takes it away). A
 ## tank is some 150 surfaces close up, so the shape is drawn from the coarse
-## meshes it shows from afar (Mats.attach_distance_lod: one or two surfaces a
+## meshes it shows from afar (DistantMeshes.attach_distance_lod: one or two surfaces a
 ## moving part, the turret's turning with it), each under its part. False
 ## while the model hasn't its coarse meshes yet (they're made on a worker).
 static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
@@ -188,7 +188,7 @@ static func dress(model: Node3D, mat: ShaderMaterial) -> bool:
 	var any := false
 	for part: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var coarse := part as MeshInstance3D
-		# (not the far model's shadow, which is never seen: Mats.attach_distance_lod)
+		# (not the far model's shadow, which is never seen: DistantMeshes.attach_distance_lod)
 		if coarse.visibility_range_begin <= 0.0 or coarse.mesh == null or coarse.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			continue
 		var shape := MeshInstance3D.new()

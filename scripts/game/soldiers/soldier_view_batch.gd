@@ -268,9 +268,9 @@ static func _cell_visible(cell: Vector2i, planes: Array[Plane]) -> bool:
 func _bake_poses() -> void:
 	for i in range(_baking.size() - 1, -1, -1):
 		var job: Dictionary = _baking[i][1]
-		if Mats.bake_done(job):
+		if DistantMeshes.bake_done(job):
 			var key: int = _baking[i][0]
-			poses[key] = Mats.bake_result(job)
+			poses[key] = DistantMeshes.bake_result(job)
 			var team: int = _baking[i][2]
 			if _baking[i][3] and not _stand_in.has(team):
 				_stand_in[team] = key
@@ -281,7 +281,7 @@ func _bake_poses() -> void:
 	while not _warmup.is_empty() and _baking.size() < most:
 		var pose: Array = _warmup.pop_front()
 		var groups_v := _pose_groups(pose[0], pose[1], pose[2], pose[3], pose[4])
-		_baking.append([pose[0], Mats.bake_groups_later(groups_v, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
+		_baking.append([pose[0], DistantMeshes.bake_groups_later(groups_v, true), pose[2], int(pose[3]) == 0 and int(pose[4]) == 0])
 		if not loading or Time.get_ticks_usec() - started >= loading_pose_us:
 			break
 
@@ -289,13 +289,13 @@ func _bake_poses() -> void:
 func _exit_tree() -> void:
 	# (a distant mesh still being worked out on a worker is waited for)
 	for baking: Array in _baking:
-		Mats.bake_result(baking[1])
+		DistantMeshes.bake_result(baking[1])
 	_baking.clear()
 
 
 ## A pose made here and now (the tests: play bakes them on workers).
 func _make_pose(key: int, unit: String, team: int, posture: int, frame: int) -> void:
-	poses[key] = Mats._bake_groups(_pose_groups(key, unit, team, posture, frame))
+	poses[key] = DistantMeshes._bake_groups(_pose_groups(key, unit, team, posture, frame))
 
 
 ## The prototype of every kind of man either side fields, built behind the
@@ -366,7 +366,7 @@ func _prototype(unit: String, team: int) -> SoldierModel:
 
 
 ## The prototype of that kind of man in that pose, as the parts its distant
-## mesh is made of (Mats.bake_mesh in two halves).
+## mesh is made of (DistantMeshes.bake_mesh in two halves).
 func _pose_groups(_key: int, unit: String, team: int, posture: int, frame: int) -> Dictionary:
 	var prototype := _prototype(unit, team)
 	# Settle the stance, then sample a walk cycle at a repeatable phase.
@@ -376,7 +376,7 @@ func _pose_groups(_key: int, unit: String, team: int, posture: int, frame: int) 
 		for i in frame * 2:
 			prototype.pose(0.0625, Soldier.Life.ALIVE, posture, Soldier.Act.WALK, 2.6, false, false)
 	var groups_v := {}
-	Mats._collect(prototype, Transform3D.IDENTITY, groups_v, [], [], true, true, true)
+	Mats.collect(prototype, Transform3D.IDENTITY, groups_v, [], [], true, true, true)
 	return groups_v
 
 
@@ -395,7 +395,7 @@ func _group_for(pose: int, cell: Vector2i, shared := true) -> DrawGroup:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	# (the poses are men: lifted from afar as their own models are)
-	node.material_override = Mats.distant_man_material(_pose_team.get(pose, -1))
+	node.material_override = DistantMeshes.distant_man_material(_pose_team.get(pose, -1))
 	node.position = Vector3(cell.x * CELL, 0, cell.y * CELL)
 	add_child(node)
 	var group := DrawGroup.new()

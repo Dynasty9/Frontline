@@ -123,10 +123,10 @@ func _check_snow() -> void:
 		assert(String(code).contains("global uniform float snow_cover;"))
 	assert(ProjectSettings.has_setting("shader_globals/snow_cover"), "snow_cover is a project shader global")
 	# a floor indoors and a windscreen hold none; a man only a dusting
-	assert(float(Mats._preset("floor_tiles").get("snow_hold", 1.0)) == 0.0)
-	assert(float(Mats._preset("glass").get("snow_hold", 1.0)) == 0.0)
-	assert(float(Mats._preset("suit").get("snow_hold", 1.0)) < 0.5)
-	assert(float(Mats._preset("camo_tank").get("snow_hold", 1.0)) == 1.0)
+	assert(float(MaterialPresets.of("floor_tiles").get("snow_hold", 1.0)) == 0.0)
+	assert(float(MaterialPresets.of("glass").get("snow_hold", 1.0)) == 0.0)
+	assert(float(MaterialPresets.of("suit").get("snow_hold", 1.0)) < 0.5)
+	assert(float(MaterialPresets.of("camo_tank").get("snow_hold", 1.0)) == 1.0)
 	# a vehicle carries its own snow (snow_k): it gathers on one standing still
 	# and is shaken off one on the move or swinging its turret, never all of it
 	assert(Mats.SURFACE_SHADER.contains("instance uniform vec4 snow_k"))

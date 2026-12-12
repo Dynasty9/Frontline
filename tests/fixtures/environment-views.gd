@@ -848,7 +848,7 @@ func _dugout_shelter(world, prefix: String) -> void:
 func _source_hashes() -> Dictionary:
 	var hashes := {}
 	if "--capture-set=fortifications" in OS.get_cmdline_user_args():
-		for path in ["scripts/game/structures/trench_net.gd", "scripts/game/structures/trench_earth.gdshaderinc", "scripts/game/structures/works_models.gd", "scripts/game/structures/structure.gd", "scripts/game/map/grass.gd", "scripts/game/structures/trench_vegetation.gdshaderinc", "scripts/game/weather/atmosphere.gd", "scripts/game/map/mapgen.gd", "scripts/game/rendering/mats.gd", "tests/fixtures/environment-views.gd"]:
+		for path in ["scripts/game/structures/trench_net.gd", "scripts/game/structures/trench_earth.gdshaderinc", "scripts/game/structures/models/works_models.gd", "scripts/game/structures/structure.gd", "scripts/game/map/grass.gd", "scripts/game/structures/trench_vegetation.gdshaderinc", "scripts/game/weather/atmosphere.gd", "scripts/game/map/mapgen.gd", "scripts/game/rendering/mats.gd", "tests/fixtures/environment-views.gd"]:
 			hashes[path] = FileAccess.get_sha256("res://" + path)
 	return hashes
 

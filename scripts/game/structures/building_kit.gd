@@ -265,7 +265,7 @@ static func plain(size: Vector3) -> BoxMesh:
 ## One cached mesh made of several pieces: `build` returns them as
 ## [mesh, transform] pairs and is called only the first time `key` is asked
 ## for. The pieces are joined in script (no read-back from the renderer) and
-## the result remembers its arrays for the bake (Mats.keep_arrays).
+## the result remembers its arrays for the bake (MeshArrays.keep_arrays).
 static func shape(key: String, build: Callable) -> ArrayMesh:
 	var m: ArrayMesh = _shapes.get(key)
 	if m != null:

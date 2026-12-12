@@ -12,30 +12,30 @@ func test_scenery_refresh_stays_bounded_and_initial_state_stays_private() -> voi
 		st.skind = "tree"
 		world._register(st)
 		world.add_child(st)
-	check(world._dirty_static.is_empty(), "Map generation must not queue a redundant full-map snapshot")
+	check(world.replication.dirty_static.is_empty(), "Map generation must not queue a redundant full-map snapshot")
 	world.ready_peers.append(2)
-	var first := world._snapshot_entities()
+	var first := world.replication.snapshot_entities()
 	check(first.size() == 112, "Scenery refresh work must be spread over 45 snapshots")
 	var changed: Structure = world.entity(4000)
 	changed.net_dirty = true
-	var next := world._snapshot_entities()
+	var next := world.replication.snapshot_entities()
 	check(changed in next and next.size() == 113, "A changed distant building must update immediately")
-	check(world._dirty_static.is_empty() and not changed.net_dirty, "Delivered dirty entries must clear")
+	check(world.replication.dirty_static.is_empty() and not changed.net_dirty, "Delivered dirty entries must clear")
 	var seen := {}
 	for i in 45:
-		for e: Entity in world._snapshot_entities():
+		for e: Entity in world.replication.snapshot_entities():
 			seen[e.eid] = true
 	check(seen.size() == 5000, "Periodic refresh must eventually cover every static entity")
 	changed.team = 1
 	changed.skind = "fob"
 	changed.supply = 777
-	world.known[2] = {}
-	world._unrevealed[2] = {changed.eid: changed}
-	check(world._take_reveals(2, 0).is_empty(), "Unseen enemy buildings must stay private")
+	world.replication.known[2] = {}
+	world.replication.unrevealed[2] = {changed.eid: changed}
+	check(world.replication.take_reveals(2, 0).is_empty(), "Unseen enemy buildings must stay private")
 	changed.seen_mask = 1
-	check(world._take_reveals(2, 0) == [changed] and world._unrevealed[2].is_empty(), "A newly spotted building must move into the known set once")
+	check(world.replication.take_reveals(2, 0) == [changed] and world.replication.unrevealed[2].is_empty(), "A newly spotted building must move into the known set once")
 	for view in [0, 1]:
-		var record := world._initial_spawn(changed, view)
+		var record := world.replication.initial_spawn(changed, view)
 		check(view == 1 or (not record[2].has("supply") and not record[2].has("queue")), "Initial properties must not disclose enemy stocks or production")
 		var state := StreamPeerBuffer.new()
 		state.data_array = record[3]

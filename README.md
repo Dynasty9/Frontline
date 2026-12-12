@@ -2,7 +2,7 @@
 
 **A squad-level military strategy game where every soldier thinks for himself.**
 
-[![Godot 4.7](https://img.shields.io/badge/Godot-4.7-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
+[![Godot 4.8](https://img.shields.io/badge/Godot-4.8-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Check](https://github.com/Dynasty9/Frontline/actions/workflows/check.yml/badge.svg)](https://github.com/Dynasty9/Frontline/actions/workflows/check.yml)
 
@@ -46,7 +46,7 @@ The easiest way: download the latest build for Windows, macOS or Linux from **[t
 
 To run it from source instead:
 
-1. Download **Godot 4.7** (the standard version, not .NET) from [godotengine.org](https://godotengine.org/download).
+1. Download **Godot 4.8** (the standard version, not .NET) from [godotengine.org](https://godotengine.org/download).
 2. Download this project: click **Code > Download ZIP** above, or run
    `git clone https://github.com/Dynasty9/Frontline.git`
 3. Open Godot, click **Import**, choose the `project.godot` file in this folder, then press **F5** to play.

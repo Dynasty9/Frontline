@@ -828,7 +828,7 @@ static func _bag_mesh() -> ArrayMesh:
 				st.add_vertex(q[idx])
 	st.index()
 	st.generate_normals()
-	_meshes["bag"] = Mats.commit(st)
+	_meshes["bag"] = MeshArrays.commit(st)
 	return _meshes["bag"]
 
 
@@ -981,7 +981,7 @@ static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array,
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(m, arrays)
+	MeshArrays.keep_arrays(m, arrays)
 	_meshes[full] = m
 	return m
 

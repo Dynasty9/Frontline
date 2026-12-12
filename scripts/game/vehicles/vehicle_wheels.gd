@@ -699,7 +699,7 @@ static func _mesh(verts: PackedVector3Array, norms: PackedVector3Array, idx: Pac
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
+	MeshArrays.keep_arrays(mesh, arrays)
 	return mesh
 
 

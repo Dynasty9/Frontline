@@ -40,7 +40,12 @@ enum State { NONE, AVAILABLE, DOWNLOADING, READY, FAILED }
 
 const LATEST_RELEASE_API := "https://api.github.com/repos/Dynasty9/Frontline/releases/latest"
 const WEBSITE_URL := "https://web-production-5a4c1.up.railway.app"
-const DOWNLOAD := "user://update.zip"
+## Where an update is put together or downloaded, one file per running copy
+## of the game (its process id), so one starting up never clears another's
+## download from under it (_clean_up). A copy that died mid-download leaves
+## one behind, cleared once it's an hour old.
+const DOWNLOAD := "user://update-%d.zip"
+const DOWNLOAD_STALE_S := 3600
 const Patch := preload("res://scripts/autoload/update_patch.gd")
 ## A patch that would fetch more than this share of the whole download isn't
 ## worth its extra requests: take the zip instead.
@@ -238,7 +243,7 @@ func download() -> void:
 		return
 	state = State.DOWNLOADING
 	changed.emit()
-	var zip := ProjectSettings.globalize_path(DOWNLOAD)
+	var zip := ProjectSettings.globalize_path(DOWNLOAD % OS.get_process_id())
 	var patched := await _fetch_patch(zip)
 	_patch_wanted = 0
 	if patched:
@@ -246,7 +251,7 @@ func download() -> void:
 		_installed(install(zip, "", _target), zip)
 		return
 	_req = HTTPRequest.new()
-	_req.download_file = DOWNLOAD
+	_req.download_file = zip
 	_req.use_threads = true
 	_req.timeout = 900.0
 	add_child(_req)
@@ -570,8 +575,13 @@ func _clean_up() -> void:
 			var old := _target.get_base_dir().path_join(library + ".old")
 			if FileAccess.file_exists(old):
 				DirAccess.remove_absolute(old)
-	if FileAccess.file_exists(DOWNLOAD):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(DOWNLOAD))
+	var now := int(Time.get_unix_time_from_system())
+	for file: String in DirAccess.get_files_at("user://"):
+		if not (file.begins_with("update") and file.ends_with(".zip")):
+			continue
+		var path := "user://".path_join(file)
+		if now - int(FileAccess.get_modified_time(path)) > DOWNLOAD_STALE_S:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 ## Whether version a (X.Y.Z) is newer than b.

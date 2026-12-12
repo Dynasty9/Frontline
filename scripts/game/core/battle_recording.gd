@@ -48,7 +48,7 @@ func _static_state() -> Dictionary:
 			if e is Structure and not e.gone:
 				records2.append([id, e.ekind(), e.get_props().duplicate(true)])
 				entities.append(e)
-		static_blocks[block] = {"entities": records2, "snapshots": world._build_snapshot(entities, -1)}
+		static_blocks[block] = {"entities": records2, "snapshots": world.replication.build_snapshot(entities, -1)}
 	dirty_blocks.clear()
 	var records := []
 	var packets := []
@@ -89,7 +89,7 @@ func capture() -> Dictionary:
 			records.append([e.eid, e.ekind(), e.get_props().duplicate(true)])
 			entities.append(e)
 	var packets: Array = scenery.snapshots
-	packets.append_array(world._build_snapshot(entities, -1))
+	packets.append_array(world.replication.build_snapshot(entities, -1))
 	var result := {"time": world.time, "entities": records, "snapshots": packets,
 		"team": world.team_info.duplicate(true), "mission": world.mission_info.duplicate(true), "winner": world.winner,
 		"report": world.report.duplicate(true), "roads": world.roads.duplicate(true), "mood": world.mood}
@@ -121,7 +121,7 @@ func after_tick() -> void:
 	for e: Variant in world.soldiers + world.vehicles + world.projectiles + world.drones + world.pets:
 		if not e.gone and (not e.is_static() or include_static):
 			moving.append(e)
-	var packets := world._build_snapshot(moving, -1)
+	var packets := world.replication.build_snapshot(moving, -1)
 	if include_static:
 		packets.append_array(_static_state().snapshots)
 	frames.append({"time": world.time, "spawn": births, "despawn": deaths, "props": props,

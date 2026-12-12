@@ -1,15 +1,19 @@
 extends Node
 
 # Open water removes shoreline/pathfinding from the physical response test.
+class OpenWaterHull extends HullContact:
+	func move_by(step: Vector3, dt: float) -> void:
+		_v.velocity = step
+		_v.position += step * dt
+
 class OpenWaterBoat extends Vehicle:
-	func _move_by(v: Vector3, dt: float) -> void:
-		velocity = v
-		position += v * dt
+	func _init() -> void:
+		hull = OpenWaterHull.new(self)
 
 class MountCombat extends Combat:
 	var mortars := 0
 	var rockets := 0
-	func fire_mortar(_shooter: Soldier, _from: Vector3, _to: Vector3, _kind: String) -> void:
+	func fire_mortar(_shooter: Soldier, _from: Vector3, _to: Vector3, _kind: String, _gun := "mortar", _fm: Array = []) -> void:
 		mortars += 1
 
 var failures := 0

@@ -292,7 +292,7 @@ static func walls(job: StructureModelJob) -> void:
 		# (what the wall was built of: its own brick or stone, or the common
 		# brick under a house's render, and the render off its face; a
 		# burned barn's charred boards)
-		BuildingWeathering.spill(k, wall_len, wall, fall, finish, Mats.COMMON_BRICK if finish == "render" else wall)
+		BuildingWeathering.spill(k, wall_len, wall, fall, finish, MaterialPresets.COMMON_BRICK if finish == "render" else wall)
 	if shot_out and fall.randf() < 0.7:
 		BuildingWeathering.shards(k, 0.0, 1.3, fall)
 

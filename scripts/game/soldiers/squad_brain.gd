@@ -652,7 +652,7 @@ static func withdraw_tick(q: Squad) -> int:
 	if not near.is_empty():
 		q.cover_fire_pos = near.pos
 		q.cover_fire_until = q.world.time + 6.0
-	q._next_bound(20.0)
+	SquadAssault.next_bound(q, 20.0)
 	return BT.OK
 
 
