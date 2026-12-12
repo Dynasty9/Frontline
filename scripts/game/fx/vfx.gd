@@ -886,10 +886,27 @@ func ground_scorch(p: Vector3, d: float, strength := 1.0) -> void:
 		scorch(p, d, strength)
 
 
+## Scorch marks kept at once, and in the browser. The Compatibility renderer
+## draws at most 64 decals in a view (craters, wreck and grass-fire marks
+## among them) and 8 on any one ground chunk, dropping the rest.
+const SCORCHES := 70
+const WEB_SCORCHES := 40
+const WEB_SCORCHES_PER_CHUNK := 6
+## The side of the ground's chunks (atmosphere.gd builds them on a 64 m grid).
+const GROUND_CHUNK := 64.0
+
+
 func scorch(p: Vector3, d: float, strength := 1.0) -> void:
 	var dc: Decal
-	if _decals.size() >= 70:
-		var old: Array = _decals.pop_front()
+	var web := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	var cells: Array[Vector2i] = []
+	if web:
+		for e: Array in _decals:
+			cells.append(ground_cell((e[0] as Decal).global_position))
+	var reuse := scorch_to_reuse(cells, _decals.size(), ground_cell(p), WEB_SCORCHES if web else SCORCHES, WEB_SCORCHES_PER_CHUNK if web else 0)
+	if reuse >= 0:
+		var old: Array = _decals[reuse]
+		_decals.remove_at(reuse)
 		dc = old[0]
 	else:
 		dc = Decal.new()
@@ -2572,6 +2589,31 @@ func _tick_waves(dt: float) -> void:
 
 
 ## Scorch decals fade over their last half minute.
+## Which kept scorch mark (oldest first) a new one at `cell` moves instead of
+## adding one, or -1 to add one: the oldest once `cap` are kept, and, where
+## `per_chunk` > 0, the oldest on the same ground chunk once that holds
+## `per_chunk`. `cells` are the kept marks' chunks, oldest first.
+static func scorch_to_reuse(cells: Array[Vector2i], kept: int, cell: Vector2i, cap: int, per_chunk: int) -> int:
+	if kept >= cap:
+		return 0
+	if per_chunk <= 0:
+		return -1
+	var first := -1
+	var n := 0
+	for i in cells.size():
+		if cells[i] == cell:
+			if first < 0:
+				first = i
+			n += 1
+	return first if n >= per_chunk else -1
+
+
+## The ground chunk a point is over.
+static func ground_cell(p: Vector3) -> Vector2i:
+	var half := MapDims.HALF + 8.0
+	return Vector2i(floori((p.x + half) / GROUND_CHUNK), floori((p.z + half) / GROUND_CHUNK))
+
+
 func _tick_decals(dt: float) -> void:
 	for i in range(_decals.size() - 1, -1, -1):
 		var d: Array = _decals[i]

@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/browser-scorch-marks.md",
+  "summary": "Godot 4.8 draws Decal nodes in the Compatibility renderer, so the browser build's scorch decals now show. The browser keeps at most 40 scorch decals and 6 per 64 m ground chunk, inside Compatibility's 64 per view and 8 per mesh.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A clip of a barrage leaving marks in the browser build is the right evidence, but it has to be recorded on the reference PC (RTX 3090), which was not reachable when this was made. Text until that clip is recorded.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}
