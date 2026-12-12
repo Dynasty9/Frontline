@@ -702,5 +702,5 @@ Idle is unchanged (idle men are already on the quiet tier). Over 18 seeded
 fights (6 stress at 160 men for 45 s, 12 `attack` for 90 s) shots, hits, hit
 rate, men killed and downed, peeks and routs all stayed within one standard
 error of main's. The delegated yard attack (`attack`, 150 s) clears the yard
-(at most one defender left) in 19 of 24 seeds on main and 19 of 24 here, but
-not the same 19: seed 3 now leaves two.
+(at most one defender left) in 19 of 24 seeds on main and 18 of 24 here, not
+the same ones: seed 3 now leaves two.
