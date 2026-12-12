@@ -36,7 +36,23 @@ on the workers (`HNav._cost_by_script`, used where there's no extension; `FL_GD_
 Install Rust 1.94.0 (`rustup toolchain install 1.94.0 --profile minimal`), then run
 `python tools/build_native.py` from the root. Re-import Godot afterward. A checkout
 without the generated extension uses GDScript perception and Godot AStar3D routes. Release CI builds
-and includes native Windows/Linux libraries. Do not commit generated binaries.
+and includes native Windows, Linux and macOS libraries. For a local Apple Silicon
+build, use `python3 tools/build_native.py --target aarch64-apple-darwin`, then
+`godot --headless --import`. Do not commit generated binaries.
+
+Macs use Forward+ on Metal. The root viewport and the project sample count used
+for pipeline preparation follow the same anti-aliasing setting.
+For the visible Black Crossing deployment check, run from the project root:
+
+```sh
+FL_DEBUG_LOAD=1 godot --resolution 1600x900 -- --local-server --team=0 --seed=1076499724 --map-size=1024 --curtain --prewarm=10 --deploy-test=/tmp/frontline --stall-limit-ms=250 --load-stall-limit-ms=1000 --no-draw-compiles
+```
+
+Keep the window visible. The check measures wall-clock frame gaps, sends a move
+order, uses the engineer command card to place a barracks, and checks construction
+and the opening road. The two optional limits check command and loading gaps
+separately. `--no-draw-compiles` rejects synchronous 3D pipeline misses. Screenshots are saved outside those phases. Use `--prewarm=ready`
+to wait for the map before Deploy.
 
 `--local-server` launches a private headless child using the current executable.
 Desktop solo menu actions do this automatically; `--host` retains the public host
@@ -197,7 +213,7 @@ game/terrain.gd         ground types, cover map, craters, speed / hit / concealm
 game/trench_net.gd      the dug trench network (mask, walls, spoil, duckboards)
 game/mapgen.gd          procedural battlefield + test scenarios
 game/mission_director.gd   a mission on the server: objectives, scripted events, the end, co-op ownership
-game/missions.gd        the missions' content: placing each by the map's features, its objectives and events
+game/missions/*_mission.gd each operation's content: placing it by the map's features, its objectives and events
 game/mission_list.gd    the missions' catalogue (names, sides, briefings), apart so the menu needn't compile the game
 ui/hud_objectives.gd    a mission's objectives panel, clock and banners
 game/towngen.gd         the town's street plan and lots, hamlet, farms, fields, power lines
@@ -260,7 +276,7 @@ per material, each part's tint carried as vertex colour. A model merged whole pu
 merged meshes (`Mats.Bake`: trees, house and garden walls, floors, rubble, crates, the street furniture, and every
 vehicle, whose builders' `_add` only notes a part down for its moving piece) without making them as nodes first; a
 part a model goes on to use (a flag that changes colour, a door that swings) stays a node, out of the merge. A mesh
-built in script keeps the arrays it was made from (`Mats.keep_arrays`), so merging never reads one back from the
+built in script keeps the arrays it was made from (`MeshArrays.keep_arrays`), so merging never reads one back from the
 graphics card, which waits on it each time. Merged-away parts let go of their meshes at once (a part deleted with
 its mesh had the renderer bring it up to date first: tens of thousands at once froze the first frame of a battle
 for ten seconds and more).
@@ -512,7 +528,7 @@ FL_DEBUG_FIRE=1 (env)                                 print who the fires burn, 
 FL_DEBUG_AA=1 (env)                                   every anti-aircraft missile launch, flare decoy and warhead hit as it happens
 --scenario=recon                                      a manned watchtower, a recon pass over Rebel cells, a Rebel spotter plane and drone over the Coalition
 FL_DEBUG_VISION=1 (env)                               every 2 s, what each side has eyes on (eyes, aircraft, recon photos, manned towers, enemies seen, intel)
---mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot in missions.gd)
+--mission=bridgehead|beachhead|skyhook|ambush|kingpin  play a mission; on its own it plays itself (the autopilot: each mission's drive())
 --mission=tutorial                                    First Command, on its own small map (tutorial_mission.gd). With --play alone it
                                                       waits at step one; the test port's "tut" order ({did: pan|turn|zoom|select})
                                                       reports what a player's screen would

@@ -65,3 +65,14 @@ func test_offered_only_on_a_plain_first_launch() -> void:
 	check(not SettingsScript.offer_tutorial(SettingsScript.TUTORIAL_DONE, false, false), "nor once it's been played")
 	check(not SettingsScript.offer_tutorial(SettingsScript.TUTORIAL_NEW, true, false), "never on a launch that's a test")
 	check(not SettingsScript.offer_tutorial(SettingsScript.TUTORIAL_NEW, false, true), "nor with no screen to show it on")
+
+
+## (and one more setting that came from a saved file: High's antialiasing)
+func test_a_saved_high_drops_msaa_under_smaa() -> void:
+	_write("high_msaa.cfg", {"aa": 6})
+	eq(int(_read("high_msaa.cfg").v.aa), int(SettingsScript.PRESETS.high.aa), "a High saved with MSAA 2x + SMAA takes High's SMAA only")
+	var cf := ConfigFile.new()
+	cf.set_value("main", "preset", "custom")
+	cf.set_value("main", "aa", 6)
+	cf.save(_dir.path_join("custom_msaa.cfg"))
+	eq(int(_read("custom_msaa.cfg").v.aa), 6, "a custom setup keeps the MSAA it chose")

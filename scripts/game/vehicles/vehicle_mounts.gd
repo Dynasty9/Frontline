@@ -305,7 +305,7 @@ static func slats(k: VehicleModels, parent: Node3D, a: Vector3, b: Vector3, heig
 	# edges rust bare and they hold the road's grime, where the frame's flat
 	# faces stay as clean as the hull. Their lit top edges in the hull's own
 	# value read from above as a pale picket fence round the hull.
-	var bar_col: Color = col if col is Color else Mats._preset(VehicleMaterials.key(mat, k.surface_family)).get("col_a", Color(0.3, 0.3, 0.28))
+	var bar_col: Color = col if col is Color else MaterialPresets.of(VehicleMaterials.key(mat, k.surface_family)).get("col_a", Color(0.3, 0.3, 0.28))
 	bar_col = bar_col.darkened(0.15)
 	for i in range(1, count):
 		var t := float(i) / count

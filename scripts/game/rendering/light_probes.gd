@@ -364,7 +364,9 @@ func _process(dt: float) -> void:
 		_local_t = LOCAL_EVERY
 		_gather_lights()
 	var t0 := Time.get_ticks_usec()
-	while not _tile_queue.is_empty() and Time.get_ticks_usec() - t0 < LAY_BUDGET_US:
+	# Once the entities are in, use the unused part of their loading slice.
+	var budget := LAY_BUDGET_US if world.loaded else clampi(world.load_spare_us, LAY_BUDGET_US, 12000)
+	while not _tile_queue.is_empty() and Time.get_ticks_usec() - t0 < budget:
 		_lay(_tile_queue.pop_front())
 	_bake_some()
 
@@ -781,7 +783,7 @@ func _bake_some() -> void:
 		_base_drawn = true
 		fill_rects.append(Rect2(Vector2.ZERO, Vector2(ATLAS)))
 	if _tile_queue.is_empty() and not _brick_queue.is_empty():
-		_sort_bricks()
+		_sort_bricks(_brick_queue)
 		var n := BAKES_PER_FRAME_WEB if OS.has_feature("web") else BAKES_PER_FRAME
 		if not world.loaded:
 			n *= LOADING_BAKES  # (behind the loading screen: the frames are long anyway)
@@ -820,7 +822,11 @@ func _bake_some() -> void:
 			for layer in LAYERS:
 				bake_rects.append(Rect2(layer * P + (b % TILES) * BRICK, P + (b / TILES) * BRICK, BRICK, BRICK))
 	var local_rects: Array[Rect2] = []
-	if _tile_queue.is_empty() and _brick_queue.is_empty() and _base_drawn:
+	# The local pass reads the same occluders, not the sky/bounce atlas.
+	# During deployment don't make a lamp at the FOB wait for the far coast.
+	if _tile_queue.is_empty() and (_brick_queue.is_empty() or not world.loaded) and _base_drawn:
+		if not world.loaded:
+			_sort_bricks(_local_queue)
 		var m := 0
 		while not _local_queue.is_empty() and m < LOCAL_PER_FRAME:
 			var b: int = _local_queue.pop_front()
@@ -1070,13 +1076,13 @@ func _lit_near(b: int) -> bool:
 
 
 ## The camera's own tiles first: what the player is looking at fills in first.
-func _sort_bricks() -> void:
-	if world.cam == null or _brick_queue.size() < 2:
+func _sort_bricks(queue: Array[int]) -> void:
+	if world.cam == null or queue.size() < 2:
 		return
 	var f: Vector3 = world.cam.focus_pos
 	var tw := TILE * _vsz
 	var fc := Vector2((f.x + MapDims.HALF) / tw - 0.5, (f.z + MapDims.HALF) / tw - 0.5)
-	_brick_queue.sort_custom(func(a: int, b: int) -> bool:
+	queue.sort_custom(func(a: int, b: int) -> bool:
 		return Vector2(a % TILES, a / TILES).distance_squared_to(fc) < Vector2(b % TILES, b / TILES).distance_squared_to(fc))
 
 

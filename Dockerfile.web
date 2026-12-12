@@ -1,7 +1,7 @@
 # Build the viewer and the website from the same checkout. Use repository-root
 # context and this Dockerfile for the Railway web service.
 FROM debian:bookworm-slim AS viewer
-ARG GODOT_VERSION=4.7.2
+ARG GODOT_VERSION=4.8
 # A mirror that stalls is given up on in 30 s and tried again, rather than
 # holding the build until CI's timeout (it once hung for 19 minutes)
 RUN printf 'Acquire::Retries "4";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' > /etc/apt/apt.conf.d/80-retries \

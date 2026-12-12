@@ -75,7 +75,7 @@ static func _headlamp_reflector() -> ArrayMesh:
 				var angle := TAU * (segment + corner.y) / 16.0
 				surface.add_vertex(Vector3(cos(angle) * r, 0.09 + 0.13 * r * r, sin(angle) * r))
 	surface.generate_normals()
-	_lamp_reflector = Mats.commit(surface)
+	_lamp_reflector = MeshArrays.commit(surface)
 	return _lamp_reflector
 
 
@@ -112,7 +112,7 @@ static func vent(k: VehicleModels, parent: Node3D, surface: VehicleSurface, outl
 	# metal and a car's radiator keep the dark core. (A wreck's stays dark.)
 	var core := Color(0.025, 0.028, 0.026)
 	if not w and VehicleMaterials.profile(material, k.surface_family) in ["armor", "aircraft", "marine", "service"]:
-		var paint: Color = col if col is Color else Mats._preset(VehicleMaterials.key(material, k.surface_family)).get("col_a", Color(0.3, 0.3, 0.28))
+		var paint: Color = col if col is Color else MaterialPresets.of(VehicleMaterials.key(material, k.surface_family)).get("col_a", Color(0.3, 0.3, 0.28))
 		core = Color(paint.r * 0.3, paint.g * 0.3, paint.b * 0.3)
 	k._add(parent, surface.patch(outline, -0.025, 0.012), "plain_dark", core, Vector3.ZERO)
 	VehicleBody.boundary(k, parent, surface, outline, 0.0, rim * 0.7, true, 0, material, col)
@@ -582,7 +582,7 @@ static func _mirror_glass(size: Vector2) -> ArrayMesh:
 				surface.set_uv(uv)
 				surface.add_vertex(Vector3(xy.x * size.x / 2, xy.y * size.y / 2, minf(size.x, size.y) * 0.035 * (1 - xy.x * xy.x) * (1 - xy.y * xy.y)))
 	surface.generate_normals()
-	var mesh := Mats.commit(surface)
+	var mesh := MeshArrays.commit(surface)
 	_mirror_faces[size] = mesh
 	return mesh
 

@@ -1094,7 +1094,6 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 	_hits.clear()
 	if a <= 0.0:
 		return
-	var w := hud.world
 	var now := Time.get_ticks_msec()
 	var vsz := get_viewport().get_visible_rect().size
 	var subtle := not hud.tactical
@@ -1103,6 +1102,18 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 	# themselves in one draw call a kind (SymbolBatch); then what's drawn over
 	# and around them, squad by squad.
 	_symbols.begin(MapSymbols.atlas)
+	var squads := _place_squads(cam, lt, a, vsz, subtle)
+	var vehicles := _place_vehicles(cam, lt, a, vsz, subtle)
+	_symbols.draw_symbols(self)
+	_mark_squads(squads, lt, a, now, subtle)
+	_symbols.draw_rects(self)
+	_mark_vehicles(vehicles, a, subtle)
+
+
+## Where each squad's symbol goes (crowded ones nudged apart, with a leader
+## line down to the squad; each one's patch of screen noted for the cursor),
+## the symbol into the batch: [sid, screen point, size, batched] a squad.
+func _place_squads(cam: Camera3D, lt: int, a: float, vsz: Vector2, subtle: bool) -> Array:
 	var squads: Array = _marker_squads
 	squads.clear()
 	for sid: Variant in _groups:
@@ -1135,6 +1146,13 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		_hits.append([Rect2(sp - Vector2(hw + 6.0, hw + 4.0), Vector2(sz + 12.0, sz + 18.0)), "sq", int(sid)])
 		var batched := _batch_symbol(sp, sz, mine, tm, sym[0], a, subtle)
 		squads.append([sid, sp, sz, batched])
+	return squads
+
+
+## The same for the vehicles (not trucks), each one stepped aside if its place
+## is taken: [vehicle, screen point, size, batched, ours, symbol] a vehicle.
+func _place_vehicles(cam: Camera3D, lt: int, a: float, vsz: Vector2, subtle: bool) -> Array:
+	var w := hud.world
 	var vehicles: Array = _marker_vehicles
 	vehicles.clear()
 	for v in w.vehicles:
@@ -1161,7 +1179,14 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 		var vmine: bool = v.team == lt or lt < 0
 		var vbatched := _batch_symbol(vp, vsz2, vmine, v.team, vs3[0], a, subtle)
 		vehicles.append([v, vp, vsz2, vbatched, vmine, vs3])
-	_symbols.draw_symbols(self)
+	return vehicles
+
+
+## What's drawn over and around each squad's symbol: its order pulse,
+## selection, focus, co-commander and XO tabs, contact and suppression, the
+## order glyph, veterancy, a pip per man, its callsign and order tag.
+func _mark_squads(squads: Array, lt: int, a: float, now: int, subtle: bool) -> void:
+	var w := hud.world
 	for row: Array in squads:
 		var sid: Variant = row[0]
 		var sp: Vector2 = row[1]
@@ -1239,7 +1264,12 @@ func _nato_markers(cam: Camera3D, lt: int, a: float) -> void:
 			var ta := oa * a
 			var tcol := UiKit.ACCENT
 			_map_text(Vector2i(int(sid), 1), Vector2(sp.x, ty), tag, UiKit.mono(400), 10, Color(tcol.r, tcol.g, tcol.b, ta))
-	_symbols.draw_rects(self)
+
+
+## Each vehicle's symbol (when it wasn't batched), its focus ticks and whose
+## hand it's in.
+func _mark_vehicles(vehicles: Array, a: float, subtle: bool) -> void:
+	var w := hud.world
 	for row: Array in vehicles:
 		var v: Vehicle = row[0]
 		var vp: Vector2 = row[1]

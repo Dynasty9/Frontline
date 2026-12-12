@@ -4,7 +4,7 @@ Notes for AI coding agents (Claude Code, Codex, Copilot and the like) working on
 
 ## The project in one paragraph
 
-Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.7** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
+Frontline is a squad-level military RTS written entirely in **GDScript for Godot 4.8** (standard build, not .NET). Models and sounds are generated in code at runtime. Explosion clouds use baked CC0 fluid simulations (credits in `assets/vfx/LICENSE.md`, offline tools in `tools/vfx/`); ground materials use bundled CC0 photographs (credits in `assets/terrain/LICENSE.md`). Multiplayer is server-authoritative. The host simulates everything, including the AI, and clients only draw what they're sent.
 
 ## Where things are
 
@@ -20,19 +20,22 @@ scripts/game/                  the game itself, one folder per part of it (a new
   soldiers/                    the soldier (soldier*.gd: simulation, behaviour tree soldier_brain.gd, procedural model), squads
                                (squad_brain.gd: drills, morale; tactics.gd), rigs, mocap, ragdolls, personality, veterancy
   vehicles/                    vehicles: driving, crews (vehicle_brain.gd), models (vehicle_models.gd + vm_*.gd), flight models
-  structures/                  structure.gd and its views; building_*.gd shared building construction: BuildingKit, materials, walls,
+  structures/                  structure.gd and its views; models/ what each kind looks like (StructureModels maps kind to builder);
+                               building_*.gd shared building construction: BuildingKit, materials, walls,
                                roofs, openings, fittings, wire (docs/building-components.md); trenches, bridges, docks, vantage points
-  ai/                          commander_ai.gd the AI commander; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
+  ai/                          commander_ai.gd the AI commander; commander_economy.gd its base building, commander_bridges.gd
+                               its bridges and river crossings, commander_air.gd its air operations, commander_illumination.gd
+                               its star shells, commander_pings.gd its answers to allies' pings; naval_ai.gd its navy; attack_plan.gd / ambush_plan.gd its plans;
                                delegation, behaviour trees (bt.gd), cover
   nav/                         nav.gd, hnav.gd, nav_raster.gd, foot_grid.gd: pathfinding grids (HPA*) and where a man can step
   map/                         mapgen.gd map generation and the --scenario test setups; towngen.gd the town; terrain.gd ground kinds
                                and cover map; water.gd the water (water_view.gd how it looks); woodland, grass, wildlife
   weather/                     atmosphere (sky, ground, rain, snow), time of day, clouds, fog, lightning, weather grid
-  fx/                          effects: vfx.gd, fx.gd (GunFx), fires, flares, smoke, battle scars
-  rendering/                   mats.gd (materials), res.gd (shared meshes), LOD, light probes, post effects, unit shading
+  fx/                          effects: vfx.gd, fx.gd (GunFx), fires (ground_fires.gd draws grass fires), flares, smoke, battle scars
+  rendering/                   mats.gd (materials), material_presets.gd (each surface kind's look), res.gd (shared meshes), LOD, light probes, post effects, unit shading
   player/                      the player's hands on the battle: input, RTS camera, piloting, commander view, god mode, photo mode;
                                co_command.gd co-commanders (each player's view, cursor and plans, relayed to their side only)
-  missions/                    missions.gd the missions (content); mission_director.gd runs them; Holdout, tutorial, adviser
+  missions/                    missions.gd picks the mission, *_mission.gd one operation each (MissionScript); mission_director.gd runs them; Holdout, tutorial, adviser
   bots/                        the bot API and what a bot sees
 scripts/ui/                    HUD, minimap, Field Manual, menus
 scripts/test/                  test runs: their exit code (test_run.gd), the test port (test_port.gd), the camera and key tests
@@ -46,6 +49,7 @@ scripts/autoload/errors.gd     error reports from release builds (and crashes, a
 changelog/                     one entry per change, filed under its version at release; CHANGELOG.md is generated
 matchmaker/                    the matchmaking service (Node, no runtime dependencies; deployed on Railway, accounts via Supabase)
 matchmaker/supabase/migrations/   the accounts database's schema, one migration per change; database.yml applies new ones as they merge
+matchmaker/src/routes/         its HTTP routes by area (lobbies, accounts, players, reports, admin); server.js serves them
 web/                           the website (React + Vite + shadcn + React Router, on Railway): src/pages/ its pages (Home,
                                Play, the Field Manual read from the game's tables, live battles with Join links,
                                leaderboards, every player's page and battles, ranks, your profile, the changelog, the developers' /admin), on the
@@ -62,7 +66,7 @@ Data lives in tables: units, weapons, squads, buildings and upgrades in `scripts
 
 ## Checking your work
 
-Run every command from the repository root. `godot` means your Godot 4.7.x executable; on Windows use the `_console.exe` build so output reaches the terminal.
+Run every command from the repository root. `godot` means your Godot 4.8.x executable; on Windows use the `_console.exe` build so output reaches the terminal.
 
 **Launch the game for a test with `tools/launch.py`** (the `game-launch` skill) rather than calling `godot` yourself: it picks the cheapest setup for the kind of test and keeps out of the way of whoever is using the computer. `sim` is headless (logic, scenarios, missions, the test port); `shot` (Low graphics), `look` (High) and `web` (the browser's renderer) render on a hidden desktop that never appears or takes the focus; `live` is a normal window. All but `live` play no sound and run below normal CPU priority. Everything after `--` goes to the game, e.g. `python tools/launch.py sim -- --scenario=attack --seed=3 --stats=60 --quit-after=60`. The raw `godot` lines below are what `sim` runs.
 

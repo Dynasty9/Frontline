@@ -100,11 +100,13 @@ func _run() -> void:
 	hud = Hud.new()
 	hud.world = battle
 	hud.root = stage
-	hud.menu_panel = hud._center_panel(Vector2(340, 316))
-	hud.help_panel = hud._center_panel(Vector2(1000, 640))
-	hud._build_menu()
-	hud._build_help()
-	hud._menu_context()
+	hud.menu_panel = HudPauseMenu.new()
+	hud.menu_panel.hud = hud
+	hud._center_panel(Vector2(340, 316), hud.menu_panel)
+	hud.help_panel = hud._center_panel(Vector2(1000, 640), HudControls.new())
+	hud.menu_panel.build()
+	hud.help_panel.build()
+	hud.menu_panel.show_context()
 	# Use the menu's own screen positioning without constructing its backdrop.
 	var menu := MENU.new()
 	menu.size = stage.size

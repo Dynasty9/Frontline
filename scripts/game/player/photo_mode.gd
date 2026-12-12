@@ -133,9 +133,29 @@ func enter() -> bool:
 		return false
 	if world.winner >= 0 and _replay() == null:
 		return false  # (the end of the battle has its own screen)
-	var a := world.atmo
 	var cam := world.cam.cam
-	var post := a.post_rect.material as ShaderMaterial
+	var post := world.atmo.post_rect.material as ShaderMaterial
+	_save_state(cam, post)
+	_hold_battle()
+	_hide_interface()
+	_start_lens(cam, post)
+	active = true
+	_winner0 = world.winner
+	_entered_frame = Engine.get_process_frames()
+	set_process(true)
+	panel = PhotoPanel.new()
+	panel.name = "PhotoPanel"
+	panel.photo = self
+	add_child(panel)
+	_apply_view()
+	_apply_lens()
+	changed.emit()
+	return true
+
+
+## Notes everything photo mode changes, to put back on the way out.
+func _save_state(cam: Camera3D, post: ShaderMaterial) -> void:
+	var a := world.atmo
 	var ca := a.cam_attr
 	_saved = {
 		"cam": cam.transform, "fov": cam.fov, "near": cam.near, "h": cam.h_offset, "v": cam.v_offset,
@@ -153,7 +173,9 @@ func enter() -> bool:
 		"layers": [],
 		"look_override": a.look_override.duplicate(),
 	}
-	# the battle holds still, the way the pause key holds it
+
+## The battle holds still, the way the pause key holds it.
+func _hold_battle() -> void:
 	held = ""
 	var rp := _replay()
 	if rp != null:
@@ -164,7 +186,9 @@ func enter() -> bool:
 		held = "director"
 	if world.director:
 		world.director.active = false
-	# the interface goes: the HUD, and the overlays the game keeps outside the battle
+
+## The interface goes: the HUD, and the overlays the game keeps outside the battle.
+func _hide_interface() -> void:
 	if world.hud:
 		world.hud.visible = false
 	var perf := get_tree().root.get_node_or_null("Main/PerfOverlay") if is_inside_tree() else null
@@ -174,7 +198,10 @@ func enter() -> bool:
 	if world.input:
 		world.input.suspend(true)
 	world.cam.suspend(true)
-	# the lens starts where the commander's camera was, looking the same way
+
+## The lens starts where the commander's camera was, looking the same way.
+func _start_lens(cam: Camera3D, post: ShaderMaterial) -> void:
+	var a := world.atmo
 	pos = cam.global_position
 	var f := -cam.global_basis.z
 	yaw = atan2(-f.x, -f.z)
@@ -202,18 +229,6 @@ func enter() -> bool:
 		# a round, smooth bokeh for the picture (the battle's default is cheaper)
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
 		RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH, true)
-	active = true
-	_winner0 = world.winner
-	_entered_frame = Engine.get_process_frames()
-	set_process(true)
-	panel = PhotoPanel.new()
-	panel.name = "PhotoPanel"
-	panel.photo = self
-	add_child(panel)
-	_apply_view()
-	_apply_lens()
-	changed.emit()
-	return true
 
 
 ## Closes photo mode and puts everything back as it was found.
@@ -224,6 +239,20 @@ func exit() -> void:
 	set_process(false)
 	_end_look()
 	_undo_capture()
+	_restore_look()
+	_restore_bokeh()
+	_restore_view()
+	_restore_interface()
+	_release_battle()
+	Input.mouse_mode = _saved.mouse
+	if is_instance_valid(panel):
+		panel.queue_free()
+	panel = null
+	changed.emit()
+
+
+## The battle's look back as photo mode found it.
+func _restore_look() -> void:
 	var a := world.atmo
 	if is_instance_valid(a):
 		# (the battle's own light back: the one it was in, or the weather god
@@ -242,10 +271,16 @@ func exit() -> void:
 			a.cam_attr.set(DOF_PROPS[i], _saved.dof[i])
 		a.look_override = _saved.look_override
 		a._apply_cinematic()
+
+## The battle's own bokeh back.
+func _restore_bokeh() -> void:
 	if not _compatibility():
 		RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(int(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_shape", 1)))
 		RenderingServer.camera_attributes_set_dof_blur_quality(int(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_bokeh_quality", 1)),
 			bool(ProjectSettings.get_setting("rendering/camera/depth_of_field/depth_of_field_use_jitter", false)))
+
+## The commander's camera and fog of war back.
+func _restore_view() -> void:
 	if is_instance_valid(world.fog):
 		world.fog.set_hidden(bool(_saved.fog))
 	if is_instance_valid(world.cam):
@@ -257,6 +292,9 @@ func exit() -> void:
 		cam.v_offset = float(_saved.v)
 		world.cam.suspend(false)
 		world.cam.user_moved = bool(_saved.user_moved)
+
+## The interface back.
+func _restore_interface() -> void:
 	if is_instance_valid(world.input):
 		world.input.suspend(false)
 	if is_instance_valid(world.hud):
@@ -264,6 +302,9 @@ func exit() -> void:
 	for lv: Variant in _saved.layers:
 		if is_instance_valid(lv[0]):
 			lv[0].visible = bool(lv[1])
+
+## The battle runs again if photo mode stopped it.
+func _release_battle() -> void:
 	var d := world.director
 	if is_instance_valid(d):
 		d.active = bool(_saved.director)
@@ -281,11 +322,6 @@ func exit() -> void:
 					d.speed_i = i
 					Engine.time_scale = maxf(0.0001, Director.SPEEDS[i]) if i > 0 else 0.0
 	held = ""
-	Input.mouse_mode = _saved.mouse
-	if is_instance_valid(panel):
-		panel.queue_free()
-	panel = null
-	changed.emit()
 
 
 func toggle() -> void:

@@ -202,30 +202,7 @@ static func audit(root: Node) -> Array:
 		var n: Node = stack.pop_back()
 		for c in n.get_children(true):
 			stack.append(c)
-		var mats: Array = []
-		if n is GeometryInstance3D:
-			var g := n as GeometryInstance3D
-			mats.append(g.material_override)
-			mats.append(g.material_overlay)
-			var mesh: Mesh = null
-			if n is MeshInstance3D:
-				var mi := n as MeshInstance3D
-				mesh = mi.mesh
-				for i in mi.get_surface_override_material_count():
-					mats.append(mi.get_surface_override_material(i))
-			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
-				mesh = (n as MultiMeshInstance3D).multimesh.mesh
-			elif n is GPUParticles3D:
-				var particles := n as GPUParticles3D
-				for i in particles.draw_passes:
-					var dp: Mesh = particles.get_draw_pass_mesh(i)
-					if dp != null:
-						for s in dp.get_surface_count():
-							mats.append(dp.surface_get_material(s))
-			if mesh != null:
-				for s in mesh.get_surface_count():
-					mats.append(mesh.surface_get_material(s))
-		for m: Variant in mats:
+		for m: Variant in _materials_of(n):
 			var mat: Material = m
 			while mat != null:
 				if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
@@ -245,6 +222,36 @@ static func audit(root: Node) -> Array:
 		out.append([_units(s), s, sh, shaders[sh]])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	return out
+
+
+## The materials a node draws with: its overrides and overlay, then its mesh's
+## (or particles' draw passes') surfaces. Next passes are not followed here.
+static func _materials_of(n: Node) -> Array:
+	var mats: Array = []
+	if not n is GeometryInstance3D:
+		return mats
+	var g := n as GeometryInstance3D
+	mats.append(g.material_override)
+	mats.append(g.material_overlay)
+	var mesh: Mesh = null
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		mesh = mi.mesh
+		for i in mi.get_surface_override_material_count():
+			mats.append(mi.get_surface_override_material(i))
+	elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
+		mesh = (n as MultiMeshInstance3D).multimesh.mesh
+	elif n is GPUParticles3D:
+		var particles := n as GPUParticles3D
+		for i in particles.draw_passes:
+			var dp: Mesh = particles.get_draw_pass_mesh(i)
+			if dp != null:
+				for s in dp.get_surface_count():
+					mats.append(dp.surface_get_material(s))
+	if mesh != null:
+		for s in mesh.get_surface_count():
+			mats.append(mesh.surface_get_material(s))
+	return mats
 
 
 static func print_audit(root: Node) -> void:

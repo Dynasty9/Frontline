@@ -969,7 +969,7 @@ func spawn_squad(key: String, team: int, owner: int, pos: Vector3, dest := Vecto
 func rejoin_squad(s: Soldier) -> void:
 	var owner := s.owner_peer
 	if owner > 0 and not Net.players.has(owner):
-		owner = world.acting_owner(owner, s.team)
+		owner = world.players.acting_owner(owner, s.team)
 		s.owner_peer = owner
 		world.push_props(s, {"owner": owner})
 	var best: Squad = null
@@ -1116,7 +1116,7 @@ func _prisoners() -> void:
 						c = null
 					if c:
 						s.captor = c
-						c.start_captor(s)
+						SoldierCaptivity.start_captor(c, s)
 			Soldier.Life.CAPTIVE:
 				if not _captor_ok(s):
 					s.captor = null

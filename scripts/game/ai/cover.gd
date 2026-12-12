@@ -35,6 +35,15 @@ const SUPP := [0.85, 0.62, 0.4, 0.35]  # how much near misses still rattle him b
 # it: a machine gun can still pin him there (that's what it's for), but it
 # can't paralyse him - he'll come up again the moment the fire slackens
 const SUPP_CAP := [100.0, 86.0, 68.0, 62.0]
+## The four upright faces of a box part, in the part's own frame: each face's
+## outward normal, the direction along it, and whether its length runs along
+## the part's x (else its z).
+const FACES := [
+	[Vector3(0, 0, -1), Vector3(1, 0, 0), true],
+	[Vector3(0, 0, 1), Vector3(-1, 0, 0), true],
+	[Vector3(-1, 0, 0), Vector3(0, 0, -1), false],
+	[Vector3(1, 0, 0), Vector3(0, 0, 1), false],
+]
 
 
 static func stance(h: float) -> int:
@@ -102,75 +111,62 @@ static func build(st: Variant) -> void:
 		return
 	var b := Basis(Vector3.UP, st.yaw)
 	for p: Variant in st.parts:
-		if not p.cover or not p.col:
-			continue
-		var s: Vector3 = p.s
-		var bottom: float = p.p.y - s.y * 0.5
-		var top: float = p.p.y + s.y * 0.5
-		if bottom > 0.5 or top < 0.3:
-			continue  # a lintel, or nothing to get behind
-		if st.skind == StructureKind.LOW_WALL and st.variant % 3 != 1:
-			top += 0.08  # the coping stones along the top
-		var stn := stance(top)
-		var pr := Basis(Vector3.UP, p.r)
-		var base := Vector3(p.p.x, 0, p.p.z)
-		for side in 4:
-			# the face's outward normal, the direction along it, its half length
-			# and how far the face is from the part's middle
-			var nl: Vector3
-			var tl: Vector3
-			var hl: float
-			var hd: float
-			match side:
-				0:
-					nl = Vector3(0, 0, -1)
-					tl = Vector3(1, 0, 0)
-					hl = s.x * 0.5
-					hd = s.z * 0.5
-				1:
-					nl = Vector3(0, 0, 1)
-					tl = Vector3(-1, 0, 0)
-					hl = s.x * 0.5
-					hd = s.z * 0.5
-				2:
-					nl = Vector3(-1, 0, 0)
-					tl = Vector3(0, 0, -1)
-					hl = s.z * 0.5
-					hd = s.x * 0.5
-				_:
-					nl = Vector3(1, 0, 0)
-					tl = Vector3(0, 0, 1)
-					hl = s.z * 0.5
-					hd = s.x * 0.5
-			if hl < 0.4:
-				continue  # the end of a thin wall: nothing to stand behind
-			# he stands on the nl side and fires across the barrier: -nl
-			var wn: Vector3 = (b * pr * -nl).normalized()
-			var wt: Vector3 = (b * pr * tl).normalized()
-			if stn == TALL:
-				var off := 0.5
-				for sg: float in [-1.0, 1.0]:
-					# just inside each end: lean out round it
-					var lp: Vector3 = base + pr * (nl * (hd + off) + tl * sg * maxf(0.0, hl - 0.35))
-					var kind := EDGE_R if wn.cross(Vector3.UP).dot(wt * sg) > 0.0 else EDGE_L
-					_add(st, st.position + b * lp, wn, top, kind)
-				# and sheltered spots between them
-				var ns := int((hl * 2.0 - 1.6) / 1.6)
-				for k in ns:
-					var t := ((float(k) + 0.5) / ns - 0.5) * (hl * 2.0 - 1.6)
-					_add(st, st.position + b * (base + pr * (nl * (hd + off) + tl * t)), wn, top, SHELTER)
-				# Overflow men shelter a pace behind the front row, inside the wall's ends.
-				for k in ns:
-					var t := ((float(k) + 0.5) / ns - 0.5) * (hl * 2.0 - 1.6)
-					_add(st, st.position + b * (base + pr * (nl * (hd + off + 1.5) + tl * t)), wn, top, STACK)
-			else:
-				var off := offset(top)
-				var n := maxi(1, int((hl * 2.0 + 0.2) / SPACING))
-				var usable := maxf(0.0, hl * 2.0 - 0.6)
-				for k in n:
-					var t := ((float(k) + 0.5) / n - 0.5) * usable
-					_add(st, st.position + b * (base + pr * (nl * (hd + off) + tl * t)), wn, top, OVER)
+		if p.cover and p.col:
+			_part(st, p, b)
 
+
+## The anchors along every face of one part a man can get behind.
+static func _part(st: Variant, p: Variant, b: Basis) -> void:
+	var s: Vector3 = p.s
+	var bottom: float = p.p.y - s.y * 0.5
+	var top: float = p.p.y + s.y * 0.5
+	if bottom > 0.5 or top < 0.3:
+		return  # a lintel, or nothing to get behind
+	if st.skind == StructureKind.LOW_WALL and st.variant % 3 != 1:
+		top += 0.08  # the coping stones along the top
+	var pr := Basis(Vector3.UP, p.r)
+	var base := Vector3(p.p.x, 0, p.p.z)
+	for face: Array in FACES:
+		# its half length, and how far the face is from the part's middle
+		var hl: float = s.x * 0.5 if face[2] else s.z * 0.5
+		var hd: float = s.z * 0.5 if face[2] else s.x * 0.5
+		if hl < 0.4:
+			continue  # the end of a thin wall: nothing to stand behind
+		_face(st, b, pr, base, face[0], face[1], hl, hd, top)
+
+
+## The anchors along one face (outward normal nl, along it tl, half length hl,
+## hd out from the part's middle): behind something a man stands up behind,
+## a firing spot just inside each end, sheltered spots between them and a
+## row behind those for the overflow; behind something low, firing spots
+## along it, over the top.
+static func _face(st: Variant, b: Basis, pr: Basis, base: Vector3, nl: Vector3, tl: Vector3, hl: float, hd: float, top: float) -> void:
+	# he stands on the nl side and fires across the barrier: -nl
+	var wn: Vector3 = (b * pr * -nl).normalized()
+	var wt: Vector3 = (b * pr * tl).normalized()
+	if stance(top) == TALL:
+		var off := 0.5
+		for sg: float in [-1.0, 1.0]:
+			# just inside each end: lean out round it
+			var lp: Vector3 = base + pr * (nl * (hd + off) + tl * sg * maxf(0.0, hl - 0.35))
+			var kind := EDGE_R if wn.cross(Vector3.UP).dot(wt * sg) > 0.0 else EDGE_L
+			_add(st, st.position + b * lp, wn, top, kind)
+		# and sheltered spots between them
+		var ns := int((hl * 2.0 - 1.6) / 1.6)
+		for k in ns:
+			var t := ((float(k) + 0.5) / ns - 0.5) * (hl * 2.0 - 1.6)
+			_add(st, st.position + b * (base + pr * (nl * (hd + off) + tl * t)), wn, top, SHELTER)
+		# Overflow men shelter a pace behind the front row, inside the wall's ends.
+		for k in ns:
+			var t := ((float(k) + 0.5) / ns - 0.5) * (hl * 2.0 - 1.6)
+			_add(st, st.position + b * (base + pr * (nl * (hd + off + 1.5) + tl * t)), wn, top, STACK)
+	else:
+		var off := offset(top)
+		var n := maxi(1, int((hl * 2.0 + 0.2) / SPACING))
+		var usable := maxf(0.0, hl * 2.0 - 0.6)
+		for k in n:
+			var t := ((float(k) + 0.5) / n - 0.5) * usable
+			_add(st, st.position + b * (base + pr * (nl * (hd + off) + tl * t)), wn, top, OVER)
 
 static func _add(st: Variant, wp: Vector3, n: Vector3, h: float, kind: int) -> void:
 	wp.y = 0.0

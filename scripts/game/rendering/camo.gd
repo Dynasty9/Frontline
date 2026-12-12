@@ -79,7 +79,7 @@ static func mean(name: String) -> Color:
 static func cloth_preset(name: String) -> Dictionary:
 	var p: Dictionary = PATTERNS.get(name, PATTERNS["woodland"])
 	var cols: Array = p.cols
-	return {"pattern": Mats.CAMO, "camo_style": p.style, "col_a": Color(String(cols[0])), "col_b": Color(String(cols[1])),
+	return {"pattern": MaterialPresets.CAMO, "camo_style": p.style, "col_a": Color(String(cols[0])), "col_b": Color(String(cols[1])),
 		"col_c": Color(String(cols[2])), "col_d": Color(String(cols[3])), "camo_e": Color(String(cols[4])), "camo_mean": mean(name),
 		"camo_stretch": p.stretch, "scale": p.scale, "rough": 0.9, "bump": 0.4, "grime": 0.55, "local_space": true}
 

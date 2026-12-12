@@ -26,7 +26,7 @@ static func think(s: Soldier) -> void:
 	if s.task == SoldierTask.SMOTHER:
 		return
 	if busy(s):
-		if s._react_grenade(true):
+		if SoldierReflexes.react_grenade(s, true):
 			s.bt_path = "dive from a grenade"
 		elif s._react_shells(true):
 			s.bt_path = "dive from a shell"
@@ -54,7 +54,7 @@ static func think(s: Soldier) -> void:
 	if drone(s) != BT.FAIL:
 		s.bt_path = "drone diving"
 		return
-	if s.task != SoldierTask.MAN and s.task != SoldierTask.PILOT and s._try_melee():
+	if s.task != SoldierTask.MAN and s.task != SoldierTask.PILOT and SoldierSpecialWeapons.try_melee(s):
 		s.bt_path = "hand to hand"
 		return
 	scavenge(s)
@@ -62,7 +62,7 @@ static func think(s: Soldier) -> void:
 		return
 	if can_breach(s):
 		breach(s)
-	elif not s._try_mortar() and not s._try_manpads() and not s._try_rocket() and not s._try_drone() and not s._try_grenade():
+	elif not s._try_mortar() and not SoldierSpecialWeapons.try_manpads(s) and not SoldierSpecialWeapons.try_rocket(s) and not SoldierSpecialWeapons.try_drone(s) and not SoldierSpecialWeapons.try_grenade(s):
 		hold(s)
 	sector(s)
 	s.bt_path = "watch his sector"
@@ -83,7 +83,7 @@ static func busy(s: Soldier) -> bool:
 
 
 static func scavenge(s: Soldier) -> int:
-	s._scavenge()
+	SoldierSupply.scavenge(s)
 	return BT.FAIL
 
 
@@ -98,7 +98,7 @@ static func sector(s: Soldier) -> int:
 
 
 static func drone(s: Soldier) -> int:
-	s._react_drones()
+	SoldierReflexes.react_drones(s)
 	return ok(s.dive_t > 0.0)
 
 
@@ -260,7 +260,7 @@ static func gkick_tick(s: Soldier, dt: float) -> void:
 	if g == null or g.gone or g.held_by != null or g.fuse < 0.35:
 		s.task = ""
 		if g != null and not g.gone:
-			s._dive_from(g.position)
+			SoldierReflexes.dive_from(s, g.position)
 		return
 	var to := Defs.flat(g.position - s.position)
 	s.posture = Soldier.Post.STAND
@@ -315,7 +315,7 @@ static func duck(s: Soldier) -> int:
 
 static func dive_clear(s: Soldier) -> int:
 	var g: Projectile = s.bt_g
-	s._dive_from(g.position if g != null else s.position)
+	SoldierReflexes.dive_from(s, g.position if g != null else s.position)
 	return BT.OK
 
 

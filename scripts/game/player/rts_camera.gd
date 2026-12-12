@@ -476,18 +476,7 @@ func _view_process(scaled_dt: float) -> void:
 		lift = _held_axis("cam_tilt_down", "cam_tilt_up")
 		zoom = _held_axis("cam_zoom_in", "cam_zoom_out")
 		fast = Keys.held("cam_fast")
-	if edge_pan and not _recording and not _mmb and get_window().has_focus():
-		var mp := get_viewport().get_mouse_position()
-		var vs := get_viewport().get_visible_rect().size
-		if mp.x >= 0 and mp.y >= 0 and mp.x <= vs.x and mp.y <= vs.y:
-			if mp.x < 4:
-				move.x -= 1.0
-			elif mp.x > vs.x - 5:
-				move.x += 1.0
-			if mp.y < 4:
-				move.y -= 1.0
-			elif mp.y > vs.y - 5:
-				move.y += 1.0
+	move += _edge_pan()
 	move = move.limit_length(1.0)
 	if move != Vector2.ZERO:
 		# any pan of your own takes the camera back from a jump, a follow or a cursor zoom
@@ -511,6 +500,39 @@ func _view_process(scaled_dt: float) -> void:
 	if zoom != 0.0:
 		target_dist = clampf(target_dist * exp(zoom * dt * 1.8), MIN_DIST, MAX_DIST)
 		_zoom_anchor = Vector3.INF
+	_step_glide(dt)
+	_step_follow(dt)
+	_step_shadow(dt)
+	focus_pos = _clamp_map(focus_pos)
+	dist = lerpf(dist, target_dist, 1.0 - exp(-dt * 10.0))
+	if mount_label == &"Periscope":
+		cam.fov = move_toward(cam.fov, 28.0, dt * 32.0)
+	_step_shake(dt)
+	_tick_knock(dt)
+	_apply()
+	_hold_zoom_anchor()
+
+
+## The screen's edges pan the camera when the pointer rests on them.
+func _edge_pan() -> Vector2:
+	var pan := Vector2.ZERO
+	if edge_pan and not _recording and not _mmb and get_window().has_focus():
+		var mp := get_viewport().get_mouse_position()
+		var vs := get_viewport().get_visible_rect().size
+		if mp.x >= 0 and mp.y >= 0 and mp.x <= vs.x and mp.y <= vs.y:
+			if mp.x < 4:
+				pan.x -= 1.0
+			elif mp.x > vs.x - 5:
+				pan.x += 1.0
+			if mp.y < 4:
+				pan.y -= 1.0
+			elif mp.y > vs.y - 5:
+				pan.y += 1.0
+	return pan
+
+
+## A jump's glide to where it was sent (see glide_to).
+func _step_glide(dt: float) -> void:
 	if _gliding:
 		_g_t = minf(1.0, _g_t + dt / _g_len)
 		var e := 1.0 - pow(1.0 - _g_t, 3.0)
@@ -519,6 +541,10 @@ func _view_process(scaled_dt: float) -> void:
 		yaw = lerpf(_g_yaw[0], _g_yaw[1], e)
 		tilt = lerpf(_g_tilt[0], _g_tilt[1], e)
 		_gliding = _g_t < 1.0
+
+
+## Easing after the selection while following it.
+func _step_follow(dt: float) -> void:
 	if follow:
 		_follow_t -= dt
 		if _follow_t <= 0.0:
@@ -529,21 +555,25 @@ func _view_process(scaled_dt: float) -> void:
 				stop_follow()
 		if follow:
 			focus_pos = focus_pos.lerp(_follow_at, 1.0 - exp(-dt * 3.5))
+
+
+## Easing after a co-op player's view while shadowing them.
+func _step_shadow(dt: float) -> void:
 	if shadow != 0:
 		var sp: Variant = world.coop.peers.get(shadow) if world.coop else null
 		if sp == null:
 			stop_shadow()
 		else:
-			# his view, eased so his own jumps read as a quick glide
+			# their view, eased so their own jumps read as a quick glide
 			var k := 1.0 - exp(-dt * 7.0)
 			focus_pos = focus_pos.lerp(sp.focus, k)
 			yaw = lerp_angle(yaw, sp.yaw, k)
 			tilt = lerpf(tilt, sp.tilt, k)
 			target_dist = sp.dist
-	focus_pos = _clamp_map(focus_pos)
-	dist = lerpf(dist, target_dist, 1.0 - exp(-dt * 10.0))
-	if mount_label == &"Periscope":
-		cam.fov = move_toward(cam.fov, 28.0, dt * 32.0)
+
+
+## Shell kicks land and the shake dies away.
+func _step_shake(dt: float) -> void:
 	_shake_clock += dt
 	if not _kicks.is_empty():
 		for i in range(_kicks.size() - 1, -1, -1):
@@ -551,8 +581,10 @@ func _view_process(scaled_dt: float) -> void:
 				_shake = minf(1.2, _shake + _kicks[i].y)
 				_kicks.remove_at(i)
 	_shake = maxf(0.0, _shake - dt * 1.6)
-	_tick_knock(dt)
-	_apply()
+
+
+## Keeps the spot that was under the cursor there while a cursor zoom eases in.
+func _hold_zoom_anchor() -> void:
 	if _zoom_anchor != Vector3.INF:
 		# keep the spot that was under the cursor there while the zoom eases in
 		var g := ground_point(_zoom_screen)

@@ -214,51 +214,60 @@ func _update_terrain_mask(k: float, o: float) -> void:
 		used[key] = true
 		if not _visibility_cache.has(key):
 			changed = true
-			var pixels := {}
-			var center := Vector2((eye.x + o) * k, (eye.z + o) * k)
-			var radius := ceili(eye.w * k)
-			var origin := Vector2i(center)
-			if Rect2i(0, 0, N, N).has_point(origin):
-				pixels[origin.y * N + origin.x] = true
-			# Sweep the horizon once per bearing; testing every pixel with a
-			# full ray would repeat the same terrain thousands of times.
-			var bearings := maxi(32, ceili(TAU * radius))
-			for bearing in bearings:
-				var direction := Vector2.from_angle(bearing * TAU / bearings)
-				var horizon := -INF
-				for step in range(1, radius + 1):
-					var pixel := Vector2i(center + direction * step)
-					if pixel.x < 0 or pixel.y < 0 or pixel.x >= N or pixel.y >= N:
-						break
-					var target := Vector3((pixel.x + 0.5) / k - o, 0, (pixel.y + 0.5) / k - o)
-					var distance := Vector2(target.x - eye.x, target.z - eye.z).length()
-					if distance > eye.w or distance < 0.1:
-						continue
-					var index := pixel.y * N + pixel.x
-					if _pixel_heights[index] == INF:
-						_pixel_heights[index] = world.terrain.deform_at(target)
-					var height := _pixel_heights[index] - eye.y
-					if (height + 1.5) / distance >= horizon:
-						pixels[index] = true
-					horizon = maxf(horizon, height / distance)
-			_visibility_cache[key] = PackedInt32Array(pixels.keys())
+			_visibility_cache[key] = _sight_of(eye, k, o)
 	if used.size() != _visibility_cache.size():
 		changed = true
 		for key: Variant in _visibility_cache.keys():
 			if not used.has(key):
 				_visibility_cache.erase(key)
 	if changed or _terrain_mask == null:
-		# All eyes paint white. Overlaps can write the same byte directly.
-		var mask := PackedByteArray()
-		mask.resize(N * N)
-		for cells: PackedInt32Array in _visibility_cache.values():
-			for index in cells:
-				mask[index] = 255
-		var image := Image.create_from_data(N, N, false, Image.FORMAT_L8, mask)
-		if _terrain_mask == null:
-			_terrain_mask = ImageTexture.create_from_image(image)
-		else:
-			_terrain_mask.update(image)
+		_paint_terrain_mask()
+
+
+## The sight-map pixels an eye (x, y, z, range) sees over the ground.
+func _sight_of(eye: Vector4, k: float, o: float) -> PackedInt32Array:
+	var pixels := {}
+	var center := Vector2((eye.x + o) * k, (eye.z + o) * k)
+	var radius := ceili(eye.w * k)
+	var origin := Vector2i(center)
+	if Rect2i(0, 0, N, N).has_point(origin):
+		pixels[origin.y * N + origin.x] = true
+	# Sweep the horizon once per bearing; testing every pixel with a
+	# full ray would repeat the same terrain thousands of times.
+	var bearings := maxi(32, ceili(TAU * radius))
+	for bearing in bearings:
+		var direction := Vector2.from_angle(bearing * TAU / bearings)
+		var horizon := -INF
+		for step in range(1, radius + 1):
+			var pixel := Vector2i(center + direction * step)
+			if pixel.x < 0 or pixel.y < 0 or pixel.x >= N or pixel.y >= N:
+				break
+			var target := Vector3((pixel.x + 0.5) / k - o, 0, (pixel.y + 0.5) / k - o)
+			var distance := Vector2(target.x - eye.x, target.z - eye.z).length()
+			if distance > eye.w or distance < 0.1:
+				continue
+			var index := pixel.y * N + pixel.x
+			if _pixel_heights[index] == INF:
+				_pixel_heights[index] = world.terrain.deform_at(target)
+			var height := _pixel_heights[index] - eye.y
+			if (height + 1.5) / distance >= horizon:
+				pixels[index] = true
+			horizon = maxf(horizon, height / distance)
+	return PackedInt32Array(pixels.keys())
+
+
+## All eyes paint white. Overlaps can write the same byte directly.
+func _paint_terrain_mask() -> void:
+	var mask := PackedByteArray()
+	mask.resize(N * N)
+	for cells: PackedInt32Array in _visibility_cache.values():
+		for index in cells:
+			mask[index] = 255
+	var image := Image.create_from_data(N, N, false, Image.FORMAT_L8, mask)
+	if _terrain_mask == null:
+		_terrain_mask = ImageTexture.create_from_image(image)
+	else:
+		_terrain_mask.update(image)
 
 
 const INVERT_SHADER := """
