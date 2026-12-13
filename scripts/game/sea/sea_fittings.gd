@@ -602,6 +602,23 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 				high = b
 			elif b.z >= split and b.y > stern.y:
 				stern = b
+		if vertical and s.family=="Canadian Tribal" and b.z<0 and b.y-a.y>13.0:
+			# Tapered lattice below the radar topmast on Haida and Huron.
+			for k: int in 4:
+				var corner := Vector3(1,0,1).rotated(U,k*PI*.5)
+				var other := corner.rotated(U,PI*.5)
+				var lo := a+corner*1.074
+				var hi := b+corner*.39
+				body.rod(lo,hi,.081,steel,9,.728)
+				for j: int in range(1,10):
+					var p := lo.lerp(hi,j/9.0)
+					var q := (a+other*1.074).lerp(b+other*.39,j/9.0)
+					body.rod(p,q,.053,PIPE,7)
+					body.rod(p-(hi-lo)/9,q,.044,steel,6)
+					body.rod(q-(b-a-other*.684)/9,p,.044,steel,6)
+			body.box(b,Vector3(1.153,.124,1.104),PIPE,.12)
+			rails.ladder(a-Vector3.FORWARD*1.182,b-Vector3.FORWARD*.488,Vector3.RIGHT*.19)
+			continue
 		body.rod(a,b,radius,steel if radius > .155 else PIPE,10,0.74 if vertical else 1.0)
 		if vertical and radius > .13 and b.y-a.y > 6 and absf(b.x)<.12:
 			rails.ladder(a+Vector3.FORWARD*(radius+.072),b+Vector3.FORWARD*(radius+.064),Vector3.RIGHT*.19)

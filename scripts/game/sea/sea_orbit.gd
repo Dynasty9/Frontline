@@ -72,10 +72,21 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 			if equipment=="annular_top":
 				pos.y += .972 if s.id=="roma" else 0.0
 				width = 21.46 if s.id=="roma" else 16.53
+			elif equipment=="mk3w":
+				site = "Mk III"
+				yaw = -1.85
+			elif equipment in ["spotting_top","dct284"]:
+				width = 12.36
 			sights[site] = ["Fire control   ·   "+site,pos,Vector2(yaw,.27),width/s.length]
-		elif equipment in ["sk","sk-2","sc-2"] and (row.size()==7 or row[7]==0):
+		elif equipment in ["hacs","hacs285"] and not sights.has("hacs"):
+			var pos := Vector3(row[1],row[2]+row[5],row[3])
+			var yaw := (2.261 if row[7]==0 else 1.207)*(1 if pos.x>0 else -1)
+			sights["hacs"] = ["Fire control   ·   High angle",pos,Vector2(yaw,.82),9.84/s.length]
+		elif equipment in ["sk","sk-2","sc-1","sc-2","279","279m","281","281b","291"] and (row.size()==7 or row[7]==0):
 			var pos := Vector3(row[1],row[2]+row[5]-.335,row[3])
-			sights["search"] = ["Air search   ·   "+equipment.to_upper(),pos,Vector2(-2.38,.137),maxf(8.6,row[6]*2.7)/s.length]
+			var aerial := ("Type " if equipment.begins_with("2") else "")+equipment.to_upper()
+			var width := maxf(8.6,row[6]*(3.21 if equipment.begins_with("279") else 2.7))
+			sights["search"] = ["Air search   ·   "+aerial,pos,Vector2(-2.38,.137),width/s.length]
 		elif SeaScout.NAMES.has(equipment):
 			count += 1
 			var pos := Vector3(row[1],row[2]+row[5]*.37,row[3])

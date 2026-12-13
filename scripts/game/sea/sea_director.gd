@@ -4,7 +4,8 @@ extends SeaMesh
 ## dimension is the optical baseline between objective centres.
 const TYPES := ["seetakt","seetakt_top","seetakt_dd","type98_top","type98","pagoda_top",
 	"director_top","type94","stereo","dd_optics","annular_top","telemetro","telemetro_top","collar",
-	"mk38_top","mk38","mk34","mk37","mk35","open_rf"]
+	"mk38_top","mk38","mk34","mk37","mk35","open_rf",
+	"dct","dct284","spotting_top","dct_dd","mk3w"]
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const R := Vector3.RIGHT
@@ -18,6 +19,12 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	var top := kind=="seetakt_top"
 	var axis := size.y*U
 	var radius := size.z*.5
+	if kind in ["dct","dct284","spotting_top","dct_dd"]:
+		_dct(axis,radius,size.x*.5,kind)
+		return
+	if kind in ["hacs","hacs285","mk3w"]:
+		_high_angle(axis,radius,size.x*.5,kind=="hacs285" or s.family=="Canadian Tribal")
+		return
 	if kind in ["mk38_top","mk38","mk34"]:
 		_spot(axis,radius,size.x*.5,kind=="mk34")
 		return
@@ -280,15 +287,18 @@ func _fd(root: Vector3, late: bool) -> void:
 
 func _reflector(at: Vector3, w: float, h: float, feeds: int) -> void:
 	var span := R*w
+	var ribs := 24 if feeds==24 else 14
 	var last := Vector3.ZERO
 	for j: int in range(-4,5):
 		var t := j*.25
 		var p := at+(U*t+F*(.61*t*t-.215))*h
 		rod(p-span,p+span,.023 if absi(j)==4 else .008,PIPE,5)
 		if j>-4:
-			for i: int in 15:
-				var shift := span*(float(i)/7-1.0)
-				rod(last+shift,p+shift,.021 if i%7==0 else .007,IRON,5)
+			if feeds==24:
+				face([last-span,last+span,p+span,p-span],PIPE,F)
+			for i: int in ribs+1:
+				var shift := span*(2.0*i/ribs-1.0)
+				rod(last+shift,p+shift,.021 if i%7==0 or i==ribs else .007,IRON,5)
 		last = p
 	var feed := at+h*1.24*F
 	rod(feed-span,feed+span,.031,IRON,7)
@@ -298,6 +308,109 @@ func _reflector(at: Vector3, w: float, h: float, feeds: int) -> void:
 		rod(joint+.071*F-.726*span/feeds,joint+.071*F+.726*span/feeds,.014,STEEL,5)
 	for side: int in [-1,1]:
 		rod(at+side*span,feed+side*span,.025,PIPE,7)
+
+
+## Enclosed Director Control Tower. On Hood the Type 284 trained with
+## the upper spotting top. The 30 ft rangefinder remained on the lower hood.
+func _dct(axis: Vector3, r: float, reach: float, kind: String) -> void:
+	var roof := axis+.49*U
+	var deck := maxf(.235,roof.y-1.924)*U
+	rod(-.056*U,deck,r*.748,STEEL,24,.947)
+	post(.025*U,.118,r*.812,PIPE,24)
+	post(deck-.127*U,.175,r*.862,DARK,28)
+	rod(deck,roof,r,STEEL,32,.958,1,Color.TRANSPARENT,3)
+	post(roof-.025*U,.092,r,PIPE,32,.942)
+	block(roof-.195*r*F,Vector3(1.35*r,.337,1.07*r),STEEL,.26,.885)
+	box(roof-.195*r*F+.333*U,Vector3(1.246*r,.048,r),PIPE,.21)
+	var hatch := axis-.319*U-.969*r*F
+	box(hatch,Vector3(.525,1.08,.098),PIPE,.037)
+	box(hatch-.058*F,Vector3(.472,1.03,.09),STEEL,.03)
+	_lens(hatch+.23*U-.104*F,-F,.124)
+	ladder(deck-.847*r*F+.592*r*R,roof-.854*r*F+.614*r*R,.158*R+.113*F)
+	for k: int in [-1,1]:
+		var eye := axis+(.387*k*R+.875*F)*r
+		box(eye,Vector3(.297,.417,.186),IRON,.047)
+		_lens(eye+.113*F,F,.109)
+		var hook := roof+.361*U+(.443*k*R-.479*F)*r
+		hoop(hook,.068*F,.097*U,.022,PIPE,10)
+	if kind in ["dct","dct284"]:
+		_telescopes(axis-.153*F,.935*r,reach,.175 if reach<3 else .255)
+	if kind in ["spotting_top","dct284"]:
+		# Paired 21 ft cylindrical reflectors with 24 dipoles apiece.
+		var foot := roof+F*r*.363
+		for k: int in [-1,1]:
+			var root := foot+k*.633*r*R
+			var tip := root+U*1.32
+			rod(root,tip,.099,STEEL,9,.762)
+			rod(root-F*r*.892,tip,.048,IRON,8)
+			rod(root,foot+R*k*2.569+U*.448,.041,PIPE,8)
+			rod(tip,foot+R*k*2.569+U*.871,.035,PIPE,7)
+		for level: float in [.452,1.067]:
+			_reflector(foot+level*U+.087*F,3.2,.241,24)
+
+
+func _telescopes(axis: Vector3, root: float, reach: float, tube: float) -> void:
+	for k: int in [-1,1]:
+		var arm := R*k
+		var a := axis+arm*root
+		var b := axis+arm*reach
+		rod(a-.061*arm,b,tube,STEEL,16)
+		rod(a,a+.236*arm,tube*1.48,PIPE,16,.84)
+		rod(b-.327*arm,b-.265*arm,tube*1.087,IRON,14)
+		box(b,tube*Vector3(2.15,2.23,2.54),STEEL,.07)
+		_lens(b+F*tube*1.24,F,tube*.786)
+		box(b+.92*tube*U+F*tube*1.621,Vector3(tube*2.04,.033,.207),PIPE,.036)
+
+
+## Open high-angle director. Sights, dials and seats flank the optical
+## tube. The smaller 12 ft destroyer instrument sits behind the DCT.
+func _high_angle(axis: Vector3, r: float, reach: float, radar: bool) -> void:
+	var deck := maxf(.115,axis.y-1.276)*U
+	var rim := axis+.216*U
+	var support := r*(.451 if deck.y>2 else .655)
+	rod(-.055*U,deck,support,STEEL,22,.911)
+	if deck.y>2:
+		post(.031*U,.118,support*1.068,PIPE,22)
+		post(deck-.369*U,.276,support,STEEL,22,1.764)
+		ladder(.126*U-(support+.068)*F,deck-(r+.053)*F,.176*R)
+	post(deck-.096*U,.109,r*.887,IRON,26)
+	post(deck,.097,r,SeaColors.ROOF,26)
+	var a := F*r
+	for i: int in range(1,27):
+		var b := (F*r).rotated(U,i*TAU/26)
+		face([deck+a,deck+b,rim+b,rim+a],STEEL,b,3)
+		rod(rim+a,rim+b,.037,PIPE,7)
+		a = b
+	rod(axis-R*r,axis+R*r,.174,PIPE,16)
+	_telescopes(axis,r*.957,reach,.145)
+	for k: int in [-1,1]:
+		var offset := r*(R*.459*k-F*.452)
+		post(deck+offset,.511,.058,IRON,8)
+		box(deck+offset+.533*U,Vector3(.339,.087,.356),DARK,.049)
+		var scope := .552*k*r*R+.304*r*F
+		rod(deck+scope,rim+scope,.071,IRON,9)
+		var sights := rim+scope+.043*U
+		for j: int in [-1,1]:
+			var joint := sights+R*j*.065
+			rod(joint-.181*F,joint+.225*F,.04,DARK,9,1.547,1,SeaColors.GLASS)
+		var p := axis+.44*k*r*R
+		rod(p,p-.237*F,.104,IRON,12,1,1,SeaColors.CANVAS)
+		hoop(p-.217*U-.114*F,.107*U,.107*F,.018,IRON,11)
+	ladder(deck-(r+.053)*F,rim-(r+.053)*F,.176*R)
+	if radar:
+		# The Type 285 carries six parallel Yagis on a common elevating frame.
+		var at := axis+U*1.08
+		for k: int in [-1,1]:
+			var foot := axis+k*(r+.06)*R
+			rod(foot,at+R*k,.045,PIPE,7)
+			rod(foot+F*.284,at+R*k,.039,IRON,7)
+		rod(at-R*1.16,at+R*1.16,.071,STEEL,9)
+		for i: int in 6:
+			var p := at+R*((i-2.5)*.451)-F*.532
+			rod(p,p+F*1.22,.032,PIPE,6)
+			for j: int in 11:
+				var feed := p+F*(j*.119)
+				rod(feed-.136*R,feed+.136*R,.009,IRON,5)
 
 
 func _open_rf(axis: Vector3, reach: float) -> void:

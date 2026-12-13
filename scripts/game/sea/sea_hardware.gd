@@ -17,7 +17,7 @@ const R := Vector3.RIGHT
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
-const LARGE := ["dome","finder","director","hoiban","type21","coffa","duplex","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]
+const LARGE := ["dome","finder","director","hoiban","type21","coffa","duplex","hacs","hacs285","lantern","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -42,7 +42,7 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 		if not source:
 			if scout:
 				source = SeaScout.new(part,dims,s.year)
-			elif part in ["hoiban","type21","coffa","duplex"]:
+			elif part in ["hoiban","type21","coffa","duplex","hacs","hacs285"]:
 				source = SeaDirector.new(part,dims,s)
 			else:
 				source = SeaMesh.new()
@@ -459,6 +459,21 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 			_optics(g,size,part,navy)
 		"lamp":
 			_searchlight(g,size)
+		"lantern":
+			# The surface-search aerial turned behind a faceted Perspex cover.
+			var r := .5*size.x
+			var foot := U*(size.y-size.z)
+			var roof := U*size.y
+			g.rod(-.044*U,foot,r*.901,STEEL,22)
+			g.post(foot-.092*U,.117,r*1.046,PIPE,22)
+			g.rod(foot,roof,r,SeaColors.GLASS,16,1,1,Color.TRANSPARENT,8)
+			g.post(roof-.032*U,.103,r*1.07,PIPE,16)
+			g.post(roof+.066*U,.123,r*1.032,STEEL,16,.74)
+			for i: int in 16:
+				var rim := (r*R).rotated(U,TAU*i/16)
+				g.rod(foot+rim,roof+rim,.029,STEEL,6)
+			g.hoop((foot+roof)*.5,r*R,r*F,.028,PIPE,16)
+			g.ladder(-.978*r*F,roof-r*1.122*F,.161*R)
 		"catapult","fixedrail":
 			_track(g,size,navy,part=="fixedrail")
 		"screw","screw4":
