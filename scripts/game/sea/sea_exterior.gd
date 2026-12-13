@@ -62,7 +62,7 @@ class Preview:
 		if dock:
 			for key: String in batch:
 				var weapon := not key.begins_with("@") and not key.ends_with("/projectile")
-				if weapon or key.get_slice("/",0) in ["@equipment","@tops","@scouts","@station"] or key.begins_with("@roof"):
+				if weapon or key.get_slice("/",0) in ["@equipment","@tops","@scouts","@station","@search"] or key.begins_with("@roof"):
 					var part: SeaMesh = batch[key]
 					if not part.indices.is_empty():
 						part.prepare_pick()
@@ -151,9 +151,15 @@ func equip(model: SeaModel, moored: bool) -> void:
 		if key.begins_with("@station/"):
 			var site: Array = plan.gear[key.get_slice("/",1).to_int()]
 			instance.position = Vector3(site[1],site[2],site[3])
-			var gun := 0 if site[7]==0 else spec.main_count-1
+			var gun := SeaDirector.gun(spec,site)
 			instance.rotation.y = model.ship.train[gun]
 			model.directors[instance] = gun
+		if key.begins_with("@search/"):
+			var site: Array = plan.gear[key.get_slice("/",1).to_int()]
+			instance.position = Vector3(site[1],site[2],site[3])
+			var yaw := deg_to_rad(site[7]) if site.size()>7 else 0.0
+			instance.rotation.y = yaw
+			model.radars[instance] = Vector2(yaw,0.0 if moored else SeaRadar.RPM[site[0]]*TAU/60.0)
 		if key.begins_with("@roof"):
 			model.roof_gear.append(instance)
 		if key in ["@wire","@rails"]:

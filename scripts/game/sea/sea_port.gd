@@ -1153,7 +1153,7 @@ func _anchor(at: Vector2) -> Vector3:
 			for part: MeshInstance3D in base.get_children():
 				t = SeaInspection.depth(part.mesh,part.global_transform,from,dir,t)
 		for part: Node in model.detailed.get_children():
-			if part is MeshInstance3D and part.mesh.resource_name in ["@scouts","@station","@equipment"]:
+			if part is MeshInstance3D and part.mesh.resource_name in ["@scouts","@station","@equipment","@search"]:
 				t = SeaInspection.depth(part.mesh,part.global_transform,from,dir,t)
 		t = SeaInspection.depth(model.art.parts["@tops"],model.transform,from,dir,t)
 		for site: Dictionary in s.layout.aa:

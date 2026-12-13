@@ -214,6 +214,33 @@ func test_fire_control_follows_the_battery_and_aircraft_keep_their_paint() -> vo
 	model.free()
 
 
+func test_search_antennas_scan_at_sea_and_wing_directors_follow_their_own_battery() -> void:
+	var ship := SeaPort.docked("iowa")
+	for moored: bool in [true,false]:
+		var model := SeaModel.new(ship,moored)
+		eq(model.directors.size(),6)
+		eq(model.radars.size(),3)
+		var wings := 0
+		for director: MeshInstance3D in model.directors:
+			if absf(director.position.x)<1.0:
+				continue
+			wings += 1
+			var mount := ship.spec.mounts[model.directors[director]]
+			eq(mount.mm,127)
+			check(mount.pos.x*director.position.x>0.0,"Train with the same side")
+		eq(wings,2)
+		var array := model.radars.keys()[0] as MeshInstance3D
+		model.animate(0,Transform3D.IDENTITY,0,25)
+		var start := array.basis
+		model.animate(0,Transform3D.IDENTITY,3,25)
+		eq(array.basis.is_equal_approx(start),moored)
+		model.repaint("service")
+		model.repaint(SeaPaint.STANDARD)
+		model.animate(0,Transform3D.IDENTITY,15,25)
+		check(array.basis.is_equal_approx(start),"Return to the same bearing after a full turn")
+		model.free()
+
+
 func test_action_stations_clear_the_catapult_but_keep_the_folded_reserve() -> void:
 	var port := SeaModel.new(SeaPort.docked("roma"),true,"service")
 	var battle := SeaModel.new(SeaPort.docked("roma"),false,"service")

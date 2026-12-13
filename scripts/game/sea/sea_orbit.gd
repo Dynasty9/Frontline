@@ -61,7 +61,21 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 			var site := "Foretop" if equipment.ends_with("_top") else ("Aft" if row[7] else "Forward")
 			var pos := Vector3(row[1],row[2]+row[5]+.36,row[3])
 			var yaw := -.686 if row[7] else -2.41
-			sights[site] = ["Fire control   ·   "+site,pos,Vector2(yaw,.27),maxf(13.5,row[4]*1.74)/s.length]
+			var width := maxf(10.8,row[4]*1.74)
+			if equipment=="mk37":
+				pos.y += .512
+				if absf(pos.x)>1.0:
+					yaw = signf(pos.x)*1.969
+					site = "Port" if pos.x<0 else "Starboard"
+				if s.role != SeaRegister.DD:
+					site = "Mk 37   /   "+site
+			if equipment=="annular_top":
+				pos.y += .972 if s.id=="roma" else 0.0
+				width = 21.46 if s.id=="roma" else 16.53
+			sights[site] = ["Fire control   ·   "+site,pos,Vector2(yaw,.27),width/s.length]
+		elif equipment in ["sk","sk-2","sc-2"] and (row.size()==7 or row[7]==0):
+			var pos := Vector3(row[1],row[2]+row[5]-.335,row[3])
+			sights["search"] = ["Air search   ·   "+equipment.to_upper(),pos,Vector2(-2.38,.137),maxf(8.6,row[6]*2.7)/s.length]
 		elif SeaScout.NAMES.has(equipment):
 			count += 1
 			var pos := Vector3(row[1],row[2]+row[5]*.37,row[3])

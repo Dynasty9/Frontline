@@ -564,9 +564,10 @@ static func _funnel(upper: SeaMesh, mesh: SeaMesh, stack: Array, steel: Color, s
 	for side: int in [-1,1]:
 		var base := center+Vector3(side*(w+.13),-depth,0)
 		var reach := minf(6.2,center.y*.32)
-		mesh.ladder(base-U*reach,base,Vector3.BACK*.22,steel)
+		var landing := base+Vector3.BACK*(2.36 if s.family=="South Dakota" else 0.0)
+		mesh.ladder(landing-U*reach,landing,Vector3.BACK*.22,steel)
 		for i: int in (3 if l>3 else 1):
-			var t := .86+0.41*i
+			var t := (3.07 if s.family=="South Dakota" else .86)+.41*i
 			var casing_x := w*sqrt(maxf(0.04,1.0-pow(maxf(0.0,t-maxf(l-w,0.0))/w,2)))
 			var elbow := base+Vector3(side*(casing_x-w+.042),0,t)
 			elbow.y = _rim(s,stack,elbow.z)-.28
@@ -587,7 +588,7 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 	var stern := Vector3.ZERO
 	# On ships with the main guns forward both masts can be abaft
 	# midships. Jackstaffs and ensign staffs don't carry these stays.
-	var split := maxf(2.5,s.bridge+.054*s.length)
+	var split := 10.5 if s.family=="South Dakota" else maxf(2.5,s.bridge+.054*s.length)
 	var yards: Array[Vector3] = []
 	var poles: Array[Vector3] = []
 	for bar: Array in plan.spars:
@@ -628,8 +629,10 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 	if stern.y<2.0: stern = high
 	if absf(stern.z-high.z)>5.0 and minf(stern.y,high.y)>.55*maxf(stern.y,high.y):
 		for j: int in 4:
-			var a := high-U*(.48+j*1.37)
-			var b := stern-U*(.5+j*.72)
+			# The upper span on these mainmasts clears a search aerial.
+			var tight := s.id in ["missouri","wisconsin"]
+			var a := _wire_pin(plan.spars,high,.48+j*1.37)
+			var b := _wire_pin(plan.spars,stern,.22+j*.239 if tight else .5+j*.72)
 			_cable(rails,a,b,0.24)
 	# Signal halyards hang in a fan from each yard to the nearest platform.
 	var rotating: bool = plan.gear.any(func(site: Array) -> bool: return site[0] in SeaDirector.TYPES)
@@ -674,6 +677,26 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 	# A frame at the hoist keeps the flag attached even on a sloped spar.
 	rails.rod(flag-U*2.45,flag+U*.11,.048,PIPE,7)
 	rails.post(flag,.12,.069,SeaColors.CANVAS,8)
+
+
+## Follow the rake of the mast, including a stepped or offset topmast.
+static func _wire_pin(spars: Array, peak: Vector3, drop: float) -> Vector3:
+	var aim := peak-U*drop
+	var pin := aim
+	var best := 6.25
+	for spar: Array in spars:
+		if spar[1]>aim.y or spar[4]<aim.y:
+			continue
+		var a := SeaLayout.vec(spar)
+		var b := Vector3(spar[3],spar[4],spar[5])
+		if b.y-a.y<=.86*a.distance_to(b):
+			continue
+		var spot := a.lerp(b,(aim.y-a.y)/(b.y-a.y))
+		var d := spot.distance_squared_to(aim)
+		if d<best:
+			pin = spot
+			best = d
+	return pin
 
 
 static func _cable(wire: SeaMesh, a: Vector3, b: Vector3, sag: float) -> void:

@@ -26,11 +26,15 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 		var part: String = row[0]
 		var scout := SeaScout.NAMES.has(part)
 		var trainable := part in SeaDirector.TYPES
-		if (part in LARGE or scout or trainable) != large or part=="capstan":
+		var radar := part in SeaRadar.RPM
+		if (part in LARGE or scout or trainable or radar) != large or part=="capstan":
 			continue
 		if part in ["radar","dish","horns"] and (s.year < 1939 or s.navy=="JP" and s.year<1943):
 			continue
 		var dims := Vector3(row[4],row[5],row[6])
+		if radar:
+			batch["@search/%d" % plan.gear.find(row)] = SeaRadar.new(part,dims)
+			continue
 		if trainable:
 			batch["@station/%d" % plan.gear.find(row)] = SeaDirector.new(part,dims,s)
 			continue
@@ -142,6 +146,14 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 				var depth := F*maxf(.093, dims.z*.55/steps)
 				g.face([mid-x-depth,mid+x-depth,mid+x+depth,mid-x+depth],PIPE,U)
 				g.rod(mid-x-depth,mid+x-depth,.022,STEEL,4)
+		"lookout":
+			g.rod(-y,y,r,STEEL,32,1,1,STEEL,3)
+			g.post(y-.025*U,.104,r*1.051,PIPE,32)
+			var port := SeaMesh.new()
+			_fittings(port,Vector3(.254,.327,.10),"pane")
+			for j: int in 12:
+				var ring := Basis(U,TAU*j/12)
+				g.stamp(port,Transform3D(ring,.341*y+ring*F*(r-.014)))
 		"pane":
 			# Raised drip edge, dark gasket and recessed glazing.
 			g.box(O,dims+Vector3(.114,.092,.02),PIPE,.029)
@@ -437,9 +449,7 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 		"davit","crane":
 			_crane(g,size,part=="crane",navy)
 		"dish","radar","horns":
-			if navy=="US" and part=="radar" and size.y>2.5 and size.z>2.1 and size.x<3.02:
-				_director_radar(g,size)
-			elif navy=="JP" and part=="horns":
+			if navy=="JP" and part=="horns":
 				_type22(g,size)
 			elif navy=="JP" and part=="radar" and size.y>4.5:
 				_type13(g,size)
@@ -599,36 +609,6 @@ static func _type13(g: SeaMesh, size: Vector3) -> void:
 			var reach := size.x*(.49 if side<0 else .421)*R
 			g.rod(q-reach,q+reach,.018,PIPE,6)
 			g.rod(q-.144*R,q+.144*R,.043,STEEL,7)
-
-
-static func _director_radar(g: SeaMesh, size: Vector3) -> void:
-	# On top of the US Mk 37 director the two curved reflectors
-	# sit clear of the roof on a light tripod.
-	var w := size.x*.46
-	var x := R*w
-	for side: int in [-1,1]:
-		var p := .67*side*x
-		for k: int in [-1,1]:
-			var foot := -.4*size.y*U+p+.62*k*F
-			g.rod(foot,p,.043,PIPE)
-			g.rod(foot,-p,.021,PIPE,5)
-		g.rod(p,p+.37*F,.043,STEEL)
-		g.rod(p,p+1.09*U,.041,PIPE)
-	for y: float in [.16,.95]:
-		for i: int in 7:
-			var v := float(i-3)/3
-			var p := U*(y+.34*v)+F*(.23+.325*v*v)
-			g.rod(p-x,p+x,.036 if absi(i-3)==3 else .013,STEEL,5)
-			if i==0:
-				continue
-			var delta := U*.1133 + F*.325*(v*v-pow(v-.3333,2))
-			for j: int in 13:
-				var end := p+x*float(j-6)/6.0
-				g.rod(end-delta,end,.016 if j%3 else .029,PIPE,5)
-		var feed := U*y+F
-		g.rod(feed-x,feed+x,.046,IRON)
-		for k: int in [-1,1]:
-			g.rod(feed+x*k,x*k+.244*F+U*y,.032,PIPE)
 
 
 static func _aerial(g: SeaMesh, dims: Vector3, shape: String) -> void:

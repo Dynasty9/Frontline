@@ -16,6 +16,7 @@ var outlets := PackedVector3Array()
 var detailed := Node3D.new()
 var roof_gear: Array[MeshInstance3D] = []
 var directors: Dictionary[MeshInstance3D,int] = {}
+var radars: Dictionary[MeshInstance3D,Vector2] = {}
 var bare := Node3D.new()
 var cutaway: Node3D
 var mask := 0
@@ -85,6 +86,9 @@ func repaint(key: String) -> void:
 		for part: MeshInstance3D in directors:
 			var p := part.position
 			Mats.set_inst(part,&"stowed",Vector4(p.x,p.y,p.z,s.mounts[directors[part]].rest))
+		for part: MeshInstance3D in radars:
+			var p := part.position
+			Mats.set_inst(part,&"stowed",Vector4(p.x,p.y,p.z,radars[part].x))
 
 
 func _ensign(parent: Node3D, peak: Transform3D, cell: int, h: float) -> MeshInstance3D:
@@ -128,6 +132,10 @@ func animate(dt: float, pose: Transform3D, time: float, distance: float) -> void
 	if close:
 		for station: MeshInstance3D in directors:
 			station.rotation.y = ship.train[directors[station]]
+		for antenna: MeshInstance3D in radars:
+			var sweep := radars[antenna]
+			if sweep.y > 0.0:
+				antenna.rotation.y = fposmod(sweep.x+ship.index*1.177-time*sweep.y,TAU)
 	for i: int in mount_nodes.size():
 		var m := spec.mounts[i]
 		var pivot := mount_nodes[i]

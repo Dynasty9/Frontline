@@ -3,7 +3,8 @@ extends SeaMesh
 ## A trainable station measured from the bearing. The transverse
 ## dimension is the optical baseline between objective centres.
 const TYPES := ["seetakt","seetakt_top","seetakt_dd","type98_top","type98","pagoda_top",
-	"director_top","type94","stereo","dd_optics","annular_top","telemetro","telemetro_top","collar"]
+	"director_top","type94","stereo","dd_optics","annular_top","telemetro","telemetro_top","collar",
+	"mk38_top","mk38","mk34","mk37","mk35","open_rf"]
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const R := Vector3.RIGHT
@@ -17,6 +18,15 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	var top := kind=="seetakt_top"
 	var axis := size.y*U
 	var radius := size.z*.5
+	if kind in ["mk38_top","mk38","mk34"]:
+		_spot(axis,radius,size.x*.5,kind=="mk34")
+		return
+	if kind=="mk37" or kind=="mk35":
+		_director_us(axis,radius,size.x*.5,kind=="mk35",s)
+		return
+	if kind=="open_rf":
+		_open_rf(axis,size.x*.5)
+		return
 	if kind=="coffa":
 		_coffa(size.x*.5,size.y)
 		return
@@ -113,6 +123,199 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	else:
 		box(roof+U*.06,Vector3(.89,.146,.64),STEEL,.11)
 	ladder(axis-F*(radius+.172),roof-F*(w+.16),.213*R)
+
+
+## The axial directors follow the forward or after turret. A wing
+## director follows the nearest five-inch mount on its own side.
+static func gun(s: SeaSpec, row: Array) -> int:
+	var i := 0 if row[7]==0 else s.main_count-1
+	if row[0]=="mk37" and absf(row[1])>1.0:
+		var station := Vector3(row[1],row[2],row[3])
+		var near := INF
+		for j: int in range(s.main_count,s.torpedo_start):
+			var m := s.mounts[j]
+			var d := m.pos.distance_squared_to(station)
+			if m.mm==127 and m.pos.x*station.x>0 and d<near:
+				near = d
+				i = j
+	return i
+
+
+## Mark 34 and Mark 38. The arms turn with the director shield.
+func _spot(axis: Vector3, r: float, reach: float, cruiser: bool) -> void:
+	var h := .74 if cruiser else .613
+	var sill := axis-U*h
+	var crown := axis+U*h
+	rod(-.049*U,sill,r*.817,STEEL,32)
+	post(sill-.087*U,.11,.934*r,DARK,32)
+	post(sill,.119,.975*r,PIPE,32,1.026)
+	rod(sill+.113*U,crown,r,STEEL,32,.986,1,Color.TRANSPARENT,3)
+	post(crown-.035*U,.062,r,PIPE,32,.981)
+	for side: int in [-1,1]:
+		var arm := side*R
+		var a := axis+arm*(r-.26)
+		var b := axis+arm*reach
+		var end := b+arm*.314
+		box((a+end)*.5,Vector3(a.distance_to(end),.81,.93),STEEL,.067)
+		for p: Vector3 in [a+.34*arm,end-.085*arm]:
+			box(p,Vector3(.067,.837,.961),PIPE,.023)
+		var glass := b+F*.466
+		_lens(glass,F,.164)
+		box(glass+.199*U,Vector3(.42,.048,.237),STEEL,.047)
+		rod(a+.514*U,end+.514*U,.02,IRON,6)
+		for j: int in 7:
+			var p := (a+.41*arm).lerp(end-arm*.03,j/6.0)
+			post(p+.397*U,.117,.024,PIPE)
+		var sight := axis+.526*arm+F*(r-.11)-.069*U
+		_lens(sight,F,.137)
+		box(sight+.146*U,Vector3(.32,.043,.52),STEEL,.062)
+		var coupling := crown+arm*1.474
+		for k: int in [-1,1]:
+			rod(coupling+.708*k*F-.168*U,coupling+1.03*U,.081,PIPE,9,.687)
+		rod(coupling+U,coupling+U+.142*arm,.19,STEEL,14,1,.84)
+	var hatch := axis-F*(r-.025)
+	box(hatch,Vector3(.57,.784,.085),IRON,.043)
+	box(hatch-.052*F,Vector3(.515,.726,.065),STEEL,.039)
+	rod(hatch-.14*F-.147*R,hatch-.14*F+.147*R,.021,PIPE,6)
+	_mk8(crown+U)
+
+
+## Mark 8 / FH polyrod array. Fourteen waveguides feed three
+## tapered dielectric elements each, a yard long.
+func _mk8(at: Vector3) -> void:
+	var back := at-.323*F
+	box(back,Vector3(2.945,.713,.642),PIPE,.089)
+	box(at,Vector3(2.923,.803,.122),STEEL,.05)
+	rod(back-1.605*R,back+1.605*R,.151,IRON,16)
+	for i: int in 14:
+		var p := at+(i-6.5)*.206*R
+		rod(p-.777*F+.37*U,p-.774*F-.379*U,.039,IRON,7)
+		for j: int in range(-1,2):
+			var q := p+.232*j*U
+			rod(q+.035*F,q+.223*F,.097,IRON,9,.848)
+			rod(q+.212*F,q+1.126*F,.044,Color("aaa391"),8,.373)
+	for side: int in [-1,1]:
+		var end := back+side*1.441*R
+		rod(end-.527*U,end+.529*U,.054,STEEL,8)
+		rod(end-.49*U,end+F*.457-.261*U,.04,PIPE,7)
+
+
+func _lens(p: Vector3, ray: Vector3, r: float) -> void:
+	rod(p-ray*.073,p+ray*.117,r,PIPE,14,1.05,1,SeaColors.HOLE)
+	rod(p+ray*.118,p+ray*.123,r*.778,SeaColors.GLASS,14,1,1,SeaColors.GLASS,8)
+
+
+func _director_us(axis: Vector3, r: float, reach: float, prewar: bool, s: SeaSpec) -> void:
+	var sill := axis-.835*U
+	var w := 1.039*r
+	var shoulder := axis+.08*U
+	var roof := axis+.952*U
+	post(-.054*U,sill.y+.04,.845*r,PIPE,26)
+	post(sill-.078*U,.163,.894*r,DARK,28)
+	block(sill,Vector3(w*2,.933,r*2.14),STEEL,.526)
+	block(shoulder,Vector3(w*2,.882,r*2.14),STEEL,.526,.771)
+	for side: int in [-1,1]:
+		var arm := side*R
+		var a := axis+w*arm-.437*F
+		var b := axis+reach*arm-.437*F
+		rod(a-.196*arm,a+.06*arm,.43,PIPE,18,1,1.118)
+		rod(a,b,.241,STEEL,16,.864)
+		for t: float in [.19,.63]:
+			rod(a.lerp(b,t),a.lerp(b,t)+.054*arm,.258,IRON,14)
+		rod(b-.236*arm,b+.179*arm,.261,STEEL,16,.884)
+		_lens(b+.239*F,F,.154)
+		# Trainer and pointer's telescope shutters on the sloping face.
+		var eye := shoulder+.285*U+F*r+arm*.373
+		box(eye,Vector3(.476,.341,.187),IRON,.042)
+		_lens(eye+.086*F,F,.124)
+		box(eye+.195*U+.032*F,Vector3(.536,.061,.446),STEEL,.05)
+		var store := axis+arm*(w-.037)+.443*F
+		box(store-.144*U,Vector3(.264,.839,.526),STEEL,.069)
+		for i: int in 5:
+			box(store+arm*.146-U*(.081*i),Vector3(.027,.046,.412),PIPE)
+		rod(store-.531*U,store-.88*U,.052,IRON,8)
+		var sight := roof+arm*w*.46+.69*F
+		post(sight-.294*U,.561,.326,STEEL,18)
+		post(sight+.267*U,.047,.291,DARK,18)
+		for k: int in [-1,1]:
+			var optic := sight+arm*k*.091+.335*U
+			rod(optic-.158*F,optic+.278*F,.052,IRON,8,1.243,1,SeaColors.GLASS)
+		ladder(sill-F*(1.07*r+.109)+arm*.669,roof-F*(.906*r+.092)+arm*.669,.165*R)
+	if not prewar:
+		var late := s.id in ["gearing","laffey","kidd","baltimore","massachusetts","alabama","missouri","wisconsin"]
+		_fd(roof-.394*F,late)
+
+
+## Mark 4 and Mark 12 dual parabolic cylinders. Mark 12 carries
+## a third, smaller feed in front and a Mark 22 height finder beside it.
+func _fd(root: Vector3, late: bool) -> void:
+	var mid := root+U*1.39
+	var w := .629 if late else 1.035
+	var h := .314 if late else .463
+	post(root,.569,.348,STEEL,14,.798)
+	for s: int in [-1,1]:
+		var ear := mid-.164*F+s*(w+.064)*R
+		rod(root+.356*U,ear,.068,PIPE,8)
+		rod(root+s*w*.8*R-.517*F,ear,.051,STEEL,7)
+		rod(ear-.117*R,ear+.117*R,.131,IRON,14)
+	rod(mid-(w+.151)*R-.164*F,mid+(w+.151)*R-.164*F,.066,PIPE,8)
+	for k: int in [-1,1]:
+		_reflector(mid+U*k*h,w,h,8 if late else 4)
+	if late:
+		_reflector(mid+.591*F,.306,.299,2)
+		var height := mid+R*(w+.411)
+		rod(mid-.164*F,height-.264*F,.044,IRON,7)
+		hoop(height,R*.229,U*.913,.021,IRON,24)
+		for j: int in range(-8,9):
+			var d := j/9.0
+			var p := height+U*d*.913
+			var width := .225*sqrt(1.0-d*d)*R
+			var bend := p-.258*F*(1-d*d)
+			rod(p-width,bend,.017,PIPE,5)
+			rod(p+width,bend,.017,PIPE,5)
+		for side: int in [-1,1]:
+			rod(height+side*.763*U,height+F*.512,.024,PIPE,6)
+		rod(height+.518*F,height+.354*F,.038,IRON,7,2.3)
+
+
+func _reflector(at: Vector3, w: float, h: float, feeds: int) -> void:
+	var span := R*w
+	var last := Vector3.ZERO
+	for j: int in range(-4,5):
+		var t := j*.25
+		var p := at+(U*t+F*(.61*t*t-.215))*h
+		rod(p-span,p+span,.023 if absi(j)==4 else .008,PIPE,5)
+		if j>-4:
+			for i: int in 15:
+				var shift := span*(float(i)/7-1.0)
+				rod(last+shift,p+shift,.021 if i%7==0 else .007,IRON,5)
+		last = p
+	var feed := at+h*1.24*F
+	rod(feed-span,feed+span,.031,IRON,7)
+	for i: int in feeds:
+		var joint := feed+span*(float(2*i+1)/feeds-1)
+		rod(joint,joint+.071*F,.021,IRON,6)
+		rod(joint+.071*F-.726*span/feeds,joint+.071*F+.726*span/feeds,.014,STEEL,5)
+	for side: int in [-1,1]:
+		rod(at+side*span,feed+side*span,.025,PIPE,7)
+
+
+func _open_rf(axis: Vector3, reach: float) -> void:
+	post(-.05*U,.165,.612,IRON,18)
+	rod(.08*U,axis,.427,STEEL,19,.44)
+	box(axis,Vector3(.716,.637,.743),STEEL,.1)
+	for k: int in [-1,1]:
+		var arm := k*R
+		var end := axis+arm*reach
+		rod(axis,end,.205,STEEL,18,.756)
+		rod(end-.23*arm,end+.207*arm,.217,PIPE,18)
+		_lens(end+.21*F,F,.128)
+		for t: float in [.22,.48,.75]:
+			rod(axis.lerp(end,t),axis.lerp(end,t)+.064*arm,.208,IRON,12)
+		var eye := axis+.099*arm
+		rod(eye-.314*F,eye-.562*F,.057,DARK,10)
+		rod(axis-.491*U,end-.255*arm-.136*U,.034,PIPE,7)
+		hoop(axis+.407*arm-.314*U,.169*U,.169*F,.02,IRON,14)
 
 
 ## The two annular hoods train below the fixed upper lookout.
