@@ -10,7 +10,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	for frame in 60:
 		assert(not man._prepare_prone(1.0 / 60.0))
-		man._prone_check_t = 0.0
+		man.body.prone_check_t = 0.0
 	assert(man.position == Vector3.ZERO and man._prone_back_goal == Vector3.INF, "Backstep entered an obstructed retreat path")
 	rear.position.x = 8.0
 	await get_tree().physics_frame
@@ -28,7 +28,7 @@ func _ready() -> void:
 	man.cover_h = 1.0
 	for frame in 30:
 		man._prepare_prone(1.0 / 60.0)
-		man._prone_check_t = 0.0
+		man.body.prone_check_t = 0.0
 	assert(man.position.z > 0.0 and man._prone_back_goal != Vector3.INF, "Open retreat did not begin")
 	assert(man.at_cover and man.cover_n == Vector3.FORWARD and man.cover_h == 1.0 and man.cover_pos == man._prone_back_goal, "Backstep discarded the protective barrier")
 	man._clear_task()
