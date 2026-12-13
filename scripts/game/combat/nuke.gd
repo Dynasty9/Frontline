@@ -106,7 +106,7 @@ func _hit_men(p: Vector3) -> void:
 			var shelter := 1.0
 			if world.terrain.in_trench(s.position):
 				shelter = 0.3
-			elif not world.combat.ray(p + Vector3(0, 6.0, 0), c).is_empty():
+			elif world.combat.line_blocked(p + Vector3(0, 6.0, 0), c):
 				shelter = 0.45
 			s.take_damage(dmg * shelter * world.terrain.blast_mul(s.position), null, away, "explosion")
 			if s.life == Soldier.Life.ALIVE and shelter >= 1.0:

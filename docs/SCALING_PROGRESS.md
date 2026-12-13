@@ -739,6 +739,21 @@ Tried and dropped: telling each squad near a firer of him once rather than once
 for each of its men standing together (`fire_bullet`'s reveal). The reveal
 pass cost 0.58-0.72 ms a tick before and 0.61-0.67 after: nothing measurable.
 
+## Smoke clouds copied into flat lists (12 December 2026)
+
+Every sight line in a fight asks whether smoke closes it: about 340 lines a
+tick in the combat stress battle, most of them through one of a dozen smoke
+screens and a handful of burning houses. Each one read every smoke round's
+place and cloud size off the round itself. `Combat.smoke_blocks` now reads
+them from two flat lists (cloud middles and radii) that it copies out the first
+time a line is asked about after a cloud changed: a round's cloud growing or
+thinning (its `smoke_r` setter tells Combat), a round coming or going, the
+fires' smoke being redrawn, or a new tick. Fights match main tick for tick.
+
+| combat, 480 men (nested, 3 runs each) | main | this |
+| --- | --- | --- |
+| `scan LOS` | 2.66 / 2.66 / 2.65 ms | 2.28 / 2.17 / 2.22 ms |
+
 ## Ground concealment for the contact list in one pass, and a dry-ground check first (12 December 2026)
 
 `_rebuild_uhash` called `terrain.concealment(pos)` for every living man every

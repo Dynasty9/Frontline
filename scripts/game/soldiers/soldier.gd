@@ -233,6 +233,11 @@ var _prone_settle := 0.0
 var _prone_retry := 0.0
 static var _prone_step_shape: CapsuleShape3D
 var _prone_step_query: PhysicsShapeQueryParameters3D
+# The physics fills these in place for every man's prone checks (they are only
+# asked "anything there?" and "how far does it get?"), rather than each check
+# handing back a new array.
+static var _prone_overlap := PhysicsIntersectShapeResult3D.new()
+static var _prone_sweep := PhysicsCastMotionResult3D.new()
 var motion_velocity := Vector3.ZERO
 var _death_velocity := Vector3.ZERO
 var _supp_t := -99.0  # last near miss: heads stay down a moment after the cracks stop
@@ -336,6 +341,7 @@ var _down_i := 0
 var _down_t := 0.0
 var _pit_aim := Vector3.INF
 var _pit_kind := "he"
+var _pit_fm: Array = []  # the fire mission the round being laid belongs to (Combat.fire_mortar)
 var _pit_delay := 5.0
 var _mount_target: Vehicle
 var _mount_scan_t := 0.0
@@ -1017,7 +1023,8 @@ func _room_for_prone() -> bool:
 func _prone_clear_at(at: Vector3) -> bool:
 	_prone_query.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.1))
 	_prone_query.transform.origin += at - global_position
-	return get_world_3d().direct_space_state.intersect_shape(_prone_query, 1).is_empty()
+	_prone_overlap.max_intersections = 1
+	return not get_world_3d().direct_space_state.intersect_shape_into(_prone_query, _prone_overlap)
 
 
 func _cancel_prone_backstep() -> void:
@@ -1040,8 +1047,10 @@ func _prone_step_clear(to: Vector3) -> bool:
 	_prone_step_query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.7)
 	_prone_step_query.motion = to - global_position
 	var space := get_world_3d().direct_space_state
-	if not space.intersect_shape(_prone_step_query, 1).is_empty(): return false
-	return space.cast_motion(_prone_step_query)[0] >= 1.0
+	_prone_overlap.max_intersections = 1
+	if space.intersect_shape_into(_prone_step_query, _prone_overlap): return false
+	space.cast_motion_into(_prone_step_query, _prone_sweep)
+	return _prone_sweep.safe_fraction >= 1.0
 
 
 ## Take a short backward step before lying down; never teleport out of cover.
@@ -1814,7 +1823,7 @@ func _barrier_ahead(dir: Vector3) -> bool:
 	if world.time > _bar_t:
 		_bar_t = world.time + 0.2
 		var a := position + Vector3(0, 0.45, 0)
-		_bar = not world.combat.ray(a, a + dir * 0.9).is_empty()
+		_bar = world.combat.line_blocked(a, a + dir * 0.9)
 	return _bar
 
 
@@ -2390,7 +2399,7 @@ func _action_done() -> void:
 				else:
 					world.combat.fire_rocket(self, t)
 		"mortar":
-			world.combat.fire_mortar(self, position + Vector3(0, 1.0, 0), act_data.pos, String(act_data.kind))
+			world.combat.fire_mortar(self, position + Vector3(0, 1.0, 0), act_data.pos, String(act_data.kind), "mortar", act_data.get("fm", []) as Array)
 		"launch_drone":
 			var t2: Entity = act_data.get("target")
 			if t2 and not t2.gone:
@@ -3335,6 +3344,7 @@ func _man_tick(dt: float) -> void:
 				match st.skind:
 					StructureKind.MORTAR_PIT:
 						say("On the mortar!", true)
+						rotation.y = st.yaw  # (he takes the tube as it stands, laid on the pit's front)
 					StructureKind.AT_POST:
 						say("AT post manned!", true)
 					_:
@@ -3469,14 +3479,18 @@ func _mortar_pit_tick(dt: float, st: Structure) -> void:
 	posture = Post.CROUCH
 	act = Act.LAUNCH if world.time - last_shot_t < 0.7 else Act.IDLE
 	if world.time < mortar_cd:
+		if _pit_aim == Vector3.INF and st.fire_queue.is_empty():
+			_face(st.front_dir(), dt, 3.0)  # (between missions the tube is laid back on the pit's front)
 		return
 	if _pit_aim == Vector3.INF:
 		_pit_kind = "he"
 		_pit_delay = 2.2 if not st.fire_queue.is_empty() else 5.0
+		_pit_fm = []
 		if not st.fire_queue.is_empty():
 			var fm: Array = st.fire_queue.pop_front()
 			_pit_aim = fm[0]
 			_pit_kind = fm[1]
+			_pit_fm = fm.slice(2)
 		else:
 			_pit_aim = world.rules.mortar_target(team, st.position, 30.0, 160.0)
 		if _pit_aim == Vector3.INF:
@@ -3490,7 +3504,7 @@ func _mortar_pit_tick(dt: float, st: Structure) -> void:
 	# (the second star shell waits till the first is well alight: one burns as the next comes)
 	mortar_cd = world.time + (ILLUM_GAP if _pit_kind == "illum" and _next_illum(st.fire_queue) else _pit_delay)
 	last_shot_t = world.time
-	world.combat.fire_mortar(self, st.position + Vector3(0, 1.0, 0), _pit_aim, _pit_kind)
+	world.combat.fire_mortar(self, st.position + Vector3(0, 1.0, 0), _pit_aim, _pit_kind, "pit", _pit_fm)
 	_pit_aim = Vector3.INF
 
 
@@ -3540,12 +3554,14 @@ func _try_mortar() -> bool:
 		return false
 	var tp := Vector3.INF
 	var kind := "he"
+	var mission: Array = []
 	if not squad.fire_queue.is_empty():
 		var fm: Array = squad.fire_queue.pop_front()
 		tp = fm[0]
 		kind = fm[1]
+		mission = fm.slice(2)
 		var d := Defs.flat(tp - position).length()
-		if d < 25.0 or d > 140.0:
+		if not FireMission.in_range("mortar", d):
 			squad.fire_queue.clear()
 			say("Target's out of range!", true)
 			return false
@@ -3558,7 +3574,7 @@ func _try_mortar() -> bool:
 			return false
 	mortar_rounds -= 1
 	mortar_cd = world.time + (ILLUM_GAP if kind == "illum" and _next_illum(squad.fire_queue) else 3.5)
-	_begin_action("mortar", 1.0, {"pos": tp, "kind": kind})
+	_begin_action("mortar", 1.0, {"pos": tp, "kind": kind, "fm": mission})
 	if world.rng.randf() < 0.4:
 		say(_pick(Barks.MORTAR))
 	return true
