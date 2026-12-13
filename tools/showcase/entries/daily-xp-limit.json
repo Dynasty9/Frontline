@@ -1,0 +1,10 @@
+{
+  "entry": "changelog/unreleased/daily-xp-limit.md",
+  "summary": "A player earns at most 4,500 XP in any 24 hours; the end screen says when the limit cut a battle's XP.",
+  "medium": "text",
+  "stage": "text",
+  "rationale": "A rule on the accounts database plus one line of words on the end screen: nothing moves or looks different enough to film, so the entry explains the limit in words.",
+  "source_ref": "HEAD",
+  "sources": [],
+  "output": null
+}

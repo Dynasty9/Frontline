@@ -2003,8 +2003,18 @@ func _holding_fire() -> bool:
 	if at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN) and not peek_up and peek_t > soon:
 		return true
 	return target == null and forced_target == null and vis_targets.is_empty() and cf_until <= world.time \
-		and (squad == null or squad.cover_fire_until <= world.time) \
+		and (squad == null or squad.cover_fire_until <= world.time or not _cover_fire_in_reach()) \
 		and gun_override.is_empty() and utype not in _MG_TYPES
+
+
+## His squad's covering fire is on a spot his weapon reaches (the test
+## _weapon_tick_work makes before he aims at it). Out of reach he won't fire
+## at it, so it doesn't keep him on every tick: in a big fight most of the
+## men of a squad laying covering fire are down behind cover, too far off to
+## join in.
+func _cover_fire_in_reach() -> bool:
+	var w := cur_weapon()
+	return not w.is_empty() and Defs.flat(squad.cover_fire_pos - position).length() < float(w.range) * 1.1
 
 
 func _is_quiet() -> bool:
