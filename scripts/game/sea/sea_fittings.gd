@@ -38,10 +38,9 @@ static func breakwater(s: SeaSpec) -> float:
 static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionary) -> void:
 	var hull := SeaMesh.new()
 	var fittings := SeaMesh.new()
-	var wire := SeaMesh.new()
 	parts["@hull"] = hull
 	parts["@forecastle"] = fittings
-	parts["@wire"] = wire
+	parts["@wire"] = SeaMesh.new()
 	var paint := Color(SeaColors.HULL[s.navy])
 	var steel := paint.lightened(0.12)
 	var planks := deck_paint(s)
@@ -82,6 +81,12 @@ static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionar
 		else:
 			hull.face(p.v,paint,p.normal,1)
 	_fair(hull,shape)
+
+
+static func foundations(s: SeaSpec, shape: SeaArmor, parts: Dictionary) -> void:
+	var hull: SeaMesh = parts["@hull"]
+	var fittings: SeaMesh = parts["@forecastle"]
+	var steel := Color(SeaColors.HULL[s.navy]).lightened(0.12)
 	for m: SeaSpec.Mount in s.mounts:
 		if m.hidden:
 			continue
@@ -145,7 +150,6 @@ static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionar
 		if site.n > 1 and site.mm >= 25 and site.mm <= 76:
 			var aft := Vector3.BACK.rotated(U,deg_to_rad(site.yaw))
 			fittings.block(p+aft*radius*.78,Vector3(.54,.49,.36),PIPE,.03,1,STEEL)
-	_forecastle(s,shape,fittings,wire,plan)
 
 
 ## Fair the reflections across adjacent shell plates. Keep the stem,
@@ -267,7 +271,9 @@ static func _recess(id: String, p: SeaArmor.Plate, v: Vector3) -> Vector3:
 	return v
 
 
-static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMesh, plan: Dictionary) -> void:
+static func forecastle(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionary) -> void:
+	var gear: SeaMesh = parts["@forecastle"]
+	var rails: SeaMesh = parts["@wire"]
 	var stem := shape.extents.position.z
 	var length_m := shape.extents.size.z
 	var windlass := 0.118 if s.role == SeaRegister.BB else 0.097

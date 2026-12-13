@@ -19,6 +19,7 @@ class Preview:
 	var batches: Array[Dictionary] = []
 	var tasks := -1
 	var lane_next := LANES
+	var hull_step := 0
 	var finish: String
 
 	func _init(spec: SeaSpec, preferred := SeaPaint.STANDARD, dock := false) -> void:
@@ -41,16 +42,31 @@ class Preview:
 		if not OS.has_feature("nothreads"):
 			tasks = WorkerThreadPool.add_group_task(_draw.bind(spec,dock),LANES,LANES,true,"Build warship")
 		else:
+			batches[0] = {}
 			lane_next = 0
+
+	## These stages depend on the same armor and must finish in order.
+	## A worker runs them together. A single-threaded build can yield between them.
+	func _hull(spec: SeaSpec, batch: Dictionary) -> bool:
+		match hull_step:
+			0:
+				if not armor:
+					armor = SeaArmor.new(spec)
+			1: SeaFittings.skin(spec,armor,art.plan,batch)
+			2: SeaFittings.foundations(spec,armor,batch)
+			3: SeaFittings.forecastle(spec,armor,art.plan,batch)
+			4:
+				SeaOrdnance.battery(spec,armor,art.parts,batch)
+				return true
+		hull_step += 1
+		return false
 
 	func _draw(lane: int, spec: SeaSpec, dock := false) -> void:
 		var batch := {}
 		match lane:
 			0:
-				if not armor:
-					armor = SeaArmor.new(spec)
-				SeaFittings.skin(spec,armor,art.plan,batch)
-				SeaOrdnance.battery(spec,armor,art.parts,batch)
+				while not _hull(spec,batch):
+					pass
 			1:
 				SeaFittings.tops(spec,art.plan,batch)
 			2,3:
@@ -79,15 +95,21 @@ class Preview:
 		join()
 		if not wanted:
 			return true
-		if lane_next < LANES:
-			# A single-threaded browser can draw one batch per frame and
-			# cancel between batches, including while assembling a fleet.
-			_draw(lane_next,SeaSpec.of(id))
-			lane_next += 1
-			return false
+		# Leave room to draw and orbit the current hull between construction
+		# stages. With workers, only the shorter mesh uploads run here.
+		var until := Time.get_ticks_usec() + (8500 if OS.has_feature("nothreads") else 5500)
+		while lane_next < LANES:
+			var spec := SeaSpec.of(id)
+			if lane_next==0:
+				if _hull(spec,batches[0]):
+					lane_next = 1
+			else:
+				_draw(lane_next,spec)
+				lane_next += 1
+			if Time.get_ticks_usec() >= until:
+				return false
 		if equip and not SeaSpec.of(id).armor:
 			SeaSpec.of(id).armor = armor
-		var until := Time.get_ticks_usec()+5500
 		while not batches.is_empty():
 			var batch: Dictionary = batches.back()
 			for key: String in batch.keys():
