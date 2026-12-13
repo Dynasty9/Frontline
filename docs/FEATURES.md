@@ -235,7 +235,9 @@ run and save the screen or a picture (listed with the other screenshot flags in 
     before the end half as much. A battle under two minutes earns nothing. Watching a battle (or a test
     scenario) doesn't count. There's no game server to referee (players host), so each game reports its own
     battle, but the matchmaker times it on its own clock, from the battle getting under way to its end: a
-    modified game can't claim more time than really passed. Players can't write their XP to the database
+    modified game can't claim more time than really passed. Time isn't play, so a player earns at most 4,500 XP in
+    any 24 hours (five hours of straight victories): a script that opens and closes battles all day earns no more
+    than the keenest player. Players can't write their XP to the database
     directly; it changes only through functions that act on the caller's own row (`supabase/migrations/`).
   - **Insignia.** 160 of them, all drawn as SVG by the game from short descriptions: ten starter patches every
     account has (the branches: infantry, armour, artillery...), a patch for each rank (subdued training patches

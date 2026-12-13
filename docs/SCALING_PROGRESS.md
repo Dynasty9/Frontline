@@ -798,3 +798,98 @@ Fingerprints of attack, breach, tank, tactics and a 160-man stress fight match
 `main`. Timed with both checkouts outside the project (480 + 20, 2 km, seed 3,
 15 s): spatial hash 1.60 -> 1.44 ms idle (3 pairs) and 1.24 -> 1.10 ms in
 combat (2 pairs); soldiers 10.40 -> 10.08 ms idle, faster in every pair.
+
+## The world's "who is near here" lookups ask a native grid (13 December 2026)
+
+With the native library, `World._rebuild_uhash` no longer fills `_uhash` (a
+dictionary of arrays of units, read cell by cell in GDScript). In the same
+pass that gathers the perception index's contacts it lays out flat arrays of
+where every soldier (not hidden) and vehicle stands, their sides and which
+are soldiers, and hands them to `UnitGrid` (native/src/unit_grid.rs), which
+sorts them into cells in place. `units_near`, `soldiers_near`,
+`enemy_squads_near` and `soldiers_by_line` ask it which units may be in
+reach: the units in the same cells the world's own lookup went through, in
+the same order, less the soldiers who stood more than 3 m (`GRID_SLACK`)
+farther off than asked when the grid was built. The world then measures
+each from where it is now, as before, so the answers are the same (a man
+would have to cover more than 3 m inside one tick to be missed). Without
+the native library nothing changes.
+
+| combat, 480 men, Godot 4.8 | main | this |
+| --- | --- | --- |
+| lookups (`units_near`, `soldiers_near`, `enemy_squads_near`, `soldiers_by_line`, nested, 3 runs) | 1.69 / 1.67 / 1.68 ms | 1.08 / 1.05 / 0.96 ms |
+| spatial hash (same runs) | 1.45 / 1.46 / 1.46 ms | 1.34 / 1.33 / 1.26 ms |
+
+Fights are unchanged (the same fingerprints over five seeded fights). This
+is the first step to keeping where every unit is in flat arrays the native
+code reads directly; then the lookups need not go back to GDScript to
+measure.
+
+## Settled men skip their whole tick when their fight tick is skipped (13 December 2026)
+
+A man at a halt with nothing to shoot already skips his fight tick on
+alternate ticks (every sixth when quiet), but the rest of his tick still ran
+every tick: deep water, fatigue, posture checks and his flags.
+`Soldier._settled_tick` now asks first. A man alive, on no task, with nothing
+on his hands and not due to think, whose fight tick is skipped this tick,
+only runs his timers down and gets his breath back (as `_fatigue_tick` would:
+he's at a halt and his posture holds); everything else waits for his next
+full tick. His fight ticks come on the same ticks, on the same time, as
+before (tests/unit/settled_men.gd).
+
+| combat, 480 men, Godot 4.8, timers off | before | this |
+| --- | --- | --- |
+| men a tick running their full tick (profiled, seed 3) | 472 | 401 |
+| the same, with covering fire out of reach no longer keeping men on every tick | 472 | 325 |
+| total, with that change too, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 | 30.8 ms | 29.9 ms (faster on every seed) |
+
+On its own it is within run-to-run noise (28.4 -> 27.8 ms over seeds 3, 5 and
+7, two runs each): fewer men qualify until covering fire out of reach stops
+keeping them on every tick. A settled man's flags and posture checks catch
+up a tick later, so the stress fight changes slightly; the attack, breach,
+tank and tactics fingerprints match `main`.
+
+## Squad morale counts friends from its own team's squads (13 December 2026)
+
+Twice a second each squad's morale counts the friendly squads about it
+(`SquadBrain._friends_near`, 45 m). It went over every squad in the world, both
+teams (about 90 in the combat stress battle), and for each friendly one looked
+at its men before its distance. The world now keeps each team's squads in a
+list (built again when a squad comes or goes), a squad whose middle is already
+worked out this tick is passed over on distance before its men are looked at,
+and since morale only asks for none or up to three, the count stops at three.
+A squad whose middle isn't worked out yet still gets it worked out, as before,
+since the first one in a tick is kept for the rest of it. Fights are unchanged
+(the same fingerprints over five seeded fights).
+
+| combat, 480 men | before | after |
+| --- | --- | --- |
+| `_friends_near` (nested, 3 runs) | 0.74 / 0.72 / 0.70 ms | 0.43 / 0.40 / 0.42 ms |
+| squad morale (same runs) | 0.93 / 0.90 / 0.88 ms | 0.62 / 0.58 / 0.60 ms |
+
+Timed on the code just before the Godot 4.8 physics queries (#785), which
+don't touch this path; `squad_brain.gd` and the world's squad list are the
+same on main.
+
+## Covering fire out of a man's reach no longer keeps him on every tick (13 December 2026)
+
+A man at a halt with nothing to shoot runs his fight tick every second tick
+(`Soldier._holding_fire`), but his squad's covering fire kept him on every
+tick, whether or not it was on a spot he could reach. In a big fight most
+men of a squad laying covering fire are down behind cover too far off to
+join in: in the 480-man combat stress fight about 94 men a tick were on
+every tick for that reason alone. `_weapon_tick_work` only aims at covering
+fire within 1.1 times his weapon's range, so `_cover_fire_in_reach` makes the
+same test and, out of reach, the covering fire no longer counts.
+
+| combat, 480 men, Godot 4.8, timers off | main | this |
+| --- | --- | --- |
+| fight ticks a tick (profiled, seed 3) | 381 | 303 |
+| total, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 | 30.2 ms | 29.8 ms |
+
+The timings per seed go both ways, because the fights differ; the fewer
+fight ticks don't. Such a man now comes up, turns or settles a tick later
+at most, so fights change slightly: over 12 seeded stress fights the
+averages are close (shots 2392 / 3206 -> 2302 / 3228, hits 104 / 91 ->
+108 / 86, killed 32.1 -> 31.2, downed 35.2 -> 36.4, routs 5.2 -> 5.4), and
+5 of 6 seeded attacks are unchanged. tests/unit/holding_fire.gd checks it.

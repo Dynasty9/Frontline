@@ -203,6 +203,41 @@ static func _inside(g: Vector2, aspect: float, centre: Vector2) -> bool:
 	return absf(g.x - centre.x) < aspect * 0.5 - EDGE and absf(g.y - centre.y) < 0.5 - EDGE
 
 
+## Inside the screen and clear of every mark already placed: somewhere a new
+## mark may go.
+static func _fits(g: Vector2, aspect: float, centre: Vector2, taken: Array) -> bool:
+	return _inside(g, aspect, centre) and _clear(g, taken)
+
+
+## A spot height's mark from _summit's [summit, level].
+static func _spot_mark(id: int, s: Array) -> Array:
+	return [id, true, s[0], 0.0, roundi(s[1]), str(metres(s[1]))]
+
+
+## A contour figure's mark from _on_contour's [spot, angle] on level k.
+static func _figure_mark(id: int, c: Array, k: int) -> Array:
+	return [id, false, c[0], c[1], k, str(DATUM + k * INTERVAL)]
+
+
+## The ground's level on a grid of samples STEP apart covering the screen.
+class _Samples:
+	var cols: int
+	var rows: int
+	var x0: float
+	var y0: float
+	var lv := PackedFloat32Array()
+
+	func _init(t: float, aspect: float, centre: Vector2) -> void:
+		cols = int(ceil(aspect / STEP)) + 1
+		rows = int(ceil(1.0 / STEP)) + 1
+		x0 = centre.x - float(cols - 1) * STEP * 0.5
+		y0 = centre.y - float(rows - 1) * STEP * 0.5
+		lv.resize(cols * rows)
+		for r in rows:
+			for c in cols:
+				lv[r * cols + c] = TopoSurvey.level(Vector2(x0 + c * STEP, y0 + r * STEP), t)
+
+
 ## One survey at clock t over a screen of that aspect, the view's centre at
 ## `centre` on the sheet. The marks already on the map ([id, spot, ground
 ## position, level]) are carried along if they're still on it, and new ones
@@ -213,102 +248,116 @@ static func survey(t: float, aspect: float, centre: Vector2, old: Array) -> Arra
 		_grad.clear()
 	var out: Array = []
 	var taken: Array = []
-	# what's already lettered, moved with the ground
+	_carry(old, t, aspect, centre, out, taken)
+	var grid := _Samples.new(t, aspect, centre)
+	# the contours come before the spot heights, as on a printed sheet, where
+	# the contours carry most of the figures
+	_add_figures(grid, t, aspect, centre, out, taken)
+	_add_spots(grid, t, aspect, centre, out, taken)
+	return out
+
+
+## What's already lettered, moved with the ground: kept where it still fits.
+static func _carry(old: Array, t: float, aspect: float, centre: Vector2, out: Array, taken: Array) -> void:
 	for o: Variant in old:
 		var id: int = o[0]
 		var at: Vector2 = o[2]
 		if o[1]:
 			var s := _summit(at, level(at, t), t, 0.01)
-			if not s.is_empty() and _inside(s[0], aspect, centre) and _clear(s[0], taken):
-				out.append([id, true, s[0], 0.0, roundi(s[1]), str(metres(s[1]))])
+			if not s.is_empty() and _fits(s[0], aspect, centre, taken):
+				out.append(_spot_mark(id, s))
 				taken.append(s[0])
 		else:
 			var k: int = o[3]
 			var c := _on_contour(at, k, t)
-			if not c.is_empty() and _inside(c[0], aspect, centre) and _clear(c[0], taken) and (c[0] as Vector2).distance_to(at) < 0.03:
-				out.append([id, false, c[0], c[1], k, str(DATUM + k * INTERVAL)])
+			if not c.is_empty() and _fits(c[0], aspect, centre, taken) and (c[0] as Vector2).distance_to(at) < 0.03:
+				out.append(_figure_mark(id, c, k))
 				taken.append(c[0])
-	# sample the ground
-	var cols := int(ceil(aspect / STEP)) + 1
-	var rows := int(ceil(1.0 / STEP)) + 1
-	var x0 := centre.x - float(cols - 1) * STEP * 0.5
-	var y0 := centre.y - float(rows - 1) * STEP * 0.5
-	var lv := PackedFloat32Array()
-	lv.resize(cols * rows)
-	for r in rows:
-		for c in cols:
-			lv[r * cols + c] = level(Vector2(x0 + c * STEP, y0 + r * STEP), t)
+
+
+## Index contours (every fifth level) crossing between neighbouring samples,
+## lettered best first where the slope is even, up to FIGS in all and
+## PER_LEVEL on any one line.
+static func _add_figures(grid: _Samples, t: float, aspect: float, centre: Vector2, out: Array, taken: Array) -> void:
 	var figs := 0
-	var spots := 0
 	var on_level := {}
+	for m: Variant in out:
+		if not m[1]:
+			figs += 1
+			on_level[m[4]] = int(on_level.get(m[4], 0)) + 1
+	if figs >= FIGS:
+		return
+	var cols := grid.cols
+	var lv := grid.lv
+	var cand: Array = []
+	for r in grid.rows:
+		for c in cols:
+			var a := lv[r * cols + c]
+			for nb: Variant in [[0, 1], [1, 0]]:
+				var r2: int = r + nb[0]
+				var c2: int = c + nb[1]
+				if r2 >= grid.rows or c2 >= cols:
+					continue
+				var b := lv[r2 * cols + c2]
+				var k := int(ceil(minf(a, b) / 5.0)) * 5
+				if float(k) > maxf(a, b) or is_equal_approx(a, b):
+					continue
+				var f := (k - a) / (b - a)
+				var g := Vector2(grid.x0 + (c + nb[1] * f) * STEP, grid.y0 + (r + nb[0] * f) * STEP)
+				if not _inside(g, aspect, centre):
+					continue
+				# an even slope, judged by how far apart the neighbours say the lines are
+				var gap := STEP / maxf(absf(b - a), 1e-4) / NEAR
+				cand.append([absf(gap - 24.0), g, k])
+	cand.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var tries := 0
+	for cd: Variant in cand:
+		if figs >= FIGS or tries >= 90:
+			break
+		var k: int = cd[2]
+		if not _clear(cd[1], taken) or int(on_level.get(k, 0)) >= PER_LEVEL:
+			continue
+		tries += 1
+		var c := _on_contour(cd[1], k, t)
+		if c.is_empty() or not _fits(c[0], aspect, centre, taken):
+			continue
+		out.append(_figure_mark(-1, c, k))
+		taken.append(c[0])
+		figs += 1
+		on_level[k] = int(on_level.get(k, 0)) + 1
+
+
+## Summits: samples higher than all eight round them, lettered highest first,
+## up to SPOTS in all.
+static func _add_spots(grid: _Samples, t: float, aspect: float, centre: Vector2, out: Array, taken: Array) -> void:
+	var spots := 0
 	for m: Variant in out:
 		if m[1]:
 			spots += 1
-		else:
-			figs += 1
-			on_level[m[4]] = int(on_level.get(m[4], 0)) + 1
-	# index contours (every fifth level) crossing between neighbouring samples,
-	# best first where the slope is even; they come before the spot heights, as
-	# on a printed sheet, where the contours carry most of the figures
-	if figs < FIGS:
-		var cand: Array = []
-		for r in rows:
-			for c in cols:
-				var a := lv[r * cols + c]
-				for nb: Variant in [[0, 1], [1, 0]]:
-					var r2: int = r + nb[0]
-					var c2: int = c + nb[1]
-					if r2 >= rows or c2 >= cols:
-						continue
-					var b := lv[r2 * cols + c2]
-					var k := int(ceil(minf(a, b) / 5.0)) * 5
-					if float(k) > maxf(a, b) or is_equal_approx(a, b):
-						continue
-					var f := (k - a) / (b - a)
-					var g := Vector2(x0 + (c + nb[1] * f) * STEP, y0 + (r + nb[0] * f) * STEP)
-					if not _inside(g, aspect, centre):
-						continue
-					# an even slope, judged by how far apart the neighbours say the lines are
-					var gap := STEP / maxf(absf(b - a), 1e-4) / NEAR
-					cand.append([absf(gap - 24.0), g, k])
-		cand.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		var tries := 0
-		for cd: Variant in cand:
-			if figs >= FIGS or tries >= 90:
-				break
-			if not _clear(cd[1], taken) or int(on_level.get(cd[2], 0)) >= PER_LEVEL:
-				continue
-			tries += 1
-			var c := _on_contour(cd[1], cd[2], t)
-			if c.is_empty() or not _inside(c[0], aspect, centre) or not _clear(c[0], taken):
-				continue
-			out.append([-1, false, c[0], c[1], cd[2], str(DATUM + int(cd[2]) * INTERVAL)])
-			taken.append(c[0])
-			figs += 1
-			on_level[cd[2]] = int(on_level.get(cd[2], 0)) + 1
-	# summits: samples higher than all eight round them, highest first
-	if spots < SPOTS:
-		var peaks: Array = []
-		for r in range(1, rows - 1):
-			for c in range(1, cols - 1):
-				var v := lv[r * cols + c]
-				var top := true
-				for dr: int in [-1, 0, 1]:
-					for dc: int in [-1, 0, 1]:
-						if (dr != 0 or dc != 0) and lv[(r + dr) * cols + c + dc] >= v:
-							top = false
-				if top:
-					peaks.append([v, Vector2(x0 + c * STEP, y0 + r * STEP)])
-		peaks.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-		for pk: Variant in peaks:
-			if spots >= SPOTS:
-				break
-			if not _clear(pk[1], taken):
-				continue
-			var s := _summit(pk[1], pk[0], t, STEP * 0.4)
-			if s.is_empty() or not _inside(s[0], aspect, centre) or not _clear(s[0], taken):
-				continue
-			out.append([-1, true, s[0], 0.0, roundi(s[1]), str(metres(s[1]))])
-			taken.append(s[0])
-			spots += 1
-	return out
+	if spots >= SPOTS:
+		return
+	var cols := grid.cols
+	var lv := grid.lv
+	var peaks: Array = []
+	for r in range(1, grid.rows - 1):
+		for c in range(1, cols - 1):
+			var v := lv[r * cols + c]
+			var top := true
+			for dr: int in [-1, 0, 1]:
+				for dc: int in [-1, 0, 1]:
+					if (dr != 0 or dc != 0) and lv[(r + dr) * cols + c + dc] >= v:
+						top = false
+			if top:
+				peaks.append([v, Vector2(grid.x0 + c * STEP, grid.y0 + r * STEP)])
+	peaks.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for pk: Variant in peaks:
+		if spots >= SPOTS:
+			break
+		if not _clear(pk[1], taken):
+			continue
+		var s := _summit(pk[1], pk[0], t, STEP * 0.4)
+		if s.is_empty() or not _fits(s[0], aspect, centre, taken):
+			continue
+		out.append(_spot_mark(-1, s))
+		taken.append(s[0])
+		spots += 1

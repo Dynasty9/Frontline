@@ -59,7 +59,7 @@ JSON in, JSON out. Errors are `{"error": "..."}` with a 4xx/5xx status.
 | `POST /auth/logout` `{scope?: "global"}`, `GET /me` | Sign out (that session only: the game and the website hold one each; `global` ends every session the account has, the website's "Sign out everywhere"); who am I (`{user}`). Need the bearer token, as do the calls below. |
 | `PATCH /me` `{callsign?, icon?, avatar?, hide_history?}` | Rename, wear an insignia, pick your picture (`insignia`, or `github`: only for an account with a GitHub picture), keep your battles off your public page: any of them, `{user}`. An unknown insignia is 400, one not unlocked yet 403 (and then nothing changes). |
 | `POST /me/battle` | A battle starts: `{ok: true}`. Starts this player's battle clock; calling it again starts over, and the battle left open earns nothing. |
-| `POST /me/battle/end` `{result: "win" \| "loss" \| "left", seconds}` | The battle ends: `{gained, rank_before, user}`. `seconds` is how long the game says it ran (game time, so pauses don't count). |
+| `POST /me/battle/end` `{result: "win" \| "loss" \| "left", seconds}` | The battle ends: `{gained, capped, rank_before, user}`. `seconds` is how long the game says it ran (game time, so pauses don't count). A player earns at most 4,500 XP in any 24 hours; `capped` is true when that ceiling cut this battle's XP short. |
 | `POST /me/battles` `{mode, mission, title, side, result, duration, game_version, me, report}` | Put a battle on your service record (up to ~100 KB with its report). `{id, played_at}`. |
 | `GET /me/battles?limit=20&before=TIME` | Your battles, newest first, headline numbers only: `{battles, more}`. `before` is the last one's `played_at`. |
 | `GET /me/battles/:id` | One battle, with your figures (`me`) and its after-action report (`report`). |
@@ -97,7 +97,10 @@ earn nothing. Wins and losses that earn XP count towards `battles` (and `wins`):
 for nothing, so a "win" reported a moment after starting isn't a battle won. An end with no battle open (a retry,
 say) earns and counts nothing. There's no game server to referee a battle (players host), so the game reports its own
 result; timing it on our clock means a modified game can't claim hours of play in seconds, and XP stays bounded by
-real time played. The rules live in [`src/ranks.js`](src/ranks.js), and again in SQL for Supabase.
+real time played. Time isn't play, though: a script could open a battle, wait and report a win, round the clock. So
+a player earns at most 4,500 XP in any 24 hours (`XP_PER_DAY`: five hours of straight victories). A battle past
+that earns what room is left, and one that earns nothing counts for nothing, as above. The rules live in
+[`src/ranks.js`](src/ranks.js), and again in SQL for Supabase.
 
 **Insignia.** `s01`-`s10` are the starters every account has; `r01`-`r50` are the rank patches, `rNN` unlocked at
 rank NN; `m01`-`m50` (awards) and `u01`-`u50` (unit patches) exist but can't be worn by anyone yet.
@@ -271,7 +274,8 @@ they add:
   functions below, and `hidden` (see [Moderation](#moderation)) only by hand.
 - `battle_records`: each player's service record. They can add battles and read their own, nothing else; a record
   is stamped with when it arrived (`played_at` isn't theirs to set), and a day holds 200.
-- `xp_log`: every battle that earned XP, and when, for this week's and this month's leaderboards. Only
+- `xp_log`: every battle that earned XP, and when, for this week's and this month's leaderboards and the day's
+  ceiling on XP. Only
   `end_battle` writes it, and no player can read it directly.
 - `callsign_taken(name)` for the sign-up form (signed-out callers only), and the rank functions, which only
   signed-in players may run:
@@ -280,7 +284,7 @@ they add:
 |---|---|
 | `frontline_rank(xp)` | The rank for a total of XP (the same curve as `src/ranks.js`). |
 | `begin_battle()` | Starts the caller's battle clock: `battle_started_at = now()`. |
-| `end_battle(result, seconds)` | Closes the battle, works out the XP from the time on the database's clock and the game's `seconds`, adds it (and logs it) and, if it earned any, the record, and returns `{gained, rank_before, xp, rank, battles, wins, icon, callsign}`. |
+| `end_battle(result, seconds)` | Closes the battle, works out the XP from the time on the database's clock and the game's `seconds`, holds it to the day's ceiling (the last 24 hours of `xp_log`), adds it (and logs it) and, if it earned any, the record, and returns `{gained, capped, rank_before, xp, rank, battles, wins, icon, callsign}`. |
 | `set_icon(icon)` | Wears an insignia: unknown ids raise `PT400`, locked ones `PT403` (the matchmaker answers 400 and 403). |
 
 XP is written only through these. Database requests use the public key and player token, so a player could call Supabase's API
