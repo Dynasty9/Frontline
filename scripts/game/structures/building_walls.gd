@@ -310,10 +310,7 @@ static func _crown(length: float, width: float, col: Color, layout: int) -> Arra
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = n
 	arrays[Mesh.ARRAY_COLOR] = c
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays)
-	return mesh
+	return MeshArrays.kept_mesh(arrays)
 
 
 ## A rough stone on edge, `t` thick along the wall, `w` across it and `h`
