@@ -36,6 +36,8 @@ The displayed ammunition uses representative surface round lengths from the tabl
 
 ## Deck details
 
+The searchlights and auxiliary directors use individual stands and projecting platforms. Compare the galleries behind the forward turrets in the [photograph of Gambia underway](https://commons.wikimedia.org/wiki/File:HMNZS_Gambia_(48)_underway_c1945.jpg). The braces, ladders and exact platform outlines are reconstructed to fit each ship. They have no armor rating.
+
 The anchor arrangements draw on [Bismarck's equipment](https://www.kbismarck.com/oequipment.html) and the [Yamato Museum](https://yamato-museum.com/note/vol1/). The sixteen-petal bow ornament on Japanese capital ships and cruisers follows [Mikasa's crest](https://www.kinenkan-mikasa.or.jp/en/tourmap/central_exhibition_data/bow_crest.html).
 
 Frontline draws its own [ensigns and jacks](../assets/sea/ensigns.svg). Moored ships carry a jack forward and an ensign aft. Underway they fly an ensign at the mast. Historical flag references include the [U.S. Naval History and Heritage Command](https://www.history.navy.mil/browse-by-topic/heritage/banners/usnavy-jack.html), [Canada](https://www.canada.ca/en/navy/services/history/naval-flags-uniforms/history-canadian-naval-flags.html), [New Zealand](https://navymuseum.co.nz/explore/by-themes/customs-and-traditions/the-white-ensign/), [Australia](https://navyhistory.au/occasional-paper-213-australias-national-and-maritime-flags/) and [Italy](https://regiamarina.net/flags/).

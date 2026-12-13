@@ -18,7 +18,8 @@ const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
 const FIXED_OPTICS := ["hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa","spn"]
-const LARGE := ["dome","finder","director","lantern","dial","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]+FIXED_OPTICS
+const LARGE := ["dome","finder","director","lantern","dial","catapult","fixedrail","crane","davit","lamp","launch",
+	"cutter","radar","dish","screw","screw4","horns","sponson"]+FIXED_OPTICS
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -460,6 +461,8 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 			_optics(g,size,part,navy)
 		"lamp":
 			_searchlight(g,size)
+		"sponson":
+			_sponson(g,size)
 		"dial":
 			_dial(g,size.x*.5)
 		"lantern":
@@ -660,9 +663,14 @@ static func _aerial(g: SeaMesh, dims: Vector3, shape: String) -> void:
 	var d := dims.z*.5
 	var center := F*d*.64
 	if shape == "horns":
+		var bell := .457*h
+		g.rod(-.781*d*F-.53*h*U,-.781*d*F+.53*h*U,.091,IRON,10)
 		for k: int in [-1,1]:
 			var p := U*k*h*.52
-			g.rod(p-F*d,p+F*d,w*.286,PIPE,12,2.95,1,HOLE)
+			g.rod(p-F*d,p+.648*d*F,bell*.39,PIPE,16,1.54)
+			g.rod(p-.931*d*F,p-.806*d*F,.526*bell,STEEL,16)
+			g.rod(p+.637*d*F,p+.986*d*F,bell*.59,PIPE,22,1.69,1,HOLE)
+			g.hoop(p+F*d,bell*U,bell*R,.019,STEEL,22)
 		return
 	var rim := maxf(.016,minf(h,w)*.024)
 	g.rod(-U*h-F*d*.32,-F*d*.32,rim*1.58,PIPE,10)
@@ -698,6 +706,40 @@ static func _aerial(g: SeaMesh, dims: Vector3, shape: String) -> void:
 			g.rod(-F*d+a*.43,corner,rim*.88,IRON,5)
 			g.rod(center-.32*d*F,corner,rim*.65,DARK,5)
 		g.rod(-F*d,-F*d+.49*a,rim*1.32,PIPE)
+
+
+## The fitting sits at the origin. Z reaches inboard to the bulkhead
+## and Y drops to the foot of the knee. Z = 0 stands on the deck.
+static func _sponson(g: SeaMesh, size: Vector3) -> void:
+	var r := size.x*.5
+	var end := maxf(.31*r,size.z) if size.z>0 else r
+	var cut := .39*r
+	g.block(F*(r-end)*.5-.135*U,Vector3(2*r,.137,r+end),STEEL,cut,1,SeaFittings.SLATE)
+	if size.z<=0:
+		var foot := -size.y*U
+		g.rod(foot,-.124*U,r*.59,STEEL,16,.85)
+		g.post(foot,.146,r*.68,PIPE,16)
+		if size.y>1.1:
+			g.ladder(foot-F*(r+.068),-F*(r+.068),.202*R)
+			for v: Vector3 in [F,R,-R]:
+				g.rod(-U*.661+v*r*.45,-U*.145+v*r*.937,.052,PIPE,6)
+	else:
+		for side: int in [-1,1]:
+			var heel := -size.z*F+side*.478*r*R
+			var edge := .807*r*F+side*.478*r*R-.144*U
+			var foot := heel-size.y*U
+			g.rod(heel-.128*U,edge,.061,PIPE,6)
+			g.rod(foot,edge,.072,STEEL,8)
+			if size.z>1.1:
+				var seam := foot.lerp(edge,.44)
+				g.rod(seam,Vector3(seam.x,-.14,seam.z),.036,PIPE,6)
+				g.rod(seam,heel-.128*U,.041,PIPE,6)
+	if r>=1:
+		var rim := PackedVector3Array([R*r-F*(end-cut),R*r+F*(r-cut),R*(r-cut)+F*r,
+			-R*(r-cut)+F*r,-R*r+F*(r-cut),-R*r-F*(end-cut)])
+		for j: int in range(1,rim.size()):
+			g.rail(rim[j-1],rim[j],.88)
+		g.post(rim[-1],.88,.035,STEEL)
 
 
 static func _searchlight(g: SeaMesh, d: Vector3) -> void:
