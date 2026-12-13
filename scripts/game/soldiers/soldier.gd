@@ -54,11 +54,15 @@ var utype := "rifleman":
 		utype = v
 		_sync_gunner()
 var udef: Dictionary = {}
-var wdef: Dictionary = {}
+var wdef: Dictionary = {}:
+	set(v):
+		wdef = v
+		_sync_reach()
 var gun_override: Dictionary = {}:
 	set(v):
 		gun_override = v
 		_sync_gunner()
+		_sync_reach()
 var sname := ""
 var sid := 0
 var squad: Squad = null:
@@ -708,12 +712,20 @@ func _sync_body() -> void:
 	body.near_d2 = _near_d2
 	body.set_squad(squad.body if squad else null)
 	_sync_gunner()
+	_sync_reach()
 	_sync_moving()
 	_sync_special()
 
 
 func _sync_gunner() -> void:
 	body.gunner = not gun_override.is_empty() or utype in _MG_TYPES
+
+
+## How far his weapon reaches (as _weapon_tick_work tests his squad's
+## covering fire), -1 with none.
+func _sync_reach() -> void:
+	var w := cur_weapon()
+	body.reach = -1.0 if w.is_empty() else float(w.range) * 1.1
 
 
 func _sync_moving() -> void:
@@ -727,9 +739,9 @@ func _sync_special() -> void:
 ## What his own tick changes on nearly every tick goes to his body once, at
 ## the end of it (a setter on each would cost more than the copy saves).
 func _push_own() -> void:
-	body.own(posture, at_cover, cover_type, cover_mat, peek_up, peek_t, fire_t, reload_t,
-			door_wait, slide_t, vaulting, _prone_back_goal != Vector3.INF or _prone_settle > 0.0,
-			last_shot_t)
+	body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t,
+			last_shot_t, position, int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
+			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3)
 
 
 
@@ -2105,8 +2117,9 @@ func _fight_dt(dt: float) -> float:
 ## of contact and nothing has come near him either), or at a halt and sure
 ## not to fire for the next two ticks - ducked below his cover till his next
 ## look over it, his gun not ready for another round, or nothing he would
-## shoot at (no target and no enemy in view to take on, no covering fire, no
-## machine gun raking where they were last seen). Most men in a firefight
+## shoot at (no target and no enemy in view to take on, no covering fire on
+## a spot his weapon reaches, no machine gun raking where they were last
+## seen). Most men in a firefight
 ## are like this most of the time, and on every tick they cost as much as
 ## the men firing. Every second tick, on the time gathered meanwhile, the
 ## round still goes when it's due; he only comes up, settles or turns a tick

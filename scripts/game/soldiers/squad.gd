@@ -30,7 +30,10 @@ var cover_fire_until := 0.0:
 	set(v):
 		cover_fire_until = v
 		body.cover_fire_until = v
-var cover_fire_pos := Vector3.ZERO
+var cover_fire_pos := Vector3.ZERO:
+	set(v):
+		cover_fire_pos = v
+		body.set_cover_fire_pos(v)
 var think_t := 0.0
 var smoked := {}  # wounded eid -> time
 var build_target: Entity = null
