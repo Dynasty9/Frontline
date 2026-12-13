@@ -911,3 +911,36 @@ attack and stress fingerprints differ from `main`; breach, tank and tactics
 match). Each seed still replays exactly, and battle outcomes over stress
 seeds 1-6 and attack seeds 1-4 are in line with `main`.
 tests/unit/soldier_rows.gd covers a row going back to the table.
+
+## Breath and status flags in the native pass (13 December 2026)
+
+The second stage of moving the soldier fight step to Rust. Two per-man calls
+that ran on every man's every tick now run in the native table:
+
+- **Breath** (`Soldier._fatigue_tick`): worked out in `SoldierBody.upkeep_all`
+  for each man whose tick runs, before his GDScript tick, as it was at the top
+  of `_alive`. A man coming down a tower still has it done by his script.
+- **Status flags** (`Soldier.flags`: pinned, low on rounds, firing, leading,
+  over the wall...): worked out for every man in one pass,
+  `SoldierBody.finish_all`, after every man's tick. `flags` reads them from
+  his body.
+
+What these read is copied to his row: his weapon's low-ammo mark, rounds,
+move mode and what his task asks of him by setters; his act, `blind` and
+whether his barrier has height with the rest of `_push_own` (its flags now go
+as one bit field); and each squad's leader, by `Squad.leader`'s setter.
+
+| combat, 480 men, Godot 4.8, timers off | stage 1 | this |
+| --- | --- | --- |
+| soldiers, seeds 3, 5, 7, 11, 13, 17, 19, 23, two runs each | 22.7 ms | 20.9 ms (faster on all 8 seeds) |
+| total sim per tick, same runs | 32.5 ms | 30.4 ms |
+
+The host was noisy during the second round; the first round alone gave
+21.8 -> 20.8 ms. The profiler put the two calls at about 2.4 ms a tick
+(profiler-inflated) before.
+
+The fights do not change: the attack, breach, tank, tactics and stress
+fingerprints are identical to stage 1, and each seed replays exactly. A man
+who sat out his tick (settled) now has his flags refreshed too, so a stale
+"firing" mark clears on time. tests/unit/soldier_rows.gd covers the flags,
+a freed leader's row, and breath on the move and under a stretcher.

@@ -801,6 +801,7 @@ func _soldiers_tick(dt: float) -> void:
 			e.sim_after_upkeep(dt, bits)
 		if has_view:
 			e.ip_capture()
+	SoldierBody.finish_all(_rows, time)  # (what shows of each man: his flags)
 
 
 func spawn(kind: String, props: Dictionary) -> Entity:

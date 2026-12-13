@@ -54,11 +54,15 @@ var utype := "rifleman":
 		utype = v
 		_sync_gunner()
 var udef: Dictionary = {}
-var wdef: Dictionary = {}
+var wdef: Dictionary = {}:
+	set(v):
+		wdef = v
+		_sync_weapon()
 var gun_override: Dictionary = {}:
 	set(v):
 		gun_override = v
 		_sync_gunner()
+		_sync_weapon()
 var sname := ""
 var sid := 0
 var squad: Squad = null:
@@ -71,15 +75,26 @@ var life: int = Life.ALIVE:
 		body.life = v
 var posture: int = Post.STAND
 var act: int = Act.IDLE
-var flags := 0
+## What shows of him (F_*): his body works it out at the end of the tick.
+var flags: int:
+	get:
+		return body.flags
+	set(v):
+		body.flags = v
 var hp_frac := 1.0
 var supp_net := 0.0
 var ammo_frac := 1.0
 
 var base_hp := 100.0
 var times_downed := 0
-var mag := 0
-var reserve := 0
+var mag := 0:
+	set(v):
+		mag = v
+		body.mag = v
+var reserve := 0:
+	set(v):
+		reserve = v
+		body.reserve = v
 var frags := 0
 var smokes := 0
 var rockets := 0
@@ -150,7 +165,10 @@ var door_st: Structure = null
 var _door_t := 0.0
 var goal := Vector3.ZERO
 var goal_kind := ""
-var move_mode := 0
+var move_mode := 0:
+	set(v):
+		move_mode = v
+		body.move_mode = v
 var base_y := 0.0
 var backwards := false
 var hold_pos := Vector3.ZERO
@@ -424,6 +442,7 @@ var task := "":
 	set(v):
 		task = v
 		body.on_task = not v.is_empty()
+		body.work = _work_of(v)
 var task_ent: Entity = null
 var task_ent2: Entity = null
 var task_phase := 0
@@ -707,13 +726,31 @@ func _sync_body() -> void:
 	body.supp_t = _supp_t
 	body.near_d2 = _near_d2
 	body.set_squad(squad.body if squad else null)
+	body.move_mode = move_mode
+	body.work = _work_of(task)
+	body.mag = mag
+	body.reserve = reserve
 	_sync_gunner()
+	_sync_weapon()
 	_sync_moving()
 	_sync_special()
 
 
 func _sync_gunner() -> void:
 	body.gunner = not gun_override.is_empty() or utype in _MG_TYPES
+
+
+## What a task asks of his breath, for his body: 2 heavy going even at a
+## halt (a stretcher), 1 heavy going on the move, 0 nothing much.
+static func _work_of(t: String) -> int:
+	return 2 if t == SoldierTask.STRETCHER else (1 if t in _TASKS_HEAVY_WORK else 0)
+
+
+## When he is low on rounds, for his flags (-1: his gun never runs dry).
+func _sync_weapon() -> void:
+	var w := cur_weapon()
+	var ammo := float(w.get("ammo", 9999))
+	body.ammo_low = int(ammo * 0.3) if not w.is_empty() and int(ammo) < 9000 else -1
 
 
 func _sync_moving() -> void:
@@ -727,9 +764,9 @@ func _sync_special() -> void:
 ## What his own tick changes on nearly every tick goes to his body once, at
 ## the end of it (a setter on each would cost more than the copy saves).
 func _push_own() -> void:
-	body.own(posture, at_cover, cover_type, cover_mat, peek_up, peek_t, fire_t, reload_t,
-			door_wait, slide_t, vaulting, _prone_back_goal != Vector3.INF or _prone_settle > 0.0,
-			last_shot_t)
+	body.own(posture, cover_type, cover_mat, peek_t, fire_t, reload_t, door_wait, slide_t, last_shot_t, act,
+			int(at_cover) | int(peek_up) << 1 | int(vaulting) << 2
+			| int(_prone_back_goal != Vector3.INF or _prone_settle > 0.0) << 3 | int(blind) << 4 | int(cover_h > 0.0) << 5)
 
 
 
@@ -1101,6 +1138,7 @@ func _danger() -> bool:
 func sim(dt: float) -> void:
 	_push_own()
 	sim_after_upkeep(dt, body.upkeep_one(dt, world.time))
+	body.finish_one(world.time)
 
 
 ## The rest of his tick, after his upkeep (SoldierBody.upkeep_one, or the
@@ -1140,8 +1178,7 @@ func sim_after_upkeep(dt: float, bits: int) -> void:
 				_hidden(dt)
 	_posture_sanity(dt)
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
-	_update_flags()
-	_push_own()
+	_push_own()  # (and his body works out his flags once every man has had his tick)
 
 
 ## A man settled where he is (at a halt, on no task, nothing on his hands)
@@ -1276,38 +1313,9 @@ func _prepare_prone(dt: float) -> bool:
 	return _prone_settle <= 0.0 and _room_for_prone()
 
 
-func _update_flags() -> void:
-	var stamp := Time.get_ticks_usec() if world.measure_details else 0
-	_update_flags_work()
-	if stamp:
-		world.detail("_update_flags", stamp)
-
-
-func _update_flags_work() -> void:
-	var f := 0
-	if body.suppression > 25.0:
-		f |= F_SUPP
-	if body.suppression >= 60.0:
-		f |= F_PINNED
-	var w := cur_weapon()
-	if not w.is_empty() and int(w.ammo) < 9000:
-		if total_ammo() <= 0:
-			f |= F_NOAMMO
-		elif total_ammo() < int(w.ammo * 0.3):
-			f |= F_LOWAMMO
-	if world.time - last_shot_t < 0.6:
-		f |= F_SHOOTING
-	if life == Life.DOWNED:
-		f |= F_MEDIC
-	if squad and squad.leader == self:
-		f |= F_LEADER
-	if at_cover and cover_type == Cov.LOW and peek_up and not blind and (cover_h > 0.0 or posture == Post.STAND):
-		f |= F_OVERWALL
-	flags = f
-
-
 ## Out of breath: rushes, sprints and dragging a man wear him down; a breather
-## (lower down, sooner) brings it back.
+## (lower down, sooner) brings it back. (His body does this at the top of his
+## tick, SoldierBody.upkeep_all, except for a man coming down a tower.)
 func _fatigue_tick(dt: float) -> void:
 	var drain := 0.0
 	if is_moving() or dive_t > 0.0:
@@ -1328,7 +1336,8 @@ func _alive(dt: float) -> void:
 	if _down != null and _descend_tick(dt):
 		return
 	_keep_out_of_deep_water()
-	_fatigue_tick(dt)
+	if body.special:
+		_fatigue_tick(dt)
 	if dazed_t > 0.0:
 		_dazed_tick(dt)
 		return
