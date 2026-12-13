@@ -43,6 +43,10 @@ var paint_bar := HBoxContainer.new()
 var paint_picker: OptionButton
 var bearing_bar := HBoxContainer.new()
 var bearing: OptionButton
+var full_view: Button
+var expanded := false
+var border := 1.0
+var last_input := 0
 var start_angle := PackedFloat32Array()
 var traverse := 1.0
 var finishes := ConfigFile.new()
@@ -158,14 +162,17 @@ func _ready() -> void:
 	paint_picker = _select(paint_bar,[],297)
 	paint_picker.add_theme_font_size_override("font_size",14)
 	paint_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	paint_picker.tooltip_text = "Choose this ship’s finish in Port and in battle. Its equipment and armor stay the same."
+	paint_picker.tooltip_text = "Hover to preview. Click to keep a finish in Port and in battle. Esc restores your choice."
 	paint_picker.item_selected.connect(_repaint)
+	paint_picker.get_popup().popup_hide.connect(_preview_paint,CONNECT_DEFERRED)
 	bearing = _select(bearing_bar,["Stowed","Port beam","Starboard beam"],160)
 	bearing.add_theme_font_size_override("font_size",14)
 	bearing.tooltip_text = "Turn guns and torpedo launchers that can bear on this side. For inspection only."
 	bearing.item_selected.connect(func(_i: int) -> void:
 		start_angle = ship.train.duplicate()
 		traverse = 0.0)
+	full_view = _button(self,"Full view",_expand,112)
+	full_view.tooltip_text = "View the ship without panels. Move the pointer to reveal controls. Esc returns to Port."
 	add_child(batteries)
 	batteries.add_theme_constant_override("separation",2)
 	for i: int in 5:
@@ -214,16 +221,15 @@ func _ready() -> void:
 	ratio.tooltip_text = "Fit the whole ship at this angle"
 	ratio.add_theme_font_override("font",UiKit.mono(550))
 	_button(zoom_bar,"+",_zoom.bind(1.0/1.3),33).tooltip_text = "Zoom in"
-	for bar: HBoxContainer in [sources,zoom_bar,paint_bar,bearing_bar]:
-		var looks := UiSeg.boxes(12)
-		looks[0].bg_color = UiKit.fa(INK,0.77)
-		looks[0].border_color = UiKit.RULE2
-		looks[1].bg_color = INK
-		looks[1].border_color = UiKit.ACCENT
-		for button: Node in bar.get_children():
-			if button is Button:
-				for state: String in ["normal","disabled","hover","pressed","hover_pressed"]:
-					button.add_theme_stylebox_override(state,looks[2 if "pressed" in state else int(state == "hover")])
+	var looks := UiSeg.boxes(12)
+	looks[0].bg_color = UiKit.fa(INK,0.77)
+	looks[0].border_color = UiKit.RULE2
+	looks[1].bg_color = INK
+	looks[1].border_color = UiKit.ACCENT
+	for button: Node in sources.get_children()+zoom_bar.get_children()+[paint_picker,bearing,full_view]:
+		if button is Button:
+			for state: String in ["normal","disabled","hover","pressed","hover_pressed"]:
+				button.add_theme_stylebox_override(state,looks[2 if "pressed" in state else int(state=="hover")])
 	add_child(bottom)
 	bottom.sort_children.connect(queue_redraw)
 	bottom.add_theme_constant_override("separation", 12)
@@ -353,13 +359,50 @@ func _layout() -> void:
 	plating.position = Vector2(size.x-28-plating.get_combined_minimum_size().x,158)
 	zoom_bar.reset_size()
 	zoom_bar.position = Vector2(size.x-28-zoom_bar.size.x,size.y-195)
-	canvas.position = Vector2(LIST_WIDTH,153)
-	canvas.size = Vector2(size.x-LIST_WIDTH,size.y-296)
+	var area := _window(0.0 if expanded else 1.0)
+	canvas.position = area.position
+	canvas.size = area.size
+	full_view.position = Vector2(size.x-full_view.size.x-28,158)
+	if expanded:
+		full_view.position.y = 26
+		bearing_bar.position = full_view.position-Vector2(bearing_bar.get_combined_minimum_size().x+12,0)
+		paint_bar.position = bearing_bar.position-Vector2(paint_bar.get_combined_minimum_size().x+12,0)
+		zoom_bar.position.y = size.y-58
 	bottom.position = Vector2(x,size.y-69)
 	section.position = Vector2(x,193)
 	section.size = Vector2(size.x-x-28,size.y-343)
 	bottom.size = Vector2(size.x-x-28,48)
 	queue_redraw()
+
+
+func _window(inset: float) -> Rect2:
+	return Rect2(Vector2(LIST_WIDTH,153)*inset,size-Vector2(LIST_WIDTH,296)*inset)
+
+
+func _expand() -> void:
+	expanded = not expanded
+	var perf := get_node_or_null("/root/Main/PerfOverlay") as CanvasLayer
+	if perf and expanded and perf.visible:
+		perf.hide()
+		tree_exiting.connect(perf.show,CONNECT_ONE_SHOT)
+	elif perf and not expanded and tree_exiting.is_connected(perf.show):
+		tree_exiting.disconnect(perf.show)
+		perf.show()
+	for panel: Control in [list,toolbar,bottom,sources]:
+		panel.visible = not expanded
+	full_view.text = "PORT   ·   ESC" if expanded else "FULL VIEW"
+	orbit.drag = MOUSE_BUTTON_NONE
+	last_input = Time.get_ticks_msec()
+	modulate.a = 1.0
+	_layout()
+	if not expanded:
+		_show_selected.call_deferred()
+
+
+func _input(_e: InputEvent) -> void:
+	if expanded:
+		last_input = Time.get_ticks_msec()
+		modulate.a = 1.0
 
 
 static func _sorted() -> Array:
@@ -631,6 +674,16 @@ func _finished_in(id: String) -> String:
 	return str(finishes.get_value("paint",id,SeaPaint.STANDARD))
 
 
+## Preview the focused swatch on the existing mesh. Only a click
+## or Enter changes the choice that travels into battle.
+func _preview_paint() -> void:
+	var popup := paint_picker.get_popup()
+	var index := popup.get_focused_item() if popup.visible else -1
+	if index < 0:
+		index = paint_picker.selected
+	model.repaint(paint_picker.get_item_metadata(index))
+
+
 func _repaint(index: int) -> void:
 	var key: String = paint_picker.get_item_metadata(index)
 	model.repaint(key)
@@ -642,9 +695,14 @@ func _repaint(index: int) -> void:
 
 
 func _preview(id: String) -> void:
+	var framed := false
 	if model:
+		paint_picker.get_popup().hide()
+		_preview_paint()
 		if landmark and not (orbit.pivot + _origin()).is_equal_approx(_centre(landmark)):
 			landmark = ""
+		if landmark in landmarks:
+			framed = orbit.goal == landmarks[landmark][2] and is_equal_approx(orbit.scale_to,_view_zoom(landmark))
 		var scale_by := SeaSpec.of(id).length / ship.spec.length
 		orbit.pivot *= scale_by
 		orbit.pan *= scale_by
@@ -658,6 +716,7 @@ func _preview(id: String) -> void:
 		ship = docked(id)
 		model = SeaModel.new(ship,true,_finished_in(id))
 		add_child(model)
+	orbit.fit_length(ship.spec.length)
 	paint_picker.clear()
 	var coats := SeaPaint.choices(id)
 	for key: String in coats:
@@ -683,7 +742,11 @@ func _preview(id: String) -> void:
 		pop.add_item(landmarks[site][0])
 	if landmark and not (landmark in landmarks or landmark in SeaOrbit.CLOSEUPS):
 		landmark = "deck"
-	if landmark:
+		framed = true
+	if framed:
+		_frame(landmark)
+		orbit.step(0,true)
+	elif landmark:
 		orbit.pivot = _centre(landmark) - _origin()
 		orbit.pan = orbit.pivot
 	_mark()
@@ -820,14 +883,14 @@ func _centre(site: String) -> Vector3:
 	return landmarks[site][1] if site in landmarks else SeaOrbit.center(ship.spec,site)
 
 
+func _view_zoom(site: String) -> float:
+	return clampf(landmarks[site][3],orbit.closest,.32) if site in landmarks else .31
+
+
 func _frame(site: String) -> void:
 	landmark = site
-	if site in landmarks:
-		orbit.preset(landmarks[site][2])
-		orbit.scale_to = clampf(landmarks[site][3],.065,.32)
-	else:
-		orbit.preset(SeaOrbit.CLOSEUPS[site])
-		orbit.scale_to = .31
+	orbit.preset(landmarks[site][2] if site in landmarks else SeaOrbit.CLOSEUPS[site])
+	orbit.scale_to = _view_zoom(site)
 	orbit.pivot = _centre(site)-_origin()
 
 
@@ -857,6 +920,7 @@ func _inspect(i: int) -> void:
 		model.inspect(mask,false)
 	plating.visible = mask != 0
 	paint_bar.visible = i == 0
+	full_view.visible = i == 0
 	batteries.visible = i == 4
 	bearing_bar.visible = i in [0,4]
 	card.visible = batteries.visible
@@ -948,7 +1012,7 @@ func _locate_mount() -> void:
 	var side := signf(m.pos.x) if absf(m.pos.x)>1.0 else signf(orbit.direction().x)
 	orbit.preset(Vector2(side*1.91,.72))
 	orbit.pivot = site*card.bounds.get_center()-_origin()
-	orbit.scale_to = clampf(card.bounds.size.length()*1.32/ship.spec.length,.065,.24)
+	orbit.scale_to = clampf(card.bounds.size.length()*1.47/ship.spec.length,orbit.closest,.24)
 
 
 func _isolate(enabled: bool) -> void:
@@ -974,31 +1038,44 @@ func _process(dt: float) -> void:
 	_prepare()
 	if section.visible:
 		return
+	if paint_picker.get_popup().visible:
+		_preview_paint()
+	var reduced := UiMotion.reduced()
+	if expanded:
+		if paint_picker.get_popup().visible or bearing.get_popup().visible or views.get_popup().visible:
+			last_input = Time.get_ticks_msec()
+		var idle := Time.get_ticks_msec()-last_input
+		modulate.a = 1.0-smoothstep(2600,2900,idle)
+	border = move_toward(border,0.0 if expanded else 1.0,1.0 if reduced else dt*5.0)
+	var area := _window(smoothstep(0,1,border))
 	var spec := ship.spec
 	var reach := Vector3(spec.beam*0.61,spec.length*0.22,spec.length*0.52)
 	orbit.pivot = orbit.pivot.clamp(-reach,reach)
 	if not model.mask:
 		orbit.pivot.y = maxf(1.0-_origin().y,orbit.pivot.y)
-	orbit.step(dt,UiMotion.reduced())
+	orbit.step(dt,reduced)
 	var dir := orbit.direction()
 	var heading := orbit.angles.x
 	# Keep the bow in frame on wide displays and in steep end-on views.
 	var vertical := absf(cos(heading)*dir.y)*0.97 + 0.23
-	var fit := maxf(2.32 * size.y / canvas.size.x,2.1*size.y/canvas.size.y*vertical)
+	var fit := maxf(2.32 * size.y / area.size.x,2.1*size.y/area.size.y*vertical)
 	var metres := orbit.zoom * spec.length * maxf(1.18,fit)
-	var at := orbit.pan + _origin()
+	# Let the hull ride at anchor in the wide shot. Settle the roll in
+	# close-ups and follow the picked deck point without tilting the horizon.
+	if layer == 0 and not reduced:
+		ship.update_pose(mode.elapsed)
+		ship.pose.basis = Basis.IDENTITY.slerp(ship.pose.basis,smoothstep(.18,.45,orbit.zoom))
+	else:
+		ship.pose = Transform3D.IDENTITY
+	var at := ship.pose * (orbit.pan + _origin())
 	camera.fov = 28.0
-	camera.h_offset = -metres * (0.2493 * LIST_WIDTH / size.y + 0.03 * sin(2.0*heading))
-	camera.v_offset = 0.4986 * metres * (canvas.get_rect().get_center().y / size.y - 0.5)
+	camera.h_offset = -metres * (0.2493 * area.position.x / size.y + 0.03 * sin(2.0*heading))
+	camera.v_offset = 0.4986 * metres * (area.get_center().y / size.y - 0.5)
 	camera.look_at_from_position(at + dir*metres,at)
 	if model.mask == 0:
 		scene.animate(Vector3.ZERO,shown,mode.elapsed)
-	if layer == 0:
-		ship.update_pose(mode.elapsed)
-	else:
-		ship.pose = Transform3D.IDENTITY
 	if traverse < 1.0:
-		_train(1.0 if UiMotion.reduced() else minf(1.0,traverse+dt/.72))
+		_train(1.0 if reduced else minf(1.0,traverse+dt/.72))
 		if layer == 4:
 			display.train()
 	else:
@@ -1016,6 +1093,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
 		if modal:
 			dismiss()
+		elif expanded:
+			_expand()
 		elif display and display.pinned:
 			display.pinned = false
 			display.select(null)
@@ -1055,7 +1134,7 @@ func _navigate(e: InputEvent) -> void:
 	mouse = at
 	if layer == 4:
 		display.click(e,at,size)
-	var distance := camera.position.distance_to(orbit.pan + _origin())
+	var distance := camera.position.distance_to(model.transform*(orbit.pan + _origin()))
 	orbit.input(e,camera,0.4986*distance/size.y,_anchor.bind(at))
 	canvas.mouse_default_cursor_shape = Control.CURSOR_MOVE if orbit.drag else Control.CURSOR_ARROW
 
@@ -1072,17 +1151,26 @@ func _anchor(at: Vector2) -> Vector3:
 	if not model.mask:
 		for base: Node3D in model.mount_nodes:
 			for part: MeshInstance3D in base.get_children():
-				t = SeaInspection.depth(part,from,dir,t)
+				t = SeaInspection.depth(part.mesh,part.global_transform,from,dir,t)
 		for part: Node in model.detailed.get_children():
-			if part is MeshInstance3D and part.mesh.resource_name in ["@scouts","@station"]:
-				t = SeaInspection.depth(part,from,dir,t)
-	if is_finite(t):
-		return from + dir*t - _origin()
-	t = camera.position.distance_to(orbit.pan + _origin())
-	if absf(dir.y)>absf(dir.x) and absf(dir.y)>0.4:
-		t = (s.freeboard-from.y)/dir.y
-	elif absf(dir.x)>0.25:
-		t = -from.x/dir.x
+			if part is MeshInstance3D and part.mesh.resource_name in ["@scouts","@station","@equipment"]:
+				t = SeaInspection.depth(part.mesh,part.global_transform,from,dir,t)
+		t = SeaInspection.depth(model.art.parts["@tops"],model.transform,from,dir,t)
+		for site: Dictionary in s.layout.aa:
+			if site.parent < 0:
+				var frame := model.transform * SeaExterior.light_site(site)
+				t = SeaInspection.depth(model.art.parts[site.model],frame,from,dir,t)
+	from = local*from
+	dir = local.basis*dir
+	if not is_finite(t):
+		t = (local*camera.position).distance_to(orbit.pan + _origin())
+		# In close-ups, empty space between fittings should stay at the
+		# current inspection depth. Never zoom through to the far deck.
+		if orbit.zoom>.18:
+			if absf(dir.y)>absf(dir.x) and absf(dir.y)>0.4:
+				t = (s.freeboard-from.y)/dir.y
+			elif absf(dir.x)>0.25:
+				t = -from.x/dir.x
 	return from + dir*t - _origin()
 
 
@@ -1121,6 +1209,14 @@ func _draw() -> void:
 	if ship == null:
 		return
 	var s := ship.spec
+	if expanded:
+		shade(self,0,size.x,0,138)
+		shade(self,0,size.x,size.y,-112)
+		draw_texture_rect(SeaColors.flag(s.navy),Rect2(28,26,64,37),false)
+		UiKit.caps_at(self,Vector2(107,33),"%s   /   %d" % [s.role_text(),s.year],13,UiKit.ACCENT)
+		UiKit.text_f(self,UiKit.cond(740,1),Vector2(107,62),s.full_name().to_upper(),27,UiKit.TEXT,HORIZONTAL_ALIGNMENT_LEFT,paint_bar.position.x-128)
+		UiKit.text(self,Vector2(28,size.y-35),"Drag to orbit    ·    Scroll to zoom    ·    Double-click to focus    ·    ↑ ↓ Change ship",14,UiKit.TEXT)
+		return
 	if layer == 4:
 		_sector()
 		draw_texture_rect(display.get_texture(),Rect2(Vector2.ZERO,size),false)

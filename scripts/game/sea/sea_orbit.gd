@@ -15,6 +15,7 @@ var zoom := 1.0
 var pan := Vector3.ZERO
 var goal := HOME
 var scale_to := 1.0
+var closest := 0.065
 var pivot := Vector3.ZERO
 var floor_angle := 0.018
 var drag := MOUSE_BUTTON_NONE
@@ -112,10 +113,17 @@ func direction() -> Vector3:
 	return Vector3(sin(angles.x)*cos(angles.y),sin(angles.y),cos(angles.x)*cos(angles.y))
 
 
+## Keep a metre of steel the same size at maximum zoom on any hull.
+func fit_length(metres: float) -> void:
+	closest = 3.6/metres
+	scale_to = maxf(scale_to,closest)
+	zoom = maxf(zoom,closest)
+
+
 ## Moving the eye and the pivot by the same ratio about the picked point
 ## keeps that point under the pointer throughout the zoom.
 func dolly(ratio: float, anchor: Vector3) -> void:
-	var z := clampf(scale_to*ratio,0.065,1.65)
+	var z := clampf(scale_to*ratio,closest,1.65)
 	if z == scale_to:
 		return
 	pivot = anchor.lerp(pivot,z/scale_to)

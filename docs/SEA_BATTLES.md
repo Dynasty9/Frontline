@@ -20,13 +20,15 @@ Search for a class to see its sisters. For example, `Iowa`, `Kongo` and `Myoko` 
 
 ## Inspect a ship
 
-- **Choose its paint.** Open Exterior → Paint. All 93 ships start in **Standard**. Select another finish to keep it for that ship or choose Standard to restore it. Paint changes leave the equipment year, armor, weapon stations and handling alone. The host's choices also appear in LAN battles and replays. See [Finishes and fittings](SEA_EXTERIORS.md) for the references and limits.
+- **Choose its paint.** Open Exterior → Paint. All 93 ships start in **Standard**. Hover or use the arrows to preview a finish. Click or press Enter to keep it for that ship, or Escape to cancel. Paint leaves the equipment year, armor, weapon stations and handling alone. The host's choices also appear in LAN battles and replays. See [Finishes and fittings](SEA_EXTERIORS.md) for the references and limits.
 - **Move around it.** Drag to orbit, Shift-drag or middle-drag to pan, and scroll or pinch to zoom toward the cursor. Double-click a fitting to center it. Choose Bridge, Turrets, Deck or **More views** for close-ups of individual launchers, fire-control stations and aircraft. Click the zoom ratio to fit the hull at the current angle. Reset or Home restores the starting view. Reduce Motion removes the camera glide.
 - **Inspect armament.** Pick a category to outline those weapons. Hover for the firing sector, coordinates, reload and a rotatable preview. Click to pin. The arrows reach obstructed mounts. Expand with ↗ for preset angles and **Locate on ship**. For a deck launcher, try **Bores**, **Loaded** or **Launch**. Scrub the launch slider to see individual rounds leave their guides. The demonstration leaves the ship loaded.
 - **Read the armor.** Armor overlays the rated plates on the visible ship in dry dock. Inner shows the internal protection. Move the slider to change opacity or choose Isolate to hide the exterior. Hover a plate for its thickness and angle from the surface normal. Rooms shows illustrative magazine, engine, boiler and steering spaces.
 - **Take a section.** Drag the cut along the small plan, or scroll a metre at a time. Hover a line or its label to highlight the matching cross section.
 
 Try **Shimakaze → More views → Torpedoes · Bank 1**. Change **Train** from **Stowed** to **Port beam** to look into the launch tubes. Each weapon respects its firing sectors and training limits. Switch to Armor to see the plates at the new angle. Port keeps that bearing when you switch ships and leaves the battle setup untouched.
+
+For an unobstructed look, choose **Full view** on Exterior. Leave the pointer still for three seconds to hide the controls. Move it to bring them back. Up and Down still browse the filtered ships. Escape returns to Port at the same angle. At close range the roll settles and the camera follows the fitting you pointed at.
 
 ## How to fight
 

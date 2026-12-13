@@ -62,7 +62,7 @@ class Preview:
 		if dock:
 			for key: String in batch:
 				var weapon := not key.begins_with("@") and not key.ends_with("/projectile")
-				if weapon or key.begins_with("@scouts") or key.begins_with("@station/") or key.begins_with("@roof"):
+				if weapon or key.get_slice("/",0) in ["@equipment","@tops","@scouts","@station"] or key.begins_with("@roof"):
 					var part: SeaMesh = batch[key]
 					if not part.indices.is_empty():
 						part.prepare_pick()

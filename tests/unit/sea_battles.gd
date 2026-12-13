@@ -115,6 +115,13 @@ func test_orbit_zooms_about_the_pointer_and_takes_the_short_turn() -> void:
 	eq(orbit.scale_to,0.065)
 	orbit.dolly(100.0,bow)
 	eq(orbit.pivot,Vector3.ZERO,"Zooming out recovers the full ship")
+	orbit.fit_length(270)
+	orbit.dolly(0.0001,bow)
+	orbit.step(0.0,true)
+	var span := orbit.zoom * 270
+	orbit.fit_length(112)
+	check(is_equal_approx(orbit.zoom*112,span) and span<4.0,"A fitting keeps its size on a shorter hull")
+	eq(orbit.scale_to,orbit.zoom,"Switching hulls leaves no stale zoom target")
 
 
 func test_hovering_another_warship_does_not_install_its_armor() -> void:

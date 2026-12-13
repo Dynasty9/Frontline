@@ -207,15 +207,14 @@ func click(e: InputEvent, at: Vector2, panel_size: Vector2) -> void:
 
 ## These parts have a rigid transform. Both the outline picker and
 ## the orbit camera use their actual surface, including empty bores.
-static func depth(part: MeshInstance3D, ray: Vector3, dir: Vector3, limit: float) -> float:
-	var local := part.global_transform.affine_inverse()
+static func depth(mesh: Mesh, frame: Transform3D, ray: Vector3, dir: Vector3, limit: float) -> float:
+	var local := frame.affine_inverse()
 	var from := local*ray
 	var towards := local.basis*dir
-	var box := part.get_aabb()
+	var box := mesh.get_aabb()
 	var entry: Variant = box.intersects_ray(from,towards)
 	if entry == null or (from.distance_to(entry)>limit and not box.has_point(from)):
 		return limit
-	var mesh := part.mesh
 	var surface: TriangleMesh = mesh.get_meta(&"pick") if mesh.has_meta(&"pick") else mesh.generate_triangle_mesh()
 	var face := surface.intersect_ray(from,towards)
 	return limit if face.is_empty() else minf(limit,from.distance_to(face.position))
@@ -241,7 +240,7 @@ func pick(at: Vector2, panel_size: Vector2) -> SeaSpec.Mount:
 			margin = d
 			assist = m
 		for part: MeshInstance3D in base.get_children():
-			var t := depth(part,ray,dir,closest)
+			var t := depth(part.mesh,part.global_transform,ray,dir,closest)
 			if t<closest:
 				closest = t
 				hit = m
