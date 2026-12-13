@@ -109,9 +109,7 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 	arrays[Mesh.ARRAY_VERTEX] = v3
 	arrays[Mesh.ARRAY_NORMAL] = n3
 	arrays[Mesh.ARRAY_COLOR] = c3
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(surface)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 
@@ -863,9 +861,7 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = nm
 	arrays[Mesh.ARRAY_COLOR] = cs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("concrete")), Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), Color(1, 1, 1), false)
 
 
