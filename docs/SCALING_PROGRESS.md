@@ -778,3 +778,22 @@ rate, men killed and downed, peeks and routs all stayed within one standard
 error of main's. The delegated yard attack (`attack`, 150 s) clears the yard
 (at most one defender left) in 19 of 24 seeds on main and 18 of 24 here, not
 the same ones: seed 3 now leaves two.
+
+## A squad's threat points read a flat copy of its contacts (13 December 2026)
+
+`Squad.threat_points` (a man's sector check, `_sector_dir`, and the squad's
+briefing) went over `known.values()` on every ask: a fresh array of about 40
+dictionaries a squad in the combat stress battle, each read by name. The squad
+now keeps a flat copy of `known` in the same order (each contact's man, where
+he was last seen and when), which `report()` appends a new contact to or
+updates in place, and which is built again only after contacts are forgotten.
+The points, and their order, are the same as before, so fights are unchanged
+(the same fingerprints over five seeded fights).
+
+| combat, 480 men | before | after |
+| --- | --- | --- |
+| `threat_points` (nested, 3 runs) | 1.02 / 1.00 / 1.01 ms | 0.56 / 0.54 / 0.57 ms |
+| `_sector_dir` (same runs) | 1.02 / 1.00 / 1.01 ms | 0.73 / 0.71 / 0.74 ms |
+
+Timed on the code just before the Godot 4.8 physics queries (#785), which
+don't touch this path; `squad.gd` is the same on main.

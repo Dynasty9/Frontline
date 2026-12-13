@@ -69,3 +69,43 @@ func test_the_same_threats_in_the_same_order_as_checking_each_man_first() -> voi
 				found += got.size()
 	# (most asks found something to compare)
 	check(found > asked, "threats found: %d over %d asks" % [found, asked])
+
+
+## The squad keeps its own copy of what it knows for this; a man seen again
+## where he now stands, a new contact and a forgotten one must all show in the
+## very next ask, as they do in `known` itself.
+func test_a_contact_seen_again_a_new_one_and_a_forgotten_one_count_at_once() -> void:
+	var world := World.new()
+	world.time = 100.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var squad := Squad.new()
+	squad.world = world
+	var men: Array[Soldier] = []
+	for i in 30:
+		var man := Soldier.new()
+		man.world = world
+		man.eid = i + 1
+		man.life = Soldier.Life.ALIVE
+		man.position = Vector3(rng.randf_range(-100.0, 100.0), 0.0, rng.randf_range(-100.0, 100.0))
+		men.append(man)
+		if i < 20:
+			squad.report(man)
+	var asks := 0
+	for step in 60:
+		world.time += 0.5
+		var man := men[rng.randi_range(0, men.size() - 1)]
+		man.position = Vector3(rng.randf_range(-100.0, 100.0), 0.0, rng.randf_range(-100.0, 100.0))
+		squad.report(man)
+		if step % 15 == 14:
+			squad._forget_stale_contacts()
+		for o in 3:
+			var origin := Vector3(rng.randf_range(-60.0, 60.0), 0.0, rng.randf_range(-60.0, 60.0))
+			eq(squad.threat_points(origin, 3), _as_before(squad, origin, 3), "step %d, from %s" % [step, origin])
+			asks += 1
+	# (the man last seen must be among the nearest from where he stands)
+	var last := men[0]
+	last.position = Vector3(5.0, 0.0, 5.0)
+	squad.report(last)
+	check(squad.threat_points(Vector3(5.0, 0.0, 5.0), 1) == [Vector3(5.0, 1.5, 5.0)], "a man seen again counts where he was seen last")
+	check(squad.known.size() < 30, "some contacts were forgotten (%d known)" % squad.known.size())
