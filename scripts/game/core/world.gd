@@ -98,6 +98,11 @@ var hud: Hud
 var coop: CoCommand  # what the other commanders on our side are doing (every peer: it relays too)
 var pilot: Pilot  # players at vehicles' controls (every peer: the host flies them, the pilot's own runs ahead)
 var squads := {}
+# each team's squads, out of `squads`: built again when the count changes
+# (new_squad and remove_squad mark it, and a squad put straight into `squads`
+# changes the count)
+var _team_squads := {}
+var _team_squads_n := -1
 var next_sid := 1
 var commanders: Array = []
 var delegation: Delegation = null  # (server) units handed to the XO with an intent (see Delegation)
@@ -2785,6 +2790,7 @@ func new_squad(team: int, owner_name: int, kind: String) -> Squad:
 	sq.owner = owner_name
 	sq.kind = kind
 	squads[sq.sid] = sq
+	_team_squads_n = -1
 	if battle:
 		battle.squad_formed(sq)
 	return sq
@@ -2792,8 +2798,21 @@ func new_squad(team: int, owner_name: int, kind: String) -> Squad:
 
 func remove_squad(sq: Squad) -> void:
 	squads.erase(sq.sid)
+	_team_squads_n = -1
 	if battle:
 		battle.squad_gone(sq)
+
+
+## One team's squads, in the order `squads` holds them.
+func team_squads(team: int) -> Array:
+	if _team_squads_n != squads.size():
+		_team_squads = {}
+		for sq: Variant in squads.values():
+			if not _team_squads.has(sq.team):
+				_team_squads[sq.team] = []
+			_team_squads[sq.team].append(sq)
+		_team_squads_n = squads.size()
+	return _team_squads.get(team, [])
 
 
 var recent_impacts: Array = []  # [pos, time] of shells and bombs, the last 40 s
