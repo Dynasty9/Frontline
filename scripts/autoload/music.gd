@@ -5,8 +5,8 @@ extends Node
 ## startup, and a sequencer plays them from the scores below through a hall
 ## reverb on the Music bus.
 ##
-## Without worker threads (the browser build) it renders one sample a frame
-## instead, so the title and the menu keep moving while it does.
+## On a single thread, yield within the longer notes. A whole note can
+## cost several frames just as the player starts moving the camera.
 ##
 ## The menu plays the theme. A battle plays a score in layers that come and go
 ## with the fighting (Atmosphere reports how hot it is): a quiet bed of strings
@@ -48,8 +48,8 @@ var enabled := false
 var heat := 0.0  # how hot the fighting is, 0..1 (Atmosphere sets it)
 
 var _task := -1
-var _rendered := {}  # filled by the worker thread
-var _to_render: Array = []  # [inst, note] still to render, without threads
+var _rendered := {}  # published when all notes are ready
+var _slice_end := 0  # microseconds, zero on a worker
 var _samples := {}  # inst -> [[hz, AudioStreamWAV], ...]
 var _ready_ok := false
 var _synth_rng := RandomNumberGenerator.new()  # the worker thread's own
@@ -115,10 +115,8 @@ func _ready() -> void:
 	_synth_rng.seed = 1944
 	_last_us = Time.get_ticks_usec()
 	if OS.has_feature("nothreads"):
-		for inst: Variant in INSTRUMENTS:
-			_rendered[inst] = []
-			for nn: Variant in INSTRUMENTS[inst][1]:
-				_to_render.append([inst, nn])
+		_slice_end = Time.get_ticks_usec()
+		_render_all()
 	else:
 		_task = WorkerThreadPool.add_task(_render_all, false, "Music synthesis")
 
@@ -184,16 +182,12 @@ func _process(delta: float) -> void:
 	var wall := (now - _last_us) / 1000000.0
 	_last_us = now
 	if not _ready_ok:
-		var done := false
-		if not _to_render.is_empty():
-			var e: Array = _to_render.pop_front()
-			(_rendered[e[0]] as Array).append(_render(String(e[0]), _midi(String(e[1]))))
-			done = _to_render.is_empty()
-		elif _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		if _task >= 0:
+			if not WorkerThreadPool.is_task_completed(_task):
+				return
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
-			done = true
-		if done:
+		if not _rendered.is_empty():
 			_samples = _rendered
 			_ready_ok = true
 			if enabled and _want != "":
@@ -566,12 +560,21 @@ static func _midi(nn: String) -> int:
 
 # --- the instruments (rendered on a worker thread) ---------------------------
 
+## Never suspend a worker. On Web, keep the same synthesis and RNG
+## state across frames. Leave time for input and rendering.
+func _yield_synth() -> void:
+	if _slice_end and Time.get_ticks_usec() >= _slice_end:
+		await get_tree().process_frame
+		_slice_end = Time.get_ticks_usec() + 4000
+
+
 func _render_all() -> void:
 	var out := {}
 	for inst: Variant in INSTRUMENTS:
 		var list := []
 		for nn: Variant in INSTRUMENTS[inst][1]:
-			list.append(_render(String(inst), _midi(String(nn))))
+			await _yield_synth()
+			list.append(await _render(String(inst), _midi(String(nn))))
 		out[inst] = list
 	_rendered = out
 
@@ -581,19 +584,19 @@ func _render(inst: String, midi: int) -> Array:
 	var f0 := 440.0 * pow(2.0, (midi - 69) / 12.0)
 	match inst:
 		"strings":
-			return _held(f0, _saw(f0, 2400.0), [-7.0, 0.0, 6.0], 6.0, 0.25, 0.0)
+			return await _held(f0, _saw(f0, 2400.0), [-7.0, 0.0, 6.0], 6.0, 0.25, 0.0)
 		"low":
-			return _held(f0, _saw(f0, 1000.0), [-5.0, 4.0], 4.0, 0.2, 0.0)
+			return await _held(f0, _saw(f0, 1000.0), [-5.0, 4.0], 4.0, 0.2, 0.0)
 		"horn":
-			return _held(f0, _brass(f0), [-3.0, 3.0], 5.0, 0.12, 0.0)
+			return await _held(f0, _brass(f0), [-3.0, 3.0], 5.0, 0.12, 0.0)
 		"choir":
-			return _held(f0, _vowel(f0), [-9.0, -2.0, 4.0, 10.0], 12.0, 0.3, 0.05)
+			return await _held(f0, _vowel(f0), [-9.0, -2.0, 4.0, 10.0], 12.0, 0.3, 0.05)
 		"spicc":
 			return [f0, _spicc(f0)]
 		"piano":
-			return [f0, _piano(f0)]
+			return [f0, await _piano(f0)]
 		"timp":
-			return [f0, _timp(f0)]
+			return [f0, await _timp(f0)]
 		"drum":
 			return [f0, _drum()]
 		"snare":
@@ -688,6 +691,7 @@ func _held(f0: float, amps: PackedFloat32Array, detune: Array, vib_cents: float,
 		var lp := 0.0
 		var hp := 0.0
 		for rep in 2:
+			await _yield_synth()
 			for i in loop_n:
 				lp += ((_synth_rng.randf() * 2.0 - 1.0) - lp) * 0.3
 				hp += (lp - hp) * 0.08
@@ -696,6 +700,8 @@ func _held(f0: float, amps: PackedFloat32Array, detune: Array, vib_cents: float,
 	s.resize(n)
 	var nv := freqs.size()
 	for i in n:
+		if _slice_end and i % 4096 == 0:
+			await _yield_synth()
 		var t := float(i) / RATE
 		var v := 0.0
 		for j in nv:
@@ -711,6 +717,7 @@ func _held(f0: float, amps: PackedFloat32Array, detune: Array, vib_cents: float,
 			v *= 0.5 - 0.5 * cos(PI * i / att_n)
 		s[i] = v
 	# level: the loop at -14 dBFS RMS
+	await _yield_synth()
 	var sum := 0.0
 	for i in range(att_n, n):
 		sum += s[i] * s[i]
@@ -768,6 +775,7 @@ func _piano(f0: float) -> AudioStreamWAV:
 		var d2 := exp(-r * 0.2 / RATE)
 		var e1 := amp * 0.65
 		var e2 := amp * 0.35
+		await _yield_synth()
 		for i in n:
 			var c2 := c * cw - sn * sw
 			sn = sn * cw + c * sw
@@ -777,12 +785,14 @@ func _piano(f0: float) -> AudioStreamWAV:
 			e2 *= d2
 		h += 1
 	var lp := 0.0
+	await _yield_synth()
 	for i in n:
 		var t := float(i) / RATE
 		if i < int(0.04 * RATE):
 			lp += ((_synth_rng.randf() * 2.0 - 1.0) - lp) * 0.15
 			s[i] += lp * 0.25 * exp(-t * 120.0)
 		s[i] *= minf(1.0, t / 0.002) * minf(1.0, (dur - t) / 0.08)
+	await _yield_synth()
 	return _wav(_peak(s, -1.0))
 
 
@@ -793,16 +803,19 @@ func _timp(f0: float) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
 	s.resize(n)
 	for md: Variant in [[1.0, 1.0, 1.6], [1.504, 0.55, 2.6], [1.742, 0.35, 3.4], [2.0, 0.28, 4.0], [2.245, 0.18, 5.0], [2.494, 0.12, 6.0]]:
+		await _yield_synth()
 		var ph := 0.0
 		for i in n:
 			var t := float(i) / RATE
 			ph += TAU * f0 * float(md[0]) * (1.0 + 0.025 * exp(-t * 30.0)) / RATE
 			s[i] += sin(ph) * float(md[1]) * exp(-t * float(md[2]))
 	var lp := 0.0
+	await _yield_synth()
 	for i in n:
 		var t := float(i) / RATE
 		lp += ((_synth_rng.randf() * 2.0 - 1.0) - lp) * 0.2
 		s[i] = (s[i] + lp * 0.6 * exp(-t * 90.0)) * minf(1.0, t / 0.002)
+	await _yield_synth()
 	return _wav(_peak(s, -1.0))
 
 
