@@ -114,12 +114,12 @@ func test_a_squad_put_straight_into_the_list_counts() -> void:
 	var far := world.new_squad(1, 0, "rifle")
 	_man_at(world, far, Vector3(200, 0, 0))
 	eq(SquadBrain._friends_near(q, 45.0), 0, "nobody near yet")
-	var near := Squad.new()
-	near.world = world
-	near.team = 1
-	near.sid = 77
-	world.squads[near.sid] = near
-	_man_at(world, near, Vector3(10, 0, 0))
+	var close := Squad.new()
+	close.world = world
+	close.team = 1
+	close.sid = 77
+	world.squads[close.sid] = close
+	_man_at(world, close, Vector3(10, 0, 0))
 	eq(SquadBrain._friends_near(q, 45.0), 1, "the squad put straight in")
-	world.remove_squad(near)
+	world.remove_squad(close)
 	eq(SquadBrain._friends_near(q, 45.0), 0, "and gone again")
