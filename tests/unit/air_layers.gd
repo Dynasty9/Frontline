@@ -210,7 +210,6 @@ func _check_plumes() -> void:
 	# a fire's plume stands as long as it burns (each look pushes its life on),
 	# and a burst close by flashes it
 	var fire: Array = pl._start(Vector3(50, 0, 50), 1.5, 8.0, 0.4, true)
-	fire[8] = 0.8
 	for i in 40:
 		fire[5] = float(fire[4]) + 6.0
 		pl.tick(1.0, true)
