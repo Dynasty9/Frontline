@@ -141,6 +141,12 @@ func test_weapon_inspector_reuses_the_fit_and_filters_pinned_weapons() -> void:
 	eq(main.barrels,3,"Wartime fit")
 	eq(mask.parts.size(),model.ship.spec.mounts.size()+model.aa.size())
 	eq(mask.parts[main].get_child(0).mesh,model.mount_nodes[0].get_child(0).mesh)
+	model.ship.train[0] = PI*.5
+	model.ship.raise_gun[0] = .187
+	model.animate(0.0,Transform3D.IDENTITY,0.0,0.0)
+	mask.train()
+	check(mask.parts[main].transform.is_equal_approx(model.mount_nodes[0].transform),"Outline follows traverse")
+	check(mask.parts[main].get_child(1).transform.is_equal_approx(model.barrels[0].transform),"Outline follows elevation")
 	var card := SeaMountCard.new()
 	add_child(card)
 	card.use(mask)
@@ -168,6 +174,37 @@ func test_port_closeups_follow_the_selected_fit() -> void:
 		for site: String in SeaOrbit.CLOSEUPS:
 			var at := SeaOrbit.center(spec,site)
 			check(at.y > 0 and absf(at.z) < spec.length*0.5,id+" "+site)
+	var dd := SeaModel.new(SeaPort.docked("gearing"),true)
+	var stowed := SeaOrbit.landmarks(dd)
+	check(stowed.has("tube1") and stowed.has("tube2"),"Inspect either bank")
+	dd.ship.train[dd.ship.spec.torpedo_start] = -PI*.5
+	dd.animate(0,Transform3D.IDENTITY,0,0)
+	var beam: Array = SeaOrbit.landmarks(dd).tube1
+	check(beam[2].x>0 and beam[2].y<stowed.tube1[2].y,"Show the muzzles from outboard")
+	dd.free()
+
+
+func test_fire_control_follows_the_battery_and_aircraft_keep_their_paint() -> void:
+	var model := SeaModel.new(SeaPort.docked("bismarck"),true)
+	add_child(model)
+	var views := SeaOrbit.landmarks(model)
+	check(views.has("Foretop") and views.has("Forward") and views.has("Aft") and views.has("scout1"),"Bismarck landmarks")
+	eq(model.directors.size(),3)
+	model.ship.train[0] = 1.91
+	model.ship.train[3] = -1.12
+	model.animate(0,Transform3D.IDENTITY,0,25)
+	var scout: MeshInstance3D
+	for part: Node in model.detailed.get_children():
+		if part is MeshInstance3D and part.mesh == model.art.parts["@scouts"]:
+			scout = part
+	var coat := scout.material_override
+	for paint: String in ["service","standard"]:
+		model.repaint(paint)
+		eq(scout.material_override,coat,"Scouts keep their own markings")
+		for station: MeshInstance3D in model.directors:
+			check(Mats.base_of(station.material_override)==model.material,"The hood wears the ship's paint")
+			check(station.basis.is_equal_approx(model.mount_nodes[model.directors[station]].basis),"Follow the fore or aft battery")
+	model.free()
 
 
 func test_mounts_keep_individual_armor_and_pitch_limits() -> void:
@@ -447,6 +484,17 @@ func test_all_ships_build_their_own_exterior_and_fitted_weapons() -> void:
 		for field: String in ["decks", "spars", "gear", "wall"]:
 			check(not plan[field].is_empty(), id + " has " + field)
 		eq(plan.funnels.size(),s.stacks.size(),id+" uptakes")
+		for row: Array in plan.gear:
+			if SeaScout.NAMES.has(row[0]):
+				var aboard := false
+				for rail: Array in plan.gear:
+					if rail[0] not in ["catapult","fixedrail"]:
+						continue
+					var offset := Vector3(row[1]-rail[1],row[2]-rail[2],row[3]-rail[3])
+					offset = offset.rotated(Vector3.UP,-deg_to_rad(rail[7]))
+					if absf(offset.x)<.03 and absf(offset.z)<rail[6]*.5 and absf(offset.y-(rail[5]*.225+.75))<.02:
+						aboard = true
+				check(aboard,id+" "+str(row[0])+" sits on its launch rail")
 		var aa := SeaOrdnance.stations(s)
 		hulls[s.layout.drawing] = true
 		var number := 0

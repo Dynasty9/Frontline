@@ -9,6 +9,7 @@ var normals := PackedVector3Array()
 var colors := PackedColorArray()
 var uv := PackedVector2Array()
 var indices := PackedInt32Array()
+var pick: TriangleMesh
 
 
 func face(points: PackedVector3Array, col: Color, out: Vector3, paint := 0) -> void:
@@ -147,6 +148,17 @@ func rail(a: Vector3, b: Vector3, h := 1.0, sheet := false) -> void:
 		rod(q,q+rise,0.036,SeaColors.STEEL,5,0.74)
 
 
+## A cold ray against a detailed launcher would read back both buffers
+## from the GPU. Index the surface on the worker that drew the part.
+func prepare_pick() -> void:
+	var faces := PackedVector3Array()
+	faces.resize(indices.size())
+	for i: int in indices.size():
+		faces[i] = vertices[indices[i]]
+	pick = TriangleMesh.new()
+	pick.create_from_faces(faces)
+
+
 func build() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var a: Array = []
@@ -157,6 +169,8 @@ func build() -> ArrayMesh:
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if pick:
+		mesh.set_meta(&"pick",pick)
 	return mesh
 
 

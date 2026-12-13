@@ -123,14 +123,17 @@ func _weapons() -> void:
 			var housing := pivot.get_child(0) as MeshInstance3D
 			SeaMesh.mount(base,housing.mesh,tint)
 			if model.barrels[i]:
-				SeaMesh.mount(base,model.barrels[i].mesh,tint).transform = model.barrels[i].transform
+				SeaMesh.mount(base,model.barrels[i].mesh,tint)
 	train()
 
 
 func train() -> void:
 	var mounts := model.ship.spec.mounts
 	for i: int in mounts.size():
-		parts[mounts[i]].transform = model.mount_nodes[i].transform
+		var base := parts[mounts[i]]
+		base.transform = model.mount_nodes[i].transform
+		if model.barrels[i]:
+			(base.get_child(1) as MeshInstance3D).transform = model.barrels[i].transform
 	for i: int in model.aa.size():
 		var m := model.aa[i]
 		var parent := model.mount_nodes[m.parent].transform if m.parent >= 0 else Transform3D.IDENTITY
@@ -202,6 +205,22 @@ func click(e: InputEvent, at: Vector2, panel_size: Vector2) -> void:
 		pressed = Vector2.INF
 
 
+## These parts have a rigid transform. Both the outline picker and
+## the orbit camera use their actual surface, including empty bores.
+static func depth(part: MeshInstance3D, ray: Vector3, dir: Vector3, limit: float) -> float:
+	var local := part.global_transform.affine_inverse()
+	var from := local*ray
+	var towards := local.basis*dir
+	var box := part.get_aabb()
+	var entry: Variant = box.intersects_ray(from,towards)
+	if entry == null or (from.distance_to(entry)>limit and not box.has_point(from)):
+		return limit
+	var mesh := part.mesh
+	var surface: TriangleMesh = mesh.get_meta(&"pick") if mesh.has_meta(&"pick") else mesh.generate_triangle_mesh()
+	var face := surface.intersect_ray(from,towards)
+	return limit if face.is_empty() else minf(limit,from.distance_to(face.position))
+
+
 ## Test the mesh under the pointer first. A small screen-space margin
 ## makes the AA nests usable even on a full-length ship.
 func pick(at: Vector2, panel_size: Vector2) -> SeaSpec.Mount:
@@ -222,14 +241,9 @@ func pick(at: Vector2, panel_size: Vector2) -> SeaSpec.Mount:
 			margin = d
 			assist = m
 		for part: MeshInstance3D in base.get_children():
-			var local := part.global_transform.affine_inverse()
-			var from := local*ray
-			var towards := local.basis*dir
-			if part.get_aabb().intersects_ray(from,towards) == null:
-				continue
-			var face := part.mesh.generate_triangle_mesh().intersect_ray(from,towards)
-			if not face.is_empty() and from.distance_to(face.position)<closest:
-				closest = from.distance_to(face.position)
+			var t := depth(part,ray,dir,closest)
+			if t<closest:
+				closest = t
 				hit = m
 	var site := hit if hit else assist
 	if site:
@@ -237,7 +251,7 @@ func pick(at: Vector2, panel_size: Vector2) -> SeaSpec.Mount:
 		# ship silently select a battery on the opposite side.
 		var ship := model.ship
 		var blocks := ship.spec.hull().trace(ship.spec,ray,dir,ship.train,SeaArmor.EXTERIOR)
-		var depth := closest if hit else ray.distance_to(parts[site].position) - site.radius
-		if not blocks.is_empty() and blocks[0].t < depth - 1.0 and (blocks[0].plate.mount < 0 or blocks[0].plate.mount != ship.spec.mounts.find(site)):
+		var reach := closest if hit else ray.distance_to(parts[site].position) - site.radius
+		if not blocks.is_empty() and blocks[0].t < reach - 1.0 and (blocks[0].plate.mount < 0 or blocks[0].plate.mount != ship.spec.mounts.find(site)):
 			return null
 	return site

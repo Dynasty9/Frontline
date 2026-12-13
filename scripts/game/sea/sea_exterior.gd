@@ -21,7 +21,7 @@ class Preview:
 	var lane_next := LANES
 	var finish: String
 
-	func _init(spec: SeaSpec, preferred := SeaPaint.STANDARD) -> void:
+	func _init(spec: SeaSpec, preferred := SeaPaint.STANDARD, dock := false) -> void:
 		id = spec.id
 		finish = preferred
 		armor = spec.armor
@@ -39,11 +39,11 @@ class Preview:
 						art.parts[key] = mesh
 		batches.resize(LANES)
 		if not OS.has_feature("nothreads"):
-			tasks = WorkerThreadPool.add_group_task(_draw.bind(spec),LANES,LANES,true,"Build warship")
+			tasks = WorkerThreadPool.add_group_task(_draw.bind(spec,dock),LANES,LANES,true,"Build warship")
 		else:
 			lane_next = 0
 
-	func _draw(lane: int, spec: SeaSpec) -> void:
+	func _draw(lane: int, spec: SeaSpec, dock := false) -> void:
 		var batch := {}
 		match lane:
 			0:
@@ -59,6 +59,13 @@ class Preview:
 					art.finishes[finish] = SeaPaint.new(spec.id,finish)
 				else:
 					SeaOrdnance.lights(spec,art.parts,batch)
+		if dock:
+			for key: String in batch:
+				var weapon := not key.begins_with("@") and not key.ends_with("/projectile")
+				if weapon or key.ends_with("@scouts") or key.begins_with("@station/") or key.begins_with("@roof"):
+					var part: SeaMesh = batch[key]
+					if not part.indices.is_empty():
+						part.prepare_pick()
 		batches[lane] = batch
 
 	func join() -> void:
@@ -104,10 +111,10 @@ static func cached(id: String) -> SeaExterior:
 	return _ships[id].get_ref() as SeaExterior if _ships.has(id) else null
 
 
-static func for_ship(spec: SeaSpec, finish := SeaPaint.STANDARD) -> SeaExterior:
+static func for_ship(spec: SeaSpec, finish := SeaPaint.STANDARD, dock := false) -> SeaExterior:
 	var art := cached(spec.id)
 	if not art:
-		var build := Preview.new(spec,finish)
+		var build := Preview.new(spec,finish,dock)
 		build.join()
 		while not build.advance(true):
 			pass
@@ -135,7 +142,14 @@ func equip(model: SeaModel) -> void:
 			parent = model.bare
 		elif key.begins_with("@roof"):
 			parent = model.mount_nodes[key.trim_prefix("@roof").get_slice("/",0).to_int()]
-		var instance := SeaMesh.mount(parent,parts[key],model.material)
+		var material := SeaScout.finish(spec) if key.ends_with("@scouts") else model.material
+		var instance := SeaMesh.mount(parent,parts[key],material)
+		if key.begins_with("@station/"):
+			var site: Array = plan.gear[key.get_slice("/",1).to_int()]
+			instance.position = Vector3(site[1],site[2],site[3])
+			var gun := 0 if site[7]==0 else spec.main_count-1
+			instance.rotation.y = model.ship.train[gun]
+			model.directors[instance] = gun
 		if key.begins_with("@roof"):
 			model.roof_gear.append(instance)
 		if key in ["@wire","@rails"]:

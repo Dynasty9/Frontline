@@ -41,6 +41,10 @@ var list := VBoxContainer.new()
 var toolbar := HBoxContainer.new()
 var paint_bar := HBoxContainer.new()
 var paint_picker: OptionButton
+var bearing_bar := HBoxContainer.new()
+var bearing: OptionButton
+var start_angle := PackedFloat32Array()
+var traverse := 1.0
 var finishes := ConfigFile.new()
 var bottom := HBoxContainer.new()
 var sources := HBoxContainer.new()
@@ -60,6 +64,8 @@ var orbit := SeaOrbit.new()
 var landmark := ""
 var canvas := Control.new()
 var zoom_bar := HBoxContainer.new()
+var views := MenuButton.new()
+var landmarks: Dictionary[String,Array] = {}
 var ratio: Button
 var display: SeaInspection
 var card := SeaMountCard.new()
@@ -142,17 +148,24 @@ func _ready() -> void:
 	for i: int in TITLES.size():
 		tabs.append(tab(toolbar,TITLES[i],_inspect.bind(i),76))
 	finishes.load(SeaPaint.PREFERENCES)
-	add_child(paint_bar)
-	paint_bar.add_theme_constant_override("separation",1)
-	var paint_label := UiKit.caps("Paint",13,GRAY)
-	paint_label.add_theme_stylebox_override("normal",UiKit.box(UiKit.fa(INK,0.78),0,UiKit.LINE,0,8))
-	paint_label.size_flags_vertical = Control.SIZE_FILL
-	paint_bar.add_child(paint_label)
+	for bar: HBoxContainer in [paint_bar,bearing_bar]:
+		add_child(bar)
+		bar.add_theme_constant_override("separation",1)
+		var caption := UiKit.caps("Paint" if bar == paint_bar else "Train",13,GRAY)
+		caption.add_theme_stylebox_override("normal",UiKit.box(UiKit.fa(INK,0.78),0,UiKit.LINE,0,8))
+		caption.size_flags_vertical = Control.SIZE_FILL
+		bar.add_child(caption)
 	paint_picker = _select(paint_bar,[],297)
 	paint_picker.add_theme_font_size_override("font_size",14)
 	paint_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	paint_picker.tooltip_text = "Choose this ship’s finish in Port and in battle. Its equipment and armor stay the same."
 	paint_picker.item_selected.connect(_repaint)
+	bearing = _select(bearing_bar,["Stowed","Port beam","Starboard beam"],160)
+	bearing.add_theme_font_size_override("font_size",14)
+	bearing.tooltip_text = "Turn guns and torpedo launchers that can bear on this side. For inspection only."
+	bearing.item_selected.connect(func(_i: int) -> void:
+		start_angle = ship.train.duplicate()
+		traverse = 0.0)
 	add_child(batteries)
 	batteries.add_theme_constant_override("separation",2)
 	for i: int in 5:
@@ -187,13 +200,21 @@ func _ready() -> void:
 	zoom_bar.add_theme_constant_override("separation",1)
 	for site: String in SeaOrbit.CLOSEUPS:
 		_button(zoom_bar,site,_frame.bind(site))
+	zoom_bar.add_child(views)
+	views.text = "MORE VIEWS  ▾"
+	views.flat = false
+	views.focus_mode = FOCUS_NONE
+	views.add_theme_font_size_override("font_size",13)
+	views.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	views.tooltip_text = "Frame the bow, stern or a fitting aboard this ship"
+	views.get_popup().index_pressed.connect(func(i: int) -> void: _frame(landmarks.keys()[i]))
 	zoom_bar.add_child(UiKit.spacer(8))
 	_button(zoom_bar,"−",_zoom.bind(1.3),33).tooltip_text = "Zoom out"
 	ratio = _button(zoom_bar,"1.0×",_fit_ship,72)
 	ratio.tooltip_text = "Fit the whole ship at this angle"
 	ratio.add_theme_font_override("font",UiKit.mono(550))
 	_button(zoom_bar,"+",_zoom.bind(1.0/1.3),33).tooltip_text = "Zoom in"
-	for bar: HBoxContainer in [sources,zoom_bar,paint_bar]:
+	for bar: HBoxContainer in [sources,zoom_bar,paint_bar,bearing_bar]:
 		var looks := UiSeg.boxes(12)
 		looks[0].bg_color = UiKit.fa(INK,0.77)
 		looks[0].border_color = UiKit.RULE2
@@ -327,6 +348,8 @@ func _layout() -> void:
 	sources.position = Vector2(size.x-sources.get_combined_minimum_size().x-28,115)
 	batteries.position = Vector2(x,158)
 	paint_bar.position = batteries.position
+	var bar := batteries if layer==4 else paint_bar
+	bearing_bar.position = bar.position+Vector2(bar.get_combined_minimum_size().x+12,0)
 	plating.position = Vector2(size.x-28-plating.get_combined_minimum_size().x,158)
 	zoom_bar.reset_size()
 	zoom_bar.position = Vector2(size.x-28-zoom_bar.size.x,size.y-195)
@@ -601,7 +624,7 @@ func _prepare() -> void:
 			return
 		preparing = null
 	if next:
-		preparing = SeaExterior.Preview.new(SeaSpec.of(next),_finished_in(next))
+		preparing = SeaExterior.Preview.new(SeaSpec.of(next),_finished_in(next),true)
 
 
 func _finished_in(id: String) -> String:
@@ -620,7 +643,7 @@ func _repaint(index: int) -> void:
 
 func _preview(id: String) -> void:
 	if model:
-		if landmark and not (orbit.pivot + _origin()).is_equal_approx(SeaOrbit.center(ship.spec,landmark)):
+		if landmark and not (orbit.pivot + _origin()).is_equal_approx(_centre(landmark)):
 			landmark = ""
 		var scale_by := SeaSpec.of(id).length / ship.spec.length
 		orbit.pivot *= scale_by
@@ -650,8 +673,18 @@ func _preview(id: String) -> void:
 		recent[oldest].queue_free()
 		recent.erase(oldest)
 	shown.assign([model])
+	start_angle = ship.train.duplicate()
+	_train(1.0)
+	if model.mask and ship.train != start_angle:
+		model.inspect(0)
+	var pop := views.get_popup()
+	pop.clear()
+	for site: String in landmarks:
+		pop.add_item(landmarks[site][0])
+	if landmark and not (landmark in landmarks or landmark in SeaOrbit.CLOSEUPS):
+		landmark = "deck"
 	if landmark:
-		orbit.pivot = SeaOrbit.center(ship.spec,landmark) - _origin()
+		orbit.pivot = _centre(landmark) - _origin()
 		orbit.pan = orbit.pivot
 	_mark()
 	_options()
@@ -783,11 +816,19 @@ func _zoom(factor: float) -> void:
 	orbit.dolly(factor,orbit.pivot)
 
 
+func _centre(site: String) -> Vector3:
+	return landmarks[site][1] if site in landmarks else SeaOrbit.center(ship.spec,site)
+
+
 func _frame(site: String) -> void:
 	landmark = site
-	orbit.preset(SeaOrbit.CLOSEUPS[site])
-	orbit.pivot = SeaOrbit.center(ship.spec,site) - _origin()
-	orbit.scale_to = 0.31
+	if site in landmarks:
+		orbit.preset(landmarks[site][2])
+		orbit.scale_to = clampf(landmarks[site][3],.065,.32)
+	else:
+		orbit.preset(SeaOrbit.CLOSEUPS[site])
+		orbit.scale_to = .31
+	orbit.pivot = _centre(site)-_origin()
 
 
 func _inspect(i: int) -> void:
@@ -810,11 +851,14 @@ func _inspect(i: int) -> void:
 	for j: int in tabs.size():
 		tabs[j].set_pressed_no_signal(i == j)
 	var mask: int = SeaArmor.EXTERIOR | SeaArmor.INSIDE if i == 1 else int(LAYERS[i])
+	if traverse < 1.0 and (mask or i == 5):
+		_train(1.0)
 	if model.mask != mask:
 		model.inspect(mask,false)
 	plating.visible = mask != 0
 	paint_bar.visible = i == 0
 	batteries.visible = i == 4
+	bearing_bar.visible = i in [0,4]
 	card.visible = batteries.visible
 	if mask or i == 4:
 		if display:
@@ -836,7 +880,7 @@ func _inspect(i: int) -> void:
 	orbit.drag = MOUSE_BUTTON_NONE
 	canvas.visible = i != 5
 	zoom_bar.visible = i != 5
-	for j: int in 3:
+	for j: int in SeaOrbit.CLOSEUPS.size()+1:
 		zoom_bar.get_child(j).visible = not mask
 	section.visible = i == 5
 	model.visible = not section.visible
@@ -848,6 +892,30 @@ func _inspect(i: int) -> void:
 		mount = null
 	scene.dry_dock(model.mask != 0 or section.visible)
 	_layout()
+
+
+## Use the ship's actual traverse and elevation limits. The broadside
+## pose is local to Port and remains aligned with the armor and section.
+func _train(t: float) -> void:
+	var framed: bool = (traverse < 1.0 and t >= 1.0 and landmark in landmarks
+		and orbit.goal == landmarks[landmark][2] and (orbit.pivot+_origin()).is_equal_approx(_centre(landmark)))
+	traverse = t
+	var beam := PI*.5 if bearing.selected == 1 else -PI*.5
+	for i: int in ship.spec.mounts.size():
+		var m := ship.spec.mounts[i]
+		var to := beam if bearing.selected and m.covers(beam) and not m.hidden else m.rest
+		var old := start_angle[i]
+		var travel := absf(angle_difference(old,to))
+		if m.arc.y-m.arc.x < TAU-.00001:
+			travel = absf(m.source_angle(old,m.arc)-m.source_angle(to,m.arc))
+		ship.train[i] = m.train(old,to,TAU if t>=1.0 else travel*smoothstep(0,1,t))
+		ship.raise_gun[i] = 0.0 if m.type==SeaSpec.Battery.TORPEDO else m.elevate(ship.train[i],0.0)
+	model.animate(0,ship.pose,mode.elapsed,0)
+	if t>=1.0:
+		landmarks = SeaOrbit.landmarks(model)
+		if framed and landmark in landmarks:
+			orbit.pivot = _centre(landmark)-_origin()
+			orbit.goal = landmarks[landmark][2]
 
 
 func _filter(category: int) -> void:
@@ -872,6 +940,10 @@ func _locate_mount() -> void:
 		dismiss()
 	display.select(m)
 	display.pinned = true
+	if m.type == SeaSpec.Battery.TORPEDO and not m.hidden:
+		_frame("tube%d" % (ship.spec.mounts.find(m)-ship.spec.torpedo_start+1))
+		return
+	landmark = ""
 	var site := display.parts[m].transform
 	var side := signf(m.pos.x) if absf(m.pos.x)>1.0 else signf(orbit.direction().x)
 	orbit.preset(Vector2(side*1.91,.72))
@@ -925,7 +997,12 @@ func _process(dt: float) -> void:
 		ship.update_pose(mode.elapsed)
 	else:
 		ship.pose = Transform3D.IDENTITY
-	model.animate(dt,ship.pose,mode.elapsed,metres)
+	if traverse < 1.0:
+		_train(1.0 if UiMotion.reduced() else minf(1.0,traverse+dt/.72))
+		if layer == 4:
+			display.train()
+	else:
+		model.animate(dt,ship.pose,mode.elapsed,metres)
 	ratio.text = "%.1f×" % (1.0/orbit.zoom)
 	if display and (not isolated or layer == 4):
 		var vp := get_viewport()
@@ -983,18 +1060,26 @@ func _navigate(e: InputEvent) -> void:
 	canvas.mouse_default_cursor_shape = Control.CURSOR_MOVE if orbit.drag else Control.CURSOR_ARROW
 
 
-## Above the armor mesh, intersect the centreline for mastheads
-## and the deck plane for an overhead view.
+## Guns, rangefinders and floats can reach far beyond the armor.
+## Only a ray in empty space uses the centerline or deck plane.
 func _anchor(at: Vector2) -> Vector3:
 	var from := camera.project_ray_origin(at)
 	var dir := camera.project_ray_normal(at)
 	var local := model.transform.affine_inverse()
 	var s := ship.spec
 	var hits := s.hull().trace(s,local*from,local.basis*dir,ship.train,model.mask if model.mask else SeaArmor.EXTERIOR | SeaArmor.INSIDE)
-	var t := camera.position.distance_to(orbit.pan + _origin())
-	if not hits.is_empty():
-		t = hits[0].t
-	elif absf(dir.y)>absf(dir.x) and absf(dir.y)>0.4:
+	var t := INF if hits.is_empty() else hits[0].t
+	if not model.mask:
+		for base: Node3D in model.mount_nodes:
+			for part: MeshInstance3D in base.get_children():
+				t = SeaInspection.depth(part,from,dir,t)
+		for part: Node in model.detailed.get_children():
+			if part is MeshInstance3D and part.mesh.resource_name in ["@scouts","@station"]:
+				t = SeaInspection.depth(part,from,dir,t)
+	if is_finite(t):
+		return from + dir*t - _origin()
+	t = camera.position.distance_to(orbit.pan + _origin())
+	if absf(dir.y)>absf(dir.x) and absf(dir.y)>0.4:
 		t = (s.freeboard-from.y)/dir.y
 	elif absf(dir.x)>0.25:
 		t = -from.x/dir.x
@@ -1172,6 +1257,10 @@ func _legend(x: float) -> void:
 		UiKit.text(self,Vector2(x,179),"Drag along the ship or scroll in 1 m steps. Room outlines are illustrative.",14,UiKit.TEXT)
 		return
 	var tips := "Drag to orbit    ·    Shift-drag to pan    ·    Scroll to zoom    ·    Double-click to focus"
+	if zoom_bar.position.x-x < 546:
+		tips = "Drag · Orbit    Shift · Pan    Scroll · Zoom    Double-click · Focus"
+	if zoom_bar.position.x-x < 397:
+		tips = "Drag to orbit   ·   Scroll to zoom"
 	UiKit.text(self,Vector2(x,size.y-174),tips,14,UiKit.TEXT)
 	if layer == 0:
 		return
@@ -1188,6 +1277,8 @@ func _legend(x: float) -> void:
 				tip = "Pinned   ·   Click another weapon to switch   ·   Esc to unpin"
 			elif not ship.spec.unplaced.is_empty():
 				tip = "Hover to inspect   ·   Click to pin   ·   Extra AA in Ship data"
+			if bearing_bar.get_rect().end.x + 42 + UiKit.font(500).get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x > size.x:
+				tip = "Pinned   ·   Esc to unpin" if display.pinned else "Hover to inspect   ·   Click to pin"
 			UiKit.text_f(self,UiKit.font(500),Vector2(x,181),tip,14,UiKit.TEXT,HORIZONTAL_ALIGNMENT_RIGHT,size.x-x-28)
 			return
 	for item: Array in legend:
@@ -1324,6 +1415,13 @@ func _details() -> void:
 	page.add_child(UiKit.label("%.1f m length    %.1f m beam    %.1f m draft    %s HP" % [s.length,s.beam,s.draft,UiKit.fmt_num(s.hp)]))
 	page.add_child(UiKit.label("%s kn    %d m turn    %.1f s rudder    %.2f km detection" % [s.speed,s.radius,s.shift,s.detect*0.001]))
 	page.add_child(UiKit.label("%d mm belt    %d mm ends    %d mm outer deck    %d%% torpedo protection" % [s.belt,s.ends,s.deck,roundi(s.tds*100)]))
+	var planes: Dictionary[String,int] = {}
+	for row: Array in model.art.plan.gear:
+		if SeaScout.NAMES.has(row[0]):
+			var aircraft: String = SeaScout.NAMES[row[0]]
+			planes[aircraft] = planes.get(aircraft,0)+1
+	for aircraft: String in planes:
+		page.add_child(UiKit.label("On deck   ·   %d × %s   ·   Visual only" % [planes[aircraft],aircraft],13,GRAY))
 	_layout_data(page,s)
 	page.add_child(UiKit.header("Main battery"))
 	page.add_child(UiKit.label("%d × %d mm   [%s]     %.2f km    %.1f s reload    %.1f s to turn 180°" % [s.barrel_count(),s.caliber,s.gun_text(),s.reach * 0.001,s.reload, PI/s.traverse]))

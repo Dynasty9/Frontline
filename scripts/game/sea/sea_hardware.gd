@@ -17,36 +17,44 @@ const R := Vector3.RIGHT
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
-const LARGE := ["dome","finder","director","catapult","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns","floatplane"]
+const LARGE := ["dome","finder","director","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns","floatplane"]
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
 	var cache := {}
 	for row: Array in plan.gear + ([] if large else plan.wall):
 		var part: String = row[0]
-		if (part in LARGE) != large or part=="capstan":
+		var scout := SeaScout.NAMES.has(part)
+		var trainable := part in SeaDirector.TYPES
+		if (part in LARGE or scout or trainable) != large or part=="capstan":
 			continue
 		if part in ["radar","dish","horns"] and (s.year < 1939 or s.navy=="JP" and s.year<1943):
 			continue
 		var dims := Vector3(row[4],row[5],row[6])
+		if trainable:
+			batch["@station/%d" % plan.gear.find(row)] = SeaDirector.new(part,dims,s)
+			continue
 		var source: SeaMesh = cache.get([part,dims])
 		if not source:
-			source = SeaMesh.new()
-			if large:
-				_appliance(source,dims,part,s.navy)
+			if scout:
+				source = SeaScout.new(part,dims,s.year)
 			else:
-				_fittings(source,dims,part)
+				source = SeaMesh.new()
+				if large:
+					_appliance(source,dims,part,s.navy)
+				else:
+					_fittings(source,dims,part)
 			cache[[part,dims]] = source
 		var angles := Vector3.ZERO
 		if row.size()>7: angles.y = deg_to_rad(row[7])
 		if row.size()>8: angles.x = deg_to_rad(row[8])
 		if row.size()>9: angles.z = deg_to_rad(row[9])
 		var t := Transform3D(Basis.from_euler(angles),Vector3(row[1],row[2],row[3]))
-		if part == "finder" and s.family == "Bismarck" and t.origin.y>30:
-			t.origin.y -= .54
 		if part == "lamp":
 			t.basis *= Basis(U,PI)
 		var key := "@equipment" if large else "@fittings"
+		if scout:
+			key = "@scouts"
 		if row.size()>10:
 			key = "@roof%d/%s" % [row[10],key]
 		if not batch.has(key):
@@ -78,6 +86,15 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 			g.rod(-y,y*.33,.04,STEEL)
 			g.hoop(y*.36,x,.64*y,.015,PIPE,13)
 			g.hoop(y*.36,z,.64*y,.015,PIPE,13)
+		"sumatra":
+			g.rod(-z*2.6,z,.046,PIPE,6)
+			for j: int in range(-1,2):
+				g.rod(-x+y*j,x+y*j,.019,IRON,5)
+				g.rod(-y+x*j,y+x*j,.019,IRON,5)
+			for side: int in [-1,1]:
+				var a := side*x*.51
+				g.rod(a,a+z,.026,DARK)
+				g.rod(a+z-.73*y,a+z+.73*y,.025,IRON)
 		"tripod":
 			for delta: Vector3 in [z,-.76*z-x,-.76*z+x]:
 				g.rod(-y+delta,.88*y,.032,PIPE,6,.74)
@@ -160,6 +177,28 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 			g.rod(.19*F-.148*R,.19*F+.148*R,.015,PIPE,5)
 			g.rod(.19*F-.148*U,.19*F+.148*U,.015,PIPE,5)
 			g.box(-y+.13*F,Vector3(.89,.061,.34),IRON,.043)
+		"hangar","gable":
+			_hangar(g,dims,part=="gable")
+		"guide":
+			for s: int in [-1,1]:
+				g.box(x*s,Vector3(.163,dims.y,dims.z),IRON)
+				g.box(x*s+y,Vector3(.079,.021,dims.z),PIPE)
+		"turntable":
+			g.rod(-y,y,r,IRON,32,1,.99,PIPE)
+			g.hoop(y,R*r*.93,F*r*.93,.023,STEEL,24)
+			for i: int in [-1,1]:
+				g.box(y+R*i*.66,Vector3(.094,.043,2.0*sqrt(maxf(.01,r*r-.46))),IRON)
+		"jib":
+			# A short lifting beam slung from the funnel gallery.
+			var root := y-z
+			g.rod(root,root-.91*y,x.x,PIPE,12,.73)
+			g.box(.27*y,Vector3(.288,.278,dims.z),STEEL,.038)
+			g.rod(root,.28*y+z,.046,IRON,6)
+			g.rod(.25*y+z-x*.36,.25*y+z+x*.36,.171,PIPE,10)
+			for s: int in [-1,1]:
+				g.rod(.25*y+z+F*.127*s,z-y+F*.057*s,.016,DARK,5)
+			g.rod(z-y-.067*R,z-y+.067*R,.083,IRON,9)
+			g.hoop(z-y-.15*U,R*.084,U*.099,.027,DARK,10)
 		"louver":
 			g.box(O,dims,IRON,.026)
 			for j: int in 7:
@@ -215,9 +254,9 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 			g.rod(-y,.42*y,r,BRASS,9,.44)
 			g.rod(.39*y,y,r*.15,IRON,6)
 		"float":
-			g.rod(-z,z,.34*dims.y,PIPE,10,.58)
-			g.box(-z*.47,Vector3(dims.x,.053,.41*dims.z),IRON,.11)
-			g.box(z*.62,Vector3(dims.x*.49,.03,.22*dims.z),STEEL,.085)
+			_paravane(g,dims)
+		"loader","drill":
+			_loader(g,dims,part=="loader")
 		"flask","depth":
 			if part=="depth" and dims.z>dims.x*2.16 and dims.z>2.04:
 				for k: int in [-1,1]:
@@ -235,6 +274,92 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 				g.rod(end*.75*side,end*.84*side,r*.93,STEEL,9)
 		_:
 			push_error("Unknown naval fitting "+part)
+
+
+## A streamlined mine guard with a towing shoe, main plane, cruciform
+## tail and two retaining straps. Some racks present the long axis in X.
+static func _paravane(g: SeaMesh, d: Vector3) -> void:
+	var z := (R if d.x>d.z else F)*maxf(d.x,d.z)*.5
+	var x := (F if d.x>d.z else R)*minf(d.x,d.z)*.5
+	var y := U*d.y*.5
+	var r := minf(x.length()*.73,y.y*.506)
+	g.rod(z*.90,z*.66,r*.26,STEEL,16,3.58)
+	g.rod(z*.66,z*.16,r*.93,STEEL,16,1.08)
+	g.rod(z*.16,-z*.72,r,STEEL,16,.31)
+	g.rod(-z*.72,-z,r*.31,PIPE,12,.38)
+	g.rod(z*.86,z*.96,r*.34,IRON,10,.75)
+	g.hoop(z*.955,z*.05,y*.134,.022,IRON,10)
+	for k: int in [-1,1]:
+		var wing := x*k
+		var root := .37*z-.24*y
+		var tip := .36*z+wing-.18*y
+		g.face([root+.264*z,tip+.173*z,tip-.184*z,root-.231*z],STEEL,U)
+		g.rod(root+.265*z,tip+.174*z,.039,PIPE,6)
+		g.rod(root-.231*z,tip-.184*z,.026,IRON,5)
+		g.rod(.38*z+.512*y,tip,.029,PIPE)
+		for fin: Vector3 in [wing*.56,y*k*.93]:
+			g.face([-.614*z,-.748*z+fin,-.991*z+fin,-.937*z],PIPE,fin.cross(z))
+			g.rod(-.752*z+fin,-.986*z+fin,.022,IRON,5)
+		var strap := z*(.34*k+.15)
+		var ring := (.97 if k>0 else .74)*r
+		g.rod(strap-z*.024,strap+z*.024,ring+.017,IRON,14)
+		g.rod(strap-y*.916,strap-U*ring,ring*.36,PIPE,8)
+		g.rod(strap-y*.897-.29*x,strap-y*.897+.29*x,.048,IRON,6)
+
+
+## The 5-inch loading machine has a real rammer and a dummy breech.
+## Its open loading tray is distinct from a torpedo guide or a barrel.
+static func _loader(g: SeaMesh, size: Vector3, powered: bool) -> void:
+	var y := U*size.y*.5
+	var z := F*size.z*.47
+	var x := R*size.x*.284
+	var axle := U*(size.y*.138)
+	g.box(.08*z-.919*y,Vector3(size.x*.73,.151,size.z*.41),PIPE,.106)
+	for k: int in [-1,1]:
+		var side := x*k
+		for foot: int in [-1,1]:
+			var p := side+z*(.37*foot+.074)-.907*y
+			g.rod(p,side+axle,.089,STEEL,6,1.33)
+			g.rod(p,axle+side*.53,.047,PIPE,6)
+			g.post(p+R*k*.079,.102,.039,IRON,6)
+		g.rod(axle+side*.56,axle+side*1.23,.233,PIPE,16)
+		g.rod(axle+side*1.23,axle+side*1.34,.16,IRON,14)
+	var crank := axle-x*1.49
+	g.rod(axle-x,crank,.071,PIPE,8)
+	g.hoop(crank,.233*F,.233*U,.022,IRON,14)
+	for k: int in 3:
+		g.rod(crank,crank+F.rotated(R,k*TAU/3)*.228,.018,DARK,5)
+	g.rod(crank+.208*F,crank+.208*F-.12*R,.024,MAHOGANY)
+	var action := SeaMesh.new()
+	action.box(.109*F,Vector3(.599,.539,.68),STEEL,.085)
+	action.box(-.182*F,Vector3(.521,.444,.158),IRON,.032)
+	action.rod(-.264*F,-.271*F,.122,PIPE,14,1,1,HOLE)
+	action.rod(.422*F,z*.89,.208,STEEL,16,.76,1,HOLE)
+	action.rod(z*.84,z*.92,.172,PIPE,14,1,1,HOLE)
+	# Rolled sheet cradles the round along its lower half.
+	var left := -.169*R
+	for i: int in range(1,9):
+		var right := -.169*(R*cos(PI*i/8)+U*sin(PI*i/8))
+		action.face([left-.236*F,right-.236*F,right-z,left-z],PIPE,-left-right)
+		left = right
+	for k: int in [-1,1]:
+		var rail := k*.168*R
+		action.rod(rail-.219*F,rail-z,.029,STEEL,6)
+		action.rod(rail-.154*U-.229*F,rail-.154*U-z,.025,IRON,5)
+	if powered:
+		var piston := x*.78-.043*U
+		action.rod(piston-.34*z,piston-.95*z,.154,STEEL,16,.83)
+		action.rod(piston-.352*z,piston+.114*z,.067,IRON,10)
+		action.box(piston-.477*z,Vector3(.33,.389,.541),STEEL,.054)
+		for n: int in [-1,1]:
+			for j: int in 4:
+				action.post(piston+.126*R*n+.176*U-.477*z+F*.128*(j-1.5),.035,.019,IRON,6)
+		action.rod(piston-.911*z,-.98*z,.058,IRON,7)
+		action.box(-.977*z,Vector3(.202,.216,.053),PIPE,.015)
+		action.rod(piston-.39*z,piston-.17*z+.38*U,.026,DARK,6)
+		action.rod(piston-.17*z+.38*U,piston-.14*z+.46*U,.045,BRASS,8)
+	var angle := .371 if powered else .176
+	g.stamp(action,Transform3D(Basis(R,angle),axle))
 
 
 static func _raft(g: SeaMesh, size: Vector3, cover := Color("9b9074")) -> void:
@@ -272,6 +397,37 @@ static func _raft(g: SeaMesh, size: Vector3, cover := Color("9b9074")) -> void:
 		g.rod(p-w*span*.88,p+w*span*.88,.034,SeaColors.TEAK,4)
 
 
+## Ribbed sliding leaves run under the roof. Forward side hangars
+## on the German battleships have sloping eaves at both ends.
+static func _hangar(g: SeaMesh, size: Vector3, peaked: bool) -> void:
+	var panels := maxi(2,roundi(size.x/1.35)*2)
+	var foot := U*(-.5*size.y)+F*.5*size.z
+	var prev := Vector3.ZERO
+	var eave := Vector3.ZERO
+	for j: int in panels+1:
+		var u := float(j)*2.0/panels-1.0
+		var p := foot+R*u*.5*size.x
+		var top := p+U*size.y*(1.0-(.353*absf(u) if peaked else 0.0))
+		g.rod(p,top,.047,PIPE,6)
+		if j:
+			g.face([prev,p,top,eave],STEEL,F,3)
+			g.face([eave,top,top-F*size.z,eave-F*size.z],PIPE,U)
+			g.rod(eave,top,.089,IRON,6)
+			g.rod(prev,p,.061,IRON,6)
+		if j in [0,panels]:
+			g.face([p,top,top-F*size.z,p-F*size.z],PIPE,u*R)
+		prev = p
+		eave = top
+	for side: int in [-1,1]:
+		var width := R*side*size.x*.5
+		var handle := foot+U*1.051+R*side*.137+F*.056
+		g.rod(handle,handle+U*.317,.031,IRON,7)
+		for level: float in [.09,.56]:
+			var p := foot+U*(size.y*level)+F*.041
+			g.rod(p,p+width,.038,PIPE,5)
+			g.rod(p+width-.13*U,p+width+.13*U,.081,IRON,8)
+
+
 static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) -> void:
 	match part:
 		"floatplane":
@@ -289,8 +445,8 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 			_optics(g,size,part,navy)
 		"lamp":
 			_searchlight(g,size)
-		"catapult":
-			_track(g,size)
+		"catapult","fixedrail":
+			_track(g,size,navy,part=="fixedrail")
 		"screw","screw4":
 			var blades := 4 if part == "screw4" else 3
 			var w := size.x*.5
@@ -709,24 +865,54 @@ static func _floatplane(g: SeaMesh, size: Vector3) -> void:
 		g.rod(at-.47*y-.6*F,at-.47*y+.47*F,.2,STEEL,12,.53)
 
 
-static func _track(g: SeaMesh, size: Vector3) -> void:
-	var w := minf(size.x,.76*size.y)*.45
+## Measure from the bearing on the deck. The powder catapult's longer
+## arm points in the direction of launch. Fixed rails span a deck or roof.
+static func _track(g: SeaMesh, size: Vector3, navy: String, fixed: bool) -> void:
+	var w := .66
 	var h := size.y*.225
 	var l := size.z*.5
-	g.rod(-size.y*.49*U,-U*h,w*1.23,STEEL,14)
+	var mid := F*(2.55 if not fixed and navy in ["US","JP"] else 0.0)
+	var foot := -size.y*.49*U
+	var bays := roundi(l/1.22)*2
+	if fixed:
+		for f: float in [-.57,0,.57]:
+			g.block(F*l*f+foot,Vector3(1.69,size.y*.29,.56),STEEL,.065,.85)
+	else:
+		var r := clampf(size.x*.42,1.26,1.93)
+		g.rod(foot,-U*h,r*.83,PIPE,20,1.03)
+		g.post(foot,.135,r,STEEL,24)
+		g.post(-U*(h+.132),.132,r*.94,IRON,24)
+		for j: int in 12:
+			g.post(foot+U*.132+R.rotated(U,TAU*j/12.0)*r*.927,.071,.058,IRON,6)
 	for i: int in [-1,1]:
-		var edge := i*w*R
+		var edge := mid+i*w*R
 		for j: int in [-1,1]:
 			g.box(edge+j*h*U,Vector3(.157,.135,size.z),STEEL)
-		var last := edge-l*F
-		for j: int in 19:
-			var p := edge+l*(float(j)/9-1.0)*F+(h if j&1 else -h)*U
-			g.rod(last,p,.065,PIPE,4)
+		g.box(edge+(h+.076)*U,Vector3(.198,.026,size.z),IRON)
+		var last := edge-l*F-h*U
+		for j: int in bays+1:
+			var beam := edge+F*l*(float(j)*2/bays-1.0)
+			var p := beam+(h if j&1 else -h)*U
+			g.rod(last,p,.069,STEEL,4)
+			if j%2==0:
+				g.rod(beam-h*U,beam+h*U,.078,STEEL,4)
 			last = p
-	for j: int in 20:
-		var p := U*h+F*l*(float(j)*.1-.95)
-		g.rod(p-R*w-F*l*.05,p+R*w+F*l*.05,.048,STEEL,6)
-		g.rod(p-R*w+F*l*.05,p+R*w-F*l*.05,.04,STEEL,5)
-	g.box(U*h*.78,Vector3(w*.5,.078,size.z*.94),IRON)
-	g.box(U*h,Vector3(w*2.3,.27,1.14),PIPE)
-	g.ladder(-U*h-F*l+R*w*1.03,U*h-F*l+R*w*1.03,R*.23)
+		var brake := edge+F*l-U*.05
+		g.rod(brake-F*1.67,brake,.141,PIPE,10)
+		g.rod(brake-F*1.61,brake-F*2.5,.086,IRON,9)
+		g.box(edge+F*(l-.17)+U*(h+.128),Vector3(.17,.21,.31),DARK,.029)
+	for j: int in bays:
+		var p := mid+U*h+F*l*((float(j)*2+1.0)/bays-1.0)
+		var diagonal := F*l/bays+R*w*(-1 if j%2==0 else 1)
+		g.rod(p-diagonal,p+diagonal,.043,STEEL,5)
+	g.rod(mid-F*l*.94,mid+F*l*.64,minf(.283,h*.62),PIPE,12)
+	g.rod(mid-F*l,mid-F*l*.91,minf(.333,h*.71),IRON,12)
+	g.rod(mid-F*l*.98+U*h*.65,mid+F*l*.94+U*h*.65,.023,DARK,5)
+	if not fixed:
+		g.box(R*1.16-U*h,Vector3(.99,.086,2.68),PIPE,.08)
+		g.rail(R*1.645-U*h-F*1.24,R*1.645-U*h+F*.96,.91)
+		g.ladder(R*1.19+F*1.51+foot,R*1.19+F*1.33-U*h,R*.46)
+		g.rod(R*w,R*1.037,.042,IRON)
+		g.hoop(R*1.039,U*.224,F*.224,.025,DARK,14)
+		g.rod(R*1.04-U*.224,R*1.04+U*.224,.022,IRON)
+		g.rod(R*1.04-F*.224,R*1.04+F*.224,.022,IRON)

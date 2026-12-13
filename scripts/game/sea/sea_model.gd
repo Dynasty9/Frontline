@@ -15,6 +15,7 @@ var aa: Array[SeaSpec.Mount] = []
 var outlets := PackedVector3Array()
 var detailed := Node3D.new()
 var roof_gear: Array[MeshInstance3D] = []
+var directors: Dictionary[MeshInstance3D,int] = {}
 var bare := Node3D.new()
 var cutaway: Node3D
 var mask := 0
@@ -25,7 +26,7 @@ var wear := 0.0
 func _init(s: SeaShip, moored := false, finish := SeaPaint.STANDARD) -> void:
 	ship = s
 	var spec := s.spec
-	art = SeaExterior.for_ship(spec,finish)
+	art = SeaExterior.for_ship(spec,finish,moored)
 	add_child(bare)
 	bare.add_child(detailed)
 	aa = SeaOrdnance.stations(spec)
@@ -78,7 +79,12 @@ func repaint(key: String) -> void:
 				Mats.set_material(part,material)
 	for i: int in mount_nodes.size():
 		for part: MeshInstance3D in mount_nodes[i].get_children():
-			paint.register_mount(part,s.mounts[i],part == barrels[i])
+			if Mats.base_of(part.material_override) == material:
+				paint.register_mount(part,s.mounts[i],part == barrels[i])
+	if paint.pattern:
+		for part: MeshInstance3D in directors:
+			var p := part.position
+			Mats.set_inst(part,&"stowed",Vector4(p.x,p.y,p.z,s.mounts[directors[part]].rest))
 
 
 func _ensign(parent: Node3D, peak: Transform3D, cell: int, h: float) -> MeshInstance3D:
@@ -119,6 +125,9 @@ func animate(dt: float, pose: Transform3D, time: float, distance: float) -> void
 		rotate_object_local(Vector3.RIGHT, -0.46 * sin(fall * PI))
 		position.y -= spec.beam * 2.0 * fall * fall
 		return
+	if close:
+		for station: MeshInstance3D in directors:
+			station.rotation.y = ship.train[directors[station]]
 	for i: int in mount_nodes.size():
 		var m := spec.mounts[i]
 		var pivot := mount_nodes[i]

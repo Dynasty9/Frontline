@@ -190,6 +190,14 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 		size = 1.86
 	var drums := {}
 	for row: Array in plan.gear:
+		if row[0]=="catapult" and row.size()<=10:
+			# Some plans show the circular walkway without the pedestal below.
+			var foot := Vector3(row[1],float(row[2])-.49*float(row[5]),row[3])
+			var rise := foot.y-_floor(shape,foot)
+			if rise > .08:
+				var r := clampf(float(row[4])*.42,1.26,1.93)
+				gear.rod(foot-(rise+.17)*U,foot,r,STEEL,24,.91)
+				gear.post(foot-U*.207,.099,r*1.075,PIPE,24)
 		if row[0]!="capstan":
 			continue
 		var drum := Vector3(row[1],row[2],row[3])
@@ -622,15 +630,22 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 			var b := stern-U*(.5+j*.72)
 			_cable(rails,a,b,0.24)
 	# Signal halyards hang in a fan from each yard to the nearest platform.
+	var rotating: bool = plan.gear.any(func(site: Array) -> bool: return site[0] in SeaDirector.TYPES)
 	for point: Vector3 in yards:
 		var mast := high if absf(point.z-high.z)<absf(point.z-stern.z) else stern
-		if point.y < .54*mast.y or absf(point.z-mast.z)>9 or absf(point.x)<1.25:
+		# Don't rig the bridge stays as yards across a moving foretop.
+		var training := rotating and mast==high
+		if point.y < .54*mast.y or absf(point.z-mast.z)>9.0 or absf(point.x)<1.25:
+			continue
+		if training and point.z < mast.z-1.0:
 			continue
 		var anchor_point := Vector3(point.x*.57,point.y*.59,mast.z)
 		for row: Array in plan.decks:
 			if row[0] < anchor_point.y or row[0] > point.y-3.1:
 				continue
 			for i: int in range(1,row.size(),3):
+				if training and row[i+1]<mast.z-.15:
+					continue
 				if absf(float(row[i])-point.x*.58)<1.71 and absf(float(row[i+1])-mast.z)<2.9:
 					anchor_point = Vector3(row[i],float(row[0])+.82,row[i+1])
 		for j: int in 3:

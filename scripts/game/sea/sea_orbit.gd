@@ -35,6 +35,53 @@ static func center(s: SeaSpec, site: String) -> Vector3:
 	return bow + Vector3.FORWARD * (0.27*s.mounts[0].tube_length)
 
 
+## Frame fittings in metres. Sister ships keep the same bookmark even
+## when the weapon, its position or the hull length changes.
+static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
+	var s := model.ship.spec
+	var sights: Dictionary[String,Array] = {
+		"bow": ["Bow",Vector3(0,s.freeboard*.91,-s.length*.453),Vector2(-2.48,.24),.157],
+		"stern": ["Stern",Vector3(0,s.freeboard*.99,s.length*.424),Vector2(-.869,.43),.18],
+	}
+	var tube := 0
+	for i: int in s.mounts.size():
+		var m := s.mounts[i]
+		if m.type!=SeaSpec.Battery.TORPEDO or m.hidden:
+			continue
+		tube += 1
+		var box := model.art.parts[m.housing()].get_aabb()
+		var centre := model.mount_nodes[i].transform*box.get_center()
+		var caption := "Torpedoes   ·   Bank %d   /   %d × %d mm" % [tube,m.barrels,m.mm]
+		sights["tube%d" % tube] = [caption,centre,tube_view(m,model.ship.train[i]),1.56*box.size.length()/s.length]
+	var count := 0
+	for row: Array in model.art.plan.gear:
+		var equipment: String = row[0]
+		if equipment in SeaDirector.TYPES:
+			var site := "Foretop" if equipment=="seetakt_top" else ("Aft" if row[7] else "Forward")
+			var pos := Vector3(row[1],row[2]+row[5]+.36,row[3])
+			var yaw := -.686 if row[7] else -2.41
+			sights[site] = ["Fire control   ·   "+site,pos,Vector2(yaw,.27),maxf(13.5,row[4]*1.74)/s.length]
+		elif SeaScout.NAMES.has(equipment):
+			count += 1
+			var pos := Vector3(row[1],row[2]+row[5]*.37,row[3])
+			if row.size()>10:
+				pos = model.mount_nodes[row[10]].transform*pos
+			var side := 1 if pos.x>.01 else -1
+			var yaw := side*(1.11 if absf(sin(deg_to_rad(row[7])))>.59 else 2.19)
+			var spot := "   ·   "+("Starboard" if side==1 else "Port") if absf(pos.x)>4 else ""
+			var nameplate := str(SeaScout.NAMES[equipment])+spot
+			sights["scout%d" % count] = [nameplate,pos,Vector2(yaw,.45),1.65*maxf(row[4],row[6])/s.length]
+	return sights
+
+
+static func tube_view(m: SeaSpec.Mount, train: float) -> Vector2:
+	# Stowed, show the mechanism from above. Look under the cutaway
+	# muzzles when the bank points out to sea.
+	if absf(sin(train))>.78:
+		return Vector2(-signf(sin(train))*1.88,.138)
+	return Vector2(1.96 if m.pos.x>.4 else -1.96,.66)
+
+
 func preset(view: Vector2, immediate := false) -> void:
 	drag = MOUSE_BUTTON_NONE
 	goal = view
