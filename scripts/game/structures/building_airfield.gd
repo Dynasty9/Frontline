@@ -979,9 +979,7 @@ static func _berm_mesh(key: String, inner: Vector2, profile: PackedVector2Array,
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = nrm
 	arrays[Mesh.ARRAY_TEX_UV] = uv
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(m, arrays)
+	var m := MeshArrays.kept_mesh(arrays)
 	_meshes[full] = m
 	return m
 

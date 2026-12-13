@@ -2,6 +2,10 @@ extends UnitTest
 class ClearCombat extends Combat:
 	func ray(_from: Vector3, _to: Vector3, _ex: Array = []) -> Dictionary:
 		return {}
+	func line_blocked(_from: Vector3, _to: Vector3, _ex: Array = []) -> bool:
+		return false
+	func ray_stop(_from: Vector3, _to: Vector3, _ex: Array = []) -> Vector3:
+		return Vector3.INF
 
 class CoverProbe extends Soldier:
 	var sought := false

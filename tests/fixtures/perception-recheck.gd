@@ -6,9 +6,11 @@ class Sight extends Combat:
 	var physics: PhysicsDirectSpaceState3D
 	func space() -> PhysicsDirectSpaceState3D:
 		return physics
-	func ray(a: Vector3, b: Vector3, ex: Array = []) -> Dictionary:
+	# (every look that goes to the physics aims the query first: once for each
+	# line asked about, once for each target a standing man looks at)
+	func _aim(a: Vector3, b: Vector3, ex: Array) -> void:
 		queries += 1
-		return super.ray(a, b, ex)
+		super._aim(a, b, ex)
 	func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 		smoke_checks += 1
 		return super.smoke_blocks(a, b)
@@ -119,6 +121,7 @@ func _ready() -> void:
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees once the ground is clear")
 	world.terrain = null
 	world.fires.smokes.append([Vector3(5, 1, 0), 4.0])
+	sight.smoke_changed()
 	assert(not sight.can_see_from(eye, enemy, [], false), "Moving sight still checks smoke")
 	assert(not sight.can_see_from(eye, enemy, []))
 	# (a line through smoke costs no ray: the smoke is checked afresh each time instead)
@@ -126,6 +129,7 @@ func _ready() -> void:
 	assert(not sight.can_see_from(eye, enemy, []) and sight.smoke_checks > before, "Smoke obstruction must never be cached")
 	assert(not sight._blocked_sight.has([eye, enemy.get_instance_id()]), "Smoke obstruction must never be cached")
 	world.fires.smokes.clear()
+	sight.smoke_changed()
 	assert(sight.can_see_from(eye, enemy, [], false), "Moving sight sees immediately after smoke clears")
 	assert(sight.can_see_from(eye, enemy, []), "Dissipated smoke restores visibility immediately")
 	world.free()

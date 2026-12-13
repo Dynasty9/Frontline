@@ -738,3 +738,63 @@ runs, more than this saves, so `tools/perf_ab.py` (6 rounds) showed soldiers
 Tried and dropped: telling each squad near a firer of him once rather than once
 for each of its men standing together (`fire_bullet`'s reveal). The reveal
 pass cost 0.58-0.72 ms a tick before and 0.61-0.67 after: nothing measurable.
+
+## Smoke clouds copied into flat lists (12 December 2026)
+
+Every sight line in a fight asks whether smoke closes it: about 340 lines a
+tick in the combat stress battle, most of them through one of a dozen smoke
+screens and a handful of burning houses. Each one read every smoke round's
+place and cloud size off the round itself. `Combat.smoke_blocks` now reads
+them from two flat lists (cloud middles and radii) that it copies out the first
+time a line is asked about after a cloud changed: a round's cloud growing or
+thinning (its `smoke_r` setter tells Combat), a round coming or going, the
+fires' smoke being redrawn, or a new tick. Fights match main tick for tick.
+
+| combat, 480 men (nested, 3 runs each) | main | this |
+| --- | --- | --- |
+| `scan LOS` | 2.66 / 2.66 / 2.65 ms | 2.28 / 2.17 / 2.22 ms |
+
+## Men who can't fire soon step every second tick (12 December 2026)
+
+In the combat stress battle (480 men) about 190 men a tick ran their full fight
+tick though only about 8 of them fired: most were ducked below their cover
+till their next look over it, or between bursts. A man at a halt who can't
+fire for the next two ticks now runs it every second tick (`ALERT_EVERY`) on
+the time gathered meanwhile (`Soldier._holding_fire`). A round, or his look
+over the wall, still comes on the tick it would have; he only settles, turns
+or changes posture a tick later. A man with an enemy in view stays on every
+tick, since he may take him on at any tick. That changes the random draws, so
+fights no longer match main step for step (the same seed still gives the same
+fight).
+
+| combat, 480 men | main | this |
+| --- | --- | --- |
+| `_fight_tick` (nested, 3 runs) | 9.7 / 9.7 / 9.4 ms | 7.7 / 7.9 / 7.7 ms |
+| soldiers (same runs) | 25.5 / 25.7 / 24.9 ms | 23.8 / 24.1 / 23.6 ms |
+
+Idle is unchanged (idle men are already on the quiet tier). Over 18 seeded
+fights (6 stress at 160 men for 45 s, 12 `attack` for 90 s) shots, hits, hit
+rate, men killed and downed, peeks and routs all stayed within one standard
+error of main's. The delegated yard attack (`attack`, 150 s) clears the yard
+(at most one defender left) in 19 of 24 seeds on main and 18 of 24 here, not
+the same ones: seed 3 now leaves two.
+
+## Ground concealment for the contact list in one pass, and a dry-ground check first (12 December 2026)
+
+`_rebuild_uhash` called `terrain.concealment(pos)` for every living man every
+tick (about a third of the rebuild's script time, measured alone: 234 of 741 us
+at 480 men) and `is_moving()` for each. The man's own factor (0.7 when he has
+lain quiet in cover) is now set in the loop, `is_moving` is written out, and
+`TerrainMap.conceal_contacts` multiplies every man's factor by his ground's
+concealment in one loop over the packed contact list, with the same two
+operands, so every factor is bit-for-bit what it was
+(tests/unit/conceal_contacts.gd checks 2000 points over every mix of ground).
+
+`Soldier._keep_out_of_deep_water` asked `too_deep` and then `depth_at` of
+every man every tick; it now asks `wet_at` once and returns on dry ground,
+where both of those answer no.
+
+Fingerprints of attack, breach, tank, tactics and a 160-man stress fight match
+`main`. Timed with both checkouts outside the project (480 + 20, 2 km, seed 3,
+15 s): spatial hash 1.60 -> 1.44 ms idle (3 pairs) and 1.24 -> 1.10 ms in
+combat (2 pairs); soldiers 10.40 -> 10.08 ms idle, faster in every pair.

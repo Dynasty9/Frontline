@@ -237,6 +237,7 @@ var cf_until := 0.0  # his own covering-fire task (his fire team is the base of 
 var cf_pos := Vector3.ZERO
 var fteam := 0  # which fire team he's in (0 Alpha, 1 Bravo)
 var belts := 0  # an assistant gunner's: the gun's spare rounds he carries
+var ghillie := false  # a sniper or spotter in his ghillie suit (see hide_k)
 var set_up := 0.0  # a tripod gun's: how long it has been set up where he halted (s; 0 on the move)
 var _aim_on: Entity = null  # a sniper's: the mark he's laying his sights on
 var _aim_ready := 0.0  # (and when the shot will be ready)
@@ -252,6 +253,11 @@ var _prone_settle := 0.0
 var _prone_retry := 0.0
 static var _prone_step_shape: CapsuleShape3D
 var _prone_step_query: PhysicsShapeQueryParameters3D
+# The physics fills these in place for every man's prone checks (they are only
+# asked "anything there?" and "how far does it get?"), rather than each check
+# handing back a new array.
+static var _prone_overlap := PhysicsIntersectShapeResult3D.new()
+static var _prone_sweep := PhysicsCastMotionResult3D.new()
 var motion_velocity := Vector3.ZERO
 var _death_velocity := Vector3.ZERO
 var _supp_t := -99.0  # last near miss: heads stay down a moment after the cracks stop
@@ -607,6 +613,7 @@ func on_spawned() -> void:
 		mortar_rounds = int(udef.get("mortar", 0))
 		drones_left = int(udef.get("drones", 0))
 		belts = int(udef.get("belts", 0))
+		ghillie = bool(udef.get("ghillie", false))
 		think_t = world.rng.randf() * 0.3
 		if pers == Personality.NONE and not Personality.off:
 			pers = Personality.roll(int(world.settings.get("seed", 1)), eid, team)
@@ -652,8 +659,8 @@ func sight_range() -> float:
 func hide_k() -> float:
 	var still := not is_moving()
 	if world.time - last_shot_t > 8.0 and still and (at_cover or posture == Post.PRONE):
-		return GHILLIE_HIDE if udef.get("ghillie", false) else 0.7
-	if still and udef.get("ghillie", false):
+		return GHILLIE_HIDE if ghillie else 0.7
+	if still and ghillie:
 		return GHILLIE_SHOT
 	return 1.0
 
@@ -1051,7 +1058,8 @@ func _room_for_prone() -> bool:
 func _prone_clear_at(at: Vector3) -> bool:
 	_prone_query.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.88, -0.1))
 	_prone_query.transform.origin += at - global_position
-	return get_world_3d().direct_space_state.intersect_shape(_prone_query, 1).is_empty()
+	_prone_overlap.max_intersections = 1
+	return not get_world_3d().direct_space_state.intersect_shape_into(_prone_query, _prone_overlap)
 
 
 func _cancel_prone_backstep() -> void:
@@ -1074,8 +1082,10 @@ func _prone_step_clear(to: Vector3) -> bool:
 	_prone_step_query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.7)
 	_prone_step_query.motion = to - global_position
 	var space := get_world_3d().direct_space_state
-	if not space.intersect_shape(_prone_step_query, 1).is_empty(): return false
-	return space.cast_motion(_prone_step_query)[0] >= 1.0
+	_prone_overlap.max_intersections = 1
+	if space.intersect_shape_into(_prone_step_query, _prone_overlap): return false
+	space.cast_motion_into(_prone_step_query, _prone_sweep)
+	return _prone_sweep.safe_fraction >= 1.0
 
 
 ## Take a short backward step before lying down; never teleport out of cover.
@@ -1207,11 +1217,14 @@ func _alive(dt: float) -> void:
 ## A removed crossing must not leave a living man walking along the riverbed,
 ## and nobody throws himself flat in water.
 func _keep_out_of_deep_water() -> void:
-	if world.water and world.water.too_deep(position):
+	# (dry ground, where nearly every man stands, is neither: one look answers both)
+	if world.water == null or not world.water.wet_at(position):
+		return
+	if world.water.too_deep(position):
 		position = world.nav.nearest_walkable(position)
 		position.y = world.ground_y(position)
 		_gy_t = -1.0
-	if world.water and world.water.depth_at(position) > 0.15:
+	if world.water.depth_at(position) > 0.15:
 		dive_t = 0.0
 		posture = Post.STAND
 
@@ -1870,7 +1883,7 @@ func _barrier_ahead(dir: Vector3) -> bool:
 	if world.time > _bar_t:
 		_bar_t = world.time + 0.2
 		var a := position + Vector3(0, 0.45, 0)
-		_bar = not world.combat.ray(a, a + dir * 0.9).is_empty()
+		_bar = world.combat.line_blocked(a, a + dir * 0.9)
 	return _bar
 
 
@@ -1946,7 +1959,8 @@ var _quiet_n := -1
 
 ## A man waiting in a fight - his squad in contact, rounds about, but nobody
 ## in his own sights, nothing cracking past him just now, and nothing to do
-## with his hands - runs his fight tick every second tick.
+## with his hands - runs his fight tick every second tick. So does a man at a
+## halt who can't fire for the next two ticks anyway (see _holding_fire).
 const ALERT_EVERY := 2
 const ALERT_NEAR := 30.0  # an enemy this close, seen or not, and he's on every tick
 var _near_d2 := INF  # the nearest enemy he could have seen at his last look, squared
@@ -1974,7 +1988,7 @@ func _fight_dt(dt: float) -> float:
 ## QUIET_EVERY ticks for a man with nothing to react to.
 func _fight_every() -> int:
 	if not _is_waiting():
-		return 1
+		return ALERT_EVERY if _holding_fire() else 1
 	if suppression <= 0.0 and (squad == null or not squad.in_combat()):
 		return QUIET_EVERY
 	# (close to, round a corner or through a wall from them, every moment counts)
@@ -1991,6 +2005,30 @@ func _is_waiting() -> bool:
 		and door_wait <= 0.0 and slide_t <= 0.0 and not vaulting \
 		and cf_until <= world.time and world.time - last_shot_t > 2.0 \
 		and (squad == null or squad.cover_fire_until <= world.time)
+
+
+## At a halt and sure not to fire for the next two ticks: ducked below his
+## cover till his next look over it, his gun not ready for another round,
+## or nothing he would shoot at (no target and no enemy in view to take on,
+## no covering fire, no machine gun raking where they were last seen). Most men in a firefight are like this
+## most of the time, and on every tick they cost as much as the men firing.
+## Every second tick, on the time gathered meanwhile, the round still goes
+## when it's due; he only comes up, settles or turns a tick later.
+func _holding_fire() -> bool:
+	if mounted != null or riding != null or is_moving() \
+			or _prone_back_goal != Vector3.INF or _prone_settle > 0.0 \
+			or door_wait > 0.0 or slide_t > 0.0 or vaulting or hit_dirt_t > 0.0:
+		return false
+	var soon := 2.0 * World.SIMULATION_STEP
+	if reload_t > 0.0 and reload_t <= soon:
+		return false
+	if fire_t > soon:
+		return true
+	if at_cover and (cover_type == Cov.LOW or cover_type == Cov.LEAN) and not peek_up and peek_t > soon:
+		return true
+	return target == null and forced_target == null and vis_targets.is_empty() and cf_until <= world.time \
+		and (squad == null or squad.cover_fire_until <= world.time) \
+		and gun_override.is_empty() and utype not in MG_TYPES
 
 
 func _is_quiet() -> bool:

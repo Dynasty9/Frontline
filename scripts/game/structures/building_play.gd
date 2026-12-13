@@ -321,10 +321,7 @@ class Geo:
 		arrays[Mesh.ARRAY_NORMAL] = n
 		if cols.size() == v.size():
 			arrays[Mesh.ARRAY_COLOR] = cols
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		MeshArrays.keep_arrays(m, arrays, stored)
-		return m
+		return MeshArrays.kept_mesh(arrays, stored)
 
 
 ## One cached part: `build` fills a Geo the first time `key` is asked for.

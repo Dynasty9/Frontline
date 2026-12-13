@@ -210,8 +210,8 @@ static func reachable(world: Variant, p: Vector3) -> bool:
 
 
 static func _blocked_near(world: Variant, from: Vector3, to: Vector3) -> bool:
-	var r: Dictionary = world.combat.ray(from, to)
-	return not r.is_empty() and from.distance_to(r.position) < 3.5
+	var stop: Vector3 = world.combat.ray_stop(from, to)
+	return stop != Vector3.INF and from.distance_to(stop) < 3.5
 
 
 ## How anchor i of st serves against the threats (enemy eye points): {} if it
@@ -249,7 +249,7 @@ static func evaluate(world: Variant, st: Variant, i: int, threats: Array, prone 
 			fp = p + n * 0.2 + Vector3(0, g + h + 0.14, 0)
 		elif k == EDGE_L or k == EDGE_R:
 			fp = p + lean * 0.75 + Vector3(0, g + 1.45, 0)
-		if fp != Vector3.INF and world.combat.ray(fp, th).is_empty():
+		if fp != Vector3.INF and not world.combat.line_blocked(fp, th):
 			fire += 1
 	if prot == 0:
 		return {}

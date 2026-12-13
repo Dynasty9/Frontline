@@ -162,7 +162,7 @@ func _pick_towns(ti: Dictionary) -> bool:
 	var nf := 0
 	for f: Array in ti.get("fobs", []):
 		var fe: Variant = world.entities.get(int(f[0]))
-		if fe != null and is_instance_valid(fe):
+		if is_instance_valid(fe):
 			home += fe.position
 			nf += 1
 	if nf == 0:
