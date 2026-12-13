@@ -182,9 +182,7 @@ static func foliage_cards(conifer: bool) -> ArrayMesh:
 			st.set_uv(coords[j])
 			st.add_vertex(quad_v[j])
 	var arrays := st.commit_to_arrays()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays)
+	var mesh := MeshArrays.kept_mesh(arrays)
 	_meshes[key] = mesh
 	return mesh
 

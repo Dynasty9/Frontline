@@ -109,10 +109,7 @@ static func _commit(v: PackedVector3Array, n: PackedVector3Array, uv := PackedVe
 	arrays[Mesh.ARRAY_NORMAL] = n
 	if not uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = uv
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(m, arrays)
-	return m
+	return MeshArrays.kept_mesh(arrays)
 
 
 static var _meshes := {}
