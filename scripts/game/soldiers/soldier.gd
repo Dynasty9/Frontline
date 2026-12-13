@@ -121,7 +121,6 @@ const BEATEN_D := 2.5
 ## How much sooner a sniper fires on a new mark with his spotter calling it.
 const SPOTTED_AIM := 0.6
 const LK_SUPPRESS := 12.0  # how long a tripod gun keeps firing on where men went to ground (s)
-const OPEN_PRONE_SUPP := 0.8  # flat on open ground: a little below the cracks
 const FLANKED_DOT := 0.25  # fire from further round than this (cos) comes past his cover, not into it
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
@@ -2936,8 +2935,6 @@ func add_suppression(amount: float, from_pos: Vector3) -> void:
 		m = Cover.SUPP[cover_mat] if cover_mat >= 0 else 0.62
 		if cover_mat >= 0 and not peek_up:
 			cap = Cover.SUPP_CAP[cover_mat]
-	elif posture == Post.PRONE:
-		m = OPEN_PRONE_SUPP  # flat in the open: nothing between him and the gun but the ground
 	if world.in_trench(position) and not TrenchSpots.trench_enfiladed(world, position, from_pos):
 		m *= 0.5  # dug into a trench: the parapet takes it (unless the gun's firing straight down the bay)
 	# the same fire rattles a nervous man more than a steady one, and a man

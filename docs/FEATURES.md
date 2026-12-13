@@ -584,7 +584,7 @@ two minutes, a FOB taking damage (with the key that jumps there).
   `Soldier._beaten_zone`). At a halt the gunner carries the gun up to 9 m off his place onto cover he can fire over
   (a low wall, sandbags, a trench parapet; `Combat.find_cover`, `MG_COVER_R`) and stays up on it while there's
   something to shoot. How hard a man is pinned depends on his cover (`Soldier.add_suppression`): by material
-  (`Cover.SUPP`), flat in the open ×0.8, nothing from a wall the fire comes round (`Soldier._flanked`), and a trench
+  (`Cover.SUPP`), nothing from a wall the fire comes round (`Soldier._flanked`), and a trench
   halves it unless the gun is enfilading the bay. Gunners see 85 m (their gun optics). Tripod guns don't hold fire in
   an ambush. The assistant gunner carries 400 rounds and passes two
   belts over whenever the gunner runs low (`SquadBrain._feed_gun`, stat `belts_fed`). In an AI attack a machine-gun

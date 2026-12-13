@@ -1,8 +1,8 @@
 extends UnitTest
 
 ## The same burst cracking past rattles a man more the less he has between
-## him and the gun: standing in the open worst, flat on the ground or behind
-## a hedge a little less, behind sandbags or a stone wall much less - and a wall
+## him and the gun: in the open worst, behind a hedge a little less, behind
+## sandbags or a stone wall much less - and a wall
 ## does nothing for him once the gun is round on his flank.
 func test_suppression_depends_on_the_cover_between_him_and_the_gun() -> void:
 	MapDims.N = 64
@@ -18,7 +18,7 @@ func test_suppression_depends_on_the_cover_between_him_and_the_gun() -> void:
 	var gun := Vector3(0, 0, 60)
 	var men := {}
 	var i := 0
-	for k: String in ["open", "prone", "soft", "hard", "flanked"]:
+	for k: String in ["open", "soft", "hard", "flanked"]:
 		var s := Soldier.new()
 		s.world = world
 		s.eid = 10 + i
@@ -28,7 +28,6 @@ func test_suppression_depends_on_the_cover_between_him_and_the_gun() -> void:
 		world._hadd(s)
 		men[k] = s
 		i += 1
-	(men.prone as Soldier).posture = Soldier.Post.PRONE
 	for k: String in ["soft", "hard", "flanked"]:
 		var s: Soldier = men[k]
 		s.at_cover = true
@@ -43,8 +42,7 @@ func test_suppression_depends_on_the_cover_between_him_and_the_gun() -> void:
 	var v := {}
 	for k: String in men:
 		v[k] = (men[k] as Soldier).suppression
-	assert(v.open > v.prone, "flat on the ground helps a little: %s" % str(v))
 	assert(v.open > v.soft, "a hedge or a fence helps a little (it hides him, it doesn't stop rounds): %s" % str(v))
-	assert(v.soft > v.hard and v.prone > v.hard, "sandbags or a stone wall help most: %s" % str(v))
+	assert(v.soft > v.hard, "sandbags or a stone wall help most: %s" % str(v))
 	assert(is_equal_approx(v.flanked, v.open), "a wall the gun is round the side of is no help: %s" % str(v))
 	world.free()
