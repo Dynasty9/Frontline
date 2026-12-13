@@ -778,3 +778,25 @@ rate, men killed and downed, peeks and routs all stayed within one standard
 error of main's. The delegated yard attack (`attack`, 150 s) clears the yard
 (at most one defender left) in 19 of 24 seeds on main and 18 of 24 here, not
 the same ones: seed 3 now leaves two.
+
+## Squad morale counts friends from its own team's squads (13 December 2026)
+
+Twice a second each squad's morale counts the friendly squads about it
+(`SquadBrain._friends_near`, 45 m). It went over every squad in the world, both
+teams (about 90 in the combat stress battle), and for each friendly one looked
+at its men before its distance. The world now keeps each team's squads in a
+list (built again when a squad comes or goes), a squad whose middle is already
+worked out this tick is passed over on distance before its men are looked at,
+and since morale only asks for none or up to three, the count stops at three.
+A squad whose middle isn't worked out yet still gets it worked out, as before,
+since the first one in a tick is kept for the rest of it. Fights are unchanged
+(the same fingerprints over five seeded fights).
+
+| combat, 480 men | before | after |
+| --- | --- | --- |
+| `_friends_near` (nested, 3 runs) | 0.74 / 0.72 / 0.70 ms | 0.43 / 0.40 / 0.42 ms |
+| squad morale (same runs) | 0.93 / 0.90 / 0.88 ms | 0.62 / 0.58 / 0.60 ms |
+
+Timed on the code just before the Godot 4.8 physics queries (#785), which
+don't touch this path; `squad_brain.gd` and the world's squad list are the
+same on main.
