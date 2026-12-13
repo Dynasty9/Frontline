@@ -19,7 +19,7 @@ const F := Vector3.FORWARD
 const O := Vector3.ZERO
 const FIXED_OPTICS := ["hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa","spn"]
 const LARGE := ["dome","finder","director","lantern","dial","catapult","fixedrail","crane","davit","lamp","launch",
-	"cutter","radar","dish","screw","screw4","horns","sponson"]+FIXED_OPTICS
+	"cutter","radar","dish","screw","screw4","horns","sponson","sight_tub"]+FIXED_OPTICS
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -247,6 +247,8 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 			g.hoop(O,a*.82,y*.82,.075,Color("b13c25"),16,true)
 		"raft":
 			_raft(g,dims)
+		"mk51":
+			SeaOrdnance.mk51(g,dims.y)
 		"sight":
 			g.rod(-y,y*.75,r*.26,PIPE,8,.9)
 			g.rod(.49*y,.61*y,r*.41,DARK,8)
@@ -461,8 +463,8 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 			_optics(g,size,part,navy)
 		"lamp":
 			_searchlight(g,size)
-		"sponson":
-			_sponson(g,size)
+		"sponson","sight_tub":
+			_sponson(g,size,part=="sight_tub")
 		"dial":
 			_dial(g,size.x*.5)
 		"lantern":
@@ -710,7 +712,7 @@ static func _aerial(g: SeaMesh, dims: Vector3, shape: String) -> void:
 
 ## The fitting sits at the origin. Z reaches inboard to the bulkhead
 ## and Y drops to the foot of the knee. Z = 0 stands on the deck.
-static func _sponson(g: SeaMesh, size: Vector3) -> void:
+static func _sponson(g: SeaMesh, size: Vector3, shield := false) -> void:
 	var r := size.x*.5
 	var end := maxf(.31*r,size.z) if size.z>0 else r
 	var cut := .39*r
@@ -734,11 +736,12 @@ static func _sponson(g: SeaMesh, size: Vector3) -> void:
 				var seam := foot.lerp(edge,.44)
 				g.rod(seam,Vector3(seam.x,-.14,seam.z),.036,PIPE,6)
 				g.rod(seam,heel-.128*U,.041,PIPE,6)
-	if r>=1:
-		var rim := PackedVector3Array([R*r-F*(end-cut),R*r+F*(r-cut),R*(r-cut)+F*r,
-			-R*(r-cut)+F*r,-R*r+F*(r-cut),-R*r-F*(end-cut)])
+	if r>=1 or shield:
+		var back := .14*r if shield else end-cut
+		var rim := PackedVector3Array([R*r-F*back,R*r+F*(r-cut),R*(r-cut)+F*r,
+			-R*(r-cut)+F*r,-R*r+F*(r-cut),-R*r-F*back])
 		for j: int in range(1,rim.size()):
-			g.rail(rim[j-1],rim[j],.88)
+			g.rail(rim[j-1],rim[j],.88,shield)
 		g.post(rim[-1],.88,.035,STEEL)
 
 

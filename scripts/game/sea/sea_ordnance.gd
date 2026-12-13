@@ -28,6 +28,36 @@ const CASES := {
 }
 
 
+## Mk 51 local director and Mk 14 sight. The operator swings the
+## counterbalanced yoke from behind. The two handles sweep back and down.
+static func mk51(g: SeaMesh, height: float) -> void:
+	var base := -.5*height*U
+	var axis := (.5*height-.373)*U
+	g.post(base-.035*U,.106,.224,IRON,14)
+	g.rod(base+.047*U,axis-.172*U,.151,STEEL,16,.837)
+	g.post(axis-.212*U,.092,.184,IRON,16)
+	g.box(axis-.097*U,Vector3(.318,.227,.208),STEEL,.039)
+	g.rod(axis-.223*R,axis+.223*R,.106,PIPE,12)
+	var hood := axis+.193*U-.091*F
+	g.block(hood-.091*U,Vector3(.249,.196,.348),IRON,.061,.78)
+	g.rod(hood+.043*U-.136*F,hood+.043*U-.216*F,.054,DARK,12,1.16,1,SeaColors.GLASS)
+	g.box(hood+.122*U+.127*F,Vector3(.174,.127,.027),SeaColors.GLASS,.017)
+	for side: int in [-1,1]:
+		var joint := axis+side*.197*R
+		var arm := joint+.184*U+.192*F
+		g.rod(joint,arm,.029,PIPE,6)
+		g.rod(arm,hood+side*.081*R,.029,IRON,6)
+		var handle := joint-.147*U-.28*F+side*.071*R
+		g.rod(arm,handle,.018,STEEL,6)
+		g.rod(handle,handle-.119*F,.026,DARK,9)
+		g.rod(arm,arm+.155*F,.018,STEEL,6)
+		g.rod(arm+.106*F,arm+.181*F,.062,DARK,8)
+	g.post(axis-.452*U-.137*F,.235,.063,PIPE,10)
+	var hose := -.202*R-.216*F
+	g.rod(hood-.113*R,axis+hose-.249*U,.014,IRON,5)
+	g.rod(axis+hose-.249*U,axis-.401*U-.146*F,.014,IRON,5)
+
+
 static func stations(s: SeaSpec) -> Array[SeaSpec.Mount]:
 	var result: Array[SeaSpec.Mount] = []
 	for site: Dictionary in s.layout.aa:
