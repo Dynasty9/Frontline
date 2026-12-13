@@ -4,7 +4,11 @@ use godot::prelude::*;
 
 // as Soldier
 const LIFE_ALIVE: i32 = 0;
+const LIFE_DOWNED: i32 = 1;
 const POST_STAND: i32 = 0;
+const ACT_DRAG: i32 = 9;
+const ACT_CARRY: i32 = 10;
+const ACT_CRAWL: i32 = 11;
 const COV_NONE: i32 = 0;
 const COV_LOW: i32 = 1;
 const COV_LEAN: i32 = 2;
@@ -12,11 +16,20 @@ const ALERT_EVERY: i32 = 2;
 const QUIET_EVERY: i32 = 6;
 const ALERT_NEAR: f64 = 30.0;
 const SIMULATION_STEP: f64 = 1.0 / 30.0;
-// SoldierBody.own's bits
-const OWN_AT_COVER: i32 = 1;
-const OWN_PEEK_UP: i32 = 2;
-const OWN_VAULTING: i32 = 4;
-const OWN_PRONING: i32 = 8;
+/// as Soldier._DRAIN_BY_MOVE_MODE
+const DRAIN_BY_MOVE_MODE: [f64; 3] = [0.0, 0.022, 0.045];
+/// his work, as Soldier sets it from his task
+const WORK_HEAVY: i32 = 1; // rescue, smother: heavy going on the move
+const WORK_STRETCHER: i32 = 2; // heavy going, on the move or not
+                               // as Soldier.F_*
+const F_SUPP: i32 = 1;
+const F_PINNED: i32 = 2;
+const F_LOWAMMO: i32 = 4;
+const F_NOAMMO: i32 = 8;
+const F_SHOOTING: i32 = 16;
+const F_MEDIC: i32 = 32;
+const F_LEADER: i32 = 64;
+const F_OVERWALL: i32 = 128;
 // as Cover.SUPP_CAP
 const SUPP_CAP: [f64; 4] = [100.0, 86.0, 68.0, 62.0];
 
@@ -24,6 +37,15 @@ const SUPP_CAP: [f64; 4] = [100.0, 86.0, 68.0, 62.0];
 /// "doing" label is due.
 const RUN: u8 = 1;
 const DOING_DUE: u8 = 2;
+
+/// own()'s `bits`: at_cover, peek_up, vaulting, proning (backing off or
+/// settling into prone), blind, cover_up
+const OWN_AT_COVER: i32 = 1;
+const OWN_PEEK_UP: i32 = 2;
+const OWN_VAULTING: i32 = 4;
+const OWN_PRONING: i32 = 8;
+const OWN_BLIND: i32 = 16;
+const OWN_COVER_UP: i32 = 32;
 
 /// The part of a soldier's state his every-tick upkeep needs: the timers
 /// that count down every tick (owned here; Soldier reads them through his
@@ -85,6 +107,19 @@ struct Man {
     nerve: f64,
     strain: f64,
     disc: f64,
+    act: i32,
+    move_mode: i32,
+    /// what his task asks of his breath (WORK_*; 0: nothing much)
+    work: i32,
+    mag: i32,
+    reserve: i32,
+    /// below how many rounds he is low on them (-1: his gun never runs dry)
+    ammo_low: i32,
+    blind: bool,
+    /// the barrier he is at has some height (Soldier.cover_h > 0)
+    cover_up: bool,
+    /// what shows of him (Soldier.flags), as finish worked it out
+    flags: i32,
     /// his squad's row, if he has one
     squad: Option<Row>,
 }
@@ -141,6 +176,15 @@ impl Default for Man {
             nerve: 0.0,
             strain: 0.0,
             disc: 0.0,
+            act: 0,
+            move_mode: 0,
+            work: 0,
+            mag: 0,
+            reserve: 0,
+            ammo_low: -1,
+            blind: false,
+            cover_up: false,
+            flags: 0,
             squad: None,
         }
     }
@@ -159,6 +203,8 @@ struct SquadRow {
     combat_t: f64,
     combat: bool,
     owner: Option<InstanceId>,
+    /// the man leading it
+    leader: Option<Row>,
 }
 
 impl Default for SquadRow {
@@ -170,6 +216,7 @@ impl Default for SquadRow {
             combat_t: -1.0,
             combat: false,
             owner: None,
+            leader: None,
         }
     }
 }
@@ -240,6 +287,36 @@ impl Table {
         m.squad
             .filter(|r| self.squads_gen[r.slot] == r.gen)
             .map(|r| &self.squads[r.slot])
+    }
+
+    /// Whether the man in this slot leads his squad.
+    fn leads(&self, slot: usize) -> bool {
+        let me = Row {
+            slot,
+            gen: self.men_gen[slot],
+        };
+        self.squad_of(&self.men[slot])
+            .is_some_and(|s| s.leader == Some(me))
+    }
+
+    /// What his GDScript tick would do first that needs nothing of it: his
+    /// breath (as Soldier._fatigue_tick; a man coming down a tower, or
+    /// on a rope, a canopy or flung, is left to his script).
+    fn run(&mut self, slot: usize, dt: f64) {
+        let m = &mut self.men[slot];
+        if m.life == LIFE_ALIVE && !m.special {
+            m.tire(dt);
+        }
+    }
+
+    /// What shows of him at the end of the tick (as Soldier._update_flags).
+    fn finish(&mut self, slot: usize, time: f64) {
+        if self.men[slot].frozen {
+            return; // (the test gallery's pose has its own)
+        }
+        let leads = self.leads(slot);
+        let m = &mut self.men[slot];
+        m.flags = m.shows(time, leads);
     }
 
     /// As Soldier._fight_every; Err(squad slot) when it hangs on his
@@ -385,6 +462,70 @@ impl Man {
             && self.cf_until <= time
             && squad_cf <= time
             && !self.gunner
+    }
+
+    /// As Soldier._fatigue_tick: rushes, sprints and dragging a man wear
+    /// him down; a breather (lower down, sooner) brings it back.
+    fn tire(&mut self, dt: f64) {
+        let mut drain = 0.0;
+        if self.moving || self.dive_t > 0.0 {
+            drain = DRAIN_BY_MOVE_MODE[self.move_mode.clamp(0, 2) as usize];
+            if self.act == ACT_CRAWL {
+                drain = 0.012;
+            }
+            if self.work >= WORK_HEAVY {
+                drain += 0.025;
+            }
+        } else if self.work == WORK_STRETCHER || self.act == ACT_DRAG || self.act == ACT_CARRY {
+            drain = 0.025;
+        }
+        if drain > 0.0 {
+            self.stamina = (self.stamina - drain * dt).max(0.0);
+        } else {
+            let rest = if self.posture != POST_STAND {
+                0.06
+            } else {
+                0.045
+            };
+            self.stamina = (self.stamina + rest * dt).min(1.0);
+        }
+    }
+
+    /// As Soldier._update_flags.
+    fn shows(&self, time: f64, leads: bool) -> i32 {
+        let mut f = 0;
+        if self.suppression > 25.0 {
+            f |= F_SUPP;
+        }
+        if self.suppression >= 60.0 {
+            f |= F_PINNED;
+        }
+        if self.ammo_low >= 0 {
+            let total = self.mag + self.reserve;
+            if total <= 0 {
+                f |= F_NOAMMO;
+            } else if total < self.ammo_low {
+                f |= F_LOWAMMO;
+            }
+        }
+        if time - self.last_shot_t < 0.6 {
+            f |= F_SHOOTING;
+        }
+        if self.life == LIFE_DOWNED {
+            f |= F_MEDIC;
+        }
+        if leads {
+            f |= F_LEADER;
+        }
+        if self.at_cover
+            && self.cover_type == COV_LOW
+            && self.peek_up
+            && !self.blind
+            && (self.cover_up || self.posture == POST_STAND)
+        {
+            f |= F_OVERWALL;
+        }
+        f
     }
 
     /// The top of Soldier.sim, short of his "doing" label (the result says
@@ -536,6 +677,14 @@ row_api!(SquadBody, squads, [
     combat_t, get_combat_t, set_combat_t: f64;
     combat, get_combat, set_combat: bool;
 ]
+    /// The man leading it (none: nobody).
+    #[func]
+    fn set_leader(&mut self, man: Option<Gd<SoldierBody>>) {
+        let slot = self.row.slot;
+        let row = man.map(|m| m.bind().row);
+        TABLE.with_borrow_mut(|t| t.squads[slot].leader = row);
+    }
+
     /// Where its covering fire goes (Squad.cover_fire_pos).
     #[func]
     fn set_cover_fire_pos(&mut self, pos: Vector3) {
@@ -659,6 +808,24 @@ pub struct SoldierBody {
     strain: PhantomVar<f64>,
     #[var(get = get_disc, set = set_disc)]
     disc: PhantomVar<f64>,
+    #[var(get = get_act, set = set_act)]
+    act: PhantomVar<i32>,
+    #[var(get = get_move_mode, set = set_move_mode)]
+    move_mode: PhantomVar<i32>,
+    #[var(get = get_work, set = set_work)]
+    work: PhantomVar<i32>,
+    #[var(get = get_mag, set = set_mag)]
+    mag: PhantomVar<i32>,
+    #[var(get = get_reserve, set = set_reserve)]
+    reserve: PhantomVar<i32>,
+    #[var(get = get_ammo_low, set = set_ammo_low)]
+    ammo_low: PhantomVar<i32>,
+    #[var(get = get_blind, set = set_blind)]
+    blind: PhantomVar<bool>,
+    #[var(get = get_cover_up, set = set_cover_up)]
+    cover_up: PhantomVar<bool>,
+    #[var(get = get_flags, set = set_flags)]
+    flags: PhantomVar<i32>,
 }
 
 #[godot_api]
@@ -714,6 +881,15 @@ impl IRefCounted for SoldierBody {
             nerve: PhantomVar::default(),
             strain: PhantomVar::default(),
             disc: PhantomVar::default(),
+            act: PhantomVar::default(),
+            move_mode: PhantomVar::default(),
+            work: PhantomVar::default(),
+            mag: PhantomVar::default(),
+            reserve: PhantomVar::default(),
+            ammo_low: PhantomVar::default(),
+            blind: PhantomVar::default(),
+            cover_up: PhantomVar::default(),
+            flags: PhantomVar::default(),
         }
     }
 }
@@ -772,6 +948,15 @@ row_api!(SoldierBody, men, [
     nerve, get_nerve, set_nerve: f64;
     strain, get_strain, set_strain: f64;
     disc, get_disc, set_disc: f64;
+    act, get_act, set_act: i32;
+    move_mode, get_move_mode, set_move_mode: i32;
+    work, get_work, set_work: i32;
+    mag, get_mag, set_mag: i32;
+    reserve, get_reserve, set_reserve: i32;
+    ammo_low, get_ammo_low, set_ammo_low: i32;
+    blind, get_blind, set_blind: bool;
+    cover_up, get_cover_up, set_cover_up: bool;
+    flags, get_flags, set_flags: i32;
 ]
     /// His row in the table, for the world's list of rows to run.
     #[func]
@@ -780,8 +965,8 @@ row_api!(SoldierBody, men, [
     }
 
     /// What his own tick changes on nearly every tick, once at the end of it:
-    /// `bits` packs at_cover, peek_up, vaulting and proning (OWN_*), and
-    /// `pos` is where he stands.
+    /// `bits` packs at_cover, peek_up, vaulting, proning, blind and cover_up
+    /// (OWN_*), and `pos` is where he stands.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn own(
@@ -796,24 +981,28 @@ row_api!(SoldierBody, men, [
         slide_t: f64,
         last_shot_t: f64,
         pos: Vector3,
+        act: i32,
         bits: i32,
     ) {
         let slot = self.row.slot;
         TABLE.with_borrow_mut(|t| {
             let m = &mut t.men[slot];
             m.posture = posture;
-            m.at_cover = bits & OWN_AT_COVER != 0;
             m.cover_type = cover_type;
             m.cover_mat = cover_mat;
-            m.peek_up = bits & OWN_PEEK_UP != 0;
             m.peek_t = peek_t;
             m.fire_t = fire_t;
             m.reload_t = reload_t;
             m.door_wait = door_wait;
             m.slide_t = slide_t;
+            m.last_shot_t = last_shot_t;
+            m.act = act;
+            m.at_cover = bits & OWN_AT_COVER != 0;
+            m.peek_up = bits & OWN_PEEK_UP != 0;
             m.vaulting = bits & OWN_VAULTING != 0;
             m.proning = bits & OWN_PRONING != 0;
-            m.last_shot_t = last_shot_t;
+            m.blind = bits & OWN_BLIND != 0;
+            m.cover_up = bits & OWN_COVER_UP != 0;
             m.x = f64::from(pos.x);
             m.z = f64::from(pos.z);
         });
@@ -879,7 +1068,11 @@ row_api!(SoldierBody, men, [
             None => RUN as i32,
             Some(doing) => {
                 let settled = with_squads(time, |t| t.settle(slot, dt, time));
-                (doing | if settled { 0 } else { RUN }) as i32
+                if settled {
+                    return doing as i32;
+                }
+                TABLE.with_borrow_mut(|t| t.run(slot, dt));
+                (doing | RUN) as i32
             }
         }
     }
@@ -888,6 +1081,24 @@ row_api!(SoldierBody, men, [
     fn settled_tick(&mut self, dt: f64, time: f64) -> bool {
         let slot = self.row.slot;
         with_squads(time, |t| t.settle(slot, dt, time))
+    }
+
+    /// What shows of him at the end of his tick (Soldier.flags).
+    #[func]
+    fn finish_one(&mut self, time: f64) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| t.finish(slot, time));
+    }
+
+    /// What shows of each man at the end of the tick, after every man's
+    /// GDScript tick (slots as for upkeep_all).
+    #[func]
+    fn finish_all(slots: PackedInt32Array, time: f64) {
+        TABLE.with_borrow_mut(|t| {
+            for &slot in slots.as_slice() {
+                t.finish(slot as usize, time);
+            }
+        });
     }
 
     /// Every man's upkeep for this tick, in order, before any man's
@@ -921,6 +1132,7 @@ row_api!(SoldierBody, men, [
                         Ok(settled) => {
                             if !settled {
                                 o[k] |= RUN;
+                                t.run(slot, dt);
                             }
                             kept = false;
                             k += 1;

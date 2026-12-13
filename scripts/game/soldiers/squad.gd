@@ -44,7 +44,10 @@ var bound_t := 0.0
 var contact_t := -99.0
 var alert_t := -99.0  # the last time the squad knew of (or heard) an enemy
 # command and cohesion
-var leader: Variant = null  # untyped: the man may be freed
+var leader: Variant = null:  # untyped: the man may be freed
+	set(v):
+		leader = v
+		body.set_leader(v.body if is_instance_valid(v) else null)
 var travel := false  # long move: the leader leads, the rest keep their place in the group
 var travel_mode := 0
 var final_slots := {}  # eid -> where each man ends up
