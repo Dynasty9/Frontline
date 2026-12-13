@@ -22,7 +22,7 @@
 
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { periodStart, rankBoard } from './players.js';
-import { battleXp, insignia, isResult, lockedMessage, progress, rankOf, STARTER_ICON, unlocked } from './ranks.js';
+import { battleXp, dailyCapped, insignia, isResult, lockedMessage, progress, rankOf, STARTER_ICON, unlocked } from './ranks.js';
 import { careerOf, HEAD } from './records.js';
 
 export class AuthError extends Error {
@@ -385,7 +385,7 @@ class SupabaseAuth {
 		if (!r.ok || !r.data) throw SupabaseAuth.failed(r, 'Could not record the battle.');
 		const d = r.data;
 		const u = this.remember(token, { ...user, callsign: d.callsign, icon: d.icon, xp: d.xp, battles: d.battles, wins: d.wins });
-		return { gained: d.gained, rank_before: d.rank_before, user: u };
+		return { gained: d.gained, capped: d.capped === true, rank_before: d.rank_before, user: u };
 	}
 
 	// --- service records (battle_records, supabase/migrations/; row-level security keeps
@@ -460,6 +460,8 @@ class SupabaseAuth {
 	}
 }
 
+const DAY_MS = 24 * 3600_000;
+
 // Local testing only: forgets everything on restart. Ranks follow the same
 // rules as the SQL in supabase/migrations/.
 class MemoryAuth {
@@ -472,7 +474,8 @@ class MemoryAuth {
 		this.access = new Map(); // token -> {user, until}
 		this.refreshTokens = new Map(); // token -> email
 		this.codes = new Map(); // a GitHub sign-in on its way: code -> {challenge, until}
-		this.xpLog = []; // every battle that earned XP: {user_id, gained, at}, at on the wall clock
+		// every battle that earned XP: {user_id, gained, at, t}, at on the wall clock, t on the battle clock
+		this.xpLog = [];
 	}
 
 	// A new player's profile, as the database's sign-up trigger makes one.
@@ -609,20 +612,26 @@ class MemoryAuth {
 
 	// An end with no battle open is a retry of one already counted (or a battle
 	// the clock never heard about), so it earns and counts nothing. Only a
-	// battle that earns XP counts on the record, as the database has it.
+	// battle that earns XP counts on the record, and a day's XP stops at
+	// XP_PER_DAY, as the database has it.
 	async endBattle(token, user, result, seconds) {
 		checkBattleEnd(result, seconds);
 		const u = this.users.get(user.email);
 		const rankBefore = rankOf(u.xp);
-		const gained = u.battleStarted !== null ? battleXp(result, (this.now() - u.battleStarted) / 1000, seconds) : 0;
+		const now = this.now();
+		const xp = u.battleStarted !== null ? battleXp(result, (now - u.battleStarted) / 1000, seconds) : 0;
+		let today = 0;
+		for (const l of this.xpLog) if (l.user_id === u.id && l.t > now - DAY_MS) today += l.gained;
+		const { gained, capped } = dailyCapped(xp, today);
 		if (gained > 0) {
 			if (result !== 'left') u.battles++;
 			if (result === 'win') u.wins++;
-			this.xpLog.push({ user_id: u.id, gained, at: Date.now() });
+			// at: the wall clock (the leaderboards' weeks and months); t: the battle clock's (the day's cap)
+			this.xpLog.push({ user_id: u.id, gained, at: Date.now(), t: now });
 		}
 		u.xp += gained;
 		u.battleStarted = null;
-		return { gained, rank_before: rankBefore, user: toUser(u) };
+		return { gained, capped, rank_before: rankBefore, user: toUser(u) };
 	}
 
 	// service records: user id -> rows, oldest first

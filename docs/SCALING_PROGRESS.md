@@ -871,6 +871,29 @@ Timed on the code just before the Godot 4.8 physics queries (#785), which
 don't touch this path; `squad_brain.gd` and the world's squad list are the
 same on main.
 
+## Covering fire out of a man's reach no longer keeps him on every tick (13 December 2026)
+
+A man at a halt with nothing to shoot runs his fight tick every second tick
+(`Soldier._holding_fire`), but his squad's covering fire kept him on every
+tick, whether or not it was on a spot he could reach. In a big fight most
+men of a squad laying covering fire are down behind cover too far off to
+join in: in the 480-man combat stress fight about 94 men a tick were on
+every tick for that reason alone. `_weapon_tick_work` only aims at covering
+fire within 1.1 times his weapon's range, so `_cover_fire_in_reach` makes the
+same test and, out of reach, the covering fire no longer counts.
+
+| combat, 480 men, Godot 4.8, timers off | main | this |
+| --- | --- | --- |
+| fight ticks a tick (profiled, seed 3) | 381 | 303 |
+| total, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 | 30.2 ms | 29.8 ms |
+
+The timings per seed go both ways, because the fights differ; the fewer
+fight ticks don't. Such a man now comes up, turns or settles a tick later
+at most, so fights change slightly: over 12 seeded stress fights the
+averages are close (shots 2392 / 3206 -> 2302 / 3228, hits 104 / 91 ->
+108 / 86, killed 32.1 -> 31.2, downed 35.2 -> 36.4, routs 5.2 -> 5.4), and
+5 of 6 seeded attacks are unchanged. tests/unit/holding_fire.gd checks it.
+
 ## The native grid measures the units in reach itself (13 December 2026)
 
 `UnitGrid` now holds the units themselves and answers each lookup with the
