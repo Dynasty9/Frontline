@@ -91,7 +91,6 @@ func test_a_contact_seen_again_a_new_one_and_a_forgotten_one_count_at_once() -> 
 		men.append(man)
 		if i < 20:
 			squad.report(man)
-	var asks := 0
 	for step in 60:
 		world.time += 0.5
 		var man := men[rng.randi_range(0, men.size() - 1)]
@@ -102,7 +101,6 @@ func test_a_contact_seen_again_a_new_one_and_a_forgotten_one_count_at_once() -> 
 		for o in 3:
 			var origin := Vector3(rng.randf_range(-60.0, 60.0), 0.0, rng.randf_range(-60.0, 60.0))
 			eq(squad.threat_points(origin, 3), _as_before(squad, origin, 3), "step %d, from %s" % [step, origin])
-			asks += 1
 	# (the man last seen must be among the nearest from where he stands)
 	var last := men[0]
 	last.position = Vector3(5.0, 0.0, 5.0)
