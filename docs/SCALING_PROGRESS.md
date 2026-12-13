@@ -799,6 +799,32 @@ Fingerprints of attack, breach, tank, tactics and a 160-man stress fight match
 15 s): spatial hash 1.60 -> 1.44 ms idle (3 pairs) and 1.24 -> 1.10 ms in
 combat (2 pairs); soldiers 10.40 -> 10.08 ms idle, faster in every pair.
 
+## The world's "who is near here" lookups ask a native grid (13 December 2026)
+
+With the native library, `World._rebuild_uhash` no longer fills `_uhash` (a
+dictionary of arrays of units, read cell by cell in GDScript). In the same
+pass that gathers the perception index's contacts it lays out flat arrays of
+where every soldier (not hidden) and vehicle stands, their sides and which
+are soldiers, and hands them to `UnitGrid` (native/src/unit_grid.rs), which
+sorts them into cells in place. `units_near`, `soldiers_near`,
+`enemy_squads_near` and `soldiers_by_line` ask it which units may be in
+reach: the units in the same cells the world's own lookup went through, in
+the same order, less the soldiers who stood more than 3 m (`GRID_SLACK`)
+farther off than asked when the grid was built. The world then measures
+each from where it is now, as before, so the answers are the same (a man
+would have to cover more than 3 m inside one tick to be missed). Without
+the native library nothing changes.
+
+| combat, 480 men, Godot 4.8 | main | this |
+| --- | --- | --- |
+| lookups (`units_near`, `soldiers_near`, `enemy_squads_near`, `soldiers_by_line`, nested, 3 runs) | 1.69 / 1.67 / 1.68 ms | 1.08 / 1.05 / 0.96 ms |
+| spatial hash (same runs) | 1.45 / 1.46 / 1.46 ms | 1.34 / 1.33 / 1.26 ms |
+
+Fights are unchanged (the same fingerprints over five seeded fights). This
+is the first step to keeping where every unit is in flat arrays the native
+code reads directly; then the lookups need not go back to GDScript to
+measure.
+
 ## Squad morale counts friends from its own team's squads (13 December 2026)
 
 Twice a second each squad's morale counts the friendly squads about it
