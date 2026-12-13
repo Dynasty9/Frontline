@@ -150,7 +150,7 @@ func _call(d: MissionDirector, kind: String, pos: Vector3) -> void:
 
 
 func _live(v: Variant) -> bool:
-	return v != null and is_instance_valid(v) and not v.gone and v.hp > 0.0
+	return is_instance_valid(v) and not v.gone and v.hp > 0.0
 
 
 ## The enemy's support, called in by the mission (it has no commander to).
