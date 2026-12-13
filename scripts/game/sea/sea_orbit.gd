@@ -52,8 +52,16 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 		tube += 1
 		var box := model.art.parts[m.housing()].get_aabb()
 		var centre := model.mount_nodes[i].transform*box.get_center()
+		var view := tube_view(m,model.ship.train[i])
+		var width := 1.56*box.size.length()
+		if s.family in ["Takao","Myōkō"]:
+			# These banks sit a deck down. Look in through the side port.
+			var out := absf(sin(model.ship.train[i]))>.78
+			view = Vector2(signf(m.pos.x)*(1.82 if out else 1.56),.074 if out else .026)
+			centre.y = m.pos.y+m.fire[0].y
+			width = m.tube_length*1.176
 		var caption := "Torpedoes   ·   Bank %d   /   %d × %d mm" % [tube,m.barrels,m.mm]
-		sights["tube%d" % tube] = [caption,centre,tube_view(m,model.ship.train[i]),1.56*box.size.length()/s.length]
+		sights["tube%d" % tube] = [caption,centre,view,width/s.length]
 	var count := 0
 	for row: Array in model.art.plan.gear:
 		var equipment: String = row[0]

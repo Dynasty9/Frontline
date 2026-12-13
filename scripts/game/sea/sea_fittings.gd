@@ -50,9 +50,20 @@ static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionar
 		if p.tag == "" or p.title == "Barbette":
 			continue
 		if p.group == SeaArmor.WORKS:
+			var points := p.v.duplicate()
+			if s.torpedo_start<s.mounts.size():
+				for j: int in points.size():
+					points[j] = _recess(s.id,p,points[j])
+			if p.mm==0 and _torpedo_port(s,p):
+				# Frame the opening along the original sill and lintel.
+				var a := points[-1]
+				for b: Vector3 in points:
+					if absf(a.y-b.y)<.06:
+						fittings.rod(a,b,.061,PIPE,8)
+					a = b
+				continue
 			# The visual uptake ends under the rolled rim. Keep the armor
 			# survey untouched, including flat collision caps over open flues.
-			var points := p.v.duplicate()
 			for j: int in points.size():
 				var v := points[j]
 				if s.id == "mutsu" and absf(v.x)<3.25 and v.z > -10.6 and v.z < -3.3:
@@ -185,6 +196,77 @@ static func _well(hull: SeaMesh, details: SeaMesh, p: Vector3, r: float, shield:
 			a = b
 
 
+## A zero-rated panel closes each end of the enclosed torpedo deck in
+## the section drawing. Open only the sides beside an installed bank.
+static func _torpedo_port(s: SeaSpec, p: SeaArmor.Plate) -> bool:
+	if s.family not in ["Myōkō","Takao"] or p.tag!="SS_Side" or absf(p.normal.x)<.94:
+		return false
+	var box := AABB(p.v[0],Vector3.ZERO)
+	for v: Vector3 in p.v:
+		box = box.expand(v)
+	for i: int in range(s.torpedo_start,s.mounts.size()):
+		var m := s.mounts[i]
+		var y := m.pos.y+m.fire[0].y
+		if y<=box.position.y or y>=box.end.y or absf(box.get_center().z-m.pos.z)>5.1:
+			continue
+		if (box.get_center().x-m.pos.x)*signf(m.pos.x)>1.0:
+			return true
+	return false
+
+
+## Drop lifelines and keep mooring fittings clear of the turning guides.
+static func _at_tubes(s: SeaSpec, p: Vector3, margin: float) -> bool:
+	for i: int in range(s.torpedo_start,s.mounts.size()):
+		var m := s.mounts[i]
+		if m.hidden or p.y+1.12<m.pos.y or p.y>m.pos.y+m.height:
+			continue
+		var reach := Vector2(m.fire[0].x,m.tube_length-m.fire[0].z).length()+margin+.38
+		if Vector2(m.pos.x-p.x,m.pos.z-p.z).length_squared()<reach*reach:
+			return true
+	return false
+
+
+## Shallow cutbacks on the visible casing clear the rotating breeches
+## and guide tips. The plate survey and the mount pivots stay intact.
+static func _recess(id: String, p: SeaArmor.Plate, v: Vector3) -> Vector3:
+	match id:
+		"tirpitz":
+			if p.mm==0 and absf(absf(v.x)-13.18)<.02 and absf(v.z-10.67)<.02 and v.y<5.41:
+				v.y = 7.21
+		"le_fantasque":
+			if p.tag=="SS_Side" and p.mm==0 and 29.32<v.z and v.z<31.24 and v.y<6.01:
+				v.z = 31.24
+		"atago","takao":
+			if absf(v.x)>9.82 and absf(v.z-3.06)<.02 and v.y<6.17:
+				v.z = 2.46
+			if absf(absf(v.x)-3.516)<.005 and v.y<6.17:
+				v.x -= signf(v.x)*.104
+		"myoko","nachi":
+			if absf(absf(v.x)-2.184)<.005 and v.y<7.22 and v.z>11.1:
+				v.x -= signf(v.x)*.136
+		"maya":
+			if absf(v.z+19.016)<.02 and absf(v.x)<5.72:
+				v.z -= .916
+		"algerie":
+			if absf(v.x+4.56)<.013 and absf(v.z+.86)<.019:
+				v.x += .71
+		"akizuki":
+			if 12.68<v.z and v.z<13.01 and v.y<4.4:
+				v.z += .226
+		"yugumo":
+			if absf(v.z-5.195)<.013 and v.y<5.01:
+				v.z -= .133
+		"kagero","yukikaze":
+			if absf(v.x)<1.1 and -3.12<v.z and v.z< -1.23 and v.y<4.43:
+				v.y = minf(v.y,3.727+.27*maxf(v.z+2.51,0.0))
+		"attilio_regolo":
+			if absf(v.z+10.965)<.014 and v.y<7.1:
+				v.z -= .127
+			if 32.86<v.z and v.z<33.165 and absf(v.x)>2.84 and v.y<6.5:
+				v.z += .238
+	return v
+
+
 static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMesh, plan: Dictionary) -> void:
 	var stem := shape.extents.position.z
 	var length_m := shape.extents.size.z
@@ -216,10 +298,11 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 			var v := shape.sheer(z)
 			var p := Vector3(side*maxf(0.02,v.x-0.085),v.y+0.02,z)
 			if j>0 and absf(prev.y-p.y)<1.32 and absf(prev.x-p.x)<4.1:
-				rails.rail(prev,p)
+				if not _at_tubes(s,(prev+p)*.5,prev.distance_to(p)*.5):
+					rails.rail(prev,p)
 				gear.rod(prev,p,0.046,IRON,5)
 			prev = p
-			if j in [7,11,19,33,59,75,88,93]:
+			if j in [7,11,19,33,59,75,88,93] and not _at_tubes(s,p,1.4):
 				_bitts(gear,p,side,clampf(size,0.76,1.28))
 		var german := s.navy=="DE" and s.role!=SeaRegister.DD
 		var early := stem + length_m*(0.05 if german else 0.033)
@@ -280,7 +363,7 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 				if other.distance_squared_to(at)<3.0:
 					clear = false
 					break
-			if not clear:
+			if not clear or _at_tubes(s,at,.79):
 				continue
 			if j & 1:
 				gear.block(at,Vector3(.74,.18,1.08),IRON,.06)

@@ -191,6 +191,27 @@ func test_port_closeups_follow_the_selected_fit() -> void:
 	dd.free()
 
 
+func test_recessed_tubes_open_only_the_fitted_ports() -> void:
+	for id: String in ["atago","takao","myoko","nachi","ashigara","haguro","maya"]:
+		var model := SeaModel.new(SeaPort.docked(id),true)
+		var hull := model.art.parts["@hull"].generate_triangle_mesh()
+		var s := model.ship.spec
+		var views := SeaOrbit.landmarks(model)
+		for i: int in range(s.torpedo_start,s.mounts.size()):
+			var m := s.mounts[i]
+			var beam := -signf(m.pos.x)*PI*.5
+			var yaw := m.train(m.rest,beam,TAU)
+			for j: int in m.barrels:
+				var from := m.pos+m.fire[j].rotated(Vector3.UP,yaw)
+				var outside := from+Vector3.FORWARD.rotated(Vector3.UP,yaw)*12
+				check(hull.intersect_segment(from,outside).is_empty(),id+" open tube port")
+			var eye: Vector2 = views["tube%d" % (i-s.torpedo_start+1)][2]
+			check(eye.x*m.pos.x>0 and eye.y<.09,id+" Inspect from outside the opening")
+		if id in ["ashigara","haguro"]:
+			check(not hull.intersect_segment(Vector3(6,5.4,32),Vector3(12,5.4,32)).is_empty(),id+" Closed after bay")
+		model.free()
+
+
 func test_fire_control_follows_the_battery_and_aircraft_keep_their_paint() -> void:
 	var model := SeaModel.new(SeaPort.docked("bismarck"),true)
 	add_child(model)

@@ -53,13 +53,19 @@ static func build(g: SeaMesh, rounds: SeaMesh, m: SeaSpec.Mount, coat: Color) ->
 	for j: int in m.barrels:
 		var rear := m.trunnion(j)
 		var tip := m.tip(j,0)
+		_warhead(rounds,rear+F*nose(m),r)
+		# Tirpitz's launch reference lies abaft the tube. Seat the
+		# breech just behind the propellers, clear of the uptake.
+		if id=="GGT014":
+			rear += F*(nose(m)-float(LENGTH["G"])-.062)
+		elif id=="FGT042":
+			rear += F*.016
 		var guide := 1.31 if id.begins_with("A") else (.85 if id.begins_with("B") else 1.14)
 		if id.begins_with("J") or id in ["GGT014","GGT078"]:
 			guide = 1.69
 		var lip := tip-F*(guide+.32)
 		g.rod(rear,lip,r,coat.darkened(.11),24,1,1,HOLE)
 		_spoon(g,lip,r,guide,coat,1.32 if id.begins_with("A") else 1.04)
-		_warhead(rounds,rear+F*nose(m),r)
 		for z: float in [rear.z-.31,.94,-1.55,lip.z+.08]:
 			var p := Vector3(rear.x,rear.y,z)
 			g.rod(p-F*.066,p+F*.066,r*1.037,IRON,24)
