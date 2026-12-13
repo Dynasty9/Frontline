@@ -98,6 +98,11 @@ var hud: Hud
 var coop: CoCommand  # what the other commanders on our side are doing (every peer: it relays too)
 var pilot: Pilot  # players at vehicles' controls (every peer: the host flies them, the pilot's own runs ahead)
 var squads := {}
+# each team's squads, out of `squads`: built again when the count changes
+# (new_squad and remove_squad mark it, and a squad put straight into `squads`
+# changes the count)
+var _team_squads := {}
+var _team_squads_n := -1
 var next_sid := 1
 var commanders: Array = []
 var delegation: Delegation = null  # (server) units handed to the XO with an intent (see Delegation)
@@ -166,6 +171,18 @@ var _scan_neighbours := {}
 var perception_cells: Array[Vector2i] = []
 var perception_min_d2 := PackedFloat32Array()
 var perception: RefCounted
+# (with the native library) where every unit stood at the start of the tick
+# (UnitGrid): the "who is near here" lookups below ask it which units may be
+# in reach, by their places in _grid_ents, instead of going through the
+# cells of _uhash, and measure those from where they are now. A man who has
+# gone farther than GRID_SLACK since the tick began (no walk or run does in
+# a tick) can be missed.
+const GRID_SLACK := 3.0
+var grid: RefCounted
+var _grid_ents: Array[Entity] = []
+var _grid_xz := PackedFloat64Array()
+var _grid_team := PackedInt32Array()
+var _grid_soldier := PackedByteArray()
 var _spawn_states := {}
 var loading_ms := {}
 var _load_started := 0
@@ -435,6 +452,8 @@ func build() -> void:
 func _build_host() -> bool:
 	if ClassDB.class_exists("PerceptionSearch") and not settings.get("gdscript_perception", false):
 		perception = ClassDB.instantiate("PerceptionSearch")
+		if ClassDB.class_exists("UnitGrid"):
+			grid = ClassDB.instantiate("UnitGrid")
 	nav = Nav.new()
 	_load_mark("navigation grids ready")
 	nav.terrain = terrain
@@ -836,6 +855,8 @@ func _register(e: Entity) -> void:
 
 
 func refresh_smoke_projectile(e: Projectile) -> void:
+	if combat:
+		combat.smoke_changed()
 	if e.ptype == ProjectileKind.SMOKE and not e.gone:
 		if not e in smoke_projectiles:
 			smoke_projectiles.append(e)
@@ -877,6 +898,8 @@ func despawn(e: Entity) -> void:
 			terrain.structure_changed(e, false)
 	elif e is Projectile:
 		projectiles.erase(e)
+		if e.ptype == ProjectileKind.SMOKE and combat:
+			combat.smoke_changed()
 		smoke_projectiles.erase(e)
 	elif e is Drone:
 		drones.erase(e)
@@ -1132,6 +1155,7 @@ func _simulate(dt: float) -> void:
 			e.sim(dt)
 	tp = _p("structures", tp)
 	fires.tick(dt)
+	combat.smoke_changed()  # (the smoke rolling off the fires is drawn afresh)
 	if leftovers:
 		leftovers.tick(dt)
 	flares.tick()
@@ -2373,6 +2397,9 @@ func _rebuild_uhash() -> void:
 	var previous_teams := _scan_teams
 	_scan_teams = {}
 	_uhash.clear()
+	if grid:
+		_rebuild_grid()
+		return
 	var contact_meta := PackedInt32Array()
 	var contact_values := PackedFloat64Array()
 	var contact_count := 0
@@ -2396,9 +2423,11 @@ func _rebuild_uhash() -> void:
 			if team >= 0:
 				_scan_teams[k] = _scan_teams.get(k, 0) | (1 << team)
 		elif team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
-			var factor := terrain.concealment(pos)
-			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
-				factor *= 0.7
+			# (his ground's concealment comes in after the loop: conceal_contacts;
+			# Soldier.is_moving written out)
+			var factor := 1.0
+			if time - s.last_shot_t > 8.0 and not (s._path_pending or s.path_i < s.path.size()) and (s.at_cover or s.posture == Soldier.Post.PRONE):
+				factor = 0.7
 			contact_meta[contact_count] = s.eid
 			contact_meta[contact_count + 1] = team
 			contact_meta[contact_count + 2] = 0
@@ -2422,7 +2451,72 @@ func _rebuild_uhash() -> void:
 	if perception:
 		contact_meta.resize(contact_count)
 		contact_values.resize(contact_count)
+		contact_values = terrain.conceal_contacts(contact_meta, contact_values)
 		perception.rebuild(contact_meta, contact_values)
+
+
+## _rebuild_uhash with the native library: the grid, and the perception
+## index's contacts, in one pass over every man and vehicle.
+func _rebuild_grid() -> void:
+	var n := soldiers.size() + vehicles.size()
+	_grid_ents.resize(n)
+	_grid_xz.resize(n * 2)
+	_grid_team.resize(n)
+	_grid_soldier.resize(n)
+	var contact_meta := PackedInt32Array()
+	var contact_values := PackedFloat64Array()
+	contact_meta.resize(n * 3)
+	contact_values.resize(n * 3)
+	var count := 0
+	var contact_count := 0
+	for s: Soldier in soldiers:
+		var life := s.life
+		if life == Soldier.Life.HIDDEN:
+			continue
+		var pos := s.position
+		var team := s.team
+		_grid_ents[count] = s
+		_grid_xz[count * 2] = pos.x
+		_grid_xz[count * 2 + 1] = pos.z
+		_grid_team[count] = team
+		_grid_soldier[count] = 1
+		count += 1
+		if team >= 0 and (life == Soldier.Life.ALIVE or (life == Soldier.Life.DOWNED and time - s.last_shot_t <= 2.0)):
+			var factor := terrain.concealment(pos)
+			if time - s.last_shot_t > 8.0 and not s.is_moving() and (s.at_cover or s.posture == Soldier.Post.PRONE):
+				factor *= 0.7
+			contact_meta[contact_count] = s.eid
+			contact_meta[contact_count + 1] = team
+			contact_meta[contact_count + 2] = 0
+			contact_values[contact_count] = pos.x
+			contact_values[contact_count + 1] = pos.z
+			contact_values[contact_count + 2] = factor
+			contact_count += 3
+	for v: Vehicle in vehicles:
+		var pos := v.position
+		_grid_ents[count] = v
+		_grid_xz[count * 2] = pos.x
+		_grid_xz[count * 2 + 1] = pos.z
+		_grid_team[count] = v.team
+		_grid_soldier[count] = 0
+		count += 1
+		if not v.gone:
+			var factor := 0.5 if not v.is_air() and terrain.netted[terrain.idx_of(pos)] > 0 else 1.0
+			contact_meta[contact_count] = v.eid
+			contact_meta[contact_count + 1] = v.team
+			contact_meta[contact_count + 2] = 1
+			contact_values[contact_count] = pos.x
+			contact_values[contact_count + 1] = pos.z
+			contact_values[contact_count + 2] = factor
+			contact_count += 3
+	_grid_ents.resize(count)
+	_grid_xz.resize(count * 2)
+	_grid_team.resize(count)
+	_grid_soldier.resize(count)
+	grid.rebuild(HCELL, _grid_xz, _grid_team, _grid_soldier)
+	contact_meta.resize(contact_count)
+	contact_values.resize(contact_count)
+	perception.rebuild(contact_meta, contact_values)
 
 
 func _hadd(e: Entity) -> void:
@@ -2455,6 +2549,18 @@ func scan_neighbours(cell: Vector2i, team: int) -> PackedInt32Array:
 ## Soldiers (not hidden) and vehicles within r of p. Server only.
 func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 	var out := []
+	if grid:
+		var gr2 := r * r
+		for i: int in grid.near(p.x, p.z, r, GRID_SLACK, enemy_of):
+			var e := _grid_ents[i]
+			if e.gone:
+				continue
+			var ep := e.position
+			var dx := ep.x - p.x
+			var dz := ep.z - p.z
+			if dx * dx + dz * dz <= gr2:
+				out.append(e)
+		return out
 	var x0 := floori((p.x - r) / HCELL)
 	var x1 := floori((p.x + r) / HCELL)
 	var z0 := floori((p.z - r) / HCELL)
@@ -2476,11 +2582,106 @@ func units_near(p: Vector3, r: float, enemy_of := -1) -> Array:
 	return out
 
 
+## The squads of the living men, not on `team` (nor on no side), within r of
+## p: each once, in the order soldiers_near(p, r) would first list one of its
+## men. A shot gives the firer away to every such squad (Combat.fire_bullet):
+## one look over the cells, with a man on the firer's side passed over before
+## he is measured, rather than a list of everyone in reach to go through after.
+func enemy_squads_near(p: Vector3, r: float, team: int) -> Array[Squad]:
+	var out: Array[Squad] = []
+	if grid:
+		var gr2 := r * r
+		for i: int in grid.enemy_soldiers(p.x, p.z, r, GRID_SLACK, team):
+			var s := _grid_ents[i] as Soldier
+			if s.gone or s.squad == null or s.life != Soldier.Life.ALIVE:
+				continue
+			var sp := s.position
+			var dx := sp.x - p.x
+			var dz := sp.z - p.z
+			if dx * dx + dz * dz <= gr2 and not out.has(s.squad):
+				out.append(s.squad)
+		return out
+	var x0 := floori((p.x - r) / HCELL)
+	var x1 := floori((p.x + r) / HCELL)
+	var z0 := floori((p.z - r) / HCELL)
+	var z1 := floori((p.z + r) / HCELL)
+	var r2 := r * r
+	for x: int in range(x0, x1 + 1):
+		for z: int in range(z0, z1 + 1):
+			var a: Variant = _uhash.get(Vector2i(x, z))
+			if a == null:
+				continue
+			for e: Entity in a:
+				if e.gone or e.team == team or e.team < 0 or not (e is Soldier):
+					continue
+				var s := e as Soldier
+				if s.squad == null or s.life != Soldier.Life.ALIVE:
+					continue
+				var ep := e.position
+				var dx := ep.x - p.x
+				var dz := ep.z - p.z
+				if dx * dx + dz * dz <= r2 and not out.has(s.squad):
+					out.append(s.squad)
+	return out
+
+
 func soldiers_near(p: Vector3, r: float) -> Array[Soldier]:
 	var out: Array[Soldier] = []
+	if grid:
+		var gr2 := r * r
+		for i: int in grid.soldiers(p.x, p.z, r, GRID_SLACK):
+			var e := _grid_ents[i]
+			if e.gone:
+				continue
+			var ep := e.position
+			var dx := ep.x - p.x
+			var dz := ep.z - p.z
+			if dx * dx + dz * dz <= gr2:
+				out.append(e)
+		return out
 	for e: Variant in units_near(p, r):
 		if e is Soldier:
 			out.append(e)
+	return out
+
+
+## Soldiers (not hidden) in the cells within `w` of the line a-b on the ground:
+## every man within w of the line is among them, with some farther off (the
+## caller measures). A round's crack along its path asks only the cells it
+## passes, not all those in a circle round the whole of it. They come in the
+## order soldiers_near round the line's middle lists them, so what the caller
+## does to each man happens in the same order.
+func soldiers_by_line(a: Vector3, b: Vector3, w: float) -> Array[Soldier]:
+	var out: Array[Soldier] = []
+	if grid:
+		for i: int in grid.by_line(a.x, a.z, b.x, b.z, w):
+			var e := _grid_ents[i]
+			if not e.gone:
+				out.append(e)
+		return out
+	# (a little over w, so a man right on the edge of a cell is never missed)
+	var pad := w + 0.01
+	var dx := b.x - a.x
+	for x in range(floori((minf(a.x, b.x) - pad) / HCELL), floori((maxf(a.x, b.x) + pad) / HCELL) + 1):
+		# the part of the line that comes within pad of this column of cells
+		var t0 := 0.0
+		var t1 := 1.0
+		if absf(dx) > 0.000001:
+			var u0 := (x * HCELL - pad - a.x) / dx
+			var u1 := ((x + 1) * HCELL + pad - a.x) / dx
+			t0 = maxf(0.0, minf(u0, u1))
+			t1 = minf(1.0, maxf(u0, u1))
+			if t0 > t1:
+				continue
+		var za := a.z + (b.z - a.z) * t0
+		var zb := a.z + (b.z - a.z) * t1
+		for z in range(floori((minf(za, zb) - pad) / HCELL), floori((maxf(za, zb) + pad) / HCELL) + 1):
+			var cell: Variant = _uhash.get(Vector2i(x, z))
+			if cell == null:
+				continue
+			for e: Entity in cell:
+				if not e.gone and e is Soldier:
+					out.append(e)
 	return out
 
 
@@ -2615,6 +2816,7 @@ func new_squad(team: int, owner_name: int, kind: String) -> Squad:
 	sq.owner = owner_name
 	sq.kind = kind
 	squads[sq.sid] = sq
+	_team_squads_n = -1
 	if battle:
 		battle.squad_formed(sq)
 	return sq
@@ -2622,8 +2824,21 @@ func new_squad(team: int, owner_name: int, kind: String) -> Squad:
 
 func remove_squad(sq: Squad) -> void:
 	squads.erase(sq.sid)
+	_team_squads_n = -1
 	if battle:
 		battle.squad_gone(sq)
+
+
+## One team's squads, in the order `squads` holds them.
+func team_squads(team: int) -> Array:
+	if _team_squads_n != squads.size():
+		_team_squads = {}
+		for sq: Variant in squads.values():
+			if not _team_squads.has(sq.team):
+				_team_squads[sq.team] = []
+			_team_squads[sq.team].append(sq)
+		_team_squads_n = squads.size()
+	return _team_squads.get(team, [])
 
 
 var recent_impacts: Array = []  # [pos, time] of shells and bombs, the last 40 s
@@ -2748,7 +2963,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 		return
 	if String(d.get("t", "")) == "demo_support":
 		if _demo_ok(peer):
-			rules.demo_support(String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO))
+			rules.demo_support(String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO), _support_lay(d))
 		return
 	var team := team_of_peer(peer)
 	if not team in [0, 1] or winner >= 0:
@@ -2977,22 +3192,26 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 				coop.deed(peer, "Laid %d × %s" % [laid, String(Defs.BUILDINGS[String(d.kind)].name)], at)
 		"fire_mission":
 			var kind := String(d.get("kind", "he"))
+			# how to lay it: a converged, open or linear sheaf, how many rounds (FireMission)
+			var fm := {"sheaf": String(d.get("sheaf", "")), "rounds": int(d.get("rounds", 0))}
+			if d.get("to") is Vector3:
+				fm["to"] = d.to
 			var pit = entities.get(int(d.get("building", 0)))
 			if pit is Structure and pit.team == team:
-				pit.queue_fire(d.pos, kind, peer)
+				pit.queue_fire(d.pos, kind, peer, fm)
 			for av in vehs:
 				if av.vdef.has("art") and av.fire_queue.size() < 3:
-					var ad: Dictionary = av.vdef.art
+					var gid := FireMission.gun_of_art(av.vdef.art)
 					var dist: float = Defs.flat((d.pos as Vector3) - av.position).length()
-					if dist < float(ad.get("min", 40.0)) or dist > float(ad.get("max", 240.0)):
-						send_msg(team, "info", "%s: out of range (%d-%d m)." % [av.display_name(), int(ad.get("min", 40.0)), int(ad.get("max", 240.0))], av.position)
+					if not FireMission.in_range(gid, dist):
+						send_msg(team, "info", "%s: out of range (%d-%d m)." % [av.display_name(), int(FireMission.gun(gid).min), int(FireMission.gun(gid).max)], av.position)
 						continue
 					take_command(peer, [], [av])
-					av.fire_queue.append(d.pos)
+					av.fire_queue.append(FireMission.queue(combat.next_mission(), gid, d.pos, "he", fm))
 					av.arty_t = minf(av.arty_t, time)
 			take_command(peer, sqs, [])
 			for sq in sqs:
-				sq.order_fire_mission(d.pos, kind)
+				sq.order_fire_mission(d.pos, kind, fm)
 		"work":
 			var tgt: Entity = entities.get(int(d.get("target", 0)))
 			# (a bridge is anybody's to mend or finish, whoever began it)
@@ -3050,7 +3269,7 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 			for sq in sqs:
 				sq.order_throw(d.pos, String(d.get("kind", "frag")))
 		"support":
-			if rules.call_support(peer, team, String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO)):
+			if rules.call_support(peer, team, String(d.get("kind", "")), d.pos, d.get("dir", Vector3.ZERO), _support_lay(d)):
 				coop.deed(peer, "Called in %s" % String(Defs.SUPPORT[String(d.kind)].name), d.pos, true)
 		"train", "research", "cancel", "rally", "tunnel_exit":
 			var st = entities.get(int(d.get("building", 0)))
@@ -3089,6 +3308,17 @@ func execute_cmd(peer: int, d: Dictionary) -> void:
 
 ## Observer demo strikes: the host's own observer, or anyone watching an
 ## AI-only battle (never someone spectating a real match).
+## How a battery's fire mission in a support call is laid: its sheaf and,
+## for a line, where the line ends (Rules._battery_mission).
+static func _support_lay(d: Dictionary) -> Dictionary:
+	var fm := {}
+	if d.has("sheaf"):
+		fm["sheaf"] = String(d.sheaf)
+	if d.get("to") is Vector3:
+		fm["to"] = d.to
+	return fm
+
+
 func _demo_ok(peer: int) -> bool:
 	if team_of_peer(peer) >= 0:
 		return false

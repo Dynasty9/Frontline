@@ -256,17 +256,24 @@ func threat_points(origin: Vector3, n: int) -> Array:
 	var arr := []
 	if n <= 0:
 		return arr
+	# (Every man's sector check asks this, and a squad in a fight knows of
+	# dozens: one too far off, or no nearer than the n already found, is passed
+	# over before its man is looked at, as _insert_threat would pass it over.)
+	var now := world.time
 	for k: Dictionary in known.values():
-		if world.time - float(k.t) > 15.0:
+		if now - float(k.t) > 15.0:
+			continue
+		var p: Vector3 = k.pos
+		var diff := p - origin
+		var distance := diff.x * diff.x + diff.z * diff.z
+		if distance > 120.0 * 120.0 or (arr.size() >= n and distance >= float(arr.back()[0])):
 			continue
 		var e: Entity = k.e
 		if e.gone:
 			continue
 		if e is Soldier and e.life != Soldier.Life.ALIVE:
 			continue
-		var p: Vector3 = k.pos
-		var diff := p - origin
-		_insert_threat(arr, n, diff.x * diff.x + diff.z * diff.z, p)
+		_insert_threat(arr, n, distance, p)
 	for h: Variant in heard:
 		if world.time - float(h[1]) < 8.0:
 			var diff: Vector3 = h[0] - origin
@@ -756,13 +763,13 @@ func has_mortar() -> bool:
 	return false
 
 
-func order_fire_mission(p: Vector3, kind_v: String) -> void:
+## `fm`: how to lay it ("sheaf", "to" the far end of a line, "rounds"; see
+## FireMission.queue). Star shells go up two, one after the other.
+func order_fire_mission(p: Vector3, kind_v: String, fm: Dictionary = {}) -> void:
 	if not has_mortar():
 		return
 	fire_queue.clear()
-	# (star shells go up two at a time, one after the other as the first burns)
-	for i in 2 if kind_v == "illum" else 4:
-		fire_queue.append([p, kind_v])
+	fire_queue.append_array(FireMission.queue(world.combat.next_mission(), "mortar", p, kind_v, fm))
 	for m in alive_members():
 		if int(m.udef.get("mortar", 0)) > 0:
 			m.say("Fire mission, %s. Copy!" % {"smoke": "smoke", "illum": "illum"}.get(kind_v, "HE"), true)

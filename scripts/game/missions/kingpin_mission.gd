@@ -29,11 +29,10 @@ func setup(d: MissionDirector) -> void:
 	var want := town + Vector3(18, 0, -55)
 	var hs := _houses(w, want, 60.0)
 	var hv: Vector3 = hs[0].position if not hs.is_empty() else want
-	var street := _nearest(Array(main), hv)
 	var south := Vector3(0, 0, 1)
 	var cp := _nearest(Array(main), hv + south * 75.0)
 	var start := _nearest(Array(main), hv + south * 220.0)
-	ctx = {"hv": hv, "cp": cp, "start": start, "street": street}
+	ctx = {"hv": hv, "cp": cp, "start": start}
 	d.focus = start + south * 12.0
 	d.focus_yaw = Defs.yaw_of(-south)
 	# the raid
@@ -134,7 +133,7 @@ func _trace(d: MissionDirector) -> void:
 		if not v.gone and v.hp > 0.0:
 			line += " | V%d %s t%d @%s hp=%d" % [v.eid, v.vkind, v.team, str(v.position.round()), int(v.hp)]
 	var h: Variant = ctx.get("hvt")
-	if h != null and is_instance_valid(h):
+	if is_instance_valid(h):
 		line += " | HVT @%s life=%d seen=%s" % [str(h.position.round()), h.life, str(h.visible_to_team(d.side))]
 	print(line)
 

@@ -1852,6 +1852,35 @@ func scenario(sname: String) -> void:
 				world.get_tree().create_timer(18.0, true, true).timeout.connect(func() -> void:
 					if is_instance_valid(world) and is_instance_valid(at_truck) and not at_truck.gone:
 						at_truck.order_move(Vector3(-20, 0, 9)))
+		"firemission":
+			# fire missions to watch being aimed and coming down: a Coalition
+			# mortar pit, a mortar team and a self-propelled howitzer behind a
+			# hedge of trees, and across the valley a Rebel trench line, a bunker
+			# behind it and men in the open on its flank. Unless static, a
+			# commander (FireMissionDemo) lays the 155s open over the field, the
+			# howitzer converged on the bunker and a linear sheaf on the trench.
+			_woods(Vector3(-70, 0, 60), 9)
+			_woods(Vector3(75, 0, 45), 7)
+			_woods(Vector3(-60, 0, -125), 8)
+			_trench_line(Vector3(-30, 0, -88), Vector3(30, 0, -88), 1)
+			_spawn("bunker", Vector3(8, 0, -112), PI, 1)
+			_spawn("sandbags", Vector3(-48, 0, -66), 0.2, 1)
+			var pit := _spawn("mortar_pit", Vector3(0, 0, 40), 0.0, 0)
+			r.spawn_squad("rifle_squad", 0, a, Vector3(4, 0, 44))
+			r.spawn_squad("mortar_team", 0, a, Vector3(-22, 0, 36))
+			var how: Vehicle = world.spawn("vehicle", {"vkind": "scorcher", "team": 0, "owner": a, "pos": Vector3(34, 0, 62), "yaw": 0.0})
+			how.order_stop()
+			how.set_standing("roe", 2)
+			world.terrain.tick(1 << 30)
+			for i in 3:
+				var dq := r.spawn_squad("fighter_cell", 1, b, Vector3(-20 + i * 20, 0, -94))
+				dq.order_defend(Vector3(-20 + i * 20, 0, -88), Vector3(0, 0, 1))
+			var fq := r.spawn_squad("fighter_cell", 1, b, Vector3(-50, 0, -70))
+			fq.order_defend(Vector3(-50, 0, -70), Vector3(0, 0, 1))
+			if not world.settings.get("static", false):
+				var demo := FireMissionDemo.new()
+				demo.setup(world, pit, how, fq)
+				world.add_child(demo)
 		"cram":
 			# counter-rocket, artillery and mortar guns: a Praetorian gun truck
 			# guards a squad's position while the Rebels' off-map mortars, the
