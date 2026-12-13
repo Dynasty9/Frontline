@@ -697,10 +697,7 @@ static func _mesh(verts: PackedVector3Array, norms: PackedVector3Array, idx: Pac
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	MeshArrays.keep_arrays(mesh, arrays)
-	return mesh
+	return MeshArrays.kept_mesh(arrays)
 
 
 ## Twin road wheels leave space for the track guide teeth. Spoked wheels retain
