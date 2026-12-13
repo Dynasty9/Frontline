@@ -152,6 +152,7 @@ var unit_marks: UnitMarks  # (view) the selection's and the hover's marks on the
 var view_team := -1  # whose fog of war we render (spectators can switch)
 
 var soldiers: Array[Soldier] = []
+var _rows := PackedInt32Array()  # soldiers' rows in SoldierBody's table, in the same order
 var vehicles: Array[Vehicle] = []
 var structures: Array[Structure] = []
 var projectiles: Array[Projectile] = []
@@ -775,6 +776,28 @@ func _make(kind: String) -> Entity:
 	return Entity.new()
 
 
+## Every man's upkeep in one native pass (SoldierBody.upkeep_all), then the
+## GDScript tick of each man it leaves one to: a man settled where he is
+## with nothing to do this tick (most men in a firefight, most ticks) has
+## none.
+func _soldiers_tick(dt: float) -> void:
+	var men := soldiers.duplicate()
+	if _rows.size() != men.size():  # (soldiers added or dropped other than by _register)
+		_rows.resize(men.size())
+		for k in men.size():
+			_rows[k] = men[k].body.slot()
+	var due := SoldierBody.upkeep_all(_rows, dt, time)
+	for k in men.size():
+		var e: Variant = men[k]
+		if e.gone:
+			continue
+		var bits := due[k]
+		if bits != 0 or e.motion_velocity != Vector3.ZERO:
+			e.sim_after_upkeep(dt, bits)
+		if has_view:
+			e.ip_capture()
+
+
 func spawn(kind: String, props: Dictionary) -> Entity:
 	var e := _make(kind)
 	e.world = self
@@ -819,7 +842,9 @@ func refresh_owned_structure(e: Structure) -> void:
 func _register(e: Entity) -> void:
 	entities[e.eid] = e
 	if e is Soldier:
+		e.body.eid = e.eid
 		soldiers.append(e)
+		_rows.append(e.body.slot())
 		if soldier_view:
 			soldier_view.prepare(e.utype, e.team)
 	elif e is Vehicle:
@@ -868,6 +893,9 @@ func despawn(e: Entity) -> void:
 		pending.erase(e.eid)
 	if e is Soldier:
 		soldiers.erase(e)
+		var row := _rows.find(e.body.slot())
+		if row >= 0:
+			_rows.remove_at(row)
 		# out of his squad now: nothing may touch him once he's freed
 		if e.squad and is_instance_valid(e.squad):
 			e.squad.members.erase(e)
@@ -1139,11 +1167,7 @@ func _simulate(dt: float) -> void:
 		if late_hook.is_valid():
 			late_hook.call()
 		pilot.local_tick(dt)
-	for e: Variant in soldiers.duplicate():
-		if not e.gone:
-			e.sim(dt)
-			if has_view:
-				e.ip_capture()
+	_soldiers_tick(dt)
 	tp = _p("soldiers", tp)
 	for e: Variant in sim_structures.duplicate():
 		if not e.gone:

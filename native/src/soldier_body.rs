@@ -1,0 +1,888 @@
+use std::cell::RefCell;
+
+use godot::prelude::*;
+
+// as Soldier
+const LIFE_ALIVE: i32 = 0;
+const POST_STAND: i32 = 0;
+const COV_NONE: i32 = 0;
+const COV_LOW: i32 = 1;
+const COV_LEAN: i32 = 2;
+const ALERT_EVERY: i32 = 2;
+const QUIET_EVERY: i32 = 6;
+const ALERT_NEAR: f64 = 30.0;
+const SIMULATION_STEP: f64 = 1.0 / 30.0;
+// as Cover.SUPP_CAP
+const SUPP_CAP: [f64; 4] = [100.0, 86.0, 68.0, 62.0];
+
+/// What upkeep_all found for one man: his GDScript tick runs, and his
+/// "doing" label is due.
+const RUN: u8 = 1;
+const DOING_DUE: u8 = 2;
+
+/// The part of a soldier's state his every-tick upkeep needs: the timers
+/// that count down every tick (owned here; Soldier reads them through his
+/// SoldierBody), and a copy of what decides how often his fight tick runs
+/// (Soldier sets each copy as the field itself changes).
+struct Man {
+    doing_t: f64,
+    suppression: f64,
+    say_cd: f64,
+    hit_dirt_t: f64,
+    think_t: f64,
+    prone_check_t: f64,
+    stamina: f64,
+    quiet_dt: f64,
+    quiet_n: i32,
+    /// fight_every as settle() found it this tick (0: not asked)
+    every_now: i32,
+    eid: i32,
+    frozen: bool,
+    life: i32,
+    posture: i32,
+    on_task: bool,
+    /// on a rope, under a canopy, flung, coming down a tower
+    special: bool,
+    ctl: bool,
+    mounted: bool,
+    riding: bool,
+    moving: bool,
+    /// backing off or settling into prone
+    proning: bool,
+    has_target: bool,
+    has_forced: bool,
+    sees_any: bool,
+    vaulting: bool,
+    /// a machine gunner, or on a gun not his own
+    gunner: bool,
+    dazed_t: f64,
+    dive_t: f64,
+    act_t: f64,
+    flinch_t: f64,
+    reload_t: f64,
+    fire_t: f64,
+    peek_t: f64,
+    peek_up: bool,
+    door_wait: f64,
+    slide_t: f64,
+    cf_until: f64,
+    last_shot_t: f64,
+    supp_t: f64,
+    near_d2: f64,
+    at_cover: bool,
+    cover_type: i32,
+    cover_mat: i32,
+    nerve: f64,
+    strain: f64,
+    disc: f64,
+    /// his squad's row, if he has one
+    squad: Option<Row>,
+}
+
+impl Default for Man {
+    fn default() -> Self {
+        Self {
+            doing_t: 0.0,
+            suppression: 0.0,
+            say_cd: 0.0,
+            hit_dirt_t: 0.0,
+            think_t: 0.0,
+            prone_check_t: 0.0,
+            stamina: 1.0,
+            quiet_dt: 0.0,
+            quiet_n: -1,
+            every_now: 0,
+            eid: 0,
+            frozen: false,
+            life: LIFE_ALIVE,
+            posture: POST_STAND,
+            on_task: false,
+            special: false,
+            ctl: false,
+            mounted: false,
+            riding: false,
+            moving: false,
+            proning: false,
+            has_target: false,
+            has_forced: false,
+            sees_any: false,
+            vaulting: false,
+            gunner: false,
+            dazed_t: 0.0,
+            dive_t: 0.0,
+            act_t: 0.0,
+            flinch_t: 0.0,
+            reload_t: 0.0,
+            fire_t: 0.0,
+            peek_t: 0.0,
+            peek_up: false,
+            door_wait: 0.0,
+            slide_t: 0.0,
+            cf_until: 0.0,
+            last_shot_t: -99.0,
+            supp_t: -99.0,
+            near_d2: f64::INFINITY,
+            at_cover: false,
+            cover_type: COV_NONE,
+            cover_mat: -1,
+            nerve: 0.0,
+            strain: 0.0,
+            disc: 0.0,
+            squad: None,
+        }
+    }
+}
+
+/// A squad's part of its men's fight-rate choice: when its covering fire
+/// runs out, and a copy of Squad.in_combat as the squad last worked it out
+/// (Squad sets both as they change). A man who needs it when the copy is
+/// from an earlier tick asks the squad, as Soldier did.
+struct SquadRow {
+    cover_fire_until: f64,
+    /// the world time `combat` is good for (else ask the squad)
+    combat_t: f64,
+    combat: bool,
+    owner: Option<InstanceId>,
+}
+
+impl Default for SquadRow {
+    fn default() -> Self {
+        Self {
+            cover_fire_until: 0.0,
+            combat_t: -1.0,
+            combat: false,
+            owner: None,
+        }
+    }
+}
+
+/// A row of one of the tables: its index, and which use of that index (a
+/// freed row is reused, and a man may outlive his squad's handle).
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Row {
+    slot: usize,
+    gen: u32,
+}
+
+/// Rows for every man and squad, side by side in memory, so the world can
+/// run the upkeep over all its men in one cache-friendly pass. (Walking a
+/// native object per man costs more than the upkeep itself.) The
+/// simulation runs on the main thread only.
+#[derive(Default)]
+struct Table {
+    men: Vec<Man>,
+    men_gen: Vec<u32>,
+    free_men: Vec<usize>,
+    squads: Vec<SquadRow>,
+    squads_gen: Vec<u32>,
+    free_squads: Vec<usize>,
+}
+
+thread_local! {
+    static TABLE: RefCell<Table> = RefCell::default();
+}
+
+impl Table {
+    fn add_man(&mut self) -> Row {
+        if let Some(slot) = self.free_men.pop() {
+            self.men[slot] = Man::default();
+            Row {
+                slot,
+                gen: self.men_gen[slot],
+            }
+        } else {
+            self.men.push(Man::default());
+            self.men_gen.push(0);
+            Row {
+                slot: self.men.len() - 1,
+                gen: 0,
+            }
+        }
+    }
+
+    fn add_squad(&mut self) -> Row {
+        if let Some(slot) = self.free_squads.pop() {
+            self.squads[slot] = SquadRow::default();
+            Row {
+                slot,
+                gen: self.squads_gen[slot],
+            }
+        } else {
+            self.squads.push(SquadRow::default());
+            self.squads_gen.push(0);
+            Row {
+                slot: self.squads.len() - 1,
+                gen: 0,
+            }
+        }
+    }
+
+    /// His squad's row, if it is still that squad's.
+    fn squad_of(&self, m: &Man) -> Option<&SquadRow> {
+        m.squad
+            .filter(|r| self.squads_gen[r.slot] == r.gen)
+            .map(|r| &self.squads[r.slot])
+    }
+
+    /// As Soldier._fight_every; Err(squad slot) when it hangs on his
+    /// squad's contact and the squad has not worked that out this tick.
+    fn every(&self, m: &Man, time: f64) -> Result<i32, usize> {
+        let sq = self.squad_of(m);
+        let squad_cf = sq.map_or(f64::NEG_INFINITY, |s| s.cover_fire_until);
+        if !m.waiting(time, squad_cf) {
+            return Ok(if m.holding(time, squad_cf) {
+                ALERT_EVERY
+            } else {
+                1
+            });
+        }
+        if m.suppression <= 0.0 {
+            let in_combat = match sq {
+                None => false,
+                Some(s) if s.combat_t == time => s.combat,
+                Some(_) => return Err(m.squad.map_or(0, |r| r.slot)),
+            };
+            if !in_combat {
+                return Ok(QUIET_EVERY);
+            }
+        }
+        // (close to, round a corner or through a wall from them, every moment counts)
+        Ok(
+            if time - m.supp_t > 1.0 && m.near_d2 > ALERT_NEAR * ALERT_NEAR {
+                ALERT_EVERY
+            } else {
+                1
+            },
+        )
+    }
+
+    /// As Soldier._settled_tick, short of his last position and motion (a
+    /// settled man has not moved since his last full tick).
+    fn settle(&mut self, slot: usize, dt: f64, time: f64) -> Result<bool, usize> {
+        let m = &self.men[slot];
+        if m.life != LIFE_ALIVE
+            || m.on_task
+            || m.think_t - dt <= 0.0
+            || m.special
+            || m.dazed_t > 0.0
+            || m.dive_t > 0.0
+            || m.act_t > 0.0
+            || m.flinch_t > 0.0
+            || m.ctl
+        {
+            self.men[slot].every_now = 0;
+            return Ok(false);
+        }
+        let every = self.every(m, time)?;
+        let m = &mut self.men[slot];
+        m.every_now = 0;
+        if every == 1 {
+            m.every_now = every;
+            return Ok(false);
+        }
+        if m.quiet_n < 0 {
+            m.quiet_n = m.eid % 6; // (as fight_dt)
+        }
+        if (m.quiet_n + 1) % every == 0 {
+            m.every_now = every; // his fight tick runs: a full tick
+            return Ok(false);
+        }
+        m.quiet_n += 1;
+        m.quiet_dt += dt;
+        m.think_t -= dt;
+        m.prone_check_t -= dt;
+        // (at a halt: as _fatigue_tick, and his posture holds till his next full tick)
+        let rest = if m.posture != POST_STAND { 0.06 } else { 0.045 };
+        m.stamina = (m.stamina + rest * dt).min(1.0);
+        Ok(true)
+    }
+}
+
+impl Man {
+    /// As Soldier._is_waiting.
+    fn waiting(&self, time: f64, squad_cf: f64) -> bool {
+        !self.mounted
+            && !self.riding
+            && !self.moving
+            && !self.proning
+            && !self.has_target
+            && !self.sees_any
+            && !self.has_forced
+            && self.hit_dirt_t <= 0.0
+            && self.reload_t <= 0.0
+            && self.door_wait <= 0.0
+            && self.slide_t <= 0.0
+            && !self.vaulting
+            && self.cf_until <= time
+            && time - self.last_shot_t > 2.0
+            && squad_cf <= time
+    }
+
+    /// As Soldier._holding_fire.
+    fn holding(&self, time: f64, squad_cf: f64) -> bool {
+        if self.mounted
+            || self.riding
+            || self.moving
+            || self.proning
+            || self.door_wait > 0.0
+            || self.slide_t > 0.0
+            || self.vaulting
+            || self.hit_dirt_t > 0.0
+        {
+            return false;
+        }
+        let soon = 2.0 * SIMULATION_STEP;
+        if self.reload_t > 0.0 && self.reload_t <= soon {
+            return false;
+        }
+        if self.fire_t > soon {
+            return true;
+        }
+        if self.at_cover
+            && (self.cover_type == COV_LOW || self.cover_type == COV_LEAN)
+            && !self.peek_up
+            && self.peek_t > soon
+        {
+            return true;
+        }
+        !self.has_target
+            && !self.has_forced
+            && !self.sees_any
+            && self.cf_until <= time
+            && squad_cf <= time
+            && !self.gunner
+    }
+
+    /// The top of Soldier.sim, short of his "doing" label (the result says
+    /// whether that is due): his nerves settle, his timers run down.
+    fn upkeep(&mut self, dt: f64, time: f64) -> u8 {
+        let mut out = 0;
+        self.doing_t -= dt;
+        if self.doing_t <= 0.0 {
+            self.doing_t = 0.25;
+            out |= DOING_DUE;
+        }
+        if self.suppression > 0.0 && time - self.supp_t > 1.4 {
+            let mut rec = if self.suppression > 50.0 { 8.0 } else { 13.0 };
+            if self.at_cover && self.cover_type != COV_NONE {
+                rec *= 1.15;
+            }
+            // old hands shake it off sooner
+            rec *= 1.0 + 0.12 * (self.nerve - self.strain * 0.8) + 0.08 * self.disc;
+            self.suppression = (self.suppression - dt * rec).max(0.0);
+        }
+        if self.at_cover && self.cover_mat >= 0 && !self.peek_up {
+            let cap = SUPP_CAP[(self.cover_mat as usize).min(SUPP_CAP.len() - 1)];
+            if self.suppression > cap {
+                // as move_toward
+                let d = dt * 16.0;
+                self.suppression = if self.suppression - cap <= d {
+                    cap
+                } else {
+                    self.suppression - d
+                };
+            }
+        }
+        self.say_cd -= dt;
+        if self.hit_dirt_t > 0.0 {
+            self.hit_dirt_t -= dt;
+        }
+        out
+    }
+}
+
+/// Has the squad in this row work out whether it is in contact this tick
+/// (Squad.in_combat, which refreshes the row's copy). The table must not be
+/// borrowed: the squad's script sets the copy.
+fn ask_squad(slot: usize, time: f64) {
+    let owner = TABLE.with_borrow(|t| t.squads[slot].owner);
+    let answer = owner
+        .and_then(|id| Gd::<Object>::try_from_instance_id(id).ok())
+        .map(|mut o| o.call("in_combat", &[]).try_to::<bool>().unwrap_or(false))
+        .unwrap_or(false);
+    TABLE.with_borrow_mut(|t| {
+        let s = &mut t.squads[slot];
+        if s.combat_t != time {
+            // (no script to set it: take the answer as it came)
+            s.combat_t = time;
+            s.combat = answer;
+        }
+    });
+}
+
+/// Runs `f` on the table, asking a squad and trying again whenever it needs
+/// that squad's contact for this tick.
+fn with_squads<R>(time: f64, mut f: impl FnMut(&mut Table) -> Result<R, usize>) -> R {
+    loop {
+        match TABLE.with_borrow_mut(&mut f) {
+            Ok(r) => return r,
+            Err(slot) => ask_squad(slot, time),
+        }
+    }
+}
+
+/// A handle's API: getters and setters onto its table row's fields, for its
+/// properties (each `#[var]` field of the handle names them), then the rest
+/// of its functions.
+macro_rules! row_api {
+    ($class:ident, $table:ident,
+     [$( $field:ident, $get:ident, $set:ident: $ty:ty; )*]
+     $($rest:tt)*) => {
+        #[godot_api]
+        impl $class {
+            $(
+                #[func]
+                fn $get(&self) -> $ty {
+                    let slot = self.row.slot;
+                    TABLE.with_borrow(|t| t.$table[slot].$field)
+                }
+                #[func]
+                fn $set(&mut self, v: $ty) {
+                    let slot = self.row.slot;
+                    TABLE.with_borrow_mut(|t| t.$table[slot].$field = v);
+                }
+            )*
+            $($rest)*
+        }
+    };
+}
+
+/// Frees a handle's row when the handle goes (unless the table is busy just
+/// then: the row is left unused).
+fn free_row(row: Row, men: bool) {
+    let _ = TABLE.try_with(|t| {
+        if let Ok(mut t) = t.try_borrow_mut() {
+            let t = &mut *t;
+            let (gen, free) = if men {
+                (&mut t.men_gen, &mut t.free_men)
+            } else {
+                (&mut t.squads_gen, &mut t.free_squads)
+            };
+            gen[row.slot] = gen[row.slot].wrapping_add(1);
+            free.push(row.slot);
+        }
+    });
+}
+
+/// One squad's row in the table; the Squad holds it for life.
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub struct SquadBody {
+    base: Base<RefCounted>,
+    row: Row,
+    #[var(get = get_cover_fire_until, set = set_cover_fire_until)]
+    cover_fire_until: PhantomVar<f64>,
+    #[var(get = get_combat_t, set = set_combat_t)]
+    combat_t: PhantomVar<f64>,
+    #[var(get = get_combat, set = set_combat)]
+    combat: PhantomVar<bool>,
+}
+
+#[godot_api]
+impl IRefCounted for SquadBody {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            base,
+            row: TABLE.with_borrow_mut(|t| t.add_squad()),
+            cover_fire_until: PhantomVar::default(),
+            combat_t: PhantomVar::default(),
+            combat: PhantomVar::default(),
+        }
+    }
+}
+
+impl Drop for SquadBody {
+    fn drop(&mut self) {
+        free_row(self.row, false);
+    }
+}
+
+row_api!(SquadBody, squads, [
+    cover_fire_until, get_cover_fire_until, set_cover_fire_until: f64;
+    combat_t, get_combat_t, set_combat_t: f64;
+    combat, get_combat, set_combat: bool;
+]
+    /// The squad to ask when the copy is out of date.
+    #[func]
+    fn set_owner(&mut self, owner: Gd<Object>) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| t.squads[slot].owner = Some(owner.instance_id()));
+    }
+);
+
+/// One soldier's row in the table, and his part of the per-tick upkeep the
+/// world runs over all its men at once (upkeep_all): the upkeep at the top
+/// of Soldier.sim, and settling a man with nothing to do this tick (as
+/// Soldier._settled_tick did) without calling into GDScript at all. The
+/// Soldier holds it for life.
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub struct SoldierBody {
+    base: Base<RefCounted>,
+    row: Row,
+    #[var(get = get_doing_t, set = set_doing_t)]
+    doing_t: PhantomVar<f64>,
+    #[var(get = get_suppression, set = set_suppression)]
+    suppression: PhantomVar<f64>,
+    #[var(get = get_say_cd, set = set_say_cd)]
+    say_cd: PhantomVar<f64>,
+    #[var(get = get_hit_dirt_t, set = set_hit_dirt_t)]
+    hit_dirt_t: PhantomVar<f64>,
+    #[var(get = get_think_t, set = set_think_t)]
+    think_t: PhantomVar<f64>,
+    #[var(get = get_prone_check_t, set = set_prone_check_t)]
+    prone_check_t: PhantomVar<f64>,
+    #[var(get = get_stamina, set = set_stamina)]
+    stamina: PhantomVar<f64>,
+    #[var(get = get_quiet_dt, set = set_quiet_dt)]
+    quiet_dt: PhantomVar<f64>,
+    #[var(get = get_quiet_n, set = set_quiet_n)]
+    quiet_n: PhantomVar<i32>,
+    #[var(get = get_every_now, set = set_every_now)]
+    every_now: PhantomVar<i32>,
+    #[var(get = get_eid, set = set_eid)]
+    eid: PhantomVar<i32>,
+    #[var(get = get_frozen, set = set_frozen)]
+    frozen: PhantomVar<bool>,
+    #[var(get = get_life, set = set_life)]
+    life: PhantomVar<i32>,
+    #[var(get = get_posture, set = set_posture)]
+    posture: PhantomVar<i32>,
+    #[var(get = get_on_task, set = set_on_task)]
+    on_task: PhantomVar<bool>,
+    #[var(get = get_special, set = set_special)]
+    special: PhantomVar<bool>,
+    #[var(get = get_ctl, set = set_ctl)]
+    ctl: PhantomVar<bool>,
+    #[var(get = get_mounted, set = set_mounted)]
+    mounted: PhantomVar<bool>,
+    #[var(get = get_riding, set = set_riding)]
+    riding: PhantomVar<bool>,
+    #[var(get = get_moving, set = set_moving)]
+    moving: PhantomVar<bool>,
+    #[var(get = get_proning, set = set_proning)]
+    proning: PhantomVar<bool>,
+    #[var(get = get_has_target, set = set_has_target)]
+    has_target: PhantomVar<bool>,
+    #[var(get = get_has_forced, set = set_has_forced)]
+    has_forced: PhantomVar<bool>,
+    #[var(get = get_sees_any, set = set_sees_any)]
+    sees_any: PhantomVar<bool>,
+    #[var(get = get_vaulting, set = set_vaulting)]
+    vaulting: PhantomVar<bool>,
+    #[var(get = get_gunner, set = set_gunner)]
+    gunner: PhantomVar<bool>,
+    #[var(get = get_dazed_t, set = set_dazed_t)]
+    dazed_t: PhantomVar<f64>,
+    #[var(get = get_dive_t, set = set_dive_t)]
+    dive_t: PhantomVar<f64>,
+    #[var(get = get_act_t, set = set_act_t)]
+    act_t: PhantomVar<f64>,
+    #[var(get = get_flinch_t, set = set_flinch_t)]
+    flinch_t: PhantomVar<f64>,
+    #[var(get = get_reload_t, set = set_reload_t)]
+    reload_t: PhantomVar<f64>,
+    #[var(get = get_fire_t, set = set_fire_t)]
+    fire_t: PhantomVar<f64>,
+    #[var(get = get_peek_t, set = set_peek_t)]
+    peek_t: PhantomVar<f64>,
+    #[var(get = get_peek_up, set = set_peek_up)]
+    peek_up: PhantomVar<bool>,
+    #[var(get = get_door_wait, set = set_door_wait)]
+    door_wait: PhantomVar<f64>,
+    #[var(get = get_slide_t, set = set_slide_t)]
+    slide_t: PhantomVar<f64>,
+    #[var(get = get_cf_until, set = set_cf_until)]
+    cf_until: PhantomVar<f64>,
+    #[var(get = get_last_shot_t, set = set_last_shot_t)]
+    last_shot_t: PhantomVar<f64>,
+    #[var(get = get_supp_t, set = set_supp_t)]
+    supp_t: PhantomVar<f64>,
+    #[var(get = get_near_d2, set = set_near_d2)]
+    near_d2: PhantomVar<f64>,
+    #[var(get = get_at_cover, set = set_at_cover)]
+    at_cover: PhantomVar<bool>,
+    #[var(get = get_cover_type, set = set_cover_type)]
+    cover_type: PhantomVar<i32>,
+    #[var(get = get_cover_mat, set = set_cover_mat)]
+    cover_mat: PhantomVar<i32>,
+    #[var(get = get_nerve, set = set_nerve)]
+    nerve: PhantomVar<f64>,
+    #[var(get = get_strain, set = set_strain)]
+    strain: PhantomVar<f64>,
+    #[var(get = get_disc, set = set_disc)]
+    disc: PhantomVar<f64>,
+}
+
+#[godot_api]
+impl IRefCounted for SoldierBody {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            base,
+            row: TABLE.with_borrow_mut(|t| t.add_man()),
+            doing_t: PhantomVar::default(),
+            suppression: PhantomVar::default(),
+            say_cd: PhantomVar::default(),
+            hit_dirt_t: PhantomVar::default(),
+            think_t: PhantomVar::default(),
+            prone_check_t: PhantomVar::default(),
+            stamina: PhantomVar::default(),
+            quiet_dt: PhantomVar::default(),
+            quiet_n: PhantomVar::default(),
+            every_now: PhantomVar::default(),
+            eid: PhantomVar::default(),
+            frozen: PhantomVar::default(),
+            life: PhantomVar::default(),
+            posture: PhantomVar::default(),
+            on_task: PhantomVar::default(),
+            special: PhantomVar::default(),
+            ctl: PhantomVar::default(),
+            mounted: PhantomVar::default(),
+            riding: PhantomVar::default(),
+            moving: PhantomVar::default(),
+            proning: PhantomVar::default(),
+            has_target: PhantomVar::default(),
+            has_forced: PhantomVar::default(),
+            sees_any: PhantomVar::default(),
+            vaulting: PhantomVar::default(),
+            gunner: PhantomVar::default(),
+            dazed_t: PhantomVar::default(),
+            dive_t: PhantomVar::default(),
+            act_t: PhantomVar::default(),
+            flinch_t: PhantomVar::default(),
+            reload_t: PhantomVar::default(),
+            fire_t: PhantomVar::default(),
+            peek_t: PhantomVar::default(),
+            peek_up: PhantomVar::default(),
+            door_wait: PhantomVar::default(),
+            slide_t: PhantomVar::default(),
+            cf_until: PhantomVar::default(),
+            last_shot_t: PhantomVar::default(),
+            supp_t: PhantomVar::default(),
+            near_d2: PhantomVar::default(),
+            at_cover: PhantomVar::default(),
+            cover_type: PhantomVar::default(),
+            cover_mat: PhantomVar::default(),
+            nerve: PhantomVar::default(),
+            strain: PhantomVar::default(),
+            disc: PhantomVar::default(),
+        }
+    }
+}
+
+impl Drop for SoldierBody {
+    fn drop(&mut self) {
+        free_row(self.row, true);
+    }
+}
+
+row_api!(SoldierBody, men, [
+    doing_t, get_doing_t, set_doing_t: f64;
+    suppression, get_suppression, set_suppression: f64;
+    say_cd, get_say_cd, set_say_cd: f64;
+    hit_dirt_t, get_hit_dirt_t, set_hit_dirt_t: f64;
+    think_t, get_think_t, set_think_t: f64;
+    prone_check_t, get_prone_check_t, set_prone_check_t: f64;
+    stamina, get_stamina, set_stamina: f64;
+    quiet_dt, get_quiet_dt, set_quiet_dt: f64;
+    quiet_n, get_quiet_n, set_quiet_n: i32;
+    every_now, get_every_now, set_every_now: i32;
+    eid, get_eid, set_eid: i32;
+    frozen, get_frozen, set_frozen: bool;
+    life, get_life, set_life: i32;
+    posture, get_posture, set_posture: i32;
+    on_task, get_on_task, set_on_task: bool;
+    special, get_special, set_special: bool;
+    ctl, get_ctl, set_ctl: bool;
+    mounted, get_mounted, set_mounted: bool;
+    riding, get_riding, set_riding: bool;
+    moving, get_moving, set_moving: bool;
+    proning, get_proning, set_proning: bool;
+    has_target, get_has_target, set_has_target: bool;
+    has_forced, get_has_forced, set_has_forced: bool;
+    sees_any, get_sees_any, set_sees_any: bool;
+    vaulting, get_vaulting, set_vaulting: bool;
+    gunner, get_gunner, set_gunner: bool;
+    dazed_t, get_dazed_t, set_dazed_t: f64;
+    dive_t, get_dive_t, set_dive_t: f64;
+    act_t, get_act_t, set_act_t: f64;
+    flinch_t, get_flinch_t, set_flinch_t: f64;
+    reload_t, get_reload_t, set_reload_t: f64;
+    fire_t, get_fire_t, set_fire_t: f64;
+    peek_t, get_peek_t, set_peek_t: f64;
+    peek_up, get_peek_up, set_peek_up: bool;
+    door_wait, get_door_wait, set_door_wait: f64;
+    slide_t, get_slide_t, set_slide_t: f64;
+    cf_until, get_cf_until, set_cf_until: f64;
+    last_shot_t, get_last_shot_t, set_last_shot_t: f64;
+    supp_t, get_supp_t, set_supp_t: f64;
+    near_d2, get_near_d2, set_near_d2: f64;
+    at_cover, get_at_cover, set_at_cover: bool;
+    cover_type, get_cover_type, set_cover_type: i32;
+    cover_mat, get_cover_mat, set_cover_mat: i32;
+    nerve, get_nerve, set_nerve: f64;
+    strain, get_strain, set_strain: f64;
+    disc, get_disc, set_disc: f64;
+]
+    /// His row in the table, for the world's list of rows to run.
+    #[func]
+    fn slot(&self) -> i32 {
+        self.row.slot as i32
+    }
+
+    /// What his own tick changes on nearly every tick, once at the end of it.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn own(
+        &mut self,
+        posture: i32,
+        at_cover: bool,
+        cover_type: i32,
+        cover_mat: i32,
+        peek_up: bool,
+        peek_t: f64,
+        fire_t: f64,
+        reload_t: f64,
+        door_wait: f64,
+        slide_t: f64,
+        vaulting: bool,
+        proning: bool,
+        last_shot_t: f64,
+    ) {
+        let slot = self.row.slot;
+        TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            m.posture = posture;
+            m.at_cover = at_cover;
+            m.cover_type = cover_type;
+            m.cover_mat = cover_mat;
+            m.peek_up = peek_up;
+            m.peek_t = peek_t;
+            m.fire_t = fire_t;
+            m.reload_t = reload_t;
+            m.door_wait = door_wait;
+            m.slide_t = slide_t;
+            m.vaulting = vaulting;
+            m.proning = proning;
+            m.last_shot_t = last_shot_t;
+        });
+    }
+
+    #[func]
+    fn set_squad(&mut self, squad: Option<Gd<SquadBody>>) {
+        let slot = self.row.slot;
+        let row = squad.map(|s| s.bind().row);
+        TABLE.with_borrow_mut(|t| t.men[slot].squad = row);
+    }
+
+    /// How often his fight tick runs: every tick (1), or every ALERT_EVERY
+    /// or QUIET_EVERY ticks for a man with nothing to react to.
+    #[func]
+    fn fight_every(&self, time: f64) -> i32 {
+        let slot = self.row.slot;
+        with_squads(time, |t| t.every(&t.men[slot], time))
+    }
+
+    /// The time this tick's fight tick should cover: 0 to skip it.
+    #[func]
+    fn fight_dt(&mut self, dt: f64, time: f64) -> f64 {
+        let slot = self.row.slot;
+        with_squads(time, |t| {
+            let m = &t.men[slot];
+            let every = if m.every_now > 0 {
+                m.every_now
+            } else {
+                t.every(m, time)?
+            };
+            let m = &mut t.men[slot];
+            m.every_now = 0;
+            if every == 1 {
+                let all = m.quiet_dt + dt;
+                m.quiet_dt = 0.0;
+                return Ok(all);
+            }
+            if m.quiet_n < 0 {
+                m.quiet_n = m.eid % 6; // spread the men across the ticks
+            }
+            m.quiet_n += 1;
+            m.quiet_dt += dt;
+            if m.quiet_n % every != 0 {
+                return Ok(0.0);
+            }
+            let all = m.quiet_dt;
+            m.quiet_dt = 0.0;
+            Ok(all)
+        })
+    }
+
+    /// One man's upkeep, as upkeep_all does it (bits: 1 his GDScript tick
+    /// runs, 2 his "doing" label is due).
+    #[func]
+    fn upkeep_one(&mut self, dt: f64, time: f64) -> i32 {
+        let slot = self.row.slot;
+        let doing = TABLE.with_borrow_mut(|t| {
+            let m = &mut t.men[slot];
+            (!m.frozen).then(|| m.upkeep(dt, time))
+        });
+        match doing {
+            None => RUN as i32,
+            Some(doing) => {
+                let settled = with_squads(time, |t| t.settle(slot, dt, time));
+                (doing | if settled { 0 } else { RUN }) as i32
+            }
+        }
+    }
+
+    #[func]
+    fn settled_tick(&mut self, dt: f64, time: f64) -> bool {
+        let slot = self.row.slot;
+        with_squads(time, |t| t.settle(slot, dt, time))
+    }
+
+    /// Every man's upkeep for this tick, in order, before any man's
+    /// GDScript tick (slots: the men's rows, from slot()): for each, bit 1
+    /// his GDScript tick runs, bit 2 his "doing" label is due.
+    #[func]
+    fn upkeep_all(slots: PackedInt32Array, dt: f64, time: f64) -> PackedByteArray {
+        let slots = slots.as_slice();
+        let mut out = PackedByteArray::new();
+        out.resize(slots.len());
+        let o = out.as_mut_slice();
+        let mut k = 0;
+        let mut kept = false; // man k's upkeep is done, his settling is not
+        while k < slots.len() {
+            // the men in turn, till one needs his squad to ask itself
+            let ask = TABLE.with_borrow_mut(|t| {
+                while k < slots.len() {
+                    let slot = slots[k] as usize;
+                    if !kept {
+                        let m = &mut t.men[slot];
+                        if m.frozen {
+                            o[k] = RUN;
+                            k += 1;
+                            continue;
+                        }
+                        o[k] = m.upkeep(dt, time);
+                        kept = true;
+                    }
+                    match t.settle(slot, dt, time) {
+                        Err(sq) => return Some(sq),
+                        Ok(settled) => {
+                            if !settled {
+                                o[k] |= RUN;
+                            }
+                            kept = false;
+                            k += 1;
+                        }
+                    }
+                }
+                None
+            });
+            match ask {
+                Some(sq) => ask_squad(sq, time),
+                None => break,
+            }
+        }
+        out
+    }
+);

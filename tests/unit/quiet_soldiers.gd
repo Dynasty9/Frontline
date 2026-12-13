@@ -40,7 +40,7 @@ func test_anything_happening_puts_him_back_on_every_tick_at_once() -> void:
 			m.suppression = 10.0
 			m._supp_t = m.world.time,
 		"a target": func(m: Soldier) -> void: m.target = m,
-		"seen something": func(m: Soldier) -> void: m.vis_targets.append(m),
+		"seen something": func(m: Soldier) -> void: m.vis_targets = [m],
 		"reloading": func(m: Soldier) -> void: m.reload_t = 1.0,
 		"just fired": func(m: Soldier) -> void: m.last_shot_t = m.world.time,
 		"rounds in the dirt": func(m: Soldier) -> void: m.hit_dirt_t = 0.5,

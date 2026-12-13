@@ -848,3 +848,44 @@ On its own it is within run-to-run noise (28.4 -> 27.8 ms over seeds 3, 5 and
 keeping them on every tick. A settled man's flags and posture checks catch
 up a tick later, so the stress fight changes slightly; the attack, breach,
 tank and tactics fingerprints match `main`.
+
+## Soldiers' upkeep in one native pass over a packed table (13 December 2026)
+
+The first stage of moving the soldier fight step to Rust. The top of
+`Soldier.sim` (his nerves settling, his timers running down) and the choice of
+whether a settled man runs his tick at all (`_settled_tick`, `_fight_every`)
+now run for every man at once, in `SoldierBody.upkeep_all`, before any man's
+GDScript tick; a man it settles costs no GDScript call. The world then calls
+`Soldier.sim_after_upkeep` only for the men it leaves a tick to.
+
+The data lives in one native table (`native/src/soldier_body.rs`): a row per
+man and per squad, side by side in memory. `Soldier.body` and `Squad.body`
+are handles onto their rows. The timers the upkeep counts down
+(`suppression`, `think_t`, `say_cd`, `hit_dirt_t`, `stamina`, and the
+prone-room check's timer) are owned there and read through the handle; what
+the rate choice reads is copied there by each field's setter, or once at the
+end of the man's own tick for the fields his tick changes nearly every tick
+(`_push_own`). A squad's "in contact" answer is copied there when the squad
+works it out; a man who needs it when the copy is from an earlier tick has
+the squad work it out, as before. `World._rows` lists the men's rows in the
+order of `soldiers`.
+
+A first version with a native object per man was slower than `main`: walking
+480 objects from Rust cost 0.7 us a man even with everything in cache (1.5-2
+us from a cold cache), more than the upkeep itself, and refreshing every
+squad's contact every tick cost about 0.9 ms. With the packed table the
+whole pass takes 0.04-0.2 ms for 480 men.
+
+| combat, 480 men, Godot 4.8, timers off | main | this |
+| --- | --- | --- |
+| soldiers, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 (one run each) | 22.3 ms | 21.5 ms (faster on 6 of 8) |
+| soldiers, mean of seeds 3, 5, 7, 11 (two runs each) | 23.5 ms | 22.3 ms |
+| the upkeep and settling pass, all men | (in each man's tick) | 0.04-0.2 ms |
+
+Every man's upkeep now runs before any man's tick, where before each man's
+ran just before his own tick, so a man shot at by a man ticked earlier in
+the same tick now feels it a tick later: the fights change slightly (the
+attack and stress fingerprints differ from `main`; breach, tank and tactics
+match). Each seed still replays exactly, and battle outcomes over stress
+seeds 1-6 and attack seeds 1-4 are in line with `main`.
+tests/unit/soldier_rows.gd covers a row going back to the table.

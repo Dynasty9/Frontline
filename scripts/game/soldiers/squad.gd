@@ -24,7 +24,12 @@ var order_pos := Vector3.ZERO
 var order_n := 0  # bumped every time a commander (player or AI) gives this squad an order
 var shown_order := ""  # what the order looks like on the map, when that differs from `order`
 var facing := Vector3.FORWARD
-var cover_fire_until := 0.0
+## Its part in its men's fight-rate choice (see SoldierBody).
+var body := SquadBody.new()
+var cover_fire_until := 0.0:
+	set(v):
+		cover_fire_until = v
+		body.cover_fire_until = v
 var cover_fire_pos := Vector3.ZERO
 var think_t := 0.0
 var smoked := {}  # wounded eid -> time
@@ -97,6 +102,10 @@ const CALLSIGNS := [["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "G
 static func callsign_of(team_i: int, sq_id: int) -> String:
 	var names: Array = CALLSIGNS[1 if team_i == 1 else 0]
 	return "%s %d" % [names[sq_id % names.size()], sq_id / names.size() + 1]
+
+
+func _init() -> void:
+	body.set_owner(self)
 
 
 func callsign() -> String:
@@ -188,8 +197,7 @@ func report(e: Entity) -> void:
 		_briefing_t = -1.0
 		_buildings_t = -1.0
 	known[e.eid] = {"e": e, "pos": e.position, "t": world.time}
-	_combat_cache_t = world.time
-	_combat_cache = true
+	_set_combat(world.time, true)
 
 
 func report_pos(p: Vector3) -> void:
@@ -197,7 +205,7 @@ func report_pos(p: Vector3) -> void:
 	# shared briefing on its normal cadence instead of restarting every man.
 	if _briefing.is_empty():
 		_briefing_t = -1.0
-	_combat_cache_t = -1.0
+	_set_combat(-1.0, _combat_cache)
 	heard.append([p, world.time])
 	if heard.size() > 8:
 		heard.pop_front()
@@ -206,14 +214,21 @@ func report_pos(p: Vector3) -> void:
 func in_combat() -> bool:
 	if _combat_cache_t == world.time:
 		return _combat_cache
-	_combat_cache_t = world.time
-	_combat_cache = false
 	for k: Variant in known.values():
 		if world.time - float(k.t) < 8.0:
-			_combat_cache = true
+			_set_combat(world.time, true)
 			return true
-	_combat_cache = not heard.is_empty() and world.time - float(heard.back()[1]) < 6.0
+	_set_combat(world.time, not heard.is_empty() and world.time - float(heard.back()[1]) < 6.0)
 	return _combat_cache
+
+
+## The in_combat cache, here and on the squad's body (for its men's fight
+## rate, worked out natively).
+func _set_combat(t: float, c: bool) -> void:
+	_combat_cache_t = t
+	_combat_cache = c
+	body.combat_t = t
+	body.combat = c
 
 
 ## On a war footing: part of a planned attack, assaulting or defending, or
@@ -924,7 +939,7 @@ func _forget_stale_contacts() -> void:
 		var k: Dictionary = known[id]
 		if world.time - float(k.t) > 20.0 or k.e.gone:
 			known.erase(id)
-			_combat_cache_t = -1.0
+			_set_combat(-1.0, _combat_cache)
 	if not known.is_empty() or (not heard.is_empty() and world.time - float(heard.back()[1]) < 10.0):
 		alert_t = world.time
 
