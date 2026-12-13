@@ -825,6 +825,30 @@ is the first step to keeping where every unit is in flat arrays the native
 code reads directly; then the lookups need not go back to GDScript to
 measure.
 
+## Settled men skip their whole tick when their fight tick is skipped (13 December 2026)
+
+A man at a halt with nothing to shoot already skips his fight tick on
+alternate ticks (every sixth when quiet), but the rest of his tick still ran
+every tick: deep water, fatigue, posture checks and his flags.
+`Soldier._settled_tick` now asks first. A man alive, on no task, with nothing
+on his hands and not due to think, whose fight tick is skipped this tick,
+only runs his timers down and gets his breath back (as `_fatigue_tick` would:
+he's at a halt and his posture holds); everything else waits for his next
+full tick. His fight ticks come on the same ticks, on the same time, as
+before (tests/unit/settled_men.gd).
+
+| combat, 480 men, Godot 4.8, timers off | before | this |
+| --- | --- | --- |
+| men a tick running their full tick (profiled, seed 3) | 472 | 401 |
+| the same, with covering fire out of reach no longer keeping men on every tick | 472 | 325 |
+| total, with that change too, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 | 30.8 ms | 29.9 ms (faster on every seed) |
+
+On its own it is within run-to-run noise (28.4 -> 27.8 ms over seeds 3, 5 and
+7, two runs each): fewer men qualify until covering fire out of reach stops
+keeping them on every tick. A settled man's flags and posture checks catch
+up a tick later, so the stress fight changes slightly; the attack, breach,
+tank and tactics fingerprints match `main`.
+
 ## Squad morale counts friends from its own team's squads (13 December 2026)
 
 Twice a second each squad's morale counts the friendly squads about it
