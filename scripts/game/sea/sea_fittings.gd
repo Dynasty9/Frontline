@@ -585,6 +585,9 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 	var flag := SeaLayout.vec(s.layout.flag)
 	var high := Vector3.ZERO
 	var stern := Vector3.ZERO
+	# On ships with the main guns forward both masts can be abaft
+	# midships. Jackstaffs and ensign staffs don't carry these stays.
+	var split := maxf(2.5,s.bridge+.054*s.length)
 	var yards: Array[Vector3] = []
 	var poles: Array[Vector3] = []
 	for bar: Array in plan.spars:
@@ -592,11 +595,11 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 		var b := Vector3(bar[3],bar[4],bar[5])
 		var radius: float = bar[6]
 		var vertical := b.y - a.y > 0.86*a.distance_to(b)
-		if vertical and absf(b.x)<1.9:
+		if vertical and absf(b.x)<1.9 and absf(b.z)<.4*s.length:
 			poles.append(b)
-			if b.z < 2.5 and b.y > high.y:
+			if b.z < split and b.y > high.y:
 				high = b
-			elif b.z >= 2.5 and b.y > stern.y:
+			elif b.z >= split and b.y > stern.y:
 				stern = b
 		body.rod(a,b,radius,steel if radius > .155 else PIPE,10,0.74 if vertical else 1.0)
 		if vertical and radius > .13 and b.y-a.y > 6 and absf(b.x)<.12:
@@ -616,15 +619,14 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 			if heel.y-tip.y>0.08 and heel.distance_squared_to(tip)<5.76:
 				body.rod(tip,heel,bar[6],steel,8)
 				body.post(heel-.16*U,.24,.31,PIPE,10)
-	if high.y < 2:
-		high = Vector3(0,1.9*s.freeboard,s.bridge)
-	if stern.y < 2:
-		stern = Vector3(0,1.55*s.freeboard,.13*s.length)
-	if flag.distance_to(stern) < flag.distance_to(high):
-		stern = flag
-	elif flag.y > high.y:
-		high = flag
-	if absf(stern.z-high.z)>5.0:
+	if absf(flag.z)<.4*s.length:
+		if flag.z>=split and flag.y>stern.y:
+			stern = flag
+		elif flag.z<split and flag.y>high.y:
+			high = flag
+	if high.y<2.0: high = stern
+	if stern.y<2.0: stern = high
+	if absf(stern.z-high.z)>5.0 and minf(stern.y,high.y)>.55*maxf(stern.y,high.y):
 		for j: int in 4:
 			var a := high-U*(.48+j*1.37)
 			var b := stern-U*(.5+j*.72)
@@ -648,8 +650,15 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 					continue
 				if absf(float(row[i])-point.x*.58)<1.71 and absf(float(row[i+1])-mast.z)<2.9:
 					anchor_point = Vector3(row[i],float(row[0])+.82,row[i+1])
+		var interval := Vector3.BACK*.23
+		if s.family=="Yamato" and mast==stern:
+			# Tie off on the lower yard above the aft rangefinder.
+			if point.y<30:
+				continue
+			anchor_point = Vector3(2.52*signf(point.x),28.81,mast.z-1.26)
+			interval = -.23*signf(point.x)*Vector3.RIGHT
 		for j: int in 3:
-			_cable(rails,point-Vector3.RIGHT*point.x*.14*j,anchor_point+Vector3.BACK*j*.23,.11)
+			_cable(rails,point-Vector3.RIGHT*point.x*.14*j,anchor_point+interval*j,.11)
 		if mast.y > point.y+1:
 			rails.rod(point,mast,.018,WIRE,4)
 		if absf(point.x)>2.22 and point.y>s.freeboard*3.0:

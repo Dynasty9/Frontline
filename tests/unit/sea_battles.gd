@@ -428,6 +428,22 @@ func test_each_ship_defaults_to_standard_and_reskins_keep_the_fitted_model() -> 
 	b.free()
 
 
+func test_yamato_class_keeps_its_own_aircraft_deck_in_each_skin() -> void:
+	for id: String in ["yamato","musashi"]:
+		var model := SeaModel.new(SeaPort.docked(id),true)
+		eq(model.directors.size(),2)
+		var walk: Vector2 = model.material.get_shader_parameter("air_walk")
+		eq(walk.y>0,id=="yamato","Only Yamato's walkways converge")
+		var armament := model.ship.spec.mounts
+		for finish: String in ["leyte","truk",SeaPaint.STANDARD]:
+			model.repaint(finish)
+			eq(model.paint.key,finish)
+			eq(model.material.get_shader_parameter("air_walk"),walk)
+			eq(model.paint.pattern!=null,finish=="truk","Clear the white foretop when switching back")
+			eq(model.ship.spec.mounts,armament)
+		model.free()
+
+
 func test_gun_cradles_and_origins_agree_in_the_rendered_model() -> void:
 	for id: String in ["prince_of_wales", "tirpitz", "yamato", "kirov", "fletcher"]:
 		var ship := SeaShip.new(id, 0, 0, Vector3.ZERO, 0)

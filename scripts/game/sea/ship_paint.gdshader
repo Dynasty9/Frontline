@@ -12,6 +12,7 @@ uniform vec3 deck_coat;
 uniform vec3 bottom_coat = vec3(0.435,0.184,0.131);
 uniform float belt_y;
 uniform float recognition_m;
+uniform vec2 air_walk;
 uniform sampler2D panels : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform vec4 rows;
 uniform sampler2D stencil : repeat_disable, filter_linear_mipmap_anisotropic;
@@ -129,6 +130,14 @@ void fragment() {
 			float d = 0.866*(station.z-stem) + 0.5*station.x;
 			float band = seam(mod(d+4.0,8.0)-4.0,2.0,max(0.001,fwidth(d)));
 			c = mix(vec3(0.91,0.89,0.82),vec3(0.78,0.17,0.14),band);
+		}
+		// The Yamato class had a separate aircraft deck. One sister's
+		// linoleum strips converge aft. The other's are parallel.
+		if (air_walk.x>0.0 && p.z>62.4+0.72*max(abs(p.x)-11.0,0.0)) {
+			float strip = abs(p.x)-air_walk.x-(104.0-p.z)*air_walk.y;
+			float lino = p.z<104.0 && abs(p.y-8.4)<0.3 ? seam(strip,0.63,max(0.001,fwidth(strip))) : 0.0;
+			kind = lino>0.5 ? 9 : 10;
+			c = mix(vec3(0.42,0.44,0.45),vec3(0.55,0.32,0.22),lino);
 		}
 	} else if (kind==0 || kind==3 || kind==4) {
 		// Retain the workshop's darker shades, brass, canvas and glass.

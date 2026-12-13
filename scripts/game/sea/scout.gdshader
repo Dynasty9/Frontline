@@ -2,8 +2,18 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D markings : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int wing;
 uniform int side;
+varying vec3 skin;
+
+void vertex() {
+	skin = VERTEX;
+}
+
+float seam(float offset, float half_width, float px) {
+	return clamp((half_width-abs(offset))/px+0.5,0.0,min(1.0,2.0*half_width/px));
+}
 
 void fragment() {
 	vec3 c = COLOR.rgb;
@@ -23,6 +33,29 @@ void fragment() {
 		vec4 pigment = textureGrad(markings,(q+tile)/size,dFdx(UV)/size,dFdy(UV)/size);
 		c = mix(c,pigment.rgb,pigment.a);
 	}
+	// The keel carries mooring marks. On the airframe, ribs, joints
+	// and fasteners follow its own axes even when the aircraft turns.
+	bool pontoon = UV.x>=16.0;
+	if (pontoon && wing==3) {
+		float along = UV.x-16.0;
+		float pixel = max(.00001,fwidth(along));
+		float paint = seam(along-.12,.017,pixel)+seam(along-.31,.004,pixel)+seam(along-.57,.004,pixel);
+		c = mix(c,vec3(.85,.84,.77),0.84*paint);
+	}
+	if (COLOR.a>0.72 && (fuselage || pontoon || (UV.x!=0.0 && abs(q.x)<6.9))) {
+		vec2 p = pontoon ? vec2((UV.x-16.0)*10.0,UV.y) : q*vec2(2.1,1.05);
+		vec2 gap = vec2(fuselage ? .61 : .407,.52);
+		vec2 edge = (fract(p/gap+.5)-.5)*gap;
+		float px = max(.0005,length(fwidth(p)));
+		float line = max(seam(edge.x,.006,px),seam(edge.y,.004,px));
+		float d = length(vec2(abs(edge.x)-.021,(fract(p.y/.10)-.5)*.10));
+		float exposed = seam(d,.007,px)*(1.0-smoothstep(.02,.075,px));
+		c = c*(1.0-.25*line)+.07*exposed;
+	}
+	vec2 st = skin.xz + vec2(.63,.27)*skin.y;
+	float mottling = texture(grain,st*.32).r-.5;
+	float scuff = texture(grain,st*2.58).r-.5;
+	c *= 1.0+(0.13*mottling+0.091*scuff)*COLOR.a;
 	ALBEDO = OUTPUT_IS_SRGB ? c : pow(c,vec3(2.2));
 	// Vertex alpha varies the finish between glazing and fabric.
 	ROUGHNESS = mix(0.16,0.68,COLOR.a);

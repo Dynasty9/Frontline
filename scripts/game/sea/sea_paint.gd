@@ -109,6 +109,8 @@ func dress(material: ShaderMaterial, s: SeaSpec) -> void:
 		material.set_shader_parameter("belt_y",float(fit.boot)*s.freeboard)
 	if fit.get("recognition",false):
 		material.set_shader_parameter("recognition_m",SeaFittings.breakwater(s)-bounds.position.z)
+	if s.family=="Yamato":
+		material.set_shader_parameter("air_walk",Vector2(8.29,.119) if s.id=="yamato" else Vector2(8.12,0))
 	material.set_shader_parameter("stencil",STENCIL)
 	material.set_shader_parameter("draft_m",s.draft)
 	material.set_shader_parameter("feet",s.navy in ["US","UK","AU","NZ","CA"])

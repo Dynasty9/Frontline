@@ -57,7 +57,7 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 	for row: Array in model.art.plan.gear:
 		var equipment: String = row[0]
 		if equipment in SeaDirector.TYPES:
-			var site := "Foretop" if equipment=="seetakt_top" else ("Aft" if row[7] else "Forward")
+			var site := "Foretop" if equipment.ends_with("_top") else ("Aft" if row[7] else "Forward")
 			var pos := Vector3(row[1],row[2]+row[5]+.36,row[3])
 			var yaw := -.686 if row[7] else -2.41
 			sights[site] = ["Fire control   ·   "+site,pos,Vector2(yaw,.27),maxf(13.5,row[4]*1.74)/s.length]

@@ -17,7 +17,7 @@ const R := Vector3.RIGHT
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
-const LARGE := ["dome","finder","director","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns","floatplane"]
+const LARGE := ["dome","finder","director","hoiban","type21","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns","floatplane"]
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -38,6 +38,8 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 		if not source:
 			if scout:
 				source = SeaScout.new(part,dims,s.year)
+			elif part in ["hoiban","type21"]:
+				source = SeaDirector.new(part,dims,s)
 			else:
 				source = SeaMesh.new()
 				if large:
@@ -181,13 +183,13 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 			_hangar(g,dims,part=="gable")
 		"guide":
 			for s: int in [-1,1]:
-				g.box(x*s,Vector3(.163,dims.y,dims.z),IRON)
-				g.box(x*s+y,Vector3(.079,.021,dims.z),PIPE)
+				g.box(x*s,Vector3(.213,dims.y,dims.z),DARK)
+				g.box(x*s+y,Vector3(.074,.021,dims.z),IRON)
 		"turntable":
-			g.rod(-y,y,r,IRON,32,1,.99,PIPE)
-			g.hoop(y,R*r*.93,F*r*.93,.023,STEEL,24)
+			g.rod(-y,y,r,DARK,32,1,.99,IRON)
+			g.hoop(y,R*r*.93,F*r*.93,.043,PIPE,28)
 			for i: int in [-1,1]:
-				g.box(y+R*i*.66,Vector3(.094,.043,2.0*sqrt(maxf(.01,r*r-.46))),IRON)
+				g.box(y+R*i*.66,Vector3(.113,.043,2.0*sqrt(maxf(.01,r*r-.46))),DARK)
 		"jib":
 			# A short lifting beam slung from the funnel gallery.
 			var root := y-z
@@ -439,6 +441,10 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 		"dish","radar","horns":
 			if navy=="US" and part=="radar" and size.y>2.5 and size.z>2.1 and size.x<3.02:
 				_director_radar(g,size)
+			elif navy=="JP" and part=="horns":
+				_type22(g,size)
+			elif navy=="JP" and part=="radar" and size.y>4.5:
+				_type13(g,size)
 			else:
 				_aerial(g,size,part)
 		"dome","finder","director":
@@ -459,8 +465,8 @@ static func _appliance(g: SeaMesh, size: Vector3, part: String, navy: String) ->
 
 
 static func _optics(g: SeaMesh, size: Vector3, kind: String, navy: String) -> void:
-	if kind=="finder" and navy=="JP" and size.x>14 and size.y>5:
-		_foretop(g,size)
+	if navy=="JP" and kind=="finder" and size.x>4.8 and size.x<5.1 and size.y>2.0:
+		SeaDirector.type94(g,U*(1.3-.5*size.y),.434*size.z)
 		return
 	var h := size.y
 	var tall := kind=="finder" and size.x>6.1 and h>2.85
@@ -551,35 +557,50 @@ static func _optics(g: SeaMesh, size: Vector3, kind: String, navy: String) -> vo
 		g.ladder(base-F*size.z*.449, .44*U*h-F*size.z*.426,R*.196)
 
 
-## Broad transverse optics, the enclosed directing station above them,
-## and the two lattice arrays fitted alongside its wings.
-static func _foretop(g: SeaMesh, size: Vector3) -> void:
-	var color := Color("919398")
-	var w := size.x*.5
-	var r := size.z*.428
-	var h := size.y
-	var tier := -.11*h*U
-	g.post(-h*.57*U,h*.41,r*.81,color,24)
-	g.post(-h*.214*U,h*.215,r,color,24,.87)
-	g.post(-h*.02*U,.074*h,r*.95,PIPE,24)
-	g.post(.03*h*U,.25*h,r*.66,color,16,.81)
-	g.rod(tier-w*R,tier+w*R,.42,color,16)
-	for side: int in [-1,1]:
-		var arm := R*side
-		var p := tier+arm*(w-.44)
-		g.box(p,Vector3(.99,1.02,1.23),STEEL,.12)
-		g.box(p+.637*F,Vector3(.62,.41,.12),HOLE,.044)
-		var mount := SeaMesh.new()
-		_aerial(mount,Vector3(w-r-.39,1.23,.55),"radar")
-		g.stamp(mount,Transform3D(Basis.IDENTITY,(w+r)*.48*arm+.049*h*U))
-		g.rail(tier+arm*r-.45*F-.41*U,p-.43*F-.41*U,.82)
-		g.rod(arm*r*.44+.24*h*U,.45*h*U,.069,PIPE)
-	for j: int in range(-2,3):
-		var ray := F.rotated(U,j*.39)
-		g.rod(tier+ray*r*.9,tier+ray*r*.955,.32,IRON,8,1,1.14,HOLE)
-		g.rod(U*h*.141+ray*r*.56,U*h*.141+ray*r*.646,.137,DARK,9,1,1,GLASS)
-	g.post(.255*h*U,.242*h,.092,PIPE,8)
-	g.hoop(.473*h*U,R*.25,U*.27,.023,STEEL,12)
+## A pair of horn antennas fed by bent waveguides. The lower horn
+## projects farther forward on its own shorter stand.
+static func _type22(g: SeaMesh, size: Vector3) -> void:
+	var floor_y := -size.y*.5*U
+	g.box(floor_y,Vector3(.714,.079,size.z*.902),PIPE,.122)
+	for k: int in [-1,1]:
+		var foot := floor_y-size.z*(.148+.173*k)*F
+		var throat := U*(k*.252*size.y+.04)+F*foot.dot(F)
+		var bell := throat+.619*size.z*F
+		var r := minf(.47*size.x,.202*size.y)
+		g.post(foot,.096,.224,IRON,12)
+		g.rod(foot,throat-.07*U,.063,STEEL,12,.75)
+		g.rod(throat-.11*U,throat+.074*F,.054,STEEL,9)
+		g.rod(throat+.058*F,bell,r*.181,STEEL,20,5.33,1,HOLE)
+		g.rod(bell-.034*F,bell+.013*F,r,IRON,20,1,1,HOLE)
+		g.hoop(bell+.024*F,r*.988*U,r*.988*R,.017,PIPE,20)
+		for j: int in [-1,1]:
+			g.rod(foot+j*.26*R,throat+.34*size.z*F+j*.49*r*R,.025,PIPE,6)
+		g.rod(throat+.126*F,throat-.145*F,.036,IRON,7)
+		g.rod(throat-.145*F,foot-.139*F,.034,IRON,7)
+		g.rod(throat+.218*F,throat+.274*F,r*.397,PIPE,12)
+
+
+## Four horizontal dipoles and reflectors on an open vertical truss.
+static func _type13(g: SeaMesh, size: Vector3) -> void:
+	var leg := size.y*.484*U
+	for out: Vector3 in [R,-R,F,-F]:
+		var right := out.cross(U)
+		var a := .111*(out+right)-leg
+		var b := .111*(out-right)-leg
+		g.rod(a,a+2*leg,.024,PIPE,6)
+		for j: int in 12:
+			var p := leg*j/6.0
+			g.rod(a+p,b+p+leg/6.0,.014,IRON,4)
+	for end: int in [-1,1]:
+		g.post(leg*end-.083*U,.166,.184,IRON,9)
+	for j: int in 4:
+		var p := leg*(j*.54-.81)
+		g.rod(p-.487*size.z*F,p+.476*size.z*F,.043,IRON,8)
+		for side: int in [-1,1]:
+			var q := p+.452*side*size.z*F
+			var reach := size.x*(.49 if side<0 else .421)*R
+			g.rod(q-reach,q+reach,.018,PIPE,6)
+			g.rod(q-.144*R,q+.144*R,.043,STEEL,7)
 
 
 static func _director_radar(g: SeaMesh, size: Vector3) -> void:

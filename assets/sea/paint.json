@@ -176,12 +176,14 @@
   "kongo": {"paint":"Sasebo"},
   "musashi": {"paint":"JP",
     "variants": {
+      "truk": {"paint":"JP", "name":"White foretop · 1942–43", "port":[["e7e5df","M475 153H536V178H475Z"]]},
       "leyte": {"paint":"JP", "name":"Leyte Gulf · blackened deck", "deck":"545148"}
     }},
   "mutsu": {"paint":"JP"},
   "nagato": {"paint":"JP"},
   "yamato": {"paint":"JP",
     "variants": {
+      "truk": {"paint":"JP", "name":"White foretop · 1943", "port":[["e7e5df","M475 153H536V178H475Z"]]},
       "leyte": {"paint":"JP", "name":"Leyte Gulf · blackened deck", "deck":"545148"}
     }},
   "ashigara": {"paint":"JP"},

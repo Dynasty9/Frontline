@@ -6,7 +6,8 @@ const F := Vector3.FORWARD
 const R := Vector3.RIGHT
 const U := Vector3.UP
 const NAMES := {"os2u":"Vought OS2U Kingfisher", "sc1":"Curtiss SC-1 Seahawk",
-	"ar196":"Arado Ar 196"}
+	"ar196":"Arado Ar 196", "e13a":"Aichi E13A1", "e8n":"Nakajima E8N2",
+	"f1m":"Mitsubishi F1M2"}
 const BADGES := {"US":1,"JP":3,"DE":4,"NL":5,"FR":6,"IT":7,"SU":8}
 const SHADER := preload("res://scripts/game/sea/scout.gdshader")
 const MARKINGS := preload("res://assets/sea/air_badges.svg")
@@ -33,6 +34,7 @@ static func finish(s: SeaSpec) -> ShaderMaterial:
 		wing = 0
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	mat.set_shader_parameter("grain",Mats.noise_tex())
 	mat.set_shader_parameter("markings",MARKINGS)
 	mat.set_shader_parameter("wing",wing)
 	mat.set_shader_parameter("side",9 if wing==2 else wing)
@@ -79,10 +81,36 @@ func _init(equipment: String, size: Vector3, year: int) -> void:
 			blades = 3
 			twin = true
 			glazing = Vector2(.319,.589)
-	_hull(.142)
+		"e13a","e8n","f1m":
+			coat = Color("293f34")
+			middle = Color("35483a")
+			lower = Color("bdc1ad")
+			blades = 3
+			if plane=="e13a":
+				radius = .691
+				wing_z = .402
+				chord = 3.08
+				tip = .58
+				twin = true
+				glazing = Vector2(.308,.657)
+			elif plane=="f1m":
+				radius = .646
+				chord = 1.65
+				tip = .78
+			else:
+				radius = .589
+				wing_z = .377
+				blades = 2
+				chord = 1.43
+				tip = .93
+	var open := plane in ["f1m","e8n"]
+	_hull(open)
 	_cowl(at(.112,axis),blades)
-	_canopy(glazing.x,glazing.y)
-	_wings(chord,tip)
+	if open:
+		_biplane(chord,tip)
+	else:
+		_canopy(glazing.x,glazing.y)
+		_wings(chord,tip)
 	_tail()
 	_floats(twin)
 	_carriage(.108*span if twin else 0.0)
@@ -107,18 +135,22 @@ func _skin(rings: Array[PackedVector3Array], color: Color, belly: Color, side :=
 			var p := ring[j]
 			var tint := belly.lerp(color,smoothstep(-.62,.15,normal.y))
 			var coord := Vector2.ZERO
-			if badge=="side":
+			if badge=="side" or badge=="crew":
 				tint = tint.lerp(middle,1.0-smoothstep(.18,.64,absf(normal.y)))
 				coord = Vector2(.5,-7.5)+Vector2(.5*(p.z-mark.z),mark.y-p.y)/diameter
+			elif badge=="float":
+				coord = Vector2(16.0+.5+p.z/length_m,p.y)
 			elif badge=="wing":
 				coord = Vector2.ONE*.5+Vector2(.5*(p.x-mark.x),p.z-mark.z)/diameter
 				if not early and plane in ["os2u","sc1"] and side*normal.y>0.0:
 					tint.a = .74
+				if plane=="e13a" and i<=2 and (j<=2 or j>=22):
+					tint = YELLOW
 			vertices.append(p)
 			normals.append(normal)
 			colors.append(tint)
 			uv.append(coord)
-			if i==0:
+			if i==0 or (badge=="crew" and i in [3,5] and j>=3 and j<7):
 				continue
 			var a := start+(i-1)*n+j
 			var b := start+(i-1)*n+(j+1)%n
@@ -142,13 +174,53 @@ func _rings(rows: Array[Vector4], x := 0.0) -> Array[PackedVector3Array]:
 	return result
 
 
-func _hull(front: float) -> void:
+func _hull(open: bool) -> void:
 	var r := radius
-	var rings := _rings([Vector4(front,axis,.94*r,.94*r),
-		Vector4(front+.1,axis,.89*r,1.04*r),Vector4(.348,axis,.893*r,1.11*r),
+	var rings := _rings([Vector4(.142,axis,.94*r,.94*r),
+		Vector4(.242,axis,.89*r,1.04*r),Vector4(.348,axis,.893*r,1.11*r),
 		Vector4(.49,axis-.016,.846*r,r),Vector4(.63,axis,.715*r,.90*r),
 		Vector4(.80,axis+.048,.405*r,.62*r),Vector4(.91,axis+.082,.193*r,.397*r),Vector4(.99,axis+.085,.04,.056)])
-	_skin(rings,coat,lower,1,"side",at(.697,axis+.012),r*1.41)
+	if open:
+		rings.insert(3,_rings([Vector4(.445,axis,.864*r,1.05*r)])[0])
+		_cockpit(rings[2],rings[3],true)
+		_cockpit(rings[4],rings[5],false)
+	_skin(rings,coat,lower,1,"crew" if open else "side",at(.697,axis+.012),r*1.41)
+
+
+## Leave the top four panels out of each crew position. A recessed
+## seat and a framed windscreen remain visible between the wings.
+func _cockpit(front: PackedVector3Array, rear: PackedVector3Array, pilot: bool) -> void:
+	var rim := PackedVector3Array()
+	for i: int in 5:
+		rim.append(front[3+i])
+	for i: int in 5:
+		rim.append(rear[7-i])
+	var bottom := front[5].lerp(rear[5],.5)-.61*U
+	for i: int in rim.size():
+		var a := rim[i-1]
+		var b := rim[i]
+		face([a,b,b-.63*U,a-.63*U],DARK,bottom-(a+b)*.5)
+		rod(a,b,.029,Color("5c4939"),7)
+	box(bottom,Vector3(radius,.11,front[5].distance_to(rear[5])),SeaColors.HOLE,.058)
+	var seat := bottom-(.187*F if pilot else -.235*F)
+	box(seat+.135*U,Vector3(.379,.071,.388),Color("614b3c"),.047)
+	box(seat+.301*U+F*(-.161 if pilot else .161),Vector3(.372,.392,.055),Color("62483b"),.033)
+	if pilot:
+		var top := front[5]+.299*U-.13*F
+		for k: int in [-1,1]:
+			var foot := front[5-k*2]
+			var corner := top+k*R*.132
+			face([front[5],foot,corner,top],GLASS,F)
+			face([foot,foot-.305*F,corner],GLASS,k*R)
+			rod(corner,foot,.017,middle)
+			rod(corner,foot-.302*F,.016,middle)
+			rod(top,corner,.021,middle)
+	else:
+		rod(rear[4]-.031*U,rear[4]+.101*U,.025,DARK)
+		var p := rear[4]+.112*U+.162*F
+		rod(p,p-.32*F,.044,DARK,7)
+		rod(p-.32*F,p-.921*F,.021,SeaColors.IRON)
+		rod(p-.14*F,p-.14*F+U*.081,.11,DARK,8)
 
 
 func _cowl(hub: Vector3, blades: int) -> void:
@@ -175,7 +247,7 @@ func _cowl(hub: Vector3, blades: int) -> void:
 		var end := hub+.93*reach
 		face([hub+.06*reach,mid-edge,end-.73*edge,end+.79*edge,mid+edge],DARK,F)
 		face([end-.73*edge,hub+reach-.29*edge,hub+reach+.51*edge,end+.79*edge],DARK if plane=="ar196" else YELLOW,F)
-	if plane=="ar196":
+	if plane in ["ar196","f1m"]:
 		rod(hub-.044*F,hub+.101*F,.231,coat,16,.83)
 		rod(hub+.1*F,hub+.321*F,.192,coat,16,.22)
 
@@ -222,6 +294,34 @@ func _wings(chord: float, tip: float) -> void:
 		rod(lamp+.091*F,lamp-.065*F,.043,Color("b63522") if side<0 else Color("119461"),9,.76)
 
 
+func _biplane(chord: float, tip: float) -> void:
+	var lower_root := at(wing_z,axis-radius*.46)
+	var upper_root := at(wing_z-.045,height*.93)
+	for side: int in [-1,1]:
+		var out := side*R
+		_foil(lower_root,side,.475*span,chord*.97,tip,.072)
+		_foil(upper_root,side,span*.50,chord,tip,.028,true)
+		var foot := lower_root+(out+.072*U)*(.292*span)
+		var cap := upper_root+(out+.028*U)*(.297*span)
+		if plane=="f1m":
+			rod(foot,cap,.091,middle,12,1,2.71)
+		else:
+			for s: int in [-1,1]:
+				var forward := F*s*.223*chord
+				rod(foot+forward,cap+forward,.048,middle,8,1,1.74)
+				rod(foot+forward,cap-forward,.012,DARK)
+		for s: int in [-1,1]:
+			var tie := s*.20*F*chord
+			var root := lower_root+out*radius*.86+tie
+			var top := upper_root+out*radius*.983+tie
+			rod(at(.29,axis+radius*.65)+out*radius*.612+tie*.81,top,.047,middle,8)
+			rod(root,cap+tie,.012,DARK,5)
+			rod(top,foot+tie,.012,DARK,5)
+		var lamp := upper_root+(out+.028*U)*(.497*span)
+		rod(lamp+.085*F,lamp-.061*F,.036,Color("b63522") if side<0 else Color("119461"),8)
+	rod(upper_root-F*chord*.452,at(.902,height-.13),.009,DARK,5)
+
+
 func _foil(root: Vector3, side: int, wide: float, chord: float, tip: float, rise: float, painted := false) -> void:
 	var rings: Array[PackedVector3Array] = []
 	var rib := Vector3.ZERO
@@ -250,8 +350,14 @@ func _foil(root: Vector3, side: int, wide: float, chord: float, tip: float, rise
 func _tail() -> void:
 	var top := height-.04
 	var tail := at(.895,axis+.097)
-	var rim := PackedVector3Array([at(.747,axis),at(.789,axis+.32),at(.838,top-.406),at(.872,top-.086),
+	var shape := PackedVector3Array([at(.747,axis),at(.789,axis+.32),at(.838,top-.406),at(.872,top-.086),
 		at(.906,top),at(.943,top-.099),at(.976,top-.305),at(1,axis+.24),at(.979,axis-.054),at(.895,axis-.122)])
+	var rim := PackedVector3Array()
+	for i: int in shape.size():
+		rim.append(shape[i])
+		if i>=2 and i<=6:
+			for w: float in [.333,.667]:
+				rim.append(shape[i].cubic_interpolate(shape[i+1],shape[i-1],shape[i+2],w))
 	for side: int in [-1,1]:
 		_foil(tail,side,span*.174,length_m*.148,.54,.012)
 		var offset := R*side*.043
@@ -266,6 +372,8 @@ func _floats(twin: bool) -> void:
 	var gap := .108*span if twin else 0.0
 	for x: float in [-gap,gap] if twin else [0.0]:
 		_float(x,0,0.0,.85,.454 if twin else .508)
+	if plane=="f1m":
+		rod(at(.266,.84),at(.307,axis-.264),.209,middle,14,.98,1.87)
 	for side: int in [-1,1]:
 		var a := at(.266,.85)+R*side*maxf(.25,gap)
 		var b := at(.466,.819)+R*side*maxf(.25,gap)
@@ -301,7 +409,7 @@ func _float(x: float, y: float, front: float, stern: float, r: float) -> void:
 		Vector4(front+.513*d,y+r*1.082,r*.939,r*.846),
 		Vector4(front+.736*d,y+r*1.05,r*.716,r*.708),
 		Vector4(stern,y+r*1.14,r*.163,r*.313)],x)
-	_skin(rings,middle,lower)
+	_skin(rings,middle,lower,1,"float" if r>.4 else "")
 	for j: int in [0,10]:
 		for i: int in range(1,rings.size()):
 			rod(rings[i-1][j],rings[i][j],r*.044,coat,5)
