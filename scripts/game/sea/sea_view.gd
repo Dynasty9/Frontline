@@ -5,7 +5,7 @@ extends Node3D
 
 const ACTIONS := ["drive_fwd","drive_back","drive_brake","pilot_fire","pilot_mark","pilot_exit","pilot_zoom",
 	"pilot_view","pilot_smoke","pilot_missile","sea_first","sea_second","sea_tubes","sea_spread","sea_repair","sea_auto",
-	"sea_cycle","sea_center","tactical","log","help","hide_hud","cam_zoom_in","cam_zoom_out"]
+	"sea_cycle","sea_center","sea_fire","tactical","log","help","hide_hud","cam_zoom_in","cam_zoom_out"]
 enum Lens { HELM, SIGHT, SALVO }
 var mode: SeaMode
 var hud: SeaHud
@@ -27,6 +27,7 @@ var tracked := -1
 var sweep := 1.0
 var old_look := Basis()
 var old_ratio := 0.0
+var old_shift := Vector2.ZERO
 var return_lens := Lens.HELM
 var chase := 1.0
 var chase_goal := 1.0
@@ -45,9 +46,11 @@ var panning := MOUSE_BUTTON_NONE
 var drag := Vector2.INF
 var orbit_press := Vector2.INF
 var hover: SeaArmor.Plate
+var on_aim: SeaArmor.Plate
 var mark := Vector3.ZERO
+var bank := -1
 var sample_in := 0.0
-var trigger := false
+var trigger := ""
 var single := false
 var retry_in := 0.0
 var fired := 0.0
@@ -276,14 +279,15 @@ func _process(dt: float) -> void:
 		var scale_fov := camera.size/camera.near if camera.projection == Camera3D.PROJECTION_FRUSTUM else camera.fov/45.0
 		camera.rotate_object_local(Vector3.RIGHT,cos(time*47.0) * fx.violent * scale_fov)
 	_fire_control(dt)
-	var bank := -1
-	if s.selected_tubes and hud.visible and driving() and lens==Lens.HELM and not hud.chart.full:
+	bank = -1
+	if s.selected_tubes and hud.visible and driving() and not hud.chart.full:
 		for i: int in s.battery():
 			if s.bearing[i] and (bank<0 or s.ready(i)):
 				bank = i
 				if s.ready(i):
 					break
-	scene.torpedo_lane(s,bank,b.guns.solution(b,s,true) if bank>=0 else Vector3.ZERO)
+	var on_water := bank if lens==Lens.HELM else -1
+	scene.torpedo_lane(s,on_water,b.guns.solution(b,s,true) if on_water>=0 else Vector3.ZERO)
 	hud.update()
 
 
@@ -301,6 +305,7 @@ func _frame(s: SeaShip, eye: Vector3, dt: float) -> Vector3:
 		if previous_lens == Lens.SIGHT and lens == Lens.SIGHT and optical>=1.0:
 			old_look = camera.basis
 			old_ratio = camera.size/camera.near
+			old_shift = camera.frustum_offset/camera.near
 			sweep = 0.0
 		pan = Vector2.ZERO
 		pan_goal = pan
@@ -315,19 +320,6 @@ func _frame(s: SeaShip, eye: Vector3, dt: float) -> Vector3:
 	# Interpolate field width and pan together so the point under the
 	# cursor stays planted, even while several wheel events arrive.
 	framing.w = 1.0/lerpf(1.0/maxf(.7,framing.w),1.0/magnification,blend)
-	if s.point_lock and s.target>=0 and magnification>1.0:
-		# Follow the selected station as the target turns, without
-		# shifting the camera beneath a new click or a drag.
-		var target_model := models[s.target]
-		var delta := target_model.basis*s.aim
-		var axis := (target_model.position-eye).cross(Vector3.UP).normalized()
-		var offset := Vector2(axis.dot(delta),delta.y)
-		if pan_pin==s.aim:
-			pan_goal += (offset-pin_offset)*(1.0-1.0/magnification)
-		pin_offset = offset
-		pan_pin = s.aim
-	else:
-		pan_pin = Vector3.INF
 	pan = pan.lerp(pan_goal,blend)
 	if lens == Lens.SALVO:
 		chase = lerpf(chase,chase_goal,blend)
@@ -354,7 +346,7 @@ func _frame(s: SeaShip, eye: Vector3, dt: float) -> Vector3:
 	camera.position.y += .095*s.spec.length*sin(PI*travel)
 	# Move over the bridge first, then narrow the director's field.
 	var ratio := exp(lerpf(log(2.0*tan(deg_to_rad(23.0))),log(camera.size/camera.near),focus_in))
-	_frustum(ratio,lerpf(2.0,camera.near,focus_in))
+	_frustum(ratio,lerpf(2.0,camera.near,focus_in),camera.frustum_offset/camera.near*focus_in)
 	return at if focus_in>.54 else eye
 
 
@@ -388,7 +380,6 @@ func _sight(s: SeaShip, eye: Vector3) -> Vector3:
 		var rival := models[s.target]
 		length_m = rival.ship.spec.length
 		at = rival.position + Vector3.UP * rival.ship.spec.freeboard * 0.9
-		at += (rival.position-eye).cross(Vector3.UP).normalized()*pan.x + Vector3.UP*pan.y
 	var pos := eye + Vector3.UP * (s.spec.freeboard + s.spec.hull().bridge_height + 16.0)
 	var dist := pos.distance_to(at)
 	# An elevated gunnery director keeps the fall of shot readable.
@@ -396,20 +387,45 @@ func _sight(s: SeaShip, eye: Vector3) -> Vector3:
 	# Camera3D's perspective FOV stops at 1°. A narrow frustum
 	# magnifies distant destroyers without moving the eye through islands.
 	var plane := clampf(dist * 0.05, 5.0, 200.0)
-	var ratio := minf(0.81, length_m * 0.89 / (maxf(80,dist) * framing.w))
 	camera.look_at_from_position(pos,at if dist > 1 else pos + Vector3.FORWARD)
+	# Translate the field of view on a fixed projection plane. Rotating
+	# the eye to pan distorts wheel anchors on a nearby bow or stern.
+	var depth := maxf(pos.distance_to(at),length_m*.89/.81)
+	var ratio := length_m*.89/(depth*framing.w)
+	if s.point_lock and s.target>=0 and magnification>1:
+		var local := camera.basis.transposed()*(impact_point()-pos)
+		var offset := Vector2(local.x,local.y)*depth/maxf(40,-local.z)
+		if pan_pin==s.aim:
+			var follow := (offset-pin_offset)*smoothstep(1,2,framing.w)
+			pan_goal += follow
+			pan += follow
+		pin_offset = offset
+		pan_pin = s.aim
+	else:
+		pan_pin = Vector3.INF
+	var shift := pan/depth if s.target>=0 and not s.free_aim else Vector2.ZERO
 	if sweep < 1.0:
 		var u := smoothstep(.18,.82,sweep)
 		var arc := old_look.z.angle_to(camera.basis.z)
 		ratio = lerpf(old_ratio,ratio,u) + minf(.58,arc)*sin(sweep*PI)
+		shift = old_shift.lerp(shift,u)
 		camera.basis = old_look.slerp(camera.basis,u).orthonormalized()
-	_frustum(ratio,plane)
+	_frustum(ratio,plane,shift)
 	return at
 
 
-func _frustum(ratio: float, plane: float) -> void:
+func _frustum(ratio: float, plane: float, shift: Vector2) -> void:
 	camera.fov = maxf(1.0,rad_to_deg(2*atan(ratio*.5)))
-	camera.set_frustum(ratio*plane,Vector2.ZERO,plane,camera.far)
+	camera.set_frustum(ratio*plane,shift*plane,plane,camera.far)
+
+
+## Camera3D.project_ray_normal assumes a centered near plane.
+func _pointer_ray(px: Vector2) -> Vector3:
+	if camera.projection!=Camera3D.PROJECTION_FRUSTUM:
+		return camera.project_ray_normal(px)
+	var uv := (px-hud.size*.5)*Vector2(1,-1)/hud.size.y
+	var p := camera.frustum_offset+uv*camera.size
+	return camera.basis*Vector3(p.x,p.y,-camera.near).normalized()
 
 
 func _follow_round(dt: float) -> bool:
@@ -507,7 +523,7 @@ func pick_armor(px: Vector2) -> SeaArmor.Plate:
 	if not target_model.visible or rival.hp<=0:
 		return null
 	var inv := target_model.basis.transposed()
-	var ray := inv*camera.project_ray_normal(px)
+	var ray := inv*_pointer_ray(px)
 	var start := inv*(camera.position-target_model.position)
 	start += ray*maxf(0.0,-start.dot(ray)-rival.spec.length)
 	var hull := rival.spec.hull()
@@ -539,7 +555,7 @@ func _lay_point(px: Vector2, offset: bool) -> void:
 		var rival := models[s.target]
 		var from := camera.position-rival.position
 		var axis := Vector3(-from.x,0,-from.z).normalized()
-		var ray := camera.project_ray_normal(px)
+		var ray := _pointer_ray(px)
 		var at := from-ray*from.dot(axis)/maxf(.1,ray.dot(axis))
 		var height := 0.0 if s.selected_tubes else at.y+rival.position.y-_aim_height(rival.ship.spec)
 		order(SeaBattle.Cmd.CORRECT,Vector3(at.dot(axis.cross(Vector3.UP)),height,0))
@@ -561,12 +577,13 @@ func fire(once := false, mount := -1) -> bool:
 
 
 func _release() -> void:
-	trigger = false
+	trigger = ""
 	correcting = false
 	panning = MOUSE_BUTTON_NONE
 	drag = Vector2.INF
 	orbit_press = Vector2.INF
 	hover = null
+	on_aim = null
 
 
 func _fire_control(dt: float) -> void:
@@ -583,13 +600,17 @@ func _fire_control(dt: float) -> void:
 			_lay_point(drag,true)
 		else:
 			hover = pick_armor(get_viewport().get_mouse_position()) if not get_viewport().gui_get_hovered_control() else null
+		on_aim = null
+		if not hover and current().point_lock and not current().selected_tubes:
+			on_aim = pick_armor(camera.unproject_position(impact_point()))
 	elif not can_point():
 		hover = null
+		on_aim = null
 	retry_in -= dt
-	if not trigger:
+	if trigger.is_empty():
 		return
-	if not Keys.held("pilot_fire"):
-		trigger = false
+	if not Keys.held(trigger):
+		trigger = ""
 	elif retry_in<=0:
 		var s := current()
 		for i: int in s.battery():
@@ -613,8 +634,8 @@ func _input(e: InputEvent) -> void:
 		if not hud.modal and not hud.chart.full and e.position.distance_to(orbit_press)<4.0:
 			_helm_pick(e.position)
 		orbit_press = Vector2.INF
-	if trigger and not Keys.held("pilot_fire"):
-		trigger = false
+	if not trigger.is_empty() and not Keys.held(trigger):
+		trigger = ""
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -672,8 +693,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_zoom(e.button_index == MOUSE_BUTTON_WHEEL_UP,e.factor,e.position)
 		return
 	var action := Keys.action_for(e,ACTIONS)
-	if action == "pilot_fire" and driving() and not hud.chart.full:
-		if e is InputEventMouseButton and lens != Lens.SALVO:
+	if action in ["pilot_fire","sea_fire"] and driving() and not hud.chart.full:
+		if action=="pilot_fire" and e is InputEventMouseButton and lens != Lens.SALVO:
 			if e.alt_pressed:
 				_aim_at(e.position)
 				return
@@ -682,7 +703,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif current().target<0 and not current().free_aim:
 				_aim_at(e.position)
 		single = e is InputEventWithModifiers and e.shift_pressed
-		trigger = true
+		trigger = action
 		retry_in = .34 if single else .14
 		fire(single)
 	elif action=="" and e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and driving() and not hud.chart.full:
@@ -726,21 +747,18 @@ func _zoom(closer: bool, steps := 1.0, px := Vector2.INF) -> void:
 
 
 func _limit_pan(enemy: SeaSpec, limit: float) -> void:
-	pan_goal = pan_goal.clamp(Vector2(-.52*enemy.length,-enemy.freeboard*1.5)*limit,
-		Vector2(.52*enemy.length,enemy.hull().bridge_height+8)*limit)
+	var tilt := enemy.length*.68*absf(camera.basis.z.y)
+	pan_goal = pan_goal.clamp(Vector2(-.52*enemy.length,-enemy.freeboard*1.5-tilt)*limit,
+		Vector2(.52*enemy.length,enemy.hull().bridge_height+8+tilt)*limit)
 
 
 ## Bring the solution back into frame without sending any battle order.
 func frame_aim() -> void:
 	var s := current()
-	if lens!=Lens.SIGHT or s.target<0 or s.free_aim:
+	if lens!=Lens.SIGHT or s.target<0 or s.free_aim or optical<.995 or sweep<.99:
 		return
-	var rival := models[s.target]
-	var center := rival.position+Vector3.UP*.9*rival.ship.spec.freeboard
-	var ray := impact_point()-camera.position
-	var axis := Vector3(center.x-camera.position.x,0,center.z-camera.position.z)
-	var offset := camera.position+ray*(axis.length_squared()/maxf(1.0,axis.dot(ray)))-center
-	pan_goal = Vector2(axis.normalized().cross(Vector3.UP).dot(offset),offset.y)
+	var px := camera.unproject_position(impact_point())-hud.size*.5
+	pan_goal = pan+px*Vector2(1,-1)*(.89*models[s.target].ship.spec.length/(hud.size.y*framing.w))
 
 
 ## At the helm a tap picks a contact or lays the guns on water.
@@ -760,13 +778,13 @@ func _helm_pick(px: Vector2) -> void:
 			chosen = rival.ship.index
 	if chosen>=0:
 		target(chosen)
-	elif camera.project_ray_normal(px).y<0:
+	elif _pointer_ray(px).y<0:
 		_aim_at(px)
 
 
 func _aim_at(point: Vector2) -> void:
 	var s := current()
-	var dir := camera.project_ray_normal(point)
+	var dir := _pointer_ray(point)
 	var eye := camera.project_ray_origin(point)
 	var range_m := clampf(-eye.y / minf(-0.0005,dir.y), 0, s.range_m()+2.0*s.spec.length)
 	var aim := eye + dir*range_m
@@ -782,7 +800,7 @@ func _aim_at(point: Vector2) -> void:
 
 func action_pressed(id: String, shift := false) -> void:
 	var s := current()
-	if id not in ["drive_fwd","drive_back","drive_brake","cam_zoom_in","cam_zoom_out","pilot_fire"]:
+	if id not in ["drive_fwd","drive_back","drive_brake","cam_zoom_in","cam_zoom_out","pilot_fire","sea_fire"]:
 		_release()
 	match id:
 		"tactical": hud.chart.expand(not hud.chart.full)
@@ -827,4 +845,4 @@ func action_pressed(id: String, shift := false) -> void:
 		"pilot_smoke":
 			if order(SeaBattle.Cmd.SMOKE):
 				note("Smoke screen deployed")
-		"pilot_fire": fire(shift)
+		"pilot_fire","sea_fire": fire(shift)

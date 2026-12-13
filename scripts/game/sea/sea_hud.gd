@@ -355,7 +355,7 @@ func _weapons() -> void:
 	var tools := [["pilot_zoom","Sight", view.lens==SeaView.Lens.SIGHT],["pilot_view","Return" if following else "Follow",following]]
 	if view.driving():
 		tools.push_front(["pilot_mark","Target",false])
-		tools.push_front(["pilot_fire","Launch" if s.selected_tubes else "Fire",charged>0])
+		tools.push_front(["sea_fire","Launch" if s.selected_tubes else "Fire",charged>0])
 		tools.append(["sea_auto","Auto",s.auto_fire])
 	elif view.captain():
 		_key(Vector2(x-85,size.y-89),170,"Take helm   "+Keys.label("pilot_exit"),"pilot_exit",true)
@@ -503,10 +503,13 @@ func _sight() -> void:
 	var col := UiKit.GOOD if charged else UiKit.WARN
 	if magnified:
 		var ppm := size.y*cam.near/(cam.size*maxf(30.0,cam.basis.z.dot(cam.position-point)))
+		var width := 0.0
 		if not s.selected_tubes:
 			var sigma := s.spec.dispersion(dist)/(2*s.spec.sigma)
 			_brackets(at,ppm*sigma,col)
-		_optics(s,dist,seconds,ppm)
+		elif view.bank>=0:
+			width = _spread(at,SeaGuns.spread_at(s,view.bank,aim),ppm,col)
+		_optics(s,dist,seconds,ppm,width)
 		if view.hover:
 			var p := get_local_mouse_position()
 			if p.distance_to(at)>10:
@@ -555,18 +558,42 @@ func _brackets(at: Vector2, span: Vector2, color: Color) -> void:
 		var p := at + dir*span
 		if not Rect2(Vector2.ZERO,size).grow(16).has_point(p):
 			continue
-		if Rect2(size.x*.5-365,_instrument_y()-23,730,67).has_point(p):
+		if Rect2(size.x*.5-365,_instrument_y()-47,730,90).has_point(p):
 			continue
 		var c := UiKit.fa(color,.86)
 		_line(p,p-Vector2(dir.x*minf(15,span.x*.32),0),c)
 		_line(p,p-Vector2(0,dir.y*minf(8,span.y*.5)),c)
 
 
+func _spread(at: Vector2, offsets: PackedFloat32Array, ppm: float, col: Color) -> float:
+	var width := absf(offsets[-1]-offsets[0])
+	var y := at.y+23
+	if y<96 or y>_instrument_y()-25:
+		return width
+	var beyond := Vector2i.ZERO
+	for dx: float in offsets:
+		var p := Vector2(at.x+dx*ppm,y)
+		if p.x<7 or p.x>size.x-7:
+			beyond[int(p.x>=7)] += 1
+			continue
+		_line(p,p+Vector2(-4,6),col)
+		_line(p,p+Vector2(4,6),col)
+	for i: int in 2:
+		if not beyond[i]:
+			continue
+		var edge := Vector2(16.0 if i==0 else size.x-16.0,y+19)
+		var inward := 1 if i==0 else -1
+		_line(edge,edge+Vector2(7*inward,-6),col)
+		_line(edge,edge+Vector2(7*inward,6),col)
+		_center(edge+Vector2(inward*19,4),str(beyond[i]),12,col,UiKit.mono(600))
+	return width
+
+
 func _instrument_y() -> float:
 	return size.y-219.0
 
 
-func _optics(s: SeaShip, dist: float, seconds: float, ppm: float) -> void:
+func _optics(s: SeaShip, dist: float, seconds: float, ppm: float, width: float) -> void:
 	var x := size.x*.5
 	var y := _instrument_y()
 	var panel := Rect2(x-175,y-17,350,31)
@@ -586,13 +613,18 @@ func _optics(s: SeaShip, dist: float, seconds: float, ppm: float) -> void:
 	var info := "FIXED AIM" if s.free_aim else ("POINT LOCK" if s.point_lock else "AUTO LEAD")
 	if s.selected_tubes:
 		if int(s.spec.torpedo[0])>1:
-			info += "    ·    NARROW SPREAD" if s.narrow else "    ·    WIDE SPREAD"
-	elif view.hover:
-		info = ("%s   %d mm" % [view.hover.title,view.hover.mm]).to_upper()
-	elif not s.correction.is_zero_approx() and not s.free_aim:
+			info += "    ·    NARROW" if s.narrow else "    ·    WIDE"
+			if width>0:
+				info += "   %d m"%roundi(width)
+	elif view.hover or view.on_aim:
+		_plate_reading(s,view.hover if view.hover else view.on_aim,dist,panel)
+	if not s.correction.is_zero_approx() and not s.free_aim:
 		info += "    %+.0f m   /   %+.0f m" % [s.correction.x,s.correction.y]
 	if view.driving():
-		info += "    ·    %s  CENTER"%Keys.label("sea_center") if s.point_lock or s.free_aim or view.framing.w>1.05 else "    ·    RIGHT CLICK  AIM"
+		if view.hover and not s.selected_tubes:
+			info = "PLATE UNDER POINTER    ·    RIGHT CLICK  LOCK    ·    %s  FIRE %s"%[Keys.label("sea_fire"),"LOCK" if s.point_lock else "AIM"]
+		else:
+			info += "    ·    %s  CENTER"%Keys.label("sea_center") if s.point_lock or s.free_aim or view.framing.w>1.05 else "    ·    RIGHT CLICK  AIM"
 	if view.timer<=0:
 		_center(Vector2(x,y+34),info,13,UiKit.TEXT)
 	# Graduated range bars in physical metres, outside the silhouette.
@@ -609,6 +641,35 @@ func _optics(s: SeaShip, dist: float, seconds: float, ppm: float) -> void:
 			var tick := p+Vector2(j*w*side*.1,0)
 			_line(tick,tick-Vector2(0,8 if j%5==0 else 4),UiKit.TEXT,1.0)
 		_center(p+Vector2(w*side*.5,16),"%d m"%unit,11,UiKit.TEXT,UiKit.mono())
+
+
+## Incidence on the visible plate at the current aspect. Exterior
+## penetration says nothing about the next plate, fuse or eventual damage.
+func _plate_reading(s: SeaShip, plate: SeaArmor.Plate, dist: float, bar: Rect2) -> void:
+	var rival := view.models[s.target]
+	var shell := s.main_shell()
+	var ray := rival.transform*view.mark-view.models[s.index].position
+	ray.y -= s.spec.freeboard+dist*tan(shell.fall(dist))
+	ray = rival.basis.transposed()*ray.normalized()
+	if plate.group==SeaArmor.GUNS:
+		ray = ray.rotated(Vector3.UP,-rival.ship.train[plate.mount])
+	var hit := SeaArmor.Strike.new(plate,0,ray)
+	var chance := hit.deflection(shell)
+	var verdict := "CAN PIERCE"
+	if chance>=1:
+		verdict = "RICOCHET"
+	elif hit.resistance(shell)>shell.penetration(dist):
+		verdict = "BLOCKED"
+	elif chance>0:
+		verdict = "MAY GLANCE"
+	var row := Rect2(bar.position-Vector2(0,27),Vector2(bar.size.x,27))
+	var seam := row.end.x-119
+	draw_rect(row,UiKit.fa(INK,.89))
+	draw_rect(row,UiKit.RULE2,false,1)
+	draw_line(Vector2(seam,row.position.y+5),Vector2(seam,row.end.y-4),UiKit.RULE2)
+	var caption := "%s   %d mm   /   %d°"%[plate.title.to_upper(),plate.mm,roundi(hit.angle)]
+	_center(Vector2(seam-115,row.end.y-9),caption,13,UiKit.TEXT)
+	_center(Vector2(seam+59,row.end.y-9),shell.kind+"  "+verdict,12,UiKit.INTEL if verdict=="CAN PIERCE" else UiKit.WARN)
 
 
 func _reports() -> void:
@@ -673,7 +734,7 @@ static func tip(id: String) -> String:
 		"sea_repair": return "Recover the faded part of the health bar over 28 seconds."
 		"pilot_smoke": return "Lay a smoke screen that breaks line of sight."
 		"sea_auto": return "Fire the selected weapon as soon as it bears."
-		"pilot_fire": return "Fire at the reticle. Shift fires one. Hold in the battle view to keep firing."
+		"sea_fire": return "Fire at the current aim. Shift fires one mount. Hold "+Keys.label("sea_fire")+" to repeat."
 		"pilot_mark": return "Track the next spotted enemy and reset corrections."
 		"pilot_zoom": return "Click armor to fire or right click to aim. Scroll or pinch to zoom. Shift + right drag to pan."
 		"pilot_view": return "Follow your latest airborne shell or torpedo."
@@ -739,8 +800,8 @@ func help() -> void:
 	for pair: Array in [
 		[Keys.label("drive_fwd")+" / "+Keys.label("drive_back"),"One engine step ahead or astern. " + Keys.label("drive_brake") + " orders stop."],
 		[Keys.label("drive_left")+" / "+Keys.label("drive_right"),"Hold for port or starboard. Release to center the rudder."],
-		[Keys.label("pilot_fire"),"Fire ready mounts. Shift fires one. Keep holding to fire as they bear."],
-		["Mount icon","Fire just that mount. Green is ready, blue is turning, a slash is masked."],
+		[Keys.label("pilot_fire")+" / "+Keys.label("sea_fire"),"Fire under the pointer / fire at the reticle. Shift fires one. Hold to repeat."],
+		["Mount icon","Fire just that mount. A number counts down reload. A slash means it cannot bear."],
 		[Keys.label("pilot_mark")+" / "+Keys.label("sea_center"),"Track the next enemy / restore lead and framing on this contact."],
 		[Keys.label("pilot_zoom")+" / Wheel","Enter the sight. Scroll or pinch over a point to magnify it."],
 		["Sight","Click armor to fire, right click to track. Shift + "+Keys.label("sea_center")+" frames your aim."],
@@ -759,6 +820,8 @@ func help() -> void:
 		table.add_child(UiKit.label(pair[1],14))
 	box.add_child(UiKit.header("Gunnery"))
 	box.add_child(UiKit.label("The sight brackets show one standard deviation of shell spread on either side.",14))
+	box.add_child(UiKit.label("The sight estimates whether a shell can pass the visible plate at its present angle.",14))
+	box.add_child(UiKit.label("Arrows show one bank's spread at target range. Edge numbers count tracks off screen.",14))
 	box.add_child(UiKit.label("Aim AP at a broadside waterline. HE can start fires. SAP can pierce light plating.",14))
 	box.add_child(UiKit.label("Turn toward incoming shells to angle the belt. Turn across the target to fire aft guns.",14))
 

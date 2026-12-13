@@ -180,6 +180,21 @@ static func spread_angle(s: SeaShip) -> float:
 	return .012 if s.manual and s.narrow else .029
 
 
+## Where each track crosses the range of the intercept, in metres
+## to either side of the solution. Start at the actual tube mouths.
+static func spread_at(s: SeaShip, bank: int, aim: Vector3) -> PackedFloat32Array:
+	var m := s.spec.mounts[bank]
+	var axis := (aim - s.pose*m.pos).slide(Vector3.UP).normalized()
+	var right := axis.cross(Vector3.UP)
+	var offsets := PackedFloat32Array()
+	for j: int in m.barrels:
+		var heading := course(s,m,aim,j)
+		var start := s.pose*m.muzzle(j,s.train[bank],0) - aim
+		var distance := -start.dot(axis) / maxf(.1,heading.dot(axis))
+		offsets.append((start+heading*distance).dot(right))
+	return offsets
+
+
 func _launch(b: SeaBattle, s: SeaShip, i: int, dest: Vector3) -> void:
 	var m := s.spec.mounts[i]
 	s.loads[i] = m.reload

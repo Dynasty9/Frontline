@@ -87,6 +87,28 @@ func test_denmark_strait_mounts_ranges_and_shells() -> void:
 	check(SeaSpec.of("yamato").shells[0].overmatches(32) and not SeaSpec.of("missouri").shells[0].overmatches(32), "32 mm plating")
 
 
+func test_sight_uses_the_same_outer_plate_checks_as_the_hit() -> void:
+	var s := SeaSpec.of("bismarck")
+	var ap := s.shells[0]
+	var he := s.shells[1]
+	var face := SeaArmor.Plate.new(SeaArmor.HULL,"Belt",320,[Vector3.ZERO,Vector3.UP,Vector3.BACK],-1)
+	var ray := Vector3.LEFT.rotated(Vector3.UP,deg_to_rad(ap.bounce+5))
+	var strike := SeaArmor.Strike.new(face,1,ray)
+	eq(strike.deflection(ap),1.0)
+	eq(strike.deflection(he),0.0)
+	check(strike.resistance(ap)>320 and strike.resistance(he)==320,"AP obliquity")
+	var rng := RandomNumberGenerator.new()
+	var state := rng.state
+	eq(s.hull().resolve(s,ap,-ray,ray,[strike],12000,rng).result,SeaArmor.BOUNCE)
+	eq(s.hull().resolve(s,he,-ray,ray,[strike],12000,rng).result,SeaArmor.STOP)
+	eq(rng.state,state,"Deterministic impacts leave replay randomness alone")
+	strike.angle = (ap.glance+ap.bounce)*.5
+	eq(strike.deflection(ap),.5)
+	face.mm = 25
+	eq(strike.deflection(ap),0.0,"Overmatch")
+	eq(strike.resistance(ap),25.0)
+
+
 func test_port_tabs_keep_their_size_when_hovered_or_selected() -> void:
 	var row := HBoxContainer.new()
 	for title: String in SeaPort.TITLES:
@@ -122,6 +144,46 @@ func test_orbit_zooms_about_the_pointer_and_takes_the_short_turn() -> void:
 	orbit.fit_length(112)
 	check(is_equal_approx(orbit.zoom*112,span) and span<4.0,"A fitting keeps its size on a shorter hull")
 	eq(orbit.scale_to,orbit.zoom,"Switching hulls leaves no stale zoom target")
+
+
+func test_sight_keeps_a_close_bow_under_the_mouse_and_fires_the_locked_point() -> void:
+	var area := SubViewport.new()
+	area.size = Vector2i(1440,810)
+	area.own_world_3d = true
+	add_child(area)
+	var mode := SeaMode.new()
+	area.add_child(mode)
+	mode.battle = SeaBattle.new("gearing","bismarck",false,7)
+	check(mode.command(0,SeaBattle.Cmd.TAKE),"Take helm")
+	check(mode.command(0,SeaBattle.Cmd.TARGET,Vector3.RIGHT),"Select rival")
+	var view := SeaView.new()
+	mode.add_child(view)
+	view.engage(mode)
+	var s := view.current()
+	var rival := view.models[1]
+	rival.position = s.pos+315*Vector3.FORWARD
+	rival.rotation = Vector3.UP*2.84
+	var bow := Vector3(-2,3,-98)
+	var world := rival.transform*bow
+	view.lens = SeaView.Lens.SIGHT
+	view._frame(s,s.pos,1.0)
+	var px := view.camera.unproject_position(world)
+	for i: int in 8:
+		view._zoom(true,1,px)
+		view._frame(s,s.pos,.045)
+		check(px.distance_to(view.camera.unproject_position(world))<.2,"Stationary zoom anchor")
+	check(view._pointer_ray(px).angle_to(world-view.camera.position)<.0001,"Picking accounts for lens shift")
+	check(mode.command(0,SeaBattle.Cmd.POINT,bow),"Lock")
+	view.frame_aim()
+	view._frame(s,s.pos,.5)
+	rival.rotate_y(.74)
+	view._frame(s,s.pos,.02)
+	check(view.camera.unproject_position(view.impact_point()).distance_to(view.hud.size*.5)<.2,"Track through the turn")
+	mode.battle.guns.lay(mode.battle,s,true)
+	view.action_pressed("sea_fire",true)
+	eq(s.aim,bow)
+	eq(s.shots,2)
+	area.free()
 
 
 func test_hovering_another_warship_does_not_install_its_armor() -> void:
@@ -421,11 +483,16 @@ func test_torpedo_director_spread_bearings_and_reload_state() -> void:
 	check(b.issue(1,0,0,SeaBattle.Cmd.ONE,Vector3(i+1,0,0)),"Launch only the first bank")
 	eq(b.guns.rounds.size(),m.barrels)
 	var courses := PackedVector3Array()
+	var offsets := SeaGuns.spread_at(s,i,aim)
+	var axis := (aim-s.pose*m.pos).slide(Vector3.UP).normalized()
 	for j: int in m.barrels:
 		var v := b.guns.rounds[j].velocity
 		v.y = 0
 		courses.append(v.normalized())
 		check(courses[j].distance_to(SeaGuns.course(s,m,aim,j))<.0001,"Chart track agrees with projectile")
+		var origin := b.guns.rounds[j].origin
+		var arrival := origin+v*((aim-origin).dot(axis)/v.dot(axis))
+		check(absf(offsets[j]-(arrival-aim).dot(axis.cross(Vector3.UP)))<.01,"Sight mark agrees with launch")
 	var narrow := courses[0].angle_to(courses[-1])
 	check(s.narrow and s.loads[i]>0 and s.loads[i+1]==0,"Other bank stays loaded")
 	var copy := SeaShip.new(s.spec.id,0,0,s.pos,0)

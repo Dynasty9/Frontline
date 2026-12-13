@@ -34,7 +34,7 @@ For an unobstructed look, choose **Full view** on Exterior. Leave the pointer st
 
 1. **Prepare** in Port. Check which turrets can bear at the angle you intend to fight. Choose the fleets and press Battle stations.
 2. **Steer** with W and S for the engine telegraph and A and D for the rudder. Space orders stop. F hands the ship back to its crew or takes the helm of the selected ally. C selects the next ally.
-3. **Fire** with the left mouse button. Shift fires one ready mount. Hold to fire as more bear or click a numbered mount to fire that one. Try 1 or 2 for shells, 3 for tubes, 4 for spread and B for automatic fire. See the sight controls below.
+3. **Fire** with the left mouse button or press Q to keep your current aim. Shift fires one ready mount. Hold to fire as more bear or click a numbered mount to fire that one. Try 1 or 2 for shells, 3 for tubes, 4 for spread and B for automatic fire. See the sight controls below.
 4. **Survive** by angling the armored belt. R controls damage, H repairs recoverable damage and G lays destroyer smoke. L shows which plates recent hits crossed, impact angles, module damage and the outcome. F1 shows the current bindings and F2 hides the HUD.
 5. **Command** from the Tab chart. Select an ally, right-click water for a course, Shift-right-click to add a waypoint or select a spotted enemy to focus fire. Order the crew to hold, patrol or withdraw. Take another surviving helm if your ship sinks.
 
@@ -47,10 +47,15 @@ A duel has no capture points. In Sea Control, a neutral zone takes 26 seconds to
 | Find a target | T cycles spotted enemies. At the helm, right-click an enemy to track it or water to aim at a fixed point. Right-drag to orbit. |
 | Examine the target | Z switches between the helm and sight. Scroll or pinch at the cursor to magnify up to 5×. Middle-drag or Shift + right-drag to pan. |
 | Select the impact point | In the sight, right-click armor to lock a point on the moving hull without firing. Left-click a plate to aim there and fire. Right-drag over open water to trim lead and height. Alt-click sets a fixed aim. |
+| Fire at the lock | Q fires at your current aim even while the pointer is over another plate. Shift + Q fires one turret or bank. Hold either to repeat. |
 | Recover the reticle | Shift + X, double middle-click or click the magnification to center your aim at the current zoom. X restores automatic lead and the full view. |
 | Watch the shot | V follows a live projectile. Right-drag to orbit it and scroll to change distance. Press V again or wait for impact to return to your previous view. |
 
-The aim mark in the sight belongs to the target. At the helm the lead mark shows where the guns train. The sight brackets span one standard deviation on either side of the aim. Shell spread and course changes can carry a shot off the selected plate. The HUD gives the turn needed to bring masked mounts to bear. With tubes selected, the water shows one bank's spread. Tab shows the arcs and tracks of every bank.
+The sight tracks a point on the hull. At the helm the lead mark shows where the guns train. The HUD gives the turn needed to bring masked mounts to bear.
+
+**Guns.** Hover over armor to read the outer plate, its thickness and the angle of the selected shell from the plate normal. Move the mouse off the ship to read the plate under the locked reticle. The estimate uses the current aspect, range and shell drop. **Can pierce** applies to that plate alone. Shell spread, a turn, another plate or the fuse can change the result. The sight brackets span one standard deviation of spread on either side of the aim.
+
+**Tubes.** The water shows the next bank that bears. In the sight, a chevron marks each projected track at intercept range. Numbers at the edges count tracks outside the view. The width is the distance between the outer tracks. Tab shows the arcs and tracks of every bank.
 
 ## Multiplayer and replay
 

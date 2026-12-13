@@ -140,6 +140,7 @@ const ACTIONS := [
 	["sea_second", "Second shell", "Sea Battles", "sea", KEY_2, NONE, "Select the second shell, if carried."],
 	["sea_tubes", "Torpedo tubes", "Sea Battles", "sea", KEY_3, NONE, "Toggle tubes and main guns."],
 	["sea_spread", "Torpedo spread", "Sea Battles", "sea", KEY_4, NONE, "Select the tubes and switch between a narrow and wide spread."],
+	["sea_fire", "Fire at current aim", "Sea Battles", "sea", KEY_Q, NONE, "Fire without moving the reticle. Hold to repeat. Shift fires one mount at a time."],
 	["sea_center", "Center on target", "Sea Battles", "sea", KEY_X, NONE, "Restore the default lead and sight framing on this contact."],
 	["sea_repair", "Repair party", "Sea Battles", "sea", KEY_H, NONE, "Restore recoverable hull damage."],
 	["sea_auto", "Fire at will", "Sea Battles", "sea", KEY_B, NONE, "Let ready mounts of the selected battery fire automatically."],

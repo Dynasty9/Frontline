@@ -67,6 +67,16 @@ class Strike:
 		t = distance
 		angle = rad_to_deg(acos(clampf(absf(heading.dot(surface.normal)), 0, 1)))
 
+	func deflection(shell: SeaSpec.Shell) -> float:
+		if shell.kind == SeaSpec.HE or shell.overmatches(plate.mm) or angle <= shell.glance:
+			return 0.0
+		return 1.0 if angle >= shell.bounce else inverse_lerp(shell.glance, shell.bounce, angle)
+
+	func resistance(shell: SeaSpec.Shell) -> float:
+		if shell.kind != SeaSpec.AP or shell.overmatches(plate.mm):
+			return plate.mm
+		return plate.mm / maxf(0.1, cos(deg_to_rad(maxf(0, angle - shell.norm))))
+
 
 class Impact:
 	var result := STOP
@@ -292,17 +302,14 @@ func resolve(s: SeaSpec, shell: SeaSpec.Shell, origin: Vector3, dir: Vector3, st
 		if strike.t - last < 0.003:
 			continue # shared edge of two triangles
 		var surface := strike.plate
-		var overmatch := shell.overmatches(surface.mm)
 		hit.end = origin + dir * strike.t
 		hit.route.append("%s %d mm / %d°" % [surface.title, surface.mm, roundi(strike.angle)])
-		if shell.kind != SeaSpec.HE and not overmatch and strike.angle > shell.glance:
-			if strike.angle >= shell.bounce or rng.randf() < inverse_lerp(shell.glance, shell.bounce, strike.angle):
-				hit.result = PEN if last >= 0 else BOUNCE
-				hit.route.append("deflected")
-				break
-		var effective := float(surface.mm)
-		if shell.kind == SeaSpec.AP and not overmatch:
-			effective /= maxf(0.1, cos(deg_to_rad(maxf(0, strike.angle - shell.norm))))
+		var chance := strike.deflection(shell)
+		if chance >= 1.0 or (chance > 0.0 and rng.randf() < chance):
+			hit.result = PEN if last >= 0 else BOUNCE
+			hit.route.append("deflected")
+			break
+		var effective := strike.resistance(shell)
 		if penetration < effective:
 			hit.result = PEN if last >= 0 else STOP
 			hit.route.append("stopped")
