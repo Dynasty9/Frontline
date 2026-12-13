@@ -1,6 +1,6 @@
 # Engine patches
 
-`portable-math.patch` applies to Godot `4.7.2-stable`. It makes Godot's maths
+`portable-math.patch` applies to Godot `4.8-stable`. It makes Godot's maths
 come out the same to the last bit on Windows, Linux, macOS and the web, so a
 battle replayed from its orders on one comes out as it was played on another
 (docs/REPLAYS.md, "Across computers"):

@@ -218,25 +218,25 @@ func apply_settings() -> void:
 	if level == 0:
 		return
 	var li := level - 1
-	for i in FLOCKS[li]:
+	for i: Variant in FLOCKS[li]:
 		_flocks.append(Flock.new(false))
-	for i in DUCKS[li]:
+	for i: Variant in DUCKS[li]:
 		_ducks.append(Flock.new(true))
-	for i in SOARERS[li]:
+	for i: Variant in SOARERS[li]:
 		_soarers.append(Soarer.new())
-	for i in BATS[li]:
+	for i: Variant in BATS[li]:
 		var s := Soarer.new()
 		s.kind = BAT
 		_bats.append(s)
 	for i in int(RATS[li] * 1.5):  # (more come out at night)
 		_runners.append(Runner.new(false))
-	for i in HARES[li]:
+	for i: Variant in HARES[li]:
 		_runners.append(Runner.new(true))
-	for i in CRABS[li]:
+	for i: Variant in CRABS[li]:
 		_crabs.append(Crab.new())
-	for i in SCHOOLS[li]:
+	for i: Variant in SCHOOLS[li]:
 		_schools.append(School.new())
-	for i in PODS[li]:
+	for i: Variant in PODS[li]:
 		_pods.append(Pod.new())
 	for i in DEER_HERDS[li]:
 		_herds.append(Herd.new(DEER))
@@ -281,7 +281,7 @@ func _debug_report(t0: int, dt: float) -> void:
 			at += "  %s %d,%d" % [k, int(q.x), int(q.z)]
 	var down := 0
 	var up := 0
-	for f in _flocks:
+	for f: Variant in _flocks:
 		if f.on:
 			if f.air:
 				up += 1
@@ -297,10 +297,10 @@ func _debug_report(t0: int, dt: float) -> void:
 			print("WILDLIFE waders %d at %d,%d from the water's edge:%s" % [f.n, int(f.c.x), int(f.c.z), from_edge])
 	if t < 6.0:  # (the first report: where the water is, to look at the fish and ducks)
 		var wat := ""
-		for r in world.water.rivers:
+		for r: Variant in world.water.rivers:
 			var pts: PackedVector3Array = r.pts
 			wat += "  river %d,%d" % [int(pts[pts.size() / 2].x), int(pts[pts.size() / 2].z)]
-		for pd in world.water.ponds:
+		for pd: Variant in world.water.ponds:
 			wat += "  pond %d,%d" % [int(pd.c.x), int(pd.c.z)]
 		print("WILDLIFE water" + wat)
 	_dbg_us = 0
@@ -320,7 +320,7 @@ func _one_of(kind: String) -> Vector3:
 		for f: Flock in _flocks:
 			if f.on and f.shore:
 				return f.c
-	for e in groups:
+	for e: Variant in groups:
 		if not e.on or (e is Runner and e.hare != (kind == "hare")) or (e is Herd and BEAST_NAME[e.kind - DEER] != kind):
 			continue
 		if e is Herd:
@@ -355,19 +355,19 @@ func _tick(dt: float) -> void:
 	if _scanned:
 		_scan_t = 0.3
 		_scan()
-	for f in _flocks:
+	for f: Variant in _flocks:
 		_flock(f, dt)
-	for f in _ducks:
+	for f: Variant in _ducks:
 		_flock(f, dt)
-	for s in _soarers:
+	for s: Variant in _soarers:
 		_soar(s, dt)
-	for s in _bats:
+	for s: Variant in _bats:
 		_soar(s, dt)
-	for r in _runners:
+	for r: Variant in _runners:
 		_run(r, dt)
-	for c in _crabs:
+	for c: Variant in _crabs:
 		_crab(c, dt)
-	for s in _schools:
+	for s: Variant in _schools:
 		_swim(s, dt)
 	for p in _pods:
 		_pod(p, dt)
@@ -378,10 +378,10 @@ func _tick(dt: float) -> void:
 		# every kind drawn once, out of sight under the ground, so its shaders compile
 		# while the battle is still being revealed: a browser compiles a shader the
 		# first time it's drawn, which would otherwise be a hitch at the first rat
-		for b in _b:
+		for b: Variant in _b:
 			for lv in LEVELS:
 				(b as Batch).put_at(lv, focus + Vector3(0.0, -30.0, 0.0), Basis(), 1.0, Color(0.5, 0.0, 0.0, 0.0))
-	for b in _b:
+	for b: Variant in _b:
 		(b as Batch).flush()
 	_first = false
 
@@ -404,15 +404,15 @@ func _plan() -> void:
 	for i in _bats.size():
 		_bats[i].want = night
 	var rats := 0
-	for r in _runners:
+	for r: Variant in _runners:
 		if r.hare:
 			r.want = not rain
 		else:
 			r.want = rats < int(RATS[li] * (1.5 if night else 1.0))
 			rats += 1
-	for c in _crabs:
+	for c: Variant in _crabs:
 		c.want = true
-	for s in _schools:
+	for s: Variant in _schools:
 		s.want = true
 	for p in _pods:
 		p.want = true
@@ -465,22 +465,22 @@ func startle(p: Vector3, r: float) -> void:
 	if level <= 0 or _d2(p, focus) > (reach + r) * (reach + r):
 		return
 	var r2 := r * r
-	for f in _flocks:
+	for f: Variant in _flocks:
 		if f.on and not f.air and _d2(f.c, p) < r2:
 			_fright("birds", "fire")
 			_take_off(f, p)
-	for f in _ducks:
+	for f: Variant in _ducks:
 		if f.on and not f.air and _d2(f.c, p) < r2:
 			_fright("ducks", "fire")
 			_take_off(f, p)
-	for s in _soarers:
+	for s: Variant in _soarers:
 		if s.on and s.scared <= 0.0 and _d2(s.p, p) < r2 * 0.6:
 			_fright("soarer", "fire")
 			_scare(s, p)
-	for s in _bats:
+	for s: Variant in _bats:
 		if s.on and s.scared <= 0.0 and _d2(s.p, p) < r2 * 0.6:
 			_scare(s, p)
-	for ru in _runners:
+	for ru: Variant in _runners:
 		if ru.on and ru.state != Runner.FLEE and _d2(ru.p, p) < r2 * (0.5 if ru.hare else 0.3):
 			_fright("hare" if ru.hare else "rat", "fire")
 			_flee(ru, p)
@@ -488,7 +488,7 @@ func startle(p: Vector3, r: float) -> void:
 		if cr.on and cr.state != Crab.FLEE and _d2(cr.p, p) < r2 * 0.3:
 			_fright("crab", "fire")
 			_crab_flee(cr)
-	for sc in _schools:
+	for sc: Variant in _schools:
 		if sc.on and _d2(sc.c, p) < r2 * 0.2:
 			_dart(sc, p)
 	for pd in _pods:
@@ -1030,9 +1030,9 @@ func _take_off(f: Flock, from_p: Vector3, fright := true) -> void:
 		var pitch := rng.randf_range(0.75, 0.9) if f.kind == PIGEON else rng.randf_range(0.95, 1.1)
 		_call("flutter", f.c, -4.0 + minf(4.0, f.n * 0.3), pitch, true)
 	if fright:
-		for g in _flocks:
+		for g: Variant in _flocks:
 			_alarm(g, f, from_p)
-		for g in _ducks:
+		for g: Variant in _ducks:
 			_alarm(g, f, from_p)
 
 
@@ -1207,7 +1207,7 @@ class Soarer:
 	var k := 0.0  # its own offset in time
 	var shown := true  # drawn last frame (off the screen it's moved every other frame)
 	var owed := 0.0  # time it hasn't been moved for
-	var lead = null  # (Soarer) the one it keeps company with, if any
+	var lead: Variant = null  # (Soarer) the one it keeps company with, if any
 	var dalt := 0.0  # how much higher than that one it keeps
 	var alt0 := 25.0  # its height when it came
 	var thermal := 20.0  # how much longer it circles in this current of air
@@ -1309,7 +1309,7 @@ func _soar(s: Soarer, dt: float) -> void:
 ## means to go. Birds in company share the current, going round the same way a
 ## little above or below each other, and leave it one after another.
 func _thermal(s: Soarer, dt: float) -> void:
-	var ld = s.lead
+	var ld: Variant = s.lead
 	if ld != null and not ld.on:
 		s.lead = null  # (on its own now: it finds its own air)
 		s.thermal = rng.randf_range(5.0, 20.0)
@@ -2408,7 +2408,7 @@ func _swim(s: School, dt: float) -> void:
 		s.look_t = 0.25
 		var look := 2.0 + sp
 		if not _fish_water(s.c + Vector3(-sin(s.aim), 0, -cos(s.aim)) * look):
-			for d in [0.8, -0.8, 1.6, -1.6, PI]:
+			for d: Variant in [0.8, -0.8, 1.6, -1.6, PI]:
 				var y: float = s.aim + float(d)
 				if _fish_water(s.c + Vector3(-sin(y), 0, -cos(y)) * look):
 					s.aim = y
@@ -2644,7 +2644,7 @@ func _pod(s: Pod, dt: float) -> void:
 	if s.look_t <= 0.0:
 		s.look_t = 0.5
 		if not _open_sea(s.c + Vector3(-sin(s.aim), 0, -cos(s.aim)) * 16.0):
-			for d in [0.7, -0.7, 1.4, -1.4, 2.2, -2.2, PI]:
+			for d: Variant in [0.7, -0.7, 1.4, -1.4, 2.2, -2.2, PI]:
 				var y: float = s.aim + float(d)
 				if _open_sea(s.c + Vector3(-sin(y), 0, -cos(y)) * 16.0):
 					s.aim = y

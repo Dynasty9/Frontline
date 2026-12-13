@@ -100,11 +100,13 @@ func _run() -> void:
 	hud = Hud.new()
 	hud.world = battle
 	hud.root = stage
-	hud.menu_panel = hud._center_panel(Vector2(340, 316))
-	hud.help_panel = hud._center_panel(Vector2(1000, 640))
-	hud._build_menu()
-	hud._build_help()
-	hud._menu_context()
+	hud.menu_panel = HudPauseMenu.new()
+	hud.menu_panel.hud = hud
+	hud._center_panel(Vector2(340, 316), hud.menu_panel)
+	hud.help_panel = hud._center_panel(Vector2(1000, 640), HudControls.new())
+	hud.menu_panel.build()
+	hud.help_panel.build()
+	hud.menu_panel.show_context()
 	# Use the menu's own screen positioning without constructing its backdrop.
 	var menu := MENU.new()
 	menu.size = stage.size
@@ -332,7 +334,7 @@ func _check_title_panels() -> void:
 	menu.host_panel.closed.emit()
 	_check("closing host setup restores the account card", menu.acct_card.visible)
 	menu._open_insignia()
-	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu._ins_tiles.is_empty())
+	_check("collection builds tiles on first open", menu.ins_panel.visible and not menu.ins_panel._tiles.is_empty())
 	menu._open_op(-1)
 	_check("watching reuses the operation panel", menu.op_panel == operation and operation.visible and not menu.ins_panel.visible and menu._op_side == -1)
 	menu._open_browser()

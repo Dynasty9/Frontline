@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { run } from "./scene.mjs";
 
 export const SLOW = ["vehicle_materials", "gun_crews", "model_lod"];
-export const SLICED = ["vehicle_stock", "client_loading", "decor_box_grid"];
+export const SLICED = ["vehicle_stock", "client_loading", "decor_box_grid", "sliced_packing"];
 
 /** FL_UNIT's files (unset: null) that `pick` keeps. */
 export function named(pick) {

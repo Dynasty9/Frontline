@@ -95,11 +95,11 @@ var bearer_t := 0.0
 var _tick_t := 0.0
 var label_h := 0.0  # height of the name plate the HUD draws over FOBs and depots (0: none)
 var tilt := Vector2.ZERO  # wrecks and tossed cars can lie at an angle: (pitch, roll)
-var toss = null  # [from pos, from yaw, velocity, spin] while it's flying (clients animate it)
+var toss: Variant = null  # [from pos, from yaw, velocity, spin] while it's flying (clients animate it)
 var vk := ""  # what a wreck used to be
 var wreck_turret_yaw := INF
 var wreck_finish := {}
-var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (_blow_turret)
+var turret_off := false  # (a wreck) its ammunition went up and blew the turret off (WreckModel.blow_turret)
 var cook_left := 0  # (server, a burning wreck) rounds still to cook off in it (Fires.cook)
 var cook_big := 0.0  # (server) the chance one of them goes up whole rather than popping
 var recycle_t := -1.0  # (a battle's wreck) when it began to settle into the ground and go (Leftovers), -1 standing
@@ -250,7 +250,7 @@ func apply_props(d: Dictionary) -> void:
 		wreck_turret_yaw = d.wreck_turret_yaw
 		bent_skirts = d.get("bent_skirts", 0)
 	if d.has("wreck_finish"):
-		wreck_finish = d.wreck_finish  # (built in its own paint, burnt out over it: _ruin)
+		wreck_finish = d.wreck_finish  # (built in its own paint, burnt out over it: WreckModel.ruin)
 	if d.has("turret_off"):
 		turret_off = d.turret_off
 	if d.has("batter_t"):
@@ -465,10 +465,10 @@ func set_view_active(value: bool) -> void:
 		body.collision_layer = Defs.L_COVER if value else 0
 	if is_instance_valid(_fire_fx):
 		_fire_fx.visible = value
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			wf.visible = value
-	for v in _vents:
+	for v: Variant in _vents:
 		if is_instance_valid(v[0]):
 			v[0].visible = value
 	if is_instance_valid(_damage_fx):
@@ -523,7 +523,7 @@ func on_despawn() -> void:
 		# blown apart or burnt away: what was alight smoulders where it stood
 		world.fx.vfx.smoulder(_fire_fx, 25.0 if burn > 0.0 else 10.0)
 		_fire_fx = null
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		world.fx.vfx.smoulder(wf, 20.0, false)
 	_window_fires.clear()
 	_vents_out()
@@ -538,10 +538,6 @@ func _car_kind() -> int:
 	return (variant - 6 if variant >= 6 else variant) % 5
 
 
-func _part(p: Vector3, s: Vector3, nav: int, veh: int, cover := true, col := true, color := C_STONE, r := 0.0) -> Dictionary:
-	return {"p": p, "s": s, "nav": nav, "veh": veh, "cover": cover, "col": col, "color": color, "r": r}
-
-
 ## A shop's display window (house wall variant 3): its sill (the top of the
 ## stall riser) and head (under the fascia: see BuildingShops.front), and how
 ## wide it is in a bay `L` long.
@@ -549,332 +545,18 @@ const SHOP_SILL := 0.7
 const SHOP_HEAD := 2.35
 
 
-static func shop_window_w(L: float) -> float:
-	return maxf(1.3, L - 0.6)
+static func shop_window_w(length: float) -> float:
+	return maxf(1.3, length - 0.6)
 
 
 func _define_parts() -> void:
-	parts = []
-	var L := size.x
-	match skind:
-		StructureKind.LOW_WALL:
-			var c: Color = [C_STONE, Color(0.2, 0.29, 0.13), Color(0.58, 0.37, 0.28)][variant % 3]
-			var h := (size.y if size.y > 0.2 else 1.0) if variant % 3 != 1 else 1.15
-			parts = [_part(Vector3(0, h * 0.5, 0), Vector3(L, h, 0.5 if variant % 3 != 1 else 0.9), Nav.LOW, Nav.LOW, true, true, c)]
-		StructureKind.TALL_WALL:
-			parts = [_part(Vector3(0, 1.3, 0), Vector3(L, 2.6, 0.5), Nav.SOLID, Nav.LOW, true, true, C_CONCRETE)]
-		StructureKind.CHURCH:
-			# a parish church's west tower (its nave and chancel are house walls,
-			# floors and roofs: see MapGen._church): its ground stage the west
-			# porch - walls north, south and west, the west doorway open, the
-			# nave's west door at its east side - and above it solid
-			var tc := Color(0.6, 0.58, 0.53)
-			var hw := L * 0.5
-			var wt := ChurchModel.TOWER_WALL
-			var dw := ChurchModel.WEST_DOOR
-			var st := ChurchModel.STAGE
-			var pw := hw - wt - dw * 0.5
-			parts = []
-			for sx: float in [-1.0, 1.0]:
-				parts.append(_part(Vector3(sx * (hw - wt * 0.5), st * 0.5, 0), Vector3(wt, st, size.z), Nav.SOLID, Nav.SOLID, true, true, tc))
-				parts.append(_part(Vector3(sx * (dw * 0.5 + pw * 0.5), st * 0.5, -hw + wt * 0.5), Vector3(pw, st, wt), Nav.SOLID, Nav.SOLID, true, true, tc))
-			parts.append(_part(Vector3(0, (st + ChurchModel.DOOR_H) * 0.5, -hw + wt * 0.5), Vector3(dw, st - ChurchModel.DOOR_H, wt), Nav.FREE, Nav.FREE, false, true, tc))
-			parts.append(_part(Vector3(0, st + (size.y - st) * 0.5, 0), Vector3(L, size.y - st, size.z), Nav.FREE, Nav.FREE, false, true, tc))
-			# the battlements round the leads: what a man up there (Vantage)
-			# fights from behind, waist high to the merlons' tops
-			for f in 4:
-				var a := f * PI * 0.5
-				var out := Vector3(sin(a), 0, cos(a))
-				parts.append(_part(out * (hw - 0.05) + Vector3(0, size.y + 0.3 + 0.42, 0), Vector3(L + 0.3, 0.85, 0.3), Nav.FREE, Nav.FREE, false, true, tc, a))
-		StructureKind.CLOCKTOWER:
-			# the shaft, solid to the gallery floor; the gallery's parapet; the
-			# roof on its corner piers (Vantage, BuildingLandmarks.clock_tower)
-			var W := Vantage.CLOCK_W
-			var G := Vantage.CLOCK_GALLERY
-			var P := Vantage.CLOCK_PARAPET
-			var E := Vantage.CLOCK_EAVES
-			parts = [_part(Vector3(0, G * 0.5, 0), Vector3(W + 0.3, G, W + 0.3), Nav.SOLID, Nav.SOLID, true, true, C_STONE)]
-			for f in 4:
-				var a := f * PI * 0.5
-				var out := Vector3(sin(a), 0, cos(a))
-				parts.append(_part(out * (W * 0.5 - 0.11) + Vector3(0, G + P * 0.5, 0), Vector3(W - 0.5, P, 0.22), Nav.FREE, Nav.FREE, false, true, C_STONE, a))
-			for cx: float in [-1.0, 1.0]:
-				for cz: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(cx * (W * 0.5 - 0.2), G + (E - G) * 0.5, cz * (W * 0.5 - 0.2)), Vector3(0.48, E - G, 0.48), Nav.FREE, Nav.FREE, false, true, C_STONE))
-			parts.append(_part(Vector3(0, E + 1.0, 0), Vector3(W + 0.5, 2.0, W + 0.5), Nav.FREE, Nav.FREE, false, true, C_STONE))
-		StructureKind.WATER_TOWER:
-			# the tank (the legs are thin: the piers are what's in the way on the ground)
-			var tb := Vantage.WATER_CATWALK - 0.2
-			parts = [_part(Vector3(0, tb + 1.7, 0), Vector3(4.2, 3.6, 4.2), Nav.FREE, Nav.FREE, false, true, C_STEEL)]
-			for sx: float in [-1.0, 1.0]:
-				for sz: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * BuildingLandmarks.WATER_FOOT, 0.35, sz * BuildingLandmarks.WATER_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
-		StructureKind.ROOF_LADDER:
-			# a flat roof's parapet, to fight from behind (the roof itself is
-			# looks only; Vantage); the ladder's too thin to stop anything
-			var ph := 0.65
-			var y := size.y + 0.2 + ph * 0.5
-			for e: float in [-1.0, 1.0]:
-				parts.append(_part(Vector3(0, y, e * (size.z * 0.5 - 0.04)), Vector3(size.x, ph, 0.18), Nav.FREE, Nav.FREE, false, true, C_STONE))
-				parts.append(_part(Vector3(e * (size.x * 0.5 - 0.04), y, 0), Vector3(0.18, ph, size.z), Nav.FREE, Nav.FREE, false, true, C_STONE))
-		StructureKind.RADAR:
-			# the deck and the shelter on it, the piers its legs stand on
-			var D := Vantage.RADAR_DECK
-			var hut := Vantage.RADAR_HUT
-			parts = [_part(Vector3(0, D - 0.08, 0), Vector3(Vantage.RADAR_HALF * 2.0, 0.16, Vantage.RADAR_HALF * 2.0), Nav.FREE, Nav.FREE, false, true, C_STEEL),
-				_part(Vector3(0, D + hut.y * 0.5, 0), hut, Nav.FREE, Nav.FREE, false, true, C_STEEL)]
-			for sx: float in [-1.0, 1.0]:
-				for sz: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * Vantage.RADAR_FOOT, 0.35, sz * Vantage.RADAR_FOOT), Vector3(0.8, 0.7, 0.8), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE))
-		StructureKind.HOUSE_WALL:
-			var c: Color = HOUSE_COLORS[int(size.y) % HOUSE_COLORS.size()]
-			var th := 0.4
-			match variant:
-				1:
-					var w := 1.3
-					var pier := (L - w) * 0.5
-					parts = [
-						_part(Vector3(-L * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(L * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(0, 0.5, 0), Vector3(w, 1.0, th), Nav.LOW, Nav.LOW, true, true, c),
-						_part(Vector3(0, 2.5, 0), Vector3(w, 1.0, th), Nav.FREE, Nav.FREE, false, true, c),
-					]
-				2:
-					var w := 1.9
-					var pier := (L - w) * 0.5
-					parts = [
-						_part(Vector3(-L * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(L * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(0, 2.6, 0), Vector3(w, 0.8, th), Nav.FREE, Nav.FREE, false, true, c),
-					]
-					if door_shut:
-						# the shut doors: no-one sees or shoots through them (men still
-						# path through the doorway - see open_door)
-						var dp := _part(Vector3(0, 1.05, DOOR_Z), Vector3(w, 2.1, 0.08), Nav.FREE, Nav.FREE, false, true, c)
-						dp["door"] = true
-						parts.append(dp)
-				3:
-					# a shop's display window: nearly the whole bay glazed over a low
-					# stall riser (cover for a man kneeling), the fascia over it
-					var w := shop_window_w(L)
-					var pier := (L - w) * 0.5
-					parts = [
-						_part(Vector3(-L * 0.5 + pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(L * 0.5 - pier * 0.5, 1.5, 0), Vector3(pier, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c),
-						_part(Vector3(0, SHOP_SILL * 0.5, 0), Vector3(w, SHOP_SILL, th), Nav.LOW, Nav.LOW, true, true, c),
-						_part(Vector3(0, (3.0 + SHOP_HEAD) * 0.5, 0), Vector3(w, 3.0 - SHOP_HEAD, th), Nav.FREE, Nav.FREE, false, true, c),
-					]
-				_:
-					parts = [_part(Vector3(0, 1.5, 0), Vector3(L, 3.0, th), Nav.SOLID, Nav.LOW, true, true, c)]
-		StructureKind.FLOOR:
-			# (a ruin's tiles under the ash and soot of the fire)
-			parts = [_part(Vector3(0, 0.03, 0), Vector3(size.x, 0.06, size.z), Nav.FREE, Nav.FREE, false, false, Color(0.2, 0.195, 0.188) if variant == 1 else Color(0.45, 0.42, 0.38))]
-		StructureKind.DOCK:
-			# the boat shed over the slipway on the left (see DockModel); the
-			# jetty runs out over the water in front
-			parts = [_part(Vector3(-size.x * 0.5 + 2.9, 1.85, 0.35), Vector3(4.9, 3.7, size.z - 1.3), Nav.SOLID, Nav.SOLID, true, true, C_STEEL)]
-		StructureKind.BRIDGE:
-			# a road bridge (a deck between parapet walls) or a harbour quay
-			# (an open concrete deck); size.x wide, size.z long
-			var W := size.x
-			var Lz := size.z
-			# (a footbridge's deck keeps vehicles off: it would carry a man, not a lorry)
-			var foot_v := BridgeModels.is_foot(variant)
-			if variant != BridgeModels.QUAY and not built:
-				parts = []  # (not across yet: the far bank is still to reach)
-				return
-			parts = [_part(Vector3(0, -0.25, 0), Vector3(W, 0.5, Lz), Nav.FREE, Nav.SOLID if foot_v else Nav.FREE, false, true, C_WOOD if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else C_CONCRETE)]
-			# the solid sides a man can shelter behind: a concrete bridge's
-			# parapets, a stone bridge's, a truss's bottom chords and kerbs,
-			# a Bailey's panels (a timber, pontoon or footbridge's rails stop nothing)
-			var side := {BridgeModels.GIRDER: [0.36, 0.9], BridgeModels.ARCH: [0.5, 1.05], BridgeModels.TRUSS: [0.4, 0.75], BridgeModels.BAILEY: [0.6, 1.15]}
-			if side.has(variant):
-				var t: float = side[variant][0]
-				var h: float = side[variant][1]
-				for sx: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(sx * (W * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, Lz - 1.0), Nav.SOLID, Nav.SOLID, true, true, C_STONE if variant == BridgeModels.ARCH else C_CONCRETE))
-			if wrecked and variant != BridgeModels.QUAY:
-				# the middle spans down in the river: what's left is a stub out
-				# from each bank, deck and sides alike
-				var gap := Lz * BridgeModels.GAP
-				var stubs: Array = []
-				for p in parts:
-					var hl: float = p.s.z * 0.5
-					if hl <= gap + 0.3:
-						continue
-					for sz: float in [-1.0, 1.0]:
-						var q: Dictionary = p.duplicate()
-						q.s = Vector3(p.s.x, p.s.y, hl - gap)
-						q.p = Vector3(p.p.x, p.p.y, sz * (gap + hl) * 0.5)
-						stubs.append(q)
-				parts = stubs
-		StructureKind.ROOF:
-			parts = []  # looks only: no cover, no obstacle (it's 3 m up)
-		StructureKind.RUBBLE:
-			parts = [
-				_part(Vector3(0, 0.35, 0), Vector3(L, 0.7, maxf(1.0, size.z)), Nav.LOW, Nav.FREE, true, true, Color(0.52, 0.49, 0.44)),
-				_part(Vector3(L * 0.15, 0.6, 0.1), Vector3(L * 0.45, 1.0, 0.8), Nav.LOW, Nav.FREE, true, true, Color(0.48, 0.45, 0.4), 0.3),
-			]
-		StructureKind.CRATES:
-			if variant == 0:
-				parts = [_part(Vector3(0, 0.6, 0), Vector3(1.2, 1.2, 1.2), Nav.LOW, Nav.LOW, true, true, C_WOOD)]
-			else:
-				parts = [
-					_part(Vector3(0, 0.6, 0), Vector3(2.5, 1.2, 1.25), Nav.SOLID, Nav.LOW, true, true, C_WOOD),
-					_part(Vector3(-0.6, 1.8, 0), Vector3(1.2, 1.2, 1.2), Nav.FREE, Nav.FREE, false, true, C_WOOD.darkened(0.1), 0.15),
-				]
-		StructureKind.CAR:
-			var c: Color = CAR_COLORS[_car_kind()]
-			parts = [
-				_part(Vector3(0, 0.55, 0), Vector3(1.8, 0.8, 4.2), Nav.SOLID, Nav.LOW, true, true, c),
-				_part(Vector3(0, 1.18, 0.25), Vector3(1.6, 0.5, 2.1), Nav.FREE, Nav.FREE, false, true, c.darkened(0.15)),
-			]
-		StructureKind.WRECK:
-			var ws := size if size != Vector3.ONE else Vector3(3.4, 2.0, 6.2)
-			parts = [
-				_part(Vector3(0, ws.y * 0.375, 0), Vector3(ws.x, ws.y * 0.75, ws.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.18, 0.17, 0.16)),
-				_part(Vector3(0, ws.y * 0.92, ws.z * 0.05), Vector3(ws.x * 0.65, ws.y * 0.35, ws.z * 0.42), Nav.FREE, Nav.FREE, false, true, Color(0.2, 0.19, 0.17), 0.4),
-			]
-		StructureKind.TREE:
-			parts = [_part(Vector3(0, 2.5, 0), Vector3(0.5, 5.0, 0.5), Nav.SOLID, Nav.LOW, true, true, Color(0.32, 0.24, 0.16))]
-		StructureKind.FOB:
-			parts = [_part(Vector3(0, 1.2, 0), Vector3(4.6, 2.4, 4.6), Nav.SOLID, Nav.SOLID, true, true, C_SAND)]
-			for s: float in [-1.0, 1.0]:
-				for side: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(side * 4.0, 0.5, s * 6.3), Vector3(4.6, 1.0, 0.9), Nav.LOW, Nav.LOW, true, true, C_SAND))
-					parts.append(_part(Vector3(s * 6.3, 0.5, side * 4.0), Vector3(0.9, 1.0, 4.6), Nav.LOW, Nav.LOW, true, true, C_SAND))
-		StructureKind.TOWN:
-			# the supply dump by the street: stores stacked on pallets, a row of
-			# fuel drums (chest-high cover both); the front (-z) faces the road
-			parts = [
-				_part(Vector3(0.55, 0.62, 0.35), Vector3(2.3, 1.24, 1.4), Nav.SOLID, Nav.SOLID, true, true, C_WOOD),
-				_part(Vector3(0.85, 1.7, 0.4), Vector3(1.3, 0.9, 1.1), Nav.FREE, Nav.FREE, false, true, C_WOOD),
-				_part(Vector3(-1.15, 0.45, 0.2), Vector3(1.2, 0.9, 1.7), Nav.SOLID, Nav.SOLID, true, true, C_STEEL),
-			]
-		StructureKind.BARRACKS:
-			parts = [_part(Vector3(0, 1.5, 0), Vector3(size.x, 3.0, size.z), Nav.SOLID, Nav.SOLID, true, true, C_OLIVE)]
-		StructureKind.FACTORY:
-			parts = [_part(Vector3(0, 2.5, 0), Vector3(size.x, 5.0, size.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.45, 0.46, 0.44))]
-		StructureKind.MEDIC_TENT:
-			parts = [_part(Vector3(0, 1.3, 0), Vector3(size.x, 2.6, size.z), Nav.SOLID, Nav.SOLID, true, true, Color(0.4, 0.41, 0.31))]
-		StructureKind.RESEARCH:
-			parts = [_part(Vector3(0, 1.6, 0), Vector3(size.x, 3.2, size.z), Nav.SOLID, Nav.SOLID, true, true, ResearchPost.WALL)]
-		StructureKind.DEPOT:
-			parts = [
-				_part(Vector3(-5, 1.3, 0), Vector3(6, 2.6, 2.5), Nav.SOLID, Nav.SOLID, true, true, Color(0.55, 0.3, 0.2)),
-				_part(Vector3(5, 1.3, -1), Vector3(6, 2.6, 2.5), Nav.SOLID, Nav.SOLID, true, true, Color(0.25, 0.4, 0.35)),
-				_part(Vector3(0, 1.5, 3.5), Vector3(5, 3.0, 4), Nav.SOLID, Nav.SOLID, true, true, C_CONCRETE),
-			]
-		StructureKind.SANDBAGS:
-			parts = [_part(Vector3(0, 0.5, 0), Vector3(L, 1.0, 0.9), Nav.LOW, Nav.LOW, true, true, C_SAND)]
-		StructureKind.CONCRETE_WALL:
-			parts = [_part(Vector3(0, 1.3, 0), Vector3(L, 2.6, 0.6), Nav.SOLID, Nav.LOW, true, true, C_CONCRETE)]
-		StructureKind.HESCO:
-			# earth-filled cells, chest high and a metre thick: a man scrambles
-			# over, a vehicle doesn't
-			parts = [_part(Vector3(0, 0.685, 0), Vector3(L, 1.37, 1.06), Nav.LOW, Nav.SOLID, true, true, C_SAND)]
-		StructureKind.BARRICADE:
-			# drums, tyres and scrap, chest high; a tank shoves it aside
-			parts = [_part(Vector3(0, 0.6, 0), Vector3(L, 1.2, 0.9), Nav.LOW, Nav.LOW, true, true, C_STEEL)]
-		StructureKind.AMMO_CACHE:
-			# the stacks of stores on their pallets, the sacks along the front
-			parts = [
-				_part(Vector3(0, 0.6, 0.15), Vector3(2.5, 1.2, 1.1), Nav.SOLID, Nav.SOLID, true, true, C_WOOD),
-				_part(Vector3(0, 0.2, -0.95), Vector3(2.6, 0.4, 0.42), Nav.LOW, Nav.LOW, false, true, C_SAND),
-			]
-		StructureKind.CAMO_NET:
-			parts = []  # a net on poles: it hides what's under it, it stops nothing
-		StructureKind.TRENCH:
-			# the earth either side of the hole and the spoil heaped on its lips:
-			# from the duckboards up to the top of the parapet, that's what stops bullets
-			var depth := trench_depth()
-			var h := depth * 1.28
-			var y := -depth + h * 0.5
-			var rear := -_enemy_side()
-			parts = [_part(Vector3(0, y, -rear * 1.2), Vector3(L, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT)]
-			if TrenchNet.has_recess(self):
-				for side: float in [-1.0, 1.0]:
-					parts.append(_part(Vector3(side * (L + 1.5) * 0.25, y, rear * 1.2), Vector3((L - 1.5) * 0.5, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
-				parts.append(_part(Vector3(0, y, rear * 2.4), Vector3(1.5, h, 0.85), Nav.LOW, Nav.LOW, true, true, C_DIRT))
-				if built and trench_depth() >= 0.85 and TrenchFittings.recess(self) != TrenchFittings.Recess.SHELF:
-					parts.append(_part(Vector3(0, 0.3, rear * 1.4), Vector3(1.5, 0.12, 1.1), Nav.FREE, Nav.FREE, true, true, C_WOOD))
-			else:
-				parts.append(_part(Vector3(0, y, rear * 1.2), Vector3(L, h, 0.95), Nav.LOW, Nav.LOW, true, true, C_DIRT))
-		StructureKind.WIRE:
-			parts = [_part(Vector3(0, 0.45, 0), Vector3(L, 0.9, 1.2), Nav.SLOW, Nav.FREE, false, false, Color(0.4, 0.4, 0.4))]
-		StructureKind.MINES, StructureKind.STONE_FORD:
-			parts = []  # (nothing to stand behind or bump into: a ford's stone is the bed)
-		StructureKind.TANK_TRAP:
-			parts = [_part(Vector3(0, 0.6, 0), Vector3(1.8, 1.2, 1.8), Nav.FREE, Nav.SOLID, false, false, C_STEEL)]
-		StructureKind.MG_NEST:
-			if variant == 1:
-				parts = _trench_bay_parts()
-			else:
-				parts = [
-					_part(Vector3(0, 0.43, -1.7), Vector3(3.8, 0.86, 0.8), Nav.LOW, Nav.LOW, true, true, C_SAND),
-					_part(Vector3(-1.7, 0.5, -0.4), Vector3(0.8, 1.0, 2.0), Nav.LOW, Nav.LOW, true, true, C_SAND),
-					_part(Vector3(1.7, 0.5, -0.4), Vector3(0.8, 1.0, 2.0), Nav.LOW, Nav.LOW, true, true, C_SAND),
-				]
-		StructureKind.WATCHTOWER:
-			for x: float in [-1.2, 1.2]:
-				for z: float in [-1.2, 1.2]:
-					parts.append(_part(Vector3(x, 2.1, z), Vector3(0.25, 4.2, 0.25), Nav.SOLID, Nav.LOW, false, false, C_WOOD))
-			parts.append(_part(Vector3(0, 4.1, 0), Vector3(3.0, 0.25, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			parts.append(_part(Vector3(0, 4.7, -1.45), Vector3(3.0, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			# Leave the ladder opening clear so a climber can step onto the platform.
-			for x: float in [-0.95, 0.95]:
-				parts.append(_part(Vector3(x, 4.7, 1.45), Vector3(1.1, 0.95, 0.15), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			parts.append(_part(Vector3(-1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-			parts.append(_part(Vector3(1.45, 4.7, 0), Vector3(0.15, 0.95, 3.0), Nav.FREE, Nav.FREE, false, true, C_WOOD))
-		StructureKind.HMG_NEST:
-			if variant == 1:
-				parts = _trench_bay_parts()
-			else:
-				parts = [
-					_part(Vector3(0, 0.44, -1.85), Vector3(4.2, 0.88, 0.9), Nav.LOW, Nav.LOW, true, true, C_SAND),
-					_part(Vector3(-1.85, 0.55, -0.5), Vector3(0.9, 1.1, 1.9), Nav.LOW, Nav.LOW, true, true, C_SAND),
-					_part(Vector3(1.85, 0.55, -0.5), Vector3(0.9, 1.1, 1.9), Nav.LOW, Nav.LOW, true, true, C_SAND),
-				]
-		StructureKind.MORTAR_PIT:
-			for i in 5:
-				var a := -PI * 0.75 + i * PI * 0.375
-				var c := Vector3(sin(a), 0, -cos(a)) * 2.0
-				parts.append(_part(Vector3(c.x, 0.4, c.z), Vector3(1.7, 0.8, 0.8), Nav.LOW, Nav.LOW, true, true, C_SAND, -a))
-		StructureKind.AT_POST:
-			parts = [
-				_part(Vector3(0, 0.45, -1.5), Vector3(3.6, 0.9, 0.8), Nav.LOW, Nav.LOW, true, true, C_SAND),
-				_part(Vector3(-1.6, 0.45, -0.5), Vector3(0.7, 0.9, 1.4), Nav.LOW, Nav.LOW, true, true, C_SAND),
-			]
-		StructureKind.BUNKER:
-			var wc: Color = C_CONCRETE.darkened(0.22) if team != 1 else Color(0.42, 0.31, 0.2)  # weathered, stained
-			var h := 2.2
-			var t := 0.6
-			var hz := 2.8 - t * 0.5
-			# front wall with a wide firing slit (1.1 m - 1.65 m)
-			parts.append(_part(Vector3(-2.05, h * 0.5, -hz), Vector3(1.5, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(2.05, h * 0.5, -hz), Vector3(1.5, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(0, 0.55, -hz), Vector3(2.6, 1.1, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(0, 1.925, -hz), Vector3(2.6, 0.55, t), Nav.FREE, Nav.FREE, false, true, wc))
-			# side walls with slits
-			for sx: float in [-1.0, 1.0]:
-				parts.append(_part(Vector3(sx * hz, h * 0.5, -1.55), Vector3(t, h, 1.3), Nav.SOLID, Nav.SOLID, true, true, wc))
-				parts.append(_part(Vector3(sx * hz, h * 0.5, 1.55), Vector3(t, h, 1.3), Nav.SOLID, Nav.SOLID, true, true, wc))
-				parts.append(_part(Vector3(sx * hz, 0.55, 0), Vector3(t, 1.1, 1.8), Nav.SOLID, Nav.SOLID, true, true, wc))
-				parts.append(_part(Vector3(sx * hz, 1.925, 0), Vector3(t, 0.55, 1.8), Nav.FREE, Nav.FREE, false, true, wc))
-			# back wall with a door
-			parts.append(_part(Vector3(-1.9, h * 0.5, hz), Vector3(1.8, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(1.9, h * 0.5, hz), Vector3(1.8, h, t), Nav.SOLID, Nav.SOLID, true, true, wc))
-			parts.append(_part(Vector3(0, 2.05, hz), Vector3(2.0, 0.3, t), Nav.FREE, Nav.FREE, false, true, wc))
-			# roof: stops fragments from above
-			parts.append(_part(Vector3(0, h + 0.18, 0), Vector3(5.8, 0.36, 5.8), Nav.FREE, Nav.FREE, false, true, wc.darkened(0.12)))
-		StructureKind.TUNNEL, StructureKind.HELIPAD:
-			parts = []
+	StructureParts.build(self)
 
 
 func nav_parts() -> Array:
 	var out := []
 	var b := Basis(Vector3.UP, yaw)
-	for p in parts:
+	for p: Variant in parts:
 		if p.nav == Nav.FREE and p.veh == Nav.FREE:
 			continue
 		var wc: Vector3 = position + b * p.p
@@ -893,7 +575,7 @@ func _compute_cover_pts() -> void:
 
 func _inside_any_part(wp: Vector3) -> bool:
 	var b := Basis(Vector3.UP, yaw)
-	for p in parts:
+	for p: Variant in parts:
 		if not p.col or p.nav == Nav.FREE:
 			continue
 		var wc: Vector3 = position + b * p.p
@@ -910,7 +592,7 @@ func _make_body() -> void:
 	body.collision_mask = 0
 	body.set_meta("eid", eid)
 	var any := false
-	for p in parts:
+	for p: Variant in parts:
 		if not p.col:
 			continue
 		var cs := CollisionShape3D.new()
@@ -958,19 +640,6 @@ func mount_pos() -> Vector3:
 			return mp
 	return position + b * Vector3(0, 0, -0.5)
 
-
-## A machine-gun bay cut into a trench: just a low wall of bags on the lip in
-## front of the gun (the trench itself is the cover), so the trench stays open.
-func _trench_bay_parts() -> Array:
-	var z := -(TrenchNet.HALF_W + 1.0)
-	return [
-		_part(Vector3(0, 0.15, z), Vector3(2.2, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, C_SAND),
-		_part(Vector3(-0.95, 0.15, z + 0.55), Vector3(0.5, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, C_SAND),
-		_part(Vector3(0.95, 0.15, z + 0.55), Vector3(0.5, 0.3, 0.6), Nav.LOW, Nav.LOW, true, true, C_SAND),
-	]
-
-
-# --- crew-served machine guns -------------------------------------------------------
 
 var _mg := {}  # the gun's moving parts (view only, see WeaponModels.build)
 
@@ -1116,20 +785,22 @@ func mount_pref() -> Array:
 var fire_queue: Array = []  # mortar pit fire mission: [[pos, kind], ...]
 
 
-func queue_fire(pos: Vector3, kind: String, peer: int) -> void:
+func queue_fire(pos: Vector3, kind: String, peer: int, fm: Dictionary = {}) -> void:
 	if skind != StructureKind.MORTAR_PIT or not built:
 		return
 	if gunner == null or gunner.gone or gunner.task != SoldierTask.MAN:
 		world.rules.notify(peer, team, "Nobody is crewing that mortar pit. Move a squad next to it.")
 		return
 	var d := Defs.flat(pos - position).length()
-	if d < 30.0 or d > 160.0:
-		world.rules.notify(peer, team, "Out of mortar range (30-160 m).")
+	if not FireMission.in_range("pit", d):
+		world.rules.notify(peer, team, "Out of mortar range (%d-%d m)." % [int(FireMission.GUNS.pit.min), int(FireMission.GUNS.pit.max)])
 		return
 	fire_queue.clear()
-	for i in 2 if kind == "illum" else 6:
-		fire_queue.append([pos, kind])
+	fire_queue.append_array(FireMission.queue(world.combat.next_mission(), "pit", pos, kind, fm))
 	gunner.say("Fire mission, %s! Rounds out!" % {"smoke": "smoke", "illum": "illum"}.get(kind, "HE"), true)
+	# (a mission goes ahead of whatever the crew were looking for on their own)
+	gunner.mortar_cd = minf(gunner.mortar_cd, world.time)
+	gunner._pit_aim = Vector3.INF
 
 
 func front_dir() -> Vector3:
@@ -1178,7 +849,7 @@ func _trench_changed(old_depth: float) -> void:
 		_update_visual()
 
 
-func take_damage(amount: float, _source = null) -> void:
+func take_damage(amount: float, _source: Variant = null) -> void:
 	if indestructible or gone or not srv:
 		return
 	if skind == StructureKind.FOB and wrecked:
@@ -1329,7 +1000,7 @@ static func _mark_layer(n: Node) -> void:
 		_mark_layer(ch)
 
 
-func smash(_by) -> void:
+func smash(_by: Variant) -> void:
 	if indestructible or not smashable or gone:
 		return
 	world.fx_event([Fx.DEBRIS, position + Vector3(0, 0.8, 0), _main_color(), 8])
@@ -1416,155 +1087,6 @@ func _tone(p: Vector2) -> Color:
 const HOUSE_TRIMS := [Color(0.77, 0.76, 0.7), Color(0.32, 0.23, 0.16), Color(0.23, 0.34, 0.28), Color(0.74, 0.73, 0.67), Color(0.36, 0.38, 0.43)]
 
 
-## A concrete road bridge on piers - deck, kerbed footways, parapet walls,
-## the girders and pier heads under it, abutments into the banks, a lamp at
-## each end - or (variant 1) a harbour quay: a massive concrete wall down to
-## the seabed with bollards, fenders and a ladder.
-func _bridge_model(rng: RandomNumberGenerator) -> void:
-	var W := size.x
-	var L := size.z
-	if variant >= BridgeModels.ARCH:
-		BridgeModels.build(BuildingKit.nodes(model, rng), variant, W, L, rng)
-		return
-	var conc := Color(0.6, 0.58, 0.54)
-	var dark_v := Color(0.42, 0.41, 0.39)
-	if variant == 1:
-		# the quay: a block of concrete from the seabed up, a lip round the top
-		_mk(Res.box(Vector3(W, 3.5, L)), "concrete", Vector3(0, -1.72, 0), Vector3.ZERO, conc)
-		_mk(Res.box(Vector3(W + 0.3, 0.25, L + 0.3)), "concrete", Vector3(0, -0.02, 0), Vector3.ZERO, conc.lightened(0.06))
-		_mk(Res.box(Vector3(W - 1.2, 0.02, L - 1.2)), "concrete_floor", Vector3(0, 0.115, 0), Vector3.ZERO, Color(0.5, 0.49, 0.46), false)
-		for sx: float in [-1.0, 1.0]:
-			var n := int(L / 5.0)
-			for i in n:
-				var z := -L * 0.5 + (i + 0.5) * L / n
-				# bollards on the edge, tyre fenders on the wall
-				_mk(Res.cyl(0.16, 0.2, 0.42, 10), "metal_dark", Vector3(sx * (W * 0.5 - 0.45), 0.31, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
-				_mk(Res.cyl(0.22, 0.22, 0.06, 10), "metal_dark", Vector3(sx * (W * 0.5 - 0.45), 0.53, z), Vector3.ZERO, Color(0.12, 0.12, 0.12))
-				var ty := Res.mi(model, Res.torus(0.18, 0.42), Res.mat(Color(0.05, 0.05, 0.05)), Vector3(sx * (W * 0.5 + 0.22), -0.55, z + 1.2), Vector3(0, 0, PI * 0.5), false)
-				ty.scale = Vector3(1.0, 1.0, 1.0)
-		# a ladder down the far end, a lamp and a mooring post at the head
-		for i in 9:
-			_mk(Res.box(Vector3(0.5, 0.04, 0.05)), "metal", Vector3(0, -0.2 - i * 0.32, -L * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
-		for sx: float in [-0.28, 0.28]:
-			_mk(Res.box(Vector3(0.05, 3.0, 0.05)), "metal", Vector3(sx, -1.4, -L * 0.5 - 0.06), Vector3.ZERO, Color(0.3, 0.3, 0.3), false)
-		_lamp(Vector3(W * 0.5 - 0.6, 0.1, L * 0.5 - 2.0))
-		return
-	# the deck: a thick slab, asphalt down the middle between kerbed footways
-	_mk(Res.box(Vector3(W, 0.55, L)), "concrete", Vector3(0, -0.25, 0), Vector3.ZERO, conc)
-	_mk(Res.box(Vector3(W - 2.0, 0.02, L)), "asphalt", Vector3(0, 0.035, 0), Vector3.ZERO, null, false)
-	for sx: float in [-1.0, 1.0]:
-		_mk(Res.box(Vector3(0.62, 0.16, L)), "concrete", Vector3(sx * (W * 0.5 - 0.67), 0.08, 0), Vector3.ZERO, conc.lightened(0.05), false)
-		# parapet wall with its coping, drain holes along the foot
-		_mk(Res.box(Vector3(0.36, 0.9, L - 1.0)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.45, 0), Vector3.ZERO, conc)
-		BuildingWalls.coping(BuildingKit.nodes(model, rng).at_point(Vector3(sx * (W * 0.5 - 0.18), 0, 0), Vector3(0, PI * 0.5, 0)), L - 0.96, 0.36, 0.9, "concrete", conc.lightened(0.04))
-		# the girder under the edge, stained by the weather
-		_mk(Res.box(Vector3(0.5, 0.75, L)), "concrete", Vector3(sx * (W * 0.5 - 0.9), -0.88, 0), Vector3.ZERO, dark_v)
-		# a white line along the edge of the carriageway
-		_mk(Res.box(Vector3(0.12, 0.01, L)), "road_paint", Vector3(sx * (W * 0.5 - 1.15), 0.048, 0), Vector3.ZERO, Color(0.8, 0.79, 0.74), false)
-	# the piers: a wall of concrete under the deck, a cutwater upstream and down
-	var spans := maxi(2, int(round(L / 9.0)))
-	for i in range(1, spans):
-		var z := -L * 0.5 + i * L / spans
-		_mk(Res.box(Vector3(W * 0.82, 2.6, 1.1)), "concrete", Vector3(0, -2.0, z), Vector3.ZERO, dark_v)
-		_mk(Res.box(Vector3(W * 0.9, 0.35, 1.4)), "concrete", Vector3(0, -0.68, z), Vector3.ZERO, conc)
-		for sx: float in [-1.0, 1.0]:
-			_mk(Res.cyl(0.55, 0.55, 2.6, 8), "concrete", Vector3(sx * W * 0.41, -2.0, z), Vector3.ZERO, dark_v)
-	# the abutments, into the banks at either end
-	for sz: float in [-1.0, 1.0]:
-		_mk(Res.box(Vector3(W - 2.0, 0.008, 0.06)), "metal_dark", Vector3(0, 0.048, sz * (L * 0.5 - 0.4)), Vector3.ZERO, null, false)
-		_mk(Res.box(Vector3(W + 0.8, 1.6, 1.4)), "concrete", Vector3(0, -0.85, sz * (L * 0.5 - 0.6)), Vector3.ZERO, dark_v)
-		for sx: float in [-1.0, 1.0]:
-			_mk(Res.box(Vector3(0.5, 1.1, 0.5)), "concrete", Vector3(sx * (W * 0.5 - 0.18), 0.55, sz * (L * 0.5 - 0.25)), Vector3.ZERO, conc.lightened(0.04))
-	_lamp(Vector3(W * 0.5 - 0.2, 0.95, L * 0.5 - 1.2))
-	_lamp(Vector3(-(W * 0.5 - 0.2), 0.95, -(L * 0.5 - 1.2)))
-
-
-## (view) A bridge that isn't whole: built as if it were, then cut. Brought
-## down, its middle (BridgeModels.GAP of its length either side of the
-## centre) is gone, and the spans that held it lie broken in the river, their
-## ends still on the stubs they fell from. Going up, it's out from the near
-## bank (-z) as far as the work has got. A member that runs the bridge's
-## way (a deck slab, a girder, a truss's chord, a cable, a stretch of
-## railing) is cut where the gap is and what's left of it kept, each piece its
-## own, drawn in to fit; a short one is kept or not by where it stands.
-func _bridge_ruin(rng: RandomNumberGenerator) -> void:
-	var L := size.z
-	var W := size.x
-	var lo: float
-	var hi: float
-	if not built:
-		lo = -L * 0.5 + 2.0 + clampf(progress, 0.0, 1.0) * (L - 2.0)
-		hi = INF
-	else:
-		lo = -L * BridgeModels.GAP
-		hi = L * BridgeModels.GAP
-	for c in model.get_children():
-		var n3 := c as Node3D
-		if n3 == null:
-			continue
-		var mi := c as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			# (a lamp and its light: kept or not by where it stands)
-			if n3.position.z > lo and n3.position.z < hi:
-				model.remove_child(n3)
-				n3.queue_free()
-			continue
-		var bb: AABB = mi.transform * mi.mesh.get_aabb()
-		var z0 := bb.position.z
-		var z1 := bb.end.z
-		if z1 <= lo or z0 >= hi:
-			continue
-		if z1 - z0 < 3.0:
-			var zc := (z0 + z1) * 0.5
-			if zc > lo and zc < hi:
-				model.remove_child(mi)
-				mi.queue_free()
-			continue
-		# the long member: drawn in to what's left of it each side
-		var right: MeshInstance3D = null
-		if z1 > hi + 0.3:
-			right = mi.duplicate() as MeshInstance3D
-			model.add_child(right)
-			var k := (z1 - hi) / (z1 - z0)
-			right.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, hi - z0 * k)) * mi.transform
-			var tint: Variant = Mats.get_inst(mi, &"tint")
-			if tint != null:
-				Mats.set_inst(right, &"tint", tint)
-		if z0 < lo - 0.3:
-			var k := (lo - z0) / (z1 - z0)
-			mi.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, z0 * (1.0 - k))) * mi.transform
-		else:
-			model.remove_child(mi)
-			mi.queue_free()
-	if not built:
-		return
-	# the fallen spans: a slab broken off each stub, its end still up on the
-	# stub and the rest down in the river, and the wreckage between
-	var col := BridgeModels.color_of(variant)
-	var kind := "wood" if variant in [BridgeModels.TIMBER, BridgeModels.PONTOON, BridgeModels.SUSPENSION] else ("metal_dark" if variant in [BridgeModels.TRUSS, BridgeModels.BAILEY, BridgeModels.FOOT] else "concrete")
-	var thick := 0.25 if BridgeModels.is_foot(variant) else 0.5
-	var drop := 2.2
-	for sz: float in [-1.0, 1.0]:
-		var span := hi * rng.randf_range(0.75, 0.95)
-		var pitch: float = -atan2(drop, span) * sz
-		var roll := rng.randf_range(-0.12, 0.12)
-		_mk(Res.box(Vector3(W * rng.randf_range(0.8, 0.95), thick, span)), kind, Vector3(rng.randf_range(-0.3, 0.3), -drop * 0.5 - thick * 0.5, sz * (hi - span * 0.5 + 0.3)), Vector3(pitch, 0, roll), col.darkened(0.08))
-	for i in rng.randi_range(3, 5):
-		var at := Vector3(rng.randf_range(-0.4, 0.4) * W, -LEVEL_UNDER, rng.randf_range(-0.8, 0.8) * hi)
-		var e := Vector3(rng.randf_range(0.6, 1.8), rng.randf_range(0.3, 0.7), rng.randf_range(0.6, 2.2))
-		_mk(Res.box(e), kind, at, Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)), col.darkened(rng.randf_range(0.05, 0.25)))
-
-
-## (a fallen bridge's wreckage) How far under the deck it lies: in the river
-## (whose surface is half a metre down), only its tops showing.
-const LEVEL_UNDER := 1.0
-
-
-func _lamp(p: Vector3) -> void:
-	BuildingFittings.lamp(BuildingKit.nodes(model), p, Vector3(-signf(p.x), 0, 0), 4.6)
-
-
-## Where the doors hang in a doorway wall (local z: just inside its outer face).
 const DOOR_Z := 0.08
 
 
@@ -1610,7 +1132,7 @@ func door_blocks(p: Vector3, dir: Vector3) -> bool:
 
 
 func _swing_leaves(kicked: bool) -> void:
-	for lf in _door_leaves:
+	for lf: Variant in _door_leaves:
 		var pv: Node3D = lf[0]
 		if not is_instance_valid(pv):
 			continue
@@ -1802,282 +1324,6 @@ func _level_debris() -> void:
 		d.transform = model.transform.affine_inverse()
 
 
-## A helicopter doesn't come down in one piece. Her blades shatter as they
-## strike the ground: stubs at the hub, others snapped part way and bent down,
-## some flung clear (they lie in the grass with the rest: _ruin). The tail rotor
-## is usually gone. Upright after a heavy landing, her undercarriage has folded
-## under her and she sits on her belly. Her fire takes hold in the engines,
-## just under and behind the rotor head. Returns how many blades were flung.
-func _break_up(wk: VehicleModels, rng: RandomNumberGenerator) -> int:
-	wk.rotor.rotation = Vector3(rng.randf_range(-0.16, 0.16), rng.randf_range(0.0, TAU), rng.randf_range(-0.16, 0.16))
-	var holders: Array[Node3D] = [wk.blades]
-	for xr: Node3D in wk.rotors:
-		xr.rotation.y = rng.randf_range(0.0, TAU)
-		var b := xr.get_node_or_null("Blades") as Node3D
-		if b:
-			holders.append(b)
-	# Rolled onto her side, the turning blades beat themselves to pieces on the
-	# ground: only stubs are left. Upright, they droop and sag to the ground.
-	var rolled := absf(tilt.y) > 0.6
-	var lost := 0
-	for holder in holders:
-		if holder == null:
-			continue
-		for c in holder.get_children():
-			var blade := c as Node3D
-			if blade == null or blade is MeshInstance3D:
-				continue
-			var fate := rng.randf()
-			if fate < (0.55 if rolled else 0.25):
-				blade.scale = Vector3(1, 1, rng.randf_range(0.1, 0.25))  # a stub at the hub
-			elif fate < (0.55 if rolled else 0.8):
-				# snapped part way along and bent down where it struck
-				blade.scale = Vector3(1, 1, rng.randf_range(0.4, 0.75))
-				blade.rotate_object_local(Vector3.RIGHT, rng.randf_range(0.35, 0.8))  # (+ about X tips the span down)
-				blade.rotate_object_local(Vector3.BACK, rng.randf_range(-0.35, 0.35))
-			else:
-				blade.visible = false  # flung clear
-				lost += 1
-	if wk.tail_rotor and rng.randf() < 0.7:
-		wk.tail_rotor.visible = false
-		lost += 1
-	if not rolled:
-		wk.root.position.y -= clampf(size.y * 0.22, 0.35, 0.9)
-	var hub := Transform3D.IDENTITY
-	var n: Node3D = wk.rotor
-	while n != null and n != wk.root:
-		hub = n.transform * hub
-		n = n.get_parent() as Node3D
-	_burn_source = wk.root.transform * (hub.origin + Vector3(0, -0.7, 0.9))
-	return lost
-
-
-## A vehicle burnt out: built in its own paint, with the fire's burn laid
-## over it, spreading from where the fire took hold over the half minute it
-## burns (VehicleModels.scorch_finish): char, heat-greyed steel, rust down the
-## sides, ash on top, blistered paint where the fire stopped. The tyres burn
-## away and a wheeled hull sits down on its rims. The ground under it is
-## scorched black, and pieces torn off it lie round it (more for a helicopter,
-## with `blades` lengths of rotor blade among them).
-func _ruin(wk: VehicleModels, rng: RandomNumberGenerator, blades := 0) -> void:
-	var mk := vk if vk != "" else ("tank" if variant % 2 == 0 else "old_tank")  # (as _build_model's)
-	var tracked := Defs.VEHICLES.has(mk) and bool(Defs.VEHICLES[mk].get("tracked", false))
-	if not tracked and not _heli_wreck() and not wk.wheels.is_empty():
-		var axle := 0.0
-		for w: Node3D in wk.wheels:
-			axle += _in_root(wk, w).origin.y
-		axle /= float(wk.wheels.size())
-		# (the rim is about half the tyre: the hull drops by the rest, unevenly)
-		wk.root.position.y -= clampf(axle * 0.42, 0.0, 0.6)
-		wk.root.rotation.x += rng.randf_range(-0.035, 0.035)
-		wk.root.rotation.z += rng.randf_range(-0.04, 0.04)
-	if not wreck_finish.is_empty():
-		if not _burn_source.is_finite() and not _wreck_engine_deck.is_finite():
-			_burn_source = wk.root.transform * Vector3(rng.randf_range(-0.08, 0.08) * size.x, size.y * 0.65, rng.randf_range(-0.12, 0.12) * size.z)
-		# A vehicle that brews up burns out end to end: the burn reaches the
-		# hull's farthest corner from where the fire started, whichever end that is.
-		var from := _burn_source if _burn_source.is_finite() else _wreck_engine_deck
-		var ends_v: Array[Vector3] = []
-		for cx: float in [-0.5, 0.5]:
-			for cy: float in [0.0, 1.0]:
-				for cz: float in [-0.5, 0.5]:
-					ends_v.append(Vector3(cx * size.x, cy * size.y, cz * size.z))
-		if wk.gun_tip:
-			ends_v.append(wk.root.transform * _in_root(wk, wk.gun_tip).origin)  # (and out along the gun: its paint burns off too)
-		var far := 0.0
-		for e in ends_v:
-			far = maxf(far, ((e - from) * Vector3(1.0, 0.74, 1.0)).length())
-		_wreck_reach = clampf(far * 1.12 / 2.56, 1.0, 4.5)
-		_wreck_soot = wk.scorch_finish()
-	var debris := Node3D.new()
-	debris.name = "Debris"
-	model.add_child(debris)
-	if world.fx and world.fx.vfx and world.fx.vfx.scorch_tex:
-		# the ground it burnt on, black and ashen a few metres out all round
-		# it (a scorch's black heart is about half its size): two laid one
-		# over the other, the blacker the nearer the hull
-		for grow: float in [1.8, 1.3]:
-			var burnt_ground := Decal.new()
-			burnt_ground.texture_albedo = world.fx.vfx.scorch_tex
-			burnt_ground.cull_mask = Res.GROUND_DECAL_LAYER
-			burnt_ground.size = Vector3(size.x * grow + 9.0 * (grow - 0.8), 4.0, size.z * grow + 9.0 * (grow - 0.8))
-			burnt_ground.upper_fade = 0.3
-			burnt_ground.lower_fade = 0.3
-			burnt_ground.rotation.y = rng.randf_range(-0.25, 0.25) + (PI if rng.randf() < 0.5 else 0.0)
-			burnt_ground.modulate = Color(1, 1, 1, 0.95)
-			debris.add_child(burnt_ground)
-	var spread := maxf(3.5, size.z * 0.65)
-	var turn := Basis(Vector3.UP, rotation.y)
-	if world.atmo and world.atmo.grass:
-		# and the grass round it burnt flat, all along it
-		var along := turn * Vector3(0, 0, size.z * 0.3)
-		for end: float in [-1.0, 0.0, 1.0]:
-			world.atmo.grass.scar(position + along * end, size.x * 0.5 + 4.5, 1.5)
-	for i in clampi(int(size.z * 0.6), 3, 8) + blades:
-		# lengths of broken blade, and torn, crumpled bits of skin and kit
-		# half sunk into the ground (one end up where they dug in)
-		var piece_of_blade := i < blades
-		var s := Vector3(rng.randf_range(0.28, 0.42), 0.05, rng.randf_range(0.8, 2.4)) if piece_of_blade \
-			else Vector3(rng.randf_range(0.25, 0.8), rng.randf_range(0.04, 0.2), rng.randf_range(0.25, 0.9))
-		var a := rng.randf() * TAU
-		var at := Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(size.x * 0.8, spread)
-		at.y = world.ground_y(position + turn * at) - position.y - s.y * 0.2
-		var mi := MeshInstance3D.new()
-		mi.mesh = Res.box(s)
-		mi.position = at
-		mi.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.45, 0.45))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		debris.add_child(mi)
-		Mats.apply(mi, "burnt_debris", Color(1, 1, 1))
-	_level_debris()
-
-
-## `n`'s place in the model, as a transform in `wk.root`'s space.
-static func _in_root(wk: VehicleModels, n: Node3D) -> Transform3D:
-	var xf := n.transform
-	var up := n.get_parent() as Node3D
-	while up != null and up != wk.root:
-		xf = up.transform * xf
-		up = up.get_parent() as Node3D
-	return xf
-
-
-## The box round everything drawn under `n`, in its own space.
-static func _bounds_in(n: Node3D, orientation := Basis.IDENTITY) -> AABB:
-	var box := AABB()
-	var first := true
-	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or mi.has_meta(&"shadow_proxy"):
-			continue
-		var xf := mi.transform
-		var up := mi.get_parent() as Node3D
-		while up != null and up != n:
-			xf = up.transform * xf
-			up = up.get_parent() as Node3D
-		xf = Transform3D(orientation, Vector3.ZERO) * xf
-		# Models batch many pieces into one mesh. Its box still contains empty
-		# corners, so ground contact must use its vertices, not its box corners.
-		for vertex: Vector3 in _corners_of(mi.mesh):
-			var point := xf * vertex
-			box = AABB(point, Vector3.ZERO) if first else box.expand(point)
-			first = false
-	return box
-
-
-## Every distinct corner of `mesh`'s surfaces, read back from the renderer
-## once and kept with the mesh: a read-back waits on the render thread (on the
-## MacBook up to a frame each), and a blown turret's dozen meshes are shared
-## by every hulk with its look.
-static func _corners_of(mesh: Mesh) -> PackedVector3Array:
-	if mesh.has_meta(&"corners"):
-		return mesh.get_meta(&"corners")
-	var seen := {}
-	for surface in mesh.get_surface_count():
-		var vertices: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-		for vertex: Vector3 in vertices:
-			seen[vertex] = true
-	var out := PackedVector3Array(seen.keys())
-	mesh.set_meta(&"corners", out)
-	return out
-
-
-## Her ammunition went up: the blast lifted the turret clean off its ring and
-## threw it down a few metres away, upside down, on its side or dug in nose
-## first, its gun bent. Where it sat there's a black hole in the hull roof.
-## It was burning when it went, so the burn reaches it where it fell.
-func _blow_turret(wk: VehicleModels, rng: RandomNumberGenerator) -> void:
-	var t := wk.turret
-	var debris := model.get_node_or_null("Debris") as Node3D
-	if t == null or debris == null:
-		return
-	# Thin radio whips snap in the cook-off; they cannot prop up inverted armour.
-	for whip: Node3D in wk.antennas:
-		if t.is_ancestor_of(whip):
-			whip.scale.y *= 0.12
-			whip.rotation.x += 0.55
-	var seat := _in_root(wk, t)
-	var box := _bounds_in(t)
-	var aim := seat.basis.inverse() * (_in_root(wk, wk.gun_tip).origin - seat.origin) if wk.gun_tip else Vector3.ZERO  # (the gun, in the turret's own space)
-	# the ring it sat on, gaping and black
-	var ring := clampf(minf(box.size.x, box.size.z) * 0.34, 0.45, 1.15)
-	var hole := MeshInstance3D.new()
-	hole.mesh = Res.cyl(ring, ring, 0.1, 20)
-	hole.position = seat.origin + Vector3(0, 0.02, 0)
-	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	wk.root.add_child(hole)
-	Mats.apply(hole, "burnt", Color(0.12, 0.11, 0.1))
-	if wk.gun_mount:
-		wk.gun_mount.rotation.x = rng.randf_range(-0.45, 0.25)  # (bent up or down where it hit)
-		if t.is_ancestor_of(wk.gun_mount):
-			# the barrel snapped where it struck the ground, the stump bent further
-			wk.gun_mount.scale.z *= rng.randf_range(0.35, 0.65)
-			wk.gun_mount.rotation.z += rng.randf_range(-0.2, 0.2)
-	# the light fittings on it (sights, boxes, the machine gun, the hatches) are
-	# blown off it in the blast: what's left is the bare, buckled casting
-	for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh and mi.mesh.get_aabb().size.length() < 0.6 and rng.randf() < 0.6:
-			mi.visible = false
-	t.get_parent().remove_child(t)
-	debris.add_child(t)
-	# thrown off to one side, a little ahead or behind
-	var side := -1.0 if rng.randf() < 0.5 else 1.0
-	var gap := rng.randf_range(0.8, 2.8)
-	var spot := Vector3(0.0, 0.0, rng.randf_range(-0.35, 0.25) * size.z)
-	var fate := rng.randf()
-	var tilt_at := Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, PI + rng.randf_range(-0.18, 0.18))  # upside down
-	if fate >= 0.8:
-		tilt_at = Vector3(rng.randf_range(0.3, 0.55), tilt_at.y, rng.randf_range(-0.3, 0.3))  # dug in, nose first
-	elif fate >= 0.45:
-		tilt_at = Vector3(rng.randf_range(-0.2, 0.2), tilt_at.y, side * rng.randf_range(1.15, 1.45))  # on its side
-	var b := Basis.from_euler(tilt_at)
-	if (b * aim).x * side < -1.0:
-		# (its gun points away from the hull, not back across it)
-		tilt_at.y += PI
-		b = Basis.from_euler(tilt_at)
-	# Orient the visible geometry before combining its bounds. Rotating the one large
-	# turret box includes empty corners below the gun and leaves it floating.
-	var resting_box := _bounds_in(t, b)
-	var lo := resting_box.position.y
-	var inner := resting_box.position.x if side > 0.0 else -resting_box.end.x
-	spot.x = side * (size.x * 0.5 + gap - inner)
-	var turn := Basis(Vector3.UP, rotation.y)
-	spot.y = world.ground_y(position + turn * spot) - position.y - lo - 0.18  # (bedded into the ground a little)
-	t.transform = Transform3D(b, spot)
-	_loose_turret = t
-	_turret_seat = debris.transform.affine_inverse() * wk.root.transform * seat
-	_turret_rest = t.transform
-	# the burn reaches it where it lies
-	var from := _burn_source if _burn_source.is_finite() else _wreck_engine_deck
-	if from.is_finite() and _wreck_soot:
-		var lie := (debris.transform * t.transform).origin  # (in the model's space, as `from` is)
-		var reach := ((lie - from) * Vector3(1.0, 0.74, 1.0)).length() + box.size.length() * 0.5
-		_wreck_reach = maxf(_wreck_reach, clampf(reach * 1.12 / 2.56, 1.0, 4.5))
-	if _wreck_soot:
-		# The ammunition went up inside it: it comes down burnt through, not in
-		# its paint. It takes a burn of its own, the whole of it charred at once.
-		_turret_soot = _wreck_soot.duplicate() as ShaderMaterial
-		for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
-			if not mi is VehicleModels.ImpactPlate:
-				mi.material_overlay = _turret_soot
-		if t is MeshInstance3D and not t is VehicleModels.ImpactPlate:
-			(t as MeshInstance3D).material_overlay = _turret_soot
-
-	_update_turret_pose()
-
-
-# --- a wreck shot apart, and recycled --------------------------------------------
-#
-# A hulk that's still being hit doesn't just soak it up: a heavy blow tears the
-# turret off its ring if it was still on, snaps the aerials and throws wheels
-# and road wheels clear (battered); more, and the hull itself is caved in and
-# sits down lower, the gun bent, the rest of the running gear strewn about
-# (gutted); and the blow after that blows what's left apart. Each step comes
-# from the hit points it has left, on the host, and goes to the players as two
-# props (batter, batter_t); the model takes each step from the wreck's own seed,
-# so every player, a late joiner and a replay break it up the same way.
-
-
-## (server) Hit and still standing: worse than it was?
 func _batter_hit() -> void:
 	var stage := 2 if hp < max_hp * 0.35 else (1 if hp < max_hp * 0.7 else 0)
 	if stage <= batter:
@@ -2118,7 +1364,7 @@ func _batter_view(_animate: bool) -> void:
 			if wk.turret and not is_instance_valid(_loose_turret) and debris and wk.turret.is_inside_tree():
 				# (thrown now, not when she was knocked out: _update_turret_pose)
 				_turret_t0 = batter_t
-				_blow_turret(wk, rng)
+				WreckModel.blow_turret(self, wk, rng)
 			for whip: Node3D in wk.antennas:
 				if is_instance_valid(whip):
 					whip.scale.y *= 0.15
@@ -2136,25 +1382,11 @@ func _batter_view(_animate: bool) -> void:
 				var wheel := w as Node3D
 				if wheel == null or not is_instance_valid(wheel) or wheel.get_parent() == debris or rng.randf() > share:
 					continue
-				_throw_clear(wk, wheel, debris, rng)
+				WreckModel.throw_clear(self, wk, wheel, debris, rng)
 	if _wreck_soot and not wreck_finish.is_empty():
 		_update_wreck_soot()  # (the burn reaches what was thrown, where it lies)
 
 
-## (view) A part torn off the hull lands a few metres off, on its side.
-func _throw_clear(wk: VehicleModels, part: Node3D, debris: Node3D, rng: RandomNumberGenerator) -> void:
-	var at := model.transform * wk.root.transform * _in_root(wk, part)  # (the debris lies in the wreck's own space)
-	var out := Vector3(at.origin.x, 0.0, at.origin.z)
-	out = out.normalized() if out.length() > 0.2 else Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0)).normalized()
-	var spot := at.origin + out * rng.randf_range(1.2, 4.0)
-	spot.y = world.ground_y(to_global(spot)) - global_position.y + 0.15
-	part.get_parent().remove_child(part)
-	debris.add_child(part)
-	part.transform = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, PI * 0.5 + rng.randf_range(-0.25, 0.25))), spot)
-
-
-## (view) A wreck being recycled settles into the ground over Leftovers.SINK_S
-## seconds, slowly and then faster, from when it began (recycle_t) alone.
 func _sink_view() -> void:
 	if model == null or recycle_t < 0.0:
 		return
@@ -2268,7 +1500,7 @@ func _destroyed(quiet := false) -> void:
 			world.rules.on_fob_changed(team)
 			return
 		StructureKind.TUNNEL:
-			for s in inside:
+			for s: Variant in inside:
 				if is_instance_valid(s) and not s.gone:
 					s.unhide(position + Vector3(world.rng.randf_range(-2, 2), 0, world.rng.randf_range(-2, 2)))
 			inside.clear()
@@ -2492,11 +1724,11 @@ func _ford_check() -> void:
 	var hx := size.x * 0.5
 	var hz := size.z * 0.5
 	var r := Vector2(hx, hz).length() + 1.0
-	var H := TerrainMap.H
+	var map_h := TerrainMap.H
 	var n := TerrainMap.N
-	for z in range(maxi(0, floori(position.z - r + H)), mini(n - 1, floori(position.z + r + H)) + 1):
-		for x in range(maxi(0, floori(position.x - r + H)), mini(n - 1, floori(position.x + r + H)) + 1):
-			var d := Vector2(x - H + 0.5 - position.x, z - H + 0.5 - position.z)
+	for z in range(maxi(0, floori(position.z - r + map_h)), mini(n - 1, floori(position.z + r + map_h)) + 1):
+		for x in range(maxi(0, floori(position.x - r + map_h)), mini(n - 1, floori(position.x + r + map_h)) + 1):
+			var d := Vector2(x - map_h + 0.5 - position.x, z - map_h + 0.5 - position.z)
 			if absf(d.dot(ax)) > hx or absf(d.dot(az)) > hz:
 				continue
 			var i := z * n + x
@@ -2509,70 +1741,6 @@ func _ford_check() -> void:
 	world.stat("ford_paved")
 
 
-## (view) The ford's stones: blocks of quarry stone packed across the bed and
-## up the aprons, their tops graded level just under the water, a ragged
-## edge of bigger ones up- and downstream holding the rest in place.
-func _ford_model(rng: RandomNumberGenerator) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = Res.box(Vector3.ONE)
-	var xfs: Array[Transform3D] = []
-	var cols: Array[Color] = []
-	var hx := size.x * 0.5
-	var hz := size.z * 0.5
-	var top := WaterMap.LEVEL - 0.12  # (graded just under the surface)
-	var b := Basis(Vector3.UP, yaw)
-	var z := -hz
-	while z <= hz:
-		var x := -hx
-		while x <= hx:
-			var edge := absf(x) > hx - 0.9
-			var s := rng.randf_range(0.45, 0.75) * (1.35 if edge else 1.0)
-			var lp := Vector3(x + rng.randf_range(-0.12, 0.12), 0.0, z + rng.randf_range(-0.12, 0.12))
-			var wp := position + b * lp
-			var gy: float = world.ground_y(wp) if world != null else position.y
-			# (on the bed a stone's top is the graded level; up the bank, it
-			# sits on the ground)
-			var cy := maxf(gy, minf(top, gy + s)) - s * 0.5 + (0.1 if edge else 0.0)
-			var orient := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))).scaled(Vector3(s, s * 0.7, s * rng.randf_range(0.8, 1.2)))
-			xfs.append(Transform3D(orient, Vector3(lp.x, cy - position.y, lp.z)))
-			var g := rng.randf_range(0.28, 0.5)
-			cols.append(Color(g, g * rng.randf_range(0.93, 1.0), g * rng.randf_range(0.85, 0.97)))
-			x += 0.55
-		z += 0.55
-	mm.instance_count = xfs.size()
-	for i in xfs.size():
-		mm.set_instance_transform(i, xfs[i])
-		mm.set_instance_color(i, cols[i])
-	mm.custom_aabb = Structure.bounds_of(mm.mesh, xfs)
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
-	mi.material_override = mat
-	# (stone under a few inches of water: lost in the river's own colour from
-	# a few hundred metres, and casting nothing worth a shadow)
-	mi.visibility_range_end = 300.0
-	mi.visibility_range_end_margin = 30.0
-	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	model.add_child(mi)
-
-
-# --- bridges: brought down, mended, thrown across -------------------------------------
-#
-# A bridge that takes enough shells or bombs drops its middle spans into the
-# river: a stub is left out from each bank, and the crossing is gone until
-# engineers mend it, working from the banks (any side's engineers: a bridge
-# is nobody's). A side's engineers can also throw a field bridge across a
-# river (Defs "field_bridge"), launched from one bank until it reaches the
-# other. What a man or a vehicle can cross is the deck on the water map
-# (WaterMap.deck), which every peer lays or lifts for itself as the bridge's
-# state comes to it (_sync_deck).
-
-## Less than this in one hit (a rifle round, a grenade) only chips the stone.
 const BRIDGE_SCRATCH := 25.0
 ## The bridge's stage as its deck and model show it: 0 standing, 1 down (its
 ## middle in the river), 2 not across yet; -1 before it's spawned.
@@ -3124,7 +2292,7 @@ func town_rate() -> float:
 
 func _count_houses() -> void:
 	var n := 0
-	for st in world.structures_near(zone_c, zone_r):
+	for st: Variant in world.structures_near(zone_c, zone_r):
 		if st.skind == StructureKind.ROOF and Defs.flat(st.position - zone_c).length() <= zone_r:
 			n += 1
 	if houses0 < 0:
@@ -3160,11 +2328,11 @@ func queue_research(peer: int, item: String) -> void:
 	var def: Dictionary = Defs.UPGRADES[item]
 	if not team in def.teams or world.rules.has_upgrade(team, item) or queue.size() >= 4:
 		return
-	for rq in Defs.requires_of(item):
+	for rq: Variant in Defs.requires_of(item):
 		if not world.rules.has_upgrade(team, String(rq)):
 			world.rules.notify(peer, team, "%s needs %s first." % [def.name, Defs.item_name(String(rq))])
 			return
-	for q in queue:
+	for q: Variant in queue:
 		if q.item == item:
 			return
 	if not world.rules.spend(team, position, def.cost):
@@ -3186,7 +2354,7 @@ func cancel_last(_peer: int) -> void:
 
 func _queue_changed() -> void:
 	queue_items = []
-	for q in queue:
+	for q: Variant in queue:
 		queue_items.append(q.item)
 	net_dirty = true
 	world.push_props(self, {"queue": queue_items})
@@ -3223,14 +2391,14 @@ func _prod_tick(dt: float) -> void:
 	# (ordered by someone who has since left: whoever took over their forces
 	# gets it, and it goes back to them if they rejoin)
 	var by := int(q.owner)
-	var owner_id := world.acting_owner(by, team)
+	var owner_id := world.players.acting_owner(by, team)
 	world.battle.fielded(owner_id, team, String(q.item))
 	if skind == StructureKind.RESEARCH:
 		world.rules.apply_upgrade(team, String(q.item))
 		return
 	var dest := rally if rally != Vector3.INF else exit_pos() + front_dir() * 8.0
 	if Defs.SQUADS.has(q.item):
-		world.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
+		world.players.hold_for(by, world.rules.spawn_squad(String(q.item), team, owner_id, exit_pos(), dest))
 	else:
 		var heli: bool = Defs.VEHICLES.has(q.item) and Defs.VEHICLES[q.item].get("air", false)
 		var spawn_at: Vector3 = position if heli else world.nav.nearest_walkable(exit_pos() + front_dir() * 2.0, true)
@@ -3240,7 +2408,7 @@ func _prod_tick(dt: float) -> void:
 			if spawn_at == Vector3.INF:
 				spawn_at = position + front_dir() * (size.z * 0.5 + 16.0)
 			dest = rally if rally != Vector3.INF else spawn_at + front_dir() * 14.0
-		var v = world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
+		var v := world.spawn("vehicle", {"vkind": q.item, "team": team, "owner": owner_id, "pos": spawn_at, "yaw": yaw})
 		if heli:
 			v.heli_home = self
 			if not v.vdef.get("supply", false):
@@ -3250,7 +2418,7 @@ func _prod_tick(dt: float) -> void:
 		else:
 			v.embark_new_squad()
 			v.order_move(dest)
-		world.hold_for(by, v)
+		world.players.hold_for(by, v)
 	world.send_msg(team, "info", "%s ready." % Defs.item_name(String(q.item)), null)
 
 
@@ -3259,7 +2427,7 @@ func _tent_tick() -> void:
 		return
 	_tick_t = 1.0
 	var keep := []
-	for b in bearers:
+	for b: Variant in bearers:
 		if is_instance_valid(b) and not b.gone and b.life != Soldier.Life.DEAD and b.team == team:
 			keep.append(b)
 	bearers = keep
@@ -3271,16 +2439,16 @@ func _tent_tick() -> void:
 			s.home = self
 			bearers.append(s)
 	var idle := []
-	for b in bearers:
+	for b: Variant in bearers:
 		if b.life == Soldier.Life.ALIVE and b.task == "":
 			idle.append(b)
 	if idle.size() >= 2 or (idle.size() == 1 and bearers.size() == 1):
 		var cas: Soldier = world.rules.find_casualty(team, position, 120.0)
 		if cas:
 			var partner: Soldier = idle[1] if idle.size() > 1 else null
-			idle[0].start_stretcher(cas, partner, self, true)
+			SoldierCasualtyCare.start_stretcher(idle[0], cas, partner, self, true)
 			if partner:
-				partner.start_stretcher(cas, idle[0], self, false)
+				SoldierCasualtyCare.start_stretcher(partner, cas, idle[0], self, false)
 			cas.stretcher_claimed = true
 
 
@@ -3316,7 +2484,7 @@ func _mine_tick() -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.2
-	for u in world.units_near(position, 2.6):
+	for u: Variant in world.units_near(position, 2.6):
 		if u.team == team or u.team < 0:
 			continue
 		if u is Soldier and u.life != Soldier.Life.ALIVE:
@@ -3378,10 +2546,10 @@ func write_state(b: StreamPeerBuffer) -> void:
 	b.put_8(team)
 	b.put_u8(int(clampf(cap_prog, 0.0, 100.0)))
 	b.put_8(cap_team)
-	var private: bool = world.writing_view >= 0 and world.writing_view != team and team >= 0
+	var private: bool = world.replication.writing_view >= 0 and world.replication.writing_view != team and team >= 0
 	b.put_u16(0 if private else int(clampf(supply, 0.0, 65535.0)))
 	# (64: rigged to blow by the side this goes to, and only that side)
-	var rigged: bool = armed and fuse_t < 0.0 and (world.writing_view < 0 or world.writing_view == charge_team)
+	var rigged: bool = armed and fuse_t < 0.0 and (world.replication.writing_view < 0 or world.replication.writing_view == charge_team)
 	b.put_u8((1 if built else 0) | (2 if wrecked else 0) | (4 if prod_status == "cap" else 0) | (8 if door_shut else 0) | (16 if _door_kicked else 0) | (32 if manned else 0) | (64 if rigged else 0))
 	b.put_u8(vis_mask)
 	b.put_u8(seen_mask)
@@ -3444,10 +2612,10 @@ func _update_wreck_soot() -> void:
 
 
 func _process(_dt: float) -> void:
-	var _t0 := Time.get_ticks_usec()
+	var t0 := Time.get_ticks_usec()
 	_view_process(_dt)
 	if world:
-		world.vp("structures", _t0)
+		world.vp("structures", t0)
 
 
 func _view_process(_dt: float) -> void:
@@ -3587,7 +2755,7 @@ func char_out() -> void:
 ## Every wall standing round its floor and the roof over it go dark.
 func house_dark() -> void:
 	var fl: Structure = null
-	for st in world.structures_near(position, 8.0, true):
+	for st: Variant in world.structures_near(position, 8.0, true):
 		if (st as Structure)._covers(position, 0.45):
 			fl = st
 			break
@@ -3595,7 +2763,7 @@ func house_dark() -> void:
 	if fl == null:
 		went = go_dark()
 	else:
-		for st in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
+		for st: Variant in world.structures_near(fl.position, maxf(fl.size.x, fl.size.z) * 0.5 + 1.0):
 			if st.skind in [StructureKind.HOUSE_WALL, StructureKind.ROOF] and fl._covers(st.position, 0.45):
 				went = st.go_dark() or went
 	if went:
@@ -3617,7 +2785,7 @@ func _ruin_wall() -> bool:
 		return false
 	if world == null:
 		return true
-	for st in world.structures_near(position, 8.0, true):
+	for st: Variant in world.structures_near(position, 8.0, true):
 		if (st as Structure)._covers(position, 0.45):
 			return st.variant == 1
 	return false
@@ -3745,7 +2913,7 @@ func _burn_view() -> void:
 		# out: it smoulders a while, then the smoke thins away
 		world.fx.vfx.smoulder(_fire_fx, 150.0 if skind == StructureKind.WRECK else (45.0 if skind in [StructureKind.RUBBLE, StructureKind.CAR] else 30.0))
 		_fire_fx = null
-		for wf in _window_fires:
+		for wf: Variant in _window_fires:
 			world.fx.vfx.smoulder(wf, 25.0, false)
 		_window_fires.clear()
 
@@ -3787,7 +2955,7 @@ func _vents_view() -> void:
 			var at := Basis(Vector3.UP, float(rf.ang)) * Vector3(along, 0.0, across)
 			at.y = y
 			_vents.append([null, 0.05 + 0.6 * float(i) / float(n) + rng.randf_range(0.0, 0.08), at, rng.randf_range(0.7, 1.15)])
-	for v in _vents:
+	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
 		if open <= 0.0:
 			continue
@@ -3808,7 +2976,7 @@ func _vents_view() -> void:
 ## [centre, radius now] for each vent open.
 func _vent_holes() -> Array:
 	var out: Array = []
-	for v in _vents:
+	for v: Variant in _vents:
 		var open := clampf((_char - float(v[1])) / 0.25, 0.0, 1.0)
 		if open > 0.0:
 			var g := to_global(v[2])
@@ -3833,7 +3001,7 @@ func _roof_burns() -> bool:
 
 
 func _vents_out() -> void:
-	for v in _vents:
+	for v: Variant in _vents:
 		if v[0] != null and is_instance_valid(v[0]):
 			world.fx.vfx.smoulder(v[0], 25.0, false)
 	_vents.clear()
@@ -3857,7 +3025,7 @@ func _window_fires_view() -> void:
 			world.fx.vfx.add_child(wf)
 			wf.global_transform = Transform3D(Basis(Vector3.UP, st.yaw), st.to_global(Vector3(0, head, 0.32)))
 			_window_fires.append(wf)
-	for wf in _window_fires:
+	for wf: Variant in _window_fires:
 		if is_instance_valid(wf):
 			world.fx.vfx.set_fire(wf, clampf((burn - 0.3) * 1.4, 0.0, 1.0))
 
@@ -3985,8 +3153,8 @@ func _vehicle_ready(k: VehicleModels) -> void:
 
 
 ## The model under `model`, and a wreck laid as it fell: the turret where it
-## stopped or knocked askew, a helicopter broken up (see _break_up), burnt out
-## where it lay (_ruin).
+## stopped or knocked askew, a helicopter broken up (see WreckModel.break_up), burnt out
+## where it lay (WreckModel.ruin).
 func _dress_vehicle(wk: VehicleModels) -> void:
 	model.add_child(wk.root)
 	if skind != StructureKind.WRECK:
@@ -4009,16 +3177,16 @@ func _dress_vehicle(wk: VehicleModels) -> void:
 	if wk.engine_deck.is_finite():
 		_wreck_engine_deck = wk.root.transform * wk.engine_deck
 	if blown:
-		_burn_source = wk.root.transform * (_in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
+		_burn_source = wk.root.transform * (WreckModel.in_root(wk, wk.turret).origin + Vector3(0, 0.3, 0))  # (the ammunition went up under it)
 	var lost := 0
 	var at := Time.get_ticks_usec()
 	if wk.rotor and _heli_wreck():
-		lost = _break_up(wk, rng)
-	_ruin(wk, rng, lost)
+		lost = WreckModel.break_up(self, wk, rng)
+	WreckModel.ruin(self, wk, rng, lost)
 	_made("ruin", at)
 	if blown:
 		at = Time.get_ticks_usec()
-		_blow_turret(wk, rng)
+		WreckModel.blow_turret(self, wk, rng)
 		_made("turret blown", at)
 	_wk = wk
 	_battered = 0
@@ -4062,7 +3230,7 @@ func _apply_char(glow: float) -> void:
 		var open := _vent_holes()
 		for i in mini(open.size(), 4):
 			holes_v[i] = open[i]
-	for cm in _char_mats:
+	for cm: Variant in _char_mats:
 		var m: ShaderMaterial = cm[0]
 		if cm[1]:
 			m.set_shader_parameter("scorch", minf(1.0, _char * 1.8))  # leaves go long before the wood
@@ -4103,7 +3271,7 @@ func _update_visual() -> void:
 			damage.position.y = -trench_depth()
 		return
 	if skind == StructureKind.BRIDGE:
-		return  # (a bridge going up shows how far across it is: _bridge_ruin)
+		return  # (a bridge going up shows how far across it is: BridgeModels.cut)
 	if built:
 		model.position.y = 0.0
 		model.scale = Vector3.ONE
@@ -4238,7 +3406,7 @@ func _build_scaffold(h: float) -> void:
 		var z := -hz + i * (hz * 2.0 / nz)
 		posts.append(Vector3(-hx, 0, z))
 		posts.append(Vector3(hx, 0, z))
-	for p in posts:
+	for p: Variant in posts:
 		var pole := MeshInstance3D.new()
 		pole.mesh = Res.cyl(0.05, 0.06, ph, 5)
 		pole.material_override = wood
@@ -4756,8 +3924,22 @@ func _build_model() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (absi(share) if share != 0 else look if look > 0 else eid) * 7919 + variant
 	var bags: Array = []
-	var works_keep: Array = []
-	for p in parts:
+	_draw_parts(rng, bags)
+	var job := StructureModelJob.new(self, rng, _flag_color(), bags)
+	StructureModels.build(job)
+	if not bags.is_empty():
+		SandbagWalls.lay(self, bags, rng)
+	_merge_model(job.keep, own_lod)
+	if share > 0 and not share_before.is_empty():
+		_share_keep(share, share_before, share_children)
+	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
+
+
+## (_build_model) The plain parts drawn as boxes, for the kinds that have no
+## model of their own for them: sandbag runs set aside in `bags`, a house
+## wall's masonry noted for its stains and crown.
+func _draw_parts(rng: RandomNumberGenerator, bags: Array) -> void:
+	for p: Variant in parts:
 		if skind in [StructureKind.WATCHTOWER, StructureKind.TREE, StructureKind.TRENCH, StructureKind.CAR, StructureKind.WRECK, StructureKind.LOW_WALL, StructureKind.ROOF, StructureKind.BRIDGE, StructureKind.DOCK, StructureKind.TOWN, StructureKind.CHURCH, StructureKind.CRATES, StructureKind.CLOCKTOWER, StructureKind.WATER_TOWER, StructureKind.RADAR, StructureKind.ROOF_LADDER] or skind in WorksModels.OWN_KINDS:
 			break
 		if skind == StructureKind.BUNKER and team != 1:
@@ -4806,165 +3988,11 @@ func _build_model() -> void:
 				_bx(pp, ps, col, p.r, true)
 			continue
 		_bx(p.p, p.s, col, p.r, skind != StructureKind.FLOOR)
-	var tc := _flag_color()
-	match skind:
-		StructureKind.STONE_FORD:
-			_ford_model(rng)
-		StructureKind.LOW_WALL:
-			_model_low_wall(rng)
-		StructureKind.TALL_WALL:
-			# a compound wall: cast in panels, capped, wire along the top
-			var p: Dictionary = parts[0]
-			var tk := _kit(rng)
-			var top := BuildingWalls.coping(tk, p.s.x, p.s.z, p.s.y, "concrete", p.color)
-			for sd: float in [-1.0, 1.0]:
-				BuildingWalls.joints(tk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, p.s.y, 2.0, p.color)
-			# new bright wire on some compounds, rusted brown on the older ones
-			BuildingWire.topping(tk, p.s.x, top, 1.0, 3, "clean" if rng.randf() < 0.5 else "rust")
-		StructureKind.HOUSE_WALL:
-			HouseModel.walls(self, rng)
-		StructureKind.CHURCH:
-			ChurchModel.build(self, rng)
-		StructureKind.CLOCKTOWER:
-			# (variant: its masonry, brick or stone, and the tint of it)
-			var brick := variant % 2 == 0
-			var wall: Color = Color(0.56, 0.33, 0.25) if brick else BuildingMaterials.house_color(variant, ChurchModel.DRESS)
-			BuildingLandmarks.clock_tower(_kit(rng), Res.vary(wall, 0.04, rng), brick, rng)
-		StructureKind.WATER_TOWER:
-			BuildingLandmarks.water_tower(_kit(rng), rng)
-		StructureKind.ROOF_LADDER:
-			# up the back wall (+z) from the ground to over the parapet
-			var lk := _kit(rng).at_point(Vector3(Vantage.roof_ladder_x(self), 0, size.z * 0.5 + 0.2))
-			BuildingRailing.wall_ladder(lk, size.y + 0.2, 0.75, rng)
-		StructureKind.RADAR:
-			# (the antenna turns on its pedestal: a piece of its own, see _view_process)
-			_spin = Node3D.new()
-			_spin.name = "Spin"
-			_spin.position = Vector3(0, Vantage.RADAR_DECK + Vantage.RADAR_HUT.y + 0.58, 0)
-			_spin.rotation.y = rng.randf() * TAU
-			model.add_child(_spin)
-			BuildingLandmarks.radar_mast(_kit(rng), BuildingKit.nodes(_spin, rng), rng)
-		StructureKind.RUBBLE:
-			# a heap of broken masonry over the boxes it covers with: where a
-			# house's wall came down (its colour index one up in size.y, see
-			# _rubble_of), what that wall was built of
-			var made := ""
-			var brick := Color(0.5, 0.29, 0.22)
-			var face: Variant = null
-			if size.y >= 1.0:
-				var hci := int(size.y) - 1
-				var hmat := BuildingMaterials.house(hci)
-				var hcol := BuildingMaterials.house_color(hci, HOUSE_COLORS[hci % HOUSE_COLORS.size()])
-				made = BuildingMaterials.value(hmat, "finish", "")
-				brick = Mats.COMMON_BRICK if made == "render" else hcol
-				face = hcol if made == "render" else (null as Variant)
-			BuildingWeathering.heap(_kit(rng), size.x, maxf(1.0, size.z), rng, made, brick, face)
-		StructureKind.FLOOR:
-			_model_floor(rng)
-		StructureKind.BRIDGE:
-			_bridge_model(rng)
-			_bridge_shown = _bridge_look()
-			if variant != BridgeModels.QUAY and (wrecked or not built):
-				_bridge_ruin(rng)
-		StructureKind.DOCK:
-			DockModel.build(model, team, size)
-		StructureKind.ROOF:
-			if size.y > BuildingStoreys.GROUND + 0.5:
-				_storey_model(rng)
-			HouseModel.roof(self, rng)
-		StructureKind.CRATES:
-			# stores stacked as they came off the lorry: framed crates and ammunition
-			# boxes, each load on its pallet, inside the boxes the parts give for cover
-			BuildingCargo.stack(_kit(rng), variant, rng)
-		StructureKind.CAR:
-			# parked cars: the island's own (hatchbacks, SUVs, pickups, 4x4s)
-			# (variant 5: a farm's tractor, parked in its yard; 6 on, burnt out)
-			var civ_key: String = "tractor" if variant % 6 == 5 else ["hatchback", "suv", "offroad", "mb4wd", "hatchback_sport"][_car_kind()]
-			if civ_key in VmCiv.KEYS:
-				_vehicle_model(civ_key, -1, eid, variant >= 6)
-			else:
-				var ck := VehicleModels.build_car(_car_kind(), parts[0].color, variant >= 6)
-				model.add_child(ck.root)
-		StructureKind.WRECK:
-			var kind := vk if vk != "" else ("tank" if variant % 2 == 0 else "old_tank")
-			_vehicle_model(kind, int(wreck_finish.get("team", -1)), int(wreck_finish.get("seed", eid)), wreck_finish.is_empty())
-		StructureKind.TREE:
-			TreeModels.tree_model(model, eid, variant)
-		StructureKind.FOB:
-			_model_fob(rng, tc, bags)
-		StructureKind.TOWN:
-			_model_town(rng, tc)
-		StructureKind.BARRACKS:
-			_model_barracks(rng, tc)
-		StructureKind.FACTORY:
-			_model_factory(rng, tc)
-		StructureKind.MEDIC_TENT:
-			# a field hospital: a frame tent with the red cross, stretchers and
-			# stores at its door (BuildingTents; it stands where its part is)
-			BuildingTents.field_hospital(_kit(rng), size, team, rng)
-		StructureKind.RESEARCH:
-			_model_research(rng, tc)
-		StructureKind.DEPOT:
-			# a side's headquarters: two containers either side of a yard under a
-			# net, the command post at the back of it, a barrier at the gate
-			# (BuildingDepot; they stand where its parts are)
-			var hoist := BuildingDepot.compound(_kit(rng), size if size.z > 5.0 else Vector3(17, 3, 11), team, tc, rng)
-			BuildingDepot.net(model, team)
-			_flag = _box(hoist + Vector3(0.72, -0.42, 0), Vector3(1.4, 0.84, 0.04), tc)
-			_add_label(display_name(), 10.0)
-		StructureKind.SANDBAGS:
-			WorksModels.apron(model, size.x * 0.5 + 0.25, 0.75)
-		StructureKind.CONCRETE_WALL, StructureKind.HESCO, StructureKind.BARRICADE, StructureKind.AMMO_CACHE, StructureKind.CAMO_NET:
-			works_keep = WorksModels.build(self, model, rng, bags)
-		StructureKind.TRENCH:
-			_model_trench(rng)
-		StructureKind.WIRE, StructureKind.MINES, StructureKind.TANK_TRAP:
-			works_keep = WorksModels.build(self, model, rng, bags)
-		StructureKind.MG_NEST, StructureKind.HMG_NEST:
-			_mg_model(rng, bags)
-			if variant != 1:
-				WorksModels.apron(model, foot.x + 0.3, foot.y + 0.3)
-			elif world != null:
-				# the trench it's dug into clears its own parapet and kit from the bay
-				for other in world.structures_near(position, 8.0):
-					if other.skind == StructureKind.TRENCH and not other.gone and other.model != null:
-						other.refresh_trench_furnishings()
-		StructureKind.MORTAR_PIT:
-			# the floor dug out and trodden flat inside the ring of bags
-			WorksModels.pit_floor(model, 1.7)
-			WorksModels.apron(model, 2.8, 2.8)
-			WorksModels.build(self, model, rng, bags)
-		StructureKind.AT_POST:
-			WorksModels.apron(model, foot.x + 0.3, foot.y + 0.3)
-			WorksModels.build(self, model, rng, bags)
-		StructureKind.BUNKER:
-			_model_bunker(rng, bags)
-		StructureKind.WATCHTOWER:
-			for p in parts:
-				_box(p.p, p.s, C_WOOD if p.s.y > 1.0 else C_WOOD.lightened(0.05), p.r)
-			WorksModels.tower(model, rng, bags)
-		StructureKind.HELIPAD:
-			# a forward helipad (BuildingAirfield): the pad laid to the ground
-			# under it, its markings and edge lights, the windsock, the fuel
-			# and the fire point
-			var ground := Callable()
-			if world != null and not world.terrain.landform.heights.is_empty():
-				var site := Transform3D(Basis(Vector3.UP, yaw), position)
-				var land: Landform = world.terrain.landform
-				var foot_y := position.y
-				ground = func(p: Vector3) -> float: return land.height(site * p) - foot_y
-			var wind := Basis(Vector3.UP, -yaw) * Fires.WIND
-			var hoist := BuildingAirfield.helipad(_kit(rng), size, team, rng, wind, ground)
-			# its flag hangs from the halyard as cloth, out with the wind as the
-			# windsock flies (the halyard runs 6 cm off the pole)
-			var downwind := Vector3(wind.x, 0, wind.z).normalized()
-			_flag = Res.mi(model, BuildingAirfield.flag_mesh(), Res.mat(tc), hoist - Vector3(0.06, 0, 0) + downwind * 0.05, Vector3(0, atan2(-wind.z, wind.x), 0), true)
-		StructureKind.TUNNEL:
-			# a dug shaft, shored, sandbagged, a sheet propped over it (WorksModels)
-			var hang := WorksModels.tunnel_mouth(model, rng)
-			_flag = _box(hang, Vector3(0.5, 0.3, 0.03), tc)
-	if not bags.is_empty():
-		_bag_walls(bags, rng)
+
+
+## (_build_model) Skinned, baked and merged into as few meshes as will do,
+## what moves or lies apart kept out; a side's own works get a distant mesh.
+func _merge_model(works_keep: Array, own_lod: bool) -> void:
 	var stage_at := Time.get_ticks_usec() if _debug_slow else 0
 	_skin(model)
 	if stage_at:
@@ -4973,7 +4001,7 @@ func _build_model() -> void:
 	var keep: Array = [_flag] if _flag else []
 	keep.append_array(works_keep)
 	var lods: Array = []  # [node, what stays out of its distant mesh]
-	for lf in _door_leaves:
+	for lf: Variant in _door_leaves:
 		keep.append(lf[0])
 	if _spin != null:
 		keep.append(_spin)
@@ -4981,7 +4009,7 @@ func _build_model() -> void:
 	if not _mg.is_empty():
 		# the gun turns and kicks: each moving piece is its own single mesh
 		keep.append(_mg.root)
-		for n in [_mg.root, _mg.traverse, _mg.elev, _mg.body]:
+		for n: Variant in [_mg.root, _mg.traverse, _mg.elev, _mg.body]:
 			Mats.merge_static(n, [], false, false, true)
 	# (a wreck's debris stays its own mesh: it lies level however the wreck lies)
 	for nm: String in ["Site", "Done", "Damage", "Debris"]:
@@ -5009,403 +4037,6 @@ func _build_model() -> void:
 		for e: Array in lods:
 			ModelLod.distant_later(e[0], FORT_LOD, e[1])
 	Mats.keep_flat = false
-	if share > 0 and not share_before.is_empty():
-		_share_keep(share, share_before, share_children)
-	# (a freshly killed vehicle's fire is the server's: see Fires and _burn_view)
-
-
-## A low wall's model (_build_model).
-func _model_low_wall(rng: RandomNumberGenerator) -> void:
-	var p: Dictionary = parts[0]
-	if variant % 3 == 1:
-		# a hedge: one continuous mass of overlapping leaf lumps, a little
-		# uneven along the top, the odd shoot sticking up
-		var n := maxi(3, int(size.x / 0.45))
-		var hc := Res.vary(p.color, 0.06, rng)
-		for i in n:
-			var x := (float(i) + 0.5) / n * size.x - size.x * 0.5
-			var r := rng.randf_range(0.5, 0.6)
-			# (drawn in this order: the colour, then where it sits)
-			var lmesh := Res.sphere(0.55, 8)
-			var lmat := Res.mat(Res.vary(hc, 0.05, rng))
-			_skinned(lmesh, lmat, Vector3(x, 0.6 + rng.randf_range(-0.04, 0.07), rng.randf_range(-0.05, 0.05)), Vector3.ZERO, Vector3(1.15, 1.12, 0.84) * (r / 0.55), true)
-			if rng.randf() < 0.18:
-				var smesh := Res.sphere(0.3, 6)
-				var smat := Res.mat(Res.vary(hc, 0.05, rng).lightened(0.06))
-				_skinned(smesh, smat, Vector3(x, 1.2, rng.randf_range(-0.15, 0.15)), Vector3.ZERO, Vector3(0.8, 1.3, 0.8), true)
-	else:
-		# a garden wall of field stone finished with stones on edge, or
-		# of brick on a darker base course under a brick-on-edge coping
-		_bx(p.p, p.s, p.color)
-		var lk := _kit(rng)
-		var lm := "brick" if variant % 3 == 2 else "fieldstone"
-		BuildingWalls.coping(lk, p.s.x, p.s.z, p.s.y, lm, p.color)
-		var wear := RandomNumberGenerator.new()
-		wear.seed = rng.seed ^ 0x77ea7e12
-		if wear.randf() < 0.5:
-			for sd: float in [-1.0, 1.0]:
-				BuildingWeathering.weeds(lk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, [], wear, 0.06)
-		if lm == "brick":
-			for sd: float in [-1.0, 1.0]:
-				BuildingWalls.plinth(lk.at_point(Vector3(0, 0, sd * p.s.z * 0.5), Vector3(0, 0.0 if sd > 0.0 else PI, 0)), p.s.x, 0.22, lm, p.color)
-
-
-## A floor slab's model (_build_model).
-func _model_floor(rng: RandomNumberGenerator) -> void:
-	# a rug in most houses' main room, lying flat
-	# (a ruin's charred, under what fell on it)
-	if size.x > 3.0 and size.z > 3.0 and rng.randf() < 0.65 and variant != 2 and variant != 3:
-		var fabric: Color = BuildingFurnishings.FABRICS[rng.randi() % BuildingFurnishings.FABRICS.size()]
-		BuildingFurnishings.rug(_kit(rng), Vector3(rng.randf_range(-0.6, 0.6), 0.06, rng.randf_range(-0.5, 0.5)),
-			Vector2(minf(size.x * 0.4, 3.0), minf(size.z * 0.4, 2.2)), fabric.lerp(Color(0.1, 0.09, 0.08), 0.72) if variant == 1 else fabric)
-	# a ruin: its roof burned and fell in on the floor
-	if variant == 1 and size.x > 3.0 and size.z > 3.0:
-		BuildingWeathering.ruin(_kit(rng), size, 0.06, rng)
-	# a barn: straw over its floor
-	if variant == 2:
-		BuildingWeathering.straw(_kit(rng), size, 0.06, rng)
-	# a church: flagstones, pews, the altar
-	if variant == 3:
-		ChurchModel.nave_floor(self, rng)
-	# a lived-in room big enough for it: the table and its chairs (a
-	# stream of its own, so the rug lies where it did)
-	var home := RandomNumberGenerator.new()
-	home.seed = rng.seed ^ 0x7ab1e5
-	if variant == 0 and size.x > 4.5 and size.z > 4.5 and home.randf() < 0.75:
-		BuildingInteriors.table(_kit(home), size, BuildingInteriors.WOODS[home.randi() % BuildingInteriors.WOODS.size()], home)
-	# a shop's: its shelving, its counter, its stock
-	if variant == 3:
-		BuildingInteriors.shop(_kit(home), size, home, entry)
-	# a barn's: the hay, the stalls, the cart, the bench (clear of the
-	# wall its door is in)
-	if variant == 2:
-		BuildingFarm.barn(_kit(home), size, entry, home)
-
-
-## A forward operating base's model (_build_model).
-func _model_fob(rng: RandomNumberGenerator, tc: Color, bags: Array) -> void:
-	# command post: a square of tall HESCO cells under a roof of sheets
-	# and bags (WorksModels.command_post), camouflage netting over it all,
-	# the radio mast, stores
-	WorksModels.command_post(model, rng, bags)
-	for x: float in [-2.2, 2.2]:
-		for z: float in [-2.2, 2.2]:
-			_mk(Res.cyl(0.06, 0.06, 3.6, 6), "wood_dark", Vector3(x * 1.6, 1.8, z * 1.6))
-	# (pitched over the corner poles and the block, a little higher in the
-	# middle, its skirts hanging down to head height all round)
-	var net := MeshInstance3D.new()
-	net.mesh = WorksModels.net_mesh(eid % 2, 4.6, 3.52, 3.85, 3.45, 1.7)
-	net.material_override = Mats.netting_tent(9.2)
-	Camo.dress_net(net, 1 if team == 1 else 0)
-	model.add_child(net)
-	var fk := _kit(rng)
-	# the net's corner poles guyed out to pegs
-	for x: float in [-2.2, 2.2]:
-		for z: float in [-2.2, 2.2]:
-			BuildingWire.guy(fk, Vector3(x * 1.6, 3.4, z * 1.6), Vector3(x * 2.1, 0.0, z * 2.1), true, "peg")
-	# the radio mast up through the net, guyed short to the roof of the block
-	BuildingFittings.mast(fk, Vector3(-1.8, 0, -1.8), 9.0, 3, PI * 0.25, Color(0.25, 0.26, 0.27), 0.42, 2.4)
-	_flag = _box(Vector3(-1.1, 7.6, -1.8), Vector3(1.4, 0.8, 0.04), tc)
-	BuildingFittings.whip(fk, Vector3(1.8, 2.4, 1.6), 3.6)
-	BuildingCargo.ammo_row(fk, Vector3(-4.6, 0, 3.8), 4, 3, rng)
-	for i in 3:
-		BuildingFittings.drum(fk, Vector3(3.6 + i * 0.65, 0, -3.9), Color(0.3, 0.33, 0.24), false, i * 0.7)
-	_mk(Res.box(Vector3(1.2, 0.9, 0.8)), "paint", Vector3(4.0, 0.45, 3.6), Vector3(0, 0.3, 0), Color(0.33, 0.35, 0.28))
-	_add_label(display_name(), 8.0)
-
-
-## A town centre's model (_build_model).
-func _model_town(rng: RandomNumberGenerator, tc: Color) -> void:
-	# the town's supply dump: stores crated on a pallet with more under a
-	# tarp, fuel drums, and a flagpole flying the colours of whoever holds
-	# the place (the town's own while nobody does)
-	var tk := _kit(rng)
-	# (two pallet loads as BuildingCargo stacks them: boxes of rounds, and
-	# a crate with boxes on it or a tall crate; the rest under the tarp)
-	var top := INF
-	for ix in 2:
-		top = minf(top, BuildingCargo.pallet_load(tk, Vector3(0.55 + (ix - 0.5) * 1.2, 0, 0.35), 1 if ix == 0 else (0 if rng.randf() < 0.5 else 2), rng))
-	_mk(Res.box(Vector3(1.32, 0.86, 1.12)), "canvas", Vector3(0.85, top + 0.43, 0.4), Vector3(0, 0.06, 0), Color(0.33, 0.36, 0.25))
-	_mk(Res.prism(Vector3(1.12, 0.18, 1.34)), "canvas", Vector3(0.85, top + 0.95, 0.4), Vector3(0, PI * 0.5 + 0.06, 0), Color(0.31, 0.34, 0.23))
-	var drum_cols := [Color(0.45, 0.17, 0.12), Color(0.2, 0.3, 0.42), Color(0.3, 0.33, 0.2), Color(0.62, 0.5, 0.18)]
-	for ix in 2:
-		for iz in 3:
-			if ix == 0 and iz == 0 and rng.randf() < 0.5:
-				continue
-			var dp := Vector3(-1.45 + ix * 0.6 + rng.randf_range(-0.04, 0.04), 0.0, -0.4 + iz * 0.6)
-			BuildingFittings.drum(tk, dp, drum_cols[rng.randi() % drum_cols.size()], false, (ix + iz) * 1.3, "paint")
-	BuildingFittings.flagpole(tk, Vector3(-0.2, 0, -0.85), 7.2)
-	_flag = _box(Vector3(0.52, 6.62, -0.85), Vector3(1.4, 0.86, 0.04), tc)
-	_add_label(display_name(), 8.4)
-
-
-## A barracks's model (_build_model).
-func _model_barracks(rng: RandomNumberGenerator, tc: Color) -> void:
-	# a hut of painted weatherboard on a concrete base under a sheeted
-	# gable roof (gutters, downpipes, a stove pipe): framed windows down
-	# both long sides, ledged double doors under a canopy, drums and a
-	# generator by the walls
-	var long_x := size.x >= size.z
-	var L := size.x if long_x else size.z
-	var W := size.z if long_x else size.x
-	var bk := _kit(rng)
-	var rk := bk.at_point(Vector3.ZERO, Vector3(0, 0.0 if long_x else PI * 0.5, 0))
-	var wc := C_OLIVE
-	var sheet := Color(0.42, 0.44, 0.4)
-	var frame := Color(0.33, 0.25, 0.17)
-	var rise := BuildingRoofs.gable(rk, L, W, 3.0, rad_to_deg(atan2(1.5, W * 0.5)), 0.35, "roof_sheet", sheet, {"gable_material": "timber",
-		"gable_col": wc, "trim": wc.darkened(0.3), "gable_inset": 0.125, "gutters": true, "downpipes": [[L * 0.5 - 0.3, 1.0], [-(L * 0.5 - 0.3), -1.0]],
-		"wall_face": W * 0.5})
-	_mk(Res.box(Vector3(size.x + 0.5, 0.25, size.z + 0.5)), "concrete", Vector3(0, 0.12, 0))
-	for face in 4:
-		var out: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][face]
-		var flen := size.x if face < 2 else size.z
-		var fk := bk.on_face(out * Vector3(size.x * 0.5, 0, size.z * 0.5), out)
-		# the windows down the long sides and the door at the front, in
-		# this face's own x (the front face's runs the other way)
-		var along := 1.0 if fk.frame.basis.x.dot(Vector3(1, 0, 1)) > 0.0 else -1.0
-		var wins: Array = []
-		var gaps: Array = []
-		var dx := -L * 0.15 * along
-		if (face < 2) == long_x:
-			for i in 3:
-				var wx := (float(i) - 1.0) * L * 0.3 * along
-				if face == 0 and absf(wx - dx) < 1.33:
-					continue
-				wins.append(wx)
-				gaps.append(Rect2(wx - 0.62, 1.22, 1.24, 1.06))
-		if face == 0:
-			gaps.append(Rect2(dx - 0.75, 0.0, 1.5, 2.2))
-		BuildingWalls.face(fk, flen, 3.0, "timber", wc, gaps, {"plinth": 0.0, "corners": [-flen * 0.5, flen * 0.5]})
-		for wx: float in wins:
-			BuildingOpenings.window(fk, Vector3(wx, 1.75, 0), Vector2(1.15, 0.95), {"material": "timber", "wall": wc, "frame": frame,
-				"frame_kind": "wood_dark", "inset": -0.03, "glazing": 1.0, "transom": -1.0, "lit": rng.randf() < 0.65,
-				"curtains": "blind" if rng.randf() < 0.4 else "", "curtain": Color(0.55, 0.52, 0.42)})
-		if face == 0:
-			BuildingOpenings.doorway(fk, Vector3(dx, 0, 0), Vector2(1.4, 2.1), {"material": "timber", "wall": wc, "inset": -0.05,
-				"frame_kind": "wood_dark", "frame": frame, "step": false})
-			for sd: float in [-1.0, 1.0]:
-				BuildingOpenings.leaf(fk.at_point(Vector3(dx + sd * 0.69, 0, 0.035)), Vector2(0.68, 2.04), "ledged", wc.darkened(0.12), -sd)
-			BuildingRoofs.canopy(fk.at_point(Vector3(dx, 2.75, 0)), 2.4, 1.3, "roof_sheet", sheet, wc.darkened(0.3))
-			fk.box(Vector3(2.0, 0.2, 0.9), Vector3(dx, 0.1, 0.5), "concrete")
-			for i in 2:
-				BuildingFittings.drum(fk, Vector3(L * 0.38 * along - i * 0.66 * along, 0, 0.8), Color(0.3, 0.33, 0.24), false, i * 1.1)
-	BuildingFittings.flue(rk, Vector3(-L * 0.3, 3.0 + rise * (1.0 - 0.6 / (W * 0.5)) - 0.08, 0.6), 0.11, 1.1)
-	BuildingFittings.ac_unit(bk, Vector3(size.x * 0.5 + 0.55, 0, -0.8), PI * 0.5, Color(0.55, 0.56, 0.52))
-	var hoist := BuildingFittings.flagpole(bk, Vector3(size.x * 0.4 - 0.55, 3.0 + rise - 0.1, 0), 1.3, Color(0.6, 0.6, 0.58), false)
-	_flag = _box(hoist + Vector3(0.52, -0.25, 0), Vector3(1.0, 0.6, 0.04), tc)
-
-
-## A vehicle factory's model (_build_model).
-func _model_factory(rng: RandomNumberGenerator, tc: Color) -> void:
-	# a sheeted shed on a brick dado under a slab, north lights along
-	# the roof, a roller shutter onto a loading apron between bollards,
-	# glazing high along the sides and back, gutters and downpipes,
-	# pipes on brackets down one side in and out of the wall, extract
-	# cowls and the boiler's steel stack for the works chimney
-	# (BuildingFactory has the walls and the chimney)
-	var fk := _kit(rng)
-	_mk(Res.box(Vector3(size.x + 0.4, 0.3, size.z + 0.4)), "concrete", Vector3(0, 5.15, 0), Vector3.ZERO, Color(0.48, 0.48, 0.46))
-	BuildingRoofs.sawtooth(fk.at_point(Vector3(0, 5.3, 0)), size.x * 0.9, size.z * 0.8, 3, 0.9, "roof_sheet", Color(0.45, 0.47, 0.45), Color(0.3, 0.32, 0.3), true)
-	BuildingFactory.walls(fk, size, Color(0.45, 0.46, 0.44), rng)
-	_mk(Res.box(Vector3(6.4, 0.12, 3.4)), "concrete_floor", Vector3(0, 0.06, -size.z * 0.5 - 1.7))
-	BuildingFittings.pipe(fk, Vector3(size.x * 0.5 + 0.25, 3.2, -size.z * 0.43), Vector3(size.x * 0.5 + 0.25, 3.2, size.z * 0.43), 0.18, Color(0.5, 0.42, 0.3), Vector3(-0.25, 0, 0), "steel", true)
-	BuildingFittings.pipe(fk, Vector3(size.x * 0.5 + 0.25, 2.7, -size.z * 0.43), Vector3(size.x * 0.5 + 0.25, 2.7, size.z * 0.43), 0.12, Color(0.35, 0.37, 0.33), Vector3(-0.25, 0, 0), "steel", true)
-	# the cowls stand on the north lights' slopes, through a flashing
-	# laid on the sheet (`ang` the slopes' pitch, as sawtooth lays them)
-	var ang := atan2(0.9, size.x * 0.9 / 3.0 * 0.78)
-	for i in 2:
-		var cx := -size.x * 0.25 + i * 1.4
-		var cy := 5.3 + BuildingRoofs.sawtooth_rise(size.x * 0.9, 3, 0.9, cx) + 0.04
-		fk.plate(Vector3(0.74, 0.012, 0.9), Vector3(cx, cy + 0.008, size.z * 0.32), "steel", Color(0.36, 0.37, 0.36), Vector3(0, 0, ang))
-		BuildingFittings.flue(fk, Vector3(cx, cy - 0.38 * tan(ang), size.z * 0.32), 0.3, 0.5, Color(0.4, 0.41, 0.4), "steel")
-	var mouth := BuildingFactory.chimney(fk, size, rng)
-	if world != null and world.fx and world.fx.vfx and built:
-		var stack := world.fx.vfx.make_burner(0.7)
-		stack.position = mouth + Vector3(0, 0.15, 0)  # (out from under its rain cap)
-		model.add_child(stack)
-		world.fx.vfx.set_burning(stack, 0.0, 0.35)
-	BuildingFittings.flagpole(fk, Vector3(-size.x * 0.4 - 0.66, 5.3, 0), 1.5, Color(0.6, 0.6, 0.58), false)
-	_flag = _box(Vector3(-size.x * 0.4, 6.4, 0), Vector3(1.2, 0.7, 0.04), tc)
-
-
-## A research post's model (_build_model).
-func _model_research(rng: RandomNumberGenerator, tc: Color) -> void:
-	# a precast block under a slab: ribbon glazing round it, a steel
-	# door, a dish, a guyed mast with the flag, plant on the roof and
-	# a generator by the wall (everything on it casting a shadow: its
-	# many small shadowless parts would each cost a draw call apart)
-	var rk := _kit(rng)
-	rk.sink.cast_all = true
-	var wc := ResearchPost.WALL
-	# (which panes have a blind drawn: a stream of their own)
-	var blinds := RandomNumberGenerator.new()
-	blinds.seed = rng.seed ^ 0xb11d
-	rk.box(Vector3(size.x + 0.3, 0.2, size.z + 0.3), Vector3(0, 3.3, 0), "precast", wc.darkened(0.06))
-	for face in 4:
-		var out: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][face]
-		var flen := size.x if face < 2 else size.z
-		var fk := rk.on_face(out * Vector3(size.x * 0.5, 0, size.z * 0.5), out)
-		# (the panels' joints a quarter of the face apart, a mullion at
-		# each: two panes to a panel, six along a side, three on the
-		# front, where the door is beyond the band's end)
-		var step := flen / 8.0
-		var panes := 3 if face == 0 else 6
-		var band := Vector2(panes * step + 0.05, 0.7)
-		var bx := -1.5 * step if face == 0 else 0.0
-		var gaps: Array = []
-		if face == 0:
-			gaps.append(Rect2(1.5 - 0.7, 0.0, 1.4, 2.2))
-		gaps.append(Rect2(bx - band.x * 0.5, 2.1 - band.y * 0.5, band.x, band.y))
-		# the walls: precast panels a quarter of a metre thick round the
-		# band of glazing, which stands back in the reveal they leave
-		# (a box for the body would fill it)
-		var lo := 2.1 - band.y * 0.5
-		var hi := 2.1 + band.y * 0.5
-		for strip: Vector2 in [Vector2(0.0, lo), Vector2(hi, 3.2)]:
-			fk.block(Vector3(flen, strip.y - strip.x, ResearchPost.WALL_T), Vector3(0, (strip.x + strip.y) * 0.5, -ResearchPost.WALL_T * 0.5), "precast", wc)
-		for pier: Vector2 in [Vector2(-flen * 0.5, bx - band.x * 0.5), Vector2(bx + band.x * 0.5, flen * 0.5)]:
-			fk.block(Vector3(pier.y - pier.x, band.y, ResearchPost.WALL_T), Vector3((pier.x + pier.y) * 0.5, 2.1, -ResearchPost.WALL_T * 0.5), "precast", wc)
-		# (its plinth the dirt of the rain splashed off the apron)
-		BuildingWalls.face(fk, flen, 3.2, "precast", wc, gaps, {"plinth": 0.0})
-		BuildingWalls.plinth(fk, flen, 0.3, "precast", Color(0.47, 0.43, 0.37), gaps)
-		# the lifting anchors cast into each panel's face, their
-		# recesses grouted over once it was stood up: a round patch
-		# of mortar where the crane's hook went in, a shade paler than
-		# the grimed wall round it there under the slab (laid clear of
-		# the grime, at 2 to 4 mm, so it carries its own)
-		fk.part(_anchor_discs(flen, 0.0, 0.04), "precast", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.005)), wc.darkened(0.34), false)
-		# the glazing a hand back in its reveal over a cast sill that
-		# throws the rain off the wall: grey powder-coated frames
-		# standing proud of the glass (the houses' panes, the sky in
-		# them), and a slatted blind let down part way behind most panes
-		var lit := rng.randf() < 0.8
-		var back := -ResearchPost.REVEAL - 0.035
-		BuildingOpenings.ribbon(fk, Vector3(bx, 2.1, back), band, panes, Color(0.44, 0.46, 0.45), "paint", lit, null)
-		fk.block(Vector3(band.x + 0.1, 0.06, ResearchPost.REVEAL + 0.1), Vector3(bx, lo - 0.015, (0.06 - ResearchPost.REVEAL - 0.04) * 0.5), "precast", wc.lightened(0.04))
-		# (the glass in bands, what it mirrors: the sky, lightest high
-		# up, then the haze and the dark line of the trees across the
-		# way at its foot, for there's no telling it from paint flat)
-		var gh := band.y - 0.04
-		var top := 2.1 + gh * 0.5
-		for g: Array in [[0.0, 0.25, Color(0.47, 0.51, 0.55)], [0.25, 0.5, Color(0.42, 0.46, 0.5)], [0.5, 0.7, Color(0.37, 0.41, 0.45)],
-				[0.7, 0.82, Color(0.28, 0.32, 0.31)], [0.82, 1.0, Color(0.21, 0.24, 0.22)]]:
-			var g0: float = g[0]
-			var g1: float = g[1]
-			fk.plate(Vector3(band.x - 0.04, gh * (g1 - g0), 0.006), Vector3(bx, top - gh * (g0 + g1) * 0.5, back - 0.02), "window_lit" if lit else "glass", g[2])
-		var pw := (band.x - 0.05) / panes
-		# (all but one or none of a side's let down a third of the way
-		# or more)
-		var up := blinds.randi_range(-1, panes - 1)
-		for i in panes:
-			var drop := blinds.randf()
-			if i == up:
-				continue
-			var bh := (band.y - 0.1) * minf(1.0, 0.3 + drop * 0.8)
-			var px := bx - band.x * 0.5 + 0.025 + (i + 0.5) * pw
-			fk.plate(Vector3(pw - 0.05, bh, 0.003), Vector3(px, hi - 0.05 - bh * 0.5, back - 0.016), "glass_blind", Color(0.42, 0.42, 0.4))
-			fk.block(Vector3(pw - 0.05, 0.025, 0.012), Vector3(px, hi - 0.05 - bh, back - 0.012), "paint", Color(0.48, 0.48, 0.45))
-		if face == 0:
-			BuildingOpenings.doorway(fk, Vector3(1.5, 0, 0), Vector2(1.3, 2.1), {"material": "precast", "wall": wc, "inset": -0.05,
-				"frame_kind": "metal_dark", "frame": Color(0.25, 0.26, 0.26)})
-			BuildingOpenings.leaf(fk.at_point(Vector3(1.5 - 0.62, 0, 0.03)), Vector2(1.22, 2.04), "steel", Color(0.34, 0.37, 0.33), 1.0, "plain")
-			# what a man sees of a steel door: its three hinges, the
-			# lever on its rose, a kick plate worn bright, the closer
-			for hy: float in [0.3, 1.05, 1.8]:
-				fk.cyl(0.02, 0.02, 0.13, Vector3(0.9, hy, 0.06), "metal_dark", Color(0.22, 0.22, 0.21), Vector3.ZERO, 6, false)
-			fk.block(Vector3(0.06, 0.16, 0.012), Vector3(1.98, 1.02, 0.058), "galvanised", Color(0.46, 0.47, 0.45))
-			fk.block(Vector3(0.13, 0.025, 0.03), Vector3(1.93, 1.0, 0.075), "galvanised", Color(0.5, 0.51, 0.49))
-			fk.block(Vector3(1.1, 0.24, 0.004), Vector3(1.5, 0.15, 0.054), "galvanised", Color(0.48, 0.49, 0.47))
-			fk.block(Vector3(0.3, 0.06, 0.06), Vector3(1.1, 1.95, 0.085), "metal_dark", Color(0.24, 0.25, 0.24))
-	BuildingFittings.dish(rk, Vector3(1.5, 3.412, 1.5), 1.2, Vector3(0.75, 0, 0.25), BuildingFittings.DISH.darkened(0.12), 0.9, true)
-	BuildingFittings.mast(rk, Vector3(-2.2, 3.4, -2.2), 4.0, 3, 0.4, Color(0.3, 0.31, 0.32), 0.22, 3.4, [0.55])
-	BuildingFittings.ac_unit(rk, Vector3(-1.6, 3.412, 1.4), 0.0, Color(0.52, 0.53, 0.5))
-	ResearchPost.dress(self, rk, wc, rng)
-	# (the flag on the mast's halyard, hanging in light air, the line
-	# from the pulley at the mast's head to its top clip and on down
-	# from its bottom clip to the cleat; a cloth so thin casts no
-	# shadow worth the speckle it throws on itself)
-	_flag = Res.mi(model, _cloth(Vector2(0.8, 0.5)), Res.mat(tc), Vector3(-2.12, 7.2, -2.2), Vector3(0, 0.35, 0), false)
-	var line := Color(0.7, 0.68, 0.6)
-	rk.rod(Vector3(-2.15, 7.38, -2.2), Vector3(-2.12, 7.2, -2.2), 0.006, "canvas", line, 3, false)
-	rk.rod(Vector3(-2.12, 6.7, -2.2), Vector3(-2.125, 4.64, -2.2), 0.006, "canvas", line, 3, false)
-	rk.plate(Vector3(0.03, 0.12, 0.03), Vector3(-2.13, 4.6, -2.2), "metal_dark", Color(0.18, 0.18, 0.17))
-
-
-## A trench's model (_build_model).
-func _model_trench(rng: RandomNumberGenerator) -> void:
-	# the hole itself is drawn by the TrenchNet; here: the dig site while it's
-	# being dug, and a little kit along the lip once it's done
-	var site := Node3D.new()
-	site.name = "Site"
-	model.add_child(site)
-	for sz: float in [-0.75, 0.75]:
-		var tape := Res.mi(site, Res.box(Vector3(size.x, 0.03, 0.05)), Res.mat(Color(0.85, 0.82, 0.7)), Vector3(0, 0.3, sz), Vector3.ZERO, false)
-		tape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for x in [-size.x * 0.5, 0.0, size.x * 0.5]:
-			Res.mi(site, Res.box(Vector3(0.05, 0.4, 0.05)), Res.mat(C_WOOD), Vector3(x, 0.2, sz), Vector3.ZERO, false)
-	var scrape := Res.mi(site, Res.box(Vector3(size.x, 0.04, 1.4)), Res.mat(Color(0.16, 0.12, 0.08)), Vector3(0, 0.02, 0), Vector3.ZERO, false)
-	scrape.name = "Scrape"
-	for i in 3:
-		var pile := Res.mi(site, Res.sphere(0.55, 8), Res.mat(Res.vary(Color(0.24, 0.19, 0.13), 0.05, rng)), Vector3((i - 1) * size.x * 0.33, 0.0, 1.35 * (1.0 if i % 2 == 0 else -1.0)), Vector3.ZERO, false)
-		pile.scale = Vector3(1.4, 0.55, 0.9)
-		pile.name = "Pile%d" % i
-	var damage := Node3D.new()
-	damage.name = "Damage"
-	model.add_child(damage)
-	for i in 5:
-		var x := rng.randf_range(-size.x * 0.35, size.x * 0.35)
-		var z := rng.randf_range(-0.35, 0.35)
-		Res.mi(damage, Res.box(Vector3(0.12, 0.08, rng.randf_range(0.4, 0.9))), Res.mat(C_WOOD.darkened(0.3)), Vector3(x, 0.18, z), Vector3(0.15, rng.randf() * TAU, 0.2), false)
-	_make_trench_furnishings()
-
-
-## A bunker's model (_build_model).
-func _model_bunker(rng: RandomNumberGenerator, bags: Array) -> void:
-	if team == 1:
-		# a log-and-earth dugout: earth banked against the walls up to the
-		# firing slits, a roof of logs under a mound of earth and bags,
-		# log posts at the corners and a lintel log over every slit
-		for i in 9:
-			var lgg := Res.mi(model, Res.cyl(0.15, 0.16, 6.3, 7), Res.mat(C_WOOD.darkened(0.25)), Vector3(-2.8 + i * 0.7, 2.5, 0), Vector3(PI / 2, 0, 0))
-			lgg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var soil_variant := posmod(eid, 4)
-		var mound := _mk(WorksModels.roof_soil(soil_variant), "bank", Vector3(0, 2.6, 0), Vector3.ZERO, Color(0.29, 0.27, 0.17))
-		mound.material_override = TrenchNet.bank_material()
-		for x: float in [-2.85, 2.85]:
-			for z: float in [-2.85, 2.85]:
-				Res.mi(model, Res.cyl(0.16, 0.18, 2.5, 7), Res.mat(C_WOOD.darkened(0.3)), Vector3(x, 1.25, z))
-		Res.mi(model, Res.cyl(0.13, 0.13, 3.0, 7), Res.mat(C_WOOD.darkened(0.3)), Vector3(0, 1.72, -2.86), Vector3(0, 0, PI / 2))
-		for sx: float in [-1.0, 1.0]:
-			Res.mi(model, Res.cyl(0.13, 0.13, 2.2, 7), Res.mat(C_WOOD.darkened(0.3)), Vector3(sx * 2.86, 1.72, 0), Vector3(PI / 2, 0, 0))
-		WorksModels.berms(model, 2.8, 1.0, 2.0, true, self)
-		for i in 6:
-			var x := -2.0 + i * 0.8
-			var y := 2.6 + WorksModels.roof_soil_height(Vector2(x, -2.2), soil_variant) + 0.08
-			bags.append({"p": Vector3(x, y, -2.2), "s": Vector3(0.75, 0.2, 0.45), "r": rng.randf_range(-0.09, 0.09)})
-	else:
-		# reinforced concrete, cast in place (BuildingPillbox): the walls
-		# drawn from their parts as one pour with chamfered corners; the
-		# roof slab over them, its observation cupola, hatch and vent; a
-		# splayed embrasure at every slit; earth banked up to the slits,
-		# the steel doors open at the back, a whip aerial; the grime of a
-		# season and the bullet strikes round the slits
-		var bk := _kit(rng)
-		if team == 0:
-			bk.paint = team  # (the Coalition's painted over in its camouflage)
-		var wc := BuildingPillbox.CONCRETE
-		BuildingPillbox.walls(bk, parts, wc)
-		BuildingPillbox.roof(bk, BuildingPillbox.WEATHERED, rng)
-		BuildingPillbox.embrasure(bk.on_face(Vector3(0, 0, -BuildingPillbox.HALF), Vector3.FORWARD), 2.6, wc)
-		for sx: float in [-1.0, 1.0]:
-			BuildingPillbox.embrasure(bk.on_face(Vector3(sx * BuildingPillbox.HALF, 0, 0), Vector3(sx, 0, 0)), 1.8, wc)
-		WorksModels.berms(model, 2.8, 0.95, 2.0, false, self)
-		var rear := bk.on_face(Vector3(0, 0, BuildingPillbox.HALF), Vector3.BACK)
-		BuildingPillbox.door(rear, 2.0, 1.9)
-		BuildingPillbox.step_irons(rear, 2.2)
-		BuildingFittings.whip(bk, Vector3(-1.2, BuildingPillbox.SLAB_TOP, 1.2), 2.4)
-		BuildingPillbox.weather(bk, parts, wc, rng)
-	_box(Vector3(0, 0.02, 0), Vector3(4.4, 0.04, 4.4), Color(0.3, 0.29, 0.27), 0.0, false)
 
 
 var _trench_furnishing_key := ""
@@ -5415,7 +4046,7 @@ func _trench_neighbors_key() -> String:
 	if world == null:
 		return ""
 	var ids: Array[int] = []
-	for other in world.structures_near(position, size.x * 0.5 + 5.0):
+	for other: Variant in world.structures_near(position, size.x * 0.5 + 5.0):
 		if other != self and other.skind == StructureKind.TRENCH and not other.gone and other.trench_depth() > 0.15:
 			ids.append(other.eid)
 		elif other.skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and other.variant == 1 and not other.gone:
@@ -5449,171 +4080,14 @@ func _make_trench_furnishings() -> void:
 	model.add_child(done)
 	var kit_bags := TrenchFittings.furnish(self, done, rng)
 	if not kit_bags.is_empty():
-		_bag_walls(kit_bags, rng, done)
+		SandbagWalls.lay(self, kit_bags, rng, done)
 	_trench_furnishing_key = _trench_neighbors_key()
-
-static var _bag_mesh: ArrayMesh
-
-
-## A filled sandbag in a unit box (its length along x): a pillow pressed flat
-## top and bottom by the bags above it, slumped along the middle, the tied
-## neck at +x narrower, lower and folded under (`segs` facets round it and
-## `rings` along it: fewer for a bag that's one of many in a merged model).
-static func _pillow(segs := 16, rings := 9) -> ArrayMesh:
-	var k := 0.4
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var grid := []
-	for r in rings + 1:
-		var row := []
-		var th := PI * float(r) / rings
-		for sg in segs + 1:
-			var ph := TAU * float(sg) / segs
-			var n := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			var p := Vector3(signf(n.x) * pow(absf(n.x), k), signf(n.y) * pow(absf(n.y), k * 1.9), signf(n.z) * pow(absf(n.z), k * 1.1)) * 0.5
-			var e := smoothstep(0.2, 0.5, p.x)
-			p.y = p.y * (1.0 - 0.3 * e) - 0.07 * e
-			p.z *= 1.0 - 0.18 * e
-			if p.y > 0.0:
-				p.y -= 0.06 * (1.0 - 4.0 * p.x * p.x) * (p.y / 0.5)
-			row.append(p)
-		grid.append(row)
-	for r in rings:
-		for sg in segs:
-			var q := [grid[r][sg], grid[r][sg + 1], grid[r + 1][sg + 1], grid[r + 1][sg]]
-			for idx: int in [0, 2, 1, 0, 3, 2]:
-				st.add_vertex(q[idx])
-	st.index()
-	st.generate_normals()
-	# (lighter versions of its own: a FOB lays some eight hundred of them, each
-	# drawn in full in every shadow cascade wherever it stood)
-	return ModelLod.with_levels(st.commit())
-
-
-## The bags each side fills, as [colour (against the bag cloth), share]: the
-## Coalition's coyote and tan polypropylene with some olive; the Rebels'
-## hessian, faded feed sacks and surplus grey-green; a mix for the rest. All
-## of them muted and close in tone, as sacks are a season out in the sun and
-## the dust: no lot stands out of a wall brighter or redder than the earth
-## they're filled with (the first lots, nearly white feed sacks and a
-## near-orange hessian, read as candy against the scanned ground and walls).
-const BAG_COLS := [
-	[[Color(1.0, 0.98, 1.04), 0.55], [Color(1.1, 1.1, 1.2), 0.25], [Color(0.84, 0.92, 0.95), 0.2]],
-	[[Color(0.94, 0.92, 0.98), 0.45], [Color(1.12, 1.16, 1.32), 0.3], [Color(0.86, 0.96, 1.1), 0.1], [Color(1.0, 1.0, 1.0), 0.15]],
-	[[Color(1.0, 1.0, 1.0), 0.5], [Color(0.94, 0.92, 0.98), 0.3], [Color(1.12, 1.16, 1.32), 0.2]],
-]
-## The dust of the ground they stand on, against the bag cloth: a dull
-## grey-brown that tones every lot down toward the earth round them.
-const BAG_DUST := Color(0.84, 0.82, 0.9)
-const BAG_CLOTH := Color(0.5, 0.45, 0.33)  # the "bag" surface's own colour
-## Bags filled from a trench's own spoil and left out in it: all one hessian,
-## caked in the same earth, so a parapet reads as part of the ground.
-const TRENCH_BAGS := [[Color(0.86, 0.82, 0.76), 1.0]]
 
 
 ## Bags laid in a trench line (its parapet, a gun bay dug into it).
 func _trench_bags() -> bool:
 	return skind in [StructureKind.TRENCH, StructureKind.BUNKER] or (skind in [StructureKind.MG_NEST, StructureKind.HMG_NEST] and variant == 1)
 
-
-## Stacks individual sandbags to fill each part box the way they're laid in
-## the field: courses of stretchers (along the wall) and, in a thick wall,
-## headers (across it, ends to the face) between them, joints broken from one
-## course to the next, each course set back a little from the one below so the
-## face leans back; the odd bag a different colour, turned or askew.
-func _bag_walls(list: Array, rng: RandomNumberGenerator, parent: Node3D = null) -> void:
-	if _bag_mesh == null:
-		_bag_mesh = _pillow()
-	var pal: Array = BAG_COLS[team] if team >= 0 and team <= 1 else BAG_COLS[2]
-	if _trench_bags():
-		pal = TRENCH_BAGS
-	var lot := rng.randi() % pal.size()  # most of a wall's bags come from one lot
-	var xf: Array[Transform3D] = []
-	var cols: Array[Color] = []
-	for p in list:
-		var s: Vector3 = p.s
-		var along_x := s.x >= s.z
-		var length := s.x if along_x else s.z
-		var depth := s.z if along_x else s.x
-		var rows := maxi(1, int(round(s.y / 0.19)))
-		var rh := s.y / rows
-		var pb := Basis(Vector3.UP, float(p.r))
-		var headers := depth >= 0.62 and length >= 0.9 and rows > 1
-		for row in rows:
-			var y := -s.y * 0.5 + rh * (row + 0.5)
-			var dr := depth * (1.0 - 0.16 * float(row) / float(rows - 1)) if depth > 0.5 and rows > 2 else depth
-			if headers and row % 2 == 1:
-				var hn := maxi(1, int(round(dr / 0.6)))
-				var cnt := maxi(1, int(floor(length / 0.3)))
-				var bw := length / cnt
-				for d in hn:
-					var dz := (float(d) + 0.5) / hn * dr - dr * 0.5
-					for i in cnt:
-						var a := (float(i) + 0.5) * bw - length * 0.5
-						_bag(xf, cols, p, pb, along_x, Vector3(a, y, dz), PI * 0.5, Vector3(dr / hn * 1.03, rh * 1.12, bw * 1.08), row == rows - 1, rng, pal, lot)
-				continue
-			var deep := maxi(1, int(round(dr / 0.42)))
-			var n := maxi(1, int(ceil(length / 0.5)))
-			var bl := length / n
-			var course := row / 2 if headers else row
-			var shifted := course % 2 == 1
-			var cnt2 := n - 1 if shifted else n
-			if cnt2 <= 0:
-				continue
-			for d in deep:
-				var dz2 := (float(d) + 0.5) / deep * dr - dr * 0.5
-				for i in cnt2:
-					var a2 := (float(i) + 0.5) * bl - length * 0.5 + (0.5 * bl if shifted else 0.0)
-					_bag(xf, cols, p, pb, along_x, Vector3(a2, y, dz2), 0.0, Vector3(bl * 1.04, rh * 1.12, minf(0.42, dr / deep) * 1.05), row == rows - 1, rng, pal, lot)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _bag_mesh
-	mm.instance_count = xf.size()
-	for i in xf.size():
-		mm.set_instance_transform(i, xf[i])
-		mm.set_instance_color(i, cols[i])
-	mm.custom_aabb = Structure.bounds_of(mm.mesh, xf)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = Mats.get_mat("bag")
-	(parent if parent else model).add_child(mmi)
-
-
-## One bag: `lp` in the wall's own frame (along it, up, across it), `turn`
-## more about the vertical (headers lie across), `sz` its size.
-func _bag(xf: Array[Transform3D], cols: Array[Color], p: Dictionary, pb: Basis, along_x: bool, lp: Vector3, turn: float, sz: Vector3, top: bool, rng: RandomNumberGenerator, pal: Array, lot: int) -> void:
-	lp += Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.012, 0.012), rng.randf_range(-0.025, 0.025))
-	var q := lp if along_x else Vector3(lp.z, lp.y, lp.x)
-	var yaw_v := (0.0 if along_x else PI / 2) + turn + rng.randf_range(-0.09, 0.09) + (PI if rng.randf() < 0.5 else 0.0)
-	var b := pb * Basis(Vector3.UP, yaw_v) * Basis(Vector3.RIGHT, rng.randf_range(-0.05, 0.05)) * Basis(Vector3.FORWARD, rng.randf_range(-0.04, 0.04))
-	xf.append(Transform3D(b.scaled_local(sz), p.p + pb * q))
-	# the colour: mostly the wall's lot, bleached a little on top
-	var pick := lot
-	if rng.randf() < 0.45:
-		var r := rng.randf()
-		for i in pal.size():
-			r -= float(pal[i][1])
-			if r <= 0.0:
-				pick = i
-				break
-	var c: Color = pal[pick][0]
-	var k := rng.randf_range(0.9, 1.04) + (0.05 if top else 0.0)
-	if _trench_bags():
-		c = c.lerp(C_DIRT * 1.5, 0.4 if top else 0.55)
-		k = rng.randf_range(0.9, 1.0) + (0.04 if top else 0.0)
-	else:
-		# the earth they were filled from and the dust of the fighting on
-		# them: more on the lower courses, where boots and rain splash it
-		# (how much, from his tone's own draw: the generator gives the same
-		# bags in the same places as before)
-		c = c.lerp(BAG_DUST, 0.15 + 1.4 * absf(k - 0.97) + (0.0 if top else 0.15))
-	var want := Color(clampf(BAG_CLOTH.r * c.r * k, 0.0, 1.0), clampf(BAG_CLOTH.g * c.g * k, 0.0, 1.0), clampf(BAG_CLOTH.b * c.b * k, 0.0, 1.0)).srgb_to_linear()
-	var base := BAG_CLOTH.srgb_to_linear()
-	cols.append(Color(want.r / base.r, want.g / base.g, want.b / base.b))
-
-
-# --- surfaces --------------------------------------------------------------------
 
 const SURF_REFS := [
 	[C_STONE, "stone"], [C_CONCRETE, "concrete"], [C_SAND, "sandbag"], [C_WOOD, "wood"],
@@ -5710,7 +4184,7 @@ func _plain_surf_kind(c: Color, mesh: Mesh) -> String:
 	var best := "paint"
 	var bd := 1e9
 	var cn := Vector3(c.r, c.g, c.b) / v
-	for r in SURF_REFS:
+	for r: Variant in SURF_REFS:
 		var rc: Color = r[0]
 		var rv := maxf(rc.r, maxf(rc.g, rc.b))
 		var d := (Vector3(rc.r, rc.g, rc.b) / rv).distance_squared_to(cn) + 0.25 * (v - rv) * (v - rv)

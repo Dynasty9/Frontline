@@ -161,7 +161,7 @@ static var _bag: ArrayMesh
 ## own lean and shade of hessian.
 static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberGenerator) -> void:
 	if _bag == null:
-		_bag = Structure._pillow()
+		_bag = SandbagWalls.pillow()
 	var courses := maxi(1, roundi(h / 0.14))
 	var ch := h / courses
 	for c in courses:
@@ -187,7 +187,7 @@ static func sandbags(k: BuildingKit, length: float, h: float, rng: RandomNumberG
 ## anyone sees from a command post's height.
 static func bag_run(n: int, courses: int, v := 0) -> ArrayMesh:
 	if _bag == null:
-		_bag = Structure._pillow()
+		_bag = SandbagWalls.pillow()
 	return BuildingKit.shape("hq_bags|%d|%d|%d" % [n, courses, v], func() -> Array:
 		var r := RandomNumberGenerator.new()
 		r.seed = 7717 + v * 131 + n * 7 + courses
@@ -484,7 +484,7 @@ static func ground_cable(k: BuildingKit, pts: Array) -> void:
 	k.part(BuildingKit.tube_mesh(run, 0.022, 4), "rubber", Transform3D.IDENTITY, Color(0.07, 0.07, 0.07), false)
 
 
-## A side's headquarters `size` across (x) and deep (z), for `team` (0 a
+## A side's headquarters `_size` across (x) and deep (z), for `team` (0 a
 ## regular army's, 1 a militia's). The containers and the command post stand
 ## where Structure's parts are; around them, from the front: the wall (HESCO
 ## for an army, sandbags and drums for a militia) with its returns back to
@@ -492,8 +492,9 @@ static func ground_cable(k: BuildingKit, pts: Array) -> void:
 ## radio desk and the stores; the generators and the long-range aerial
 ## behind the signals office; the gate, the guard's booth, the vehicle park
 ## and its light tower behind the stores; the flag by the command post's
-## door. Returns where the flag's hoist is. The net itself is `net`'s.
-static func compound(k: BuildingKit, size: Vector3, team: int, flag_col: Color, rng: RandomNumberGenerator) -> Vector3:
+## door. Returns where the flag's hoist is. The net itself is `net`'s. (The
+## layout is fixed, so `_size` is unused: Godot 4.8's checker says so.)
+static func compound(k: BuildingKit, _size: Vector3, team: int, flag_col: Color, rng: RandomNumberGenerator) -> Vector3:
 	var regular := team != 1
 	var paint: Array = ARMY if regular else COMMERCIAL
 	var a: Color = paint[rng.randi() % paint.size()]

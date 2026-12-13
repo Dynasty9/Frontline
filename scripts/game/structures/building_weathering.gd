@@ -90,11 +90,11 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 			at.append(Vector3(p.x, p.y, z))
 			# (as the renderer will keep it, once a corner: the bake takes it as
 			# it is rather than working out each corner of each cell again)
-			shade.append(Mats.stored_color(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K)))
+			shade.append(MeshArrays.stored_color(Color(c.r / Mats.VC_K, c.g / Mats.VC_K, c.b / Mats.VC_K)))
 	var v3 := PackedVector3Array()
 	var n3 := PackedVector3Array()
 	var c3 := PackedColorArray()
-	var facing := Mats.stored_normal(Vector3.BACK)
+	var facing := MeshArrays.stored_normal(Vector3.BACK)
 	for j in rows:
 		for i in cols:
 			var a0 := j * (cols + 1) + i
@@ -109,9 +109,7 @@ static func stain(k: BuildingKit, rect: Rect2, surface: String, tone: Callable, 
 	arrays[Mesh.ARRAY_VERTEX] = v3
 	arrays[Mesh.ARRAY_NORMAL] = n3
 	arrays[Mesh.ARRAY_COLOR] = c3
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat(surface)), Transform3D.IDENTITY, Color(1, 1, 1), false)
 
 
@@ -553,6 +551,7 @@ static func tarp(k: BuildingKit, rng: RandomNumberGenerator, eave := 0.0, room :
 			nrow.append(Vector3(-dx / (2.0 * e), 1.0, -dz / (2.0 * e)).normalized())
 		pts.append(row)
 		nrm.append(nrow)
+		Mats.breathe()  # (a sheet is some 600 points: a slice may hand back between rows)
 	var body_v := PackedVector3Array()
 	var body_n := PackedVector3Array()
 	var hem_v := PackedVector3Array()
@@ -835,13 +834,13 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 		var t := Mats.tint_for("concrete", cc)
 		if not Mats.per_material:
 			t = t.srgb_to_linear()
-		return Mats.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
+		return MeshArrays.stored_color(Color(t.r / Mats.VC_K, t.g / Mats.VC_K, t.b / Mats.VC_K))
 	var inner: Color = pack.call(col)
 	var outer: Color = pack.call(under)
 	var v := PackedVector3Array()
 	var nm := PackedVector3Array()
 	var cs := PackedColorArray()
-	var up := Mats.stored_normal(Vector3.UP)
+	var up := MeshArrays.stored_normal(Vector3.UP)
 	for i in n:
 		var j := i + 1 if i + 1 < n else 0
 		var m0: Vector3 = rim[i] * 0.5
@@ -862,9 +861,7 @@ static func ash(k: BuildingKit, c: Vector3, r: Vector2, col: Color, rng: RandomN
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = nm
 	arrays[Mesh.ARRAY_COLOR] = cs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays, true)
+	var mesh := MeshArrays.kept_mesh(arrays, true)
 	k.part_with(mesh, Mats.vc_variant(Mats.get_mat("concrete")), Mats.place(c, Vector3(0, rng.randf() * TAU, 0)), Color(1, 1, 1), false)
 
 

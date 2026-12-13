@@ -271,7 +271,7 @@ func _make(i: int, recipes: Array, made: Array) -> void:
 
 
 func _setup_buses() -> void:
-	for b in BUSES:
+	for b: Variant in BUSES:
 		if AudioServer.get_bus_index(b) >= 0:
 			continue
 		var i := AudioServer.bus_count
@@ -309,10 +309,10 @@ func dump_dir() -> String:
 
 func dump(dir: String) -> void:
 	_ensure()
-	for sname in RECORDINGS:
+	for sname: Variant in RECORDINGS:
 		stream(sname)
 	DirAccess.make_dir_recursive_absolute(dir)
-	for k in streams:
+	for k: Variant in streams:
 		(streams[k] as AudioStreamWAV).save_to_wav(dir.path_join(String(k) + ".wav"))
 
 
@@ -741,7 +741,7 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for k: int in [1, 2, 3, 5, 8]:
 		parts.append([float(k), rng.randf() * TAU, rng.randf_range(0.5, 1.0) / pow(float(k), 0.6)])
 	var top := 0.0
-	for p in parts:
+	for p: Variant in parts:
 		top += float(p[2])
 	var g := 0.0
 	var f := 0.0
@@ -753,7 +753,7 @@ func _wind_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		if i % 32 == 0:
 			var t := float(i) / RATE
 			var v := 0.0
-			for p in parts:
+			for p: Variant in parts:
 				v += float(p[2]) * sin(TAU * float(p[0]) * t / secs + float(p[1]))
 			g = 0.5 + 0.5 * v / top
 			f = 2.0 * sin(PI * (230.0 + 420.0 * g) / RATE)
@@ -1681,7 +1681,7 @@ func _coo(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
 	s.resize(n)
 	var lp := 0.0
-	for c in [[0.03, 0.22, 400.0, 470.0], [0.32, 0.42, 470.0, 380.0], [0.82, 0.36, 430.0, 360.0]]:
+	for c: Variant in [[0.03, 0.22, 400.0, 470.0], [0.32, 0.42, 470.0, 380.0], [0.82, 0.36, 430.0, 360.0]]:
 		var at: float = c[0]
 		var dur: float = c[1]
 		var ph := 0.0
@@ -1721,7 +1721,7 @@ func _gull(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	var n := int(1.1 * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
-	for c in [[0.02, 0.42, 1500.0, 2300.0, 1300.0], [0.55, 0.16, 1700.0, 2000.0, 1500.0], [0.78, 0.16, 1650.0, 1950.0, 1450.0]]:
+	for c: Variant in [[0.02, 0.42, 1500.0, 2300.0, 1300.0], [0.55, 0.16, 1700.0, 2000.0, 1500.0], [0.78, 0.16, 1650.0, 1950.0, 1450.0]]:
 		var at: float = c[0]
 		var dur: float = c[1]
 		var ph := 0.0

@@ -1,5 +1,5 @@
 extends UnitTest
-## Mats.joined joins panes from the arrays they keep, where SurfaceTool's
+## MeshArrays.joined joins panes from the arrays they keep, where SurfaceTool's
 ## append_from read each back from the renderer (a wait on the render thread
 ## apiece: a cab's glass was a 75-120 ms frame on the MacBook). The mesh it
 ## makes must be the one append_from and commit() made.
@@ -21,7 +21,7 @@ func test_joined_panes_are_what_append_from_made() -> void:
 		for piece: Array in pieces:
 			st.append_from(piece[0], 0, piece[1])
 		var want := st.commit().surface_get_arrays(0)
-		var got := Mats.joined(pieces).surface_get_arrays(0)
+		var got := MeshArrays.joined(pieces).surface_get_arrays(0)
 		for a: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
 			if (want[a] == null) != (got[a] == null):
 				check(false, "array %d: append_from made %s, joined %s" % [a, want[a] != null, got[a] != null])
@@ -38,8 +38,8 @@ func test_joined_panes_are_what_append_from_made() -> void:
 				if not same:
 					check(false, "array %d value %d: %s, joined %s" % [a, i, w[i], g[i]])
 					return
-	var before := Mats.readbacks
-	Mats.joined(cases[0])
-	if Mats.readbacks != before:
-		check(false, "joining kept panes read %d back" % (Mats.readbacks - before))
+	var before := MeshArrays.readbacks
+	MeshArrays.joined(cases[0])
+	if MeshArrays.readbacks != before:
+		check(false, "joining kept panes read %d back" % (MeshArrays.readbacks - before))
 		return

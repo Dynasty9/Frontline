@@ -143,7 +143,7 @@ func _ready() -> void:
 	res.tooltip_text = "Every step of this side's doctrine tree, done at once (console: research all)."
 	res.pressed.connect(func() -> void: god.research_all())
 	side_row.add_child(res)
-	var sup := UiKit.button("+%d supply" % GodMode.SUPPLY_DEFAULT, "secondary", 0.0, 26.0)
+	var sup := UiKit.button("+%d supply" % GodOrders.SUPPLY_DEFAULT, "secondary", 0.0, 26.0)
 	sup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sup.tooltip_text = "Shared out among this side's FOBs (console: supply AMOUNT)."
 	sup.pressed.connect(func() -> void: god.supply_side())

@@ -60,7 +60,24 @@ func _chart(r: Rect2, spec: Array, tl: Array, t0: float, t1: float, hover_t: flo
 	for row: Array in tl:
 		for col: int in [int(spec[1]), int(spec[2])]:
 			vmax = maxf(vmax, float(row[col]))
-	# grid lines on whole, round numbers (these are counts of men and crates)
+	vmax = _grid(r, plot, vmax, t0, t1, a)
+	var span := maxf(1.0, t1 - t0)
+	var drawn := _drawn(delay)
+	var t_cut := lerpf(t0, t1, drawn)
+	# each side's line, thin, in its colour (your own side drawn last, on top)
+	var order := p.sides_in_order()
+	for kk: int in [1, 0]:
+		var t: int = order[kk]
+		_side_line(plot, tl, int(spec[1 + t]), t, t0, span, t_cut, vmax, drawn)
+	_legend(r, tl, spec, order)
+	# the cursor: both sides' figures at that moment
+	if hover_t >= 0.0 and drawn >= 1.0:
+		_cursor(plot, tl, spec, order, hover_t, t0, span, vmax)
+	settle()
+
+## Grid lines on whole, round numbers (these are counts of men and crates),
+## and the time along the foot. Returns the top of the scale.
+func _grid(r: Rect2, plot: Rect2, vmax: float, t0: float, t1: float, a: float) -> float:
 	var step := _step(vmax / 4.0)
 	var lines_n := int(ceilf(vmax / step - 0.001))
 	vmax = step * lines_n
@@ -71,39 +88,37 @@ func _chart(r: Rect2, spec: Array, tl: Array, t0: float, t1: float, hover_t: flo
 	for g in 5:
 		var gx := lerpf(plot.position.x, plot.end.x, g / 4.0)
 		fig(gx - 30, plot.end.y + 17, UiKit.fmt_time(lerpf(t0, t1, g / 4.0)), 10, UiKit.FAINT, HORIZONTAL_ALIGNMENT_CENTER, 60)
-	var span := maxf(1.0, t1 - t0)
-	var drawn := _drawn(delay)
-	var t_cut := lerpf(t0, t1, drawn)
-	# each side's line, thin, in its colour (your own side drawn last, on top)
-	var order := p.sides_in_order()
-	for kk: int in [1, 0]:
-		var t: int = order[kk]
-		var col := int(spec[1 + t])
-		var pts := PackedVector2Array()
-		var prev: Array = []
-		for row: Array in tl:
-			var v := float(row[col])
-			if v < 0.0:
-				continue
-			var rt := float(row[0])
-			if rt > t_cut:
-				# the line's head, partway to the next sample
-				if not prev.is_empty() and rt > float(prev[0]):
-					var f := (t_cut - float(prev[0])) / (rt - float(prev[0]))
-					var hv := lerpf(float(prev[col]), v, f)
-					pts.append(Vector2(plot.position.x + plot.size.x * (t_cut - t0) / span, plot.end.y - plot.size.y * hv / vmax))
-				break
-			pts.append(Vector2(plot.position.x + plot.size.x * (rt - t0) / span, plot.end.y - plot.size.y * v / vmax))
-			prev = row
-		if pts.size() < 2:
+	return vmax
+
+## A side's line up to t_cut, with its head as it draws.
+func _side_line(plot: Rect2, tl: Array, col: int, t: int, t0: float, span: float, t_cut: float, vmax: float, drawn: float) -> void:
+	var pts := PackedVector2Array()
+	var prev: Array = []
+	for row: Array in tl:
+		var v := float(row[col])
+		if v < 0.0:
 			continue
-		var sc := StatsPanel.side_col(t)
-		draw_polyline(pts, c(sc), 1.5, true)
-		if drawn < 1.0:
-			# the line's head as it draws: a small square
-			var hp := pts[pts.size() - 1]
-			rect(Rect2(hp - Vector2(2.5, 2.5), Vector2(5, 5)), sc)
-	# legend: each side's square and name
+		var rt := float(row[0])
+		if rt > t_cut:
+			# the line's head, partway to the next sample
+			if not prev.is_empty() and rt > float(prev[0]):
+				var f := (t_cut - float(prev[0])) / (rt - float(prev[0]))
+				var hv := lerpf(float(prev[col]), v, f)
+				pts.append(Vector2(plot.position.x + plot.size.x * (t_cut - t0) / span, plot.end.y - plot.size.y * hv / vmax))
+			break
+		pts.append(Vector2(plot.position.x + plot.size.x * (rt - t0) / span, plot.end.y - plot.size.y * v / vmax))
+		prev = row
+	if pts.size() < 2:
+		return
+	var sc := StatsPanel.side_col(t)
+	draw_polyline(pts, c(sc), 1.5, true)
+	if drawn < 1.0:
+		# the line's head as it draws: a small square
+		var hp := pts[pts.size() - 1]
+		rect(Rect2(hp - Vector2(2.5, 2.5), Vector2(5, 5)), sc)
+
+## Legend: each side's square and name (CLASSIFIED when its figures aren't known).
+func _legend(r: Rect2, tl: Array, spec: Array, order: Array) -> void:
 	var lx := r.end.x - 14.0
 	for t: int in [order[1], order[0]]:
 		var nm := String(Defs.TEAM_NAMES[t]).to_upper()
@@ -116,32 +131,32 @@ func _chart(r: Rect2, spec: Array, tl: Array, t0: float, t1: float, hover_t: flo
 		draw_string(f2, Vector2(lx, r.position.y + 24), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, c(UiKit.DIM if known else UiKit.FAINT))
 		mark(lx - 13, r.position.y + 16, t, 7.0)
 		lx -= 30.0
-	# the cursor: both sides' figures at that moment
-	if hover_t >= 0.0 and drawn >= 1.0:
-		var hx := floorf(plot.position.x + plot.size.x * (hover_t - t0) / span) + 0.5
-		line(Vector2(hx, plot.position.y), Vector2(hx, plot.end.y), UiKit.RULE2)
-		var row2 := _at(tl, hover_t)
-		var ty := plot.position.y + 4.0
-		var lines := []
-		for t: int in order:
-			var v2 := float(row2[int(spec[1 + t])])
-			if v2 >= 0.0:
-				lines.append([t, UiKit.fmt_num(v2)])
-				var py := plot.end.y - plot.size.y * v2 / vmax
-				rect(Rect2(hx - 3.0, py - 3.0, 6, 6), StatsPanel.side_col(t))
-		# the readout: on ink, its corners ticked
-		var bw := 96.0
-		var bx := hx + 10.0 if hx + 10.0 + bw < plot.end.x else hx - 10.0 - bw
-		var bh := 22.0 + 17.0 * lines.size()
-		var br := Rect2(floorf(bx), floorf(ty), bw, bh)
-		rect(br, UiKit.PANEL)
-		UiKit.ticks(self, br, c(UiKit.RULE2), 5.0, 0.0)
-		fig(br.position.x + 9, ty + 15, UiKit.fmt_time(hover_t), 11, UiKit.FAINT)
-		for li in lines.size():
-			var tt: int = lines[li][0]
-			mark(br.position.x + 9, ty + 24 + li * 17, tt, 6.0)
-			fig(br.position.x + 21, ty + 32 + li * 17, String(lines[li][1]), 13, UiKit.TEXT)
-	settle()
+
+## The cursor at hover_t: a rule, each side's point, and the readout on ink.
+func _cursor(plot: Rect2, tl: Array, spec: Array, order: Array, hover_t: float, t0: float, span: float, vmax: float) -> void:
+	var hx := floorf(plot.position.x + plot.size.x * (hover_t - t0) / span) + 0.5
+	line(Vector2(hx, plot.position.y), Vector2(hx, plot.end.y), UiKit.RULE2)
+	var row2 := _at(tl, hover_t)
+	var ty := plot.position.y + 4.0
+	var lines := []
+	for t: int in order:
+		var v2 := float(row2[int(spec[1 + t])])
+		if v2 >= 0.0:
+			lines.append([t, UiKit.fmt_num(v2)])
+			var py := plot.end.y - plot.size.y * v2 / vmax
+			rect(Rect2(hx - 3.0, py - 3.0, 6, 6), StatsPanel.side_col(t))
+	# the readout: on ink, its corners ticked
+	var bw := 96.0
+	var bx := hx + 10.0 if hx + 10.0 + bw < plot.end.x else hx - 10.0 - bw
+	var bh := 22.0 + 17.0 * lines.size()
+	var br := Rect2(floorf(bx), floorf(ty), bw, bh)
+	rect(br, UiKit.PANEL)
+	UiKit.ticks(self, br, c(UiKit.RULE2), 5.0, 0.0)
+	fig(br.position.x + 9, ty + 15, UiKit.fmt_time(hover_t), 11, UiKit.FAINT)
+	for li in lines.size():
+		var tt: int = lines[li][0]
+		mark(br.position.x + 9, ty + 24 + li * 17, tt, 6.0)
+		fig(br.position.x + 21, ty + 32 + li * 17, String(lines[li][1]), 13, UiKit.TEXT)
 
 ## The sample nearest to time t.
 func _at(tl: Array, t: float) -> Array:

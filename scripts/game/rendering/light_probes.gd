@@ -140,7 +140,7 @@ const OCC_HEIGHT := 1.8
 const OCC_VEHICLE := 0.75  # how much of the sky a hull's footprint shuts out under it
 const OCC_MAN := 0.35  # a man standing; less crouched or lying
 
-var atmo  # Atmosphere
+var atmo: Variant  # Atmosphere
 var world: World
 var quality := 0  # 0 off, 1 low (AO only, nearest height), 2 high
 
@@ -193,7 +193,7 @@ static func level() -> int:
 	return clampi(int(Settings.get_v("light_probes")), 0, 2)
 
 
-func setup(a) -> void:
+func setup(a: Variant) -> void:
 	atmo = a
 	world = a.world
 	name = "LightProbes"
@@ -364,7 +364,9 @@ func _process(dt: float) -> void:
 		_local_t = LOCAL_EVERY
 		_gather_lights()
 	var t0 := Time.get_ticks_usec()
-	while not _tile_queue.is_empty() and Time.get_ticks_usec() - t0 < LAY_BUDGET_US:
+	# Once the entities are in, use the unused part of their loading slice.
+	var budget := LAY_BUDGET_US if world.loaded else clampi(world.load_spare_us, LAY_BUDGET_US, 12000)
+	while not _tile_queue.is_empty() and Time.get_ticks_usec() - t0 < budget:
 		_lay(_tile_queue.pop_front())
 	_bake_some()
 
@@ -420,7 +422,7 @@ func _bench() -> void:
 		for i in 2:
 			var a: Array = b[i]
 			a.sort()
-			print("PROBES BENCH parity %d: median %.3f ms, mean %.3f ms over %d frames" % [i, a[a.size() / 2], a.reduce(func(x, y): return x + y, 0.0) / a.size(), a.size()])
+			print("PROBES BENCH parity %d: median %.3f ms, mean %.3f ms over %d frames" % [i, a[a.size() / 2], a.reduce(func(x: Variant, y: Variant) -> Variant: return x + y, 0.0) / a.size(), a.size()])
 		print("PROBES BENCH atlas pass (ms, tiles traced so far, tiles lit by fires so far, tiles relit for the sun so far): ", b[2])
 		get_tree().quit()
 
@@ -650,9 +652,9 @@ func _lay(t: int) -> void:
 			geo[z * TILE + x] = lf.height(Vector3(ox + (x + 0.5) * _vsz, 0, oz + (z + 0.5) * _vsz))
 	var any := false
 	var c := Vector3(ox + tw * 0.5, 0, oz + tw * 0.5)
-	for st in world.structures_near(c, tw * 0.75 + 6.0):
+	for st: Variant in world.structures_near(c, tw * 0.75 + 6.0):
 		var s: Structure = st
-		for box in _boxes(s):
+		for box: Variant in _boxes(s):
 			var took := _rasterize(box, ox, oz, geo, bytes)
 			if took:
 				any = true
@@ -781,7 +783,7 @@ func _bake_some() -> void:
 		_base_drawn = true
 		fill_rects.append(Rect2(Vector2.ZERO, Vector2(ATLAS)))
 	if _tile_queue.is_empty() and not _brick_queue.is_empty():
-		_sort_bricks()
+		_sort_bricks(_brick_queue)
 		var n := BAKES_PER_FRAME_WEB if OS.has_feature("web") else BAKES_PER_FRAME
 		if not world.loaded:
 			n *= LOADING_BAKES  # (behind the loading screen: the frames are long anyway)
@@ -820,7 +822,11 @@ func _bake_some() -> void:
 			for layer in LAYERS:
 				bake_rects.append(Rect2(layer * P + (b % TILES) * BRICK, P + (b / TILES) * BRICK, BRICK, BRICK))
 	var local_rects: Array[Rect2] = []
-	if _tile_queue.is_empty() and _brick_queue.is_empty() and _base_drawn:
+	# The local pass reads the same occluders, not the sky/bounce atlas.
+	# During deployment don't make a lamp at the FOB wait for the far coast.
+	if _tile_queue.is_empty() and (_brick_queue.is_empty() or not world.loaded) and _base_drawn:
+		if not world.loaded:
+			_sort_bricks(_local_queue)
 		var m := 0
 		while not _local_queue.is_empty() and m < LOCAL_PER_FRAME:
 			var b: int = _local_queue.pop_front()
@@ -1070,13 +1076,13 @@ func _lit_near(b: int) -> bool:
 
 
 ## The camera's own tiles first: what the player is looking at fills in first.
-func _sort_bricks() -> void:
-	if world.cam == null or _brick_queue.size() < 2:
+func _sort_bricks(queue: Array[int]) -> void:
+	if world.cam == null or queue.size() < 2:
 		return
 	var f: Vector3 = world.cam.focus_pos
 	var tw := TILE * _vsz
 	var fc := Vector2((f.x + MapDims.HALF) / tw - 0.5, (f.z + MapDims.HALF) / tw - 0.5)
-	_brick_queue.sort_custom(func(a: int, b: int) -> bool:
+	queue.sort_custom(func(a: int, b: int) -> bool:
 		return Vector2(a % TILES, a / TILES).distance_squared_to(fc) < Vector2(b % TILES, b / TILES).distance_squared_to(fc))
 
 

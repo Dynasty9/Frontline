@@ -92,7 +92,7 @@ func _ready() -> void:
 	off.content_margin_right = 2
 	off.content_margin_top = 6
 	off.content_margin_bottom = 6
-	for t in [["graphics", "Graphics"], ["lighting", "Lighting & Look"], ["display", "Display"], ["interface", "Interface"], ["controls", "Controls"], ["audio", "Audio"]]:
+	for t: Variant in [["graphics", "Graphics"], ["lighting", "Lighting & Look"], ["display", "Display"], ["interface", "Interface"], ["controls", "Controls"], ["audio", "Audio"]]:
 		var b2 := Button.new()
 		b2.text = String(t[1]).to_upper()
 		b2.toggle_mode = true
@@ -257,7 +257,7 @@ const ONLY_ON_MAC := ["scroll_mode"]
 
 static func _for_web(rows: Array) -> Array:
 	var out := []
-	for r in rows:
+	for r: Variant in rows:
 		if String(r[1]) in NOT_ON_WEB:
 			continue
 		if r[0] == "head" and not out.is_empty() and out.back()[0] == "head":
@@ -283,7 +283,7 @@ func _page(parent: Control, rows: Array) -> Control:
 	g.add_theme_constant_override("v_separation", 8)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(g)
-	for r in rows:
+	for r: Variant in rows:
 		var kind: String = r[0]
 		var key: String = r[1]
 		if kind == "head":
@@ -292,61 +292,15 @@ func _page(parent: Control, rows: Array) -> Control:
 		if kind == "note":
 			_rows[key] = _note(g)
 			continue
-		var lbl := UiKit.caps(r[2], 12, UiKit.DIM)
-		lbl.custom_minimum_size = Vector2(250, 26)
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.tooltip_text = r[4]
-		lbl.mouse_filter = Control.MOUSE_FILTER_PASS
-		g.add_child(lbl)
+		g.add_child(_row_label(r))
 		var c: Control
 		match kind:
 			"option":
-				var pick := func(i: int) -> void: _apply(key, UiKit.THEME_KEYS[i] if key == "ui_theme" else i)
-				if _short(r[3]):
-					var sg := UiSeg.make(r[3], -1)
-					sg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-					sg.changed.connect(pick)
-					c = sg
-				else:
-					var ob := OptionButton.new()
-					for item in r[3]:
-						ob.add_item(item)
-					ob.custom_minimum_size = Vector2(240, 28)
-					ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-					ob.item_selected.connect(pick)
-					c = ob
+				c = _option(key, r[3])
 			"check":
-				var cb := UiSeg.make(["Off", "On"], -1)
-				cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-				cb.changed.connect(func(i: int) -> void: _apply(key, i == 1))
-				cb.set_meta("check", true)
-				c = cb
+				c = _check(key)
 			"slider":
-				var hb := HBoxContainer.new()
-				hb.add_theme_constant_override("separation", 12)
-				var sl := UiSteps.new()
-				sl.min_value = r[3][0]
-				sl.max_value = r[3][1]
-				sl.step = r[3][2]
-				sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				var vl := UiKit.mono_label("", 12, UiKit.TEXT)
-				vl.custom_minimum_size = Vector2(46, 0)
-				var deg: bool = r.size() > 5 and r[5] == "deg"
-				hb.set_meta("deg", deg)
-				sl.value_changed.connect(func(v) -> void:
-					vl.text = _slider_text(v, deg)
-					if not sl.has_meta("held"):
-						_apply(key, v))
-				if key == "ui_scale":
-					# this panel is redrawn at the new scale too: apply it when the
-					# slider is let go, or it would slide out from under the mouse
-					sl.drag_started.connect(func() -> void: sl.set_meta("held", true))
-					sl.drag_ended.connect(func(_changed: bool) -> void: sl.remove_meta("held"); _apply(key, sl.value))
-				hb.add_child(sl)
-				hb.add_child(vl)
-				hb.set_meta("slider", sl)
-				hb.set_meta("val", vl)
-				c = hb
+				c = _slider(key, r)
 		if c is UiSeg:
 			(c as UiSeg).set_tooltip(r[4])
 		else:
@@ -354,6 +308,71 @@ func _page(parent: Control, rows: Array) -> Control:
 		g.add_child(c)
 		_rows[key] = c
 	return sc
+
+
+## A row's name, in capitals, its tip on hover.
+static func _row_label(r: Array) -> Label:
+	var lbl := UiKit.caps(r[2], 12, UiKit.DIM)
+	lbl.custom_minimum_size = Vector2(250, 26)
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.tooltip_text = r[4]
+	lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+	return lbl
+
+
+## A choice: a row of segments when its items are short, else a drop-down.
+func _option(key: String, items: Array) -> Control:
+	var pick := func(i: int) -> void: _apply(key, UiKit.THEME_KEYS[i] if key == "ui_theme" else i)
+	if _short(items):
+		var sg := UiSeg.make(items, -1)
+		sg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		sg.changed.connect(pick)
+		return sg
+	var ob := OptionButton.new()
+	for item: Variant in items:
+		ob.add_item(item)
+	ob.custom_minimum_size = Vector2(240, 28)
+	ob.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ob.item_selected.connect(pick)
+	return ob
+
+
+## On or off, as two segments.
+func _check(key: String) -> Control:
+	var cb := UiSeg.make(["Off", "On"], -1)
+	cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cb.changed.connect(func(i: int) -> void: _apply(key, i == 1))
+	cb.set_meta("check", true)
+	return cb
+
+
+## A slider with its value beside it (in degrees when the row says "deg").
+func _slider(key: String, r: Array) -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	var sl := UiSteps.new()
+	sl.min_value = r[3][0]
+	sl.max_value = r[3][1]
+	sl.step = r[3][2]
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var vl := UiKit.mono_label("", 12, UiKit.TEXT)
+	vl.custom_minimum_size = Vector2(46, 0)
+	var deg: bool = r.size() > 5 and r[5] == "deg"
+	hb.set_meta("deg", deg)
+	sl.value_changed.connect(func(v: Variant) -> void:
+		vl.text = _slider_text(v, deg)
+		if not sl.has_meta("held"):
+			_apply(key, v))
+	if key == "ui_scale":
+		# this panel is redrawn at the new scale too: apply it when the
+		# slider is let go, or it would slide out from under the mouse
+		sl.drag_started.connect(func() -> void: sl.set_meta("held", true))
+		sl.drag_ended.connect(func(_changed: bool) -> void: sl.remove_meta("held"); _apply(key, sl.value))
+	hb.add_child(sl)
+	hb.add_child(vl)
+	hb.set_meta("slider", sl)
+	hb.set_meta("val", vl)
+	return hb
 
 
 ## A section heading across both columns: its name in faint capitals and a
@@ -398,7 +417,7 @@ static func _short(items: Array) -> bool:
 	if items.size() > 5:
 		return false
 	var w := 0.0
-	for it in items:
+	for it: Variant in items:
 		w += UiKit.caps_w(String(it), 11) + 21.0
 	return w <= 400.0
 
@@ -416,14 +435,14 @@ func _show_tab(key: String) -> void:
 			_pages[key] = _page(_stack, _tab_rows(key))
 		_sync()
 	_tab = key
-	for k in _pages:
+	for k: Variant in _pages:
 		_pages[k].visible = k == key
 		_tab_btns[k].button_pressed = k == key
 	if _presets_row:
 		_presets_row.visible = key != "controls"
 
 
-func _apply(key: String, v) -> void:
+func _apply(key: String, v: Variant) -> void:
 	if _syncing:
 		return
 	Settings.set_v(key, v)
@@ -447,9 +466,9 @@ func _sync() -> void:
 	if al:
 		var st := int(Settings.get_v("auto_graphics"))
 		al.text = "CHECKED IN YOUR NEXT BATTLE" if st == GraphicsTuner.TUNE or st == GraphicsTuner.LOWER else ""
-	for key in _rows:
+	for key: Variant in _rows:
 		var c: Control = _rows[key]
-		var v = Settings.get_v(key)
+		var v: Variant = Settings.get_v(key)
 		if c is OptionButton or (c is UiSeg and not c.has_meta("check")):
 			var i := maxi(0, UiKit.THEME_KEYS.find(String(v))) if key == "ui_theme" else int(v)
 			if c is OptionButton:

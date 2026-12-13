@@ -212,7 +212,7 @@ func copy_lighting() -> void:
 		return
 	var pm := _pf.mi.material_override as ShaderMaterial
 	for k: String in ["sun_dir", "sun_col", "sun_energy", "amb_col", "amb_energy"]:
-		var v = vfx.smoke_mat.get_shader_parameter(k)
+		var v: Variant = vfx.smoke_mat.get_shader_parameter(k)
 		if v != null:
 			pm.set_shader_parameter(k, v)
 	pm.set_shader_parameter("wind", Fires.WIND)
@@ -248,7 +248,7 @@ func _process(dt: float) -> void:
 		var df := cp.distance_to(world.cam.focus_pos)
 		for mi in _sorted:
 			mi.sorting_offset = d0 - df + float(mi.get_meta("bias"))
-	for e in _lights:
+	for e: Variant in _lights:
 		if float(e[1]) > 0.0:
 			e[1] = float(e[1]) * exp(-dt * 38.0) - dt * 0.5
 			var l: OmniLight3D = e[0]
@@ -603,7 +603,7 @@ func light(p: Vector3, energy: float, rng_m: float) -> void:
 	if _lights.is_empty():
 		return  # (the browser build: no lights)
 	var e: Array = []
-	for x in _lights:
+	for x: Variant in _lights:
 		if float(x[1]) > 0.0 and (x[0] as OmniLight3D).global_position.distance_squared_to(p) < 4.0:
 			e = x
 			break

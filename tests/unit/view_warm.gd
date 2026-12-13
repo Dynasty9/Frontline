@@ -198,8 +198,8 @@ func test_the_menu_builds_the_mens_prototypes_and_a_view_takes_them() -> void:
 	# (a man's stance has a sway of its own each time he's built, so the
 	# vertices differ between any two; his parts, their materials and their
 	# colours don't)
-	var ka := Mats._bake_key(a)
-	var kb := Mats._bake_key(b)
+	var ka := DistantMeshes._bake_key(a)
+	var kb := DistantMeshes._bake_key(b)
 	eq(kb.size(), ka.size(), "figures describing the pose")
 	for i in mini(ka.size(), kb.size()):
 		if i % 5 in [0, 3, 4]:

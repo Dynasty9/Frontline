@@ -121,44 +121,15 @@ func _gui_input(ev: InputEvent) -> void:
 	var w := hud.world
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and mb.alt_pressed and _on_map(mb.position) and w.coop:
-			# Alt+click pings the spot for your side (an enemy in sight there: "enemy spotted")
-			var gp := _to_world(mb.position)
-			var e := _enemy_near(gp, 7.0 * MapDims.SIZE / maxf(1.0, size.x))
-			w.coop.ping("enemy" if e else "look", Defs.flat(e.position) if e else gp, e.eid if e else 0)
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed and _on_compass(mb.position):
-				if w.cam:
-					w.cam.reset_view()
-				Sfx.ui("click")
-			else:
-				_drag = mb.pressed
-				if mb.pressed:
-					_look(mb.position)
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and mb.alt_pressed and _on_map(mb.position):
-			# Alt+right-drag draws on the map for your side
-			sketch = PackedVector3Array([_to_world(mb.position)])
-			_sk_last = mb.position
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed and not sketch.is_empty():
-			if sketch.size() >= 2 and w.coop:
-				w.coop.sketch(PlayerInput.thin_line(sketch, CoCommand.SKETCH_PTS))
-			sketch = PackedVector3Array()
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			if _on_map(mb.position):
-				w.input.order_at(_to_world(mb.position))
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_left_button(mb)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_right_button(mb)
 		elif mb.pressed and w.cam and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			w.cam.zoom_step(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		accept_event()
 	elif ev is InputEventMouseMotion:
-		var mm := ev as InputEventMouseMotion
-		_hover = mm.position
-		if not sketch.is_empty() and mm.position.distance_to(_sk_last) > 3.0 and sketch.size() < 256:
-			sketch.append(_to_world(mm.position))
-			_sk_last = mm.position
-		var rk := Keys.label("cam_reset")
-		tooltip_text = ("Compass: north as the camera sees it.\nClick%s to turn back to the starting heading." % ((" (or %s)" % rk) if rk != "" else "")) if _on_compass(mm.position) else ""
-		if _drag:
-			_look(mm.position)
+		_mouse_moved(ev as InputEventMouseMotion)
 	elif ev is InputEventMagnifyGesture and w.cam:
 		# on a trackpad, a pinch over the map zooms the view, and so do two fingers, as the wheel does
 		w.cam.pinch((ev as InputEventMagnifyGesture).factor)
@@ -166,6 +137,51 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventPanGesture and w.cam:
 		w.cam.scroll_zoom((ev as InputEventPanGesture).delta.y)
 		accept_event()
+
+
+## Left button: Alt+click pings, a click on the compass turns the view back,
+## anything else looks there (and keeps looking while dragged).
+func _left_button(mb: InputEventMouseButton) -> void:
+	var w := hud.world
+	if mb.pressed and mb.alt_pressed and _on_map(mb.position) and w.coop:
+		# Alt+click pings the spot for your side (an enemy in sight there: "enemy spotted")
+		var gp := _to_world(mb.position)
+		var e := _enemy_near(gp, 7.0 * MapDims.SIZE / maxf(1.0, size.x))
+		w.coop.ping("enemy" if e else "look", Defs.flat(e.position) if e else gp, e.eid if e else 0)
+		return
+	if mb.pressed and _on_compass(mb.position):
+		if w.cam:
+			w.cam.reset_view()
+		Sfx.ui("click")
+		return
+	_drag = mb.pressed
+	if mb.pressed:
+		_look(mb.position)
+
+
+## Right button: Alt+drag sketches on the map for your side, a plain click orders there.
+func _right_button(mb: InputEventMouseButton) -> void:
+	var w := hud.world
+	if mb.pressed and mb.alt_pressed and _on_map(mb.position):
+		sketch = PackedVector3Array([_to_world(mb.position)])
+		_sk_last = mb.position
+	elif not mb.pressed and not sketch.is_empty():
+		if sketch.size() >= 2 and w.coop:
+			w.coop.sketch(PlayerInput.thin_line(sketch, CoCommand.SKETCH_PTS))
+		sketch = PackedVector3Array()
+	elif mb.pressed and _on_map(mb.position):
+		w.input.order_at(_to_world(mb.position))
+
+
+func _mouse_moved(mm: InputEventMouseMotion) -> void:
+	_hover = mm.position
+	if not sketch.is_empty() and mm.position.distance_to(_sk_last) > 3.0 and sketch.size() < 256:
+		sketch.append(_to_world(mm.position))
+		_sk_last = mm.position
+	var rk := Keys.label("cam_reset")
+	tooltip_text = ("Compass: north as the camera sees it.\nClick%s to turn back to the starting heading." % ((" (or %s)" % rk) if rk != "" else "")) if _on_compass(mm.position) else ""
+	if _drag:
+		_look(mm.position)
 
 
 func _notification(what: int) -> void:

@@ -109,7 +109,7 @@ func _brew_up() -> void:
 	_check("rewinding reconstructs the airborne pose", wk.turret.transform.is_equal_approx(airborne))
 	field.time += 3.0
 	wreck._update_turret_pose()
-	var box := Structure._bounds_in(wk.turret)
+	var box := WreckModel.bounds_in(wk.turret)
 	var lowest := INF
 	var highest := -INF
 	for i in 8:

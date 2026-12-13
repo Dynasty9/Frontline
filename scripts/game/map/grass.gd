@@ -170,6 +170,8 @@ func warming() -> bool:
 		return true
 	if level <= 0:
 		return false
+	if _warm_frames != 0:
+		return true
 	if _chunk_task >= 0 or not _placed.is_empty() or not _running.is_empty():
 		return true
 	var camera := get_viewport().get_camera_3d()
@@ -182,6 +184,56 @@ func warming() -> bool:
 		if Vector2(center.x - pos.x, center.z - pos.z).length() < 182.0 + CHUNK and StructureView.intersects_view(center, Vector3(CHUNK * 0.5, 50.0, CHUNK * 0.5), planes):
 			return true
 	return false
+
+
+## Every kind of thing a patch can hold (grass, reeds, bushes, stones, the
+## woodland floor, ground clutter, the waterside's logs and lilies), one of
+## each drawn a speck's size where the camera looks for a few frames while
+## the battle loads, so the renderer has built what it needs to draw them.
+## The first lily pads or reeds to come into view mid-battle were otherwise
+## a frame of 200-300 ms on the MacBook while that was built.
+const WARM_FRAMES := 20
+var _warm_frames := -1  # (-1: not begun; 0: done)
+var _warm_nodes: Array[Node] = []
+
+
+func _warm_kinds(camera: Camera3D) -> void:
+	if _warm_frames > 0:
+		_warm_frames -= 1
+		if _warm_frames == 0:
+			for node: Node in _warm_nodes:
+				node.queue_free()
+			_warm_nodes.clear()
+		return
+	_warm_frames = WARM_FRAMES
+	var eye := camera.global_position
+	var ahead := -camera.global_basis.z
+	var reach := 20.0
+	if ahead.y < -0.05:
+		reach = clampf((eye.y - atmo.world.ground_y(eye)) / -ahead.y, 4.0, 150.0)
+	var at := eye + ahead * reach
+	at.y = atmo.world.ground_y(at)
+	var pairs: Array = [[clump, mat, false], [reed, reed_mat, false], [bush, bush_mat, true], [stone, stone_mat, true], [stone, stone_mat, false]]
+	if woodland:
+		for i in mini(woodland.meshes.size(), woodland.materials.size()):
+			pairs.append([woodland.meshes[i], woodland.materials[i], false])
+	if clutter:
+		for m: ArrayMesh in clutter.meshes:
+			pairs.append([m, clutter.material, false])
+	if waterside:
+		pairs.append([waterside.log_mesh, waterside.material, false])
+		pairs.append([waterside.tangle_mesh, waterside.material, false])
+		for m: ArrayMesh in waterside.lily_meshes:
+			pairs.append([m, waterside.lily_mat, false])
+	var speck: Array = [Transform3D(Basis.from_scale(Vector3.ONE * 0.002), at)]
+	var plain: Array = [Color(0, 0, 0, 0)]
+	for pair: Array in pairs:
+		if pair[0] == null or pair[1] == null:
+			continue
+		var node := _mm(pair[0], pair[1], speck, plain, 400.0)
+		if pair[2]:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_warm_nodes.append(node)
 
 
 func request_rebuild(delay := 1.0) -> void:
@@ -216,6 +268,8 @@ func _view_process(dt: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return
+	if _warm_frames != 0:
+		_warm_kinds(camera)
 	_stream(camera.global_position)
 	_stone_shadow_t -= dt
 	if _stone_shadow_t <= 0.0:
@@ -336,7 +390,7 @@ func _stream(pos: Vector3) -> void:
 	_bounds.clear()
 	for key: Vector2i in _built.keys():
 		if absi(key.x - center.x) > REACH + 2 or absi(key.y - center.y) > REACH + 2:
-			for node in _built[key]:
+			for node: Variant in _built[key]:
 				node.queue_free()
 			_built.erase(key)
 	for key: Vector2i in _stale.keys():
@@ -462,8 +516,8 @@ func _job_for(cell: Vector2i) -> ChunkJob:
 
 func _clear() -> void:
 	_bounds.clear()
-	for k in _built:
-		for node in _built[k]:
+	for k: Variant in _built:
+		for node: Variant in _built[k]:
 			node.hide()
 			node.queue_free()
 	_built.clear()
@@ -525,7 +579,7 @@ func _blocked_job() -> BlockedJob:
 					j.boxes.append([Vector2(at.x, at.z), pit[1], float(st.yaw)])
 			j.boxes.append([Vector2(st.position.x, st.position.z), cleared, float(st.yaw)])
 	# sidewalks, squares, gardens and the like
-	for e in w.decor:
+	for e: Variant in w.decor:
 		if not String(e[0]) in ["walk", "walk_corner", "walk_crossing", "pave", "junction", "soft", "lot_pave", "drive", "path", "garden", "yard", "street_wide"]:
 			continue
 		var s3: Vector3 = e[3][0] if e[0] == "walk_crossing" else e[3]
@@ -552,7 +606,7 @@ func _blocked_job() -> BlockedJob:
 ## few metres in from it and on past its ends. The walls of one line (on the
 ## same 45 degree heading, within a few metres of one another) make one track,
 ## on the side picked from where the line is.
-static func field_tracks(w, roads: Array = []) -> Array:
+static func field_tracks(w: Variant, roads: Array = []) -> Array:
 	return lay_field_tracks(field_walls(w), _town_of(w), roads)
 
 
@@ -663,9 +717,9 @@ static func lay_field_tracks(walls: Dictionary, town: Rect2, roads: Array) -> Ar
 ## where there's no base near; where the base is too near for a track, just
 ## the way and the length (x, z) of the paths men have worn on foot from the
 ## pad's edge to it.
-static func _pad_track(w, pad) -> PackedVector3Array:
-	var base = null
-	for st in w.structures_near(pad.position, 90.0):
+static func _pad_track(w: Variant, pad: Variant) -> PackedVector3Array:
+	var base: Variant = null
+	for st: Variant in w.structures_near(pad.position, 90.0):
 		if st.team == pad.team and st.skind in [StructureKind.FOB, StructureKind.DEPOT] and not st.gone:
 			if base == null or Defs.flat(st.position - pad.position).length() < Defs.flat(base.position - pad.position).length():
 				base = st
@@ -803,7 +857,7 @@ class BlockedJob:
 
 	func run() -> void:
 		blocked.resize(MapDims.N * MapDims.N)
-		for b in boxes:
+		for b: Variant in boxes:
 			var c: Vector2 = b[0]
 			var h: Vector2 = b[1]
 			var yaw: float = b[2]
@@ -827,7 +881,7 @@ class BlockedJob:
 			while i >= 0:
 				blocked[i] = 1
 				i = riprap.find(1, i + 1)
-		for poly in roads:
+		for poly: Variant in roads:
 			var pts: PackedVector3Array = poly
 			for i in range(pts.size() - 1):
 				var a := pts[i]
@@ -971,7 +1025,7 @@ static func road_field(polys: Array, size: int, gravel := [], square := false) -
 	field.resize(size * size * 2)
 	var half := float(size) * 0.5
 	var factor := float(size) / MapDims.SIZE
-	for poly in polys + gravel:
+	for poly: Variant in polys + gravel:
 		var kind := 255 if gravel.has(poly) else 0
 		var pts: PackedVector3Array = poly
 		for i in pts.size() - 1:
@@ -1345,6 +1399,36 @@ static func _wet_at(wet: PackedFloat32Array, u: float, v: float) -> float:
 	return lerpf(lerpf(wet[i], wet[i + 1], x - x0), lerpf(wet[i + WET_CELLS], wet[i + WET_CELLS + 1], x - x0), z - z0)
 
 
+## A patch's instances (transforms `xf`, custom data `cd`) as a MultiMesh
+## buffer (TRANSFORM_3D with custom data: twelve floats of transform by
+## rows, then four of custom data, each instance), to hand over at once.
+static func instance_buffer(xf: Array, cd: Array) -> PackedFloat32Array:
+	var buf := PackedFloat32Array()
+	buf.resize(xf.size() * 16)
+	for i in xf.size():
+		var t: Transform3D = xf[i]
+		var b := t.basis
+		var c: Color = cd[i]
+		var k := i * 16
+		buf[k] = b.x.x
+		buf[k + 1] = b.y.x
+		buf[k + 2] = b.z.x
+		buf[k + 3] = t.origin.x
+		buf[k + 4] = b.x.y
+		buf[k + 5] = b.y.y
+		buf[k + 6] = b.z.y
+		buf[k + 7] = t.origin.y
+		buf[k + 8] = b.x.z
+		buf[k + 9] = b.y.z
+		buf[k + 10] = b.z.z
+		buf[k + 11] = t.origin.z
+		buf[k + 12] = c.r
+		buf[k + 13] = c.g
+		buf[k + 14] = c.b
+		buf[k + 15] = c.a
+	return buf
+
+
 func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1358,9 +1442,11 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 	# renderer, a stall for every patch with the renderer on its own thread)
 	var piece := mm.mesh.get_aabb() if mm.mesh else AABB()
 	var bounds := AABB()
+	# (all the patch's instances handed over in one buffer: an instance at a
+	# time was a command each for the render thread, thousands a patch and a
+	# dozen patches when the camera moves on, 50-60 ms frames on the MacBook)
+	var buf := instance_buffer(xf, cd)
 	for i in xf.size():
-		mm.set_instance_transform(i, xf[i])
-		mm.set_instance_custom_data(i, cd[i])
 		if deform_bounds:
 			var height: float = atmo.world.terrain.deform_at(xf[i].origin)
 			low = minf(low, height)
@@ -1371,6 +1457,8 @@ func _mm(mesh: Mesh, m: Material, xf: Array, cd: Array, vis: float) -> MultiMesh
 		bounds.position.y += low - 5.0
 		bounds.size.y += high - low + 10.0
 		mm.custom_aabb = bounds
+	if not xf.is_empty():
+		mm.buffer = buf
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = m

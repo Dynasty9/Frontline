@@ -111,10 +111,7 @@ static func _mesh(data: Array) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(data[1])
 	if not data[2].is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(data[2])
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	Mats.keep_arrays(mesh, arrays)
-	return mesh
+	return MeshArrays.kept_mesh(arrays)
 
 ## A rectangular domain with rectangular apertures. Split only at authored
 ## opening edges; generate front/back skins and jambs without runtime CSG.
@@ -142,7 +139,7 @@ func shell(region: Rect2, openings: Array[Rect2], depth: float) -> ArrayMesh:
 			if empty:
 				continue
 			var outline := PackedVector2Array([Vector2(xs[i], ys[j]), Vector2(xs[i + 1], ys[j]), Vector2(xs[i + 1], ys[j + 1]), Vector2(xs[i], ys[j + 1])])
-			var arrays := Mats._arrays(patch(outline, 0.0, depth), 0)
+			var arrays := MeshArrays.of(patch(outline, 0.0, depth), 0)
 			(data[0] as Array).append_array(arrays[Mesh.ARRAY_VERTEX])
 			(data[1] as Array).append_array(arrays[Mesh.ARRAY_NORMAL])
 			(data[2] as Array).append_array(arrays[Mesh.ARRAY_TEX_UV])

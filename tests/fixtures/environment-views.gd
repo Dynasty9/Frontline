@@ -812,7 +812,7 @@ func _dugout_shelter(world, prefix: String) -> void:
 			squad = sq
 	assert(squad != null, "a squad holds the line at (-18, -28)")
 	var c: Vector3 = squad.centroid()
-	var st = world.dugout_for(c, 20.0)
+	var st = TrenchSpots.dugout_for(world, c, 20.0)
 	assert(st != null, "with a dugout at hand")
 	var door: Vector3 = load(TRENCH_NET_PATH).dugout_door(st)
 	world.cam.dist = 13.0
@@ -848,7 +848,7 @@ func _dugout_shelter(world, prefix: String) -> void:
 func _source_hashes() -> Dictionary:
 	var hashes := {}
 	if "--capture-set=fortifications" in OS.get_cmdline_user_args():
-		for path in ["scripts/game/structures/trench_net.gd", "scripts/game/structures/trench_earth.gdshaderinc", "scripts/game/structures/works_models.gd", "scripts/game/structures/structure.gd", "scripts/game/map/grass.gd", "scripts/game/structures/trench_vegetation.gdshaderinc", "scripts/game/weather/atmosphere.gd", "scripts/game/map/mapgen.gd", "scripts/game/rendering/mats.gd", "tests/fixtures/environment-views.gd"]:
+		for path in ["scripts/game/structures/trench_net.gd", "scripts/game/structures/trench_earth.gdshaderinc", "scripts/game/structures/models/works_models.gd", "scripts/game/structures/structure.gd", "scripts/game/map/grass.gd", "scripts/game/structures/trench_vegetation.gdshaderinc", "scripts/game/weather/atmosphere.gd", "scripts/game/map/mapgen.gd", "scripts/game/rendering/mats.gd", "tests/fixtures/environment-views.gd"]:
 			hashes[path] = FileAccess.get_sha256("res://" + path)
 	return hashes
 

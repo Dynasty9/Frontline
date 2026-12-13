@@ -3,14 +3,13 @@
     "function-variable-name": 1
   },
   "scripts/game/map/mapgen.gd": {
-    "function-variable-name": 13
+    "function-variable-name": 11
   },
   "scripts/game/map/towngen.gd": {
-    "function-argument-name": 11,
-    "function-variable-name": 13
+    "function-argument-name": 1,
+    "function-variable-name": 11
   },
   "scripts/game/structures/structure.gd": {
-    "function-argument-name": 7,
-    "function-variable-name": 21
+    "function-variable-name": 14
   }
 }

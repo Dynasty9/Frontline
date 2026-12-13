@@ -50,6 +50,7 @@ func _run(work: Callable) -> void:
 	_tid = OS.get_thread_caller_id()
 	Thread.set_thread_safety_checks_enabled(false)
 	go.wait()
+	_gap_at = 0
 	Mats.slicer_tid = _tid
 	if resume.is_valid():
 		resume.call()
@@ -85,15 +86,74 @@ func finish() -> void:
 ## (the work's thread) Handed back to the main thread once the slice's time is
 ## up. Anyone else (a worker merging something of its own) goes on.
 func check() -> void:
+	if _debug_gaps and OS.get_thread_caller_id() == _tid:
+		_note_gap()
 	if Time.get_ticks_usec() >= ends_at and OS.get_thread_caller_id() == _tid:
 		if pause.is_valid():
 			pause.call()
 		Mats.slicer_tid = 0
 		back.post()
 		go.wait()
+		_gap_at = 0
 		Mats.slicer_tid = _tid
 		if resume.is_valid():
 			resume.call()
+
+
+## (the work's thread) Lets the main thread go on, the slice over, while the
+## work does something that touches nothing shared: Mats.pack, packing a big
+## merged mesh for the renderer (30-45 ms on the main thread on the PC, all of
+## a barricade's slow frame on the MacBook). take_back() waits for the next
+## slice. Only between pause and resume does the main thread see the shared
+## settings as its own, so nothing here may touch them.
+func let_go() -> void:
+	if not on_thread():
+		return
+	if pause.is_valid():
+		pause.call()
+	Mats.slicer_tid = 0
+	back.post()
+
+
+func take_back() -> void:
+	go.wait()
+	_gap_at = 0
+	Mats.slicer_tid = _tid
+	if resume.is_valid():
+		resume.call()
+
+
+## FL_DEBUG_SLOW_BUILD: a stretch of over 10 ms between two hand-back points
+## (a slice that couldn't end in time) is printed with where it began and
+## ended.
+static var _debug_gaps := OS.has_environment("FL_DEBUG_SLOW_BUILD")
+var _gap_at := 0
+var _gap_from := ""
+var _marks: Array[String] = []
+
+
+func _note_gap() -> void:
+	var now := Time.get_ticks_usec()
+	var here := _where()
+	if _gap_at > 0 and now - _gap_at > 10000:
+		print("SLICE GAP %.1f ms from %s to %s [%s]" % [(now - _gap_at) / 1000.0, _gap_from, here, ", ".join(_marks)])
+	_gap_at = now
+	_gap_from = here
+	_marks.clear()
+
+
+## (the work's thread, FL_DEBUG_SLOW_BUILD) A waypoint (Mats.mark), printed
+## with how far into the stretch it came if the stretch overruns.
+func mark(tag: String) -> void:
+	if _gap_at > 0 and _marks.size() < 64:
+		_marks.append("%s +%.1f" % [tag, (Time.get_ticks_usec() - _gap_at) / 1000.0])
+
+
+static func _where() -> String:
+	var out: Array[String] = []
+	for f: Dictionary in get_stack().slice(3, 7):
+		out.append("%s:%d %s" % [String(f.source).get_file(), f.line, f.function])
+	return " < ".join(out)
 
 
 ## Whether this is the work's own thread.

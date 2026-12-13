@@ -1380,7 +1380,7 @@ static func lines(polylines: Array, width: float) -> PackedVector2Array:
 ## leaves the pipe narrow and spreads as the exhaust mixes downstream; its
 ## edges wander as a real streak's do, the same every build.
 static func soot(length: float, width: float, mat: String, col: Variant = null) -> Array:
-	var base: Color = col if col is Color else Mats._preset(mat).get("col_a", Color(0.5, 0.5, 0.5))
+	var base: Color = col if col is Color else MaterialPresets.of(mat).get("col_a", Color(0.5, 0.5, 0.5))
 	var layers: Array = []
 	for i in 3:
 		var f: float = [1.0, 0.7, 0.42][i]

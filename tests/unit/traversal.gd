@@ -36,7 +36,7 @@ func test_terrain_traversal_keeps_movement_classes_and_water_crossings_safe() ->
 	tank.vkind = "tank"
 	tank.vdef = Defs.VEHICLES.tank
 	tank.position = c
-	tank._move_by(Vector3(2, 0, 0), 0.5)
+	tank.hull.move_by(Vector3(2, 0, 0), 0.5)
 	assert(tank.position.x > c.x + 0.9, "Tracked movement uses its own grid")
 	var routed := [false]
 	w.nav.request_path(tank, tank.position + Vector3(2, 0, 0), true, 0, 0, func(points: PackedVector3Array): routed[0] = not points.is_empty())
@@ -47,7 +47,7 @@ func test_terrain_traversal_keeps_movement_classes_and_water_crossings_safe() ->
 	truck.vkind = "supply"
 	truck.vdef = {"base": "supply"}
 	truck.position = c
-	truck._move_by(Vector3(2, 0, 0), 0.5)
+	truck.hull.move_by(Vector3(2, 0, 0), 0.5)
 	assert(truck.position.x == c.x, "Supply trucks cannot bypass forbidden terrain")
 	truck.free()
 	# A narrow ridge beside a flat centre still blocks a hull's footprint.

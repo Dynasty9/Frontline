@@ -58,6 +58,7 @@ func test_visibility_working_sets_preserve_smoke_lifecycle_and_scan() -> void:
 	w.despawn(changed)
 	assert(w.smoke_projectiles.size() == 10 and not w.combat.smoke_blocks(a, b))
 	w.fires.smokes.append([Vector3(0, 1.4, 100), 4.0])
+	w.combat.smoke_changed()  # (as the world does after each fire tick)
 	assert(w.combat.smoke_blocks(a, b), "Burning terrain must still screen sight")
 	await get_tree().process_frame
 	changed.free()

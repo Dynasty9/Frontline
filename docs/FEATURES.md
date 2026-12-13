@@ -48,10 +48,10 @@ changes any of them:
 | Mixed groups | Give squads on foot and ground vehicles one Move order to drive at the selected foot pace. A fresh vehicle-only move restores normal driving speed. |
 | One soldier | With a single man picked out: right-click to move him into the best cover at that spot, right-click an enemy to engage, a nest or mortar pit to man it; G / T throw, H hold, R fall back. Any squad order brings him back into the squad |
 | Standing orders | **K stance** (auto, prone, crouch, stand) and **J fire discipline** (fire at will, return fire, hold fire) for squads or one picked-out soldier; for vehicles J and **N target priority** (auto, armour, infantry), **T smoke** (vehicles alone selected), **U dismount**. The command card shows each order in force and drops half the men aboard, or one squad of several |
-| Squad | G grenade, T smoke, F mortar fire mission (mortar teams) |
+| Squad | G grenade, T smoke, F mortar fire mission (mortar teams: see **Fire missions** below) |
 | Build | Select infantry, click a building in the command card, left-click to place (R turns 90 degrees, Shift+wheel or Shift + two fingers 45). Everything snaps to a 1 m build grid, shown round the cursor while you place. **Click and drag** to lay a whole line of trenches, sandbags, wire, walls or tank traps (lines run at 45 degree headings) |
 | Defenses | Emplacements are crewed by any idle soldier standing next to them. Right-click a bunker with a squad to garrison it. Select a mortar pit for HE / smoke fire missions |
-| Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; mortars, artillery and orbiting support target an area without a direction |
+| Support | The buttons above the minimap (Z arms the first one ready): press on the target, **drag** to set the run-in direction for gun runs, bombing runs and recon passes, then release to call it in. A click keeps the default approach; orbiting support targets an area without a direction. The batteries behind the lines (155s, mortars, rockets, smoke) are fire missions: a click lays an open sheaf, a drag a linear one along the drag, F while aiming converges the 155s and mortars on one spot |
 | Observer | C director camera, V whose eyes to watch through, P pause, [ ] speed, F2 hide the interface. **Fire support** (observer bar) launches any air or artillery support anywhere to watch it |
 | At a vehicle's controls | Select one vehicle of yours and press **M** to take its controls (F, M or Esc hands it back). W / S drive, A / D steer (a boat: engines and helm), Space brakes. In a helicopter or drone the nose follows the mouse: W / S fly forward and back, A / D slide, Space / Ctrl climb and descend, Q / E turn, hold Alt to look round freely, H hover hold. The mouse lays the sight; left button fires the main armament, right the second (coaxial machine gun, a gunship's rockets), R or the middle button launches a missile, G fires the smoke dischargers. V changes the view, Z or the wheel the sight's magnification, **F1** shows the vehicle's controls |
 | Your commander | **Shift+M** drops him by parachute over the cursor (and goes back to him if he's already down). The movement keys steer the canopy. On foot, in first person: W / S / A / D move, Shift sprints, C crouches (Ctrl held), Z prone, Space jumps, the mouse looks, left button fires, right button aims down the sights, R reloads, G throws a grenade, **middle mouse (or T) marks what you're looking at** for your side (an enemy in sight: "enemy spotted", following him; anything else: "look here"; T does it at a vehicle's controls too, and everyone's marks stand over the ground on your glass), V first / third person, F1 the controls. In first person you see only your hands and rifle. **F** (or M) beside a vehicle of yours climbs in and takes its controls; F again steps out. **B** or Esc returns to the map |
@@ -548,7 +548,7 @@ The mission report records optional objectives separately from required completi
   whoever has the most. If everyone leaves, the mission's autopilot (the same one the automated tests use) keeps playing.
 - The end screen says what happened and what it cost (time, objectives, men lost, enemy killed), with **Try Again**.
 
-The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/missions.gd` (the content),
+The code: `scripts/game/missions/mission_director.gd` (the machinery), `scripts/game/missions/*_mission.gd` (the content, one operation each),
 `scripts/game/missions/mission_list.gd` (the catalogue), `scripts/ui/hud_objectives.gd` (the panel). Adding a mission is a
 catalogue entry in `MissionList.LIST`, a setup function and an autopilot function.
 
@@ -1170,7 +1170,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   The other side's engineers can save it: one standing on the deck for 4 s (`Structure.CUT_TIME`) finds the
   charges, laid or still being laid, and cuts them away (`Structure._cut_tick`), even with the fuse lit if he's out
   there in time. Both sides are told. Other soldiers walk over without finding them.
-  The AI commander holds the rivers on its side of the map the same way (`CommanderAI._bridges`): the bridges within
+  The AI commander holds the rivers on its side of the map the same way (`CommanderBridges.tick`): the bridges within
   500 m of its bases and nearer them than the enemy's. Once its barracks is up, and while it has engineers to spare
   from the base's own work (a second team, or nothing waiting on the one), they rig those bridges one at a time, two
   minutes apart, leaving the charges armed rather than lit (a reserved demolition: `Structure.armed`). Laying charges
@@ -1180,7 +1180,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   engineers blow it outright. A fallen bridge is mended once no enemy has been near it for 30 s, then rigged again. A
   recruit commander doesn't do any of this. `--scenario=bridge_ai` shows the whole cycle.
   When the way from its front FOB to the target it means to attack is cut by a river (no ground route, or one more
-  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderAI._cross_river`, looked at
+  than 1.6 times the straight line), the commander throws a field bridge across (`CommanderBridges.cross_river`, looked at
   every 30 s): at the narrowest deep water within reach of that FOB that leads most nearly towards the target, one at
   a time, when it can spare the supply. `--scenario=bridge_cross` shows it. A field bridge, the player's or the AI's,
   has to cross deep water somewhere along it: one laid along the river's shallow edge is refused.
@@ -1323,18 +1323,18 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   hedgerow or a wood can go up one tree after another, and a grass fire creeps off up a hillside. A heavy round on grass or in the woods' undergrowth can start a
   grass fire: a ragged line of flame that creeps outward over blackened ground and may spread on downwind for
   a while before it burns itself out. How high it flames follows what there is to burn (`Fires.fuel_at`, sent
-  with the fire): open grass (below `Vfx.GRASS_FLAME_FUEL`) draws no flames at all, only a broken band of
+  with the fire): open grass (below `GroundFires.GRASS_FLAME_FUEL`) draws no flames at all, only a broken band of
   smouldering embers along the front that breathes as the air stirs, a few flecks of burning grass lifting off
   it (not sparks) and pale smoke, and is ash in moments; the undergrowth and brush among trees stands up in flames over a man's height with
   embers glowing on behind it; grass soaked in fuel from a wreck burns fierce. The ground it has burnt over is
-  drawn on every setting (`Vfx._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
+  drawn on every setting (`GroundFires._burn_disc`, draped over the slope): black with grey ash behind the front, a broken
   glow along the front itself, its edge bulging and dipping where the grass carried the fire better or worse. A fire at full blaze also lofts **firebrands** (`Fires._brands`): burning
   embers carried up its column that the wind drops 7-35 m downwind, past the reach of its heat, so a fire jumps a
   street or a firebreak: a brand that lands on a roof, a tree or a crate stack may set it going, and one in dry grass
   may start a spot fire. Roofs and tall trees throw the most and the furthest, low fires few; rain all but stops
   them. Big fires show the flecks drifting off downwind over their columns, and each brand that comes down is
   drawn floating to where it lands (counters `firebrand`, `fire_spot`, `fire_spot_grass`). A burning roof, tower or
-  hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`Vfx._embers`, with Decals on): a decal
+  hut falling in throws a shower of them all round it, thickest downwind (`fire_fall_shower`). Behind the flames the ground smoulders (`GroundFires.embers`, with Decals on): a decal
   of glowing cracks between clods of ash and scattered coals (a cellular pattern's cell edges), emissive only and on
   the ground only, grows with the fire front and flickers, then cools over 75 s once the fire is out. At night it
   marks where the fire went; by day the sun swamps it. Whatever else burns out (`Vfx.smoulder`) leaves the same
@@ -1819,16 +1819,16 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
   AI commander's troop helicopters rope their sections in 60 m short of the objective when they join an attack,
   rather than land beside it, and the men assault from the foot of the ropes; at its own bases they land as
   before. The host moves the men; clients see them come down from their replicated positions and draw the ropes
-  from a count sent with the helicopter's properties (`Vehicle.order_rope`, `_rope_work`; counters
+  from a count sent with the helicopter's properties (`FastRope`; counters
   `fast_rope_start`, `fast_roped`, `fast_rope_fell`, `ai_fast_rope`). A man on the rope is `Soldier.Act.ROPE`,
   with a pose of his own (hands on the rope, boots clamped round it, rifle slung). The ropes are view only
-  (`Vehicle._rope_view`, `_rope_shape`): each runs out under its own weight, hangs from a bar over the door as a
+  (`FastRopeView`): each runs out under its own weight, hangs from a bar over the door as a
   curve pinned at the bar, at the hands and boots of each man on it and at the ground, bowed and swaying where
   it is slack and straight where it carries a man, with 3 m of tail curled on the ground; cast off, it falls,
   lies where it fell for a few seconds and goes.
 - Tanks smash through walls, trees and cars. The tracks and hull corners break house walls on contact, bringing down the roof and leaving a path across the slab. Solid bridge parapets and headquarters buildings stop the hull. Small arms ricochet off them. Frontal rockets can bounce,
   and a blown track leaves the tank stranded until engineers repair it. Destroyed vehicles become wrecks you can use as cover.
-  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`Vehicle._maybe_catch_fire`):
+  A hit that leaves a vehicle under a quarter of its strength may set it **on fire** (`VehicleFire`):
   likelier the harder the hit and the thinner the armour (a truck or technical readily, a tank seldom). Men riding in
   the back pile out at once, and the fire eats the hull - about a quarter of its strength in half a minute - until it
   brews up or is put out: the crew fights it with hand extinguishers (sometimes in time), a modern IFV's or tank's
@@ -1854,7 +1854,7 @@ av.gd`, `hnav.gd`, `terrain.gd`, `squad.gd`)
 - Coalition: battle tank, **IFV** (tracked, 25 mm with airburst rounds, carries a four-man fire team), **Humvee**
   (.50 cal), supply helicopter, **attack helicopter** (circles its target with a 30 mm chain gun firing explosive
   rounds, plus rocket salvos that ripple off the pods left and right in turn, about an eighth of a second apart,
-  as the pilot holds the trigger: `Vehicle._rocket_salvo`, each rocket's aim settled as the salvo starts).
+  as the pilot holds the trigger: `RocketPods.salvo`, each rocket's aim settled as the salvo starts).
 - Rebels: old tank, **BTR** (eight-wheeled APC, 14.5 mm, carries a fighter cell), technical, **AA technical** (twin
   23 mm that tears helicopters and drones apart), FPV operators with kamikaze drones, RPG teams.
 - **Mechanised infantry**: IFVs and BTRs come off the line loaded. The troops ride inside and dismount when the
@@ -3358,7 +3358,7 @@ Delta 1 - take objective, D4. Wilco.").
   its way. The squads' symbols carry an XO tab, and the order of battle and squad card read "XO HOLD Â· DEF E5".
 - The intents are commands like any other (`delegate` and `take_back` through `World.execute_cmd`), so a client
   delegates exactly as the host does; each side's intents reach its players in the team summary.
-- **An AI ally answers your pings** (`CommanderAI.answer_ping`): with an AI commander on your side, an "attack here"
+- **An AI ally answers your pings** (`CommanderPings.answer`): with an AI commander on your side, an "attack here"
   or "enemy spotted" ping gets up to two of its free squads (not a garrison, nor one already in an attack)
   sent in, two as a deliberate attack; "defend here" gets them dug in there; "need support" sends them to you.
   It says who's coming on the net, or that nobody is free; the squads go back to the company after a few minutes.
@@ -3424,7 +3424,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   once the turret has come round it sits on the sight's. Not for aircraft or for guns laid by range.
 - **Hand-laid fire on men.** A main gun's round bursts on the first enemy whose body is in its path
   (`Vehicle._cannon_round`), for a crew's shot and a player's, rather than flying on through him to the ground
-  behind. A machine gun the player has laid on a man hits more often than a crew's (`PILOT_MG_ACC`: the aim is his),
+  behind. A machine gun the player has laid on a man hits more often than a crew's (`PilotControls.MG_ACC`: the aim is his),
   out as far as the sight shows men (the gun's range times `Vision.PILOT_REACH_MG`), the odds thinning with range.
 - **What a crew with a player sees** (`Vision.piloted_eyes`). The commander's head out of the hatch watches
   `PILOT_ROUND` (3) times the vehicle's usual sight all round, and the gunner's magnified sight sees down the gun's
@@ -3459,7 +3459,7 @@ included (`scripts/game/player/pilot.gd`, `pilot_drive.gd`, `pilot_input.gd`, `p
   a scope with the sight line up it, the sweep going round every three seconds, and a blip for each aircraft
   within one and a half missile ranges that the side can see (hostile ones as red squares), fading until the
   sweep comes round. The optical sight has lead rings and spokes. The seeker rings the hostile aircraft nearest
-  the sight line that a missile would take ("tone", by the host's own rule in `Vehicle._pilot_missile`) and boxes
+  the sight line that a missile would take ("tone", by the host's own rule in `PilotControls._missile`) and boxes
   the one a missile is flying at; the panel gives that target's range, height and speed, and a pip per missile.
 - **Cars and trucks** (`hud_wheeled.gd`). Seat: a dial cluster (tachometer, speedometer, fuel, temperature,
   volts, gear, lamps); trucks, vans and haulers get a lorry's plain panel (speed, fuel, temperature, brake air).
@@ -3681,3 +3681,30 @@ Town entrances blend gravel into asphalt through irregular edges. Local repair p
 Trees, hedges and shrubs use photographed needle/leaf cards, preserving batched rendering, burning and destruction. Broadleaf crowns use smaller cards with open gaps at the same triangle count; photographs blend in linear light and both sides receive skylight. Beyond the playable boundary, patchy hillside forests use a four-variant, five-elevation prebaked fir atlas and two triangles per tree; slope, height and coast masks keep cliffs and water clear. The two nearest elevation views blend around the physical crown centre as the camera tilts; isolated texture-array mipmaps keep neighbouring views from bleeding together. Shared seeded density masks connect trees with woodland ground cover. High/Ultra shadows also ground those trees with cast shadows; Low/Off avoids that pass. These scenery-only trees add no combat cover. Setting View distance / detail to Near disables distant forests.
 
 Scenery terrain and forests share a cached sky-visibility and sun-shadow map generated from the same height field as their geometry. It renders once when the map or lighting mood changes; switching moods reuses the forest batches. Ridge shadows continue across the playable boundary, while gameplay heights and visibility rules remain authoritative. Rain puddles are limited to gentle slopes.
+
+## Fire missions
+
+Every indirect-fire weapon shoots by a firing table (`FireMission`, `scripts/game/combat/fire_mission.gd`): the mortar
+teams, mortar pits, self-propelled howitzers, rocket trucks and the batteries behind the lines (155 mm, mortars,
+rockets, smoke).
+
+- **Aiming.** Press F (or the card's button) and the cursor shows what the fire direction centre would tell an
+  observer: each gun's reach (its nearest and farthest range), a dashed line from it to the target, a cross where
+  every round is aimed and the ground most of them fall in (twice the probable error, longer in range than across),
+  and in figures the range, bearing in mils, charge and elevation and time of flight. Out of range turns it red.
+- **Sheaf and rounds.** A click lays the mission on one spot (converged: a bunker, a gun), F again while aiming
+  opens it over an area (men in a field), and a drag lays it along a line (a trench, a treeline, a smoke screen).
+  Shift+wheel sets the rounds for an on-map gun (a mortar team 1-8, a pit 1-10, a howitzer 1-6); rocket launchers
+  only ever fire an area or a line. A battery behind the lines fires its fixed volleys: four 155s twice each, four
+  mortars three times, sixteen rockets; each volley's rounds arrive within a second of each other.
+- **Flight.** Mortars and howitzers fire the upper register on the lowest charge that reaches, so a near target is a
+  steep, long flight (a mortar 5-8 s, a howitzer 7-9 s, the batteries 9-12 s); the shell climbs as high as that time
+  in the air takes (g·T²/8).
+- **Dispersion.** Rounds fall normally distributed about their aim, not evenly over a disc: half within one probable
+  error, the odd one well off, with a gun's error in range two to three times its error in deflection. On top of
+  that, the first mission on new ground carries the gun's unregistered aiming error, shared by all its rounds; a
+  second mission within 45 m and two and a half minutes of the last keeps only a third of it, as an observer
+  correcting onto the target would.
+- **Feedback.** The radio calls "Shot, over" with the time of flight as the first round leaves, "Splash, over" five
+  seconds before it lands, and the crew call "Rounds complete". Each of your rounds in the air shows on the ground
+  where it was aimed, a ring closing as it comes down and the seconds left, turning to SPLASH in the last five.

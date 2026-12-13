@@ -501,111 +501,125 @@ func _selection(cam: Camera3D, p: CoCommand.Presence) -> void:
 ## dragging - so two commanders don't put a barrage on the same wood, or
 ## trenches across each other.
 func _intent(cam: Camera3D, p: CoCommand.Presence) -> void:
-	var w := hud.world
-	var col := w.coop.color(p.peer)
+	var col := hud.world.coop.color(p.peer)
 	match p.mode:
 		CoCommand.Mode.PLACE:
-			var def: Dictionary = Defs.BUILDINGS.get(p.kind, {})
-			if def.is_empty():
-				return
-			var sz: Vector2 = def.size
-			if p.drag and Defs.flat(p.s_a - p.s_b).length() > 1.5:
-				var dir := Defs.flat(p.s_a - p.s_b).normalized()
-				var side := dir.cross(Vector3.UP).normalized()
-				var hw := sz.y * 0.5 + (TrenchNet.HALF_W if p.kind == "trench" else 0.0)
-				_ground_poly(cam, [p.s_b + side * hw, p.s_a + side * hw, p.s_a - side * hw, p.s_b - side * hw], col, 1.0, 0.2)
-				# a tick at each length of it, as it will be built
-				var span := Defs.flat(p.s_a - p.s_b).length()
-				var seg := maxf(1.0, sz.x)
-				var k := seg
-				while k < span - 0.5:
-					var q := p.s_b + dir * k
-					var t0 := _gp(cam, q + side * hw)
-					var t1 := _gp(cam, q - side * hw)
-					if t0 != Vector2.INF and t1 != Vector2.INF:
-						draw_line(t0, t1, _a(col, 0.6), 1.2, true)
-					k += seg
-			else:
-				var half := sz * 0.5
-				var bs := Basis(Vector3.UP, p.ryaw)
-				var pts := []
-				for o: Vector3 in [Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, -half.y), Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y)]:
-					pts.append(p.s_a + bs * o)
-				_ground_poly(cam, pts, col if p.ok else UiKit.BAD, 1.0, 0.22)
-				# the way it faces
-				var f := p.s_a + bs * Vector3(0, 0, -half.y - 1.5)
-				var fa := _gp(cam, p.s_a + bs * Vector3(0, 0, -half.y))
-				var fb := _gp(cam, f)
-				if fa != Vector2.INF and fb != Vector2.INF:
-					draw_line(fa, fb, _a(col, 0.9), 2.0, true)
-					_arrow_head(fb, fa, col, 0.9, 6.0)
+			_intent_place(cam, p, col)
 		CoCommand.Mode.SUPPORT:
-			var sd: Dictionary = Defs.SUPPORT.get(p.kind, {})
-			if sd.is_empty():
-				return
-			var gp := p.s_a
-			var dir := Defs.flat(p.s_b - p.s_a)
-			dir = dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD
-			var side := dir.cross(Vector3.UP)
-			var danger := Color(1.0, 0.42, 0.3)
-			var tag_at := Vector2.INF
-			match String(sd.get("shape", "circle")):
-				"strafe":
-					var a2 := gp - dir * 20.0
-					var b2 := gp + dir * 20.0
-					_ground_poly(cam, [a2 + side * 3.0, b2 + side * 3.0, b2 - side * 3.0, a2 - side * 3.0], col, 1.0, 0.14)
-					_run_in(cam, gp - dir * 34.0, gp - dir * 22.0, col)
-					tag_at = _gp(cam, b2 + side * 3.0)
-				"line" when sd.has("drop"):
-					# a drop: the strip his paratroopers will come down on (no danger sign: it's men, not bombs)
-					var half := Paradrop.exit_along(Paradrop.stick_of(String(sd.drop)) - 1, Paradrop.stick_of(String(sd.drop))) * 0.6 + float(Defs.PARA.scatter)
-					var wd := float(Defs.PARA.scatter)
-					var a3 := gp - dir * half
-					var b3 := gp + dir * half
-					_ground_poly(cam, [a3 + side * wd, b3 + side * wd, b3 - side * wd, a3 - side * wd], col, 1.0, 0.14)
-					_run_in(cam, gp - dir * (half + 22.0), gp - dir * (half + 6.0), col)
-				"line":
-					for i in 4:
-						var t2 := _ring(cam, gp + dir * (-15.0 + i * 10.0), 4.0, col, 0.9, false, 24)
-						if i == 3:
-							tag_at = t2
-					_run_in(cam, gp - dir * 32.0, gp - dir * 20.0, col)
-				"orbit":
-					_ground_disc(cam, gp, float(sd.get("r", 38.0)), danger, 0.06)
-					tag_at = _ring(cam, gp, float(sd.get("r", 38.0)), col, 0.95, true, 36, 2.5)
-					_ring(cam, gp, Projectile.AC_R * 0.45, danger, 0.4, false, 32, 1.2)
-				_:
-					var rr := float(sd.get("r", 14.0))
-					_ground_disc(cam, gp, rr, danger, 0.08)
-					tag_at = _ring(cam, gp, rr, col, 0.95, false, 36, 2.5)
-					_ring(cam, gp, rr * 0.55, danger, 0.5, true, 36, 1.4)
-			var c0 := _gp(cam, gp)
-			if c0 != Vector2.INF:
-				_crosshair(c0, danger, 1.0)
-			if tag_at != Vector2.INF:
-				# danger close: a hazard sign on the edge of where it will land
-				draw_circle(tag_at, 11.0, Color(0, 0, 0, 0.5))
-				draw_circle(tag_at, 9.5, Color(0.1, 0.03, 0.02, 0.92))
-				draw_arc(tag_at, 9.5, 0.0, TAU, 24, col, 2.0, true)
-				_danger(tag_at + Vector2(0, -0.5), 5.2, danger, 1.0)
+			_intent_support(cam, p, col)
 		CoCommand.Mode.ABILITY:
 			var c1 := _gp(cam, p.s_a)
 			if c1 != Vector2.INF:
 				_crosshair(c1, col, 0.95)
 		CoCommand.Mode.ORDER:
-			var ocol: Color = MapSymbols.ORDER_COLORS.get(p.kind, col)
-			# from the units he's sending to where he's sending them
-			var from := _sel_centre(p)
-			if from != Vector3.INF and Defs.flat(from - p.s_a).length() > 4.0:
-				_ground_dash(cam, from, p.s_a, col, 0.75, 2.0)
-			_ring(cam, p.s_a, 2.2, ocol, 0.95, false, 24, 2.2)
-			if p.drag and Defs.flat(p.s_b - p.s_a).length() > 1.0:
-				var a3 := _gp(cam, p.s_a)
-				var b3 := _gp(cam, p.s_a + Defs.flat(p.s_b - p.s_a).normalized() * 7.0)
-				if a3 != Vector2.INF and b3 != Vector2.INF:
-					draw_line(a3, b3, Color(0, 0, 0, 0.45), 5.0, true)
-					draw_line(a3, b3, _a(ocol, 0.95), 2.5, true)
-					_arrow_head(b3, a3, ocol, 0.95, 8.0)
+			_intent_order(cam, p, col)
+
+
+## A building (or a dragged line of them) he is placing.
+func _intent_place(cam: Camera3D, p: CoCommand.Presence, col: Color) -> void:
+	var def: Dictionary = Defs.BUILDINGS.get(p.kind, {})
+	if def.is_empty():
+		return
+	var sz: Vector2 = def.size
+	if p.drag and Defs.flat(p.s_a - p.s_b).length() > 1.5:
+		var dir := Defs.flat(p.s_a - p.s_b).normalized()
+		var side := dir.cross(Vector3.UP).normalized()
+		var hw := sz.y * 0.5 + (TrenchNet.HALF_W if p.kind == "trench" else 0.0)
+		_ground_poly(cam, [p.s_b + side * hw, p.s_a + side * hw, p.s_a - side * hw, p.s_b - side * hw], col, 1.0, 0.2)
+		# a tick at each length of it, as it will be built
+		var span := Defs.flat(p.s_a - p.s_b).length()
+		var seg := maxf(1.0, sz.x)
+		var k := seg
+		while k < span - 0.5:
+			var q := p.s_b + dir * k
+			var t0 := _gp(cam, q + side * hw)
+			var t1 := _gp(cam, q - side * hw)
+			if t0 != Vector2.INF and t1 != Vector2.INF:
+				draw_line(t0, t1, _a(col, 0.6), 1.2, true)
+			k += seg
+	else:
+		var half := sz * 0.5
+		var bs := Basis(Vector3.UP, p.ryaw)
+		var pts := []
+		for o: Vector3 in [Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, -half.y), Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y)]:
+			pts.append(p.s_a + bs * o)
+		_ground_poly(cam, pts, col if p.ok else UiKit.BAD, 1.0, 0.22)
+		# the way it faces
+		var f := p.s_a + bs * Vector3(0, 0, -half.y - 1.5)
+		var fa := _gp(cam, p.s_a + bs * Vector3(0, 0, -half.y))
+		var fb := _gp(cam, f)
+		if fa != Vector2.INF and fb != Vector2.INF:
+			draw_line(fa, fb, _a(col, 0.9), 2.0, true)
+			_arrow_head(fb, fa, col, 0.9, 6.0)
+
+
+## Where his fire support will land, with a danger sign on its edge.
+func _intent_support(cam: Camera3D, p: CoCommand.Presence, col: Color) -> void:
+	var sd: Dictionary = Defs.SUPPORT.get(p.kind, {})
+	if sd.is_empty():
+		return
+	var gp := p.s_a
+	var dir := Defs.flat(p.s_b - p.s_a)
+	dir = dir.normalized() if dir.length() > 0.1 else Vector3.FORWARD
+	var side := dir.cross(Vector3.UP)
+	var danger := Color(1.0, 0.42, 0.3)
+	var tag_at := Vector2.INF
+	match String(sd.get("shape", "circle")):
+		"strafe":
+			var a2 := gp - dir * 20.0
+			var b2 := gp + dir * 20.0
+			_ground_poly(cam, [a2 + side * 3.0, b2 + side * 3.0, b2 - side * 3.0, a2 - side * 3.0], col, 1.0, 0.14)
+			_run_in(cam, gp - dir * 34.0, gp - dir * 22.0, col)
+			tag_at = _gp(cam, b2 + side * 3.0)
+		"line" when sd.has("drop"):
+			# a drop: the strip his paratroopers will come down on (no danger sign: it's men, not bombs)
+			var half := Paradrop.exit_along(Paradrop.stick_of(String(sd.drop)) - 1, Paradrop.stick_of(String(sd.drop))) * 0.6 + float(Defs.PARA.scatter)
+			var wd := float(Defs.PARA.scatter)
+			var a3 := gp - dir * half
+			var b3 := gp + dir * half
+			_ground_poly(cam, [a3 + side * wd, b3 + side * wd, b3 - side * wd, a3 - side * wd], col, 1.0, 0.14)
+			_run_in(cam, gp - dir * (half + 22.0), gp - dir * (half + 6.0), col)
+		"line":
+			for i in 4:
+				var t2 := _ring(cam, gp + dir * (-15.0 + i * 10.0), 4.0, col, 0.9, false, 24)
+				if i == 3:
+					tag_at = t2
+			_run_in(cam, gp - dir * 32.0, gp - dir * 20.0, col)
+		"orbit":
+			_ground_disc(cam, gp, float(sd.get("r", 38.0)), danger, 0.06)
+			tag_at = _ring(cam, gp, float(sd.get("r", 38.0)), col, 0.95, true, 36, 2.5)
+			_ring(cam, gp, Projectile.AC_R * 0.45, danger, 0.4, false, 32, 1.2)
+		_:
+			var rr := float(sd.get("r", 14.0))
+			_ground_disc(cam, gp, rr, danger, 0.08)
+			tag_at = _ring(cam, gp, rr, col, 0.95, false, 36, 2.5)
+			_ring(cam, gp, rr * 0.55, danger, 0.5, true, 36, 1.4)
+	var c0 := _gp(cam, gp)
+	if c0 != Vector2.INF:
+		_crosshair(c0, danger, 1.0)
+	if tag_at != Vector2.INF:
+		# danger close: a hazard sign on the edge of where it will land
+		draw_circle(tag_at, 11.0, Color(0, 0, 0, 0.5))
+		draw_circle(tag_at, 9.5, Color(0.1, 0.03, 0.02, 0.92))
+		draw_arc(tag_at, 9.5, 0.0, TAU, 24, col, 2.0, true)
+		_danger(tag_at + Vector2(0, -0.5), 5.2, danger, 1.0)
+
+
+## An order he is giving: a line from the units to the spot, and its facing when dragged.
+func _intent_order(cam: Camera3D, p: CoCommand.Presence, col: Color) -> void:
+	var ocol: Color = MapSymbols.ORDER_COLORS.get(p.kind, col)
+	# from the units he's sending to where he's sending them
+	var from := _sel_centre(p)
+	if from != Vector3.INF and Defs.flat(from - p.s_a).length() > 4.0:
+		_ground_dash(cam, from, p.s_a, col, 0.75, 2.0)
+	_ring(cam, p.s_a, 2.2, ocol, 0.95, false, 24, 2.2)
+	if p.drag and Defs.flat(p.s_b - p.s_a).length() > 1.0:
+		var a3 := _gp(cam, p.s_a)
+		var b3 := _gp(cam, p.s_a + Defs.flat(p.s_b - p.s_a).normalized() * 7.0)
+		if a3 != Vector2.INF and b3 != Vector2.INF:
+			draw_line(a3, b3, Color(0, 0, 0, 0.45), 5.0, true)
+			draw_line(a3, b3, _a(ocol, 0.95), 2.5, true)
+			_arrow_head(b3, a3, ocol, 0.95, 8.0)
 
 
 ## The middle of what a commander has selected (INF if nothing).

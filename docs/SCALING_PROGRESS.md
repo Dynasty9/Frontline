@@ -679,3 +679,172 @@ no gain. A build compared against itself drifts by about ±0.5 ms between
 rounds. Keep the comparison checkout outside the project. In one 4-round check with
 the copy under `build/`, the project's own runs were about 7% slower. With the
 copy outside, the difference went away.
+
+## A shot gives its firer away to each enemy squad once (12 December 2026)
+
+`Combat.fire_bullet` (at most every 1.5 s a firer) listed everyone within
+75 m of the firer with `soldiers_near`, then went through the list for the
+living enemies with a squad and told each one's squad. `World.enemy_squads_near`
+does it in one look over the cells: a man on the firer's side (or on none) is
+passed over before he is measured, and each squad is told once (a second
+`report` of the same man in the same moment changes nothing), in the order its
+first man came. tests/unit/enemy_squads_near.gd checks the squads and their
+order against the old way over 60 shots; fingerprints of attack, breach, tank,
+tactics and a 160-man stress fight match `main`.
+
+Timed (combat stress, 480 + 20, 2 km, seed 3, 15 s, both checkouts outside the
+project, 3 pairs): the reveal 0.81 / 0.76 / 0.72 -> 0.57 / 0.54 / 0.51 ms a
+tick.
+
+## Threat points pass over far or worse contacts first (12 December 2026)
+
+`Squad.threat_points` (every man's sector check, through `sector_threats`, and
+the squad brain's `enemy_dir`) looked at each known contact's man (gone?
+alive?) before working out how far off he was, then handed every survivor to
+`_insert_threat`, which threw away all but the nearest three. A squad in a
+fight knows of dozens. Now a contact over 120 m off, or no nearer than the
+three already found, is passed over on its distance alone, exactly as
+`_insert_threat` would have, before its man is looked at. Same points, same
+order (tests/unit/threat_points.gd compares it with the old way over 40
+squads, ties included); fingerprints of attack, breach, tank, tactics and a
+160-man stress fight match `main`.
+
+Timed (combat stress, 480 + 20, 2 km, seed 3, 15 s, both checkouts outside the
+project, 3 pairs): `_sector_dir` 1.22 / 1.31 / 1.21 -> 1.04 / 0.99 / 0.98 ms a
+tick.
+
+Checked and dropped: walking the hash's cells in `soldiers_near` directly
+rather than through `units_near` saved about 3% of its time, under the noise.
+
+## Suppression looks along the round's line (12 December 2026)
+
+A round's suppression (`Combat._suppress`) asked `soldiers_near` for every man
+in a circle round the whole of its flight (radius half its length plus 3 m: up
+to 44 m for a long burst) and then kept those within 3 m of the line. It now
+asks `World.soldiers_by_line`, which walks only the spatial hash's cells within
+3 m of the line on the ground, column by column, in the order `soldiers_near`
+lists them. Every man within 3 m of the line in three dimensions is within 3 m
+of it on the ground, so nobody is missed, and the men are rattled in the same
+order: fingerprints of attack, breach, tank, tactics and a 160-man stress fight
+match `main` at every check (tests/unit/suppression_line.gd checks the order
+over 45 lines through 400 men).
+
+Timed directly (combat stress, 480 + 20, 2 km, seed 3, 15 s, two alternating
+pairs, both checkouts outside the project): `_suppress` 0.58 / 0.73 -> 0.26 /
+0.28 ms a tick. Whole-tick pairs on this 4-core VM wander by 1 to 2 ms between
+runs, more than this saves, so `tools/perf_ab.py` (6 rounds) showed soldiers
+19.92 -> 19.39 ms, faster in 3 of 6: noise.
+
+Tried and dropped: telling each squad near a firer of him once rather than once
+for each of its men standing together (`fire_bullet`'s reveal). The reveal
+pass cost 0.58-0.72 ms a tick before and 0.61-0.67 after: nothing measurable.
+
+## Smoke clouds copied into flat lists (12 December 2026)
+
+Every sight line in a fight asks whether smoke closes it: about 340 lines a
+tick in the combat stress battle, most of them through one of a dozen smoke
+screens and a handful of burning houses. Each one read every smoke round's
+place and cloud size off the round itself. `Combat.smoke_blocks` now reads
+them from two flat lists (cloud middles and radii) that it copies out the first
+time a line is asked about after a cloud changed: a round's cloud growing or
+thinning (its `smoke_r` setter tells Combat), a round coming or going, the
+fires' smoke being redrawn, or a new tick. Fights match main tick for tick.
+
+| combat, 480 men (nested, 3 runs each) | main | this |
+| --- | --- | --- |
+| `scan LOS` | 2.66 / 2.66 / 2.65 ms | 2.28 / 2.17 / 2.22 ms |
+
+## Men who can't fire soon step every second tick (12 December 2026)
+
+In the combat stress battle (480 men) about 190 men a tick ran their full fight
+tick though only about 8 of them fired: most were ducked below their cover
+till their next look over it, or between bursts. A man at a halt who can't
+fire for the next two ticks now runs it every second tick (`ALERT_EVERY`) on
+the time gathered meanwhile (`Soldier._holding_fire`). A round, or his look
+over the wall, still comes on the tick it would have; he only settles, turns
+or changes posture a tick later. A man with an enemy in view stays on every
+tick, since he may take him on at any tick. That changes the random draws, so
+fights no longer match main step for step (the same seed still gives the same
+fight).
+
+| combat, 480 men | main | this |
+| --- | --- | --- |
+| `_fight_tick` (nested, 3 runs) | 9.7 / 9.7 / 9.4 ms | 7.7 / 7.9 / 7.7 ms |
+| soldiers (same runs) | 25.5 / 25.7 / 24.9 ms | 23.8 / 24.1 / 23.6 ms |
+
+Idle is unchanged (idle men are already on the quiet tier). Over 18 seeded
+fights (6 stress at 160 men for 45 s, 12 `attack` for 90 s) shots, hits, hit
+rate, men killed and downed, peeks and routs all stayed within one standard
+error of main's. The delegated yard attack (`attack`, 150 s) clears the yard
+(at most one defender left) in 19 of 24 seeds on main and 18 of 24 here, not
+the same ones: seed 3 now leaves two.
+
+## Ground concealment for the contact list in one pass, and a dry-ground check first (12 December 2026)
+
+`_rebuild_uhash` called `terrain.concealment(pos)` for every living man every
+tick (about a third of the rebuild's script time, measured alone: 234 of 741 us
+at 480 men) and `is_moving()` for each. The man's own factor (0.7 when he has
+lain quiet in cover) is now set in the loop, `is_moving` is written out, and
+`TerrainMap.conceal_contacts` multiplies every man's factor by his ground's
+concealment in one loop over the packed contact list, with the same two
+operands, so every factor is bit-for-bit what it was
+(tests/unit/conceal_contacts.gd checks 2000 points over every mix of ground).
+
+`Soldier._keep_out_of_deep_water` asked `too_deep` and then `depth_at` of
+every man every tick; it now asks `wet_at` once and returns on dry ground,
+where both of those answer no.
+
+Fingerprints of attack, breach, tank, tactics and a 160-man stress fight match
+`main`. Timed with both checkouts outside the project (480 + 20, 2 km, seed 3,
+15 s): spatial hash 1.60 -> 1.44 ms idle (3 pairs) and 1.24 -> 1.10 ms in
+combat (2 pairs); soldiers 10.40 -> 10.08 ms idle, faster in every pair.
+
+## The world's "who is near here" lookups ask a native grid (13 December 2026)
+
+With the native library, `World._rebuild_uhash` no longer fills `_uhash` (a
+dictionary of arrays of units, read cell by cell in GDScript). In the same
+pass that gathers the perception index's contacts it lays out flat arrays of
+where every soldier (not hidden) and vehicle stands, their sides and which
+are soldiers, and hands them to `UnitGrid` (native/src/unit_grid.rs), which
+sorts them into cells in place. `units_near`, `soldiers_near`,
+`enemy_squads_near` and `soldiers_by_line` ask it which units may be in
+reach: the units in the same cells the world's own lookup went through, in
+the same order, less the soldiers who stood more than 3 m (`GRID_SLACK`)
+farther off than asked when the grid was built. The world then measures
+each from where it is now, as before, so the answers are the same (a man
+would have to cover more than 3 m inside one tick to be missed). Without
+the native library nothing changes.
+
+| combat, 480 men, Godot 4.8 | main | this |
+| --- | --- | --- |
+| lookups (`units_near`, `soldiers_near`, `enemy_squads_near`, `soldiers_by_line`, nested, 3 runs) | 1.69 / 1.67 / 1.68 ms | 1.08 / 1.05 / 0.96 ms |
+| spatial hash (same runs) | 1.45 / 1.46 / 1.46 ms | 1.34 / 1.33 / 1.26 ms |
+
+Fights are unchanged (the same fingerprints over five seeded fights). This
+is the first step to keeping where every unit is in flat arrays the native
+code reads directly; then the lookups need not go back to GDScript to
+measure.
+
+## Settled men skip their whole tick when their fight tick is skipped (13 December 2026)
+
+A man at a halt with nothing to shoot already skips his fight tick on
+alternate ticks (every sixth when quiet), but the rest of his tick still ran
+every tick: deep water, fatigue, posture checks and his flags.
+`Soldier._settled_tick` now asks first. A man alive, on no task, with nothing
+on his hands and not due to think, whose fight tick is skipped this tick,
+only runs his timers down and gets his breath back (as `_fatigue_tick` would:
+he's at a halt and his posture holds); everything else waits for his next
+full tick. His fight ticks come on the same ticks, on the same time, as
+before (tests/unit/settled_men.gd).
+
+| combat, 480 men, Godot 4.8, timers off | before | this |
+| --- | --- | --- |
+| men a tick running their full tick (profiled, seed 3) | 472 | 401 |
+| the same, with covering fire out of reach no longer keeping men on every tick | 472 | 325 |
+| total, with that change too, mean of seeds 3, 5, 7, 11, 13, 17, 19, 23 | 30.8 ms | 29.9 ms (faster on every seed) |
+
+On its own it is within run-to-run noise (28.4 -> 27.8 ms over seeds 3, 5 and
+7, two runs each): fewer men qualify until covering fire out of reach stops
+keeping them on every tick. A settled man's flags and posture checks catch
+up a tick later, so the stress fight changes slightly; the attack, breach,
+tank and tactics fingerprints match `main`.

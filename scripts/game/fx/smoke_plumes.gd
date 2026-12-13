@@ -113,66 +113,77 @@ func tick(dt: float, on: bool) -> void:
 		_fire_t = 1.0
 		_fires()
 	_flash_age += dt
+	var flash := _current_flash()
+	for pl: Variant in _p:
+		_tick_plume(pl, dt, cam, flash)
+
+
+## How bright the last burst still lights the smoke round it.
+func _current_flash() -> float:
 	# (a burst's light is gone in a tenth of a second; the fog's blending over
 	# frames draws it out a little more)
 	var flash := _flash_size * exp(-_flash_age * 22.0) if _flash_age < 0.3 else 0.0
 	# (and by day the sun and sky swamp it: the pall hardly shows it)
 	if flash > 0.0 and world.get("fx") and world.fx and world.fx.gunfx:
 		flash *= lerpf(AirLights.DAY_K, 1.0, world.fx.gunfx.darkness())
-	for pl: Variant in _p:
-		var v: FogVolume = pl[0]
-		if not v.visible:
-			continue
-		pl[4] = float(pl[4]) + dt
-		var age := float(pl[4])
-		var life := float(pl[5])
-		if age >= life:
-			v.visible = false
-			continue
-		var size := float(pl[3])
-		var src: Vector3 = pl[2]
-		# a blast's cloud drifts off whole and spreads; a fire's stays rooted
-		# over it, its plume reaching downwind
-		# (a blast's pall comes out of the burst and draws out downwind from
-		# it over its first seconds: at its full length at once, its thick
-		# middle stood ten metres off from a burst that had only just happened)
-		var out := 1.0 if pl[7] else smoothstep(0.0, 9.0, age)
-		# (and it leaves no faster than the burst's own smoke is carried, or the
-		# two part company: the wind aloft has it only later)
-		var carried := lerpf(Fires.WIND.length(), WeatherGrid.DRIFT, smoothstep(8.0, 30.0, age))
-		var drift := 0.0 if pl[7] else carried * age * out
-		# (one burst's smoke is a cloud, not a streamer: it is short to begin
-		# with and draws out slowly)
-		var length := (24.0 + 14.0 + 7.0 * size) if pl[7] else (9.0 + 4.0 * size) * lerpf(0.5, 1.0, out) + carried * age * 0.4 * out
-		var width := (9.0 + 5.0 * size) * lerpf(0.55, 1.0, out) + age * 0.35
-		var height := (8.0 + 6.0 * size) * lerpf(0.6, 1.0, out) + (6.0 if pl[7] else age * 0.5)
-		if int(pl[9]) >= 0:
-			# (a fuel fire's hot column stands taller than a grass fire's haze)
-			height *= float(Vfx.SMOKE_LOOKS[int(pl[9])].plume[3])
-		var w3 := Vector3(_wind.x, 0.0, _wind.y)
-		var gy: float = world.ground_y(src)
-		# (a fire's column rises from the flames, on a roof as on the ground)
-		var base := maxf(gy, src.y - 1.5) if pl[7] else gy
-		v.size = Vector3(length, height, width)
-		v.position = Vector3(src.x, base, src.z) + w3 * (drift + length * 0.5 - 3.0) + Vector3(0, height * 0.5 - 1.0, 0)
-		# (a blast's thins away over its life; a fire's stands as long as it
-		# burns, its life pushed on at every look, and thins out once it's out)
-		var fade := smoothstep(0.0, 5.0, life - age) if pl[7] else pow(1.0 - age / life, 1.4)
-		# (a blast's pall is what its cloud thins out into: it gathers as that
-		# cloud goes, and thinly. Thick over the burst from the first second,
-		# it hid the burst's own smoke behind a pale haze)
-		var k := float(pl[6]) * (smoothstep(0.0, 2.5, age) if pl[7] else 0.3 * smoothstep(1.5, 7.0, age)) * fade
-		(pl[1] as ShaderMaterial).set_shader_parameter("density", 0.34 * k * _debug_k)
-		var m: ShaderMaterial = pl[1]
-		m.set_shader_parameter("spread", clampf(age / 20.0, 0.0, 1.0))
-		m.set_shader_parameter("cam_pos", cam)
-		# a burst close by lights the pall round it
-		var fk := 0.0
-		if flash > 0.0:
-			fk = flash * clampf(1.0 - Defs.flat(_flash_at - v.position).length() / (30.0 + length * 0.5), 0.0, 1.0)
-		m.set_shader_parameter("flash", fk * glow_k)
-		if fk > 0.0:
-			m.set_shader_parameter("flash_at", _flash_at)
+	return flash
+
+
+## Moves, sizes, thins and lights one plume (`pl`) for this frame.
+func _tick_plume(pl: Variant, dt: float, cam: Vector3, flash: float) -> void:
+	var v: FogVolume = pl[0]
+	if not v.visible:
+		return
+	pl[4] = float(pl[4]) + dt
+	var age := float(pl[4])
+	var life := float(pl[5])
+	if age >= life:
+		v.visible = false
+		return
+	var size := float(pl[3])
+	var src: Vector3 = pl[2]
+	# a blast's cloud drifts off whole and spreads; a fire's stays rooted
+	# over it, its plume reaching downwind
+	# (a blast's pall comes out of the burst and draws out downwind from
+	# it over its first seconds: at its full length at once, its thick
+	# middle stood ten metres off from a burst that had only just happened)
+	var out := 1.0 if pl[7] else smoothstep(0.0, 9.0, age)
+	# (and it leaves no faster than the burst's own smoke is carried, or the
+	# two part company: the wind aloft has it only later)
+	var carried := lerpf(Fires.WIND.length(), WeatherGrid.DRIFT, smoothstep(8.0, 30.0, age))
+	var drift := 0.0 if pl[7] else carried * age * out
+	# (one burst's smoke is a cloud, not a streamer: it is short to begin
+	# with and draws out slowly)
+	var length := (24.0 + 14.0 + 7.0 * size) if pl[7] else (9.0 + 4.0 * size) * lerpf(0.5, 1.0, out) + carried * age * 0.4 * out
+	var width := (9.0 + 5.0 * size) * lerpf(0.55, 1.0, out) + age * 0.35
+	var height := (8.0 + 6.0 * size) * lerpf(0.6, 1.0, out) + (6.0 if pl[7] else age * 0.5)
+	if int(pl[9]) >= 0:
+		# (a fuel fire's hot column stands taller than a grass fire's haze)
+		height *= float(Vfx.SMOKE_LOOKS[int(pl[9])].plume[3])
+	var w3 := Vector3(_wind.x, 0.0, _wind.y)
+	var gy: float = world.ground_y(src)
+	# (a fire's column rises from the flames, on a roof as on the ground)
+	var base := maxf(gy, src.y - 1.5) if pl[7] else gy
+	v.size = Vector3(length, height, width)
+	v.position = Vector3(src.x, base, src.z) + w3 * (drift + length * 0.5 - 3.0) + Vector3(0, height * 0.5 - 1.0, 0)
+	# (a blast's thins away over its life; a fire's stands as long as it
+	# burns, its life pushed on at every look, and thins out once it's out)
+	var fade := smoothstep(0.0, 5.0, life - age) if pl[7] else pow(1.0 - age / life, 1.4)
+	# (a blast's pall is what its cloud thins out into: it gathers as that
+	# cloud goes, and thinly. Thick over the burst from the first second,
+	# it hid the burst's own smoke behind a pale haze)
+	var k := float(pl[6]) * (smoothstep(0.0, 2.5, age) if pl[7] else 0.3 * smoothstep(1.5, 7.0, age)) * fade
+	(pl[1] as ShaderMaterial).set_shader_parameter("density", 0.34 * k * _debug_k)
+	var m: ShaderMaterial = pl[1]
+	m.set_shader_parameter("spread", clampf(age / 20.0, 0.0, 1.0))
+	m.set_shader_parameter("cam_pos", cam)
+	# a burst close by lights the pall round it
+	var fk := 0.0
+	if flash > 0.0:
+		fk = flash * clampf(1.0 - Defs.flat(_flash_at - v.position).length() / (30.0 + length * 0.5), 0.0, 1.0)
+	m.set_shader_parameter("flash", fk * glow_k)
+	if fk > 0.0:
+		m.set_shader_parameter("flash_at", _flash_at)
 
 
 ## The shade each plume throws (SmokeShadow): the tube's body as a blob,

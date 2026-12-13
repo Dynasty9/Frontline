@@ -144,7 +144,7 @@ func check_batched_tints() -> void:
 		var before := view.get_texture().get_image()
 		var groups := {}
 		var parts := []
-		Mats._collect(holder, holder.transform, groups, parts, [], true, true)
+		Mats.collect(holder, holder.transform, groups, parts, [], true, true)
 		holder.free()
 		holder = Node3D.new()
 		view.add_child(holder)
@@ -238,7 +238,7 @@ void fragment() { float tar; ALBEDO = street_surface(scan, noise, vec2(0.0), tar
 	assert(track.is_equal_approx(bare), "Outside town the road ribbon leaves the ground to draw the road: %s vs %s" % [track, bare])
 	for kind in ["roof_tile", "roof_concrete", "wood_dark", "bark"]:
 		var photographed := Mats.get_mat(kind).duplicate() as ShaderMaterial
-		assert(photographed.get_shader_parameter("pattern") == Mats.WEATHERED_PHOTO)
+		assert(photographed.get_shader_parameter("pattern") == MaterialPresets.WEATHERED_PHOTO)
 		var unlit := Shader.new()
 		unlit.code = photographed.shader.code.replace("render_mode specular_schlick_ggx;", "render_mode unshaded;")
 		photographed.shader = unlit
