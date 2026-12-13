@@ -54,6 +54,19 @@ static func _free_rids(device: RenderingDevice, rids: Array[RID]) -> void:
 		RenderingServer.call_on_render_thread(_free_rids.bind(device, rids))
 
 
+## The frame's scene buffers, or null when there are none or the view is
+## under 16 pixels a side (too small for the passes' tiles to be worth a
+## dispatch): every pass checks this before it touches the frame.
+static func _scene_buffers(render_data: RenderData) -> RenderSceneBuffersRD:
+	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	if buffers == null:
+		return null
+	var size: Vector2i = buffers.get_internal_size()
+	if size.x < 16 or size.y < 16:
+		return null
+	return buffers
+
+
 ## A matrix into a shader's float buffer at `at`, column by column.
 static func _put(h: PackedFloat32Array, at: int, m: Projection) -> void:
 	for c in 4:
