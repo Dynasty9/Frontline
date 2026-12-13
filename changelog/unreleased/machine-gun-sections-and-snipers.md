@@ -16,7 +16,7 @@ caption = "A machine-gun section sweeps a wall with fire, then a sniper drops a 
   and the assistant keeps the gun fed.
 - **Suppression depends on cover**: machine-gun rounds crack past wide enough to rattle a whole squad. Men caught
   in the open are pinned flat, men behind a hedge a little less, and men behind
-  sandbags or a stone wall are only kept down. A wall doesn't help once the gun is round its side, and a trench
+  sandbags or a stone wall are only kept down. A wall doesn't help once the gun is round behind it, and a trench
   doesn't help when the gun fires straight down it.
 - **Sniper team** (Coalition M2010, Rebel Dragunov): a sniper and his spotter, both seeing further than anyone else
   on foot. One round kills out to 150 m. The sniper takes a moment on each new target, less with his spotter

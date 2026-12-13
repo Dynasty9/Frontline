@@ -36,7 +36,7 @@ func test_suppression_depends_on_the_cover_between_him_and_the_gun() -> void:
 		s.cover_mat = Cover.SOFT if k == "soft" else Cover.HARD
 		s.cover_n = Vector3(0, 0, 1)  # facing the gun
 	var flank: Soldier = men.flanked
-	flank.cover_n = Vector3(1, 0, 0)  # his wall faces east: the gun is off to his left
+	flank.cover_n = Vector3(0.95, 0, -0.3).normalized()  # his wall faces east and away: the gun is round behind it
 	for s: Soldier in men.values():
 		s.add_suppression(30.0, gun)
 	var v := {}

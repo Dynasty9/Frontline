@@ -121,7 +121,7 @@ const BEATEN_D := 2.5
 ## How much sooner a sniper fires on a new mark with his spotter calling it.
 const SPOTTED_AIM := 0.6
 const LK_SUPPRESS := 12.0  # how long a tripod gun keeps firing on where men went to ground (s)
-const FLANKED_DOT := 0.25  # fire from further round than this (cos) comes past his cover, not into it
+const FLANKED_DOT := -0.2  # fire from further round than this (cos) comes past his cover, not into it: well behind the line of his wall
 const LADDER_EXIT_SECONDS := 1.4
 const LADDER_TRANSFER_SECONDS := 0.8
 var door_st: Structure = null
@@ -2912,8 +2912,8 @@ func _retreat_tick(dt: float) -> void:
 ## Fire coming from round the side of his wall (or from behind it) passes his
 ## cover by: it shelters him only from the front.
 func _flanked(from_pos: Vector3) -> bool:
-	if cover_n == Vector3.ZERO or from_pos == Vector3.ZERO:
-		return false
+	if cover_type != Cov.LOW or cover_n == Vector3.ZERO or from_pos == Vector3.ZERO:
+		return false  # (a wall in the open: indoors, round a corner or in a hide, every side counts)
 	var to := Defs.flat(from_pos - position)
 	return to.length() > 1.0 and to.normalized().dot(cover_n) < FLANKED_DOT
 
