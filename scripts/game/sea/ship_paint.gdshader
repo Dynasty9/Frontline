@@ -4,10 +4,29 @@ render_mode cull_disabled;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float length_m;
 uniform float freeboard;
-uniform int livery = 0;
+uniform float stem;
+uniform vec3 hull_coat;
+uniform vec3 works_coat;
+uniform vec3 roof_coat;
+uniform vec3 deck_coat;
+uniform vec3 bottom_coat = vec3(0.435,0.184,0.131);
+uniform float belt_y;
+uniform float recognition_m;
+uniform sampler2D panels : repeat_disable, filter_linear_mipmap_anisotropic;
+uniform vec4 rows;
+uniform sampler2D stencil : repeat_disable, filter_linear_mipmap_anisotropic;
+uniform vec4 digits;
+uniform vec3 ink;
+uniform bool counterchange;
+uniform vec4 pennant;
+uniform float draft_m;
+uniform bool feet;
+instance uniform vec4 stowed = vec4(0.0);
+instance uniform vec3 crown = vec3(0.0);
 uniform float damage = 0.0;
 varying vec3 p;
 varying vec3 local_n;
+varying vec3 station;
 
 float stamp(vec2 q) {
 	vec3 v = fract(vec3(q.xyx) * vec3(0.1031,0.11369,0.13787));
@@ -24,6 +43,8 @@ float seam(float d, float radius, float width) {
 void vertex() {
 	p = VERTEX;
 	local_n = NORMAL;
+	float a = cos(stowed.w), b = sin(stowed.w);
+	station = stowed.xyz + vec3(a*p.x+b*p.z, p.y, a*p.z-b*p.x);
 	if (UV.x == 7.0 && PROJECTION_MATRIX[3][3] == 0.0) {
 		float depth = -(MODELVIEW_MATRIX * vec4(VERTEX,1.0)).z;
 		float pixel = 2.0*depth / (abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y);
@@ -31,23 +52,48 @@ void vertex() {
 	}
 }
 
-vec3 camouflage(vec3 c, float z, float height) {
-	if (livery == 1) {
-		float band = min(abs(z+0.17-0.0028*height),abs(z-0.144+0.0028*height));
-		if (band<0.021) {
-			c = band<0.011 ? vec3(0.14,0.18,0.195) : vec3(0.81,0.79,0.74);
+// Elevations and plan occupy separate rows. Take derivatives before
+// choosing a side to keep a turret's centreline out of the mip calculation.
+vec3 painted(vec3 base, bool plan) {
+	float row = plan ? rows.z : (station.x < 0.0 ? rows.x : rows.y);
+	if (row < 0.0) return base;
+	vec2 uv = vec2(station.z-stem,plan ? station.x : station.y)/length_m;
+	uv.y = clamp(uv.y*4.0 + (plan ? 0.5 : 0.0),0.002,0.998)*rows.w;
+	vec4 mask = textureGrad(panels,uv+vec2(0.0,row*rows.w),dFdx(uv),dFdy(uv));
+	return base*(1.0-mask.a)+mask.rgb;
+}
+
+float numeral(vec2 q,float index) {
+	vec2 uv = vec2((fract(q.x)+index)/16.0,q.y);
+	vec2 scale = vec2(0.0625,1.0);
+	return textureGrad(stencil,uv,dFdx(q)*scale,dFdy(q)*scale).a;
+}
+
+vec3 markings(vec3 c, float deck, float pixel) {
+	float x = p.z-stem;
+	float side = p.x < 0.0 ? 1.0 : -1.0;
+	if (pennant.w>0.0) {
+		vec2 q = vec2((x-length_m*pennant.x)*side,deck-p.y-pennant.z);
+		q /= pennant.y*vec2(0.96,1.28);
+		q += vec2(0.5*pennant.w,0.5);
+		if (q.x>=0.0 && q.x<pennant.w && q.y>0.0 && q.y<1.0) {
+			vec3 pigment = counterchange && c.g<0.6 ? vec3(0.93) : ink;
+			c = mix(c,pigment,numeral(q,digits[int(q.x)]));
 		}
-		if (abs(z)>0.385+0.0022*height) c = vec3(0.26,0.31,0.325);
-		float bow = 0.75+2.5*exp(-abs(z+0.4)*87.0);
-		if (z < -0.29 && z > -0.406 && height < bow) c = vec3(0.79);
-	} else if (livery == 2) {
-		if (height < freeboard-0.65) c *= vec3(0.59,0.66,0.74);
-	} else if (livery == 3 || livery == 4) {
-		float cut = z*4.0 + (livery == 4 ? 0.9 : 0.15);
-		float a = sin((cut+height*0.022)*7.7);
-		float b = sin((cut-height*0.027)*4.1);
-		if (min(a,b)>-0.22) c *= vec3(0.44,0.51,0.59);
-		else if (max(a,b)>0.66) c *= vec3(0.74,0.82,0.83);
+	}
+	// A draught scale is read at the foot of each figure.
+	float dx = x - (x<0.5*length_m ? 0.021 : 0.972)*length_m;
+	if (abs(dx)<0.18 && abs(p.y)<2.6 && pixel<0.18) {
+		float step_m = feet ? 0.3048 : 0.2;
+		float mark = (p.y+draft_m)/step_m;
+		float level = floor(mark);
+		float unit = mod(2.0*level,10.0);
+		float number = feet ? level : (unit>0.0 ? unit : floor(level/5.0));
+		vec2 q = vec2(dx*side/(step_m*0.45),0.89-1.56*fract(mark));
+		if (q.x >= (number>=10.0 ? -1.0 : 0.0) && q.x<1.0 && q.y>0.0) {
+			float index = q.x<0.0 ? floor(number/10.0) : mod(number,10.0);
+			c = mix(c,vec3(0.82),numeral(q,index)*(1.0-smoothstep(0.04,0.18,pixel)));
+		}
 	}
 	return c;
 }
@@ -59,8 +105,8 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	vec3 n = abs(normalize(local_n));
 	vec2 st = n.y > 0.72 ? p.xz : (n.x > n.z ? p.zy : p.xy);
-	float z = p.z/length_m;
-	float deck = freeboard*(1.0+0.48*pow(max(0.0,-2.0*z),2.8));
+	float z = (p.z-stem)/length_m-0.5;
+	float deck = UV.y;
 	float pixel = max(0.001,length(fwidth(p)));
 	float fine = 1.0-smoothstep(0.08,0.34,pixel);
 	float broad = texture(grain,st*0.031).r-0.5;
@@ -68,20 +114,44 @@ void fragment() {
 	float fleck = texture(grain,st*1.34).r-0.5;
 	float chip = texture(grain,st*3.28).r-0.5;
 	float relief = 0.00083*fleck+0.00051*chip;
-	float polish = 0.445+0.13*brush+0.17*fleck;
+	float polish = 0.57+0.1*brush+0.12*fleck;
 	float weather = 0.0;
-	float metal = 0.205;
-	float shade = 0.819;
+	float metal = 0.094;
+	float shade = 0.85;
+	if (kind==1) {
+		vec3 base = belt_y>0.0 && p.y>belt_y ? works_coat : hull_coat;
+		c = painted(base,false);
+	} else if (kind==5) {
+		c = crown.r>0.0 ? crown : painted(roof_coat,true);
+	} else if (kind==2 || kind==9 || kind==10) {
+		c = painted(deck_coat.r>0.0 ? deck_coat : c,true);
+		if (recognition_m>0.0 && station.z-stem < recognition_m) {
+			float d = 0.866*(station.z-stem) + 0.5*station.x;
+			float band = seam(mod(d+4.0,8.0)-4.0,2.0,max(0.001,fwidth(d)));
+			c = mix(vec3(0.91,0.89,0.82),vec3(0.78,0.17,0.14),band);
+		}
+	} else if (kind==0 || kind==3 || kind==4) {
+		// Retain the workshop's darker shades, brass, canvas and glass.
+		float value = dot(c,vec3(0.30,0.59,0.11));
+		float spread = max(c.r,max(c.b,c.g))-min(c.r,min(c.b,c.g));
+		float coated = smoothstep(0.33,0.5,value)*(1.0-smoothstep(0.09,0.17,spread));
+		if (coated>0.0) {
+			vec3 base = works_coat;
+			if (n.y<0.93 && station.y>0.45*freeboard) base = painted(base,false);
+			c = mix(c,base*clamp(value*1.49,0.71,1.19),coated);
+		}
+	}
 	if (kind==1 || kind==3 || kind==4 || kind==5) {
 		bool hull = kind==1;
 		if (hull) {
-			c = camouflage(c,z,p.y);
-			if (p.y<0.63) c = p.y>-0.82 ? vec3(0.135,0.146,0.152) : vec3(0.435,0.184,0.131);
-			// Fouling just below the waterline, over red anti-fouling paint.
+			float boot = clamp(freeboard*0.082,0.22,0.65);
+			if (p.y<boot) c = p.y>-1.55*boot ? vec3(0.11,0.12,0.128) : bottom_coat;
+			// Fouling just below the waterline.
 			float scum = smoothstep(-6.1,-1.2,p.y+broad*1.3)*(1.0-smoothstep(-0.76,0.12,p.y+0.39*brush));
 			c = mix(c,vec3(0.46,0.358,0.198)*(1.0+0.48*fleck+0.43*chip+0.42*broad),scum*clamp(0.87+broad+fleck,0.0,1.0));
 			polish += scum*0.3;
-			shade *= 0.91+0.061*smoothstep(0.9,deck,p.y);
+			shade *= 0.915+0.066*smoothstep(0.1,deck,p.y);
+			c = markings(c,deck,pixel);
 		}
 		vec2 size = hull ? vec2(6.4,1.46) : vec2(2.8,2.41);
 		vec2 grid = st/size;
@@ -90,8 +160,8 @@ void fragment() {
 		float line = max(seam(edge.x,0.009,pixel),seam(edge.y,0.014,pixel));
 		float ridge = max(seam(edge.x-0.021,0.009,pixel),seam(edge.y-0.023,0.013,pixel));
 		float plate = stamp(floor(grid))-0.5;
-		shade *= 1.0+0.059*plate+0.17*ridge-0.23*line;
-		relief += 0.004*(ridge-line)+0.0018*brush;
+		shade *= 1.0+0.036*plate+0.13*ridge-0.21*line;
+		relief += 0.0026*(ridge-line)+0.0015*brush;
 		float fault = smoothstep(0.06,0.33,broad*0.56+fleck+0.61*brush);
 		weather += fault*(0.31*exp(-abs(edge.x)*13.0)+0.34*exp(-abs(edge.y)*17.0));
 		// Concentrate rust at seams, with a narrow core and a fainter run below it.
@@ -112,7 +182,7 @@ void fragment() {
 		if (hull) {
 			vec2 hole = vec2((fract(p.z/2.8)-0.5)*2.8,p.y-deck+1.29);
 			float count = stamp(vec2(floor(p.z/9.34),1.0));
-			if (count>0.29 && abs(z)<0.445) {
+			if (count>0.29 && abs(z)<0.445 && abs(z+.5-pennant.x)*length_m>(0.5*pennant.w+0.2)*pennant.y) {
 				float r = length(hole);
 				float lip = seam(r-0.176,0.021,pixel);
 				float dark = smoothstep(-0.49*pixel,0.48*pixel,0.145-r);
@@ -140,13 +210,10 @@ void fragment() {
 		float fibre = texture(grain,p.xz*vec2(3.3,0.07)).r-0.5;
 		shade *= 1.0+fine*(0.23*(stamp(floor(strip))-0.5)-0.61*line+0.26*fibre);
 		relief += 0.0015*fibre-0.0033*line;
-		c = mix(c,vec3(dot(c,vec3(0.34,0.5,0.16))),0.37);
+		c = mix(c,vec3(dot(c,vec3(0.34,0.5,0.16))),0.17);
 		// Rain darkens the ends of adjacent planks by different amounts.
 		float damp = smoothstep(0.12,0.31,texture(grain,p.xz*vec2(0.039,0.025)).r-0.5 + 0.3*fibre);
 		shade *= 1.0-0.18*damp;
-		if (livery==5 && z < -0.34) {
-			c = mix(vec3(0.85,0.79,0.69),vec3(0.61,0.078,0.054),step(0.5,fract((p.z-abs(p.x))/10.0)));
-		}
 	} else if (kind==9 || kind==10) {
 		// Brass hold-down strips on linoleum and the shallow tread on steel.
 		metal = 0.11;
@@ -182,7 +249,7 @@ void fragment() {
 		float flakes = 0.49*chip+0.77*fleck+0.37*brush;
 		float salt = texture(grain,st*vec2(.32,.27)+.214).r-0.5;
 		float worn = smoothstep(-.11,.11,salt+broad*.41);
-		weather += fine*worn*.83*smoothstep(.16,.33,flakes+.26*salt);
+		weather += fine*worn*.29*smoothstep(.21,.36,flakes+.26*salt);
 		shade += fine*(.084*exp(-abs(flakes-.187)*31.0)+.086*salt);
 		relief += fine*.0016*salt;
 	}

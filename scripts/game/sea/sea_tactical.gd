@@ -110,8 +110,11 @@ func _draw() -> void:
 		draw_arc(center,s.range_m()*k,0,TAU,144,UiKit.fa(UiKit.ACCENT,0.65),1.2,true)
 		if full:
 			draw_arc(center,s.spec.detect*k,0,TAU,144,UiKit.fa(UiKit.INTEL,0.35),1.0,true)
+		var aim := b.guns.solution(b,s,s.selected_tubes)
+		if s.selected_tubes:
+			_launchers(s,aim,k)
 		if s.free_aim or s.target >= 0:
-			var point := to_chart(b.guns.solution(b,s,s.selected_tubes))
+			var point := to_chart(aim)
 			draw_dashed_line(center,point,UiKit.fa(UiKit.ACCENT,0.74),1.2,4.0)
 			draw_arc(point,4,0,TAU,18,UiKit.ACCENT,1.0,true)
 	for i: int in b.chart.zones.size():
@@ -136,6 +139,33 @@ func _draw() -> void:
 	draw_line(Vector2(13,size.y-10),Vector2(13+distance_km*1000*k,size.y-10),SeaPort.GRAY,2.0)
 	UiKit.mono_at(self,Vector2(13,size.y-14),"%d km" % distance_km,10,SeaPort.GRAY)
 	draw_rect(Rect2(Vector2.ONE,size-2.0*Vector2.ONE),UiKit.RULE2,false,1.0)
+
+
+func _launchers(s: SeaShip, aim: Vector3, k: float) -> void:
+	var radius := clampf(s.range_m()*k*.43,23,size.x*.17)
+	var ranges := {}
+	for i: int in s.battery():
+		var bank := s.spec.mounts[i]
+		var center := to_chart(s.pose*bank.pos)
+		var color := UiKit.GOOD if s.ready(i) else UiKit.INTEL
+		var zero := -.5*PI-s.yaw-bank.rest
+		for sector: Vector2 in bank.sectors:
+			var arc := Vector2(zero+sector.x,zero+sector.y)
+			if ranges.has(arc):
+				continue
+			ranges[arc] = true
+			draw_arc(center,radius,arc.x,arc.y,22,UiKit.fa(color,.8),2.1,true)
+			for angle_rad: float in [arc.x,arc.y]:
+				var edge := Vector2.from_angle(angle_rad)
+				draw_line(center+edge*(radius-5),center+edge*radius,color,1.2,true)
+		if not s.bearing[i]:
+			continue
+		for j: int in bank.barrels:
+			if not full and j!=0 and j!=bank.barrels-1:
+				continue
+			var start := s.pose*bank.muzzle(j,s.train[i],0)
+			var end := start + SeaGuns.course(s,bank,aim,j)*s.range_m()
+			draw_line(to_chart(start),to_chart(end),UiKit.fa(color,.51 if full else .38),1.1,true)
 
 
 func _land(chart: SeaChart, k: float) -> void:

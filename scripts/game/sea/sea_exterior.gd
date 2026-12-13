@@ -3,6 +3,7 @@ extends RefCounted
 ## Original meshes are built once for each hull at sea. Repeated weapons
 ## and their cradles are shared by every ship using that manufactured part.
 var plan: Dictionary
+var finishes: Dictionary[String,SeaPaint] = {}
 var parts: Dictionary[String,ArrayMesh] = {}
 static var _ships := {}
 static var guns := {}
@@ -18,9 +19,11 @@ class Preview:
 	var batches: Array[Dictionary] = []
 	var tasks := -1
 	var lane_next := LANES
+	var finish: String
 
-	func _init(spec: SeaSpec) -> void:
+	func _init(spec: SeaSpec, preferred := SeaPaint.STANDARD) -> void:
 		id = spec.id
+		finish = preferred
 		armor = spec.armor
 		art = SeaExterior.cached(id)
 		if art:
@@ -29,7 +32,7 @@ class Preview:
 		art = SeaExterior.new()
 		art.plan = (load("res://assets/sea/plans/" + id + ".json") as JSON).data
 		for site: Dictionary in spec.layout.guns + spec.layout.aa:
-			for key: String in [str(site.model),str(site.model)+"/tubes"]:
+			for key: String in [str(site.model),str(site.model)+"/tubes",str(site.model)+"/projectile"]:
 				if SeaExterior.guns.has(key):
 					var mesh := SeaExterior.guns[key].get_ref() as ArrayMesh
 					if mesh:
@@ -52,7 +55,9 @@ class Preview:
 				SeaFittings.tops(spec,art.plan,batch)
 			2,3:
 				SeaHardware.equip(spec,art.plan,lane == 2,batch)
-				if lane == 3:
+				if lane == 2:
+					art.finishes[finish] = SeaPaint.new(spec.id,finish)
+				else:
 					SeaOrdnance.lights(spec,art.parts,batch)
 		batches[lane] = batch
 
@@ -99,10 +104,10 @@ static func cached(id: String) -> SeaExterior:
 	return _ships[id].get_ref() as SeaExterior if _ships.has(id) else null
 
 
-static func for_ship(spec: SeaSpec) -> SeaExterior:
+static func for_ship(spec: SeaSpec, finish := SeaPaint.STANDARD) -> SeaExterior:
 	var art := cached(spec.id)
 	if not art:
-		var build := Preview.new(spec)
+		var build := Preview.new(spec,finish)
 		build.join()
 		while not build.advance(true):
 			pass
@@ -131,6 +136,8 @@ func equip(model: SeaModel) -> void:
 		elif key.begins_with("@roof"):
 			parent = model.mount_nodes[key.trim_prefix("@roof").get_slice("/",0).to_int()]
 		var instance := SeaMesh.mount(parent,parts[key],model.material)
+		if key.begins_with("@roof"):
+			model.roof_gear.append(instance)
 		if key in ["@wire","@rails"]:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sets := {}
@@ -138,7 +145,9 @@ func equip(model: SeaModel) -> void:
 		var key: String = site.model
 		var frame := light_site(site)
 		if site.parent >= 0:
-			SeaMesh.mount(model.mount_nodes[site.parent],parts[key],model.material,spec.length*9).transform = frame
+			var mount := SeaMesh.mount(model.mount_nodes[site.parent],parts[key],model.material)
+			mount.transform = frame
+			model.roof_gear.append(mount)
 		else:
 			if not sets.has(key):
 				sets[key] = []
@@ -154,5 +163,5 @@ func equip(model: SeaModel) -> void:
 		var mounts := MultiMeshInstance3D.new()
 		mounts.multimesh = batch
 		mounts.material_override = model.material
-		mounts.visibility_range_end = spec.length*9
+		mounts.visibility_range_end = SeaMesh.HORIZON
 		model.detailed.add_child(mounts)

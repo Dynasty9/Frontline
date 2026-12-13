@@ -88,6 +88,8 @@ func start_local(a: Dictionary) -> int:
 		"mode":"coop" if a.has("coop") else "versus", "max_players":seats if a.has("coop") else seats * 2}
 	if a.has("seed"):
 		conf.fixed_seed = int(a.seed)
+	if a.get("finishes") is Dictionary:
+		conf.finishes = a.finishes
 	_save_match = a.has("record-sea")
 	Net.configure(conf)
 	Net.start_game()
@@ -109,7 +111,11 @@ func start(settings: Dictionary, cli: Dictionary) -> void:
 	setup = {"ship":String(settings.ship), "opponent":String(settings.opponent), "seed":int(settings.seed), "fleet":bool(settings.fleet)}
 	setup.layout = SeaLayout.key()
 	setup.escorts = settings.get("escorts", [])
+	setup.finishes = settings.get("finishes",{}) if settings.get("finishes") is Dictionary else {}
+	# Earlier journals used the iterative lead for player-fired torpedoes.
+	setup.director = bool(settings.get("director", not replay))
 	battle = SeaBattle.new(setup.ship, setup.opponent, setup.fleet, setup.seed, setup.escorts)
+	battle.guns.director = setup.director
 	battle.effect.connect(_event)
 	if not replay:
 		journal.clear()
@@ -349,7 +355,7 @@ static func valid_record(data: Variant) -> bool:
 	var cfg: Dictionary = data[1]
 	if cfg.get("layout") != SeaLayout.key():
 		return false
-	if not cfg.get("seed") is int or not cfg.get("fleet") is bool:
+	if not cfg.get("seed") is int or not cfg.get("fleet") is bool or not cfg.get("director",false) is bool:
 		return false
 	if not cfg.get("ship") is String or not SeaRegister.SHIPS.has(cfg.ship):
 		return false
@@ -369,7 +375,7 @@ static func valid_record(data: Variant) -> bool:
 		for i: int in 5:
 			if not e[i] is int:
 				return false
-		if e[0] < last or e[0] > SeaBattle.TIME_LIMIT * 30 or e[1] < 1 or e[2] not in [0, 1] or e[3] < 0 or e[3] >= 6 or e[4] < 0 or e[4] > SeaBattle.Cmd.LEAVE:
+		if e[0] < last or e[0] > SeaBattle.TIME_LIMIT * 30 or e[1] < 1 or e[2] not in [0, 1] or e[3] < 0 or e[3] >= 6 or e[4] < 0 or e[4] > SeaBattle.Cmd.POINT:
 			return false
 		last = e[0]
 	return true

@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="1296" viewBox="0 0 480 432">
+ <defs>
+  <g id="star">
+    <path d="M0.00 -4.50 1.49 -1.75 5.01 -1.39 2.40 0.67 3.09 3.64 0.00 2.16 -3.09 3.64 -2.40 0.67 -5.01 -1.39 -1.49 -1.75Z" fill="#f2ede1"/>
+  </g>
+  <g id="eight">
+    <use xlink:href="#star" transform="translate(7.5)"/>
+    <use xlink:href="#star" transform="translate(22.5)"/>
+    <use xlink:href="#star" transform="translate(37.5)"/>
+    <use xlink:href="#star" transform="translate(52.5)"/>
+    <use xlink:href="#star" transform="translate(67.5)"/>
+    <use xlink:href="#star" transform="translate(82.5)"/>
+    <use xlink:href="#star" transform="translate(97.5)"/>
+    <use xlink:href="#star" transform="translate(112.5)"/>
+  </g>
+  <g id="stars">
+    <path d="M0 0h120v72h-120Z" fill="#21365b"/>
+    <use xlink:href="#eight" transform="translate(0 6)"/>
+    <use xlink:href="#eight" transform="translate(0 18)"/>
+    <use xlink:href="#eight" transform="translate(0 30)"/>
+    <use xlink:href="#eight" transform="translate(0 42)"/>
+    <use xlink:href="#eight" transform="translate(0 54)"/>
+    <use xlink:href="#eight" transform="translate(0 66)"/>
+  </g>
+  <g id="union">
+    <path d="M0 0h120v72h-120Z" fill="#123461"/>
+    <path d="M0 0H13L120 64V72H107L0 8Z M107 0H120V8L13 72H0V64Z" fill="#f2ede1"/>
+    <path d="M0 0L60 36H51L0 5Z M120 72L60 36H69L120 67Z M111 0H120L60 36H51Z M9 72H0L60 36H69Z" fill="#b02d38"/>
+    <path d="M50 0H70V72H50Z M0 24H120V48H0Z" fill="#f2ede1"/>
+    <path d="M54 0H66V72H54Z M0 29H120V43H0Z" fill="#b02d38"/>
+  </g>
+  <g id="iron">
+    <path d="M-8 -14H8Q3 -9 3 -3Q9 -3 14 -8V8Q9 3 3 3Q3 9 8 14H-8Q-3 9 -3 3Q-9 3 -14 8V-8Q-9 -3 -3 -3Q-3 -9 -8 -14Z" fill="#19242b"/>
+  </g>
+  <g id="crown">
+    <path d="M-8 4L-10 -3L-5 -1L-3 -4L0 -2L3 -4L5 -1L10 -3L8 4Z M-1 -3V-9H1V-3Z M-3 -8H3V-7H-3Z" fill="#d8a747"/>
+  </g>
+  <g id="canada">
+    <path d="M79 21H101V41Q101 52 90 54Q79 52 79 41Z" fill="#f2ede1"/>
+    <path d="M79 21h11v9h-11Z" fill="#b02d38"/>
+    <path d="M90 21h11v9h-11Z" fill="#d8a747"/>
+    <path d="M79 30h22v10h-22Z" fill="#123461"/>
+    <path d="M80 23H89V24H80Z M80 26H89V27H80Z M81 32H88L86 39H84Z M92 32H95V35H92Z M97 32H100V35H97Z M94 36H98V39H94Z" fill="#d8a747"/>
+    <path d="M82 43L86 43L90 48L88 43L90 41L92 43L90 48L94 43H98L96 47L91 49L90 52L89 49L84 47Z" fill="#2d7046"/>
+  </g>
+  <g id="tools">
+    <path d="M-10 -5L-1 -13L4 -9L0 -5L15 10L11 13L-3 -2L-7 1Z M-16 12L-9 4C4 16 19 4 5 -16C24 -2 12 21 -8 9L-12 15Z" fill="#b02d38"/>
+  </g>
+ </defs>
+ <!-- 0. US -->
+ <g transform="translate(0 0)">
+    <path d="M0 0h120v72h-120Z" fill="#b02d38"/>
+    <path d="M0 5.538h120v5.54h-120Z" fill="#f2ede1"/>
+    <path d="M0 16.615h120v5.54h-120Z" fill="#f2ede1"/>
+    <path d="M0 27.692h120v5.54h-120Z" fill="#f2ede1"/>
+    <path d="M0 38.769h120v5.54h-120Z" fill="#f2ede1"/>
+    <path d="M0 49.846h120v5.54h-120Z" fill="#f2ede1"/>
+    <path d="M0 60.923h120v5.54h-120Z" fill="#f2ede1"/>
+    <use xlink:href="#stars" transform="scale(.40 .538462)"/>
+ </g>
+ <!-- 1. United States jack -->
+ <g transform="translate(120 0)">
+    <use xlink:href="#stars"/>
+ </g>
+ <!-- 2. Union -->
+ <g transform="translate(240 0)">
+    <use xlink:href="#union"/>
+ </g>
+ <!-- 3. White Ensign -->
+ <g transform="translate(360 0)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <use xlink:href="#union" transform="scale(.469 .438)"/>
+    <path d="M56.25 0h7.5V72h-7.5Z M0 31.5H120v9H0Z" fill="#b02d38"/>
+ </g>
+ <!-- 4. Canadian Red Ensign -->
+ <g transform="translate(0 72)">
+    <path d="M0 0h120v72h-120Z" fill="#b02d38"/>
+    <use xlink:href="#union" transform="scale(.5)"/>
+    <use xlink:href="#canada"/>
+ </g>
+ <!-- 5. Canadian Blue Ensign -->
+ <g transform="translate(120 72)">
+    <path d="M0 0h120v72h-120Z" fill="#123461"/>
+    <use xlink:href="#union" transform="scale(.5)"/>
+    <use xlink:href="#canada"/>
+ </g>
+ <!-- 6. Australia -->
+ <g transform="translate(240 72)">
+    <path d="M0 0h120v72h-120Z" fill="#123461"/>
+    <use xlink:href="#union" transform="scale(.5)"/>
+    <path d="M30.00 43.00 31.92 49.24 37.22 47.14 34.32 52.83 39.01 56.45 33.47 57.29 34.01 63.91 30.00 59.28 25.99 63.91 26.53 57.29 20.99 56.45 25.68 52.83 22.78 47.14 28.08 49.24Z" fill="#f2ede1"/>
+    <path d="M96.00 38.60 96.81 40.68 98.72 40.95 97.30 42.50 97.68 44.75 96.00 43.63 94.32 44.75 94.70 42.50 93.28 40.95 95.19 40.68Z" fill="#f2ede1"/>
+    <path d="M90.00 6.90 90.89 9.79 93.35 8.82 92.00 11.46 94.18 13.13 91.61 13.53 91.86 16.59 90.00 14.45 88.14 16.59 88.39 13.53 85.82 13.13 88.00 11.46 86.65 8.82 89.11 9.79Z" fill="#f2ede1"/>
+    <path d="M73.00 30.90 73.89 33.79 76.35 32.82 75.00 35.46 77.18 37.13 74.61 37.53 74.86 40.59 73.00 38.45 71.14 40.59 71.39 37.53 68.82 37.13 71.00 35.46 69.65 32.82 72.11 33.79Z" fill="#f2ede1"/>
+    <path d="M105.00 23.90 105.89 26.79 108.35 25.82 107.00 28.46 109.18 30.13 106.61 30.53 106.86 33.59 105.00 31.45 103.14 33.59 103.39 30.53 100.82 30.13 103.00 28.46 101.65 25.82 104.11 26.79Z" fill="#f2ede1"/>
+    <path d="M90.00 55.90 90.89 58.79 93.35 57.82 92.00 60.46 94.18 62.13 91.61 62.53 91.86 65.59 90.00 63.45 88.14 65.59 88.39 62.53 85.82 62.13 88.00 60.46 86.65 57.82 89.11 58.79Z" fill="#f2ede1"/>
+ </g>
+ <!-- 7. New Zealand -->
+ <g transform="translate(360 72)">
+    <path d="M0 0h120v72h-120Z" fill="#123461"/>
+    <use xlink:href="#union" transform="scale(.5)"/>
+    <path d="M90.00 6.00 91.42 9.67 94.79 10.15 92.30 12.89 92.96 16.85 90.00 14.88 87.04 16.85 87.70 12.89 85.21 10.15 88.58 9.67Z" fill="#f2ede1"/>
+    <path d="M90.00 7.70 91.02 10.33 93.44 10.67 91.65 12.64 92.12 15.48 90.00 14.06 87.88 15.48 88.35 12.64 86.56 10.67 88.98 10.33Z" fill="#b02d38"/>
+    <path d="M73.00 30.00 74.42 33.67 77.79 34.15 75.30 36.89 75.96 40.85 73.00 38.88 70.04 40.85 70.70 36.89 68.21 34.15 71.58 33.67Z" fill="#f2ede1"/>
+    <path d="M73.00 31.70 74.02 34.33 76.44 34.67 74.65 36.64 75.12 39.48 73.00 38.06 70.88 39.48 71.35 36.64 69.56 34.67 71.98 34.33Z" fill="#b02d38"/>
+    <path d="M105.00 23.00 106.42 26.67 109.79 27.15 107.30 29.89 107.96 33.85 105.00 31.88 102.04 33.85 102.70 29.89 100.21 27.15 103.58 26.67Z" fill="#f2ede1"/>
+    <path d="M105.00 24.70 106.02 27.33 108.44 27.67 106.65 29.64 107.12 32.48 105.00 31.06 102.88 32.48 103.35 29.64 101.56 27.67 103.98 27.33Z" fill="#b02d38"/>
+    <path d="M90.00 55.00 91.42 58.67 94.79 59.15 92.30 61.89 92.96 65.85 90.00 63.88 87.04 65.85 87.70 61.89 85.21 59.15 88.58 58.67Z" fill="#f2ede1"/>
+    <path d="M90.00 56.70 91.02 59.33 93.44 59.67 91.65 61.64 92.12 64.48 90.00 63.06 87.88 64.48 88.35 61.64 86.56 59.67 88.98 59.33Z" fill="#b02d38"/>
+ </g>
+ <!-- 8. Japan -->
+ <g transform="translate(0 144)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <ellipse cx="60" cy="36" rx="24" ry="21.6" fill="#b02d38"/>
+ </g>
+ <!-- 9. Japanese naval ensign -->
+ <g transform="translate(120 144)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M48.00 36.00 120.00 29.62 120.00 42.38Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 120.00 55.66 120.00 70.64Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 96.74 72.00 80.83 72.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 69.38 72.00 60.13 72.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 51.94 72.00 44.06 72.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 35.87 72.00 26.62 72.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 15.17 72.00 0.00 72.00 0.00 71.45Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 0.00 59.09 0.00 49.10Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 0.00 40.25 0.00 31.75Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 0.00 22.90 0.00 12.91Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 0.00 0.55 0.00 0.00 15.17 0.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 26.62 0.00 35.87 0.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 44.06 0.00 51.94 0.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 60.13 0.00 69.38 0.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 80.83 0.00 96.74 0.00Z" fill="#b02d38"/>
+    <path d="M48.00 36.00 120.00 1.36 120.00 16.34Z" fill="#b02d38"/>
+    <ellipse cx="48" cy="36" rx="20" ry="18" fill="#b02d38"/>
+ </g>
+ <!-- 10. Germany -->
+ <g transform="translate(240 144)">
+    <path d="M0 0h120v72h-120Z" fill="#b02d38"/>
+    <path d="M33.0 0h22v72h-22Z" fill="#f2ede1"/>
+    <path d="M0 25.0h120v22h-120Z" fill="#f2ede1"/>
+    <ellipse cx="44" cy="36" rx="26" ry="26" fill="#f2ede1"/>
+    <path d="M35.0 0h18v72h-18Z" fill="#19242b"/>
+    <path d="M0 27.0h120v18h-120Z" fill="#19242b"/>
+    <ellipse cx="44" cy="36" rx="22" ry="22" fill="#19242b"/>
+    <path d="M37.5 0h13v72h-13Z" fill="#f2ede1"/>
+    <path d="M0 29.5h120v13h-120Z" fill="#f2ede1"/>
+    <ellipse cx="44" cy="36" rx="17" ry="17" fill="#f2ede1"/>
+    <path d="M39.0 0h10v72h-10Z" fill="#19242b"/>
+    <path d="M0 31.0h120v10h-120Z" fill="#19242b"/>
+    <ellipse cx="44" cy="36" rx="14" ry="14" fill="#19242b"/>
+    <ellipse cx="44" cy="36" rx="18" ry="18" fill="#f2ede1"/>
+    <use xlink:href="#iron" transform="translate(44 36)"/>
+ </g>
+ <!-- 11. German jack -->
+ <g transform="translate(360 144)">
+    <path d="M0 0h120v72h-120Z" fill="#b02d38"/>
+    <ellipse cx="48" cy="36" rx="24" ry="24" fill="#f2ede1"/>
+    <use xlink:href="#iron" transform="translate(48 36) scale(1.4)"/>
+ </g>
+ <!-- 12. Italy -->
+ <g transform="translate(0 216)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 0h40v72h-40Z" fill="#196653"/>
+    <path d="M80 0h40v72h-40Z" fill="#b02d38"/>
+    <path d="M46 24H74V48L60 55L46 48Z" fill="#123461"/>
+    <path d="M49 26H71V46L60 52L49 46Z" fill="#b02d38"/>
+    <path d="M58 26H62V51H58Z M49 35H71V39H49Z" fill="#f2ede1"/>
+    <use xlink:href="#crown" transform="translate(60 19)"/>
+ </g>
+ <!-- 13. Italian jack -->
+ <g transform="translate(120 216)">
+    <path d="M0 0h120v72h-120Z" fill="#236aa3"/>
+    <path d="M8 5h104v62h-104Z" fill="#b02d38"/>
+    <path d="M50 5h20v62h-20Z" fill="#f2ede1"/>
+    <path d="M8 30h104v12h-104Z" fill="#f2ede1"/>
+ </g>
+ <!-- 14. France -->
+ <g transform="translate(240 216)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 0h40v72h-40Z" fill="#123461"/>
+    <path d="M80 0h40v72h-40Z" fill="#b02d38"/>
+ </g>
+ <!-- 15. Netherlands -->
+ <g transform="translate(360 216)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 0h120v24h-120Z" fill="#b02d38"/>
+    <path d="M0 48h120v24h-120Z" fill="#123461"/>
+ </g>
+ <!-- 16. Dutch jack -->
+ <g transform="translate(0 288)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M60.00 36.00 120.00 36.00 120.00 50.91Z" fill="#b02d38"/>
+    <path d="M60.00 36.00 120.00 72.00 120.00 72.00 84.85 72.00Z" fill="#123461"/>
+    <path d="M60.00 36.00 60.00 72.00 35.15 72.00Z" fill="#b02d38"/>
+    <path d="M60.00 36.00 0.00 72.00 0.00 72.00 0.00 50.91Z" fill="#123461"/>
+    <path d="M60.00 36.00 0.00 36.00 0.00 21.09Z" fill="#b02d38"/>
+    <path d="M60.00 36.00 -0.00 0.00 0.00 0.00 35.15 0.00Z" fill="#123461"/>
+    <path d="M60.00 36.00 60.00 0.00 84.85 0.00Z" fill="#b02d38"/>
+    <path d="M60.00 36.00 120.00 0.00 120.00 0.00 120.00 21.09Z" fill="#123461"/>
+ </g>
+ <!-- 17. Poland -->
+ <g transform="translate(120 288)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 36h120v36h-120Z" fill="#b02d38"/>
+ </g>
+ <!-- 18. Polish naval ensign -->
+ <g transform="translate(240 288)">
+    <path d="M0 0H120L96 36H0Z" fill="#f2ede1"/>
+    <path d="M0 36H96L120 72H0Z" fill="#b02d38"/>
+    <path d="M40 6H56V25L48 30L40 25Z" fill="#b02d38"/>
+    <path d="M46 10H49L49 17L54 11L53 22L50 20L51 25L48 24L45 25L46 20L43 22L42 11L47 17Z" fill="#f2ede1"/>
+    <use xlink:href="#crown" transform="translate(48 10) scale(.18)"/>
+ </g>
+ <!-- 19. Polish jack -->
+ <g transform="translate(360 288)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 36h120v36h-120Z" fill="#b02d38"/>
+    <path d="M48 15H72L65 31L82 24V48L65 41L72 57H48L55 41L38 48V24L55 31Z" fill="#b02d38"/>
+    <ellipse cx="60" cy="36" rx="10" ry="10" fill="#f2ede1"/>
+    <path d="M55 41L65 30L62 36L57 41L61 43H55Z" fill="#d8a747"/>
+ </g>
+ <!-- 20. Soviet ensign -->
+ <g transform="translate(0 360)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 59h120v13h-120Z" fill="#2774a1"/>
+    <path d="M32.00 9.00 37.92 21.85 51.97 23.51 41.59 33.11 44.34 46.99 32.00 40.08 19.66 46.99 22.41 33.11 12.03 23.51 26.08 21.85Z" fill="#b02d38"/>
+    <use xlink:href="#tools" transform="translate(86 28) scale(1.33)"/>
+ </g>
+ <!-- 21. Soviet jack -->
+ <g transform="translate(120 360)">
+    <path d="M0 0h120v72h-120Z" fill="#b02d38"/>
+    <path d="M60.00 5.00 68.75 23.96 89.48 26.42 74.15 40.60 78.22 61.08 60.00 50.88 41.78 61.08 45.85 40.60 30.52 26.42 51.25 23.96Z" fill="#f2ede1"/>
+    <path d="M60.00 13.00 66.49 27.07 81.87 28.89 70.50 39.41 73.52 54.61 60.00 47.04 46.48 54.61 49.50 39.41 38.13 28.89 53.51 27.07Z" fill="#b02d38"/>
+    <ellipse cx="60" cy="37" rx="8" ry="8" fill="#f2ede1"/>
+    <use xlink:href="#tools" transform="translate(60 37) scale(.45)"/>
+ </g>
+ <!-- 22. Austria-Hungary -->
+ <g transform="translate(240 360)">
+    <path d="M0 0h120v72h-120Z" fill="#b02d38"/>
+    <path d="M0 24h120v24h-120Z" fill="#f2ede1"/>
+    <path d="M29 24H51V44L40 49L29 44Z" fill="#d8a747"/>
+    <path d="M31 25H49V43L40 47L31 43Z" fill="#b02d38"/>
+    <path d="M31 32h18v7h-18Z" fill="#f2ede1"/>
+    <use xlink:href="#crown" transform="translate(40 19)"/>
+ </g>
+ <!-- 23. French naval ensign -->
+ <g transform="translate(360 360)">
+    <path d="M0 0h120v72h-120Z" fill="#f2ede1"/>
+    <path d="M0 0h36v72h-36Z" fill="#123461"/>
+    <path d="M76 0h44v72h-44Z" fill="#b02d38"/>
+ </g>
+</svg>

@@ -3,6 +3,7 @@ extends RefCounted
 ## Batch the fittings bolted to one part into one surface. Moving parts
 ## stay at the measured pivots, and small fittings get a shorter draw range.
 
+const HORIZON := 34000.0
 var vertices := PackedVector3Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
@@ -159,7 +160,7 @@ func build() -> ArrayMesh:
 	return mesh
 
 
-static func mount(parent: Node, mesh: Mesh, mat: Material, limit := 34000.0) -> MeshInstance3D:
+static func mount(parent: Node, mesh: Mesh, mat: Material, limit := HORIZON) -> MeshInstance3D:
 	var child := MeshInstance3D.new()
 	child.mesh = mesh
 	child.material_override = mat

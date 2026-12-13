@@ -336,7 +336,8 @@ func _sea(req: Dictionary) -> Dictionary:
 		if b.visible_to(s,sea.side):
 			var state := {"hp":roundi(s.hp),"id":s.spec.id,"pos":_xz(s.pos)}
 			if sea.side < 0 or s.team == sea.side or b.winner != SeaBattle.ONGOING:
-				state.merge({"shots":s.shots,"damage":roundi(s.damage_done),"helm":s.manual,"target":s.target,"hits":s.hits,"ammo":s.ammo})
+				state.merge({"shots":s.shots,"damage":roundi(s.damage_done),"helm":s.manual,"target":s.target,"hits":s.hits,"ammo":s.ammo,
+					"narrow":s.narrow,"spot":[s.aim.x,s.aim.y,s.aim.z] if s.point_lock else []})
 			result.ships[s.index] = state
 	return result
 

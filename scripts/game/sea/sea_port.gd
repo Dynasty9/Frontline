@@ -39,6 +39,9 @@ var scroll := ScrollContainer.new()
 var items := VBoxContainer.new()
 var list := VBoxContainer.new()
 var toolbar := HBoxContainer.new()
+var paint_bar := HBoxContainer.new()
+var paint_picker: OptionButton
+var finishes := ConfigFile.new()
 var bottom := HBoxContainer.new()
 var sources := HBoxContainer.new()
 var mission: OptionButton
@@ -130,12 +133,26 @@ func _ready() -> void:
 	card.custom_minimum_size.y = 273
 	card.hide()
 	list.add_child(card)
+	card.enlarge.connect(_show_mount)
+	card.locate.connect(_locate_mount)
 	var replay := _button(list,"Watch last battle",_watch)
 	replay.visible = FileAccess.file_exists(SeaMode.RECORD)
 	add_child(toolbar)
 	toolbar.add_theme_constant_override("separation",1)
 	for i: int in TITLES.size():
 		tabs.append(tab(toolbar,TITLES[i],_inspect.bind(i),76))
+	finishes.load(SeaPaint.PREFERENCES)
+	add_child(paint_bar)
+	paint_bar.add_theme_constant_override("separation",1)
+	var paint_label := UiKit.caps("Paint",13,GRAY)
+	paint_label.add_theme_stylebox_override("normal",UiKit.box(UiKit.fa(INK,0.78),0,UiKit.LINE,0,8))
+	paint_label.size_flags_vertical = Control.SIZE_FILL
+	paint_bar.add_child(paint_label)
+	paint_picker = _select(paint_bar,[],297)
+	paint_picker.add_theme_font_size_override("font_size",14)
+	paint_picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	paint_picker.tooltip_text = "Choose this ship’s finish in Port and in battle. Its equipment and armor stay the same."
+	paint_picker.item_selected.connect(_repaint)
 	add_child(batteries)
 	batteries.add_theme_constant_override("separation",2)
 	for i: int in 5:
@@ -176,7 +193,7 @@ func _ready() -> void:
 	ratio.tooltip_text = "Fit the whole ship at this angle"
 	ratio.add_theme_font_override("font",UiKit.mono(550))
 	_button(zoom_bar,"+",_zoom.bind(1.0/1.3),33).tooltip_text = "Zoom in"
-	for bar: HBoxContainer in [sources,zoom_bar]:
+	for bar: HBoxContainer in [sources,zoom_bar,paint_bar]:
 		var looks := UiSeg.boxes(12)
 		looks[0].bg_color = UiKit.fa(INK,0.77)
 		looks[0].border_color = UiKit.RULE2
@@ -309,6 +326,7 @@ func _layout() -> void:
 	toolbar.position = Vector2(x,113)
 	sources.position = Vector2(size.x-sources.get_combined_minimum_size().x-28,115)
 	batteries.position = Vector2(x,158)
+	paint_bar.position = batteries.position
 	plating.position = Vector2(size.x-28-plating.get_combined_minimum_size().x,158)
 	zoom_bar.reset_size()
 	zoom_bar.position = Vector2(size.x-28-zoom_bar.size.x,size.y-195)
@@ -583,7 +601,21 @@ func _prepare() -> void:
 			return
 		preparing = null
 	if next:
-		preparing = SeaExterior.Preview.new(SeaSpec.of(next))
+		preparing = SeaExterior.Preview.new(SeaSpec.of(next),_finished_in(next))
+
+
+func _finished_in(id: String) -> String:
+	return str(finishes.get_value("paint",id,SeaPaint.STANDARD))
+
+
+func _repaint(index: int) -> void:
+	var key: String = paint_picker.get_item_metadata(index)
+	model.repaint(key)
+	card.current = null
+	finishes.set_value("paint",ship.spec.id,key)
+	if finishes.save(SeaPaint.PREFERENCES) != OK:
+		message = "Paint applied for this session. Could not save your choice."
+	queue_redraw()
 
 
 func _preview(id: String) -> void:
@@ -601,8 +633,15 @@ func _preview(id: String) -> void:
 		ship = model.ship
 	else:
 		ship = docked(id)
-		model = SeaModel.new(ship)
+		model = SeaModel.new(ship,true,_finished_in(id))
 		add_child(model)
+	paint_picker.clear()
+	var coats := SeaPaint.choices(id)
+	for key: String in coats:
+		var coat: Dictionary = coats[key]
+		paint_picker.add_icon_item(SeaPaint.swatch(coat),str(coat.name))
+		paint_picker.set_item_metadata(paint_picker.item_count-1,key)
+	paint_picker.select(coats.keys().find(model.paint.key))
 	recent[id] = model
 	if recent.size() > 3:
 		var oldest: String = recent.keys()[0]
@@ -693,7 +732,7 @@ func _assemble() -> void:
 	var spec := SeaSpec.of(lineup[i])
 	launching.text = "%d  /  %d     %s" % [i+1,lineup.size(),spec.full_name()]
 	if not preparing:
-		preparing = SeaExterior.Preview.new(spec)
+		preparing = SeaExterior.Preview.new(spec,_finished_in(spec.id))
 	if not preparing.advance(true):
 		return
 	assembled.append(preparing)
@@ -703,6 +742,12 @@ func _assemble() -> void:
 
 func _deploy() -> void:
 	var a := {"ship":ship.spec.id, "opponent":_opponent(),"escorts":",".join(escorts),"record-sea":true}
+	var colors := {}
+	for id: String in lineup:
+		var key := _finished_in(id)
+		if key != SeaPaint.STANDARD and SeaPaint.choices(id).has(key):
+			colors[id] = key
+	a.finishes = colors
 	if mode.args.has("seed"):
 		a.seed = mode.args.seed
 	if mission.selected == 1:
@@ -768,6 +813,7 @@ func _inspect(i: int) -> void:
 	if model.mask != mask:
 		model.inspect(mask,false)
 	plating.visible = mask != 0
+	paint_bar.visible = i == 0
 	batteries.visible = i == 4
 	card.visible = batteries.visible
 	if mask or i == 4:
@@ -809,6 +855,28 @@ func _filter(category: int) -> void:
 	card.use(display)
 	for i: int in batteries.get_child_count():
 		(batteries.get_child(i) as Button).set_pressed_no_signal(i == category+1)
+
+
+func _show_mount() -> void:
+	if modal or not card.current or card.current.hidden or selected!=ship.spec.id:
+		return
+	display.select(card.current)
+	display.pinned = true
+	var page := _page(ship.spec.title+"   /   Armament",Vector2(1070,692))
+	card.move_to(page,true)
+
+
+func _locate_mount() -> void:
+	var m := card.current
+	if modal:
+		dismiss()
+	display.select(m)
+	display.pinned = true
+	var site := display.parts[m].transform
+	var side := signf(m.pos.x) if absf(m.pos.x)>1.0 else signf(orbit.direction().x)
+	orbit.preset(Vector2(side*1.91,.72))
+	orbit.pivot = site*card.bounds.get_center()-_origin()
+	orbit.scale_to = clampf(card.bounds.size.length()*1.32/ship.spec.length,.065,.24)
 
 
 func _isolate(enabled: bool) -> void:
@@ -1048,6 +1116,8 @@ static func panel_page(shade_box: ColorRect, title: String, frame: Vector2, clos
 
 
 func dismiss() -> void:
+	if card.expanded:
+		card.move_to(list,false)
 	if launching:
 		launching = null
 		assembled.clear()
@@ -1145,12 +1215,12 @@ func _outline() -> void:
 
 
 func _sector() -> void:
-	if not mount or mount.type == SeaSpec.Battery.AA:
+	if not mount or mount.type == SeaSpec.Battery.AA or orbit.zoom<.18:
 		return
 	var origin := display.parts[mount].position
 	if camera.is_position_behind(origin):
 		return
-	var color := SeaInspection.hue(mount.type)
+	var color := UiKit.fa(SeaInspection.hue(mount.type),smoothstep(.18,.32,orbit.zoom))
 	var arcs := PackedVector2Array()
 	for seg: Vector2 in mount.sectors:
 		var start := mount.rest - seg.y
@@ -1172,7 +1242,7 @@ func _sector() -> void:
 				return
 			points.append(camera.unproject_position(p))
 		if orbit.angles.y > 0.09:
-			draw_colored_polygon(points,UiKit.fa(color,0.13))
+			draw_colored_polygon(points,UiKit.fa(color,.09*color.a))
 		points.append(hot)
 		draw_polyline(points,color,1.5,true)
 
@@ -1250,6 +1320,7 @@ func _details() -> void:
 	page.add_theme_constant_override("separation", 6)
 	UiKit.scroll_content(frame,page)
 	page.add_child(UiKit.header("%s class   ·   %d fit   ·   Tier %s" % [s.family,s.year,SeaRegister.TIERS[s.tier]]))
+	page.add_child(UiKit.label("Paint   ·   " + str(model.paint.fit.name),14,UiKit.INTEL))
 	page.add_child(UiKit.label("%.1f m length    %.1f m beam    %.1f m draft    %s HP" % [s.length,s.beam,s.draft,UiKit.fmt_num(s.hp)]))
 	page.add_child(UiKit.label("%s kn    %d m turn    %.1f s rudder    %.2f km detection" % [s.speed,s.radius,s.shift,s.detect*0.001]))
 	page.add_child(UiKit.label("%d mm belt    %d mm ends    %d mm outer deck    %d%% torpedo protection" % [s.belt,s.ends,s.deck,roundi(s.tds*100)]))

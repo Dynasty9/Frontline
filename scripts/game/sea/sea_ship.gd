@@ -18,10 +18,13 @@ var course := PackedVector3Array()
 var target := -1
 var locked := false
 var free_aim := false
+## With a point lock, aim is in the target's frame. Free aim uses world metres.
+var point_lock := false
 var aim := Vector3.ZERO
 var correction := Vector3.ZERO
 var ammo := 0
 var selected_tubes := false
+var narrow := false
 var auto_fire := false
 var throttle := 3
 var rudder_goal := 0.0
@@ -134,6 +137,10 @@ func ready(i: int) -> bool:
 	return bearing[i] > 0 and loads[i] <= 0.0 and disabled[i] <= 0.0
 
 
+func battery() -> Array:
+	return range(spec.torpedo_start,spec.mounts.size()) if selected_tubes else range(spec.main_count)
+
+
 func main_shell() -> SeaSpec.Shell:
 	return spec.shells[ammo]
 
@@ -242,7 +249,8 @@ func state(friend: bool) -> Array:
 	if friend:
 		row.append_array([owner, manual, target, locked, free_aim, aim, correction, ammo, selected_tubes,
 			auto_fire, throttle, orders, waypoint, course, loads, bearing, disabled, control_cd, guard, repair_cd, healing,
-			repair_left, recoverable, smoke_cd, smoke_left, engine, steering, floods, damage_done, shots, hits, citadels, torpedo_hits, kills, grounded])
+			repair_left, recoverable, smoke_cd, smoke_left, engine, steering, floods, damage_done, shots, hits, citadels, torpedo_hits, kills, grounded,
+			narrow, point_lock])
 	return row
 
 
@@ -295,5 +303,7 @@ func read_state(a: Array, time: float) -> void:
 		torpedo_hits = a[44]
 		kills = a[45]
 		grounded = a[46]
+		narrow = a.size() > 47 and a[47]
+		point_lock = a.size() > 48 and a[48]
 	update_pose(time)
 	previous = pose

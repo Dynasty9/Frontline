@@ -37,10 +37,14 @@ for (const coop of [false, true]) {
         // An owned flagship cannot be commandeered, even by its teammate.
         await client.send("sea", {ship: 0, order: "take"});
         await client.send("sea", {ship: 2, order: "take"});
+        await client.send("sea", {ship: 2, order: "spread"});
         await client.send("sea", {ship: 2, order: "smoke"});
       } else {
         assert.equal(remote.ships[0].target, undefined);
+        assert.equal(remote.ships[0].spot, undefined);
         await client.send("sea", {ship: 0, order: "take"});
+        await client.send("sea", {order: "target", point: v3(0, 0)});
+        await client.send("sea", {order: "point", point: {v3: [2, 8, -70]}});
         await client.send("sea", {order: "ammo", point: v3(1, 0)});
         await client.send("sea", {order: "auto"});
         await host.send("sea", {order: "auto"});
@@ -50,9 +54,13 @@ for (const coop of [false, true]) {
       assert.equal(remote.mine, coop ? 2 : 1);
       if (coop) {
         assert.equal(local.ships[2].helm, true);
+        assert.equal(remote.ships[2].narrow, true);
+        assert.equal(local.ships[2].narrow, true);
         assert.equal(remote.ships[1].helm, false);
       } else {
         assert.equal(remote.ships[1].ammo, 1);
+        assert.deepEqual(remote.ships[1].spot, [2, 8, -70]);
+        assert.equal(local.ships[1].spot, undefined);
         // Hand both ships back, so they manoeuvre as well as shoot.
         await host.send("sea", {order: "crew"});
         await client.send("sea", {order: "crew"});

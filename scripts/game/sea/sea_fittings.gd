@@ -8,7 +8,7 @@ const STEEL := SeaColors.STEEL
 const PIPE := SeaColors.PIPE
 const IRON := SeaColors.IRON
 const DARK := SeaColors.DARK
-const TEAK := Color("a9876e")
+const TEAK := Color("bb9f78")
 const SLATE := Color("555f69")
 const WIRE := Color("545757")
 
@@ -18,7 +18,7 @@ static func deck_paint(s: SeaSpec) -> Color:
 		return Color("555b4b")
 	if s.role == SeaRegister.DD and s.navy == "SU":
 		return Color("884e38")
-	if s.role == SeaRegister.DD or (s.navy == "US" and s.year > 1941 and s.id != "missouri"):
+	if s.role == SeaRegister.DD:
 		return Color("5a6976")
 	if s.navy == "JP" and s.role != SeaRegister.BB:
 		return Color("814e38")
@@ -29,6 +29,10 @@ static func deck_finish(s: SeaSpec) -> int:
 	if s.role==SeaRegister.DD:
 		return 10
 	return 9 if s.navy=="JP" and s.role!=SeaRegister.BB else 2
+
+
+static func breakwater(s: SeaSpec) -> float:
+	return -86.36 if s.family=="Bismarck" else s.mounts[0].pos.z - 2.27*s.mounts[0].radius
 
 
 static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionary) -> void:
@@ -66,6 +70,7 @@ static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionar
 			hull.face(p.v,planks,p.normal,finish)
 		else:
 			hull.face(p.v,paint,p.normal,1)
+	_fair(hull,shape)
 	for m: SeaSpec.Mount in s.mounts:
 		if m.hidden:
 			continue
@@ -128,6 +133,25 @@ static func skin(s: SeaSpec, shape: SeaArmor, plan: Dictionary, parts: Dictionar
 	_forecastle(s,shape,fittings,wire,plan)
 
 
+## Fair the reflections across adjacent shell plates. Keep the stem,
+## deck edge and chines sharp. Shot traces still use the flat plate normal.
+static func _fair(hull: SeaMesh, shape: SeaArmor) -> void:
+	var normals: Dictionary[Vector3,Vector3] = {}
+	for i: int in hull.vertices.size():
+		if hull.uv[i].x != 1:
+			continue
+		var v := hull.vertices[i]
+		var n := hull.normals[i]
+		var sum: Vector3 = normals.get(v,Vector3.ZERO)
+		normals[v] = sum + n
+		hull.uv[i].y = shape.sheer(v.z).y
+	for i: int in hull.vertices.size():
+		if hull.uv[i].x == 1:
+			var n := normals[hull.vertices[i]].normalized()
+			if hull.normals[i].dot(n) > 0.86:
+				hull.normals[i] = n
+
+
 ## Test the local roof including unrated platform tops. Outside the
 ## armor envelope a gun is carried on a short sponson and diagonal knee.
 static func _floor(shape: SeaArmor, p: Vector3) -> float:
@@ -162,6 +186,8 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 	var length_m := shape.extents.size.z
 	var windlass := 0.118 if s.role == SeaRegister.BB else 0.097
 	var size := clampf(s.beam*0.044,0.54,1.55)
+	if s.family == "Yamato":
+		size = 1.86
 	var drums := {}
 	for row: Array in plan.gear:
 		if row[0]!="capstan":
@@ -181,27 +207,16 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 				rails.rail(prev,p)
 				gear.rod(prev,p,0.046,IRON,5)
 			prev = p
-			if j in [4,11,19,33,59,75,88,93]:
-				var d := p - side*Vector3.RIGHT*0.44
-				gear.block(d,Vector3(.64,.10,1.46),IRON,.095)
-				for offset: float in [-.4,.4]:
-					var q := d+Vector3.BACK*offset
-					gear.post(q,0.47,0.22,PIPE,10)
-					gear.post(q+0.41*U,0.08,0.25,STEEL,10)
-		var early := stem + length_m*0.035
+			if j in [7,11,19,33,59,75,88,93]:
+				_bitts(gear,p,side,clampf(size,0.76,1.28))
+		var german := s.navy=="DE" and s.role!=SeaRegister.DD
+		var early := stem + length_m*(0.05 if german else 0.033)
 		var late := stem + length_m*windlass
 		var rim := shape.sheer(early)
 		var out := Vector3.RIGHT*side
-		var hawse := Vector3(side*rim.x*0.72,rim.y,early)
-		gear.rod(hawse,hawse+0.14*U,size*0.45,PIPE,16,1,1.54,SeaColors.HOLE)
-		var anchor := Vector3(side*(rim.x+0.16),rim.y-1.18*size,early)
-		gear.rod(anchor-out*.29,anchor+out*.12,.43*size,PIPE,14,1,1.2,SeaColors.HOLE)
-		var end := anchor+size*Vector3(0.23*side,-1.22,0.6)
-		gear.rod(anchor,end,.11*size,IRON,8)
-		for k: int in [-1,1]:
-			var foot := end+size*Vector3(0,0.22*k,0.49*k)
-			gear.rod(end,foot,0.125*size,IRON,6)
-			gear.rod(foot,foot+Vector3(0,0.86,-.25)*size,.23*size,IRON,5,.14,.64)
+		var hawse := Vector3(side*rim.x*0.7,shape.sheer(early+size).y,early+size)
+		var bow := Vector3(side*rim.x,rim.y-size*(0.34 if german else 1.42),early)
+		_anchor(gear,_seat(shape,bow,out),size,side*(0.65 if german else 0.4))
 		var center := Vector3(side*size*1.33,shape.sheer(late).y,late)
 		if drums.has(side):
 			center = drums[side]
@@ -209,25 +224,22 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 			center = drums[0]+side*.48*size*Vector3.RIGHT
 		else:
 			_capstan(gear,center,size,side)
-		var count := ceili(center.distance_to(hawse)/(.18*size))
-		for i: int in count:
-			var at := hawse.lerp(center,float(i)/count)
-			at.y = shape.sheer(at.z).y + size*0.095
-			var loop := U if i & 1 else Vector3.RIGHT
-			gear.hoop(at,loop*0.07*size,Vector3.BACK*0.128*size,0.024*size,DARK,6)
+		_cable_run(gear,shape,hawse,center,size,side)
+	var prow := Vector3(0,shape.sheer(stem+.011*length_m).y-.53,stem)
+	if s.id=="bismarck":
+		_anchor(gear,_seat(shape,prow,Vector3.FORWARD),size,0)
+	if s.family=="Bismarck":
+		var z := stem+length_m*.971
+		var aft := Vector3(-shape.sheer(z).x,shape.sheer(z).y-1.18,z)
+		_anchor(gear,_seat(shape,aft,Vector3.LEFT),size*.72,-.42)
+	if s.navy=="JP" and s.role!=SeaRegister.DD:
+		var radius := .5 if s.role==SeaRegister.BB else (.3 if s.id=="kitakami" else .4)
+		_chrysanthemum(gear,_seat(shape,prow,Vector3.FORWARD),radius)
 	for side: int in [-1,1]:
-		var z := stem+length_m*(0.017 if side < 0 else .982)
-		var p := Vector3(0,shape.sheer(z).y,z)
-		var tip := p+Vector3(0,2.8*size,0.46*side)
-		rails.rod(p,tip,0.043*size,STEEL,7,.58)
-		rails.post(tip,0.075,.073,SeaColors.CANVAS)
-		for k: int in [-1,1]:
-			rails.rod(p+Vector3(k*.91,0,-1.42*side),tip,0.012,IRON,4)
+		staff(shape,plan,side,rails)
 	# A breakwater protects the forward barbette from green water.
 	if s.role != SeaRegister.DD:
-		var z := s.mounts[0].pos.z - 2.27*s.mounts[0].radius
-		if s.family == "Bismarck":
-			z = -86.36
+		var z := breakwater(s)
 		var v := shape.sheer(z)
 		for side: int in [-1,1]:
 			var a := Vector3(0,v.y,z)
@@ -265,6 +277,142 @@ static func _forecastle(s: SeaSpec, shape: SeaArmor, gear: SeaMesh, rails: SeaMe
 			else:
 				gear.post(at,0.39,0.28,PIPE,10)
 				gear.post(at+.39*U,0.10,0.38,STEEL,12,.85)
+
+
+## Use the same staff for the standing rigging and the flag's hoist.
+## Some plans have a raked staff or two stays with no centre pole.
+static func staff(shape: SeaArmor, plan: Dictionary, end: int, rails: SeaMesh = null) -> Transform3D:
+	var z := shape.extents.position.z if end<0 else shape.extents.end.z
+	var reach := shape.extents.size.z*.035
+	var heel := z-reach*.35*end
+	var p := Vector3(0,shape.sheer(heel).y,heel)
+	var tip := Vector3.ZERO
+	for bar: Array in plan.spars:
+		if absf(float(bar[2])-z)>reach or absf(float(bar[0]))>.87:
+			continue
+		var a := SeaLayout.vec(bar)
+		var b := Vector3(bar[3],bar[4],bar[5])
+		if b.y>tip.y and b.y-a.y>maxf(1.36,absf(b.z-a.z)):
+			tip = b
+			p = a
+	if tip == Vector3.ZERO:
+		tip = p+Vector3(0,maxf(2.8,reach*.72),end*.53)
+		if rails:
+			rails.rod(p,tip,.048,STEEL,8,.58)
+			for k: int in [-1,1]:
+				rails.rod(p+Vector3(k*.65,0,-1.28*end),tip,.012,IRON,4)
+	elif rails:
+		var height := shape.sheer(heel).y
+		if p.y>height:
+			var foot := p+(p-tip)*((p.y-height)/(tip.y-p.y))
+			rails.rod(foot-.085*U,p,.075,PIPE,8)
+	if rails:
+		rails.post(tip,.081,.071,SeaColors.CANVAS,8)
+	var axis := (tip-p).normalized()
+	return Transform3D(Basis(Quaternion(U,axis)),tip-.12*axis)
+
+
+## Flared bows can be metres narrower below the deck. Seat the casting
+## on the shell itself, with the local Z axis pointing out of the hull.
+static func _seat(shape: SeaArmor, hint: Vector3, out: Vector3) -> Transform3D:
+	var start := hint+7*out
+	var surface := hint
+	var best := 17.0
+	var axis := out
+	for zone: SeaArmor.Zone in shape.zones:
+		if not zone.mask & SeaArmor.HULL or zone.box.intersects_ray(start,-out)==null:
+			continue
+		for p: SeaArmor.Plate in zone.plates:
+			if p.group!=SeaArmor.HULL:
+				continue
+			var distance := p.cut(start,-out)
+			if distance<best:
+				best = distance
+				surface = start-out*distance
+				if out.x != 0.0 and absf(p.normal.y)<.92:
+					axis = p.normal*signf(p.normal.dot(out))
+	var right := U.cross(axis).normalized()
+	return Transform3D(Basis(right,axis.cross(right),axis),surface)
+
+
+static func _anchor(gear: SeaMesh, frame: Transform3D, size: float, rake: float) -> void:
+	var g := SeaMesh.new()
+	var x := Vector3.RIGHT
+	var z := Vector3.BACK
+	# Cast hawse bolster, elliptical mouth, shank and rocking crown.
+	g.rod(-.28*z,.1*z,.6,PIPE,20,.79,1.13,SeaColors.HOLE)
+	g.hoop(.089*z,.456*x,.49*U,.06,STEEL,20)
+	var crown := -.7*U + .35*z
+	g.rod(.083*z,crown,.146,IRON,6,1.14,.77)
+	g.box(crown,Vector3(1.44,.32,.45),IRON,.11)
+	g.box(crown+.18*z-.07*U,Vector3(1.49,.09,.23),DARK,.05)
+	for side: int in [-1,1]:
+		var heel := crown + side*.53*x
+		var point := heel + .98*U + side*.18*x - .16*z
+		g.rod(heel,point,.202,IRON,6,.27,.78)
+		var palm := heel+.34*U+side*.09*x
+		g.rod(palm,point,.22,IRON,4,.18,.48)
+		g.rod(crown+side*.64*x,crown+side*.76*x,.102,PIPE,8)
+	gear.stamp(g,frame.rotated_local(z,rake).scaled_local(Vector3.ONE*size))
+
+
+static func _bitts(gear: SeaMesh, edge: Vector3, side: int, r: float) -> void:
+	var at := edge-Vector3.RIGHT*side*r*.69-.09*U
+	gear.block(at,r*Vector3(.69,.175,1.48),IRON,.095)
+	for k: int in [-1,1]:
+		var base := at+r*(Vector3.BACK*.42*k+.17*U)
+		gear.post(base,r*.48,r*.212,DARK,12)
+		gear.post(base+r*.44*U,r*.061,r*.245,PIPE,12)
+		gear.rod(base+.36*r*U,base+r*(.36*U+Vector3.BACK*.35*k),.045*r,IRON,6)
+	var eye := edge+r*(.8*Vector3.BACK+.3*U)
+	gear.block(eye-.4*r*U,Vector3(.37,.235,1.06)*r,PIPE,.07)
+	gear.hoop(eye,Vector3.BACK*.46*r,.207*r*U,r*.08,STEEL,12)
+
+
+## Each link has a central stud. A stopper takes the load off the
+## windlass. The cable turns around the wildcat into the chain locker.
+static func _cable_run(g: SeaMesh, shape: SeaArmor, hawse: Vector3, drum: Vector3, size: float, side: int) -> void:
+	var x := Vector3.RIGHT*side
+	g.rod(hawse-U*.17,hawse+U*.094,.38*size,PIPE,16,1,1.55,SeaColors.HOLE)
+	g.hoop(hawse+.106*U,x*(size*.355),Vector3.BACK*(.561*size),.048*size,STEEL)
+	var pin := drum+x*(size*.526)
+	var run := (pin-hawse).normalized()
+	var count := maxi(4,roundi(hawse.distance_to(pin)/(.185*size)))
+	for i: int in count:
+		var at := hawse.lerp(pin,float(i)/count)
+		at.y = shape.sheer(at.z).y + size*(.12+.22*smoothstep(.91,1.0,float(i)/count))
+		var across := (U if i & 1 else x)*.062*size
+		g.hoop(at,across,run*.118*size,.023*size,DARK,8)
+		g.rod(at-across,at+across,.02*size,IRON,5)
+	var shoulder := drum+U*(size*.34)
+	g.hoop(shoulder,size*.556*x,size*.556*Vector3.BACK,.062*size,DARK,20)
+	var locker := drum+Vector3.BACK*(size*1.28)
+	locker.y = shape.sheer(locker.z).y+.014
+	g.rod(locker-.17*U,locker+.12*U,.218*size,PIPE,10,1,1,SeaColors.HOLE)
+	g.rod(shoulder+x*size*.521,locker+.11*U,.065*size,DARK,7)
+	var stopper := hawse.lerp(pin,.16)
+	stopper.y = shape.sheer(stopper.z).y
+	g.block(stopper-.09*U,Vector3(.63,.14,.87)*size,PIPE,.09)
+	for end: int in [-1,1]:
+		g.block(stopper+.20*size*end*x,Vector3(.109,.322,.62)*size,IRON,.031,.83)
+	g.rod(stopper+(.265*U-.33*x)*size,stopper+(.265*U+.33*x)*size,.046*size,PIPE,8)
+
+
+## Two ranks of sixteen petals on a gilded disc. The 2016 wreck survey
+## puts Yamato's diameter at one metre. Destroyers did not carry the crest.
+static func _chrysanthemum(g: SeaMesh, frame: Transform3D, r: float) -> void:
+	var out := frame.basis.z
+	var gold := Color("d9ac52")
+	var center := frame.origin + .42*r*out
+	g.rod(center-1.25*r*out,center,r*.99,PIPE,32,1,1,Color("926522"))
+	for layer: int in 2:
+		var face := center+out*r*.077*layer
+		for j: int in 16:
+			var ray := U.rotated(out,TAU*(j+0.5*layer)/16.0)*r
+			var petal := face+ray*.83
+			g.rod(face+ray*.17,petal,r*.028,gold,7,5.2,.59)
+			g.rod(petal,face+ray*.997,r*.146,gold,7,.36,.59)
+	g.rod(center,center+out*r*.199,r*.22,Color("f0c568"),20,.82)
 
 
 static func _capstan(g: SeaMesh, p: Vector3, r: float, side: int) -> void:

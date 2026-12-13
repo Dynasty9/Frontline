@@ -11,6 +11,8 @@ var sea := ShaderMaterial.new()
 var coast := ShaderMaterial.new()
 var headings := PackedVector4Array()
 var shapes := PackedVector4Array()
+var showing_fan := false
+var scoped := false
 
 
 func _ready() -> void:
@@ -69,6 +71,45 @@ func dry_dock(on: bool) -> void:
 	env.fog_enabled = not on
 
 
+## The water preview shows one bank. The larger chart plots all of them.
+## Keep it on the water so it cannot draw over a hull or an island.
+func torpedo_lane(s: SeaShip, bank: int, aim := Vector3.ZERO) -> void:
+	if bank<0:
+		if showing_fan:
+			sea.set_shader_parameter("torp_fan",Vector3.ZERO)
+		showing_fan = false
+		return
+	showing_fan = true
+	var m := s.spec.mounts[bank]
+	var origin := s.pose*m.pos
+	var dir := Vector2(aim.x-origin.x,aim.z-origin.z).normalized()
+	sea.set_shader_parameter("launcher",Vector4(origin.x,origin.z,dir.x,dir.y))
+	var half_angle := SeaGuns.spread_angle(s)*(m.barrels-1)*.5
+	sea.set_shader_parameter("torp_fan",Vector3(s.range_m(),tan(half_angle),float(s.ready(bank))))
+
+
+## The helm's 465 m shadow reach stops kilometres short of the
+## binocular target. Reserve the last sun cascade for just that hull.
+func light_target(eye: Camera3D, model: SeaModel) -> void:
+	if not model:
+		if scoped:
+			sun.directional_shadow_max_distance = 465
+			sun.directional_shadow_split_3 = .5
+			sun.directional_shadow_fade_start = .8
+			sun.shadow_normal_bias = .78
+			scoped = false
+		return
+	var spec := model.ship.spec
+	var depth := (eye.position-model.position).dot(eye.basis.z)
+	var half_depth := .55*spec.length*absf(eye.basis.z.dot(model.basis.z))+.7*spec.beam+30.0
+	var reach := snappedf(maxf(370.0,depth+half_depth+18.0),8.0)
+	sun.directional_shadow_max_distance = reach
+	sun.directional_shadow_split_3 = clampf((depth-half_depth-eye.near)/(reach-eye.near),.5,.998)
+	sun.directional_shadow_fade_start = 1.0
+	sun.shadow_normal_bias = .52
+	scoped = true
+
+
 func animate(focus: Vector3, models: Array[SeaModel], time: float, fx: SeaFx = null) -> void:
 	plane.position = Vector3(focus.x,0,focus.z)
 	var n := 0
@@ -90,6 +131,8 @@ func animate(focus: Vector3, models: Array[SeaModel], time: float, fx: SeaFx = n
 
 
 func load_chart(chart: SeaChart) -> void:
+	torpedo_lane(null,-1)
+	light_target(null,null)
 	dry_dock(false)
 	for prev: Node in shore.get_children():
 		shore.remove_child(prev)
@@ -99,6 +142,17 @@ func load_chart(chart: SeaChart) -> void:
 		var m := SeaMesh.mount(shore, mesh, coast, 54000)
 		m.position = land.center
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## An ally can spot a ship behind a headland. Only pick armor actually
+## visible from this director, including exposed turrets above a low ridge.
+func covers(eye: Vector3, point: Vector3) -> bool:
+	for land: MeshInstance3D in shore.get_children():
+		var a := eye-land.position
+		var b := point-land.position
+		if land.get_aabb().intersects_segment(a,b)!=null and not land.mesh.generate_triangle_mesh().intersect_segment(a,b).is_empty():
+			return true
+	return false
 
 
 func _land(land: SeaChart.Island) -> ArrayMesh:

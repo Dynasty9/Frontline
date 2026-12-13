@@ -1,0 +1,41 @@
+# Finishes and fittings
+
+Choose **Exterior → Paint** in Port. Every ship starts in **Standard**, a plain naval grey with its deck material, draught markings and, where applicable, a hull number. All 93 have a second finish. Twelve have a third. Selecting another period's paint leaves the [equipment year, weapons and armor](SEA_BATTLES.md#wartime-equipment-and-gaps) in place.
+
+For Bismarck, try **Standard**, **Baltic trials** and **Denmark Strait** from the same broadside view. Compare the stripes above the belt. Then switch to Tirpitz. She has her own Altafjord camouflage, heavier light battery and two quadruple torpedo mounts.
+
+## How the paint is drawn
+
+These are original patterns and approximate colors. Photographs can establish an edge or a change between coats without establishing an exact hue. We use a representative yard or service palette where the record is incomplete. Dates in the paint menu describe the appearance being depicted. Some pairings of paint and refit did not coexist historically. German recognition marks and flags use a neutral cross.
+
+The [paint book](../assets/sea/paint.json) stores profiles and plan views in thousandths of hull length from the stem. A separate starboard drawing takes precedence over a mirrored port profile. In plan, positive transverse distances run to starboard. The shader samples rotating gunhouses in their stowed positions so the paint moves with each gun. Wood grain, plate seams, stains and salt weathering use metre scales.
+
+Port saves your choice for each hull in `user://sea-paint.cfg`. The host sends the selected finish names with the fleet and stores them in the replay. A missing or obsolete selection displays Standard. Geometry stays shared when you repaint a ship.
+
+## Paint references
+
+| Fleet | Examples used for the color and pattern studies |
+|---|---|
+| United States | Dated photographs and drawings of [Iowa](https://www.usndazzle.com/ship.php?id=126), [Indiana](https://www.usndazzle.com/ship.php?id=123), [North Carolina](https://www.usndazzle.com/ship.php?id=120), [Baltimore](https://www.usndazzle.com/ship.php?id=49), [Fletcher-class 11D](https://www.usndazzle.com/design.php?category=4&class=8&design_num=11D&designed_for_num=445&designed_for_type=DD) and [Laffey](https://usndazzle.com/ship.php?id=606). The [battleship paint tables](https://shipcamouflage.com/usn_bb.htm) and [National Archives discussion of Arizona's turret markings](https://www.archives.gov/files/about/history/daverede-alex-transcript-final.pdf#page=28) informed the earlier fits. |
+| Britain | [Hood Association paint history](https://www.hmshood.org.uk/hoodtoday/models/tips/hoodpaint.htm), [Royal Navy paint studies](https://sovereign-hobbies.myshopify.com/pages/full-view-of-all-schemes) and wartime views of [Edinburgh](https://commons.wikimedia.org/wiki/File:HMS_Edinburgh_April_3_1942_NARA_80-G-10981.jpg) and [Belfast](https://commons.wikimedia.org/wiki/File:HMS_BELFAST_leaving_Iceland_on_21_February_1943_to_escort_convoy_JW53_to_Russia._A15530.jpg). |
+| Commonwealth | [Australian War Memorial collection](https://www.awm.gov.au/collection/C230856), [Haida](https://jproc.ca/haida/hhistory.html), [Huron](https://www.forposterityssake.ca/Navy/HMCS_HURON_G24_216.htm) and the [Royal New Zealand Navy Museum's camouflage history](https://navymuseum.co.nz/explore/by-themes/technology-and-weapons/dazzle-ships/). |
+| Germany | [Bismarck's dated profiles](https://kbismarck.com/drawings.html), [24 May 1941](https://kbismarck.com/24-may-drawing.html), [Tirpitz in Altafjord](https://commons.wikimedia.org/wiki/File:Tirpitz_altafjord.jpg) and the [U.S. Navy recognition manual ONI 204](https://www.ibiblio.org/hyperwar/USN/ref/ONI/ONI-204/index.html). |
+| France | [Richelieu off New York](https://commons.wikimedia.org/wiki/File:Richelieu_off_New_York_1943.jpg), [her other broadside](https://commons.wikimedia.org/wiki/File:Richelieu_French_battleship_18_May_1944.jpg) and [French division markings](https://marine1939.blogspot.com/2016/02/les-marques-particulieres-dans-la.html). |
+| Italy | [Italian camouflage studies](https://www.smmlonline.com/articles/regiamarinacamo/italiancamo.html), [Roma](https://commons.wikimedia.org/wiki/File:Battleship_Roma.jpg), [Littorio at Second Sirte](https://www.societaitalianastoriamilitare.org/COLLANA%20SISM/2014%20MATTESINI%20La%20Seconda%20Battaglia%20della%20Sirte.pdf#page=25) and [ONI 202](https://ibiblio.org/hyperwar/USN/ref/ONI/ONI-202/ONI-202.pdf#page=24). The foredeck bands end at each ship's breakwater. |
+| Japan | [Arsenal colors](https://www.shipcamouflage.com/ijn.htm), movement and yard records for [Yamato](https://www.combinedfleet.com/yamato.htm), [Musashi](https://www.combinedfleet.com/musashi.htm) and their escorts. The Leyte option darkens the deck. |
+| Netherlands and Poland | Australian War Memorial views of [De Ruyter](https://www.awm.gov.au/collection/C258690) and [Tromp](https://www.awm.gov.au/collection/305855), and the [Polish Naval Museum's history of Błyskawica](https://muzeummw.pl/wp-content/uploads/2022/05/22_2007s_70Blyskawica.pdf#page=20). |
+| Soviet Union and Austria-Hungary | Representative unpatterned service greys. The [ship index](SEA_BATTLES.md#ship-sources) gives the dated fits. |
+
+## Torpedo batteries
+
+There are 124 exterior banks on 52 ships. The armored hood over Z-39's aft launcher makes it visually different from the forward bank. Rodney's two submerged tubes have no deck housing. A mount keeps its individual bore axes, sectors and reload even when it shares a mesh with a sister. For example, [Haguro lost her after banks in June 1944](https://www.combinedfleet.com/haguro_t.htm).
+
+The guides, air lines, dogs, hoods and sights are visual reconstructions. Sources include [Naval Ordnance and Gunnery](https://eugeneleeslover.com/ENGINEERING/Naval_Ordnance_And_Gunnery/Naval_Ordnance_V1_Part2.pdf#page=125), [Allen M. Sumner](https://dd-692.com/torpedo.htm), [Kidd's remaining bank](https://www.usskidd.com/ship-tour/the-torpedo-tubes/), [Haida](https://www.jproc.ca/haida/torptube.html), [Prinz Eugen](https://www.shiparchive.com/ships/prinz_eugen/pe-photos.php?type=torpedo), [Z-39](https://erenow.org/ww/german-destroyers-of-world-war-ii/9.php), [Attilio Regolo](https://www.marina.difesa.it/noi-siamo-la-marina/pilastro-operativo/mezzi/mezzi-storici/Pagine/PQRS/AttilioRegolo.aspx) and [the U.S. Naval Technical Mission to Japan](https://www.fischer-tropsch.org/primary_documents/gvt_reports/USNAVY/USNTMJ%20Reports/USNTMJ-200D-0530-0549%20Report%200-01-3.pdf#page=8).
+
+The displayed ammunition uses representative surface round lengths from the tables for [American](https://www.navweaps.com/Weapons/WTUS_WWII.php), [British](https://www.navweaps.com/Weapons/WTBR_WWII.php), [French](https://www.navweaps.com/Weapons/WTFR_Main.php), [German](https://www.navweaps.com/Weapons/WTGER_WWII.php), [Italian](https://www.navweaps.com/Weapons/WTIT_List.php), [Japanese](https://navweaps.com/Weapons/WTJAP_WWII.php) and [Soviet](https://www.navweaps.com/Weapons/WTRussian_WWII.php) torpedoes. The tail gear and timing of the Port demonstration are illustrative. In battle the host simulates the tracks, arming and impact. Each reload restores the visible warheads.
+
+## Deck details
+
+The anchor arrangements draw on [Bismarck's equipment](https://www.kbismarck.com/oequipment.html) and the [Yamato Museum](https://yamato-museum.com/note/vol1/). The sixteen-petal bow ornament on Japanese capital ships and cruisers follows [Mikasa's crest](https://www.kinenkan-mikasa.or.jp/en/tourmap/central_exhibition_data/bow_crest.html).
+
+Frontline draws its own [ensigns and jacks](../assets/sea/ensigns.svg). Moored ships carry a jack forward and an ensign aft. Underway they fly an ensign at the mast. Historical flag references include the [U.S. Naval History and Heritage Command](https://www.history.navy.mil/browse-by-topic/heritage/banners/usnavy-jack.html), [Canada](https://www.canada.ca/en/navy/services/history/naval-flags-uniforms/history-canadian-naval-flags.html), [New Zealand](https://navymuseum.co.nz/explore/by-themes/customs-and-traditions/the-white-ensign/), [Australia](https://navyhistory.au/occasional-paper-213-australias-national-and-maritime-flags/) and [Italy](https://regiamarina.net/flags/).

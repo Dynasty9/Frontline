@@ -237,7 +237,7 @@ static func _fittings(g: SeaMesh, dims: Vector3, part: String) -> void:
 			push_error("Unknown naval fitting "+part)
 
 
-static func _raft(g: SeaMesh, size: Vector3) -> void:
+static func _raft(g: SeaMesh, size: Vector3, cover := Color("9b9074")) -> void:
 	var up := U
 	var long := F
 	var span := R
@@ -260,7 +260,7 @@ static func _raft(g: SeaMesh, size: Vector3) -> void:
 		var t := Vector2(cos(a),sin(a))
 		var p := span*w*signf(t.x)*pow(absf(t.x),.55)+long*b*signf(t.y)*pow(absf(t.y),.55)
 		if i:
-			g.rod(prev,p,radius,Color("9b9074"),6)
+			g.rod(prev,p,radius,cover,8)
 			if (i&1)==0:
 				g.rod(p.lerp(prev,.33),p.lerp(prev,.51),radius*1.04,IRON,6)
 		prev = p

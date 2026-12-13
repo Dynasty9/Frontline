@@ -37,7 +37,7 @@ void fragment() {
 	vec3 ink = code.r > 0.5 ? main_gun.rgb :
 		(code.g < 0.5 ? tubes.rgb : (code.b < 0.5 ? secondary.rgb : light_aa.rgb));
 	float edge = max(peak - low,seam);
-	float fill = selected ? 0.32 : 0.075;
+	float fill = selected ? 0.06 : 0.015;
 	COLOR = vec4(selected ? mix(main_gun.rgb,vec3(1.0),0.42) : ink,
 		max(edge,coverage(mid)*fill));
 }

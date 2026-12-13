@@ -31,7 +31,7 @@ func _init(vessel: SeaModel) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	camera.environment = env
-	light(self,env)
+	light(self,env,false)
 	edge.shader = OUTLINE
 	for i: int in 4:
 		edge.set_shader_parameter(["main_gun","secondary","tubes","light_aa"][i],hue(i))
@@ -63,7 +63,7 @@ func fit(vessel: SeaModel) -> void:
 		SeaMesh.mount(shapes,steel.mesh,steel.material_override)
 
 
-static func light(parent: Node, env: Environment) -> void:
+static func light(parent: Node, env: Environment, studio := true) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("dbeafa")
 	env.ambient_light_energy = 0.68
@@ -72,6 +72,25 @@ static func light(parent: Node, env: Environment) -> void:
 	sun.light_energy = 1.25
 	sun.rotation_degrees = Vector3(-48,-116,0)
 	parent.add_child(sun)
+	if not studio:
+		return
+	# The inspection camera is orthographic. A single shadow map lights
+	# the whole part and only updates when the player moves the preview.
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 93
+	sun.shadow_bias = .012
+	sun.shadow_normal_bias = .32
+	sun.light_energy = 2.26
+	env.ambient_light_energy = .40
+	env.ssao_enabled = bool(Settings.v.ssao) and RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.ssao_radius = .39
+	env.ssao_intensity = 2.2
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-24,54,0)
+	rim.light_color = Color("badfff")
+	rim.light_energy = 1.61
+	parent.add_child(rim)
 
 
 static func hue(type: int) -> Color:

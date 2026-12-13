@@ -228,6 +228,70 @@ func test_battle_commands_fire_from_independent_mounts() -> void:
 	eq(b.winner, SeaBattle.DRAW)
 
 
+func test_selected_point_follows_a_turning_hull_and_only_the_named_turret_fires() -> void:
+	var b := SeaBattle.new("bismarck","prince_of_wales",false,7)
+	var s := b.ships[0]
+	var target := b.ships[1]
+	var spot := target.spec.mounts[0].pos
+	check(b.issue(1,0,0,SeaBattle.Cmd.TAKE),"Take helm")
+	check(b.issue(1,0,0,SeaBattle.Cmd.TARGET,Vector3.RIGHT),"Spotted")
+	check(not b.issue(1,0,0,SeaBattle.Cmd.POINT,spot+Vector3.RIGHT*130),"Reject remote points")
+	check(b.issue(1,0,0,SeaBattle.Cmd.POINT,spot),"Track forward turret")
+	target.velocity = Vector3.ZERO
+	for yaw: float in [.85,-.91]:
+		target.yaw = yaw
+		target.update_pose(b.time)
+		check(b.guns.solution(b,s,false).is_equal_approx(target.pose*spot),"Aim rotates with the target")
+	b.guns.lay(b,s,true)
+	check(not b.issue(1,0,0,SeaBattle.Cmd.ONE,Vector3(2,4,0)),"Refuse a stale target")
+	check(not b.issue(1,0,0,SeaBattle.Cmd.ONE,Vector3(6,2,0)),"No secondary masquerading as a primary")
+	check(b.issue(1,0,0,SeaBattle.Cmd.ONE,Vector3(2,2,0)),"Single named mount")
+	check(s.loads[1]>0 and s.loads[0]==0 and s.shots==2,"Only B fired")
+	check(not b.issue(1,0,0,SeaBattle.Cmd.ONE,Vector3(2,2,0)),"No fallback when B is empty")
+	check(b.issue(1,0,0,SeaBattle.Cmd.TARGET,Vector3.RIGHT),"Restore automatic lead")
+	check(not s.point_lock,"Old point cleared")
+
+
+func test_torpedo_director_spread_bearings_and_reload_state() -> void:
+	var b := SeaBattle.new("gearing","yamato",false,7)
+	var s := b.ships[0]
+	var target := b.ships[1]
+	s.yaw = 0
+	s.update_pose(0)
+	target.pos = s.pos+Vector3.RIGHT*2500
+	target.velocity = Vector3(55,0,18)
+	target.update_pose(0)
+	check(b.issue(1,0,0,SeaBattle.Cmd.TAKE),"Take helm")
+	check(b.issue(1,0,0,SeaBattle.Cmd.SPREAD),"Select narrow")
+	var speed := float(s.spec.torpedo[2])*SeaSpec.TRAVEL
+	var aim := b.guns.solution(b,s,true)
+	var time := s.pos.distance_to(aim)/speed
+	check(aim.distance_to(target.pos+time*target.velocity)<.01,"Receding diagonal intercept")
+	var i := s.spec.torpedo_start
+	var m := s.spec.mounts[i]
+	for angle: float in [-PI,-1.32,0.0,1.32]:
+		check(m.covers(angle-m.open_arc(angle)),"Reported helm correction unblocks the tubes")
+	b.guns.lay(b,s,true)
+	check(b.issue(1,0,0,SeaBattle.Cmd.ONE,Vector3(i+1,0,0)),"Launch only the first bank")
+	eq(b.guns.rounds.size(),m.barrels)
+	var courses := PackedVector3Array()
+	for j: int in m.barrels:
+		var v := b.guns.rounds[j].velocity
+		v.y = 0
+		courses.append(v.normalized())
+		check(courses[j].distance_to(SeaGuns.course(s,m,aim,j))<.0001,"Chart track agrees with projectile")
+	var narrow := courses[0].angle_to(courses[-1])
+	check(s.narrow and s.loads[i]>0 and s.loads[i+1]==0,"Other bank stays loaded")
+	var copy := SeaShip.new(s.spec.id,0,0,s.pos,0)
+	copy.read_state(s.state(true),b.time)
+	check(copy.narrow and copy.selected_tubes,"Spread is shared with allies")
+	copy.read_state(s.state(true).slice(0,47),b.time)
+	check(not copy.narrow and not copy.point_lock,"Old snapshot defaults")
+	check(b.issue(1,0,0,SeaBattle.Cmd.SPREAD),"Wide")
+	var wide := SeaGuns.course(s,m,aim,0).angle_to(SeaGuns.course(s,m,aim,m.barrels-1))
+	check(wide>narrow*2 and not s.narrow,"Two physically distinct fans")
+
+
 func test_screens_shoals_and_arming() -> void:
 	var b := SeaBattle.new("fletcher", "shimakaze", true, 23)
 	var s := b.ships[0]
@@ -295,6 +359,38 @@ func test_sister_ships_reuse_weapons_and_have_distinct_detailed_exteriors() -> v
 	check(SeaExterior.for_ship(b) == first, "One exterior per hull")
 
 
+func test_each_ship_defaults_to_standard_and_reskins_keep_the_fitted_model() -> void:
+	for id: String in SeaRegister.SHIPS:
+		var colors := SeaPaint.choices(id)
+		eq(colors.keys()[0],SeaPaint.STANDARD,id)
+		check(colors.size() >= 2 and not colors.standard.has("port"),id)
+		for key: String in colors:
+			var coat: Dictionary = colors[key]
+			check(not str(coat.name).is_empty() and Color.html_is_valid(str(coat.hull)),id)
+			if coat.has("crowns"):
+				eq(coat.crowns.size(),SeaSpec.of(id).main_count,id)
+			if coat.has("number"):
+				var code: String = coat.number[0]
+				check(code.length() <= 4,id)
+				for c: String in code:
+					check(c in SeaPaint.LETTERS,id)
+	var ship := SeaPort.docked("arizona")
+	var a := SeaModel.new(ship,true,"retired")
+	var b := SeaModel.new(ship)
+	eq(a.paint.key,SeaPaint.STANDARD,"Unknown skin falls back to Standard")
+	var gun := a.mount_nodes[0].get_child(0) as MeshInstance3D
+	var mesh := gun.mesh
+	a.repaint("service")
+	check(gun.mesh == mesh and a.art == b.art and a.material != b.material,"Shared parts, independent paint")
+	check(Mats.get_inst(gun,&"crown") != Vector3.ZERO,"Arizona's red turret roof")
+	eq(b.paint.key,SeaPaint.STANDARD)
+	a.repaint(SeaPaint.STANDARD)
+	eq(Mats.get_inst(gun,&"crown"),Vector3.ZERO,"Clear turret markings on return to Standard")
+	check(Mats.base_of(gun.material_override) == a.material,"Both renderers see the new material")
+	a.free()
+	b.free()
+
+
 func test_gun_cradles_and_origins_agree_in_the_rendered_model() -> void:
 	for id: String in ["prince_of_wales", "tirpitz", "yamato", "kirov", "fletcher"]:
 		var ship := SeaShip.new(id, 0, 0, Vector3.ZERO, 0)
@@ -310,6 +406,12 @@ func test_gun_cradles_and_origins_agree_in_the_rendered_model() -> void:
 				var tip := model.mount_nodes[i].transform * cradle * local
 				check(tip.distance_to(m.muzzle(j, ship.train[i], ship.raise_gun[i])) < 0.002, id + " gun tip")
 		check(ModelLod.bare(model)[1] == 0, id + " LOD")
+		model.animate(.1,ship.pose,0,16000)
+		check(not model.detailed.visible,id+" Distant deck fittings")
+		model.animate(.1,ship.pose,0,16000*.004)
+		check(model.detailed.visible,id+" Magnified deck fittings")
+		for gear: GeometryInstance3D in model.detailed.get_children()+model.roof_gear:
+			check(gear.visible and gear.visibility_range_end>16000,id+" Magnified weapon range")
 		model.free()
 
 
@@ -355,9 +457,13 @@ func test_all_ships_build_their_own_exterior_and_fitted_weapons() -> void:
 			if weapon.hidden:
 				hidden += 1
 			else:
-				check(art.parts.has(weapon.model), id + " " + weapon.designation())
-				if weapon.type in [SeaSpec.Battery.MAIN, SeaSpec.Battery.SECONDARY]:
-					check(art.parts.has(weapon.model + "/tubes"), id + " gun cradle")
+				check(art.parts.has(weapon.housing()), id + " " + weapon.designation())
+				if weapon.type != SeaSpec.Battery.AA:
+					check(art.parts.has(weapon.model + "/tubes"), id + " gun cradle or loaded torpedoes")
+				if weapon.type == SeaSpec.Battery.TORPEDO:
+					var shell := art.parts[weapon.model+"/projectile"].get_aabb()
+					check(absf(shell.size.z-float(SeaLaunchers.LENGTH[weapon.model[0]]))<.002,id+" Torpedo length")
+					check(shell.end.z<=0 and absf(shell.position.z+weapon.tube_length)<.51,id+" Stowed inside the guide")
 				models[weapon.model] = true
 				total += 1
 			eq(weapon.fire.size(),weapon.barrels,id+" bore count")

@@ -6,7 +6,7 @@ extends RefCounted
 signal effect(event: Array)
 
 enum Cmd { TAKE, CREW, THROTTLE, RUDDER, TARGET, AIM, CORRECT, FIRE, ONE, AUTO, AMMO, TUBES,
-	CONTROL, REPAIR, SMOKE, MOVE, APPEND, HOLD, PATROL, WITHDRAW, LEAVE }
+	CONTROL, REPAIR, SMOKE, MOVE, APPEND, HOLD, PATROL, WITHDRAW, LEAVE, SPREAD, POINT }
 enum Fx { GUN, SPLASH, ROCK, STRIKE, LAUNCH, SINK }
 const DT := 1.0 / 30.0
 const TIME_LIMIT := 900
@@ -144,6 +144,7 @@ func issue(peer: int, team: int, index: int, op: int, arg := Vector3.ZERO) -> bo
 		s.manual = false
 		s.owner = 0
 		s.free_aim = false
+		s.point_lock = false
 		return true
 	if s.hp <= 0.0:
 		return false
@@ -155,18 +156,21 @@ func issue(peer: int, team: int, index: int, op: int, arg := Vector3.ZERO) -> bo
 					ally.owner = 0
 					ally.manual = false
 					ally.free_aim = false
+					ally.point_lock = false
 			s.owner = peer
 			s.manual = true
 			s.rudder_goal = 0.0
 		Cmd.CREW:
 			s.manual = false
 			s.free_aim = false
+			s.point_lock = false
 		Cmd.TARGET:
 			if n < 0 or n >= ships.size() or ships[n].team == team or not ships[n].spotted or ships[n].hp <= 0:
 				return false
 			s.target = n
 			s.locked = true
 			s.free_aim = false
+			s.point_lock = false
 			s.correction = Vector3.ZERO
 		Cmd.MOVE, Cmd.APPEND:
 			if not chart.clear_keel(arg, arg, s.spec.beam, s.spec.draft):
@@ -205,17 +209,38 @@ func issue(peer: int, team: int, index: int, op: int, arg := Vector3.ZERO) -> bo
 					if s.spec.torpedo.is_empty():
 						return false
 					s.selected_tubes = not s.selected_tubes
+				Cmd.SPREAD:
+					if s.spec.torpedo.is_empty() or int(s.spec.torpedo[0]) < 2:
+						return false
+					s.narrow = not s.narrow
+					s.selected_tubes = true
 				Cmd.AUTO: s.auto_fire = not s.auto_fire
 				Cmd.AIM:
+					s.point_lock = false
 					s.free_aim = true
 					s.aim = Vector3(arg.x, clampf(arg.y, 0.0, 42.0), arg.z)
 				Cmd.CORRECT:
 					s.free_aim = false
+					s.point_lock = false
 					s.correction = arg.clamp(Vector3(-300,-15,0), Vector3(300,32,0))
+				Cmd.POINT:
+					if not s.locked or s.target < 0 or not ships[s.target].spotted or ships[s.target].hp <= 0:
+						return false
+					var spec := ships[s.target].spec
+					if absf(arg.z) > 0.6*spec.length or absf(arg.x) > spec.beam or arg.y < -spec.draft or arg.y > 65:
+						return false
+					s.point_lock = true
+					s.free_aim = false
+					s.aim = arg
+					s.correction = Vector3.ZERO
 				Cmd.FIRE, Cmd.ONE:
+					if arg.y > 0 and (s.target+1 != arg.y or ships[s.target].hp <= 0):
+						return false
+					if n < 0 or (n != 0 and op != Cmd.ONE):
+						return false
 					# A target or ammunition switch can arrive in the same tick.
 					guns.lay(self, s, false, 0.0)
-					return guns.salvo(self, s, op == Cmd.ONE)
+					return guns.salvo(self, s, op == Cmd.ONE, n-1)
 				_: return false
 	return true
 
@@ -270,6 +295,7 @@ func update_contacts() -> void:
 		if s.target >= 0 and not ships[s.target].spotted:
 			s.target = -1
 			s.locked = false
+			s.point_lock = false
 
 
 func _screened(s: SeaShip, lookout: SeaShip) -> bool:
@@ -316,6 +342,7 @@ func _acquire(s: SeaShip) -> void:
 			best = d
 	if s.target != index:
 		s.correction = Vector3.ZERO
+		s.point_lock = false
 	s.target = index
 
 
@@ -328,6 +355,7 @@ func _captain(s: SeaShip) -> void:
 	if s.hp < s.spec.hp * 0.46 and s.spotted:
 		_smoke(s)
 	s.free_aim = false
+	s.point_lock = false
 	s.selected_tubes = false
 	s.correction = Vector3.ZERO
 	if enemy != null:

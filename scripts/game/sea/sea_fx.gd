@@ -4,8 +4,7 @@ extends Node3D
 ## Cosmetic randomness stays out of the host's ballistic seed.
 
 var fx := Vfx.new()
-var streaks := ImmediateMesh.new()
-var ink := StandardMaterial3D.new()
+var streaks := MultiMesh.new()
 var boilers: Dictionary[int, Array] = {}
 var fires: Dictionary[int, Node3D] = {}
 var screens: Dictionary[Vector4, Node3D] = {}
@@ -22,12 +21,22 @@ func _ready() -> void:
 	tracks.resize(32)
 	for mat: ShaderMaterial in [fx.smoke_mat, fx.spray_mat, fx.screen_volume_mat, fx.flare_smoke_mat]:
 		Mats.set_shared(mat, &"sun_dir", Basis.from_euler(Vector3(deg_to_rad(-46),deg_to_rad(-72),0)).z)
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.vertex_color_use_as_albedo = true
-	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var node := SeaMesh.mount(self,streaks,ink,0)
+	# Feed the same luminous head and tapered trail as the land guns
+	# a fresh tangent for each ballistic arc. Only live rounds draw.
+	var ink := ShaderMaterial.new()
+	ink.shader = Shader.new()
+	ink.shader.code = GunFx.TRACER_SHADER
+	ink.set_shader_parameter("now",1.0)
+	ink.set_shader_parameter("focus_d",0.0)
+	streaks.transform_format = MultiMesh.TRANSFORM_3D
+	streaks.use_colors = true
+	streaks.mesh = QuadMesh.new()
+	streaks.custom_aabb = AABB(Vector3(-62000,-2,-62000),Vector3(124000,14000,124000))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = streaks
+	node.material_override = ink
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 	add_child(Sfx.make_ambience("wind",-17.0))
 	engine = Sfx.make_ambience("prop",-24.0)
 	engine.pitch_scale = 0.56
@@ -87,9 +96,44 @@ func event(e: Array, model: SeaModel, focus: int) -> void:
 				Sfx.play("hit_metal_0",audio,1,0.45)
 		SeaBattle.Fx.LAUNCH:
 			Sfx.play("launch",audio,-2.0,0.55)
+			_eject(model,int(e[3]))
 		SeaBattle.Fx.SINK:
 			_boom(p,13.0)
 			Sfx.play("big_boom",audio,2.2,0.68)
+
+
+## Visual release from the actual guides. The simulation already owns
+## the fan and the running depth, and the wake follows its positions.
+func _eject(model: SeaModel, i: int) -> void:
+	var s := model.ship
+	var bank := s.spec.mounts[i]
+	if bank.hidden:
+		return
+	var frame := s.pose*Transform3D(Basis(Vector3.UP,s.train[i]),bank.pos)
+	var center := bank.fire[0].lerp(bank.fire[-1],.5)
+	frame.origin = frame*center
+	var rail := -frame.basis.z
+	fx.puff("smoke",frame.origin+rail*bank.tube_length,rail)
+	var eject := Node3D.new()
+	add_child(eject)
+	eject.transform = frame
+	for rear: Vector3 in bank.fire:
+		SeaMesh.mount(eject,model.art.parts[bank.model+"/projectile"],model.material).position = rear-center
+	var speed := float(s.spec.torpedo[2])*SeaSpec.TRAVEL
+	var velocity := s.velocity
+	var drop := func(run: float) -> void:
+		var t := smoothstep(bank.tube_length*.79,23.0,run)
+		eject.transform = frame.rotated_local(Vector3.RIGHT,-.34*sin(t*PI))
+		eject.position += rail*run+velocity*(run/speed)*(1.0-t)
+		eject.position.y = lerpf(eject.position.y,-2.1,t*t)
+	var release := eject.create_tween()
+	release.tween_method(drop,0.0,16.0,16.0/speed)
+	release.tween_callback(func() -> void:
+		var entry := eject.position+rail*(bank.tube_length*.7)
+		entry.y = .11
+		fx.splash(entry,.70,.97))
+	release.tween_method(drop,16.0,23.0,7.0/speed)
+	release.tween_callback(eject.queue_free)
 
 
 func _boom(p: Vector3, size: float, powder := false) -> void:
@@ -163,21 +207,27 @@ func _smoke(model: SeaModel) -> void:
 
 
 func _projectiles(m: SeaMode, focus: SeaShip) -> void:
-	streaks.clear_surfaces()
+	if m.battle.guns.rounds.size()>streaks.instance_count:
+		streaks.instance_count = maxi(32,nearest_po2(m.battle.guns.rounds.size()))
 	track_count = 0
-	var drawing := false
+	var drawn := 0
 	var dt := m.acc if m.battle.winner == SeaBattle.ONGOING else 0.0
+	var tan_half := camera.size/(2*camera.near) if camera.projection==Camera3D.PROJECTION_FRUSTUM else tan(deg_to_rad(camera.fov*.5))
 	for r: SeaGuns.Round in m.battle.guns.rounds:
 		if not r.visible and m.side >= 0 and m.battle.ships[r.shooter].team != m.side:
 			continue
 		var head := r.pos + r.velocity * dt
 		var dist := head.distance_to(camera.position)
-		var scale_m := dist * tan(deg_to_rad(camera.fov * 0.5))
-		var width := maxf(0.32,0.0013 * scale_m)
+		var scale_m := dist*tan_half
+		var width := 1.14
 		var dir := r.velocity.normalized()
-		var side := dir.cross((head-camera.position).normalized()).normalized()
-		var col := Color(2.7,2.2,1.6) if r.shell and r.shell.kind == SeaSpec.AP else Color(3.8,1.37,0.24)
-		if not r.shell:
+		var col := Color(.62,.82,1.0,1.15)
+		if r.shell:
+			width = maxf(.20,r.shell.caliber*.0015)
+			col = Color(1.0,.81,.55,3.0) if r.shell.kind==SeaSpec.AP else GunFx.TRACER_COLS[1]
+		else:
+			if head.y>0:
+				continue
 			head.y = maxf(head.y, 0.93)
 			dir.y = 0
 			dir = dir.normalized()
@@ -187,28 +237,15 @@ func _projectiles(m: SeaMode, focus: SeaShip) -> void:
 			# Nearby bubbles belong to the ocean surface. Only use a thin
 			# distant trace once the wake is smaller than a pixel.
 			if scale_m < 1450 and track_count < tracks.size():
-				var length_m := clampf(head.distance_to(r.origin),1,165) if m.server else 165.0
+				var length_m := clampf(head.distance_to(r.origin)-18.0,1,165) if m.server else 165.0
 				tracks[track_count] = Vector4(head.x, head.z, dir.x * length_m, dir.z * length_m)
 				track_count += 1
 				continue
-			width = 1.14
-			side = dir.cross(Vector3.UP)
-			col = Color(0.7,1.12,1.35,0.57)
-		if not drawing:
-			streaks.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-			drawing = true
-		var span := minf(64.0, head.distance_to(r.origin)) if not r.shell else clampf(dist * 0.026,20.0,138.0)
-		var tail := head - dir * span
-		_streak(head,tail,side*width,col)
-		if r.shell:
-			_streak(head,tail,side*width*3.7,Color(col,0.18))
-	if drawing:
-		streaks.surface_end()
-
-
-func _streak(head: Vector3, tail: Vector3, radius: Vector3, color: Color) -> void:
-	streaks.surface_set_color(color)
-	streaks.surface_add_vertex(head + radius)
-	streaks.surface_add_vertex(head - radius)
-	streaks.surface_set_color(Color(color,0))
-	streaks.surface_add_vertex(tail)
+		var span := clampf(scale_m*.18,36.0,174.0) if r.shell else 118.0
+		if m.server:
+			span = minf(span,head.distance_to(r.origin))
+		var v := dir*span
+		streaks.set_instance_transform(drawn,Transform3D(Basis(v,Vector3(span,width,span),Vector3.ZERO),head-v))
+		streaks.set_instance_color(drawn,col)
+		drawn += 1
+	streaks.visible_instance_count = drawn

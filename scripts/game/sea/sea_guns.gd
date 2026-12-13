@@ -18,6 +18,7 @@ class Round:
 
 var rounds: Array[Round] = []
 var serial := 0
+var director := true
 
 
 func solution(b: SeaBattle, s: SeaShip, tube: bool, secondary := false) -> Vector3:
@@ -26,18 +27,43 @@ func solution(b: SeaBattle, s: SeaShip, tube: bool, secondary := false) -> Vecto
 	if s.target < 0:
 		return s.pos + s.heading_vector() * 5000.0
 	var target := b.ships[s.target]
-	var point := target.pos
+	var local := s.point_lock and not secondary
+	var base := target.pose * s.aim if local else target.pos
+	if tube:
+		base.y = 0
+	var point := base
 	var shell := s.spec.mounts[s.spec.main_count].shell if secondary else s.main_shell()
-	for _pass: int in 3:
-		var dist := point.distance_to(s.pos)
-		var seconds := dist / (float(s.spec.torpedo[2]) * SeaSpec.TRAVEL) if tube else shell.flight(dist)
-		point = target.pos + target.velocity * seconds
-	if not tube:
+	if tube and s.manual and director:
+		var speed := float(s.spec.torpedo[2])*SeaSpec.TRAVEL
+		point += target.velocity*intercept(base-s.pos,target.velocity,speed)
+	else:
+		for _pass: int in 3:
+			var dist := point.distance_to(s.pos)
+			var seconds := dist / (float(s.spec.torpedo[2]) * SeaSpec.TRAVEL) if tube else shell.flight(dist)
+			point = base + target.velocity * seconds
+	if not tube and not local:
 		point.y = target.spec.freeboard * (0.44 if shell.kind == SeaSpec.AP else 0.9)
 	if not secondary:
 		point += (point - s.pos).normalized().cross(Vector3.UP) * s.correction.x
 		point.y += s.correction.y
 	return point
+
+
+## Solve |offset + velocity*t| = speed*t. Three iterations suit shells,
+## but can miss by a ship length on a fast receding torpedo target.
+static func intercept(offset: Vector3, velocity: Vector3, speed: float) -> float:
+	var r2 := offset.length_squared()
+	var closing := -offset.dot(velocity)
+	var d := closing*closing + r2*(speed*speed-velocity.length_squared())
+	if d<=0 or closing+sqrt(d)<=0.001:
+		return sqrt(r2)/speed
+	return r2/(closing+sqrt(d))
+
+
+static func line_of_fire(s: SeaShip, m: SeaSpec.Mount, delta: Vector3, distance: float, inv: Basis) -> Vector3:
+	var shell := s.main_shell() if m.type == SeaSpec.Battery.MAIN else m.shell
+	var tangent := 0.0 if m.type == SeaSpec.Battery.TORPEDO else tan(shell.fall(distance))
+	return inv * (delta + Vector3.UP * distance * tangent)
 
 
 func lay(b: SeaBattle, s: SeaShip, instant := false, dt := SeaBattle.DT) -> void:
@@ -64,9 +90,7 @@ func lay(b: SeaBattle, s: SeaShip, instant := false, dt := SeaBattle.DT) -> void
 		var dest := primary if main else (tube_point if tubes else secondary)
 		var delta := dest - s.pose * m.pos
 		var distance := Vector2(delta.x, delta.z).length()
-		var shell := s.main_shell() if main else m.shell
-		var tangent := 0.0 if tubes else tan(shell.fall(distance))
-		var local := inv * (delta + Vector3.UP * distance * tangent)
+		var local := line_of_fire(s,m,delta,distance,inv)
 		var wanted := SeaShip.yaw_to(local)
 		var rate := spec.traverse if main else 0.62
 		s.train[i] = m.train(s.train[i], wanted, TAU if instant else rate * dt)
@@ -86,12 +110,12 @@ func lay(b: SeaBattle, s: SeaShip, instant := false, dt := SeaBattle.DT) -> void
 			_shoot(b, s, i, dest)
 
 
-func salvo(b: SeaBattle, s: SeaShip, one: bool) -> bool:
+func salvo(b: SeaBattle, s: SeaShip, one: bool, mount := -1) -> bool:
 	var start := s.spec.torpedo_start if s.selected_tubes else 0
 	var end := s.spec.mounts.size() if s.selected_tubes else s.spec.main_count
 	var fired := false
 	for i: int in range(start, end):
-		if not s.ready(i):
+		if (mount >= 0 and mount != i) or not s.ready(i):
 			continue
 		var dest := solution(b, s, s.selected_tubes)
 		if s.selected_tubes:
@@ -145,14 +169,24 @@ func _shoot(b: SeaBattle, s: SeaShip, i: int, dest: Vector3) -> void:
 	b.effect.emit([SeaBattle.Fx.GUN, s.index, flash, i, (dest - flash).normalized()])
 
 
+## The chart plots these exact outgoing tracks, including the port/starboard
+## offset of the bank. Old orders and the crew use the original wide fan.
+static func course(s: SeaShip, m: SeaSpec.Mount, dest: Vector3, gun: int) -> Vector3:
+	var bearing := SeaShip.yaw_to(dest - s.pose * m.pos)
+	return Vector3.FORWARD.rotated(Vector3.UP,bearing-spread_angle(s)*(gun-(m.barrels-1)*.5))
+
+
+static func spread_angle(s: SeaShip) -> float:
+	return .012 if s.manual and s.narrow else .029
+
+
 func _launch(b: SeaBattle, s: SeaShip, i: int, dest: Vector3) -> void:
 	var m := s.spec.mounts[i]
 	s.loads[i] = m.reload
 	var start := s.pose * m.pos
-	var bearing := SeaShip.yaw_to(dest - start)
 	var speed := float(s.spec.torpedo[2]) * SeaSpec.TRAVEL
 	for gun: int in m.barrels:
-		var dir := Vector3.FORWARD.rotated(Vector3.UP, bearing - 0.029 * (gun - (m.barrels - 1) * 0.5))
+		var dir := course(s,m,dest,gun)
 		var r := _round(s, s.pose * m.muzzle(gun, s.train[i], 0))
 		r.velocity = dir * speed
 		# The ejected torpedo clears the side and settles at running depth.

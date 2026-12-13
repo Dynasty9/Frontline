@@ -20,8 +20,9 @@ Search for a class to see its sisters. For example, `Iowa`, `Kongo` and `Myoko` 
 
 ## Inspect a ship
 
+- **Choose its paint.** Open Exterior → Paint. All 93 ships start in **Standard**. Select another finish to keep it for that ship or choose Standard to restore it. Paint changes leave the equipment year, armor, weapon stations and handling alone. The host's choices also appear in LAN battles and replays. See [Finishes and fittings](SEA_EXTERIORS.md) for the references and limits.
 - **Move around it.** Drag to orbit, Shift-drag or middle-drag to pan, and scroll or pinch to zoom toward the cursor. Double-click a fitting to center it. Choose Bridge, Turrets or Deck for a close-up. Click the zoom ratio to fit the hull at the current angle. Reset or Home restores the starting view. Changing ships keeps the angle and relative zoom. Reduce Motion removes the camera glide.
-- **Inspect armament.** The outlines follow the main guns, secondaries, torpedo tubes and light AA. Pick a category to clear the other outlines. Hover to see the fitted weapon, its station, coordinates and, where applicable, its firing sector and reload. Click to pin it. Use the arrows to reach obstructed mounts. Drag or scroll over the preview to rotate or magnify it and double-click to reset. Click the same weapon or press Escape to unpin.
+- **Inspect armament.** Pick a category to outline those weapons. Hover for the firing sector, coordinates, reload and a rotatable preview. Click to pin. The arrows reach obstructed mounts. Expand with ↗ for preset angles and **Locate on ship**. For a deck launcher, try **Bores**, **Loaded** or **Launch**. Scrub the launch slider to see individual rounds leave their guides. The demonstration leaves the ship loaded.
 - **Read the armor.** Armor overlays the rated plates on the visible ship in dry dock. Inner shows the internal protection. Move the slider to change opacity or choose Isolate to hide the exterior. Hover a plate for its thickness and angle from the surface normal. Rooms shows illustrative magazine, engine, boiler and steering spaces.
 - **Take a section.** Drag the cut along the small plan, or scroll a metre at a time. Hover a line or its label to highlight the matching cross section.
 
@@ -29,11 +30,23 @@ Search for a class to see its sisters. For example, `Iowa`, `Kongo` and `Myoko` 
 
 1. **Prepare** in Port. Check which turrets can bear at the angle you intend to fight. Choose the fleets and press Battle stations.
 2. **Steer** with W and S for the engine telegraph and A and D for the rudder. Space orders stop. F hands the ship back to its crew or takes the helm of the selected ally. C selects the next ally.
-3. **Fire** with the left mouse button. Shift fires one ready mount. T tracks a spotted enemy and predicts its course. Z or the wheel brings up the sight. Right-drag in the sight to correct lead and range, Alt-click to aim at a fixed point. Try 1 or 2 to change shells, 3 for tubes, B for automatic fire, V to follow a shell or torpedo.
+3. **Fire** with the left mouse button. Shift fires one ready mount. Hold to fire as more bear or click a numbered mount to fire that one. Try 1 or 2 for shells, 3 for tubes, 4 for spread and B for automatic fire. See the sight controls below.
 4. **Survive** by angling the armored belt. R controls damage, H repairs recoverable damage and G lays destroyer smoke. L shows which plates recent hits crossed, impact angles, module damage and the outcome. F1 shows the current bindings and F2 hides the HUD.
 5. **Command** from the Tab chart. Select an ally, right-click water for a course, Shift-right-click to add a waypoint or select a spotted enemy to focus fire. Order the crew to hold, patrol or withdraw. Take another surviving helm if your ship sinks.
 
 A duel has no capture points. In Sea Control, a neutral zone takes 26 seconds to capture. An uncontested owned zone earns 3 points every 5 seconds. Sinking a ship earns 100. Destroy the opposing fleet or reach 1,000 points. At 15 minutes, the higher score wins. A tie or simultaneous elimination is a draw.
+
+### Using the sight
+
+| To do this | Default controls |
+|---|---|
+| Find a target | T cycles spotted enemies. At the helm, right-click an enemy to track it or water to aim at a fixed point. Right-drag to orbit. |
+| Examine the target | Z switches between the helm and sight. Scroll or pinch at the cursor to magnify up to 5×. Middle-drag or Shift + right-drag to pan. |
+| Select the impact point | In the sight, right-click armor to lock a point on the moving hull without firing. Left-click a plate to aim there and fire. Right-drag over open water to trim lead and height. Alt-click sets a fixed aim. |
+| Recover the reticle | Shift + X, double middle-click or click the magnification to center your aim at the current zoom. X restores automatic lead and the full view. |
+| Watch the shot | V follows a live projectile. Right-drag to orbit it and scroll to change distance. Press V again or wait for impact to return to your previous view. |
+
+The aim mark in the sight belongs to the target. At the helm the lead mark shows where the guns train. The sight brackets span one standard deviation on either side of the aim. Shell spread and course changes can carry a shot off the selected plate. The HUD gives the turn needed to bring masked mounts to bear. With tubes selected, the water shows one bank's spread. Tab shows the arcs and tracks of every bank.
 
 ## Multiplayer and replay
 
@@ -148,7 +161,7 @@ The records below cover service histories and equipment changes. The tier is use
 * `SeaLayout` equips each ship from `assets/sea/fleet.json`. Each row in `sections/*.json` starts with a material and layer code and a signed axis (1–3 for X–Z). Each subsequent group of five integers gives the distance along that axis and two endpoints in the other axes, in cyclic order, all in millimetres. A negative axis reverses the endpoints. Joining adjacent pairs rebuilds the plates. Thicknesses and barbette assignments come from the individual fit.
 * LAN and replays use the SHA-256 of the register prefixed with `fl1-`. Its `sections` field is the SHA-256 of the concatenated section files in bytewise filename order. Recompute it with `LC_ALL=C sh -c 'cat assets/sea/sections/*.json' | shasum -a 256` when changing any plate drawing. A unit test checks this field. Cosmetic changes under `plans/` leave it alone. The first two registers have identical combat data and share the first layout ID. Any other register digest produces a distinct ID.
 * `SeaBattle`, `SeaShip` and `SeaGuns` advance at 30 Hz. `SeaChart` covers 40.96 km per side with analytic coasts. Ship travel uses 5.22× knot conversion. Ballistics use 2.61× initial speed for the flight clock and physical velocity for fuse travel. Reload and traverse are in game seconds.
-* `SeaMode` accepts orders on the host, sends team-filtered snapshots every four ticks and records the seed, fleet and orders in `user://sea-battle.flsea`. Bump its `VERSION` when a rules or data change would invalidate replay determinism. Land snapshots retain their format.
+* `SeaMode` accepts orders on the host, sends team-filtered snapshots every four ticks and records the seed, fleet, paint selections and orders in `user://sea-battle.flsea`. Journals without a `director` flag retain the earlier iterative torpedo lead. Bump `VERSION` for incompatible rules or data. Land snapshots retain their format.
 * `SeaView` owns the camera and switches between `SeaPort` and `SeaHud`. The simulation runs without a renderer. Port, weapon previews and battles share the same procedural models.
 
 Each `assets/sea/plans/<id>.json` measures the exterior in metres. A deck row starts with height and continues with X, Z and the edge treatment (0 open, 1 rail, 2 shield). Spar rows give two endpoints and a radius. Equipment and wall rows give the fitting name, position and dimensions, followed by optional yaw, pitch and roll in degrees and a turret index. `SeaFittings`, `SeaOrdnance` and `SeaHardware` build the meshes. `SeaExterior.Preview` divides this into four independent batches. Port uploads on the main thread and checks a 5.5 ms budget between meshes. A single-threaded browser builds one batch per frame. Port preloads on hover, keeps three ships ready and cancels obsolete requests.

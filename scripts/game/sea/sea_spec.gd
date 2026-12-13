@@ -93,8 +93,31 @@ class Mount:
 	var gyro := false
 	var hidden := false
 
+	## Z-39 carried a trainer's hood on the after quad. Both banks
+	## retain the same bores, training limits and ammunition.
+	func housing() -> String:
+		return model+"/hood" if model.begins_with("GGT078") and pos.z > 0 else model
+
 	func designation() -> String:
-		return "Fixed internal tube" if hidden else model.substr(model.find("_")+1).replace("_"," ")
+		if hidden:
+			return "Fixed internal tube"
+		if type == Battery.TORPEDO:
+			match model.get_slice("_",0):
+				"AGT004": return "Mark 14"
+				"AGT005": return "Mark 15 · blast shield"
+				"FGT042": return "Modèle 1928 T"
+				"IGT054": return "Double-tier quadruple mount"
+				"GGT084": return "Triple mount · enclosed"
+				"GGT078": return "Quad mount · armored hood" if housing() != model else "Open quadruple mount"
+				"WGT005": return "Mark X"
+				"BGT023","BGT047","UGT2004": return "TR Mark IV"
+				"BGT050","BGT051": return "QR Mark VII"
+				"RGT010": return "39-U"
+				"RGT054": return "1-N"
+			if model.begins_with("J"):
+				return "Type 93 torpedoes"
+			return "Trainable deck mount"
+		return model.substr(model.find("_")+1).replace("_"," ")
 
 	## Arcs are clockwise relative to the hardpoint, before the Y
 	## rotation that trains the gun. They can wrap and need not be symmetric.
@@ -108,6 +131,17 @@ class Mount:
 			if offset >= limits.x-0.00001 and offset <= limits.y+0.00001:
 				return true
 		return false
+
+	## Smallest course change that would bring this bearing into arc.
+	## Positive ship yaw is a turn to port.
+	func open_arc(yaw: float) -> float:
+		var best := INF
+		for limits: Vector2 in sectors:
+			var at := source_angle(yaw,limits)
+			var turn := clampf(at,limits.x,limits.y)-at
+			if absf(turn)<absf(best):
+				best = turn
+		return best
 
 	## A turret may cross north but cannot take a shortcut through its bridge.
 	func train(old: float, yaw: float, step: float) -> float:

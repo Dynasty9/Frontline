@@ -62,16 +62,18 @@ static func light_radius(site: Dictionary) -> float:
 static func battery(s: SeaSpec, armor: SeaArmor, shared: Dictionary, batch: Dictionary) -> void:
 	for i: int in s.mounts.size():
 		var m := s.mounts[i]
-		if m.hidden or batch.has(m.model) or shared.has(m.model):
+		var key := m.housing()
+		if m.hidden or batch.has(key) or (shared.has(key) and shared.has(m.model+"/tubes")):
 			continue
 		var body := SeaMesh.new()
-		batch[m.model] = body
+		batch[key] = body
 		var steel := Color("919498") if m.model.begins_with("J") else Color("adb4b4")
-		if m.type == SeaSpec.Battery.TORPEDO:
-			_torpedo(body,m,steel)
-			continue
 		var tubes := SeaMesh.new()
 		batch[m.model+"/tubes"] = tubes
+		if m.type == SeaSpec.Battery.TORPEDO:
+			SeaLaunchers.build(body,tubes,m,steel)
+			batch[m.model+"/projectile"] = SeaLaunchers.projectile(m)
+			continue
 		var plates: Array = armor.turrets[i]
 		var box := _house(body,m,plates,steel)
 		var opening := minf(0.0,box.position.z-m.pivot.z)
@@ -355,90 +357,6 @@ static func _sleeve(g: SeaMesh, from: Vector3, to: Vector3, r: float, cloth: Col
 			var across := g.vertices[right]-g.vertices[left]
 			var along := g.vertices[k+N if j<10 else k]-g.vertices[k-N if j else k]
 			g.normals[k] = along.cross(across).normalized()
-
-
-static func _torpedo(g: SeaMesh, m: SeaSpec.Mount, steel: Color) -> void:
-	var r := m.mm*.000547
-	var base := U*minf(.44,m.fire[0].y)
-	g.rod(Vector3.ZERO,base,minf(m.radius*.8,1.73),IRON,20)
-	for j: int in m.barrels:
-		var rear := m.trunnion(j)
-		var nose := m.tip(j,0)
-		g.rod(rear,nose,r,PIPE,14,1,1,HOLE)
-		g.rod(rear,rear-.13*F,r*.9,steel,14,.82)
-		for f: float in [.06,.29,.61,.87,.987]:
-			var p := rear.lerp(nose,f)
-			g.rod(p,p+F*.075,r*1.059,steel,12,1,1,IRON)
-		# Breech dogs, air line and a separate valve on each tube.
-		g.rod(rear+U*r,rear.lerp(nose,.42)+U*r,.037,BRASS,6)
-		var valve := rear+U*r+F*.33
-		g.post(valve,.14,.087,IRON,8,.73)
-		g.hoop(valve+.14*U,.108*R,.108*F,.017,BRASS,9)
-		for side: int in [-1,1]:
-			g.box(rear+side*R*r*.91,Vector3(.091,.17,.22),IRON,.018)
-		g.rod(rear-F*.13,rear-F*.18,.082,PIPE,8,1,1,DARK)
-	var width := absf(m.fire[0].x-m.fire[-1].x)+2*r
-	if m.model.begins_with("J") and m.height>1.81:
-		_tube_shield(g,m,steel)
-	else:
-		var top := U*(m.fire[0].y+r)
-		var rise := clampf(m.height-top.y,.5,1.32)
-		g.block(top,Vector3(width,.11,.45),steel,.09)
-		g.block(top,Vector3(.44,rise*.66,.38),steel,.073)
-		g.post(top+U*rise*.59,rise*.34,.084,PIPE)
-		var sight := top+U*(rise-.096)
-		g.rod(sight-F*.14,sight+F*.4,.091,IRON,10,1,1,HOLE)
-		for side: int in [-1,1]:
-			var at := top + side*(width*.5+.21)*R
-			g.block(at-top*.7,Vector3(.46,.07,1.93),PIPE,.11)
-			g.rod(top+.12*U,at+.12*U,.061,IRON,8)
-			_wheel(g,at+.12*U,.24)
-			_seat(g,at-top*.63-F*.56,.49)
-			g.rod(at-.69*F+.28*U,at-.74*F-top*.62,.029,STEEL)
-			g.rod(at-.74*F-top*.61,top*.32,.038,IRON)
-
-
-## The Type 93 mounts differ in shield size and in the position of the
-## trainer's shelter. Kitakami's port and starboard shields are handed.
-static func _tube_shield(g: SeaMesh, m: SeaSpec.Mount, steel: Color) -> void:
-	var id := m.model.get_slice("_",0)
-	var p := Vector3(0,0,.11)
-	var w := m.radius-.12
-	var d := 4.7
-	match id:
-		"JGT171": p.x = -.09
-		"JGT036":
-			p.z = .56
-			d = 5.22
-		"JGT077","JGT078":
-			p = Vector3(.31 if id=="JGT077" else -.31,0,1.22)
-			w = 2.13
-			d = 3.07
-	var high := m.height-.39
-	g.block(p+.22*U,Vector3(2*w,high-.66,d),steel,.46)
-	g.block(p+(high-.44)*U,Vector3(2*w,.44,d),steel,.46,.84)
-	var roof := p+high*U
-	g.block(roof,Vector3(1.48,.31,d*.55),steel,.12,.93)
-	for j: int in [-1,0,1]:
-		var at := roof+.303*U+F*d*.155*j
-		g.post(at,.046,.166,PIPE,12)
-		g.post(at+U*.044,.035,.128,steel,12)
-	for side: int in [-1,1]:
-		var wall := roof+R*side*w-.75*U
-		g.box(wall,Vector3(.042,.58,.59),PIPE)
-		g.box(wall+R*side*.031,Vector3(.046,.53,.54),steel)
-		for end: int in [-1,1]:
-			var port := wall+F*end*d*.26+.09*U
-			g.box(port,Vector3(.078,.29,.26),HOLE)
-			g.box(port+U*.153,Vector3(.27,.053,.31),steel)
-			var hatch := roof+R*side*w*.56+F*end*d*.26
-			g.block(hatch,Vector3(.49,.066,.47),PIPE,.052)
-			g.block(hatch+.062*U,Vector3(.43,.045,.41),steel,.038)
-			g.rod(hatch+.115*U-.126*F,hatch+.115*U+.126*F,.025,IRON)
-		var edge := roof+R*side*w*.78
-		g.rod(edge+F*.32*d+.055*U,edge-F*.32*d+.055*U,.026,PIPE)
-		for j: int in [-1,0,1]:
-			g.post(edge+j*F*.31*d,.082,.028,IRON,6)
 
 
 static func lights(s: SeaSpec, shared: Dictionary, batch: Dictionary) -> void:

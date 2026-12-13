@@ -1,0 +1,376 @@
+{
+"paints": {
+  "DE": {"name":"Fleet grey · two tones", "hull":"848f97", "works":"a0aab1", "roof":"4a5360"},
+  "UK": {"name":"Home Fleet grey · 507A", "hull":"586572", "works":"586572", "roof":"4b575f"},
+  "US": {"name":"Measure 21", "hull":"52677b", "works":"52677b", "roof":"47576a", "deck":"4b5a67"},
+  "M22": {"name":"Measure 22", "hull":"536477", "works":"afb8bd", "roof":"4d5d6c", "deck":"4c5c69", "boot":0.92},
+  "JP": {"name":"Kure arsenal grey", "hull":"636c70", "works":"636c70", "roof":"59646b"},
+  "IT": {"name":"Air recognition bands", "hull":"aab3b9", "works":"adb6bb", "roof":"7a848e", "recognition":true},
+  "FR": {"name":"Gris clair", "hull":"aab4ba", "works":"b9bdbd", "roof":"7b8691"},
+  "NL": {"name":"East Indies splinter", "hull":"819296", "works":"819296", "roof":"6c7c80"},
+  "SU": {"name":"Steel grey", "hull":"87949c", "works":"87949c", "roof":"69747a"},
+  "PL": {"name":"Polish destroyer grey", "hull":"8e999e", "works":"8e999e", "roof":"63727a"},
+  "AH": {"name":"Adriatic grey · 1915", "hull":"9fa6a4", "works":"9fa6a4", "roof":"818c8d", "bottom":"925339"},
+  "fjord": {"name":"Norwegian waters", "hull":"bfc5c7", "works":"bbc3c3", "roof":"69767c"},
+  "Sasebo": {"name":"Sasebo arsenal grey", "hull":"535c65", "works":"535c65", "roof":"515862"},
+  "Maizuru": {"name":"Maizuru arsenal grey", "hull":"828c90", "works":"828c90", "roof":"757f81"},
+  "Yokosuka": {"name":"Yokosuka arsenal grey", "hull":"6e757c", "works":"6e757c", "roof":"626972"},
+  "507C": {"name":"Mediterranean grey · 507C", "hull":"c2cace", "works":"c2cace", "roof":"646f76"},
+  "MS4": {"name":"Admiralty disruptive", "hull":"a3aca4", "works":"a3aca4", "roof":"525e66"},
+  "G10": {"name":"Home Fleet grey · G10", "hull":"586572", "works":"586572", "roof":"454e55"},
+  "B6": {"name":"Disruptive blues", "hull":"95b1bc", "works":"b2c1c3", "roof":"515e6d"},
+  "flet": {"name":"Canadian light scheme", "hull":"dce1dd", "works":"dce1dd", "roof":"60717a"},
+  "M31": {"name":"Measure 31", "hull":"a7b3bf", "works":"a7b3bf", "roof":"515f6e", "deck":"515f6e"},
+  "M32": {"name":"Measure 32", "hull":"c7d0d4", "works":"c7d0d4", "roof":"515f6e", "deck":"515f6e"},
+  "M33": {"name":"Measure 33", "hull":"d8ddde", "works":"d8ddde", "roof":"515f6e", "deck":"515f6e"},
+  "M1": {"name":"Measure 1 · dark grey", "hull":"475059", "works":"515b65", "roof":"566069"}
+},
+"ships": {
+  "viribus_unitis": {"paint":"AH"},
+  "hobart": {"paint":"G10", "name":"Solomons · June 1943"},
+  "perth": {"paint":"507C", "name":"Sunda Strait · 1942",
+    "port": [
+      ["586572","M0 25 L89 5 L54 36 H8Z M74 33 L136 0 H166 L208 43 H226 L201 0 H162 L93 25Z M236 45 L267 2 L303 0 L329 15 L408 0 L336 31 H288 V118 L273 111Z M443 0 L480 0 L550 26 L594 0 H694 L652 23 H634 L613 140 H570 L558 60 L476 47Z M739 0 L867 44 H905 L850 0Z M856 0 L980 30 H1000 V16 L944 0Z M691 35 H779 V141 H712Z M351 38 L338 100 H314 L301 43Z"]
+    ]},
+  "uganda": {"paint":"507C", "name":"Pacific Fleet · Scheme A",
+    "port": [
+      ["617f93","M155 0 V24 H855 V0Z"]
+    ]},
+  "haida": {"paint":"flet", "number":["G63","495968",0.345,1.74,2.57], "name":"Channel patrol · 1944",
+    "port": [
+      ["71838e","M290 0 L277 24 H709 L721 0Z M740 0 L727 24 H796 L807 0Z M827 0 L814 24 H952 L961 0Z M976 0 L968 24 H1000 V0Z"]
+    ], "counterchange":true},
+  "huron": {"paint":"flet", "number":["G24","333c44",0.371,1.82,2.41], "name":"Canadian Tribal · G24",
+    "port": [
+      ["93a9b5","M160 0 L151 24 H911 L903 0Z"]
+    ]},
+  "bismarck": {"paint":"DE", "name":"Baltic trials · spring 1941",
+    "port": [
+      ["54616b","M0 0 H139 Q130 24 105 34 L0 56Z M903 0 H1000 V47 H910Z"],
+      ["e8e5da","M135 0 Q137 15 146 13 C158 14 159 5 178 3 V0Z M829 0 Q866 13 905 12 L902 0Z"],
+      ["f1eee2","M370 0 H394 L380 25 L426 75 L398 71 L359 25Z M536 0 L546 14 L490 74 H510 L574 15 L560 0Z M644 0 H660 L645 26 H629Z"],
+      ["22262a","M346 0 H372 L357 25 L464 139 L437 141 L336 25Z M559 0 L572 14 L485 101 H508 L591 14 L580 0Z M659 0 L643 25 L658 75 H676 L661 25 L676 0Z"]
+    ],
+    "plan": [
+      ["992b31","M70 -60 h48 V60 H70Z"],
+      ["ede9da","M74 0 a20 20 0 1 1 40 0 a20 20 0 1 1 -40 0Z"],
+      ["20252a","M88 -13 h12 q-4 7 -4 11 q4 0 11 -4 v12 q-7 -4 -11 -4 q0 4 4 11 h-12 q4 -7 4 -11 q-4 0 -11 4 v-12 q7 4 11 4 q0 -4 -4 -11 Z"],
+      ["992b31","M917 -60 h48 V60 H917Z"],
+      ["ede9da","M921 0 a20 20 0 1 1 40 0 a20 20 0 1 1 -40 0Z"],
+      ["20252a","M935 -13 h12 q-4 7 -4 11 q4 0 11 -4 v12 q-7 -4 -11 -4 q0 4 4 11 h-12 q4 -7 4 -11 q-4 0 -11 4 v-12 q7 4 11 4 q0 -4 -4 -11 Z"]
+    ],
+    "variants": {
+      "strait": {"paint":"DE", "name":"Denmark Strait · May 1941",
+        "port": [
+          ["54616b","M0 0 H139 Q130 24 105 34 L0 56Z M903 0 H1000 V47 H910Z"],
+          ["e8e5da","M135 0 Q137 15 146 13 C158 14 159 5 178 3 V0Z M829 0 Q866 13 905 12 L902 0Z"]
+        ]}
+    }},
+  "gneisenau": {"paint":"DE", "name":"Channel Dash · 1942", "roof":"466389",
+    "plan": [
+      ["992b31","M79 -60 h44 V60 H79Z"],
+      ["ede9da","M83 0 a18 18 0 1 1 36 0 a18 18 0 1 1 -36 0Z"],
+      ["20252a","M95 -13 h12 q-4 7 -4 11 q4 0 11 -4 v12 q-7 -4 -11 -4 q0 4 4 11 h-12 q4 -7 4 -11 q-4 0 -11 4 v-12 q7 4 11 4 q0 -4 -4 -11 Z"],
+      ["992b31","M918 -60 h44 V60 H918Z"],
+      ["ede9da","M922 0 a18 18 0 1 1 36 0 a18 18 0 1 1 -36 0Z"],
+      ["20252a","M934 -13 h12 q-4 7 -4 11 q4 0 11 -4 v12 q-7 -4 -11 -4 q0 4 4 11 h-12 q4 -7 4 -11 q-4 0 -11 4 v-12 q7 4 11 4 q0 -4 -4 -11 Z"]
+    ]},
+  "scharnhorst": {"paint":"DE", "name":"Spitsbergen · 1943", "hull":"515862", "works":"545a62", "roof":"c3c7c6",
+    "port": [
+      ["e9e8de","M0 0 V51 H134 L158 0Z M870 0 L890 40 H1000 V0Z"]
+    ]},
+  "tirpitz": {"paint":"fjord", "name":"Altafjord · 1943",
+    "port": [
+      ["818e91","M122 0 L90 40 L277 35 L312 27 L271 0Z M310 0 L391 41 L447 28 L409 0Z M544 0 L501 58 L572 40 L601 0Z M650 0 L636 24 L714 22 L770 0Z M830 0 L913 36 H932 L914 0Z M302 50 L335 78 L372 55 L401 103 L423 77 L428 43 L365 33Z"],
+      ["535961","M106 0 L89 36 H177 L257 12 L250 37 L279 42 L343 13 H293 L304 0Z M389 0 L383 24 L392 28 L406 41 L415 11 L464 0Z M479 0 L533 27 H562 L585 0Z M655 0 L640 30 L674 44 L736 22 L703 0Z M750 27 L840 35 L861 18 H887 L917 0 H817 L788 21Z M385 83 L448 118 L454 27 L426 43Z M480 82 L524 99 H537 L516 48Z"],
+      ["e9e8de","M0 0 V45 H88 L112 0Z M908 0 L926 42 H1000 V0Z"]
+    ],
+    "starboard": [
+      ["818e91","M110 0 L74 30 L300 24 L308 0Z M287 0 L345 62 L412 35 L393 0Z M396 0 L429 38 L480 0Z M640 0 L638 48 L693 59 L720 17 L737 0Z M816 0 L860 49 L914 35 L919 0Z"],
+      ["535961","M95 24 H239 L267 12 L143 17Z M264 12 L274 42 L315 29 L316 13Z M294 0 L331 23 L304 30 L278 54 L297 55 L345 27 L321 0Z M382 0 L375 27 L421 37 L422 12 L473 0Z M467 0 L519 27 L556 37 L571 0Z M647 0 L628 47 H660 L694 24 L704 22 L719 35 L772 22 L734 13 L712 0Z M807 0 L845 27 H921 L905 0Z M389 91 L450 103 L468 44 L401 24 L413 59Z M490 78 L511 89 L525 33 L497 33Z"],
+      ["e9e8de","M0 0 V38 H82 L115 0Z M908 0 L921 33 H1000 V0Z"]
+    ]},
+  "admiral_hipper": {"paint":"fjord", "name":"Disruptive · ONI 204",
+    "port": [
+      ["535961","M133 23 L197 0 H352 L382 69 L336 81 L313 44 L247 42 L225 24Z M452 0 L504 67 L539 69 L532 39 L542 0Z M628 0 L592 44 L687 67 L667 31 L693 0Z M754 0 L717 32 H817 L804 0Z M869 0 L919 30 H1000 V0Z"]
+    ]},
+  "prinz_eugen": {"paint":"DE", "name":"Baltic trials · 1941",
+    "port": [
+      ["535961","M0 0 V49 L95 30 L128 0Z M904 0 L908 43 H1000 V0Z"],
+      ["e9e8de","M125 0 L117 9 Q121 18 131 11 C139 6 152 3 167 3 V0Z M837 0 Q885 14 906 11 L901 0Z"],
+      ["e9e8de","M294 0 L275 24 L366 130 H385 L296 23 L316 0Z M503 0 L515 21 L420 94 H441 L538 20 L527 0Z M663 0 L634 25 L700 81 H715 L654 24 L689 0Z"],
+      ["212429","M271 0 L256 24 L348 139 H372 L275 24 L293 0Z M526 0 L537 20 L437 99 H459 L559 20 L548 0Z M687 0 L653 24 L719 79 H736 L674 22 L706 0Z"]
+    ],
+    "plan": [
+      ["992b31","M64 -60 h46 V60 H64Z"],
+      ["ede9da","M68 0 a19 19 0 1 1 38 0 a19 19 0 1 1 -38 0Z"],
+      ["20252a","M81 -13 h12 q-4 7 -4 11 q4 0 11 -4 v12 q-7 -4 -11 -4 q0 4 4 11 h-12 q4 -7 4 -11 q-4 0 -11 4 v-12 q7 4 11 4 q0 -4 -4 -11 Z"],
+      ["992b31","M923 -60 h46 V60 H923Z"],
+      ["ede9da","M927 0 a19 19 0 1 1 38 0 a19 19 0 1 1 -38 0Z"],
+      ["20252a","M940 -13 h12 q-4 7 -4 11 q4 0 11 -4 v12 q-7 -4 -11 -4 q0 4 4 11 h-12 q4 -7 4 -11 q-4 0 -11 4 v-12 q7 4 11 4 q0 -4 -4 -11 Z"]
+    ],
+    "variants": {
+      "strait": {"paint":"DE", "name":"Atlantic sortie · May 1941",
+        "port": [
+          ["535961","M0 0 V49 L95 30 L128 0Z M904 0 L908 43 H1000 V0Z"],
+          ["e9e8de","M125 0 L117 9 Q121 18 131 11 C139 6 152 3 167 3 V0Z M837 0 Q885 14 906 11 L901 0Z"]
+        ]}
+    }},
+  "z_23": {"paint":"DE", "name":"Destroyer grey", "works":"949ea5"},
+  "z_39": {"paint":"DE", "name":"Destroyer grey", "works":"949ea5",
+    "variants": {
+      "gulf": {"paint":"fjord", "name":"Gulf of Finland · 1944",
+        "port": [
+          ["535961","M139 21 L156 34 L181 18 L188 0 H181 L167 16Z M175 36 L203 30 L551 11 H943 V2 H963 L935 0 V6 H594 L564 7 H210 L216 0 H205 L201 21Z M215 19 L948 14 H940 L235 13 L227 6 L231 16Z M358 21 L394 52 L383 95 L420 47 L399 20Z M515 21 L538 41 L571 22Z"]
+        ]}
+    }},
+  "bretagne": {"paint":"FR"},
+  "dunkerque": {"paint":"FR"},
+  "richelieu": {"paint":"FR", "name":"Eastern Fleet · 1944", "hull":"adb7bf", "works":"abb5bd", "deck":"515e6d", "roof":"515e6d",
+    "port": [
+      ["737f8b","M91 26 H214 L270 38 H386 L363 0 H103Z M401 31 V68 H465 V42 H563 V0 H490 V15 H424Z M490 95 L577 52 V38 H493Z M590 0 V26 H649 V61 H672 L693 37 H784 L780 0Z M827 0V25H976V6Z"],
+      ["343d46","M86 27 H218 L229 0 H157 V10 H82Z M230 0 L230 10 H264 V24 H396 V0 H366 V11 H316 V0Z M241 30 L285 40 H311 L304 26Z M417 57 H468 V36 H531 V66 H546 V37 H510 V27 H466 V13 H423Z M589 25 H637 V11 H694 V0 H612 V13 H589Z M646 75 L676 87 H687 V60 L663 69 H631Z M776 30 L831 26 V15 H882 V5 H863 V0 H787 V12 H776Z"]
+    ],
+    "starboard": [
+      ["737f8b","M83 0 L77 27 H349 V0Z M385 50 H554 V109 H571 V74 L599 76 V34 H614 V0 H671 V34 H695 V62 H767 V30 H787 V14 H869 V0H978V21H714V0H565V24H392Z M744 41 H849 V29 H744Z"],
+      ["343d46","M94 0 L82 10 H240 V19 H107 V24 H274 L281 0Z M316 0 L303 25 H383 L384 14 H498 L483 29 H553 V19 H535 V11 H517 L528 0 H501 L494 6 H323Z M273 26 L252 44 H298 L310 27Z M397 58 L438 43 H411 V28 H489 V44 H467 V58Z M518 39 H560 V78 H516Z M679 0 L691 76 H671 V42 H636 V24 H625 V0Z M731 26 H776 L808 16 H875 V7 H956 V0 H802 L783 12 H764 V20 H739Z"]
+    ]},
+  "strasbourg": {"paint":"FR"},
+  "algerie": {"paint":"FR"},
+  "le_fantasque": {"paint":"FR", "number":["X101","95442e",0.264,1.54,1.5], "name":"10e division · 1940"},
+  "le_terrible": {"paint":"FR", "number":["X103","95442e",0.264,1.54,1.5], "name":"10e division · 1940"},
+  "giulio_cesare": {"paint":"IT", "name":"Mediterranean · 1940"},
+  "littorio": {"paint":"IT", "name":"Tyrrhenian Sea · 1941",
+    "port": [
+      ["444f5b","M51 25 C90 43 131 26 183 30 L110 0 C96 25 40 3 51 25Z M152 0 Q176 9 216 32 Q247 34 280 48 L296 32L225 21L209 0Z M277 0 C291 26 330 19 367 43 L383 35 C362 27 323 0 277 0Z M411 0 Q398 12 465 31 Q443 51 433 68 L493 115 L472 58 L499 46 L549 68 L525 39 L453 2Z M569 0 Q532 27 586 50 L583 77 L568 90 L601 95 L646 4Z M659 0 Q733 44 827 35 L795 20 L722 0Z M798 0 C870 19 875 27 977 30L957 16 Q872 11 883 0Z"]
+    ],
+    "variants": {
+      "sirte": {"paint":"IT", "name":"Second Sirte · 1942", "hull":"6b7a87", "works":"77858b",
+        "port": [
+          ["dad8cb","M75 17 L111 28 L149 31 L129 23Z M179 20 L219 33 L261 29 L238 25 L222 13Z M307 0 L337 22 H388 L359 14Z M421 0 L485 30 H510 L488 17Z M510 29 L568 0 L555 25Z M602 15 L645 25 L618 14 L653 0Z M708 0 L671 15 L696 25 H756 L711 14 L741 0Z M900 9 L934 24 H962 L940 0 H969Z"],
+          ["dad8cb","M279 34 L349 59 L372 36 H349Z M411 67 L456 96 L495 36 L447 54Z M481 74 H543 V39 L551 92 H589 L584 74 L566 77 L546 42 L512 65Z M677 42 L742 27 L725 51 H714Z M720 36 L778 34 L763 21 L800 23 L783 43Z"]
+        ]}
+    }},
+  "roma": {"paint":"IT", "name":"La Spezia · 1943",
+    "port": [
+      ["dad8cb","M0 0 V11 L188 9 L199 0Z M778 0 L762 15 H922 L1000 23 V0Z"],
+      ["444f5b","M0 38 L156 0 L137 28Z M178 14 L227 34 L292 31 L276 0 H205Z M292 0 L283 30 L335 25 L353 40 L361 24 L357 18 L387 0Z M303 27 L307 42 L326 55 L346 50 L339 29Z M374 23 L415 33 L426 0Z M425 0 L454 23 L482 29 L442 32 L424 56 L391 60 L384 48 L422 42Z M451 70 L459 91 L484 63 L497 67 L483 46Z M506 1 L504 22 L531 57 H505 L480 31Z M527 0 L547 14 L568 3 L601 25 L632 43 L621 27 L602 11 L598 0Z M621 0 L634 19 L665 21 L673 0Z M697 0 L690 19 L712 14 L756 0Z M756 9 L722 24 H756 L795 41 L807 22 H775 L767 17 L811 0Z M836 0 L825 20 H860 L843 11 L858 0Z M880 0 L860 22 H895 L897 10 L906 22 H963 L942 0Z M965 8 L1000 19 V0Z"],
+      ["444f5b","M490 38 L488 83 H530 V51Z M535 31 L545 54 H581 L595 87 H565 L550 62Z M696 27 L748 45 H788 L756 29 L723 25Z"]
+    ]},
+  "vittorio_veneto": {"paint":"IT", "name":"Matapan · March 1941"},
+  "gorizia": {"paint":"IT"},
+  "zara": {"paint":"IT", "name":"Matapan · March 1941"},
+  "attilio_regolo": {"paint":"IT", "name":"Scout cruiser · 1942",
+    "port": [
+      ["7d8c99","M0 0 V43 H190 L253 0Z M698 0 L751 31 H835 V8Z M873 0 L947 30 H987 V0Z"],
+      ["444f5b","M0 8 L42 34 H141 L161 0 H140 L105 25 L53 18Z M157 0 L187 52 L202 66 L232 58 L275 0 L221 41 L198 27Z M262 48 L283 99 L308 56 L356 37 L405 96 L398 44 L448 0 H373 L293 55Z M444 8 L555 27 L582 50 L556 92 L532 77 H538 L528 46 L476 41Z M566 27 L624 0 L685 51 L631 17 L591 31Z M673 4 L736 32 L824 0 H878 L846 21 L827 19 L797 33 L766 26 L683 4 L691 15Z M894 19 L931 0 L942 21 L925 9Z M943 21 L988 0 H1000 V24Z"]
+    ]},
+  "aviere": {"paint":"IT", "number":["AV","943739",0.145,1.84,1.55], "name":"Soldati · 1942 tones",
+    "port": [
+      ["dad8cb","M0 0 V52 H156 L194 26 L146 11Z M894 0 L969 37 H1000 V0Z"],
+      ["444f5b","M81 0 Q169 16 208 32 Q241 16 267 30 L232 0Z M245 41 Q316 84 341 54 L357 14 L451 99 L479 119 Q443 48 397 0 H321Z M464 0 L530 28 Q537 34 576 35 Q544 26 624 0Z M655 0 Q696 19 671 27 L736 31 L775 0Z M785 0 Q857 17 829 62 L839 62 L936 0Z"]
+    ]},
+  "haruna": {"paint":"JP"},
+  "hiei": {"paint":"Yokosuka"},
+  "kirishima": {"paint":"Sasebo"},
+  "kongo": {"paint":"Sasebo"},
+  "musashi": {"paint":"JP",
+    "variants": {
+      "leyte": {"paint":"JP", "name":"Leyte Gulf · blackened deck", "deck":"545148"}
+    }},
+  "mutsu": {"paint":"JP"},
+  "nagato": {"paint":"JP"},
+  "yamato": {"paint":"JP",
+    "variants": {
+      "leyte": {"paint":"JP", "name":"Leyte Gulf · blackened deck", "deck":"545148"}
+    }},
+  "ashigara": {"paint":"JP"},
+  "atago": {"paint":"JP"},
+  "haguro": {"paint":"JP"},
+  "maya": {"paint":"Yokosuka"},
+  "myoko": {"paint":"Sasebo"},
+  "nachi": {"paint":"Yokosuka"},
+  "takao": {"paint":"Yokosuka"},
+  "kitakami": {"paint":"Sasebo"},
+  "akizuki": {"paint":"Maizuru",
+    "variants": {
+      "refit": {"paint":"JP"}
+    }},
+  "fuyutsuki": {"paint":"Maizuru",
+    "variants": {
+      "refit": {"paint":"JP"}
+    }},
+  "kagero": {"paint":"Maizuru",
+    "variants": {
+      "refit": {"paint":"JP"}
+    }},
+  "shimakaze": {"paint":"Maizuru",
+    "variants": {
+      "refit": {"paint":"JP"}
+    }},
+  "yugumo": {"paint":"Yokosuka",
+    "variants": {
+      "yard": {"paint":"Maizuru"}
+    }},
+  "yukikaze": {"paint":"JP"},
+  "de_ruyter": {"paint":"NL", "name":"Java Sea · 1942", "hull":"9ba6a4", "works":"9ba6a4",
+    "port": [
+      ["49525a","M0 0 V44 H80 L61 12 L47 17 L36 0Z M158 35 H177 V20 H227 L188 43 H531 L501 4 H487 V0 H245 L215 13 H154Z M301 36 L380 55 L378 89 L340 66 L321 81Z M399 105 L450 89 L449 82 L425 91 L411 82 L446 63 L447 52 L402 74Z M624 45 L786 39 L777 21 L811 9 L869 19 L929 14 H984 L1000 0 H643Z"]
+    ]},
+  "tromp": {"paint":"NL", "name":"Sydney refit · 1942",
+    "port": [
+      ["d0d3ca","M58 0 L74 33 L149 17 H305 L326 24 L449 13 L471 0Z M474 0 L511 16 L545 0Z M797 0 L978 21 L998 0Z M304 60 L360 77 L410 95 L427 47 L336 36Z M820 25 V53 H842 L860 22Z"],
+      ["515962","M0 0 V64 L203 33 L177 17 L76 34 L54 0Z M215 19 L335 21 L341 23 L236 25Z M241 49 L292 121 L328 78 L280 67 L303 45Z M359 37 L351 115 L397 92 L376 84 L372 43Z M447 32 V43 H513 L572 0 H550Z M779 33 L840 66 L814 41 L848 24Z M977 27 H1000 V0Z"]
+    ]},
+  "gambia": {"paint":"507C", "name":"Eastern Fleet grey"},
+  "leander": {"paint":"507C", "name":"New Zealand dazzle",
+    "port": [
+      ["768583","M0 0 V49 H72 L249 35 V0Z M266 0 L473 33 L589 0H552L449 20L357 0Z M450 24 L505 154 H434Z M686 0 L759 28 L782 0Z M827 19 L927 32 L994 0Z"],
+      ["586572","M0 0 L92 46 L0 54Z M163 0 V42 L229 45 L263 97 H305 V37 L274 23 L437 39 L446 28 L277 0Z M461 0 L499 33 H467Z M596 0 L551 28 L620 26Z M607 0 L726 44 L688 56 L759 33 L681 22Z M842 0 L820 28 L798 28Z M928 0 L947 30 H978L965 0Z"]
+    ]},
+  "blyskawica": {"paint":"PL", "name":"Home Fleet · H34", "number":["H34","263341",0.332,1.72,1.56]},
+  "grom": {"paint":"PL", "name":"Home Fleet · H71", "number":["H71","263341",0.332,1.72,1.56]},
+  "oktyabrskaya_revolutsiya": {"paint":"SU"},
+  "kirov": {"paint":"SU"},
+  "molotov": {"paint":"SU"},
+  "gnevny": {"paint":"SU"},
+  "gremyashchy": {"paint":"SU"},
+  "duke_of_york": {"paint":"UK", "name":"North Cape · December 1943", "works":"929fa7", "deck":"444d51"},
+  "hood": {"paint":"UK", "name":"Denmark Strait · May 1941", "bottom":"505558"},
+  "king_george_v": {"paint":"UK"},
+  "nelson": {"paint":"MS4", "name":"Operation Pedestal · 1942",
+    "port": [
+      ["c2cace","M173 0 Q199 21 248 43 L284 45 Q256 16 202 0Z M327 0 Q396 39 447 41 L399 19 L376 0Z M576 65 H665 V171 H622 V83 H576Z"],
+      ["637da1","M143 0 L174 36 H197 Q157 2 208 17 Q257 37 276 57 H311 C292 28 268 36 231 0Z M252 0 Q289 17 383 38 L411 66 H440 V45 L415 41 L433 27 L350 0Z M542 37 L642 72 V96 Q629 97 594 73 L551 54Z M701 74 L751 45 H774 V28 H739 L710 63 H683Z M933 27 H983 V48 H933Z"],
+      ["364047","M455 0 V12 C461 37 555 2 579 32 Q592 34 624 31 L650 40 Q654 14 684 11 L674 33 Q751 1 812 39 L859 73 L910 42 L976 31 Q943 26 873 0Z M678 116 L717 87 L709 122Z"]
+    ],
+    "starboard": [
+      ["c2cace","M538 138 H661 V116 H534Z M862 0 L901 20 H1000 V0Z"],
+      ["637da1","M504 0 L619 35 L587 0Z M601 0 Q630 26 651 0Z M682 0 L640 28 Q726 44 739 63 L804 79 L872 66 H951 V19 L907 0Z M450 40 L420 70 H401 Q400 45 422 30Z M561 32 L598 67 L563 83 L551 61 H508Z M751 29 Q863 67 833 25 L770 16 L800 28Z"],
+      ["364047","M18 0 V18 Q153 23 194 38 Q165 0 288 29 L303 44 H341 V36 H388 Q415 66 418 31 L470 34 C463 6 426 9 334 0Z M551 32 Q636 71 577 88 V114 C652 108 673 30 551 32Z"]
+    ]},
+  "prince_of_wales": {"paint":"UK", "name":"Denmark Strait · May 1941", "bottom":"6f6f69",
+    "variants": {
+      "force_z": {"paint":"MS4", "name":"Force Z · December 1941", "bottom":"6f6f69", "roof":"364047",
+        "port": [
+          ["c2cace","M17 0 Q12 29 44 26 L212 26 C155 15 35 27 36 0Z M787 0 Q835 18 859 37 H949 L940 7 H900 Q867 28 814 0Z"],
+          ["869992","M61 0 Q66 13 97 0Z M333 68 H381 L418 42 H373Z M403 0 Q403 23 418 36 L421 68 H457 V9 L434 0Z M565 21 H591 L585 101 H628 V36 L661 28 H686 V9Z"],
+          ["586572","M172 0 Q189 29 239 22 L278 38 H309 V21 Q355 15 399 37 Q393 17 358 10 H232 L211 0Z M343 55 Q349 30 372 26 L364 52 L385 78Z M394 64 Q416 92 446 74 L451 60 Q415 69 396 48Z M395 0 L415 27 Q425 48 431 27 Q463 67 501 55 L504 71 H469 V76 H518 V35 L492 36 Q458 32 463 22 H528 L546 34 Q531 15 548 0Z M608 18 Q635 45 711 43 L737 58 L756 24 H789 L843 35 L825 11 H789 L764 0H730Q704 23 678 9L659 0H646L661 18Z"],
+          ["364047","M118 0 Q141 31 182 0 H175 Q140 20 127 0Z M199 0 Q241 44 279 0 H261 Q232 23 214 0Z M364 0 Q383 9 399 37 Q395 12 379 0Z M417 0 Q474 53 554 0 H530 Q477 23 433 0Z M659 0 Q705 52 776 0 H748 Q708 23 678 0Z M756 0 L827 27 L855 29 Q851 21 793 0Z M910 0 Q856 38 906 25 Q924 18 945 22 Q967 26 966 0Z M476 76 Q497 98 524 87 V99 H477Z M589 92 Q612 96 623 75 L627 99 H587Z"]
+        ],
+        "starboard": [
+          ["c2cace","M16 16 L45 40 H130 Q134 16 106 19 H35Z M787 17 H959 V30 H825Z"],
+          ["869992","M282 0 Q318 48 370 45 V69 L349 56 Q317 22 259 13Z M388 15 L400 87 H447 L430 57 L514 65 L488 48 L434 23Z M584 49 L580 29 H629 L622 52 H685 L704 0 H664 L638 29Z"],
+          ["586572","M29 0 L47 16 L57 16 L43 0Z M57 0 Q67 15 99 9 L268 28 L302 45 Q273 19 234 10 L165 6 L139 0Z M355 0 Q387 22 435 0 H532 Q499 18 528 29 L508 41 L496 56 Q474 42 462 48 Q435 70 377 67 L385 52 L353 37 L404 48 L426 22 L412 13 H395 Q360 38 340 18Z M490 74 L499 98 H522 V62Z M644 0 Q672 43 707 36 V58 L729 30 L785 28 Q755 12 739 18 L749 3 L841 24 L807 0 H690 L713 12 Q694 20 669 0Z M882 0 Q936 50 959 0Z"],
+          ["364047","M97 0 Q149 25 220 0 H194 Q143 12 117 0Z M205 0 L283 14 L348 3 Q386 36 411 0 H378 Q356 14 342 0Z M428 0 Q464 17 523 0Z M655 0 Q711 10 821 34 L810 23 L739 10 L699 0Z M811 0 L941 23 L943 0 H926 Q916 12 909 0Z M370 27 L408 60 L414 54 L402 49 L425 48 L419 37 L392 39Z"]
+        ]}
+    }},
+  "queen_elizabeth": {"paint":"507C", "name":"Mediterranean · 1941",
+    "port": [
+      ["637da1","M0 7 L129 40 H213 L50 10Z M219 20 L246 54 H316 L289 18Z M376 34 L448 24 L434 113 H398Z M551 0 L656 30 H709 L752 0Z M850 0 L980 33 H1000 V23Z"],
+      ["586572","M208 0 L211 34 L254 38 L264 0 H302 L280 38 H391 L364 23 L427 10 L474 15 L510 43 H569 L546 0Z M359 34 L403 67 L385 101 L437 71 L413 29Z M507 124 H498 V110 L534 63Z M655 0 L671 47 H728 L705 25 L811 0Z M833 0 L857 30 H905 L874 0Z"]
+    ]},
+  "rodney": {"paint":"UK"},
+  "warspite": {"paint":"507C"},
+  "belfast": {"paint":"B6", "name":"Arctic convoys · 1943",
+    "port": [
+      ["637da1","M0 0 V40 H221 V24 Q162 10 192 0Z M259 0 L332 14 C377 26 487 16 531 0Z M304 24 H384 L342 119 L317 81 L308 76Z M482 0 L544 38 L635 45 L817 0Z M773 81 L824 34 H886 L820 0Z"],
+      ["586572","M0 0 V47 L40 40 Q28 27 69 17 L100 0Z M151 36 Q184 35 221 50 Q257 56 258 65 L300 64 L356 23 C314 22 271 51 215 13 Q189 2 172 8 L196 32Z M398 41 L658 61 L678 37 L696 16 Q742 18 761 32 L813 0 H517 L431 21Z M603 44 L607 119 H661 L657 42Z"],
+      ["c2cace","M98 0 Q123 18 207 6 Q267 32 313 12 L355 6 L361 0Z M303 99 L360 63 L411 95 H415 L456 32 Q485 33 483 118 H477 L440 238 H361Z M756 0 Q805 29 862 25 H1000 V0Z"]
+    ],
+    "starboard": [
+      ["586572","M0 0 V47 H202 L233 15 Q199 12 81 7Z M480 0 Q509 13 544 39 L693 36 Q726 12 836 11 L803 0Z M615 108 L648 108 L654 30 H630Z"],
+      ["637da1","M0 27 Q59 19 196 24 L192 55 H0Z M282 0 Q302 15 336 34 H452 L485 15 L579 0Z M432 40 L464 68 H513 V99 H470Z M658 53 L701 93 L770 27 H800 L831 8 H776Z M980 0 L944 26 H1000 V0Z"],
+      ["c2cace","M138 5 Q286 9 208 22 C163 33 296 31 300 46 L359 146 L411 104 L376 27 Q294 14 350 0Z M540 41 L636 122 L633 44 H602 L575 23Z M754 13 L849 21 H985 V10 H939 L817 0Z"]
+    ]},
+  "edinburgh": {"paint":"507C", "name":"Northern waters · 1942",
+    "port": [
+      ["637da1","M18 33 L185 5 L283 34 L387 35 L296 12 L201 0 H145 L52 12Z M350 8 L502 33 L622 54 L737 27 L789 13 H719 L661 0 H530Z M761 18 L865 37 L898 16 L988 0 H830Z M279 93 L357 63 L336 52 L296 72Z"],
+      ["586572","M24 34 L108 12 L236 29 L185 33 L126 22 L86 44Z M237 40 L324 26 H487 L544 5 L650 23 L683 53 L648 45 L657 120 H602 V57 L459 50 L433 87 L369 59 H307Z M732 26 L755 64 L847 29 L812 33 L778 48 L762 19Z M816 0 L948 15 L976 33 H933Z"]
+    ]},
+  "fiji": {"paint":"UK"},
+  "cossack": {"paint":"UK", "number":["F03","272c30",0.347,1.7,1.36]},
+  "jervis": {"paint":"507C", "number":["F00","272c30",0.347,1.7,1.36]},
+  "alabama": {"paint":"M22"},
+  "arizona": {"paint":"M1", "name":"Measure 1 · BatDiv One",
+    "port": [
+      ["bbc2c7","M0 127 H1000 V245 H0Z"]
+    ], "crowns":["ad3730","ad3730","","ad3730"]},
+  "indiana": {"paint":"M32", "name":"Measure 32 / 11D · Pacific",
+    "port": [
+      ["788797","M0 0 V45 H307 V0Z M336 0 V26 H407 L394 47 L451 90 H515 L520 26 H602 V0Z M766 0 V32 L780 52 H812 V29 H1000 V0Z"],
+      ["242a33","M0 0 V51 H118 L96 23 H139 V0Z M402 0 V39 H474 L480 27 H519 V0Z M334 37 H399 L369 55 H335Z M461 52 H502 V75 H546 L523 86 H457Z M516 127 H536 L567 53 L545 42Z M620 76 H657 L755 32 V0 H696 V24 L620 68Z M833 0 L839 29 H915 L952 38 V0Z"]
+    ],
+    "starboard": [
+      ["788797","M0 0 V47 H75 L149 29 H217 L239 40 H268 L232 0Z M288 0 L357 58 H400 L390 92 H504 L522 65 H568 V37 L491 28 L466 0Z M648 0 L677 36 H732 L708 12 H796 L836 27 H895 L874 0Z"],
+      ["242a33","M0 11 V52 H116 L58 25 H25 V11Z M107 0 L196 17 L232 38 H262 L230 9 H204 L170 0Z M295 0 L329 21 L358 69 H398 L414 44 L390 34 L370 0Z M383 40 L427 88 H458 L405 37Z M510 0 L584 19 L645 71 H680 L658 30 L649 0Z M515 115 H531 L542 52 L515 62Z M793 0 L879 27 H929 L891 13 H876 L851 0Z"]
+    ]},
+  "iowa": {"paint":"M31", "name":"Measure 32 / 1B · April 1944",
+    "port": [
+      ["4d5e70","M79 0 L56 41 L125 35 L110 0Z M209 0 L176 35 H253 L223 4 V0Z M324 0 L414 42 L466 34 L443 0Z M526 0 V6 H620 L656 32 H686 L639 0Z M790 0 L821 45 H1000 V0Z"],
+      ["4d5e70","M420 34 H459 L469 65 L450 166 H476 L490 45 H525 V99 L500 119 H460 L487 33Z M565 31 L585 69 H619 L610 113 H582 L577 95 L577 66 H532 L520 41Z"]
+    ],
+    "starboard": [
+      ["4d5e70","M98 0 L136 42 H173 L121 0Z M281 0 L268 33 H296 L309 0Z M378 0 L408 32 L503 39 L448 0Z M564 0 L590 29 H655 L603 0Z M823 0 L806 40 H1000 V0Z"],
+      ["4d5e70","M407 32 L451 83 L447 143 H478 L478 99 L440 34Z M502 38 H539 V88 L513 115 H497 L522 56Z M560 39 L613 81 V110 H591 L579 74 L540 62Z"]
+    ]},
+  "massachusetts": {"paint":"M22"},
+  "missouri": {"paint":"M22"},
+  "new_jersey": {"paint":"US"},
+  "north_carolina": {"paint":"M32", "name":"Measure 32 / 18D · September 1944",
+    "port": [
+      ["788797","M0 0 V36 L269 26 H368 V0Z M534 0 L528 35 H650 L695 0Z M752 0 L710 35 H1000 V0Z M234 30 L283 65 H368 L441 148 H463 V62 H385 L367 30Z M570 34 L531 103 H554 L610 34Z"],
+      ["242a33","M0 47 V18 L112 24 L49 43Z M85 0 L271 35 H328 L404 106 H451 L411 56 L369 28 H304 V0Z M446 43 L463 85 L489 109 V55Z M564 92 L579 106 H601 L624 58 L675 26 H700 V36 L618 85 L604 95Z M650 23 V39 H708 L769 24Z M791 0 L825 31 H929 L896 0Z"]
+    ],
+    "starboard": [
+      ["788797","M0 0 V47 L91 42 L104 0Z M579 0 L523 39 H547 L626 29 L666 0Z M694 0 L600 37 H633 L795 0Z M551 69 H574 V110 L551 121Z"],
+      ["242a33","M145 0 V36 L295 69 L377 28 L275 5 V0Z M328 35 L357 62 H389 L399 93 H431 L457 47 H530 V29Z M518 0 V7 L475 35 H624 L659 0Z M716 0 L663 37 H757 L859 4 V0Z M884 0 L952 36 H1000 V0Z M414 105 H450 L437 117 H418Z M548 47 L568 67 L570 44Z M620 70 L644 75 L629 59Z"]
+    ]},
+  "wisconsin": {"paint":"M22"},
+  "baltimore": {"paint":"M33", "name":"Measure 33 / 16D · Mare Island",
+    "port": [
+      ["a7b3bf","M0 0 V14 L210 44 L191 0Z M346 0 L501 51 H573 L474 0Z M440 58 L475 130 H497 V77Z M537 59 L543 130 H574 V77Z M753 0 L969 41 H1000 V0Z"],
+      ["4d5e70","M62 14 L199 28 L210 0 H234 L193 40 L62 23Z M191 36 L261 0 H310 L221 38Z M258 34 V48 H298 V35Z M324 34 L350 0 L470 35 L484 77 H452 L433 56 H406 L385 35 H324Z M470 0 L536 38 H635 V25 H591 L625 0Z M743 38 L782 0 L858 25 L849 40Z M857 0 L925 22 L918 34 H1000 V0Z"]
+    ],
+    "starboard": [
+      ["a7b3bf","M0 0 V28 H65 L76 0Z M113 0 V33 H335 L338 0Z M537 37 L563 104 H581 L593 70 H659 L687 42Z M782 0 L824 40 H1000 V0Z"],
+      ["4d5e70","M0 3 L76 18 L69 27 L0 11Z M110 26 L327 42 L342 0 H445 L327 22 L118 6Z M210 39 L264 52 H325 V64 L283 58Z M358 48 H371 V64 L437 41 H503 V35 H534 V10 L354 35Z M378 79 L458 59 L462 67 L393 95Z M533 0 H582 L668 35 H740 V48 H693 L532 11Z M577 51 L596 104 H584 L560 59Z M789 0 L834 36 H851 L814 0Z M837 0 L874 37 H941 L919 0Z"]
+    ],
+    "plan": [
+      ["788797","M0 -70 H165 Q183 -19 258 42 H127 Q66 -22 0 14Z M458 -70 H548 L598 70 H552 Q523 6 458 -70Z M712 -70 H812 L746 -23 H711Z M862 -70 Q825 -24 860 -18 L930 0 L896 70 H1000 V-70Z"]
+    ]},
+  "cleveland": {"paint":"M22"},
+  "black": {"paint":"M31", "number":["666","d3d5ce",0.151,0.61,1.0], "name":"Measure 31 / 11D · Pacific",
+    "port": [
+      ["788797","M0 0 V17 L53 48 H65 V17 H46 V0Z M155 0 V19 H187 V41 H270 L281 130 H488 V0Z M518 42 L514 114 H554 V46Z M685 44 V69 H785 V44Z M745 0 V43 H794 V0Z M900 0 V34 H1000 V0Z"],
+      ["242a33","M215 0 V17 H265 V57 H380 V26 H324 V0Z M171 41 V71 H192 V44Z M204 53 V73 H230 V90 H240 V56Z M350 45 H413 V62 H352Z M426 0 V29 H472 V46 H497 V49 H520 V56 H565 V49 H529 V19 H594 V0Z M743 0 V15 H790 V47 H815 V28 H846 L850 52 H860 V23 H913 L908 0Z"]
+    ],
+    "starboard": [
+      ["788797","M204 38 H273 L357 90 H313Z M498 0 L537 27 L519 100 H552 L582 44 H819 V23 H1000 V0Z"],
+      ["242a33","M10 25 H55 L78 45 H160 L192 68 H201 L185 45 L156 24 H91 L109 0 H54Z M243 0 L228 23 H264 L354 83 H380 L344 18 H442 L458 43 H481 L493 0Z M616 0 L637 15 H732 V24 H759 L805 46 H816 V23 H857 L828 13 H787 L778 0Z M818 24 H865 V52 H821Z"]
+    ],
+    "plan": [
+      ["788797","M0 -55 H58 L89 0 L65 55 H0Z M264 55 L179 34 H326 L361 55Z M375 -55 L394 -24 L511 -42Z M551 -55 L589 -22 L790 -37 L787 -55Z M573 55 L702 29 L731 54Z M854 55 L883 24 L920 37 L961 0 L896 -55 H1000 V55Z"]
+    ]},
+  "fletcher": {"paint":"US", "number":["445","d3d5ce",0.151,0.61,1.0]},
+  "gearing": {"paint":"M22", "number":["710","d3d5ce",0.151,0.61,1.0]},
+  "johnston": {"paint":"US", "number":["557","d3d5ce",0.151,0.61,1.0]},
+  "kidd": {"paint":"M22", "number":["661","d3d5ce",0.151,0.61,1.0]},
+  "laffey": {"paint":"M31", "number":["724","d3d5ce",0.151,0.61,1.0], "name":"Measure 31 / 16D",
+    "port": [
+      ["788797","M115 28 L340 85 L335 121 L137 53Z M395 0 L542 68 H652 V38 L573 0Z M528 94 V123 H569 V85Z"],
+      ["242a33","M0 0 V23 L98 0Z M0 49 L124 33 L142 0 H176 L339 39 L358 26 L270 0 H371 L526 45 H438 V79 H391 V63 H359 V108 H316 L302 64 L127 14 L0 33Z M556 0 L657 51 L668 24 H656 L673 0Z M525 72 H571 V96 H531Z M773 57 H804 L843 0 H946 L931 24 H866 L845 75 H826 V34Z"]
+    ],
+    "starboard": [
+      ["788797","M0 0 V22 L69 31 L84 0Z M135 0 L106 50 L282 82 L291 0Z M485 0 L490 41 H543 V125 H583 V80 H631 V50 H712 L531 0Z M878 0 L929 46 H1000 V0Z"],
+      ["242a33","M0 8 L80 17 L70 33 L0 18Z M153 0 L269 38 L279 20 L340 0 H286 L264 16 L232 0Z M123 44 L174 74 H190 V52 L116 29Z M196 48 L231 79 H269 V90 H285 V68Z M283 38 L473 15 L480 36 L288 61Z M296 83 L452 68 L454 81 L295 98Z M541 50 H578 V67 H539Z M471 0 L721 46 H810 V36 L625 0Z M806 0 V24 H919 L907 0Z"]
+    ],
+    "plan": [
+      ["788797","M0 -60 H303 L277 -29 L148 9 L120 33 L165 60 H0Z M453 -60 H588 L590 -37 L528 -33Z M615 60 L589 34 L628 60Z M668 -60 Q715 12 849 -31 L784 -60Z M700 60 L937 -56 H1000 V55 L907 28 L783 60Z"]
+    ]},
+  "somers": {"paint":"M1", "number":["381","d3d5ce",0.151,0.61,1.0], "name":"Dark grey · Atlantic patrol",
+    "port": [
+      ["b7bec3","M0 118 H1000 V245 H0Z"]
+    ]}
+}
+}

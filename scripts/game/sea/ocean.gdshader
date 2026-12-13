@@ -23,6 +23,8 @@ uniform vec4 heading[6]; // x, z, forward.x, forward.z
 uniform vec4 hull[6];    // length, beam, speed fraction, curvature
 uniform int track_count;
 uniform vec4 tracks[32]; // torpedo head XZ and heading * distance of visible trail
+uniform vec4 launcher;   // bank XZ and outgoing heading
+uniform vec3 torp_fan;   // reach, tangent of half spread, loaded
 uniform vec3 sun;
 varying vec3 pos;
 #include "res://scripts/shaders/water/sea_surface.gdshaderinc"
@@ -78,7 +80,7 @@ vec3 wake(vec2 p, float chop) {
 		float lateral = abs(dot(d,vec2(-dir.y,dir.x)) + chop * spread * 0.51);
 		float bubbles = 1.0 - smoothstep(0.0,spread,lateral);
 		bubbles *= smoothstep(-1.0,3.0,aft) * (1.0-smoothstep(0.0,span,aft));
-		w.xy = max(w.xy, bubbles * vec2(2.2,1.36));
+		w.xy = max(w.xy, bubbles * vec2(1.57,0.92));
 	}
 	return w;
 }
@@ -115,9 +117,18 @@ void fragment() {
 	vec3 col = mix(blue,sky,0.012 + 0.315 * fresnel * smoothstep(-0.21,0.18,refl.y));
 	col += vec3(1.0,0.85,0.67) * (harbour ? 1.25 : 8.0) * pow(max(0.0,dot(refl,sun)),380.0);
 	col *= 1.0 - 0.72 * w.z;
-	col += w.y * vec3(0.043,0.31,0.26);
+	col += w.y * vec3(0.042,0.14,0.13);
 	float white = a.b * 0.21 + b.b * 0.105 + w.x * smoothstep(-0.13,0.17,ripple + c.a - 0.5);
 	white += submerged * (1.0 - smoothstep(0.0,2.5,surface)) * clamp(a.a + ripple,0.0,0.5);
 	col = mix(col,vec3(0.84,1.04,1.1),min(white,0.87) * (harbour ? 0.13 : 1.0));
+	if (torp_fan.x>0.0) {
+		vec2 d = p-launcher.xy;
+		float along = dot(d,launcher.zw);
+		float edge = abs(dot(d,vec2(-launcher.w,launcher.z)))-max(0.8,along*torp_fan.y);
+		float aa = max(fwidth(edge),0.12);
+		float lane = 0.19*(1.0-smoothstep(-aa,aa,edge)) + 0.56*(1.0-smoothstep(0.0,2.0*aa,abs(edge)));
+		float fade = smoothstep(9.0,36.0,along)*(1.0-smoothstep(torp_fan.x-20.0,torp_fan.x,length(d)));
+		col = mix(col,mix(vec3(.22,.39,.64),vec3(.13,.98,.62),torp_fan.z),lane*fade);
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col,vec3(0.0)),vec3(1.0/2.2)) : col;
 }

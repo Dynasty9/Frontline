@@ -3,10 +3,10 @@ extends Node3D
 ## One moving part per turret, one per recoiling gun cradle. Sisters
 ## share the manufactured parts even when the ship carries a different fit.
 
-const PAINT := preload("res://scripts/game/sea/ship_paint.gdshader")
 const FLAG := preload("res://scripts/game/sea/ensign.gdshader")
 var ship: SeaShip
 var art: SeaExterior
+var paint: SeaPaint
 var material := ShaderMaterial.new()
 var mount_nodes: Array[Node3D] = []
 var barrels: Array[MeshInstance3D] = []
@@ -14,28 +14,30 @@ var recoil := PackedFloat32Array()
 var aa: Array[SeaSpec.Mount] = []
 var outlets := PackedVector3Array()
 var detailed := Node3D.new()
+var roof_gear: Array[MeshInstance3D] = []
 var bare := Node3D.new()
 var cutaway: Node3D
 var mask := 0
 var flag: MeshInstance3D
+var wear := 0.0
 
 
-func _init(s: SeaShip) -> void:
+func _init(s: SeaShip, moored := false, finish := SeaPaint.STANDARD) -> void:
 	ship = s
 	var spec := s.spec
-	material.shader = PAINT
-	material.set_shader_parameter("grain",Mats.noise_tex())
-	material.set_shader_parameter("length_m", spec.length)
-	material.set_shader_parameter("freeboard", spec.freeboard)
-	material.set_shader_parameter("livery", SeaColors.livery(spec))
-	art = SeaExterior.for_ship(spec)
+	art = SeaExterior.for_ship(spec,finish)
 	add_child(bare)
 	bare.add_child(detailed)
 	aa = SeaOrdnance.stations(spec)
 	for port: Array in art.plan.funnels:
 		outlets.append(SeaLayout.vec(port))
-	_ensign(SeaLayout.vec(spec.layout.flag))
-	_numbers()
+	var colors: Array = SeaColors.FLAGS[spec.navy]
+	var peak := Transform3D(Basis.IDENTITY,SeaLayout.vec(spec.layout.flag))
+	var height := clampf(spec.length*.011,1.45,2.86)
+	if moored:
+		peak = SeaFittings.staff(spec.hull(),art.plan,1)
+		_ensign(detailed,SeaFittings.staff(spec.hull(),art.plan,-1),colors[2],height*.54)
+	flag = _ensign(bare,peak,colors[1],height)
 	for i: int in spec.mounts.size():
 		var m := spec.mounts[i]
 		var pivot := Node3D.new()
@@ -46,56 +48,71 @@ func _init(s: SeaShip) -> void:
 		bare.add_child(pivot)
 		var cradle: MeshInstance3D
 		if not m.hidden:
-			SeaMesh.mount(pivot,art.parts[m.model],material)
-			if m.type != SeaSpec.Battery.TORPEDO:
-				cradle = SeaMesh.mount(pivot,art.parts[m.model+"/tubes"],material)
-				cradle.position = m.cradle()
+			SeaMesh.mount(pivot,art.parts[m.housing()],material)
+			cradle = SeaMesh.mount(pivot,art.parts[m.model+"/tubes"],material)
+			cradle.position = m.cradle()
 		barrels.append(cradle)
 	art.equip(self)
+	repaint(finish)
 	recoil.resize(mount_nodes.size())
 	transform = ship.pose
 
 
-func _ensign(peak: Vector3) -> void:
+## Keep the meshes, camera and live poses. A fresh material also clears
+## the previous pattern's deck, boot stripe and numbers on both renderers.
+func repaint(key: String) -> void:
+	if paint and paint.key == key:
+		return
+	var s := ship.spec
+	if not art.finishes.has(key):
+		art.finishes[key] = SeaPaint.new(s.id,key)
+	var previous := material
+	if paint:
+		material = ShaderMaterial.new()
+		material.set_shader_parameter("damage",wear)
+	paint = art.finishes[key]
+	paint.dress(material,s)
+	if previous != material:
+		for part: GeometryInstance3D in bare.find_children("*","GeometryInstance3D",true,false):
+			if Mats.base_of(part.material_override) == previous:
+				Mats.set_material(part,material)
+	for i: int in mount_nodes.size():
+		for part: MeshInstance3D in mount_nodes[i].get_children():
+			paint.register_mount(part,s.mounts[i],part == barrels[i])
+
+
+func _ensign(parent: Node3D, peak: Transform3D, cell: int, h: float) -> MeshInstance3D:
 	var cloth := ShaderMaterial.new()
 	cloth.shader = FLAG
-	cloth.set_shader_parameter("ensign", SeaColors.flag(ship.spec.navy))
-	var w := 0.02 * ship.spec.length
+	cloth.set_shader_parameter("ensign",SeaColors.CLOTH)
+	cloth.set_shader_parameter("tile",Vector2(cell%4,cell/4))
+	var w := h*float(SeaColors.ASPECT[cell])
+	cloth.set_shader_parameter("span",Vector2(w,h))
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(w, w * 0.57)
-	mesh.center_offset = Vector3(w * 0.5, -0.285 * w, 0)
-	mesh.subdivide_width = 20
-	mesh.subdivide_depth = 2
-	flag = SeaMesh.mount(bare, mesh, cloth)
-	flag.position = peak
-	flag.rotation.y = -1.21
-
-
-func _numbers() -> void:
-	var spec := ship.spec
-	if not SeaColors.NUMBERS.has(spec.id):
-		return
-	var z := spec.length * -0.38
-	for side: int in [-1,1]:
-		var label := Label3D.new()
-		label.text = SeaColors.NUMBERS[spec.id]
-		label.font_size = 48
-		label.font = UiKit.cond(700, 2)
-		label.modulate = SeaColors.LIGHT
-		label.outline_size = 2
-		label.pixel_size = 0.061 if spec.role == SeaRegister.DD else 0.04
-		label.shaded = true
-		label.position = Vector3(side * (spec.half_width(z) + 0.16), spec.deck_y(z) * 0.47, z)
-		label.rotation.y = side * (PI * 0.5 + atan(spec.half_width(z + 1) - spec.half_width(z)))
-		detailed.add_child(label)
+	mesh.size = Vector2(w,h)
+	mesh.center_offset = Vector3(w,-h,0)*.5
+	mesh.subdivide_width = 32
+	mesh.subdivide_depth = 6
+	var fabric := SeaMesh.mount(parent,mesh,cloth)
+	fabric.transform = peak.rotated_local(Vector3.UP,-1.10)
+	fabric.extra_cull_margin = w*.18
+	return fabric
 
 
 func animate(dt: float, pose: Transform3D, time: float, distance: float) -> void:
 	transform = pose
 	var spec := ship.spec
-	detailed.visible = distance < spec.length * 10
+	# Each moving turret carries its own light weapons and fittings.
+	# Match the fixed ones even when the sight magnifies a distant ship.
+	var close := distance < spec.length * 10
+	if close != detailed.visible:
+		detailed.visible = close
+		for gear: MeshInstance3D in roof_gear:
+			gear.visible = close
 	var damage := 1.0 - ship.hp / spec.hp
-	material.set_shader_parameter("damage",damage)
+	if wear != damage:
+		wear = damage
+		Mats.set_shared(material,&"damage",damage)
 	if ship.sunk_at >= 0.0:
 		var fall := clampf((time - ship.sunk_at) / 43.0, 0.0, 1.0)
 		rotate_object_local(Vector3.BACK, fall * 1.4)
@@ -109,7 +126,9 @@ func animate(dt: float, pose: Transform3D, time: float, distance: float) -> void
 		if not pivot.visible:
 			continue
 		pivot.rotation.y = ship.train[i]
-		if barrels[i]:
+		if m.type == SeaSpec.Battery.TORPEDO:
+			barrels[i].visible = ship.loads[i] <= 0.0
+		elif barrels[i]:
 			var pitch := ship.raise_gun[i] if ship.disabled[i] <= 0 else -0.03
 			recoil[i] = maxf(0.0, recoil[i] - dt * 0.93)
 			var stroke := m.mm * 0.0027 * recoil[i]
@@ -145,13 +164,14 @@ func inspect(layers: int, show_tubes := true) -> void:
 			if show_tubes and barrels[i] and not spec.hull().turrets[i].is_empty():
 				var tubes := SeaMesh.mount(cutaway, barrels[i].mesh, material)
 				tubes.transform = mount_nodes[i].transform * barrels[i].transform
+				paint.register_mount(tubes,spec.mounts[i],true)
 	if not batch.indices.is_empty():
 		SeaMesh.mount(cutaway, batch.build(), armor_material())
 
 
 static func armor_material() -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return paint
+	var steel := StandardMaterial3D.new()
+	steel.vertex_color_use_as_albedo = true
+	steel.vertex_color_is_srgb = true
+	steel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return steel
