@@ -94,10 +94,13 @@ static func landmarks(model: SeaModel) -> Dictionary[String,Array]:
 			var pos := Vector3(row[1],row[2]+row[5],row[3])
 			var yaw := (2.261 if row[7]==0 else 1.207)*(1 if pos.x>0 else -1)
 			sights["hacs"] = ["Fire control   ·   High angle",pos,Vector2(yaw,.82),9.84/s.length]
-		elif equipment in ["sk","sk-2","sc-1","sc-2","279","279m","281","281b","291"] and (row.size()==7 or row[7]==0):
+		elif equipment in ["sk","sk-2","sc-1","sc-2","279","279m","281","281b","286m","291","redut-k"] and (row.size()==7 or row[7]==0):
 			var pos := Vector3(row[1],row[2]+row[5]-.335,row[3])
 			var aerial := ("Type " if equipment.begins_with("2") else "")+equipment.to_upper()
 			var width := maxf(8.6,row[6]*(3.21 if equipment.begins_with("279") else 2.7))
+			if equipment=="redut-k":
+				aerial = "Redut-K"
+				width = 11.68
 			sights["search"] = ["Air search   ·   "+aerial,pos,Vector2(-2.38,.137),width/s.length]
 		elif SeaScout.NAMES.has(equipment):
 			count += 1

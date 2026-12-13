@@ -5,7 +5,7 @@ extends SeaMesh
 const TYPES := ["seetakt","seetakt_top","seetakt_dd","type98_top","type98","pagoda_top",
 	"director_top","type94","stereo","dd_optics","annular_top","telemetro","telemetro_top","collar",
 	"mk38_top","mk38","mk34","mk37","mk35","open_rf",
-	"dct","dct284","spotting_top","dct_dd","mk3w","opl_top","opl","opl_152"]
+	"dct","dct284","spotting_top","dct_dd","mk3w","opl_top","opl","opl_152","kdp_top","kdp"]
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const R := Vector3.RIGHT
@@ -19,6 +19,10 @@ func _init(kind: String, size: Vector3, s: SeaSpec) -> void:
 	var top := kind=="seetakt_top"
 	var axis := size.y*U
 	var radius := size.z*.5
+	if kind in ["kdp_top","kdp","spn"]:
+		var instruments := 3 if s.family=="Kirov" and kind=="kdp_top" else (1 if size.x<3.5 else 2)
+		_kdp(axis,radius,size.x*.5,instruments)
+		return
 	if kind in ["opl_top","opl","opl_152","opl_aa"]:
 		_opl(axis,radius,size.x*.5,kind,s)
 		return
@@ -531,6 +535,40 @@ func _lookout_rail(y: float, r: float) -> void:
 		post(p,.764,.029,STEEL,7)
 	hoop((y+.752)*U,r*F,r*R,.024,PIPE,28)
 	hoop((y+.344)*U,r*F,r*R,.013,IRON,28)
+
+
+## Enclosed Soviet command post. The cruisers carried three
+## independent 6 m instruments and the destroyers two 4 m ones.
+func _kdp(axis: Vector3, r: float, reach: float, count: int) -> void:
+	var h := minf(axis.y-.116,clampf(.843*r,.893,1.393))
+	var deck := axis-h*U
+	var crown := axis+h*U
+	rod(-.051*U,deck,r*.617,STEEL,22,.894)
+	post(deck-.087*U,.227,r*.819,IRON,24)
+	block(deck+U*.088,Vector3(r*1.96,2*h-.087,2.317*r),STEEL,r*.572,.976)
+	block(crown,Vector3(r*1.974,.223,r*2.334),PIPE,r*.566,.837)
+	for j: int in count:
+		var forward := (1-j)*.57 if count==3 else ((count-1)*.5-j)*.814
+		var level := .402 if j==1 else -.314
+		var spot := axis+U*level*h+forward*r*F
+		_telescopes(spot,.943*r,reach,.135 if reach<2.5 else .17)
+	var hood := axis+.473*h*U+F*r*1.139
+	box(hood,Vector3(.796*r,.317,.129),PIPE,.036)
+	box(hood+.068*F,Vector3(.754*r,.249,.114),DARK,.045)
+	box(hood+.181*U+.109*F,Vector3(.817*r,.063,.347),STEEL,.045)
+	for k: int in [-1,1]:
+		_lens(hood+.121*F+k*.209*r*R,F,.09)
+		var rib := (.693*k*R+.87*F)*r
+		rod(deck+rib+.156*U,crown+rib,.049,PIPE,6)
+		rod(crown+.213*U+k*.282*r*R,crown+.449*U+k*.282*r*R,.081,IRON,10)
+	var hatch := axis-1.139*r*F
+	box(hatch,Vector3(.585,1.185,.128),PIPE,.035)
+	box(hatch-.088*F,Vector3(.51,1.116,.089),STEEL,.049)
+	_lens(hatch-.119*F+.229*U,-F,.106)
+	var rim := Vector3(-.552,0,1.079)*r
+	ladder(deck+rim,crown+rim,Vector3(.118,0,.117))
+	post(crown+.162*U,.355,.327,STEEL,14,.89)
+	_lens(crown+.404*U+F*.278,F,.133)
 
 
 func _open_rf(axis: Vector3, reach: float) -> void:

@@ -681,6 +681,10 @@ static func _rig(body: SeaMesh, rails: SeaMesh, s: SeaSpec, plan: Dictionary, st
 			anchor_point = Vector3(4.25*signf(point.x),10.04,-23.62)
 		if s.id=="richelieu" and mast==stern:
 			anchor_point = Vector3(4.96*signf(point.x),26.75,29.59)
+		if s.id=="grom" and mast==stern:
+			anchor_point = Vector3(3.61*signf(point.x),6.65,27.61)
+		if s.id=="oktyabrskaya_revolutsiya" and training:
+			anchor_point = Vector3(4.38*signf(point.x),19.17,-31.91)
 		if s.family=="Yamato" and mast==stern:
 			# Tie off on the lower yard above the aft rangefinder.
 			if point.y<30:

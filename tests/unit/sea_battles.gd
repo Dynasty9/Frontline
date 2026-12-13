@@ -241,6 +241,22 @@ func test_search_antennas_scan_at_sea_and_wing_directors_follow_their_own_batter
 		model.free()
 
 
+func test_project_7_refits_keep_the_fixed_warning_aerial_with_the_mast() -> void:
+	var early := SeaModel.new(SeaPort.docked("gnevny"))
+	check(early.radars.is_empty(),"1941 fit")
+	early.free()
+	var later := SeaModel.new(SeaPort.docked("gremyashchy"))
+	eq(later.radars.size(),1)
+	var aerial: MeshInstance3D = later.radars.keys()[0]
+	var start := aerial.basis
+	later.ship.train[0] = PI*.48
+	later.animate(0,Transform3D.IDENTITY,8,25)
+	check(aerial.basis.is_equal_approx(start),"Type 286M turns with the hull")
+	var sight: MeshInstance3D = later.directors.keys()[0]
+	check(is_equal_approx(sight.rotation.y,later.ship.train[0]),"The separate command post follows the guns")
+	later.free()
+
+
 func test_rodneys_walrus_travels_with_the_third_turret() -> void:
 	var ship := SeaPort.docked("rodney")
 	var port := SeaModel.new(ship,true)
@@ -572,6 +588,7 @@ func test_all_ships_build_their_own_exterior_and_fitted_weapons() -> void:
 		for field: String in ["decks", "spars", "gear", "wall"]:
 			check(not plan[field].is_empty(), id + " has " + field)
 		eq(plan.funnels.size(),s.stacks.size(),id+" uptakes")
+		check(plan.gear.any(func(r: Array) -> bool: return r[0] in SeaDirector.TYPES),id+" trainable fire control")
 		for row: Array in plan.gear:
 			if SeaScout.NAMES.has(row[0]):
 				var aboard := false

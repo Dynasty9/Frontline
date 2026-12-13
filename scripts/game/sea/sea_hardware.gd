@@ -17,7 +17,8 @@ const R := Vector3.RIGHT
 const U := Vector3.UP
 const F := Vector3.FORWARD
 const O := Vector3.ZERO
-const LARGE := ["dome","finder","director","hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa","lantern","dial","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]
+const FIXED_OPTICS := ["hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa","spn"]
+const LARGE := ["dome","finder","director","lantern","dial","catapult","fixedrail","crane","davit","lamp","launch","cutter","radar","dish","screw","screw4","horns"]+FIXED_OPTICS
 
 
 static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) -> void:
@@ -42,7 +43,7 @@ static func equip(s: SeaSpec, plan: Dictionary, large: bool, batch: Dictionary) 
 		if not source:
 			if scout:
 				source = SeaScout.new(part,dims,s.year)
-			elif part in ["hoiban","type21","coffa","duplex","hacs","hacs285","opl_aa"]:
+			elif part in FIXED_OPTICS:
 				source = SeaDirector.new(part,dims,s)
 			else:
 				source = SeaMesh.new()

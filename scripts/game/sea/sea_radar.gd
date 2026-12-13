@@ -3,7 +3,7 @@ extends SeaMesh
 ## Search aerials turn about the drive shaft independently of gun directors.
 ## The plan gives the width, shaft-to-centre height and reflector height.
 const RPM := {"sk":4.0,"sk-2":4.0,"sc-1":4.0,"sc-2":4.0,"sp":4.0,"sr":4.0,"sg":8.0,
-	"sa-2":4.0,"279":3.0,"279m":3.0,"281":4.0,"281b":4.0,"291":4.0}
+	"sa-2":4.0,"279":3.0,"279m":3.0,"281":4.0,"281b":4.0,"286m":0.0,"291":4.0,"redut-k":2.0}
 const F := Vector3.FORWARD
 const U := Vector3.UP
 const R := Vector3.RIGHT
@@ -14,7 +14,7 @@ const IRON := SeaColors.IRON
 
 func _init(kind: String, size: Vector3) -> void:
 	var at := U*size.y
-	if kind.begins_with("2"):
+	if kind.begins_with("2") and kind!="286m":
 		_warning(at,size.x*.5,size.z*.5,kind.begins_with("279"))
 		return
 	var r := clampf(.042*size.x,.103,.232)
@@ -27,8 +27,32 @@ func _init(kind: String, size: Vector3) -> void:
 		post(p,.05,r*.104,PIPE,6)
 	match kind:
 		"sg": _sg(at)
+		"redut-k": _boom(at,F,size.x,size.z,7)
+		"286m":
+			# The Type 286M could only scan by turning the ship.
+			_boom(at,F,.838,.592,3)
+			for side: int in [-1,1]:
+				var p := at-1.19*U
+				var joint := p+side*.938*R
+				rod(p,joint,.034,PIPE,7)
+				rod(p-.324*U,joint,.018,IRON,6)
+				_boom(joint,F.rotated(U,-side*.631),.791,.584,3)
 		"sk-2","sp": _dish(at,size.x*.5,kind=="sk-2")
 		_: _screen(at,size.x*.5,size.z*.5,kind)
+
+
+func _boom(at: Vector3, axis: Vector3, width: float, depth: float, count: int) -> void:
+	var half := axis*depth*.5
+	var beam := axis.cross(U)*width*.5
+	rod(at-half,at+half,.053 if count>3 else .027,PIPE,7)
+	for i: int in count:
+		var t := float(i)/(count-1)
+		var p := at+half*(2.0*t-1.0)
+		var across := beam*(1.0-.116*t)
+		rod(p-across,p+across,.016,STEEL,6)
+	if count>3:
+		for k: int in [-1,1]:
+			rod(at-1.12*U,at+k*.761*half,.029,PIPE,7)
 
 
 ## Paired receivers and transmitters follow the same search bearing.
