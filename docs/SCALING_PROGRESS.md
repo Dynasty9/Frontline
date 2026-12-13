@@ -824,3 +824,25 @@ Fights are unchanged (the same fingerprints over five seeded fights). This
 is the first step to keeping where every unit is in flat arrays the native
 code reads directly; then the lookups need not go back to GDScript to
 measure.
+
+## The native grid measures the units in reach itself (13 December 2026)
+
+`UnitGrid` now holds the units themselves and answers each lookup with the
+units in reach, measured from where they stand now (read from the node, with
+the world's sum in the same precision), instead of naming candidates for
+GDScript to measure. The cells are the same, filed by where each unit stood
+at the start of the tick, so the answers are what the world's own cells
+give however far a man has moved in the tick (no more `GRID_SLACK`). A unit
+despawned during the tick is forgotten by the grid and never touched again.
+The grid keeps the units it has met by instance id, so each is checked to be
+a node only once. The rebuild also goes back to the ground concealment in
+one pass (`TerrainMap.conceal_contacts`), as the cells' pass has it.
+
+| combat, 480 men, Godot 4.8, side by side | grid naming candidates | this |
+| --- | --- | --- |
+| lookups (`units_near`, `soldiers_near`, `enemy_squads_near`, `soldiers_by_line`, nested) | 1.00 / 0.98 / 1.00 ms | 0.81 / 0.85 / 0.78 ms |
+| spatial hash (same runs) | 1.27 / 1.30 / 1.29 ms | 1.33 / 1.38 / 1.26 ms |
+
+Fights are unchanged (the same fingerprints over five seeded fights). What
+is left of a lookup is mostly the call from GDScript and copying the answer
+into a typed array.
