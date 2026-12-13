@@ -19,6 +19,7 @@ var directors: Dictionary[MeshInstance3D,int] = {}
 var radars: Dictionary[MeshInstance3D,Vector2] = {}
 var bare := Node3D.new()
 var cutaway: Node3D
+var steel: ShaderMaterial
 var mask := 0
 var flag: MeshInstance3D
 var wear := 0.0
@@ -160,6 +161,7 @@ func inspect(layers: int, show_tubes := true) -> void:
 		cutaway.visible = false
 		cutaway.queue_free()
 		cutaway = null
+		steel = null
 	bare.visible = layers == 0
 	if layers == 0:
 		return
@@ -169,7 +171,9 @@ func inspect(layers: int, show_tubes := true) -> void:
 	var spec := ship.spec
 	for plate: SeaArmor.Plate in spec.hull().fixed:
 		if plate.group & layers and (plate.mm > 0 or plate.tag == ""):
-			batch.face(plate.v, SeaColors.plate(plate), plate.normal if plate.tag != "" else plate.v[0])
+			batch.face(plate.v, SeaColors.plate(plate), plate.normal if plate.tag != "" else plate.v[0],plate.group,plate.mm)
+	if layers & SeaArmor.HULL:
+		SeaFittings._fair(batch,spec.hull(),false)
 	if layers & SeaArmor.GUNS:
 		for i: int in mount_nodes.size():
 			for plate: SeaArmor.Plate in spec.hull().turrets[i]:
@@ -177,18 +181,12 @@ func inspect(layers: int, show_tubes := true) -> void:
 					continue
 				var points := mount_nodes[i].transform * plate.v
 				var normal := mount_nodes[i].basis * plate.normal if plate.tag != "" else points[0] - mount_nodes[i].position
-				batch.face(points, SeaColors.armor(plate.mm), normal)
+				batch.face(points, SeaColors.armor(plate.mm), normal,plate.group,plate.mm)
 			if show_tubes and barrels[i] and not spec.hull().turrets[i].is_empty():
 				var tubes := SeaMesh.mount(cutaway, barrels[i].mesh, material)
 				tubes.transform = mount_nodes[i].transform * barrels[i].transform
 				paint.register_mount(tubes,spec.mounts[i],true)
 	if not batch.indices.is_empty():
-		SeaMesh.mount(cutaway, batch.build(), armor_material())
-
-
-static func armor_material() -> StandardMaterial3D:
-	var steel := StandardMaterial3D.new()
-	steel.vertex_color_use_as_albedo = true
-	steel.vertex_color_is_srgb = true
-	steel.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return steel
+		steel = ShaderMaterial.new()
+		steel.shader = preload("res://scripts/game/sea/armor.gdshader")
+		SeaMesh.mount(cutaway, batch.build(), steel)

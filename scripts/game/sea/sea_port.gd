@@ -79,6 +79,7 @@ var opacity := HSlider.new()
 var isolated := false
 var message := ""
 var hover: SeaArmor.Strike
+var probe := Vector3.INF
 var mount: SeaSpec.Mount
 var mouse := Vector2.INF
 var hot := Vector2.ZERO
@@ -906,6 +907,7 @@ func _inspect(i: int) -> void:
 		display = null
 	var before := _origin()
 	layer = i
+	probe = Vector3.INF
 	if orbit.scale_to < 0.8:
 		# Keep the same fitting under the cursor when revealing its steel.
 		orbit.pan += before - _origin()
@@ -1018,6 +1020,7 @@ func _locate_mount() -> void:
 
 func _isolate(enabled: bool) -> void:
 	isolated = enabled
+	display.dirty = true
 	model.cutaway.visible = enabled
 	model.bare.visible = not enabled
 	opacity.editable = not enabled
@@ -1177,7 +1180,6 @@ func _anchor(at: Vector2) -> Vector3:
 
 func _hover() -> void:
 	mount = null
-	hover = null
 	var active := not (orbit.drag or modal or orbit.moving()) and canvas.get_rect().has_point(mouse)
 	if layer == 4:
 		display.hover(mouse if active else Vector2.INF,size)
@@ -1186,19 +1188,35 @@ func _hover() -> void:
 			hot = camera.unproject_position(display.parts[mount].position)
 		canvas.mouse_default_cursor_shape = Control.CURSOR_MOVE if orbit.drag else (Control.CURSOR_POINTING_HAND if mount and active else Control.CURSOR_ARROW)
 		return
-	if layer == 0 or not active:
+	if not model.steel:
 		return
+	var previous := hover
+	hover = null
 	var s := ship.spec
-	var local := model.transform.affine_inverse()
-	var ray := local * camera.project_ray_origin(mouse)
-	var direction := local.basis * camera.project_ray_normal(mouse)
-	var exterior := SeaArmor.EXTERIOR | SeaArmor.INSIDE
-	var hits := s.hull().trace(s, ray, direction, ship.train, model.mask if model.mask else exterior)
-	if not hits.is_empty():
-		hover = hits.front()
-		hot = mouse
-		if hover.plate.mount >= 0:
-			mount = s.mounts[hover.plate.mount]
+	var at := Vector3.INF
+	if active:
+		var local := model.transform.affine_inverse()
+		var ray := local * camera.project_ray_origin(mouse)
+		var direction := local.basis * camera.project_ray_normal(mouse)
+		var hits := s.hull().trace(s,ray,direction,ship.train,model.mask)
+		if not hits.is_empty():
+			hover = hits.front()
+			at = ray + direction*hover.t
+			if hover.plate.mount >= 0:
+				mount = s.mounts[hover.plate.mount]
+	if probe == at and (not hover or previous and previous.plate == hover.plate):
+		return
+	probe = at
+	if hover:
+		var p := hover.plate
+		var n := model.mount_nodes[p.mount].basis*p.normal if p.group == SeaArmor.GUNS else p.normal
+		model.steel.set_shader_parameter("probe",probe)
+		model.steel.set_shader_parameter("facing",n)
+		model.steel.set_shader_parameter("rating",Vector2(p.group,p.mm))
+	else:
+		model.steel.set_shader_parameter("rating",-Vector2.ONE)
+	if not isolated:
+		display.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 static func shade(ci: CanvasItem, x: float, width: float, y: float, depth: float) -> void:
@@ -1224,8 +1242,6 @@ func _draw() -> void:
 	elif display and not isolated:
 		draw_rect(Rect2(Vector2.ZERO,size),UiKit.fa(INK,opacity.value*0.003))
 		draw_texture_rect(display.get_texture(),Rect2(Vector2.ZERO,size),false,Color(1,1,1,opacity.value*0.01))
-	if hover:
-		_outline()
 	draw_rect(Rect2(0,0,LIST_WIDTH,size.y), INK)
 	draw_line(Vector2(LIST_WIDTH,0), Vector2(LIST_WIDTH,size.y), UiKit.RULE2)
 	var x := LIST_WIDTH + 28
@@ -1386,22 +1402,6 @@ func _legend(x: float) -> void:
 
 
 
-func _outline() -> void:
-	if model.mask == 0:
-		return
-	var a := PackedVector2Array()
-	var plate := hover.plate
-	for p: Vector3 in plate.v:
-		if plate.group == SeaArmor.GUNS and plate.mount >= 0:
-			p = model.mount_nodes[plate.mount].transform * p
-		p = model.transform * p
-		if camera.is_position_behind(p):
-			return
-		a.append(camera.unproject_position(p))
-	a.append(a[0])
-	draw_polyline(a,Color.WHITE,2.0,true)
-
-
 func _sector() -> void:
 	if not mount or mount.type == SeaSpec.Battery.AA or orbit.zoom<.18:
 		return
@@ -1443,13 +1443,10 @@ static func _battery_type(m: SeaSpec.Mount) -> String:
 
 func _hint() -> void:
 	var lines := PackedStringArray()
-	if hover:
-		var plate := hover.plate
-		lines.append(plate.title + ("   ·   %d mm" % plate.mm if plate.mm > 0 else ""))
-		if plate.tag != "":
-			lines.append("Armor layer %d" % (plate.code >> 16))
-		if model.mask != 0 and plate.mm > 0:
-			lines.append("Sight angle  %d° from normal" % roundi(hover.angle))
+	var plate := hover.plate
+	if plate.mm > 0:
+		var layer_name := "Layer %d   ·   " % (plate.code >> 16) if plate.tag != "" else ""
+		lines.append("%s%d° from normal" % [layer_name,roundi(hover.angle)])
 	if mount:
 		var type := _battery_type(mount)
 		lines.append("%s   ·   %d × %s mm" % [type,mount.barrels,String.num(mount.mm,2)])
@@ -1459,13 +1456,27 @@ func _hint() -> void:
 		if mount.source_note:
 			lines.append(mount.source_note)
 		lines.append("X %.4f   Y %.4f   Z %.4f m" % [mount.pos.x,mount.pos.y,mount.pos.z])
-	var rect := Rect2(mouse + Vector2(16,20),Vector2(342,20+lines.size()*22))
-	rect.position.y = minf(rect.position.y, size.y - rect.size.y - 14)
-	if rect.end.x > size.x:
-		rect.position.x = mouse.x - rect.size.x - 16
+	var w := UiKit.caps_w(plate.title,15)+124
+	for line: String in lines:
+		w = maxf(w,28+UiKit.mono().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)
+	var rect := Rect2(mouse + Vector2(26,38),Vector2(w,40+lines.size()*21))
+	if rect.end.y > size.y-142:
+		rect.position.y = mouse.y-rect.size.y-38
+	if rect.end.x > size.x-14:
+		rect.position.x = mouse.x-rect.size.x-26
+	var end := mouse.clamp(rect.position,rect.end)
+	draw_line(mouse,end,INK,3.0,true)
+	draw_line(mouse,end,UiKit.TEXT,1.0,true)
+	draw_rect(Rect2(mouse-Vector2.ONE*4,Vector2.ONE*8),INK)
+	draw_rect(Rect2(mouse-Vector2.ONE*2,Vector2.ONE*4),UiKit.TEXT)
 	draw_style_box(UiKit.frame(INK,8),rect)
+	var pad := rect.position + Vector2(14,25)
+	draw_rect(Rect2(pad+Vector2(0,-10),Vector2(10,10)),SeaColors.plate(plate))
+	UiKit.caps_at(self,pad+Vector2(18,0),plate.title,15,UiKit.TEXT,false)
+	if plate.mm > 0:
+		UiKit.text_f(self,UiKit.mono(650),pad,"%d mm" % plate.mm,16,UiKit.ACCENT,HORIZONTAL_ALIGNMENT_RIGHT,w-28,false)
 	for i: int in lines.size():
-		UiKit.mono_at(self,rect.position + Vector2(12,24+i*22), lines[i],13,UiKit.ACCENT if i == 0 else UiKit.TEXT,false)
+		UiKit.mono_at(self,pad+Vector2(0,23+i*21),lines[i],13,GRAY,false)
 
 
 func _layout_data(page: VBoxContainer, s: SeaSpec) -> void:

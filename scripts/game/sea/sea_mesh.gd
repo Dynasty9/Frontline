@@ -12,17 +12,18 @@ var indices := PackedInt32Array()
 var pick: TriangleMesh
 
 
-func face(points: PackedVector3Array, col: Color, out: Vector3, paint := 0) -> void:
+func face(points: PackedVector3Array, col: Color, out: Vector3, paint := 0, detail := -1.0) -> void:
 	var normal := (points[1] - points[0]).cross(points[2] - points[0]).normalized()
 	if normal.is_zero_approx():
 		return
 	var flip := normal.dot(out) < 0.0
 	var base := vertices.size()
+	var tex := Vector2(paint,detail if detail >= 0.0 else (2.0 if paint == 4 else 0.0))
 	for p: Vector3 in points:
 		vertices.append(p)
 		normals.append(-normal if flip else normal)
 		colors.append(col)
-		uv.append(Vector2(paint,2.0 if paint == 4 else 0.0))
+		uv.append(tex)
 	for i: int in range(1, points.size() - 1):
 		indices.append(base)
 		indices.append(base + (i if flip else i + 1))

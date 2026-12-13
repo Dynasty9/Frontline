@@ -195,6 +195,35 @@ func test_sight_keeps_a_close_bow_under_the_mouse_and_fires_the_locked_point() -
 	area.free()
 
 
+func test_armor_window_tracks_the_sample_in_both_port_views() -> void:
+	var area := SubViewport.new()
+	area.size = Vector2i(1440,810)
+	area.own_world_3d = true
+	add_child(area)
+	var mode := SeaMode.new()
+	area.add_child(mode)
+	mode.args = {"ship":"bismarck","inspect":"1"}
+	var view := SeaView.new()
+	mode.add_child(view)
+	view.port(mode)
+	var dock := view.stage.get_child(0) as SeaPort
+	dock.orbit.preset(Vector2(-PI*0.5,0.0),true)
+	dock._process(1)
+	dock.mouse = view.camera.unproject_position(Vector3(-16,1.2,-60))
+	dock._hover()
+	var steel := dock.model.steel
+	eq(steel.get_shader_parameter("rating"),Vector2(SeaArmor.HULL,320))
+	eq(steel.get_shader_parameter("probe"),dock.probe)
+	eq(dock.display.shapes.get_child(-1).material_override,steel,"Overlay shares the isolated material")
+	dock._isolate(true)
+	dock.mouse = Vector2.INF
+	dock._hover()
+	eq(steel.get_shader_parameter("rating"),-Vector2.ONE,"Clear the window when the pointer leaves")
+	dock._isolate(false)
+	check(dock.display.dirty,"Refresh even if the camera stayed still")
+	area.free()
+
+
 func test_hovering_another_warship_does_not_install_its_armor() -> void:
 	var s := SeaSpec.of("fletcher")
 	var previous := s.armor

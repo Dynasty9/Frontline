@@ -154,7 +154,7 @@ static func foundations(s: SeaSpec, shape: SeaArmor, parts: Dictionary) -> void:
 
 ## Fair the reflections across adjacent shell plates. Keep the stem,
 ## deck edge and chines sharp. Shot traces still use the flat plate normal.
-static func _fair(hull: SeaMesh, shape: SeaArmor) -> void:
+static func _fair(hull: SeaMesh, shape: SeaArmor, sheer := true) -> void:
 	var normals: Dictionary[Vector3,Vector3] = {}
 	var ends: Dictionary[Vector3,Array] = {}
 	for p: SeaArmor.Plate in shape.fixed:
@@ -186,7 +186,8 @@ static func _fair(hull: SeaMesh, shape: SeaArmor) -> void:
 	for i: int in hull.vertices.size():
 		if hull.uv[i].x == 1:
 			var v := hull.vertices[i]
-			hull.uv[i].y = shape.sheer(v.z).y
+			if sheer:
+				hull.uv[i].y = shape.sheer(v.z).y
 			if not normals.has(v):
 				continue
 			var n := normals[v].normalized()
