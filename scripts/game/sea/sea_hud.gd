@@ -548,6 +548,11 @@ func _cross(p: Vector2, color: Color, pointer: bool) -> void:
 	if not pointer:
 		draw_circle(p,2.8,INK,true,-1,true)
 		draw_circle(p,1.4,color,true,-1,true)
+		if view.current().point_lock:
+			for i: int in 4:
+				var a := i*PI*.5
+				draw_arc(p,11,a+.32,a+1.25,8,INK,3.5,true)
+				draw_arc(p,11,a+.32,a+1.25,8,color,1.25,true)
 
 
 ## One standard deviation in each axis, in the plane of the contact.
@@ -558,7 +563,7 @@ func _brackets(at: Vector2, span: Vector2, color: Color) -> void:
 		var p := at + dir*span
 		if not Rect2(Vector2.ZERO,size).grow(16).has_point(p):
 			continue
-		if Rect2(size.x*.5-365,_instrument_y()-47,730,90).has_point(p):
+		if Rect2(size.x*.5-399,_instrument_y()-76,798,120).has_point(p):
 			continue
 		var c := UiKit.fa(color,.86)
 		_line(p,p-Vector2(dir.x*minf(15,span.x*.32),0),c)
@@ -596,46 +601,55 @@ func _instrument_y() -> float:
 func _optics(s: SeaShip, dist: float, seconds: float, ppm: float, width: float) -> void:
 	var x := size.x*.5
 	var y := _instrument_y()
-	var panel := Rect2(x-175,y-17,350,31)
+	var panel := Rect2(x-211,y-17,422,31)
 	draw_rect(panel,UiKit.fa(INK,.86))
 	draw_rect(panel,UiKit.RULE2,false,1)
 	for i: int in [-1,1]:
-		draw_line(Vector2(x+i*56,y-10),Vector2(x+i*56,y+7),UiKit.RULE2)
-	_center(Vector2(x-116,y+4),"%.2f KM"%(dist*.001),14,UiKit.TEXT,UiKit.mono(600))
+		draw_line(Vector2(x+i*70,y-10),Vector2(x+i*70,y+7),UiKit.RULE2)
+	_center(Vector2(x-141,y+4),"%.2f KM"%(dist*.001),14,UiKit.TEXT,UiKit.mono(600))
 	_center(Vector2(x,y+4),"%.1f s"%seconds,14,UiKit.TEXT,UiKit.mono(600))
 	if not s.free_aim:
-		var zoom := Rect2(x+56,y-17,119,31)
+		var zoom := Rect2(x+70,y-17,141,31)
 		keys[zoom] = "frame"
 		hints[zoom] = "Shift + %s or click to center on your aim without changing zoom."%Keys.label("sea_center")
 		if zoom.has_point(get_local_mouse_position()):
 			draw_rect(zoom,UiKit.ACCENT,false,1.0)
-	_center(Vector2(x+116,y+4),"%.2f×"%view.framing.w,14,UiKit.ACCENT,UiKit.mono(600))
+	_center(Vector2(x+141,y+4),"%.2f×"%view.framing.w,14,UiKit.ACCENT,UiKit.mono(600))
 	var info := "FIXED AIM" if s.free_aim else ("POINT LOCK" if s.point_lock else "AUTO LEAD")
 	if s.selected_tubes:
 		if int(s.spec.torpedo[0])>1:
 			info += "    ·    NARROW" if s.narrow else "    ·    WIDE"
 			if width>0:
 				info += "   %d m"%roundi(width)
-	elif view.hover or view.on_aim:
-		_plate_reading(s,view.hover if view.hover else view.on_aim,dist,panel)
+	else:
+		var row := Rect2(panel.position-Vector2(0,28),Vector2(panel.size.x,28))
+		if view.on_aim:
+			_plate_reading(s,true,dist,row)
+			row.position.y -= row.size.y
+		if view.hover and view.hover!=view.on_aim:
+			_plate_reading(s,false,dist,row)
 	if not s.correction.is_zero_approx() and not s.free_aim:
 		info += "    %+.0f m   /   %+.0f m" % [s.correction.x,s.correction.y]
 	if view.driving():
 		if view.hover and not s.selected_tubes:
-			info = "PLATE UNDER POINTER    ·    RIGHT CLICK  LOCK    ·    %s  FIRE %s"%[Keys.label("sea_fire"),"LOCK" if s.point_lock else "AIM"]
+			info = "CLICK  FIRE HERE    ·    RIGHT CLICK  LOCK    ·    %s  FIRE AT %s"%[Keys.label("sea_fire"),"LOCK" if s.point_lock else "RETICLE"]
+		elif s.free_aim:
+			info += "    ·    %s  RESET"%Keys.label("sea_center")
+		elif s.point_lock or view.framing.w>1.05:
+			info += "    ·    SHIFT + %s  CENTER"%Keys.label("sea_center")
 		else:
-			info += "    ·    %s  CENTER"%Keys.label("sea_center") if s.point_lock or s.free_aim or view.framing.w>1.05 else "    ·    RIGHT CLICK  AIM"
+			info += "    ·    RIGHT CLICK  AIM"
 	if view.timer<=0:
 		_center(Vector2(x,y+34),info,13,UiKit.TEXT)
 	# Graduated range bars in physical metres, outside the silhouette.
 	var unit := 1
 	for n: int in [2,5,10,20,25,50,100,200,500]:
-		if n*ppm>minf(160.0,x-216.0):
+		if n*ppm>minf(160.0,x-252.0):
 			break
 		unit = n
 	var w := unit*ppm
 	for side: int in [-1,1]:
-		var p := Vector2(x+side*195,y-4)
+		var p := Vector2(x+side*231,y-4)
 		_line(p,p+Vector2(w*side,0),UiKit.TEXT,1.0)
 		for j: int in 11:
 			var tick := p+Vector2(j*w*side*.1,0)
@@ -645,10 +659,11 @@ func _optics(s: SeaShip, dist: float, seconds: float, ppm: float, width: float) 
 
 ## Incidence on the visible plate at the current aspect. Exterior
 ## penetration says nothing about the next plate, fuse or eventual damage.
-func _plate_reading(s: SeaShip, plate: SeaArmor.Plate, dist: float, bar: Rect2) -> void:
+func _plate_reading(s: SeaShip, locked: bool, dist: float, row: Rect2) -> void:
+	var plate := view.on_aim if locked else view.hover
 	var rival := view.models[s.target]
 	var shell := s.main_shell()
-	var ray := rival.transform*view.mark-view.models[s.index].position
+	var ray := rival.transform*(view.aimed_mark if locked else view.mark)-view.models[s.index].position
 	ray.y -= s.spec.freeboard+dist*tan(shell.fall(dist))
 	ray = rival.basis.transposed()*ray.normalized()
 	if plate.group==SeaArmor.GUNS:
@@ -662,10 +677,11 @@ func _plate_reading(s: SeaShip, plate: SeaArmor.Plate, dist: float, bar: Rect2) 
 		verdict = "BLOCKED"
 	elif chance>0:
 		verdict = "MAY GLANCE"
-	var row := Rect2(bar.position-Vector2(0,27),Vector2(bar.size.x,27))
 	var seam := row.end.x-119
 	draw_rect(row,UiKit.fa(INK,.89))
+	draw_rect(Rect2(row.position,Vector2(72,row.size.y)),UiKit.fa(UiKit.ACCENT if locked else UiKit.TEXT,.12))
 	draw_rect(row,UiKit.RULE2,false,1)
+	_center(Vector2(row.position.x+36,row.end.y-9),"LOCK" if locked else "POINTER",12,UiKit.ACCENT if locked else UiKit.TEXT)
 	draw_line(Vector2(seam,row.position.y+5),Vector2(seam,row.end.y-4),UiKit.RULE2)
 	var caption := "%s   %d mm   /   %d°"%[plate.title.to_upper(),plate.mm,roundi(hit.angle)]
 	_center(Vector2(seam-115,row.end.y-9),caption,13,UiKit.TEXT)

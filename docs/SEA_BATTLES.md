@@ -53,7 +53,7 @@ A duel has no capture points. In Sea Control, a neutral zone takes 26 seconds to
 
 The sight tracks a point on the hull. At the helm the lead mark shows where the guns train. The HUD gives the turn needed to bring masked mounts to bear.
 
-**Guns.** Hover over armor to read the outer plate, its thickness and the angle of the selected shell from the plate normal. Move the mouse off the ship to read the plate under the locked reticle. The estimate uses the current aspect, range and shell drop. **Can pierce** applies to that plate alone. Shell spread, a turn, another plate or the fuse can change the result. The sight brackets span one standard deviation of spread on either side of the aim.
+**Guns.** Right-click a plate to put a ring around the reticle. **Lock** reads the visible outer plate there. Hover another plate to compare it in the **Pointer** row. Q fires at Lock. Clicking the other plate moves the lock and fires there. Each row shows thickness and the angle of the selected shell from the plate normal. The estimate uses the current aspect, range and shell drop. **Can pierce** applies to that plate alone. Shell spread, a turn, another plate or the fuse can change the result. The sight brackets span one standard deviation of spread on either side of the aim.
 
 **Tubes.** The water shows the next bank that bears. In the sight, a chevron marks each projected track at intercept range. Numbers at the edges count tracks outside the view. The width is the distance between the outer tracks. Tab shows the arcs and tracks of every bank.
 

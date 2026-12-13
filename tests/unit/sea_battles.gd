@@ -179,6 +179,15 @@ func test_sight_keeps_a_close_bow_under_the_mouse_and_fires_the_locked_point() -
 	rival.rotate_y(.74)
 	view._frame(s,s.pos,.02)
 	check(view.camera.unproject_position(view.impact_point()).distance_to(view.hud.size*.5)<.2,"Track through the turn")
+	rival.rotation = Vector3.UP*-PI*.5
+	view._frame(s,s.pos,.5)
+	var belt := rival.transform*Vector3(0,1.7,-4)
+	view.hover = view.pick_armor(view.camera.unproject_position(belt))
+	var cursor := view.mark
+	view._read_lock()
+	check(view.hover and view.on_aim and view.hover!=view.on_aim,"Read both outer plates")
+	check(view.aimed_mark.distance_to(cursor)>50,"Separate contacts for each angle")
+	eq(view.mark,cursor)
 	mode.battle.guns.lay(mode.battle,s,true)
 	view.action_pressed("sea_fire",true)
 	eq(s.aim,bow)

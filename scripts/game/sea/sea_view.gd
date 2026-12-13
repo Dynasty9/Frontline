@@ -48,6 +48,7 @@ var orbit_press := Vector2.INF
 var hover: SeaArmor.Plate
 var on_aim: SeaArmor.Plate
 var mark := Vector3.ZERO
+var aimed_mark := Vector3.ZERO
 var bank := -1
 var sample_in := 0.0
 var trigger := ""
@@ -600,9 +601,7 @@ func _fire_control(dt: float) -> void:
 			_lay_point(drag,true)
 		else:
 			hover = pick_armor(get_viewport().get_mouse_position()) if not get_viewport().gui_get_hovered_control() else null
-		on_aim = null
-		if not hover and current().point_lock and not current().selected_tubes:
-			on_aim = pick_armor(camera.unproject_position(impact_point()))
+		_read_lock()
 	elif not can_point():
 		hover = null
 		on_aim = null
@@ -618,6 +617,18 @@ func _fire_control(dt: float) -> void:
 				fire(single)
 				retry_in = .34 if single else .14
 				break
+
+
+## The reticle may meet a different outer plate as the target turns.
+## Keep both intersections so inspecting another plate never moves the lock.
+func _read_lock() -> void:
+	on_aim = null
+	if not current().point_lock or current().selected_tubes:
+		return
+	var pointer := mark
+	on_aim = pick_armor(camera.unproject_position(impact_point()))
+	aimed_mark = mark
+	mark = pointer
 
 
 ## A release must reach the helm even if it occurs over a button.
