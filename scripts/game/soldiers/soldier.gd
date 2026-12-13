@@ -954,6 +954,8 @@ func sim(dt: float) -> void:
 	say_cd -= dt
 	if hit_dirt_t > 0.0:
 		hit_dirt_t -= dt
+	if _settled_tick(dt):
+		return
 	if roped != null:
 		_rope_hang()
 	elif chute >= 0.0 or chute_cut > 0.0:
@@ -975,6 +977,38 @@ func sim(dt: float) -> void:
 	_posture_sanity(dt)
 	motion_velocity = ((position - motion_start) / maxf(dt, 0.001)).limit_length(15.0)
 	_update_flags()
+
+
+## A man settled where he is (at a halt, on no task, nothing on his hands)
+## whose fight tick is skipped this tick (see _fight_dt), and who isn't due
+## to think either, has nothing else to do this tick: he gets his breath back
+## and his timers run down, and his upkeep (deep water, posture, flags) waits
+## for his next full tick. Most men in a firefight are settled like this on
+## any given tick.
+func _settled_tick(dt: float) -> bool:
+	_every_now = 0
+	if life != Life.ALIVE or not task.is_empty() or think_t - dt <= 0.0 \
+			or roped != null or chute >= 0.0 or chute_cut > 0.0 or flinging or _down != null \
+			or dazed_t > 0.0 or dive_t > 0.0 or act_t > 0.0 or flinch_t > 0.0 or ctl_peer != 0:
+		return false
+	var every := _fight_every()
+	if every == 1:
+		_every_now = every
+		return false
+	if _quiet_n < 0:
+		_quiet_n = eid % 6  # (as _fight_dt)
+	if (_quiet_n + 1) % every == 0:
+		_every_now = every  # his fight tick runs: a full tick
+		return false
+	_quiet_n += 1
+	_quiet_dt += dt
+	think_t -= dt
+	_prone_check_t -= dt
+	# (at a halt: as _fatigue_tick, and his posture holds till his next full tick)
+	stamina = minf(1.0, stamina + (0.06 if posture != Post.STAND else 0.045) * dt)
+	_sim_prev = position
+	motion_velocity = Vector3.ZERO
+	return true
 
 
 ## Nobody glides across the ground: a man who is moving is on his feet (or
@@ -1895,6 +1929,7 @@ func _settle_y_work(dt: float) -> void:
 const QUIET_EVERY := 6
 var _quiet_dt := 0.0
 var _quiet_n := -1
+var _every_now := 0  # _fight_every as _settled_tick found it this tick (0: not asked)
 
 
 ## A man waiting in a fight - his squad in contact, rounds about, but nobody
@@ -1908,7 +1943,8 @@ var _near_d2 := INF  # the nearest enemy he could have seen at his last look, sq
 
 ## The time this tick's fight tick should cover: 0 to skip it.
 func _fight_dt(dt: float) -> float:
-	var every := _fight_every()
+	var every := _every_now if _every_now > 0 else _fight_every()
+	_every_now = 0
 	if every == 1:
 		var all2 := _quiet_dt + dt
 		_quiet_dt = 0.0
