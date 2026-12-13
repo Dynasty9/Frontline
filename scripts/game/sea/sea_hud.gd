@@ -681,11 +681,14 @@ func _plate_reading(s: SeaShip, locked: bool, dist: float, row: Rect2) -> void:
 	draw_rect(row,UiKit.fa(INK,.89))
 	draw_rect(Rect2(row.position,Vector2(72,row.size.y)),UiKit.fa(UiKit.ACCENT if locked else UiKit.TEXT,.12))
 	draw_rect(row,UiKit.RULE2,false,1)
-	_center(Vector2(row.position.x+36,row.end.y-9),"LOCK" if locked else "POINTER",12,UiKit.ACCENT if locked else UiKit.TEXT)
+	var y := row.end.y-9
+	var font := UiKit.cond(630,0)
+	_center(Vector2(row.position.x+36,y),"LOCK" if locked else "POINTER",12,UiKit.ACCENT if locked else UiKit.TEXT)
 	draw_line(Vector2(seam,row.position.y+5),Vector2(seam,row.end.y-4),UiKit.RULE2)
-	var caption := "%s   %d mm   /   %d°"%[plate.title.to_upper(),plate.mm,roundi(hit.angle)]
-	_center(Vector2(seam-115,row.end.y-9),caption,13,UiKit.TEXT)
-	_center(Vector2(seam+59,row.end.y-9),shell.kind+"  "+verdict,12,UiKit.INTEL if verdict=="CAN PIERCE" else UiKit.WARN)
+	UiKit.text_f(self,font,Vector2(seam-222,y),plate.title,13,UiKit.TEXT,HORIZONTAL_ALIGNMENT_LEFT,128)
+	UiKit.text_f(self,font,Vector2(seam-96,y),"%d mm"%plate.mm,13,UiKit.TEXT,HORIZONTAL_ALIGNMENT_RIGHT,58)
+	UiKit.text_f(self,font,Vector2(seam-34,y),"%d°"%roundi(hit.angle),13,UiKit.TEXT,HORIZONTAL_ALIGNMENT_RIGHT,26)
+	_center(Vector2(seam+59,y),shell.kind+"  "+verdict,12,UiKit.INTEL if verdict=="CAN PIERCE" else UiKit.WARN,font)
 
 
 func _reports() -> void:
